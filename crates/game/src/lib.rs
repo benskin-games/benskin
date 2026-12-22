@@ -5,6 +5,7 @@ use bevy::prelude::*;
 
 pub mod bike;
 pub mod client;
+pub mod hazard;
 pub mod street;
 pub mod view;
 
