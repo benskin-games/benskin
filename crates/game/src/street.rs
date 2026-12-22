@@ -1,12 +1,14 @@
-//! A grey-box street with speed bumps.
+//! A grey-box street with speed bumps, potholes, puddles and goats.
 
 use std::f32::consts::FRAC_PI_2;
 
 use avian3d::prelude::*;
 use bevy::prelude::*;
 
+use crate::hazard::{goat, pothole, puddle};
+
 /// Half the length of the ground, in metres.
-pub const HALF_LENGTH: f32 = 200.0;
+pub const HALF_LENGTH: f32 = 300.0;
 /// Width of the ground, in metres.
 pub const WIDTH: f32 = 60.0;
 /// Length of a bump across the street, in metres.
@@ -50,5 +52,15 @@ fn spawn(mut commands: Commands) {
             Transform::from_xyz(0.0, BUMP_HEIGHT - BUMP_RADIUS, z)
                 .with_rotation(Quat::from_rotation_z(FRAC_PI_2)),
         ));
+    }
+    // The middle stays clear until z = -175: the tests ride there to judge one thing at a time.
+    for (x, z) in [(1.6, -35.0), (-1.6, -78.0), (-1.4, -112.0), (0.0, -190.0), (1.5, -225.0)] {
+        commands.spawn(pothole(x, z));
+    }
+    for (x, z) in [(2.2, -48.0), (-2.3, -85.0), (0.5, -205.0), (-1.5, -250.0)] {
+        commands.spawn(puddle(x, z));
+    }
+    for (x, z) in [(-4.0, -180.0), (3.0, -215.0), (-2.0, -265.0)] {
+        commands.spawn(goat(x, z));
     }
 }

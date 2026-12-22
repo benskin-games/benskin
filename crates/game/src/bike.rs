@@ -1,7 +1,10 @@
 //! Arcade handling: grip is forced, so the bike goes where it points.
 
 use avian3d::prelude::*;
+use benskin_sim::hazard;
 use bevy::prelude::*;
+
+use crate::hazard::Puddle;
 
 const TOP_SPEED: f32 = 14.0;
 const ACCELERATION: f32 = 10.0;
@@ -60,16 +63,21 @@ fn next_speed(current: f32, throttle: f32, seconds: f32) -> f32 {
     current + (target - current).clamp(-step, step)
 }
 
-fn drive(
+pub(crate) fn drive(
     controls: Res<Controls>,
     time: Res<Time>,
-    mut bikes: Query<(&Transform, &mut LinearVelocity, &mut AngularVelocity), With<Bike>>,
+    mut bikes: Query<(Entity, &Transform, &mut LinearVelocity, &mut AngularVelocity), With<Bike>>,
+    puddles: Query<&CollidingEntities, With<Puddle>>,
 ) {
-    for (transform, mut velocity, mut spin) in &mut bikes {
+    let seconds = time.delta_secs();
+    for (bike, transform, mut velocity, mut spin) in &mut bikes {
         let forward = *transform.forward();
-        let speed = next_speed(velocity.dot(forward), controls.throttle, time.delta_secs());
+        let right = *transform.right();
+        let speed = next_speed(velocity.dot(forward), controls.throttle, seconds);
         let fall = velocity.y;
-        velocity.0 = forward * speed;
+        let wet = puddles.iter().any(|touching| touching.contains(&bike));
+        let sideways = if wet { hazard::slide(velocity.dot(right), seconds) } else { 0.0 };
+        velocity.0 = forward * speed + right * sideways;
         velocity.y = fall;
         spin.0 = Vec3::Y * controls.steer * TURN_RATE * (speed / TOP_SPEED * 3.0).clamp(-1.0, 1.0);
     }

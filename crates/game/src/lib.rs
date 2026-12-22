@@ -5,6 +5,7 @@ use bevy::prelude::*;
 
 pub mod bike;
 pub mod client;
+pub mod hazard;
 pub mod street;
 pub mod touch;
 pub mod view;
@@ -18,6 +19,7 @@ impl Plugin for SimulationPlugin {
             PhysicsPlugins::default(),
             bike::BikePlugin,
             client::ClientPlugin,
+            hazard::HazardPlugin,
             street::StreetPlugin,
         ));
     }
