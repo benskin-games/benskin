@@ -4,7 +4,15 @@
     <meta charset="utf-8" />
     <meta name="viewport" content="width=device-width, initial-scale=1, user-scalable=no" />
     <title>Benskin</title>
-    <link data-trunk rel="rust" href="../crates/game/Cargo.toml" data-bin="benskin" data-wasm-opt="z" />
+    <!-- The parameters name the WebAssembly features that Rust turns on by default. -->
+    <link
+      data-trunk
+      rel="rust"
+      href="../crates/game/Cargo.toml"
+      data-bin="benskin"
+      data-wasm-opt="z"
+      data-wasm-opt-params="--enable-bulk-memory --enable-bulk-memory-opt --enable-multivalue --enable-mutable-globals --enable-nontrapping-float-to-int --enable-reference-types --enable-sign-ext"
+    />
     <style>
       html, body { margin: 0; height: 100%; background: #9ec7e0; }
       #game { display: block; width: 100%; height: 100%; touch-action: none; }
