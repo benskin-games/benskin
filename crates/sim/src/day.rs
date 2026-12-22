@@ -5,6 +5,7 @@ use fastrand::Rng;
 use crate::{
     Outcome,
     checkpoint::{self, Officer, Response},
+    comfort::{Comfort, Mood},
     passenger::{self, BanditResponse, RunawayResponse},
     tariffs::Tariffs,
     wallet::Wallet,
@@ -18,6 +19,9 @@ const CATCH_CHANCE: f32 = 0.6;
 const ESCAPE_CHANCE: f32 = 0.5;
 const PAPERS_VALID_CHANCE: f32 = 0.85;
 const CLUE_READING_CHANCE: f32 = 0.8;
+const ROUGH_ROAD_CHANCE: f32 = 0.25;
+const CARELESS_CHANCE: f32 = 0.3;
+const BUMPS_ON_A_ROUGH_ROAD: u32 = 6;
 const RIDES_BETWEEN_DEPOSITS: u32 = 4;
 
 /// How a simulated rider decides.
@@ -70,6 +74,18 @@ fn random_officer(rng: &mut Rng) -> Officer {
     }
 }
 
+/// Mood on arrival. Drivers here differ by how they decide, not by how they ride.
+fn mood_on_arrival(rng: &mut Rng) -> Mood {
+    let rough = rng.f32() < ROUGH_ROAD_CHANCE;
+    let careless = rng.f32() < CARELESS_CHANCE;
+    let mut client = Comfort::default();
+    for _ in 0..BUMPS_ON_A_ROUGH_ROAD {
+        let hardest = if rough && careless { 4.0 } else { 1.5 };
+        client.jolt(rng.f32() * hardest);
+    }
+    client.mood()
+}
+
 fn apply(outcome: Outcome, wallet: &mut Wallet, elapsed: &mut u32) {
     if outcome.robbed {
         wallet.rob();
@@ -115,7 +131,7 @@ pub fn play(rider: Rider, tariffs: &Tariffs, seed: u64) -> DayReport {
             wallet.cash += outcome.recovered - outcome.tip_lost;
             elapsed += outcome.delay;
         } else {
-            wallet.cash += tariffs.income.fare + tariffs.income.tip;
+            wallet.cash += mood_on_arrival(&mut rng).payment(&tariffs.income);
         }
 
         if rides % RIDES_BETWEEN_DEPOSITS == 0 {

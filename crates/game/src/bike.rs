@@ -48,6 +48,7 @@ fn spawn(mut commands: Commands) {
         collider(),
         LockedAxes::new().lock_rotation_x().lock_rotation_z(),
         Transform::from_xyz(0.0, SIZE.y / 2.0 + 0.05, 0.0),
+        Visibility::default(),
     ));
 }
 
