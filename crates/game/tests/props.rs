@@ -31,7 +31,7 @@ fn simulation() -> App {
     app
 }
 
-/// The whole game but its window and its graphics card.
+/// The street and its props with the plugins of Bevy, but no window and no graphics card.
 fn game(asset_folder: &str) -> App {
     let mut app = App::new();
     app.add_plugins((
@@ -51,20 +51,30 @@ fn game(asset_folder: &str) -> App {
     app
 }
 
-/// The corners of everything drawn for the bench, once something is drawn.
-fn drawn_bench(app: &mut App) -> Option<(Vec3, Vec3)> {
+struct Drawn {
+    corners: (Vec3, Vec3),
+    /// The model has a texture. The grey box has none.
+    textured: bool,
+}
+
+/// Everything drawn for the bench, once something is drawn.
+fn drawn_bench(app: &mut App) -> Option<Drawn> {
     let start = Instant::now();
     while start.elapsed() < LONGEST_LOAD {
         app.update();
         let world = app.world_mut();
         let bench = world.query_filtered::<Entity, With<Bench>>().single(world).ok()?;
         let mut children = world.query::<&Children>();
-        let mut drawn = world.query::<(&Mesh3d, &GlobalTransform)>();
+        let mut drawn =
+            world.query::<(&Mesh3d, &MeshMaterial3d<StandardMaterial>, &GlobalTransform)>();
         let children = children.query(world);
         let meshes = world.resource::<Assets<Mesh>>();
+        let materials = world.resource::<Assets<StandardMaterial>>();
         let mut corners: Option<(Vec3, Vec3)> = None;
+        let mut textured = false;
         for part in std::iter::once(bench).chain(children.iter_descendants(bench)) {
-            let Ok((mesh, place)) = drawn.get(world, part) else { continue };
+            let Ok((mesh, material, place)) = drawn.get(world, part) else { continue };
+            textured |= materials.get(material).is_some_and(|it| it.base_color_texture.is_some());
             let Some(VertexAttributeValues::Float32x3(points)) =
                 meshes.get(mesh).and_then(|mesh| mesh.attribute(Mesh::ATTRIBUTE_POSITION))
             else {
@@ -76,8 +86,8 @@ fn drawn_bench(app: &mut App) -> Option<(Vec3, Vec3)> {
                 corners = Some((low.min(point), high.max(point)));
             }
         }
-        if corners.is_some() {
-            return corners;
+        if let Some(corners) = corners {
+            return Some(Drawn { corners, textured });
         }
         std::thread::sleep(Duration::from_millis(5));
     }
@@ -102,12 +112,16 @@ fn assert_is_the_bench((low, high): (Vec3, Vec3)) {
 
 #[test]
 fn the_model_has_its_real_size_and_stands_on_the_ground() {
-    assert_is_the_bench(drawn_bench(&mut game("assets")).unwrap());
+    let drawn = drawn_bench(&mut game("assets")).unwrap();
+    assert!(drawn.textured, "the grey box replaced the model");
+    assert_is_the_bench(drawn.corners);
 }
 
 #[test]
 fn a_grey_box_of_the_same_size_replaces_a_missing_model() {
-    assert_is_the_bench(drawn_bench(&mut game("no-such-folder")).unwrap());
+    let drawn = drawn_bench(&mut game("no-such-folder")).unwrap();
+    assert!(!drawn.textured);
+    assert_is_the_bench(drawn.corners);
 }
 
 #[test]
