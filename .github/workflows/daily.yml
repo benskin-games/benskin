@@ -89,6 +89,11 @@ jobs:
       - run: just web
       - name: Report the size
         run: du -ch target/web/* | tee -a "$GITHUB_STEP_SUMMARY"
+      - uses: actions/upload-artifact@v4
+        with:
+          name: benskin-web
+          path: target/web
+          retention-days: 7
       - name: Publish
         if: needs.plan.outputs.publish == 'true'
         env:
