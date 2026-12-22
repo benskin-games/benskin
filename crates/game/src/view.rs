@@ -1,12 +1,13 @@
 //! Everything the player sees and presses.
 
 use benskin_sim::comfort::Mood;
-use bevy::prelude::*;
+use bevy::{input::touch::Touches, prelude::*, window::PrimaryWindow};
 
 use crate::{
     bike::{self, Bike, Controls},
     client::{self, Client},
     street::{self, Bump, Ground},
+    touch,
 };
 
 const CAMERA_OFFSET: Vec3 = Vec3::new(0.0, 4.0, 8.0);
@@ -19,7 +20,7 @@ impl Plugin for ViewPlugin {
     fn build(&self, app: &mut App) {
         app.insert_resource(ClearColor(Color::srgb(0.62, 0.78, 0.88)))
             .add_systems(Startup, spawn_camera)
-            .add_systems(PreUpdate, read_keyboard.after(bevy::input::InputSystems))
+            .add_systems(PreUpdate, read_input.after(bevy::input::InputSystems))
             .add_systems(Update, (dress, dress_clients, follow));
     }
 }
@@ -35,14 +36,26 @@ fn spawn_camera(mut commands: Commands) {
     ));
 }
 
-fn read_keyboard(keys: Res<ButtonInput<KeyCode>>, mut controls: ResMut<Controls>) {
+fn read_input(
+    keys: Res<ButtonInput<KeyCode>>,
+    touches: Res<Touches>,
+    window: Single<&Window, With<PrimaryWindow>>,
+    mut controls: ResMut<Controls>,
+) {
+    let keyboard = keyboard_controls(&keys);
+    let fingers =
+        touches.iter().map(|touch| (touch.id(), touch.start_position(), touch.position()));
+    *controls = touch::controls(fingers, window.size()).unwrap_or(keyboard);
+}
+
+fn keyboard_controls(keys: &ButtonInput<KeyCode>) -> Controls {
     let axis = |positive: [KeyCode; 2], negative: [KeyCode; 2]| {
         f32::from(i8::from(keys.any_pressed(positive)) - i8::from(keys.any_pressed(negative)))
     };
-    controls.throttle =
-        axis([KeyCode::ArrowUp, KeyCode::KeyW], [KeyCode::ArrowDown, KeyCode::KeyS]);
-    controls.steer =
-        axis([KeyCode::ArrowLeft, KeyCode::KeyA], [KeyCode::ArrowRight, KeyCode::KeyD]);
+    Controls {
+        throttle: axis([KeyCode::ArrowUp, KeyCode::KeyW], [KeyCode::ArrowDown, KeyCode::KeyS]),
+        steer: axis([KeyCode::ArrowLeft, KeyCode::KeyA], [KeyCode::ArrowRight, KeyCode::KeyD]),
+    }
 }
 
 type Undressed = (Or<(With<Bike>, With<Ground>, With<Bump>)>, Without<Mesh3d>);
@@ -105,4 +118,70 @@ fn follow(
     let blend = 1.0 - (-CAMERA_STIFFNESS * time.delta_secs()).exp();
     camera.translation = camera.translation.lerp(wanted, blend);
     camera.look_at(bike.translation + Vec3::Y, Vec3::Y);
+}
+
+#[cfg(test)]
+mod tests {
+    use super::*;
+    use bevy::{
+        input::touch::{TouchInput, TouchPhase},
+        window::WindowResolution,
+    };
+
+    #[test]
+    fn keyboard_steers_and_accelerates() {
+        let mut keys = ButtonInput::default();
+        keys.press(KeyCode::ArrowUp);
+        keys.press(KeyCode::KeyA);
+        assert_eq!(keyboard_controls(&keys), Controls { throttle: 1.0, steer: 1.0 });
+    }
+
+    #[test]
+    fn keyboard_brakes_and_steers_right() {
+        let mut keys = ButtonInput::default();
+        keys.press(KeyCode::ArrowDown);
+        keys.press(KeyCode::KeyD);
+        assert_eq!(keyboard_controls(&keys), Controls { throttle: -1.0, steer: -1.0 });
+    }
+
+    #[test]
+    fn no_key_means_no_input() {
+        assert_eq!(keyboard_controls(&ButtonInput::default()), Controls::default());
+    }
+
+    fn input_app() -> (App, Entity) {
+        let mut app = App::new();
+        app.add_plugins((MinimalPlugins, bevy::input::InputPlugin))
+            .init_resource::<Controls>()
+            .add_systems(PreUpdate, read_input.after(bevy::input::InputSystems));
+        let window = app
+            .world_mut()
+            .spawn((
+                PrimaryWindow,
+                Window { resolution: WindowResolution::new(800, 400), ..default() },
+            ))
+            .id();
+        (app, window)
+    }
+
+    fn touch(phase: TouchPhase, position: Vec2, window: Entity) -> TouchInput {
+        TouchInput { phase, position, window, force: None, id: 1 }
+    }
+
+    #[test]
+    fn touch_overrides_the_keyboard_until_the_finger_lifts() {
+        let (mut app, window) = input_app();
+        let keys = &mut app.world_mut().resource_mut::<ButtonInput<KeyCode>>();
+        keys.press(KeyCode::ArrowUp);
+        keys.press(KeyCode::KeyA);
+
+        let at = Vec2::new(680.0, 320.0);
+        app.world_mut().write_message(touch(TouchPhase::Started, at, window));
+        app.update();
+        assert_eq!(*app.world().resource::<Controls>(), Controls { throttle: 1.0, steer: 0.0 });
+
+        app.world_mut().write_message(touch(TouchPhase::Ended, at, window));
+        app.update();
+        assert_eq!(*app.world().resource::<Controls>(), Controls { throttle: 1.0, steer: 1.0 });
+    }
 }
