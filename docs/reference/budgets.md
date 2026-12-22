@@ -24,6 +24,6 @@ the reference phone.
 | Computer | A 64-bit processor with integrated graphics |
 | Browser | WebGL2 on either of the two devices above |
 
-A device under this line may start the game, without a promise. The game lowers its resolution
+A device under this line may start the game, without a promise. The game must lower its resolution
 and quality before it drops a frame. The rules run at a fixed rate, so a slow device never
 changes them.
