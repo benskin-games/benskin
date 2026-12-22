@@ -5,6 +5,7 @@ pub mod comfort;
 pub mod day;
 pub mod hazard;
 pub mod passenger;
+pub mod quality;
 pub mod tariffs;
 pub mod wallet;
 

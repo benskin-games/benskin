@@ -30,3 +30,5 @@
 | Left and right arrows, or A and D | Steer |
 | Left thumb, dragged sideways | Steer |
 | Right thumb, held | Accelerate |
+| 1, 2, 3 | Pick the low, medium or high [quality tier](quality.md) |
+| F1 | Go to the next quality tier |

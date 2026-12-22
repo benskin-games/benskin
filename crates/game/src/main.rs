@@ -1,7 +1,11 @@
 //! Entry point for desktop and web.
 #![cfg_attr(not(debug_assertions), windows_subsystem = "windows")]
 
-use benskin::{SimulationPlugin, view::ViewPlugin};
+use benskin::{
+    SimulationPlugin,
+    quality::{self, QualityPlugin},
+    view::ViewPlugin,
+};
 use bevy::prelude::*;
 
 fn main() -> AppExit {
@@ -18,6 +22,6 @@ fn main() -> AppExit {
             }),
             ..default()
         }))
-        .add_plugins((SimulationPlugin, ViewPlugin))
+        .add_plugins((SimulationPlugin, ViewPlugin, QualityPlugin::new(quality::platform_store())))
         .run()
 }
