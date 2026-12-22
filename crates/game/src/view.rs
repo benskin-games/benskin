@@ -8,8 +8,9 @@ use bevy::{input::touch::Touches, prelude::*, window::PrimaryWindow};
 use crate::{
     bike::{self, Bike, Controls},
     client::{self, Client},
+    ground::Ground,
     hazard::{self, Goat, Pothole, Puddle},
-    street::{self, Bump, Ground},
+    street::{self, Bump},
     touch,
 };
 
@@ -143,8 +144,14 @@ fn follow(
 }
 
 #[cfg(test)]
+fn dress_the_ground() {}
+
+#[cfg(test)]
 mod tests {
     use super::*;
+    use crate::ground;
+    use avian3d::prelude::Collider;
+    use bevy::camera::visibility::VisibilityRange;
     use bevy::{
         input::touch::{TouchInput, TouchPhase},
         window::WindowResolution,
@@ -205,5 +212,76 @@ mod tests {
         app.world_mut().write_message(touch(TouchPhase::Ended, at, window));
         app.update();
         assert_eq!(*app.world().resource::<Controls>(), Controls { throttle: 1.0, steer: 1.0 });
+    }
+
+    /// The street with the ground that the player sees.
+    fn dressed_street() -> App {
+        let mut app = App::new();
+        app.add_plugins((MinimalPlugins, TransformPlugin, crate::SimulationPlugin))
+            .init_resource::<Assets<Mesh>>()
+            .init_resource::<Assets<StandardMaterial>>()
+            .add_systems(Update, dress_the_ground);
+        app.finish();
+        app.cleanup();
+        app.update();
+        app
+    }
+
+    fn triangles(mesh: &Mesh) -> Vec<Triangle3d> {
+        mesh.triangles().unwrap().collect()
+    }
+
+    #[test]
+    fn the_player_sees_the_ground_that_the_bike_rides_on() {
+        let mut app = dressed_street();
+        let world = app.world_mut();
+        let mut pieces = world.query_filtered::<(&Collider, &Mesh3d), With<Ground>>();
+        let meshes = world.resource::<Assets<Mesh>>();
+        let mut compared = 0;
+        for (collider, mesh) in pieces.iter(world) {
+            let seen = triangles(meshes.get(&mesh.0).unwrap());
+            // The hanging edges are the only triangles that do not face up.
+            let top = seen.iter().filter(|triangle| triangle.normal().unwrap().y > 0.5);
+            for triangle in top.step_by(11) {
+                let at = triangle.centroid();
+                let from = at + Vec3::Y;
+                let hit =
+                    collider.cast_ray(Vec3::ZERO, Quat::IDENTITY, from, Vec3::NEG_Y, 2.0, true);
+                let height = from.y - hit.unwrap().0;
+                assert!((height - at.y).abs() < 1e-3, "{height} is not {} at {at}", at.y);
+                compared += 1;
+            }
+        }
+        assert!(compared > 10_000, "only {compared} triangles compared");
+    }
+
+    #[test]
+    fn the_ground_stays_inside_the_triangle_budget() {
+        const BUDGET: usize = 60_000;
+        let mut app = dressed_street();
+        let world = app.world_mut();
+        let mut looks = world.query::<(&GlobalTransform, &Mesh3d, &VisibilityRange)>();
+        let meshes = world.resource::<Assets<Mesh>>();
+        let looks: Vec<_> = looks
+            .iter(world)
+            .map(|(place, mesh, range)| {
+                let count = triangles(meshes.get(&mesh.0).unwrap()).len();
+                (place.translation(), range, count)
+            })
+            .collect();
+        // The camera looks towards -z, and a piece reaches half its length around its middle.
+        let count = |camera: Vec3, all_around: bool| {
+            let near = looks.iter().filter(|(place, range, _)| {
+                let ahead = place.z - ground::PIECE_LENGTH / 2.0 < camera.z;
+                range.is_visible_at_all(camera.distance(*place)) && (ahead || all_around)
+            });
+            near.map(|(_, _, count)| count).sum::<usize>()
+        };
+        let most = |all_around| {
+            let cameras = (-300..=300i16).map(|z| Vec3::new(0.0, CAMERA_OFFSET.y, f32::from(z)));
+            cameras.map(|camera| count(camera, all_around)).max().unwrap()
+        };
+        println!("ground: {} triangles all around, {} ahead", most(true), most(false));
+        assert!((1..=BUDGET).contains(&most(true)), "{} triangles", most(true));
     }
 }

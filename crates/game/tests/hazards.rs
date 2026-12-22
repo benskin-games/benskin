@@ -7,18 +7,21 @@ use benskin::{
     SimulationPlugin,
     bike::{self, Bike, Controls},
     client::Client,
+    ground::Shape,
     hazard::{Goat, POTHOLE_SIZE, PUDDLE_SIZE, Pothole, Puddle, goat, pothole, puddle},
 };
-use benskin_sim::comfort::Mood;
+use benskin_sim::{comfort::Mood, relief::Relief};
 use bevy::{prelude::*, time::TimeUpdateStrategy};
 
 const PAST_THE_HAZARD_AT_FULL_THROTTLE: u32 = 280;
 const PAST_THE_HAZARD_SLOWLY: u32 = 750;
 
+/// On flat ground, so each test judges its hazard alone.
 fn new_app(hazards: impl FnOnce(&mut World)) -> App {
     let mut app = App::new();
     app.add_plugins((MinimalPlugins, TransformPlugin, SimulationPlugin))
-        .insert_resource(TimeUpdateStrategy::ManualDuration(Duration::from_millis(16)));
+        .insert_resource(TimeUpdateStrategy::ManualDuration(Duration::from_millis(16)))
+        .insert_resource(Shape(Relief::flat()));
     app.finish();
     app.cleanup();
     hazards(app.world_mut());
