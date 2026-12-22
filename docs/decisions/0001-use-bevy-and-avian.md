@@ -27,4 +27,4 @@ Chosen because agents do most of the work, and in Bevy all of that work can be r
 
 ## Confirmation
 
-Gate 1: a grey-box ride with a chase holds 30 frames per second on the reference phone.
+Gate 1: a grey-box ride with a chase holds 60 frames per second on the reference phone.
