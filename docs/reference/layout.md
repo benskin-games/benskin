@@ -6,7 +6,7 @@
 | `crates/game` | Bike, street, camera, input | Bevy, Avian |
 | `crates/updater` | Desktop updates | Velopack |
 | `data/tariffs.toml` | Every price and duration | Nothing |
-| `web/index.html` | The page that hosts the browser version | Trunk |
+| `web/index.html`, `Trunk.toml` | The page that hosts the browser version, and how it is built | Trunk |
 | `docs/decisions` | Architecture decisions | Nothing |
 
 ## Features of `crates/game`

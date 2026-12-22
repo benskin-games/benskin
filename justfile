@@ -41,7 +41,7 @@ test:
 
 # Build the browser version in target/web
 web:
-    trunk build web/index.html --release --dist target/web --public-url ./
+    trunk build --release
 
 # Build the desktop installer in target/releases, for this system
 package version:

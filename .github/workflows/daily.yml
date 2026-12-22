@@ -76,10 +76,9 @@ jobs:
           --pre --merge --publish
 
   web:
-    needs: [plan, desktop]
+    needs: plan
+    if: needs.plan.outputs.build == 'true'
     runs-on: ubuntu-latest
-    permissions:
-      contents: write
     steps:
       - uses: actions/checkout@v7
         with:
@@ -87,17 +86,29 @@ jobs:
       - uses: jdx/mise-action@v5
       - uses: Swatinem/rust-cache@v2
       - run: just web
-      - name: Report the size
-        run: du -ch target/web/* | tee -a "$GITHUB_STEP_SUMMARY"
+      - name: Pack and report the size
+        run: |
+          du -ch target/web/* | tee -a "$GITHUB_STEP_SUMMARY"
+          mkdir -p target/daily
+          cp Cargo.lock target/daily/
+          (cd target/web && zip -qr ../daily/benskin-web.zip .)
       - uses: actions/upload-artifact@v4
         with:
-          name: benskin-web
-          path: target/web
+          name: daily
+          path: target/daily
           retention-days: 7
-      - name: Publish
-        if: needs.plan.outputs.publish == 'true'
-        env:
+
+  publish-web:
+    needs: [plan, desktop, web]
+    if: needs.plan.outputs.publish == 'true'
+    runs-on: ubuntu-latest
+    permissions:
+      contents: write
+    steps:
+      - uses: actions/download-artifact@v4
+        with:
+          name: daily
+          path: daily
+      - env:
           GH_TOKEN: ${{ github.token }}
-        run: |
-          (cd target/web && zip -qr ../benskin-web.zip .)
-          gh release upload "v$VERSION" target/benskin-web.zip Cargo.lock
+        run: gh release upload "v$VERSION" daily/* --repo "$GITHUB_REPOSITORY"
