@@ -1,0 +1,74 @@
+//! Checks the ride of the bench without a window.
+
+use std::time::Duration;
+
+use benskin::{SimulationPlugin, bench::RidePlugin, bike::Bike, street};
+use benskin_bench::{BenchOptions, BenchPlugin, Finished, Report};
+use bevy::{prelude::*, time::TimeUpdateStrategy};
+
+/// Where the bike was after each frame of a ride of `seconds`.
+struct Ride {
+    places: Vec<Vec3>,
+    report: Report,
+}
+
+fn ride(seed: u64, seconds: u64, frame_ms: u64) -> Ride {
+    let options = BenchOptions {
+        warm_up: Duration::from_secs(1),
+        measured: Duration::from_secs(seconds),
+        output: None,
+        ..default()
+    };
+    let mut app = App::new();
+    app.add_plugins((MinimalPlugins, TransformPlugin, SimulationPlugin, RidePlugin { seed }))
+        .add_plugins(BenchPlugin::new(options).unwrap())
+        .insert_resource(TimeUpdateStrategy::ManualDuration(Duration::from_millis(frame_ms)));
+    app.finish();
+    app.cleanup();
+
+    let mut places = Vec::new();
+    loop {
+        app.update();
+        let world = app.world_mut();
+        let bike = world.query_filtered::<&Transform, With<Bike>>().single(world).unwrap();
+        places.push(bike.translation);
+        if let Some(finished) = world.get_resource::<Finished>() {
+            return Ride { places, report: finished.0.clone() };
+        }
+        assert!(places.len() < 1_000_000, "the ride never ends");
+    }
+}
+
+#[test]
+fn the_same_seed_rides_the_same_way_at_any_frame_rate() {
+    let slow = ride(16, 30, 16).report.path;
+    let fast = ride(16, 30, 5).report.path;
+    assert!(slow.is_some());
+    assert_eq!(slow, fast);
+}
+
+#[test]
+fn another_seed_rides_another_way() {
+    assert_ne!(ride(16, 10, 16).report.path, ride(17, 10, 16).report.path);
+}
+
+#[test]
+fn two_minutes_cover_the_whole_street_both_ways_without_leaving_it() {
+    let places = ride(16, 120, 16).places;
+    let far = places.iter().position(|place| place.z < -260.0);
+    let back = far.and_then(|far| places[far..].iter().position(|place| place.z > -30.0));
+    assert!(back.is_some(), "the bike did not reach the end and come back");
+
+    let edge = Vec2::new(street::WIDTH / 2.0, street::HALF_LENGTH);
+    let outside = places.iter().find(|place| place.xz().abs().cmpgt(edge).any());
+    assert_eq!(outside, None);
+
+    let metres: f32 = places.windows(2).map(|pair| pair[0].distance(pair[1])).sum();
+    assert!(metres > 1_200.0, "the bike only rode {metres} m");
+}
+
+#[test]
+fn the_report_says_that_nobody_chases_the_bike() {
+    let report = ride(16, 1, 16).report;
+    assert!(report.notes.iter().any(|note| note.contains("no chase")), "{:?}", report.notes);
+}

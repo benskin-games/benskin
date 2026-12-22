@@ -1,5 +1,5 @@
 [workspace]
-members = ["crates/sim", "crates/game", "crates/updater"]
+members = ["crates/sim", "crates/game", "crates/updater", "crates/bench"]
 resolver = "3"
 
 [workspace.package]
@@ -22,6 +22,7 @@ bevy = { version = "=0.20.1", default-features = false, features = [
     "x11",
     "3d_bevy_render",
 ] }
+benskin-bench = { path = "crates/bench" }
 benskin-sim = { path = "crates/sim" }
 benskin-updater = { path = "crates/updater" }
 fastrand = "=2.3.0"
