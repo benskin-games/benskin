@@ -5,10 +5,11 @@ use std::time::Duration;
 use benskin::{
     SimulationPlugin,
     bike::{Bike, Controls},
+    client::Client,
 };
 use bevy::{ecs::query::QuerySingleError, prelude::*, time::TimeUpdateStrategy};
 
-fn ride(controls: Controls, frames: u32) -> Result<Transform, QuerySingleError> {
+fn app_after(controls: Controls, frames: u32) -> App {
     let mut app = App::new();
     app.add_plugins((MinimalPlugins, TransformPlugin, SimulationPlugin))
         .insert_resource(TimeUpdateStrategy::ManualDuration(Duration::from_millis(16)));
@@ -19,9 +20,19 @@ fn ride(controls: Controls, frames: u32) -> Result<Transform, QuerySingleError> 
     for _ in 0..frames {
         app.update();
     }
+    app
+}
+
+fn ride(controls: Controls, frames: u32) -> Result<Transform, QuerySingleError> {
+    let mut app = app_after(controls, frames);
     let world = app.world_mut();
-    let mut bikes = world.query_filtered::<&Transform, With<Bike>>();
-    bikes.single(world).copied()
+    world.query_filtered::<&Transform, With<Bike>>().single(world).copied()
+}
+
+fn clients_after(controls: Controls, frames: u32) -> usize {
+    let mut app = app_after(controls, frames);
+    let world = app.world_mut();
+    world.query::<&Client>().iter(world).count()
 }
 
 #[test]
@@ -47,4 +58,21 @@ fn bike_stays_upright_over_the_first_bump() {
     let bike = ride(Controls { throttle: 1.0, steer: 0.0 }, 400).unwrap();
     assert!(bike.translation.z < -65.0, "bike is at {}", bike.translation);
     assert!(bike.up().y > 0.99, "bike leans: {}", bike.up().y);
+}
+
+const PAST_THE_THIRD_BUMP_AT_FULL_SPEED: u32 = 800;
+const PAST_THE_THIRD_BUMP_SLOWLY: u32 = 2_400;
+
+#[test]
+fn careless_riding_over_three_bumps_loses_the_client() {
+    let controls = Controls { throttle: 1.0, steer: 0.0 };
+    assert_eq!(clients_after(controls, PAST_THE_THIRD_BUMP_AT_FULL_SPEED), 0);
+}
+
+#[test]
+fn careful_riding_over_the_same_bumps_keeps_the_client() {
+    let controls = Controls { throttle: 0.3, steer: 0.0 };
+    let bike = ride(controls, PAST_THE_THIRD_BUMP_SLOWLY).unwrap();
+    assert!(bike.translation.z < -135.0, "the bike only reached {}", bike.translation);
+    assert_eq!(clients_after(controls, PAST_THE_THIRD_BUMP_SLOWLY), 1);
 }

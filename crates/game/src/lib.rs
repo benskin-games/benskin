@@ -4,6 +4,7 @@ use avian3d::prelude::*;
 use bevy::prelude::*;
 
 pub mod bike;
+pub mod client;
 pub mod street;
 pub mod touch;
 pub mod view;
@@ -13,6 +14,11 @@ pub struct SimulationPlugin;
 
 impl Plugin for SimulationPlugin {
     fn build(&self, app: &mut App) {
-        app.add_plugins((PhysicsPlugins::default(), bike::BikePlugin, street::StreetPlugin));
+        app.add_plugins((
+            PhysicsPlugins::default(),
+            bike::BikePlugin,
+            client::ClientPlugin,
+            street::StreetPlugin,
+        ));
     }
 }

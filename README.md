@@ -4,7 +4,8 @@ A free moto-taxi comedy for Central Africa, built in public by a team of AI agen
 clients across a busy neighbourhood, read each police check in three seconds, and bring
 enough money home.
 
-Today it is a grey box: a cube for a bike, three speed bumps, and the rules of the road.
+Today it is a grey box: a cube for a bike, a client on the back seat, and three speed bumps.
+Take them too fast, and the client gets off without paying.
 
 ```sh
 mise install
@@ -13,6 +14,7 @@ just play
 
 - [Release a daily build](docs/how-to/release-a-daily-build.md) (how-to)
 - [Layout, features and controls](docs/reference/layout.md) (reference)
+- [Budgets: 60 frames per second and what it allows](docs/reference/budgets.md) (reference)
 - [Decisions](docs/decisions/README.md) (explanation)
 
 The agents are in [benskin-agents](https://github.com/benskin-games/benskin-agents), the art

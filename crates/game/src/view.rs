@@ -1,9 +1,11 @@
 //! Everything the player sees and presses.
 
+use benskin_sim::comfort::Mood;
 use bevy::{input::touch::Touches, prelude::*, window::PrimaryWindow};
 
 use crate::{
     bike::{self, Bike, Controls},
+    client::{self, Client},
     street::{self, Bump, Ground},
     touch,
 };
@@ -19,7 +21,7 @@ impl Plugin for ViewPlugin {
         app.insert_resource(ClearColor(Color::srgb(0.62, 0.78, 0.88)))
             .add_systems(Startup, spawn_camera)
             .add_systems(PreUpdate, read_input.after(bevy::input::InputSystems))
-            .add_systems(Update, (dress, follow));
+            .add_systems(Update, (dress, dress_clients, follow));
     }
 }
 
@@ -77,6 +79,33 @@ fn dress(
         commands
             .entity(entity)
             .insert((Mesh3d(meshes.add(mesh)), MeshMaterial3d(materials.add(color))));
+    }
+}
+
+/// The mood a client's colour shows.
+#[derive(Component, PartialEq)]
+struct ShownMood(Mood);
+
+fn dress_clients(
+    mut commands: Commands,
+    mut meshes: ResMut<Assets<Mesh>>,
+    mut materials: ResMut<Assets<StandardMaterial>>,
+    clients: Query<(Entity, &Client, Option<&ShownMood>), Changed<Client>>,
+) {
+    for (entity, client, shown) in &clients {
+        let mood = client.mood();
+        if shown == Some(&ShownMood(mood)) {
+            continue;
+        }
+        let color = match mood {
+            Mood::Calm => Color::srgb(0.18, 0.38, 0.66),
+            Mood::Worried | Mood::WantsOff => Color::srgb(0.95, 0.55, 0.1),
+        };
+        commands.entity(entity).insert((
+            ShownMood(mood),
+            Mesh3d(meshes.add(Cuboid::from_size(client::SIZE))),
+            MeshMaterial3d(materials.add(color)),
+        ));
     }
 }
 

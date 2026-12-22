@@ -1,6 +1,7 @@
 //! Rules of Benskin, free of any engine so thousands of days can run in a second.
 
 pub mod checkpoint;
+pub mod comfort;
 pub mod day;
 pub mod passenger;
 pub mod tariffs;

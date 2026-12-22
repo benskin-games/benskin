@@ -18,7 +18,9 @@ Rules of this repository that override the skills:
 2. `crates/sim` never depends on Bevy. `crates/game` calls a rule and never copies it.
 3. Every amount of money is in `data/tariffs.toml`. Only a person sets `calibrated = true`.
 4. Store builds never turn on the `self-update` feature.
-5. A change to money, updates or workflows is high tier.
+5. The game holds 60 frames per second. [The budgets](docs/reference/budgets.md) are limits,
+   not goals.
+6. A change to money, updates or workflows is high tier.
 
 ## Commands
 
