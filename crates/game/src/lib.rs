@@ -18,6 +18,7 @@ impl Plugin for SimulationPlugin {
             PhysicsPlugins::default(),
             bike::BikePlugin,
             client::ClientPlugin,
+            hazard::HazardPlugin,
             street::StreetPlugin,
         ));
     }

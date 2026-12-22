@@ -1,6 +1,10 @@
 //! Potholes, puddles and goats: the hazards on the street.
 
+use avian3d::prelude::*;
+use benskin_sim::hazard::{goat_shock, pothole_kick};
 use bevy::prelude::*;
+
+use crate::{bike::Bike, street};
 
 /// Size of a pothole, in metres.
 pub const POTHOLE_SIZE: Vec3 = Vec3::new(1.2, 0.2, 1.0);
@@ -21,17 +25,113 @@ pub struct Puddle;
 #[derive(Component)]
 pub struct Goat;
 
+/// A bumped goat. It runs until it leaves the street, and nobody bumps it twice.
+#[derive(Component)]
+struct Running;
+
+/// In metres per second.
+const WALKING_SPEED: f32 = 1.2;
+/// In metres per second.
+const RUNNING_SPEED: f32 = 6.0;
+/// How far from the middle of the street a goat turns back, in metres.
+const TURNING_POINT: f32 = 5.0;
+
+/// Lets the hazards act on the bike, and the goats walk.
+pub struct HazardPlugin;
+
+impl Plugin for HazardPlugin {
+    fn build(&self, app: &mut App) {
+        app.add_observer(hit_pothole)
+            .add_observer(bump_goat)
+            .add_systems(FixedUpdate, (turn_back, leave_the_street));
+    }
+}
+
 /// A pothole centred at `x`, `z` on the ground.
 pub fn pothole(x: f32, z: f32) -> impl Bundle {
-    (Name::new("Pothole"), Pothole, Transform::from_xyz(x, 0.0, z))
+    (
+        Name::new("Pothole"),
+        Pothole,
+        RigidBody::Static,
+        Collider::cuboid(POTHOLE_SIZE.x, POTHOLE_SIZE.y, POTHOLE_SIZE.z),
+        Sensor,
+        CollisionEventsEnabled,
+        Transform::from_xyz(x, 0.0, z),
+    )
 }
 
 /// A puddle centred at `x`, `z` on the ground.
 pub fn puddle(x: f32, z: f32) -> impl Bundle {
-    (Name::new("Puddle"), Puddle, Transform::from_xyz(x, 0.0, z))
+    (
+        Name::new("Puddle"),
+        Puddle,
+        RigidBody::Static,
+        Collider::cuboid(PUDDLE_SIZE.x, PUDDLE_SIZE.y, PUDDLE_SIZE.z),
+        Sensor,
+        CollidingEntities::default(),
+        Transform::from_xyz(x, 0.0, z),
+    )
 }
 
 /// A goat centred at `x`, `z`, standing on the ground.
 pub fn goat(x: f32, z: f32) -> impl Bundle {
-    (Name::new("Goat"), Goat, Transform::from_xyz(x, GOAT_SIZE.y / 2.0, z))
+    (
+        Name::new("Goat"),
+        Goat,
+        RigidBody::Kinematic,
+        LinearVelocity(Vec3::X * WALKING_SPEED),
+        Collider::cuboid(GOAT_SIZE.x, GOAT_SIZE.y, GOAT_SIZE.z),
+        Sensor,
+        CollisionEventsEnabled,
+        Transform::from_xyz(x, GOAT_SIZE.y / 2.0, z),
+    )
+}
+
+type Moving = (&'static Transform, &'static mut LinearVelocity);
+type CalmGoat = (With<Goat>, Without<Running>);
+
+/// Only throws the bike up: landing gives the client the second jolt.
+fn hit_pothole(
+    hit: On<CollisionStart>,
+    potholes: Query<(), With<Pothole>>,
+    mut bikes: Query<Moving, With<Bike>>,
+) {
+    if !potholes.contains(hit.collider1) {
+        return;
+    }
+    if let Ok((transform, mut velocity)) = bikes.get_mut(hit.collider2) {
+        velocity.y = pothole_kick(velocity.dot(*transform.forward()));
+    }
+}
+
+fn bump_goat(
+    hit: On<CollisionStart>,
+    mut commands: Commands,
+    mut goats: Query<Moving, CalmGoat>,
+    mut bikes: Query<Moving, (With<Bike>, Without<Goat>)>,
+) {
+    let Ok((goat, mut escape)) = goats.get_mut(hit.collider1) else { return };
+    let Ok((bike, mut velocity)) = bikes.get_mut(hit.collider2) else { return };
+    let forward = *bike.forward();
+    let shock = goat_shock(velocity.dot(forward));
+    velocity.0 -= forward * shock;
+    escape.x = RUNNING_SPEED.copysign(goat.translation.x - bike.translation.x);
+    commands.entity(hit.collider1).insert(Running);
+}
+
+fn turn_back(mut goats: Query<Moving, CalmGoat>) {
+    for (transform, mut velocity) in &mut goats {
+        let x = transform.translation.x;
+        if x.abs() > TURNING_POINT {
+            velocity.x = -WALKING_SPEED.copysign(x);
+        }
+    }
+}
+
+fn leave_the_street(mut commands: Commands, goats: Query<(Entity, &Transform), With<Running>>) {
+    for (goat, transform) in &goats {
+        if transform.translation.x.abs() > street::WIDTH / 2.0 {
+            commands.entity(goat).despawn();
+        }
+    }
 }

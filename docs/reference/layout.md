@@ -2,8 +2,8 @@
 
 | Path | Holds | Depends on |
 |---|---|---|
-| `crates/sim` | Rules of the encounters, client comfort, money, simulated days | No engine |
-| `crates/game` | Bike, clients, street, camera, input | Bevy, Avian, `crates/sim` |
+| `crates/sim` | Rules of encounters, potholes, puddles, goats, client comfort, money, simulated days | No engine |
+| `crates/game` | Bike, clients, street with bumps, potholes, puddles and goats, camera, input | Bevy, Avian, `crates/sim` |
 | `crates/updater` | Desktop updates | Velopack |
 | `data/tariffs.toml` | Every price and duration | Nothing |
 | `web/index.html`, `Trunk.toml` | The page that hosts the browser version, and how it is built | Trunk |

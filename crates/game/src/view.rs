@@ -1,11 +1,14 @@
 //! Everything the player sees and presses.
 
+use std::marker::PhantomData;
+
 use benskin_sim::comfort::Mood;
 use bevy::prelude::*;
 
 use crate::{
     bike::{self, Bike, Controls},
     client::{self, Client},
+    hazard::{self, Goat, Pothole, Puddle},
     street::{self, Bump, Ground},
 };
 
@@ -20,7 +23,17 @@ impl Plugin for ViewPlugin {
         app.insert_resource(ClearColor(Color::srgb(0.62, 0.78, 0.88)))
             .add_systems(Startup, spawn_camera)
             .add_systems(PreUpdate, read_keyboard.after(bevy::input::InputSystems))
-            .add_systems(Update, (dress, dress_clients, follow));
+            .add_systems(Update, (dress_clients, follow));
+
+        let ground = Vec3::new(street::WIDTH, 1.0, street::HALF_LENGTH * 2.0);
+        let bump = Cylinder::new(street::BUMP_RADIUS, street::BUMP_LENGTH);
+        let boxed = Cuboid::from_size;
+        add_look::<Bike>(app, boxed(bike::SIZE), Color::srgb(0.85, 0.2, 0.15));
+        add_look::<Ground>(app, boxed(ground), Color::srgb(0.55, 0.4, 0.3));
+        add_look::<Bump>(app, bump.mesh().resolution(96), Color::srgb(0.95, 0.8, 0.2));
+        add_look::<Pothole>(app, flat(hazard::POTHOLE_SIZE), Color::srgb(0.05, 0.05, 0.06));
+        add_look::<Puddle>(app, flat(hazard::PUDDLE_SIZE), Color::srgb(0.25, 0.4, 0.55));
+        add_look::<Goat>(app, boxed(hazard::GOAT_SIZE), Color::srgb(0.93, 0.9, 0.82));
     }
 }
 
@@ -45,28 +58,37 @@ fn read_keyboard(keys: Res<ButtonInput<KeyCode>>, mut controls: ResMut<Controls>
         axis([KeyCode::ArrowLeft, KeyCode::KeyA], [KeyCode::ArrowRight, KeyCode::KeyD]);
 }
 
-type Undressed = (Or<(With<Bike>, With<Ground>, With<Bump>)>, Without<Mesh3d>);
+/// The grey-box shape and colour of every `Body`.
+#[derive(Resource)]
+struct Look<Body> {
+    mesh: Handle<Mesh>,
+    material: Handle<StandardMaterial>,
+    body: PhantomData<Body>,
+}
 
-fn dress(
+fn add_look<Body: Component>(app: &mut App, shape: impl Into<Mesh>, color: Color) {
+    let world = app.world_mut();
+    let mesh = world.resource_mut::<Assets<Mesh>>().add(shape);
+    let material = world.resource_mut::<Assets<StandardMaterial>>().add(color);
+    app.insert_resource(Look::<Body> { mesh, material, body: PhantomData })
+        .add_systems(Update, dress::<Body>);
+}
+
+fn dress<Body: Component>(
     mut commands: Commands,
-    mut meshes: ResMut<Assets<Mesh>>,
-    mut materials: ResMut<Assets<StandardMaterial>>,
-    bodies: Query<(Entity, Has<Bike>, Has<Ground>), Undressed>,
+    look: Res<Look<Body>>,
+    bodies: Query<Entity, (With<Body>, Without<Mesh3d>)>,
 ) {
-    for (entity, is_bike, is_ground) in &bodies {
-        let (mesh, color): (Mesh, _) = if is_bike {
-            (Cuboid::from_size(bike::SIZE).into(), Color::srgb(0.85, 0.2, 0.15))
-        } else if is_ground {
-            let size = Vec3::new(street::WIDTH, 1.0, street::HALF_LENGTH * 2.0);
-            (Cuboid::from_size(size).into(), Color::srgb(0.55, 0.4, 0.3))
-        } else {
-            let bump = Cylinder::new(street::BUMP_RADIUS, street::BUMP_LENGTH);
-            (bump.mesh().resolution(96).into(), Color::srgb(0.95, 0.8, 0.2))
-        };
+    for body in &bodies {
         commands
-            .entity(entity)
-            .insert((Mesh3d(meshes.add(mesh)), MeshMaterial3d(materials.add(color))));
+            .entity(body)
+            .insert((Mesh3d(look.mesh.clone()), MeshMaterial3d(look.material.clone())));
     }
+}
+
+/// Something lying on the road: its top is 1 cm above the ground, so the two never flicker.
+fn flat(size: Vec3) -> Cuboid {
+    Cuboid::from_size(size.with_y(0.02))
 }
 
 /// The mood a client's colour shows.

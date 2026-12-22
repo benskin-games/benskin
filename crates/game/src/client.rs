@@ -34,7 +34,7 @@ impl Plugin for ClientPlugin {
     fn build(&self, app: &mut App) {
         app.add_message::<RideLost>()
             .add_systems(PostStartup, seat_first_client)
-            .add_systems(FixedUpdate, (feel_the_road, get_off).chain());
+            .add_systems(FixedUpdate, (feel_the_road.after(bike::drive), get_off).chain());
     }
 }
 
@@ -50,10 +50,11 @@ fn seat_first_client(mut commands: Commands, bike: Single<Entity, With<Bike>>) {
 fn feel_the_road(
     bike: Single<&LinearVelocity, With<Bike>>,
     mut clients: Query<&mut Client>,
-    mut last_vertical_speed: Local<f32>,
+    mut last_velocity: Local<Vec3>,
 ) {
-    let jolt = bike.y - *last_vertical_speed;
-    *last_vertical_speed = bike.y;
+    let velocity = bike.0;
+    let jolt = velocity.distance(*last_velocity);
+    *last_velocity = velocity;
     for mut client in &mut clients {
         client.comfort.jolt(jolt);
     }
