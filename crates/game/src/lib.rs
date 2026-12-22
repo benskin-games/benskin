@@ -6,6 +6,7 @@ use bevy::prelude::*;
 pub mod bike;
 pub mod client;
 pub mod hazard;
+pub mod soak;
 pub mod street;
 pub mod touch;
 pub mod view;
