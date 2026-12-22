@@ -1,4 +1,4 @@
-//! Objects beside the street. Their models come from `just assets`.
+//! Objects beside the street. `assets/models/SOURCES.txt` says where their models come from.
 
 use std::f32::consts::FRAC_PI_2;
 
@@ -73,7 +73,10 @@ fn replace_missing_models(
     benches: Query<(Entity, &WorldAssetRoot), With<Bench>>,
 ) {
     for failure in failures.read() {
-        error!("no model at {}: a grey box replaces it. Run `just assets`.", failure.path);
+        error!(
+            "cannot load {}: a grey box replaces it. Install the game again, or restore the file from git.",
+            failure.path.without_label()
+        );
         for (bench, _) in benches.iter().filter(|(_, model)| model.id() == failure.id) {
             let shape = Cuboid::from_size(BENCH_SIZE).mesh().build();
             commands.entity(bench).insert((
