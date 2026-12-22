@@ -30,6 +30,14 @@ const CAMERA_STIFFNESS: f32 = 5.0;
 // The approved colours, from `style/palette.toml` in the `benskin-assets` repository.
 const BIKE_RED: Color = Color::srgb_u8(0xc8, 0x36, 0x2b);
 const CHARCOAL: Color = Color::srgb_u8(0x1e, 0x1b, 0x1a);
+const CREAM: Color = Color::srgb_u8(0xea, 0xdf, 0xc8);
+
+/// Taller than the client behind, so the camera sees both.
+const DRIVER_SIZE: Vec3 = Vec3::new(0.45, 1.15, 0.4);
+
+// Together, they show the ground in its approved colours, and the red bike stays red in the shade.
+const SUNLIGHT: f32 = 4_000.0;
+const SKY_LIGHT: f32 = 400.0;
 
 /// Up to this distance from the camera, in metres, a piece of ground shows all its detail.
 const FINE_UNTIL: f32 = 45.0;
@@ -45,6 +53,7 @@ pub struct ViewPlugin;
 impl Plugin for ViewPlugin {
     fn build(&self, app: &mut App) {
         app.insert_resource(ClearColor(Color::srgb(0.62, 0.78, 0.88)))
+            .insert_resource(GlobalAmbientLight { brightness: SKY_LIGHT, ..default() })
             .add_systems(Startup, spawn_camera)
             .add_systems(PreUpdate, read_input.after(bevy::input::InputSystems))
             .add_systems(Update, (dress_clients, dress_the_ground, follow));
@@ -64,7 +73,7 @@ fn spawn_camera(mut commands: Commands) {
         Transform::from_translation(CAMERA_OFFSET).looking_at(Vec3::Y, Vec3::Y),
     ));
     commands.spawn((
-        DirectionalLight::default(),
+        DirectionalLight { illuminance: SUNLIGHT, ..default() },
         Transform::from_xyz(20.0, 40.0, 10.0).looking_at(Vec3::ZERO, Vec3::Y),
     ));
 }
@@ -119,19 +128,24 @@ fn dress<Body: Component>(
     }
 }
 
-/// A red box on two dark wheels, which keep it apart from red earth.
+/// A red box on two dark wheels, with its driver. Red earth is as bright as the approved red, so
+/// the light driver and the dark wheels are what keeps the bike easy to see there.
 fn bike_mesh() -> Mesh {
     let radius = bike::SIZE.x / 2.0;
     let body = Vec3::new(bike::SIZE.x, bike::SIZE.y - radius, bike::SIZE.z);
     let mut mesh =
         painted(Cuboid::from_size(body).into(), BIKE_RED).translated_by(Vec3::Y * (radius / 2.0));
-    for side in [-0.5, 0.5] {
+    let seat = Vec3::Y * ((bike::SIZE.y + DRIVER_SIZE.y) / 2.0);
+    let driver = painted(Cuboid::from_size(DRIVER_SIZE).into(), CREAM).translated_by(seat);
+    let wheels = [-0.5, 0.5].map(|side| {
         let axle = Vec3::new(0.0, radius - bike::SIZE.y / 2.0, side * bike::WHEELBASE);
-        let wheel = painted(Cylinder::new(radius, bike::SIZE.x * 0.6).into(), CHARCOAL)
+        painted(Cylinder::new(radius, bike::SIZE.x * 0.6).into(), CHARCOAL)
             .rotated_by(Quat::from_rotation_z(FRAC_PI_2))
-            .translated_by(axle);
-        // Both meshes have the same attributes, so merging them cannot fail.
-        let _ = mesh.merge(&wheel);
+            .translated_by(axle)
+    });
+    for part in [driver].iter().chain(&wheels) {
+        // All parts have the same attributes, so merging them cannot fail.
+        let _ = mesh.merge(part);
     }
     mesh
 }
