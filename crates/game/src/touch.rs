@@ -15,12 +15,15 @@ pub(crate) fn controls(
     fingers: impl IntoIterator<Item = (u64, Vec2, Vec2)>,
     screen: Vec2,
 ) -> Option<Controls> {
-    let width = screen.x.max(1.0);
+    let width = if screen.x.is_finite() { screen.x.max(1.0) } else { 1.0 };
     let mut touched = false;
     let mut throttle = 0.0;
     let mut steer: Option<(u64, f32)> = None;
 
     for (id, start, position) in fingers {
+        if !start.is_finite() || !position.is_finite() {
+            continue;
+        }
         touched = true;
         if start.x < width / 2.0 {
             let value = (-(position.x - start.x) / (width * STEER_TRAVEL)).clamp(-1.0, 1.0);
@@ -62,10 +65,49 @@ mod tests {
     }
 
     #[test]
-    fn steering_stops_at_full_lock() {
-        let controls =
-            controls([(1, LEFT_START, LEFT_START - Vec2::X * 10_000.0)], SCREEN).unwrap();
+    fn steering_stops_at_full_lock_both_ways() {
+        let left = controls([(1, LEFT_START, LEFT_START - Vec2::X * 10_000.0)], SCREEN).unwrap();
+        let right = controls([(1, LEFT_START, LEFT_START + Vec2::X * 10_000.0)], SCREEN).unwrap();
+        assert_eq!(left.steer, 1.0);
+        assert_eq!(right.steer, -1.0);
+    }
+
+    #[test]
+    fn steering_travel_is_a_share_of_the_screen_width() {
+        let controls = controls([(1, LEFT_START, LEFT_START - Vec2::X * 60.0)], SCREEN).unwrap();
+        assert!((controls.steer - 0.5).abs() < f32::EPSILON);
+    }
+
+    #[test]
+    fn a_zero_width_screen_is_safe() {
+        let controls = controls([(1, Vec2::ZERO, Vec2::new(-10.0, 0.0))], Vec2::ZERO).unwrap();
+        assert!(controls.steer.is_finite());
         assert_eq!(controls.steer, 1.0);
+    }
+
+    #[test]
+    fn the_lowest_left_finger_steers() {
+        let controls = controls(
+            [
+                (2, LEFT_START, LEFT_START + Vec2::X * 60.0),
+                (1, LEFT_START, LEFT_START - Vec2::X * 60.0),
+            ],
+            SCREEN,
+        )
+        .unwrap();
+        assert!(controls.steer > 0.0);
+    }
+
+    #[test]
+    fn malformed_touch_coordinates_are_ignored() {
+        let controls = controls(
+            [
+                (1, Vec2::new(f32::NAN, 320.0), RIGHT_START),
+                (2, LEFT_START, Vec2::new(f32::INFINITY, 320.0)),
+            ],
+            SCREEN,
+        );
+        assert_eq!(controls, None);
     }
 
     #[test]
