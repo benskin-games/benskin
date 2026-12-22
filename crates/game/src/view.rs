@@ -1,21 +1,43 @@
 //! Everything the player sees and presses.
 
-use std::marker::PhantomData;
+use std::{f32::consts::FRAC_PI_2, marker::PhantomData};
 
-use benskin_sim::comfort::Mood;
-use bevy::{input::touch::Touches, prelude::*, window::PrimaryWindow};
+use benskin_sim::{
+    comfort::Mood,
+    relief::{Relief, Surface},
+};
+use bevy::{
+    asset::RenderAssetUsages,
+    camera::visibility::VisibilityRange,
+    input::touch::Touches,
+    mesh::{Indices, PrimitiveTopology},
+    prelude::*,
+    window::PrimaryWindow,
+};
 
 use crate::{
     bike::{self, Bike, Controls},
     client::{self, Client},
-    ground::Ground,
-    hazard::{self, Goat, Pothole, Puddle},
+    ground::{COARSE, Detail, FINE, Grid, Ground, Shape},
+    hazard::{self, Goat, Puddle},
     street::{self, Bump},
     touch,
 };
 
 const CAMERA_OFFSET: Vec3 = Vec3::new(0.0, 4.0, 8.0);
 const CAMERA_STIFFNESS: f32 = 5.0;
+
+// The approved colours, from `style/palette.toml` in the `benskin-assets` repository.
+const BIKE_RED: Color = Color::srgb_u8(0xc8, 0x36, 0x2b);
+const CHARCOAL: Color = Color::srgb_u8(0x1e, 0x1b, 0x1a);
+
+/// Up to this distance from the camera, in metres, a piece of ground shows all its detail.
+const FINE_UNTIL: f32 = 45.0;
+/// Further than the camera sees, in metres.
+const OUT_OF_SIGHT: f32 = 2_000.0;
+/// Height of the edge that hangs from both ends of a piece, in metres. It hides the gap between
+/// two pieces that show a different amount of detail.
+const SKIRT: f32 = 0.3;
 
 /// Camera, light, grey-box shapes and keyboard.
 pub struct ViewPlugin;
@@ -25,15 +47,12 @@ impl Plugin for ViewPlugin {
         app.insert_resource(ClearColor(Color::srgb(0.62, 0.78, 0.88)))
             .add_systems(Startup, spawn_camera)
             .add_systems(PreUpdate, read_input.after(bevy::input::InputSystems))
-            .add_systems(Update, (dress_clients, follow));
+            .add_systems(Update, (dress_clients, dress_the_ground, follow));
 
-        let ground = Vec3::new(street::WIDTH, 1.0, street::HALF_LENGTH * 2.0);
         let bump = Cylinder::new(street::BUMP_RADIUS, street::BUMP_LENGTH);
         let boxed = Cuboid::from_size;
-        add_look::<Bike>(app, boxed(bike::SIZE), Color::srgb(0.85, 0.2, 0.15));
-        add_look::<Ground>(app, boxed(ground), Color::srgb(0.55, 0.4, 0.3));
+        add_look::<Bike>(app, bike_mesh(), Color::WHITE);
         add_look::<Bump>(app, bump.mesh().resolution(96), Color::srgb(0.95, 0.8, 0.2));
-        add_look::<Pothole>(app, flat(hazard::POTHOLE_SIZE), Color::srgb(0.05, 0.05, 0.06));
         add_look::<Puddle>(app, flat(hazard::PUDDLE_SIZE), Color::srgb(0.25, 0.4, 0.55));
         add_look::<Goat>(app, boxed(hazard::GOAT_SIZE), Color::srgb(0.93, 0.9, 0.82));
     }
@@ -100,6 +119,100 @@ fn dress<Body: Component>(
     }
 }
 
+/// A red box on two dark wheels, which keep it apart from red earth.
+fn bike_mesh() -> Mesh {
+    let radius = bike::SIZE.x / 2.0;
+    let body = Vec3::new(bike::SIZE.x, bike::SIZE.y - radius, bike::SIZE.z);
+    let mut mesh =
+        painted(Cuboid::from_size(body).into(), BIKE_RED).translated_by(Vec3::Y * (radius / 2.0));
+    for side in [-0.5, 0.5] {
+        let axle = Vec3::new(0.0, radius - bike::SIZE.y / 2.0, side * bike::WHEELBASE);
+        let wheel = painted(Cylinder::new(radius, bike::SIZE.x * 0.6).into(), CHARCOAL)
+            .rotated_by(Quat::from_rotation_z(FRAC_PI_2))
+            .translated_by(axle);
+        // Both meshes have the same attributes, so merging them cannot fail.
+        let _ = mesh.merge(&wheel);
+    }
+    mesh
+}
+
+fn painted(mesh: Mesh, color: Color) -> Mesh {
+    let colors = vec![color.to_linear().to_f32_array(); mesh.count_vertices()];
+    mesh.with_inserted_attribute(Mesh::ATTRIBUTE_COLOR, colors)
+}
+
+fn surface_color(surface: Surface) -> Color {
+    match surface {
+        Surface::Dust => Color::srgb_u8(0xc9, 0x8b, 0x5e),
+        Surface::RedEarth => Color::srgb_u8(0xa8, 0x53, 0x2b),
+        Surface::WetEarth => Color::srgb_u8(0x6b, 0x32, 0x19),
+        Surface::Asphalt => Color::srgb_u8(0x4a, 0x4a, 0x4f),
+    }
+}
+
+/// The piece of ground centred at `z` along the street, with its colours in its corners.
+fn ground_mesh(relief: &Relief, z: f32, detail: Detail) -> Mesh {
+    let Grid { mut corners, mut triangles, columns } = Grid::new(relief, z, detail);
+    let first_of_last_row = corners.len() as u32 - columns;
+    for (row, outwards) in [(0, false), (first_of_last_row, true)] {
+        let hanging = corners.len() as u32;
+        for column in 0..columns {
+            let corner = corners[(row + column) as usize];
+            corners.push(corner - Vec3::Y * SKIRT);
+        }
+        for column in 0..columns - 1 {
+            let (top, low) = (row + column, hanging + column);
+            let faces = [[top, low, top + 1], [top + 1, low, low + 1]];
+            triangles.extend(faces.map(|[a, b, c]| if outwards { [a, b, c] } else { [a, c, b] }));
+        }
+    }
+
+    let normals: Vec<_> = corners.iter().map(|at| normal(relief, at.x, z + at.z)).collect();
+    let colors: Vec<_> = corners
+        .iter()
+        .map(|at| surface_color(relief.surface(at.x, z + at.z)).to_linear().to_f32_array())
+        .collect();
+    Mesh::new(PrimitiveTopology::TriangleList, RenderAssetUsages::RENDER_WORLD)
+        .with_inserted_attribute(Mesh::ATTRIBUTE_POSITION, corners)
+        .with_inserted_attribute(Mesh::ATTRIBUTE_NORMAL, normals)
+        .with_inserted_attribute(Mesh::ATTRIBUTE_COLOR, colors)
+        .with_inserted_indices(Indices::U32(triangles.into_flattened()))
+}
+
+/// Read from the shape, not from the triangles: two pieces then meet without a visible line.
+fn normal(relief: &Relief, x: f32, z: f32) -> Vec3 {
+    const STEP: f32 = 0.125;
+    let across = relief.height(x - STEP, z) - relief.height(x + STEP, z);
+    let along = relief.height(x, z - STEP) - relief.height(x, z + STEP);
+    Vec3::new(across, 2.0 * STEP, along).normalize()
+}
+
+/// Each piece has two meshes, and the camera sees one of them, depending on its distance.
+fn dress_the_ground(
+    mut commands: Commands,
+    shape: Res<Shape>,
+    mut meshes: ResMut<Assets<Mesh>>,
+    mut materials: ResMut<Assets<StandardMaterial>>,
+    pieces: Query<(Entity, &Transform), Added<Ground>>,
+) {
+    if pieces.is_empty() {
+        return;
+    }
+    let material = materials.add(StandardMaterial { perceptual_roughness: 1.0, ..default() });
+    for (piece, transform) in &pieces {
+        let mut look = |detail, from, until| {
+            (
+                Mesh3d(meshes.add(ground_mesh(&shape.0, transform.translation.z, detail))),
+                MeshMaterial3d(material.clone()),
+                VisibilityRange::abrupt(from, until),
+            )
+        };
+        let nearby = look(FINE, 0.0, FINE_UNTIL);
+        let far_away = look(COARSE, FINE_UNTIL, OUT_OF_SIGHT);
+        commands.entity(piece).insert(nearby).with_child(far_away);
+    }
+}
+
 /// Something lying on the road: its top is 1 cm above the ground, so the two never flicker.
 fn flat(size: Vec3) -> Cuboid {
     Cuboid::from_size(size.with_y(0.02))
@@ -137,21 +250,19 @@ fn follow(
     bike: Single<&Transform, (With<Bike>, Without<Camera3d>)>,
     mut camera: Single<&mut Transform, With<Camera3d>>,
 ) {
-    let wanted = bike.translation + bike.rotation * CAMERA_OFFSET;
+    // Without the pitch of the bike, or each bump would swing the camera.
+    let wanted =
+        bike.translation + Vec3::Y * CAMERA_OFFSET.y - bike::heading(&bike) * CAMERA_OFFSET.z;
     let blend = 1.0 - (-CAMERA_STIFFNESS * time.delta_secs()).exp();
     camera.translation = camera.translation.lerp(wanted, blend);
     camera.look_at(bike.translation + Vec3::Y, Vec3::Y);
 }
 
 #[cfg(test)]
-fn dress_the_ground() {}
-
-#[cfg(test)]
 mod tests {
     use super::*;
     use crate::ground;
     use avian3d::prelude::Collider;
-    use bevy::camera::visibility::VisibilityRange;
     use bevy::{
         input::touch::{TouchInput, TouchPhase},
         window::WindowResolution,

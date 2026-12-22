@@ -3,13 +3,36 @@
 //! Everything comes from a seed, with additions and products only, so the same seed gives the
 //! same street on every machine. Lengths are in metres.
 
+/// Distance between two swells of the ground.
+const SWELL_LENGTH: f32 = 11.0;
+const SWELL_HEIGHT: f32 = 0.25;
+/// Distance between two of the bumps that a wheel feels.
+const ROUGH_LENGTH: f32 = 2.8;
+const ROUGH_HEIGHT: f32 = 0.12;
+
 /// Distance from the middle of the street to each of the two ruts.
-#[cfg(test)]
 const RUT_OFFSET: f32 = 1.0;
+const RUT_HALF_WIDTH: f32 = 0.45;
+const RUT_DEPTH: f32 = 0.045;
+/// How far the ruts wander sideways.
+const RUT_WANDER: f32 = 0.5;
+const RUT_WANDER_LENGTH: f32 = 17.0;
+
+/// Size of the patches of asphalt, and of the areas of dust and red earth.
+const PATCH_LENGTH: f32 = 6.0;
+/// Noise above which old asphalt remains. Lower means more asphalt.
+const ASPHALT_FROM: f32 = 0.38;
+/// Noise over which the broken edge of the asphalt climbs to its full height.
+const ASPHALT_EDGE: f32 = 0.12;
+const ASPHALT_HEIGHT: f32 = 0.03;
+/// Half the width of the strip that was once asphalted.
+const ASPHALT_HALF_WIDTH: f32 = 5.0;
+
 /// Around a speed bump, the ground is level up to the first distance, and rough again after the
 /// second.
-#[cfg(test)]
 const LEVEL_AROUND_A_BUMP: (f32, f32) = (1.5, 8.0);
+/// The same around a hole that holds water, as a share of the size of the hole.
+const LEVEL_AROUND_WATER: (f32, f32) = (1.0, 2.0);
 
 /// What covers the ground.
 #[derive(Debug, Clone, Copy, PartialEq, Eq, Hash)]
@@ -42,12 +65,16 @@ pub struct Hole {
 }
 
 impl Hole {
-    #[cfg(test)]
     /// Squared distance to the centre: 0 there, 1 on the rim.
     fn distance_squared(&self, x: f32, z: f32) -> f32 {
         let across = (x - self.x) / self.half_width;
         let along = (z - self.z) / self.half_length;
         across * across + along * along
+    }
+
+    fn drop(&self, x: f32, z: f32) -> f32 {
+        let inside = (1.0 - self.distance_squared(x, z)).max(0.0);
+        self.depth * inside * inside
     }
 }
 
@@ -81,28 +108,109 @@ impl Relief {
 
     /// Height of the ground.
     #[must_use]
-    pub fn height(&self, _x: f32, _z: f32) -> f32 {
-        0.0
+    pub fn height(&self, x: f32, z: f32) -> f32 {
+        self.rim(x, z) - self.holes.iter().map(|hole| hole.drop(x, z)).sum::<f32>()
     }
 
     /// Height the ground would have without its holes: at the centre of a hole, that of its rim.
     #[must_use]
-    pub fn rim(&self, _x: f32, _z: f32) -> f32 {
-        0.0
+    pub fn rim(&self, x: f32, z: f32) -> f32 {
+        let (level, rough) = LEVEL_AROUND_WATER;
+        self.holes.iter().filter(|hole| hole.holds_water).fold(
+            self.unbroken(x, z),
+            |height, hole| {
+                let distance = hole.distance_squared(x, z);
+                if distance >= rough * rough {
+                    return height;
+                }
+                let share = smooth(level * level, rough * rough, distance);
+                mix(self.unbroken(hole.x, hole.z), height, share)
+            },
+        )
     }
 
     /// What covers the ground.
     #[must_use]
-    pub fn surface(&self, _x: f32, _z: f32) -> Surface {
-        Surface::Dust
+    pub fn surface(&self, x: f32, z: f32) -> Surface {
+        if self.holes.iter().any(|hole| hole.distance_squared(x, z) < 1.0) {
+            return Surface::WetEarth;
+        }
+        let Some(seed) = self.seed else { return Surface::Dust };
+        if asphalt(seed, x, z) > 0.5 {
+            Surface::Asphalt
+        } else if noise(seed ^ 0x51, x / PATCH_LENGTH, z / PATCH_LENGTH) > 0.0 {
+            Surface::Dust
+        } else {
+            Surface::RedEarth
+        }
     }
 
     /// Angle at which something `length` long rests on the ground, in radians: positive when it
     /// climbs. It is centred at `x`, `z` and points along the unit vector `towards`.
     #[must_use]
-    pub fn climb(&self, _x: f32, _z: f32, _towards: (f32, f32), _length: f32) -> f32 {
-        0.0
+    pub fn climb(&self, x: f32, z: f32, towards: (f32, f32), length: f32) -> f32 {
+        let (ahead_x, ahead_z) = (towards.0 * length / 2.0, towards.1 * length / 2.0);
+        let rise = self.height(x + ahead_x, z + ahead_z) - self.height(x - ahead_x, z - ahead_z);
+        (rise / length).atan()
     }
+
+    fn unbroken(&self, x: f32, z: f32) -> f32 {
+        let Some(seed) = self.seed else { return 0.0 };
+        let (level, rough) = LEVEL_AROUND_A_BUMP;
+        let share = self.bumps.iter().map(|bump| smooth(level, rough, (z - bump).abs()));
+        let share = share.fold(1.0, f32::min);
+        let swell = SWELL_HEIGHT * noise(seed, x / SWELL_LENGTH, z / SWELL_LENGTH);
+        let bumps = ROUGH_HEIGHT * noise(seed ^ 0x17, x / ROUGH_LENGTH, z / ROUGH_LENGTH);
+        share * (swell + bumps - ruts(seed, x, z) + ASPHALT_HEIGHT * asphalt(seed, x, z))
+    }
+}
+
+/// Depth of the two ruts that cars left, side by side.
+fn ruts(seed: u32, x: f32, z: f32) -> f32 {
+    let middle = RUT_WANDER * noise(seed ^ 0x2b, 0.5, z / RUT_WANDER_LENGTH);
+    let from_rut = ((x - middle).abs() - RUT_OFFSET).abs();
+    RUT_DEPTH * (1.0 - smooth(0.0, RUT_HALF_WIDTH, from_rut))
+}
+
+/// How much of the old asphalt remains: 0 for none, 1 for its full height.
+fn asphalt(seed: u32, x: f32, z: f32) -> f32 {
+    if x.abs() > ASPHALT_HALF_WIDTH {
+        return 0.0;
+    }
+    let patch = noise(seed ^ 0x3d, x / PATCH_LENGTH, z / PATCH_LENGTH);
+    let side = 1.0 - smooth(ASPHALT_HALF_WIDTH - 1.0, ASPHALT_HALF_WIDTH, x.abs());
+    side * smooth(ASPHALT_FROM, ASPHALT_FROM + ASPHALT_EDGE, patch)
+}
+
+/// Smooth noise between -1 and 1, with one random value on each whole number.
+fn noise(seed: u32, x: f32, z: f32) -> f32 {
+    let (left, back) = (x.floor(), z.floor());
+    let (across, along) = (smooth(0.0, 1.0, x - left), smooth(0.0, 1.0, z - back));
+    let corner = |dx: f32, dz: f32| random(seed, (left + dx) as i32, (back + dz) as i32);
+    mix(
+        mix(corner(0.0, 0.0), corner(1.0, 0.0), across),
+        mix(corner(0.0, 1.0), corner(1.0, 1.0), across),
+        along,
+    )
+}
+
+/// A value between -1 and 1 that depends only on the seed and the place.
+fn random(seed: u32, x: i32, z: i32) -> f32 {
+    let mut bits = seed ^ x.cast_unsigned().wrapping_mul(0x9e37_79b1);
+    bits = (bits ^ (bits >> 15)).wrapping_mul(0x85eb_ca77) ^ z.cast_unsigned();
+    bits = (bits ^ (bits >> 13)).wrapping_mul(0xc2b2_ae3d);
+    bits ^= bits >> 16;
+    (bits >> 8) as f32 / (1 << 23) as f32 - 1.0
+}
+
+/// 0 up to `from`, 1 after `to`, and a smooth slope in between.
+fn smooth(from: f32, to: f32, value: f32) -> f32 {
+    let share = ((value - from) / (to - from)).clamp(0.0, 1.0);
+    share * share * share * (share * (share * 6.0 - 15.0) + 10.0)
+}
+
+fn mix(from: f32, to: f32, share: f32) -> f32 {
+    from + (to - from) * share
 }
 
 #[cfg(test)]
