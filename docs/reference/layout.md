@@ -28,3 +28,5 @@
 | Up arrow or W | Accelerate |
 | Down arrow or S | Brake, then reverse |
 | Left and right arrows, or A and D | Steer |
+| Left thumb, dragged sideways | Steer |
+| Right thumb, held | Accelerate |

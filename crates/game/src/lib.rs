@@ -5,6 +5,7 @@ use bevy::prelude::*;
 
 pub mod bike;
 pub mod street;
+pub mod touch;
 pub mod view;
 
 /// Everything that moves, without anything that draws.
