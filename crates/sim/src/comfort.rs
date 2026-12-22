@@ -5,7 +5,7 @@
 
 use crate::tariffs::Income;
 
-/// Vertical speed change a client does not mind, in metres per second.
+/// Sudden speed change in any direction that a client does not mind, in metres per second.
 const BEARABLE: f32 = 1.2;
 /// Jolting that an ordinary client accepts before getting off.
 const ORDINARY_PATIENCE: f32 = 10.0;
@@ -53,7 +53,8 @@ impl Comfort {
         Self { patience: ORDINARY_PATIENCE * share, jolting: 0.0 }
     }
 
-    /// Shakes the client. `speed_change` is the sudden vertical one, in metres per second.
+    /// Shakes the client. `speed_change` is the sudden speed change in any direction, in metres
+    /// per second.
     pub fn jolt(&mut self, speed_change: f32) {
         let excess = (speed_change.abs() - BEARABLE).max(0.0);
         self.jolting += excess * excess;
