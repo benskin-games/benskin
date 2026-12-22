@@ -1,0 +1,17 @@
+//! The playable part of Benskin: a bike, a street and a camera.
+
+use avian3d::prelude::*;
+use bevy::prelude::*;
+
+pub mod bike;
+pub mod street;
+pub mod view;
+
+/// Everything that moves, without anything that draws.
+pub struct SimulationPlugin;
+
+impl Plugin for SimulationPlugin {
+    fn build(&self, app: &mut App) {
+        app.add_plugins((PhysicsPlugins::default(), bike::BikePlugin, street::StreetPlugin));
+    }
+}

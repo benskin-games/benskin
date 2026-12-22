@@ -1,0 +1,98 @@
+name: daily
+
+# 16:00 UTC is 17:00 in Douala all year.
+on:
+  schedule:
+    - cron: "0 16 * * 1-5"
+  workflow_dispatch:
+    inputs:
+      publish:
+        description: Publish a pre-release. Leave off to only test the builds.
+        type: boolean
+        default: false
+
+permissions:
+  contents: read
+
+concurrency: daily
+
+env:
+  VERSION: 0.1.${{ github.run_number }}
+
+jobs:
+  plan:
+    runs-on: ubuntu-latest
+    outputs:
+      build: ${{ steps.plan.outputs.build }}
+      publish: ${{ steps.plan.outputs.publish }}
+    steps:
+      - uses: actions/checkout@v7
+        with:
+          fetch-depth: 0
+      - id: plan
+        env:
+          MANUAL: ${{ github.event_name == 'workflow_dispatch' }}
+          PUBLISH: ${{ github.event_name == 'schedule' || inputs.publish }}
+        run: |
+          last=$(git describe --tags --abbrev=0 --match 'v*' 2>/dev/null || true)
+          new=$(git rev-list --count "${last:+$last..}HEAD")
+          if [ "$MANUAL" = true ] || [ "$new" -gt 0 ]; then build=true; else build=false; fi
+          echo "$new new commit(s) since ${last:-the start}"
+          echo "build=$build" >> "$GITHUB_OUTPUT"
+          echo "publish=$PUBLISH" >> "$GITHUB_OUTPUT"
+
+  desktop:
+    needs: plan
+    if: needs.plan.outputs.build == 'true'
+    strategy:
+      # Both systems add files to the same release, so they take turns.
+      max-parallel: 1
+      matrix:
+        os: [ubuntu-latest, windows-latest]
+    runs-on: ${{ matrix.os }}
+    permissions:
+      contents: write
+    defaults:
+      run:
+        shell: bash
+    env:
+      BENSKIN_DAILY: "1"
+    steps:
+      - uses: actions/checkout@v7
+        with:
+          persist-credentials: false
+      - uses: jdx/mise-action@v5
+      - uses: Swatinem/rust-cache@v2
+      - run: just setup-vpk
+      - run: just package "$VERSION"
+      - name: Publish
+        if: needs.plan.outputs.publish == 'true'
+        env:
+          VPK_TOKEN: ${{ github.token }}
+        run: >
+          vpk upload github --outputDir target/releases
+          --repoUrl "https://github.com/$GITHUB_REPOSITORY"
+          --tag "v$VERSION" --releaseName "Daily $VERSION" --targetCommitish "$GITHUB_SHA"
+          --pre --merge --publish
+
+  web:
+    needs: [plan, desktop]
+    runs-on: ubuntu-latest
+    permissions:
+      contents: write
+    steps:
+      - uses: actions/checkout@v7
+        with:
+          persist-credentials: false
+      - uses: jdx/mise-action@v5
+      - uses: Swatinem/rust-cache@v2
+      - run: just web
+      - name: Report the size
+        run: du -ch target/web/* | tee -a "$GITHUB_STEP_SUMMARY"
+      - name: Publish
+        if: needs.plan.outputs.publish == 'true'
+        env:
+          GH_TOKEN: ${{ github.token }}
+        run: |
+          (cd target/web && zip -qr ../benskin-web.zip .)
+          gh release upload "v$VERSION" target/benskin-web.zip Cargo.lock

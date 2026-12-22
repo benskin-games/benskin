@@ -1,0 +1,23 @@
+[package]
+name = "benskin"
+description = "A moto-taxi comedy for Central Africa, built by AI agents."
+version.workspace = true
+edition.workspace = true
+rust-version.workspace = true
+license.workspace = true
+repository.workspace = true
+publish.workspace = true
+
+[features]
+# Off for every store build: the store updates the game itself.
+self-update = ["dep:benskin-updater"]
+
+[dependencies]
+avian3d.workspace = true
+bevy.workspace = true
+
+[target.'cfg(any(windows, target_os = "linux", target_os = "macos"))'.dependencies]
+benskin-updater = { workspace = true, optional = true }
+
+[lints]
+workspace = true

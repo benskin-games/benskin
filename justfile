@@ -1,0 +1,55 @@
+# Run `mise install` once, then `just setup`.
+
+skills := "https://github.com/benskin-games/skills/archive/2969183629f95ffa185bed3bb2eb4a5f4cfd3c6b.tar.gz"
+vpk_version := "1.2.161"
+exe := if os() == "windows" { ".exe" } else { "" }
+
+default:
+    @just --list
+
+# Install the agent skills
+setup:
+    npx --yes "{{ skills }}"
+
+# Play on this computer
+play:
+    cargo run --profile play -p benskin
+
+# Simulate working days without a screen
+ride days="500":
+    cargo run --release -q -p benskin-sim --bin ride -- {{ days }}
+
+# Everything CI checks
+check: guard docs lint test
+
+# No generated file in git
+guard:
+    node .agents/skills/benskin-no-generated-files/scripts/check-vcs.mjs
+
+# Plain language, short decisions and the size of AGENTS.md
+docs:
+    node .agents/skills/aa-context-budget/scripts/context-budget.mjs --strict
+    node .agents/skills/aa-madr/scripts/adr-budget.mjs docs/decisions/0*.md
+    node .agents/skills/aa-plain-language/scripts/prose-check.mjs --strict README.md AGENTS.md docs/*/*.md
+
+lint:
+    cargo fmt --all --check
+    cargo clippy --workspace --all-targets --all-features -- -D warnings
+
+test:
+    cargo test --workspace --all-features
+
+# Build the browser version in target/web
+web:
+    trunk build web/index.html --release --dist target/web --public-url ./
+
+# Build the desktop installer in target/releases, for this system
+package version:
+    cargo build --release -p benskin --features self-update
+    mkdir -p target/package
+    cp "target/release/benskin{{ exe }}" target/package/
+    vpk pack --packId BenskinGames.Benskin --packVersion "{{ version }}" --packTitle Benskin --packAuthors "Benskin Games" --mainExe "benskin{{ exe }}" --packDir target/package --outputDir target/releases
+
+# Install the Velopack packager; needs the .NET SDK
+setup-vpk:
+    dotnet tool install --global vpk --version {{ vpk_version }}

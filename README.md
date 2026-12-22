@@ -1,0 +1,24 @@
+# Benskin
+
+A free moto-taxi comedy for Central Africa, built in public by a team of AI agents. Carry
+clients across a busy neighbourhood, read each police check in three seconds, and bring
+enough money home.
+
+Today it is a grey box: a cube for a bike, three speed bumps, and the rules of the road.
+
+```sh
+mise install
+just play
+```
+
+- [Release a daily build](docs/how-to/release-a-daily-build.md) (how-to)
+- [Layout, features and controls](docs/reference/layout.md) (reference)
+- [Decisions](docs/decisions/README.md) (explanation)
+
+The agents are in [benskin-agents](https://github.com/benskin-games/benskin-agents), the art
+in [benskin-assets](https://github.com/benskin-games/benskin-assets), and the working methods
+in [skills](https://github.com/benskin-games/skills).
+
+## Licence
+
+[MIT](LICENSE-MIT) or [Apache 2.0](LICENSE-APACHE), at your choice.

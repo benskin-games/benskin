@@ -1,0 +1,30 @@
+# Layout
+
+| Path | Holds | Depends on |
+|---|---|---|
+| `crates/sim` | Rules of the encounters, money, simulated days | No engine |
+| `crates/game` | Bike, street, camera, input | Bevy, Avian |
+| `crates/updater` | Desktop updates | Velopack |
+| `data/tariffs.toml` | Every price and duration | Nothing |
+| `web/index.html` | The page that hosts the browser version | Trunk |
+| `docs/decisions` | Architecture decisions | Nothing |
+
+## Features of `crates/game`
+
+| Feature | Default | Effect |
+|---|---|---|
+| `self-update` | Off | Adds `crates/updater`. Only GitHub desktop builds turn it on |
+
+## Environment variables at build time
+
+| Variable | Effect |
+|---|---|
+| `BENSKIN_DAILY` | The build follows pre-releases |
+
+## Controls
+
+| Key | Action |
+|---|---|
+| Up arrow or W | Accelerate |
+| Down arrow or S | Brake, then reverse |
+| Left and right arrows, or A and D | Steer |

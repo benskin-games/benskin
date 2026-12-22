@@ -1,0 +1,20 @@
+//! Rules of Benskin, free of any engine so thousands of days can run in a second.
+
+pub mod checkpoint;
+pub mod day;
+pub mod passenger;
+pub mod tariffs;
+pub mod wallet;
+
+/// What an encounter costs the rider.
+#[derive(Debug, Clone, Copy, Default, PartialEq, Eq)]
+pub struct Outcome {
+    /// Money paid, in FCFA.
+    pub paid: i64,
+    /// Repairs owed, in FCFA.
+    pub repair: i64,
+    /// Time lost, in seconds.
+    pub delay: u32,
+    /// Whether all the cash carried by the rider is gone.
+    pub robbed: bool,
+}

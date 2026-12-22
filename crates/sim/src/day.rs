@@ -1,0 +1,166 @@
+//! A full working day, played by a rider with a fixed way of deciding.
+
+use fastrand::Rng;
+
+use crate::{
+    Outcome,
+    checkpoint::{self, Officer, Response},
+    passenger::{self, BanditResponse, RunawayResponse},
+    tariffs::Tariffs,
+    wallet::Wallet,
+};
+
+const CHECKPOINT_CHANCE: f32 = 0.20;
+const BANDIT_CHANCE: f32 = 0.07;
+const RUNAWAY_CHANCE: f32 = 0.10;
+const SECOND_CLIENT_CHANCE: f32 = 0.35;
+const CATCH_CHANCE: f32 = 0.6;
+const ESCAPE_CHANCE: f32 = 0.5;
+const PAPERS_VALID_CHANCE: f32 = 0.85;
+const CLUE_READING_CHANCE: f32 = 0.8;
+const RIDES_BETWEEN_DEPOSITS: u32 = 4;
+
+/// How a simulated rider decides.
+#[derive(Debug, Clone, Copy, PartialEq, Eq)]
+pub enum Rider {
+    /// Stops at every checkpoint.
+    AlwaysStops,
+    /// Bargains at every checkpoint.
+    AlwaysNegotiates,
+    /// Flees every checkpoint.
+    AlwaysFlees,
+    /// Reads the clues, and is wrong one time in five.
+    ReadsClues,
+}
+
+impl Rider {
+    /// Every way of deciding.
+    pub const ALL: [Self; 4] =
+        [Self::AlwaysStops, Self::AlwaysNegotiates, Self::AlwaysFlees, Self::ReadsClues];
+
+    fn at_checkpoint(self, officer: Officer, rng: &mut Rng) -> Response {
+        match self {
+            Self::AlwaysStops => Response::Stop,
+            Self::AlwaysNegotiates => Response::Negotiate,
+            Self::AlwaysFlees => Response::Flee,
+            Self::ReadsClues if rng.f32() >= CLUE_READING_CHANCE => Response::Stop,
+            Self::ReadsClues => match officer {
+                Officer::Honest => Response::Stop,
+                Officer::Corrupt => Response::Negotiate,
+                Officer::Impostor => Response::Flee,
+            },
+        }
+    }
+}
+
+/// How a day ended.
+#[derive(Debug, Clone, Copy, PartialEq, Eq)]
+pub struct DayReport {
+    /// Rides finished before nightfall.
+    pub rides: u32,
+    /// Money left after fuel, repairs and the owner's fee, in FCFA.
+    pub net: i64,
+}
+
+fn random_officer(rng: &mut Rng) -> Officer {
+    match rng.u8(0..10) {
+        0..4 => Officer::Honest,
+        4..7 => Officer::Corrupt,
+        _ => Officer::Impostor,
+    }
+}
+
+fn apply(outcome: Outcome, wallet: &mut Wallet, elapsed: &mut u32) {
+    if outcome.robbed {
+        wallet.rob();
+    }
+    wallet.pay(outcome.paid + outcome.repair);
+    *elapsed += outcome.delay;
+}
+
+/// Plays one day. The same seed always gives the same day.
+#[must_use]
+pub fn play(rider: Rider, tariffs: &Tariffs, seed: u64) -> DayReport {
+    let mut rng = Rng::with_seed(seed);
+    let mut wallet = Wallet::default();
+    let mut elapsed = 0;
+    let mut rides = 0;
+
+    while elapsed + tariffs.time.ride <= tariffs.time.day {
+        elapsed += tariffs.time.ride;
+        rides += 1;
+        wallet.pay(tariffs.costs.fuel_per_ride);
+
+        if rng.f32() < CHECKPOINT_CHANCE {
+            let officer = random_officer(&mut rng);
+            let response = rider.at_checkpoint(officer, &mut rng);
+            let papers_valid = rng.f32() < PAPERS_VALID_CHANCE;
+            let escaped = rng.f32() < ESCAPE_CHANCE;
+            let outcome =
+                checkpoint::resolve(officer, response, papers_valid, escaped, &tariffs.checkpoint);
+            apply(outcome, &mut wallet, &mut elapsed);
+        }
+
+        if rng.f32() < BANDIT_CHANCE {
+            let suspicious = rng.f32() < CLUE_READING_CHANCE;
+            let response =
+                if suspicious { BanditResponse::Refuse } else { BanditResponse::Continue };
+            apply(passenger::resolve_bandit(response, tariffs), &mut wallet, &mut elapsed);
+        } else if rng.f32() < RUNAWAY_CHANCE {
+            let other_client = rng.f32() < SECOND_CLIENT_CHANCE;
+            let response =
+                if other_client { RunawayResponse::LetGo } else { RunawayResponse::Chase };
+            let caught = rng.f32() < CATCH_CHANCE;
+            let outcome = passenger::resolve_runaway(response, caught, other_client, tariffs);
+            wallet.cash += outcome.recovered - outcome.tip_lost;
+            elapsed += outcome.delay;
+        } else {
+            wallet.cash += tariffs.income.fare + tariffs.income.tip;
+        }
+
+        if rides % RIDES_BETWEEN_DEPOSITS == 0 {
+            wallet.deposit_all(tariffs.costs.deposit_fee);
+        }
+    }
+
+    wallet.pay(tariffs.costs.owner_fee);
+    DayReport { rides, net: wallet.total() }
+}
+
+/// Average net result over many days, in FCFA.
+#[must_use]
+pub fn average_net(rider: Rider, tariffs: &Tariffs, days: u32) -> i64 {
+    if days == 0 {
+        return 0;
+    }
+    let total: i64 = (0..days).map(|day| play(rider, tariffs, u64::from(day)).net).sum();
+    total / i64::from(days)
+}
+
+#[cfg(test)]
+mod tests {
+    use super::*;
+
+    #[test]
+    fn same_seed_gives_the_same_day() {
+        let tariffs = Tariffs::shipped().unwrap();
+        assert_eq!(play(Rider::ReadsClues, &tariffs, 7), play(Rider::ReadsClues, &tariffs, 7));
+    }
+
+    #[test]
+    fn no_fixed_reflex_beats_reading_the_clues() {
+        let tariffs = Tariffs::shipped().unwrap();
+        let reader = average_net(Rider::ReadsClues, &tariffs, 5_000);
+        for rider in [Rider::AlwaysStops, Rider::AlwaysNegotiates, Rider::AlwaysFlees] {
+            let net = average_net(rider, &tariffs, 5_000);
+            assert!(net < reader, "{rider:?} earns {net}, reading the clues earns {reader}");
+        }
+    }
+
+    #[test]
+    fn a_careful_rider_can_pay_the_owner() {
+        let tariffs = Tariffs::shipped().unwrap();
+        let net = average_net(Rider::ReadsClues, &tariffs, 5_000);
+        assert!(net > 0, "average net is {net}");
+    }
+}

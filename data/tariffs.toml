@@ -1,0 +1,22 @@
+# Every amount is in FCFA.
+# PLACEHOLDERS: the team has not supplied real prices yet. Keep `calibrated = false` until it has.
+calibrated = false
+
+[income]
+fare = 300
+tip = 100
+
+[costs]
+fuel_per_ride = 50
+repair = 1500
+owner_fee = 2500
+deposit_fee = 50
+
+[checkpoint]
+fine = 1500
+gombo = 500
+
+[time]
+# Seconds.
+day = 1800
+ride = 80

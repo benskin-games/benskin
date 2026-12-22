@@ -1,0 +1,91 @@
+//! Arcade handling: grip is forced, so the bike goes where it points.
+
+use avian3d::prelude::*;
+use bevy::prelude::*;
+
+const TOP_SPEED: f32 = 14.0;
+const ACCELERATION: f32 = 10.0;
+const COASTING: f32 = 4.0;
+const TURN_RATE: f32 = 1.9;
+
+/// Size of the grey-box bike, in metres.
+pub const SIZE: Vec3 = Vec3::new(0.6, 1.0, 1.9);
+
+/// The rider's bike.
+#[derive(Component)]
+pub struct Bike;
+
+/// What the player asks for, each between -1 and 1.
+#[derive(Resource, Debug, Clone, Copy, Default, PartialEq)]
+pub struct Controls {
+    /// Forward is positive.
+    pub throttle: f32,
+    /// Left is positive.
+    pub steer: f32,
+}
+
+/// Spawns the bike and applies the controls.
+pub struct BikePlugin;
+
+impl Plugin for BikePlugin {
+    fn build(&self, app: &mut App) {
+        app.init_resource::<Controls>().add_systems(Startup, spawn).add_systems(FixedUpdate, drive);
+    }
+}
+
+/// Rounded front and back, like wheels: a box would stop dead at a speed bump.
+fn collider() -> Collider {
+    let radius = SIZE.x / 2.0;
+    let front = Vec3::new(0.0, radius - SIZE.y / 2.0, radius - SIZE.z / 2.0);
+    Collider::capsule_endpoints(radius, front, front.with_z(-front.z))
+}
+
+fn spawn(mut commands: Commands) {
+    commands.spawn((
+        Name::new("Bike"),
+        Bike,
+        RigidBody::Dynamic,
+        collider(),
+        LockedAxes::new().lock_rotation_x().lock_rotation_z(),
+        Transform::from_xyz(0.0, SIZE.y / 2.0 + 0.05, 0.0),
+    ));
+}
+
+/// Next forward speed, moving towards what the throttle asks for.
+fn next_speed(current: f32, throttle: f32, seconds: f32) -> f32 {
+    let target = throttle.clamp(-0.3, 1.0) * TOP_SPEED;
+    let rate = if throttle == 0.0 { COASTING } else { ACCELERATION };
+    let step = rate * seconds;
+    current + (target - current).clamp(-step, step)
+}
+
+fn drive(
+    controls: Res<Controls>,
+    time: Res<Time>,
+    mut bikes: Query<(&Transform, &mut LinearVelocity, &mut AngularVelocity), With<Bike>>,
+) {
+    for (transform, mut velocity, mut spin) in &mut bikes {
+        let forward = *transform.forward();
+        let speed = next_speed(velocity.dot(forward), controls.throttle, time.delta_secs());
+        let fall = velocity.y;
+        velocity.0 = forward * speed;
+        velocity.y = fall;
+        spin.0 = Vec3::Y * controls.steer * TURN_RATE * (speed / TOP_SPEED * 3.0).clamp(-1.0, 1.0);
+    }
+}
+
+#[cfg(test)]
+mod tests {
+    use super::*;
+
+    #[test]
+    fn full_throttle_never_exceeds_top_speed() {
+        let speed = (0..1_000).fold(0.0, |speed, _| next_speed(speed, 1.0, 0.1));
+        assert!((speed - TOP_SPEED).abs() < f32::EPSILON, "speed is {speed}");
+    }
+
+    #[test]
+    fn releasing_the_throttle_slows_the_bike() {
+        assert!(next_speed(10.0, 0.0, 0.1) < 10.0);
+    }
+}
