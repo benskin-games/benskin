@@ -1,41 +1,53 @@
 #!/usr/bin/env node
 // Reports the raw and gzip-compressed size of the browser build and enforces its budget.
 
-import { appendFileSync, readdirSync, readFileSync, statSync } from "node:fs";
-import { join } from "node:path";
+import { appendFileSync, readdirSync, readFileSync } from "node:fs";
+import { join, relative } from "node:path";
 import { gzipSync } from "node:zlib";
 
 const BUDGET = 25_000_000;
 const directory = process.argv[2] ?? "target/web";
 
-let entries;
+function collect(dir) {
+  const files = [];
+  for (const entry of readdirSync(dir, { withFileTypes: true })) {
+    if (entry.name.startsWith(".")) continue;
+    const path = join(dir, entry.name);
+    if (entry.isDirectory()) {
+      files.push(...collect(path));
+      continue;
+    }
+    if (!entry.isFile()) {
+      throw new Error(`unsupported entry ${path}`);
+    }
+    const bytes = readFileSync(path);
+    files.push({
+      name: relative(directory, path),
+      raw: bytes.length,
+      gzip: gzipSync(bytes, { level: 9 }).length,
+    });
+  }
+  return files;
+}
+
+let files;
 try {
-  entries = readdirSync(directory).sort();
+  files = collect(directory).sort((left, right) => left.name.localeCompare(right.name));
 } catch (error) {
   console.error(`Cannot read ${directory}: ${error.message}`);
   process.exit(2);
 }
-
-const files = entries
-  .filter((name) => !name.startsWith("."))
-  .map((name) => join(directory, name))
-  .filter((path) => statSync(path).isFile())
-  .map((path) => {
-    const bytes = readFileSync(path);
-    return {
-      name: path.slice(directory.length + 1),
-      raw: bytes.length,
-      gzip: gzipSync(bytes, { level: 9 }).length,
-    };
-  });
 
 if (files.length === 0) {
   console.error(`${directory} has no build files`);
   process.exit(2);
 }
 
-const format = (bytes) =>
-  bytes < 1_000_000 ? `${Math.round(bytes / 1_000)} KB` : `${(bytes / 1_000_000).toFixed(1)} MB`;
+const format = (bytes) => {
+  if (bytes < 1_000) return `${bytes} B`;
+  if (bytes < 1_000_000) return `${(bytes / 1_000).toFixed(1)} KB`;
+  return `${(bytes / 1_000_000).toFixed(1)} MB`;
+};
 const raw = files.reduce((sum, file) => sum + file.raw, 0);
 const compressed = files.reduce((sum, file) => sum + file.gzip, 0);
 const report = [
@@ -51,7 +63,12 @@ const report = [
 
 console.log(report);
 if (process.env.GITHUB_STEP_SUMMARY) {
-  appendFileSync(process.env.GITHUB_STEP_SUMMARY, `${report}\n`);
+  try {
+    appendFileSync(process.env.GITHUB_STEP_SUMMARY, `${report}\n`);
+  } catch (error) {
+    console.error(`Cannot write the workflow summary: ${error.message}`);
+    process.exit(2);
+  }
 }
 if (compressed > BUDGET) {
   console.error(`Browser first load is ${format(compressed)}, over the ${format(BUDGET)} budget.`);
