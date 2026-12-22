@@ -5,9 +5,9 @@ use std::time::Duration;
 use avian3d::prelude::*;
 use benskin::{
     SimulationPlugin,
-    bike::{Bike, Controls},
+    bike::{self, Bike, Controls},
     client::Client,
-    hazard::{Goat, Pothole, Puddle, goat, pothole, puddle},
+    hazard::{Goat, POTHOLE_SIZE, PUDDLE_SIZE, Pothole, Puddle, goat, pothole, puddle},
 };
 use benskin_sim::comfort::Mood;
 use bevy::{prelude::*, time::TimeUpdateStrategy};
@@ -100,10 +100,10 @@ fn max_sideways_while_steering(in_puddle: bool, throttle: f32, frames: u32) -> (
     (max_sideways, max_y)
 }
 
-fn spawn_goat_when_bike_reaches(app: &mut App, spawned: &mut bool) {
+fn spawn_goat_when_bike_reaches(app: &mut App, x: f32, spawned: &mut bool) {
     let Some((transform, _)) = bike_pose(app) else { return };
     if !*spawned && transform.translation.z <= -28.0 {
-        app.world_mut().spawn(goat(0.0, -30.0));
+        app.world_mut().spawn(goat(x, -30.0));
         *spawned = true;
     }
 }
@@ -233,14 +233,14 @@ fn dry_road_holds_the_bike_while_steering() {
 }
 
 /// Rides into a goat and returns the biggest loss of forward speed between two frames.
-fn ride_into_a_goat(throttle: f32, frames: u32) -> (App, f32) {
+fn ride_into_a_goat(goat_x: f32, throttle: f32, frames: u32) -> (App, f32) {
     let mut app = new_app(|_| {});
     app.insert_resource(Controls { throttle, steer: 0.0 });
     let mut spawned = false;
     let mut previous_speed = 0.0f32;
     let mut biggest_drop = 0.0f32;
     for _ in 0..frames {
-        spawn_goat_when_bike_reaches(&mut app, &mut spawned);
+        spawn_goat_when_bike_reaches(&mut app, goat_x, &mut spawned);
         app.update();
         let Some((transform, velocity)) = bike_pose(&mut app) else { break };
         let speed = velocity.dot(*transform.forward());
@@ -253,14 +253,14 @@ fn ride_into_a_goat(throttle: f32, frames: u32) -> (App, f32) {
 
 #[test]
 fn a_goat_shakes_the_client_and_slows_the_bike_at_full_throttle() {
-    let (mut app, drop) = ride_into_a_goat(1.0, PAST_THE_HAZARD_AT_FULL_THROTTLE);
+    let (mut app, drop) = ride_into_a_goat(0.0, 1.0, PAST_THE_HAZARD_AT_FULL_THROTTLE);
     assert!(drop > 3.0, "forward speed dropped only {drop} m/s");
     assert_eq!(mood(&mut app).unwrap(), Mood::Worried);
 }
 
 #[test]
 fn a_goat_bumped_slowly_leaves_the_client_calm() {
-    let (mut app, drop) = ride_into_a_goat(0.3, PAST_THE_HAZARD_SLOWLY);
+    let (mut app, drop) = ride_into_a_goat(0.0, 0.3, PAST_THE_HAZARD_SLOWLY);
     assert!(drop > 1.0, "the bike never bumped the goat: drop {drop} m/s");
     let z = bike_pose(&mut app).unwrap().0.translation.z;
     assert!(z < -35.0, "bike only reached z = {z}");
@@ -269,14 +269,40 @@ fn a_goat_bumped_slowly_leaves_the_client_calm() {
 
 #[test]
 fn a_bumped_goat_runs_out_of_the_street() {
-    let (mut app, drop) = ride_into_a_goat(1.0, PAST_THE_HAZARD_AT_FULL_THROTTLE);
+    let (mut app, drop) = ride_into_a_goat(0.0, 1.0, PAST_THE_HAZARD_AT_FULL_THROTTLE);
     assert!(drop > 3.0, "the bike never bumped the goat: drop {drop} m/s");
     app.insert_resource(Controls::default());
     for _ in 0..600 {
         app.update();
     }
-    let still_near = goat_x(&mut app).filter(|x| x.abs() < 5.0);
-    assert_eq!(still_near, None, "the goat is still in the way");
+    assert_eq!(goat_x(&mut app), None, "the goat is still in the street");
+}
+
+#[test]
+fn a_bumped_goat_runs_away_from_the_bike() {
+    let slightly_left = -0.5;
+    let (mut app, drop) = ride_into_a_goat(slightly_left, 1.0, PAST_THE_HAZARD_AT_FULL_THROTTLE);
+    assert!(drop > 3.0, "the bike never bumped the goat: drop {drop} m/s");
+    let x = goat_x(&mut app).unwrap();
+    assert!(x < -1.0, "the goat ran across the bike's path, to x = {x}");
+}
+
+#[test]
+fn the_middle_of_the_street_is_clear_where_the_tests_ride() {
+    let mut app = new_app(|_| {});
+    let world = app.world_mut();
+    let mut goats = world.query_filtered::<&Transform, With<Goat>>();
+    let first_goat = goats.iter(world).map(|goat| goat.translation.z).fold(f32::MIN, f32::max);
+    assert!(first_goat < -175.0, "a goat walks at z = {first_goat}");
+
+    let mut flat =
+        world.query_filtered::<(&Transform, Has<Puddle>), Or<(With<Pothole>, With<Puddle>)>>();
+    for (transform, is_puddle) in flat.iter(world) {
+        let Vec3 { x, z, .. } = transform.translation;
+        let width = if is_puddle { PUDDLE_SIZE.x } else { POTHOLE_SIZE.x };
+        let edge = x.abs() - width / 2.0;
+        assert!(z < -175.0 || edge > bike::SIZE.x / 2.0, "a hazard at {x}, {z} is in the way");
+    }
 }
 
 #[test]
@@ -292,19 +318,17 @@ fn the_street_has_potholes_puddles_and_goats() {
 }
 
 #[test]
-fn a_goat_nobody_bumps_walks_and_stays_in_the_street() {
+fn a_goat_nobody_bumps_walks_from_one_side_to_the_other() {
     let mut app = new_app(|world| {
         world.spawn(goat(0.0, -30.0));
     });
-    let start = goat_x(&mut app).unwrap();
-    let mut at_60 = start;
-    for frame in 1..=2_000 {
+    let mut seen = Vec::new();
+    for _ in 0..1_000 {
         app.update();
-        let x = goat_x(&mut app).unwrap();
-        assert!(x.abs() <= 6.0, "the goat left the street at frame {frame}: x = {x}");
-        if frame == 60 {
-            at_60 = x;
-        }
+        seen.extend(goat_x(&mut app));
     }
-    assert!((at_60 - start).abs() > 0.01, "the goat did not walk: x went from {start} to {at_60}");
+    let leftmost = seen.iter().copied().fold(f32::MAX, f32::min);
+    let rightmost = seen.iter().copied().fold(f32::MIN, f32::max);
+    assert!((-6.0..-4.0).contains(&leftmost), "leftmost x = {leftmost}");
+    assert!((4.0..6.0).contains(&rightmost), "rightmost x = {rightmost}");
 }
