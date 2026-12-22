@@ -13,7 +13,7 @@ This repository follows AA-SSDLC. Run `just setup` to install the skills, then l
 
 Rules of this repository that override the skills:
 
-1. No generated file enters git: no lock file, media file or installed skill, even where
+1. No build output enters git: no build, lock file or installed skill, even where
    `aa-ssdlc` says to commit it. Pin direct dependencies to an exact version.
 2. `crates/sim` never depends on Bevy. `crates/game` calls a rule and never copies it.
 3. Every amount of money is in `data/tariffs.toml`. Only a person sets `calibrated = true`.
