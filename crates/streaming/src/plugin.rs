@@ -158,11 +158,19 @@ pub struct TextureStreams {
     next: u32,
     /// Each folder that was added, with its texture and how many times it was added.
     names: BTreeMap<String, (TextureId, u32)>,
-    added: Vec<(TextureId, String, u32)>,
+    added: Vec<Added>,
     removed: Vec<TextureId>,
     link: Option<Mutex<(Sender<ToRender>, Receiver<FromRender>)>>,
     running: Option<Running>,
     uploads: UploadCount,
+}
+
+/// A texture that waits for the next frame to join the others.
+struct Added {
+    texture: TextureId,
+    name: String,
+    largest: u32,
+    transparent: bool,
 }
 
 /// The rules and the adapters, once the format of the files is known.
@@ -175,12 +183,26 @@ struct Running {
 }
 
 impl TextureStreams {
-    /// Adds the texture whose files are in the folder `name`, up to `largest` pixels.
+    /// Adds the texture whose files are in the folder `name`, up to `largest` pixels. For a
+    /// texture that the manifest calls transparent, use [`TextureStreams::add_transparent`].
     ///
     /// A folder that is added again gives the same texture, with the largest size of the
     /// first time. It then stays until it is removed as many times as it was added.
     pub fn add(&mut self, name: impl Into<String>, largest: u32) -> TextureId {
-        let name = name.into();
+        self.add_as(name.into(), largest, false)
+    }
+
+    /// Adds a texture as [`TextureStreams::add`] does, with transparency. On a phone its files
+    /// take 8 bits a texel, not 4. Its material must also ask Bevy to draw transparency, with
+    /// its alpha mode.
+    ///
+    /// The manifest that `benskin-bake` writes says which textures are transparent. A texture
+    /// added the wrong way does not load on a phone: its files are not in the format expected.
+    pub fn add_transparent(&mut self, name: impl Into<String>, largest: u32) -> TextureId {
+        self.add_as(name.into(), largest, true)
+    }
+
+    fn add_as(&mut self, name: String, largest: u32, transparent: bool) -> TextureId {
         if let Some((texture, uses)) = self.names.get_mut(&name) {
             *uses += 1;
             return *texture;
@@ -188,7 +210,7 @@ impl TextureStreams {
         let texture = TextureId(self.next);
         self.next += 1;
         self.names.insert(name.clone(), (texture, 1));
-        self.added.push((texture, name, largest));
+        self.added.push(Added { texture, name, largest, transparent });
         texture
     }
 
@@ -208,7 +230,7 @@ impl TextureStreams {
         }
         let name = name.clone();
         self.names.remove(&name);
-        self.added.retain(|(added, ..)| *added != texture);
+        self.added.retain(|added| added.texture != texture);
         self.removed.push(texture);
     }
 
@@ -234,7 +256,8 @@ impl TextureStreams {
         self.running.as_ref().map_or(0, |running| running.streams.memory())
     }
 
-    /// The format of the files, once the plugin knows what the chip reads.
+    /// The format of the files, once the plugin knows what the chip reads. A transparent
+    /// texture uses [`Encoding::with_transparency`] of it.
     #[must_use]
     pub fn encoding(&self) -> Option<Encoding> {
         self.running.as_ref().map(|running| running.encoding)
@@ -393,9 +416,15 @@ fn run_one_frame<M: TextureSlot>(
     let Some(running) = &mut streams.running else {
         return;
     };
-    for (texture, name, largest) in streams.added.drain(..) {
+    for Added { texture, name, largest, transparent } in streams.added.drain(..) {
         running.files.name(texture, name);
-        running.streams.add(texture, largest);
+        let encoding =
+            if transparent { running.encoding.with_transparency() } else { running.encoding };
+        if encoding != running.encoding {
+            running.files.encode(texture, encoding);
+            running.chip.pack(texture, encoding.blocks(), texture_format(encoding));
+        }
+        running.streams.add_packed(texture, largest, encoding.blocks());
     }
     for texture in streams.removed.drain(..) {
         running.streams.remove(texture);

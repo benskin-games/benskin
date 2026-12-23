@@ -14,7 +14,7 @@
 | `android/` | Hand-written Gradle project for the Android APK | Android SDK, NDK, Gradle |
 | `data/tariffs.toml` | Every price and duration | Nothing |
 | `web`, `Trunk.toml` | The page that hosts the browser version, its loading bar and messages, and how it is built | Trunk |
-| `scripts` | The checks of the browser build's size and of the models' source file, the comparison of two bench reports, the version, date and commit on its page, the test of a desktop update, and the Android build | Node, cargo-ndk, Gradle |
+| `scripts` | The checks of the browser build's size and of the models' source file, the message when the browser game stops, the comparison of two bench reports, the version, date and commit on its page, the test of a desktop update, and the Android build | Node, cargo-ndk, Gradle |
 | `docs/decisions` | Architecture decisions | Nothing |
 
 ## Features of `crates/game`
@@ -48,6 +48,7 @@
 | Left thumb, dragged sideways | Steer |
 | Right thumb, held | Accelerate |
 | Right thumb, slid down | Brake. Once the bike has stopped, hold to reverse slowly |
+| T, or a third finger on the screen | Ride with the next handling, until [a person keeps one](../how-to/compare-handlings.md) |
 | Gamepad left stick | Steer |
 | Gamepad right trigger | Accelerate |
 | Gamepad left trigger | Brake. Once the bike has stopped, hold to reverse slowly |

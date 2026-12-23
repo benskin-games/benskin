@@ -9,6 +9,10 @@ repository.workspace = true
 publish.workspace = true
 default-run = "benskin"
 
+# The game itself: it picks the adapters and joins them to the rules.
+[package.metadata.hexagonal]
+ring = "root"
+
 [features]
 # Off for every store build: the store updates the game itself.
 self-update = ["dep:benskin-updater"]
@@ -49,7 +53,7 @@ bevy = { workspace = true, features = ["android-native-activity"] }
 bevy_render = { version = "=0.20.1", default-features = false, features = ["gles"] }
 
 [target.'cfg(target_arch = "wasm32")'.dependencies]
-web-sys = { version = "=0.3.107", features = ["Storage", "Window"] }
+web-sys = { version = "=0.3.107", features = ["Event", "EventTarget", "Storage", "Window"] }
 
 [lints]
 workspace = true

@@ -28,11 +28,15 @@ bench-compare before after:
     node scripts/bench-compare.mjs "{{ before }}" "{{ after }}"
 
 # Everything CI checks
-check: guard docs lint test
+check: guard rings docs lint test
 
 # No build output in git
 guard:
     node .agents/skills/benskin-no-generated-files/scripts/check-vcs.mjs
+
+# No crate reaches a ring it may not, and each one names its ring
+rings:
+    cargo metadata --format-version 1 | node .agents/skills/aa-hexagonal/scripts/rings.mjs
 
 # Plain language, short decisions and the size of AGENTS.md
 docs:

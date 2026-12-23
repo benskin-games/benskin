@@ -21,13 +21,13 @@ pub const LOADED_BONUS: f32 = 1.5;
 ///
 /// Every texture keeps `smallest`, even when the budget is too small for that. Above it, the
 /// most useful sizes are granted first, until `budget` bytes are used. `bytes` gives the memory
-/// of a texture of a given size with all its levels.
+/// of one texture, by its place in `wants`, at a given size with all its levels.
 #[must_use]
 pub fn plan(
     wants: &[Want],
     smallest: u32,
     budget: usize,
-    bytes: impl Fn(u32) -> usize,
+    bytes: impl Fn(usize, u32) -> usize,
 ) -> Vec<u32> {
     let mut steps: Vec<Step> = wants
         .iter()
@@ -50,14 +50,16 @@ pub fn plan(
 
     let mut granted = vec![smallest; wants.len()];
     let mut stopped = vec![false; wants.len()];
-    let mut used = bytes(smallest).saturating_mul(wants.len());
+    let mut used =
+        (0..wants.len()).fold(0_usize, |used, index| used.saturating_add(bytes(index, smallest)));
     for step in steps {
         let below = step.size / 2;
         if stopped[step.index] || granted[step.index] != below {
             stopped[step.index] = true;
             continue;
         }
-        let total = used.saturating_add(bytes(step.size).saturating_sub(bytes(below)));
+        let total = used
+            .saturating_add(bytes(step.index, step.size).saturating_sub(bytes(step.index, below)));
         if total > budget {
             stopped[step.index] = true;
             continue;
@@ -92,6 +94,16 @@ mod tests {
 
     fn bytes(size: u32) -> usize {
         Blocks::BC7.chain_bytes(size)
+    }
+
+    /// Every texture packs its texels in the same way, except where a test says otherwise.
+    fn plan(
+        wants: &[Want],
+        smallest: u32,
+        budget: usize,
+        bytes: impl Fn(u32) -> usize,
+    ) -> Vec<u32> {
+        super::plan(wants, smallest, budget, |_, size| bytes(size))
     }
 
     fn want(current: u32, wanted: u32, pixels: f32) -> Want {
@@ -185,6 +197,16 @@ mod tests {
     fn unknown_pixels_do_not_take_memory_from_known_ones() {
         let wants = [want(64, 512, f32::NAN), want(64, 512, 400.0)];
         assert_eq!(plan(&wants, 64, bytes(512) + bytes(64), bytes), [64, 512]);
+    }
+
+    #[test]
+    fn each_texture_counts_its_own_bytes() {
+        let wants = [want(64, 512, 500.0), want(64, 512, 400.0)];
+        let blocks = [Blocks::ETC2_RGBA8, Blocks::ETC2_RGB8];
+        let bytes = |index: usize, size: u32| blocks[index].chain_bytes(size);
+        let budget = bytes(0, 512) + bytes(1, 512);
+        assert_eq!(super::plan(&wants, 64, budget, bytes), [512, 512]);
+        assert_eq!(super::plan(&wants, 64, budget - 1, bytes), [512, 256]);
     }
 
     #[test]

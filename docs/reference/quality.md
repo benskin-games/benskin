@@ -8,6 +8,9 @@ Benskin runs at one of three quality tiers:
 | `medium` | 2 samples | under a strong sun | 2048 | 2 |
 | `high` | 4 samples | under a strong sun | 4096 | 4 |
 
+Some graphics chips do not offer 2 samples, and a browser never does: `medium` then turns
+anti-aliasing off.
+
 Shadows reach 25 metres on every tier. The browser draws one cascade at most.
 
 `low` is the tier that must hold 60 frames per second on the reference phone. No phone has
