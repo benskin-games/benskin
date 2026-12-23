@@ -73,6 +73,7 @@ it starts dry at any hour of the clock, and goes on after the clock stops.
 | Left thumb, dragged sideways | Steer |
 | Right thumb, held | Accelerate |
 | Right thumb, slid down | Brake. Once the bike has stopped, hold to reverse slowly |
+| T, or a third finger on the screen | Ride with the next handling, until [a person keeps one](../how-to/compare-handlings.md) |
 | Gamepad left stick | Steer |
 | Gamepad right trigger | Accelerate |
 | Gamepad left trigger | Brake. Once the bike has stopped, hold to reverse slowly |
