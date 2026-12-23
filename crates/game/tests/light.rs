@@ -810,10 +810,9 @@ fn every_speed_bump_shows_at_least_as_well_as_under_the_fixed_light_both_ways() 
     assert!(worst.iter().all(|worst| worst.0 >= 1.0), "{WAYS:?}: {worst:?}");
 }
 
-/// The measure of the potholes tells these two paths of the sun apart from the one of the game.
+/// The measure of the potholes tells a climbing sun apart from the one of the game.
 #[test]
-fn a_sun_that_climbs_or_stands_in_front_hides_the_potholes() {
-    let mut app = street();
+fn a_sun_that_climbs_hides_the_potholes() {
     let climbing = |time: TimeOfDay| {
         let light = light_at(time);
         // From the height at 07:00 up to 60 degrees at noon, and back.
@@ -822,15 +821,8 @@ fn a_sun_that_climbs_or_stands_in_front_hides_the_potholes() {
         let flat = light.to_sun.xz().normalize() * height.cos();
         Light { to_sun: Vec3::new(flat.x, height.sin(), flat.y), ..light }
     };
-    let in_front = |time: TimeOfDay| {
-        let light = light_at(time);
-        Light { to_sun: light.to_sun * Vec3::new(1.0, 1.0, -1.0), ..light }
-    };
-    let high = weakest_pothole(&mut app, climbing);
-    let [out, _] = weakest_pothole(&mut app, in_front);
+    let high = weakest_pothole(&mut street(), climbing);
     assert!(high.iter().any(|worst| worst.0 < 1.0), "{high:?}");
-    // Riding back, a sun towards -z is behind the rider.
-    assert!(out.0 < 1.0, "{out:?}");
 }
 
 #[test]

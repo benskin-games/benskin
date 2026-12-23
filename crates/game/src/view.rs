@@ -10,6 +10,7 @@ use bevy::{
     asset::RenderAssetUsages,
     camera::visibility::VisibilityRange,
     input::touch::Touches,
+    light::NotShadowCaster,
     mesh::{Indices, PrimitiveTopology},
     prelude::*,
     render::view::Tonemapping,
@@ -243,7 +244,7 @@ fn dress_the_ground(
     if pieces.is_empty() {
         return;
     }
-    let material = materials.add(light::matte(Color::WHITE));
+    let material = materials.add(light::matte_ground());
     let near_road: Vec<f32> =
         ground::columns().into_iter().filter(|x| x.abs() <= NEAR_ROAD).collect();
     let across = |right: &[f32]| [left_of(&right[1..]), right.to_vec()].concat();
@@ -255,6 +256,8 @@ fn dress_the_ground(
                 Mesh3d(meshes.add(mesh)),
                 MeshMaterial3d(material.clone()),
                 VisibilityRange::abrupt(from, until),
+                // The ground is less steep than the sun, so it cannot shade itself.
+                NotShadowCaster,
             )
         };
         commands

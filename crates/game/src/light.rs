@@ -20,30 +20,32 @@ const LAST_DAYLIGHT: f32 = 17.0;
 const WORKING_DAY_HOURS: f32 = 15.0;
 const DEFAULT_START: f32 = 8.0;
 
-// On level ground, sun and sky add up to 1 for the camera: the ground shows its approved colours.
+// On level ground, sun and sky add up to 1 for the camera in the simple measure: a Lambert sun and
+// the whole sky. The shader gives back only 0.452 of the sky, so on screen level ground is not
+// exactly the approved colour.
 const SUNLIGHT: f32 = 4_900.0;
 const SKY_LIGHT: f32 = 250.0;
-/// From the ground to the sun at 07:00: low, on the right and behind the player. The far wall of a
-/// hole and the near side of a bump catch the light, and the other sides lose it.
-///
-/// By day the sun keeps this height and only swings behind the player. A sun that climbs would
-/// flatten the holes: at noon, under one that climbs to 60 degrees, a pothole of the street shows
-/// only 0.79 as much as under the fixed light that the game had before.
+/// From the ground to the sun of #84: low, on the right and behind the player. The sun of the day
+/// keeps its height. A sun that climbs would flatten the holes.
 const TO_THE_SUN: Vec3 = Vec3::new(18.0, 18.0, 28.0);
-/// The sun stands straight behind the player at this hour.
-const NOON: f32 = 12.0;
+// How far to the right of straight behind a player who rides towards -z the sun stands, in
+// degrees, at the first and last hour of daylight. It never stands straight behind, where ruts
+// would vanish, nor on the left, where a pothole would show worse on the way back.
+const MORNING_TURN: f32 = 60.0;
+const EVENING_TURN: f32 = 30.0;
 /// `sky_day` of the approved palette.
 const DAY_SKY: Color = Color::srgb_u8(0x9e, 0xc7, 0xe0);
 
 /// The light sees each slope of the ground this many times steeper than it is. The real slopes are
 /// too gentle to show a hole.
-const SHOWN_SLOPE: f32 = 4.0;
+const SHOWN_SLOPE: f32 = 8.0;
 /// No slope looks steeper than this. A slope that turns away from the sun would look black.
 const STEEPEST_SHOWN: f32 = 0.45;
-/// Perceptual roughness of every material. Bevy's diffuse term, `Fd_Burley` in
-/// `bevy_pbr/src/render/pbr_lighting.wesl`, gives `f90 = 0.5 + 2 * roughness² * LdotH²`. With a
-/// roughness of 1 and the sun behind the player, the faces that turn away get extra light, and
-/// holes and bumps look flat. With 0.5, `f90` is at most 1.
+// Perceptual roughness. Bevy's diffuse term, `Fd_Burley` in `bevy_pbr/src/render/pbr_lighting.wesl`,
+// lights more the faces that turn away from a sun behind the viewer when they are rough, and dims
+// the grazing faces towards a sun ahead when they are smooth. The player sees the ground both
+// ways, so it stays rough. Everything else is half rough, or it looks flat.
+const GROUND_ROUGHNESS: f32 = 1.0;
 const MATTE_ROUGHNESS: f32 = 0.5;
 /// The shortest shadow distance, in metres: Bevy panics when it is not above its nearest one.
 const SHORTEST_SHADOW: f32 = 1.0;
@@ -87,14 +89,14 @@ impl Default for TimeOfDay {
     }
 }
 
-/// The time the game starts at: from `--time` in `arguments`, or else `built_in`, unless that is
-/// empty. Both `--time 13:00` and `--time=13:00` work.
+/// The time the game starts at: from `--time` in `arguments`, or else `built_in`, or else 08:00
+/// when `built_in` is empty or wrong. Both `--time 13:00` and `--time=13:00` work.
 ///
 /// Other arguments are ignored, because the updater passes its own.
 ///
 /// # Errors
 ///
-/// Returns the text that is not a time, empty when `--time` has no value.
+/// Returns the text after `--time` that is not a time, empty when `--time` has no value.
 pub fn start_time(
     arguments: impl IntoIterator<Item = String>,
     built_in: Option<&str>,
@@ -106,29 +108,33 @@ pub fn start_time(
         rest => rest?.strip_prefix('=').map(|value| Some(value.to_owned())),
     });
     let chosen = option.map(|value| value.or_else(|| arguments.next()).unwrap_or_default());
-    let built_in = built_in.filter(|text| !text.is_empty());
-    match chosen.as_deref().or(built_in) {
-        Some(text) => TimeOfDay::parse(text).ok_or_else(|| text.to_owned()),
-        None => Ok(TimeOfDay::default()),
+    match chosen {
+        Some(text) => TimeOfDay::parse(&text).ok_or(text),
+        None => Ok(built_in.and_then(TimeOfDay::parse).unwrap_or_default()),
     }
 }
 
 /// Sets the start time of `app` from the command line, or from `BENSKIN_TIME` at build time, which
-/// is all that a browser has. Call it after adding `DefaultPlugins`, so that its message shows.
+/// is all that a browser has. Call it after adding `DefaultPlugins`, so that its messages show.
 ///
-/// Returns how to exit when the time is wrong. A browser would then keep an empty page, so there
-/// the game starts at the default time instead.
+/// Returns how to exit when the time after `--time` is wrong. A wrong `BENSKIN_TIME` only logs an
+/// error: a player cannot change it, and the game then starts at the default time.
 #[must_use]
 pub fn choose_start_time(app: &mut App) -> Option<AppExit> {
     let arguments = std::env::args_os().map(|argument| argument.to_string_lossy().into_owned());
-    match start_time(arguments, option_env!("BENSKIN_TIME")) {
+    let built_in = option_env!("BENSKIN_TIME");
+    if let Some(text) = built_in.filter(|text| !text.is_empty() && TimeOfDay::parse(text).is_none())
+    {
+        error!("BENSKIN_TIME was {text:?}, which is not a time such as 13:00");
+    }
+    match start_time(arguments, built_in) {
         Ok(start) => {
             app.insert_resource(start);
             None
         }
         Err(text) => {
             error!("{text:?} is not a time. Use hours and minutes, such as --time 13:00");
-            (!cfg!(target_family = "wasm")).then(AppExit::error)
+            Some(AppExit::error())
         }
     }
 }
@@ -144,7 +150,7 @@ pub struct Light {
     pub illuminance: f32,
     /// Colour of the light from the sky.
     pub sky_color: Color,
-    /// Strength of the light from the sky.
+    /// Strength of the light from the sky, in cd/m².
     pub sky_brightness: f32,
     /// What shows behind everything.
     pub background: Color,
@@ -157,11 +163,12 @@ pub struct Light {
 #[must_use]
 pub fn light_at(time: TimeOfDay) -> Light {
     let hours = time.0.clamp(FIRST_DAYLIGHT, LAST_DAYLIGHT);
-    // From its place at 07:00, the sun turns around the vertical, as far to the left at 17:00.
-    let morning_azimuth = TO_THE_SUN.x.atan2(TO_THE_SUN.z);
-    let turned = morning_azimuth * (FIRST_DAYLIGHT - hours) / (NOON - FIRST_DAYLIGHT);
+    let day = (hours - FIRST_DAYLIGHT) / (LAST_DAYLIGHT - FIRST_DAYLIGHT);
+    let turn = MORNING_TURN.lerp(EVENING_TURN, day).to_radians();
+    let (sine, cosine) = turn.sin_cos();
+    let level = TO_THE_SUN.xz().length();
     Light {
-        to_sun: Quat::from_rotation_y(turned) * TO_THE_SUN.normalize(),
+        to_sun: Vec3::new(level * sine, TO_THE_SUN.y, level * cosine).normalize(),
         sun_color: Color::WHITE,
         illuminance: SUNLIGHT,
         sky_color: Color::WHITE,
@@ -238,9 +245,17 @@ pub fn matte(color: Color) -> StandardMaterial {
     }
 }
 
+/// The material of the drawn ground: white, as its corners carry the colours.
+#[must_use]
+pub fn matte_ground() -> StandardMaterial {
+    StandardMaterial { perceptual_roughness: GROUND_ROUGHNESS, ..matte(Color::WHITE) }
+}
+
 /// A loaded model brings its own material, with the shine that Bevy gives by default.
 ///
-/// This makes each new material as matte as [`matte`] does, and keeps its colour and textures.
+/// This makes each new material that shines as matte as [`matte`] does, and keeps its colour and
+/// textures. A material without shine stays as it is. A model cannot keep a shine yet: that needs
+/// a way to mark its material, which this system would then skip.
 fn take_off_the_shine(
     mut events: MessageReader<AssetEvent<StandardMaterial>>,
     mut materials: ResMut<Assets<StandardMaterial>>,
@@ -248,9 +263,7 @@ fn take_off_the_shine(
     for event in events.read() {
         // Only new ones: a change made here would come back as `Modified`.
         let AssetEvent::Added { id } = *event else { continue };
-        let shines = |material: &StandardMaterial| {
-            material.reflectance != 0.0 || material.perceptual_roughness != MATTE_ROUGHNESS
-        };
+        let shines = |material: &StandardMaterial| material.reflectance != 0.0;
         // Asking to write marks the material as changed, even when nothing changes.
         if materials.get(id).is_some_and(shines)
             && let Some(mut material) = materials.get_mut(id)
