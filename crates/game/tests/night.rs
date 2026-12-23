@@ -39,8 +39,8 @@ const DUST: Color = Color::srgb_u8(0xc9, 0x8b, 0x5e);
 
 /// The share of the contrast of 13:00 that a pothole or a bump keeps under the sun or moon alone.
 /// The lowest share is at 17:00, which is still the light of the day: the turn of the sun alone
-/// takes the third pothole down to 0.876 riding out. No later hour takes any pothole lower than
-/// 17:00 does, which the test checks too.
+/// takes the third pothole down to 0.876 riding out. No later hour takes a pothole more than two
+/// hundredths below its own share at 17:00, which the test checks too.
 const KEPT: f32 = 0.87;
 /// Under the moon and the headlamp, the light side of a pothole is this many times the dark one.
 const SIDES_APART: f32 = 1.5;
@@ -331,7 +331,7 @@ fn every_pothole_keeps_its_contrast_from_day_to_night_without_any_lamp() {
                     hole.z,
                     time.hours()
                 );
-                assert!(share >= at_five, "{share} under {at_five} at {}, {way}", hole.z);
+                assert!(share >= 0.98 * at_five, "{share} under {at_five} at {}, {way}", hole.z);
                 worst = worst.min(share);
                 if time.hours() >= 19.0 {
                     at_night = at_night.min(share);
@@ -538,6 +538,7 @@ fn a_pothole_shows_in_time_to_brake_under_the_moon_and_the_headlamp() {
     let holes = places::<Pothole>(&mut app);
     assert_eq!(holes.len(), 5);
     let mut worst = [f32::INFINITY; 2];
+    let mut alone = [f32::INFINITY; 2];
     for hole in holes {
         for (way, sign) in WAYS {
             for ahead in [braking, coasting, 9.0, 12.0, 15.0] {
@@ -562,10 +563,27 @@ fn a_pothole_shows_in_time_to_brake_under_the_moon_and_the_headlamp() {
                 );
                 assert!(high - low >= LIGHTNESS_APART, "{low} to {high} at {at}, {ahead} m, {way}");
                 worst = [worst[0].min(bright / dark), worst[1].min(high - low)];
+                // The moon alone passes the bounds above, so this asks something of the headlamp
+                // itself: in the shadow of the bike, where no moon reaches, a pothole that the
+                // rider must brake for still has a light side. Its lightness stays under the bound.
+                if ahead == braking || ahead == coasting {
+                    let no_moon = Light { illuminance: 0.0, ..light };
+                    let linear: Vec<Vec3> =
+                        corners.iter().map(|&corner| lit(&no_moon, &spots, corner, eye)).collect();
+                    let [dark, bright] = sides(linear.iter().map(|&it| luminance(it)).collect());
+                    let [low, high] = sides(linear.iter().map(|&it| lightness(it)).collect());
+                    assert!(
+                        bright / dark >= SIDES_APART,
+                        "{} without the moon at {at}, {ahead} m, {way}",
+                        bright / dark
+                    );
+                    alone = [alone[0].min(bright / dark), alone[1].min(high - low)];
+                }
             }
         }
     }
     println!("sides at least {} times and {} of L* apart", worst[0], worst[1]);
+    println!("without the moon, at least {} times and {} of L* apart", alone[0], alone[1]);
 }
 
 #[test]

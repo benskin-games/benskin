@@ -41,12 +41,13 @@ stays.
 | Time | Light |
 |---|---|
 | 07:00 to 17:00 | Day. Lamps are off |
-| 17:00 to 19:00 | Sunset. The headlamp comes on by 18:00, the street lamps by 18:15 |
+| 17:00 to 19:00 | Sunset. The headlamp comes on by 18:00, the street lamps from 18:15 |
 | 19:00 to 05:00 | Moonlit night |
 | 05:00 to 07:00 | Dawn, the sunset the other way round |
 
-The headlamp and the street lamps cast no shadow. `LightSettings` says how many street lamps
-light at once.
+Six lamp posts stand beside the road, and an arm holds each lamp over it. The headlamp and
+the street lamps cast no shadow, and neither do the posts. `LightSettings` says how many
+street lamps light at once.
 
 ## Controls
 

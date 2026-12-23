@@ -16,27 +16,35 @@ const HEADLAMP_COLOR: Color = Color::srgb_u8(0xff, 0xf0, 0xd8);
 const LAMP_COLOR: Color = Color::srgb_u8(0xff, 0xc8, 0x70);
 const POST_COLOR: Color = Color::srgb(0.5, 0.5, 0.5);
 
-// The headlamp: from the middle of the bike, how far ahead and up it is, in metres.
-const HEADLAMP_AHEAD: f32 = 1.0;
-const HEADLAMP_UP: f32 = 0.6;
+// The headlamp: from the middle of the bike, how far ahead and up it is, in metres. This is just
+// ahead of the glass of the headlamp of the model, so that the beam starts there.
+const HEADLAMP_AHEAD: f32 = 0.6;
+const HEADLAMP_UP: f32 = 0.4;
 /// How far below level it looks, in radians.
-const HEADLAMP_DOWN: f32 = 0.075;
-// Narrow, or the road just ahead would burn out long before the road further on shows.
+const HEADLAMP_DOWN: f32 = 0.04;
+// Wide enough to show on both sides of the driver, who hides the middle of it. Full only near its
+// axis, or the road just ahead would burn out long before the road further on shows.
+//
+// It is weak on purpose. Riding back, towards the moon, the headlamp lights the walls of a pothole
+// that the moon leaves dark, and a stronger one evens out the two sides from 9 to 15 m ahead.
 const HEADLAMP_INNER: f32 = 0.05;
-const HEADLAMP_OUTER: f32 = 0.27;
+const HEADLAMP_OUTER: f32 = 0.45;
 const HEADLAMP_RANGE: f32 = 40.0;
 /// In lumens. Bevy turns it into this divided by 4 pi candela.
-const HEADLAMP_LUMENS: f32 = 3_600_000.0;
+const HEADLAMP_LUMENS: f32 = 590_000.0;
 
-// A street lamp: its head, and where its light is, from the foot of the post towards the road.
+// A street lamp: an arm holds its head over the edge of the road, or it would light the roadside.
 const HEAD_SIZE: Vec3 = Vec3::new(0.6, 0.2, 0.3);
-const HEAD_REACH: f32 = 0.3;
-/// Where on the road a lamp looks, from the middle of the street, in metres.
-const LAMP_AIM: f32 = 1.5;
-const LAMP_INNER: f32 = 0.45;
-const LAMP_OUTER: f32 = 1.1;
-const LAMP_RANGE: f32 = 20.0;
-const LAMP_LUMENS: f32 = 600_000.0;
+/// How far the head is from the post, towards the road, in metres.
+const HEAD_REACH: f32 = 1.5;
+/// How thick the arm is, in metres.
+const ARM_THICKNESS: f32 = 0.08;
+/// How far beyond the middle of the street a lamp looks, in metres.
+const LAMP_AIM: f32 = 1.0;
+const LAMP_INNER: f32 = 0.2;
+const LAMP_OUTER: f32 = 1.2;
+const LAMP_RANGE: f32 = 30.0;
+const LAMP_LUMENS: f32 = 975_000.0;
 // A lamp fades out between these distances from the camera, in metres.
 const LAMP_FADE_FROM: f32 = 45.0;
 const LAMP_FADE_TO: f32 = 65.0;
@@ -59,10 +67,11 @@ pub fn headlamp_share(time: TimeOfDay) -> f32 {
     light::smooth(0.5, 1.0, light::hours_into_the_dark(time))
 }
 
-/// How much of their light the street lamps give at `time`.
+/// How much of their light the street lamps give at `time`: none before 18:15, all of it from
+/// 19:00 to 05:00. They wait for the sun to fade, or a lamp and the sun together burn the dust out.
 #[must_use]
 pub fn street_lamp_share(time: TimeOfDay) -> f32 {
-    light::smooth(0.75, 1.25, light::hours_into_the_dark(time))
+    light::smooth(1.25, 2.0, light::hours_into_the_dark(time))
 }
 
 /// The shapes and materials that all lamp posts share.
@@ -71,6 +80,7 @@ struct PostLooks {
     post: Handle<Mesh>,
     post_material: Handle<StandardMaterial>,
     head: Handle<Mesh>,
+    arm: Handle<Mesh>,
     glow: Handle<StandardMaterial>,
 }
 
@@ -132,7 +142,7 @@ fn light_posts(mut commands: Commands, posts: Query<(Entity, &Transform), Added<
     for (post, transform) in &posts {
         let towards_road = -transform.translation.x.signum();
         let head = Vec3::new(towards_road * HEAD_REACH, POST_SIZE.y - HEAD_SIZE.y, 0.0);
-        let across = transform.translation.x.abs() - HEAD_REACH - LAMP_AIM;
+        let across = transform.translation.x.abs() - HEAD_REACH + LAMP_AIM;
         let aim = head + Vec3::new(towards_road * across, -head.y, 0.0);
         commands.entity(post).with_child((
             Name::new("Street lamp"),
@@ -166,6 +176,7 @@ fn dress_posts(
             post: meshes.add(post.translated_by(Vec3::Y * POST_SIZE.y / 2.0)),
             post_material: materials.add(light::matte(POST_COLOR)),
             head: meshes.add(Cuboid::from_size(HEAD_SIZE)),
+            arm: meshes.add(Cuboid::new(HEAD_REACH, ARM_THICKNESS, ARM_THICKNESS)),
             glow: materials.add(light::matte(POST_COLOR)),
         });
         return;
@@ -173,16 +184,30 @@ fn dress_posts(
     for (post, transform) in &posts {
         let towards_road = -transform.translation.x.signum();
         let head = Vec3::new(towards_road * HEAD_REACH, POST_SIZE.y - HEAD_SIZE.y / 2.0, 0.0);
+        let arm = Vec3::new(head.x / 2.0, POST_SIZE.y - ARM_THICKNESS / 2.0, 0.0);
+        // None of these casts a shadow: the thin black line of a post across the road looks like a
+        // crack in it.
         commands
             .entity(post)
-            .insert((Mesh3d(looks.post.clone()), MeshMaterial3d(looks.post_material.clone())))
-            .with_child((
-                Mesh3d(looks.head.clone()),
-                MeshMaterial3d(looks.glow.clone()),
-                Transform::from_translation(head),
-                // The light is just under the head.
+            .insert((
+                Mesh3d(looks.post.clone()),
+                MeshMaterial3d(looks.post_material.clone()),
                 NotShadowCaster,
-            ));
+            ))
+            .with_children(|post| {
+                post.spawn((
+                    Mesh3d(looks.arm.clone()),
+                    MeshMaterial3d(looks.post_material.clone()),
+                    Transform::from_translation(arm),
+                    NotShadowCaster,
+                ));
+                post.spawn((
+                    Mesh3d(looks.head.clone()),
+                    MeshMaterial3d(looks.glow.clone()),
+                    Transform::from_translation(head),
+                    NotShadowCaster,
+                ));
+            });
     }
 }
 

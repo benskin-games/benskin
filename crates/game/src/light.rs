@@ -69,27 +69,33 @@ const DAY: Stage = Stage {
     sky_brightness: SKY_LIGHT,
     background: DAY_SKY,
 };
-// 18:15 and 05:45. The sun is warm, towards `street_lamp` of the palette and a little redder.
+// 18:15 and 05:45. The sun is warm, towards `street_lamp` of the palette.
 const SUNSET: Stage = Stage {
     after: 1.25,
-    sun_color: Color::srgb_u8(0xff, 0xb4, 0x6a),
-    illuminance: 3_000.0,
+    sun_color: Color::srgb_u8(0xff, 0xc4, 0x8a),
+    illuminance: 3_800.0,
     sky_color: Color::srgb_u8(0xe8, 0xd0, 0xe0),
-    sky_brightness: 130.0,
-    background: Color::srgb_u8(0xe0, 0x8c, 0x62),
+    sky_brightness: 220.0,
+    background: Color::srgb_u8(0xe8, 0xa5, 0x7c),
 };
-// From 19:00 to 05:00. Moon and night sky each give about a ninth of the luminance of their day
-// light. Both shrink alike, so the relief keeps the contrast that it has by day.
+// From 19:00 to 05:00. Moon and night sky each give a little over a quarter of the luminance of
+// their day light, or asphalt cannot be told from the dark around it. Their pale blue keeps asphalt
+// from looking like the water of a puddle. Both shrink about alike from the day, so the relief keeps
+// the contrast that it has by day.
 const NIGHT: Stage = Stage {
     after: 2.0,
-    sun_color: Color::srgb_u8(0xb0, 0xc4, 0xf5),
-    illuminance: 1_000.0,
-    sky_color: Color::srgb_u8(0x9a, 0xb0, 0xf0),
-    sky_brightness: 64.0,
+    sun_color: Color::srgb_u8(0xc8, 0xd4, 0xf0),
+    illuminance: 2_000.0,
+    sky_color: Color::srgb_u8(0xb8, 0xc6, 0xec),
+    sky_brightness: 128.0,
     background: NIGHT_SKY,
 };
 /// The sun sinks to this height at [`SUNSET`], then rises again as the moon. In degrees.
-const LOWEST_HEIGHT: f32 = 15.0;
+///
+/// It sinks no lower, for long shadows would cost a road that is easy to read. A slope of the
+/// ground shows up to [`STEEPEST_SHOWN`], which is 24.2 degrees: under a lower sun, ordinary dips
+/// get no sunlight and become black patches that look like holes.
+const LOWEST_HEIGHT: f32 = 25.0;
 
 /// The light sees each slope of the ground this many times steeper than it is. The real slopes are
 /// too gentle to show a hole.
