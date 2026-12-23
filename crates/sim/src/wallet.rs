@@ -60,6 +60,14 @@ impl Wallet {
         tariffs.costs.owner_fee
     }
 
+    /// Takes what an encounter cost. Whoever steals the cash comes before whoever wants to be paid.
+    pub fn settle(&mut self, outcome: Outcome) {
+        if outcome.robbed {
+            self.rob();
+        }
+        self.pay(outcome.paid + outcome.repair);
+    }
+
     /// Takes all cash and returns the loss. A thief never pays a debt.
     pub fn rob(&mut self) -> i64 {
         let loss = self.at_risk();
@@ -84,6 +92,15 @@ mod tests {
         let mut wallet = Wallet { cash: -100, mobile: 0 };
         assert_eq!(wallet.rob(), 0);
         assert_eq!(wallet, Wallet { cash: -100, mobile: 0 });
+    }
+
+    #[test]
+    fn an_encounter_takes_the_stolen_cash_and_what_is_owed() {
+        let mut wallet = Wallet { cash: 900, mobile: 2_000 };
+        wallet.settle(Outcome { paid: 300, ..Outcome::default() });
+        assert_eq!(wallet, Wallet { cash: 600, mobile: 2_000 });
+        wallet.settle(Outcome { repair: 100, robbed: true, ..Outcome::default() });
+        assert_eq!(wallet, Wallet { cash: 0, mobile: 1_900 });
     }
 
     #[test]

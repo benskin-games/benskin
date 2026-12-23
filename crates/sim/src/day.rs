@@ -14,12 +14,11 @@ use crate::{
     weather::{Sky, Weather},
 };
 
-const CHECKPOINT_CHANCE: f32 = 0.20;
+/// Quality of the average road, from bad to good.
+const USUAL_ROAD: f32 = 0.5;
 const BANDIT_CHANCE: f32 = 0.07;
 const SECOND_CLIENT_CHANCE: f32 = 0.35;
 const CATCH_CHANCE: f32 = 0.6;
-const ESCAPE_CHANCE: f32 = 0.5;
-const PAPERS_VALID_CHANCE: f32 = 0.85;
 const CLUE_READING_CHANCE: f32 = 0.8;
 const ROUGH_ROAD_CHANCE: f32 = 0.25;
 const ROUGH_ROAD_CHANCE_IN_THE_RAIN: f32 = 0.35;
@@ -115,11 +114,7 @@ pub struct DayReport {
 }
 
 fn random_officer(rng: &mut Rng) -> Officer {
-    match rng.u8(0..10) {
-        0..4 => Officer::Honest,
-        4..7 => Officer::Corrupt,
-        _ => Officer::Impostor,
-    }
+    Officer::picked(f32::from(rng.u8(0..10)) / 10.0)
 }
 
 /// Mood on arrival. Drivers here differ by how they decide, not by how they ride.
@@ -139,10 +134,7 @@ fn mood_on_arrival(rng: &mut Rng, weather: Weather, sheltered: bool, broken: Bro
 }
 
 fn apply(outcome: Outcome, wallet: &mut Wallet, elapsed: &mut u32) {
-    if outcome.robbed {
-        wallet.rob();
-    }
-    wallet.pay(outcome.paid + outcome.repair);
+    wallet.settle(outcome);
     *elapsed += outcome.delay;
 }
 
@@ -178,11 +170,11 @@ pub fn play_under(sky: &Sky, driver: impl Into<Driver>, tariffs: &Tariffs, seed:
         rides += 1;
         wallet.pay(tariffs.costs.fuel_per_ride);
 
-        if rng.f32() < broken.checkpoint_chance(CHECKPOINT_CHANCE) {
+        if rng.f32() < broken.checkpoint_chance(checkpoint::chance_on(USUAL_ROAD)) {
             let officer = random_officer(&mut rng);
             let response = rider.at_checkpoint(officer, &mut rng);
-            let papers_valid = rng.f32() < PAPERS_VALID_CHANCE;
-            let escaped = rng.f32() < ESCAPE_CHANCE;
+            let papers_valid = checkpoint::papers_are_valid(rng.f32());
+            let escaped = checkpoint::gets_away(rng.f32());
             let outcome =
                 checkpoint::resolve(officer, response, papers_valid, escaped, &tariffs.checkpoint);
             apply(outcome, &mut wallet, &mut elapsed);
