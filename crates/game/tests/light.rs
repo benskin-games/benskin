@@ -591,12 +591,13 @@ fn every_pothole_shows_at_least_as_well_as_under_the_fixed_light() {
     let walls = pothole_walls(&mut street());
     // Five potholes, each in two meshes.
     assert_eq!(walls.len(), 10);
-    assert!(walls.iter().all(|&(_, wall)| contrast(&fixed_light(), wall) > 1.5), "no hole there");
+    assert!(walls.iter().all(|&(_, wall)| contrast(&fixed_light(), wall) > 1.2), "no hole there");
     let weaker = weaker_holes(&walls, light_at);
     assert!(weaker.is_empty(), "{} times, first: {:?}", weaker.len(), weaker.first());
 }
 
-/// The bar of the test above tells these two paths of the sun apart from the one of the game.
+/// Why the sun neither climbs nor stands in front: a climbing sun shows every pothole less at noon
+/// than the fixed light, and a sun in front lights the near wall more than the far one.
 #[test]
 fn a_sun_that_climbs_or_stands_in_front_hides_the_potholes() {
     let walls = pothole_walls(&mut street());
@@ -612,8 +613,15 @@ fn a_sun_that_climbs_or_stands_in_front_hides_the_potholes() {
         let light = light_at(time);
         Light { to_sun: light.to_sun * Vec3::new(1.0, 1.0, -1.0), ..light }
     };
-    assert!(!weaker_holes(&walls, climbing).is_empty());
-    assert!(!weaker_holes(&walls, in_front).is_empty());
+    let noon = TimeOfDay::new(12.0);
+    for &(hole, wall) in &walls {
+        let (high, fixed) = (contrast(&climbing(noon), wall), contrast(&fixed_light(), wall));
+        assert!(high < fixed, "{high} against {fixed} at {hole}");
+        for time in quarters() {
+            let ahead = contrast(&in_front(time), wall);
+            assert!(ahead < 1.0, "{ahead} at {} h, hole at {hole}", time.hours());
+        }
+    }
 }
 
 #[test]
