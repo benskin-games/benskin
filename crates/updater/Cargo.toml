@@ -8,6 +8,10 @@ license.workspace = true
 repository.workspace = true
 publish.workspace = true
 
+# It reaches Velopack and the network for the game.
+[package.metadata.hexagonal]
+ring = "adapter"
+
 [dependencies]
 thiserror.workspace = true
 tracing.workspace = true

@@ -67,6 +67,7 @@ pub fn add_game_plugins(app: &mut App, store: impl quality::QualityStore) {
         view::ViewPlugin,
         bike_view::BikeViewPlugin,
         bike_motion::BikeMotionPlugin,
+        clouds::CloudsViewPlugin,
         props::PropsViewPlugin,
         hud::HudPlugin,
         riders::RidersPlugin,

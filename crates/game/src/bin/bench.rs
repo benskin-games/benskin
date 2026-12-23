@@ -6,6 +6,7 @@ use benskin::{
     bench::RidePlugin,
     bike_motion::BikeMotionPlugin,
     bike_view::BikeViewPlugin,
+    clouds::CloudsViewPlugin,
     parts_view::PartsViewPlugin,
     props::PropsViewPlugin,
     purse_view::PurseViewPlugin,
@@ -38,7 +39,14 @@ fn bench() -> Result<AppExit, Box<dyn std::error::Error>> {
             // As in the game: the models have no `.meta` file.
             .set(AssetPlugin { meta_check: AssetMetaCheck::Never, ..default() }),
     )
-    .add_plugins((SimulationPlugin, ViewPlugin, BikeViewPlugin, BikeMotionPlugin, PropsViewPlugin))
+    .add_plugins((
+        SimulationPlugin,
+        ViewPlugin,
+        BikeViewPlugin,
+        BikeMotionPlugin,
+        CloudsViewPlugin,
+        PropsViewPlugin,
+    ))
     .add_plugins((RunawayViewPlugin, PurseViewPlugin, PartsViewPlugin, RidePlugin::default()))
     .add_plugins(BenchPlugin::new(options)?);
     if riders > 0 {

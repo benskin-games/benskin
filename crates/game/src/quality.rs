@@ -8,8 +8,14 @@ use std::{
 
 use benskin_sim::quality::{Quality, initial_tier};
 use bevy::{
+    core_pipeline::core_3d::CORE_3D_DEPTH_FORMAT,
     light::{CascadeShadowConfig, DirectionalLightShadowMap},
     prelude::*,
+    render::{
+        render_resource::TextureFormat,
+        renderer::{RenderAdapter, RenderDevice},
+        settings::WgpuFeatures,
+    },
 };
 
 use crate::sky;
@@ -187,11 +193,32 @@ fn read_keys(
     }
 }
 
+/// The most anti-aliasing samples up to `wanted` that the graphics chip offers. Every chip offers 1.
+///
+/// WebGPU promises only 1 and 4: asking a chip for 2 when it lacks them stops the game.
+fn offered_samples(wanted: u32, offers: impl Fn(u32) -> bool) -> u32 {
+    [8, 4, 2].into_iter().find(|&samples| samples <= wanted && offers(samples)).unwrap_or(1)
+}
+
+/// Whether the graphics chip can draw the picture and its depth with this many samples.
+fn chip_offers(adapter: &RenderAdapter, device: &RenderDevice, samples: u32) -> bool {
+    // Without this feature, only the counts that WebGPU promises are valid, whatever the chip says.
+    let asks_the_chip =
+        device.features().contains(WgpuFeatures::TEXTURE_ADAPTER_SPECIFIC_FORMAT_FEATURES);
+    let picture_and_depth =
+        [TextureFormat::Rgba8UnormSrgb, TextureFormat::Rgba16Float, CORE_3D_DEPTH_FORMAT];
+    (asks_the_chip || samples == 4)
+        && picture_and_depth.into_iter().all(|format| {
+            adapter.get_texture_format_features(format).flags.sample_count_supported(samples)
+        })
+}
+
 /// Turns the chosen tier into renderer settings. The weather then turns the shadows off unless
 /// the sun is strong.
 pub(crate) fn apply_quality(
     choice: Res<QualityChoice>,
     mut commands: Commands,
+    chip: (Option<Res<RenderAdapter>>, Option<Res<RenderDevice>>),
     camera: Option<Single<Entity, With<Camera3d>>>,
     mut lights: Query<&mut DirectionalLight>,
     shadow_map: Option<ResMut<DirectionalLightShadowMap>>,
@@ -199,7 +226,14 @@ pub(crate) fn apply_quality(
 ) {
     let settings = choice.0.settings();
     if let Some(camera) = camera {
-        commands.entity(*camera).insert(Msaa::from_samples(settings.msaa_samples));
+        // Without a renderer, as in the tests, nothing limits the count.
+        let samples = match chip {
+            (Some(adapter), Some(device)) => offered_samples(settings.msaa_samples, |count| {
+                chip_offers(&adapter, &device, count)
+            }),
+            _ => settings.msaa_samples,
+        };
+        commands.entity(*camera).insert(Msaa::from_samples(samples));
     }
     if let Some(mut shadow_map) = shadow_map {
         shadow_map.size = settings.shadow_map_size;
@@ -218,6 +252,23 @@ mod tests {
 
     fn temp_folder(name: &str) -> PathBuf {
         std::env::temp_dir().join(format!("benskin-quality-{}-{name}", std::process::id()))
+    }
+
+    #[test]
+    fn a_chip_with_only_1_and_4_samples_never_gets_2() {
+        let promised_by_webgpu = |samples| [1, 4].contains(&samples);
+        for quality in Quality::ALL {
+            let samples = offered_samples(quality.settings().msaa_samples, promised_by_webgpu);
+            assert!(promised_by_webgpu(samples), "{} asks for {samples} samples", quality.name());
+        }
+    }
+
+    #[test]
+    fn a_chip_that_offers_the_samples_of_a_tier_gives_them() {
+        for quality in Quality::ALL {
+            let wanted = quality.settings().msaa_samples;
+            assert_eq!(offered_samples(wanted, |samples| [1, 2, 4].contains(&samples)), wanted);
+        }
     }
 
     #[test]
