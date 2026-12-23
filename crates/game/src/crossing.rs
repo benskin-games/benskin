@@ -1,0 +1,222 @@
+//! People and animals who cross the street. Their rule is in `benskin_sim::crossing`.
+//!
+//! They are not in `SimulationPlugin`: without this plugin, only the goats walk on the street.
+
+use std::f32::consts::{FRAC_PI_2, PI};
+
+use avian3d::prelude::*;
+use benskin_sim::crossing::{self as rule, Kind, Member, Party, Who, scare};
+use benskin_streaming::domain::near::Band;
+use bevy::prelude::*;
+
+use crate::{
+    bike::{self, Bike, Motorbike},
+    client::Client,
+    ground::Shape,
+    street,
+};
+
+/// Distance to the player under which a party acts, and distance over which it stands still, in
+/// metres.
+const NEAR: Band = Band { enter: 90.0, leave: 100.0 };
+/// Nobody crosses this close to the end of the ground, in metres.
+const END: f32 = 20.0;
+/// Nobody crosses this close to where the player starts, in metres.
+const CLEAR: f32 = 30.0;
+
+/// How fast anyone turns, per second.
+const TURNING: f32 = 10.0;
+
+/// Who crosses the street.
+#[derive(Resource, Debug, Clone, Copy, PartialEq, Eq)]
+pub struct Crossings {
+    /// The same seed always gives the same parties at the same places.
+    pub seed: u64,
+    /// How many parties live along the whole street.
+    pub parties: u8,
+}
+
+impl Crossings {
+    /// Nobody.
+    pub const EMPTY: Self = Self { seed: 0, parties: 0 };
+}
+
+impl Default for Crossings {
+    fn default() -> Self {
+        Self { seed: 118, parties: 12 }
+    }
+}
+
+/// Someone jumped away from the player's bike.
+#[derive(Message, Debug, Clone, Copy, PartialEq)]
+pub struct Scared {
+    /// How fast the bike went, in metres per second.
+    pub speed: f32,
+}
+
+/// A party that crosses the street, and the place along the street where it does.
+#[derive(Component)]
+pub struct Crossing {
+    party: Party,
+    z: f32,
+    bodies: Vec<Entity>,
+    near: bool,
+}
+
+impl Crossing {
+    /// Who crosses here.
+    #[must_use]
+    pub fn kind(&self) -> Kind {
+        self.party.kind()
+    }
+
+    /// Everyone on the road, with their place along the street.
+    pub(crate) fn on_the_road(&self) -> impl Iterator<Item = (&Member, f32)> {
+        let on_the_road = self.party.members().iter().filter(|member| member.is_on_the_road());
+        on_the_road.map(|member| (member, self.z + member.along))
+    }
+}
+
+/// The body of one of those who cross.
+#[derive(Component, Debug, Clone, Copy, PartialEq, Eq)]
+pub struct Crosser {
+    /// Who it is.
+    pub who: Who,
+    /// Tells two of the same kind apart.
+    pub number: u8,
+    /// Whether they walk now.
+    pub moves: bool,
+}
+
+/// Puts people and animals beside the street, and lets them cross.
+pub struct CrossingPlugin;
+
+impl Plugin for CrossingPlugin {
+    fn build(&self, app: &mut App) {
+        app.init_resource::<Crossings>()
+            .add_message::<Scared>()
+            .add_systems(PostStartup, spawn)
+            .add_systems(FixedUpdate, cross.before(bike::drive));
+    }
+}
+
+fn spawn(mut commands: Commands, crossings: Res<Crossings>, shape: Res<Shape>) {
+    let Crossings { seed, parties } = *crossings;
+    let places = rule::places(seed, parties, street::HALF_LENGTH - END, CLEAR);
+    for (number, (kind, z)) in places.into_iter().enumerate() {
+        add_party(&mut commands, &shape, kind, seed ^ (number as u64 + 1), z);
+    }
+}
+
+/// Puts a party beside the street at `z`.
+pub fn add_party(commands: &mut Commands, shape: &Shape, kind: Kind, seed: u64, z: f32) -> Entity {
+    let party = Party::new(kind, seed);
+    let mut bodies = Vec::new();
+    for (number, member) in (0..).zip(party.members()) {
+        let who = member.who;
+        // Each party of one kind looks a little different.
+        let crosser = Crosser { who, number: number + (seed % 7) as u8, moves: false };
+        let mut body = commands.spawn((
+            Name::new(format!("{who:?}")),
+            crosser,
+            place(shape, member, z).with_rotation(Quat::from_rotation_y(PI)),
+            Visibility::default(),
+        ));
+        if who.is_solid() {
+            let [length, height, width] = who.size();
+            body.insert((RigidBody::Kinematic, Collider::cuboid(width, height, length)));
+        }
+        bodies.push(body.id());
+    }
+    commands.spawn((Name::new("Crossing"), Crossing { party, z, bodies, near: false })).id()
+}
+
+/// Where a body is. Its middle is half its height above the ground.
+fn place(shape: &Shape, member: &Member, z: f32) -> Transform {
+    let (x, z) = (member.across, z + member.along);
+    Transform::from_xyz(x, shape.0.height(x, z) + member.who.size()[1] / 2.0, z)
+}
+
+/// The bike, as those who cross see it.
+fn seen(place: &Transform, velocity: Vec3, along: f32) -> rule::Bike {
+    let ahead = bike::heading(place);
+    let half = bike::SIZE / 2.0;
+    rule::Bike {
+        across: place.translation.x,
+        along: place.translation.z - along,
+        speed_across: velocity.x,
+        speed_along: velocity.z,
+        // A bike across the road is as wide as it is long.
+        half_width: half.x.max(ahead.x.abs() * half.z),
+        half_length: half.x.max(ahead.z.abs() * half.z),
+    }
+}
+
+/// A bike far from the player has no physics, and nobody near the player sees it.
+type RealBike = (With<Motorbike>, Without<RigidBodyDisabled>, Without<Crosser>);
+type Seen = (&'static Transform, &'static LinearVelocity, Has<Bike>);
+type Body = (&'static mut Crosser, &'static mut Transform, Option<&'static mut LinearVelocity>);
+
+/// Lets every party near the player act, and shows where everyone is.
+pub(crate) fn cross(
+    time: Res<Time>,
+    shape: Res<Shape>,
+    bikes: Query<Seen, RealBike>,
+    mut crossings: Query<&mut Crossing>,
+    mut bodies: Query<Body>,
+    mut clients: Query<&mut Client>,
+    mut scared: MessageWriter<Scared>,
+) {
+    let Some(player) = bikes.iter().find(|bike| bike.2).map(|bike| bike.0.translation) else {
+        return;
+    };
+    let seconds = time.delta_secs();
+    for mut crossing in &mut crossings {
+        let Crossing { party, z, bodies: ids, near } = &mut *crossing;
+        let was_near = *near;
+        *near = NEAR.is_near(was_near, (*z - player.z).abs());
+        if !*near {
+            if was_near {
+                stand_still(ids, &mut bodies);
+            }
+            continue;
+        }
+        let seen: Vec<_> =
+            bikes.iter().map(|(place, velocity, _)| seen(place, velocity.0, *z)).collect();
+        if let Some(by) = party.step(&seen, seconds)
+            && let Some((_, velocity, true)) = bikes.iter().nth(by)
+        {
+            let speed = velocity.0.with_y(0.0).length();
+            scared.write(Scared { speed });
+            clients.iter_mut().for_each(|mut client| client.frighten(scare(speed)));
+        }
+        let faces = party.faces();
+        for (member, &id) in party.members().iter().zip(ids.iter()) {
+            let Ok((mut crosser, mut body, velocity)) = bodies.get_mut(id) else { continue };
+            if crosser.moves != member.moves {
+                crosser.moves = member.moves;
+            }
+            // Those who rest look along the street. They turn to the road before they cross it.
+            let wanted = Quat::from_rotation_y(faces.map_or(PI, |across| -across * FRAC_PI_2));
+            let blend = 1.0 - (-TURNING * seconds).exp();
+            let turned = body.rotation.slerp(wanted, blend);
+            let next = place(&shape, member, *z).with_rotation(turned);
+            if let Some(mut velocity) = velocity {
+                // The physics moves the solid ones there, so that a bike feels them.
+                velocity.0 = (next.translation - body.translation) / seconds.max(f32::EPSILON);
+                body.rotation = next.rotation;
+            } else {
+                *body = next;
+            }
+        }
+    }
+}
+
+/// Without this, the physics would carry a body on after its party stopped.
+fn stand_still(ids: &[Entity], bodies: &mut Query<Body>) {
+    for &id in ids {
+        if let Ok((_, _, Some(mut velocity))) = bodies.get_mut(id) {
+            velocity.0 = Vec3::ZERO;
+        }
+    }
+}

@@ -18,6 +18,7 @@ use bevy::prelude::*;
 use crate::{
     bike::{self, Asked, Bike, Driven, Motorbike, Wobbling},
     client,
+    crossing::{self, Crossing},
     ground::Shape,
     hazard::{self, GOAT_SIZE, Goat, POTHOLE_SIZE, PUDDLE_SIZE, Pothole, Puddle},
     street,
@@ -168,6 +169,7 @@ impl Plugin for RidersPlugin {
                     steer,
                 )
                     .chain()
+                    .after(crossing::cross)
                     .before(hazard::turn_back)
                     .before(bike::drive),
             );
@@ -431,6 +433,7 @@ fn choose(
     bikes: Res<BikesNearby>,
     mut riders: Query<Choosing, Without<Far>>,
     hazards: Hazards,
+    crossings: Query<&Crossing>,
     clients: Query<(&Waving, Place)>,
 ) {
     *step = step.wrapping_add(1);
@@ -456,6 +459,12 @@ fn choose(
                     half_width: width * hazard.scale.x / 2.0,
                 }
             })
+            .chain(crossings.iter().flat_map(Crossing::on_the_road).map(|(member, z)| Hazard {
+                kind: if member.who.is_solid() { HazardKind::Block } else { HazardKind::Person },
+                across: rider.across(member.across),
+                ahead: ahead(z),
+                half_width: member.who.size()[0] / 2.0,
+            }))
             .filter(|hazard| hazard.ahead.abs() < SEES)
             .collect();
         let others: Vec<_> = bikes

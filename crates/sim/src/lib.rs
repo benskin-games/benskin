@@ -3,6 +3,7 @@
 pub mod checkpoint;
 pub mod comfort;
 pub mod contact;
+pub mod crossing;
 pub mod day;
 pub mod hazard;
 pub mod passenger;

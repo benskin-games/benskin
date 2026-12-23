@@ -25,6 +25,11 @@ impl Client {
         self.comfort.mood()
     }
 
+    /// Frightens the client as much as a jolt of this speed, in metres per second.
+    pub(crate) fn frighten(&mut self, jolt: f32) {
+        self.comfort.jolt(jolt);
+    }
+
     /// Gives the client another share of the ordinary patience.
     pub(crate) fn set_patience(&mut self, share: f32) {
         self.comfort.set_patience(share);

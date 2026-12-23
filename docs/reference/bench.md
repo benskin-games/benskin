@@ -12,6 +12,7 @@ the street.
 | `--seconds N` | Measures N seconds of the scene | 120 |
 | `--size WxH` | Pixels of the window. A phone and a browser ignore it | 1280x720 |
 | `--riders N` | Puts N other moto-taxis on the street of `just bench`, half in each direction | 0 |
+| `--crossings N` | Lets N parties of people and animals cross the street of `just bench` | 0 |
 | `--out FILE` | Writes the JSON there | A new file in `target/bench` |
 
 ## A run
