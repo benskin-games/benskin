@@ -6,13 +6,17 @@ use benskin::{
     SimulationPlugin,
     bike::{Bike, Controls},
     client::Client,
+    ground::Shape,
 };
+use benskin_sim::relief::Relief;
 use bevy::{ecs::query::QuerySingleError, prelude::*, time::TimeUpdateStrategy};
 
+/// On flat ground, so each test judges the bike and the speed bumps alone.
 fn app_after(controls: Controls, frames: u32) -> App {
     let mut app = App::new();
     app.add_plugins((MinimalPlugins, TransformPlugin, SimulationPlugin))
-        .insert_resource(TimeUpdateStrategy::ManualDuration(Duration::from_millis(16)));
+        .insert_resource(TimeUpdateStrategy::ManualDuration(Duration::from_millis(16)))
+        .insert_resource(Shape(Relief::flat()));
     app.finish();
     app.cleanup();
     app.update();
