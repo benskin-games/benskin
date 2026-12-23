@@ -211,25 +211,20 @@ fn spawn_showers(
     }
 }
 
-fn spawn_clouds(
-    mut commands: Commands,
-    mut meshes: ResMut<Assets<Mesh>>,
-    mut materials: ResMut<Assets<StandardMaterial>>,
-) {
+/// `CloudsViewPlugin` gives them their shapes.
+fn spawn_clouds(mut commands: Commands, mut materials: ResMut<Assets<StandardMaterial>>) {
     let fair = Drifting { color: CREAM, strength: |air| air.fair };
     let storm = Drifting { color: ASPHALT, strength: |air| air.storm };
-    for (name, clouds, drifting) in [("Fair clouds", &FAIR, fair), ("Dark clouds", &STORM, storm)] {
+    for (name, clouds, drifting) in [("Fair clouds", FAIR, fair), ("Dark clouds", STORM, storm)] {
         let material = StandardMaterial {
             perceptual_roughness: 1.0,
             // The clouds are further away than the haze lets anything show.
             fog_enabled: false,
-            // From below, the inside of a cloud passes for its bottom.
-            cull_mode: None,
             ..default()
         };
         commands.spawn((
             Name::new(name),
-            Mesh3d(meshes.add(clouds.mesh())),
+            clouds,
             MeshMaterial3d(materials.add(material)),
             NotShadowCaster,
             NotShadowReceiver,
