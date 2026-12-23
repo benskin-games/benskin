@@ -9,6 +9,19 @@ To release or test one by hand, you need write access to the repository.
 3. Open the release and check that it holds a Windows installer, a Linux AppImage and `benskin-web.zip`.
 4. Start a game that Velopack installed earlier, close it, and start it again. It runs the new version.
 
+The `update-test` workflow does step 4 by itself, on Windows and Linux, every Monday and on each pull
+request that touches updates. It uses a stand-in for GitHub, so it publishes nothing.
+
+## Test an update yourself
+
+You need Windows or Linux, without a Benskin that updates itself.
+
+1. Run `just setup-vpk` once.
+2. Run `just update-test`. It builds two versions and installs the first one.
+3. Leave the game windows alone. The game opens twice, and closes by itself.
+4. Read the last line. `PASS` means that the first game went on while its update arrived, and that the
+   second start ran the new version.
+
 ## Publish only the browser page
 
 1. Open the `daily` workflow under Actions and choose "Run workflow" on `main`.
