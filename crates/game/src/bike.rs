@@ -1,15 +1,14 @@
 //! Arcade handling: grip is forced, so the bike goes where it points.
 
 use avian3d::prelude::*;
-use benskin_sim::hazard;
+use benskin_sim::{
+    hazard,
+    riding::{next_speed, speed_towards, turn_rate},
+};
 use bevy::prelude::*;
 
 use crate::{ground::Shape, hazard::Puddle};
 
-const TOP_SPEED: f32 = 14.0;
-const ACCELERATION: f32 = 10.0;
-const COASTING: f32 = 4.0;
-const TURN_RATE: f32 = 1.9;
 /// How long a held brake keeps the bike still before it reverses, in seconds.
 const STILL_BEFORE_REVERSE: f32 = 0.5;
 
@@ -77,24 +76,13 @@ pub(crate) fn heading(bike: &Transform) -> Vec3 {
     Vec3::Y.cross(*bike.right())
 }
 
-/// Next forward speed, moving towards what the throttle asks for.
-fn next_speed(current: f32, throttle: f32, seconds: f32) -> f32 {
-    let target = throttle.clamp(-0.3, 1.0) * TOP_SPEED;
-    let rate = if throttle == 0.0 { COASTING } else { ACCELERATION };
-    towards(target, current, rate * seconds)
-}
-
-fn towards(target: f32, current: f32, step: f32) -> f32 {
-    current + (target - current).clamp(-step, step)
-}
-
 impl HeldStill {
     /// Next forward speed under the brake: first a stop, then a short wait, then the reverse.
     fn brake(&mut self, current: f32, throttle: f32, seconds: f32) -> f32 {
         if self.0 >= STILL_BEFORE_REVERSE {
             return next_speed(current, throttle, seconds);
         }
-        let speed = towards(0.0, current, ACCELERATION * seconds);
+        let speed = speed_towards(current, 0.0, true, seconds);
         if speed == 0.0 {
             self.0 += seconds;
         }
@@ -127,7 +115,7 @@ pub(crate) fn drive(
         let sideways = if wet { hazard::slide(velocity.dot(right), seconds) } else { 0.0 };
         velocity.0 = forward * speed + right * sideways;
         velocity.y = fall;
-        spin.0 = Vec3::Y * controls.steer * TURN_RATE * (speed / TOP_SPEED * 3.0).clamp(-1.0, 1.0);
+        spin.0 = Vec3::Y * turn_rate(speed, controls.steer);
     }
 }
 
@@ -148,6 +136,8 @@ fn pitch(shape: Res<Shape>, time: Res<Time>, mut bikes: Query<&mut Transform, Wi
 
 #[cfg(test)]
 mod tests {
+    use benskin_sim::riding::TOP_SPEED;
+
     use super::*;
 
     #[test]
