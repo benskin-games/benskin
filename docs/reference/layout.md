@@ -34,8 +34,9 @@
 | Key | Action |
 |---|---|
 | Up arrow or W | Accelerate |
-| Down arrow or S | Brake, then reverse |
+| Down arrow or S | Brake. Once the bike has stopped, hold to reverse slowly |
 | Left and right arrows, or A and D | Steer |
 | Left thumb, dragged sideways | Steer |
 | Right thumb, held | Accelerate |
+| Right thumb, slid down | Brake. Once the bike has stopped, hold to reverse slowly |
 | N, not in release builds | Skip to the next change of weather |

@@ -10,6 +10,8 @@ const TOP_SPEED: f32 = 14.0;
 const ACCELERATION: f32 = 10.0;
 const COASTING: f32 = 4.0;
 const TURN_RATE: f32 = 1.9;
+/// How long a held brake keeps the bike still before it reverses, in seconds.
+const STILL_BEFORE_REVERSE: f32 = 0.5;
 
 /// Distance between the wheels, in metres.
 pub const WHEELBASE: f32 = 1.3;
@@ -23,7 +25,12 @@ pub const SIZE: Vec3 = Vec3::new(0.6, 1.0, 1.9);
 
 /// The rider's bike.
 #[derive(Component)]
+#[require(HeldStill)]
 pub struct Bike;
+
+/// How long the brake has kept the bike still, in seconds.
+#[derive(Component, Default)]
+pub(crate) struct HeldStill(f32);
 
 /// What the player asks for, each between -1 and 1.
 #[derive(Resource, Debug, Clone, Copy, Default, PartialEq)]
@@ -74,21 +81,47 @@ pub(crate) fn heading(bike: &Transform) -> Vec3 {
 fn next_speed(current: f32, throttle: f32, seconds: f32) -> f32 {
     let target = throttle.clamp(-0.3, 1.0) * TOP_SPEED;
     let rate = if throttle == 0.0 { COASTING } else { ACCELERATION };
-    let step = rate * seconds;
+    towards(target, current, rate * seconds)
+}
+
+fn towards(target: f32, current: f32, step: f32) -> f32 {
     current + (target - current).clamp(-step, step)
+}
+
+impl HeldStill {
+    /// Next forward speed under the brake: first a stop, then a short wait, then the reverse.
+    fn brake(&mut self, current: f32, throttle: f32, seconds: f32) -> f32 {
+        if self.0 >= STILL_BEFORE_REVERSE {
+            return next_speed(current, throttle, seconds);
+        }
+        let speed = towards(0.0, current, ACCELERATION * seconds);
+        if speed == 0.0 {
+            self.0 += seconds;
+        }
+        speed
+    }
 }
 
 pub(crate) fn drive(
     controls: Res<Controls>,
     time: Res<Time>,
-    mut bikes: Query<(Entity, &Transform, &mut LinearVelocity, &mut AngularVelocity), With<Bike>>,
+    mut bikes: Query<
+        (Entity, &Transform, &mut LinearVelocity, &mut AngularVelocity, &mut HeldStill),
+        With<Bike>,
+    >,
     puddles: Query<&CollidingEntities, With<Puddle>>,
 ) {
     let seconds = time.delta_secs();
-    for (bike, transform, mut velocity, mut spin) in &mut bikes {
+    for (bike, transform, mut velocity, mut spin, mut still) in &mut bikes {
         let forward = heading(transform);
         let right = *transform.right();
-        let speed = next_speed(velocity.dot(forward), controls.throttle, seconds);
+        let current = velocity.dot(forward);
+        let speed = if controls.throttle < 0.0 {
+            still.brake(current, controls.throttle, seconds)
+        } else {
+            still.0 = 0.0;
+            next_speed(current, controls.throttle, seconds)
+        };
         let fall = velocity.y;
         let wet = puddles.iter().any(|touching| touching.contains(&bike));
         let sideways = if wet { hazard::slide(velocity.dot(right), seconds) } else { 0.0 };
