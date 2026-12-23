@@ -7,6 +7,8 @@ use benskin::{
     hud::HudPlugin,
     look::{self, LookPlugin},
     props::PropsViewPlugin,
+    riders::RidersPlugin,
+    riders_view::RidersViewPlugin,
     view::ViewPlugin,
 };
 use bevy::{asset::AssetMetaCheck, prelude::*};
@@ -38,5 +40,6 @@ fn main() -> AppExit {
             HudPlugin,
             LookPlugin::new(look::platform_store()),
         ))
+        .add_plugins((RidersPlugin, RidersViewPlugin))
         .run()
 }

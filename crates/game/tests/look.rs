@@ -32,6 +32,8 @@ use bevy::{
     window::{CursorGrabMode, CursorOptions, PrimaryWindow, WindowResolution},
 };
 
+/// Where the camera looks, above the bike, in metres.
+const LOOK_TARGET: Vec3 = Vec3::new(0.0, 2.1, 0.0);
 const FRAME: Duration = Duration::from_millis(16);
 
 /// The whole game but its window, on flat ground.
@@ -168,7 +170,7 @@ fn with_no_look_input_the_camera_stays_behind_the_bike_as_before() {
         "camera at {} instead of {wanted}",
         seen.translation
     );
-    let target = place.translation + Vec3::Y;
+    let target = place.translation + LOOK_TARGET;
     let towards = (target - seen.translation).normalize();
     assert!(seen.forward().dot(towards) > 0.9999, "camera looks at {:?}", seen.forward());
     assert_eq!(looking(&app).yaw(), 0.0);
@@ -244,7 +246,7 @@ fn a_wall_behind_the_bike_brings_the_camera_closer_instead_of_through_it() {
     wall_behind(&mut app);
     frames(&mut app, 6);
     let (place, _) = bike(&mut app);
-    let target = place.translation + Vec3::Y;
+    let target = place.translation + LOOK_TARGET;
     for frame in 0..90 {
         app.update();
         let seen = camera(&mut app);
@@ -262,13 +264,28 @@ fn a_wall_behind_the_bike_brings_the_camera_closer_instead_of_through_it() {
 }
 
 #[test]
+fn a_moto_taxi_that_passes_behind_the_bike_never_moves_the_camera() {
+    let mut app = new_app();
+    app.world_mut().spawn((
+        RigidBody::Kinematic,
+        Collider::cuboid(2.0, 3.0, 2.0),
+        Transform::from_xyz(0.0, 3.0, 5.0),
+    ));
+    frames(&mut app, 120);
+    let (place, _) = bike(&mut app);
+    let seen = camera(&mut app).translation;
+    let wanted = old_camera_wanted(&place);
+    assert!(seen.distance(wanted) < 0.05, "camera at {seen} instead of {wanted}");
+}
+
+#[test]
 fn the_camera_never_goes_under_the_ground_or_through_the_wall_while_looking() {
     let mut app = new_app();
     wall_behind(&mut app);
     frames(&mut app, 6);
     click(&mut app, MouseButton::Left);
     let (place, _) = bike(&mut app);
-    let target = place.translation + Vec3::Y;
+    let target = place.translation + LOOK_TARGET;
     let mut blocked = false;
     for frame in 0..180 {
         let up = if frame % 20 < 10 { 3.0 } else { -3.0 };
@@ -304,7 +321,7 @@ fn looking_up_keeps_the_camera_above_the_ground() {
     let look = looking(&app);
     assert!((look.pitch() - PITCH_UP).abs() < 1e-4, "pitch is {}", look.pitch());
     let (place, _) = bike(&mut app);
-    let target = place.translation + Vec3::Y;
+    let target = place.translation + LOOK_TARGET;
     for frame in 0..90 {
         let seen = camera(&mut app);
         assert!(
@@ -316,7 +333,8 @@ fn looking_up_keeps_the_camera_above_the_ground() {
     }
     let seen = camera(&mut app);
     let away = seen.translation.distance(target);
-    assert!(away < 7.0, "the camera stayed {away:.2} m from the bike");
+    // With nothing in its way, the camera stays 8.2 m from the point it looks at.
+    assert!(away < 7.5, "the camera stayed {away:.2} m from the bike");
 }
 
 #[test]
@@ -521,7 +539,7 @@ fn a_wall_right_behind_the_bike_keeps_the_camera_in_front_of_it() {
     let mut app = new_app();
     frames(&mut app, 6);
     let (place, _) = bike(&mut app);
-    let target = place.translation + Vec3::Y;
+    let target = place.translation + LOOK_TARGET;
     let wall_z = target.z + 0.15;
     app.world_mut().spawn((
         RigidBody::Static,
@@ -555,7 +573,7 @@ fn a_collider_around_the_look_point_keeps_a_valid_camera() {
     let mut app = new_app();
     frames(&mut app, 6);
     let (place, _) = bike(&mut app);
-    let target = place.translation + Vec3::Y;
+    let target = place.translation + LOOK_TARGET;
     app.world_mut().spawn((
         RigidBody::Static,
         Collider::cuboid(1.0, 0.6, 1.0),

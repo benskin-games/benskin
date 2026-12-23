@@ -2,7 +2,7 @@
 
 use std::{f32::consts::FRAC_PI_2, marker::PhantomData};
 
-use avian3d::prelude::{LinearVelocity, SpatialQuery, SpatialQueryFilter};
+use avian3d::prelude::{LinearVelocity, RigidBody, Sensor, SpatialQuery, SpatialQueryFilter};
 use benskin_sim::{
     comfort::Mood,
     relief::{Relief, Surface},
@@ -12,6 +12,7 @@ use bevy::{
     asset::RenderAssetUsages,
     camera::visibility::VisibilityRange,
     input::{gamepad::Gamepad, mouse::AccumulatedMouseMotion, touch::Touches},
+    light::NotShadowCaster,
     mesh::{Indices, PrimitiveTopology},
     prelude::*,
     render::view::Tonemapping,
@@ -24,6 +25,7 @@ use crate::{
     ground::{self, Grid, Ground, Shape},
     hazard::{self, Goat, Puddle},
     look::{self, Captured, Device, Look as CameraLook, LookInput, LookSettings, Pad},
+    sky::SkyPlugin,
     street::{self, Bump},
     textures::{self, TextureTier},
     touch::{self, Halves},
@@ -31,8 +33,9 @@ use crate::{
 
 const CAMERA_OFFSET: Vec3 = Vec3::new(0.0, 4.0, 8.0);
 const CAMERA_STIFFNESS: f32 = 5.0;
-/// The point the camera turns around, above the bike, in metres.
-const LOOK_TARGET: Vec3 = Vec3::Y;
+/// The point the camera looks at and turns around, above the middle of the bike, in metres: high
+/// enough to see the sky.
+const LOOK_TARGET: Vec3 = Vec3::new(0.0, 2.1, 0.0);
 /// How far the camera stays from a wall or the ground in its way, in metres.
 const CAMERA_CLEARANCE: f32 = 0.35;
 /// Closest the camera comes to the bike when something is in its way, in metres.
@@ -61,8 +64,8 @@ pub(crate) const CREAM: Color = Color::srgb_u8(0xea, 0xdf, 0xc8);
 pub(crate) const DRIVER_SIZE: Vec3 = Vec3::new(0.45, 1.15, 0.4);
 
 // On level ground, sun and sky add up to 1 for the camera: the ground shows its approved colours.
-const SUNLIGHT: f32 = 4_900.0;
-const SKY_LIGHT: f32 = 250.0;
+pub(crate) const SUNLIGHT: f32 = 4_900.0;
+pub(crate) const SKY_LIGHT: f32 = 250.0;
 /// From the ground to the sun: low, on the right and behind the player. The far wall of a hole and
 /// the near side of a bump catch the light, and the other sides lose it.
 const TO_THE_SUN: Vec3 = Vec3::new(18.0, 18.0, 28.0);
@@ -100,13 +103,23 @@ const FAR_REACH: f32 = 2.5;
 /// between two meshes that show a different amount of detail.
 const SKIRT: f32 = 0.6;
 
+/// How rough dry ground is, from 0 for a mirror to 1.
+pub(crate) const DRY_ROUGHNESS: f32 = 1.0;
+
+/// What covers the ground: the weather makes it darker and shinier.
+#[derive(Resource)]
+pub(crate) struct Earth(pub(crate) Handle<StandardMaterial>);
+
 /// Camera, light, grey-box shapes and the controls of keyboard, mouse and gamepad.
 pub struct ViewPlugin;
 
 impl Plugin for ViewPlugin {
     fn build(&self, app: &mut App) {
-        app.add_plugins(StreamingPlugin::<StandardMaterial>::new(TextureTier::Low.config()))
-            .insert_resource(ClearColor(Color::srgb(0.62, 0.78, 0.88)))
+        let world = app.world_mut();
+        let earth = StandardMaterial { perceptual_roughness: DRY_ROUGHNESS, ..default() };
+        let earth = world.resource_mut::<Assets<StandardMaterial>>().add(earth);
+        app.insert_resource(Earth(earth))
+            .add_plugins(StreamingPlugin::<StandardMaterial>::new(TextureTier::Low.config()))
             .insert_resource(GlobalAmbientLight { brightness: SKY_LIGHT, ..default() })
             .init_resource::<CameraLook>()
             .init_resource::<LookInput>()
@@ -114,6 +127,7 @@ impl Plugin for ViewPlugin {
             .init_resource::<Device>()
             .init_resource::<Captured>()
             .init_resource::<WasUsed>()
+            .add_plugins(SkyPlugin)
             .add_systems(Startup, spawn_camera)
             .add_systems(PreUpdate, read_input.after(bevy::input::InputSystems))
             .add_systems(Update, (dress_clients, dress_the_ground, (look_around, follow).chain()));
@@ -122,7 +136,7 @@ impl Plugin for ViewPlugin {
         let boxed = Cuboid::from_size;
         add_look::<Bike>(app, bike_mesh(), Color::WHITE);
         add_look::<Bump>(app, bump.mesh().resolution(96), Color::srgb(0.95, 0.8, 0.2));
-        add_look::<Puddle>(app, flat(hazard::PUDDLE_SIZE), Color::srgb(0.25, 0.4, 0.55));
+        add_look::<Puddle>(app, pool(hazard::PUDDLE_SIZE), Color::srgb(0.25, 0.4, 0.55));
         add_look::<Goat>(app, boxed(hazard::GOAT_SIZE), Color::srgb(0.93, 0.9, 0.82));
     }
 }
@@ -131,7 +145,7 @@ fn spawn_camera(mut commands: Commands) {
     commands.spawn((
         Camera3d::default(),
         Tonemapping::None,
-        Transform::from_translation(CAMERA_OFFSET).looking_at(Vec3::Y, Vec3::Y),
+        Transform::from_translation(CAMERA_OFFSET).looking_at(LOOK_TARGET, Vec3::Y),
         StreamingViewer::new(textures::LOOKAHEAD),
     ));
     commands.spawn((
@@ -300,12 +314,17 @@ fn dress<Body: Component>(
     }
 }
 
-/// A yellow box with red side covers on two dark wheels, with its driver.
+/// The player's bike: yellow.
 fn bike_mesh() -> Mesh {
+    bike_mesh_in(RIPE_PLANTAIN)
+}
+
+/// A box of this colour with red side covers on two dark wheels, with its driver.
+pub(crate) fn bike_mesh_in(color: Color) -> Mesh {
     let radius = bike::SIZE.x / 2.0;
     let body = Vec3::new(bike::SIZE.x, bike::SIZE.y - radius, bike::SIZE.z);
-    let mut mesh = painted(Cuboid::from_size(body).into(), RIPE_PLANTAIN)
-        .translated_by(Vec3::Y * (radius / 2.0));
+    let mut mesh =
+        painted(Cuboid::from_size(body).into(), color).translated_by(Vec3::Y * (radius / 2.0));
     let covers = Vec3::new(bike::SIZE.x + 0.04, body.y * 0.5, body.z * 0.3);
     let covers = painted(Cuboid::from_size(covers).into(), BIKE_RED);
     let seat = Vec3::Y * ((bike::SIZE.y + DRIVER_SIZE.y) / 2.0);
@@ -394,13 +413,12 @@ fn dress_the_ground(
     mut commands: Commands,
     shape: Res<Shape>,
     mut meshes: ResMut<Assets<Mesh>>,
-    mut materials: ResMut<Assets<StandardMaterial>>,
+    earth: Res<Earth>,
     pieces: Query<(Entity, &Transform), Added<Ground>>,
 ) {
     if pieces.is_empty() {
         return;
     }
-    let material = materials.add(StandardMaterial { perceptual_roughness: 1.0, ..default() });
     let near_road: Vec<f32> =
         ground::columns().into_iter().filter(|x| x.abs() <= NEAR_ROAD).collect();
     let across = |right: &[f32]| [left_of(&right[1..]), right.to_vec()].concat();
@@ -410,8 +428,9 @@ fn dress_the_ground(
             let mesh = ground_mesh(&shape.0, transform.translation.z, columns, rows, reach);
             (
                 Mesh3d(meshes.add(mesh)),
-                MeshMaterial3d(material.clone()),
+                MeshMaterial3d(earth.0.clone()),
                 VisibilityRange::abrupt(from, until),
+                NotShadowCaster,
             )
         };
         commands
@@ -424,9 +443,16 @@ fn dress_the_ground(
     }
 }
 
-/// Something lying on the road: its top is 1 cm above the ground, so the two never flicker.
-fn flat(size: Vec3) -> Cuboid {
-    Cuboid::from_size(size.with_y(0.02))
+/// Water lying on the road, with a round shore: it is 1 cm above its level, so the water and the
+/// ground never flicker.
+fn pool(size: Vec3) -> Mesh {
+    Circle::new(0.5)
+        .mesh()
+        .resolution(24)
+        .build()
+        .rotated_by(Quat::from_rotation_x(-FRAC_PI_2))
+        .scaled_by(size.with_y(1.0))
+        .translated_by(Vec3::Y * 0.01)
 }
 
 /// The mood a client's colour shows.
@@ -474,12 +500,13 @@ fn look_around(
 type BikePlace<'w, 's> =
     Single<'w, 's, (Entity, &'static Transform), (With<Bike>, Without<Camera3d>)>;
 
-fn follow(
+pub(crate) fn follow(
     time: Res<Time>,
     look: Res<CameraLook>,
     bike: BikePlace,
     mut camera: Single<&mut Transform, With<Camera3d>>,
     spatial: SpatialQuery,
+    solids: Solids,
 ) {
     let (bike_entity, bike) = *bike;
     let target = bike.translation + LOOK_TARGET;
@@ -488,16 +515,21 @@ fn follow(
     let behind = -bike::heading(bike) * CAMERA_OFFSET.z;
     let turn = Quat::from_rotation_y(-look.yaw()) * Quat::from_rotation_x(look.pitch());
     let filter = SpatialQueryFilter::default().with_excluded_entities([bike_entity]);
-    let wanted = clear_camera(&spatial, &filter, target, target + turn * (up + behind));
+    let wanted = clear_camera(&spatial, &solids, &filter, target, target + turn * (up + behind));
     let blend = 1.0 - (-CAMERA_STIFFNESS * time.delta_secs()).exp();
     let moved = camera.translation.lerp(wanted, blend);
-    camera.translation = clear_camera(&spatial, &filter, target, moved);
+    camera.translation = clear_camera(&spatial, &solids, &filter, target, moved);
     camera.look_at(target, Vec3::Y);
 }
 
-/// Brings the camera in front of whatever lies between it and the point it looks at.
+/// What the camera may not pass through, with how it moves.
+type Solids<'w, 's> = Query<'w, 's, &'static RigidBody, Without<Sensor>>;
+
+/// Brings the camera in front of the wall or ground between it and the point it looks at. Whatever
+/// moves, such as another moto-taxi, passes without a jump of the camera.
 fn clear_camera(
     spatial: &SpatialQuery,
+    solids: &Solids,
     filter: &SpatialQueryFilter,
     target: Vec3,
     camera: Vec3,
@@ -505,19 +537,23 @@ fn clear_camera(
     let offset = camera - target;
     let Ok(direction) = Dir3::new(offset) else { return camera };
     let distance = offset.length();
-    spatial.cast_ray(target, direction, distance, true, filter).map_or(camera, |hit| {
-        let hit_point = target + *direction * hit.distance;
-        let cleared = hit_point + hit.normal * CAMERA_CLEARANCE;
-        // Keep the camera in front of the target, and not straight above or below it, where
-        // looking at the target with up `Y` has no direction.
-        let offset = cleared - target;
-        let flat = Vec2::new(offset.x, offset.z).length();
-        if offset.dot(*direction) < CLOSEST_CAMERA || flat < CLOSEST_CAMERA {
-            target + *direction * CLOSEST_CAMERA
-        } else {
-            cleared
-        }
-    })
+    let stands = |entity| solids.get(entity).is_ok_and(RigidBody::is_static);
+    spatial.cast_ray_predicate(target, direction, distance, true, filter, &stands).map_or(
+        camera,
+        |hit| {
+            let hit_point = target + *direction * hit.distance;
+            let cleared = hit_point + hit.normal * CAMERA_CLEARANCE;
+            // Keep the camera in front of the target, and not straight above or below it, where
+            // looking at the target with up `Y` has no direction.
+            let offset = cleared - target;
+            let flat = Vec2::new(offset.x, offset.z).length();
+            if offset.dot(*direction) < CLOSEST_CAMERA || flat < CLOSEST_CAMERA {
+                target + *direction * CLOSEST_CAMERA
+            } else {
+                cleared
+            }
+        },
+    )
 }
 
 #[cfg(test)]

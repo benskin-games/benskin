@@ -11,7 +11,8 @@ pub const SEED: u64 = 16;
 
 /// Where the rider turns back, in metres. The last goat is before the far end.
 const FAR_END: f32 = -275.0;
-const NEAR_END: f32 = 0.0;
+/// Before the wooden bench: a turn at 0 runs into it, and the bike stays there.
+const NEAR_END: f32 = -25.0;
 /// How far a target is from the one before it, along the street, in metres.
 const STRIDE: f32 = 25.0;
 /// How far a target may be from the middle of the street, in metres.

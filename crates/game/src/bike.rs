@@ -1,15 +1,15 @@
 //! Arcade handling: grip is forced, so the bike goes where it points.
 
 use avian3d::prelude::*;
-use benskin_sim::hazard;
+use benskin_sim::{
+    contact::Wobble,
+    hazard,
+    riding::{next_speed, speed_towards, turn_rate},
+};
 use bevy::prelude::*;
 
 use crate::{ground::Shape, hazard::Puddle};
 
-const TOP_SPEED: f32 = 14.0;
-const ACCELERATION: f32 = 10.0;
-const COASTING: f32 = 4.0;
-const TURN_RATE: f32 = 1.9;
 /// How long a held brake keeps the bike still before it reverses, in seconds.
 const STILL_BEFORE_REVERSE: f32 = 0.5;
 
@@ -23,10 +23,34 @@ const MAX_PITCH: f32 = 0.35;
 /// Size of the grey-box bike, in metres.
 pub const SIZE: Vec3 = Vec3::new(0.6, 1.0, 1.9);
 
-/// The rider's bike.
+/// Any moto-taxi on the street.
+#[derive(Component, Default)]
+#[require(Wobbling, Driven, HeldStill)]
+pub struct Motorbike;
+
+/// The player's bike.
 #[derive(Component)]
-#[require(HeldStill)]
+#[require(Motorbike)]
 pub struct Bike;
+
+/// What another rider asks of their bike. The player's bike follows the [`Controls`] instead.
+#[derive(Component, Debug, Clone, Copy, Default, PartialEq)]
+pub struct Asked {
+    /// Forward speed to reach, in metres per second.
+    pub speed: f32,
+    /// Whether to brake to get there.
+    pub brakes: bool,
+    /// Left is positive.
+    pub steer: f32,
+}
+
+/// The handlebars of a bike that was just touched.
+#[derive(Component, Debug, Clone, Copy, Default, PartialEq)]
+pub struct Wobbling(pub Wobble);
+
+/// The velocity of a bike before the physics stops it at an obstacle.
+#[derive(Component, Debug, Clone, Copy, Default, PartialEq)]
+pub(crate) struct Driven(pub(crate) Vec3);
 
 /// How long the brake has kept the bike still, in seconds.
 #[derive(Component, Default)]
@@ -53,23 +77,31 @@ impl Plugin for BikePlugin {
 }
 
 /// Rounded front and back, like wheels: a box would stop dead at a speed bump.
-fn collider() -> Collider {
+pub(crate) fn collider() -> Collider {
     let radius = SIZE.x / 2.0;
     let front = Vec3::new(0.0, radius - SIZE.y / 2.0, radius - SIZE.z / 2.0);
     Collider::capsule_endpoints(radius, front, front.with_z(-front.z))
 }
 
-fn spawn(mut commands: Commands, shape: Res<Shape>) {
-    commands.spawn((
-        Name::new("Bike"),
-        Bike,
+/// Where a bike stands at `x`, `z` on the ground, pointing towards -z.
+pub(crate) fn standing(shape: &Shape, x: f32, z: f32) -> Transform {
+    Transform::from_xyz(x, shape.0.height(x, z) + SIZE.y / 2.0 + 0.05, z)
+}
+
+pub(crate) fn motorbike(place: Transform, collider: Collider) -> impl Bundle {
+    (
+        Motorbike,
         RigidBody::Dynamic,
-        collider(),
+        collider,
         // Only `drive` and `pitch` turn the bike: a slope under one wheel never steers it.
         LockedAxes::ROTATION_LOCKED,
-        Transform::from_xyz(0.0, shape.0.height(0.0, 0.0) + SIZE.y / 2.0 + 0.05, 0.0),
+        place,
         Visibility::default(),
-    ));
+    )
+}
+
+fn spawn(mut commands: Commands, shape: Res<Shape>) {
+    commands.spawn((Name::new("Bike"), Bike, motorbike(standing(&shape, 0.0, 0.0), collider())));
 }
 
 /// Where the bike goes: its forward direction without its pitch.
@@ -77,16 +109,19 @@ pub(crate) fn heading(bike: &Transform) -> Vec3 {
     Vec3::Y.cross(*bike.right())
 }
 
-/// Next forward speed, moving towards what the throttle asks for.
-fn next_speed(current: f32, throttle: f32, seconds: f32) -> f32 {
-    let target = throttle.clamp(-0.3, 1.0) * TOP_SPEED;
-    let rate = if throttle == 0.0 { COASTING } else { ACCELERATION };
-    towards(target, current, rate * seconds)
-}
-
-fn towards(target: f32, current: f32, step: f32) -> f32 {
-    current + (target - current).clamp(-step, step)
-}
+/// The parts of a bike that `drive` reads and writes.
+type Ridden = (
+    Entity,
+    &'static Transform,
+    Option<&'static Asked>,
+    &'static mut LinearVelocity,
+    &'static mut AngularVelocity,
+    &'static mut Wobbling,
+    &'static mut Driven,
+    &'static mut HeldStill,
+);
+/// A bike far from the player only slides along the street.
+type WithPhysics = (With<Motorbike>, Without<RigidBodyDisabled>);
 
 impl HeldStill {
     /// Next forward speed under the brake: first a stop, then a short wait, then the reverse.
@@ -94,7 +129,7 @@ impl HeldStill {
         if self.0 >= STILL_BEFORE_REVERSE {
             return next_speed(current, throttle, seconds);
         }
-        let speed = towards(0.0, current, ACCELERATION * seconds);
+        let speed = speed_towards(current, 0.0, true, seconds);
         if speed == 0.0 {
             self.0 += seconds;
         }
@@ -105,34 +140,41 @@ impl HeldStill {
 pub(crate) fn drive(
     controls: Res<Controls>,
     time: Res<Time>,
-    mut bikes: Query<
-        (Entity, &Transform, &mut LinearVelocity, &mut AngularVelocity, &mut HeldStill),
-        With<Bike>,
-    >,
+    mut bikes: Query<Ridden, WithPhysics>,
     puddles: Query<&CollidingEntities, With<Puddle>>,
 ) {
     let seconds = time.delta_secs();
-    for (bike, transform, mut velocity, mut spin, mut still) in &mut bikes {
+    for (bike, transform, asked, mut velocity, mut spin, mut wobbling, mut driven, mut still) in
+        &mut bikes
+    {
         let forward = heading(transform);
         let right = *transform.right();
         let current = velocity.dot(forward);
-        let speed = if controls.throttle < 0.0 {
-            still.brake(current, controls.throttle, seconds)
-        } else {
-            still.0 = 0.0;
-            next_speed(current, controls.throttle, seconds)
+        let (speed, steer) = match asked {
+            Some(asked) => {
+                (speed_towards(current, asked.speed, asked.brakes, seconds), asked.steer)
+            }
+            None if controls.throttle < 0.0 => {
+                (still.brake(current, controls.throttle, seconds), controls.steer)
+            }
+            None => {
+                still.0 = 0.0;
+                (next_speed(current, controls.throttle, seconds), controls.steer)
+            }
         };
         let fall = velocity.y;
         let wet = puddles.iter().any(|touching| touching.contains(&bike));
         let sideways = if wet { hazard::slide(velocity.dot(right), seconds) } else { 0.0 };
         velocity.0 = forward * speed + right * sideways;
         velocity.y = fall;
-        spin.0 = Vec3::Y * controls.steer * TURN_RATE * (speed / TOP_SPEED * 3.0).clamp(-1.0, 1.0);
+        spin.0 = Vec3::Y * turn_rate(speed, steer + wobbling.0.turn());
+        wobbling.0 = wobbling.0.later(seconds);
+        driven.0 = velocity.0;
     }
 }
 
 /// Lays both wheels on the ground. Only the pitch changes, so the bike never falls over.
-fn pitch(shape: Res<Shape>, time: Res<Time>, mut bikes: Query<&mut Transform, With<Bike>>) {
+fn pitch(shape: Res<Shape>, time: Res<Time>, mut bikes: Query<&mut Transform, WithPhysics>) {
     let blend = 1.0 - (-PITCH_RATE * time.delta_secs()).exp();
     for mut bike in &mut bikes {
         let (yaw, pitch, _) = bike.rotation.to_euler(EulerRot::YXZ);
@@ -148,6 +190,8 @@ fn pitch(shape: Res<Shape>, time: Res<Time>, mut bikes: Query<&mut Transform, Wi
 
 #[cfg(test)]
 mod tests {
+    use benskin_sim::riding::TOP_SPEED;
+
     use super::*;
 
     #[test]
