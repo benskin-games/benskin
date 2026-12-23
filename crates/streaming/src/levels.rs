@@ -1,0 +1,211 @@
+//! How a texture is made of levels, and how many bytes each one takes.
+//!
+//! A texture of 512 px has ten levels: 512, 256, and so on down to 1 px. Compressed formats
+//! store texels in blocks, so a level never takes less than one block.
+
+/// How a format packs texels into blocks.
+#[derive(Clone, Copy, Debug, PartialEq, Eq)]
+pub struct Blocks {
+    /// Texels across one block.
+    pub width: u32,
+    /// Texels down one block.
+    pub height: u32,
+    /// Bytes in one block.
+    pub bytes: u32,
+}
+
+impl Blocks {
+    /// BC7: blocks of 4 by 4 texels in 16 bytes.
+    pub const BC7: Self = Self { width: 4, height: 4, bytes: 16 };
+    /// ETC2 without transparency: blocks of 4 by 4 texels in 8 bytes.
+    pub const ETC2_RGB8: Self = Self { width: 4, height: 4, bytes: 8 };
+    /// No compression: 4 bytes for each texel.
+    pub const RGBA8: Self = Self { width: 1, height: 1, bytes: 4 };
+
+    /// Bytes in one row of blocks of a square level of `edge` texels.
+    #[must_use]
+    pub fn row_bytes(self, edge: u32) -> usize {
+        let _ = edge;
+        0
+    }
+
+    /// Rows of blocks in a square level of `edge` texels.
+    #[must_use]
+    pub fn rows(self, edge: u32) -> u32 {
+        let _ = edge;
+        0
+    }
+
+    /// Bytes of one square level of `edge` texels.
+    #[must_use]
+    pub fn level_bytes(self, edge: u32) -> usize {
+        let _ = edge;
+        0
+    }
+
+    /// Bytes of a square texture of `edge` texels with every level down to 1 px.
+    #[must_use]
+    pub fn chain_bytes(self, edge: u32) -> usize {
+        let _ = edge;
+        0
+    }
+}
+
+/// How many levels a square texture of `edge` texels has, down to 1 px.
+#[must_use]
+pub fn level_count(edge: u32) -> u32 {
+    let _ = edge;
+    0
+}
+
+/// The sizes from `smallest` to `largest`, each twice the one before.
+pub fn sizes(smallest: u32, largest: u32) -> impl Iterator<Item = u32> {
+    let _ = (smallest, largest);
+    core::iter::empty()
+}
+
+/// Why a set of levels cannot make a texture.
+#[derive(Clone, Copy, Debug, PartialEq, Eq)]
+pub enum ChainError {
+    /// The largest level is not a power of two.
+    NotAPowerOfTwo {
+        /// The size that was given.
+        edge: u32,
+    },
+    /// The number of levels is not what the size needs.
+    LevelCount {
+        /// Levels needed.
+        expected: u32,
+        /// Levels given.
+        found: usize,
+    },
+    /// A level does not have the bytes its size needs.
+    LevelBytes {
+        /// The size of the level.
+        edge: u32,
+        /// Bytes needed.
+        expected: usize,
+        /// Bytes given.
+        found: usize,
+    },
+}
+
+impl core::fmt::Display for ChainError {
+    fn fmt(&self, formatter: &mut core::fmt::Formatter<'_>) -> core::fmt::Result {
+        match self {
+            Self::NotAPowerOfTwo { edge } => write!(formatter, "{edge} px is not a power of two"),
+            Self::LevelCount { expected, found } => {
+                write!(formatter, "expected {expected} levels, found {found}")
+            }
+            Self::LevelBytes { edge, expected, found } => {
+                write!(formatter, "the {edge} px level needs {expected} bytes, found {found}")
+            }
+        }
+    }
+}
+
+impl core::error::Error for ChainError {}
+
+/// Checks that `lengths`, the bytes of each level from the largest to 1 px, make a texture of
+/// `edge` texels.
+///
+/// # Errors
+///
+/// Returns the first reason why they do not. A wrong length sent to the graphics chip stops the
+/// game, so nothing is sent before this check passes.
+pub fn check_chain(blocks: Blocks, edge: u32, lengths: &[usize]) -> Result<(), ChainError> {
+    let _ = (blocks, edge, lengths);
+    Ok(())
+}
+
+#[cfg(test)]
+mod tests {
+    use super::*;
+
+    #[test]
+    fn level_of_2048_px_in_bc7_takes_4_mb() {
+        assert_eq!(Blocks::BC7.level_bytes(2048), 4 * 1024 * 1024);
+    }
+
+    #[test]
+    fn level_under_one_block_still_takes_one_block() {
+        assert_eq!(Blocks::BC7.level_bytes(1), 16);
+    }
+
+    #[test]
+    fn etc2_takes_half_of_bc7() {
+        assert_eq!(Blocks::ETC2_RGB8.level_bytes(512) * 2, Blocks::BC7.level_bytes(512));
+    }
+
+    #[test]
+    fn uncompressed_level_takes_four_bytes_a_texel() {
+        assert_eq!(Blocks::RGBA8.level_bytes(64), 64 * 64 * 4);
+    }
+
+    #[test]
+    fn chain_is_the_sum_of_its_levels() {
+        let levels: usize =
+            [64, 32, 16, 8, 4, 2, 1].map(|edge| Blocks::BC7.level_bytes(edge)).iter().sum();
+        assert_eq!(Blocks::BC7.chain_bytes(64), levels);
+    }
+
+    #[test]
+    fn rows_times_row_bytes_is_the_level() {
+        assert_eq!(
+            Blocks::BC7.rows(512) as usize * Blocks::BC7.row_bytes(512),
+            Blocks::BC7.level_bytes(512)
+        );
+    }
+
+    #[test]
+    fn texture_of_512_px_has_ten_levels() {
+        assert_eq!(level_count(512), 10);
+    }
+
+    #[test]
+    fn sizes_double_from_smallest_to_largest() {
+        assert_eq!(sizes(64, 512).collect::<Vec<_>>(), [64, 128, 256, 512]);
+    }
+
+    #[test]
+    fn sizes_are_empty_when_largest_is_under_smallest() {
+        assert_eq!(sizes(64, 32).count(), 0);
+    }
+
+    fn lengths(edge: u32) -> Vec<usize> {
+        (0..level_count(edge)).map(|level| Blocks::BC7.level_bytes(edge >> level)).collect()
+    }
+
+    #[test]
+    fn full_chain_passes_the_check() {
+        assert_eq!(check_chain(Blocks::BC7, 256, &lengths(256)), Ok(()));
+    }
+
+    #[test]
+    fn chain_with_a_missing_level_fails_the_check() {
+        let mut short = lengths(256);
+        short.pop();
+        assert_eq!(
+            check_chain(Blocks::BC7, 256, &short),
+            Err(ChainError::LevelCount { expected: 9, found: 8 })
+        );
+    }
+
+    #[test]
+    fn chain_with_a_short_level_fails_the_check() {
+        let mut wrong = lengths(256);
+        wrong[1] -= 16;
+        assert_eq!(
+            check_chain(Blocks::BC7, 256, &wrong),
+            Err(ChainError::LevelBytes { edge: 128, expected: 16384, found: 16368 })
+        );
+    }
+
+    #[test]
+    fn size_that_is_not_a_power_of_two_fails_the_check() {
+        assert_eq!(
+            check_chain(Blocks::BC7, 300, &[]),
+            Err(ChainError::NotAPowerOfTwo { edge: 300 })
+        );
+    }
+}
