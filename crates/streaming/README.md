@@ -71,8 +71,10 @@ it is removed twice.
 | `<root>/<format>/<name>/<size>.ktx2` | The one level of that size: 128, 256, and so on | When the object is close |
 
 `<format>` is `bc7` on a chip that reads BC, `etc2` on a chip that reads ETC2, and `rgba8`
-on any other. The plugin asks Bevy which one the chip reads. The files have no transparency
-in `etc2`.
+on any other. The plugin asks Bevy which one the chip reads. A texture with
+transparency has files of another kind in `etc2`, at 8 bits a texel and not 4. Add it with
+`add_transparent`, and set the `alpha_mode` of its material. The manifest of `benskin-bake`
+says which textures these are.
 
 In a browser, set `AssetMetaCheck::Never` on Bevy's `AssetPlugin`, so that it does not ask
 the server for a `.meta` file beside each texture.

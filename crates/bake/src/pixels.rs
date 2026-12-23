@@ -44,6 +44,12 @@ impl Pixels {
         [self.data[at], self.data[at + 1], self.data[at + 2], self.data[at + 3]]
     }
 
+    /// Whether any texel lets something behind it show.
+    #[must_use]
+    pub fn is_transparent(&self) -> bool {
+        self.data.chunks_exact(4).any(|texel| texel[3] < 255)
+    }
+
     /// The image at half the width and half the height. Each texel is the mean of four, taken
     /// on the amount of light and not on the sRGB number, so a pattern keeps its brightness.
     #[must_use]
@@ -91,6 +97,18 @@ mod tests {
     fn light_table_is_the_same_on_this_computer_as_on_every_other() {
         let sum: u32 = LIGHT.iter().map(|&light| u32::from(light)).sum();
         assert_eq!((LIGHT[1], LIGHT[128], LIGHT[255], sum), (20, 14146, 65535, 5217863));
+    }
+
+    #[test]
+    fn one_clear_texel_makes_an_image_transparent() {
+        let mut image = flat(8, [1, 2, 3, 255]);
+        image.data[39] = 254;
+        assert!(image.is_transparent());
+    }
+
+    #[test]
+    fn solid_image_is_not_transparent() {
+        assert!(!flat(8, [1, 2, 3, 255]).is_transparent());
     }
 
     #[test]

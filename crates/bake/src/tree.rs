@@ -1,7 +1,7 @@
 //! Bakes a folder of originals into a folder of files for the game.
 //!
 //! An original is `<model>.png`. Its files are `<format>/<model>/<size>.ktx2`, and
-//! `manifest.toml` lists the largest size of each model.
+//! `manifest.toml` lists the largest size of each model, and which ones are transparent.
 
 use std::{
     fs,
@@ -28,6 +28,8 @@ pub struct Written {
     pub name: String,
     /// The largest size written, in pixels.
     pub largest: u32,
+    /// Whether it has transparency. Its phone files are then in [`Format::Etc2Opacity`].
+    pub transparent: bool,
     /// For each format, in the order asked, the bytes of each file from the smallest size up.
     pub bytes: Vec<Vec<usize>>,
 }
@@ -158,7 +160,7 @@ fn bake_one(
         }
         bytes.push(files.iter().map(|file| file.bytes.len()).collect());
     }
-    Ok(Written { name, largest, bytes })
+    Ok(Written { name, largest, transparent: original.is_transparent(), bytes })
 }
 
 /// Reads a PNG with 8 bits a channel as sRGB.
@@ -216,11 +218,14 @@ fn write(path: &Path, bytes: &[u8]) -> Result<(), TreeError> {
     fs::write(path, bytes).map_err(|source| TreeError::File { path: path.to_owned(), source })
 }
 
-/// The list of models and their largest size, for the game to read.
+/// The list of models, with their largest size and whether they are transparent, for the game to read.
 fn manifest(written: &[Written]) -> String {
     let mut text = String::from("# Written by benskin-bake. Do not edit.\n");
     for model in written {
         text.push_str(&format!("\n[textures.\"{}\"]\nlargest = {}\n", model.name, model.largest));
+        if model.transparent {
+            text.push_str("transparent = true\n");
+        }
     }
     text
 }
@@ -362,6 +367,19 @@ mod tests {
         let manifest: toml::Table =
             fs::read_to_string(root.join("out/manifest.toml")).unwrap().parse().unwrap();
         assert_eq!(manifest["textures"]["prop-bench"]["largest"].as_integer(), Some(128));
+        fs::remove_dir_all(root).unwrap();
+    }
+
+    #[test]
+    fn manifest_says_which_models_are_transparent() {
+        let (root, originals, _) = folders("transparent");
+        write_png(&originals.join("sign-bar.png"), &sample::cut_out(2, 256)).unwrap();
+        bake_tree(&originals, &root.join("out"), &[Format::Etc2], None, None).unwrap();
+        let manifest: toml::Table =
+            fs::read_to_string(root.join("out/manifest.toml")).unwrap().parse().unwrap();
+        let textures = &manifest["textures"];
+        assert_eq!(textures["sign-bar"]["transparent"].as_bool(), Some(true));
+        assert!(textures["prop-bench"].get("transparent").is_none());
         fs::remove_dir_all(root).unwrap();
     }
 

@@ -44,6 +44,24 @@ pub fn texture(index: u32, edge: u32) -> Pixels {
     Pixels { width: edge, height: edge, data }
 }
 
+/// Returns the test texture number `index` with round holes that have soft edges, like a sign
+/// with shapes cut out of it.
+#[must_use]
+pub fn cut_out(index: u32, edge: u32) -> Pixels {
+    let mut image = texture(index, edge);
+    let cell = (edge / 4).max(1);
+    for y in 0..edge {
+        for x in 0..edge {
+            let (across, down) = ((x % cell).abs_diff(cell / 2), (y % cell).abs_diff(cell / 2));
+            let (from_centre, radius) = (across * across + down * down, cell * cell / 9);
+            // Clear inside the hole, solid outside it, and a slope between the two.
+            let opacity = from_centre.saturating_sub(radius) * 1024 / radius.max(1);
+            image.data[((y * edge + x) * 4 + 3) as usize] = opacity.min(255) as u8;
+        }
+    }
+    image
+}
+
 /// A number that looks random, from three numbers. The same three always give the same one.
 fn mix(first: u32, second: u32, third: u32) -> u32 {
     let mut state = u64::from(first) << 40 ^ u64::from(second) << 20 ^ u64::from(third);
@@ -102,6 +120,13 @@ mod tests {
     #[test]
     fn texture_is_opaque() {
         assert!(texture(7, 64).data.chunks_exact(4).all(|texel| texel[3] == 255));
+    }
+
+    #[test]
+    fn cut_out_has_clear_solid_and_half_clear_texels() {
+        let image = cut_out(7, 256);
+        let has = |wanted: fn(u8) -> bool| image.data.chunks_exact(4).any(|t| wanted(t[3]));
+        assert!(has(|o| o == 0) && has(|o| o == 255) && has(|o| (1..255).contains(&o)));
     }
 
     #[test]
