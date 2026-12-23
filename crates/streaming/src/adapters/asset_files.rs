@@ -22,6 +22,8 @@ pub struct AssetFilesState {
     root: String,
     encoding: Encoding,
     names: BTreeMap<TextureId, String>,
+    /// The textures whose files are not in `encoding`.
+    others: BTreeMap<TextureId, Encoding>,
     loading: BTreeMap<Key, Handle<Image>>,
     loaded: BTreeMap<Key, FileBytes>,
     ended: Vec<FileResult>,
@@ -35,6 +37,7 @@ impl AssetFilesState {
             root: root.into(),
             encoding,
             names: BTreeMap::new(),
+            others: BTreeMap::new(),
             loading: BTreeMap::new(),
             loaded: BTreeMap::new(),
             ended: Vec::new(),
@@ -46,11 +49,20 @@ impl AssetFilesState {
         self.names.insert(texture, name.into());
     }
 
+    /// Says that the files of a texture are in `encoding`, and not in the one of the others.
+    pub fn encode(&mut self, texture: TextureId, encoding: Encoding) {
+        self.others.insert(texture, encoding);
+    }
+
+    fn encoding(&self, texture: TextureId) -> Encoding {
+        self.others.get(&texture).copied().unwrap_or(self.encoding)
+    }
+
     /// Where the file of one size of a texture is, if the texture has a name.
     #[must_use]
     pub fn path(&self, texture: TextureId, size: u32) -> Option<String> {
         let name = self.names.get(&texture)?;
-        Some(format!("{}/{}/{name}/{size}.ktx2", self.root, self.encoding.name()))
+        Some(format!("{}/{}/{name}/{size}.ktx2", self.root, self.encoding(texture).name()))
     }
 }
 
@@ -64,7 +76,7 @@ impl AssetFilesState {
             let result = match server.load_state(&handle) {
                 LoadState::NotLoaded | LoadState::Loading => continue,
                 LoadState::Failed(error) => Err(FileError::Unreadable(error.to_string())),
-                LoadState::Loaded => self.accept(size, &handle, images).map(|bytes| {
+                LoadState::Loaded => self.accept(key, &handle, images).map(|bytes| {
                     self.loaded.insert(key, bytes);
                 }),
             };
@@ -76,14 +88,14 @@ impl AssetFilesState {
     /// Takes a loaded image out of Bevy, and gives its bytes if it is the file that was asked.
     fn accept(
         &self,
-        size: u32,
+        (texture, size): Key,
         handle: &Handle<Image>,
         images: &mut Assets<Image>,
     ) -> Result<FileBytes, FileError> {
         let image = images
             .remove(handle)
             .ok_or_else(|| FileError::Unreadable("the image left the asset server".into()))?;
-        let wanted = texture_format(self.encoding);
+        let wanted = texture_format(self.encoding(texture));
         let found = image.texture_descriptor.format;
         if found != wanted {
             return Err(FileError::Mismatch(format!("its format is {found:?}, not {wanted:?}")));

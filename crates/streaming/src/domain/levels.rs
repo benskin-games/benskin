@@ -19,6 +19,8 @@ impl Blocks {
     pub const BC7: Self = Self { width: 4, height: 4, bytes: 16 };
     /// ETC2 without transparency: blocks of 4 by 4 texels in 8 bytes.
     pub const ETC2_RGB8: Self = Self { width: 4, height: 4, bytes: 8 };
+    /// ETC2 with transparency: blocks of 4 by 4 texels in 16 bytes.
+    pub const ETC2_RGBA8: Self = Self { width: 4, height: 4, bytes: 16 };
     /// No compression: 4 bytes for each texel.
     pub const RGBA8: Self = Self { width: 1, height: 1, bytes: 4 };
 

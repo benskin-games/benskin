@@ -7,6 +7,7 @@
 //! few fractions use only operations that every processor rounds the same way.
 
 pub mod bc7;
+pub mod eac;
 pub mod etc2;
 pub mod ktx2;
 pub mod pixels;
@@ -26,12 +27,15 @@ pub enum Format {
     Bc7,
     /// ETC2 without transparency, for phones. 4 bits a texel.
     Etc2,
+    /// ETC2 with transparency, for phones. 8 bits a texel. [`bake`] picks it over
+    /// [`Format::Etc2`] for a texture that has some, and its files have the same names.
+    Etc2Opacity,
     /// No compression, for a graphics chip that reads neither. 32 bits a texel.
     Rgba8,
 }
 
 impl Format {
-    /// Every format.
+    /// Every format that a person asks for.
     pub const ALL: [Self; 3] = [Self::Bc7, Self::Etc2, Self::Rgba8];
 
     /// The name of the format in a path and on the command line.
@@ -39,7 +43,7 @@ impl Format {
     pub fn name(self) -> &'static str {
         match self {
             Self::Bc7 => "bc7",
-            Self::Etc2 => "etc2",
+            Self::Etc2 | Self::Etc2Opacity => "etc2",
             Self::Rgba8 => "rgba8",
         }
     }
@@ -50,12 +54,20 @@ impl Format {
         Self::ALL.into_iter().find(|format| format.name() == name)
     }
 
+    /// The format that keeps what `pixels` holds: [`Format::Etc2Opacity`] in the place of
+    /// [`Format::Etc2`] when it has transparency. The other formats always keep it.
+    #[must_use]
+    pub fn keeping(self, pixels: &Pixels) -> Self {
+        if self == Self::Etc2 && pixels.is_transparent() { Self::Etc2Opacity } else { self }
+    }
+
     /// Stores every texel of `pixels` in this format.
     #[must_use]
     pub fn encode(self, pixels: &Pixels) -> Vec<u8> {
         match self {
             Self::Bc7 => bc7::encode(pixels),
             Self::Etc2 => etc2::encode(pixels),
+            Self::Etc2Opacity => etc2::encode_with_opacity(pixels),
             Self::Rgba8 => pixels.data.clone(),
         }
     }
@@ -93,7 +105,8 @@ pub enum BakeError {
 
 /// Returns one file for each size from [`SMALLEST`] to `largest`, smallest first.
 ///
-/// `largest` is lowered to the size of the original when the original is smaller.
+/// `largest` is lowered to the size of the original when the original is smaller. Every file
+/// is in the format that [`Format::keeping`] gives for the original.
 ///
 /// # Errors
 ///
@@ -108,6 +121,7 @@ pub fn bake(original: &Pixels, largest: u32, format: Format) -> Result<Vec<Baked
         return Err(BakeError::TooSmall { edge: width });
     }
     let largest = largest.clamp(SMALLEST, width);
+    let format = format.keeping(original);
 
     let mut files = Vec::new();
     let mut always_loaded = Vec::new();
@@ -137,6 +151,7 @@ mod tests {
     use bevy::{
         asset::RenderAssetUsages,
         image::{CompressedImageFormats, Image, ImageSampler, ImageType},
+        render::render_resource::TextureFormat,
     };
 
     use super::*;
@@ -179,6 +194,39 @@ mod tests {
     fn bigger_file_has_the_size_of_its_name() {
         let files = bake(&sample::texture(0, 256), 256, Format::Etc2).unwrap();
         assert_eq!(load(&files[2].bytes).width(), 256);
+    }
+
+    fn formats(original: &Pixels) -> Vec<TextureFormat> {
+        let files = bake(original, 256, Format::Etc2).unwrap();
+        files.iter().map(|file| load(&file.bytes).texture_descriptor.format).collect()
+    }
+
+    #[test]
+    fn opaque_texture_keeps_4_bits_a_texel_on_a_phone() {
+        assert_eq!(formats(&sample::texture(0, 256)), [TextureFormat::Etc2Rgb8UnormSrgb; 3]);
+    }
+
+    #[test]
+    fn transparent_texture_keeps_its_opacity_on_a_phone_in_every_size() {
+        assert_eq!(formats(&sample::cut_out(0, 256)), [TextureFormat::Etc2Rgba8UnormSrgb; 3]);
+    }
+
+    /// The largest file of a transparent texture, read by Bevy and decoded, against the original.
+    #[test]
+    fn opacity_comes_back_from_the_phone_file_within_the_stated_error() {
+        let original = sample::cut_out(4, 256);
+        let file = bake(&original, 256, Format::Etc2).unwrap().remove(2);
+        let blocks = load(&file.bytes).data.unwrap();
+        let mut worst = 0;
+        for (index, block) in blocks.chunks_exact(etc2::OPACITY_BLOCK_BYTES).enumerate() {
+            let (left, top) = (index as u32 % 64 * 4, index as u32 / 64 * 4);
+            let opacity = eac::decode_block(block[..eac::BLOCK_BYTES].try_into().unwrap());
+            for (texel, found) in (0..).zip(opacity) {
+                let wanted = original.texel(left + texel % 4, top + texel / 4)[3];
+                worst = worst.max(wanted.abs_diff(found));
+            }
+        }
+        assert!(worst <= 18, "off by {worst}");
     }
 
     #[test]

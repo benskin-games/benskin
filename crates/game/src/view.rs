@@ -22,6 +22,7 @@ use bevy::{
 use crate::{
     bike::{self, Bike, Controls},
     client::{self, Client},
+    edge::Bank,
     ground::{self, Grid, Ground, Shape},
     hazard::{self, Goat, Puddle},
     look::{self, Captured, Device, Look as CameraLook, LookInput, LookSettings, Pad},
@@ -136,6 +137,7 @@ impl Plugin for ViewPlugin {
         let boxed = Cuboid::from_size;
         add_look::<Bump>(app, bump.mesh().resolution(96), Color::srgb(0.95, 0.8, 0.2));
         add_look::<Puddle>(app, pool(hazard::PUDDLE_SIZE), Color::srgb(0.25, 0.4, 0.55));
+        add_look::<Bank>(app, boxed(Vec3::ONE), surface_color(Surface::RedEarth));
         add_look::<Goat>(app, boxed(hazard::GOAT_SIZE), Color::srgb(0.93, 0.9, 0.82));
     }
 }
