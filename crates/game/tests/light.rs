@@ -21,7 +21,7 @@ use benskin_sim::{relief::Relief, tariffs::Tariffs};
 use bevy::{
     camera::{Exposure, visibility::VisibilityRange},
     input::InputPlugin,
-    light::{CascadeShadowConfig, DirectionalLightShadowMap, GlobalAmbientLight},
+    light::{CascadeShadowConfig, DirectionalLightShadowMap, GlobalAmbientLight, NotShadowCaster},
     log::LogPlugin,
     mesh::VertexAttributeValues,
     prelude::*,
@@ -32,7 +32,8 @@ use bevy::{
 
 /// Below the longest step that the clock of the game accepts.
 const FRAME: Duration = Duration::from_millis(200);
-/// The fixed light of #84: from the ground to its sun, then its strength and the sky's, in lux.
+/// The fixed light of #84: from the ground to its sun, then the sunlight in lux and the sky in
+/// cd/m².
 const FIXED_TO_SUN: Vec3 = Vec3::new(18.0, 18.0, 28.0);
 const FIXED_SUNLIGHT: f32 = 4_900.0;
 const FIXED_SKY: f32 = 250.0;
@@ -134,12 +135,17 @@ fn an_option_that_only_starts_like_the_time_option_is_ignored() {
 }
 
 #[test]
+fn a_wrong_built_in_time_starts_at_eight() {
+    assert_eq!(start_time([], Some("noon")).map(TimeOfDay::hours), Ok(8.0));
+}
+
+#[test]
 fn the_day_passes_without_a_jump() {
     let minutes: Vec<_> = (7 * 60..=17 * 60u16)
         .map(|minute| light_at(TimeOfDay::new(f32::from(minute) / 60.0)))
         .collect();
     let (first, last) = (minutes[0], minutes[minutes.len() - 1]);
-    assert!(first.to_sun.distance(last.to_sun) > 0.5, "the sun does not move");
+    assert!(first.to_sun.distance(last.to_sun) > 0.4, "the sun does not move");
     for pair in minutes.windows(2) {
         let [before, after] = [pair[0], pair[1]];
         assert!((after.to_sun.length() - 1.0).abs() < 1e-4);
@@ -167,37 +173,43 @@ fn the_day_has_the_approved_sky_behind_and_a_neutral_sun() {
     }
 }
 
-#[test]
-fn at_seven_the_sun_is_the_one_of_the_fixed_light() {
-    let light = light_at(TimeOfDay::new(7.0));
-    let fixed = fixed_light();
-    assert!(light.to_sun.distance(fixed.to_sun) < 1e-6, "{}", light.to_sun);
-    assert_eq!(
-        (light.illuminance, light.sky_brightness),
-        (fixed.illuminance, fixed.sky_brightness)
-    );
+/// Where the sun stands around the vertical: degrees to the right of straight behind a rider who
+/// looks towards -z.
+fn right_of_behind(to_sun: Vec3) -> f32 {
+    to_sun.x.atan2(to_sun.z).to_degrees()
 }
 
 #[test]
-fn the_sun_swings_behind_the_rider_from_the_right_to_the_left() {
-    let suns: Vec<Vec3> = quarters().map(|time| light_at(time).to_sun).collect();
-    let height = fixed_light().to_sun.y;
-    // The rider looks towards -z: a sun behind has a positive z.
-    assert!(suns.iter().all(|sun| sun.z > 0.0 && (sun.y - height).abs() < 1e-6), "{suns:?}");
-    assert!(suns.windows(2).all(|pair| pair[1].x < pair[0].x), "{suns:?}");
-    let noon = light_at(TimeOfDay::new(12.0)).to_sun;
-    assert!(noon.x.abs() < 1e-6, "noon sun at {noon}");
-    let evening = light_at(TimeOfDay::new(17.0)).to_sun;
-    assert!((evening.x + suns[0].x).abs() < 1e-6, "evening sun at {evening}");
+fn the_sun_turns_from_sixty_to_thirty_degrees_right_of_behind() {
+    for time in quarters() {
+        let wanted = 60.0 - 3.0 * (time.hours() - 7.0);
+        let turned = right_of_behind(light_at(time).to_sun);
+        assert!((turned - wanted).abs() < 1e-3, "{turned}, not {wanted}, at {} h", time.hours());
+    }
+}
+
+#[test]
+fn the_sun_keeps_the_height_and_the_strength_of_the_fixed_light() {
+    let fixed = fixed_light();
+    for time in quarters() {
+        let light = light_at(time);
+        assert!((light.to_sun.y - fixed.to_sun.y).abs() < 1e-6, "{}", light.to_sun);
+        assert_eq!(
+            (light.illuminance, light.sky_brightness),
+            (fixed.illuminance, fixed.sky_brightness)
+        );
+    }
 }
 
 #[test]
 fn the_light_holds_outside_the_day() {
+    // Night will replace what this says about the evening.
     let at = |hours| light_at(TimeOfDay::new(hours));
     assert!(at(7.0).illuminance > 0.0);
     assert_eq!((at(0.0).to_sun, at(23.0).to_sun), (at(7.0).to_sun, at(17.0).to_sun));
 }
 
+/// In the simple measure of #84: a Lambert sun and the whole sky. The shader differs.
 #[test]
 fn level_ground_shows_its_colours_all_day() {
     for time in quarters() {
@@ -206,6 +218,7 @@ fn level_ground_shows_its_colours_all_day() {
     }
 }
 
+/// In the simple measure of #84: a Lambert sun and the whole sky. The shader differs.
 #[test]
 fn no_slope_turns_black_at_any_hour() {
     for time in quarters() {
@@ -236,8 +249,8 @@ fn exaggeration_keeps_unit_length_and_a_vertical_normal() {
 }
 
 #[test]
-fn a_gentle_slope_shows_about_four_times_steeper() {
-    let shown = show_slope(Vec2::new(0.001, -0.002));
+fn a_gentle_slope_shows_about_eight_times_steeper() {
+    let shown = show_slope(Vec2::new(0.0005, -0.001));
     assert!((shown.x / shown.y - 0.004).abs() < 1e-5, "{shown}");
     assert!((shown.z / shown.y + 0.008).abs() < 1e-5, "{shown}");
 }
@@ -366,6 +379,7 @@ fn the_clock_stops_while_the_game_is_paused() {
     assert_eq!(hours(&app), paused_at);
 }
 
+/// Night will replace this stop.
 #[test]
 fn the_clock_stops_at_five_in_the_evening() {
     let mut app = light_app(TimeOfDay::new(16.999));
@@ -373,6 +387,7 @@ fn the_clock_stops_at_five_in_the_evening() {
     assert_eq!(hours(&app), 17.0);
 }
 
+/// Night will replace this stop.
 #[test]
 fn a_later_chosen_time_stays() {
     let mut app = light_app(TimeOfDay::new(21.0));
@@ -459,18 +474,62 @@ fn nothing_on_the_street_shines() {
     let later = materials.add(loaded.clone());
     run(&mut app, 2);
     let materials = app.world().resource::<Assets<StandardMaterial>>();
-    let shine: Vec<(f32, f32)> = materials
-        .iter()
-        .map(|(_, material)| (material.reflectance, material.perceptual_roughness))
-        .collect();
+    let shine: Vec<f32> = materials.iter().map(|(_, material)| material.reflectance).collect();
     // The ground, the client, the three kinds of thing on the road and the model, at least.
     assert!(shine.len() >= 6, "{} materials", shine.len());
-    assert!(shine.iter().all(|&shine| shine == (0.0, 0.5)), "{shine:?}");
+    assert!(shine.iter().all(|&shine| shine == 0.0), "{shine:?}");
     let shown = materials.get(&later).unwrap();
+    assert_eq!(shown.perceptual_roughness, 0.5);
     assert_eq!(
         (shown.base_color, &shown.base_color_texture),
         (loaded.base_color, &loaded.base_color_texture)
     );
+}
+
+#[test]
+fn the_ground_is_rough_and_everything_else_half_rough() {
+    let mut app = street();
+    assert_eq!(roughness_of::<Ground>(&mut app), 1.0);
+    let materials = app.world().resource::<Assets<StandardMaterial>>();
+    let rough: Vec<f32> =
+        materials.iter().map(|(_, material)| material.perceptual_roughness).collect();
+    assert_eq!(rough.iter().filter(|&&rough| rough == 1.0).count(), 1, "{rough:?}");
+    assert!(rough.iter().all(|&rough| rough == 1.0 || rough == 0.5), "{rough:?}");
+}
+
+#[test]
+fn a_new_material_without_shine_keeps_its_roughness() {
+    let mut app = street();
+    let dull = StandardMaterial { reflectance: 0.0, perceptual_roughness: 0.8, ..default() };
+    let later = app.world_mut().resource_mut::<Assets<StandardMaterial>>().add(dull);
+    run(&mut app, 2);
+    let materials = app.world().resource::<Assets<StandardMaterial>>();
+    assert_eq!(materials.get(&later).unwrap().perceptual_roughness, 0.8);
+}
+
+/// So the ground need not cast shadows: it cannot shade itself.
+#[test]
+fn the_ground_is_less_steep_than_the_sun_and_casts_no_shadow() {
+    let mut app = street();
+    let world = app.world_mut();
+    let mut looks =
+        world.query_filtered::<(&Mesh3d, Has<NotShadowCaster>), With<VisibilityRange>>();
+    let meshes = world.resource::<Assets<Mesh>>();
+    let (mut drawn, mut steepest) = (0, 0.0f32);
+    for (mesh, casts_none) in looks.iter(world) {
+        assert!(casts_none, "a mesh of the ground casts shadows");
+        drawn += 1;
+        for triangle in meshes.get(&mesh.0).unwrap().triangles().unwrap() {
+            let face = triangle.normal().unwrap();
+            // The hanging edges are vertical.
+            if face.y > 0.1 {
+                steepest = steepest.max(face.xz().length() / face.y);
+            }
+        }
+    }
+    assert!(drawn > 100, "only {drawn} meshes of the ground");
+    let sun = fixed_light().to_sun;
+    assert!(steepest > 0.0 && steepest < sun.y / sun.xz().length(), "a slope of {steepest}");
 }
 
 /// Loads the real bench, with the plugins of Bevy but no window and no graphics card.
@@ -496,7 +555,7 @@ fn the_bench_model_does_not_shine() {
         let materials = app.world().resource::<Assets<StandardMaterial>>();
         let mut textured =
             materials.iter().filter(|(_, material)| material.base_color_texture.is_some());
-        textured.next().map(|(_, material)| material.reflectance)
+        textured.next().map(|(_, material)| (material.reflectance, material.perceptual_roughness))
     };
     let start = Instant::now();
     while model(&app).is_none() && start.elapsed() < Duration::from_secs(20) {
@@ -504,15 +563,15 @@ fn the_bench_model_does_not_shine() {
         std::thread::sleep(Duration::from_millis(5));
     }
     app.update();
-    assert_eq!(model(&app), Some(0.0));
+    assert_eq!(model(&app), Some((0.0, 0.5)));
 }
 
-/// The formula of #84, with its numbers: the slope of the ground between two places `reach` metres
-/// apart on each side, four times steeper, and at most 0.45.
-fn normal_of_the_fixed_light(relief: &Relief, x: f32, z: f32, reach: f32) -> Vec3 {
+/// The slope rule of the ground: the slope between two places `reach` metres apart on each side,
+/// `times` steeper, and at most 0.45. #84 has it with 4 times.
+fn normal_by_the_rule(relief: &Relief, x: f32, z: f32, reach: f32, times: f32) -> Vec3 {
     let across = relief.height(x - reach, z) - relief.height(x + reach, z);
     let along = relief.height(x, z - reach) - relief.height(x, z + reach);
-    let slope = Vec2::new(across, along) / (2.0 * reach) * 4.0;
+    let slope = Vec2::new(across, along) / (2.0 * reach) * times;
     let shown = slope / (1.0 + (slope / 0.45).length_squared()).sqrt();
     Vec3::new(shown.x, 1.0, shown.y).normalize()
 }
@@ -540,13 +599,13 @@ fn drawn_corners(app: &mut App, until: f32) -> Vec<Corner> {
 }
 
 #[test]
-fn the_drawn_ground_keeps_the_slopes_of_the_fixed_light() {
+fn the_drawn_ground_shows_each_slope_eight_times_steeper() {
     let mut app = street();
     let relief = app.world().resource::<Shape>().0.clone();
     let corners = drawn_corners(&mut app, 20.0);
     assert!(corners.len() > 10_000, "only {} corners", corners.len());
     for (at, normal) in corners {
-        let wanted = normal_of_the_fixed_light(&relief, at.x, at.z, 0.125);
+        let wanted = normal_by_the_rule(&relief, at.x, at.z, 0.125, 8.0);
         assert!(normal.distance(wanted) < 1e-6, "{normal}, not {wanted}, at {at}");
     }
 }
@@ -571,12 +630,15 @@ fn shaded(light: &Light, perceptual_roughness: f32, (at, normal): Corner, eye: V
     light.illuminance * n_l / PI * diffuse + SKY_SHARE * light.sky_brightness
 }
 
+/// Riding out, towards -z, and riding back.
+const WAYS: [(&str, f32); 2] = [("out", 1.0), ("back", -1.0)];
+
 /// Where the camera of the player is when the bike, in the middle of the street, is `before`
-/// metres before `z`.
-fn camera_before(relief: &Relief, z: f32, before: f32) -> Vec3 {
-    let z = z + before;
+/// metres before `z`, on the way whose sign is `way`.
+fn camera_before(relief: &Relief, z: f32, before: f32, way: f32) -> Vec3 {
+    let z = z + way * before;
     let bike = Vec3::new(0.0, relief.height(0.0, z) + bike::SIZE.y / 2.0, z);
-    bike + Vec3::new(0.0, 4.0, 8.0)
+    bike + Vec3::new(0.0, 4.0, way * 8.0)
 }
 
 /// The roughness of the material that the drawn things of `Body` share.
@@ -594,11 +656,14 @@ fn roughness_of<Body: Component>(app: &mut App) -> f32 {
     found[0]
 }
 
-/// The drawn ground of one pothole, and where the player looks at it from.
+/// The ground of one pothole, and where the player looks at it from on each way.
 struct Patch {
     hole: Vec3,
-    eye: Vec3,
+    eyes: [Vec3; 2],
+    /// The corners as drawn.
     corners: Vec<Corner>,
+    /// The same corners as #84 drew them.
+    former: Vec<Corner>,
 }
 
 /// The nearby mesh of the ground, within each pothole of the street.
@@ -615,19 +680,21 @@ fn patches(app: &mut App) -> Vec<Patch> {
             let before = if hole.x == 0.0 { 14.0 } else { 8.0 };
             let inside =
                 |(at, _): &&Corner| (at.x - hole.x).abs() <= 0.6 && (at.z - hole.z).abs() <= 0.8;
-            Patch {
-                hole,
-                eye: camera_before(&relief, hole.z, before),
-                corners: ground.iter().filter(inside).copied().collect(),
-            }
+            let corners: Vec<Corner> = ground.iter().filter(inside).copied().collect();
+            let former = corners
+                .iter()
+                .map(|&(at, _)| (at, normal_by_the_rule(&relief, at.x, at.z, 0.125, 4.0)))
+                .collect();
+            let eyes = WAYS.map(|(_, way)| camera_before(&relief, hole.z, before, way));
+            Patch { hole, eyes, corners, former }
         })
         .collect()
 }
 
 /// The brightest tenth of a pothole against its darkest tenth.
-fn spread(light: &Light, roughness: f32, patch: &Patch) -> f32 {
+fn spread(light: &Light, roughness: f32, corners: &[Corner], eye: Vec3) -> f32 {
     let mut values: Vec<f32> =
-        patch.corners.iter().map(|&corner| shaded(light, roughness, corner, patch.eye)).collect();
+        corners.iter().map(|&corner| shaded(light, roughness, corner, eye)).collect();
     values.sort_by(f32::total_cmp);
     let tenth = (values.len() / 10).max(1);
     let darkest: f32 = values.iter().take(tenth).sum();
@@ -635,21 +702,32 @@ fn spread(light: &Light, roughness: f32, patch: &Patch) -> f32 {
     brightest / darkest
 }
 
-/// The worst ratio of the spread under `light_of` to the one under the fixed light, over every
-/// pothole and quarter hour, with the hour and the pothole.
-fn weakest_pothole(app: &mut App, light_of: impl Fn(TimeOfDay) -> Light) -> (f32, f32, Vec3) {
+/// A ratio to the fixed light, then the hour and the place along the street where it is found.
+type Worst = (f32, f32, f32);
+
+const NONE_YET: Worst = (f32::INFINITY, 0.0, 0.0);
+
+fn keep_the_worst(worst: &mut Worst, found: Worst) {
+    if found.0 < worst.0 {
+        *worst = found;
+    }
+}
+
+/// On each way, the worst ratio of the spread under `light_of` to the one of #84, over every
+/// pothole and quarter hour.
+fn weakest_pothole(app: &mut App, light_of: impl Fn(TimeOfDay) -> Light) -> [Worst; 2] {
     let roughness = roughness_of::<Ground>(app);
     let patches = patches(app);
     assert_eq!(patches.len(), 5);
     assert!(patches.iter().all(|patch| patch.corners.len() >= 20), "too few corners in a hole");
-    let mut worst = (f32::INFINITY, 0.0, Vec3::ZERO);
+    let mut worst = [NONE_YET; 2];
     for time in quarters() {
         let light = light_of(time);
         for patch in &patches {
-            let reference = spread(&fixed_light(), FIXED_GROUND_ROUGHNESS, patch);
-            let ratio = spread(&light, roughness, patch) / reference;
-            if ratio < worst.0 {
-                worst = (ratio, time.hours(), patch.hole);
+            for (way, &eye) in patch.eyes.iter().enumerate() {
+                let former = spread(&fixed_light(), FIXED_GROUND_ROUGHNESS, &patch.former, eye);
+                let ratio = spread(&light, roughness, &patch.corners, eye) / former;
+                keep_the_worst(&mut worst[way], (ratio, time.hours(), patch.hole.z));
             }
         }
     }
@@ -657,14 +735,14 @@ fn weakest_pothole(app: &mut App, light_of: impl Fn(TimeOfDay) -> Light) -> (f32
 }
 
 #[test]
-fn every_pothole_shows_at_least_as_well_as_under_the_fixed_light() {
-    let (ratio, hour, hole) = weakest_pothole(&mut street(), light_at);
-    assert!(ratio >= 1.0, "{ratio} of the fixed light at {hour} h, hole at {hole}");
+fn every_pothole_shows_at_least_as_well_as_under_the_fixed_light_both_ways() {
+    let worst = weakest_pothole(&mut street(), light_at);
+    assert!(worst.iter().all(|worst| worst.0 >= 1.0), "{WAYS:?}: {worst:?}");
 }
 
-/// How much brighter the near side of each speed bump is than its far side, first as drawn under
-/// `light_of`, then with its real shape under the fixed light.
-fn bump_sides(app: &mut App, light_of: &Light) -> Vec<[f32; 2]> {
+/// How much brighter the side of each speed bump towards +z is than its side towards -z, on each
+/// way: first as drawn under `light_of`, then with its real shape under the fixed light.
+fn bump_sides(app: &mut App, light_of: &Light) -> Vec<[[f32; 2]; 2]> {
     let relief = app.world().resource::<Shape>().0.clone();
     let roughness = roughness_of::<Bump>(app);
     let world = app.world_mut();
@@ -681,7 +759,6 @@ fn bump_sides(app: &mut App, light_of: &Light) -> Vec<[f32; 2]> {
                 unreachable!("a mesh without positions")
             };
             let at = place.translation;
-            let eye = camera_before(&relief, at.z, 8.0);
             // What sticks out of the ground: 10 cm at the top, without the two ends.
             let top = at.y + street::BUMP_RADIUS - 0.1;
             let shown: Vec<(Vec3, usize)> = positions
@@ -691,9 +768,8 @@ fn bump_sides(app: &mut App, light_of: &Light) -> Vec<[f32; 2]> {
                 .filter(|&(point, index)| point.y > top && real[index].y.abs() < 0.5)
                 .collect();
             let drawn = normals(mesh);
-            let sides = |light: &Light, roughness: f32, normals: &[Vec3]| {
-                // The rider looks towards -z.
-                let [near, far] = [1.0, -1.0].map(|side| {
+            let sides = |light: &Light, roughness: f32, normals: &[Vec3], eye: Vec3| {
+                let [plus, minus] = [1.0, -1.0].map(|side| {
                     let values: Vec<f32> = shown
                         .iter()
                         .filter(|(point, _)| (point.z - at.z) * side > 0.01)
@@ -705,23 +781,33 @@ fn bump_sides(app: &mut App, light_of: &Light) -> Vec<[f32; 2]> {
                     assert!(!values.is_empty(), "a side of the bump does not show");
                     values.iter().sum::<f32>() / values.len() as f32
                 });
-                near / far
+                plus / minus
             };
-            [sides(light_of, roughness, &drawn), sides(&fixed_light(), FIXED_BUMP_ROUGHNESS, &real)]
+            WAYS.map(|(_, way)| {
+                let eye = camera_before(&relief, at.z, 8.0, way);
+                [
+                    sides(light_of, roughness, &drawn, eye),
+                    sides(&fixed_light(), FIXED_BUMP_ROUGHNESS, &real, eye),
+                ]
+            })
         })
         .collect()
 }
 
 #[test]
-fn every_speed_bump_shows_at_least_as_well_as_under_the_fixed_light() {
+fn every_speed_bump_shows_at_least_as_well_as_under_the_fixed_light_both_ways() {
     let mut app = street();
+    let mut worst = [NONE_YET; 2];
     for time in quarters() {
         let bumps = bump_sides(&mut app, &light_at(time));
         assert_eq!(bumps.len(), 3);
-        for [shown, reference] in bumps {
-            assert!(shown >= reference, "{shown} under {reference} at {} h", time.hours());
+        for (bump, ways) in [60.0, 95.0, 130.0].into_iter().zip(bumps) {
+            for (way, [shown, former]) in ways.into_iter().enumerate() {
+                keep_the_worst(&mut worst[way], (shown / former, time.hours(), -bump));
+            }
         }
     }
+    assert!(worst.iter().all(|worst| worst.0 >= 1.0), "{WAYS:?}: {worst:?}");
 }
 
 /// The measure of the potholes tells these two paths of the sun apart from the one of the game.
@@ -740,10 +826,11 @@ fn a_sun_that_climbs_or_stands_in_front_hides_the_potholes() {
         let light = light_at(time);
         Light { to_sun: light.to_sun * Vec3::new(1.0, 1.0, -1.0), ..light }
     };
-    let (high, ..) = weakest_pothole(&mut app, climbing);
-    let (ahead, ..) = weakest_pothole(&mut app, in_front);
-    assert!(high < 1.0, "{high}");
-    assert!(ahead < 1.0, "{ahead}");
+    let high = weakest_pothole(&mut app, climbing);
+    let [out, _] = weakest_pothole(&mut app, in_front);
+    assert!(high.iter().any(|worst| worst.0 < 1.0), "{high:?}");
+    // Riding back, a sun towards -z is behind the rider.
+    assert!(out.0 < 1.0, "{out:?}");
 }
 
 #[test]
