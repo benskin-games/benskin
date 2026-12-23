@@ -2,16 +2,19 @@
 
 | Path | Holds | Depends on |
 |---|---|---|
+| `crates/sim` | Rules of encounters, the shape of the ground, how a bike rides, other moto-taxis, a touch between two bikes, potholes, puddles, goats, weather, client comfort, money, purchases, simulated days, the six passengers' lines | No engine |
+| `crates/game` | Bike, clients, other moto-taxis, uneven ground, street with bumps, potholes, puddles and goats, wooden bench, model of the bike, sky, rain, camera, input, marks and hints for the thumbs, signs above the clients, texture limits of each tier | Bevy, Avian, `crates/sim`, `crates/streaming` |
 | `crates/sim` | Rules of encounters, the shape of the ground, how a bike rides, other moto-taxis, a touch between two bikes, potholes, puddles, goats, weather, client comfort, money, purchases, simulated days | No engine |
-| `crates/game` | Bike, clients, other moto-taxis, uneven ground, street with bumps, potholes, puddles and goats, wooden bench, model of the bike and how it moves, sky, rain, camera, input, marks and hints for the thumbs, signs above the clients, texture limits of each tier | Bevy, Avian, `crates/sim`, `crates/streaming` |
+| `crates/game` | App, bike, clients, other moto-taxis, uneven ground, street with bumps, potholes, puddles and goats, wooden bench, model of the bike and how it moves, sky, rain, camera, input, marks and hints for the thumbs, signs above the clients, texture limits of each tier, frame log | Bevy, Avian, `crates/sim`, `crates/streaming` |
 | `crates/game/assets` | The clean models, and `SOURCES.txt`: where each one comes from | `benskin-assets` |
 | `crates/streaming` | [Texture streaming](texture-streaming.md), and what is near the viewer. Knows nothing about Benskin | Bevy |
 | `crates/bake` | The tool that turns each texture into every size, with BC7 and ETC2 encoders | Bevy, for PNG and KTX2 |
 | `crates/bench` | Frame time measurements of any 3D scene: see [the bench](bench.md) | Bevy |
 | `crates/updater` | Desktop updates | Velopack |
+| `android/` | Hand-written Gradle project for the Android APK | Android SDK, NDK, Gradle |
 | `data/tariffs.toml` | Every price and duration | Nothing |
 | `web`, `Trunk.toml` | The page that hosts the browser version, its loading bar and messages, and how it is built | Trunk |
-| `scripts` | The checks of the browser build's size and of the models' source file, the comparison of two bench reports, and the version, date and commit on its page | Node |
+| `scripts` | The checks of the browser build's size and of the models' source file, the comparison of two bench reports, the version, date and commit on its page, and the Android build | Node, cargo-ndk, Gradle |
 | `docs/decisions` | Architecture decisions | Nothing |
 
 ## Features of `crates/game`
@@ -19,6 +22,9 @@
 | Feature | Default | Effect |
 |---|---|---|
 | `self-update` | Off | Adds `crates/updater`. Only GitHub desktop builds turn it on |
+| `android-vulkan` | Off | Debug Android builds only: force Vulkan |
+| `android-gl` | Off | Debug Android builds only: force OpenGL |
+| `android-test` | Off | Optimised debug-signed Android test builds: frame logging on |
 | `bench` | Off | Adds `crates/bench` and the ride of `just bench`. No store build turns it on |
 
 ## Environment variables at build time
@@ -36,15 +42,30 @@
 | Up arrow or W | Accelerate |
 | Down arrow or S | Brake. Once the bike has stopped, hold to reverse slowly |
 | Left and right arrows, or A and D | Steer |
+| Move the mouse after a click | Look around. The click captures the mouse, and Escape frees it |
+| Middle mouse button, held | Look back behind the bike |
 | Left thumb, dragged sideways | Steer |
 | Right thumb, held | Accelerate |
 | Right thumb, slid down | Brake. Once the bike has stopped, hold to reverse slowly |
+| T, or a third finger on the screen | Ride with the next handling, until [a person keeps one](../how-to/compare-handlings.md) |
+| Gamepad left stick | Steer |
+| Gamepad right trigger | Accelerate |
+| Gamepad left trigger | Brake. Once the bike has stopped, hold to reverse slowly |
+| Gamepad right stick | Look around |
+| Gamepad right stick, pressed | Look back behind the bike |
 | N, not in release builds | Skip to the next change of weather |
 | F2 | Swap what the left and right thumbs do, until the game closes. No menu has this option yet |
+| F3 | Change the look speed. The game saves it |
+| F4 | Turn looking up and down upside down. The game saves it |
 | Both thumbs, slid together until they nearly touch, when the bike has stopped | The same swap |
 | Both thumbs, landed together and at rest, when the bike has stopped | The bike waits one second, or as long as the hint to swap shows, then accelerates |
 | 1, 2, 3 | Pick the low, medium or high [quality tier](quality.md) |
 | F1 | Go to the next quality tier |
+
+Looking around never changes where the bike goes. Two seconds after the last look
+input, the camera comes back behind the moving bike. While the bike is stopped, the
+camera stays where the player left it. A wall or the ground in the way brings the
+camera closer instead.
 
 ## On the screen
 
@@ -53,6 +74,6 @@ The game draws no button.
 | What | When |
 |---|---|
 | A thin, light mark | Under each thumb that touches the screen |
-| Hints for the thumbs | Until the player has steered, accelerated and braked, or has used the keyboard. They come back when the game starts again |
-| The hint to swap the thumbs | Once, for three seconds, when the bike stops and the player knows the other gestures |
+| Hints for the thumbs | Follow the last device used. Touch shows them under the thumbs. A gamepad shows them at rest. The keyboard shows none. They stop once the player has steered, accelerated and braked, or has used the keyboard. They come back when the game starts again |
+| The hint to swap the thumbs | Once, for three seconds, when the bike stops, the device is touch, and the player knows the other gestures |
 | A yellow exclamation mark | Above the head of each client who is not calm |

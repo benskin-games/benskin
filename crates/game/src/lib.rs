@@ -3,6 +3,7 @@
 use avian3d::prelude::*;
 use bevy::prelude::*;
 
+pub mod app;
 #[cfg(feature = "bench")]
 pub mod bench;
 pub mod bike;
@@ -10,9 +11,11 @@ pub mod bike_motion;
 pub mod bike_view;
 pub mod client;
 pub mod clouds;
+pub mod frame_log;
 pub mod ground;
 pub mod hazard;
 pub mod hud;
+pub mod look;
 pub mod props;
 pub mod quality;
 pub mod riders;
@@ -24,6 +27,7 @@ pub mod soak;
 pub mod street;
 pub mod textures;
 pub mod touch;
+pub mod tuning;
 pub mod view;
 pub mod weather;
 
@@ -57,6 +61,7 @@ pub fn add_game_plugins(app: &mut App, store: impl quality::QualityStore) {
         hud::HudPlugin,
         riders::RidersPlugin,
         riders_view::RidersViewPlugin,
+        tuning::TuningPlugin,
         quality::QualityPlugin::new(store),
     ));
 }
