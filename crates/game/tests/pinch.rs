@@ -65,11 +65,20 @@ fn frames(app: &mut App, count: u32) {
     (0..count).for_each(|_| app.update());
 }
 
-/// Slides both thumbs in 20 frames, a third of a second, until 60 pixels are left between them.
-fn pinch(app: &mut App) {
+fn land(app: &mut App) {
     touch(app, LEFT, TouchPhase::Started, LEFT_REST);
     touch(app, RIGHT, TouchPhase::Started, RIGHT_REST);
     app.update();
+}
+
+/// Lands both thumbs and slides them at once.
+fn pinch(app: &mut App) {
+    land(app);
+    slide(app);
+}
+
+/// Slides both thumbs in 20 frames, a third of a second, until 60 pixels are left between them.
+fn slide(app: &mut App) {
     for step in 1..=20u8 {
         let share = f32::from(step) / 20.0;
         touch(app, LEFT, TouchPhase::Moved, LEFT_REST.lerp(MIDDLE - 30.0, share));
@@ -202,4 +211,90 @@ fn the_game_remembers_a_gesture_that_the_player_used() {
     touch(&mut app, RIGHT, TouchPhase::Started, RIGHT_REST);
     frames(&mut app, 2);
     assert_ne!(*app.world().resource::<Learned>(), Learned::default());
+}
+
+/// A game whose bike has settled on the ground. A frame lasts 16 ms.
+fn stopped_app() -> App {
+    let mut app = new_app();
+    frames(&mut app, 60);
+    app
+}
+
+/// The hint shows two resting thumbs, so many players rest them before they slide.
+#[test]
+fn thumbs_that_rest_before_they_slide_still_swap() {
+    let mut app = stopped_app();
+    let (before, _) = bike(&mut app);
+    land(&mut app);
+    frames(&mut app, 50);
+    slide(&mut app);
+    assert!(swapped(&app));
+    let rolled = bike(&mut app).0.distance(before);
+    assert!(rolled < 1.0, "the bike rolled {rolled} m");
+}
+
+#[test]
+fn thumbs_that_land_one_just_after_the_other_still_wait() {
+    for (first, second) in
+        [((LEFT, LEFT_REST), (RIGHT, RIGHT_REST)), ((RIGHT, RIGHT_REST), (LEFT, LEFT_REST))]
+    {
+        let mut app = stopped_app();
+        touch(&mut app, first.0, TouchPhase::Started, first.1);
+        frames(&mut app, 8);
+        touch(&mut app, second.0, TouchPhase::Started, second.1);
+        frames(&mut app, 50);
+        slide(&mut app);
+        assert!(swapped(&app), "finger {} landed first", first.0);
+    }
+}
+
+/// Or a player who only wants to ride would never leave.
+#[test]
+fn thumbs_that_keep_resting_start_the_bike() {
+    let mut app = stopped_app();
+    land(&mut app);
+    frames(&mut app, 70);
+    assert_eq!(app.world().resource::<Controls>().throttle, 1.0);
+}
+
+#[test]
+fn a_thumb_that_accelerates_alone_never_waits() {
+    let mut app = stopped_app();
+    touch(&mut app, RIGHT, TouchPhase::Started, RIGHT_REST);
+    app.update();
+    assert_eq!(app.world().resource::<Controls>().throttle, 1.0);
+}
+
+/// Most starts look like this: one thumb already steers, then the other one accelerates.
+#[test]
+fn a_thumb_that_joins_a_resting_one_never_waits() {
+    let mut app = stopped_app();
+    touch(&mut app, LEFT, TouchPhase::Started, LEFT_REST);
+    frames(&mut app, 30);
+    touch(&mut app, RIGHT, TouchPhase::Started, RIGHT_REST);
+    app.update();
+    assert_eq!(app.world().resource::<Controls>().throttle, 1.0);
+}
+
+#[test]
+fn thumbs_that_land_together_at_speed_never_wait() {
+    let mut app = stopped_app();
+    touch(&mut app, RIGHT, TouchPhase::Started, RIGHT_REST);
+    frames(&mut app, 120);
+    touch(&mut app, RIGHT, TouchPhase::Ended, RIGHT_REST);
+    app.update();
+    land(&mut app);
+    assert_eq!(app.world().resource::<Controls>().throttle, 1.0);
+}
+
+#[test]
+fn a_brake_ends_the_wait() {
+    let mut app = stopped_app();
+    land(&mut app);
+    touch_at(&mut app, RIGHT, TouchPhase::Moved, Vec2::new(RIGHT_REST, 310.0));
+    app.update();
+    assert_eq!(app.world().resource::<Controls>().throttle, -1.0);
+    touch(&mut app, RIGHT, TouchPhase::Moved, RIGHT_REST);
+    app.update();
+    assert_eq!(app.world().resource::<Controls>().throttle, 1.0);
 }

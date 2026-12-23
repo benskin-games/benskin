@@ -69,6 +69,7 @@ it starts dry at any hour of the clock, and goes on after the clock stops.
 | N, not in release builds | Skip to the next change of weather |
 | F2 | Swap what the left and right thumbs do, until the game closes. No menu has this option yet |
 | Both thumbs, slid together until they nearly touch, when the bike has stopped | The same swap |
+| Both thumbs, landed together and at rest, when the bike has stopped | The bike waits one second, or as long as the hint to swap shows, then accelerates |
 
 ## On the screen
 
