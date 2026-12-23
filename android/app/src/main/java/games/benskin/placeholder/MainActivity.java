@@ -7,7 +7,7 @@ import android.view.WindowManager;
 
 public class MainActivity extends NativeActivity {
     static {
-        System.loadLibrary("benskin");
+        System.loadLibrary("benskin_android");
     }
 
     @Override

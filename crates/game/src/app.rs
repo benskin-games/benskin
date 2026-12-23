@@ -14,9 +14,6 @@ use crate::{SimulationPlugin, view::ViewPlugin};
 use crate::frame_log;
 
 /// Starts Benskin.
-///
-/// The `#[bevy_main]` attribute also exports the Android entry point.
-#[bevy_main]
 pub fn main() -> AppExit {
     #[cfg(all(feature = "self-update", any(windows, target_os = "linux", target_os = "macos")))]
     benskin_updater::start();
@@ -56,10 +53,7 @@ fn window() -> Window {
 fn wgpu_settings() -> WgpuSettings {
     #[allow(unused_mut, reason = "the Android debug block changes the backends")]
     let mut settings = WgpuSettings::default();
-    #[cfg(all(
-        target_os = "android",
-        any(debug_assertions, feature = "android-test")
-    ))]
+    #[cfg(all(target_os = "android", any(debug_assertions, feature = "android-test")))]
     {
         use bevy::render::settings::Backends;
 

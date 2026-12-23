@@ -1,6 +1,10 @@
 [workspace]
-members = ["crates/sim", "crates/game", "crates/updater"]
+members = ["crates/android", "crates/sim", "crates/game", "crates/updater"]
 resolver = "3"
+
+[patch.crates-io]
+# Upstream gfx-rs/wgpu#10264: recover from VK_ERROR_FRAGMENTED_POOL on Android Vulkan.
+wgpu-hal = { path = "vendor/wgpu-hal" }
 
 [workspace.package]
 version = "0.1.0"
@@ -22,6 +26,7 @@ bevy = { version = "=0.20.1", default-features = false, features = [
     "x11",
     "3d_bevy_render",
 ] }
+benskin = { path = "crates/game" }
 benskin-sim = { path = "crates/sim" }
 benskin-updater = { path = "crates/updater" }
 fastrand = "=2.3.0"

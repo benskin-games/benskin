@@ -4,6 +4,7 @@
 |---|---|---|
 | `crates/sim` | Rules of encounters, potholes, puddles, goats, client comfort, money, simulated days | No engine |
 | `crates/game` | App, bike, clients, street with bumps, potholes, puddles and goats, camera, input, frame log | Bevy, Avian, `crates/sim` |
+| `crates/android` | Android entry point and shared library | Bevy, `crates/game` |
 | `crates/updater` | Desktop updates | Velopack |
 | `android/` | Hand-written Gradle project for the Android APK | Android SDK, NDK, Gradle |
 | `scripts/` | Build helpers for the browser size and Android APK | Node, cargo-ndk, Gradle |

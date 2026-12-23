@@ -60,7 +60,7 @@ if [ "$mode" != "release" ]; then
 fi
 
 # shellcheck disable=SC2086
-cargo ndk -t arm64-v8a -P 29 -o "$jni_dir" build --lib -p benskin $features $cargo_profile
+cargo ndk -t arm64-v8a -P 29 -o "$jni_dir" build --lib -p benskin-android $features $cargo_profile
 
 (cd android && gradle --console=plain clean "$gradle_task")
 
