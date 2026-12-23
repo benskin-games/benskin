@@ -560,6 +560,7 @@ mod tests {
     };
     use avian3d::prelude::Collider;
     use benskin_sim::{
+        parts::{Broken, Part},
         relief::Hole,
         riding::{ACCELERATION, TOP_SPEED},
         weather::{Sky, Weather},
@@ -1101,12 +1102,17 @@ mod tests {
         let hole = street::hole(1.6, -35.0);
         let mut app = dressed_street_at(NIGHT);
         let [facing, away, ..] = walls(&mut app, &hole);
-        for (facing, away, side) in [(facing, away, 1.0), (away, facing, -1.0)] {
+        let whole = lamps::power(Broken::default());
+        let broken = lamps::power(Broken::default().with(Part::Headlamp));
+        for (facing, away, side, power) in
+            [(facing, away, 1.0, whole), (away, facing, -1.0, whole), (facing, away, 1.0, broken)]
+        {
             // The headlamp always looks towards -z here, so turn the ground instead.
             let turned = |normal: Vec3| normal * Vec3::new(1.0, 1.0, side);
             for ahead in [stops_in + 1.0, 8.0, 12.0] {
-                let mut seen =
-                    |normal| brightness(&mut app, normal) + headlamp_on(ahead, turned(normal));
+                let mut seen = |normal| {
+                    brightness(&mut app, normal) + power * headlamp_on(ahead, turned(normal))
+                };
                 let (light, dark) = (seen(facing), seen(away));
                 println!("{ahead} m ahead: {light} beside {dark}");
                 assert!(light > 1.4 * dark, "{ahead} m ahead: {light} looks like {dark}");

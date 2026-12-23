@@ -5,12 +5,15 @@
 use std::f32::consts::PI;
 
 use avian3d::prelude::*;
+use benskin_sim::parts::Broken;
 use bevy::{light::NotShadowCaster, prelude::*};
 
 use crate::{
+    bike::Bike,
     bike_view::BikeLook,
     daylight::STREET_LAMP,
     ground::Shape,
+    parts::Damage,
     quality::QualityChoice,
     sky::{self, StreetLight},
     street,
@@ -60,11 +63,8 @@ pub struct StreetLamp;
 struct Bulb;
 
 /// The headlamp of the player's bike.
-#[derive(Component, Debug, Clone, Copy, PartialEq)]
-pub struct Headlamp {
-    /// Share of its light that it still gives: 1 when whole, 0 when broken.
-    pub power: f32,
-}
+#[derive(Component)]
+pub struct Headlamp;
 
 /// Puts the street lamps beside the street.
 pub struct LampsPlugin;
@@ -186,7 +186,7 @@ fn give_the_bike_a_headlamp(mut commands: Commands, bikes: Query<Entity, Added<B
     for bike in &bikes {
         commands.entity(bike).with_child((
             Name::new("Headlamp"),
-            Headlamp { power: 1.0 },
+            Headlamp,
             headlamp(),
             Visibility::Hidden,
         ));
@@ -239,12 +239,20 @@ fn light_the_lamps(
     }
 }
 
+/// Share of its light that the headlamp of this bike still gives. Light fades with the square of the
+/// distance, so the rule of how far the driver sees sets it.
+pub(crate) fn power(broken: Broken) -> f32 {
+    (broken.sees_at_night() / Broken::default().sees_at_night()).powi(2)
+}
+
 fn light_the_headlamp(
     light: Res<StreetLight>,
-    mut headlamps: Query<(&Headlamp, &mut SpotLight, &mut Visibility)>,
+    bike: Option<Single<&Damage, With<Bike>>>,
+    mut headlamps: Query<(&mut SpotLight, &mut Visibility), With<Headlamp>>,
 ) {
-    for (headlamp, mut beam, mut visibility) in &mut headlamps {
-        let share = light.lamps * headlamp.power;
+    let power = bike.map_or(1.0, |damage| power(damage.0));
+    for (mut beam, mut visibility) in &mut headlamps {
+        let share = light.lamps * power;
         shine(&mut visibility, share);
         if share > 0.0 {
             beam.intensity = HEADLAMP_POWER * share;
