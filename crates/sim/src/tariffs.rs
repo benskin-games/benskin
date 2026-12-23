@@ -2,6 +2,8 @@
 
 use serde::Deserialize;
 
+use crate::parts::Part;
+
 /// Why a tariff file was refused.
 #[derive(Debug, thiserror::Error)]
 pub enum TariffError {
@@ -17,6 +19,9 @@ pub enum TariffError {
     /// A purchase must never give money.
     #[error("no price in shop may be negative")]
     NegativePrice,
+    /// A repair must cost something, or the driver would never see that it happened.
+    #[error("each price in repairs must be greater than zero")]
+    FreeRepair,
 }
 
 /// Every number the game balance depends on.
@@ -31,6 +36,8 @@ pub struct Tariffs {
     pub costs: Costs,
     /// Amounts asked at a police checkpoint.
     pub checkpoint: CheckpointTariffs,
+    /// Price of the repair of each broken part.
+    pub repairs: RepairTariffs,
     /// Prices at the counter of the repair shop.
     pub shop: ShopTariffs,
     /// Durations in seconds.
@@ -71,6 +78,22 @@ pub struct CheckpointTariffs {
     pub gombo: i64,
 }
 
+/// Price of the repair of each broken part.
+#[derive(Debug, Clone, Deserialize)]
+#[serde(deny_unknown_fields)]
+pub struct RepairTariffs {
+    /// A broken headlamp.
+    pub headlamp: i64,
+    /// A bent wheel.
+    pub wheel: i64,
+    /// A bent mudguard.
+    pub mudguard: i64,
+    /// A torn seat.
+    pub seat: i64,
+    /// A missing mirror.
+    pub mirror: i64,
+}
+
 /// Prices at the counter of the repair shop. Each object is bought once.
 #[derive(Debug, Clone, Deserialize)]
 #[serde(deny_unknown_fields)]
@@ -97,6 +120,12 @@ pub struct Durations {
     pub refusal: u32,
     /// One purchase at the counter.
     pub shop_visit: u32,
+    /// The longest chase after a client who fled.
+    pub chase: u32,
+    /// The detour to a mobile money kiosk, and the wait there.
+    pub deposit: u32,
+    /// One visit to the repair shop, however many parts are broken.
+    pub repair: u32,
 }
 
 impl Tariffs {
@@ -117,6 +146,9 @@ impl Tariffs {
         let ShopTariffs { umbrella, padlock, finish } = tariffs.shop;
         if [umbrella, padlock, finish].iter().any(|price| price.is_negative()) {
             return Err(TariffError::NegativePrice);
+        }
+        if Part::ALL.iter().any(|part| part.price(&tariffs.repairs) <= 0) {
+            return Err(TariffError::FreeRepair);
         }
         Ok(tariffs)
     }
@@ -151,6 +183,12 @@ mod tests {
         let text = include_str!("../../../data/tariffs.toml")
             .replace("saved_by_rain = 10", "saved_by_rain = 80");
         assert!(matches!(Tariffs::from_toml(&text), Err(TariffError::NoRideInTheRain)));
+    }
+
+    #[test]
+    fn refuses_a_free_repair() {
+        let text = include_str!("../../../data/tariffs.toml").replace("mirror = 150", "mirror = 0");
+        assert!(matches!(Tariffs::from_toml(&text), Err(TariffError::FreeRepair)));
     }
 
     #[test]

@@ -33,6 +33,15 @@ fn new_app(shape: Shape) -> App {
     app
 }
 
+fn put_bike_at(app: &mut App, x: f32, z: f32) {
+    let y = app.world().resource::<Shape>().0.height(x, z) + 0.6;
+    let world = app.world_mut();
+    let mut bikes = world.query_filtered::<&mut Transform, With<Bike>>();
+    for mut bike in bikes.iter_mut(world) {
+        bike.translation = Vec3::new(x, y, z);
+    }
+}
+
 /// What happened on a straight ride.
 struct Ride {
     end: Vec3,
@@ -214,7 +223,18 @@ fn a_bike_that_falls_back_on_a_pothole_is_not_kicked_again() {
 
 #[test]
 fn the_collider_follows_the_height_rule() {
-    let mut app = new_app(Shape::default());
+    // Only the ground around the bike exists, so the bike goes along.
+    for part in 0..5i16 {
+        let mut app = new_app(Shape::default());
+        put_bike_at(&mut app, 0.0, 240.0 - 120.0 * f32::from(part));
+        for _ in 0..200 {
+            app.update();
+        }
+        assert_the_collider_follows_the_height_rule(&mut app, 300 * part..300 * (part + 1));
+    }
+}
+
+fn assert_the_collider_follows_the_height_rule(app: &mut App, steps: std::ops::Range<i16>) {
     let world = app.world_mut();
     let mut pieces =
         world.query_filtered::<(&Transform, &Collider), With<benskin::ground::Ground>>();
@@ -227,10 +247,11 @@ fn the_collider_follows_the_height_rule() {
         })
     };
     let relief = &world.resource::<Shape>().0;
-    for step in 0..1_500i16 {
+    for step in steps {
         // Steps that never repeat the same place in a cell.
         let (x, z) = (f32::from(step % 23) * 0.51 - 5.6, 299.9 - f32::from(step) * 0.399);
-        let difference = height(x, z).unwrap() - relief.height(x, z);
+        let Some(height) = height(x, z) else { unreachable!("no ground at {x}, {z}") };
+        let difference = height - relief.height(x, z);
         assert!(difference.abs() < 0.015, "{difference} m apart at {x}, {z}");
     }
 }

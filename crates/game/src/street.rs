@@ -1,10 +1,12 @@
-//! A grey-box street on uneven ground, with speed bumps, potholes, puddles and goats.
+//! The main street of the first neighbourhood: speed bumps, potholes, puddles and goats that a
+//! person placed. The rest of the map comes from `benskin_sim::map`.
 
 use std::f32::consts::FRAC_PI_2;
 
 use avian3d::prelude::*;
 use benskin_sim::{
     hazard::Source,
+    map::{Area, Map, Pit},
     relief::{Hole, Relief},
 };
 use bevy::prelude::*;
@@ -15,9 +17,12 @@ use crate::{
     weather::Water,
 };
 
-/// Half the length of the ground, in metres.
+/// Half the length of the main street inside the neighbourhood, in metres. A road goes on after its
+/// far end.
 pub const HALF_LENGTH: f32 = 300.0;
-/// Width of the ground, in metres.
+/// The end of the road out of the neighbourhood, along `z`, in metres.
+pub const FAR_END: f32 = -860.0;
+/// Width of the ground on both sides of the main street, in metres.
 pub const WIDTH: f32 = 60.0;
 /// Length of a bump across the street, in metres.
 pub const BUMP_LENGTH: f32 = 8.0;
@@ -103,12 +108,30 @@ fn puddles() -> impl Iterator<Item = (f32, f32, Source)> {
     lasting.into_iter().chain(rain)
 }
 
-/// The uneven ground of the street, with a hole under each pothole and each puddle.
+/// The map that the game plays on.
+#[must_use]
+pub fn map() -> Map {
+    Map::first(SEED)
+}
+
+/// The holes that the map digs. The main street already has its own.
+#[must_use]
+pub fn pits(map: &Map) -> Vec<Pit> {
+    map.pits(&[Area::around((0.0, 0.0), (6.0, HALF_LENGTH))])
+}
+
+/// The uneven ground of the map, with a hole under each pothole and each puddle.
 #[must_use]
 pub fn relief() -> Relief {
+    let map = map();
+    let pits = pits(&map).into_iter().map(
+        |Pit { at: (x, z), water }| {
+            if water.is_some() { dip(x, z) } else { hole(x, z) }
+        },
+    );
     let holes = POTHOLES.into_iter().map(|(x, z)| hole(x, z));
     let dips = puddles().map(|(x, z, _)| dip(x, z));
-    Relief::uneven(SEED, BUMPS.to_vec()).with_holes(holes.chain(dips).collect())
+    Relief::of(&map, BUMPS.to_vec()).with_holes(holes.chain(dips).chain(pits).collect())
 }
 
 fn spawn(mut commands: Commands, shape: Res<Shape>) {

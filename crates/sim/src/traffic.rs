@@ -143,6 +143,10 @@ pub enum HazardKind {
     Puddle,
     /// It walks, so the rider also slows down.
     Goat,
+    /// Someone who crosses. The rider slows down as for a goat.
+    Person,
+    /// A herd or a handcart: nobody pushes it aside, so the rider stops until it has passed.
+    Block,
 }
 
 /// One hazard, as the rider sees it.
@@ -233,6 +237,12 @@ pub const SEES_CLIENT: (f32, f32) = (-5.0, 24.0);
 const PLANNED_BRAKING: f32 = 6.0;
 /// Speed past a goat, as a share of the top speed.
 const PAST_A_GOAT: f32 = 0.3;
+/// Distance a rider keeps to a herd or a handcart, from middle to middle.
+const WAITS_AT: f32 = 4.0;
+/// Closer than this, the herd is already beside the rider, who goes on.
+const BESIDE_A_BLOCK: f32 = 1.5;
+/// Room a rider leaves beside a herd or a handcart, which moves across the road.
+const ROOM_FOR_A_BLOCK: f32 = 2.5;
 /// Speed at which a rider squeezes past a bike they give way to.
 const CREEPING: f32 = 2.5;
 /// Speed at which a rider backs away.
@@ -584,12 +594,23 @@ impl Rider {
         let mut speed = self.manner.pace().min(self.speed_for_a_client(sight, seconds));
         for hazard in sight.hazards {
             let in_the_way = (sight.across - hazard.across).abs() < hazard.half_width + 1.5;
-            if hazard.kind == HazardKind::Goat
+            if matches!(hazard.kind, HazardKind::Goat | HazardKind::Person)
                 && in_the_way
                 && (-0.5..LOOKS_AHEAD).contains(&hazard.ahead)
             {
                 let slow = PAST_A_GOAT * TOP_SPEED;
                 speed = speed.min(stopping_speed(hazard.ahead - 3.0).max(slow));
+            }
+            let blocked = (sight.across - hazard.across).abs()
+                < hazard.half_width + self.manner.half_width() + ROOM_FOR_A_BLOCK;
+            if hazard.kind == HazardKind::Block
+                && blocked
+                && (BESIDE_A_BLOCK..LOOKS_AHEAD).contains(&hazard.ahead)
+            {
+                let before_braking =
+                    if self.brakes() { 0.0 } else { sight.speed.max(0.0) * NOTICE };
+                let room = hazard.ahead - WAITS_AT - before_braking;
+                speed = speed.min(stopping_speed(room));
             }
         }
         for bike in sight.bikes {
@@ -1022,6 +1043,33 @@ mod tests {
             held && !rider.choose(&Sight { bikes: &loud, ..sight }, BEAT).signals.light
         });
         assert!(changed.count() > 20);
+    }
+
+    fn herd(across: f32, ahead: f32) -> Hazard {
+        Hazard { kind: HazardKind::Block, across, ahead, half_width: 1.0 }
+    }
+
+    #[test]
+    fn a_rider_stops_before_a_herd_until_it_has_passed() {
+        for (seed, manner) in (0..40u64).flat_map(|seed| Manner::ALL.map(|manner| (seed, manner))) {
+            let mut rider = Rider::new(manner, seed);
+            let over_the_road = [-3.0, 0.0, 3.0].map(|across| herd(across, 45.0));
+            let blocked = Scene { hazards: over_the_road.to_vec(), ..Scene::default() };
+            let waits = ride(&mut rider, &blocked, 20.0);
+            let last = waits[waits.len() - 1];
+            assert!((35.0..43.0).contains(&last.along), "{manner:?}, seed {seed}: {last:?}");
+            let after = ride(&mut rider, &Scene::default(), 5.0);
+            assert!(after[after.len() - 1].speed > 3.0, "{manner:?}, seed {seed} never went on");
+        }
+    }
+
+    #[test]
+    fn a_rider_slows_down_for_someone_who_crosses() {
+        let mut rider = Rider::new(Manner::Hurried, 1);
+        let walker = Hazard { kind: HazardKind::Person, ..goat(rider.home(), 80.0) };
+        let ride = ride(&mut rider, &Scene { hazards: vec![walker], ..Scene::default() }, 12.0);
+        let passing = ride.iter().find(|moment| moment.along >= 79.0).unwrap();
+        assert!(passing.speed < TOP_SPEED / 2.0, "{passing:?}");
     }
 
     #[test]

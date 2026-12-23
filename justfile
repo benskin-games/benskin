@@ -27,6 +27,14 @@ bench *options:
 bench-compare before after:
     node scripts/bench-compare.mjs "{{ before }}" "{{ after }}"
 
+# Ride as the nightly report does, on a computer without a graphics chip, and fail over a budget
+bench-gate:
+    just bench --tier low --size 320x180 --seconds 60 --out target/bench/nightly/ride.json
+    just bench --no-picture --seconds 20 --out target/bench/nightly/physics-1.json
+    just bench --no-picture --seconds 20 --out target/bench/nightly/physics-2.json
+    just bench --no-picture --seconds 20 --out target/bench/nightly/physics-3.json
+    node scripts/bench-gate.mjs target/bench/nightly/ride.json target/bench/nightly/physics-1.json target/bench/nightly/physics-2.json target/bench/nightly/physics-3.json
+
 # Everything CI checks
 check: guard rings docs lint test
 
@@ -61,8 +69,8 @@ web:
     trunk build --release
 
 # Report the browser build size and fail over its 25 MB compressed budget
-size:
-    node scripts/web-size.mjs
+size json="":
+    node scripts/web-size.mjs target/web {{ json }}
 
 # Build an arm64-v8a debug APK: just android [auto|vulkan|gl]
 android backend="auto":
@@ -76,13 +84,20 @@ android-test backend="auto":
 android-release:
     ./scripts/android.sh release auto
 
-# Build the desktop installer in target/releases, for this system
-package version:
+# Build the desktop installer for this system
+package version out="target/releases":
     cargo build --release -p benskin --features self-update
     mkdir -p target/package
     cp "target/release/benskin{{ exe }}" target/package/
     cp -r crates/game/assets target/package/
-    vpk pack --packId BenskinGames.Benskin --packVersion "{{ version }}" --packTitle Benskin --packAuthors "Benskin Games" --mainExe "benskin{{ exe }}" --packDir target/package --outputDir target/releases
+    vpk pack --packId BenskinGames.Benskin --packVersion "{{ version }}" --packTitle Benskin --packAuthors "Benskin Games" --mainExe "benskin{{ exe }}" --packDir target/package --outputDir "{{ out }}"
+
+# Install one version, publish the next one on this computer, and check that the second start runs it
+update-test:
+    rm -rf target/update-test
+    BENSKIN_DAILY=1 BENSKIN_RELEASES="http://127.0.0.1:47615/benskin-games/benskin" just package 0.1.1 target/update-test/0.1.1
+    BENSKIN_DAILY=1 BENSKIN_RELEASES="http://127.0.0.1:47615/benskin-games/benskin" just package 0.1.2 target/update-test/0.1.2
+    node scripts/update-test.mjs target/update-test 0.1.1 0.1.2
 
 # Install the Velopack packager; needs the .NET SDK
 setup-vpk:

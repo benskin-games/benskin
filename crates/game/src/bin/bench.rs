@@ -1,5 +1,7 @@
 //! `just bench`: rides the street, measures it and stops. The street is empty, unless `--riders`
-//! puts other moto-taxis on it.
+//! puts other moto-taxis on it, and `--crossings` people and animals who cross it. `--tier` picks a
+//! quality tier, as a player does. `--no-picture` opens no window, so that nothing competes with the
+//! physics and the rules.
 
 use benskin::{
     SimulationPlugin,
@@ -8,13 +10,24 @@ use benskin::{
     bike_view::BikeViewPlugin,
     breakage::BreakageViewPlugin,
     clouds::CloudsViewPlugin,
+    crossing::{CrossingPlugin, Crossings},
+    crossing_view::CrossingViewPlugin,
+    daylight,
+    parts_view::PartsViewPlugin,
+    police::PolicePlugin,
+    police_view::PoliceViewPlugin,
     props::PropsViewPlugin,
+    purse_view::PurseViewPlugin,
+    quality::{MemoryQualityStore, QualityPlugin, QualityStore},
     riders::{RidersPlugin, Traffic},
     riders_view::RidersViewPlugin,
+    runaway_view::RunawayViewPlugin,
     view::ViewPlugin,
+    weather::FirstHour,
 };
-use benskin_bench::{BenchOptions, BenchPlugin, Scene};
-use bevy::{asset::AssetMetaCheck, prelude::*};
+use benskin_bench::{BenchOptions, BenchPlugin, QualityTier, Scene};
+use benskin_sim::quality::Quality;
+use bevy::{asset::AssetMetaCheck, log::LogPlugin, prelude::*};
 
 fn main() -> AppExit {
     match bench() {
@@ -28,45 +41,110 @@ fn main() -> AppExit {
 
 fn bench() -> Result<AppExit, Box<dyn std::error::Error>> {
     let mut args: Vec<_> = std::env::args().skip(1).collect();
-    let riders = take_riders(&mut args)?;
+    let riders = take_count(&mut args, "--riders")?;
+    let parties = take_count(&mut args, "--crossings")?;
+    let tier = take_tier(&mut args)?;
+    let has_picture = !take_no_picture(&mut args);
+    if tier.is_some() && !has_picture {
+        return Err("--tier changes the picture, so it needs one".into());
+    }
     let options = BenchOptions::from_args(args)?;
     let mut app = App::new();
-    app.add_plugins(
-        DefaultPlugins
-            .set(options.window("Benskin bench"))
-            // As in the game: the models have no `.meta` file.
-            .set(AssetPlugin { meta_check: AssetMetaCheck::Never, ..default() }),
-    )
-    .add_plugins((
-        SimulationPlugin,
-        ViewPlugin,
-        BikeViewPlugin,
-        BikeMotionPlugin,
-        BreakageViewPlugin,
-        CloudsViewPlugin,
-        PropsViewPlugin,
-    ))
-    .add_plugins(RidePlugin::default())
-    .add_plugins(BenchPlugin::new(options)?);
+    if has_picture {
+        app.add_plugins(
+            DefaultPlugins
+                .set(options.window("Benskin bench"))
+                // As in the game: the models have no `.meta` file.
+                .set(AssetPlugin { meta_check: AssetMetaCheck::Never, ..default() }),
+        )
+        .add_plugins((
+            ViewPlugin,
+            BikeViewPlugin,
+            BikeMotionPlugin,
+            BreakageViewPlugin,
+            CloudsViewPlugin,
+            PropsViewPlugin,
+            PurseViewPlugin,
+            RunawayViewPlugin,
+            PartsViewPlugin,
+            PoliceViewPlugin,
+        ));
+    } else {
+        app.add_plugins((MinimalPlugins, LogPlugin::default(), TransformPlugin));
+    }
+    app.add_plugins((SimulationPlugin, RidePlugin::default(), BenchPlugin::new(options)?));
     if riders > 0 {
-        app.add_plugins((RidersPlugin, RidersViewPlugin)).insert_resource(Traffic {
+        app.add_plugins((RidersPlugin, PolicePlugin)).insert_resource(Traffic {
             from_the_front: riders.div_ceil(2),
             same_way: riders / 2,
             ..default()
         });
+        if has_picture {
+            app.add_plugins(RidersViewPlugin);
+        }
+    }
+    if parties > 0 {
+        app.add_plugins(CrossingPlugin).insert_resource(Crossings { parties, ..default() });
+        if has_picture {
+            app.add_plugins(CrossingViewPlugin);
+        }
+    }
+    if riders > 0 || parties > 0 {
         let mut scene = app.world_mut().resource_mut::<Scene>();
-        scene.notes = vec![format!("no chase, and {riders} other riders on the street")];
+        let police = if riders > 0 { ", and police checks on the street" } else { "" };
+        let others = format!("{riders} other riders, {parties} parties who cross{police}");
+        scene.notes = vec![format!("no chase, {others}")];
+    }
+    if let Some(tier) = tier {
+        // The choice stays in memory: a bench must not change the settings of the player.
+        let store = MemoryQualityStore::default();
+        store.save(tier)?;
+        app.add_plugins(QualityPlugin::new(store));
+        app.world_mut().resource_mut::<Scene>().quality_tier = Some(QualityTier {
+            name: tier.name().to_owned(),
+            lowest: Some(&tier) == Quality::ALL.first(),
+        });
+    }
+    if let Some(hour) = daylight::asked_hour() {
+        app.insert_resource(FirstHour(hour));
+        app.world_mut()
+            .resource_mut::<Scene>()
+            .notes
+            .push(format!("the ride starts at hour {hour}"));
     }
     Ok(app.run())
 }
 
-/// Takes `--riders N` out of the command line. The other options belong to `BenchOptions`.
-fn take_riders(args: &mut Vec<String>) -> Result<u8, &'static str> {
-    let Some(at) = args.iter().position(|arg| arg == "--riders") else { return Ok(0) };
-    let count = args.get(at + 1).and_then(|count| count.parse().ok());
-    let count = count.ok_or("--riders needs a number from 0 to 255")?;
+/// Takes `name N` out of the command line. The other options belong to `BenchOptions`.
+fn take_count(args: &mut Vec<String>, name: &str) -> Result<u8, String> {
+    let read = |count: &str| count.parse().ok();
+    let count = take(args, name, read, "it needs a number from 0 to 255");
+    Ok(count.map_err(|refusal| format!("{name}: {refusal}"))?.unwrap_or_default())
+}
+
+/// Takes `--tier NAME` out of the command line. Without it, no tier is applied.
+fn take_tier(args: &mut Vec<String>) -> Result<Option<Quality>, &'static str> {
+    take(args, "--tier", Quality::from_name, "--tier needs low, medium or high")
+}
+
+/// Takes `--no-picture` out of the command line, and says if it was there.
+fn take_no_picture(args: &mut Vec<String>) -> bool {
+    let before = args.len();
+    args.retain(|arg| arg != "--no-picture");
+    args.len() < before
+}
+
+/// Takes the option `name` and its value out of the command line.
+fn take<T>(
+    args: &mut Vec<String>,
+    name: &str,
+    read: impl Fn(&str) -> Option<T>,
+    refusal: &'static str,
+) -> Result<Option<T>, &'static str> {
+    let Some(at) = args.iter().position(|arg| arg == name) else { return Ok(None) };
+    let value = args.get(at + 1).and_then(|value| read(value)).ok_or(refusal)?;
     args.drain(at..=at + 1);
-    Ok(count)
+    Ok(Some(value))
 }
 
 #[cfg(test)]
@@ -79,19 +157,46 @@ mod tests {
 
     #[test]
     fn the_street_is_empty_by_default() {
-        assert_eq!(take_riders(&mut args("--seconds 5")), Ok(0));
+        assert_eq!(take_count(&mut args("--seconds 5"), "--riders"), Ok(0));
     }
 
     #[test]
     fn the_other_options_stay_after_the_riders_are_taken() {
         let mut line = args("--seconds 5 --riders 8 --size 320x180");
-        assert_eq!(take_riders(&mut line), Ok(8));
+        assert_eq!(take_count(&mut line, "--riders"), Ok(8));
         assert_eq!(line, args("--seconds 5 --size 320x180"));
     }
 
     #[test]
     fn riders_without_a_number_are_refused() {
-        assert!(take_riders(&mut args("--riders")).is_err());
-        assert!(take_riders(&mut args("--riders many")).is_err());
+        assert!(take_count(&mut args("--riders"), "--riders").is_err());
+        assert!(take_count(&mut args("--riders many"), "--riders").is_err());
+    }
+
+    #[test]
+    fn no_tier_is_applied_by_default() {
+        assert_eq!(take_tier(&mut args("--seconds 5")), Ok(None));
+    }
+
+    #[test]
+    fn the_other_options_stay_after_the_tier_is_taken() {
+        let mut line = args("--seconds 5 --tier low --size 320x180");
+        assert_eq!(take_tier(&mut line), Ok(Some(Quality::Low)));
+        assert_eq!(line, args("--seconds 5 --size 320x180"));
+    }
+
+    #[test]
+    fn an_unknown_tier_is_refused() {
+        assert!(take_tier(&mut args("--tier")).is_err());
+        assert!(take_tier(&mut args("--tier ultra")).is_err());
+    }
+
+    #[test]
+    fn a_picture_is_drawn_unless_the_command_line_refuses_it() {
+        let mut line = args("--seconds 5");
+        assert!(!take_no_picture(&mut line));
+        let mut line = args("--no-picture --seconds 5");
+        assert!(take_no_picture(&mut line));
+        assert_eq!(line, args("--seconds 5"));
     }
 }

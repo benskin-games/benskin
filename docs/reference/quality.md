@@ -2,16 +2,17 @@
 
 Benskin runs at one of three quality tiers:
 
-| Tier | Anti-aliasing | Shadows | Shadow map | Cascades |
-|---|---|---|---|---|
-| `low` | off | off | 1024 | 1 |
-| `medium` | 2 samples | under a strong sun | 2048 | 2 |
-| `high` | 4 samples | under a strong sun | 4096 | 4 |
+| Tier | Anti-aliasing | Shadows | Shadow map | Cascades | Street lamps lit at once |
+|---|---|---|---|---|---|
+| `low` | off | off | 1024 | 1 | 2 |
+| `medium` | 2 samples | under a strong sun, and in the evening | 2048 | 2 | 4 |
+| `high` | 4 samples | under a strong sun, and in the evening | 4096 | 4 | 6 |
 
 Some graphics chips do not offer 2 samples: `medium` then turns
 anti-aliasing off.
 
-Shadows reach 25 metres on every tier. The browser draws one cascade at most.
+Shadows reach 25 metres on every tier. The evening casts them from 16:00 until the sun sets at 18:30.
+The moon and the lamps cast none. The browser draws one cascade at most.
 
 `low` is the tier that must hold 60 frames per second on the reference phone. No phone has
 measured it yet.

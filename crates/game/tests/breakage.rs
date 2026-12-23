@@ -89,6 +89,22 @@ fn a_slower_bike_knocks_the_bench_over_whole() {
     assert_eq!((tipped(&mut app), count::<With<Piece>>(&mut app)), (1, 0));
 }
 
+/// The ground exists only around the bike.
+#[test]
+fn a_bench_on_its_side_stays_there_when_the_ground_goes_away() {
+    let mut app = simulation();
+    ride_into_a_bench(&mut app, 6.0, 400);
+    let world = app.world_mut();
+    let bench = world.query_filtered::<&Transform, With<Bench>>().single(world).unwrap();
+    let height = bench.translation.y;
+    let mut bikes = world.query_filtered::<&mut Transform, With<Bike>>();
+    bikes.single_mut(world).unwrap().translation.z = 250.0;
+    (0..200).for_each(|_| app.update());
+    let world = app.world_mut();
+    let bench = world.query_filtered::<&Transform, With<Bench>>().single(world).unwrap();
+    assert!((bench.translation.y - height).abs() < 0.01, "it fell to {}", bench.translation);
+}
+
 #[test]
 fn a_slow_bike_stops_at_the_bench() {
     let mut app = simulation();

@@ -21,7 +21,7 @@ const PIECES: [(Vec3, Vec3); 2] = [
 
 /// More pieces than this never lie on the street: the oldest go first.
 const MOST_PIECES: usize = 10;
-/// How long a piece moves before it stays where it is, in seconds.
+/// How long a bench or a piece moves before it stays where it is, in seconds.
 const MOVING: f32 = 4.0;
 
 /// Share of the bike's speed that a bench takes when it falls over, and each piece when it breaks.
@@ -41,9 +41,9 @@ const PIECE_LAYER: LayerMask = LayerMask(1 << 2);
 #[derive(Component, Debug, Clone, Copy, PartialEq, Eq)]
 pub struct Piece(usize);
 
-/// When the bench of a piece broke, in seconds since the game started.
+/// When a bench fell over, or the bench of a piece broke, in seconds since the game started.
 #[derive(Component, Debug, Clone, Copy)]
-struct BrokenAt(f32);
+struct HitAt(f32);
 
 /// What the bikes did to a bench so far.
 #[derive(Component, Debug, Clone, Copy, Default, PartialEq, Eq)]
@@ -117,6 +117,7 @@ fn hit_a_bench(
         }
     } else {
         commands.entity(bench).insert((
+            HitAt(time.elapsed_secs()),
             RigidBody::Dynamic,
             LinearVelocity(push),
             AngularVelocity(Vec3::Y.cross(push).normalize_or_zero() * TIPPING),
@@ -141,7 +142,7 @@ fn piece(number: usize, bench: &Transform, push: Vec3, now: f32) -> impl Bundle 
     (
         Name::new("Piece of a bench"),
         Piece(number),
-        BrokenAt(now),
+        HitAt(now),
         RigidBody::Dynamic,
         Collider::cuboid(size.x, size.y, size.z),
         CollisionLayers::new(PIECE_LAYER, GROUND_LAYER),
@@ -152,20 +153,24 @@ fn piece(number: usize, bench: &Transform, push: Vec3, now: f32) -> impl Bundle 
     )
 }
 
-/// A piece that has rolled long enough costs the physics nothing more.
-fn rest(
-    mut commands: Commands,
-    time: Res<Time>,
-    pieces: Query<(Entity, &BrokenAt), With<RigidBody>>,
-) {
-    for (piece, broken) in &pieces {
-        if time.elapsed_secs() - broken.0 > MOVING {
-            commands.entity(piece).remove::<(RigidBody, Collider)>();
+type Hit = (Entity, &'static HitAt, Has<Bench>);
+
+/// A piece that has rolled long enough costs the physics nothing more. A bench stays solid, but
+/// must not fall into the void when the bike is far and the ground under it goes away.
+fn rest(mut commands: Commands, time: Res<Time>, moving: Query<Hit, With<RigidBody>>) {
+    for (entity, hit, is_bench) in &moving {
+        if time.elapsed_secs() - hit.0 <= MOVING {
+            continue;
+        }
+        if is_bench {
+            commands.entity(entity).insert(RigidBody::Static).remove::<HitAt>();
+        } else {
+            commands.entity(entity).remove::<(RigidBody, Collider)>();
         }
     }
 }
 
-fn clear_the_oldest(mut commands: Commands, pieces: Query<(Entity, &BrokenAt)>) {
+fn clear_the_oldest(mut commands: Commands, pieces: Query<(Entity, &HitAt), With<Piece>>) {
     let mut pieces: Vec<_> = pieces.iter().collect();
     let too_many = pieces.len().saturating_sub(MOST_PIECES);
     if too_many > 0 {
