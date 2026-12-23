@@ -17,7 +17,7 @@ use crate::{
     showers::Shower,
     view::{self, CREAM, DRY_ROUGHNESS, Earth, Pools},
     weather::{Day, Wetness},
-    wet::{Sheet, Wet},
+    wet::{FadesNear, InTheAir, Sheet, Wet},
 };
 
 // The approved colours, from `style/palette.toml` in the `benskin-assets` repository.
@@ -310,12 +310,12 @@ fn spawn_the_sun(mut commands: Commands) {
 fn spawn_showers(
     mut commands: Commands,
     mut meshes: ResMut<Assets<Mesh>>,
-    mut materials: ResMut<Assets<StandardMaterial>>,
+    mut materials: ResMut<Assets<InTheAir>>,
 ) {
     let rain = Falling { shower: &RAIN, color: SKY_DAY, strength: |air| 0.45 * air.rain };
     let dust = Falling { shower: &DUST, color: LATERITE_DUST, strength: |air| 0.7 * air.wind };
     for (name, falling) in [("Rain", rain), ("Dust", dust)] {
-        let material = StandardMaterial {
+        let base = StandardMaterial {
             base_color: falling.color.with_alpha(0.0),
             alpha_mode: AlphaMode::Blend,
             unlit: true,
@@ -325,7 +325,7 @@ fn spawn_showers(
         let mut shower = commands.spawn((
             Name::new(name),
             Mesh3d(meshes.add(falling.shower.mesh())),
-            MeshMaterial3d(materials.add(material)),
+            MeshMaterial3d(materials.add(InTheAir { base, extension: FadesNear {} })),
             NotShadowCaster,
             Visibility::Hidden,
             falling,
@@ -485,13 +485,8 @@ fn move_showers(
     air: Res<Air>,
     light: Res<StreetLight>,
     camera: Single<&Transform, (With<Camera3d>, Without<Falling>)>,
-    mut materials: ResMut<Assets<StandardMaterial>>,
-    mut showers: Query<(
-        &Falling,
-        &MeshMaterial3d<StandardMaterial>,
-        &mut Transform,
-        &mut Visibility,
-    )>,
+    mut materials: ResMut<Assets<InTheAir>>,
+    mut showers: Query<(&Falling, &MeshMaterial3d<InTheAir>, &mut Transform, &mut Visibility)>,
 ) {
     for (falling, material, mut place, mut visibility) in &mut showers {
         let strength = (falling.strength)(&air);
@@ -506,7 +501,7 @@ fn move_showers(
         if let Some(mut material) = materials.get_mut(&material.0) {
             // Nothing lights these thin lines, so they take the light of the street from here.
             let color = falling.color.to_linear().to_vec3() * light.level();
-            material.base_color = LinearRgba::from_vec3(color).with_alpha(strength).into();
+            material.base.base_color = LinearRgba::from_vec3(color).with_alpha(strength).into();
         }
     }
 }

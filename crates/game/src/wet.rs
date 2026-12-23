@@ -1,7 +1,10 @@
-//! Water on the ground: what makes a wet street shine and a puddle mirror the sky.
+//! Water on the ground and in the air: what makes a wet street shine, a puddle mirror the sky, and
+//! the drops next to the camera fade out.
+
+use std::path::PathBuf;
 
 use bevy::{
-    asset::{embedded_asset, embedded_path},
+    asset::{AssetPath, embedded_asset, embedded_path},
     pbr::{ExtendedMaterial, MaterialExtension},
     prelude::*,
     render::render_resource::{AsBindGroup, ShaderType},
@@ -44,9 +47,25 @@ impl Sheet {
 
 impl MaterialExtension for Water {
     fn fragment_shader() -> ShaderRef {
-        let path = embedded_path!("wet.wesl");
-        ShaderRef::Path(bevy::asset::AssetPath::from_path_buf(path).with_source("embedded"))
+        embedded(embedded_path!("wet.wesl"))
     }
+}
+
+/// Rain or dust in the air.
+pub(crate) type InTheAir = ExtendedMaterial<StandardMaterial, FadesNear>;
+
+/// Hides what is next to the camera. `shower.wesl` does it.
+#[derive(Asset, AsBindGroup, TypePath, Debug, Clone, Default)]
+pub(crate) struct FadesNear {}
+
+impl MaterialExtension for FadesNear {
+    fn fragment_shader() -> ShaderRef {
+        embedded(embedded_path!("shower.wesl"))
+    }
+}
+
+fn embedded(path: PathBuf) -> ShaderRef {
+    ShaderRef::Path(AssetPath::from_path_buf(path).with_source("embedded"))
 }
 
 /// Ground of this material that no water covers yet.
@@ -64,7 +83,7 @@ pub(crate) fn puddle() -> Wet {
     Wet { base, extension: Water { sheet: Sheet::PUDDLE } }
 }
 
-/// Draws wet ground.
+/// Draws wet ground, and rain and dust in the air.
 pub(crate) struct WetPlugin;
 
 impl Plugin for WetPlugin {
@@ -72,9 +91,11 @@ impl Plugin for WetPlugin {
         // A test has nothing to draw with.
         if app.world().contains_resource::<AssetServer>() {
             embedded_asset!(app, "wet.wesl");
-            app.add_plugins(MaterialPlugin::<Wet>::default());
+            embedded_asset!(app, "shower.wesl");
+            app.add_plugins(MaterialPlugin::<Wet>::default())
+                .add_plugins(MaterialPlugin::<InTheAir>::default());
         } else {
-            app.init_resource::<Assets<Wet>>();
+            app.init_resource::<Assets<Wet>>().init_resource::<Assets<InTheAir>>();
         }
     }
 }
