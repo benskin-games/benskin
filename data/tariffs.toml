@@ -30,3 +30,5 @@ saved_by_rain = 10
 # A client looks at the bike, then refuses it.
 refusal = 15
 shop_visit = 60
+# A client who fled is gone after this long.
+chase = 20

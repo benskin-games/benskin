@@ -97,6 +97,8 @@ pub struct Durations {
     pub refusal: u32,
     /// One purchase at the counter.
     pub shop_visit: u32,
+    /// The longest chase after a client who fled.
+    pub chase: u32,
 }
 
 impl Tariffs {

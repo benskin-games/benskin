@@ -1,6 +1,6 @@
 //! Bandits who climb on as clients, and clients who jump off without paying.
 
-use crate::{Outcome, tariffs::Tariffs};
+use crate::{Outcome, comfort::Comfort, tariffs::Tariffs};
 
 /// Answer to a client whose directions feel wrong.
 #[derive(Debug, Clone, Copy, PartialEq, Eq)]
@@ -45,6 +45,14 @@ pub struct RunawayOutcome {
     pub delay: u32,
 }
 
+/// What a client who was calm pays less, after the longest chase.
+fn lost_by_a_calm_client(tariffs: &Tariffs) -> i64 {
+    let mut client = Comfort::default();
+    let before = client.mood().payment(&tariffs.income);
+    client.chase(tariffs.time.chase as f32);
+    before - client.mood().payment(&tariffs.income)
+}
+
 /// Resolves a runaway client. `caught` only matters when chasing.
 #[must_use]
 pub fn resolve_runaway(
@@ -57,8 +65,8 @@ pub fn resolve_runaway(
         RunawayResponse::LetGo => RunawayOutcome { recovered: 0, tip_lost: 0, delay: 0 },
         RunawayResponse::Chase => RunawayOutcome {
             recovered: if caught { tariffs.income.fare } else { 0 },
-            tip_lost: if other_client_on_board { tariffs.income.tip } else { 0 },
-            delay: 20,
+            tip_lost: if other_client_on_board { lost_by_a_calm_client(tariffs) } else { 0 },
+            delay: tariffs.time.chase,
         },
     }
 }

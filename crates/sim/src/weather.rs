@@ -319,7 +319,14 @@ mod tests {
 
     #[test]
     fn only_rain_brings_the_next_client_sooner() {
-        let time = Durations { day: DAY, ride: 80, saved_by_rain: 10, refusal: 15, shop_visit: 60 };
+        let time = Durations {
+            day: DAY,
+            ride: 80,
+            saved_by_rain: 10,
+            refusal: 15,
+            shop_visit: 60,
+            chase: 20,
+        };
         assert_eq!(Weather::Rain.ride_time(&time), 70);
         assert_eq!(Weather::StrongSun.ride_time(&time), 80);
         assert_eq!(Weather::Dry.ride_time(&time), 80);
