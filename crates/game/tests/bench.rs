@@ -1,8 +1,14 @@
 //! Checks the ride of the bench without a window.
 
-use std::time::{Duration, Instant};
+use std::{
+    collections::BTreeSet,
+    time::{Duration, Instant},
+};
 
-use benskin::{SimulationPlugin, bench::RidePlugin, bike::Bike, props::PropsViewPlugin, street};
+use benskin::{
+    SimulationPlugin, bench::RidePlugin, bike::Bike, bike_view::BikeViewPlugin,
+    props::PropsViewPlugin, street,
+};
 use benskin_bench::{BenchOptions, BenchPlugin, Finished, Report, StillLoading};
 use bevy::{
     log::LogPlugin,
@@ -97,6 +103,7 @@ fn the_ride_starts_only_when_the_models_are_loaded() {
             .disable::<WinitPlugin>()
             .disable::<LogPlugin>(),
         SimulationPlugin,
+        BikeViewPlugin,
         PropsViewPlugin,
         RidePlugin::default(),
         BenchPlugin::new(BenchOptions::default()).unwrap(),
@@ -109,8 +116,10 @@ fn the_ride_starts_only_when_the_models_are_loaded() {
     loop {
         app.update();
         let world = app.world_mut();
-        let model = world.query::<&WorldAssetRoot>().single(world).unwrap().id();
-        let loaded = world.resource::<AssetServer>().is_loaded_with_dependencies(model);
+        let models: Vec<_> = world.query::<&WorldAssetRoot>().iter(world).cloned().collect();
+        assert_eq!(models.len(), 2, "the bike and the wooden bench");
+        let assets = world.resource::<AssetServer>();
+        let loaded = models.iter().all(|model| assets.is_loaded_with_dependencies(model.id()));
         assert_eq!(world.contains_resource::<StillLoading>(), !loaded);
         if loaded {
             break;
@@ -119,4 +128,19 @@ fn the_ride_starts_only_when_the_models_are_loaded() {
         assert!(start.elapsed() < Duration::from_secs(20), "the models never load");
     }
     assert!(waited, "the test saw no model that was still loading");
+}
+
+/// Each new part of the picture must also be in the bench, or its cost is not measured.
+#[test]
+fn the_bench_shows_everything_that_the_game_shows() {
+    let shown = |source: &str| -> BTreeSet<String> {
+        source
+            .split(|letter: char| !letter.is_alphanumeric())
+            .filter(|word| word.ends_with("ViewPlugin"))
+            .map(String::from)
+            .collect()
+    };
+    let game = shown(include_str!("../src/main.rs"));
+    assert!(!game.is_empty());
+    assert_eq!(shown(include_str!("../src/bin/bench.rs")), game);
 }
