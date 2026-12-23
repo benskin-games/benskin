@@ -4,6 +4,7 @@ use std::f32::consts::PI;
 
 use benskin_sim::tariffs::Tariffs;
 use bevy::{
+    asset::AssetEventSystems,
     light::{
         CascadeShadowConfig, CascadeShadowConfigBuilder, DirectionalLightShadowMap,
         GlobalAmbientLight,
@@ -186,7 +187,30 @@ pub fn matte(color: Color) -> StandardMaterial {
     StandardMaterial { base_color: color, perceptual_roughness: 1.0, reflectance: 0.0, ..default() }
 }
 
-/// The sun, the sky, the shadows and the clock.
+/// A loaded model brings its own material, with the shine that Bevy gives by default.
+///
+/// This makes each new material as matte as [`matte`] does, and keeps its colour and textures.
+fn take_off_the_shine(
+    mut events: MessageReader<AssetEvent<StandardMaterial>>,
+    mut materials: ResMut<Assets<StandardMaterial>>,
+) {
+    for event in events.read() {
+        // Only new ones: a change made here would come back as `Modified`.
+        let AssetEvent::Added { id } = *event else { continue };
+        let shines = |material: &StandardMaterial| {
+            material.reflectance != 0.0 || material.perceptual_roughness != 1.0
+        };
+        // Asking to write marks the material as changed, even when nothing changes.
+        if materials.get(id).is_some_and(shines)
+            && let Some(mut material) = materials.get_mut(id)
+        {
+            material.reflectance = 0.0;
+            material.perceptual_roughness = 1.0;
+        }
+    }
+}
+
+/// The sun, the sky, the shadows, the clock and the matte materials.
 pub struct LightPlugin;
 
 impl Plugin for LightPlugin {
@@ -203,6 +227,13 @@ impl Plugin for LightPlugin {
                     (tick, apply_light.run_if(resource_changed::<TimeOfDay>)).chain(),
                     apply_settings.run_if(resource_changed::<LightSettings>),
                 ),
+            )
+            // An app without assets has no material to load, and no such message.
+            .add_systems(
+                PostUpdate,
+                take_off_the_shine
+                    .after(AssetEventSystems)
+                    .run_if(resource_exists::<Messages<AssetEvent<StandardMaterial>>>),
             );
     }
 }

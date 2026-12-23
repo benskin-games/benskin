@@ -1,6 +1,9 @@
 //! Checks the light of the day without a window.
 
-use std::{f32::consts::PI, time::Duration};
+use std::{
+    f32::consts::PI,
+    time::{Duration, Instant},
+};
 
 use benskin::{
     SimulationPlugin,
@@ -9,6 +12,7 @@ use benskin::{
         Light, LightPlugin, LightSettings, TimeOfDay, exaggerate, exaggerate_mesh, light_at, matte,
         start_time,
     },
+    props::PropsViewPlugin,
     street::{self, Bump},
     view::ViewPlugin,
 };
@@ -16,9 +20,12 @@ use benskin_sim::tariffs::Tariffs;
 use bevy::{
     input::InputPlugin,
     light::{CascadeShadowConfig, DirectionalLightShadowMap, GlobalAmbientLight},
+    log::LogPlugin,
     mesh::VertexAttributeValues,
     prelude::*,
+    render::{RenderPlugin, settings::WgpuSettings},
     time::TimeUpdateStrategy,
+    winit::WinitPlugin,
 };
 
 /// Below the longest step that the clock of the game accepts.
@@ -366,8 +373,9 @@ fn a_distance_of_nothing_does_not_stop_the_game() {
 /// The street with everything that the player sees.
 fn street() -> App {
     let mut app = App::new();
-    app.init_resource::<Assets<Mesh>>().init_resource::<Assets<StandardMaterial>>();
-    app.add_plugins((MinimalPlugins, TransformPlugin, InputPlugin))
+    app.add_plugins((MinimalPlugins, AssetPlugin::default(), TransformPlugin, InputPlugin))
+        .init_asset::<Mesh>()
+        .init_asset::<StandardMaterial>()
         .add_plugins((SimulationPlugin, ViewPlugin));
     app.finish();
     app.cleanup();
@@ -386,12 +394,63 @@ fn one_sun_lights_the_street() {
 
 #[test]
 fn nothing_on_the_street_shines() {
-    let app = street();
+    let mut app = street();
+    // A loaded model brings its own material later, with the shine of Bevy.
+    let loaded = StandardMaterial {
+        base_color: Color::srgb(0.6, 0.4, 0.2),
+        base_color_texture: Some(Handle::default()),
+        ..default()
+    };
+    let mut materials = app.world_mut().resource_mut::<Assets<StandardMaterial>>();
+    let later = materials.add(loaded.clone());
+    run(&mut app, 2);
     let materials = app.world().resource::<Assets<StandardMaterial>>();
-    let shine: Vec<f32> = materials.iter().map(|(_, material)| material.reflectance).collect();
-    // The ground, the client and the three kinds of thing on the road, at least.
-    assert!(shine.len() >= 5, "{} materials", shine.len());
-    assert!(shine.iter().all(|&reflectance| reflectance == 0.0), "{shine:?}");
+    let shine: Vec<(f32, f32)> = materials
+        .iter()
+        .map(|(_, material)| (material.reflectance, material.perceptual_roughness))
+        .collect();
+    // The ground, the client, the three kinds of thing on the road and the model, at least.
+    assert!(shine.len() >= 6, "{} materials", shine.len());
+    assert!(shine.iter().all(|&shine| shine == (0.0, 1.0)), "{shine:?}");
+    let shown = materials.get(&later).unwrap();
+    assert_eq!(
+        (shown.base_color, &shown.base_color_texture),
+        (loaded.base_color, &loaded.base_color_texture)
+    );
+}
+
+/// Loads the real bench, with the plugins of Bevy but no window and no graphics card.
+#[test]
+fn the_bench_model_does_not_shine() {
+    let mut app = App::new();
+    app.add_plugins((
+        DefaultPlugins
+            .set(RenderPlugin {
+                render_creation: WgpuSettings { backends: None, ..default() }.into(),
+                ..default()
+            })
+            .disable::<WinitPlugin>()
+            .disable::<LogPlugin>(),
+        SimulationPlugin,
+        PropsViewPlugin,
+        LightPlugin,
+    ));
+    app.finish();
+    app.cleanup();
+    // The textured material of the model, once it is loaded.
+    let model = |app: &App| {
+        let materials = app.world().resource::<Assets<StandardMaterial>>();
+        let mut textured =
+            materials.iter().filter(|(_, material)| material.base_color_texture.is_some());
+        textured.next().map(|(_, material)| material.reflectance)
+    };
+    let start = Instant::now();
+    while model(&app).is_none() && start.elapsed() < Duration::from_secs(20) {
+        app.update();
+        std::thread::sleep(Duration::from_millis(5));
+    }
+    app.update();
+    assert_eq!(model(&app), Some(0.0));
 }
 
 #[test]

@@ -116,7 +116,7 @@ fn replace_missing_models(
             let shape = Cuboid::from_size(BENCH_SIZE).mesh().build();
             commands.entity(bench).insert((
                 Mesh3d(meshes.add(shape.translated_by(Vec3::Y * BENCH_SIZE.y / 2.0))),
-                MeshMaterial3d(materials.add(Color::srgb(0.5, 0.5, 0.5))),
+                MeshMaterial3d(materials.add(crate::light::matte(Color::srgb(0.5, 0.5, 0.5)))),
             ));
         }
     }
