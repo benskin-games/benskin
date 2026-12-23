@@ -6,6 +6,7 @@ pub mod day;
 pub mod hazard;
 pub mod passenger;
 pub mod relief;
+pub mod riding;
 pub mod shop;
 pub mod tariffs;
 pub mod wallet;

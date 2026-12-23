@@ -1,15 +1,13 @@
 //! Arcade handling: grip is forced, so the bike goes where it points.
 
 use avian3d::prelude::*;
-use benskin_sim::hazard;
+use benskin_sim::{
+    hazard,
+    riding::{next_speed, turn_rate},
+};
 use bevy::prelude::*;
 
 use crate::{ground::Shape, hazard::Puddle};
-
-const TOP_SPEED: f32 = 14.0;
-const ACCELERATION: f32 = 10.0;
-const COASTING: f32 = 4.0;
-const TURN_RATE: f32 = 1.9;
 
 /// Distance between the wheels, in metres.
 pub const WHEELBASE: f32 = 1.3;
@@ -70,14 +68,6 @@ pub(crate) fn heading(bike: &Transform) -> Vec3 {
     Vec3::Y.cross(*bike.right())
 }
 
-/// Next forward speed, moving towards what the throttle asks for.
-fn next_speed(current: f32, throttle: f32, seconds: f32) -> f32 {
-    let target = throttle.clamp(-0.3, 1.0) * TOP_SPEED;
-    let rate = if throttle == 0.0 { COASTING } else { ACCELERATION };
-    let step = rate * seconds;
-    current + (target - current).clamp(-step, step)
-}
-
 pub(crate) fn drive(
     controls: Res<Controls>,
     time: Res<Time>,
@@ -94,7 +84,7 @@ pub(crate) fn drive(
         let sideways = if wet { hazard::slide(velocity.dot(right), seconds) } else { 0.0 };
         velocity.0 = forward * speed + right * sideways;
         velocity.y = fall;
-        spin.0 = Vec3::Y * controls.steer * TURN_RATE * (speed / TOP_SPEED * 3.0).clamp(-1.0, 1.0);
+        spin.0 = Vec3::Y * turn_rate(speed, controls.steer);
     }
 }
 
@@ -115,6 +105,8 @@ fn pitch(shape: Res<Shape>, time: Res<Time>, mut bikes: Query<&mut Transform, Wi
 
 #[cfg(test)]
 mod tests {
+    use benskin_sim::riding::TOP_SPEED;
+
     use super::*;
 
     #[test]
