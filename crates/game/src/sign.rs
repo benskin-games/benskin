@@ -1,11 +1,17 @@
-//! The small sign above the head of a client who is not calm.
+//! The face above a client who is not calm: a round worried one, then an angry one with spikes. The
+//! outline says it without the colour.
+
+use std::f32::consts::TAU;
 
 use benskin_sim::comfort::Mood;
-use bevy::prelude::*;
+use bevy::{
+    asset::RenderAssetUsages, mesh::PrimitiveTopology, prelude::*, transform::TransformSystems,
+};
 
 use crate::{
-    client::{self, Client},
-    view::{CHARCOAL, RIPE_PLANTAIN, painted},
+    bike::Bike,
+    client::{self, Client, RideLost},
+    view::{BIKE_RED, CHARCOAL, CREAM, RIPE_PLANTAIN},
 };
 
 /// Height of the sign, in metres.
@@ -13,37 +19,77 @@ const HEIGHT: f32 = 0.7;
 /// Room between the head and the sign, in metres. The driver in front is taller than the client,
 /// and would hide a lower sign.
 const GAP: f32 = 0.45;
-/// Width of the dark edge, in metres. The sign then reads on dust as well as on asphalt.
-const EDGE: f32 = 0.05;
+/// From the middle of a client to the middle of the sign, in metres.
+const ABOVE: f32 = client::SIZE.y / 2.0 + GAP + HEIGHT / 2.0;
+/// How long the angry face stays after its client got off, in seconds.
+const ANGRY_SECONDS: f32 = 2.0;
+
+/// The side of the box in which the faces are drawn. `icons/mood-*.svg` in the `benskin-assets`
+/// repository has the same box and the same shapes: `x` goes right and `y` goes down.
+const BOX: f32 = 64.0;
+const MIDDLE: Vec2 = Vec2::splat(BOX / 2.0);
+/// Room between two layers of a face, in metres, so that they never flicker.
+const LAYER: f32 = 0.005;
 
 /// The sign of one client. It is a child of that client.
 #[derive(Component)]
 pub struct MoodSign;
+
+/// The face of a client who asked to get off, for a short time above the empty seat.
+#[derive(Component)]
+pub struct AngryFace {
+    seconds_left: f32,
+}
+
+/// Turns towards the camera.
+#[derive(Component)]
+struct FacesCamera;
+
+/// The two faces, shared by all clients.
+#[derive(Resource)]
+struct Faces {
+    worried: Handle<Mesh>,
+    angry: Handle<Mesh>,
+    material: Handle<StandardMaterial>,
+}
 
 /// Gives each client a sign, and shows it while the client is not calm.
 pub struct SignPlugin;
 
 impl Plugin for SignPlugin {
     fn build(&self, app: &mut App) {
-        app.add_systems(Update, (give_signs, show_moods).chain());
+        app.add_message::<RideLost>()
+            .add_systems(Startup, draw_faces)
+            .add_systems(
+                Update,
+                ((give_signs, show_moods).chain(), (take_angry_faces, show_angry_faces).chain()),
+            )
+            .add_systems(PostUpdate, face_the_camera.before(TransformSystems::Propagate));
     }
 }
 
-fn give_signs(
+fn draw_faces(
     mut commands: Commands,
     mut meshes: ResMut<Assets<Mesh>>,
     mut materials: ResMut<Assets<StandardMaterial>>,
-    clients: Query<Entity, Added<Client>>,
 ) {
+    commands.insert_resource(Faces {
+        worried: meshes.add(worried_face()),
+        angry: meshes.add(angry_face()),
+        // Unlit, so it reads the same in the shade.
+        material: materials.add(StandardMaterial { unlit: true, ..default() }),
+    });
+}
+
+fn give_signs(mut commands: Commands, faces: Res<Faces>, clients: Query<Entity, Added<Client>>) {
     for client in &clients {
-        let above = client::SIZE.y / 2.0 + GAP + HEIGHT / 2.0;
         commands.entity(client).insert_if_new(Visibility::default()).with_child((
             Name::new("Mood sign"),
             MoodSign,
-            Mesh3d(meshes.add(exclamation_mark())),
-            // Unlit, so it reads the same in the shade.
-            MeshMaterial3d(materials.add(StandardMaterial { unlit: true, ..default() })),
-            Transform::from_xyz(0.0, above, 0.0),
+            FacesCamera,
+            Mesh3d(faces.worried.clone()),
+            MeshMaterial3d(faces.material.clone()),
+            Transform::from_xyz(0.0, ABOVE, 0.0),
             Visibility::Hidden,
         ));
     }
@@ -66,43 +112,246 @@ fn show_moods(
     }
 }
 
-/// Round, so it looks the same from every side. The shape says it without the colour.
-fn exclamation_mark() -> Mesh {
-    let mut mesh = painted(stroke_and_dot(0.0), RIPE_PLANTAIN);
-    let mut edge = painted(stroke_and_dot(EDGE), CHARCOAL);
-    // Inside out, so the camera sees only the part behind the sign. Both parts have triangles
-    // and the same attributes, so neither step can fail.
-    let _ = edge.invert_winding();
-    let _ = mesh.merge(&edge);
-    mesh
+/// A client who wants to get off is gone at once, so the angry face stays above the seat.
+fn show_angry_faces(
+    mut commands: Commands,
+    mut lost: MessageReader<RideLost>,
+    faces: Res<Faces>,
+    bike: Query<Entity, With<Bike>>,
+) {
+    if lost.read().count() == 0 {
+        return;
+    }
+    let Ok(bike) = bike.single() else { return };
+    commands.entity(bike).insert_if_new(Visibility::default()).with_child((
+        Name::new("Angry face"),
+        AngryFace { seconds_left: ANGRY_SECONDS },
+        FacesCamera,
+        Mesh3d(faces.angry.clone()),
+        MeshMaterial3d(faces.material.clone()),
+        Transform::from_translation(client::seat() + Vec3::Y * ABOVE),
+    ));
 }
 
-/// The two parts of the sign, each `wider` on every side.
-fn stroke_and_dot(wider: f32) -> Mesh {
-    let dot = HEIGHT * 0.13;
-    let stroke = HEIGHT * 0.65;
-    let frustum = ConicalFrustum {
-        radius_top: HEIGHT * 0.2 + wider,
-        radius_bottom: HEIGHT * 0.09 + wider,
-        height: stroke + 2.0 * wider,
-    };
-    // Coarse: the sign is a few pixels wide, and the default shapes take 1,700 triangles.
-    let mut mesh =
-        Mesh::from(frustum.mesh().resolution(16)).translated_by(Vec3::Y * (HEIGHT - stroke) / 2.0);
-    let point = Sphere::new(dot + wider).mesh().uv(12, 8);
-    // Both parts have the same attributes, so merging them cannot fail.
-    let _ = mesh.merge(&point.translated_by(Vec3::Y * (dot - HEIGHT / 2.0)));
-    mesh
+fn take_angry_faces(
+    mut commands: Commands,
+    time: Res<Time>,
+    mut faces: Query<(Entity, &mut AngryFace)>,
+) {
+    for (entity, mut face) in &mut faces {
+        face.seconds_left -= time.delta_secs();
+        if face.seconds_left <= 0.0 {
+            commands.entity(entity).despawn();
+        }
+    }
+}
+
+/// The faces are flat. The bike leans and turns under them.
+fn face_the_camera(
+    camera: Query<&Transform, (With<Camera3d>, Without<FacesCamera>)>,
+    parents: Query<&GlobalTransform>,
+    mut signs: Query<(&mut Transform, &ChildOf), With<FacesCamera>>,
+) {
+    let Ok(camera) = camera.single() else { return };
+    for (mut sign, parent) in &mut signs {
+        let Ok(parent) = parents.get(parent.parent()) else { continue };
+        sign.rotation = parent.rotation().inverse() * camera.rotation;
+    }
+}
+
+fn worried_face() -> Mesh {
+    let mut face = Drawing::default();
+    face.outlined(&ring(MIDDLE, 12, |_| 29.0), 2.5, RIPE_PLANTAIN);
+    for x in [22.0, 42.0] {
+        face.fill(&ring(Vec2::new(x, 30.0), 8, |_| 4.0), CHARCOAL);
+    }
+    let mouth = [(20.0, 47.0), (26.0, 42.0), (32.0, 46.0), (38.0, 42.0), (44.0, 47.0)];
+    for line in [&[(14.0, 23.0), (25.0, 17.0)][..], &[(39.0, 17.0), (50.0, 23.0)], &mouth] {
+        face.line(&line.iter().copied().map(Vec2::from).collect::<Vec<_>>(), 4.0, CHARCOAL);
+    }
+    face.mesh()
+}
+
+fn angry_face() -> Mesh {
+    let mut face = Drawing::default();
+    let spikes = |corner| if corner % 2 == 0 { 30.5 } else { 23.5 };
+    face.outlined(&ring(MIDDLE, 20, spikes), 2.25, BIKE_RED);
+    // Smaller than on the worried face, to stay inside the spikes.
+    let inside = |point: Vec2| point * 0.86 + Vec2::new(4.5, 5.5);
+    for x in [22.0, 42.0] {
+        face.fill(&ring(inside(Vec2::new(x, 31.0)), 8, |_| 3.8), CREAM);
+    }
+    for (from, to) in [((13.0, 20.0), (27.0, 27.0)), ((37.0, 27.0), (51.0, 20.0))] {
+        face.line(&[from, to].map(|point| inside(Vec2::from(point))), 3.9, CREAM);
+    }
+    let mouth = [(25.0, 41.0), (39.0, 41.0), (43.0, 50.0), (21.0, 50.0)];
+    face.fill(&mouth.map(|point| inside(Vec2::from(point))), CREAM);
+    face.mesh()
+}
+
+/// Corners around `middle`, clockwise from the top.
+fn ring(middle: Vec2, corners: u8, radius: impl Fn(u8) -> f32) -> Vec<Vec2> {
+    (0..corners)
+        .map(|corner| {
+            let turn = TAU * f32::from(corner) / f32::from(corners);
+            middle + radius(corner) * Vec2::new(turn.sin(), -turn.cos())
+        })
+        .collect()
+}
+
+/// Flat shapes on top of each other. Every shape lists its corners clockwise.
+#[derive(Default)]
+struct Drawing {
+    positions: Vec<[f32; 3]>,
+    colors: Vec<[f32; 4]>,
+    layer: f32,
+}
+
+impl Drawing {
+    /// Fills a shape that has no corner hidden from its middle, one layer above the last one.
+    fn fill(&mut self, corners: &[Vec2], color: Color) {
+        let middle = corners.iter().sum::<Vec2>() / corners.len() as f32;
+        let color = color.to_linear().to_f32_array();
+        let place = |point: Vec2| {
+            let from_middle = (point - MIDDLE) * HEIGHT / BOX;
+            [from_middle.x, -from_middle.y, self.layer]
+        };
+        for (&corner, &next) in corners.iter().zip(corners.iter().cycle().skip(1)) {
+            // The camera sees a triangle whose corners go the other way round.
+            self.positions.extend([middle, next, corner].map(place));
+            self.colors.extend([color; 3]);
+        }
+        self.layer += LAYER;
+    }
+
+    /// Fills a shape, with a dark edge this wide on both sides of its outline.
+    fn outlined(&mut self, corners: &[Vec2], edge: f32, color: Color) {
+        self.fill(&grown(corners, edge), CHARCOAL);
+        self.fill(&grown(corners, -edge), color);
+    }
+
+    fn line(&mut self, points: &[Vec2], width: f32, color: Color) {
+        for (&from, &to) in points.iter().zip(points.iter().skip(1)) {
+            let side = outwards(from, to) * width / 2.0;
+            self.fill(&[from + side, to + side, to - side, from - side], color);
+        }
+    }
+
+    fn mesh(self) -> Mesh {
+        Mesh::new(PrimitiveTopology::TriangleList, RenderAssetUsages::default())
+            .with_inserted_attribute(Mesh::ATTRIBUTE_POSITION, self.positions)
+            .with_inserted_attribute(Mesh::ATTRIBUTE_COLOR, self.colors)
+    }
+}
+
+/// The direction out of a clockwise shape, from its side between two corners.
+fn outwards(from: Vec2, to: Vec2) -> Vec2 {
+    let along = (to - from).normalize_or_zero();
+    Vec2::new(along.y, -along.x)
+}
+
+/// A clockwise shape with each side moved out by this much.
+fn grown(corners: &[Vec2], by: f32) -> Vec<Vec2> {
+    let count = corners.len();
+    (0..count)
+        .map(|index| {
+            let corner = corners[index];
+            let before = outwards(corners[(index + count - 1) % count], corner);
+            let after = outwards(corner, corners[(index + 1) % count]);
+            corner + (before + after) * by / (1.0 + before.dot(after))
+        })
+        .collect()
 }
 
 #[cfg(test)]
 mod tests {
+    use std::time::Duration;
+
+    use bevy::{mesh::VertexAttributeValues, time::TimeUpdateStrategy};
+
     use super::*;
+
+    fn corners(mesh: &Mesh) -> Vec<Vec3> {
+        let Some(VertexAttributeValues::Float32x3(positions)) =
+            mesh.attribute(Mesh::ATTRIBUTE_POSITION)
+        else {
+            return Vec::new();
+        };
+        positions.iter().copied().map(Vec3::from).collect()
+    }
+
+    /// How far the edge of a face goes in and out, in metres: the outline without the colour.
+    fn depth_of_outline(mesh: &Mesh) -> f32 {
+        let edge = corners(mesh).into_iter().filter(|corner| corner.z == 0.0);
+        let far: Vec<_> = edge.map(Vec3::length).filter(|length| *length > HEIGHT / 4.0).collect();
+        far.iter().copied().fold(0.0, f32::max) - far.iter().copied().fold(HEIGHT, f32::min)
+    }
 
     /// The budget is 60,000 triangles for the whole street, and two clients can have a sign.
     #[test]
-    fn a_sign_takes_few_triangles() {
-        let count = exclamation_mark().triangles().map(Iterator::count);
-        assert!(count.as_ref().is_ok_and(|count| (1..=600).contains(count)), "{count:?}");
+    fn a_face_takes_few_triangles() {
+        for face in [worried_face(), angry_face()] {
+            assert!((1..=100).contains(&(corners(&face).len() / 3)));
+        }
+    }
+
+    /// The camera does not draw the back of a triangle.
+    #[test]
+    fn every_triangle_looks_at_the_camera() {
+        for face in [worried_face(), angry_face()] {
+            for corner in corners(&face).chunks(3) {
+                assert!((corner[1] - corner[0]).cross(corner[2] - corner[0]).z > 0.0, "{corner:?}");
+            }
+        }
+    }
+
+    #[test]
+    fn the_two_faces_differ_without_their_colour() {
+        assert!(depth_of_outline(&worried_face()) < 0.01);
+        assert!(depth_of_outline(&angry_face()) > 0.05);
+    }
+
+    #[test]
+    fn a_face_is_as_high_as_the_sign() {
+        for face in [worried_face(), angry_face()] {
+            let top = corners(&face).iter().map(|corner| corner.y).fold(0.0, f32::max);
+            assert!((HEIGHT * 0.45..=HEIGHT * 0.56).contains(&top), "{top}");
+        }
+    }
+
+    fn app() -> App {
+        let mut app = App::new();
+        app.init_resource::<Assets<Mesh>>()
+            .init_resource::<Assets<StandardMaterial>>()
+            .add_plugins((MinimalPlugins, TransformPlugin, SignPlugin));
+        app
+    }
+
+    #[test]
+    fn a_sign_turns_towards_the_camera_on_a_bike_that_turns() {
+        let mut app = app();
+        let camera = Transform::from_xyz(3.0, 4.0, 5.0).looking_at(Vec3::ZERO, Vec3::Y);
+        app.world_mut().spawn((Camera3d::default(), camera));
+        app.world_mut()
+            .spawn((Client::default(), Transform::from_rotation(Quat::from_rotation_y(1.0))));
+        (0..3).for_each(|_| app.update());
+        let world = app.world_mut();
+        let sign = world.query_filtered::<&GlobalTransform, With<MoodSign>>().single(world);
+        assert!(sign.is_ok_and(|sign| sign.rotation().angle_between(camera.rotation) < 0.01));
+    }
+
+    #[test]
+    fn the_angry_face_stays_two_seconds_above_the_empty_seat() {
+        let mut app = app();
+        app.insert_resource(TimeUpdateStrategy::ManualDuration(Duration::from_millis(100)));
+        app.world_mut().spawn((Bike, Transform::default()));
+        app.world_mut().write_message(RideLost);
+        let mut shown = 0;
+        for _ in 0..40 {
+            app.update();
+            let world = app.world_mut();
+            shown += world.query::<&AngryFace>().iter(world).count();
+        }
+        assert!((19..=21).contains(&shown), "{shown}");
     }
 }
