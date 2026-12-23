@@ -6,7 +6,7 @@ use bevy::prelude::*;
 
 use crate::{
     bike::{self, Bike},
-    runaway::Flees,
+    rides::Travels,
 };
 
 /// Size of a grey-box client, in metres.
@@ -55,14 +55,13 @@ impl Plugin for ClientPlugin {
 }
 
 fn seat_first_client(mut commands: Commands, bike: Single<Entity, With<Bike>>) {
+    commands.entity(*bike).with_child((seated(), Travels::default()));
+}
+
+/// A client on the seat behind the driver.
+pub(crate) fn seated() -> impl Bundle {
     let seat = SEAT + Vec3::Y * (SIZE.y - bike::SIZE.y) / 2.0;
-    commands.entity(*bike).with_child((
-        Name::new("Client"),
-        Client::default(),
-        // Until other clients get on, this one shows what a runaway is.
-        Flees::default(),
-        Transform::from_translation(seat),
-    ));
+    (Name::new("Client"), Client::default(), Transform::from_translation(seat))
 }
 
 fn feel_the_road(

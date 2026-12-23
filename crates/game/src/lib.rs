@@ -13,8 +13,11 @@ pub mod ground;
 pub mod hazard;
 pub mod hud;
 pub mod props;
+pub mod purse;
+pub mod purse_view;
 pub mod riders;
 pub mod riders_view;
+pub mod rides;
 pub mod runaway;
 pub mod runaway_view;
 pub mod showers;
@@ -39,6 +42,8 @@ impl Plugin for SimulationPlugin {
             ground::GroundPlugin,
             hazard::HazardPlugin,
             props::PropsPlugin,
+            purse::PursePlugin,
+            rides::RidesPlugin,
             runaway::RunawayPlugin,
             street::StreetPlugin,
             weather::WeatherPlugin,

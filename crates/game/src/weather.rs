@@ -32,7 +32,9 @@ impl Day {
         Self { sky, elapsed: 0.0 }
     }
 
-    fn second(&self) -> u32 {
+    /// How long the day has lasted, in seconds.
+    #[must_use]
+    pub fn second(&self) -> u32 {
         self.elapsed as u32
     }
 
@@ -106,9 +108,13 @@ impl Plugin for WeatherPlugin {
 }
 
 fn start_the_day(mut commands: Commands) -> Result {
-    let day = Tariffs::shipped()?.time.day;
-    commands.insert_resource(Day::under(Sky::of_day(SEED, day)));
+    commands.insert_resource(morning(SEED, &Tariffs::shipped()?));
     Ok(())
+}
+
+/// The morning of the day with this seed.
+pub(crate) fn morning(seed: u64, tariffs: &Tariffs) -> Day {
+    Day::under(Sky::of_day(seed, tariffs.time.day))
 }
 
 fn pass_time(time: Res<Time>, mut day: ResMut<Day>) {

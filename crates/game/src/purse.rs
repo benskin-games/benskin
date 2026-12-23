@@ -1,0 +1,192 @@
+//! The money of the player: cash that a thief could take, and mobile money that is safe. Their
+//! rule is in `benskin_sim::wallet`.
+
+use avian3d::prelude::*;
+use benskin_sim::{tariffs::Tariffs, wallet::Wallet};
+use bevy::prelude::*;
+
+use crate::{
+    bike::{self, Bike},
+    client::{Client, RideLost},
+    ground::Shape,
+    runaway::{self, ChaseOver, Prices},
+    weather::{self, Day},
+};
+
+/// Size of the kiosk, in metres.
+pub const KIOSK_SIZE: Vec3 = Vec3::new(2.4, 2.4, 1.8);
+/// Where the kiosk is on the ground, in metres. It is far from the road on purpose: a deposit
+/// costs a detour.
+pub const KIOSK: Vec2 = Vec2::new(16.0, -155.0);
+/// The driver reaches the counter from this far around the middle of the kiosk, in metres.
+const COUNTER: f32 = 6.0;
+/// A bike slower than this has stopped, in metres per second.
+const STOPPED: f32 = 0.5;
+/// How long the driver stops at the counter before the deposit, in seconds.
+const AT_THE_COUNTER: f32 = 2.0;
+
+/// The money of the player, and how it changed.
+#[derive(Resource, Debug, Clone, Copy, Default, PartialEq)]
+pub struct Purse {
+    wallet: Wallet,
+    /// What the last change added or took, in FCFA.
+    change: i64,
+    /// How many times it changed.
+    changes: u32,
+}
+
+impl Purse {
+    /// The money now.
+    #[must_use]
+    pub fn wallet(&self) -> Wallet {
+        self.wallet
+    }
+
+    /// What the last change added, or took when it is negative, in FCFA.
+    #[must_use]
+    pub fn last_change(&self) -> i64 {
+        self.change
+    }
+
+    /// How many times the money changed since the game started.
+    #[must_use]
+    pub fn changes(&self) -> u32 {
+        self.changes
+    }
+
+    /// Changes the money. A change that leaves everything as it was does not count.
+    pub fn update(&mut self, change: impl FnOnce(&mut Wallet)) {
+        let before = self.wallet;
+        change(&mut self.wallet);
+        if self.wallet != before {
+            self.change = self.wallet.total() - before.total();
+            self.changes += 1;
+        }
+    }
+}
+
+/// The mobile money counter beside the street. Its operator is fictional.
+#[derive(Component)]
+pub struct Kiosk;
+
+/// The day is over, and the owner of the bike took their fee.
+#[derive(Message, Debug, Clone, Copy, PartialEq, Eq)]
+pub struct Evening {
+    /// In FCFA.
+    pub fee: i64,
+}
+
+/// Counts the money, and lets the player deposit it.
+pub struct PursePlugin;
+
+impl Plugin for PursePlugin {
+    fn build(&self, app: &mut App) {
+        app.init_resource::<Purse>()
+            .add_message::<Evening>()
+            .add_systems(Startup, build_the_kiosk)
+            .add_systems(
+                FixedUpdate,
+                (pay_for_a_lost_ride, take_the_fare_back, deposit, end_the_day)
+                    .chain()
+                    .after(runaway::run),
+            );
+    }
+}
+
+fn build_the_kiosk(mut commands: Commands, shape: Res<Shape>) {
+    let Vec2 { x, y: z } = KIOSK;
+    commands.spawn((
+        Name::new("Kiosk"),
+        Kiosk,
+        RigidBody::Static,
+        Collider::cuboid(KIOSK_SIZE.x, KIOSK_SIZE.y, KIOSK_SIZE.z),
+        Transform::from_xyz(x, shape.0.height(x, z) + KIOSK_SIZE.y / 2.0 - 0.1, z),
+        Visibility::default(),
+    ));
+}
+
+/// The fuel is burnt, and nobody pays.
+fn pay_for_a_lost_ride(
+    mut lost: MessageReader<RideLost>,
+    prices: Res<Prices>,
+    mut purse: ResMut<Purse>,
+) {
+    for _ in lost.read() {
+        purse.update(|wallet| wallet.pay(prices.0.costs.fuel_per_ride));
+    }
+}
+
+fn take_the_fare_back(
+    mut over: MessageReader<ChaseOver>,
+    prices: Res<Prices>,
+    mut purse: ResMut<Purse>,
+) {
+    for ChaseOver { outcome, .. } in over.read() {
+        purse.update(|wallet| {
+            wallet.cash += outcome.recovered - outcome.tip_lost;
+            wallet.pay(prices.0.costs.fuel_per_ride);
+        });
+    }
+}
+
+/// A client on board waits, as in the shop. One stop makes one deposit.
+fn deposit(
+    time: Res<Time>,
+    prices: Res<Prices>,
+    bike: Single<(&Transform, &LinearVelocity), With<Bike>>,
+    mut purse: ResMut<Purse>,
+    mut clients: Query<&mut Client>,
+    mut waited: Local<f32>,
+) {
+    let (place, velocity) = *bike;
+    let there = place.translation.xz().distance(KIOSK) < COUNTER + bike::SIZE.z / 2.0;
+    if !there || velocity.length() > STOPPED {
+        *waited = 0.0;
+        return;
+    }
+    let before = *waited;
+    *waited += time.delta_secs();
+    if before < AT_THE_COUNTER && *waited >= AT_THE_COUNTER {
+        let mut visit = None;
+        purse.update(|wallet| visit = wallet.deposit(&prices.0));
+        if let Some(visit) = visit {
+            clients.iter_mut().for_each(|mut client| client.comfort_mut().wait(visit.delay));
+            info!("the cash is on the phone now, for a fee of {} FCFA", visit.paid);
+        }
+    }
+}
+
+/// The next morning comes at once, with its own weather.
+fn end_the_day(
+    prices: Res<Prices>,
+    mut day: ResMut<Day>,
+    mut purse: ResMut<Purse>,
+    mut evening: MessageWriter<Evening>,
+    mut days: Local<u64>,
+) {
+    let tariffs: &Tariffs = &prices.0;
+    if day.second() < tariffs.time.day {
+        return;
+    }
+    let mut fee = 0;
+    purse.update(|wallet| fee = wallet.end_the_day(tariffs));
+    evening.write(Evening { fee });
+    info!("the day is over, and the owner takes {fee} FCFA");
+    *days += 1;
+    *day = weather::morning(weather::SEED + *days, tariffs);
+}
+
+#[cfg(test)]
+mod tests {
+    use super::*;
+
+    #[test]
+    fn a_change_that_changes_nothing_does_not_count() {
+        let mut purse = Purse::default();
+        purse.update(|_| {});
+        assert_eq!(purse, Purse::default());
+        purse.update(|wallet| wallet.cash += 300);
+        purse.update(|wallet| wallet.pay(50));
+        assert_eq!((purse.last_change(), purse.changes()), (-50, 2));
+    }
+}

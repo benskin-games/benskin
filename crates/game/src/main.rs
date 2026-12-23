@@ -3,8 +3,8 @@
 
 use benskin::{
     SimulationPlugin, bike_view::BikeViewPlugin, hud::HudPlugin, props::PropsViewPlugin,
-    riders::RidersPlugin, riders_view::RidersViewPlugin, runaway_view::RunawayViewPlugin,
-    view::ViewPlugin,
+    purse_view::PurseViewPlugin, riders::RidersPlugin, riders_view::RidersViewPlugin,
+    runaway_view::RunawayViewPlugin, view::ViewPlugin,
 };
 use bevy::{asset::AssetMetaCheck, prelude::*};
 
@@ -28,6 +28,6 @@ fn main() -> AppExit {
                 .set(AssetPlugin { meta_check: AssetMetaCheck::Never, ..default() }),
         )
         .add_plugins((SimulationPlugin, ViewPlugin, BikeViewPlugin, PropsViewPlugin, HudPlugin))
-        .add_plugins((RidersPlugin, RidersViewPlugin, RunawayViewPlugin))
+        .add_plugins((RidersPlugin, RidersViewPlugin, RunawayViewPlugin, PurseViewPlugin))
         .run()
 }

@@ -35,7 +35,7 @@ impl Plugin for RunawayViewPlugin {
 }
 
 #[derive(Resource)]
-struct Looks {
+pub(crate) struct Looks {
     runner: Handle<Mesh>,
     cloth: Handle<StandardMaterial>,
     coin: Handle<Mesh>,
@@ -66,6 +66,17 @@ fn coin() -> Mesh {
     // Both parts have the same attributes, so merging them cannot fail.
     let _ = mesh.merge(&disc(COIN + 0.06, 0.1, CHARCOAL));
     mesh
+}
+
+/// The fare of a client on the bike, beside their head. Nobody sees it at first.
+pub(crate) fn coin_beside(looks: &Looks) -> impl Bundle {
+    (
+        Fare,
+        Mesh3d(looks.coin.clone()),
+        MeshMaterial3d(looks.shining.clone()),
+        Transform::from_xyz(0.55, ABOVE - 0.1, 0.0),
+        Visibility::Hidden,
+    )
 }
 
 fn dress(

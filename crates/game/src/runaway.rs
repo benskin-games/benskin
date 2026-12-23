@@ -114,7 +114,7 @@ fn read_prices(mut commands: Commands) -> Result {
 
 type Ridden = (&'static Transform, &'static LinearVelocity);
 
-fn jump_off(
+pub(crate) fn jump_off(
     mut commands: Commands,
     time: Res<Time>,
     bike: Single<Ridden, With<Bike>>,
@@ -142,7 +142,7 @@ fn jump_off(
     }
 }
 
-fn run(
+pub(crate) fn run(
     mut commands: Commands,
     time: Res<Time>,
     (shape, prices): (Res<Shape>, Res<Prices>),
