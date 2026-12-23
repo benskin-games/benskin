@@ -913,6 +913,21 @@ fn the_street_lamps_still_light_with_a_second_camera() {
     assert!(lit(&mut app) > 0, "the lamps stay dark with two cameras");
 }
 
+/// Spawned among the street in `Startup`, a light changes the order in which the street spawns,
+/// and with it the path of the ride of the bench.
+#[test]
+fn the_lights_spawn_after_the_street() {
+    let mut app = street(22.0);
+    let world = app.world_mut();
+    let street: Vec<Entity> =
+        world.query_filtered::<Entity, With<avian3d::prelude::Collider>>().iter(world).collect();
+    let mut lights =
+        world.query_filtered::<Entity, Or<(With<DirectionalLight>, With<SpotLight>)>>();
+    let first = lights.iter(world).map(|light| light.index_u32()).min().unwrap();
+    let last = street.iter().map(|thing| thing.index_u32()).max().unwrap();
+    assert!(first > last, "a light spawns at {first}, before the street ends at {last}");
+}
+
 /// Bevy clusters every light that the camera sees, whatever its strength, and each one costs time
 /// on the graphics chip. So a lamp that gives no light is hidden.
 #[test]
