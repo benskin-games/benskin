@@ -12,7 +12,7 @@
 | `android/` | Hand-written Gradle project for the Android APK | Android SDK, NDK, Gradle |
 | `data/tariffs.toml` | Every price and duration | Nothing |
 | `web`, `Trunk.toml` | The page that hosts the browser version, its loading bar and messages, and how it is built | Trunk |
-| `scripts` | The checks of the browser build's size and of the models' source file, the message when the browser game stops, the comparison of two bench reports, the version, date and commit on its page, and the Android build | Node, cargo-ndk, Gradle |
+| `scripts` | The checks of the browser build's size and of the models' source file, the message when the browser game stops, the comparison of two bench reports, the budget check and the history of the nightly bench, the version, date and commit on its page, the test of a desktop update, and the Android build | Node, cargo-ndk, Gradle |
 | `docs/decisions` | Architecture decisions | Nothing |
 
 ## Features of `crates/game`
@@ -31,6 +31,7 @@
 |---|---|
 | `BENSKIN_DAILY` | The build follows pre-releases |
 | `BENSKIN_TIME` | The time the game starts at, such as `13:00`, on every platform without `--time`. A browser has no other way: `BENSKIN_TIME=13:00 just web` |
+| `BENSKIN_RELEASES` | Where the game looks for updates, instead of GitHub. Only `just update-test` sets it |
 | `BENSKIN_COMMIT` | The commit that a bench report names. `just bench` sets it |
 | `VERSION` | The version on the browser page: `local` by default, required when `CI` is set |
 
