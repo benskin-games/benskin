@@ -75,11 +75,11 @@ impl Air {
     fn of(weather: Weather) -> Self {
         match weather {
             Weather::Dry => Self::dry(),
-            Weather::StrongSun => Self { sunlight: 1.4 * SUNLIGHT, ..Self::dry() },
+            Weather::StrongSun => Self { sunlight: 1.25 * SUNLIGHT, ..Self::dry() },
             Weather::Rain => Self {
                 sky: SHEET_METAL.to_linear() * 0.6,
-                sunlight: 0.3 * SUNLIGHT,
-                sky_light: 0.8 * SKY_LIGHT,
+                sunlight: 0.4 * SUNLIGHT,
+                sky_light: 1.6 * SKY_LIGHT,
                 haze: 0.009,
                 rain: 1.0,
                 wind: 0.0,
@@ -197,7 +197,7 @@ fn light_the_street(
 ) {
     sky.0 = air.sky.into();
     sky_light.brightness = air.sky_light;
-    let hard = air.sunlight > 1.25 * SUNLIGHT;
+    let hard = air.sunlight > 1.18 * SUNLIGHT;
     for (sun, mut light, was_hard) in &mut suns {
         light.illuminance = air.sunlight;
         if hard != was_hard {
@@ -303,7 +303,7 @@ mod tests {
     #[test]
     fn the_sun_grows_stronger_before_a_strong_sun() {
         let air = later(Air::dry(), Weather::Dry, Some(Weather::StrongSun), 20.0);
-        assert!(air.sunlight > 1.15 * SUNLIGHT, "{air:?}");
+        assert!(air.sunlight > 1.1 * SUNLIGHT, "{air:?}");
     }
 
     #[test]

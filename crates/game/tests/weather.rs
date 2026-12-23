@@ -137,9 +137,11 @@ fn mood_after_a_pothole(weather: Weather, throttle: f32) -> Option<Mood> {
     let mut app = flat(weather, 0.0);
     app.world_mut().spawn(pothole(0.0, -30.0));
     app.insert_resource(Controls { throttle, steer: 0.0 });
-    while bike(&mut app).0.translation.z > -40.0 {
+    for _ in 0..340 {
         app.update();
     }
+    let reached = bike(&mut app).0.translation.z;
+    assert!((-55.0..-35.0).contains(&reached), "the bike is at {reached}");
     mood(&mut app)
 }
 
@@ -200,11 +202,13 @@ fn the_day_starts_dry_and_brings_every_weather() {
 fn rain_starts_only_after_its_whole_warning() {
     let mut app = new_app(None, Shape(Relief::flat()), 0.0);
     app.world_mut().resource_mut::<Day>().skip_to_the_next_warning();
-    let mut warned = 0;
-    while app.world().resource::<Day>().weather() != Weather::Rain {
-        assert_eq!(app.world().resource::<Day>().coming(), Some(Weather::Rain));
+    let warned = (0..50 * 64).find(|_| {
+        let day = app.world().resource::<Day>();
+        let raining = day.weather() == Weather::Rain;
+        assert!(raining || day.coming() == Some(Weather::Rain));
         app.update();
-        warned += 1;
-    }
-    assert!(warned > 44 * 64, "warned for only {} seconds", warned / 64);
+        raining
+    });
+    let warned = warned.map(|steps| steps / 64);
+    assert!(warned.is_some_and(|seconds| seconds >= 44), "warned for {warned:?} seconds");
 }
