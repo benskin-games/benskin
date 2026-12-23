@@ -2,6 +2,8 @@
 
 use fastrand::Rng;
 
+use crate::tariffs::Durations;
+
 /// The shortest spell of weather, in seconds.
 const MIN_SPELL: u32 = 300;
 /// The longest spell of weather, in seconds.
@@ -46,6 +48,15 @@ impl Weather {
             Self::Rain => 0.4,
         };
         roll < chance
+    }
+
+    /// Length of a ride, in seconds. In the rain the next client comes sooner.
+    #[must_use]
+    pub fn ride_time(self, time: &Durations) -> u32 {
+        match self {
+            Self::Rain => time.ride.saturating_sub(time.saved_by_rain),
+            Self::Dry | Self::StrongSun => time.ride,
+        }
     }
 }
 
@@ -246,5 +257,13 @@ mod tests {
         assert!(!Weather::StrongSun.refuses(false, 0.151));
         assert!(Weather::Rain.refuses(false, 0.399));
         assert!(!Weather::Rain.refuses(false, 0.401));
+    }
+
+    #[test]
+    fn only_rain_brings_the_next_client_sooner() {
+        let time = Durations { day: DAY, ride: 80, saved_by_rain: 10, refusal: 15, shop_visit: 60 };
+        assert_eq!(Weather::Rain.ride_time(&time), 70);
+        assert_eq!(Weather::StrongSun.ride_time(&time), 80);
+        assert_eq!(Weather::Dry.ride_time(&time), 80);
     }
 }

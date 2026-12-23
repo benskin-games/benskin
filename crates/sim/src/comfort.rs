@@ -1,13 +1,14 @@
 //! A client who is shaken or kept waiting too much asks to get off, and the ride is lost.
 //!
-//! Hard jolts and waiting add up, so a bad road taken slowly is bearable, and a calm client
-//! waits a long time before complaining.
+//! Only hard jolts count, so a bad road taken slowly is bearable. It takes a bad road and a
+//! careless driver together to lose a client on the way. Waiting adds to the jolts: a client
+//! complains during one visit to the shop, and does not stay for a second one.
 
 use crate::tariffs::Income;
 
 /// Sudden speed change in any direction that a client does not mind, in metres per second.
 const BEARABLE: f32 = 1.2;
-/// Jolting that an ordinary client accepts before getting off.
+/// Jolting and waiting that an ordinary client accepts before getting off.
 const ORDINARY_PATIENCE: f32 = 10.0;
 /// Patience lost per second of waiting.
 const WAITING: f32 = 0.1;
@@ -63,7 +64,7 @@ impl Comfort {
         self.discomfort += excess * excess;
     }
 
-    /// Keeps the client waiting. `seconds` is the time spent waiting, in seconds.
+    /// Keeps the client waiting on the bike.
     pub fn wait(&mut self, seconds: u32) {
         self.discomfort += seconds as f32 * WAITING;
     }
@@ -84,8 +85,16 @@ impl Comfort {
 #[cfg(test)]
 mod tests {
     use super::*;
+    use crate::tariffs::Tariffs;
 
     const INCOME: Income = Income { fare: 300, tip: 100 };
+
+    fn after_shop_visits(visits: u32) -> Mood {
+        let visit = Tariffs::shipped().unwrap().time.shop_visit;
+        let mut client = Comfort::default();
+        (0..visits).for_each(|_| client.wait(visit));
+        client.mood()
+    }
 
     fn after(jolts: &[f32]) -> Mood {
         let mut client = Comfort::default();
@@ -133,17 +142,12 @@ mod tests {
 
     #[test]
     fn one_shop_visit_makes_a_calm_client_worried_without_losing_them() {
-        let mut client = Comfort::default();
-        client.wait(60);
-        assert_eq!(client.mood(), Mood::Worried);
+        assert_eq!(after_shop_visits(1), Mood::Worried);
     }
 
     #[test]
     fn two_shop_visits_lose_the_client() {
-        let mut client = Comfort::default();
-        client.wait(60);
-        client.wait(60);
-        assert_eq!(client.mood(), Mood::WantsOff);
+        assert_eq!(after_shop_visits(2), Mood::WantsOff);
     }
 
     #[test]

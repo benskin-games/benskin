@@ -7,8 +7,10 @@ use crate::{
     checkpoint::{self, Officer, Response},
     comfort::{Comfort, Mood},
     passenger::{self, BanditResponse, RunawayResponse},
+    shop::{self, Item, Kit},
     tariffs::Tariffs,
     wallet::Wallet,
+    weather::{Sky, Weather},
 };
 
 const CHECKPOINT_CHANCE: f32 = 0.20;
@@ -20,9 +22,14 @@ const ESCAPE_CHANCE: f32 = 0.5;
 const PAPERS_VALID_CHANCE: f32 = 0.85;
 const CLUE_READING_CHANCE: f32 = 0.8;
 const ROUGH_ROAD_CHANCE: f32 = 0.25;
+const ROUGH_ROAD_CHANCE_IN_THE_RAIN: f32 = 0.35;
 const CARELESS_CHANCE: f32 = 0.3;
 const BUMPS_ON_A_ROUGH_ROAD: u32 = 6;
 const RIDES_BETWEEN_DEPOSITS: u32 = 4;
+/// Keeps the sky apart from what happens on the road, which has the same seed.
+const SKY_SEED: u64 = 0x5EED_0F5C_1E5A_11AD;
+/// Keeps refusals apart too, so a dry day is the same with or without an umbrella.
+const REFUSAL_SEED: u64 = 0x0DD5_EED0_FC11_E575;
 
 /// How a simulated rider decides.
 #[derive(Debug, Clone, Copy, PartialEq, Eq)]
@@ -57,6 +64,24 @@ impl Rider {
     }
 }
 
+/// A simulated rider, with the bike and the plans they start the day with.
+#[derive(Debug, Clone, Copy, PartialEq, Eq)]
+pub struct Driver {
+    /// How they decide.
+    pub rider: Rider,
+    /// What is already on the bike.
+    pub kit: Kit,
+    /// What they buy as soon as they have the money.
+    pub buys: Option<Item>,
+}
+
+impl From<Rider> for Driver {
+    /// A bare bike, and no purchase.
+    fn from(rider: Rider) -> Self {
+        Self { rider, kit: Kit::default(), buys: None }
+    }
+}
+
 /// How a day ended.
 #[derive(Debug, Clone, Copy, PartialEq, Eq)]
 pub struct DayReport {
@@ -64,6 +89,8 @@ pub struct DayReport {
     pub rides: u32,
     /// Money left after fuel, repairs and the owner's fee, in FCFA.
     pub net: i64,
+    /// What is on the bike in the evening.
+    pub kit: Kit,
 }
 
 fn random_officer(rng: &mut Rng) -> Officer {
@@ -75,10 +102,14 @@ fn random_officer(rng: &mut Rng) -> Officer {
 }
 
 /// Mood on arrival. Drivers here differ by how they decide, not by how they ride.
-fn mood_on_arrival(rng: &mut Rng) -> Mood {
-    let rough = rng.f32() < ROUGH_ROAD_CHANCE;
+fn mood_on_arrival(rng: &mut Rng, weather: Weather, sheltered: bool) -> Mood {
+    let chance = match weather {
+        Weather::Rain => ROUGH_ROAD_CHANCE_IN_THE_RAIN,
+        Weather::Dry | Weather::StrongSun => ROUGH_ROAD_CHANCE,
+    };
+    let rough = rng.f32() < chance;
     let careless = rng.f32() < CARELESS_CHANCE;
-    let mut client = Comfort::default();
+    let mut client = Comfort::with_patience(weather.patience(sheltered));
     for _ in 0..BUMPS_ON_A_ROUGH_ROAD {
         let hardest = if rough && careless { 4.0 } else { 1.5 };
         client.jolt(rng.f32() * hardest);
@@ -94,16 +125,34 @@ fn apply(outcome: Outcome, wallet: &mut Wallet, elapsed: &mut u32) {
     *elapsed += outcome.delay;
 }
 
-/// Plays one day. The same seed always gives the same day.
+/// Plays one day, under the weather of its seed. The same seed always gives the same day.
 #[must_use]
-pub fn play(rider: Rider, tariffs: &Tariffs, seed: u64) -> DayReport {
+pub fn play(driver: impl Into<Driver>, tariffs: &Tariffs, seed: u64) -> DayReport {
+    play_under(&Sky::of_day(seed ^ SKY_SEED, tariffs.time.day), driver, tariffs, seed)
+}
+
+/// Plays one day under a chosen sky.
+#[must_use]
+pub fn play_under(sky: &Sky, driver: impl Into<Driver>, tariffs: &Tariffs, seed: u64) -> DayReport {
+    let Driver { rider, mut kit, buys } = driver.into();
     let mut rng = Rng::with_seed(seed);
+    let mut refusals = Rng::with_seed(seed ^ REFUSAL_SEED);
     let mut wallet = Wallet::default();
     let mut elapsed = 0;
     let mut rides = 0;
 
-    while elapsed + tariffs.time.ride <= tariffs.time.day {
-        elapsed += tariffs.time.ride;
+    loop {
+        let weather = sky.at(elapsed);
+        let sheltered = kit.has(Item::Umbrella);
+        let ride = weather.ride_time(&tariffs.time);
+        if elapsed + ride > tariffs.time.day {
+            break;
+        }
+        if weather.refuses(sheltered, refusals.f32()) {
+            elapsed += tariffs.time.refusal;
+            continue;
+        }
+        elapsed += ride;
         rides += 1;
         wallet.pay(tariffs.costs.fuel_per_ride);
 
@@ -131,25 +180,48 @@ pub fn play(rider: Rider, tariffs: &Tariffs, seed: u64) -> DayReport {
             wallet.cash += outcome.recovered - outcome.tip_lost;
             elapsed += outcome.delay;
         } else {
-            wallet.cash += mood_on_arrival(&mut rng).payment(&tariffs.income);
+            wallet.cash += mood_on_arrival(&mut rng, weather, sheltered).payment(&tariffs.income);
         }
 
         if rides % RIDES_BETWEEN_DEPOSITS == 0 {
             wallet.deposit_all(tariffs.costs.deposit_fee);
         }
+
+        if let Some(item) = buys
+            && let Ok(visit) = shop::buy(item, &mut kit, &mut wallet, tariffs)
+        {
+            elapsed += visit.delay;
+        }
     }
 
     wallet.pay(tariffs.costs.owner_fee);
-    DayReport { rides, net: wallet.total() }
+    DayReport { rides, net: wallet.total(), kit }
 }
 
 /// Average net result over many days, in FCFA.
 #[must_use]
-pub fn average_net(rider: Rider, tariffs: &Tariffs, days: u32) -> i64 {
+pub fn average_net(driver: impl Into<Driver>, tariffs: &Tariffs, days: u32) -> i64 {
+    let driver = driver.into();
+    average(days, |seed| play(driver, tariffs, seed))
+}
+
+/// Average net result over many days of the same weather, in FCFA.
+#[must_use]
+pub fn average_net_in(
+    weather: Weather,
+    driver: impl Into<Driver>,
+    tariffs: &Tariffs,
+    days: u32,
+) -> i64 {
+    let (sky, driver) = (Sky::always(weather), driver.into());
+    average(days, |seed| play_under(&sky, driver, tariffs, seed))
+}
+
+fn average(days: u32, play: impl Fn(u64) -> DayReport) -> i64 {
     if days == 0 {
         return 0;
     }
-    let total: i64 = (0..days).map(|day| play(rider, tariffs, u64::from(day)).net).sum();
+    let total: i64 = (0..days).map(|day| play(u64::from(day)).net).sum();
     total / i64::from(days)
 }
 
@@ -178,5 +250,95 @@ mod tests {
         let tariffs = Tariffs::shipped().unwrap();
         let net = average_net(Rider::ReadsClues, &tariffs, 5_000);
         assert!(net > 0, "average net is {net}");
+    }
+
+    const WEATHERS: [Weather; 3] = [Weather::Dry, Weather::StrongSun, Weather::Rain];
+    const DAYS: u32 = 5_000;
+
+    fn with_an_umbrella() -> Driver {
+        Driver { kit: Kit::default().with(Item::Umbrella), ..Rider::ReadsClues.into() }
+    }
+
+    #[test]
+    fn reading_the_clues_wins_in_every_weather() {
+        let tariffs = Tariffs::shipped().unwrap();
+        for weather in WEATHERS {
+            let reader = average_net_in(weather, Rider::ReadsClues, &tariffs, DAYS);
+            for rider in [Rider::AlwaysStops, Rider::AlwaysNegotiates, Rider::AlwaysFlees] {
+                let net = average_net_in(weather, rider, &tariffs, DAYS);
+                assert!(net < reader, "{weather:?}: {rider:?} earns {net}, the reader {reader}");
+            }
+        }
+    }
+
+    #[test]
+    fn every_weather_can_be_won_with_and_without_an_umbrella() {
+        let tariffs = Tariffs::shipped().unwrap();
+        for weather in WEATHERS {
+            for driver in [Rider::ReadsClues.into(), with_an_umbrella()] {
+                let net = average_net_in(weather, driver, &tariffs, DAYS);
+                assert!(net > 0, "{weather:?}: {driver:?} earns {net}");
+            }
+        }
+    }
+
+    #[test]
+    fn an_umbrella_earns_more_in_the_sun_and_in_the_rain() {
+        let tariffs = Tariffs::shipped().unwrap();
+        for weather in [Weather::StrongSun, Weather::Rain] {
+            let bare = average_net_in(weather, Rider::ReadsClues, &tariffs, DAYS);
+            let sheltered = average_net_in(weather, with_an_umbrella(), &tariffs, DAYS);
+            assert!(sheltered > bare, "{weather:?}: {sheltered} with, {bare} without");
+        }
+    }
+
+    #[test]
+    fn an_umbrella_changes_nothing_on_a_dry_day() {
+        let tariffs = Tariffs::shipped().unwrap();
+        let sky = Sky::always(Weather::Dry);
+        for seed in 0..100 {
+            let bare = play_under(&sky, Rider::ReadsClues, &tariffs, seed);
+            let sheltered = play_under(&sky, with_an_umbrella(), &tariffs, seed);
+            assert_eq!((sheltered.rides, sheltered.net), (bare.rides, bare.net));
+        }
+    }
+
+    #[test]
+    fn no_object_pays_for_itself_on_the_day_it_is_bought() {
+        let tariffs = Tariffs::shipped().unwrap();
+        let bare = average_net(Rider::ReadsClues, &tariffs, DAYS);
+        for item in Item::ALL {
+            let buyer = Driver { buys: Some(item), ..Rider::ReadsClues.into() };
+            let net = average_net(buyer, &tariffs, DAYS);
+            assert!(net <= bare, "{item:?}: the buyer earns {net}, the others {bare}");
+        }
+    }
+
+    /// A hundred dry days with a padlock at `price`: rides, and evenings with the padlock.
+    fn days_with_a_padlock_at(price: i64, buys: Option<Item>) -> (u32, usize) {
+        let mut tariffs = Tariffs::shipped().unwrap();
+        tariffs.shop.padlock = price;
+        let driver = Driver { buys, ..Rider::ReadsClues.into() };
+        let sky = Sky::always(Weather::Dry);
+        let days: Vec<_> = (0..100).map(|seed| play_under(&sky, driver, &tariffs, seed)).collect();
+        let fitted = days.iter().filter(|day| day.kit.has(Item::Padlock)).count();
+        (days.iter().map(|day| day.rides).sum(), fitted)
+    }
+
+    #[test]
+    fn a_purchase_takes_time_and_stays_on_the_bike() {
+        let (rides, _) = days_with_a_padlock_at(1, None);
+        let (rides_of_buyers, fitted) = days_with_a_padlock_at(1, Some(Item::Padlock));
+        assert!(
+            rides_of_buyers < rides,
+            "{rides_of_buyers} rides with a purchase, {rides} without"
+        );
+        assert!(fitted > 90, "only {fitted} evenings with the padlock");
+    }
+
+    #[test]
+    fn an_object_that_is_too_expensive_costs_no_time() {
+        let never = days_with_a_padlock_at(i64::MAX, None);
+        assert_eq!(days_with_a_padlock_at(i64::MAX, Some(Item::Padlock)), never);
     }
 }
