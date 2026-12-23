@@ -90,8 +90,7 @@ impl SwapHint {
 
     /// The hint waits for a stop after the player has used every other gesture.
     fn shows(self, learned: Learned, speed: f32) -> bool {
-        let _ = (learned, speed);
-        false
+        self.0 < SWAP_HINT_SECONDS && learned == Learned::ALL && speed.abs() < STOPPED
     }
 }
 
@@ -167,8 +166,13 @@ fn pinch(
 
 /// How far apart two thumbs are, once each has slid from its own half towards the other.
 fn pinching(fingers: &[Finger], width: f32) -> Option<f32> {
-    let _ = (fingers, width);
-    None
+    let &[one, other] = fingers else { return None };
+    let (left, right) = if one.start.x < other.start.x { (one, other) } else { (other, one) };
+    let middle = width / 2.0;
+    let from_both_halves = left.start.x < middle && right.start.x >= middle;
+    let slid = left.position.x - left.start.x >= PINCH_SLIDE
+        && right.start.x - right.position.x >= PINCH_SLIDE;
+    (from_both_halves && slid).then(|| left.position.distance(right.position))
 }
 
 /// A player on the keyboard has a key for this, so needs no hint.
@@ -181,7 +185,7 @@ fn time_swap_hint(
     mut hint: ResMut<SwapHint>,
 ) {
     if touches.iter().next().is_none() && *controls != Controls::default() {
-        *hint = SwapHint::default();
+        *hint = SwapHint::DONE;
     } else if hint.shows(*learned, bike.length()) {
         hint.0 += time.delta_secs();
     }

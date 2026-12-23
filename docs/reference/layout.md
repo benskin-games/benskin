@@ -35,6 +35,7 @@
 | Right thumb, held | Accelerate |
 | Right thumb, slid down | Brake. Once the bike has stopped, hold to reverse slowly |
 | F2 | Swap what the left and right thumbs do, until the game closes. No menu has this option yet |
+| Both thumbs, slid together until they nearly touch, when the bike has stopped | The same swap |
 
 ## On the screen
 
@@ -44,4 +45,5 @@ The game draws no button.
 |---|---|
 | A thin, light mark | Under each thumb that touches the screen |
 | Hints for the thumbs | Until the player has steered, accelerated and braked, or has used the keyboard. They come back when the game starts again |
+| The hint to swap the thumbs | Once, for three seconds, when the bike stops and the player knows the other gestures |
 | A yellow exclamation mark | Above the head of each client who is not calm |
