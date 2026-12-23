@@ -9,6 +9,9 @@ use crate::bike::{self, Bike};
 /// Size of a grey-box client, in metres.
 pub const SIZE: Vec3 = Vec3::new(0.45, 0.9, 0.45);
 
+/// Where a client sits: above the ground, and behind the middle of the bike, in metres.
+const SEAT: Vec3 = Vec3::new(0.0, 0.83, 0.7);
+
 /// Someone sitting behind the driver.
 #[derive(Component, Default)]
 pub struct Client {
@@ -39,7 +42,7 @@ impl Plugin for ClientPlugin {
 }
 
 fn seat_first_client(mut commands: Commands, bike: Single<Entity, With<Bike>>) {
-    let seat = Vec3::new(0.0, (bike::SIZE.y + SIZE.y) / 2.0, bike::SIZE.z / 4.0);
+    let seat = SEAT + Vec3::Y * (SIZE.y - bike::SIZE.y) / 2.0;
     commands.entity(*bike).with_child((
         Name::new("Client"),
         Client::default(),

@@ -1,7 +1,9 @@
 //! Entry point for desktop and web.
 #![cfg_attr(not(debug_assertions), windows_subsystem = "windows")]
 
-use benskin::{SimulationPlugin, light, props::PropsViewPlugin, view::ViewPlugin};
+use benskin::{
+    SimulationPlugin, bike_view::BikeViewPlugin, light, props::PropsViewPlugin, view::ViewPlugin,
+};
 use bevy::{asset::AssetMetaCheck, prelude::*};
 
 fn main() -> AppExit {
@@ -23,7 +25,7 @@ fn main() -> AppExit {
             // The models have no `.meta` file: without this, a browser asks for one each time.
             .set(AssetPlugin { meta_check: AssetMetaCheck::Never, ..default() }),
     )
-    .add_plugins((SimulationPlugin, ViewPlugin, PropsViewPlugin));
+    .add_plugins((SimulationPlugin, ViewPlugin, BikeViewPlugin, PropsViewPlugin));
     if let Some(exit) = light::choose_start_time(&mut app) {
         return exit;
     }
