@@ -174,6 +174,20 @@ mod tests {
     }
 
     #[test]
+    fn no_fixed_reflex_earns_more_than_85_percent_of_reading_the_clues() {
+        let tariffs = Tariffs::shipped().unwrap();
+        let reader = average_net(Rider::ReadsClues, &tariffs, 5_000);
+        assert!(reader > 0, "reading the clues must earn something, earns {reader}");
+        for rider in [Rider::AlwaysStops, Rider::AlwaysNegotiates, Rider::AlwaysFlees] {
+            let net = average_net(rider, &tariffs, 5_000);
+            assert!(
+                net * 100 <= reader * 85,
+                "{rider:?} earns {net}, more than 85% of {reader} (reading the clues)"
+            );
+        }
+    }
+
+    #[test]
     fn a_careful_rider_can_pay_the_owner() {
         let tariffs = Tariffs::shipped().unwrap();
         let net = average_net(Rider::ReadsClues, &tariffs, 5_000);
