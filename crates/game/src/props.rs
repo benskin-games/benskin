@@ -5,13 +5,18 @@ use std::f32::consts::FRAC_PI_2;
 use avian3d::prelude::*;
 use bevy::{asset::AssetLoadFailedEvent, prelude::*};
 
+use crate::ground::Ground;
+
 /// Size of the bench, in metres: length, height and depth.
 pub const BENCH_SIZE: Vec3 = Vec3::new(1.5, 0.49, 0.34);
 
 const BENCH_MODEL: &str = "models/prop-bench.glb";
 
-/// Height of the ground under every prop, in metres. The uneven ground will change it here.
-const GROUND_HEIGHT: f32 = 0.0;
+/// Where the legs of the bench stand along its length, from its middle, in metres.
+const BENCH_LEGS: [f32; 4] = [-0.63, -0.59, 0.59, 0.63];
+
+/// Rays start above any ground and end below it, in metres.
+const ABOVE_THE_GROUND: f32 = 5.0;
 
 /// A wooden bench where people wait for a ride.
 #[derive(Component)]
@@ -22,7 +27,7 @@ pub struct PropsPlugin;
 
 impl Plugin for PropsPlugin {
     fn build(&self, app: &mut App) {
-        app.add_systems(Startup, spawn);
+        app.add_systems(Startup, spawn).add_systems(PreUpdate, stand_on_the_ground);
     }
 }
 
@@ -40,7 +45,7 @@ fn spawn(mut commands: Commands) {
     commands.spawn(bench(6.5, -8.0));
 }
 
-/// A bench centred at `x`, `z` on the ground, facing the street.
+/// A bench centred at `x`, `z`, facing the street. It stands on the ground from the next frame.
 pub fn bench(x: f32, z: f32) -> impl Bundle {
     let shape = Collider::cuboid(BENCH_SIZE.x, BENCH_SIZE.y, BENCH_SIZE.z);
     let middle = Vec3::Y * BENCH_SIZE.y / 2.0;
@@ -49,8 +54,35 @@ pub fn bench(x: f32, z: f32) -> impl Bundle {
         Bench,
         RigidBody::Static,
         Collider::compound(vec![(middle, Quat::IDENTITY, shape)]),
-        Transform::from_xyz(x, GROUND_HEIGHT, z).with_rotation(Quat::from_rotation_y(FRAC_PI_2)),
+        Transform::from_xyz(x, 0.0, z).with_rotation(Quat::from_rotation_y(FRAC_PI_2)),
     )
+}
+
+/// Puts each new bench, level, on the lowest ground under its legs, so that none of them floats.
+///
+/// It asks the collider of the ground, not the rule of its shape: beside the road the triangles
+/// are too large to follow that rule closely.
+fn stand_on_the_ground(
+    mut benches: Query<&mut Transform, Added<Bench>>,
+    ground: Query<(&Transform, &Collider), (With<Ground>, Without<Bench>)>,
+) {
+    for mut bench in &mut benches {
+        let feet = BENCH_LEGS.iter().flat_map(|&along| {
+            (-2..=2i8).map(move |step| Vec3::new(along, 0.0, f32::from(step) * BENCH_SIZE.z / 4.0))
+        });
+        let heights = feet.filter_map(|foot| {
+            let from = bench.transform_point(foot).with_y(ABOVE_THE_GROUND);
+            ground.iter().find_map(|(piece, collider)| {
+                let (at, turned) = (piece.translation, piece.rotation);
+                let reach = 2.0 * ABOVE_THE_GROUND;
+                let hit = collider.cast_ray(at, turned, from, Vec3::NEG_Y, reach, true);
+                hit.map(|(distance, _)| from.y - distance)
+            })
+        });
+        if let Some(lowest) = heights.reduce(f32::min) {
+            bench.translation.y = lowest;
+        }
+    }
 }
 
 fn dress(

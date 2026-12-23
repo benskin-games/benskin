@@ -102,9 +102,9 @@ fn drawn_bench(app: &mut App) -> Option<Drawn> {
 fn collider(app: &mut App) -> Result<(Vec3, Vec3), QuerySingleError> {
     app.update();
     let world = app.world_mut();
-    let mut benches = world.query_filtered::<(&Collider, &Transform), With<Bench>>();
-    let (collider, place) = benches.single(world)?;
-    let corners = collider.aabb(place.translation, place.rotation, 0.0);
+    let mut benches = world.query_filtered::<(&Collider, &Position, &Rotation), With<Bench>>();
+    let (collider, &position, &rotation) = benches.single(world)?;
+    let corners = collider.aabb(position.0, rotation, 0.0);
     Ok((corners.min, corners.max))
 }
 
