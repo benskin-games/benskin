@@ -218,8 +218,7 @@ fn chip_offers(adapter: &RenderAdapter, device: &RenderDevice, samples: u32) -> 
 pub(crate) fn apply_quality(
     choice: Res<QualityChoice>,
     mut commands: Commands,
-    adapter: Option<Res<RenderAdapter>>,
-    device: Option<Res<RenderDevice>>,
+    chip: (Option<Res<RenderAdapter>>, Option<Res<RenderDevice>>),
     camera: Option<Single<Entity, With<Camera3d>>>,
     mut lights: Query<&mut DirectionalLight>,
     shadow_map: Option<ResMut<DirectionalLightShadowMap>>,
@@ -228,7 +227,7 @@ pub(crate) fn apply_quality(
     let settings = choice.0.settings();
     if let Some(camera) = camera {
         // Without a renderer, as in the tests, nothing limits the count.
-        let samples = match (adapter, device) {
+        let samples = match chip {
             (Some(adapter), Some(device)) => offered_samples(settings.msaa_samples, |count| {
                 chip_offers(&adapter, &device, count)
             }),
