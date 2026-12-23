@@ -16,8 +16,6 @@ const PITCH_RATE: f32 = 15.0;
 /// The bike never pitches further, in radians.
 const MAX_PITCH: f32 = 0.35;
 
-/// A bike this far above the ground is in the air, in metres.
-const IN_THE_AIR: f32 = 0.05;
 /// A bike this far under the ground fell through it, in metres. Beside the road, the triangles of
 /// the ground are up to half as far from its rule.
 const FELL_THROUGH: f32 = 0.6;
@@ -32,20 +30,20 @@ pub struct Motorbike;
 
 /// The player's bike.
 #[derive(Component)]
-#[require(Motorbike, Damage, Hands, GravityScale)]
+#[require(Motorbike, Damage, Hands)]
 pub struct Bike;
 
 /// Where the hands of the player turn the handlebar, between -1 and 1. Left is positive.
 #[derive(Component, Debug, Clone, Copy, Default, PartialEq)]
 pub struct Hands(pub f32);
 
-/// How the player's bike rides. The other bikes always ride as [`Handling::TODAY`].
+/// How the player's bike rides. The other bikes always ride as [`Handling::OTHERS`].
 #[derive(Resource, Debug, Clone, Copy, PartialEq)]
 pub struct Feel(pub Handling);
 
 impl Default for Feel {
     fn default() -> Self {
-        Self(Handling::TODAY)
+        Self(Handling::PLAYER)
     }
 }
 
@@ -89,7 +87,7 @@ impl Plugin for BikePlugin {
         app.init_resource::<Controls>()
             .init_resource::<Feel>()
             .add_systems(Startup, spawn)
-            .add_systems(FixedUpdate, (climb_back, weigh, drive, pitch).chain());
+            .add_systems(FixedUpdate, (climb_back, drive, pitch).chain());
     }
 }
 
@@ -156,19 +154,6 @@ impl HeldStill {
     }
 }
 
-/// A heavier bike falls faster. On the ground it weighs the same, or it would rub more and slow
-/// down.
-fn weigh(
-    feel: Res<Feel>,
-    shape: Res<Shape>,
-    mut bike: Single<(&Transform, &mut GravityScale), With<Bike>>,
-) {
-    let Vec3 { x, y, z } = bike.0.translation;
-    let above = y - SIZE.y / 2.0 - shape.0.height(x, z);
-    let weight = if above > IN_THE_AIR { feel.0.weight } else { 1.0 };
-    bike.1.set_if_neq(GravityScale(weight));
-}
-
 /// Puts a bike that fell through the ground back on it. Nothing holds a bike that rides exactly
 /// along the line where two pieces of ground meet.
 fn climb_back(
@@ -210,7 +195,7 @@ pub(crate) fn drive(
         let forward = heading(transform);
         let right = *transform.right();
         let current = velocity.dot(forward);
-        let ride = if asked.is_some() { Handling::TODAY } else { feel.0 };
+        let ride = if asked.is_some() { Handling::OTHERS } else { feel.0 };
         let speed = match asked {
             Some(asked) => ride.speed_towards(current, asked.speed, asked.brakes, seconds),
             None if controls.throttle < 0.0 => {

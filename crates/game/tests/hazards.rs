@@ -5,12 +5,12 @@ use std::time::Duration;
 use avian3d::prelude::*;
 use benskin::{
     SimulationPlugin,
-    bike::{self, Bike, Controls},
+    bike::{self, Bike, Controls, Feel},
     client::Client,
     ground::Shape,
     hazard::{Goat, POTHOLE_SIZE, PUDDLE_SIZE, Pothole, Puddle, goat, pothole, puddle},
 };
-use benskin_sim::{comfort::Mood, relief::Relief};
+use benskin_sim::{comfort::Mood, relief::Relief, riding::Handling};
 use bevy::{prelude::*, time::TimeUpdateStrategy};
 
 const PAST_THE_HAZARD_AT_FULL_THROTTLE: u32 = 280;
@@ -20,6 +20,8 @@ const PAST_THE_HAZARD_SLOWLY: u32 = 750;
 fn new_app(hazards: impl FnOnce(&mut World)) -> App {
     let mut app = App::new();
     app.add_plugins((MinimalPlugins, TransformPlugin, SimulationPlugin))
+        // These tests count on the quick start and turns of the other riders.
+        .insert_resource(Feel(Handling::OTHERS))
         .insert_resource(TimeUpdateStrategy::ManualDuration(Duration::from_millis(16)))
         .insert_resource(Shape(Relief::flat()));
     app.finish();
