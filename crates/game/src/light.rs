@@ -31,8 +31,8 @@ const DEFAULT_START: f32 = 8.0;
 // On level ground, sun and sky add up to 1 for the camera in the simple measure: a Lambert sun and
 // the whole sky. The shader gives back only 0.452 of the sky, so on screen level ground is not
 // exactly the approved colour.
-const SUNLIGHT: f32 = 4_900.0;
-const SKY_LIGHT: f32 = 250.0;
+pub(crate) const SUNLIGHT: f32 = 4_900.0;
+pub(crate) const SKY_LIGHT: f32 = 250.0;
 /// From the ground to the sun of #84: low, on the right and behind the player. The sun of the day
 /// keeps its height. A sun that climbs would flatten the holes.
 const TO_THE_SUN: Vec3 = Vec3::new(18.0, 18.0, 28.0);

@@ -3,7 +3,7 @@
 
 use benskin::{
     SimulationPlugin, bike_view::BikeViewPlugin, hud::HudPlugin, light, props::PropsViewPlugin,
-    view::ViewPlugin,
+    riders::RidersPlugin, riders_view::RidersViewPlugin, view::ViewPlugin,
 };
 use bevy::{asset::AssetMetaCheck, prelude::*};
 
@@ -26,7 +26,8 @@ fn main() -> AppExit {
             // The models have no `.meta` file: without this, a browser asks for one each time.
             .set(AssetPlugin { meta_check: AssetMetaCheck::Never, ..default() }),
     )
-    .add_plugins((SimulationPlugin, ViewPlugin, BikeViewPlugin, PropsViewPlugin, HudPlugin));
+    .add_plugins((SimulationPlugin, ViewPlugin, BikeViewPlugin, PropsViewPlugin, HudPlugin))
+    .add_plugins((RidersPlugin, RidersViewPlugin));
     if let Some(exit) = light::choose_start_time(&mut app) {
         return exit;
     }
