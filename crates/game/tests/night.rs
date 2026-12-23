@@ -59,8 +59,8 @@ fn the_light_changes_without_a_jump_all_day_and_night() {
     assert_eq!(minutes.len(), 1_441);
     for (minute, pair) in minutes.windows(2).enumerate() {
         let [(before, head, street), (after, next_head, next_street)] = [pair[0], pair[1]];
-        assert!(before.to_sun.distance(after.to_sun) < 0.007, "the sun jumps at {minute}");
-        assert!((after.illuminance - before.illuminance).abs() < 60.0, "lux at {minute}");
+        assert!(before.to_sun.distance(after.to_sun) < 0.009, "the sun jumps at {minute}");
+        assert!((after.illuminance - before.illuminance).abs() < 70.0, "lux at {minute}");
         assert!((after.sky_brightness - before.sky_brightness).abs() < 4.0, "sky at {minute}");
         for colour in [
             |light: Light| light.sky_color,
@@ -88,7 +88,7 @@ fn the_sun_sinks_at_sunset_and_at_dawn_and_the_night_is_blue() {
         let sun = light_at(TimeOfDay::new(hours)).sun_color.to_linear();
         assert!(sun.red > 2.0 * sun.blue, "{sun:?} is not warm");
     }
-    for hours in [19.25, 22.0, 0.0, 4.75] {
+    for hours in [19.0, 22.0, 0.0, 5.0] {
         let light = light_at(TimeOfDay::new(hours));
         assert!((height(hours) - height(12.0)).abs() < 1e-3, "{} at {hours} h", height(hours));
         assert!(light.sun_color.to_linear().blue > light.sun_color.to_linear().red);
@@ -325,7 +325,7 @@ fn every_pothole_keeps_its_contrast_from_day_to_night_without_any_lamp() {
                 );
                 assert!(share >= at_five, "{share} under {at_five} at {}, {way}", hole.z);
                 worst = worst.min(share);
-                if time.hours() >= 19.25 {
+                if time.hours() >= 19.0 {
                     at_night = at_night.min(share);
                 }
             }
@@ -679,7 +679,7 @@ fn no_lamp_burns_out_the_dust_near_the_bike_or_under_a_lamp() {
                         if shown > without {
                             most_of_a_lamp = most_of_a_lamp.max(shown);
                         }
-                        if time.hours() >= 19.25 {
+                        if time.hours() >= 19.0 {
                             most_at_night = most_at_night.max(shown);
                         }
                         near += 1;

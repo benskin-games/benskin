@@ -78,10 +78,10 @@ const SUNSET: Stage = Stage {
     sky_brightness: 130.0,
     background: Color::srgb_u8(0xe0, 0x8c, 0x62),
 };
-// From 19:15 to 04:45. Moon and night sky each give about a ninth of the luminance of their day
+// From 19:00 to 05:00. Moon and night sky each give about a ninth of the luminance of their day
 // light. Both shrink alike, so the relief keeps the contrast that it has by day.
 const NIGHT: Stage = Stage {
-    after: 2.25,
+    after: 2.0,
     sun_color: Color::srgb_u8(0xb0, 0xc4, 0xf5),
     illuminance: 1_000.0,
     sky_color: Color::srgb_u8(0x9a, 0xb0, 0xf0),
@@ -242,7 +242,7 @@ fn turn(time: TimeOfDay) -> f32 {
 
 /// The light at `time`.
 ///
-/// The daylight goes from 07:00 to 17:00. The night goes from 19:15 to 04:45. The bike rides
+/// The daylight goes from 07:00 to 17:00. The night goes from 19:00 to 05:00. The bike rides
 /// towards -z, with +x on its right. Weather (#72) is to change the sun and the sky here.
 #[must_use]
 pub fn light_at(time: TimeOfDay) -> Light {
