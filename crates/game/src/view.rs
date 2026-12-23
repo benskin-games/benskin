@@ -557,6 +557,44 @@ mod tests {
         }
     }
 
+    #[test]
+    fn every_camera_sees_the_whole_street_once() {
+        let ground = drawn_ground(&mut dressed_street());
+        let from_above = |mesh: &[Triangle3d]| -> f32 {
+            mesh.iter().map(|it| it.area() * it.normal().unwrap().y.max(0.0)).sum()
+        };
+        let whole = street::WIDTH * street::HALF_LENGTH * 2.0;
+        for step in -124..=124i16 {
+            for x in [-20.0, 0.0, 20.0] {
+                let camera = Vec3::new(x, CAMERA_OFFSET.y, f32::from(step) * 2.5);
+                let shown = ground
+                    .iter()
+                    .filter(|(place, range, _)| range.is_visible_at_all(camera.distance(*place)));
+                let area: f32 = shown.map(|(.., mesh)| from_above(mesh)).sum();
+                assert!((area - whole).abs() < 1.0, "{area} of {whole} square metres at {camera}");
+            }
+        }
+    }
+
+    /// The hanging edge hides the gap between two meshes, seen from inside or outside.
+    #[test]
+    fn an_edge_hangs_all_around_each_mesh_of_the_ground() {
+        for (.., mesh) in drawn_ground(&mut dressed_street()) {
+            let (top, edge): (Vec<&Triangle3d>, Vec<&Triangle3d>) =
+                mesh.iter().partition(|it| it.normal().unwrap().y > 0.5);
+            let corners = || top.iter().flat_map(|it| it.vertices);
+            let low = corners().reduce(Vec3::min).unwrap();
+            let high = corners().reduce(Vec3::max).unwrap();
+            let outwards = |it: &&Triangle3d| {
+                it.normal().unwrap().dot(it.centroid() - (low + high) / 2.0) > 0.0
+            };
+            assert!(edge.iter().all(outwards), "an edge faces inwards");
+            let around = 2.0 * (high.x - low.x + high.z - low.z);
+            let hanging: f32 = edge.iter().map(|it| it.area()).sum();
+            assert!((hanging / (around * SKIRT) - 1.0).abs() < 0.01, "{hanging} m² for {around} m");
+        }
+    }
+
     /// Otherwise the bike would seem to float or to sink.
     #[test]
     fn the_ground_around_the_bike_looks_as_high_as_it_is() {
