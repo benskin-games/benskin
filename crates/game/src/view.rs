@@ -113,6 +113,7 @@ impl Plugin for ViewPlugin {
             .init_resource::<LookSettings>()
             .init_resource::<Device>()
             .init_resource::<Captured>()
+            .init_resource::<WasUsed>()
             .add_systems(Startup, spawn_camera)
             .add_systems(PreUpdate, read_input.after(bevy::input::InputSystems))
             .add_systems(Update, (dress_clients, dress_the_ground, (look_around, follow).chain()));
@@ -139,6 +140,29 @@ fn spawn_camera(mut commands: Commands) {
     ));
 }
 
+/// What the pad sends, so a new push is told apart from a stick at rest that drifts.
+const PAD_STEP: f32 = 0.02;
+
+/// Which devices were used the previous frame, so a new push or key press is seen.
+#[derive(Resource, Default)]
+struct WasUsed {
+    pad: Pad,
+    keys: bool,
+    touch: bool,
+}
+
+/// Whether the sticks or triggers moved enough to be the player using the pad.
+fn pad_moved(pad: &Pad, before: &Pad) -> bool {
+    let far = |now: f32, then: f32| (now - then).abs() > PAD_STEP;
+    far(pad.left_stick.x, before.left_stick.x)
+        || far(pad.left_stick.y, before.left_stick.y)
+        || far(pad.right_stick.x, before.right_stick.x)
+        || far(pad.right_stick.y, before.right_stick.y)
+        || far(pad.right_trigger, before.right_trigger)
+        || far(pad.left_trigger, before.left_trigger)
+        || pad.look_back != before.look_back
+}
+
 #[allow(clippy::too_many_arguments)]
 fn read_input(
     keys: Res<ButtonInput<KeyCode>>,
@@ -153,6 +177,7 @@ fn read_input(
     look_input: Option<ResMut<LookInput>>,
     device: Option<ResMut<Device>>,
     captured: Option<ResMut<Captured>>,
+    was_used: Option<ResMut<WasUsed>>,
 ) {
     let keyboard = keyboard_controls(&keys);
     let halves = halves.map_or_else(Halves::default, |halves| *halves);
@@ -161,18 +186,14 @@ fn read_input(
         let shift = halves.shift(touch.start_position(), window.width());
         (touch.id(), touch.start_position() + shift, touch.position() + shift)
     });
-    let pad = gamepads.iter().next().map(Pad::read).unwrap_or_default();
-    *controls = if touching {
-        touch::controls(fingers, window.size()).unwrap_or(keyboard)
-    } else if pad.used() {
-        pad.controls()
-    } else {
-        keyboard
-    };
+    // A pad with a resting stick that drifts must not take over from the keyboard.
+    let pad = gamepads.iter().map(Pad::read).find(Pad::used).unwrap_or_default();
+    let pad_active = pad.used();
+    let keys_active = keys.any_pressed(RIDING_KEYS);
 
     let mut captured_now = captured.as_ref().is_some_and(|it| it.0);
-    let clicked = buttons.get_just_pressed().next().is_some();
-    if keys.just_pressed(KeyCode::Escape) && captured_now {
+    let clicked = window.focused && buttons.just_pressed(MouseButton::Left);
+    if captured_now && (keys.just_pressed(KeyCode::Escape) || !window.focused) {
         captured_now = false;
         if let Ok(mut options) = cursor.single_mut() {
             options.grab_mode = CursorGrabMode::None;
@@ -189,28 +210,55 @@ fn read_input(
         captured.0 = captured_now;
     }
 
-    let mouse = if captured_now && motion.delta.is_finite() { motion.delta } else { Vec2::ZERO };
-    let back = (captured_now && buttons.pressed(MouseButton::Middle)) || pad.look_back;
-    if let Some(mut input) = look_input {
-        *input = LookInput { mouse, stick: pad.right_stick, back };
+    let prev_pad = was_used.as_ref().map_or(pad, |it| it.pad);
+    let prev_keys = was_used.as_ref().is_some_and(|it| it.keys);
+    let prev_touch = was_used.as_ref().is_some_and(|it| it.touch);
+    let pad_new = pad_active && pad_moved(&pad, &prev_pad);
+    let keys_new = keys_active && !prev_keys;
+    let mouse_moved = captured_now && motion.delta != Vec2::ZERO;
+    let current = device.as_ref().map_or(Device::Touch, |device| **device);
+    let next = if touching {
+        Device::Touch
+    } else if pad_new {
+        Device::Gamepad
+    } else if keys_new || clicked || mouse_moved {
+        Device::Keys
+    } else if current == Device::Touch && prev_touch && pad_active && !keys_active {
+        Device::Gamepad
+    } else if keys_active
+        && !pad_active
+        && (current == Device::Gamepad || (current == Device::Touch && prev_touch))
+    {
+        Device::Keys
+    } else {
+        current
+    };
+    if let Some(mut device) = device
+        && *device != next
+    {
+        *device = next;
+    }
+    if let Some(mut was_used) = was_used {
+        was_used.pad = pad;
+        was_used.keys = keys_active;
+        was_used.touch = touching;
     }
 
-    if let Some(mut device) = device {
-        let next = if touching {
-            Device::Touch
-        } else if pad.used() {
-            Device::Gamepad
-        } else if keys.any_pressed(RIDING_KEYS)
-            || clicked
-            || (captured_now && motion.delta != Vec2::ZERO)
-        {
-            Device::Keys
-        } else {
-            *device
-        };
-        if *device != next {
-            *device = next;
-        }
+    *controls = if touching {
+        touch::controls(fingers, window.size()).unwrap_or(keyboard)
+    } else if next == Device::Gamepad {
+        pad.controls()
+    } else {
+        keyboard
+    };
+
+    let mouse = if captured_now && motion.delta.is_finite() { motion.delta } else { Vec2::ZERO };
+    let pad_looks = next == Device::Gamepad;
+    let back =
+        (captured_now && buttons.pressed(MouseButton::Middle)) || (pad_looks && pad.look_back);
+    if let Some(mut input) = look_input {
+        let stick = if pad_looks { pad.right_stick } else { Vec2::ZERO };
+        *input = LookInput { mouse, stick, back };
     }
 }
 
@@ -439,23 +487,29 @@ fn follow(
     let up = Vec3::Y * (CAMERA_OFFSET.y - LOOK_TARGET.y);
     let behind = -bike::heading(bike) * CAMERA_OFFSET.z;
     let turn = Quat::from_rotation_y(-look.yaw()) * Quat::from_rotation_x(look.pitch());
-    let wanted = clear_camera(&spatial, bike_entity, target, target + turn * (up + behind));
+    let filter = SpatialQueryFilter::default().with_excluded_entities([bike_entity]);
+    let wanted = clear_camera(&spatial, &filter, target, target + turn * (up + behind));
     let blend = 1.0 - (-CAMERA_STIFFNESS * time.delta_secs()).exp();
     let moved = camera.translation.lerp(wanted, blend);
-    camera.translation = clear_camera(&spatial, bike_entity, target, moved);
+    camera.translation = clear_camera(&spatial, &filter, target, moved);
     camera.look_at(target, Vec3::Y);
 }
 
 /// Brings the camera in front of whatever lies between it and the point it looks at.
-fn clear_camera(spatial: &SpatialQuery, bike: Entity, target: Vec3, camera: Vec3) -> Vec3 {
+fn clear_camera(
+    spatial: &SpatialQuery,
+    filter: &SpatialQueryFilter,
+    target: Vec3,
+    camera: Vec3,
+) -> Vec3 {
     let offset = camera - target;
     let Ok(direction) = Dir3::new(offset) else { return camera };
-    let filter = SpatialQueryFilter::default().with_excluded_entities([bike]);
     let distance = offset.length();
-    spatial.cast_ray(target, direction, distance, true, &filter).map_or(camera, |hit| {
+    spatial.cast_ray(target, direction, distance, true, filter).map_or(camera, |hit| {
         let hit_point = target + *direction * hit.distance;
         let cleared = hit_point + hit.normal * CAMERA_CLEARANCE;
-        if cleared.distance(target) < CLOSEST_CAMERA {
+        // Keep the camera on the ray in front of the target, never past it.
+        if (cleared - target).dot(*direction) < CLOSEST_CAMERA {
             target + *direction * CLOSEST_CAMERA
         } else {
             cleared

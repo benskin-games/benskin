@@ -459,6 +459,11 @@ fn a_click_captures_the_mouse_and_escape_frees_it() {
     app.update();
     assert_eq!(looking(&app).yaw(), 0.0, "the mouse turned the camera before a click");
 
+    click(&mut app, MouseButton::Right);
+    assert!(!app.world().resource::<Captured>().0, "a right click captured the mouse");
+    assert!(cursor(&mut app).visible);
+    assert_eq!(cursor(&mut app).grab_mode, CursorGrabMode::None);
+
     click(&mut app, MouseButton::Left);
     assert!(app.world().resource::<Captured>().0);
     assert_eq!(cursor(&mut app).grab_mode, CursorGrabMode::Locked);
@@ -481,4 +486,98 @@ fn a_click_captures_the_mouse_and_escape_frees_it() {
     move_mouse(&mut app, Vec2::new(100.0, 0.0));
     app.update();
     assert_eq!(looking(&app).yaw(), before, "the mouse turned the camera after Escape");
+}
+
+#[test]
+fn losing_the_window_frees_the_mouse() {
+    let mut app = new_app();
+    click(&mut app, MouseButton::Left);
+    assert!(app.world().resource::<Captured>().0);
+
+    let window_entity = window(&mut app);
+    app.world_mut().get_mut::<Window>(window_entity).unwrap().focused = false;
+    app.update();
+    assert!(!app.world().resource::<Captured>().0, "the mouse stayed captured without focus");
+    {
+        let world = app.world_mut();
+        let mut windows = world.query_filtered::<&CursorOptions, With<PrimaryWindow>>();
+        let cursor = windows.single(world).cloned().unwrap_or_default();
+        assert!(cursor.visible);
+        assert_eq!(cursor.grab_mode, CursorGrabMode::None);
+    }
+    let before = looking(&app).yaw();
+    move_mouse(&mut app, Vec2::new(100.0, 0.0));
+    app.update();
+    assert_eq!(looking(&app).yaw(), before, "the mouse turned the camera without focus");
+
+    app.world_mut().get_mut::<Window>(window_entity).unwrap().focused = true;
+    app.update();
+    click(&mut app, MouseButton::Left);
+    assert!(app.world().resource::<Captured>().0);
+}
+
+#[test]
+fn a_wall_right_behind_the_bike_keeps_the_camera_in_front_of_it() {
+    let mut app = new_app();
+    frames(&mut app, 6);
+    let (place, _) = bike(&mut app);
+    let target = place.translation + Vec3::Y;
+    let wall_z = target.z + 0.15;
+    app.world_mut().spawn((
+        RigidBody::Static,
+        Collider::cuboid(40.0, 4.0, 0.1),
+        Transform::from_xyz(target.x, target.y + 1.5, wall_z),
+    ));
+    frames(&mut app, 30);
+    let seen = camera(&mut app);
+    let offset = seen.translation - target;
+    assert!(offset.z <= 0.06, "the camera jumped past the bike to z offset {}", offset.z);
+    assert!(
+        seen.translation.z < wall_z - 0.05,
+        "the camera sits inside the wall at z={}",
+        seen.translation.z
+    );
+    let away = seen.translation.distance(target);
+    assert!(away <= 0.2, "the camera stayed {away:.2} m away");
+    assert!(seen.translation.is_finite() && seen.rotation.is_finite());
+    let towards = (target - seen.translation).normalize();
+    let dot = seen.forward().dot(towards);
+    assert!(
+        dot > 0.95,
+        "camera at {} looks {:?} instead of {towards} (dot {dot}, target {target})",
+        seen.translation,
+        seen.forward()
+    );
+}
+
+#[test]
+fn a_drifting_pad_does_not_stop_the_keyboard() {
+    let mut app = new_app();
+    frames(&mut app, 6);
+    let pad = app.world_mut().spawn(Gamepad::default()).id();
+    app.update();
+
+    // A stick resting past the deadzone claims the pad once.
+    axis(&mut app, pad, GamepadAxis::LeftStickX, 0.4);
+    axis(&mut app, pad, GamepadAxis::RightStickX, 0.4);
+    app.update();
+    assert_eq!(*app.world().resource::<Device>(), Device::Gamepad);
+
+    // Pressing a key takes over at once, and the drifting right stick stops turning the camera.
+    key(&mut app, KeyCode::ArrowUp, ButtonState::Pressed);
+    app.update();
+    let before = looking(&app).yaw();
+    for _ in 0..5 {
+        axis(&mut app, pad, GamepadAxis::RightStickX, 0.41);
+        app.update();
+    }
+    assert_eq!(*app.world().resource::<Device>(), Device::Keys);
+    assert_eq!(*app.world().resource::<Controls>(), Controls { throttle: 1.0, steer: 0.0 });
+    assert_eq!(looking(&app).yaw(), before, "the drifting stick turned the camera");
+
+    // Releasing the key leaves the keyboard in charge, and the pad drift no longer steers.
+    key(&mut app, KeyCode::ArrowUp, ButtonState::Released);
+    frames(&mut app, 5);
+    assert_eq!(*app.world().resource::<Device>(), Device::Keys);
+    assert_eq!(*app.world().resource::<Controls>(), Controls::default());
 }
