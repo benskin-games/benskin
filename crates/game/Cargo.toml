@@ -12,6 +12,11 @@ default-run = "benskin"
 [features]
 # Off for every store build: the store updates the game itself.
 self-update = ["dep:benskin-updater"]
+# Debug-only backend switches for Android; release builds leave both off.
+android-vulkan = []
+android-gl = []
+# Optimised, debug-signed test builds with frame logging.
+android-test = []
 # Off for every store build: measures frame times instead of letting a person play.
 bench = ["dep:benskin-bench"]
 
@@ -38,6 +43,13 @@ fastrand.workspace = true
 
 [target.'cfg(any(windows, target_os = "linux", target_os = "macos"))'.dependencies]
 benskin-updater = { workspace = true, optional = true }
+
+[target.'cfg(target_os = "android")'.dependencies]
+bevy = { workspace = true, features = ["android-native-activity"] }
+bevy_render = { version = "=0.20.1", default-features = false, features = ["gles"] }
+
+[target.'cfg(target_arch = "wasm32")'.dependencies]
+web-sys = { version = "=0.3.107", features = ["Storage", "Window"] }
 
 [lints]
 workspace = true
