@@ -81,14 +81,28 @@ fn exclamation_mark() -> Mesh {
 fn stroke_and_dot(wider: f32) -> Mesh {
     let dot = HEIGHT * 0.13;
     let stroke = HEIGHT * 0.65;
-    let mut mesh = Mesh::from(ConicalFrustum {
+    let frustum = ConicalFrustum {
         radius_top: HEIGHT * 0.2 + wider,
         radius_bottom: HEIGHT * 0.09 + wider,
         height: stroke + 2.0 * wider,
-    })
-    .translated_by(Vec3::Y * (HEIGHT - stroke) / 2.0);
-    let point = Mesh::from(Sphere::new(dot + wider));
+    };
+    // Coarse: the sign is a few pixels wide, and the default shapes take 1,700 triangles.
+    let mut mesh =
+        Mesh::from(frustum.mesh().resolution(16)).translated_by(Vec3::Y * (HEIGHT - stroke) / 2.0);
+    let point = Sphere::new(dot + wider).mesh().uv(12, 8);
     // Both parts have the same attributes, so merging them cannot fail.
     let _ = mesh.merge(&point.translated_by(Vec3::Y * (dot - HEIGHT / 2.0)));
     mesh
+}
+
+#[cfg(test)]
+mod tests {
+    use super::*;
+
+    /// The budget is 60,000 triangles for the whole street, and two clients can have a sign.
+    #[test]
+    fn a_sign_takes_few_triangles() {
+        let count = exclamation_mark().triangles().map(Iterator::count);
+        assert!(count.as_ref().is_ok_and(|count| (1..=600).contains(count)), "{count:?}");
+    }
 }

@@ -51,10 +51,13 @@ fn new_app() -> App {
 }
 
 fn touch(app: &mut App, id: u64, phase: TouchPhase, x: f32) {
+    touch_at(app, id, phase, Vec2::new(x, 270.0));
+}
+
+fn touch_at(app: &mut App, id: u64, phase: TouchPhase, position: Vec2) {
     let world = app.world_mut();
     let mut windows = world.query_filtered::<Entity, With<PrimaryWindow>>();
     let window = windows.single(world).unwrap_or(Entity::PLACEHOLDER);
-    let position = Vec2::new(x, 270.0);
     world.write_message(TouchInput { phase, position, window, force: None, id });
 }
 
@@ -164,4 +167,39 @@ fn a_pinch_at_speed_does_nothing() {
     app.update();
     assert!(!swapped(&app));
     assert_eq!(app.world().resource::<Controls>().throttle, 1.0);
+}
+
+/// A thumb that brakes also drifts towards the middle. The brake must hold, and nothing swaps.
+#[test]
+fn a_brake_is_never_a_pinch() {
+    let mut app = new_app();
+    touch(&mut app, LEFT, TouchPhase::Started, LEFT_REST);
+    touch(&mut app, RIGHT, TouchPhase::Started, RIGHT_REST);
+    app.update();
+    touch(&mut app, LEFT, TouchPhase::Moved, MIDDLE - 30.0);
+    touch_at(&mut app, RIGHT, TouchPhase::Moved, Vec2::new(MIDDLE + 30.0, 310.0));
+    app.update();
+    assert_eq!(app.world().resource::<Controls>().throttle, -1.0);
+    assert!(!swapped(&app));
+}
+
+#[test]
+fn thumbs_that_stay_far_apart_do_not_swap() {
+    let mut app = new_app();
+    touch(&mut app, LEFT, TouchPhase::Started, LEFT_REST);
+    touch(&mut app, RIGHT, TouchPhase::Started, RIGHT_REST);
+    app.update();
+    touch(&mut app, LEFT, TouchPhase::Moved, LEFT_REST + 80.0);
+    touch(&mut app, RIGHT, TouchPhase::Moved, RIGHT_REST - 80.0);
+    frames(&mut app, 10);
+    assert!(!swapped(&app));
+}
+
+/// Without this, the hints would stay on the screen for ever.
+#[test]
+fn the_game_remembers_a_gesture_that_the_player_used() {
+    let mut app = new_app();
+    touch(&mut app, RIGHT, TouchPhase::Started, RIGHT_REST);
+    frames(&mut app, 2);
+    assert_ne!(*app.world().resource::<Learned>(), Learned::default());
 }

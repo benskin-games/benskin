@@ -151,7 +151,8 @@ fn pinch(
         return;
     }
     let Some(apart) = pinching(&fingers, window.width()) else { return };
-    if bike.length() >= PINCH_SPEED {
+    // A thumb that brakes also drifts towards the middle, and the brake always wins.
+    if bike.length() >= PINCH_SPEED || controls.throttle < 0.0 {
         return;
     }
     *controls = Controls::default();
@@ -313,7 +314,14 @@ fn arrow(from: Vec2, direction: Vec2) -> Stroke {
 mod tests {
     use std::time::Duration;
 
-    use bevy::{input::InputPlugin, time::TimeUpdateStrategy};
+    use bevy::{
+        gizmos::GizmoAsset,
+        input::{
+            InputPlugin,
+            touch::{TouchInput, TouchPhase},
+        },
+        time::TimeUpdateStrategy,
+    };
 
     use super::*;
 
@@ -552,6 +560,56 @@ mod tests {
     #[test]
     fn a_player_on_the_keyboard_never_sees_the_hint_to_swap() {
         let app = hint_app(Controls { throttle: 1.0, steer: 0.0 });
+        assert_eq!(*app.world().resource::<SwapHint>(), SwapHint::DONE);
+    }
+
+    /// The plugin as the game runs it, with a stopped bike and a player who knows each gesture.
+    fn hud_app() -> App {
+        let mut app = App::new();
+        app.init_resource::<Assets<Mesh>>()
+            .init_resource::<Assets<StandardMaterial>>()
+            .init_resource::<Assets<GizmoAsset>>()
+            .init_resource::<Controls>()
+            .add_plugins((MinimalPlugins, TransformPlugin, InputPlugin, HudPlugin))
+            .insert_resource(TimeUpdateStrategy::ManualDuration(Duration::from_millis(100)))
+            .insert_resource(Learned::ALL);
+        app.world_mut().spawn((Bike, LinearVelocity::default()));
+        app.world_mut().spawn((PrimaryWindow, Window::default()));
+        app.finish();
+        app.cleanup();
+        app
+    }
+
+    #[test]
+    fn the_game_counts_how_long_the_hint_to_swap_shows() {
+        let mut app = hud_app();
+        (0..40).for_each(|_| app.update());
+        assert!(app.world().resource::<SwapHint>().0 >= SWAP_HINT_SECONDS);
+    }
+
+    #[test]
+    fn a_player_who_pinches_needs_no_hint_to_swap() {
+        let mut app = hud_app();
+        app.update();
+        let mut windows =
+            app.world_mut().query_filtered::<(Entity, &Window), With<PrimaryWindow>>();
+        let (window, width) = windows.single(app.world()).map(|(it, w)| (it, w.width())).unwrap();
+        let mut slide = |phase, inwards: f32| {
+            for (id, x) in [(1, 160.0 + inwards), (2, width - 160.0 - inwards)] {
+                let position = Vec2::new(x, 270.0);
+                app.world_mut().write_message(TouchInput {
+                    phase,
+                    position,
+                    window,
+                    force: None,
+                    id,
+                });
+            }
+            app.update();
+        };
+        slide(TouchPhase::Started, 0.0);
+        slide(TouchPhase::Moved, width / 2.0 - 200.0);
+        assert!(app.world().resource::<Halves>().swapped);
         assert_eq!(*app.world().resource::<SwapHint>(), SwapHint::DONE);
     }
 }
