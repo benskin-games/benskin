@@ -63,6 +63,9 @@ jobs:
         with:
           save-if: ${{ github.event_name != 'pull_request' }}
       - run: just web
+        env:
+          # The page refuses a build without a version. Nobody publishes this one.
+          VERSION: bench
       - run: just size size.json
       - if: ${{ !cancelled() }}
         uses: actions/upload-artifact@v4
