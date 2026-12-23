@@ -5,7 +5,7 @@
 use avian3d::prelude::LinearVelocity;
 use benskin_sim::{
     passenger::RunawayOutcome,
-    runaway::{Bounds, End, Nerves, Plan, Pursuer, Runaway},
+    runaway::{End, Nerves, Plan, Pursuer, Runaway},
     tariffs::Tariffs,
 };
 use bevy::prelude::*;
@@ -13,12 +13,9 @@ use bevy::prelude::*;
 use crate::{
     bike::{self, Bike},
     client::{self, Client},
-    ground::Shape,
-    street,
+    ground::{Shape, Town},
 };
 
-/// Where a runner goes: they stay on the open part of the street.
-const BOUNDS: Bounds = Bounds { half_width: 12.0, half_length: street::HALF_LENGTH - 10.0 };
 /// The runner starts this far to the side for each metre ahead, so the player sees them go.
 const ASIDE: f32 = 1.7;
 /// Once the chase is over, the runner disappears at this distance from the player, in metres.
@@ -145,7 +142,7 @@ pub(crate) fn jump_off(
 pub(crate) fn run(
     mut commands: Commands,
     time: Res<Time>,
-    (shape, prices): (Res<Shape>, Res<Prices>),
+    (shape, town, prices): (Res<Shape>, Res<Town>, Res<Prices>),
     bike: Single<Ridden, With<Bike>>,
     mut clients: Query<&mut Client>,
     mut runners: Query<(Entity, &mut Runner, &mut Transform), Without<Bike>>,
@@ -158,10 +155,12 @@ pub(crate) fn run(
     };
     let (longest, seconds) = (prices.0.time.chase, time.delta_secs());
     for (entity, mut runner, mut place) in &mut runners {
+        let (x, z) = runner.rule.place();
+        let bounds = town.0.open_street(x, z);
         match runner.end {
             None => {
                 let others = clients.iter_mut().map(|client| client.into_inner().comfort_mut());
-                let end = runner.rule.run(&driver, others, BOUNDS, longest, seconds);
+                let end = runner.rule.run(&driver, others, bounds, longest, seconds);
                 if let Some(end) = end {
                     let outcome = runner.rule.outcome(end, &prices.0);
                     runner.end = Some(end);
@@ -172,7 +171,7 @@ pub(crate) fn run(
             Some(end) => {
                 runner.since += seconds;
                 if end == End::Gone {
-                    runner.rule.run(&driver, [], BOUNDS, longest, seconds);
+                    runner.rule.run(&driver, [], bounds, longest, seconds);
                 }
                 let far = place.translation.distance(bike.translation) > OUT_OF_MIND;
                 if far || (end == End::Gone && runner.since > HIDDEN_AFTER) {
@@ -202,6 +201,7 @@ mod tests {
         time.advance_by(Duration::from_millis(250));
         world.insert_resource(time);
         world.insert_resource(Shape(Relief::flat()));
+        world.init_resource::<Town>();
         world.insert_resource(Prices(Tariffs::shipped().unwrap()));
         world.init_resource::<Messages<ChaseOver>>();
         world.spawn((Bike, Transform::default(), LinearVelocity(velocity)));

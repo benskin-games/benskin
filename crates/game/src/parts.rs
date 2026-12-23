@@ -2,7 +2,10 @@
 //! `benskin_sim::parts`.
 
 use avian3d::prelude::*;
-use benskin_sim::parts::{self, Broken, Part};
+use benskin_sim::{
+    map,
+    parts::{self, Broken, Part},
+};
 use bevy::prelude::*;
 use fastrand::Rng;
 
@@ -16,9 +19,8 @@ use crate::{
 
 /// Size of the workshop, in metres.
 pub const WORKSHOP_SIZE: Vec3 = Vec3::new(3.0, 2.6, 3.0);
-/// Where the workshop is on the ground, in metres: after the worst potholes, and away from the
-/// road like the kiosk.
-pub const WORKSHOP: Vec2 = Vec2::new(-16.0, -240.0);
+/// Where the workshop is on the ground, in metres.
+pub const WORKSHOP: Vec2 = Vec2::new(map::WORKSHOP.0, map::WORKSHOP.1);
 
 /// One hit shakes the bike several times. Only the first one breaks something for this long, in
 /// seconds.

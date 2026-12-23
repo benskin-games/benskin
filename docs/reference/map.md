@@ -1,0 +1,53 @@
+# The map
+
+`Map::first` in `crates/sim/src/map.rs` lists the places and the streets. The ground, the
+buildings, the holes and the edge of the world all come from this list and one seed. The same
+seed always gives the same map. `x` goes to the right and `z` goes back. The bike starts at 0, 0.
+
+## The first neighbourhood
+
+| Street | Quality | What stands there |
+|---|---|---|
+| Main street, `x` = 0 | 0.4 | Houses, with a shop or a bar here and there |
+| Heavy axis, `z` = -150 | 0.95 | Tall buildings and banks next to small shops |
+| Market street, `z` = 90 | 0.05 | Shops and bars side by side. The goods of the traders make the road narrow |
+| Quiet street, `x` = -120 | 0.3 | Almost nobody |
+| Street of houses, `x` = 120 | 0.85 | Houses, close to each other |
+| Lane, `z` = -30 | 0.1 | Houses |
+| Traders' lane, `z` = -70 | 0.25 | Shops, bars and goods |
+| Road out, `z` from -320 to -620 | 0.95 | Open land, and the hut of the police |
+| End of the road, `z` from -620 to -860 | 0.1 | Open land, where the next neighbourhood will start |
+
+The kiosk stands beside the crossroads, and the workshop beside the main street at `z` = -240. Both
+are off the road. Police checks only appear on the main street, between `z` = -260 and 260. A client
+who runs away stays in the street where they jumped off.
+
+## Quality of a street
+
+One number from 0 to 1 says how good a road is. The ground reads it. A low number gives deeper
+ruts, rougher earth, less asphalt and more holes. Between two streets that follow each other, it
+changes over 40 metres.
+
+## Street lamps
+
+Lamps stand every 45 metres along the main street and the heavy axis, and on two corners of the lit
+crossroads. No lamp stands near another crossing. The other streets have none, so they are dark
+at night.
+
+## What exists around the bike
+
+| Thing | Appears at | Goes away at |
+|---|---|---|
+| Ground of the main street that the bike touches | 100 m | 130 m |
+| Ground of the other streets that the bike touches | 60 m | 90 m |
+| Holes | 150 m | 180 m |
+| Buildings and lamps | 400 m | 440 m |
+
+Other riders only use the main street, so its ground reaches further. Another thread prepares the ground before it is needed. The browser has one thread, so it does
+the work when the ground appears. The far look of the ground always exists.
+
+## To add a street
+
+Add one line to `Map::first`. The tests of `map.rs` check that every street can be reached and
+that the crossroads have two ways to them. The tests of `view.rs` check the triangles at each
+place in their list `PLACES`: add the new crossing there.

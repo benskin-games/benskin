@@ -25,8 +25,8 @@ use crate::{
 
 /// Where the officer stands, from the middle of the road, in metres.
 pub const BESIDE: f32 = 7.0;
-/// Quality of this street, from bad to good. Each road gets its own with the first neighbourhood
-/// (#56).
+/// Quality of the road for the police. Every road counts the same until the police know the map
+/// (#27).
 const ROAD: f32 = 0.5;
 /// A check appears at least this far from the player, and up to `SOMEWHERE` further, in metres.
 const OUT_OF_SIGHT: f32 = 130.0;
@@ -125,7 +125,9 @@ fn set_up(
 ) {
     let (place, velocity, damage) = *bike;
     *ridden += velocity.length() * time.delta_secs();
-    if *ridden < RIDE_LENGTH {
+    // The police only stand on the main street.
+    let on_the_main_street = place.translation.x.abs() < street::WIDTH / 2.0;
+    if *ridden < RIDE_LENGTH || !on_the_main_street {
         return;
     }
     *ridden = 0.0;
@@ -214,6 +216,11 @@ mod tests {
     /// How far away each check appears on many rides, seen from a bike at `z` that never gets any
     /// further.
     fn checks_met(z: f32, broken: Broken) -> Vec<f32> {
+        checks_met_at(Vec3::new(0.0, 0.0, z), broken)
+    }
+
+    fn checks_met_at(at: Vec3, broken: Broken) -> Vec<f32> {
+        let z = at.z;
         let mut app = App::new();
         app.add_plugins(MinimalPlugins)
             .insert_resource(TimeUpdateStrategy::ManualDuration(Duration::from_millis(200)))
@@ -222,7 +229,7 @@ mod tests {
             .add_systems(Update, set_up);
         // One ride in each step.
         let velocity = LinearVelocity(Vec3::NEG_Z * RIDE_LENGTH * 5.1);
-        app.world_mut().spawn((Bike, Transform::from_xyz(0.0, 0.0, z), velocity, Damage(broken)));
+        app.world_mut().spawn((Bike, Transform::from_translation(at), velocity, Damage(broken)));
         app.update();
         let mut met = Vec::new();
         for _ in 0..RIDES {
@@ -246,6 +253,11 @@ mod tests {
         assert!((RIDES / 7..RIDES / 4).contains(&met.len()), "{} checks", met.len());
         assert!(met.iter().all(|far| (-190.0..=-130.0).contains(far)), "{met:?}");
         assert!(met.windows(2).all(|pair| pair[0] != pair[1]));
+    }
+
+    #[test]
+    fn no_check_appears_for_a_player_in_another_street() {
+        assert_eq!(checks_met_at(Vec3::new(120.0, 0.0, 0.0), Broken::default()), Vec::<f32>::new());
     }
 
     #[test]

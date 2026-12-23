@@ -2,7 +2,7 @@
 //! rule is in `benskin_sim::wallet`.
 
 use avian3d::prelude::*;
-use benskin_sim::{tariffs::Tariffs, wallet::Wallet};
+use benskin_sim::{map, tariffs::Tariffs, wallet::Wallet};
 use bevy::prelude::*;
 
 use crate::{
@@ -16,9 +16,8 @@ use crate::{
 
 /// Size of the kiosk, in metres.
 pub const KIOSK_SIZE: Vec3 = Vec3::new(2.4, 2.4, 1.8);
-/// Where the kiosk is on the ground, in metres. It is far from the road on purpose: a deposit
-/// costs a detour.
-pub const KIOSK: Vec2 = Vec2::new(16.0, -155.0);
+/// Where the kiosk is on the ground, in metres.
+pub const KIOSK: Vec2 = Vec2::new(map::KIOSK.0, map::KIOSK.1);
 /// The driver reaches the counter from this far around the middle of the kiosk, in metres.
 const COUNTER: f32 = 6.0;
 /// A bike slower than this has stopped, in metres per second.

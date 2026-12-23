@@ -2,10 +2,11 @@
 //!
 //! The poles are part of the street. Their light, like the headlamp, follows the hour.
 
-use std::f32::consts::PI;
-
 use avian3d::prelude::*;
-use benskin_sim::parts::Broken;
+use benskin_sim::{
+    map::{self, LAMP_SPACING},
+    parts::Broken,
+};
 use bevy::{light::NotShadowCaster, prelude::*};
 
 use crate::{
@@ -16,16 +17,9 @@ use crate::{
     parts::Damage,
     quality::QualityChoice,
     sky::{self, StreetLight},
-    street,
     view::painted,
 };
 
-/// From one lamp to the next along the street, in metres. They stand on each side in turn.
-const SPACING: f32 = 45.0;
-/// The first lamp that a new player meets, along the street, in metres.
-const FIRST: f32 = -30.0;
-/// From the middle of the street to a pole, in metres. Goats turn back at 5 metres.
-const ASIDE: f32 = 6.2;
 const POLE: Vec3 = Vec3::new(0.14, 5.4, 0.14);
 /// How far the arm holds the lamp over the road, in metres.
 const ARM: f32 = 1.8;
@@ -66,15 +60,6 @@ struct Bulb;
 #[derive(Component)]
 pub struct Headlamp;
 
-/// Puts the street lamps beside the street.
-pub struct LampsPlugin;
-
-impl Plugin for LampsPlugin {
-    fn build(&self, app: &mut App) {
-        app.add_systems(Startup, spawn);
-    }
-}
-
 /// Shows the street lamps, and lights them and the headlamp at night.
 pub(crate) struct LampsViewPlugin;
 
@@ -89,34 +74,20 @@ impl Plugin for LampsViewPlugin {
     }
 }
 
-/// Where each lamp stands: `x` and `z`.
-fn places() -> impl Iterator<Item = (f32, f32)> {
-    let end = street::HALF_LENGTH - SPACING / 2.0;
-    let count = (end / SPACING) as i16;
-    (-count..=count)
-        .map(|number| (number, FIRST + f32::from(number) * SPACING))
-        .filter(move |(_, z)| z.abs() < end)
-        .map(|(number, z)| (if number % 2 == 0 { -ASIDE } else { ASIDE }, z))
-}
-
-fn spawn(mut commands: Commands, shape: Res<Shape>) {
-    let middle = Vec3::Y * POLE.y / 2.0;
-    for (x, z) in places() {
-        commands.spawn((
-            Name::new("Street lamp"),
-            StreetLamp,
-            RigidBody::Static,
-            Collider::compound(vec![(
-                middle,
-                Quat::IDENTITY,
-                Collider::cuboid(POLE.x, POLE.y, POLE.z),
-            )]),
-            // The arm reaches towards `+x`, and over the road from both sides.
-            Transform::from_xyz(x, shape.0.height(x, z), z)
-                .with_rotation(Quat::from_rotation_y(if x > 0.0 { PI } else { 0.0 })),
-            Visibility::default(),
-        ));
-    }
+/// A street lamp of the map.
+pub(crate) fn street_lamp(lamp: &map::StreetLamp, shape: &Shape) -> impl Bundle + use<> {
+    let ((x, z), (right, back)) = (lamp.at, lamp.towards);
+    let pole = Collider::cuboid(POLE.x, POLE.y, POLE.z);
+    (
+        Name::new("Street lamp"),
+        StreetLamp,
+        RigidBody::Static,
+        Collider::compound(vec![(Vec3::Y * POLE.y / 2.0, Quat::IDENTITY, pole)]),
+        // Without a turn, the arm reaches towards `+x`.
+        Transform::from_xyz(x, shape.0.height(x, z), z)
+            .with_rotation(Quat::from_rotation_y(f32::atan2(-back, right))),
+        Visibility::default(),
+    )
 }
 
 /// The meshes and materials that all lamps share.
@@ -208,10 +179,18 @@ pub(crate) fn headlamp() -> (SpotLight, Transform) {
     (light, Transform::from_translation(HEADLAMP).with_rotation(down))
 }
 
-/// How bright a lamp is at this distance along the street, from 0 to 1, so that at most `at_once`
-/// of them light, and none lights up at once.
-fn share_at(distance: f32, at_once: u8) -> f32 {
-    let reach = f32::from(at_once) * SPACING / 2.0;
+/// How far from the camera a lamp goes out, so that at most `at_once` of them light: at the one
+/// after them, or sooner.
+fn reach(distances: impl Iterator<Item = f32>, at_once: u8) -> f32 {
+    let mut distances: Vec<f32> = distances.collect();
+    distances.sort_by(f32::total_cmp);
+    let along_a_street = f32::from(at_once) * LAMP_SPACING / 2.0;
+    let next = distances.get(usize::from(at_once)).copied();
+    next.map_or(along_a_street, |next| next.min(along_a_street))
+}
+
+/// How bright a lamp is at this distance, from 0 to 1. None lights up at once.
+fn share_at(distance: f32, reach: f32) -> f32 {
     ((reach - distance) / LIGHTS_UP_OVER).clamp(0.0, 1.0)
 }
 
@@ -229,9 +208,11 @@ fn light_the_lamps(
         glass.emissive = STREET_LAMP.to_linear() * light.lamps;
     }
     let at_once = tier.map_or(LAMPS_AT_ONCE, |tier| tier.0.settings().street_lamps);
+    let away =
+        |place: &GlobalTransform| place.translation().xz().distance(camera.translation().xz());
+    let reach = reach(bulbs.iter().map(|(place, ..)| away(place)), at_once);
     for (place, mut bulb, mut visibility) in &mut bulbs {
-        let distance = (place.translation().z - camera.translation().z).abs();
-        let share = light.lamps * share_at(distance, at_once);
+        let share = light.lamps * share_at(away(place), reach);
         shine(&mut visibility, share);
         if share > 0.0 {
             bulb.intensity = LAMP_POWER * share;
@@ -271,30 +252,49 @@ mod tests {
     use benskin_sim::quality::Quality;
 
     use super::*;
+    use crate::street;
+
+    /// How bright each lamp of the map is for a camera at `x`, `z`.
+    fn shares(x: f32, z: f32, at_once: u8) -> Vec<f32> {
+        let lamps = street::map().lamps();
+        let away = |lamp: &map::StreetLamp| (lamp.at.0 - x).hypot(lamp.at.1 - z);
+        let reach = reach(lamps.iter().map(away), at_once);
+        lamps.iter().map(|lamp| share_at(away(lamp), reach)).collect()
+    }
 
     #[test]
     fn no_tier_lights_more_lamps_than_it_can_pay_for() {
         for tier in Quality::ALL {
             let at_once = tier.settings().street_lamps;
             for metre in -300..=300i16 {
-                let lit =
-                    places().filter(|(_, z)| share_at((z - f32::from(metre)).abs(), at_once) > 0.0);
-                assert!(lit.count() <= usize::from(at_once), "{tier:?} at {metre} m");
+                let metre = f32::from(metre);
+                for (x, z) in [(0.0, metre), (metre, -150.0), (metre, 90.0), (120.0, metre)] {
+                    let lit = shares(x, z, at_once).into_iter().filter(|share| *share > 0.0);
+                    assert!(lit.count() <= usize::from(at_once), "{tier:?} at {x}, {z}");
+                }
             }
         }
     }
 
     #[test]
     fn a_lamp_lights_up_slowly_as_the_player_comes_closer() {
-        let shares: Vec<_> = (0..=100u8).map(|metre| share_at(f32::from(metre), 2)).collect();
-        assert_eq!((shares[0], shares[100]), (1.0, 0.0));
-        assert!(shares.windows(2).all(|pair| (pair[0] - pair[1]).abs() < 0.1), "{shares:?}");
+        for metre in -1_200..=1_200i16 {
+            let at = |step: i16| shares(0.5, f32::from(step) / 4.0, 4);
+            for (one, next) in at(metre).into_iter().zip(at(metre + 1)) {
+                assert!((one - next).abs() < 0.1, "{one} then {next} at {metre}");
+            }
+        }
     }
 
     #[test]
-    fn lamps_stand_on_both_sides_and_never_on_the_road() {
-        let (left, right): (Vec<_>, Vec<_>) = places().partition(|(x, _)| *x < 0.0);
-        assert!(left.len().abs_diff(right.len()) <= 1 && right.len() > 3);
-        assert!(places().all(|(x, z)| x.abs() > 5.0 && z.abs() < street::HALF_LENGTH));
+    fn the_arm_reaches_over_the_road() {
+        for lamp in street::map().lamps() {
+            let mut world = World::new();
+            let shape = Shape::default();
+            let entity = world.spawn(street_lamp(&lamp, &shape)).id();
+            let place = world.get::<Transform>(entity).copied().unwrap_or_default();
+            let arm = place.right().xz();
+            assert!(arm.distance(Vec2::from(lamp.towards)) < 1e-3, "{arm} and {lamp:?}");
+        }
     }
 }

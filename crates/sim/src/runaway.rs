@@ -80,13 +80,13 @@ pub struct Pursuer {
     pub velocity: (f32, f32),
 }
 
-/// Where the runner is allowed to go, on each side of the middle of the street, in metres.
+/// Where the runner is allowed to go, in metres.
 #[derive(Debug, Clone, Copy, PartialEq)]
 pub struct Bounds {
-    /// Across the street.
-    pub half_width: f32,
-    /// Along the street.
-    pub half_length: f32,
+    /// The middle of the street.
+    pub middle: (f32, f32),
+    /// How far from the middle, along `x` and along `z`.
+    pub half: (f32, f32),
 }
 
 /// How the runner left.
@@ -189,11 +189,12 @@ impl Runaway {
         };
         // At the edge, the runner turns back into the street.
         let (x, z) = self.place;
-        if x.abs() >= bounds.half_width {
-            direction.0 = -direction.0.abs() * x.signum();
+        let (aside, along) = minus(self.place, bounds.middle);
+        if aside.abs() >= bounds.half.0 {
+            direction.0 = -direction.0.abs() * aside.signum();
         }
-        if z.abs() >= bounds.half_length {
-            direction.1 = -direction.1.abs() * z.signum();
+        if along.abs() >= bounds.half.1 {
+            direction.1 = -direction.1.abs() * along.signum();
         }
         self.velocity = scaled(direction, RUNNING_SPEED);
         self.place = (x + self.velocity.0 * seconds, z + self.velocity.1 * seconds);
@@ -237,7 +238,7 @@ mod tests {
     };
 
     const STEP: f32 = 1.0 / 64.0;
-    const STREET: Bounds = Bounds { half_width: 12.0, half_length: 290.0 };
+    const STREET: Bounds = Bounds { middle: (0.0, 0.0), half: (12.0, 290.0) };
 
     fn tariffs() -> Tariffs {
         Tariffs::shipped().unwrap()

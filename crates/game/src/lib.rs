@@ -39,9 +39,11 @@ pub mod soak;
 pub mod street;
 pub mod textures;
 pub mod touch;
+pub mod town;
 pub mod tuning;
 pub mod view;
 pub mod weather;
+mod work;
 
 /// Everything that moves, without anything that draws.
 pub struct SimulationPlugin;
@@ -55,13 +57,13 @@ impl Plugin for SimulationPlugin {
             edge::EdgePlugin,
             ground::GroundPlugin,
             hazard::HazardPlugin,
-            lamps::LampsPlugin,
             parts::PartsPlugin,
             props::PropsPlugin,
             purse::PursePlugin,
             rides::RidesPlugin,
             runaway::RunawayPlugin,
             street::StreetPlugin,
+            town::TownPlugin,
             weather::WeatherPlugin,
         ));
     }

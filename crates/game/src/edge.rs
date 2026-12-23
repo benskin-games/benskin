@@ -3,7 +3,7 @@
 use avian3d::prelude::*;
 use bevy::prelude::*;
 
-use crate::street;
+use crate::ground::Town;
 
 /// How far the bank reaches over the ground, in metres. As much hangs over the void.
 pub const REACH: f32 = 1.0;
@@ -36,16 +36,14 @@ fn side(from: Vec2, to: Vec2) -> Transform {
     ))
 }
 
-fn spawn(mut commands: Commands) {
-    let (x, z) = (street::WIDTH / 2.0, street::HALF_LENGTH);
-    let corners = [Vec2::new(-x, -z), Vec2::new(x, -z), Vec2::new(x, z), Vec2::new(-x, z)];
-    for (at, &corner) in corners.iter().enumerate() {
+fn spawn(mut commands: Commands, town: Res<Town>) {
+    for (from, to) in town.0.outline() {
         commands.spawn((
             Name::new("Bank"),
             Bank,
             RigidBody::Static,
             Collider::cuboid(1.0, 1.0, 1.0),
-            side(corner, corners[(at + 1) % corners.len()]),
+            side(Vec2::new(from.0, from.1), Vec2::new(to.0, to.1)),
         ));
     }
 }

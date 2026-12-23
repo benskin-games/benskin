@@ -154,21 +154,36 @@ fn every_leg_of_the_bench_reaches_the_ground_of_the_real_street() {
 /// The high side of the ground is not always under the same leg.
 #[test]
 fn no_leg_floats_wherever_a_bench_stands_beside_the_road() {
-    let mut app = simulation();
-    let places = (-28..=28i8).flat_map(|step| [-6.5, 6.5].map(|x| (x, f32::from(step) * 10.0)));
-    for (x, z) in places {
-        app.world_mut().spawn(bench(x, z));
+    // Only the ground around the bike exists, so the bike goes along.
+    for part in -2..=2i8 {
+        let mut app = simulation();
+        app.update();
+        let middle = 120.0 * f32::from(part);
+        let world = app.world_mut();
+        let mut bikes = world.query_filtered::<&mut Transform, With<Bike>>();
+        bikes.single_mut(world).unwrap().translation = Vec3::new(0.0, 1.0, middle);
+        for _ in 0..200 {
+            app.update();
+        }
+        let steps = (-5..=5i8).map(|step| middle + f32::from(step) * 10.0);
+        let places = steps.flat_map(|z| [(-6.5, z), (6.5, z)]);
+        let benches: Vec<Entity> =
+            places.map(|(x, z)| app.world_mut().spawn(bench(x, z)).id()).collect();
+        app.update();
+        assert_no_leg_floats(&mut app, &benches);
     }
-    app.update();
-    let world = app.world_mut();
-    let mut benches = world.query_filtered::<&Transform, With<Bench>>();
-    let benches: Vec<Transform> = benches.iter(world).copied().collect();
-    assert_eq!(benches.len(), 57 * 2 + 1);
-    for place in benches {
+}
+
+fn assert_no_leg_floats(app: &mut App, benches: &[Entity]) {
+    for &bench in benches {
+        let place = app.world().get::<Transform>(bench).copied().unwrap_or_default();
         // The outer edges of the legs of the model.
         for (along, across) in [(-0.63, -0.17), (-0.63, 0.17), (0.63, -0.17), (0.63, 0.17)] {
             let foot = place.transform_point(Vec3::new(along, 0.0, across));
-            let gap = foot.y - ground_height(&mut app, foot).unwrap();
+            let Some(ground) = ground_height(app, foot) else {
+                unreachable!("no ground at {foot}")
+            };
+            let gap = foot.y - ground;
             assert!(gap < 2.0 * MILLIMETRE, "a leg floats {gap} m above the ground at {foot}");
         }
     }
