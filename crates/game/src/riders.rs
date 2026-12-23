@@ -237,12 +237,9 @@ struct Seen {
 
 type AnyBike = (Entity, Place, &'static LinearVelocity, Option<&'static OtherRider>);
 type Choosing = (Entity, &'static mut OtherRider, Place, &'static LinearVelocity);
-type Hazards<'w, 's> = Query<
-    'w,
-    's,
-    (Place, Has<Pothole>, Has<Puddle>),
-    Or<(With<Pothole>, With<Puddle>, With<Goat>)>,
->;
+/// A puddle that dried out has no collider, and nobody avoids it.
+type OnTheRoad = (Or<(With<Pothole>, With<Puddle>, With<Goat>)>, Without<ColliderDisabled>);
+type Hazards<'w, 's> = Query<'w, 's, (Place, Has<Pothole>, Has<Puddle>), OnTheRoad>;
 
 /// The bikes near the player at the start of a step, the player's included.
 #[derive(Resource, Default)]
@@ -297,7 +294,8 @@ fn choose(
                     kind,
                     across: rider.across(hazard.translation.x),
                     ahead: ahead(hazard.translation.z),
-                    half_width: width / 2.0,
+                    // A puddle grows in the rain.
+                    half_width: width * hazard.scale.x / 2.0,
                 }
             })
             .filter(|hazard| hazard.ahead.abs() < SEES)

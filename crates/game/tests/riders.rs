@@ -8,6 +8,7 @@ use benskin::{
     bike::{self, Bike, Controls, Motorbike, Wobbling},
     client::Client,
     ground::Shape,
+    hazard::{pothole, puddle},
     riders::{Far, OtherRider, RidersPlugin, Touched, Traffic, from_the_front},
 };
 use benskin_sim::{comfort::Mood, contact::Wobble, relief::Relief, riding::TOP_SPEED};
@@ -192,7 +193,7 @@ fn a_pothole_throws_another_rider_up_too() {
     put(&mut app, bike, -8.0);
     let rider = add_rider(&mut app, 1, -40.0);
     let x = place_of(&app, rider).x;
-    app.world_mut().spawn(benskin::hazard::pothole(x, -36.0));
+    app.world_mut().spawn(pothole(x, -36.0));
     let mut highest = 0.0f32;
     for _ in 0..2 * STEPS_PER_SECOND {
         app.update();
@@ -259,19 +260,33 @@ fn a_bike_that_wobbles_does_not_go_straight() {
     assert!((0.03..0.3).contains(&furthest), "{furthest}");
 }
 
-#[test]
-fn a_rider_avoids_a_pothole() {
+/// How far beside their line a rider passes a hazard, given by where it is, in metres.
+fn aside_from<Hazard: Bundle>(hazard: impl Fn(f32, f32) -> Hazard) -> f32 {
     let mut app = quiet_street();
     let bike = player(&mut app);
     put(&mut app, bike, -8.0);
     let rider = add_rider(&mut app, 1, -60.0);
     let line = place_of(&app, rider).x;
-    app.world_mut().spawn(benskin::hazard::pothole(line, -20.0));
+    app.world_mut().spawn(hazard(line, -20.0));
     while place_of(&app, rider).z < -20.0 {
         app.update();
     }
-    let aside = (place_of(&app, rider).x - line).abs();
+    (place_of(&app, rider).x - line).abs()
+}
+
+#[test]
+fn a_rider_avoids_a_pothole() {
+    let aside = aside_from(pothole);
     assert!(aside > 0.6, "{aside} m beside the middle of the pothole");
+}
+
+#[test]
+fn a_rider_avoids_the_edge_of_a_puddle_but_not_of_one_that_dried_out() {
+    // In the middle of so wide a puddle, a rider does not bother to go around it.
+    let aside = aside_from(|x, z| puddle(x + 1.0, z));
+    assert!(aside > 0.6, "{aside} m beside their line");
+    let aside = aside_from(|x, z| (puddle(x + 1.0, z), ColliderDisabled));
+    assert!(aside < 0.1, "{aside} m to avoid a puddle that nobody sees");
 }
 
 #[test]
