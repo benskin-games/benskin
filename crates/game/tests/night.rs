@@ -21,6 +21,7 @@ use benskin::{
     hazard::Pothole,
     lamps::{Headlamp, StreetLamp, headlamp_share, street_lamp_share},
     light::{Light, LightSettings, TimeOfDay, light_at},
+    look::LookInput,
     props::{LampPost, POST_SIZE},
     street::{self, Bump},
     view::ViewPlugin,
@@ -1388,7 +1389,7 @@ fn soaked_potholes_show(weather: Weather, lightness_apart: f32) {
     let mut weak = Vec::new();
     for hours in NIGHT_HOURS {
         app.insert_resource(TimeOfDay::new(hours));
-        for allowed in [0, default] {
+        for allowed in [0, 1, default] {
             app.world_mut().resource_mut::<LightSettings>().street_lamps = allowed;
             let mut worst = [f32::INFINITY; 2];
             for &hole in &holes {
@@ -1455,7 +1456,7 @@ fn every_speed_bump_stands_out_from_the_road_beside_it_at_night() {
         let mut look = world.query_filtered::<&MeshMaterial3d<StandardMaterial>, With<Bump>>();
         let id = look.iter(world).next().map(|material| material.id()).unwrap();
         let paint = world.resource::<Assets<StandardMaterial>>().get(id).unwrap().clone();
-        for allowed in [0, LightSettings::default().street_lamps] {
+        for allowed in [0, 1, LightSettings::default().street_lamps] {
             app.world_mut().resource_mut::<LightSettings>().street_lamps = allowed;
             let mut least = f32::INFINITY;
             for (z, corners) in &bumps {
@@ -1705,6 +1706,43 @@ fn a_lamp_post_stops_what_rides_into_it() {
     let gap = bike.translation.z - post.z;
     assert!((touching - 0.1..touching + 0.1).contains(&gap), "the bike is {gap} m from the post");
     assert!((bike.translation.x - post.x).abs() < 0.2, "the bike went around: {bike:?}");
+}
+
+/// A post is thinner than the bike: a camera that treats it as a wall jumps in front of it.
+#[test]
+fn the_camera_does_not_jump_at_a_lamp_post_while_the_player_looks_aside() {
+    for side in [1.0, -1.0] {
+        let mut app = street(13.0);
+        let look = |app: &mut App, pixels: f32| {
+            app.world_mut().resource_mut::<LookInput>().mouse = Vec2::new(pixels, 0.0);
+            app.update();
+        };
+        // About a quarter turn. A mouse that trembles then keeps the camera there.
+        look(&mut app, side * 630.0);
+        app.insert_resource(Controls { throttle: 0.6, steer: 0.0 });
+        let mut before = None;
+        let (mut step, mut aside) = (0.0f32, f32::INFINITY);
+        for frame in 0..1_000 {
+            look(&mut app, if frame % 2 == 0 { 0.1 } else { -0.1 });
+            let (bike, _) = bike_pose(&mut app);
+            let world = app.world_mut();
+            let mut cameras = world.query_filtered::<&Transform, With<Camera3d>>();
+            let Ok(camera) = cameras.single(world) else { unreachable!("not one camera") };
+            let seen = camera.translation - bike.translation;
+            // The camera needs a moment to turn.
+            if frame > 200 {
+                aside = aside.min(seen.x.abs());
+                step = step.max(before.map_or(0.0, |before: Vec3| seen.distance(before)));
+            }
+            before = Some(seen);
+        }
+        let (bike, _) = bike_pose(&mut app);
+        let posts = places::<LampPost>(&mut app);
+        let passed = posts.iter().filter(|post| post.z > bike.translation.z).count();
+        assert!(passed >= 2, "the bike only came to {}", bike.translation);
+        assert!(aside > 5.0, "the camera looks aside from only {aside} m");
+        assert!(step < 0.5, "the camera jumps {step} m in one frame, on side {side}");
+    }
 }
 
 /// Or every lamp counts as changed in every frame, and Bevy extracts it again.

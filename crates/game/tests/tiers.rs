@@ -133,6 +133,12 @@ fn the_cascades_follow_the_tier_and_grow_outwards_at_any_distance() {
         tap(&mut app, key);
         assert_eq!(shadows(&mut app).1.len(), count, "{key:?}");
     }
+    // Bevy draws no more than four, and one at least.
+    for (asked, count) in [(0, 1), (9, 4)] {
+        app.world_mut().resource_mut::<LightSettings>().cascades = asked;
+        app.update();
+        assert_eq!(shadows(&mut app).1.len(), count, "{asked} cascades");
+    }
     for distance in [0.0, 5.0, 25.0] {
         app.world_mut().resource_mut::<LightSettings>().shadow_distance = distance;
         app.update();
