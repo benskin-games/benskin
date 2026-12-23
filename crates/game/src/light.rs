@@ -580,7 +580,7 @@ fn apply_settings(
     }
     let distance = settings.shadow_distance.max(SHORTEST_SHADOW);
     // The browser keeps one cascade. WebGL2 set that limit. WebGPU draws up to four, but each one
-    // draws the street again, too much for a phone.
+    // draws the street again, and nobody has measured that on a phone yet.
     let num_cascades =
         if cfg!(target_arch = "wasm32") { 1 } else { settings.cascades.clamp(1, MOST_CASCADES) };
     let usual = CascadeShadowConfigBuilder::default();

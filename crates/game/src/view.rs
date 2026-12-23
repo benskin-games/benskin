@@ -26,6 +26,7 @@ use crate::{
     hazard::{self, Goat, Puddle},
     light::{self, LightPlugin},
     look::{self, Captured, Device, Look as CameraLook, LookInput, LookSettings, Pad},
+    props::LampPost,
     sky::SkyPlugin,
     street::{self, Bump},
     textures::{self, TextureTier},
@@ -505,8 +506,9 @@ pub(crate) fn follow(
     camera.look_at(target, Vec3::Y);
 }
 
-/// What the camera may not pass through, with how it moves.
-type Solids<'w, 's> = Query<'w, 's, &'static RigidBody, Without<Sensor>>;
+/// What the camera may not pass through, with how it moves. A lamp post is thinner than the bike and
+/// hides nothing, so the camera passes it without a jump.
+type Solids<'w, 's> = Query<'w, 's, &'static RigidBody, (Without<Sensor>, Without<LampPost>)>;
 
 /// Brings the camera in front of the wall or ground between it and the point it looks at. Whatever
 /// moves, such as another moto-taxi, passes without a jump of the camera.
