@@ -1,10 +1,11 @@
 //! Everything the player sees and presses.
 
-use std::{f32::consts::FRAC_PI_2, marker::PhantomData};
+use std::{collections::HashMap, f32::consts::FRAC_PI_2, marker::PhantomData};
 
 use avian3d::prelude::{LinearVelocity, RigidBody, Sensor, SpatialQuery, SpatialQueryFilter};
 use benskin_sim::{
     comfort::Mood,
+    map::{BuildingKind, Map},
     relief::{Relief, Surface},
 };
 use benskin_streaming::plugin::{StreamingPlugin, StreamingViewer};
@@ -23,13 +24,15 @@ use crate::{
     bike::{self, Bike, Controls},
     client::{self, Client},
     edge::Bank,
-    ground::{self, Grid, Ground, Shape},
+    ground::{self, Grid, Ground, Piece, Road, Shape, Stretch, Town, Yards},
     hazard::{self, Goat, Puddle},
     look::{self, Captured, Device, Look as CameraLook, LookInput, LookSettings, Pad},
     sky::SkyPlugin,
     street::{self, Bump},
     textures::{self, TextureTier},
     touch::{self, Halves},
+    town::Built,
+    work::Work,
 };
 
 const CAMERA_OFFSET: Vec3 = Vec3::new(0.0, 4.0, 8.0);
@@ -73,8 +76,9 @@ const STEEPEST_SHOWN: f32 = 0.45;
 /// Up to this distance from the camera, in metres, a piece of ground shows all its detail. This is
 /// just under the length of a piece, so two pieces do at most.
 const NEAR: f32 = 20.0;
-/// Up to this distance, it shows its holes and bumps. Five pieces do at most, with the near ones.
-const MIDDLE: f32 = 50.0;
+/// Up to this distance, it shows its holes and bumps. Four pieces of a street do at most, with the
+/// near ones.
+const MIDDLE: f32 = 40.0;
 /// Further than the camera sees, in metres.
 const OUT_OF_SIGHT: f32 = 2_000.0;
 /// The part of the road, on each side of the middle, that shows the triangles of the collider.
@@ -82,13 +86,30 @@ const NEAR_ROAD: f32 = 3.0;
 
 // Where the corners of the drawn ground are: distances from the middle of the street, in metres.
 const NEAR_SIDES: [f32; 9] = [NEAR_ROAD, 3.5, 4.0, 5.0, 6.0, 8.0, 12.0, 19.0, 30.0];
+/// The near sides, where another street leaves the main one.
+const NEAR_STREET: [f32; 16] =
+    [NEAR_ROAD, 3.5, 4.0, 5.0, 6.0, 7.0, 8.0, 10.0, 12.0, 14.0, 16.0, 19.0, 21.0, 23.0, 26.0, 30.0];
 const MIDDLE_COLUMNS: [f32; 14] =
-    [0.0, 0.5, 1.0, 1.5, 2.0, 2.5, 3.0, 3.75, 4.5, 6.0, 8.0, 12.0, 19.0, 30.0];
-const FAR_COLUMNS: [f32; 5] = [0.0, 2.5, 6.0, 12.0, 30.0];
+    [0.0, 0.5, 1.0, 1.5, 2.0, 2.5, 3.0, 4.0, 5.0, 6.0, 8.0, 12.0, 19.0, 30.0];
+const MIDDLE_STREET: [f32; 19] = [
+    0.0, 0.5, 1.0, 1.5, 2.0, 2.5, 3.0, 4.0, 5.0, 6.0, 8.0, 10.0, 12.0, 14.0, 16.0, 19.0, 23.0,
+    26.0, 30.0,
+];
+// The same across the other streets.
+const NEAR_OTHER: [f32; 15] =
+    [0.0, 0.5, 1.0, 1.5, 2.0, 2.5, 3.0, 3.5, 4.0, 5.0, 6.0, 7.0, 8.0, 9.0, 10.0];
+const MIDDLE_OTHER: [f32; 8] = [0.0, 1.0, 2.0, 3.0, 4.0, 6.0, 8.0, 10.0];
+const FAR_OTHER: [f32; 3] = [0.0, 4.0, 10.0];
+const FAR_COLUMNS: [f32; 4] = [0.0, 4.5, 12.0, 30.0];
 // Rows of cells along a piece.
 const NEAR_SIDE_ROWS: u16 = 40;
-const MIDDLE_ROWS: u16 = 30;
-const FAR_ROWS: u16 = 4;
+const MIDDLE_ROWS: u16 = 17;
+/// The same where another street leaves: the bike rides there too.
+const MIDDLE_STREET_ROWS: u16 = 20;
+const MIDDLE_OTHER_ROWS: u16 = 12;
+const FAR_ROWS: u16 = 2;
+/// Length of a cell of a stretch seen from far, in metres.
+const FAR_STEP: f32 = 20.0;
 // How far around a corner the light looks for the slope there: half a cell, in metres.
 const NEAR_REACH: f32 = 0.125;
 const MIDDLE_REACH: f32 = 0.33;
@@ -124,7 +145,14 @@ impl Plugin for ViewPlugin {
             .add_plugins(SkyPlugin)
             .add_systems(Startup, spawn_camera)
             .add_systems(PreUpdate, read_input.after(bevy::input::InputSystems))
-            .add_systems(Update, (dress_clients, dress_the_ground, (look_around, follow).chain()));
+            .add_systems(PostStartup, dress_the_map)
+            .add_systems(
+                Update,
+                (
+                    (prepare_the_ground, dress_the_ground, hide_the_far_look).chain(),
+                    (dress_clients, dress_buildings, (look_around, follow).chain()),
+                ),
+            );
 
         let bump = Cylinder::new(street::BUMP_RADIUS, street::BUMP_LENGTH);
         let boxed = Cuboid::from_size;
@@ -349,9 +377,22 @@ fn surface_color(surface: Surface) -> Color {
     }
 }
 
-/// The piece of ground centred at `z` along the street, with its colours in its corners.
-fn ground_mesh(relief: &Relief, z: f32, columns: &[f32], rows: u16, reach: f32) -> Mesh {
-    let Grid { mut corners, mut triangles, columns } = Grid::new(relief, z, columns, rows);
+/// Which corners a mesh of the ground has, and how it looks.
+struct Detail {
+    /// Places along `x` around the middle of the mesh, in metres.
+    columns: Vec<f32>,
+    /// The same along `z`.
+    rows: Vec<f32>,
+    /// How far around a corner the light looks for the slope there.
+    reach: f32,
+    /// From how far the camera sees it, and up to how far.
+    seen: (f32, f32),
+}
+
+/// The ground around `middle`, with its colours in its corners.
+fn ground_mesh(relief: &Relief, middle: (f32, f32), detail: &Detail) -> Mesh {
+    let &Detail { ref columns, ref rows, reach, .. } = detail;
+    let Grid { mut corners, mut triangles, columns } = Grid::over(relief, middle, columns, rows);
     let last_row = corners.len() as u32 - columns;
     let last_column = columns - 1;
     // Counter-clockwise from above.
@@ -372,11 +413,14 @@ fn ground_mesh(relief: &Relief, z: f32, columns: &[f32], rows: u16, reach: f32) 
         triangles.extend([[top, low, next], [next, low, next_low]]);
     }
 
-    let normals: Vec<_> =
-        corners.iter().map(|at| shown_normal(relief, at.x, z + at.z, reach)).collect();
+    let normals: Vec<_> = corners
+        .iter()
+        .map(|at| shown_normal(relief, middle.0 + at.x, middle.1 + at.z, reach))
+        .collect();
     let colors: Vec<_> = corners
         .iter()
-        .map(|at| surface_color(relief.surface(at.x, z + at.z)).to_linear().to_f32_array())
+        .map(|at| surface_color(relief.surface(middle.0 + at.x, middle.1 + at.z)))
+        .map(|color| color.to_linear().to_f32_array())
         .collect();
     Mesh::new(PrimitiveTopology::TriangleList, RenderAssetUsages::RENDER_WORLD)
         .with_inserted_attribute(Mesh::ATTRIBUTE_POSITION, corners)
@@ -401,38 +445,239 @@ fn left_of(right: &[f32]) -> Vec<f32> {
     right.iter().rev().map(|x| -x).collect()
 }
 
-/// Each piece has meshes with less and less detail, and the camera sees the ones for its distance.
+/// The same places on both sides of the middle, from left to right.
+fn on_both_sides(left: &[f32], right: &[f32]) -> Vec<f32> {
+    let mut places = left_of(left);
+    places.extend(right.iter().filter(|x| **x != 0.0));
+    places
+}
+
+/// Rows of the same length, and one more at each end where the collider has one.
+fn with_a_row_next_to_the_ends(cells: u16) -> Vec<f32> {
+    let mut rows = ground::even(cells);
+    let fine = ground::even(ground::ROWS);
+    rows.insert(rows.len() - 1, fine[fine.len() - 2]);
+    rows.insert(1, fine[1]);
+    rows
+}
+
+/// The meshes of a piece, with less and less detail. The camera sees the ones for its distance.
+fn details(road: Road) -> Vec<Detail> {
+    let detail =
+        |columns, rows, reach, from, until| Detail { columns, rows, reach, seen: (from, until) };
+    let Road::Main { left, right } = road else {
+        // The corners of the near mesh are corners of the collider.
+        let along = |cells| ground::even(cells);
+        let near = on_both_sides(&NEAR_OTHER, &NEAR_OTHER);
+        let middle = on_both_sides(&MIDDLE_OTHER, &MIDDLE_OTHER);
+        let far = on_both_sides(&FAR_OTHER, &FAR_OTHER);
+        let turned = |columns, rows| {
+            if road == Road::Across { (rows, columns) } else { (columns, rows) }
+        };
+        let (near, near_rows) = if road == Road::Crossing {
+            (along(ground::SIDE_CELLS), along(ground::SIDE_CELLS))
+        } else {
+            turned(near, along(ground::SIDE_CELLS))
+        };
+        let (middle, middle_rows) = if road == Road::Crossing {
+            (middle.clone(), middle)
+        } else {
+            turned(middle, along(MIDDLE_OTHER_ROWS))
+        };
+        let (far, far_rows) =
+            if road == Road::Crossing { (far.clone(), far) } else { turned(far, along(FAR_ROWS)) };
+        return vec![
+            detail(near, near_rows, NEAR_REACH, 0.0, NEAR),
+            detail(middle, middle_rows, MIDDLE_REACH, NEAR, MIDDLE),
+            detail(far, far_rows, FAR_REACH, MIDDLE, OUT_OF_SIGHT),
+        ];
+    };
+    let near_road = ground::columns().into_iter().filter(|x| x.abs() <= NEAR_ROAD).collect();
+    let near = |street| if street { &NEAR_STREET[..] } else { &NEAR_SIDES[..] };
+    let near_rows = ground::even(NEAR_SIDE_ROWS);
+    let middle = |street| if street { &MIDDLE_STREET[..] } else { &MIDDLE_COLUMNS[..] };
+    vec![
+        detail(near_road, ground::even(ground::ROWS), NEAR_REACH, 0.0, NEAR),
+        detail(left_of(near(left)), near_rows.clone(), NEAR_REACH, 0.0, NEAR),
+        detail(near(right).to_vec(), near_rows, NEAR_REACH, 0.0, NEAR),
+        detail(
+            on_both_sides(middle(left), middle(right)),
+            // The heights of the last row fit the next piece, and only there.
+            with_a_row_next_to_the_ends(if left || right {
+                MIDDLE_STREET_ROWS
+            } else {
+                MIDDLE_ROWS
+            }),
+            MIDDLE_REACH,
+            NEAR,
+            MIDDLE,
+        ),
+        detail(
+            on_both_sides(&FAR_COLUMNS, &FAR_COLUMNS),
+            ground::even(FAR_ROWS),
+            FAR_REACH,
+            MIDDLE,
+            OUT_OF_SIGHT,
+        ),
+    ]
+}
+
+/// The meshes of a piece of ground, in the order of its details.
+fn piece_meshes(relief: &Relief, piece: Piece) -> Vec<(Mesh, VisibilityRange)> {
+    details(piece.road)
+        .iter()
+        .map(|detail| {
+            let (from, until) = detail.seen;
+            (ground_mesh(relief, piece.middle, detail), VisibilityRange::abrupt(from, until))
+        })
+        .collect()
+}
+
+/// A stretch as the camera sees it before its pieces exist: one mesh with little detail.
+fn far_mesh(relief: &Relief, stretch: &Stretch) -> Mesh {
+    let area = stretch.area();
+    let (width, length) = area.size();
+    let middle = area.middle();
+    let along = |length: f32| -> Vec<f32> {
+        let cells = (length / FAR_STEP).round().max(1.0) as u16;
+        (0..=cells).map(|cell| length * (f32::from(cell) / f32::from(cells) - 0.5)).collect()
+    };
+    let main = matches!(stretch.pieces.first(), Some(Piece { road: Road::Main { .. }, .. }));
+    let across = if main {
+        on_both_sides(&FAR_COLUMNS, &FAR_COLUMNS)
+    } else {
+        on_both_sides(&FAR_OTHER, &FAR_OTHER)
+    };
+    let (columns, rows) =
+        if width > length && !main { (along(width), across) } else { (across, along(length)) };
+    let detail = Detail { columns, rows, reach: FAR_REACH, seen: (0.0, OUT_OF_SIGHT) };
+    ground_mesh(&relief.within(&area), middle, &detail)
+}
+
+/// The meshes of a piece that another thread makes.
+#[derive(Component)]
+struct Dressing(Option<Work<Vec<(Mesh, VisibilityRange)>>>);
+
+/// A piece that the camera can see.
+#[derive(Component)]
+struct Dressed;
+
+/// Starts to make the meshes of each new piece.
+fn prepare_the_ground(
+    mut commands: Commands,
+    shape: Res<Shape>,
+    pieces: Query<(Entity, &Ground), Added<Ground>>,
+) {
+    for (entity, &Ground(piece)) in &pieces {
+        let relief = shape.0.within(&piece.area());
+        let work = Work::start(move || piece_meshes(&relief, piece));
+        commands.entity(entity).insert(Dressing(Some(work)));
+    }
+}
+
+/// Shows the pieces whose meshes are ready. The camera waits only for the ones next to it: the
+/// others still look right from far. One piece in each frame, so that no frame is late.
 fn dress_the_ground(
+    mut commands: Commands,
+    mut meshes: ResMut<Assets<Mesh>>,
+    earth: Res<Earth>,
+    camera: Single<&Transform, With<Camera3d>>,
+    mut pieces: Query<(Entity, &Ground, &mut Dressing)>,
+) {
+    let Vec3 { x, z, .. } = camera.translation;
+    let mut left = 1;
+    for (entity, ground, mut dressing) in &mut pieces {
+        let urgent = ground.0.area().distance(x, z) < NEAR;
+        if !urgent && (left == 0 || !dressing.0.as_ref().is_some_and(Work::is_ready)) {
+            continue;
+        }
+        let Some(work) = dressing.0.take() else { continue };
+        left -= i32::from(!urgent);
+        let mut looks = work.finish().into_iter().map(|(mesh, range)| {
+            let material = MeshMaterial3d(earth.0.clone());
+            (Mesh3d(meshes.add(mesh)), material, range, NotShadowCaster)
+        });
+        let mut piece = commands.entity(entity);
+        piece.remove::<Dressing>().insert((Dressed, Visibility::default()));
+        if let Some(own) = looks.next() {
+            piece.insert(own);
+        }
+        for look in looks {
+            piece.with_child(look);
+        }
+    }
+}
+
+/// The far look of each stretch, and the yards. They never go away.
+fn dress_the_map(
     mut commands: Commands,
     shape: Res<Shape>,
     mut meshes: ResMut<Assets<Mesh>>,
     earth: Res<Earth>,
-    pieces: Query<(Entity, &Transform), Added<Ground>>,
+    stretches: Query<(Entity, &Stretch)>,
+    yards: Query<Entity, With<Yards>>,
+    town: Res<Town>,
 ) {
-    if pieces.is_empty() {
-        return;
+    let mut dress = |entity: Entity, mesh: Mesh| {
+        let look = (Mesh3d(meshes.add(mesh)), MeshMaterial3d(earth.0.clone()), NotShadowCaster);
+        commands.entity(entity).insert(look);
+    };
+    for (entity, stretch) in &stretches {
+        dress(entity, far_mesh(&shape.0, stretch));
     }
-    let near_road: Vec<f32> =
-        ground::columns().into_iter().filter(|x| x.abs() <= NEAR_ROAD).collect();
-    let across = |right: &[f32]| [left_of(&right[1..]), right.to_vec()].concat();
-    let (middle, far) = (across(&MIDDLE_COLUMNS), across(&FAR_COLUMNS));
-    for (piece, transform) in &pieces {
-        let mut look = |columns: &[f32], rows, reach, from, until| {
-            let mesh = ground_mesh(&shape.0, transform.translation.z, columns, rows, reach);
-            (
-                Mesh3d(meshes.add(mesh)),
-                MeshMaterial3d(earth.0.clone()),
-                VisibilityRange::abrupt(from, until),
-                NotShadowCaster,
-            )
-        };
-        commands
-            .entity(piece)
-            .insert(look(&near_road, ground::ROWS, NEAR_REACH, 0.0, NEAR))
-            .with_child(look(&left_of(&NEAR_SIDES), NEAR_SIDE_ROWS, NEAR_REACH, 0.0, NEAR))
-            .with_child(look(&NEAR_SIDES, NEAR_SIDE_ROWS, NEAR_REACH, 0.0, NEAR))
-            .with_child(look(&middle, MIDDLE_ROWS, MIDDLE_REACH, NEAR, MIDDLE))
-            .with_child(look(&far, FAR_ROWS, FAR_REACH, MIDDLE, OUT_OF_SIGHT));
+    for entity in &yards {
+        dress(entity, yards_mesh(&shape.0, &town.0));
+    }
+}
+
+fn yards_mesh(relief: &Relief, map: &Map) -> Mesh {
+    let (corners, triangles) = ground::yards_grid(map);
+    let color = |at: &Vec3| surface_color(relief.surface(at.x, at.z)).to_linear().to_f32_array();
+    let colors: Vec<_> = corners.iter().map(color).collect();
+    Mesh::new(PrimitiveTopology::TriangleList, RenderAssetUsages::RENDER_WORLD)
+        .with_inserted_attribute(Mesh::ATTRIBUTE_NORMAL, vec![Vec3::Y; corners.len()])
+        .with_inserted_attribute(Mesh::ATTRIBUTE_POSITION, corners)
+        .with_inserted_attribute(Mesh::ATTRIBUTE_COLOR, colors)
+        .with_inserted_indices(Indices::U32(triangles.into_flattened()))
+}
+
+/// Hides the far look of each stretch while all its pieces show themselves.
+fn hide_the_far_look(
+    mut stretches: Query<(&Stretch, &mut Visibility)>,
+    dressed: Query<(), With<Dressed>>,
+) {
+    for (stretch, mut visibility) in &mut stretches {
+        let here = stretch.here();
+        let shown = !here.is_empty() && here.iter().all(|&piece| dressed.contains(piece));
+        visibility.set_if_neq(if shown { Visibility::Hidden } else { Visibility::Inherited });
+    }
+}
+
+fn building_color(kind: BuildingKind) -> Color {
+    match kind {
+        BuildingKind::House => Color::srgb_u8(0xb9, 0xb2, 0xa6),
+        BuildingKind::Shop => Color::srgb_u8(0x9a, 0xa8, 0xa0),
+        BuildingKind::Bar => Color::srgb_u8(0xa8, 0x8f, 0x9c),
+        BuildingKind::Bank => Color::srgb_u8(0xd6, 0xd2, 0xc8),
+        BuildingKind::TallBuilding => Color::srgb_u8(0x8e, 0x92, 0x99),
+        BuildingKind::Goods => Color::srgb_u8(0x7d, 0x9a, 0x55),
+        BuildingKind::PoliceHut => Color::srgb_u8(0x2e, 0x4a, 0x7d),
+    }
+}
+
+/// One mesh for all the boxes and one material for each kind, so they take few draw calls.
+fn dress_buildings(
+    mut commands: Commands,
+    mut meshes: ResMut<Assets<Mesh>>,
+    mut materials: ResMut<Assets<StandardMaterial>>,
+    mut looks: Local<Option<Handle<Mesh>>>,
+    mut colors: Local<HashMap<BuildingKind, Handle<StandardMaterial>>>,
+    buildings: Query<(Entity, &Built), Added<Built>>,
+) {
+    for (building, &Built(kind)) in &buildings {
+        let mesh = looks.get_or_insert_with(|| meshes.add(Cuboid::from_size(Vec3::ONE))).clone();
+        let material = colors.entry(kind).or_insert_with(|| materials.add(building_color(kind)));
+        commands.entity(building).insert((Mesh3d(mesh), MeshMaterial3d(material.clone())));
     }
 }
 
@@ -554,7 +799,6 @@ mod tests {
     use super::*;
     use crate::{
         daylight::{MORNING, NIGHT},
-        ground,
         lamps::{self, HEADLAMP_POWER},
         weather::Day,
     };
@@ -572,12 +816,10 @@ mod tests {
             touch::{TouchInput, TouchPhase},
         },
         mesh::VertexAttributeValues,
+        time::TimeUpdateStrategy,
         window::WindowResolution,
     };
-    use std::{
-        collections::{BTreeSet, HashMap},
-        f32::consts::PI,
-    };
+    use std::{collections::BTreeSet, f32::consts::PI, time::Duration};
 
     #[test]
     fn keyboard_steers_and_accelerates() {
@@ -656,11 +898,53 @@ mod tests {
         app.init_resource::<Assets<Mesh>>().init_resource::<Assets<StandardMaterial>>();
         app.add_plugins((MinimalPlugins, TransformPlugin, InputPlugin))
             .add_plugins((crate::SimulationPlugin, ViewPlugin))
-            .insert_resource(Day::under(Sky::always(Weather::Dry)).at_hour(hour));
+            .insert_resource(Day::under(Sky::always(Weather::Dry)).at_hour(hour))
+            .insert_resource(TimeUpdateStrategy::ManualDuration(Duration::from_micros(15_625)));
         app.finish();
         app.cleanup();
-        app.update();
+        go_to(&mut app, 0.0, 0.0);
         app
+    }
+
+    /// Places all over the map: streets, crossings, a yard and the road out.
+    const PLACES: [(f32, f32); 14] = [
+        (0.0, 0.0),
+        (0.0, 90.0),
+        (0.0, -30.0),
+        (3.0, -68.0),
+        (0.0, -150.0),
+        (0.0, -161.0),
+        (0.0, -320.0),
+        (0.0, -850.0),
+        (24.0, -150.0),
+        (60.0, 90.0),
+        (120.0, -70.0),
+        (-120.0, 90.0),
+        (-180.0, -150.0),
+        (60.0, 20.0),
+    ];
+
+    /// Puts the bike there, and waits until the ground around it shows itself.
+    fn go_to(app: &mut App, x: f32, z: f32) {
+        app.update();
+        for _ in 0..3 {
+            let height = app.world().resource::<Shape>().0.height(x, z) + 0.6;
+            let world = app.world_mut();
+            let mut bikes = world.query_filtered::<&mut Transform, With<Bike>>();
+            bikes.single_mut(world).unwrap().translation = Vec3::new(x, height, z);
+            app.update();
+        }
+        let world = app.world_mut();
+        let mut waiting = world.query::<&Dressing>();
+        for _ in 0..5_000 {
+            if waiting.iter(app.world()).count() == 0 {
+                app.update();
+                return;
+            }
+            std::thread::sleep(Duration::from_millis(1));
+            app.update();
+        }
+        panic!("the ground around {x}, {z} never shows itself");
     }
 
     fn triangles(mesh: &Mesh) -> Vec<Triangle3d> {
@@ -670,22 +954,31 @@ mod tests {
     #[test]
     fn the_player_sees_the_ground_that_the_bike_rides_on() {
         let mut app = dressed_street();
-        let world = app.world_mut();
-        let mut pieces = world.query_filtered::<(&Collider, &Mesh3d), With<Ground>>();
-        let meshes = world.resource::<Assets<Mesh>>();
         let mut compared = 0;
-        for (collider, mesh) in pieces.iter(world) {
-            let seen = triangles(meshes.get(&mesh.0).unwrap());
-            // The hanging edges are the only triangles that do not face up.
-            let top = seen.iter().filter(|triangle| triangle.normal().unwrap().y > 0.5);
-            for triangle in top.step_by(11) {
-                let at = triangle.centroid();
-                let from = at + Vec3::Y;
-                let hit =
-                    collider.cast_ray(Vec3::ZERO, Quat::IDENTITY, from, Vec3::NEG_Y, 2.0, true);
-                let height = from.y - hit.unwrap().0;
-                assert!((height - at.y).abs() < 1e-3, "{height} is not {} at {at}", at.y);
-                compared += 1;
+        for (x, z) in PLACES {
+            go_to(&mut app, x, z);
+            let world = app.world_mut();
+            let mut pieces = world.query::<(&Collider, &Mesh3d, &Ground)>();
+            let meshes = world.resource::<Assets<Mesh>>();
+            for (collider, mesh, ground) in pieces.iter(world) {
+                let seen = triangles(meshes.get(&mesh.0).unwrap());
+                // The hanging edges are the only triangles that do not face up. Beside the road,
+                // the player sees less detail.
+                let on_the_road = |at: Vec3| match ground.0.road {
+                    Road::Across => at.z.abs() < 4.0,
+                    Road::Along => at.x.abs() < 4.0,
+                    Road::Main { .. } | Road::Crossing => true,
+                };
+                let top = seen.iter().filter(|it| it.normal().unwrap().y > 0.5);
+                for triangle in top.filter(|it| on_the_road(it.centroid())).step_by(37) {
+                    let at = triangle.centroid();
+                    let from = at + Vec3::Y;
+                    let hit =
+                        collider.cast_ray(Vec3::ZERO, Quat::IDENTITY, from, Vec3::NEG_Y, 2.0, true);
+                    let height = from.y - hit.unwrap().0;
+                    assert!((height - at.y).abs() < 1e-3, "{height} is not {} at {at}", at.y);
+                    compared += 1;
+                }
             }
         }
         assert!(compared > 10_000, "only {compared} triangles compared");
@@ -734,47 +1027,60 @@ mod tests {
     fn the_street_stays_inside_the_triangle_budget() {
         const BUDGET: usize = 60_000;
         let mut app = dressed_street();
-        let world = app.world_mut();
-        let mut looks = world.query::<(&GlobalTransform, &Mesh3d, Option<&VisibilityRange>)>();
-        let meshes = world.resource::<Assets<Mesh>>();
-        let looks: Vec<_> = looks
-            .iter(world)
-            .map(|(place, mesh, range)| {
-                let count = triangles(meshes.get(&mesh.0).unwrap()).len();
-                (place.translation(), range, count)
-            })
-            .collect();
-        assert!(looks.iter().any(|(_, range, _)| range.is_none()), "nothing but the ground");
-        // The camera looks towards -z, and a piece reaches half its length around its middle.
-        let count = |camera: Vec3, all_around: bool| {
-            let near = looks.iter().filter(|(place, range, _)| {
-                let ahead = place.z - ground::PIECE_LENGTH / 2.0 < camera.z;
-                let shown = range.is_none_or(|it| it.is_visible_at_all(camera.distance(*place)));
-                shown && (ahead || all_around)
+        let mut worst = 0;
+        for (x, z) in PLACES {
+            go_to(&mut app, x, z);
+            let everything = drawn(&mut app, false);
+            assert!(everything.iter().any(|(_, range, _)| range.is_none()), "only the ground");
+            let most = cameras_around(x, z).map(|camera| {
+                let shown = everything.iter().filter(|look| is_shown(look, camera));
+                shown.map(|(.., mesh)| mesh.len()).sum::<usize>()
             });
-            near.map(|(_, _, count)| count).sum::<usize>()
-        };
-        let most = |all_around| {
-            let cameras = (-300..=300i16).map(|z| Vec3::new(0.0, CAMERA_OFFSET.y, f32::from(z)));
-            cameras.map(|camera| count(camera, all_around)).max().unwrap()
-        };
-        println!("{} triangles all around, {} ahead", most(true), most(false));
-        assert!((1..=BUDGET).contains(&most(true)), "{} triangles", most(true));
+            worst = worst.max(most.max().unwrap());
+        }
+        println!("{worst} triangles all around");
+        assert!((1..=BUDGET).contains(&worst), "{worst} triangles");
     }
 
-    /// A mesh of the ground, where it is, and from how far the camera sees it.
-    type Drawn = (Vec3, VisibilityRange, Vec<Triangle3d>);
+    /// A mesh, where it is, and from how far the camera sees it. Without a range, it always does.
+    type Drawn = (Vec3, Option<VisibilityRange>, Vec<Triangle3d>);
 
-    fn drawn_ground(app: &mut App) -> Vec<Drawn> {
+    /// Every mesh that is not hidden, or only the ones of the ground.
+    fn drawn(app: &mut App, only_ground: bool) -> Vec<Drawn> {
         let world = app.world_mut();
-        let mut looks = world.query::<(&GlobalTransform, &Mesh3d, &VisibilityRange)>();
+        let mut looks = world.query::<(
+            &GlobalTransform,
+            &Mesh3d,
+            &MeshMaterial3d<StandardMaterial>,
+            Option<&VisibilityRange>,
+            Option<&Visibility>,
+        )>();
         let meshes = world.resource::<Assets<Mesh>>();
-        let looks = looks.iter(world);
+        let earth = &world.resource::<Earth>().0;
         looks
-            .map(|(place, mesh, range)| {
-                (place.translation(), range.clone(), triangles(meshes.get(&mesh.0).unwrap()))
+            .iter(world)
+            .filter(|(.., visibility)| *visibility != Some(&Visibility::Hidden))
+            .filter(|(_, _, material, ..)| !only_ground || material.0 == *earth)
+            .map(|(place, mesh, _, range, _)| {
+                (place.translation(), range.cloned(), triangles(meshes.get(&mesh.0).unwrap()))
             })
             .collect()
+    }
+
+    fn drawn_ground(app: &mut App) -> Vec<Drawn> {
+        drawn(app, true)
+    }
+
+    fn is_shown((place, range, _): &Drawn, camera: Vec3) -> bool {
+        range.as_ref().is_none_or(|range| range.is_visible_at_all(camera.distance(*place)))
+    }
+
+    /// Where the camera can be while the bike is around `x`, `z`.
+    fn cameras_around(x: f32, z: f32) -> impl Iterator<Item = Vec3> {
+        (-12..=12i16).flat_map(move |back| {
+            [-10.0, -4.0, 0.0, 4.0, 10.0]
+                .map(|aside| Vec3::new(x + aside, CAMERA_OFFSET.y, z + f32::from(back)))
+        })
     }
 
     /// Where the camera is when the bike stands at `x`, `z` and heads along the street.
@@ -785,47 +1091,63 @@ mod tests {
     #[test]
     fn the_ground_takes_a_third_of_the_triangle_budget() {
         const LIMIT: usize = 20_000;
-        let ground = drawn_ground(&mut dressed_street());
-        let count = |camera: Vec3| {
-            let shown = ground
-                .iter()
-                .filter(|(place, range, _)| range.is_visible_at_all(camera.distance(*place)));
-            shown.fold((0, 0), |(all, meshes), (.., mesh)| (all + mesh.len(), meshes + 1))
-        };
-        let cameras = (-1_240..=1_240i16).flat_map(|step| {
-            [0.0, 4.0, 15.0].map(|x| Vec3::new(x, CAMERA_OFFSET.y, f32::from(step) * 0.25))
-        });
-        let (most, meshes) = cameras.map(count).max().unwrap();
-        println!("ground alone: {most} triangles all around, in {meshes} meshes");
-        assert!((1..=LIMIT).contains(&most), "{most} triangles");
+        let mut app = dressed_street();
+        let mut worst = (0, 0, Vec3::ZERO);
+        for (x, z) in PLACES {
+            go_to(&mut app, x, z);
+            let ground = drawn_ground(&mut app);
+            for camera in cameras_around(x, z) {
+                let shown = ground.iter().filter(|look| is_shown(look, camera));
+                let (most, meshes) =
+                    shown.fold((0, 0), |(all, meshes), (.., mesh)| (all + mesh.len(), meshes + 1));
+                if most > worst.0 {
+                    worst = (most, meshes, camera);
+                }
+            }
+        }
+        let (most, meshes, camera) = worst;
+        println!("ground alone: {most} triangles all around, in {meshes} meshes, at {camera}");
+        assert!((1..=LIMIT).contains(&most), "{most} triangles at {camera}");
     }
 
     #[test]
     fn the_bike_rides_on_more_detail_than_the_player_sees() {
         let mut app = dressed_street();
         let world = app.world_mut();
-        let mut pieces = world.query_filtered::<&Collider, With<Ground>>();
-        for collider in pieces.iter(world) {
+        let mut pieces = world.query::<(&Collider, &Ground)>();
+        for (collider, ground) in pieces.iter(world) {
             let triangles = collider.shape().as_trimesh().unwrap().indices().len();
-            assert_eq!(triangles, 8_960, "cells of 25 cm on the road");
+            match ground.0.road {
+                Road::Main { left: false, right: false } => {
+                    assert_eq!(triangles, 8_960, "cells of 25 cm on the road");
+                }
+                Road::Main { .. } => assert!(triangles > 8_960, "a street needs more cells"),
+                _ => assert_eq!(triangles, 3_200, "cells of 50 cm on the other streets"),
+            }
         }
     }
 
     #[test]
     fn every_camera_sees_the_whole_street_once() {
-        let ground = drawn_ground(&mut dressed_street());
+        let mut app = dressed_street();
         let from_above = |mesh: &[Triangle3d]| -> f32 {
             mesh.iter().map(|it| it.area() * it.normal().unwrap().y.max(0.0)).sum()
         };
-        let whole = street::WIDTH * street::HALF_LENGTH * 2.0;
-        for step in -124..=124i16 {
-            for x in [-20.0, 0.0, 20.0] {
-                let camera = Vec3::new(x, CAMERA_OFFSET.y, f32::from(step) * 2.5);
-                let shown = ground
-                    .iter()
-                    .filter(|(place, range, _)| range.is_visible_at_all(camera.distance(*place)));
-                let area: f32 = shown.map(|(.., mesh)| from_above(mesh)).sum();
-                assert!((area - whole).abs() < 1.0, "{area} of {whole} square metres at {camera}");
+        // The neighbourhood, then the rest of the road.
+        let whole = 380.0 * 400.0 + 60.0 * (100.0 + 660.0);
+        for (x, z) in PLACES {
+            go_to(&mut app, x, z);
+            let ground: Vec<_> = drawn_ground(&mut app)
+                .into_iter()
+                .map(|look| {
+                    let area = from_above(&look.2);
+                    (look, area)
+                })
+                .collect();
+            for camera in cameras_around(x, z) {
+                let shown = ground.iter().filter(|(look, _)| is_shown(look, camera));
+                let area: f32 = shown.map(|(_, area)| area).sum();
+                assert!((area - whole).abs() < 20.0, "{area} of {whole} square metres at {camera}");
             }
         }
     }
@@ -838,6 +1160,8 @@ mod tests {
         // By the distance up to which the camera sees the mesh.
         let mut off = [NEAR, MIDDLE, OUT_OF_SIGHT].map(|until| (until, 0.0f32));
         for (place, range, mesh) in drawn_ground(&mut app) {
+            // The far looks and the yards have no range.
+            let Some(range) = range else { continue };
             let (top, edge): (Vec<&Triangle3d>, Vec<&Triangle3d>) =
                 mesh.iter().partition(|it| it.normal().unwrap().y > 0.5);
             let corners: Vec<Vec3> = top.iter().flat_map(|it| it.vertices).collect();
@@ -875,35 +1199,32 @@ mod tests {
     fn the_ground_around_the_bike_looks_as_high_as_it_is() {
         const AROUND: f32 = 2.0;
         let mut app = dressed_street();
-        let ground = drawn_ground(&mut app);
-        let world = app.world_mut();
-        let mut pieces = world.query_filtered::<(&Transform, &Collider), With<Ground>>();
-        let pieces: Vec<_> = pieces.iter(world).collect();
-        let height = |at: Vec3| {
-            let from = at + Vec3::Y;
-            pieces.iter().find_map(|(piece, collider)| {
-                let near = (piece.translation.z - at.z).abs() <= ground::PIECE_LENGTH / 2.0;
-                let hit = near.then(|| {
-                    collider.cast_ray(
-                        piece.translation,
-                        piece.rotation,
-                        from,
-                        Vec3::NEG_Y,
-                        2.0,
-                        true,
-                    )
-                });
-                hit.flatten().map(|(distance, _)| from.y - distance)
-            })
-        };
+        let map = app.world().resource::<Town>().0.clone();
         let mut widest: f32 = 0.0;
-        for step in 0..=70i16 {
-            let z = 280.0 - f32::from(step) * 8.0;
-            for x in [0.0, 4.0, 9.0, 15.0, 20.0, 25.0] {
+        for (x, z) in PLACES {
+            go_to(&mut app, x, z);
+            let ground = drawn_ground(&mut app);
+            let world = app.world_mut();
+            let mut pieces =
+                world.query_filtered::<(&Transform, &Collider), Or<(With<Ground>, With<Yards>)>>();
+            let pieces: Vec<_> = pieces.iter(world).collect();
+            let height = |at: Vec3| {
+                let from = at + Vec3::Y;
+                pieces.iter().find_map(|(piece, collider)| {
+                    let (at, turned) = (piece.translation, piece.rotation);
+                    let hit = collider.cast_ray(at, turned, from, Vec3::NEG_Y, 2.0, true);
+                    hit.map(|(distance, _)| from.y - distance)
+                })
+            };
+            let steps = (-3..=3i16).map(|step| f32::from(step) * 3.7);
+            for (x, z) in steps.flat_map(|dz| [-9.0, 0.0, 4.0, 15.0].map(|dx| (x + dx, z + dz))) {
+                if !map.has_ground(x, z) {
+                    continue;
+                }
                 let camera = camera_behind(x, z);
                 let around: Vec<_> = ground
                     .iter()
-                    .filter(|(place, range, _)| range.is_visible_at_all(camera.distance(*place)))
+                    .filter(|look| is_shown(look, camera))
                     .flat_map(|(place, _, mesh)| {
                         mesh.iter().map(|it| it.vertices.map(|at| at + *place))
                     })
@@ -918,6 +1239,9 @@ mod tests {
                 for spot in 0..25i16 {
                     let aside = Vec2::new(f32::from(spot % 5 - 2), f32::from(spot / 5 - 2)) * 0.49;
                     let at = Vec3::new(x + aside.x * AROUND, 0.0, z + aside.y * AROUND);
+                    if !map.has_ground(at.x, at.z) {
+                        continue;
+                    }
                     let seen =
                         around.iter().find_map(|corners| height_in(corners, at.xz())).unwrap();
                     let real = height(at.with_y(seen)).unwrap();

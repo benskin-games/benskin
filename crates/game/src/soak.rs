@@ -2,11 +2,14 @@
 
 use std::{process::ExitCode, time::Duration};
 
+use benskin_sim::map::Map;
 use bevy::{prelude::*, time::TimeUpdateStrategy};
 
 use crate::{
     SimulationPlugin,
     bike::{Bike, Controls},
+    ground::Streamed,
+    street,
 };
 
 /// The frames of one hour, at the fixed 16 ms step of the simulation.
@@ -25,6 +28,16 @@ pub const ENTITY_GROWTH_LIMIT: usize = 10;
 /// How long the bike may go without moving while the throttle is on, in frames.
 pub const STUCK_FRAMES: u64 = 625;
 
+/// How close to a stop the bot chooses the next one, in metres.
+const REACHED: f32 = 6.0;
+/// How far in front of the bike the bot looks, in metres.
+const LOOKS_AHEAD: f32 = 9.0;
+
+/// How close to its start the bike is for a measure of the memory, in metres.
+const AT_THE_START: f32 = 20.0;
+/// How long into an hour the measure waits for the bike to come back there, in frames.
+const LATEST_SAMPLE: u64 = FRAMES_PER_HOUR / 2;
+
 /// How long the bot pushes against something before it backs away, in frames: far less than
 /// [`STUCK_FRAMES`], so a bike that cannot back away either is still a problem.
 const PATIENCE: u32 = 120;
@@ -34,13 +47,17 @@ const BACKS_AWAY: u32 = 150;
 /// What counts as moving, in metres.
 pub const MOVED: f32 = 1.0;
 
-/// A seeded rider: it rides to a point of the street, then picks another.
+/// A seeded rider: it rides from one crossing of the map to the next, then picks another.
 pub struct Bot {
     seed: u64,
     state: u64,
-    /// Where the bot rides, in metres on the ground.
-    pub target: Vec2,
-    frames_left: u32,
+    map: Map,
+    /// The crossing or the end of a street where the bot goes.
+    stop: (f32, f32),
+    /// The one it comes from.
+    last: (f32, f32),
+    /// How far from the middle of the street it rides, in metres.
+    aside: f32,
     blocked: Blocked,
 }
 
@@ -48,14 +65,12 @@ impl Bot {
     /// A bot that replays exactly when given the same seed.
     #[must_use]
     pub fn new(seed: u64) -> Self {
-        let mut bot = Self {
-            seed,
-            state: seed,
-            target: Vec2::ZERO,
-            frames_left: 0,
-            blocked: Blocked::default(),
-        };
-        bot.pick();
+        let map = street::map();
+        // The bike starts on the main street, between two crossings.
+        let (stop, last) = ((0.0, -30.0), (0.0, 90.0));
+        let mut bot =
+            Self { seed, state: seed, map, stop, last, aside: 0.0, blocked: Blocked::default() };
+        bot.step_aside();
         bot
     }
 
@@ -74,44 +89,46 @@ impl Bot {
         mixed ^ (mixed >> 31)
     }
 
+    /// Chooses the next stop. The bot turns back only at the end of a street.
     fn pick(&mut self) {
-        self.target = Vec2::new(
-            (self.next_u64() % 3_601) as f32 / 100.0 - 18.0,
-            (self.next_u64() % 28_001) as f32 / 100.0 - 140.0,
-        );
-        self.frames_left = 250;
+        let mut next = self.map.next_stops(self.stop);
+        if next.len() > 1 {
+            next.retain(|stop| *stop != self.last);
+        }
+        let choice = (self.next_u64() % next.len().max(1) as u64) as usize;
+        self.last = self.stop;
+        self.stop = next.get(choice).copied().unwrap_or(self.last);
+        self.step_aside();
     }
 
-    /// The controls of this frame: ride to the target, steer at it.
+    /// Chooses how far from the middle of the street to ride.
+    fn step_aside(&mut self) {
+        self.aside = (self.next_u64() % 401) as f32 / 100.0 - 2.0;
+    }
+
+    /// The controls of this frame: ride along the street to the next stop, at the chosen distance
+    /// from its middle.
     pub fn controls(&mut self, bike: &Transform) -> Controls {
-        let position = Vec2::new(bike.translation.x, bike.translation.z);
+        let position = bike.translation.xz();
         if self.blocked.backs_away(position) {
             return BACK;
         }
-        self.frames_left = self.frames_left.saturating_sub(1);
-        if position.distance(self.target) < 5.0 || self.frames_left == 0 {
+        let mut stop = Vec2::from(self.stop);
+        if position.distance(stop) < REACHED {
             self.pick();
+            stop = Vec2::from(self.stop);
         }
-        // A rider turns back before the end of the street.
-        let aim = if position.x.abs() > 22.0 || position.y.abs() > 170.0 {
-            Vec2::ZERO
-        } else {
-            self.target
-        };
-        let to_target = aim - position;
-        let desired = f32::atan2(-to_target.x, -to_target.y);
+        let last = Vec2::from(self.last);
+        let along = (stop - last).normalize_or_zero();
+        let done = (position - last).dot(along).max(0.0);
+        // Aims at a point of the street in front of the bike.
+        let ahead = (done + LOOKS_AHEAD).min(last.distance(stop));
+        let aim = last + along * ahead + along.perp() * self.aside;
+        let to_aim = aim - position;
         let yaw = bike.rotation.to_euler(EulerRot::YXZ).0;
-        let distance = to_target.length();
-        Controls {
-            throttle: if distance > 25.0 {
-                1.0
-            } else if distance > 8.0 {
-                0.5
-            } else {
-                0.1
-            },
-            steer: (wrapped(desired - yaw) * 1.5).clamp(-1.0, 1.0),
-        }
+        let turn = wrapped(f32::atan2(-to_aim.x, -to_aim.y) - yaw);
+        let throttle = if turn.abs() > 0.6 || position.distance(stop) < 20.0 { 0.35 } else { 1.0 };
+        Controls { throttle, steer: (turn * 1.5).clamp(-1.0, 1.0) }
     }
 }
 
@@ -312,6 +329,14 @@ pub fn exit_code(report: &Report) -> ExitCode {
     if report.clean() { ExitCode::SUCCESS } else { ExitCode::FAILURE }
 }
 
+/// The entities that do not come and go with the bike.
+fn lasting_entities(app: &mut App) -> usize {
+    let world = app.world_mut();
+    let streamed = world.query_filtered::<(), With<Streamed>>().iter(world).count();
+    // `len` also counts the places of entities that are gone.
+    world.entities().count_spawned() as usize - streamed
+}
+
 /// The transform of the bike, if it is still in the world.
 fn bike(app: &mut App) -> Option<Transform> {
     let world = app.world_mut();
@@ -333,16 +358,19 @@ pub fn ride(seed: u64, frames: u64) -> Report {
         Watch::new(bike(&mut app).map_or(Vec3::ZERO, |transform| transform.translation));
     let mut memory = Vec::new();
     let mut entities = Vec::new();
+    let mut next_hour = 0;
     for frame in 0..frames {
-        if frame % FRAMES_PER_HOUR == 0 {
-            let hour = frame / FRAMES_PER_HOUR;
-            memory.extend(memory_bytes().map(|bytes| (hour, bytes)));
-            entities.push((hour, app.world().entities().len() as usize));
-        }
         let Some(transform) = bike(&mut app) else {
             watch.sample(frame, None, 0.0);
             continue;
         };
+        // The ground that exists depends on the place, so every hour is measured at the start.
+        let (hour, late) = (frame / FRAMES_PER_HOUR, frame % FRAMES_PER_HOUR > LATEST_SAMPLE);
+        if hour >= next_hour && (late || transform.translation.length() < AT_THE_START) {
+            memory.extend(memory_bytes().map(|bytes| (hour, bytes)));
+            entities.push((hour, lasting_entities(&mut app)));
+            next_hour = hour + 1;
+        }
         let controls = bot.controls(&transform);
         app.insert_resource(controls);
         app.update();

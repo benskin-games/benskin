@@ -172,15 +172,17 @@ fn soak(time: Res<Time>, day: Res<Day>, mut wetness: ResMut<Wetness>) {
     wetness.set_if_neq(next);
 }
 
-fn fill_puddles(
+/// Raises or lowers the water of the puddles, and hides the ones that are dry.
+pub(crate) fn fill_puddles(
     mut commands: Commands,
     wetness: Res<Wetness>,
-    mut puddles: Query<(Entity, &Water, &mut Transform, &mut Visibility)>,
+    mut puddles: Query<(Entity, Ref<Water>, &mut Transform, &mut Visibility)>,
 ) {
-    if !wetness.is_changed() {
-        return;
-    }
     for (puddle, water, mut place, mut visibility) in &mut puddles {
+        // A puddle may appear on a street that is wet already.
+        if !wetness.is_changed() && !water.is_added() {
+            continue;
+        }
         *place = water.place(wetness.0);
         if water.size(wetness.0) < SMALLEST_PUDDLE {
             visibility.set_if_neq(Visibility::Hidden);

@@ -26,8 +26,10 @@ use crate::{
 /// Distance to the player under which a rider has physics and makes choices, and distance over
 /// which they only slide along the street, in metres.
 const NEAR: Band = Band { enter: 70.0, leave: 85.0 };
-/// How close to the end of the ground the riders turn around, in metres.
+/// How far from the player the riders stay, along the street, in metres.
 const END: f32 = street::HALF_LENGTH - 10.0;
+/// A client who waits further than this from the player gives up, in metres.
+const TOO_FAR_TO_WAIT: f32 = END + 60.0;
 /// A rider starts at least this far from the player, in metres.
 const OUT_OF_SIGHT: f32 = 150.0;
 
@@ -58,6 +60,38 @@ pub struct Traffic {
 impl Traffic {
     /// Nobody but the player.
     pub const EMPTY: Self = Self { seed: 0, from_the_front: 0, same_way: 0, clients: 0 };
+}
+
+/// The part of the main street and of the road out where the riders ride.
+#[derive(Resource, Debug, Clone, Copy, PartialEq)]
+pub struct RidersRoad {
+    /// Its far end, along `z`.
+    pub far: f32,
+    /// Its near end, along `z`.
+    pub near: f32,
+    /// Whether the riders stay around the player. If not, they use the whole road.
+    pub around_the_player: bool,
+}
+
+impl RidersRoad {
+    /// The street inside the neighbourhood, from one end to the other.
+    pub const STREET: Self = Self { far: -END, near: END, around_the_player: false };
+
+    /// The part that the riders use while the player is at `player`: its far and its near end.
+    fn now(&self, player: f32) -> (f32, f32) {
+        if self.around_the_player {
+            let part = |z: f32| z.clamp(self.far, self.near);
+            (part(player - END), part(player + END))
+        } else {
+            (self.far, self.near)
+        }
+    }
+}
+
+impl Default for RidersRoad {
+    fn default() -> Self {
+        Self { far: street::FAR_END + 10.0, near: END, around_the_player: true }
+    }
 }
 
 impl Default for Traffic {
@@ -134,8 +168,9 @@ impl OtherRider {
         bike::standing(shape, x, z).with_rotation(Quat::from_rotation_y(turned))
     }
 
-    fn is_at_the_end(&self, place: &Transform) -> bool {
-        place.translation.z * self.towards >= END
+    fn is_at_the_end(&self, place: &Transform, (far, near): (f32, f32)) -> bool {
+        let z = place.translation.z;
+        if self.towards > 0.0 { z >= near } else { z <= far }
     }
 
     /// Turns a place across the street into one across this rider's road, with their right
@@ -151,6 +186,7 @@ pub struct RidersPlugin;
 impl Plugin for RidersPlugin {
     fn build(&self, app: &mut App) {
         app.init_resource::<Traffic>()
+            .init_resource::<RidersRoad>()
             .init_resource::<BikesNearby>()
             .add_message::<Touched>()
             .add_observer(touch)
@@ -232,7 +268,7 @@ fn spawn(mut commands: Commands, traffic: Res<Traffic>, shape: Res<Shape>) {
     }
     for number in 0..u32::from(traffic.clients) {
         let client = Waving { number, turn: 0, away: None };
-        let place = client.place(&traffic, &shape);
+        let place = client.place(&traffic, &shape, (-END, END));
         commands.spawn((Name::new("Waving client"), client, place, Visibility::default()));
     }
 }
@@ -265,10 +301,10 @@ impl Waving {
         visibility.set_if_neq(Visibility::Hidden);
     }
 
-    fn place(&self, traffic: &Traffic, shape: &Shape) -> Transform {
+    fn place(&self, traffic: &Traffic, shape: &Shape, (far, near): (f32, f32)) -> Transform {
         let turn = self.turn * u32::from(traffic.clients) + self.number;
-        let (x, along) = waiting_place(traffic.seed, turn, 2.0 * END);
-        let z = along - END;
+        let (x, along) = waiting_place(traffic.seed, turn, near - far);
+        let z = along + far;
         Transform::from_xyz(x, shape.0.height(x, z) + client::SIZE.y / 2.0, z)
     }
 }
@@ -304,15 +340,23 @@ fn wait_somewhere_else(
     time: Res<Time>,
     traffic: Res<Traffic>,
     shape: Res<Shape>,
+    road: Res<RidersRoad>,
     player: Single<Place, (With<Bike>, Without<Waving>)>,
     mut clients: Query<WhoWaits>,
 ) {
+    let road = road.now(player.translation.z);
     for (mut client, mut place, mut visibility) in &mut clients {
+        // On a long road, the player left them behind.
+        let alone = (place.translation.z - player.translation.z).abs() > TOO_FAR_TO_WAIT;
+        if client.waits() && alone && road != (-END, END) {
+            client.away = Some(NOBODY_WAITS);
+            visibility.set_if_neq(Visibility::Hidden);
+        }
         let Some(away) = client.away else { continue };
         let away = away + time.delta_secs();
         client.away = Some(away);
         let next = Waving { number: client.number, turn: client.turn + 1, away: None };
-        let there = next.place(&traffic, &shape);
+        let there = next.place(&traffic, &shape, road);
         let seen = there.translation.distance(player.translation) < NOBODY_APPEARS;
         if away > NOBODY_WAITS && !seen {
             *client = next;
@@ -332,12 +376,14 @@ type Place = &'static Transform;
 /// Gives physics to the riders near the player, and takes it from the others.
 fn come_near(
     mut commands: Commands,
+    road: Res<RidersRoad>,
     player: Single<Place, With<Bike>>,
     mut riders: Query<(Entity, &OtherRider, &Transform, &mut LinearVelocity, Has<Far>)>,
 ) {
+    let road = road.now(player.translation.z);
     for (entity, rider, place, mut velocity, far) in &mut riders {
         let near = NEAR.is_near(!far, place.translation.distance(player.translation))
-            && !rider.is_at_the_end(place);
+            && !rider.is_at_the_end(place, road);
         if near && far {
             velocity.0 = bike::heading(place) * rider.manner().pace();
             commands.entity(entity).remove::<(Far, RigidBodyDisabled, ColliderDisabled)>();
@@ -347,22 +393,24 @@ fn come_near(
     }
 }
 
-/// At the end of the street, a rider goes back to the other end as someone else, unless the
-/// player is there to see it. Until then, nobody sees them. The ground stops there, so this also
-/// holds for a rider next to the player.
+/// At the end of their part of the road, a rider goes back to the other end as someone else, unless
+/// the player is there to see it. Until then, nobody sees them. The ground stops at the end of the
+/// road, so this also holds for a rider next to the player.
 fn start_again(
     mut commands: Commands,
     traffic: Res<Traffic>,
     shape: Res<Shape>,
+    road: Res<RidersRoad>,
     player: Single<Place, (With<Bike>, Without<OtherRider>)>,
     mut riders: Query<(Entity, &mut OtherRider, &mut Transform, &mut Visibility)>,
 ) {
+    let road = road.now(player.translation.z);
     for (entity, mut rider, mut place, mut visibility) in &mut riders {
-        if !rider.is_at_the_end(&place) {
+        if !rider.is_at_the_end(&place, road) {
             continue;
         }
         commands.entity(entity).insert((Far, Wobbling::default()));
-        let start = -END * rider.towards;
+        let start = if rider.towards > 0.0 { road.0 } else { road.1 };
         let seen = (player.translation.z - start).abs() < OUT_OF_SIGHT;
         visibility.set_if_neq(if seen { Visibility::Hidden } else { Visibility::Inherited });
         if !seen {
@@ -378,11 +426,12 @@ fn start_again(
 fn slide(
     time: Res<Time>,
     shape: Res<Shape>,
+    road: Res<RidersRoad>,
     mut riders: Query<(&OtherRider, &mut Transform), With<Far>>,
 ) {
     for (rider, mut place) in &mut riders {
         let z = place.translation.z + rider.manner().pace() * rider.towards * time.delta_secs();
-        *place = rider.straight_on(&shape, place.translation.x, z.clamp(-END, END));
+        *place = rider.straight_on(&shape, place.translation.x, z.clamp(road.far, road.near));
     }
 }
 
