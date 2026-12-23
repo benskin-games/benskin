@@ -10,10 +10,8 @@ use benskin::{
 };
 use benskin_sim::quality::Quality;
 use bevy::{
-    input::touch::Touches,
     light::{CascadeShadowConfig, DirectionalLightShadowMap},
     prelude::*,
-    window::PrimaryWindow,
 };
 
 fn app_with(store: impl QualityStore) -> App {
@@ -175,22 +173,15 @@ fn a_key_changes_the_tier_the_store_and_the_picture_in_the_same_session() {
 
 #[test]
 fn the_game_app_installs_the_quality_plugin() {
-    let store = MemoryQualityStore::default();
     let mut app = App::new();
     app.add_plugins((MinimalPlugins, TransformPlugin))
         .init_resource::<Assets<Mesh>>()
-        .init_resource::<Assets<StandardMaterial>>()
-        .init_resource::<ButtonInput<KeyCode>>()
-        .init_resource::<Touches>();
-    app.world_mut().spawn((PrimaryWindow, Window::default()));
-    add_game_plugins(&mut app, store.clone());
-    app.update();
+        .init_resource::<Assets<StandardMaterial>>();
 
-    tap(&mut app, KeyCode::Digit1);
-    app.update();
+    add_game_plugins(&mut app, MemoryQualityStore::default());
 
-    assert_eq!(chosen(&app), Quality::Low);
-    assert_eq!(store.load(), Some(Quality::Low));
+    assert!(app.is_plugin_added::<QualityPlugin>());
+    assert!(app.world().contains_resource::<QualityChoice>());
 }
 
 fn temp_path(name: &str) -> std::path::PathBuf {

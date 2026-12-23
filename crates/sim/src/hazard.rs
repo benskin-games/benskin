@@ -10,6 +10,31 @@ const GOAT_SHOCK: f32 = 0.3;
 /// Rate at which a bike's sideways speed dies away in a puddle, per second.
 const PUDDLE_SLIDE: f32 = 7.0;
 
+/// From the rim of a hole down to the water of a puddle that never dries out, in metres.
+const LASTING_WATER: f32 = 0.04;
+/// From the rim of a hole down to its water once the street is soaked, in metres.
+const HIGH_WATER: f32 = 0.01;
+
+/// What fills a puddle.
+#[derive(Debug, Clone, Copy, PartialEq, Eq)]
+pub enum Source {
+    /// Water that never dries out, and rises in the rain.
+    Lasting,
+    /// Rain alone: the hole is empty on a dry street.
+    Rain,
+}
+
+/// From the rim of a hole of this `depth` down to its water, in metres. The wetness of the street
+/// goes from 0 when dry to 1 when soaked.
+#[must_use]
+pub fn water_below_rim(source: Source, depth: f32, wetness: f32) -> f32 {
+    let dry = match source {
+        Source::Lasting => LASTING_WATER.min(depth),
+        Source::Rain => depth,
+    };
+    dry + (HIGH_WATER.min(depth) - dry) * wetness
+}
+
 /// Upward speed a pothole gives the bike, in metres per second. Never negative.
 #[must_use]
 pub fn pothole_kick(speed: f32) -> f32 {
@@ -109,6 +134,24 @@ mod tests {
             assert!(left.abs() < sideways.abs());
             assert_eq!(left.signum(), sideways.signum());
         }
+    }
+
+    #[test]
+    fn rain_raises_the_water_of_every_puddle_and_only_lasting_water_stays_when_dry() {
+        const DEPTH: f32 = 0.12;
+        for source in [Source::Lasting, Source::Rain] {
+            let levels = [0.0, 0.25, 0.5, 1.0].map(|wet| water_below_rim(source, DEPTH, wet));
+            assert!(levels.is_sorted_by(|dry, wet| dry > wet), "{source:?}: {levels:?}");
+            assert!((levels[3] - HIGH_WATER).abs() < 1e-6, "{source:?}: {levels:?}");
+        }
+        assert_eq!(water_below_rim(Source::Lasting, DEPTH, 0.0), LASTING_WATER);
+        assert_eq!(water_below_rim(Source::Rain, DEPTH, 0.0), DEPTH);
+    }
+
+    #[test]
+    fn water_is_never_below_the_bottom_of_a_shallow_hole() {
+        assert_eq!(water_below_rim(Source::Lasting, 0.02, 0.0), 0.02);
+        assert_eq!(water_below_rim(Source::Rain, 0.005, 1.0), 0.005);
     }
 
     #[test]
