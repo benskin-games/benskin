@@ -129,7 +129,8 @@ impl BenchPlugin {
         if delay.is_zero() {
             return;
         }
-        let wait = move || {
+        // It takes the whole world, so no other system can run during the delay and hide it.
+        let wait = move |_: &mut World| {
             let start = Instant::now();
             while start.elapsed() < delay {
                 std::hint::spin_loop();
