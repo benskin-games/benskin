@@ -16,7 +16,7 @@ const STREET: f32 = 300.0;
 const BIKE_LENGTH: f32 = 1.9;
 /// The slowest rider needs about 60 s alone.
 const TIME_LIMIT: f32 = 240.0;
-/// Two bikes that stand face to face for longer are stuck.
+/// Two bikes that are in each other's way for longer are stuck.
 const STUCK: f32 = 10.0;
 
 /// A bike on the street. `x` is across it, `along` goes from one end to the other, and `towards` is
@@ -210,15 +210,16 @@ impl Street {
         }
     }
 
+    /// The pairs that face each other and are in each other's way, even when one of them moves to
+    /// and fro.
     fn standoffs(&self) -> impl Iterator<Item = (usize, usize)> {
         let pairs = (0..self.bikes.len()).flat_map(|one| (0..one).map(move |other| (one, other)));
         pairs.filter(|&(one, other)| {
             let (one, other) = (&self.bikes[one], &self.bikes[other]);
+            let width = one.rider.manner().half_width() + other.rider.manner().half_width();
             one.towards != other.towards
-                && (other.along - one.along) * one.towards > 0.0
-                && (one.along - other.along).abs() < 8.0
-                && (one.x - other.x).abs() < 1.0
-                && one.speed.abs().max(other.speed.abs()) < 0.3
+                && (0.0..10.0).contains(&((other.along - one.along) * one.towards))
+                && (one.x - other.x).abs() < width
         })
     }
 }

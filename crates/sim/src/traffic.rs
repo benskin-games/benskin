@@ -209,10 +209,8 @@ const FOLLOWS_AT: f32 = 3.5;
 const ROOM: f32 = 0.35;
 /// How long before a rider asks themselves again whether to give way.
 const SECOND_THOUGHTS: f32 = 1.0;
-/// How long a rider stays blocked before they give way even to someone who already moves aside.
+/// How long two bikes are in each other's way before both make way.
 const STUBBORN_FOR: f32 = 3.0;
-/// How long a rider then sticks to each decision. It leaves time to back away and go around.
-const JAM_ROUND: f32 = 2.5;
 /// How far a rider can be from a client, and still stop for them.
 const SEES_CLIENT: (f32, f32) = (-5.0, 24.0);
 /// How hard a rider brakes when they plan a stop.
@@ -238,6 +236,8 @@ mod cost {
     pub const AWAY: f32 = 0.15;
     /// Passing the other bike on the left, against the habit of the road.
     pub const LEFT: f32 = 0.5;
+    /// Going to the side where the other bike goes too. Worse than a pothole.
+    pub const SAME_SIDE: f32 = 4.0;
     pub const PUDDLE: f32 = 1.2;
     pub const SHAKE: f32 = 3.0;
     /// A slower bike ahead.
@@ -269,7 +269,7 @@ struct Meeting {
     plea: Plea,
     /// Time since the last decision.
     decided: f32,
-    /// Time spent standing in front of the other bike.
+    /// Time spent face to face, even when a bike moves to and fro.
     blocked: f32,
 }
 
@@ -366,6 +366,11 @@ impl Rider {
         self.meeting.is_some_and(|meeting| meeting.yields)
     }
 
+    /// Whether this rider and another one have been in each other's way for too long.
+    fn jammed(&self) -> bool {
+        self.meeting.is_some_and(|meeting| meeting.blocked > STUBBORN_FOR)
+    }
+
     fn touches(&self, line: f32, bike: &OtherBike) -> bool {
         (line - bike.across).abs() < self.manner.half_width() + bike.half_width + ROOM
     }
@@ -400,9 +405,9 @@ impl Rider {
             return;
         };
         let before = self.meeting;
-        let stands = sight.speed < 1.0 && nearest.ahead < FACE_TO_FACE;
+        let face_to_face = nearest.ahead < FACE_TO_FACE;
         let blocked = match before {
-            Some(meeting) if stands => meeting.blocked + seconds,
+            Some(meeting) if face_to_face => meeting.blocked + seconds,
             _ => 0.0,
         };
         let decided = before.map_or(0.0, |meeting| meeting.decided + seconds);
@@ -410,7 +415,7 @@ impl Rider {
         let jammed = blocked > STUBBORN_FOR;
         let think = match before {
             None => true,
-            Some(_) if jammed => decided >= JAM_ROUND,
+            Some(meeting) if jammed => !meeting.yields,
             Some(meeting) if meeting.yields => {
                 let committed = self.leaving.is_some_and(|to| to.shown >= NOTICE);
                 makes_way && !committed && self.rng.bool()
@@ -420,8 +425,7 @@ impl Rider {
         self.meeting = Some(if think {
             let persuaded = gives_way(nearest.plea, self.rng.f32());
             // Two bikes that both make way would meet again on the other side.
-            let already_moves = makes_way && (!jammed || nearest.speed.abs() > STILL);
-            let yields = persuaded && !already_moves;
+            let yields = jammed || (persuaded && !makes_way);
             Meeting { yields, plea: nearest.plea, decided: 0.0, blocked }
         } else {
             Meeting { yields: self.yields(), plea: nearest.plea, decided, blocked }
@@ -429,8 +433,8 @@ impl Rider {
     }
 
     fn pick_line(&mut self, sight: &Sight, seconds: f32) {
-        let stands_firm =
-            self.meeting.is_some_and(|meeting| meeting.blocked > 0.0 && !meeting.yields);
+        let stands_firm = sight.speed < 1.0
+            && self.meeting.is_some_and(|meeting| meeting.blocked > 0.0 && !meeting.yields);
         if stands_firm {
             self.leaving = None;
             self.line = sight.across;
@@ -496,10 +500,8 @@ impl Rider {
                 } else if self.yields() {
                     total += if self.touches(line, bike) || enters {
                         cost::YIELD
-                    } else if line < bike.across {
-                        cost::LEFT
                     } else {
-                        0.0
+                        self.cost_of_side(line, bike)
                     };
                 } else if line != self.line && enters {
                     total += cost::RISK;
@@ -509,6 +511,19 @@ impl Rider {
             }
         }
         total
+    }
+
+    /// What it costs to pass a bike from the front on this side. A rider goes where the other does
+    /// not go, and to the right when the other shows nothing.
+    fn cost_of_side(&self, line: f32, bike: &OtherBike) -> f32 {
+        // The right of someone who faces the rider is on the rider's left.
+        let (taken, cost) = match bike.signals.arm_out {
+            Some(Side::Right) => (Side::Left, cost::SAME_SIDE),
+            Some(Side::Left) => (Side::Right, cost::SAME_SIDE),
+            None if self.jammed() => (Side::Left, cost::SAME_SIDE),
+            None => (Side::Left, cost::LEFT),
+        };
+        if Side::of(line - bike.across) == taken { cost } else { 0.0 }
     }
 
     fn pick_speed(&mut self, sight: &Sight, seconds: f32) -> f32 {
@@ -539,14 +554,20 @@ impl Rider {
             if bike.ahead <= 0.0 || !self.in_the_way(sight, bike) {
                 continue;
             }
-            if bike.faces_me {
-                speed = speed.min(self.speed_towards_a_meeting(sight, bike));
-            } else if bike.ahead < LOOKS_AHEAD && self.touches(sight.across, bike) {
+            if !bike.faces_me && bike.ahead < LOOKS_AHEAD && self.touches(sight.across, bike) {
                 let follow = bike.speed.max(0.0) + stopping_speed(bike.ahead - FOLLOWS_AT);
                 speed = speed.min(follow);
             }
         }
-        speed
+        let facing = sight
+            .bikes
+            .iter()
+            .filter(|bike| bike.faces_me && bike.ahead > 0.0 && self.in_the_way(sight, bike))
+            .min_by(|one, other| one.ahead.total_cmp(&other.ahead));
+        match facing {
+            Some(bike) => speed.min(self.speed_towards_a_meeting(sight, bike)),
+            None => speed,
+        }
     }
 
     /// Stops in time, and leaves half of the way to the other bike.
@@ -563,9 +584,8 @@ impl Rider {
             .bikes
             .iter()
             .any(|other| (-5.0..0.0).contains(&other.ahead) && self.touches(sight.across, other));
-        let nowhere_to_go = self.touches(self.line, bike)
-            && self.meeting.is_some_and(|meeting| meeting.blocked > STUBBORN_FOR);
-        let room = if nowhere_to_go { STANDOFF + TOO_CLOSE } else { STANDOFF };
+        let nowhere_to_go = self.touches(self.line, bike) && self.jammed();
+        let room = STANDOFF + if nowhere_to_go { TOO_CLOSE } else { width };
         let starts = if nowhere_to_go { room } else { TOO_CLOSE };
         self.backs_away =
             !clear && free_behind && bike.ahead < if self.backs_away { room } else { starts };
@@ -885,6 +905,19 @@ mod tests {
             choices(&mut rider, &Sight { bikes: &[], ..sight }, 3.0);
             let again = choices(&mut rider, &Sight { bikes: &further, ..sight }, 2.0);
             assert!(!backs(again), "seed {seed}");
+        }
+    }
+
+    #[test]
+    fn a_rider_stays_stubborn_for_three_seconds_at_most() {
+        for seed in 0..50 {
+            let mut rider = Rider::new(Manner::Ordinary, seed);
+            let across = rider.home();
+            let signals = Signals { arm_out: Some(Side::Right), ..Signals::default() };
+            let bikes = [OtherBike { signals, faces_me: true, ..bike(across, 5.0, 0.0) }];
+            let sight = Sight { across, speed: 0.0, hazards: &[], bikes: &bikes, client: None };
+            let last = choices(&mut rider, &sight, STUBBORN_FOR + 0.5).pop().unwrap();
+            assert!(!last.signals.light, "seed {seed} still does not give way");
         }
     }
 
