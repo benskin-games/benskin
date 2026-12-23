@@ -10,6 +10,7 @@ pub mod hazard;
 pub mod light;
 pub mod props;
 pub mod street;
+pub mod textures;
 pub mod touch;
 pub mod view;
 

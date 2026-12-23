@@ -1,0 +1,33 @@
+[package]
+name = "benskin-streaming"
+description = "Texture streaming for Bevy: load each size by its size on screen, within a memory budget."
+version.workspace = true
+edition.workspace = true
+rust-version.workspace = true
+license.workspace = true
+repository.workspace = true
+publish.workspace = true
+
+[features]
+# The tests that every adapter of a port passes, and adapters in memory to test against.
+testkit = []
+
+# The crate holds its domain, its ports and its Bevy adapters as modules. See the README.
+[package.metadata.hexagonal]
+ring = "adapter"
+
+[dependencies]
+bevy.workspace = true
+thiserror.workspace = true
+tracing.workspace = true
+
+[dev-dependencies]
+benskin-bake.workspace = true
+toml.workspace = true
+
+[[test]]
+name = "bevy"
+required-features = ["testkit"]
+
+[lints]
+workspace = true

@@ -6,6 +6,7 @@ use benskin_sim::{
     comfort::Mood,
     relief::{Relief, Surface},
 };
+use benskin_streaming::plugin::{StreamingPlugin, StreamingViewer};
 use bevy::{
     asset::RenderAssetUsages,
     camera::visibility::VisibilityRange,
@@ -24,6 +25,7 @@ use crate::{
     hazard::{self, Goat, Puddle},
     light::{self, LightPlugin},
     street::{self, Bump},
+    textures::{self, TextureTier},
     touch,
 };
 
@@ -72,7 +74,8 @@ pub struct ViewPlugin;
 
 impl Plugin for ViewPlugin {
     fn build(&self, app: &mut App) {
-        app.add_plugins(LightPlugin)
+        app.add_plugins(StreamingPlugin::<StandardMaterial>::new(TextureTier::Low.config()))
+            .add_plugins(LightPlugin)
             .add_systems(Startup, spawn_camera)
             .add_systems(PreUpdate, read_input.after(bevy::input::InputSystems))
             .add_systems(Update, (dress_clients, dress_the_ground, follow));
@@ -93,6 +96,7 @@ fn spawn_camera(mut commands: Commands) {
         Camera3d::default(),
         Tonemapping::None,
         Transform::from_translation(CAMERA_OFFSET).looking_at(Vec3::Y, Vec3::Y),
+        StreamingViewer::new(textures::LOOKAHEAD),
     ));
 }
 
