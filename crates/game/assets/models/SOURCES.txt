@@ -4,4 +4,7 @@
 #
 # file          commit of benskin-assets                  licence    SHA-256
 bike.glb        d7fadad6ae84509b5f05491b380e6ada5d2c591a  CC-BY-4.0  23ee15c59aca8485ce63d8bba59bf8d1ef98353938653e0dbae065ff22d9d648
+cloud-long.glb  deae2dc358c4e4dcdf5f0f9cd8e4b8007f8fe22b  CC-BY-4.0  e6a39004b88a51ff651150eb61e8de3e663c5dd64d2307069e2a8d3ad15a03cb
+cloud-small.glb deae2dc358c4e4dcdf5f0f9cd8e4b8007f8fe22b  CC-BY-4.0  2648feda735364eaf690bfb6723dad48f96ad3373cf9eb37eda26ce9c5aa5866
+cloud-tall.glb  deae2dc358c4e4dcdf5f0f9cd8e4b8007f8fe22b  CC-BY-4.0  36632a495d72a9637605f568341b2d591e2a5b270a0a715a7a1d36696ca42fd1
 prop-bench.glb  de2d63602b93a78db572b332e47ac951e7d854a3  CC-BY-4.0  72853261207cead9da4935af74d3ea97f81a43909ec86032c870393e8bfff2b0
