@@ -52,7 +52,8 @@ struct Layout {
     colour_model: u8,
     block_edge: u8,
     block_bytes: usize,
-    /// For each channel: its first bit, its last bit, and its name in the colour model.
+    /// For each channel: its first bit, its number of bits less one, and its name in the
+    /// colour model.
     channels: &'static [(u16, u8, u8)],
 }
 
@@ -72,6 +73,13 @@ impl Layout {
                 block_edge: 4,
                 block_bytes: 8,
                 channels: &[(0, 63, 2)],
+            },
+            Format::Etc2Opacity => Self {
+                vulkan_format: 152,
+                colour_model: 161,
+                block_edge: 4,
+                block_bytes: 16,
+                channels: &[(0, 63, 15), (64, 63, 2)],
             },
             Format::Rgba8 => Self {
                 vulkan_format: 43,
@@ -100,12 +108,12 @@ fn descriptor(layout: &Layout) -> Vec<u8> {
     bytes.extend_from_slice(&[layout.colour_model, SRGB_PRIMARIES, SRGB_CURVE, 0]);
     bytes.extend_from_slice(&[layout.block_edge - 1, layout.block_edge - 1, 0, 0]);
     bytes.extend_from_slice(&[layout.block_bytes as u8, 0, 0, 0, 0, 0, 0, 0]);
-    for &(first_bit, last_bit, name) in layout.channels {
+    for &(first_bit, bits_less_one, name) in layout.channels {
         let uncompressed = layout.block_edge == 1;
-        let kind = if uncompressed && name == OPACITY { name | LINEAR } else { name };
+        let kind = if name == OPACITY { name | LINEAR } else { name };
         let top = if uncompressed { 255 } else { u32::MAX };
         bytes.extend_from_slice(&first_bit.to_le_bytes());
-        bytes.extend_from_slice(&[last_bit, kind, 0, 0, 0, 0]);
+        bytes.extend_from_slice(&[bits_less_one, kind, 0, 0, 0, 0]);
         bytes.extend_from_slice(&0_u32.to_le_bytes());
         bytes.extend_from_slice(&top.to_le_bytes());
     }
@@ -157,6 +165,13 @@ mod tests {
         let file = write(Format::Etc2, 8, &[vec![7; 4 * 8], vec![9; 8]]);
         let image = load(&file, CompressedImageFormats::ETC2).unwrap();
         assert_eq!(image.texture_descriptor.format, TextureFormat::Etc2Rgb8UnormSrgb);
+    }
+
+    #[test]
+    fn bevy_reads_etc2_with_opacity_as_srgb() {
+        let file = write(Format::Etc2Opacity, 8, &two_levels());
+        let image = load(&file, CompressedImageFormats::ETC2).unwrap();
+        assert_eq!(image.texture_descriptor.format, TextureFormat::Etc2Rgba8UnormSrgb);
     }
 
     #[test]
