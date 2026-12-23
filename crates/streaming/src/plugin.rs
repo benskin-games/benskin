@@ -143,6 +143,7 @@ pub struct TextureStreams {
 
 /// The rules and the adapters, once the format of the files is known.
 struct Running {
+    encoding: Encoding,
     streams: Streams,
     files: AssetFilesState,
     cache: FileCache,
@@ -188,7 +189,7 @@ impl TextureStreams {
     /// The format of the files, once the plugin knows what the chip reads.
     #[must_use]
     pub fn encoding(&self) -> Option<Encoding> {
-        self.running.as_ref().map(|running| running.files_encoding())
+        self.running.as_ref().map(|running| running.encoding)
     }
 
     /// How many bytes went to the graphics chip.
@@ -201,15 +202,6 @@ impl TextureStreams {
     #[must_use]
     pub fn config(&self) -> &StreamingConfig {
         &self.config
-    }
-}
-
-impl Running {
-    fn files_encoding(&self) -> Encoding {
-        [Encoding::Bc7, Encoding::Etc2, Encoding::Rgba8]
-            .into_iter()
-            .find(|encoding| encoding.blocks() == self.streams.blocks())
-            .unwrap_or(Encoding::Rgba8)
     }
 }
 
@@ -339,6 +331,7 @@ fn run_one_frame<M: TextureSlot>(
         let link = link.into_inner().unwrap_or_else(PoisonError::into_inner);
         let settings = streams.config.settings;
         streams.running = Some(Running {
+            encoding,
             streams: Streams::new(settings, encoding.blocks()),
             files: AssetFilesState::new(streams.config.root.clone(), encoding),
             cache: FileCache::new(streams.config.file_cache_bytes),
