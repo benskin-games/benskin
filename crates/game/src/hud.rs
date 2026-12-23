@@ -11,6 +11,7 @@ use bevy::{
 
 use crate::{
     bike::{Bike, Controls},
+    look::Device,
     sign::SignPlugin,
     touch::Halves,
     view::CREAM,
@@ -110,6 +111,7 @@ impl Plugin for HudPlugin {
             .init_resource::<Halves>()
             .init_resource::<Learned>()
             .init_resource::<SwapHint>()
+            .init_resource::<Device>()
             // After the input is read, and before the bike moves.
             .add_systems(
                 RunFixedMainLoop,
@@ -177,24 +179,27 @@ fn pinching(fingers: &[Finger], width: f32) -> Option<f32> {
     (from_both_halves && slid).then(|| left.position.distance(right.position))
 }
 
-/// A player on the keyboard has a key for this, so needs no hint.
+/// A player on the keyboard has a key for this, and only thumbs pinch, so they need no hint.
 fn time_swap_hint(
     time: Res<Time>,
     controls: Res<Controls>,
     touches: Res<Touches>,
+    device: Option<Res<Device>>,
     learned: Res<Learned>,
     bike: Single<&LinearVelocity, With<Bike>>,
     mut hint: ResMut<SwapHint>,
 ) {
-    if touches.iter().next().is_none() && *controls != Controls::default() {
+    let touchscreen = device.map_or(Device::Touch, |device| *device) == Device::Touch;
+    if !touchscreen || (touches.iter().next().is_none() && *controls != Controls::default()) {
         *hint = SwapHint::DONE;
     } else if hint.shows(*learned, bike.length()) {
         hint.0 += time.delta_secs();
     }
 }
 
-fn learn(controls: Res<Controls>, touches: Res<Touches>, mut learned: ResMut<Learned>) {
-    let next = learned.after(*controls, touches.iter().next().is_some());
+fn learn(controls: Res<Controls>, device: Option<Res<Device>>, mut learned: ResMut<Learned>) {
+    let touches = device.is_none_or(|device| device.gestures());
+    let next = learned.after(*controls, touches);
     learned.set_if_neq(next);
 }
 
@@ -217,9 +222,8 @@ type Stroke = Vec<Vec2>;
 
 fn draw(
     mut gizmos: Gizmos<Overlay>,
-    touches: Res<Touches>,
-    halves: Res<Halves>,
-    (learned, hint): (Res<Learned>, Res<SwapHint>),
+    (touches, halves): (Res<Touches>, Res<Halves>),
+    (device, learned, hint): (Res<Device>, Res<Learned>, Res<SwapHint>),
     bike: Single<&LinearVelocity, With<Bike>>,
     window: Single<&Window, With<PrimaryWindow>>,
     camera: Single<(&Camera, &GlobalTransform), With<Camera3d>>,
@@ -230,8 +234,13 @@ fn draw(
     // Each stroke lies just in front of the camera, where nothing hides it.
     let in_front = |at: Vec2| Some(camera.viewport_to_world(place, at).ok()?.get_point(1.0));
     let marks = fingers.iter().map(|finger| ring(finger.position, MARK_RADIUS));
-    let mut hints = hints(*learned, *halves, &fingers, window.size());
-    if hint.shows(*learned, bike.length()) {
+    let under_thumbs = if *device == Device::Touch { &fingers[..] } else { &[][..] };
+    let mut hints = if device.shows_hints() {
+        hints(*learned, *halves, under_thumbs, window.size())
+    } else {
+        Vec::new()
+    };
+    if *device == Device::Touch && hint.shows(*learned, bike.length()) {
         hints.extend(swap_hint(window.size()));
     }
     for stroke in marks.chain(hints) {

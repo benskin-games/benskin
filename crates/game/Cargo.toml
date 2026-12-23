@@ -38,5 +38,8 @@ bevy.workspace = true
 [target.'cfg(any(windows, target_os = "linux", target_os = "macos"))'.dependencies]
 benskin-updater = { workspace = true, optional = true }
 
+[target.'cfg(target_arch = "wasm32")'.dependencies]
+web-sys = { version = "=0.3.107", features = ["Storage", "Window"] }
+
 [lints]
 workspace = true

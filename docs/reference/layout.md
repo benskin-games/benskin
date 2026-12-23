@@ -36,11 +36,25 @@
 | Up arrow or W | Accelerate |
 | Down arrow or S | Brake. Once the bike has stopped, hold to reverse slowly |
 | Left and right arrows, or A and D | Steer |
+| Move the mouse after a click | Look around. The click captures the mouse, and Escape frees it |
+| Middle mouse button, held | Look back behind the bike |
 | Left thumb, dragged sideways | Steer |
 | Right thumb, held | Accelerate |
 | Right thumb, slid down | Brake. Once the bike has stopped, hold to reverse slowly |
+| Gamepad left stick | Steer |
+| Gamepad right trigger | Accelerate |
+| Gamepad left trigger | Brake. Once the bike has stopped, hold to reverse slowly |
+| Gamepad right stick | Look around |
+| Gamepad right stick, pressed | Look back behind the bike |
 | F2 | Swap what the left and right thumbs do, until the game closes. No menu has this option yet |
+| F3 | Change the look speed. The game saves it |
+| F4 | Turn looking up and down upside down. The game saves it |
 | Both thumbs, slid together until they nearly touch, when the bike has stopped | The same swap |
+
+Looking around never changes where the bike goes. Two seconds after the last look
+input, the camera comes back behind the moving bike. While the bike is stopped, the
+camera stays where the player left it. A wall or the ground in the way brings the
+camera closer instead.
 
 ## On the screen
 
@@ -49,6 +63,6 @@ The game draws no button.
 | What | When |
 |---|---|
 | A thin, light mark | Under each thumb that touches the screen |
-| Hints for the thumbs | Until the player has steered, accelerated and braked, or has used the keyboard. They come back when the game starts again |
-| The hint to swap the thumbs | Once, for three seconds, when the bike stops and the player knows the other gestures |
+| Hints for the thumbs | Follow the last device used. Touch shows them under the thumbs. A gamepad shows them at rest. The keyboard shows none. They stop once the player has steered, accelerated and braked, or has used the keyboard. They come back when the game starts again |
+| The hint to swap the thumbs | Once, for three seconds, when the bike stops, the device is touch, and the player knows the other gestures |
 | A yellow exclamation mark | Above the head of each client who is not calm |

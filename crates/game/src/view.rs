@@ -2,6 +2,7 @@
 
 use std::{f32::consts::FRAC_PI_2, marker::PhantomData};
 
+use avian3d::prelude::{LinearVelocity, SpatialQuery, SpatialQueryFilter};
 use benskin_sim::{
     comfort::Mood,
     relief::{Relief, Surface},
@@ -10,11 +11,11 @@ use benskin_streaming::plugin::{StreamingPlugin, StreamingViewer};
 use bevy::{
     asset::RenderAssetUsages,
     camera::visibility::VisibilityRange,
-    input::touch::Touches,
+    input::{gamepad::Gamepad, mouse::AccumulatedMouseMotion, touch::Touches},
     mesh::{Indices, PrimitiveTopology},
     prelude::*,
     render::view::Tonemapping,
-    window::PrimaryWindow,
+    window::{CursorGrabMode, CursorOptions, PrimaryWindow},
 };
 
 use crate::{
@@ -22,6 +23,7 @@ use crate::{
     client::{self, Client},
     ground::{self, Grid, Ground, Shape},
     hazard::{self, Goat, Puddle},
+    look::{self, Captured, Device, Look as CameraLook, LookInput, LookSettings, Pad},
     street::{self, Bump},
     textures::{self, TextureTier},
     touch::{self, Halves},
@@ -29,6 +31,25 @@ use crate::{
 
 const CAMERA_OFFSET: Vec3 = Vec3::new(0.0, 4.0, 8.0);
 const CAMERA_STIFFNESS: f32 = 5.0;
+/// The point the camera turns around, above the bike, in metres.
+const LOOK_TARGET: Vec3 = Vec3::Y;
+/// How far the camera stays from a wall or the ground in its way, in metres.
+const CAMERA_CLEARANCE: f32 = 0.35;
+/// Closest the camera comes to the bike when something is in its way, in metres.
+const CLOSEST_CAMERA: f32 = 0.05;
+/// A bike slower than this is stopped, in metres per second.
+const BIKE_STOPPED: f32 = 0.1;
+/// Keys that ride, which make the keyboard the device in use.
+const RIDING_KEYS: [KeyCode; 8] = [
+    KeyCode::ArrowUp,
+    KeyCode::ArrowDown,
+    KeyCode::ArrowLeft,
+    KeyCode::ArrowRight,
+    KeyCode::KeyW,
+    KeyCode::KeyS,
+    KeyCode::KeyA,
+    KeyCode::KeyD,
+];
 
 // The approved colours, from `style/palette.toml` in the `benskin-assets` repository.
 pub(crate) const RIPE_PLANTAIN: Color = Color::srgb_u8(0xe8, 0xb6, 0x2c);
@@ -79,7 +100,7 @@ const FAR_REACH: f32 = 2.5;
 /// between two meshes that show a different amount of detail.
 const SKIRT: f32 = 0.6;
 
-/// Camera, light, grey-box shapes and keyboard.
+/// Camera, light, grey-box shapes and the controls of keyboard, mouse and gamepad.
 pub struct ViewPlugin;
 
 impl Plugin for ViewPlugin {
@@ -87,9 +108,14 @@ impl Plugin for ViewPlugin {
         app.add_plugins(StreamingPlugin::<StandardMaterial>::new(TextureTier::Low.config()))
             .insert_resource(ClearColor(Color::srgb(0.62, 0.78, 0.88)))
             .insert_resource(GlobalAmbientLight { brightness: SKY_LIGHT, ..default() })
+            .init_resource::<CameraLook>()
+            .init_resource::<LookInput>()
+            .init_resource::<LookSettings>()
+            .init_resource::<Device>()
+            .init_resource::<Captured>()
             .add_systems(Startup, spawn_camera)
             .add_systems(PreUpdate, read_input.after(bevy::input::InputSystems))
-            .add_systems(Update, (dress_clients, dress_the_ground, follow));
+            .add_systems(Update, (dress_clients, dress_the_ground, (look_around, follow).chain()));
 
         let bump = Cylinder::new(street::BUMP_RADIUS, street::BUMP_LENGTH);
         let boxed = Cuboid::from_size;
@@ -113,20 +139,79 @@ fn spawn_camera(mut commands: Commands) {
     ));
 }
 
+#[allow(clippy::too_many_arguments)]
 fn read_input(
     keys: Res<ButtonInput<KeyCode>>,
+    buttons: Res<ButtonInput<MouseButton>>,
+    motion: Res<AccumulatedMouseMotion>,
     touches: Res<Touches>,
+    gamepads: Query<&Gamepad>,
     window: Single<&Window, With<PrimaryWindow>>,
+    mut cursor: Query<&mut CursorOptions, With<PrimaryWindow>>,
     halves: Option<Res<Halves>>,
     mut controls: ResMut<Controls>,
+    look_input: Option<ResMut<LookInput>>,
+    device: Option<ResMut<Device>>,
+    captured: Option<ResMut<Captured>>,
 ) {
     let keyboard = keyboard_controls(&keys);
     let halves = halves.map_or_else(Halves::default, |halves| *halves);
+    let touching = touches.iter().next().is_some();
     let fingers = touches.iter().map(|touch| {
         let shift = halves.shift(touch.start_position(), window.width());
         (touch.id(), touch.start_position() + shift, touch.position() + shift)
     });
-    *controls = touch::controls(fingers, window.size()).unwrap_or(keyboard);
+    let pad = gamepads.iter().next().map(Pad::read).unwrap_or_default();
+    *controls = if touching {
+        touch::controls(fingers, window.size()).unwrap_or(keyboard)
+    } else if pad.used() {
+        pad.controls()
+    } else {
+        keyboard
+    };
+
+    let mut captured_now = captured.as_ref().is_some_and(|it| it.0);
+    let clicked = buttons.get_just_pressed().next().is_some();
+    if keys.just_pressed(KeyCode::Escape) && captured_now {
+        captured_now = false;
+        if let Ok(mut options) = cursor.single_mut() {
+            options.grab_mode = CursorGrabMode::None;
+            options.visible = true;
+        }
+    } else if clicked {
+        captured_now = true;
+        if let Ok(mut options) = cursor.single_mut() {
+            options.grab_mode = CursorGrabMode::Locked;
+            options.visible = false;
+        }
+    }
+    if let Some(mut captured) = captured {
+        captured.0 = captured_now;
+    }
+
+    let mouse = if captured_now && motion.delta.is_finite() { motion.delta } else { Vec2::ZERO };
+    let back = (captured_now && buttons.pressed(MouseButton::Middle)) || pad.look_back;
+    if let Some(mut input) = look_input {
+        *input = LookInput { mouse, stick: pad.right_stick, back };
+    }
+
+    if let Some(mut device) = device {
+        let next = if touching {
+            Device::Touch
+        } else if pad.used() {
+            Device::Gamepad
+        } else if keys.any_pressed(RIDING_KEYS)
+            || clicked
+            || (captured_now && motion.delta != Vec2::ZERO)
+        {
+            Device::Keys
+        } else {
+            *device
+        };
+        if *device != next {
+            *device = next;
+        }
+    }
 }
 
 fn keyboard_controls(keys: &ButtonInput<KeyCode>) -> Controls {
@@ -323,17 +408,59 @@ fn dress_clients(
     }
 }
 
+fn look_around(
+    time: Res<Time>,
+    input: Res<LookInput>,
+    settings: Res<LookSettings>,
+    bike: Option<Single<&LinearVelocity, With<Bike>>>,
+    mut look: ResMut<CameraLook>,
+) {
+    let moving = bike.is_some_and(|speed| speed.length() > BIKE_STOPPED);
+    let next = look::step(*look, *input, *settings, moving, time.delta_secs());
+    if *look != next {
+        *look = next;
+    }
+}
+
+/// The bike with its place, without the camera.
+type BikePlace<'w, 's> =
+    Single<'w, 's, (Entity, &'static Transform), (With<Bike>, Without<Camera3d>)>;
+
 fn follow(
     time: Res<Time>,
-    bike: Single<&Transform, (With<Bike>, Without<Camera3d>)>,
+    look: Res<CameraLook>,
+    bike: BikePlace,
     mut camera: Single<&mut Transform, With<Camera3d>>,
+    spatial: SpatialQuery,
 ) {
+    let (bike_entity, bike) = *bike;
+    let target = bike.translation + LOOK_TARGET;
     // Without the pitch of the bike, or each bump would swing the camera.
-    let wanted =
-        bike.translation + Vec3::Y * CAMERA_OFFSET.y - bike::heading(&bike) * CAMERA_OFFSET.z;
+    let up = Vec3::Y * (CAMERA_OFFSET.y - LOOK_TARGET.y);
+    let behind = -bike::heading(bike) * CAMERA_OFFSET.z;
+    let turn = Quat::from_rotation_y(-look.yaw()) * Quat::from_rotation_x(look.pitch());
+    let wanted = clear_camera(&spatial, bike_entity, target, target + turn * (up + behind));
     let blend = 1.0 - (-CAMERA_STIFFNESS * time.delta_secs()).exp();
-    camera.translation = camera.translation.lerp(wanted, blend);
-    camera.look_at(bike.translation + Vec3::Y, Vec3::Y);
+    let moved = camera.translation.lerp(wanted, blend);
+    camera.translation = clear_camera(&spatial, bike_entity, target, moved);
+    camera.look_at(target, Vec3::Y);
+}
+
+/// Brings the camera in front of whatever lies between it and the point it looks at.
+fn clear_camera(spatial: &SpatialQuery, bike: Entity, target: Vec3, camera: Vec3) -> Vec3 {
+    let offset = camera - target;
+    let Ok(direction) = Dir3::new(offset) else { return camera };
+    let filter = SpatialQueryFilter::default().with_excluded_entities([bike]);
+    let distance = offset.length();
+    spatial.cast_ray(target, direction, distance, true, &filter).map_or(camera, |hit| {
+        let hit_point = target + *direction * hit.distance;
+        let cleared = hit_point + hit.normal * CAMERA_CLEARANCE;
+        if cleared.distance(target) < CLOSEST_CAMERA {
+            target + *direction * CLOSEST_CAMERA
+        } else {
+            cleared
+        }
+    })
 }
 
 #[cfg(test)]
