@@ -1,5 +1,7 @@
 //! Which textures get the size they want when memory is short.
 
+use crate::levels::sizes;
+
 /// What one texture asks for.
 #[derive(Clone, Copy, Debug, PartialEq)]
 pub struct Want {
@@ -27,8 +29,60 @@ pub fn plan(
     budget: usize,
     bytes: impl Fn(u32) -> usize,
 ) -> Vec<u32> {
-    let _ = (budget, bytes);
-    wants.iter().map(|_| smallest).collect()
+    let mut steps: Vec<Step> = wants
+        .iter()
+        .enumerate()
+        .flat_map(|(index, want)| {
+            sizes(smallest.saturating_mul(2), want.wanted).map(move |size| Step {
+                index,
+                size,
+                usefulness: want.usefulness(size),
+            })
+        })
+        .collect();
+    steps.sort_by(|left, right| {
+        right
+            .usefulness
+            .total_cmp(&left.usefulness)
+            .then(left.size.cmp(&right.size))
+            .then(left.index.cmp(&right.index))
+    });
+
+    let mut granted = vec![smallest; wants.len()];
+    let mut stopped = vec![false; wants.len()];
+    let mut used = bytes(smallest).saturating_mul(wants.len());
+    for step in steps {
+        let below = step.size / 2;
+        if stopped[step.index] || granted[step.index] != below {
+            stopped[step.index] = true;
+            continue;
+        }
+        let total = used.saturating_add(bytes(step.size).saturating_sub(bytes(below)));
+        if total > budget {
+            stopped[step.index] = true;
+            continue;
+        }
+        granted[step.index] = step.size;
+        used = total;
+    }
+    granted
+}
+
+/// One size of one texture, above the size under it.
+struct Step {
+    index: usize,
+    size: u32,
+    usefulness: f32,
+}
+
+impl Want {
+    /// How many pixels on screen each texel of the size under `size` has to cover. Over 1.0, the
+    /// size under it looks blurred, so `size` is useful.
+    fn usefulness(&self, size: u32) -> f32 {
+        let pixels = if self.pixels.is_nan() { 0.0 } else { self.pixels.max(0.0) };
+        let bonus = if size <= self.current { LOADED_BONUS } else { 1.0 };
+        pixels / (size / 2).max(1) as f32 * bonus
+    }
 }
 
 #[cfg(test)]
@@ -87,9 +141,16 @@ mod tests {
 
     #[test]
     fn least_useful_size_is_the_first_to_go() {
-        let wants = [want(2048, 2048, 1100.0), want(512, 512, 500.0), want(512, 512, 300.0)];
+        let wants = [want(2048, 2048, 2000.0), want(512, 512, 500.0), want(512, 512, 270.0)];
         let budget = bytes(2048) + bytes(512) + bytes(256);
         assert_eq!(plan(&wants, 64, budget, bytes), [2048, 512, 256]);
+    }
+
+    #[test]
+    fn large_size_that_adds_little_goes_before_a_small_size_that_adds_more() {
+        let wants = [want(2048, 2048, 1100.0), want(512, 512, 500.0), want(512, 512, 300.0)];
+        let budget = bytes(2048) + bytes(512) + bytes(256);
+        assert_eq!(plan(&wants, 64, budget, bytes), [1024, 512, 512]);
     }
 
     #[test]

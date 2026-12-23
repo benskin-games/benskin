@@ -25,54 +25,51 @@ impl Blocks {
     /// Bytes in one row of blocks of a square level of `edge` texels.
     #[must_use]
     pub fn row_bytes(self, edge: u32) -> usize {
-        let _ = edge;
-        0
+        edge.max(1).div_ceil(self.width) as usize * self.bytes as usize
     }
 
     /// Rows of blocks in a square level of `edge` texels.
     #[must_use]
     pub fn rows(self, edge: u32) -> u32 {
-        let _ = edge;
-        0
+        edge.max(1).div_ceil(self.height)
     }
 
     /// Bytes of one square level of `edge` texels.
     #[must_use]
     pub fn level_bytes(self, edge: u32) -> usize {
-        let _ = edge;
-        0
+        self.rows(edge) as usize * self.row_bytes(edge)
     }
 
     /// Bytes of a square texture of `edge` texels with every level down to 1 px.
     #[must_use]
     pub fn chain_bytes(self, edge: u32) -> usize {
-        let _ = edge;
-        0
+        (0..level_count(edge)).map(|level| self.level_bytes(edge >> level)).sum()
     }
 }
 
 /// How many levels a square texture of `edge` texels has, down to 1 px.
 #[must_use]
 pub fn level_count(edge: u32) -> u32 {
-    let _ = edge;
-    0
+    edge.max(1).ilog2() + 1
 }
 
 /// The sizes from `smallest` to `largest`, each twice the one before.
 pub fn sizes(smallest: u32, largest: u32) -> impl Iterator<Item = u32> {
-    let _ = (smallest, largest);
-    core::iter::empty()
+    core::iter::successors(Some(smallest.max(1)), |size| size.checked_mul(2))
+        .take_while(move |&size| size <= largest)
 }
 
 /// Why a set of levels cannot make a texture.
-#[derive(Clone, Copy, Debug, PartialEq, Eq)]
+#[derive(Clone, Copy, Debug, PartialEq, Eq, thiserror::Error)]
 pub enum ChainError {
     /// The largest level is not a power of two.
+    #[error("{edge} px is not a power of two")]
     NotAPowerOfTwo {
         /// The size that was given.
         edge: u32,
     },
     /// The number of levels is not what the size needs.
+    #[error("expected {expected} levels, found {found}")]
     LevelCount {
         /// Levels needed.
         expected: u32,
@@ -80,6 +77,7 @@ pub enum ChainError {
         found: usize,
     },
     /// A level does not have the bytes its size needs.
+    #[error("the {edge} px level needs {expected} bytes, found {found}")]
     LevelBytes {
         /// The size of the level.
         edge: u32,
@@ -90,22 +88,6 @@ pub enum ChainError {
     },
 }
 
-impl core::fmt::Display for ChainError {
-    fn fmt(&self, formatter: &mut core::fmt::Formatter<'_>) -> core::fmt::Result {
-        match self {
-            Self::NotAPowerOfTwo { edge } => write!(formatter, "{edge} px is not a power of two"),
-            Self::LevelCount { expected, found } => {
-                write!(formatter, "expected {expected} levels, found {found}")
-            }
-            Self::LevelBytes { edge, expected, found } => {
-                write!(formatter, "the {edge} px level needs {expected} bytes, found {found}")
-            }
-        }
-    }
-}
-
-impl core::error::Error for ChainError {}
-
 /// Checks that `lengths`, the bytes of each level from the largest to 1 px, make a texture of
 /// `edge` texels.
 ///
@@ -114,7 +96,20 @@ impl core::error::Error for ChainError {}
 /// Returns the first reason why they do not. A wrong length sent to the graphics chip stops the
 /// game, so nothing is sent before this check passes.
 pub fn check_chain(blocks: Blocks, edge: u32, lengths: &[usize]) -> Result<(), ChainError> {
-    let _ = (blocks, edge, lengths);
+    if !edge.is_power_of_two() {
+        return Err(ChainError::NotAPowerOfTwo { edge });
+    }
+    let expected = level_count(edge);
+    if lengths.len() != expected as usize {
+        return Err(ChainError::LevelCount { expected, found: lengths.len() });
+    }
+    for (level, &found) in (0..expected).zip(lengths) {
+        let edge = edge >> level;
+        let expected = blocks.level_bytes(edge);
+        if found != expected {
+            return Err(ChainError::LevelBytes { edge, expected, found });
+        }
+    }
     Ok(())
 }
 

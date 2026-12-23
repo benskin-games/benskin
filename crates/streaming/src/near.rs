@@ -26,8 +26,8 @@ impl Viewpoint {
         vertical_fov: f32,
         screen_height: f32,
     ) -> Self {
-        let _ = (vertical_fov, screen_height);
-        Self { position, velocity, pixels_per_metre_at_one_metre: 0.0 }
+        let pixels_per_metre_at_one_metre = screen_height / (2.0 * (vertical_fov / 2.0).tan());
+        Self { position, velocity, pixels_per_metre_at_one_metre }
     }
 
     /// The distance in metres to the surface of a ball, at the closest point the viewer reaches
@@ -36,16 +36,25 @@ impl Viewpoint {
     /// Looking ahead makes what the viewer rides towards count as near before it is.
     #[must_use]
     pub fn distance(&self, center: Vec3, radius: f32, lookahead: f32) -> f32 {
-        let _ = (center, radius, lookahead);
-        0.0
+        let path = self.velocity * lookahead.max(0.0);
+        let length_squared = path.length_squared();
+        let along = if length_squared > 0.0 {
+            ((center - self.position).dot(path) / length_squared).clamp(0.0, 1.0)
+        } else {
+            0.0
+        };
+        let closest = self.position + path * along;
+        (closest.distance(center) - radius).max(0.0)
     }
 
     /// The pixels that `length` metres cover on screen at `distance` metres. It is infinite at
     /// a distance of 0.0.
     #[must_use]
     pub fn pixels(&self, length: f32, distance: f32) -> f32 {
-        let _ = (length, distance);
-        0.0
+        if distance <= 0.0 {
+            return f32::INFINITY;
+        }
+        length / distance * self.pixels_per_metre_at_one_metre
     }
 }
 
@@ -63,8 +72,7 @@ impl Band {
     /// Returns whether something at `distance` is near, given whether it `was_near`.
     #[must_use]
     pub fn is_near(&self, was_near: bool, distance: f32) -> bool {
-        let _ = distance;
-        was_near
+        if was_near { distance <= self.leave } else { distance < self.enter }
     }
 }
 

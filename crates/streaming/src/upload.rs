@@ -2,7 +2,7 @@
 
 use core::ops::Range;
 
-use crate::levels::Blocks;
+use crate::levels::{Blocks, level_count};
 
 /// One piece of one level: some rows of blocks.
 #[derive(Clone, Debug, PartialEq, Eq)]
@@ -22,7 +22,7 @@ pub struct Piece {
 pub struct Cursor {
     blocks: Blocks,
     edge: u32,
-    level: u32,
+    levels_left: u32,
     row: u32,
 }
 
@@ -30,21 +30,37 @@ impl Cursor {
     /// Starts on a texture of `edge` texels with every level down to 1 px.
     #[must_use]
     pub fn new(blocks: Blocks, edge: u32) -> Self {
-        Self { blocks, edge, level: 0, row: 0 }
+        Self { blocks, edge, levels_left: level_count(edge), row: 0 }
     }
 
     /// Returns the next piece, of at most `budget` bytes, or `None` when the texture is sent.
     ///
     /// A piece has at least one row of blocks, so one row may pass a budget smaller than a row.
     pub fn next_piece(&mut self, budget: usize) -> Option<Piece> {
-        let _ = (budget, self.blocks, self.edge, self.level, self.row);
-        None
+        let level = self.levels_left.checked_sub(1)?;
+        let edge = self.edge >> level;
+        let row_bytes = self.blocks.row_bytes(edge);
+        let rows_left = self.blocks.rows(edge) - self.row;
+        let rows = u32::try_from(budget / row_bytes).unwrap_or(u32::MAX).clamp(1, rows_left);
+        let start = self.row as usize * row_bytes;
+        let piece = Piece {
+            level,
+            first_row: self.row,
+            rows,
+            bytes: start..start + rows as usize * row_bytes,
+        };
+        self.row += rows;
+        if rows == rows_left {
+            self.levels_left = level;
+            self.row = 0;
+        }
+        Some(piece)
     }
 
     /// Whether every piece was returned.
     #[must_use]
     pub fn is_done(&self) -> bool {
-        false
+        self.levels_left == 0
     }
 }
 

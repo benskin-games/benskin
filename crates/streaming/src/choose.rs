@@ -27,8 +27,25 @@ impl Default for SizePolicy {
 /// when the need falls under the lower limit by [`SizePolicy::shrink_margin`].
 #[must_use]
 pub fn choose_size(current: u32, pixels: f32, policy: &SizePolicy) -> u32 {
-    let _ = (pixels, policy);
-    current
+    let largest = policy.largest.max(policy.smallest);
+    let current = current.clamp(policy.smallest, largest);
+    let texels = pixels * policy.texels_per_pixel;
+    if texels.is_nan() {
+        return current;
+    }
+    let fit = |texels: f32| {
+        let mut size = policy.smallest;
+        while size < largest && (size as f32) < texels {
+            size = size.saturating_mul(2).min(largest);
+        }
+        size
+    };
+    let needed = fit(texels);
+    if needed > current {
+        return needed;
+    }
+    let kept_share = 1.0 - policy.shrink_margin.clamp(0.0, 0.99);
+    fit(texels / kept_share).min(current)
 }
 
 #[cfg(test)]
