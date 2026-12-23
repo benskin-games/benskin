@@ -75,6 +75,30 @@ mod tests {
     }
 
     #[test]
+    fn stopping_for_a_corrupt_officer_waits_150_seconds() {
+        let outcome = resolve(Officer::Corrupt, Response::Stop, true, false, &TARIFFS);
+        assert_eq!(outcome.delay, 150);
+    }
+
+    #[test]
+    fn bargaining_with_a_corrupt_officer_costs_the_bribe() {
+        let outcome = resolve(Officer::Corrupt, Response::Negotiate, true, false, &TARIFFS);
+        assert_eq!(outcome.paid, TARIFFS.gombo);
+    }
+
+    #[test]
+    fn stopping_for_an_honest_officer_without_valid_papers_costs_the_fine() {
+        let outcome = resolve(Officer::Honest, Response::Stop, false, false, &TARIFFS);
+        assert_eq!(outcome.paid, TARIFFS.fine);
+    }
+
+    #[test]
+    fn fleeing_a_corrupt_officer_costs_three_bribes_when_caught() {
+        let outcome = resolve(Officer::Corrupt, Response::Flee, true, false, &TARIFFS);
+        assert_eq!(outcome.paid, TARIFFS.gombo * 3);
+    }
+
+    #[test]
     fn stopping_for_an_impostor_empties_the_pocket() {
         assert!(resolve(Officer::Impostor, Response::Stop, true, false, &TARIFFS).robbed);
     }
