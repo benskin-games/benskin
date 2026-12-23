@@ -31,9 +31,17 @@ fn quarters() -> impl Iterator<Item = TimeOfDay> {
     (28..=68u8).map(|quarter| TimeOfDay::new(f32::from(quarter) / 4.0))
 }
 
-/// Brightness of a surface with this normal, out of any shadow: Lambert only.
+/// The share of the sky's light that a matte surface gives back.
+///
+/// Bevy 0.20.1, `bevy_pbr/src/render/pbr_ambient.wesl`, multiplies the ambient light by
+/// `EnvBRDFApprox(diffuse_color, F_AB(1.0, NdotV))`. Without the `dfg_lut` feature, which the game
+/// leaves off, the factor of the colour in it is this constant for every `NdotV`.
+const SKY_SHARE: f32 = 0.452;
+
+/// Brightness of a surface with this normal, out of any shadow: a Lambert sun and the sky.
 fn brightness(light: &Light, normal: Vec3) -> f32 {
-    light.illuminance * normal.dot(light.to_sun).max(0.0) / PI + light.sky_brightness
+    let sunlight = light.illuminance * normal.dot(light.to_sun).max(0.0) / PI;
+    sunlight + SKY_SHARE * light.sky_brightness
 }
 
 /// How much two sides of a bump differ: 5 degrees towards the rider, and 5 degrees away.
@@ -130,7 +138,9 @@ fn bumps_stay_readable_all_day_without_shadows() {
     }
 }
 
-/// The light and the shading before this change: the bar tells them apart.
+/// The light and the shading before this change, which did not move with the time. For the same
+/// two slopes of 5 degrees, towards the rider and away, they stay under the bar: the bar tells
+/// them apart from the new ones. It says nothing about other slopes, shadows or shine.
 #[test]
 fn the_former_light_does_not_reach_the_readability_bar() {
     let former = Light {
@@ -150,8 +160,10 @@ fn shade_is_never_black() {
     for time in quarters() {
         let light = light_at(time);
         let sunlit = brightness(&light, Vec3::Y);
-        assert!(light.sky_brightness > 0.0);
-        assert!(light.sky_brightness >= sunlit / 4.0, "at {} h", time.hours());
+        // A surface that faces away from the sun gets the sky alone.
+        let shade = brightness(&light, -light.to_sun);
+        assert!(shade > 0.0);
+        assert!(shade >= sunlit / 4.0, "{shade} against {sunlit} at {} h", time.hours());
     }
 }
 

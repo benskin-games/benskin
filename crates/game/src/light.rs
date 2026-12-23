@@ -32,7 +32,7 @@ const PATH_TILT: f32 = PI / 3.0;
 const LEVEL_LIGHT: f32 = 3_000.0;
 /// Below this height of the sun, the sunlight stops growing, or it would have no limit at dawn.
 const LOWEST_HEIGHT: f32 = 0.2;
-const SKY_BRIGHTNESS: f32 = 500.0;
+const SKY_BRIGHTNESS: f32 = 800.0;
 /// `sky_day` of the approved palette.
 const DAY_SKY: Color = Color::srgb_u8(0x9e, 0xc7, 0xe0);
 
