@@ -9,6 +9,7 @@ use benskin::{
     client::Client,
     ground::{Ground, Shape, Streamed},
     lamps::StreetLamp,
+    parts::Damage,
     street,
     town::Built,
 };
@@ -40,6 +41,15 @@ fn put(app: &mut App, x: f32, z: f32, turn: f32) {
     }
 }
 
+/// These tests are about the map: a bent wheel would pull this simple driver into a house.
+fn repair(app: &mut App) {
+    let world = app.world_mut();
+    let mut bikes = world.query_filtered::<&mut Damage, With<Bike>>();
+    for mut damage in bikes.iter_mut(world) {
+        *damage = Damage::default();
+    }
+}
+
 /// Rides to each place after the other, and looks at the world at every step.
 fn ride_to(app: &mut App, stops: &[(f32, f32)], mut look: impl FnMut(&mut App, Vec3)) -> bool {
     for &stop in stops {
@@ -55,6 +65,7 @@ fn ride_to(app: &mut App, stops: &[(f32, f32)], mut look: impl FnMut(&mut App, V
             let turn = -bike.forward().xz().angle_to(way);
             let throttle = if turn.abs() > 0.5 { 0.3 } else { 1.0 };
             app.insert_resource(Controls { throttle, steer: (2.0 * turn).clamp(-1.0, 1.0) });
+            repair(app);
             app.update();
             let at = place(app).translation;
             look(app, at);

@@ -5,7 +5,7 @@ use std::time::Duration;
 use avian3d::prelude::*;
 use benskin::{
     SimulationPlugin,
-    bike::{Bike, Controls},
+    bike::{Bike, Controls, Feel},
     client::Client,
     crossing::{Crosser, Crossing, CrossingPlugin, Crossings, Scared, add_party},
     ground::Shape,
@@ -15,6 +15,7 @@ use benskin_sim::{
     comfort::Mood,
     crossing::{Kind, Who},
     relief::Relief,
+    riding::Handling,
 };
 use bevy::{prelude::*, time::TimeUpdateStrategy};
 
@@ -32,6 +33,8 @@ fn remember_scares(mut scares: ResMut<Scares>, mut scared: MessageReader<Scared>
 fn new_app(crossings: Crossings) -> App {
     let mut app = App::new();
     app.add_plugins((MinimalPlugins, TransformPlugin, SimulationPlugin, CrossingPlugin))
+        // These tests count on the quick start and turns of the other riders.
+        .insert_resource(Feel(Handling::OTHERS))
         .insert_resource(TimeUpdateStrategy::ManualDuration(Duration::from_micros(15_625)))
         .insert_resource(Shape(Relief::flat()))
         .insert_resource(crossings)

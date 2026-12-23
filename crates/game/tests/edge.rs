@@ -6,11 +6,12 @@ use std::{f32::consts::FRAC_PI_2, time::Duration};
 use avian3d::prelude::*;
 use benskin::{
     SimulationPlugin,
-    bike::{self, Bike, Controls},
+    bike::{self, Bike, Controls, Feel},
     ground::Shape,
     parts::Damage,
     street,
 };
+use benskin_sim::riding::Handling;
 use bevy::{prelude::*, time::TimeUpdateStrategy};
 
 /// How far from the edge the bike starts, in metres: enough to reach its top speed.
@@ -19,6 +20,8 @@ const RUN_UP: f32 = 25.0;
 fn new_app() -> App {
     let mut app = App::new();
     app.add_plugins((MinimalPlugins, TransformPlugin, SimulationPlugin))
+        // These tests count on the quick start and turns of the other riders.
+        .insert_resource(Feel(Handling::OTHERS))
         .insert_resource(TimeUpdateStrategy::ManualDuration(Duration::from_micros(15_625)));
     app.finish();
     app.cleanup();

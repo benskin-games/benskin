@@ -14,7 +14,7 @@ use bevy::{
     camera::visibility::VisibilityRange,
     input::{gamepad::Gamepad, mouse::AccumulatedMouseMotion, touch::Touches},
     light::NotShadowCaster,
-    mesh::{Indices, PrimitiveTopology},
+    mesh::{Indices, PrimitiveTopology, VertexAttributeValues},
     prelude::*,
     render::view::Tonemapping,
     window::{CursorGrabMode, CursorOptions, PrimaryWindow},
@@ -37,16 +37,26 @@ use crate::{
 };
 
 const CAMERA_OFFSET: Vec3 = Vec3::new(0.0, 4.0, 8.0);
+/// How fast the camera follows the bike and its turns, per second.
 const CAMERA_STIFFNESS: f32 = 5.0;
+/// How fast the camera follows the mouse or the stick, per second: it evens out a nervous hand.
+const LOOK_STIFFNESS: f32 = 12.0;
 /// The point the camera looks at and turns around, above the middle of the bike, in metres: high
 /// enough to see the sky.
 const LOOK_TARGET: Vec3 = Vec3::new(0.0, 2.1, 0.0);
 /// How far the camera stays from a wall or the ground in its way, in metres.
 const CAMERA_CLEARANCE: f32 = 0.35;
+/// How far behind itself the camera looks for ground or a wall that it would come too close to, in
+/// metres.
+const CAMERA_FEELER: f32 = 3.0;
 /// Closest the camera comes to the bike when something is in its way, in metres.
 const CLOSEST_CAMERA: f32 = 0.05;
 /// A bike slower than this is stopped, in metres per second.
 const BIKE_STOPPED: f32 = 0.1;
+/// Held with the throttle, it rides slowly.
+const SLOW_KEY: KeyCode = KeyCode::ShiftLeft;
+/// Slowly enough for a bump, a crowd or a police check: 18 km/h.
+const SLOW_THROTTLE: f32 = 0.36;
 /// Keys that ride, which make the keyboard the device in use.
 const RIDING_KEYS: [KeyCode; 8] = [
     KeyCode::ArrowUp,
@@ -70,7 +80,7 @@ pub(crate) const DRIVER_SIZE: Vec3 = Vec3::new(0.45, 1.15, 0.4);
 
 /// The light sees each slope of the ground this many times steeper than it is. The real slopes are
 /// too gentle to show a hole.
-const SHOWN_SLOPE: f32 = 4.0;
+const SHOWN_SLOPE: f32 = 8.0;
 /// No slope looks steeper than this. A slope that turns away from the sun would look black.
 const STEEPEST_SHOWN: f32 = 0.45;
 
@@ -133,7 +143,7 @@ pub struct ViewPlugin;
 impl Plugin for ViewPlugin {
     fn build(&self, app: &mut App) {
         let world = app.world_mut();
-        let earth = StandardMaterial { perceptual_roughness: DRY_ROUGHNESS, ..default() };
+        let earth = StandardMaterial { perceptual_roughness: DRY_ROUGHNESS, ..matte(Color::WHITE) };
         let earth = world.resource_mut::<Assets<StandardMaterial>>().add(earth);
         app.insert_resource(Earth(earth))
             .add_plugins(StreamingPlugin::<StandardMaterial>::new(TextureTier::Low.config()))
@@ -157,7 +167,9 @@ impl Plugin for ViewPlugin {
 
         let bump = Cylinder::new(street::BUMP_RADIUS, street::BUMP_LENGTH);
         let boxed = Cuboid::from_size;
-        add_look::<Bump>(app, bump.mesh().resolution(96), Color::srgb(0.95, 0.8, 0.2));
+        // It lies across the street.
+        let ridge = exaggerate(bump.mesh().resolution(96).into(), Quat::from_rotation_z(FRAC_PI_2));
+        add_look::<Bump>(app, ridge, matte(Color::srgb(0.95, 0.8, 0.2)));
         add_look::<Puddle>(app, pool(hazard::PUDDLE_SIZE), Color::srgb(0.25, 0.4, 0.55));
         add_look::<Bank>(app, boxed(Vec3::ONE), surface_color(Surface::RedEarth));
     }
@@ -298,8 +310,10 @@ fn keyboard_controls(keys: &ButtonInput<KeyCode>) -> Controls {
     let axis = |positive: [KeyCode; 2], negative: [KeyCode; 2]| {
         f32::from(i8::from(keys.any_pressed(positive)) - i8::from(keys.any_pressed(negative)))
     };
+    let throttle = axis([KeyCode::ArrowUp, KeyCode::KeyW], [KeyCode::ArrowDown, KeyCode::KeyS]);
+    let slowly = throttle > 0.0 && keys.pressed(SLOW_KEY);
     Controls {
-        throttle: axis([KeyCode::ArrowUp, KeyCode::KeyW], [KeyCode::ArrowDown, KeyCode::KeyS]),
+        throttle: if slowly { SLOW_THROTTLE } else { throttle },
         steer: axis([KeyCode::ArrowLeft, KeyCode::KeyA], [KeyCode::ArrowRight, KeyCode::KeyD]),
     }
 }
@@ -312,10 +326,20 @@ struct Look<Body> {
     body: PhantomData<Body>,
 }
 
-fn add_look<Body: Component>(app: &mut App, shape: impl Into<Mesh>, color: Color) {
+/// A material without any shine: a shine lays a white haze over the approved colours, and over the
+/// dark side of a bump or a hole.
+fn matte(color: Color) -> StandardMaterial {
+    StandardMaterial { base_color: color, reflectance: 0.0, ..default() }
+}
+
+fn add_look<Body: Component>(
+    app: &mut App,
+    shape: impl Into<Mesh>,
+    material: impl Into<StandardMaterial>,
+) {
     let world = app.world_mut();
     let mesh = world.resource_mut::<Assets<Mesh>>().add(shape);
-    let material = world.resource_mut::<Assets<StandardMaterial>>().add(color);
+    let material = world.resource_mut::<Assets<StandardMaterial>>().add(material);
     app.insert_resource(Look::<Body> { mesh, material, body: PhantomData })
         .add_systems(Update, dress::<Body>);
 }
@@ -435,9 +459,31 @@ fn ground_mesh(relief: &Relief, middle: (f32, f32), detail: &Detail) -> Mesh {
 fn shown_normal(relief: &Relief, x: f32, z: f32, reach: f32) -> Vec3 {
     let across = relief.height(x - reach, z) - relief.height(x + reach, z);
     let along = relief.height(x, z - reach) - relief.height(x, z + reach);
-    let slope = Vec2::new(across, along) / (2.0 * reach) * SHOWN_SLOPE;
+    show_slope(Vec2::new(across, along) / (2.0 * reach))
+}
+
+/// Which way ground seems to face, when it falls by `slope` towards `+x` and `+z` for each metre.
+fn show_slope(slope: Vec2) -> Vec3 {
+    let slope = slope * SHOWN_SLOPE;
     let shown = slope / (1.0 + (slope / STEEPEST_SHOWN).length_squared()).sqrt();
     Vec3::new(shown.x, 1.0, shown.y).normalize()
+}
+
+/// Shows the slopes of a mesh that stands in the world with `rotation` as those of the ground.
+///
+/// Its walls and its faces below stay as they are: the rule would turn a wall into a gentle slope.
+fn exaggerate(mut mesh: Mesh, rotation: Quat) -> Mesh {
+    if let Some(VertexAttributeValues::Float32x3(normals)) =
+        mesh.attribute_mut(Mesh::ATTRIBUTE_NORMAL)
+    {
+        for normal in normals {
+            let real = rotation * Vec3::from(*normal);
+            if real.y > 0.0 && real.xz().length() < STEEPEST_SHOWN * real.y {
+                *normal = (rotation.inverse() * show_slope(real.xz() / real.y)).to_array();
+            }
+        }
+    }
+    mesh
 }
 
 /// The same places on the left of the middle, from left to right.
@@ -741,25 +787,74 @@ fn look_around(
 type BikePlace<'w, 's> =
     Single<'w, 's, (Entity, &'static Transform), (With<Bike>, Without<Camera3d>)>;
 
+/// Where the camera is on its way around the bike. It moves along a circle: a straight way to the
+/// other side would pass through the bike.
+pub(crate) struct Orbit {
+    /// The place of the bike that the camera has caught up with.
+    bike: Vec3,
+    /// Direction of the bike that the camera has caught up with, in radians.
+    heading: f32,
+    look: Vec2,
+    looks_back: bool,
+    /// Share of its distance that the camera has, less than 1 after a wall in its way.
+    reach: f32,
+}
+
+impl Orbit {
+    /// The camera turned by `look`, seen from the point it looks at.
+    fn arm(heading: f32, look: Vec2) -> Vec3 {
+        Quat::from_rotation_y(heading - look.x)
+            * Quat::from_rotation_x(look.y)
+            * (CAMERA_OFFSET - LOOK_TARGET)
+    }
+
+    /// Follows a bike at `bike` for `seconds`.
+    fn follow(&mut self, bike: Vec3, heading: f32, look: &CameraLook, seconds: f32) {
+        let blend = |stiffness: f32| 1.0 - (-stiffness * seconds).exp();
+        let bike_blend = blend(CAMERA_STIFFNESS);
+        self.bike = self.bike.lerp(bike, bike_blend);
+        self.heading += look::wrap_half_turn(heading - self.heading) * bike_blend;
+        self.reach += (1.0 - self.reach) * bike_blend;
+        let asked = Vec2::new(look.yaw(), look.pitch());
+        // Looking back is a glance: the camera cuts there and back.
+        if self.looks_back == look.back() {
+            let way = Vec2::new(look::wrap_half_turn(asked.x - self.look.x), asked.y - self.look.y);
+            self.look += way * blend(LOOK_STIFFNESS);
+        } else {
+            self.look = asked;
+            self.looks_back = look.back();
+        }
+    }
+}
+
 pub(crate) fn follow(
     time: Res<Time>,
     look: Res<CameraLook>,
     bike: BikePlace,
     mut camera: Single<&mut Transform, With<Camera3d>>,
+    mut orbit: Local<Option<Orbit>>,
     spatial: SpatialQuery,
     solids: Solids,
 ) {
     let (bike_entity, bike) = *bike;
     let target = bike.translation + LOOK_TARGET;
     // Without the pitch of the bike, or each bump would swing the camera.
-    let up = Vec3::Y * (CAMERA_OFFSET.y - LOOK_TARGET.y);
-    let behind = -bike::heading(bike) * CAMERA_OFFSET.z;
-    let turn = Quat::from_rotation_y(-look.yaw()) * Quat::from_rotation_x(look.pitch());
+    let ahead = bike::heading(bike);
+    let heading = (-ahead.x).atan2(-ahead.z);
+    let orbit = orbit.get_or_insert_with(|| {
+        let look = Vec2::new(look.yaw(), look.pitch());
+        let bike = camera.translation - LOOK_TARGET - Orbit::arm(heading, look);
+        Orbit { bike, heading, look, looks_back: false, reach: 1.0 }
+    });
+    orbit.follow(bike.translation, heading, &look, time.delta_secs());
     let filter = SpatialQueryFilter::default().with_excluded_entities([bike_entity]);
-    let wanted = clear_camera(&spatial, &solids, &filter, target, target + turn * (up + behind));
-    let blend = 1.0 - (-CAMERA_STIFFNESS * time.delta_secs()).exp();
-    let moved = camera.translation.lerp(wanted, blend);
-    camera.translation = clear_camera(&spatial, &solids, &filter, target, moved);
+    let free = orbit.bike + LOOK_TARGET + Orbit::arm(orbit.heading, orbit.look);
+    let cleared = clear_camera(&spatial, &solids, &filter, target, free);
+    let distance = free.distance(target).max(CLOSEST_CAMERA);
+    let room = cleared.distance(target) / distance;
+    // The camera comes closer at once, and goes back to its distance little by little.
+    orbit.reach = orbit.reach.min(room);
+    camera.translation = target.lerp(cleared, (orbit.reach / room).min(1.0));
     camera.look_at(target, Vec3::Y);
 }
 
@@ -779,11 +874,18 @@ fn clear_camera(
     let Ok(direction) = Dir3::new(offset) else { return camera };
     let distance = offset.length();
     let stands = |entity| solids.get(entity).is_ok_and(RigidBody::is_static);
-    spatial.cast_ray_predicate(target, direction, distance, true, filter, &stands).map_or(
+    let feeler = distance + CAMERA_FEELER;
+    spatial.cast_ray_predicate(target, direction, feeler, true, filter, &stands).map_or(
         camera,
         |hit| {
             let hit_point = target + *direction * hit.distance;
-            let cleared = hit_point + hit.normal * CAMERA_CLEARANCE;
+            let before_it = (camera - hit_point).dot(hit.normal);
+            if hit.distance > distance && before_it >= CAMERA_CLEARANCE {
+                return camera;
+            }
+            let (nearest, gap) =
+                if hit.distance > distance { (camera, before_it) } else { (hit_point, 0.0) };
+            let cleared = nearest + hit.normal * (CAMERA_CLEARANCE - gap);
             // Keep the camera in front of the target, and not straight above or below it, where
             // looking at the target with up `Y` has no direction.
             let offset = cleared - target;
@@ -838,6 +940,18 @@ mod tests {
         keys.press(KeyCode::ArrowDown);
         keys.press(KeyCode::KeyD);
         assert_eq!(keyboard_controls(&keys), Controls { throttle: -1.0, steer: -1.0 });
+    }
+
+    #[test]
+    fn shift_rides_slowly_and_leaves_the_brake_alone() {
+        let throttle = |key| {
+            let mut keys = ButtonInput::default();
+            keys.press(SLOW_KEY);
+            keys.press(key);
+            keyboard_controls(&keys).throttle
+        };
+        assert_eq!(throttle(KeyCode::ArrowUp), SLOW_THROTTLE);
+        assert_eq!(throttle(KeyCode::ArrowDown), -1.0);
     }
 
     #[test]
@@ -1388,6 +1502,49 @@ mod tests {
             let dark = seen.into_iter().fold(f32::MAX, f32::min);
             println!("at {hour}: {seen:?}");
             assert!(light > 1.4 * dark, "at {hour}: {light} looks like {dark}");
+        }
+    }
+
+    /// The first potholes are the gentlest: a player saw them least of all.
+    #[test]
+    fn the_light_shows_a_pothole_well_by_day_and_by_night() {
+        for hour in [9.0, 13.0, 17.0, NIGHT] {
+            let mut app = dressed_street_at(hour);
+            for hole in [street::hole(1.6, -35.0), street::hole(-1.6, -78.0)] {
+                let seen = walls(&mut app, &hole).map(|normal| brightness(&mut app, normal));
+                let light = seen.into_iter().fold(f32::MIN, f32::max);
+                let dark = seen.into_iter().fold(f32::MAX, f32::min);
+                println!("at {hour}, hole at {}: {}", hole.z, light / dark);
+                assert!(light > 1.55 * dark, "at {hour}: {light} looks like {dark}");
+            }
+        }
+    }
+
+    #[test]
+    fn a_speed_bump_has_a_light_and_a_dark_side() {
+        for hour in [9.0, 13.0, 17.0, NIGHT] {
+            let mut app = dressed_street_at(hour);
+            let world = app.world_mut();
+            let mut bumps = world.query_filtered::<(&Transform, &Mesh3d), With<Bump>>();
+            let (place, mesh) = bumps.iter(world).next().unwrap();
+            let mesh = world.resource::<Assets<Mesh>>().get(&mesh.0).unwrap();
+            let read = |id| mesh.attribute(id).unwrap().as_float3().unwrap().iter();
+            // Only the part above the road: a tenth of a metre at the top of the cylinder.
+            let normals: Vec<Vec3> = read(Mesh::ATTRIBUTE_POSITION)
+                .zip(read(Mesh::ATTRIBUTE_NORMAL))
+                .map(|(at, normal)| {
+                    (place.rotation * Vec3::from(*at), place.rotation * Vec3::from(*normal))
+                })
+                .filter(|(at, normal)| at.y > street::BUMP_RADIUS - 0.08 && normal.x.abs() < 0.5)
+                .map(|(_, normal)| normal)
+                .collect();
+            assert!(!normals.is_empty());
+            let seen: Vec<_> =
+                normals.into_iter().map(|normal| brightness(&mut app, normal)).collect();
+            let light = seen.iter().copied().fold(f32::MIN, f32::max);
+            let dark = seen.iter().copied().fold(f32::MAX, f32::min);
+            println!("at {hour}: {}", light / dark);
+            assert!(light > 2.0 * dark, "at {hour}: {light} looks like {dark}");
         }
     }
 

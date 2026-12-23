@@ -5,14 +5,14 @@ use std::time::{Duration, Instant};
 use avian3d::prelude::*;
 use benskin::{
     SimulationPlugin,
-    bike::{Bike, Controls},
+    bike::{Bike, Controls, Feel},
     bike_motion::{BikeMotionPlugin, Moving, OnStand, Pose},
     bike_view::{BikeBoxes, BikeLook, BikeViewPlugin, Driver},
     client::Client,
     ground::Shape,
     view::ViewPlugin,
 };
-use benskin_sim::{comfort::Mood, relief::Relief};
+use benskin_sim::{comfort::Mood, relief::Relief, riding::Handling};
 use bevy::{
     log::LogPlugin,
     prelude::*,
@@ -43,6 +43,8 @@ fn game(asset_folder: &str) -> App {
         BikeViewPlugin,
         BikeMotionPlugin,
     ))
+    // These tests count on the quick start and turns of the other riders.
+    .insert_resource(Feel(Handling::OTHERS))
     .insert_resource(TimeUpdateStrategy::ManualDuration(FRAME))
     .insert_resource(Shape(Relief::flat()));
     app.finish();
@@ -225,6 +227,8 @@ fn the_stand_is_folded_until_the_driver_gets_off() {
 fn street(moves: bool, frames_per_second: u32, seconds: u32) -> (App, Vec<Pose>) {
     let mut app = App::new();
     app.add_plugins((MinimalPlugins, TransformPlugin, SimulationPlugin))
+        // These tests count on the quick start and turns of the other riders.
+        .insert_resource(Feel(Handling::OTHERS))
         .insert_resource(TimeUpdateStrategy::ManualDuration(
             Duration::from_secs(1) / frames_per_second,
         ))

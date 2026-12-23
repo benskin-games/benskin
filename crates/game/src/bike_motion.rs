@@ -430,14 +430,14 @@ mod tests {
 
     use super::*;
 
-    const TODAY: Handling = Handling::TODAY;
+    const OTHERS: Handling = Handling::OTHERS;
     const STEP: f32 = 1.0 / 64.0;
     const FAST: Ride = Ride {
         speed: TOP_SPEED,
         climb: 0.0,
         turning: 0.0,
         steer: 0.0,
-        handling: TODAY,
+        handling: OTHERS,
         throttle: 1.0,
         on_stand: false,
     };
@@ -506,13 +506,13 @@ mod tests {
     #[test]
     fn the_handlebar_turns_the_same_way_in_reverse() {
         assert!(
-            steering_angle(&TODAY, -3.0, 1.0) > 0.0 && steering_angle(&TODAY, -3.0, -1.0) < 0.0
+            steering_angle(&OTHERS, -3.0, 1.0) > 0.0 && steering_angle(&OTHERS, -3.0, -1.0) < 0.0
         );
     }
 
     #[test]
     fn the_handlebar_turns_before_the_bike_moves() {
-        assert!(steering_angle(&TODAY, 0.0, 1.0) > 0.3);
+        assert!(steering_angle(&OTHERS, 0.0, 1.0) > 0.3);
     }
 
     #[test]
