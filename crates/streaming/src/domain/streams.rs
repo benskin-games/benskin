@@ -5,7 +5,11 @@
 
 use std::collections::{BTreeMap, BTreeSet};
 
-use super::levels::Blocks;
+use super::{
+    budget::{Want, plan},
+    choose::{SizePolicy, choose_size},
+    levels::{Blocks, sizes},
+};
 
 /// The name of one streamed texture. The caller chooses it.
 #[derive(Clone, Copy, Debug, PartialEq, Eq, PartialOrd, Ord, Hash)]
@@ -62,8 +66,8 @@ pub enum Command {
         /// The size of the texture, in pixels.
         size: u32,
     },
-    /// Stop sending the texture that is on its way to the graphics chip, and free it.
-    Cancel {
+    /// Free everything the texture has on the graphics chip, with what is on its way to it.
+    Remove {
         /// The texture.
         texture: TextureId,
     },
@@ -151,30 +155,225 @@ impl Streams {
 
     /// Adds a texture whose files go up to `largest` pixels. Adding it again changes nothing.
     pub fn add(&mut self, texture: TextureId, largest: u32) {
-        let _ = (texture, largest);
+        let largest = largest.max(self.settings.smallest);
+        self.textures.entry(texture).or_insert_with(|| Texture {
+            largest,
+            shown: 0,
+            pixels: 0.0,
+            change: None,
+            loaded: BTreeSet::new(),
+            asked: BTreeSet::new(),
+            retry_at: BTreeMap::new(),
+        });
     }
 
     /// Removes a texture. The next plan frees what it holds.
     pub fn remove(&mut self, texture: TextureId) {
-        let _ = texture;
+        let Some(removed) = self.textures.remove(&texture) else {
+            return;
+        };
+        self.waiting.push(Command::Remove { texture });
+        let files = removed.loaded.union(&removed.asked);
+        self.waiting.extend(files.map(|&size| Command::Forget { texture, size }));
     }
 
     /// Notes that a texture covers `pixels` on screen in this frame. The largest note of the
     /// frame counts, so a texture on several objects follows the closest one.
     pub fn see(&mut self, texture: TextureId, pixels: f32) {
-        let _ = (texture, pixels);
+        if let Some(texture) = self.textures.get_mut(&texture) {
+            texture.pixels = texture.pixels.max(pixels);
+        }
     }
 
     /// Takes in what happened outside. `now` is the time in seconds.
     pub fn handle(&mut self, event: Event, now: f64) {
-        let _ = (event, now);
+        let retry_at = now + self.settings.retry_after;
+        match event {
+            Event::Loaded { texture, size } => {
+                if let Some(state) = self.textures.get_mut(&texture)
+                    && state.asked.remove(&size)
+                {
+                    state.loaded.insert(size);
+                }
+            }
+            Event::LoadFailed { texture, size } => {
+                if let Some(state) = self.textures.get_mut(&texture)
+                    && state.asked.remove(&size)
+                {
+                    state.retry_at.insert(size, retry_at);
+                }
+            }
+            Event::Uploaded { texture, size } => {
+                if let Some(state) = self.textures.get_mut(&texture)
+                    && state.is_uploading(size)
+                {
+                    state.change = None;
+                    state.shown = size;
+                    self.waiting.push(Command::Show { texture, size });
+                }
+            }
+            Event::UploadFailed { texture, size } => {
+                if let Some(state) = self.textures.get_mut(&texture)
+                    && state.is_uploading(size)
+                {
+                    state.change = None;
+                    state.retry_at.insert(size, retry_at);
+                }
+            }
+        }
     }
 
     /// Returns what to do in this frame, in order, and forgets the pixels seen. `now` is the
     /// time in seconds.
     pub fn plan(&mut self, now: f64) -> Vec<Command> {
-        let _ = (now, &self.settings, self.blocks, &self.textures);
-        core::mem::take(&mut self.waiting)
+        let mut commands = core::mem::take(&mut self.waiting);
+        for texture in self.textures.values_mut() {
+            texture.retry_at.retain(|_, at| *at > now);
+        }
+
+        let granted = self.granted();
+        let mut order: Vec<(TextureId, u32)> = self.textures.keys().copied().zip(granted).collect();
+        // Textures that shrink go first, so that their memory is free for the others. Then the
+        // textures that cover the most pixels.
+        order.sort_by(|(left, left_size), (right, right_size)| {
+            let (left_state, right_state) = (&self.textures[left], &self.textures[right]);
+            let grows = |state: &Texture, size: u32| size >= state.shown;
+            grows(left_state, *left_size)
+                .cmp(&grows(right_state, *right_size))
+                .then(right_state.pixels.total_cmp(&left_state.pixels))
+                .then(left.cmp(right))
+        });
+        for (texture, size) in order {
+            if self.shown(texture) == 0 {
+                self.start(texture, &mut commands);
+            } else {
+                self.follow(texture, size, &mut commands);
+            }
+        }
+
+        for texture in self.textures.values_mut() {
+            texture.pixels = 0.0;
+        }
+        commands
+    }
+
+    /// The size each texture may have, in the order of their names: what it needs on screen,
+    /// cut down where the memory budget is short.
+    fn granted(&self) -> Vec<u32> {
+        let Settings { smallest, texels_per_pixel, shrink_margin, .. } = self.settings;
+        let wants: Vec<Want> = self
+            .textures
+            .values()
+            .map(|texture| {
+                let policy = SizePolicy {
+                    smallest,
+                    largest: texture.cap(smallest),
+                    texels_per_pixel,
+                    shrink_margin,
+                };
+                let aim = texture.change.map_or(texture.shown, |change| change.target);
+                let wanted = if texture.shown == 0 {
+                    smallest
+                } else {
+                    choose_size(aim, texture.pixels, &policy)
+                };
+                Want { current: texture.shown.max(smallest), wanted, pixels: texture.pixels }
+            })
+            .collect();
+        // A texture that changes holds two sizes for a moment. Room is kept for the largest
+        // such pair, so that one change at a time always fits.
+        let spare = self
+            .textures
+            .values()
+            .map(|texture| texture.largest / 2)
+            .filter(|&half| half > smallest)
+            .max()
+            .map_or(0, |half| self.blocks.chain_bytes(half));
+        let always = self.blocks.chain_bytes(smallest);
+        let bytes = |size: u32| {
+            if size <= smallest { always } else { always + self.blocks.chain_bytes(size) }
+        };
+        plan(&wants, smallest, self.settings.memory_budget.saturating_sub(spare), bytes)
+    }
+
+    /// Brings the smallest size of a new texture to the screen.
+    fn start(&mut self, id: TextureId, commands: &mut Vec<Command>) {
+        let smallest = self.settings.smallest;
+        let Some(texture) = self.textures.get_mut(&id) else {
+            return;
+        };
+        if texture.retry_at.contains_key(&smallest) {
+            if texture.change.is_some_and(|change| !change.uploading) {
+                texture.change = None;
+            }
+            return;
+        }
+        let change = texture.change.get_or_insert(Change { target: smallest, uploading: false });
+        if change.uploading {
+            return;
+        }
+        if texture.loaded.contains(&smallest) {
+            change.uploading = true;
+            commands.push(Command::Upload { texture: id, size: smallest });
+        } else if texture.asked.insert(smallest) {
+            commands.push(Command::Load { texture: id, size: smallest });
+        }
+    }
+
+    /// Moves a texture towards the size it was granted.
+    fn follow(&mut self, id: TextureId, granted: u32, commands: &mut Vec<Command>) {
+        let smallest = self.settings.smallest;
+        let budget = self.settings.memory_budget;
+        let memory = self.memory();
+        let bytes = |size: u32| self.blocks.chain_bytes(size);
+        let Some(texture) = self.textures.get_mut(&id) else {
+            return;
+        };
+        let shown = texture.shown;
+
+        match texture.change {
+            Some(Change { uploading: true, .. }) => return,
+            Some(_) if granted <= shown => {
+                texture.forget_over(smallest, id, commands);
+                texture.change = None;
+            }
+            Some(Change { target, .. }) if granted != target => {
+                let fits = memory - bytes(target) + bytes(granted) <= budget;
+                if granted < target || fits {
+                    texture.forget_over(granted, id, commands);
+                    texture.change = Some(Change { target: granted, uploading: false });
+                }
+            }
+            _ => {}
+        }
+
+        if texture.change.is_none() && granted != shown {
+            let fits = memory + bytes(granted) <= budget;
+            if granted > smallest && fits {
+                texture.change = Some(Change { target: granted, uploading: false });
+            } else if granted < shown {
+                texture.shown = smallest;
+                commands.push(Command::Show { texture: id, size: smallest });
+            }
+        }
+
+        let Some(change) = &mut texture.change else {
+            return;
+        };
+        let needed = || sizes(smallest.saturating_mul(2), change.target);
+        for size in needed() {
+            if !texture.loaded.contains(&size) && texture.asked.insert(size) {
+                commands.push(Command::Load { texture: id, size });
+            }
+        }
+        if needed().all(|size| texture.loaded.contains(&size)) {
+            change.uploading = true;
+            commands.push(Command::Upload { texture: id, size: change.target });
+            for size in needed() {
+                texture.loaded.remove(&size);
+                commands.push(Command::Forget { texture: id, size });
+            }
+        }
     }
 
     /// The size a texture is drawn with, in pixels. It is 0 before its smallest size is on the
@@ -187,13 +386,26 @@ impl Streams {
     /// Whether every texture has at least its smallest size on the graphics chip.
     #[must_use]
     pub fn is_ready(&self) -> bool {
-        false
+        self.textures.values().all(|texture| texture.shown > 0)
     }
 
     /// The bytes that textures take on the graphics chip, with those on their way to it.
     #[must_use]
     pub fn memory(&self) -> usize {
-        0
+        let smallest = self.settings.smallest;
+        let over = |size: u32| if size > smallest { self.blocks.chain_bytes(size) } else { 0 };
+        self.textures
+            .values()
+            .map(|texture| {
+                let target = texture.change.map_or(0, |change| change.target);
+                let always = if texture.shown > 0 || texture.change.is_some() {
+                    self.blocks.chain_bytes(smallest)
+                } else {
+                    0
+                };
+                always + over(texture.shown) + over(target)
+            })
+            .sum()
     }
 
     /// The settings these textures follow.
@@ -206,6 +418,29 @@ impl Streams {
     #[must_use]
     pub fn blocks(&self) -> Blocks {
         self.blocks
+    }
+}
+
+impl Texture {
+    /// The largest size that may be asked for now: under the smallest size that failed.
+    fn cap(&self, smallest: u32) -> u32 {
+        let failed = self.retry_at.keys().next().map_or(u32::MAX, |&size| size / 2);
+        self.largest.min(failed).max(smallest)
+    }
+
+    fn is_uploading(&self, size: u32) -> bool {
+        self.change.is_some_and(|change| change.uploading && change.target == size)
+    }
+
+    /// Forgets every file over `size`, loaded or asked for.
+    fn forget_over(&mut self, size: u32, id: TextureId, commands: &mut Vec<Command>) {
+        let files: Vec<u32> =
+            self.loaded.union(&self.asked).copied().filter(|&file| file > size).collect();
+        for file in files {
+            self.loaded.remove(&file);
+            self.asked.remove(&file);
+            commands.push(Command::Forget { texture: id, size: file });
+        }
     }
 }
 
@@ -445,7 +680,7 @@ mod tests {
             let mut streams = ready(64 * MB, 2048);
             streams.see(A, 900.0);
             streams.plan(1.0);
-            streams.see(A, 100.0);
+            streams.see(A, 80.0);
             assert_eq!(streams.plan(1.1), [forget(A, 256), forget(A, 512), forget(A, 1024)]);
         }
 
@@ -556,6 +791,7 @@ mod tests {
         #[test]
         fn need_that_crosses_a_limit_back_and_forth_changes_the_size_once() {
             let mut streams = ready(64 * MB, 2048);
+            settle(&mut streams, &[(A, 250.0)], 0.0);
             let mut shows = 0;
             for step in 0..40 {
                 let pixels = if step % 2 == 0 { 250.0 } else { 262.0 };
@@ -685,8 +921,9 @@ mod tests {
 
         #[test]
         fn more_useful_texture_gets_the_room() {
-            let room_for_one = 2 * chain(64) + chain(2048) + chain(1024);
-            let mut streams = streams(room_for_one);
+            // Room for one texture at 1024 px and one at 512 px, and for one of them to change.
+            let room = 2 * chain(64) + chain(1024) + chain(512) + chain(1024);
+            let mut streams = streams(room);
             streams.add(A, 2048);
             streams.add(B, 2048);
             settle(&mut streams, &[], 0.0);
@@ -781,7 +1018,7 @@ mod tests {
                             };
                             in_flight.push((at, event));
                         }
-                        Command::Cancel { texture } => {
+                        Command::Remove { texture } => {
                             in_flight.retain(|(_, event)| {
                                 !matches!(event, Event::Uploaded { texture: t, .. } | Event::UploadFailed { texture: t, .. } if *t == texture)
                             });
@@ -820,7 +1057,7 @@ mod tests {
             streams.remove(A);
             assert_eq!(
                 streams.plan(1.1),
-                [Command::Cancel { texture: A }, forget(A, 64), forget(A, 128), forget(A, 256)]
+                [Command::Remove { texture: A }, forget(A, 64), forget(A, 128), forget(A, 256)]
             );
         }
 
