@@ -31,6 +31,20 @@ fn the_bot_replays_from_its_seed() {
 }
 
 #[test]
+fn the_bot_backs_away_from_what_holds_it_but_the_stuck_check_still_counts() {
+    let mut bot = Bot::new(1);
+    let mut watch = Watch::new(still_bike().translation);
+    let mut backs_away = false;
+    for frame in 0..=2 * STUCK_FRAMES {
+        let controls = bot.controls(&still_bike());
+        backs_away |= controls.throttle < 0.0;
+        watch.sample(frame, Some(still_bike().translation), controls.throttle);
+    }
+    assert!(backs_away, "the bot only pushes forward");
+    assert!(!watch.problems.is_empty(), "a bike that never moves is no problem");
+}
+
+#[test]
 fn a_minute_of_riding_finds_nothing() {
     let report = ride(7, FRAMES_PER_HOUR / 60);
     assert!(report.clean(), "{:?}", report.problems);

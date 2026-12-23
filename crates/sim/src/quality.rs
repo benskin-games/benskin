@@ -74,7 +74,7 @@ impl Quality {
 
     /// What this tier turns on in the renderer.
     ///
-    /// No tier asks for 8 MSAA samples: a browser on WebGPU offers only 1 and 4.
+    /// No tier asks for 8 MSAA samples: a browser commonly offers at most 4.
     #[must_use]
     pub fn settings(self) -> RenderSettings {
         match self {
