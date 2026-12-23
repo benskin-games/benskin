@@ -52,6 +52,11 @@ const PINCH_MEETS: f32 = 130.0;
 /// accelerates makes it roll a little before the pinch begins.
 const PINCH_SPEED: f32 = 3.0;
 
+/// Two thumbs that land within this time land together, in seconds.
+const TOGETHER: f32 = 0.2;
+/// How long two thumbs that land together may rest before the bike starts, in seconds.
+const REST_SECONDS: f32 = 1.0;
+
 /// How long the player sees the hint to swap the halves, in seconds. It shows only once.
 const SWAP_HINT_SECONDS: f32 = 3.0;
 /// A bike slower than this has stopped, in metres per second.
@@ -131,33 +136,73 @@ fn swap_halves(keys: Res<ButtonInput<KeyCode>>, mut halves: ResMut<Halves>) {
     }
 }
 
-/// Two thumbs that slide together swap the halves. The bike then ignores both until they lift,
-/// or the new halves would make it jump.
+/// What the thumbs do, from the first one that lands until all of them lift.
+#[derive(Debug, Clone, Copy, Default, PartialEq)]
+enum Thumbs {
+    #[default]
+    Lifted,
+    /// One landed on a stopped bike this many seconds ago.
+    First(f32),
+    /// Two landed together on a stopped bike this many seconds ago. The bike waits, because
+    /// they may be about to pinch.
+    Resting(f32),
+    Riding,
+    /// They swapped the halves. The bike ignores them, or the new halves would make it jump.
+    Pinched,
+}
+
+impl Thumbs {
+    /// `stopped` tells whether the bike stands still, and `invited` whether the player sees the
+    /// hint to swap: the bike waits as long as that hint shows.
+    fn next(self, both: bool, stopped: bool, invited: bool, seconds: f32) -> Self {
+        match self {
+            Self::Lifted if !stopped => Self::Riding,
+            Self::Lifted | Self::First(_) if both => Self::Resting(0.0),
+            Self::Lifted => Self::First(0.0),
+            Self::First(since) if since + seconds <= TOGETHER => Self::First(since + seconds),
+            Self::Resting(since) if both && (invited || since + seconds <= REST_SECONDS) => {
+                Self::Resting(since + seconds)
+            }
+            Self::First(_) | Self::Resting(_) | Self::Riding => Self::Riding,
+            Self::Pinched => Self::Pinched,
+        }
+    }
+}
+
+/// Two thumbs that slide together swap the halves.
 fn pinch(
+    time: Res<Time>,
     touches: Res<Touches>,
     window: Single<&Window, With<PrimaryWindow>>,
     bike: Single<&LinearVelocity, With<Bike>>,
-    mut pinched: Local<bool>,
-    mut controls: ResMut<Controls>,
-    mut halves: ResMut<Halves>,
+    mut thumbs: Local<Thumbs>,
+    (mut controls, mut halves): (ResMut<Controls>, ResMut<Halves>),
     (mut learned, mut hint): (ResMut<Learned>, ResMut<SwapHint>),
 ) {
     let fingers = fingers(&touches);
     if fingers.is_empty() {
-        *pinched = false;
+        *thumbs = Thumbs::Lifted;
+        return;
     }
-    if *pinched {
+    // A thumb that brakes also drifts towards the middle, and the brake always wins.
+    if *thumbs != Thumbs::Pinched && controls.throttle < 0.0 {
+        *thumbs = Thumbs::Riding;
+        return;
+    }
+    let speed = bike.length();
+    let both = on_both_halves(&fingers, window.width()).is_some();
+    let invited = hint.shows(*learned, speed);
+    *thumbs = thumbs.next(both, speed < STOPPED, invited, time.delta_secs());
+    if matches!(*thumbs, Thumbs::Resting(_) | Thumbs::Pinched) {
         *controls = Controls::default();
+    }
+    if *thumbs == Thumbs::Pinched || speed >= PINCH_SPEED {
         return;
     }
     let Some(apart) = pinching(&fingers, window.width()) else { return };
-    // A thumb that brakes also drifts towards the middle, and the brake always wins.
-    if bike.length() >= PINCH_SPEED || controls.throttle < 0.0 {
-        return;
-    }
     *controls = Controls::default();
     if apart <= PINCH_MEETS {
-        *pinched = true;
+        *thumbs = Thumbs::Pinched;
         halves.swapped = !halves.swapped;
         // The hints come back on their new sides, which shows that the swap worked.
         *learned = Learned::default();
@@ -165,15 +210,20 @@ fn pinch(
     }
 }
 
-/// How far apart two thumbs are, once each has slid from its own half towards the other.
-fn pinching(fingers: &[Finger], width: f32) -> Option<f32> {
+/// The left and the right thumb, when two fingers landed on a half each.
+fn on_both_halves(fingers: &[Finger], width: f32) -> Option<(Finger, Finger)> {
     let &[one, other] = fingers else { return None };
     let (left, right) = if one.start.x < other.start.x { (one, other) } else { (other, one) };
     let middle = width / 2.0;
-    let from_both_halves = left.start.x < middle && right.start.x >= middle;
+    (left.start.x < middle && right.start.x >= middle).then_some((left, right))
+}
+
+/// How far apart two thumbs are, once each has slid from its own half towards the other.
+fn pinching(fingers: &[Finger], width: f32) -> Option<f32> {
+    let (left, right) = on_both_halves(fingers, width)?;
     let slid = left.position.x - left.start.x >= PINCH_SLIDE
         && right.start.x - right.position.x >= PINCH_SLIDE;
-    (from_both_halves && slid).then(|| left.position.distance(right.position))
+    slid.then(|| left.position.distance(right.position))
 }
 
 /// A player on the keyboard has a key for this, so needs no hint.
@@ -497,6 +547,18 @@ mod tests {
         assert_eq!(pinching(&[slide(20.0, 100.0), slide(300.0, 200.0)], SCREEN.x), None);
     }
 
+    #[test]
+    fn resting_thumbs_wait_as_long_as_the_hint_to_swap_shows() {
+        let rested = Thumbs::Resting(REST_SECONDS);
+        assert_eq!(rested.next(true, true, true, 0.1), Thumbs::Resting(REST_SECONDS + 0.1));
+        assert_eq!(rested.next(true, true, false, 0.1), Thumbs::Riding);
+    }
+
+    #[test]
+    fn a_thumb_that_lifts_ends_the_wait() {
+        assert_eq!(Thumbs::Resting(0.1).next(false, true, false, 0.1), Thumbs::Riding);
+    }
+
     /// The thumbs meet before they run out of room, from where the hints ask them to land.
     #[test]
     fn a_pinch_fits_on_every_phone() {
@@ -585,6 +647,24 @@ mod tests {
         let mut app = hud_app();
         (0..40).for_each(|_| app.update());
         assert!(app.world().resource::<SwapHint>().0 >= SWAP_HINT_SECONDS);
+    }
+
+    /// The hint asks the player to rest both thumbs, so the bike must not leave meanwhile.
+    #[test]
+    fn the_bike_waits_while_the_hint_to_swap_shows() {
+        let mut app = hud_app();
+        app.update();
+        let mut windows = app.world_mut().query_filtered::<Entity, With<PrimaryWindow>>();
+        let window = windows.single(app.world()).unwrap();
+        for (id, x) in [(1, 160.0), (2, 1000.0)] {
+            let (phase, position) = (TouchPhase::Started, Vec2::new(x, 270.0));
+            app.world_mut().write_message(TouchInput { phase, position, window, force: None, id });
+        }
+        for _ in 0..20 {
+            app.insert_resource(Controls { throttle: 1.0, steer: 0.0 });
+            app.update();
+        }
+        assert_eq!(*app.world().resource::<Controls>(), Controls::default());
     }
 
     #[test]
