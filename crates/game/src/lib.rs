@@ -13,6 +13,8 @@ pub mod ground;
 pub mod hazard;
 pub mod hud;
 pub mod props;
+pub mod riders;
+pub mod riders_view;
 pub mod showers;
 pub mod sign;
 pub mod sky;

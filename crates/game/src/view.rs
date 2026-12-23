@@ -182,12 +182,17 @@ fn dress<Body: Component>(
     }
 }
 
-/// A yellow box with red side covers on two dark wheels, with its driver.
+/// The player's bike: yellow.
 fn bike_mesh() -> Mesh {
+    bike_mesh_in(RIPE_PLANTAIN)
+}
+
+/// A box of this colour with red side covers on two dark wheels, with its driver.
+pub(crate) fn bike_mesh_in(color: Color) -> Mesh {
     let radius = bike::SIZE.x / 2.0;
     let body = Vec3::new(bike::SIZE.x, bike::SIZE.y - radius, bike::SIZE.z);
-    let mut mesh = painted(Cuboid::from_size(body).into(), RIPE_PLANTAIN)
-        .translated_by(Vec3::Y * (radius / 2.0));
+    let mut mesh =
+        painted(Cuboid::from_size(body).into(), color).translated_by(Vec3::Y * (radius / 2.0));
     let covers = Vec3::new(bike::SIZE.x + 0.04, body.y * 0.5, body.z * 0.3);
     let covers = painted(Cuboid::from_size(covers).into(), BIKE_RED);
     let seat = Vec3::Y * ((bike::SIZE.y + DRIVER_SIZE.y) / 2.0);
