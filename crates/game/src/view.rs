@@ -674,7 +674,9 @@ mod tests {
                     let seen =
                         around.iter().find_map(|corners| height_in(corners, at.xz())).unwrap();
                     let real = height(at.with_y(seen)).unwrap();
-                    assert!((seen - real).abs() < 0.04, "{seen} is not {real} at {at}");
+                    // The middle of the road shows the very triangles that the bike rides on.
+                    let allowed = if at.x.abs() < NEAR_ROAD { 0.001 } else { 0.04 };
+                    assert!((seen - real).abs() < allowed, "{seen} is not {real} at {at}");
                     widest = widest.max((seen - real).abs());
                 }
             }
