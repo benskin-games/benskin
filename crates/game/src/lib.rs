@@ -13,15 +13,27 @@ pub mod client;
 pub mod clouds;
 pub mod crossing;
 pub mod crossing_view;
+pub mod daylight;
+pub mod edge;
 pub mod frame_log;
 pub mod ground;
 pub mod hazard;
 pub mod hud;
+pub mod lamps;
 pub mod look;
+pub mod parts;
+pub mod parts_view;
+pub mod police;
+pub mod police_view;
 pub mod props;
+pub mod purse;
+pub mod purse_view;
 pub mod quality;
 pub mod riders;
 pub mod riders_view;
+pub mod rides;
+pub mod runaway;
+pub mod runaway_view;
 pub mod showers;
 pub mod sign;
 pub mod sky;
@@ -29,9 +41,11 @@ pub mod soak;
 pub mod street;
 pub mod textures;
 pub mod touch;
+pub mod town;
 pub mod tuning;
 pub mod view;
 pub mod weather;
+mod work;
 
 /// Everything that moves, without anything that draws.
 pub struct SimulationPlugin;
@@ -42,10 +56,16 @@ impl Plugin for SimulationPlugin {
             PhysicsPlugins::default(),
             bike::BikePlugin,
             client::ClientPlugin,
+            edge::EdgePlugin,
             ground::GroundPlugin,
             hazard::HazardPlugin,
+            parts::PartsPlugin,
             props::PropsPlugin,
+            purse::PursePlugin,
+            rides::RidesPlugin,
+            runaway::RunawayPlugin,
             street::StreetPlugin,
+            town::TownPlugin,
             weather::WeatherPlugin,
         ));
     }
@@ -63,8 +83,16 @@ pub fn add_game_plugins(app: &mut App, store: impl quality::QualityStore) {
         hud::HudPlugin,
         riders::RidersPlugin,
         riders_view::RidersViewPlugin,
-        crossing::CrossingPlugin,
-        crossing_view::CrossingViewPlugin,
+        // One call takes 15 plugins at most.
+        (
+            runaway_view::RunawayViewPlugin,
+            purse_view::PurseViewPlugin,
+            parts_view::PartsViewPlugin,
+            police::PolicePlugin,
+            police_view::PoliceViewPlugin,
+            crossing::CrossingPlugin,
+            crossing_view::CrossingViewPlugin,
+        ),
         tuning::TuningPlugin,
         quality::QualityPlugin::new(store),
     ));

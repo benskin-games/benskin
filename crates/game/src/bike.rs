@@ -4,7 +4,7 @@ use avian3d::prelude::*;
 use benskin_sim::{contact::Wobble, hazard, riding::Handling};
 use bevy::prelude::*;
 
-use crate::{ground::Shape, hazard::Puddle};
+use crate::{ground::Shape, hazard::Puddle, parts::Damage};
 
 /// How long a held brake keeps the bike still before it reverses, in seconds.
 const STILL_BEFORE_REVERSE: f32 = 0.5;
@@ -18,6 +18,9 @@ const MAX_PITCH: f32 = 0.35;
 
 /// A bike this far above the ground is in the air, in metres.
 const IN_THE_AIR: f32 = 0.05;
+/// A bike this far under the ground fell through it, in metres. Beside the road, the triangles of
+/// the ground are up to half as far from its rule.
+const FELL_THROUGH: f32 = 0.6;
 
 /// Size of the grey-box bike, in metres.
 pub const SIZE: Vec3 = Vec3::new(0.6, 1.0, 1.9);
@@ -29,7 +32,7 @@ pub struct Motorbike;
 
 /// The player's bike.
 #[derive(Component)]
-#[require(Motorbike, Hands, GravityScale)]
+#[require(Motorbike, Damage, Hands, GravityScale)]
 pub struct Bike;
 
 /// Where the hands of the player turn the handlebar, between -1 and 1. Left is positive.
@@ -86,7 +89,7 @@ impl Plugin for BikePlugin {
         app.init_resource::<Controls>()
             .init_resource::<Feel>()
             .add_systems(Startup, spawn)
-            .add_systems(FixedUpdate, (weigh, drive, pitch).chain());
+            .add_systems(FixedUpdate, (climb_back, weigh, drive, pitch).chain());
     }
 }
 
@@ -128,6 +131,7 @@ type Ridden = (
     Entity,
     &'static Transform,
     Option<&'static Asked>,
+    Option<&'static Damage>,
     &'static mut LinearVelocity,
     &'static mut AngularVelocity,
     &'static mut Wobbling,
@@ -165,6 +169,23 @@ fn weigh(
     bike.1.set_if_neq(GravityScale(weight));
 }
 
+/// Puts a bike that fell through the ground back on it. Nothing holds a bike that rides exactly
+/// along the line where two pieces of ground meet.
+fn climb_back(
+    shape: Res<Shape>,
+    mut bikes: Query<(&mut Transform, &mut LinearVelocity), WithPhysics>,
+) {
+    for (mut bike, mut velocity) in &mut bikes {
+        let Vec3 { x, y, z } = bike.translation;
+        let stands = standing(&shape, x, z).translation.y;
+        if y < stands - FELL_THROUGH {
+            warn!("a bike fell through the ground at {x}, {z}: it is back on it");
+            bike.translation.y = stands;
+            velocity.y = 0.0;
+        }
+    }
+}
+
 pub(crate) fn drive(
     (controls, feel): (Res<Controls>, Res<Feel>),
     time: Res<Time>,
@@ -176,6 +197,7 @@ pub(crate) fn drive(
         bike,
         transform,
         asked,
+        damage,
         mut velocity,
         mut spin,
         mut wobbling,
@@ -184,6 +206,7 @@ pub(crate) fn drive(
         hands,
     ) in &mut bikes
     {
+        let broken = damage.map(|damage| damage.0).unwrap_or_default();
         let forward = heading(transform);
         let right = *transform.right();
         let current = velocity.dot(forward);
@@ -195,7 +218,7 @@ pub(crate) fn drive(
             }
             None => {
                 still.0 = 0.0;
-                ride.next_speed(current, controls.throttle, seconds)
+                ride.next_speed(current, controls.throttle * broken.top_speed(), seconds)
             }
         };
         let steer = match (asked, hands) {
@@ -211,7 +234,8 @@ pub(crate) fn drive(
         let sideways = if wet { hazard::slide(velocity.dot(right), seconds) } else { 0.0 };
         velocity.0 = forward * speed + right * sideways;
         velocity.y = fall;
-        spin.0 = Vec3::Y * ride.turn_rate(speed, steer + wobbling.0.turn());
+        let turn = steer + wobbling.0.turn() + broken.pull(speed);
+        spin.0 = Vec3::Y * ride.turn_rate(speed, turn);
         wobbling.0 = wobbling.0.later(seconds);
         driven.0 = velocity.0;
     }

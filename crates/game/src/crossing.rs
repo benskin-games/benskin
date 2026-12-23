@@ -12,17 +12,20 @@ use bevy::prelude::*;
 use crate::{
     bike::{self, Bike, Motorbike},
     client::Client,
-    ground::Shape,
+    ground::{Shape, Town},
     street,
 };
 
-/// Distance to the player under which a party acts, and distance over which it stands still, in
-/// metres.
+/// Distance to the player under which a party is there and acts, and distance over which nobody
+/// sees it, in metres. The ground of the main street exists as far.
 const NEAR: Band = Band { enter: 90.0, leave: 100.0 };
 /// Nobody crosses this close to the end of the ground, in metres.
 const END: f32 = 20.0;
 /// Nobody crosses this close to where the player starts, in metres.
 const CLEAR: f32 = 30.0;
+
+/// A bike further than this from the middle of the street is on another street, in metres.
+const ON_THE_STREET: f32 = 20.0;
 
 /// How fast anyone turns, per second.
 const TURNING: f32 = 10.0;
@@ -100,9 +103,9 @@ impl Plugin for CrossingPlugin {
     }
 }
 
-fn spawn(mut commands: Commands, crossings: Res<Crossings>, shape: Res<Shape>) {
+fn spawn(mut commands: Commands, crossings: Res<Crossings>, town: Res<Town>, shape: Res<Shape>) {
     let Crossings { seed, parties } = *crossings;
-    let places = rule::places(seed, parties, street::HALF_LENGTH - END, CLEAR);
+    let places = rule::places(&town.0, seed, parties, street::HALF_LENGTH - END, CLEAR);
     for (number, (kind, z)) in places.into_iter().enumerate() {
         add_party(&mut commands, &shape, kind, seed ^ (number as u64 + 1), z);
     }
@@ -120,7 +123,7 @@ pub fn add_party(commands: &mut Commands, shape: &Shape, kind: Kind, seed: u64, 
             Name::new(format!("{who:?}")),
             crosser,
             place(shape, member, z).with_rotation(Quat::from_rotation_y(PI)),
-            Visibility::default(),
+            Visibility::Hidden,
         ));
         if who.is_solid() {
             let [length, height, width] = who.size();
@@ -155,7 +158,12 @@ fn seen(place: &Transform, velocity: Vec3, along: f32) -> rule::Bike {
 /// A bike far from the player has no physics, and nobody near the player sees it.
 type RealBike = (With<Motorbike>, Without<RigidBodyDisabled>, Without<Crosser>);
 type Seen = (&'static Transform, &'static LinearVelocity, Has<Bike>);
-type Body = (&'static mut Crosser, &'static mut Transform, Option<&'static mut LinearVelocity>);
+type Body = (
+    &'static mut Crosser,
+    &'static mut Transform,
+    &'static mut Visibility,
+    Option<&'static mut LinearVelocity>,
+);
 
 /// Lets every party near the player act, and shows where everyone is.
 pub(crate) fn cross(
@@ -174,25 +182,29 @@ pub(crate) fn cross(
     for mut crossing in &mut crossings {
         let Crossing { party, z, bodies: ids, near } = &mut *crossing;
         let was_near = *near;
-        *near = NEAR.is_near(was_near, (*z - player.z).abs());
+        *near = NEAR.is_near(was_near, player.xz().distance(Vec2::new(0.0, *z)));
         if !*near {
             if was_near {
-                stand_still(ids, &mut bodies);
+                leave(ids, &mut bodies);
             }
             continue;
         }
+        let near_bikes = || bikes.iter().filter(|bike| bike.0.translation.x.abs() < ON_THE_STREET);
         let seen: Vec<_> =
-            bikes.iter().map(|(place, velocity, _)| seen(place, velocity.0, *z)).collect();
+            near_bikes().map(|(place, velocity, _)| seen(place, velocity.0, *z)).collect();
         if let Some(by) = party.step(&seen, seconds)
-            && let Some((_, velocity, true)) = bikes.iter().nth(by)
+            && let Some((_, velocity, true)) = near_bikes().nth(by)
         {
             let speed = velocity.0.with_y(0.0).length();
             scared.write(Scared { speed });
-            clients.iter_mut().for_each(|mut client| client.frighten(scare(speed)));
+            clients.iter_mut().for_each(|mut client| client.comfort_mut().jolt(scare(speed)));
         }
         let faces = party.faces();
         for (member, &id) in party.members().iter().zip(ids.iter()) {
-            let Ok((mut crosser, mut body, velocity)) = bodies.get_mut(id) else { continue };
+            let Ok((mut crosser, mut body, mut visibility, velocity)) = bodies.get_mut(id) else {
+                continue;
+            };
+            visibility.set_if_neq(Visibility::Inherited);
             if crosser.moves != member.moves {
                 crosser.moves = member.moves;
             }
@@ -213,9 +225,11 @@ pub(crate) fn cross(
 }
 
 /// Without this, the physics would carry a body on after its party stopped.
-fn stand_still(ids: &[Entity], bodies: &mut Query<Body>) {
+fn leave(ids: &[Entity], bodies: &mut Query<Body>) {
     for &id in ids {
-        if let Ok((_, _, Some(mut velocity))) = bodies.get_mut(id) {
+        let Ok((.., mut visibility, velocity)) = bodies.get_mut(id) else { continue };
+        visibility.set_if_neq(Visibility::Hidden);
+        if let Some(mut velocity) = velocity {
             velocity.0 = Vec3::ZERO;
         }
     }

@@ -284,7 +284,7 @@ impl Moving {
 
 /// A part that moves, of the model or of the boxes.
 #[derive(Component, Debug, Clone, Copy)]
-struct MovingPart {
+pub(crate) struct MovingPart {
     part: Part,
     rest: Transform,
     /// How far the part slides along what holds it to go up by one metre: the fork is tilted.
@@ -400,7 +400,7 @@ fn lean(
     }
 }
 
-fn move_the_people(
+pub(crate) fn move_the_people(
     time: Res<Time<Fixed>>,
     bikes: Query<&Moving>,
     mut people: Query<(&mut Transform, &Seated, &ChildOf)>,
@@ -411,7 +411,7 @@ fn move_the_people(
     }
 }
 
-fn move_the_parts(
+pub(crate) fn move_the_parts(
     time: Res<Time<Fixed>>,
     bikes: Query<&Moving>,
     holders: Query<&ChildOf>,

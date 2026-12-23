@@ -9,7 +9,10 @@
 
 use fastrand::Rng;
 
-use crate::traffic::ROAD_HALF_WIDTH;
+use crate::{
+    map::{AROUND_A_STOP, Area, KIOSK, Map, WORKSHOP},
+    traffic::ROAD_HALF_WIDTH,
+};
 
 /// How long the first of a party faces the road before they step on it.
 pub const NOTICE: f32 = 0.8;
@@ -46,6 +49,14 @@ const KEEPS_OFF: f32 = 0.6;
 /// How deep a bike must stand in the way of a herd or a cart to stop it. One that waits with its
 /// front wheel against them does not.
 const IN_THE_WAY: f32 = 0.15;
+/// Half the room along the road that a party needs beside it.
+const WAITING_ROOM: f32 = 2.5;
+/// Nobody crosses this close to the middle of a crossroads: a bike that turns could not see them.
+const CROSSROADS: f32 = 14.0;
+/// Two parties are at least this far from each other, so that one can be read after the other.
+const APART: f32 = 12.0;
+/// How many places a party tries in its part of the street, and then in the rest.
+const TRIES: u8 = 60;
 /// How long a hen runs, walks or stands before it changes its mind.
 const CHANGES_MIND: f32 = 0.7;
 
@@ -87,10 +98,10 @@ impl Kind {
             ],
             Self::Herd => &[
                 (Who::Zebu, 0.0, -0.9, 0.0),
-                (Who::Zebu, 0.7, 0.9, 0.0),
-                (Who::Zebu, 2.9, -0.8, 0.0),
-                (Who::Zebu, 3.6, 1.0, 0.0),
-                (Who::Herder, 5.6, 0.0, 0.0),
+                (Who::Zebu, 0.6, 0.9, 0.0),
+                (Who::Zebu, 2.2, -0.8, 0.0),
+                (Who::Zebu, 2.8, 1.0, 0.0),
+                (Who::Herder, 4.2, 0.0, 0.0),
             ],
             Self::Hens => &[
                 (Who::Hen, 0.0, 0.0, 0.0),
@@ -100,6 +111,27 @@ impl Kind {
             ],
             Self::Handcart => &[(Who::Handcart, 0.0, 0.0, 0.0)],
         }
+    }
+
+    /// From the middle of the road to the first who waits, to their middle.
+    fn front(self) -> f32 {
+        ROAD_HALF_WIDTH + BESIDE_THE_ROAD + self.longest()
+    }
+
+    /// From the first to the last.
+    fn depth(self) -> f32 {
+        self.members().iter().map(|&(_, behind, ..)| behind).fold(0.0, f32::max)
+    }
+
+    /// Half the length of the longest member.
+    fn longest(self) -> f32 {
+        self.members().iter().map(|&(who, ..)| who.half_length()).fold(0.0, f32::max)
+    }
+
+    /// The ground that a party needs when it crosses the main street at `along`: the road, and room
+    /// to wait on both sides.
+    fn ground(self, along: f32) -> Area {
+        Area::around((0.0, along), (self.front() + self.depth() + self.longest(), WAITING_ROOM))
     }
 
     /// How long the nearest bike must need to arrive before they start.
@@ -347,7 +379,7 @@ impl Party {
             since_scare: CALMS_DOWN,
             since_thought: 0.0,
         };
-        let front = party.front();
+        let front = kind.front();
         for member in &mut party.members {
             member.across = side * (front + member.behind);
         }
@@ -443,12 +475,12 @@ impl Party {
         let direction = -self.side;
         let Phase::Crosses(since) = self.phase else {
             // Whoever had to leave their place goes back to it.
-            let place = self.side * (self.front() + member.behind);
+            let place = self.side * (self.kind.front() + member.behind);
             member.across += (place - member.across).clamp(-step, step);
             member.along += (member.aside - member.along).clamp(-step, step);
             return;
         };
-        let end = direction * (self.front() + self.depth() - member.behind);
+        let end = direction * (self.kind.front() + self.kind.depth() - member.behind);
         let left = (end - member.across) * direction;
         if since < member.later || left <= 0.0 {
             return;
@@ -491,7 +523,7 @@ impl Party {
 
     /// Once everyone is on the other side, they rest there and come back later.
     fn arrive(&mut self) {
-        let (front, depth) = (self.front(), self.depth());
+        let (front, depth) = (self.kind.front(), self.kind.depth());
         let there = self.members.iter().all(|member| {
             let end = front + depth - member.behind;
             end + member.across * self.side < 0.01
@@ -503,18 +535,6 @@ impl Party {
                 member.behind = depth - member.behind;
             }
         }
-    }
-
-    /// From the middle of the road to the middle of the first who waits.
-    fn front(&self) -> f32 {
-        let longest =
-            self.members.iter().map(|member| member.who.half_length()).fold(0.0, f32::max);
-        ROAD_HALF_WIDTH + BESIDE_THE_ROAD + longest
-    }
-
-    /// From the first to the last.
-    fn depth(&self) -> f32 {
-        self.kind.members().iter().map(|&(_, behind, ..)| behind).fold(0.0, f32::max)
     }
 }
 
@@ -535,24 +555,46 @@ pub fn scare(speed: f32) -> f32 {
     SCARE * speed.abs()
 }
 
-/// Where parties cross a street that goes from `-half_length` to `half_length`: their kind and
-/// their place along it. Nobody crosses closer to the middle than `clear`, where the player starts.
-/// Six parties in a row are of six kinds.
+/// Where parties cross the main street of a map: their kind and their place along it, between
+/// `clear` and `half_length` from the start of the player on each side. Six parties in a row are of
+/// six kinds. A party that finds no room between the houses stays at home.
 #[must_use]
-pub fn places(seed: u64, count: u8, half_length: f32, clear: f32) -> Vec<(Kind, f32)> {
+pub fn places(map: &Map, seed: u64, count: u8, half_length: f32, clear: f32) -> Vec<(Kind, f32)> {
+    let taken = taken(map);
     let mut rng = Rng::with_seed(seed);
     let mut kinds = [Kind::ALL; 2];
     kinds.iter_mut().for_each(|kinds| rng.shuffle(kinds));
     let gap = (half_length - clear) / f32::from(count.div_ceil(2).max(1));
-    (0..count)
-        .map(|number| {
-            let half = usize::from(number % 2);
-            let turn = number / 2;
-            // Most of the gap stays between two parties, so that one can be read after the other.
-            let place = clear + gap * (f32::from(turn) + 0.3 + 0.4 * rng.f32());
-            (kinds[half][usize::from(turn) % 6], if half == 0 { -place } else { place })
-        })
-        .collect()
+    let mut places: Vec<(Kind, f32)> = Vec::new();
+    for number in 0..count {
+        let half = usize::from(number % 2);
+        let turn = number / 2;
+        let kind = kinds[half][usize::from(turn) % 6];
+        let side = if half == 0 { -1.0 } else { 1.0 };
+        // Each party has its part of the street. If that part is full, it goes anywhere else.
+        let own = (clear + gap * (f32::from(turn) + 0.1), gap * 0.8);
+        let anywhere = (clear, half_length - clear);
+        let place = (0..2 * TRIES)
+            .map(|number| if number < TRIES { own } else { anywhere })
+            .map(|(from, length)| side * (from + length * rng.f32()))
+            .find(|&place| {
+                let ground = kind.ground(place);
+                taken.iter().all(|area| !area.overlaps(&ground))
+                    && places.iter().all(|(_, other)| (other - place).abs() > APART)
+            });
+        places.extend(place.map(|place| (kind, place)));
+    }
+    places
+}
+
+/// The ground of the map where nobody waits to cross.
+fn taken(map: &Map) -> Vec<Area> {
+    let mut taken: Vec<_> = map.buildings().into_iter().map(|building| building.area).collect();
+    taken.extend(map.lamps().into_iter().map(|lamp| Area::around(lamp.at, (0.5, 0.5))));
+    taken.extend([KIOSK, WORKSHOP].map(|stop| Area::around(stop, AROUND_A_STOP)));
+    let crossings = map.crossings().into_iter();
+    taken.extend(crossings.map(|at| Area::around(at, (CROSSROADS, CROSSROADS))));
+    taken
 }
 
 #[cfg(test)]
@@ -808,12 +850,32 @@ mod tests {
 
     #[test]
     fn each_half_of_the_street_has_every_kind_far_from_the_start() {
+        let map = Map::first(21);
         for seed in 0..SEEDS {
-            let places = places(seed, 12, 280.0, 30.0);
+            let places = places(&map, seed, 12, 280.0, 30.0);
             for half in [-1.0, 1.0] {
                 let mine: Vec<_> = places.iter().filter(|(_, z)| z * half > 0.0).collect();
                 assert!(Kind::ALL.iter().all(|kind| mine.iter().any(|(it, _)| it == kind)));
                 assert!(mine.iter().all(|(_, z)| (30.0..280.0).contains(&z.abs())));
+            }
+        }
+    }
+
+    /// The rule of the places must hold for where the members really go.
+    #[test]
+    fn nobody_ever_walks_into_a_house_or_a_lamp() {
+        let map = Map::first(21);
+        let taken = taken(&map);
+        for (number, (kind, z)) in (0..).zip(places(&map, 118, 12, 280.0, 30.0)) {
+            let mut party = Party::new(kind, number);
+            for _ in 0..(60.0 / STEP) as u32 {
+                party.step(&[], STEP);
+                for member in party.members() {
+                    let half = (member.who.half_length(), member.who.half_width());
+                    let body = Area::around((member.across, z + member.along), half);
+                    let free = taken.iter().all(|area| !area.overlaps(&body));
+                    assert!(free, "{member:?} at {z} is in something");
+                }
             }
         }
     }

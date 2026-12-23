@@ -1,0 +1,153 @@
+//! Breaks the bike on the street, rides it broken and repairs it, without a window.
+
+use std::time::Duration;
+
+use avian3d::prelude::*;
+use benskin::{
+    SimulationPlugin,
+    bike::{Bike, Controls},
+    client::Client,
+    ground::Shape,
+    hazard::pothole,
+    parts::{Damage, WORKSHOP},
+    purse::Purse,
+    runaway::Prices,
+};
+use benskin_sim::{
+    parts::{Broken, Part},
+    relief::Relief,
+    tariffs::Tariffs,
+    wallet::Wallet,
+};
+use bevy::{prelude::*, time::TimeUpdateStrategy};
+
+const FRAME: Duration = Duration::from_millis(16);
+const STAY: Controls = Controls { throttle: 0.0, steer: 0.0 };
+const FULL: Controls = Controls { throttle: 1.0, steer: 0.0 };
+const GENTLE: Controls = Controls { throttle: 0.3, steer: 0.0 };
+
+/// On flat ground, with this damage.
+fn new_app(broken: Broken, tariffs: Tariffs) -> App {
+    let mut app = App::new();
+    app.add_plugins((MinimalPlugins, TransformPlugin, SimulationPlugin))
+        .insert_resource(TimeUpdateStrategy::ManualDuration(FRAME))
+        .insert_resource(Shape(Relief::flat()))
+        .insert_resource(Prices(tariffs));
+    app.finish();
+    app.cleanup();
+    app.update();
+    let world = app.world_mut();
+    world.query::<&mut Damage>().iter_mut(world).for_each(|mut damage| damage.0 = broken);
+    app
+}
+
+fn hold(app: &mut App, controls: Controls, frames: u32) {
+    app.insert_resource(controls);
+    for _ in 0..frames {
+        app.update();
+    }
+}
+
+fn put_the_bike(app: &mut App, x: f32, z: f32) {
+    let world = app.world_mut();
+    let mut bikes = world.query_filtered::<(&mut Transform, &mut LinearVelocity), With<Bike>>();
+    for (mut place, mut velocity) in bikes.iter_mut(world) {
+        place.translation = Vec3::new(x, 0.55, z);
+        velocity.0 = Vec3::ZERO;
+    }
+}
+
+/// Far away when there is no bike, so that nothing waits for it.
+fn place(app: &mut App) -> Vec3 {
+    let world = app.world_mut();
+    let mut bikes = world.query_filtered::<&Transform, With<Bike>>();
+    bikes.iter(world).next().map_or(Vec3::MIN, |place| place.translation)
+}
+
+fn damage(app: &mut App) -> Broken {
+    let world = app.world_mut();
+    world.query::<&Damage>().iter(world).next().map_or(Broken::ALL, |damage| damage.0)
+}
+
+/// Where the bike is and how fast it goes after 4 s on a clear street.
+fn ride(broken: Broken, tariffs: &Tariffs) -> (Vec3, f32) {
+    let mut app = new_app(broken, tariffs.clone());
+    hold(&mut app, FULL, 180);
+    let world = app.world_mut();
+    let mut bikes = world.query_filtered::<(&Transform, &LinearVelocity), With<Bike>>();
+    let end = bikes.iter(world).next();
+    end.map_or((Vec3::NAN, f32::NAN), |(place, velocity)| (place.translation, velocity.length()))
+}
+
+/// Rides over this many potholes, and stops gently after each one.
+fn over_potholes(controls: Controls, count: u16, tariffs: Tariffs) -> Broken {
+    let mut app = new_app(Broken::default(), tariffs);
+    app.world_mut().spawn(pothole(20.0, -14.0));
+    for _ in 0..count {
+        put_the_bike(&mut app, 20.0, 0.0);
+        while place(&mut app).z > -20.0 {
+            hold(&mut app, controls, 1);
+        }
+        hold(&mut app, STAY, 230);
+    }
+    damage(&mut app)
+}
+
+#[test]
+fn hard_hits_break_parts_and_careful_ones_never_do() {
+    let tariffs = Tariffs::shipped().unwrap();
+    assert!(over_potholes(GENTLE, 4, tariffs.clone()).is_empty());
+    assert!(!over_potholes(FULL, 12, tariffs).is_empty());
+}
+
+#[test]
+fn a_bent_wheel_pulls_and_a_bent_mudguard_slows_the_bike() {
+    let tariffs = &Tariffs::shipped().unwrap();
+    let (whole, fast) = ride(Broken::default(), tariffs);
+    let (pulled, _) = ride(Broken::default().with(Part::Wheel), tariffs);
+    assert!(whole.x.abs() < 0.1 && pulled.x > 1.0, "{whole} and {pulled}");
+    let (straight, slow) = ride(Broken::default().with(Part::Mudguard), tariffs);
+    assert!(straight.x.abs() < 0.1 && slow < 0.9 * fast, "{slow} m/s, not {fast}");
+    let (both, slow) = ride(Broken::default().with(Part::Wheel).with(Part::Mudguard), tariffs);
+    assert!(both.x > 1.0 && slow < 0.9 * fast, "{both} at {slow} m/s");
+}
+
+#[test]
+fn a_stop_at_the_workshop_repairs_the_bike_and_keeps_the_client() {
+    let tariffs = Tariffs::shipped().unwrap();
+    let broken = Broken::default().with(Part::Seat).with(Part::Mirror);
+    let price: i64 = broken.parts().map(|part| part.price(&tariffs.repairs)).sum();
+    let mut app = new_app(broken, tariffs);
+    app.world_mut().resource_mut::<Purse>().update(|wallet| wallet.cash = 1_000);
+    put_the_bike(&mut app, WORKSHOP.x + 3.5, WORKSHOP.y);
+    hold(&mut app, STAY, 60);
+    assert_eq!(damage(&mut app), broken, "the repair takes a moment");
+    hold(&mut app, STAY, 120);
+    assert!(damage(&mut app).is_empty());
+    let wallet = app.world().resource::<Purse>().wallet();
+    assert_eq!(wallet, Wallet { cash: 1_000 - price, mobile: 0 });
+    let world = app.world_mut();
+    assert_eq!(world.query::<&Client>().iter(world).count(), 1);
+}
+
+#[test]
+fn a_driver_without_money_keeps_the_broken_parts() {
+    let broken = Broken::default().with(Part::Wheel);
+    let mut app = new_app(broken, Tariffs::shipped().unwrap());
+    put_the_bike(&mut app, WORKSHOP.x + 3.5, WORKSHOP.y);
+    hold(&mut app, STAY, 200);
+    assert_eq!(damage(&mut app), broken);
+    assert_eq!(app.world().resource::<Purse>().wallet(), Wallet::default());
+}
+
+#[test]
+fn the_night_repairs_the_bike_and_the_driver_pays() {
+    let mut tariffs = Tariffs::shipped().unwrap();
+    tariffs.time.day = 2;
+    let price = tariffs.costs.owner_fee + tariffs.repairs.wheel;
+    let mut app = new_app(Broken::default().with(Part::Wheel), tariffs);
+    app.world_mut().resource_mut::<Purse>().update(|wallet| wallet.mobile = 5_000);
+    hold(&mut app, STAY, 150);
+    assert!(damage(&mut app).is_empty());
+    assert_eq!(app.world().resource::<Purse>().wallet().total(), 5_000 - price);
+}

@@ -1,0 +1,155 @@
+//! Meets police checks on the street, without a window.
+
+use std::time::Duration;
+
+use avian3d::prelude::*;
+use benskin::{
+    SimulationPlugin,
+    bike::{Bike, Controls},
+    client::Client,
+    ground::Shape,
+    police::{BESIDE, Check, Checked, PolicePlugin},
+    purse::Purse,
+    runaway::Prices,
+    weather::Day,
+};
+use benskin_sim::{
+    checkpoint::{Officer, Response},
+    relief::Relief,
+    tariffs::Tariffs,
+};
+use bevy::{prelude::*, time::TimeUpdateStrategy};
+
+const FRAME: Duration = Duration::from_millis(16);
+const RIDE: Controls = Controls { throttle: 0.7, steer: 0.0 };
+const BRAKE: Controls = Controls { throttle: -1.0, steer: 0.0 };
+const STAY: Controls = Controls { throttle: 0.0, steer: 0.0 };
+/// The line of the check, on a clear part of the ground.
+const LINE: f32 = -60.0;
+const CASH: i64 = 1_000;
+
+/// Every check that was answered.
+#[derive(Resource, Default)]
+struct Answers(Vec<Checked>);
+
+fn remember(mut checked: MessageReader<Checked>, mut answers: ResMut<Answers>) {
+    answers.0.extend(checked.read());
+}
+
+/// On flat ground, with money in cash and this officer beside the line, or nobody yet.
+fn new_app(officer: Option<Officer>, tariffs: Tariffs) -> App {
+    let mut app = App::new();
+    app.add_plugins((MinimalPlugins, TransformPlugin, SimulationPlugin, PolicePlugin))
+        .insert_resource(TimeUpdateStrategy::ManualDuration(FRAME))
+        .insert_resource(Shape(Relief::flat()))
+        .insert_resource(Prices(tariffs))
+        .init_resource::<Answers>()
+        .add_systems(Last, remember);
+    app.finish();
+    app.cleanup();
+    app.update();
+    if let Some(officer) = officer {
+        let check = Check::new(officer, 1.0, 1.0);
+        app.world_mut().spawn((check, Transform::from_xyz(0.0, 0.0, LINE)));
+    }
+    app.world_mut().resource_mut::<Purse>().update(|wallet| wallet.cash = CASH);
+    app
+}
+
+fn hold(app: &mut App, controls: Controls, frames: u32) {
+    app.insert_resource(controls);
+    for _ in 0..frames {
+        app.update();
+    }
+}
+
+fn bike(app: &mut App) -> (Vec3, f32) {
+    let world = app.world_mut();
+    let mut bikes = world.query_filtered::<(&Transform, &LinearVelocity), With<Bike>>();
+    let bike = bikes.iter(world).next();
+    // Far away when there is no bike, so that nothing waits for it.
+    bike.map_or((Vec3::MIN, 0.0), |(place, velocity)| (place.translation, velocity.length()))
+}
+
+/// Puts the bike at rest here.
+fn put_the_bike(app: &mut App, x: f32, z: f32) {
+    let world = app.world_mut();
+    let mut bikes = world.query_filtered::<(&mut Transform, &mut LinearVelocity), With<Bike>>();
+    for (mut place, mut velocity) in bikes.iter_mut(world) {
+        place.translation = Vec3::new(x, 0.55, z);
+        velocity.0 = Vec3::ZERO;
+    }
+}
+
+/// Rides from the start of the street at this `x`, and stops just before the line or rides on.
+fn meet(app: &mut App, x: f32, stops: bool) -> Option<Checked> {
+    put_the_bike(app, x, 0.0);
+    let end = if stops { LINE + 13.0 } else { LINE - 15.0 };
+    while bike(app).0.z > end {
+        hold(app, RIDE, 1);
+    }
+    if stops {
+        while bike(app).1 > 0.4 {
+            hold(app, BRAKE, 1);
+        }
+        hold(app, STAY, 100);
+    }
+    let answers = &app.world().resource::<Answers>().0;
+    assert!(answers.len() <= 1, "one check asked {} times", answers.len());
+    answers.first().copied()
+}
+
+fn cash(app: &App) -> i64 {
+    app.world().resource::<Purse>().wallet().cash
+}
+
+#[test]
+fn a_driver_who_stops_on_the_road_shows_the_papers_and_loses_little_time() {
+    let mut app = new_app(Some(Officer::Honest), Tariffs::shipped().unwrap());
+    let before = app.world().resource::<Day>().second();
+    let checked = meet(&mut app, 0.0, true).unwrap();
+    assert_eq!((checked.officer, checked.response), (Officer::Honest, Response::Stop));
+    assert_eq!(app.world().resource::<Purse>().wallet().total(), CASH - checked.outcome.paid);
+    let passed = app.world().resource::<Day>().second() - before;
+    assert!(passed >= checked.outcome.delay, "{passed} s of the day");
+}
+
+#[test]
+fn a_driver_who_stops_beside_a_corrupt_officer_bargains() {
+    let tariffs = Tariffs::shipped().unwrap();
+    let mut app = new_app(Some(Officer::Corrupt), tariffs.clone());
+    let checked = meet(&mut app, BESIDE - 1.5, true).unwrap();
+    assert_eq!(checked.response, Response::Negotiate);
+    assert_eq!(cash(&app), CASH - tariffs.checkpoint.gombo);
+}
+
+#[test]
+fn a_thief_in_uniform_takes_the_cash_of_whoever_stops_and_nothing_from_whoever_flees() {
+    let tariffs = Tariffs::shipped().unwrap();
+    let mut app = new_app(Some(Officer::Impostor), tariffs.clone());
+    assert!(meet(&mut app, 0.0, true).unwrap().outcome.robbed);
+    assert_eq!(cash(&app), 0);
+
+    let mut app = new_app(Some(Officer::Impostor), tariffs);
+    assert_eq!(meet(&mut app, 0.0, false).unwrap().response, Response::Flee);
+    assert_eq!(cash(&app), CASH);
+}
+
+#[test]
+fn a_driver_who_turned_off_early_meets_nobody() {
+    let mut app = new_app(Some(Officer::Honest), Tariffs::shipped().unwrap());
+    assert_eq!(meet(&mut app, 24.0, false), None);
+    assert_eq!(cash(&app), CASH);
+}
+
+#[test]
+fn a_long_wait_costs_the_patience_of_the_client() {
+    let mut app = new_app(Some(Officer::Corrupt), Tariffs::shipped().unwrap());
+    assert_eq!(meet(&mut app, 0.0, true).unwrap().response, Response::Stop);
+    let world = app.world_mut();
+    let happy = world
+        .query::<&Client>()
+        .iter(world)
+        .any(|client| client.mood() == benskin_sim::comfort::Mood::Calm);
+    assert!(!happy);
+}

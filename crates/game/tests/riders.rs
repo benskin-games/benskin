@@ -10,7 +10,8 @@ use benskin::{
     ground::Shape,
     hazard::{pothole, puddle},
     riders::{
-        Far, OtherRider, RidersPlugin, Touched, Traffic, Waving, from_the_front, the_same_way,
+        Far, OtherRider, RidersPlugin, RidersRoad, Touched, Traffic, Waving, from_the_front,
+        the_same_way,
     },
 };
 use benskin_sim::{
@@ -26,12 +27,18 @@ const STEP: Duration = Duration::from_micros(15_625);
 const STEPS_PER_SECOND: u32 = 64;
 const ONLY_FROM_THE_FRONT: Traffic = Traffic { seed: 88, from_the_front: 4, ..Traffic::EMPTY };
 
+/// The riders stay on the street of the neighbourhood, as if the road out was closed.
 fn new_app(traffic: Traffic, shape: Shape) -> App {
+    app_on(RidersRoad::STREET, traffic, shape)
+}
+
+fn app_on(road: RidersRoad, traffic: Traffic, shape: Shape) -> App {
     let mut app = App::new();
     app.add_plugins((MinimalPlugins, TransformPlugin, SimulationPlugin, RidersPlugin))
         .insert_resource(TimeUpdateStrategy::ManualDuration(STEP))
         .insert_resource(shape)
         .insert_resource(traffic)
+        .insert_resource(road)
         .init_resource::<Touches>()
         .add_systems(Update, remember_touches);
     app.finish();
@@ -334,7 +341,7 @@ fn ride_down_the_street(seed: u64, careful: bool) -> Option<App> {
         if place.translation.z < -285.0 {
             return Some(app);
         }
-        let controls = if careful { careful_controls(&mut app, place) } else { STRAIGHT_ON };
+        let controls = if careful { careful_controls(&mut app, place) } else { straight_on(place) };
         app.insert_resource(controls);
         app.update();
     }
@@ -342,6 +349,17 @@ fn ride_down_the_street(seed: u64, careful: bool) -> Option<App> {
 }
 
 const STRAIGHT_ON: Controls = Controls { throttle: 1.0, steer: 0.0 };
+
+/// Full throttle down the middle of the street, whoever comes.
+fn straight_on(place: Transform) -> Controls {
+    Controls { throttle: 1.0, steer: towards_the_line(place, 0.0) }
+}
+
+/// The steering that brings the bike to the line `x` of the street.
+fn towards_the_line(place: Transform, x: f32) -> f32 {
+    let wanted = ((x - place.translation.x) * 0.8).clamp(-0.5, 0.5);
+    ((place.forward().x - wanted) * 4.0).clamp(-1.0, 1.0)
+}
 
 fn careful_controls(app: &mut App, place: Transform) -> Controls {
     let at = place.translation;
@@ -379,15 +397,13 @@ fn careful_controls(app: &mut App, place: Transform) -> Controls {
         .unwrap_or(at.x);
     let blocked =
         around.iter().any(|(x, ahead)| (x - at.x).abs() < 1.3 && (0.0..9.0).contains(ahead));
-    let lean = place.forward().x;
-    let wanted = ((line - at.x) * 0.8).clamp(-0.5, 0.5);
     Controls {
         throttle: match (blocked, around.is_empty()) {
             (true, _) => 0.12,
             (_, true) => 0.5,
             _ => 0.3,
         },
-        steer: ((lean - wanted) * 4.0).clamp(-1.0, 1.0),
+        steer: towards_the_line(place, line),
     }
 }
 
@@ -574,4 +590,24 @@ fn riders_stay_upright_on_the_road() {
             assert!((0.2..1.5).contains(&height), "{height} m above the ground at {place}");
         }
     }
+}
+
+/// Puts the player on the road out of the neighbourhood, and lets a minute pass.
+#[test]
+fn the_riders_and_the_clients_follow_the_player_out_of_the_neighbourhood() {
+    let mut app = app_on(RidersRoad::default(), Traffic::default(), Shape::default());
+    let bike = player(&mut app);
+    put(&mut app, bike, -560.0);
+    for _ in 0..60 * STEPS_PER_SECOND {
+        app.update();
+    }
+    let world = app.world_mut();
+    let z = world.get::<Transform>(bike).map_or(0.0, |place| place.translation.z);
+    let mut riders = world.query_filtered::<&Transform, With<OtherRider>>();
+    let near = riders.iter(world).filter(|place| (place.translation.z - z).abs() < 300.0);
+    assert_eq!(near.count(), 8);
+    let mut clients = world.query::<(&Transform, &Waving)>();
+    let waiting = clients.iter(world).filter(|(_, client)| client.waits());
+    let near = waiting.filter(|(place, _)| (place.translation.z - z).abs() < 300.0);
+    assert!(near.count() >= 1, "nobody waits on the road out");
 }

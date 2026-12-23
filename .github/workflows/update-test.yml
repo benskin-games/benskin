@@ -1,0 +1,53 @@
+name: update-test
+
+# 03:00 UTC on Mondays is 04:00 in Douala all year.
+on:
+  schedule:
+    - cron: "0 3 * * 1"
+  workflow_dispatch:
+  pull_request:
+    paths:
+      - "crates/updater/**"
+      - "crates/game/src/app.rs"
+      - "crates/game/src/main.rs"
+      - "Cargo.toml"
+      - "justfile"
+      - "scripts/update-test.mjs"
+      - ".github/workflows/update-test.yml"
+      - ".github/workflows/daily.yml"
+
+permissions:
+  contents: read
+
+concurrency:
+  group: update-test-${{ github.ref }}
+  cancel-in-progress: true
+
+jobs:
+  update:
+    strategy:
+      # One system says nothing about the other.
+      fail-fast: false
+      matrix:
+        os: [ubuntu-latest, windows-latest]
+    runs-on: ${{ matrix.os }}
+    timeout-minutes: 60
+    defaults:
+      run:
+        shell: bash
+    steps:
+      - uses: actions/checkout@v7
+        with:
+          persist-credentials: false
+      - uses: jdx/mise-action@v5
+      - uses: Swatinem/rust-cache@v2
+        with:
+          save-if: ${{ github.event_name != 'pull_request' }}
+      # Gamepads need the first one. The others draw without a graphics chip or a screen.
+      - if: runner.os == 'Linux'
+        run: sudo apt-get update && sudo apt-get install -y libudev-dev mesa-vulkan-drivers libxkbcommon-x11-0 libxcursor1 libxi6 xvfb
+      - run: just setup-vpk
+      - if: runner.os == 'Linux'
+        run: xvfb-run --auto-servernum just update-test
+      - if: runner.os == 'Windows'
+        run: just update-test

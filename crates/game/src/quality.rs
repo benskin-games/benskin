@@ -242,7 +242,7 @@ pub(crate) fn apply_quality(
         light.shadow_maps_enabled = settings.shadows;
     }
     for mut config in &mut cascades {
-        *config = sky::near_shadows(settings.cascades);
+        *config = sky::near_shadows(settings.cascades, sky::SHADOW_DISTANCE);
     }
 }
 
