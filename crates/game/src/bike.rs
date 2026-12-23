@@ -77,7 +77,7 @@ impl Plugin for BikePlugin {
 }
 
 /// Rounded front and back, like wheels: a box would stop dead at a speed bump.
-fn collider() -> Collider {
+pub(crate) fn collider() -> Collider {
     let radius = SIZE.x / 2.0;
     let front = Vec3::new(0.0, radius - SIZE.y / 2.0, radius - SIZE.z / 2.0);
     Collider::capsule_endpoints(radius, front, front.with_z(-front.z))
@@ -88,11 +88,11 @@ pub(crate) fn standing(shape: &Shape, x: f32, z: f32) -> Transform {
     Transform::from_xyz(x, shape.0.height(x, z) + SIZE.y / 2.0 + 0.05, z)
 }
 
-pub(crate) fn motorbike(place: Transform) -> impl Bundle {
+pub(crate) fn motorbike(place: Transform, collider: Collider) -> impl Bundle {
     (
         Motorbike,
         RigidBody::Dynamic,
-        collider(),
+        collider,
         // Only `drive` and `pitch` turn the bike: a slope under one wheel never steers it.
         LockedAxes::ROTATION_LOCKED,
         place,
@@ -101,7 +101,7 @@ pub(crate) fn motorbike(place: Transform) -> impl Bundle {
 }
 
 fn spawn(mut commands: Commands, shape: Res<Shape>) {
-    commands.spawn((Name::new("Bike"), Bike, motorbike(standing(&shape, 0.0, 0.0))));
+    commands.spawn((Name::new("Bike"), Bike, motorbike(standing(&shape, 0.0, 0.0), collider())));
 }
 
 /// Where the bike goes: its forward direction without its pitch.
