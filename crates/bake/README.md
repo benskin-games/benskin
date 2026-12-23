@@ -22,7 +22,8 @@ any other model up to 512 px. With `--largest 512`, no model goes over 512 px, w
 asks for: the phone package uses that.
 
 The same input gives the same bytes on every computer. The output is a build product: keep
-it out of git.
+it out of git. The tool empties `<out>/<format>` before it writes, so that no size or model of
+an earlier bake stays in a package.
 
 ## The formats
 

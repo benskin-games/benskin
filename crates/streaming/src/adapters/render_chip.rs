@@ -37,18 +37,25 @@ use crate::{
     domain::{
         levels::{Blocks, Place, level_count, place_levels},
         streams::TextureId,
-        upload::Cursor,
+        upload::{Cursor, pieces_for_frame},
     },
     ports::{Chip, ChipError, ChipResult, FileBytes},
 };
 
 /// A material that can draw with a streamed texture.
 pub trait TextureSlot: Material {
+    /// The image the material draws with now, if it has one.
+    fn streamed(&self) -> Option<&Handle<Image>>;
+
     /// Draws with `image` from now on.
     fn set_streamed(&mut self, image: Handle<Image>);
 }
 
 impl TextureSlot for StandardMaterial {
+    fn streamed(&self) -> Option<&Handle<Image>> {
+        self.base_color_texture.as_ref()
+    }
+
     fn set_streamed(&mut self, image: Handle<Image>) {
         self.base_color_texture = Some(image);
     }
@@ -363,11 +370,8 @@ pub fn write_pieces(
             }
             return true;
         };
-        while left > 0 {
-            let Some(piece) = writing.cursor.next_piece(left) else {
-                break;
-            };
-            let edge = (job.size >> piece.level).max(1);
+        for piece in pieces_for_frame(&mut writing.cursor, &mut left) {
+            let region = piece.region(job.blocks, job.size);
             let (part, place) = &job.places[piece.level as usize];
             let bytes =
                 &job.parts[*part][place.start + piece.bytes.start..place.start + piece.bytes.end];
@@ -375,23 +379,17 @@ pub fn write_pieces(
                 TexelCopyTextureInfo {
                     texture: &texture.texture,
                     mip_level: piece.level,
-                    origin: Origin3d { x: 0, y: piece.first_row * job.blocks.height, z: 0 },
+                    origin: Origin3d { x: 0, y: region.top, z: 0 },
                     aspect: TextureAspect::All,
                 },
                 bytes,
                 TexelCopyBufferLayout {
                     offset: 0,
-                    bytes_per_row: u32::try_from(job.blocks.row_bytes(edge)).ok(),
+                    bytes_per_row: Some(region.row_bytes),
                     rows_per_image: Some(piece.rows),
                 },
-                // A level smaller than one block is still written as a whole block.
-                Extent3d {
-                    width: edge.div_ceil(job.blocks.width) * job.blocks.width,
-                    height: piece.rows * job.blocks.height,
-                    depth_or_array_layers: 1,
-                },
+                Extent3d { width: region.width, height: region.height, depth_or_array_layers: 1 },
             );
-            left = left.saturating_sub(bytes.len());
             written += bytes.len();
         }
         if writing.cursor.is_done() {
@@ -420,10 +418,21 @@ impl NoRenderWorld {
     pub fn new(link: (Receiver<ToRender>, Sender<FromRender>)) -> Self {
         Self { from_main: Mutex::new(link.0), to_main: Mutex::new(link.1) }
     }
+
+    /// Gives the link back, for a render world that arrived later.
+    #[must_use]
+    pub fn into_link(self) -> (Receiver<ToRender>, Sender<FromRender>) {
+        let from_main = self.from_main.into_inner().unwrap_or_else(PoisonError::into_inner);
+        let to_main = self.to_main.into_inner().unwrap_or_else(PoisonError::into_inner);
+        (from_main, to_main)
+    }
 }
 
-/// Answers every texture as whole.
-pub fn answer_at_once(mut world: ResMut<NoRenderWorld>) {
+/// Answers every texture as whole, while no render world has taken the link.
+pub fn answer_at_once(world: Option<ResMut<NoRenderWorld>>) {
+    let Some(mut world) = world else {
+        return;
+    };
     let world = &mut *world;
     let from_main = world.from_main.get_mut().unwrap_or_else(PoisonError::into_inner);
     let to_main = world.to_main.get_mut().unwrap_or_else(PoisonError::into_inner);

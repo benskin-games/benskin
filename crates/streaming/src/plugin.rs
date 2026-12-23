@@ -11,12 +11,11 @@ use std::{
 };
 
 use bevy::{
-    app::{App, Plugin, PostUpdate},
+    app::{App, Plugin, PostUpdate, SubApp},
     asset::{AssetId, AssetServer, Assets},
     camera::{Camera, Projection},
     ecs::{
         component::Component,
-        query::Added,
         resource::Resource,
         schedule::IntoScheduleConfigs,
         system::{Query, Res, ResMut},
@@ -102,6 +101,7 @@ impl<M: TextureSlot> Plugin for StreamingPlugin<M> {
         app.insert_resource(TextureStreams {
             config: self.config.clone(),
             next: 0,
+            names: BTreeMap::new(),
             added: Vec::new(),
             removed: Vec::new(),
             link: Some(Mutex::new(link.main)),
@@ -116,17 +116,39 @@ impl<M: TextureSlot> Plugin for StreamingPlugin<M> {
                 .after(TransformSystems::Propagate),
         );
 
+        app.add_systems(PostUpdate, answer_at_once.after(run_one_frame::<M>));
         let bytes_per_frame = self.config.upload_bytes_per_frame;
-        if let Some(render) = app.get_sub_app_mut(RenderApp) {
-            render.insert_resource(Uploads::new(link.render, bytes_per_frame, count)).add_systems(
-                Render,
-                write_pieces.in_set(RenderSystems::PrepareAssets).after(prepare_assets::<GpuImage>),
-            );
-        } else {
-            app.insert_resource(NoRenderWorld::new(link.render))
-                .add_systems(PostUpdate, answer_at_once.after(run_one_frame::<M>));
+        match app.get_sub_app_mut(RenderApp) {
+            Some(render) => write_in(render, Uploads::new(link.render, bytes_per_frame, count)),
+            // Without a render world, as in a test, every texture is whole at once. `finish`
+            // looks again, for an app that adds its render world after this plugin.
+            None => {
+                app.insert_resource(NoRenderWorld::new(link.render));
+            }
         }
     }
+
+    fn finish(&self, app: &mut App) {
+        if app.get_sub_app(RenderApp).is_none() {
+            return;
+        }
+        let Some(waiting) = app.world_mut().remove_resource::<NoRenderWorld>() else {
+            return;
+        };
+        let count = app.world().resource::<TextureStreams>().uploads.clone();
+        let uploads = Uploads::new(waiting.into_link(), self.config.upload_bytes_per_frame, count);
+        if let Some(render) = app.get_sub_app_mut(RenderApp) {
+            write_in(render, uploads);
+        }
+    }
+}
+
+/// Gives the render world the textures to write, and the system that writes them.
+fn write_in(render: &mut SubApp, uploads: Uploads) {
+    render.insert_resource(uploads).add_systems(
+        Render,
+        write_pieces.in_set(RenderSystems::PrepareAssets).after(prepare_assets::<GpuImage>),
+    );
 }
 
 /// Every streamed texture. Add a texture here, then put [`StreamedTexture`] on what uses it.
@@ -134,6 +156,8 @@ impl<M: TextureSlot> Plugin for StreamingPlugin<M> {
 pub struct TextureStreams {
     config: StreamingConfig,
     next: u32,
+    /// Each folder that was added, with its texture and how many times it was added.
+    names: BTreeMap<String, (TextureId, u32)>,
     added: Vec<(TextureId, String, u32)>,
     removed: Vec<TextureId>,
     link: Option<Mutex<(Sender<ToRender>, Receiver<FromRender>)>>,
@@ -152,15 +176,38 @@ struct Running {
 
 impl TextureStreams {
     /// Adds the texture whose files are in the folder `name`, up to `largest` pixels.
+    ///
+    /// A folder that is added again gives the same texture, with the largest size of the
+    /// first time. It then stays until it is removed as many times as it was added.
     pub fn add(&mut self, name: impl Into<String>, largest: u32) -> TextureId {
+        let name = name.into();
+        if let Some((texture, uses)) = self.names.get_mut(&name) {
+            *uses += 1;
+            return *texture;
+        }
         let texture = TextureId(self.next);
         self.next += 1;
-        self.added.push((texture, name.into(), largest));
+        self.names.insert(name.clone(), (texture, 1));
+        self.added.push((texture, name, largest));
         texture
     }
 
-    /// Removes a texture, and frees what it holds.
+    /// Removes a texture, and frees what it holds once every [`TextureStreams::add`] of it
+    /// has its remove.
     pub fn remove(&mut self, texture: TextureId) {
+        let Some((name, uses)) = self
+            .names
+            .iter_mut()
+            .find_map(|(name, (id, uses))| (*id == texture).then_some((name, uses)))
+        else {
+            return;
+        };
+        *uses -= 1;
+        if *uses > 0 {
+            return;
+        }
+        let name = name.clone();
+        self.names.remove(&name);
         self.added.retain(|(added, ..)| *added != texture);
         self.removed.push(texture);
     }
@@ -172,8 +219,9 @@ impl TextureStreams {
         self.running.as_ref().map_or(0, |running| running.streams.shown(texture))
     }
 
-    /// Whether every texture has at least its smallest size on the graphics chip. A game shows
-    /// its loading screen until then.
+    /// Whether nothing is left to wait for: every texture has at least its smallest size on the
+    /// graphics chip, or failed to load it. A game shows its loading screen until then. A
+    /// texture that failed has [`TextureStreams::shown`] at 0, and is tried again later.
     #[must_use]
     pub fn is_ready(&self) -> bool {
         self.added.is_empty()
@@ -307,7 +355,6 @@ fn run_one_frame<M: TextureSlot>(
     support: Option<Res<CompressedImageFormatSupport>>,
     assets: BevyAssets<M>,
     users: Query<(&StreamedTexture, &MeshMaterial3d<M>)>,
-    new_users: Query<(&StreamedTexture, &MeshMaterial3d<M>), Added<StreamedTexture>>,
 ) {
     // An app without assets, as in a test of something else, streams nothing.
     let (Some(server), Some(mut images), Some(mut materials)) = assets else {
@@ -354,15 +401,6 @@ fn run_one_frame<M: TextureSlot>(
         running.streams.remove(texture);
     }
 
-    // A thing that starts to use a texture draws with the size that is shown now.
-    for (streamed, material) in &new_users {
-        if let (Some(image), Some(mut material)) =
-            (running.chip.image(streamed.texture), materials.get_mut(&material.0))
-        {
-            material.set_streamed(image);
-        }
-    }
-
     let mut by_texture: BTreeMap<TextureId, Vec<AssetId<M>>> = BTreeMap::new();
     for (streamed, material) in &users {
         by_texture.entry(streamed.texture).or_default().push(material.0.id());
@@ -379,4 +417,17 @@ fn run_one_frame<M: TextureSlot>(
         users: &by_texture,
     };
     step(&mut running.streams, &mut files, &mut chip, time.elapsed_secs_f64());
+
+    // A material may arrive after its object, change, or move to another texture. Each one
+    // that does not draw with the size shown now is pointed at it.
+    for (streamed, material) in &users {
+        let Some(image) = running.chip.image(streamed.texture) else {
+            continue;
+        };
+        let behind =
+            materials.get(&material.0).is_some_and(|material| material.streamed() != Some(&image));
+        if behind && let Some(mut material) = materials.get_mut(&material.0) {
+            material.set_streamed(image);
+        }
+    }
 }

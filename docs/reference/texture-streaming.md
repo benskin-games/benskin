@@ -38,7 +38,8 @@ is large on screen, and frees it when the object is small again. The code is in
 | `etc2` | Phones, and browsers on a phone | 4 |
 | `rgba8` | A graphics chip that reads neither | 32 |
 
-The baked files stay out of git. The same originals always give the same files.
+The baked files stay out of git. The same originals always give the same files. The tool
+empties the folder of a format before it writes there.
 
 ## Limits of each quality tier
 

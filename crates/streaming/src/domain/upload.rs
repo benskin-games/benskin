@@ -34,16 +34,28 @@ impl Piece {
     /// Where this piece goes, in a texture of `size` texels packed as `blocks`.
     #[must_use]
     pub fn region(&self, blocks: Blocks, size: u32) -> Region {
-        let _ = (blocks, size);
-        Region { top: 0, width: 0, height: 0, row_bytes: 0 }
+        let edge = (size >> self.level).max(1);
+        Region {
+            top: self.first_row * blocks.height,
+            width: edge.div_ceil(blocks.width) * blocks.width,
+            height: self.rows * blocks.height,
+            row_bytes: u32::try_from(blocks.row_bytes(edge)).unwrap_or(u32::MAX),
+        }
     }
 }
 
 /// Returns the pieces of one texture to send in this frame, and takes their bytes from
 /// `left`, the bytes that the frame may still send. One row of blocks may pass `left`.
 pub fn pieces_for_frame(cursor: &mut Cursor, left: &mut usize) -> Vec<Piece> {
-    let _ = (cursor, left);
-    Vec::new()
+    let mut pieces = Vec::new();
+    while *left > 0 {
+        let Some(piece) = cursor.next_piece(*left) else {
+            break;
+        };
+        *left = left.saturating_sub(piece.bytes.len());
+        pieces.push(piece);
+    }
+    pieces
 }
 
 /// Walks through a square texture, from its smallest level to its largest.

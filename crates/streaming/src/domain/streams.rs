@@ -963,6 +963,27 @@ mod tests {
             assert_eq!(streams.shown(A), 64);
         }
 
+        /// `A` shows 512 px and its 128 px file has failed. Then `B` needs the memory, so the
+        /// plan grants `A` only 256 px, which cannot be made without that file.
+        #[test]
+        fn size_that_needs_a_failed_file_gives_way_to_the_smallest_when_memory_is_short() {
+            // Room for one texture at 512 px, one at 256 px, and one change.
+            let mut streams = streams(2 * chain(64) + chain(512) + chain(256) + chain(256));
+            streams.add(A, 512);
+            streams.add(B, 512);
+            settle(&mut streams, &[(A, 400.0)], 1.0);
+            streams.see(A, 170.0);
+            streams.plan(2.0);
+            streams.handle(Event::LoadFailed { texture: A, size: 128 }, 2.0);
+            streams.handle(loaded(A, 256), 2.0);
+            let commands = settle(&mut streams, &[(A, 400.0), (B, 1000.0)], 3.0);
+            assert_eq!(
+                (streams.shown(A), streams.shown(B), commands.contains(&load(A, 128))),
+                (64, 512, false),
+                "{commands:?}"
+            );
+        }
+
         #[test]
         fn file_nobody_asked_for_does_not_count_as_loaded() {
             let mut streams = ready(64 * MB, 2048);

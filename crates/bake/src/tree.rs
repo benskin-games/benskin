@@ -60,6 +60,7 @@ pub enum TreeError {
 /// largest size with `texture_px` in `<recipes>/<model>.toml`.
 ///
 /// With a `cap`, no model goes over that size, whatever it asks for: a phone package uses it.
+/// The folder `<out>/<format>` of each format is emptied first.
 ///
 /// The result lists the models by name. The same originals always give the same files.
 ///
@@ -81,6 +82,16 @@ pub fn bake_tree(
     paths.sort();
     if paths.is_empty() {
         return Err(TreeError::Empty(originals.to_owned()));
+    }
+
+    // The folder of each format is the tool's own: what an earlier bake left there would
+    // reach the game, such as sizes over a new cap, or a model that is gone.
+    for format in formats {
+        let folder = out.join(format.name());
+        if folder.exists() {
+            fs::remove_dir_all(&folder)
+                .map_err(|source| TreeError::File { path: folder, source })?;
+        }
     }
 
     let next = AtomicUsize::new(0);

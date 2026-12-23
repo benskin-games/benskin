@@ -15,7 +15,8 @@ The crate knows nothing about the game that uses it.
 - Textures never take more than the memory budget, even while one changes size.
 - The graphics chip receives a set number of bytes in each frame, and no more than one row
   of blocks over it.
-- A file that is missing or broken leaves the size under it on screen. Nothing stops the game.
+- A file that is missing or broken leaves the size under it on screen. A small file that
+  fails never takes a bigger size off the screen. Nothing stops the game.
 
 ## Use it
 
@@ -55,7 +56,12 @@ fn setup(
 ```
 
 Show a loading screen until `TextureStreams::is_ready()` is true. From then on every object
-has at least its smallest size.
+has at least its smallest size, unless its 64 px file cannot load. `shown` is 0 for such a
+texture, and the file is tried again every 30 seconds.
+
+A material may arrive after its object, or change later: each frame points the materials
+that are behind at the size shown now. A folder added twice is one texture, which stays until
+it is removed twice.
 
 ## The files
 
