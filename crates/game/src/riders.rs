@@ -96,9 +96,17 @@ impl OtherRider {
 
     /// Where the rider starts: on their favourite line, at `z`.
     fn start(&self, shape: &Shape, z: f32) -> Transform {
+        self.straight_on(shape, self.across(self.rider.home()), z)
+    }
+
+    /// The bike at `x`, `z`, pointing to the end of the street where the rider goes.
+    fn straight_on(&self, shape: &Shape, x: f32, z: f32) -> Transform {
         let turned = if self.towards > 0.0 { PI } else { 0.0 };
-        bike::standing(shape, self.across(self.rider.home()), z)
-            .with_rotation(Quat::from_rotation_y(turned))
+        bike::standing(shape, x, z).with_rotation(Quat::from_rotation_y(turned))
+    }
+
+    fn is_at_the_end(&self, place: &Transform) -> bool {
+        place.translation.z * self.towards >= END
     }
 
     /// Turns a place across the street into one across this rider's road, with their right
@@ -165,28 +173,32 @@ fn come_near(
     mut riders: Query<(Entity, &OtherRider, &Transform, &mut LinearVelocity, Has<Far>)>,
 ) {
     for (entity, rider, place, mut velocity, far) in &mut riders {
-        let near = NEAR.is_near(!far, place.translation.distance(player.translation));
+        let near = NEAR.is_near(!far, place.translation.distance(player.translation))
+            && !rider.is_at_the_end(place);
         if near && far {
             velocity.0 = bike::heading(place) * rider.rider.manner().pace();
             commands.entity(entity).remove::<(Far, RigidBodyDisabled, ColliderDisabled)>();
         } else if !near && !far {
-            commands.entity(entity).insert(Far);
+            commands.entity(entity).insert((Far, Wobbling::default()));
         }
     }
 }
 
 /// At the end of the street, a rider goes back to the other end as someone else, unless the
-/// player is there to see it. Until then, nobody sees them.
+/// player is there to see it. Until then, nobody sees them. The ground stops there, so this also
+/// holds for a rider next to the player.
 fn start_again(
+    mut commands: Commands,
     traffic: Res<Traffic>,
     shape: Res<Shape>,
     player: Single<Place, (With<Bike>, Without<OtherRider>)>,
-    mut riders: Query<(&mut OtherRider, &mut Transform, &mut Visibility), With<Far>>,
+    mut riders: Query<(Entity, &mut OtherRider, &mut Transform, &mut Visibility)>,
 ) {
-    for (mut rider, mut place, mut visibility) in &mut riders {
-        if place.translation.z * rider.towards < END {
+    for (entity, mut rider, mut place, mut visibility) in &mut riders {
+        if !rider.is_at_the_end(&place) {
             continue;
         }
+        commands.entity(entity).insert((Far, Wobbling::default()));
         let start = -END * rider.towards;
         let seen = (player.translation.z - start).abs() < OUT_OF_SIGHT;
         visibility.set_if_neq(if seen { Visibility::Hidden } else { Visibility::Inherited });
@@ -208,7 +220,7 @@ fn slide(
     for (rider, mut place) in &mut riders {
         let z =
             place.translation.z + rider.rider.manner().pace() * rider.towards * time.delta_secs();
-        *place = rider.start(&shape, z.clamp(-END, END));
+        *place = rider.straight_on(&shape, place.translation.x, z.clamp(-END, END));
     }
 }
 
@@ -334,7 +346,8 @@ type Touching =
     (Place, &'static mut LinearVelocity, &'static Driven, &'static mut Wobbling, Has<Bike>);
 
 /// Both bikes wobble and lose some speed, which shakes a client. A bike that still wobbles does
-/// not feel the same touch twice.
+/// not feel the same touch twice. The physics already stopped two bikes that hit head-on: then
+/// little speed is left to lose, and the stop itself shakes the client.
 fn touch(
     hit: On<CollisionStart>,
     mut bikes: Query<Touching, With<Motorbike>>,

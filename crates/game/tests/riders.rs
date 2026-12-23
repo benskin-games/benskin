@@ -10,7 +10,7 @@ use benskin::{
     ground::Shape,
     riders::{Far, OtherRider, RidersPlugin, Touched, Traffic, from_the_front},
 };
-use benskin_sim::{comfort::Mood, relief::Relief, riding::TOP_SPEED};
+use benskin_sim::{comfort::Mood, contact::Wobble, relief::Relief, riding::TOP_SPEED};
 use bevy::{prelude::*, time::TimeUpdateStrategy};
 
 const STEP: Duration = Duration::from_micros(15_625);
@@ -153,6 +153,39 @@ fn nobody_sees_a_rider_wait_at_the_end_of_the_street() {
 }
 
 #[test]
+fn a_rider_never_falls_off_the_end_of_the_street_next_to_the_player() {
+    let mut app = quiet_street();
+    let bike = player(&mut app);
+    let near_the_end = Vec3::new(-8.0, 0.6, 270.0);
+    if let Some(mut place) = app.world_mut().get_mut::<Transform>(bike) {
+        place.translation = near_the_end;
+    }
+    let rider = add_rider(&mut app, 1, 250.0);
+    run(&mut app, 7);
+    let place = place_of(&app, rider);
+    assert!(place.z < -200.0, "{place}");
+}
+
+#[test]
+fn a_rider_who_leaves_the_player_behind_keeps_their_line_and_holds_the_bike_steady() {
+    let mut app = quiet_street();
+    let rider = add_rider(&mut app, 1, 60.0);
+    run(&mut app, 1);
+    let aside = place_of(&app, rider).x + 1.5;
+    put(&mut app, rider, aside);
+    let bike = player(&mut app);
+    if let Some(mut place) = app.world_mut().get_mut::<Transform>(bike) {
+        place.translation.z = -60.0;
+    }
+    app.world_mut().get_mut::<Wobbling>(rider).unwrap().0 = Wobble::after_a_touch(10.0, true);
+    run(&mut app, 1);
+    assert!(app.world().get::<Far>(rider).is_some());
+    let shift = (place_of(&app, rider).x - aside).abs();
+    assert!(shift < 0.1, "the rider jumps {shift} m sideways");
+    assert!(app.world().get::<Wobbling>(rider).unwrap().0.is_over());
+}
+
+#[test]
 fn a_pothole_throws_another_rider_up_too() {
     let mut app = quiet_street();
     let bike = player(&mut app);
@@ -259,8 +292,8 @@ fn a_rider_goes_around_a_player_who_never_moves() {
     }
 }
 
-/// Rides down the whole street. A careful player slows down, reads the arm of the rider in front
-/// of them, and goes to the other side. A careless one goes straight on. `None` when the player
+/// Rides down the whole street. A careful player slows down, reads the arm of the rider who comes
+/// towards them, and goes to the other side. A careless one goes straight on. `None` when the player
 /// never arrives.
 fn ride_down_the_street(seed: u64, careful: bool) -> Option<App> {
     let mut app = new_app(Traffic { seed, ..Traffic::default() }, Shape::default());
