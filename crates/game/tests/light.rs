@@ -1,12 +1,16 @@
 //! Checks the light of the day without a window.
 
+mod common;
+
+use common::{SKY_SHARE, WAYS, burley, camera_before};
+
 use std::{
     f32::consts::PI,
     time::{Duration, Instant},
 };
 
 use benskin::{
-    SimulationPlugin, bike,
+    SimulationPlugin,
     ground::{Ground, Shape},
     hazard::Pothole,
     light::{
@@ -40,15 +44,6 @@ const FIXED_SKY: f32 = 250.0;
 /// The roughness of the ground and of the speed bump with that light.
 const FIXED_GROUND_ROUGHNESS: f32 = 1.0;
 const FIXED_BUMP_ROUGHNESS: f32 = 0.5;
-/// The share of the sky's light that a matte surface gives back. Bevy 0.20.1,
-/// `bevy_pbr/src/render/pbr_ambient.wesl`, multiplies the ambient light by
-/// `EnvBRDFApprox(diffuse_color, F_AB(1.0, NdotV))`. Without the `dfg_lut` feature, which the game
-/// leaves off, the factor of the colour in it is this constant.
-const SKY_SHARE: f32 = 0.452;
-
-/// `sky_day` of the approved palette.
-const SKY_DAY: Color = Color::srgb_u8(0x9e, 0xc7, 0xe0);
-
 /// Every quarter of an hour of daylight.
 fn quarters() -> impl Iterator<Item = TimeOfDay> {
     (28..=68u8).map(|quarter| TimeOfDay::new(f32::from(quarter) / 4.0))
@@ -139,69 +134,10 @@ fn a_wrong_built_in_time_starts_at_eight() {
     assert_eq!(start_time([], Some("noon")).map(TimeOfDay::hours), Ok(8.0));
 }
 
-#[test]
-fn the_day_passes_without_a_jump() {
-    let minutes: Vec<_> = (7 * 60..=17 * 60u16)
-        .map(|minute| light_at(TimeOfDay::new(f32::from(minute) / 60.0)))
-        .collect();
-    let (first, last) = (minutes[0], minutes[minutes.len() - 1]);
-    // The sun turns by 15 degrees from 07:00 to 17:00, on a circle as wide as its level part.
-    let turned = 2.0 * first.to_sun.xz().length() * 7.5f32.to_radians().sin();
-    let moved = first.to_sun.distance(last.to_sun);
-    assert!((moved - turned).abs() < 1e-4, "the sun moves by {moved}, not {turned}");
-    for pair in minutes.windows(2) {
-        let [before, after] = [pair[0], pair[1]];
-        assert!((after.to_sun.length() - 1.0).abs() < 1e-4);
-        assert!(before.to_sun.distance(after.to_sun) < 0.01);
-        assert!((after.illuminance / before.illuminance - 1.0).abs() < 0.02);
-        assert!((after.sky_brightness - before.sky_brightness).abs() < 5.0);
-        for colour in [
-            |light: Light| light.sky_color,
-            |light: Light| light.sun_color,
-            |light: Light| light.background,
-        ] {
-            let [before, after] = [before, after].map(|light| colour(light).to_linear().to_vec3());
-            assert!(before.distance(after) < 0.01, "{before} then {after}");
-        }
-    }
-}
-
-#[test]
-fn the_day_has_the_approved_sky_behind_and_a_neutral_sun() {
-    for time in quarters() {
-        let light = light_at(time);
-        assert_eq!(light.background, SKY_DAY, "at {} h", time.hours());
-        let sun = light.sun_color.to_linear();
-        assert!(sun.red > 0.0 && sun.red == sun.green && sun.green == sun.blue, "{sun:?}");
-    }
-}
-
 /// Where the sun stands around the vertical: degrees to the right of straight behind a rider who
 /// looks towards -z.
 fn right_of_behind(to_sun: Vec3) -> f32 {
     to_sun.x.atan2(to_sun.z).to_degrees()
-}
-
-#[test]
-fn the_sun_turns_from_forty_five_to_thirty_degrees_right_of_behind() {
-    for time in quarters() {
-        let wanted = 45.0 - 1.5 * (time.hours() - 7.0);
-        let turned = right_of_behind(light_at(time).to_sun);
-        assert!((turned - wanted).abs() < 1e-3, "{turned}, not {wanted}, at {} h", time.hours());
-    }
-}
-
-#[test]
-fn the_sun_keeps_the_height_and_the_strength_of_the_fixed_light() {
-    let fixed = fixed_light();
-    for time in quarters() {
-        let light = light_at(time);
-        assert!((light.to_sun.y - fixed.to_sun.y).abs() < 1e-6, "{}", light.to_sun);
-        assert_eq!(
-            (light.illuminance, light.sky_brightness),
-            (fixed.illuminance, fixed.sky_brightness)
-        );
-    }
 }
 
 #[test]
@@ -360,11 +296,11 @@ fn the_clock_moves_at_the_speed_of_the_working_day() {
 
 #[test]
 fn the_light_moves_with_the_clock() {
-    let mut app = light_app(TimeOfDay::new(8.0));
-    // Two minutes of play: an hour on the street.
-    run(&mut app, 600);
+    // In the sunset, where each frame changes the light by much more than by day.
+    let mut app = light_app(TimeOfDay::new(18.5));
+    run(&mut app, 10);
     let now = *app.world().resource::<TimeOfDay>();
-    assert!(now.hours() > 8.9, "the clock is at {} h", now.hours());
+    assert!(now.hours() > 18.51, "the clock is at {} h", now.hours());
     let wanted = light_at(now);
     let (light, transform, _) = sun(&mut app);
     assert!(transform.forward().distance(-wanted.to_sun) < 1e-4, "{:?}", transform.forward());
@@ -436,6 +372,23 @@ fn a_change_of_the_settings_reaches_the_light() {
     assert!(!light.shadow_maps_enabled, "a strong sun casts shadows that are not allowed");
     assert_eq!(cascades.bounds, [40.0]);
     assert_eq!(app.world().resource::<DirectionalLightShadowMap>().size, 2048);
+}
+
+/// Bevy rounds another size up itself, with a warning, each time that it reads it.
+#[test]
+fn the_shadow_map_is_a_power_of_two_and_is_written_only_on_a_change() {
+    let mut app = light_app(TimeOfDay::new(8.0));
+    app.world_mut().resource_mut::<LightSettings>().shadow_map_size = 1500;
+    app.update();
+    assert_eq!(app.world().resource::<DirectionalLightShadowMap>().size, 2048);
+    let written =
+        |app: &App| app.world().resource_ref::<DirectionalLightShadowMap>().last_changed();
+    let before = written(&app);
+    app.world_mut().resource_mut::<WeatherLight>().sunlight = 0.5;
+    app.update();
+    app.world_mut().resource_mut::<LightSettings>().street_lamps = 1;
+    app.update();
+    assert_eq!(written(&app), before);
 }
 
 #[test]
@@ -550,7 +503,8 @@ fn the_ground_is_less_steep_than_the_sun_and_casts_no_shadow() {
         }
     }
     assert!(drawn > 100, "only {drawn} meshes of the ground");
-    let sun = fixed_light().to_sun;
+    // The lowest sun of all.
+    let sun = light_at(TimeOfDay::new(18.25)).to_sun;
     assert!(steepest > 0.0 && steepest < sun.y / sun.xz().length(), "a slope of {steepest}");
 }
 
@@ -635,13 +589,6 @@ fn the_drawn_ground_shows_each_slope_eight_times_steeper() {
     }
 }
 
-/// Bevy 0.20.1, `bevy_pbr/src/render/pbr_lighting.wesl`, `Fd_Burley`, without its `1 / PI`.
-fn burley(roughness: f32, n_v: f32, n_l: f32, l_h: f32) -> f32 {
-    let f90 = 0.5 + 2.0 * roughness * l_h * l_h;
-    let schlick = |cosine: f32| 1.0 + (f90 - 1.0) * (1.0 - cosine).powi(5);
-    schlick(n_l) * schlick(n_v)
-}
-
 /// What the shader computes for a surface without shine, before its colour and the exposure, as
 /// seen from `eye`.
 fn shaded(light: &Light, perceptual_roughness: f32, (at, normal): Corner, eye: Vec3) -> f32 {
@@ -653,17 +600,6 @@ fn shaded(light: &Light, perceptual_roughness: f32, (at, normal): Corner, eye: V
     let l_h = light.to_sun.dot(half).clamp(0.0, 1.0);
     let diffuse = burley(roughness, normal.dot(view).max(1e-4), n_l, l_h);
     light.illuminance * n_l / PI * diffuse + SKY_SHARE * light.sky_brightness
-}
-
-/// Riding out, towards -z, and riding back.
-const WAYS: [(&str, f32); 2] = [("out", 1.0), ("back", -1.0)];
-
-/// Where the camera of the player is when the bike, in the middle of the street, is `before`
-/// metres before `z`, on the way whose sign is `way`.
-fn camera_before(relief: &Relief, z: f32, before: f32, way: f32) -> Vec3 {
-    let z = z + way * before;
-    let bike = Vec3::new(0.0, relief.height(0.0, z) + bike::SIZE.y / 2.0, z);
-    bike + Vec3::new(0.0, 4.0, way * 8.0)
 }
 
 /// The roughness of the material that the drawn things of `Body` share.

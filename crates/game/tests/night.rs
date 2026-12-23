@@ -3,11 +3,16 @@
 //! The model of the shading is the one of `light.rs`, with colours, and with the spot lights of
 //! Bevy 0.20.1: `bevy_pbr/src/render/pbr_lighting.wesl`, `point_light` and `spot_light`.
 
+mod common;
+
+use common::{SKY_SHARE, WAYS, burley, camera_before};
+
 use std::{
     f32::consts::PI,
     time::{Duration, Instant},
 };
 
+use avian3d::prelude::{Collider, RigidBody, Sensor};
 use benskin::{
     SimulationPlugin,
     bike::{self, Bike, Controls},
@@ -16,6 +21,7 @@ use benskin::{
     hazard::Pothole,
     lamps::{Headlamp, StreetLamp, headlamp_share, street_lamp_share},
     light::{Light, LightSettings, TimeOfDay, light_at},
+    props::LampPost,
     street::{self, Bump},
     view::ViewPlugin,
     weather::{self, Day, Wetness},
@@ -34,8 +40,6 @@ use bevy::{
 };
 
 const FRAME: Duration = Duration::from_millis(16);
-/// See `light.rs`.
-const SKY_SHARE: f32 = 0.452;
 /// The colour of dust, `surface_color` in `view.rs`.
 const DUST: Color = Color::srgb_u8(0xc9, 0x8b, 0x5e);
 
@@ -221,13 +225,6 @@ fn lamps<Kind: Component>(app: &mut App) -> Vec<Spot> {
     spots.iter(world).map(|(light, place)| Spot { light: *light, place: *place }).collect()
 }
 
-/// Bevy 0.20.1, `Fd_Burley`, without its `1 / PI`.
-fn burley(roughness: f32, n_v: f32, n_l: f32, l_h: f32) -> f32 {
-    let f90 = 0.5 + 2.0 * roughness * l_h * l_h;
-    let schlick = |cosine: f32| 1.0 + (f90 - 1.0) * (1.0 - cosine).powi(5);
-    schlick(n_l) * schlick(n_v)
-}
-
 /// What the camera at `eye` gets from the rough ground at `corner`, in linear red, green and blue.
 /// Above 1, the screen cannot show it.
 fn lit(light: &Light, spots: &[Spot], corner: Corner, eye: Vec3) -> Vec3 {
@@ -274,22 +271,11 @@ fn sides(mut values: Vec<f32>) -> [f32; 2] {
     [mean(&values[..tenth]), mean(&values[values.len() - tenth..])]
 }
 
-/// Where the camera is when the bike, in the middle of the street, is `before` metres before `z`,
-/// on the way whose sign is `way`.
-fn camera_before(relief: &benskin_sim::relief::Relief, z: f32, before: f32, way: f32) -> Vec3 {
-    let z = z + way * before;
-    let bike = Vec3::new(0.0, relief.height(0.0, z) + bike::SIZE.y / 2.0, z);
-    bike + Vec3::new(0.0, 4.0, way * 8.0)
-}
-
 fn places<Body: Component>(app: &mut App) -> Vec<Vec3> {
     let world = app.world_mut();
     let mut bodies = world.query_filtered::<&Transform, With<Body>>();
     bodies.iter(world).map(|transform| transform.translation).collect()
 }
-
-/// Riding out, towards -z, and riding back.
-const WAYS: [(&str, f32); 2] = [("out", 1.0), ("back", -1.0)];
 
 /// The weakest share of its contrast at 13:00 that each pothole keeps through the evening, under
 /// the sun or moon and the sky alone.
@@ -349,58 +335,21 @@ fn every_pothole_keeps_its_contrast_from_day_to_night_without_any_lamp() {
 fn every_speed_bump_keeps_its_contrast_from_day_to_night_without_any_lamp() {
     let mut app = street(13.0);
     let relief = app.world().resource::<Shape>().0.clone();
-    let world = app.world_mut();
-    let mut bumps = world.query_filtered::<(&Transform, &Mesh3d), With<Bump>>();
-    let meshes = world.resource::<Assets<Mesh>>();
+    let bumps = bumps(&mut app);
+    assert_eq!(bumps.len(), 3);
     let mut worst = f32::INFINITY;
-    let mut count = 0;
-    for (place, mesh) in bumps.iter(world) {
-        let Some(mesh) = meshes.get(&mesh.0) else { unreachable!("a mesh without asset") };
-        let read = |id| mesh.attribute(id).and_then(|values| values.as_float3());
-        let (Some(points), Some(normals)) =
-            (read(Mesh::ATTRIBUTE_POSITION), read(Mesh::ATTRIBUTE_NORMAL))
-        else {
-            unreachable!("a mesh without places or normals")
-        };
-        count += 1;
-        // What sticks out of the ground: 10 cm at the top.
-        let top = place.translation.y + street::BUMP_RADIUS - 0.1;
-        let shown: Vec<Corner> = points
-            .iter()
-            .zip(normals)
-            .map(|(&point, &normal)| Corner {
-                at: place.transform_point(Vec3::from(point)),
-                normal: place.rotation * Vec3::from(normal),
-                colour: DUST.to_linear().to_vec3(),
-            })
-            // Without the two ends.
-            .filter(|corner| corner.at.y > top && corner.normal.x.abs() < 0.5)
-            .collect();
+    for (z, corners) in bumps {
         for (way, sign) in WAYS {
-            let eye = camera_before(&relief, place.translation.z, 8.0, sign);
-            let contrast = |time: TimeOfDay| {
-                let light = light_at(time);
-                let [plus, minus] = [1.0, -1.0].map(|side| {
-                    let values: Vec<f32> = shown
-                        .iter()
-                        .filter(|corner| (corner.at.z - place.translation.z) * side > 0.01)
-                        .map(|&corner| luminance(lit(&light, &[], corner, eye)))
-                        .collect();
-                    assert!(!values.is_empty(), "a side of the bump does not show");
-                    values.iter().sum::<f32>() / values.len() as f32
-                });
-                (plus / minus).max(minus / plus)
-            };
+            let eye = camera_before(&relief, z, 8.0, sign);
+            let contrast = |time: TimeOfDay| bump_contrast(z, &corners, &light_at(time), &[], eye);
             let by_day = contrast(TimeOfDay::new(13.0));
             for time in evening() {
                 let share = contrast(time) / by_day;
-                let z = place.translation.z;
                 assert!(share >= KEPT, "{share} of {by_day} at {z}, {} h, {way}", time.hours());
                 worst = worst.min(share);
             }
         }
     }
-    assert_eq!(count, 3);
     println!("the bumps keep at least {worst} of their contrast");
 }
 
@@ -519,6 +468,12 @@ fn put_the_bike(app: &mut App, z: f32, sign: f32) -> Vec3 {
     eye
 }
 
+/// The pothole in the middle of the street is behind the bike from nearer than 14 m, so a count
+/// of what shows there counts nothing that the player sees.
+fn hidden_by_the_bike(hole: Vec3, ahead: f32) -> bool {
+    hole.x == 0.0 && ahead < 14.0
+}
+
 /// With no street lamp and no shadow, as on the weakest phone.
 #[test]
 fn a_pothole_shows_in_time_to_brake_under_the_moon_and_the_headlamp() {
@@ -544,6 +499,9 @@ fn a_pothole_shows_in_time_to_brake_under_the_moon_and_the_headlamp() {
     for hole in holes {
         for (way, sign) in WAYS {
             for ahead in [braking, coasting, 9.0, 12.0, 15.0] {
+                if hidden_by_the_bike(hole, ahead) {
+                    continue;
+                }
                 let eye = put_the_bike(&mut app, hole.z + sign * ahead, sign);
                 let spots = lamps::<Headlamp>(&mut app);
                 assert!(spots.len() == 1 && spots[0].light.intensity > 0.0, "no headlamp");
@@ -698,7 +656,7 @@ fn the_heads_glow_at_night_only_and_stay_matte() {
 fn a_street_lamp_lights_the_middle_of_the_road_as_much_as_the_night_does() {
     let mut app = street(22.0);
     let relief = app.world().resource::<Shape>().0.clone();
-    let posts = places::<benskin::props::LampPost>(&mut app);
+    let posts = places::<LampPost>(&mut app);
     let night = light_at(TimeOfDay::new(22.0));
     let no_sky = Light { illuminance: 0.0, sky_brightness: 0.0, ..night };
     assert_eq!(posts.len(), 6);
@@ -725,7 +683,7 @@ fn a_street_lamp_lights_the_middle_of_the_road_as_much_as_the_night_does() {
 fn no_part_of_a_lamp_post_casts_a_shadow() {
     let mut app = street(13.0);
     let world = app.world_mut();
-    let mut posts = world.query_filtered::<Entity, With<benskin::props::LampPost>>();
+    let mut posts = world.query_filtered::<Entity, With<LampPost>>();
     let posts: Vec<Entity> = posts.iter(world).collect();
     let mut children = world.query::<&Children>();
     let mut drawn = world.query_filtered::<Has<NotShadowCaster>, With<Mesh3d>>();
@@ -932,7 +890,7 @@ fn the_lights_spawn_after_the_street() {
     let mut app = street(22.0);
     let world = app.world_mut();
     let street: Vec<Entity> =
-        world.query_filtered::<Entity, With<avian3d::prelude::Collider>>().iter(world).collect();
+        world.query_filtered::<Entity, With<Collider>>().iter(world).collect();
     let mut lights =
         world.query_filtered::<Entity, Or<(With<DirectionalLight>, With<SpotLight>)>>();
     let first = lights.iter(world).map(|light| light.index_u32()).min().unwrap();
@@ -982,7 +940,7 @@ fn only_a_lamp_that_gives_light_reaches_the_renderer() {
     }
     // The posts themselves stay.
     let world = app.world_mut();
-    let mut posts = world.query_filtered::<&InheritedVisibility, With<benskin::props::LampPost>>();
+    let mut posts = world.query_filtered::<&InheritedVisibility, With<LampPost>>();
     assert_eq!(posts.iter(world).filter(|it| it.get()).count(), 6);
 }
 
@@ -990,7 +948,7 @@ fn only_a_lamp_that_gives_light_reaches_the_renderer() {
 fn a_lamp_post_stands_on_the_ground_beside_the_road() {
     let mut app = street(13.0);
     let relief = app.world().resource::<Shape>().0.clone();
-    let posts = places::<benskin::props::LampPost>(&mut app);
+    let posts = places::<LampPost>(&mut app);
     assert!((4..=6).contains(&posts.len()), "{} posts", posts.len());
     let mut sides = posts.clone();
     sides.sort_by(|one, other| other.z.total_cmp(&one.z));
@@ -1016,7 +974,7 @@ fn no_lamp_burns_out_the_dust_near_the_bike_or_under_a_lamp() {
     app.world_mut().resource_mut::<LightSettings>().street_lamps = 6;
     let ground = ground(&mut app);
     let dust = DUST.to_linear().to_vec3();
-    let posts = places::<benskin::props::LampPost>(&mut app);
+    let posts = places::<LampPost>(&mut app);
     let (mut most_at_night, mut most_of_a_lamp) = (0.0f32, 0.0f32);
     for time in evening() {
         app.insert_resource(time);
@@ -1107,7 +1065,7 @@ fn a_dry_street_has_exactly_the_light_of_the_hour() {
 fn rain_at_night_is_a_darker_night_and_not_a_grey_day() {
     let [dry, rain] = [Weather::Dry, Weather::Rain]
         .map(|weather| written(&mut street_in(21.0, under(weather), 0.0)));
-    assert!((rain.0.illuminance / dry.0.illuminance - 0.4).abs() < 0.001);
+    assert!((rain.0.illuminance / dry.0.illuminance - 0.75).abs() < 0.001);
     assert!((rain.1.brightness / dry.1.brightness - 1.6).abs() < 0.001);
     let [behind_dry, behind_rain] = [dry.2, rain.2].map(|colour| colour.to_linear().luminance());
     assert!(behind_rain < 0.7 * behind_dry, "{behind_rain} behind, {behind_dry} when dry");
@@ -1115,7 +1073,7 @@ fn rain_at_night_is_a_darker_night_and_not_a_grey_day() {
     let level = |light: &(DirectionalLight, GlobalAmbientLight, Color)| {
         light.0.illuminance * to_sun.y / PI + light.1.brightness * SKY_SHARE
     };
-    assert!(level(&rain) < 0.7 * level(&dry), "{} in rain, {} dry", level(&rain), level(&dry));
+    assert!(level(&rain) < 0.85 * level(&dry), "{} in rain, {} dry", level(&rain), level(&dry));
 }
 
 #[test]
@@ -1262,6 +1220,7 @@ fn both_clocks_stand_still_while_the_game_is_paused() {
 }
 
 /// What draws the wet road: the light as written, the material of the ground and the haze.
+#[derive(Clone, Copy)]
 struct Scene {
     to_sun: Vec3,
     sun: Vec3,
@@ -1347,7 +1306,8 @@ fn shining(scene: &Scene, spots: &[Spot], corner: Corner, eye: Vec3) -> Vec3 {
     scene.haze_colour.lerp(total * Exposure::default().exposure(), clear).min(Vec3::ONE)
 }
 
-/// #72: rain at night never hides the road. With no street lamp, as on the weakest phone.
+/// #72: rain at night never hides the road. With no street lamp, as on the weakest phone, and
+/// with the lamps of the default settings.
 #[test]
 fn a_pothole_shows_in_time_to_brake_in_the_rain_at_night() {
     let [braking, coasting] = [-1.0, 0.0].map(|throttle| {
@@ -1355,38 +1315,118 @@ fn a_pothole_shows_in_time_to_brake_in_the_rain_at_night() {
         distance + REACTION * speed
     });
     let mut app = street_in(22.0, under(Weather::Rain), 1.0);
-    app.world_mut().resource_mut::<LightSettings>().street_lamps = 0;
-    app.update();
     let ground = ground(&mut app);
     let holes = places::<Pothole>(&mut app);
     assert_eq!(holes.len(), 5);
-    let mut worst = [f32::INFINITY; 2];
-    for hole in holes {
-        for (way, sign) in WAYS {
-            for ahead in [braking, coasting] {
-                let eye = put_the_bike(&mut app, hole.z + sign * ahead, sign);
-                let spots = lamps::<Headlamp>(&mut app);
-                assert!(spots.len() == 1 && spots[0].light.intensity > 0.0, "no headlamp");
-                let scene = scene(&mut app);
-                assert!(scene.reflectance == 0.5 && scene.haze > 0.008, "not soaked");
-                let corners = seen_around(&ground, hole, Vec2::new(0.6, 0.8), eye);
-                assert!(corners.len() >= 6, "{} corners in a hole", corners.len());
-                let shown: Vec<Vec3> =
-                    corners.iter().map(|&it| shining(&scene, &spots, it, eye)).collect();
-                let [dark, bright] = sides(shown.iter().map(|&it| luminance(it)).collect());
-                let [low, high] = sides(shown.iter().map(|&it| lightness(it)).collect());
-                println!(
-                    "rain: pothole at {} {way}, {ahead:.2} m: {:.3} times, {:.2} L*",
-                    hole.z,
-                    bright / dark,
-                    high - low
-                );
-                worst = [worst[0].min(bright / dark), worst[1].min(high - low)];
+    let default = LightSettings::default().street_lamps;
+    assert_eq!(default, 3);
+    for allowed in [0, default] {
+        app.world_mut().resource_mut::<LightSettings>().street_lamps = allowed;
+        let mut worst = [f32::INFINITY; 2];
+        for &hole in &holes {
+            for (way, sign) in WAYS {
+                for ahead in [braking, coasting, 15.0] {
+                    if hidden_by_the_bike(hole, ahead) {
+                        continue;
+                    }
+                    let eye = put_the_bike(&mut app, hole.z + sign * ahead, sign);
+                    let headlamp = lamps::<Headlamp>(&mut app);
+                    assert!(headlamp[0].light.intensity > 0.0, "no headlamp");
+                    let spots = [headlamp, lamps::<StreetLamp>(&mut app)].concat();
+                    let scene = scene(&mut app);
+                    assert!(scene.reflectance == 0.5 && scene.haze > 0.008, "not soaked");
+                    let corners = seen_around(&ground, hole, Vec2::new(0.6, 0.8), eye);
+                    assert!(corners.len() >= 6, "{} corners in a hole", corners.len());
+                    let shown: Vec<Vec3> =
+                        corners.iter().map(|&it| shining(&scene, &spots, it, eye)).collect();
+                    let [dark, bright] = sides(shown.iter().map(|&it| luminance(it)).collect());
+                    let [low, high] = sides(shown.iter().map(|&it| lightness(it)).collect());
+                    println!(
+                        "rain, {allowed} lamps: pothole at {} {way}, {ahead:.2} m: {:.3} times, \
+                         {:.2} L*",
+                        hole.z,
+                        bright / dark,
+                        high - low
+                    );
+                    worst = [worst[0].min(bright / dark), worst[1].min(high - low)];
+                }
             }
         }
+        println!(
+            "in the rain at night with {allowed} lamps at least {} times and {} of L* apart",
+            worst[0], worst[1]
+        );
+        assert!(worst[0] >= SIDES_APART && worst[1] >= LIGHTNESS_APART, "{allowed}: {worst:?}");
     }
-    println!("in the rain at night at least {} times and {} of L* apart", worst[0], worst[1]);
-    assert!(worst[0] >= SIDES_APART && worst[1] >= LIGHTNESS_APART, "{worst:?}");
+}
+
+/// A speed bump is yellow and never wet, so it shows against the road beside it.
+#[test]
+fn every_speed_bump_stands_out_from_the_road_beside_it_at_night() {
+    let mut weak = Vec::new();
+    for (weather, wetness) in [(Weather::Dry, 0.0), (Weather::Rain, 1.0)] {
+        let mut app = street_in(22.0, under(weather), wetness);
+        let ground = ground(&mut app);
+        let bumps = bumps(&mut app);
+        assert_eq!(bumps.len(), 3);
+        let world = app.world_mut();
+        let mut look = world.query_filtered::<&MeshMaterial3d<StandardMaterial>, With<Bump>>();
+        let id = look.iter(world).next().map(|material| material.id()).unwrap();
+        let paint = world.resource::<Assets<StandardMaterial>>().get(id).unwrap().clone();
+        for allowed in [0, LightSettings::default().street_lamps] {
+            app.world_mut().resource_mut::<LightSettings>().street_lamps = allowed;
+            let mut least = f32::INFINITY;
+            for (z, corners) in &bumps {
+                for (way, sign) in WAYS {
+                    let eye = put_the_bike(&mut app, z + sign * 8.0, sign);
+                    let spots =
+                        [lamps::<Headlamp>(&mut app), lamps::<StreetLamp>(&mut app)].concat();
+                    let road = scene(&mut app);
+                    let bump = Scene {
+                        tint: paint.base_color.to_linear().to_vec3(),
+                        roughness: paint.perceptual_roughness,
+                        reflectance: paint.reflectance,
+                        ..road
+                    };
+                    let mean = |scene: &Scene, corners: Vec<Corner>| {
+                        assert!(corners.len() >= 6, "{} corners at {z}", corners.len());
+                        let all = corners.iter();
+                        let seen = all.map(|&it| lightness(shining(scene, &spots, it, eye)));
+                        seen.sum::<f32>() / corners.len() as f32
+                    };
+                    // The mesh of a bump has corners at its two ends only, and it is the same all
+                    // along: take each of them in the lane too.
+                    let towards_the_eye: Vec<Corner> = corners
+                        .iter()
+                        .flat_map(|&it| {
+                            [-1.5, -0.75, 0.75, 1.5].map(move |x| Corner {
+                                at: it.at.with_x(x),
+                                colour: Vec3::ONE,
+                                ..it
+                            })
+                        })
+                        .filter(|it| it.normal.dot(eye - it.at) > 0.0)
+                        .collect();
+                    // Only the top 10 cm of the round bump stick out: this far to each side.
+                    let radius = street::BUMP_RADIUS;
+                    let half = (radius.powi(2) - (radius - 0.1).powi(2)).sqrt();
+                    let middle = Vec3::new(0.0, 0.0, *z);
+                    let beside: Vec<Corner> =
+                        seen_around(&ground, middle, Vec2::new(1.5, half + 1.0), eye)
+                            .into_iter()
+                            .filter(|it| (it.at.z - z).abs() > half)
+                            .collect();
+                    let apart = (mean(&bump, towards_the_eye) - mean(&road, beside)).abs();
+                    least = least.min(apart);
+                    if apart < LIGHTNESS_APART {
+                        weak.push(format!("{apart} at {z} {way}, {weather:?}, {allowed} lamps"));
+                    }
+                }
+            }
+            println!("bumps, {weather:?}, {allowed} lamps: at least {least} of L* from the road");
+        }
+    }
+    assert!(weak.is_empty(), "{weak:#?}");
 }
 
 /// The clock stops at 22:00 and the weather goes on. Nothing else then changes the light.
@@ -1410,3 +1450,223 @@ fn a_stopped_clock_keeps_the_light_of_the_hour_and_still_takes_the_weather() {
     assert!(sky.brightness > wanted.sky_brightness, "{} cd/m2", sky.brightness);
     assert_ne!(background, wanted.background);
 }
+
+/// Without it, each post warns when its lamp hangs on it.
+#[test]
+fn every_lamp_post_can_hold_its_lamp_from_the_first_frame() {
+    let mut app = App::new();
+    app.add_plugins((MinimalPlugins, TransformPlugin, SimulationPlugin));
+    app.finish();
+    app.cleanup();
+    app.update();
+    let world = app.world_mut();
+    let mut posts = world.query_filtered::<Has<InheritedVisibility>, With<LampPost>>();
+    let shown: Vec<bool> = posts.iter(world).collect();
+    assert_eq!(shown, [true; 6]);
+}
+
+/// Rain dims the sun much, and the moon less: the moon is what shows the road at night.
+#[test]
+fn the_weather_takes_less_of_the_moon_than_of_the_sun() {
+    for (weather, by_day, at_night) in
+        [(Weather::Rain, 0.4, 0.75), (Weather::StrongSun, 1.25, 1.104_25)]
+    {
+        let mut app = street_in(13.0, under(weather), 0.0);
+        let mut share = |time: f32| {
+            app.insert_resource(TimeOfDay::new(time));
+            app.update();
+            written(&mut app).0.illuminance / light_at(TimeOfDay::new(time)).illuminance
+        };
+        for time in [7.0, 13.0, 17.0] {
+            assert!((share(time) - by_day).abs() < 1e-6, "{weather:?}: {}", share(time));
+        }
+        for time in [19.0, 22.0, 3.0] {
+            assert!((share(time) - at_night).abs() < 0.001, "{weather:?}: {}", share(time));
+        }
+        let mut before = share(17.0);
+        for minute in 1..=120u8 {
+            let now = share(17.0 + f32::from(minute) / 60.0);
+            assert!((now - before).abs() < 0.006, "{before} then {now}");
+            before = now;
+        }
+    }
+}
+
+/// Or they are a bright grey against the night sky.
+#[test]
+fn the_clouds_of_a_fair_day_fade_into_the_night() {
+    // The colours of `sky.rs`.
+    let cream = Color::srgb_u8(0xea, 0xdf, 0xc8).to_linear().to_vec3();
+    let asphalt = Color::srgb_u8(0x4a, 0x4a, 0x4f).to_linear().to_vec3();
+    for (weather, name, colour, time, strength) in [
+        (Weather::Dry, "Fair clouds", cream, 13.0, 1.0),
+        (Weather::Dry, "Fair clouds", cream, 22.0, 0.45),
+        (Weather::Rain, "Dark clouds", asphalt, 13.0, 1.0),
+        (Weather::Rain, "Dark clouds", asphalt, 22.0, 1.0),
+    ] {
+        let mut app = street_in(time, under(weather), 0.0);
+        let behind = written(&mut app).2.to_linear().to_vec3();
+        let cloud = weather_look(&mut app, name);
+        let drawn = cloud.base_color.to_linear().to_vec3();
+        assert!(drawn.distance(colour * strength) < 1e-5, "{name} at {time} h is {drawn}");
+        let glow = cloud.emissive.to_vec3();
+        assert!(glow.distance(behind * (1.0 - strength)) < 1e-5, "{name} glows {glow}");
+        let world = app.world_mut();
+        let mut named = world.query::<(&Name, &Visibility)>();
+        let mut shown = named.iter(world).filter(|(it, _)| it.as_str() == name);
+        assert!(shown.next().is_some_and(|(_, it)| *it != Visibility::Hidden), "{name}");
+    }
+}
+
+/// By day the lamps cost nothing, and they are there in the frame in which the time asks for them.
+#[test]
+fn by_day_the_headlamp_stays_where_it_is_and_still_follows_the_time() {
+    let mut app = street(13.0);
+    let headlamp = |app: &mut App| lamps::<Headlamp>(app)[0];
+    let place = headlamp(&mut app).place.translation();
+    let started = bike_pose(&mut app).0.translation;
+    app.insert_resource(Controls { throttle: 1.0, steer: 0.0 });
+    for _ in 0..180 {
+        app.update();
+    }
+    let bike = bike_pose(&mut app).0.translation;
+    assert!(bike.distance(started) > 2.0, "the bike did not move from {started} to {bike}");
+    assert_eq!(headlamp(&mut app).place.translation(), place, "it works by day");
+    for (time, lit) in [(22.0, true), (13.0, false), (22.0, true)] {
+        app.insert_resource(TimeOfDay::new(time));
+        app.update();
+        let lamp = headlamp(&mut app);
+        assert_eq!(lamp.light.intensity > 0.0, lit, "at {time} h");
+        if lit {
+            let ahead = lamp.place.translation().distance(bike_pose(&mut app).0.translation);
+            assert!(ahead < 1.0, "the headlamp is {ahead} m from the bike");
+        }
+        let posts = lamps::<StreetLamp>(&mut app);
+        assert_eq!(posts.iter().any(|it| it.light.intensity > 0.0), lit, "at {time} h");
+    }
+}
+
+/// A camera that draws nothing, such as one of a closed menu, chooses no lamp.
+#[test]
+fn a_camera_that_does_not_draw_chooses_no_lamp() {
+    let mut app = street(22.0);
+    app.world_mut().resource_mut::<Time<Virtual>>().pause();
+    app.update();
+    let far = |app: &mut App| {
+        let lamp =
+            lamps::<StreetLamp>(app).into_iter().find(|it| it.place.translation().z < -240.0);
+        lamp.unwrap().light.intensity
+    };
+    assert_eq!(far(&mut app), 0.0);
+    let camera = Camera { is_active: false, ..default() };
+    let at = Transform::from_xyz(0.0, 4.5, -250.0);
+    app.world_mut().spawn((Camera3d::default(), camera, at));
+    app.update();
+    assert_eq!(far(&mut app), 0.0, "a camera that is off lights a lamp");
+}
+
+#[test]
+fn the_arm_and_the_head_of_each_post_reach_towards_the_road() {
+    let mut app = street(13.0);
+    let world = app.world_mut();
+    let mut posts = world.query_filtered::<(Entity, &Transform), With<LampPost>>();
+    let posts: Vec<(Entity, f32)> =
+        posts.iter(world).map(|(it, at)| (it, at.translation.x)).collect();
+    assert_eq!(posts.len(), 6);
+    for (post, x) in posts {
+        let children: Vec<Entity> = world.get::<Children>(post).unwrap().iter().collect();
+        let parts: Vec<f32> = children
+            .iter()
+            .filter(|&&child| world.get::<Mesh3d>(child).is_some())
+            .map(|&child| world.get::<Transform>(child).unwrap().translation.x)
+            .collect();
+        assert_eq!(parts.len(), 2, "the arm and the head");
+        assert!(parts.iter().all(|&part| part * x < 0.0), "a post at {x} reaches to {parts:?}");
+    }
+}
+
+/// A `Sensor` would let the bike ride through the post.
+#[test]
+fn a_lamp_post_stops_what_rides_into_it() {
+    let mut app = street(13.0);
+    let world = app.world_mut();
+    let mut posts =
+        world.query_filtered::<(Has<Collider>, Has<Sensor>, &RigidBody), With<LampPost>>();
+    let solid: Vec<_> =
+        posts.iter(world).map(|(shape, sensor, body)| (shape, sensor, *body)).collect();
+    assert_eq!(solid, [(true, false, RigidBody::Static); 6]);
+}
+
+/// What is left of a shower counts as none, or a dry street would stay a little off for ever.
+#[test]
+fn after_the_rain_the_light_is_exactly_that_of_the_hour_again() {
+    let mut app = street_in(13.0, under(Weather::Rain), 1.0);
+    app.world_mut().resource_mut::<Time<Virtual>>().unpause();
+    app.insert_resource(under(Weather::Dry));
+    for _ in 0..4 * 150 {
+        app.update();
+    }
+    app.world_mut().resource_mut::<Time<Virtual>>().pause();
+    app.insert_resource(TimeOfDay::new(13.0));
+    app.update();
+    let wanted = light_at(TimeOfDay::new(13.0));
+    let (sun, sky, background) = written(&mut app);
+    assert_eq!(
+        (sun.illuminance, sky.brightness, background),
+        (wanted.illuminance, wanted.sky_brightness, wanted.background)
+    );
+}
+
+/// The haze and the clouds take the light of the same frame, and not of the one before.
+#[test]
+fn the_haze_and_the_clouds_follow_the_light_in_the_same_frame() {
+    let mut app = street_in(22.0, under(Weather::Rain), 1.0);
+    app.insert_resource(TimeOfDay::new(13.0));
+    app.update();
+    let behind = written(&mut app).2.to_linear();
+    let world = app.world_mut();
+    let haze = world.query::<&DistanceFog>().single(world).unwrap().color.to_linear();
+    assert_eq!(haze, behind, "the haze is a frame late");
+    let cloud = weather_look(&mut app, "Fair clouds").emissive.to_vec3();
+    // No fair cloud shows in the rain, so it glows as what is behind it.
+    assert!(cloud.distance(behind.to_vec3()) < 1e-5, "{cloud}: the clouds are a frame late");
+}
+
+/// The rain takes the hour of the same frame, while the clock runs.
+#[test]
+fn the_rain_follows_the_clock_in_the_same_frame() {
+    let mut app = street_in(18.5, under(Weather::Rain), 1.0);
+    app.world_mut().resource_mut::<Time<Virtual>>().unpause();
+    for _ in 0..3 {
+        app.update();
+    }
+    let now = app.world().resource::<TimeOfDay>().hours();
+    assert!(now > 18.5, "the clock does not run");
+    let running = weather_look(&mut app, "Rain").base_color.to_linear().to_vec3();
+    app.world_mut().resource_mut::<Time<Virtual>>().pause();
+    app.insert_resource(TimeOfDay::new(now));
+    app.update();
+    let stopped = weather_look(&mut app, "Rain").base_color.to_linear().to_vec3();
+    assert_eq!(running, stopped);
+}
+
+/// The other bounds on the headlamp are ratios, which a weak lamp passes too.
+#[test]
+fn the_headlamp_adds_its_share_to_the_road_at_the_braking_distance() {
+    let mut app = street(22.0);
+    let relief = app.world().resource::<Shape>().0.clone();
+    let eye = put_the_bike(&mut app, -20.0 - 150.0, 1.0);
+    let headlamp = lamps::<Headlamp>(&mut app);
+    let night = light_at(TimeOfDay::new(22.0));
+    // In the lane beside the driver, who hides the middle.
+    let z = -170.0 - 7.0;
+    let at = Vec3::new(1.0, relief.height(1.0, z), z);
+    let road = Corner { at, normal: Vec3::Y, colour: DUST.to_linear().to_vec3() };
+    let adds =
+        luminance(lit(&night, &headlamp, road, eye)) / luminance(lit(&night, &[], road, eye)) - 1.0;
+    println!("the headlamp adds {adds} of the night to the road 7 m ahead");
+    assert!(adds > HEADLAMP_ADDS, "only {adds}");
+}
+
+/// The headlamp adds 0.247 of the night there. Two thirds of that is the least that passes.
+const HEADLAMP_ADDS: f32 = 0.16;
