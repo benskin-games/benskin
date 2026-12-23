@@ -39,6 +39,10 @@ lint:
 test:
     cargo test --workspace --all-features
 
+# Turn each 2048 px texture into every size the game streams, compressed
+textures originals="../benskin-assets/models/clean" out="target/textures" recipes="../benskin-assets/recipes/meshes":
+    cargo run --release -q -p benskin-bake -- bake {{ originals }} {{ out }} --recipes {{ recipes }}
+
 # Build the browser version in target/web
 web:
     trunk build --release

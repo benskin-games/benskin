@@ -6,7 +6,7 @@
 //! benskin-bake sample target/proof/originals 67
 //! benskin-bake bake target/proof/originals target/proof/assets/textures --formats bc7
 //! MODE=stream ASSETS=$PWD/target/proof/assets cargo run --release -p benskin-streaming \
-//!     --features testkit --example crossing
+//!     --example crossing
 //! ```
 //!
 //! | Variable | Meaning | Default |

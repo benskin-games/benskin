@@ -8,7 +8,7 @@ set -euo pipefail
 runs="${1:-3}"
 proof="target/proof"
 cargo build --release -p benskin-bake
-cargo build --release -p benskin-streaming --features testkit --example crossing
+cargo build --release -p benskin-streaming --example crossing
 
 if [ ! -f "$proof/assets/textures/manifest.toml" ]; then
   rm -rf "$proof"

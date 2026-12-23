@@ -12,6 +12,10 @@ publish.workspace = true
 # The tests that every adapter of a port passes, and adapters in memory to test against.
 testkit = []
 
+# The crate holds its domain, its ports and its Bevy adapters as modules. See the README.
+[package.metadata.hexagonal]
+ring = "adapter"
+
 [dependencies]
 bevy.workspace = true
 thiserror.workspace = true
@@ -20,10 +24,6 @@ tracing.workspace = true
 [dev-dependencies]
 benskin-bake.workspace = true
 toml.workspace = true
-
-[[example]]
-name = "crossing"
-required-features = ["testkit"]
 
 [[test]]
 name = "bevy"

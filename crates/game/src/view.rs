@@ -3,6 +3,7 @@
 use std::marker::PhantomData;
 
 use benskin_sim::comfort::Mood;
+use benskin_streaming::plugin::{StreamingPlugin, StreamingViewer};
 use bevy::{input::touch::Touches, prelude::*, window::PrimaryWindow};
 
 use crate::{
@@ -10,6 +11,7 @@ use crate::{
     client::{self, Client},
     hazard::{self, Goat, Pothole, Puddle},
     street::{self, Bump, Ground},
+    textures::{self, TextureTier},
     touch,
 };
 
@@ -21,7 +23,8 @@ pub struct ViewPlugin;
 
 impl Plugin for ViewPlugin {
     fn build(&self, app: &mut App) {
-        app.insert_resource(ClearColor(Color::srgb(0.62, 0.78, 0.88)))
+        app.add_plugins(StreamingPlugin::<StandardMaterial>::new(TextureTier::Low.config()))
+            .insert_resource(ClearColor(Color::srgb(0.62, 0.78, 0.88)))
             .add_systems(Startup, spawn_camera)
             .add_systems(PreUpdate, read_input.after(bevy::input::InputSystems))
             .add_systems(Update, (dress_clients, follow));
@@ -42,6 +45,7 @@ fn spawn_camera(mut commands: Commands) {
     commands.spawn((
         Camera3d::default(),
         Transform::from_translation(CAMERA_OFFSET).looking_at(Vec3::Y, Vec3::Y),
+        StreamingViewer::new(textures::LOOKAHEAD),
     ));
     commands.spawn((
         DirectionalLight::default(),
