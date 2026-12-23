@@ -11,7 +11,7 @@ default:
 setup:
     npx --yes "{{ skills }}"
 
-# Play on this computer, from 08:00 or from a chosen time such as 13:00
+# Play on this computer, from 08:00 or from a chosen time such as 13:00, or 21:00 for the night
 play time="":
     cargo run --profile play -p benskin -- {{ if time == "" { "" } else { "--time " + quote(time) } }}
 

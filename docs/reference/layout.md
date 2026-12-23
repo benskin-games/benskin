@@ -3,7 +3,7 @@
 | Path | Holds | Depends on |
 |---|---|---|
 | `crates/sim` | Rules of encounters, the shape of the ground, potholes, puddles, goats, weather, client comfort, money, purchases, simulated days | No engine |
-| `crates/game` | Bike, clients, uneven ground, street with bumps, potholes, puddles and goats, bench, camera, input, light of the day, texture limits of each tier | Bevy, Avian, `crates/sim`, `crates/streaming` |
+| `crates/game` | Bike, clients, uneven ground, street with bumps, potholes, puddles and goats, bench, camera, input, light of day and night, lamps, texture limits of each tier | Bevy, Avian, `crates/sim`, `crates/streaming` |
 | `crates/game/assets` | The clean models, and `SOURCES.txt`: where each one comes from | `benskin-assets` |
 | `crates/streaming` | [Texture streaming](texture-streaming.md), and what is near the viewer. Knows nothing about Benskin | Bevy |
 | `crates/bake` | The tool that turns each texture into every size, with BC7 and ETC2 encoders | Bevy, for PNG and KTX2 |
@@ -33,7 +33,20 @@
 |---|---|
 | `--time 13:00` or `--time=13:00` | Starts the day at this time instead of 08:00 |
 
-The game has no night yet. After 17:00, the light stays as it is at 17:00.
+## Day and night
+
+The clock runs from 07:00 to 22:00, as one working day, and stops there. A later chosen time
+stays.
+
+| Time | Light |
+|---|---|
+| 07:00 to 17:00 | Day. Lamps are off |
+| 17:00 to 19:00 | Sunset. The headlamp comes on by 18:00, the street lamps by 18:15 |
+| 19:00 to 05:00 | Moonlit night |
+| 05:00 to 07:00 | Dawn, the sunset the other way round |
+
+The headlamp and the street lamps cast no shadow. `LightSettings` says how many street lamps
+light at once.
 
 ## Controls
 
