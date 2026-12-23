@@ -118,6 +118,12 @@ mod tests {
     use super::*;
 
     #[test]
+    fn a_bike_that_pitches_still_heads_along_the_street() {
+        let pitched = Transform::from_rotation(Quat::from_rotation_x(MAX_PITCH));
+        assert!(heading(&pitched).distance(Vec3::NEG_Z) < 1e-6, "{}", heading(&pitched));
+    }
+
+    #[test]
     fn full_throttle_never_exceeds_top_speed() {
         let speed = (0..1_000).fold(0.0, |speed, _| next_speed(speed, 1.0, 0.1));
         assert!((speed - TOP_SPEED).abs() < f32::EPSILON, "speed is {speed}");

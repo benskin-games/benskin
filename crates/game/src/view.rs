@@ -282,8 +282,10 @@ mod tests {
             InputPlugin,
             touch::{TouchInput, TouchPhase},
         },
+        mesh::VertexAttributeValues,
         window::WindowResolution,
     };
+    use std::collections::BTreeSet;
 
     #[test]
     fn keyboard_steers_and_accelerates() {
@@ -380,6 +382,24 @@ mod tests {
             }
         }
         assert!(compared > 10_000, "only {compared} triangles compared");
+    }
+
+    #[test]
+    fn the_ground_shows_its_four_approved_colours() {
+        let mut app = dressed_street();
+        let world = app.world_mut();
+        let mut pieces = world.query_filtered::<&Mesh3d, With<Ground>>();
+        let meshes = world.resource::<Assets<Mesh>>();
+        let mut shown = BTreeSet::new();
+        for piece in pieces.iter(world) {
+            let colors = meshes.get(&piece.0).unwrap().attribute(Mesh::ATTRIBUTE_COLOR);
+            let Some(VertexAttributeValues::Float32x4(colors)) = colors else { unreachable!() };
+            shown.extend(colors.iter().map(|&[red, green, blue, _]| {
+                Srgba::from(LinearRgba::rgb(red, green, blue)).to_hex().to_lowercase()
+            }));
+        }
+        let approved = ["#4a4a4f", "#6b3219", "#a8532b", "#c98b5e"].map(String::from);
+        assert_eq!(shown, BTreeSet::from(approved));
     }
 
     #[test]
