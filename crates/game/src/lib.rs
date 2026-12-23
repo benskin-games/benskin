@@ -4,6 +4,7 @@ use avian3d::prelude::*;
 use bevy::prelude::*;
 
 pub mod bike;
+pub mod bike_view;
 pub mod client;
 pub mod ground;
 pub mod hazard;
