@@ -82,11 +82,13 @@ fn put_at(app: &mut App, bike: Entity, place: Vec3) {
     }
 }
 
-/// Every rider: where they are, and whether they are far from the player.
+/// Every rider, always in the same order: where they are, and whether they are far from the player.
 fn riders(app: &mut App) -> Vec<(Vec3, bool)> {
     let world = app.world_mut();
-    let mut riders = world.query_filtered::<(&Transform, Has<Far>), With<OtherRider>>();
-    riders.iter(world).map(|(place, far)| (place.translation, far)).collect()
+    let mut riders = world.query_filtered::<(Entity, &Transform, Has<Far>), With<OtherRider>>();
+    let mut riders: Vec<_> = riders.iter(world).collect();
+    riders.sort_by_key(|(entity, ..)| *entity);
+    riders.into_iter().map(|(_, place, far)| (place.translation, far)).collect()
 }
 
 fn run(app: &mut App, seconds: u32) {
@@ -490,6 +492,23 @@ fn a_rider_takes_a_client_who_waves_then_goes_on() {
 }
 
 #[test]
+fn one_rider_takes_one_client() {
+    let mut app = new_app(Traffic { seed: 5, clients: 2, ..Traffic::EMPTY }, Shape::default());
+    let world = app.world_mut();
+    let mut waving = world.query_filtered::<(Entity, &mut Transform), With<Waving>>();
+    for ((_, mut client), z) in waving.iter_mut(world).zip([-150.0, -154.0]) {
+        client.translation.z = z;
+    }
+    let clients: Vec<_> = waving.iter(world).map(|(client, _)| client).collect();
+    let bike = player(&mut app);
+    put_at(&mut app, bike, Vec3::new(-12.0, 0.8, -150.0));
+    add_rider(&mut app, 1, -195.0);
+    run(&mut app, 14);
+    let waits = |client: &&Entity| app.world().get::<Waving>(**client).unwrap().waits();
+    assert_eq!(clients.iter().filter(waits).count(), 1);
+}
+
+#[test]
 fn someone_else_waits_somewhere_else_later() {
     let mut app = new_app(Traffic { seed: 5, clients: 1, ..Traffic::EMPTY }, Shape::default());
     let world = app.world_mut();
@@ -511,19 +530,19 @@ fn a_crowded_street_never_stops_for_good() {
         let mut app = new_app(Traffic { seed, ..Traffic::default() }, Shape::default());
         let bike = player(&mut app);
         put_at(&mut app, bike, Vec3::new(-9.0, 0.8, -120.0));
-        let mut last = riders(&mut app);
-        assert_eq!(last.len(), 8);
-        let mut still = [0u32; 8];
-        for second in 0..90 {
+        let mut places = vec![riders(&mut app)];
+        assert_eq!(places[0].len(), 8);
+        for _ in 0..90 {
             run(&mut app, 1);
-            let now = riders(&mut app);
-            for ((still, last), (place, _)) in still.iter_mut().zip(&last).zip(&now) {
-                let waits_at_an_end = place.z.abs() > 285.0;
-                let moved = place.distance(last.0) > 0.3 || waits_at_an_end;
-                *still = if moved { 0 } else { *still + 1 };
-                assert!(*still < 25, "seed {seed}: stuck at {place} after {second} s");
+            places.push(riders(&mut app));
+        }
+        // To move to and fro does not count.
+        for (before, after) in places.iter().zip(&places[25..]) {
+            for ((before, _), (after, _)) in before.iter().zip(after) {
+                let waits_at_an_end = after.z.abs() > 285.0;
+                let went_on = (after.z - before.z).abs() > 5.0;
+                assert!(went_on || waits_at_an_end, "seed {seed}: stuck at {after}");
             }
-            last = now;
         }
     }
 }

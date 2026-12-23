@@ -8,8 +8,8 @@ use avian3d::prelude::*;
 use benskin_sim::{
     contact::{Wobble, touch_shock},
     traffic::{
-        Choice, Hazard, HazardKind, Manner, OtherBike, Plea, Rider, SEES, Sight, Signals, chooses,
-        steer_towards, waiting_place,
+        Choice, Hazard, HazardKind, Manner, OtherBike, Plea, Rider, SEES, SEES_CLIENT, Sight,
+        Signals, chooses, steer_towards, waiting_place,
     },
 };
 use benskin_streaming::domain::near::Band;
@@ -34,8 +34,6 @@ const OUT_OF_SIGHT: f32 = 150.0;
 /// Height and length of what touches another bike in a load wider than the bike, in metres. It is
 /// low on purpose: a bike only touches another one at the height of its own collider.
 const LOAD: Vec3 = Vec3::new(0.0, 0.3, 0.5);
-/// How far a load is behind the middle of the bike, in metres.
-const LOAD_BEHIND: f32 = 0.3;
 /// How far a rider can stop from the client they take, along the street, in metres.
 const NEXT_TO: f32 = 8.0;
 /// How long a place stays empty after a client left, in seconds.
@@ -89,6 +87,8 @@ pub struct OtherRider {
     number: u32,
     /// How many times this rider crossed the street.
     crossings: u32,
+    /// Whether the client that this rider stopped for already left the side of the street.
+    boarded: bool,
 }
 
 impl OtherRider {
@@ -102,7 +102,7 @@ impl OtherRider {
             brakes: false,
             signals: Signals::default(),
         };
-        Self { rider, choice, since_choice: 0.0, towards, number, crossings }
+        Self { rider, choice, since_choice: 0.0, towards, number, crossings, boarded: false }
     }
 
     /// What this rider shows to the others.
@@ -157,7 +157,16 @@ impl Plugin for RidersPlugin {
             .add_systems(PostStartup, spawn)
             .add_systems(
                 FixedUpdate,
-                (start_again, come_near, slide, board, look_around, choose, steer)
+                (
+                    start_again,
+                    come_near,
+                    slide,
+                    board,
+                    wait_somewhere_else,
+                    look_around,
+                    choose,
+                    steer,
+                )
                     .chain()
                     .before(hazard::turn_back)
                     .before(bike::drive),
@@ -175,6 +184,11 @@ pub fn the_same_way(shape: &Shape, manner: Manner, seed: u64, number: u32, z: f3
     moto_taxi(shape, OtherRider::new(manner, seed, number, 0, -1.0), z)
 }
 
+/// How far a load is behind the middle of the bike, in metres. The goat is on the lap.
+pub(crate) fn load_behind(manner: Manner) -> f32 {
+    if manner == Manner::WithGoat { -0.4 } else { 0.45 }
+}
+
 /// The bike, as wide as its load.
 fn collider(manner: Manner) -> Collider {
     let width = 2.0 * manner.half_width();
@@ -183,7 +197,7 @@ fn collider(manner: Manner) -> Collider {
     }
     let load = Collider::cuboid(width, LOAD.y, LOAD.z);
     let bike = (Vec3::ZERO, Quat::IDENTITY, bike::collider());
-    Collider::compound(vec![bike, (Vec3::Z * LOAD_BEHIND, Quat::IDENTITY, load)])
+    Collider::compound(vec![bike, (Vec3::Z * load_behind(manner), Quat::IDENTITY, load)])
 }
 
 fn moto_taxi(shape: &Shape, rider: OtherRider, z: f32) -> impl Bundle {
@@ -254,39 +268,51 @@ impl Waving {
 }
 
 type NearRider = (Without<Far>, Without<Waving>);
+type WhoWaits = (&'static mut Waving, &'static mut Transform, &'static mut Visibility);
 
-/// A client gets on the bike that stopped, and later someone else waits somewhere else.
-fn board(
+/// The nearest client gets on the bike that stopped. They cross the road for it.
+fn board(mut riders: Query<(&mut OtherRider, Place), NearRider>, mut clients: Query<WhoWaits>) {
+    for (mut rider, bike) in &mut riders {
+        let ready = rider.rider.took_the_client();
+        if rider.boarded == ready {
+            continue;
+        }
+        rider.boarded = ready;
+        if !ready {
+            continue;
+        }
+        let distance = |client: &Transform| (client.translation.z - bike.translation.z).abs();
+        let nearest = clients
+            .iter_mut()
+            .filter(|(client, place, _)| client.waits() && distance(place) < NEXT_TO)
+            .min_by(|one, other| distance(&one.1).total_cmp(&distance(&other.1)));
+        if let Some((mut client, _, mut visibility)) = nearest {
+            client.away = Some(0.0);
+            visibility.set_if_neq(Visibility::Hidden);
+        }
+    }
+}
+
+/// Some time after a client left, someone else waits somewhere else. The player never sees them
+/// appear.
+fn wait_somewhere_else(
     time: Res<Time>,
     traffic: Res<Traffic>,
     shape: Res<Shape>,
     player: Single<Place, (With<Bike>, Without<Waving>)>,
-    riders: Query<(&OtherRider, Place), NearRider>,
-    mut clients: Query<(&mut Waving, &mut Transform, &mut Visibility)>,
+    mut clients: Query<WhoWaits>,
 ) {
     for (mut client, mut place, mut visibility) in &mut clients {
-        if let Some(away) = client.away {
-            let away = away + time.delta_secs();
-            client.away = Some(away);
-            let next = Waving { number: client.number, turn: client.turn + 1, away: None };
-            let there = next.place(&traffic, &shape);
-            let seen = there.translation.distance(player.translation) < NOBODY_APPEARS;
-            if away < NOBODY_WAITS {
-                continue;
-            }
-            // Someone else waits at the next place, unless the player would see them appear.
-            client.turn += 1;
-            if !seen {
-                client.away = None;
-                *place = there;
-                visibility.set_if_neq(Visibility::Inherited);
-            }
-        } else if riders.iter().any(|(rider, bike)| {
-            rider.rider.took_the_client()
-                && (bike.translation.z - place.translation.z).abs() < NEXT_TO
-        }) {
-            client.away = Some(0.0);
-            visibility.set_if_neq(Visibility::Hidden);
+        let Some(away) = client.away else { continue };
+        let away = away + time.delta_secs();
+        client.away = Some(away);
+        let next = Waving { number: client.number, turn: client.turn + 1, away: None };
+        let there = next.place(&traffic, &shape);
+        let seen = there.translation.distance(player.translation) < NOBODY_APPEARS;
+        if away > NOBODY_WAITS && !seen {
+            *client = next;
+            *place = there;
+            visibility.set_if_neq(Visibility::Inherited);
         }
     }
 }
@@ -452,7 +478,7 @@ fn choose(
             .iter()
             .filter(|(client, _)| client.waits())
             .map(|(_, client)| ahead(client.translation.z))
-            .filter(|ahead| *ahead > -NEXT_TO)
+            .filter(|ahead| (SEES_CLIENT.0..SEES_CLIENT.1).contains(ahead))
             .min_by(|one, other| one.abs().total_cmp(&other.abs()));
         let sight = Sight {
             across: rider.across(place.translation.x),

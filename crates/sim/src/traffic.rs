@@ -227,8 +227,8 @@ const ROOM: f32 = 0.35;
 const SECOND_THOUGHTS: f32 = 1.0;
 /// How long two bikes are in each other's way before both make way.
 const STUBBORN_FOR: f32 = 3.0;
-/// How far a rider can be from a client, and still stop for them.
-const SEES_CLIENT: (f32, f32) = (-5.0, 24.0);
+/// How far behind and how far ahead a client can be for a rider to stop for them.
+pub const SEES_CLIENT: (f32, f32) = (-5.0, 24.0);
 /// How hard a rider brakes when they plan a stop.
 const PLANNED_BRAKING: f32 = 6.0;
 /// Speed past a goat, as a share of the top speed.

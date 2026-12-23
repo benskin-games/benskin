@@ -8,7 +8,7 @@ use bevy::prelude::*;
 
 use crate::{
     bike, client,
-    riders::{OtherRider, Waving},
+    riders::{OtherRider, Waving, load_behind},
     view::{CHARCOAL, CREAM, DRIVER_SIZE, bike_mesh_in, painted},
 };
 
@@ -85,7 +85,7 @@ fn loaded_bike(color: Color, manner: Manner) -> Mesh {
     let boxed = |size: Vec3, color, middle| {
         painted(Cuboid::from_size(size).into(), color).translated_by(middle)
     };
-    let width = 2.0 * manner.half_width();
+    let (width, behind) = (2.0 * manner.half_width(), load_behind(manner));
     let load = match manner {
         Manner::ThreeClients => {
             let sits = |color, z| {
@@ -96,10 +96,10 @@ fn loaded_bike(color: Color, manner: Manner) -> Mesh {
         }
         // On the lap of the rider, with its head on one side.
         Manner::WithGoat => {
-            vec![boxed(Vec3::new(width, 0.4, 0.35), CREAM, Vec3::new(0.0, seat + 0.35, -0.4))]
+            vec![boxed(Vec3::new(width, 0.4, 0.35), CREAM, Vec3::new(0.0, seat + 0.35, behind))]
         }
         Manner::WithMattress => {
-            vec![boxed(Vec3::new(width, 1.1, 0.25), CREAM, Vec3::new(0.0, seat + 0.5, 0.45))]
+            vec![boxed(Vec3::new(width, 1.1, 0.25), CREAM, Vec3::new(0.0, seat + 0.5, behind))]
         }
         Manner::Ordinary | Manner::Hurried => Vec::new(),
     };
