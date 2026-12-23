@@ -25,6 +25,16 @@ pub struct RenderSettings {
     pub cascades: usize,
 }
 
+/// The tier a start begins with: the saved one, or the first-start default.
+///
+/// The first start on the web takes the lowest tier, because a phone is the
+/// weakest machine the game runs on and the browser keeps no choice between
+/// starts. Elsewhere the first start takes the middle tier.
+#[must_use]
+pub fn initial_tier(saved: Option<Quality>, is_web: bool) -> Quality {
+    saved.unwrap_or(if is_web { Quality::Low } else { Quality::Medium })
+}
+
 impl Quality {
     /// Every tier, from the lowest to the highest.
     pub const ALL: [Self; 3] = [Self::Low, Self::Medium, Self::High];
@@ -150,5 +160,23 @@ mod tests {
     #[test]
     fn the_default_is_the_middle_tier() {
         assert_eq!(Quality::default(), Quality::Medium);
+    }
+
+    #[test]
+    fn the_first_start_on_the_web_is_the_lowest_tier() {
+        assert_eq!(initial_tier(None, true), Quality::Low);
+    }
+
+    #[test]
+    fn the_first_start_elsewhere_is_the_middle_tier() {
+        assert_eq!(initial_tier(None, false), Quality::Medium);
+    }
+
+    #[test]
+    fn a_saved_tier_wins_on_every_platform() {
+        for is_web in [false, true] {
+            assert_eq!(initial_tier(Some(Quality::High), is_web), Quality::High);
+            assert_eq!(initial_tier(Some(Quality::Low), is_web), Quality::Low);
+        }
     }
 }

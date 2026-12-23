@@ -13,7 +13,9 @@ measured it yet.
 
 ## Pick a tier
 
-At the first start the game runs on `medium` until the player picks one.
+At the first start the game runs on `low` in the browser and on `medium` elsewhere,
+until the player picks one. There is no on-screen picker yet: keys are the only way to
+pick, so a phone player without a keyboard stays on the first-start tier.
 
 | Key | Action |
 |---|---|

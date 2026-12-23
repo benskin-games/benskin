@@ -6,7 +6,7 @@ use std::{
     sync::{Arc, Mutex, PoisonError},
 };
 
-use benskin_sim::quality::Quality;
+use benskin_sim::quality::{Quality, initial_tier};
 use bevy::{
     light::{CascadeShadowConfig, CascadeShadowConfigBuilder, DirectionalLightShadowMap},
     prelude::*,
@@ -73,13 +73,19 @@ impl QualityStore for MemoryQualityStore {
 /// The store this build uses: a file on desktop, memory in the browser.
 #[must_use]
 pub fn platform_store() -> impl QualityStore {
+    platform_store_in(settings_folder())
+}
+
+/// The store this build uses when its settings live in `folder`.
+fn platform_store_in(folder: PathBuf) -> impl QualityStore {
     #[cfg(target_arch = "wasm32")]
     {
+        let _ = folder;
         MemoryQualityStore::default()
     }
     #[cfg(not(target_arch = "wasm32"))]
     {
-        FileQualityStore::in_settings_folder()
+        FileQualityStore::new(folder.join("quality.txt"))
     }
 }
 
@@ -124,7 +130,8 @@ impl QualityPlugin {
 impl Plugin for QualityPlugin {
     fn build(&self, app: &mut App) {
         let saved = self.store.load();
-        app.insert_resource(QualityChoice(saved.unwrap_or_default()))
+        let first = initial_tier(saved, cfg!(target_arch = "wasm32"));
+        app.insert_resource(QualityChoice(first))
             .insert_resource(AwaitingFirstChoice(saved.is_none()))
             .insert_resource(Store(Arc::clone(&self.store)))
             .add_systems(PostStartup, (apply_quality, announce_first_start).chain())
@@ -144,6 +151,18 @@ fn announce_first_start(first: Res<AwaitingFirstChoice>) {
     }
 }
 
+/// The tier a pressed key asks for: 1 low, 2 medium, 3 high, F1 the next one.
+#[must_use]
+pub fn tier_for_key(key: KeyCode, current: Quality) -> Option<Quality> {
+    match key {
+        KeyCode::Digit1 => Some(Quality::Low),
+        KeyCode::Digit2 => Some(Quality::Medium),
+        KeyCode::Digit3 => Some(Quality::High),
+        KeyCode::F1 => Some(current.next()),
+        _ => None,
+    }
+}
+
 /// Keys 1, 2 and 3 pick a tier; F1 goes to the next one.
 fn read_keys(
     keys: Res<ButtonInput<KeyCode>>,
@@ -151,17 +170,10 @@ fn read_keys(
     mut first: ResMut<AwaitingFirstChoice>,
     store: Res<Store>,
 ) {
-    let picked = if keys.just_pressed(KeyCode::Digit1) {
-        Some(Quality::Low)
-    } else if keys.just_pressed(KeyCode::Digit2) {
-        Some(Quality::Medium)
-    } else if keys.just_pressed(KeyCode::Digit3) {
-        Some(Quality::High)
-    } else if keys.just_pressed(KeyCode::F1) {
-        Some(choice.0.next())
-    } else {
-        None
-    };
+    let picked = [KeyCode::Digit1, KeyCode::Digit2, KeyCode::Digit3, KeyCode::F1]
+        .into_iter()
+        .find(|key| keys.just_pressed(*key))
+        .and_then(|key| tier_for_key(key, choice.0));
     let Some(quality) = picked else {
         return;
     };
@@ -204,4 +216,26 @@ fn apply_quality(
 /// WebGL2 draws a single shadow cascade, so the browser never asks for more.
 fn cascades_on_this_platform(wanted: usize) -> usize {
     if cfg!(target_arch = "wasm32") { wanted.min(1) } else { wanted }
+}
+
+#[cfg(test)]
+mod tests {
+    use super::*;
+
+    fn temp_folder(name: &str) -> PathBuf {
+        std::env::temp_dir().join(format!("benskin-quality-{}-{name}", std::process::id()))
+    }
+
+    #[test]
+    fn the_platform_store_keeps_the_choice_between_starts_on_desktop_only() {
+        let folder = temp_folder("platform-store");
+        let _ = fs::remove_dir_all(&folder);
+        platform_store_in(folder.clone()).save(Quality::High).unwrap();
+        let next_start = platform_store_in(folder.clone());
+        #[cfg(not(target_arch = "wasm32"))]
+        assert_eq!(next_start.load(), Some(Quality::High));
+        #[cfg(target_arch = "wasm32")]
+        assert_eq!(next_start.load(), None);
+        let _ = fs::remove_dir_all(&folder);
+    }
 }

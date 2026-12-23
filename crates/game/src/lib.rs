@@ -25,3 +25,8 @@ impl Plugin for SimulationPlugin {
         ));
     }
 }
+
+/// Adds every plugin the game needs beyond the platform's defaults.
+pub fn add_game_plugins(app: &mut App, store: impl quality::QualityStore) {
+    app.add_plugins((SimulationPlugin, view::ViewPlugin, quality::QualityPlugin::new(store)));
+}
