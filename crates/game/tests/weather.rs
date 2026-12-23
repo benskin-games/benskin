@@ -1,0 +1,210 @@
+//! Rides the bike in each kind of weather without a window.
+
+use std::time::Duration;
+
+use avian3d::prelude::*;
+use benskin::{
+    SimulationPlugin,
+    bike::{Bike, Controls},
+    client::Client,
+    ground::Shape,
+    hazard::{Puddle, pothole},
+    street,
+    weather::{Day, SEED, Wetness},
+};
+use benskin_sim::{
+    comfort::Mood,
+    relief::Relief,
+    weather::{Sky, Weather},
+};
+use bevy::{prelude::*, time::TimeUpdateStrategy};
+
+const EVERY_WEATHER: [Weather; 3] = [Weather::Dry, Weather::StrongSun, Weather::Rain];
+
+fn new_app(day: Option<Day>, shape: Shape, wetness: f32) -> App {
+    let mut app = App::new();
+    app.add_plugins((MinimalPlugins, TransformPlugin, SimulationPlugin))
+        .insert_resource(TimeUpdateStrategy::ManualDuration(Duration::from_micros(15_625)))
+        .insert_resource(Wetness(wetness))
+        .insert_resource(shape);
+    if let Some(day) = day {
+        app.insert_resource(day);
+    }
+    app.finish();
+    app.cleanup();
+    app.update();
+    app.update();
+    app
+}
+
+fn flat(weather: Weather, wetness: f32) -> App {
+    let day = Day::under(Sky::always(weather));
+    new_app(Some(day), Shape(Relief::flat()), wetness)
+}
+
+fn bike(app: &mut App) -> (Transform, Vec3) {
+    let world = app.world_mut();
+    let mut bikes = world.query_filtered::<(&Transform, &LinearVelocity), With<Bike>>();
+    let Ok((place, velocity)) = bikes.single(world) else { unreachable!("no bike") };
+    (*place, velocity.0)
+}
+
+fn put_bike_at(app: &mut App, x: f32, z: f32) {
+    let world = app.world_mut();
+    let mut bikes = world.query_filtered::<(&mut Transform, &mut Position), With<Bike>>();
+    let Ok((mut place, mut position)) = bikes.single_mut(world) else { unreachable!("no bike") };
+    place.translation = Vec3::new(x, place.translation.y, z);
+    position.0 = place.translation;
+}
+
+fn mood(app: &mut App) -> Option<Mood> {
+    let world = app.world_mut();
+    world.query::<&Client>().single(world).ok().map(Client::mood)
+}
+
+/// Size of each puddle that has water, across the street and as a share of the usual size.
+fn puddles(app: &mut App) -> Vec<f32> {
+    let world = app.world_mut();
+    let mut puddles =
+        world.query_filtered::<(&Transform, &Visibility, Has<ColliderDisabled>), With<Puddle>>();
+    let mut sizes = Vec::new();
+    for (place, visibility, disabled) in puddles.iter(world) {
+        assert_eq!(
+            *visibility == Visibility::Hidden,
+            disabled,
+            "seen but not felt, or the reverse"
+        );
+        if !disabled {
+            sizes.push(place.scale.x);
+        }
+    }
+    sizes
+}
+
+#[test]
+fn rain_makes_more_and_larger_puddles() {
+    let dry = puddles(&mut flat(Weather::Dry, 0.0));
+    let soaked = puddles(&mut flat(Weather::Rain, 1.0));
+    assert!(dry.iter().all(|size| (size - 1.0).abs() < 1e-6), "{dry:?}");
+    assert!(soaked.len() >= 2 * dry.len(), "{} dry, {} soaked", dry.len(), soaked.len());
+    assert!(soaked.iter().all(|size| (1.2..1.5).contains(size)), "{soaked:?}");
+}
+
+#[test]
+fn the_street_soaks_in_the_rain_and_dries_after_it() {
+    let mut app = flat(Weather::Rain, 0.0);
+    let dry = puddles(&mut app).len();
+    for _ in 0..10 * 64 {
+        app.update();
+    }
+    let wetness = app.world().resource::<Wetness>().0;
+    assert!((0.2..0.3).contains(&wetness), "after 10 seconds of rain: {wetness}");
+    assert!(puddles(&mut app).len() > dry);
+
+    app.insert_resource(Day::under(Sky::always(Weather::StrongSun)));
+    for _ in 0..16 * 64 {
+        app.update();
+    }
+    assert_eq!(app.world().resource::<Wetness>().0, 0.0);
+    assert_eq!(puddles(&mut app).len(), dry);
+}
+
+/// Steers at full throttle through a place that only rain fills.
+fn fastest_slide(weather: Weather, wetness: f32) -> f32 {
+    let mut app = flat(weather, wetness);
+    put_bike_at(&mut app, 0.0, -155.0);
+    let mut fastest = 0.0f32;
+    for _ in 0..200 {
+        let (place, velocity) = bike(&mut app);
+        let steer = if place.translation.z < -173.0 { 1.0 } else { 0.0 };
+        fastest = fastest.max(velocity.dot(*place.right()).abs() * steer);
+        app.insert_resource(Controls { throttle: 1.0, steer });
+        app.update();
+    }
+    let reached = bike(&mut app).0.translation.z;
+    assert!(reached < -178.0, "the bike only reached {reached}");
+    fastest
+}
+
+#[test]
+fn the_bike_slides_where_rain_left_a_puddle_and_holds_there_on_a_dry_day() {
+    let (dry, wet) = (fastest_slide(Weather::Dry, 0.0), fastest_slide(Weather::Rain, 1.0));
+    assert!(dry < 0.5, "slid {dry} m/s on dry ground");
+    assert!(wet > 1.0, "slid only {wet} m/s in the rain");
+}
+
+fn mood_after_a_pothole(weather: Weather, throttle: f32) -> Option<Mood> {
+    let mut app = flat(weather, 0.0);
+    app.world_mut().spawn(pothole(0.0, -30.0));
+    app.insert_resource(Controls { throttle, steer: 0.0 });
+    while bike(&mut app).0.translation.z > -40.0 {
+        app.update();
+    }
+    mood(&mut app)
+}
+
+#[test]
+fn a_client_minds_a_pothole_more_in_the_sun_and_in_the_rain() {
+    let moods = EVERY_WEATHER.map(|weather| mood_after_a_pothole(weather, 0.9));
+    assert_eq!(moods, [Some(Mood::Calm), Some(Mood::Worried), Some(Mood::Worried)]);
+}
+
+/// Rides the whole uneven street slowly, swaying from side to side, on soaked ground.
+fn careful_ride_in(weather: Weather) -> (f32, Option<Mood>) {
+    let day = Day::under(Sky::always(weather));
+    let mut app = new_app(Some(day), Shape(street::relief()), 1.0);
+    for step in 0..5_000u16 {
+        let (place, _) = bike(&mut app);
+        if place.translation.z < -290.0 {
+            break;
+        }
+        let steer = 0.3 * (f32::from(step) / 60.0).cos();
+        app.insert_resource(Controls { throttle: 0.3, steer });
+        app.update();
+    }
+    (bike(&mut app).0.translation.z, mood(&mut app))
+}
+
+#[test]
+fn a_careful_driver_never_loses_a_client_because_of_the_rain() {
+    let (end, mood) = careful_ride_in(Weather::Rain);
+    assert!(end < -290.0, "the bike only reached {end}");
+    assert_eq!(mood, Some(Mood::Calm));
+}
+
+#[test]
+fn a_careful_driver_never_loses_a_client_because_of_the_sun() {
+    let (end, mood) = careful_ride_in(Weather::StrongSun);
+    assert!(end < -290.0, "the bike only reached {end}");
+    assert_eq!(mood, Some(Mood::Calm));
+}
+
+#[test]
+fn the_day_starts_dry_and_brings_every_weather() {
+    let mut app = new_app(None, Shape(Relief::flat()), 0.0);
+    let day = app.world().resource::<Day>().clone();
+    assert_eq!((day.weather(), day.coming()), (Weather::Dry, None));
+
+    let sky = Sky::of_day(SEED, 1_800);
+    let seen: Vec<_> = (0..1_800).map(|second| sky.at(second)).collect();
+    for weather in EVERY_WEATHER {
+        assert!(seen.contains(&weather), "{weather:?} never comes");
+    }
+
+    app.world_mut().resource_mut::<Day>().skip_to_the_next_warning();
+    let day = app.world().resource::<Day>();
+    assert_eq!((day.weather(), day.coming()), (Weather::Dry, Some(Weather::Rain)));
+}
+
+#[test]
+fn rain_starts_only_after_its_whole_warning() {
+    let mut app = new_app(None, Shape(Relief::flat()), 0.0);
+    app.world_mut().resource_mut::<Day>().skip_to_the_next_warning();
+    let mut warned = 0;
+    while app.world().resource::<Day>().weather() != Weather::Rain {
+        assert_eq!(app.world().resource::<Day>().coming(), Some(Weather::Rain));
+        app.update();
+        warned += 1;
+    }
+    assert!(warned > 44 * 64, "warned for only {} seconds", warned / 64);
+}

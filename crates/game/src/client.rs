@@ -21,6 +21,11 @@ impl Client {
     pub fn mood(&self) -> Mood {
         self.comfort.mood()
     }
+
+    /// Gives the client another share of the ordinary patience.
+    pub(crate) fn set_patience(&mut self, share: f32) {
+        self.comfort.set_patience(share);
+    }
 }
 
 /// A client asked to get off: this ride is lost.

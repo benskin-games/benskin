@@ -10,6 +10,7 @@ use bevy::{
     asset::RenderAssetUsages,
     camera::visibility::VisibilityRange,
     input::touch::Touches,
+    light::NotShadowCaster,
     mesh::{Indices, PrimitiveTopology},
     prelude::*,
     window::PrimaryWindow,
@@ -20,6 +21,7 @@ use crate::{
     client::{self, Client},
     ground::{COARSE, Detail, FINE, Grid, Ground, Shape},
     hazard::{self, Goat, Puddle},
+    sky::SkyPlugin,
     street::{self, Bump},
     touch,
 };
@@ -37,8 +39,8 @@ const CREAM: Color = Color::srgb_u8(0xea, 0xdf, 0xc8);
 const DRIVER_SIZE: Vec3 = Vec3::new(0.45, 1.15, 0.4);
 
 // Together, they show the ground and the bike in their approved colours, even in the shade.
-const SUNLIGHT: f32 = 4_000.0;
-const SKY_LIGHT: f32 = 400.0;
+pub(crate) const SUNLIGHT: f32 = 4_000.0;
+pub(crate) const SKY_LIGHT: f32 = 400.0;
 
 /// Up to this distance from the camera, in metres, a piece of ground shows all its detail.
 const FINE_UNTIL: f32 = 45.0;
@@ -48,22 +50,32 @@ const OUT_OF_SIGHT: f32 = 2_000.0;
 /// two pieces that show a different amount of detail.
 const SKIRT: f32 = 0.3;
 
+/// How rough dry ground is, from 0 for a mirror to 1.
+pub(crate) const DRY_ROUGHNESS: f32 = 1.0;
+
+/// What covers the ground: the weather makes it darker and shinier.
+#[derive(Resource)]
+pub(crate) struct Earth(pub(crate) Handle<StandardMaterial>);
+
 /// Camera, light, grey-box shapes and keyboard.
 pub struct ViewPlugin;
 
 impl Plugin for ViewPlugin {
     fn build(&self, app: &mut App) {
-        app.insert_resource(ClearColor(Color::srgb(0.62, 0.78, 0.88)))
+        let world = app.world_mut();
+        let earth = StandardMaterial { perceptual_roughness: DRY_ROUGHNESS, ..default() };
+        let earth = world.resource_mut::<Assets<StandardMaterial>>().add(earth);
+        app.insert_resource(Earth(earth))
             .insert_resource(GlobalAmbientLight { brightness: SKY_LIGHT, ..default() })
+            .add_plugins(SkyPlugin)
             .add_systems(Startup, spawn_camera)
             .add_systems(PreUpdate, read_input.after(bevy::input::InputSystems))
             .add_systems(Update, (dress_clients, dress_the_ground, follow));
 
-        let bump = Cylinder::new(street::BUMP_RADIUS, street::BUMP_LENGTH);
         let boxed = Cuboid::from_size;
         add_look::<Bike>(app, bike_mesh(), Color::WHITE);
-        add_look::<Bump>(app, bump.mesh().resolution(96), Color::srgb(0.95, 0.8, 0.2));
-        add_look::<Puddle>(app, flat(hazard::PUDDLE_SIZE), Color::srgb(0.25, 0.4, 0.55));
+        add_look::<Bump>(app, bump_mesh(), Color::srgb(0.95, 0.8, 0.2));
+        add_look::<Puddle>(app, pool(hazard::PUDDLE_SIZE), Color::srgb(0.25, 0.4, 0.55));
         add_look::<Goat>(app, boxed(hazard::GOAT_SIZE), Color::srgb(0.93, 0.9, 0.82));
     }
 }
@@ -208,19 +220,16 @@ fn dress_the_ground(
     mut commands: Commands,
     shape: Res<Shape>,
     mut meshes: ResMut<Assets<Mesh>>,
-    mut materials: ResMut<Assets<StandardMaterial>>,
+    earth: Res<Earth>,
     pieces: Query<(Entity, &Transform), Added<Ground>>,
 ) {
-    if pieces.is_empty() {
-        return;
-    }
-    let material = materials.add(StandardMaterial { perceptual_roughness: 1.0, ..default() });
     for (piece, transform) in &pieces {
         let mut look = |detail, from, until| {
             (
                 Mesh3d(meshes.add(ground_mesh(&shape.0, transform.translation.z, detail))),
-                MeshMaterial3d(material.clone()),
+                MeshMaterial3d(earth.0.clone()),
                 VisibilityRange::abrupt(from, until),
+                NotShadowCaster,
             )
         };
         let nearby = look(FINE, 0.0, FINE_UNTIL);
@@ -229,9 +238,30 @@ fn dress_the_ground(
     }
 }
 
-/// Something lying on the road: its top is 1 cm above the ground, so the two never flicker.
-fn flat(size: Vec3) -> Cuboid {
-    Cuboid::from_size(size.with_y(0.02))
+/// The top of the cylinder of a bump. The rest is under the ground, where nobody sees it.
+fn bump_mesh() -> Mesh {
+    // Reaches 10 cm below the ground, which is level around a bump.
+    const SHOWN_HEIGHT: f32 = 0.2;
+    let half_angle = (1.0 - SHOWN_HEIGHT / street::BUMP_RADIUS).acos();
+    let top = CircularSegment::new(street::BUMP_RADIUS, half_angle);
+    // The cylinder lies on its side, so its local x axis points up.
+    Extrusion::new(top, street::BUMP_LENGTH)
+        .mesh()
+        .with_inner(|segment| segment.resolution(12))
+        .build()
+        .rotated_by(Quat::from_mat3(&Mat3::from_cols(Vec3::Z, Vec3::X, Vec3::Y)))
+}
+
+/// Water lying on the road, with a round shore: it is 1 cm above its level, so the water and the
+/// ground never flicker.
+fn pool(size: Vec3) -> Mesh {
+    Circle::new(0.5)
+        .mesh()
+        .resolution(24)
+        .build()
+        .rotated_by(Quat::from_rotation_x(-FRAC_PI_2))
+        .scaled_by(size.with_y(1.0))
+        .translated_by(Vec3::Y * 0.01)
 }
 
 /// The mood a client's colour shows.
@@ -384,6 +414,29 @@ mod tests {
             }
         }
         assert!(compared > 10_000, "only {compared} triangles compared");
+    }
+
+    #[test]
+    fn the_player_sees_the_bump_that_the_bike_rides_on() {
+        let collider = Collider::cylinder(street::BUMP_RADIUS, street::BUMP_LENGTH);
+        let mesh = bump_mesh();
+        let up = Vec3::X;
+        let top = mesh.attribute(Mesh::ATTRIBUTE_POSITION).unwrap().as_float3().unwrap();
+        let edge = street::BUMP_RADIUS - 0.2 + 1e-3;
+        let top = top.iter().map(|&at| Vec3::from(at)).filter(|at| at.x > edge);
+        let mut seen = 0;
+        for at in top {
+            let hit =
+                collider.cast_ray(Vec3::ZERO, Quat::IDENTITY, at * 0.999 + up, -up, 2.0, true);
+            let height = (at.x * 0.999 + 1.0) - hit.unwrap().0;
+            assert!((height - at.x).abs() < 0.01, "{height} is not {} at {at}", at.x);
+            seen += 1;
+        }
+        assert!(seen > 10, "only {seen} corners");
+        let [low, high] = [f32::min, f32::max].map(|pick: fn(f32, f32) -> f32| {
+            triangles(&mesh).iter().flat_map(|it| it.vertices).map(|at| at.y).reduce(pick).unwrap()
+        });
+        assert_eq!((low, high), (-street::BUMP_LENGTH / 2.0, street::BUMP_LENGTH / 2.0));
     }
 
     #[test]

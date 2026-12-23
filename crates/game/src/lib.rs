@@ -7,9 +7,12 @@ pub mod bike;
 pub mod client;
 pub mod ground;
 pub mod hazard;
+pub mod showers;
+pub mod sky;
 pub mod street;
 pub mod touch;
 pub mod view;
+pub mod weather;
 
 /// Everything that moves, without anything that draws.
 pub struct SimulationPlugin;
@@ -23,6 +26,7 @@ impl Plugin for SimulationPlugin {
             ground::GroundPlugin,
             hazard::HazardPlugin,
             street::StreetPlugin,
+            weather::WeatherPlugin,
         ));
     }
 }
