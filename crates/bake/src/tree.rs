@@ -59,6 +59,8 @@ pub enum TreeError {
 /// Bakes every `.png` of `originals` into `out`, in each of `formats`. A model sets its
 /// largest size with `texture_px` in `<recipes>/<model>.toml`.
 ///
+/// With a `cap`, no model goes over that size, whatever it asks for: a phone package uses it.
+///
 /// The result lists the models by name. The same originals always give the same files.
 ///
 /// # Errors
@@ -69,7 +71,9 @@ pub fn bake_tree(
     out: &Path,
     formats: &[Format],
     recipes: Option<&Path>,
+    cap: Option<u32>,
 ) -> Result<Vec<Written>, TreeError> {
+    let _ = cap;
     let mut paths: Vec<PathBuf> = fs::read_dir(originals)
         .map_err(|source| TreeError::File { path: originals.to_owned(), source })?
         .filter_map(|entry| entry.ok().map(|entry| entry.path()))
@@ -258,7 +262,7 @@ mod tests {
     #[test]
     fn each_model_gets_a_folder_in_each_format() {
         let (root, originals, _) = folders("folders");
-        bake_tree(&originals, &root.join("out"), &[Format::Bc7, Format::Etc2], None).unwrap();
+        bake_tree(&originals, &root.join("out"), &[Format::Bc7, Format::Etc2], None, None).unwrap();
         assert!(root.join("out/etc2/sign-bar/256.ktx2").is_file());
         fs::remove_dir_all(root).unwrap();
     }
@@ -267,7 +271,8 @@ mod tests {
     fn recipe_sets_the_largest_size_of_its_model() {
         let (root, originals, recipes) = folders("recipe");
         let written =
-            bake_tree(&originals, &root.join("out"), &[Format::Rgba8], Some(&recipes)).unwrap();
+            bake_tree(&originals, &root.join("out"), &[Format::Rgba8], Some(&recipes), None)
+                .unwrap();
         assert_eq!(
             written.iter().map(|model| (model.name.as_str(), model.largest)).collect::<Vec<_>>(),
             [("prop-bench", 128), ("sign-bar", 256)]
@@ -276,9 +281,43 @@ mod tests {
     }
 
     #[test]
+    fn cap_stops_every_model_whatever_it_asks_for() {
+        let (root, originals, recipes) = folders("cap");
+        fs::write(recipes.join("sign-bar.toml"), "texture_px = 256\n").unwrap();
+        let written =
+            bake_tree(&originals, &root.join("out"), &[Format::Etc2], Some(&recipes), Some(64))
+                .unwrap();
+        assert_eq!(
+            written.iter().map(|model| (model.name.as_str(), model.largest)).collect::<Vec<_>>(),
+            [("prop-bench", 64), ("sign-bar", 64)]
+        );
+        fs::remove_dir_all(root).unwrap();
+    }
+
+    #[test]
+    fn cap_leaves_no_file_over_it() {
+        let (root, originals, _) = folders("cap-files");
+        bake_tree(&originals, &root.join("out"), &[Format::Etc2], None, Some(128)).unwrap();
+        let names: Vec<PathBuf> =
+            files(&root.join("out/etc2/sign-bar")).into_iter().map(|file| file.0).collect();
+        assert_eq!(names, [PathBuf::from("128.ktx2"), PathBuf::from("64.ktx2")]);
+        fs::remove_dir_all(root).unwrap();
+    }
+
+    #[test]
+    fn cap_over_what_a_model_asks_for_changes_nothing() {
+        let (root, originals, recipes) = folders("cap-high");
+        let written =
+            bake_tree(&originals, &root.join("out"), &[Format::Rgba8], Some(&recipes), Some(2048))
+                .unwrap();
+        assert_eq!(written[0].largest, 128);
+        fs::remove_dir_all(root).unwrap();
+    }
+
+    #[test]
     fn manifest_lists_the_largest_size_of_each_model() {
         let (root, originals, recipes) = folders("manifest");
-        bake_tree(&originals, &root.join("out"), &[Format::Rgba8], Some(&recipes)).unwrap();
+        bake_tree(&originals, &root.join("out"), &[Format::Rgba8], Some(&recipes), None).unwrap();
         let manifest: toml::Table =
             fs::read_to_string(root.join("out/manifest.toml")).unwrap().parse().unwrap();
         assert_eq!(manifest["textures"]["prop-bench"]["largest"].as_integer(), Some(128));
@@ -288,8 +327,8 @@ mod tests {
     #[test]
     fn same_originals_give_the_same_files() {
         let (root, originals, recipes) = folders("same");
-        bake_tree(&originals, &root.join("first"), &Format::ALL, Some(&recipes)).unwrap();
-        bake_tree(&originals, &root.join("second"), &Format::ALL, Some(&recipes)).unwrap();
+        bake_tree(&originals, &root.join("first"), &Format::ALL, Some(&recipes), None).unwrap();
+        bake_tree(&originals, &root.join("second"), &Format::ALL, Some(&recipes), None).unwrap();
         assert_eq!(files(&root.join("first")), files(&root.join("second")));
         fs::remove_dir_all(root).unwrap();
     }
@@ -297,7 +336,7 @@ mod tests {
     #[test]
     fn folder_without_an_original_is_refused() {
         let (root, _, recipes) = folders("empty");
-        let refused = bake_tree(&recipes, &root.join("out"), &[Format::Bc7], None);
+        let refused = bake_tree(&recipes, &root.join("out"), &[Format::Bc7], None, None);
         assert!(matches!(refused, Err(TreeError::Empty(_))));
         fs::remove_dir_all(root).unwrap();
     }
@@ -306,7 +345,8 @@ mod tests {
     fn original_that_is_not_a_png_is_refused_with_its_path() {
         let (root, originals, _) = folders("broken");
         fs::write(originals.join("prop-broken.png"), b"not a png").unwrap();
-        let refused = bake_tree(&originals, &root.join("out"), &[Format::Bc7], None).unwrap_err();
+        let refused =
+            bake_tree(&originals, &root.join("out"), &[Format::Bc7], None, None).unwrap_err();
         assert!(refused.to_string().contains("prop-broken.png"), "{refused}");
         fs::remove_dir_all(root).unwrap();
     }

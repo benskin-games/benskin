@@ -31,7 +31,7 @@ fn run(arguments: &[String]) -> Result<(), String> {
         ["bake", originals, out] => {
             let formats = formats(flag(&flags, "--formats").unwrap_or("bc7,etc2"))?;
             let recipes = flag(&flags, "--recipes").map(Path::new);
-            let written = bake_tree(Path::new(originals), Path::new(out), &formats, recipes)
+            let written = bake_tree(Path::new(originals), Path::new(out), &formats, recipes, None)
                 .map_err(|error| error.to_string())?;
             print!("{}", report(&written, &formats));
             Ok(())
