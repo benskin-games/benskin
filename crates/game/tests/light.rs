@@ -26,6 +26,9 @@ const FRAME: Duration = Duration::from_millis(200);
 /// The rider must tell the two sides of a bump apart at least this well.
 const READABLE: f32 = 1.3;
 
+/// `sky_day` of the approved palette.
+const SKY_DAY: Color = Color::srgb_u8(0x9e, 0xc7, 0xe0);
+
 /// Every quarter of an hour of daylight.
 fn quarters() -> impl Iterator<Item = TimeOfDay> {
     (28..=68u8).map(|quarter| TimeOfDay::new(f32::from(quarter) / 4.0))
@@ -109,8 +112,24 @@ fn the_day_passes_without_a_jump() {
         assert!(before.to_sun.distance(after.to_sun) < 0.01);
         assert!((after.illuminance / before.illuminance - 1.0).abs() < 0.02);
         assert!((after.sky_brightness - before.sky_brightness).abs() < 5.0);
-        let sky = [before, after].map(|light| light.sky_color.to_linear().to_vec3());
-        assert!(sky[0].distance(sky[1]) < 0.01);
+        for colour in [
+            |light: Light| light.sky_color,
+            |light: Light| light.sun_color,
+            |light: Light| light.background,
+        ] {
+            let [before, after] = [before, after].map(|light| colour(light).to_linear().to_vec3());
+            assert!(before.distance(after) < 0.01, "{before} then {after}");
+        }
+    }
+}
+
+#[test]
+fn the_day_has_the_approved_sky_behind_and_a_neutral_sun() {
+    for time in quarters() {
+        let light = light_at(time);
+        assert_eq!(light.background, SKY_DAY, "at {} h", time.hours());
+        let sun = light.sun_color.to_linear();
+        assert!(sun.red > 0.0 && sun.red == sun.green && sun.green == sun.blue, "{sun:?}");
     }
 }
 
@@ -262,6 +281,19 @@ fn the_clock_moves_at_the_speed_of_the_working_day() {
 }
 
 #[test]
+fn the_light_moves_with_the_clock() {
+    let mut app = light_app(TimeOfDay::new(8.0));
+    // Two minutes of play: an hour on the street.
+    run(&mut app, 600);
+    let now = *app.world().resource::<TimeOfDay>();
+    assert!(now.hours() > 8.9, "the clock is at {} h", now.hours());
+    let wanted = light_at(now);
+    let (light, transform, _) = sun(&mut app);
+    assert!(transform.forward().distance(-wanted.to_sun) < 1e-4, "{:?}", transform.forward());
+    assert_eq!(light.illuminance, wanted.illuminance);
+}
+
+#[test]
 fn the_clock_stops_while_the_game_is_paused() {
     let mut app = light_app(TimeOfDay::new(8.0));
     run(&mut app, 10);
@@ -312,11 +344,10 @@ fn shadows_start_at_their_default_quality() {
 #[test]
 fn a_change_of_the_settings_reaches_the_light() {
     let mut app = light_app(TimeOfDay::new(8.0));
-    app.insert_resource(LightSettings {
-        shadows: false,
-        shadow_map_size: 1024,
-        shadow_distance: 25.0,
-    });
+    let mut settings = app.world_mut().resource_mut::<LightSettings>();
+    settings.shadows = false;
+    settings.shadow_map_size = 1024;
+    settings.shadow_distance = 25.0;
     app.update();
     let (light, _, cascades) = sun(&mut app);
     assert!(!light.shadow_maps_enabled);
