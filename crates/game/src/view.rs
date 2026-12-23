@@ -28,6 +28,7 @@ const CAMERA_OFFSET: Vec3 = Vec3::new(0.0, 4.0, 8.0);
 const CAMERA_STIFFNESS: f32 = 5.0;
 
 // The approved colours, from `style/palette.toml` in the `benskin-assets` repository.
+const RIPE_PLANTAIN: Color = Color::srgb_u8(0xe8, 0xb6, 0x2c);
 const BIKE_RED: Color = Color::srgb_u8(0xc8, 0x36, 0x2b);
 const CHARCOAL: Color = Color::srgb_u8(0x1e, 0x1b, 0x1a);
 const CREAM: Color = Color::srgb_u8(0xea, 0xdf, 0xc8);
@@ -35,7 +36,7 @@ const CREAM: Color = Color::srgb_u8(0xea, 0xdf, 0xc8);
 /// Taller than the client behind, so the camera sees both.
 const DRIVER_SIZE: Vec3 = Vec3::new(0.45, 1.15, 0.4);
 
-// Together, they show the ground in its approved colours, and the red bike stays red in the shade.
+// Together, they show the ground and the bike in their approved colours, even in the shade.
 const SUNLIGHT: f32 = 4_000.0;
 const SKY_LIGHT: f32 = 400.0;
 
@@ -128,13 +129,14 @@ fn dress<Body: Component>(
     }
 }
 
-/// A red box on two dark wheels, with its driver. Red earth is as bright as the approved red, so
-/// the light driver and the dark wheels are what keeps the bike easy to see there.
+/// A yellow box with red side covers on two dark wheels, with its driver.
 fn bike_mesh() -> Mesh {
     let radius = bike::SIZE.x / 2.0;
     let body = Vec3::new(bike::SIZE.x, bike::SIZE.y - radius, bike::SIZE.z);
-    let mut mesh =
-        painted(Cuboid::from_size(body).into(), BIKE_RED).translated_by(Vec3::Y * (radius / 2.0));
+    let mut mesh = painted(Cuboid::from_size(body).into(), RIPE_PLANTAIN)
+        .translated_by(Vec3::Y * (radius / 2.0));
+    let covers = Vec3::new(bike::SIZE.x + 0.04, body.y * 0.5, body.z * 0.3);
+    let covers = painted(Cuboid::from_size(covers).into(), BIKE_RED);
     let seat = Vec3::Y * ((bike::SIZE.y + DRIVER_SIZE.y) / 2.0);
     let driver = painted(Cuboid::from_size(DRIVER_SIZE).into(), CREAM).translated_by(seat);
     let wheels = [-0.5, 0.5].map(|side| {
@@ -143,7 +145,7 @@ fn bike_mesh() -> Mesh {
             .rotated_by(Quat::from_rotation_z(FRAC_PI_2))
             .translated_by(axle)
     });
-    for part in [driver].iter().chain(&wheels) {
+    for part in [covers, driver].iter().chain(&wheels) {
         // All parts have the same attributes, so merging them cannot fail.
         let _ = mesh.merge(part);
     }
@@ -382,6 +384,27 @@ mod tests {
             }
         }
         assert!(compared > 10_000, "only {compared} triangles compared");
+    }
+
+    #[test]
+    fn the_bike_is_yellow_with_red_covers_and_dark_wheels() {
+        let mesh = bike_mesh();
+        let Some(VertexAttributeValues::Float32x4(colors)) = mesh.attribute(Mesh::ATTRIBUTE_COLOR)
+        else {
+            unreachable!()
+        };
+        for part in [RIPE_PLANTAIN, BIKE_RED, CREAM, CHARCOAL] {
+            assert!(colors.contains(&part.to_linear().to_f32_array()), "no {part:?} on the bike");
+        }
+        // The camera follows the bike, so it sees the back most of the time.
+        let yellow = RIPE_PLANTAIN.to_linear().to_f32_array();
+        let positions = mesh.attribute(Mesh::ATTRIBUTE_POSITION).unwrap().as_float3().unwrap();
+        let back = positions.iter().zip(colors).filter(|(at, _)| {
+            let above_the_wheels = at[1] > 0.0;
+            above_the_wheels && (at[2] - bike::SIZE.z / 2.0).abs() < 1e-3
+        });
+        assert!(back.clone().count() > 0);
+        assert!(back.map(|(_, color)| color).all(|color| *color == yellow));
     }
 
     #[test]
