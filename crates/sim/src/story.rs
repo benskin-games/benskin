@@ -2,6 +2,7 @@
 //!
 //! Each joke comes in three versions: the team keeps one or none. French comes
 //! first; the English line is written as its own joke, not as a translation.
+//! A line with a word that waits for a local confirmation sets `unsure`.
 
 /// A language the game speaks.
 #[derive(Debug, Clone, Copy, PartialEq, Eq)]
@@ -41,6 +42,8 @@ pub struct Line {
     pub fr: &'static str,
     /// English line, written as its own joke.
     pub en: &'static str,
+    /// Whether a word of the line waits for a local confirmation.
+    pub unsure: bool,
 }
 
 impl Line {
@@ -93,14 +96,17 @@ pub const PASSENGERS: [Passenger; 6] = [
                     Line {
                         fr: "Ah, c'est toi ! Ton père vendait du poisson ici.",
                         en: "Ah, it's you! Your father sold fish right here.",
+                        unsure: false,
                     },
                     Line {
-                        fr: "Monte, mon fils, on est presque de la famille.",
-                        en: "Hop on, boy, we're practically family.",
+                        fr: "Aide-moi à monter, mon fils, on est de la famille noor.",
+                        en: "Help me up, my son — we're family, you know!",
+                        unsure: false,
                     },
                     Line {
-                        fr: "Je te connais depuis ta naissance, moi.",
-                        en: "I've known you since the day you were born.",
+                        fr: "Tu ne sais pas mais je t'ai vu naître hein !",
+                        en: "You don't know it, but I saw you born, hey!",
+                        unsure: false,
                     },
                 ],
             },
@@ -108,16 +114,19 @@ pub const PASSENGERS: [Passenger; 6] = [
                 moment: Moment::Traffic,
                 versions: [
                     Line {
-                        fr: "Regarde, c'est la sœur de ta voisine !",
-                        en: "Look, that's your neighbor's sister!",
+                        fr: "Look, c'est la sœur de ta voisine, non ?",
+                        en: "Look, that's your neighbor's sister, no?",
+                        unsure: false,
                     },
                     Line {
                         fr: "Bonjour madame ! ... Tu ne la connais pas ?",
                         en: "Hello madam! ... You don't know her?",
+                        unsure: false,
                     },
                     Line {
                         fr: "Tout Douala me doit un bonjour.",
                         en: "All of Douala owes me a hello.",
+                        unsure: false,
                     },
                 ],
             },
@@ -127,14 +136,17 @@ pub const PASSENGERS: [Passenger; 6] = [
                     Line {
                         fr: "Doucement ! J'ai connu ton père avant ta moto.",
                         en: "Easy! I knew your father before this bike.",
+                        unsure: false,
                     },
                     Line {
-                        fr: "Ce trou, je le connais depuis longtemps.",
-                        en: "That pothole and I go way back.",
+                        fr: "Ce trou-là, je le connais depuis longtemps.",
+                        en: "That hole there and I go way back, I tell you.",
+                        unsure: false,
                     },
                     Line {
                         fr: "Ma fille habite juste après ce trou.",
                         en: "My daughter lives just past that hole.",
+                        unsure: false,
                     },
                 ],
             },
@@ -144,14 +156,17 @@ pub const PASSENGERS: [Passenger; 6] = [
                     Line {
                         fr: "L'argent, c'est pour ta maman, pas pour toi.",
                         en: "This money is for your mother, not you.",
+                        unsure: false,
                     },
                     Line {
                         fr: "Prends, et salue ta femme de ma part.",
                         en: "Take it, and greet your wife for me.",
+                        unsure: false,
                     },
                     Line {
-                        fr: "Je paie en nouvelles de ta famille.",
-                        en: "I'll pay you in news about your family.",
+                        fr: "Je paie avec les nouvelles de la maison.",
+                        en: "I pay you with news from home.",
+                        unsure: false,
                     },
                 ],
             },
@@ -167,14 +182,17 @@ pub const PASSENGERS: [Passenger; 6] = [
                     Line {
                         fr: "Le prix, c'est négociable ou c'est une loi ?",
                         en: "Is the price negotiable or is it a law?",
+                        unsure: false,
                     },
                     Line {
                         fr: "Avant de monter, définissons le contrat.",
                         en: "Before I board, let's define the contract.",
+                        unsure: false,
                     },
                     Line {
                         fr: "J'accepte, mais sous réserve de débat.",
                         en: "I accept, subject to further debate.",
+                        unsure: false,
                     },
                 ],
             },
@@ -184,14 +202,17 @@ pub const PASSENGERS: [Passenger; 6] = [
                     Line {
                         fr: "Le bouchon est une construction sociale.",
                         en: "The traffic jam is a social construct.",
+                        unsure: false,
                     },
                     Line {
-                        fr: "On avance moins vite que ma pensée.",
-                        en: "We move slower than my thoughts.",
+                        fr: "On avance moins vite que ma pensée, quoi !",
+                        en: "We move slower than my thoughts, honestly!",
+                        unsure: false,
                     },
                     Line {
                         fr: "La philosophie explique les klaxons.",
                         en: "Philosophy explains the honking.",
+                        unsure: false,
                     },
                 ],
             },
@@ -201,14 +222,17 @@ pub const PASSENGERS: [Passenger; 6] = [
                     Line {
                         fr: "La pluie ne tombe pas, elle négocie.",
                         en: "Rain doesn't fall, it negotiates.",
+                        unsure: false,
                     },
                     Line {
                         fr: "Socrate n'aurait jamais conduit ici.",
                         en: "Socrates would never drive here.",
+                        unsure: false,
                     },
                     Line {
                         fr: "Chaque flaque est un miroir de la société.",
                         en: "Every puddle mirrors society.",
+                        unsure: false,
                     },
                 ],
             },
@@ -218,14 +242,17 @@ pub const PASSENGERS: [Passenger; 6] = [
                     Line {
                         fr: "Je paie en monnaie, pas en idées.",
                         en: "I pay in coins, not in ideas.",
+                        unsure: false,
                     },
                     Line {
                         fr: "Garde la monnaie pour la recherche.",
                         en: "Keep the change for research.",
+                        unsure: false,
                     },
                     Line {
-                        fr: "Reçu ou pas, le débat reste ouvert.",
-                        en: "Receipt or not, the debate stays open.",
+                        fr: "Reçu ou pas, le débat reste ouvert, hein !",
+                        en: "Receipt or not, the debate stays open, I say!",
+                        unsure: false,
                     },
                 ],
             },
@@ -241,14 +268,17 @@ pub const PASSENGERS: [Passenger; 6] = [
                     Line {
                         fr: "Tu as de la place pour mon panier ?",
                         en: "Do you have room for my basket?",
+                        unsure: false,
                     },
                     Line {
-                        fr: "Monte, mon fils, le marché m'attend.",
-                        en: "Let's go, boy, the market waits for me.",
+                        fr: "Aide-moi à monter, mon fils, le marché m'attend.",
+                        en: "Help me up, my son, the market waits for me.",
+                        unsure: false,
                     },
                     Line {
                         fr: "Je porte trois paniers et une opinion.",
                         en: "I carry three baskets and one opinion.",
+                        unsure: false,
                     },
                 ],
             },
@@ -256,16 +286,19 @@ pub const PASSENGERS: [Passenger; 6] = [
                 moment: Moment::Street,
                 versions: [
                     Line {
-                        fr: "Tomates fraîches ! Même en moto, je vends.",
+                        fr: "Tomates fraîches ! Même en kéké, je vends.",
                         en: "Fresh tomatoes! I sell even on a bike.",
+                        unsure: true,
                     },
                     Line {
                         fr: "Le prix du piment a grimpé encore.",
                         en: "The price of pepper climbed again.",
+                        unsure: false,
                     },
                     Line {
                         fr: "Regarde ces poissons, ils sont du matin.",
                         en: "Look at those fish, they're from this morning.",
+                        unsure: false,
                     },
                 ],
             },
@@ -273,16 +306,19 @@ pub const PASSENGERS: [Passenger; 6] = [
                 moment: Moment::Bump,
                 versions: [
                     Line {
-                        fr: "Doucement, les œufs voyagent avec nous !",
-                        en: "Careful, the eggs are riding with us!",
+                        fr: "Doucement hein, les œufs voyagent avec nous !",
+                        en: "Easy now, the eggs are riding with us!",
+                        unsure: false,
                     },
                     Line {
                         fr: "Un caillou de plus, un œuf de moins.",
                         en: "One more stone, one less egg.",
+                        unsure: false,
                     },
                     Line {
                         fr: "Si ça casse, c'est toi qui achètes.",
                         en: "If it breaks, you're buying it.",
+                        unsure: false,
                     },
                 ],
             },
@@ -296,16 +332,19 @@ pub const PASSENGERS: [Passenger; 6] = [
                 moment: Moment::Boarding,
                 versions: [
                     Line {
-                        fr: "Monte, mais doucement, mon fils.",
-                        en: "I'll climb on, but gently, my boy.",
+                        fr: "Je monte, mais doucement, mon fils.",
+                        en: "I'm climbing on, but gently, my son.",
+                        unsure: false,
                     },
                     Line {
                         fr: "De mon temps, les motos avaient des freins.",
                         en: "In my day, bikes had brakes.",
+                        unsure: false,
                     },
                     Line {
                         fr: "Je m'assois, tu roules doucement, d'accord ?",
                         en: "I sit, you ride gently, agreed?",
+                        unsure: false,
                     },
                 ],
             },
@@ -315,14 +354,17 @@ pub const PASSENGERS: [Passenger; 6] = [
                     Line {
                         fr: "À mon époque, le bouchon était une ligne.",
                         en: "In my time, a jam was just a line.",
+                        unsure: false,
                     },
                     Line {
                         fr: "Douala était plus petite, et plus lente.",
                         en: "Douala was smaller, and slower.",
+                        unsure: false,
                     },
                     Line {
-                        fr: "On arrivait calme, même en retard.",
-                        en: "We arrived calm, even when late.",
+                        fr: "On arrivait tranquille, même en retard.",
+                        en: "We got there easy, even when late.",
+                        unsure: false,
                     },
                 ],
             },
@@ -332,14 +374,17 @@ pub const PASSENGERS: [Passenger; 6] = [
                     Line {
                         fr: "Doucement ! J'ai des souvenirs fragiles.",
                         en: "Easy! My memories are fragile.",
+                        unsure: false,
                     },
                     Line {
                         fr: "Ce trou m'a rappelé ma jeunesse.",
                         en: "That hole reminded me of my youth.",
+                        unsure: false,
                     },
                     Line {
                         fr: "Ma colonne a déjà payé sa route.",
                         en: "My spine has already paid its fare.",
+                        unsure: false,
                     },
                 ],
             },
@@ -353,16 +398,19 @@ pub const PASSENGERS: [Passenger; 6] = [
                 moment: Moment::Boarding,
                 versions: [
                     Line {
-                        fr: "Dépêche, le match commence à 15h !",
-                        en: "Hurry, the match starts at 3!",
+                        fr: "Dépêche-toi, le match commence à 15h !",
+                        en: "Hurry up, the match starts at 3!",
+                        unsure: false,
                     },
                     Line {
-                        fr: "Monte, on va gagner aujourd'hui.",
-                        en: "Get on, we're winning today.",
+                        fr: "Vas-y, ce match-là on va gagner !",
+                        en: "Come on, this match is ours!",
+                        unsure: false,
                     },
                     Line {
                         fr: "Je monte, mais l'arbitre est déjà fautif.",
                         en: "I'm boarding, but the referee is already at fault.",
+                        unsure: false,
                     },
                 ],
             },
@@ -370,16 +418,19 @@ pub const PASSENGERS: [Passenger; 6] = [
                 moment: Moment::Traffic,
                 versions: [
                     Line {
-                        fr: "Ce bouchon, c'est un carton rouge.",
-                        en: "This jam deserves a red card.",
+                        fr: "Ce bouchon-là, c'est un carton rouge !",
+                        en: "That jam there? Straight red card!",
+                        unsure: false,
                     },
                     Line {
                         fr: "L'arbitre a sifflé l'heure de pointe.",
                         en: "The referee whistled rush hour.",
+                        unsure: false,
                     },
                     Line {
-                        fr: "On avance comme notre équipe : par chance.",
-                        en: "We move like our team: by luck.",
+                        fr: "On waka comme notre équipe : par chance, quoi !",
+                        en: "We move like our team: by luck, what else!",
+                        unsure: true,
                     },
                 ],
             },
@@ -387,13 +438,19 @@ pub const PASSENGERS: [Passenger; 6] = [
                 moment: Moment::Bump,
                 versions: [
                     Line {
-                        fr: "Faute ! Ce trou a fait faute !",
-                        en: "Foul! That pothole fouled us!",
+                        fr: "Faute ! Ce trou-là a fait faute !",
+                        en: "Foul! That hole there fouled us!",
+                        unsure: false,
                     },
-                    Line { fr: "VAR ! Regardez ce caillou !", en: "VAR! Check that stone!" },
                     Line {
-                        fr: "Même la route a un maillot contre nous.",
-                        en: "Even the road wears a jersey against us.",
+                        fr: "VAR ! Look ce caillou-là, non ?",
+                        en: "VAR! Look at that stone, ref!",
+                        unsure: false,
+                    },
+                    Line {
+                        fr: "Même la route joue contre nous, hein !",
+                        en: "Even the road plays against us, I swear!",
+                        unsure: false,
                     },
                 ],
             },
@@ -406,42 +463,60 @@ pub const PASSENGERS: [Passenger; 6] = [
             Joke {
                 moment: Moment::Boarding,
                 versions: [
-                    Line { fr: "Vite, je suis en retard !", en: "Quick, I'm late!" },
                     Line {
-                        fr: "Monte, monte, je te raconte après.",
-                        en: "Go, go, I'll tell you later.",
+                        fr: "Vite, je suis déjà en retard !",
+                        en: "Quick, I'm late already!",
+                        unsure: false,
                     },
-                    Line { fr: "L'heure, c'est une opinion.", en: "Time is just an opinion." },
+                    Line {
+                        fr: "Vas-y, vas-y, je te raconte après !",
+                        en: "Go, go, I'll tell you after!",
+                        unsure: false,
+                    },
+                    Line {
+                        fr: "L'heure, c'est une opinion.",
+                        en: "Time is just an opinion.",
+                        unsure: false,
+                    },
                 ],
             },
             Joke {
                 moment: Moment::Traffic,
                 versions: [
                     Line {
-                        fr: "Je suis en retard même à l'arrêt.",
-                        en: "I'm late even when stopped.",
+                        fr: "Même à l'arrêt, je suis déjà en retard !",
+                        en: "Even stopped, I'm late already!",
+                        unsure: false,
                     },
                     Line {
-                        fr: "Mon patron m'attend depuis hier.",
-                        en: "My boss has waited since yesterday.",
+                        fr: "Mon boss m'attend depuis hier, hein !",
+                        en: "My boss has waited since yesterday, hey!",
+                        unsure: false,
                     },
-                    Line { fr: "Klaxonne, ça gagne des minutes.", en: "Honk, it gains minutes." },
+                    Line {
+                        fr: "Klaxonne, ça fait gagner du temps !",
+                        en: "Honk, it saves time!",
+                        unsure: false,
+                    },
                 ],
             },
             Joke {
                 moment: Moment::Bump,
                 versions: [
                     Line {
-                        fr: "Ce trou m'a fait perdre un message.",
-                        en: "That hole lost me a message.",
+                        fr: "Ce trou-là m'a fait perdre un message !",
+                        en: "That hole made me miss a message!",
+                        unsure: false,
                     },
                     Line {
                         fr: "Mon téléphone a sauté plus haut que moi.",
                         en: "My phone jumped higher than me.",
+                        unsure: false,
                     },
                     Line {
                         fr: "Doucement, j'ai une réunion en ligne !",
                         en: "Careful, I have a meeting online!",
+                        unsure: false,
                     },
                 ],
             },
@@ -559,6 +634,108 @@ mod tests {
     fn passenger_names_are_unique() {
         let names: HashSet<_> = PASSENGERS.iter().map(|passenger| passenger.name).collect();
         assert_eq!(names.len(), PASSENGERS.len(), "two passengers share a name");
+    }
+
+    /// The 60 French lines of version 3 of the revision proposal on pull
+    /// request #66, in riding order: passenger, version, moment, French.
+    const VERSION_3: [(&str, &str, Moment, &str); 60] = [
+        ("Mami Ngo", "1a", Moment::Boarding, "Ah, c'est toi ! Ton père vendait du poisson ici."),
+        (
+            "Mami Ngo",
+            "1b",
+            Moment::Boarding,
+            "Aide-moi à monter, mon fils, on est de la famille noor.",
+        ),
+        ("Mami Ngo", "1c", Moment::Boarding, "Tu ne sais pas mais je t'ai vu naître hein !"),
+        ("Mami Ngo", "2a", Moment::Traffic, "Look, c'est la sœur de ta voisine, non ?"),
+        ("Mami Ngo", "2b", Moment::Traffic, "Bonjour madame ! ... Tu ne la connais pas ?"),
+        ("Mami Ngo", "2c", Moment::Traffic, "Tout Douala me doit un bonjour."),
+        ("Mami Ngo", "3a", Moment::Bump, "Doucement ! J'ai connu ton père avant ta moto."),
+        ("Mami Ngo", "3b", Moment::Bump, "Ce trou-là, je le connais depuis longtemps."),
+        ("Mami Ngo", "3c", Moment::Bump, "Ma fille habite juste après ce trou."),
+        ("Mami Ngo", "4a", Moment::Paying, "L'argent, c'est pour ta maman, pas pour toi."),
+        ("Mami Ngo", "4b", Moment::Paying, "Prends, et salue ta femme de ma part."),
+        ("Mami Ngo", "4c", Moment::Paying, "Je paie avec les nouvelles de la maison."),
+        ("Didier", "1a", Moment::Boarding, "Le prix, c'est négociable ou c'est une loi ?"),
+        ("Didier", "1b", Moment::Boarding, "Avant de monter, définissons le contrat."),
+        ("Didier", "1c", Moment::Boarding, "J'accepte, mais sous réserve de débat."),
+        ("Didier", "2a", Moment::Traffic, "Le bouchon est une construction sociale."),
+        ("Didier", "2b", Moment::Traffic, "On avance moins vite que ma pensée, quoi !"),
+        ("Didier", "2c", Moment::Traffic, "La philosophie explique les klaxons."),
+        ("Didier", "3a", Moment::Rain, "La pluie ne tombe pas, elle négocie."),
+        ("Didier", "3b", Moment::Rain, "Socrate n'aurait jamais conduit ici."),
+        ("Didier", "3c", Moment::Rain, "Chaque flaque est un miroir de la société."),
+        ("Didier", "4a", Moment::Paying, "Je paie en monnaie, pas en idées."),
+        ("Didier", "4b", Moment::Paying, "Garde la monnaie pour la recherche."),
+        ("Didier", "4c", Moment::Paying, "Reçu ou pas, le débat reste ouvert, hein !"),
+        ("Mme Eboa", "1a", Moment::Boarding, "Tu as de la place pour mon panier ?"),
+        ("Mme Eboa", "1b", Moment::Boarding, "Aide-moi à monter, mon fils, le marché m'attend."),
+        ("Mme Eboa", "1c", Moment::Boarding, "Je porte trois paniers et une opinion."),
+        ("Mme Eboa", "2a", Moment::Street, "Tomates fraîches ! Même en kéké, je vends."),
+        ("Mme Eboa", "2b", Moment::Street, "Le prix du piment a grimpé encore."),
+        ("Mme Eboa", "2c", Moment::Street, "Regarde ces poissons, ils sont du matin."),
+        ("Mme Eboa", "3a", Moment::Bump, "Doucement hein, les œufs voyagent avec nous !"),
+        ("Mme Eboa", "3b", Moment::Bump, "Un caillou de plus, un œuf de moins."),
+        ("Mme Eboa", "3c", Moment::Bump, "Si ça casse, c'est toi qui achètes."),
+        ("Papa Émile", "1a", Moment::Boarding, "Je monte, mais doucement, mon fils."),
+        ("Papa Émile", "1b", Moment::Boarding, "De mon temps, les motos avaient des freins."),
+        ("Papa Émile", "1c", Moment::Boarding, "Je m'assois, tu roules doucement, d'accord ?"),
+        ("Papa Émile", "2a", Moment::Traffic, "À mon époque, le bouchon était une ligne."),
+        ("Papa Émile", "2b", Moment::Traffic, "Douala était plus petite, et plus lente."),
+        ("Papa Émile", "2c", Moment::Traffic, "On arrivait tranquille, même en retard."),
+        ("Papa Émile", "3a", Moment::Bump, "Doucement ! J'ai des souvenirs fragiles."),
+        ("Papa Émile", "3b", Moment::Bump, "Ce trou m'a rappelé ma jeunesse."),
+        ("Papa Émile", "3c", Moment::Bump, "Ma colonne a déjà payé sa route."),
+        ("Jojo", "1a", Moment::Boarding, "Dépêche-toi, le match commence à 15h !"),
+        ("Jojo", "1b", Moment::Boarding, "Vas-y, ce match-là on va gagner !"),
+        ("Jojo", "1c", Moment::Boarding, "Je monte, mais l'arbitre est déjà fautif."),
+        ("Jojo", "2a", Moment::Traffic, "Ce bouchon-là, c'est un carton rouge !"),
+        ("Jojo", "2b", Moment::Traffic, "L'arbitre a sifflé l'heure de pointe."),
+        ("Jojo", "2c", Moment::Traffic, "On waka comme notre équipe : par chance, quoi !"),
+        ("Jojo", "3a", Moment::Bump, "Faute ! Ce trou-là a fait faute !"),
+        ("Jojo", "3b", Moment::Bump, "VAR ! Look ce caillou-là, non ?"),
+        ("Jojo", "3c", Moment::Bump, "Même la route joue contre nous, hein !"),
+        ("Sandra", "1a", Moment::Boarding, "Vite, je suis déjà en retard !"),
+        ("Sandra", "1b", Moment::Boarding, "Vas-y, vas-y, je te raconte après !"),
+        ("Sandra", "1c", Moment::Boarding, "L'heure, c'est une opinion."),
+        ("Sandra", "2a", Moment::Traffic, "Même à l'arrêt, je suis déjà en retard !"),
+        ("Sandra", "2b", Moment::Traffic, "Mon boss m'attend depuis hier, hein !"),
+        ("Sandra", "2c", Moment::Traffic, "Klaxonne, ça fait gagner du temps !"),
+        ("Sandra", "3a", Moment::Bump, "Ce trou-là m'a fait perdre un message !"),
+        ("Sandra", "3b", Moment::Bump, "Mon téléphone a sauté plus haut que moi."),
+        ("Sandra", "3c", Moment::Bump, "Doucement, j'ai une réunion en ligne !"),
+    ];
+
+    #[test]
+    fn every_line_of_version_3_is_here() {
+        let mut expected = VERSION_3.iter();
+        for passenger in &PASSENGERS {
+            for (joke_index, joke) in passenger.jokes.iter().enumerate() {
+                for (version_index, line) in joke.versions.iter().enumerate() {
+                    let (name, version, moment, french) =
+                        expected.next().expect("version 3 has fewer lines than story.rs");
+                    let position =
+                        format!("{}{}", joke_index + 1, (b'a' + version_index as u8) as char);
+                    assert_eq!(*name, passenger.name);
+                    assert_eq!(*version, position);
+                    assert_eq!(*moment, joke.moment, "{} {position}", passenger.name);
+                    assert_eq!(*french, line.fr, "{} {position}", passenger.name);
+                }
+            }
+        }
+        assert!(expected.next().is_none(), "version 3 has more lines than story.rs");
+    }
+
+    #[test]
+    fn only_the_words_waiting_for_confirmation_are_unsure() {
+        for passenger in &PASSENGERS {
+            for line in passenger.lines() {
+                let waits = [line.fr, line.en]
+                    .iter()
+                    .any(|text| text.contains("kéké") || text.contains("waka"));
+                assert_eq!(line.unsure, waits, "{}: {}", passenger.name, line.fr);
+            }
+        }
     }
 
     /// Words that mark French. This is not a language detector: it is only
