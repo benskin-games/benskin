@@ -176,8 +176,7 @@ fn pinch(
     window: Single<&Window, With<PrimaryWindow>>,
     bike: Single<&LinearVelocity, With<Bike>>,
     mut thumbs: Local<Thumbs>,
-    mut controls: ResMut<Controls>,
-    mut halves: ResMut<Halves>,
+    (mut controls, mut halves): (ResMut<Controls>, ResMut<Halves>),
     (mut learned, mut hint): (ResMut<Learned>, ResMut<SwapHint>),
 ) {
     let fingers = fingers(&touches);
