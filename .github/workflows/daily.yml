@@ -10,6 +10,10 @@ on:
         description: Publish a pre-release. Leave off to only test the builds.
         type: boolean
         default: false
+      page:
+        description: Publish the browser version on the page. Works from main only.
+        type: boolean
+        default: false
 
 permissions:
   contents: read
@@ -25,6 +29,7 @@ jobs:
     outputs:
       build: ${{ steps.plan.outputs.build }}
       publish: ${{ steps.plan.outputs.publish }}
+      page: ${{ steps.plan.outputs.page }}
     steps:
       - uses: actions/checkout@v7
         with:
@@ -33,6 +38,7 @@ jobs:
         env:
           MANUAL: ${{ github.event_name == 'workflow_dispatch' }}
           PUBLISH: ${{ github.event_name == 'schedule' || inputs.publish }}
+          PAGE: ${{ github.ref == 'refs/heads/main' && (github.event_name == 'schedule' || inputs.page) }}
         run: |
           last=$(git describe --tags --abbrev=0 --match 'v*' 2>/dev/null || true)
           new=$(git rev-list --count "${last:+$last..}HEAD")
@@ -40,6 +46,7 @@ jobs:
           echo "$new new commit(s) since ${last:-the start}"
           echo "build=$build" >> "$GITHUB_OUTPUT"
           echo "publish=$PUBLISH" >> "$GITHUB_OUTPUT"
+          echo "page=$PAGE" >> "$GITHUB_OUTPUT"
 
   desktop:
     needs: plan
@@ -88,7 +95,7 @@ jobs:
       - run: just web
       - name: Pack and report the size
         run: |
-          du -ch target/web/* | tee -a "$GITHUB_STEP_SUMMARY"
+          just size
           mkdir -p target/daily
           cp Cargo.lock target/daily/
           (cd target/web && zip -qr ../daily/benskin-web.zip .)
@@ -97,6 +104,10 @@ jobs:
           name: daily
           path: target/daily
           retention-days: 7
+      - if: needs.plan.outputs.page == 'true'
+        uses: actions/upload-pages-artifact@v5
+        with:
+          path: target/web
 
   publish-web:
     needs: [plan, desktop, web]
@@ -112,3 +123,18 @@ jobs:
       - env:
           GH_TOKEN: ${{ github.token }}
         run: gh release upload "v$VERSION" daily/* --repo "$GITHUB_REPOSITORY"
+
+  # Runs only after a browser build that worked, so a failed build leaves the page as it was.
+  page:
+    needs: [plan, web]
+    if: needs.plan.outputs.page == 'true'
+    runs-on: ubuntu-latest
+    permissions:
+      pages: write
+      id-token: write
+    environment:
+      name: github-pages
+      url: ${{ steps.deploy.outputs.page_url }}
+    steps:
+      - id: deploy
+        uses: actions/deploy-pages@v5

@@ -43,6 +43,10 @@ test:
 web:
     trunk build --release
 
+# Report the browser build size and fail over its 25 MB compressed budget
+size:
+    node scripts/web-size.mjs
+
 # Build the desktop installer in target/releases, for this system
 package version:
     cargo build --release -p benskin --features self-update
