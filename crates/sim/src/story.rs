@@ -525,4 +525,176 @@ mod tests {
             }
         }
     }
+
+    /// The joke count of each passenger, in riding order: 20 jokes split
+    /// 4/4/3/3/3/3 because 20 does not divide by 6.
+    const JOKES_PER_PASSENGER: [usize; 6] = [4, 4, 3, 3, 3, 3];
+
+    #[test]
+    fn jokes_split_four_four_three_three_three_three() {
+        let jokes: Vec<usize> = PASSENGERS.iter().map(|p| p.jokes.len()).collect();
+        assert_eq!(jokes, JOKES_PER_PASSENGER);
+        let lines: Vec<usize> = PASSENGERS.iter().map(|p| p.lines().count()).collect();
+        assert_eq!(lines, [12, 12, 9, 9, 9, 9]);
+    }
+
+    #[test]
+    fn each_joke_keeps_its_moment() {
+        let expected: [(&str, &[Moment]); 6] = [
+            ("Mami Ngo", &[Moment::Boarding, Moment::Traffic, Moment::Bump, Moment::Paying]),
+            ("Didier", &[Moment::Boarding, Moment::Traffic, Moment::Rain, Moment::Paying]),
+            ("Mme Eboa", &[Moment::Boarding, Moment::Street, Moment::Bump]),
+            ("Papa Émile", &[Moment::Boarding, Moment::Traffic, Moment::Bump]),
+            ("Jojo", &[Moment::Boarding, Moment::Traffic, Moment::Bump]),
+            ("Sandra", &[Moment::Boarding, Moment::Traffic, Moment::Bump]),
+        ];
+        for (passenger, (name, moments)) in PASSENGERS.iter().zip(expected) {
+            assert_eq!(passenger.name, name);
+            let actual: Vec<Moment> = passenger.jokes.iter().map(|joke| joke.moment).collect();
+            assert_eq!(actual, moments, "{} tells a joke at the wrong moment", passenger.name);
+        }
+    }
+
+    #[test]
+    fn passenger_names_are_unique() {
+        let names: HashSet<_> = PASSENGERS.iter().map(|passenger| passenger.name).collect();
+        assert_eq!(names.len(), PASSENGERS.len(), "two passengers share a name");
+    }
+
+    /// Words that mark French. This is not a language detector: it is only
+    /// sharp enough to see a French and an English line traded places.
+    const FRENCH_MARKERS: &[&str] = &[
+        "le",
+        "la",
+        "les",
+        "un",
+        "une",
+        "des",
+        "du",
+        "de",
+        "je",
+        "tu",
+        "il",
+        "elle",
+        "nous",
+        "vous",
+        "ils",
+        "elles",
+        "mon",
+        "ma",
+        "mes",
+        "ton",
+        "ta",
+        "tes",
+        "son",
+        "sa",
+        "ses",
+        "ce",
+        "cet",
+        "cette",
+        "ces",
+        "est",
+        "pas",
+        "pour",
+        "avec",
+        "dans",
+        "sur",
+        "sous",
+        "qui",
+        "que",
+        "quoi",
+        "dont",
+        "ou",
+        "et",
+        "mais",
+        "si",
+        "ne",
+        "au",
+        "aux",
+        "se",
+        "te",
+        "lui",
+        "leur",
+        "moi",
+        "toi",
+        "tout",
+        "tous",
+        "toute",
+        "bien",
+        "très",
+        "déjà",
+        "encore",
+        "aussi",
+        "même",
+        "toujours",
+        "jamais",
+        "rien",
+        "oui",
+        "non",
+        "voilà",
+        "vite",
+        "doucement",
+        "monte",
+        "prends",
+        "garde",
+        "regarde",
+        "regardez",
+        "arrive",
+        "arrivait",
+        "avance",
+        "roule",
+        "paie",
+        "paye",
+    ];
+
+    /// Words that mark English, as opposed to [`FRENCH_MARKERS`].
+    const ENGLISH_MARKERS: &[&str] = &[
+        "the", "an", "you", "your", "i", "it", "is", "are", "was", "were", "be", "been", "my",
+        "we", "our", "us", "he", "she", "her", "his", "they", "them", "and", "or", "but", "to",
+        "of", "in", "at", "for", "with", "this", "that", "these", "those", "never", "just", "even",
+        "when", "what", "who", "where", "why", "how", "not", "so", "there", "here", "don't",
+        "doesn't", "didn't", "go", "get", "let", "keep", "look", "hurry", "check", "easy", "quick",
+        "careful", "know", "said", "says", "think", "move", "moves", "starts", "start", "winning",
+        "paid", "pay", "climb", "wait", "every", "one", "more", "less", "than", "about", "again",
+        "already", "way", "back", "since", "before", "after", "over", "under", "out", "up", "down",
+        "off", "own", "same", "other", "too", "very", "no", "yes", "ok", "sir", "madam", "hello",
+        "okay", "i'm", "i'll", "i've", "we're", "it's", "let's",
+    ];
+
+    fn marker_score(text: &str, markers: &[&str]) -> usize {
+        text.split(|c: char| !(c.is_alphabetic() || c == '\''))
+            .map(|word| word.trim_matches('\'').to_lowercase())
+            .filter(|word| markers.contains(&word.as_str()))
+            .count()
+    }
+
+    #[test]
+    fn each_language_reads_its_own_field() {
+        for passenger in &PASSENGERS {
+            for line in passenger.lines() {
+                assert_eq!(line.in_language(Language::Fr), line.fr, "{}", passenger.name);
+                assert_eq!(line.in_language(Language::En), line.en, "{}", passenger.name);
+            }
+        }
+    }
+
+    #[test]
+    fn french_field_reads_french_and_english_field_reads_english() {
+        for passenger in &PASSENGERS {
+            for line in passenger.lines() {
+                assert!(
+                    marker_score(line.fr, FRENCH_MARKERS) > marker_score(line.fr, ENGLISH_MARKERS),
+                    "{}: the French field does not read as French: {}",
+                    passenger.name,
+                    line.fr
+                );
+                assert!(
+                    marker_score(line.en, ENGLISH_MARKERS) > marker_score(line.en, FRENCH_MARKERS),
+                    "{}: the English field does not read as English: {}",
+                    passenger.name,
+                    line.en
+                );
+            }
+        }
+    }
 }
