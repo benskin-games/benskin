@@ -22,14 +22,16 @@
 | Variable | Effect |
 |---|---|
 | `BENSKIN_DAILY` | The build follows pre-releases |
-| `BENSKIN_TIME` | The time the game starts at, such as `13:00`, for a browser: `BENSKIN_TIME=13:00 just web` |
+| `BENSKIN_TIME` | The time the game starts at, such as `13:00`, on every platform without `--time`. A browser has no other way: `BENSKIN_TIME=13:00 just web` |
 | `VERSION` | The version on the browser page: `local` by default, required when `CI` is set |
 
 ## Options
 
 | Option | Effect |
 |---|---|
-| `--time 13:00` | Starts the day at this time instead of 08:00 |
+| `--time 13:00` or `--time=13:00` | Starts the day at this time instead of 08:00 |
+
+The game has no night yet. After 17:00, the light stays as it is at 17:00.
 
 ## Controls
 

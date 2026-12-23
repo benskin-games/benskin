@@ -107,6 +107,23 @@ fn the_time_option_without_a_value_is_refused() {
 }
 
 #[test]
+fn the_time_option_takes_its_value_after_an_equals_sign() {
+    let arguments = ["benskin", "--time=13:00"].map(String::from);
+    assert_eq!(start_time(arguments, Some("9:00")).map(TimeOfDay::hours), Ok(13.0));
+}
+
+#[test]
+fn an_empty_built_in_time_is_not_set() {
+    assert_eq!(start_time([], Some("")).map(TimeOfDay::hours), Ok(8.0));
+}
+
+#[test]
+fn an_option_that_only_starts_like_the_time_option_is_ignored() {
+    let arguments = ["benskin", "--timeout", "noon"].map(String::from);
+    assert_eq!(start_time(arguments, None).map(TimeOfDay::hours), Ok(8.0));
+}
+
+#[test]
 fn the_day_passes_without_a_jump() {
     let minutes: Vec<_> = (7 * 60..=17 * 60u16)
         .map(|minute| light_at(TimeOfDay::new(f32::from(minute) / 60.0)))
@@ -281,7 +298,7 @@ fn the_clock_moves_at_the_speed_of_the_working_day() {
     let mut app = light_app(TimeOfDay::new(8.0));
     let before = hours(&app);
     run(&mut app, 500);
-    // A working day of the rules covers 07:00 to 22:00.
+    // The rules define only the length of a working day. The game shows it as 07:00 to 22:00.
     let day = Tariffs::shipped().unwrap().time.day as f32;
     let wanted = 500.0 * FRAME.as_secs_f32() * 15.0 / day;
     assert!((hours(&app) - before - wanted).abs() < 1e-3, "{}, not {wanted}", hours(&app) - before);

@@ -13,11 +13,12 @@ use bevy::{
     prelude::*,
 };
 
-/// The daylight starts at this hour, when the working day of the rules starts.
+/// The daylight starts at this hour. The rules define only the length of a working day; the game
+/// shows that day as 07:00 to 22:00.
 const FIRST_DAYLIGHT: f32 = 7.0;
 /// The last hour of daylight. The clock stops here.
 const LAST_DAYLIGHT: f32 = 17.0;
-/// A working day of the rules goes from 07:00 to 22:00.
+/// The hours that the game shows during one working day of the rules.
 const WORKING_DAY_HOURS: f32 = 15.0;
 const DEFAULT_START: f32 = 8.0;
 
@@ -28,8 +29,8 @@ const DEGREES_PER_HOUR: f32 = 15.0;
 /// each bump and hole shows a light side and a dark side from behind the bike.
 const PATH_TILT: f32 = PI / 3.0;
 
-/// The sunlight on a surface that faces the sun, times the height of the sun. It keeps level
-/// ground as bright while the sun climbs.
+/// The sunlight that level ground receives, in lux. It stays the same while the sun climbs, once
+/// the sun is higher than [`LOWEST_HEIGHT`].
 const LEVEL_LIGHT: f32 = 3_000.0;
 /// Below this height of the sun, the sunlight stops growing, or it would have no limit at dawn.
 const LOWEST_HEIGHT: f32 = 0.2;
@@ -81,10 +82,10 @@ impl Default for TimeOfDay {
     }
 }
 
-/// The time the game starts at: after `--time` in `arguments`, or else `built_in`.
+/// The time the game starts at: from `--time` in `arguments`, or else `built_in`, unless that is
+/// empty. Both `--time 13:00` and `--time=13:00` work.
 ///
-/// A browser has no command line, so its time is built in. Other arguments are ignored, because
-/// the updater passes its own.
+/// Other arguments are ignored, because the updater passes its own.
 ///
 /// # Errors
 ///
@@ -94,12 +95,36 @@ pub fn start_time(
     built_in: Option<&str>,
 ) -> Result<TimeOfDay, String> {
     let mut arguments = arguments.into_iter();
-    let chosen = arguments
-        .find(|argument| argument == "--time")
-        .map(|_| arguments.next().unwrap_or_default());
+    let option = arguments.find_map(|argument| match argument.strip_prefix("--time") {
+        // The value is the next argument.
+        Some("") => Some(None),
+        rest => rest?.strip_prefix('=').map(|value| Some(value.to_owned())),
+    });
+    let chosen = option.map(|value| value.or_else(|| arguments.next()).unwrap_or_default());
+    let built_in = built_in.filter(|text| !text.is_empty());
     match chosen.as_deref().or(built_in) {
         Some(text) => TimeOfDay::parse(text).ok_or_else(|| text.to_owned()),
         None => Ok(TimeOfDay::default()),
+    }
+}
+
+/// Sets the start time of `app` from the command line, or from `BENSKIN_TIME` at build time, which
+/// is all that a browser has. Call it after adding `DefaultPlugins`, so that its message shows.
+///
+/// Returns how to exit when the time is wrong. A browser would then keep an empty page, so there
+/// the game starts at the default time instead.
+#[must_use]
+pub fn choose_start_time(app: &mut App) -> Option<AppExit> {
+    let arguments = std::env::args_os().map(|argument| argument.to_string_lossy().into_owned());
+    match start_time(arguments, option_env!("BENSKIN_TIME")) {
+        Ok(start) => {
+            app.insert_resource(start);
+            None
+        }
+        Err(text) => {
+            error!("{text:?} is not a time. Use hours and minutes, such as --time 13:00");
+            (!cfg!(target_family = "wasm")).then(AppExit::error)
+        }
     }
 }
 
@@ -145,7 +170,8 @@ pub fn light_at(time: TimeOfDay) -> Light {
 pub struct LightSettings {
     /// Whether the sun casts shadows.
     pub shadows: bool,
-    /// Width and height of the shadow map, in pixels. Bevy rounds it up to a power of two.
+    /// Width and height of the shadow map, in pixels. Bevy rounds it up to a power of two. It
+    /// must not exceed the largest texture of the device: 2048 is safe on WebGL2.
     pub shadow_map_size: usize,
     /// How far from the camera shadows reach, in metres.
     pub shadow_distance: f32,
@@ -290,11 +316,7 @@ fn apply_settings(
     map.size = settings.shadow_map_size;
     let distance = settings.shadow_distance.max(SHORTEST_SHADOW);
     // Always one cascade: WebGL2 supports no more, and every platform then shows the same.
-    *cascades = CascadeShadowConfigBuilder {
-        num_cascades: 1,
-        first_cascade_far_bound: distance,
-        maximum_distance: distance,
-        ..default()
-    }
-    .build();
+    *cascades =
+        CascadeShadowConfigBuilder { num_cascades: 1, maximum_distance: distance, ..default() }
+            .build();
 }
