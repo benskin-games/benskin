@@ -22,7 +22,7 @@ the reference phone.
 |---|---|
 | Phone | Android 10, 64-bit ARM, 3 GB of RAM. The reference phone is not chosen yet |
 | Computer | A 64-bit processor with integrated graphics |
-| Browser | WebGPU on the computer above, or on a phone with Android 12 or iOS 26. Chrome does not offer it on every graphics chip |
+| Browser | WebGL2 on either of the two devices above |
 
 A device under this line may start the game, without a promise. The game must lower its resolution
 and quality before it drops a frame. The rules run at a fixed rate, so a slow device never
