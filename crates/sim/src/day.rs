@@ -198,6 +198,25 @@ pub fn play_under(sky: &Sky, driver: impl Into<Driver>, tariffs: &Tariffs, seed:
     DayReport { rides, net: wallet.total(), kit }
 }
 
+/// Plays days in a row, with the seeds that follow `first_seed`. What is on the bike in the
+/// evening is still there the next morning. Each day starts without money.
+#[must_use]
+pub fn play_in_a_row(
+    driver: impl Into<Driver>,
+    tariffs: &Tariffs,
+    first_seed: u64,
+    days: u32,
+) -> Vec<DayReport> {
+    let mut driver = driver.into();
+    (0..u64::from(days))
+        .map(|day| {
+            let report = play(driver, tariffs, first_seed + day);
+            driver.kit = report.kit;
+            report
+        })
+        .collect()
+}
+
 /// Average net result over many days, in FCFA.
 #[must_use]
 pub fn average_net(driver: impl Into<Driver>, tariffs: &Tariffs, days: u32) -> i64 {
@@ -372,5 +391,34 @@ mod tests {
     fn an_object_that_is_too_expensive_costs_no_time() {
         let never = days_with_a_padlock_at(i64::MAX, None);
         assert_eq!(days_with_a_padlock_at(i64::MAX, Some(Item::Padlock)), never);
+    }
+
+    fn umbrella_buyer() -> Driver {
+        Driver { buys: Some(Item::Umbrella), ..Rider::ReadsClues.into() }
+    }
+
+    #[test]
+    fn a_purchase_is_still_on_the_bike_the_next_day() {
+        let tariffs = Tariffs::shipped().unwrap();
+        let reports = play_in_a_row(umbrella_buyer(), &tariffs, 0, 60);
+        let bought = reports.iter().position(|day| day.kit.has(Item::Umbrella)).unwrap();
+        assert!(reports[bought..].iter().all(|day| day.kit.has(Item::Umbrella)));
+
+        let (next, seed) = (reports[bought + 1], bought as u64 + 1);
+        assert_eq!(next, play(with_an_umbrella(), &tariffs, seed), "paid for it again");
+    }
+
+    #[test]
+    fn an_umbrella_pays_for_itself_in_two_months_but_not_in_a_week() {
+        let tariffs = Tariffs::shipped().unwrap();
+        let earned = |driver: Driver, days: u32| -> i64 {
+            (0..200)
+                .flat_map(|run| play_in_a_row(driver, &tariffs, run * 1_000, days))
+                .map(|day| day.net)
+                .sum()
+        };
+        let bare = Driver::from(Rider::ReadsClues);
+        assert!(earned(umbrella_buyer(), 7) < earned(bare, 7));
+        assert!(earned(umbrella_buyer(), 60) > earned(bare, 60));
     }
 }
