@@ -68,6 +68,10 @@ const FAR_COLUMNS: [f32; 5] = [0.0, 2.5, 6.0, 12.0, 30.0];
 const NEAR_SIDE_ROWS: u16 = 40;
 const MIDDLE_ROWS: u16 = 30;
 const FAR_ROWS: u16 = 4;
+// How far around a corner the light looks for the slope there: half a cell, in metres.
+const NEAR_REACH: f32 = 0.125;
+const MIDDLE_REACH: f32 = 0.33;
+const FAR_REACH: f32 = 2.5;
 
 /// Height of the edge that hangs all around a mesh of the ground, in metres. It hides the gap
 /// between two meshes that show a different amount of detail.
@@ -193,7 +197,7 @@ fn surface_color(surface: Surface) -> Color {
 }
 
 /// The piece of ground centred at `z` along the street, with its colours in its corners.
-fn ground_mesh(relief: &Relief, z: f32, columns: &[f32], rows: u16) -> Mesh {
+fn ground_mesh(relief: &Relief, z: f32, columns: &[f32], rows: u16, reach: f32) -> Mesh {
     let Grid { mut corners, mut triangles, columns } = Grid::new(relief, z, columns, rows);
     let last_row = corners.len() as u32 - columns;
     let last_column = columns - 1;
@@ -215,7 +219,6 @@ fn ground_mesh(relief: &Relief, z: f32, columns: &[f32], rows: u16) -> Mesh {
         triangles.extend([[top, low, next], [next, low, next_low]]);
     }
 
-    let reach = ground::PIECE_LENGTH / f32::from(rows) / 2.0;
     let normals: Vec<_> =
         corners.iter().map(|at| shown_normal(relief, at.x, z + at.z, reach)).collect();
     let colors: Vec<_> = corners
@@ -229,8 +232,9 @@ fn ground_mesh(relief: &Relief, z: f32, columns: &[f32], rows: u16) -> Mesh {
         .with_inserted_indices(Indices::U32(triangles.into_flattened()))
 }
 
-/// Which way the ground seems to face. It comes from the shape and not from the triangles, so two
-/// pieces meet without a visible line.
+/// Which way the ground seems to face, from its heights at `reach` metres on each side. It comes
+/// from the shape and not from the triangles, so two meshes with the same reach meet without a
+/// visible line.
 fn shown_normal(relief: &Relief, x: f32, z: f32, reach: f32) -> Vec3 {
     let across = relief.height(x - reach, z) - relief.height(x + reach, z);
     let along = relief.height(x, z - reach) - relief.height(x, z + reach);
@@ -261,8 +265,8 @@ fn dress_the_ground(
     let across = |right: &[f32]| [left_of(&right[1..]), right.to_vec()].concat();
     let (middle, far) = (across(&MIDDLE_COLUMNS), across(&FAR_COLUMNS));
     for (piece, transform) in &pieces {
-        let mut look = |columns: &[f32], rows, from, until| {
-            let mesh = ground_mesh(&shape.0, transform.translation.z, columns, rows);
+        let mut look = |columns: &[f32], rows, reach, from, until| {
+            let mesh = ground_mesh(&shape.0, transform.translation.z, columns, rows, reach);
             (
                 Mesh3d(meshes.add(mesh)),
                 MeshMaterial3d(material.clone()),
@@ -271,11 +275,11 @@ fn dress_the_ground(
         };
         commands
             .entity(piece)
-            .insert(look(&near_road, ground::ROWS, 0.0, NEAR))
-            .with_child(look(&left_of(&NEAR_SIDES), NEAR_SIDE_ROWS, 0.0, NEAR))
-            .with_child(look(&NEAR_SIDES, NEAR_SIDE_ROWS, 0.0, NEAR))
-            .with_child(look(&middle, MIDDLE_ROWS, NEAR, MIDDLE))
-            .with_child(look(&far, FAR_ROWS, MIDDLE, OUT_OF_SIGHT));
+            .insert(look(&near_road, ground::ROWS, NEAR_REACH, 0.0, NEAR))
+            .with_child(look(&left_of(&NEAR_SIDES), NEAR_SIDE_ROWS, NEAR_REACH, 0.0, NEAR))
+            .with_child(look(&NEAR_SIDES, NEAR_SIDE_ROWS, NEAR_REACH, 0.0, NEAR))
+            .with_child(look(&middle, MIDDLE_ROWS, MIDDLE_REACH, NEAR, MIDDLE))
+            .with_child(look(&far, FAR_ROWS, FAR_REACH, MIDDLE, OUT_OF_SIGHT));
     }
 }
 
@@ -338,7 +342,10 @@ mod tests {
         mesh::VertexAttributeValues,
         window::WindowResolution,
     };
-    use std::{collections::BTreeSet, f32::consts::PI};
+    use std::{
+        collections::{BTreeSet, HashMap},
+        f32::consts::PI,
+    };
 
     #[test]
     fn keyboard_steers_and_accelerates() {
@@ -642,27 +649,76 @@ mod tests {
                 hit.flatten().map(|(distance, _)| from.y - distance)
             })
         };
-        let mut compared = 0;
+        let mut widest: f32 = 0.0;
         for step in 0..=70i16 {
             let z = 280.0 - f32::from(step) * 8.0;
-            for x in [0.0, 4.0, 11.0, 20.0] {
+            for x in [0.0, 4.0, 9.0, 15.0, 20.0, 25.0] {
                 let camera = camera_behind(x, z);
-                let shown = ground
+                let around: Vec<_> = ground
                     .iter()
-                    .filter(|(place, range, _)| range.is_visible_at_all(camera.distance(*place)));
-                for (place, _, triangles) in shown {
-                    let tops = triangles.iter().filter(|it| it.normal().unwrap().y > 0.5);
-                    for at in tops.map(|triangle| triangle.centroid() + *place) {
-                        if (at.x - x).abs().max((at.z - z).abs()) < AROUND {
-                            let height = height(at).unwrap();
-                            assert!((at.y - height).abs() < 0.04, "{at} is not at {height}");
-                            compared += 1;
-                        }
-                    }
+                    .filter(|(place, range, _)| range.is_visible_at_all(camera.distance(*place)))
+                    .flat_map(|(place, _, mesh)| {
+                        mesh.iter().map(|it| it.vertices.map(|at| at + *place))
+                    })
+                    .filter(|corners| {
+                        let low = corners.iter().copied().reduce(Vec3::min).unwrap();
+                        let high = corners.iter().copied().reduce(Vec3::max).unwrap();
+                        let at = Vec3::new(x, 0.0, z);
+                        (low - at).xz().max_element() < AROUND
+                            && (at - high).xz().max_element() < AROUND
+                    })
+                    .collect();
+                for spot in 0..25i16 {
+                    let aside = Vec2::new(f32::from(spot % 5 - 2), f32::from(spot / 5 - 2)) * 0.49;
+                    let at = Vec3::new(x + aside.x * AROUND, 0.0, z + aside.y * AROUND);
+                    let seen =
+                        around.iter().find_map(|corners| height_in(corners, at.xz())).unwrap();
+                    let real = height(at.with_y(seen)).unwrap();
+                    assert!((seen - real).abs() < 0.04, "{seen} is not {real} at {at}");
+                    widest = widest.max((seen - real).abs());
                 }
             }
         }
-        assert!(compared > 10_000, "only {compared} triangles compared");
+        println!("around the bike, the drawn ground is off by up to {widest} m");
+    }
+
+    /// Height of this triangle at `at`, if it lies above or below it.
+    fn height_in(corners: &[Vec3; 3], at: Vec2) -> Option<f32> {
+        let [a, b, c] = corners.map(|corner| corner.xz());
+        let whole = (b - a).perp_dot(c - a);
+        if whole.abs() < 1e-6 {
+            return None;
+        }
+        let shares =
+            [(b - at).perp_dot(c - at), (c - at).perp_dot(a - at), (a - at).perp_dot(b - at)]
+                .map(|share| share / whole);
+        let inside = shares.iter().all(|share| *share > -1e-4);
+        inside.then(|| shares.iter().zip(corners).map(|(share, corner)| share * corner.y).sum())
+    }
+
+    #[test]
+    fn the_road_meets_its_sides_without_a_visible_line() {
+        let mut app = dressed_street();
+        let world = app.world_mut();
+        let mut looks = world.query::<(&GlobalTransform, &Mesh3d, &VisibilityRange)>();
+        let meshes = world.resource::<Assets<Mesh>>();
+        let mut normals: HashMap<(i32, i32), Vec3> = HashMap::new();
+        let mut met = 0;
+        for (place, mesh, _) in looks.iter(world).filter(|(.., it)| it.end_margin.end == NEAR) {
+            let mesh = meshes.get(&mesh.0).unwrap();
+            let read = |id| mesh.attribute(id).unwrap().as_float3().unwrap();
+            let places = read(Mesh::ATTRIBUTE_POSITION).iter();
+            for (at, normal) in places.zip(read(Mesh::ATTRIBUTE_NORMAL)) {
+                let at = (Vec3::from(*at) + place.translation()) * 1_000.0;
+                let normal = Vec3::from(*normal);
+                let key = (at.x.round() as i32, at.z.round() as i32);
+                if let Some(other) = normals.insert(key, normal) {
+                    assert!(other.distance(normal) < 0.01, "a line shows at {at} mm");
+                    met += 1;
+                }
+            }
+        }
+        assert!(met > 1_000, "only {met} corners meet");
     }
 
     /// How bright the camera sees ground that faces along `normal`: at 1, in its own colour.
@@ -725,7 +781,8 @@ mod tests {
         let places = (-2_400..=2_400i16).flat_map(|along| {
             (-24..=24i16).map(move |across| (f32::from(across) * 0.25, f32::from(along) * 0.125))
         });
-        let normals: Vec<_> = places.map(|(x, z)| shown_normal(&relief, x, z, 0.125)).collect();
+        let normals: Vec<_> =
+            places.map(|(x, z)| shown_normal(&relief, x, z, NEAR_REACH)).collect();
         let darkest = normals.into_iter().map(|normal| brightness(&mut app, normal));
         let darkest = darkest.min_by(f32::total_cmp).unwrap();
         println!("darkest slope {darkest}");
