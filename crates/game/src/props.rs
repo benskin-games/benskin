@@ -5,7 +5,7 @@ use std::f32::consts::FRAC_PI_2;
 use avian3d::prelude::*;
 use bevy::{asset::AssetLoadFailedEvent, prelude::*};
 
-use crate::{ground::Ground, textures::ModelTexture};
+use crate::{breakage::Condition, ground::Ground, textures::ModelTexture};
 
 /// Size of the bench, in metres: length, height and depth.
 pub const BENCH_SIZE: Vec3 = Vec3::new(1.5, 0.49, 0.34);
@@ -20,6 +20,7 @@ const ABOVE_THE_GROUND: f32 = 5.0;
 
 /// A wooden bench where people wait for a ride.
 #[derive(Component)]
+#[require(Condition)]
 pub struct Bench;
 
 /// Spawns the props.
@@ -54,6 +55,8 @@ pub fn bench(x: f32, z: f32) -> impl Bundle {
         Bench,
         RigidBody::Static,
         Collider::compound(vec![(middle, Quat::IDENTITY, shape)]),
+        // For `breakage`.
+        CollisionEventsEnabled,
         Transform::from_xyz(x, 0.0, z).with_rotation(Quat::from_rotation_y(FRAC_PI_2)),
     )
 }

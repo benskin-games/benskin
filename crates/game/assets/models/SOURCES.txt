@@ -8,3 +8,4 @@ cloud-long.glb  deae2dc358c4e4dcdf5f0f9cd8e4b8007f8fe22b  CC-BY-4.0  e6a39004b88
 cloud-small.glb deae2dc358c4e4dcdf5f0f9cd8e4b8007f8fe22b  CC-BY-4.0  2648feda735364eaf690bfb6723dad48f96ad3373cf9eb37eda26ce9c5aa5866
 cloud-tall.glb  deae2dc358c4e4dcdf5f0f9cd8e4b8007f8fe22b  CC-BY-4.0  36632a495d72a9637605f568341b2d591e2a5b270a0a715a7a1d36696ca42fd1
 prop-bench.glb  70724ec872108b438980c4aa31dd077aef0acd15  CC-BY-4.0  ce4728f4f0aa850654df55d2843cb5c2cd49ff71bdc1e42b38303bddc3d0b7ef
+prop-bench-broken.glb 48fd9c6451d356fa7aa22665ac92fcbdc9e67f82  CC-BY-4.0  d63528625ffdd367c5c8e774c0f62afab0f3c03b60708dbb1f1e9fa89a7a4f4e

@@ -9,6 +9,7 @@ pub mod bench;
 pub mod bike;
 pub mod bike_motion;
 pub mod bike_view;
+pub mod breakage;
 pub mod client;
 pub mod clouds;
 pub mod crossing;
@@ -55,6 +56,7 @@ impl Plugin for SimulationPlugin {
         app.add_plugins((
             PhysicsPlugins::default(),
             bike::BikePlugin,
+            breakage::BreakagePlugin,
             client::ClientPlugin,
             edge::EdgePlugin,
             ground::GroundPlugin,
@@ -78,6 +80,7 @@ pub fn add_game_plugins(app: &mut App, store: impl quality::QualityStore) {
         view::ViewPlugin,
         bike_view::BikeViewPlugin,
         bike_motion::BikeMotionPlugin,
+        breakage::BreakageViewPlugin,
         clouds::CloudsViewPlugin,
         props::PropsViewPlugin,
         hud::HudPlugin,
