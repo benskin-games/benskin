@@ -21,12 +21,14 @@ use bevy::{
 };
 
 const LONGEST_LOAD: Duration = Duration::from_secs(20);
+/// Longer than a step of the physics, so every frame has at least one.
+const FRAME: Duration = Duration::from_millis(16);
 const MILLIMETRE: f32 = 0.001;
 
 fn simulation() -> App {
     let mut app = App::new();
     app.add_plugins((MinimalPlugins, TransformPlugin, SimulationPlugin))
-        .insert_resource(TimeUpdateStrategy::ManualDuration(Duration::from_millis(16)));
+        .insert_resource(TimeUpdateStrategy::ManualDuration(FRAME));
     app.finish();
     app.cleanup();
     app
@@ -46,7 +48,8 @@ fn game(asset_folder: &str) -> App {
             .disable::<LogPlugin>(),
         SimulationPlugin,
         PropsViewPlugin,
-    ));
+    ))
+    .insert_resource(TimeUpdateStrategy::ManualDuration(FRAME));
     app.finish();
     app.cleanup();
     app
@@ -54,7 +57,7 @@ fn game(asset_folder: &str) -> App {
 
 struct Drawn {
     corners: (Vec3, Vec3),
-    /// The points of the mesh that touch level ground.
+    /// The points under the legs, even when the bench leans.
     feet: Vec<Vec3>,
     /// The model has a texture. The grey box has none.
     textured: bool,
@@ -86,12 +89,12 @@ fn drawn_bench(app: &mut App) -> Option<Drawn> {
             drawn_points
                 .extend(points.iter().map(|&point| place.transform_point(Vec3::from(point))));
         }
-        if let (Some(low), Some(high)) = (
-            drawn_points.iter().copied().reduce(Vec3::min),
-            drawn_points.iter().copied().reduce(Vec3::max),
-        ) {
-            drawn_points.retain(|point| point.y < low.y + 5.0 * MILLIMETRE);
-            return Some(Drawn { corners: (low, high), feet: drawn_points, textured });
+        let points = || drawn_points.iter().copied();
+        if let (Some(low), Some(high)) = (points().reduce(Vec3::min), points().reduce(Vec3::max)) {
+            let place = world.get::<GlobalTransform>(bench)?.affine().inverse();
+            let under_a_leg = |point: &Vec3| place.transform_point3(*point).y < 5.0 * MILLIMETRE;
+            let feet = points().filter(under_a_leg).collect();
+            return Some(Drawn { corners: (low, high), feet, textured });
         }
         std::thread::sleep(Duration::from_millis(5));
     }
@@ -141,8 +144,11 @@ fn every_leg_of_the_bench_reaches_the_ground_of_the_real_street() {
     let gaps: Vec<f32> =
         feet.iter().map(|&foot| foot.y - ground_height(&mut app, foot).unwrap()).collect();
     let highest = gaps.iter().copied().fold(f32::MIN, f32::max);
+    let deepest = gaps.iter().copied().fold(f32::MAX, f32::min);
     assert!(highest < 2.0 * MILLIMETRE, "a leg floats {highest} m above the ground");
-    assert!(highest > -5.0 * MILLIMETRE, "the bench is {} m too deep in the ground", -highest);
+    assert!(highest > -5.0 * MILLIMETRE, "no leg is nearer to the surface than {highest} m");
+    // The bench is level and the ground is not, so the legs on the high side go into it.
+    assert!(deepest > -50.0 * MILLIMETRE, "a leg is {} m deep in the ground", -deepest);
 }
 
 #[test]

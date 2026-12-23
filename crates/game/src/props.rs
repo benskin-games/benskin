@@ -45,7 +45,7 @@ fn spawn(mut commands: Commands) {
     commands.spawn(bench(6.5, -8.0));
 }
 
-/// A bench centred at `x`, `z`, facing the street. It stands on the ground from the next frame.
+/// A bench centred at `x`, `z`, facing the street. The next `PreUpdate` puts it on the ground.
 pub fn bench(x: f32, z: f32) -> impl Bundle {
     let shape = Collider::cuboid(BENCH_SIZE.x, BENCH_SIZE.y, BENCH_SIZE.z);
     let middle = Vec3::Y * BENCH_SIZE.y / 2.0;
