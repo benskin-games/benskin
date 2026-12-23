@@ -11,14 +11,15 @@ use bevy::{
 
 use crate::{
     clouds::{FAIR, STORM},
+    daylight::{Daylight, MORNING, SKY_DAY},
+    lamps::LampsViewPlugin,
     quality::{self, QualityChoice},
     showers::Shower,
-    view::{self, CREAM, DRY_ROUGHNESS, Earth, SKY_LIGHT, SUNLIGHT},
+    view::{self, CREAM, DRY_ROUGHNESS, Earth},
     weather::{Day, Wetness},
 };
 
 // The approved colours, from `style/palette.toml` in the `benskin-assets` repository.
-const SKY_DAY: Color = Color::srgb_u8(0x9e, 0xc7, 0xe0);
 const SHEET_METAL: Color = Color::srgb_u8(0x9f, 0xa8, 0xab);
 const ASPHALT: Color = Color::srgb_u8(0x4a, 0x4a, 0x4f);
 const LATERITE_DUST: Color = Color::srgb_u8(0xc9, 0x8b, 0x5e);
@@ -30,8 +31,15 @@ const CHANGE: f32 = 7.0;
 const SOAKED_TINT: f32 = 0.38;
 const SOAKED_ROUGHNESS: f32 = 0.45;
 
-/// How far the hard shadows of a strong sun reach, in metres.
-const SHADOW_DISTANCE: f32 = 25.0;
+/// Share of its colour by day that the sky keeps under the clouds of the rain.
+const UNDER_THE_CLOUDS: f32 = 0.6;
+
+/// How far the hard shadows of a strong sun or of the evening reach, in metres.
+pub(crate) const SHADOW_DISTANCE: f32 = 25.0;
+/// Shadows that reach less far are not drawn, in metres: they would end before the bike.
+const SHORTEST_SHADOWS: f32 = 1.0;
+/// Share of that distance that the most detailed step covers.
+const FIRST_CASCADE: f32 = 0.4;
 const SHADOW_MAP: usize = 1024;
 
 /// How fast the clouds turn around the player, in radians per second.
@@ -58,12 +66,15 @@ const DUST: Shower = Shower {
 /// Nobody sees anything weaker than this, so it is not drawn.
 const TOO_FAINT: f32 = 0.02;
 
-/// What the air looks like. It moves slowly from one weather to the next.
+/// What the weather does to the light of the hour. It moves slowly from one weather to the next.
 #[derive(Resource, Debug, Clone, Copy, PartialEq)]
-struct Air {
-    sky: LinearRgba,
+pub(crate) struct Air {
+    /// Share of the sunlight, or of the moonlight, that comes through.
     sunlight: f32,
+    /// Share of the light from the sky.
     sky_light: f32,
+    /// How hard the shadows of the sun are, from 0 for none to 1.
+    shadows: f32,
     /// Share of the view that a haze takes away. It grows with the square of the distance.
     haze: f32,
     /// How well the clouds of an ordinary day show, from 0 for a clear sky to 1.
@@ -79,9 +90,9 @@ struct Air {
 impl Air {
     fn dry() -> Self {
         Self {
-            sky: SKY_DAY.to_linear(),
-            sunlight: SUNLIGHT,
-            sky_light: SKY_LIGHT,
+            sunlight: 1.0,
+            sky_light: 1.0,
+            shadows: 0.0,
             haze: 0.0,
             fair: 1.0,
             storm: 0.0,
@@ -93,11 +104,11 @@ impl Air {
     fn of(weather: Weather) -> Self {
         match weather {
             Weather::Dry => Self::dry(),
-            Weather::StrongSun => Self { sunlight: 1.25 * SUNLIGHT, fair: 0.0, ..Self::dry() },
+            Weather::StrongSun => Self { sunlight: 1.25, shadows: 1.0, fair: 0.0, ..Self::dry() },
             Weather::Rain => Self {
-                sky: SHEET_METAL.to_linear() * 0.6,
-                sunlight: 0.4 * SUNLIGHT,
-                sky_light: 1.6 * SKY_LIGHT,
+                sunlight: 0.4,
+                sky_light: 1.6,
+                shadows: 0.0,
                 haze: 0.009,
                 fair: 0.0,
                 storm: 1.0,
@@ -107,9 +118,25 @@ impl Air {
         }
     }
 
-    fn fog(&self) -> DistanceFog {
+    /// The colour of the sky at this hour. Clouds of the rain hide the colours of the evening.
+    fn sky(&self, light: &Daylight) -> LinearRgba {
+        // Squared: seen from the lit street, the sky darkens sooner than the ground.
+        let level = UNDER_THE_CLOUDS * light.level().powi(2);
+        let clouds = SHEET_METAL.to_linear().to_vec3() * light.glow.to_vec3() * level;
+        light.sky.mix(&LinearRgba::from_vec3(clouds), self.storm).with_alpha(1.0)
+    }
+
+    /// How far the shadows of the sun reach at this hour, in metres. They grow out of nothing, so
+    /// that none of them appears at once.
+    fn shadow_reach(&self, light: &Daylight) -> f32 {
+        let hardest = self.shadows.max(light.evening) * light.sun_is_up * (1.0 - self.storm);
+        // The air never quite reaches the next weather.
+        SHADOW_DISTANCE * (1.25 * hardest).min(1.0)
+    }
+
+    fn fog(&self, sky: LinearRgba) -> DistanceFog {
         DistanceFog {
-            color: self.sky.into(),
+            color: sky.into(),
             falloff: FogFalloff::ExponentialSquared { density: self.haze },
             ..default()
         }
@@ -134,9 +161,9 @@ impl Air {
     fn mix(self, other: Self, share: f32) -> Self {
         let mix = |from: f32, to: f32| from + (to - from) * share;
         Self {
-            sky: self.sky.mix(&other.sky, share),
             sunlight: mix(self.sunlight, other.sunlight),
             sky_light: mix(self.sky_light, other.sky_light),
+            shadows: mix(self.shadows, other.shadows),
             haze: mix(self.haze, other.haze),
             fair: mix(self.fair, other.fair),
             storm: mix(self.storm, other.storm),
@@ -146,10 +173,30 @@ impl Air {
     }
 }
 
-/// A shower around the camera, and how strong it is in the air.
+/// What the hour and the weather give together.
+#[derive(Resource, Debug, Clone, Copy, PartialEq)]
+pub(crate) struct StreetLight {
+    /// The colour of the sky.
+    sky: LinearRgba,
+    /// The colour that a white thing on level ground has, without any lamp.
+    level: LinearRgba,
+    /// How far the lamps are turned up, from 0 by day to 1 at night.
+    pub(crate) lamps: f32,
+}
+
+impl StreetLight {
+    fn of(light: &Daylight, air: &Air) -> Self {
+        let sun = light.sun * (light.sunlight * air.sunlight);
+        let glow = light.glow * (light.skylight * air.sky_light);
+        Self { sky: air.sky(light), level: (sun + glow).with_alpha(1.0), lamps: light.lamps }
+    }
+}
+
+/// A shower around the camera, its colour by day, and how strong it is in the air.
 #[derive(Component)]
 struct Falling {
     shower: &'static Shower,
+    color: Color,
     strength: fn(&Air) -> f32,
 }
 
@@ -166,25 +213,34 @@ pub struct SkyPlugin;
 impl Plugin for SkyPlugin {
     fn build(&self, app: &mut App) {
         app.insert_resource(Air::dry())
+            .insert_resource(StreetLight::of(&Daylight::at(MORNING), &Air::dry()))
+            .add_plugins(LampsViewPlugin)
             .insert_resource(ClearColor(SKY_DAY))
+            .init_resource::<GlobalAmbientLight>()
             .insert_resource(DirectionalLightShadowMap { size: SHADOW_MAP })
-            .add_systems(Startup, (spawn_showers, spawn_clouds))
+            .add_systems(Startup, (spawn_the_sun, spawn_showers, spawn_clouds))
             .add_systems(
                 Update,
                 (
                     change_the_air,
-                    (light_the_street, haze, wet_the_ground, move_showers, move_clouds),
+                    light_the_street,
+                    (haze, wet_the_ground, move_showers, move_clouds),
                 )
                     .chain()
                     .after(view::follow)
                     .after(quality::apply_quality),
             );
-        app.register_required_components_with::<Camera3d, _>(|| Air::dry().fog());
-        // Rain is five minutes away: whoever works on the game can wait less.
+        app.register_required_components_with::<Camera3d, _>(|| Air::dry().fog(SKY_DAY.into()));
+        // Rain is five minutes away, and the night twenty: whoever works on the game can wait less.
         if cfg!(debug_assertions) {
             app.add_systems(Update, skip_ahead.before(change_the_air));
         }
     }
+}
+
+/// It is the moon too: the two never shine together. `light_the_street` places it.
+fn spawn_the_sun(mut commands: Commands) {
+    commands.spawn((Name::new("Sun"), DirectionalLight::default(), Transform::default()));
 }
 
 fn spawn_showers(
@@ -192,11 +248,11 @@ fn spawn_showers(
     mut meshes: ResMut<Assets<Mesh>>,
     mut materials: ResMut<Assets<StandardMaterial>>,
 ) {
-    let rain = Falling { shower: &RAIN, strength: |air| 0.45 * air.rain };
-    let dust = Falling { shower: &DUST, strength: |air| 0.7 * air.wind };
-    for (name, falling, color) in [("Rain", rain, SKY_DAY), ("Dust", dust, LATERITE_DUST)] {
+    let rain = Falling { shower: &RAIN, color: SKY_DAY, strength: |air| 0.45 * air.rain };
+    let dust = Falling { shower: &DUST, color: LATERITE_DUST, strength: |air| 0.7 * air.wind };
+    for (name, falling) in [("Rain", rain), ("Dust", dust)] {
         let material = StandardMaterial {
-            base_color: color.with_alpha(0.0),
+            base_color: falling.color.with_alpha(0.0),
             alpha_mode: AlphaMode::Blend,
             unlit: true,
             cull_mode: None,
@@ -240,52 +296,64 @@ fn skip_ahead(keys: Res<ButtonInput<KeyCode>>, mut day: ResMut<Day>) {
     if keys.just_pressed(KeyCode::KeyN) {
         day.skip_to_the_next_warning();
     }
+    if keys.just_pressed(KeyCode::KeyH) {
+        day.skip_an_hour();
+    }
 }
 
 fn change_the_air(time: Res<Time>, day: Res<Day>, mut air: ResMut<Air>) {
     *air = air.next(Air::towards(day.weather(), day.coming()), time.delta_secs());
 }
 
-fn light_the_street(
-    mut commands: Commands,
+pub(crate) fn light_the_street(
+    day: Res<Day>,
     air: Res<Air>,
+    mut street: ResMut<StreetLight>,
     mut sky: ResMut<ClearColor>,
     mut sky_light: ResMut<GlobalAmbientLight>,
     tier: Option<Res<QualityChoice>>,
-    mut suns: Query<(Entity, &mut DirectionalLight)>,
+    mut suns: Query<(&mut DirectionalLight, &mut Transform, &mut CascadeShadowConfig)>,
 ) {
-    sky.0 = air.sky.into();
-    sky_light.brightness = air.sky_light;
-    // Only a strong sun casts shadows, and only on a tier that can pay for a second drawing of
-    // the street.
+    let hour = Daylight::at(day.hour());
+    let now = StreetLight::of(&hour, &air);
+    sky.0 = now.sky.into();
+    street.set_if_neq(now);
+    sky_light.color = hour.glow.into();
+    sky_light.brightness = hour.sky_brightness() * air.sky_light;
+
+    // Only a strong sun and the evening cast shadows, and only on a tier that can pay for a second
+    // drawing of the street.
     let tier = tier.map(|choice| choice.0.settings());
-    let shadows = air.sunlight > 1.18 * SUNLIGHT && tier.is_none_or(|tier| tier.shadows);
-    for (sun, mut light) in &mut suns {
-        light.illuminance = air.sunlight;
+    let reach = air.shadow_reach(&hour);
+    let shadows = reach > SHORTEST_SHADOWS && tier.is_none_or(|tier| tier.shadows);
+    for (mut light, mut place, mut cascades) in &mut suns {
+        light.color = hour.sun.into();
+        light.illuminance = hour.illuminance() * air.sunlight;
+        place.look_to(-hour.to_the_sun, Vec3::Y);
         if light.shadow_maps_enabled != shadows {
             light.shadow_maps_enabled = shadows;
-            if shadows {
-                let cascades = tier.map_or(1, |tier| tier.cascades);
-                commands.entity(sun).insert(near_shadows(cascades));
-            }
+        }
+        if shadows {
+            *cascades = near_shadows(tier.map_or(1, |tier| tier.cascades), reach);
         }
     }
 }
 
-/// Shadows of the street near the player, in `cascades` steps of detail.
-pub(crate) fn near_shadows(cascades: usize) -> CascadeShadowConfig {
+/// Shadows of the street up to `reach` metres from the player, in `cascades` steps of detail.
+pub(crate) fn near_shadows(cascades: usize, reach: f32) -> CascadeShadowConfig {
     CascadeShadowConfigBuilder {
         // The browser keeps one cascade. This dates from WebGL2, which could not draw more.
         num_cascades: if cfg!(target_arch = "wasm32") { cascades.min(1) } else { cascades },
-        maximum_distance: SHADOW_DISTANCE,
+        first_cascade_far_bound: (reach * FIRST_CASCADE).max(SHORTEST_SHADOWS / 2.0),
+        maximum_distance: reach,
         ..default()
     }
     .build()
 }
 
-fn haze(air: Res<Air>, mut views: Query<&mut DistanceFog>) {
+fn haze(air: Res<Air>, light: Res<StreetLight>, mut views: Query<&mut DistanceFog>) {
     for mut view in &mut views {
-        *view = air.fog();
+        *view = air.fog(light.sky);
     }
 }
 
@@ -308,6 +376,7 @@ fn wet_the_ground(
 fn move_showers(
     time: Res<Time>,
     air: Res<Air>,
+    light: Res<StreetLight>,
     camera: Single<&Transform, (With<Camera3d>, Without<Falling>)>,
     mut materials: ResMut<Assets<StandardMaterial>>,
     mut showers: Query<(
@@ -328,7 +397,9 @@ fn move_showers(
         let middle = camera.translation + *camera.forward() * falling.shower.tile.x;
         place.translation = falling.shower.place(middle, time.elapsed_secs());
         if let Some(mut material) = materials.get_mut(&material.0) {
-            material.base_color.set_alpha(strength);
+            // Nothing lights these thin lines, so they take the light of the street from here.
+            let color = falling.color.to_linear().to_vec3() * light.level.to_vec3();
+            material.base_color = LinearRgba::from_vec3(color).with_alpha(strength).into();
         }
     }
 }
@@ -337,6 +408,7 @@ fn move_showers(
 fn move_clouds(
     time: Res<Time>,
     air: Res<Air>,
+    light: Res<StreetLight>,
     camera: Single<&Transform, (With<Camera3d>, Without<Drifting>)>,
     mut materials: ResMut<Assets<StandardMaterial>>,
     mut clouds: Query<(
@@ -354,7 +426,7 @@ fn move_clouds(
         place.rotate_y(DRIFT * time.delta_secs());
         if let Some(mut material) = materials.get_mut(&material.0) {
             material.base_color = (drifting.color.to_linear() * strength).with_alpha(1.0).into();
-            material.emissive = air.sky * (1.0 - strength);
+            material.emissive = light.sky * (1.0 - strength);
         }
     }
 }
@@ -369,6 +441,7 @@ mod tests {
     use super::*;
     use crate::{
         SimulationPlugin,
+        daylight::NIGHT,
         quality::{MemoryQualityStore, QualityPlugin},
         view::ViewPlugin,
         weather,
@@ -387,8 +460,9 @@ mod tests {
     #[test]
     fn the_player_sees_dark_clouds_and_wind_in_the_first_half_of_the_warning() {
         let air = later(Air::dry(), Weather::Dry, Some(Weather::Rain), 20.0);
-        assert!(air.sunlight < 0.5 * SUNLIGHT, "{air:?}");
-        assert!(air.sky.luminance() < 0.7 * SKY_DAY.to_linear().luminance(), "{air:?}");
+        assert!(air.sunlight < 0.5, "{air:?}");
+        let sky = air.sky(&Daylight::at(MORNING));
+        assert!(sky.luminance() < 0.7 * SKY_DAY.to_linear().luminance(), "{air:?}");
         assert!(air.wind > 0.8, "{air:?}");
         assert!(air.storm > 0.8, "{air:?}");
         assert_eq!(air.rain, 0.0);
@@ -397,7 +471,7 @@ mod tests {
     #[test]
     fn the_sun_grows_stronger_before_a_strong_sun() {
         let air = later(Air::dry(), Weather::Dry, Some(Weather::StrongSun), 20.0);
-        assert!(air.sunlight > 1.1 * SUNLIGHT, "{air:?}");
+        assert!(air.sunlight > 1.1, "{air:?}");
     }
 
     #[test]
@@ -542,7 +616,34 @@ mod tests {
             assert_eq!((shown(&mut app), casts_shadows(&mut app)), (vec!["Fair clouds"], false));
             assert_eq!(ground_colour(&app), Color::WHITE);
             let air = *app.world().resource::<Air>();
-            assert!((air.sunlight - SUNLIGHT).abs() < 10.0, "{air:?}");
+            assert!((air.sunlight - 1.0).abs() < 0.002, "{air:?}");
         }
+    }
+
+    #[test]
+    fn the_evening_casts_shadows_that_grow_from_nothing_and_the_night_casts_none() {
+        let reach = |hour| Air::dry().shadow_reach(&Daylight::at(hour));
+        assert_eq!((reach(12.0), reach(17.5), reach(21.0)), (0.0, SHADOW_DISTANCE, 0.0));
+        let steps: Vec<_> = (0..=200u8).map(|step| reach(16.0 + f32::from(step) / 100.0)).collect();
+        assert!(steps.windows(2).all(|pair| (pair[0] - pair[1]).abs() < 0.5), "{steps:?}");
+    }
+
+    #[test]
+    fn rain_hides_the_colours_of_the_evening() {
+        let sky = Air::of(Weather::Rain).sky(&Daylight::at(18.0));
+        assert!(sky.red < 1.2 * sky.blue, "{sky:?}");
+    }
+
+    #[test]
+    fn rain_at_night_keeps_the_road_in_sight() {
+        let light = StreetLight::of(&Daylight::at(NIGHT), &Air::of(Weather::Rain));
+        assert!(light.level.luminance() > 0.15, "{light:?}");
+    }
+
+    #[test]
+    fn rain_is_darker_at_night_than_by_day() {
+        let level =
+            |hour| StreetLight::of(&Daylight::at(hour), &Air::of(Weather::Rain)).level.luminance();
+        assert!(level(NIGHT) < 0.5 * level(12.0));
     }
 }

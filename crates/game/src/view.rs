@@ -64,12 +64,6 @@ pub(crate) const CREAM: Color = Color::srgb_u8(0xea, 0xdf, 0xc8);
 /// Taller than the client behind, so the camera sees both.
 pub(crate) const DRIVER_SIZE: Vec3 = Vec3::new(0.45, 1.15, 0.4);
 
-// On level ground, sun and sky add up to 1 for the camera: the ground shows its approved colours.
-pub(crate) const SUNLIGHT: f32 = 4_900.0;
-pub(crate) const SKY_LIGHT: f32 = 250.0;
-/// From the ground to the sun: low, on the right and behind the player. The far wall of a hole and
-/// the near side of a bump catch the light, and the other sides lose it.
-const TO_THE_SUN: Vec3 = Vec3::new(18.0, 18.0, 28.0);
 /// The light sees each slope of the ground this many times steeper than it is. The real slopes are
 /// too gentle to show a hole.
 const SHOWN_SLOPE: f32 = 4.0;
@@ -111,7 +105,7 @@ pub(crate) const DRY_ROUGHNESS: f32 = 1.0;
 #[derive(Resource)]
 pub(crate) struct Earth(pub(crate) Handle<StandardMaterial>);
 
-/// Camera, light, grey-box shapes and the controls of keyboard, mouse and gamepad.
+/// Camera, grey-box shapes and the controls of keyboard, mouse and gamepad.
 pub struct ViewPlugin;
 
 impl Plugin for ViewPlugin {
@@ -121,7 +115,6 @@ impl Plugin for ViewPlugin {
         let earth = world.resource_mut::<Assets<StandardMaterial>>().add(earth);
         app.insert_resource(Earth(earth))
             .add_plugins(StreamingPlugin::<StandardMaterial>::new(TextureTier::Low.config()))
-            .insert_resource(GlobalAmbientLight { brightness: SKY_LIGHT, ..default() })
             .init_resource::<CameraLook>()
             .init_resource::<LookInput>()
             .init_resource::<LookSettings>()
@@ -148,10 +141,6 @@ fn spawn_camera(mut commands: Commands) {
         Tonemapping::None,
         Transform::from_translation(CAMERA_OFFSET).looking_at(LOOK_TARGET, Vec3::Y),
         StreamingViewer::new(textures::LOOKAHEAD),
-    ));
-    commands.spawn((
-        DirectionalLight { illuminance: SUNLIGHT, ..default() },
-        Transform::from_translation(TO_THE_SUN).looking_at(Vec3::ZERO, Vec3::Y),
     ));
 }
 
@@ -563,8 +552,18 @@ fn clear_camera(
 #[cfg(test)]
 mod tests {
     use super::*;
-    use crate::ground;
+    use crate::{
+        daylight::{MORNING, NIGHT},
+        ground,
+        lamps::{self, HEADLAMP_POWER},
+        weather::Day,
+    };
     use avian3d::prelude::Collider;
+    use benskin_sim::{
+        relief::Hole,
+        riding::{ACCELERATION, TOP_SPEED},
+        weather::{Sky, Weather},
+    };
     use bevy::{
         camera::Exposure,
         input::{
@@ -646,12 +645,17 @@ mod tests {
         assert_eq!(*app.world().resource::<Controls>(), Controls { throttle: 1.0, steer: 0.0 });
     }
 
-    /// The street with everything that the player sees.
+    /// The street with everything that the player sees, in the morning.
     fn dressed_street() -> App {
+        dressed_street_at(MORNING)
+    }
+
+    fn dressed_street_at(hour: f32) -> App {
         let mut app = App::new();
         app.init_resource::<Assets<Mesh>>().init_resource::<Assets<StandardMaterial>>();
         app.add_plugins((MinimalPlugins, TransformPlugin, InputPlugin))
-            .add_plugins((crate::SimulationPlugin, ViewPlugin));
+            .add_plugins((crate::SimulationPlugin, ViewPlugin))
+            .insert_resource(Day::under(Sky::always(Weather::Dry)).at_hour(hour));
         app.finish();
         app.cleanup();
         app.update();
@@ -1031,5 +1035,82 @@ mod tests {
         let darkest = darkest.min_by(f32::total_cmp).unwrap();
         println!("darkest slope {darkest}");
         assert!(darkest > 0.35, "{darkest}");
+    }
+
+    /// Every half hour from the morning to the moment when the lamps are up.
+    fn hours() -> impl Iterator<Item = f32> {
+        (0..=26u8).map(|half| MORNING + f32::from(half) / 2.0)
+    }
+
+    /// The walls of a hole that face the player who comes from +z, one who comes from -z, and the
+    /// two sides of the street.
+    fn walls(app: &mut App, hole: &Hole) -> [Vec3; 4] {
+        let (x, z) = (hole.half_width / 2.0, hole.half_length / 2.0);
+        [(0.0, -z), (0.0, z), (-x, 0.0), (x, 0.0)]
+            .map(|(aside, along)| seen_normal(app, hole.x + aside, hole.z + along))
+    }
+
+    #[test]
+    fn a_pothole_has_a_light_and_a_dark_side_until_the_sun_sets() {
+        let hole = street::hole(1.6, -35.0);
+        for hour in hours().filter(|hour| *hour <= 18.0) {
+            let mut app = dressed_street_at(hour);
+            let seen = walls(&mut app, &hole).map(|normal| brightness(&mut app, normal));
+            let light = seen.into_iter().fold(f32::MIN, f32::max);
+            let dark = seen.into_iter().fold(f32::MAX, f32::min);
+            println!("at {hour}: {seen:?}");
+            assert!(light > 1.4 * dark, "at {hour}: {light} looks like {dark}");
+        }
+    }
+
+    #[test]
+    fn at_no_hour_does_a_slope_turn_black() {
+        let steepest = [Vec3::X, Vec3::NEG_X, Vec3::Z, Vec3::NEG_Z]
+            .map(|side| (Vec3::Y + side * STEEPEST_SHOWN).normalize());
+        for hour in hours() {
+            let darkest = if hour <= 18.0 { 0.35 } else { 0.15 };
+            let mut app = dressed_street_at(hour);
+            for normal in steepest {
+                let seen = brightness(&mut app, normal);
+                println!("at {hour}: {seen}");
+                assert!(seen > darkest, "{seen} at {hour}");
+            }
+        }
+    }
+
+    /// How bright the headlamp makes ground that lies `ahead` of the bike and faces along
+    /// `normal`, by the formula of Bevy for a spot light.
+    fn headlamp_on(ahead: f32, normal: Vec3) -> f32 {
+        let (beam, place) = lamps::headlamp();
+        let away = Vec3::new(0.0, 0.0, -ahead) - place.translation;
+        let distance = away.length();
+        let towards = away / distance;
+        let (inner, outer) = (beam.inner_angle.cos(), beam.outer_angle.cos());
+        let cone = ((place.forward().dot(towards) - outer) / (inner - outer)).clamp(0.0, 1.0);
+        let fades = (1.0 - (distance / beam.range).powi(4)).clamp(0.0, 1.0);
+        let strength = (cone * fades / distance).powi(2) * HEADLAMP_POWER / (4.0 * PI);
+        strength * normal.dot(-towards).max(0.0) / PI * Exposure::default().exposure()
+    }
+
+    /// Without any street lamp, as between two of them on the lowest tier.
+    #[test]
+    fn at_night_a_pothole_shows_early_enough_to_brake() {
+        const REACTION: f32 = 1.0;
+        let speed = 0.3 * TOP_SPEED;
+        let stops_in = speed * REACTION + speed * speed / (2.0 * ACCELERATION);
+        let hole = street::hole(1.6, -35.0);
+        let mut app = dressed_street_at(NIGHT);
+        let [facing, away, ..] = walls(&mut app, &hole);
+        for (facing, away, side) in [(facing, away, 1.0), (away, facing, -1.0)] {
+            // The headlamp always looks towards -z here, so turn the ground instead.
+            let turned = |normal: Vec3| normal * Vec3::new(1.0, 1.0, side);
+            for ahead in [stops_in + 1.0, 8.0, 12.0] {
+                let mut seen =
+                    |normal| brightness(&mut app, normal) + headlamp_on(ahead, turned(normal));
+                let (light, dark) = (seen(facing), seen(away));
+                println!("{ahead} m ahead: {light} beside {dark}");
+                assert!(light > 1.4 * dark, "{ahead} m ahead: {light} looks like {dark}");
+            }
+        }
     }
 }

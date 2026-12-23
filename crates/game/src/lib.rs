@@ -11,11 +11,13 @@ pub mod bike_motion;
 pub mod bike_view;
 pub mod client;
 pub mod clouds;
+pub mod daylight;
 pub mod edge;
 pub mod frame_log;
 pub mod ground;
 pub mod hazard;
 pub mod hud;
+pub mod lamps;
 pub mod look;
 pub mod parts;
 pub mod parts_view;
@@ -53,6 +55,7 @@ impl Plugin for SimulationPlugin {
             edge::EdgePlugin,
             ground::GroundPlugin,
             hazard::HazardPlugin,
+            lamps::LampsPlugin,
             parts::PartsPlugin,
             props::PropsPlugin,
             purse::PursePlugin,
