@@ -9,6 +9,7 @@ use bevy::{prelude::*, world_serialization::WorldInstanceReady};
 
 use crate::{
     bike::{self, Bike},
+    light,
     view::{CREAM, DRIVER_SIZE},
 };
 
@@ -68,5 +69,5 @@ fn leave_only_the_driver(
     let driver = Cuboid::from_size(DRIVER_SIZE).mesh().build().translated_by(middle);
     commands
         .entity(bike.parent())
-        .insert((Mesh3d(meshes.add(driver)), MeshMaterial3d(materials.add(CREAM))));
+        .insert((Mesh3d(meshes.add(driver)), MeshMaterial3d(materials.add(light::matte(CREAM)))));
 }
