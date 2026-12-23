@@ -66,7 +66,8 @@ pub struct Learned {
 }
 
 impl Learned {
-    const ALL: Self = Self { steer: true, accelerate: true, brake: true };
+    /// Every gesture learned: no hint shows.
+    pub const ALL: Self = Self { steer: true, accelerate: true, brake: true };
 
     /// Remembers what `controls` shows. A player on the keyboard needs no hint for the thumbs.
     fn after(self, controls: Controls, touching: bool) -> Self {

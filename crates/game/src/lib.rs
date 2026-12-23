@@ -11,6 +11,7 @@ pub mod client;
 pub mod ground;
 pub mod hazard;
 pub mod hud;
+pub mod look;
 pub mod props;
 pub mod sign;
 pub mod street;
