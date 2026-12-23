@@ -8,7 +8,8 @@ use std::{
 use benskin::{
     SimulationPlugin,
     bike::{self, Bike},
-    bike_view::{BikeModel, BikeViewPlugin, Driver},
+    bike_view::{BikeModel, BikeViewPlugin},
+    view::ViewPlugin,
 };
 use bevy::{
     log::LogPlugin,
@@ -33,6 +34,7 @@ fn game(asset_folder: &str) -> App {
             .disable::<WinitPlugin>()
             .disable::<LogPlugin>(),
         SimulationPlugin,
+        ViewPlugin,
         BikeViewPlugin,
     ));
     app.finish();
@@ -195,23 +197,52 @@ fn the_bike_stays_inside_its_triangle_limit() {
     assert!((1_000..=6_000).contains(&triangles), "{triangles} triangles");
 }
 
+/// What the bike itself draws, without its model: the lowest and the highest corner.
+fn box_of_the_bike(app: &mut App) -> Option<(Vec3, Vec3)> {
+    let world = app.world_mut();
+    let mesh = world.query_filtered::<&Mesh3d, With<Bike>>().single(world).ok()?;
+    let points = world.resource::<Assets<Mesh>>().get(&mesh.0)?;
+    let points = points.attribute(Mesh::ATTRIBUTE_POSITION)?.as_float3()?;
+    let points = points.iter().map(|&at| Vec3::from(at));
+    Some(points.fold((Vec3::MAX, Vec3::MIN), |(low, high), at| (low.min(at), high.max(at))))
+}
+
+fn is_the_whole_bike((low, high): (Vec3, Vec3)) -> bool {
+    (high.z - low.z - bike::SIZE.z).abs() < 0.01
+}
+
+#[test]
+fn the_box_shows_until_the_model_is_loaded() {
+    let mut app = game("assets");
+    app.update();
+    assert!(is_the_whole_bike(box_of_the_bike(&mut app).unwrap()));
+    drawn(&mut app).unwrap();
+    assert!(!is_the_whole_bike(box_of_the_bike(&mut app).unwrap()), "the box hides the model");
+}
+
 #[test]
 fn the_driver_sits_on_the_seat() {
     let mut app = game("assets");
     let seat = ends([part(&drawn(&mut app).unwrap(), "seat").unwrap()]);
-    let world = app.world_mut();
-    let driver = world.query_filtered::<&Transform, With<Driver>>().single(world).unwrap();
-    assert!((seat.0.z..seat.1.z).contains(&driver.translation.z), "the driver is at {driver:?}");
+    let driver = box_of_the_bike(&mut app).unwrap();
+    assert!(seat.0.z < driver.0.z && driver.1.z < seat.1.z, "{driver:?} is not over {seat:?}");
+    assert!((seat.0.y..seat.1.y).contains(&driver.0.y), "{driver:?} is not on {seat:?}");
 }
 
 #[test]
-fn a_bike_made_of_boxes_replaces_a_missing_model() {
+fn the_box_stays_when_the_model_is_missing() {
     let mut app = game("no-such-folder");
-    let parts = drawn(&mut app).unwrap();
-    let (low, high) = ends(&parts);
-    assert_eq!(parts.len(), 1);
-    assert!((high.z - low.z - bike::SIZE.z).abs() < 0.01, "it is {} m long", high.z - low.z);
+    let model = |app: &mut App| {
+        let world = app.world_mut();
+        let model =
+            world.query_filtered::<&WorldAssetRoot, With<BikeModel>>().single(world).ok()?;
+        world.resource::<AssetServer>().get_load_state(model.id())
+    };
+    let start = Instant::now();
+    while start.elapsed() < LONGEST_LOAD && !model(&mut app).is_some_and(|it| it.is_failed()) {
+        app.update();
+    }
+    assert!(model(&mut app).unwrap().is_failed());
     app.update();
-    let world = app.world_mut();
-    assert_eq!(world.query_filtered::<(), With<Driver>>().iter(world).count(), 0, "two drivers");
+    assert!(is_the_whole_bike(box_of_the_bike(&mut app).unwrap()));
 }

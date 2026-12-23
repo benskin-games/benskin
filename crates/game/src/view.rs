@@ -90,6 +90,7 @@ impl Plugin for ViewPlugin {
 
         let bump = Cylinder::new(street::BUMP_RADIUS, street::BUMP_LENGTH);
         let boxed = Cuboid::from_size;
+        add_look::<Bike>(app, bike_mesh(), Color::WHITE);
         add_look::<Bump>(app, bump.mesh().resolution(96), Color::srgb(0.95, 0.8, 0.2));
         add_look::<Puddle>(app, flat(hazard::PUDDLE_SIZE), Color::srgb(0.25, 0.4, 0.55));
         add_look::<Goat>(app, boxed(hazard::GOAT_SIZE), Color::srgb(0.93, 0.9, 0.82));
@@ -158,9 +159,8 @@ fn dress<Body: Component>(
     }
 }
 
-/// A yellow box with red side covers on two dark wheels, with its driver. It replaces a missing
-/// model of the bike.
-pub(crate) fn bike_mesh() -> Mesh {
+/// A yellow box with red side covers on two dark wheels, with its driver.
+fn bike_mesh() -> Mesh {
     let radius = bike::SIZE.x / 2.0;
     let body = Vec3::new(bike::SIZE.x, bike::SIZE.y - radius, bike::SIZE.z);
     let mut mesh = painted(Cuboid::from_size(body).into(), RIPE_PLANTAIN)

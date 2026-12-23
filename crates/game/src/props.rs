@@ -99,14 +99,6 @@ fn dress(
     }
 }
 
-/// Says which model is missing, and what to do about it.
-pub(crate) fn report_missing_model(failure: &AssetLoadFailedEvent<WorldAsset>) {
-    error!(
-        "cannot load {}: a plain shape replaces it. Install the game again, or restore the file from git.",
-        failure.path.without_label()
-    );
-}
-
 /// Without this, the player would hit a bench that nobody can see.
 fn replace_missing_models(
     mut commands: Commands,
@@ -116,8 +108,12 @@ fn replace_missing_models(
     benches: Query<(Entity, &WorldAssetRoot), With<Bench>>,
 ) {
     for failure in failures.read() {
+        // This is the only message for every model, that of the bike included.
+        error!(
+            "cannot load {}: a plain shape stands in for it. Install the game again, or restore the file from git.",
+            failure.path.without_label()
+        );
         for (bench, _) in benches.iter().filter(|(_, model)| model.id() == failure.id) {
-            report_missing_model(failure);
             let shape = Cuboid::from_size(BENCH_SIZE).mesh().build();
             commands.entity(bench).insert((
                 Mesh3d(meshes.add(shape.translated_by(Vec3::Y * BENCH_SIZE.y / 2.0))),

@@ -10,7 +10,7 @@ use crate::bike::{self, Bike};
 pub const SIZE: Vec3 = Vec3::new(0.45, 0.9, 0.45);
 
 /// Where a client sits: above the ground, and behind the middle of the bike, in metres.
-const SEAT: Vec3 = Vec3::new(0.0, 0.83, 0.67);
+const SEAT: Vec3 = Vec3::new(0.0, 0.83, 0.7);
 
 /// Someone sitting behind the driver.
 #[derive(Component, Default)]
