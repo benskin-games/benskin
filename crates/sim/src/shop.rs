@@ -74,7 +74,9 @@ pub enum Refusal {
     NotEnoughMoney,
 }
 
-/// Buys an object and fits it to the bike. The wallet is already charged.
+/// Buys an object, takes its price from the wallet and fits it to the bike.
+///
+/// The outcome reports what was paid. The caller must not take it from the wallet again.
 ///
 /// An object is bought once, so [`Refusal::AlreadyFitted`] wins over
 /// [`Refusal::NotEnoughMoney`]. A refusal leaves the wallet and the kit unchanged.

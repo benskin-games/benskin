@@ -14,6 +14,9 @@ pub enum TariffError {
     /// Rain shortens a ride, but the ride must still take time.
     #[error("time.saved_by_rain must be less than time.ride")]
     NoRideInTheRain,
+    /// A purchase must never give money.
+    #[error("no price in shop may be negative")]
+    NegativePrice,
 }
 
 /// Every number the game balance depends on.
@@ -101,7 +104,8 @@ impl Tariffs {
     ///
     /// # Errors
     ///
-    /// Returns [`TariffError`] when the text is malformed or a ride takes no time.
+    /// Returns [`TariffError`] when the text is malformed, a ride takes no time or a price of the
+    /// shop is negative.
     pub fn from_toml(text: &str) -> Result<Self, TariffError> {
         let tariffs: Self = toml::from_str(text)?;
         if tariffs.time.ride == 0 {
@@ -109,6 +113,10 @@ impl Tariffs {
         }
         if tariffs.time.saved_by_rain >= tariffs.time.ride {
             return Err(TariffError::NoRideInTheRain);
+        }
+        let ShopTariffs { umbrella, padlock, finish } = tariffs.shop;
+        if [umbrella, padlock, finish].iter().any(|price| price.is_negative()) {
+            return Err(TariffError::NegativePrice);
         }
         Ok(tariffs)
     }
@@ -143,5 +151,14 @@ mod tests {
         let text = include_str!("../../../data/tariffs.toml")
             .replace("saved_by_rain = 10", "saved_by_rain = 80");
         assert!(matches!(Tariffs::from_toml(&text), Err(TariffError::NoRideInTheRain)));
+    }
+
+    #[test]
+    fn refuses_an_object_that_gives_money() {
+        for price in ["umbrella = ", "padlock = ", "finish = "] {
+            let text =
+                include_str!("../../../data/tariffs.toml").replace(price, &format!("{price}-"));
+            assert!(matches!(Tariffs::from_toml(&text), Err(TariffError::NegativePrice)));
+        }
     }
 }
