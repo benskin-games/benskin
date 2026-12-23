@@ -11,6 +11,7 @@ pub mod hud;
 pub mod props;
 pub mod sign;
 pub mod street;
+pub mod textures;
 pub mod touch;
 pub mod view;
 

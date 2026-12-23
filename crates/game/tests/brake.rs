@@ -44,14 +44,18 @@ fn speed(app: &mut App) -> f32 {
 
 /// Rides at full speed, then holds the brake until the bike no longer goes forward.
 fn braked_to_a_stop() -> (App, u32) {
+    stopped_by(BRAKE)
+}
+
+fn stopped_by(controls: Controls) -> (App, u32) {
     let mut app = new_app();
     hold(&mut app, RIDE, 180);
     assert!(speed(&mut app) > 13.0, "the bike only reached {} m/s", speed(&mut app));
     let mut frames = 0;
     while speed(&mut app) >= 0.05 {
-        hold(&mut app, BRAKE, 1);
+        hold(&mut app, controls, 1);
         frames += 1;
-        assert!(frames < 200, "the brake never stopped the bike");
+        assert!(frames < 400, "the bike never stopped");
     }
     (app, frames)
 }
@@ -60,6 +64,14 @@ fn braked_to_a_stop() -> (App, u32) {
 fn the_brake_stops_a_bike_at_full_speed_in_two_seconds() {
     let (_, frames) = braked_to_a_stop();
     assert!(FRAME * frames < Duration::from_secs(2), "{frames} frames");
+}
+
+/// The ground alone slows the bike, so a brake that does nothing would also stop it in the end.
+#[test]
+fn the_brake_stops_the_bike_much_sooner_than_letting_go() {
+    let (_, braked) = braked_to_a_stop();
+    let (_, let_go) = stopped_by(Controls::default());
+    assert!(braked * 4 < let_go * 3, "{braked} frames with the brake, {let_go} without");
 }
 
 /// Or a player who only wants to stop would roll backwards before lifting the thumb.

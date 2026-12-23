@@ -69,7 +69,6 @@ pub(crate) fn controls(
 /// Whether a thumb slid down far enough to brake. A thumb that landed near the bottom of the
 /// screen needs half the room left under it, or it could never brake.
 fn brakes(start: f32, position: f32, height: f32) -> bool {
-    let height = if height.is_finite() { height.max(1.0) } else { 1.0 };
     let room = (height - start) / 2.0;
     let travel = (height * BRAKE_TRAVEL).min(room).max(height * SHORTEST_BRAKE_TRAVEL);
     position - start > travel
