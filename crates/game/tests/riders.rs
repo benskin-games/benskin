@@ -5,7 +5,7 @@ use std::time::Duration;
 use avian3d::prelude::*;
 use benskin::{
     SimulationPlugin,
-    bike::{self, Bike, Controls, Motorbike, Wobbling},
+    bike::{self, Bike, Controls, Feel, Motorbike, Wobbling},
     client::Client,
     ground::Shape,
     hazard::{pothole, puddle},
@@ -18,7 +18,7 @@ use benskin_sim::{
     comfort::Mood,
     contact::Wobble,
     relief::Relief,
-    riding::TOP_SPEED,
+    riding::{Handling, TOP_SPEED},
     traffic::{Manner, Side},
 };
 use bevy::{prelude::*, time::TimeUpdateStrategy};
@@ -35,6 +35,8 @@ fn new_app(traffic: Traffic, shape: Shape) -> App {
 fn app_on(road: RidersRoad, traffic: Traffic, shape: Shape) -> App {
     let mut app = App::new();
     app.add_plugins((MinimalPlugins, TransformPlugin, SimulationPlugin, RidersPlugin))
+        // These tests count on the quick start and turns of the other riders.
+        .insert_resource(Feel(Handling::OTHERS))
         .insert_resource(TimeUpdateStrategy::ManualDuration(STEP))
         .insert_resource(shape)
         .insert_resource(traffic)

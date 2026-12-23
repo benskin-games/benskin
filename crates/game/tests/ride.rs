@@ -4,17 +4,19 @@ use std::time::Duration;
 
 use benskin::{
     SimulationPlugin,
-    bike::{Bike, Controls},
+    bike::{Bike, Controls, Feel},
     client::Client,
     ground::Shape,
 };
-use benskin_sim::relief::Relief;
+use benskin_sim::{relief::Relief, riding::Handling};
 use bevy::{ecs::query::QuerySingleError, prelude::*, time::TimeUpdateStrategy};
 
 /// On flat ground, so each test judges the bike and the speed bumps alone.
 fn app_after(controls: Controls, frames: u32) -> App {
     let mut app = App::new();
     app.add_plugins((MinimalPlugins, TransformPlugin, SimulationPlugin))
+        // These tests count on the quick start and turns of the other riders.
+        .insert_resource(Feel(Handling::OTHERS))
         .insert_resource(TimeUpdateStrategy::ManualDuration(Duration::from_millis(16)))
         .insert_resource(Shape(Relief::flat()));
     app.finish();

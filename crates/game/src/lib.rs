@@ -44,7 +44,6 @@ pub mod street;
 pub mod textures;
 pub mod touch;
 pub mod town;
-pub mod tuning;
 pub mod view;
 pub mod walking;
 pub mod weather;
@@ -102,7 +101,6 @@ pub fn add_game_plugins(app: &mut App, store: impl quality::QualityStore) {
             walking::WalkingPlugin,
             puffs::PuffsViewPlugin,
         ),
-        tuning::TuningPlugin,
         quality::QualityPlugin::new(store),
     ));
 }
