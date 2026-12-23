@@ -14,6 +14,8 @@ use fastrand::Rng;
 const STEP: f32 = 1.0 / 64.0;
 const STREET: f32 = 300.0;
 const BIKE_LENGTH: f32 = 1.9;
+/// Closer than this to the side of another bike, a rider does not ride past it at speed.
+const ROOM: f32 = 0.35;
 /// The slowest rider needs about 60 s alone.
 const TIME_LIMIT: f32 = 240.0;
 /// Two bikes that are in each other's way for longer are stuck.
@@ -219,7 +221,7 @@ impl Street {
             let width = one.rider.manner().half_width() + other.rider.manner().half_width();
             one.towards != other.towards
                 && (0.0..10.0).contains(&((other.along - one.along) * one.towards))
-                && (one.x - other.x).abs() < width
+                && (one.x - other.x).abs() < width + ROOM
         })
     }
 }

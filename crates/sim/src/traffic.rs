@@ -48,7 +48,7 @@ impl Side {
 pub struct Signals {
     /// An arm held out: the rider goes to that side, around a hazard or to give way.
     pub arm_out: Option<Side>,
-    /// An arm held up: the rider brakes.
+    /// An arm held up: the rider brakes, or backs away.
     pub arm_up: bool,
     /// A turned head: the rider overtakes on that side.
     pub head: Option<Side>,
@@ -405,7 +405,7 @@ impl Rider {
             return;
         };
         let before = self.meeting;
-        let face_to_face = nearest.ahead < FACE_TO_FACE;
+        let face_to_face = (0.0..FACE_TO_FACE).contains(&nearest.ahead);
         let blocked = match before {
             Some(meeting) if face_to_face => meeting.blocked + seconds,
             _ => 0.0,
@@ -916,8 +916,10 @@ mod tests {
             let signals = Signals { arm_out: Some(Side::Right), ..Signals::default() };
             let bikes = [OtherBike { signals, faces_me: true, ..bike(across, 5.0, 0.0) }];
             let sight = Sight { across, speed: 0.0, hazards: &[], bikes: &bikes, client: None };
-            let last = choices(&mut rider, &sight, STUBBORN_FOR + 0.5).pop().unwrap();
-            assert!(!last.signals.light, "seed {seed} still does not give way");
+            let choices = choices(&mut rider, &sight, STUBBORN_FOR + 0.5);
+            let stubborn = choices.iter().filter(|choice| choice.signals.light).count();
+            let seconds = stubborn as f32 * BEAT;
+            assert!((STUBBORN_FOR - 0.2..STUBBORN_FOR + 0.2).contains(&seconds), "{seconds} s");
         }
     }
 
