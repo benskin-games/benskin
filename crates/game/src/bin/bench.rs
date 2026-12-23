@@ -4,6 +4,7 @@
 use benskin::{
     SimulationPlugin,
     bench::RidePlugin,
+    bike_motion::BikeMotionPlugin,
     bike_view::BikeViewPlugin,
     props::PropsViewPlugin,
     riders::{RidersPlugin, Traffic},
@@ -34,12 +35,15 @@ fn bench() -> Result<AppExit, Box<dyn std::error::Error>> {
             // As in the game: the models have no `.meta` file.
             .set(AssetPlugin { meta_check: AssetMetaCheck::Never, ..default() }),
     )
-    .add_plugins((SimulationPlugin, ViewPlugin, BikeViewPlugin, PropsViewPlugin))
+    .add_plugins((SimulationPlugin, ViewPlugin, BikeViewPlugin, BikeMotionPlugin, PropsViewPlugin))
     .add_plugins(RidePlugin::default())
     .add_plugins(BenchPlugin::new(options)?);
     if riders > 0 {
-        app.add_plugins((RidersPlugin, RidersViewPlugin))
-            .insert_resource(Traffic { from_the_front: riders, ..default() });
+        app.add_plugins((RidersPlugin, RidersViewPlugin)).insert_resource(Traffic {
+            from_the_front: riders.div_ceil(2),
+            same_way: riders / 2,
+            ..default()
+        });
         let mut scene = app.world_mut().resource_mut::<Scene>();
         scene.notes = vec![format!("no chase, and {riders} other riders on the street")];
     }

@@ -13,6 +13,9 @@ use crate::riding::TOP_SPEED;
 
 /// How long a signal shows before the move it announces.
 pub const NOTICE: f32 = 0.7;
+/// The shortest time a rider holds an arm, or the others could not read it. Only the light replaces
+/// an arm sooner.
+pub const READABLE: f32 = 0.5;
 /// How long a rider stands still for a client who waves.
 pub const BOARDING: f32 = 4.0;
 /// Steps of the physics between two choices of one rider. At 64 steps per second, a rider chooses
@@ -21,6 +24,9 @@ pub const STEPS_PER_CHOICE: u32 = 6;
 
 /// Half the width of the road. No part of a rider or of a load goes beyond it.
 pub const ROAD_HALF_WIDTH: f32 = 4.0;
+
+/// How far beside the road people wait, in metres.
+const BESIDE_THE_ROAD: f32 = 0.8;
 
 /// Whether this rider chooses at this step. Riders take turns, so few of them choose at once.
 #[must_use]
@@ -118,6 +124,16 @@ impl Manner {
     }
 }
 
+/// Where someone waits for a moto-taxi, beside a road that is `length` long. The first number is
+/// across the road, from its middle, and the second along it, from its start. `turn` counts the
+/// people who waited there before.
+#[must_use]
+pub fn waiting_place(seed: u64, turn: u32, length: f32) -> (f32, f32) {
+    let mut rng = Rng::with_seed(seed ^ u64::from(turn).wrapping_mul(0x9E37_79B9_7F4A_7C15));
+    let side = if rng.bool() { 1.0 } else { -1.0 };
+    (side * (ROAD_HALF_WIDTH + BESIDE_THE_ROAD), rng.f32() * length)
+}
+
 /// What a rider avoids on the road.
 #[derive(Debug, Clone, Copy, PartialEq, Eq)]
 pub enum HazardKind {
@@ -211,8 +227,8 @@ const ROOM: f32 = 0.35;
 const SECOND_THOUGHTS: f32 = 1.0;
 /// How long two bikes are in each other's way before both make way.
 const STUBBORN_FOR: f32 = 3.0;
-/// How far a rider can be from a client, and still stop for them.
-const SEES_CLIENT: (f32, f32) = (-5.0, 24.0);
+/// How far behind and how far ahead a client can be for a rider to stop for them.
+pub const SEES_CLIENT: (f32, f32) = (-5.0, 24.0);
 /// How hard a rider brakes when they plan a stop.
 const PLANNED_BRAKING: f32 = 6.0;
 /// Speed past a goat, as a share of the top speed.
@@ -358,6 +374,12 @@ impl Rider {
         }
     }
 
+    /// Whether the client who waved is on the bike now.
+    #[must_use]
+    pub fn took_the_client(&self) -> bool {
+        self.boarding == Boarding::Done
+    }
+
     fn brakes(&self) -> bool {
         self.braking.is_some_and(|shown| shown >= NOTICE)
     }
@@ -432,12 +454,29 @@ impl Rider {
         });
     }
 
+    /// Whether the arm or the head has to show its side a little longer, or nobody could read it.
+    /// A light replaces it at once: the rider just decided to keep their line.
+    fn holds_the_arm(&mut self, seconds: f32) -> bool {
+        if self.meeting.is_some_and(|meeting| !meeting.yields) {
+            return false;
+        }
+        match &mut self.leaving {
+            Some(to) if to.shown < READABLE => {
+                to.shown += seconds;
+                true
+            }
+            _ => false,
+        }
+    }
+
     fn pick_line(&mut self, sight: &Sight, seconds: f32) {
         let stands_firm = sight.speed < 1.0
             && self.meeting.is_some_and(|meeting| meeting.blocked > 0.0 && !meeting.yields);
         if stands_firm {
-            self.leaving = None;
             self.line = sight.across;
+            if !self.holds_the_arm(seconds) {
+                self.leaving = None;
+            }
             return;
         }
         let edge = ROAD_HALF_WIDTH - self.manner.half_width();
@@ -452,12 +491,15 @@ impl Rider {
         if line == self.line || cost > stay - WORTH_MOVING {
             let arrived = (sight.across - self.line).abs() < 0.2;
             let announced = self.leaving.is_some_and(|to| to.shown >= NOTICE);
-            if arrived || !announced {
+            if (arrived || !announced) && !self.holds_the_arm(seconds) {
                 self.leaving = None;
             }
             return;
         }
         let side = Side::of(line - self.line);
+        if self.leaving.is_some_and(|to| to.side != side) && self.holds_the_arm(seconds) {
+            return;
+        }
         let overtakes = !self.yields()
             && sight.bikes.iter().any(|bike| self.slows(bike) && self.touches(self.line, bike));
         match &mut self.leaving {
@@ -531,7 +573,7 @@ impl Rider {
         let stops = self.boarding == Boarding::Riding && sees_client(sight).is_some();
         let slower = wanted < (sight.speed - STILL).max(0.0);
         self.braking = match self.braking {
-            Some(shown) if stops || slower => Some(shown + seconds),
+            Some(shown) if stops || slower || shown < READABLE => Some(shown + seconds),
             None if stops || slower => Some(0.0),
             _ => None,
         };
@@ -776,6 +818,28 @@ mod tests {
     }
 
     #[test]
+    fn a_rider_never_shows_an_arm_too_short_to_be_read() {
+        let mut arms = 0;
+        for ride in crowded_rides() {
+            for shows in [
+                (|signals| signals.arm_up) as fn(&Signals) -> bool,
+                |signals| signals.arm_out == Some(Side::Left),
+                |signals| signals.arm_out == Some(Side::Right),
+            ] {
+                let shown = shown_for(&ride, shows);
+                for (moment, shown) in ride.iter().zip(shown) {
+                    let signals = moment.choice.signals;
+                    if shown > 0.0 && !shows(&signals) && !signals.light {
+                        arms += 1;
+                        assert!(shown > READABLE - 0.01, "an arm for {shown} s before {moment:?}");
+                    }
+                }
+            }
+        }
+        assert!(arms > 200, "only {arms} arms");
+    }
+
+    #[test]
     fn a_rider_never_leaves_their_line_without_a_clue() {
         let mut moves = 0;
         for ride in crowded_rides() {
@@ -1007,6 +1071,33 @@ mod tests {
             assert!((still[0].along - 60.0).abs() < 6.0, "{manner:?} stops at {}", still[0].along);
             assert!(ride.last().unwrap().along > 80.0, "{manner:?} never leaves");
         }
+    }
+
+    #[test]
+    fn a_client_is_on_the_bike_once_the_rider_has_waited() {
+        let mut rider = Rider::new(Manner::Ordinary, 1);
+        let sight = Sight { across: 0.0, speed: 0.0, hazards: &[], bikes: &[], client: Some(1.0) };
+        let mut waited = 0.0;
+        while !rider.took_the_client() && waited < 20.0 {
+            rider.choose(&sight, BEAT);
+            waited += BEAT;
+        }
+        assert!((waited - BOARDING).abs() < 0.3, "{waited} s");
+        rider.choose(&Sight { client: None, ..sight }, BEAT);
+        assert!(!rider.took_the_client(), "the next client is another one");
+    }
+
+    #[test]
+    fn people_wait_beside_the_road_on_both_sides_and_all_along_it() {
+        let places: Vec<_> = (0..200).map(|turn| waiting_place(3, turn, 500.0)).collect();
+        assert!(places.iter().all(|(across, _)| across.abs() > ROAD_HALF_WIDTH + 0.5));
+        assert!(
+            places.iter().any(|place| place.0 > 0.0) && places.iter().any(|place| place.0 < 0.0)
+        );
+        assert!(places.iter().all(|(_, along)| (0.0..500.0).contains(along)));
+        assert!(
+            places.iter().any(|place| place.1 < 50.0) && places.iter().any(|place| place.1 > 450.0)
+        );
     }
 
     #[test]
