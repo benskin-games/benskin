@@ -71,7 +71,7 @@ const FAR_ROWS: u16 = 4;
 
 /// Height of the edge that hangs all around a mesh of the ground, in metres. It hides the gap
 /// between two meshes that show a different amount of detail.
-const SKIRT: f32 = 0.3;
+const SKIRT: f32 = 0.6;
 
 /// Camera, light, grey-box shapes and keyboard.
 pub struct ViewPlugin;
@@ -578,13 +578,17 @@ mod tests {
 
     /// The hanging edge hides the gap between two meshes, seen from inside or outside.
     #[test]
-    fn an_edge_hangs_all_around_each_mesh_of_the_ground() {
-        for (.., mesh) in drawn_ground(&mut dressed_street()) {
+    fn an_edge_hides_the_gap_around_each_mesh_of_the_ground() {
+        let mut app = dressed_street();
+        let relief = app.world().resource::<Shape>().0.clone();
+        // By the distance up to which the camera sees the mesh.
+        let mut off = [NEAR, MIDDLE, OUT_OF_SIGHT].map(|until| (until, 0.0f32));
+        for (place, range, mesh) in drawn_ground(&mut app) {
             let (top, edge): (Vec<&Triangle3d>, Vec<&Triangle3d>) =
                 mesh.iter().partition(|it| it.normal().unwrap().y > 0.5);
-            let corners = || top.iter().flat_map(|it| it.vertices);
-            let low = corners().reduce(Vec3::min).unwrap();
-            let high = corners().reduce(Vec3::max).unwrap();
+            let corners: Vec<Vec3> = top.iter().flat_map(|it| it.vertices).collect();
+            let low = corners.iter().copied().reduce(Vec3::min).unwrap();
+            let high = corners.iter().copied().reduce(Vec3::max).unwrap();
             let outwards = |it: &&Triangle3d| {
                 it.normal().unwrap().dot(it.centroid() - (low + high) / 2.0) > 0.0
             };
@@ -592,7 +596,24 @@ mod tests {
             let around = 2.0 * (high.x - low.x + high.z - low.z);
             let hanging: f32 = edge.iter().map(|it| it.area()).sum();
             assert!((hanging / (around * SKIRT) - 1.0).abs() < 0.01, "{hanging} m² for {around} m");
+
+            // How far each border is from the real height, halfway between two corners.
+            for (along, across, end) in [(2, 0, low), (2, 0, high), (0, 2, low), (0, 2, high)] {
+                let on_border = |at: &&Vec3| (at[across] - end[across]).abs() < 1e-3;
+                let mut border: Vec<Vec3> = corners.iter().filter(on_border).copied().collect();
+                border.sort_by(|one, other| one[along].total_cmp(&other[along]));
+                let detail = off.iter_mut().find(|(until, _)| *until == range.end_margin.end);
+                let widest = &mut detail.unwrap().1;
+                for pair in border.windows(2) {
+                    let middle = pair[0].midpoint(pair[1]) + place;
+                    *widest = widest.max((middle.y - relief.height(middle.x, middle.z)).abs());
+                }
+            }
         }
+        println!("borders off by up to {off:?}");
+        let [near, middle, far] = off.map(|(_, widest)| widest);
+        let gap = (near + near).max(near + middle).max(middle + far);
+        assert!(gap < SKIRT, "two meshes can be {gap} m apart");
     }
 
     /// Otherwise the bike would seem to float or to sink.
