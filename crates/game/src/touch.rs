@@ -1,4 +1,4 @@
-//! Touch controls: one thumb steers on the left, one accelerates on the right.
+//! Touch controls: one thumb steers on the left, one accelerates and brakes on the right.
 
 use bevy::prelude::*;
 
@@ -6,18 +6,23 @@ use crate::bike::Controls;
 
 /// Share of the screen width a steering thumb travels for full lock.
 const STEER_TRAVEL: f32 = 0.15;
+/// Share of the screen height that the right thumb slides down to brake.
+const BRAKE_TRAVEL: f32 = 0.08;
+/// A shorter slide is only a thumb that trembles, wherever it landed.
+const SHORTEST_BRAKE_TRAVEL: f32 = 0.02;
 
 /// Maps active fingers to the bike controls, or `None` when nothing touches the screen.
 ///
 /// A thumb that lands on the left half steers by moving sideways from where it landed.
-/// A thumb that lands on the right half holds the throttle open.
+/// A thumb that lands on the right half holds the throttle open, and brakes once it slides
+/// down. If one finger brakes, the bike brakes, whatever the others do.
 pub(crate) fn controls(
     fingers: impl IntoIterator<Item = (u64, Vec2, Vec2)>,
     screen: Vec2,
 ) -> Option<Controls> {
     let width = if screen.x.is_finite() { screen.x.max(1.0) } else { 1.0 };
     let mut touched = false;
-    let mut throttle = 0.0;
+    let mut throttle: Option<f32> = None;
     let mut steer: Option<(u64, f32)> = None;
 
     for (id, start, position) in fingers {
@@ -31,11 +36,24 @@ pub(crate) fn controls(
                 steer = Some((id, value));
             }
         } else {
-            throttle = 1.0;
+            let asked = if brakes(start.y, position.y, screen.y) { -1.0 } else { 1.0 };
+            throttle = Some(throttle.map_or(asked, |other| other.min(asked)));
         }
     }
 
-    touched.then(|| Controls { throttle, steer: steer.map_or(0.0, |(_, value)| value) })
+    touched.then(|| Controls {
+        throttle: throttle.unwrap_or(0.0),
+        steer: steer.map_or(0.0, |(_, value)| value),
+    })
+}
+
+/// Whether a thumb slid down far enough to brake. A thumb that landed near the bottom of the
+/// screen needs half the room left under it, or it could never brake.
+fn brakes(start: f32, position: f32, height: f32) -> bool {
+    let height = if height.is_finite() { height.max(1.0) } else { 1.0 };
+    let room = (height - start) / 2.0;
+    let travel = (height * BRAKE_TRAVEL).min(room).max(height * SHORTEST_BRAKE_TRAVEL);
+    position - start > travel
 }
 
 #[cfg(test)]
