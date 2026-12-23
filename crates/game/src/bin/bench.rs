@@ -8,6 +8,7 @@ use benskin::{
     bike_motion::BikeMotionPlugin,
     bike_view::BikeViewPlugin,
     clouds::CloudsViewPlugin,
+    daylight,
     parts_view::PartsViewPlugin,
     police::PolicePlugin,
     police_view::PoliceViewPlugin,
@@ -18,6 +19,7 @@ use benskin::{
     riders_view::RidersViewPlugin,
     runaway_view::RunawayViewPlugin,
     view::ViewPlugin,
+    weather::FirstHour,
 };
 use benskin_bench::{BenchOptions, BenchPlugin, QualityTier, Scene};
 use benskin_sim::quality::Quality;
@@ -87,6 +89,13 @@ fn bench() -> Result<AppExit, Box<dyn std::error::Error>> {
             name: tier.name().to_owned(),
             lowest: Some(&tier) == Quality::ALL.first(),
         });
+    }
+    if let Some(hour) = daylight::asked_hour() {
+        app.insert_resource(FirstHour(hour));
+        app.world_mut()
+            .resource_mut::<Scene>()
+            .notes
+            .push(format!("the ride starts at hour {hour}"));
     }
     Ok(app.run())
 }

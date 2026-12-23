@@ -3,7 +3,7 @@
 | Path | Holds | Depends on |
 |---|---|---|
 | `crates/sim` | Rules of encounters, the shape of the ground, how a bike rides, other moto-taxis, a touch between two bikes, potholes, puddles, goats, weather, client comfort, money, clients who flee, purchases, simulated days, the six passengers' lines | No engine |
-| `crates/game` | App, bike, clients who get on, pay or flee, the purse and the kiosk, broken parts and the workshop, police checks, other moto-taxis, uneven ground, street with bumps, potholes, puddles and goats, the bank at the edge of the ground, wooden bench, model of the bike and how it moves, sky, rain, camera, input, marks and hints for the thumbs, signs above the clients, texture limits of each tier, frame log | Bevy, Avian, `crates/sim`, `crates/streaming` |
+| `crates/game` | App, bike, clients who get on, pay or flee, the purse and the kiosk, broken parts and the workshop, police checks, other moto-taxis, uneven ground, street with bumps, potholes, puddles and goats, the bank at the edge of the ground, wooden bench, street lamps, model of the bike and how it moves, light of each hour, sky, rain, camera, input, marks and hints for the thumbs, signs above the clients, texture limits of each tier, frame log | Bevy, Avian, `crates/sim`, `crates/streaming` |
 | `crates/game/assets` | The clean models, and `SOURCES.txt`: where each one comes from | `benskin-assets` |
 | `crates/streaming` | [Texture streaming](texture-streaming.md), and what is near the viewer. Knows nothing about Benskin | Bevy |
 | `crates/bake` | The tool that turns each texture into every size, with BC7 and ETC2 encoders | Bevy, for PNG and KTX2 |
@@ -34,6 +34,16 @@
 | `BENSKIN_COMMIT` | The commit that a bench report names. `just bench` sets it |
 | `VERSION` | The version on the browser page: `local` by default, required when `CI` is set |
 
+## Start at another hour
+
+The day goes from 7:00 to 22:00 in 30 minutes, then the night stays. To start later, give the hour as a
+number from 7 to 22:
+
+| Where | Example |
+|---|---|
+| Computer, `just bench` included | `BENSKIN_HOUR=20.5 just play` |
+| Browser | `?hour=20.5` at the end of the address |
+
 ## Controls
 
 | Key | Action |
@@ -53,6 +63,7 @@
 | Gamepad right stick | Look around |
 | Gamepad right stick, pressed | Look back behind the bike |
 | N, not in release builds | Skip to the next change of weather |
+| H, not in release builds | Skip one hour, and go from the night back to the morning |
 | F2 | Swap what the left and right thumbs do, until the game closes. No menu has this option yet |
 | F3 | Change the look speed. The game saves it |
 | F4 | Turn looking up and down upside down. The game saves it |

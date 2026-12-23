@@ -12,11 +12,13 @@ use bevy::prelude::*;
 use crate::{
     bike::{self, Bike},
     client::Client,
+    daylight::{MORNING, NIGHT},
     parts::Damage,
 };
 
-/// The seed of the day. The same seed always gives the same weather.
-pub const SEED: u64 = 1383;
+/// The seed of the first day. The same seed always gives the same weather: rain in the late
+/// morning, then a strong sun, and a dry sunset and night.
+pub const SEED: u64 = 4099;
 
 /// Below this size, as a share of the usual size, a puddle is only damp earth.
 const SMALLEST_PUDDLE: f32 = 0.25;
@@ -27,13 +29,46 @@ pub struct Day {
     sky: Sky,
     /// In seconds.
     elapsed: f32,
+    /// The hour of a day that never passes.
+    still_at: f32,
 }
+
+/// The hour that the first day starts at, when it is not the morning.
+#[derive(Resource, Debug, Clone, Copy, PartialEq)]
+pub struct FirstHour(pub f32);
 
 impl Day {
     /// The morning of a day under this sky.
     #[must_use]
     pub fn under(sky: Sky) -> Self {
-        Self { sky, elapsed: 0.0 }
+        Self { sky, elapsed: 0.0, still_at: MORNING }
+    }
+
+    /// The same day at this hour, between the morning and the night.
+    #[must_use]
+    pub fn at_hour(mut self, hour: f32) -> Self {
+        let hour = hour.clamp(MORNING, NIGHT);
+        match self.sky.length() {
+            Some(length) => self.elapsed = (hour - MORNING) / (NIGHT - MORNING) * length as f32,
+            None => self.still_at = hour,
+        }
+        self
+    }
+
+    /// The hour now. The day goes from the morning to the night in its whole length, then the
+    /// night stays. Under a sky that never changes, the hour never changes either.
+    #[must_use]
+    pub fn hour(&self) -> f32 {
+        self.sky.length().map_or(self.still_at, |length| {
+            let share = (self.elapsed / length.max(1) as f32).min(1.0);
+            MORNING + (NIGHT - MORNING) * share
+        })
+    }
+
+    /// Jumps one hour ahead, and from the night to the morning.
+    pub fn skip_an_hour(&mut self) {
+        let next = if self.hour() < NIGHT { self.hour() + 1.0 } else { MORNING };
+        *self = self.clone().at_hour(next);
     }
 
     /// How long the day has lasted, in seconds.
@@ -116,8 +151,10 @@ impl Plugin for WeatherPlugin {
     }
 }
 
-fn start_the_day(mut commands: Commands) -> Result {
-    commands.insert_resource(morning(SEED, &Tariffs::shipped()?));
+fn start_the_day(mut commands: Commands, first: Option<Res<FirstHour>>) -> Result {
+    let day = morning(SEED, &Tariffs::shipped()?);
+    let hour = first.map_or(MORNING, |first| first.0);
+    commands.insert_resource(day.at_hour(hour));
     Ok(())
 }
 
@@ -160,5 +197,59 @@ fn tire_clients(day: Res<Day>, bike: Single<&Damage, With<Bike>>, mut clients: Q
     let share = day.weather().patience(false) * bike.0.patience();
     for mut client in &mut clients {
         client.set_patience(share);
+    }
+}
+
+#[cfg(test)]
+mod tests {
+    use super::*;
+
+    const LENGTH: u32 = 1_800;
+
+    fn day() -> Day {
+        Day::under(Sky::of_day(SEED, LENGTH))
+    }
+
+    fn after(seconds: f32) -> Day {
+        Day { elapsed: seconds, ..day() }
+    }
+
+    #[test]
+    fn a_day_goes_from_the_morning_to_the_night_and_the_night_stays() {
+        assert_eq!(day().hour(), MORNING);
+        assert_eq!(after(900.0).hour(), f32::midpoint(MORNING, NIGHT));
+        assert_eq!((after(1_800.0).hour(), after(9_000.0).hour()), (NIGHT, NIGHT));
+    }
+
+    #[test]
+    fn the_first_sunset_and_the_first_night_stay_dry() {
+        for hour in [17.6, 18.0, 18.5, 20.0, NIGHT] {
+            let evening = day().at_hour(hour);
+            assert_eq!((evening.weather(), evening.coming()), (Weather::Dry, None), "at {hour}");
+        }
+    }
+
+    #[test]
+    fn a_day_can_start_at_an_hour_and_goes_on_from_there() {
+        let mut evening = day().at_hour(18.0);
+        assert!((evening.hour() - 18.0).abs() < 1e-3);
+        evening.elapsed += 60.0;
+        assert!(evening.hour() > 18.4);
+    }
+
+    #[test]
+    fn under_a_sky_that_never_changes_the_hour_stays() {
+        let mut night = Day::under(Sky::always(Weather::Rain)).at_hour(21.0);
+        night.elapsed += 600.0;
+        assert_eq!(night.hour(), 21.0);
+    }
+
+    #[test]
+    fn skipping_hours_goes_through_the_night_back_to_the_morning() {
+        let mut day = day().at_hour(21.5);
+        day.skip_an_hour();
+        assert_eq!(day.hour(), NIGHT);
+        day.skip_an_hour();
+        assert_eq!(day.hour(), MORNING);
     }
 }
