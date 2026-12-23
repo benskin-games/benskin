@@ -70,6 +70,8 @@ fn lamp_post(x: f32, z: f32) -> impl Bundle {
         RigidBody::Static,
         Collider::compound(vec![(middle, Quat::IDENTITY, shape)]),
         Transform::from_xyz(x, 0.0, z),
+        // Its lamp is a child of it: without this, Bevy warns when it hangs on the post.
+        Visibility::default(),
     )
 }
 

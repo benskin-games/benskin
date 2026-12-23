@@ -8,14 +8,16 @@ use bevy::{
 
 use crate::{
     clouds::{FAIR, STORM},
-    light::{LightTheStreet, SKY_LIGHT, SUNLIGHT, TimeOfDay, WeatherLight, daylight_share},
+    light::{
+        DAY_SKY as SKY_DAY, GROUND_ROUGHNESS, LightTheStreet, SKY_LIGHT, SUNLIGHT, TimeOfDay,
+        WeatherLight, darkness, daylight_share,
+    },
     showers::Shower,
-    view::{self, CREAM, DRY_ROUGHNESS, Earth},
+    view::{self, CREAM, Earth},
     weather::{Day, Wetness},
 };
 
 // The approved colours, from `style/palette.toml` in the `benskin-assets` repository.
-const SKY_DAY: Color = Color::srgb_u8(0x9e, 0xc7, 0xe0);
 const SHEET_METAL: Color = Color::srgb_u8(0x9f, 0xa8, 0xab);
 const ASPHALT: Color = Color::srgb_u8(0x4a, 0x4a, 0x4f);
 const LATERITE_DUST: Color = Color::srgb_u8(0xc9, 0x8b, 0x5e);
@@ -153,6 +155,8 @@ struct Falling {
 #[derive(Component)]
 struct Drifting {
     color: Color,
+    /// Share of its strength that is left at full night.
+    night: f32,
     strength: fn(&Air) -> f32,
 }
 
@@ -215,8 +219,9 @@ fn spawn_clouds(
     mut meshes: ResMut<Assets<Mesh>>,
     mut materials: ResMut<Assets<StandardMaterial>>,
 ) {
-    let fair = Drifting { color: CREAM, strength: |air| air.fair };
-    let storm = Drifting { color: ASPHALT, strength: |air| air.storm };
+    // The pale clouds of a fair day are a bright grey against the night sky, so they fade into it.
+    let fair = Drifting { color: CREAM, night: 0.45, strength: |air| air.fair };
+    let storm = Drifting { color: ASPHALT, night: 1.0, strength: |air| air.storm };
     for (name, clouds, drifting) in [("Fair clouds", &FAIR, fair), ("Dark clouds", &STORM, storm)] {
         let material = StandardMaterial {
             perceptual_roughness: 1.0,
@@ -253,7 +258,8 @@ fn change_the_air(time: Res<Time>, day: Res<Day>, mut air: ResMut<Air>) {
 /// Says how the air changes the light of the hour. `light` applies it.
 fn weigh_the_light(air: Res<Air>, mut weather: ResMut<WeatherLight>) {
     // The air only comes close to a dry day again, so what is left of the rain counts as none. It
-    // must stay smaller than the change of one frame, which is about 1e-3.
+    // must stay smaller than the change of one frame, which is about 1e-3 at 60 frames per second
+    // and less at more.
     let share = |now: f32, dry: f32| {
         let share = now / dry;
         if (share - 1.0).abs() < 1e-4 { 1.0 } else { share }
@@ -290,7 +296,7 @@ fn wet_the_ground(
         let share = |dry: f32, soaked: f32| dry + (soaked - dry) * wetness.0;
         let tint = share(1.0, SOAKED_TINT);
         ground.base_color = LinearRgba::rgb(tint, tint, tint).into();
-        ground.perceptual_roughness = share(DRY_ROUGHNESS, SOAKED_ROUGHNESS);
+        ground.perceptual_roughness = share(GROUND_ROUGHNESS, SOAKED_ROUGHNESS);
         ground.reflectance = share(0.0, SOAKED_REFLECTANCE);
     }
 }
@@ -329,6 +335,7 @@ fn move_showers(
 /// Clouds come out of the colour of the sky, and go back into it.
 fn move_clouds(
     time: Res<Time>,
+    now: Res<TimeOfDay>,
     air: Res<Air>,
     background: Res<ClearColor>,
     camera: Single<&Transform, (With<Camera3d>, Without<Drifting>)>,
@@ -346,6 +353,8 @@ fn move_clouds(
         visibility.set_if_neq(shown);
         place.translation = camera.translation;
         place.rotate_y(DRIFT * time.delta_secs());
+        // Whether it shows at all goes by the air alone.
+        let strength = strength * 1f32.lerp(drifting.night, darkness(*now));
         if let Some(mut material) = materials.get_mut(&material.0) {
             material.base_color = (drifting.color.to_linear() * strength).with_alpha(1.0).into();
             material.emissive = background.0.to_linear() * (1.0 - strength);

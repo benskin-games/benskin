@@ -38,7 +38,8 @@
 
 ## Day and night
 
-The clock runs from 07:00 to 22:00, as one working day, and stops there. A later chosen time
+15 hours on the clock of the game are one working day of the rules. The game starts at 08:00, and
+the clock stops at 22:00. From an earlier chosen time it also runs to 22:00. A later chosen time
 stays.
 
 | Time | Light |

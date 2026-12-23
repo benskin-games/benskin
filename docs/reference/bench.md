@@ -14,6 +14,8 @@ the street.
 | `--riders N` | Puts N other moto-taxis on the street of `just bench` | 0 |
 | `--out FILE` | Writes the JSON there | A new file in `target/bench` |
 
+`just bench` takes the time of day from `BENSKIN_TIME` when it builds, and has no `--time` option.
+
 ## A run
 
 | Stage | Ends when | In the report |

@@ -8,6 +8,7 @@ use bevy::prelude::*;
 
 use crate::{
     bike,
+    lamps::LAMP_COLOR as LIGHT,
     riders::OtherRider,
     view::{CHARCOAL, CREAM, DRIVER_SIZE, bike_mesh_in, painted},
 };
@@ -20,7 +21,6 @@ const BIKE_COLORS: [Color; 4] = [
     Color::srgb_u8(0x3f, 0x7d, 0x3a),
     Color::srgb_u8(0xea, 0xdf, 0xc8),
 ];
-const LIGHT: Color = Color::srgb_u8(0xff, 0xc8, 0x70);
 
 const HEAD: f32 = 0.3;
 /// Length and thickness of an arm, in metres.

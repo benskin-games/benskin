@@ -54,7 +54,7 @@ impl Plugin for RidePlugin {
     }
 }
 
-/// The light costs more at night, so a report says when its ride starts. Call it after
+/// The light may cost more at night, so a report says when its ride starts. Call it after
 /// `choose_start_time`, on an app with the `RidePlugin`.
 ///
 /// Not a system: one more system in `Startup` changes the order in which the street spawns, and

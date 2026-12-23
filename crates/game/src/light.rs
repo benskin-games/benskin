@@ -18,12 +18,12 @@ use bevy::{
 
 use crate::{lamps::LampsPlugin, view::Earth};
 
-/// The daylight starts at this hour. The rules define only the length of a working day; the game
-/// shows that day as 07:00 to 22:00.
+/// The daylight starts at this hour.
 const FIRST_DAYLIGHT: f32 = 7.0;
 /// The last hour of daylight.
 const LAST_DAYLIGHT: f32 = 17.0;
-/// The hours that the game shows during one working day of the rules.
+/// 15 hours on the clock of the game are one working day of the rules. The game starts at 08:00,
+/// and the clock stops at 22:00. From an earlier chosen time it also runs to 22:00.
 const WORKING_DAY_HOURS: f32 = 15.0;
 /// The working day ends, and the clock stops, here.
 const END_OF_WORK: f32 = FIRST_DAYLIGHT + WORKING_DAY_HOURS;
@@ -49,7 +49,7 @@ const TO_THE_SUN: Vec3 = Vec3::new(18.0, 18.0, 28.0);
 const MORNING_TURN: f32 = 45.0;
 const EVENING_TURN: f32 = 30.0;
 /// `sky_day` of the approved palette.
-const DAY_SKY: Color = Color::srgb_u8(0x9e, 0xc7, 0xe0);
+pub(crate) const DAY_SKY: Color = Color::srgb_u8(0x9e, 0xc7, 0xe0);
 /// `sky_night` of the approved palette.
 const NIGHT_SKY: Color = Color::srgb_u8(0x1b, 0x23, 0x40);
 
@@ -113,8 +113,11 @@ const STEEPEST_SHOWN: f32 = 0.45;
 // On the way back, captures showed the first pothole at 1.31 with a ground roughness of 0.5 and at
 // 1.58 to 1.61 over the day with 1, against 1.58 before #31. The model of the tests leaves out the
 // shine that the ground had then, and does not show this.
-const GROUND_ROUGHNESS: f32 = 1.0;
+pub(crate) const GROUND_ROUGHNESS: f32 = 1.0;
 const MATTE_ROUGHNESS: f32 = 0.5;
+/// The share of the weather's change to the sun or moon that is left at full night. The moon is
+/// what shows the road then, so rain leaves 0.75 of it and not the 0.4 that it leaves of the sun.
+const NIGHT_WEATHER_SHARE: f32 = 5.0 / 12.0;
 /// The shortest shadow distance, in metres: Bevy panics when it is not above its nearest one.
 const SHORTEST_SHADOW: f32 = 1.0;
 
@@ -231,6 +234,11 @@ pub(crate) fn hours_into_the_dark(time: TimeOfDay) -> f32 {
     if since < DARK_HOURS { since.min(DARK_HOURS - since) } else { 0.0 }
 }
 
+/// From 0 by day to 1 at full night, as the light of the hour darkens.
+pub(crate) fn darkness(time: TimeOfDay) -> f32 {
+    smooth(DAY.after, NIGHT.after, hours_into_the_dark(time))
+}
+
 /// From 0 at `from` to 1 at `to`, level at both ends, so that no change starts with a jolt.
 pub(crate) fn smooth(from: f32, to: f32, at: f32) -> f32 {
     let share = ((at - from) / (to - from)).clamp(0.0, 1.0);
@@ -283,7 +291,7 @@ pub fn light_at(time: TimeOfDay) -> Light {
 /// How the weather changes the light of the hour, as shares of it. The default changes nothing.
 #[derive(Resource, Debug, Clone, Copy, PartialEq)]
 pub struct WeatherLight {
-    /// Share of the light of the sun or moon.
+    /// Share of the light of the sun. Less of it reaches the moon: see [`NIGHT_WEATHER_SHARE`].
     pub sunlight: f32,
     /// Share of the light of the sky.
     pub sky_light: f32,
@@ -504,7 +512,8 @@ fn apply_light(
     let light = light_at(*now);
     let (mut sun, mut transform) = sun.into_inner();
     sun.color = light.sun_color;
-    sun.illuminance = light.illuminance * weather.sunlight;
+    let at_night = 1.0 + (weather.sunlight - 1.0) * NIGHT_WEATHER_SHARE;
+    sun.illuminance = light.illuminance * weather.sunlight.lerp(at_night, darkness(*now));
     transform.look_to(-light.to_sun, Vec3::Y);
     sky.color = light.sky_color;
     sky.brightness = light.sky_brightness * weather.sky_light;
@@ -525,7 +534,11 @@ fn apply_settings(
 ) {
     let (mut sun, mut cascades) = sun.into_inner();
     sun.shadow_maps_enabled = settings.shadows && weather.hard_shadows;
-    map.size = settings.shadow_map_size;
+    // Bevy rounds another size up itself, with a warning, each time that it reads it.
+    let size = settings.shadow_map_size.next_power_of_two();
+    if map.size != size {
+        map.size = size;
+    }
     let distance = settings.shadow_distance.max(SHORTEST_SHADOW);
     // Always one cascade: WebGL2 supports no more, and every platform then shows the same.
     *cascades =

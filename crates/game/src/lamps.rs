@@ -1,6 +1,6 @@
 //! The lamps of the night: the headlamp of the bike and the lamps of the street.
 //!
-//! None of them casts a shadow: WebGL2 gives the game one shadow layer, and the moon has it.
+//! None of them casts a shadow: WebGL2 gives the game one shadow layer, and the sun or moon has it.
 //!
 //! A lamp without light is hidden, not only at strength 0: Bevy 0.20.1 clusters every light that
 //! the camera sees, whatever its strength, and each one costs time on the graphics chip.
@@ -16,7 +16,7 @@ use crate::{
 /// A warm white.
 const HEADLAMP_COLOR: Color = Color::srgb_u8(0xff, 0xf0, 0xd8);
 /// `street_lamp` of the approved palette.
-const LAMP_COLOR: Color = Color::srgb_u8(0xff, 0xc8, 0x70);
+pub(crate) const LAMP_COLOR: Color = Color::srgb_u8(0xff, 0xc8, 0x70);
 const POST_COLOR: Color = Color::srgb(0.5, 0.5, 0.5);
 
 // The headlamp: from the middle of the bike, how far ahead and up it is, in metres. This is just
@@ -140,6 +140,14 @@ fn follow_bike(
     bike: Query<&Transform, (With<Bike>, Without<Headlamp>)>,
     mut lamps: Query<(&mut Transform, &mut SpotLight, &mut Visibility), With<Headlamp>>,
 ) {
+    let share = headlamp_share(*now);
+    // By day it only has to go out.
+    if share == 0.0 {
+        for (_, lamp, visibility) in &mut lamps {
+            shine(lamp, visibility, 0.0);
+        }
+        return;
+    }
     let Ok(bike) = bike.single() else { return };
     let ahead = bike::heading(bike);
     for (mut place, lamp, visibility) in &mut lamps {
@@ -147,7 +155,7 @@ fn follow_bike(
         let (sine, cosine) = HEADLAMP_DOWN.sin_cos();
         *place =
             Transform::from_translation(at).looking_to(ahead * cosine - Vec3::Y * sine, Vec3::Y);
-        shine(lamp, visibility, HEADLAMP_LUMENS * headlamp_share(*now));
+        shine(lamp, visibility, HEADLAMP_LUMENS * share);
     }
 }
 
@@ -249,6 +257,14 @@ fn light_the_nearest(
     cameras: Query<(&Transform, &Camera), With<Camera3d>>,
     mut lamps: Query<(&StreetLamp, &mut SpotLight, &mut Visibility)>,
 ) {
+    let share = street_lamp_share(*now);
+    // By day they only have to go out: nothing is chosen.
+    if share == 0.0 {
+        for (_, light, visibility) in &mut lamps {
+            shine(light, visibility, 0.0);
+        }
+        return;
+    }
     // From the nearest camera that draws, so that a second one does not leave the street dark.
     let eyes: Vec<Vec2> = cameras
         .iter()
@@ -268,6 +284,6 @@ fn light_the_nearest(
         let away = distance(lamp.0);
         let near = 1.0 - light::smooth(LAMP_FADE_FROM, LAMP_FADE_TO, away);
         let chosen = light::smooth(0.0, LAMP_SWAP, first_dark - away);
-        shine(light, visibility, LAMP_LUMENS * street_lamp_share(*now) * near * chosen);
+        shine(light, visibility, LAMP_LUMENS * share * near * chosen);
     }
 }

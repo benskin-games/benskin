@@ -72,9 +72,6 @@ const FAR_REACH: f32 = 2.5;
 /// between two meshes that show a different amount of detail.
 const SKIRT: f32 = 0.6;
 
-/// How rough dry ground is, from 0 for a mirror to 1.
-pub(crate) const DRY_ROUGHNESS: f32 = 1.0;
-
 /// What covers the ground: the weather makes it darker and shinier.
 #[derive(Resource)]
 pub(crate) struct Earth(pub(crate) Handle<StandardMaterial>);
@@ -85,9 +82,7 @@ pub struct ViewPlugin;
 impl Plugin for ViewPlugin {
     fn build(&self, app: &mut App) {
         let world = app.world_mut();
-        let earth =
-            StandardMaterial { perceptual_roughness: DRY_ROUGHNESS, ..light::matte_ground() };
-        let earth = world.resource_mut::<Assets<StandardMaterial>>().add(earth);
+        let earth = world.resource_mut::<Assets<StandardMaterial>>().add(light::matte_ground());
         app.insert_resource(Earth(earth))
             .add_plugins(StreamingPlugin::<StandardMaterial>::new(TextureTier::Low.config()))
             .add_plugins((LightPlugin, SkyPlugin))
