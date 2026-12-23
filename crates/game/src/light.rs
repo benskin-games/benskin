@@ -84,11 +84,12 @@ const SUNSET: Stage = Stage {
 // From 19:00 to 05:00. Moon and night sky each give a little over a quarter of the luminance of
 // their day light, or asphalt cannot be told from the dark around it. Their pale blue keeps asphalt
 // from looking like the water of a puddle. Both shrink about alike from the day, so the relief keeps
-// the contrast that it has by day.
+// the contrast that it has by day. A weaker moon loses the first pothole on the way back at 19:00,
+// where its L* is nearest to the bound of the tests.
 const NIGHT: Stage = Stage {
     after: 2.0,
     sun_color: Color::srgb_u8(0xc8, 0xd4, 0xf0),
-    illuminance: 2_000.0,
+    illuminance: 2_150.0,
     sky_color: Color::srgb_u8(0xb8, 0xc6, 0xec),
     sky_brightness: 128.0,
     background: NIGHT_SKY,
@@ -120,6 +121,8 @@ const MATTE_ROUGHNESS: f32 = 0.5;
 const NIGHT_WEATHER_SHARE: f32 = 5.0 / 12.0;
 /// The shortest shadow distance, in metres: Bevy panics when it is not above its nearest one.
 const SHORTEST_SHADOW: f32 = 1.0;
+/// The widest shadow map, in pixels: WebGL2 guarantees textures of no more.
+const LARGEST_SHADOW_MAP: usize = 2048;
 
 /// The time on the street.
 #[derive(Resource, Debug, Clone, Copy, PartialEq)]
@@ -330,8 +333,8 @@ pub struct LightSettings {
     /// Whether the sun may cast shadows. It casts them only under a strong sun, as
     /// [`WeatherLight::hard_shadows`] says: they cost a second drawing of the street.
     pub shadows: bool,
-    /// Width and height of the shadow map, in pixels. Bevy rounds it up to a power of two. It
-    /// must not exceed the largest texture of the device: 2048 is safe on WebGL2.
+    /// Width and height of the shadow map, in pixels. The game keeps it from 1 to
+    /// [`LARGEST_SHADOW_MAP`] and rounds it up to a power of two.
     pub shadow_map_size: usize,
     /// How far from the camera shadows reach, in metres.
     pub shadow_distance: f32,
@@ -534,8 +537,8 @@ fn apply_settings(
 ) {
     let (mut sun, mut cascades) = sun.into_inner();
     sun.shadow_maps_enabled = settings.shadows && weather.hard_shadows;
-    // Bevy rounds another size up itself, with a warning, each time that it reads it.
-    let size = settings.shadow_map_size.next_power_of_two();
+    // Bevy rounds another size up itself, with a warning, when the resource changed.
+    let size = settings.shadow_map_size.clamp(1, LARGEST_SHADOW_MAP).next_power_of_two();
     if map.size != size {
         map.size = size;
     }

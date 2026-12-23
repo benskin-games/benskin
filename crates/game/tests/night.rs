@@ -67,10 +67,11 @@ const REACTION: f32 = 1.5;
 /// Full night while the game runs: the night starts at 19:00 and the clock stops at 22:00. The turn
 /// of the moon changes through it, and so do the potholes that are hardest to see.
 const NIGHT_HOURS: [f32; 4] = [19.0, 20.0, 21.0, 22.0];
-/// The bound on L* for ground that is still soaked while the air is dry again. It is under
-/// [`LIGHTNESS_APART`] on purpose: the wet ground mirrors, and the rain no longer dims the moon
-/// less than the sun or brightens the sky. It lasts under two minutes after a shower, and only a
-/// game that starts late sees it at night.
+/// The bound on L* for ground that is still soaked while the air is dry again. This short moment is
+/// under the usual bar of [`LIGHTNESS_APART`], on purpose: the ground is still as dark and as shiny
+/// as in the rain, while the light is already that of a dry night, and in the model of these tests
+/// that shows the least. It is over in under two minutes, as the street dries, and only a game that
+/// starts late has a shower so close to the night.
 const SOAKED_LIGHTNESS_APART: f32 = 4.0;
 
 /// Every quarter of an hour from the end of the day to the end of work.
@@ -1761,5 +1762,5 @@ fn the_headlamp_adds_its_share_to_the_road_at_the_braking_distance() {
     assert!(adds > HEADLAMP_ADDS, "only {adds}");
 }
 
-/// The headlamp adds 0.247 of the night there. Two thirds of that is the least that passes.
+/// The headlamp adds 0.231 of the night there. About 0.7 of that is the least that passes.
 const HEADLAMP_ADDS: f32 = 0.16;

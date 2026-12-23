@@ -47,7 +47,7 @@ const LAMP_AIM: f32 = 1.0;
 const LAMP_INNER: f32 = 0.2;
 const LAMP_OUTER: f32 = 1.2;
 const LAMP_RANGE: f32 = 30.0;
-const LAMP_LUMENS: f32 = 975_000.0;
+const LAMP_LUMENS: f32 = 1_050_000.0;
 // A lamp fades out between these distances from the camera, in metres.
 const LAMP_FADE_FROM: f32 = 45.0;
 const LAMP_FADE_TO: f32 = 65.0;
