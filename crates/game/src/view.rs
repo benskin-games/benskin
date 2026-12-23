@@ -278,7 +278,10 @@ mod tests {
     use crate::ground;
     use avian3d::prelude::Collider;
     use bevy::{
-        input::touch::{TouchInput, TouchPhase},
+        input::{
+            InputPlugin,
+            touch::{TouchInput, TouchPhase},
+        },
         window::WindowResolution,
     };
 
@@ -339,13 +342,12 @@ mod tests {
         assert_eq!(*app.world().resource::<Controls>(), Controls { throttle: 1.0, steer: 1.0 });
     }
 
-    /// The street with the ground that the player sees.
+    /// The street with everything that the player sees.
     fn dressed_street() -> App {
         let mut app = App::new();
-        app.add_plugins((MinimalPlugins, TransformPlugin, crate::SimulationPlugin))
-            .init_resource::<Assets<Mesh>>()
-            .init_resource::<Assets<StandardMaterial>>()
-            .add_systems(Update, dress_the_ground);
+        app.init_resource::<Assets<Mesh>>().init_resource::<Assets<StandardMaterial>>();
+        app.add_plugins((MinimalPlugins, TransformPlugin, InputPlugin))
+            .add_plugins((crate::SimulationPlugin, ViewPlugin));
         app.finish();
         app.cleanup();
         app.update();
@@ -381,11 +383,11 @@ mod tests {
     }
 
     #[test]
-    fn the_ground_stays_inside_the_triangle_budget() {
+    fn the_street_stays_inside_the_triangle_budget() {
         const BUDGET: usize = 60_000;
         let mut app = dressed_street();
         let world = app.world_mut();
-        let mut looks = world.query::<(&GlobalTransform, &Mesh3d, &VisibilityRange)>();
+        let mut looks = world.query::<(&GlobalTransform, &Mesh3d, Option<&VisibilityRange>)>();
         let meshes = world.resource::<Assets<Mesh>>();
         let looks: Vec<_> = looks
             .iter(world)
@@ -394,11 +396,13 @@ mod tests {
                 (place.translation(), range, count)
             })
             .collect();
+        assert!(looks.iter().any(|(_, range, _)| range.is_none()), "nothing but the ground");
         // The camera looks towards -z, and a piece reaches half its length around its middle.
         let count = |camera: Vec3, all_around: bool| {
             let near = looks.iter().filter(|(place, range, _)| {
                 let ahead = place.z - ground::PIECE_LENGTH / 2.0 < camera.z;
-                range.is_visible_at_all(camera.distance(*place)) && (ahead || all_around)
+                let shown = range.is_none_or(|it| it.is_visible_at_all(camera.distance(*place)));
+                shown && (ahead || all_around)
             });
             near.map(|(_, _, count)| count).sum::<usize>()
         };
@@ -406,7 +410,7 @@ mod tests {
             let cameras = (-300..=300i16).map(|z| Vec3::new(0.0, CAMERA_OFFSET.y, f32::from(z)));
             cameras.map(|camera| count(camera, all_around)).max().unwrap()
         };
-        println!("ground: {} triangles all around, {} ahead", most(true), most(false));
+        println!("{} triangles all around, {} ahead", most(true), most(false));
         assert!((1..=BUDGET).contains(&most(true)), "{} triangles", most(true));
     }
 }

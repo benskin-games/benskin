@@ -166,10 +166,12 @@ fn the_bike_pitches_down_into_a_dip_and_up_out_of_it() {
         holds_water: false,
     };
     let mut app = new_app(Shape(Relief::flat().with_holes(vec![dip])));
-    let ride = ride(&mut app, CAREFUL, -25.0);
     // The steepest slope of this dip is 0.15.
-    assert!((-0.17..-0.1).contains(&ride.nose_down), "nose down: {}", ride.nose_down);
-    assert!((0.1..0.17).contains(&ride.nose_up), "nose up: {}", ride.nose_up);
+    let into = ride(&mut app, CAREFUL, dip.z);
+    assert!((-0.17..-0.1).contains(&into.nose_down), "nose down: {}", into.nose_down);
+    assert!(into.nose_up < 0.02, "nose up on the way down: {}", into.nose_up);
+    let out_of = ride(&mut app, CAREFUL, -25.0);
+    assert!((0.1..0.17).contains(&out_of.nose_up), "nose up: {}", out_of.nose_up);
 }
 
 /// One pothole on level ground, with or without its hole.

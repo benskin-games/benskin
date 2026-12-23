@@ -1,6 +1,7 @@
 //! The ground: pieces that the bike rides on and that the player sees.
 //!
-//! The collider and the mesh of a piece come from the same [`Grid`], so they always agree.
+//! The collider and the nearby mesh of a piece come from the same [`Grid`], so they always agree.
+//! The mesh seen from far away has fewer corners at the same height.
 
 use avian3d::prelude::*;
 use benskin_sim::relief::Relief;

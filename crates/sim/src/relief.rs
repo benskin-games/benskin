@@ -1,7 +1,7 @@
 //! The shape of the ground, free of any engine: its height and what covers it.
 //!
-//! Everything comes from a seed, with additions and products only, so the same seed gives the
-//! same street on every machine. Lengths are in metres.
+//! Everything comes from a seed. The height uses no function that machines round differently, such
+//! as a sine, so the same seed gives the same street everywhere. Lengths are in metres.
 
 /// Distance between two swells of the ground.
 const SWELL_LENGTH: f32 = 11.0;
