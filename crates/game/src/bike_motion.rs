@@ -7,11 +7,11 @@
 use std::f32::consts::{FRAC_PI_2, PI, TAU};
 
 use avian3d::prelude::*;
-use benskin_sim::riding::turn_rate;
+use benskin_sim::riding::Handling;
 use bevy::{prelude::*, transform::TransformSystems};
 
 use crate::{
-    bike::{self, Bike, Controls, WHEELBASE, Wobbling, heading},
+    bike::{self, Bike, Controls, Feel, Hands, WHEELBASE, Wobbling, heading},
     bike_view::{BikeLook, HasParts, Seated},
     client::{self, Client},
 };
@@ -86,7 +86,7 @@ impl Spring {
 }
 
 /// What the motion reads of a bike.
-#[derive(Debug, Clone, Copy, Default, PartialEq)]
+#[derive(Debug, Clone, Copy, PartialEq)]
 pub struct Ride {
     /// Forward speed, in metres per second.
     pub speed: f32,
@@ -96,6 +96,8 @@ pub struct Ride {
     pub turning: f32,
     /// Where the hands turn the handlebar, between -1 and 1. Left is positive.
     pub steer: f32,
+    /// How the bike answers them.
+    pub handling: Handling,
     /// How far the throttle is open, between -1 and 1. Backwards is negative.
     pub throttle: f32,
     /// Whether the driver got off.
@@ -209,9 +211,9 @@ impl Default for Motion {
 }
 
 /// The angle that points the front wheel along the path of the bike.
-fn steering_angle(speed: f32, steer: f32) -> f32 {
+fn steering_angle(handling: &Handling, speed: f32, steer: f32) -> f32 {
     let speed = speed.abs().max(SLOWEST_STEERING);
-    (WHEELBASE * turn_rate(speed, steer) / speed).atan()
+    (WHEELBASE * handling.turn_rate(speed, steer) / speed).atan()
 }
 
 fn locks_the_wheels(ride: &Ride) -> bool {
@@ -223,7 +225,7 @@ impl Motion {
     #[must_use]
     pub fn later(self, ride: &Ride, seconds: f32) -> Self {
         let rolled = if locks_the_wheels(ride) { 0.0 } else { ride.speed * seconds / WHEEL_RADIUS };
-        let hands = steering_angle(ride.speed, ride.steer) - self.handlebar;
+        let hands = steering_angle(&ride.handling, ride.speed, ride.steer) - self.handlebar;
         let lean = LEAN_SHARE * (ride.speed * ride.turning / GRAVITY).atan();
         let jolt = ride.climb - self.climb;
         let stand = if ride.on_stand { 0.0 } else { FOLDED };
@@ -361,17 +363,24 @@ type Ridden = (
     &'static LinearVelocity,
     &'static AngularVelocity,
     &'static Wobbling,
+    &'static Hands,
     Has<OnStand>,
     &'static mut Moving,
 );
 
-fn step(time: Res<Time>, controls: Res<Controls>, mut bikes: Query<Ridden, With<Bike>>) {
-    for (place, velocity, spin, wobbling, on_stand, mut moving) in &mut bikes {
+fn step(
+    time: Res<Time>,
+    controls: Res<Controls>,
+    feel: Res<Feel>,
+    mut bikes: Query<Ridden, With<Bike>>,
+) {
+    for (place, velocity, spin, wobbling, hands, on_stand, mut moving) in &mut bikes {
         let ride = Ride {
             speed: velocity.dot(heading(place)),
             climb: velocity.y,
             turning: spin.y,
-            steer: controls.steer + wobbling.0.turn(),
+            steer: hands.0 + wobbling.0.turn(),
+            handling: feel.0,
             throttle: controls.throttle,
             on_stand,
         };
@@ -417,16 +426,18 @@ fn move_the_parts(
 
 #[cfg(test)]
 mod tests {
-    use benskin_sim::riding::TOP_SPEED;
+    use benskin_sim::riding::{TOP_SPEED, turn_rate};
 
     use super::*;
 
+    const TODAY: Handling = Handling::TODAY;
     const STEP: f32 = 1.0 / 64.0;
     const FAST: Ride = Ride {
         speed: TOP_SPEED,
         climb: 0.0,
         turning: 0.0,
         steer: 0.0,
+        handling: TODAY,
         throttle: 1.0,
         on_stand: false,
     };
@@ -494,12 +505,14 @@ mod tests {
 
     #[test]
     fn the_handlebar_turns_the_same_way_in_reverse() {
-        assert!(steering_angle(-3.0, 1.0) > 0.0 && steering_angle(-3.0, -1.0) < 0.0);
+        assert!(
+            steering_angle(&TODAY, -3.0, 1.0) > 0.0 && steering_angle(&TODAY, -3.0, -1.0) < 0.0
+        );
     }
 
     #[test]
     fn the_handlebar_turns_before_the_bike_moves() {
-        assert!(steering_angle(0.0, 1.0) > 0.3);
+        assert!(steering_angle(&TODAY, 0.0, 1.0) > 0.3);
     }
 
     #[test]

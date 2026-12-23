@@ -1,10 +1,14 @@
 //! Low-poly clouds in a ring around the player, far beyond the street.
+//! `assets/models/SOURCES.txt` says where their models come from.
 
-use std::{f32::consts::TAU, ops::Range};
+use std::{
+    f32::consts::{PI, TAU},
+    ops::Range,
+};
 
 use bevy::{
     asset::RenderAssetUsages,
-    mesh::{Indices, PrimitiveTopology, SphereKind},
+    mesh::{Indices, PrimitiveTopology},
     prelude::*,
 };
 use fastrand::Rng;
@@ -12,13 +16,29 @@ use fastrand::Rng;
 /// From the player to the nearest and to the furthest cloud, in metres.
 const DISTANCE: Range<f32> = 380.0..600.0;
 
+/// One long cloud, one tall and one small.
+const MODELS: [&str; 3] =
+    ["models/cloud-long.glb", "models/cloud-tall.glb", "models/cloud-small.glb"];
+
+/// Half the length of the long cloud, the largest model, in metres.
+const HALF_LENGTH: f32 = 60.0;
+
+/// How far a cloud turns away from the player, in radians. From its end, a long cloud looks small.
+const TURN: f32 = 0.4;
+
+/// The triangles of one model, with its flat bottom at a height of 0.
+type Shape = Vec<[Vec3; 3]>;
+
 /// Clouds of one kind, all around the player. No two of them are alike.
+#[derive(Component, Debug, Clone)]
+#[require(Transform, Visibility)]
 pub struct Clouds {
     /// The same seed always gives the same clouds.
     pub seed: u64,
     /// How many of them.
     pub count: u16,
-    /// Half the width of the smallest and of the largest cloud, in metres.
+    /// Half the width of the smallest and of the largest long cloud, in metres. The other two
+    /// models keep their size beside it.
     pub half_width: Range<f32>,
     /// From the eye of the player up to the flat bottom of the lowest and of the highest cloud, in
     /// degrees.
@@ -30,20 +50,59 @@ pub const FAIR: Clouds = Clouds { seed: 5, count: 30, half_width: 22.0..130.0, a
 /// Dark and wide clouds that hide most of the sky.
 pub const STORM: Clouds = Clouds { seed: 8, count: 30, half_width: 60.0..200.0, above: 3.2..7.5 };
 
+/// Gives the clouds of `SkyPlugin` their shapes. Until the models are loaded, and when one is
+/// missing, the sky has no clouds.
+pub struct CloudsViewPlugin;
+
+impl Plugin for CloudsViewPlugin {
+    fn build(&self, app: &mut App) {
+        app.add_systems(Startup, load).add_systems(Update, shape_the_clouds);
+    }
+}
+
+/// The models of the clouds, until every ring has its mesh.
+#[derive(Resource)]
+pub(crate) struct Models([Handle<Mesh>; 3]);
+
+impl Models {
+    /// Whether one of them cannot load, so the clouds never come.
+    #[cfg(feature = "bench")]
+    pub(crate) fn missing(&self, assets: &AssetServer) -> bool {
+        self.0.iter().any(|model| assets.load_state(model).is_failed())
+    }
+}
+
+fn load(mut commands: Commands, assets: Res<AssetServer>) {
+    let first = GltfAssetLabel::Primitive { mesh: 0, primitive: 0 };
+    commands.insert_resource(Models(MODELS.map(|path| assets.load(first.from_asset(path)))));
+}
+
+/// Once every model is loaded, each ring becomes one mesh: one draw for all its clouds.
+fn shape_the_clouds(
+    mut commands: Commands,
+    models: Option<Res<Models>>,
+    mut meshes: ResMut<Assets<Mesh>>,
+    rings: Query<(Entity, &Clouds)>,
+) {
+    let Some(models) = models else { return };
+    let shapes: Option<Vec<Shape>> =
+        models.0.iter().map(|model| meshes.get(model).map(shape_of)).collect();
+    let Some(shapes) = shapes else { return };
+    for (ring, clouds) in &rings {
+        commands.entity(ring).insert(Mesh3d(meshes.add(clouds.mesh(&shapes))));
+    }
+    commands.remove_resource::<Models>();
+}
+
+fn shape_of(model: &Mesh) -> Shape {
+    let Ok(triangles) = model.triangles() else { return Shape::new() };
+    triangles.map(|triangle| triangle.vertices).collect()
+}
+
 impl Clouds {
     /// All the clouds as one mesh, around the eye of the player.
-    #[must_use]
-    pub fn mesh(&self) -> Mesh {
-        let ball: Vec<Triangle3d> = Sphere::new(1.0)
-            .mesh()
-            .kind(SphereKind::Ico { subdivisions: 1 })
-            .build()
-            .triangles()
-            .map(Iterator::collect)
-            .unwrap_or_default();
-        let mut rng = Rng::with_seed(self.seed);
-        let faces: Vec<_> =
-            (0..self.count).flat_map(|number| self.cloud(number, &ball, &mut rng)).collect();
+    fn mesh(&self, shapes: &[Shape]) -> Mesh {
+        let faces: Vec<_> = self.each(shapes).into_iter().flatten().collect();
         let normals: Vec<_> = faces
             .iter()
             .flat_map(|[a, b, c]| [(b - a).cross(c - a).normalize_or(Vec3::Y); 3])
@@ -55,36 +114,35 @@ impl Clouds {
             .with_inserted_attribute(Mesh::ATTRIBUTE_NORMAL, normals)
     }
 
-    /// A few round heaps on one flat bottom, without the half below it.
-    fn cloud(&self, number: u16, ball: &[Triangle3d], rng: &mut Rng) -> Vec<[Vec3; 3]> {
+    /// The triangles of each cloud.
+    fn each(&self, shapes: &[Shape]) -> Vec<Shape> {
+        let mut rng = Rng::with_seed(self.seed);
+        (0..self.count)
+            .filter_map(|number| {
+                let shape = rng.choice(shapes)?;
+                Some(self.cloud(number, shape, &mut rng))
+            })
+            .collect()
+    }
+
+    /// One model at its own place, turned and resized.
+    fn cloud(&self, number: u16, shape: &Shape, rng: &mut Rng) -> Shape {
         let distance = between(&DISTANCE, rng);
         let bottom = distance * between(&self.above, rng).to_radians().tan();
         // Anywhere in its own share of the sky, so no side of the street stays empty.
         let turn = TAU * (f32::from(number) + rng.f32()) / f32::from(self.count);
-        let place = Transform::from_rotation(Quat::from_rotation_y(turn))
-            * Transform::from_xyz(0.0, bottom, -distance);
 
         // Many small clouds and a few large ones.
         let large = rng.f32() * rng.f32();
         let half_width =
             self.half_width.start + (self.half_width.end - self.half_width.start) * large;
-        let flatness = between(&(0.35..0.75), rng);
-        let mut faces = Vec::new();
-        for _ in 0..rng.u8(3..=5) {
-            let side = between(&(-1.0..1.0), rng);
-            let share = between(&(0.6..1.0), rng) * (1.0 - 0.6 * side.abs());
-            let size = 0.6 * half_width * share * Vec3::new(1.0, flatness, 0.8);
-            let turned = Quat::from_rotation_y(rng.f32() * TAU);
-            let at = Vec3::new(side, 0.0, between(&(-0.3..0.3), rng)) * 0.7 * half_width;
-            let top = ball.iter().filter(|face| face.vertices.iter().any(|at| at.y > 1e-3));
-            faces.extend(top.map(|face| {
-                face.vertices.map(|corner| {
-                    let corner = turned * corner.with_y(corner.y.max(0.0));
-                    place.transform_point(at + corner * size)
-                })
-            }));
-        }
-        faces
+        let size = half_width / HALF_LENGTH * Vec3::new(1.0, between(&(0.7..1.1), rng), 1.0);
+        // The player sees the front of some clouds and the back of others.
+        let facing = between(&(-TURN..TURN), rng) + if rng.bool() { PI } else { 0.0 };
+        let place = Transform::from_rotation(Quat::from_rotation_y(turn))
+            * Transform::from_xyz(0.0, bottom, -distance)
+            * Transform::from_rotation(Quat::from_rotation_y(facing)).with_scale(size);
+        shape.iter().map(|face| face.map(|corner| place.transform_point(corner))).collect()
     }
 }
 
@@ -98,19 +156,24 @@ mod tests {
 
     const EVERY_KIND: [Clouds; 2] = [FAIR, STORM];
 
+    /// Boxes as large as the three models, on the same flat bottom.
+    fn boxes() -> Vec<Shape> {
+        [(120.0, 30.2, 34.5), (60.0, 45.0, 46.0), (40.0, 21.6, 24.6)]
+            .map(|(x, y, z)| {
+                shape_of(&Cuboid::new(x, y, z).mesh().build().translated_by(Vec3::Y * y / 2.0))
+            })
+            .to_vec()
+    }
+
     fn corners(clouds: &Clouds) -> Vec<Vec3> {
-        let mesh = clouds.mesh();
+        let mesh = clouds.mesh(&boxes());
         let corners = mesh.attribute(Mesh::ATTRIBUTE_POSITION).unwrap().as_float3().unwrap();
         corners.iter().copied().map(Vec3::from).collect()
     }
 
-    /// The corners of each cloud alone. The heaps are not all as many, so this makes them again.
+    /// The corners of each cloud alone.
     fn each_cloud(clouds: &Clouds) -> Vec<Vec<Vec3>> {
-        let ball: Vec<_> = Sphere::new(1.0).mesh().ico(1).unwrap().triangles().unwrap().collect();
-        let mut rng = Rng::with_seed(clouds.seed);
-        (0..clouds.count)
-            .map(|number| clouds.cloud(number, &ball, &mut rng).into_flattened())
-            .collect()
+        clouds.each(&boxes()).into_iter().map(|cloud| cloud.into_flattened()).collect()
     }
 
     fn degrees_above(corner: Vec3) -> f32 {
