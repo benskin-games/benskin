@@ -29,7 +29,7 @@ const SHADOW_DISTANCE: f32 = 25.0;
 const SHADOW_MAP: usize = 1024;
 
 const RAIN: Shower = Shower {
-    count: 26,
+    count: 50,
     tile: Vec3::new(8.0, 5.0, 8.0),
     layers: 2,
     length: 0.7,
@@ -75,7 +75,7 @@ impl Air {
     fn of(weather: Weather) -> Self {
         match weather {
             Weather::Dry => Self::dry(),
-            Weather::StrongSun => Self { sunlight: 2.0 * SUNLIGHT, ..Self::dry() },
+            Weather::StrongSun => Self { sunlight: 1.4 * SUNLIGHT, ..Self::dry() },
             Weather::Rain => Self {
                 sky: SHEET_METAL.to_linear() * 0.6,
                 sunlight: 0.3 * SUNLIGHT,
@@ -197,7 +197,7 @@ fn light_the_street(
 ) {
     sky.0 = air.sky.into();
     sky_light.brightness = air.sky_light;
-    let hard = air.sunlight > 1.2 * SUNLIGHT;
+    let hard = air.sunlight > 1.25 * SUNLIGHT;
     for (sun, mut light, was_hard) in &mut suns {
         light.illuminance = air.sunlight;
         if hard != was_hard {
@@ -303,7 +303,7 @@ mod tests {
     #[test]
     fn the_sun_grows_stronger_before_a_strong_sun() {
         let air = later(Air::dry(), Weather::Dry, Some(Weather::StrongSun), 20.0);
-        assert!(air.sunlight > 1.3 * SUNLIGHT, "{air:?}");
+        assert!(air.sunlight > 1.15 * SUNLIGHT, "{air:?}");
     }
 
     #[test]
