@@ -74,6 +74,8 @@ See [#50](https://github.com/benskin-games/benskin/issues/50).
 
 - **Age in Europe.** PEGI says that games which show alcohol are 16 or 18. Its page does not say
   whether a bar in the background counts. The form gives the answer.
+- **Uniforms close to real ones.** `benskin-assets` holds uniforms in the colours of the gendarmerie and of an intervention unit.
+  They carry no name or crest. Keep it so: Apple refuses enemies that target only a real government or a real entity.
 - **Your name is public.** Google shows the legal name, the country and an email address of a personal account.
 - **Trader status in the EU.** Apple and Google ask whether you are a trader. Apple then shows a trader's
   address, phone and email. Only you can answer, with legal advice if you are unsure.
