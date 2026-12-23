@@ -8,6 +8,7 @@ pub mod client;
 pub mod ground;
 pub mod hazard;
 pub mod props;
+pub mod riders;
 pub mod street;
 pub mod textures;
 pub mod touch;
