@@ -14,7 +14,7 @@ use bevy::{
     camera::visibility::VisibilityRange,
     input::{gamepad::Gamepad, mouse::AccumulatedMouseMotion, touch::Touches},
     light::NotShadowCaster,
-    mesh::{Indices, PrimitiveTopology},
+    mesh::{Indices, PrimitiveTopology, VertexAttributeValues},
     prelude::*,
     render::view::Tonemapping,
     window::{CursorGrabMode, CursorOptions, PrimaryWindow},
@@ -73,7 +73,7 @@ pub(crate) const DRIVER_SIZE: Vec3 = Vec3::new(0.45, 1.15, 0.4);
 
 /// The light sees each slope of the ground this many times steeper than it is. The real slopes are
 /// too gentle to show a hole.
-const SHOWN_SLOPE: f32 = 4.0;
+const SHOWN_SLOPE: f32 = 8.0;
 /// No slope looks steeper than this. A slope that turns away from the sun would look black.
 const STEEPEST_SHOWN: f32 = 0.45;
 
@@ -136,7 +136,7 @@ pub struct ViewPlugin;
 impl Plugin for ViewPlugin {
     fn build(&self, app: &mut App) {
         let world = app.world_mut();
-        let earth = StandardMaterial { perceptual_roughness: DRY_ROUGHNESS, ..default() };
+        let earth = StandardMaterial { perceptual_roughness: DRY_ROUGHNESS, ..matte(Color::WHITE) };
         let earth = world.resource_mut::<Assets<StandardMaterial>>().add(earth);
         app.insert_resource(Earth(earth))
             .add_plugins(StreamingPlugin::<StandardMaterial>::new(TextureTier::Low.config()))
@@ -160,7 +160,9 @@ impl Plugin for ViewPlugin {
 
         let bump = Cylinder::new(street::BUMP_RADIUS, street::BUMP_LENGTH);
         let boxed = Cuboid::from_size;
-        add_look::<Bump>(app, bump.mesh().resolution(96), Color::srgb(0.95, 0.8, 0.2));
+        // It lies across the street.
+        let ridge = exaggerate(bump.mesh().resolution(96).into(), Quat::from_rotation_z(FRAC_PI_2));
+        add_look::<Bump>(app, ridge, matte(Color::srgb(0.95, 0.8, 0.2)));
         add_look::<Puddle>(app, pool(hazard::PUDDLE_SIZE), Color::srgb(0.25, 0.4, 0.55));
         add_look::<Bank>(app, boxed(Vec3::ONE), surface_color(Surface::RedEarth));
     }
@@ -317,10 +319,20 @@ struct Look<Body> {
     body: PhantomData<Body>,
 }
 
-fn add_look<Body: Component>(app: &mut App, shape: impl Into<Mesh>, color: Color) {
+/// A material without any shine: a shine lays a white haze over the approved colours, and over the
+/// dark side of a bump or a hole.
+fn matte(color: Color) -> StandardMaterial {
+    StandardMaterial { base_color: color, reflectance: 0.0, ..default() }
+}
+
+fn add_look<Body: Component>(
+    app: &mut App,
+    shape: impl Into<Mesh>,
+    material: impl Into<StandardMaterial>,
+) {
     let world = app.world_mut();
     let mesh = world.resource_mut::<Assets<Mesh>>().add(shape);
-    let material = world.resource_mut::<Assets<StandardMaterial>>().add(color);
+    let material = world.resource_mut::<Assets<StandardMaterial>>().add(material);
     app.insert_resource(Look::<Body> { mesh, material, body: PhantomData })
         .add_systems(Update, dress::<Body>);
 }
@@ -440,9 +452,31 @@ fn ground_mesh(relief: &Relief, middle: (f32, f32), detail: &Detail) -> Mesh {
 fn shown_normal(relief: &Relief, x: f32, z: f32, reach: f32) -> Vec3 {
     let across = relief.height(x - reach, z) - relief.height(x + reach, z);
     let along = relief.height(x, z - reach) - relief.height(x, z + reach);
-    let slope = Vec2::new(across, along) / (2.0 * reach) * SHOWN_SLOPE;
+    show_slope(Vec2::new(across, along) / (2.0 * reach))
+}
+
+/// Which way ground seems to face, when it falls by `slope` towards `+x` and `+z` for each metre.
+fn show_slope(slope: Vec2) -> Vec3 {
+    let slope = slope * SHOWN_SLOPE;
     let shown = slope / (1.0 + (slope / STEEPEST_SHOWN).length_squared()).sqrt();
     Vec3::new(shown.x, 1.0, shown.y).normalize()
+}
+
+/// Shows the slopes of a mesh that stands in the world with `rotation` as those of the ground.
+///
+/// Its walls and its faces below stay as they are: the rule would turn a wall into a gentle slope.
+fn exaggerate(mut mesh: Mesh, rotation: Quat) -> Mesh {
+    if let Some(VertexAttributeValues::Float32x3(normals)) =
+        mesh.attribute_mut(Mesh::ATTRIBUTE_NORMAL)
+    {
+        for normal in normals {
+            let real = rotation * Vec3::from(*normal);
+            if real.y > 0.0 && real.xz().length() < STEEPEST_SHOWN * real.y {
+                *normal = (rotation.inverse() * show_slope(real.xz() / real.y)).to_array();
+            }
+        }
+    }
+    mesh
 }
 
 /// The same places on the left of the middle, from left to right.
@@ -1402,6 +1436,49 @@ mod tests {
             let dark = seen.into_iter().fold(f32::MAX, f32::min);
             println!("at {hour}: {seen:?}");
             assert!(light > 1.4 * dark, "at {hour}: {light} looks like {dark}");
+        }
+    }
+
+    /// The first potholes are the gentlest: a player saw them least of all.
+    #[test]
+    fn the_light_shows_a_pothole_well_by_day_and_by_night() {
+        for hour in [9.0, 13.0, 17.0, NIGHT] {
+            let mut app = dressed_street_at(hour);
+            for hole in [street::hole(1.6, -35.0), street::hole(-1.6, -78.0)] {
+                let seen = walls(&mut app, &hole).map(|normal| brightness(&mut app, normal));
+                let light = seen.into_iter().fold(f32::MIN, f32::max);
+                let dark = seen.into_iter().fold(f32::MAX, f32::min);
+                println!("at {hour}, hole at {}: {}", hole.z, light / dark);
+                assert!(light > 1.55 * dark, "at {hour}: {light} looks like {dark}");
+            }
+        }
+    }
+
+    #[test]
+    fn a_speed_bump_has_a_light_and_a_dark_side() {
+        for hour in [9.0, 13.0, 17.0, NIGHT] {
+            let mut app = dressed_street_at(hour);
+            let world = app.world_mut();
+            let mut bumps = world.query_filtered::<(&Transform, &Mesh3d), With<Bump>>();
+            let (place, mesh) = bumps.iter(world).next().unwrap();
+            let mesh = world.resource::<Assets<Mesh>>().get(&mesh.0).unwrap();
+            let read = |id| mesh.attribute(id).unwrap().as_float3().unwrap().iter();
+            // Only the part above the road: a tenth of a metre at the top of the cylinder.
+            let normals: Vec<Vec3> = read(Mesh::ATTRIBUTE_POSITION)
+                .zip(read(Mesh::ATTRIBUTE_NORMAL))
+                .map(|(at, normal)| {
+                    (place.rotation * Vec3::from(*at), place.rotation * Vec3::from(*normal))
+                })
+                .filter(|(at, normal)| at.y > street::BUMP_RADIUS - 0.08 && normal.x.abs() < 0.5)
+                .map(|(_, normal)| normal)
+                .collect();
+            assert!(!normals.is_empty());
+            let seen: Vec<_> =
+                normals.into_iter().map(|normal| brightness(&mut app, normal)).collect();
+            let light = seen.iter().copied().fold(f32::MIN, f32::max);
+            let dark = seen.iter().copied().fold(f32::MAX, f32::min);
+            println!("at {hour}: {}", light / dark);
+            assert!(light > 2.0 * dark, "at {hour}: {light} looks like {dark}");
         }
     }
 
