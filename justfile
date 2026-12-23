@@ -27,6 +27,14 @@ bench *options:
 bench-compare before after:
     node scripts/bench-compare.mjs "{{ before }}" "{{ after }}"
 
+# Ride as the nightly report does, on a computer without a graphics chip, and fail over a budget
+bench-gate:
+    just bench --tier low --size 320x180 --seconds 60 --out target/bench/nightly/ride.json
+    just bench --no-picture --seconds 20 --out target/bench/nightly/physics-1.json
+    just bench --no-picture --seconds 20 --out target/bench/nightly/physics-2.json
+    just bench --no-picture --seconds 20 --out target/bench/nightly/physics-3.json
+    node scripts/bench-gate.mjs target/bench/nightly/ride.json target/bench/nightly/physics-1.json target/bench/nightly/physics-2.json target/bench/nightly/physics-3.json
+
 # Everything CI checks
 check: guard docs lint test
 
@@ -57,8 +65,8 @@ web:
     trunk build --release
 
 # Report the browser build size and fail over its 25 MB compressed budget
-size:
-    node scripts/web-size.mjs
+size json="":
+    node scripts/web-size.mjs target/web {{ json }}
 
 # Build an arm64-v8a debug APK: just android [auto|vulkan|gl]
 android backend="auto":

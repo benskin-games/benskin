@@ -11,7 +11,10 @@ a budget does not merge.
 | Draw calls | 100 on the lowest tier | `just bench` |
 | Memory | 400 MB | `just bench` |
 | Android download | 60 MB | The `daily` workflow |
-| Browser, first load | 25 MB, compressed | The `daily` workflow |
+| Browser, first load | 25 MB, compressed | The `daily` and `bench` workflows |
+
+The `bench` workflow checks physics, triangles, draw calls and the browser size every night and on
+pull requests. [Frame time and memory need a real graphics chip](bench.md#every-night).
 
 The limits for triangles, draw calls and physics are proposed until gate 1 measures them on
 the reference phone.
