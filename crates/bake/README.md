@@ -3,7 +3,7 @@
 Turns each texture into every size the game streams, compressed for the graphics chip.
 
 ```sh
-benskin-bake bake <originals> <out> [--formats bc7,etc2,rgba8] [--recipes <folder>]
+benskin-bake bake <originals> <out> [--formats bc7,etc2,rgba8] [--recipes <folder>] [--largest <size>]
 ```
 
 | Input | Meaning |
@@ -18,7 +18,8 @@ benskin-bake bake <originals> <out> [--formats bc7,etc2,rgba8] [--recipes <folde
 | `<out>/manifest.toml` | The largest size of each model |
 
 Without a recipe, a model whose name starts with `bike` or `sign` goes up to 1024 px, and
-any other model up to 512 px.
+any other model up to 512 px. With `--largest 512`, no model goes over 512 px, whatever it
+asks for: the phone package uses that.
 
 The same input gives the same bytes on every computer. The output is a build product: keep
 it out of git.

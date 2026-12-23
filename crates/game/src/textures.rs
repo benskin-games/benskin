@@ -10,8 +10,8 @@ pub const LOOKAHEAD: f32 = 1.0;
 const MB: usize = 1024 * 1024;
 const KB: usize = 1024;
 
-/// A quality tier, as far as textures go. Every value is proposed until a person approves
-/// it, and until it is measured on the reference phone.
+/// A quality tier, as far as textures go. The maintainer approved the values on 2026-12-23.
+/// The reference phone has not measured them yet.
 #[derive(Clone, Copy, Debug, PartialEq, Eq)]
 pub enum TextureTier {
     /// The lowest phone the game promises.

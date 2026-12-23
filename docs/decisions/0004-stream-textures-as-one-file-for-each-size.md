@@ -1,5 +1,5 @@
 ---
-status: proposed
+status: accepted
 date: 2026-12-23
 decision-makers: Stephane Segning
 ---
@@ -27,8 +27,8 @@ whole cost 5 to 7 ms in one frame, against under 1 ms in pieces.
 
 * Good: the rules need no graphics chip to test, and a new adapter runs the same tests.
 * Good: the browser first loads only the 64 px files.
-* Bad: we own two encoders. A model with transparency needs a third.
-* Bad: the phone package holds every size of every model.
+* Bad: we own two encoders. A model with transparency on a phone needs a third: #92.
+* The phone package stops at 512 px, so that it is no larger than without streaming.
 * A change to `Files`, `Chip` or the file layout needs a new decision.
 
 ## Confirmation

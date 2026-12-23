@@ -73,7 +73,6 @@ pub fn bake_tree(
     recipes: Option<&Path>,
     cap: Option<u32>,
 ) -> Result<Vec<Written>, TreeError> {
-    let _ = cap;
     let mut paths: Vec<PathBuf> = fs::read_dir(originals)
         .map_err(|source| TreeError::File { path: originals.to_owned(), source })?
         .filter_map(|entry| entry.ok().map(|entry| entry.path()))
@@ -91,7 +90,7 @@ pub fn bake_tree(
         for _ in 0..workers {
             scope.spawn(|| {
                 while let Some(path) = paths.get(next.fetch_add(1, Ordering::Relaxed)) {
-                    let result = bake_one(path, out, formats, recipes);
+                    let result = bake_one(path, out, formats, recipes, cap);
                     if let Ok(mut results) = results.lock() {
                         results.push(result);
                     }
@@ -115,6 +114,7 @@ fn bake_one(
     out: &Path,
     formats: &[Format],
     recipes: Option<&Path>,
+    cap: Option<u32>,
 ) -> Result<Written, TreeError> {
     let refuse = |reason: String| TreeError::Original { path: path.to_owned(), reason };
     let name = path
@@ -136,8 +136,8 @@ fn bake_one(
     let mut largest = SMALLEST;
     let mut bytes = Vec::new();
     for &format in formats {
-        let files = bake(&original, rules::largest(&name, asked), format)
-            .map_err(|error| refuse(error.to_string()))?;
+        let wanted = rules::largest(&name, asked).min(cap.unwrap_or(u32::MAX));
+        let files = bake(&original, wanted, format).map_err(|error| refuse(error.to_string()))?;
         let folder = out.join(format.name()).join(&name);
         fs::create_dir_all(&folder)
             .map_err(|source| TreeError::File { path: folder.clone(), source })?;
