@@ -29,9 +29,12 @@ const SKY_LIGHT: f32 = 250.0;
 /// keeps its height. A sun that climbs would flatten the holes.
 const TO_THE_SUN: Vec3 = Vec3::new(18.0, 18.0, 28.0);
 // How far to the right of straight behind a player who rides towards -z the sun stands, in
-// degrees, at the first and last hour of daylight. The player rides both ways, so it never stands on
-// the left, nor straight behind, where ruts would vanish. Nor far to the side: #84 asks the far wall
-// of a pothole to be 1.5 times as bright as the near one.
+// degrees, at the first and last hour of daylight. It never stands on the left: the ground tilts
+// sideways under some potholes of this street, and on the mirrored path they would show worse than
+// under #84, down to 0.98 of it riding out and 0.81 riding back in the model of the tests. This fits
+// this street: check it again if the potholes move. It never stands straight behind either, where
+// ruts would vanish. Nor far to the side: #84 asks the far wall of a pothole to be 1.5 times as
+// bright as the near one.
 const MORNING_TURN: f32 = 45.0;
 const EVENING_TURN: f32 = 30.0;
 /// `sky_day` of the approved palette.
@@ -48,8 +51,8 @@ const STEEPEST_SHOWN: f32 = 0.45;
 // ways, so it stays rough. Everything else is half rough, or it looks flat.
 //
 // On the way back, captures showed the first pothole at 1.31 with a ground roughness of 0.5 and at
-// 1.60 with 1, against 1.58 before #31. The model of the tests leaves out the shine that the ground
-// had then, and does not show this.
+// 1.58 to 1.61 over the day with 1, against 1.58 before #31. The model of the tests leaves out the
+// shine that the ground had then, and does not show this.
 const GROUND_ROUGHNESS: f32 = 1.0;
 const MATTE_ROUGHNESS: f32 = 0.5;
 /// The shortest shadow distance, in metres: Bevy panics when it is not above its nearest one.
@@ -261,6 +264,8 @@ pub fn matte_ground() -> StandardMaterial {
 /// This makes each new material that shines as matte as [`matte`] does, and keeps its colour and
 /// textures. A material without shine stays as it is. A model cannot keep a shine yet: that needs
 /// a way to mark its material, which this system would then skip.
+///
+/// It does not touch `metallic`, so a metal still shines.
 fn take_off_the_shine(
     mut events: MessageReader<AssetEvent<StandardMaterial>>,
     mut materials: ResMut<Assets<StandardMaterial>>,

@@ -471,6 +471,8 @@ fn nothing_on_the_street_shines() {
     let loaded = StandardMaterial {
         base_color: Color::srgb(0.6, 0.4, 0.2),
         base_color_texture: Some(Handle::default()),
+        // Not the default of Bevy, which is what the game gives it.
+        perceptual_roughness: 0.9,
         ..default()
     };
     let mut materials = app.world_mut().resource_mut::<Assets<StandardMaterial>>();
@@ -605,11 +607,14 @@ fn drawn_corners(app: &mut App, until: f32) -> Vec<Corner> {
 fn the_drawn_ground_shows_each_slope_eight_times_steeper() {
     let mut app = street();
     let relief = app.world().resource::<Shape>().0.clone();
-    let corners = drawn_corners(&mut app, 20.0);
-    assert!(corners.len() > 10_000, "only {} corners", corners.len());
-    for (at, normal) in corners {
-        let wanted = normal_by_the_rule(&relief, at.x, at.z, 0.125, 8.0);
-        assert!(normal.distance(wanted) < 1e-6, "{normal}, not {wanted}, at {at}");
+    // The distance up to which the camera sees a mesh, and how far around a corner it looks.
+    for (until, reach) in [(20.0, 0.125), (50.0, 0.33), (2_000.0, 2.5)] {
+        let corners = drawn_corners(&mut app, until);
+        assert!(corners.len() > 1_000, "only {} corners up to {until} m", corners.len());
+        for (at, normal) in corners {
+            let wanted = normal_by_the_rule(&relief, at.x, at.z, reach, 8.0);
+            assert!(normal.distance(wanted) < 1e-6, "{normal}, not {wanted}, {until} m, at {at}");
+        }
     }
 }
 
