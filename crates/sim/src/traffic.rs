@@ -19,8 +19,8 @@ pub const BOARDING: f32 = 4.0;
 /// about ten times per second.
 pub const STEPS_PER_CHOICE: u32 = 6;
 
-/// Half the width of the road that riders use, from its middle.
-pub const ROAD_HALF_WIDTH: f32 = 3.25;
+/// Half the width of the road. No part of a rider or of a load goes beyond it.
+pub const ROAD_HALF_WIDTH: f32 = 4.0;
 
 /// Whether this rider chooses at this step. Riders take turns, so few of them choose at once.
 #[must_use]
@@ -385,12 +385,20 @@ impl Rider {
         let mut coming = sight.bikes.iter().filter(|bike| comes_soon(sight, bike)).peekable();
         if coming.peek().is_none() {
             self.meeting = None;
+            self.backs_away = false;
             return;
         }
         let nearest = coming
             .filter(|bike| self.in_the_way(sight, bike))
             .min_by(|one, other| one.ahead.total_cmp(&other.ahead));
-        let Some(nearest) = nearest else { return };
+        let Some(nearest) = nearest else {
+            // The rider keeps their decision until the other bikes have passed, or they would go
+            // back in front of them.
+            if let Some(meeting) = &mut self.meeting {
+                meeting.blocked = 0.0;
+            }
+            return;
+        };
         let before = self.meeting;
         let stands = sight.speed < 1.0 && nearest.ahead < FACE_TO_FACE;
         let blocked = match before {
@@ -428,10 +436,11 @@ impl Rider {
             self.line = sight.across;
             return;
         }
-        let steps = (2.0 * ROAD_HALF_WIDTH / LINE_STEP) as u8;
+        let edge = ROAD_HALF_WIDTH - self.manner.half_width();
+        let steps = (2.0 * edge / LINE_STEP) as u8;
         let stay = self.cost_of(self.line, sight);
         let (cost, line) = (0..=steps)
-            .map(|step| f32::from(step) * LINE_STEP - ROAD_HALF_WIDTH)
+            .map(|step| f32::from(step) * LINE_STEP - edge)
             .chain([self.home])
             .map(|line| (self.cost_of(line, sight), line))
             .min_by(|one, other| one.0.total_cmp(&other.0))
@@ -840,6 +849,42 @@ mod tests {
             let sight = Sight { across, speed, hazards: &[], bikes: &bikes, client: None };
             let moved = choices(&mut rider, &sight, 1.0).iter().any(|choice| choice.line != across);
             assert!(!moved, "seed {seed} also moves");
+        }
+    }
+
+    #[test]
+    fn no_load_ever_sticks_out_of_the_road() {
+        for (seed, side) in (0..50).flat_map(|seed| [(seed, 1.0), (seed, -1.0)]) {
+            let mut rider = Rider::new(Manner::WithMattress, seed);
+            // Only the edge of the road is smooth.
+            let hazards = [0.0, 1.0, 2.0, 3.0, 4.0].map(|step| pothole((step - 2.0) * side, 25.0));
+            let sight = Sight {
+                across: rider.home(),
+                speed: 4.9,
+                hazards: &hazards,
+                bikes: &[],
+                client: None,
+            };
+            for choice in choices(&mut rider, &sight, 3.0) {
+                let edge = choice.line.abs() + Manner::WithMattress.half_width();
+                assert!(edge <= ROAD_HALF_WIDTH, "seed {seed} reaches {edge}");
+            }
+        }
+    }
+
+    #[test]
+    fn a_rider_who_backed_away_once_does_not_do_it_sooner_the_next_time() {
+        for seed in 0..50 {
+            let mut rider = Rider::new(Manner::Ordinary, seed);
+            let across = rider.home();
+            let close = [OtherBike { faces_me: true, ..bike(across, 2.4, 0.0) }];
+            let further = [OtherBike { ahead: 5.0, ..close[0] }];
+            let sight = Sight { across, speed: 0.0, hazards: &[], bikes: &close, client: None };
+            let backs = |choices: Vec<Choice>| choices.iter().any(|choice| choice.speed < 0.0);
+            assert!(backs(choices(&mut rider, &sight, 15.0)));
+            choices(&mut rider, &Sight { bikes: &[], ..sight }, 3.0);
+            let again = choices(&mut rider, &Sight { bikes: &further, ..sight }, 2.0);
+            assert!(!backs(again), "seed {seed}");
         }
     }
 

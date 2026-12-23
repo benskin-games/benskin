@@ -173,8 +173,7 @@ impl Street {
     fn ride(&mut self, index: usize, report: &mut Report) {
         let me = &self.bikes[index];
         let speed = speed_towards(me.speed, me.choice.speed, me.choice.brakes, STEP);
-        if me.speed.max(0.0) - speed.max(0.0) > COASTING * STEP + 1e-4
-            && me.shown.arm_up < NOTICE - 0.01
+        if me.speed.abs() - speed.abs() > COASTING * STEP + 1e-4 && me.shown.arm_up < NOTICE - 0.01
         {
             report.sudden.push(format!("bike {index} brakes after {} s", me.shown.arm_up));
         }

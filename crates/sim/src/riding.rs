@@ -24,7 +24,8 @@ pub fn next_speed(current: f32, throttle: f32, seconds: f32) -> f32 {
 #[must_use]
 pub fn speed_towards(current: f32, target: f32, brakes: bool, seconds: f32) -> f32 {
     let target = target.clamp(-REVERSE * TOP_SPEED, TOP_SPEED);
-    let coasts = !brakes && target < current;
+    let slows_down = (target - current) * current < 0.0;
+    let coasts = slows_down && !brakes;
     let rate = if coasts { COASTING } else { ACCELERATION };
     current + (target - current).clamp(-rate * seconds, rate * seconds)
 }
@@ -59,5 +60,10 @@ mod tests {
     #[test]
     fn a_bike_in_reverse_turns_the_other_way() {
         assert!(turn_rate(5.0, 1.0) > 0.0 && turn_rate(-4.0, 1.0) < 0.0);
+    }
+
+    #[test]
+    fn a_bike_in_reverse_also_stops_gently_without_the_brakes() {
+        assert_eq!(next_speed(-4.0, 0.0, 0.1), -4.0 + COASTING * 0.1);
     }
 }
