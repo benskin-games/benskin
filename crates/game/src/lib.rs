@@ -6,6 +6,7 @@ use bevy::prelude::*;
 #[cfg(feature = "bench")]
 pub mod bench;
 pub mod bike;
+pub mod bike_motion;
 pub mod bike_view;
 pub mod client;
 pub mod clouds;
@@ -50,6 +51,7 @@ pub fn add_game_plugins(app: &mut App, store: impl quality::QualityStore) {
         SimulationPlugin,
         view::ViewPlugin,
         bike_view::BikeViewPlugin,
+        bike_motion::BikeMotionPlugin,
         props::PropsViewPlugin,
         hud::HudPlugin,
         riders::RidersPlugin,
