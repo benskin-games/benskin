@@ -12,13 +12,14 @@ use bevy::{
     input::touch::Touches,
     mesh::{Indices, PrimitiveTopology},
     prelude::*,
+    render::view::Tonemapping,
     window::PrimaryWindow,
 };
 
 use crate::{
     bike::{self, Bike, Controls},
     client::{self, Client},
-    ground::{COARSE, Detail, FINE, Grid, Ground, Shape},
+    ground::{self, Grid, Ground, Shape},
     hazard::{self, Goat, Puddle},
     street::{self, Bump},
     touch,
@@ -36,16 +37,40 @@ const CREAM: Color = Color::srgb_u8(0xea, 0xdf, 0xc8);
 /// Taller than the client behind, so the camera sees both.
 const DRIVER_SIZE: Vec3 = Vec3::new(0.45, 1.15, 0.4);
 
-// Together, they show the ground and the bike in their approved colours, even in the shade.
-const SUNLIGHT: f32 = 4_000.0;
-const SKY_LIGHT: f32 = 400.0;
+// On level ground, sun and sky add up to 1 for the camera: the ground shows its approved colours.
+const SUNLIGHT: f32 = 4_900.0;
+const SKY_LIGHT: f32 = 250.0;
+/// From the ground to the sun: low, on the right and behind the player. The far wall of a hole and
+/// the near side of a bump catch the light, and the other sides lose it.
+const TO_THE_SUN: Vec3 = Vec3::new(18.0, 18.0, 28.0);
+/// The light sees each slope of the ground this many times steeper than it is. The real slopes are
+/// too gentle to show a hole.
+const SHOWN_SLOPE: f32 = 4.0;
+/// No slope looks steeper than this. A slope that turns away from the sun would look black.
+const STEEPEST_SHOWN: f32 = 0.45;
 
-/// Up to this distance from the camera, in metres, a piece of ground shows all its detail.
-const FINE_UNTIL: f32 = 45.0;
+/// Up to this distance from the camera, in metres, a piece of ground shows all its detail. This is
+/// just under the length of a piece, so two pieces do at most.
+const NEAR: f32 = 20.0;
+/// Up to this distance, it shows its holes and bumps. Five pieces do at most, with the near ones.
+const MIDDLE: f32 = 50.0;
 /// Further than the camera sees, in metres.
 const OUT_OF_SIGHT: f32 = 2_000.0;
-/// Height of the edge that hangs from both ends of a piece, in metres. It hides the gap between
-/// two pieces that show a different amount of detail.
+/// The part of the road, on each side of the middle, that shows the triangles of the collider.
+const NEAR_ROAD: f32 = 3.0;
+
+// Where the corners of the drawn ground are: distances from the middle of the street, in metres.
+const NEAR_SIDES: [f32; 9] = [NEAR_ROAD, 3.5, 4.0, 5.0, 6.0, 8.0, 12.0, 19.0, 30.0];
+const MIDDLE_COLUMNS: [f32; 14] =
+    [0.0, 0.5, 1.0, 1.5, 2.0, 2.5, 3.0, 3.75, 4.5, 6.0, 8.0, 12.0, 19.0, 30.0];
+const FAR_COLUMNS: [f32; 5] = [0.0, 2.5, 6.0, 12.0, 30.0];
+// Rows of cells along a piece.
+const NEAR_SIDE_ROWS: u16 = 40;
+const MIDDLE_ROWS: u16 = 30;
+const FAR_ROWS: u16 = 4;
+
+/// Height of the edge that hangs all around a mesh of the ground, in metres. It hides the gap
+/// between two meshes that show a different amount of detail.
 const SKIRT: f32 = 0.3;
 
 /// Camera, light, grey-box shapes and keyboard.
@@ -71,11 +96,12 @@ impl Plugin for ViewPlugin {
 fn spawn_camera(mut commands: Commands) {
     commands.spawn((
         Camera3d::default(),
+        Tonemapping::None,
         Transform::from_translation(CAMERA_OFFSET).looking_at(Vec3::Y, Vec3::Y),
     ));
     commands.spawn((
         DirectionalLight { illuminance: SUNLIGHT, ..default() },
-        Transform::from_xyz(20.0, 40.0, 10.0).looking_at(Vec3::ZERO, Vec3::Y),
+        Transform::from_translation(TO_THE_SUN).looking_at(Vec3::ZERO, Vec3::Y),
     ));
 }
 
@@ -167,23 +193,31 @@ fn surface_color(surface: Surface) -> Color {
 }
 
 /// The piece of ground centred at `z` along the street, with its colours in its corners.
-fn ground_mesh(relief: &Relief, z: f32, detail: Detail) -> Mesh {
-    let Grid { mut corners, mut triangles, columns } = Grid::new(relief, z, detail);
-    let first_of_last_row = corners.len() as u32 - columns;
-    for (row, outwards) in [(0, false), (first_of_last_row, true)] {
-        let hanging = corners.len() as u32;
-        for column in 0..columns {
-            let corner = corners[(row + column) as usize];
-            corners.push(corner - Vec3::Y * SKIRT);
-        }
-        for column in 0..columns - 1 {
-            let (top, low) = (row + column, hanging + column);
-            let faces = [[top, low, top + 1], [top + 1, low, low + 1]];
-            triangles.extend(faces.map(|[a, b, c]| if outwards { [a, b, c] } else { [a, c, b] }));
-        }
+fn ground_mesh(relief: &Relief, z: f32, columns: &[f32], rows: u16) -> Mesh {
+    let Grid { mut corners, mut triangles, columns } = Grid::new(relief, z, columns, rows);
+    let last_row = corners.len() as u32 - columns;
+    let last_column = columns - 1;
+    // Counter-clockwise from above.
+    let edge: Vec<u32> = (0..last_row)
+        .step_by(columns as usize)
+        .chain(last_row..last_row + last_column)
+        .chain((0..last_row).step_by(columns as usize).map(|row| last_row + last_column - row))
+        .chain((1..=last_column).rev())
+        .collect();
+    let hanging = corners.len() as u32;
+    let length = edge.len() as u32;
+    corners.extend(
+        edge.iter().map(|&top| corners[top as usize] - Vec3::Y * SKIRT).collect::<Vec<_>>(),
+    );
+    for (at, &top) in (0..length).zip(&edge) {
+        let after = (at + 1) % length;
+        let (next, low, next_low) = (edge[after as usize], hanging + at, hanging + after);
+        triangles.extend([[top, low, next], [next, low, next_low]]);
     }
 
-    let normals: Vec<_> = corners.iter().map(|at| normal(relief, at.x, z + at.z)).collect();
+    let reach = ground::PIECE_LENGTH / f32::from(rows) / 2.0;
+    let normals: Vec<_> =
+        corners.iter().map(|at| shown_normal(relief, at.x, z + at.z, reach)).collect();
     let colors: Vec<_> = corners
         .iter()
         .map(|at| surface_color(relief.surface(at.x, z + at.z)).to_linear().to_f32_array())
@@ -195,15 +229,22 @@ fn ground_mesh(relief: &Relief, z: f32, detail: Detail) -> Mesh {
         .with_inserted_indices(Indices::U32(triangles.into_flattened()))
 }
 
-/// Read from the shape, not from the triangles: two pieces then meet without a visible line.
-fn normal(relief: &Relief, x: f32, z: f32) -> Vec3 {
-    const STEP: f32 = 0.125;
-    let across = relief.height(x - STEP, z) - relief.height(x + STEP, z);
-    let along = relief.height(x, z - STEP) - relief.height(x, z + STEP);
-    Vec3::new(across, 2.0 * STEP, along).normalize()
+/// Which way the ground seems to face. It comes from the shape and not from the triangles, so two
+/// pieces meet without a visible line.
+fn shown_normal(relief: &Relief, x: f32, z: f32, reach: f32) -> Vec3 {
+    let across = relief.height(x - reach, z) - relief.height(x + reach, z);
+    let along = relief.height(x, z - reach) - relief.height(x, z + reach);
+    let slope = Vec2::new(across, along) / (2.0 * reach) * SHOWN_SLOPE;
+    let shown = slope / (1.0 + (slope / STEEPEST_SHOWN).length_squared()).sqrt();
+    Vec3::new(shown.x, 1.0, shown.y).normalize()
 }
 
-/// Each piece has two meshes, and the camera sees one of them, depending on its distance.
+/// The same places on the left of the middle, from left to right.
+fn left_of(right: &[f32]) -> Vec<f32> {
+    right.iter().rev().map(|x| -x).collect()
+}
+
+/// Each piece has meshes with less and less detail, and the camera sees the ones for its distance.
 fn dress_the_ground(
     mut commands: Commands,
     shape: Res<Shape>,
@@ -215,17 +256,26 @@ fn dress_the_ground(
         return;
     }
     let material = materials.add(StandardMaterial { perceptual_roughness: 1.0, ..default() });
+    let near_road: Vec<f32> =
+        ground::columns().into_iter().filter(|x| x.abs() <= NEAR_ROAD).collect();
+    let across = |right: &[f32]| [left_of(&right[1..]), right.to_vec()].concat();
+    let (middle, far) = (across(&MIDDLE_COLUMNS), across(&FAR_COLUMNS));
     for (piece, transform) in &pieces {
-        let mut look = |detail, from, until| {
+        let mut look = |columns: &[f32], rows, from, until| {
+            let mesh = ground_mesh(&shape.0, transform.translation.z, columns, rows);
             (
-                Mesh3d(meshes.add(ground_mesh(&shape.0, transform.translation.z, detail))),
+                Mesh3d(meshes.add(mesh)),
                 MeshMaterial3d(material.clone()),
                 VisibilityRange::abrupt(from, until),
             )
         };
-        let nearby = look(FINE, 0.0, FINE_UNTIL);
-        let far_away = look(COARSE, FINE_UNTIL, OUT_OF_SIGHT);
-        commands.entity(piece).insert(nearby).with_child(far_away);
+        commands
+            .entity(piece)
+            .insert(look(&near_road, ground::ROWS, 0.0, NEAR))
+            .with_child(look(&left_of(&NEAR_SIDES), NEAR_SIDE_ROWS, 0.0, NEAR))
+            .with_child(look(&NEAR_SIDES, NEAR_SIDE_ROWS, 0.0, NEAR))
+            .with_child(look(&middle, MIDDLE_ROWS, NEAR, MIDDLE))
+            .with_child(look(&far, FAR_ROWS, MIDDLE, OUT_OF_SIGHT));
     }
 }
 
@@ -280,6 +330,7 @@ mod tests {
     use crate::ground;
     use avian3d::prelude::Collider;
     use bevy::{
+        camera::Exposure,
         input::{
             InputPlugin,
             touch::{TouchInput, TouchPhase},
@@ -287,7 +338,7 @@ mod tests {
         mesh::VertexAttributeValues,
         window::WindowResolution,
     };
-    use std::collections::BTreeSet;
+    use std::{collections::BTreeSet, f32::consts::PI};
 
     #[test]
     fn keyboard_steers_and_accelerates() {
@@ -481,19 +532,29 @@ mod tests {
     fn the_ground_takes_a_third_of_the_triangle_budget() {
         const LIMIT: usize = 20_000;
         let ground = drawn_ground(&mut dressed_street());
-        let count = |camera: Vec3| -> usize {
-            ground
+        let count = |camera: Vec3| {
+            let shown = ground
                 .iter()
-                .filter(|(place, range, _)| range.is_visible_at_all(camera.distance(*place)))
-                .map(|(.., triangles)| triangles.len())
-                .sum()
+                .filter(|(place, range, _)| range.is_visible_at_all(camera.distance(*place)));
+            shown.fold((0, 0), |(all, meshes), (.., mesh)| (all + mesh.len(), meshes + 1))
         };
         let cameras = (-1_240..=1_240i16).flat_map(|step| {
             [0.0, 4.0, 15.0].map(|x| Vec3::new(x, CAMERA_OFFSET.y, f32::from(step) * 0.25))
         });
-        let most = cameras.map(count).max().unwrap();
-        println!("ground alone: {most} triangles all around");
+        let (most, meshes) = cameras.map(count).max().unwrap();
+        println!("ground alone: {most} triangles all around, in {meshes} meshes");
         assert!((1..=LIMIT).contains(&most), "{most} triangles");
+    }
+
+    #[test]
+    fn the_bike_rides_on_more_detail_than_the_player_sees() {
+        let mut app = dressed_street();
+        let world = app.world_mut();
+        let mut pieces = world.query_filtered::<&Collider, With<Ground>>();
+        for collider in pieces.iter(world) {
+            let triangles = collider.shape().as_trimesh().unwrap().indices().len();
+            assert_eq!(triangles, 8_960, "cells of 25 cm on the road");
+        }
     }
 
     /// Otherwise the bike would seem to float or to sink.
@@ -545,28 +606,32 @@ mod tests {
         assert!(compared > 10_000, "only {compared} triangles compared");
     }
 
-    /// How much sunlight falls on the ground at `x`, `z`, next to that on level ground.
-    fn sunlight(app: &mut App, x: f32, z: f32) -> f32 {
+    /// How bright the camera sees ground that faces along `normal`: at 1, in its own colour.
+    fn brightness(app: &mut App, normal: Vec3) -> f32 {
         let world = app.world_mut();
-        let mut suns = world.query_filtered::<&Transform, With<DirectionalLight>>();
-        let to_the_sun = -*suns.single(world).unwrap().forward();
+        let sky = world.resource::<GlobalAmbientLight>().brightness;
+        let mut suns = world.query::<(&DirectionalLight, &Transform)>();
+        let (sun, at) = suns.single(world).unwrap();
+        let sunlight = sun.illuminance * normal.dot(-*at.forward()).max(0.0) / PI;
+        (sunlight + sky) * Exposure::default().exposure()
+    }
+
+    /// Which way the nearby ground seems to face at `x`, `z`.
+    fn seen_normal(app: &mut App, x: f32, z: f32) -> Vec3 {
+        let world = app.world_mut();
         let mut pieces = world.query_filtered::<(&Transform, &Mesh3d), With<Ground>>();
         let meshes = world.resource::<Assets<Mesh>>();
         let at = Vec2::new(x, z);
-        let (_, normal) = pieces
-            .iter(world)
-            .flat_map(|(piece, mesh)| {
-                let mesh = meshes.get(&mesh.0).unwrap();
-                let read = |id| mesh.attribute(id).unwrap().as_float3().unwrap();
-                let places = read(Mesh::ATTRIBUTE_POSITION).iter();
-                places.zip(read(Mesh::ATTRIBUTE_NORMAL)).map(|(place, normal)| {
-                    let place = Vec3::from(*place) + piece.translation;
-                    (place.xz().distance(at), Vec3::from(*normal))
-                })
+        let corners = pieces.iter(world).flat_map(|(piece, mesh)| {
+            let mesh = meshes.get(&mesh.0).unwrap();
+            let read = |id| mesh.attribute(id).unwrap().as_float3().unwrap();
+            let places = read(Mesh::ATTRIBUTE_POSITION).iter();
+            places.zip(read(Mesh::ATTRIBUTE_NORMAL)).map(|(place, normal)| {
+                let place = Vec3::from(*place) + piece.translation;
+                (place.xz().distance(at), Vec3::from(*normal))
             })
-            .min_by(|(near, _), (far, _)| near.total_cmp(far))
-            .unwrap();
-        normal.dot(to_the_sun).max(0.0) / to_the_sun.y
+        });
+        corners.min_by(|(near, _), (far, _)| near.total_cmp(far)).unwrap().1
     }
 
     #[test]
@@ -574,10 +639,37 @@ mod tests {
         let mut app = dressed_street();
         // The first pothole of the street, as the player comes from +z.
         let hole = street::hole(1.6, -35.0);
-        let halfway = hole.half_length / 2.0;
-        let near_wall = sunlight(&mut app, hole.x, hole.z + halfway);
-        let far_wall = sunlight(&mut app, hole.x, hole.z - halfway);
-        println!("near wall {near_wall}, far wall {far_wall}");
-        assert!((near_wall - far_wall).abs() > 0.5, "{near_wall} looks like {far_wall}");
+        let mut wall = |towards: f32| {
+            let normal = seen_normal(&mut app, hole.x, hole.z + towards * hole.half_length / 2.0);
+            brightness(&mut app, normal)
+        };
+        let (near, far) = (wall(1.0), wall(-1.0));
+        println!("near wall {near}, far wall {far}");
+        assert!(far > 1.5 * near, "{near} looks like {far}");
+    }
+
+    #[test]
+    fn level_ground_shows_its_colours_as_approved() {
+        let mut app = dressed_street();
+        let level = brightness(&mut app, Vec3::Y);
+        assert!((level - 1.0).abs() < 0.05, "level ground is {level} as bright");
+        let world = app.world_mut();
+        let mut cameras = world.query::<&Tonemapping>();
+        assert_eq!(*cameras.single(world).unwrap(), Tonemapping::None);
+    }
+
+    /// Black ground would hide what lies on it.
+    #[test]
+    fn no_slope_turns_black() {
+        let mut app = dressed_street();
+        let relief = app.world().resource::<Shape>().0.clone();
+        let places = (-2_400..=2_400i16).flat_map(|along| {
+            (-24..=24i16).map(move |across| (f32::from(across) * 0.25, f32::from(along) * 0.125))
+        });
+        let normals: Vec<_> = places.map(|(x, z)| shown_normal(&relief, x, z, 0.125)).collect();
+        let darkest = normals.into_iter().map(|normal| brightness(&mut app, normal));
+        let darkest = darkest.min_by(f32::total_cmp).unwrap();
+        println!("darkest slope {darkest}");
+        assert!(darkest > 0.35, "{darkest}");
     }
 }

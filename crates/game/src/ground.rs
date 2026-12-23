@@ -1,7 +1,7 @@
 //! The ground: pieces that the bike rides on and that the player sees.
 //!
-//! The collider and the nearby mesh of a piece come from the same [`Grid`], so they always agree.
-//! The mesh seen from far away has fewer corners at the same height.
+//! The collider and the meshes of a piece are each a [`Grid`] of the same shape. The meshes have
+//! fewer corners, except on the road near the bike, where both have the same ones.
 
 use avian3d::prelude::*;
 use benskin_sim::relief::Relief;
@@ -35,24 +35,23 @@ impl Plugin for GroundPlugin {
     }
 }
 
-/// How finely a piece follows the shape of the ground.
-#[derive(Debug, Clone, Copy, PartialEq)]
-pub struct Detail {
-    /// Cells across the road.
-    across: u16,
-    /// Cells along the piece.
-    along: u16,
-}
-
-/// What the bike rides on, and what the player sees nearby: cells of 25 cm on the road.
-pub const FINE: Detail = Detail { across: 48, along: 80 };
-/// What the player sees far away: cells of 1 m by 2 m on the road.
-pub const COARSE: Detail = Detail { across: 12, along: 10 };
-
+/// Rows of cells along a piece of the collider: 25 cm each.
+pub const ROWS: u16 = 80;
+/// Columns of cells across the road of the collider: 25 cm each.
+const ROAD_COLUMNS: u16 = 48;
 /// The road is this wide on each side of the middle, in metres.
 const ROAD: f32 = 6.0;
 /// Beside the road, the columns move apart: distances from the middle, in metres.
 const SIDES: [f32; 4] = [8.0, 12.0, 19.0, street::WIDTH / 2.0];
+
+/// Where the corners of the collider are across the street, from left to right.
+#[must_use]
+pub fn columns() -> Vec<f32> {
+    let road = (0..=ROAD_COLUMNS)
+        .map(|column| ROAD * (2.0 * f32::from(column) / f32::from(ROAD_COLUMNS) - 1.0));
+    let left = SIDES.iter().rev().map(|side| -side);
+    left.chain(road).chain(SIDES).collect()
+}
 
 /// The corners and triangles of a piece, around its origin.
 pub struct Grid {
@@ -60,29 +59,24 @@ pub struct Grid {
     pub corners: Vec<Vec3>,
     /// Corners of each triangle, counter-clockwise from above.
     pub triangles: Vec<[u32; 3]>,
-    /// Corners in a row, from one side of the street to the other.
+    /// Corners in a row, from left to right.
     pub columns: u32,
 }
 
 impl Grid {
-    /// The piece centred at `z` along the street.
+    /// The piece centred at `z` along the street, with corners at these places across it.
     #[must_use]
-    pub fn new(relief: &Relief, z: f32, detail: Detail) -> Self {
-        let road = (0..=detail.across)
-            .map(|column| ROAD * (2.0 * f32::from(column) / f32::from(detail.across) - 1.0));
-        let left = SIDES.iter().rev().map(|side| -side);
-        let columns: Vec<f32> = left.chain(road).chain(SIDES).collect();
-
+    pub fn new(relief: &Relief, z: f32, columns: &[f32], rows: u16) -> Self {
         let mut corners = Vec::new();
-        for row in 0..=detail.along {
-            let along = PIECE_LENGTH * (f32::from(row) / f32::from(detail.along) - 0.5);
+        for row in 0..=rows {
+            let along = PIECE_LENGTH * (f32::from(row) / f32::from(rows) - 0.5);
             corners
                 .extend(columns.iter().map(|&x| Vec3::new(x, relief.height(x, z + along), along)));
         }
 
         let columns = columns.len() as u32;
         let mut triangles = Vec::new();
-        for row in 0..u32::from(detail.along) {
+        for row in 0..u32::from(rows) {
             for column in 0..columns - 1 {
                 let corner = row * columns + column;
                 let next = corner + columns;
@@ -102,7 +96,7 @@ fn middles() -> impl Iterator<Item = f32> {
 
 fn spawn(mut commands: Commands, shape: Res<Shape>) -> Result {
     for z in middles() {
-        let grid = Grid::new(&shape.0, z, FINE);
+        let grid = Grid::new(&shape.0, z, &columns(), ROWS);
         // Without this flag, the bike trips on the edges between two triangles.
         let flags = TrimeshFlags::FIX_INTERNAL_EDGES;
         commands.spawn((
