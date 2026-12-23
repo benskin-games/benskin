@@ -3,8 +3,10 @@
 use avian3d::prelude::*;
 use bevy::prelude::*;
 
+pub mod app;
 pub mod bike;
 pub mod client;
+pub mod frame_log;
 pub mod hazard;
 pub mod street;
 pub mod touch;

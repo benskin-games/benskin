@@ -8,9 +8,17 @@ license.workspace = true
 repository.workspace = true
 publish.workspace = true
 
+[lib]
+crate-type = ["rlib", "cdylib"]
+
 [features]
 # Off for every store build: the store updates the game itself.
 self-update = ["dep:benskin-updater"]
+# Debug-only backend switches for Android; release builds leave both off.
+android-vulkan = []
+android-gl = []
+# Optimised, debug-signed test builds with frame logging.
+android-test = []
 
 [dependencies]
 avian3d.workspace = true
@@ -19,6 +27,9 @@ bevy.workspace = true
 
 [target.'cfg(any(windows, target_os = "linux", target_os = "macos"))'.dependencies]
 benskin-updater = { workspace = true, optional = true }
+
+[target.'cfg(target_os = "android")'.dependencies]
+bevy = { workspace = true, features = ["android-native-activity"] }
 
 [lints]
 workspace = true
