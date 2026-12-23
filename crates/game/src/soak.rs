@@ -1,6 +1,6 @@
 //! A bot that rides the simulation for hours, and the checks that watch it.
 
-use std::time::Duration;
+use std::{process::ExitCode, time::Duration};
 
 use bevy::{prelude::*, time::TimeUpdateStrategy};
 
@@ -30,6 +30,7 @@ pub const MOVED: f32 = 1.0;
 
 /// A seeded rider: it rides to a point of the street, then picks another.
 pub struct Bot {
+    seed: u64,
     state: u64,
     /// Where the bot rides, in metres on the ground.
     pub target: Vec2,
@@ -40,9 +41,15 @@ impl Bot {
     /// A bot that replays exactly when given the same seed.
     #[must_use]
     pub fn new(seed: u64) -> Self {
-        let mut bot = Self { state: seed, target: Vec2::ZERO, frames_left: 0 };
+        let mut bot = Self { seed, state: seed, target: Vec2::ZERO, frames_left: 0 };
         bot.pick();
         bot
+    }
+
+    /// The seed that replays this bot.
+    #[must_use]
+    pub fn seed(&self) -> u64 {
+        self.seed
     }
 
     /// SplitMix64, so the bot needs no dependency of its own.
@@ -153,14 +160,21 @@ impl Watch {
     }
 }
 
+/// The resident memory written in a `/proc/self/status` text, in bytes.
+///
+/// The kernel writes `VmRSS: 1234 kB`, a number of kibibytes.
+#[must_use]
+pub fn memory_from_status(status: &str) -> Option<u64> {
+    let line = status.lines().find(|line| line.starts_with("VmRSS:"))?;
+    let kib: u64 = line.split_whitespace().nth(1)?.parse().ok()?;
+    Some(kib * 1024)
+}
+
 /// The memory this process uses now, in bytes, where the system can tell.
 #[must_use]
 pub fn memory_bytes() -> Option<u64> {
     if cfg!(target_os = "linux") {
-        let status = std::fs::read_to_string("/proc/self/status").ok()?;
-        let line = status.lines().find(|line| line.starts_with("VmRSS:"))?;
-        let kib: u64 = line.split_whitespace().nth(1)?.parse().ok()?;
-        Some(kib * 1024)
+        memory_from_status(&std::fs::read_to_string("/proc/self/status").ok()?)
     } else if cfg!(target_os = "windows") {
         let script = format!("(Get-Process -Id {}).WorkingSet64", std::process::id());
         let output = std::process::Command::new("powershell")
@@ -171,6 +185,15 @@ pub fn memory_bytes() -> Option<u64> {
     } else {
         None
     }
+}
+
+/// The note to print when a ride is too short to judge memory growth.
+///
+/// Growth counts from the second hourly sample, so a ride of one or two hours
+/// compares one sample with itself and can never report growth.
+#[must_use]
+pub fn memory_note(hours: u64) -> Option<&'static str> {
+    (hours < 3).then_some("memory growth is not judged: it needs 3 hours or more")
 }
 
 /// The growth problems of a run, from its hourly samples.
@@ -217,6 +240,29 @@ impl Report {
     pub fn clean(&self) -> bool {
         self.problems.is_empty()
     }
+
+    /// The report of a ride, from what its watch and its hourly samples found.
+    ///
+    /// Every problem of the watch reaches the report, then the growth problems.
+    #[must_use]
+    pub fn from_ride(
+        seed: u64,
+        frames: u64,
+        watch: Watch,
+        memory: Vec<(u64, u64)>,
+        entities: Vec<(u64, usize)>,
+    ) -> Self {
+        let mut problems = watch.problems;
+        let lost = watch.lost;
+        problems.extend(growth_problems(&memory, &entities));
+        Self { seed, frames, memory, entities, lost, problems }
+    }
+}
+
+/// The exit code of a ride: failure when it found a problem, success when clean.
+#[must_use]
+pub fn exit_code(report: &Report) -> ExitCode {
+    if report.clean() { ExitCode::SUCCESS } else { ExitCode::FAILURE }
 }
 
 /// The transform of the bike, if it is still in the world.
@@ -260,8 +306,5 @@ pub fn ride(seed: u64, frames: u64) -> Report {
         );
     }
 
-    let mut problems = watch.problems;
-    let lost = watch.lost;
-    problems.extend(growth_problems(&memory, &entities));
-    Report { seed, frames, memory, entities, lost, problems }
+    Report::from_ride(bot.seed(), frames, watch, memory, entities)
 }

@@ -1,6 +1,8 @@
 [package]
 name = "benskin"
 description = "A moto-taxi comedy for Central Africa, built by AI agents."
+# Two binaries: the game, and the soak in src/bin. `just play` starts the game.
+default-run = "benskin"
 version.workspace = true
 edition.workspace = true
 rust-version.workspace = true

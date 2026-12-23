@@ -2,7 +2,7 @@
 
 use std::process::ExitCode;
 
-use benskin::soak::{FRAMES_PER_HOUR, ride};
+use benskin::soak::{FRAMES_PER_HOUR, exit_code, memory_note, ride};
 
 fn usage() -> ExitCode {
     eprintln!("usage: soak [seed] [hours], both whole numbers, hours above zero");
@@ -29,11 +29,14 @@ fn main() -> ExitCode {
         return usage();
     }
     println!(
-        "seed {seed}, {hours} hour(s). Replay with: cargo run -p benskin --bin soak -- {seed} {hours}"
+        "seed {seed}, {hours} hour(s). Replay with: cargo run --profile play -p benskin --bin soak -- {seed} {hours}"
     );
     let report = ride(seed, hours * FRAMES_PER_HOUR);
     for &(hour, bytes) in &report.memory {
         println!("hour {hour}: {bytes} bytes");
+    }
+    if let Some(note) = memory_note(hours) {
+        println!("{hours} hour(s): {note}");
     }
     for &(hour, count) in &report.entities {
         println!("hour {hour}: {count} entities");
@@ -43,12 +46,11 @@ fn main() -> ExitCode {
     }
     if report.clean() {
         println!("soak: no problem in {} frames, seed {seed}", report.frames);
-        ExitCode::SUCCESS
     } else {
         for problem in &report.problems {
             eprintln!("soak: {problem}");
         }
         eprintln!("soak: {} problem(s), seed {seed}", report.problems.len());
-        ExitCode::FAILURE
     }
+    exit_code(&report)
 }
