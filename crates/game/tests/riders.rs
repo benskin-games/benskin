@@ -447,6 +447,21 @@ fn a_hurried_rider_turns_their_head_and_overtakes_a_slow_player_without_a_touch(
 }
 
 #[test]
+fn loads_start_in_front_of_the_player_and_hurried_riders_behind() {
+    let mut app = new_app(Traffic { from_the_front: 0, ..Traffic::default() }, Shape::default());
+    let world = app.world_mut();
+    let mut riders = world.query::<(&OtherRider, &Transform)>();
+    let manners = |behind: bool| {
+        let there = riders.iter(world).filter(|(_, place)| (place.translation.z > 0.0) == behind);
+        there.map(|(rider, _)| rider.manner()).collect::<Vec<_>>()
+    };
+    let [ahead, behind] = [false, true].map(manners);
+    assert_eq!(behind, [Manner::Hurried; 2]);
+    assert_eq!(ahead.len(), 2);
+    assert!(ahead.iter().all(|manner| manner.pace() < Manner::Ordinary.pace()), "{ahead:?}");
+}
+
+#[test]
 fn a_mattress_touches_what_a_bare_bike_would_pass() {
     let touches = |manner| {
         let mut app = quiet_street();
