@@ -25,6 +25,12 @@ pub const ENTITY_GROWTH_LIMIT: usize = 10;
 /// How long the bike may go without moving while the throttle is on, in frames.
 pub const STUCK_FRAMES: u64 = 625;
 
+/// How long the bot pushes against something before it backs away, in frames: far less than
+/// [`STUCK_FRAMES`], so a bike that cannot back away either is still a problem.
+const PATIENCE: u32 = 120;
+/// How long it then backs away, in frames.
+const BACKS_AWAY: u32 = 150;
+
 /// What counts as moving, in metres.
 pub const MOVED: f32 = 1.0;
 
@@ -35,13 +41,20 @@ pub struct Bot {
     /// Where the bot rides, in metres on the ground.
     pub target: Vec2,
     frames_left: u32,
+    blocked: Blocked,
 }
 
 impl Bot {
     /// A bot that replays exactly when given the same seed.
     #[must_use]
     pub fn new(seed: u64) -> Self {
-        let mut bot = Self { seed, state: seed, target: Vec2::ZERO, frames_left: 0 };
+        let mut bot = Self {
+            seed,
+            state: seed,
+            target: Vec2::ZERO,
+            frames_left: 0,
+            blocked: Blocked::default(),
+        };
         bot.pick();
         bot
     }
@@ -72,6 +85,9 @@ impl Bot {
     /// The controls of this frame: ride to the target, steer at it.
     pub fn controls(&mut self, bike: &Transform) -> Controls {
         let position = Vec2::new(bike.translation.x, bike.translation.z);
+        if self.blocked.backs_away(position) {
+            return BACK;
+        }
         self.frames_left = self.frames_left.saturating_sub(1);
         if position.distance(self.target) < 5.0 || self.frames_left == 0 {
             self.pick();
@@ -96,6 +112,37 @@ impl Bot {
             },
             steer: (wrapped(desired - yaw) * 1.5).clamp(-1.0, 1.0),
         }
+    }
+}
+
+/// The controls of a bot that backs away from what it hit.
+const BACK: Controls = Controls { throttle: -1.0, steer: 0.5 };
+
+/// Notices that something holds the bike, such as a bench beside the road.
+#[derive(Default)]
+struct Blocked {
+    /// Where the bike last moved, and for how many frames it has stayed there.
+    at: Vec2,
+    still: u32,
+    /// How many frames the bot goes on backing away.
+    back: u32,
+}
+
+impl Blocked {
+    /// Whether the bot backs away in this frame.
+    fn backs_away(&mut self, position: Vec2) -> bool {
+        if self.back > 0 {
+            self.back -= 1;
+            return true;
+        }
+        if position.distance(self.at) > MOVED / 2.0 {
+            (self.at, self.still) = (position, 0);
+        }
+        self.still += 1;
+        if self.still > PATIENCE {
+            (self.still, self.back) = (0, BACKS_AWAY);
+        }
+        self.back > 0
     }
 }
 
