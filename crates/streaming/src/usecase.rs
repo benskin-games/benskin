@@ -1,8 +1,11 @@
 //! One frame of streaming: take in what the ports finished, ask the rules, and do what they say.
 
 use crate::{
-    domain::streams::{Command, Streams},
-    ports::{Chip, Files},
+    domain::{
+        levels::sizes,
+        streams::{Command, Event, Streams},
+    },
+    ports::{Chip, ChipError, ChipResult, FileBytes, FileResult, Files},
 };
 
 /// Runs one frame, and returns what was done. `now` is the time in seconds.
@@ -15,8 +18,58 @@ pub fn step(
     chip: &mut impl Chip,
     now: f64,
 ) -> Vec<Command> {
-    let _ = (files.poll(), chip.poll());
-    streams.plan(now)
+    for ended in files.poll() {
+        let FileResult { texture, size, result } = ended;
+        let event = match result {
+            Ok(()) => Event::Loaded { texture, size },
+            Err(error) => {
+                tracing::warn!(?texture, size, %error, "a texture file did not load");
+                Event::LoadFailed { texture, size }
+            }
+        };
+        streams.handle(event, now);
+    }
+    for ended in chip.poll() {
+        let ChipResult { texture, size, result } = ended;
+        let event = match result {
+            Ok(()) => Event::Uploaded { texture, size },
+            Err(error) => {
+                tracing::warn!(?texture, size, %error, "a texture did not reach the graphics chip");
+                Event::UploadFailed { texture, size }
+            }
+        };
+        streams.handle(event, now);
+    }
+
+    let smallest = streams.settings().smallest;
+    let commands = streams.plan(now);
+    for &command in &commands {
+        match command {
+            Command::Load { texture, size } => files.request(texture, size),
+            Command::Forget { texture, size } => files.forget(texture, size),
+            Command::Upload { texture, size } => {
+                let mut wanted: Vec<u32> = sizes(smallest, size).collect();
+                wanted.reverse();
+                let parts: Option<Vec<FileBytes>> =
+                    wanted.into_iter().map(|part| files.bytes(texture, part)).collect();
+                let begun = match parts {
+                    Some(parts) => chip.begin(texture, size, parts),
+                    None => Err(ChipError::NotReady { size }),
+                };
+                if let Err(error) = begun {
+                    tracing::warn!(?texture, size, %error, "a texture was not sent to the graphics chip");
+                    streams.handle(Event::UploadFailed { texture, size }, now);
+                }
+            }
+            Command::Show { texture, size } => {
+                if let Err(error) = chip.show(texture, size) {
+                    tracing::error!(?texture, size, %error, "a texture could not be shown");
+                }
+            }
+            Command::Remove { texture } => chip.remove(texture),
+        }
+    }
+    commands
 }
 
 #[cfg(test)]
@@ -109,11 +162,11 @@ mod tests {
     }
 
     #[test]
-    fn file_of_the_wrong_length_keeps_the_size_on_screen() {
+    fn file_of_the_wrong_length_stops_at_the_size_under_it() {
         let mut rig = rig();
         rig.1.stored.insert((A, 512), vec![0; 10]);
         ride(&mut rig, &[(A, 400.0)], 20);
-        assert_eq!(rig.2.shown(A), Some(64));
+        assert_eq!(rig.2.shown(A), Some(256));
     }
 
     #[test]

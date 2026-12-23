@@ -138,8 +138,33 @@ pub fn place_levels(
     smallest: u32,
     lengths: &[usize],
 ) -> Result<Vec<Place>, ChainError> {
-    let _ = (blocks, edge, smallest, lengths);
-    Ok(Vec::new())
+    if !edge.is_power_of_two() {
+        return Err(ChainError::NotAPowerOfTwo { edge });
+    }
+    let smallest = smallest.min(edge);
+    let alone: Vec<u32> = sizes(smallest, edge).filter(|&size| size > smallest).collect();
+    if lengths.len() != alone.len() + 1 {
+        return Err(ChainError::PartCount { expected: alone.len() + 1, found: lengths.len() });
+    }
+    let mut places = Vec::with_capacity(level_count(edge) as usize);
+    for (part, (&size, &found)) in alone.iter().rev().zip(lengths).enumerate() {
+        let expected = blocks.level_bytes(size);
+        if found != expected {
+            return Err(ChainError::LevelBytes { edge: size, expected, found });
+        }
+        places.push((part, 0..expected));
+    }
+    let (expected, found) = (blocks.chain_bytes(smallest), lengths[alone.len()]);
+    if found != expected {
+        return Err(ChainError::LevelBytes { edge: smallest, expected, found });
+    }
+    let mut start = 0;
+    for level in 0..level_count(smallest) {
+        let end = start + blocks.level_bytes(smallest >> level);
+        places.push((alone.len(), start..end));
+        start = end;
+    }
+    Ok(places)
 }
 
 #[cfg(test)]
