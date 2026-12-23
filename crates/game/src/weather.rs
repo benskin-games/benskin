@@ -9,7 +9,11 @@ use benskin_sim::{
 };
 use bevy::prelude::*;
 
-use crate::{bike, client::Client};
+use crate::{
+    bike::{self, Bike},
+    client::Client,
+    parts::Damage,
+};
 
 /// The seed of the day. The same seed always gives the same weather.
 pub const SEED: u64 = 1383;
@@ -32,7 +36,9 @@ impl Day {
         Self { sky, elapsed: 0.0 }
     }
 
-    fn second(&self) -> u32 {
+    /// How long the day has lasted, in seconds.
+    #[must_use]
+    pub fn second(&self) -> u32 {
         self.elapsed as u32
     }
 
@@ -46,6 +52,11 @@ impl Day {
     #[must_use]
     pub fn coming(&self) -> Option<Weather> {
         self.sky.coming(self.second())
+    }
+
+    /// Loses time at once: an encounter that lasts minutes takes no longer to play.
+    pub(crate) fn lose(&mut self, seconds: u32) {
+        self.elapsed += seconds as f32;
     }
 
     /// Jumps to the moment when the next weather can be seen coming.
@@ -106,9 +117,13 @@ impl Plugin for WeatherPlugin {
 }
 
 fn start_the_day(mut commands: Commands) -> Result {
-    let day = Tariffs::shipped()?.time.day;
-    commands.insert_resource(Day::under(Sky::of_day(SEED, day)));
+    commands.insert_resource(morning(SEED, &Tariffs::shipped()?));
     Ok(())
+}
+
+/// The morning of the day with this seed.
+pub(crate) fn morning(seed: u64, tariffs: &Tariffs) -> Day {
+    Day::under(Sky::of_day(seed, tariffs.time.day))
 }
 
 fn pass_time(time: Res<Time>, mut day: ResMut<Day>) {
@@ -140,9 +155,9 @@ fn fill_puddles(
     }
 }
 
-/// Nobody has an umbrella yet, so the weather reaches every client.
-fn tire_clients(day: Res<Day>, mut clients: Query<&mut Client>) {
-    let share = day.weather().patience(false);
+/// Nobody has an umbrella yet, so the weather reaches every client. So does a torn seat.
+fn tire_clients(day: Res<Day>, bike: Single<&Damage, With<Bike>>, mut clients: Query<&mut Client>) {
+    let share = day.weather().patience(false) * bike.0.patience();
     for mut client in &mut clients {
         client.set_patience(share);
     }

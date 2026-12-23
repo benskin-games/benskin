@@ -17,10 +17,19 @@ pub mod ground;
 pub mod hazard;
 pub mod hud;
 pub mod look;
+pub mod parts;
+pub mod parts_view;
+pub mod police;
+pub mod police_view;
 pub mod props;
+pub mod purse;
+pub mod purse_view;
 pub mod quality;
 pub mod riders;
 pub mod riders_view;
+pub mod rides;
+pub mod runaway;
+pub mod runaway_view;
 pub mod showers;
 pub mod sign;
 pub mod sky;
@@ -44,7 +53,11 @@ impl Plugin for SimulationPlugin {
             edge::EdgePlugin,
             ground::GroundPlugin,
             hazard::HazardPlugin,
+            parts::PartsPlugin,
             props::PropsPlugin,
+            purse::PursePlugin,
+            rides::RidesPlugin,
+            runaway::RunawayPlugin,
             street::StreetPlugin,
             weather::WeatherPlugin,
         ));
@@ -63,6 +76,14 @@ pub fn add_game_plugins(app: &mut App, store: impl quality::QualityStore) {
         hud::HudPlugin,
         riders::RidersPlugin,
         riders_view::RidersViewPlugin,
+        // One call takes 15 plugins at most.
+        (
+            runaway_view::RunawayViewPlugin,
+            purse_view::PurseViewPlugin,
+            parts_view::PartsViewPlugin,
+            police::PolicePlugin,
+            police_view::PoliceViewPlugin,
+        ),
         tuning::TuningPlugin,
         quality::QualityPlugin::new(store),
     ));

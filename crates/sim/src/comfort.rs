@@ -12,6 +12,8 @@ const BEARABLE: f32 = 1.2;
 const ORDINARY_PATIENCE: f32 = 10.0;
 /// Patience lost per second of waiting.
 const WAITING: f32 = 0.1;
+/// Patience lost per second of a chase after someone else, which this client never asked for.
+const CHASING: f32 = 0.25;
 
 /// How a client feels.
 #[derive(Debug, Clone, Copy, PartialEq, Eq)]
@@ -75,6 +77,11 @@ impl Comfort {
     /// Keeps the client waiting on the bike.
     pub fn wait(&mut self, seconds: u32) {
         self.discomfort += seconds as f32 * WAITING;
+    }
+
+    /// Takes the client along on a chase after someone else.
+    pub fn chase(&mut self, seconds: f32) {
+        self.discomfort += seconds * CHASING;
     }
 
     /// How the client feels now.

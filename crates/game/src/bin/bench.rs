@@ -8,10 +8,15 @@ use benskin::{
     bike_motion::BikeMotionPlugin,
     bike_view::BikeViewPlugin,
     clouds::CloudsViewPlugin,
+    parts_view::PartsViewPlugin,
+    police::PolicePlugin,
+    police_view::PoliceViewPlugin,
     props::PropsViewPlugin,
+    purse_view::PurseViewPlugin,
     quality::{MemoryQualityStore, QualityPlugin, QualityStore},
     riders::{RidersPlugin, Traffic},
     riders_view::RidersViewPlugin,
+    runaway_view::RunawayViewPlugin,
     view::ViewPlugin,
 };
 use benskin_bench::{BenchOptions, BenchPlugin, QualityTier, Scene};
@@ -51,13 +56,17 @@ fn bench() -> Result<AppExit, Box<dyn std::error::Error>> {
             BikeMotionPlugin,
             CloudsViewPlugin,
             PropsViewPlugin,
+            PurseViewPlugin,
+            RunawayViewPlugin,
+            PartsViewPlugin,
+            PoliceViewPlugin,
         ));
     } else {
         app.add_plugins((MinimalPlugins, LogPlugin::default(), TransformPlugin));
     }
     app.add_plugins((SimulationPlugin, RidePlugin::default(), BenchPlugin::new(options)?));
     if riders > 0 {
-        app.add_plugins(RidersPlugin).insert_resource(Traffic {
+        app.add_plugins((RidersPlugin, PolicePlugin)).insert_resource(Traffic {
             from_the_front: riders.div_ceil(2),
             same_way: riders / 2,
             ..default()
@@ -66,7 +75,8 @@ fn bench() -> Result<AppExit, Box<dyn std::error::Error>> {
             app.add_plugins(RidersViewPlugin);
         }
         let mut scene = app.world_mut().resource_mut::<Scene>();
-        scene.notes = vec![format!("no chase, and {riders} other riders on the street")];
+        scene.notes =
+            vec![format!("no chase, {riders} other riders and police checks on the street")];
     }
     if let Some(tier) = tier {
         // The choice stays in memory: a bench must not change the settings of the player.

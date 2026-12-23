@@ -2,10 +2,8 @@
 
 | Path | Holds | Depends on |
 |---|---|---|
-| `crates/sim` | Rules of encounters, the shape of the ground, how a bike rides, other moto-taxis, a touch between two bikes, potholes, puddles, goats, weather, client comfort, money, purchases, simulated days, the six passengers' lines | No engine |
-| `crates/game` | Bike, clients, other moto-taxis, uneven ground, street with bumps, potholes, puddles and goats, wooden bench, model of the bike, sky, rain, camera, input, marks and hints for the thumbs, signs above the clients, texture limits of each tier | Bevy, Avian, `crates/sim`, `crates/streaming` |
-| `crates/sim` | Rules of encounters, the shape of the ground, how a bike rides, other moto-taxis, a touch between two bikes, potholes, puddles, goats, weather, client comfort, money, purchases, simulated days | No engine |
-| `crates/game` | App, bike, clients, other moto-taxis, uneven ground, street with bumps, potholes, puddles and goats, the bank at the edge of the ground, wooden bench, model of the bike and how it moves, sky, rain, camera, input, marks and hints for the thumbs, signs above the clients, texture limits of each tier, frame log | Bevy, Avian, `crates/sim`, `crates/streaming` |
+| `crates/sim` | Rules of encounters, the shape of the ground, how a bike rides, other moto-taxis, a touch between two bikes, potholes, puddles, goats, weather, client comfort, money, clients who flee, purchases, simulated days, the six passengers' lines | No engine |
+| `crates/game` | App, bike, clients who get on, pay or flee, the purse and the kiosk, broken parts and the workshop, police checks, other moto-taxis, uneven ground, street with bumps, potholes, puddles and goats, the bank at the edge of the ground, wooden bench, model of the bike and how it moves, sky, rain, camera, input, marks and hints for the thumbs, signs above the clients, texture limits of each tier, frame log | Bevy, Avian, `crates/sim`, `crates/streaming` |
 | `crates/game/assets` | The clean models, and `SOURCES.txt`: where each one comes from | `benskin-assets` |
 | `crates/streaming` | [Texture streaming](texture-streaming.md), and what is near the viewer. Knows nothing about Benskin | Bevy |
 | `crates/bake` | The tool that turns each texture into every size, with BC7 and ETC2 encoders | Bevy, for PNG and KTX2 |
@@ -78,3 +76,7 @@ The game draws no button.
 | Hints for the thumbs | Follow the last device used. Touch shows them under the thumbs. A gamepad shows them at rest. The keyboard shows none. They stop once the player has steered, accelerated and braked, or has used the keyboard. They come back when the game starts again |
 | The hint to swap the thumbs | Once, for three seconds, when the bike stops, the device is touch, and the player knows the other gestures |
 | A yellow exclamation mark | Above the head of each client who is not calm |
+| A client who leans out of the bike | For three seconds or more before they can jump off with the fare |
+| A yellow coin | Beside a client who is there and pays at the next stop. Above a client who fled, while the player can still catch them |
+| Cash in yellow, which a thief could take, and mobile money in cream | At the top, for two seconds when the money changes, and while the bike has stopped |
+| The last change of the money | Under both amounts, for two seconds |

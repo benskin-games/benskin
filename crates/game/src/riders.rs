@@ -259,6 +259,12 @@ impl Waving {
         self.away.is_none()
     }
 
+    /// Gets on a bike, and leaves the side of the street.
+    pub(crate) fn leaves(&mut self, visibility: &mut Mut<Visibility>) {
+        self.away = Some(0.0);
+        visibility.set_if_neq(Visibility::Hidden);
+    }
+
     fn place(&self, traffic: &Traffic, shape: &Shape) -> Transform {
         let turn = self.turn * u32::from(traffic.clients) + self.number;
         let (x, along) = waiting_place(traffic.seed, turn, 2.0 * END);
@@ -287,8 +293,7 @@ fn board(mut riders: Query<(&mut OtherRider, Place), NearRider>, mut clients: Qu
             .filter(|(client, place, _)| client.waits() && distance(place) < NEXT_TO)
             .min_by(|one, other| distance(&one.1).total_cmp(&distance(&other.1)));
         if let Some((mut client, _, mut visibility)) = nearest {
-            client.away = Some(0.0);
-            visibility.set_if_neq(Visibility::Hidden);
+            client.leaves(&mut visibility);
         }
     }
 }

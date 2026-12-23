@@ -1,0 +1,230 @@
+//! A client who jumps off with the fare. Their rule is in `benskin_sim::runaway`.
+//!
+//! No button asks for a choice: the player rides after the runner, or rides on.
+
+use avian3d::prelude::LinearVelocity;
+use benskin_sim::{
+    passenger::RunawayOutcome,
+    runaway::{Bounds, End, Nerves, Plan, Pursuer, Runaway},
+    tariffs::Tariffs,
+};
+use bevy::prelude::*;
+
+use crate::{
+    bike::{self, Bike},
+    client::{self, Client},
+    ground::Shape,
+    street,
+};
+
+/// Where a runner goes: they stay on the open part of the street.
+const BOUNDS: Bounds = Bounds { half_width: 12.0, half_length: street::HALF_LENGTH - 10.0 };
+/// The runner starts this far to the side for each metre ahead, so the player sees them go.
+const ASIDE: f32 = 1.7;
+/// Once the chase is over, the runner disappears at this distance from the player, in metres.
+const OUT_OF_MIND: f32 = 45.0;
+/// Someone who got away disappears after this long in any case, in seconds.
+const HIDDEN_AFTER: f32 = 15.0;
+
+/// A client who plans to flee.
+#[derive(Component, Debug, Default)]
+pub struct Flees {
+    plan: Plan,
+    clue: Option<Side>,
+}
+
+impl Flees {
+    /// The side the client leans to, once they show the clue.
+    #[must_use]
+    pub fn clue(&self) -> Option<Side> {
+        self.clue
+    }
+}
+
+/// A side of the bike.
+#[derive(Debug, Clone, Copy, PartialEq, Eq)]
+pub enum Side {
+    /// The driver's left.
+    Left,
+    /// The driver's right.
+    Right,
+}
+
+impl Side {
+    /// The side of the bike with more room before the edge of the street.
+    fn with_more_room(bike: &Transform) -> Self {
+        let to_the_middle = -bike.translation.x * bike.right().x;
+        if to_the_middle < 0.0 { Self::Left } else { Self::Right }
+    }
+
+    /// -1 on the left, and 1 on the right.
+    pub(crate) fn sign(self) -> f32 {
+        match self {
+            Self::Left => -1.0,
+            Self::Right => 1.0,
+        }
+    }
+}
+
+/// A client who jumped off and runs.
+#[derive(Component, Debug)]
+pub struct Runner {
+    rule: Runaway,
+    end: Option<End>,
+    /// How long ago the chase ended, in seconds.
+    since: f32,
+}
+
+impl Runner {
+    /// How the chase ended, or `None` while the player can still catch the runner.
+    #[must_use]
+    pub fn end(&self) -> Option<End> {
+        self.end
+    }
+}
+
+/// The player caught the runner, or lost them.
+#[derive(Message, Debug, Clone, Copy, PartialEq)]
+pub struct ChaseOver {
+    /// How it ended.
+    pub end: End,
+    /// What the rule leaves to the driver.
+    pub outcome: RunawayOutcome,
+}
+
+/// The prices and durations of the game.
+#[derive(Resource, Debug, Clone)]
+pub struct Prices(pub Tariffs);
+
+/// Lets clients flee, and the player chase them.
+pub struct RunawayPlugin;
+
+impl Plugin for RunawayPlugin {
+    fn build(&self, app: &mut App) {
+        app.add_message::<ChaseOver>()
+            .add_systems(PreStartup, read_prices.run_if(not(resource_exists::<Prices>)))
+            .add_systems(FixedUpdate, (jump_off, run).chain().after(client::get_off));
+    }
+}
+
+fn read_prices(mut commands: Commands) -> Result {
+    commands.insert_resource(Prices(Tariffs::shipped()?));
+    Ok(())
+}
+
+type Ridden = (&'static Transform, &'static LinearVelocity);
+
+pub(crate) fn jump_off(
+    mut commands: Commands,
+    time: Res<Time>,
+    bike: Single<Ridden, With<Bike>>,
+    mut clients: Query<(Entity, &Transform, &mut Flees), Without<Bike>>,
+) {
+    let (bike, velocity) = *bike;
+    let ahead = bike::heading(bike);
+    for (client, seat, mut flees) in &mut clients {
+        let nerves = flees.plan.ride(velocity.dot(ahead), time.delta_secs());
+        let side = flees.clue.unwrap_or_else(|| Side::with_more_room(bike));
+        flees.clue = (nerves != Nerves::Quiet).then_some(side);
+        if nerves == Nerves::Jumps {
+            let place = bike.transform_point(seat.translation);
+            let direction = ahead + bike.right() * side.sign() * ASIDE;
+            let rule = Runaway::from((place.x, place.z), (direction.x, direction.z));
+            commands.entity(client).despawn();
+            commands.spawn((
+                Name::new("Runner"),
+                Runner { rule, end: None, since: 0.0 },
+                Transform::from_translation(place),
+                Visibility::default(),
+            ));
+            info!("a client jumped off without paying");
+        }
+    }
+}
+
+pub(crate) fn run(
+    mut commands: Commands,
+    time: Res<Time>,
+    (shape, prices): (Res<Shape>, Res<Prices>),
+    bike: Single<Ridden, With<Bike>>,
+    mut clients: Query<&mut Client>,
+    mut runners: Query<(Entity, &mut Runner, &mut Transform), Without<Bike>>,
+    mut over: MessageWriter<ChaseOver>,
+) {
+    let (bike, velocity) = *bike;
+    let driver = Pursuer {
+        place: (bike.translation.x, bike.translation.z),
+        velocity: (velocity.x, velocity.z),
+    };
+    let (longest, seconds) = (prices.0.time.chase, time.delta_secs());
+    for (entity, mut runner, mut place) in &mut runners {
+        match runner.end {
+            None => {
+                let others = clients.iter_mut().map(|client| client.into_inner().comfort_mut());
+                let end = runner.rule.run(&driver, others, BOUNDS, longest, seconds);
+                if let Some(end) = end {
+                    let outcome = runner.rule.outcome(end, &prices.0);
+                    runner.end = Some(end);
+                    over.write(ChaseOver { end, outcome });
+                    info!("the chase is over: {end:?}, {} FCFA back", outcome.recovered);
+                }
+            }
+            Some(end) => {
+                runner.since += seconds;
+                if end == End::Gone {
+                    runner.rule.run(&driver, [], BOUNDS, longest, seconds);
+                }
+                let far = place.translation.distance(bike.translation) > OUT_OF_MIND;
+                if far || (end == End::Gone && runner.since > HIDDEN_AFTER) {
+                    commands.entity(entity).despawn();
+                }
+            }
+        }
+        let (x, z) = runner.rule.place();
+        place.translation = Vec3::new(x, shape.0.height(x, z) + client::SIZE.y / 2.0, z);
+    }
+}
+
+#[cfg(test)]
+mod tests {
+    use std::time::Duration;
+
+    use benskin_sim::{comfort::Comfort, relief::Relief};
+    use bevy::ecs::system::RunSystemOnce;
+
+    use super::*;
+
+    /// What a client went through while the player rode at `velocity` for two seconds, and
+    /// someone else ran away on the right.
+    fn felt_by_the_other_client(velocity: Vec3) -> Comfort {
+        let mut world = World::new();
+        let mut time = Time::<()>::default();
+        time.advance_by(Duration::from_millis(250));
+        world.insert_resource(time);
+        world.insert_resource(Shape(Relief::flat()));
+        world.insert_resource(Prices(Tariffs::shipped().unwrap()));
+        world.init_resource::<Messages<ChaseOver>>();
+        world.spawn((Bike, Transform::default(), LinearVelocity(velocity)));
+        world.spawn((
+            Runner { rule: Runaway::from((10.0, 0.0), (1.0, 0.0)), end: None, since: 0.0 },
+            Transform::default(),
+        ));
+        let other = world.spawn(Client::default()).id();
+        for _ in 0..8 {
+            world.run_system_once(run).unwrap();
+        }
+        world.get_mut::<Client>(other).unwrap().comfort_mut().clone()
+    }
+
+    #[test]
+    fn riding_after_the_runner_costs_the_other_client_patience() {
+        let mut expected = Comfort::default();
+        expected.chase(2.0);
+        assert_eq!(felt_by_the_other_client(Vec3::X * 5.0), expected);
+    }
+
+    #[test]
+    fn riding_away_costs_the_other_client_nothing() {
+        assert_eq!(felt_by_the_other_client(Vec3::X * -5.0), Comfort::default());
+    }
+}
