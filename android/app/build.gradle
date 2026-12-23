@@ -24,6 +24,8 @@ android {
         main {
             // The same models as on the computer and in the browser.
             assets.srcDirs += '../../crates/game/assets'
+            // The textures that scripts/android.sh adds.
+            assets.srcDirs += '../../target/android/assets'
         }
     }
 

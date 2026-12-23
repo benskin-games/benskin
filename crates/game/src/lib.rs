@@ -86,6 +86,7 @@ pub fn add_game_plugins(app: &mut App, store: impl quality::QualityStore) {
         hud::HudPlugin,
         riders::RidersPlugin,
         riders_view::RidersViewPlugin,
+        textures::ModelTexturesPlugin,
         // One call takes 15 plugins at most.
         (
             runaway_view::RunawayViewPlugin,

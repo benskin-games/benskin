@@ -44,6 +44,7 @@ benskin-sim.workspace = true
 benskin-streaming.workspace = true
 bevy.workspace = true
 fastrand.workspace = true
+toml.workspace = true
 
 [target.'cfg(any(windows, target_os = "linux", target_os = "macos"))'.dependencies]
 benskin-updater = { workspace = true, optional = true }

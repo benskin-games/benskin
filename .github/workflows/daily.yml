@@ -48,8 +48,56 @@ jobs:
           echo "publish=$PUBLISH" >> "$GITHUB_OUTPUT"
           echo "page=$PAGE" >> "$GITHUB_OUTPUT"
 
-  desktop:
+  # Makes the textures once, for every platform. The phone package is not built here yet, but its
+  # textures are baked, so that their size is known.
+  textures:
     needs: plan
+    if: needs.plan.outputs.build == 'true'
+    runs-on: ubuntu-latest
+    steps:
+      - uses: actions/checkout@v7
+        with:
+          persist-credentials: false
+      - uses: jdx/mise-action@v5
+      - uses: Swatinem/rust-cache@v2
+      - run: sudo apt-get update && sudo apt-get install -y libudev-dev
+      - id: models
+        run: echo "commit=$(node scripts/originals.mjs commit)" >> "$GITHUB_OUTPUT"
+      - uses: actions/checkout@v7
+        with:
+          repository: benskin-games/benskin-assets
+          ref: ${{ steps.models.outputs.commit }}
+          path: benskin-assets
+          persist-credentials: false
+      # Its tools include Blender.
+      - name: Clean the models
+        working-directory: benskin-assets
+        run: |
+          mise trust
+          mise install
+          mise exec -- just meshes
+      - name: Bake and report the size
+        shell: bash
+        run: |
+          just originals benskin-assets
+          {
+            echo "### Textures for computers and browsers"
+            echo
+            just textures target/originals target/textures benskin-assets/recipes/meshes
+            echo
+            echo "### Textures for the phone package"
+            echo
+            just textures target/originals target/phone-textures benskin-assets/recipes/meshes 512
+          } | tee -a "$GITHUB_STEP_SUMMARY"
+      - uses: actions/upload-artifact@v4
+        with:
+          name: textures
+          path: target/textures
+          if-no-files-found: error
+          retention-days: 1
+
+  desktop:
+    needs: [plan, textures]
     if: needs.plan.outputs.build == 'true'
     strategy:
       # Both systems add files to the same release, so they take turns.
@@ -73,6 +121,10 @@ jobs:
       # Gamepads need it on Linux.
       - if: runner.os == 'Linux'
         run: sudo apt-get update && sudo apt-get install -y libudev-dev
+      - uses: actions/download-artifact@v4
+        with:
+          name: textures
+          path: target/textures
       - run: just setup-vpk
       - run: just package "$VERSION"
       - name: Publish
@@ -86,7 +138,7 @@ jobs:
           --pre --merge --publish
 
   web:
-    needs: plan
+    needs: [plan, textures]
     if: needs.plan.outputs.build == 'true'
     runs-on: ubuntu-latest
     steps:
@@ -95,6 +147,10 @@ jobs:
           persist-credentials: false
       - uses: jdx/mise-action@v5
       - uses: Swatinem/rust-cache@v2
+      - uses: actions/download-artifact@v4
+        with:
+          name: textures
+          path: target/textures
       - run: just web
       - name: Pack and report the size
         run: |

@@ -9,4 +9,5 @@ repository and its tools, which include Blender.
 3. Copy the file from `models/clean/` to `crates/game/assets/models/`.
 4. Write its line in `SOURCES.txt`, in the same folder: the file, the commit of `benskin-assets`,
    the licence and the SHA-256.
+   The bike and the bench stream their texture, so both must name the same commit: copy both.
 5. Run `just test`. It fails when a file and its line do not match.
