@@ -108,7 +108,6 @@ impl Plugin for ViewPlugin {
 
         let bump = Cylinder::new(street::BUMP_RADIUS, street::BUMP_LENGTH);
         let boxed = Cuboid::from_size;
-        add_look::<Bike>(app, bike_mesh(), Color::WHITE);
         add_look::<Bump>(app, bump.mesh().resolution(96), Color::srgb(0.95, 0.8, 0.2));
         add_look::<Puddle>(app, pool(hazard::PUDDLE_SIZE), Color::srgb(0.25, 0.4, 0.55));
         add_look::<Goat>(app, boxed(hazard::GOAT_SIZE), Color::srgb(0.93, 0.9, 0.82));
@@ -182,19 +181,22 @@ fn dress<Body: Component>(
     }
 }
 
-/// The player's bike: yellow.
-fn bike_mesh() -> Mesh {
-    bike_mesh_in(RIPE_PLANTAIN)
-}
-
-/// A box of this colour with red side covers on two dark wheels, with its driver.
-pub(crate) fn bike_mesh_in(color: Color) -> Mesh {
+/// A box of this colour with red side covers, without wheels.
+pub(crate) fn body_mesh(color: Color) -> Mesh {
     let radius = bike::SIZE.x / 2.0;
     let body = Vec3::new(bike::SIZE.x, bike::SIZE.y - radius, bike::SIZE.z);
     let mut mesh =
         painted(Cuboid::from_size(body).into(), color).translated_by(Vec3::Y * (radius / 2.0));
     let covers = Vec3::new(bike::SIZE.x + 0.04, body.y * 0.5, body.z * 0.3);
-    let covers = painted(Cuboid::from_size(covers).into(), BIKE_RED);
+    // Both have the same attributes, so merging them cannot fail.
+    let _ = mesh.merge(&painted(Cuboid::from_size(covers).into(), BIKE_RED));
+    mesh
+}
+
+/// The same box on two dark wheels, with its driver.
+pub(crate) fn bike_mesh_in(color: Color) -> Mesh {
+    let radius = bike::SIZE.x / 2.0;
+    let mut mesh = body_mesh(color);
     let seat = Vec3::Y * ((bike::SIZE.y + DRIVER_SIZE.y) / 2.0);
     let driver = painted(Cuboid::from_size(DRIVER_SIZE).into(), CREAM).translated_by(seat);
     let wheels = [-0.5, 0.5].map(|side| {
@@ -203,7 +205,7 @@ pub(crate) fn bike_mesh_in(color: Color) -> Mesh {
             .rotated_by(Quat::from_rotation_z(FRAC_PI_2))
             .translated_by(axle)
     });
-    for part in [covers, driver].iter().chain(&wheels) {
+    for part in [driver].iter().chain(&wheels) {
         // All parts have the same attributes, so merging them cannot fail.
         let _ = mesh.merge(part);
     }
@@ -491,7 +493,7 @@ mod tests {
 
     #[test]
     fn the_bike_is_yellow_with_red_covers_and_dark_wheels() {
-        let mesh = bike_mesh();
+        let mesh = bike_mesh_in(RIPE_PLANTAIN);
         let Some(VertexAttributeValues::Float32x4(colors)) = mesh.attribute(Mesh::ATTRIBUTE_COLOR)
         else {
             unreachable!()
