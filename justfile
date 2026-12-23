@@ -45,8 +45,8 @@ lint:
     cargo clippy --workspace --all-targets --all-features -- -D warnings
 
 test:
+    node --test "scripts/*.test.mjs"
     cargo test --workspace --all-features
-    node --test scripts/bench-compare.test.mjs
 
 # Build the browser version in target/web
 web:
@@ -61,6 +61,7 @@ package version:
     cargo build --release -p benskin --features self-update
     mkdir -p target/package
     cp "target/release/benskin{{ exe }}" target/package/
+    cp -r crates/game/assets target/package/
     vpk pack --packId BenskinGames.Benskin --packVersion "{{ version }}" --packTitle Benskin --packAuthors "Benskin Games" --mainExe "benskin{{ exe }}" --packDir target/package --outputDir target/releases
 
 # Install the Velopack packager; needs the .NET SDK

@@ -9,6 +9,7 @@ pub mod bike;
 pub mod client;
 pub mod ground;
 pub mod hazard;
+pub mod props;
 pub mod street;
 pub mod touch;
 pub mod view;
@@ -24,6 +25,7 @@ impl Plugin for SimulationPlugin {
             client::ClientPlugin,
             ground::GroundPlugin,
             hazard::HazardPlugin,
+            props::PropsPlugin,
             street::StreetPlugin,
         ));
     }

@@ -64,21 +64,23 @@ impl Rider {
     }
 }
 
-/// A simulated rider, with the bike and the plans they start the day with.
+/// A simulated rider, with the bike, the money and the plans they start the day with.
 #[derive(Debug, Clone, Copy, PartialEq, Eq)]
 pub struct Driver {
     /// How they decide.
     pub rider: Rider,
     /// What is already on the bike.
     pub kit: Kit,
+    /// The money left from the day before.
+    pub wallet: Wallet,
     /// What they buy as soon as they have the money.
     pub buys: Option<Item>,
 }
 
 impl From<Rider> for Driver {
-    /// A bare bike, and no purchase.
+    /// A bare bike, no money, and no purchase.
     fn from(rider: Rider) -> Self {
-        Self { rider, kit: Kit::default(), buys: None }
+        Self { rider, kit: Kit::default(), wallet: Wallet::default(), buys: None }
     }
 }
 
@@ -87,10 +89,13 @@ impl From<Rider> for Driver {
 pub struct DayReport {
     /// Rides finished before nightfall.
     pub rides: u32,
-    /// Money left after fuel, repairs and the owner's fee, in FCFA.
+    /// What the day added to the wallet, or took from it, in FCFA. Fuel, fines, repairs,
+    /// purchases and the owner's fee are paid.
     pub net: i64,
     /// What is on the bike in the evening.
     pub kit: Kit,
+    /// The money in the evening. It is a debt when the driver could not pay everything.
+    pub wallet: Wallet,
 }
 
 fn random_officer(rng: &mut Rng) -> Officer {
@@ -134,10 +139,10 @@ pub fn play(driver: impl Into<Driver>, tariffs: &Tariffs, seed: u64) -> DayRepor
 /// Plays one day under a chosen sky.
 #[must_use]
 pub fn play_under(sky: &Sky, driver: impl Into<Driver>, tariffs: &Tariffs, seed: u64) -> DayReport {
-    let Driver { rider, mut kit, buys } = driver.into();
+    let Driver { rider, mut kit, mut wallet, buys } = driver.into();
+    let morning = wallet.total();
     let mut rng = Rng::with_seed(seed);
     let mut refusals = Rng::with_seed(seed ^ REFUSAL_SEED);
-    let mut wallet = Wallet::default();
     let mut elapsed = 0;
     let mut rides = 0;
 
@@ -195,11 +200,11 @@ pub fn play_under(sky: &Sky, driver: impl Into<Driver>, tariffs: &Tariffs, seed:
     }
 
     wallet.pay(tariffs.costs.owner_fee);
-    DayReport { rides, net: wallet.total(), kit }
+    DayReport { rides, net: wallet.total() - morning, kit, wallet }
 }
 
-/// Plays days in a row, with the seeds that follow `first_seed`. What is on the bike in the
-/// evening is still there the next morning. Each day starts without money.
+/// Plays days in a row, with the seeds that follow `first_seed`. What is on the bike and
+/// in the wallet in the evening is still there the next morning, a debt included.
 #[must_use]
 pub fn play_in_a_row(
     driver: impl Into<Driver>,
@@ -212,6 +217,7 @@ pub fn play_in_a_row(
         .map(|day| {
             let report = play(driver, tariffs, first_seed + day);
             driver.kit = report.kit;
+            driver.wallet = report.wallet;
             report
         })
         .collect()
@@ -404,8 +410,9 @@ mod tests {
         let bought = reports.iter().position(|day| day.kit.has(Item::Umbrella)).unwrap();
         assert!(reports[bought..].iter().all(|day| day.kit.has(Item::Umbrella)));
 
-        let (next, seed) = (reports[bought + 1], bought as u64 + 1);
-        assert_eq!(next, play(with_an_umbrella(), &tariffs, seed), "paid for it again");
+        let (evening, next, seed) = (reports[bought], reports[bought + 1], bought as u64 + 1);
+        let owner = Driver { wallet: evening.wallet, ..with_an_umbrella() };
+        assert_eq!(next, play(owner, &tariffs, seed), "paid for it again");
     }
 
     #[test]
@@ -420,5 +427,84 @@ mod tests {
         let bare = Driver::from(Rider::ReadsClues);
         assert!(earned(umbrella_buyer(), 7) < earned(bare, 7));
         assert!(earned(umbrella_buyer(), 60) > earned(bare, 60));
+    }
+
+    /// Checks each day of a run against the evening before it, and returns the last wallet.
+    fn wallet_after_sixty_linked_days(tariffs: &Tariffs) -> Wallet {
+        let mut driver = Driver::from(Rider::ReadsClues);
+        let reports = play_in_a_row(driver, tariffs, 0, 60);
+        assert_eq!(reports.len(), 60);
+        for (report, seed) in reports.into_iter().zip(0..) {
+            assert_eq!(report, play(driver, tariffs, seed));
+            assert_eq!(report.wallet.total(), driver.wallet.total() + report.net);
+            driver.wallet = report.wallet;
+        }
+        driver.wallet
+    }
+
+    #[test]
+    fn the_money_of_the_evening_is_there_the_next_morning() {
+        let tariffs = Tariffs::shipped().unwrap();
+        assert!(wallet_after_sixty_linked_days(&tariffs).total() > 0);
+    }
+
+    #[test]
+    fn a_debt_is_still_there_the_next_morning() {
+        let mut tariffs = Tariffs::shipped().unwrap();
+        tariffs.costs.owner_fee *= 10;
+        assert!(wallet_after_sixty_linked_days(&tariffs).total() < 0);
+    }
+
+    #[test]
+    fn cash_stays_cash_during_the_night() {
+        let mut tariffs = Tariffs::shipped().unwrap();
+        tariffs.costs.owner_fee = 0;
+        wallet_after_sixty_linked_days(&tariffs);
+        let reports = play_in_a_row(Rider::ReadsClues, &tariffs, 0, 60);
+        assert!(reports.iter().any(|day| day.wallet.cash > 0));
+    }
+
+    #[test]
+    fn a_purchase_leaves_the_rest_of_the_savings() {
+        let tariffs = Tariffs::shipped().unwrap();
+        let savings = 100 * tariffs.shop.padlock;
+        let wallet = Wallet { cash: 0, mobile: savings };
+        let buyer = Driver { wallet, buys: Some(Item::Padlock), ..Rider::ReadsClues.into() };
+        for seed in 0..100 {
+            let evening = play(buyer, &tariffs, seed);
+            assert!(evening.kit.has(Item::Padlock));
+            assert!(evening.wallet.total() > savings / 2, "{evening:?}");
+        }
+    }
+
+    #[test]
+    fn savings_are_not_earned_again_and_only_cash_is_at_risk() {
+        let tariffs = Tariffs::shipped().unwrap();
+        let with = |cash, mobile| {
+            average_net(
+                Driver { wallet: Wallet { cash, mobile }, ..Rider::ReadsClues.into() },
+                &tariffs,
+                DAYS,
+            )
+        };
+        assert_eq!(with(0, 10_000), with(0, 0));
+        assert!(with(10_000, 0) < with(0, 10_000));
+    }
+
+    #[test]
+    fn savings_pay_for_an_object_that_one_day_cannot_pay() {
+        let tariffs = Tariffs::shipped().unwrap();
+        let saver = Driver { buys: Some(Item::Finish), ..Rider::ReadsClues.into() };
+        let runs = 200;
+        let bought = |days| {
+            (0..runs)
+                .filter(|run| {
+                    let last = play_in_a_row(saver, &tariffs, run * 1_000, days).pop();
+                    last.is_some_and(|day| day.kit.has(Item::Finish))
+                })
+                .count()
+        };
+        assert_eq!(bought(1), 0);
+        assert!(bought(30) > runs as usize * 9 / 10, "{} of {runs} savers", bought(30));
     }
 }
