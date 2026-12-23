@@ -2,6 +2,7 @@
 
 use std::{f32::consts::FRAC_PI_2, marker::PhantomData};
 
+use avian3d::prelude::{LinearVelocity, RigidBody, Sensor, SpatialQuery, SpatialQueryFilter};
 use benskin_sim::{
     comfort::Mood,
     relief::{Relief, Surface},
@@ -10,12 +11,12 @@ use benskin_streaming::plugin::{StreamingPlugin, StreamingViewer};
 use bevy::{
     asset::RenderAssetUsages,
     camera::visibility::VisibilityRange,
-    input::touch::Touches,
+    input::{gamepad::Gamepad, mouse::AccumulatedMouseMotion, touch::Touches},
     light::NotShadowCaster,
     mesh::{Indices, PrimitiveTopology},
     prelude::*,
     render::view::Tonemapping,
-    window::PrimaryWindow,
+    window::{CursorGrabMode, CursorOptions, PrimaryWindow},
 };
 
 use crate::{
@@ -24,6 +25,7 @@ use crate::{
     ground::{self, Grid, Ground, Shape},
     hazard::{self, Goat, Puddle},
     light::{self, LightPlugin},
+    look::{self, Captured, Device, Look as CameraLook, LookInput, LookSettings, Pad},
     sky::SkyPlugin,
     street::{self, Bump},
     textures::{self, TextureTier},
@@ -31,9 +33,27 @@ use crate::{
 };
 
 const CAMERA_OFFSET: Vec3 = Vec3::new(0.0, 4.0, 8.0);
-/// The camera looks this far above the middle of the bike, in metres: high enough to see the sky.
-const LOOKS_AT: f32 = 2.1;
 const CAMERA_STIFFNESS: f32 = 5.0;
+/// The point the camera looks at and turns around, above the middle of the bike, in metres: high
+/// enough to see the sky.
+const LOOK_TARGET: Vec3 = Vec3::new(0.0, 2.1, 0.0);
+/// How far the camera stays from a wall or the ground in its way, in metres.
+const CAMERA_CLEARANCE: f32 = 0.35;
+/// Closest the camera comes to the bike when something is in its way, in metres.
+const CLOSEST_CAMERA: f32 = 0.05;
+/// A bike slower than this is stopped, in metres per second.
+const BIKE_STOPPED: f32 = 0.1;
+/// Keys that ride, which make the keyboard the device in use.
+const RIDING_KEYS: [KeyCode; 8] = [
+    KeyCode::ArrowUp,
+    KeyCode::ArrowDown,
+    KeyCode::ArrowLeft,
+    KeyCode::ArrowRight,
+    KeyCode::KeyW,
+    KeyCode::KeyS,
+    KeyCode::KeyA,
+    KeyCode::KeyD,
+];
 
 // The approved colours, from `style/palette.toml` in the `benskin-assets` repository.
 pub(crate) const RIPE_PLANTAIN: Color = Color::srgb_u8(0xe8, 0xb6, 0x2c);
@@ -76,7 +96,7 @@ const SKIRT: f32 = 0.6;
 #[derive(Resource)]
 pub(crate) struct Earth(pub(crate) Handle<StandardMaterial>);
 
-/// Camera, light, grey-box shapes and keyboard.
+/// Camera, light, grey-box shapes and the controls of keyboard, mouse and gamepad.
 pub struct ViewPlugin;
 
 impl Plugin for ViewPlugin {
@@ -85,14 +105,19 @@ impl Plugin for ViewPlugin {
         let earth = world.resource_mut::<Assets<StandardMaterial>>().add(light::matte_ground());
         app.insert_resource(Earth(earth))
             .add_plugins(StreamingPlugin::<StandardMaterial>::new(TextureTier::Low.config()))
+            .init_resource::<CameraLook>()
+            .init_resource::<LookInput>()
+            .init_resource::<LookSettings>()
+            .init_resource::<Device>()
+            .init_resource::<Captured>()
+            .init_resource::<WasUsed>()
             .add_plugins((LightPlugin, SkyPlugin))
             .add_systems(Startup, spawn_camera)
             .add_systems(PreUpdate, read_input.after(bevy::input::InputSystems))
-            .add_systems(Update, (dress_clients, dress_the_ground, follow));
+            .add_systems(Update, (dress_clients, dress_the_ground, (look_around, follow).chain()));
 
         let bump = Cylinder::new(street::BUMP_RADIUS, street::BUMP_LENGTH);
         let boxed = Cuboid::from_size;
-        add_look::<Bike>(app, bike_mesh(), Color::WHITE);
         let turned = Quat::from_rotation_z(FRAC_PI_2);
         let ridge = light::exaggerate_mesh(bump.mesh().resolution(96).into(), turned);
         add_look::<Bump>(app, ridge, Color::srgb(0.95, 0.8, 0.2));
@@ -105,25 +130,131 @@ fn spawn_camera(mut commands: Commands) {
     commands.spawn((
         Camera3d::default(),
         Tonemapping::None,
-        Transform::from_translation(CAMERA_OFFSET).looking_at(Vec3::Y * LOOKS_AT, Vec3::Y),
+        Transform::from_translation(CAMERA_OFFSET).looking_at(LOOK_TARGET, Vec3::Y),
         StreamingViewer::new(textures::LOOKAHEAD),
     ));
 }
 
+/// What the pad sends, so a new push is told apart from a stick at rest that drifts.
+const PAD_STEP: f32 = 0.02;
+
+/// Which devices were used the previous frame, so a new push or key press is seen.
+#[derive(Resource, Default)]
+struct WasUsed {
+    pad: Pad,
+    keys: bool,
+    touch: bool,
+}
+
+/// Whether the sticks or triggers moved enough to be the player using the pad.
+fn pad_moved(pad: &Pad, before: &Pad) -> bool {
+    let far = |now: f32, then: f32| (now - then).abs() > PAD_STEP;
+    far(pad.left_stick.x, before.left_stick.x)
+        || far(pad.left_stick.y, before.left_stick.y)
+        || far(pad.right_stick.x, before.right_stick.x)
+        || far(pad.right_stick.y, before.right_stick.y)
+        || far(pad.right_trigger, before.right_trigger)
+        || far(pad.left_trigger, before.left_trigger)
+        || pad.look_back != before.look_back
+}
+
+#[allow(clippy::too_many_arguments)]
 fn read_input(
     keys: Res<ButtonInput<KeyCode>>,
+    buttons: Res<ButtonInput<MouseButton>>,
+    motion: Res<AccumulatedMouseMotion>,
     touches: Res<Touches>,
+    gamepads: Query<&Gamepad>,
     window: Single<&Window, With<PrimaryWindow>>,
+    mut cursor: Query<&mut CursorOptions, With<PrimaryWindow>>,
     halves: Option<Res<Halves>>,
     mut controls: ResMut<Controls>,
+    look_input: Option<ResMut<LookInput>>,
+    device: Option<ResMut<Device>>,
+    captured: Option<ResMut<Captured>>,
+    was_used: Option<ResMut<WasUsed>>,
 ) {
     let keyboard = keyboard_controls(&keys);
     let halves = halves.map_or_else(Halves::default, |halves| *halves);
+    let touching = touches.iter().next().is_some();
     let fingers = touches.iter().map(|touch| {
         let shift = halves.shift(touch.start_position(), window.width());
         (touch.id(), touch.start_position() + shift, touch.position() + shift)
     });
-    *controls = touch::controls(fingers, window.size()).unwrap_or(keyboard);
+    // A pad with a resting stick that drifts must not take over from the keyboard.
+    let pad = gamepads.iter().map(Pad::read).find(Pad::used).unwrap_or_default();
+    let pad_active = pad.used();
+    let keys_active = keys.any_pressed(RIDING_KEYS);
+
+    let mut captured_now = captured.as_ref().is_some_and(|it| it.0);
+    let clicked = window.focused && buttons.just_pressed(MouseButton::Left);
+    if captured_now && (keys.just_pressed(KeyCode::Escape) || !window.focused) {
+        captured_now = false;
+        if let Ok(mut options) = cursor.single_mut() {
+            options.grab_mode = CursorGrabMode::None;
+            options.visible = true;
+        }
+    } else if clicked {
+        captured_now = true;
+        if let Ok(mut options) = cursor.single_mut() {
+            options.grab_mode = CursorGrabMode::Locked;
+            options.visible = false;
+        }
+    }
+    if let Some(mut captured) = captured {
+        captured.0 = captured_now;
+    }
+
+    let prev_pad = was_used.as_ref().map_or(pad, |it| it.pad);
+    let prev_keys = was_used.as_ref().is_some_and(|it| it.keys);
+    let prev_touch = was_used.as_ref().is_some_and(|it| it.touch);
+    let pad_new = pad_active && pad_moved(&pad, &prev_pad);
+    let keys_new = keys_active && !prev_keys;
+    let mouse_moved = captured_now && motion.delta != Vec2::ZERO;
+    let current = device.as_ref().map_or(Device::Touch, |device| **device);
+    let next = if touching {
+        Device::Touch
+    } else if pad_new {
+        Device::Gamepad
+    } else if keys_new || clicked || mouse_moved {
+        Device::Keys
+    } else if current == Device::Touch && prev_touch && pad_active && !keys_active {
+        Device::Gamepad
+    } else if keys_active
+        && !pad_active
+        && (current == Device::Gamepad || (current == Device::Touch && prev_touch))
+    {
+        Device::Keys
+    } else {
+        current
+    };
+    if let Some(mut device) = device
+        && *device != next
+    {
+        *device = next;
+    }
+    if let Some(mut was_used) = was_used {
+        was_used.pad = pad;
+        was_used.keys = keys_active;
+        was_used.touch = touching;
+    }
+
+    *controls = if touching {
+        touch::controls(fingers, window.size()).unwrap_or(keyboard)
+    } else if next == Device::Gamepad {
+        pad.controls()
+    } else {
+        keyboard
+    };
+
+    let mouse = if captured_now && motion.delta.is_finite() { motion.delta } else { Vec2::ZERO };
+    let pad_looks = next == Device::Gamepad;
+    let back =
+        (captured_now && buttons.pressed(MouseButton::Middle)) || (pad_looks && pad.look_back);
+    if let Some(mut input) = look_input {
+        let stick = if pad_looks { pad.right_stick } else { Vec2::ZERO };
+        *input = LookInput { mouse, stick, back };
+    }
 }
 
 fn keyboard_controls(keys: &ButtonInput<KeyCode>) -> Controls {
@@ -164,19 +295,22 @@ fn dress<Body: Component>(
     }
 }
 
-/// The player's bike: yellow.
-fn bike_mesh() -> Mesh {
-    bike_mesh_in(RIPE_PLANTAIN)
-}
-
-/// A box of this colour with red side covers on two dark wheels, with its driver.
-pub(crate) fn bike_mesh_in(color: Color) -> Mesh {
+/// A box of this colour with red side covers, without wheels.
+pub(crate) fn body_mesh(color: Color) -> Mesh {
     let radius = bike::SIZE.x / 2.0;
     let body = Vec3::new(bike::SIZE.x, bike::SIZE.y - radius, bike::SIZE.z);
     let mut mesh =
         painted(Cuboid::from_size(body).into(), color).translated_by(Vec3::Y * (radius / 2.0));
     let covers = Vec3::new(bike::SIZE.x + 0.04, body.y * 0.5, body.z * 0.3);
-    let covers = painted(Cuboid::from_size(covers).into(), BIKE_RED);
+    // Both have the same attributes, so merging them cannot fail.
+    let _ = mesh.merge(&painted(Cuboid::from_size(covers).into(), BIKE_RED));
+    mesh
+}
+
+/// The same box on two dark wheels, with its driver.
+pub(crate) fn bike_mesh_in(color: Color) -> Mesh {
+    let radius = bike::SIZE.x / 2.0;
+    let mut mesh = body_mesh(color);
     let seat = Vec3::Y * ((bike::SIZE.y + DRIVER_SIZE.y) / 2.0);
     let driver = painted(Cuboid::from_size(DRIVER_SIZE).into(), CREAM).translated_by(seat);
     let wheels = [-0.5, 0.5].map(|side| {
@@ -185,7 +319,7 @@ pub(crate) fn bike_mesh_in(color: Color) -> Mesh {
             .rotated_by(Quat::from_rotation_z(FRAC_PI_2))
             .translated_by(axle)
     });
-    for part in [covers, driver].iter().chain(&wheels) {
+    for part in [driver].iter().chain(&wheels) {
         // All parts have the same attributes, so merging them cannot fail.
         let _ = mesh.merge(part);
     }
@@ -331,17 +465,78 @@ fn dress_clients(
     }
 }
 
+fn look_around(
+    time: Res<Time>,
+    input: Res<LookInput>,
+    settings: Res<LookSettings>,
+    bike: Option<Single<&LinearVelocity, With<Bike>>>,
+    mut look: ResMut<CameraLook>,
+) {
+    let moving = bike.is_some_and(|speed| speed.length() > BIKE_STOPPED);
+    let next = look::step(*look, *input, *settings, moving, time.delta_secs());
+    if *look != next {
+        *look = next;
+    }
+}
+
+/// The bike with its place, without the camera.
+type BikePlace<'w, 's> =
+    Single<'w, 's, (Entity, &'static Transform), (With<Bike>, Without<Camera3d>)>;
+
 pub(crate) fn follow(
     time: Res<Time>,
-    bike: Single<&Transform, (With<Bike>, Without<Camera3d>)>,
+    look: Res<CameraLook>,
+    bike: BikePlace,
     mut camera: Single<&mut Transform, With<Camera3d>>,
+    spatial: SpatialQuery,
+    solids: Solids,
 ) {
+    let (bike_entity, bike) = *bike;
+    let target = bike.translation + LOOK_TARGET;
     // Without the pitch of the bike, or each bump would swing the camera.
-    let wanted =
-        bike.translation + Vec3::Y * CAMERA_OFFSET.y - bike::heading(&bike) * CAMERA_OFFSET.z;
+    let up = Vec3::Y * (CAMERA_OFFSET.y - LOOK_TARGET.y);
+    let behind = -bike::heading(bike) * CAMERA_OFFSET.z;
+    let turn = Quat::from_rotation_y(-look.yaw()) * Quat::from_rotation_x(look.pitch());
+    let filter = SpatialQueryFilter::default().with_excluded_entities([bike_entity]);
+    let wanted = clear_camera(&spatial, &solids, &filter, target, target + turn * (up + behind));
     let blend = 1.0 - (-CAMERA_STIFFNESS * time.delta_secs()).exp();
-    camera.translation = camera.translation.lerp(wanted, blend);
-    camera.look_at(bike.translation + Vec3::Y * LOOKS_AT, Vec3::Y);
+    let moved = camera.translation.lerp(wanted, blend);
+    camera.translation = clear_camera(&spatial, &solids, &filter, target, moved);
+    camera.look_at(target, Vec3::Y);
+}
+
+/// What the camera may not pass through, with how it moves.
+type Solids<'w, 's> = Query<'w, 's, &'static RigidBody, Without<Sensor>>;
+
+/// Brings the camera in front of the wall or ground between it and the point it looks at. Whatever
+/// moves, such as another moto-taxi, passes without a jump of the camera.
+fn clear_camera(
+    spatial: &SpatialQuery,
+    solids: &Solids,
+    filter: &SpatialQueryFilter,
+    target: Vec3,
+    camera: Vec3,
+) -> Vec3 {
+    let offset = camera - target;
+    let Ok(direction) = Dir3::new(offset) else { return camera };
+    let distance = offset.length();
+    let stands = |entity| solids.get(entity).is_ok_and(RigidBody::is_static);
+    spatial.cast_ray_predicate(target, direction, distance, true, filter, &stands).map_or(
+        camera,
+        |hit| {
+            let hit_point = target + *direction * hit.distance;
+            let cleared = hit_point + hit.normal * CAMERA_CLEARANCE;
+            // Keep the camera in front of the target, and not straight above or below it, where
+            // looking at the target with up `Y` has no direction.
+            let offset = cleared - target;
+            let flat = Vec2::new(offset.x, offset.z).length();
+            if offset.dot(*direction) < CLOSEST_CAMERA || flat < CLOSEST_CAMERA {
+                target + *direction * CLOSEST_CAMERA
+            } else {
+                cleared
+            }
+        },
+    )
 }
 
 #[cfg(test)]
@@ -472,7 +667,7 @@ mod tests {
 
     #[test]
     fn the_bike_is_yellow_with_red_covers_and_dark_wheels() {
-        let mesh = bike_mesh();
+        let mesh = bike_mesh_in(RIPE_PLANTAIN);
         let Some(VertexAttributeValues::Float32x4(colors)) = mesh.attribute(Mesh::ATTRIBUTE_COLOR)
         else {
             unreachable!()

@@ -1,7 +1,8 @@
-//! The model of the bike, with its driver.
+//! What the player sees of the bike: its model, the boxes that stand in for it, and its driver.
 //!
-//! The model has one entity for each part, with a `Name`: the game can turn `wheel_front`,
-//! `wheel_rear` and `handlebar`. `docs/reference/recipes.md` of `benskin-assets` lists them.
+//! The model has one entity for each part, with a `Name`: `bike_motion` turns `wheel_front`,
+//! `wheel_rear`, `handlebar` and others. `docs/reference/recipes.md` of `benskin-assets` lists
+//! them. The boxes have parts with the same names and the same axes.
 
 use std::f32::consts::FRAC_PI_2;
 
@@ -9,8 +10,7 @@ use bevy::{prelude::*, world_serialization::WorldInstanceReady};
 
 use crate::{
     bike::{self, Bike},
-    light,
-    view::{CREAM, DRIVER_SIZE},
+    view::{CHARCOAL, CREAM, DRIVER_SIZE, RIPE_PLANTAIN, body_mesh, painted},
 };
 
 const BIKE_MODEL: &str = "models/bike.glb";
@@ -20,54 +20,146 @@ const BETWEEN_THE_AXLES: f32 = -0.059;
 
 /// Where the driver sits: above the ground, and behind the middle of the bike, in metres.
 const DRIVER_SEAT: Vec3 = Vec3::new(0.0, 0.79, 0.35);
+/// Where the driver sits on the boxes.
+const BOX_SEAT: Vec3 = Vec3::new(0.0, bike::SIZE.y, 0.0);
+
+/// Radius and width of a wheel of the boxes, in metres.
+const BOX_WHEEL: Vec2 = Vec2::new(bike::SIZE.x / 2.0, bike::SIZE.x * 0.6);
+/// Height of the handlebar of the boxes, in metres.
+const BOX_HANDLEBAR: f32 = bike::SIZE.y + 0.05;
+
+/// Holds everything drawn of the bike, but nobody who sits on it. Its origin is on the ground,
+/// under the middle of the bike, so that turning it around `z` leans the bike.
+#[derive(Component)]
+pub struct BikeLook;
 
 /// Holds the model of the bike.
 #[derive(Component)]
 pub struct BikeModel;
 
-/// Shows the model of the bike. Until it is loaded, and when it is missing, the bike keeps the
-/// boxes of `ViewPlugin`.
+/// Holds the boxes that show until the model is loaded, and when it is missing.
+#[derive(Component)]
+pub struct BikeBoxes;
+
+/// The named parts of the bike are all below this entity.
+#[derive(Component)]
+pub(crate) struct HasParts;
+
+/// The driver of the player's bike: still a box.
+#[derive(Component)]
+pub struct Driver;
+
+/// Someone who sits on the bike.
+#[derive(Component, Debug, Clone, Copy, PartialEq)]
+pub(crate) struct Seated {
+    /// Where they sit: above the ground, and behind the middle of the bike, in metres.
+    pub(crate) seat: Vec3,
+    /// How tall they are, in metres.
+    pub(crate) height: f32,
+}
+
+impl Seated {
+    /// Where the middle of this person is while the bike stands still, seen from the bike.
+    fn at_rest(self) -> Transform {
+        Transform::from_translation(self.seat + Vec3::Y * (self.height - bike::SIZE.y) / 2.0)
+    }
+}
+
+fn driver_on(seat: Vec3) -> (Seated, Transform) {
+    let seated = Seated { seat, height: DRIVER_SIZE.y };
+    (seated, seated.at_rest())
+}
+
+/// Shows the bike and its driver.
 pub struct BikeViewPlugin;
 
 impl Plugin for BikeViewPlugin {
     fn build(&self, app: &mut App) {
-        app.add_systems(Update, add_the_model);
+        app.add_systems(Update, show);
     }
 }
 
-fn add_the_model(
+fn show(
     mut commands: Commands,
     assets: Res<AssetServer>,
+    mut meshes: ResMut<Assets<Mesh>>,
+    mut materials: ResMut<Assets<StandardMaterial>>,
     bikes: Query<Entity, Added<Bike>>,
 ) {
+    // The model and the boxes look towards `-x`, and the bike towards `-z`.
+    let turned = Quat::from_rotation_y(-FRAC_PI_2);
     for bike in &bikes {
-        let model = assets.load(GltfAssetLabel::Scene(0).from_asset(BIKE_MODEL));
-        // The origin of a bike is the middle of its body, and that of the model is on the ground.
-        let place = Vec3::new(0.0, -bike::SIZE.y / 2.0, -BETWEEN_THE_AXLES);
+        let paint = MeshMaterial3d(materials.add(Color::WHITE));
+        let mut part = |name: &'static str, mesh: Mesh, place: Vec3| {
+            let look = (Mesh3d(meshes.add(mesh)), paint.clone());
+            (Name::new(name), look, Transform::from_translation(place))
+        };
+        let axle = Vec3::new(bike::WHEELBASE / 2.0, BOX_WHEEL.x, 0.0);
+        let fork = Vec3::new(-axle.x, BOX_HANDLEBAR, 0.0);
+        let frame = body_mesh(RIPE_PLANTAIN).rotated_by(turned.inverse());
+        let frame = part("frame", frame, Vec3::Y * bike::SIZE.y / 2.0);
+        let handlebar = part("handlebar", boxed(Vec3::new(0.08, 0.08, 0.9)), fork);
+        let front = part("wheel_front", wheel_mesh(), Vec3::Y * (axle.y - fork.y));
+        let rear = part("wheel_rear", wheel_mesh(), axle);
+        let stand = boxed(Vec3::new(0.05, 0.28, 0.4)).translated_by(Vec3::NEG_Y * 0.14);
+        let stand = part("stand", stand, Vec3::new(0.1, BOX_WHEEL.x, 0.0));
+
+        let driver = Mesh3d(meshes.add(Cuboid::from_size(DRIVER_SIZE)));
+        let driver = (driver, MeshMaterial3d(materials.add(CREAM)), driver_on(BOX_SEAT));
         let model = (
             Name::new("Bike model"),
             BikeModel,
-            WorldAssetRoot(model),
-            Transform::from_translation(place).with_rotation(Quat::from_rotation_y(-FRAC_PI_2)),
+            WorldAssetRoot(assets.load(GltfAssetLabel::Scene(0).from_asset(BIKE_MODEL))),
+            Transform::from_xyz(0.0, 0.0, -BETWEEN_THE_AXLES).with_rotation(turned),
         );
+        let boxes = (Name::new("Bike boxes"), BikeBoxes, HasParts, Visibility::default());
+        let ground = Transform::from_xyz(0.0, -bike::SIZE.y / 2.0, 0.0);
         commands.entity(bike).with_children(|bike| {
-            bike.spawn(model).observe(leave_only_the_driver);
+            bike.spawn((Name::new("Driver"), Driver, driver));
+            bike.spawn((Name::new("Bike look"), BikeLook, ground, Visibility::default()))
+                .with_children(|look| {
+                    look.spawn((boxes, Transform::from_rotation(turned))).with_children(|boxes| {
+                        boxes.spawn(frame);
+                        boxes.spawn(handlebar).with_child(front);
+                        boxes.spawn(rear);
+                        boxes.spawn(stand);
+                    });
+                    look.spawn(model).observe(leave_only_the_driver);
+                });
         });
     }
+}
+
+fn boxed(size: Vec3) -> Mesh {
+    painted(Cuboid::from_size(size).into(), CHARCOAL)
+}
+
+/// A dark wheel around `z`, with a light bar across it that shows how it rolls.
+fn wheel_mesh() -> Mesh {
+    let Vec2 { x: radius, y: width } = BOX_WHEEL;
+    let mut wheel = painted(Cylinder::new(radius, width).into(), CHARCOAL)
+        .rotated_by(Quat::from_rotation_x(FRAC_PI_2));
+    let bar = painted(Cuboid::new(radius * 1.8, 0.08, width + 0.02).into(), CREAM);
+    // Both have the same attributes, so merging them cannot fail.
+    let _ = wheel.merge(&bar);
+    wheel
 }
 
 /// Once the model shows, only the driver is still a box.
 fn leave_only_the_driver(
     ready: On<WorldInstanceReady>,
     mut commands: Commands,
-    mut meshes: ResMut<Assets<Mesh>>,
-    mut materials: ResMut<Assets<StandardMaterial>>,
-    models: Query<&ChildOf, With<BikeModel>>,
+    parents: Query<&ChildOf>,
+    boxes: Query<(Entity, &ChildOf), With<BikeBoxes>>,
+    drivers: Query<(Entity, &ChildOf), With<Driver>>,
 ) {
-    let Ok(bike) = models.get(ready.entity) else { return };
-    let middle = DRIVER_SEAT + Vec3::Y * (DRIVER_SIZE.y - bike::SIZE.y) / 2.0;
-    let driver = Cuboid::from_size(DRIVER_SIZE).mesh().build().translated_by(middle);
-    commands
-        .entity(bike.parent())
-        .insert((Mesh3d(meshes.add(driver)), MeshMaterial3d(materials.add(light::matte(CREAM)))));
+    commands.entity(ready.entity).insert(HasParts);
+    let Ok(look) = parents.get(ready.entity).map(ChildOf::parent) else { return };
+    for (boxes, _) in boxes.iter().filter(|(_, child)| child.parent() == look) {
+        commands.entity(boxes).despawn();
+    }
+    let Ok(bike) = parents.get(look).map(ChildOf::parent) else { return };
+    for (driver, _) in drivers.iter().filter(|(_, child)| child.parent() == bike) {
+        commands.entity(driver).insert(driver_on(DRIVER_SEAT));
+    }
 }

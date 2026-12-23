@@ -1,6 +1,8 @@
 //! The light of day and night: one time drives the sun or moon, the sky, the shadows and the lamps.
 //!
-//! One directional light is the sun by day and the moon by night, as WebGL2 supports no second one.
+//! One directional light is the sun by day and the moon by night. The browser draws with WebGPU,
+//! which would allow a second one, but each one costs time on a phone, and every platform, OpenGL
+//! phones included, then shows the same.
 //!
 //! Only this module writes that light, the light of the sky, the background and the shadows. What
 //! else changes them, such as the weather, says so in [`WeatherLight`].
@@ -121,8 +123,13 @@ const MATTE_ROUGHNESS: f32 = 0.5;
 const NIGHT_WEATHER_SHARE: f32 = 5.0 / 12.0;
 /// The shortest shadow distance, in metres: Bevy panics when it is not above its nearest one.
 const SHORTEST_SHADOW: f32 = 1.0;
-/// The widest shadow map, in pixels: WebGL2 guarantees textures of no more.
-const LARGEST_SHADOW_MAP: usize = 2048;
+/// The widest shadow map, in pixels: what the highest quality tier asks for. WebGPU guarantees
+/// textures twice as wide.
+const LARGEST_SHADOW_MAP: usize = 4096;
+/// The most shadow cascades: Bevy 0.20.1 draws no more for one light.
+const MOST_CASCADES: usize = 4;
+/// How far from the camera the hard shadows of a strong sun reach, in metres.
+pub(crate) const SHADOW_DISTANCE: f32 = 25.0;
 
 /// The time on the street.
 #[derive(Resource, Debug, Clone, Copy, PartialEq)]
@@ -327,7 +334,7 @@ pub(crate) fn daylight_share(time: TimeOfDay) -> f32 {
     (sun + sky) / (SUNLIGHT + SKY_LIGHT)
 }
 
-/// What a weak phone can lower. A change takes effect at once.
+/// What a weak phone can lower, filled from the quality tier. A change takes effect at once.
 #[derive(Resource, Debug, Clone, Copy)]
 pub struct LightSettings {
     /// Whether the sun may cast shadows. It casts them only under a strong sun, as
@@ -338,6 +345,9 @@ pub struct LightSettings {
     pub shadow_map_size: usize,
     /// How far from the camera shadows reach, in metres.
     pub shadow_distance: f32,
+    /// How many shadow cascades cover that distance. The game keeps it from 1 to 4, and the
+    /// browser always draws one.
+    pub cascades: usize,
     /// How many street lamps light at once, the nearest to the camera first. It can be 0: their
     /// heads still glow.
     pub street_lamps: usize,
@@ -345,7 +355,13 @@ pub struct LightSettings {
 
 impl Default for LightSettings {
     fn default() -> Self {
-        Self { shadows: true, shadow_map_size: 1024, shadow_distance: 25.0, street_lamps: 3 }
+        Self {
+            shadows: true,
+            shadow_map_size: 1024,
+            shadow_distance: SHADOW_DISTANCE,
+            cascades: 1,
+            street_lamps: 3,
+        }
     }
 }
 
@@ -439,11 +455,36 @@ fn take_off_the_shine(
 /// The sun or moon, the sky, the shadows, the lamps, the clock and the matte materials.
 pub struct LightPlugin;
 
+/// Applies [`LightSettings`] to the directional light. The quality tiers need it without the rest
+/// of the light, so they and [`LightPlugin`] add it through [`add_light_settings`].
+struct LightSettingsPlugin;
+
+/// Adds [`LightSettings`] and what applies them, once.
+pub(crate) fn add_light_settings(app: &mut App) {
+    if !app.is_plugin_added::<LightSettingsPlugin>() {
+        app.add_plugins(LightSettingsPlugin);
+    }
+}
+
+impl Plugin for LightSettingsPlugin {
+    fn build(&self, app: &mut App) {
+        app.init_resource::<LightSettings>().add_systems(
+            Update,
+            apply_settings
+                .run_if(
+                    resource_changed::<LightSettings>
+                        .or_eager(resource_exists_and_changed::<WeatherLight>),
+                )
+                .in_set(LightTheStreet),
+        );
+    }
+}
+
 impl Plugin for LightPlugin {
     fn build(&self, app: &mut App) {
+        add_light_settings(app);
         app.add_plugins(LampsPlugin)
             .init_resource::<TimeOfDay>()
-            .init_resource::<LightSettings>()
             .init_resource::<WeatherLight>()
             .init_resource::<ClearColor>()
             .init_resource::<GlobalAmbientLight>()
@@ -454,19 +495,12 @@ impl Plugin for LightPlugin {
             .add_systems(
                 Update,
                 (
-                    (
-                        tick,
-                        apply_light.run_if(
-                            resource_changed::<TimeOfDay>
-                                .or_eager(resource_changed::<WeatherLight>),
-                        ),
-                    )
-                        .chain(),
-                    apply_settings.run_if(
-                        resource_changed::<LightSettings>
-                            .or_eager(resource_changed::<WeatherLight>),
+                    tick,
+                    apply_light.run_if(
+                        resource_changed::<TimeOfDay>.or_eager(resource_changed::<WeatherLight>),
                     ),
                 )
+                    .chain()
                     .in_set(LightTheStreet),
             )
             // An app without assets has no material to load, and no such message.
@@ -479,7 +513,7 @@ impl Plugin for LightPlugin {
     }
 }
 
-/// The only directional light: WebGL2 supports no second one.
+/// The only directional light of the game.
 #[derive(Component)]
 struct Sun;
 
@@ -531,20 +565,35 @@ fn apply_light(
 
 fn apply_settings(
     settings: Res<LightSettings>,
-    weather: Res<WeatherLight>,
-    sun: Single<(&mut DirectionalLight, &mut CascadeShadowConfig), With<Sun>>,
-    mut map: ResMut<DirectionalLightShadowMap>,
+    weather: Option<Res<WeatherLight>>,
+    mut suns: Query<(&mut DirectionalLight, &mut CascadeShadowConfig)>,
+    map: Option<ResMut<DirectionalLightShadowMap>>,
 ) {
-    let (mut sun, mut cascades) = sun.into_inner();
-    sun.shadow_maps_enabled = settings.shadows && weather.hard_shadows;
+    // Without any weather, the settings alone decide.
+    let shadows = settings.shadows && weather.is_none_or(|weather| weather.hard_shadows);
     // Bevy rounds another size up itself, with a warning, when the resource changed.
     let size = settings.shadow_map_size.clamp(1, LARGEST_SHADOW_MAP).next_power_of_two();
-    if map.size != size {
+    if let Some(mut map) = map
+        && map.size != size
+    {
         map.size = size;
     }
     let distance = settings.shadow_distance.max(SHORTEST_SHADOW);
-    // Always one cascade: WebGL2 supports no more, and every platform then shows the same.
-    *cascades =
-        CascadeShadowConfigBuilder { num_cascades: 1, maximum_distance: distance, ..default() }
-            .build();
+    // The browser keeps one cascade. WebGL2 set that limit. WebGPU draws up to four, but each one
+    // draws the street again, too much for a phone.
+    let num_cascades =
+        if cfg!(target_arch = "wasm32") { 1 } else { settings.cascades.clamp(1, MOST_CASCADES) };
+    let usual = CascadeShadowConfigBuilder::default();
+    let cascades: CascadeShadowConfig = CascadeShadowConfigBuilder {
+        num_cascades,
+        maximum_distance: distance,
+        // A short distance would otherwise end before the first cascade does.
+        first_cascade_far_bound: usual.first_cascade_far_bound.min(distance / 2.0),
+        ..usual
+    }
+    .build();
+    for (mut sun, mut config) in &mut suns {
+        sun.shadow_maps_enabled = shadows;
+        *config = cascades.clone();
+    }
 }

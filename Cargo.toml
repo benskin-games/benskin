@@ -2,6 +2,10 @@
 members = ["crates/bake", "crates/bench", "crates/game", "crates/sim", "crates/streaming", "crates/updater"]
 resolver = "3"
 
+[patch.crates-io]
+# Upstream gfx-rs/wgpu#10264: recover from VK_ERROR_FRAGMENTED_POOL on Android Vulkan.
+wgpu-hal = { path = "vendor/wgpu-hal" }
+
 [workspace.package]
 version = "0.1.0"
 edition = "2024"
@@ -16,9 +20,10 @@ bevy = { version = "=0.20.1", default-features = false, features = [
     "default_app",
     "std",
     "bevy_winit",
+    "bevy_gilrs",
     "default_font",
     "multi_threaded",
-    "webgl2",
+    "webgpu",
     "x11",
     "3d_bevy_render",
 ] }

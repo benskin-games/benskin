@@ -8,7 +8,7 @@ use std::{
 use benskin::{
     SimulationPlugin,
     bike::{self, Bike},
-    bike_view::{BikeModel, BikeViewPlugin},
+    bike_view::{BikeBoxes, BikeModel, BikeViewPlugin, Driver},
     view::ViewPlugin,
 };
 use bevy::{
@@ -197,14 +197,27 @@ fn the_bike_stays_inside_its_triangle_limit() {
     assert!((1_000..=6_000).contains(&triangles), "{triangles} triangles");
 }
 
-/// What the bike itself draws, without its model: the lowest and the highest corner.
+/// The boxes of the bike and of its driver, without the model: the lowest and the highest corner.
 fn box_of_the_bike(app: &mut App) -> Option<(Vec3, Vec3)> {
     let world = app.world_mut();
-    let mesh = world.query_filtered::<&Mesh3d, With<Bike>>().single(world).ok()?;
-    let points = world.resource::<Assets<Mesh>>().get(&mesh.0)?;
-    let points = points.attribute(Mesh::ATTRIBUTE_POSITION)?.as_float3()?;
-    let points = points.iter().map(|&at| Vec3::from(at));
-    Some(points.fold((Vec3::MAX, Vec3::MIN), |(low, high), at| (low.min(at), high.max(at))))
+    let bike = *world.query_filtered::<&GlobalTransform, With<Bike>>().single(world).ok()?;
+    let mut boxed = world.query_filtered::<Entity, Or<(With<BikeBoxes>, With<Driver>)>>();
+    let boxed: Vec<_> = boxed.iter(world).collect();
+    let mut children = world.query::<&Children>();
+    let mut looks = world.query::<(&Mesh3d, &GlobalTransform)>();
+    let (children, looks) = (children.query(world), looks.query(world));
+    let meshes = world.resource::<Assets<Mesh>>();
+    let mut corners = Vec::new();
+    for entity in
+        boxed.iter().flat_map(|&it| std::iter::once(it).chain(children.iter_descendants(it)))
+    {
+        let Ok((mesh, place)) = looks.get(entity) else { continue };
+        let points = meshes.get(&mesh.0)?.attribute(Mesh::ATTRIBUTE_POSITION)?.as_float3()?;
+        let seen = place.reparented_to(&bike);
+        corners.extend(points.iter().map(|&at| seen.transform_point(at.into())));
+    }
+    let ends = |(low, high): (Vec3, Vec3), at: Vec3| (low.min(at), high.max(at));
+    (!corners.is_empty()).then(|| corners.into_iter().fold((Vec3::MAX, Vec3::MIN), ends))
 }
 
 fn is_the_whole_bike((low, high): (Vec3, Vec3)) -> bool {

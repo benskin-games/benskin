@@ -18,6 +18,7 @@ the clock stops at 22:00. From an earlier chosen time it also runs to 22:00. To 
 moment, run `just play 13:00`, or `just play 21:00` for the night.
 
 - [Release a daily build](docs/how-to/release-a-daily-build.md) (how-to)
+- [Build and test for Android](docs/how-to/build-for-android.md) (how-to)
 - [Measure frame times](docs/how-to/measure-frame-times.md) (how-to)
 - [Layout, features and controls](docs/reference/layout.md) (reference)
 - [Budgets: 60 frames per second and what it allows](docs/reference/budgets.md) (reference)

@@ -16,6 +16,9 @@ use crate::{
     view::{self, CREAM, Earth},
     weather::{Day, Wetness},
 };
+// The tests of the tiers name these.
+#[cfg(test)]
+use {crate::light::SHADOW_DISTANCE, bevy::light::CascadeShadowConfig};
 
 // The approved colours, from `style/palette.toml` in the `benskin-assets` repository.
 const SHEET_METAL: Color = Color::srgb_u8(0x9f, 0xa8, 0xab);
@@ -370,7 +373,12 @@ mod tests {
     use bevy::{input::InputPlugin, time::TimeUpdateStrategy};
 
     use super::*;
-    use crate::{SimulationPlugin, view::ViewPlugin, weather};
+    use crate::{
+        SimulationPlugin,
+        quality::{MemoryQualityStore, QualityPlugin},
+        view::ViewPlugin,
+        weather,
+    };
 
     const STEP: f32 = 0.05;
 
@@ -417,7 +425,16 @@ mod tests {
     }
 
     fn street_in(weather: Weather, wetness: f32) -> App {
+        settle(App::new(), weather, wetness)
+    }
+
+    fn street_with_tiers(weather: Weather) -> App {
         let mut app = App::new();
+        app.add_plugins(QualityPlugin::new(MemoryQualityStore::default()));
+        settle(app, weather, 0.0)
+    }
+
+    fn settle(mut app: App, weather: Weather, wetness: f32) -> App {
         app.init_resource::<Assets<Mesh>>().init_resource::<Assets<StandardMaterial>>();
         app.add_plugins((MinimalPlugins, TransformPlugin, InputPlugin))
             .add_plugins((SimulationPlugin, ViewPlugin))
@@ -471,6 +488,41 @@ mod tests {
         assert_eq!(shows(Weather::Dry, 0.0), (vec!["Fair clouds"], false));
         assert_eq!(shows(Weather::StrongSun, 0.0), (vec![], true));
         assert_eq!(shows(Weather::Rain, 1.0), (vec!["Rain", "Dark clouds"], false));
+    }
+
+    #[test]
+    fn only_a_strong_sun_on_a_tier_with_shadows_casts_shadows() {
+        for (weather, low, medium, high) in [
+            (Weather::StrongSun, false, true, true),
+            (Weather::Dry, false, false, false),
+            (Weather::Rain, false, false, false),
+        ] {
+            let mut app = street_with_tiers(weather);
+            for (key, expected) in
+                [(KeyCode::Digit1, low), (KeyCode::Digit2, medium), (KeyCode::Digit3, high)]
+            {
+                app.world_mut().resource_mut::<ButtonInput<KeyCode>>().press(key);
+                app.world_mut().run_schedule(Update);
+                assert_eq!(casts_shadows(&mut app), expected, "{weather:?}, {key:?}");
+                app.world_mut().resource_mut::<ButtonInput<KeyCode>>().reset_all();
+                half_a_minute(&mut app);
+                assert_eq!(casts_shadows(&mut app), expected, "{weather:?}, {key:?}, later");
+            }
+        }
+    }
+
+    #[test]
+    fn shadows_stay_near_the_player_on_every_tier() {
+        for (key, cascades) in [(KeyCode::Digit2, 2), (KeyCode::Digit3, 4)] {
+            let mut app = street_with_tiers(Weather::StrongSun);
+            app.world_mut().resource_mut::<ButtonInput<KeyCode>>().press(key);
+            app.world_mut().run_schedule(Update);
+            let world = app.world_mut();
+            let shadows = world.query::<&CascadeShadowConfig>().single(world).unwrap();
+            assert_eq!(shadows.bounds.len(), cascades, "{key:?}");
+            let reach = shadows.bounds.last().unwrap();
+            assert!((reach - SHADOW_DISTANCE).abs() < 0.01, "{key:?} reaches {reach} m");
+        }
     }
 
     #[test]

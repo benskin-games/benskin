@@ -374,12 +374,12 @@ fn a_change_of_the_settings_reaches_the_light() {
     assert_eq!(app.world().resource::<DirectionalLightShadowMap>().size, 2048);
 }
 
-/// Bevy rounds another size up itself, with a warning, when the resource changed. WebGL2 only
-/// guarantees textures of 2048 pixels.
+/// Bevy rounds another size up itself, with a warning, when the resource changed. The highest
+/// quality tier asks for the widest map, 4096 pixels.
 #[test]
 fn the_shadow_map_is_a_power_of_two_and_is_written_only_on_a_change() {
     let mut app = light_app(TimeOfDay::new(8.0));
-    for (asked, size) in [(3_000, 2048), (usize::MAX, 2048), (0, 1), (1500, 2048)] {
+    for (asked, size) in [(3_000, 4096), (usize::MAX, 4096), (0, 1), (1500, 2048)] {
         app.world_mut().resource_mut::<LightSettings>().shadow_map_size = asked;
         app.update();
         let written = app.world().resource::<DirectionalLightShadowMap>().size;

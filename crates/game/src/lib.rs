@@ -3,18 +3,23 @@
 use avian3d::prelude::*;
 use bevy::prelude::*;
 
+pub mod app;
 #[cfg(feature = "bench")]
 pub mod bench;
 pub mod bike;
+pub mod bike_motion;
 pub mod bike_view;
 pub mod client;
 pub mod clouds;
+pub mod frame_log;
 pub mod ground;
 pub mod hazard;
 pub mod hud;
 pub mod lamps;
 pub mod light;
+pub mod look;
 pub mod props;
+pub mod quality;
 pub mod riders;
 pub mod riders_view;
 pub mod showers;
@@ -43,4 +48,19 @@ impl Plugin for SimulationPlugin {
             weather::WeatherPlugin,
         ));
     }
+}
+
+/// Adds every plugin the game needs beyond the platform's defaults.
+pub fn add_game_plugins(app: &mut App, store: impl quality::QualityStore) {
+    app.add_plugins((
+        SimulationPlugin,
+        view::ViewPlugin,
+        bike_view::BikeViewPlugin,
+        bike_motion::BikeMotionPlugin,
+        props::PropsViewPlugin,
+        hud::HudPlugin,
+        riders::RidersPlugin,
+        riders_view::RidersViewPlugin,
+        quality::QualityPlugin::new(store),
+    ));
 }
