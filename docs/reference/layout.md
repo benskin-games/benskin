@@ -21,7 +21,7 @@
 | Variable | Effect |
 |---|---|
 | `BENSKIN_DAILY` | The build follows pre-releases |
-| `VERSION` | The version on the browser page. CI requires it; elsewhere it is `local` |
+| `VERSION` | The version on the browser page: `local` by default, required when `CI` is set |
 
 ## Controls
 

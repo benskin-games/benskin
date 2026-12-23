@@ -1,7 +1,7 @@
 # Release a daily build
 
 The `daily` workflow publishes a pre-release at 17:00 Douala time on working days, when `main` has
-new commits. It also puts the browser version on <https://benskin-games.github.io/benskin/>.
+new commits. The same scheduled run puts the browser version on <https://benskin-games.github.io/benskin/>.
 To release or test one by hand, you need write access to the repository.
 
 1. Open the `daily` workflow under Actions and choose "Run workflow".

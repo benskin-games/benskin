@@ -19,10 +19,10 @@
     <style>
       html, body { margin: 0; height: 100%; overflow: hidden; background: #9ec7e0; color: #10222e; font: 1rem/1.4 system-ui, sans-serif; }
       #game { display: block; width: 100%; height: 100%; touch-action: none; }
-      #start { position: fixed; inset: 0; display: grid; align-content: center; justify-items: center; padding: 3.5rem 1.5rem; overflow: auto; text-align: center; background: #9ec7e0; }
+      #start { position: fixed; top: 0; right: 0; bottom: 0; left: 0; display: grid; align-content: center; justify-items: center; padding: 3.5rem 1.5rem; overflow: auto; text-align: center; background: #9ec7e0; }
       #start h1 { margin: 0 0 1rem; }
       #start p { max-width: 32rem; margin: .5rem 0; }
-      #start progress { width: min(20rem, 80vw); height: 1rem; accent-color: #10222e; }
+      #start progress { width: 20rem; max-width: 80vw; height: 1rem; accent-color: #10222e; }
       #build { position: fixed; top: 0; left: 0; right: 0; margin: 0; padding: .4rem; text-align: center; font-size: .75rem; pointer-events: none; }
       [hidden] { display: none !important; }
     </style>
