@@ -39,9 +39,28 @@ pub fn main() -> AppExit {
     );
     #[cfg(any(debug_assertions, feature = "android-test"))]
     app.add_plugins(frame_log::FrameLogPlugin);
+    #[cfg(target_arch = "wasm32")]
+    app.insert_resource(bevy::render::error_handler::RenderErrorHandler(tell_the_page));
     add_game_plugins(&mut app, quality::platform_store());
     app.add_plugins(LookPlugin::new(look::platform_store()));
     app.run()
+}
+
+/// Stops the game after a drawing error, as Bevy does, and lets `web/index.html` tell the player.
+/// Without this, the page keeps the last picture and looks frozen.
+#[cfg(target_arch = "wasm32")]
+fn tell_the_page(
+    _: &bevy::render::error_handler::RenderError,
+    world: &mut World,
+    _: &mut World,
+) -> bevy::render::error_handler::RenderErrorPolicy {
+    if let (Some(window), Ok(stopped)) = (web_sys::window(), web_sys::Event::new("benskin-stopped"))
+    {
+        // It fails only for an event that is already on its way, and this one is new.
+        let _ = window.dispatch_event(&stopped);
+    }
+    world.write_message(AppExit::error());
+    bevy::render::error_handler::RenderErrorPolicy::StopRendering
 }
 
 fn window() -> Window {

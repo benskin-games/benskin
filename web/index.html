@@ -90,6 +90,9 @@
       addEventListener("error", function (event) { onError(event.error); }, true);
       addEventListener("unhandledrejection", function (event) { onError(event.reason); });
 
+      // The game sends this when the graphics chip refuses to draw. See `tell_the_page` in crates/game/src/app.rs.
+      addEventListener("benskin-stopped", function () { fail(); });
+
       if (canRun()) document.getElementById("loading").hidden = false;
       else show("unsupported");
     </script>
