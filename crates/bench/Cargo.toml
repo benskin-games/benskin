@@ -12,5 +12,9 @@ publish.workspace = true
 bevy.workspace = true
 thiserror.workspace = true
 
+# Memory on Windows and macOS, which have no file that says it. Linux builds and tests it too.
+[target.'cfg(any(windows, target_os = "linux", target_os = "macos"))'.dependencies]
+sysinfo.workspace = true
+
 [lints]
 workspace = true

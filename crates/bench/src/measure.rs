@@ -16,6 +16,7 @@ use crate::{
     budget::{BudgetError, Budgets},
     counts::{Drawn, count_what_is_drawn},
     machine,
+    memory::MemoryWatch,
     options::BenchOptions,
     report::{QualityTier, Report},
     stats::{Summary, follows_the_screen, percent_over},
@@ -90,6 +91,7 @@ impl Plugin for BenchPlugin {
     fn build(&self, app: &mut App) {
         app.init_resource::<Scene>()
             .insert_resource(Run::new(self))
+            .insert_resource(MemoryWatch::start())
             // Without this, a window in the background slows down to 60 frames per second.
             .insert_resource(WinitSettings::continuous())
             .add_systems(PreStartup, hold_the_scene)
@@ -340,7 +342,7 @@ fn report(world: &mut World) -> Report {
         physics_ms: Summary::of(&run.physics),
         triangles: Summary::of(&run.triangles),
         draw_calls: Summary::of(&run.draw_calls),
-        memory_mb: machine::peak_memory_mb(),
+        memory_mb: world.get_resource::<MemoryWatch>().and_then(MemoryWatch::peak_mb),
         budgets: run.budgets,
     }
 }

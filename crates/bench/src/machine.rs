@@ -7,22 +7,6 @@ use crate::report::{ChipKind, Graphics};
 /// The commit that was built, when the build says it.
 pub(crate) const COMMIT: Option<&str> = option_env!("BENSKIN_COMMIT");
 
-/// The most memory this program held so far, in megabytes.
-///
-/// Only Linux and Android say it without a new dependency.
-pub(crate) fn peak_memory_mb() -> Option<f64> {
-    if !cfg!(any(target_os = "linux", target_os = "android")) {
-        return None;
-    }
-    peak_memory_in(&std::fs::read_to_string("/proc/self/status").ok()?)
-}
-
-fn peak_memory_in(status: &str) -> Option<f64> {
-    let line = status.lines().find_map(|line| line.strip_prefix("VmHWM:"))?;
-    let kibibytes: f64 = line.trim().strip_suffix("kB")?.trim().parse().ok()?;
-    Some(kibibytes * 1_024.0 / 1_000_000.0)
-}
-
 /// The name of the processor, where the system writes it in a file.
 pub(crate) fn processor() -> Option<String> {
     if !cfg!(any(target_os = "linux", target_os = "android")) {
@@ -62,17 +46,6 @@ fn chip_kind(claim: &str, name: &str) -> ChipKind {
 #[cfg(test)]
 mod tests {
     use super::*;
-
-    #[test]
-    fn peak_memory_is_the_high_water_mark_in_megabytes() {
-        let status = "Name:\tbench\nVmPeak:\t 9000000 kB\nVmHWM:\t  250000 kB\nVmRSS:\t 100 kB\n";
-        assert_eq!(peak_memory_in(status), Some(256.0));
-    }
-
-    #[test]
-    fn a_system_without_a_high_water_mark_measures_no_memory() {
-        assert_eq!(peak_memory_in("Name:\tbench\nVmRSS:\t 100 kB\n"), None);
-    }
 
     #[test]
     fn the_processor_is_the_first_model_name() {

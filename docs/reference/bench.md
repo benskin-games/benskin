@@ -37,11 +37,14 @@ A number that the system cannot give is the text `not measured`.
 | `physics_ms` | The whole fixed step: physics and rules. Only frames that ran one count | Everywhere |
 | `triangles` | Triangles of each mesh in view of a 3D camera, without shadow maps | Everywhere |
 | `draw_calls` | Draws of meshes, shadows included. A multi-draw counts as every draw in it | Everywhere |
-| `memory_mb` | The most memory the program held since it started | Linux and Android |
+| `memory_mb` | The most memory the program held since it started | Everywhere but in a browser |
 | `path` | A digest of every place the scene passed through | Scenes that report it |
 
 `median`, `p99` and `worst` are the middle, the 99th percentile and the largest. `p99` is always a
 number that was measured. The limits come from [the budgets](budgets.md), and nowhere else.
+
+Linux and Android keep the peak of `memory_mb` themselves. On Windows and macOS it is the largest of one
+sample each second, so a shorter peak can be missing.
 
 `quality_tier` is `none` until the scene sets one in `Scene`. The limits for triangles and draw calls
 belong to the lowest tier, so the table judges them only there.

@@ -23,6 +23,7 @@ mod budget;
 mod counts;
 mod machine;
 mod measure;
+mod memory;
 mod options;
 mod report;
 mod stats;
