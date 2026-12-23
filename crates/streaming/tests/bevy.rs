@@ -177,6 +177,72 @@ mod asset_files {
     }
 }
 
+mod render_chip {
+    use std::collections::BTreeMap;
+
+    use benskin_streaming::{
+        adapters::{
+            render_chip::{Link, RenderChip, RenderChipState, answer_whole},
+            texture_format,
+        },
+        ports::{
+            Chip,
+            testkit::{ChipCase, chip, parts},
+        },
+    };
+
+    use super::*;
+
+    /// The main world's half of the adapter, with a render world that answers at once.
+    #[test]
+    fn render_chip_follows_the_port() {
+        let blocks = Encoding::Bc7.blocks();
+        let link = Link::new();
+        let mut state = RenderChipState::new(blocks, texture_format(Encoding::Bc7), 64, link.main);
+        let (mut images, mut materials) =
+            (Assets::<Image>::default(), Assets::<StandardMaterial>::default());
+        let users = BTreeMap::new();
+        let mut adapter = RenderChip {
+            state: &mut state,
+            images: &mut images,
+            materials: &mut materials,
+            users: &users,
+        };
+        let (from_main, to_main) = link.render;
+        chip(
+            &mut adapter,
+            ChipCase { pump: &mut |_| answer_whole(&from_main, &to_main), blocks, smallest: 64 },
+        );
+    }
+
+    #[test]
+    fn shown_texture_reaches_every_material_that_uses_it() {
+        let blocks = Encoding::Bc7.blocks();
+        let link = Link::new();
+        let mut state = RenderChipState::new(blocks, texture_format(Encoding::Bc7), 64, link.main);
+        let (mut images, mut materials) =
+            (Assets::<Image>::default(), Assets::<StandardMaterial>::default());
+        let handles = [
+            materials.add(StandardMaterial::default()),
+            materials.add(StandardMaterial::default()),
+        ];
+        let users = BTreeMap::from([(TextureId(1), handles.iter().map(Handle::id).collect())]);
+        let mut adapter = RenderChip {
+            state: &mut state,
+            images: &mut images,
+            materials: &mut materials,
+            users: &users,
+        };
+        adapter.begin(TextureId(1), 64, parts(blocks, 64, 64)).unwrap();
+        answer_whole(&link.render.0, &link.render.1);
+        adapter.poll();
+        adapter.show(TextureId(1), 64).unwrap();
+        let drawn =
+            handles.map(|handle| materials.get(&handle).unwrap().base_color_texture.is_some());
+        assert_eq!(drawn, [true, true]);
+    }
+}
+
 mod plugin {
     use super::*;
 

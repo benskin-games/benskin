@@ -427,6 +427,11 @@ pub fn answer_at_once(mut world: ResMut<NoRenderWorld>) {
     let world = &mut *world;
     let from_main = world.from_main.get_mut().unwrap_or_else(PoisonError::into_inner);
     let to_main = world.to_main.get_mut().unwrap_or_else(PoisonError::into_inner);
+    answer_whole(from_main, to_main);
+}
+
+/// Answers every texture that waits on the render end of a [`Link`] as whole.
+pub fn answer_whole(from_main: &Receiver<ToRender>, to_main: &Sender<FromRender>) {
     for message in from_main.try_iter() {
         if let ToRender::Begin(job) = message {
             let _ = to_main.send(FromRender::Whole(job.image));
