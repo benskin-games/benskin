@@ -10,8 +10,8 @@ use benskin::{
     ground::{Ground, Shape},
     hazard::Pothole,
     light::{
-        Light, LightPlugin, LightSettings, TimeOfDay, exaggerate, exaggerate_mesh, light_at, matte,
-        show_slope, start_time,
+        Light, LightPlugin, LightSettings, TimeOfDay, WeatherLight, exaggerate, exaggerate_mesh,
+        light_at, matte, show_slope, start_time,
     },
     props::PropsViewPlugin,
     street::{self, Bump},
@@ -410,27 +410,32 @@ fn the_world_takes_the_light_of_the_chosen_time() {
     assert_eq!(app.world().resource::<ClearColor>().0, wanted.background);
 }
 
+/// Only a strong sun casts them: they cost a second drawing of the street.
 #[test]
 fn shadows_start_at_their_default_quality() {
     let mut app = light_app(TimeOfDay::new(8.0));
+    assert!(!sun(&mut app).0.shadow_maps_enabled, "shadows on an ordinary day");
+    app.world_mut().resource_mut::<WeatherLight>().hard_shadows = true;
+    app.update();
     let (light, _, cascades) = sun(&mut app);
     assert!(light.shadow_maps_enabled);
-    assert_eq!(cascades.bounds, [40.0]);
-    assert_eq!(app.world().resource::<DirectionalLightShadowMap>().size, 2048);
+    assert_eq!(cascades.bounds, [25.0]);
+    assert_eq!(app.world().resource::<DirectionalLightShadowMap>().size, 1024);
 }
 
 #[test]
 fn a_change_of_the_settings_reaches_the_light() {
     let mut app = light_app(TimeOfDay::new(8.0));
+    app.world_mut().resource_mut::<WeatherLight>().hard_shadows = true;
     let mut settings = app.world_mut().resource_mut::<LightSettings>();
     settings.shadows = false;
-    settings.shadow_map_size = 1024;
-    settings.shadow_distance = 25.0;
+    settings.shadow_map_size = 2048;
+    settings.shadow_distance = 40.0;
     app.update();
     let (light, _, cascades) = sun(&mut app);
-    assert!(!light.shadow_maps_enabled);
-    assert_eq!(cascades.bounds, [25.0]);
-    assert_eq!(app.world().resource::<DirectionalLightShadowMap>().size, 1024);
+    assert!(!light.shadow_maps_enabled, "a strong sun casts shadows that are not allowed");
+    assert_eq!(cascades.bounds, [40.0]);
+    assert_eq!(app.world().resource::<DirectionalLightShadowMap>().size, 2048);
 }
 
 #[test]
@@ -494,9 +499,22 @@ fn nothing_on_the_street_shines() {
 fn the_ground_is_rough_and_everything_else_half_rough() {
     let mut app = street();
     assert_eq!(roughness_of::<Ground>(&mut app), 1.0);
+    // The clouds are as rough as `sky.rs` says, which is as rough as the ground.
+    let world = app.world_mut();
+    let mut named = world.query::<(&Name, &MeshMaterial3d<StandardMaterial>)>();
+    let clouds: Vec<_> = named
+        .iter(world)
+        .filter(|(name, _)| name.ends_with("clouds"))
+        .map(|(_, material)| material.id())
+        .collect();
+    assert_eq!(clouds.len(), 2);
     let materials = app.world().resource::<Assets<StandardMaterial>>();
-    let rough: Vec<f32> =
-        materials.iter().map(|(_, material)| material.perceptual_roughness).collect();
+    assert!(clouds.iter().all(|&id| materials.get(id).unwrap().perceptual_roughness == 1.0));
+    let rough: Vec<f32> = materials
+        .iter()
+        .filter(|(id, _)| !clouds.contains(id))
+        .map(|(_, material)| material.perceptual_roughness)
+        .collect();
     assert_eq!(rough.iter().filter(|&&rough| rough == 1.0).count(), 1, "{rough:?}");
     assert!(rough.iter().all(|&rough| rough == 1.0 || rough == 0.5), "{rough:?}");
 }

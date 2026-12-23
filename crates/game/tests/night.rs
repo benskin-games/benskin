@@ -18,7 +18,9 @@ use benskin::{
     light::{Light, LightSettings, TimeOfDay, light_at},
     street::{self, Bump},
     view::ViewPlugin,
+    weather::{self, Day, Wetness},
 };
+use benskin_sim::weather::{Sky, Weather};
 use bevy::{
     camera::{Exposure, visibility::VisibilityRange},
     input::InputPlugin,
@@ -669,10 +671,20 @@ fn the_heads_glow_at_night_only_and_stay_matte() {
         app.world_mut().resource_mut::<LightSettings>().street_lamps = 0;
         app.update();
         app.update();
+        // The clouds show the sky behind them by their `emissive`.
+        let world = app.world_mut();
+        let mut named = world.query::<(&Name, &MeshMaterial3d<StandardMaterial>)>();
+        let clouds: Vec<_> = named
+            .iter(world)
+            .filter(|(name, _)| name.ends_with("clouds"))
+            .map(|(_, material)| material.id())
+            .collect();
         let materials = app.world().resource::<Assets<StandardMaterial>>();
         let glowing: Vec<_> = materials
             .iter()
-            .filter(|(_, material)| material.emissive.to_vec3() != Vec3::ZERO)
+            .filter(|(id, material)| {
+                !clouds.contains(id) && material.emissive.to_vec3() != Vec3::ZERO
+            })
             .collect();
         assert_eq!(glowing.len(), usize::from(glows), "at {time} h");
         assert!(glowing.iter().all(|(_, material)| material.reflectance == 0.0));
@@ -1038,4 +1050,341 @@ fn no_lamp_burns_out_the_dust_near_the_bike_or_under_a_lamp() {
     }
     println!("brightest dust at night {most_at_night}, brightest dust of a lamp {most_of_a_lamp}");
     assert!(most_of_a_lamp > 0.3, "no lamp shows: {most_of_a_lamp}");
+}
+
+/// The street after long enough in one weather for the air to be all of it, with the clock at
+/// `time`. Virtual time then stands still.
+fn street_in(time: f32, day: Day, wetness: f32) -> App {
+    street_after(100, time, day, wetness)
+}
+
+fn street_after(seconds: u32, time: f32, day: Day, wetness: f32) -> App {
+    let mut app = street(time);
+    app.insert_resource(day).insert_resource(Wetness(wetness));
+    app.insert_resource(TimeUpdateStrategy::ManualDuration(Duration::from_millis(250)));
+    for _ in 0..4 * seconds {
+        app.update();
+    }
+    app.world_mut().resource_mut::<Time<Virtual>>().pause();
+    app.insert_resource(TimeOfDay::new(time));
+    app.update();
+    app.update();
+    app
+}
+
+fn under(weather: Weather) -> Day {
+    Day::under(Sky::always(weather))
+}
+
+/// What the light module has written: the sun or moon, the sky and what shows behind.
+fn written(app: &mut App) -> (DirectionalLight, GlobalAmbientLight, Color) {
+    let world = app.world_mut();
+    let mut suns = world.query::<&DirectionalLight>();
+    let Ok(&sun) = suns.single(world) else { unreachable!("not one sun") };
+    let sky = world.resource::<GlobalAmbientLight>().clone();
+    (sun, sky, world.resource::<ClearColor>().0)
+}
+
+#[test]
+fn a_dry_street_has_exactly_the_light_of_the_hour() {
+    for time in [13.0, 18.25, 21.0] {
+        let mut app = street(time);
+        app.world_mut().resource_mut::<Time<Virtual>>().pause();
+        app.insert_resource(TimeOfDay::new(time));
+        app.update();
+        assert_eq!(app.world().resource::<Day>().weather(), Weather::Dry);
+        let (sun, sky, background) = written(&mut app);
+        let wanted = light_at(TimeOfDay::new(time));
+        assert_eq!((sun.illuminance, sun.color), (wanted.illuminance, wanted.sun_color));
+        assert_eq!((sky.brightness, sky.color), (wanted.sky_brightness, wanted.sky_color));
+        assert_eq!(background, wanted.background, "at {time} h");
+    }
+}
+
+/// The sky of `sky.rs` lights more under rain, as its light comes from everywhere. It stays so at
+/// night, while the ground as a whole gets less.
+#[test]
+fn rain_at_night_is_a_darker_night_and_not_a_grey_day() {
+    let [dry, rain] = [Weather::Dry, Weather::Rain]
+        .map(|weather| written(&mut street_in(21.0, under(weather), 0.0)));
+    assert!((rain.0.illuminance / dry.0.illuminance - 0.4).abs() < 0.001);
+    assert!((rain.1.brightness / dry.1.brightness - 1.6).abs() < 0.001);
+    let [behind_dry, behind_rain] = [dry.2, rain.2].map(|colour| colour.to_linear().luminance());
+    assert!(behind_rain < 0.7 * behind_dry, "{behind_rain} behind, {behind_dry} when dry");
+    let to_sun = light_at(TimeOfDay::new(21.0)).to_sun;
+    let level = |light: &(DirectionalLight, GlobalAmbientLight, Color)| {
+        light.0.illuminance * to_sun.y / PI + light.1.brightness * SKY_SHARE
+    };
+    assert!(level(&rain) < 0.7 * level(&dry), "{} in rain, {} dry", level(&rain), level(&dry));
+}
+
+#[test]
+fn the_weather_changes_the_light_of_the_sunset_without_a_jump() {
+    let mut app = street(18.0);
+    let mut before = written(&mut app);
+    let start = before.0.illuminance;
+    app.insert_resource(under(Weather::Rain));
+    for frame in 0..900 {
+        app.update();
+        let now = written(&mut app);
+        let step = (now.0.illuminance - before.0.illuminance).abs();
+        assert!(step < 12.0, "the sun jumps by {step} lux at frame {frame}");
+        let step = (now.1.brightness - before.1.brightness).abs();
+        assert!(step < 1.0, "the sky jumps by {step} at frame {frame}");
+        let [one, other] = [before.2, now.2].map(|colour| colour.to_linear().to_vec3());
+        assert!(one.distance(other) < 0.003, "{one} then {other} at frame {frame}");
+        before = now;
+    }
+    assert!(before.0.illuminance < 0.7 * start, "the rain never came");
+}
+
+#[test]
+fn only_a_strong_sun_casts_shadows_and_only_when_allowed() {
+    for (weather, casts) in
+        [(Weather::Dry, false), (Weather::Rain, false), (Weather::StrongSun, true)]
+    {
+        let mut app = street_in(13.0, under(weather), 0.0);
+        assert_eq!(written(&mut app).0.shadow_maps_enabled, casts, "{weather:?}");
+        app.world_mut().resource_mut::<LightSettings>().shadows = false;
+        app.update();
+        assert!(!written(&mut app).0.shadow_maps_enabled, "{weather:?}, not allowed");
+    }
+}
+
+/// The material of the drawn ground.
+fn earth(app: &mut App) -> StandardMaterial {
+    let world = app.world_mut();
+    let mut ground =
+        world.query_filtered::<&MeshMaterial3d<StandardMaterial>, With<VisibilityRange>>();
+    let Some(material) = ground.iter(world).next().map(|it| it.id()) else {
+        unreachable!("no ground")
+    };
+    let materials = world.resource::<Assets<StandardMaterial>>();
+    let Some(material) = materials.get(material) else { unreachable!("no material") };
+    material.clone()
+}
+
+/// Also when it is wet from the first frame on, when the new material is still looked over.
+#[test]
+fn wet_ground_shines_and_dry_ground_does_not() {
+    let mut app = street(13.0);
+    let dry = earth(&mut app);
+    assert_eq!((dry.reflectance, dry.perceptual_roughness), (0.0, 1.0));
+
+    let mut app = App::new();
+    app.add_plugins((MinimalPlugins, AssetPlugin::default(), TransformPlugin, InputPlugin))
+        .init_asset::<Mesh>()
+        .init_asset::<StandardMaterial>()
+        .add_plugins((SimulationPlugin, ViewPlugin))
+        .insert_resource(under(Weather::Rain))
+        .insert_resource(Wetness(1.0));
+    app.finish();
+    app.cleanup();
+    for _ in 0..3 {
+        app.update();
+    }
+    let wet = earth(&mut app);
+    assert_eq!((wet.reflectance, wet.perceptual_roughness), (0.5, 0.45));
+}
+
+/// The names of the drawn weather and the material of each.
+fn weather_look(app: &mut App, name: &str) -> StandardMaterial {
+    let world = app.world_mut();
+    let mut named = world.query::<(&Name, &MeshMaterial3d<StandardMaterial>)>();
+    let found = named.iter(world).find(|(it, _)| it.as_str() == name);
+    let Some(id) = found.map(|(_, material)| material.id()) else { unreachable!("no {name}") };
+    let materials = world.resource::<Assets<StandardMaterial>>();
+    let Some(material) = materials.get(id) else { unreachable!("no material") };
+    material.clone()
+}
+
+#[test]
+fn the_haze_and_the_clouds_go_into_the_sky_of_the_hour() {
+    for weather in [Weather::Dry, Weather::Rain] {
+        let mut app = street_in(22.0, under(weather), 0.0);
+        let behind = written(&mut app).2.to_linear();
+        let world = app.world_mut();
+        let Ok(haze) = world.query::<&DistanceFog>().single(world) else {
+            unreachable!("no camera")
+        };
+        assert_eq!(haze.color.to_linear(), behind, "the horizon shines in {weather:?}");
+        // The clouds that do not show keep nothing but what is behind them.
+        for name in ["Fair clouds", "Dark clouds"] {
+            let glow = weather_look(&mut app, name).emissive;
+            let most = behind.to_vec3() + 1e-6;
+            assert!(glow.to_vec3().cmple(most).all(), "{name} glow {glow:?} over {behind:?}");
+        }
+    }
+}
+
+/// Nothing lights them, so they would glow at night.
+#[test]
+fn rain_and_dust_are_as_dim_as_the_hour() {
+    let mut blown = Day::under(Sky::of_day(weather::SEED, 1_800));
+    blown.skip_to_the_next_warning();
+    // The colours of `sky.rs`. The warning of the rain, with its dust, lasts under a minute.
+    for (name, seconds, day, approved) in [
+        ("Rain", 100, under(Weather::Rain), Color::srgb_u8(0x9e, 0xc7, 0xe0)),
+        ("Dust", 20, blown, Color::srgb_u8(0xc9, 0x8b, 0x5e)),
+    ] {
+        let colour = |time: f32| {
+            let mut app = street_after(seconds, time, day.clone(), 0.0);
+            weather_look(&mut app, name).base_color.to_linear()
+        };
+        let (noon, night) = (colour(13.0), colour(22.0));
+        assert_eq!(noon.to_vec3(), approved.to_linear().to_vec3(), "{name} by day");
+        let share = night.luminance() / noon.luminance();
+        assert!((0.2..0.35).contains(&share), "{name} keeps {share} of its light");
+        assert!(night.alpha > 0.1, "{name} does not show");
+    }
+}
+
+/// The clock of the street and the day of the weather are two, and both wait for the game.
+#[test]
+fn both_clocks_stand_still_while_the_game_is_paused() {
+    let mut app = street(8.0);
+    let read = |app: &App| {
+        let day = app.world().resource::<Day>();
+        (format!("{day:?}"), app.world().resource::<TimeOfDay>().hours())
+    };
+    let started = read(&app);
+    for _ in 0..30 {
+        app.update();
+    }
+    assert!(read(&app).0 != started.0 && read(&app).1 > started.1, "a clock does not run");
+    app.world_mut().resource_mut::<Time<Virtual>>().pause();
+    app.update();
+    let paused = read(&app);
+    for _ in 0..30 {
+        app.update();
+    }
+    assert_eq!(read(&app), paused);
+}
+
+/// What draws the wet road: the light as written, the material of the ground and the haze.
+struct Scene {
+    to_sun: Vec3,
+    sun: Vec3,
+    sky: Vec3,
+    tint: Vec3,
+    roughness: f32,
+    reflectance: f32,
+    haze_colour: Vec3,
+    haze: f32,
+}
+
+fn scene(app: &mut App) -> Scene {
+    let (sun, sky, _) = written(app);
+    let ground = earth(app);
+    let world = app.world_mut();
+    let Ok(fog) = world.query::<&DistanceFog>().single(world) else { unreachable!("no camera") };
+    let FogFalloff::ExponentialSquared { density } = fog.falloff else {
+        unreachable!("another haze")
+    };
+    Scene {
+        to_sun: light_at(*world.resource::<TimeOfDay>()).to_sun,
+        sun: sun.color.to_linear().to_vec3() * sun.illuminance,
+        sky: sky.color.to_linear().to_vec3() * sky.brightness,
+        tint: ground.base_color.to_linear().to_vec3(),
+        roughness: ground.perceptual_roughness,
+        reflectance: ground.reflectance,
+        haze_colour: fog.color.to_linear().to_vec3(),
+        haze: density,
+    }
+}
+
+/// Bevy 0.20.1, `F_AB`, the form without a lookup texture.
+fn f_ab(roughness: f32, n_v: f32) -> Vec2 {
+    let r =
+        roughness * Vec4::new(-1.0, -0.0275, -0.572, 0.022) + Vec4::new(1.0, 0.0425, 1.04, -0.04);
+    let a = (r.x * r.x).min((-9.28 * n_v).exp2()) * r.x + r.y;
+    (Vec2::new(-1.04, 1.04) * a + Vec2::new(r.z, r.w)).max(Vec2::splat(0.000_05))
+}
+
+/// What the screen shows of the ground at `corner` with its shine, as `pbr_lighting.wesl`,
+/// `pbr_ambient.wesl` and `fog.wesl` of Bevy 0.20.1 do.
+fn shining(scene: &Scene, spots: &[Spot], corner: Corner, eye: Vec3) -> Vec3 {
+    let Corner { at, normal, colour } = corner;
+    let diffuse = colour * scene.tint;
+    let view = (eye - at).normalize();
+    let n_v = normal.dot(view).max(1e-4);
+    let alpha = scene.roughness.clamp(0.089, 1.0).powi(2);
+    let f0 = 0.16 * scene.reflectance * scene.reflectance;
+    let ab = f_ab(scene.roughness, n_v);
+    let from = |to_light: Vec3| {
+        let half = (to_light + view).normalize();
+        let n_l = normal.dot(to_light).clamp(0.0, 1.0);
+        let n_h = normal.dot(half).clamp(0.0, 1.0);
+        let l_h = to_light.dot(half).clamp(0.0, 1.0);
+        if n_l == 0.0 {
+            return Vec3::ZERO;
+        }
+        let k = alpha / (1.0 - n_h * n_h + (n_h * alpha).powi(2));
+        let a2 = alpha * alpha;
+        let lambda = |one: f32, other: f32| one * ((other - a2 * other) * other + a2).sqrt();
+        let visible = 0.5 / (lambda(n_l, n_v) + lambda(n_v, n_l));
+        let f90 = (f0 * 50.0 * 0.33 * 3.0).clamp(0.0, 1.0);
+        let fresnel = f0 + (f90 - f0) * (1.0 - l_h).powi(5);
+        let shine = k * k / PI * visible * fresnel * (1.0 + f0 * (1.0 / (ab.x + ab.y) - 1.0));
+        (diffuse * burley(alpha, n_v, n_l, l_h) / PI + Vec3::splat(shine)) * n_l
+    };
+    let around = f_ab(1.0, n_v);
+    let mirrored = (f0 * ab.x + ab.y) * (f0 * 50.0 * 0.33 * 3.0).clamp(0.0, 1.0);
+    let mut total =
+        scene.sun * from(scene.to_sun) + (diffuse * around.x + around.y + mirrored) * scene.sky;
+    for spot in spots {
+        let towards = spot.place.translation() - at;
+        let square = towards.length_squared();
+        let fade = (1.0 - (square / spot.light.range.powi(2)).powi(2)).clamp(0.0, 1.0).powi(2);
+        let (inner, outer) = (spot.light.inner_angle.cos(), spot.light.outer_angle.cos());
+        let along = spot.place.forward().dot(-towards.normalize());
+        let cone = ((along - outer) / (inner - outer).max(1e-4)).clamp(0.0, 1.0).powi(2);
+        let candela = spot.light.intensity / (4.0 * PI);
+        total += spot.light.color.to_linear().to_vec3() * candela * fade * cone / square.max(1e-4)
+            * from(towards.normalize());
+    }
+    let clear = (-((eye.distance(at) * scene.haze).powi(2))).exp();
+    scene.haze_colour.lerp(total * Exposure::default().exposure(), clear).min(Vec3::ONE)
+}
+
+/// #72: rain at night never hides the road. With no street lamp, as on the weakest phone.
+#[test]
+fn a_pothole_shows_in_time_to_brake_in_the_rain_at_night() {
+    let [braking, coasting] = [-1.0, 0.0].map(|throttle| {
+        let (speed, distance) = stopping(throttle);
+        distance + REACTION * speed
+    });
+    let mut app = street_in(22.0, under(Weather::Rain), 1.0);
+    app.world_mut().resource_mut::<LightSettings>().street_lamps = 0;
+    app.update();
+    let ground = ground(&mut app);
+    let holes = places::<Pothole>(&mut app);
+    assert_eq!(holes.len(), 5);
+    let mut worst = [f32::INFINITY; 2];
+    for hole in holes {
+        for (way, sign) in WAYS {
+            for ahead in [braking, coasting] {
+                let eye = put_the_bike(&mut app, hole.z + sign * ahead, sign);
+                let spots = lamps::<Headlamp>(&mut app);
+                assert!(spots.len() == 1 && spots[0].light.intensity > 0.0, "no headlamp");
+                let scene = scene(&mut app);
+                assert!(scene.reflectance == 0.5 && scene.haze > 0.008, "not soaked");
+                let corners = seen_around(&ground, hole, Vec2::new(0.6, 0.8), eye);
+                assert!(corners.len() >= 6, "{} corners in a hole", corners.len());
+                let shown: Vec<Vec3> =
+                    corners.iter().map(|&it| shining(&scene, &spots, it, eye)).collect();
+                let [dark, bright] = sides(shown.iter().map(|&it| luminance(it)).collect());
+                let [low, high] = sides(shown.iter().map(|&it| lightness(it)).collect());
+                println!(
+                    "rain: pothole at {} {way}, {ahead:.2} m: {:.3} times, {:.2} L*",
+                    hole.z,
+                    bright / dark,
+                    high - low
+                );
+                worst = [worst[0].min(bright / dark), worst[1].min(high - low)];
+            }
+        }
+    }
+    println!("in the rain at night at least {} times and {} of L* apart", worst[0], worst[1]);
+    assert!(worst[0] >= SIDES_APART && worst[1] >= LIGHTNESS_APART, "{worst:?}");
 }
