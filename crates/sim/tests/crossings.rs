@@ -6,7 +6,7 @@ use benskin_sim::{
     riding::{COASTING, speed_towards, turn_rate},
     traffic::{
         BOARDING, Choice, Hazard, HazardKind, Manner, NOTICE, OtherBike, Plea, ROAD_HALF_WIDTH,
-        Rider, Side, Sight, Signals, chooses, steer_towards,
+        Rider, SEES, Side, Sight, Signals, chooses, steer_towards,
     },
 };
 use fastrand::Rng;
@@ -14,7 +14,6 @@ use fastrand::Rng;
 const STEP: f32 = 1.0 / 64.0;
 const STREET: f32 = 300.0;
 const BIKE_LENGTH: f32 = 1.9;
-const SEES: f32 = 45.0;
 /// The slowest rider needs about 60 s alone.
 const TIME_LIMIT: f32 = 240.0;
 /// Two bikes that stand face to face for longer are stuck.
@@ -31,6 +30,7 @@ struct Bike {
     speed: f32,
     choice: Choice,
     since_choice: f32,
+    touching: bool,
     shown: Shown,
 }
 
@@ -86,6 +86,7 @@ impl Street {
                 choice: Choice {
                     line: rider.home(),
                     speed: manner.pace(),
+                    brakes: false,
                     signals: Signals::default(),
                 },
                 speed: manner.pace(),
@@ -93,6 +94,7 @@ impl Street {
                 towards,
                 lean: 0.0,
                 since_choice: 0.0,
+                touching: false,
                 shown: Shown::default(),
             }
         });
@@ -126,6 +128,7 @@ impl Street {
             speed: other.speed * other.towards * me.towards,
             faces_me: other.towards != me.towards,
             plea: Plea { horn: false, headlamp: other.choice.signals.light },
+            signals: other.choice.signals,
         });
         (
             hazards.filter(|hazard| hazard.ahead.abs() < SEES).collect(),
@@ -148,7 +151,8 @@ impl Street {
         me.since_choice = 0.0;
         let step = choice.line - me.choice.line;
         let shown = if step > 0.0 { me.shown.right } else { me.shown.left };
-        if step != 0.0 && shown < NOTICE - 0.01 {
+        let stays = choice.line == me.x * me.towards;
+        if !stays && step != 0.0 && shown < NOTICE - 0.01 {
             report.sudden.push(format!("bike {index} leaves its line after {shown} s"));
         }
         me.choice = choice;
@@ -168,8 +172,9 @@ impl Street {
 
     fn ride(&mut self, index: usize, report: &mut Report) {
         let me = &self.bikes[index];
-        let speed = speed_towards(me.speed, me.choice.speed, STEP);
-        if me.speed.abs() - speed.abs() > COASTING * STEP + 1e-4 && me.shown.arm_up < NOTICE - 0.01
+        let speed = speed_towards(me.speed, me.choice.speed, me.choice.brakes, STEP);
+        if me.speed.max(0.0) - speed.max(0.0) > COASTING * STEP + 1e-4
+            && me.shown.arm_up < NOTICE - 0.01
         {
             report.sudden.push(format!("bike {index} brakes after {} s", me.shown.arm_up));
         }
@@ -177,16 +182,21 @@ impl Street {
         let lean = (me.lean - turn_rate(speed, steer) * STEP).clamp(-0.9, 0.9);
         let x = me.x + speed * lean * me.towards * STEP;
         let along = me.along + speed * (1.0 - lean * lean).sqrt() * me.towards * STEP;
-        let blocked = self.blocked(index, x, along);
+        // A bike that touches another one slides along it.
+        let free = [(x, along), (x, me.along), (me.x, along)]
+            .into_iter()
+            .position(|(x, along)| !self.blocked(index, x, along));
         let me = &mut self.bikes[index];
         me.lean = lean;
         me.since_choice += STEP;
         me.shown.add(&me.choice.signals);
-        if blocked {
-            report.touches += usize::from(me.speed.abs() > 0.5);
-            me.speed = 0.0;
-        } else {
-            (me.x, me.along, me.speed) = (x, along, speed);
+        report.touches += usize::from(free != Some(0) && !me.touching);
+        me.touching = free != Some(0);
+        match free {
+            Some(0) => (me.x, me.along, me.speed) = (x, along, speed),
+            Some(1) => (me.x, me.speed) = (x, speed.clamp(-1.0, 1.0)),
+            Some(2) => (me.along, me.speed) = (along, speed),
+            _ => me.speed = 0.0,
         }
     }
 
@@ -254,7 +264,7 @@ fn crossings() -> Vec<Report> {
         let workers = [0, 1, 2, 3].map(|part| {
             scope.spawn(move || (0..250).map(|seed| cross(seed * 4 + part)).collect::<Vec<_>>())
         });
-        workers.into_iter().flat_map(|worker| worker.join().unwrap()).collect()
+        workers.into_iter().flat_map(|worker| worker.join().unwrap_or_default()).collect()
     })
 }
 

@@ -2,7 +2,7 @@
 
 | Path | Holds | Depends on |
 |---|---|---|
-| `crates/sim` | Rules of encounters, the shape of the ground, potholes, puddles, goats, weather, client comfort, money, purchases, simulated days | No engine |
+| `crates/sim` | Rules of encounters, the shape of the ground, how a bike rides, other moto-taxis, potholes, puddles, goats, weather, client comfort, money, purchases, simulated days | No engine |
 | `crates/game` | Bike, clients, uneven ground, street with bumps, potholes, puddles and goats, bench, camera, input | Bevy, Avian, `crates/sim` |
 | `crates/game/assets` | The clean models, and `SOURCES.txt`: where each one comes from | `benskin-assets` |
 | `crates/updater` | Desktop updates | Velopack |

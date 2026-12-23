@@ -16,17 +16,17 @@ const TURN_RATE: f32 = 1.9;
 /// Next forward speed of a bike whose rider holds the throttle between -1 and 1.
 #[must_use]
 pub fn next_speed(current: f32, throttle: f32, seconds: f32) -> f32 {
-    if throttle == 0.0 {
-        return approach(current, 0.0, COASTING * seconds);
-    }
-    speed_towards(current, throttle * TOP_SPEED, seconds)
+    speed_towards(current, throttle * TOP_SPEED, throttle != 0.0, seconds)
 }
 
-/// Next forward speed of a bike whose rider wants to go at `target`.
+/// Next forward speed of a bike whose rider wants to go at `target`. Without the brakes, the bike
+/// only coasts down to it.
 #[must_use]
-pub fn speed_towards(current: f32, target: f32, seconds: f32) -> f32 {
+pub fn speed_towards(current: f32, target: f32, brakes: bool, seconds: f32) -> f32 {
     let target = target.clamp(-REVERSE * TOP_SPEED, TOP_SPEED);
-    approach(current, target, ACCELERATION * seconds)
+    let coasts = !brakes && target < current;
+    let rate = if coasts { COASTING } else { ACCELERATION };
+    current + (target - current).clamp(-rate * seconds, rate * seconds)
 }
 
 /// How fast the bike turns, in radians per second. Left is positive, as for `steer`, which is
@@ -36,23 +36,19 @@ pub fn turn_rate(speed: f32, steer: f32) -> f32 {
     steer * TURN_RATE * (speed / TOP_SPEED * 3.0).clamp(-1.0, 1.0)
 }
 
-fn approach(current: f32, target: f32, step: f32) -> f32 {
-    current + (target - current).clamp(-step, step)
-}
-
 #[cfg(test)]
 mod tests {
     use super::*;
 
     #[test]
     fn a_rider_who_wants_more_than_the_top_speed_does_not_get_it() {
-        let speed = (0..1_000).fold(0.0, |speed, _| speed_towards(speed, 99.0, 0.1));
+        let speed = (0..1_000).fold(0.0, |speed, _| speed_towards(speed, 99.0, true, 0.1));
         assert_eq!(speed, TOP_SPEED);
     }
 
     #[test]
     fn a_bike_slows_down_more_gently_without_the_brakes() {
-        assert!(next_speed(10.0, 0.0, 0.1) > speed_towards(10.0, 0.0, 0.1));
+        assert!(next_speed(10.0, 0.0, 0.1) > speed_towards(10.0, 0.0, true, 0.1));
     }
 
     #[test]
