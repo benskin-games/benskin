@@ -16,8 +16,9 @@ use crate::{
     parts::Damage,
 };
 
-/// The seed of the day. The same seed always gives the same weather.
-pub const SEED: u64 = 1383;
+/// The seed of the first day. The same seed always gives the same weather: rain in the late
+/// morning, then a strong sun, and a dry sunset and night.
+pub const SEED: u64 = 4099;
 
 /// Below this size, as a share of the usual size, a puddle is only damp earth.
 const SMALLEST_PUDDLE: f32 = 0.25;
@@ -218,6 +219,14 @@ mod tests {
         assert_eq!(day().hour(), MORNING);
         assert_eq!(after(900.0).hour(), f32::midpoint(MORNING, NIGHT));
         assert_eq!((after(1_800.0).hour(), after(9_000.0).hour()), (NIGHT, NIGHT));
+    }
+
+    #[test]
+    fn the_first_sunset_and_the_first_night_stay_dry() {
+        for hour in [17.6, 18.0, 18.5, 20.0, NIGHT] {
+            let evening = day().at_hour(hour);
+            assert_eq!((evening.weather(), evening.coming()), (Weather::Dry, None), "at {hour}");
+        }
     }
 
     #[test]
