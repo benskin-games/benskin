@@ -151,6 +151,29 @@ fn every_leg_of_the_bench_reaches_the_ground_of_the_real_street() {
     assert!(deepest > -50.0 * MILLIMETRE, "a leg is {} m deep in the ground", -deepest);
 }
 
+/// The high side of the ground is not always under the same leg.
+#[test]
+fn no_leg_floats_wherever_a_bench_stands_beside_the_road() {
+    let mut app = simulation();
+    let places = (-28..=28i8).flat_map(|step| [-6.5, 6.5].map(|x| (x, f32::from(step) * 10.0)));
+    for (x, z) in places {
+        app.world_mut().spawn(bench(x, z));
+    }
+    app.update();
+    let world = app.world_mut();
+    let mut benches = world.query_filtered::<&Transform, With<Bench>>();
+    let benches: Vec<Transform> = benches.iter(world).copied().collect();
+    assert_eq!(benches.len(), 57 * 2 + 1);
+    for place in benches {
+        // The outer edges of the legs of the model.
+        for (along, across) in [(-0.63, -0.17), (-0.63, 0.17), (0.63, -0.17), (0.63, 0.17)] {
+            let foot = place.transform_point(Vec3::new(along, 0.0, across));
+            let gap = foot.y - ground_height(&mut app, foot).unwrap();
+            assert!(gap < 2.0 * MILLIMETRE, "a leg floats {gap} m above the ground at {foot}");
+        }
+    }
+}
+
 #[test]
 fn a_grey_box_as_large_as_the_collider_replaces_a_missing_model() {
     let mut app = game("no-such-folder");
