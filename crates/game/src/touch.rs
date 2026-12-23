@@ -11,6 +11,25 @@ const BRAKE_TRAVEL: f32 = 0.08;
 /// A shorter slide is only a thumb that trembles, wherever it landed.
 const SHORTEST_BRAKE_TRAVEL: f32 = 0.02;
 
+/// Which half of the screen steers. The left one does, unless the player swaps them.
+#[derive(Resource, Debug, Clone, Copy, Default, PartialEq, Eq)]
+pub struct Halves {
+    /// The right half steers, and the left one accelerates and brakes.
+    pub swapped: bool,
+}
+
+impl Halves {
+    /// How far to move a finger sideways, so that `controls` finds it on the half it expects.
+    pub(crate) fn shift(self, start: Vec2, width: f32) -> Vec2 {
+        let half = width / 2.0;
+        match self.swapped {
+            false => Vec2::ZERO,
+            true if start.x < half => Vec2::X * half,
+            true => Vec2::X * -half,
+        }
+    }
+}
+
 /// Maps active fingers to the bike controls, or `None` when nothing touches the screen.
 ///
 /// A thumb that lands on the left half steers by moving sideways from where it landed.
@@ -232,5 +251,31 @@ mod tests {
         for screen in [Vec2::ZERO, Vec2::splat(f32::NAN)] {
             assert_eq!(throttle_after(RIGHT_START, Vec2::ZERO, screen), 1.0);
         }
+    }
+
+    /// What one finger asks for, once the player has swapped the halves.
+    fn swapped(start: Vec2, slide: Vec2) -> Controls {
+        let shift = Halves { swapped: true }.shift(start, SCREEN.x);
+        controls([(1, start + shift, start + shift + slide)], SCREEN).unwrap()
+    }
+
+    #[test]
+    fn the_halves_are_not_swapped_at_first() {
+        assert_eq!(Halves::default().shift(RIGHT_START, SCREEN.x), Vec2::ZERO);
+        assert_eq!(Halves::default().shift(LEFT_START, SCREEN.x), Vec2::ZERO);
+    }
+
+    #[test]
+    fn a_swapped_left_thumb_accelerates_and_brakes() {
+        assert_eq!(swapped(LEFT_START, Vec2::ZERO), Controls { throttle: 1.0, steer: 0.0 });
+        assert_eq!(swapped(LEFT_START, Vec2::Y * 40.0), Controls { throttle: -1.0, steer: 0.0 });
+    }
+
+    /// The thumbs change place, but left stays left.
+    #[test]
+    fn a_swapped_right_thumb_steers_to_the_side_it_slides_to() {
+        assert!(swapped(RIGHT_START, Vec2::X * -60.0).steer > 0.0);
+        assert!(swapped(RIGHT_START, Vec2::X * 60.0).steer < 0.0);
+        assert_eq!(swapped(RIGHT_START, Vec2::Y * 60.0), Controls::default());
     }
 }

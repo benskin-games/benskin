@@ -24,16 +24,16 @@ use crate::{
     hazard::{self, Goat, Puddle},
     street::{self, Bump},
     textures::{self, TextureTier},
-    touch,
+    touch::{self, Halves},
 };
 
 const CAMERA_OFFSET: Vec3 = Vec3::new(0.0, 4.0, 8.0);
 const CAMERA_STIFFNESS: f32 = 5.0;
 
 // The approved colours, from `style/palette.toml` in the `benskin-assets` repository.
-const RIPE_PLANTAIN: Color = Color::srgb_u8(0xe8, 0xb6, 0x2c);
+pub(crate) const RIPE_PLANTAIN: Color = Color::srgb_u8(0xe8, 0xb6, 0x2c);
 const BIKE_RED: Color = Color::srgb_u8(0xc8, 0x36, 0x2b);
-const CHARCOAL: Color = Color::srgb_u8(0x1e, 0x1b, 0x1a);
+pub(crate) const CHARCOAL: Color = Color::srgb_u8(0x1e, 0x1b, 0x1a);
 pub(crate) const CREAM: Color = Color::srgb_u8(0xea, 0xdf, 0xc8);
 
 /// Taller than the client behind, so the camera sees both.
@@ -117,11 +117,15 @@ fn read_input(
     keys: Res<ButtonInput<KeyCode>>,
     touches: Res<Touches>,
     window: Single<&Window, With<PrimaryWindow>>,
+    halves: Option<Res<Halves>>,
     mut controls: ResMut<Controls>,
 ) {
     let keyboard = keyboard_controls(&keys);
-    let fingers =
-        touches.iter().map(|touch| (touch.id(), touch.start_position(), touch.position()));
+    let halves = halves.map_or_else(Halves::default, |halves| *halves);
+    let fingers = touches.iter().map(|touch| {
+        let shift = halves.shift(touch.start_position(), window.width());
+        (touch.id(), touch.start_position() + shift, touch.position() + shift)
+    });
     *controls = touch::controls(fingers, window.size()).unwrap_or(keyboard);
 }
 
@@ -186,7 +190,7 @@ fn bike_mesh() -> Mesh {
     mesh
 }
 
-fn painted(mesh: Mesh, color: Color) -> Mesh {
+pub(crate) fn painted(mesh: Mesh, color: Color) -> Mesh {
     let colors = vec![color.to_linear().to_f32_array(); mesh.count_vertices()];
     mesh.with_inserted_attribute(Mesh::ATTRIBUTE_COLOR, colors)
 }
@@ -406,6 +410,16 @@ mod tests {
         app.world_mut().write_message(touch(TouchPhase::Ended, at, window));
         app.update();
         assert_eq!(*app.world().resource::<Controls>(), Controls { throttle: 1.0, steer: 1.0 });
+    }
+
+    #[test]
+    fn a_player_who_swapped_the_halves_accelerates_on_the_left() {
+        let (mut app, window) = input_app();
+        app.insert_resource(Halves { swapped: true });
+        let at = Vec2::new(120.0, 320.0);
+        app.world_mut().write_message(touch(TouchPhase::Started, at, window));
+        app.update();
+        assert_eq!(*app.world().resource::<Controls>(), Controls { throttle: 1.0, steer: 0.0 });
     }
 
     /// The street with everything that the player sees.
