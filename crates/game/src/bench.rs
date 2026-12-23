@@ -4,7 +4,10 @@ use avian3d::prelude::*;
 use benskin_bench::{Scene, StillLoading};
 use bevy::prelude::*;
 
-use crate::bike::{Bike, Controls};
+use crate::{
+    bike::{Bike, Controls},
+    light::TimeOfDay,
+};
 
 /// The seed of the ride. Another seed gives another path, so runs would not compare.
 pub const SEED: u64 = 16;
@@ -45,9 +48,18 @@ impl Plugin for RidePlugin {
                 ..default()
             })
             // Each fixed step, not each frame: the frame rate must not change the path.
+            .add_systems(Startup, note_the_time)
             .add_systems(FixedPreUpdate, steer)
             .add_systems(PostUpdate, wait_for_models);
     }
+}
+
+/// The light costs more at night, so a report says when its ride starts.
+fn note_the_time(time: Option<Res<TimeOfDay>>, mut scene: ResMut<Scene>) {
+    // A ride without a picture has no time of day.
+    let Some(time) = time else { return };
+    let minutes = (time.hours() * 60.0).round() as u32;
+    scene.notes.push(format!("the street starts at {:02}:{:02}", minutes / 60, minutes % 60));
 }
 
 /// Aims at one target after another.

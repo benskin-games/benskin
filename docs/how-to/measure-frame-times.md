@@ -16,6 +16,8 @@ Before you trust a small difference, find how much this computer moves by itself
 2. Take the lowest and the highest 99th percentile of the five.
 3. Ignore any difference smaller than the gap between them.
 
+To measure the night, set the time: `BENSKIN_TIME=21:00 just bench`. The report names the time.
+
 To check that the tool sees a slower game, compare a run with `--slow-ms 5` to one without it. The
 processor waits 5 ms in each frame. A slow graphics chip hides that wait. If you see no difference, add
 `--size 320x180` to both runs, so that the chip has little to draw.

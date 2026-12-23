@@ -1,7 +1,7 @@
 //! `just bench`: rides the street alone, measures it and stops.
 
 use benskin::{
-    SimulationPlugin, bench::RidePlugin, bike_view::BikeViewPlugin, props::PropsViewPlugin,
+    SimulationPlugin, bench::RidePlugin, bike_view::BikeViewPlugin, light, props::PropsViewPlugin,
     view::ViewPlugin,
 };
 use benskin_bench::{BenchOptions, BenchPlugin};
@@ -19,15 +19,19 @@ fn main() -> AppExit {
 
 fn bench() -> Result<AppExit, Box<dyn std::error::Error>> {
     let options = BenchOptions::from_args(std::env::args().skip(1))?;
-    Ok(App::new()
-        .add_plugins(
-            DefaultPlugins
-                .set(options.window("Benskin bench"))
-                // As in the game: the models have no `.meta` file.
-                .set(AssetPlugin { meta_check: AssetMetaCheck::Never, ..default() }),
-        )
-        .add_plugins((SimulationPlugin, ViewPlugin, BikeViewPlugin, PropsViewPlugin))
-        .add_plugins(RidePlugin::default())
-        .add_plugins(BenchPlugin::new(options)?)
-        .run())
+    let mut app = App::new();
+    app.add_plugins(
+        DefaultPlugins
+            .set(options.window("Benskin bench"))
+            // As in the game: the models have no `.meta` file.
+            .set(AssetPlugin { meta_check: AssetMetaCheck::Never, ..default() }),
+    )
+    .add_plugins((SimulationPlugin, ViewPlugin, BikeViewPlugin, PropsViewPlugin))
+    .add_plugins(RidePlugin::default())
+    .add_plugins(BenchPlugin::new(options)?);
+    // As in the game: `BENSKIN_TIME=21:00 just bench` rides at night.
+    if let Some(exit) = light::choose_start_time(&mut app) {
+        return Ok(exit);
+    }
+    Ok(app.run())
 }

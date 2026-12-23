@@ -246,11 +246,20 @@ fn glow(
 fn light_the_nearest(
     now: Res<TimeOfDay>,
     settings: Res<LightSettings>,
-    camera: Query<&Transform, With<Camera3d>>,
+    cameras: Query<(&Transform, &Camera), With<Camera3d>>,
     mut lamps: Query<(&StreetLamp, &mut SpotLight, &mut Visibility)>,
 ) {
-    let Ok(camera) = camera.single() else { return };
-    let distance = |at: Vec3| at.xz().distance(camera.translation.xz());
+    // From the nearest camera that draws, so that a second one does not leave the street dark.
+    let eyes: Vec<Vec2> = cameras
+        .iter()
+        .filter(|(_, camera)| camera.is_active)
+        .map(|(place, _)| place.translation.xz())
+        .collect();
+    if eyes.is_empty() {
+        return;
+    }
+    let distance =
+        |at: Vec3| eyes.iter().map(|eye| at.xz().distance(*eye)).fold(f32::INFINITY, f32::min);
     let mut distances: Vec<f32> = lamps.iter().map(|(lamp, ..)| distance(lamp.0)).collect();
     distances.sort_by(f32::total_cmp);
     // Where the nearest lamp that stays dark is.
