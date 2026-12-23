@@ -252,10 +252,11 @@ fn change_the_air(time: Res<Time>, day: Res<Day>, mut air: ResMut<Air>) {
 
 /// Says how the air changes the light of the hour. `light` applies it.
 fn weigh_the_light(air: Res<Air>, mut weather: ResMut<WeatherLight>) {
-    // The air only comes close to a dry day again, so a difference that nobody sees is none.
+    // The air only comes close to a dry day again, so what is left of the rain counts as none. It
+    // must stay smaller than the change of one frame, which is about 1e-3.
     let share = |now: f32, dry: f32| {
         let share = now / dry;
-        if (share - 1.0).abs() < 0.002 { 1.0 } else { share }
+        if (share - 1.0).abs() < 1e-4 { 1.0 } else { share }
     };
     let day = SKY_DAY.to_linear();
     weather.set_if_neq(WeatherLight {
