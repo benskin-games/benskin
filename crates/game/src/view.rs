@@ -508,8 +508,11 @@ fn clear_camera(
     spatial.cast_ray(target, direction, distance, true, filter).map_or(camera, |hit| {
         let hit_point = target + *direction * hit.distance;
         let cleared = hit_point + hit.normal * CAMERA_CLEARANCE;
-        // Keep the camera on the ray in front of the target, never past it.
-        if (cleared - target).dot(*direction) < CLOSEST_CAMERA {
+        // Keep the camera in front of the target, and not straight above or below it, where
+        // looking at the target with up `Y` has no direction.
+        let offset = cleared - target;
+        let flat = Vec2::new(offset.x, offset.z).length();
+        if offset.dot(*direction) < CLOSEST_CAMERA || flat < CLOSEST_CAMERA {
             target + *direction * CLOSEST_CAMERA
         } else {
             cleared

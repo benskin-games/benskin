@@ -551,6 +551,27 @@ fn a_wall_right_behind_the_bike_keeps_the_camera_in_front_of_it() {
 }
 
 #[test]
+fn a_collider_around_the_look_point_keeps_a_valid_camera() {
+    let mut app = new_app();
+    frames(&mut app, 6);
+    let (place, _) = bike(&mut app);
+    let target = place.translation + Vec3::Y;
+    app.world_mut().spawn((
+        RigidBody::Static,
+        Collider::cuboid(1.0, 0.6, 1.0),
+        Transform::from_xyz(target.x, target.y, target.z),
+    ));
+    frames(&mut app, 30);
+    let seen = camera(&mut app);
+    assert!(seen.translation.is_finite() && seen.rotation.is_finite());
+    assert!(seen.forward().is_finite());
+    let away = seen.translation.distance(target);
+    assert!((0.04..=0.2).contains(&away), "the camera is {away:.2} m from the bike");
+    let towards = (target - seen.translation).normalize();
+    assert!(seen.forward().dot(towards) > 0.95, "camera looks {:?}", seen.forward());
+}
+
+#[test]
 fn a_drifting_pad_does_not_stop_the_keyboard() {
     let mut app = new_app();
     frames(&mut app, 6);
