@@ -9,14 +9,22 @@ use benskin::{
     client::Client,
     ground::Shape,
     hazard::{pothole, puddle},
-    riders::{Far, OtherRider, RidersPlugin, Touched, Traffic, from_the_front},
+    riders::{
+        Far, OtherRider, RidersPlugin, Touched, Traffic, Waving, from_the_front, the_same_way,
+    },
 };
-use benskin_sim::{comfort::Mood, contact::Wobble, relief::Relief, riding::TOP_SPEED};
+use benskin_sim::{
+    comfort::Mood,
+    contact::Wobble,
+    relief::Relief,
+    riding::TOP_SPEED,
+    traffic::{Manner, Side},
+};
 use bevy::{prelude::*, time::TimeUpdateStrategy};
 
 const STEP: Duration = Duration::from_micros(15_625);
 const STEPS_PER_SECOND: u32 = 64;
-const NO_TRAFFIC: Traffic = Traffic { seed: 0, from_the_front: 0 };
+const ONLY_FROM_THE_FRONT: Traffic = Traffic { seed: 88, from_the_front: 4, ..Traffic::EMPTY };
 
 fn new_app(traffic: Traffic, shape: Shape) -> App {
     let mut app = App::new();
@@ -34,7 +42,7 @@ fn new_app(traffic: Traffic, shape: Shape) -> App {
 
 /// A street with nobody but the riders of the test.
 fn quiet_street() -> App {
-    new_app(NO_TRAFFIC, Shape(Relief::flat()))
+    new_app(Traffic::EMPTY, Shape(Relief::flat()))
 }
 
 #[derive(Resource, Default)]
@@ -68,11 +76,19 @@ fn put(app: &mut App, bike: Entity, x: f32) {
     }
 }
 
-/// Every rider: where they are, and whether they are far from the player.
+fn put_at(app: &mut App, bike: Entity, place: Vec3) {
+    if let Some(mut bike) = app.world_mut().get_mut::<Transform>(bike) {
+        bike.translation = place;
+    }
+}
+
+/// Every rider, always in the same order: where they are, and whether they are far from the player.
 fn riders(app: &mut App) -> Vec<(Vec3, bool)> {
     let world = app.world_mut();
-    let mut riders = world.query_filtered::<(&Transform, Has<Far>), With<OtherRider>>();
-    riders.iter(world).map(|(place, far)| (place.translation, far)).collect()
+    let mut riders = world.query_filtered::<(Entity, &Transform, Has<Far>), With<OtherRider>>();
+    let mut riders: Vec<_> = riders.iter(world).collect();
+    riders.sort_by_key(|(entity, ..)| *entity);
+    riders.into_iter().map(|(_, place, far)| (place.translation, far)).collect()
 }
 
 fn run(app: &mut App, seconds: u32) {
@@ -81,7 +97,7 @@ fn run(app: &mut App, seconds: u32) {
 
 #[test]
 fn riders_come_from_the_front_and_pass_a_player_who_waits() {
-    let mut app = new_app(Traffic::default(), Shape::default());
+    let mut app = new_app(ONLY_FROM_THE_FRONT, Shape::default());
     let bike = player(&mut app);
     put(&mut app, bike, -3.5);
     assert!(riders(&mut app).iter().all(|(place, _)| place.z < -20.0));
@@ -307,13 +323,13 @@ fn a_rider_goes_around_a_player_who_never_moves() {
     }
 }
 
-/// Rides down the whole street. A careful player slows down, reads the arm of the rider who comes
-/// towards them, and goes to the other side. A careless one goes straight on. `None` when the player
-/// never arrives.
+/// Rides down the whole street. A careful player slows down, reads the arms of the riders around
+/// them, and looks for the line with the most room. A careless one goes straight on. `None` when
+/// the player never arrives.
 fn ride_down_the_street(seed: u64, careful: bool) -> Option<App> {
     let mut app = new_app(Traffic { seed, ..Traffic::default() }, Shape::default());
     let bike = player(&mut app);
-    for _ in 0..120 * STEPS_PER_SECOND {
+    for _ in 0..150 * STEPS_PER_SECOND {
         let place = *app.world().get::<Transform>(bike)?;
         if place.translation.z < -285.0 {
             return Some(app);
@@ -331,21 +347,46 @@ fn careful_controls(app: &mut App, place: Transform) -> Controls {
     let at = place.translation;
     let world = app.world_mut();
     let mut riders = world.query::<(&Transform, &OtherRider)>();
-    let coming = riders
+    let around: Vec<(f32, f32)> = riders
         .iter(world)
-        .map(|(other, rider)| (other.translation, rider.signals().arm_out))
-        .filter(|(other, _)| (-1.0..35.0).contains(&(at.z - other.z)))
-        .max_by(|one, other| one.0.z.total_cmp(&other.0.z));
-    // The right of someone who faces the player is on the player's left.
-    let line = match coming {
-        Some((other, Some(benskin_sim::traffic::Side::Left))) => other.x - 2.0,
-        Some((other, _)) => other.x + 2.0,
-        None => 1.5,
+        .map(|(other, rider)| {
+            // An arm out to the right of someone who faces the player is on the player's left.
+            let right = other.right().x;
+            let aside = match rider.signals().arm_out {
+                Some(Side::Right) => right,
+                Some(Side::Left) => -right,
+                None => 0.0,
+            };
+            (other.translation.x + aside, at.z - other.translation.z)
+        })
+        // The camera is 8 m behind the bike, so the player sees who is about to overtake.
+        .filter(|(_, ahead)| (-7.0..35.0).contains(ahead))
+        .collect();
+    let crowded = |line: f32| -> f32 {
+        let near = around.iter().filter(|(x, _)| (x - line).abs() < 1.9);
+        let room: f32 = near.map(|(x, ahead)| (2.2 - (x - line).abs()) * (40.0 - ahead)).sum();
+        // Never cross in front of someone who is already close.
+        let between = |x: f32| (x - x.clamp(line.min(at.x), line.max(at.x))).abs() < 1.2;
+        let crosses = around.iter().any(|&(x, ahead)| ahead < 14.0 && between(x));
+        room + if crosses { 500.0 } else { 0.0 }
     };
+    let line = (-8..=8i8)
+        .map(|step| f32::from(step) * 0.4)
+        .min_by(|&one, &other| {
+            let cost = |line: f32| crowded(line) + 6.0 * (line - at.x).abs();
+            cost(one).total_cmp(&cost(other))
+        })
+        .unwrap_or(at.x);
+    let blocked =
+        around.iter().any(|(x, ahead)| (x - at.x).abs() < 1.3 && (0.0..9.0).contains(ahead));
     let lean = place.forward().x;
-    let wanted = ((line.clamp(-3.5, 3.5) - at.x) * 0.8).clamp(-0.5, 0.5);
+    let wanted = ((line - at.x) * 0.8).clamp(-0.5, 0.5);
     Controls {
-        throttle: if coming.is_some() { 0.25 } else { 0.5 },
+        throttle: match (blocked, around.is_empty()) {
+            (true, _) => 0.12,
+            (_, true) => 0.5,
+            _ => 0.3,
+        },
         steer: ((lean - wanted) * 4.0).clamp(-1.0, 1.0),
     }
 }
@@ -363,6 +404,162 @@ fn a_careless_player_does_not() {
     let touched = (0..4)
         .filter(|&seed| touches_of_the_player(&ride_down_the_street(seed, false).unwrap()) > 0);
     assert!(touched.count() >= 2);
+}
+
+fn add_the_same_way(app: &mut App, manner: Manner, seed: u64, z: f32) -> Entity {
+    let shape = app.world().resource::<Shape>().clone();
+    app.world_mut().spawn(the_same_way(&shape, manner, seed, 0, z)).id()
+}
+
+#[test]
+fn a_loaded_rider_goes_the_same_way_and_the_player_catches_up() {
+    for manner in [Manner::ThreeClients, Manner::WithGoat, Manner::WithMattress] {
+        let mut app = quiet_street();
+        let rider = add_the_same_way(&mut app, manner, 1, -20.0);
+        let bike = player(&mut app);
+        put(&mut app, bike, -8.0);
+        app.insert_resource(STRAIGHT_ON);
+        run(&mut app, 7);
+        assert!(place_of(&app, rider).z < -40.0, "{manner:?} is at {}", place_of(&app, rider));
+        assert!(place_of(&app, bike).z < place_of(&app, rider).z, "{manner:?} is faster");
+    }
+}
+
+#[test]
+fn a_hurried_rider_turns_their_head_and_overtakes_a_slow_player_without_a_touch() {
+    for seed in 0..6 {
+        let mut app = quiet_street();
+        let rider = add_the_same_way(&mut app, Manner::Hurried, seed, 45.0);
+        let bike = player(&mut app);
+        let x = place_of(&app, rider).x;
+        put(&mut app, bike, x);
+        app.insert_resource(Controls { throttle: 0.4, steer: 0.0 });
+        let mut turned = false;
+        for _ in 0..14 * STEPS_PER_SECOND {
+            app.update();
+            turned |= app.world().get::<OtherRider>(rider).unwrap().signals().head.is_some();
+        }
+        let (rider, bike) = (place_of(&app, rider), place_of(&app, bike));
+        assert!(rider.z < bike.z - 5.0, "seed {seed}: still behind, {rider} and {bike}");
+        assert!(turned, "seed {seed}: no clue");
+        assert_eq!(touches_of_the_player(&app), 0, "seed {seed}");
+    }
+}
+
+#[test]
+fn loads_start_in_front_of_the_player_and_hurried_riders_behind() {
+    let mut app = new_app(Traffic { from_the_front: 0, ..Traffic::default() }, Shape::default());
+    let world = app.world_mut();
+    let mut riders = world.query::<(&OtherRider, &Transform)>();
+    let manners = |behind: bool| {
+        let there = riders.iter(world).filter(|(_, place)| (place.translation.z > 0.0) == behind);
+        there.map(|(rider, _)| rider.manner()).collect::<Vec<_>>()
+    };
+    let [ahead, behind] = [false, true].map(manners);
+    assert_eq!(behind, [Manner::Hurried; 2]);
+    assert_eq!(ahead.len(), 2);
+    assert!(ahead.iter().all(|manner| manner.pace() < Manner::Ordinary.pace()), "{ahead:?}");
+}
+
+#[test]
+fn a_mattress_touches_what_a_bare_bike_would_pass() {
+    let touches = |manner| {
+        let mut app = quiet_street();
+        let rider = add_the_same_way(&mut app, manner, 1, 86.0);
+        let bike = player(&mut app);
+        let line = place_of(&app, rider).x;
+        // There is no hazard at this end of the street.
+        put_at(&mut app, bike, Vec3::new(line + 0.9, 0.6, 90.0));
+        app.insert_resource(STRAIGHT_ON);
+        for _ in 0..3 * STEPS_PER_SECOND {
+            put(&mut app, rider, line);
+            app.update();
+        }
+        touches_of_the_player(&app)
+    };
+    assert_eq!(touches(Manner::ThreeClients), 0);
+    assert!(touches(Manner::WithMattress) > 0);
+}
+
+#[test]
+fn a_rider_takes_a_client_who_waves_then_goes_on() {
+    let mut app = new_app(Traffic { seed: 5, clients: 1, ..Traffic::EMPTY }, Shape(Relief::flat()));
+    let world = app.world_mut();
+    let waving = world.query_filtered::<(Entity, &Transform), With<Waving>>();
+    let (client, z) =
+        { waving }.single(world).map(|(it, place)| (it, place.translation.z)).unwrap();
+    let bike = player(&mut app);
+    put_at(&mut app, bike, Vec3::new(-12.0, 0.6, z));
+    let rider = add_rider(&mut app, 1, z - 45.0);
+    let (mut still, mut stopped_at) = (0, 0.0);
+    for _ in 0..16 * STEPS_PER_SECOND {
+        app.update();
+        if app.world().get::<LinearVelocity>(rider).unwrap().length() < 0.2 {
+            still += 1;
+            stopped_at = place_of(&app, rider).z;
+        }
+    }
+    let seconds = still as f32 / STEPS_PER_SECOND as f32;
+    assert!((3.5..6.0).contains(&seconds), "still for {seconds} s");
+    assert!((stopped_at - z).abs() < 8.0, "stopped at {stopped_at} for a client at {z}");
+    assert!(place_of(&app, rider).z > z + 10.0, "the rider never leaves");
+    assert!(!app.world().get::<Waving>(client).unwrap().waits());
+}
+
+#[test]
+fn one_rider_takes_one_client() {
+    let mut app = new_app(Traffic { seed: 5, clients: 2, ..Traffic::EMPTY }, Shape::default());
+    let world = app.world_mut();
+    let mut waving = world.query_filtered::<(Entity, &mut Transform), With<Waving>>();
+    for ((_, mut client), z) in waving.iter_mut(world).zip([-150.0, -154.0]) {
+        client.translation.z = z;
+    }
+    let clients: Vec<_> = waving.iter(world).map(|(client, _)| client).collect();
+    let bike = player(&mut app);
+    put_at(&mut app, bike, Vec3::new(-12.0, 0.8, -150.0));
+    add_rider(&mut app, 1, -195.0);
+    run(&mut app, 14);
+    let waits = |client: &&Entity| app.world().get::<Waving>(**client).unwrap().waits();
+    assert_eq!(clients.iter().filter(waits).count(), 1);
+}
+
+#[test]
+fn someone_else_waits_somewhere_else_later() {
+    let mut app = new_app(Traffic { seed: 5, clients: 1, ..Traffic::EMPTY }, Shape::default());
+    let world = app.world_mut();
+    let mut waving = world.query_filtered::<Entity, With<Waving>>();
+    let client = waving.single(world).unwrap();
+    let before = place_of(&app, client);
+    let bike = player(&mut app);
+    put_at(&mut app, bike, before.with_x(-12.0));
+    add_rider(&mut app, 1, before.z - 45.0);
+    run(&mut app, 45);
+    assert!(app.world().get::<Waving>(client).unwrap().waits());
+    assert!(place_of(&app, client).distance(before) > 1.0);
+}
+
+/// Eight riders, and people who wave, around a player who stands beside the road.
+#[test]
+fn a_crowded_street_never_stops_for_good() {
+    for seed in 0..2 {
+        let mut app = new_app(Traffic { seed, ..Traffic::default() }, Shape::default());
+        let bike = player(&mut app);
+        put_at(&mut app, bike, Vec3::new(-9.0, 0.8, -120.0));
+        let mut places = vec![riders(&mut app)];
+        assert_eq!(places[0].len(), 8);
+        for _ in 0..90 {
+            run(&mut app, 1);
+            places.push(riders(&mut app));
+        }
+        // To move to and fro does not count.
+        for (before, after) in places.iter().zip(&places[25..]) {
+            for ((before, _), (after, _)) in before.iter().zip(after) {
+                let waits_at_an_end = after.z.abs() > 285.0;
+                let went_on = (after.z - before.z).abs() > 5.0;
+                assert!(went_on || waits_at_an_end, "seed {seed}: stuck at {after}");
+            }
+        }
+    }
 }
 
 #[test]
