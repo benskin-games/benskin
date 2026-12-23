@@ -28,7 +28,7 @@ const BUMPS_ON_A_ROUGH_ROAD: u32 = 6;
 const RIDES_BETWEEN_DEPOSITS: u32 = 4;
 /// Keeps the sky apart from what happens on the road, which has the same seed.
 const SKY_SEED: u64 = 0x5EED_0F5C_1E5A_11AD;
-/// Keeps refusals apart too, so a dry day is the same with or without an umbrella.
+/// Keeps refusals apart too, so shelter never changes what happens on the road.
 const REFUSAL_SEED: u64 = 0x0DD5_EED0_FC11_E575;
 
 /// How a simulated rider decides.
@@ -290,6 +290,38 @@ mod tests {
             let sheltered = average_net_in(weather, with_an_umbrella(), &tariffs, DAYS);
             assert!(sheltered > bare, "{weather:?}: {sheltered} with, {bare} without");
         }
+    }
+
+    #[test]
+    fn a_refusal_takes_time_and_brings_no_ride_unless_there_is_shelter() {
+        let mut tariffs = Tariffs::shipped().unwrap();
+        tariffs.time.refusal = tariffs.time.day;
+        let sky = Sky::always(Weather::StrongSun);
+        let lost_days = |driver: Driver| {
+            (0..100).filter(|&seed| play_under(&sky, driver, &tariffs, seed).rides == 0).count()
+        };
+        assert!(lost_days(Rider::ReadsClues.into()) > 0);
+        assert_eq!(lost_days(with_an_umbrella()), 0);
+    }
+
+    #[test]
+    fn shelter_keeps_clients_patient_even_when_a_refusal_takes_no_time() {
+        let mut tariffs = Tariffs::shipped().unwrap();
+        tariffs.time.refusal = 0;
+        for weather in [Weather::StrongSun, Weather::Rain] {
+            let bare = average_net_in(weather, Rider::ReadsClues, &tariffs, DAYS);
+            let sheltered = average_net_in(weather, with_an_umbrella(), &tariffs, DAYS);
+            assert!(sheltered > bare, "{weather:?}: {sheltered} with, {bare} without");
+        }
+    }
+
+    #[test]
+    fn rain_makes_the_road_rougher_even_with_an_umbrella() {
+        let mut tariffs = Tariffs::shipped().unwrap();
+        tariffs.time.saved_by_rain = 0;
+        let dry = average_net_in(Weather::Dry, with_an_umbrella(), &tariffs, DAYS);
+        let rain = average_net_in(Weather::Rain, with_an_umbrella(), &tariffs, DAYS);
+        assert!(rain < dry, "{rain} in the rain, {dry} on a dry day");
     }
 
     #[test]
