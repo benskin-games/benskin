@@ -11,6 +11,13 @@ const MAX_SPELL: u32 = 600;
 /// How far ahead the next weather is announced, in seconds.
 const WARNING: u32 = 45;
 
+/// Seconds of rain that soak a dry street.
+const SOAKS_IN: f32 = 40.0;
+/// Seconds that dry a soaked street in mild weather.
+const DRIES_IN: f32 = 120.0;
+/// Seconds that dry a soaked street in strong sun.
+const DRIES_IN_THE_SUN: f32 = 60.0;
+
 /// The weather over a ride.
 #[derive(Debug, Clone, Copy, PartialEq, Eq)]
 pub enum Weather {
@@ -48,6 +55,17 @@ impl Weather {
             Self::Rain => 0.4,
         };
         roll < chance
+    }
+
+    /// How wet the street is after `seconds` of this weather, from 0 when dry to 1 when soaked.
+    #[must_use]
+    pub fn soak(self, wetness: f32, seconds: f32) -> f32 {
+        let change = match self {
+            Self::Rain => seconds / SOAKS_IN,
+            Self::Dry => -seconds / DRIES_IN,
+            Self::StrongSun => -seconds / DRIES_IN_THE_SUN,
+        };
+        (wetness + change).clamp(0.0, 1.0)
     }
 
     /// Length of a ride, in seconds. In the rain the next client comes sooner.
@@ -128,13 +146,18 @@ impl Sky {
         })
     }
 
+    /// The second when the weather changes next, and the weather that starts then.
+    #[must_use]
+    pub fn next_change(&self, second: u32) -> Option<(u32, Weather)> {
+        let next = self.spells.iter().find(|spell| spell.start > second)?;
+        Some((next.start, next.weather))
+    }
+
     /// The next weather when it starts within the warning, else nothing.
     #[must_use]
     pub fn coming(&self, second: u32) -> Option<Weather> {
-        self.spells
-            .iter()
-            .find(|spell| spell.start > second && spell.start - second <= WARNING)
-            .map(|spell| spell.weather)
+        let (start, weather) = self.next_change(second)?;
+        (start - second <= WARNING).then_some(weather)
     }
 }
 
@@ -196,6 +219,41 @@ mod tests {
                 assert_ne!(sky.coming(start), Some(weather));
             }
         }
+    }
+
+    #[test]
+    fn each_change_leads_to_the_weather_that_starts_then() {
+        for sky in skies() {
+            let mut second = 0;
+            while let Some((start, weather)) = sky.next_change(second) {
+                assert!(start > second);
+                assert_ne!(sky.at(start - 1), weather);
+                assert_eq!(sky.at(start), weather);
+                second = start;
+            }
+            assert_eq!(sky.at(second), sky.at(u32::MAX));
+        }
+    }
+
+    #[test]
+    fn rain_soaks_the_street_faster_than_the_sun_dries_it_and_the_sun_faster_than_mild_weather() {
+        let seconds_until = |weather: Weather, from: f32, to: f32| {
+            let mut wetness = from;
+            (1..1_000).find(|_| {
+                wetness = weather.soak(wetness, 1.0);
+                (wetness - to).abs() < 1e-3
+            })
+        };
+        assert_eq!(seconds_until(Weather::Rain, 0.0, 1.0), Some(40));
+        assert_eq!(seconds_until(Weather::StrongSun, 1.0, 0.0), Some(60));
+        assert_eq!(seconds_until(Weather::Dry, 1.0, 0.0), Some(120));
+    }
+
+    #[test]
+    fn a_street_is_never_wetter_than_soaked_nor_drier_than_dry() {
+        assert_eq!(Weather::Rain.soak(0.9, 1_000.0), 1.0);
+        assert_eq!(Weather::StrongSun.soak(0.1, 1_000.0), 0.0);
+        assert_eq!(Weather::Dry.soak(0.1, 1_000.0), 0.0);
     }
 
     #[test]

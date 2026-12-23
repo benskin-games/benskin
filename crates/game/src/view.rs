@@ -11,6 +11,7 @@ use bevy::{
     asset::RenderAssetUsages,
     camera::visibility::VisibilityRange,
     input::touch::Touches,
+    light::NotShadowCaster,
     mesh::{Indices, PrimitiveTopology},
     prelude::*,
     render::view::Tonemapping,
@@ -22,12 +23,15 @@ use crate::{
     client::{self, Client},
     ground::{self, Grid, Ground, Shape},
     hazard::{self, Goat, Puddle},
+    sky::SkyPlugin,
     street::{self, Bump},
     textures::{self, TextureTier},
     touch::{self, Halves},
 };
 
 const CAMERA_OFFSET: Vec3 = Vec3::new(0.0, 4.0, 8.0);
+/// The camera looks this far above the middle of the bike, in metres: high enough to see the sky.
+const LOOKS_AT: f32 = 2.1;
 const CAMERA_STIFFNESS: f32 = 5.0;
 
 // The approved colours, from `style/palette.toml` in the `benskin-assets` repository.
@@ -40,8 +44,8 @@ pub(crate) const CREAM: Color = Color::srgb_u8(0xea, 0xdf, 0xc8);
 pub(crate) const DRIVER_SIZE: Vec3 = Vec3::new(0.45, 1.15, 0.4);
 
 // On level ground, sun and sky add up to 1 for the camera: the ground shows its approved colours.
-const SUNLIGHT: f32 = 4_900.0;
-const SKY_LIGHT: f32 = 250.0;
+pub(crate) const SUNLIGHT: f32 = 4_900.0;
+pub(crate) const SKY_LIGHT: f32 = 250.0;
 /// From the ground to the sun: low, on the right and behind the player. The far wall of a hole and
 /// the near side of a bump catch the light, and the other sides lose it.
 const TO_THE_SUN: Vec3 = Vec3::new(18.0, 18.0, 28.0);
@@ -79,14 +83,25 @@ const FAR_REACH: f32 = 2.5;
 /// between two meshes that show a different amount of detail.
 const SKIRT: f32 = 0.6;
 
+/// How rough dry ground is, from 0 for a mirror to 1.
+pub(crate) const DRY_ROUGHNESS: f32 = 1.0;
+
+/// What covers the ground: the weather makes it darker and shinier.
+#[derive(Resource)]
+pub(crate) struct Earth(pub(crate) Handle<StandardMaterial>);
+
 /// Camera, light, grey-box shapes and keyboard.
 pub struct ViewPlugin;
 
 impl Plugin for ViewPlugin {
     fn build(&self, app: &mut App) {
-        app.add_plugins(StreamingPlugin::<StandardMaterial>::new(TextureTier::Low.config()))
-            .insert_resource(ClearColor(Color::srgb(0.62, 0.78, 0.88)))
+        let world = app.world_mut();
+        let earth = StandardMaterial { perceptual_roughness: DRY_ROUGHNESS, ..default() };
+        let earth = world.resource_mut::<Assets<StandardMaterial>>().add(earth);
+        app.insert_resource(Earth(earth))
+            .add_plugins(StreamingPlugin::<StandardMaterial>::new(TextureTier::Low.config()))
             .insert_resource(GlobalAmbientLight { brightness: SKY_LIGHT, ..default() })
+            .add_plugins(SkyPlugin)
             .add_systems(Startup, spawn_camera)
             .add_systems(PreUpdate, read_input.after(bevy::input::InputSystems))
             .add_systems(Update, (dress_clients, dress_the_ground, follow));
@@ -95,7 +110,7 @@ impl Plugin for ViewPlugin {
         let boxed = Cuboid::from_size;
         add_look::<Bike>(app, bike_mesh(), Color::WHITE);
         add_look::<Bump>(app, bump.mesh().resolution(96), Color::srgb(0.95, 0.8, 0.2));
-        add_look::<Puddle>(app, flat(hazard::PUDDLE_SIZE), Color::srgb(0.25, 0.4, 0.55));
+        add_look::<Puddle>(app, pool(hazard::PUDDLE_SIZE), Color::srgb(0.25, 0.4, 0.55));
         add_look::<Goat>(app, boxed(hazard::GOAT_SIZE), Color::srgb(0.93, 0.9, 0.82));
     }
 }
@@ -104,7 +119,7 @@ fn spawn_camera(mut commands: Commands) {
     commands.spawn((
         Camera3d::default(),
         Tonemapping::None,
-        Transform::from_translation(CAMERA_OFFSET).looking_at(Vec3::Y, Vec3::Y),
+        Transform::from_translation(CAMERA_OFFSET).looking_at(Vec3::Y * LOOKS_AT, Vec3::Y),
         StreamingViewer::new(textures::LOOKAHEAD),
     ));
     commands.spawn((
@@ -261,13 +276,12 @@ fn dress_the_ground(
     mut commands: Commands,
     shape: Res<Shape>,
     mut meshes: ResMut<Assets<Mesh>>,
-    mut materials: ResMut<Assets<StandardMaterial>>,
+    earth: Res<Earth>,
     pieces: Query<(Entity, &Transform), Added<Ground>>,
 ) {
     if pieces.is_empty() {
         return;
     }
-    let material = materials.add(StandardMaterial { perceptual_roughness: 1.0, ..default() });
     let near_road: Vec<f32> =
         ground::columns().into_iter().filter(|x| x.abs() <= NEAR_ROAD).collect();
     let across = |right: &[f32]| [left_of(&right[1..]), right.to_vec()].concat();
@@ -277,8 +291,9 @@ fn dress_the_ground(
             let mesh = ground_mesh(&shape.0, transform.translation.z, columns, rows, reach);
             (
                 Mesh3d(meshes.add(mesh)),
-                MeshMaterial3d(material.clone()),
+                MeshMaterial3d(earth.0.clone()),
                 VisibilityRange::abrupt(from, until),
+                NotShadowCaster,
             )
         };
         commands
@@ -291,9 +306,16 @@ fn dress_the_ground(
     }
 }
 
-/// Something lying on the road: its top is 1 cm above the ground, so the two never flicker.
-fn flat(size: Vec3) -> Cuboid {
-    Cuboid::from_size(size.with_y(0.02))
+/// Water lying on the road, with a round shore: it is 1 cm above its level, so the water and the
+/// ground never flicker.
+fn pool(size: Vec3) -> Mesh {
+    Circle::new(0.5)
+        .mesh()
+        .resolution(24)
+        .build()
+        .rotated_by(Quat::from_rotation_x(-FRAC_PI_2))
+        .scaled_by(size.with_y(1.0))
+        .translated_by(Vec3::Y * 0.01)
 }
 
 /// The mood a client's colour shows.
@@ -323,7 +345,7 @@ fn dress_clients(
     }
 }
 
-fn follow(
+pub(crate) fn follow(
     time: Res<Time>,
     bike: Single<&Transform, (With<Bike>, Without<Camera3d>)>,
     mut camera: Single<&mut Transform, With<Camera3d>>,
@@ -333,7 +355,7 @@ fn follow(
         bike.translation + Vec3::Y * CAMERA_OFFSET.y - bike::heading(&bike) * CAMERA_OFFSET.z;
     let blend = 1.0 - (-CAMERA_STIFFNESS * time.delta_secs()).exp();
     camera.translation = camera.translation.lerp(wanted, blend);
-    camera.look_at(bike.translation + Vec3::Y, Vec3::Y);
+    camera.look_at(bike.translation + Vec3::Y * LOOKS_AT, Vec3::Y);
 }
 
 #[cfg(test)]

@@ -57,6 +57,14 @@ impl Comfort {
         Self { patience: ORDINARY_PATIENCE * share, discomfort: 0.0 }
     }
 
+    /// Gives the client another share of the ordinary patience, above 0. The share already used stays the
+    /// same, so a change of weather alone never changes a mood.
+    pub fn set_patience(&mut self, share: f32) {
+        let patience = ORDINARY_PATIENCE * share;
+        self.discomfort *= patience / self.patience;
+        self.patience = patience;
+    }
+
     /// Shakes the client. `speed_change` is the sudden speed change in any direction, in metres
     /// per second.
     pub fn jolt(&mut self, speed_change: f32) {
@@ -115,6 +123,34 @@ mod tests {
     #[test]
     fn the_client_complains_before_getting_off() {
         assert_eq!(after(&[3.0; 2]), Mood::Worried);
+    }
+
+    #[test]
+    fn a_change_of_patience_changes_no_mood_by_itself() {
+        for jolts in [0, 1, 2, 3, 4] {
+            let mut client = Comfort::default();
+            (0..jolts).for_each(|_| client.jolt(3.0));
+            let before = client.mood();
+            for share in [0.7, 1.0, 0.8, 0.5, 1.0] {
+                client.set_patience(share);
+                assert_eq!(client.mood(), before, "after {jolts} jolts, with {share}");
+            }
+        }
+    }
+
+    #[test]
+    fn a_client_whose_patience_drops_minds_the_next_jolts_like_an_impatient_one() {
+        let jolts_until_off = |mut client: Comfort| {
+            (1..100).find(|_| {
+                client.jolt(2.0);
+                client.mood() == Mood::WantsOff
+            })
+        };
+        let mut changed = Comfort::default();
+        changed.set_patience(0.5);
+        let impatient = jolts_until_off(Comfort::with_patience(0.5));
+        assert_eq!(jolts_until_off(changed), impatient);
+        assert!(impatient < jolts_until_off(Comfort::default()));
     }
 
     #[test]
