@@ -799,6 +799,149 @@ fn the_beam_starts_at_the_headlamp_of_the_model_and_the_bike_is_matte() {
     assert!(materials.iter().all(|(_, material)| material.reflectance == 0.0), "the bike shines");
 }
 
+/// The share of the contrast that moon and headlamp alone give a bump or a pothole, which it keeps
+/// with the street lamps on. A lamp beside a hazard lights the side that the moon leaves dark, and
+/// evens the two out: 0.7 still leaves well over half of the difference between them.
+const KEPT_UNDER_LAMPS: f32 = 0.7;
+
+/// The corners of the top of each speed bump that stick out of the ground, without its two ends.
+fn bumps(app: &mut App) -> Vec<(f32, Vec<Corner>)> {
+    let world = app.world_mut();
+    let mut bumps = world.query_filtered::<(&Transform, &Mesh3d), With<Bump>>();
+    let meshes = world.resource::<Assets<Mesh>>();
+    bumps
+        .iter(world)
+        .map(|(place, mesh)| {
+            let Some(mesh) = meshes.get(&mesh.0) else { unreachable!("a mesh without asset") };
+            let read = |id| mesh.attribute(id).and_then(|values| values.as_float3());
+            let (Some(points), Some(normals)) =
+                (read(Mesh::ATTRIBUTE_POSITION), read(Mesh::ATTRIBUTE_NORMAL))
+            else {
+                unreachable!("a mesh without places or normals")
+            };
+            // What sticks out of the ground: 10 cm at the top.
+            let top = place.translation.y + street::BUMP_RADIUS - 0.1;
+            let shown = points
+                .iter()
+                .zip(normals)
+                .map(|(&point, &normal)| Corner {
+                    at: place.transform_point(Vec3::from(point)),
+                    normal: place.rotation * Vec3::from(normal),
+                    colour: DUST.to_linear().to_vec3(),
+                })
+                .filter(|corner| corner.at.y > top && corner.normal.x.abs() < 0.5)
+                .collect();
+            (place.translation.z, shown)
+        })
+        .collect()
+}
+
+/// How many times the lighter side of a bump at `z` is lighter than the other one.
+fn bump_contrast(z: f32, corners: &[Corner], light: &Light, spots: &[Spot], eye: Vec3) -> f32 {
+    let [plus, minus] = [1.0, -1.0].map(|side| {
+        let values: Vec<f32> = corners
+            .iter()
+            .filter(|corner| (corner.at.z - z) * side > 0.01)
+            .map(|&corner| luminance(lit(light, spots, corner, eye)))
+            .collect();
+        assert!(!values.is_empty(), "a side of the bump does not show");
+        values.iter().sum::<f32>() / values.len() as f32
+    });
+    (plus / minus).max(minus / plus)
+}
+
+#[test]
+fn the_street_lamps_do_not_wash_out_a_bump_or_a_pothole() {
+    let mut app = street(21.0);
+    app.world_mut().resource_mut::<LightSettings>().street_lamps = 6;
+    let ground = ground(&mut app);
+    let bumps = bumps(&mut app);
+    let holes = places::<Pothole>(&mut app);
+    assert_eq!((bumps.len(), holes.len()), (3, 5));
+    let light = light_at(TimeOfDay::new(21.0));
+    let mut worst = f32::INFINITY;
+    let mut weak = Vec::new();
+    let mut lit_lamps = 0;
+    for (way, sign) in WAYS {
+        let mut check = |app: &mut App, z: f32, contrast: &dyn Fn(&[Spot], Vec3) -> f32| {
+            let eye = put_the_bike(app, z + sign * 8.0, sign);
+            let headlamp = lamps::<Headlamp>(app);
+            let street = lamps::<StreetLamp>(app);
+            lit_lamps += street.iter().filter(|lamp| lamp.light.intensity > 0.0).count();
+            let alone = contrast(&headlamp, eye);
+            let share = contrast(&[headlamp, street].concat(), eye) / alone;
+            worst = worst.min(share);
+            if share < KEPT_UNDER_LAMPS {
+                weak.push(format!("{share} of {alone} at {z}, {way}"));
+            }
+        };
+        for (z, corners) in &bumps {
+            check(&mut app, *z, &|spots, eye| bump_contrast(*z, corners, &light, spots, eye));
+        }
+        for &hole in &holes {
+            check(&mut app, hole.z, &|spots, eye| {
+                let corners = seen_around(&ground, hole, Vec2::new(0.6, 0.8), eye);
+                assert!(corners.len() >= 6, "{} corners in a hole", corners.len());
+                let dust = DUST.to_linear().to_vec3();
+                let values = corners.iter().map(|&corner| {
+                    luminance(lit(&light, spots, Corner { colour: dust, ..corner }, eye))
+                });
+                let [dark, bright] = sides(values.collect());
+                bright / dark
+            });
+        }
+    }
+    assert!(lit_lamps > 16, "the street lamps are dark: {lit_lamps}");
+    println!("with the street lamps, at least {worst} of the contrast stays");
+    assert!(weak.is_empty(), "{weak:#?}");
+}
+
+/// Bevy clusters every light that the camera sees, whatever its strength, and each one costs time
+/// on the graphics chip. So a lamp that gives no light is hidden.
+#[test]
+fn only_a_lamp_that_gives_light_reaches_the_renderer() {
+    let mut app = game_with_the_model();
+    app.insert_resource(TimeUpdateStrategy::ManualDuration(FRAME));
+    app.update();
+    app.world_mut().resource_mut::<Time<Virtual>>().pause();
+    // Day, night with every number of lamps, and day again, so that lamps come and go.
+    let steps = [(13.0, 3), (22.0, 0), (22.0, 1), (22.0, 3), (22.0, 6), (22.0, 0), (13.0, 3)];
+    for (time, allowed) in steps {
+        app.insert_resource(TimeOfDay::new(time));
+        app.world_mut().resource_mut::<LightSettings>().street_lamps = allowed;
+        for z in [10.0, -40.0, -130.0, -230.0] {
+            let world = app.world_mut();
+            let mut cameras = world.query_filtered::<&mut Transform, With<Camera3d>>();
+            for mut camera in cameras.iter_mut(world) {
+                camera.translation = Vec3::new(0.0, 4.5, z);
+            }
+            // One frame, or a lamp would come or go a frame late.
+            app.update();
+            let world = app.world_mut();
+            let mut lamps =
+                world.query::<(&SpotLight, &InheritedVisibility, &ViewVisibility, Has<Headlamp>)>();
+            let mut seen = [0, 0];
+            let mut count = 0;
+            for (light, inherited, view, is_headlamp) in lamps.iter(world) {
+                count += 1;
+                let gives_light = light.intensity > 0.0;
+                assert_eq!(inherited.get(), gives_light, "at {time} h, {allowed} lamps, z {z}");
+                assert_eq!(view.get(), gives_light, "at {time} h, {allowed} lamps, z {z}");
+                seen[usize::from(is_headlamp)] += usize::from(view.get());
+            }
+            assert_eq!(count, 7);
+            let night = usize::from(time > 17.0);
+            assert_eq!(seen[1], night, "the headlamp at {time} h");
+            assert!(seen[0] <= allowed * night, "{} street lamps at {time} h", seen[0]);
+            assert_eq!(seen[0] > 0, allowed * night > 0, "{} street lamps at {time} h", seen[0]);
+        }
+    }
+    // The posts themselves stay.
+    let world = app.world_mut();
+    let mut posts = world.query_filtered::<&InheritedVisibility, With<benskin::props::LampPost>>();
+    assert_eq!(posts.iter(world).filter(|it| it.get()).count(), 6);
+}
+
 #[test]
 fn a_lamp_post_stands_on_the_ground_beside_the_road() {
     let mut app = street(13.0);
@@ -808,7 +951,12 @@ fn a_lamp_post_stands_on_the_ground_beside_the_road() {
     let mut sides = posts.clone();
     sides.sort_by(|one, other| other.z.total_cmp(&one.z));
     assert!(sides.windows(2).all(|pair| pair[0].x * pair[1].x < 0.0), "{sides:?}");
+    let hazards: Vec<Vec3> =
+        places::<Pothole>(&mut app).into_iter().chain(places::<Bump>(&mut app)).collect();
+    assert_eq!(hazards.len(), 8);
     for post in posts {
+        // A lamp beside a hazard evens its two sides out.
+        assert!(hazards.iter().all(|hazard| (hazard.z - post.z).abs() >= 8.0), "a post at {post}");
         // Goats turn back 5 m from the middle.
         assert!((post.x.abs() - 6.5).abs() < 0.01, "a post at {post}");
         let gap = post.y - relief.height(post.x, post.z);
