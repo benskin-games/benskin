@@ -75,4 +75,7 @@ The game draws no button.
 | A thin, light mark | Under each thumb that touches the screen |
 | Hints for the thumbs | Follow the last device used. Touch shows them under the thumbs. A gamepad shows them at rest. The keyboard shows none. They stop once the player has steered, accelerated and braked, or has used the keyboard. They come back when the game starts again |
 | The hint to swap the thumbs | Once, for three seconds, when the bike stops, the device is touch, and the player knows the other gestures |
-| A yellow exclamation mark | Above the head of each client who is not calm |
+| An exclamation mark, in ripe plantain | Above the head of a client who is worried |
+| A cross, in bike red | Above the head of a client who wants to get off |
+
+The colours, the sizes and the words of the interface are on [the interface](interface.md).

@@ -27,6 +27,7 @@ pub mod soak;
 pub mod street;
 pub mod textures;
 pub mod touch;
+pub mod ui;
 pub mod view;
 pub mod weather;
 
