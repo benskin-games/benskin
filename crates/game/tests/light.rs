@@ -205,11 +205,12 @@ fn the_sun_keeps_the_height_and_the_strength_of_the_fixed_light() {
 }
 
 #[test]
-fn the_light_holds_outside_the_day() {
-    // Night will replace what this says about the evening.
+fn the_light_goes_on_into_the_night() {
     let at = |hours| light_at(TimeOfDay::new(hours));
-    assert!(at(7.0).illuminance > 0.0);
-    assert_eq!((at(0.0).to_sun, at(23.0).to_sun), (at(7.0).to_sun, at(17.0).to_sun));
+    assert!(at(22.0).illuminance > 0.0 && at(22.0).illuminance < at(17.0).illuminance / 4.0);
+    // The moon comes back towards the side of the morning sun.
+    assert!(right_of_behind(at(22.0).to_sun) > right_of_behind(at(17.0).to_sun));
+    assert_eq!(at(22.0).background, Color::srgb_u8(0x1b, 0x23, 0x40));
 }
 
 /// In the simple measure of #84: a Lambert sun and the whole sky. The shader differs.
@@ -382,21 +383,19 @@ fn the_clock_stops_while_the_game_is_paused() {
     assert_eq!(hours(&app), paused_at);
 }
 
-/// Night will replace this stop.
 #[test]
-fn the_clock_stops_at_five_in_the_evening() {
-    let mut app = light_app(TimeOfDay::new(16.999));
+fn the_clock_stops_at_ten_at_night() {
+    let mut app = light_app(TimeOfDay::new(21.999));
     run(&mut app, 100);
-    assert_eq!(hours(&app), 17.0);
+    assert_eq!(hours(&app), 22.0);
 }
 
-/// Night will replace this stop.
 #[test]
 fn a_later_chosen_time_stays() {
-    let mut app = light_app(TimeOfDay::new(21.0));
+    let mut app = light_app(TimeOfDay::new(23.0));
     run(&mut app, 10);
-    assert_eq!(hours(&app), 21.0);
-    assert_eq!(sun(&mut app).0.illuminance, light_at(TimeOfDay::new(17.0)).illuminance);
+    assert_eq!(hours(&app), 23.0);
+    assert_eq!(sun(&mut app).0.illuminance, light_at(TimeOfDay::new(23.0)).illuminance);
 }
 
 #[test]
