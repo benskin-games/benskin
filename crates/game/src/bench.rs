@@ -1,7 +1,7 @@
 //! The ride that `just bench` measures: the real street, alone, the same way each time.
 
 use avian3d::prelude::*;
-use benskin_bench::Scene;
+use benskin_bench::{Scene, StillLoading};
 use bevy::prelude::*;
 
 use crate::bike::{Bike, Controls};
@@ -45,7 +45,8 @@ impl Plugin for RidePlugin {
                 ..default()
             })
             // Each fixed step, not each frame: the frame rate must not change the path.
-            .add_systems(FixedPreUpdate, steer);
+            .add_systems(FixedPreUpdate, steer)
+            .add_systems(PostUpdate, wait_for_models);
     }
 }
 
@@ -94,6 +95,25 @@ impl Rider {
         let steer = (turn * GRIP).clamp(-1.0, 1.0);
         let throttle = if turn.abs() > 1.0 { TURNING_THROTTLE } else { 1.0 };
         Controls { throttle, steer }
+    }
+}
+
+/// Without this, a model could appear during the measured ride. A model that cannot load does not
+/// hold the ride back: the game shows a grey box.
+fn wait_for_models(
+    mut commands: Commands,
+    assets: Option<Res<AssetServer>>,
+    models: Query<&WorldAssetRoot>,
+) {
+    let Some(assets) = assets else { return };
+    let settled = |model: &WorldAssetRoot| {
+        let state = assets.recursive_dependency_load_state(model.id());
+        state.is_loaded() || state.is_failed()
+    };
+    if models.iter().all(settled) {
+        commands.remove_resource::<StillLoading>();
+    } else {
+        commands.insert_resource(StillLoading);
     }
 }
 

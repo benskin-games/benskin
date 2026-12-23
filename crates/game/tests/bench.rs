@@ -1,10 +1,16 @@
 //! Checks the ride of the bench without a window.
 
-use std::time::Duration;
+use std::time::{Duration, Instant};
 
-use benskin::{SimulationPlugin, bench::RidePlugin, bike::Bike, street};
-use benskin_bench::{BenchOptions, BenchPlugin, Finished, Report};
-use bevy::{prelude::*, time::TimeUpdateStrategy};
+use benskin::{SimulationPlugin, bench::RidePlugin, bike::Bike, props::PropsViewPlugin, street};
+use benskin_bench::{BenchOptions, BenchPlugin, Finished, Report, StillLoading};
+use bevy::{
+    log::LogPlugin,
+    prelude::*,
+    render::{RenderPlugin, settings::WgpuSettings},
+    time::TimeUpdateStrategy,
+    winit::WinitPlugin,
+};
 
 /// Where the bike was after each frame of a ride of `seconds`.
 struct Ride {
@@ -79,4 +85,38 @@ fn a_store_build_does_not_contain_the_bench() {
     let manifest = include_str!("../Cargo.toml");
     let default = manifest.lines().find(|line| line.starts_with("default ="));
     assert!(default.is_none_or(|features| !features.contains("bench")), "{default:?}");
+}
+
+#[test]
+fn the_ride_starts_only_when_the_models_are_loaded() {
+    let mut app = App::new();
+    let no_graphics = WgpuSettings { backends: None, ..default() };
+    app.add_plugins((
+        DefaultPlugins
+            .set(RenderPlugin { render_creation: no_graphics.into(), ..default() })
+            .disable::<WinitPlugin>()
+            .disable::<LogPlugin>(),
+        SimulationPlugin,
+        PropsViewPlugin,
+        RidePlugin::default(),
+        BenchPlugin::new(BenchOptions::default()).unwrap(),
+    ));
+    app.finish();
+    app.cleanup();
+
+    let start = Instant::now();
+    let mut waited = false;
+    loop {
+        app.update();
+        let world = app.world_mut();
+        let model = world.query::<&WorldAssetRoot>().single(world).unwrap().id();
+        let loaded = world.resource::<AssetServer>().is_loaded_with_dependencies(model);
+        assert_eq!(world.contains_resource::<StillLoading>(), !loaded);
+        if loaded {
+            break;
+        }
+        waited = true;
+        assert!(start.elapsed() < Duration::from_secs(20), "the models never load");
+    }
+    assert!(waited, "the test saw no model that was still loading");
 }
