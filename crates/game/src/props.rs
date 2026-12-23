@@ -15,12 +15,23 @@ const BENCH_MODEL: &str = "models/prop-bench.glb";
 /// Where the legs of the bench stand along its length, from its middle, in metres.
 const BENCH_LEGS: [f32; 4] = [-0.63, -0.59, 0.59, 0.63];
 
+/// Size of the post of a street lamp, in metres.
+pub const POST_SIZE: Vec3 = Vec3::new(0.15, 4.6, 0.15);
+/// Where the street lamps stand, on alternating sides of the part that is ridden. They are far
+/// apart, so dark road lies between two of them.
+const LAMP_POSTS: [(f32, f32); 6] =
+    [(-6.5, -20.0), (6.5, -62.0), (-6.5, -104.0), (6.5, -146.0), (-6.5, -188.0), (6.5, -230.0)];
+
 /// Rays start above any ground and end below it, in metres.
 const ABOVE_THE_GROUND: f32 = 5.0;
 
 /// A wooden bench where people wait for a ride.
 #[derive(Component)]
 pub struct Bench;
+
+/// The post of a street lamp. `lamps` gives it its shape and its light.
+#[derive(Component)]
+pub struct LampPost;
 
 /// Spawns the props.
 pub struct PropsPlugin;
@@ -43,6 +54,22 @@ impl Plugin for PropsViewPlugin {
 fn spawn(mut commands: Commands) {
     // Goats turn back 5 m from the middle of the street.
     commands.spawn(bench(6.5, -8.0));
+    for (x, z) in LAMP_POSTS {
+        commands.spawn(lamp_post(x, z));
+    }
+}
+
+/// A lamp post at `x`, `z`. The next `PreUpdate` puts it on the ground.
+fn lamp_post(x: f32, z: f32) -> impl Bundle {
+    let shape = Collider::cuboid(POST_SIZE.x, POST_SIZE.y, POST_SIZE.z);
+    let middle = Vec3::Y * POST_SIZE.y / 2.0;
+    (
+        Name::new("Lamp post"),
+        LampPost,
+        RigidBody::Static,
+        Collider::compound(vec![(middle, Quat::IDENTITY, shape)]),
+        Transform::from_xyz(x, 0.0, z),
+    )
 }
 
 /// A bench centred at `x`, `z`, facing the street. The next `PreUpdate` puts it on the ground.
@@ -59,22 +86,29 @@ pub fn bench(x: f32, z: f32) -> impl Bundle {
 }
 
 /// Two queries may not both reach the same `Transform`.
-type PieceOfGround = (With<Ground>, Without<Bench>);
+type PieceOfGround = (With<Ground>, Without<Bench>, Without<LampPost>);
+/// What has just been placed beside the street.
+type NewOnTheStreet = Or<(Added<Bench>, Added<LampPost>)>;
 
-/// Puts each new bench, level, on the lowest ground under its legs, so that none of them floats.
+/// Puts each new bench and lamp post, level, on the lowest ground under its feet, so that none of
+/// them floats.
 ///
 /// It asks the collider of the ground, not the rule of its shape: beside the road the triangles
 /// are too large to follow that rule closely.
 fn stand_on_the_ground(
-    mut benches: Query<&mut Transform, Added<Bench>>,
+    mut things: Query<(&mut Transform, Has<LampPost>), NewOnTheStreet>,
     ground: Query<(&Transform, &Collider), PieceOfGround>,
 ) {
-    for mut bench in &mut benches {
-        let feet = BENCH_LEGS.iter().flat_map(|&along| {
+    for (mut thing, is_post) in &mut things {
+        let legs = BENCH_LEGS.iter().flat_map(|&along| {
             (-2..=2i8).map(move |step| Vec3::new(along, 0.0, f32::from(step) * BENCH_SIZE.z / 4.0))
         });
-        let heights = feet.filter_map(|foot| {
-            let from = bench.transform_point(foot).with_y(ABOVE_THE_GROUND);
+        let base = [-0.5, 0.5].into_iter().flat_map(|x| {
+            [-0.5, 0.5].map(move |z| Vec3::new(x * POST_SIZE.x, 0.0, z * POST_SIZE.z))
+        });
+        let feet: Vec<Vec3> = if is_post { base.collect() } else { legs.collect() };
+        let heights = feet.into_iter().filter_map(|foot| {
+            let from = thing.transform_point(foot).with_y(ABOVE_THE_GROUND);
             ground.iter().find_map(|(piece, collider)| {
                 let (at, turned) = (piece.translation, piece.rotation);
                 let reach = 2.0 * ABOVE_THE_GROUND;
@@ -83,7 +117,7 @@ fn stand_on_the_ground(
             })
         });
         if let Some(lowest) = heights.reduce(f32::min) {
-            bench.translation.y = lowest;
+            thing.translation.y = lowest;
         }
     }
 }
