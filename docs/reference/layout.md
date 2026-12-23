@@ -2,12 +2,13 @@
 
 | Path | Holds | Depends on |
 |---|---|---|
-| `crates/sim` | Rules of encounters, potholes, puddles, goats, client comfort, money, simulated days | No engine |
-| `crates/game` | Bike, clients, street with bumps, potholes, puddles and goats, camera, input | Bevy, Avian, `crates/sim` |
-| `crates/bench` | Frame time measurements of any scene: see [the bench](bench.md) | Bevy |
+| `crates/sim` | Rules of encounters, the shape of the ground, potholes, puddles, goats, weather, client comfort, money, purchases, simulated days | No engine |
+| `crates/game` | Bike, clients, uneven ground, street with bumps, potholes, puddles and goats, camera, input | Bevy, Avian, `crates/sim` |
+| `crates/bench` | Frame time measurements of any 3D scene: see [the bench](bench.md) | Bevy |
 | `crates/updater` | Desktop updates | Velopack |
 | `data/tariffs.toml` | Every price and duration | Nothing |
-| `web/index.html`, `Trunk.toml` | The page that hosts the browser version, and how it is built | Trunk |
+| `web`, `Trunk.toml` | The page that hosts the browser version, its loading bar and messages, and how it is built | Trunk |
+| `scripts` | The browser build's size check, the comparison of two bench reports, and the version, date and commit on its page | Node |
 | `docs/decisions` | Architecture decisions | Nothing |
 
 ## Features of `crates/game`
@@ -23,6 +24,7 @@
 |---|---|
 | `BENSKIN_DAILY` | The build follows pre-releases |
 | `BENSKIN_COMMIT` | The commit that a bench report names. `just bench` sets it |
+| `VERSION` | The version on the browser page: `local` by default, required when `CI` is set |
 
 ## Controls
 
