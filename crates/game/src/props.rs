@@ -58,13 +58,16 @@ pub fn bench(x: f32, z: f32) -> impl Bundle {
     )
 }
 
+/// Two queries may not both reach the same `Transform`.
+type PieceOfGround = (With<Ground>, Without<Bench>);
+
 /// Puts each new bench, level, on the lowest ground under its legs, so that none of them floats.
 ///
 /// It asks the collider of the ground, not the rule of its shape: beside the road the triangles
 /// are too large to follow that rule closely.
 fn stand_on_the_ground(
     mut benches: Query<&mut Transform, Added<Bench>>,
-    ground: Query<(&Transform, &Collider), (With<Ground>, Without<Bench>)>,
+    ground: Query<(&Transform, &Collider), PieceOfGround>,
 ) {
     for mut bench in &mut benches {
         let feet = BENCH_LEGS.iter().flat_map(|&along| {
