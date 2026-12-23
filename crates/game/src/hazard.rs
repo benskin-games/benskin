@@ -5,7 +5,7 @@ use benskin_sim::hazard::{goat_shock, pothole_kick};
 use bevy::prelude::*;
 
 use crate::{
-    bike::{self, Bike},
+    bike::{self, Motorbike},
     ground::Shape,
     street,
 };
@@ -31,7 +31,7 @@ pub struct Goat;
 
 /// A bumped goat. It runs until it leaves the street, and nobody bumps it twice.
 #[derive(Component)]
-struct Running;
+pub(crate) struct Running;
 
 /// In metres per second.
 const WALKING_SPEED: f32 = 1.2;
@@ -98,7 +98,7 @@ type CalmGoat = (With<Goat>, Without<Running>);
 fn hit_pothole(
     hit: On<CollisionStart>,
     potholes: Query<&Transform, With<Pothole>>,
-    mut bikes: Query<Moving, With<Bike>>,
+    mut bikes: Query<Moving, With<Motorbike>>,
 ) {
     let Ok(pothole) = potholes.get(hit.collider1) else { return };
     let Ok((bike, mut velocity)) = bikes.get_mut(hit.collider2) else { return };
@@ -113,7 +113,7 @@ fn bump_goat(
     hit: On<CollisionStart>,
     mut commands: Commands,
     mut goats: Query<Moving, CalmGoat>,
-    mut bikes: Query<Moving, (With<Bike>, Without<Goat>)>,
+    mut bikes: Query<Moving, (With<Motorbike>, Without<Goat>)>,
 ) {
     let Ok((goat, mut escape)) = goats.get_mut(hit.collider1) else { return };
     let Ok((bike, mut velocity)) = bikes.get_mut(hit.collider2) else { return };
@@ -124,7 +124,7 @@ fn bump_goat(
     commands.entity(hit.collider1).insert(Running);
 }
 
-fn turn_back(mut goats: Query<Moving, CalmGoat>) {
+pub(crate) fn turn_back(mut goats: Query<Moving, CalmGoat>) {
     for (transform, mut velocity) in &mut goats {
         let x = transform.translation.x;
         if x.abs() > TURNING_POINT {

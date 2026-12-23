@@ -2,8 +2,9 @@
 
 use avian3d::prelude::*;
 use benskin_sim::{
+    contact::Wobble,
     hazard,
-    riding::{next_speed, turn_rate},
+    riding::{next_speed, speed_towards, turn_rate},
 };
 use bevy::prelude::*;
 
@@ -19,9 +20,34 @@ const MAX_PITCH: f32 = 0.35;
 /// Size of the grey-box bike, in metres.
 pub const SIZE: Vec3 = Vec3::new(0.6, 1.0, 1.9);
 
-/// The rider's bike.
+/// Any moto-taxi on the street.
+#[derive(Component, Default)]
+#[require(Wobbling, Driven)]
+pub struct Motorbike;
+
+/// The player's bike.
 #[derive(Component)]
+#[require(Motorbike)]
 pub struct Bike;
+
+/// What another rider asks of their bike. The player's bike follows the [`Controls`] instead.
+#[derive(Component, Debug, Clone, Copy, Default, PartialEq)]
+pub struct Asked {
+    /// Forward speed to reach, in metres per second.
+    pub speed: f32,
+    /// Whether to brake to get there.
+    pub brakes: bool,
+    /// Left is positive.
+    pub steer: f32,
+}
+
+/// The handlebars of a bike that was just touched.
+#[derive(Component, Debug, Clone, Copy, Default, PartialEq)]
+pub struct Wobbling(pub Wobble);
+
+/// The velocity of a bike before the physics stops it at an obstacle.
+#[derive(Component, Debug, Clone, Copy, Default, PartialEq)]
+pub(crate) struct Driven(pub(crate) Vec3);
 
 /// What the player asks for, each between -1 and 1.
 #[derive(Resource, Debug, Clone, Copy, Default, PartialEq)]
@@ -50,17 +76,25 @@ fn collider() -> Collider {
     Collider::capsule_endpoints(radius, front, front.with_z(-front.z))
 }
 
-fn spawn(mut commands: Commands, shape: Res<Shape>) {
-    commands.spawn((
-        Name::new("Bike"),
-        Bike,
+/// Where a bike stands at `x`, `z` on the ground, pointing towards -z.
+pub(crate) fn standing(shape: &Shape, x: f32, z: f32) -> Transform {
+    Transform::from_xyz(x, shape.0.height(x, z) + SIZE.y / 2.0 + 0.05, z)
+}
+
+pub(crate) fn motorbike(place: Transform) -> impl Bundle {
+    (
+        Motorbike,
         RigidBody::Dynamic,
         collider(),
         // Only `drive` and `pitch` turn the bike: a slope under one wheel never steers it.
         LockedAxes::ROTATION_LOCKED,
-        Transform::from_xyz(0.0, shape.0.height(0.0, 0.0) + SIZE.y / 2.0 + 0.05, 0.0),
+        place,
         Visibility::default(),
-    ));
+    )
+}
+
+fn spawn(mut commands: Commands, shape: Res<Shape>) {
+    commands.spawn((Name::new("Bike"), Bike, motorbike(standing(&shape, 0.0, 0.0))));
 }
 
 /// Where the bike goes: its forward direction without its pitch.
@@ -68,28 +102,49 @@ pub(crate) fn heading(bike: &Transform) -> Vec3 {
     Vec3::Y.cross(*bike.right())
 }
 
+/// The parts of a bike that `drive` reads and writes.
+type Ridden = (
+    Entity,
+    &'static Transform,
+    Option<&'static Asked>,
+    &'static mut LinearVelocity,
+    &'static mut AngularVelocity,
+    &'static mut Wobbling,
+    &'static mut Driven,
+);
+/// A bike far from the player only slides along the street.
+type WithPhysics = (With<Motorbike>, Without<RigidBodyDisabled>);
+
 pub(crate) fn drive(
     controls: Res<Controls>,
     time: Res<Time>,
-    mut bikes: Query<(Entity, &Transform, &mut LinearVelocity, &mut AngularVelocity), With<Bike>>,
+    mut bikes: Query<Ridden, WithPhysics>,
     puddles: Query<&CollidingEntities, With<Puddle>>,
 ) {
     let seconds = time.delta_secs();
-    for (bike, transform, mut velocity, mut spin) in &mut bikes {
+    for (bike, transform, asked, mut velocity, mut spin, mut wobbling, mut driven) in &mut bikes {
         let forward = heading(transform);
         let right = *transform.right();
-        let speed = next_speed(velocity.dot(forward), controls.throttle, seconds);
+        let current = velocity.dot(forward);
+        let (speed, steer) = match asked {
+            Some(asked) => {
+                (speed_towards(current, asked.speed, asked.brakes, seconds), asked.steer)
+            }
+            None => (next_speed(current, controls.throttle, seconds), controls.steer),
+        };
         let fall = velocity.y;
         let wet = puddles.iter().any(|touching| touching.contains(&bike));
         let sideways = if wet { hazard::slide(velocity.dot(right), seconds) } else { 0.0 };
         velocity.0 = forward * speed + right * sideways;
         velocity.y = fall;
-        spin.0 = Vec3::Y * turn_rate(speed, controls.steer);
+        spin.0 = Vec3::Y * turn_rate(speed, steer + wobbling.0.turn());
+        wobbling.0 = wobbling.0.later(seconds);
+        driven.0 = velocity.0;
     }
 }
 
 /// Lays both wheels on the ground. Only the pitch changes, so the bike never falls over.
-fn pitch(shape: Res<Shape>, time: Res<Time>, mut bikes: Query<&mut Transform, With<Bike>>) {
+fn pitch(shape: Res<Shape>, time: Res<Time>, mut bikes: Query<&mut Transform, WithPhysics>) {
     let blend = 1.0 - (-PITCH_RATE * time.delta_secs()).exp();
     for mut bike in &mut bikes {
         let (yaw, pitch, _) = bike.rotation.to_euler(EulerRot::YXZ);
