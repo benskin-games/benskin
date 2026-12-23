@@ -14,6 +14,7 @@ pub fn texture_format(encoding: Encoding) -> TextureFormat {
     match encoding {
         Encoding::Bc7 => TextureFormat::Bc7RgbaUnormSrgb,
         Encoding::Etc2 => TextureFormat::Etc2Rgb8UnormSrgb,
+        Encoding::Etc2Opacity => TextureFormat::Etc2Rgba8UnormSrgb,
         Encoding::Rgba8 => TextureFormat::Rgba8UnormSrgb,
     }
 }

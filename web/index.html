@@ -41,8 +41,8 @@
         <p id="percent"></p>
       </div>
       <div id="unsupported" role="alert" hidden>
-        <p lang="fr"><strong>Ce navigateur ne peut pas lancer le jeu.</strong> Il lui faut WebGPU&nbsp;: Chrome à jour sur Android&nbsp;12 ou plus récent, Safari&nbsp;26 ou plus récent sur iPhone, ou Chrome à jour sur ordinateur. Certains téléphones ne l’ont pas.</p>
-        <p><strong>This browser cannot run the game.</strong> It needs WebGPU: an up-to-date Chrome on Android 12 or later, Safari 26 or later on iPhone, or an up-to-date Chrome on a computer. Some phones do not have it.</p>
+        <p lang="fr"><strong>Ce navigateur ne peut pas lancer le jeu.</strong> Mettez-le à jour, ou essayez une version récente de Chrome, de Firefox ou de Safari.</p>
+        <p><strong>This browser cannot run the game.</strong> Update it, or try a recent version of Chrome, Firefox or Safari.</p>
       </div>
       <div id="failed" role="alert" hidden>
         <p lang="fr"><strong>Le jeu ne s’est pas chargé, ou il s’est arrêté.</strong> Vérifiez votre connexion et rechargez la page. Si cela recommence, essayez un autre navigateur.</p>
@@ -60,11 +60,9 @@
     <!-- A plain script in old syntax, so that it also runs in a browser that is too old for the game. -->
     <script>
       // What the game needs from the browser. When that changes, change this test and the text of #unsupported.
-      // A browser can have WebGPU and still find no graphics chip for it: loader.mjs then sets noChip.
-      var noChip = false;
       function canRun() {
         return "noModule" in HTMLScriptElement.prototype && typeof WebAssembly === "object" &&
-          !!navigator.gpu && !noChip;
+          !!document.createElement("canvas").getContext("webgl2");
       }
 
       var started = false;
@@ -89,6 +87,9 @@
       // `true` also catches a script that did not load, which has no `error`.
       addEventListener("error", function (event) { onError(event.error); }, true);
       addEventListener("unhandledrejection", function (event) { onError(event.reason); });
+
+      // The game sends this when the graphics chip refuses to draw. See `tell_the_page` in crates/game/src/app.rs.
+      addEventListener("benskin-stopped", function () { fail(); });
 
       if (canRun()) document.getElementById("loading").hidden = false;
       else show("unsupported");
