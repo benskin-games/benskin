@@ -69,12 +69,15 @@ fn bench() -> Result<AppExit, Box<dyn std::error::Error>> {
         let mut scene = app.world_mut().resource_mut::<Scene>();
         scene.notes = vec![format!("no chase, and {riders} other riders on the street")];
     }
-    // As in the game: `BENSKIN_TIME=21:00 just bench` rides at night.
-    if let Some(exit) = light::choose_start_time(&mut app) {
-        return Ok(exit);
+    // Without a picture there is no light, so no time of day.
+    if has_picture {
+        // As in the game: `BENSKIN_TIME=21:00 just bench` rides at night.
+        if let Some(exit) = light::choose_start_time(&mut app) {
+            return Ok(exit);
+        }
+        // After the note of the riders, which replaces all notes.
+        note_the_time(&mut app);
     }
-    // After the note of the riders, which replaces all notes.
-    note_the_time(&mut app);
     if let Some(tier) = tier {
         // The choice stays in memory: a bench must not change the settings of the player.
         let store = MemoryQualityStore::default();
