@@ -1,0 +1,201 @@
+//! Turns one square texture into every size the game streams.
+//!
+//! The 64 px file holds the sizes from 64 px down to 1 px, and the game always loads it. Each
+//! bigger size is a file of its own, which the game loads when the object is close.
+//!
+//! The same input gives the same bytes on every computer: the work uses whole numbers, and the
+//! few fractions use only operations that every processor rounds the same way.
+
+pub mod bc7;
+pub mod etc2;
+pub mod ktx2;
+pub mod pixels;
+pub mod rules;
+pub mod sample;
+
+use pixels::Pixels;
+
+/// The size that is always loaded, in pixels.
+pub const SMALLEST: u32 = 64;
+
+/// How the texels are stored for the graphics chip.
+#[derive(Clone, Copy, Debug, PartialEq, Eq)]
+pub enum Format {
+    /// BC7, for computers. 8 bits a texel.
+    Bc7,
+    /// ETC2 without transparency, for phones. 4 bits a texel.
+    Etc2,
+    /// No compression, for a graphics chip that reads neither. 32 bits a texel.
+    Rgba8,
+}
+
+impl Format {
+    /// Every format.
+    pub const ALL: [Self; 3] = [Self::Bc7, Self::Etc2, Self::Rgba8];
+
+    /// The name of the format in a path and on the command line.
+    #[must_use]
+    pub fn name(self) -> &'static str {
+        match self {
+            Self::Bc7 => "bc7",
+            Self::Etc2 => "etc2",
+            Self::Rgba8 => "rgba8",
+        }
+    }
+
+    /// The format with this name.
+    #[must_use]
+    pub fn from_name(name: &str) -> Option<Self> {
+        Self::ALL.into_iter().find(|format| format.name() == name)
+    }
+
+    /// Stores every texel of `pixels` in this format.
+    #[must_use]
+    pub fn encode(self, pixels: &Pixels) -> Vec<u8> {
+        match self {
+            Self::Bc7 => bc7::encode(pixels),
+            Self::Etc2 => etc2::encode(pixels),
+            Self::Rgba8 => pixels.data.clone(),
+        }
+    }
+}
+
+/// One file of one size.
+#[derive(Clone, Debug, PartialEq, Eq)]
+pub struct Baked {
+    /// The size of the largest level in the file, in pixels.
+    pub size: u32,
+    /// The bytes of the KTX2 file.
+    pub bytes: Vec<u8>,
+}
+
+/// Why a texture cannot be baked.
+#[derive(Clone, Copy, Debug, PartialEq, Eq, thiserror::Error)]
+pub enum BakeError {
+    /// The original is not a square with a side that is a power of two.
+    #[error(
+        "the original is {width} by {height} px: it must be a square with a power of two as its side"
+    )]
+    NotASquarePowerOfTwo {
+        /// Its width in pixels.
+        width: u32,
+        /// Its height in pixels.
+        height: u32,
+    },
+    /// The original is smaller than the size that is always loaded.
+    #[error("the original is {edge} px: it must be at least {SMALLEST} px")]
+    TooSmall {
+        /// Its side in pixels.
+        edge: u32,
+    },
+}
+
+/// Returns one file for each size from [`SMALLEST`] to `largest`, smallest first.
+///
+/// `largest` is lowered to the size of the original when the original is smaller.
+///
+/// # Errors
+///
+/// Fails when the original is not a square, when its side is not a power of two, or when it is
+/// under [`SMALLEST`].
+pub fn bake(original: &Pixels, largest: u32, format: Format) -> Result<Vec<Baked>, BakeError> {
+    let _ = (original, largest, format);
+    Ok(Vec::new())
+}
+
+#[cfg(test)]
+mod tests {
+    use bevy::{
+        asset::RenderAssetUsages,
+        image::{CompressedImageFormats, Image, ImageSampler, ImageType},
+    };
+
+    use super::*;
+
+    fn load(bytes: &[u8]) -> Image {
+        Image::from_buffer(
+            bytes,
+            ImageType::Extension("ktx2"),
+            CompressedImageFormats::all(),
+            true,
+            ImageSampler::Default,
+            RenderAssetUsages::MAIN_WORLD,
+        )
+        .unwrap()
+    }
+
+    fn sizes(files: &[Baked]) -> Vec<u32> {
+        files.iter().map(|file| file.size).collect()
+    }
+
+    #[test]
+    fn bake_gives_one_file_for_each_size() {
+        let files = bake(&sample::texture(0, 512), 512, Format::Bc7).unwrap();
+        assert_eq!(sizes(&files), [64, 128, 256, 512]);
+    }
+
+    #[test]
+    fn smallest_file_holds_every_level_down_to_one_pixel() {
+        let files = bake(&sample::texture(0, 256), 256, Format::Bc7).unwrap();
+        assert_eq!(load(&files[0].bytes).texture_descriptor.mip_level_count, 7);
+    }
+
+    #[test]
+    fn bigger_file_holds_one_level() {
+        let files = bake(&sample::texture(0, 256), 256, Format::Bc7).unwrap();
+        assert_eq!(load(&files[2].bytes).texture_descriptor.mip_level_count, 1);
+    }
+
+    #[test]
+    fn bigger_file_has_the_size_of_its_name() {
+        let files = bake(&sample::texture(0, 256), 256, Format::Etc2).unwrap();
+        assert_eq!(load(&files[2].bytes).width(), 256);
+    }
+
+    #[test]
+    fn largest_size_of_the_model_stops_the_files() {
+        let files = bake(&sample::texture(0, 512), 128, Format::Rgba8).unwrap();
+        assert_eq!(sizes(&files), [64, 128]);
+    }
+
+    #[test]
+    fn original_under_the_largest_size_stops_the_files() {
+        let files = bake(&sample::texture(0, 128), 2048, Format::Rgba8).unwrap();
+        assert_eq!(sizes(&files), [64, 128]);
+    }
+
+    #[test]
+    fn same_original_gives_the_same_bytes() {
+        let original = sample::texture(3, 256);
+        assert_eq!(bake(&original, 256, Format::Bc7), bake(&original, 256, Format::Bc7));
+    }
+
+    #[test]
+    fn original_that_is_not_square_is_refused() {
+        let wide = Pixels { width: 128, height: 64, data: vec![0; 128 * 64 * 4] };
+        assert_eq!(
+            bake(&wide, 512, Format::Bc7),
+            Err(BakeError::NotASquarePowerOfTwo { width: 128, height: 64 })
+        );
+    }
+
+    #[test]
+    fn original_that_is_not_a_power_of_two_is_refused() {
+        let odd = Pixels { width: 100, height: 100, data: vec![0; 100 * 100 * 4] };
+        assert_eq!(
+            bake(&odd, 512, Format::Bc7),
+            Err(BakeError::NotASquarePowerOfTwo { width: 100, height: 100 })
+        );
+    }
+
+    #[test]
+    fn original_under_the_smallest_size_is_refused() {
+        let tiny = Pixels { width: 32, height: 32, data: vec![0; 32 * 32 * 4] };
+        assert_eq!(bake(&tiny, 512, Format::Bc7), Err(BakeError::TooSmall { edge: 32 }));
+    }
+
+    #[test]
+    fn format_is_found_by_its_name() {
+        assert_eq!(Format::from_name("etc2"), Some(Format::Etc2));
+    }
+}
