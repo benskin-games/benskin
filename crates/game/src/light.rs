@@ -29,9 +29,10 @@ const SKY_LIGHT: f32 = 250.0;
 /// keeps its height. A sun that climbs would flatten the holes.
 const TO_THE_SUN: Vec3 = Vec3::new(18.0, 18.0, 28.0);
 // How far to the right of straight behind a player who rides towards -z the sun stands, in
-// degrees, at the first and last hour of daylight. It never stands straight behind, where ruts
-// would vanish, nor on the left, where a pothole would show worse on the way back.
-const MORNING_TURN: f32 = 60.0;
+// degrees, at the first and last hour of daylight. The player rides both ways, so it never stands on
+// the left, nor straight behind, where ruts would vanish. Nor far to the side: #84 asks the far wall
+// of a pothole to be 1.5 times as bright as the near one.
+const MORNING_TURN: f32 = 45.0;
 const EVENING_TURN: f32 = 30.0;
 /// `sky_day` of the approved palette.
 const DAY_SKY: Color = Color::srgb_u8(0x9e, 0xc7, 0xe0);
@@ -45,6 +46,10 @@ const STEEPEST_SHOWN: f32 = 0.45;
 // lights more the faces that turn away from a sun behind the viewer when they are rough, and dims
 // the grazing faces towards a sun ahead when they are smooth. The player sees the ground both
 // ways, so it stays rough. Everything else is half rough, or it looks flat.
+//
+// On the way back, captures showed the first pothole at 1.31 with a ground roughness of 0.5 and at
+// 1.60 with 1, against 1.58 before #31. The model of the tests leaves out the shine that the ground
+// had then, and does not show this.
 const GROUND_ROUGHNESS: f32 = 1.0;
 const MATTE_ROUGHNESS: f32 = 0.5;
 /// The shortest shadow distance, in metres: Bevy panics when it is not above its nearest one.

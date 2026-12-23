@@ -145,7 +145,10 @@ fn the_day_passes_without_a_jump() {
         .map(|minute| light_at(TimeOfDay::new(f32::from(minute) / 60.0)))
         .collect();
     let (first, last) = (minutes[0], minutes[minutes.len() - 1]);
-    assert!(first.to_sun.distance(last.to_sun) > 0.4, "the sun does not move");
+    // The sun turns by 15 degrees from 07:00 to 17:00, on a circle as wide as its level part.
+    let turned = 2.0 * first.to_sun.xz().length() * 7.5f32.to_radians().sin();
+    let moved = first.to_sun.distance(last.to_sun);
+    assert!((moved - turned).abs() < 1e-4, "the sun moves by {moved}, not {turned}");
     for pair in minutes.windows(2) {
         let [before, after] = [pair[0], pair[1]];
         assert!((after.to_sun.length() - 1.0).abs() < 1e-4);
@@ -180,9 +183,9 @@ fn right_of_behind(to_sun: Vec3) -> f32 {
 }
 
 #[test]
-fn the_sun_turns_from_sixty_to_thirty_degrees_right_of_behind() {
+fn the_sun_turns_from_forty_five_to_thirty_degrees_right_of_behind() {
     for time in quarters() {
-        let wanted = 60.0 - 3.0 * (time.hours() - 7.0);
+        let wanted = 45.0 - 1.5 * (time.hours() - 7.0);
         let turned = right_of_behind(light_at(time).to_sun);
         assert!((turned - wanted).abs() < 1e-3, "{turned}, not {wanted}, at {} h", time.hours());
     }
@@ -732,6 +735,28 @@ fn weakest_pothole(app: &mut App, light_of: impl Fn(TimeOfDay) -> Light) -> [Wor
         }
     }
     worst
+}
+
+/// The rule of `light_and_shade_show_a_pothole`, a test of #84 in `view.rs`, which looks at one
+/// hour only.
+#[test]
+fn the_far_wall_of_a_pothole_is_half_as_bright_again_as_the_near_one_all_day() {
+    let corners = drawn_corners(&mut street(), 20.0);
+    // The first pothole of the street, as the player comes from +z.
+    let hole = street::hole(1.6, -35.0);
+    let wall = |towards: f32| {
+        let wanted = Vec2::new(hole.x, hole.z + towards * hole.half_length / 2.0);
+        let distance = |corner: &Corner| corner.0.xz().distance(wanted);
+        let nearest = corners.iter().min_by(|a, b| distance(a).total_cmp(&distance(b)));
+        let Some(&(_, normal)) = nearest else { unreachable!("an empty ground") };
+        normal
+    };
+    let (near, far) = (wall(1.0), wall(-1.0));
+    for time in quarters() {
+        let light = light_at(time);
+        let ratio = seen(&light, far) / seen(&light, near);
+        assert!(ratio > 1.5, "{ratio} at {} h", time.hours());
+    }
 }
 
 #[test]
