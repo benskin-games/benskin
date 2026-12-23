@@ -21,8 +21,12 @@ pub struct Halves {
 impl Halves {
     /// How far to move a finger sideways, so that `controls` finds it on the half it expects.
     pub(crate) fn shift(self, start: Vec2, width: f32) -> Vec2 {
-        let _ = (start, width);
-        Vec2::ZERO
+        let half = width / 2.0;
+        match self.swapped {
+            false => Vec2::ZERO,
+            true if start.x < half => Vec2::X * half,
+            true => Vec2::X * -half,
+        }
     }
 }
 

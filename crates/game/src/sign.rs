@@ -56,7 +56,7 @@ fn show_moods(
     for (client, children) in &clients {
         let wanted = match client.mood() {
             Mood::Calm => Visibility::Hidden,
-            Mood::Worried | Mood::WantsOff => Visibility::Hidden,
+            Mood::Worried | Mood::WantsOff => Visibility::Inherited,
         };
         for child in children {
             if let Ok(mut shown) = signs.get_mut(*child) {

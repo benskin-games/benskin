@@ -3,7 +3,7 @@
 | Path | Holds | Depends on |
 |---|---|---|
 | `crates/sim` | Rules of encounters, the shape of the ground, potholes, puddles, goats, weather, client comfort, money, purchases, simulated days | No engine |
-| `crates/game` | Bike, clients, uneven ground, street with bumps, potholes, puddles and goats, bench, camera, input | Bevy, Avian, `crates/sim` |
+| `crates/game` | Bike, clients, uneven ground, street with bumps, potholes, puddles and goats, bench, camera, input, marks and hints for the thumbs, signs above the clients | Bevy, Avian, `crates/sim` |
 | `crates/game/assets` | The clean models, and `SOURCES.txt`: where each one comes from | `benskin-assets` |
 | `crates/updater` | Desktop updates | Velopack |
 | `data/tariffs.toml` | Every price and duration | Nothing |
@@ -34,3 +34,14 @@
 | Left thumb, dragged sideways | Steer |
 | Right thumb, held | Accelerate |
 | Right thumb, slid down | Brake. Once the bike has stopped, hold to reverse slowly |
+| F2 | Swap what the left and right thumbs do, until the game closes. No menu has this option yet |
+
+## On the screen
+
+The game draws no button.
+
+| What | When |
+|---|---|
+| A thin, light mark | Under each thumb that touches the screen |
+| Hints for the thumbs | Until the player has steered, accelerated and braked, or has used the keyboard. They come back when the game starts again |
+| A yellow exclamation mark | Above the head of each client who is not calm |

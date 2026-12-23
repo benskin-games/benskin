@@ -50,8 +50,14 @@ impl Learned {
 
     /// Remembers what `controls` shows. A player on the keyboard needs no hint for the thumbs.
     fn after(self, controls: Controls, touching: bool) -> Self {
-        let _ = (controls, touching);
-        self
+        if !touching {
+            return if controls == Controls::default() { self } else { Self::ALL };
+        }
+        Self {
+            steer: self.steer || controls.steer.abs() >= STEERED,
+            accelerate: self.accelerate || controls.throttle > 0.0,
+            brake: self.brake || controls.throttle < 0.0,
+        }
     }
 }
 
@@ -78,7 +84,9 @@ impl Plugin for HudPlugin {
 }
 
 fn swap_halves(keys: Res<ButtonInput<KeyCode>>, mut halves: ResMut<Halves>) {
-    let _ = (keys, &mut halves);
+    if keys.just_pressed(SWAP_KEY) {
+        halves.swapped = !halves.swapped;
+    }
 }
 
 fn learn(controls: Res<Controls>, touches: Res<Touches>, mut learned: ResMut<Learned>) {
@@ -126,8 +134,29 @@ fn fit_lines_to_screen(
     store.config_mut::<Overlay>().0.line.width = LINE_WIDTH * window.scale_factor();
 }
 
-fn hints(_: Learned, _: Halves, _: &[Finger], _: Vec2) -> Vec<Stroke> {
-    Vec::new()
+fn hints(learned: Learned, halves: Halves, fingers: &[Finger], screen: Vec2) -> Vec<Stroke> {
+    let mut strokes = Vec::new();
+    let middle = screen.x / 2.0;
+    let on = |left: bool| fingers.iter().find(|finger| (finger.start.x < middle) == left);
+
+    let steers_on_left = !halves.swapped;
+    if !learned.steer {
+        let thumb = on(steers_on_left);
+        let at = hint_place(thumb, steers_on_left, screen);
+        strokes.extend(thumb.is_none().then(|| ring(at, MARK_RADIUS)));
+        strokes.extend([Vec2::NEG_X, Vec2::X].map(|side| arrow(at + side * BESIDE, side)));
+    }
+
+    let thumb = on(!steers_on_left);
+    let at = hint_place(thumb, !steers_on_left, screen);
+    if !learned.accelerate {
+        strokes.extend([ring(at, MARK_RADIUS), ring(at, PRESS_RADIUS)]);
+    } else if !learned.brake {
+        let inwards = if steers_on_left { Vec2::NEG_X } else { Vec2::X };
+        strokes.extend(thumb.is_none().then(|| ring(at, MARK_RADIUS)));
+        strokes.push(arrow(at + inwards * BESIDE, Vec2::Y));
+    }
+    strokes
 }
 
 /// The middle of a hint: where the thumb landed, or where it rests before it lands. The hint
