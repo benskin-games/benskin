@@ -27,6 +27,7 @@ pub mod parts_view;
 pub mod police;
 pub mod police_view;
 pub mod props;
+pub mod puffs;
 pub mod purse;
 pub mod purse_view;
 pub mod quality;
@@ -47,6 +48,7 @@ pub mod tuning;
 pub mod view;
 pub mod walking;
 pub mod weather;
+mod wet;
 mod work;
 
 /// Everything that moves, without anything that draws.
@@ -98,6 +100,7 @@ pub fn add_game_plugins(app: &mut App, store: impl quality::QualityStore) {
             crossing::CrossingPlugin,
             crossing_view::CrossingViewPlugin,
             walking::WalkingPlugin,
+            puffs::PuffsViewPlugin,
         ),
         tuning::TuningPlugin,
         quality::QualityPlugin::new(store),
