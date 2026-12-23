@@ -11,6 +11,7 @@ pub mod bike_motion;
 pub mod bike_view;
 pub mod client;
 pub mod clouds;
+pub mod edge;
 pub mod frame_log;
 pub mod ground;
 pub mod hazard;
@@ -42,6 +43,7 @@ impl Plugin for SimulationPlugin {
             PhysicsPlugins::default(),
             bike::BikePlugin,
             client::ClientPlugin,
+            edge::EdgePlugin,
             ground::GroundPlugin,
             hazard::HazardPlugin,
             props::PropsPlugin,

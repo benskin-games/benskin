@@ -1,8 +1,7 @@
 //! The light of day and night: one time drives the sun or moon, the sky, the shadows and the lamps.
 //!
-//! One directional light is the sun by day and the moon by night. The browser draws with WebGPU,
-//! which would allow a second one, but each one costs time on a phone, and every platform, OpenGL
-//! phones included, then shows the same.
+//! One directional light is the sun by day and the moon by night: the browser draws with WebGL2,
+//! where Bevy 0.20.1 allows no second one, and every platform then shows the same.
 //!
 //! Only this module writes that light, the light of the sky, the background and the shadows. What
 //! else changes them, such as the weather, says so in [`WeatherLight`].
@@ -123,9 +122,9 @@ const MATTE_ROUGHNESS: f32 = 0.5;
 const NIGHT_WEATHER_SHARE: f32 = 5.0 / 12.0;
 /// The shortest shadow distance, in metres: Bevy panics when it is not above its nearest one.
 const SHORTEST_SHADOW: f32 = 1.0;
-/// The widest shadow map, in pixels: what the highest quality tier asks for. WebGPU guarantees
-/// textures twice as wide.
-const LARGEST_SHADOW_MAP: usize = 4096;
+/// The widest shadow map, in pixels: what the highest quality tier asks for. In a browser, WebGL2
+/// guarantees half of that, and Bevy 0.20.1 draws wrong shadows past what the chip offers.
+const LARGEST_SHADOW_MAP: usize = if cfg!(target_arch = "wasm32") { 2048 } else { 4096 };
 /// The most shadow cascades: Bevy 0.20.1 draws no more for one light.
 const MOST_CASCADES: usize = 4;
 /// How far from the camera the hard shadows of a strong sun reach, in metres.
@@ -579,8 +578,7 @@ fn apply_settings(
         map.size = size;
     }
     let distance = settings.shadow_distance.max(SHORTEST_SHADOW);
-    // The browser keeps one cascade. WebGL2 set that limit. WebGPU draws up to four, but each one
-    // draws the street again, and nobody has measured that on a phone yet.
+    // With WebGL2, Bevy 0.20.1 draws one cascade.
     let num_cascades =
         if cfg!(target_arch = "wasm32") { 1 } else { settings.cascades.clamp(1, MOST_CASCADES) };
     let usual = CascadeShadowConfigBuilder::default();

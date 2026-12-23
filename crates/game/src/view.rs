@@ -22,6 +22,7 @@ use bevy::{
 use crate::{
     bike::{self, Bike, Controls},
     client::{self, Client},
+    edge::Bank,
     ground::{self, Grid, Ground, Shape},
     hazard::{self, Goat, Puddle},
     light::{self, LightPlugin},
@@ -123,6 +124,7 @@ impl Plugin for ViewPlugin {
         let ridge = light::exaggerate_mesh(bump.mesh().resolution(96).into(), turned);
         add_look::<Bump>(app, ridge, Color::srgb(0.95, 0.8, 0.2));
         add_look::<Puddle>(app, pool(hazard::PUDDLE_SIZE), Color::srgb(0.25, 0.4, 0.55));
+        add_look::<Bank>(app, boxed(Vec3::ONE), surface_color(Surface::RedEarth));
         add_look::<Goat>(app, boxed(hazard::GOAT_SIZE), Color::srgb(0.93, 0.9, 0.82));
     }
 }

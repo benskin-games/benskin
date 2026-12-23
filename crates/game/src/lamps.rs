@@ -1,8 +1,7 @@
 //! The lamps of the night: the headlamp of the bike and the lamps of the street.
 //!
-//! None of them casts a shadow, although the browser draws with WebGPU: each shadow draws the
-//! street again, which nobody has measured on a phone yet, and so every platform, OpenGL phones
-//! included, shows the same. The sun or moon alone casts one.
+//! None of them casts a shadow: with WebGL2, the browser has one shadow layer, and the sun or moon
+//! has it. Every platform then shows the same.
 //!
 //! A lamp without light is hidden, not only at strength 0: Bevy 0.20.1 clusters every light that
 //! the camera sees, whatever its strength, and each one costs time on the graphics chip.
