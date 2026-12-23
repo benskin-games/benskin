@@ -87,6 +87,14 @@ impl Air {
         }
     }
 
+    fn fog(&self) -> DistanceFog {
+        DistanceFog {
+            color: self.sky.into(),
+            falloff: FogFalloff::ExponentialSquared { density: self.haze },
+            ..default()
+        }
+    }
+
     /// The air that this weather leads to, with the clues of the next one.
     fn towards(weather: Weather, coming: Option<Weather>) -> Self {
         let now = Self::of(weather);
@@ -136,6 +144,7 @@ impl Plugin for SkyPlugin {
                 Update,
                 (change_the_air, (light_the_street, haze, wet_the_ground, move_showers)).chain(),
             );
+        app.register_required_components_with::<Camera3d, _>(|| Air::dry().fog());
         // Rain is five minutes away: whoever works on the game can wait less.
         if cfg!(debug_assertions) {
             app.add_systems(Update, skip_ahead.before(change_the_air));
@@ -211,13 +220,9 @@ fn near_shadows() -> CascadeShadowConfig {
         .build()
 }
 
-fn haze(mut commands: Commands, air: Res<Air>, cameras: Query<Entity, With<Camera3d>>) {
-    for camera in &cameras {
-        commands.entity(camera).insert(DistanceFog {
-            color: air.sky.into(),
-            falloff: FogFalloff::ExponentialSquared { density: air.haze },
-            ..default()
-        });
+fn haze(air: Res<Air>, mut views: Query<&mut DistanceFog>) {
+    for mut view in &mut views {
+        *view = air.fog();
     }
 }
 

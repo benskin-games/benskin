@@ -97,6 +97,7 @@ impl Plugin for WeatherPlugin {
     fn build(&self, app: &mut App) {
         app.init_resource::<Wetness>()
             .add_systems(PreStartup, start_the_day.run_if(not(resource_exists::<Day>)))
+            .add_systems(PostStartup, fill_puddles)
             .add_systems(
                 FixedUpdate,
                 (pass_time, soak, fill_puddles, tire_clients).chain().before(bike::drive),
