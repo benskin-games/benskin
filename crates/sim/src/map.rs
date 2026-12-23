@@ -32,7 +32,7 @@ pub const KIOSK: (f32, f32) = (16.0, -137.0);
 pub const WORKSHOP: (f32, f32) = (-16.0, -240.0);
 /// Free ground around each of the two, on each side of its middle: up to the road, and so that a
 /// bike can turn.
-const AROUND_A_STOP: (f32, f32) = (8.0, 5.0);
+pub(crate) const AROUND_A_STOP: (f32, f32) = (8.0, 5.0);
 /// A runner stays this close to the middle of the main street, in metres.
 const RUNS_BESIDE: f32 = 12.0;
 /// How close to the end of a street a runner goes, in metres.

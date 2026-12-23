@@ -11,6 +11,8 @@ pub mod bike_motion;
 pub mod bike_view;
 pub mod client;
 pub mod clouds;
+pub mod crossing;
+pub mod crossing_view;
 pub mod daylight;
 pub mod edge;
 pub mod frame_log;
@@ -88,6 +90,8 @@ pub fn add_game_plugins(app: &mut App, store: impl quality::QualityStore) {
             parts_view::PartsViewPlugin,
             police::PolicePlugin,
             police_view::PoliceViewPlugin,
+            crossing::CrossingPlugin,
+            crossing_view::CrossingViewPlugin,
         ),
         tuning::TuningPlugin,
         quality::QualityPlugin::new(store),

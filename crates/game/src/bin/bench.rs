@@ -1,6 +1,7 @@
 //! `just bench`: rides the street, measures it and stops. The street is empty, unless `--riders`
-//! puts other moto-taxis on it. `--tier` picks a quality tier, as a player does. `--no-picture`
-//! opens no window, so that nothing competes with the physics and the rules.
+//! puts other moto-taxis on it, and `--crossings` people and animals who cross it. `--tier` picks a
+//! quality tier, as a player does. `--no-picture` opens no window, so that nothing competes with the
+//! physics and the rules.
 
 use benskin::{
     SimulationPlugin,
@@ -8,6 +9,8 @@ use benskin::{
     bike_motion::BikeMotionPlugin,
     bike_view::BikeViewPlugin,
     clouds::CloudsViewPlugin,
+    crossing::{CrossingPlugin, Crossings},
+    crossing_view::CrossingViewPlugin,
     daylight,
     parts_view::PartsViewPlugin,
     police::PolicePlugin,
@@ -37,7 +40,8 @@ fn main() -> AppExit {
 
 fn bench() -> Result<AppExit, Box<dyn std::error::Error>> {
     let mut args: Vec<_> = std::env::args().skip(1).collect();
-    let riders = take_riders(&mut args)?;
+    let riders = take_count(&mut args, "--riders")?;
+    let parties = take_count(&mut args, "--crossings")?;
     let tier = take_tier(&mut args)?;
     let has_picture = !take_no_picture(&mut args);
     if tier.is_some() && !has_picture {
@@ -76,9 +80,18 @@ fn bench() -> Result<AppExit, Box<dyn std::error::Error>> {
         if has_picture {
             app.add_plugins(RidersViewPlugin);
         }
+    }
+    if parties > 0 {
+        app.add_plugins(CrossingPlugin).insert_resource(Crossings { parties, ..default() });
+        if has_picture {
+            app.add_plugins(CrossingViewPlugin);
+        }
+    }
+    if riders > 0 || parties > 0 {
         let mut scene = app.world_mut().resource_mut::<Scene>();
-        scene.notes =
-            vec![format!("no chase, {riders} other riders and police checks on the street")];
+        let police = if riders > 0 { ", and police checks on the street" } else { "" };
+        let others = format!("{riders} other riders, {parties} parties who cross{police}");
+        scene.notes = vec![format!("no chase, {others}")];
     }
     if let Some(tier) = tier {
         // The choice stays in memory: a bench must not change the settings of the player.
@@ -100,11 +113,11 @@ fn bench() -> Result<AppExit, Box<dyn std::error::Error>> {
     Ok(app.run())
 }
 
-/// Takes `--riders N` out of the command line. The other options belong to `BenchOptions`.
-fn take_riders(args: &mut Vec<String>) -> Result<u8, &'static str> {
+/// Takes `name N` out of the command line. The other options belong to `BenchOptions`.
+fn take_count(args: &mut Vec<String>, name: &str) -> Result<u8, String> {
     let read = |count: &str| count.parse().ok();
-    let count = take(args, "--riders", read, "--riders needs a number from 0 to 255")?;
-    Ok(count.unwrap_or_default())
+    let count = take(args, name, read, "it needs a number from 0 to 255");
+    Ok(count.map_err(|refusal| format!("{name}: {refusal}"))?.unwrap_or_default())
 }
 
 /// Takes `--tier NAME` out of the command line. Without it, no tier is applied.
@@ -142,20 +155,20 @@ mod tests {
 
     #[test]
     fn the_street_is_empty_by_default() {
-        assert_eq!(take_riders(&mut args("--seconds 5")), Ok(0));
+        assert_eq!(take_count(&mut args("--seconds 5"), "--riders"), Ok(0));
     }
 
     #[test]
     fn the_other_options_stay_after_the_riders_are_taken() {
         let mut line = args("--seconds 5 --riders 8 --size 320x180");
-        assert_eq!(take_riders(&mut line), Ok(8));
+        assert_eq!(take_count(&mut line, "--riders"), Ok(8));
         assert_eq!(line, args("--seconds 5 --size 320x180"));
     }
 
     #[test]
     fn riders_without_a_number_are_refused() {
-        assert!(take_riders(&mut args("--riders")).is_err());
-        assert!(take_riders(&mut args("--riders many")).is_err());
+        assert!(take_count(&mut args("--riders"), "--riders").is_err());
+        assert!(take_count(&mut args("--riders many"), "--riders").is_err());
     }
 
     #[test]
