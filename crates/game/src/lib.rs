@@ -6,6 +6,7 @@ use bevy::prelude::*;
 #[cfg(feature = "bench")]
 pub mod bench;
 pub mod bike;
+pub mod bike_motion;
 pub mod bike_view;
 pub mod client;
 pub mod clouds;
@@ -13,6 +14,7 @@ pub mod ground;
 pub mod hazard;
 pub mod hud;
 pub mod props;
+pub mod quality;
 pub mod riders;
 pub mod riders_view;
 pub mod runaway;
@@ -44,4 +46,20 @@ impl Plugin for SimulationPlugin {
             weather::WeatherPlugin,
         ));
     }
+}
+
+/// Adds every plugin the game needs beyond the platform's defaults.
+pub fn add_game_plugins(app: &mut App, store: impl quality::QualityStore) {
+    app.add_plugins((
+        SimulationPlugin,
+        view::ViewPlugin,
+        bike_view::BikeViewPlugin,
+        bike_motion::BikeMotionPlugin,
+        props::PropsViewPlugin,
+        hud::HudPlugin,
+        riders::RidersPlugin,
+        riders_view::RidersViewPlugin,
+        runaway_view::RunawayViewPlugin,
+        quality::QualityPlugin::new(store),
+    ));
 }

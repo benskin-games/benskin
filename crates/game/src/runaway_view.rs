@@ -3,9 +3,10 @@
 
 use std::f32::consts::FRAC_PI_2;
 
-use bevy::prelude::*;
+use bevy::{prelude::*, transform::TransformSystems};
 
 use crate::{
+    bike_motion,
     client::{self, Client},
     runaway::{Flees, Runner},
     view::{CHARCOAL, RIPE_PLANTAIN, painted},
@@ -30,7 +31,10 @@ pub struct RunawayViewPlugin;
 
 impl Plugin for RunawayViewPlugin {
     fn build(&self, app: &mut App) {
-        app.add_systems(Startup, prepare).add_systems(Update, (dress, lean, hold_the_fare));
+        app.add_systems(Startup, prepare).add_systems(Update, (dress, hold_the_fare)).add_systems(
+            PostUpdate,
+            lean.after(bike_motion::move_the_people).before(TransformSystems::Propagate),
+        );
     }
 }
 
@@ -87,15 +91,13 @@ fn dress(
     }
 }
 
+/// `BikeMotionPlugin` places each client again in every frame. The client leans from there.
 fn lean(time: Res<Time>, mut clients: Query<(&Flees, &mut Transform), With<Client>>) {
     let (much, fast) = FIDGET;
     for (flees, mut place) in &mut clients {
-        let angle = flees.clue().map_or(0.0, |side| {
-            -side.sign() * (LEAN + much * (time.elapsed_secs_wrapped() * fast).sin())
-        });
-        let leaning = Quat::from_rotation_z(angle);
-        if place.rotation != leaning {
-            place.rotation = leaning;
+        if let Some(side) = flees.clue() {
+            let angle = LEAN + much * (time.elapsed_secs_wrapped() * fast).sin();
+            place.rotate_local_z(-side.sign() * angle);
         }
     }
 }

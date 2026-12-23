@@ -271,10 +271,55 @@ mod tests {
     }
 
     #[test]
+    fn no_fixed_reflex_earns_more_than_85_percent_of_reading_the_clues() {
+        let tariffs = Tariffs::shipped().unwrap();
+        let reader = average_net(Rider::ReadsClues, &tariffs, 5_000);
+        assert!(reader > 0, "reading the clues must earn something, earns {reader}");
+        for rider in [Rider::AlwaysStops, Rider::AlwaysNegotiates, Rider::AlwaysFlees] {
+            let net = average_net(rider, &tariffs, 5_000);
+            assert!(
+                net * 100 <= reader * 85,
+                "{rider:?} earns {net}, more than 85% of {reader} (reading the clues)"
+            );
+        }
+    }
+
+    #[test]
     fn a_careful_rider_can_pay_the_owner() {
         let tariffs = Tariffs::shipped().unwrap();
         let net = average_net(Rider::ReadsClues, &tariffs, 5_000);
         assert!(net > 0, "average net is {net}");
+    }
+
+    #[test]
+    fn the_reader_bargains_with_a_corrupt_officer() {
+        let mut rng = Rng::with_seed(7);
+        let draws = 10_000;
+        let bargains = (0..draws)
+            .filter(|_| {
+                Rider::ReadsClues.at_checkpoint(Officer::Corrupt, &mut rng) == Response::Negotiate
+            })
+            .count();
+        assert!(
+            bargains * 100 > draws * 40,
+            "{bargains} bargains in {draws} draws: the reader should bargain with a corrupt officer"
+        );
+    }
+
+    #[test]
+    fn the_reader_is_wrong_one_time_in_five() {
+        // An impostor is fled when the clues are read right, and stopped when they are not.
+        let mut rng = Rng::with_seed(7);
+        let draws = 10_000;
+        let wrong = (0..draws)
+            .filter(|_| {
+                Rider::ReadsClues.at_checkpoint(Officer::Impostor, &mut rng) == Response::Stop
+            })
+            .count();
+        assert!(
+            (1_500..=2_500).contains(&wrong),
+            "{wrong} stops at an impostor in {draws} draws, expected about one in five"
+        );
     }
 
     const WEATHERS: [Weather; 3] = [Weather::Dry, Weather::StrongSun, Weather::Rain];

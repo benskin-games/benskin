@@ -151,8 +151,8 @@ fn a_client_minds_a_pothole_more_in_the_sun_and_in_the_rain() {
     assert_eq!(moods, [Some(Mood::Calm), Some(Mood::Worried), Some(Mood::Worried)]);
 }
 
-/// Rides the whole uneven street slowly, swaying from side to side, on soaked ground.
-fn careful_ride_in(weather: Weather) -> (f32, Option<Mood>) {
+/// Rides the whole uneven street slowly, swaying from side to side of the road, on soaked ground.
+fn careful_ride_in(weather: Weather) -> (Vec3, Option<Mood>) {
     let day = Day::under(Sky::always(weather));
     let mut app = new_app(Some(day), Shape(street::relief()), 1.0);
     for step in 0..5_000u16 {
@@ -160,24 +160,32 @@ fn careful_ride_in(weather: Weather) -> (f32, Option<Mood>) {
         if place.translation.z < -290.0 {
             break;
         }
-        let steer = 0.3 * (f32::from(step) / 60.0).cos();
+        // Without a look at the road, the sway would take the bike off the street.
+        let wanted = 0.2 * (f32::from(step) / 60.0).cos() - 0.1 * place.translation.x;
+        let steer = (2.0 * (place.forward().x - wanted)).clamp(-0.3, 0.3);
         app.insert_resource(Controls { throttle: 0.3, steer });
         app.update();
     }
-    (bike(&mut app).0.translation.z, mood(&mut app))
+    (bike(&mut app).0.translation, mood(&mut app))
+}
+
+/// A bike that falls into the void also goes far along the street.
+fn assert_at_the_end_of_the_road(end: Vec3) {
+    assert!(end.z < -290.0, "the bike only reached {end}");
+    assert!(end.x.abs() < 6.0 && end.y > 0.0, "the bike left the road: {end}");
 }
 
 #[test]
 fn a_careful_driver_never_loses_a_client_because_of_the_rain() {
     let (end, mood) = careful_ride_in(Weather::Rain);
-    assert!(end < -290.0, "the bike only reached {end}");
+    assert_at_the_end_of_the_road(end);
     assert_eq!(mood, Some(Mood::Calm));
 }
 
 #[test]
 fn a_careful_driver_never_loses_a_client_because_of_the_sun() {
     let (end, mood) = careful_ride_in(Weather::StrongSun);
-    assert!(end < -290.0, "the bike only reached {end}");
+    assert_at_the_end_of_the_road(end);
     assert_eq!(mood, Some(Mood::Calm));
 }
 
