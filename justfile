@@ -60,6 +60,18 @@ web:
 size:
     node scripts/web-size.mjs
 
+# Build an arm64-v8a debug APK: just android [auto|vulkan|gl]
+android backend="auto":
+    ./scripts/android.sh debug {{ backend }}
+
+# Build an optimised debug-signed test APK with frame logging: just android-test [auto|vulkan|gl]
+android-test backend="auto":
+    ./scripts/android.sh test {{ backend }}
+
+# Build an unsigned release APK to check its size
+android-release:
+    ./scripts/android.sh release auto
+
 # Build the desktop installer in target/releases, for this system
 package version:
     cargo build --release -p benskin --features self-update

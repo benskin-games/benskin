@@ -70,6 +70,9 @@ jobs:
           persist-credentials: false
       - uses: jdx/mise-action@v5
       - uses: Swatinem/rust-cache@v2
+      # Gamepads need it on Linux.
+      - if: runner.os == 'Linux'
+        run: sudo apt-get update && sudo apt-get install -y libudev-dev
       - run: just setup-vpk
       - run: just package "$VERSION"
       - name: Publish
