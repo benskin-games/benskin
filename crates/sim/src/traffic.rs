@@ -25,6 +25,9 @@ pub const STEPS_PER_CHOICE: u32 = 6;
 /// Half the width of the road. No part of a rider or of a load goes beyond it.
 pub const ROAD_HALF_WIDTH: f32 = 4.0;
 
+/// How far beside the road people wait, in metres.
+const BESIDE_THE_ROAD: f32 = 0.8;
+
 /// Whether this rider chooses at this step. Riders take turns, so few of them choose at once.
 #[must_use]
 pub fn chooses(step: u32, rider: u32) -> bool {
@@ -119,6 +122,16 @@ impl Manner {
             Self::ThreeClients | Self::Ordinary | Self::Hurried => 0.3,
         }
     }
+}
+
+/// Where someone waits for a moto-taxi, beside a road that is `length` long. The first number is
+/// across the road, from its middle, and the second along it, from its start. `turn` counts the
+/// people who waited there before.
+#[must_use]
+pub fn waiting_place(seed: u64, turn: u32, length: f32) -> (f32, f32) {
+    let mut rng = Rng::with_seed(seed ^ u64::from(turn).wrapping_mul(0x9E37_79B9_7F4A_7C15));
+    let side = if rng.bool() { 1.0 } else { -1.0 };
+    (side * (ROAD_HALF_WIDTH + BESIDE_THE_ROAD), rng.f32() * length)
 }
 
 /// What a rider avoids on the road.
@@ -1072,6 +1085,19 @@ mod tests {
         assert!((waited - BOARDING).abs() < 0.3, "{waited} s");
         rider.choose(&Sight { client: None, ..sight }, BEAT);
         assert!(!rider.took_the_client(), "the next client is another one");
+    }
+
+    #[test]
+    fn people_wait_beside_the_road_on_both_sides_and_all_along_it() {
+        let places: Vec<_> = (0..200).map(|turn| waiting_place(3, turn, 500.0)).collect();
+        assert!(places.iter().all(|(across, _)| across.abs() > ROAD_HALF_WIDTH + 0.5));
+        assert!(
+            places.iter().any(|place| place.0 > 0.0) && places.iter().any(|place| place.0 < 0.0)
+        );
+        assert!(places.iter().all(|(_, along)| (0.0..500.0).contains(along)));
+        assert!(
+            places.iter().any(|place| place.1 < 50.0) && places.iter().any(|place| place.1 > 450.0)
+        );
     }
 
     #[test]

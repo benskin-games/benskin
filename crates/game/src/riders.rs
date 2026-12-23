@@ -9,7 +9,7 @@ use benskin_sim::{
     contact::{Wobble, touch_shock},
     traffic::{
         Choice, Hazard, HazardKind, Manner, OtherBike, Plea, Rider, SEES, Sight, Signals, chooses,
-        steer_towards,
+        steer_towards, waiting_place,
     },
 };
 use benskin_streaming::domain::near::Band;
@@ -17,6 +17,7 @@ use bevy::prelude::*;
 
 use crate::{
     bike::{self, Asked, Bike, Driven, Motorbike, Wobbling},
+    client,
     ground::Shape,
     hazard::{self, GOAT_SIZE, Goat, POTHOLE_SIZE, PUDDLE_SIZE, Pothole, Puddle},
     street,
@@ -30,6 +31,18 @@ const END: f32 = street::HALF_LENGTH - 10.0;
 /// A rider starts at least this far from the player, in metres.
 const OUT_OF_SIGHT: f32 = 150.0;
 
+/// Height and length of what touches another bike in a load wider than the bike, in metres. It is
+/// low on purpose: a bike only touches another one at the height of its own collider.
+const LOAD: Vec3 = Vec3::new(0.0, 0.3, 0.5);
+/// How far a load is behind the middle of the bike, in metres.
+const LOAD_BEHIND: f32 = 0.3;
+/// How far a rider can stop from the client they take, along the street, in metres.
+const NEXT_TO: f32 = 8.0;
+/// How long a place stays empty after a client left, in seconds.
+const NOBODY_WAITS: f32 = 20.0;
+/// Nobody appears closer to the player than this, in metres.
+const NOBODY_APPEARS: f32 = 60.0;
+
 /// The riders on the street.
 #[derive(Resource, Debug, Clone, Copy, PartialEq, Eq)]
 pub struct Traffic {
@@ -37,11 +50,21 @@ pub struct Traffic {
     pub seed: u64,
     /// How many come towards the player.
     pub from_the_front: u8,
+    /// How many go the same way as the player at the start: half of them carry a load and are
+    /// slower, and half are in a hurry.
+    pub same_way: u8,
+    /// How many people wave at the riders.
+    pub clients: u8,
+}
+
+impl Traffic {
+    /// Nobody but the player.
+    pub const EMPTY: Self = Self { seed: 0, from_the_front: 0, same_way: 0, clients: 0 };
 }
 
 impl Default for Traffic {
     fn default() -> Self {
-        Self { seed: 88, from_the_front: 4 }
+        Self { seed: 88, from_the_front: 4, same_way: 4, clients: 2 }
     }
 }
 
@@ -94,6 +117,12 @@ impl OtherRider {
         self.number
     }
 
+    /// What this rider carries.
+    #[must_use]
+    pub fn manner(&self) -> Manner {
+        self.rider.manner()
+    }
+
     /// Where the rider starts: on their favourite line, at `z`.
     fn start(&self, shape: &Shape, z: f32) -> Transform {
         self.straight_on(shape, self.across(self.rider.home()), z)
@@ -128,7 +157,7 @@ impl Plugin for RidersPlugin {
             .add_systems(PostStartup, spawn)
             .add_systems(
                 FixedUpdate,
-                (start_again, come_near, slide, look_around, choose, steer)
+                (start_again, come_near, slide, board, look_around, choose, steer)
                     .chain()
                     .before(hazard::turn_back)
                     .before(bike::drive),
@@ -138,14 +167,34 @@ impl Plugin for RidersPlugin {
 
 /// A rider who comes towards the player from `z`. `number` spreads the choices of the riders.
 pub fn from_the_front(shape: &Shape, seed: u64, number: u32, z: f32) -> impl Bundle {
-    let rider = OtherRider::new(Manner::Ordinary, seed, number, 0, 1.0);
+    moto_taxi(shape, OtherRider::new(Manner::Ordinary, seed, number, 0, 1.0), z)
+}
+
+/// A rider at `z` who goes the same way as the player at the start, towards -z.
+pub fn the_same_way(shape: &Shape, manner: Manner, seed: u64, number: u32, z: f32) -> impl Bundle {
+    moto_taxi(shape, OtherRider::new(manner, seed, number, 0, -1.0), z)
+}
+
+/// The bike, as wide as its load.
+fn collider(manner: Manner) -> Collider {
+    let width = 2.0 * manner.half_width();
+    if width <= bike::SIZE.x {
+        return bike::collider();
+    }
+    let load = Collider::cuboid(width, LOAD.y, LOAD.z);
+    let bike = (Vec3::ZERO, Quat::IDENTITY, bike::collider());
+    Collider::compound(vec![bike, (Vec3::Z * LOAD_BEHIND, Quat::IDENTITY, load)])
+}
+
+fn moto_taxi(shape: &Shape, rider: OtherRider, z: f32) -> impl Bundle {
     let place = rider.start(shape, z);
     let velocity = LinearVelocity(bike::heading(&place) * rider.choice.speed);
+    let collider = collider(rider.manner());
     (
         Name::new("Other rider"),
         rider,
         Asked::default(),
-        bike::motorbike(place),
+        bike::motorbike(place, collider),
         velocity,
         CollisionEventsEnabled,
     )
@@ -156,6 +205,89 @@ fn spawn(mut commands: Commands, traffic: Res<Traffic>, shape: Res<Shape>) {
     for number in 0..count {
         let z = -END * (number + 1) as f32 / count as f32;
         commands.spawn((from_the_front(&shape, traffic.seed, number, z), Far));
+    }
+    for number in 0..traffic.same_way {
+        let pair = f32::from(number / 2);
+        let (manner, z) = if number.is_multiple_of(2) {
+            (load(traffic.seed, number), -45.0 - 70.0 * pair)
+        } else {
+            (Manner::Hurried, 60.0 + 70.0 * pair)
+        };
+        let number = count + u32::from(number);
+        commands.spawn((the_same_way(&shape, manner, traffic.seed, number, z.min(END)), Far));
+    }
+    for number in 0..u32::from(traffic.clients) {
+        let client = Waving { number, turn: 0, away: None };
+        let place = client.place(&traffic, &shape);
+        commands.spawn((Name::new("Waving client"), client, place, Visibility::default()));
+    }
+}
+
+fn load(seed: u64, number: u8) -> Manner {
+    const LOADS: [Manner; 3] = [Manner::ThreeClients, Manner::WithMattress, Manner::WithGoat];
+    LOADS[((seed + u64::from(number / 2)) % 3) as usize]
+}
+
+/// Someone who waits beside the street and waves at every moto-taxi.
+#[derive(Component)]
+pub struct Waving {
+    number: u32,
+    /// How many people waited here before.
+    turn: u32,
+    /// How long ago the last one left, in seconds. `None` when someone waits.
+    away: Option<f32>,
+}
+
+impl Waving {
+    /// Whether someone is there.
+    #[must_use]
+    pub fn waits(&self) -> bool {
+        self.away.is_none()
+    }
+
+    fn place(&self, traffic: &Traffic, shape: &Shape) -> Transform {
+        let turn = self.turn * u32::from(traffic.clients) + self.number;
+        let (x, along) = waiting_place(traffic.seed, turn, 2.0 * END);
+        let z = along - END;
+        Transform::from_xyz(x, shape.0.height(x, z) + client::SIZE.y / 2.0, z)
+    }
+}
+
+type NearRider = (Without<Far>, Without<Waving>);
+
+/// A client gets on the bike that stopped, and later someone else waits somewhere else.
+fn board(
+    time: Res<Time>,
+    traffic: Res<Traffic>,
+    shape: Res<Shape>,
+    player: Single<Place, (With<Bike>, Without<Waving>)>,
+    riders: Query<(&OtherRider, Place), NearRider>,
+    mut clients: Query<(&mut Waving, &mut Transform, &mut Visibility)>,
+) {
+    for (mut client, mut place, mut visibility) in &mut clients {
+        if let Some(away) = client.away {
+            let away = away + time.delta_secs();
+            client.away = Some(away);
+            let next = Waving { number: client.number, turn: client.turn + 1, away: None };
+            let there = next.place(&traffic, &shape);
+            let seen = there.translation.distance(player.translation) < NOBODY_APPEARS;
+            if away < NOBODY_WAITS {
+                continue;
+            }
+            // Someone else waits at the next place, unless the player would see them appear.
+            client.turn += 1;
+            if !seen {
+                client.away = None;
+                *place = there;
+                visibility.set_if_neq(Visibility::Inherited);
+            }
+        } else if riders.iter().any(|(rider, bike)| {
+            rider.rider.took_the_client()
+                && (bike.translation.z - place.translation.z).abs() < NEXT_TO
+        }) {
+            client.away = Some(0.0);
+            visibility.set_if_neq(Visibility::Hidden);
+        }
     }
 }
 
@@ -176,7 +308,7 @@ fn come_near(
         let near = NEAR.is_near(!far, place.translation.distance(player.translation))
             && !rider.is_at_the_end(place);
         if near && far {
-            velocity.0 = bike::heading(place) * rider.rider.manner().pace();
+            velocity.0 = bike::heading(place) * rider.manner().pace();
             commands.entity(entity).remove::<(Far, RigidBodyDisabled, ColliderDisabled)>();
         } else if !near && !far {
             commands.entity(entity).insert((Far, Wobbling::default()));
@@ -204,7 +336,7 @@ fn start_again(
         visibility.set_if_neq(if seen { Visibility::Hidden } else { Visibility::Inherited });
         if !seen {
             let OtherRider { towards, number, crossings, .. } = *rider;
-            let manner = rider.rider.manner();
+            let manner = rider.manner();
             *rider = OtherRider::new(manner, traffic.seed, number, crossings + 1, towards);
             *place = rider.start(&shape, start);
         }
@@ -218,8 +350,7 @@ fn slide(
     mut riders: Query<(&OtherRider, &mut Transform), With<Far>>,
 ) {
     for (rider, mut place) in &mut riders {
-        let z =
-            place.translation.z + rider.rider.manner().pace() * rider.towards * time.delta_secs();
+        let z = place.translation.z + rider.manner().pace() * rider.towards * time.delta_secs();
         *place = rider.straight_on(&shape, place.translation.x, z.clamp(-END, END));
     }
 }
@@ -253,7 +384,7 @@ fn look_around(
     nearby.0.clear();
     nearby.0.extend(bikes.iter().map(|(entity, place, velocity, rider)| {
         let ahead = bike::heading(place);
-        let load = rider.map_or(Manner::Ordinary, |rider| rider.rider.manner()).half_width();
+        let load = rider.map_or(Manner::Ordinary, |rider| rider.manner()).half_width();
         // A bike across the road is as wide as it is long.
         let sideways = ahead.x.abs();
         Seen {
@@ -274,6 +405,7 @@ fn choose(
     bikes: Res<BikesNearby>,
     mut riders: Query<Choosing, Without<Far>>,
     hazards: Hazards,
+    clients: Query<(&Waving, Place)>,
 ) {
     *step = step.wrapping_add(1);
     for (entity, mut rider, place, velocity) in &mut riders {
@@ -316,12 +448,18 @@ fn choose(
             })
             .filter(|other| other.ahead.abs() < SEES)
             .collect();
+        let client = clients
+            .iter()
+            .filter(|(client, _)| client.waits())
+            .map(|(_, client)| ahead(client.translation.z))
+            .filter(|ahead| *ahead > -NEXT_TO)
+            .min_by(|one, other| one.abs().total_cmp(&other.abs()));
         let sight = Sight {
             across: rider.across(place.translation.x),
             speed: velocity.dot(bike::heading(place)),
             hazards: &hazards,
             bikes: &others,
-            client: None,
+            client,
         };
         let seconds = std::mem::take(&mut rider.since_choice);
         rider.choice = rider.rider.choose(&sight, seconds);
@@ -383,7 +521,7 @@ mod tests {
         let mut app = App::new();
         app.add_plugins((MinimalPlugins, TransformPlugin, crate::SimulationPlugin, RidersPlugin))
             .insert_resource(TimeUpdateStrategy::ManualDuration(Duration::from_micros(15_625)))
-            .insert_resource(Traffic { seed: 0, from_the_front: 0 });
+            .insert_resource(Traffic::EMPTY);
         app.finish();
         app.cleanup();
         app.update();
