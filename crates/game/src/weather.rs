@@ -54,6 +54,11 @@ impl Day {
         self.sky.coming(self.second())
     }
 
+    /// Loses time at once: an encounter that lasts minutes takes no longer to play.
+    pub(crate) fn lose(&mut self, seconds: u32) {
+        self.elapsed += seconds as f32;
+    }
+
     /// Jumps to the moment when the next weather can be seen coming.
     pub fn skip_to_the_next_warning(&mut self) {
         let warned = |second: &u32| self.sky.coming(*second).is_some();

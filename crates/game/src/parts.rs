@@ -92,7 +92,7 @@ fn take_hits(
 }
 
 /// A client on board waits, as at the kiosk.
-fn repair(
+pub(crate) fn repair(
     time: Res<Time>,
     prices: Res<Prices>,
     bike: Single<(&Transform, &LinearVelocity, &mut Damage), With<Bike>>,

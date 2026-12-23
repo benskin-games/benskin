@@ -18,6 +18,8 @@ pub mod hud;
 pub mod look;
 pub mod parts;
 pub mod parts_view;
+pub mod police;
+pub mod police_view;
 pub mod props;
 pub mod purse;
 pub mod purse_view;
@@ -74,6 +76,8 @@ pub fn add_game_plugins(app: &mut App, store: impl quality::QualityStore) {
         runaway_view::RunawayViewPlugin,
         purse_view::PurseViewPlugin,
         parts_view::PartsViewPlugin,
+        police::PolicePlugin,
+        police_view::PoliceViewPlugin,
         tuning::TuningPlugin,
         quality::QualityPlugin::new(store),
     ));

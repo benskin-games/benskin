@@ -7,6 +7,8 @@ use benskin::{
     bike_motion::BikeMotionPlugin,
     bike_view::BikeViewPlugin,
     parts_view::PartsViewPlugin,
+    police::PolicePlugin,
+    police_view::PoliceViewPlugin,
     props::PropsViewPlugin,
     purse_view::PurseViewPlugin,
     riders::{RidersPlugin, Traffic},
@@ -39,16 +41,18 @@ fn bench() -> Result<AppExit, Box<dyn std::error::Error>> {
             .set(AssetPlugin { meta_check: AssetMetaCheck::Never, ..default() }),
     )
     .add_plugins((SimulationPlugin, ViewPlugin, BikeViewPlugin, BikeMotionPlugin, PropsViewPlugin))
-    .add_plugins((RunawayViewPlugin, PurseViewPlugin, PartsViewPlugin, RidePlugin::default()))
+    .add_plugins((RunawayViewPlugin, PurseViewPlugin, PartsViewPlugin, PoliceViewPlugin))
+    .add_plugins(RidePlugin::default())
     .add_plugins(BenchPlugin::new(options)?);
     if riders > 0 {
-        app.add_plugins((RidersPlugin, RidersViewPlugin)).insert_resource(Traffic {
+        app.add_plugins((RidersPlugin, RidersViewPlugin, PolicePlugin)).insert_resource(Traffic {
             from_the_front: riders.div_ceil(2),
             same_way: riders / 2,
             ..default()
         });
         let mut scene = app.world_mut().resource_mut::<Scene>();
-        scene.notes = vec![format!("no chase, and {riders} other riders on the street")];
+        scene.notes =
+            vec![format!("no chase, {riders} other riders and police checks on the street")];
     }
     Ok(app.run())
 }
