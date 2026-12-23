@@ -5,7 +5,7 @@ use std::{f32::consts::PI, time::Duration};
 use avian3d::prelude::*;
 use benskin::{
     SimulationPlugin,
-    bike::{Bike, Controls},
+    bike::{Bike, Controls, Feel},
     ground::Shape,
     hud::{HudPlugin, Learned},
     look::{
@@ -14,7 +14,7 @@ use benskin::{
     },
     view::ViewPlugin,
 };
-use benskin_sim::relief::Relief;
+use benskin_sim::{relief::Relief, riding::Handling};
 use bevy::{
     gizmos::GizmoAsset,
     input::{
@@ -49,6 +49,8 @@ fn new_app_with(store: impl LookSettingsStore) -> App {
         .init_resource::<Assets<GizmoAsset>>();
     app.add_plugins((MinimalPlugins, TransformPlugin, InputPlugin))
         .add_plugins((SimulationPlugin, ViewPlugin, HudPlugin, LookPlugin::new(store)))
+        // These tests count on the quick start and turns of the other riders.
+        .insert_resource(Feel(Handling::OTHERS))
         .insert_resource(TimeUpdateStrategy::ManualDuration(FRAME))
         .insert_resource(Shape(Relief::flat()));
     app.world_mut().spawn((

@@ -49,6 +49,7 @@ number from 7 to 22:
 | Key | Action |
 |---|---|
 | Up arrow or W | Accelerate |
+| Left Shift, held with the throttle | Ride slowly, at 18 km/h. A faster bike coasts down to it |
 | Down arrow or S | Brake. Once the bike has stopped, hold to reverse slowly |
 | Left and right arrows, or A and D | Steer |
 | Move the mouse after a click | Look around. The click captures the mouse, and Escape frees it |
@@ -56,7 +57,6 @@ number from 7 to 22:
 | Left thumb, dragged sideways | Steer |
 | Right thumb, held | Accelerate |
 | Right thumb, slid down | Brake. Once the bike has stopped, hold to reverse slowly |
-| T, or a third finger on the screen | Ride with the next handling, until [a person keeps one](../how-to/compare-handlings.md) |
 | Gamepad left stick | Steer |
 | Gamepad right trigger | Accelerate |
 | Gamepad left trigger | Brake. Once the bike has stopped, hold to reverse slowly |

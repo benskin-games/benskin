@@ -46,6 +46,10 @@ const CAMERA_CLEARANCE: f32 = 0.35;
 const CLOSEST_CAMERA: f32 = 0.05;
 /// A bike slower than this is stopped, in metres per second.
 const BIKE_STOPPED: f32 = 0.1;
+/// Held with the throttle, it rides slowly.
+const SLOW_KEY: KeyCode = KeyCode::ShiftLeft;
+/// Slowly enough for a bump, a crowd or a police check: 18 km/h.
+const SLOW_THROTTLE: f32 = 0.36;
 /// Keys that ride, which make the keyboard the device in use.
 const RIDING_KEYS: [KeyCode; 8] = [
     KeyCode::ArrowUp,
@@ -297,8 +301,10 @@ fn keyboard_controls(keys: &ButtonInput<KeyCode>) -> Controls {
     let axis = |positive: [KeyCode; 2], negative: [KeyCode; 2]| {
         f32::from(i8::from(keys.any_pressed(positive)) - i8::from(keys.any_pressed(negative)))
     };
+    let throttle = axis([KeyCode::ArrowUp, KeyCode::KeyW], [KeyCode::ArrowDown, KeyCode::KeyS]);
+    let slowly = throttle > 0.0 && keys.pressed(SLOW_KEY);
     Controls {
-        throttle: axis([KeyCode::ArrowUp, KeyCode::KeyW], [KeyCode::ArrowDown, KeyCode::KeyS]),
+        throttle: if slowly { SLOW_THROTTLE } else { throttle },
         steer: axis([KeyCode::ArrowLeft, KeyCode::KeyA], [KeyCode::ArrowRight, KeyCode::KeyD]),
     }
 }
@@ -834,6 +840,18 @@ mod tests {
         keys.press(KeyCode::ArrowDown);
         keys.press(KeyCode::KeyD);
         assert_eq!(keyboard_controls(&keys), Controls { throttle: -1.0, steer: -1.0 });
+    }
+
+    #[test]
+    fn shift_rides_slowly_and_leaves_the_brake_alone() {
+        let throttle = |key| {
+            let mut keys = ButtonInput::default();
+            keys.press(SLOW_KEY);
+            keys.press(key);
+            keyboard_controls(&keys).throttle
+        };
+        assert_eq!(throttle(KeyCode::ArrowUp), SLOW_THROTTLE);
+        assert_eq!(throttle(KeyCode::ArrowDown), -1.0);
     }
 
     #[test]
