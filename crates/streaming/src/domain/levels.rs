@@ -76,6 +76,14 @@ pub enum ChainError {
         /// Levels given.
         found: usize,
     },
+    /// The number of parts is not what the size needs.
+    #[error("expected {expected} parts, found {found}")]
+    PartCount {
+        /// Parts needed.
+        expected: usize,
+        /// Parts given.
+        found: usize,
+    },
     /// A level does not have the bytes its size needs.
     #[error("the {edge} px level needs {expected} bytes, found {found}")]
     LevelBytes {
@@ -111,6 +119,27 @@ pub fn check_chain(blocks: Blocks, edge: u32, lengths: &[usize]) -> Result<(), C
         }
     }
     Ok(())
+}
+
+/// Where one level is: in which part, and at which bytes of it.
+pub type Place = (usize, core::ops::Range<usize>);
+
+/// Finds each level of a texture of `edge` texels in its parts, the largest level first.
+///
+/// The parts are those of the files: one for each level over `smallest`, the largest first,
+/// then one with every level from `smallest` down to 1 px. `lengths` gives the bytes of each.
+///
+/// # Errors
+///
+/// Returns the first reason why the parts do not make the texture.
+pub fn place_levels(
+    blocks: Blocks,
+    edge: u32,
+    smallest: u32,
+    lengths: &[usize],
+) -> Result<Vec<Place>, ChainError> {
+    let _ = (blocks, edge, smallest, lengths);
+    Ok(Vec::new())
 }
 
 #[cfg(test)]
@@ -165,6 +194,62 @@ mod tests {
     #[test]
     fn sizes_are_empty_when_largest_is_under_smallest() {
         assert_eq!(sizes(64, 32).count(), 0);
+    }
+
+    mod parts {
+        use super::*;
+
+        const SMALL: usize = 5488;
+
+        #[test]
+        fn smallest_size_is_one_part_with_seven_levels() {
+            let places = place_levels(Blocks::BC7, 64, 64, &[SMALL]).unwrap();
+            assert_eq!(places.len(), 7);
+        }
+
+        #[test]
+        fn levels_of_the_smallest_size_follow_each_other_in_its_part() {
+            let places = place_levels(Blocks::BC7, 64, 64, &[SMALL]).unwrap();
+            assert_eq!(&places[..3], [(0, 0..4096), (0, 4096..5120), (0, 5120..5376)]);
+        }
+
+        #[test]
+        fn each_bigger_level_is_a_part_of_its_own() {
+            let places = place_levels(Blocks::BC7, 256, 64, &[65536, 16384, SMALL]).unwrap();
+            assert_eq!(&places[..3], [(0, 0..65536), (1, 0..16384), (2, 0..4096)]);
+        }
+
+        #[test]
+        fn missing_part_is_refused() {
+            assert_eq!(
+                place_levels(Blocks::BC7, 256, 64, &[65536, SMALL]),
+                Err(ChainError::PartCount { expected: 3, found: 2 })
+            );
+        }
+
+        #[test]
+        fn part_of_the_wrong_length_is_refused() {
+            assert_eq!(
+                place_levels(Blocks::BC7, 256, 64, &[65536, 10, SMALL]),
+                Err(ChainError::LevelBytes { edge: 128, expected: 16384, found: 10 })
+            );
+        }
+
+        #[test]
+        fn smallest_part_of_the_wrong_length_is_refused() {
+            assert_eq!(
+                place_levels(Blocks::BC7, 128, 64, &[16384, 100]),
+                Err(ChainError::LevelBytes { edge: 64, expected: SMALL, found: 100 })
+            );
+        }
+
+        #[test]
+        fn size_that_is_not_a_power_of_two_is_refused() {
+            assert_eq!(
+                place_levels(Blocks::BC7, 100, 64, &[SMALL]),
+                Err(ChainError::NotAPowerOfTwo { edge: 100 })
+            );
+        }
     }
 
     fn lengths(edge: u32) -> Vec<usize> {

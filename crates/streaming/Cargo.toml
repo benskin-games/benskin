@@ -8,6 +8,10 @@ license.workspace = true
 repository.workspace = true
 publish.workspace = true
 
+[features]
+# The tests that every adapter of a port passes, and adapters in memory to test against.
+testkit = []
+
 [dependencies]
 bevy.workspace = true
 thiserror.workspace = true

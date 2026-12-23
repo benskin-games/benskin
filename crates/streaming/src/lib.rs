@@ -6,6 +6,11 @@
 //! The crate has three rings, and each one knows only the rings before it:
 //!
 //! - [`domain`]: the rules, as pure functions and one state machine.
-//! - [`ports`]: what the rules need from outside, as traits.
+//! - [`ports`]: what the rules need from outside, as traits, with the tests every adapter passes.
+//! - [`usecase`]: one frame of streaming, written against the ports.
 
 pub mod domain;
+#[cfg(any(test, feature = "testkit"))]
+pub mod memory;
+pub mod ports;
+pub mod usecase;
