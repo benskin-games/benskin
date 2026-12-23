@@ -1,8 +1,11 @@
-//! Lines spoken by the six passengers, in French and English.
+//! Lines spoken by the six passengers, in French and English. Those of officers, bandits and
+//! runaway clients are in [`strangers`].
 //!
 //! Each joke comes in three versions: the team keeps one or none. French comes
 //! first; the English line is written as its own joke, not as a translation.
 //! A line with a word that waits for a local confirmation sets `unsure`.
+
+pub mod strangers;
 
 /// A language the game speaks.
 #[derive(Debug, Clone, Copy, PartialEq, Eq)]
@@ -18,7 +21,7 @@ impl Language {
     pub const ALL: [Self; 2] = [Self::Fr, Self::En];
 }
 
-/// When a passenger says a joke.
+/// When someone says a joke.
 #[derive(Debug, Clone, Copy, PartialEq, Eq)]
 pub enum Moment {
     /// Climbing on the bike.
@@ -33,6 +36,30 @@ pub enum Moment {
     Street,
     /// Paying at the end of the ride.
     Paying,
+    /// An officer waves the driver down.
+    Hail,
+    /// The driver stops, and the officer looks at the papers.
+    Papers,
+    /// The driver pulls over to bargain with the officer.
+    Bargain,
+    /// The driver rides through the check.
+    Fled,
+    /// A bandit says where to go.
+    Destination,
+    /// A bandit hears the price of the ride.
+    Fare,
+    /// The driver notices the bike that follows the bandit.
+    SecondBike,
+    /// The driver turns towards a lit crossroads, away from where the bandit wants to go.
+    Rerouted,
+    /// A client who will flee looks for a way off: the clue.
+    LooksAround,
+    /// The client jumps off without paying.
+    Jumps,
+    /// The driver rides after the client.
+    Chased,
+    /// The driver catches the client, who pays.
+    Caught,
 }
 
 /// One version of a joke, in French and English.
@@ -740,7 +767,7 @@ mod tests {
 
     /// Words that mark French. This is not a language detector: it is only
     /// sharp enough to see a French and an English line traded places.
-    const FRENCH_MARKERS: &[&str] = &[
+    pub(super) const FRENCH_MARKERS: &[&str] = &[
         "le",
         "la",
         "les",
@@ -825,7 +852,7 @@ mod tests {
     ];
 
     /// Words that mark English, as opposed to [`FRENCH_MARKERS`].
-    const ENGLISH_MARKERS: &[&str] = &[
+    pub(super) const ENGLISH_MARKERS: &[&str] = &[
         "the", "an", "you", "your", "i", "it", "is", "are", "was", "were", "be", "been", "my",
         "we", "our", "us", "he", "she", "her", "his", "they", "them", "and", "or", "but", "to",
         "of", "in", "at", "for", "with", "this", "that", "these", "those", "never", "just", "even",
@@ -838,7 +865,7 @@ mod tests {
         "okay", "i'm", "i'll", "i've", "we're", "it's", "let's",
     ];
 
-    fn marker_score(text: &str, markers: &[&str]) -> usize {
+    pub(super) fn marker_score(text: &str, markers: &[&str]) -> usize {
         text.split(|c: char| !(c.is_alphabetic() || c == '\''))
             .map(|word| word.trim_matches('\'').to_lowercase())
             .filter(|word| markers.contains(&word.as_str()))
