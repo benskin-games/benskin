@@ -16,7 +16,7 @@ use avian3d::prelude::{Collider, RigidBody, Sensor};
 use benskin::{
     SimulationPlugin,
     bike::{self, Bike, Controls},
-    bike_view::BikeViewPlugin,
+    bike_view::{BikeBoxes, BikeViewPlugin, Driver},
     ground::Shape,
     hazard::Pothole,
     lamps::{Headlamp, StreetLamp, headlamp_share, street_lamp_share},
@@ -790,6 +790,45 @@ fn the_beam_starts_at_the_headlamp_of_the_model_and_the_bike_is_matte() {
     let materials = app.world().resource::<Assets<StandardMaterial>>();
     assert!(materials.iter().any(|(_, material)| material.base_color_texture.is_some()));
     assert!(materials.iter().all(|(_, material)| material.reflectance == 0.0), "the bike shines");
+}
+
+/// The boxes and the driver get plain materials, which shine until the light takes the shine off.
+#[test]
+fn the_boxes_of_the_bike_and_its_driver_are_matte() {
+    // With no model to load, the boxes stay.
+    let mut app = App::new();
+    app.add_plugins((
+        DefaultPlugins
+            .set(AssetPlugin { file_path: "no-such-folder".into(), ..default() })
+            .set(RenderPlugin {
+                render_creation: WgpuSettings { backends: None, ..default() }.into(),
+                ..default()
+            })
+            .disable::<WinitPlugin>()
+            .disable::<LogPlugin>(),
+        SimulationPlugin,
+        ViewPlugin,
+        BikeViewPlugin,
+    ));
+    app.finish();
+    app.cleanup();
+    for _ in 0..3 {
+        app.update();
+    }
+    let world = app.world_mut();
+    let boxes = world.query_filtered::<Entity, With<BikeBoxes>>().single(world).unwrap();
+    let driver = world.query_filtered::<Entity, With<Driver>>().single(world).unwrap();
+    let mut children = world.query::<&Children>();
+    let mut drawn = world.query::<&MeshMaterial3d<StandardMaterial>>();
+    let materials = world.resource::<Assets<StandardMaterial>>();
+    let shine: Vec<f32> = children
+        .query(world)
+        .iter_descendants(boxes)
+        .chain([driver])
+        .filter_map(|part| drawn.get(world, part).ok())
+        .map(|material| materials.get(&material.0).unwrap().reflectance)
+        .collect();
+    assert_eq!(shine, [0.0; 6], "frame, handlebar, two wheels, stand and driver");
 }
 
 /// The share of the contrast that moon and headlamp alone give a bump or a pothole, which it keeps
