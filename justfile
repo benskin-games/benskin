@@ -19,6 +19,14 @@ play:
 ride days="500":
     cargo run --release -q -p benskin-sim --bin ride -- {{ days }}
 
+# Ride the street alone for two minutes and report what each frame costs; see docs/how-to/measure-frame-times.md
+bench *options:
+    BENSKIN_COMMIT="$(git describe --always --dirty --abbrev=40 --exclude '*')" cargo run --release -p benskin --features bench --bin bench -- {{ options }}
+
+# Show what changed between two reports of `just bench`
+bench-compare before after:
+    node scripts/bench-compare.mjs "{{ before }}" "{{ after }}"
+
 # Everything CI checks
 check: guard docs lint test
 

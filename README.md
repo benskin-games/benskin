@@ -14,6 +14,7 @@ just play
 ```
 
 - [Release a daily build](docs/how-to/release-a-daily-build.md) (how-to)
+- [Measure frame times](docs/how-to/measure-frame-times.md) (how-to)
 - [Layout, features and controls](docs/reference/layout.md) (reference)
 - [Budgets: 60 frames per second and what it allows](docs/reference/budgets.md) (reference)
 - [Decisions](docs/decisions/README.md) (explanation)
