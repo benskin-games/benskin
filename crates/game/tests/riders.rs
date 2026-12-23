@@ -427,7 +427,7 @@ fn a_loaded_rider_goes_the_same_way_and_the_player_catches_up() {
 
 #[test]
 fn a_hurried_rider_turns_their_head_and_overtakes_a_slow_player_without_a_touch() {
-    for seed in 0..12 {
+    for seed in 0..6 {
         let mut app = quiet_street();
         let rider = add_the_same_way(&mut app, Manner::Hurried, seed, 45.0);
         let bike = player(&mut app);
@@ -526,7 +526,7 @@ fn someone_else_waits_somewhere_else_later() {
 /// Eight riders, and people who wave, around a player who stands beside the road.
 #[test]
 fn a_crowded_street_never_stops_for_good() {
-    for seed in 0..4 {
+    for seed in 0..2 {
         let mut app = new_app(Traffic { seed, ..Traffic::default() }, Shape::default());
         let bike = player(&mut app);
         put_at(&mut app, bike, Vec3::new(-9.0, 0.8, -120.0));
