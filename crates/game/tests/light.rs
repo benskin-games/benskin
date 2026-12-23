@@ -523,8 +523,11 @@ fn drawn_corners(app: &mut App, until: f32) -> Vec<Corner> {
     let looks = looks.iter(world).filter(|(.., range)| range.end_margin.end == until);
     looks
         .flat_map(|(place, mesh, _)| {
-            let mesh = meshes.get(&mesh.0).unwrap();
-            let places = mesh.attribute(Mesh::ATTRIBUTE_POSITION).unwrap().as_float3().unwrap();
+            let Some(mesh) = meshes.get(&mesh.0) else { unreachable!("a mesh without asset") };
+            let positions = mesh.attribute(Mesh::ATTRIBUTE_POSITION);
+            let Some(places) = positions.and_then(|values| values.as_float3()) else {
+                unreachable!("a mesh without positions")
+            };
             let places = places.iter().map(|&at| Vec3::from(at) + place.translation());
             places.zip(normals(mesh)).collect::<Vec<_>>()
         })
@@ -559,7 +562,8 @@ fn pothole_walls(app: &mut App) -> Vec<(Vec3, [Vec3; 2])> {
                 let wanted = Vec2::new(hole.x, hole.z + along);
                 let distance = |corner: &Corner| corner.0.xz().distance(wanted);
                 let nearest = corners.iter().min_by(|a, b| distance(a).total_cmp(&distance(b)));
-                nearest.unwrap().1
+                let Some(&(_, normal)) = nearest else { unreachable!("an empty ground") };
+                normal
             });
             walls.push((hole, wall));
         }
