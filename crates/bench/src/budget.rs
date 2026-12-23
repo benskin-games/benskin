@@ -37,7 +37,28 @@ impl Budgets {
     }
 
     fn from_page(page: &str) -> Result<Self, BudgetError> {
-        todo!("{}", page.len())
+        Ok(Self {
+            frame_ms: limit(page, "Frame time", " of ms")?,
+            physics_ms: limit(page, "Physics and rules", " of ms")?,
+            triangles: limit(page, "Triangles on screen", "")?,
+            draw_calls: limit(page, "Draw calls", "")?,
+            memory_mb: limit(page, "Memory", " of MB")?,
+        })
+    }
+}
+
+/// The number that starts the second cell of `row`, when the right unit follows it.
+fn limit(page: &str, row: &'static str, unit: &'static str) -> Result<f64, BudgetError> {
+    let error = BudgetError { row, unit };
+    let cells = page.lines().map(|line| line.split('|').map(str::trim).collect::<Vec<_>>());
+    let cell =
+        cells.filter(|cells| cells.get(1) == Some(&row)).find_map(|cells| cells.get(2).copied());
+    let mut words = cell.unwrap_or_default().split_whitespace();
+    let number = words.next().and_then(|number| number.replace(',', "").parse().ok());
+    let wanted = unit.trim_start_matches(" of ");
+    match number {
+        Some(number) if wanted.is_empty() || words.next() == Some(wanted) => Ok(number),
+        _ => Err(error),
     }
 }
 

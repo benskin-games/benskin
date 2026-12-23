@@ -1,5 +1,7 @@
 //! What a person may change about a run.
 
+#[cfg(not(target_arch = "wasm32"))]
+use std::time::{SystemTime, UNIX_EPOCH};
 use std::{path::PathBuf, time::Duration};
 
 use bevy::{
@@ -7,12 +9,18 @@ use bevy::{
     window::{PresentMode, WindowResolution},
 };
 
+#[cfg(not(target_arch = "wasm32"))]
+use crate::machine::COMMIT;
+
+/// The widest and highest picture that every graphics chip can draw, in pixels.
+const LARGEST: u32 = 8_192;
+
 /// Why the command line was refused.
 #[derive(Debug, thiserror::Error, PartialEq, Eq)]
 pub enum OptionError {
     /// No option has this name.
     #[error(
-        "unknown option {0}. The options are --refresh-limit, --slow-ms N, --seconds N and --out FILE"
+        "unknown option {0}. The options are --refresh-limit, --slow-ms N, --seconds N, --size WxH and --out FILE"
     )]
     Unknown(String),
     /// The option needs a value it did not get, or cannot use.
@@ -29,7 +37,9 @@ pub struct BenchOptions {
     pub measured: Duration,
     /// Keeps the refresh limit of the screen on. A browser always keeps it on.
     pub refresh_limit: bool,
-    /// Slows each frame down on purpose, to check that the report shows it.
+    /// The size of the window, in pixels. A phone and a browser ignore it.
+    pub size: UVec2,
+    /// Slows the game down on purpose in each frame, to check that the report shows it.
     pub slow_by: Duration,
     /// Where to write the JSON. The log always gets it.
     pub output: Option<PathBuf>,
@@ -41,6 +51,7 @@ impl Default for BenchOptions {
             warm_up: Duration::from_secs(5),
             measured: Duration::from_secs(120),
             refresh_limit: cfg!(target_arch = "wasm32"),
+            size: UVec2::new(1280, 720),
             slow_by: Duration::ZERO,
             output: None,
         }
@@ -50,14 +61,38 @@ impl Default for BenchOptions {
 impl BenchOptions {
     /// Reads the command line, without the name of the program.
     ///
+    /// The JSON goes to a new file in `target/bench`. A phone and a browser have no command
+    /// line: they take the default options, which only write to the log.
+    ///
     /// # Errors
     ///
     /// When an option is unknown, or its value is missing or of no use.
     pub fn from_args(args: impl IntoIterator<Item = String>) -> Result<Self, OptionError> {
-        todo!("{}", args.into_iter().count())
+        const SECONDS: OptionError = OptionError::Value("--seconds", "a time over 0");
+        const SLOW: OptionError = OptionError::Value("--slow-ms", "a time of 0 or more");
+        const OUT: OptionError = OptionError::Value("--out", "a file");
+        const SIZE: OptionError = OptionError::Value("--size", "a width and a height, as 1280x720");
+
+        let mut options = Self { output: new_file(), ..Self::default() };
+        let mut args = args.into_iter();
+        while let Some(arg) = args.next() {
+            match arg.as_str() {
+                "--refresh-limit" => options.refresh_limit = true,
+                "--seconds" => {
+                    let time = duration(args.next(), 1.0).filter(|time| !time.is_zero());
+                    options.measured = time.ok_or(SECONDS)?;
+                }
+                "--slow-ms" => options.slow_by = duration(args.next(), 1_000.0).ok_or(SLOW)?,
+                "--size" => options.size = size(args.next()).ok_or(SIZE)?,
+                "--out" => options.output = Some(args.next().ok_or(OUT)?.into()),
+                _ => return Err(OptionError::Unknown(arg)),
+            }
+        }
+        Ok(options)
     }
 
-    /// The window to measure in: always 1280 by 720 pixels, so two runs draw as much.
+    /// The window to measure in. Its pixels do not depend on the screen, so two runs draw as
+    /// much.
     ///
     /// A phone and a browser ignore the size and use the whole screen or page.
     #[must_use]
@@ -67,7 +102,7 @@ impl BenchOptions {
         WindowPlugin {
             primary_window: Some(Window {
                 title: title.into(),
-                resolution: WindowResolution::new(1280, 720).with_scale_factor_override(1.0),
+                resolution: WindowResolution::from(self.size).with_scale_factor_override(1.0),
                 resizable: false,
                 present_mode,
                 canvas: Some("#game".into()),
@@ -77,6 +112,33 @@ impl BenchOptions {
             ..default()
         }
     }
+}
+
+fn duration(value: Option<String>, units_per_second: f64) -> Option<Duration> {
+    let value: f64 = value?.parse().ok()?;
+    Duration::try_from_secs_f64(value / units_per_second).ok()
+}
+
+fn size(value: Option<String>) -> Option<UVec2> {
+    let value = value?;
+    let (width, height) = value.split_once('x')?;
+    let pixels = |text: &str| text.parse().ok().filter(|pixels| (1..=LARGEST).contains(pixels));
+    Some(UVec2::new(pixels(width)?, pixels(height)?))
+}
+
+/// A browser has no files, and no clock to name them with.
+#[cfg(target_arch = "wasm32")]
+fn new_file() -> Option<PathBuf> {
+    None
+}
+
+/// A new file for each run, in a folder that git ignores.
+#[cfg(not(target_arch = "wasm32"))]
+fn new_file() -> Option<PathBuf> {
+    let commit = COMMIT.unwrap_or("unknown");
+    let short = commit.get(..12).unwrap_or(commit);
+    let seconds = SystemTime::now().duration_since(UNIX_EPOCH).unwrap_or_default().as_secs();
+    Some(format!("target/bench/{short}-{seconds}.json").into())
 }
 
 #[cfg(test)]
@@ -112,8 +174,17 @@ mod tests {
     }
 
     #[test]
+    fn the_picture_has_the_size_that_was_asked() {
+        assert_eq!(read("").unwrap().size, UVec2::new(1280, 720));
+        assert_eq!(read("--size 320x180").unwrap().size, UVec2::new(320, 180));
+    }
+
+    #[test]
     fn a_missing_or_useless_value_is_refused() {
         for line in ["--seconds", "--seconds 0", "--seconds -3", "--seconds NaN", "--slow-ms x"] {
+            assert!(matches!(read(line), Err(OptionError::Value(..))), "{line}: {:?}", read(line));
+        }
+        for line in ["--size", "--size 320", "--size 0x180", "--size 320x", "--size 320x99999"] {
             assert!(matches!(read(line), Err(OptionError::Value(..))), "{line}: {:?}", read(line));
         }
     }

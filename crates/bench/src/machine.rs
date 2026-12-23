@@ -4,6 +4,9 @@ use bevy::render::renderer::RenderAdapterInfo;
 
 use crate::report::{ChipKind, Graphics};
 
+/// The commit that was built, when the build says it.
+pub(crate) const COMMIT: Option<&str> = option_env!("BENSKIN_COMMIT");
+
 /// The most memory this program held so far, in megabytes.
 ///
 /// Only Linux and Android say it without a new dependency.
@@ -15,7 +18,9 @@ pub(crate) fn peak_memory_mb() -> Option<f64> {
 }
 
 fn peak_memory_in(status: &str) -> Option<f64> {
-    todo!("{}", status.len())
+    let line = status.lines().find_map(|line| line.strip_prefix("VmHWM:"))?;
+    let kibibytes: f64 = line.trim().strip_suffix("kB")?.trim().parse().ok()?;
+    Some(kibibytes * 1_024.0 / 1_000_000.0)
 }
 
 /// The name of the processor, where the system writes it in a file.
@@ -27,7 +32,8 @@ pub(crate) fn processor() -> Option<String> {
 }
 
 fn processor_in(cpuinfo: &str) -> Option<String> {
-    todo!("{}", cpuinfo.len())
+    let line = cpuinfo.lines().find(|line| line.starts_with("model name"))?;
+    Some(line.split_once(':')?.1.trim().to_owned())
 }
 
 pub(crate) fn graphics(info: &RenderAdapterInfo) -> Graphics {
@@ -42,7 +48,15 @@ pub(crate) fn graphics(info: &RenderAdapterInfo) -> Graphics {
 
 /// `claim` is the type the driver gives. A name known for software wins over it.
 fn chip_kind(claim: &str, name: &str) -> ChipKind {
-    todo!("{claim} {name}")
+    const SOFTWARE: [&str; 5] = ["llvmpipe", "lavapipe", "softpipe", "swiftshader", "basic render"];
+    let name = name.to_lowercase();
+    if claim == "Cpu" || SOFTWARE.iter().any(|software| name.contains(software)) {
+        return ChipKind::Software;
+    }
+    match claim {
+        "DiscreteGpu" | "IntegratedGpu" => ChipKind::Real,
+        _ => ChipKind::Unknown,
+    }
 }
 
 #[cfg(test)]

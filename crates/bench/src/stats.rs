@@ -15,14 +15,26 @@ impl Summary {
     /// Reads `numbers`, in any order. Nothing measured gives nothing.
     #[must_use]
     pub fn of(numbers: &[f64]) -> Option<Self> {
-        todo!("{}", numbers.len())
+        let mut sorted = numbers.to_vec();
+        sorted.sort_by(f64::total_cmp);
+        let worst = *sorted.last()?;
+        let middle = sorted.len() / 2;
+        let median = if sorted.len().is_multiple_of(2) {
+            f64::midpoint(sorted[middle - 1], sorted[middle])
+        } else {
+            sorted[middle]
+        };
+        // The nearest rank: a number that was measured, never one between two.
+        let p99 = sorted[(sorted.len() * 99).div_ceil(100) - 1];
+        Some(Self { median, p99, worst })
     }
 }
 
 /// How many of `numbers` are over `limit`, in percent. Nothing measured gives nothing.
 #[must_use]
 pub fn percent_over(numbers: &[f64], limit: f64) -> Option<f64> {
-    todo!("{} {limit}", numbers.len())
+    let over = numbers.iter().filter(|number| **number > limit).count();
+    (!numbers.is_empty()).then(|| over as f64 * 100.0 / numbers.len() as f64)
 }
 
 /// Whether frames of `median_ms` follow a screen of `refresh_hz`.
@@ -30,7 +42,8 @@ pub fn percent_over(numbers: &[f64], limit: f64) -> Option<f64> {
 /// A driver may keep the refresh limit on when the game asks to lift it.
 #[must_use]
 pub fn follows_the_screen(median_ms: f64, refresh_hz: f64) -> bool {
-    todo!("{median_ms} {refresh_hz}")
+    const TOLERANCE: f64 = 0.02;
+    (median_ms * refresh_hz / 1_000.0 - 1.0).abs() < TOLERANCE
 }
 
 #[cfg(test)]

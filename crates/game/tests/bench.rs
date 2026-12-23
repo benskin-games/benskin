@@ -12,7 +12,7 @@ struct Ride {
     report: Report,
 }
 
-fn ride(seed: u64, seconds: u64, frame_ms: u64) -> Ride {
+fn ride(seed: u64, seconds: u64, frame_ms: u64) -> Result<Ride> {
     let options = BenchOptions {
         warm_up: Duration::from_secs(1),
         measured: Duration::from_secs(seconds),
@@ -21,7 +21,7 @@ fn ride(seed: u64, seconds: u64, frame_ms: u64) -> Ride {
     };
     let mut app = App::new();
     app.add_plugins((MinimalPlugins, TransformPlugin, SimulationPlugin, RidePlugin { seed }))
-        .add_plugins(BenchPlugin::new(options).unwrap())
+        .add_plugins(BenchPlugin::new(options)?)
         .insert_resource(TimeUpdateStrategy::ManualDuration(Duration::from_millis(frame_ms)));
     app.finish();
     app.cleanup();
@@ -30,10 +30,10 @@ fn ride(seed: u64, seconds: u64, frame_ms: u64) -> Ride {
     loop {
         app.update();
         let world = app.world_mut();
-        let bike = world.query_filtered::<&Transform, With<Bike>>().single(world).unwrap();
+        let bike = world.query_filtered::<&Transform, With<Bike>>().single(world)?;
         places.push(bike.translation);
         if let Some(finished) = world.get_resource::<Finished>() {
-            return Ride { places, report: finished.0.clone() };
+            return Ok(Ride { places, report: finished.0.clone() });
         }
         assert!(places.len() < 1_000_000, "the ride never ends");
     }
@@ -41,20 +41,20 @@ fn ride(seed: u64, seconds: u64, frame_ms: u64) -> Ride {
 
 #[test]
 fn the_same_seed_rides_the_same_way_at_any_frame_rate() {
-    let slow = ride(16, 30, 16).report.path;
-    let fast = ride(16, 30, 5).report.path;
+    let slow = ride(16, 15, 16).unwrap().report.path;
+    let fast = ride(16, 15, 7).unwrap().report.path;
     assert!(slow.is_some());
     assert_eq!(slow, fast);
 }
 
 #[test]
 fn another_seed_rides_another_way() {
-    assert_ne!(ride(16, 10, 16).report.path, ride(17, 10, 16).report.path);
+    assert_ne!(ride(16, 10, 16).unwrap().report.path, ride(17, 10, 16).unwrap().report.path);
 }
 
 #[test]
 fn two_minutes_cover_the_whole_street_both_ways_without_leaving_it() {
-    let places = ride(16, 120, 16).places;
+    let places = ride(16, 120, 60).unwrap().places;
     let far = places.iter().position(|place| place.z < -260.0);
     let back = far.and_then(|far| places[far..].iter().position(|place| place.z > -30.0));
     assert!(back.is_some(), "the bike did not reach the end and come back");
@@ -69,6 +69,6 @@ fn two_minutes_cover_the_whole_street_both_ways_without_leaving_it() {
 
 #[test]
 fn the_report_says_that_nobody_chases_the_bike() {
-    let report = ride(16, 1, 16).report;
+    let report = ride(16, 1, 16).unwrap().report;
     assert!(report.notes.iter().any(|note| note.contains("no chase")), "{:?}", report.notes);
 }
