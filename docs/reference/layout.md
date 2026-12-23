@@ -2,11 +2,12 @@
 
 | Path | Holds | Depends on |
 |---|---|---|
-| `crates/sim` | Rules of encounters, potholes, puddles, goats, client comfort, money, simulated days, the six passengers' lines | No engine |
-| `crates/game` | Bike, clients, street with bumps, potholes, puddles and goats, camera, input | Bevy, Avian, `crates/sim` |
+| `crates/sim` | Rules of encounters, the shape of the ground, how a bike rides, other moto-taxis, a touch between two bikes, potholes, puddles, goats, weather, client comfort, money, purchases, simulated days, the six passengers' lines | No engine |
+| `crates/game` | Bike, clients, other moto-taxis, uneven ground, street with bumps, potholes, puddles and goats, wooden bench, model of the bike, sky, rain, camera, input, marks and hints for the thumbs, signs above the clients, texture limits of each tier | Bevy, Avian, `crates/sim`, `crates/streaming` |
 | `crates/updater` | Desktop updates | Velopack |
 | `data/tariffs.toml` | Every price and duration | Nothing |
-| `web/index.html`, `Trunk.toml` | The page that hosts the browser version, and how it is built | Trunk |
+| `web`, `Trunk.toml` | The page that hosts the browser version, its loading bar and messages, and how it is built | Trunk |
+| `scripts` | The checks of the browser build's size and of the models' source file, the comparison of two bench reports, and the version, date and commit on its page | Node |
 | `docs/decisions` | Architecture decisions | Nothing |
 
 ## Features of `crates/game`
@@ -14,19 +15,37 @@
 | Feature | Default | Effect |
 |---|---|---|
 | `self-update` | Off | Adds `crates/updater`. Only GitHub desktop builds turn it on |
+| `bench` | Off | Adds `crates/bench` and the ride of `just bench`. No store build turns it on |
 
 ## Environment variables at build time
 
 | Variable | Effect |
 |---|---|
 | `BENSKIN_DAILY` | The build follows pre-releases |
+| `BENSKIN_COMMIT` | The commit that a bench report names. `just bench` sets it |
+| `VERSION` | The version on the browser page: `local` by default, required when `CI` is set |
 
 ## Controls
 
 | Key | Action |
 |---|---|
 | Up arrow or W | Accelerate |
-| Down arrow or S | Brake, then reverse |
+| Down arrow or S | Brake. Once the bike has stopped, hold to reverse slowly |
 | Left and right arrows, or A and D | Steer |
 | Left thumb, dragged sideways | Steer |
 | Right thumb, held | Accelerate |
+| Right thumb, slid down | Brake. Once the bike has stopped, hold to reverse slowly |
+| N, not in release builds | Skip to the next change of weather |
+| F2 | Swap what the left and right thumbs do, until the game closes. No menu has this option yet |
+| Both thumbs, slid together until they nearly touch, when the bike has stopped | The same swap |
+
+## On the screen
+
+The game draws no button.
+
+| What | When |
+|---|---|
+| A thin, light mark | Under each thumb that touches the screen |
+| Hints for the thumbs | Until the player has steered, accelerated and braked, or has used the keyboard. They come back when the game starts again |
+| The hint to swap the thumbs | Once, for three seconds, when the bike stops and the player knows the other gestures |
+| A yellow exclamation mark | Above the head of each client who is not calm |
