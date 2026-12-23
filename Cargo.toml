@@ -20,9 +20,10 @@ bevy = { version = "=0.20.1", default-features = false, features = [
     "default_app",
     "std",
     "bevy_winit",
+    "bevy_gilrs",
     "default_font",
     "multi_threaded",
-    "webgl2",
+    "webgpu",
     "x11",
     "3d_bevy_render",
 ] }

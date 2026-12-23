@@ -10,8 +10,9 @@ use bevy::{
 };
 
 use crate::{
-    SimulationPlugin, bike_view::BikeViewPlugin, hud::HudPlugin, props::PropsViewPlugin,
-    riders::RidersPlugin, riders_view::RidersViewPlugin, view::ViewPlugin,
+    add_game_plugins,
+    look::{self, LookPlugin},
+    quality,
 };
 
 #[cfg(any(debug_assertions, feature = "android-test"))]
@@ -38,9 +39,9 @@ pub fn main() -> AppExit {
     );
     #[cfg(any(debug_assertions, feature = "android-test"))]
     app.add_plugins(frame_log::FrameLogPlugin);
-    app.add_plugins((SimulationPlugin, ViewPlugin, BikeViewPlugin, PropsViewPlugin, HudPlugin))
-        .add_plugins((RidersPlugin, RidersViewPlugin))
-        .run()
+    add_game_plugins(&mut app, quality::platform_store());
+    app.add_plugins(LookPlugin::new(look::platform_store()));
+    app.run()
 }
 
 fn window() -> Window {

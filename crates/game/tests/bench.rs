@@ -140,7 +140,16 @@ fn the_bench_shows_everything_that_the_game_shows() {
             .map(String::from)
             .collect()
     };
-    let game = shown(include_str!("../src/app.rs"));
+    // The app's plugin list lives in `add_game_plugins` (lib.rs); all three files are read so
+    // that moving a plugin among them cannot blind this check.
+    let game: BTreeSet<String> = [
+        include_str!("../src/main.rs"),
+        include_str!("../src/app.rs"),
+        include_str!("../src/lib.rs"),
+    ]
+    .into_iter()
+    .flat_map(&shown)
+    .collect();
     assert!(!game.is_empty());
     assert_eq!(shown(include_str!("../src/bin/bench.rs")), game);
 }
