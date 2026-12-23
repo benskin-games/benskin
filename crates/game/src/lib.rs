@@ -6,6 +6,7 @@ use bevy::prelude::*;
 #[cfg(feature = "bench")]
 pub mod bench;
 pub mod bike;
+pub mod bike_motion;
 pub mod bike_view;
 pub mod client;
 pub mod clouds;

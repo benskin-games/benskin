@@ -3,6 +3,7 @@
 
 use benskin::{
     SimulationPlugin,
+    bike_motion::BikeMotionPlugin,
     bike_view::BikeViewPlugin,
     hud::HudPlugin,
     look::{self, LookPlugin},
@@ -40,6 +41,6 @@ fn main() -> AppExit {
             HudPlugin,
             LookPlugin::new(look::platform_store()),
         ))
-        .add_plugins((RidersPlugin, RidersViewPlugin))
+        .add_plugins((BikeMotionPlugin, RidersPlugin, RidersViewPlugin))
         .run()
 }
