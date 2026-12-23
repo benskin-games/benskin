@@ -4,6 +4,7 @@ use avian3d::prelude::*;
 use bevy::prelude::*;
 
 pub mod bike;
+pub mod bike_view;
 pub mod client;
 pub mod clouds;
 pub mod ground;
@@ -12,6 +13,7 @@ pub mod props;
 pub mod showers;
 pub mod sky;
 pub mod street;
+pub mod textures;
 pub mod touch;
 pub mod view;
 pub mod weather;

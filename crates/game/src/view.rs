@@ -6,6 +6,7 @@ use benskin_sim::{
     comfort::Mood,
     relief::{Relief, Surface},
 };
+use benskin_streaming::plugin::{StreamingPlugin, StreamingViewer};
 use bevy::{
     asset::RenderAssetUsages,
     camera::visibility::VisibilityRange,
@@ -24,6 +25,7 @@ use crate::{
     hazard::{self, Goat, Puddle},
     sky::SkyPlugin,
     street::{self, Bump},
+    textures::{self, TextureTier},
     touch,
 };
 
@@ -39,7 +41,7 @@ const CHARCOAL: Color = Color::srgb_u8(0x1e, 0x1b, 0x1a);
 pub(crate) const CREAM: Color = Color::srgb_u8(0xea, 0xdf, 0xc8);
 
 /// Taller than the client behind, so the camera sees both.
-const DRIVER_SIZE: Vec3 = Vec3::new(0.45, 1.15, 0.4);
+pub(crate) const DRIVER_SIZE: Vec3 = Vec3::new(0.45, 1.15, 0.4);
 
 // On level ground, sun and sky add up to 1 for the camera: the ground shows its approved colours.
 pub(crate) const SUNLIGHT: f32 = 4_900.0;
@@ -97,6 +99,7 @@ impl Plugin for ViewPlugin {
         let earth = StandardMaterial { perceptual_roughness: DRY_ROUGHNESS, ..default() };
         let earth = world.resource_mut::<Assets<StandardMaterial>>().add(earth);
         app.insert_resource(Earth(earth))
+            .add_plugins(StreamingPlugin::<StandardMaterial>::new(TextureTier::Low.config()))
             .insert_resource(GlobalAmbientLight { brightness: SKY_LIGHT, ..default() })
             .add_plugins(SkyPlugin)
             .add_systems(Startup, spawn_camera)
@@ -117,6 +120,7 @@ fn spawn_camera(mut commands: Commands) {
         Camera3d::default(),
         Tonemapping::None,
         Transform::from_translation(CAMERA_OFFSET).looking_at(Vec3::Y * LOOKS_AT, Vec3::Y),
+        StreamingViewer::new(textures::LOOKAHEAD),
     ));
     commands.spawn((
         DirectionalLight { illuminance: SUNLIGHT, ..default() },
