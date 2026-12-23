@@ -30,6 +30,12 @@ const CHANGE: f32 = 7.0;
 /// Turns the approved red earth into the approved wet earth, and darkens the rest alike.
 const SOAKED_TINT: f32 = 0.38;
 const SOAKED_ROUGHNESS: f32 = 0.45;
+/// How much soaked ground mirrors: what Bevy gives a material by default. Dry ground is matte.
+const SOAKED_REFLECTANCE: f32 = 0.5;
+
+/// The share of what the weather does to the sun that it does to the moon. The moon is what shows
+/// the road at night, so the rain leaves 0.75 of it, and not the 0.4 that it leaves of the sun.
+const DONE_TO_THE_MOON: f32 = 5.0 / 12.0;
 
 /// Share of its colour by day that the sky keeps under the clouds of the rain.
 const UNDER_THE_CLOUDS: f32 = 0.6;
@@ -118,6 +124,12 @@ impl Air {
         }
     }
 
+    /// Share of the light of the sun or the moon that comes through at this hour.
+    fn through(&self, light: &Daylight) -> f32 {
+        let moon = 1.0 + (self.sunlight - 1.0) * DONE_TO_THE_MOON;
+        moon + (self.sunlight - moon) * light.sun_is_up
+    }
+
     /// The colour of the sky at this hour. Clouds of the rain hide the colours of the evening.
     fn sky(&self, light: &Daylight) -> LinearRgba {
         // Squared: seen from the lit street, the sky darkens sooner than the ground.
@@ -186,7 +198,7 @@ pub(crate) struct StreetLight {
 
 impl StreetLight {
     fn of(light: &Daylight, air: &Air) -> Self {
-        let sun = light.sun * (light.sunlight * air.sunlight);
+        let sun = light.sun * (light.sunlight * air.through(light));
         let glow = light.glow * (light.skylight * air.sky_light);
         Self { sky: air.sky(light), level: (sun + glow).with_alpha(1.0), lamps: light.lamps }
     }
@@ -328,7 +340,7 @@ pub(crate) fn light_the_street(
     let shadows = reach > SHORTEST_SHADOWS && tier.is_none_or(|tier| tier.shadows);
     for (mut light, mut place, mut cascades) in &mut suns {
         light.color = hour.sun.into();
-        light.illuminance = hour.illuminance() * air.sunlight;
+        light.illuminance = hour.illuminance() * air.through(&hour);
         place.look_to(-hour.to_the_sun, Vec3::Y);
         if light.shadow_maps_enabled != shadows {
             light.shadow_maps_enabled = shadows;
@@ -370,6 +382,7 @@ fn wet_the_ground(
         let tint = share(1.0, SOAKED_TINT);
         ground.base_color = LinearRgba::rgb(tint, tint, tint).into();
         ground.perceptual_roughness = share(DRY_ROUGHNESS, SOAKED_ROUGHNESS);
+        ground.reflectance = share(0.0, SOAKED_REFLECTANCE);
     }
 }
 
@@ -638,6 +651,29 @@ mod tests {
     fn rain_at_night_keeps_the_road_in_sight() {
         let light = StreetLight::of(&Daylight::at(NIGHT), &Air::of(Weather::Rain));
         assert!(light.level.luminance() > 0.15, "{light:?}");
+    }
+
+    #[test]
+    fn rain_takes_less_of_the_moon_than_of_the_sun() {
+        let rain = Air::of(Weather::Rain);
+        assert!((rain.through(&Daylight::at(12.0)) - rain.sunlight).abs() < 1e-6);
+        assert!((rain.through(&Daylight::at(NIGHT)) - 0.75).abs() < 1e-3);
+    }
+
+    #[test]
+    fn only_wet_ground_shines() {
+        for (weather, wetness, shine) in
+            [(Weather::Dry, 0.0, 0.0), (Weather::Rain, 1.0, SOAKED_REFLECTANCE)]
+        {
+            let app = street_in(weather, wetness);
+            let earth = app.world().resource::<Earth>().0.clone();
+            let ground = app.world().resource::<Assets<StandardMaterial>>().get(&earth).unwrap();
+            assert!(
+                (ground.reflectance - shine).abs() < 0.05,
+                "{weather:?}: {}",
+                ground.reflectance
+            );
+        }
     }
 
     #[test]

@@ -14,13 +14,19 @@ use bevy::{
 use crate::bike::Controls;
 
 /// Radians the camera turns per mouse pixel at normal speed.
-pub const MOUSE_TURN: f32 = 0.0025;
+pub const MOUSE_TURN: f32 = 0.0016;
 /// Radians per second the camera turns at full stick, at normal speed.
 pub const STICK_TURN: f32 = 2.5;
 /// Seconds the camera keeps looking around after the player stops, while the bike moves.
 pub const STILL_SECONDS: f32 = 2.0;
-/// Radians per second the camera turns back behind the bike once the wait is over.
-pub const RETURN_TURN: f32 = 4.0;
+/// Most radians per second the camera turns back behind the bike once the wait is over.
+pub const RETURN_TURN: f32 = 1.5;
+/// Seconds the camera takes to reach that speed.
+const RETURN_START: f32 = 0.5;
+/// How fast the camera slows down near its place behind the bike, per second.
+const RETURN_STIFFNESS: f32 = 3.0;
+/// The camera is behind the bike when it is this close, in radians.
+const BEHIND: f32 = 0.002;
 /// Most the camera looks up, in radians.
 pub const PITCH_UP: f32 = 0.6;
 /// Most the camera looks down, in radians.
@@ -118,30 +124,31 @@ pub fn step(
         };
     }
     let quiet = look.quiet + seconds;
-    let (yaw, pitch) = if moving && quiet >= STILL_SECONDS {
-        let back = RETURN_TURN * speed * seconds;
-        (towards_zero(look.yaw, back), towards_zero(look.pitch, back))
+    let away = Vec2::new(look.yaw, look.pitch);
+    let left = if moving && quiet >= STILL_SECONDS {
+        drift_back(away, quiet - STILL_SECONDS, seconds * speed)
     } else {
-        (look.yaw, look.pitch)
+        away
     };
-    Look { yaw, pitch, quiet, back: false }
+    Look { yaw: left.x, pitch: left.y, quiet, back: false }
 }
 
 /// Yaw within half a turn of straight ahead.
-fn wrap_half_turn(yaw: f32) -> f32 {
+pub(crate) fn wrap_half_turn(yaw: f32) -> f32 {
     let half = std::f32::consts::PI;
     (yaw + half).rem_euclid(2.0 * half) - half
 }
 
-/// Moves a value towards zero by at most `step`, stopping at zero.
-fn towards_zero(value: f32, step: f32) -> f32 {
-    if value.abs() <= step {
-        0.0
-    } else if value > 0.0 {
-        value - step
-    } else {
-        value + step
+/// What is left of a look `away` from behind the bike, `waited` seconds after the camera could come
+/// back: it starts gently and slows down at the end.
+fn drift_back(away: Vec2, waited: f32, seconds: f32) -> Vec2 {
+    let distance = away.length();
+    if distance <= BEHIND {
+        return Vec2::ZERO;
     }
+    let start = (waited / RETURN_START).min(1.0);
+    let turn = (distance * RETURN_STIFFNESS).min(RETURN_TURN) * start * seconds;
+    away * (1.0 - (turn / distance).min(1.0))
 }
 
 /// A stick at rest stretched back to -1..1.
@@ -731,13 +738,28 @@ mod tests {
         let full = look_right(1_000.0);
         assert!(full.yaw() > PI / 2.0, "yaw is {}", full.yaw());
         let mut look = full;
-        for _ in 0..30 {
+        for _ in 0..70 {
             look = turning(look, 0.1, true);
         }
         assert_eq!(look.yaw(), 0.0);
         // Just past half a turn on the right, the camera comes back by the left.
-        let wrapped = look_right(4_000.0);
+        let wrapped = look_right(2_500.0);
         assert!(wrapped.yaw() < -PI / 2.0, "yaw is {}", wrapped.yaw());
+    }
+
+    #[test]
+    fn the_camera_comes_back_without_a_jerk() {
+        let mut look = look_right(700.0);
+        let mut turned = vec![0.0];
+        for _ in 0..400 {
+            let next = turning(look, FRAME, true);
+            turned.push((look.yaw() - next.yaw()) / FRAME);
+            look = next;
+        }
+        assert_eq!(look.yaw(), 0.0);
+        assert!(turned.iter().all(|speed| (0.0..=RETURN_TURN + 0.01).contains(speed)));
+        let jerk = turned.windows(2).map(|pair| (pair[1] - pair[0]).abs()).fold(0.0, f32::max);
+        assert!(jerk < 0.2, "the turn changed by {jerk} rad/s in one frame");
     }
 
     #[test]
