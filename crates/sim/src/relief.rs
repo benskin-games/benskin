@@ -72,6 +72,14 @@ impl Hole {
         across * across + along * along
     }
 
+    /// How far water reaches from the centre when its level is `below` the rim, as a share of the
+    /// distance to the rim: 1 when the hole is full, 0 when it is empty.
+    #[must_use]
+    pub fn reach(&self, below: f32) -> f32 {
+        let empty = (below / self.depth).clamp(0.0, 1.0).sqrt();
+        (1.0 - empty).sqrt()
+    }
+
     fn drop(&self, x: f32, z: f32) -> f32 {
         let inside = (1.0 - self.distance_squared(x, z)).max(0.0);
         self.depth * inside * inside
@@ -247,6 +255,17 @@ mod tests {
 
     fn ground(relief: &Relief) -> Vec<(f32, Surface)> {
         places().map(|(x, z)| (relief.height(x, z), relief.surface(x, z))).collect()
+    }
+
+    #[test]
+    fn water_reaches_the_place_where_the_ground_has_its_level() {
+        assert_eq!(DIP.reach(0.0), 1.0);
+        assert_eq!(DIP.reach(DIP.depth), 0.0);
+        assert_eq!(DIP.reach(2.0 * DIP.depth), 0.0);
+        for below in [0.01, 0.04, 0.1] {
+            let shore = DIP.x + DIP.half_width * DIP.reach(below);
+            assert!((DIP.drop(shore, DIP.z) - below).abs() < 1e-5, "{below}");
+        }
     }
 
     #[test]
