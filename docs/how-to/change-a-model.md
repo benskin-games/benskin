@@ -1,0 +1,12 @@
+# Add or change a model
+
+Nobody edits a model here by hand. The clean models in `crates/game/assets/models/` come from
+[benskin-assets](https://github.com/benskin-games/benskin-assets). To change one, you need that
+repository and its tools, which include Blender.
+
+1. In `benskin-assets`, change the source of the model, its recipe or the script, and merge it.
+2. On its `main`, run `just meshes`.
+3. Copy the file from `models/clean/` to `crates/game/assets/models/`.
+4. Write its line in `SOURCES.txt`, in the same folder: the file, the commit of `benskin-assets`,
+   the licence and the SHA-256.
+5. Run `just test`. It fails when a file and its line do not match.

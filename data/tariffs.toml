@@ -16,7 +16,17 @@ deposit_fee = 50
 fine = 1500
 gombo = 500
 
+[shop]
+umbrella = 5000
+padlock = 3000
+finish = 15000
+
 [time]
 # Seconds.
 day = 1800
 ride = 80
+# Rain sends clients to the driver sooner.
+saved_by_rain = 10
+# A client looks at the bike, then refuses it.
+refusal = 15
+shop_visit = 60

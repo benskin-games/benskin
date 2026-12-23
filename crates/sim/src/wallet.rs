@@ -31,9 +31,11 @@ impl Wallet {
         }
     }
 
-    /// Takes all cash and returns the loss.
+    /// Takes all cash and returns the loss. A thief never pays a debt.
     pub fn rob(&mut self) -> i64 {
-        std::mem::take(&mut self.cash)
+        let loss = self.cash.max(0);
+        self.cash -= loss;
+        loss
     }
 }
 
@@ -46,6 +48,20 @@ mod tests {
         let mut wallet = Wallet { cash: 900, mobile: 2_000 };
         wallet.rob();
         assert_eq!(wallet, Wallet { cash: 0, mobile: 2_000 });
+    }
+
+    #[test]
+    fn robbery_does_not_erase_a_debt() {
+        let mut wallet = Wallet { cash: -100, mobile: 0 };
+        assert_eq!(wallet.rob(), 0);
+        assert_eq!(wallet, Wallet { cash: -100, mobile: 0 });
+    }
+
+    #[test]
+    fn a_deposit_costs_its_fee() {
+        let mut wallet = Wallet { cash: 900, mobile: 2_000 };
+        wallet.deposit_all(50);
+        assert_eq!(wallet, Wallet { cash: 0, mobile: 2_850 });
     }
 
     #[test]

@@ -1,0 +1,7 @@
+# The models of the game, by Benskin Games. They come from
+# https://github.com/benskin-games/benskin-assets: its `just meshes` makes each file.
+# Never edit a model here: docs/how-to/change-a-model.md says how to change one.
+#
+# file          commit of benskin-assets                  licence    SHA-256
+bike.glb        d7fadad6ae84509b5f05491b380e6ada5d2c591a  CC-BY-4.0  23ee15c59aca8485ce63d8bba59bf8d1ef98353938653e0dbae065ff22d9d648
+prop-bench.glb  de2d63602b93a78db572b332e47ac951e7d854a3  CC-BY-4.0  72853261207cead9da4935af74d3ea97f81a43909ec86032c870393e8bfff2b0
