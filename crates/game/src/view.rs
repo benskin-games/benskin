@@ -25,7 +25,7 @@ use crate::{
     client::{self, Client},
     edge::Bank,
     ground::{self, Grid, Ground, Piece, Road, Shape, Stretch, Town, Yards},
-    hazard::{self, Goat, Puddle},
+    hazard::{self, Puddle},
     look::{self, Captured, Device, Look as CameraLook, LookInput, LookSettings, Pad},
     sky::SkyPlugin,
     street::{self, Bump},
@@ -159,7 +159,6 @@ impl Plugin for ViewPlugin {
         add_look::<Bump>(app, bump.mesh().resolution(96), Color::srgb(0.95, 0.8, 0.2));
         add_look::<Puddle>(app, pool(hazard::PUDDLE_SIZE), Color::srgb(0.25, 0.4, 0.55));
         add_look::<Bank>(app, boxed(Vec3::ONE), surface_color(Surface::RedEarth));
-        add_look::<Goat>(app, boxed(hazard::GOAT_SIZE), Color::srgb(0.93, 0.9, 0.82));
     }
 }
 

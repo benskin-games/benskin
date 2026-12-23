@@ -177,7 +177,7 @@ impl Who {
             Self::Zebu => [2.0, 1.4, 0.7],
             Self::Hen => [0.4, 0.4, 0.25],
             Self::Chick => [0.16, 0.16, 0.12],
-            Self::Handcart => [2.4, 1.0, 1.1],
+            Self::Handcart => [2.7, 1.35, 1.2],
         }
     }
 
@@ -772,7 +772,7 @@ mod tests {
 
     #[test]
     fn a_herd_and_a_handcart_go_on_past_a_bike_that_waits_right_beside_them() {
-        for (kind, widest) in [(Kind::Herd, 1.35), (Kind::Handcart, 0.55)] {
+        for (kind, widest) in [(Kind::Herd, 1.35), (Kind::Handcart, 0.6)] {
             let mut party = Party::new(kind, 3);
             let from = party.members()[0].across.signum();
             let bike = bike(0.0, widest + 0.95, 0.0);
