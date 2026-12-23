@@ -781,18 +781,103 @@ mod tests {
     }
 
     #[test]
-    fn a_rider_goes_around_a_pothole_with_an_arm_out() {
-        for seed in 0..50 {
+    fn a_rider_goes_around_a_pothole_or_a_puddle_with_an_arm_out() {
+        for (kind, seed) in [HazardKind::Pothole, HazardKind::Puddle]
+            .into_iter()
+            .flat_map(|kind| (0..50).map(move |seed| (kind, seed)))
+        {
             let mut rider = Rider::new(Manner::Ordinary, seed);
-            let scene = Scene { hazards: vec![pothole(rider.home(), 60.0)], ..Scene::default() };
+            let hazard = Hazard { kind, ..pothole(rider.home(), 60.0) };
+            let scene = Scene { hazards: vec![hazard], ..Scene::default() };
             let ride = ride(&mut rider, &scene, 12.0);
             let passing = ride.iter().find(|moment| moment.along >= 60.0).unwrap();
-            assert!(
-                (passing.across - scene.hazards[0].across).abs() > 0.6,
-                "seed {seed}: {passing:?}"
-            );
+            assert!((passing.across - hazard.across).abs() > 0.6, "seed {seed}: {passing:?}");
             assert!(ride.iter().any(|moment| moment.choice.signals.arm_out.is_some()));
         }
+    }
+
+    /// The choices of a rider for whom nothing changes.
+    fn choices(rider: &mut Rider, sight: &Sight, seconds: f32) -> Vec<Choice> {
+        (0..(seconds / BEAT) as u16).map(|_| rider.choose(sight, BEAT)).collect()
+    }
+
+    #[test]
+    fn a_rider_never_moves_into_a_bike_alongside() {
+        for seed in 0..50 {
+            let mut rider = Rider::new(Manner::Ordinary, seed);
+            let (across, speed) = (rider.home(), rider.manner().pace());
+            let hazards = [pothole(across, 25.0)];
+            let bikes = [bike(across + 1.2, 0.0, speed)];
+            let sight = Sight { across, speed, hazards: &hazards, bikes: &bikes, client: None };
+            let choices = choices(&mut rider, &sight, 3.0);
+            let furthest = choices.iter().map(|choice| choice.line).fold(across, f32::max);
+            assert!(furthest < across + 0.6, "seed {seed} moves to {furthest} from {across}");
+        }
+    }
+
+    #[test]
+    fn a_rider_never_moves_into_the_way_of_a_bike_that_is_already_close() {
+        for seed in 0..50 {
+            let mut rider = Rider::new(Manner::Ordinary, seed);
+            let (across, speed) = (rider.home(), rider.manner().pace());
+            // Only the way in front of the other bike is smooth.
+            let hazards = [0.0, 1.2, 2.4, 3.6].map(|left| pothole(across - left, 25.0));
+            let bikes = [bike(across + 1.2, 20.0, -9.0)];
+            let sight = Sight { across, speed, hazards: &hazards, bikes: &bikes, client: None };
+            let choices = choices(&mut rider, &sight, 3.0);
+            let furthest = choices.iter().map(|choice| choice.line).fold(across, f32::max);
+            assert!(furthest < across + 0.6, "seed {seed} moves to {furthest} from {across}");
+        }
+    }
+
+    #[test]
+    fn a_rider_keeps_their_line_when_the_other_already_makes_way() {
+        for seed in 0..200 {
+            let mut rider = Rider::new(Manner::Ordinary, seed);
+            let (across, speed) = (rider.home(), rider.manner().pace());
+            let signals = Signals { arm_out: Some(Side::Right), ..Signals::default() };
+            let bikes = [OtherBike { signals, ..bike(across, 36.0, -5.0) }];
+            let sight = Sight { across, speed, hazards: &[], bikes: &bikes, client: None };
+            let moved = choices(&mut rider, &sight, 1.0).iter().any(|choice| choice.line != across);
+            assert!(!moved, "seed {seed} also moves");
+        }
+    }
+
+    /// Whether a rider backs away from a bike right in front of them.
+    fn backs_away(seed: u64, behind: Option<OtherBike>) -> bool {
+        let mut rider = Rider::new(Manner::Ordinary, seed);
+        let across = rider.home();
+        let front = OtherBike { faces_me: true, ..bike(across, 2.4, 0.0) };
+        let bikes: Vec<_> = [front].into_iter().chain(behind).collect();
+        let sight = Sight { across, speed: 0.0, hazards: &[], bikes: &bikes, client: None };
+        choices(&mut rider, &sight, 15.0).iter().any(|choice| choice.speed < 0.0)
+    }
+
+    #[test]
+    fn a_rider_too_close_to_turn_backs_away() {
+        assert!((0..50).all(|seed| backs_away(seed, None)));
+    }
+
+    #[test]
+    fn a_rider_never_backs_into_the_bike_behind_them() {
+        for seed in 0..50 {
+            let across = Rider::new(Manner::Ordinary, seed).home();
+            assert!(!backs_away(seed, Some(bike(across, -2.4, 0.0))), "seed {seed}");
+        }
+    }
+
+    #[test]
+    fn a_horn_that_starts_makes_some_riders_change_their_mind_at_once() {
+        let changed = (0..200).filter(|&seed| {
+            let mut rider = Rider::new(Manner::Ordinary, seed);
+            let (across, speed) = (rider.home(), rider.manner().pace());
+            let quiet = [bike(across, 36.0, -5.0)];
+            let loud = [OtherBike { plea: HORN, ..quiet[0] }];
+            let sight = Sight { across, speed, hazards: &[], bikes: &quiet, client: None };
+            let held = rider.choose(&sight, BEAT).signals.light;
+            held && !rider.choose(&Sight { bikes: &loud, ..sight }, BEAT).signals.light
+        });
+        assert!(changed.count() > 20);
     }
 
     #[test]
