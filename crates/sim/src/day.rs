@@ -456,6 +456,28 @@ mod tests {
     }
 
     #[test]
+    fn cash_stays_cash_during_the_night() {
+        let mut tariffs = Tariffs::shipped().unwrap();
+        tariffs.costs.owner_fee = 0;
+        wallet_after_sixty_linked_days(&tariffs);
+        let reports = play_in_a_row(Rider::ReadsClues, &tariffs, 0, 60);
+        assert!(reports.iter().any(|day| day.wallet.cash > 0));
+    }
+
+    #[test]
+    fn a_purchase_leaves_the_rest_of_the_savings() {
+        let tariffs = Tariffs::shipped().unwrap();
+        let savings = 100 * tariffs.shop.padlock;
+        let wallet = Wallet { cash: 0, mobile: savings };
+        let buyer = Driver { wallet, buys: Some(Item::Padlock), ..Rider::ReadsClues.into() };
+        for seed in 0..100 {
+            let evening = play(buyer, &tariffs, seed);
+            assert!(evening.kit.has(Item::Padlock));
+            assert!(evening.wallet.total() > savings / 2, "{evening:?}");
+        }
+    }
+
+    #[test]
     fn savings_are_not_earned_again_and_only_cash_is_at_risk() {
         let tariffs = Tariffs::shipped().unwrap();
         let with = |cash, mobile| {
