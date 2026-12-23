@@ -456,4 +456,128 @@ mod tests {
         println!("{} triangles all around, {} ahead", most(true), most(false));
         assert!((1..=BUDGET).contains(&most(true)), "{} triangles", most(true));
     }
+
+    /// A mesh of the ground, where it is, and from how far the camera sees it.
+    type Drawn = (Vec3, VisibilityRange, Vec<Triangle3d>);
+
+    fn drawn_ground(app: &mut App) -> Vec<Drawn> {
+        let world = app.world_mut();
+        let mut looks = world.query::<(&GlobalTransform, &Mesh3d, &VisibilityRange)>();
+        let meshes = world.resource::<Assets<Mesh>>();
+        let looks = looks.iter(world);
+        looks
+            .map(|(place, mesh, range)| {
+                (place.translation(), range.clone(), triangles(meshes.get(&mesh.0).unwrap()))
+            })
+            .collect()
+    }
+
+    /// Where the camera is when the bike stands at `x`, `z` and heads along the street.
+    fn camera_behind(x: f32, z: f32) -> Vec3 {
+        Vec3::new(x, 0.0, z) + CAMERA_OFFSET
+    }
+
+    #[test]
+    fn the_ground_takes_a_third_of_the_triangle_budget() {
+        const LIMIT: usize = 20_000;
+        let ground = drawn_ground(&mut dressed_street());
+        let count = |camera: Vec3| -> usize {
+            ground
+                .iter()
+                .filter(|(place, range, _)| range.is_visible_at_all(camera.distance(*place)))
+                .map(|(.., triangles)| triangles.len())
+                .sum()
+        };
+        let cameras = (-1_240..=1_240i16).flat_map(|step| {
+            [0.0, 4.0, 15.0].map(|x| Vec3::new(x, CAMERA_OFFSET.y, f32::from(step) * 0.25))
+        });
+        let most = cameras.map(count).max().unwrap();
+        println!("ground alone: {most} triangles all around");
+        assert!((1..=LIMIT).contains(&most), "{most} triangles");
+    }
+
+    /// Otherwise the bike would seem to float or to sink.
+    #[test]
+    fn the_ground_around_the_bike_looks_as_high_as_it_is() {
+        const AROUND: f32 = 2.0;
+        let mut app = dressed_street();
+        let ground = drawn_ground(&mut app);
+        let world = app.world_mut();
+        let mut pieces = world.query_filtered::<(&Transform, &Collider), With<Ground>>();
+        let pieces: Vec<_> = pieces.iter(world).collect();
+        let height = |at: Vec3| {
+            let from = at + Vec3::Y;
+            pieces.iter().find_map(|(piece, collider)| {
+                let near = (piece.translation.z - at.z).abs() <= ground::PIECE_LENGTH / 2.0;
+                let hit = near.then(|| {
+                    collider.cast_ray(
+                        piece.translation,
+                        piece.rotation,
+                        from,
+                        Vec3::NEG_Y,
+                        2.0,
+                        true,
+                    )
+                });
+                hit.flatten().map(|(distance, _)| from.y - distance)
+            })
+        };
+        let mut compared = 0;
+        for step in 0..=70i16 {
+            let z = 280.0 - f32::from(step) * 8.0;
+            for x in [0.0, 4.0, 11.0, 20.0] {
+                let camera = camera_behind(x, z);
+                let shown = ground
+                    .iter()
+                    .filter(|(place, range, _)| range.is_visible_at_all(camera.distance(*place)));
+                for (place, _, triangles) in shown {
+                    let tops = triangles.iter().filter(|it| it.normal().unwrap().y > 0.5);
+                    for at in tops.map(|triangle| triangle.centroid() + *place) {
+                        if (at.x - x).abs().max((at.z - z).abs()) < AROUND {
+                            let height = height(at).unwrap();
+                            assert!((at.y - height).abs() < 0.04, "{at} is not at {height}");
+                            compared += 1;
+                        }
+                    }
+                }
+            }
+        }
+        assert!(compared > 10_000, "only {compared} triangles compared");
+    }
+
+    /// How much sunlight falls on the ground at `x`, `z`, next to that on level ground.
+    fn sunlight(app: &mut App, x: f32, z: f32) -> f32 {
+        let world = app.world_mut();
+        let mut suns = world.query_filtered::<&Transform, With<DirectionalLight>>();
+        let to_the_sun = -*suns.single(world).unwrap().forward();
+        let mut pieces = world.query_filtered::<(&Transform, &Mesh3d), With<Ground>>();
+        let meshes = world.resource::<Assets<Mesh>>();
+        let at = Vec2::new(x, z);
+        let (_, normal) = pieces
+            .iter(world)
+            .flat_map(|(piece, mesh)| {
+                let mesh = meshes.get(&mesh.0).unwrap();
+                let read = |id| mesh.attribute(id).unwrap().as_float3().unwrap();
+                let places = read(Mesh::ATTRIBUTE_POSITION).iter();
+                places.zip(read(Mesh::ATTRIBUTE_NORMAL)).map(|(place, normal)| {
+                    let place = Vec3::from(*place) + piece.translation;
+                    (place.xz().distance(at), Vec3::from(*normal))
+                })
+            })
+            .min_by(|(near, _), (far, _)| near.total_cmp(far))
+            .unwrap();
+        normal.dot(to_the_sun).max(0.0) / to_the_sun.y
+    }
+
+    #[test]
+    fn light_and_shade_show_a_pothole() {
+        let mut app = dressed_street();
+        // The first pothole of the street, as the player comes from +z.
+        let hole = street::hole(1.6, -35.0);
+        let halfway = hole.half_length / 2.0;
+        let near_wall = sunlight(&mut app, hole.x, hole.z + halfway);
+        let far_wall = sunlight(&mut app, hole.x, hole.z - halfway);
+        println!("near wall {near_wall}, far wall {far_wall}");
+        assert!((near_wall - far_wall).abs() > 0.5, "{near_wall} looks like {far_wall}");
+    }
 }
