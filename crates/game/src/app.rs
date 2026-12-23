@@ -1,6 +1,7 @@
 //! Builds the Bevy app for desktop, web and Android.
 
 use bevy::{
+    asset::AssetMetaCheck,
     prelude::*,
     render::{
         RenderPlugin,
@@ -8,7 +9,10 @@ use bevy::{
     },
 };
 
-use crate::{SimulationPlugin, view::ViewPlugin};
+use crate::{
+    SimulationPlugin, bike_view::BikeViewPlugin, hud::HudPlugin, props::PropsViewPlugin,
+    riders::RidersPlugin, riders_view::RidersViewPlugin, view::ViewPlugin,
+};
 
 #[cfg(any(debug_assertions, feature = "android-test"))]
 use crate::frame_log;
@@ -23,16 +27,20 @@ pub fn main() -> AppExit {
 
     let mut app = App::new();
     app.add_plugins(
-        DefaultPlugins.set(WindowPlugin { primary_window: Some(window()), ..default() }).set(
-            RenderPlugin {
+        DefaultPlugins
+            .set(WindowPlugin { primary_window: Some(window()), ..default() })
+            // The models have no `.meta` file: without this, a browser asks for one each time.
+            .set(AssetPlugin { meta_check: AssetMetaCheck::Never, ..default() })
+            .set(RenderPlugin {
                 render_creation: RenderCreation::Automatic(Box::new(wgpu_settings())),
                 ..default()
-            },
-        ),
+            }),
     );
     #[cfg(any(debug_assertions, feature = "android-test"))]
     app.add_plugins(frame_log::FrameLogPlugin);
-    app.add_plugins((SimulationPlugin, ViewPlugin)).run()
+    app.add_plugins((SimulationPlugin, ViewPlugin, BikeViewPlugin, PropsViewPlugin, HudPlugin))
+        .add_plugins((RidersPlugin, RidersViewPlugin))
+        .run()
 }
 
 fn window() -> Window {
@@ -56,10 +64,7 @@ fn window() -> Window {
 fn wgpu_settings() -> WgpuSettings {
     #[allow(unused_mut, reason = "the Android debug block changes the backends")]
     let mut settings = WgpuSettings::default();
-    #[cfg(all(
-        target_os = "android",
-        any(debug_assertions, feature = "android-test")
-    ))]
+    #[cfg(all(target_os = "android", any(debug_assertions, feature = "android-test")))]
     {
         use bevy::render::settings::Backends;
 

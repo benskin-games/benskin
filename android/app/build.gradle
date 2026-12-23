@@ -20,6 +20,13 @@ android {
         }
     }
 
+    sourceSets {
+        main {
+            // The same models as on the computer and in the browser.
+            assets.srcDirs += '../../crates/game/assets'
+        }
+    }
+
     buildTypes {
         release {
             minifyEnabled false

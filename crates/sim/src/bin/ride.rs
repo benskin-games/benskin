@@ -3,8 +3,10 @@
 use std::process::ExitCode;
 
 use benskin_sim::{
-    day::{Rider, average_net, play},
+    day::{Driver, Rider, average_net, average_net_in, play},
+    shop::{Item, Kit},
     tariffs::Tariffs,
+    weather::Weather,
 };
 
 fn main() -> ExitCode {
@@ -31,5 +33,17 @@ fn main() -> ExitCode {
         let name = format!("{rider:?}");
         println!("{name:<18}{:>12}{share:>16}", average_net(rider, &tariffs, days));
     }
+
+    let bare = Driver::from(Rider::ReadsClues);
+    let sheltered = Driver { kit: Kit::default().with(Item::Umbrella), ..bare };
+    println!("\n{:<18}{:>12}{:>16}", "ReadsClues", "Bare bike", "With umbrella");
+    for weather in [Weather::Dry, Weather::StrongSun, Weather::Rain] {
+        let [without, with] =
+            [bare, sheltered].map(|driver| average_net_in(weather, driver, &tariffs, days));
+        let name = format!("{weather:?}");
+        println!("{name:<18}{without:>12}{with:>16}");
+    }
+    let [without, with] = [bare, sheltered].map(|driver| average_net(driver, &tariffs, days));
+    println!("{:<18}{without:>12}{with:>16}", "Any day");
     ExitCode::SUCCESS
 }
