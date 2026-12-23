@@ -10,6 +10,9 @@ use bevy::prelude::*;
 
 use crate::{ground::Shape, hazard::Puddle};
 
+/// How long a held brake keeps the bike still before it reverses, in seconds.
+const STILL_BEFORE_REVERSE: f32 = 0.5;
+
 /// Distance between the wheels, in metres.
 pub const WHEELBASE: f32 = 1.3;
 /// How fast the bike takes the slope of the ground, per second.
@@ -22,7 +25,7 @@ pub const SIZE: Vec3 = Vec3::new(0.6, 1.0, 1.9);
 
 /// Any moto-taxi on the street.
 #[derive(Component, Default)]
-#[require(Wobbling, Driven)]
+#[require(Wobbling, Driven, HeldStill)]
 pub struct Motorbike;
 
 /// The player's bike.
@@ -48,6 +51,10 @@ pub struct Wobbling(pub Wobble);
 /// The velocity of a bike before the physics stops it at an obstacle.
 #[derive(Component, Debug, Clone, Copy, Default, PartialEq)]
 pub(crate) struct Driven(pub(crate) Vec3);
+
+/// How long the brake has kept the bike still, in seconds.
+#[derive(Component, Default)]
+pub(crate) struct HeldStill(f32);
 
 /// What the player asks for, each between -1 and 1.
 #[derive(Resource, Debug, Clone, Copy, Default, PartialEq)]
@@ -111,9 +118,24 @@ type Ridden = (
     &'static mut AngularVelocity,
     &'static mut Wobbling,
     &'static mut Driven,
+    &'static mut HeldStill,
 );
 /// A bike far from the player only slides along the street.
 type WithPhysics = (With<Motorbike>, Without<RigidBodyDisabled>);
+
+impl HeldStill {
+    /// Next forward speed under the brake: first a stop, then a short wait, then the reverse.
+    fn brake(&mut self, current: f32, throttle: f32, seconds: f32) -> f32 {
+        if self.0 >= STILL_BEFORE_REVERSE {
+            return next_speed(current, throttle, seconds);
+        }
+        let speed = speed_towards(current, 0.0, true, seconds);
+        if speed == 0.0 {
+            self.0 += seconds;
+        }
+        speed
+    }
+}
 
 pub(crate) fn drive(
     controls: Res<Controls>,
@@ -122,7 +144,9 @@ pub(crate) fn drive(
     puddles: Query<&CollidingEntities, With<Puddle>>,
 ) {
     let seconds = time.delta_secs();
-    for (bike, transform, asked, mut velocity, mut spin, mut wobbling, mut driven) in &mut bikes {
+    for (bike, transform, asked, mut velocity, mut spin, mut wobbling, mut driven, mut still) in
+        &mut bikes
+    {
         let forward = heading(transform);
         let right = *transform.right();
         let current = velocity.dot(forward);
@@ -130,7 +154,13 @@ pub(crate) fn drive(
             Some(asked) => {
                 (speed_towards(current, asked.speed, asked.brakes, seconds), asked.steer)
             }
-            None => (next_speed(current, controls.throttle, seconds), controls.steer),
+            None if controls.throttle < 0.0 => {
+                (still.brake(current, controls.throttle, seconds), controls.steer)
+            }
+            None => {
+                still.0 = 0.0;
+                (next_speed(current, controls.throttle, seconds), controls.steer)
+            }
         };
         let fall = velocity.y;
         let wet = puddles.iter().any(|touching| touching.contains(&bike));

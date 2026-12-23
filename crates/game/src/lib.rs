@@ -3,13 +3,18 @@
 use avian3d::prelude::*;
 use bevy::prelude::*;
 
+#[cfg(feature = "bench")]
+pub mod bench;
 pub mod bike;
+pub mod bike_view;
 pub mod client;
 pub mod ground;
 pub mod hazard;
+pub mod hud;
 pub mod props;
 pub mod riders;
 pub mod riders_view;
+pub mod sign;
 pub mod street;
 pub mod textures;
 pub mod touch;
