@@ -59,8 +59,9 @@ if [ "$mode" != "release" ]; then
     esac
 fi
 
+# Only Android needs a cdylib. In Cargo.toml, a second artifact named "benskin" stops Trunk.
 # shellcheck disable=SC2086
-cargo ndk -t arm64-v8a -P 29 -o "$jni_dir" build --lib -p benskin $features $cargo_profile
+cargo ndk -t arm64-v8a -P 29 -o "$jni_dir" rustc --lib --crate-type cdylib -p benskin $features $cargo_profile
 
 (cd android && gradle --console=plain clean "$gradle_task")
 

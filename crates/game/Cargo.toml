@@ -9,9 +9,6 @@ repository.workspace = true
 publish.workspace = true
 default-run = "benskin"
 
-[lib]
-crate-type = ["rlib", "cdylib"]
-
 [features]
 # Off for every store build: the store updates the game itself.
 self-update = ["dep:benskin-updater"]
