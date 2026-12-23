@@ -2,3 +2,10 @@
 target = "web/index.html"
 dist = "target/web"
 public_url = "./"
+# No preload: the page first checks that the browser can run the game.
+pattern_preload = ""
+
+[[hooks]]
+stage = "post_build"
+command = "node"
+command_arguments = ["scripts/web-stamp.mjs"]
