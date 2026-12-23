@@ -207,7 +207,7 @@ fn the_sun_keeps_the_height_and_the_strength_of_the_fixed_light() {
 #[test]
 fn the_light_goes_on_into_the_night() {
     let at = |hours| light_at(TimeOfDay::new(hours));
-    assert!(at(22.0).illuminance > 0.0 && at(22.0).illuminance < at(17.0).illuminance / 4.0);
+    assert!(at(22.0).illuminance > 0.0 && at(22.0).illuminance < at(17.0).illuminance / 2.0);
     // The moon comes back towards the side of the morning sun.
     assert!(right_of_behind(at(22.0).to_sun) > right_of_behind(at(17.0).to_sun));
     assert_eq!(at(22.0).background, Color::srgb_u8(0x1b, 0x23, 0x40));

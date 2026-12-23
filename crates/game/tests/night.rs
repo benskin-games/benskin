@@ -3,11 +3,15 @@
 //! The model of the shading is the one of `light.rs`, with colours, and with the spot lights of
 //! Bevy 0.20.1: `bevy_pbr/src/render/pbr_lighting.wesl`, `point_light` and `spot_light`.
 
-use std::{f32::consts::PI, time::Duration};
+use std::{
+    f32::consts::PI,
+    time::{Duration, Instant},
+};
 
 use benskin::{
     SimulationPlugin,
     bike::{self, Bike, Controls},
+    bike_view::BikeViewPlugin,
     ground::Shape,
     hazard::Pothole,
     lamps::{Headlamp, StreetLamp, headlamp_share, street_lamp_share},
@@ -18,9 +22,13 @@ use benskin::{
 use bevy::{
     camera::{Exposure, visibility::VisibilityRange},
     input::InputPlugin,
+    light::NotShadowCaster,
+    log::LogPlugin,
     mesh::VertexAttributeValues,
     prelude::*,
+    render::{RenderPlugin, settings::WgpuSettings},
     time::TimeUpdateStrategy,
+    winit::WinitPlugin,
 };
 
 const FRAME: Duration = Duration::from_millis(16);
@@ -59,7 +67,7 @@ fn the_light_changes_without_a_jump_all_day_and_night() {
     assert_eq!(minutes.len(), 1_441);
     for (minute, pair) in minutes.windows(2).enumerate() {
         let [(before, head, street), (after, next_head, next_street)] = [pair[0], pair[1]];
-        assert!(before.to_sun.distance(after.to_sun) < 0.009, "the sun jumps at {minute}");
+        assert!(before.to_sun.distance(after.to_sun) < 0.004, "the sun jumps at {minute}");
         assert!((after.illuminance - before.illuminance).abs() < 70.0, "lux at {minute}");
         assert!((after.sky_brightness - before.sky_brightness).abs() < 4.0, "sky at {minute}");
         for colour in [
@@ -73,7 +81,7 @@ fn the_light_changes_without_a_jump_all_day_and_night() {
         assert!((next_head - head).abs() < 0.06, "the headlamp jumps at {minute}");
         assert!((next_street - street).abs() < 0.06, "the lamps jump at {minute}");
         // The relief never vanishes: there is always a sun or a moon, above the horizon.
-        assert!(after.illuminance >= 1_000.0 && after.to_sun.y > 0.2, "dark at {minute}");
+        assert!(after.illuminance >= 2_000.0 && after.to_sun.y > 0.42, "dark at {minute}");
         assert!((after.to_sun.length() - 1.0).abs() < 1e-4);
         // Right of and behind a rider who goes out, so never a change of side.
         assert!(after.to_sun.x > 0.0 && after.to_sun.z > 0.0, "{} at {minute}", after.to_sun);
@@ -84,7 +92,7 @@ fn the_light_changes_without_a_jump_all_day_and_night() {
 fn the_sun_sinks_at_sunset_and_at_dawn_and_the_night_is_blue() {
     let height = |hours| light_at(TimeOfDay::new(hours)).to_sun.y.asin().to_degrees();
     for hours in [18.25, 5.75] {
-        assert!((height(hours) - 15.0).abs() < 0.1, "{} at {hours} h", height(hours));
+        assert!((height(hours) - 25.0).abs() < 0.1, "{} at {hours} h", height(hours));
         let sun = light_at(TimeOfDay::new(hours)).sun_color.to_linear();
         assert!(sun.red > 2.0 * sun.blue, "{sun:?} is not warm");
     }
@@ -100,8 +108,8 @@ fn the_sun_sinks_at_sunset_and_at_dawn_and_the_night_is_blue() {
             bright(light.sun_color, light.illuminance) / bright(day.sun_color, day.illuminance);
         let sky = bright(light.sky_color, light.sky_brightness)
             / bright(day.sky_color, day.sky_brightness);
-        assert!((0.09..0.13).contains(&moon), "the moon is {moon} of the sun");
-        assert!((0.09..1.0 / 6.0).contains(&sky), "the night sky is {sky} of the day sky");
+        assert!((0.25..0.29).contains(&moon), "the moon is {moon} of the sun");
+        assert!((0.27..0.31).contains(&sky), "the night sky is {sky} of the day sky");
     }
 }
 
@@ -394,6 +402,28 @@ fn every_speed_bump_keeps_its_contrast_from_day_to_night_without_any_lamp() {
     println!("the bumps keep at least {worst} of their contrast");
 }
 
+/// A slope that the sun or moon does not reach is a black patch, which looks like a hole.
+#[test]
+fn no_corner_of_the_ground_loses_all_direct_light_at_any_minute() {
+    let mut app = street(13.0);
+    let ground = ground(&mut app);
+    // Only a slope steeper than the sun is high can turn away from it.
+    let lowest = 12f32.to_radians();
+    let steep: Vec<Vec3> = ground
+        .iter()
+        .flat_map(|mesh| &mesh.corners)
+        .map(|corner| corner.normal)
+        .filter(|normal| normal.xz().length() > lowest.tan() * normal.y)
+        .collect();
+    assert!(steep.len() > 1_000, "only {} steep corners", steep.len());
+    for time in every_minute() {
+        let to_sun = light_at(time).to_sun;
+        assert!(to_sun.y > lowest.sin(), "the sun is too low for this test at {}", time.hours());
+        let least = steep.iter().map(|normal| normal.dot(to_sun)).fold(f32::INFINITY, f32::min);
+        assert!(least > 0.0, "a slope turns black at {} h: {least}", time.hours());
+    }
+}
+
 /// The rule of #84, a test in `view.rs`, which looks at one hour only.
 #[test]
 fn the_far_wall_of_a_pothole_stays_half_as_bright_again_as_the_near_one_at_night() {
@@ -633,6 +663,124 @@ fn the_heads_glow_at_night_only_and_stay_matte() {
     }
 }
 
+/// Otherwise the lamps light the roadside and not the road.
+#[test]
+fn a_street_lamp_lights_the_middle_of_the_road_as_much_as_the_night_does() {
+    let mut app = street(22.0);
+    let relief = app.world().resource::<Shape>().0.clone();
+    let posts = places::<benskin::props::LampPost>(&mut app);
+    let night = light_at(TimeOfDay::new(22.0));
+    let no_sky = Light { illuminance: 0.0, sky_brightness: 0.0, ..night };
+    assert_eq!(posts.len(), 6);
+    let mut least = f32::INFINITY;
+    for post in posts {
+        let eye = put_the_bike(&mut app, post.z + 12.0, 1.0);
+        let at = Vec3::new(0.0, relief.height(0.0, post.z), post.z);
+        let level = Corner { at, normal: Vec3::Y, colour: DUST.to_linear().to_vec3() };
+        let lamp: Vec<Spot> = lamps::<StreetLamp>(&mut app)
+            .into_iter()
+            .filter(|spot| (spot.place.translation().z - post.z).abs() < 0.1)
+            .collect();
+        assert!(lamp.len() == 1 && lamp[0].light.intensity > 0.0, "the lamp at {post} is dark");
+        let share =
+            luminance(lit(&no_sky, &lamp, level, eye)) / luminance(lit(&night, &[], level, eye));
+        assert!(share >= 1.0, "the lamp at {post} gives {share} of the night");
+        least = least.min(share);
+    }
+    println!("across the road a lamp gives at least {least} of the moon and the night sky");
+}
+
+/// A thin shadow across the road looks like a crack.
+#[test]
+fn no_part_of_a_lamp_post_casts_a_shadow() {
+    let mut app = street(13.0);
+    let world = app.world_mut();
+    let mut posts = world.query_filtered::<Entity, With<benskin::props::LampPost>>();
+    let posts: Vec<Entity> = posts.iter(world).collect();
+    let mut children = world.query::<&Children>();
+    let mut drawn = world.query_filtered::<Has<NotShadowCaster>, With<Mesh3d>>();
+    let children = children.query(world);
+    for post in posts {
+        let parts: Vec<bool> = std::iter::once(post)
+            .chain(children.iter_descendants(post))
+            .filter_map(|part| drawn.get(world, part).ok())
+            .collect();
+        assert_eq!(parts, [true; 3], "the post, the arm and the head");
+    }
+}
+
+/// The game with the model of its bike, but no window and no graphics card.
+fn game_with_the_model() -> App {
+    let mut app = App::new();
+    app.add_plugins((
+        DefaultPlugins
+            .set(RenderPlugin {
+                render_creation: WgpuSettings { backends: None, ..default() }.into(),
+                ..default()
+            })
+            .disable::<WinitPlugin>()
+            .disable::<LogPlugin>(),
+        SimulationPlugin,
+        ViewPlugin,
+        BikeViewPlugin,
+    ))
+    .insert_resource(TimeOfDay::new(22.0));
+    app.finish();
+    app.cleanup();
+    app
+}
+
+/// The corners of the glass of the headlamp of the model, once it is there.
+fn glass(app: &mut App) -> Vec<Vec3> {
+    let start = Instant::now();
+    while start.elapsed() < Duration::from_secs(20) {
+        app.update();
+        let world = app.world_mut();
+        let mut names = world.query::<(&Name, &Children)>();
+        let parts: Vec<Entity> = names
+            .iter(world)
+            .filter(|(name, _)| name.as_str() == "headlamp_glass")
+            .flat_map(|(_, children)| children.iter())
+            .collect();
+        let mut drawn = world.query::<(&Mesh3d, &GlobalTransform)>();
+        let meshes = world.resource::<Assets<Mesh>>();
+        let corners: Vec<Vec3> = parts
+            .iter()
+            .filter_map(|&part| drawn.get(world, part).ok())
+            .filter_map(|(mesh, place)| {
+                let points =
+                    meshes.get(&mesh.0)?.attribute(Mesh::ATTRIBUTE_POSITION)?.as_float3()?;
+                Some(points.iter().map(|&at| place.transform_point(at.into())).collect::<Vec<_>>())
+            })
+            .flatten()
+            .collect();
+        if !corners.is_empty() {
+            return corners;
+        }
+        std::thread::sleep(Duration::from_millis(5));
+    }
+    unreachable!("the model of the bike never shows")
+}
+
+#[test]
+fn the_beam_starts_at_the_headlamp_of_the_model_and_the_bike_is_matte() {
+    let mut app = game_with_the_model();
+    let corners = glass(&mut app);
+    app.update();
+    app.update();
+    let middle = corners.iter().sum::<Vec3>() / corners.len() as f32;
+    let (bike, _) = bike_pose(&mut app);
+    let ahead = heading(&bike);
+    let lamp = lamps::<Headlamp>(&mut app)[0].place.translation();
+    // The bike pitches a little on the ground, and the lamp does not.
+    let from_glass = (lamp - middle).dot(ahead);
+    assert!((0.0..0.15).contains(&from_glass), "the beam starts {from_glass} m ahead of the glass");
+    assert!((lamp - middle - ahead * from_glass).length() < 0.05, "{lamp} is not at {middle}");
+    let materials = app.world().resource::<Assets<StandardMaterial>>();
+    assert!(materials.iter().any(|(_, material)| material.base_color_texture.is_some()));
+    assert!(materials.iter().all(|(_, material)| material.reflectance == 0.0), "the bike shines");
+}
+
 #[test]
 fn a_lamp_post_stands_on_the_ground_beside_the_road() {
     let mut app = street(13.0);
@@ -680,6 +828,7 @@ fn no_lamp_burns_out_the_dust_near_the_bike_or_under_a_lamp() {
                             most_of_a_lamp = most_of_a_lamp.max(shown);
                         }
                         if time.hours() >= 19.0 {
+                            assert!(shown <= 1.0, "{shown} at night at {}", corner.at);
                             most_at_night = most_at_night.max(shown);
                         }
                         near += 1;
