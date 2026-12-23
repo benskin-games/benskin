@@ -4,12 +4,19 @@ use avian3d::prelude::*;
 use benskin_sim::hazard;
 use bevy::prelude::*;
 
-use crate::hazard::Puddle;
+use crate::{ground::Shape, hazard::Puddle};
 
 const TOP_SPEED: f32 = 14.0;
 const ACCELERATION: f32 = 10.0;
 const COASTING: f32 = 4.0;
 const TURN_RATE: f32 = 1.9;
+
+/// Distance between the wheels, in metres.
+pub const WHEELBASE: f32 = 1.3;
+/// How fast the bike takes the slope of the ground, per second.
+const PITCH_RATE: f32 = 15.0;
+/// The bike never pitches further, in radians.
+const MAX_PITCH: f32 = 0.35;
 
 /// Size of the grey-box bike, in metres.
 pub const SIZE: Vec3 = Vec3::new(0.6, 1.0, 1.9);
@@ -32,7 +39,9 @@ pub struct BikePlugin;
 
 impl Plugin for BikePlugin {
     fn build(&self, app: &mut App) {
-        app.init_resource::<Controls>().add_systems(Startup, spawn).add_systems(FixedUpdate, drive);
+        app.init_resource::<Controls>()
+            .add_systems(Startup, spawn)
+            .add_systems(FixedUpdate, (drive, pitch).chain());
     }
 }
 
@@ -43,16 +52,22 @@ fn collider() -> Collider {
     Collider::capsule_endpoints(radius, front, front.with_z(-front.z))
 }
 
-fn spawn(mut commands: Commands) {
+fn spawn(mut commands: Commands, shape: Res<Shape>) {
     commands.spawn((
         Name::new("Bike"),
         Bike,
         RigidBody::Dynamic,
         collider(),
-        LockedAxes::new().lock_rotation_x().lock_rotation_z(),
-        Transform::from_xyz(0.0, SIZE.y / 2.0 + 0.05, 0.0),
+        // Only `drive` and `pitch` turn the bike: a slope under one wheel never steers it.
+        LockedAxes::ROTATION_LOCKED,
+        Transform::from_xyz(0.0, shape.0.height(0.0, 0.0) + SIZE.y / 2.0 + 0.05, 0.0),
         Visibility::default(),
     ));
+}
+
+/// Where the bike goes: its forward direction without its pitch.
+pub(crate) fn heading(bike: &Transform) -> Vec3 {
+    Vec3::Y.cross(*bike.right())
 }
 
 /// Next forward speed, moving towards what the throttle asks for.
@@ -71,7 +86,7 @@ pub(crate) fn drive(
 ) {
     let seconds = time.delta_secs();
     for (bike, transform, mut velocity, mut spin) in &mut bikes {
-        let forward = *transform.forward();
+        let forward = heading(transform);
         let right = *transform.right();
         let speed = next_speed(velocity.dot(forward), controls.throttle, seconds);
         let fall = velocity.y;
@@ -83,9 +98,30 @@ pub(crate) fn drive(
     }
 }
 
+/// Lays both wheels on the ground. Only the pitch changes, so the bike never falls over.
+fn pitch(shape: Res<Shape>, time: Res<Time>, mut bikes: Query<&mut Transform, With<Bike>>) {
+    let blend = 1.0 - (-PITCH_RATE * time.delta_secs()).exp();
+    for mut bike in &mut bikes {
+        let (yaw, pitch, _) = bike.rotation.to_euler(EulerRot::YXZ);
+        let Vec3 { x, z, .. } = bike.translation;
+        let ahead = heading(&bike);
+        let slope = shape.0.climb(x, z, (ahead.x, ahead.z), WHEELBASE);
+        let next = pitch + (slope.clamp(-MAX_PITCH, MAX_PITCH) - pitch) * blend;
+        if next != pitch {
+            bike.rotation = Quat::from_euler(EulerRot::YXZ, yaw, next, 0.0);
+        }
+    }
+}
+
 #[cfg(test)]
 mod tests {
     use super::*;
+
+    #[test]
+    fn a_bike_that_pitches_still_heads_along_the_street() {
+        let pitched = Transform::from_rotation(Quat::from_rotation_x(MAX_PITCH));
+        assert!(heading(&pitched).distance(Vec3::NEG_Z) < 1e-6, "{}", heading(&pitched));
+    }
 
     #[test]
     fn full_throttle_never_exceeds_top_speed() {
