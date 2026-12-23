@@ -1,14 +1,17 @@
-//! An ETC2 encoder for textures without transparency. It writes the two kinds of block that
-//! ETC2 shares with ETC1: each half of a block has one colour, and every texel adds one of
-//! four amounts of light to it.
+//! An ETC2 encoder. For colour, it writes the two kinds of block that ETC2 shares with ETC1:
+//! each half of a block has one colour, and every texel adds one of four amounts of light to
+//! it. For a texture with transparency, a block of [`eac`](crate::eac) goes before each of them.
 //!
 //! A full encoder also uses the three kinds of block that ETC2 adds, which give smoother
 //! slopes and sharper edges between two colours.
 
-use crate::pixels::Pixels;
+use crate::{eac, pixels::Pixels};
 
-/// Bytes in one block of 4 by 4 texels.
+/// Bytes in one block of colour, for 4 by 4 texels.
 pub const BLOCK_BYTES: usize = 8;
+
+/// Bytes in one block with opacity: 8 for the opacity, then [`BLOCK_BYTES`] for the colour.
+pub const OPACITY_BLOCK_BYTES: usize = eac::BLOCK_BYTES + BLOCK_BYTES;
 
 /// The amounts of light a texel can add or take, for each of the eight tables.
 const TABLES: [[i32; 2]; 8] =
@@ -18,21 +21,42 @@ const TABLES: [[i32; 2]; 8] =
 /// multiple of 4 is filled with the texels of its edge.
 #[must_use]
 pub fn encode(pixels: &Pixels) -> Vec<u8> {
+    blocks_of(pixels).flat_map(|texels| colour_block(&texels)).collect()
+}
+
+/// Returns the blocks of `pixels` with their opacity, row by row. The colour of each block is
+/// the one [`encode`] gives.
+#[must_use]
+pub fn encode_with_opacity(pixels: &Pixels) -> Vec<u8> {
+    blocks_of(pixels)
+        .flat_map(|texels| {
+            let mut block = [0; OPACITY_BLOCK_BYTES];
+            let (opacity, colour) = block.split_at_mut(eac::BLOCK_BYTES);
+            opacity.copy_from_slice(&eac::encode_block(&texels.map(|texel| texel[3])));
+            colour.copy_from_slice(&colour_block(&texels));
+            block
+        })
+        .collect()
+}
+
+/// The sixteen texels of each block, row by row.
+fn blocks_of(pixels: &Pixels) -> impl Iterator<Item = [[u8; 4]; 16]> {
     let (across, down) = (pixels.width.div_ceil(4), pixels.height.div_ceil(4));
-    let mut blocks = Vec::with_capacity((across * down) as usize * BLOCK_BYTES);
-    for top in 0..down {
-        for left in 0..across {
-            let texels: [[i32; 3]; 16] = core::array::from_fn(|index| {
-                let texel = pixels.texel(left * 4 + index as u32 % 4, top * 4 + index as u32 / 4);
-                [i32::from(texel[0]), i32::from(texel[1]), i32::from(texel[2])]
-            });
-            let upright = split(&texels, false);
-            let flipped = split(&texels, true);
-            let best = if flipped.error < upright.error { flipped } else { upright };
-            blocks.extend_from_slice(&best.bytes);
-        }
-    }
-    blocks
+    (0..down).flat_map(move |top| {
+        (0..across).map(move |left| {
+            core::array::from_fn(|index| {
+                pixels.texel(left * 4 + index as u32 % 4, top * 4 + index as u32 / 4)
+            })
+        })
+    })
+}
+
+/// Stores the colour of sixteen texels, in the better of the two ways to cut a block in half.
+fn colour_block(texels: &[[u8; 4]; 16]) -> [u8; BLOCK_BYTES] {
+    let texels = texels.map(|[red, green, blue, _]| [red, green, blue].map(i32::from));
+    let upright = split(&texels, false);
+    let flipped = split(&texels, true);
+    if flipped.error < upright.error { flipped.bytes } else { upright.bytes }
 }
 
 struct Split {
@@ -274,6 +298,28 @@ mod tests {
                 .chunks_exact(BLOCK_BYTES)
                 .all(|block| decode_block(block.try_into().unwrap()).is_some())
         );
+    }
+
+    #[test]
+    fn colour_is_the_same_with_opacity_and_without() {
+        let original = sample::cut_out(3, 64);
+        let with_opacity: Vec<u8> = encode_with_opacity(&original)
+            .chunks_exact(OPACITY_BLOCK_BYTES)
+            .flat_map(|block| block[eac::BLOCK_BYTES..].to_vec())
+            .collect();
+        assert_eq!(with_opacity, encode(&original));
+    }
+
+    #[test]
+    fn opacity_is_in_the_first_half_of_each_block() {
+        let blocks = encode_with_opacity(&flat(4, [9, 9, 9, 77]));
+        assert_eq!(eac::decode_block(blocks[..8].try_into().unwrap()), [77; 16]);
+    }
+
+    #[test]
+    fn same_texture_gives_the_same_blocks_with_opacity() {
+        let original = sample::cut_out(5, 64);
+        assert_eq!(encode_with_opacity(&original), encode_with_opacity(&original));
     }
 
     #[test]

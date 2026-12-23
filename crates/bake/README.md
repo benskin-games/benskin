@@ -15,7 +15,7 @@ benskin-bake bake <originals> <out> [--formats bc7,etc2,rgba8] [--recipes <folde
 |---|---|
 | `<out>/<format>/<model>/64.ktx2` | Every level from 64 px down to 1 px |
 | `<out>/<format>/<model>/<size>.ktx2` | The one level of each bigger size, up to the largest size of the model |
-| `<out>/manifest.toml` | The largest size of each model |
+| `<out>/manifest.toml` | The largest size of each model, and `transparent = true` for a model with transparency |
 
 Without a recipe, a model whose name starts with `bike` or `sign` goes up to 1024 px, and
 any other model up to 512 px. With `--largest 512`, no model goes over 512 px, whatever it
@@ -30,8 +30,14 @@ an earlier bake stays in a package.
 | Format | For | Bits a texel | What the encoder writes |
 |---|---|---:|---|
 | `bc7` | Computers | 8 | One kind of block, mode 6 |
-| `etc2` | Phones | 4 | The two kinds of block ETC2 shares with ETC1. No transparency |
+| `etc2`, solid model | Phones | 4 | The two kinds of block ETC2 shares with ETC1 |
+| `etc2`, model with transparency | Phones | 8 | The same block for colour, and an EAC block for opacity |
 | `rgba8` | Any other chip | 32 | No compression |
+
+The tool picks the kind of `etc2` for each model: one texel that is not solid is enough for
+8 bits. Opacity comes back exactly where a block of 4 by 4 texels has one opacity, or only
+clear and solid texels. On a soft edge the largest error is
+21 steps of 255 on the test textures. Random opacity, the worst case, gives 29.
 
 The encoders are plain Rust and use no other crate. They are simpler than a full encoder:
 edges between two very different colours are softer. `benskin-bake sample <folder> <count>`

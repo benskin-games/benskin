@@ -20,7 +20,7 @@ is large on screen, and frees it when the object is small again. The code is in
 | File | `<model>.png`, in one folder |
 | Size | A square of 2048 px. A smaller power of two works, and stops the sizes there |
 | Colours | sRGB, 8 bits a channel, final. The tool does not correct them |
-| Transparency | Kept in `bc7`. The `etc2` files drop it until the encoder of #92 exists |
+| Transparency | Kept in every format. On a phone, a model with transparency takes 8 bits a texel |
 | Largest size | 512 px for a prop, 1024 px for a model whose name starts with `bike` or `sign` |
 | Another largest size | `texture_px = 2048` in the recipe of the model |
 
@@ -30,12 +30,12 @@ is large on screen, and frees it when the object is small again. The code is in
 |---|---|
 | `target/textures/<format>/<model>/64.ktx2` | Every level from 64 px down to 1 px. Always loaded |
 | `target/textures/<format>/<model>/<size>.ktx2` | One level. Loaded when the object is close |
-| `target/textures/manifest.toml` | The largest size of each model |
+| `target/textures/manifest.toml` | The largest size of each model, and `transparent = true` for a model with transparency |
 
 | Format | For | Bits a texel |
 |---|---|---:|
 | `bc7` | Computers, and browsers on a computer | 8 |
-| `etc2` | Phones, and browsers on a phone | 4 |
+| `etc2` | Phones, and browsers on a phone | 4, or 8 for a model with transparency |
 | `rgba8` | A graphics chip that reads neither | 32 |
 
 The baked files stay out of git. The same originals always give the same files. The tool
