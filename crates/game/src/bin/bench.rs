@@ -6,6 +6,7 @@ use benskin::{
     bench::RidePlugin,
     bike_motion::BikeMotionPlugin,
     bike_view::BikeViewPlugin,
+    breakage::BreakageViewPlugin,
     clouds::CloudsViewPlugin,
     props::PropsViewPlugin,
     riders::{RidersPlugin, Traffic},
@@ -41,6 +42,7 @@ fn bench() -> Result<AppExit, Box<dyn std::error::Error>> {
         ViewPlugin,
         BikeViewPlugin,
         BikeMotionPlugin,
+        BreakageViewPlugin,
         CloudsViewPlugin,
         PropsViewPlugin,
     ))
