@@ -165,6 +165,15 @@ pub mod testkit {
 
         files.request(texture, size);
         assert_eq!(wait(files, pump), [loaded], "a forgotten file loads again");
+        assert_eq!(
+            files.bytes(texture, size).as_deref(),
+            Some(&bytes),
+            "a file loaded again has its bytes"
+        );
+        files.forget(texture, size);
+        assert_eq!(files.bytes(texture, size), None, "a file forgotten a second time has no bytes");
+        files.request(texture, size);
+        wait(files, pump);
 
         files.request(absent.0, absent.1);
         let ended = wait(files, pump);

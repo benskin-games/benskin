@@ -147,6 +147,21 @@ mod tests {
     }
 
     #[test]
+    fn size_with_a_missing_file_is_never_sent_to_the_chip() {
+        let mut rig = rig();
+        let mut sent = Vec::new();
+        for frame in 0..20 {
+            rig.0.see(B, 400.0);
+            let commands = step(&mut rig.0, &mut rig.1, &mut rig.2, f64::from(frame) / 60.0);
+            sent.extend(commands.into_iter().filter_map(|command| match command {
+                Command::Upload { texture: B, size } => Some(size),
+                _ => None,
+            }));
+        }
+        assert_eq!(sent, [64, 128]);
+    }
+
+    #[test]
     fn chip_holds_what_the_rules_count() {
         let mut rig = rig();
         ride(&mut rig, &[(A, 400.0), (B, 400.0)], 20);

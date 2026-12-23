@@ -218,14 +218,16 @@ mod tests {
     fn smooth_slope_comes_back_close() {
         let original = sample::slope(64);
         let quality = sample::psnr(&original, &decode(&encode(&original), 64));
-        assert!(quality > 34.0, "{quality} dB");
+        // Measured at 39.00 dB or more. The floor is just under it, so that a worse encoder fails.
+        assert!(quality > 38.5, "{quality} dB");
     }
 
     #[test]
     fn painted_texture_comes_back_close() {
         let original = sample::texture(2, 256);
         let quality = sample::psnr(&original, &decode(&encode(&original), 256));
-        assert!(quality > 30.0, "{quality} dB");
+        // Measured at 39.00 dB or more.
+        assert!(quality > 38.5, "{quality} dB");
     }
 
     #[test]
@@ -234,6 +236,32 @@ mod tests {
             .flat_map(|index| if index % 4 < 2 { [250, 20, 20, 255] } else { [20, 20, 250, 255] })
             .collect();
         let original = Pixels { width: 4, height: 4, data };
+        let error = sample::worst_difference(&original, &decode(&encode(&original), 4));
+        assert!(error <= 12, "off by {error}");
+    }
+
+    fn halves(first: [u8; 4], second: [u8; 4], top_and_bottom: bool) -> Pixels {
+        let data = (0..16)
+            .flat_map(|index| {
+                let in_first = if top_and_bottom { index / 4 < 2 } else { index % 4 < 2 };
+                if in_first { first } else { second }
+            })
+            .collect();
+        Pixels { width: 4, height: 4, data }
+    }
+
+    /// The two colours are five steps of five bits apart: one more than a block can store as
+    /// a difference, so each colour is stored alone.
+    #[test]
+    fn two_colours_just_too_far_for_a_difference_both_come_back() {
+        let original = halves([82, 82, 82, 255], [123, 123, 123, 255], false);
+        let error = sample::worst_difference(&original, &decode(&encode(&original), 4));
+        assert!(error <= 10, "off by {error}");
+    }
+
+    #[test]
+    fn top_and_bottom_halves_both_come_back() {
+        let original = halves([40, 90, 200, 255], [200, 90, 40, 255], true);
         let error = sample::worst_difference(&original, &decode(&encode(&original), 4));
         assert!(error <= 12, "off by {error}");
     }

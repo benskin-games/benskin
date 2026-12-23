@@ -269,6 +269,20 @@ mod tests {
         assert!(error <= 1, "off by {error}");
     }
 
+    /// The first texel of a block has one bit less than the others. A block is right
+    /// whichever of its two colours that texel has.
+    #[test]
+    fn two_colours_come_back_whichever_the_first_texel_has() {
+        for (first, rest) in
+            [([250, 250, 250, 255], [10, 10, 10, 255]), ([10, 10, 10, 255], [250, 250, 250, 255])]
+        {
+            let mut original = flat(4, rest);
+            original.data[..4].copy_from_slice(&first);
+            let error = sample::worst_difference(&original, &decode(&encode(&original), 4));
+            assert!(error <= 2, "first texel {first:?}: off by {error}");
+        }
+    }
+
     #[test]
     fn opaque_texture_stays_fully_opaque() {
         let original = sample::texture(1, 64);
@@ -280,14 +294,16 @@ mod tests {
     fn smooth_slope_comes_back_close() {
         let original = sample::slope(64);
         let quality = sample::psnr(&original, &decode(&encode(&original), 64));
-        assert!(quality > 40.0, "{quality} dB");
+        // Measured at 40.97 dB. The floor is just under it, so that a worse encoder fails.
+        assert!(quality > 40.9, "{quality} dB");
     }
 
     #[test]
     fn painted_texture_comes_back_close() {
         let original = sample::texture(2, 256);
         let quality = sample::psnr(&original, &decode(&encode(&original), 256));
-        assert!(quality > 36.0, "{quality} dB");
+        // Measured at 50.13 dB, and at 49.46 dB without the second fit of the two colours.
+        assert!(quality > 50.0, "{quality} dB");
     }
 
     #[test]
@@ -297,7 +313,8 @@ mod tests {
             texel[3] = if index % 64 < 32 { 255 } else { 40 };
         }
         let quality = sample::psnr(&original, &decode(&encode(&original), 64));
-        assert!(quality > 30.0, "{quality} dB");
+        // Measured at 44.15 dB.
+        assert!(quality > 44.0, "{quality} dB");
     }
 
     #[test]

@@ -885,6 +885,28 @@ mod tests {
         }
 
         #[test]
+        fn upload_of_another_size_than_the_one_awaited_is_ignored() {
+            let mut streams = ready(64 * MB, 2048);
+            streams.see(A, 200.0);
+            streams.plan(1.0);
+            streams.handle(loaded(A, 128), 1.0);
+            streams.handle(loaded(A, 256), 1.0);
+            streams.see(A, 200.0);
+            streams.plan(1.1);
+            streams.handle(uploaded(A, 1024), 1.2);
+            assert_eq!(streams.shown(A), 64);
+        }
+
+        #[test]
+        fn upload_that_ends_while_the_files_still_load_is_ignored() {
+            let mut streams = ready(64 * MB, 2048);
+            streams.see(A, 200.0);
+            streams.plan(1.0);
+            streams.handle(uploaded(A, 256), 1.1);
+            assert_eq!(streams.shown(A), 64);
+        }
+
+        #[test]
         fn upload_nobody_waits_for_is_ignored() {
             let mut streams = ready(64 * MB, 512);
             streams.handle(uploaded(A, 512), 1.0);
