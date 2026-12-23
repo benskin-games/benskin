@@ -1,7 +1,7 @@
-//! A client who is shaken too much asks to get off, and the ride is lost.
+//! A client who is shaken or kept waiting too much asks to get off, and the ride is lost.
 //!
-//! Only hard jolts count, so a bad road taken slowly is bearable. It takes a bad road and a
-//! careless driver together to lose a client.
+//! Hard jolts and waiting add up, so a bad road taken slowly is bearable, and a calm client
+//! waits a long time before complaining.
 
 use crate::tariffs::Income;
 
@@ -9,6 +9,8 @@ use crate::tariffs::Income;
 const BEARABLE: f32 = 1.2;
 /// Jolting that an ordinary client accepts before getting off.
 const ORDINARY_PATIENCE: f32 = 10.0;
+/// Patience lost per second of waiting.
+const WAITING: f32 = 0.1;
 
 /// How a client feels.
 #[derive(Debug, Clone, Copy, PartialEq, Eq)]
@@ -37,7 +39,8 @@ impl Mood {
 #[derive(Debug, Clone, PartialEq)]
 pub struct Comfort {
     patience: f32,
-    jolting: f32,
+    /// Jolting and waiting that the client has suffered so far.
+    discomfort: f32,
 }
 
 impl Default for Comfort {
@@ -50,22 +53,27 @@ impl Comfort {
     /// A client with a share of the ordinary patience: 0.5 for a groom holding a cake.
     #[must_use]
     pub fn with_patience(share: f32) -> Self {
-        Self { patience: ORDINARY_PATIENCE * share, jolting: 0.0 }
+        Self { patience: ORDINARY_PATIENCE * share, discomfort: 0.0 }
     }
 
     /// Shakes the client. `speed_change` is the sudden speed change in any direction, in metres
     /// per second.
     pub fn jolt(&mut self, speed_change: f32) {
         let excess = (speed_change.abs() - BEARABLE).max(0.0);
-        self.jolting += excess * excess;
+        self.discomfort += excess * excess;
+    }
+
+    /// Keeps the client waiting. `seconds` is the time spent waiting, in seconds.
+    pub fn wait(&mut self, seconds: u32) {
+        self.discomfort += seconds as f32 * WAITING;
     }
 
     /// How the client feels now.
     #[must_use]
     pub fn mood(&self) -> Mood {
-        if self.jolting >= self.patience {
+        if self.discomfort >= self.patience {
             Mood::WantsOff
-        } else if self.jolting >= self.patience / 2.0 {
+        } else if self.discomfort >= self.patience / 2.0 {
             Mood::Worried
         } else {
             Mood::Calm
@@ -121,5 +129,28 @@ mod tests {
     #[test]
     fn a_worried_client_pays_without_a_tip() {
         assert_eq!(Mood::Worried.payment(&INCOME), INCOME.fare);
+    }
+
+    #[test]
+    fn one_shop_visit_makes_a_calm_client_worried_without_losing_them() {
+        let mut client = Comfort::default();
+        client.wait(60);
+        assert_eq!(client.mood(), Mood::Worried);
+    }
+
+    #[test]
+    fn two_shop_visits_lose_the_client() {
+        let mut client = Comfort::default();
+        client.wait(60);
+        client.wait(60);
+        assert_eq!(client.mood(), Mood::WantsOff);
+    }
+
+    #[test]
+    fn waiting_and_jolting_add_up() {
+        let mut client = Comfort::default();
+        client.wait(40);
+        client.jolt(3.0);
+        assert_eq!(client.mood(), Mood::Worried);
     }
 }
