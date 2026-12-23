@@ -28,13 +28,15 @@ use crate::{
 };
 
 const CAMERA_OFFSET: Vec3 = Vec3::new(0.0, 4.0, 8.0);
+/// The camera looks this far above the middle of the bike, in metres: high enough to see the sky.
+const LOOKS_AT: f32 = 2.1;
 const CAMERA_STIFFNESS: f32 = 5.0;
 
 // The approved colours, from `style/palette.toml` in the `benskin-assets` repository.
 const RIPE_PLANTAIN: Color = Color::srgb_u8(0xe8, 0xb6, 0x2c);
 const BIKE_RED: Color = Color::srgb_u8(0xc8, 0x36, 0x2b);
 const CHARCOAL: Color = Color::srgb_u8(0x1e, 0x1b, 0x1a);
-const CREAM: Color = Color::srgb_u8(0xea, 0xdf, 0xc8);
+pub(crate) const CREAM: Color = Color::srgb_u8(0xea, 0xdf, 0xc8);
 
 /// Taller than the client behind, so the camera sees both.
 const DRIVER_SIZE: Vec3 = Vec3::new(0.45, 1.15, 0.4);
@@ -114,7 +116,7 @@ fn spawn_camera(mut commands: Commands) {
     commands.spawn((
         Camera3d::default(),
         Tonemapping::None,
-        Transform::from_translation(CAMERA_OFFSET).looking_at(Vec3::Y, Vec3::Y),
+        Transform::from_translation(CAMERA_OFFSET).looking_at(Vec3::Y * LOOKS_AT, Vec3::Y),
     ));
     commands.spawn((
         DirectionalLight { illuminance: SUNLIGHT, ..default() },
@@ -335,7 +337,7 @@ fn dress_clients(
     }
 }
 
-fn follow(
+pub(crate) fn follow(
     time: Res<Time>,
     bike: Single<&Transform, (With<Bike>, Without<Camera3d>)>,
     mut camera: Single<&mut Transform, With<Camera3d>>,
@@ -345,7 +347,7 @@ fn follow(
         bike.translation + Vec3::Y * CAMERA_OFFSET.y - bike::heading(&bike) * CAMERA_OFFSET.z;
     let blend = 1.0 - (-CAMERA_STIFFNESS * time.delta_secs()).exp();
     camera.translation = camera.translation.lerp(wanted, blend);
-    camera.look_at(bike.translation + Vec3::Y, Vec3::Y);
+    camera.look_at(bike.translation + Vec3::Y * LOOKS_AT, Vec3::Y);
 }
 
 #[cfg(test)]

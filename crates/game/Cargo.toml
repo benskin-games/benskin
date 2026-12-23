@@ -16,6 +16,7 @@ self-update = ["dep:benskin-updater"]
 avian3d.workspace = true
 benskin-sim.workspace = true
 bevy.workspace = true
+fastrand.workspace = true
 
 [target.'cfg(any(windows, target_os = "linux", target_os = "macos"))'.dependencies]
 benskin-updater = { workspace = true, optional = true }

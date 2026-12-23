@@ -57,7 +57,7 @@ impl Comfort {
         Self { patience: ORDINARY_PATIENCE * share, discomfort: 0.0 }
     }
 
-    /// Gives the client another share of the ordinary patience, above 0. The part already used stays the
+    /// Gives the client another share of the ordinary patience, above 0. The share already used stays the
     /// same, so a change of weather alone never changes a mood.
     pub fn set_patience(&mut self, share: f32) {
         let patience = ORDINARY_PATIENCE * share;

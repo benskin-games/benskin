@@ -2,19 +2,24 @@
 
 use benskin_sim::weather::Weather;
 use bevy::{
-    light::{CascadeShadowConfig, CascadeShadowConfigBuilder, DirectionalLightShadowMap},
+    light::{
+        CascadeShadowConfig, CascadeShadowConfigBuilder, DirectionalLightShadowMap,
+        NotShadowCaster, NotShadowReceiver,
+    },
     prelude::*,
 };
 
 use crate::{
+    clouds::{FAIR, STORM},
     showers::Shower,
-    view::{DRY_ROUGHNESS, Earth, SKY_LIGHT, SUNLIGHT},
+    view::{self, CREAM, DRY_ROUGHNESS, Earth, SKY_LIGHT, SUNLIGHT},
     weather::{Day, Wetness},
 };
 
 // The approved colours, from `style/palette.toml` in the `benskin-assets` repository.
 const SKY_DAY: Color = Color::srgb_u8(0x9e, 0xc7, 0xe0);
 const SHEET_METAL: Color = Color::srgb_u8(0x9f, 0xa8, 0xab);
+const ASPHALT: Color = Color::srgb_u8(0x4a, 0x4a, 0x4f);
 const LATERITE_DUST: Color = Color::srgb_u8(0xc9, 0x8b, 0x5e);
 
 /// Time in which the air closes two thirds of the gap to the next weather, in seconds.
@@ -27,6 +32,9 @@ const SOAKED_ROUGHNESS: f32 = 0.45;
 /// How far the hard shadows of a strong sun reach, in metres.
 const SHADOW_DISTANCE: f32 = 25.0;
 const SHADOW_MAP: usize = 1024;
+
+/// How fast the clouds turn around the player, in radians per second.
+const DRIFT: f32 = 0.004;
 
 const RAIN: Shower = Shower {
     count: 50,
@@ -46,6 +54,9 @@ const DUST: Shower = Shower {
     velocity: Vec3::new(8.0, 0.0, 1.0),
 };
 
+/// Nobody sees anything weaker than this, so it is not drawn.
+const TOO_FAINT: f32 = 0.02;
+
 /// What the air looks like. It moves slowly from one weather to the next.
 #[derive(Resource, Debug, Clone, Copy, PartialEq)]
 struct Air {
@@ -54,6 +65,10 @@ struct Air {
     sky_light: f32,
     /// Share of the view that a haze takes away. It grows with the square of the distance.
     haze: f32,
+    /// How well the clouds of an ordinary day show, from 0 for a clear sky to 1.
+    fair: f32,
+    /// How well the dark clouds show, from 0 for none to 1.
+    storm: f32,
     /// From 0 for none to 1 for the heaviest.
     rain: f32,
     /// From 0 for none to 1 for the strongest.
@@ -67,6 +82,8 @@ impl Air {
             sunlight: SUNLIGHT,
             sky_light: SKY_LIGHT,
             haze: 0.0,
+            fair: 1.0,
+            storm: 0.0,
             rain: 0.0,
             wind: 0.0,
         }
@@ -75,12 +92,14 @@ impl Air {
     fn of(weather: Weather) -> Self {
         match weather {
             Weather::Dry => Self::dry(),
-            Weather::StrongSun => Self { sunlight: 1.25 * SUNLIGHT, ..Self::dry() },
+            Weather::StrongSun => Self { sunlight: 1.25 * SUNLIGHT, fair: 0.0, ..Self::dry() },
             Weather::Rain => Self {
                 sky: SHEET_METAL.to_linear() * 0.6,
                 sunlight: 0.4 * SUNLIGHT,
                 sky_light: 1.6 * SKY_LIGHT,
                 haze: 0.009,
+                fair: 0.0,
+                storm: 1.0,
                 rain: 1.0,
                 wind: 0.0,
             },
@@ -118,6 +137,8 @@ impl Air {
             sunlight: mix(self.sunlight, other.sunlight),
             sky_light: mix(self.sky_light, other.sky_light),
             haze: mix(self.haze, other.haze),
+            fair: mix(self.fair, other.fair),
+            storm: mix(self.storm, other.storm),
             rain: mix(self.rain, other.rain),
             wind: mix(self.wind, other.wind),
         }
@@ -131,6 +152,13 @@ struct Falling {
     strength: fn(&Air) -> f32,
 }
 
+/// Clouds around the camera, their colour, and how well they show in the air.
+#[derive(Component)]
+struct Drifting {
+    color: Color,
+    strength: fn(&Air) -> f32,
+}
+
 /// Shows the weather.
 pub struct SkyPlugin;
 
@@ -139,10 +167,15 @@ impl Plugin for SkyPlugin {
         app.insert_resource(Air::dry())
             .insert_resource(ClearColor(SKY_DAY))
             .insert_resource(DirectionalLightShadowMap { size: SHADOW_MAP })
-            .add_systems(Startup, spawn_showers)
+            .add_systems(Startup, (spawn_showers, spawn_clouds))
             .add_systems(
                 Update,
-                (change_the_air, (light_the_street, haze, wet_the_ground, move_showers)).chain(),
+                (
+                    change_the_air,
+                    (light_the_street, haze, wet_the_ground, move_showers, move_clouds),
+                )
+                    .chain()
+                    .after(view::follow),
             );
         app.register_required_components_with::<Camera3d, _>(|| Air::dry().fog());
         // Rain is five minutes away: whoever works on the game can wait less.
@@ -171,9 +204,37 @@ fn spawn_showers(
             Name::new(name),
             Mesh3d(meshes.add(falling.shower.mesh())),
             MeshMaterial3d(materials.add(material)),
-            bevy::light::NotShadowCaster,
+            NotShadowCaster,
             Visibility::Hidden,
             falling,
+        ));
+    }
+}
+
+fn spawn_clouds(
+    mut commands: Commands,
+    mut meshes: ResMut<Assets<Mesh>>,
+    mut materials: ResMut<Assets<StandardMaterial>>,
+) {
+    let fair = Drifting { color: CREAM, strength: |air| air.fair };
+    let storm = Drifting { color: ASPHALT, strength: |air| air.storm };
+    for (name, clouds, drifting) in [("Fair clouds", &FAIR, fair), ("Dark clouds", &STORM, storm)] {
+        let material = StandardMaterial {
+            perceptual_roughness: 1.0,
+            // The clouds are further away than the haze lets anything show.
+            fog_enabled: false,
+            // From below, the inside of a cloud passes for its bottom.
+            cull_mode: None,
+            ..default()
+        };
+        commands.spawn((
+            Name::new(name),
+            Mesh3d(meshes.add(clouds.mesh())),
+            MeshMaterial3d(materials.add(material)),
+            NotShadowCaster,
+            NotShadowReceiver,
+            Visibility::Hidden,
+            drifting,
         ));
     }
 }
@@ -254,7 +315,6 @@ fn move_showers(
         &mut Visibility,
     )>,
 ) {
-    const TOO_FAINT: f32 = 0.02;
     for (falling, material, mut place, mut visibility) in &mut showers {
         let strength = (falling.strength)(&air);
         if strength < TOO_FAINT {
@@ -271,6 +331,32 @@ fn move_showers(
     }
 }
 
+/// Clouds come out of the colour of the sky, and go back into it.
+fn move_clouds(
+    time: Res<Time>,
+    air: Res<Air>,
+    camera: Single<&Transform, (With<Camera3d>, Without<Drifting>)>,
+    mut materials: ResMut<Assets<StandardMaterial>>,
+    mut clouds: Query<(
+        &Drifting,
+        &MeshMaterial3d<StandardMaterial>,
+        &mut Transform,
+        &mut Visibility,
+    )>,
+) {
+    for (drifting, material, mut place, mut visibility) in &mut clouds {
+        let strength = (drifting.strength)(&air);
+        let shown = if strength < TOO_FAINT { Visibility::Hidden } else { Visibility::Inherited };
+        visibility.set_if_neq(shown);
+        place.translation = camera.translation;
+        place.rotate_y(DRIFT * time.delta_secs());
+        if let Some(mut material) = materials.get_mut(&material.0) {
+            material.base_color = (drifting.color.to_linear() * strength).with_alpha(1.0).into();
+            material.emissive = air.sky * (1.0 - strength);
+        }
+    }
+}
+
 #[cfg(test)]
 mod tests {
     use std::time::Duration;
@@ -279,7 +365,7 @@ mod tests {
     use bevy::{input::InputPlugin, time::TimeUpdateStrategy};
 
     use super::*;
-    use crate::{SimulationPlugin, view::ViewPlugin};
+    use crate::{SimulationPlugin, view::ViewPlugin, weather};
 
     const STEP: f32 = 0.05;
 
@@ -297,6 +383,7 @@ mod tests {
         assert!(air.sunlight < 0.5 * SUNLIGHT, "{air:?}");
         assert!(air.sky.luminance() < 0.7 * SKY_DAY.to_linear().luminance(), "{air:?}");
         assert!(air.wind > 0.8, "{air:?}");
+        assert!(air.storm > 0.8, "{air:?}");
         assert_eq!(air.rain, 0.0);
     }
 
@@ -348,11 +435,11 @@ mod tests {
 
     fn shown(app: &mut App) -> Vec<&'static str> {
         let world = app.world_mut();
-        let mut showers = world.query_filtered::<(&Name, &Visibility), With<Falling>>();
-        ["Rain", "Dust"]
+        let mut parts = world.query::<(&Name, &Visibility)>();
+        ["Rain", "Dust", "Fair clouds", "Dark clouds"]
             .into_iter()
             .filter(|wanted| {
-                showers.iter(world).any(|(name, visibility)| {
+                parts.iter(world).any(|(name, visibility)| {
                     name.as_str() == *wanted && *visibility != Visibility::Hidden
                 })
             })
@@ -371,14 +458,25 @@ mod tests {
     }
 
     #[test]
-    fn it_only_rains_in_the_rain_and_only_a_strong_sun_casts_shadows() {
+    fn each_weather_has_its_own_clouds_rain_and_shadows() {
         let shows = |weather, wetness| {
             let mut app = street_in(weather, wetness);
             (shown(&mut app), casts_shadows(&mut app))
         };
-        assert_eq!(shows(Weather::Dry, 0.0), (vec![], false));
+        assert_eq!(shows(Weather::Dry, 0.0), (vec!["Fair clouds"], false));
         assert_eq!(shows(Weather::StrongSun, 0.0), (vec![], true));
-        assert_eq!(shows(Weather::Rain, 1.0), (vec!["Rain"], false));
+        assert_eq!(shows(Weather::Rain, 1.0), (vec!["Rain", "Dark clouds"], false));
+    }
+
+    #[test]
+    fn wind_blows_dust_under_dark_clouds_before_the_rain() {
+        let mut app = street_in(Weather::Dry, 0.0);
+        let mut day = Day::under(Sky::of_day(weather::SEED, 1_800));
+        day.skip_to_the_next_warning();
+        assert_eq!(day.coming(), Some(Weather::Rain));
+        app.insert_resource(day);
+        half_a_minute(&mut app);
+        assert_eq!(shown(&mut app), ["Dust", "Dark clouds"]);
     }
 
     #[test]
@@ -390,7 +488,7 @@ mod tests {
             app.insert_resource(Wetness(0.0));
             half_a_minute(&mut app);
             half_a_minute(&mut app);
-            assert_eq!((shown(&mut app), casts_shadows(&mut app)), (vec![], false));
+            assert_eq!((shown(&mut app), casts_shadows(&mut app)), (vec!["Fair clouds"], false));
             assert_eq!(ground_colour(&app), Color::WHITE);
             let air = *app.world().resource::<Air>();
             assert!((air.sunlight - SUNLIGHT).abs() < 10.0, "{air:?}");
