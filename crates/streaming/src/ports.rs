@@ -150,7 +150,7 @@ pub mod testkit {
         assert_eq!(files.bytes(texture, size), None, "a file has bytes before it is asked for");
 
         files.request(texture, size);
-        assert_eq!(wait(files, pump), [loaded.clone()], "a file that exists loads");
+        assert_eq!(wait(files, pump), core::slice::from_ref(&loaded), "a file that exists loads");
         assert_eq!(
             files.bytes(texture, size).as_deref(),
             Some(&bytes),

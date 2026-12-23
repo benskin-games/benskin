@@ -9,6 +9,7 @@
 //! - [`ports`]: what the rules need from outside, as traits, with the tests every adapter passes.
 //! - [`usecase`]: one frame of streaming, written against the ports.
 
+pub mod cache;
 pub mod domain;
 #[cfg(any(test, feature = "testkit"))]
 pub mod memory;

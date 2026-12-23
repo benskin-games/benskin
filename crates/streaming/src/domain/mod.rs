@@ -3,6 +3,7 @@
 
 pub mod budget;
 pub mod choose;
+pub mod encoding;
 pub mod levels;
 pub mod near;
 pub mod streams;
