@@ -1,5 +1,6 @@
-//! How those who cross the street look until their models exist: plain boxes in the approved
-//! colours. All of them share one material, and two of the same look share one mesh.
+//! How those who cross the street look. The zebus, the hens and the handcart have a model. The
+//! people have none yet: they are plain boxes in the approved colours, which also stand in for a
+//! model until it is loaded. All boxes share one material, and two of the same look share one mesh.
 
 use benskin_sim::crossing::Who;
 use bevy::{platform::collections::HashMap, prelude::*};
@@ -7,6 +8,7 @@ use bevy::{platform::collections::HashMap, prelude::*};
 use crate::{
     crossing::Crosser,
     view::{CHARCOAL, CREAM, RIPE_PLANTAIN, painted},
+    walking::{Going, Model, StandIn, Variant},
 };
 
 // The approved colours, from `style/palette.toml` in the `benskin-assets` repository.
@@ -17,6 +19,13 @@ const GREEN: Color = Color::srgb_u8(0x3f, 0x7d, 0x3a);
 const RED: Color = Color::srgb_u8(0xc8, 0x36, 0x2b);
 const EARTH: Color = Color::srgb_u8(0xa8, 0x53, 0x2b);
 const KHAKI: Color = Color::srgb_u8(0xc9, 0x8b, 0x5e);
+
+/// Where the middle of the cart is, and where the man stands who pushes it, behind the middle of
+/// both, in metres. His hands are on the bar when he stands 1.3 m behind the middle of the cart.
+const CART: f32 = -0.35;
+const PUSHER: f32 = CART + 1.3;
+/// How large a chick is, as a share of its mother.
+const CHICK: f32 = 0.4;
 
 /// How far a step lifts the body, in metres, and how far it leans, in radians.
 const GAIT: Vec2 = Vec2::new(0.06, 0.06);
@@ -69,12 +78,29 @@ fn dress(
             .clone();
         let material =
             looks_made.painted.get_or_insert_with(|| materials.add(Color::WHITE)).clone();
-        commands.entity(body).with_child((
-            Figure,
-            Mesh3d(mesh),
-            MeshMaterial3d(material),
-            Transform::default(),
-        ));
+        let figure = (Figure, StandIn, Mesh3d(mesh), MeshMaterial3d(material));
+        commands.entity(body).insert(Going::default()).with_child(figure);
+        for (model, place) in models(crosser.who) {
+            let variant = Variant { coat: look, number: crosser.number };
+            commands.entity(body).with_child((model, variant, place));
+        }
+    }
+}
+
+/// The models of someone who looks towards -z, with their middle at half their height.
+fn models(who: Who) -> Vec<(Model, Transform)> {
+    let ground = -who.size()[1] / 2.0;
+    let at =
+        |model: Model, z| (model, Transform::from_xyz(0.0, ground, z).with_rotation(model.ahead()));
+    match who {
+        Who::Zebu => vec![at(Model::Zebu, 0.0)],
+        Who::Hen => vec![at(Model::Hen, 0.0)],
+        Who::Chick => {
+            let (model, place) = at(Model::Hen, 0.0);
+            vec![(model, place.with_scale(Vec3::splat(CHICK)))]
+        }
+        Who::Handcart => vec![at(Model::Handcart, CART), at(Model::Pusher, PUSHER)],
+        _ => Vec::new(),
     }
 }
 
@@ -222,17 +248,17 @@ fn blocks(who: Who, look: u8) -> Vec<Block> {
         (Who::Handcart, _) => {
             let mut blocks: Vec<_> = person(1.7, RED, CHARCOAL)
                 .into_iter()
-                .map(|(size, color, [x, y, z])| (size, color, [x, y, z + 1.0]))
+                .map(|(size, color, [x, y, z])| (size, color, [x, y, z + 1.1]))
                 .collect();
             let half = width / 2.0;
             blocks.extend([
-                ([width * 0.8, 0.35, 1.4], EARTH, [0.0, 0.65, -0.45]),
-                ([width * 0.7, 0.3, 1.1], CREAM, [0.0, 0.95, -0.45]),
-                ([width * 0.4, 0.25, 0.6], KHAKI, [0.0, 1.2, -0.45]),
-                ([0.08, 0.7, 0.7], CHARCOAL, [half - 0.04, 0.35, -0.45]),
-                ([0.08, 0.7, 0.7], CHARCOAL, [0.04 - half, 0.35, -0.45]),
-                ([0.05, 0.05, 0.7], EARTH, [0.25, 0.85, 0.55]),
-                ([0.05, 0.05, 0.7], EARTH, [-0.25, 0.85, 0.55]),
+                ([width * 0.8, 0.35, 1.6], EARTH, [0.0, 0.65, -0.5]),
+                ([width * 0.7, 0.3, 1.1], CREAM, [0.0, 0.95, -0.5]),
+                ([width * 0.4, 0.25, 0.6], KHAKI, [0.0, 1.2, -0.5]),
+                ([0.08, 0.7, 0.7], CHARCOAL, [half - 0.04, 0.35, -0.5]),
+                ([0.08, 0.7, 0.7], CHARCOAL, [0.04 - half, 0.35, -0.5]),
+                ([0.05, 0.05, 0.7], EARTH, [0.25, 0.85, 0.6]),
+                ([0.05, 0.05, 0.7], EARTH, [-0.25, 0.85, 0.6]),
             ]);
             blocks
         }

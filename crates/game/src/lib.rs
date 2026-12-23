@@ -45,6 +45,7 @@ pub mod touch;
 pub mod town;
 pub mod tuning;
 pub mod view;
+pub mod walking;
 pub mod weather;
 mod work;
 
@@ -96,6 +97,7 @@ pub fn add_game_plugins(app: &mut App, store: impl quality::QualityStore) {
             police_view::PoliceViewPlugin,
             crossing::CrossingPlugin,
             crossing_view::CrossingViewPlugin,
+            walking::WalkingPlugin,
         ),
         tuning::TuningPlugin,
         quality::QualityPlugin::new(store),

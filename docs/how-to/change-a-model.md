@@ -10,4 +10,6 @@ repository and its tools, which include Blender.
 4. Write its line in `SOURCES.txt`, in the same folder: the file, the commit of `benskin-assets`,
    the licence and the SHA-256.
    The bike and the bench stream their texture, so both must name the same commit: copy both.
-5. Run `just test`. It fails when a file and its line do not match.
+5. When the walk or the run of an animal changed, write its new speed in `crates/game/src/walking.rs`.
+   At that speed, its feet do not slide.
+6. Run `just test`. It fails when a file and its line do not match.

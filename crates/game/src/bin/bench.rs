@@ -23,6 +23,7 @@ use benskin::{
     riders_view::RidersViewPlugin,
     runaway_view::RunawayViewPlugin,
     view::ViewPlugin,
+    walking::WalkingPlugin,
     weather::FirstHour,
 };
 use benskin_bench::{BenchOptions, BenchPlugin, QualityTier, Scene};
@@ -68,6 +69,7 @@ fn bench() -> Result<AppExit, Box<dyn std::error::Error>> {
             RunawayViewPlugin,
             PartsViewPlugin,
             PoliceViewPlugin,
+            WalkingPlugin,
         ));
     } else {
         app.add_plugins((MinimalPlugins, LogPlugin::default(), TransformPlugin));

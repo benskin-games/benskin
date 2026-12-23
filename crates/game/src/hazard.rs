@@ -133,7 +133,7 @@ pub(crate) fn turn_back(mut goats: Query<Moving, CalmGoat>) {
     }
 }
 
-fn stay_on_the_ground(shape: Res<Shape>, mut goats: Query<&mut Transform, With<Goat>>) {
+pub(crate) fn stay_on_the_ground(shape: Res<Shape>, mut goats: Query<&mut Transform, With<Goat>>) {
     for mut goat in &mut goats {
         let Vec3 { x, z, .. } = goat.translation;
         goat.translation.y = shape.0.height(x, z) + GOAT_SIZE.y / 2.0;
