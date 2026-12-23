@@ -48,18 +48,21 @@ impl Plugin for RidePlugin {
                 ..default()
             })
             // Each fixed step, not each frame: the frame rate must not change the path.
-            .add_systems(Startup, note_the_time)
             .add_systems(FixedPreUpdate, steer)
             .add_systems(PostUpdate, wait_for_models);
     }
 }
 
-/// The light costs more at night, so a report says when its ride starts.
-fn note_the_time(time: Option<Res<TimeOfDay>>, mut scene: ResMut<Scene>) {
-    // A ride without a picture has no time of day.
-    let Some(time) = time else { return };
-    let minutes = (time.hours() * 60.0).round() as u32;
-    scene.notes.push(format!("the street starts at {:02}:{:02}", minutes / 60, minutes % 60));
+/// The light costs more at night, so a report says when its ride starts. Call it after
+/// `choose_start_time`, on an app with the `RidePlugin`.
+///
+/// Not a system: one more system in `Startup` changes the order in which the street spawns, and
+/// with it the path of the ride.
+pub fn note_the_time(app: &mut App) {
+    let hours = app.world().resource::<TimeOfDay>().hours();
+    let minutes = (hours * 60.0).round() as u32;
+    let note = format!("the street starts at {:02}:{:02}", minutes / 60, minutes % 60);
+    app.world_mut().resource_mut::<Scene>().notes.push(note);
 }
 
 /// Aims at one target after another.
@@ -163,6 +166,7 @@ mod tests {
             .add_plugins(BenchPlugin::new(options)?)
             .insert_resource(TimeUpdateStrategy::ManualDuration(Duration::from_millis(50)))
             .insert_resource(TimeOfDay::new(hours));
+        note_the_time(&mut app);
         app.finish();
         app.cleanup();
         for _ in 0..10_000 {

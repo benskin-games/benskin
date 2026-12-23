@@ -390,7 +390,9 @@ impl Plugin for LightPlugin {
             .init_resource::<ClearColor>()
             .init_resource::<GlobalAmbientLight>()
             .init_resource::<DirectionalLightShadowMap>()
-            .add_systems(Startup, (spawn_sun, wind_clock))
+            // After `Startup`, as the lamps: a light spawned among the street changes the order in
+            // which the street spawns, and with it the path of the ride of the bench.
+            .add_systems(PostStartup, (spawn_sun, wind_clock))
             .add_systems(
                 Update,
                 (

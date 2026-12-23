@@ -96,7 +96,7 @@ pub(crate) struct LampsPlugin;
 
 impl Plugin for LampsPlugin {
     fn build(&self, app: &mut App) {
-        app.add_systems(Startup, spawn_headlamp)
+        app.add_systems(PostStartup, spawn_headlamp)
             .add_systems(Update, (light_posts, dress_posts, glow))
             // After the bike and the camera have moved, or the lamps would lag one frame behind.
             .add_systems(

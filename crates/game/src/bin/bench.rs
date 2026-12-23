@@ -1,7 +1,11 @@
 //! `just bench`: rides the street alone, measures it and stops.
 
 use benskin::{
-    SimulationPlugin, bench::RidePlugin, bike_view::BikeViewPlugin, light, props::PropsViewPlugin,
+    SimulationPlugin,
+    bench::{RidePlugin, note_the_time},
+    bike_view::BikeViewPlugin,
+    light,
+    props::PropsViewPlugin,
     view::ViewPlugin,
 };
 use benskin_bench::{BenchOptions, BenchPlugin};
@@ -33,5 +37,6 @@ fn bench() -> Result<AppExit, Box<dyn std::error::Error>> {
     if let Some(exit) = light::choose_start_time(&mut app) {
         return Ok(exit);
     }
+    note_the_time(&mut app);
     Ok(app.run())
 }
