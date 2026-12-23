@@ -18,6 +18,9 @@ const MAX_PITCH: f32 = 0.35;
 
 /// A bike this far above the ground is in the air, in metres.
 const IN_THE_AIR: f32 = 0.05;
+/// A bike this far under the ground fell through it, in metres. Beside the road, the triangles of
+/// the ground are up to half as far from its rule.
+const FELL_THROUGH: f32 = 0.6;
 
 /// Size of the grey-box bike, in metres.
 pub const SIZE: Vec3 = Vec3::new(0.6, 1.0, 1.9);
@@ -86,7 +89,7 @@ impl Plugin for BikePlugin {
         app.init_resource::<Controls>()
             .init_resource::<Feel>()
             .add_systems(Startup, spawn)
-            .add_systems(FixedUpdate, (weigh, drive, pitch).chain());
+            .add_systems(FixedUpdate, (climb_back, weigh, drive, pitch).chain());
     }
 }
 
@@ -163,6 +166,23 @@ fn weigh(
     let above = y - SIZE.y / 2.0 - shape.0.height(x, z);
     let weight = if above > IN_THE_AIR { feel.0.weight } else { 1.0 };
     bike.1.set_if_neq(GravityScale(weight));
+}
+
+/// Puts a bike that fell through the ground back on it. Nothing holds a bike that rides exactly
+/// along the line where two pieces of ground meet.
+fn climb_back(
+    shape: Res<Shape>,
+    mut bikes: Query<(&mut Transform, &mut LinearVelocity), WithPhysics>,
+) {
+    for (mut bike, mut velocity) in &mut bikes {
+        let Vec3 { x, y, z } = bike.translation;
+        let stands = standing(&shape, x, z).translation.y;
+        if y < stands - FELL_THROUGH {
+            warn!("a bike fell through the ground at {x}, {z}: it is back on it");
+            bike.translation.y = stands;
+            velocity.y = 0.0;
+        }
+    }
 }
 
 pub(crate) fn drive(
