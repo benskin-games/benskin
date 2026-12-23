@@ -126,6 +126,8 @@ pub struct Streams {
 #[derive(Clone, Debug)]
 struct Texture {
     largest: u32,
+    /// How its files pack their texels.
+    blocks: Blocks,
     /// The size drawn now. It is 0 until the smallest size is on the graphics chip.
     shown: u32,
     /// The most pixels the texture covered on screen since the last plan.
@@ -149,7 +151,8 @@ struct Change {
 }
 
 impl Streams {
-    /// Starts with no texture. `blocks` says how the files pack their texels.
+    /// Starts with no texture. `blocks` says how the files pack their texels,
+    /// unless [`Streams::add_packed`] says otherwise for one texture.
     #[must_use]
     pub fn new(settings: Settings, blocks: Blocks) -> Self {
         Self { settings, blocks, textures: BTreeMap::new(), waiting: Vec::new() }
@@ -157,9 +160,15 @@ impl Streams {
 
     /// Adds a texture whose files go up to `largest` pixels. Adding it again changes nothing.
     pub fn add(&mut self, texture: TextureId, largest: u32) {
+        self.add_packed(texture, largest, self.blocks);
+    }
+
+    /// Adds a texture as [`Streams::add`] does, with files that pack their texels as `blocks`.
+    pub fn add_packed(&mut self, texture: TextureId, largest: u32, blocks: Blocks) {
         let largest = largest.max(self.settings.smallest);
         self.textures.entry(texture).or_insert_with(|| Texture {
             largest,
+            blocks,
             shown: 0,
             pixels: 0.0,
             change: None,
@@ -291,13 +300,14 @@ impl Streams {
         let spare = self
             .textures
             .values()
-            .map(|texture| texture.largest / 2)
-            .filter(|&half| half > smallest)
+            .filter(|texture| texture.largest / 2 > smallest)
+            .map(|texture| texture.blocks.chain_bytes(texture.largest / 2))
             .max()
-            .map_or(0, |half| self.blocks.chain_bytes(half));
-        let always = self.blocks.chain_bytes(smallest);
-        let bytes = |size: u32| {
-            if size <= smallest { always } else { always + self.blocks.chain_bytes(size) }
+            .unwrap_or(0);
+        let packed: Vec<Blocks> = self.textures.values().map(|texture| texture.blocks).collect();
+        let bytes = |index: usize, size: u32| {
+            let always = packed[index].chain_bytes(smallest);
+            if size <= smallest { always } else { always + packed[index].chain_bytes(size) }
         };
         plan(&wants, smallest, self.settings.memory_budget.saturating_sub(spare), bytes)
     }
@@ -331,10 +341,11 @@ impl Streams {
         let smallest = self.settings.smallest;
         let budget = self.settings.memory_budget;
         let memory = self.memory();
-        let bytes = |size: u32| self.blocks.chain_bytes(size);
         let Some(texture) = self.textures.get_mut(&id) else {
             return;
         };
+        let blocks = texture.blocks;
+        let bytes = |size: u32| blocks.chain_bytes(size);
         let shown = texture.shown;
         // When memory is short, the plan may grant a size that needs a failed file. The
         // largest size that can be made takes its place.
@@ -406,16 +417,14 @@ impl Streams {
     #[must_use]
     pub fn memory(&self) -> usize {
         let smallest = self.settings.smallest;
-        let over = |size: u32| if size > smallest { self.blocks.chain_bytes(size) } else { 0 };
         self.textures
             .values()
             .map(|texture| {
+                let bytes = |size: u32| texture.blocks.chain_bytes(size);
+                let over = |size: u32| if size > smallest { bytes(size) } else { 0 };
                 let target = texture.change.map_or(0, |change| change.target);
-                let always = if texture.shown > 0 || texture.change.is_some() {
-                    self.blocks.chain_bytes(smallest)
-                } else {
-                    0
-                };
+                let always =
+                    if texture.shown > 0 || texture.change.is_some() { bytes(smallest) } else { 0 };
                 always + over(texture.shown) + over(target)
             })
             .sum()
@@ -427,7 +436,7 @@ impl Streams {
         &self.settings
     }
 
-    /// How the files pack their texels.
+    /// How the files pack their texels, unless a texture was added with its own way.
     #[must_use]
     pub fn blocks(&self) -> Blocks {
         self.blocks
