@@ -41,7 +41,10 @@ impl Plugin for RidePlugin {
         app.insert_resource(Rider::new(self.seed))
             .insert_resource(Scene {
                 name: "street".into(),
-                notes: vec!["no chase: the game has none yet, so the rider is alone".into()],
+                notes: vec![
+                    "no chase: the bike never stops, so no client flees, and the rider is alone"
+                        .into(),
+                ],
                 seed: Some(self.seed),
                 ..default()
             })

@@ -4,7 +4,10 @@ use avian3d::prelude::*;
 use benskin_sim::comfort::{Comfort, Mood};
 use bevy::prelude::*;
 
-use crate::bike::{self, Bike};
+use crate::{
+    bike::{self, Bike},
+    runaway::Flees,
+};
 
 /// Size of a grey-box client, in metres.
 pub const SIZE: Vec3 = Vec3::new(0.45, 0.9, 0.45);
@@ -23,6 +26,11 @@ impl Client {
     #[must_use]
     pub fn mood(&self) -> Mood {
         self.comfort.mood()
+    }
+
+    /// What the client went through so far.
+    pub(crate) fn comfort_mut(&mut self) -> &mut Comfort {
+        &mut self.comfort
     }
 
     /// Gives the client another share of the ordinary patience.
@@ -51,6 +59,8 @@ fn seat_first_client(mut commands: Commands, bike: Single<Entity, With<Bike>>) {
     commands.entity(*bike).with_child((
         Name::new("Client"),
         Client::default(),
+        // Until other clients get on, this one shows what a runaway is.
+        Flees::default(),
         Transform::from_translation(seat),
     ));
 }
@@ -68,7 +78,7 @@ fn feel_the_road(
     }
 }
 
-fn get_off(
+pub(crate) fn get_off(
     mut commands: Commands,
     clients: Query<(Entity, &Client)>,
     mut lost: MessageWriter<RideLost>,

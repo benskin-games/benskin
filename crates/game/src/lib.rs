@@ -15,6 +15,8 @@ pub mod hud;
 pub mod props;
 pub mod riders;
 pub mod riders_view;
+pub mod runaway;
+pub mod runaway_view;
 pub mod showers;
 pub mod sign;
 pub mod sky;
@@ -37,6 +39,7 @@ impl Plugin for SimulationPlugin {
             ground::GroundPlugin,
             hazard::HazardPlugin,
             props::PropsPlugin,
+            runaway::RunawayPlugin,
             street::StreetPlugin,
             weather::WeatherPlugin,
         ));
