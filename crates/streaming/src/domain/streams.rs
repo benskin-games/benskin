@@ -1,0 +1,842 @@
+//! The state of every streamed texture, and what to do next for each one.
+//!
+//! [`Streams`] is told what happened, with [`Streams::see`] and [`Streams::handle`]. Once a
+//! frame, [`Streams::plan`] answers with [`Command`]s. It never does anything itself.
+
+use std::collections::{BTreeMap, BTreeSet};
+
+use super::levels::Blocks;
+
+/// The name of one streamed texture. The caller chooses it.
+#[derive(Clone, Copy, Debug, PartialEq, Eq, PartialOrd, Ord, Hash)]
+pub struct TextureId(pub u32);
+
+/// The limits of one quality tier.
+#[derive(Clone, Copy, Debug, PartialEq)]
+pub struct Settings {
+    /// The size that is always loaded, in pixels.
+    pub smallest: u32,
+    /// The most bytes that textures may take on the graphics chip, at any moment.
+    pub memory_budget: usize,
+    /// Texels wanted for each pixel on screen. 1.0 is sharp, and a lower value saves memory.
+    pub texels_per_pixel: f32,
+    /// How far the need must fall under a size's lower limit before the texture shrinks.
+    pub shrink_margin: f32,
+    /// Seconds before a size that failed to load is tried again.
+    pub retry_after: f64,
+}
+
+impl Default for Settings {
+    fn default() -> Self {
+        Self {
+            smallest: 64,
+            memory_budget: 64 * 1024 * 1024,
+            texels_per_pixel: 1.0,
+            shrink_margin: 0.25,
+            retry_after: 30.0,
+        }
+    }
+}
+
+/// What must be done for one texture.
+#[derive(Clone, Copy, Debug, PartialEq, Eq)]
+pub enum Command {
+    /// Load the file of one size, in the background.
+    Load {
+        /// The texture.
+        texture: TextureId,
+        /// The size of the file, in pixels.
+        size: u32,
+    },
+    /// Drop the bytes of one size, loaded or still loading.
+    Forget {
+        /// The texture.
+        texture: TextureId,
+        /// The size of the file, in pixels.
+        size: u32,
+    },
+    /// Send a texture of this size to the graphics chip, from the files that are loaded.
+    Upload {
+        /// The texture.
+        texture: TextureId,
+        /// The size of the texture, in pixels.
+        size: u32,
+    },
+    /// Stop sending the texture that is on its way to the graphics chip, and free it.
+    Cancel {
+        /// The texture.
+        texture: TextureId,
+    },
+    /// Draw with the texture of this size, which is on the graphics chip, and free the one
+    /// drawn before unless it is the smallest.
+    Show {
+        /// The texture.
+        texture: TextureId,
+        /// The size to draw with, in pixels.
+        size: u32,
+    },
+}
+
+/// What happened outside since the last plan.
+#[derive(Clone, Copy, Debug, PartialEq, Eq)]
+pub enum Event {
+    /// The file of one size is loaded.
+    Loaded {
+        /// The texture.
+        texture: TextureId,
+        /// The size of the file, in pixels.
+        size: u32,
+    },
+    /// The file of one size cannot be loaded.
+    LoadFailed {
+        /// The texture.
+        texture: TextureId,
+        /// The size of the file, in pixels.
+        size: u32,
+    },
+    /// The texture of this size is whole on the graphics chip.
+    Uploaded {
+        /// The texture.
+        texture: TextureId,
+        /// The size of the texture, in pixels.
+        size: u32,
+    },
+    /// The graphics chip refused the texture of this size.
+    UploadFailed {
+        /// The texture.
+        texture: TextureId,
+        /// The size of the texture, in pixels.
+        size: u32,
+    },
+}
+
+/// Every streamed texture of one quality tier.
+#[derive(Clone, Debug)]
+pub struct Streams {
+    settings: Settings,
+    blocks: Blocks,
+    textures: BTreeMap<TextureId, Texture>,
+    waiting: Vec<Command>,
+}
+
+#[derive(Clone, Debug)]
+struct Texture {
+    largest: u32,
+    /// The size drawn now. It is 0 until the smallest size is on the graphics chip.
+    shown: u32,
+    /// The most pixels the texture covered on screen since the last plan.
+    pixels: f32,
+    change: Option<Change>,
+    /// Sizes whose files are loaded.
+    loaded: BTreeSet<u32>,
+    /// Sizes whose files are asked for and not loaded yet.
+    asked: BTreeSet<u32>,
+    /// Sizes that failed, and the time when each may be tried again.
+    retry_at: BTreeMap<u32, f64>,
+}
+
+/// A size on its way to the screen.
+#[derive(Clone, Copy, Debug)]
+struct Change {
+    target: u32,
+    uploading: bool,
+}
+
+impl Streams {
+    /// Starts with no texture. `blocks` says how the files pack their texels.
+    #[must_use]
+    pub fn new(settings: Settings, blocks: Blocks) -> Self {
+        Self { settings, blocks, textures: BTreeMap::new(), waiting: Vec::new() }
+    }
+
+    /// Adds a texture whose files go up to `largest` pixels. Adding it again changes nothing.
+    pub fn add(&mut self, texture: TextureId, largest: u32) {
+        let _ = (texture, largest);
+    }
+
+    /// Removes a texture. The next plan frees what it holds.
+    pub fn remove(&mut self, texture: TextureId) {
+        let _ = texture;
+    }
+
+    /// Notes that a texture covers `pixels` on screen in this frame. The largest note of the
+    /// frame counts, so a texture on several objects follows the closest one.
+    pub fn see(&mut self, texture: TextureId, pixels: f32) {
+        let _ = (texture, pixels);
+    }
+
+    /// Takes in what happened outside. `now` is the time in seconds.
+    pub fn handle(&mut self, event: Event, now: f64) {
+        let _ = (event, now);
+    }
+
+    /// Returns what to do in this frame, in order, and forgets the pixels seen. `now` is the
+    /// time in seconds.
+    pub fn plan(&mut self, now: f64) -> Vec<Command> {
+        let _ = (now, &self.settings, self.blocks, &self.textures);
+        core::mem::take(&mut self.waiting)
+    }
+
+    /// The size a texture is drawn with, in pixels. It is 0 before its smallest size is on the
+    /// graphics chip, and for a texture that was never added.
+    #[must_use]
+    pub fn shown(&self, texture: TextureId) -> u32 {
+        self.textures.get(&texture).map_or(0, |texture| texture.shown)
+    }
+
+    /// Whether every texture has at least its smallest size on the graphics chip.
+    #[must_use]
+    pub fn is_ready(&self) -> bool {
+        false
+    }
+
+    /// The bytes that textures take on the graphics chip, with those on their way to it.
+    #[must_use]
+    pub fn memory(&self) -> usize {
+        0
+    }
+
+    /// The settings these textures follow.
+    #[must_use]
+    pub fn settings(&self) -> &Settings {
+        &self.settings
+    }
+
+    /// How the files pack their texels.
+    #[must_use]
+    pub fn blocks(&self) -> Blocks {
+        self.blocks
+    }
+}
+
+#[cfg(test)]
+mod tests {
+    use super::*;
+
+    const A: TextureId = TextureId(1);
+    const B: TextureId = TextureId(2);
+    const MB: usize = 1024 * 1024;
+
+    fn load(texture: TextureId, size: u32) -> Command {
+        Command::Load { texture, size }
+    }
+    fn forget(texture: TextureId, size: u32) -> Command {
+        Command::Forget { texture, size }
+    }
+    fn upload(texture: TextureId, size: u32) -> Command {
+        Command::Upload { texture, size }
+    }
+    fn show(texture: TextureId, size: u32) -> Command {
+        Command::Show { texture, size }
+    }
+    fn loaded(texture: TextureId, size: u32) -> Event {
+        Event::Loaded { texture, size }
+    }
+    fn uploaded(texture: TextureId, size: u32) -> Event {
+        Event::Uploaded { texture, size }
+    }
+
+    fn streams(memory_budget: usize) -> Streams {
+        Streams::new(Settings { memory_budget, ..Settings::default() }, Blocks::BC7)
+    }
+
+    fn chain(size: u32) -> usize {
+        Blocks::BC7.chain_bytes(size)
+    }
+
+    /// Plans with the same need for every texture given, and answers every command with
+    /// success, until nothing is left to do.
+    fn settle(streams: &mut Streams, needs: &[(TextureId, f32)], now: f64) -> Vec<Command> {
+        let mut all = Vec::new();
+        for _ in 0..20 {
+            for &(texture, pixels) in needs {
+                streams.see(texture, pixels);
+            }
+            let commands = streams.plan(now);
+            if commands.is_empty() {
+                break;
+            }
+            for &command in &commands {
+                match command {
+                    Command::Load { texture, size } => streams.handle(loaded(texture, size), now),
+                    Command::Upload { texture, size } => {
+                        streams.handle(uploaded(texture, size), now)
+                    }
+                    _ => {}
+                }
+            }
+            all.extend(commands);
+        }
+        all
+    }
+
+    /// One texture with its smallest size on screen.
+    fn ready(memory_budget: usize, largest: u32) -> Streams {
+        let mut streams = streams(memory_budget);
+        streams.add(A, largest);
+        settle(&mut streams, &[], 0.0);
+        streams
+    }
+
+    mod smallest_size {
+        use super::*;
+
+        #[test]
+        fn new_texture_asks_for_its_smallest_size() {
+            let mut streams = streams(64 * MB);
+            streams.add(A, 512);
+            assert_eq!(streams.plan(0.0), [load(A, 64)]);
+        }
+
+        #[test]
+        fn smallest_size_is_asked_for_once() {
+            let mut streams = streams(64 * MB);
+            streams.add(A, 512);
+            streams.plan(0.0);
+            assert_eq!(streams.plan(0.1), []);
+        }
+
+        #[test]
+        fn smallest_size_goes_to_the_chip_once_loaded() {
+            let mut streams = streams(64 * MB);
+            streams.add(A, 512);
+            streams.plan(0.0);
+            streams.handle(loaded(A, 64), 0.1);
+            assert_eq!(streams.plan(0.1), [upload(A, 64)]);
+        }
+
+        #[test]
+        fn smallest_size_is_shown_once_on_the_chip() {
+            let mut streams = streams(64 * MB);
+            streams.add(A, 512);
+            streams.plan(0.0);
+            streams.handle(loaded(A, 64), 0.1);
+            streams.plan(0.1);
+            streams.handle(uploaded(A, 64), 0.2);
+            assert_eq!(streams.plan(0.2), [show(A, 64)]);
+        }
+
+        #[test]
+        fn nothing_is_shown_before_the_smallest_size_is_on_the_chip() {
+            let mut streams = streams(64 * MB);
+            streams.add(A, 512);
+            streams.plan(0.0);
+            assert_eq!(streams.shown(A), 0);
+        }
+
+        #[test]
+        fn nothing_bigger_is_asked_for_before_the_smallest_size_is_shown() {
+            let mut streams = streams(64 * MB);
+            streams.add(A, 512);
+            streams.see(A, 400.0);
+            assert_eq!(streams.plan(0.0), [load(A, 64)]);
+        }
+
+        #[test]
+        fn smallest_size_is_never_forgotten() {
+            let mut streams = ready(64 * MB, 512);
+            let commands = settle(&mut streams, &[(A, 400.0)], 1.0);
+            assert!(!commands.contains(&forget(A, 64)), "{commands:?}");
+        }
+
+        #[test]
+        fn smallest_size_that_fails_is_asked_for_again_after_the_wait() {
+            let mut streams = streams(64 * MB);
+            streams.add(A, 512);
+            streams.plan(0.0);
+            streams.handle(Event::LoadFailed { texture: A, size: 64 }, 0.0);
+            assert_eq!((streams.plan(29.0), streams.plan(31.0)), (vec![], vec![load(A, 64)]));
+        }
+
+        #[test]
+        fn textures_are_ready_when_each_shows_its_smallest_size() {
+            let mut streams = streams(64 * MB);
+            streams.add(A, 512);
+            streams.add(B, 512);
+            let before = streams.is_ready();
+            settle(&mut streams, &[], 0.0);
+            assert_eq!((before, streams.is_ready()), (false, true));
+        }
+    }
+
+    mod growing {
+        use super::*;
+
+        #[test]
+        fn close_texture_asks_for_every_size_it_lacks() {
+            let mut streams = ready(64 * MB, 2048);
+            streams.see(A, 400.0);
+            assert_eq!(streams.plan(1.0), [load(A, 128), load(A, 256), load(A, 512)]);
+        }
+
+        #[test]
+        fn texture_never_asks_for_more_than_its_largest_size() {
+            let mut streams = ready(64 * MB, 256);
+            streams.see(A, 4000.0);
+            assert_eq!(streams.plan(1.0), [load(A, 128), load(A, 256)]);
+        }
+
+        #[test]
+        fn nothing_goes_to_the_chip_while_a_size_is_missing() {
+            let mut streams = ready(64 * MB, 2048);
+            streams.see(A, 400.0);
+            streams.plan(1.0);
+            streams.handle(loaded(A, 128), 1.1);
+            streams.handle(loaded(A, 512), 1.1);
+            streams.see(A, 400.0);
+            assert_eq!(streams.plan(1.1), []);
+        }
+
+        #[test]
+        fn texture_goes_to_the_chip_when_every_size_is_loaded() {
+            let mut streams = ready(64 * MB, 2048);
+            streams.see(A, 400.0);
+            streams.plan(1.0);
+            for size in [128, 256, 512] {
+                streams.handle(loaded(A, size), 1.1);
+            }
+            streams.see(A, 400.0);
+            assert_eq!(streams.plan(1.1).first(), Some(&upload(A, 512)));
+        }
+
+        #[test]
+        fn files_are_forgotten_once_the_chip_has_them() {
+            let mut streams = ready(64 * MB, 2048);
+            let commands = settle(&mut streams, &[(A, 400.0)], 1.0);
+            let after_upload: Vec<Command> =
+                commands.into_iter().skip_while(|&command| command != upload(A, 512)).collect();
+            assert_eq!(
+                after_upload,
+                [upload(A, 512), forget(A, 128), forget(A, 256), forget(A, 512), show(A, 512)]
+            );
+        }
+
+        #[test]
+        fn small_size_stays_on_screen_until_the_big_one_is_on_the_chip() {
+            let mut streams = ready(64 * MB, 2048);
+            streams.see(A, 400.0);
+            streams.plan(1.0);
+            for size in [128, 256, 512] {
+                streams.handle(loaded(A, size), 1.1);
+            }
+            streams.see(A, 400.0);
+            streams.plan(1.1);
+            assert_eq!(streams.shown(A), 64);
+        }
+
+        #[test]
+        fn big_size_is_on_screen_once_on_the_chip() {
+            let mut streams = ready(64 * MB, 2048);
+            settle(&mut streams, &[(A, 400.0)], 1.0);
+            assert_eq!(streams.shown(A), 512);
+        }
+
+        #[test]
+        fn need_that_rises_while_loading_asks_only_for_what_is_new() {
+            let mut streams = ready(64 * MB, 2048);
+            streams.see(A, 200.0);
+            streams.plan(1.0);
+            streams.see(A, 900.0);
+            assert_eq!(streams.plan(1.1), [load(A, 512), load(A, 1024)]);
+        }
+
+        #[test]
+        fn need_that_falls_while_loading_forgets_what_is_too_big() {
+            let mut streams = ready(64 * MB, 2048);
+            streams.see(A, 900.0);
+            streams.plan(1.0);
+            streams.see(A, 100.0);
+            assert_eq!(streams.plan(1.1), [forget(A, 256), forget(A, 512), forget(A, 1024)]);
+        }
+
+        #[test]
+        fn need_that_goes_away_while_loading_forgets_everything_bigger() {
+            let mut streams = ready(64 * MB, 2048);
+            streams.see(A, 200.0);
+            streams.plan(1.0);
+            assert_eq!(streams.plan(1.1), [forget(A, 128), forget(A, 256)]);
+        }
+
+        #[test]
+        fn texture_on_its_way_to_the_chip_is_not_changed() {
+            let mut streams = ready(64 * MB, 2048);
+            streams.see(A, 200.0);
+            streams.plan(1.0);
+            streams.handle(loaded(A, 128), 1.1);
+            streams.handle(loaded(A, 256), 1.1);
+            streams.see(A, 200.0);
+            streams.plan(1.1);
+            streams.see(A, 900.0);
+            assert_eq!(streams.plan(1.2), []);
+        }
+
+        #[test]
+        fn next_size_follows_once_the_first_is_shown() {
+            let mut streams = ready(64 * MB, 2048);
+            settle(&mut streams, &[(A, 200.0)], 1.0);
+            streams.see(A, 900.0);
+            assert_eq!(
+                streams.plan(2.0),
+                [load(A, 128), load(A, 256), load(A, 512), load(A, 1024)]
+            );
+        }
+
+        #[test]
+        fn largest_note_of_the_frame_counts() {
+            let mut streams = ready(64 * MB, 2048);
+            streams.see(A, 400.0);
+            streams.see(A, 100.0);
+            assert_eq!(streams.plan(1.0).last(), Some(&load(A, 512)));
+        }
+
+        #[test]
+        fn need_is_forgotten_after_each_plan() {
+            let mut streams = ready(64 * MB, 2048);
+            settle(&mut streams, &[(A, 400.0)], 1.0);
+            assert_eq!(streams.plan(2.0), [show(A, 64)]);
+        }
+    }
+
+    mod shrinking {
+        use super::*;
+
+        #[test]
+        fn far_texture_goes_back_to_its_smallest_size_at_once() {
+            let mut streams = ready(64 * MB, 2048);
+            settle(&mut streams, &[(A, 900.0)], 1.0);
+            streams.see(A, 20.0);
+            assert_eq!(streams.plan(2.0), [show(A, 64)]);
+        }
+
+        #[test]
+        fn memory_comes_back_when_the_texture_is_far() {
+            let mut streams = ready(64 * MB, 2048);
+            settle(&mut streams, &[(A, 900.0)], 1.0);
+            settle(&mut streams, &[(A, 20.0)], 2.0);
+            assert_eq!(streams.memory(), chain(64));
+        }
+
+        #[test]
+        fn texture_that_moves_away_a_little_loads_a_middle_size() {
+            let mut streams = ready(64 * MB, 2048);
+            settle(&mut streams, &[(A, 900.0)], 1.0);
+            streams.see(A, 150.0);
+            assert_eq!(streams.plan(2.0), [load(A, 128), load(A, 256)]);
+        }
+
+        #[test]
+        fn big_size_stays_on_screen_until_the_middle_size_is_on_the_chip() {
+            let mut streams = ready(64 * MB, 2048);
+            settle(&mut streams, &[(A, 900.0)], 1.0);
+            streams.see(A, 150.0);
+            streams.plan(2.0);
+            assert_eq!(streams.shown(A), 1024);
+        }
+
+        /// Room is kept for one texture to hold two sizes while it changes. A second one that
+        /// shrinks in the same frame has no room for that.
+        #[test]
+        fn middle_size_without_room_falls_to_the_smallest_at_once() {
+            let mut streams = streams(2 * chain(64) + 2 * chain(2048) + chain(1024));
+            streams.add(A, 2048);
+            streams.add(B, 2048);
+            settle(&mut streams, &[(A, 1900.0), (B, 1900.0)], 1.0);
+            streams.see(A, 600.0);
+            streams.see(B, 600.0);
+            assert_eq!(
+                (streams.shown(A), streams.shown(B), streams.plan(2.0)),
+                (
+                    2048,
+                    2048,
+                    vec![load(A, 128), load(A, 256), load(A, 512), load(A, 1024), show(B, 64)]
+                )
+            );
+        }
+
+        #[test]
+        fn need_that_crosses_a_limit_back_and_forth_changes_the_size_once() {
+            let mut streams = ready(64 * MB, 2048);
+            let mut shows = 0;
+            for step in 0..40 {
+                let pixels = if step % 2 == 0 { 250.0 } else { 262.0 };
+                let commands = settle(&mut streams, &[(A, pixels)], f64::from(step));
+                shows += commands
+                    .iter()
+                    .filter(|command| matches!(command, Command::Show { .. }))
+                    .count();
+            }
+            assert_eq!((streams.shown(A), shows), (512, 1));
+        }
+    }
+
+    mod failures {
+        use super::*;
+
+        fn with_a_failed_512() -> Streams {
+            let mut streams = ready(64 * MB, 2048);
+            streams.see(A, 400.0);
+            streams.plan(1.0);
+            streams.handle(loaded(A, 128), 1.0);
+            streams.handle(loaded(A, 256), 1.0);
+            streams.handle(Event::LoadFailed { texture: A, size: 512 }, 1.0);
+            streams
+        }
+
+        #[test]
+        fn size_that_fails_to_load_leaves_the_size_under_it() {
+            let mut streams = with_a_failed_512();
+            streams.see(A, 400.0);
+            assert_eq!(streams.plan(1.1).first(), Some(&upload(A, 256)));
+        }
+
+        #[test]
+        fn size_that_failed_is_not_asked_for_again_too_soon() {
+            let mut streams = with_a_failed_512();
+            let commands = settle(&mut streams, &[(A, 400.0)], 20.0);
+            assert!(!commands.contains(&load(A, 512)), "{commands:?}");
+        }
+
+        #[test]
+        fn size_that_failed_is_asked_for_again_after_the_wait() {
+            let mut streams = with_a_failed_512();
+            settle(&mut streams, &[(A, 400.0)], 20.0);
+            let commands = settle(&mut streams, &[(A, 400.0)], 32.0);
+            assert!(commands.contains(&load(A, 512)), "{commands:?}");
+        }
+
+        #[test]
+        fn size_over_one_that_failed_is_not_asked_for() {
+            let mut streams = with_a_failed_512();
+            let commands = settle(&mut streams, &[(A, 1500.0)], 20.0);
+            assert!(!commands.contains(&load(A, 1024)), "{commands:?}");
+        }
+
+        #[test]
+        fn texture_the_chip_refuses_leaves_the_size_on_screen() {
+            let mut streams = ready(64 * MB, 2048);
+            streams.see(A, 400.0);
+            streams.plan(1.0);
+            for size in [128, 256, 512] {
+                streams.handle(loaded(A, size), 1.0);
+            }
+            streams.see(A, 400.0);
+            streams.plan(1.1);
+            streams.handle(Event::UploadFailed { texture: A, size: 512 }, 1.2);
+            streams.see(A, 400.0);
+            streams.plan(1.2);
+            assert_eq!(streams.shown(A), 64);
+        }
+
+        #[test]
+        fn memory_of_a_refused_texture_comes_back() {
+            let mut streams = ready(64 * MB, 512);
+            streams.see(A, 400.0);
+            streams.plan(1.0);
+            for size in [128, 256, 512] {
+                streams.handle(loaded(A, size), 1.0);
+            }
+            streams.see(A, 400.0);
+            streams.plan(1.1);
+            streams.handle(Event::UploadFailed { texture: A, size: 512 }, 1.2);
+            assert_eq!(streams.memory(), chain(64));
+        }
+
+        #[test]
+        fn event_for_an_unknown_texture_is_ignored() {
+            let mut streams = ready(64 * MB, 512);
+            streams.handle(uploaded(B, 512), 1.0);
+            assert_eq!(streams.plan(1.0), []);
+        }
+
+        #[test]
+        fn upload_nobody_waits_for_is_ignored() {
+            let mut streams = ready(64 * MB, 512);
+            streams.handle(uploaded(A, 512), 1.0);
+            assert_eq!(streams.shown(A), 64);
+        }
+    }
+
+    mod memory {
+        use super::*;
+
+        #[test]
+        fn smallest_sizes_count() {
+            let mut streams = streams(64 * MB);
+            streams.add(A, 512);
+            streams.add(B, 512);
+            settle(&mut streams, &[], 0.0);
+            assert_eq!(streams.memory(), 2 * chain(64));
+        }
+
+        #[test]
+        fn big_size_counts_with_the_smallest_under_it() {
+            let mut streams = ready(64 * MB, 512);
+            settle(&mut streams, &[(A, 400.0)], 1.0);
+            assert_eq!(streams.memory(), chain(64) + chain(512));
+        }
+
+        #[test]
+        fn size_on_its_way_counts_from_the_first_file_asked_for() {
+            let mut streams = ready(64 * MB, 512);
+            streams.see(A, 400.0);
+            streams.plan(1.0);
+            assert_eq!(streams.memory(), chain(64) + chain(512));
+        }
+
+        #[test]
+        fn more_useful_texture_gets_the_room() {
+            let room_for_one = 2 * chain(64) + chain(2048) + chain(1024);
+            let mut streams = streams(room_for_one);
+            streams.add(A, 2048);
+            streams.add(B, 2048);
+            settle(&mut streams, &[], 0.0);
+            settle(&mut streams, &[(A, 1500.0), (B, 1900.0)], 1.0);
+            assert!(
+                streams.shown(B) > streams.shown(A),
+                "{} and {}",
+                streams.shown(A),
+                streams.shown(B)
+            );
+        }
+
+        #[test]
+        fn texture_without_room_keeps_what_it_shows() {
+            let mut streams = ready(chain(64) + chain(128), 2048);
+            settle(&mut streams, &[(A, 1500.0)], 1.0);
+            assert!(streams.shown(A) <= 128, "{}", streams.shown(A));
+        }
+
+        /// Many textures, needs that change at random, files and uploads that are late or
+        /// fail: whatever happens, the rules below hold in every frame.
+        #[test]
+        fn budget_and_order_hold_through_a_random_ride() {
+            let budget = 24 * MB;
+            let mut streams = streams(budget);
+            let count = 67;
+            for index in 0..count {
+                streams.add(TextureId(index), [512, 1024, 2048][index as usize % 3]);
+            }
+            let mut seed = 0x2545_f491_4f6c_dd1d_u64;
+            let mut random = move |below: u64| {
+                seed ^= seed << 13;
+                seed ^= seed >> 7;
+                seed ^= seed << 17;
+                seed % below
+            };
+            let mut in_flight: Vec<(u64, Event)> = Vec::new();
+            let mut loaded_files: BTreeSet<(TextureId, u32)> = BTreeSet::new();
+            let mut on_chip: BTreeSet<(TextureId, u32)> = BTreeSet::new();
+            let mut needs = vec![0.0_f32; count as usize];
+            for frame in 0..3000_u64 {
+                let now = frame as f64 / 60.0;
+                let (due, later): (Vec<_>, Vec<_>) =
+                    in_flight.drain(..).partition(|(at, _)| *at <= frame);
+                in_flight = later;
+                for (_, event) in due {
+                    match event {
+                        Event::Loaded { texture, size } => {
+                            loaded_files.insert((texture, size));
+                        }
+                        Event::Uploaded { texture, size } => {
+                            on_chip.insert((texture, size));
+                        }
+                        _ => {}
+                    }
+                    streams.handle(event, now);
+                }
+                for (index, need) in needs.iter_mut().enumerate() {
+                    if random(40) == 0 {
+                        *need = [5.0, 90.0, 200.0, 450.0, 900.0, 1800.0][random(6) as usize];
+                    }
+                    streams.see(TextureId(index as u32), *need);
+                }
+                for command in streams.plan(now) {
+                    let at = frame + 1 + random(20);
+                    let fails = random(15) == 0;
+                    match command {
+                        Command::Load { texture, size } => {
+                            let event = if fails {
+                                Event::LoadFailed { texture, size }
+                            } else {
+                                loaded(texture, size)
+                            };
+                            in_flight.push((at, event));
+                        }
+                        Command::Forget { texture, size } => {
+                            loaded_files.remove(&(texture, size));
+                            in_flight.retain(|(_, event)| {
+                                !matches!(event, Event::Loaded { texture: t, size: s } | Event::LoadFailed { texture: t, size: s } if (*t, *s) == (texture, size))
+                            });
+                        }
+                        Command::Upload { texture, size } => {
+                            let mut needed = crate::domain::levels::sizes(64, size);
+                            assert!(
+                                needed.all(|level| loaded_files.contains(&(texture, level))),
+                                "frame {frame}: {texture:?} sent at {size} px without all its files"
+                            );
+                            let event = if fails {
+                                Event::UploadFailed { texture, size }
+                            } else {
+                                uploaded(texture, size)
+                            };
+                            in_flight.push((at, event));
+                        }
+                        Command::Cancel { texture } => {
+                            in_flight.retain(|(_, event)| {
+                                !matches!(event, Event::Uploaded { texture: t, .. } | Event::UploadFailed { texture: t, .. } if *t == texture)
+                            });
+                        }
+                        Command::Show { texture, size } => {
+                            assert!(
+                                on_chip.contains(&(texture, size)),
+                                "frame {frame}: {texture:?} shown at {size} px before the chip had it"
+                            );
+                            on_chip.retain(|&(shown, kept)| {
+                                shown != texture || kept == size || kept == 64
+                            });
+                        }
+                    }
+                }
+                assert!(
+                    streams.memory() <= budget,
+                    "frame {frame}: {} bytes over {budget}",
+                    streams.memory()
+                );
+            }
+            let grown = (0..count).filter(|&index| streams.shown(TextureId(index)) > 64).count();
+            assert!(grown > 0, "no texture ever grew");
+        }
+    }
+
+    mod removing {
+        use super::*;
+
+        #[test]
+        fn removed_texture_frees_its_files_and_its_place_on_the_chip() {
+            let mut streams = ready(64 * MB, 2048);
+            streams.see(A, 200.0);
+            streams.plan(1.0);
+            streams.handle(loaded(A, 128), 1.0);
+            streams.remove(A);
+            assert_eq!(
+                streams.plan(1.1),
+                [Command::Cancel { texture: A }, forget(A, 64), forget(A, 128), forget(A, 256)]
+            );
+        }
+
+        #[test]
+        fn removed_texture_takes_no_memory() {
+            let mut streams = ready(64 * MB, 2048);
+            settle(&mut streams, &[(A, 900.0)], 1.0);
+            streams.remove(A);
+            assert_eq!(streams.memory(), 0);
+        }
+
+        #[test]
+        fn adding_a_texture_twice_keeps_what_it_shows() {
+            let mut streams = ready(64 * MB, 2048);
+            streams.add(A, 2048);
+            assert_eq!(streams.shown(A), 64);
+        }
+    }
+}

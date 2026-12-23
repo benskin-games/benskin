@@ -1,13 +1,13 @@
 //! Which textures get the size they want when memory is short.
 
-use crate::levels::sizes;
+use crate::domain::levels::sizes;
 
 /// What one texture asks for.
 #[derive(Clone, Copy, Debug, PartialEq)]
 pub struct Want {
     /// The size it has now, in pixels.
     pub current: u32,
-    /// The size it wants, in pixels, from [`choose_size`](crate::choose::choose_size).
+    /// The size it wants, in pixels, from [`choose_size`](crate::domain::choose::choose_size).
     pub wanted: u32,
     /// The pixels it covers on screen. A texture that covers more pixels is more useful.
     pub pixels: f32,
@@ -88,7 +88,7 @@ impl Want {
 #[cfg(test)]
 mod tests {
     use super::*;
-    use crate::levels::Blocks;
+    use crate::domain::levels::Blocks;
 
     fn bytes(size: u32) -> usize {
         Blocks::BC7.chain_bytes(size)

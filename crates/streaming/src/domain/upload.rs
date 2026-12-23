@@ -2,7 +2,7 @@
 
 use core::ops::Range;
 
-use crate::levels::{Blocks, level_count};
+use crate::domain::levels::{Blocks, level_count};
 
 /// One piece of one level: some rows of blocks.
 #[derive(Clone, Debug, PartialEq, Eq)]
@@ -67,7 +67,7 @@ impl Cursor {
 #[cfg(test)]
 mod tests {
     use super::*;
-    use crate::levels::level_count;
+    use crate::domain::levels::level_count;
 
     fn pieces(edge: u32, budget: usize) -> Vec<Piece> {
         let mut cursor = Cursor::new(Blocks::BC7, edge);
