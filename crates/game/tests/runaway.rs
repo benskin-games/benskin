@@ -6,10 +6,12 @@ use avian3d::prelude::*;
 use benskin::{
     SimulationPlugin,
     bike::{Bike, Controls},
+    bike_motion::BikeMotionPlugin,
     client::Client,
     ground::Shape,
     rides::Travels,
     runaway::{ChaseOver, Flees, Prices, Runner},
+    runaway_view::RunawayViewPlugin,
 };
 use benskin_sim::{comfort::Mood, relief::Relief, riding::TOP_SPEED, runaway::End};
 use bevy::{prelude::*, time::TimeUpdateStrategy};
@@ -30,7 +32,9 @@ fn hear(mut over: MessageReader<ChaseOver>, mut heard: ResMut<Heard>) {
 /// On flat ground, so the road never loses the client. The first client plans to flee.
 fn new_app() -> App {
     let mut app = App::new();
+    app.init_resource::<Assets<Mesh>>().init_resource::<Assets<StandardMaterial>>();
     app.add_plugins((MinimalPlugins, TransformPlugin, SimulationPlugin))
+        .add_plugins((BikeMotionPlugin, RunawayViewPlugin))
         .insert_resource(TimeUpdateStrategy::ManualDuration(FRAME))
         .insert_resource(Shape(Relief::flat()))
         .init_resource::<Heard>()
@@ -134,6 +138,26 @@ fn the_client_stays_until_the_bike_stops_and_shows_a_clue_first() {
     assert_eq!((count::<Client>(&mut app), count::<Runner>(&mut app)), (1, 0));
     let mut app = fled().unwrap();
     assert_eq!((count::<Client>(&mut app), count::<Runner>(&mut app)), (0, 1));
+}
+
+/// How far the client leans out, in radians.
+fn lean(app: &mut App) -> f32 {
+    let world = app.world_mut();
+    let mut clients = world.query_filtered::<&Transform, With<Client>>();
+    clients.single(world).map_or(f32::NAN, |client| client.up().angle_between(Vec3::Y))
+}
+
+/// The motion of the bike also places the client, and must not hide the clue.
+#[test]
+fn the_player_sees_the_client_lean_out_as_long_as_the_clue_lasts() {
+    let mut app = new_app();
+    hold(&mut app, GENTLE, 60);
+    assert!(lean(&mut app) < 0.2, "{}", lean(&mut app));
+    let mut app = warned().unwrap();
+    for _ in 0..120 {
+        hold(&mut app, GENTLE, 1);
+        assert!((0.25..0.8).contains(&lean(&mut app)), "{}", lean(&mut app));
+    }
 }
 
 #[test]
