@@ -5,6 +5,7 @@ pub mod comfort;
 pub mod contact;
 pub mod day;
 pub mod hazard;
+pub mod parts;
 pub mod passenger;
 pub mod quality;
 pub mod relief;

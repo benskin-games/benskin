@@ -16,6 +16,13 @@ deposit_fee = 50
 fine = 1500
 gombo = 500
 
+[repairs]
+headlamp = 400
+wheel = 500
+mudguard = 250
+seat = 300
+mirror = 150
+
 [shop]
 umbrella = 5000
 padlock = 3000
@@ -34,3 +41,5 @@ shop_visit = 60
 chase = 20
 # The detour to a mobile money kiosk, and the wait there.
 deposit = 20
+# One visit to the repair shop, however many parts are broken.
+repair = 40

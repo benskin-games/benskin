@@ -6,6 +6,7 @@ use crate::{
     Outcome,
     checkpoint::{self, Officer, Response},
     comfort::{Comfort, Mood},
+    parts::{Broken, Part},
     passenger::{self, BanditResponse, RunawayResponse},
     shop::{self, Item, Kit},
     tariffs::Tariffs,
@@ -29,6 +30,10 @@ const RIDES_BETWEEN_DEPOSITS: u32 = 4;
 const SKY_SEED: u64 = 0x5EED_0F5C_1E5A_11AD;
 /// Keeps refusals apart too, so shelter never changes what happens on the road.
 const REFUSAL_SEED: u64 = 0x0DD5_EED0_FC11_E575;
+/// Keeps broken parts apart as well.
+const PARTS_SEED: u64 = 0xB0C4_E17A_5EED_0069;
+/// Chance that a ride breaks a part.
+const BREAKING_CHANCE: f32 = 0.02;
 
 /// How a simulated rider decides.
 #[derive(Debug, Clone, Copy, PartialEq, Eq)]
@@ -74,12 +79,24 @@ pub struct Driver {
     pub wallet: Wallet,
     /// What they buy as soon as they have the money.
     pub buys: Option<Item>,
+    /// The parts that are broken in the morning.
+    pub broken: Broken,
+    /// Whether they repair the bike as soon as they have the money. The others wait for the
+    /// evening.
+    pub repairs_at_once: bool,
 }
 
 impl From<Rider> for Driver {
     /// A bare bike, no money, and no purchase.
     fn from(rider: Rider) -> Self {
-        Self { rider, kit: Kit::default(), wallet: Wallet::default(), buys: None }
+        Self {
+            rider,
+            kit: Kit::default(),
+            wallet: Wallet::default(),
+            buys: None,
+            broken: Broken::default(),
+            repairs_at_once: false,
+        }
     }
 }
 
@@ -106,14 +123,14 @@ fn random_officer(rng: &mut Rng) -> Officer {
 }
 
 /// Mood on arrival. Drivers here differ by how they decide, not by how they ride.
-fn mood_on_arrival(rng: &mut Rng, weather: Weather, sheltered: bool) -> Mood {
+fn mood_on_arrival(rng: &mut Rng, weather: Weather, sheltered: bool, broken: Broken) -> Mood {
     let chance = match weather {
         Weather::Rain => ROUGH_ROAD_CHANCE_IN_THE_RAIN,
         Weather::Dry | Weather::StrongSun => ROUGH_ROAD_CHANCE,
     };
     let rough = rng.f32() < chance;
     let careless = rng.f32() < CARELESS_CHANCE;
-    let mut client = Comfort::with_patience(weather.patience(sheltered));
+    let mut client = Comfort::with_patience(weather.patience(sheltered) * broken.patience());
     for _ in 0..BUMPS_ON_A_ROUGH_ROAD {
         let hardest = if rough && careless { 4.0 } else { 1.5 };
         client.jolt(rng.f32() * hardest);
@@ -138,17 +155,18 @@ pub fn play(driver: impl Into<Driver>, tariffs: &Tariffs, seed: u64) -> DayRepor
 /// Plays one day under a chosen sky.
 #[must_use]
 pub fn play_under(sky: &Sky, driver: impl Into<Driver>, tariffs: &Tariffs, seed: u64) -> DayReport {
-    let Driver { rider, mut kit, mut wallet, buys } = driver.into();
+    let Driver { rider, mut kit, mut wallet, buys, mut broken, repairs_at_once } = driver.into();
     let morning = wallet.total();
     let mut rng = Rng::with_seed(seed);
     let mut refusals = Rng::with_seed(seed ^ REFUSAL_SEED);
+    let mut parts = Rng::with_seed(seed ^ PARTS_SEED);
     let mut elapsed = 0;
     let mut rides = 0;
 
     loop {
         let weather = sky.at(elapsed);
         let sheltered = kit.has(Item::Umbrella);
-        let ride = weather.ride_time(&tariffs.time);
+        let ride = (weather.ride_time(&tariffs.time) as f32 / broken.top_speed()) as u32;
         if elapsed + ride > tariffs.time.day {
             break;
         }
@@ -160,7 +178,7 @@ pub fn play_under(sky: &Sky, driver: impl Into<Driver>, tariffs: &Tariffs, seed:
         rides += 1;
         wallet.pay(tariffs.costs.fuel_per_ride);
 
-        if rng.f32() < CHECKPOINT_CHANCE {
+        if rng.f32() < broken.checkpoint_chance(CHECKPOINT_CHANCE) {
             let officer = random_officer(&mut rng);
             let response = rider.at_checkpoint(officer, &mut rng);
             let papers_valid = rng.f32() < PAPERS_VALID_CHANCE;
@@ -184,7 +202,15 @@ pub fn play_under(sky: &Sky, driver: impl Into<Driver>, tariffs: &Tariffs, seed:
             wallet.cash += outcome.recovered - outcome.tip_lost;
             elapsed += outcome.delay;
         } else {
-            wallet.cash += mood_on_arrival(&mut rng, weather, sheltered).payment(&tariffs.income);
+            wallet.cash +=
+                mood_on_arrival(&mut rng, weather, sheltered, broken).payment(&tariffs.income);
+        }
+
+        if parts.f32() < BREAKING_CHANCE {
+            broken = broken.with(Part::picked(parts.f32()));
+        }
+        if repairs_at_once && let Some(visit) = broken.repair(&mut wallet, tariffs) {
+            elapsed += visit.delay;
         }
 
         if rides % RIDES_BETWEEN_DEPOSITS == 0
@@ -200,6 +226,7 @@ pub fn play_under(sky: &Sky, driver: impl Into<Driver>, tariffs: &Tariffs, seed:
         }
     }
 
+    broken.repair_overnight(&mut wallet, tariffs);
     wallet.end_the_day(tariffs);
     DayReport { rides, net: wallet.total() - morning, kit, wallet }
 }
@@ -282,6 +309,63 @@ mod tests {
                 net * 100 <= reader * 85,
                 "{rider:?} earns {net}, more than 85% of {reader} (reading the clues)"
             );
+        }
+    }
+
+    /// The net of the clue reader on a day that starts with these parts broken.
+    fn net_with(broken: Broken, repairs_at_once: bool) -> i64 {
+        let tariffs = Tariffs::shipped().unwrap();
+        let driver = Driver { broken, repairs_at_once, ..Rider::ReadsClues.into() };
+        average_net(driver, &tariffs, 5_000)
+    }
+
+    #[test]
+    fn a_broken_bike_does_not_ruin_the_day() {
+        for part in Part::ALL {
+            for repairs_at_once in [true, false] {
+                let net = net_with(Broken::default().with(part), repairs_at_once);
+                assert!(net > 0, "{part:?} broken, repairs at once: {repairs_at_once}, net {net}");
+            }
+        }
+    }
+
+    #[test]
+    fn two_broken_parts_do_not_ruin_the_day() {
+        for first in Part::ALL {
+            for second in Part::ALL.into_iter().filter(|&part| part != first) {
+                let net = net_with(Broken::default().with(first).with(second), true);
+                assert!(net > 0, "{first:?} and {second:?} broken, net {net}");
+            }
+        }
+    }
+
+    #[test]
+    fn repairing_at_once_beats_waiting_for_the_evening() {
+        let wreck = Broken::default().with(Part::Mudguard).with(Part::Seat).with(Part::Mirror);
+        let (at_once, evening) = (net_with(wreck, true), net_with(wreck, false));
+        assert!(at_once > evening, "{at_once} at once, {evening} in the evening");
+    }
+
+    /// Even a bike with every part broken, and no repair before the evening, keeps earning.
+    #[test]
+    fn a_bike_with_every_part_broken_still_finishes_most_of_its_rides() {
+        let tariffs = Tariffs::shipped().unwrap();
+        let rides = |broken| -> u32 {
+            let driver = Driver { broken, repairs_at_once: false, ..Rider::ReadsClues.into() };
+            (0..500).map(|seed| play(driver, &tariffs, seed).rides).sum()
+        };
+        let (whole, wreck) = (rides(Broken::default()), rides(Broken::ALL));
+        assert!(wreck < whole && wreck * 4 > whole * 3, "{wreck} rides, {whole} on a whole bike");
+    }
+
+    #[test]
+    fn each_part_that_acts_by_day_costs_more_than_its_repair() {
+        let tariffs = Tariffs::shipped().unwrap();
+        let whole = net_with(Broken::default(), false);
+        for part in [Part::Mudguard, Part::Seat, Part::Mirror] {
+            let net = net_with(Broken::default().with(part), false);
+            let price = part.price(&tariffs.repairs);
+            assert!(net + price < whole, "{part:?}: {net} and {price}, {whole} on a whole bike");
         }
     }
 
