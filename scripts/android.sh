@@ -63,6 +63,9 @@ fi
 # shellcheck disable=SC2086
 cargo ndk -t arm64-v8a -P 29 -o "$jni_dir" rustc --lib --crate-type cdylib -p benskin $features $cargo_profile
 
+# A phone reads etc2. `just textures ... target/phone-textures ... 512` bakes the files.
+node scripts/add-textures.mjs target/phone-textures target/android/assets/textures etc2
+
 (cd android && gradle --console=plain clean "$gradle_task")
 
 mkdir -p target/android

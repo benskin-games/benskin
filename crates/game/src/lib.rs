@@ -61,6 +61,7 @@ pub fn add_game_plugins(app: &mut App, store: impl quality::QualityStore) {
         hud::HudPlugin,
         riders::RidersPlugin,
         riders_view::RidersViewPlugin,
+        textures::ModelTexturesPlugin,
         tuning::TuningPlugin,
         quality::QualityPlugin::new(store),
     ));

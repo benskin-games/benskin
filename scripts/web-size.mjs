@@ -1,8 +1,9 @@
 #!/usr/bin/env node
 // Reports the raw and gzip-compressed size of the browser build and enforces its budget.
+// A texture over 64 px loads only when its object is close, so it is reported apart.
 
 import { appendFileSync, readdirSync, readFileSync } from "node:fs";
-import { join, relative } from "node:path";
+import { join, relative, sep } from "node:path";
 import { gzipSync } from "node:zlib";
 
 const BUDGET = 25_000_000;
@@ -22,7 +23,7 @@ function collect(dir) {
     }
     const bytes = readFileSync(path);
     files.push({
-      name: relative(directory, path),
+      name: relative(directory, path).split(sep).join("/"),
       raw: bytes.length,
       gzip: gzipSync(bytes, { level: 9 }).length,
     });
@@ -48,8 +49,12 @@ const format = (bytes) => {
   if (bytes < 1_000_000) return `${(bytes / 1_000).toFixed(1)} KB`;
   return `${(bytes / 1_000_000).toFixed(1)} MB`;
 };
-const raw = files.reduce((sum, file) => sum + file.raw, 0);
-const compressed = files.reduce((sum, file) => sum + file.gzip, 0);
+const sum = (files, key) => files.reduce((total, file) => total + file[key], 0);
+const isLater = ({ name }) => /(^|\/)textures\/.+\/\d+\.ktx2$/.test(name) && !name.endsWith("/64.ktx2");
+const later = files.filter(isLater);
+files = files.filter((file) => !isLater(file));
+const raw = sum(files, "raw");
+const compressed = sum(files, "gzip");
 const report = [
   "### Browser first load",
   "",
@@ -59,6 +64,9 @@ const report = [
   `| **Total** | **${format(raw)}** | **${format(compressed)}** |`,
   "",
   `Budget: ${format(BUDGET)} compressed. ${compressed <= BUDGET ? "Pass" : "FAIL"}.`,
+  ...(later.length === 0
+    ? []
+    : ["", `Loaded later, when an object is close: ${later.length} textures, ${format(sum(later, "raw"))} raw. A browser reads one of the formats.`]),
 ].join("\n");
 
 console.log(report);

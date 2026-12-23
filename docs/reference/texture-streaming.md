@@ -11,6 +11,7 @@ is large on screen, and frees it when the object is small again. The code is in
 | `just textures` | Turns each original into every size, in `target/textures` |
 | `just textures <originals> <out> <recipes>` | The same, with the three folders named |
 | `just textures <originals> <out> <recipes> 512` | The same for a phone package: no model goes over 512 px |
+| `just originals` | Copies the originals of the bike and the bench out of a checkout of `benskin-assets`, to `target/originals` |
 | `scripts/texture-proof.sh` | Bakes 67 test textures and crosses the test street, with streaming and without |
 
 ## Originals
@@ -41,6 +42,25 @@ is large on screen, and frees it when the object is small again. The code is in
 The baked files stay out of git. The same originals always give the same files. The tool
 empties the folder of a format before it writes there.
 
+## In the game and its builds
+
+The bike and the bench stream their texture. The clouds have none. The game reads
+`assets/textures/manifest.toml` at the start. In a build without that file, such as `just play`,
+the models keep the small texture that they hold themselves.
+
+The `daily` workflow makes the originals from `benskin-assets`, at the commit that `SOURCES.txt`
+names for the bike and the bench. A model and its original must come from the same commit: another
+one can have another layout, and the model would show wrong colours.
+
+| Build | Formats | Largest size |
+|---|---|---:|
+| `just package` | `bc7` | 1024 px |
+| `just web` | `bc7` and `etc2`. A browser loads one of them | 1024 px |
+| `just android`, from `target/phone-textures` | `etc2` | 512 px |
+
+Each takes the baked files that exist, and says so when there are none. For the phone, first run
+`just textures target/originals target/phone-textures ../benskin-assets/recipes/meshes 512`.
+
 ## Limits of each quality tier
 
 The maintainer approved these values on 2026-12-23. They are in
@@ -56,11 +76,8 @@ The memory for textures is part of the 400 MB of [the budgets](budgets.md).
 
 ## What is not built yet
 
-- The game streams no texture yet: no model in the game has baked files. It uses the Low
-  tier until #24 picks one.
-- No workflow bakes the textures or puts them in a build: #93. The phone package stops
-  at 512 px.
-- The browser build counts every file in `target/web` as first load. The bigger sizes must
-  stay out of that count when they join the build: #93.
+- The game uses the Low tier until #24 picks one.
+- No workflow builds the phone package. The `daily` workflow bakes its textures only to report
+  their size.
 - No phone has run it. The first time a size is drawn took one long frame on a software
   renderer. The reference phone of #16 must show whether a phone does the same.

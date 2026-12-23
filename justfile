@@ -56,9 +56,14 @@ test:
 textures originals="../benskin-assets/models/clean" out="target/textures" recipes="../benskin-assets/recipes/meshes" largest="2048":
     cargo run --release -q -p benskin-bake -- bake {{ originals }} {{ out }} --recipes {{ recipes }} --largest {{ largest }}
 
-# Build the browser version in target/web
+# Copy the 2048 px originals of the streamed textures, after `just meshes` in a checkout of benskin-assets
+originals assets="../benskin-assets":
+    node scripts/originals.mjs copy {{ assets }} target/originals
+
+# Build the browser version in target/web, with the textures of `just textures` when there are some
 web:
     trunk build --release
+    node scripts/add-textures.mjs target/textures target/web/assets/textures bc7 etc2
 
 # Report the browser build size and fail over its 25 MB compressed budget
 size:
@@ -82,6 +87,7 @@ package version:
     mkdir -p target/package
     cp "target/release/benskin{{ exe }}" target/package/
     cp -r crates/game/assets target/package/
+    node scripts/add-textures.mjs target/textures target/package/assets/textures bc7
     vpk pack --packId BenskinGames.Benskin --packVersion "{{ version }}" --packTitle Benskin --packAuthors "Benskin Games" --mainExe "benskin{{ exe }}" --packDir target/package --outputDir target/releases
 
 # Install the Velopack packager; needs the .NET SDK

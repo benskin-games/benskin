@@ -5,7 +5,7 @@ use std::f32::consts::FRAC_PI_2;
 use avian3d::prelude::*;
 use bevy::{asset::AssetLoadFailedEvent, prelude::*};
 
-use crate::ground::Ground;
+use crate::{ground::Ground, textures::ModelTexture};
 
 /// Size of the bench, in metres: length, height and depth.
 pub const BENCH_SIZE: Vec3 = Vec3::new(1.5, 0.49, 0.34);
@@ -95,7 +95,8 @@ fn dress(
 ) {
     for bench in &benches {
         let model = assets.load(GltfAssetLabel::Scene(0).from_asset(BENCH_MODEL));
-        commands.entity(bench).insert(WorldAssetRoot(model));
+        let texture = ModelTexture { name: "prop-bench", radius: BENCH_SIZE.length() / 2.0 };
+        commands.entity(bench).insert((WorldAssetRoot(model), texture));
     }
 }
 
