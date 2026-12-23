@@ -1,4 +1,6 @@
-//! The light of the day: one time drives the sun, the sky and the shadows.
+//! The light of day and night: one time drives the sun or moon, the sky, the shadows and the lamps.
+//!
+//! One directional light is the sun by day and the moon by night, as WebGL2 supports no second one.
 
 use benskin_sim::tariffs::Tariffs;
 use bevy::{
@@ -11,13 +13,19 @@ use bevy::{
     prelude::*,
 };
 
+use crate::lamps::LampsPlugin;
+
 /// The daylight starts at this hour. The rules define only the length of a working day; the game
 /// shows that day as 07:00 to 22:00.
 const FIRST_DAYLIGHT: f32 = 7.0;
-/// The last hour of daylight. The clock stops here.
+/// The last hour of daylight.
 const LAST_DAYLIGHT: f32 = 17.0;
 /// The hours that the game shows during one working day of the rules.
 const WORKING_DAY_HOURS: f32 = 15.0;
+/// The working day ends, and the clock stops, here.
+const END_OF_WORK: f32 = FIRST_DAYLIGHT + WORKING_DAY_HOURS;
+/// The hours from the last daylight to the first one of the next day.
+const DARK_HOURS: f32 = 24.0 - (LAST_DAYLIGHT - FIRST_DAYLIGHT);
 const DEFAULT_START: f32 = 8.0;
 
 // On level ground, sun and sky add up to 1 for the camera in the simple measure: a Lambert sun and
@@ -39,6 +47,49 @@ const MORNING_TURN: f32 = 45.0;
 const EVENING_TURN: f32 = 30.0;
 /// `sky_day` of the approved palette.
 const DAY_SKY: Color = Color::srgb_u8(0x9e, 0xc7, 0xe0);
+/// `sky_night` of the approved palette.
+const NIGHT_SKY: Color = Color::srgb_u8(0x1b, 0x23, 0x40);
+
+/// The light at one stage of the evening, `after` hours past the last daylight. Dawn goes through
+/// the same stages the other way round.
+struct Stage {
+    after: f32,
+    sun_color: Color,
+    illuminance: f32,
+    sky_color: Color,
+    sky_brightness: f32,
+    background: Color,
+}
+
+const DAY: Stage = Stage {
+    after: 0.0,
+    sun_color: Color::WHITE,
+    illuminance: SUNLIGHT,
+    sky_color: Color::WHITE,
+    sky_brightness: SKY_LIGHT,
+    background: DAY_SKY,
+};
+// 18:15 and 05:45. The sun is warm, towards `street_lamp` of the palette and a little redder.
+const SUNSET: Stage = Stage {
+    after: 1.25,
+    sun_color: Color::srgb_u8(0xff, 0xb4, 0x6a),
+    illuminance: 3_000.0,
+    sky_color: Color::srgb_u8(0xe8, 0xd0, 0xe0),
+    sky_brightness: 130.0,
+    background: Color::srgb_u8(0xe0, 0x8c, 0x62),
+};
+// From 19:15 to 04:45. Moon and night sky each give about a ninth of the luminance of their day
+// light. Both shrink alike, so the relief keeps the contrast that it has by day.
+const NIGHT: Stage = Stage {
+    after: 2.25,
+    sun_color: Color::srgb_u8(0xb0, 0xc4, 0xf5),
+    illuminance: 1_000.0,
+    sky_color: Color::srgb_u8(0x9a, 0xb0, 0xf0),
+    sky_brightness: 64.0,
+    background: NIGHT_SKY,
+};
+/// The sun sinks to this height at [`SUNSET`], then rises again as the moon. In degrees.
+const LOWEST_HEIGHT: f32 = 15.0;
 
 /// The light sees each slope of the ground this many times steeper than it is. The real slopes are
 /// too gentle to show a hole.
@@ -164,24 +215,59 @@ pub struct Light {
     pub background: Color,
 }
 
+/// How many hours `time` is into the dark: 0 from 07:00 to 17:00, then it rises until midnight and
+/// falls back to 0 at 07:00. So dawn mirrors sunset, and nothing jumps at midnight.
+pub(crate) fn hours_into_the_dark(time: TimeOfDay) -> f32 {
+    let since = (time.0 - LAST_DAYLIGHT).rem_euclid(24.0);
+    if since < DARK_HOURS { since.min(DARK_HOURS - since) } else { 0.0 }
+}
+
+/// From 0 at `from` to 1 at `to`, level at both ends, so that no change starts with a jolt.
+pub(crate) fn smooth(from: f32, to: f32, at: f32) -> f32 {
+    let share = ((at - from) / (to - from)).clamp(0.0, 1.0);
+    share * share * (3.0 - 2.0 * share)
+}
+
+/// How far right of straight behind the sun or moon stands, in degrees. It comes back to the
+/// morning side through the night, so it never crosses the road.
+fn turn(time: TimeOfDay) -> f32 {
+    let since = (time.0 - LAST_DAYLIGHT).rem_euclid(24.0);
+    if since < DARK_HOURS {
+        EVENING_TURN.lerp(MORNING_TURN, smooth(0.0, DARK_HOURS, since))
+    } else {
+        let day = (time.0 - FIRST_DAYLIGHT) / (LAST_DAYLIGHT - FIRST_DAYLIGHT);
+        MORNING_TURN.lerp(EVENING_TURN, day)
+    }
+}
+
 /// The light at `time`.
 ///
-/// The daylight goes from 07:00 to 17:00. Outside these hours, the light holds the nearest end.
-/// The bike rides towards -z, with +x on its right.
+/// The daylight goes from 07:00 to 17:00. The night goes from 19:15 to 04:45. The bike rides
+/// towards -z, with +x on its right. Weather (#72) is to change the sun and the sky here.
 #[must_use]
 pub fn light_at(time: TimeOfDay) -> Light {
-    let hours = time.0.clamp(FIRST_DAYLIGHT, LAST_DAYLIGHT);
-    let day = (hours - FIRST_DAYLIGHT) / (LAST_DAYLIGHT - FIRST_DAYLIGHT);
-    let turn = MORNING_TURN.lerp(EVENING_TURN, day).to_radians();
-    let (sine, cosine) = turn.sin_cos();
+    let dark = hours_into_the_dark(time);
+    let (sine, cosine) = turn(time).to_radians().sin_cos();
     let level = TO_THE_SUN.xz().length();
+    // By day the sun keeps its height, then it sinks towards the horizon and comes back.
+    let sunk = smooth(DAY.after, SUNSET.after, dark) - smooth(SUNSET.after, NIGHT.after, dark);
+    let lowest = level * LOWEST_HEIGHT.to_radians().tan();
+    let height = TO_THE_SUN.y.lerp(lowest, sunk);
+    let [from, to] = if dark < SUNSET.after { [DAY, SUNSET] } else { [SUNSET, NIGHT] };
+    let share = smooth(from.after, to.after, dark);
+    // A mix of two colours is not exactly either of them, and by day the colours are exact.
+    let mix = |from: Color, to: Color| match share {
+        0.0 => from,
+        1.0 => to,
+        _ => Color::LinearRgba(from.to_linear().mix(&to.to_linear(), share)),
+    };
     Light {
-        to_sun: Vec3::new(level * sine, TO_THE_SUN.y, level * cosine).normalize(),
-        sun_color: Color::WHITE,
-        illuminance: SUNLIGHT,
-        sky_color: Color::WHITE,
-        sky_brightness: SKY_LIGHT,
-        background: DAY_SKY,
+        to_sun: Vec3::new(level * sine, height, level * cosine).normalize(),
+        sun_color: mix(from.sun_color, to.sun_color),
+        illuminance: from.illuminance.lerp(to.illuminance, share),
+        sky_color: mix(from.sky_color, to.sky_color),
+        sky_brightness: from.sky_brightness.lerp(to.sky_brightness, share),
+        background: mix(from.background, to.background),
     }
 }
 
@@ -195,11 +281,14 @@ pub struct LightSettings {
     pub shadow_map_size: usize,
     /// How far from the camera shadows reach, in metres.
     pub shadow_distance: f32,
+    /// How many street lamps light at once, the nearest to the camera first. It can be 0: their
+    /// heads still glow.
+    pub street_lamps: usize,
 }
 
 impl Default for LightSettings {
     fn default() -> Self {
-        Self { shadows: true, shadow_map_size: 2048, shadow_distance: 40.0 }
+        Self { shadows: true, shadow_map_size: 2048, shadow_distance: 40.0, street_lamps: 3 }
     }
 }
 
@@ -284,12 +373,13 @@ fn take_off_the_shine(
     }
 }
 
-/// The sun, the sky, the shadows, the clock and the matte materials.
+/// The sun or moon, the sky, the shadows, the lamps, the clock and the matte materials.
 pub struct LightPlugin;
 
 impl Plugin for LightPlugin {
     fn build(&self, app: &mut App) {
-        app.init_resource::<TimeOfDay>()
+        app.add_plugins(LampsPlugin)
+            .init_resource::<TimeOfDay>()
             .init_resource::<LightSettings>()
             .init_resource::<ClearColor>()
             .init_resource::<GlobalAmbientLight>()
@@ -333,7 +423,7 @@ fn wind_clock(mut commands: Commands) -> Result {
 /// `Time` stands still while the game is paused, and so does this clock.
 fn tick(time: Res<Time>, speed: Res<HoursPerSecond>, mut now: ResMut<TimeOfDay>) {
     // A later chosen time stays: the clock never goes back.
-    let stop = LAST_DAYLIGHT.max(now.0);
+    let stop = END_OF_WORK.max(now.0);
     let later = TimeOfDay((now.0 + time.delta_secs() * speed.0).min(stop));
     now.set_if_neq(later);
 }

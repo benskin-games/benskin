@@ -7,6 +7,7 @@ pub mod bike;
 pub mod client;
 pub mod ground;
 pub mod hazard;
+pub mod lamps;
 pub mod light;
 pub mod props;
 pub mod street;
