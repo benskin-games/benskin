@@ -89,6 +89,8 @@ struct Spell {
 #[derive(Debug, Clone, PartialEq)]
 pub struct Sky {
     spells: Vec<Spell>,
+    /// In seconds. A sky that never changes has none.
+    length: Option<u32>,
 }
 
 fn draw_weather(rng: &mut Rng, previous: Option<Weather>) -> Weather {
@@ -129,13 +131,19 @@ impl Sky {
             }
             start = next;
         }
-        Self { spells }
+        Self { spells, length: Some(day) }
     }
 
     /// One weather all day.
     #[must_use]
     pub fn always(weather: Weather) -> Self {
-        Self { spells: vec![Spell { start: 0, weather }] }
+        Self { spells: vec![Spell { start: 0, weather }], length: None }
+    }
+
+    /// How long the day lasts, in seconds. A sky that never changes belongs to no day.
+    #[must_use]
+    pub fn length(&self) -> Option<u32> {
+        self.length
     }
 
     /// The weather at that second. The last spell lasts for ever.
@@ -319,7 +327,16 @@ mod tests {
 
     #[test]
     fn only_rain_brings_the_next_client_sooner() {
-        let time = Durations { day: DAY, ride: 80, saved_by_rain: 10, refusal: 15, shop_visit: 60 };
+        let time = Durations {
+            day: DAY,
+            ride: 80,
+            saved_by_rain: 10,
+            refusal: 15,
+            shop_visit: 60,
+            chase: 20,
+            deposit: 20,
+            repair: 40,
+        };
         assert_eq!(Weather::Rain.ride_time(&time), 70);
         assert_eq!(Weather::StrongSun.ride_time(&time), 80);
         assert_eq!(Weather::Dry.ride_time(&time), 80);

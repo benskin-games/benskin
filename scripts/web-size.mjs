@@ -2,12 +2,14 @@
 // Reports the raw and gzip-compressed size of the browser build and enforces its budget.
 // A texture over 64 px loads only when its object is close, so it is reported apart.
 
-import { appendFileSync, readdirSync, readFileSync } from "node:fs";
+import { appendFileSync, readdirSync, readFileSync, writeFileSync } from "node:fs";
 import { join, relative, sep } from "node:path";
 import { gzipSync } from "node:zlib";
 
 const BUDGET = 25_000_000;
 const directory = process.argv[2] ?? "target/web";
+// Where the numbers go as JSON, for the history of the `bench` workflow.
+const output = process.argv[3];
 
 function collect(dir) {
   const files = [];
@@ -70,6 +72,9 @@ const report = [
 ].join("\n");
 
 console.log(report);
+if (output) {
+  writeFileSync(output, `${JSON.stringify({ raw, compressed, budget: BUDGET })}\n`);
+}
 if (process.env.GITHUB_STEP_SUMMARY) {
   try {
     appendFileSync(process.env.GITHUB_STEP_SUMMARY, `${report}\n`);

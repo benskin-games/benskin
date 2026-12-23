@@ -23,6 +23,8 @@ pub struct RenderSettings {
     pub shadow_map_size: usize,
     /// How many shadow cascades cover the view.
     pub cascades: usize,
+    /// How many street lamps light at once at night.
+    pub street_lamps: u8,
 }
 
 /// The tier a start begins with: the saved one, or the first-start default.
@@ -74,7 +76,7 @@ impl Quality {
 
     /// What this tier turns on in the renderer.
     ///
-    /// No tier asks for 8 MSAA samples: a browser on WebGPU offers only 1 and 4.
+    /// No tier asks for 8 MSAA samples: a browser commonly offers at most 4.
     #[must_use]
     pub fn settings(self) -> RenderSettings {
         match self {
@@ -83,18 +85,21 @@ impl Quality {
                 shadows: false,
                 shadow_map_size: 1024,
                 cascades: 1,
+                street_lamps: 2,
             },
             Self::Medium => RenderSettings {
                 msaa_samples: 2,
                 shadows: true,
                 shadow_map_size: 2048,
                 cascades: 2,
+                street_lamps: 4,
             },
             Self::High => RenderSettings {
                 msaa_samples: 4,
                 shadows: true,
                 shadow_map_size: 4096,
                 cascades: 4,
+                street_lamps: 6,
             },
         }
     }
@@ -116,6 +121,7 @@ mod tests {
             assert!(over.msaa_samples >= under.msaa_samples);
             assert!(over.shadow_map_size >= under.shadow_map_size);
             assert!(over.cascades >= under.cascades);
+            assert!(over.street_lamps >= under.street_lamps);
         }
     }
 

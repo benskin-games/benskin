@@ -9,7 +9,12 @@ use std::{
 
 use velopack::{UpdateCheck, UpdateManager, VelopackApp, sources::GithubSource};
 
-const RELEASES: &str = "https://github.com/benskin-games/benskin";
+/// Where the releases are. Only `just update-test` builds a game that looks somewhere else. It is
+/// chosen when the game is built, so nothing on the player's computer can point it at other files.
+const RELEASES: &str = match option_env!("BENSKIN_RELEASES") {
+    Some(test_releases) => test_releases,
+    None => "https://github.com/benskin-games/benskin",
+};
 const CHECK_EVERY: Duration = Duration::from_secs(6 * 60 * 60);
 const WAKE_EVERY: Duration = Duration::from_secs(60);
 

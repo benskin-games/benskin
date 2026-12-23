@@ -3,12 +3,16 @@
 pub mod checkpoint;
 pub mod comfort;
 pub mod contact;
+pub mod crossing;
 pub mod day;
 pub mod hazard;
+pub mod map;
+pub mod parts;
 pub mod passenger;
 pub mod quality;
 pub mod relief;
 pub mod riding;
+pub mod runaway;
 pub mod shop;
 pub mod story;
 pub mod tariffs;

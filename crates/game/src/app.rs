@@ -10,9 +10,10 @@ use bevy::{
 };
 
 use crate::{
-    add_game_plugins,
+    add_game_plugins, daylight,
     look::{self, LookPlugin},
     quality,
+    weather::FirstHour,
 };
 
 #[cfg(any(debug_assertions, feature = "android-test"))]
@@ -43,6 +44,9 @@ pub fn main() -> AppExit {
     app.insert_resource(bevy::render::error_handler::RenderErrorHandler(tell_the_page));
     add_game_plugins(&mut app, quality::platform_store());
     app.add_plugins(LookPlugin::new(look::platform_store()));
+    if let Some(hour) = daylight::asked_hour() {
+        app.insert_resource(FirstHour(hour));
+    }
     app.run()
 }
 
