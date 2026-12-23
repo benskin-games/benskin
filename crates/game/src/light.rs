@@ -27,8 +27,8 @@ const SKY_LIGHT: f32 = 250.0;
 /// hole and the near side of a bump catch the light, and the other sides lose it.
 ///
 /// By day the sun keeps this height and only swings behind the player. A sun that climbs would
-/// flatten the holes: the far wall of the clearest one is 2.34 times as bright as its near wall
-/// under this sun, and 1.29 times at noon under a sun that climbs to 60 degrees.
+/// flatten the holes: at noon, under one that climbs to 60 degrees, a pothole of the street shows
+/// only 0.79 as much as under the fixed light that the game had before.
 const TO_THE_SUN: Vec3 = Vec3::new(18.0, 18.0, 28.0);
 /// The sun stands straight behind the player at this hour.
 const NOON: f32 = 12.0;
@@ -40,6 +40,11 @@ const DAY_SKY: Color = Color::srgb_u8(0x9e, 0xc7, 0xe0);
 const SHOWN_SLOPE: f32 = 4.0;
 /// No slope looks steeper than this. A slope that turns away from the sun would look black.
 const STEEPEST_SHOWN: f32 = 0.45;
+/// Perceptual roughness of every material. Bevy's diffuse term, `Fd_Burley` in
+/// `bevy_pbr/src/render/pbr_lighting.wesl`, gives `f90 = 0.5 + 2 * roughness² * LdotH²`. With a
+/// roughness of 1 and the sun behind the player, the faces that turn away get extra light, and
+/// holes and bumps look flat. With 0.5, `f90` is at most 1.
+const MATTE_ROUGHNESS: f32 = 0.5;
 /// The shortest shadow distance, in metres: Bevy panics when it is not above its nearest one.
 const SHORTEST_SHADOW: f32 = 1.0;
 
@@ -225,7 +230,12 @@ pub fn exaggerate_mesh(mut mesh: Mesh, rotation: Quat) -> Mesh {
 /// A material without any shine: a shine adds a white haze that hides the approved colours.
 #[must_use]
 pub fn matte(color: Color) -> StandardMaterial {
-    StandardMaterial { base_color: color, perceptual_roughness: 1.0, reflectance: 0.0, ..default() }
+    StandardMaterial {
+        base_color: color,
+        perceptual_roughness: MATTE_ROUGHNESS,
+        reflectance: 0.0,
+        ..default()
+    }
 }
 
 /// A loaded model brings its own material, with the shine that Bevy gives by default.
@@ -239,14 +249,14 @@ fn take_off_the_shine(
         // Only new ones: a change made here would come back as `Modified`.
         let AssetEvent::Added { id } = *event else { continue };
         let shines = |material: &StandardMaterial| {
-            material.reflectance != 0.0 || material.perceptual_roughness != 1.0
+            material.reflectance != 0.0 || material.perceptual_roughness != MATTE_ROUGHNESS
         };
         // Asking to write marks the material as changed, even when nothing changes.
         if materials.get(id).is_some_and(shines)
             && let Some(mut material) = materials.get_mut(id)
         {
             material.reflectance = 0.0;
-            material.perceptual_roughness = 1.0;
+            material.perceptual_roughness = MATTE_ROUGHNESS;
         }
     }
 }
