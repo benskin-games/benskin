@@ -114,8 +114,17 @@ pub struct RidersPlugin;
 impl Plugin for RidersPlugin {
     fn build(&self, app: &mut App) {
         app.init_resource::<Traffic>()
+            .init_resource::<BikesNearby>()
             .add_message::<Touched>()
-            .add_systems(PostStartup, spawn);
+            .add_observer(touch)
+            .add_systems(PostStartup, spawn)
+            .add_systems(
+                FixedUpdate,
+                (start_again, come_near, slide, look_around, choose, steer)
+                    .chain()
+                    .before(hazard::turn_back)
+                    .before(bike::drive),
+            );
     }
 }
 
@@ -215,6 +224,7 @@ struct Seen {
 }
 
 type AnyBike = (Entity, Place, &'static LinearVelocity, Option<&'static OtherRider>);
+type Choosing = (Entity, &'static mut OtherRider, Place, &'static LinearVelocity);
 type Hazards<'w, 's> = Query<
     'w,
     's,
@@ -222,36 +232,42 @@ type Hazards<'w, 's> = Query<
     Or<(With<Pothole>, With<Puddle>, With<Goat>)>,
 >;
 
+/// The bikes near the player at the start of a step, the player's included.
+#[derive(Resource, Default)]
+struct BikesNearby(Vec<Seen>);
+
+/// Riders all see the street of the same moment, whatever their order.
+fn look_around(
+    mut nearby: ResMut<BikesNearby>,
+    bikes: Query<AnyBike, (With<Motorbike>, Without<Far>)>,
+) {
+    nearby.0.clear();
+    nearby.0.extend(bikes.iter().map(|(entity, place, velocity, rider)| {
+        let ahead = bike::heading(place);
+        let load = rider.map_or(Manner::Ordinary, |rider| rider.rider.manner()).half_width();
+        // A bike across the road is as wide as it is long.
+        let sideways = ahead.x.abs();
+        Seen {
+            entity,
+            place: place.translation,
+            velocity: velocity.0,
+            ahead,
+            half_width: load.max(sideways * bike::SIZE.z / 2.0),
+            signals: rider.map(OtherRider::signals).unwrap_or_default(),
+        }
+    }));
+}
+
 /// Lets the riders whose turn it is choose their line, their speed and their signals.
 fn choose(
     time: Res<Time>,
     mut step: Local<u32>,
-    mut riders: ParamSet<(
-        Query<AnyBike, (With<Motorbike>, Without<Far>)>,
-        Query<(Entity, &mut OtherRider, Place, &LinearVelocity), Without<Far>>,
-    )>,
+    bikes: Res<BikesNearby>,
+    mut riders: Query<Choosing, Without<Far>>,
     hazards: Hazards,
 ) {
     *step = step.wrapping_add(1);
-    let bikes: Vec<Seen> = riders
-        .p0()
-        .iter()
-        .map(|(entity, place, velocity, rider)| {
-            let ahead = bike::heading(place);
-            let load = rider.map_or(Manner::Ordinary, |rider| rider.rider.manner()).half_width();
-            // A bike across the road is as wide as it is long.
-            let sideways = ahead.x.abs();
-            Seen {
-                entity,
-                place: place.translation,
-                velocity: velocity.0,
-                ahead,
-                half_width: load.max(sideways * bike::SIZE.z / 2.0),
-                signals: rider.map(OtherRider::signals).unwrap_or_default(),
-            }
-        })
-        .collect();
-    for (entity, mut rider, place, velocity) in &mut riders.p1() {
+    for (entity, mut rider, place, velocity) in &mut riders {
         rider.since_choice += time.delta_secs();
         if !chooses(*step, rider.number) {
             continue;
@@ -275,6 +291,7 @@ fn choose(
             .filter(|hazard| hazard.ahead.abs() < SEES)
             .collect();
         let others: Vec<_> = bikes
+            .0
             .iter()
             .filter(|other| other.entity != entity)
             .map(|other| OtherBike {
@@ -340,5 +357,39 @@ fn touch(
     }
     if felt {
         touched.write(Touched { closing, player });
+    }
+}
+
+#[cfg(test)]
+mod tests {
+    use bevy::time::TimeUpdateStrategy;
+    use std::time::Duration;
+
+    use super::*;
+
+    #[test]
+    fn eight_riders_near_the_player_never_all_choose_at_the_same_step() {
+        let mut app = App::new();
+        app.add_plugins((MinimalPlugins, TransformPlugin, crate::SimulationPlugin, RidersPlugin))
+            .insert_resource(TimeUpdateStrategy::ManualDuration(Duration::from_micros(15_625)))
+            .insert_resource(Traffic { seed: 0, from_the_front: 0 });
+        app.finish();
+        app.cleanup();
+        app.update();
+        let shape = app.world().resource::<Shape>().clone();
+        for number in 0..8u8 {
+            let z = -10.0 - 7.0 * f32::from(number);
+            app.world_mut().spawn(from_the_front(&shape, 1, number.into(), z));
+        }
+        let mut choices = 0;
+        for _ in 0..64 {
+            app.update();
+            let world = app.world_mut();
+            let mut riders = world.query_filtered::<&OtherRider, Without<Far>>();
+            let now = riders.iter(world).filter(|rider| rider.since_choice == 0.0).count();
+            assert!(now <= 2, "{now} riders choose at once");
+            choices += now;
+        }
+        assert!((78..=90).contains(&choices), "{choices} choices in a second");
     }
 }

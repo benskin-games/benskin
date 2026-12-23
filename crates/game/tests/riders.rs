@@ -54,15 +54,17 @@ fn add_rider(app: &mut App, seed: u64, z: f32) -> Entity {
 
 fn player(app: &mut App) -> Entity {
     let world = app.world_mut();
-    world.query_filtered::<Entity, With<Bike>>().single(world).unwrap()
+    world.query_filtered::<Entity, With<Bike>>().single(world).unwrap_or(Entity::PLACEHOLDER)
 }
 
 fn place_of(app: &App, bike: Entity) -> Vec3 {
-    app.world().get::<Transform>(bike).unwrap().translation
+    app.world().get::<Transform>(bike).map_or(Vec3::NAN, |place| place.translation)
 }
 
 fn put(app: &mut App, bike: Entity, x: f32) {
-    app.world_mut().get_mut::<Transform>(bike).unwrap().translation.x = x;
+    if let Some(mut place) = app.world_mut().get_mut::<Transform>(bike) {
+        place.translation.x = x;
+    }
 }
 
 /// Every rider: where they are, and whether they are far from the player.
@@ -127,6 +129,7 @@ fn a_rider_gets_physics_near_the_player_and_keeps_their_speed() {
         last = place;
     }
     assert!(had_physics);
+    assert!(last.z > 0.0, "the rider only reached {last}");
 }
 
 #[test]
@@ -165,13 +168,13 @@ fn a_pothole_throws_another_rider_up_too() {
     assert!(highest > bike::SIZE.y / 2.0 + 0.1, "{highest} m");
 }
 
-/// Rides at full throttle into the side of a rider who comes from the front.
+/// Rides at full throttle, and grazes a rider who comes from the front.
 fn a_touch() -> App {
     let mut app = quiet_street();
     let rider = add_rider(&mut app, 1, -40.0);
     let bike = player(&mut app);
     let x = place_of(&app, rider).x;
-    put(&mut app, bike, x + 0.5);
+    put(&mut app, bike, x + 0.58);
     app.insert_resource(Controls { throttle: 1.0, steer: 0.0 });
     for _ in 0..4 * STEPS_PER_SECOND {
         app.update();
@@ -203,6 +206,42 @@ fn a_touch_shakes_the_client() {
 }
 
 #[test]
+fn a_touch_costs_speed() {
+    let mut app = a_touch();
+    let bike = player(&mut app);
+    let speed = app.world().get::<LinearVelocity>(bike).unwrap().length();
+    assert!(speed < TOP_SPEED - 3.0, "still {speed} m/s");
+}
+
+#[test]
+fn a_bike_that_wobbles_does_not_go_straight() {
+    let mut app = a_touch();
+    let bike = player(&mut app);
+    let mut furthest = 0.0f32;
+    for _ in 0..STEPS_PER_SECOND {
+        app.update();
+        let turned = app.world().get::<Transform>(bike).unwrap().forward().x;
+        furthest = furthest.max(turned.abs());
+    }
+    assert!((0.03..0.3).contains(&furthest), "{furthest}");
+}
+
+#[test]
+fn a_rider_avoids_a_pothole() {
+    let mut app = quiet_street();
+    let bike = player(&mut app);
+    put(&mut app, bike, -8.0);
+    let rider = add_rider(&mut app, 1, -60.0);
+    let line = place_of(&app, rider).x;
+    app.world_mut().spawn(benskin::hazard::pothole(line, -20.0));
+    while place_of(&app, rider).z < -20.0 {
+        app.update();
+    }
+    let aside = (place_of(&app, rider).x - line).abs();
+    assert!(aside > 0.6, "{aside} m beside the middle of the pothole");
+}
+
+#[test]
 fn a_rider_goes_around_a_player_who_never_moves() {
     for seed in 0..12 {
         let mut app = quiet_street();
@@ -221,20 +260,21 @@ fn a_rider_goes_around_a_player_who_never_moves() {
 }
 
 /// Rides down the whole street. A careful player slows down, reads the arm of the rider in front
-/// of them, and goes to the other side. A careless one goes straight on.
-fn ride_down_the_street(seed: u64, careful: bool) -> App {
+/// of them, and goes to the other side. A careless one goes straight on. `None` when the player
+/// never arrives.
+fn ride_down_the_street(seed: u64, careful: bool) -> Option<App> {
     let mut app = new_app(Traffic { seed, ..Traffic::default() }, Shape::default());
     let bike = player(&mut app);
     for _ in 0..120 * STEPS_PER_SECOND {
-        let place = *app.world().get::<Transform>(bike).unwrap();
+        let place = *app.world().get::<Transform>(bike)?;
         if place.translation.z < -285.0 {
-            return app;
+            return Some(app);
         }
         let controls = if careful { careful_controls(&mut app, place) } else { STRAIGHT_ON };
         app.insert_resource(controls);
         app.update();
     }
-    panic!("the player only reached {}", place_of(&app, bike));
+    None
 }
 
 const STRAIGHT_ON: Controls = Controls { throttle: 1.0, steer: 0.0 };
@@ -265,15 +305,15 @@ fn careful_controls(app: &mut App, place: Transform) -> Controls {
 #[test]
 fn a_careful_player_crosses_the_whole_street_without_a_touch() {
     for seed in 0..4 {
-        let app = ride_down_the_street(seed, true);
+        let app = ride_down_the_street(seed, true).unwrap();
         assert_eq!(touches_of_the_player(&app), 0, "seed {seed}");
     }
 }
 
 #[test]
 fn a_careless_player_does_not() {
-    let touched =
-        (0..4).filter(|&seed| touches_of_the_player(&ride_down_the_street(seed, false)) > 0);
+    let touched = (0..4)
+        .filter(|&seed| touches_of_the_player(&ride_down_the_street(seed, false).unwrap()) > 0);
     assert!(touched.count() >= 2);
 }
 

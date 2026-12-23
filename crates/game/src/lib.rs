@@ -9,6 +9,7 @@ pub mod ground;
 pub mod hazard;
 pub mod props;
 pub mod riders;
+pub mod riders_view;
 pub mod street;
 pub mod textures;
 pub mod touch;

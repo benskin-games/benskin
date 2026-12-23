@@ -33,11 +33,11 @@ const CAMERA_STIFFNESS: f32 = 5.0;
 // The approved colours, from `style/palette.toml` in the `benskin-assets` repository.
 const RIPE_PLANTAIN: Color = Color::srgb_u8(0xe8, 0xb6, 0x2c);
 const BIKE_RED: Color = Color::srgb_u8(0xc8, 0x36, 0x2b);
-const CHARCOAL: Color = Color::srgb_u8(0x1e, 0x1b, 0x1a);
-const CREAM: Color = Color::srgb_u8(0xea, 0xdf, 0xc8);
+pub(crate) const CHARCOAL: Color = Color::srgb_u8(0x1e, 0x1b, 0x1a);
+pub(crate) const CREAM: Color = Color::srgb_u8(0xea, 0xdf, 0xc8);
 
 /// Taller than the client behind, so the camera sees both.
-const DRIVER_SIZE: Vec3 = Vec3::new(0.45, 1.15, 0.4);
+pub(crate) const DRIVER_SIZE: Vec3 = Vec3::new(0.45, 1.15, 0.4);
 
 // On level ground, sun and sky add up to 1 for the camera: the ground shows its approved colours.
 const SUNLIGHT: f32 = 4_900.0;
@@ -163,12 +163,17 @@ fn dress<Body: Component>(
     }
 }
 
-/// A yellow box with red side covers on two dark wheels, with its driver.
+/// The player's bike: yellow.
 fn bike_mesh() -> Mesh {
+    bike_mesh_in(RIPE_PLANTAIN)
+}
+
+/// A box of this colour with red side covers on two dark wheels, with its driver.
+pub(crate) fn bike_mesh_in(color: Color) -> Mesh {
     let radius = bike::SIZE.x / 2.0;
     let body = Vec3::new(bike::SIZE.x, bike::SIZE.y - radius, bike::SIZE.z);
-    let mut mesh = painted(Cuboid::from_size(body).into(), RIPE_PLANTAIN)
-        .translated_by(Vec3::Y * (radius / 2.0));
+    let mut mesh =
+        painted(Cuboid::from_size(body).into(), color).translated_by(Vec3::Y * (radius / 2.0));
     let covers = Vec3::new(bike::SIZE.x + 0.04, body.y * 0.5, body.z * 0.3);
     let covers = painted(Cuboid::from_size(covers).into(), BIKE_RED);
     let seat = Vec3::Y * ((bike::SIZE.y + DRIVER_SIZE.y) / 2.0);
@@ -186,7 +191,7 @@ fn bike_mesh() -> Mesh {
     mesh
 }
 
-fn painted(mesh: Mesh, color: Color) -> Mesh {
+pub(crate) fn painted(mesh: Mesh, color: Color) -> Mesh {
     let colors = vec![color.to_linear().to_f32_array(); mesh.count_vertices()];
     mesh.with_inserted_attribute(Mesh::ATTRIBUTE_COLOR, colors)
 }
