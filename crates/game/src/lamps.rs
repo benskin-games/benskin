@@ -17,13 +17,19 @@ use crate::{
     parts::Damage,
     quality::QualityChoice,
     sky::{self, StreetLight},
-    view::painted,
 };
 
-const POLE: Vec3 = Vec3::new(0.14, 5.4, 0.14);
+pub(crate) const POLE: Vec3 = Vec3::new(0.14, 5.4, 0.14);
+/// The model is a lamp of a large road, 7.2 metres high. Here it is as high as the pole.
+const MODEL_SIZE: f32 = POLE.y / 7.21;
+/// The foot of the pole in the model, which has its origin under its middle. Its arm reaches
+/// towards `+x`.
+pub(crate) const MODEL_PLACE: Transform =
+    Transform::from_xyz(0.88 * MODEL_SIZE, 0.0, 0.0).with_scale(Vec3::splat(MODEL_SIZE));
 /// How far the arm holds the lamp over the road, in metres.
-const ARM: f32 = 1.8;
-const HEAD: Vec3 = Vec3::new(0.7, 0.12, 0.3);
+const ARM: f32 = (0.88 + 0.78) * MODEL_SIZE;
+/// The glass under the head of the lamp.
+const GLASS: Vec3 = Vec3::new(0.38, 0.05, 0.17);
 // The approved colour, from `style/palette.toml` in the `benskin-assets` repository.
 const SHEET_METAL: Color = Color::srgb_u8(0x9f, 0xa8, 0xab);
 
@@ -56,6 +62,10 @@ pub struct StreetLamp;
 #[derive(Component)]
 struct Bulb;
 
+/// A street lamp that has its light.
+#[derive(Component)]
+struct HasBulb;
+
 /// The headlamp of the player's bike.
 #[derive(Component)]
 pub struct Headlamp;
@@ -76,26 +86,28 @@ impl Plugin for LampsViewPlugin {
 
 /// A street lamp of the map.
 pub(crate) fn street_lamp(lamp: &map::StreetLamp, shape: &Shape) -> impl Bundle + use<> {
-    let ((x, z), (right, back)) = (lamp.at, lamp.towards);
     let pole = Collider::cuboid(POLE.x, POLE.y, POLE.z);
     (
         Name::new("Street lamp"),
         StreetLamp,
         RigidBody::Static,
         Collider::compound(vec![(Vec3::Y * POLE.y / 2.0, Quat::IDENTITY, pole)]),
-        // Without a turn, the arm reaches towards `+x`.
-        Transform::from_xyz(x, shape.0.height(x, z), z)
-            .with_rotation(Quat::from_rotation_y(f32::atan2(-back, right))),
+        place_of(lamp, shape),
         Visibility::default(),
     )
+}
+
+/// Without a turn, the arm reaches towards `+x`.
+pub(crate) fn place_of(lamp: &map::StreetLamp, shape: &Shape) -> Transform {
+    let ((x, z), (right, back)) = (lamp.at, lamp.towards);
+    Transform::from_xyz(x, shape.0.height(x, z), z)
+        .with_rotation(Quat::from_rotation_y(f32::atan2(-back, right)))
 }
 
 /// The meshes and materials that all lamps share.
 #[derive(Resource)]
 struct Looks {
-    pole: Handle<Mesh>,
     head: Handle<Mesh>,
-    metal: Handle<StandardMaterial>,
     glass: Handle<StandardMaterial>,
 }
 
@@ -104,19 +116,8 @@ fn prepare(
     mut meshes: ResMut<Assets<Mesh>>,
     mut materials: ResMut<Assets<StandardMaterial>>,
 ) {
-    let mut pole = painted(Cuboid::from_size(POLE).into(), SHEET_METAL)
-        .translated_by(Vec3::Y * (POLE.y / 2.0));
-    let arm = painted(Cuboid::new(ARM, 0.09, 0.09).into(), SHEET_METAL).translated_by(Vec3::new(
-        ARM / 2.0,
-        POLE.y - 0.05,
-        0.0,
-    ));
-    // Both have the same attributes, so merging them cannot fail.
-    let _ = pole.merge(&arm);
     commands.insert_resource(Looks {
-        pole: meshes.add(pole),
-        head: meshes.add(Cuboid::from_size(HEAD)),
-        metal: materials.add(Color::WHITE),
+        head: meshes.add(Cuboid::from_size(GLASS)),
         glass: materials.add(SHEET_METAL),
     });
 }
@@ -124,32 +125,24 @@ fn prepare(
 fn dress(
     mut commands: Commands,
     looks: Res<Looks>,
-    lamps: Query<Entity, (With<StreetLamp>, Without<Mesh3d>)>,
+    lamps: Query<Entity, (With<StreetLamp>, Without<HasBulb>)>,
 ) {
     for lamp in &lamps {
-        let head = Vec3::new(ARM, POLE.y - 0.1, 0.0);
-        commands
-            .entity(lamp)
-            .insert((Mesh3d(looks.pole.clone()), MeshMaterial3d(looks.metal.clone())))
-            .with_children(|lamp| {
-                lamp.spawn((
-                    Mesh3d(looks.head.clone()),
-                    MeshMaterial3d(looks.glass.clone()),
-                    NotShadowCaster,
-                    Transform::from_translation(head),
-                ));
-                lamp.spawn((
-                    Bulb,
-                    PointLight {
-                        color: STREET_LAMP,
-                        intensity: 0.0,
-                        range: LAMP_RANGE,
-                        ..default()
-                    },
-                    Transform::from_translation(head - Vec3::Y * 0.2),
-                    Visibility::Hidden,
-                ));
-            });
+        let head = Vec3::new(ARM, 7.08 * MODEL_SIZE, 0.0);
+        commands.entity(lamp).insert(HasBulb).with_children(|lamp| {
+            lamp.spawn((
+                Mesh3d(looks.head.clone()),
+                MeshMaterial3d(looks.glass.clone()),
+                NotShadowCaster,
+                Transform::from_translation(head),
+            ));
+            lamp.spawn((
+                Bulb,
+                PointLight { color: STREET_LAMP, intensity: 0.0, range: LAMP_RANGE, ..default() },
+                Transform::from_translation(head - Vec3::Y * 0.2),
+                Visibility::Hidden,
+            ));
+        });
     }
 }
 

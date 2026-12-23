@@ -10,7 +10,7 @@
 use fastrand::Rng;
 
 use crate::{
-    map::{AROUND_A_STOP, Area, KIOSK, Map, WORKSHOP},
+    map::{AROUND_A_STOP, Area, KIOSK, Map, Object, WORKSHOP},
     traffic::ROAD_HALF_WIDTH,
 };
 
@@ -591,6 +591,7 @@ pub fn places(map: &Map, seed: u64, count: u8, half_length: f32, clear: f32) -> 
 fn taken(map: &Map) -> Vec<Area> {
     let mut taken: Vec<_> = map.buildings().into_iter().map(|building| building.area).collect();
     taken.extend(map.lamps().into_iter().map(|lamp| Area::around(lamp.at, (0.5, 0.5))));
+    taken.extend(map.objects().iter().filter_map(Object::solid).map(|area| area.grown(0.3)));
     taken.extend([KIOSK, WORKSHOP].map(|stop| Area::around(stop, AROUND_A_STOP)));
     let crossings = map.crossings().into_iter();
     taken.extend(crossings.map(|at| Area::around(at, (CROSSROADS, CROSSROADS))));

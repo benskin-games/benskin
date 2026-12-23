@@ -121,6 +121,9 @@ fn only_what_is_around_the_driver_exists_and_nothing_is_left_behind() {
         }
         (streamed(&mut app), app.world().entities().count_spawned())
     };
+    // What exists at the start depends on where the bike started: some of it only goes away at a
+    // greater distance than it appears.
+    stay(-800.0);
     let ((home, all), (away, _)) = (stay(0.0), stay(-800.0));
     let whole = benskin::ground::stretches(&street::map());
     let whole: usize = whole.iter().map(|stretch| stretch.pieces.len()).sum();

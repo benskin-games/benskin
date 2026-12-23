@@ -22,6 +22,24 @@ The kiosk stands beside the crossroads, and the workshop beside the main street 
 are off the road. Police checks only appear on the main street, between `z` = -260 and 260. A client
 who runs away stays in the street where they jumped off.
 
+## What the streets are made of
+
+`BuildingKind` and `ObjectKind` in `crates/sim/src/map.rs` list what may stand there. `size` gives
+the ground of each building: that of its model. A lot is as wide as its building, so small shops
+stand close and a villa takes more room. Every building looks at its street.
+
+| Thing | Where |
+|---|---|
+| Tables and chairs, or goods | On the ground of a bar or a shop, beside the road |
+| Goods of traders | On the road of the market street and the traders' lane |
+| Power poles | Along the streets without lamps, every 38 metres |
+| Broken lamps | Opposite some poles, where traders sell |
+| Trees, palms, banana plants, bushes | Behind and between the houses, most of them on the quiet street |
+| Large signs | Beside the road out, where each part of it begins |
+
+`crates/game/src/town_look.rs` says which models each of them is made of. No bank has a model yet: it
+is a house of two floors with a sign.
+
 ## Quality of a street
 
 One number from 0 to 1 says how good a road is. The ground reads it. A low number gives deeper
@@ -42,9 +60,10 @@ at night.
 | Ground of the other streets that the bike touches | 60 m | 90 m |
 | Holes | 150 m | 180 m |
 | Buildings and lamps | 400 m | 440 m |
+| Trees, poles and goods | 220 m | 250 m |
 
 Other riders only use the main street, so its ground reaches further. Another thread prepares the ground before it is needed. The browser has one thread, so it does
-the work when the ground appears. The far look of the ground always exists.
+the work when the ground appears. The far look of the ground and of the buildings always exists.
 
 ## To add a street
 

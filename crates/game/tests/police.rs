@@ -11,10 +11,12 @@ use benskin::{
     police::{BESIDE, Check, Checked, PolicePlugin},
     purse::Purse,
     runaway::Prices,
+    street,
     weather::Day,
 };
 use benskin_sim::{
     checkpoint::{Officer, Response},
+    map::{Area, Object},
     relief::Relief,
     tariffs::Tariffs,
 };
@@ -135,10 +137,23 @@ fn a_thief_in_uniform_takes_the_cash_of_whoever_stops_and_nothing_from_whoever_f
     assert_eq!(cash(&app), CASH);
 }
 
+/// The nearest way behind the houses that is free up to the line and past it.
+fn way_beside_the_street() -> f32 {
+    let map = street::map();
+    let mut solid: Vec<_> = map.buildings().into_iter().map(|it| it.area).collect();
+    solid.extend(map.objects().iter().filter_map(Object::solid));
+    let ways = (40..200u8).map(|step| f32::from(step) / 2.0);
+    let is_free = |x: &f32| {
+        let way = Area { low: (x - 1.0, LINE - 20.0), high: (x + 1.0, 5.0) };
+        solid.iter().all(|it| !it.overlaps(&way))
+    };
+    ways.into_iter().find(is_free).unwrap()
+}
+
 #[test]
 fn a_driver_who_turned_off_early_meets_nobody() {
     let mut app = new_app(Some(Officer::Honest), Tariffs::shipped().unwrap());
-    assert_eq!(meet(&mut app, 24.0, false), None);
+    assert_eq!(meet(&mut app, way_beside_the_street(), false), None);
     assert_eq!(cash(&app), CASH);
 }
 

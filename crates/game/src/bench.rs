@@ -7,6 +7,7 @@ use bevy::prelude::*;
 use crate::{
     bike::{Bike, Controls},
     clouds::Models,
+    town_view::{Files, Making},
 };
 
 /// The seed of the ride. Another seed gives another path, so runs would not compare.
@@ -112,6 +113,7 @@ fn wait_for_models(
     assets: Option<Res<AssetServer>>,
     models: Query<&WorldAssetRoot>,
     clouds: Option<Res<Models>>,
+    (town, looks): (Option<Res<Files>>, Option<Res<Making>>),
 ) {
     let Some(assets) = assets else { return };
     let settled = |model: &WorldAssetRoot| {
@@ -119,7 +121,8 @@ fn wait_for_models(
         state.is_loaded() || state.is_failed()
     };
     let clouds_settled = clouds.is_none_or(|clouds| clouds.missing(&assets));
-    if clouds_settled && models.iter().all(settled) {
+    let town_settled = town.is_none() && looks.is_none();
+    if town_settled && clouds_settled && models.iter().all(settled) {
         commands.remove_resource::<StillLoading>();
     } else {
         commands.insert_resource(StillLoading);
