@@ -1388,3 +1388,25 @@ fn a_pothole_shows_in_time_to_brake_in_the_rain_at_night() {
     println!("in the rain at night at least {} times and {} of L* apart", worst[0], worst[1]);
     assert!(worst[0] >= SIDES_APART && worst[1] >= LIGHTNESS_APART, "{worst:?}");
 }
+
+/// The clock stops at 22:00 and the weather goes on. Nothing else then changes the light.
+#[test]
+fn a_stopped_clock_keeps_the_light_of_the_hour_and_still_takes_the_weather() {
+    let mut app = street(22.0);
+    for _ in 0..5 {
+        app.update();
+    }
+    let wanted = light_at(TimeOfDay::new(22.0));
+    let (sun, sky, background) = written(&mut app);
+    assert_eq!(
+        (sun.illuminance, sky.brightness, background),
+        (wanted.illuminance, wanted.sky_brightness, wanted.background)
+    );
+    app.insert_resource(under(Weather::Rain));
+    // In the frame in which the air changes.
+    app.update();
+    let (sun, sky, background) = written(&mut app);
+    assert!(sun.illuminance < wanted.illuminance, "{} lux", sun.illuminance);
+    assert!(sky.brightness > wanted.sky_brightness, "{} cd/m2", sky.brightness);
+    assert_ne!(background, wanted.background);
+}
