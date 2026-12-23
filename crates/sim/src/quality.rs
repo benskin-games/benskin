@@ -23,6 +23,8 @@ pub struct RenderSettings {
     pub shadow_map_size: usize,
     /// How many shadow cascades cover the view.
     pub cascades: usize,
+    /// How many street lamps light the road at once: each one costs time on the graphics chip.
+    pub street_lamps: usize,
 }
 
 /// The tier a start begins with: the saved one, or the first-start default.
@@ -83,18 +85,21 @@ impl Quality {
                 shadows: false,
                 shadow_map_size: 1024,
                 cascades: 1,
+                street_lamps: 1,
             },
             Self::Medium => RenderSettings {
                 msaa_samples: 2,
                 shadows: true,
                 shadow_map_size: 2048,
                 cascades: 2,
+                street_lamps: 3,
             },
             Self::High => RenderSettings {
                 msaa_samples: 4,
                 shadows: true,
                 shadow_map_size: 4096,
                 cascades: 4,
+                street_lamps: 3,
             },
         }
     }

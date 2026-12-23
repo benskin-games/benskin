@@ -203,6 +203,7 @@ fn apply_quality(
     light.shadows = tier.shadows;
     light.shadow_map_size = tier.shadow_map_size;
     light.cascades = tier.cascades;
+    light.street_lamps = tier.street_lamps;
 }
 
 #[cfg(test)]
