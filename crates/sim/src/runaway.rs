@@ -8,16 +8,12 @@
 
 use crate::{
     comfort::Comfort,
-    passenger::{RunawayOutcome, RunawayResponse, resolve_runaway},
+    passenger::{RIDE_LENGTH, RunawayOutcome, RunawayResponse, STOPPED, resolve_runaway},
     tariffs::Tariffs,
 };
 
-/// How far a client who plans to flee rides quietly, in metres.
-const QUIET_RIDE: f32 = 120.0;
 /// The driver always sees the clue for at least this long before the jump, in seconds.
 const CLUE_SECONDS: f32 = 3.0;
-/// Nobody jumps from a faster bike, in metres per second.
-const JUMP_SPEED: f32 = 1.0;
 
 /// How fast the runner goes, in metres per second.
 pub const RUNNING_SPEED: f32 = 5.0;
@@ -63,11 +59,11 @@ impl Plan {
     /// driver had the time to see the clue.
     pub fn ride(&mut self, speed: f32, seconds: f32) -> Nerves {
         self.ridden += speed.abs() * seconds;
-        if self.ridden < QUIET_RIDE {
+        if self.ridden < RIDE_LENGTH {
             return Nerves::Quiet;
         }
         self.shown += seconds;
-        if self.shown >= CLUE_SECONDS && speed.abs() < JUMP_SPEED {
+        if self.shown >= CLUE_SECONDS && speed.abs() < STOPPED {
             Nerves::Jumps
         } else {
             Nerves::LooksAround

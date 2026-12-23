@@ -15,7 +15,6 @@ use crate::{
 
 const CHECKPOINT_CHANCE: f32 = 0.20;
 const BANDIT_CHANCE: f32 = 0.07;
-const RUNAWAY_CHANCE: f32 = 0.10;
 const SECOND_CLIENT_CHANCE: f32 = 0.35;
 const CATCH_CHANCE: f32 = 0.6;
 const ESCAPE_CHANCE: f32 = 0.5;
@@ -176,7 +175,7 @@ pub fn play_under(sky: &Sky, driver: impl Into<Driver>, tariffs: &Tariffs, seed:
             let response =
                 if suspicious { BanditResponse::Refuse } else { BanditResponse::Continue };
             apply(passenger::resolve_bandit(response, tariffs), &mut wallet, &mut elapsed);
-        } else if rng.f32() < RUNAWAY_CHANCE {
+        } else if passenger::plans_to_flee(rng.f32()) {
             let other_client = rng.f32() < SECOND_CLIENT_CHANCE;
             let response =
                 if other_client { RunawayResponse::LetGo } else { RunawayResponse::Chase };
@@ -188,8 +187,10 @@ pub fn play_under(sky: &Sky, driver: impl Into<Driver>, tariffs: &Tariffs, seed:
             wallet.cash += mood_on_arrival(&mut rng, weather, sheltered).payment(&tariffs.income);
         }
 
-        if rides % RIDES_BETWEEN_DEPOSITS == 0 {
-            wallet.deposit_all(tariffs.costs.deposit_fee);
+        if rides % RIDES_BETWEEN_DEPOSITS == 0
+            && let Some(visit) = wallet.deposit(tariffs)
+        {
+            elapsed += visit.delay;
         }
 
         if let Some(item) = buys
@@ -199,7 +200,7 @@ pub fn play_under(sky: &Sky, driver: impl Into<Driver>, tariffs: &Tariffs, seed:
         }
     }
 
-    wallet.pay(tariffs.costs.owner_fee);
+    wallet.end_the_day(tariffs);
     DayReport { rides, net: wallet.total() - morning, kit, wallet }
 }
 

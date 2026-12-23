@@ -32,3 +32,5 @@ refusal = 15
 shop_visit = 60
 # A client who fled is gone after this long.
 chase = 20
+# The detour to a mobile money kiosk, and the wait there.
+deposit = 20
