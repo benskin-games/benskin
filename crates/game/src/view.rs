@@ -37,7 +37,7 @@ pub(crate) const CHARCOAL: Color = Color::srgb_u8(0x1e, 0x1b, 0x1a);
 pub(crate) const CREAM: Color = Color::srgb_u8(0xea, 0xdf, 0xc8);
 
 /// Taller than the client behind, so the camera sees both.
-const DRIVER_SIZE: Vec3 = Vec3::new(0.45, 1.15, 0.4);
+pub(crate) const DRIVER_SIZE: Vec3 = Vec3::new(0.45, 1.15, 0.4);
 
 // On level ground, sun and sky add up to 1 for the camera: the ground shows its approved colours.
 const SUNLIGHT: f32 = 4_900.0;
