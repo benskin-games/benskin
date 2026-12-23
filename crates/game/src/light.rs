@@ -183,6 +183,12 @@ impl Default for LightSettings {
     }
 }
 
+/// Which way ground with this slope seems to face.
+#[must_use]
+pub fn show_slope(_slope: Vec2) -> Vec3 {
+    Vec3::ZERO
+}
+
 /// Tilts a surface normal further from the vertical.
 ///
 /// The shading then shows more relief, while the shape, the collider and the triangles stay the

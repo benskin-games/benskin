@@ -7,17 +7,19 @@ use std::{
 
 use benskin::{
     SimulationPlugin,
-    ground::Ground,
+    ground::Shape,
+    hazard::Pothole,
     light::{
         Light, LightPlugin, LightSettings, TimeOfDay, exaggerate, exaggerate_mesh, light_at, matte,
-        start_time,
+        show_slope, start_time,
     },
     props::PropsViewPlugin,
     street::{self, Bump},
     view::ViewPlugin,
 };
-use benskin_sim::tariffs::Tariffs;
+use benskin_sim::{relief::Relief, tariffs::Tariffs};
 use bevy::{
+    camera::{Exposure, visibility::VisibilityRange},
     input::InputPlugin,
     light::{CascadeShadowConfig, DirectionalLightShadowMap, GlobalAmbientLight},
     log::LogPlugin,
@@ -30,8 +32,10 @@ use bevy::{
 
 /// Below the longest step that the clock of the game accepts.
 const FRAME: Duration = Duration::from_millis(200);
-/// The rider must tell the two sides of a bump apart at least this well.
-const READABLE: f32 = 1.3;
+/// The fixed light of #84: from the ground to its sun, then its strength and the sky's, in lux.
+const FIXED_TO_SUN: Vec3 = Vec3::new(18.0, 18.0, 28.0);
+const FIXED_SUNLIGHT: f32 = 4_900.0;
+const FIXED_SKY: f32 = 250.0;
 
 /// `sky_day` of the approved palette.
 const SKY_DAY: Color = Color::srgb_u8(0x9e, 0xc7, 0xe0);
@@ -41,25 +45,23 @@ fn quarters() -> impl Iterator<Item = TimeOfDay> {
     (28..=68u8).map(|quarter| TimeOfDay::new(f32::from(quarter) / 4.0))
 }
 
-/// The share of the sky's light that a matte surface gives back.
-///
-/// Bevy 0.20.1, `bevy_pbr/src/render/pbr_ambient.wesl`, multiplies the ambient light by
-/// `EnvBRDFApprox(diffuse_color, F_AB(1.0, NdotV))`. Without the `dfg_lut` feature, which the game
-/// leaves off, the factor of the colour in it is this constant for every `NdotV`.
-const SKY_SHARE: f32 = 0.452;
-
-/// Brightness of a surface with this normal, out of any shadow: a Lambert sun and the sky.
-fn brightness(light: &Light, normal: Vec3) -> f32 {
+/// How bright the camera sees ground that faces along `normal`, in the measure of #84: at 1, in
+/// its own colour.
+fn seen(light: &Light, normal: Vec3) -> f32 {
     let sunlight = light.illuminance * normal.dot(light.to_sun).max(0.0) / PI;
-    sunlight + SKY_SHARE * light.sky_brightness
+    (sunlight + light.sky_brightness) * Exposure::default().exposure()
 }
 
-/// How much two sides of a bump differ: 5 degrees towards the rider, and 5 degrees away.
-fn contrast(light: &Light, shade: impl Fn(Vec3) -> Vec3) -> f32 {
-    let (sine, cosine) = 5.0_f32.to_radians().sin_cos();
-    // The rider looks towards -z.
-    let [facing, away] = [sine, -sine].map(|z| brightness(light, shade(Vec3::new(0.0, cosine, z))));
-    facing.max(away) / facing.min(away)
+/// The fixed light of #84.
+fn fixed_light() -> Light {
+    Light {
+        to_sun: FIXED_TO_SUN.normalize(),
+        sun_color: Color::WHITE,
+        illuminance: FIXED_SUNLIGHT,
+        sky_color: Color::WHITE,
+        sky_brightness: FIXED_SKY,
+        background: Color::BLACK,
+    }
 }
 
 #[test]
@@ -129,7 +131,7 @@ fn the_day_passes_without_a_jump() {
         .map(|minute| light_at(TimeOfDay::new(f32::from(minute) / 60.0)))
         .collect();
     let (first, last) = (minutes[0], minutes[minutes.len() - 1]);
-    assert!(first.to_sun.distance(last.to_sun) > 1.0, "the sun does not move");
+    assert!(first.to_sun.distance(last.to_sun) > 0.5, "the sun does not move");
     for pair in minutes.windows(2) {
         let [before, after] = [pair[0], pair[1]];
         assert!((after.to_sun.length() - 1.0).abs() < 1e-4);
@@ -158,12 +160,27 @@ fn the_day_has_the_approved_sky_behind_and_a_neutral_sun() {
 }
 
 #[test]
-fn the_sun_rises_on_the_right_stays_ahead_and_sets_on_the_left() {
-    let [morning, noon, evening] =
-        [7.0, 12.0, 17.0].map(|hours| light_at(TimeOfDay::new(hours)).to_sun);
-    assert!(morning.x > 0.9 && evening.x < -0.9, "{morning} then {evening}");
-    assert!(quarters().all(|time| light_at(time).to_sun.z < 0.0));
-    assert!((noon.y - 30f32.to_radians().sin()).abs() < 1e-4, "noon sun at {noon}");
+fn at_seven_the_sun_is_the_one_of_the_fixed_light() {
+    let light = light_at(TimeOfDay::new(7.0));
+    let fixed = fixed_light();
+    assert!(light.to_sun.distance(fixed.to_sun) < 1e-6, "{}", light.to_sun);
+    assert_eq!(
+        (light.illuminance, light.sky_brightness),
+        (fixed.illuminance, fixed.sky_brightness)
+    );
+}
+
+#[test]
+fn the_sun_swings_behind_the_rider_from_the_right_to_the_left() {
+    let suns: Vec<Vec3> = quarters().map(|time| light_at(time).to_sun).collect();
+    let height = fixed_light().to_sun.y;
+    // The rider looks towards -z: a sun behind has a positive z.
+    assert!(suns.iter().all(|sun| sun.z > 0.0 && (sun.y - height).abs() < 1e-6), "{suns:?}");
+    assert!(suns.windows(2).all(|pair| pair[1].x < pair[0].x), "{suns:?}");
+    let noon = light_at(TimeOfDay::new(12.0)).to_sun;
+    assert!(noon.x.abs() < 1e-6, "noon sun at {noon}");
+    let evening = light_at(TimeOfDay::new(17.0)).to_sun;
+    assert!((evening.x + suns[0].x).abs() < 1e-6, "evening sun at {evening}");
 }
 
 #[test]
@@ -174,52 +191,36 @@ fn the_light_holds_outside_the_day() {
 }
 
 #[test]
-fn bumps_stay_readable_all_day_without_shadows() {
+fn level_ground_shows_its_colours_all_day() {
     for time in quarters() {
-        let ratio = contrast(&light_at(time), exaggerate);
-        assert!(ratio >= READABLE, "{ratio} at {} h", time.hours());
+        let level = seen(&light_at(time), Vec3::Y);
+        assert!((level - 1.0).abs() < 0.05, "{level} at {} h", time.hours());
     }
 }
 
-/// The light and the shading before this change, which did not move with the time. For the same
-/// two slopes of 5 degrees, towards the rider and away, they stay under the bar: the bar tells
-/// them apart from the new ones. It says nothing about other slopes, shadows or shine.
 #[test]
-fn the_former_light_does_not_reach_the_readability_bar() {
-    let former = Light {
-        to_sun: Vec3::new(20.0, 40.0, 10.0).normalize(),
-        sun_color: Color::WHITE,
-        illuminance: 4_000.0,
-        sky_color: Color::WHITE,
-        sky_brightness: 400.0,
-        background: Color::BLACK,
-    };
-    let ratio = contrast(&former, |normal| normal);
-    assert!(ratio < READABLE, "{ratio}");
-}
-
-#[test]
-fn shade_is_never_black() {
+fn no_slope_turns_black_at_any_hour() {
     for time in quarters() {
         let light = light_at(time);
-        let sunlit = brightness(&light, Vec3::Y);
-        // A surface that faces away from the sun gets the sky alone.
-        let shade = brightness(&light, -light.to_sun);
-        assert!(shade > 0.0);
-        assert!(shade >= sunlit / 4.0, "{shade} against {sunlit} at {} h", time.hours());
+        // The steepest slope that the ground can show, turned away from the sun.
+        let away = show_slope(-light.to_sun.xz().normalize() * 1_000.0);
+        let darkest = seen(&light, away);
+        assert!(darkest > 0.35, "{darkest} at {} h", time.hours());
     }
 }
 
+/// The sky alone gives about 0.13 of what level ground gets: a matte surface gives back 0.452 of
+/// the sky. Bevy 0.20.1, `bevy_pbr/src/render/pbr_ambient.wesl`, multiplies the ambient light by
+/// `EnvBRDFApprox(diffuse_color, F_AB(1.0, NdotV))`, and without the `dfg_lut` feature, which the
+/// game leaves off, the factor of the colour in it is this constant.
 #[test]
-fn level_ground_keeps_a_steady_brightness() {
-    let level: Vec<f32> = quarters()
-        .filter(|time| (8.0..=16.0).contains(&time.hours()))
-        .map(|time| brightness(&light_at(time), Vec3::Y))
-        .collect();
-    assert_eq!(level.len(), 33, "not every quarter from 08:00 to 16:00");
-    let darkest = level.iter().copied().fold(f32::INFINITY, f32::min);
-    let brightest = level.iter().copied().fold(0.0, f32::max);
-    assert!(darkest > 0.0 && brightest <= darkest * 1.05, "{darkest} to {brightest}");
+fn shade_is_not_black() {
+    for time in quarters() {
+        let light = light_at(time);
+        let sky = 0.452 * light.sky_brightness;
+        let level = light.illuminance * light.to_sun.y / PI + sky;
+        assert!(sky > 0.1 * level, "{} at {} h", sky / level, time.hours());
+    }
 }
 
 #[test]
@@ -230,10 +231,41 @@ fn exaggeration_keeps_unit_length_and_a_vertical_normal() {
 }
 
 #[test]
-fn exaggeration_makes_a_slope_two_and_a_half_times_steeper() {
-    let tilted = exaggerate(Vec3::new(0.1, 1.0, -0.2).normalize());
-    assert!((tilted.x / tilted.y - 0.25).abs() < 1e-5, "{tilted}");
-    assert!((tilted.z / tilted.y + 0.5).abs() < 1e-5, "{tilted}");
+fn a_gentle_slope_shows_about_four_times_steeper() {
+    let shown = show_slope(Vec2::new(0.001, -0.002));
+    assert!((shown.x / shown.y - 0.004).abs() < 1e-5, "{shown}");
+    assert!((shown.z / shown.y + 0.008).abs() < 1e-5, "{shown}");
+}
+
+#[test]
+fn no_slope_shows_steeper_than_the_limit() {
+    let shown = show_slope(Vec2::new(3.0, -4.0));
+    let steepness = shown.xz().length() / shown.y;
+    assert!((steepness - 0.45).abs() < 1e-3, "{steepness}");
+}
+
+#[test]
+fn a_face_of_a_shape_follows_the_rule_of_the_ground() {
+    let real = Vec3::new(0.1, 1.0, -0.2);
+    assert!(exaggerate(real.normalize()).distance(show_slope(Vec2::new(0.1, -0.2))) < 1e-6);
+}
+
+#[test]
+fn a_wall_or_a_face_below_stays_as_it_is() {
+    let faces = [
+        Vec3::X,
+        Vec3::Z,
+        Vec3::NEG_Y,
+        Vec3::new(1.0, 1e-7, 0.0),
+        Vec3::new(1.0, -1e-7, 0.0),
+        Vec3::new(0.1, -1.0, 0.1),
+        // Steeper than any slope can show.
+        Vec3::new(1.0, 1.0, 0.0),
+    ];
+    for face in faces.map(Vec3::normalize) {
+        let shown = exaggerate(face);
+        assert!(shown.distance(face) < 1e-6, "{face} became {shown}");
+    }
 }
 
 fn normals(mesh: &Mesh) -> Vec<Vec3> {
@@ -470,28 +502,118 @@ fn the_bench_model_does_not_shine() {
     assert_eq!(model(&app), Some(0.0));
 }
 
-#[test]
-fn the_ground_is_shaded_as_if_it_were_steeper() {
-    let mut app = street();
+/// The formula of #84, with its numbers: the slope of the ground between two places `reach` metres
+/// apart on each side, four times steeper, and at most 0.45.
+fn normal_of_the_fixed_light(relief: &Relief, x: f32, z: f32, reach: f32) -> Vec3 {
+    let across = relief.height(x - reach, z) - relief.height(x + reach, z);
+    let along = relief.height(x, z - reach) - relief.height(x, z + reach);
+    let slope = Vec2::new(across, along) / (2.0 * reach) * 4.0;
+    let shown = slope / (1.0 + (slope / 0.45).length_squared()).sqrt();
+    Vec3::new(shown.x, 1.0, shown.y).normalize()
+}
+
+/// A corner of a mesh of the ground: where it is in the world, and which way it seems to face.
+type Corner = (Vec3, Vec3);
+
+/// The corners of the meshes of the ground that the camera sees up to `until` metres.
+fn drawn_corners(app: &mut App, until: f32) -> Vec<Corner> {
     let world = app.world_mut();
-    let mut pieces = world.query_filtered::<&Mesh3d, With<Ground>>();
+    let mut looks = world.query::<(&GlobalTransform, &Mesh3d, &VisibilityRange)>();
     let meshes = world.resource::<Assets<Mesh>>();
-    let slope = |normal: Vec3| normal.xz().length() / normal.y;
-    let (mut shaded, mut real) = (0.0, 0.0);
-    for piece in pieces.iter(world) {
-        let mesh = meshes.get(&piece.0).unwrap();
-        let normals = normals(mesh);
-        let indices: Vec<usize> = mesh.indices().unwrap().iter().collect();
-        for (triangle, corners) in mesh.triangles().unwrap().zip(indices.chunks(3)) {
-            let face = triangle.normal().unwrap();
-            // The hanging edges are the only triangles that do not face up.
-            if face.y > 0.5 {
-                real += slope(*face);
-                shaded += corners.iter().map(|&corner| slope(normals[corner])).sum::<f32>() / 3.0;
+    let looks = looks.iter(world).filter(|(.., range)| range.end_margin.end == until);
+    looks
+        .flat_map(|(place, mesh, _)| {
+            let mesh = meshes.get(&mesh.0).unwrap();
+            let places = mesh.attribute(Mesh::ATTRIBUTE_POSITION).unwrap().as_float3().unwrap();
+            let places = places.iter().map(|&at| Vec3::from(at) + place.translation());
+            places.zip(normals(mesh)).collect::<Vec<_>>()
+        })
+        .collect()
+}
+
+#[test]
+fn the_drawn_ground_keeps_the_slopes_of_the_fixed_light() {
+    let mut app = street();
+    let relief = app.world().resource::<Shape>().0.clone();
+    let corners = drawn_corners(&mut app, 20.0);
+    assert!(corners.len() > 10_000, "only {} corners", corners.len());
+    for (at, normal) in corners {
+        let wanted = normal_of_the_fixed_light(&relief, at.x, at.z, 0.125);
+        assert!(normal.distance(wanted) < 1e-6, "{normal}, not {wanted}, at {at}");
+    }
+}
+
+/// Which way the far and the near wall of each pothole seem to face, in each mesh that shows them.
+fn pothole_walls(app: &mut App) -> Vec<(Vec3, [Vec3; 2])> {
+    let world = app.world_mut();
+    let mut holes = world.query_filtered::<&Transform, With<Pothole>>();
+    let holes: Vec<Vec3> = holes.iter(world).map(|hole| hole.translation).collect();
+    // The nearby meshes of the ground, and those for the middle distance.
+    let meshes = [20.0, 50.0].map(|until| drawn_corners(app, until));
+    let mut walls = Vec::new();
+    for hole in holes {
+        let reach = street::hole(hole.x, hole.z).half_length / 2.0;
+        for corners in &meshes {
+            // The rider looks towards -z.
+            let wall = [-reach, reach].map(|along| {
+                let wanted = Vec2::new(hole.x, hole.z + along);
+                let distance = |corner: &Corner| corner.0.xz().distance(wanted);
+                let nearest = corners.iter().min_by(|a, b| distance(a).total_cmp(&distance(b)));
+                nearest.unwrap().1
+            });
+            walls.push((hole, wall));
+        }
+    }
+    walls
+}
+
+fn contrast(light: &Light, [far, near]: [Vec3; 2]) -> f32 {
+    seen(light, far) / seen(light, near)
+}
+
+/// Where a pothole shows less under `light_of` than under the fixed light.
+fn weaker_holes(walls: &[(Vec3, [Vec3; 2])], light_of: impl Fn(TimeOfDay) -> Light) -> Vec<String> {
+    let mut weaker = Vec::new();
+    for time in quarters() {
+        for &(hole, wall) in walls {
+            let (now, fixed) = (contrast(&light_of(time), wall), contrast(&fixed_light(), wall));
+            if now < fixed - 1e-4 {
+                let at = time.hours();
+                weaker.push(format!("{now:.3} under {fixed:.3} at {at} h, hole at {hole}"));
             }
         }
     }
-    assert!(shaded > 2.0 * real && shaded < 3.0 * real, "{shaded} for {real}");
+    weaker
+}
+
+#[test]
+fn every_pothole_shows_at_least_as_well_as_under_the_fixed_light() {
+    let walls = pothole_walls(&mut street());
+    // Five potholes, each in two meshes.
+    assert_eq!(walls.len(), 10);
+    assert!(walls.iter().all(|&(_, wall)| contrast(&fixed_light(), wall) > 1.5), "no hole there");
+    let weaker = weaker_holes(&walls, light_at);
+    assert!(weaker.is_empty(), "{} times, first: {:?}", weaker.len(), weaker.first());
+}
+
+/// The bar of the test above tells these two paths of the sun apart from the one of the game.
+#[test]
+fn a_sun_that_climbs_or_stands_in_front_hides_the_potholes() {
+    let walls = pothole_walls(&mut street());
+    let climbing = |time: TimeOfDay| {
+        let light = light_at(time);
+        // From the height at 07:00 up to 60 degrees at noon, and back.
+        let low = fixed_light().to_sun.y.asin();
+        let height = low + (60f32.to_radians() - low) * (1.0 - (time.hours() - 12.0).abs() / 5.0);
+        let flat = light.to_sun.xz().normalize() * height.cos();
+        Light { to_sun: Vec3::new(flat.x, height.sin(), flat.y), ..light }
+    };
+    let in_front = |time: TimeOfDay| {
+        let light = light_at(time);
+        Light { to_sun: light.to_sun * Vec3::new(1.0, 1.0, -1.0), ..light }
+    };
+    assert!(!weaker_holes(&walls, climbing).is_empty());
+    assert!(!weaker_holes(&walls, in_front).is_empty());
 }
 
 #[test]
