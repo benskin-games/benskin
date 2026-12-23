@@ -48,6 +48,10 @@ test:
     node --test "scripts/*.test.mjs"
     cargo test --workspace --all-features
 
+# Turn each 2048 px texture into every size the game streams, compressed. For a phone package: largest=512
+textures originals="../benskin-assets/models/clean" out="target/textures" recipes="../benskin-assets/recipes/meshes" largest="2048":
+    cargo run --release -q -p benskin-bake -- bake {{ originals }} {{ out }} --recipes {{ recipes }} --largest {{ largest }}
+
 # Build the browser version in target/web
 web:
     trunk build --release

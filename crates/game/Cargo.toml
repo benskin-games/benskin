@@ -32,6 +32,7 @@ required-features = ["bench"]
 avian3d.workspace = true
 benskin-bench = { workspace = true, optional = true }
 benskin-sim.workspace = true
+benskin-streaming.workspace = true
 bevy.workspace = true
 
 [target.'cfg(any(windows, target_os = "linux", target_os = "macos"))'.dependencies]
