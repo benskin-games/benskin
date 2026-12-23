@@ -17,6 +17,35 @@ pub struct Piece {
     pub bytes: Range<usize>,
 }
 
+/// Where a piece goes in its level, in texels, as a graphics chip wants it.
+#[derive(Clone, Copy, Debug, PartialEq, Eq)]
+pub struct Region {
+    /// The first row of texels.
+    pub top: u32,
+    /// Texels across: whole blocks, even for a level smaller than one block.
+    pub width: u32,
+    /// Texels down: whole blocks.
+    pub height: u32,
+    /// Bytes in one row of blocks.
+    pub row_bytes: u32,
+}
+
+impl Piece {
+    /// Where this piece goes, in a texture of `size` texels packed as `blocks`.
+    #[must_use]
+    pub fn region(&self, blocks: Blocks, size: u32) -> Region {
+        let _ = (blocks, size);
+        Region { top: 0, width: 0, height: 0, row_bytes: 0 }
+    }
+}
+
+/// Returns the pieces of one texture to send in this frame, and takes their bytes from
+/// `left`, the bytes that the frame may still send. One row of blocks may pass `left`.
+pub fn pieces_for_frame(cursor: &mut Cursor, left: &mut usize) -> Vec<Piece> {
+    let _ = (cursor, left);
+    Vec::new()
+}
+
 /// Walks through a square texture, from its smallest level to its largest.
 #[derive(Clone, Debug)]
 pub struct Cursor {
@@ -129,6 +158,109 @@ mod tests {
         let mut cursor = Cursor::new(Blocks::BC7, 64);
         cursor.next_piece(1000);
         assert!(!cursor.is_done());
+    }
+
+    mod region {
+        use super::*;
+
+        fn piece(level: u32, first_row: u32, rows: u32) -> Piece {
+            Piece { level, first_row, rows, bytes: 0..0 }
+        }
+
+        #[test]
+        fn piece_starts_at_its_first_row_of_blocks_in_texels() {
+            assert_eq!(piece(0, 10, 3).region(Blocks::BC7, 2048).top, 40);
+        }
+
+        #[test]
+        fn piece_is_as_wide_as_its_level() {
+            assert_eq!(piece(2, 0, 1).region(Blocks::BC7, 2048).width, 512);
+        }
+
+        #[test]
+        fn piece_is_as_high_as_its_rows_of_blocks() {
+            assert_eq!(piece(0, 10, 3).region(Blocks::BC7, 2048).height, 12);
+        }
+
+        #[test]
+        fn level_smaller_than_a_block_is_one_whole_block() {
+            let region = piece(7, 0, 1).region(Blocks::BC7, 256);
+            assert_eq!((region.width, region.height), (4, 4));
+        }
+
+        #[test]
+        fn row_of_blocks_has_the_bytes_of_its_level() {
+            assert_eq!(piece(1, 0, 1).region(Blocks::BC7, 2048).row_bytes, 256 * 16);
+        }
+
+        #[test]
+        fn uncompressed_piece_counts_in_texels() {
+            let region = piece(1, 5, 2).region(Blocks::RGBA8, 64);
+            assert_eq!(region, Region { top: 5, width: 32, height: 2, row_bytes: 128 });
+        }
+    }
+
+    mod frame {
+        use super::*;
+
+        #[test]
+        fn frame_sends_no_more_than_its_bytes_and_one_row() {
+            let mut cursor = Cursor::new(Blocks::BC7, 2048);
+            let row = Blocks::BC7.row_bytes(2048);
+            for frame in 0..1000 {
+                if cursor.is_done() {
+                    return;
+                }
+                let mut left = 100_000;
+                let sent: usize = pieces_for_frame(&mut cursor, &mut left)
+                    .iter()
+                    .map(|piece| piece.bytes.len())
+                    .sum();
+                assert!(sent > 0 && sent <= 100_000 + row, "{sent} bytes in frame {frame}");
+            }
+            panic!("the texture is not sent after 1000 frames");
+        }
+
+        #[test]
+        fn frame_takes_its_bytes_from_what_is_left() {
+            let mut cursor = Cursor::new(Blocks::BC7, 64);
+            let mut left = 1_000_000;
+            pieces_for_frame(&mut cursor, &mut left);
+            assert_eq!(left, 1_000_000 - Blocks::BC7.chain_bytes(64));
+        }
+
+        #[test]
+        fn frame_with_nothing_left_sends_nothing() {
+            let mut cursor = Cursor::new(Blocks::BC7, 64);
+            assert_eq!(pieces_for_frame(&mut cursor, &mut 0), []);
+        }
+
+        #[test]
+        fn frames_together_send_every_byte_once() {
+            let mut cursor = Cursor::new(Blocks::BC7, 512);
+            let mut sent = 0;
+            for _ in 0..1000 {
+                let mut left = 30_000;
+                sent += pieces_for_frame(&mut cursor, &mut left)
+                    .iter()
+                    .map(|piece| piece.bytes.len())
+                    .sum::<usize>();
+            }
+            assert_eq!((sent, cursor.is_done()), (Blocks::BC7.chain_bytes(512), true));
+        }
+
+        #[test]
+        fn second_texture_gets_what_the_first_left() {
+            let mut first = Cursor::new(Blocks::BC7, 64);
+            let mut second = Cursor::new(Blocks::BC7, 64);
+            let mut left = Blocks::BC7.chain_bytes(64) + 16;
+            pieces_for_frame(&mut first, &mut left);
+            let sent: usize = pieces_for_frame(&mut second, &mut left)
+                .iter()
+                .map(|piece| piece.bytes.len())
+                .sum();
+            assert_eq!((first.is_done(), sent, left), (true, 16, 0));
+        }
     }
 
     #[test]

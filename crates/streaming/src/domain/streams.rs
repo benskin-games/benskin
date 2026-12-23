@@ -137,6 +137,8 @@ struct Texture {
     asked: BTreeSet<u32>,
     /// Sizes that failed, and the time when each may be tried again.
     retry_at: BTreeMap<u32, f64>,
+    /// Whether the smallest size failed, and has not reached the screen since.
+    small_failed: bool,
 }
 
 /// A size on its way to the screen.
@@ -164,6 +166,7 @@ impl Streams {
             loaded: BTreeSet::new(),
             asked: BTreeSet::new(),
             retry_at: BTreeMap::new(),
+            small_failed: false,
         });
     }
 
@@ -188,6 +191,7 @@ impl Streams {
     /// Takes in what happened outside. `now` is the time in seconds.
     pub fn handle(&mut self, event: Event, now: f64) {
         let retry_at = now + self.settings.retry_after;
+        let smallest = self.settings.smallest;
         match event {
             Event::Loaded { texture, size } => {
                 if let Some(state) = self.textures.get_mut(&texture)
@@ -201,6 +205,7 @@ impl Streams {
                     && state.asked.remove(&size)
                 {
                     state.retry_at.insert(size, retry_at);
+                    state.small_failed |= size == smallest;
                 }
             }
             Event::Uploaded { texture, size } => {
@@ -209,6 +214,7 @@ impl Streams {
                 {
                     state.change = None;
                     state.shown = size;
+                    state.small_failed = false;
                     self.waiting.push(Command::Show { texture, size });
                 }
             }
@@ -218,6 +224,7 @@ impl Streams {
                 {
                     state.change = None;
                     state.retry_at.insert(size, retry_at);
+                    state.small_failed |= size == smallest;
                 }
             }
         }
@@ -265,17 +272,16 @@ impl Streams {
             .textures
             .values()
             .map(|texture| {
-                let policy = SizePolicy {
-                    smallest,
-                    largest: texture.cap(smallest),
-                    texels_per_pixel,
-                    shrink_margin,
-                };
+                // A failed file stops growth over it. It does not take away what is shown.
+                let reach = texture.cap(smallest);
+                let largest = reach.max(texture.shown.min(texture.largest));
+                let policy = SizePolicy { smallest, largest, texels_per_pixel, shrink_margin };
                 let aim = texture.change.map_or(texture.shown, |change| change.target);
-                let wanted = if texture.shown == 0 {
-                    smallest
-                } else {
-                    choose_size(aim, texture.pixels, &policy)
+                let wanted = match choose_size(aim, texture.pixels, &policy) {
+                    _ if texture.shown == 0 => smallest,
+                    // A size that needs a failed file cannot be made now.
+                    wanted if wanted > reach => texture.shown,
+                    wanted => wanted,
                 };
                 Want { current: texture.shown.max(smallest), wanted, pixels: texture.pixels }
             })
@@ -330,10 +336,15 @@ impl Streams {
             return;
         };
         let shown = texture.shown;
+        // When memory is short, the plan may grant a size that needs a failed file. The
+        // largest size that can be made takes its place.
+        let reach = texture.cap(smallest);
+        let granted = if granted > reach && granted != shown { reach } else { granted };
 
         match texture.change {
             Some(Change { uploading: true, .. }) => return,
-            Some(_) if granted <= shown => {
+            // Nothing to change any more, or a fall to the smallest size, which needs no file.
+            Some(_) if granted == shown || granted <= smallest => {
                 texture.forget_over(smallest, id, commands);
                 texture.change = None;
             }
@@ -383,10 +394,12 @@ impl Streams {
         self.textures.get(&texture).map_or(0, |texture| texture.shown)
     }
 
-    /// Whether every texture has at least its smallest size on the graphics chip.
+    /// Whether nothing is left to wait for before the first frame: every texture has at least
+    /// its smallest size on the graphics chip, or failed to load it. A texture that failed has
+    /// [`Streams::shown`] at 0, and is tried again later.
     #[must_use]
     pub fn is_ready(&self) -> bool {
-        self.textures.values().all(|texture| texture.shown > 0)
+        self.textures.values().all(|texture| texture.shown > 0 || texture.small_failed)
     }
 
     /// The bytes that textures take on the graphics chip, with those on their way to it.

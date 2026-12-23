@@ -182,7 +182,7 @@ mod render_chip {
 
     use benskin_streaming::{
         adapters::{
-            render_chip::{Link, RenderChip, RenderChipState, answer_whole},
+            render_chip::{Link, RenderChip, RenderChipState, ToRender, answer_whole},
             texture_format,
         },
         ports::{
@@ -213,6 +213,26 @@ mod render_chip {
             &mut adapter,
             ChipCase { pump: &mut |_| answer_whole(&from_main, &to_main), blocks, smallest: 64 },
         );
+    }
+
+    #[test]
+    fn removed_texture_stops_the_upload_on_its_way() {
+        let blocks = Encoding::Bc7.blocks();
+        let link = Link::new();
+        let mut state = RenderChipState::new(blocks, texture_format(Encoding::Bc7), 64, link.main);
+        let (mut images, mut materials) =
+            (Assets::<Image>::default(), Assets::<StandardMaterial>::default());
+        let users = BTreeMap::new();
+        let mut adapter = RenderChip {
+            state: &mut state,
+            images: &mut images,
+            materials: &mut materials,
+            users: &users,
+        };
+        adapter.begin(TextureId(1), 256, parts(blocks, 64, 256)).unwrap();
+        adapter.remove(TextureId(1));
+        let told: Vec<ToRender> = link.render.0.try_iter().collect();
+        assert!(matches!(told.as_slice(), [ToRender::Begin(_), ToRender::Cancel(_)]), "{told:?}");
     }
 
     #[test]
@@ -392,6 +412,163 @@ mod plugin {
         scene.app.world_mut().resource_mut::<TextureStreams>().remove(scene.texture);
         scene.app.update();
         assert_eq!(scene.app.world().resource::<TextureStreams>().memory(), 0);
+    }
+
+    fn new_material(scene: &mut Scene) -> Handle<StandardMaterial> {
+        scene
+            .app
+            .world_mut()
+            .resource_mut::<Assets<StandardMaterial>>()
+            .add(StandardMaterial::default())
+    }
+
+    fn frames(scene: &mut Scene, count: u32) {
+        for _ in 0..count {
+            scene.app.update();
+            std::thread::sleep(Duration::from_micros(200));
+        }
+    }
+
+    #[test]
+    fn material_put_on_the_object_later_gets_the_texture() {
+        let mut scene = scene("whole");
+        scene.wait_for(64);
+        let later = new_material(&mut scene);
+        let object = scene
+            .app
+            .world_mut()
+            .query_filtered::<Entity, With<StreamedTexture>>()
+            .single(scene.app.world())
+            .unwrap();
+        scene.app.world_mut().entity_mut(object).insert(MeshMaterial3d(later.clone()));
+        frames(&mut scene, 3);
+        scene.material = later;
+        assert_eq!(scene.drawn(), Some(64));
+    }
+
+    #[test]
+    fn object_that_gets_its_material_after_its_texture_is_drawn_with_it() {
+        let mut scene = scene("whole");
+        scene.wait_for(64);
+        let later = new_material(&mut scene);
+        let object = scene
+            .app
+            .world_mut()
+            .spawn((
+                Transform::IDENTITY,
+                StreamedTexture { texture: scene.texture, span: 2.0, radius: 0.0 },
+            ))
+            .id();
+        frames(&mut scene, 3);
+        scene.app.world_mut().entity_mut(object).insert(MeshMaterial3d(later.clone()));
+        frames(&mut scene, 3);
+        scene.material = later;
+        assert_eq!(scene.drawn(), Some(64));
+    }
+
+    #[test]
+    fn material_that_arrives_after_the_object_gets_the_texture() {
+        let mut scene = scene("whole");
+        scene.wait_for(64);
+        let reserved = scene.app.world().resource::<Assets<StandardMaterial>>().reserve_handle();
+        scene.app.world_mut().spawn((
+            Transform::IDENTITY,
+            MeshMaterial3d(reserved.clone()),
+            StreamedTexture { texture: scene.texture, span: 2.0, radius: 0.0 },
+        ));
+        frames(&mut scene, 3);
+        scene
+            .app
+            .world_mut()
+            .resource_mut::<Assets<StandardMaterial>>()
+            .insert(&reserved, StandardMaterial::default())
+            .unwrap();
+        frames(&mut scene, 3);
+        scene.material = reserved;
+        assert_eq!(scene.drawn(), Some(64));
+    }
+
+    #[test]
+    fn object_pointed_at_another_texture_is_drawn_with_that_one() {
+        let mut scene = scene("whole");
+        scene.move_viewer(4.0);
+        scene.wait_for(512);
+        let other = scene.app.world_mut().resource_mut::<TextureStreams>().add("short", 512);
+        let object = scene
+            .app
+            .world_mut()
+            .query_filtered::<Entity, With<StreamedTexture>>()
+            .single(scene.app.world())
+            .unwrap();
+        scene.app.world_mut().entity_mut(object).insert(StreamedTexture {
+            texture: other,
+            span: 2.0,
+            radius: 0.0,
+        });
+        assert_eq!(scene.wait_for(256), Some(256));
+    }
+
+    #[test]
+    fn same_name_added_twice_is_one_texture() {
+        let mut scene = scene("whole");
+        let again = scene.app.world_mut().resource_mut::<TextureStreams>().add("whole", 512);
+        assert_eq!(again, scene.texture);
+    }
+
+    #[test]
+    fn texture_added_twice_stays_until_it_is_removed_twice() {
+        let mut scene = scene("whole");
+        scene.app.world_mut().resource_mut::<TextureStreams>().add("whole", 512);
+        scene.wait_for(64);
+        scene.app.world_mut().resource_mut::<TextureStreams>().remove(scene.texture);
+        frames(&mut scene, 3);
+        let after_one = scene.app.world().resource::<TextureStreams>().memory();
+        scene.app.world_mut().resource_mut::<TextureStreams>().remove(scene.texture);
+        frames(&mut scene, 3);
+        let after_two = scene.app.world().resource::<TextureStreams>().memory();
+        assert!(after_one > 0 && after_two == 0, "{after_one} then {after_two}");
+    }
+
+    #[test]
+    fn textures_are_ready_when_one_has_no_smallest_file() {
+        let mut scene = scene("whole");
+        scene.app.world_mut().resource_mut::<TextureStreams>().add("no-such-texture", 512);
+        scene.wait_for(64);
+        let ready =
+            run_until(&mut scene.app, |app| app.world().resource::<TextureStreams>().is_ready());
+        assert!(ready);
+    }
+
+    #[test]
+    fn textures_are_not_ready_just_after_one_is_added() {
+        let mut scene = scene("whole");
+        scene.wait_for(64);
+        scene.app.world_mut().resource_mut::<TextureStreams>().add("short", 512);
+        assert!(!scene.app.world().resource::<TextureStreams>().is_ready());
+    }
+
+    #[test]
+    fn object_that_moves_away_a_little_is_drawn_with_a_middle_size() {
+        let mut scene = scene("whole");
+        scene.move_viewer(4.0);
+        scene.wait_for(512);
+        scene.move_viewer(12.0);
+        assert_eq!(scene.wait_for(256), Some(256));
+    }
+
+    #[test]
+    fn viewpoints_tell_how_fast_the_viewer_moves() {
+        let mut scene = scene("whole");
+        scene.app.insert_resource(bevy::time::TimeUpdateStrategy::ManualDuration(
+            Duration::from_millis(100),
+        ));
+        scene.app.update();
+        scene.app.update();
+        scene.move_viewer(499.0);
+        scene.app.update();
+        let viewpoints = scene.app.world().resource::<Viewpoints>();
+        let velocity = viewpoints.0[0].0.velocity;
+        assert!((velocity - Vec3::new(0.0, 0.0, -10.0)).length() < 0.01, "{velocity}");
     }
 
     #[test]

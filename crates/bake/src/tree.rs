@@ -315,6 +315,36 @@ mod tests {
     }
 
     #[test]
+    fn second_bake_with_a_cap_leaves_no_larger_file_of_the_first() {
+        let (root, originals, _) = folders("again");
+        bake_tree(&originals, &root.join("out"), &[Format::Etc2], None, None).unwrap();
+        bake_tree(&originals, &root.join("out"), &[Format::Etc2], None, Some(64)).unwrap();
+        let names: Vec<PathBuf> =
+            files(&root.join("out/etc2/sign-bar")).into_iter().map(|file| file.0).collect();
+        assert_eq!(names, [PathBuf::from("64.ktx2")]);
+        fs::remove_dir_all(root).unwrap();
+    }
+
+    #[test]
+    fn second_bake_leaves_no_model_that_is_gone() {
+        let (root, originals, _) = folders("gone");
+        bake_tree(&originals, &root.join("out"), &[Format::Etc2], None, None).unwrap();
+        fs::remove_file(originals.join("sign-bar.png")).unwrap();
+        bake_tree(&originals, &root.join("out"), &[Format::Etc2], None, None).unwrap();
+        assert!(!root.join("out/etc2/sign-bar").exists());
+        fs::remove_dir_all(root).unwrap();
+    }
+
+    #[test]
+    fn bake_leaves_the_other_formats_of_the_folder_alone() {
+        let (root, originals, _) = folders("others");
+        bake_tree(&originals, &root.join("out"), &[Format::Bc7], None, None).unwrap();
+        bake_tree(&originals, &root.join("out"), &[Format::Etc2], None, None).unwrap();
+        assert!(root.join("out/bc7/sign-bar/64.ktx2").is_file());
+        fs::remove_dir_all(root).unwrap();
+    }
+
+    #[test]
     fn manifest_lists_the_largest_size_of_each_model() {
         let (root, originals, recipes) = folders("manifest");
         bake_tree(&originals, &root.join("out"), &[Format::Rgba8], Some(&recipes), None).unwrap();
