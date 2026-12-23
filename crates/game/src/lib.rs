@@ -19,6 +19,7 @@ pub mod riders_view;
 pub mod showers;
 pub mod sign;
 pub mod sky;
+pub mod soak;
 pub mod street;
 pub mod textures;
 pub mod touch;

@@ -38,8 +38,11 @@ fn bench() -> Result<AppExit, Box<dyn std::error::Error>> {
     .add_plugins(RidePlugin::default())
     .add_plugins(BenchPlugin::new(options)?);
     if riders > 0 {
-        app.add_plugins((RidersPlugin, RidersViewPlugin))
-            .insert_resource(Traffic { from_the_front: riders, ..default() });
+        app.add_plugins((RidersPlugin, RidersViewPlugin)).insert_resource(Traffic {
+            from_the_front: riders.div_ceil(2),
+            same_way: riders / 2,
+            ..default()
+        });
         let mut scene = app.world_mut().resource_mut::<Scene>();
         scene.notes = vec![format!("no chase, and {riders} other riders on the street")];
     }

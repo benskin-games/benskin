@@ -8,9 +8,11 @@ use std::{
 
 use benskin_sim::quality::{Quality, initial_tier};
 use bevy::{
-    light::{CascadeShadowConfig, CascadeShadowConfigBuilder, DirectionalLightShadowMap},
+    light::{CascadeShadowConfig, DirectionalLightShadowMap},
     prelude::*,
 };
+
+use crate::sky;
 
 /// Where the player's quality choice is kept between starts.
 pub trait QualityStore: Send + Sync + 'static {
@@ -185,8 +187,9 @@ fn read_keys(
     }
 }
 
-/// Turns the chosen tier into renderer settings.
-fn apply_quality(
+/// Turns the chosen tier into renderer settings. The weather then turns the shadows off unless
+/// the sun is strong.
+pub(crate) fn apply_quality(
     choice: Res<QualityChoice>,
     mut commands: Commands,
     camera: Option<Single<Entity, With<Camera3d>>>,
@@ -205,17 +208,8 @@ fn apply_quality(
         light.shadow_maps_enabled = settings.shadows;
     }
     for mut config in &mut cascades {
-        *config = CascadeShadowConfigBuilder {
-            num_cascades: cascades_on_this_platform(settings.cascades),
-            ..default()
-        }
-        .into();
+        *config = sky::near_shadows(settings.cascades);
     }
-}
-
-/// WebGL2 draws a single shadow cascade, so the browser never asks for more.
-fn cascades_on_this_platform(wanted: usize) -> usize {
-    if cfg!(target_arch = "wasm32") { wanted.min(1) } else { wanted }
 }
 
 #[cfg(test)]
