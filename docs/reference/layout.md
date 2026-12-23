@@ -52,6 +52,8 @@
 | F4 | Turn looking up and down upside down. The game saves it |
 | Both thumbs, slid together until they nearly touch, when the bike has stopped | The same swap |
 | Both thumbs, landed together and at rest, when the bike has stopped | The bike waits one second, or as long as the hint to swap shows, then accelerates |
+| 1, 2, 3 | Pick the low, medium or high [quality tier](quality.md) |
+| F1 | Go to the next quality tier |
 
 Looking around never changes where the bike goes. Two seconds after the last look
 input, the camera comes back behind the moving bike. While the bike is stopped, the
