@@ -2,16 +2,13 @@
 
 use benskin_sim::weather::Weather;
 use bevy::{
-    light::{
-        CascadeShadowConfig, CascadeShadowConfigBuilder, DirectionalLightShadowMap,
-        NotShadowCaster, NotShadowReceiver,
-    },
+    light::{NotShadowCaster, NotShadowReceiver},
     prelude::*,
 };
 
 use crate::{
     clouds::{FAIR, STORM},
-    light::{SKY_LIGHT, SUNLIGHT},
+    light::{LightTheStreet, SKY_LIGHT, SUNLIGHT, TimeOfDay, WeatherLight, daylight_share},
     showers::Shower,
     view::{self, CREAM, DRY_ROUGHNESS, Earth},
     weather::{Day, Wetness},
@@ -29,10 +26,8 @@ const CHANGE: f32 = 7.0;
 /// Turns the approved red earth into the approved wet earth, and darkens the rest alike.
 const SOAKED_TINT: f32 = 0.38;
 const SOAKED_ROUGHNESS: f32 = 0.45;
-
-/// How far the hard shadows of a strong sun reach, in metres.
-const SHADOW_DISTANCE: f32 = 25.0;
-const SHADOW_MAP: usize = 1024;
+/// How much soaked ground mirrors: what Bevy gives a material by default. Dry ground is matte.
+const SOAKED_REFLECTANCE: f32 = 0.5;
 
 /// How fast the clouds turn around the player, in radians per second.
 const DRIFT: f32 = 0.004;
@@ -150,6 +145,7 @@ impl Air {
 #[derive(Component)]
 struct Falling {
     shower: &'static Shower,
+    color: Color,
     strength: fn(&Air) -> f32,
 }
 
@@ -166,17 +162,19 @@ pub struct SkyPlugin;
 impl Plugin for SkyPlugin {
     fn build(&self, app: &mut App) {
         app.insert_resource(Air::dry())
-            .insert_resource(ClearColor(SKY_DAY))
-            .insert_resource(DirectionalLightShadowMap { size: SHADOW_MAP })
             .add_systems(Startup, (spawn_showers, spawn_clouds))
             .add_systems(
                 Update,
                 (
-                    change_the_air,
-                    (light_the_street, haze, wet_the_ground, move_showers, move_clouds),
-                )
-                    .chain()
-                    .after(view::follow),
+                    (change_the_air, weigh_the_light)
+                        .chain()
+                        .after(view::follow)
+                        .before(LightTheStreet),
+                    // After the light: the haze and the clouds take the colour behind them.
+                    (haze, wet_the_ground, move_showers, move_clouds)
+                        .after(weigh_the_light)
+                        .after(LightTheStreet),
+                ),
             );
         app.register_required_components_with::<Camera3d, _>(|| Air::dry().fog());
         // Rain is five minutes away: whoever works on the game can wait less.
@@ -191,11 +189,11 @@ fn spawn_showers(
     mut meshes: ResMut<Assets<Mesh>>,
     mut materials: ResMut<Assets<StandardMaterial>>,
 ) {
-    let rain = Falling { shower: &RAIN, strength: |air| 0.45 * air.rain };
-    let dust = Falling { shower: &DUST, strength: |air| 0.7 * air.wind };
-    for (name, falling, color) in [("Rain", rain, SKY_DAY), ("Dust", dust, LATERITE_DUST)] {
+    let rain = Falling { shower: &RAIN, color: SKY_DAY, strength: |air| 0.45 * air.rain };
+    let dust = Falling { shower: &DUST, color: LATERITE_DUST, strength: |air| 0.7 * air.wind };
+    for (name, falling) in [("Rain", rain), ("Dust", dust)] {
         let material = StandardMaterial {
-            base_color: color.with_alpha(0.0),
+            base_color: falling.color.with_alpha(0.0),
             alpha_mode: AlphaMode::Blend,
             unlit: true,
             cull_mode: None,
@@ -222,6 +220,8 @@ fn spawn_clouds(
     for (name, clouds, drifting) in [("Fair clouds", &FAIR, fair), ("Dark clouds", &STORM, storm)] {
         let material = StandardMaterial {
             perceptual_roughness: 1.0,
+            // Matte, as the rest of the street, and as rough as said here.
+            reflectance: 0.0,
             // The clouds are further away than the haze lets anything show.
             fog_enabled: false,
             // From below, the inside of a cloud passes for its bottom.
@@ -250,41 +250,30 @@ fn change_the_air(time: Res<Time>, day: Res<Day>, mut air: ResMut<Air>) {
     *air = air.next(Air::towards(day.weather(), day.coming()), time.delta_secs());
 }
 
-fn light_the_street(
-    mut commands: Commands,
-    air: Res<Air>,
-    mut sky: ResMut<ClearColor>,
-    mut sky_light: ResMut<GlobalAmbientLight>,
-    mut suns: Query<(Entity, &mut DirectionalLight, Has<HardShadows>)>,
-) {
-    sky.0 = air.sky.into();
-    sky_light.brightness = air.sky_light;
-    let hard = air.sunlight > 1.18 * SUNLIGHT;
-    for (sun, mut light, was_hard) in &mut suns {
-        light.illuminance = air.sunlight;
-        if hard != was_hard {
-            light.shadow_maps_enabled = hard;
-            if hard {
-                commands.entity(sun).insert((HardShadows, near_shadows()));
-            } else {
-                commands.entity(sun).remove::<HardShadows>();
-            }
-        }
-    }
+/// Says how the air changes the light of the hour. `light` applies it.
+fn weigh_the_light(air: Res<Air>, mut weather: ResMut<WeatherLight>) {
+    // The air only comes close to a dry day again, so a difference that nobody sees is none.
+    let share = |now: f32, dry: f32| {
+        let share = now / dry;
+        if (share - 1.0).abs() < 0.002 { 1.0 } else { share }
+    };
+    let day = SKY_DAY.to_linear();
+    weather.set_if_neq(WeatherLight {
+        sunlight: share(air.sunlight, SUNLIGHT),
+        sky_light: share(air.sky_light, SKY_LIGHT),
+        background: Vec3::new(
+            share(air.sky.red, day.red),
+            share(air.sky.green, day.green),
+            share(air.sky.blue, day.blue),
+        ),
+        hard_shadows: air.sunlight > 1.18 * SUNLIGHT,
+    });
 }
 
-/// The sun casts shadows: only a strong sun does, and it costs a second drawing of the street.
-#[derive(Component)]
-struct HardShadows;
-
-fn near_shadows() -> CascadeShadowConfig {
-    CascadeShadowConfigBuilder { num_cascades: 1, maximum_distance: SHADOW_DISTANCE, ..default() }
-        .build()
-}
-
-fn haze(air: Res<Air>, mut views: Query<&mut DistanceFog>) {
+fn haze(air: Res<Air>, background: Res<ClearColor>, mut views: Query<&mut DistanceFog>) {
     for mut view in &mut views {
-        *view = air.fog();
+        // The haze hides into what shows behind it, at any hour.
+        *view = DistanceFog { color: background.0, ..air.fog() };
     }
 }
 
@@ -301,11 +290,13 @@ fn wet_the_ground(
         let tint = share(1.0, SOAKED_TINT);
         ground.base_color = LinearRgba::rgb(tint, tint, tint).into();
         ground.perceptual_roughness = share(DRY_ROUGHNESS, SOAKED_ROUGHNESS);
+        ground.reflectance = share(0.0, SOAKED_REFLECTANCE);
     }
 }
 
 fn move_showers(
     time: Res<Time>,
+    now: Res<TimeOfDay>,
     air: Res<Air>,
     camera: Single<&Transform, (With<Camera3d>, Without<Falling>)>,
     mut materials: ResMut<Assets<StandardMaterial>>,
@@ -327,7 +318,9 @@ fn move_showers(
         let middle = camera.translation + *camera.forward() * falling.shower.tile.x;
         place.translation = falling.shower.place(middle, time.elapsed_secs());
         if let Some(mut material) = materials.get_mut(&material.0) {
-            material.base_color.set_alpha(strength);
+            // Nothing lights the streaks, so the hour dims them here.
+            let lit = falling.color.to_linear() * daylight_share(*now);
+            material.base_color = lit.with_alpha(strength).into();
         }
     }
 }
@@ -336,6 +329,7 @@ fn move_showers(
 fn move_clouds(
     time: Res<Time>,
     air: Res<Air>,
+    background: Res<ClearColor>,
     camera: Single<&Transform, (With<Camera3d>, Without<Drifting>)>,
     mut materials: ResMut<Assets<StandardMaterial>>,
     mut clouds: Query<(
@@ -353,7 +347,7 @@ fn move_clouds(
         place.rotate_y(DRIFT * time.delta_secs());
         if let Some(mut material) = materials.get_mut(&material.0) {
             material.base_color = (drifting.color.to_linear() * strength).with_alpha(1.0).into();
-            material.emissive = air.sky * (1.0 - strength);
+            material.emissive = background.0.to_linear() * (1.0 - strength);
         }
     }
 }

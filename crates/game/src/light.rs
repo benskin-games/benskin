@@ -1,6 +1,9 @@
 //! The light of day and night: one time drives the sun or moon, the sky, the shadows and the lamps.
 //!
 //! One directional light is the sun by day and the moon by night, as WebGL2 supports no second one.
+//!
+//! Only this module writes that light, the light of the sky, the background and the shadows. What
+//! else changes them, such as the weather, says so in [`WeatherLight`].
 
 use benskin_sim::tariffs::Tariffs;
 use bevy::{
@@ -13,7 +16,7 @@ use bevy::{
     prelude::*,
 };
 
-use crate::lamps::LampsPlugin;
+use crate::{lamps::LampsPlugin, view::Earth};
 
 /// The daylight starts at this hour. The rules define only the length of a working day; the game
 /// shows that day as 07:00 to 22:00.
@@ -249,7 +252,7 @@ fn turn(time: TimeOfDay) -> f32 {
 /// The light at `time`.
 ///
 /// The daylight goes from 07:00 to 17:00. The night goes from 19:00 to 05:00. The bike rides
-/// towards -z, with +x on its right. Weather (#72) is to change the sun and the sky here.
+/// towards -z, with +x on its right. The weather is not part of it: see [`WeatherLight`].
 #[must_use]
 pub fn light_at(time: TimeOfDay) -> Light {
     let dark = hours_into_the_dark(time);
@@ -277,10 +280,47 @@ pub fn light_at(time: TimeOfDay) -> Light {
     }
 }
 
+/// How the weather changes the light of the hour, as shares of it. The default changes nothing.
+#[derive(Resource, Debug, Clone, Copy, PartialEq)]
+pub struct WeatherLight {
+    /// Share of the light of the sun or moon.
+    pub sunlight: f32,
+    /// Share of the light of the sky.
+    pub sky_light: f32,
+    /// Share of each linear channel of the background.
+    pub background: Vec3,
+    /// Whether the sun or moon is strong enough to cast hard shadows.
+    pub hard_shadows: bool,
+}
+
+impl Default for WeatherLight {
+    fn default() -> Self {
+        Self { sunlight: 1.0, sky_light: 1.0, background: Vec3::ONE, hard_shadows: false }
+    }
+}
+
+/// The systems that set the light. Write [`WeatherLight`] before them, and read the light after.
+#[derive(SystemSet, Debug, Clone, PartialEq, Eq, Hash)]
+pub(crate) struct LightTheStreet;
+
+/// The light on level ground at `time`, as a share of the light of the day: exactly 1 by day.
+///
+/// What shines by itself, such as the drawn rain, is dimmed by it, or it would glow at night.
+pub(crate) fn daylight_share(time: TimeOfDay) -> f32 {
+    if hours_into_the_dark(time) == 0.0 {
+        return 1.0;
+    }
+    let light = light_at(time);
+    let sun = light.sun_color.to_linear().luminance() * light.illuminance;
+    let sky = light.sky_color.to_linear().luminance() * light.sky_brightness;
+    (sun + sky) / (SUNLIGHT + SKY_LIGHT)
+}
+
 /// What a weak phone can lower. A change takes effect at once.
 #[derive(Resource, Debug, Clone, Copy)]
 pub struct LightSettings {
-    /// Whether the sun casts shadows.
+    /// Whether the sun may cast shadows. It casts them only under a strong sun, as
+    /// [`WeatherLight::hard_shadows`] says: they cost a second drawing of the street.
     pub shadows: bool,
     /// Width and height of the shadow map, in pixels. Bevy rounds it up to a power of two. It
     /// must not exceed the largest texture of the device: 2048 is safe on WebGL2.
@@ -294,7 +334,7 @@ pub struct LightSettings {
 
 impl Default for LightSettings {
     fn default() -> Self {
-        Self { shadows: true, shadow_map_size: 2048, shadow_distance: 40.0, street_lamps: 3 }
+        Self { shadows: true, shadow_map_size: 1024, shadow_distance: 25.0, street_lamps: 3 }
     }
 }
 
@@ -360,14 +400,20 @@ pub fn matte_ground() -> StandardMaterial {
 /// textures. A material without shine stays as it is. A model cannot keep a shine yet: that needs
 /// a way to mark its material, which this system would then skip.
 ///
+/// The ground is left alone: it shines when it is wet.
+///
 /// It does not touch `metallic`, so a metal still shines.
 fn take_off_the_shine(
     mut events: MessageReader<AssetEvent<StandardMaterial>>,
     mut materials: ResMut<Assets<StandardMaterial>>,
+    earth: Option<Res<Earth>>,
 ) {
     for event in events.read() {
         // Only new ones: a change made here would come back as `Modified`.
         let AssetEvent::Added { id } = *event else { continue };
+        if earth.as_ref().is_some_and(|earth| earth.0.id() == id) {
+            continue;
+        }
         let shines = |material: &StandardMaterial| material.reflectance != 0.0;
         // Asking to write marks the material as changed, even when nothing changes.
         if materials.get(id).is_some_and(shines)
@@ -387,6 +433,7 @@ impl Plugin for LightPlugin {
         app.add_plugins(LampsPlugin)
             .init_resource::<TimeOfDay>()
             .init_resource::<LightSettings>()
+            .init_resource::<WeatherLight>()
             .init_resource::<ClearColor>()
             .init_resource::<GlobalAmbientLight>()
             .init_resource::<DirectionalLightShadowMap>()
@@ -396,9 +443,20 @@ impl Plugin for LightPlugin {
             .add_systems(
                 Update,
                 (
-                    (tick, apply_light.run_if(resource_changed::<TimeOfDay>)).chain(),
-                    apply_settings.run_if(resource_changed::<LightSettings>),
-                ),
+                    (
+                        tick,
+                        apply_light.run_if(
+                            resource_changed::<TimeOfDay>
+                                .or_eager(resource_changed::<WeatherLight>),
+                        ),
+                    )
+                        .chain(),
+                    apply_settings.run_if(
+                        resource_changed::<LightSettings>
+                            .or_eager(resource_changed::<WeatherLight>),
+                    ),
+                )
+                    .in_set(LightTheStreet),
             )
             // An app without assets has no material to load, and no such message.
             .add_systems(
@@ -438,6 +496,7 @@ fn tick(time: Res<Time>, speed: Res<HoursPerSecond>, mut now: ResMut<TimeOfDay>)
 
 fn apply_light(
     now: Res<TimeOfDay>,
+    weather: Res<WeatherLight>,
     sun: Single<(&mut DirectionalLight, &mut Transform), With<Sun>>,
     mut sky: ResMut<GlobalAmbientLight>,
     mut background: ResMut<ClearColor>,
@@ -445,20 +504,27 @@ fn apply_light(
     let light = light_at(*now);
     let (mut sun, mut transform) = sun.into_inner();
     sun.color = light.sun_color;
-    sun.illuminance = light.illuminance;
+    sun.illuminance = light.illuminance * weather.sunlight;
     transform.look_to(-light.to_sun, Vec3::Y);
     sky.color = light.sky_color;
-    sky.brightness = light.sky_brightness;
-    background.0 = light.background;
+    sky.brightness = light.sky_brightness * weather.sky_light;
+    background.0 = if weather.background == Vec3::ONE {
+        light.background
+    } else {
+        // Channel by channel, so that rain at night is a darker night, not a grey day.
+        let colour = light.background.to_linear().to_vec3() * weather.background;
+        LinearRgba::from_vec3(colour).into()
+    };
 }
 
 fn apply_settings(
     settings: Res<LightSettings>,
+    weather: Res<WeatherLight>,
     sun: Single<(&mut DirectionalLight, &mut CascadeShadowConfig), With<Sun>>,
     mut map: ResMut<DirectionalLightShadowMap>,
 ) {
     let (mut sun, mut cascades) = sun.into_inner();
-    sun.shadow_maps_enabled = settings.shadows;
+    sun.shadow_maps_enabled = settings.shadows && weather.hard_shadows;
     map.size = settings.shadow_map_size;
     let distance = settings.shadow_distance.max(SHORTEST_SHADOW);
     // Always one cascade: WebGL2 supports no more, and every platform then shows the same.

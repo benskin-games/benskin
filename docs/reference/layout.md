@@ -52,6 +52,10 @@ Six lamp posts stand beside the road, and an arm holds each lamp over it. The he
 the street lamps cast no shadow, and neither do the posts. `LightSettings` says how many
 street lamps light at once.
 
+The weather dims or strengthens the light of the hour, so rain at night is a darker night. The
+sun or moon casts shadows only under a strong sun. The day of the weather counts its own time:
+it starts dry at any hour of the clock, and goes on after the clock stops.
+
 ## Controls
 
 | Key | Action |
