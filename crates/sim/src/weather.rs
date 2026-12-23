@@ -326,6 +326,7 @@ mod tests {
             refusal: 15,
             shop_visit: 60,
             chase: 20,
+            deposit: 20,
         };
         assert_eq!(Weather::Rain.ride_time(&time), 70);
         assert_eq!(Weather::StrongSun.ride_time(&time), 80);

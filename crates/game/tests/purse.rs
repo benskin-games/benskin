@@ -1,0 +1,170 @@
+//! Earns, deposits and pays money on the street, without a window.
+
+use std::time::Duration;
+
+use avian3d::prelude::*;
+use benskin::{
+    SimulationPlugin,
+    bike::{Bike, Controls},
+    client::{Client, RideLost},
+    ground::Shape,
+    purse::{KIOSK, Purse},
+    riders::{RidersPlugin, Traffic, Waving},
+    rides::Travels,
+    runaway::{ChaseOver, Prices},
+    weather::Day,
+};
+use benskin_sim::{
+    comfort::Mood, passenger::RunawayOutcome, relief::Relief, runaway::End, tariffs::Tariffs,
+    wallet::Wallet,
+};
+use bevy::{prelude::*, time::TimeUpdateStrategy};
+
+const FRAME: Duration = Duration::from_millis(16);
+const STAY: Controls = Controls { throttle: 0.0, steer: 0.0 };
+const GENTLE: Controls = Controls { throttle: 0.4, steer: 0.0 };
+const BRAKE: Controls = Controls { throttle: -1.0, steer: 0.0 };
+
+/// On flat ground, with these people beside the road and no other rider.
+fn new_app(clients: u8, tariffs: Tariffs) -> App {
+    let mut app = App::new();
+    app.add_plugins((MinimalPlugins, TransformPlugin, SimulationPlugin, RidersPlugin))
+        .insert_resource(TimeUpdateStrategy::ManualDuration(FRAME))
+        .insert_resource(Shape(Relief::flat()))
+        .insert_resource(Prices(tariffs))
+        .insert_resource(Traffic { clients, ..Traffic::EMPTY });
+    app.finish();
+    app.cleanup();
+    app.update();
+    app
+}
+
+fn hold(app: &mut App, controls: Controls, frames: u32) {
+    app.insert_resource(controls);
+    for _ in 0..frames {
+        app.update();
+    }
+}
+
+fn wallet(app: &App) -> Wallet {
+    app.world().resource::<Purse>().wallet()
+}
+
+/// Puts the bike at rest here.
+fn put_the_bike(app: &mut App, x: f32, z: f32) {
+    let world = app.world_mut();
+    let mut bikes = world.query_filtered::<(&mut Transform, &mut LinearVelocity), With<Bike>>();
+    for (mut place, mut velocity) in bikes.iter_mut(world) {
+        place.translation = Vec3::new(x, 0.55, z);
+        velocity.0 = Vec3::ZERO;
+    }
+}
+
+fn moods(app: &mut App) -> Vec<Mood> {
+    let world = app.world_mut();
+    world.query::<&Client>().iter(world).map(Client::mood).collect()
+}
+
+fn nobody_rides(app: &mut App) {
+    let world = app.world_mut();
+    let clients: Vec<_> = world.query_filtered::<Entity, With<Client>>().iter(world).collect();
+    clients.into_iter().for_each(|client| _ = world.despawn(client));
+}
+
+#[test]
+fn a_calm_client_pays_in_cash_at_the_first_stop_after_the_ride() {
+    let tariffs = Tariffs::shipped().unwrap();
+    let mut app = new_app(0, tariffs.clone());
+    let mut arrived = false;
+    for _ in 0..3_000 {
+        hold(&mut app, GENTLE, 1);
+        let world = app.world_mut();
+        arrived = world.query::<&Travels>().iter(world).any(Travels::has_arrived);
+        if arrived {
+            break;
+        }
+    }
+    assert!(arrived);
+    assert_eq!(moods(&mut app), [Mood::Calm]);
+    assert_eq!(wallet(&app), Wallet::default());
+    hold(&mut app, BRAKE, 40);
+    let earned = tariffs.income.fare + tariffs.income.tip - tariffs.costs.fuel_per_ride;
+    assert_eq!(wallet(&app), Wallet { cash: earned, mobile: 0 });
+    assert!(moods(&mut app).is_empty());
+}
+
+#[test]
+fn someone_who_waves_gets_on_when_the_bike_stops_next_to_them_and_the_seat_is_free() {
+    let mut app = new_app(1, Tariffs::shipped().unwrap());
+    let world = app.world_mut();
+    let there = world.query_filtered::<&Transform, With<Waving>>().single(world).unwrap();
+    let Vec3 { x, z, .. } = there.translation;
+    put_the_bike(&mut app, x - 2.0, z);
+    hold(&mut app, STAY, 20);
+    let waits = |app: &mut App| {
+        let world = app.world_mut();
+        world.query::<&Waving>().iter(world).filter(|waving| waving.waits()).count()
+    };
+    assert_eq!((moods(&mut app).len(), waits(&mut app)), (1, 1), "the seat was taken");
+
+    nobody_rides(&mut app);
+    hold(&mut app, STAY, 5);
+    assert_eq!((moods(&mut app).len(), waits(&mut app)), (1, 0));
+}
+
+#[test]
+fn a_stop_at_the_kiosk_makes_one_deposit_and_keeps_the_client() {
+    let tariffs = Tariffs::shipped().unwrap();
+    let mut app = new_app(0, tariffs.clone());
+    app.world_mut().resource_mut::<Purse>().update(|wallet| wallet.cash = 1_000);
+    put_the_bike(&mut app, KIOSK.x - 3.0, KIOSK.y);
+    hold(&mut app, STAY, 60);
+    assert_eq!(wallet(&app).cash, 1_000, "the deposit takes a moment");
+    hold(&mut app, STAY, 120);
+    let safe = Wallet { cash: 0, mobile: 1_000 - tariffs.costs.deposit_fee };
+    assert_eq!(wallet(&app), safe);
+
+    app.world_mut().resource_mut::<Purse>().update(|wallet| wallet.cash = 1_000);
+    hold(&mut app, STAY, 300);
+    assert_eq!(wallet(&app).cash, 1_000, "one stop made two deposits");
+    assert_eq!(moods(&mut app).len(), 1);
+}
+
+#[test]
+fn nobody_deposits_from_the_road() {
+    let mut app = new_app(0, Tariffs::shipped().unwrap());
+    app.world_mut().resource_mut::<Purse>().update(|wallet| wallet.cash = 1_000);
+    // The edge of the road, as near to the kiosk as it goes.
+    put_the_bike(&mut app, 6.0, KIOSK.y);
+    hold(&mut app, STAY, 200);
+    assert_eq!(wallet(&app), Wallet { cash: 1_000, mobile: 0 });
+}
+
+#[test]
+fn the_day_ends_with_the_fee_of_the_owner_and_a_new_day_starts() {
+    let mut tariffs = Tariffs::shipped().unwrap();
+    tariffs.time.day = 3;
+    let fee = tariffs.costs.owner_fee;
+    let mut app = new_app(0, tariffs);
+    app.world_mut().resource_mut::<Purse>().update(|wallet| wallet.mobile = 5_000);
+    hold(&mut app, STAY, 150);
+    assert_eq!(wallet(&app).total(), 5_000);
+    hold(&mut app, STAY, 60);
+    let purse = app.world().resource::<Purse>();
+    assert_eq!((purse.wallet().total(), purse.last_change()), (5_000 - fee, -fee));
+    assert!(app.world().resource::<Day>().second() < 3);
+}
+
+#[test]
+fn a_chase_and_a_lost_ride_change_the_purse() {
+    let tariffs = Tariffs::shipped().unwrap();
+    let (fare, fuel) = (tariffs.income.fare, tariffs.costs.fuel_per_ride);
+    let mut app = new_app(0, tariffs);
+    let outcome = RunawayOutcome { recovered: fare, tip_lost: 0, delay: 5 };
+    app.world_mut().write_message(ChaseOver { end: End::Caught, outcome });
+    hold(&mut app, STAY, 2);
+    assert_eq!(wallet(&app).total(), fare - fuel);
+    app.world_mut().write_message(RideLost);
+    hold(&mut app, STAY, 2);
+    assert_eq!(wallet(&app).total(), fare - 2 * fuel);
+}

@@ -99,6 +99,8 @@ pub struct Durations {
     pub shop_visit: u32,
     /// The longest chase after a client who fled.
     pub chase: u32,
+    /// The detour to a mobile money kiosk, and the wait there.
+    pub deposit: u32,
 }
 
 impl Tariffs {

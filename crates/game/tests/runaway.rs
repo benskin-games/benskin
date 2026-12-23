@@ -9,6 +9,7 @@ use benskin::{
     bike_motion::BikeMotionPlugin,
     client::Client,
     ground::Shape,
+    rides::Travels,
     runaway::{ChaseOver, Flees, Prices, Runner},
     runaway_view::RunawayViewPlugin,
 };
@@ -28,7 +29,7 @@ fn hear(mut over: MessageReader<ChaseOver>, mut heard: ResMut<Heard>) {
     heard.0.extend(over.read().copied());
 }
 
-/// On flat ground, so the road never loses the client.
+/// On flat ground, so the road never loses the client. The first client plans to flee.
 fn new_app() -> App {
     let mut app = App::new();
     app.init_resource::<Assets<Mesh>>().init_resource::<Assets<StandardMaterial>>();
@@ -41,6 +42,11 @@ fn new_app() -> App {
     app.finish();
     app.cleanup();
     app.update();
+    let world = app.world_mut();
+    let client = world.query_filtered::<Entity, With<Client>>().iter(world).next();
+    if let Some(client) = client {
+        world.entity_mut(client).remove::<Travels>().insert(Flees::default());
+    }
     app
 }
 
