@@ -1,4 +1,8 @@
 // Trunk calls these while it loads the game. The rest of the page's behaviour is in index.html.
+
+// Only this question tells whether the graphics chip works with WebGPU. Trunk waits for the answer.
+noChip = canRun() && !(await navigator.gpu.requestAdapter().catch(() => null));
+
 export default function loader() {
   // Stops before the download, so an unsupported browser does not spend the player's data.
   if (!canRun()) throw new Error("This browser cannot run the game");
