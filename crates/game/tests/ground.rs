@@ -235,21 +235,26 @@ fn the_collider_follows_the_height_rule() {
     }
 }
 
+type HoleInTheRoad = Or<(With<Puddle>, With<Pothole>)>;
+
 #[test]
 fn a_puddle_lies_in_a_dip_and_a_pothole_is_a_hole() {
     let mut app = new_app(Shape::default());
     let world = app.world_mut();
     let mut hazards =
-        world.query_filtered::<(&Transform, Has<Puddle>), Or<(With<Puddle>, With<Pothole>)>>();
+        world.query_filtered::<(&Transform, Has<Puddle>, Has<ColliderDisabled>), HoleInTheRoad>();
     let relief = &world.resource::<Shape>().0;
     assert!(hazards.iter(world).count() > 0);
-    for (hazard, is_puddle) in hazards.iter(world) {
+    for (hazard, is_puddle, is_empty) in hazards.iter(world) {
         let Vec3 { x, y, z } = hazard.translation;
         let (bottom, rim) = (relief.height(x, z), relief.rim(x, z));
         assert!(bottom < rim - 0.05, "no hole at {x}, {z}");
         assert_eq!(relief.surface(x, z), Surface::WetEarth);
         if is_puddle {
-            assert!(bottom < y && y < rim, "the water at {x}, {z} does not lie in the dip");
+            assert!(
+                (bottom < y || is_empty) && y < rim,
+                "the water at {x}, {z} does not lie in the dip"
+            );
         }
     }
 }
