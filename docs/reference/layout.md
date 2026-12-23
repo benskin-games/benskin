@@ -3,7 +3,7 @@
 | Path | Holds | Depends on |
 |---|---|---|
 | `crates/sim` | Rules of encounters, the shape of the ground, potholes, puddles, goats, weather, client comfort, money, purchases, simulated days | No engine |
-| `crates/game` | Bike, clients, uneven ground, street with bumps, potholes, puddles and goats, camera, input | Bevy, Avian, `crates/sim` |
+| `crates/game` | Bike, clients, uneven ground, street with bumps, potholes, puddles and goats, camera, input, light of the day | Bevy, Avian, `crates/sim` |
 | `crates/updater` | Desktop updates | Velopack |
 | `data/tariffs.toml` | Every price and duration | Nothing |
 | `web`, `Trunk.toml` | The page that hosts the browser version, its loading bar and messages, and how it is built | Trunk |
@@ -21,7 +21,14 @@
 | Variable | Effect |
 |---|---|
 | `BENSKIN_DAILY` | The build follows pre-releases |
+| `BENSKIN_TIME` | The time the game starts at, such as `13:00`, for a browser: `BENSKIN_TIME=13:00 just web` |
 | `VERSION` | The version on the browser page: `local` by default, required when `CI` is set |
+
+## Options
+
+| Option | Effect |
+|---|---|
+| `--time 13:00` | Starts the day at this time instead of 08:00 |
 
 ## Controls
 

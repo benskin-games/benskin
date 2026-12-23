@@ -1,16 +1,55 @@
 //! The light of the day: one time drives the sun, the sky and the shadows.
 
-use bevy::prelude::*;
+use std::f32::consts::PI;
+
+use benskin_sim::tariffs::Tariffs;
+use bevy::{
+    light::{
+        CascadeShadowConfig, CascadeShadowConfigBuilder, DirectionalLightShadowMap,
+        GlobalAmbientLight,
+    },
+    mesh::VertexAttributeValues,
+    prelude::*,
+};
+
+/// The daylight starts at this hour, when the working day of the rules starts.
+const FIRST_DAYLIGHT: f32 = 7.0;
+/// The last hour of daylight. The clock stops here.
+const LAST_DAYLIGHT: f32 = 17.0;
+/// A working day of the rules goes from 07:00 to 22:00.
+const WORKING_DAY_HOURS: f32 = 15.0;
+const DEFAULT_START: f32 = 8.0;
+
+/// The sun crosses the horizon on the right at this hour.
+const SUNRISE: f32 = 6.0;
+const DEGREES_PER_HOUR: f32 = 15.0;
+/// The path of the sun leans this far ahead of the rider. It keeps the sun low and in front, so
+/// each bump and hole shows a light side and a dark side from behind the bike.
+const PATH_TILT: f32 = PI / 3.0;
+
+/// The sunlight on a surface that faces the sun, times the height of the sun. It keeps level
+/// ground as bright while the sun climbs.
+const LEVEL_LIGHT: f32 = 3_000.0;
+/// Below this height of the sun, the sunlight stops growing, or it would have no limit at dawn.
+const LOWEST_HEIGHT: f32 = 0.2;
+const SKY_BRIGHTNESS: f32 = 500.0;
+/// `sky_day` of the approved palette.
+const DAY_SKY: Color = Color::srgb_u8(0x9e, 0xc7, 0xe0);
+
+/// The shading shows each slope this many times steeper than it is.
+const RELIEF_SHADING: f32 = 2.5;
+/// The shortest shadow distance, in metres: Bevy panics when it is not above its nearest one.
+const SHORTEST_SHADOW: f32 = 1.0;
 
 /// The time on the street.
-#[derive(Resource, Debug, Clone, Copy, PartialEq, Default)]
+#[derive(Resource, Debug, Clone, Copy, PartialEq)]
 pub struct TimeOfDay(f32);
 
 impl TimeOfDay {
-    /// The time `hours` after midnight.
+    /// The time `hours` after midnight. It wraps around after 24 hours.
     #[must_use]
-    pub fn new(_hours: f32) -> Self {
-        Self::default()
+    pub fn new(hours: f32) -> Self {
+        Self(hours.rem_euclid(24.0))
     }
 
     /// Hours since midnight.
@@ -19,23 +58,48 @@ impl TimeOfDay {
         self.0
     }
 
-    /// Reads a time such as `13:00`.
+    /// Reads a time such as `13:00` or `8:30`.
     #[must_use]
-    pub fn parse(_text: &str) -> Option<Self> {
-        Some(Self::default())
+    pub fn parse(text: &str) -> Option<Self> {
+        let (hours, minutes) = text.split_once(':')?;
+        // `parse` alone would accept a sign.
+        let digits = |part: &str| part.bytes().all(|byte| byte.is_ascii_digit());
+        let shaped = (1..=2).contains(&hours.len()) && minutes.len() == 2;
+        if !(shaped && digits(hours) && digits(minutes)) {
+            return None;
+        }
+        let (hours, minutes): (u8, u8) = (hours.parse().ok()?, minutes.parse().ok()?);
+        let valid = hours < 24 && minutes < 60;
+        valid.then(|| Self(f32::from(hours) + f32::from(minutes) / 60.0))
     }
 }
 
-/// The time the game starts at.
+impl Default for TimeOfDay {
+    fn default() -> Self {
+        Self(DEFAULT_START)
+    }
+}
+
+/// The time the game starts at: after `--time` in `arguments`, or else `built_in`.
+///
+/// A browser has no command line, so its time is built in. Other arguments are ignored, because
+/// the updater passes its own.
 ///
 /// # Errors
 ///
-/// Returns the text that is not a time.
+/// Returns the text that is not a time, empty when `--time` has no value.
 pub fn start_time(
-    _arguments: impl IntoIterator<Item = String>,
-    _built_in: Option<&str>,
+    arguments: impl IntoIterator<Item = String>,
+    built_in: Option<&str>,
 ) -> Result<TimeOfDay, String> {
-    Err(String::new())
+    let mut arguments = arguments.into_iter();
+    let chosen = arguments
+        .find(|argument| argument == "--time")
+        .map(|_| arguments.next().unwrap_or_default());
+    match chosen.as_deref().or(built_in) {
+        Some(text) => TimeOfDay::parse(text).ok_or_else(|| text.to_owned()),
+        None => Ok(TimeOfDay::default()),
+    }
 }
 
 /// Everything that lights the street at one time.
@@ -56,24 +120,31 @@ pub struct Light {
 }
 
 /// The light at `time`.
+///
+/// The daylight goes from 07:00 to 17:00. Outside these hours, the light holds the nearest end.
+/// The bike rides towards -z, with +x on its right.
 #[must_use]
-pub fn light_at(_time: TimeOfDay) -> Light {
+pub fn light_at(time: TimeOfDay) -> Light {
+    let hours = time.0.clamp(FIRST_DAYLIGHT, LAST_DAYLIGHT);
+    let (sine, cosine) = ((hours - SUNRISE) * DEGREES_PER_HOUR).to_radians().sin_cos();
+    let (tilt_sine, tilt_cosine) = PATH_TILT.sin_cos();
+    let to_sun = Vec3::new(cosine, sine * tilt_cosine, -sine * tilt_sine);
     Light {
-        to_sun: Vec3::ZERO,
-        sun_color: Color::BLACK,
-        illuminance: 0.0,
-        sky_color: Color::BLACK,
-        sky_brightness: 0.0,
-        background: Color::BLACK,
+        to_sun,
+        sun_color: Color::WHITE,
+        illuminance: LEVEL_LIGHT / to_sun.y.max(LOWEST_HEIGHT),
+        sky_color: Color::WHITE,
+        sky_brightness: SKY_BRIGHTNESS,
+        background: DAY_SKY,
     }
 }
 
-/// What a weak phone can lower.
+/// What a weak phone can lower. A change takes effect at once.
 #[derive(Resource, Debug, Clone, Copy)]
 pub struct LightSettings {
     /// Whether the sun casts shadows.
     pub shadows: bool,
-    /// Width and height of the shadow map, in pixels: a power of two.
+    /// Width and height of the shadow map, in pixels. Bevy rounds it up to a power of two.
     pub shadow_map_size: usize,
     /// How far from the camera shadows reach, in metres.
     pub shadow_distance: f32,
@@ -86,26 +157,113 @@ impl Default for LightSettings {
 }
 
 /// Tilts a surface normal further from the vertical.
+///
+/// The shading then shows more relief, while the shape, the collider and the triangles stay the
+/// same.
 #[must_use]
-pub fn exaggerate(_normal: Vec3) -> Vec3 {
-    Vec3::ZERO
+pub fn exaggerate(normal: Vec3) -> Vec3 {
+    Vec3::new(normal.x * RELIEF_SHADING, normal.y, normal.z * RELIEF_SHADING).normalize_or_zero()
 }
 
 /// Exaggerates every normal of a mesh that stands in the world with `rotation`.
 #[must_use]
-pub fn exaggerate_mesh(mesh: Mesh, _rotation: Quat) -> Mesh {
+pub fn exaggerate_mesh(mut mesh: Mesh, rotation: Quat) -> Mesh {
+    if let Some(VertexAttributeValues::Float32x3(normals)) =
+        mesh.attribute_mut(Mesh::ATTRIBUTE_NORMAL)
+    {
+        for normal in normals {
+            // The vertical is the one of the world, not the one of the mesh.
+            let shaded = exaggerate(rotation * Vec3::from(*normal));
+            *normal = (rotation.inverse() * shaded).to_array();
+        }
+    }
     mesh
 }
 
-/// A material without any shine.
+/// A material without any shine: a shine adds a white haze that hides the approved colours.
 #[must_use]
 pub fn matte(color: Color) -> StandardMaterial {
-    color.into()
+    StandardMaterial { base_color: color, perceptual_roughness: 1.0, reflectance: 0.0, ..default() }
 }
 
 /// The sun, the sky, the shadows and the clock.
 pub struct LightPlugin;
 
 impl Plugin for LightPlugin {
-    fn build(&self, _app: &mut App) {}
+    fn build(&self, app: &mut App) {
+        app.init_resource::<TimeOfDay>()
+            .init_resource::<LightSettings>()
+            .init_resource::<ClearColor>()
+            .init_resource::<GlobalAmbientLight>()
+            .init_resource::<DirectionalLightShadowMap>()
+            .add_systems(Startup, (spawn_sun, wind_clock))
+            .add_systems(
+                Update,
+                (
+                    (tick, apply_light.run_if(resource_changed::<TimeOfDay>)).chain(),
+                    apply_settings.run_if(resource_changed::<LightSettings>),
+                ),
+            );
+    }
+}
+
+/// The only directional light: WebGL2 supports no second one.
+#[derive(Component)]
+struct Sun;
+
+fn spawn_sun(mut commands: Commands) {
+    commands.spawn((Name::new("Sun"), Sun, DirectionalLight::default()));
+}
+
+/// How fast the clock runs.
+#[derive(Resource)]
+struct HoursPerSecond(f32);
+
+fn wind_clock(mut commands: Commands) -> Result {
+    let day = Tariffs::shipped()?.time.day.max(1);
+    commands.insert_resource(HoursPerSecond(WORKING_DAY_HOURS / day as f32));
+    Ok(())
+}
+
+/// `Time` stands still while the game is paused, and so does this clock.
+fn tick(time: Res<Time>, speed: Res<HoursPerSecond>, mut now: ResMut<TimeOfDay>) {
+    // A later chosen time stays: the clock never goes back.
+    let stop = LAST_DAYLIGHT.max(now.0);
+    let later = TimeOfDay((now.0 + time.delta_secs() * speed.0).min(stop));
+    now.set_if_neq(later);
+}
+
+fn apply_light(
+    now: Res<TimeOfDay>,
+    sun: Single<(&mut DirectionalLight, &mut Transform), With<Sun>>,
+    mut sky: ResMut<GlobalAmbientLight>,
+    mut background: ResMut<ClearColor>,
+) {
+    let light = light_at(*now);
+    let (mut sun, mut transform) = sun.into_inner();
+    sun.color = light.sun_color;
+    sun.illuminance = light.illuminance;
+    transform.look_to(-light.to_sun, Vec3::Y);
+    sky.color = light.sky_color;
+    sky.brightness = light.sky_brightness;
+    background.0 = light.background;
+}
+
+fn apply_settings(
+    settings: Res<LightSettings>,
+    sun: Single<(&mut DirectionalLight, &mut CascadeShadowConfig), With<Sun>>,
+    mut map: ResMut<DirectionalLightShadowMap>,
+) {
+    let (mut sun, mut cascades) = sun.into_inner();
+    sun.shadow_maps_enabled = settings.shadows;
+    map.size = settings.shadow_map_size;
+    let distance = settings.shadow_distance.max(SHORTEST_SHADOW);
+    // Always one cascade: WebGL2 supports no more, and every platform then shows the same.
+    *cascades = CascadeShadowConfigBuilder {
+        num_cascades: 1,
+        first_cascade_far_bound: distance,
+        maximum_distance: distance,
+        ..default()
+    }
+    .build();
 }

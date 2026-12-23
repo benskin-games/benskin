@@ -11,9 +11,9 @@ default:
 setup:
     npx --yes "{{ skills }}"
 
-# Play on this computer
-play:
-    cargo run --profile play -p benskin
+# Play on this computer, from 08:00 or from a chosen time such as 13:00
+play time="":
+    cargo run --profile play -p benskin -- {{ if time == "" { "" } else { "--time " + quote(time) } }}
 
 # Simulate working days without a screen
 ride days="500":

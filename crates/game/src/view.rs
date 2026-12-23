@@ -20,6 +20,7 @@ use crate::{
     client::{self, Client},
     ground::{COARSE, Detail, FINE, Grid, Ground, Shape},
     hazard::{self, Goat, Puddle},
+    light::{self, LightPlugin},
     street::{self, Bump},
     touch,
 };
@@ -36,10 +37,6 @@ const CREAM: Color = Color::srgb_u8(0xea, 0xdf, 0xc8);
 /// Taller than the client behind, so the camera sees both.
 const DRIVER_SIZE: Vec3 = Vec3::new(0.45, 1.15, 0.4);
 
-// Together, they show the ground and the bike in their approved colours, even in the shade.
-const SUNLIGHT: f32 = 4_000.0;
-const SKY_LIGHT: f32 = 400.0;
-
 /// Up to this distance from the camera, in metres, a piece of ground shows all its detail.
 const FINE_UNTIL: f32 = 45.0;
 /// Further than the camera sees, in metres.
@@ -53,8 +50,7 @@ pub struct ViewPlugin;
 
 impl Plugin for ViewPlugin {
     fn build(&self, app: &mut App) {
-        app.insert_resource(ClearColor(Color::srgb(0.62, 0.78, 0.88)))
-            .insert_resource(GlobalAmbientLight { brightness: SKY_LIGHT, ..default() })
+        app.add_plugins(LightPlugin)
             .add_systems(Startup, spawn_camera)
             .add_systems(PreUpdate, read_input.after(bevy::input::InputSystems))
             .add_systems(Update, (dress_clients, dress_the_ground, follow));
@@ -62,7 +58,9 @@ impl Plugin for ViewPlugin {
         let bump = Cylinder::new(street::BUMP_RADIUS, street::BUMP_LENGTH);
         let boxed = Cuboid::from_size;
         add_look::<Bike>(app, bike_mesh(), Color::WHITE);
-        add_look::<Bump>(app, bump.mesh().resolution(96), Color::srgb(0.95, 0.8, 0.2));
+        let turned = Quat::from_rotation_z(FRAC_PI_2);
+        let ridge = light::exaggerate_mesh(bump.mesh().resolution(96).into(), turned);
+        add_look::<Bump>(app, ridge, Color::srgb(0.95, 0.8, 0.2));
         add_look::<Puddle>(app, flat(hazard::PUDDLE_SIZE), Color::srgb(0.25, 0.4, 0.55));
         add_look::<Goat>(app, boxed(hazard::GOAT_SIZE), Color::srgb(0.93, 0.9, 0.82));
     }
@@ -72,10 +70,6 @@ fn spawn_camera(mut commands: Commands) {
     commands.spawn((
         Camera3d::default(),
         Transform::from_translation(CAMERA_OFFSET).looking_at(Vec3::Y, Vec3::Y),
-    ));
-    commands.spawn((
-        DirectionalLight { illuminance: SUNLIGHT, ..default() },
-        Transform::from_xyz(20.0, 40.0, 10.0).looking_at(Vec3::ZERO, Vec3::Y),
     ));
 }
 
@@ -112,7 +106,7 @@ struct Look<Body> {
 fn add_look<Body: Component>(app: &mut App, shape: impl Into<Mesh>, color: Color) {
     let world = app.world_mut();
     let mesh = world.resource_mut::<Assets<Mesh>>().add(shape);
-    let material = world.resource_mut::<Assets<StandardMaterial>>().add(color);
+    let material = world.resource_mut::<Assets<StandardMaterial>>().add(light::matte(color));
     app.insert_resource(Look::<Body> { mesh, material, body: PhantomData })
         .add_systems(Update, dress::<Body>);
 }
@@ -200,7 +194,7 @@ fn normal(relief: &Relief, x: f32, z: f32) -> Vec3 {
     const STEP: f32 = 0.125;
     let across = relief.height(x - STEP, z) - relief.height(x + STEP, z);
     let along = relief.height(x, z - STEP) - relief.height(x, z + STEP);
-    Vec3::new(across, 2.0 * STEP, along).normalize()
+    light::exaggerate(Vec3::new(across, 2.0 * STEP, along).normalize())
 }
 
 /// Each piece has two meshes, and the camera sees one of them, depending on its distance.
@@ -214,7 +208,7 @@ fn dress_the_ground(
     if pieces.is_empty() {
         return;
     }
-    let material = materials.add(StandardMaterial { perceptual_roughness: 1.0, ..default() });
+    let material = materials.add(light::matte(Color::WHITE));
     for (piece, transform) in &pieces {
         let mut look = |detail, from, until| {
             (
@@ -256,7 +250,7 @@ fn dress_clients(
         commands.entity(entity).insert((
             ShownMood(mood),
             Mesh3d(meshes.add(Cuboid::from_size(client::SIZE))),
-            MeshMaterial3d(materials.add(color)),
+            MeshMaterial3d(materials.add(light::matte(color))),
         ));
     }
 }

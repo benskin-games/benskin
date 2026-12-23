@@ -13,6 +13,8 @@ mise install
 just play
 ```
 
+The day starts at 08:00. To look at another moment, run `just play 13:00`.
+
 - [Release a daily build](docs/how-to/release-a-daily-build.md) (how-to)
 - [Layout, features and controls](docs/reference/layout.md) (reference)
 - [Budgets: 60 frames per second and what it allows](docs/reference/budgets.md) (reference)

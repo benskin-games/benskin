@@ -9,6 +9,7 @@ use benskin::{
         Light, LightPlugin, LightSettings, TimeOfDay, exaggerate, exaggerate_mesh, light_at, matte,
         start_time,
     },
+    street::{self, Bump},
     view::ViewPlugin,
 };
 use benskin_sim::tariffs::Tariffs;
@@ -233,7 +234,7 @@ fn hours(app: &App) -> f32 {
 fn sun(app: &mut App) -> (DirectionalLight, Transform, CascadeShadowConfig) {
     let world = app.world_mut();
     let mut suns = world.query::<(&DirectionalLight, &Transform, &CascadeShadowConfig)>();
-    let (light, transform, cascades) = suns.single(world).unwrap();
+    let Ok((light, transform, cascades)) = suns.single(world) else { unreachable!("not one sun") };
     (*light, *transform, cascades.clone())
 }
 
@@ -372,4 +373,17 @@ fn the_ground_is_shaded_as_if_it_were_steeper() {
         }
     }
     assert!(shaded > 2.0 * real && shaded < 3.0 * real, "{shaded} for {real}");
+}
+
+#[test]
+fn the_speed_bump_is_shaded_as_if_it_were_steeper() {
+    let mut app = street();
+    let world = app.world_mut();
+    let mut bumps = world.query_filtered::<&Mesh3d, With<Bump>>();
+    let bump = bumps.iter(world).next().unwrap().0.clone();
+    let shown = normals(world.resource::<Assets<Mesh>>().get(&bump).unwrap());
+    let cylinder = Cylinder::new(street::BUMP_RADIUS, street::BUMP_LENGTH);
+    let turned = Quat::from_rotation_z(PI / 2.0);
+    let wanted = exaggerate_mesh(cylinder.mesh().resolution(96).into(), turned);
+    assert_eq!(shown, normals(&wanted));
 }
