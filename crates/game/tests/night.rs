@@ -896,6 +896,23 @@ fn the_street_lamps_do_not_wash_out_a_bump_or_a_pothole() {
     assert!(weak.is_empty(), "{weak:#?}");
 }
 
+/// A second camera, such as one for a map or a menu, must not leave the street dark.
+#[test]
+fn the_street_lamps_still_light_with_a_second_camera() {
+    let mut app = street(22.0);
+    app.world_mut().resource_mut::<Time<Virtual>>().pause();
+    let lit = |app: &mut App| {
+        lamps::<StreetLamp>(app).iter().filter(|lamp| lamp.light.intensity > 0.0).count()
+    };
+    app.world_mut().resource_mut::<LightSettings>().street_lamps = 0;
+    app.update();
+    assert_eq!(lit(&mut app), 0);
+    app.world_mut().spawn((Camera3d::default(), Transform::from_xyz(0.0, 4.5, 1_000.0)));
+    app.world_mut().resource_mut::<LightSettings>().street_lamps = 3;
+    app.update();
+    assert!(lit(&mut app) > 0, "the lamps stay dark with two cameras");
+}
+
 /// Bevy clusters every light that the camera sees, whatever its strength, and each one costs time
 /// on the graphics chip. So a lamp that gives no light is hidden.
 #[test]

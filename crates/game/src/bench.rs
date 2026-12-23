@@ -127,3 +127,46 @@ fn steer(
     scene.passes_through(position.0);
     *controls = rider.controls(transform);
 }
+
+#[cfg(test)]
+mod tests {
+    use std::time::Duration;
+
+    use benskin_bench::{BenchOptions, BenchPlugin, Finished};
+    use bevy::time::TimeUpdateStrategy;
+
+    use super::*;
+    use crate::{SimulationPlugin, light::TimeOfDay};
+
+    /// The report of a short ride that starts at `hours`.
+    fn report_at(hours: f32) -> Result<String> {
+        let options = BenchOptions {
+            warm_up: Duration::from_secs(1),
+            measured: Duration::from_secs(1),
+            output: None,
+            ..default()
+        };
+        let mut app = App::new();
+        app.add_plugins((MinimalPlugins, TransformPlugin, SimulationPlugin, RidePlugin::default()))
+            .add_plugins(BenchPlugin::new(options)?)
+            .insert_resource(TimeUpdateStrategy::ManualDuration(Duration::from_millis(50)))
+            .insert_resource(TimeOfDay::new(hours));
+        app.finish();
+        app.cleanup();
+        for _ in 0..10_000 {
+            app.update();
+            if let Some(finished) = app.world().get_resource::<Finished>() {
+                return Ok(finished.0.table());
+            }
+        }
+        Err("the ride never ends".into())
+    }
+
+    /// Or a report of the night could be taken for one of the day.
+    #[test]
+    fn the_report_says_at_what_time_the_ride_starts() -> Result {
+        assert!(report_at(21.0)?.contains("starts at 21:00"), "{}", report_at(21.0)?);
+        assert!(report_at(8.5)?.contains("starts at 08:30"));
+        Ok(())
+    }
+}
