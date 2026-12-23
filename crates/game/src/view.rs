@@ -34,10 +34,10 @@ const CAMERA_STIFFNESS: f32 = 5.0;
 const RIPE_PLANTAIN: Color = Color::srgb_u8(0xe8, 0xb6, 0x2c);
 const BIKE_RED: Color = Color::srgb_u8(0xc8, 0x36, 0x2b);
 const CHARCOAL: Color = Color::srgb_u8(0x1e, 0x1b, 0x1a);
-const CREAM: Color = Color::srgb_u8(0xea, 0xdf, 0xc8);
+pub(crate) const CREAM: Color = Color::srgb_u8(0xea, 0xdf, 0xc8);
 
 /// Taller than the client behind, so the camera sees both.
-const DRIVER_SIZE: Vec3 = Vec3::new(0.45, 1.15, 0.4);
+pub(crate) const DRIVER_SIZE: Vec3 = Vec3::new(0.45, 1.15, 0.4);
 
 // On level ground, sun and sky add up to 1 for the camera: the ground shows its approved colours.
 const SUNLIGHT: f32 = 4_900.0;
