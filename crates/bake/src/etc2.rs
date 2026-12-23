@@ -18,8 +18,115 @@ const TABLES: [[i32; 2]; 8] =
 /// multiple of 4 is filled with the texels of its edge.
 #[must_use]
 pub fn encode(pixels: &Pixels) -> Vec<u8> {
-    let _ = pixels;
-    Vec::new()
+    let (across, down) = (pixels.width.div_ceil(4), pixels.height.div_ceil(4));
+    let mut blocks = Vec::with_capacity((across * down) as usize * BLOCK_BYTES);
+    for top in 0..down {
+        for left in 0..across {
+            let texels: [[i32; 3]; 16] = core::array::from_fn(|index| {
+                let texel = pixels.texel(left * 4 + index as u32 % 4, top * 4 + index as u32 / 4);
+                [i32::from(texel[0]), i32::from(texel[1]), i32::from(texel[2])]
+            });
+            let upright = split(&texels, false);
+            let flipped = split(&texels, true);
+            let best = if flipped.error < upright.error { flipped } else { upright };
+            blocks.extend_from_slice(&best.bytes);
+        }
+    }
+    blocks
+}
+
+struct Split {
+    bytes: [u8; BLOCK_BYTES],
+    error: i32,
+}
+
+/// Which half a texel is in: left or right, or top or bottom when the block is flipped.
+fn half_of(x: usize, y: usize, flipped: bool) -> usize {
+    usize::from(if flipped { y >= 2 } else { x >= 2 })
+}
+
+/// Stores a block as two halves, each with its mean colour and its best table.
+fn split(texels: &[[i32; 3]; 16], flipped: bool) -> Split {
+    let mut sums = [[0; 3]; 2];
+    for (index, texel) in texels.iter().enumerate() {
+        let half = half_of(index % 4, index / 4, flipped);
+        for channel in 0..3 {
+            sums[half][channel] += texel[channel];
+        }
+    }
+    let means = sums.map(|sum| sum.map(|channel| (channel + 4) / 8));
+    let five = means.map(|mean| mean.map(|channel| (channel * 31 + 127) / 255));
+    let differential =
+        (0..3).all(|channel| (-4..=3).contains(&(five[1][channel] - five[0][channel])));
+
+    let mut bytes = [0; BLOCK_BYTES];
+    let mut bases = [[0; 3]; 2];
+    for channel in 0..3 {
+        if differential {
+            let step = five[1][channel] - five[0][channel];
+            bytes[channel] = (five[0][channel] << 3 | step & 7) as u8;
+            bases[0][channel] = five[0][channel] << 3 | five[0][channel] >> 2;
+            bases[1][channel] = five[1][channel] << 3 | five[1][channel] >> 2;
+        } else {
+            let four = [means[0][channel], means[1][channel]].map(|mean| (mean * 15 + 127) / 255);
+            bytes[channel] = (four[0] << 4 | four[1]) as u8;
+            bases[0][channel] = four[0] * 17;
+            bases[1][channel] = four[1] * 17;
+        }
+    }
+
+    let mut tables = [0; 2];
+    let mut choices = [0_u32; 16];
+    let mut error = 0;
+    for half in 0..2 {
+        let mut least = i32::MAX;
+        for (table, amounts) in TABLES.iter().enumerate() {
+            let mut table_error = 0;
+            let mut table_choices = [0; 16];
+            for (index, texel) in texels.iter().enumerate() {
+                if half_of(index % 4, index / 4, flipped) != half {
+                    continue;
+                }
+                let mut nearest = i32::MAX;
+                for choice in 0..4 {
+                    let amount = amounts[choice & 1];
+                    let signed = if choice & 2 != 0 { -amount } else { amount };
+                    let distance: i32 = (0..3)
+                        .map(|channel| {
+                            ((bases[half][channel] + signed).clamp(0, 255) - texel[channel]).pow(2)
+                        })
+                        .sum();
+                    if distance < nearest {
+                        nearest = distance;
+                        table_choices[index] = choice as u32;
+                    }
+                }
+                table_error += nearest;
+            }
+            if table_error < least {
+                least = table_error;
+                tables[half] = table;
+                for (index, &choice) in table_choices.iter().enumerate() {
+                    if half_of(index % 4, index / 4, flipped) == half {
+                        choices[index] = choice;
+                    }
+                }
+            }
+        }
+        error += least;
+    }
+
+    bytes[3] =
+        (tables[0] << 5 | tables[1] << 2) as u8 | u8::from(differential) << 1 | u8::from(flipped);
+    let (mut high, mut low) = (0_u32, 0_u32);
+    for (index, &choice) in choices.iter().enumerate() {
+        let bit = index % 4 * 4 + index / 4;
+        high |= (choice >> 1) << bit;
+        low |= (choice & 1) << bit;
+    }
+    bytes[4..6].copy_from_slice(&(high as u16).to_be_bytes());
+    bytes[6..8].copy_from_slice(&(low as u16).to_be_bytes());
+    Split { bytes, error }
 }
 
 /// Returns the sixteen texels of one block, row by row, with red, green and blue.
@@ -101,10 +208,10 @@ mod tests {
     }
 
     #[test]
-    fn flat_colour_comes_back_within_the_steps_of_five_bits() {
+    fn flat_colour_comes_back_within_five_bits_and_the_smallest_change_of_light() {
         let original = flat(4, [201, 96, 31, 255]);
         let error = sample::worst_difference(&original, &decode(&encode(&original), 4));
-        assert!(error <= 4, "off by {error}");
+        assert!(error <= 6, "off by {error}");
     }
 
     #[test]

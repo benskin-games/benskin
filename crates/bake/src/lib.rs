@@ -12,6 +12,7 @@ pub mod ktx2;
 pub mod pixels;
 pub mod rules;
 pub mod sample;
+pub mod tree;
 
 use pixels::Pixels;
 
@@ -99,8 +100,36 @@ pub enum BakeError {
 /// Fails when the original is not a square, when its side is not a power of two, or when it is
 /// under [`SMALLEST`].
 pub fn bake(original: &Pixels, largest: u32, format: Format) -> Result<Vec<Baked>, BakeError> {
-    let _ = (original, largest, format);
-    Ok(Vec::new())
+    let (width, height) = (original.width, original.height);
+    if width != height || !width.is_power_of_two() {
+        return Err(BakeError::NotASquarePowerOfTwo { width, height });
+    }
+    if width < SMALLEST {
+        return Err(BakeError::TooSmall { edge: width });
+    }
+    let largest = largest.clamp(SMALLEST, width);
+
+    let mut files = Vec::new();
+    let mut always_loaded = Vec::new();
+    let mut level = original.clone();
+    loop {
+        let edge = level.width;
+        if edge <= SMALLEST {
+            always_loaded.push(format.encode(&level));
+        } else if edge <= largest {
+            files.push(Baked {
+                size: edge,
+                bytes: ktx2::write(format, edge, &[format.encode(&level)]),
+            });
+        }
+        if edge == 1 {
+            break;
+        }
+        level = level.halve();
+    }
+    files.push(Baked { size: SMALLEST, bytes: ktx2::write(format, SMALLEST, &always_loaded) });
+    files.reverse();
+    Ok(files)
 }
 
 #[cfg(test)]

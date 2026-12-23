@@ -13,8 +13,9 @@ pub const LIMIT: u32 = 2048;
 /// with `bike` or `sign` gets [`BIKE_OR_SIGN`], and any other name gets [`PROP`].
 #[must_use]
 pub fn largest(name: &str, asked: Option<u32>) -> u32 {
-    let _ = (name, asked);
-    0
+    let default =
+        if name.starts_with("bike") || name.starts_with("sign") { BIKE_OR_SIGN } else { PROP };
+    asked.unwrap_or(default)
 }
 
 /// Reads the size a model set for itself from its recipe, a TOML file with an optional
@@ -25,8 +26,20 @@ pub fn largest(name: &str, asked: Option<u32>) -> u32 {
 /// Fails when the recipe is not TOML, or when `texture_px` is not a power of two from 64 to
 /// [`LIMIT`].
 pub fn asked(recipe: &str) -> Result<Option<u32>, RuleError> {
-    let _ = recipe;
-    Ok(None)
+    let recipe: toml::Table =
+        recipe.parse().map_err(|error: toml::de::Error| RuleError::NotToml(error.to_string()))?;
+    let Some(size) = recipe.get("texture_px") else {
+        return Ok(None);
+    };
+    let size = size
+        .as_integer()
+        .ok_or_else(|| RuleError::NotToml("texture_px is not a whole number".into()))?;
+    match u32::try_from(size) {
+        Ok(pixels) if pixels.is_power_of_two() && (crate::SMALLEST..=LIMIT).contains(&pixels) => {
+            Ok(Some(pixels))
+        }
+        _ => Err(RuleError::BadSize(size)),
+    }
 }
 
 /// Why a recipe gives no size.

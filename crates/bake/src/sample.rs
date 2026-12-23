@@ -9,29 +9,80 @@ use crate::pixels::Pixels;
 /// gives the same texture, and two numbers give two different ones.
 #[must_use]
 pub fn texture(index: u32, edge: u32) -> Pixels {
-    let _ = index;
-    Pixels { width: edge, height: edge, data: vec![0; (edge * edge * 4) as usize] }
+    let planks = 4 + index % 5;
+    let plank_width = (edge / planks).max(1);
+    let gap = (edge / 128).max(1);
+    let stains: Vec<[u32; 3]> = (0..6)
+        .map(|stain| {
+            let at = mix(index, 1000 + stain, 0);
+            [at % edge, (at >> 12) % edge, edge / 24 + (at >> 24) % (edge / 12).max(1)]
+        })
+        .collect();
+    let mut data = Vec::with_capacity((edge * edge * 4) as usize);
+    for y in 0..edge {
+        for x in 0..edge {
+            let plank = (x / plank_width).min(planks - 1);
+            let colour = mix(index, plank, 7);
+            let base = [90 + colour % 120, 60 + (colour >> 8) % 100, 30 + (colour >> 16) % 80];
+            let streak = mix(index, plank, 100 + x * 64 / edge) % 17;
+            let knot = mix(index, x * 16 / edge, 300 + y * 16 / edge) % 13;
+            let grain = mix(index, x, y) % 21;
+            let stained = stains.iter().any(|&[left, top, radius]| {
+                let (across, down) = (x.abs_diff(left), y.abs_diff(top));
+                across * across + down * down < radius * radius
+            });
+            let in_gap = x % plank_width < gap;
+            let light = streak + knot + grain;
+            for channel in base {
+                let value = channel + light;
+                let value = if stained { value * 3 / 4 } else { value };
+                data.push(if in_gap { (value / 4) as u8 } else { value.min(255) as u8 });
+            }
+            data.push(255);
+        }
+    }
+    Pixels { width: edge, height: edge, data }
+}
+
+/// A number that looks random, from three numbers. The same three always give the same one.
+fn mix(first: u32, second: u32, third: u32) -> u32 {
+    let mut state = u64::from(first) << 40 ^ u64::from(second) << 20 ^ u64::from(third);
+    state = state.wrapping_add(0x9e37_79b9_7f4a_7c15);
+    state = (state ^ state >> 30).wrapping_mul(0xbf58_476d_1ce4_e5b9);
+    state = (state ^ state >> 27).wrapping_mul(0x94d0_49bb_1331_11eb);
+    ((state ^ state >> 31) >> 16) as u32
 }
 
 /// Returns a square of `edge` texels that goes smoothly from one colour to another.
 #[must_use]
 pub fn slope(edge: u32) -> Pixels {
-    Pixels { width: edge, height: edge, data: vec![0; (edge * edge * 4) as usize] }
+    let last = edge.saturating_sub(1).max(1);
+    let data = (0..edge * edge)
+        .flat_map(|index| {
+            [(index % edge * 255 / last) as u8, (index / edge * 255 / last) as u8, 128, 255]
+        })
+        .collect();
+    Pixels { width: edge, height: edge, data }
 }
 
 /// Returns how close two images of the same size are, in decibels. Higher is closer, and two
 /// equal images give infinity.
 #[must_use]
 pub fn psnr(left: &Pixels, right: &Pixels) -> f64 {
-    let _ = (left, right);
-    0.0
+    let squares: u64 = left
+        .data
+        .iter()
+        .zip(&right.data)
+        .map(|(&left, &right)| u64::from(left.abs_diff(right)).pow(2))
+        .sum();
+    let mean = squares as f64 / left.data.len().max(1) as f64;
+    10.0 * (255.0 * 255.0 / mean).log10()
 }
 
 /// Returns the largest difference between two images of the same size, in any channel.
 #[must_use]
 pub fn worst_difference(left: &Pixels, right: &Pixels) -> u8 {
-    let _ = (left, right);
-    255
+    left.data.iter().zip(&right.data).map(|(&left, &right)| left.abs_diff(right)).max().unwrap_or(0)
 }
 
 #[cfg(test)]

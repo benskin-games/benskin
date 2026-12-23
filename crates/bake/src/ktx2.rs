@@ -6,8 +6,110 @@ use crate::Format;
 /// level, the largest first.
 #[must_use]
 pub fn write(format: Format, edge: u32, levels: &[Vec<u8>]) -> Vec<u8> {
-    let _ = (format, edge, levels);
-    Vec::new()
+    let layout = Layout::of(format);
+    let descriptor = descriptor(&layout);
+    let index_end = HEADER_BYTES + levels.len() * 24;
+    let descriptor_end = index_end + descriptor.len();
+
+    // The file stores the smallest level first, and the index lists the largest first.
+    let mut offsets = vec![0; levels.len()];
+    let mut end = descriptor_end;
+    for (level, bytes) in levels.iter().enumerate().rev() {
+        offsets[level] = end.next_multiple_of(layout.block_bytes.max(4));
+        end = offsets[level] + bytes.len();
+    }
+
+    let mut file = Vec::with_capacity(end);
+    file.extend_from_slice(&MAGIC);
+    for field in [layout.vulkan_format, 1, edge, edge, 0, 0, 1, levels.len() as u32, 0] {
+        file.extend_from_slice(&field.to_le_bytes());
+    }
+    // Where the format description is, then two parts this file does not have.
+    for field in [index_end as u32, descriptor.len() as u32, 0, 0] {
+        file.extend_from_slice(&field.to_le_bytes());
+    }
+    file.extend_from_slice(&[0; 16]);
+    for (offset, bytes) in offsets.iter().zip(levels) {
+        for field in [*offset as u64, bytes.len() as u64, bytes.len() as u64] {
+            file.extend_from_slice(&field.to_le_bytes());
+        }
+    }
+    file.extend_from_slice(&descriptor);
+    for (offset, bytes) in offsets.iter().zip(levels).rev() {
+        file.resize(*offset, 0);
+        file.extend_from_slice(bytes);
+    }
+    file
+}
+
+const MAGIC: [u8; 12] = [0xAB, 0x4B, 0x54, 0x58, 0x20, 0x32, 0x30, 0xBB, 0x0D, 0x0A, 0x1A, 0x0A];
+const HEADER_BYTES: usize = 80;
+
+/// What the file says about a format. The numbers come from the Vulkan and the Khronos Data
+/// Format specifications.
+struct Layout {
+    vulkan_format: u32,
+    colour_model: u8,
+    block_edge: u8,
+    block_bytes: usize,
+    /// For each channel: its first bit, its last bit, and its name in the colour model.
+    channels: &'static [(u16, u8, u8)],
+}
+
+impl Layout {
+    fn of(format: Format) -> Self {
+        match format {
+            Format::Bc7 => Self {
+                vulkan_format: 146,
+                colour_model: 134,
+                block_edge: 4,
+                block_bytes: 16,
+                channels: &[(0, 127, 0)],
+            },
+            Format::Etc2 => Self {
+                vulkan_format: 148,
+                colour_model: 161,
+                block_edge: 4,
+                block_bytes: 8,
+                channels: &[(0, 63, 2)],
+            },
+            Format::Rgba8 => Self {
+                vulkan_format: 43,
+                colour_model: 1,
+                block_edge: 1,
+                block_bytes: 4,
+                channels: &[(0, 7, 0), (8, 7, 1), (16, 7, 2), (24, 7, 15)],
+            },
+        }
+    }
+}
+
+/// The description of the format that every KTX2 file carries: sRGB colours with the usual
+/// primaries, and where each channel is in a block.
+fn descriptor(layout: &Layout) -> Vec<u8> {
+    const SRGB_PRIMARIES: u8 = 1;
+    const SRGB_CURVE: u8 = 2;
+    const OPACITY: u8 = 15;
+    const LINEAR: u8 = 0x10;
+    let block_bytes = 24 + 16 * layout.channels.len();
+    let mut bytes = Vec::with_capacity(4 + block_bytes);
+    bytes.extend_from_slice(&(4 + block_bytes as u32).to_le_bytes());
+    bytes.extend_from_slice(&0_u32.to_le_bytes());
+    bytes.extend_from_slice(&2_u16.to_le_bytes());
+    bytes.extend_from_slice(&(block_bytes as u16).to_le_bytes());
+    bytes.extend_from_slice(&[layout.colour_model, SRGB_PRIMARIES, SRGB_CURVE, 0]);
+    bytes.extend_from_slice(&[layout.block_edge - 1, layout.block_edge - 1, 0, 0]);
+    bytes.extend_from_slice(&[layout.block_bytes as u8, 0, 0, 0, 0, 0, 0, 0]);
+    for &(first_bit, last_bit, name) in layout.channels {
+        let uncompressed = layout.block_edge == 1;
+        let kind = if uncompressed && name == OPACITY { name | LINEAR } else { name };
+        let top = if uncompressed { 255 } else { u32::MAX };
+        bytes.extend_from_slice(&first_bit.to_le_bytes());
+        bytes.extend_from_slice(&[last_bit, kind, 0, 0, 0, 0]);
+        bytes.extend_from_slice(&0_u32.to_le_bytes());
+        bytes.extend_from_slice(&top.to_le_bytes());
+    }
+    bytes
 }
 
 #[cfg(test)]
