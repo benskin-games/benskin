@@ -1,0 +1,341 @@
+//! The Bevy adapters and the plugin, without a graphics chip: the files are read from memory
+//! by Bevy's own asset server and KTX2 reader, and every upload ends at once.
+#![expect(
+    clippy::unwrap_used,
+    clippy::panic,
+    reason = "the helpers of these tests stop at the first surprise, as the tests do"
+)]
+
+use std::{path::Path, time::Duration};
+
+use benskin_bake::{Format, bake, sample};
+use benskin_streaming::{
+    adapters::asset_files::{AssetFiles, AssetFilesState},
+    domain::{encoding::Encoding, streams::TextureId},
+    plugin::{
+        StreamedTexture, StreamingConfig, StreamingPlugin, StreamingViewer, TextureStreams,
+        Viewpoints,
+    },
+    ports::{
+        FileError, Files,
+        testkit::{self, FilesCase},
+    },
+};
+use bevy::{
+    asset::{
+        AssetApp, AssetPlugin, AssetServer, Assets, RenderAssetUsages,
+        io::{
+            AssetSourceBuilder, AssetSourceId,
+            memory::{Dir, MemoryAssetReader},
+        },
+    },
+    image::{CompressedImageFormats, Image, ImageLoader, ImageSampler, ImageType},
+    prelude::*,
+};
+
+/// An app that reads its assets from memory: two textures baked up to 512 px, one of them
+/// without its 512 px file.
+fn app() -> App {
+    let files = Dir::default();
+    for (index, name) in ["whole", "short"].into_iter().enumerate() {
+        for file in bake(&sample::texture(index as u32, 512), 512, Format::Bc7).unwrap() {
+            if (name, file.size) != ("short", 512) {
+                let path = format!("textures/bc7/{name}/{}.ktx2", file.size);
+                files.insert_asset(Path::new(&path), file.bytes);
+            }
+        }
+    }
+    let uncompressed = bake(&sample::texture(0, 128), 128, Format::Rgba8).unwrap().remove(1);
+    files.insert_asset(Path::new("textures/bc7/wrong-format/128.ktx2"), uncompressed.bytes);
+    let large = bake(&sample::texture(0, 256), 256, Format::Bc7).unwrap().remove(2);
+    files.insert_asset(Path::new("textures/bc7/wrong-size/128.ktx2"), large.bytes);
+
+    let mut app = App::new();
+    app.register_asset_source(
+        AssetSourceId::Default,
+        AssetSourceBuilder::new(move || Box::new(MemoryAssetReader { root: files.clone() })),
+    )
+    .add_plugins((MinimalPlugins, AssetPlugin::default(), TransformPlugin))
+    .init_asset::<Image>()
+    .init_asset::<StandardMaterial>()
+    .register_asset_loader(ImageLoader::new(CompressedImageFormats::BC));
+    app
+}
+
+/// Runs frames until `done`, with time for the asset server to read in the background.
+fn run_until(app: &mut App, mut done: impl FnMut(&mut App) -> bool) -> bool {
+    for _ in 0..2000 {
+        app.update();
+        if done(app) {
+            return true;
+        }
+        std::thread::sleep(Duration::from_micros(200));
+    }
+    false
+}
+
+mod asset_files {
+    use super::*;
+
+    fn pump<'app>(app: &'app mut App) -> impl FnMut(&mut AssetFiles<'_>) + 'app {
+        |files| {
+            app.update();
+            std::thread::sleep(Duration::from_micros(200));
+            let mut images = app.world_mut().resource_mut::<Assets<Image>>();
+            files.state.collect(files.server, &mut images);
+        }
+    }
+
+    fn level_of_128_px() -> Vec<u8> {
+        let file = bake(&sample::texture(0, 512), 512, Format::Bc7).unwrap().remove(1);
+        Image::from_buffer(
+            &file.bytes,
+            ImageType::Extension("ktx2"),
+            CompressedImageFormats::BC,
+            true,
+            ImageSampler::Default,
+            RenderAssetUsages::MAIN_WORLD,
+        )
+        .unwrap()
+        .data
+        .unwrap()
+    }
+
+    #[test]
+    fn asset_files_follow_the_port() {
+        let mut app = app();
+        let server = app.world().resource::<AssetServer>().clone();
+        let mut state = AssetFilesState::new("textures", Encoding::Bc7);
+        state.name(TextureId(1), "whole");
+        let mut files = AssetFiles { state: &mut state, server: &server };
+        testkit::files(
+            &mut files,
+            FilesCase {
+                pump: &mut pump(&mut app),
+                present: (TextureId(1), 128, level_of_128_px()),
+                absent: (TextureId(1), 4096),
+            },
+        );
+    }
+
+    fn load(name: &str) -> Result<(), FileError> {
+        let mut app = app();
+        let server = app.world().resource::<AssetServer>().clone();
+        let mut state = AssetFilesState::new("textures", Encoding::Bc7);
+        state.name(TextureId(1), name);
+        let mut files = AssetFiles { state: &mut state, server: &server };
+        files.request(TextureId(1), 128);
+        let mut pump = pump(&mut app);
+        for _ in 0..2000 {
+            pump(&mut files);
+            if let Some(ended) = files.poll().pop() {
+                return ended.result;
+            }
+        }
+        panic!("the load never ended");
+    }
+
+    #[test]
+    fn file_in_another_format_is_a_mismatch() {
+        assert!(
+            matches!(load("wrong-format"), Err(FileError::Mismatch(_))),
+            "{:?}",
+            load("wrong-format")
+        );
+    }
+
+    #[test]
+    fn file_of_another_size_is_a_mismatch() {
+        assert!(
+            matches!(load("wrong-size"), Err(FileError::Mismatch(_))),
+            "{:?}",
+            load("wrong-size")
+        );
+    }
+
+    #[test]
+    fn texture_without_a_folder_is_unreadable() {
+        let app = app();
+        let server = app.world().resource::<AssetServer>().clone();
+        let mut state = AssetFilesState::new("textures", Encoding::Bc7);
+        let mut files = AssetFiles { state: &mut state, server: &server };
+        files.request(TextureId(9), 128);
+        assert!(matches!(
+            files.poll().pop().map(|ended| ended.result),
+            Some(Err(FileError::Unreadable(_)))
+        ));
+    }
+
+    #[test]
+    fn path_names_the_format_the_texture_and_the_size() {
+        let mut state = AssetFilesState::new("textures", Encoding::Etc2);
+        state.name(TextureId(1), "prop-bench");
+        assert_eq!(
+            state.path(TextureId(1), 256).as_deref(),
+            Some("textures/etc2/prop-bench/256.ktx2")
+        );
+    }
+}
+
+mod plugin {
+    use super::*;
+
+    struct Scene {
+        app: App,
+        viewer: Entity,
+        material: Handle<StandardMaterial>,
+        texture: TextureId,
+    }
+
+    /// One object 2 m wide at the origin, drawn with the texture `name`, and a viewer far away.
+    fn scene(name: &str) -> Scene {
+        let mut app = app();
+        app.add_plugins(StreamingPlugin::<StandardMaterial>::new(StreamingConfig {
+            encoding: Some(Encoding::Bc7),
+            ..StreamingConfig::default()
+        }));
+        let texture = app.world_mut().resource_mut::<TextureStreams>().add(name, 512);
+        let material = app
+            .world_mut()
+            .resource_mut::<Assets<StandardMaterial>>()
+            .add(StandardMaterial::default());
+        app.world_mut().spawn((
+            Transform::IDENTITY,
+            MeshMaterial3d(material.clone()),
+            StreamedTexture { texture, span: 2.0, radius: 0.0 },
+        ));
+        let viewer = app
+            .world_mut()
+            .spawn((Transform::from_xyz(0.0, 0.0, 500.0), StreamingViewer::new(0.0)))
+            .id();
+        Scene { app, viewer, material, texture }
+    }
+
+    impl Scene {
+        /// The size of the image the material draws with, if it has one.
+        fn drawn(&mut self) -> Option<u32> {
+            let world = self.app.world();
+            let material = world.resource::<Assets<StandardMaterial>>().get(&self.material)?;
+            let image = material.base_color_texture.as_ref()?;
+            world.resource::<Assets<Image>>().get(image).map(Image::width)
+        }
+
+        fn move_viewer(&mut self, distance: f32) {
+            let mut viewer = self.app.world_mut().entity_mut(self.viewer);
+            viewer.insert(Transform::from_xyz(0.0, 0.0, distance));
+        }
+
+        fn wait_for(&mut self, size: u32) -> Option<u32> {
+            let material = self.material.clone();
+            run_until(&mut self.app, |app| {
+                let world = app.world();
+                let image = world
+                    .resource::<Assets<StandardMaterial>>()
+                    .get(&material)
+                    .and_then(|material| material.base_color_texture.clone());
+                image.and_then(|image| {
+                    world.resource::<Assets<Image>>().get(&image).map(Image::width)
+                }) == Some(size)
+            });
+            self.drawn()
+        }
+    }
+
+    #[test]
+    fn far_object_is_drawn_with_its_smallest_size() {
+        assert_eq!(scene("whole").wait_for(64), Some(64));
+    }
+
+    #[test]
+    fn close_object_is_drawn_with_the_size_it_needs() {
+        let mut scene = scene("whole");
+        scene.move_viewer(4.0);
+        assert_eq!(scene.wait_for(512), Some(512));
+    }
+
+    #[test]
+    fn far_again_object_is_drawn_with_its_smallest_size_again() {
+        let mut scene = scene("whole");
+        scene.move_viewer(4.0);
+        scene.wait_for(512);
+        scene.move_viewer(500.0);
+        assert_eq!(scene.wait_for(64), Some(64));
+    }
+
+    #[test]
+    fn object_with_a_missing_file_is_drawn_with_the_size_under_it() {
+        let mut scene = scene("short");
+        scene.move_viewer(4.0);
+        assert_eq!(scene.wait_for(256), Some(256));
+    }
+
+    #[test]
+    fn object_keeps_a_texture_in_every_frame_once_it_has_one() {
+        let mut scene = scene("whole");
+        scene.wait_for(64);
+        for frame in 0..400 {
+            scene.move_viewer(if frame % 100 < 50 { 4.0 } else { 300.0 });
+            scene.app.update();
+            assert!(scene.drawn().is_some(), "no texture in frame {frame}");
+        }
+    }
+
+    #[test]
+    fn textures_are_ready_once_each_has_its_smallest_size() {
+        let mut scene = scene("whole");
+        let before = scene.app.world().resource::<TextureStreams>().is_ready();
+        scene.wait_for(64);
+        assert_eq!(
+            (before, scene.app.world().resource::<TextureStreams>().is_ready()),
+            (false, true)
+        );
+    }
+
+    #[test]
+    fn size_shown_follows_what_is_drawn() {
+        let mut scene = scene("whole");
+        scene.move_viewer(4.0);
+        scene.wait_for(512);
+        assert_eq!(scene.app.world().resource::<TextureStreams>().shown(scene.texture), 512);
+    }
+
+    #[test]
+    fn object_added_later_is_drawn_with_the_size_shown_now() {
+        let mut scene = scene("whole");
+        scene.move_viewer(4.0);
+        scene.wait_for(512);
+        let late = scene
+            .app
+            .world_mut()
+            .resource_mut::<Assets<StandardMaterial>>()
+            .add(StandardMaterial::default());
+        scene.app.world_mut().spawn((
+            Transform::from_xyz(0.0, 0.0, -900.0),
+            MeshMaterial3d(late.clone()),
+            StreamedTexture { texture: scene.texture, span: 2.0, radius: 0.0 },
+        ));
+        scene.app.update();
+        scene.material = late;
+        assert_eq!(scene.drawn(), Some(512));
+    }
+
+    #[test]
+    fn removed_texture_takes_no_memory() {
+        let mut scene = scene("whole");
+        scene.wait_for(64);
+        scene.app.world_mut().resource_mut::<TextureStreams>().remove(scene.texture);
+        scene.app.update();
+        assert_eq!(scene.app.world().resource::<TextureStreams>().memory(), 0);
+    }
+
+    #[test]
+    fn viewpoints_tell_where_the_viewer_is() {
+        let mut scene = scene("whole");
+        scene.app.update();
+        let viewpoints = scene.app.world().resource::<Viewpoints>();
+        assert_eq!(
+            viewpoints.0.first().map(|(viewpoint, _)| viewpoint.position),
+            Some(Vec3::new(0.0, 0.0, 500.0))
+        );
+    }
+}

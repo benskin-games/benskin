@@ -17,5 +17,12 @@ bevy.workspace = true
 thiserror.workspace = true
 tracing.workspace = true
 
+[dev-dependencies]
+benskin-bake.workspace = true
+
+[[test]]
+name = "bevy"
+required-features = ["testkit"]
+
 [lints]
 workspace = true
