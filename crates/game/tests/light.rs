@@ -6,8 +6,8 @@ use std::{
 };
 
 use benskin::{
-    SimulationPlugin,
-    ground::Shape,
+    SimulationPlugin, bike,
+    ground::{Ground, Shape},
     hazard::Pothole,
     light::{
         Light, LightPlugin, LightSettings, TimeOfDay, exaggerate, exaggerate_mesh, light_at, matte,
@@ -36,6 +36,14 @@ const FRAME: Duration = Duration::from_millis(200);
 const FIXED_TO_SUN: Vec3 = Vec3::new(18.0, 18.0, 28.0);
 const FIXED_SUNLIGHT: f32 = 4_900.0;
 const FIXED_SKY: f32 = 250.0;
+/// The roughness of the ground and of the speed bump with that light.
+const FIXED_GROUND_ROUGHNESS: f32 = 1.0;
+const FIXED_BUMP_ROUGHNESS: f32 = 0.5;
+/// The share of the sky's light that a matte surface gives back. Bevy 0.20.1,
+/// `bevy_pbr/src/render/pbr_ambient.wesl`, multiplies the ambient light by
+/// `EnvBRDFApprox(diffuse_color, F_AB(1.0, NdotV))`. Without the `dfg_lut` feature, which the game
+/// leaves off, the factor of the colour in it is this constant.
+const SKY_SHARE: f32 = 0.452;
 
 /// `sky_day` of the approved palette.
 const SKY_DAY: Color = Color::srgb_u8(0x9e, 0xc7, 0xe0);
@@ -209,15 +217,12 @@ fn no_slope_turns_black_at_any_hour() {
     }
 }
 
-/// The sky alone gives about 0.13 of what level ground gets: a matte surface gives back 0.452 of
-/// the sky. Bevy 0.20.1, `bevy_pbr/src/render/pbr_ambient.wesl`, multiplies the ambient light by
-/// `EnvBRDFApprox(diffuse_color, F_AB(1.0, NdotV))`, and without the `dfg_lut` feature, which the
-/// game leaves off, the factor of the colour in it is this constant.
+/// The sky alone gives about 0.13 of what level ground gets.
 #[test]
 fn shade_is_not_black() {
     for time in quarters() {
         let light = light_at(time);
-        let sky = 0.452 * light.sky_brightness;
+        let sky = SKY_SHARE * light.sky_brightness;
         let level = light.illuminance * light.to_sun.y / PI + sky;
         assert!(sky > 0.1 * level, "{} at {} h", sky / level, time.hours());
     }
@@ -292,7 +297,7 @@ fn a_matte_material_reflects_nothing() {
     let material = matte(Color::srgb(0.2, 0.4, 0.6));
     assert_eq!(
         (material.base_color, material.perceptual_roughness, material.reflectance),
-        (Color::srgb(0.2, 0.4, 0.6), 1.0, 0.0)
+        (Color::srgb(0.2, 0.4, 0.6), 0.5, 0.0)
     );
 }
 
@@ -460,7 +465,7 @@ fn nothing_on_the_street_shines() {
         .collect();
     // The ground, the client, the three kinds of thing on the road and the model, at least.
     assert!(shine.len() >= 6, "{} materials", shine.len());
-    assert!(shine.iter().all(|&shine| shine == (0.0, 1.0)), "{shine:?}");
+    assert!(shine.iter().all(|&shine| shine == (0.0, 0.5)), "{shine:?}");
     let shown = materials.get(&later).unwrap();
     assert_eq!(
         (shown.base_color, &shown.base_color_texture),
@@ -546,65 +551,183 @@ fn the_drawn_ground_keeps_the_slopes_of_the_fixed_light() {
     }
 }
 
-/// Which way the far and the near wall of each pothole seem to face, in each mesh that shows them.
-fn pothole_walls(app: &mut App) -> Vec<(Vec3, [Vec3; 2])> {
+/// Bevy 0.20.1, `bevy_pbr/src/render/pbr_lighting.wesl`, `Fd_Burley`, without its `1 / PI`.
+fn burley(roughness: f32, n_v: f32, n_l: f32, l_h: f32) -> f32 {
+    let f90 = 0.5 + 2.0 * roughness * l_h * l_h;
+    let schlick = |cosine: f32| 1.0 + (f90 - 1.0) * (1.0 - cosine).powi(5);
+    schlick(n_l) * schlick(n_v)
+}
+
+/// What the shader computes for a surface without shine, before its colour and the exposure, as
+/// seen from `eye`.
+fn shaded(light: &Light, perceptual_roughness: f32, (at, normal): Corner, eye: Vec3) -> f32 {
+    let view = (eye - at).normalize();
+    let half = (light.to_sun + view).normalize();
+    // `perceptualRoughnessToRoughness`, in the same file.
+    let roughness = perceptual_roughness.clamp(0.089, 1.0).powi(2);
+    let n_l = normal.dot(light.to_sun).clamp(0.0, 1.0);
+    let l_h = light.to_sun.dot(half).clamp(0.0, 1.0);
+    let diffuse = burley(roughness, normal.dot(view).max(1e-4), n_l, l_h);
+    light.illuminance * n_l / PI * diffuse + SKY_SHARE * light.sky_brightness
+}
+
+/// Where the camera of the player is when the bike, in the middle of the street, is `before`
+/// metres before `z`.
+fn camera_before(relief: &Relief, z: f32, before: f32) -> Vec3 {
+    let z = z + before;
+    let bike = Vec3::new(0.0, relief.height(0.0, z) + bike::SIZE.y / 2.0, z);
+    bike + Vec3::new(0.0, 4.0, 8.0)
+}
+
+/// The roughness of the material that the drawn things of `Body` share.
+fn roughness_of<Body: Component>(app: &mut App) -> f32 {
+    let world = app.world_mut();
+    let mut looks = world.query_filtered::<&MeshMaterial3d<StandardMaterial>, With<Body>>();
+    let materials = world.resource::<Assets<StandardMaterial>>();
+    let mut found: Vec<f32> = looks
+        .iter(world)
+        .filter_map(|material| materials.get(&material.0))
+        .map(|material| material.perceptual_roughness)
+        .collect();
+    found.dedup();
+    assert_eq!(found.len(), 1, "{found:?}");
+    found[0]
+}
+
+/// The drawn ground of one pothole, and where the player looks at it from.
+struct Patch {
+    hole: Vec3,
+    eye: Vec3,
+    corners: Vec<Corner>,
+}
+
+/// The nearby mesh of the ground, within each pothole of the street.
+fn patches(app: &mut App) -> Vec<Patch> {
+    let relief = app.world().resource::<Shape>().0.clone();
+    let ground = drawn_corners(app, 20.0);
     let world = app.world_mut();
     let mut holes = world.query_filtered::<&Transform, With<Pothole>>();
-    let holes: Vec<Vec3> = holes.iter(world).map(|hole| hole.translation).collect();
-    // The nearby meshes of the ground, and those for the middle distance.
-    let meshes = [20.0, 50.0].map(|until| drawn_corners(app, until));
-    let mut walls = Vec::new();
-    for hole in holes {
-        let reach = street::hole(hole.x, hole.z).half_length / 2.0;
-        for corners in &meshes {
-            // The rider looks towards -z.
-            let wall = [-reach, reach].map(|along| {
-                let wanted = Vec2::new(hole.x, hole.z + along);
-                let distance = |corner: &Corner| corner.0.xz().distance(wanted);
-                let nearest = corners.iter().min_by(|a, b| distance(a).total_cmp(&distance(b)));
-                let Some(&(_, normal)) = nearest else { unreachable!("an empty ground") };
-                normal
-            });
-            walls.push((hole, wall));
-        }
-    }
-    walls
+    holes
+        .iter(world)
+        .map(|at| {
+            let hole = at.translation;
+            // The pothole in the middle hides behind the bike from nearer.
+            let before = if hole.x == 0.0 { 14.0 } else { 8.0 };
+            let inside =
+                |(at, _): &&Corner| (at.x - hole.x).abs() <= 0.6 && (at.z - hole.z).abs() <= 0.8;
+            Patch {
+                hole,
+                eye: camera_before(&relief, hole.z, before),
+                corners: ground.iter().filter(inside).copied().collect(),
+            }
+        })
+        .collect()
 }
 
-fn contrast(light: &Light, [far, near]: [Vec3; 2]) -> f32 {
-    seen(light, far) / seen(light, near)
+/// The brightest tenth of a pothole against its darkest tenth.
+fn spread(light: &Light, roughness: f32, patch: &Patch) -> f32 {
+    let mut values: Vec<f32> =
+        patch.corners.iter().map(|&corner| shaded(light, roughness, corner, patch.eye)).collect();
+    values.sort_by(f32::total_cmp);
+    let tenth = (values.len() / 10).max(1);
+    let darkest: f32 = values.iter().take(tenth).sum();
+    let brightest: f32 = values.iter().rev().take(tenth).sum();
+    brightest / darkest
 }
 
-/// Where a pothole shows less under `light_of` than under the fixed light.
-fn weaker_holes(walls: &[(Vec3, [Vec3; 2])], light_of: impl Fn(TimeOfDay) -> Light) -> Vec<String> {
-    let mut weaker = Vec::new();
+/// The worst ratio of the spread under `light_of` to the one under the fixed light, over every
+/// pothole and quarter hour, with the hour and the pothole.
+fn weakest_pothole(app: &mut App, light_of: impl Fn(TimeOfDay) -> Light) -> (f32, f32, Vec3) {
+    let roughness = roughness_of::<Ground>(app);
+    let patches = patches(app);
+    assert_eq!(patches.len(), 5);
+    assert!(patches.iter().all(|patch| patch.corners.len() >= 20), "too few corners in a hole");
+    let mut worst = (f32::INFINITY, 0.0, Vec3::ZERO);
     for time in quarters() {
-        for &(hole, wall) in walls {
-            let (now, fixed) = (contrast(&light_of(time), wall), contrast(&fixed_light(), wall));
-            if now < fixed - 1e-4 {
-                let at = time.hours();
-                weaker.push(format!("{now:.3} under {fixed:.3} at {at} h, hole at {hole}"));
+        let light = light_of(time);
+        for patch in &patches {
+            let reference = spread(&fixed_light(), FIXED_GROUND_ROUGHNESS, patch);
+            let ratio = spread(&light, roughness, patch) / reference;
+            if ratio < worst.0 {
+                worst = (ratio, time.hours(), patch.hole);
             }
         }
     }
-    weaker
+    worst
 }
 
 #[test]
 fn every_pothole_shows_at_least_as_well_as_under_the_fixed_light() {
-    let walls = pothole_walls(&mut street());
-    // Five potholes, each in two meshes.
-    assert_eq!(walls.len(), 10);
-    assert!(walls.iter().all(|&(_, wall)| contrast(&fixed_light(), wall) > 1.2), "no hole there");
-    let weaker = weaker_holes(&walls, light_at);
-    assert!(weaker.is_empty(), "{} times, first: {:?}", weaker.len(), weaker.first());
+    let (ratio, hour, hole) = weakest_pothole(&mut street(), light_at);
+    assert!(ratio >= 1.0, "{ratio} of the fixed light at {hour} h, hole at {hole}");
 }
 
-/// Why the sun neither climbs nor stands in front: a climbing sun shows every pothole less at noon
-/// than the fixed light, and a sun in front lights the near wall more than the far one.
+/// How much brighter the near side of each speed bump is than its far side, first as drawn under
+/// `light_of`, then with its real shape under the fixed light.
+fn bump_sides(app: &mut App, light_of: &Light) -> Vec<[f32; 2]> {
+    let relief = app.world().resource::<Shape>().0.clone();
+    let roughness = roughness_of::<Bump>(app);
+    let world = app.world_mut();
+    let mut bumps = world.query_filtered::<(&Transform, &Mesh3d), With<Bump>>();
+    let meshes = world.resource::<Assets<Mesh>>();
+    let cylinder = Cylinder::new(street::BUMP_RADIUS, street::BUMP_LENGTH);
+    let real = normals(&Mesh::from(cylinder.mesh().resolution(96)));
+    bumps
+        .iter(world)
+        .map(|(place, mesh)| {
+            let Some(mesh) = meshes.get(&mesh.0) else { unreachable!("a mesh without asset") };
+            let positions = mesh.attribute(Mesh::ATTRIBUTE_POSITION);
+            let Some(positions) = positions.and_then(|values| values.as_float3()) else {
+                unreachable!("a mesh without positions")
+            };
+            let at = place.translation;
+            let eye = camera_before(&relief, at.z, 8.0);
+            // What sticks out of the ground: 10 cm at the top, without the two ends.
+            let top = at.y + street::BUMP_RADIUS - 0.1;
+            let shown: Vec<(Vec3, usize)> = positions
+                .iter()
+                .enumerate()
+                .map(|(index, &point)| (place.transform_point(Vec3::from(point)), index))
+                .filter(|&(point, index)| point.y > top && real[index].y.abs() < 0.5)
+                .collect();
+            let drawn = normals(mesh);
+            let sides = |light: &Light, roughness: f32, normals: &[Vec3]| {
+                // The rider looks towards -z.
+                let [near, far] = [1.0, -1.0].map(|side| {
+                    let values: Vec<f32> = shown
+                        .iter()
+                        .filter(|(point, _)| (point.z - at.z) * side > 0.01)
+                        .map(|&(point, index)| {
+                            let normal = place.rotation * normals[index];
+                            shaded(light, roughness, (point, normal), eye)
+                        })
+                        .collect();
+                    assert!(!values.is_empty(), "a side of the bump does not show");
+                    values.iter().sum::<f32>() / values.len() as f32
+                });
+                near / far
+            };
+            [sides(light_of, roughness, &drawn), sides(&fixed_light(), FIXED_BUMP_ROUGHNESS, &real)]
+        })
+        .collect()
+}
+
+#[test]
+fn every_speed_bump_shows_at_least_as_well_as_under_the_fixed_light() {
+    let mut app = street();
+    for time in quarters() {
+        let bumps = bump_sides(&mut app, &light_at(time));
+        assert_eq!(bumps.len(), 3);
+        for [shown, reference] in bumps {
+            assert!(shown >= reference, "{shown} under {reference} at {} h", time.hours());
+        }
+    }
+}
+
+/// The measure of the potholes tells these two paths of the sun apart from the one of the game.
 #[test]
 fn a_sun_that_climbs_or_stands_in_front_hides_the_potholes() {
-    let walls = pothole_walls(&mut street());
+    let mut app = street();
     let climbing = |time: TimeOfDay| {
         let light = light_at(time);
         // From the height at 07:00 up to 60 degrees at noon, and back.
@@ -617,15 +740,10 @@ fn a_sun_that_climbs_or_stands_in_front_hides_the_potholes() {
         let light = light_at(time);
         Light { to_sun: light.to_sun * Vec3::new(1.0, 1.0, -1.0), ..light }
     };
-    let noon = TimeOfDay::new(12.0);
-    for &(hole, wall) in &walls {
-        let (high, fixed) = (contrast(&climbing(noon), wall), contrast(&fixed_light(), wall));
-        assert!(high < fixed, "{high} against {fixed} at {hole}");
-        for time in quarters() {
-            let ahead = contrast(&in_front(time), wall);
-            assert!(ahead < 1.0, "{ahead} at {} h, hole at {hole}", time.hours());
-        }
-    }
+    let (high, ..) = weakest_pothole(&mut app, climbing);
+    let (ahead, ..) = weakest_pothole(&mut app, in_front);
+    assert!(high < 1.0, "{high}");
+    assert!(ahead < 1.0, "{ahead}");
 }
 
 #[test]
