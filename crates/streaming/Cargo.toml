@@ -19,6 +19,11 @@ tracing.workspace = true
 
 [dev-dependencies]
 benskin-bake.workspace = true
+toml.workspace = true
+
+[[example]]
+name = "crossing"
+required-features = ["testkit"]
 
 [[test]]
 name = "bevy"
