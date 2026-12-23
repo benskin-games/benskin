@@ -6,6 +6,7 @@ use benskin::{
     bench::RidePlugin,
     bike_motion::BikeMotionPlugin,
     bike_view::BikeViewPlugin,
+    parts_view::PartsViewPlugin,
     props::PropsViewPlugin,
     purse_view::PurseViewPlugin,
     riders::{RidersPlugin, Traffic},
@@ -38,7 +39,7 @@ fn bench() -> Result<AppExit, Box<dyn std::error::Error>> {
             .set(AssetPlugin { meta_check: AssetMetaCheck::Never, ..default() }),
     )
     .add_plugins((SimulationPlugin, ViewPlugin, BikeViewPlugin, BikeMotionPlugin, PropsViewPlugin))
-    .add_plugins((RunawayViewPlugin, PurseViewPlugin, RidePlugin::default()))
+    .add_plugins((RunawayViewPlugin, PurseViewPlugin, PartsViewPlugin, RidePlugin::default()))
     .add_plugins(BenchPlugin::new(options)?);
     if riders > 0 {
         app.add_plugins((RidersPlugin, RidersViewPlugin)).insert_resource(Traffic {

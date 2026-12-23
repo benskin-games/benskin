@@ -8,7 +8,7 @@ use benskin_sim::{
 };
 use bevy::prelude::*;
 
-use crate::{ground::Shape, hazard::Puddle};
+use crate::{ground::Shape, hazard::Puddle, parts::Damage};
 
 /// How long a held brake keeps the bike still before it reverses, in seconds.
 const STILL_BEFORE_REVERSE: f32 = 0.5;
@@ -30,7 +30,7 @@ pub struct Motorbike;
 
 /// The player's bike.
 #[derive(Component)]
-#[require(Motorbike)]
+#[require(Motorbike, Damage)]
 pub struct Bike;
 
 /// What another rider asks of their bike. The player's bike follows the [`Controls`] instead.
@@ -114,6 +114,7 @@ type Ridden = (
     Entity,
     &'static Transform,
     Option<&'static Asked>,
+    Option<&'static Damage>,
     &'static mut LinearVelocity,
     &'static mut AngularVelocity,
     &'static mut Wobbling,
@@ -144,9 +145,19 @@ pub(crate) fn drive(
     puddles: Query<&CollidingEntities, With<Puddle>>,
 ) {
     let seconds = time.delta_secs();
-    for (bike, transform, asked, mut velocity, mut spin, mut wobbling, mut driven, mut still) in
-        &mut bikes
+    for (
+        bike,
+        transform,
+        asked,
+        damage,
+        mut velocity,
+        mut spin,
+        mut wobbling,
+        mut driven,
+        mut still,
+    ) in &mut bikes
     {
+        let broken = damage.map(|damage| damage.0).unwrap_or_default();
         let forward = heading(transform);
         let right = *transform.right();
         let current = velocity.dot(forward);
@@ -159,7 +170,10 @@ pub(crate) fn drive(
             }
             None => {
                 still.0 = 0.0;
-                (next_speed(current, controls.throttle, seconds), controls.steer)
+                (
+                    next_speed(current, controls.throttle * broken.top_speed(), seconds),
+                    controls.steer,
+                )
             }
         };
         let fall = velocity.y;
@@ -167,7 +181,7 @@ pub(crate) fn drive(
         let sideways = if wet { hazard::slide(velocity.dot(right), seconds) } else { 0.0 };
         velocity.0 = forward * speed + right * sideways;
         velocity.y = fall;
-        spin.0 = Vec3::Y * turn_rate(speed, steer + wobbling.0.turn());
+        spin.0 = Vec3::Y * turn_rate(speed, steer + wobbling.0.turn() + broken.pull(speed));
         wobbling.0 = wobbling.0.later(seconds);
         driven.0 = velocity.0;
     }

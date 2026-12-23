@@ -9,6 +9,7 @@ use crate::{
     bike::{self, Bike},
     client::{Client, RideLost},
     ground::Shape,
+    parts::Damage,
     runaway::{self, ChaseOver, Prices},
     weather::{self, Day},
 };
@@ -24,6 +25,30 @@ const COUNTER: f32 = 6.0;
 const STOPPED: f32 = 0.5;
 /// How long the driver stops at the counter before the deposit, in seconds.
 const AT_THE_COUNTER: f32 = 2.0;
+
+/// How long the bike has stopped at a counter, in seconds.
+#[derive(Default)]
+pub(crate) struct Stop(f32);
+
+impl Stop {
+    /// Whether the driver is served now, at a counter around this place on the ground. One stop
+    /// is served once.
+    pub(crate) fn is_served(
+        &mut self,
+        (place, velocity): (&Transform, &LinearVelocity),
+        counter: Vec2,
+        seconds: f32,
+    ) -> bool {
+        let there = place.translation.xz().distance(counter) < COUNTER + bike::SIZE.z / 2.0;
+        if !there || velocity.length() > STOPPED {
+            self.0 = 0.0;
+            return false;
+        }
+        let before = self.0;
+        self.0 += seconds;
+        before < AT_THE_COUNTER && self.0 >= AT_THE_COUNTER
+    }
+}
 
 /// The money of the player, and how it changed.
 #[derive(Resource, Debug, Clone, Copy, Default, PartialEq)]
@@ -136,17 +161,9 @@ fn deposit(
     bike: Single<(&Transform, &LinearVelocity), With<Bike>>,
     mut purse: ResMut<Purse>,
     mut clients: Query<&mut Client>,
-    mut waited: Local<f32>,
+    mut stop: Local<Stop>,
 ) {
-    let (place, velocity) = *bike;
-    let there = place.translation.xz().distance(KIOSK) < COUNTER + bike::SIZE.z / 2.0;
-    if !there || velocity.length() > STOPPED {
-        *waited = 0.0;
-        return;
-    }
-    let before = *waited;
-    *waited += time.delta_secs();
-    if before < AT_THE_COUNTER && *waited >= AT_THE_COUNTER {
+    if stop.is_served(*bike, KIOSK, time.delta_secs()) {
         let mut visit = None;
         purse.update(|wallet| visit = wallet.deposit(&prices.0));
         if let Some(visit) = visit {
@@ -156,10 +173,12 @@ fn deposit(
     }
 }
 
-/// The next morning comes at once, with its own weather.
-fn end_the_day(
+/// The bike is repaired overnight, even on credit. The next morning comes at once, with its own
+/// weather.
+pub(crate) fn end_the_day(
     prices: Res<Prices>,
     mut day: ResMut<Day>,
+    mut bike: Single<&mut Damage, With<Bike>>,
     mut purse: ResMut<Purse>,
     mut evening: MessageWriter<Evening>,
     mut days: Local<u64>,
@@ -169,7 +188,10 @@ fn end_the_day(
         return;
     }
     let mut fee = 0;
-    purse.update(|wallet| fee = wallet.end_the_day(tariffs));
+    purse.update(|wallet| {
+        bike.0.repair_overnight(wallet, tariffs);
+        fee = wallet.end_the_day(tariffs);
+    });
     evening.write(Evening { fee });
     info!("the day is over, and the owner takes {fee} FCFA");
     *days += 1;

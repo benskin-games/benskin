@@ -16,6 +16,8 @@ pub mod ground;
 pub mod hazard;
 pub mod hud;
 pub mod look;
+pub mod parts;
+pub mod parts_view;
 pub mod props;
 pub mod purse;
 pub mod purse_view;
@@ -46,6 +48,7 @@ impl Plugin for SimulationPlugin {
             client::ClientPlugin,
             ground::GroundPlugin,
             hazard::HazardPlugin,
+            parts::PartsPlugin,
             props::PropsPlugin,
             purse::PursePlugin,
             rides::RidesPlugin,
@@ -69,6 +72,7 @@ pub fn add_game_plugins(app: &mut App, store: impl quality::QualityStore) {
         riders_view::RidersViewPlugin,
         runaway_view::RunawayViewPlugin,
         purse_view::PurseViewPlugin,
+        parts_view::PartsViewPlugin,
         quality::QualityPlugin::new(store),
     ));
 }

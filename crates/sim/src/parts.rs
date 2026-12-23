@@ -29,6 +29,12 @@ const HEADLAMP: f32 = 45.0;
 /// The same with a broken headlamp: later, but always in time to brake.
 const NO_HEADLAMP: f32 = 22.0;
 
+/// Whether a jolt can break something, in metres per second.
+#[must_use]
+pub fn is_hard(jolt: f32) -> bool {
+    jolt.abs() > HARMLESS
+}
+
 /// A part that can break.
 #[derive(Debug, Clone, Copy, PartialEq, Eq)]
 pub enum Part {

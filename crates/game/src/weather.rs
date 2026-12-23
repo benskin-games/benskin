@@ -9,7 +9,11 @@ use benskin_sim::{
 };
 use bevy::prelude::*;
 
-use crate::{bike, client::Client};
+use crate::{
+    bike::{self, Bike},
+    client::Client,
+    parts::Damage,
+};
 
 /// The seed of the day. The same seed always gives the same weather.
 pub const SEED: u64 = 1383;
@@ -146,9 +150,9 @@ fn fill_puddles(
     }
 }
 
-/// Nobody has an umbrella yet, so the weather reaches every client.
-fn tire_clients(day: Res<Day>, mut clients: Query<&mut Client>) {
-    let share = day.weather().patience(false);
+/// Nobody has an umbrella yet, so the weather reaches every client. So does a torn seat.
+fn tire_clients(day: Res<Day>, bike: Single<&Damage, With<Bike>>, mut clients: Query<&mut Client>) {
+    let share = day.weather().patience(false) * bike.0.patience();
     for mut client in &mut clients {
         client.set_patience(share);
     }
