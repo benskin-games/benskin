@@ -48,6 +48,8 @@ struct Ride {
     nose_up: f32,
     /// How far the bike leaned to a side at most, in radians.
     lean: f32,
+    /// How far the bike turned away from the street at most, in radians.
+    turn: f32,
 }
 
 impl Ride {
@@ -68,6 +70,7 @@ fn ride(app: &mut App, throttle: f32, until: f32) -> Ride {
         nose_down: 0.0,
         nose_up: 0.0,
         lean: 0.0,
+        turn: 0.0,
     };
     let mut last = Vec3::ZERO;
     for _ in 0..6_000 {
@@ -87,10 +90,11 @@ fn ride(app: &mut App, throttle: f32, until: f32) -> Ride {
         let above = ride.end.y - bike::SIZE.y / 2.0 - ground;
         ride.lowest = ride.lowest.min(above);
         ride.highest = ride.highest.max(above);
-        let (_, pitch, lean) = bike.rotation.to_euler(EulerRot::YXZ);
+        let (turn, pitch, lean) = bike.rotation.to_euler(EulerRot::YXZ);
         ride.nose_down = ride.nose_down.min(pitch);
         ride.nose_up = ride.nose_up.max(pitch);
         ride.lean = ride.lean.max(lean.abs());
+        ride.turn = ride.turn.max(turn.abs());
         if ride.end.z < until {
             break;
         }
@@ -152,6 +156,13 @@ fn a_careful_bike_stays_on_the_ground() {
 fn the_bike_never_leans_to_a_side() {
     for ride in [&*CAREFUL_RIDE, &*CARELESS_RIDE] {
         assert!(ride.lean < 0.01, "the bike leaned by {} radians", ride.lean);
+    }
+}
+
+#[test]
+fn only_the_controls_turn_the_bike() {
+    for ride in [&*CAREFUL_RIDE, &*CARELESS_RIDE] {
+        assert!(ride.turn < 0.001, "the ground turned the bike by {} radians", ride.turn);
     }
 }
 
