@@ -129,6 +129,8 @@ pub struct RenderChipState {
     blocks: Blocks,
     format: TextureFormat,
     smallest: u32,
+    /// The textures of another format, each with how it packs its texels.
+    others: BTreeMap<TextureId, (Blocks, TextureFormat)>,
     textures: BTreeMap<TextureId, Held>,
     to_render: Sender<ToRender>,
     from_render: Mutex<Receiver<FromRender>>,
@@ -162,10 +164,20 @@ impl RenderChipState {
             blocks,
             format,
             smallest,
+            others: BTreeMap::new(),
             textures: BTreeMap::new(),
             to_render: link.0,
             from_render: Mutex::new(link.1),
         }
+    }
+
+    /// Says that a texture is of `format`, packed as `blocks`, and not as the others.
+    pub fn pack(&mut self, texture: TextureId, blocks: Blocks, format: TextureFormat) {
+        self.others.insert(texture, (blocks, format));
+    }
+
+    fn packing(&self, texture: TextureId) -> (Blocks, TextureFormat) {
+        self.others.get(&texture).copied().unwrap_or((self.blocks, self.format))
     }
 
     /// The image a texture is drawn with now, if any.
@@ -199,14 +211,14 @@ impl<M: TextureSlot> Chip for RenderChip<'_, M> {
         size: u32,
         parts: Vec<FileBytes>,
     ) -> Result<(), ChipError> {
-        let blocks = self.state.blocks;
+        let (blocks, format) = self.state.packing(texture);
         let lengths: Vec<usize> = parts.iter().map(|part| part.len()).collect();
         let places = place_levels(blocks, size, self.state.smallest, &lengths)?;
 
         let mut image = Image::new_uninit(
             Extent3d { width: size, height: size, depth_or_array_layers: 1 },
             TextureDimension::D2,
-            self.state.format,
+            format,
             RenderAssetUsages::RENDER_WORLD,
         );
         image.texture_descriptor.mip_level_count = level_count(size);
@@ -282,15 +294,16 @@ impl<M: TextureSlot> Chip for RenderChip<'_, M> {
 
     fn memory(&self) -> usize {
         let state = &*self.state;
-        let over =
-            |size: u32| if size > state.smallest { state.blocks.chain_bytes(size) } else { 0 };
         state
             .textures
-            .values()
-            .map(|held| {
+            .iter()
+            .map(|(&texture, held)| {
+                let (blocks, _) = state.packing(texture);
+                let over =
+                    |size: u32| if size > state.smallest { blocks.chain_bytes(size) } else { 0 };
                 let coming = held.coming.as_ref().map_or(0, |coming| coming.size);
                 let small = held.small.is_some() || coming == state.smallest;
-                usize::from(small) * state.blocks.chain_bytes(state.smallest)
+                usize::from(small) * blocks.chain_bytes(state.smallest)
                     + over(held.shown.as_ref().map_or(0, |(size, _)| *size))
                     + over(coming)
             })

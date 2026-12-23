@@ -6,6 +6,7 @@ use bevy::prelude::*;
 
 use crate::{
     bike::{Bike, Controls},
+    clouds::Models,
     light::TimeOfDay,
 };
 
@@ -115,18 +116,20 @@ impl Rider {
 }
 
 /// Without this, a model could appear during the measured ride. A model that cannot load does not
-/// hold the ride back: the game shows a grey box.
+/// hold the ride back: the game shows a grey box, or no clouds.
 fn wait_for_models(
     mut commands: Commands,
     assets: Option<Res<AssetServer>>,
     models: Query<&WorldAssetRoot>,
+    clouds: Option<Res<Models>>,
 ) {
     let Some(assets) = assets else { return };
     let settled = |model: &WorldAssetRoot| {
         let state = assets.recursive_dependency_load_state(model.id());
         state.is_loaded() || state.is_failed()
     };
-    if models.iter().all(settled) {
+    let clouds_settled = clouds.is_none_or(|clouds| clouds.missing(&assets));
+    if clouds_settled && models.iter().all(settled) {
         commands.remove_resource::<StillLoading>();
     } else {
         commands.insert_resource(StillLoading);

@@ -50,6 +50,15 @@ fn app() -> App {
     let large = bake(&sample::texture(0, 256), 256, Format::Bc7).unwrap().remove(2);
     files.insert_asset(Path::new("textures/bc7/wrong-size/128.ktx2"), large.bytes);
 
+    for (name, original) in
+        [("solid", sample::texture(3, 128)), ("cut-out", sample::cut_out(3, 128))]
+    {
+        for file in bake(&original, 128, Format::Etc2).unwrap() {
+            let path = format!("textures/etc2/{name}/{}.ktx2", file.size);
+            files.insert_asset(Path::new(&path), file.bytes);
+        }
+    }
+
     let mut app = App::new();
     app.register_asset_source(
         AssetSourceId::Default,
@@ -58,7 +67,9 @@ fn app() -> App {
     .add_plugins((MinimalPlugins, AssetPlugin::default(), TransformPlugin))
     .init_asset::<Image>()
     .init_asset::<StandardMaterial>()
-    .register_asset_loader(ImageLoader::new(CompressedImageFormats::BC));
+    .register_asset_loader(ImageLoader::new(
+        CompressedImageFormats::BC | CompressedImageFormats::ETC2,
+    ));
     app
 }
 
@@ -167,6 +178,17 @@ mod asset_files {
     }
 
     #[test]
+    fn transparent_texture_is_in_the_same_folder_as_the_others() {
+        let mut state = AssetFilesState::new("textures", Encoding::Etc2);
+        state.name(TextureId(1), "sign-bar");
+        state.encode(TextureId(1), Encoding::Etc2Opacity);
+        assert_eq!(
+            state.path(TextureId(1), 256).as_deref(),
+            Some("textures/etc2/sign-bar/256.ktx2")
+        );
+    }
+
+    #[test]
     fn path_names_the_format_the_texture_and_the_size() {
         let mut state = AssetFilesState::new("textures", Encoding::Etc2);
         state.name(TextureId(1), "prop-bench");
@@ -212,6 +234,33 @@ mod render_chip {
         chip(
             &mut adapter,
             ChipCase { pump: &mut |_| answer_whole(&from_main, &to_main), blocks, smallest: 64 },
+        );
+    }
+
+    /// The texture of the port's tests is transparent, on a chip where the others are solid.
+    #[test]
+    fn render_chip_follows_the_port_for_a_transparent_texture() {
+        let link = Link::new();
+        let (solid, clear) = (Encoding::Etc2, Encoding::Etc2Opacity);
+        let mut state = RenderChipState::new(solid.blocks(), texture_format(solid), 64, link.main);
+        state.pack(TextureId(1), clear.blocks(), texture_format(clear));
+        let (mut images, mut materials) =
+            (Assets::<Image>::default(), Assets::<StandardMaterial>::default());
+        let users = BTreeMap::new();
+        let mut adapter = RenderChip {
+            state: &mut state,
+            images: &mut images,
+            materials: &mut materials,
+            users: &users,
+        };
+        let (from_main, to_main) = link.render;
+        chip(
+            &mut adapter,
+            ChipCase {
+                pump: &mut |_| answer_whole(&from_main, &to_main),
+                blocks: clear.blocks(),
+                smallest: 64,
+            },
         );
     }
 
@@ -275,12 +324,17 @@ mod plugin {
 
     /// One object 2 m wide at the origin, drawn with the texture `name`, and a viewer far away.
     fn scene(name: &str) -> Scene {
+        scene_on(Encoding::Bc7, |streams| streams.add(name, 512))
+    }
+
+    /// The same, on a chip that uses `encoding`, with the texture that `add` adds.
+    fn scene_on(encoding: Encoding, add: impl FnOnce(&mut TextureStreams) -> TextureId) -> Scene {
         let mut app = app();
         app.add_plugins(StreamingPlugin::<StandardMaterial>::new(StreamingConfig {
-            encoding: Some(Encoding::Bc7),
+            encoding: Some(encoding),
             ..StreamingConfig::default()
         }));
-        let texture = app.world_mut().resource_mut::<TextureStreams>().add(name, 512);
+        let texture = add(&mut app.world_mut().resource_mut::<TextureStreams>());
         let material = app
             .world_mut()
             .resource_mut::<Assets<StandardMaterial>>()
@@ -325,6 +379,53 @@ mod plugin {
             });
             self.drawn()
         }
+    }
+
+    /// The size drawn from close, the format on the chip, and the bytes the rules count.
+    fn on_a_phone(add: impl FnOnce(&mut TextureStreams) -> TextureId) -> (u32, String, usize) {
+        let mut scene = scene_on(Encoding::Etc2, add);
+        scene.move_viewer(4.0);
+        let size = scene.wait_for(128).unwrap_or(0);
+        let world = scene.app.world();
+        let format = world
+            .resource::<Assets<StandardMaterial>>()
+            .get(&scene.material)
+            .and_then(|material| material.base_color_texture.as_ref())
+            .and_then(|image| world.resource::<Assets<Image>>().get(image))
+            .map_or(String::new(), |image| format!("{:?}", image.texture_descriptor.format));
+        (size, format, world.resource::<TextureStreams>().memory())
+    }
+
+    fn bytes_of_64_and_128_px(encoding: Encoding) -> usize {
+        encoding.blocks().chain_bytes(64) + encoding.blocks().chain_bytes(128)
+    }
+
+    #[test]
+    fn solid_texture_takes_4_bits_a_texel_on_a_phone() {
+        assert_eq!(
+            on_a_phone(|streams| streams.add("solid", 128)),
+            (128, "Etc2Rgb8UnormSrgb".into(), bytes_of_64_and_128_px(Encoding::Etc2))
+        );
+    }
+
+    #[test]
+    fn transparent_texture_keeps_its_opacity_on_a_phone() {
+        assert_eq!(
+            on_a_phone(|streams| streams.add_transparent("cut-out", 128)),
+            (128, "Etc2Rgba8UnormSrgb".into(), bytes_of_64_and_128_px(Encoding::Etc2Opacity))
+        );
+    }
+
+    #[test]
+    fn transparent_texture_on_a_computer_loads_as_any_other() {
+        let mut scene = scene_on(Encoding::Bc7, |streams| streams.add_transparent("whole", 512));
+        assert_eq!(scene.wait_for(64), Some(64));
+    }
+
+    #[test]
+    fn transparent_texture_added_as_solid_is_never_drawn_wrong() {
+        let (size, format, _) = on_a_phone(|streams| streams.add("cut-out", 128));
+        assert_eq!((size, format), (0, String::new()));
     }
 
     #[test]
