@@ -483,7 +483,7 @@ mod tests {
     /// success, until nothing is left to do.
     fn settle(streams: &mut Streams, needs: &[(TextureId, f32)], now: f64) -> Vec<Command> {
         let mut all = Vec::new();
-        for _ in 0..20 {
+        for round in 0.. {
             for &(texture, pixels) in needs {
                 streams.see(texture, pixels);
             }
@@ -491,6 +491,7 @@ mod tests {
             if commands.is_empty() {
                 break;
             }
+            assert!(round < 40, "the textures never settle: {commands:?}");
             for &command in &commands {
                 match command {
                     Command::Load { texture, size } => streams.handle(loaded(texture, size), now),
@@ -581,6 +582,30 @@ mod tests {
             streams.plan(0.0);
             streams.handle(Event::LoadFailed { texture: A, size: 64 }, 0.0);
             assert_eq!((streams.plan(29.0), streams.plan(31.0)), (vec![], vec![load(A, 64)]));
+        }
+
+        #[test]
+        fn textures_are_ready_when_a_smallest_size_cannot_load() {
+            let mut streams = streams(64 * MB);
+            streams.add(A, 512);
+            streams.add(B, 512);
+            streams.plan(0.0);
+            streams.handle(Event::LoadFailed { texture: B, size: 64 }, 0.0);
+            streams.handle(loaded(A, 64), 0.0);
+            streams.plan(0.1);
+            streams.handle(uploaded(A, 64), 0.1);
+            streams.plan(0.2);
+            assert_eq!((streams.is_ready(), streams.shown(B)), (true, 0));
+        }
+
+        #[test]
+        fn textures_stay_ready_while_a_failed_smallest_size_is_tried_again() {
+            let mut streams = streams(64 * MB);
+            streams.add(A, 512);
+            streams.plan(0.0);
+            streams.handle(Event::LoadFailed { texture: A, size: 64 }, 0.0);
+            streams.plan(31.0);
+            assert!(streams.is_ready());
         }
 
         #[test]
@@ -760,6 +785,44 @@ mod tests {
         }
 
         #[test]
+        fn texture_that_moves_away_a_little_ends_at_the_middle_size() {
+            let mut streams = ready(64 * MB, 2048);
+            settle(&mut streams, &[(A, 900.0)], 1.0);
+            settle(&mut streams, &[(A, 300.0)], 2.0);
+            assert_eq!(streams.shown(A), 512);
+        }
+
+        #[test]
+        fn memory_of_the_big_size_comes_back_at_the_middle_size() {
+            let mut streams = ready(64 * MB, 2048);
+            settle(&mut streams, &[(A, 900.0)], 1.0);
+            settle(&mut streams, &[(A, 300.0)], 2.0);
+            assert_eq!(streams.memory(), chain(64) + chain(512));
+        }
+
+        #[test]
+        fn need_that_does_not_change_sends_nothing_more() {
+            let mut streams = ready(64 * MB, 2048);
+            settle(&mut streams, &[(A, 900.0)], 1.0);
+            settle(&mut streams, &[(A, 300.0)], 2.0);
+            streams.see(A, 300.0);
+            assert_eq!(streams.plan(3.0), []);
+        }
+
+        #[test]
+        fn shrinking_texture_frees_room_for_a_growing_one_in_the_same_plan() {
+            // Room for one texture at 2048 px, and for one change.
+            let mut streams = streams(2 * chain(64) + chain(2048) + chain(1024));
+            streams.add(A, 2048);
+            streams.add(B, 2048);
+            settle(&mut streams, &[(A, 1900.0)], 1.0);
+            streams.see(A, 10.0);
+            streams.see(B, 1900.0);
+            let commands = streams.plan(2.0);
+            assert!(commands.contains(&load(B, 128)), "{commands:?}");
+        }
+
+        #[test]
         fn big_size_stays_on_screen_until_the_middle_size_is_on_the_chip() {
             let mut streams = ready(64 * MB, 2048);
             settle(&mut streams, &[(A, 900.0)], 1.0);
@@ -845,6 +908,55 @@ mod tests {
             let mut streams = with_a_failed_512();
             let commands = settle(&mut streams, &[(A, 1500.0)], 20.0);
             assert!(!commands.contains(&load(A, 1024)), "{commands:?}");
+        }
+
+        /// A texture at 512 px that needs 256 px, whose 128 px file has just failed.
+        fn with_a_failed_128_under_a_shown_512() -> Streams {
+            let mut streams = ready(64 * MB, 2048);
+            settle(&mut streams, &[(A, 400.0)], 1.0);
+            streams.see(A, 170.0);
+            streams.plan(2.0);
+            streams.handle(Event::LoadFailed { texture: A, size: 128 }, 2.0);
+            streams.handle(loaded(A, 256), 2.0);
+            streams
+        }
+
+        #[test]
+        fn small_file_that_fails_leaves_the_big_size_on_screen() {
+            let mut streams = with_a_failed_128_under_a_shown_512();
+            settle(&mut streams, &[(A, 170.0)], 3.0);
+            assert_eq!(streams.shown(A), 512);
+        }
+
+        #[test]
+        fn big_size_stays_when_the_texture_is_close_again_after_a_small_file_failed() {
+            let mut streams = with_a_failed_128_under_a_shown_512();
+            settle(&mut streams, &[(A, 170.0)], 3.0);
+            let commands = settle(&mut streams, &[(A, 400.0)], 4.0);
+            assert_eq!((streams.shown(A), commands), (512, vec![]));
+        }
+
+        #[test]
+        fn small_file_that_failed_is_not_asked_for_again_too_soon() {
+            let mut streams = with_a_failed_128_under_a_shown_512();
+            let commands = settle(&mut streams, &[(A, 170.0)], 3.0);
+            assert!(!commands.contains(&load(A, 128)), "{commands:?}");
+        }
+
+        #[test]
+        fn far_texture_still_falls_to_the_smallest_size_after_a_small_file_failed() {
+            let mut streams = with_a_failed_128_under_a_shown_512();
+            settle(&mut streams, &[(A, 10.0)], 3.0);
+            assert_eq!(streams.shown(A), 64);
+        }
+
+        #[test]
+        fn file_nobody_asked_for_does_not_count_as_loaded() {
+            let mut streams = ready(64 * MB, 2048);
+            streams.handle(loaded(A, 128), 1.0);
+            streams.handle(loaded(A, 256), 1.0);
+            streams.see(A, 200.0);
+            assert_eq!(streams.plan(1.1), [load(A, 128), load(A, 256)]);
         }
 
         #[test]
@@ -1064,6 +1176,61 @@ mod tests {
             }
             let grown = (0..count).filter(|&index| streams.shown(TextureId(index)) > 64).count();
             assert!(grown > 0, "no texture ever grew");
+        }
+
+        /// Any needs that stop changing lead to a rest: the commands end, every texture has
+        /// the size it was granted, and the budget holds on the way.
+        #[test]
+        fn needs_that_stop_changing_always_come_to_rest() {
+            let mut seed = 0x9e37_79b9_7f4a_7c15_u64;
+            let mut random = move |below: u64| {
+                seed ^= seed << 13;
+                seed ^= seed >> 7;
+                seed ^= seed << 17;
+                seed % below
+            };
+            for case in 0..200 {
+                let count = 12;
+                let budget = [2, 4, 8, 16, 64][random(5) as usize] * MB;
+                let mut streams = streams(budget);
+                for index in 0..count {
+                    streams.add(TextureId(index), [512, 1024, 2048][random(3) as usize]);
+                }
+                for phase in 0..6 {
+                    let needs: Vec<(TextureId, f32)> = (0..count)
+                        .map(|index| {
+                            let need =
+                                [5.0, 90.0, 170.0, 300.0, 450.0, 900.0, 1800.0][random(7) as usize];
+                            (TextureId(index), need)
+                        })
+                        .collect();
+                    for round in 0.. {
+                        for &(texture, pixels) in &needs {
+                            streams.see(texture, pixels);
+                        }
+                        let commands = streams.plan(0.0);
+                        assert!(
+                            streams.memory() <= budget,
+                            "case {case}, phase {phase}: over the budget"
+                        );
+                        if commands.is_empty() {
+                            break;
+                        }
+                        assert!(round < 60, "case {case}, phase {phase}: no rest, {commands:?}");
+                        for command in commands {
+                            match command {
+                                Command::Load { texture, size } => {
+                                    streams.handle(loaded(texture, size), 0.0)
+                                }
+                                Command::Upload { texture, size } => {
+                                    streams.handle(uploaded(texture, size), 0.0)
+                                }
+                                _ => {}
+                            }
+                        }
+                    }
+                }
+            }
         }
     }
 
