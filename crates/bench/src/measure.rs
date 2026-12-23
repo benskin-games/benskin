@@ -8,7 +8,7 @@ use bevy::{
     prelude::*,
     render::{ExtractSchedule, RenderApp, renderer::RenderAdapterInfo},
     time::TimeSystems,
-    window::{Monitor, PrimaryWindow},
+    window::{ExitSystems, Monitor, PrimaryWindow},
     winit::WinitSettings,
 };
 
@@ -111,7 +111,8 @@ impl Plugin for BenchPlugin {
                 (
                     finish_loading.run_if(|run: Res<Run>| run.stage == Stage::Loading),
                     finish.run_if(|run: Res<Run>| run.stage == Stage::Over),
-                    refuse_an_early_end,
+                    // After Bevy closes the window, or the end would pass for a success.
+                    refuse_an_early_end.after(ExitSystems),
                 )
                     .chain(),
             );
@@ -348,5 +349,46 @@ fn refuse_an_early_end(mut exits: ResMut<Messages<AppExit>>, finished: Option<Re
     if finished.is_none() && !exits.is_empty() {
         error!("the run stopped before its end: there is no report");
         exits.write(AppExit::error());
+    }
+}
+
+#[cfg(test)]
+mod tests {
+    use bevy::app::SubApp;
+
+    use super::*;
+
+    /// An app whose renderer has a schedule, but draws nothing.
+    fn app_with_a_renderer() -> App {
+        let mut app = App::new();
+        app.insert_sub_app(RenderApp, SubApp::new());
+        app
+    }
+
+    #[test]
+    fn the_game_waits_where_it_meets_the_renderer() {
+        let slow_by = Duration::from_millis(5);
+        let options = BenchOptions { slow_by, ..default() };
+        let mut app = app_with_a_renderer();
+        BenchPlugin::new(options).unwrap().slow_down(&mut app);
+
+        let start = Instant::now();
+        app.sub_app_mut(RenderApp).world_mut().run_schedule(ExtractSchedule);
+        assert!(start.elapsed() >= slow_by, "{:?}", start.elapsed());
+    }
+
+    #[test]
+    fn a_scene_with_a_renderer_is_not_loaded_before_it_draws() {
+        let mut app = app_with_a_renderer();
+        app.add_plugins(BenchPlugin::new(BenchOptions::default()).unwrap());
+        assert!(!app.world().resource::<Drawn>().is_complete());
+    }
+
+    #[test]
+    fn a_window_in_the_background_keeps_its_speed() {
+        let mut app = App::new();
+        app.add_plugins(BenchPlugin::new(BenchOptions::default()).unwrap());
+        let settings = app.world().resource::<WinitSettings>();
+        assert_eq!(settings.unfocused_mode, WinitSettings::continuous().unfocused_mode);
     }
 }

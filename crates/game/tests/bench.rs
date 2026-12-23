@@ -41,7 +41,8 @@ fn ride(seed: u64, seconds: u64, frame_ms: u64) -> Result<Ride> {
 
 #[test]
 fn the_same_seed_rides_the_same_way_at_any_frame_rate() {
-    let slow = ride(16, 15, 16).unwrap().report.path;
+    // More than three steps in each frame: the rider must see where each of them ends.
+    let slow = ride(16, 15, 50).unwrap().report.path;
     let fast = ride(16, 15, 7).unwrap().report.path;
     assert!(slow.is_some());
     assert_eq!(slow, fast);
@@ -71,4 +72,11 @@ fn two_minutes_cover_the_whole_street_both_ways_without_leaving_it() {
 fn the_report_says_that_nobody_chases_the_bike() {
     let report = ride(16, 1, 16).unwrap().report;
     assert!(report.notes.iter().any(|note| note.contains("no chase")), "{:?}", report.notes);
+}
+
+#[test]
+fn a_store_build_does_not_contain_the_bench() {
+    let manifest = include_str!("../Cargo.toml");
+    let default = manifest.lines().find(|line| line.starts_with("default ="));
+    assert!(default.is_none_or(|features| !features.contains("bench")), "{default:?}");
 }

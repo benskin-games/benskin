@@ -5,7 +5,7 @@ use std::time::Duration;
 use benskin_bench::{
     BenchOptions, BenchPlugin, BudgetError, Finished, Report, Scene, StillLoading,
 };
-use bevy::{prelude::*, time::TimeUpdateStrategy};
+use bevy::{prelude::*, time::TimeUpdateStrategy, window::ExitSystems};
 
 /// Counts the steps of the scene. A bench that starts the scene early gives a wrong count.
 #[derive(Resource, Default)]
@@ -133,6 +133,18 @@ fn closing_the_game_early_is_an_error() {
 }
 
 #[test]
+fn a_window_that_closes_at_the_end_of_a_frame_is_an_error() {
+    let mut app = app(500, 2_000).unwrap();
+    // As Bevy does when the last window closes.
+    let close = |mut exits: MessageWriter<AppExit>| {
+        exits.write(AppExit::Success);
+    };
+    app.add_systems(Last, close.in_set(ExitSystems));
+    frame(&mut app, 10);
+    assert!(app.should_exit().is_some_and(|exit| exit.is_error()));
+}
+
+#[test]
 fn the_report_repeats_what_the_scene_says() {
     let mut app = app(500, 2_000).unwrap();
     app.insert_resource(Scene {
@@ -204,4 +216,12 @@ fn a_game_slowed_down_on_purpose_reports_it() {
     let report = &app.world().resource::<Finished>().0;
     assert!(report.frame_ms.unwrap().median >= 5.0, "{:?}", report.frame_ms);
     assert_eq!(report.slowed_by_ms, 5.0);
+}
+
+#[test]
+fn the_time_of_the_fixed_step_is_the_physics_time() {
+    let mut app = app(100, 300).unwrap();
+    app.add_systems(FixedUpdate, || std::thread::sleep(Duration::from_millis(2)));
+    let physics_ms = finish(&mut app, 16).unwrap().physics_ms.unwrap();
+    assert!(physics_ms.median >= 2.0, "{physics_ms:?}");
 }

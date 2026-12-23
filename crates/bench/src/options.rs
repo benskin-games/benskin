@@ -174,6 +174,22 @@ mod tests {
     }
 
     #[test]
+    fn a_report_goes_where_git_ignores_it() {
+        let output = read("").unwrap().output.unwrap();
+        assert!(output.starts_with("target/bench"), "{}", output.display());
+    }
+
+    #[test]
+    fn the_window_waits_for_the_screen_only_when_asked() {
+        let mode = |line| {
+            let window = read(line).unwrap().window("test").primary_window.unwrap();
+            window.present_mode
+        };
+        assert_eq!(mode(""), PresentMode::AutoNoVsync);
+        assert_eq!(mode("--refresh-limit"), PresentMode::AutoVsync);
+    }
+
+    #[test]
     fn the_picture_has_the_size_that_was_asked() {
         assert_eq!(read("").unwrap().size, UVec2::new(1280, 720));
         assert_eq!(read("--size 320x180").unwrap().size, UVec2::new(320, 180));

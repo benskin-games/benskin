@@ -35,6 +35,7 @@ const run = {
   triangles: { median: 900, p99: 1000, worst: 1000 },
   draw_calls: { median: 6, p99: 8, worst: 8 },
   memory_mb: 200,
+  measured_s: 120.01,
   budgets: { frame_ms: 16.7, physics_ms: 3, triangles: 60000, draw_calls: 100, memory_mb: 400 },
 };
 
@@ -89,8 +90,17 @@ test("warns when the two runs do not compare", () => {
   assert.match(text, /path.*abc.*def/);
 });
 
+test("warns when one run is much shorter", () => {
+  assert.match(compare({ measured_s: 10.02 }), /WARNING.*seconds measured.*120.*10/);
+});
+
+test("warns when a budget changed between the two reports", () => {
+  assert.match(compare({ budgets: { ...run.budgets, frame_ms: 20 } }), /WARNING.*budgets/);
+});
+
 test("two runs of the same setup raise no warning", () => {
-  assert.doesNotMatch(compare({ commit: "2222222222222222" }), /WARNING/);
+  const text = compare({ commit: "2222222222222222", measured_s: 120.04 });
+  assert.doesNotMatch(text, /WARNING/);
 });
 
 test("repeats that a run is not a result", () => {

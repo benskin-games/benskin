@@ -196,17 +196,14 @@ impl Report {
     pub fn table(&self) -> String {
         let doubts = self.doubts();
         let mut lines = vec![format!("Bench of \"{}\", commit {}", self.scene, self.commit)];
-        if let Some(graphics) = &self.graphics {
-            lines.push(format!(
-                "Graphics chip: {} ({}), {}",
-                graphics.chip,
-                graphics.kind.name(),
-                graphics.api
-            ));
-        }
-        let [width, height] = self.resolution.unwrap_or_default();
+        let graphics = self.graphics.as_ref().map(|graphics| {
+            format!("{} ({}), {}", graphics.chip, graphics.kind.name(), graphics.api)
+        });
+        lines.push(format!("Graphics chip: {}", graphics.as_deref().unwrap_or(NOT_MEASURED)));
+        let pixels = self.resolution.map(|[width, height]| format!("{width}x{height}"));
         lines.push(format!(
-            "{width}x{height} pixels, quality tier: {}, refresh limit: {}",
+            "Pixels: {}, quality tier: {}, refresh limit: {}",
+            pixels.as_deref().unwrap_or(NOT_MEASURED),
             self.tier_name(),
             self.refresh_limit_state()
         ));
@@ -492,6 +489,13 @@ mod tests {
         let report = Report { quality_tier: None, ..report() };
         let table = report.table();
         assert!(row(&table, "Draw calls, most").ends_with("| 100 | - |"), "{table}");
+    }
+
+    #[test]
+    fn the_table_guesses_no_picture() {
+        let table = Report { resolution: None, graphics: None, ..report() }.table();
+        assert!(table.contains("Graphics chip: not measured"), "{table}");
+        assert!(table.contains("Pixels: not measured"), "{table}");
     }
 
     #[test]

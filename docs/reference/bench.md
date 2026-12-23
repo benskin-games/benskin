@@ -1,6 +1,6 @@
 # The bench
 
-`crates/bench` measures any Bevy scene and knows nothing about Benskin. `just bench` uses it on
+`crates/bench` measures any 3D scene of Bevy and knows nothing about Benskin. `just bench` uses it on
 the street.
 
 ## Options
@@ -17,7 +17,7 @@ the street.
 
 | Stage | Ends when | In the report |
 |---|---|---|
-| Loading | Something is drawn, no shader is missing for 5 frames, and no `StillLoading` resource exists | `loading_s`, from the start of the program |
+| Loading | A mesh is drawn, no shader is missing for 5 frames, and no `StillLoading` resource exists | `loading_s`, from the start of the program |
 | Warm-up | 5 seconds of the scene passed | Only its length |
 | Measuring | The asked time of the scene passed | Everything else |
 
@@ -42,6 +42,9 @@ A number that the system cannot give is the text `not measured`.
 
 `median`, `p99` and `worst` are the middle, the 99th percentile and the largest. `p99` is always a
 number that was measured. The limits come from [the budgets](budgets.md), and nowhere else.
+
+`quality_tier` is `none` until the scene sets one in `Scene`. The limits for triangles and draw calls
+belong to the lowest tier, so the table judges them only there.
 
 Final passes over the whole picture, such as tone mapping, are not in `draw_calls`.
 

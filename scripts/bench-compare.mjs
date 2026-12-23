@@ -33,6 +33,9 @@ const SETUP = [
   ["quality tier", (run) => run.quality_tier],
   ["refresh limit", (run) => run.refresh_limit],
   ["slowed down on purpose (ms)", (run) => run.slowed_by_ms],
+  // Whole seconds: the last frame ends a little after the asked time.
+  ["seconds measured", (run) => Math.round(run.measured_s)],
+  ["budgets", (run) => run.budgets],
 ];
 
 function read(path) {
