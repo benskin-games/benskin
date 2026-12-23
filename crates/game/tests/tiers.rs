@@ -72,7 +72,7 @@ fn lit_street_lamps(app: &mut App) -> usize {
 fn shadows(app: &mut App) -> (bool, Vec<f32>) {
     let world = app.world_mut();
     let mut suns = world.query::<(&DirectionalLight, &CascadeShadowConfig)>();
-    let (sun, cascades) = suns.single(world).unwrap();
+    let Ok((sun, cascades)) = suns.single(world) else { unreachable!("not one sun") };
     (sun.shadow_maps_enabled, cascades.bounds.clone())
 }
 
@@ -100,7 +100,8 @@ fn each_tier_fills_the_settings_of_the_light() {
 fn look_from(app: &mut App, z: f32) {
     let world = app.world_mut();
     let mut cameras = world.query_filtered::<&mut Camera, With<Camera3d>>();
-    cameras.single_mut(world).unwrap().is_active = false;
+    let Ok(mut camera) = cameras.single_mut(world) else { unreachable!("not one camera") };
+    camera.is_active = false;
     world.spawn((Camera3d::default(), Transform::from_xyz(0.0, 4.5, z)));
 }
 
