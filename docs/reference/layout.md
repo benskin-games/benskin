@@ -2,7 +2,7 @@
 
 | Path | Holds | Depends on |
 |---|---|---|
-| `crates/sim` | Rules of encounters, potholes, puddles, goats, client comfort, money, simulated days | No engine |
+| `crates/sim` | Rules of encounters, potholes, puddles, goats, weather, client comfort, money, purchases, simulated days | No engine |
 | `crates/game` | Bike, clients, street with bumps, potholes, puddles and goats, camera, input | Bevy, Avian, `crates/sim` |
 | `crates/updater` | Desktop updates | Velopack |
 | `data/tariffs.toml` | Every price and duration | Nothing |

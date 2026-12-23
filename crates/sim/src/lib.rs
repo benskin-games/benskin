@@ -5,8 +5,10 @@ pub mod comfort;
 pub mod day;
 pub mod hazard;
 pub mod passenger;
+pub mod shop;
 pub mod tariffs;
 pub mod wallet;
+pub mod weather;
 
 /// What an encounter costs the rider.
 #[derive(Debug, Clone, Copy, Default, PartialEq, Eq)]
