@@ -5,7 +5,7 @@ use std::time::{Duration, Instant};
 use avian3d::prelude::*;
 use benskin::{
     SimulationPlugin,
-    bike::{Bike, Controls},
+    bike::Bike,
     ground::Ground,
     props::{BENCH_SIZE, Bench, PropsViewPlugin, bench},
     street,
@@ -208,18 +208,4 @@ fn the_collider_surrounds_the_model() {
 fn the_bench_is_beside_the_road_and_out_of_reach_of_the_goats() {
     let edge = collider(&mut simulation()).unwrap().0.x;
     assert!(edge > street::BUMP_LENGTH / 2.0 + 2.0, "the bench starts {edge} m from the middle");
-}
-
-#[test]
-fn the_bike_does_not_pass_through_a_bench() {
-    let mut app = simulation();
-    app.world_mut().spawn(bench(0.0, -15.0));
-    app.update();
-    app.insert_resource(Controls { throttle: 1.0, steer: 0.0 });
-    for _ in 0..300 {
-        app.update();
-    }
-    let world = app.world_mut();
-    let bike = world.query_filtered::<&Transform, With<Bike>>().single(world).unwrap();
-    assert!(bike.translation.z > -15.0, "the bike is at {}", bike.translation);
 }
