@@ -108,21 +108,26 @@ fn someone_who_jumps_away_from_a_slow_bike_leaves_the_client_calm() {
     assert_eq!(mood_after_a_scare(0.3, -32.0), Some(Mood::Calm));
 }
 
+/// A player who only holds the throttle is stopped, and rides on once the herd has passed.
 #[test]
-fn a_bike_never_rides_through_a_herd() {
+fn a_herd_stops_a_bike_until_it_has_passed() {
     let mut app = street_with(Kind::Herd, 2, HERE);
     while !crossers(&mut app).iter().any(|(who, at)| *who == Who::Zebu && at.x.abs() < 0.8) {
         app.update();
     }
     app.insert_resource(Controls { throttle: 1.0, steer: 0.0 });
-    for _ in 0..6 * STEPS_PER_SECOND {
+    let mut steps = 0;
+    while bike(&mut app).z > HERE - 5.0 {
         app.update();
+        steps += 1;
         let bike = bike(&mut app);
+        assert!(steps < 40 * STEPS_PER_SECOND, "still behind the herd, at {bike}");
         for (who, zebu) in crossers(&mut app) {
             let inside = (bike.x - zebu.x).abs() < 1.0 && (bike.z - zebu.z).abs() < 0.6;
             assert!(who != Who::Zebu || !inside, "the bike at {bike} is in the zebu at {zebu}");
         }
     }
+    assert!(steps > 6 * STEPS_PER_SECOND, "the herd never stopped the bike");
 }
 
 #[test]

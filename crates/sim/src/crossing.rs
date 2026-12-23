@@ -43,6 +43,9 @@ const ROOM: f32 = 0.35;
 const STANDS: f32 = 1.0;
 /// How close anyone comes to a bike that stands in the way.
 const KEEPS_OFF: f32 = 0.6;
+/// How deep a bike must stand in the way of a herd or a cart to stop it. One that waits with its
+/// front wheel against them does not.
+const IN_THE_WAY: f32 = 0.15;
 /// How long a hen runs, walks or stands before it changes its mind.
 const CHANGES_MIND: f32 = 0.7;
 
@@ -261,7 +264,8 @@ impl Bike {
         let beside = (self.along - member.along).abs();
         let before = (self.across - member.across) * direction;
         let near = self.half_width + member.who.half_length() + KEEPS_OFF;
-        beside < self.half_length + member.who.half_width() + ROOM && (0.0..near).contains(&before)
+        let room = if member.who.is_solid() { -IN_THE_WAY } else { ROOM };
+        beside < self.half_length + member.who.half_width() + room && (0.0..near).contains(&before)
     }
 }
 
@@ -722,6 +726,20 @@ mod tests {
             assert!(!party.members().iter().any(|member| overlaps(&bike, member)));
         }
         assert!(party.members().iter().any(Member::is_on_the_road));
+    }
+
+    #[test]
+    fn a_herd_and_a_handcart_go_on_past_a_bike_that_waits_right_beside_them() {
+        for (kind, widest) in [(Kind::Herd, 1.35), (Kind::Handcart, 0.55)] {
+            let mut party = Party::new(kind, 3);
+            let from = party.members()[0].across.signum();
+            let bike = bike(0.0, widest + 0.95, 0.0);
+            let across = (0..(60.0 / STEP) as u32).any(|_| {
+                party.step(&[bike], STEP);
+                party.members().iter().all(|it| it.across.signum() != from && !it.is_on_the_road())
+            });
+            assert!(across, "{kind:?} never went past the bike");
+        }
     }
 
     #[test]
