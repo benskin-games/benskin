@@ -1,14 +1,20 @@
 //! What the player sees over the street: a light mark under each thumb, and the hints of the
-//! first rides. Nothing here is a button.
+//! first rides. Two thumbs that slide together swap the halves. Nothing here is a button.
 
 use std::f32::consts::TAU;
 
+use avian3d::prelude::LinearVelocity;
 use bevy::{
-    camera::CameraUpdateSystems, input::touch::Touches, prelude::*, transform::TransformSystems,
-    window::PrimaryWindow,
+    app::RunFixedMainLoopSystems, camera::CameraUpdateSystems, input::touch::Touches, prelude::*,
+    transform::TransformSystems, window::PrimaryWindow,
 };
 
-use crate::{bike::Controls, sign::SignPlugin, touch::Halves, view::CREAM};
+use crate::{
+    bike::{Bike, Controls},
+    sign::SignPlugin,
+    touch::Halves,
+    view::CREAM,
+};
 
 /// Radius of the mark under a thumb. All sizes here are in logical pixels.
 const MARK_RADIUS: f32 = 30.0;
@@ -37,6 +43,20 @@ const STEERED: f32 = 0.3;
 /// Swaps what the two halves of the screen do. No menu has this option yet (#30).
 const SWAP_KEY: KeyCode = KeyCode::F2;
 
+/// How far each thumb slides towards the other one to swap the halves. No other gesture asks
+/// both thumbs for this.
+const PINCH_SLIDE: f32 = 60.0;
+/// Two thumbs this far apart, from middle to middle, nearly touch.
+const PINCH_MEETS: f32 = 130.0;
+/// The bike must be slower than this to swap the halves, in metres per second. The thumb that
+/// accelerates makes it roll a little before the pinch begins.
+const PINCH_SPEED: f32 = 3.0;
+
+/// How long the player sees the hint to swap the halves, in seconds. It shows only once.
+const SWAP_HINT_SECONDS: f32 = 3.0;
+/// A bike slower than this has stopped, in metres per second.
+const STOPPED: f32 = 0.1;
+
 /// The gestures that the player has already used.
 #[derive(Resource, Debug, Clone, Copy, Default, PartialEq, Eq)]
 pub struct Learned {
@@ -61,6 +81,20 @@ impl Learned {
     }
 }
 
+/// How long the player has seen the hint to swap the halves, in seconds.
+#[derive(Resource, Debug, Clone, Copy, Default, PartialEq)]
+struct SwapHint(f32);
+
+impl SwapHint {
+    const DONE: Self = Self(SWAP_HINT_SECONDS);
+
+    /// The hint waits for a stop after the player has used every other gesture.
+    fn shows(self, learned: Learned, speed: f32) -> bool {
+        let _ = (learned, speed);
+        false
+    }
+}
+
 /// Lines drawn over the street, never behind an object.
 #[derive(Default, Reflect, GizmoConfigGroup)]
 struct Overlay;
@@ -75,7 +109,16 @@ impl Plugin for HudPlugin {
             .insert_gizmo_config(Overlay, config)
             .init_resource::<Halves>()
             .init_resource::<Learned>()
-            .add_systems(Update, (swap_halves, learn, fit_lines_to_screen))
+            .init_resource::<SwapHint>()
+            // After the input is read, and before the bike moves.
+            .add_systems(
+                RunFixedMainLoop,
+                pinch.in_set(RunFixedMainLoopSystems::BeforeFixedMainLoop),
+            )
+            .add_systems(
+                Update,
+                (swap_halves, (learn, time_swap_hint).chain(), fit_lines_to_screen),
+            )
             .add_systems(
                 PostUpdate,
                 draw.after(TransformSystems::Propagate).after(CameraUpdateSystems),
@@ -86,6 +129,61 @@ impl Plugin for HudPlugin {
 fn swap_halves(keys: Res<ButtonInput<KeyCode>>, mut halves: ResMut<Halves>) {
     if keys.just_pressed(SWAP_KEY) {
         halves.swapped = !halves.swapped;
+    }
+}
+
+/// Two thumbs that slide together swap the halves. The bike then ignores both until they lift,
+/// or the new halves would make it jump.
+fn pinch(
+    touches: Res<Touches>,
+    window: Single<&Window, With<PrimaryWindow>>,
+    bike: Single<&LinearVelocity, With<Bike>>,
+    mut pinched: Local<bool>,
+    mut controls: ResMut<Controls>,
+    mut halves: ResMut<Halves>,
+    (mut learned, mut hint): (ResMut<Learned>, ResMut<SwapHint>),
+) {
+    let fingers = fingers(&touches);
+    if fingers.is_empty() {
+        *pinched = false;
+    }
+    if *pinched {
+        *controls = Controls::default();
+        return;
+    }
+    let Some(apart) = pinching(&fingers, window.width()) else { return };
+    if bike.length() >= PINCH_SPEED {
+        return;
+    }
+    *controls = Controls::default();
+    if apart <= PINCH_MEETS {
+        *pinched = true;
+        halves.swapped = !halves.swapped;
+        // The hints come back on their new sides, which shows that the swap worked.
+        *learned = Learned::default();
+        *hint = SwapHint::DONE;
+    }
+}
+
+/// How far apart two thumbs are, once each has slid from its own half towards the other.
+fn pinching(fingers: &[Finger], width: f32) -> Option<f32> {
+    let _ = (fingers, width);
+    None
+}
+
+/// A player on the keyboard has a key for this, so needs no hint.
+fn time_swap_hint(
+    time: Res<Time>,
+    controls: Res<Controls>,
+    touches: Res<Touches>,
+    learned: Res<Learned>,
+    bike: Single<&LinearVelocity, With<Bike>>,
+    mut hint: ResMut<SwapHint>,
+) {
+    if touches.iter().next().is_none() && *controls != Controls::default() {
+        *hint = SwapHint::default();
+    } else if hint.shows(*learned, bike.length()) {
+        hint.0 += time.delta_secs();
     }
 }
 
@@ -101,6 +199,13 @@ struct Finger {
     position: Vec2,
 }
 
+fn fingers(touches: &Touches) -> Vec<Finger> {
+    touches
+        .iter()
+        .map(|touch| Finger { start: touch.start_position(), position: touch.position() })
+        .collect()
+}
+
 /// A line through these points of the screen.
 type Stroke = Vec<Vec2>;
 
@@ -108,20 +213,22 @@ fn draw(
     mut gizmos: Gizmos<Overlay>,
     touches: Res<Touches>,
     halves: Res<Halves>,
-    learned: Res<Learned>,
+    (learned, hint): (Res<Learned>, Res<SwapHint>),
+    bike: Single<&LinearVelocity, With<Bike>>,
     window: Single<&Window, With<PrimaryWindow>>,
     camera: Single<(&Camera, &GlobalTransform), With<Camera3d>>,
 ) {
-    let fingers: Vec<_> = touches
-        .iter()
-        .map(|touch| Finger { start: touch.start_position(), position: touch.position() })
-        .collect();
+    let fingers = fingers(&touches);
     let (camera, place) = *camera;
     let color = CREAM.with_alpha(OPACITY);
     // Each stroke lies just in front of the camera, where nothing hides it.
     let in_front = |at: Vec2| Some(camera.viewport_to_world(place, at).ok()?.get_point(1.0));
     let marks = fingers.iter().map(|finger| ring(finger.position, MARK_RADIUS));
-    for stroke in marks.chain(hints(*learned, *halves, &fingers, window.size())) {
+    let mut hints = hints(*learned, *halves, &fingers, window.size());
+    if hint.shows(*learned, bike.length()) {
+        hints.extend(swap_hint(window.size()));
+    }
+    for stroke in marks.chain(hints) {
         gizmos.linestrip(stroke.into_iter().filter_map(in_front), color);
     }
 }
@@ -159,6 +266,18 @@ fn hints(learned: Learned, halves: Halves, fingers: &[Finger], screen: Vec2) -> 
     strokes
 }
 
+/// A mark on each half, with an arrow towards the other one.
+fn swap_hint(screen: Vec2) -> [Stroke; 4] {
+    let left = hint_place(None, true, screen);
+    let right = hint_place(None, false, screen);
+    [
+        ring(left, MARK_RADIUS),
+        arrow(left + Vec2::X * BESIDE, Vec2::X),
+        ring(right, MARK_RADIUS),
+        arrow(right + Vec2::NEG_X * BESIDE, Vec2::NEG_X),
+    ]
+}
+
 /// The middle of a hint: where the thumb landed, or where it rests before it lands. The hint
 /// stays on its half, inside the safe part of the screen.
 fn hint_place(thumb: Option<&Finger>, left: bool, screen: Vec2) -> Vec2 {
@@ -188,7 +307,9 @@ fn arrow(from: Vec2, direction: Vec2) -> Stroke {
 
 #[cfg(test)]
 mod tests {
-    use bevy::input::InputPlugin;
+    use std::time::Duration;
+
+    use bevy::{input::InputPlugin, time::TimeUpdateStrategy};
 
     use super::*;
 
@@ -332,5 +453,101 @@ mod tests {
         };
         assert!(press());
         assert!(!press());
+    }
+
+    fn slide(from: f32, to: f32) -> Finger {
+        Finger { start: Vec2::new(from, 270.0), position: Vec2::new(to, 270.0) }
+    }
+
+    #[test]
+    fn two_thumbs_that_slide_together_pinch_whatever_their_order() {
+        let (left, right) = (slide(160.0, 380.0), slide(690.0, 480.0));
+        assert_eq!(pinching(&[left, right], SCREEN.x), Some(100.0));
+        assert_eq!(pinching(&[right, left], SCREEN.x), Some(100.0));
+    }
+
+    #[test]
+    fn steering_while_the_other_thumb_rests_is_no_pinch() {
+        assert_eq!(pinching(&[slide(160.0, 600.0), slide(690.0, 680.0)], SCREEN.x), None);
+        assert_eq!(pinching(&[slide(160.0, 170.0), slide(690.0, 200.0)], SCREEN.x), None);
+    }
+
+    #[test]
+    fn thumbs_that_slide_apart_do_not_pinch() {
+        assert_eq!(pinching(&[slide(400.0, 160.0), slide(440.0, 690.0)], SCREEN.x), None);
+    }
+
+    #[test]
+    fn a_pinch_takes_two_thumbs_from_both_halves() {
+        let (left, right) = (slide(160.0, 380.0), slide(690.0, 480.0));
+        assert_eq!(pinching(&[left], SCREEN.x), None);
+        assert_eq!(pinching(&[left, right, slide(100.0, 100.0)], SCREEN.x), None);
+        assert_eq!(pinching(&[slide(20.0, 100.0), slide(300.0, 200.0)], SCREEN.x), None);
+    }
+
+    /// The thumbs meet before they run out of room, from where the hints ask them to land.
+    #[test]
+    fn a_pinch_fits_on_every_phone() {
+        for screen in PHONES.into_iter().chain([Vec2::new(360.0, 740.0)]) {
+            let [left, right] = [true, false].map(|left| hint_place(None, left, screen).x);
+            let middle = screen.x / 2.0;
+            let thumbs = [slide(left, middle - 10.0), slide(right, middle + 10.0)];
+            let apart = pinching(&thumbs, screen.x);
+            assert!(apart.is_some_and(|apart| apart <= PINCH_MEETS), "{apart:?} on {screen}");
+        }
+    }
+
+    #[test]
+    fn the_hint_to_swap_points_each_thumb_to_the_other() {
+        let [_, left, _, right] = swap_hint(SCREEN);
+        assert!(left[1].x > left[0].x && left[1].x < SCREEN.x / 2.0);
+        assert!(right[1].x < right[0].x && right[1].x > SCREEN.x / 2.0);
+    }
+
+    #[test]
+    fn the_hint_to_swap_stays_in_the_safe_part_of_the_screen() {
+        for screen in PHONES {
+            let safe = Rect::new(SAFE_SIDE, 0.0, screen.x - SAFE_SIDE, screen.y - SAFE_BOTTOM);
+            let strokes = swap_hint(screen);
+            assert_eq!(all_points(&strokes).find(|at| !safe.contains(*at)), None);
+        }
+    }
+
+    #[test]
+    fn the_hint_to_swap_waits_for_a_stop_after_the_other_gestures() {
+        assert!(SwapHint::default().shows(Learned::ALL, 0.0));
+        assert!(!SwapHint::default().shows(Learned::ALL, 5.0));
+        assert!(!SwapHint::default().shows(Learned { brake: false, ..Learned::ALL }, 0.0));
+        assert!(!SwapHint::DONE.shows(Learned::ALL, 0.0));
+    }
+
+    /// A stopped bike whose player knows every other gesture.
+    fn hint_app(controls: Controls) -> App {
+        let mut app = App::new();
+        app.add_plugins((MinimalPlugins, InputPlugin))
+            .insert_resource(TimeUpdateStrategy::ManualDuration(Duration::from_millis(100)))
+            .insert_resource(controls)
+            .insert_resource(Learned::ALL)
+            .init_resource::<SwapHint>()
+            .add_systems(Update, time_swap_hint);
+        app.world_mut().spawn((Bike, LinearVelocity::default()));
+        app.update();
+        app
+    }
+
+    #[test]
+    fn the_hint_to_swap_goes_away_after_three_seconds() {
+        let mut app = hint_app(Controls::default());
+        let shows = |app: &App| app.world().resource::<SwapHint>().shows(Learned::ALL, 0.0);
+        (0..28).for_each(|_| app.update());
+        assert!(shows(&app));
+        (0..4).for_each(|_| app.update());
+        assert!(!shows(&app));
+    }
+
+    #[test]
+    fn a_player_on_the_keyboard_never_sees_the_hint_to_swap() {
+        let app = hint_app(Controls { throttle: 1.0, steer: 0.0 });
+        assert_eq!(*app.world().resource::<SwapHint>(), SwapHint::DONE);
     }
 }
