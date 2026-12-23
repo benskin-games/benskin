@@ -32,6 +32,7 @@ pub mod soak;
 pub mod street;
 pub mod textures;
 pub mod touch;
+pub mod tuning;
 pub mod view;
 pub mod weather;
 
@@ -69,6 +70,7 @@ pub fn add_game_plugins(app: &mut App, store: impl quality::QualityStore) {
         riders_view::RidersViewPlugin,
         runaway_view::RunawayViewPlugin,
         purse_view::PurseViewPlugin,
+        tuning::TuningPlugin,
         quality::QualityPlugin::new(store),
     ));
 }
