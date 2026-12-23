@@ -21,6 +21,7 @@ use crate::{
     client::{self, Client},
     ground::{self, Grid, Ground, Shape},
     hazard::{self, Goat, Puddle},
+    light::{self, LightPlugin},
     street::{self, Bump},
     touch,
 };
@@ -36,18 +37,6 @@ const CREAM: Color = Color::srgb_u8(0xea, 0xdf, 0xc8);
 
 /// Taller than the client behind, so the camera sees both.
 const DRIVER_SIZE: Vec3 = Vec3::new(0.45, 1.15, 0.4);
-
-// On level ground, sun and sky add up to 1 for the camera: the ground shows its approved colours.
-const SUNLIGHT: f32 = 4_900.0;
-const SKY_LIGHT: f32 = 250.0;
-/// From the ground to the sun: low, on the right and behind the player. The far wall of a hole and
-/// the near side of a bump catch the light, and the other sides lose it.
-const TO_THE_SUN: Vec3 = Vec3::new(18.0, 18.0, 28.0);
-/// The light sees each slope of the ground this many times steeper than it is. The real slopes are
-/// too gentle to show a hole.
-const SHOWN_SLOPE: f32 = 4.0;
-/// No slope looks steeper than this. A slope that turns away from the sun would look black.
-const STEEPEST_SHOWN: f32 = 0.45;
 
 /// Up to this distance from the camera, in metres, a piece of ground shows all its detail. This is
 /// just under the length of a piece, so two pieces do at most.
@@ -82,8 +71,7 @@ pub struct ViewPlugin;
 
 impl Plugin for ViewPlugin {
     fn build(&self, app: &mut App) {
-        app.insert_resource(ClearColor(Color::srgb(0.62, 0.78, 0.88)))
-            .insert_resource(GlobalAmbientLight { brightness: SKY_LIGHT, ..default() })
+        app.add_plugins(LightPlugin)
             .add_systems(Startup, spawn_camera)
             .add_systems(PreUpdate, read_input.after(bevy::input::InputSystems))
             .add_systems(Update, (dress_clients, dress_the_ground, follow));
@@ -91,7 +79,9 @@ impl Plugin for ViewPlugin {
         let bump = Cylinder::new(street::BUMP_RADIUS, street::BUMP_LENGTH);
         let boxed = Cuboid::from_size;
         add_look::<Bike>(app, bike_mesh(), Color::WHITE);
-        add_look::<Bump>(app, bump.mesh().resolution(96), Color::srgb(0.95, 0.8, 0.2));
+        let turned = Quat::from_rotation_z(FRAC_PI_2);
+        let ridge = light::exaggerate_mesh(bump.mesh().resolution(96).into(), turned);
+        add_look::<Bump>(app, ridge, Color::srgb(0.95, 0.8, 0.2));
         add_look::<Puddle>(app, flat(hazard::PUDDLE_SIZE), Color::srgb(0.25, 0.4, 0.55));
         add_look::<Goat>(app, boxed(hazard::GOAT_SIZE), Color::srgb(0.93, 0.9, 0.82));
     }
@@ -102,10 +92,6 @@ fn spawn_camera(mut commands: Commands) {
         Camera3d::default(),
         Tonemapping::None,
         Transform::from_translation(CAMERA_OFFSET).looking_at(Vec3::Y, Vec3::Y),
-    ));
-    commands.spawn((
-        DirectionalLight { illuminance: SUNLIGHT, ..default() },
-        Transform::from_translation(TO_THE_SUN).looking_at(Vec3::ZERO, Vec3::Y),
     ));
 }
 
@@ -142,7 +128,7 @@ struct Look<Body> {
 fn add_look<Body: Component>(app: &mut App, shape: impl Into<Mesh>, color: Color) {
     let world = app.world_mut();
     let mesh = world.resource_mut::<Assets<Mesh>>().add(shape);
-    let material = world.resource_mut::<Assets<StandardMaterial>>().add(color);
+    let material = world.resource_mut::<Assets<StandardMaterial>>().add(light::matte(color));
     app.insert_resource(Look::<Body> { mesh, material, body: PhantomData })
         .add_systems(Update, dress::<Body>);
 }
@@ -238,9 +224,7 @@ fn ground_mesh(relief: &Relief, z: f32, columns: &[f32], rows: u16, reach: f32) 
 fn shown_normal(relief: &Relief, x: f32, z: f32, reach: f32) -> Vec3 {
     let across = relief.height(x - reach, z) - relief.height(x + reach, z);
     let along = relief.height(x, z - reach) - relief.height(x, z + reach);
-    let slope = Vec2::new(across, along) / (2.0 * reach) * SHOWN_SLOPE;
-    let shown = slope / (1.0 + (slope / STEEPEST_SHOWN).length_squared()).sqrt();
-    Vec3::new(shown.x, 1.0, shown.y).normalize()
+    light::show_slope(Vec2::new(across, along) / (2.0 * reach))
 }
 
 /// The same places on the left of the middle, from left to right.
@@ -259,7 +243,7 @@ fn dress_the_ground(
     if pieces.is_empty() {
         return;
     }
-    let material = materials.add(StandardMaterial { perceptual_roughness: 1.0, ..default() });
+    let material = materials.add(light::matte(Color::WHITE));
     let near_road: Vec<f32> =
         ground::columns().into_iter().filter(|x| x.abs() <= NEAR_ROAD).collect();
     let across = |right: &[f32]| [left_of(&right[1..]), right.to_vec()].concat();
@@ -310,7 +294,7 @@ fn dress_clients(
         commands.entity(entity).insert((
             ShownMood(mood),
             Mesh3d(meshes.add(Cuboid::from_size(client::SIZE))),
-            MeshMaterial3d(materials.add(color)),
+            MeshMaterial3d(materials.add(light::matte(color))),
         ));
     }
 }

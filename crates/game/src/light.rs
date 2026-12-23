@@ -1,7 +1,5 @@
 //! The light of the day: one time drives the sun, the sky and the shadows.
 
-use std::f32::consts::PI;
-
 use benskin_sim::tariffs::Tariffs;
 use bevy::{
     asset::AssetEventSystems,
@@ -22,24 +20,26 @@ const LAST_DAYLIGHT: f32 = 17.0;
 const WORKING_DAY_HOURS: f32 = 15.0;
 const DEFAULT_START: f32 = 8.0;
 
-/// The sun crosses the horizon on the right at this hour.
-const SUNRISE: f32 = 6.0;
-const DEGREES_PER_HOUR: f32 = 15.0;
-/// The path of the sun leans this far ahead of the rider. It keeps the sun low and in front, so
-/// each bump and hole shows a light side and a dark side from behind the bike.
-const PATH_TILT: f32 = PI / 3.0;
-
-/// The sunlight that level ground receives, in lux. It stays the same while the sun climbs, once
-/// the sun is higher than [`LOWEST_HEIGHT`].
-const LEVEL_LIGHT: f32 = 3_000.0;
-/// Below this height of the sun, the sunlight stops growing, or it would have no limit at dawn.
-const LOWEST_HEIGHT: f32 = 0.2;
-const SKY_BRIGHTNESS: f32 = 800.0;
+// On level ground, sun and sky add up to 1 for the camera: the ground shows its approved colours.
+const SUNLIGHT: f32 = 4_900.0;
+const SKY_LIGHT: f32 = 250.0;
+/// From the ground to the sun at 07:00: low, on the right and behind the player. The far wall of a
+/// hole and the near side of a bump catch the light, and the other sides lose it.
+///
+/// By day the sun keeps this height and only swings behind the player. A sun that climbs would
+/// flatten the holes: the far wall of the clearest one is 2.34 times as bright as its near wall
+/// under this sun, and 1.29 times at noon under a sun that climbs to 60 degrees.
+const TO_THE_SUN: Vec3 = Vec3::new(18.0, 18.0, 28.0);
+/// The sun stands straight behind the player at this hour.
+const NOON: f32 = 12.0;
 /// `sky_day` of the approved palette.
 const DAY_SKY: Color = Color::srgb_u8(0x9e, 0xc7, 0xe0);
 
-/// The shading shows each slope this many times steeper than it is.
-const RELIEF_SHADING: f32 = 2.5;
+/// The light sees each slope of the ground this many times steeper than it is. The real slopes are
+/// too gentle to show a hole.
+const SHOWN_SLOPE: f32 = 4.0;
+/// No slope looks steeper than this. A slope that turns away from the sun would look black.
+const STEEPEST_SHOWN: f32 = 0.45;
 /// The shortest shadow distance, in metres: Bevy panics when it is not above its nearest one.
 const SHORTEST_SHADOW: f32 = 1.0;
 
@@ -152,15 +152,15 @@ pub struct Light {
 #[must_use]
 pub fn light_at(time: TimeOfDay) -> Light {
     let hours = time.0.clamp(FIRST_DAYLIGHT, LAST_DAYLIGHT);
-    let (sine, cosine) = ((hours - SUNRISE) * DEGREES_PER_HOUR).to_radians().sin_cos();
-    let (tilt_sine, tilt_cosine) = PATH_TILT.sin_cos();
-    let to_sun = Vec3::new(cosine, sine * tilt_cosine, -sine * tilt_sine);
+    // From its place at 07:00, the sun turns around the vertical, as far to the left at 17:00.
+    let morning_azimuth = TO_THE_SUN.x.atan2(TO_THE_SUN.z);
+    let turned = morning_azimuth * (FIRST_DAYLIGHT - hours) / (NOON - FIRST_DAYLIGHT);
     Light {
-        to_sun,
+        to_sun: Quat::from_rotation_y(turned) * TO_THE_SUN.normalize(),
         sun_color: Color::WHITE,
-        illuminance: LEVEL_LIGHT / to_sun.y.max(LOWEST_HEIGHT),
+        illuminance: SUNLIGHT,
         sky_color: Color::WHITE,
-        sky_brightness: SKY_BRIGHTNESS,
+        sky_brightness: SKY_LIGHT,
         background: DAY_SKY,
     }
 }
@@ -183,19 +183,28 @@ impl Default for LightSettings {
     }
 }
 
-/// Which way ground with this slope seems to face.
-#[must_use]
-pub fn show_slope(_slope: Vec2) -> Vec3 {
-    Vec3::ZERO
-}
-
-/// Tilts a surface normal further from the vertical.
+/// Which way ground seems to face, when `slope` is how much it falls towards +x and +z for each
+/// metre.
 ///
 /// The shading then shows more relief, while the shape, the collider and the triangles stay the
 /// same.
 #[must_use]
+pub fn show_slope(slope: Vec2) -> Vec3 {
+    let slope = slope * SHOWN_SLOPE;
+    let shown = slope / (1.0 + (slope / STEEPEST_SHOWN).length_squared()).sqrt();
+    Vec3::new(shown.x, 1.0, shown.y).normalize()
+}
+
+/// The same rule for the face of a shape that looks along `normal`.
+///
+/// A face that no slope of the ground can show, such as a wall or a face below, stays as it is.
+/// The rule would turn a wall into a gentle slope.
+#[must_use]
 pub fn exaggerate(normal: Vec3) -> Vec3 {
-    Vec3::new(normal.x * RELIEF_SHADING, normal.y, normal.z * RELIEF_SHADING).normalize_or_zero()
+    if normal.y <= 0.0 || normal.xz().length() >= STEEPEST_SHOWN * normal.y {
+        return normal;
+    }
+    show_slope(normal.xz() / normal.y)
 }
 
 /// Exaggerates every normal of a mesh that stands in the world with `rotation`.
