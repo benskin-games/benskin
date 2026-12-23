@@ -395,6 +395,20 @@ mod plugin {
     }
 
     #[test]
+    fn app_without_assets_runs_and_streams_nothing() {
+        let mut app = App::new();
+        app.add_plugins((MinimalPlugins, TransformPlugin)).add_plugins(StreamingPlugin::<
+            StandardMaterial,
+        >::new(
+            StreamingConfig::default(),
+        ));
+        app.world_mut().resource_mut::<TextureStreams>().add("whole", 512);
+        app.update();
+        app.update();
+        assert_eq!(app.world().resource::<TextureStreams>().memory(), 0);
+    }
+
+    #[test]
     fn viewpoints_tell_where_the_viewer_is() {
         let mut scene = scene("whole");
         scene.app.update();

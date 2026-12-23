@@ -302,17 +302,25 @@ fn see_textures(
     }
 }
 
-#[expect(clippy::too_many_arguments, reason = "a Bevy system names each thing it reads")]
+/// What the adapters need from Bevy. An app may lack any of them.
+type BevyAssets<'world, M> = (
+    Option<Res<'world, AssetServer>>,
+    Option<ResMut<'world, Assets<Image>>>,
+    Option<ResMut<'world, Assets<M>>>,
+);
+
 fn run_one_frame<M: TextureSlot>(
     mut streams: ResMut<TextureStreams>,
     time: Res<Time<Real>>,
     support: Option<Res<CompressedImageFormatSupport>>,
-    server: Res<AssetServer>,
-    mut images: ResMut<Assets<Image>>,
-    mut materials: ResMut<Assets<M>>,
+    assets: BevyAssets<M>,
     users: Query<(&StreamedTexture, &MeshMaterial3d<M>)>,
     new_users: Query<(&StreamedTexture, &MeshMaterial3d<M>), Added<StreamedTexture>>,
 ) {
+    // An app without assets, as in a test of something else, streams nothing.
+    let (Some(server), Some(mut images), Some(mut materials)) = assets else {
+        return;
+    };
     let streams = &mut *streams;
     if streams.running.is_none() {
         let encoding = streams.config.encoding.or_else(|| {

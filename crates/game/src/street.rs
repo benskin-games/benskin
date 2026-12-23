@@ -1,11 +1,15 @@
-//! A grey-box street with speed bumps, potholes, puddles and goats.
+//! A grey-box street on uneven ground, with speed bumps, potholes, puddles and goats.
 
 use std::f32::consts::FRAC_PI_2;
 
 use avian3d::prelude::*;
+use benskin_sim::relief::{Hole, Relief};
 use bevy::prelude::*;
 
-use crate::hazard::{goat, pothole, puddle};
+use crate::{
+    ground::Shape,
+    hazard::{POTHOLE_SIZE, PUDDLE_SIZE, goat, pothole, puddle},
+};
 
 /// Half the length of the ground, in metres.
 pub const HALF_LENGTH: f32 = 300.0;
@@ -18,9 +22,24 @@ pub const BUMP_RADIUS: f32 = 3.25;
 
 const BUMP_HEIGHT: f32 = 0.1;
 
-/// The ground everything rests on.
-#[derive(Component)]
-pub struct Ground;
+/// The same seed always gives the same street.
+pub const SEED: u32 = 21;
+
+const BUMPS: [f32; 3] = [-60.0, -95.0, -130.0];
+// The middle stays clear until z = -175: the tests ride there to judge one thing at a time.
+const POTHOLES: [(f32, f32); 5] =
+    [(1.6, -35.0), (-1.6, -78.0), (-1.4, -112.0), (0.0, -190.0), (1.5, -225.0)];
+const PUDDLES: [(f32, f32); 4] = [(2.2, -48.0), (-2.3, -85.0), (0.5, -205.0), (-1.5, -250.0)];
+const GOATS: [(f32, f32); 3] = [(-4.0, -180.0), (3.0, -215.0), (-2.0, -265.0)];
+
+const POTHOLE_DEPTH: f32 = 0.06;
+/// How far the rim of a pothole reaches beyond the part that shakes the bike.
+const POTHOLE_RIM: f32 = 1.6;
+const DIP_DEPTH: f32 = 0.12;
+/// How far the dip around a puddle reaches beyond the water.
+const DIP_RIM: f32 = 1.5;
+/// From the rim of a dip down to the water in it, so the water ends where the puddle does.
+const DRY_RIM: f32 = 0.04;
 
 /// A bump that shakes the passenger.
 #[derive(Component)]
@@ -35,32 +54,62 @@ impl Plugin for StreetPlugin {
     }
 }
 
-fn spawn(mut commands: Commands) {
-    commands.spawn((
-        Name::new("Ground"),
-        Ground,
-        RigidBody::Static,
-        Collider::cuboid(WIDTH, 1.0, HALF_LENGTH * 2.0),
-        Transform::from_xyz(0.0, -0.5, 0.0),
-    ));
-    for z in [-60.0, -95.0, -130.0] {
+/// The hole in the ground under a pothole centred at `x`, `z`.
+///
+/// It is shallow on purpose. The kick of the pothole is what shakes the client, and a steeper hole
+/// would shake them a second time.
+#[must_use]
+pub fn hole(x: f32, z: f32) -> Hole {
+    Hole {
+        x,
+        z,
+        half_width: POTHOLE_SIZE.x / 2.0 * POTHOLE_RIM,
+        half_length: POTHOLE_SIZE.z / 2.0 * POTHOLE_RIM,
+        depth: POTHOLE_DEPTH,
+        holds_water: false,
+    }
+}
+
+/// The dip in the ground under a puddle centred at `x`, `z`.
+#[must_use]
+pub fn dip(x: f32, z: f32) -> Hole {
+    Hole {
+        x,
+        z,
+        half_width: PUDDLE_SIZE.x / 2.0 * DIP_RIM,
+        half_length: PUDDLE_SIZE.z / 2.0 * DIP_RIM,
+        depth: DIP_DEPTH,
+        holds_water: true,
+    }
+}
+
+/// The uneven ground of the street, with a hole under each pothole and each puddle.
+#[must_use]
+pub fn relief() -> Relief {
+    let holes = POTHOLES.map(|(x, z)| hole(x, z));
+    let dips = PUDDLES.map(|(x, z)| dip(x, z));
+    Relief::uneven(SEED, BUMPS.to_vec()).with_holes([&holes[..], &dips].concat())
+}
+
+fn spawn(mut commands: Commands, shape: Res<Shape>) {
+    let rim = |x, z| shape.0.rim(x, z);
+    for z in BUMPS {
         commands.spawn((
             Name::new("Bump"),
             Bump,
             RigidBody::Static,
             Collider::cylinder(BUMP_RADIUS, BUMP_LENGTH),
-            Transform::from_xyz(0.0, BUMP_HEIGHT - BUMP_RADIUS, z)
+            Transform::from_xyz(0.0, rim(0.0, z) + BUMP_HEIGHT - BUMP_RADIUS, z)
                 .with_rotation(Quat::from_rotation_z(FRAC_PI_2)),
         ));
     }
-    // The middle stays clear until z = -175: the tests ride there to judge one thing at a time.
-    for (x, z) in [(1.6, -35.0), (-1.6, -78.0), (-1.4, -112.0), (0.0, -190.0), (1.5, -225.0)] {
-        commands.spawn(pothole(x, z));
+    for (x, z) in POTHOLES {
+        commands.spawn(pothole(x, z)).insert(Transform::from_xyz(x, rim(x, z), z));
     }
-    for (x, z) in [(2.2, -48.0), (-2.3, -85.0), (0.5, -205.0), (-1.5, -250.0)] {
-        commands.spawn(puddle(x, z));
+    for (x, z) in PUDDLES {
+        commands.spawn(puddle(x, z)).insert(Transform::from_xyz(x, rim(x, z) - DRY_RIM, z));
     }
-    for (x, z) in [(-4.0, -180.0), (3.0, -215.0), (-2.0, -265.0)] {
+    for (x, z) in GOATS {
         commands.spawn(goat(x, z));
     }
 }

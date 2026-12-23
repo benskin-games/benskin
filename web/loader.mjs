@@ -1,0 +1,22 @@
+// Trunk calls these while it loads the game. The rest of the page's behaviour is in index.html.
+export default function loader() {
+  // Stops before the download, so an unsupported browser does not spend the player's data.
+  if (!canRun()) throw new Error("This browser cannot run the game");
+
+  const bar = document.getElementById("bar");
+  const percent = document.getElementById("percent");
+  return {
+    // Trunk's own `total` is the size before wasm-opt, so the bar would stop at 75 %.
+    onProgress({ current }) {
+      bar.value = current;
+      percent.textContent = `${Math.floor(100 * bar.position)} %`;
+    },
+    onSuccess() {
+      started = true;
+      // A crash during the start can come first. Its message must stay.
+      const message = document.getElementById("loading").hidden;
+      if (!message) document.getElementById("start").hidden = true;
+    },
+    onFailure: fail,
+  };
+}

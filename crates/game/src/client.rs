@@ -73,3 +73,49 @@ fn get_off(
         }
     }
 }
+
+#[cfg(test)]
+mod tests {
+    use bevy::ecs::schedule::{LogLevel, ScheduleBuildSettings};
+
+    use super::*;
+    use crate::{bike::BikePlugin, ground::Shape};
+
+    /// The bike and its client, without physics.
+    fn app() -> App {
+        let mut app = App::new();
+        app.add_plugins((MinimalPlugins, BikePlugin, ClientPlugin)).init_resource::<Shape>();
+        app.world_mut().run_schedule(Startup);
+        app.world_mut().run_schedule(PostStartup);
+        app
+    }
+
+    /// `drive` takes the sideways speed away on a dry road. A client who felt the road before
+    /// `drive` would feel that speed appear.
+    #[test]
+    fn the_client_feels_the_road_after_the_bike_is_driven() {
+        let mut app = app();
+        let world = app.world_mut();
+        let mut bikes = world.query_filtered::<&mut LinearVelocity, With<Bike>>();
+        bikes.single_mut(world).unwrap().0 = Vec3::X * 10.0;
+        world.run_schedule(FixedUpdate);
+        let mood = world.query::<&Client>().single(world).ok().map(Client::mood);
+        assert_eq!(mood, Some(Mood::Calm));
+    }
+
+    /// Without an explicit order, the test above could still pass by luck.
+    #[test]
+    fn the_order_of_the_fixed_step_never_depends_on_luck() {
+        let mut app = app();
+        app.edit_schedule(FixedUpdate, |schedule| {
+            schedule.set_build_settings(ScheduleBuildSettings {
+                ambiguity_detection: LogLevel::Error,
+                ..default()
+            });
+        });
+        let build = app
+            .world_mut()
+            .schedule_scope(FixedUpdate, |world, schedule| schedule.initialize(world).map(|_| ()));
+        assert!(build.is_ok(), "two systems have no fixed order: {build:?}");
+    }
+}

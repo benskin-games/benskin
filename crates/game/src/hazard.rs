@@ -4,7 +4,11 @@ use avian3d::prelude::*;
 use benskin_sim::hazard::{goat_shock, pothole_kick};
 use bevy::prelude::*;
 
-use crate::{bike::Bike, street};
+use crate::{
+    bike::{self, Bike},
+    ground::Shape,
+    street,
+};
 
 /// Size of a pothole, in metres.
 pub const POTHOLE_SIZE: Vec3 = Vec3::new(1.2, 0.2, 1.0);
@@ -43,7 +47,7 @@ impl Plugin for HazardPlugin {
     fn build(&self, app: &mut App) {
         app.add_observer(hit_pothole)
             .add_observer(bump_goat)
-            .add_systems(FixedUpdate, (turn_back, leave_the_street));
+            .add_systems(FixedUpdate, (turn_back, stay_on_the_ground, leave_the_street).chain());
     }
 }
 
@@ -93,14 +97,15 @@ type CalmGoat = (With<Goat>, Without<Running>);
 /// Only throws the bike up: landing gives the client the second jolt.
 fn hit_pothole(
     hit: On<CollisionStart>,
-    potholes: Query<(), With<Pothole>>,
+    potholes: Query<&Transform, With<Pothole>>,
     mut bikes: Query<Moving, With<Bike>>,
 ) {
-    if !potholes.contains(hit.collider1) {
-        return;
-    }
-    if let Ok((transform, mut velocity)) = bikes.get_mut(hit.collider2) {
-        velocity.y = pothole_kick(velocity.dot(*transform.forward()));
+    let Ok(pothole) = potholes.get(hit.collider1) else { return };
+    let Ok((bike, mut velocity)) = bikes.get_mut(hit.collider2) else { return };
+    let speed = velocity.dot(bike::heading(bike));
+    // A thrown bike can fall back on the pothole it is leaving. That is not a second hit.
+    if (pothole.translation - bike.translation).dot(bike::heading(bike) * speed) > 0.0 {
+        velocity.y = pothole_kick(speed);
     }
 }
 
@@ -112,7 +117,7 @@ fn bump_goat(
 ) {
     let Ok((goat, mut escape)) = goats.get_mut(hit.collider1) else { return };
     let Ok((bike, mut velocity)) = bikes.get_mut(hit.collider2) else { return };
-    let forward = *bike.forward();
+    let forward = bike::heading(bike);
     let shock = goat_shock(velocity.dot(forward));
     velocity.0 -= forward * shock;
     escape.x = RUNNING_SPEED.copysign(goat.translation.x - bike.translation.x);
@@ -125,6 +130,13 @@ fn turn_back(mut goats: Query<Moving, CalmGoat>) {
         if x.abs() > TURNING_POINT {
             velocity.x = -WALKING_SPEED.copysign(x);
         }
+    }
+}
+
+fn stay_on_the_ground(shape: Res<Shape>, mut goats: Query<&mut Transform, With<Goat>>) {
+    for mut goat in &mut goats {
+        let Vec3 { x, z, .. } = goat.translation;
+        goat.translation.y = shape.0.height(x, z) + GOAT_SIZE.y / 2.0;
     }
 }
 
