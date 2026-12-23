@@ -7,7 +7,7 @@ use fastrand::Rng;
 
 use crate::{
     bike::{self, Bike},
-    client::{self, Client},
+    client::{self, Client, Passenger},
     purse::Purse,
     riders::Waving,
     runaway::{self, Flees, Prices, Runner},
@@ -71,6 +71,9 @@ fn arrive(
     }
 }
 
+type WhoWaves =
+    (&'static mut Waving, &'static Passenger, &'static Transform, &'static mut Visibility);
+
 /// Someone who waves gets on when the bike stops next to them. There is one seat, and nobody gets
 /// on during a chase.
 fn get_on(
@@ -78,7 +81,7 @@ fn get_on(
     bike: Single<(Entity, &Transform, &LinearVelocity), With<Bike>>,
     seated: Query<(), With<Client>>,
     runners: Query<&Runner>,
-    mut waving: Query<(&mut Waving, &Transform, &mut Visibility), Without<Bike>>,
+    mut waving: Query<WhoWaves, Without<Bike>>,
     mut rides: Local<u64>,
 ) {
     let (bike, place, velocity) = *bike;
@@ -87,12 +90,12 @@ fn get_on(
         return;
     }
     let near = |client: &Transform| client.translation.distance(place.translation) < NEXT_TO;
-    let next = waving.iter_mut().find(|(waving, client, _)| waving.waits() && near(client));
-    let Some((mut waving, _, mut visibility)) = next else { return };
+    let next = waving.iter_mut().find(|(waving, _, client, _)| waving.waits() && near(client));
+    let Some((mut waving, &who, _, mut visibility)) = next else { return };
     waving.leaves(&mut visibility);
     *rides += 1;
     let roll = Rng::with_seed(SEED ^ rides.wrapping_mul(0x9E37_79B9_7F4A_7C15)).f32();
-    let mut client = commands.spawn((client::seated(), ChildOf(bike)));
+    let mut client = commands.spawn((client::seated(who), ChildOf(bike)));
     if plans_to_flee(roll) {
         client.insert(Flees::default());
     } else {
