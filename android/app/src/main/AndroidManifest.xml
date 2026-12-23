@@ -12,7 +12,7 @@
             android:theme="@android:style/Theme.Black.NoTitleBar.Fullscreen">
             <meta-data
                 android:name="android.app.lib_name"
-                android:value="benskin_android" />
+                android:value="benskin" />
             <intent-filter>
                 <action android:name="android.intent.action.MAIN" />
                 <category android:name="android.intent.category.LAUNCHER" />

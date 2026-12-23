@@ -19,6 +19,14 @@ play:
 ride days="500":
     cargo run --release -q -p benskin-sim --bin ride -- {{ days }}
 
+# Ride the street alone for two minutes and report what each frame costs; see docs/how-to/measure-frame-times.md
+bench *options:
+    BENSKIN_COMMIT="$(git describe --always --dirty --abbrev=40 --exclude '*')" cargo run --release -p benskin --features bench --bin bench -- {{ options }}
+
+# Show what changed between two reports of `just bench`
+bench-compare before after:
+    node scripts/bench-compare.mjs "{{ before }}" "{{ after }}"
+
 # Everything CI checks
 check: guard docs lint test
 
@@ -37,7 +45,12 @@ lint:
     cargo clippy --workspace --all-targets --all-features -- -D warnings
 
 test:
+    node --test "scripts/*.test.mjs"
     cargo test --workspace --all-features
+
+# Turn each 2048 px texture into every size the game streams, compressed. For a phone package: largest=512
+textures originals="../benskin-assets/models/clean" out="target/textures" recipes="../benskin-assets/recipes/meshes" largest="2048":
+    cargo run --release -q -p benskin-bake -- bake {{ originals }} {{ out }} --recipes {{ recipes }} --largest {{ largest }}
 
 # Build the browser version in target/web
 web:
@@ -64,6 +77,7 @@ package version:
     cargo build --release -p benskin --features self-update
     mkdir -p target/package
     cp "target/release/benskin{{ exe }}" target/package/
+    cp -r crates/game/assets target/package/
     vpk pack --packId BenskinGames.Benskin --packVersion "{{ version }}" --packTitle Benskin --packAuthors "Benskin Games" --mainExe "benskin{{ exe }}" --packDir target/package --outputDir target/releases
 
 # Install the Velopack packager; needs the .NET SDK

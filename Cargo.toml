@@ -1,5 +1,5 @@
 [workspace]
-members = ["crates/android", "crates/sim", "crates/game", "crates/updater"]
+members = ["crates/bake", "crates/bench", "crates/game", "crates/sim", "crates/streaming", "crates/updater"]
 resolver = "3"
 
 [patch.crates-io]
@@ -26,11 +26,14 @@ bevy = { version = "=0.20.1", default-features = false, features = [
     "x11",
     "3d_bevy_render",
 ] }
-benskin = { path = "crates/game" }
+benskin-bake = { path = "crates/bake" }
+benskin-bench = { path = "crates/bench" }
 benskin-sim = { path = "crates/sim" }
+benskin-streaming = { path = "crates/streaming" }
 benskin-updater = { path = "crates/updater" }
 fastrand = "=2.3.0"
 serde = { version = "=1.0.230", features = ["derive"] }
+sysinfo = { version = "=0.40.5", default-features = false, features = ["system"] }
 thiserror = "=2.0.21"
 toml = "=0.9.12"
 tracing = "=0.1.45"
