@@ -11,6 +11,7 @@ use bevy::{
 
 use crate::{
     clouds::{FAIR, STORM},
+    quality::{self, QualityChoice},
     showers::Shower,
     view::{self, CREAM, DRY_ROUGHNESS, Earth, SKY_LIGHT, SUNLIGHT},
     weather::{Day, Wetness},
@@ -175,7 +176,8 @@ impl Plugin for SkyPlugin {
                     (light_the_street, haze, wet_the_ground, move_showers, move_clouds),
                 )
                     .chain()
-                    .after(view::follow),
+                    .after(view::follow)
+                    .after(quality::apply_quality),
             );
         app.register_required_components_with::<Camera3d, _>(|| Air::dry().fog());
         // Rain is five minutes away: whoever works on the game can wait less.
@@ -249,31 +251,36 @@ fn light_the_street(
     air: Res<Air>,
     mut sky: ResMut<ClearColor>,
     mut sky_light: ResMut<GlobalAmbientLight>,
-    mut suns: Query<(Entity, &mut DirectionalLight, Has<HardShadows>)>,
+    tier: Option<Res<QualityChoice>>,
+    mut suns: Query<(Entity, &mut DirectionalLight)>,
 ) {
     sky.0 = air.sky.into();
     sky_light.brightness = air.sky_light;
-    let hard = air.sunlight > 1.18 * SUNLIGHT;
-    for (sun, mut light, was_hard) in &mut suns {
+    // Only a strong sun casts shadows, and only on a tier that can pay for a second drawing of
+    // the street.
+    let tier = tier.map(|choice| choice.0.settings());
+    let shadows = air.sunlight > 1.18 * SUNLIGHT && tier.is_none_or(|tier| tier.shadows);
+    for (sun, mut light) in &mut suns {
         light.illuminance = air.sunlight;
-        if hard != was_hard {
-            light.shadow_maps_enabled = hard;
-            if hard {
-                commands.entity(sun).insert((HardShadows, near_shadows()));
-            } else {
-                commands.entity(sun).remove::<HardShadows>();
+        if light.shadow_maps_enabled != shadows {
+            light.shadow_maps_enabled = shadows;
+            if shadows {
+                let cascades = tier.map_or(1, |tier| tier.cascades);
+                commands.entity(sun).insert(near_shadows(cascades));
             }
         }
     }
 }
 
-/// The sun casts shadows: only a strong sun does, and it costs a second drawing of the street.
-#[derive(Component)]
-struct HardShadows;
-
-fn near_shadows() -> CascadeShadowConfig {
-    CascadeShadowConfigBuilder { num_cascades: 1, maximum_distance: SHADOW_DISTANCE, ..default() }
-        .build()
+/// Shadows of the street near the player, in `cascades` steps of detail.
+pub(crate) fn near_shadows(cascades: usize) -> CascadeShadowConfig {
+    CascadeShadowConfigBuilder {
+        // WebGL2 draws a single cascade, so the browser never asks for more.
+        num_cascades: if cfg!(target_arch = "wasm32") { cascades.min(1) } else { cascades },
+        maximum_distance: SHADOW_DISTANCE,
+        ..default()
+    }
+    .build()
 }
 
 fn haze(air: Res<Air>, mut views: Query<&mut DistanceFog>) {
@@ -360,7 +367,12 @@ mod tests {
     use bevy::{input::InputPlugin, time::TimeUpdateStrategy};
 
     use super::*;
-    use crate::{SimulationPlugin, view::ViewPlugin, weather};
+    use crate::{
+        SimulationPlugin,
+        quality::{MemoryQualityStore, QualityPlugin},
+        view::ViewPlugin,
+        weather,
+    };
 
     const STEP: f32 = 0.05;
 
@@ -407,7 +419,16 @@ mod tests {
     }
 
     fn street_in(weather: Weather, wetness: f32) -> App {
+        settle(App::new(), weather, wetness)
+    }
+
+    fn street_with_tiers(weather: Weather) -> App {
         let mut app = App::new();
+        app.add_plugins(QualityPlugin::new(MemoryQualityStore::default()));
+        settle(app, weather, 0.0)
+    }
+
+    fn settle(mut app: App, weather: Weather, wetness: f32) -> App {
         app.init_resource::<Assets<Mesh>>().init_resource::<Assets<StandardMaterial>>();
         app.add_plugins((MinimalPlugins, TransformPlugin, InputPlugin))
             .add_plugins((SimulationPlugin, ViewPlugin))
@@ -461,6 +482,41 @@ mod tests {
         assert_eq!(shows(Weather::Dry, 0.0), (vec!["Fair clouds"], false));
         assert_eq!(shows(Weather::StrongSun, 0.0), (vec![], true));
         assert_eq!(shows(Weather::Rain, 1.0), (vec!["Rain", "Dark clouds"], false));
+    }
+
+    #[test]
+    fn only_a_strong_sun_on_a_tier_with_shadows_casts_shadows() {
+        for (weather, low, medium, high) in [
+            (Weather::StrongSun, false, true, true),
+            (Weather::Dry, false, false, false),
+            (Weather::Rain, false, false, false),
+        ] {
+            let mut app = street_with_tiers(weather);
+            for (key, expected) in
+                [(KeyCode::Digit1, low), (KeyCode::Digit2, medium), (KeyCode::Digit3, high)]
+            {
+                app.world_mut().resource_mut::<ButtonInput<KeyCode>>().press(key);
+                app.world_mut().run_schedule(Update);
+                assert_eq!(casts_shadows(&mut app), expected, "{weather:?}, {key:?}");
+                app.world_mut().resource_mut::<ButtonInput<KeyCode>>().reset_all();
+                half_a_minute(&mut app);
+                assert_eq!(casts_shadows(&mut app), expected, "{weather:?}, {key:?}, later");
+            }
+        }
+    }
+
+    #[test]
+    fn shadows_stay_near_the_player_on_every_tier() {
+        for (key, cascades) in [(KeyCode::Digit2, 2), (KeyCode::Digit3, 4)] {
+            let mut app = street_with_tiers(Weather::StrongSun);
+            app.world_mut().resource_mut::<ButtonInput<KeyCode>>().press(key);
+            app.world_mut().run_schedule(Update);
+            let world = app.world_mut();
+            let shadows = world.query::<&CascadeShadowConfig>().single(world).unwrap();
+            assert_eq!(shadows.bounds.len(), cascades, "{key:?}");
+            let reach = shadows.bounds.last().unwrap();
+            assert!((reach - SHADOW_DISTANCE).abs() < 0.01, "{key:?} reaches {reach} m");
+        }
     }
 
     #[test]

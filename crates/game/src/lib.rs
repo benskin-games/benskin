@@ -14,6 +14,7 @@ pub mod ground;
 pub mod hazard;
 pub mod hud;
 pub mod props;
+pub mod quality;
 pub mod riders;
 pub mod riders_view;
 pub mod showers;
@@ -42,4 +43,20 @@ impl Plugin for SimulationPlugin {
             weather::WeatherPlugin,
         ));
     }
+}
+
+/// Adds every plugin the game needs beyond the platform's defaults.
+pub fn add_game_plugins(app: &mut App, store: impl quality::QualityStore) {
+    app.add_plugins((
+        SimulationPlugin,
+        view::ViewPlugin,
+        bike_view::BikeViewPlugin,
+        bike_motion::BikeMotionPlugin,
+        clouds::CloudsViewPlugin,
+        props::PropsViewPlugin,
+        hud::HudPlugin,
+        riders::RidersPlugin,
+        riders_view::RidersViewPlugin,
+        quality::QualityPlugin::new(store),
+    ));
 }
