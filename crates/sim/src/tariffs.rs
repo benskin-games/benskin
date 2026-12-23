@@ -11,6 +11,9 @@ pub enum TariffError {
     /// A ride must take time, or a day would never end.
     #[error("time.ride must be greater than zero")]
     ZeroRide,
+    /// Rain shortens a ride, but the ride must still take time.
+    #[error("time.saved_by_rain must be less than time.ride")]
+    NoRideInTheRain,
 }
 
 /// Every number the game balance depends on.
@@ -25,6 +28,8 @@ pub struct Tariffs {
     pub costs: Costs,
     /// Amounts asked at a police checkpoint.
     pub checkpoint: CheckpointTariffs,
+    /// Prices at the counter of the repair shop.
+    pub shop: ShopTariffs,
     /// Durations in seconds.
     pub time: Durations,
 }
@@ -63,6 +68,18 @@ pub struct CheckpointTariffs {
     pub gombo: i64,
 }
 
+/// Prices at the counter of the repair shop. Each object is bought once.
+#[derive(Debug, Clone, Deserialize)]
+#[serde(deny_unknown_fields)]
+pub struct ShopTariffs {
+    /// An umbrella that shelters the driver and the client.
+    pub umbrella: i64,
+    /// A padlock for the parked bike.
+    pub padlock: i64,
+    /// A luxurious finish.
+    pub finish: i64,
+}
+
 /// Durations in seconds.
 #[derive(Debug, Clone, Deserialize)]
 #[serde(deny_unknown_fields)]
@@ -71,6 +88,12 @@ pub struct Durations {
     pub day: u32,
     /// Length of an ordinary ride.
     pub ride: u32,
+    /// How much sooner the next client comes in the rain.
+    pub saved_by_rain: u32,
+    /// Lost each time a client refuses the bike.
+    pub refusal: u32,
+    /// One purchase at the counter.
+    pub shop_visit: u32,
 }
 
 impl Tariffs {
@@ -83,6 +106,9 @@ impl Tariffs {
         let tariffs: Self = toml::from_str(text)?;
         if tariffs.time.ride == 0 {
             return Err(TariffError::ZeroRide);
+        }
+        if tariffs.time.saved_by_rain >= tariffs.time.ride {
+            return Err(TariffError::NoRideInTheRain);
         }
         Ok(tariffs)
     }
@@ -110,5 +136,12 @@ mod tests {
     fn refuses_a_ride_that_takes_no_time() {
         let text = include_str!("../../../data/tariffs.toml").replace("ride = 80", "ride = 0");
         assert!(matches!(Tariffs::from_toml(&text), Err(TariffError::ZeroRide)));
+    }
+
+    #[test]
+    fn refuses_rain_that_saves_the_whole_ride() {
+        let text = include_str!("../../../data/tariffs.toml")
+            .replace("saved_by_rain = 10", "saved_by_rain = 80");
+        assert!(matches!(Tariffs::from_toml(&text), Err(TariffError::NoRideInTheRain)));
     }
 }
