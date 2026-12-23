@@ -10,6 +10,7 @@ pub mod quality;
 pub mod relief;
 pub mod riding;
 pub mod shop;
+pub mod story;
 pub mod tariffs;
 pub mod traffic;
 pub mod wallet;
