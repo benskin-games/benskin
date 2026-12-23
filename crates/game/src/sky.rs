@@ -280,7 +280,7 @@ fn light_the_street(
 /// Shadows of the street near the player, in `cascades` steps of detail.
 pub(crate) fn near_shadows(cascades: usize) -> CascadeShadowConfig {
     CascadeShadowConfigBuilder {
-        // WebGL2 draws a single cascade, so the browser never asks for more.
+        // The browser keeps one cascade. This dates from WebGL2, which could not draw more.
         num_cascades: if cfg!(target_arch = "wasm32") { cascades.min(1) } else { cascades },
         maximum_distance: SHADOW_DISTANCE,
         ..default()
