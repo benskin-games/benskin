@@ -18,9 +18,10 @@ const BENCH_LEGS: [f32; 4] = [-0.63, -0.59, 0.59, 0.63];
 /// Size of the post of a street lamp, in metres.
 pub const POST_SIZE: Vec3 = Vec3::new(0.15, 4.6, 0.15);
 /// Where the street lamps stand, on alternating sides of the part that is ridden. They are far
-/// apart, so dark road lies between two of them.
+/// apart, so dark road lies between two of them. None is within 8 m along the street of a bump or a
+/// pothole: a lamp there lights the side that the moon leaves dark, and the hazard is lost.
 const LAMP_POSTS: [(f32, f32); 6] =
-    [(-6.5, -20.0), (6.5, -62.0), (-6.5, -104.0), (6.5, -146.0), (-6.5, -188.0), (6.5, -230.0)];
+    [(-6.5, -20.0), (6.5, -69.0), (-6.5, -121.0), (6.5, -160.0), (-6.5, -207.0), (6.5, -250.0)];
 
 /// Rays start above any ground and end below it, in metres.
 const ABOVE_THE_GROUND: f32 = 5.0;

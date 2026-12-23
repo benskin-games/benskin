@@ -1,8 +1,11 @@
 //! The lamps of the night: the headlamp of the bike and the lamps of the street.
 //!
 //! None of them casts a shadow: WebGL2 gives the game one shadow layer, and the moon has it.
+//!
+//! A lamp without light is hidden, not only at strength 0: Bevy 0.20.1 clusters every light that
+//! the camera sees, whatever its strength, and each one costs time on the graphics chip.
 
-use bevy::{light::NotShadowCaster, prelude::*};
+use bevy::{camera::visibility::VisibilitySystems, light::NotShadowCaster, prelude::*};
 
 use crate::{
     bike::{self, Bike},
@@ -50,7 +53,7 @@ const LAMP_FADE_FROM: f32 = 45.0;
 const LAMP_FADE_TO: f32 = 65.0;
 /// A lamp that lights is fully lit when it is this much nearer than the nearest one that does not,
 /// in metres. At the same distance it is out, so no lamp pops when two swap.
-const LAMP_SWAP: f32 = 15.0;
+const LAMP_SWAP: f32 = 18.0;
 
 /// The headlamp of the bike. A broken one (#69) is to be dimmed where `follow_bike` sets its
 /// strength.
@@ -98,7 +101,9 @@ impl Plugin for LampsPlugin {
             // After the bike and the camera have moved, or the lamps would lag one frame behind.
             .add_systems(
                 PostUpdate,
-                (follow_bike, light_the_nearest).before(TransformSystems::Propagate),
+                (follow_bike, light_the_nearest)
+                    .before(TransformSystems::Propagate)
+                    .before(VisibilitySystems::VisibilityPropagate),
             );
     }
 }
@@ -117,23 +122,32 @@ fn spawn_headlamp(mut commands: Commands) {
             ..default()
         },
         Transform::default(),
+        Visibility::Hidden,
     ));
+}
+
+/// Gives a lamp its strength, and hides it without one. It writes only on a change.
+fn shine(mut lamp: Mut<SpotLight>, mut visibility: Mut<Visibility>, lumens: f32) {
+    if lamp.intensity != lumens {
+        lamp.intensity = lumens;
+    }
+    visibility.set_if_neq(if lumens > 0.0 { Visibility::Inherited } else { Visibility::Hidden });
 }
 
 /// It is not a child of the bike: the bike pitches on each bump, and the beam would leave the road.
 fn follow_bike(
     now: Res<TimeOfDay>,
     bike: Query<&Transform, (With<Bike>, Without<Headlamp>)>,
-    mut lamps: Query<(&mut Transform, &mut SpotLight), With<Headlamp>>,
+    mut lamps: Query<(&mut Transform, &mut SpotLight, &mut Visibility), With<Headlamp>>,
 ) {
     let Ok(bike) = bike.single() else { return };
     let ahead = bike::heading(bike);
-    for (mut place, mut lamp) in &mut lamps {
+    for (mut place, lamp, visibility) in &mut lamps {
         let at = bike.translation + ahead * HEADLAMP_AHEAD + Vec3::Y * HEADLAMP_UP;
         let (sine, cosine) = HEADLAMP_DOWN.sin_cos();
         *place =
             Transform::from_translation(at).looking_to(ahead * cosine - Vec3::Y * sine, Vec3::Y);
-        lamp.intensity = HEADLAMP_LUMENS * headlamp_share(*now);
+        shine(lamp, visibility, HEADLAMP_LUMENS * headlamp_share(*now));
     }
 }
 
@@ -157,6 +171,7 @@ fn light_posts(mut commands: Commands, posts: Query<(Entity, &Transform), Added<
                 ..default()
             },
             Transform::from_translation(head).looking_at(aim, Vec3::Z),
+            Visibility::Hidden,
         ));
     }
 }
@@ -232,18 +247,18 @@ fn light_the_nearest(
     now: Res<TimeOfDay>,
     settings: Res<LightSettings>,
     camera: Query<&Transform, With<Camera3d>>,
-    mut lamps: Query<(&StreetLamp, &mut SpotLight)>,
+    mut lamps: Query<(&StreetLamp, &mut SpotLight, &mut Visibility)>,
 ) {
     let Ok(camera) = camera.single() else { return };
     let distance = |at: Vec3| at.xz().distance(camera.translation.xz());
-    let mut distances: Vec<f32> = lamps.iter().map(|(lamp, _)| distance(lamp.0)).collect();
+    let mut distances: Vec<f32> = lamps.iter().map(|(lamp, ..)| distance(lamp.0)).collect();
     distances.sort_by(f32::total_cmp);
     // Where the nearest lamp that stays dark is.
     let first_dark = distances.get(settings.street_lamps).copied().unwrap_or(f32::INFINITY);
-    for (lamp, mut light) in &mut lamps {
+    for (lamp, light, visibility) in &mut lamps {
         let away = distance(lamp.0);
         let near = 1.0 - light::smooth(LAMP_FADE_FROM, LAMP_FADE_TO, away);
         let chosen = light::smooth(0.0, LAMP_SWAP, first_dark - away);
-        light.intensity = LAMP_LUMENS * street_lamp_share(*now) * near * chosen;
+        shine(light, visibility, LAMP_LUMENS * street_lamp_share(*now) * near * chosen);
     }
 }
