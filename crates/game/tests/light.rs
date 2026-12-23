@@ -288,7 +288,7 @@ fn the_clock_moves_at_the_speed_of_the_working_day() {
     let mut app = light_app(TimeOfDay::new(8.0));
     let before = hours(&app);
     run(&mut app, 500);
-    // The rules define only the length of a working day. The game shows it as 07:00 to 22:00.
+    // The rules define only the length of a working day. The game shows it as 15 hours of its clock.
     let day = Tariffs::shipped().unwrap().time.day as f32;
     let wanted = 500.0 * FRAME.as_secs_f32() * 15.0 / day;
     assert!((hours(&app) - before - wanted).abs() < 1e-3, "{}, not {wanted}", hours(&app) - before);
@@ -374,13 +374,17 @@ fn a_change_of_the_settings_reaches_the_light() {
     assert_eq!(app.world().resource::<DirectionalLightShadowMap>().size, 2048);
 }
 
-/// Bevy rounds another size up itself, with a warning, each time that it reads it.
+/// Bevy rounds another size up itself, with a warning, when the resource changed. WebGL2 only
+/// guarantees textures of 2048 pixels.
 #[test]
 fn the_shadow_map_is_a_power_of_two_and_is_written_only_on_a_change() {
     let mut app = light_app(TimeOfDay::new(8.0));
-    app.world_mut().resource_mut::<LightSettings>().shadow_map_size = 1500;
-    app.update();
-    assert_eq!(app.world().resource::<DirectionalLightShadowMap>().size, 2048);
+    for (asked, size) in [(3_000, 2048), (usize::MAX, 2048), (0, 1), (1500, 2048)] {
+        app.world_mut().resource_mut::<LightSettings>().shadow_map_size = asked;
+        app.update();
+        let written = app.world().resource::<DirectionalLightShadowMap>().size;
+        assert_eq!(written, size, "asked for {asked}");
+    }
     let written =
         |app: &App| app.world().resource_ref::<DirectionalLightShadowMap>().last_changed();
     let before = written(&app);

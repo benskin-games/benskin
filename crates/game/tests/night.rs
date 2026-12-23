@@ -21,7 +21,7 @@ use benskin::{
     hazard::Pothole,
     lamps::{Headlamp, StreetLamp, headlamp_share, street_lamp_share},
     light::{Light, LightSettings, TimeOfDay, light_at},
-    props::LampPost,
+    props::{LampPost, POST_SIZE},
     street::{self, Bump},
     view::ViewPlugin,
     weather::{self, Day, Wetness},
@@ -43,6 +43,15 @@ const FRAME: Duration = Duration::from_millis(16);
 /// The colour of dust, `surface_color` in `view.rs`.
 const DUST: Color = Color::srgb_u8(0xc9, 0x8b, 0x5e);
 
+/// How many times lighter the light side of `corners` is than the dark one, and how far apart
+/// their L* are.
+fn contrast_of(corners: impl Iterator<Item = Vec3>) -> [f32; 2] {
+    let shown: Vec<Vec3> = corners.collect();
+    let [dark, bright] = sides(shown.iter().map(|&it| luminance(it)).collect());
+    let [low, high] = sides(shown.iter().map(|&it| lightness(it)).collect());
+    [bright / dark, high - low]
+}
+
 /// The share of the contrast of 13:00 that a pothole or a bump keeps under the sun or moon alone.
 /// The lowest share is at 17:00, which is still the light of the day: the turn of the sun alone
 /// takes the third pothole down to 0.876 riding out. No later hour takes a pothole more than two
@@ -55,6 +64,14 @@ const SIDES_APART: f32 = 1.5;
 const LIGHTNESS_APART: f32 = 5.0;
 /// The part of a second that a rider takes to react, and a little more.
 const REACTION: f32 = 1.5;
+/// Full night while the game runs: the night starts at 19:00 and the clock stops at 22:00. The turn
+/// of the moon changes through it, and so do the potholes that are hardest to see.
+const NIGHT_HOURS: [f32; 4] = [19.0, 20.0, 21.0, 22.0];
+/// The bound on L* for ground that is still soaked while the air is dry again. It is under
+/// [`LIGHTNESS_APART`] on purpose: the wet ground mirrors, and the rain no longer dims the moon
+/// less than the sun or brightens the sky. It lasts under two minutes after a shower, and only a
+/// game that starts late sees it at night.
+const SOAKED_LIGHTNESS_APART: f32 = 4.0;
 
 /// Every quarter of an hour from the end of the day to the end of work.
 fn evening() -> impl Iterator<Item = TimeOfDay> {
@@ -494,8 +511,12 @@ fn a_pothole_shows_in_time_to_brake_under_the_moon_and_the_headlamp() {
     let ground = ground(&mut app);
     let holes = places::<Pothole>(&mut app);
     assert_eq!(holes.len(), 5);
-    let mut worst = [f32::INFINITY; 2];
+    // The headlamp gives all of its light at each of these hours, so one placing of the bike serves
+    // them all, and only the moon differs.
+    assert!(NIGHT_HOURS.iter().all(|&hours| headlamp_share(TimeOfDay::new(hours)) == 1.0));
+    let mut worst = [[f32::INFINITY; 2]; 4];
     let mut alone = [f32::INFINITY; 2];
+    let mut weak = Vec::new();
     for hole in holes {
         for (way, sign) in WAYS {
             for ahead in [braking, coasting, 9.0, 12.0, 15.0] {
@@ -508,42 +529,43 @@ fn a_pothole_shows_in_time_to_brake_under_the_moon_and_the_headlamp() {
                 assert!(
                     lamps::<StreetLamp>(&mut app).iter().all(|lamp| lamp.light.intensity == 0.0)
                 );
-                let light = light_at(TimeOfDay::new(22.0));
                 let corners = seen_around(&ground, hole, Vec2::new(0.6, 0.8), eye);
                 assert!(corners.len() >= 6, "{} corners in a hole", corners.len());
-                let linear: Vec<Vec3> =
-                    corners.iter().map(|&corner| lit(&light, &spots, corner, eye)).collect();
-                let [dark, bright] = sides(linear.iter().map(|&it| luminance(it)).collect());
-                let [low, high] = sides(linear.iter().map(|&it| lightness(it)).collect());
                 let at = hole.z;
-                assert!(
-                    bright / dark >= SIDES_APART,
-                    "{} at {at}, {ahead} m, {way}",
-                    bright / dark
-                );
-                assert!(high - low >= LIGHTNESS_APART, "{low} to {high} at {at}, {ahead} m, {way}");
-                worst = [worst[0].min(bright / dark), worst[1].min(high - low)];
-                // The moon alone passes the bounds above, so this asks something of the headlamp
-                // itself: in the shadow of the bike, where no moon reaches, a pothole that the
-                // rider must brake for still has a light side. Its lightness stays under the bound.
-                if ahead == braking || ahead == coasting {
-                    let no_moon = Light { illuminance: 0.0, ..light };
-                    let linear: Vec<Vec3> =
-                        corners.iter().map(|&corner| lit(&no_moon, &spots, corner, eye)).collect();
-                    let [dark, bright] = sides(linear.iter().map(|&it| luminance(it)).collect());
-                    let [low, high] = sides(linear.iter().map(|&it| lightness(it)).collect());
-                    assert!(
-                        bright / dark >= SIDES_APART,
-                        "{} without the moon at {at}, {ahead} m, {way}",
-                        bright / dark
-                    );
-                    alone = [alone[0].min(bright / dark), alone[1].min(high - low)];
+                for (hours, worst) in NIGHT_HOURS.into_iter().zip(&mut worst) {
+                    let light = light_at(TimeOfDay::new(hours));
+                    let [ratio, apart] =
+                        contrast_of(corners.iter().map(|&corner| lit(&light, &spots, corner, eye)));
+                    if ratio < SIDES_APART || apart < LIGHTNESS_APART {
+                        weak.push(format!(
+                            "{ratio} times, {apart} L* at {at}, {ahead} m, {way}, {hours} h"
+                        ));
+                    }
+                    *worst = [worst[0].min(ratio), worst[1].min(apart)];
+                    // The moon alone passes the bounds above, so this asks something of the
+                    // headlamp itself: in the shadow of the bike, where no moon reaches, a pothole
+                    // that the rider must brake for still has a light side. Its lightness stays
+                    // under the bound.
+                    if ahead == braking || ahead == coasting {
+                        let no_moon = Light { illuminance: 0.0, ..light };
+                        let [ratio, apart] = contrast_of(
+                            corners.iter().map(|&corner| lit(&no_moon, &spots, corner, eye)),
+                        );
+                        assert!(
+                            ratio >= SIDES_APART,
+                            "{ratio} without the moon at {at}, {ahead} m, {way}, {hours} h"
+                        );
+                        alone = [alone[0].min(ratio), alone[1].min(apart)];
+                    }
                 }
             }
         }
     }
-    println!("sides at least {} times and {} of L* apart", worst[0], worst[1]);
+    for (hours, worst) in NIGHT_HOURS.into_iter().zip(worst) {
+        println!("at {hours} h, sides at least {} times and {} of L* apart", worst[0], worst[1]);
+    }
     println!("without the moon, at least {} times and {} of L* apart", alone[0], alone[1]);
+    assert!(weak.is_empty(), "{weak:#?}");
 }
 
 #[test]
@@ -1306,58 +1328,78 @@ fn shining(scene: &Scene, spots: &[Spot], corner: Corner, eye: Vec3) -> Vec3 {
     scene.haze_colour.lerp(total * Exposure::default().exposure(), clear).min(Vec3::ONE)
 }
 
-/// #72: rain at night never hides the road. With no street lamp, as on the weakest phone, and
-/// with the lamps of the default settings.
-#[test]
-fn a_pothole_shows_in_time_to_brake_in_the_rain_at_night() {
+/// Soaked ground under `weather`, at each hour of the night, with no street lamp, as on the weakest
+/// phone, and with the lamps of the default settings.
+fn soaked_potholes_show(weather: Weather, lightness_apart: f32) {
     let [braking, coasting] = [-1.0, 0.0].map(|throttle| {
         let (speed, distance) = stopping(throttle);
         distance + REACTION * speed
     });
-    let mut app = street_in(22.0, under(Weather::Rain), 1.0);
+    // In dry air, any step of the weather would start to dry the ground.
+    let seconds = if weather == Weather::Dry { 0 } else { 100 };
+    let mut app = street_after(seconds, NIGHT_HOURS[0], under(weather), 1.0);
+    assert_eq!(app.world().resource::<Day>().weather(), weather);
+    assert_eq!(app.world().resource::<Wetness>().0, 1.0);
     let ground = ground(&mut app);
     let holes = places::<Pothole>(&mut app);
     assert_eq!(holes.len(), 5);
     let default = LightSettings::default().street_lamps;
     assert_eq!(default, 3);
-    for allowed in [0, default] {
-        app.world_mut().resource_mut::<LightSettings>().street_lamps = allowed;
-        let mut worst = [f32::INFINITY; 2];
-        for &hole in &holes {
-            for (way, sign) in WAYS {
-                for ahead in [braking, coasting, 15.0] {
-                    if hidden_by_the_bike(hole, ahead) {
-                        continue;
+    let mut weak = Vec::new();
+    for hours in NIGHT_HOURS {
+        app.insert_resource(TimeOfDay::new(hours));
+        for allowed in [0, default] {
+            app.world_mut().resource_mut::<LightSettings>().street_lamps = allowed;
+            let mut worst = [f32::INFINITY; 2];
+            for &hole in &holes {
+                for (way, sign) in WAYS {
+                    for ahead in [braking, coasting, 15.0] {
+                        if hidden_by_the_bike(hole, ahead) {
+                            continue;
+                        }
+                        let eye = put_the_bike(&mut app, hole.z + sign * ahead, sign);
+                        let headlamp = lamps::<Headlamp>(&mut app);
+                        assert!(headlamp[0].light.intensity > 0.0, "no headlamp");
+                        let spots = [headlamp, lamps::<StreetLamp>(&mut app)].concat();
+                        let scene = scene(&mut app);
+                        assert!(scene.reflectance == 0.5, "not soaked");
+                        assert_eq!(scene.haze > 0.008, weather == Weather::Rain, "{}", scene.haze);
+                        let corners = seen_around(&ground, hole, Vec2::new(0.6, 0.8), eye);
+                        assert!(corners.len() >= 6, "{} corners in a hole", corners.len());
+                        let [ratio, apart] =
+                            contrast_of(corners.iter().map(|&it| shining(&scene, &spots, it, eye)));
+                        if ratio < SIDES_APART || apart < lightness_apart {
+                            weak.push(format!(
+                                "{ratio} times, {apart} L* at {}, {ahead} m, {way}, {hours} h, \
+                                 {allowed} lamps",
+                                hole.z
+                            ));
+                        }
+                        worst = [worst[0].min(ratio), worst[1].min(apart)];
                     }
-                    let eye = put_the_bike(&mut app, hole.z + sign * ahead, sign);
-                    let headlamp = lamps::<Headlamp>(&mut app);
-                    assert!(headlamp[0].light.intensity > 0.0, "no headlamp");
-                    let spots = [headlamp, lamps::<StreetLamp>(&mut app)].concat();
-                    let scene = scene(&mut app);
-                    assert!(scene.reflectance == 0.5 && scene.haze > 0.008, "not soaked");
-                    let corners = seen_around(&ground, hole, Vec2::new(0.6, 0.8), eye);
-                    assert!(corners.len() >= 6, "{} corners in a hole", corners.len());
-                    let shown: Vec<Vec3> =
-                        corners.iter().map(|&it| shining(&scene, &spots, it, eye)).collect();
-                    let [dark, bright] = sides(shown.iter().map(|&it| luminance(it)).collect());
-                    let [low, high] = sides(shown.iter().map(|&it| lightness(it)).collect());
-                    println!(
-                        "rain, {allowed} lamps: pothole at {} {way}, {ahead:.2} m: {:.3} times, \
-                         {:.2} L*",
-                        hole.z,
-                        bright / dark,
-                        high - low
-                    );
-                    worst = [worst[0].min(bright / dark), worst[1].min(high - low)];
                 }
             }
+            println!(
+                "soaked, {weather:?}, {hours} h, {allowed} lamps: at least {} times and {} of L* \
+                 apart",
+                worst[0], worst[1]
+            );
         }
-        println!(
-            "in the rain at night with {allowed} lamps at least {} times and {} of L* apart",
-            worst[0], worst[1]
-        );
-        assert!(worst[0] >= SIDES_APART && worst[1] >= LIGHTNESS_APART, "{allowed}: {worst:?}");
     }
+    assert!(weak.is_empty(), "{weak:#?}");
+}
+
+/// #72: rain at night never hides the road.
+#[test]
+fn a_pothole_shows_in_time_to_brake_in_the_rain_at_night() {
+    soaked_potholes_show(Weather::Rain, LIGHTNESS_APART);
+}
+
+/// Just after a shower, the air is dry again and the ground is still soaked. This short moment is
+/// under the usual bar of 5 L*: see [`SOAKED_LIGHTNESS_APART`].
+#[test]
+fn a_pothole_still_shows_on_soaked_ground_in_dry_air_at_night() {
+    soaked_potholes_show(Weather::Dry, SOAKED_LIGHTNESS_APART);
 }
 
 /// A speed bump is yellow and never wet, so it shows against the road beside it.
@@ -1585,7 +1627,7 @@ fn the_arm_and_the_head_of_each_post_reach_towards_the_road() {
     }
 }
 
-/// A `Sensor` would let the bike ride through the post.
+/// A `Sensor`, or a shape away from the post, would let the bike ride through it.
 #[test]
 fn a_lamp_post_stops_what_rides_into_it() {
     let mut app = street(13.0);
@@ -1595,6 +1637,57 @@ fn a_lamp_post_stops_what_rides_into_it() {
     let solid: Vec<_> =
         posts.iter(world).map(|(shape, sensor, body)| (shape, sensor, *body)).collect();
     assert_eq!(solid, [(true, false, RigidBody::Static); 6]);
+    let post = places::<LampPost>(&mut app)[0];
+    let relief = app.world().resource::<Shape>().0.clone();
+    // Straight before the post, heading towards it.
+    let z = post.z + 6.0;
+    let start = Vec3::new(post.x, relief.height(post.x, z) + bike::SIZE.y / 2.0 + 0.05, z);
+    let world = app.world_mut();
+    let mut bikes =
+        world.query_filtered::<(&mut Transform, &mut avian3d::prelude::Position), With<Bike>>();
+    let Ok((mut transform, mut position)) = bikes.single_mut(world) else {
+        unreachable!("not one bike")
+    };
+    transform.translation = start;
+    position.0 = start;
+    app.insert_resource(Controls { throttle: 0.3, steer: 0.0 });
+    let mut fastest = 0.0f32;
+    // Long enough to go far past the post, with the throttle still open.
+    for _ in 0..600 {
+        app.update();
+        let (bike, velocity) = bike_pose(&mut app);
+        fastest = fastest.max(velocity.dot(heading(&bike)));
+    }
+    assert!(fastest > 2.0, "the bike only reached {fastest} m/s");
+    let (bike, _) = bike_pose(&mut app);
+    // Its front touches the post.
+    let touching = (bike::SIZE.z + POST_SIZE.z) / 2.0;
+    let gap = bike.translation.z - post.z;
+    assert!((touching - 0.1..touching + 0.1).contains(&gap), "the bike is {gap} m from the post");
+    assert!((bike.translation.x - post.x).abs() < 0.2, "the bike went around: {bike:?}");
+}
+
+/// Or every lamp counts as changed in every frame, and Bevy extracts it again.
+#[test]
+fn by_day_no_lamp_is_written() {
+    let mut app = street(13.0);
+    let written = |app: &mut App| {
+        let world = app.world_mut();
+        let mut lamps = world.query::<(Entity, Ref<SpotLight>, Ref<Visibility>)>();
+        let mut ticks: Vec<_> = lamps
+            .iter(world)
+            .map(|(lamp, light, seen)| (lamp, light.last_changed(), seen.last_changed()))
+            .collect();
+        ticks.sort_by_key(|&(lamp, ..)| lamp);
+        ticks
+    };
+    let before = written(&mut app);
+    assert_eq!(before.len(), 7);
+    app.insert_resource(Controls { throttle: 1.0, steer: 0.0 });
+    for _ in 0..30 {
+        app.update();
+        assert_eq!(written(&mut app), before, "a lamp was written by day");
+    }
 }
 
 /// What is left of a shower counts as none, or a dry street would stay a little off for ever.
