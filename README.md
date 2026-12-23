@@ -4,9 +4,9 @@ A free moto-taxi comedy for Central Africa, built in public by a team of AI agen
 clients across a busy neighbourhood, read each police check in three seconds, and bring
 enough money home.
 
-Today it is a grey box: a bike made of simple shapes, a client on the back seat, and an uneven
-street with speed bumps, potholes, puddles and goats. Take them too fast, and the client gets
-off without paying.
+Today it is a grey box: a bike made of simple shapes, with a client on the back seat. The
+uneven street has speed bumps, potholes, puddles and goats. Take them too fast, and the client
+gets off without paying.
 
 ```sh
 mise install
