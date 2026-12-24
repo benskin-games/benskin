@@ -167,7 +167,8 @@ fn stand_at(app: &mut App, x: f32, z: f32) {
     hold(app, STAY, 5);
     let world = app.world_mut();
     let mut drivers = world.query_filtered::<&mut Position, With<OnFoot>>();
-    drivers.single_mut(world).unwrap().0 = Vec3::new(x, HEIGHT / 2.0, z);
+    let there = Vec3::new(x, HEIGHT / 2.0, z);
+    drivers.iter_mut(world).for_each(|mut place| place.0 = there);
 }
 
 #[test]
