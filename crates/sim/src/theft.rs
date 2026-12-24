@@ -2,12 +2,14 @@
 //!
 //! The thief never surprises anyone. He first hangs around the bike, then works on it with a noise,
 //! and only then rides off. He leaves as soon as the driver or a colleague looks after the bike.
-//! What happens once he rides off is in [`flight`], and what follows a lost bike in [`loan`].
+//! Which places are safe is in [`place`]. What happens once he rides off is in [`flight`], and what
+//! follows a lost bike in [`loan`].
 //!
 //! Times are in seconds and lengths in metres.
 
 pub mod flight;
 pub mod loan;
+pub mod place;
 
 /// A driver this close to his bike keeps an eye on it, unless he counts money.
 pub const IN_SIGHT: f32 = 4.0;

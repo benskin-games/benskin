@@ -95,6 +95,8 @@ pub mod stir;
 pub mod store;
 pub mod street;
 pub mod textures;
+pub mod theft;
+pub mod theft_view;
 pub mod touch;
 pub mod town;
 pub mod town_detail;
@@ -191,7 +193,10 @@ pub fn add_game_plugins(app: &mut App, store: impl ports::TextStore) {
             passenger_view::PassengerViewPlugin,
             (chase::ChasePlugin, chase_view::ChaseViewPlugin),
         ),
-        (watering::WateringPlugin, watering_view::WateringViewPlugin),
+        (
+            (watering::WateringPlugin, watering_view::WateringViewPlugin),
+            (theft::TheftPlugin, theft_view::TheftViewPlugin),
+        ),
         quality::QualityPlugin::new(store),
     ));
 }

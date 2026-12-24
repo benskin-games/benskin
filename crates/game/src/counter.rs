@@ -7,6 +7,7 @@ use benskin_sim::{
     parts::Broken,
     shop::{self, Item, Kit},
     tariffs::Tariffs,
+    theft::loan::Loan,
     wallet::{Pays, Wallet},
 };
 use bevy::prelude::*;
@@ -19,6 +20,7 @@ use crate::{
     parts::{Damage, WORKSHOP},
     purse::{self, Purse, Stop},
     runaway::Prices,
+    theft::Lent,
 };
 
 /// The driver stands at the counter.
@@ -30,24 +32,27 @@ pub struct AtTheCounter;
 pub enum Goods {
     /// The repair of the broken parts.
     Repair,
+    /// The driver's own bike, which a thief sold to the scrapyard.
+    OwnBike,
     /// Something for the bike.
     Object(Item),
 }
 
 impl Goods {
     /// Everything, in the order of the screen.
-    pub const ALL: [Self; 4] = [
+    pub const ALL: [Self; 5] = [
         Self::Repair,
+        Self::OwnBike,
         Self::Object(Item::Umbrella),
         Self::Object(Item::Padlock),
         Self::Object(Item::Finish),
     ];
 
-    /// Whether the counter has it today. Nobody can steal a parked bike yet, so a padlock would do
-    /// nothing for its price: it comes with that rule.
+    /// Whether it always shows, as a card. The others are a line, only while there is something to
+    /// do.
     #[must_use]
-    pub fn is_for_sale(self) -> bool {
-        self != Self::Object(Item::Padlock)
+    pub fn is_a_card(self) -> bool {
+        matches!(self, Self::Object(_))
     }
 }
 
@@ -58,6 +63,14 @@ pub struct Order {
     pub goods: Goods,
     /// What they pay with.
     pub pays: Pays,
+}
+
+/// What the counter can change of the bike.
+#[derive(Debug, Clone, Copy, Default, PartialEq, Eq)]
+pub(crate) struct OnTheBike {
+    pub(crate) broken: Broken,
+    pub(crate) kit: Kit,
+    pub(crate) loan: Loan,
 }
 
 /// What a visit costs, when the driver can pay for it.
@@ -71,16 +84,19 @@ impl Order {
     /// Takes the price and does the work. Nothing changes when the counter refuses.
     fn fill(
         self,
-        broken: &mut Broken,
-        kit: &mut Kit,
+        on_the_bike: &mut OnTheBike,
         wallet: &mut Wallet,
         tariffs: &Tariffs,
     ) -> Option<Visit> {
-        if !self.goods.is_for_sale() {
-            return None;
-        }
+        let OnTheBike { broken, kit, loan } = on_the_bike;
         let outcome = match self.goods {
             Goods::Repair => broken.repair(self.pays, wallet, tariffs)?,
+            Goods::OwnBike => {
+                let outcome = loan.buy_back(self.pays, kit, wallet, tariffs)?;
+                // The broken parts were those of the old bike.
+                *broken = Broken::default();
+                outcome
+            }
             Goods::Object(item) => shop::buy(item, self.pays, kit, wallet, tariffs).ok()?,
         };
         Some(Visit { paid: outcome.paid + outcome.repair, delay: outcome.delay })
@@ -89,12 +105,11 @@ impl Order {
     /// What the player would pay now, in FCFA, or `None` when the counter would refuse.
     pub(crate) fn price_now(
         self,
-        mut broken: Broken,
-        mut kit: Kit,
+        mut on_the_bike: OnTheBike,
         mut wallet: Wallet,
         tariffs: &Tariffs,
     ) -> Option<i64> {
-        self.fill(&mut broken, &mut kit, &mut wallet, tariffs).map(|visit| visit.paid)
+        self.fill(&mut on_the_bike, &mut wallet, tariffs).map(|visit| visit.paid)
     }
 }
 
@@ -122,22 +137,26 @@ fn stop_there(
     }
 }
 
+type Things = (&'static mut Damage, &'static mut Fitted, &'static mut Lent);
+
 /// A client on board waits, as at the kiosk.
 fn serve(
     mut orders: MessageReader<Order>,
     prices: Res<Prices>,
-    bike: Single<(&mut Damage, &mut Fitted), With<Bike>>,
+    bike: Single<Things, With<Bike>>,
     mut purse: ResMut<Purse>,
     mut clients: Query<&mut Client>,
     mut handed: MessageWriter<Paid>,
 ) {
-    let (mut damage, mut fitted) = bike.into_inner();
+    let (mut damage, mut fitted, mut lent) = bike.into_inner();
     for order in orders.read() {
-        let (mut broken, mut kit, mut visit) = (damage.0, fitted.0, None);
-        purse.update(|wallet| visit = order.fill(&mut broken, &mut kit, wallet, &prices.0));
+        let mut now = OnTheBike { broken: damage.0, kit: fitted.0, loan: lent.0 };
+        let mut visit = None;
+        purse.update(|wallet| visit = order.fill(&mut now, wallet, &prices.0));
         let Some(Visit { paid, delay }) = visit else { continue };
-        damage.set_if_neq(Damage(broken));
-        fitted.set_if_neq(Fitted(kit));
+        damage.set_if_neq(Damage(now.broken));
+        fitted.set_if_neq(Fitted(now.kit));
+        lent.set_if_neq(Lent(now.loan));
         handed.write(Paid);
         clients.iter_mut().for_each(|mut client| client.comfort_mut().wait(delay));
         info!("the counter took {paid} FCFA for {:?}", order.goods);
@@ -154,13 +173,15 @@ mod tests {
     fn the_price_shown_is_the_price_paid() {
         let tariffs = Tariffs::shipped().unwrap();
         let broken = Broken::default().with(Part::Wheel).with(Part::Mirror);
+        let loan = Loan::OldBike { waits: Kit::default() };
+        let bike = OnTheBike { broken, loan, ..OnTheBike::default() };
         let rich = Wallet { cash: 90_000, mobile: 90_000 };
-        for goods in Goods::ALL.into_iter().filter(|goods| goods.is_for_sale()) {
+        for goods in Goods::ALL {
             for pays in [Pays::Cash, Pays::Phone] {
                 let order = Order { goods, pays };
-                let shown = order.price_now(broken, Kit::default(), rich, &tariffs);
+                let shown = order.price_now(bike, rich, &tariffs);
                 let mut wallet = rich;
-                order.fill(&mut broken.clone(), &mut Kit::default(), &mut wallet, &tariffs);
+                order.fill(&mut bike.clone(), &mut wallet, &tariffs);
                 assert!(shown.is_some_and(|price| price > 0), "{goods:?}");
                 assert_eq!(shown, Some(rich.total() - wallet.total()), "{goods:?}");
             }
@@ -168,12 +189,19 @@ mod tests {
     }
 
     #[test]
-    fn a_padlock_is_not_for_sale_while_nobody_steals_a_bike() {
+    fn the_own_bike_comes_back_whole_and_only_once() {
         let tariffs = Tariffs::shipped().unwrap();
+        let waits = Kit::default().with(Item::Padlock);
+        let mut bike = OnTheBike {
+            broken: Broken::default().with(Part::Wheel),
+            loan: Loan::OldBike { waits },
+            ..OnTheBike::default()
+        };
         let mut wallet = Wallet { cash: 90_000, mobile: 0 };
-        let order = Order { goods: Goods::Object(Item::Padlock), pays: Pays::Cash };
-        let (mut broken, mut kit) = (Broken::default(), Kit::default());
-        assert_eq!(order.fill(&mut broken, &mut kit, &mut wallet, &tariffs), None);
-        assert_eq!((kit, wallet.cash), (Kit::default(), 90_000));
+        let order = Order { goods: Goods::OwnBike, pays: Pays::Cash };
+        assert!(order.fill(&mut bike, &mut wallet, &tariffs).is_some());
+        assert_eq!(bike, OnTheBike { kit: waits, ..OnTheBike::default() });
+        assert_eq!(wallet.cash, 90_000 - tariffs.theft.buy_back);
+        assert_eq!(order.fill(&mut bike, &mut wallet, &tariffs), None);
     }
 }

@@ -30,6 +30,7 @@ use crate::{
     sound::SoundPlugin,
     speech::SpeechPlugin,
     speech_bubble::SpeechBubblePlugin,
+    theft_view::TheftButtonsPlugin,
     weather::FirstHour,
 };
 
@@ -70,7 +71,7 @@ pub fn main() -> AppExit {
         HintWordsPlugin,
         FirstStartPlugin,
         MoneyPlatePlugin,
-        SeatButtonPlugin,
+        (SeatButtonPlugin, TheftButtonsPlugin),
         SavingsPlugin::new(savings::platform_store()),
         CounterPagePlugin,
         SpeechPlugin,

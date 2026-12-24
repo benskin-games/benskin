@@ -1,0 +1,184 @@
+//! The places of a map as a thief sees them: where a lamp shines, who works there, and where other
+//! moto-taxi drivers wait for clients.
+//!
+//! Places are in metres, as `(x, z)` on the ground.
+
+use super::{Company, Spot};
+use crate::map::{
+    AROUND_A_STOP, Area, BuildingKind, HALF_WIDTH, KIOSK, Lot, Map, Street, WORKSHOP,
+};
+
+/// Someone who works this near sees the bike.
+const SEES: f32 = 9.0;
+/// Colleagues look after a bike this near.
+const LOOK_AFTER: f32 = 11.0;
+/// The lamps of a lit crossroads reach this far.
+const LAMPS_REACH: f32 = 26.0;
+/// No stand is this near to a counter: free help costs a walk.
+const FAR_FROM_A_COUNTER: f32 = 50.0;
+/// Half the size of a stand, along its road and across it.
+const HALF_STAND: (f32, f32) = (2.0, 1.4);
+/// From the middle of the road to a stand, the nearest first.
+const ASIDE: [f32; 4] = [6.0, 7.0, 8.0, 9.0];
+/// From the crossroads to a stand, at least and at most.
+const ALONG: (u8, u8) = (9, 24);
+
+/// Where other moto-taxi drivers wait for clients. They look after a colleague's bike for free.
+#[derive(Debug, Clone, Copy, PartialEq)]
+pub struct Stand {
+    /// The ground it takes. Its first side follows the road.
+    pub area: Lot,
+    /// Which way the bikes look: towards the road. Its length is 1.
+    pub towards: (f32, f32),
+}
+
+/// What a thief knows about a map.
+#[derive(Debug, Clone, Default, PartialEq)]
+pub struct Places {
+    stands: Vec<Stand>,
+    open_by_day: Vec<Lot>,
+    open_at_night: Vec<Lot>,
+    always_open: Vec<Lot>,
+}
+
+impl Places {
+    /// The places of this map.
+    #[must_use]
+    pub fn of(map: &Map) -> Self {
+        let buildings = map.buildings();
+        let open = |kinds: &[BuildingKind]| {
+            let wanted = buildings.iter().filter(|it| kinds.contains(&it.kind));
+            wanted.map(|it| it.area).collect()
+        };
+        Self {
+            stands: stands(map),
+            open_by_day: open(&[BuildingKind::Shop, BuildingKind::Callbox, BuildingKind::Stall]),
+            open_at_night: open(&[BuildingKind::Bar]),
+            always_open: [KIOSK, WORKSHOP].map(|it| Area::around(it, (0.0, 0.0)).into()).to_vec(),
+        }
+    }
+
+    /// Where colleagues wait.
+    #[must_use]
+    pub fn stands(&self) -> &[Stand] {
+        &self.stands
+    }
+
+    /// What a thief finds at this place of `map`. `by_day` says whether the sun shines.
+    #[must_use]
+    pub fn spot(&self, map: &Map, (x, z): (f32, f32), by_day: bool) -> Spot {
+        let open = if by_day { &self.open_by_day } else { &self.open_at_night };
+        let mut traders = self.always_open.iter().chain(open);
+        let company = if self.stands.iter().any(|it| it.area.distance(x, z) < LOOK_AFTER) {
+            Company::Colleagues
+        } else if traders.any(|it| it.distance(x, z) < SEES) {
+            Company::Trader
+        } else {
+            Company::Nobody
+        };
+        Spot { lit: by_day || has_a_lamp(map, x, z), company }
+    }
+}
+
+fn has_a_lamp(map: &Map, x: f32, z: f32) -> bool {
+    let is_on = |street: &Street| street.area(2.0 * HALF_WIDTH).contains(x, z);
+    map.streets.iter().any(|street| street.has_lamps() && is_on(street))
+        || map.lit.iter().any(|lit| (lit.0 - x).hypot(lit.1 - z) < LAMPS_REACH)
+}
+
+/// One stand beside each lit crossroads that is not next to a counter.
+fn stands(map: &Map) -> Vec<Stand> {
+    let taken = taken(map);
+    let is_far = |lit: &&(f32, f32)| {
+        [KIOSK, WORKSHOP].iter().all(|it| (it.0 - lit.0).hypot(it.1 - lit.1) > FAR_FROM_A_COUNTER)
+    };
+    map.lit.iter().filter(is_far).filter_map(|lit| stand_near(map, *lit, &taken)).collect()
+}
+
+/// The ground that something else takes.
+fn taken(map: &Map) -> Vec<Lot> {
+    let around = |at, half| Lot::around(at, (half, half), (1.0, 0.0));
+    let buildings = map.buildings().into_iter().map(|it| it.area);
+    let vehicles = map.vehicles().into_iter().map(|it| it.area);
+    let objects = map.objects().into_iter().map(|it| around(it.at, it.kind.room()));
+    let lamps = map.lamps().into_iter().map(|it| around(it.at, 0.5));
+    let stops = [KIOSK, WORKSHOP].map(|it| Lot::from(Area::around(it, AROUND_A_STOP)));
+    buildings.chain(vehicles).chain(objects).chain(lamps).chain(stops).collect()
+}
+
+fn stand_near(map: &Map, (x, z): (f32, f32), taken: &[Lot]) -> Option<Stand> {
+    let roads: Vec<_> = map.streets.iter().filter(|street| street.passes((x, z))).collect();
+    let is_free = |stand: &Stand| {
+        let (x, z) = stand.area.middle();
+        let is_on_a_road = |street: &Street| street.area(HALF_WIDTH).overlaps(stand.area);
+        map.has_ground(x, z)
+            && !map.streets.iter().any(is_on_a_road)
+            && !taken.iter().any(|it| it.overlaps(stand.area))
+    };
+    (ALONG.0..=ALONG.1)
+        .flat_map(|along| ASIDE.map(|aside| (f32::from(along), aside)))
+        .flat_map(|(along, aside)| {
+            [(along, aside), (along, -aside), (-along, aside), (-along, -aside)]
+        })
+        .flat_map(|place| roads.iter().map(move |road| (*road, place)))
+        .filter_map(|(road, (along, across))| {
+            let from = road.locate(x, z).along + along;
+            (0.0..=road.length()).contains(&from).then(|| {
+                let ahead = road.ahead();
+                let side = across.signum();
+                Stand {
+                    area: Lot::around(road.point(from, across), HALF_STAND, ahead),
+                    towards: (ahead.1 * side, -ahead.0 * side),
+                }
+            })
+        })
+        .find(is_free)
+}
+
+#[cfg(test)]
+mod tests {
+    use super::*;
+
+    #[test]
+    fn colleagues_wait_beside_the_road_at_lit_crossroads_away_from_the_counters() {
+        let map = Map::first(21);
+        let places = Places::of(&map);
+        assert_eq!(places.stands().len(), 4);
+        for stand in places.stands() {
+            let (x, z) = stand.area.middle();
+            let night = places.spot(&map, (x, z), false);
+            assert_eq!(night, Spot { lit: true, company: Company::Colleagues });
+            // The bikes look at a road.
+            let front = (x + stand.towards.0 * 9.0, z + stand.towards.1 * 9.0);
+            let is_near =
+                |street: &Street| street.area(HALF_WIDTH + 1.0).contains(front.0, front.1);
+            assert!(map.streets.iter().any(is_near), "{stand:?} looks away from the road");
+        }
+    }
+
+    #[test]
+    fn traders_see_a_bike_at_the_counters_day_and_night() {
+        let map = Map::first(21);
+        let places = Places::of(&map);
+        for (x, z) in [KIOSK, WORKSHOP] {
+            for by_day in [true, false] {
+                assert_eq!(places.spot(&map, (x, z + 5.0), by_day).company, Company::Trader);
+            }
+        }
+    }
+
+    #[test]
+    fn some_places_are_dark_and_empty_at_night_and_none_is_dark_by_day() {
+        let map = Map::first(21);
+        let places = Places::of(&map);
+        let beside = |street: &Street| street.point(street.length() / 2.0, 5.0);
+        let spots = |by_day| map.streets.iter().map(move |it| (beside(it), by_day));
+        let dangerous = spots(false)
+            .filter(|(at, by_day)| {
+                places.spot(&map, *at, *by_day) == Spot { lit: false, company: Company::Nobody }
+            })
+            .count();
+        assert!(dangerous > 0);
+        assert!(spots(true).all(|(at, by_day)| places.spot(&map, at, by_day).lit));
+    }
+}

@@ -11,6 +11,7 @@ use crate::{
     hazard::Puddle,
     headlamp::HeadlampSwitch,
     parts::{Damage, Obstructs},
+    theft::Lent,
     weather::Day,
 };
 
@@ -38,7 +39,7 @@ pub struct Motorbike;
 
 /// The player's bike.
 #[derive(Component)]
-#[require(Motorbike, Damage, Fitted, Hands, HeadlampSwitch)]
+#[require(Motorbike, Damage, Fitted, Lent, Hands, HeadlampSwitch)]
 pub struct Bike;
 
 /// What the player fitted to the bike.
@@ -150,6 +151,7 @@ type Ridden = (
     Option<&'static Asked>,
     Option<&'static Damage>,
     Option<&'static Fitted>,
+    Option<&'static Lent>,
     &'static mut LinearVelocity,
     &'static mut AngularVelocity,
     &'static mut Wobbling,
@@ -204,6 +206,7 @@ pub(crate) fn drive(
         asked,
         damage,
         fitted,
+        lent,
         mut velocity,
         mut spin,
         mut wobbling,
@@ -213,6 +216,7 @@ pub(crate) fn drive(
     ) in &mut bikes
     {
         let broken = damage.map(|damage| damage.0).unwrap_or_default();
+        let top_speed = broken.top_speed() * lent.map_or(1.0, |lent| lent.0.top_speed());
         let forward = heading(transform);
         let right = *transform.right();
         let current = velocity.dot(forward);
@@ -227,7 +231,7 @@ pub(crate) fn drive(
             }
             None => {
                 still.0 = 0.0;
-                ride.next_speed(current, controls.throttle * broken.top_speed(), seconds)
+                ride.next_speed(current, controls.throttle * top_speed, seconds)
             }
         };
         let steer = match (asked, hands) {

@@ -211,11 +211,10 @@ impl Model {
             Self::Driver => Some(("walk", 1.44)),
             Self::Passenger(who) => Some(("walk", steps(who).0)),
             Self::Pedestrian(who) => Some(who.walking()),
+            Self::Accomplice | Self::Bandit => Some(("walk", 1.44)),
             Self::Rider(_)
             | Self::Handcart
             | Self::Officer(_)
-            | Self::Accomplice
-            | Self::Bandit
             | Self::PoliceCar
             | Self::Football
             | Self::Tyre => None,
@@ -232,12 +231,11 @@ impl Model {
             Self::Driver => Some(("run", 5.09)),
             Self::Passenger(who) => Some(("run", steps(who).1)),
             Self::Pedestrian(who) => who.running(),
+            Self::Accomplice | Self::Bandit => Some(("run", 5.02)),
             Self::Rider(_)
             | Self::Handcart
             | Self::Pusher
             | Self::Officer(_)
-            | Self::Accomplice
-            | Self::Bandit
             | Self::PoliceCar
             | Self::Football
             | Self::Tyre => None,
@@ -255,6 +253,7 @@ impl Model {
             Self::Officer(_) => &[STOP_ORDER],
             Self::Rider(_) => &[STEER],
             Self::Driver => &[PAY, KNEEL, MEND],
+            Self::Bandit => &[RIDE],
             _ => &[],
         }
     }

@@ -13,6 +13,7 @@ use crate::{
     finish::ModelDetail,
     headlamp::Flip,
     photo::PhotoAsk,
+    theft::Guard,
     touch::OnButtons,
     view::{CREAM, RIPE_PLANTAIN},
 };
@@ -60,6 +61,7 @@ impl Plugin for SettingsPagePlugin {
             .add_message::<PhotoAsk>()
             .init_resource::<OnButtons>()
             .add_message::<Flip>()
+            .add_message::<Guard>()
             .init_resource::<Chosen>()
             .add_systems(Startup, build_page)
             .add_systems(PreUpdate, drive.in_set(PageInput).after(InputSystems))

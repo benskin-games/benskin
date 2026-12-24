@@ -26,6 +26,7 @@ use crate::{
     on_foot::{ChangeSeat, Steps},
     photo::{Album, PhotoAsk},
     settings::beside,
+    theft::Guard,
     touch::OnButtons,
 };
 
@@ -50,6 +51,8 @@ pub enum Press {
     ChangeSeat,
     /// Mends a small part of the bike.
     Mend,
+    /// Pays someone to look after the parked bike.
+    Guard,
     /// Goes back to the ride.
     Close,
     /// Goes to the next value of a row, or to the one before it.
@@ -99,7 +102,7 @@ fn ask_of_buttons(page: &Page, keys: &ButtonInput<KeyCode>, pads: &[&Gamepad]) -
     };
     use KeyCode::{
         ArrowDown, ArrowLeft, ArrowRight, ArrowUp, Enter, Escape, KeyA, KeyB, KeyD, KeyE, KeyF,
-        KeyL, KeyM, KeyP, KeyR, KeyS, KeyW, Space, Tab as TabKey,
+        KeyG, KeyL, KeyM, KeyP, KeyR, KeyS, KeyW, Space, Tab as TabKey,
     };
 
     let asks = |pressed: &[KeyCode], buttons: &[GamepadButton]| {
@@ -131,6 +134,7 @@ fn ask_of_buttons(page: &Page, keys: &ButtonInput<KeyCode>, pads: &[&Gamepad]) -
         Shows::Ride if asks(&[KeyL], &[DPadLeft]) => Some(Ask::Press(Press::Lamp)),
         Shows::Ride if asks(&[KeyE], &[North]) => Some(Ask::Press(Press::ChangeSeat)),
         Shows::Ride if asks(&[KeyR], &[West]) => Some(Ask::Press(Press::Mend)),
+        Shows::Ride if asks(&[KeyG], &[East]) => Some(Ask::Press(Press::Guard)),
         Shows::Ride => asks(&[Escape, KeyP], &[Start]).then_some(Ask::Press(Press::Open)),
         Shows::Map if asks(&[KeyP], &[Start]) => Some(Ask::Press(Press::Open)),
         Shows::Map => closes(&[Escape, KeyM, Enter], &[East, DPadUp]),
@@ -183,9 +187,10 @@ pub(super) fn drive(
         ResMut<OnButtons>,
     ),
     (album, mut photo): (Option<Res<Album>>, MessageWriter<PhotoAsk>),
-    (mut seats, mut mends, mut steps): (
+    (mut seats, mut mends, mut guards, mut steps): (
         MessageWriter<ChangeSeat>,
         MessageWriter<Mend>,
+        MessageWriter<Guard>,
         ResMut<Steps>,
     ),
     (mut stops, mut till): (MessageReader<AtTheCounter>, Till),
@@ -245,9 +250,13 @@ pub(super) fn drive(
             Ask::Press(Press::Lamp) if !page.covers_the_ride() => {
                 flips.write(Flip);
             }
-            Ask::Press(press @ (Press::ChangeSeat | Press::Mend)) if !page.covers_the_ride() => {
+            Ask::Press(press @ (Press::ChangeSeat | Press::Mend | Press::Guard))
+                if !page.covers_the_ride() =>
+            {
                 if press == Press::Mend {
                     mends.write(Mend);
+                } else if press == Press::Guard {
+                    guards.write(Guard);
                 } else {
                     seats.write(ChangeSeat);
                 }
