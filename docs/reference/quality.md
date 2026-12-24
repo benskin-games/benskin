@@ -25,9 +25,8 @@ measured it yet.
 
 ## Pick a tier
 
-At the first start the game runs on `low` in the browser and on `medium` elsewhere,
-until the player picks one. There is no on-screen picker yet: keys are the only way to
-pick, so a phone player without a keyboard stays on the first-start tier.
+The first start runs on `low` in the browser and on `medium` elsewhere. The player picks another
+tier on [the settings page](layout.md#the-settings-page) or with a key.
 
 | Key | Action |
 |---|---|
@@ -36,7 +35,11 @@ pick, so a phone player without a keyboard stays on the first-start tier.
 | 3 | Pick `high` |
 | F1 | Go to the next tier |
 
-The choice is kept between starts: in `quality.txt` in the user's config folder
-(`%APPDATA%\Benskin` on Windows, `$XDG_CONFIG_HOME/benskin` or `~/.config/benskin`
-elsewhere). In the browser it lasts for the session, because the browser build has no store
-yet.
+The game keeps the choice between starts, in `quality.txt`:
+
+| Where | Folder |
+|---|---|
+| Windows | `%APPDATA%\Benskin` |
+| Linux and macOS | `$XDG_CONFIG_HOME/benskin` or `~/.config/benskin` |
+| Android | The app's own folder |
+| Browser | No file: the browser's own storage |

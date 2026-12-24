@@ -3,8 +3,8 @@
 | Path | Holds | Depends on |
 |---|---|---|
 | `crates/sim` | Rules of encounters, the map with its streets and buildings, the shape of the ground, how a bike rides, other moto-taxis, a touch between two bikes, what a hit does to a bench, people and animals who cross, potholes, puddles, goats, weather, client comfort, money, clients who flee, purchases, simulated days, the lines of the passengers, officers, bandits and runaway clients | No engine |
-| `crates/game` | App, bike, clients who get on, pay or flee, the purse and the kiosk, broken parts and the workshop, police checks, other moto-taxis, people and animals who cross, models of animals and passengers that walk, wave, ride and run, uneven ground, the ground and the town around the bike, street with bumps, potholes, puddles and goats, the bank at the edge of the ground, wooden bench that breaks, street lamps, model of the bike and how it moves, model of the driver on it, light of each hour, sky, rain, splashes, spray and dust, the water that shines on a wet street and on puddles, camera, input, marks and hints for the thumbs, signs above the clients, texture limits of each tier, frame log | Bevy, Avian, `crates/sim`, `crates/streaming` |
-| `crates/game/assets` | The clean models with the other coats of the zebu, and `SOURCES.txt`: where each one comes from | `benskin-assets` |
+| `crates/game` | App, bike, clients who get on, pay or flee, the purse and the kiosk, broken parts and the workshop, police checks, other moto-taxis, people and animals who cross, models of animals and passengers that walk, wave, ride and run, uneven ground, the ground and the town around the bike, street with bumps, potholes, puddles and goats, the bank at the edge of the ground, wooden bench that breaks, street lamps, model of the bike and how it moves, model of the driver on it, light of each hour, sky, rain, splashes, spray and dust, the water that shines on a wet street and on puddles, cameras, input, settings and their page, marks and hints for the thumbs, signs above the clients, texture limits of each tier, frame log | Bevy, Avian, `crates/sim`, `crates/streaming` |
+| `crates/game/assets` | The clean models with the other coats of the zebu, and `SOURCES.txt`: where each one comes from. `just` adds [the font](#the-settings-page) | `benskin-assets` |
 | `crates/streaming` | [Texture streaming](texture-streaming.md), and what is near the viewer. Knows nothing about Benskin | Bevy |
 | `crates/bake` | The tool that turns each texture into every size, with BC7 and ETC2 encoders | Bevy, for PNG and KTX2 |
 | `crates/bench` | Frame time measurements of any 3D scene: see [the bench](bench.md) | Bevy |
@@ -12,7 +12,7 @@
 | `android/` | Hand-written Gradle project for the Android APK | Android SDK, NDK, Gradle |
 | `data/tariffs.toml` | Every price and duration | Nothing |
 | `web`, `Trunk.toml` | The page that hosts the browser version, its loading bar and messages, and how it is built | Trunk |
-| `scripts` | The checks of the browser build's size and of the models' source file, the message when the browser game stops, the comparison of two bench reports, the budget check and the history of the nightly bench, the version, date and commit on its page, the test of a desktop update, and the Android build | Node, cargo-ndk, Gradle |
+| `scripts` | The checks of the browser build's size and of the models' source file, the message when the browser game stops, the comparison of two bench reports, the budget check and the history of the nightly bench, the version, date and commit on its page, the test of a desktop update, the download of the font, and the Android build | Node, cargo-ndk, Gradle |
 | `docs/decisions` | Architecture decisions | Nothing |
 
 ## Features of `crates/game`
@@ -52,7 +52,7 @@ number from 7 to 22:
 | Left Shift, held with the throttle | Ride slowly, at 18 km/h. A faster bike coasts down to it |
 | Down arrow or S | Brake. Once the bike has stopped, hold to reverse slowly |
 | Left and right arrows, or A and D | Steer |
-| Move the mouse after a click | Look around. The click captures the mouse, and Escape frees it |
+| Move the mouse after a click | Look around. The click captures the mouse, and Escape frees it as it opens the settings |
 | Middle mouse button, held | Look back behind the bike |
 | Left thumb, dragged sideways | Steer |
 | Right thumb, held | Accelerate |
@@ -64,7 +64,9 @@ number from 7 to 22:
 | Gamepad right stick, pressed | Look back behind the bike |
 | N, not in release builds | Skip to the next change of weather |
 | H, not in release builds | Skip one hour, and go from the night back to the morning |
-| F2 | Swap what the left and right thumbs do, until the game closes. No menu has this option yet |
+| Escape or P, or Start on a gamepad | Open or close [the settings page](#the-settings-page) |
+| V, or Select on a gamepad | Go to the next [camera](#cameras). The game saves it |
+| F2 | Swap what the left and right thumbs do. The game saves it |
 | F3 | Change the look speed. The game saves it |
 | F4 | Turn looking up and down upside down. The game saves it |
 | Both thumbs, slid together until they nearly touch, when the bike has stopped | The same swap |
@@ -77,12 +79,44 @@ distance. Two seconds after the last look input, it comes back gently behind the
 While the bike is stopped, the camera stays where the player left it. A wall or the ground in
 the way brings the camera closer instead.
 
+## Cameras
+
+| Camera | Where it is |
+|---|---|
+| Behind | 8 m behind the bike. The first start uses it |
+| Close up | 4 m behind |
+| Far | 14 m behind, and higher |
+| 3/4 view | 7 m away, behind and to the right, so that the side of the bike shows |
+| From above | 16 m above |
+| Driver's eyes | Above the handlebar, with a wider picture. It leans a little with the bike |
+
+## The settings page
+
+It stops the ride. The street stays in sight beside it, so the player sees each camera at once.
+
+| Row | Values |
+|---|---|
+| Camera | The six cameras above |
+| Picture | The three [quality tiers](quality.md) |
+| Look speed | 50% to 200% |
+| Up and down | Normal or inverted |
+| Thumbs | Normal or swapped |
+| Language | French or English, for this page. The first start uses French |
+
+Up and down go to another row, and left and right change it. A finger or the mouse presses the
+arrows of a row. The game keeps each choice in the same place as [the quality tier](quality.md).
+
+The font is Baloo 2, under the SIL Open Font License. It is not in git. `just font` downloads it, checks
+its SHA-256 and puts it in `crates/game/assets/fonts` with its licence. Each recipe that builds the
+game for a player runs it first. After a bare `cargo run` without it, the page has no words.
+
 ## On the screen
 
-The game draws no button.
+The game draws one button.
 
 | What | When |
 |---|---|
+| The button that opens the settings | At the top right, while the bike has stopped |
 | A thin, light mark | Under each thumb that touches the screen |
 | Hints for the thumbs | Follow the last device used. Touch shows them under the thumbs. A gamepad shows them at rest. The keyboard shows none. They stop once the player has steered, accelerated and braked, or has used the keyboard. They come back when the game starts again |
 | The hint to swap the thumbs | Once, for three seconds, when the bike stops, the device is touch, and the player knows the other gestures |

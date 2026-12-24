@@ -12,6 +12,7 @@ use benskin_streaming::plugin::{StreamingPlugin, StreamingViewer};
 use bevy::{
     asset::RenderAssetUsages,
     camera::visibility::VisibilityRange,
+    ecs::system::SystemParam,
     input::{gamepad::Gamepad, mouse::AccumulatedMouseMotion, touch::Touches},
     light::NotShadowCaster,
     mesh::{Indices, PrimitiveTopology, VertexAttributeValues},
@@ -22,12 +23,15 @@ use bevy::{
 
 use crate::{
     bike::{self, Bike, Controls},
+    bike_motion::{Moving, Pose},
+    camera::{CameraMode, Shot},
     client::{self, Client},
     edge::Bank,
     ground::{self, Grid, Ground, Piece, Road, Shape, Stretch, Town, Yards},
     hazard::{self, Puddle},
     look::{self, Captured, Device, Look as CameraLook, LookInput, LookSettings, Pad},
     passenger_view::Sits,
+    settings_page::{self, Page, PageInput},
     sky::SkyPlugin,
     street::{self, Bump},
     textures::{self, TextureTier},
@@ -37,14 +41,24 @@ use crate::{
     work::Work,
 };
 
-const CAMERA_OFFSET: Vec3 = Vec3::new(0.0, 4.0, 8.0);
 /// How fast the camera follows the bike and its turns, per second.
 const CAMERA_STIFFNESS: f32 = 5.0;
 /// How fast the camera follows the mouse or the stick, per second: it evens out a nervous hand.
 const LOOK_STIFFNESS: f32 = 12.0;
-/// The point the camera looks at and turns around, above the middle of the bike, in metres: high
-/// enough to see the sky.
-const LOOK_TARGET: Vec3 = Vec3::new(0.0, 2.1, 0.0);
+/// The middle of the driver's chest on a bike at rest, as high as his hands: above the ground, and
+/// behind the middle of the bike, in metres.
+const CHEST: Vec3 = Vec3::new(0.0, 1.1, 0.2);
+/// The middle of his head is this far above it, in metres.
+const NECK: f32 = 0.38;
+/// How far in front of it he sees from: far enough for his own face to stay out of the picture.
+const EYES: f32 = 0.15;
+/// How much of the lean of the bike his head follows: all of it would turn the horizon too much.
+const HEAD_LEAN: f32 = 0.4;
+/// He looks a little down, at the road and his handlebar, in radians.
+const EYES_DOWN: f32 = 0.3;
+/// The vertical angle of the picture, in radians, and the wider one from the eyes of the driver.
+const FIELD: f32 = std::f32::consts::FRAC_PI_4;
+const DRIVER_FIELD: f32 = 1.25;
 /// How far the camera stays from a wall or the ground in its way, in metres.
 const CAMERA_CLEARANCE: f32 = 0.35;
 /// How far behind itself the camera looks for ground or a wall that it would come too close to, in
@@ -160,6 +174,7 @@ impl Plugin for ViewPlugin {
             .insert_resource(Pools { mesh: pool, material: puddle })
             .add_plugins(StreamingPlugin::<StandardMaterial>::new(TextureTier::Low.config()))
             .init_resource::<CameraLook>()
+            .init_resource::<CameraMode>()
             .init_resource::<LookInput>()
             .init_resource::<LookSettings>()
             .init_resource::<Device>()
@@ -167,7 +182,13 @@ impl Plugin for ViewPlugin {
             .init_resource::<WasUsed>()
             .add_plugins(SkyPlugin)
             .add_systems(Startup, spawn_camera)
-            .add_systems(PreUpdate, read_input.after(bevy::input::InputSystems))
+            .add_systems(
+                PreUpdate,
+                read_input
+                    .after(bevy::input::InputSystems)
+                    .after(PageInput)
+                    .run_if(settings_page::riding),
+            )
             .add_systems(PostStartup, dress_the_map)
             .add_systems(
                 Update,
@@ -187,10 +208,14 @@ impl Plugin for ViewPlugin {
 }
 
 fn spawn_camera(mut commands: Commands) {
+    let shot = CameraMode::Behind.shot();
+    let target = shot.target();
+    let place = Transform::from_translation(target + shot.arm(0.0, Vec2::ZERO));
     commands.spawn((
         Camera3d::default(),
+        Projection::Perspective(PerspectiveProjection { fov: FIELD, ..default() }),
         Tonemapping::None,
-        Transform::from_translation(CAMERA_OFFSET).looking_at(LOOK_TARGET, Vec3::Y),
+        place.looking_at(target, Vec3::Y),
         StreamingViewer::new(textures::LOOKAHEAD),
     ));
 }
@@ -805,9 +830,13 @@ fn look_around(
     }
 }
 
-/// The bike with its place, without the camera.
-type BikePlace<'w, 's> =
-    Single<'w, 's, (Entity, &'static Transform), (With<Bike>, Without<Camera3d>)>;
+/// The bike with its place and how it leans, without the camera.
+type BikePlace<'w, 's> = Single<
+    'w,
+    's,
+    (Entity, &'static Transform, Option<&'static Moving>),
+    (With<Bike>, Without<Camera3d>),
+>;
 
 /// Where the camera is on its way around the bike. It moves along a circle: a straight way to the
 /// other side would pass through the bike.
@@ -820,23 +849,21 @@ pub(crate) struct Orbit {
     looks_back: bool,
     /// Share of its distance that the camera has, less than 1 after a wall in its way.
     reach: f32,
+    /// On its way to the shot of the mode that the player chose.
+    shot: Shot,
+    /// How far the picture turns aside to show the bike beside the settings page, in radians.
+    aside: f32,
 }
 
 impl Orbit {
-    /// The camera turned by `look`, seen from the point it looks at.
-    fn arm(heading: f32, look: Vec2) -> Vec3 {
-        Quat::from_rotation_y(heading - look.x)
-            * Quat::from_rotation_x(look.y)
-            * (CAMERA_OFFSET - LOOK_TARGET)
-    }
-
     /// Follows a bike at `bike` for `seconds`.
-    fn follow(&mut self, bike: Vec3, heading: f32, look: &CameraLook, seconds: f32) {
+    fn follow(&mut self, bike: Vec3, heading: f32, look: &CameraLook, shot: Shot, seconds: f32) {
         let blend = |stiffness: f32| 1.0 - (-stiffness * seconds).exp();
         let bike_blend = blend(CAMERA_STIFFNESS);
         self.bike = self.bike.lerp(bike, bike_blend);
         self.heading += look::wrap_half_turn(heading - self.heading) * bike_blend;
         self.reach += (1.0 - self.reach) * bike_blend;
+        self.shot = self.shot.towards(shot, bike_blend);
         let asked = Vec2::new(look.yaw(), look.pitch());
         // Looking back is a glance: the camera cuts there and back.
         if self.looks_back == look.back() {
@@ -849,35 +876,88 @@ impl Orbit {
     }
 }
 
+/// Time for the camera. It still moves behind the settings page, which stops the ride, so that the
+/// player sees each camera there.
+#[derive(SystemParam)]
+pub(crate) struct CameraClock<'w> {
+    ride: Res<'w, Time<Virtual>>,
+    game: Res<'w, Time>,
+    real: Res<'w, Time<Real>>,
+    steps: Res<'w, Time<Fixed>>,
+}
+
+impl CameraClock<'_> {
+    fn seconds(&self) -> f32 {
+        if self.ride.is_paused() {
+            self.real.delta_secs().min(self.ride.max_delta().as_secs_f32())
+        } else {
+            self.game.delta_secs()
+        }
+    }
+}
+
 pub(crate) fn follow(
-    time: Res<Time>,
-    look: Res<CameraLook>,
+    clock: CameraClock,
+    (look, mode, page): (Res<CameraLook>, Res<CameraMode>, Option<Res<Page>>),
     bike: BikePlace,
-    mut camera: Single<&mut Transform, With<Camera3d>>,
+    camera: Single<(&mut Transform, &mut Projection), With<Camera3d>>,
     mut orbit: Local<Option<Orbit>>,
     spatial: SpatialQuery,
     solids: Solids,
 ) {
-    let (bike_entity, bike) = *bike;
-    let target = bike.translation + LOOK_TARGET;
+    let (bike_entity, bike, moving) = *bike;
+    let (mut camera, mut projection) = camera.into_inner();
     // Without the pitch of the bike, or each bump would swing the camera.
     let ahead = bike::heading(bike);
     let heading = (-ahead.x).atan2(-ahead.z);
     let orbit = orbit.get_or_insert_with(|| {
         let look = Vec2::new(look.yaw(), look.pitch());
-        let bike = camera.translation - LOOK_TARGET - Orbit::arm(heading, look);
-        Orbit { bike, heading, look, looks_back: false, reach: 1.0 }
+        let shot = CameraMode::Behind.shot();
+        let bike = camera.translation - shot.target() - shot.arm(heading, look);
+        Orbit { bike, heading, look, looks_back: false, reach: 1.0, shot, aside: 0.0 }
     });
-    orbit.follow(bike.translation, heading, &look, time.delta_secs());
-    let filter = SpatialQueryFilter::default().with_excluded_entities([bike_entity]);
-    let free = orbit.bike + LOOK_TARGET + Orbit::arm(orbit.heading, orbit.look);
-    let cleared = clear_camera(&spatial, &solids, &filter, target, free);
-    let distance = free.distance(target).max(CLOSEST_CAMERA);
-    let room = cleared.distance(target) / distance;
-    // The camera comes closer at once, and goes back to its distance little by little.
-    orbit.reach = orbit.reach.min(room);
-    camera.translation = target.lerp(cleared, (orbit.reach / room).min(1.0));
-    camera.look_at(target, Vec3::Y);
+    let seconds = clock.seconds();
+    orbit.follow(bike.translation, heading, &look, mode.shot(), seconds);
+
+    let field = if *mode == CameraMode::Driver { DRIVER_FIELD } else { FIELD };
+    let mut aspect = 1.0;
+    if let Projection::Perspective(lens) = &*projection {
+        aspect = lens.aspect_ratio;
+        if lens.fov != field {
+            *projection =
+                Projection::Perspective(PerspectiveProjection { fov: field, ..lens.clone() });
+        }
+    }
+
+    if *mode == CameraMode::Driver {
+        // His chest leans with the bike, or a corner would take the handlebar from him.
+        let pose =
+            moving.map_or_else(Pose::default, |it| it.shown(clock.steps.overstep_fraction()));
+        let leans = Quat::from_rotation_z(pose.lean * HEAD_LEAN);
+        let neck = Quat::from_rotation_y(heading) * leans * Vec3::Y * NECK;
+        let turned = Quat::from_rotation_y(heading - orbit.look.x);
+        camera.translation = *bike * pose.look() * CHEST + neck + turned * Vec3::NEG_Z * EYES;
+        camera.rotation = turned * leans * Quat::from_rotation_x(orbit.look.y - EYES_DOWN);
+    } else {
+        let target = bike.translation + orbit.shot.target();
+        let filter = SpatialQueryFilter::default().with_excluded_entities([bike_entity]);
+        let free = orbit.bike + orbit.shot.target() + orbit.shot.arm(orbit.heading, orbit.look);
+        let cleared = clear_camera(&spatial, &solids, &filter, target, free);
+        let distance = free.distance(target).max(CLOSEST_CAMERA);
+        let room = cleared.distance(target) / distance;
+        // The camera comes closer at once, and goes back to its distance little by little.
+        orbit.reach = orbit.reach.min(room);
+        camera.translation = target.lerp(cleared, (orbit.reach / room).min(1.0));
+        camera.look_at(target, Vec3::Y);
+    }
+
+    // The bike goes to the middle of what the settings page leaves free.
+    let covered = page.map_or(0.0, |page| page.covers());
+    let aside = (covered * aspect * (field / 2.0).tan()).atan();
+    orbit.aside += (aside - orbit.aside) * (1.0 - (-LOOK_STIFFNESS * seconds).exp());
+    if orbit.aside.abs() > 1e-4 {
+        camera.rotate_local_y(orbit.aside);
+    }
 }
 
 /// What the camera may not pass through, with how it moves.
@@ -1216,9 +1296,18 @@ mod tests {
         range.as_ref().is_none_or(|range| range.is_visible_at_all(camera.distance(*place)))
     }
 
+    /// The first camera, from the middle of the bike.
+    const CAMERA_OFFSET: Vec3 = Vec3::new(0.0, 4.0, 8.0);
+
+    #[test]
+    fn the_first_camera_is_where_the_street_was_drawn_for() {
+        let shot = CameraMode::default().shot();
+        assert!((shot.target() + shot.arm(0.0, Vec2::ZERO)).distance(CAMERA_OFFSET) < 1e-4);
+    }
+
     /// Where the camera can be while the bike is around `x`, `z`.
     fn cameras_around(x: f32, z: f32) -> impl Iterator<Item = Vec3> {
-        (-12..=12i16).flat_map(move |back| {
+        (-14..=14i16).flat_map(move |back| {
             [-10.0, -4.0, 0.0, 4.0, 10.0]
                 .map(|aside| Vec3::new(x + aside, CAMERA_OFFSET.y, z + f32::from(back)))
         })
