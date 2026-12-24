@@ -21,7 +21,7 @@ use benskin_sim::{
     tariffs::Tariffs,
     wallet::Wallet,
 };
-use bevy::{prelude::*, time::TimeUpdateStrategy};
+use bevy::{ecs::query::QuerySingleError, prelude::*, time::TimeUpdateStrategy};
 
 const FRAME: Duration = Duration::from_millis(16);
 const SECOND: u32 = 63;
@@ -53,11 +53,8 @@ fn new_app(is_bandit: bool, clues: Clues) -> App {
     let world = app.world_mut();
     let clients: Vec<_> = world.query_filtered::<Entity, With<Client>>().iter(world).collect();
     clients.into_iter().for_each(|client| _ = world.despawn(client));
-    world
-        .query_filtered::<&mut Passenger, With<Waving>>()
-        .single_mut(world)
-        .unwrap()
-        .clone_from(&Passenger::ManInCap);
+    let waits = &mut world.query_filtered::<&mut Passenger, With<Waving>>();
+    *the_only(waits.single_mut(world)) = Passenger::ManInCap;
     world.resource_mut::<Purse>().update(|wallet| *wallet = Wallet { cash: CASH, mobile: 0 });
     app
 }
@@ -88,6 +85,11 @@ fn stay(app: &mut App, frames: u32) {
     }
 }
 
+/// There is always one of them.
+fn the_only<T>(found: Result<T, QuerySingleError>) -> T {
+    found.unwrap_or_else(|error| unreachable!("{error}"))
+}
+
 /// Puts the bike at rest here.
 fn put_the_bike(app: &mut App, at: Vec2) {
     let world = app.world_mut();
@@ -103,7 +105,7 @@ fn ride_to(app: &mut App, to: Vec2) {
     const STEP: f32 = FRAME.as_secs_f32();
     let world = app.world_mut();
     let bikes = &mut world.query_filtered::<(Entity, &Transform), With<Bike>>();
-    let (bike, from) = bikes.single(world).map(|(bike, from)| (bike, *from)).unwrap();
+    let (bike, from) = the_only(bikes.single(world).map(|(bike, from)| (bike, *from)));
     world.entity_mut(bike).insert(ColliderDisabled);
     let way = to - from.translation.xz();
     let ahead = Vec3::new(way.x, 0.0, way.y).normalize_or(Vec3::NEG_Z);
@@ -115,7 +117,7 @@ fn ride_to(app: &mut App, to: Vec2) {
         let at = from.translation.xz() + way * (ridden / length);
         let world = app.world_mut();
         let mut bikes = world.query_filtered::<(&mut Transform, &mut LinearVelocity), With<Bike>>();
-        let (mut place, mut velocity) = bikes.single_mut(world).unwrap();
+        let (mut place, mut velocity) = the_only(bikes.single_mut(world));
         *place = Transform::from_xyz(at.x, 0.55, at.y).looking_to(ahead, Vec3::Y);
         velocity.0 = ahead * speed;
         app.update();
@@ -132,7 +134,7 @@ fn calm(app: &mut App) {
 
 fn waits_at(app: &mut App) -> Vec2 {
     let world = app.world_mut();
-    world.query_filtered::<&Transform, With<Waving>>().single(world).unwrap().translation.xz()
+    the_only(world.query_filtered::<&Transform, With<Waving>>().single(world)).translation.xz()
 }
 
 fn count<T: Component>(app: &mut App) -> usize {
@@ -142,7 +144,7 @@ fn count<T: Component>(app: &mut App) -> usize {
 
 fn goes_to(app: &mut App) -> Vec2 {
     let world = app.world_mut();
-    world.query::<&GoesTo>().single(world).unwrap().0
+    the_only(world.query::<&GoesTo>().single(world)).0
 }
 
 /// The stranger gets on, and the bike is on the road.

@@ -31,12 +31,10 @@ type WhoFollows = (Entity, &'static mut SecondBike, Option<&'static mut Transfor
 /// The second bike rides where the player rode. It leaves when its stranger is no longer there.
 pub(crate) fn follow(
     mut commands: Commands,
-    time: Res<Time>,
-    (town, shape): (Res<Town>, Res<Shape>),
+    (time, town, shape): (Res<Time>, Res<Town>, Res<Shape>),
     player: Single<&Transform, (With<Bike>, Without<SecondBike>)>,
     strangers: Query<&OnBoard>,
-    mut says: MessageReader<super::Says>,
-    mut robbed: MessageReader<Robbed>,
+    (mut says, mut robbed): (MessageReader<super::Says>, MessageReader<Robbed>),
     mut bikes: Query<WhoFollows, Without<Bike>>,
 ) {
     let shows: Vec<_> = says

@@ -10,7 +10,7 @@ use benskin_sim::{
     destination::Destinations,
     story,
 };
-use bevy::prelude::*;
+use bevy::{ecs::system::SystemParam, prelude::*};
 use fastrand::Rng;
 
 use crate::{
@@ -235,6 +235,15 @@ fn where_to(
 type OnTheSeat =
     (Entity, &'static mut OnBoard, &'static mut GoesTo, Option<&'static Passenger>, Has<Flees>);
 
+/// What the rest of the game hears about a ride with a stranger.
+#[derive(SystemParam)]
+struct Tells<'w> {
+    says: MessageWriter<'w, Says>,
+    lost: MessageWriter<'w, RideLost>,
+    got_off: MessageWriter<'w, GotOff>,
+    robbed: MessageWriter<'w, Robbed>,
+}
+
 /// Where the driver rides and stops is his answer.
 fn travel(
     mut commands: Commands,
@@ -243,9 +252,7 @@ fn travel(
     checks: Query<&Transform, With<Check>>,
     mut strangers: Query<OnTheSeat>,
     (mut purse, mut day): (ResMut<Purse>, ResMut<Day>),
-    mut says: MessageWriter<Says>,
-    (mut lost, mut got_off): (MessageWriter<RideLost>, MessageWriter<GotOff>),
-    mut robbed: MessageWriter<Robbed>,
+    mut tells: Tells,
 ) {
     let place = *bike.0;
     let at = place.translation.xz();
@@ -262,7 +269,7 @@ fn travel(
             speed: bike.1.dot(bike::heading(&place)),
             seconds: time.delta_secs(),
         };
-        let mut say = |moment| _ = says.write(Says { who: client, moment });
+        let mut say = |moment| _ = tells.says.write(Says { who: client, moment });
         let Some(now) = stranger.ride.go(step) else { continue };
         match now {
             Moment::SecondBike => say(story::Moment::SecondBike),
@@ -277,12 +284,12 @@ fn travel(
             Moment::LetOff if flees => {}
             Moment::GivesUp | Moment::LetOff => {
                 commands.entity(client).despawn();
-                got_off.write(GotOff { client, who: who.copied(), to: None });
+                tells.got_off.write(GotOff { client, who: who.copied(), to: None });
                 if stranger.ride.stranger().is_bandit {
                     // Nobody is angry above the empty seat: that tells the driver who it was.
                     purse.update(|wallet| wallet.pay(prices.0.costs.fuel_per_ride));
                 } else {
-                    lost.write(RideLost);
+                    tells.lost.write(RideLost);
                 }
                 info!("a stranger gets off: {now:?}, {:?}", stranger.ride.stranger());
             }
@@ -295,7 +302,7 @@ fn travel(
                 day.lose(outcome.delay);
                 bike.1.0 = Vec3::ZERO;
                 commands.entity(client).despawn();
-                robbed.write(Robbed { outcome });
+                tells.robbed.write(Robbed { outcome });
                 info!("a bandit took the cash: {outcome:?}");
             }
         }
