@@ -55,6 +55,18 @@ One number from 0 to 1 says how good a road is. The ground reads it. A low numbe
 ruts, rougher earth, less asphalt and more holes. Between two streets that follow each other, it
 changes over 40 metres.
 
+## Speed bumps
+
+`Map::first` lists them. Both kinds go from one side of the road to the other.
+
+| Kind | Height | Length along the road | Where |
+|---|---|---|---|
+| Built, in asphalt, with worn white teeth | 10 cm | 2 m | Main street at `z` = -60 and -130, and the two ends of the good road out |
+| Laid, blocks of black and yellow rubber with bolts and reflectors | 5 cm | 60 cm | Heavy axis before each crossing, and the street of houses |
+
+The ground around a bump is level, and a built one has asphalt around it. A bike feels a slope of
+90 cm on the rubber, because its tyres and springs round a short block off. `crates/game/src/bumps.rs` makes both.
+
 ## Street lamps
 
 Lamps stand every 45 metres along the main street and the heavy axis, and on two corners of the lit
