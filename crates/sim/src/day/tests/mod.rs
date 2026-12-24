@@ -1,6 +1,7 @@
 use super::*;
 
 mod money;
+mod theft;
 mod weather;
 
 /// Everyone who does the same at each check.

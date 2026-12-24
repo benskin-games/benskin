@@ -3,7 +3,7 @@
 use std::process::ExitCode;
 
 use benskin_sim::{
-    day::{Driver, Rider, average_net, average_net_in, play},
+    day::{Driver, Habit, Parks, Rider, average_net, average_net_in, play, play_in_a_row},
     shop::{Item, Kit},
     tariffs::Tariffs,
     weather::Weather,
@@ -45,5 +45,33 @@ fn main() -> ExitCode {
     }
     let [without, with] = [bare, sheltered].map(|driver| average_net(driver, &tariffs, days));
     println!("{:<18}{without:>12}{with:>16}", "Any day");
+    parked_bikes(&tariffs, days);
     ExitCode::SUCCESS
+}
+
+/// What each way to look after the parked bike earns, in months of 30 days.
+fn parked_bikes(tariffs: &Tariffs, days: u32) {
+    const MONTH: u32 = 30;
+    let months = days.div_ceil(MONTH);
+    println!("\n{:<18}{:>12}{:>16}", "Stolen bikes", "Net (FCFA)", "In 1,000 days");
+    for looks_back in [true, false] {
+        println!("{}", if looks_back { "Looks back" } else { "Never looks back" });
+        let all = Parks::ALL.map(|parks| (format!("{parks:?}"), parks, None));
+        let lock = ("BuysAPadlock".to_owned(), Parks::Anywhere, Some(Item::Padlock));
+        for (name, parks, buys) in all.into_iter().chain([lock]) {
+            let habit = Habit { parks, looks_back, buys_back: true };
+            let driver = Driver { habit, buys, ..Rider::ReadsClues.into() };
+            let (mut net, mut stolen) = (0, 0);
+            for month in 0..months {
+                let first = u64::from(month * MONTH);
+                for day in play_in_a_row(driver, tariffs, first, MONTH) {
+                    net += day.net;
+                    stolen += u64::from(day.stolen);
+                }
+            }
+            let count = months * MONTH;
+            let often = stolen as f64 * 1_000.0 / f64::from(count);
+            println!("  {name:<16}{:>12}{often:>16.1}", net / i64::from(count));
+        }
+    }
 }

@@ -27,6 +27,7 @@ pub mod soil;
 pub mod spots;
 pub mod story;
 pub mod tariffs;
+pub mod theft;
 pub mod traffic;
 pub mod verge;
 pub mod waiting;

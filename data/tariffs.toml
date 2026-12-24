@@ -30,6 +30,14 @@ umbrella = 5000
 padlock = 3000
 finish = 15000
 
+[theft]
+# Someone looks after the parked bike for a while.
+guard = 100
+# The owner lends an old bike after a theft, and adds this to the debt.
+lent_bike = 2500
+# The driver buys his own bike back at the scrapyard.
+buy_back = 4000
+
 [time]
 # Seconds.
 day = 1800
@@ -51,3 +59,7 @@ pay = 5
 mend = 6
 # The way around a police check, over a bad road. The map gives about this much: see `spots.rs`.
 detour = 40
+# Looking for colleagues to park beside, and the walk from there.
+park = 12
+# The wait for the old bike of the owner, after a theft.
+new_bike = 60

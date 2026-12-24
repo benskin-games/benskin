@@ -2,6 +2,11 @@
 
 use fastrand::Rng;
 
+mod parking;
+
+use parking::{Away, Parking};
+pub use parking::{Habit, Parks};
+
 use crate::{
     Outcome,
     checkpoint::{self, Fault, Officer, Response},
@@ -12,6 +17,7 @@ use crate::{
     riding::TOP_SPEED,
     shop::{self, Item, Kit},
     tariffs::Tariffs,
+    theft::loan::Loan,
     wallet::{Pays, Wallet},
     weather::{Sky, Weather},
 };
@@ -104,6 +110,10 @@ pub struct Driver {
     /// Whether they repair the bike as soon as they have the money. The others wait for the
     /// evening.
     pub repairs_at_once: bool,
+    /// How they look after the parked bike.
+    pub habit: Habit,
+    /// Which bike they start the day with.
+    pub loan: Loan,
     /// Whether they ride in the rain without switching the headlamp on.
     pub forgets_the_light: bool,
 }
@@ -118,6 +128,8 @@ impl From<Rider> for Driver {
             buys: None,
             broken: Broken::default(),
             repairs_at_once: false,
+            habit: Habit::default(),
+            loan: Loan::default(),
             forgets_the_light: false,
         }
     }
@@ -135,6 +147,10 @@ pub struct DayReport {
     pub kit: Kit,
     /// The money in the evening. It is a debt when the driver could not pay everything.
     pub wallet: Wallet,
+    /// Which bike the driver has in the evening.
+    pub loan: Loan,
+    /// How many bikes were stolen from the driver.
+    pub stolen: u32,
 }
 
 fn random_officer(rng: &mut Rng) -> Officer {
@@ -185,13 +201,15 @@ pub fn play_under(sky: &Sky, driver: impl Into<Driver>, tariffs: &Tariffs, seed:
     let mut rng = Rng::with_seed(seed);
     let mut refusals = Rng::with_seed(seed ^ REFUSAL_SEED);
     let mut parts = Rng::with_seed(seed ^ PARTS_SEED);
+    let mut parking = Parking::new(driver.habit, driver.loan, seed);
     let mut elapsed = 0;
     let mut rides = 0;
 
     loop {
         let weather = sky.at(elapsed);
         let sheltered = kit.has(Item::Umbrella);
-        let ride = (weather.ride_time(&tariffs.time) as f32 / broken.top_speed()) as u32;
+        let ride = (weather.ride_time(&tariffs.time) as f32
+            / (broken.top_speed() * parking.loan.top_speed())) as u32;
         if elapsed + ride > tariffs.time.day {
             break;
         }
@@ -249,24 +267,32 @@ pub fn play_under(sky: &Sky, driver: impl Into<Driver>, tariffs: &Tariffs, seed:
         }
         if repairs_at_once && let Some(visit) = broken.repair(Pays::Both, &mut wallet, tariffs) {
             elapsed += visit.delay;
+            let away = Away { seconds: visit.delay, is_dark };
+            elapsed += parking.leave(away, &mut kit, &mut broken, &mut wallet, tariffs);
         }
 
         if rides % RIDES_BETWEEN_DEPOSITS == 0
             && let Some(visit) = wallet.deposit(tariffs)
         {
             elapsed += visit.delay;
+            let away = Away { seconds: visit.delay, is_dark };
+            elapsed += parking.leave(away, &mut kit, &mut broken, &mut wallet, tariffs);
         }
 
         if let Some(item) = buys
             && let Ok(visit) = shop::buy(item, Pays::Both, &mut kit, &mut wallet, tariffs)
         {
             elapsed += visit.delay;
+            let away = Away { seconds: visit.delay, is_dark };
+            elapsed += parking.leave(away, &mut kit, &mut broken, &mut wallet, tariffs);
         }
     }
 
     broken.repair_overnight(&mut wallet, tariffs);
     wallet.end_the_day(tariffs);
-    DayReport { rides, net: wallet.total() - morning, kit, wallet }
+    parking.buy_back_in_the_evening(&mut kit, &mut wallet, tariffs);
+    let Parking { loan, stolen, .. } = parking;
+    DayReport { rides, net: wallet.total() - morning, kit, wallet, loan, stolen }
 }
 
 /// What a crash with a client on board breaks.
@@ -292,6 +318,7 @@ pub fn play_in_a_row(
             let report = play(driver, tariffs, first_seed + day);
             driver.kit = report.kit;
             driver.wallet = report.wallet;
+            driver.loan = report.loan;
             report
         })
         .collect()
