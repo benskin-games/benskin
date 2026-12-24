@@ -147,7 +147,7 @@ impl Pose {
     }
 
     /// Where everything drawn of the bike is, around the ground below it.
-    fn look(self) -> Transform {
+    pub(crate) fn look(self) -> Transform {
         let lean = Quat::from_rotation_z(self.lean);
         let ground = Vec3::NEG_Y * bike::SIZE.y / 2.0;
         Transform::from_translation(ground + lean * Vec3::Y * self.body).with_rotation(lean)

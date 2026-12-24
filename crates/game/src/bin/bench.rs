@@ -13,6 +13,7 @@ use benskin::{
     crossing::{CrossingPlugin, Crossings},
     crossing_view::CrossingViewPlugin,
     daylight,
+    driver_view::DriverViewPlugin,
     parts_view::PartsViewPlugin,
     police::PolicePlugin,
     police_view::PoliceViewPlugin,
@@ -72,6 +73,7 @@ fn bench() -> Result<AppExit, Box<dyn std::error::Error>> {
             PoliceViewPlugin,
             WalkingPlugin,
             PuffsViewPlugin,
+            DriverViewPlugin,
         ));
     } else {
         app.add_plugins((MinimalPlugins, LogPlugin::default(), TransformPlugin));

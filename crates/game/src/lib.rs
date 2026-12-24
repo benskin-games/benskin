@@ -15,6 +15,7 @@ pub mod clouds;
 pub mod crossing;
 pub mod crossing_view;
 pub mod daylight;
+pub mod driver_view;
 pub mod edge;
 pub mod frame_log;
 pub mod ground;
@@ -100,6 +101,7 @@ pub fn add_game_plugins(app: &mut App, store: impl quality::QualityStore) {
             crossing_view::CrossingViewPlugin,
             walking::WalkingPlugin,
             puffs::PuffsViewPlugin,
+            driver_view::DriverViewPlugin,
         ),
         quality::QualityPlugin::new(store),
     ));
