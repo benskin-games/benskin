@@ -47,6 +47,7 @@ pub mod parts_view;
 pub mod passenger_view;
 mod patch;
 pub mod pedestrians;
+pub mod photo;
 pub mod pieces;
 pub mod police;
 pub mod police_view;

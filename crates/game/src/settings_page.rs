@@ -21,6 +21,7 @@ use crate::{
     fullscreen::Fullscreen,
     hud::{Learned, thumbs_need_the_corners},
     look::{Captured, Device, LookChoice, LookInput, LookSettings},
+    photo::{Album, PhotoAsk},
     quality::QualityPicker,
     settings::{Spoken, beside},
     touch::Halves,
@@ -54,7 +55,7 @@ const TOO_WIDE: f32 = 0.8;
 /// The page and its button lie over the large map and its words.
 const OVER_THE_MAP: GlobalZIndex = GlobalZIndex(3);
 
-/// What lies over the street. The map and the first start stop the ride.
+/// What lies over the street. The map, the picture mode and the first start stop the ride.
 #[derive(Debug, Clone, Copy, Default, PartialEq, Eq)]
 enum Shows {
     #[default]
@@ -62,6 +63,8 @@ enum Shows {
     Settings,
     /// [The large map](crate::mini_map).
     Map,
+    /// [The picture mode](crate::photo).
+    Photo,
     /// [The choice of the first start](crate::first_start).
     FirstStart,
 }
@@ -107,6 +110,12 @@ impl Page {
         self.shows == Shows::Map
     }
 
+    /// Whether the player moves the camera to take a picture.
+    #[must_use]
+    pub fn takes_pictures(&self) -> bool {
+        self.shows == Shows::Photo
+    }
+
     /// Whether the player still picks a tier for the first ride.
     #[must_use]
     pub fn asks_first(&self) -> bool {
@@ -128,7 +137,7 @@ impl Page {
     }
 
     fn stops_the_ride(&self) -> bool {
-        self.first || self.shows_map()
+        self.first || self.shows_map() || self.takes_pictures()
     }
 
     /// Goes back to what the player saw before the settings, or to the ride.
@@ -332,6 +341,12 @@ pub enum Press {
     OpenMap,
     /// Shows this part of the settings.
     Turn(Tab),
+    /// Stops the ride to take pictures.
+    OpenPhoto,
+    /// Takes a picture.
+    Shoot,
+    /// Hides the buttons of the picture mode, or shows them again.
+    HideButtons,
     /// Goes back to the ride.
     Close,
     /// Goes to the next value of a row, or to the one before it.
@@ -378,6 +393,7 @@ impl Plugin for SettingsPagePlugin {
     fn build(&self, app: &mut App) {
         app.init_resource::<Page>()
             .init_resource::<Dashboard>()
+            .add_message::<PhotoAsk>()
             .add_systems(Startup, build_page)
             .add_systems(PreUpdate, drive.in_set(PageInput).after(InputSystems))
             .add_systems(Update, (fit, (show, write, mark).run_if(page_shown)));
@@ -607,11 +623,11 @@ enum Ask {
 fn ask_of_buttons(page: &Page, keys: &ButtonInput<KeyCode>, pads: &[&Gamepad]) -> Option<Ask> {
     use GamepadButton::{
         DPadDown, DPadLeft, DPadRight, DPadUp, East, LeftTrigger, RightTrigger, Select, South,
-        Start,
+        Start, West,
     };
     use KeyCode::{
-        ArrowDown, ArrowLeft, ArrowRight, ArrowUp, Enter, Escape, KeyA, KeyD, KeyM, KeyP, KeyS,
-        KeyW, Space, Tab as TabKey,
+        ArrowDown, ArrowLeft, ArrowRight, ArrowUp, Enter, Escape, KeyA, KeyB, KeyD, KeyF, KeyM,
+        KeyP, KeyS, KeyW, Space, Tab as TabKey,
     };
 
     let asks = |pressed: &[KeyCode], buttons: &[GamepadButton]| {
@@ -629,8 +645,12 @@ fn ask_of_buttons(page: &Page, keys: &ButtonInput<KeyCode>, pads: &[&Gamepad]) -
     match page.shows {
         Shows::FirstStart if asks(&[Escape, KeyP], &[Select]) => Some(Ask::Press(Press::Open)),
         Shows::FirstStart => closes(&[Enter, Space], &[Start, South]).or_else(turn),
+        Shows::Photo if asks(&[Enter], &[South]) => Some(Ask::Press(Press::Shoot)),
+        Shows::Photo if asks(&[KeyB], &[West]) => Some(Ask::Press(Press::HideButtons)),
+        Shows::Photo => closes(&[Escape, KeyF], &[East, Start]),
         _ if asks(&[CAMERA_KEY], &[Select]) => Some(Ask::NextCamera),
         Shows::Ride if asks(&[KeyM], &[DPadUp]) => Some(Ask::Press(Press::OpenMap)),
+        Shows::Ride if asks(&[KeyF], &[DPadDown]) => Some(Ask::Press(Press::OpenPhoto)),
         Shows::Ride => asks(&[Escape, KeyP], &[Start]).then_some(Ask::Press(Press::Open)),
         Shows::Map if asks(&[KeyP], &[Start]) => Some(Ask::Press(Press::Open)),
         Shows::Map => closes(&[Escape, KeyM, Enter], &[East, DPadUp]),
@@ -642,7 +662,24 @@ fn ask_of_buttons(page: &Page, keys: &ButtonInput<KeyCode>, pads: &[&Gamepad]) -
 }
 
 /// The parts of the screen that the player can press.
-type Pressable<'a> = (&'a Press, &'a ComputedNode, &'a UiGlobalTransform, &'a InheritedVisibility);
+pub(crate) type Pressable<'a> =
+    (&'a Press, &'a ComputedNode, &'a UiGlobalTransform, &'a InheritedVisibility);
+
+/// What the player presses at this place of the window, in logical pixels.
+pub(crate) fn pressed_at(
+    page: &Page,
+    parts: &Query<Pressable>,
+    window: &Window,
+    at: Vec2,
+) -> Option<Press> {
+    let at = at * window.scale_factor();
+    parts
+        .iter()
+        // The large map lies under its own buttons.
+        .filter(|(press, ..)| **press != Press::OpenMap || !page.stops_the_ride())
+        .find(|(_, node, place, visible)| visible.get() && node.contains_point(**place, at))
+        .map(|(press, ..)| *press)
+}
 
 /// Reads the fingers, the mouse, the keyboard and the gamepads, and does what they ask.
 #[allow(clippy::too_many_arguments, reason = "each device has its own resource")]
@@ -658,6 +695,7 @@ fn drive(
     mut page: ResMut<Page>,
     mut choices: Choices,
     mut clock: ResMut<Time<Virtual>>,
+    (album, mut photo): (Option<Res<Album>>, MessageWriter<PhotoAsk>),
     (mut controls, mut look, mut captured): (ResMut<Controls>, ResMut<LookInput>, ResMut<Captured>),
 ) {
     let (window, mut cursor) = window.into_inner();
@@ -669,22 +707,22 @@ fn drive(
     let pads: Vec<_> = gamepads.iter().collect();
     let clicked = buttons.just_pressed(MouseButton::Left).then(|| window.cursor_position());
     let pointers = touches.iter_just_pressed().map(|touch| touch.position());
-    let pressed = pointers.chain(clicked.flatten()).filter_map(|at| {
-        let at = at * window.scale_factor();
-        parts
-            .iter()
-            // The large map lies under its own buttons.
-            .filter(|(press, ..)| **press != Press::OpenMap || !page.stops_the_ride())
-            .find(|(_, node, place, visible)| visible.get() && node.contains_point(**place, at))
-            .map(|(press, ..)| Ask::Press(*press))
-    });
-    let asks: Vec<_> = pressed.chain(ask_of_buttons(&page, &keys, &pads)).collect();
+    let pressed = pointers
+        .chain(clicked.flatten())
+        .filter_map(|at| pressed_at(&page, &parts, window, at).map(Ask::Press));
+    // Only the desktop game has an album, and so the picture mode.
+    let offers = |ask: &Ask| album.is_some() || *ask != Ask::Press(Press::OpenPhoto);
+    let asks: Vec<_> = pressed.chain(ask_of_buttons(&page, &keys, &pads)).filter(offers).collect();
     for ask in asks {
         match ask {
-            Ask::Press(press @ (Press::Open | Press::OpenMap))
+            Ask::Press(press @ (Press::Open | Press::OpenMap | Press::OpenPhoto))
                 if !page.covers_the_ride() || press == Press::Open && !page.is_open() =>
             {
-                page.shows = if press == Press::Open { Shows::Settings } else { Shows::Map };
+                page.shows = match press {
+                    Press::OpenMap => Shows::Map,
+                    Press::OpenPhoto => Shows::Photo,
+                    _ => Shows::Settings,
+                };
                 // The page takes the hands off the bike and frees the mouse.
                 *controls = Controls::default();
                 *look = LookInput::default();
@@ -709,6 +747,12 @@ fn drive(
             Ask::Press(Press::Change { row, forward }) if page.is_open() => {
                 page.chosen = row;
                 choices.change(Row::ALL[row], forward);
+            }
+            Ask::Press(Press::Shoot) if page.takes_pictures() => {
+                photo.write(PhotoAsk::Shoot);
+            }
+            Ask::Press(Press::HideButtons) if page.takes_pictures() => {
+                photo.write(PhotoAsk::HideButtons);
             }
             Ask::Press(Press::Pick(quality)) if page.shows_first_start() => {
                 choices.quality.choose(quality);
@@ -740,7 +784,7 @@ fn show(
 ) {
     let seen = |yes| if yes { Visibility::Inherited } else { Visibility::Hidden };
     panel.set_if_neq(seen(page.is_open()));
-    opener.set_if_neq(seen(!page.is_open() && !page.shows_first_start()));
+    opener.set_if_neq(seen(!page.is_open() && !page.takes_pictures() && !page.shows_first_start()));
 }
 
 /// Writes the words in the language of the player, with the value of each setting.

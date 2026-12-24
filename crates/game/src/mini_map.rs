@@ -507,7 +507,11 @@ fn fit(
     area.set_if_neq(SmallMapArea(if dashboard.map { small } else { Rect::default() }));
     let (mut node, mut visibility) = plate.into_inner();
     visibility.set_if_neq(seen(
-        large || (dashboard.map && (previews || !page.is_open()) && !page.asks_first()),
+        large
+            || (dashboard.map
+                && (previews || !page.is_open())
+                && !page.asks_first()
+                && !page.takes_pictures()),
     ));
     let map = if large { Rect::from_corners(Vec2::ZERO, screen) } else { small };
     (node.left, node.top) = (px(map.min.x), px(map.min.y));
@@ -590,7 +594,11 @@ fn draw(
     mut aim: Query<&mut Visibility, (With<Aim>, Without<Sign>)>,
 ) {
     let whole = page.shows_map();
-    if page.is_open() && !page.previews() || page.asks_first() || !(whole || dashboard.map) {
+    if page.is_open() && !page.previews()
+        || page.asks_first()
+        || page.takes_pictures()
+        || !(whole || dashboard.map)
+    {
         return;
     }
     let ahead = bike::heading(&bike).xz().normalize_or(Vec2::NEG_Y);

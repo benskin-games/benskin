@@ -18,6 +18,7 @@ use crate::{
     look::{self, LookPlugin},
     mini_map::{self, MiniMapPlugin},
     money_plate::MoneyPlatePlugin,
+    photo::{self, PhotoPlugin},
     quality,
     settings::{self, SettingsPlugin},
     settings_page::SettingsPagePlugin,
@@ -67,6 +68,9 @@ pub fn main() -> AppExit {
         SpeechBubblePlugin,
         MiniMapPlugin::new(mini_map::platform_store()),
     ));
+    if photo::platform_offers() {
+        app.add_plugins(PhotoPlugin::new(photo::platform_folder()));
+    }
     if fullscreen::platform_offers() {
         app.add_plugins(FullscreenPlugin);
     }

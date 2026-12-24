@@ -39,6 +39,7 @@ use crate::{
     look::{self, Captured, Device, Look as CameraLook, LookInput, LookSettings, Pad},
     mirror::{Eye, not_mirrored, seen_by_the_player},
     passenger_view::Sits,
+    photo,
     runaway::Runner,
     settings_page::{self, Page, PageInput},
     sky::SkyPlugin,
@@ -219,7 +220,7 @@ impl Plugin for ViewPlugin {
                 (
                     (prepare_the_ground, dress_the_ground, join_the_far_look).chain(),
                     (dress_clients, dress_puddles, bumps::dress),
-                    ((look_around, follow).chain(),),
+                    ((look_around, follow.run_if(not(photo::takes_pictures))).chain(),),
                 ),
             );
 
