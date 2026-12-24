@@ -1,5 +1,6 @@
 mod failures;
 mod growing;
+mod limits;
 mod memory;
 mod removing;
 mod shrinking;

@@ -1,6 +1,7 @@
 //! The Bevy plugin: it puts the adapters behind the ports and runs one frame of streaming in
 //! each frame of the game.
 
+mod limits;
 mod viewer;
 
 use std::{
@@ -34,7 +35,7 @@ use crate::{
         asset_files::{AssetFiles, AssetFilesState},
         render_chip::{
             FromRender, Link, NoRenderWorld, RenderChip, RenderChipState, TextureSlot, ToRender,
-            UploadCount, Uploads, answer_at_once, write_pieces,
+            UploadCount, UploadLimit, Uploads, answer_at_once, write_pieces,
         },
         texture_format,
     },
@@ -98,6 +99,7 @@ impl<M: TextureSlot> Plugin for StreamingPlugin<M> {
     fn build(&self, app: &mut App) {
         let link = Link::new();
         let count = UploadCount::default();
+        let limit = UploadLimit::new(self.config.upload_bytes_per_frame);
         app.insert_resource(TextureStreams {
             config: self.config.clone(),
             next: 0,
@@ -107,6 +109,7 @@ impl<M: TextureSlot> Plugin for StreamingPlugin<M> {
             link: Some(Mutex::new(link.main)),
             running: None,
             uploads: count.clone(),
+            upload_limit: limit.clone(),
         })
         .init_resource::<Viewpoints>()
         .add_systems(
@@ -117,9 +120,8 @@ impl<M: TextureSlot> Plugin for StreamingPlugin<M> {
         );
 
         app.add_systems(PostUpdate, answer_at_once.after(run_one_frame::<M>));
-        let bytes_per_frame = self.config.upload_bytes_per_frame;
         match app.get_sub_app_mut(RenderApp) {
-            Some(render) => write_in(render, Uploads::new(link.render, bytes_per_frame, count)),
+            Some(render) => write_in(render, Uploads::new(link.render, limit, count)),
             // Without a render world, as in a test, every texture is whole at once. `finish`
             // looks again, for an app that adds its render world after this plugin.
             None => {
@@ -135,8 +137,8 @@ impl<M: TextureSlot> Plugin for StreamingPlugin<M> {
         let Some(waiting) = app.world_mut().remove_resource::<NoRenderWorld>() else {
             return;
         };
-        let count = app.world().resource::<TextureStreams>().uploads.clone();
-        let uploads = Uploads::new(waiting.into_link(), self.config.upload_bytes_per_frame, count);
+        let TextureStreams { uploads, upload_limit, .. } = app.world().resource();
+        let uploads = Uploads::new(waiting.into_link(), upload_limit.clone(), uploads.clone());
         if let Some(render) = app.get_sub_app_mut(RenderApp) {
             write_in(render, uploads);
         }
@@ -163,6 +165,7 @@ pub struct TextureStreams {
     link: Option<Mutex<(Sender<ToRender>, Receiver<FromRender>)>>,
     running: Option<Running>,
     uploads: UploadCount,
+    upload_limit: UploadLimit,
 }
 
 /// A texture that waits for the next frame to join the others.

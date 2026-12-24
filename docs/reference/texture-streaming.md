@@ -72,11 +72,19 @@ The maintainer approved these values on 2026-12-23. They are in
 | Medium | 64 MB | 256 KB | 1.0 | 8 MB |
 | High | 160 MB | 512 KB | 1.0 | 16 MB |
 
+The quality that the player picks says which tier the textures use. Another choice counts from
+the next frame, during a ride too.
+
+| Quality | Browser | Phone | Computer |
+|---|---|---|---|
+| Low | Low | Low | Medium |
+| Medium | Medium | Medium | Medium |
+| High | Medium | Medium | High |
+
 The memory for textures is part of the 400 MB of [the budgets](budgets.md).
 
 ## What is not built yet
 
-- The game uses the Low tier until #24 picks one.
 - No workflow builds the phone package. The `daily` workflow bakes its textures only to report
   their size.
 - No phone has run it. The first time a size is drawn took one long frame on a software
