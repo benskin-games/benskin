@@ -4,7 +4,11 @@ use crate::{
     Outcome,
     tariffs::{ShopTariffs, Tariffs},
     wallet::Wallet,
+    weather::Weather,
 };
+
+/// Share of its grip that is left to a bike under an open umbrella: the wind pulls on it.
+const GRIP_IN_THE_WIND: f32 = 0.65;
 
 /// An object sold at the counter.
 #[derive(Debug, Clone, Copy, PartialEq, Eq)]
@@ -61,6 +65,20 @@ impl Kit {
         }
         self
     }
+
+    /// Whether an umbrella is open over the driver and the client. It opens by itself in the rain
+    /// and in a strong sun, and closes after them.
+    #[must_use]
+    pub fn shelters_from(self, weather: Weather) -> bool {
+        self.umbrella && weather != Weather::Dry
+    }
+
+    /// Share of the grip that is left to the bike in this weather. A fast bike turns wider under an
+    /// open umbrella, and a slow one feels nothing.
+    #[must_use]
+    pub fn grip(self, weather: Weather) -> f32 {
+        if self.shelters_from(weather) { GRIP_IN_THE_WIND } else { 1.0 }
+    }
 }
 
 /// Why the counter refused a purchase.
@@ -106,6 +124,7 @@ pub fn buy(
 #[cfg(test)]
 mod tests {
     use super::*;
+    use crate::riding::{Handling, TOP_SPEED};
 
     fn tariffs() -> Tariffs {
         Tariffs::shipped().expect("shipped tariffs are valid")
@@ -207,6 +226,26 @@ mod tests {
         let mut kit = Kit::default();
         assert!(buy(Item::Padlock, &mut kit, &mut wallet, &tariffs).is_ok());
         assert_eq!(wallet, Wallet { cash: 0, mobile: 0 });
+    }
+
+    #[test]
+    fn only_an_umbrella_opens_and_never_in_dry_weather() {
+        let umbrella = Kit::default().with(Item::Umbrella);
+        let others = Kit::default().with(Item::Padlock).with(Item::Finish);
+        for weather in [Weather::Rain, Weather::StrongSun] {
+            assert!(umbrella.shelters_from(weather) && !others.shelters_from(weather));
+            assert_eq!(others.grip(weather), 1.0);
+        }
+        assert!(!umbrella.shelters_from(Weather::Dry));
+        assert_eq!(umbrella.grip(Weather::Dry), 1.0);
+    }
+
+    #[test]
+    fn an_open_umbrella_widens_the_turns_of_a_fast_bike_only() {
+        let bare = Handling::PLAYER;
+        let open = bare.with_grip(Kit::default().with(Item::Umbrella).grip(Weather::Rain));
+        assert!(open.turn_rate(TOP_SPEED, 1.0) < 0.8 * bare.turn_rate(TOP_SPEED, 1.0));
+        assert_eq!(open.turn_rate(3.0, 1.0), bare.turn_rate(3.0, 1.0));
     }
 
     #[test]

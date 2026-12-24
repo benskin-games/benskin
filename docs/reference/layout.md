@@ -143,6 +143,15 @@ do it.
 Other riders turn theirs on in the rain and in the dark. One in seven has a lamp that does not work. A
 rider who keeps their line flashes the lamp when it is already on.
 
+## What the bike can carry
+
+| Thing | What the player sees | What it does |
+|---|---|---|
+| Umbrella | It opens by itself in the rain and in a strong sun, and closes after them | The client keeps the patience of a dry day. While it is open, a fast bike turns wider |
+| Luxurious finish | A red seat with a backrest, lamps that shine, and caps on the wheels | Nothing more yet |
+
+The game loads the model of a thing only when the bike has it.
+
 ## The settings page
 
 It opens at any time, also on the first start, over the map and during a ride. Once a ride has started,
@@ -230,6 +239,31 @@ The game draws one button, and the map.
 | A yellow coin | Beside a client who is there and pays at the next stop. Above a client who fled, while the player can still catch them |
 | Cash in yellow, which a thief could take, and mobile money in cream | At the top, for two seconds when the money changes, and while the bike has stopped |
 | The last change of the money, in FCFA | Under both amounts, for two seconds |
+
+## What the player hears
+
+Any part of the game asks for a short sound with the message `Heard`. A sound with a place is softer
+when it is far. Everything goes silent while the ride is stopped or the game is in the background.
+The files are in `crates/game/assets/sounds`, where `SOURCES.txt` says where each one comes from.
+
+| Sound | When |
+|---|---|
+| Engine | Always. Its pitch follows the speed and the throttle |
+| Street by day, market, street at night | By the hour, and near a street of traders |
+| Rain | While it rains |
+| Wind | With the speed, and before the rain |
+| Radio | Near a bar. The tunes follow each other |
+| Skid | The player brakes above 22 km/h |
+| Splash | The bike enters a puddle |
+| Light hit, hard hit | A jolt from the road, or from something in the way |
+| A part that breaks | The headlamp, the mirror, the mudguard or the seat breaks |
+| Theft warning | A client jumps off with the fare |
+| Man or woman who shouts | A client starts to complain. Also the man, when two bikes touch |
+| Cry of fright | The bike scares someone who crosses |
+| "Hey" | Someone who waits sees the bike with a free seat |
+| Dog | It barks at night and when it chases someone. It growls as it bites, and at a driver who stays in the dark |
+
+`horn-short.ogg` and `horn-long.ogg` wait for a horn button.
 
 ## Who speaks
 
