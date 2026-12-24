@@ -11,6 +11,8 @@ pub mod bike_motion;
 pub mod bike_view;
 pub mod breakage;
 pub mod camera;
+pub mod chase;
+pub mod chase_view;
 pub mod client;
 pub mod clouds;
 pub mod crossing;
@@ -121,6 +123,8 @@ pub fn add_game_plugins(app: &mut App, store: impl quality::QualityStore) {
             driver_view::DriverViewPlugin,
             town_view::TownViewPlugin,
             passenger_view::PassengerViewPlugin,
+            chase::ChasePlugin,
+            chase_view::ChaseViewPlugin,
         ),
         quality::QualityPlugin::new(store),
     ));

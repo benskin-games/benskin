@@ -306,7 +306,7 @@ impl Street {
     }
 
     /// The point `along` metres from its start and `across` metres from its middle, on this side.
-    fn place(&self, side: f32, along: f32, across: f32) -> (f32, f32) {
+    pub(crate) fn place(&self, side: f32, along: f32, across: f32) -> (f32, f32) {
         let share = along / self.length();
         let at = |from: f32, to: f32| from + (to - from) * share;
         let (x, z) = (at(self.from.0, self.to.0), at(self.from.1, self.to.1));
@@ -321,7 +321,7 @@ impl Street {
     }
 
     /// From this side towards its middle.
-    fn towards(&self, side: f32) -> (f32, f32) {
+    pub(crate) fn towards(&self, side: f32) -> (f32, f32) {
         if self.is_across() { (0.0, -side) } else { (-side, 0.0) }
     }
 
