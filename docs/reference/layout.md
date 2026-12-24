@@ -3,7 +3,7 @@
 | Path | Holds | Depends on |
 |---|---|---|
 | `crates/sim` | Rules of encounters, the map with its streets and buildings, the shape of the ground, how a bike rides, other moto-taxis, how fast the driver walks and runs, a touch between two bikes, what a hit does to a bench, people and animals who cross, potholes, puddles, goats, weather, client comfort, money, clients who flee, purchases, simulated days, the lines of the passengers, officers, bandits and runaway clients | No engine |
-| `crates/game` | App, bike, clients who get on, pay or flee, the purse and the kiosk, broken parts, the counter of the repair shop, what the game keeps between two starts, police checks, other moto-taxis, people and animals who cross, models of animals and passengers that walk, wave, ride and run, models of the houses, stalls and trees, uneven ground, the ground and the town around the bike, street with bumps, potholes, puddles and goats, the bank at the edge of the ground, wooden bench that breaks, street lamps, model of the bike and how it moves, the umbrella and the luxurious finish on it, model of the driver on it, the driver who gets off and walks, light of each hour, sky, rain, splashes, spray and dust, the water that shines on a wet street and on puddles, cameras, input, settings and their page, marks and hints for the thumbs, signs above the clients, texture limits of each tier, frame log | Bevy, Avian, `crates/sim`, `crates/streaming` |
+| `crates/game` | App, bike, clients who get on, pay or flee, the purse and the kiosk, broken parts, the counter of the repair shop, what the game keeps between two starts, police checks, other moto-taxis, people and animals who cross, models of animals, passengers and pedestrians that walk, wait, wave, ride and run, with the things they hold, models of the houses, stalls and trees, uneven ground, the ground and the town around the bike, street with bumps, potholes, puddles and goats, the bank at the edge of the ground, wooden bench that breaks, street lamps, model of the bike and how it moves, the umbrella and the luxurious finish on it, model of the driver on it, the driver who gets off and walks, light of each hour, sky, rain, splashes, spray and dust, the water that shines on a wet street and on puddles, cameras, input, settings and their page, marks and hints for the thumbs, signs above the clients, texture limits of each tier, frame log | Bevy, Avian, `crates/sim`, `crates/streaming` |
 | `crates/game/assets` | The clean models with the other coats of the zebu, and `SOURCES.txt`: where each one comes from. `just` adds [the font](#the-settings-page) | `benskin-assets` |
 | `crates/streaming` | [Texture streaming](texture-streaming.md), and what is near the viewer. Knows nothing about Benskin | Bevy |
 | `crates/bake` | The tool that turns each texture into every size, with BC7 and ETC2 encoders | Bevy, for PNG and KTX2 |
@@ -12,7 +12,7 @@
 | `android/` | Hand-written Gradle project for the Android APK | Android SDK, NDK, Gradle |
 | `data/tariffs.toml` | Every price and duration | Nothing |
 | `web`, `Trunk.toml` | The page that hosts the browser version, its loading bar and messages, and how it is built | Trunk |
-| `scripts` | The checks of the browser build's size and of the models' source file, the message when the browser game stops, the comparison of two bench reports, the budget check and the history of the nightly bench, the version, date and commit on its page, the test of a desktop update, the download of the font, and the Android build | Node, cargo-ndk, Gradle |
+| `scripts` | The checks of the size of each build and of the models' source file, the message when the browser game stops, the comparison of two bench reports, the budget check and the history of the nightly bench, the version, date and commit on its page, the test of a desktop update, the download of the font, and the Android build | Node, cargo-ndk, Gradle |
 | `docs/decisions` | Architecture decisions | Nothing |
 
 ## Features of `crates/game`
@@ -66,7 +66,7 @@ number from 7 to 22:
 | R, or the left button of a gamepad | On foot beside the bike, [mend a small part](#repairs-at-the-roadside) |
 | N, not in release builds | Skip to the next change of weather |
 | H, not in release builds | Skip one hour, and go from the night back to the morning |
-| Escape or P, or Start on a gamepad | Open or close [the settings page](#the-settings-page) |
+| Escape or P, or Start on a gamepad | Open or close [the settings page](#the-settings-page). On the large map, Escape closes the map. On the first start, Select on a gamepad opens the page |
 | M, or up on the cross of a gamepad | Open or close [the large map](#the-map) |
 | V, or Select on a gamepad | Go to the next [camera](#cameras). The game saves it |
 | F2 | Swap what the left and right thumbs do. The game saves it |
@@ -122,7 +122,7 @@ The game loads the model of a thing only when the bike has it.
 
 It opens when the driver, off his bike, has stood at the shop for one second, and it stops the ride. It
 opens once for each visit. The kiosk for mobile money serves him the same way, without a screen.
-After he pays, he counts the money for a few seconds before he can walk again.
+After he pays, he counts the money for a few seconds before he can walk again. While the settings show, it waits until the player closes them.
 
 | What | How it works |
 |---|---|
@@ -146,19 +146,29 @@ The game saves them when one of the first four changes, in the same place as
 
 ## The settings page
 
-It stops the ride. The street stays in sight beside it, so the player sees each camera at once.
+It opens at any time, also on the first start, over the map and during a ride. Once a ride has started,
+it goes on behind the page. Nobody holds the bike then, so a player who opens the settings in the
+traffic pays for it. Before the first ride, the game waits.
+
+The page is a rail on the left, as high as the window, and the street stays in sight beside it. When
+the full screen is on, the page covers the whole screen.
 
 | Row | Values |
 |---|---|
 | Camera | The six cameras above |
 | Picture | The three [quality tiers](quality.md) |
+| Full screen | Off or on. Every start is in a window, so the game does not save this one |
 | Look speed | 50% to 200% |
 | Up and down | Normal or inverted |
 | Thumbs | Normal or swapped |
 | Language | French or English, for this page and the words of the hints. The first start uses French |
 
 Up and down go to another row, and left and right change it. A finger or the mouse presses the
-arrows of a row. The game keeps each choice in the same place as [the quality tier](quality.md).
+arrows of a row. The game keeps each other choice in the same place as [the quality tier](quality.md).
+
+The row of the full screen only shows where the player has the choice, and where the screen is high
+enough for it. The Android app always fills the screen, and Safari on an iPhone never does. In a
+browser, Escape also leaves the full screen.
 
 The font is Baloo 2, under the SIL Open Font License. It is not in git. `just font` downloads it, checks
 its SHA-256 and puts it in `crates/game/assets/fonts` with its licence. Each recipe that builds the
@@ -210,7 +220,7 @@ The game draws three buttons, and the map.
 
 | What | When |
 |---|---|
-| The button that opens the settings | At the top right, while the bike has stopped |
+| The button that opens the settings | At the top right, always but on the settings page and at the counter. The first start has its own |
 | The button to get off | At the right, while the bike has stopped |
 | The button to get back on | At the same place, while the driver on foot is beside the bike |
 | The button to mend a small part | Under the button to get back on, while the driver can mend one |

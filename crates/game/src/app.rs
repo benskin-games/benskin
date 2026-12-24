@@ -14,6 +14,7 @@ use crate::{
     counter_page::CounterPagePlugin,
     daylight,
     first_start::FirstStartPlugin,
+    fullscreen::{self, FullscreenPlugin},
     hud::HintWordsPlugin,
     look::{self, LookPlugin},
     mini_map::{self, MiniMapPlugin},
@@ -65,6 +66,9 @@ pub fn main() -> AppExit {
         CounterPagePlugin,
         MiniMapPlugin::new(mini_map::platform_store()),
     ));
+    if fullscreen::platform_offers() {
+        app.add_plugins(FullscreenPlugin);
+    }
     if let Some(hour) = daylight::asked_hour() {
         app.insert_resource(FirstHour(hour));
     }
