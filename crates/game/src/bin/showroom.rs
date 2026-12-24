@@ -309,12 +309,16 @@ fn set_the_scene(
     }
 }
 
-fn look_at_the_stage(plan: Res<Plan>, mut camera: Single<&mut Transform, With<Camera3d>>) {
-    if let Some(shot) = plan.shots.front() {
+fn look_at_the_stage(
+    plan: Res<Plan>,
+    mut cameras: Query<(&mut Transform, &Camera), With<Camera3d>>,
+) {
+    let Some(shot) = plan.shots.front() else { return };
+    // The camera under the water draws first, with a negative order, and follows this one.
+    for (mut place, _) in cameras.iter_mut().filter(|(_, camera)| camera.order >= 0) {
         let up = if shot.thing == Thing::Driver { 1.25 } else { shot.thing.size().y * 0.47 };
         let middle = STAGE + Vec3::Y * up;
-        **camera =
-            Transform::from_translation(middle + arm(shot.thing)).looking_at(middle, Vec3::Y);
+        *place = Transform::from_translation(middle + arm(shot.thing)).looking_at(middle, Vec3::Y);
     }
 }
 

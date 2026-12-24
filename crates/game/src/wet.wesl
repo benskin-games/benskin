@@ -23,6 +23,8 @@ struct Soil {
     mud: vec4<f32>,
     // Its stones, then how soft it is.
     stone: vec4<f32>,
+    // The share of the rain that it drinks.
+    rain: vec4<f32>,
 };
 
 struct Water {
@@ -83,6 +85,13 @@ const BESIDE_THE_MIDDLE: f32 = 2.0;
 const SOAKED: f32 = 0.38;
 // The mud in the water that stands here: the earth of the place. `ground` sets it.
 var<private> silt: vec3<f32>;
+// The share of the rain that the ground drinks here, and how far stones stick out of the water.
+// `ground` sets both.
+var<private> drinks: f32;
+var<private> sticks: f32;
+// What asphalt drinks, in its cracks, and what grass does.
+const TAR_DRINKS: f32 = 0.3;
+const GRASS_DRINKS: f32 = 0.6;
 // Beyond this distance, a ring is thinner than a pixel.
 const RINGS_SEEN: f32 = 22.0;
 
@@ -133,6 +142,10 @@ fn ground(place: vec2<f32>, wet: f32, worn: f32) -> vec4<f32> {
     let track = max(1.0 - smoothstep(0.25, 0.75, abs(wander - 0.95)),
         1.0 - smoothstep(0.25, 0.8, abs(wander - 2.6))) * (1.0 - smoothstep(3.6, 4.6, across));
     let packed = clamp(max(track * 0.8, worn), 0.0, 1.0);
+    // Packed earth has no room for water.
+    drinks = (1.0 - 0.45 * packed) * (water.soils[0].rain.x * share.r
+        + water.soils[1].rain.x * share.g + water.soils[2].rain.x * share.b
+        + water.soils[3].rain.x * share.a);
     let dusty_here = (cover.g - 0.5) * 0.9 + (wide.r - 0.5) * 0.7 + (broad.r - 0.5) * 0.8;
     let powder = smoothstep(-0.75, 0.75, dusty_here + packed * 0.35);
     var color = mix(firm.rgb, loose.rgb, powder);
@@ -149,15 +162,20 @@ fn ground(place: vec2<f32>, wet: f32, worn: f32) -> vec4<f32> {
     color = mix(color, stone.rgb * (0.65 + 0.7 * fine.r + 0.3 * (fine.a - 0.5)), shown * 0.8);
     height += pebbles * fine.g * 0.02 + rocks * sqrt(wide.g) * 0.05;
 
-    // Clay splits when it dries: into slabs, and each slab into smaller ones.
-    let parched = mud.a * (1.0 - water.film) * (1.0 - 0.7 * packed) * (1.0 - shown)
+    // Clay splits when it dries: into slabs, and each slab into smaller ones. The first rain runs
+    // into the splits, and then the clay swells and closes them.
+    let parched = mud.a * (1.0 - smoothstep(0.25, 0.9, water.film)) * (1.0 - 0.7 * packed) * (1.0 - shown)
         * smoothstep(0.3, 0.62, broad.r * 0.5 + wide.r * 0.3 + mud.a * 0.28);
     let splits = max(wide.b, fine.b * 0.75) * parched;
     color *= 1.0 - 0.62 * splits;
     height -= splits * 0.015;
 
-    // Rain makes mud of it, first where it is packed. Stones only shine.
-    let sodden = smoothstep(0.0, 0.75, water.film * 1.3 - 0.35 * (wide.r + 0.4 * soft - 0.4 * packed));
+    // Rain makes mud of it, first in spots. What drinks well is the last to stay wet, and the first
+    // to be pale again. Stones only shine.
+    let spots = (fine.r - 0.5) * 0.9 * (1.0 - water.film);
+    let thirst = 0.3 * drinks + 0.2 * (wide.r - 0.5);
+    let sodden = smoothstep(thirst, thirst + 0.55, water.film + spots * step(0.01, water.film));
+    sticks = shown;
     let soup = mud.rgb * (1.0 + (wide.r - 0.5) * 0.3 + lumps * 0.7 + (fine.a - 0.5) * 0.1);
     color = mix(color, mix(soup, color * SOAKED, shown * 0.8), sodden);
     let shade = mix(1.0, SOAKED, water.film);
@@ -176,6 +194,8 @@ fn ground(place: vec2<f32>, wet: f32, worn: f32) -> vec4<f32> {
     let leaves = mix(water.grass.rgb, water.dust.rgb * vec3(0.85, 0.95, 0.6), dry) * blades * shade;
     color = mix(color, leaves, green * 0.88);
     height *= 1.0 - green;
+    drinks = mix(drinks, GRASS_DRINKS, green);
+    sticks *= 1.0 - green;
 
     // Asphalt: the edge breaks off, more on a road that nobody cares for.
     let ragged = (wide.r - 0.5) * mix(1.5, 0.45, kept) + (fine.r - 0.5) * mix(0.5, 0.25, kept);
@@ -208,6 +228,8 @@ fn ground(place: vec2<f32>, wet: f32, worn: f32) -> vec4<f32> {
         let rim = 1.0 - smoothstep(0.0, 0.07 + blur, edge);
         tar *= 1.0 - 0.5 * rim * mix(1.0, 0.4, kept);
         color = mix(color, tar * shade, paved);
+        drinks = mix(drinks, TAR_DRINKS, paved);
+        sticks *= 1.0 - paved;
         // Its edge stands above the earth.
         height = mix(height, 0.03 + smoothstep(0.1, 0.5, fine.g) * 0.003 - wide.b * old * 0.008, paved);
     }
@@ -254,17 +276,24 @@ fn fragment(in: VertexOutput, @builtin(front_facing) is_front: bool) -> Fragment
     let eye = to_eye / far;
 
     // Water stands where the ground is low: in the ruts of the wheels, and in small hollows. The
-    // more it rains, the higher it stands.
+    // more it rains and the less the ground drinks, the higher it stands.
     var stands = 0.0;
     var damp = 0.0;
     if water.film > 0.0 {
         let low = noise(place * vec2(0.3, 0.17)).x * 0.62 + noise(place * 1.1).x * 0.24
-            + noise(place * 4.1).x * 0.09 + noise(place * 13.0).x * 0.05 + in.uv.y * 0.16;
-        let level = mix(1.0, 0.63, water.film);
+            + noise(place * 4.1).x * 0.09 + noise(place * 13.0).x * 0.05 + in.uv.y * 0.16
+            - sticks * 0.2;
+        // Sand drinks the rain until almost nothing stands. On clay it has nowhere to go.
+        let level = 1.0 - water.film * mix(0.5, 0.12, smoothstep(0.0, 1.0, drinks));
         // Far away, a pixel is wider than the shore.
         let blur = 0.012 + 0.0016 * far;
         stands = smoothstep(level - blur, level + blur, low);
-        damp = water.film * smoothstep(level - 0.2, level, low);
+        damp = water.film * smoothstep(level - 0.2, level, low) * (1.0 - 0.7 * drinks);
+        // A skin of water makes clay slick between the puddles. Wet sand is dark and dull.
+        damp = max(damp, water.film * (1.0 - smoothstep(0.05, 0.5, drinks)) * 0.75);
+        let dull = water.film * smoothstep(0.45, 0.9, drinks) * (1.0 - stands);
+        pbr_input.material.perceptual_roughness = mix(pbr_input.material.perceptual_roughness, 0.95, dull);
+        pbr_input.material.reflectance *= 1.0 - 0.8 * dull;
     }
     var tip = vec2(0.0);
     if stands > 0.0 {

@@ -1,0 +1,247 @@
+//! What the small map shows: signs, names and the way.
+
+use bevy::{prelude::*, window::PrimaryWindow};
+
+use super::{
+    Aim, Found, Says, StreetName,
+    large::Large,
+    paper::{Look, Paper},
+    signs::Sign,
+    window::{EDGE, LARGE_ICON, MOST_VISITED, NAME, small_map},
+};
+use crate::{
+    dashboard::Dashboard, ground::Town, on_foot::Player, rides::GoesTo, settings::Spoken,
+    settings_page::Page,
+};
+
+/// How many pixels a metre takes on the small map.
+const SMALL_SCALE: f32 = 0.5;
+pub(super) const SMALL_ICON: f32 = 22.0;
+/// Two signs keep this much of their size between their middles.
+const APART: f32 = 1.2;
+/// The width of one letter of a name, on average.
+const LETTER: f32 = 9.5;
+/// The names show on a map larger than this, in pixels for each metre.
+const NAMES_FROM: f32 = 0.8;
+
+/// What a map shows: the place in its middle, what is at its top, and how much fits.
+#[derive(Debug, Clone, Copy)]
+pub(super) struct View {
+    pub(super) at: Vec2,
+    pub(super) ahead: Vec2,
+    pub(super) scale: f32,
+    /// From the middle of the map to its edges.
+    pub(super) half: Vec2,
+    /// Whether the map is a circle, and has no corners.
+    pub(super) round: bool,
+}
+
+impl View {
+    /// To the right on the map.
+    pub(super) fn right(&self) -> Vec2 {
+        Vec2::new(-self.ahead.y, self.ahead.x)
+    }
+
+    /// Where a place is on the map, from its middle.
+    pub(super) fn place(&self, at: Vec2) -> Vec2 {
+        let away = (at - self.at) * self.scale;
+        Vec2::new(away.dot(self.right()), -away.dot(self.ahead))
+    }
+
+    /// The same place, or the nearest one on the map when a sign of this size would leave it.
+    pub(super) fn held(&self, at: Vec2, size: f32) -> Vec2 {
+        let half = (self.half - size / 2.0).max(Vec2::ZERO);
+        let place = self.place(at);
+        if self.round { place.clamp_length_max(half.x) } else { place.clamp(-half, half) }
+    }
+
+    /// Whether a sign of this size is on the map: all of it on a round one, which cannot cut it
+    /// at its edge, and a part of it on any other.
+    pub(super) fn shows(&self, at: Vec2, size: f32) -> bool {
+        let place = self.place(at);
+        if self.round {
+            place.length() <= self.half.x - size / 2.0
+        } else {
+            place.abs().cmple(self.half + size / 2.0).all()
+        }
+    }
+
+    /// The part of the drawing that shows.
+    pub(super) fn look(&self, drawing: Look) -> Look {
+        let metres = 2.0 * self.half / self.scale;
+        Look {
+            at: self.at,
+            across: self.right() * metres.x,
+            down: -self.ahead * metres.y,
+            round: f32::from(self.round),
+            ..drawing
+        }
+    }
+}
+
+type OnTheMap = (&'static mut UiTransform, &'static mut Visibility);
+
+type OfNames = (Without<Sign>, Without<Aim>);
+
+/// Where the streets meet, once a name needs it.
+type Crossings = Option<Vec<(f32, f32)>>;
+
+/// Moves the map under the driver, and the signs with it.
+pub(super) fn draw(
+    (page, town, found, dashboard): (Res<Page>, Res<Town>, Res<Found>, Res<Dashboard>),
+    (large, window): (Res<Large>, Single<&Window, With<PrimaryWindow>>),
+    (player, clients): (Player, Query<&GoesTo>),
+    (map, mut papers): (Single<&MaterialNode<Paper>>, ResMut<Assets<Paper>>),
+    mut signs: Query<(&Sign, OnTheMap)>,
+    (mut names, mut crossings): (Query<(&StreetName, OnTheMap), OfNames>, Local<Crossings>),
+    mut aim: Query<&mut Visibility, (With<Aim>, Without<Sign>)>,
+) {
+    let whole = page.shows_map();
+    if page.is_open() && !page.previews()
+        || page.asks_first()
+        || page.shows_counter()
+        || page.takes_pictures()
+        || !(whole || dashboard.map)
+    {
+        return;
+    }
+    let ahead = player.ahead();
+    let driver = player.place().translation.xz();
+    let (view, icon) = if whole {
+        let half = window.size() / 2.0;
+        let view =
+            View { at: large.at, ahead: Vec2::NEG_Y, scale: large.scale, half, round: false };
+        (view, LARGE_ICON)
+    } else {
+        // A larger map shows the same places, larger.
+        let size = dashboard.map_size;
+        let half = small_map(window.size(), None, size).size() / 2.0 - EDGE;
+        let scale = SMALL_SCALE * size.share();
+        (View { at: driver, ahead, scale, half, round: true }, SMALL_ICON * size.share())
+    };
+    if let Some(look) = papers.get(&map.0).map(|paper| paper.look)
+        && look != view.look(look)
+        && let Some(mut paper) = papers.get_mut(&map.0)
+    {
+        paper.look = view.look(look);
+    }
+
+    let seen = |yes| if yes { Visibility::Inherited } else { Visibility::Hidden };
+    let visited: Vec<Vec2> = found.0.visited().map(Vec2::from).collect();
+    let nearest = nearest(visited, view.at);
+    for (sign, (mut place, mut visibility)) in &mut signs {
+        let size = icon * sign.share();
+        let at = match *sign {
+            Sign::Trade { at, free, .. } => (free * view.scale > size * APART).then_some(at),
+            Sign::Visited(number) => nearest.get(number).copied(),
+            Sign::Counter => Some(crate::purse::KIOSK),
+            Sign::RepairShop => Some(crate::parts::WORKSHOP),
+            Sign::Destination => clients.iter().next().map(|to| to.0),
+            Sign::Picked => found.0.picked().map(Vec2::from),
+            Sign::Driver => Some(driver),
+        };
+        let at = at.filter(|at| sign.waits_at_the_edge() || view.shows(*at, size));
+        visibility.set_if_neq(seen(at.is_some()));
+        let Some(at) = at else { continue };
+        let mut middle =
+            if sign.waits_at_the_edge() { view.held(at, size) } else { view.place(at) };
+        if matches!(sign, Sign::Visited(_)) {
+            // Beside the sign of the place, and not over it.
+            middle += icon * 0.25;
+        }
+        let turn = match sign {
+            Sign::Driver => Vec2::NEG_Y.angle_to(view.place(view.at + ahead)),
+            _ => 0.0,
+        };
+        place.set_if_neq(UiTransform {
+            translation: Val2::px(middle.x, middle.y),
+            scale: Vec2::splat(size / LARGE_ICON),
+            rotation: Rot2::radians(turn),
+        });
+    }
+    for (StreetName(number), (mut place, mut visibility)) in &mut names {
+        let street = town.0.streets.get(*number).filter(|street| {
+            // A small map has no room for names, nor has a road seen from far.
+            whole && view.scale > NAMES_FROM && found.0.road(street).is_some()
+        });
+        let at = street.and_then(|street| {
+            let ends = [street.from, street.to].map(|end| view.place(Vec2::from(end)));
+            let crossings = crossings.get_or_insert_with(|| town.0.crossings()).iter();
+            let crossings = crossings.filter(|at| street.passes(**at)).copied().map(Vec2::from);
+            let busy: Vec<Vec2> = crossings.chain([driver]).map(|at| view.place(at)).collect();
+            let letters = street.name?.chars().count() as f32;
+            // The plates at the top and at the bottom would hide a name there.
+            let clear = view.half * Vec2::new(1.0, 0.75);
+            name_place(inside(ends, clear)?, letters * LETTER + NAME.y, &busy)
+        });
+        visibility.set_if_neq(seen(at.is_some()));
+        let (Some(at), Some(street)) = (at, street) else { continue };
+        let turn = upright(Vec2::from(street.ahead()));
+        place.set_if_neq(UiTransform {
+            translation: Val2::px(at.x, at.y),
+            rotation: Rot2::radians(turn),
+            ..default()
+        });
+    }
+    for mut visibility in &mut aim {
+        visibility.set_if_neq(seen(whole && large.aims));
+    }
+}
+
+/// How far to turn words so that they follow a road, and nobody reads them upside down.
+pub(super) fn upright(along: Vec2) -> f32 {
+    let along = if along.x > 1e-3 || along.x > -1e-3 && along.y < 0.0 { along } else { -along };
+    along.to_angle()
+}
+
+/// Where the name of a street has room on the part of the street that shows: clear of what is
+/// busy, when it can be.
+pub(super) fn name_place((from, to): (Vec2, Vec2), room: f32, busy: &[Vec2]) -> Option<Vec2> {
+    let length = from.distance(to);
+    // On a short piece, the name would hide the whole street.
+    if length < room * 1.25 {
+        return None;
+    }
+    let edge = room / 2.0 / length;
+    let shares = [0.25, 0.7, 0.4, 0.55, 0.85, 0.15].map(|share: f32| share.clamp(edge, 1.0 - edge));
+    let mut places = shares.into_iter().map(|share| from.lerp(to, share));
+    let first = places.clone().next();
+    places.find(|at| busy.iter().all(|busy| busy.distance(*at) > room / 2.0)).or(first)
+}
+
+/// The visited places that show: the nearest ones when there are too many.
+pub(super) fn nearest(mut places: Vec<Vec2>, at: Vec2) -> Vec<Vec2> {
+    if places.len() > MOST_VISITED {
+        places.sort_by(|a, b| a.distance(at).total_cmp(&b.distance(at)));
+        places.truncate(MOST_VISITED);
+    }
+    places
+}
+
+/// The part of a line inside a box around zero.
+pub(super) fn inside([from, to]: [Vec2; 2], half: Vec2) -> Option<(Vec2, Vec2)> {
+    let along = to - from;
+    let (mut start, mut end) = (0.0_f32, 1.0_f32);
+    for axis in 0..2 {
+        if along[axis].abs() < 1e-6 {
+            if from[axis].abs() > half[axis] {
+                return None;
+            }
+            continue;
+        }
+        let one = (-half[axis] - from[axis]) / along[axis];
+        let other = (half[axis] - from[axis]) / along[axis];
+        start = start.max(one.min(other));
+        end = end.min(one.max(other));
+    }
+    (start < end).then(|| (from + along * start, from + along * end))
+}
+
+pub(super) fn write(spoken: Res<Spoken>, mut texts: Query<(&Says, &mut Text)>) {
+    if !spoken.is_changed() {
+        return;
+    }
+    for (says, mut text) in &mut texts {
+        text.0 = says.words(&spoken).into();
+    }
+}
