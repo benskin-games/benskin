@@ -16,9 +16,9 @@ const SKIN: Color = Color::srgb_u8(0x6b, 0x32, 0x19);
 const BLUE: Color = Color::srgb_u8(0x2f, 0x62, 0xa8);
 const LIGHT_BLUE: Color = Color::srgb_u8(0x9e, 0xc7, 0xe0);
 const GREEN: Color = Color::srgb_u8(0x3f, 0x7d, 0x3a);
-const RED: Color = Color::srgb_u8(0xc8, 0x36, 0x2b);
-const EARTH: Color = Color::srgb_u8(0xa8, 0x53, 0x2b);
-const KHAKI: Color = Color::srgb_u8(0xc9, 0x8b, 0x5e);
+pub(crate) const RED: Color = Color::srgb_u8(0xc8, 0x36, 0x2b);
+pub(crate) const EARTH: Color = Color::srgb_u8(0xa8, 0x53, 0x2b);
+pub(crate) const KHAKI: Color = Color::srgb_u8(0xc9, 0x8b, 0x5e);
 
 /// Where the middle of the cart is, and where the man stands who pushes it, behind the middle of
 /// both, in metres. His hands are on the bar when he stands 1.3 m behind the middle of the cart.
@@ -174,12 +174,15 @@ fn gait(who: Who, phase: f32) -> Transform {
 }
 
 /// A box of this size and colour, with its middle at `at`.
-type Block = ([f32; 3], Color, [f32; 3]);
+pub(crate) type Block = ([f32; 3], Color, [f32; 3]);
 
 /// The shape of someone who looks towards -z, with their middle at half their height.
 fn figure(who: Who, look: u8) -> Mesh {
-    let [_, height, _] = who.size();
-    let blocks = blocks(who, look);
+    built(blocks(who, look), who.size()[1])
+}
+
+/// One mesh of these boxes, for someone this tall.
+pub(crate) fn built(blocks: Vec<Block>, height: f32) -> Mesh {
     let mut figure = Mesh::from(Cuboid::from_size(Vec3::ZERO));
     for (at, (size, color, middle)) in blocks.into_iter().enumerate() {
         let from_the_ground = Vec3::from(middle) - Vec3::Y * height / 2.0;
@@ -221,7 +224,7 @@ fn bag(height: f32) -> Block {
     ([0.28, 0.34, 0.16], CHARCOAL, [0.0, height * 0.68, 0.2])
 }
 
-fn blocks(who: Who, look: u8) -> Vec<Block> {
+pub(crate) fn blocks(who: Who, look: u8) -> Vec<Block> {
     let [length, height, width] = who.size();
     match (who, look) {
         // A mother in a wrapper, with her baby on her back.

@@ -12,6 +12,8 @@ pub mod bike_view;
 pub mod breakage;
 pub mod bumps;
 pub mod camera;
+pub mod chase;
+pub mod chase_view;
 pub mod client;
 pub mod clouds;
 pub mod crossing;
@@ -22,10 +24,12 @@ pub mod edge;
 pub mod first_start;
 pub mod frame_log;
 pub mod fullscreen;
+pub mod graphics;
 pub mod ground;
 mod ground_look;
 pub mod hazard;
 pub mod hud;
+pub mod kit_view;
 pub mod lamps;
 pub mod look;
 pub mod mini_map;
@@ -102,7 +106,7 @@ pub fn add_game_plugins(app: &mut App, store: impl quality::QualityStore) {
     app.add_plugins((
         SimulationPlugin,
         view::ViewPlugin,
-        bike_view::BikeViewPlugin,
+        (bike_view::BikeViewPlugin, kit_view::KitViewPlugin),
         bike_motion::BikeMotionPlugin,
         breakage::BreakageViewPlugin,
         clouds::CloudsViewPlugin,
@@ -126,6 +130,8 @@ pub fn add_game_plugins(app: &mut App, store: impl quality::QualityStore) {
             town_view::TownViewPlugin,
             weeds::WeedsPlugin,
             passenger_view::PassengerViewPlugin,
+            chase::ChasePlugin,
+            chase_view::ChaseViewPlugin,
         ),
         quality::QualityPlugin::new(store),
     ));

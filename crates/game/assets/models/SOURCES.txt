@@ -5,6 +5,8 @@
 # file                            commit of benskin-assets                  licence    SHA-256
 bike-broken.glb                   91315c775c63570b19370fce6be5e3f692ead085  CC-BY-4.0  847e4b520b72da1026f0c4f74e1916093c21f44990647578050e0ed99e90ee89
 bike.glb                          70724ec872108b438980c4aa31dd077aef0acd15  CC-BY-4.0  5bb6dc05c754ecd733336b6b207faed86d33ef7799a624fa1223a18acdaeb787
+bike-luxury.glb                   8b1d0345f1fa88724aca708f1cf62316d4deb430  CC-BY-4.0  466c272d480afc97fb64bfde85ac721eafec6487411914aff392d220b22ae843
+bike-umbrella.glb                 8b1d0345f1fa88724aca708f1cf62316d4deb430  CC-BY-4.0  d54301fb0bfb1ac5a0fa507d55d1887c7437ef189a6f3798f10b4a239093b256
 building-balcony-house-2.glb      e91d5320deab5dc0e6f78f62cd21daf1ae88488b  CC-BY-4.0  f808f701a4b80677f79930fc03ccf1650ac2baefdf34e894225d1234846dcc91
 building-balcony-house.glb        e91d5320deab5dc0e6f78f62cd21daf1ae88488b  CC-BY-4.0  1bfff7a5487990f43a48df9337911d83c182cead7b83975a85973011857f67e1
 building-bar.glb                  253200bc282a95a9c2d6e2fa94ac5508eccce33a  CC-BY-4.0  72e0b5a20cabbbaa5696df87ec8c6973099b96dd2943646ae977702f93de0ba1
@@ -29,6 +31,9 @@ building-wall.glb                 91315c775c63570b19370fce6be5e3f692ead085  CC-B
 cloud-long.glb                    deae2dc358c4e4dcdf5f0f9cd8e4b8007f8fe22b  CC-BY-4.0  e6a39004b88a51ff651150eb61e8de3e663c5dd64d2307069e2a8d3ad15a03cb
 cloud-small.glb                   deae2dc358c4e4dcdf5f0f9cd8e4b8007f8fe22b  CC-BY-4.0  2648feda735364eaf690bfb6723dad48f96ad3373cf9eb37eda26ce9c5aa5866
 cloud-tall.glb                    deae2dc358c4e4dcdf5f0f9cd8e4b8007f8fe22b  CC-BY-4.0  36632a495d72a9637605f568341b2d591e2a5b270a0a715a7a1d36696ca42fd1
+crossing-dog-light.glb            708869fca67cb155f2282942711b34cd3b45965f  CC-BY-4.0  ee4c8fe4f81c0e3c65a0a98afc5863a0b90306d08bfda9af22c4c9f0524b95e1
+crossing-dog-small.png            708869fca67cb155f2282942711b34cd3b45965f  CC-BY-4.0  619f3840b03ac9c001218053496863ded4fede1dcfef2ec532df54d64978a640
+crossing-dog.glb                  708869fca67cb155f2282942711b34cd3b45965f  CC-BY-4.0  1a7ab16b83e14c497d3b690c152b53c44609df24a5d2140d8ccc587761ce02f8
 crossing-dress-girl-light.glb     8bd2155094002628902d2b094d4a20865ab7fa44  CC-BY-4.0  b7fd89501f95c18b94d8ea075fc8aaada5c14c26c3d244b459bcdebf7005e1ef
 crossing-dress-girl-small.png     8bd2155094002628902d2b094d4a20865ab7fa44  CC-BY-4.0  94beb1da8f20cb2d0f2b4ef106928e1363d2610d8c1493aeb4fca95ddbf8ab22
 crossing-dress-girl.glb           8bd2155094002628902d2b094d4a20865ab7fa44  CC-BY-4.0  4e0fb0c95c7177cfd79910d513c56d9e14ec105ec616ae5a388f3b56bfda4593
@@ -61,6 +66,7 @@ crossing-tyre-boy-small.png       8bd2155094002628902d2b094d4a20865ab7fa44  CC-B
 crossing-tyre-boy.glb             8bd2155094002628902d2b094d4a20865ab7fa44  CC-BY-4.0  e4116be428c382e0fbc8863d1cb2b45d1d081c1600ba6b91d472b4fd528506f7
 driver-small.png                  8bd2155094002628902d2b094d4a20865ab7fa44  CC-BY-4.0  44030e6dd27a6e37f1fb2812f5bbbb48908dab8d8196f0faec7d472c3ce7c196
 driver.glb                        91315c775c63570b19370fce6be5e3f692ead085  CC-BY-4.0  440b9edd03c9d41ac89449d7f89f5e6348d00e3bdd17faaf3e249437143b2742
+goat-light.glb                    708869fca67cb155f2282942711b34cd3b45965f  CC-BY-4.0  b83dfd5764775431bc4890aebbd8fbaea09470f92d23ab3393095a8b314df42f
 goat-small.png                    8bd2155094002628902d2b094d4a20865ab7fa44  CC-BY-4.0  d91eb34b368cf5632411c2f2a46ae1339e067db63528f54ba2e2be6f0e17c154
 goat.glb                          8bd2155094002628902d2b094d4a20865ab7fa44  CC-BY-4.0  45b2f5ebf9ad31314e68a9d25b249257bebdaefa5cb41a1a27b7a1dc110eafea
 handcart-pusher-light.glb         91315c775c63570b19370fce6be5e3f692ead085  CC-BY-4.0  dbafe0fec626c3616cd6c8772d2be1a4431c12bbb37c217edcfa9f7cd742cfed
@@ -96,6 +102,8 @@ prop-billboard.glb                253200bc282a95a9c2d6e2fa94ac5508eccce33a  CC-B
 prop-black-umbrella.glb           8bd2155094002628902d2b094d4a20865ab7fa44  CC-BY-4.0  df34e524146391857cbed086faee31ef001f63e44eca6550f8143ca9c32a01d8
 prop-bottle-crates.glb            91315c775c63570b19370fce6be5e3f692ead085  CC-BY-4.0  28a69cb66693bd27de11195e3366b0646bd0815814771fdab4c9406e5609583b
 prop-bush.glb                     253200bc282a95a9c2d6e2fa94ac5508eccce33a  CC-BY-4.0  6efcdb0e35f9881e8fe72970c53043dba5594677054880d2d34a094351c91ab8
+prop-car-light.glb                b3c83dc26e312979e00387294f0dffb6228f9af2  CC-BY-4.0  dd52f8d136c3beb5ea566d9dabb42cc7ed4dfa73b6d5c327897c3ab626da1ae8
+prop-car.glb                      b3c83dc26e312979e00387294f0dffb6228f9af2  CC-BY-4.0  18b8856a9868a27861369837654054a20391f78343f60b508330b96f859ee678
 prop-chair-blue.glb               253200bc282a95a9c2d6e2fa94ac5508eccce33a  CC-BY-4.0  5cfa983da6259a6c620af4cc5113ea431a18ef136bf92d256604d2f712654f9c
 prop-chair-red.glb                253200bc282a95a9c2d6e2fa94ac5508eccce33a  CC-BY-4.0  d7309be5c755958a1bb052230345c69022ca5453b718ee343dd169a398e5781e
 prop-chair-white.glb              253200bc282a95a9c2d6e2fa94ac5508eccce33a  CC-BY-4.0  6cf85dbd67434b994b83067185a7b9713769114d9425d41a393cf6f55aef8d1d
@@ -108,6 +116,8 @@ prop-herder-stick.glb             8bd2155094002628902d2b094d4a20865ab7fa44  CC-B
 prop-hoop-stick.glb               8bd2155094002628902d2b094d4a20865ab7fa44  CC-BY-4.0  13adda3ce101484ecc55bd59d7547b8a84186a015e04d5a4c99be605e8cc7ce3
 prop-hoop-tyre.glb                8bd2155094002628902d2b094d4a20865ab7fa44  CC-BY-4.0  e3c91f33e3f42864038b9e14274287e7dee10ed7c41a985f3f5971a6f436b4c4
 prop-jerrycan.glb                 253200bc282a95a9c2d6e2fa94ac5508eccce33a  CC-BY-4.0  4e36f67fda5df494149427133e17934c39fed401b1b62d9a924c34b42f07d855
+prop-minibus-light.glb            b95d50f08d46058fa680137fbfbda8ef8bfca30e  CC-BY-4.0  d359998935edf618751e4a33188fa1154b6369cb3bd5c8acc361a63a261865fb
+prop-minibus.glb                  b95d50f08d46058fa680137fbfbda8ef8bfca30e  CC-BY-4.0  6f227a8d5820ddf75a1ad238ad6a3aa52196c96dd44ad0fb384182e59ed66393
 prop-packet-box.glb               8bd2155094002628902d2b094d4a20865ab7fa44  CC-BY-4.0  e575bd8506129bdd89aa071227c0355b59bc41eea6edc863c15e7f865abf698d
 prop-palm.glb                     253200bc282a95a9c2d6e2fa94ac5508eccce33a  CC-BY-4.0  44499f7bc41ff3a062dc0ddd149937b2a8805c5c27343ad9a5e2e2cc6ff786c1
 prop-parasol-blue.glb             253200bc282a95a9c2d6e2fa94ac5508eccce33a  CC-BY-4.0  46368500b008c96548813afa2182609569c6864774ee353565bbe4b6303239d7
@@ -119,8 +129,14 @@ prop-power-pole.glb               253200bc282a95a9c2d6e2fa94ac5508eccce33a  CC-B
 prop-shopping-bag.glb             8bd2155094002628902d2b094d4a20865ab7fa44  CC-BY-4.0  8d9bc969101c1f1b5304687566dbd6e40e75e45ff74d992d9d91b0e91af90bca
 prop-street-lamp-broken.glb       253200bc282a95a9c2d6e2fa94ac5508eccce33a  CC-BY-4.0  55460a7d0e35a9de6c35c4b1827d1586e85e396f9b7aaecf32a7fbf7d5acaa68
 prop-street-lamp.glb              253200bc282a95a9c2d6e2fa94ac5508eccce33a  CC-BY-4.0  a40a1bc5fd3e613ea2eb2d81d93a5ef6e7d20e83204fb5aa8faa98fd02fa2ca8
+prop-suv-light.glb                91315c775c63570b19370fce6be5e3f692ead085  CC-BY-4.0  246b3a03170df69509d403cdfade55f78a7ad0b553aac1a03b1e63b08dafe994
+prop-suv.glb                      91315c775c63570b19370fce6be5e3f692ead085  CC-BY-4.0  87cdbc0926f32b9a02aed5d94c1ce3c616de5cc9fe0010bec02db92c608e349e
+prop-taxi-light.glb               b3c83dc26e312979e00387294f0dffb6228f9af2  CC-BY-4.0  40e5a94f774e03825cfb9b31adb75a1a9152ccf6e379311ab438fd28cda7683f
+prop-taxi.glb                     b3c83dc26e312979e00387294f0dffb6228f9af2  CC-BY-4.0  38feb3027a21c3085142888b7a638c1f5fc56a57a940cb8df251d8c93cb49ade
 prop-tree-large.glb               253200bc282a95a9c2d6e2fa94ac5508eccce33a  CC-BY-4.0  7d5a14a65c2a6e11a049fa2d1d9a6a01bd8af5f0c74fdb7e1072acdd9b35be9a
 prop-tree-small.glb               253200bc282a95a9c2d6e2fa94ac5508eccce33a  CC-BY-4.0  5750e46e4b524a12bcc77a6755ff5944a1b41065a9521399208b80731d2dabba
+prop-truck-light.glb              91315c775c63570b19370fce6be5e3f692ead085  CC-BY-4.0  9e7c8e5edc94bfd1cddc911b8d6c9bdc0038dbff869764a0dbf16d52df48f189
+prop-truck.glb                    91315c775c63570b19370fce6be5e3f692ead085  CC-BY-4.0  76c1ffcbe2f7e1af574d85139f09c419271093a9d45ddf6a07ddaf34d462c929
 prop-tyre-pile.glb                253200bc282a95a9c2d6e2fa94ac5508eccce33a  CC-BY-4.0  0df88229cecb629519b32c214e91b069694c6c54541a0d21b0df40d0951524fc
 zebu-black-small.png              8bd2155094002628902d2b094d4a20865ab7fa44  CC-BY-4.0  88870a674f24b0de0f3c197a3395b64faed7641e86609a7524bbfc2e2f0e3624
 zebu-brown-small.png              8bd2155094002628902d2b094d4a20865ab7fa44  CC-BY-4.0  80bb9e179677a7e482de58ac7bd396751d7d2b6abaea57a53dfc1fbe8218f8a3

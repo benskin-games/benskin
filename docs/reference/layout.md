@@ -16,6 +16,30 @@
 | `docs/stores` | Drafts of the store texts, forms and image lists | Nothing |
 | `docs/decisions` | Architecture decisions | Nothing |
 
+## Ports and adapters
+
+Each part knows only the parts above it. [Decision 0005](../decisions/0005-give-the-game-ports-and-adapters.md)
+says why.
+
+| Part | Folder in `crates/game/src` | Holds |
+|---|---|---|
+| Rules | None: they are in `crates/sim` | What the game decides, without an engine |
+| Ports | `ports` | What the game asks of the device, as traits: keep a text, fill the screen |
+| Adapters | `adapters` | One answer for each device: a file, the storage of a browser, the memory of a test |
+| Play | `play` | What moves. It calls the rules, and never what draws |
+| Show | `show` | What the player sees, hears and touches |
+| Root | `app.rs`, `lib.rs`, `bin` | Picks the adapters and joins the plugins |
+
+The folders do not exist yet: today every module is in `crates/game/src`. The files move there one area at
+a time. `crates/streaming` already has this shape.
+
+A file of code has 400 lines at most. `just lengths` fails on a longer one. The files that are still
+longer are in `scripts/long-files.txt`, and none may join them. To split a file:
+
+- cut by what each part does, never by a number of lines;
+- keep the public names where they were, with `pub use`;
+- put long tests in a `tests.rs` beside the code.
+
 ## Features of `crates/game`
 
 | Feature | Default | Effect |
@@ -81,6 +105,22 @@ distance. Two seconds after the last look input, it comes back gently behind the
 While the bike is stopped, the camera stays where the player left it. A wall or the ground in
 the way brings the camera closer instead.
 
+## Animals who chase
+
+| Animal | Chases | Top speed | How to get away |
+|---|---|---|---|
+| Stray dog | Bikes, also those of other riders | 34 km/h | Ride faster, or stop |
+| Goat | The same | 27 km/h | The same |
+| Hen | People on foot | 15 km/h | Nobody does |
+
+A dog or a goat first looks at the bike, and runs once it has passed. A bite makes the bike wobble and
+slow down a little, and the animal takes a scrap of trousers home. It costs no money, breaks nothing,
+and the client does not mind. A hen goes for whoever comes too close, and sometimes for someone who only
+stands near. Then people run across the road.
+
+The rule and its numbers are in `crates/sim/src/chase.rs`. The animals live beside the streets of the
+neighbourhood, never on the open road.
+
 ## Cameras
 
 | Camera | Where it is |
@@ -91,6 +131,15 @@ the way brings the camera closer instead.
 | 3/4 view | 7 m away, behind and to the right, so that the side of the bike shows |
 | From above | 16 m above |
 | Driver's eyes | Above the handlebar, with a wider picture. It leans a little with the bike |
+
+## What the bike can carry
+
+| Thing | What the player sees | What it does |
+|---|---|---|
+| Umbrella | It opens by itself in the rain and in a strong sun, and closes after them | The client keeps the patience of a dry day. While it is open, a fast bike turns wider |
+| Luxurious finish | A red seat with a backrest, lamps that shine, and caps on the wheels | Nothing more yet |
+
+The game loads the model of a thing only when the bike has it.
 
 ## The settings page
 

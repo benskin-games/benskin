@@ -26,15 +26,18 @@ use bevy::{
 use crate::{
     bike::{self, Bike, Controls, Motorbike},
     bike_motion::{Moving, Pose},
+    breakage::HitAt,
     bumps,
     camera::{CameraMode, Shot},
     client::{self, Client},
+    crossing::Crosser,
     edge::Bank,
     ground::{self, Grid, Ground, Piece, Road, Shape, Stretch, Town, Yards},
     ground_look::{self, surface_color},
-    hazard::{self, Puddle},
+    hazard::{self, Goat, Puddle},
     look::{self, Captured, Device, Look as CameraLook, LookInput, LookSettings, Pad},
     passenger_view::Sits,
+    runaway::Runner,
     settings_page::{self, Page, PageInput},
     sky::SkyPlugin,
     textures::{self, TextureTier},
@@ -169,10 +172,14 @@ pub struct ViewPlugin;
 impl Plugin for ViewPlugin {
     fn build(&self, app: &mut App) {
         app.add_plugins((WetPlugin, WaterPlugin));
-        // The physics moves a bike 64 times a second. In between, a fast screen would show it standing
-        // still. Outside the fixed steps, its `Transform` is now where the player sees it, and
+        // The game moves these 64 times a second. In between, a fast screen would show them standing
+        // still. Outside the fixed steps, their `Transform` is now where the player sees them, and
         // the next step may undo whatever is written to it there.
-        app.register_required_components::<Motorbike, TransformInterpolation>();
+        app.register_required_components::<Motorbike, TransformInterpolation>()
+            .register_required_components::<Crosser, TransformInterpolation>()
+            .register_required_components::<Goat, TransformInterpolation>()
+            .register_required_components::<HitAt, TransformInterpolation>()
+            .register_required_components::<Runner, TransformInterpolation>();
         let world = app.world_mut();
         let earth = StandardMaterial { perceptual_roughness: DRY_ROUGHNESS, ..matte(Color::WHITE) };
         let earth = wet::dry(earth, ground_look::palette());
