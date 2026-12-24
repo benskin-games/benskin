@@ -1,0 +1,110 @@
+//! The parts of the bike that move, and the people who move with it.
+
+use bevy::prelude::*;
+
+use super::Moving;
+use crate::{
+    bike,
+    bike_view::{BikeLook, HasParts, Seated},
+    client::{self, Client},
+};
+
+/// A part that moves, of the model or of the boxes.
+#[derive(Component, Debug, Clone, Copy)]
+pub(crate) struct MovingPart {
+    pub(super) part: Part,
+    pub(super) rest: Transform,
+    /// How far the part slides along what holds it to go up by one metre: the fork is tilted.
+    pub(super) slide: f32,
+}
+
+#[derive(Debug, Clone, Copy, PartialEq, Eq)]
+pub(super) enum Part {
+    /// It also holds the fork, the front wheel and the front mudguard.
+    Handlebar,
+    Wheel,
+    Mudguard,
+    Stand,
+}
+
+impl Part {
+    fn named(name: &str) -> Option<Self> {
+        match name {
+            "handlebar" => Some(Self::Handlebar),
+            "wheel_front" | "wheel_rear" => Some(Self::Wheel),
+            "mudguard_front" => Some(Self::Mudguard),
+            "stand" => Some(Self::Stand),
+            _ => None,
+        }
+    }
+}
+
+impl MovingPart {
+    /// Where the part is at rest, inside what holds it.
+    pub(crate) fn rest(&self) -> Transform {
+        self.rest
+    }
+}
+
+/// A part that a model does not have simply does not move.
+pub(super) fn find_the_parts(
+    mut commands: Commands,
+    looks: Query<Entity, Added<HasParts>>,
+    children: Query<&Children>,
+    parts: Query<(&Name, &Transform, &ChildOf)>,
+    holders: Query<&Transform>,
+) {
+    for look in &looks {
+        for entity in children.iter_descendants(look) {
+            let Ok((name, &rest, holder)) = parts.get(entity) else { continue };
+            let Some(part) = Part::named(name) else { continue };
+            let up = holders.get(holder.parent()).map_or(1.0, |holder| holder.up().y);
+            commands.entity(entity).insert(MovingPart { part, rest, slide: up.recip() });
+        }
+    }
+}
+
+pub(super) fn seat_the_clients(
+    mut commands: Commands,
+    clients: Query<(Entity, &Transform), Added<Client>>,
+) {
+    for (client, place) in &clients {
+        let seat = place.translation + Vec3::Y * (bike::SIZE.y - client::SIZE.y) / 2.0;
+        commands.entity(client).insert(Seated { seat, height: client::SIZE.y });
+    }
+}
+
+pub(super) fn lean(
+    time: Res<Time<Fixed>>,
+    bikes: Query<&Moving>,
+    mut looks: Query<(&mut Transform, &ChildOf), With<BikeLook>>,
+) {
+    for (mut look, bike) in &mut looks {
+        let Ok(moving) = bikes.get(bike.parent()) else { continue };
+        *look = moving.shown(time.overstep_fraction()).look();
+    }
+}
+
+pub(crate) fn move_the_people(
+    time: Res<Time<Fixed>>,
+    bikes: Query<&Moving>,
+    mut people: Query<(&mut Transform, &Seated, &ChildOf)>,
+) {
+    for (mut person, seated, bike) in &mut people {
+        let Ok(moving) = bikes.get(bike.parent()) else { continue };
+        *person = moving.shown(time.overstep_fraction()).person(*seated);
+    }
+}
+
+pub(crate) fn move_the_parts(
+    time: Res<Time<Fixed>>,
+    bikes: Query<&Moving>,
+    holders: Query<&ChildOf>,
+    mut parts: Query<(Entity, &MovingPart, &mut Transform)>,
+) {
+    for (entity, part, mut place) in &mut parts {
+        let bike = holders.iter_ancestors(entity).find_map(|holder| bikes.get(holder).ok());
+        let Some(moving) = bike else { continue };
+        *place = moving.shown(time.overstep_fraction()).part(part);
+    }
+}

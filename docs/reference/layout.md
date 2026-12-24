@@ -125,12 +125,13 @@ the way brings the camera closer instead.
 |---|---|---|---|
 | Stray dog | Bikes, also those of other riders | 34 km/h | Ride faster, or stop |
 | Goat | The same | 27 km/h | The same |
-| Hen | People on foot | 15 km/h | Nobody does |
+| Hen | People on foot, also the driver off his bike | 15 km/h | Run, or get back on the bike |
 
 A dog or a goat first looks at the bike, and runs once it has passed. A bite makes the bike wobble and
 slow down a little, and the animal takes a scrap of trousers home. It costs no money, breaks nothing,
 and the client does not mind. A hen goes for whoever comes too close, and sometimes for someone who only
-stands near. Then people run across the road.
+stands near. Then people run across the road. It pecks the driver only while he is off his bike, and not
+while he pays or mends.
 
 The rule and its numbers are in `crates/sim/src/chase.rs`. The animals live beside the streets of the
 neighbourhood, never on the open road.
@@ -193,7 +194,8 @@ under the one of the settings. The button blinks when it rains or is dark and th
 At nightfall the lamp turns on by itself, and in the morning it turns off. In the rain, the player must
 do it.
 
-Other riders turn theirs on in the rain and in the dark. One in seven has a lamp that does not work. A
+Other riders and the cars that drive turn theirs on in the rain and in the dark. One rider in seven has a
+lamp that does not work. A
 rider who keeps their line flashes the lamp when it is already on.
 
 ## Repairs at the roadside
@@ -246,18 +248,26 @@ traffic pays for it. Before the first ride, the game waits.
 The page is a rail on the left, as high as the window, and the street stays in sight beside it. When
 the full screen is on, the page covers the whole screen.
 
-The page has three tabs: the settings, the dashboard and the sound. A press, Tab, or a shoulder
+The page has four tabs: the game, the graphics, the dashboard and the sound. A press, Tab, or a shoulder
 button of a gamepad goes to another one.
 
-| Row of the settings | Values |
+| Row of the game | Values |
 |---|---|
 | Camera | The six cameras above |
-| Picture | The three [quality tiers](quality.md). What each one draws depends on the platform |
-| Full screen | Off or on. Every start is in a window, so the game does not save this one |
 | Look speed | 50% to 200% |
 | Up and down | Normal or inverted |
 | Thumbs | Normal or swapped |
 | Language | French or English, for this page, the words of the hints and what people say. The first start uses French |
+
+| Row of the graphics | Values |
+|---|---|
+| Picture | The three [quality tiers](quality.md). What each one draws depends on the platform |
+| Full screen | Off or on. Every start is in a window, so the game does not save this one |
+| Relief | Auto, on or off. The [relief](model-look.md) of what people built |
+| Rounder shapes | Auto, on or off. More triangles on round things |
+
+Auto follows [the level](quality.md) of the picture, and the page says what that gives. Relief shows from
+Medium up, and rounder shapes from Strong up.
 
 The dashboard is what lies over the street during a ride. While the player changes it, the small map
 and the money show beside the page. A page that covers the screen has no room for them.

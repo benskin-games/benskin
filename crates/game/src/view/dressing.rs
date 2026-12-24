@@ -1,0 +1,169 @@
+//! Gives the ground its meshes, near the player first.
+
+use std::collections::BTreeMap;
+
+use benskin_sim::map::Area;
+use bevy::{camera::visibility::VisibilityRange, light::NotShadowCaster, prelude::*};
+
+use super::{
+    Earth,
+    ground_mesh::{NEAR, far_mesh, level_mesh, piece_meshes, yards_mesh},
+};
+use crate::{
+    ground::{Ground, Shape, Stretch, Town, Yards},
+    mirror::{Eye, not_mirrored},
+    work::Work,
+};
+
+/// The meshes of a piece that another thread makes.
+#[derive(Component)]
+pub(super) struct Dressing(Option<Work<Vec<(Mesh, VisibilityRange)>>>);
+
+/// A piece that the camera can see.
+#[derive(Component)]
+pub(super) struct Dressed;
+
+/// Starts to make the meshes of each new piece.
+pub(super) fn prepare_the_ground(
+    mut commands: Commands,
+    shape: Res<Shape>,
+    pieces: Query<(Entity, &Ground), Added<Ground>>,
+) {
+    for (entity, &Ground(piece)) in &pieces {
+        let relief = shape.0.within(&piece.area());
+        let work = Work::start(move || piece_meshes(&relief, piece));
+        commands.entity(entity).insert(Dressing(Some(work)));
+    }
+}
+
+/// Shows the pieces whose meshes are ready. The camera waits only for the ones next to it: the
+/// others still look right from far. One piece in each frame, so that no frame is late.
+pub(super) fn dress_the_ground(
+    mut commands: Commands,
+    mut meshes: ResMut<Assets<Mesh>>,
+    earth: Res<Earth>,
+    camera: Single<&Transform, Eye>,
+    mut pieces: Query<(Entity, &Ground, &mut Dressing)>,
+) {
+    let Vec3 { x, z, .. } = camera.translation;
+    let mut left = 1;
+    for (entity, ground, mut dressing) in &mut pieces {
+        let urgent = ground.0.area().distance(x, z) < NEAR;
+        if !urgent && (left == 0 || !dressing.0.as_ref().is_some_and(Work::is_ready)) {
+            continue;
+        }
+        let Some(work) = dressing.0.take() else { continue };
+        left -= i32::from(!urgent);
+        let mut looks = work.finish().into_iter().map(|(mesh, range)| {
+            let material = MeshMaterial3d(earth.0.clone());
+            (Mesh3d(meshes.add(mesh)), material, range, NotShadowCaster, not_mirrored())
+        });
+        let mut piece = commands.entity(entity);
+        piece.remove::<Dressing>().insert((Dressed, Visibility::default()));
+        if let Some(own) = looks.next() {
+            piece.insert(own);
+        }
+        for look in looks {
+            piece.with_child(look);
+        }
+    }
+}
+
+/// The far look of each stretch, and the yards. They never go away.
+pub(super) fn dress_the_map(
+    mut commands: Commands,
+    shape: Res<Shape>,
+    mut meshes: ResMut<Assets<Mesh>>,
+    earth: Res<Earth>,
+    stretches: Query<(Entity, &Stretch)>,
+    yards: Query<Entity, With<Yards>>,
+    town: Res<Town>,
+) {
+    for (entity, stretch) in &stretches {
+        let (x, z) = stretch.area().middle();
+        let look = FarLook {
+            hanging: far_mesh(&shape.0, stretch).translated_by(Vec3::new(x, 0.0, z)),
+            level: (!stretch.is_main()).then(|| level_mesh(&shape.0, &stretch.area())),
+            part: (x / FAR_PART).round() as i32,
+        };
+        commands.entity(entity).insert(look);
+    }
+    for entity in &yards {
+        let look = Mesh3d(meshes.add(yards_mesh(&shape.0, &town.0)));
+        commands.entity(entity).insert((
+            look,
+            MeshMaterial3d(earth.0.clone()),
+            NotShadowCaster,
+            not_mirrored(),
+        ));
+    }
+}
+
+/// A stretch as it looks from far, where it is on the map, and the part of the map that it is in.
+#[derive(Component)]
+pub(super) struct FarLook {
+    /// With an edge that hangs all around it.
+    hanging: Mesh,
+    /// For a stretch that looks level: without that edge, where all ground around it is level too.
+    level: Option<Mesh>,
+    part: i32,
+}
+
+/// The far looks of all stretches in one part of the map together: one draw call for all of them.
+#[derive(Component)]
+pub(super) struct FarGround(i32);
+
+/// How wide a part of the map is, along `x`, in metres: about a neighbourhood. The camera leaves
+/// out the parts that it does not see.
+const FAR_PART: f32 = 340.0;
+
+/// Shows the far look of a stretch until all its pieces are dressed. The mesh is only made again
+/// when that changes: it has few triangles.
+pub(super) fn join_the_far_look(
+    mut commands: Commands,
+    mut meshes: ResMut<Assets<Mesh>>,
+    earth: Res<Earth>,
+    stretches: Query<(Entity, &Stretch, &FarLook)>,
+    dressed: Query<(), With<Dressed>>,
+    ground: Query<(Entity, &FarGround)>,
+    mut before: Local<BTreeMap<i32, Vec<(Entity, bool)>>>,
+) {
+    let is_far = |stretch: &Stretch| {
+        let here = stretch.here();
+        here.is_empty() || !here.iter().all(|&piece| dressed.contains(piece))
+    };
+    let uneven = stretches.iter().filter(|(_, stretch, _)| stretch.is_main() || !is_far(stretch));
+    let uneven: Vec<Area> = uneven.map(|(_, stretch, _)| stretch.area().grown(1.0)).collect();
+    let mut now: BTreeMap<i32, Vec<(Entity, bool)>> = BTreeMap::new();
+    for (entity, stretch, look) in &stretches {
+        let part = now.entry(look.part).or_default();
+        if is_far(stretch) {
+            part.push((entity, uneven.iter().any(|area| area.overlaps(&stretch.area()))));
+        }
+    }
+    for (&part, far) in now.iter().filter(|(part, far)| before.get(part) != Some(far)) {
+        let looks = far.iter().filter_map(|&(stretch, hangs)| {
+            let (.., look) = stretches.get(stretch).ok()?;
+            Some(if hangs { &look.hanging } else { look.level.as_ref().unwrap_or(&look.hanging) })
+        });
+        let joined = looks.cloned().reduce(|mut all, look| {
+            // All of them have the same attributes, so merging them cannot fail.
+            let _ = all.merge(&look);
+            all
+        });
+        for (old, _) in ground.iter().filter(|(_, ground)| ground.0 == part) {
+            commands.entity(old).despawn();
+        }
+        if let Some(joined) = joined {
+            commands.spawn((
+                Name::new("Far ground"),
+                FarGround(part),
+                Mesh3d(meshes.add(joined)),
+                MeshMaterial3d(earth.0.clone()),
+                NotShadowCaster,
+                not_mirrored(),
+            ));
+        }
+    }
+    *before = now;
+}

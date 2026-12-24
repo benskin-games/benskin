@@ -10,13 +10,16 @@ use benskin::{
     cars_view::CarsViewPlugin,
     crossing::{Crosser, CrossingPlugin, Crossings, add_party},
     ground::{Shape, Town},
+    headlamp::HeadlampSwitch,
     riders::{OtherRider, RidersPlugin, Traffic, from_the_front},
+    weather::Day,
 };
 use benskin_sim::{
     cars::{LINE, LOST, Lane, lanes},
     crossing::Kind,
     relief::Relief,
     riding::Handling,
+    weather::{Sky, Weather},
 };
 use bevy::{prelude::*, time::TimeUpdateStrategy};
 
@@ -219,5 +222,20 @@ fn a_car_moves_in_every_frame_of_a_fast_screen() {
         let before = place(&app, car);
         app.update();
         assert!(before.distance(place(&app, car)) > 0.001, "it stands still in a frame");
+    }
+}
+
+#[test]
+fn cars_drive_with_light_in_the_rain_and_in_the_dark_only() {
+    let mut app = new_app(3);
+    for (weather, hour, expected) in
+        [(Weather::Rain, 12.0, true), (Weather::Dry, 12.0, false), (Weather::Dry, 20.0, true)]
+    {
+        app.insert_resource(Day::under(Sky::always(weather)).at_hour(hour));
+        app.update();
+        let world = app.world_mut();
+        let mut cars = world.query_filtered::<&HeadlampSwitch, With<Car>>();
+        assert_eq!(cars.iter(world).count(), 3);
+        assert!(cars.iter(world).all(|switch| switch.0 == expected), "{weather:?} at {hour}");
     }
 }

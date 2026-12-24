@@ -1,5 +1,5 @@
-//! The settings page, with the dashboard and the volumes in tabs of their own. It is a rail on the
-//! left, so that the player sees each camera as they choose it, or the whole screen when
+//! The settings page, in four tabs: the game, the graphics, the dashboard and the sound. It is a rail
+//! on the left, so that the player sees each camera as they choose it, or the whole screen when
 //! the game fills the screen.
 //!
 //! It opens at any time, with a finger, the mouse, the keyboard or a gamepad. The ride goes on
@@ -23,6 +23,7 @@ use crate::{
     counter::{AtTheCounter, Goods},
     counter_page::{Chosen, Till},
     dashboard::{Dashboard, Item},
+    finish::ModelDetail,
     fullscreen::Fullscreen,
     headlamp::Flip,
     hud::{Learned, thumbs_need_the_corners},
@@ -52,6 +53,8 @@ const PADDING: f32 = 6.0;
 const WIDTH: f32 = 420.0;
 /// How wide the rows become on a page that covers the screen.
 const WIDEST: f32 = 640.0;
+/// From this width on, the tabs have room for their long names.
+const ROOM_FOR_LONG_NAMES: f32 = 500.0;
 /// Room for a notch or a rounded corner, on a screen that is wide enough to have one at its side.
 const NOTCH: f32 = 60.0;
 const WITH_NOTCH: f32 = 700.0;
@@ -84,7 +87,9 @@ enum Shows {
 pub enum Tab {
     /// The game itself.
     #[default]
-    Settings,
+    Game,
+    /// How the game looks.
+    Graphics,
     /// [What lies over the street during a ride](crate::dashboard).
     Dashboard,
     /// [How loud the sounds are](crate::sound).
@@ -92,7 +97,19 @@ pub enum Tab {
 }
 
 impl Tab {
-    const ALL: [Self; 3] = [Self::Settings, Self::Dashboard, Self::Sound];
+    const ALL: [Self; 4] = [Self::Game, Self::Graphics, Self::Dashboard, Self::Sound];
+
+    /// Its name. The long name of the dashboard does not fit in a narrow page.
+    fn name(self, language: Language, narrow: bool) -> &'static str {
+        let (french, english) = match self {
+            Self::Game => ("Jeu", "Game"),
+            Self::Graphics => ("Graphismes", "Graphics"),
+            Self::Dashboard if narrow => ("Tableau", "Dashboard"),
+            Self::Dashboard => ("Tableau de bord", "Dashboard"),
+            Self::Sound => ("Son", "Sound"),
+        };
+        in_language(language, french, english)
+    }
 }
 
 /// What the player sees over the street, and what the settings page shows.
@@ -111,6 +128,8 @@ pub struct Page {
     places_the_map: bool,
     /// Whether the page has the row of the full screen.
     fullscreen: bool,
+    /// Whether the tabs have no room for their long names.
+    narrow: bool,
     /// Share of the width of the screen that the open page covers.
     wide: f32,
 }
@@ -198,8 +217,9 @@ impl Page {
             Row::Dashboard(Item::MapPlace) => self.tab == Tab::Dashboard && self.places_the_map,
             Row::Dashboard(_) => self.tab == Tab::Dashboard,
             Row::Volume(_) => self.tab == Tab::Sound,
-            Row::Fullscreen => self.tab == Tab::Settings && self.fullscreen,
-            _ => self.tab == Tab::Settings,
+            Row::Picture | Row::Relief | Row::Round => self.tab == Tab::Graphics,
+            Row::Fullscreen => self.tab == Tab::Graphics && self.fullscreen,
+            _ => self.tab == Tab::Game,
         }
     }
 
@@ -245,10 +265,12 @@ enum Row {
     Language,
     Dashboard(Item),
     Volume(Group),
+    Relief,
+    Round,
 }
 
 impl Row {
-    const ALL: [Self; 17] = [
+    const ALL: [Self; 19] = [
         Self::Camera,
         Self::Picture,
         Self::Fullscreen,
@@ -266,6 +288,8 @@ impl Row {
         Self::Volume(Group::Effects),
         Self::Volume(Group::Street),
         Self::Volume(Group::Radio),
+        Self::Relief,
+        Self::Round,
     ];
 
     fn label(self, language: Language) -> &'static str {
@@ -277,6 +301,8 @@ impl Row {
             Self::LookUp => ("Haut et bas", "Up and down"),
             Self::Thumbs => ("Pouces", "Thumbs"),
             Self::Language => ("Langue", "Language"),
+            Self::Relief => ("Relief", "Relief"),
+            Self::Round => ("Formes arrondies", "Rounder shapes"),
             Self::Dashboard(item) => return item.label(language),
             Self::Volume(group) => return group.label(language),
         };
@@ -317,6 +343,20 @@ pub(crate) fn quality_name(quality: Quality, language: Language) -> &'static str
     in_language(language, french, english)
 }
 
+/// The choices for a detail of the models. Without one, the quality decides.
+const ASKED: [Option<bool>; 3] = [None, Some(true), Some(false)];
+
+/// The words for one of [`ASKED`]. Without a choice, they also say what the player gets.
+fn asked_or_auto(asked: Option<bool>, shows: bool, language: Language) -> &'static str {
+    let (french, english) = match (asked, shows) {
+        (Some(true), _) => ("Oui", "On"),
+        (Some(false), _) => ("Non", "Off"),
+        (None, true) => ("Auto (oui)", "Auto (on)"),
+        (None, false) => ("Auto (non)", "Auto (off)"),
+    };
+    in_language(language, french, english)
+}
+
 /// With a space that does not break, as French asks for.
 fn percent_of(share: f32) -> String {
     format!("{:.0}\u{a0}%", share * 100.0)
@@ -334,6 +374,7 @@ struct Choices<'w> {
     language: ResMut<'w, Spoken>,
     dashboard: ResMut<'w, Dashboard>,
     volumes: ResMut<'w, Volumes>,
+    detail: ResMut<'w, ModelDetail>,
 }
 
 impl Choices<'_> {
@@ -355,6 +396,14 @@ impl Choices<'_> {
             Row::Language => name("Français", "English"),
             Row::Dashboard(item) => self.dashboard.value(item, language),
             Row::Volume(group) => percent_of(self.volumes.of(group)),
+            Row::Relief => {
+                let shows = self.detail.has_relief(self.quality.level());
+                asked_or_auto(self.detail.relief, shows, language).into()
+            }
+            Row::Round => {
+                let shows = self.detail.is_round(self.quality.level());
+                asked_or_auto(self.detail.round, shows, language).into()
+            }
         }
     }
 
@@ -384,6 +433,8 @@ impl Choices<'_> {
             Row::Language => self.language.0 = beside(&Language::ALL, self.language.0, forward),
             Row::Dashboard(item) => self.dashboard.change(item, forward),
             Row::Volume(group) => self.volumes.turn(group, forward),
+            Row::Relief => self.detail.relief = beside(&ASKED, self.detail.relief, forward),
+            Row::Round => self.detail.round = beside(&ASKED, self.detail.round, forward),
         }
     }
 }
@@ -459,6 +510,7 @@ impl Plugin for SettingsPagePlugin {
     fn build(&self, app: &mut App) {
         app.init_resource::<Page>()
             .init_resource::<Dashboard>()
+            .init_resource::<ModelDetail>()
             .add_message::<PhotoAsk>()
             .init_resource::<OnButtons>()
             .add_message::<Flip>()
@@ -525,7 +577,8 @@ fn build_page(mut commands: Commands, assets: Res<AssetServer>) {
     // A line lies under the part that shows.
     let tab = |tab: Tab| {
         let node = Node {
-            padding: UiRect::axes(px(8), px(0)),
+            padding: UiRect::axes(px(4), px(0)),
+            min_width: px(THUMB),
             border: UiRect::bottom(px(3)),
             border_radius: BorderRadius::ZERO,
             ..button_node(auto())
@@ -557,12 +610,18 @@ fn build_page(mut commands: Commands, assets: Res<AssetServer>) {
                 },
                 children![
                     (
-                        Node { column_gap: px(4), ..default() },
-                        children![tab(Tab::Settings), tab(Tab::Dashboard), tab(Tab::Sound)],
+                        Node { column_gap: px(2), flex_shrink: 0.0, ..default() },
+                        children![
+                            tab(Tab::Game),
+                            tab(Tab::Graphics),
+                            tab(Tab::Dashboard),
+                            tab(Tab::Sound)
+                        ],
                     ),
                     (
                         Press::Close,
-                        button_node(px(90)),
+                        // On the narrowest phone, the tabs take some of its room.
+                        Node { min_width: px(60), ..button_node(px(90)) },
                         BackgroundColor(RIPE_PLANTAIN),
                         children![words(Words::Play, false, CHARCOAL)],
                     )
@@ -627,7 +686,7 @@ fn page_width(screen: f32, whole: bool) -> (f32, f32, f32) {
     }
 }
 
-/// How many rows the settings and the dashboard of a computer each have.
+/// How many rows the dashboard of a computer has, the longest part of the settings.
 const MOST_ROWS: f32 = 7.0;
 
 /// Whether a screen this high has room for every row.
@@ -663,6 +722,7 @@ fn fit(
         node.display = if next.has(Row::ALL[line.0]) { Display::Flex } else { Display::None };
     }
     let (width, left, right) = page_width(window.width(), whole);
+    next.narrow = width - left - right < ROOM_FOR_LONG_NAMES;
     next.wide = width / window.width().max(1.0);
     page.set_if_neq(next);
     panel.width = px(width);
@@ -932,11 +992,7 @@ fn write(page: Res<Page>, choices: Choices, mut texts: Query<(&Words, &mut Text)
     let language = choices.language.0;
     for (words, mut text) in &mut texts {
         let now = match *words {
-            Words::Tab(Tab::Settings) => in_language(language, "Réglages", "Settings").into(),
-            Words::Tab(Tab::Dashboard) => {
-                in_language(language, "Tableau de bord", "Dashboard").into()
-            }
-            Words::Tab(Tab::Sound) => in_language(language, "Son", "Sound").into(),
+            Words::Tab(tab) => tab.name(language, page.narrow).into(),
             Words::Play if page.asks_first() => in_language(language, "Retour", "Back").into(),
             Words::Play => in_language(language, "Jouer", "Play").into(),
             Words::Label(row) => row.label(language).into(),

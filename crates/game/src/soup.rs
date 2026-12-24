@@ -1,7 +1,7 @@
 //! Coloured triangles that many models give and one mesh takes. A model that shows only plain
 //! colours needs no texture, so a whole town can share one material.
 
-use std::collections::{HashMap, HashSet};
+use std::collections::HashMap;
 
 use bevy::{
     asset::RenderAssetUsages,
@@ -9,7 +9,11 @@ use bevy::{
     prelude::*,
 };
 
-use crate::finish::{PLACE, Stuff};
+use crate::finish::PLACE;
+
+mod part;
+
+use part::{Part, Triangle, rows};
 
 mod finish;
 
@@ -17,26 +21,13 @@ mod finish;
 const SAME: f32 = 0.0005;
 /// Boxes closer than this touch each other, in metres.
 const TOUCH: f32 = 0.03;
-/// How much larger one of two parts of one row may be than the other.
-const ALIKE: f32 = 1.3;
 /// How far inside the edges of a row of parts the one that replaces it ends, in metres, and how far
 /// it lies under the lowest of them. So it can stay where the parts show, and nobody sees it.
 const INSIDE: f32 = 0.02;
 const UNDER: f32 = 0.002;
-/// How much of a level face counts beside an upright one: a rider looks at walls, not at floors.
-const LEVEL_COUNTS: f32 = 0.35;
-/// How much more a part that stands on the ground counts: without its legs, a table floats.
-const LEGS_COUNT: f32 = 3.0;
-/// A part that starts lower than this stands on the ground, in metres.
-const ON_THE_GROUND: f32 = 0.05;
-
-/// A face counts as an underside when it looks down at least this much: 1 is straight down.
-const DOWN: f32 = 0.9;
-/// The narrow sides of a part have less than this share of its largest face.
-const NARROW: f32 = 0.25;
-
 /// How much of its light a corner loses that sees nothing of the sky.
 const DARKEST: f32 = 0.7;
+
 /// What nobody misses in a simpler look.
 #[derive(Debug, Clone, Copy, PartialEq)]
 pub(crate) enum Spare {
@@ -50,152 +41,9 @@ pub(crate) enum Spare {
     Curves,
 }
 
-/// One triangle of one colour.
-#[derive(Debug, Clone, Copy, PartialEq)]
-struct Triangle {
-    corners: [Vec3; 3],
-    normals: [Vec3; 3],
-    /// Linear red, green, blue and opacity.
-    color: [f32; 4],
-    /// The share of the light around that reaches each corner, from 0 to 1.
-    light: [f32; 3],
-    /// What it is made of, and which way its ribs or its grain run.
-    stuff: Stuff,
-    along: Vec3,
-}
-
-impl Triangle {
-    fn new(corners: [Vec3; 3], normals: [Vec3; 3], color: [f32; 4]) -> Self {
-        Self { corners, normals, color, light: [1.0; 3], stuff: Stuff::Plain, along: Vec3::Y }
-    }
-
-    fn cross(&self) -> Vec3 {
-        let [a, b, c] = self.corners;
-        (b - a).cross(c - a) / 2.0
-    }
-
-    /// The distance between its longest side and the corner opposite.
-    fn width(&self) -> f32 {
-        let [a, b, c] = self.corners;
-        let longest = a.distance(b).max(b.distance(c)).max(c.distance(a));
-        2.0 * self.cross().length() / longest.max(SAME)
-    }
-}
-
 /// Any number of coloured triangles.
 #[derive(Debug, Default, Clone, PartialEq)]
 pub(crate) struct Soup(Vec<Triangle>);
-
-/// A closed part of a model, such as one board.
-struct Part {
-    triangles: Vec<Triangle>,
-    low: Vec3,
-    high: Vec3,
-    /// How much of it a rider sees, in square metres.
-    seen: f32,
-    /// Which way it slopes: the two sides of a roof differ.
-    lean: Vec3,
-}
-
-impl Part {
-    fn new(triangles: Vec<Triangle>) -> Self {
-        let corners = || triangles.iter().flat_map(|it| it.corners);
-        let (low, high) =
-            (corners().fold(Vec3::MAX, Vec3::min), corners().fold(Vec3::MIN, Vec3::max));
-        let seen = triangles
-            .iter()
-            .map(|it| it.cross())
-            .map(|cross| Vec2::new(cross.xz().length(), LEVEL_COUNTS * cross.y).length());
-        let lean = triangles.iter().map(|it| {
-            let (cross, normal) = (it.cross(), it.cross().normalize_or_zero());
-            cross * Vec3::new(normal.y, normal.z, normal.x)
-        });
-        Self { seen: seen.sum(), lean: lean.sum(), triangles, low, high }
-    }
-
-    fn size(&self) -> Vec3 {
-        self.high - self.low
-    }
-
-    /// How soon it goes when something is seen from further: the lowest first.
-    fn weight(&self) -> f32 {
-        if self.low.y < ON_THE_GROUND { LEGS_COUNT * self.seen } else { self.seen }
-    }
-
-    fn middle(&self) -> Vec3 {
-        self.low.midpoint(self.high)
-    }
-
-    fn volume(&self) -> f32 {
-        self.size().element_product()
-    }
-
-    /// Leaves out the triangles that nobody misses.
-    fn spare(&mut self, what: Spare) {
-        match what {
-            Spare::Small => {}
-            Spare::Edges { thin, under } => {
-                let area = |it: &Triangle| it.cross().length();
-                let largest = self.triangles.iter().map(area).fold(0.0, f32::max);
-                self.triangles.retain(|it| {
-                    let is_edge = it.width() < thin && area(it) < NARROW * largest;
-                    let is_under = it.corners.iter().all(|corner| corner.y < under)
-                        && it.cross().normalize_or_zero().y < -DOWN;
-                    !is_edge && !is_under
-                });
-            }
-            Spare::Curves => self.triangles = self.without_curves(),
-        }
-    }
-
-    /// Whether it is nearly a box, such as a post: it has a corner in each eighth of its box.
-    fn is_boxy(&self) -> bool {
-        let middle = self.middle();
-        let corners = self.triangles.iter().flat_map(|it| it.corners);
-        let eighths: HashSet<u32> = corners.map(|it| it.cmpgt(middle).bitmask()).collect();
-        eighths.len() == 8
-    }
-
-    /// Its triangles once all corners in the same eighth of its box are one: the one nearest to the
-    /// corner of the box.
-    fn without_curves(&self) -> Vec<Triangle> {
-        let (middle, size) = (self.middle(), self.size().max(Vec3::splat(SAME)));
-        let eighth = |corner: Vec3| corner.cmpgt(middle).bitmask();
-        let outwards = |corner: Vec3| ((corner - middle) / size).abs().element_sum();
-        let mut outermost: HashMap<u32, Vec3> = HashMap::new();
-        for corner in self.triangles.iter().flat_map(|it| it.corners) {
-            let kept = outermost.entry(eighth(corner)).or_insert(corner);
-            if outwards(corner) > outwards(*kept) {
-                *kept = corner;
-            }
-        }
-        let mut known: HashSet<[u32; 3]> = HashSet::new();
-        let mut kept = Vec::new();
-        for triangle in &self.triangles {
-            let mut names = triangle.corners.map(eighth);
-            let corners = names.map(|name| outermost[&name]);
-            // The same triangle always starts at its smallest name.
-            let first = (0..3).min_by_key(|&at| names[at]).unwrap_or(0);
-            names.rotate_left(first);
-            let flat = Triangle { corners, ..*triangle };
-            let normal = flat.cross().normalize_or_zero();
-            if normal != Vec3::ZERO && known.insert(names) {
-                kept.push(Triangle { normals: [normal; 3], ..flat });
-            }
-        }
-        kept
-    }
-
-    fn is_beside(&self, other: &Self) -> bool {
-        let is_alike = |one: f32, other: f32| one <= other * ALIKE && other <= one * ALIKE;
-        self.triangles.len() == other.triangles.len()
-            && is_alike(self.seen, other.seen)
-            && is_alike(self.volume(), other.volume())
-            && self.lean.distance(other.lean) < (ALIKE - 1.0) * self.seen
-            && (self.low - TOUCH).cmple(other.high).all()
-            && (self.high + TOUCH).cmpge(other.low).all()
-    }
-}
 
 impl Soup {
     /// The triangles of a mesh whose texture shows one plain colour on each of them. `color_at` reads
@@ -397,20 +245,6 @@ impl Soup {
     }
 }
 
-/// Replaces each row of three parts or more that touch and are alike by one part.
-fn rows(parts: Vec<Part>) -> Vec<Part> {
-    let mut rows: Vec<Vec<Part>> = Vec::new();
-    for part in parts {
-        let (beside, mut others): (Vec<_>, Vec<_>) =
-            rows.into_iter().partition(|row| row.iter().any(|it| it.is_beside(&part)));
-        let mut row: Vec<Part> = beside.into_iter().flatten().collect();
-        row.push(part);
-        others.push(row);
-        rows = others;
-    }
-    rows.into_iter().flat_map(|row| joined(&row).map_or(row, |it| vec![it])).collect()
-}
-
 /// The first part of a row, stretched to the end of the last one.
 fn joined(row: &[Part]) -> Option<Part> {
     let first = row.first()?;
@@ -446,123 +280,4 @@ fn joined(row: &[Part]) -> Option<Part> {
 }
 
 #[cfg(test)]
-mod tests {
-    use super::*;
-
-    const WHITE: [f32; 4] = [1.0; 4];
-    const ALL_EDGES: Spare = Spare::Edges { thin: 0.0, under: f32::MAX };
-    const BLACK: [f32; 4] = [0.0, 0.0, 0.0, 1.0];
-
-    fn wall_with_a_roof_of_sheets() -> Soup {
-        let mut house = Soup::boxed(Vec3::Y, Vec3::new(4.0, 2.0, 4.0), WHITE);
-        for sheet in 0..8u8 {
-            // As in the models, one lies a little higher than the next.
-            let up = 2.1 + 0.01 * f32::from(sheet % 2);
-            let at = Vec3::new(f32::from(sheet) * 0.5 - 1.75, up, 0.0);
-            let color = if sheet % 2 == 0 { WHITE } else { BLACK };
-            house.add(
-                &Soup::boxed(Vec3::ZERO, Vec3::new(0.5, 0.2, 5.0), color),
-                Transform::from_translation(at),
-            );
-        }
-        house
-    }
-
-    #[test]
-    fn a_box_looks_outwards() {
-        for triangle in Soup::boxed(Vec3::ONE, Vec3::new(1.0, 2.0, 3.0), WHITE).0 {
-            assert!(triangle.cross().normalize().distance(triangle.normals[0]) < 1e-5);
-            let middle = triangle.corners.iter().sum::<Vec3>() / 3.0;
-            assert!((middle - Vec3::ONE).dot(triangle.normals[0]) > 0.0);
-        }
-    }
-
-    #[test]
-    fn from_far_the_sheets_of_a_roof_are_one_board_of_their_mean_colour() {
-        let house = wall_with_a_roof_of_sheets();
-        assert_eq!(house.parts().len(), 9);
-        let far = house.simpler(20, ALL_EDGES);
-        assert_eq!(far.len(), 20, "two boxes without their undersides");
-        let roof = far.0.iter().find(|it| it.color != WHITE).map(|it| it.color);
-        assert!(roof.is_some_and(|roof| (roof[0] - 0.5).abs() < 1e-3), "{roof:?}");
-        let top = |soup: &Soup| {
-            soup.0.iter().flat_map(|it| it.corners).fold(0.0, |top, it| it.y.max(top))
-        };
-        assert!((0.0..0.05).contains(&(top(&house) - top(&far))), "it lies under the sheets");
-    }
-
-    #[test]
-    fn a_simpler_look_never_has_more_triangles_than_allowed() {
-        let house = wall_with_a_roof_of_sheets();
-        for most in [0, 11, 12, 30, 108, 500] {
-            for spare in [Spare::Small, ALL_EDGES, Spare::Curves] {
-                assert!(house.simpler(most, spare).len() <= most);
-            }
-        }
-        assert_eq!(house.simpler(house.len(), Spare::Small).len(), house.len());
-    }
-
-    #[test]
-    fn a_thin_board_keeps_its_two_large_sides_and_a_thin_post_keeps_its_sides() {
-        let thin = Spare::Edges { thin: 0.2, under: 0.0 };
-        let board = Soup::boxed(Vec3::Y, Vec3::new(2.0, 1.0, 0.1), WHITE).simpler(12, thin);
-        assert_eq!(board.len(), 4);
-        assert!(board.0.iter().all(|it| it.normals[0].z.abs() > 0.99));
-        let post = Soup::boxed(Vec3::Y, Vec3::new(0.1, 2.0, 0.1), WHITE).simpler(12, thin);
-        assert_eq!(post.len(), 8);
-        assert!(post.0.iter().all(|it| it.normals[0].y.abs() < 0.01));
-    }
-
-    #[test]
-    fn a_round_post_becomes_a_square_one_when_it_has_too_many_triangles() {
-        let post = Soup::read(&Cylinder::new(0.1, 6.0).mesh().resolution(12).build(), |_| WHITE);
-        let far = post.unwrap().simpler(12, Spare::Edges { thin: 0.25, under: f32::MAX });
-        assert!((8..=12).contains(&far.len()), "{}", far.len());
-        let top = far.0.iter().flat_map(|it| it.corners).fold(0.0, |top: f32, it| top.max(it.y));
-        assert!((top - 3.0).abs() < 1e-3);
-    }
-
-    #[test]
-    fn a_round_crown_becomes_as_large_with_at_most_twelve_triangles() {
-        let ball = Sphere::new(2.0).mesh().ico(2).unwrap();
-        let round = Soup::read(&ball, |_| WHITE).unwrap();
-        let far = round.simpler(12, Spare::Curves);
-        assert!((8..=12).contains(&far.len()), "{}", far.len());
-        for triangle in &far.0 {
-            assert!(triangle.corners.iter().all(|it| (it.length() - 2.0).abs() < 1e-3));
-            let middle = triangle.corners.iter().sum::<Vec3>() / 3.0;
-            assert!(middle.dot(triangle.normals[0]) > 0.0, "it looks outwards");
-        }
-    }
-
-    #[test]
-    fn a_mesh_keeps_every_triangle_and_shares_its_corners() {
-        let mesh = wall_with_a_roof_of_sheets().mesh();
-        assert_eq!(mesh.indices().map(Indices::len), Some(9 * 36));
-        assert_eq!(mesh.count_vertices(), 9 * 24);
-    }
-
-    #[test]
-    fn cloth_shines_most_right_above_its_bulb() {
-        let green = [0.1, 0.5, 0.1, 1.0];
-        let mut parasol = Soup::boxed(Vec3::Y * 2.2, Vec3::new(2.4, 0.1, 2.4), green);
-        parasol.add(
-            &Soup::boxed(Vec3::Y * 0.85, Vec3::new(0.1, 1.7, 0.1), green),
-            Transform::IDENTITY,
-        );
-        let bulb = Vec3::new(0.9, 1.7, 0.9);
-        let mesh = parasol.shining(bulb, 1.8);
-        assert_eq!(mesh.indices().unwrap().len(), 36, "the pole shines too");
-        let Some(VertexAttributeValues::Float32x4(colors)) = mesh.attribute(Mesh::ATTRIBUTE_COLOR)
-        else {
-            unreachable!()
-        };
-        let corners = mesh.attribute(Mesh::ATTRIBUTE_POSITION).unwrap().as_float3().unwrap();
-        let mut seen: Vec<_> =
-            corners.iter().map(|&at| Vec3::from(at).distance(bulb)).zip(colors).collect();
-        seen.sort_by(|one, other| one.0.total_cmp(&other.0));
-        let (nearest, farthest) = (seen[0].1, seen[seen.len() - 1].1);
-        assert!(nearest[1] > 3.0 * farthest[1], "{nearest:?} and {farthest:?}");
-        assert!(nearest[1] > nearest[0], "it keeps its colour");
-    }
-}
+mod tests;

@@ -12,9 +12,11 @@ use benskin_streaming::domain::near::Band;
 use bevy::prelude::*;
 
 use crate::{
-    bike::{self, Bike, Motorbike, Wobbling},
+    bike::{self, Motorbike, Wobbling},
+    busy::Busy,
     crossing::{self, Crosser, Crossing, RealBike},
     ground::{Shape, Town},
+    on_foot::{self, OnFoot, Player},
     stir::Wades,
 };
 
@@ -102,7 +104,11 @@ impl Plugin for ChasePlugin {
             .add_systems(PostStartup, spawn.after(crossing::spawn))
             .add_systems(
                 FixedUpdate,
-                (hunt, flee, wobble).chain().after(crossing::cross).before(bike::drive),
+                (hunt, flee, wobble)
+                    .chain()
+                    .after(crossing::cross)
+                    .after(on_foot::walk)
+                    .before(bike::drive),
             );
     }
 }
@@ -148,6 +154,9 @@ fn place(shape: &Shape, animal: &Animal) -> Transform {
 }
 
 type Rider = (Entity, &'static Transform, &'static LinearVelocity);
+type Walker = (Entity, Option<&'static Crosser>, &'static Transform);
+/// Who walks: those who cross, and the driver off his bike. Nobody pecks him while he pays or mends.
+type OnTheirFeet = (Or<(With<Crosser>, (With<OnFoot>, Without<Busy>))>, Without<Chaser>);
 type Body = (&'static mut Chaser, &'static mut Transform, &'static mut Visibility);
 
 fn flat(way: Vec3) -> (f32, f32) {
@@ -158,14 +167,14 @@ fn flat(way: Vec3) -> (f32, f32) {
 pub(crate) fn hunt(
     time: Res<Time>,
     shape: Res<Shape>,
-    player: Single<&Transform, (With<Bike>, Without<Chaser>)>,
+    player: Player<Without<Chaser>>,
     bikes: Query<Rider, (RealBike, Without<Chaser>)>,
-    people: Query<(Entity, &Crosser, &Transform), Without<Chaser>>,
+    people: Query<Walker, OnTheirFeet>,
     mut chasers: Query<Body>,
     (mut chased, mut bitten): (MessageWriter<Chased>, MessageWriter<Bitten>),
 ) {
     let seconds = time.delta_secs();
-    let player = player.translation;
+    let player = player.place().translation;
     let riders = bikes.iter().map(|(rider, place, velocity)| Prey {
         id: rider.to_bits(),
         kind: Kind::Bike,
@@ -173,7 +182,9 @@ pub(crate) fn hunt(
         velocity: flat(velocity.0),
         ahead: flat(bike::heading(place)),
     });
-    let on_foot = people.iter().filter(|(_, crosser, _)| crosser.who.is_person());
+    let on_foot = people
+        .iter()
+        .filter(|(_, crosser, _)| crosser.is_none_or(|crosser| crosser.who.is_person()));
     let on_foot = on_foot.map(|(who, _, place)| Prey {
         id: who.to_bits(),
         kind: Kind::Person,

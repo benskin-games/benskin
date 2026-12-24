@@ -1,0 +1,294 @@
+//! What stands beside the streets of a map.
+
+use fastrand::Rng;
+
+use super::{
+    AROUND_A_STOP, Area, Building, BuildingKind, HALF_WIDTH, KIOSK, Life, Lot, Map, Object,
+    PASSAGE, PlaceKind, Street, StreetLamp, Vehicle, WORKSHOP,
+    building::GOODS_SIZE,
+    holds,
+    street::{MAIN_SETBACK, apart},
+};
+use crate::{warnings, yards};
+
+/// Where nothing fits, the next lot along a street is tried this much further.
+const NEXT_TRY: f32 = 2.0;
+/// Between a bar or a shop and what stands in front of it. It is less than what a bike needs, so
+/// the goods of a shop belong to it.
+const DOORSTEP: f32 = 0.15;
+/// How far past the end of a street the middle of its last building may be, in metres.
+const PAST_THE_END: f32 = 6.5;
+/// From the middle of a street to the middle of the goods that traders put on it.
+const GOODS: f32 = 3.6;
+/// Where else along the street a pole may stand when its own place is taken, in metres.
+const POLE_TRIES: [f32; 5] = [0.0, 5.0, -5.0, 10.0, -10.0];
+/// The way that stays free between the goods of a trader and a pole or a tree, in metres. A bike
+/// that slips behind the goods must be able to come out again.
+const BEHIND_GOODS: f32 = 3.0;
+/// No pole of a street stands closer than this to a crossing.
+const POLE_FREE: f32 = 14.0;
+/// The way that stays free between a vehicle and a house, and between it and a pole, in metres.
+const BESIDE_A_VEHICLE: (f32, f32) = (1.2, 0.3);
+/// Free ground between two vehicles, at least and at most, in metres.
+const VEHICLES_APART: (f32, f32) = (25.0, 60.0);
+/// The share of the drivers who park against the traffic.
+const WRONG_WAY: f32 = 0.2;
+
+impl Map {
+    /// The parts between `from` and `to` that no other area covers.
+    pub(super) fn hidden(
+        &self,
+        from: f32,
+        to: f32,
+        covers: impl Fn(&Area) -> Option<(f32, f32)>,
+    ) -> Vec<(f32, f32)> {
+        let mut parts = vec![(from, to)];
+        for (low, high) in self.ground.iter().filter_map(covers) {
+            parts = parts
+                .into_iter()
+                .flat_map(|(from, to)| [(from, to.min(low)), (from.max(high), to)])
+                .filter(|(from, to)| from < to)
+                .collect();
+        }
+        parts
+    }
+
+    /// The buildings: along each street with passages to the yards behind, few on the road out.
+    #[must_use]
+    pub fn buildings(&self) -> Vec<Building> {
+        let mut rng = Rng::with_seed(u64::from(self.seed) ^ 0x56);
+        let mut buildings = self.landmarks();
+        let crossings = self.crossings();
+        for street in &self.streets {
+            for side in [-1.0, 1.0] {
+                self.build_a_side(street, side, &crossings, &mut rng, &mut buildings);
+            }
+        }
+        yards::raise_the_monuments(&self.places, &mut buildings);
+        buildings
+    }
+
+    /// The buildings on one side of a street, and the goods on the road in front of them.
+    fn build_a_side(
+        &self,
+        street: &Street,
+        side: f32,
+        crossings: &[(f32, f32)],
+        rng: &mut Rng,
+        buildings: &mut Vec<Building>,
+    ) {
+        let mut done = 0.0;
+        // Neighbours differ: the variants of one side follow each other.
+        let (mut variant, mut last) = (rng.u8(..), None);
+        while done < street.length() {
+            let here = street.place(side, done, 0.0);
+            let life = if self.is_in_a_zone(here.0, here.1) { street.life } else { Life::OpenRoad };
+            let (least, most) = life.gap();
+            let gap = least + (most - least) * rng.f32();
+            let is_built = rng.f32() < life.density();
+            let has_goods = street.life == Life::Trade && rng.f32() < 0.6;
+            let has_front = rng.f32() < 0.6;
+            let mut kind = life.build(rng);
+            if last == Some(kind) && kind != BuildingKind::House {
+                kind = life.build(rng);
+            }
+            let (width, depth, _) = kind.size();
+            let middle = done + width / 2.0;
+            let front = kind.front().filter(|_| has_front);
+            let room = front.map_or(0.0, |front| front.size().1 + DOORSTEP);
+            let new = street.building(kind, side, middle, street.setback() + room, variant);
+            // The ground in front of it is its own.
+            let deep = street.lot(side, middle, street.setback(), (width, depth + room));
+            let is_free =
+                middle <= street.length() + PAST_THE_END && self.is_free(&deep, buildings);
+            if is_free && is_built {
+                variant = variant.wrapping_add(1);
+                last = Some(kind);
+                buildings.push(new);
+                buildings.extend(
+                    front.map(|front| {
+                        street.building(front, side, middle, street.setback(), variant)
+                    }),
+                );
+            }
+            if has_goods {
+                let from = GOODS - GOODS_SIZE.1 / 2.0;
+                let goods = street.building(BuildingKind::Goods, side, middle, from, variant);
+                if self.is_open(&goods.area, crossings)
+                    && buildings.iter().all(|it| !it.area.overlaps(goods.area.grown(1.5)))
+                {
+                    buildings.push(goods);
+                }
+            }
+            done += if is_free { width + gap } else { NEXT_TRY };
+        }
+    }
+
+    /// What stands along the streets beside the buildings and the lamps: poles, plants and signs.
+    #[must_use]
+    pub fn objects(&self) -> Vec<Object> {
+        let mut rng = Rng::with_seed(u64::from(self.seed) ^ 0x7ee5);
+        let buildings = self.buildings();
+        let (lamps, crossings) = (self.lamps(), self.crossings());
+        let mut objects: Vec<Object> = Vec::new();
+        for street in &self.streets {
+            for object in street.poles_and_signs().into_iter().chain(street.plants(&mut rng)) {
+                let tries: &[f32] = if object.kind.is_close() { &POLE_TRIES } else { &[0.0] };
+                let places = tries.iter().map(|&along| street.moved(&object, along));
+                let has_room = |it: &Object| {
+                    crossings.iter().all(|at| apart(*at, it.at) >= POLE_FREE)
+                        && self.has_room(it, &buildings, &lamps, &objects)
+                };
+                if let Some(object) = places.into_iter().find(has_room) {
+                    objects.push(object);
+                }
+            }
+        }
+        for object in yards::chores(&buildings) {
+            let far = |other: (f32, f32), least: f32| {
+                (other.0 - object.at.0).hypot(other.1 - object.at.1) >= least
+            };
+            let leaves_a_way = |it: &Building| {
+                it.kind != BuildingKind::Goods
+                    || it.area.distance(object.at.0, object.at.1) >= BEHIND_GOODS
+            };
+            if buildings.iter().all(leaves_a_way)
+                && lamps.iter().all(|it| far(it.at, object.kind.room() + 0.5))
+                && objects.iter().all(|it| far(it.at, object.kind.room() + it.kind.room()))
+            {
+                objects.push(object);
+            }
+        }
+        objects
+    }
+
+    /// The vehicles that stand beside the roads.
+    #[must_use]
+    pub fn vehicles(&self) -> Vec<Vehicle> {
+        let mut rng = Rng::with_seed(u64::from(self.seed) ^ 0x7a11);
+        let (buildings, lamps, objects) = (self.buildings(), self.lamps(), self.objects());
+        let crossings = self.crossings();
+        let mut vehicles: Vec<Vehicle> = Vec::new();
+        vehicles.extend(self.streets.iter().filter_map(warnings::broken_bus));
+        for street in &self.streets {
+            for side in [-1.0, 1.0] {
+                let (least, most) = VEHICLES_APART;
+                let mut along = most * rng.f32();
+                while along < street.length() {
+                    let kind = street.life.parked(&mut rng);
+                    let keeps_right = rng.f32() >= WRONG_WAY;
+                    let gap = least + (most - least) * rng.f32();
+                    let vehicle = kind.map(|kind| street.vehicle(kind, side, along, keeps_right));
+                    vehicles.extend(vehicle.filter(|it| {
+                        self.can_park(&it.area, (&buildings, &lamps, &objects), &crossings)
+                            && vehicles.iter().all(|other| !other.area.overlaps(it.area.grown(3.0)))
+                    }));
+                    along += gap;
+                }
+            }
+        }
+        // Chosen last, so that no choice moves a vehicle.
+        for vehicle in &mut vehicles {
+            vehicle.variant = rng.u8(..);
+        }
+        vehicles
+    }
+
+    fn can_park(
+        &self,
+        area: &Lot,
+        (buildings, lamps, objects): (&[Building], &[StreetLamp], &[Object]),
+        crossings: &[(f32, f32)],
+    ) -> bool {
+        let (from_a_house, from_a_pole) = BESIDE_A_VEHICLE;
+        let leaves_a_way = |it: &Building| {
+            // A bike that slips behind the goods must be able to come out again.
+            let way = if it.kind == BuildingKind::Goods { BEHIND_GOODS } else { from_a_house };
+            !it.area.overlaps(area.grown(way))
+        };
+        let clear = area.grown(from_a_pole);
+        let near_a_crossing = area.grown(POLE_FREE);
+        self.ground.iter().any(|ground| {
+            let inner = ground.grown(-PASSAGE);
+            area.corners().iter().all(|&(x, z)| inner.contains(x, z))
+        }) && self.streets.iter().all(|street| !street.area(HALF_WIDTH).overlaps(area))
+            && self.bumps.iter().all(|bump| !area.overlaps(bump.area(PASSAGE)))
+            && crossings.iter().all(|it| !near_a_crossing.contains(it.0, it.1))
+            && [KIOSK, WORKSHOP].iter().all(|it| !area.overlaps(Area::around(*it, AROUND_A_STOP)))
+            && buildings.iter().all(leaves_a_way)
+            && lamps.iter().all(|it| !clear.contains(it.at.0, it.at.1))
+            && objects.iter().filter_map(Object::solid).all(|it| !clear.overlaps(it))
+    }
+
+    fn has_room(
+        &self,
+        object: &Object,
+        buildings: &[Building],
+        lamps: &[StreetLamp],
+        objects: &[Object],
+    ) -> bool {
+        let Object { kind, at: (x, z), .. } = *object;
+        let room = kind.room();
+        let is_close = kind.is_close();
+        let leaves_a_way = |it: &Building| {
+            it.kind != BuildingKind::Goods
+                || kind.trunk().is_none()
+                || it.area.distance(x, z) >= BEHIND_GOODS
+        };
+        let far = |other: (f32, f32), least: f32| (other.0 - x).hypot(other.1 - z) >= least;
+        let off_the_streets = self.streets.iter().all(|street| {
+            let sides = if is_close { HALF_WIDTH + 2.0 } else { street.setback() + room };
+            !street.area(sides).contains(x, z)
+        });
+        let leaves_the_stops = [KIOSK, WORKSHOP]
+            .iter()
+            .all(|it| Area::around(*it, AROUND_A_STOP).distance(x, z) > 1.0);
+        self.ground.iter().any(|ground| ground.grown(-room).contains(x, z))
+            && off_the_streets
+            && leaves_the_stops
+            && buildings.iter().all(|it| it.area.distance(x, z) >= room && leaves_a_way(it))
+            && lamps.iter().all(|it| far(it.at, room + 0.5))
+            && objects.iter().all(|it| far(it.at, room + it.kind.room()))
+    }
+
+    /// The buildings that are always there.
+    pub(super) fn landmarks(&self) -> Vec<Building> {
+        let mut landmarks = Vec::new();
+        for place in &self.places {
+            if place.kind == PlaceKind::PoliceCheck {
+                let kind = BuildingKind::PoliceHut;
+                let (width, depth, height) = kind.size();
+                let middle = (place.at.0 + 9.0, place.at.1);
+                let area = Lot::around(middle, (width / 2.0, depth / 2.0), (0.0, 1.0));
+                landmarks.push(Building { kind, area, height, towards: (-1.0, 0.0), variant: 0 });
+            }
+        }
+        landmarks
+    }
+
+    /// Whether goods on the road leave the crossings and the main road free.
+    fn is_open(&self, goods: &Lot, crossings: &[(f32, f32)]) -> bool {
+        let near = goods.grown(8.0);
+        crossings.iter().all(|at| !near.contains(at.0, at.1))
+            && self.streets.iter().all(|street| {
+                // Where a lane bends, the goods beside one part leave the other part free.
+                let free =
+                    if street.main { MAIN_SETBACK } else { GOODS - GOODS_SIZE.1 / 2.0 - 0.1 };
+                !street.area(free).overlaps(goods)
+            })
+            && self.ground.iter().any(|ground| holds(ground, goods))
+    }
+
+    fn is_free(&self, area: &Lot, buildings: &[Building]) -> bool {
+        let on_the_ground = self.ground.iter().any(|it| holds(&it.grown(-PASSAGE), area));
+        let off_the_streets =
+            self.streets.iter().all(|street| !street.area(street.setback() - 0.1).overlaps(area));
+        let passage = area.grown(PASSAGE);
+        let leaves_the_stops =
+            [KIOSK, WORKSHOP].iter().all(|stop| !area.overlaps(Area::around(*stop, AROUND_A_STOP)));
+        on_the_ground
+            && off_the_streets
+            && leaves_the_stops
+            && buildings.iter().all(|it| !it.area.overlaps(passage))
+    }
+}
