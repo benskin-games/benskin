@@ -22,6 +22,9 @@ const PICTURE: u32 = 64;
 const SEEN: f32 = 260.0;
 /// A glow looks twice as wide as it is from this far, in metres: a lamp far away still shines.
 const WIDER_FROM: f32 = 70.0;
+/// How far in front of the glass a glow is drawn, in metres. Any further, and it would show in front
+/// of the roof or the parasol that hides its lamp.
+const BEFORE_THE_GLASS: f32 = 0.12;
 /// Fainter than this, a glow is not drawn.
 const TOO_FAINT: f32 = 0.01;
 
@@ -121,13 +124,10 @@ fn seen(glow: &Glow, place: &GlobalTransform, camera: &Transform) -> Option<Spot
     if strength < TOO_FAINT {
         return None;
     }
-    // Drawn in front of the wall that the lamp hangs on, or the wall would cut it in two. Closer
-    // to the camera it is smaller, so it looks as wide as in its own place.
     let half = glow.radius * (1.0 + away / WIDER_FROM);
-    let forward = half.min(away / 2.0);
-    let nearer = (away - forward) / away;
+    let forward = BEFORE_THE_GLASS.min(away / 2.0);
     let at = place.translation() + to_camera / away * forward;
-    Some(Spot { at, half: half * nearer, strength })
+    Some(Spot { at, half, strength })
 }
 
 fn mesh_of(spots: &[Spot], camera: &Transform) -> Mesh {
@@ -195,14 +195,13 @@ mod tests {
         }
     }
 
+    /// The canopy of a parasol starts less than half a metre from its bulb.
     #[test]
-    fn a_glow_stays_in_front_of_its_wall_and_looks_as_wide() {
-        for away in [3.0, 10.0, 60.0] {
+    fn what_hides_a_lamp_hides_its_glow() {
+        for away in [3.0, 10.0, 60.0, 200.0] {
             let spot = seen_at(LAMP, away).unwrap();
-            assert!(-spot.at.z < away - 0.5, "{away}: {spot:?}");
-            let looks = spot.half / -spot.at.z;
-            let is = LAMP.radius * (1.0 + away / WIDER_FROM) / away;
-            assert!((looks - is).abs() < 1e-3, "{away}: {looks} is not {is}");
+            let before = away + spot.at.z;
+            assert!((0.05..0.3).contains(&before), "{away}: {before} m in front of the glass");
         }
     }
 

@@ -7,7 +7,7 @@
 
 use avian3d::prelude::*;
 use benskin_sim::{
-    map::{self, LAMP_SPACING},
+    map::{self, BuildingKind, LAMP_SPACING},
     parts::Broken,
 };
 use bevy::{light::NotShadowCaster, prelude::*};
@@ -56,11 +56,14 @@ const LIGHTS_UP_OVER: f32 = 12.0;
 const LAMPS_AT_ONCE: u8 = 4;
 
 /// The light of one bulb of a shop or a stall, in lumens.
-const BULB_POWER: f32 = 150_000.0;
+const BULB_POWER: f32 = 90_000.0;
 /// How far such a bulb lights, in metres.
 const BULB_RANGE: f32 = 11.0;
-/// How far in front of the bulb its light starts, in metres.
-const BULB_AHEAD: f32 = 1.7;
+/// Where the light of a bulb starts, seen from the bulb, in metres: in front of the wall, and low
+/// enough to leave the top of the roof dark.
+const FROM_THE_BULB: Vec3 = Vec3::new(0.0, -0.5, 1.3);
+/// The same for a bulb under a parasol: its light starts under the canopy too.
+const UNDER_THE_PARASOL: Vec3 = Vec3::new(0.0, -0.1, 0.6);
 /// A bulb lights up over this distance as the player comes closer, in metres.
 const BULB_LIGHTS_UP_OVER: f32 = 6.0;
 /// No bulb lights anything farther away than this, in metres. Its glow still shows.
@@ -204,12 +207,14 @@ fn hang_the_bulbs(mut commands: Commands, looks: Query<(Entity, &Look), Without<
             continue;
         }
         let model = town_view::place_of(look);
+        let is_a_stall = matches!(look, Look::Building(BuildingKind::Goods, _));
+        let from_the_bulb = if is_a_stall { UNDER_THE_PARASOL } else { FROM_THE_BULB };
         commands.entity(entity).insert(HasLights).with_children(|thing| {
             for &bulb in look.bulbs() {
                 let glass = Transform::from_translation(model * bulb);
                 thing.spawn((Glass, BULB_GLOW, glass, Visibility::default()));
-                let ahead = model * (bulb + Vec3::Z * BULB_AHEAD);
-                thing.spawn(light(Source::Bulb, BULB_RANGE, ahead));
+                let start = model * (bulb + from_the_bulb);
+                thing.spawn(light(Source::Bulb, BULB_RANGE, start));
             }
         });
     }
