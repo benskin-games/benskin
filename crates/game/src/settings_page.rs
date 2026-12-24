@@ -575,10 +575,12 @@ enum Ask {
 
 /// What the keyboard and the gamepads ask.
 fn ask_of_buttons(page: &Page, keys: &ButtonInput<KeyCode>, pads: &[&Gamepad]) -> Option<Ask> {
-    use GamepadButton::{DPadDown, DPadLeft, DPadRight, DPadUp, East, North, West, Select, South, Start};
+    use GamepadButton::{
+        DPadDown, DPadLeft, DPadRight, DPadUp, East, North, Select, South, Start, West,
+    };
     use KeyCode::{
-        ArrowDown, ArrowLeft, ArrowRight, ArrowUp, Enter, Escape, KeyA, KeyD, KeyE, KeyR, KeyM, KeyP,
-        KeyS, KeyW, Space,
+        ArrowDown, ArrowLeft, ArrowRight, ArrowUp, Enter, Escape, KeyA, KeyD, KeyE, KeyM, KeyP,
+        KeyR, KeyS, KeyW, Space,
     };
 
     let asks = |pressed: &[KeyCode], buttons: &[GamepadButton]| {

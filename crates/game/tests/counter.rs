@@ -197,6 +197,18 @@ fn tariffs() -> Tariffs {
 }
 
 #[test]
+fn the_counter_waits_for_a_player_who_reads_the_settings() {
+    let mut app = start(&MemoryStore::default(), PHONE);
+    tap(&mut app, KeyCode::Escape);
+    stop_there(&mut app);
+    assert!(!is_open(&app), "the counter took the place of the settings");
+    tap(&mut app, KeyCode::Escape);
+    assert!(is_open(&app), "the counter never opened");
+    tap(&mut app, KeyCode::Escape);
+    assert!(!is_open(&app), "the counter opened twice for one stop");
+}
+
+#[test]
 fn a_finger_repairs_the_bike_in_cash_and_the_client_stays() {
     let broken = Broken::default().with(Part::Seat).with(Part::Mirror);
     let mut app = at_the_counter(Wallet { cash: 1_000, mobile: 1_000 }, broken);
