@@ -89,8 +89,8 @@ fn line(away: f32, pixel: f32) -> f32 {
     return (1.0 - smoothstep(half - pixel * 0.5, half + pixel * 0.5, abs(away))) * LINE / half;
 }
 
-// The colour of the ground at `place`. `wet` is how wet the earth of a hole is, `worn` how much
-// cars wore a rut.
+// The colour of the ground at `place`. `wet` is how wet the earth of a hole is, or -1 where a
+// speed bump was painted. `worn` is how much cars wore a rut.
 fn ground(place: vec2<f32>, wet: f32, worn: f32) -> vec3<f32> {
     let cover = textureSample(
         cover_map, cover_sampler, (place - water.cover_from + 0.5) / water.cover_size,
@@ -151,6 +151,8 @@ fn ground(place: vec2<f32>, wet: f32, worn: f32) -> vec3<f32> {
 
     let soaked = smoothstep(0.35, 0.65, wet + (wide.r - 0.5) * 0.5 + (fine.r - 0.5) * 0.2);
     let mud = water.wet_earth.rgb * (1.0 + (wide.r - 0.5) * 0.4 + (fine.a - 0.5) * 0.12);
+    let brush = -wet * smoothstep(0.3, 0.42, wide.r * 0.5 + fine.r * 0.35 + fine.a * 0.15);
+    color = mix(color, water.paint.rgb * (0.85 + 0.3 * wide.r), clamp(brush, 0.0, 1.0) * 0.9);
     return mix(color, mud, soaked);
 }
 
