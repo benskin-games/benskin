@@ -329,12 +329,14 @@ fn bend_parts(bike: Single<&Damage, With<Bike>>, mut parts: Query<(&Fragile, &mu
     }
 }
 
-/// The parts that fly off whole, when the model of the bike has them.
-fn lost(part: Part) -> Option<&'static str> {
+/// The part of the model that breaks into fragments, and the one that flies off whole.
+fn lost(part: Part) -> (&'static str, Option<&'static str>) {
     match part {
-        Part::Mirror => Some("mirror_left"),
-        Part::Seat => Some("side_cover_left"),
-        Part::Headlamp | Part::Wheel | Part::Mudguard => None,
+        Part::Headlamp => ("headlamp_glass", None),
+        Part::Wheel => ("wheel_front", None),
+        Part::Mudguard => ("mudguard_front", None),
+        Part::Seat => ("seat", Some("side_cover_left")),
+        Part::Mirror => ("mirror_left", None),
     }
 }
 
@@ -348,19 +350,22 @@ fn throw_pieces(
     names: Query<&Name>,
     drawn: Query<Whole>,
 ) {
-    for &PartBroke(part) in broke.read() {
-        let whole = looks
+    let find = |name: &str| {
+        looks
             .iter()
             .flat_map(|look| children.iter_descendants(look))
-            .filter(|&it| names.get(it).is_ok_and(|name| Some(name.as_str()) == lost(part)))
+            .filter(|&it| names.get(it).is_ok_and(|found| found.as_str() == name))
             .flat_map(|it| children.iter_descendants(it))
-            .find_map(|it| drawn.get(it).ok());
-        let whole = whole.map(|(mesh, paint, size)| Lost {
-            mesh: mesh.clone(),
-            paint: paint.clone(),
-            middle: size.center.into(),
-        });
-        thrown.write(Thrown { part, whole });
+            .find_map(|it| drawn.get(it).ok())
+            .map(|(mesh, paint, size)| Lost {
+                mesh: mesh.clone(),
+                paint: paint.clone(),
+                middle: size.center.into(),
+            })
+    };
+    for &PartBroke(part) in broke.read() {
+        let (smashed, whole) = lost(part);
+        thrown.write(Thrown { part, smashed: find(smashed), whole: whole.and_then(find) });
     }
 }
 

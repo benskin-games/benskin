@@ -1,23 +1,21 @@
-//! What flies off the player's bike when a part breaks: shards, and sometimes a whole part.
+//! What flies off the player's bike when a part breaks: fragments cut out of the part itself, so they
+//! have its shape and its colours.
 
 use avian3d::prelude::LinearVelocity;
 use benskin_sim::parts::Part;
-use bevy::prelude::*;
+use bevy::{
+    asset::RenderAssetUsages,
+    mesh::{PrimitiveTopology, VertexAttributeValues},
+    prelude::*,
+};
 use fastrand::Rng;
 
-use crate::{
-    bike::Bike,
-    ground::Shape,
-    view::{CHARCOAL, CREAM, RIPE_PLANTAIN, SHEET_METAL},
-};
+use crate::{bike::Bike, ground::Shape};
 
-/// Shards of one break.
-const SHARDS: u8 = 7;
-/// Size of a shard, in metres. Larger than the real ones, so the player sees them behind a moving
-/// bike.
-const SHARD: Vec3 = Vec3::new(0.12, 0.03, 0.08);
-/// How fast a shard flies off to each side and up, and a whole part to the left and up, in metres
-/// per second.
+/// Fragments are a little larger than the part, so the player sees them behind a moving bike.
+const FRAGMENT_SCALE: f32 = 1.3;
+/// How fast a fragment flies off to each side and up, and a whole part to the left and up, in
+/// metres per second.
 const SCATTER: Vec3 = Vec3::new(2.6, 3.8, 1.5);
 const THROW: Vec3 = Vec3::new(-2.2, 4.0, 0.0);
 /// How fast pieces turn, in radians per second.
@@ -25,13 +23,16 @@ const TUMBLE: f32 = 9.0;
 /// How long a piece stays, in seconds.
 const PIECE_SECONDS: f32 = 4.0;
 const GRAVITY: f32 = 9.81;
-/// The same seed always gives the same shards.
+/// The same seed always gives the same fragments.
 const SEED: u64 = 69;
 
 /// A part broke, and this flies off.
 #[derive(Message)]
 pub(crate) struct Thrown {
     pub(crate) part: Part,
+    /// The part that breaks into fragments.
+    pub(crate) smashed: Option<Lost>,
+    /// A part that falls off in one piece.
     pub(crate) whole: Option<Lost>,
 }
 
@@ -51,14 +52,15 @@ pub struct Piece {
     age: f32,
 }
 
-/// What a shard of this part is made of.
-fn color(part: Part) -> Color {
+/// Into how many fragments a part breaks, and how many of them fly off. The rest is what still
+/// shows on the bike.
+fn fragments_of(part: Part) -> (usize, usize) {
     match part {
-        Part::Headlamp => CREAM,
-        Part::Wheel | Part::Mudguard => SHEET_METAL,
-        // The foam under the cover.
-        Part::Seat => RIPE_PLANTAIN,
-        Part::Mirror => CHARCOAL,
+        Part::Headlamp => (7, 7),
+        Part::Wheel => (26, 7),
+        Part::Mudguard => (10, 5),
+        Part::Seat => (14, 5),
+        Part::Mirror => (4, 4),
     }
 }
 
@@ -73,33 +75,99 @@ fn origin(part: Part) -> Vec3 {
     }
 }
 
+/// Corners of a mesh, three for each triangle.
+struct Corners {
+    positions: Vec<Vec3>,
+    normals: Vec<Vec3>,
+    uvs: Vec<[f32; 2]>,
+}
+
+impl Corners {
+    /// Nothing for a mesh without a texture layout, or whose data is only on the graphics chip.
+    fn of(mesh: &Mesh) -> Option<Self> {
+        let read = |id| mesh.try_attribute(id).ok();
+        let positions = read(Mesh::ATTRIBUTE_POSITION)?.as_float3()?;
+        let normals = read(Mesh::ATTRIBUTE_NORMAL)?.as_float3()?;
+        let VertexAttributeValues::Float32x2(uvs) = read(Mesh::ATTRIBUTE_UV_0)? else {
+            return None;
+        };
+        let order: Vec<usize> = match mesh.try_indices().ok() {
+            Some(indices) => indices.iter().collect(),
+            None => (0..positions.len()).collect(),
+        };
+        Some(Self {
+            positions: order.iter().map(|&at| positions[at].into()).collect(),
+            normals: order.iter().map(|&at| normals[at].into()).collect(),
+            uvs: order.iter().map(|&at| uvs[at]).collect(),
+        })
+    }
+
+    fn middle_of(&self, triangle: usize) -> Vec3 {
+        self.positions[3 * triangle..3 * triangle + 3].iter().sum::<Vec3>() / 3.0
+    }
+
+    /// A mesh of these triangles, around its own middle.
+    fn cut(&self, triangles: &[usize]) -> Mesh {
+        let corners = || triangles.iter().flat_map(|triangle| 3 * triangle..3 * triangle + 3);
+        let middle = triangles.iter().map(|&it| self.middle_of(it)).sum::<Vec3>()
+            / triangles.len().max(1) as f32;
+        let positions: Vec<Vec3> = corners().map(|at| self.positions[at] - middle).collect();
+        let normals: Vec<Vec3> = corners().map(|at| self.normals[at]).collect();
+        let uvs: Vec<[f32; 2]> = corners().map(|at| self.uvs[at]).collect();
+        Mesh::new(PrimitiveTopology::TriangleList, RenderAssetUsages::default())
+            .with_inserted_attribute(Mesh::ATTRIBUTE_POSITION, positions)
+            .with_inserted_attribute(Mesh::ATTRIBUTE_NORMAL, normals)
+            .with_inserted_attribute(Mesh::ATTRIBUTE_UV_0, uvs)
+    }
+}
+
+/// Breaks a mesh into at most `count` fragments. Each triangle goes to the nearest of some random
+/// ones, so all of the mesh is in exactly one fragment.
+fn shatter(mesh: &Mesh, count: usize, dice: &mut Rng) -> Vec<Mesh> {
+    let Some(corners) = Corners::of(mesh) else { return Vec::new() };
+    let triangles = corners.positions.len() / 3;
+    let seeds = dice.choose_multiple(0..triangles, count);
+    let seeds: Vec<Vec3> = seeds.into_iter().map(|it| corners.middle_of(it)).collect();
+    let mut fragments = vec![Vec::new(); seeds.len()];
+    for triangle in 0..triangles {
+        let away = |seed: &Vec3| seed.distance_squared(corners.middle_of(triangle));
+        let nearest = (0..seeds.len()).min_by(|&a, &b| away(&seeds[a]).total_cmp(&away(&seeds[b])));
+        if let Some(nearest) = nearest {
+            fragments[nearest].push(triangle);
+        }
+    }
+    fragments.iter().filter(|it| !it.is_empty()).map(|it| corners.cut(it)).collect()
+}
+
 pub(crate) fn spawn(
     mut commands: Commands,
     mut thrown: MessageReader<Thrown>,
     mut meshes: ResMut<Assets<Mesh>>,
-    mut materials: ResMut<Assets<StandardMaterial>>,
     mut dice: Local<Option<Rng>>,
     bike: Single<(&Transform, &LinearVelocity), With<Bike>>,
 ) {
     let (place, ridden) = *bike;
     let dice = dice.get_or_insert_with(|| Rng::with_seed(SEED));
-    for Thrown { part, whole } in thrown.read() {
+    for Thrown { part, smashed, whole } in thrown.read() {
         let at = place.transform_point(origin(*part));
-        // One mesh and one paint, so the shards cost one draw call.
-        let shard = Mesh3d(meshes.add(Cuboid::from_size(SHARD)));
-        let paint = MeshMaterial3d(materials.add(color(*part)));
-        for _ in 0..SHARDS {
+        let (count, flying) = fragments_of(*part);
+        let fragments = smashed.iter().flat_map(|lost| {
+            let mesh = meshes.get(&lost.mesh.0);
+            let fragments = mesh.map(|mesh| shatter(mesh, count, dice)).unwrap_or_default();
+            fragments.into_iter().take(flying).map(|fragment| (fragment, lost.paint.clone()))
+        });
+        for (fragment, paint) in fragments.collect::<Vec<_>>() {
             let mut side = || dice.f32() * 2.0 - 1.0;
             let push = SCATTER * Vec3::new(side(), 0.75 + 0.25 * side(), side());
             let turn = Quat::from_euler(EulerRot::XYZ, 3.0 * side(), 3.0 * side(), 0.0);
             commands.spawn((
-                Name::new("Shard"),
+                Name::new("Fragment"),
                 Piece { velocity: ridden.0 + place.rotation * push, age: 0.0 },
-                shard.clone(),
-                paint.clone(),
+                Mesh3d(meshes.add(fragment)),
+                paint,
                 Transform::from_translation(at)
                     .with_rotation(turn)
-                    .with_scale(Vec3::splat(0.6 + 0.4 * side().abs())),
+                    .with_scale(Vec3::splat(FRAGMENT_SCALE)),
             ));
         }
         if let Some(Lost { mesh, paint, middle }) = whole {
@@ -135,5 +203,35 @@ pub(crate) fn fly(
         piece.velocity.y -= GRAVITY * seconds;
         place.translation += piece.velocity * seconds;
         place.rotate_x(TUMBLE * seconds);
+    }
+}
+
+#[cfg(test)]
+mod tests {
+    use super::*;
+
+    #[test]
+    fn the_fragments_are_the_whole_mesh_and_each_one_is_small() {
+        let whole = Mesh::from(Sphere::new(0.3));
+        let triangles = whole.triangles().map_or(0, Iterator::count);
+        let corners = |fragment: &Mesh| fragment.count_vertices();
+        let fragments = shatter(&whole, 8, &mut Rng::with_seed(SEED));
+        assert_eq!(fragments.len(), 8);
+        assert!(triangles > 0);
+        assert_eq!(fragments.iter().map(corners).sum::<usize>(), triangles * 3);
+        for corners in fragments.iter().filter_map(Corners::of) {
+            let widest = corners.positions.iter().map(|at| at.length()).fold(0.0, f32::max);
+            assert!((0.01..0.45).contains(&widest), "{widest} m");
+        }
+    }
+
+    #[test]
+    fn a_fragment_keeps_the_place_of_its_colours_on_the_texture() {
+        let whole = Mesh::from(Sphere::new(0.3));
+        let layout = |mesh: &Mesh| Corners::of(mesh).map(|it| it.uvs).unwrap_or_default();
+        let known = layout(&whole);
+        for fragment in shatter(&whole, 5, &mut Rng::with_seed(SEED)) {
+            assert!(layout(&fragment).iter().all(|uv| known.contains(uv)));
+        }
     }
 }

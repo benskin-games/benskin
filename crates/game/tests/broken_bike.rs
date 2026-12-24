@@ -142,7 +142,7 @@ fn pieces_fly_off_when_a_part_breaks_and_go_away() {
         let world = app.world_mut();
         world.query::<&Piece>().iter(world).count()
     };
-    assert!(count(&mut app) > 1, "shards and the mirror");
+    assert!(count(&mut app) > 1, "fragments of the mirror");
     app.insert_resource(bevy::time::TimeUpdateStrategy::ManualDuration(Duration::from_millis(100)));
     (0..60).for_each(|_| app.update());
     assert_eq!(count(&mut app), 0);
