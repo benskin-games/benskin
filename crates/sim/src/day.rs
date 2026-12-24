@@ -7,7 +7,7 @@ use crate::{
     checkpoint::{self, Fault, Officer, Response},
     comfort::{Comfort, Mood},
     crash::{Crash, Obstacle},
-    parts::Broken,
+    parts::{Broken, Part},
     passenger::{self, BanditResponse, RunawayResponse},
     riding::TOP_SPEED,
     shop::{self, Item, Kit},
@@ -327,7 +327,6 @@ fn average(days: u32, play: impl Fn(u64) -> DayReport) -> i64 {
 #[cfg(test)]
 mod tests {
     use super::*;
-    use crate::parts::Part;
 
     /// Everyone who does the same at each check.
     const REFLEXES: [Rider; 4] =
