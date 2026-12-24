@@ -181,7 +181,7 @@ The game draws one button, and the map.
 
 ## Who speaks
 
-One person speaks at a time. The lines are in `crates/sim/src/story.rs`. The three versions of a joke
+One person speaks at a time. The lines are in `crates/sim/src/story`, in one file for each person. The three versions of a joke
 follow each other. A line that waits for a local confirmation (`unsure`) is never said.
 
 | Who | When |
