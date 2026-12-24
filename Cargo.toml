@@ -52,6 +52,14 @@ unwrap_used = "deny"
 expect_used = "deny"
 panic = "deny"
 
+# Every test program holds a copy of Bevy. With all its debug symbols they fill the disk of CI.
+# A panic still names the file and the line in our own crates.
+[profile.dev]
+debug = "line-tables-only"
+
+[profile.dev.package."*"]
+debug = false
+
 # `just play`: slow to build once, smooth to play.
 [profile.play]
 inherits = "dev"
