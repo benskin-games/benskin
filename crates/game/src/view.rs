@@ -28,6 +28,7 @@ use crate::{
     client::{self, Client},
     edge::Bank,
     ground::{self, Grid, Ground, Piece, Road, Shape, Stretch, Town, Yards},
+    ground_look::{self, surface_color},
     hazard::{self, Puddle},
     look::{self, Captured, Device, Look as CameraLook, LookInput, LookSettings, Pad},
     passenger_view::Sits,
@@ -167,7 +168,8 @@ impl Plugin for ViewPlugin {
         let world = app.world_mut();
         let earth = StandardMaterial { perceptual_roughness: DRY_ROUGHNESS, ..matte(Color::WHITE) };
         let mut wet = world.resource_mut::<Assets<Wet>>();
-        let (earth, puddle) = (wet.add(wet::dry(earth)), wet.add(wet::puddle()));
+        let (earth, puddle) =
+            (wet.add(wet::dry(earth, ground_look::palette())), wet.add(wet::puddle()));
         let pool = world.resource_mut::<Assets<Mesh>>().add(pool(hazard::PUDDLE_SIZE));
         app.insert_resource(Earth(earth))
             .insert_resource(Pools { mesh: pool, material: puddle })
@@ -188,7 +190,7 @@ impl Plugin for ViewPlugin {
                     .after(PageInput)
                     .run_if(settings_page::riding),
             )
-            .add_systems(PostStartup, dress_the_map)
+            .add_systems(PostStartup, (dress_the_map, ground_look::cover_the_ground))
             .add_systems(
                 Update,
                 (
@@ -438,15 +440,6 @@ pub(crate) fn painted(mesh: Mesh, color: Color) -> Mesh {
     mesh.with_inserted_attribute(Mesh::ATTRIBUTE_COLOR, colors)
 }
 
-fn surface_color(surface: Surface) -> Color {
-    match surface {
-        Surface::Dust => Color::srgb_u8(0xc9, 0x8b, 0x5e),
-        Surface::RedEarth => Color::srgb_u8(0xa8, 0x53, 0x2b),
-        Surface::WetEarth => Color::srgb_u8(0x6b, 0x32, 0x19),
-        Surface::Asphalt => Color::srgb_u8(0x4a, 0x4a, 0x4f),
-    }
-}
-
 /// Which corners a mesh of the ground has, and how it looks.
 struct Detail {
     /// Places along `x` around the middle of the mesh, in metres.
@@ -459,7 +452,7 @@ struct Detail {
     seen: (f32, f32),
 }
 
-/// The ground around `middle`, with its colours in its corners.
+/// The ground around `middle`. The shader draws what covers it.
 fn ground_mesh(relief: &Relief, middle: (f32, f32), detail: &Detail) -> Mesh {
     let &Detail { ref columns, ref rows, reach, .. } = detail;
     let Grid { mut corners, mut triangles, columns } = Grid::over(relief, middle, columns, rows);
@@ -487,15 +480,14 @@ fn ground_mesh(relief: &Relief, middle: (f32, f32), detail: &Detail) -> Mesh {
         .iter()
         .map(|at| shown_normal(relief, middle.0 + at.x, middle.1 + at.z, reach))
         .collect();
-    let colors: Vec<_> = corners
+    let marks: Vec<_> = corners
         .iter()
-        .map(|at| surface_color(relief.surface(middle.0 + at.x, middle.1 + at.z)))
-        .map(|color| color.to_linear().to_f32_array())
+        .map(|at| ground_look::marks(relief, middle.0 + at.x, middle.1 + at.z))
         .collect();
     Mesh::new(PrimitiveTopology::TriangleList, RenderAssetUsages::RENDER_WORLD)
         .with_inserted_attribute(Mesh::ATTRIBUTE_POSITION, corners)
         .with_inserted_attribute(Mesh::ATTRIBUTE_NORMAL, normals)
-        .with_inserted_attribute(Mesh::ATTRIBUTE_COLOR, colors)
+        .with_inserted_attribute(Mesh::ATTRIBUTE_UV_0, marks)
         .with_inserted_indices(Indices::U32(triangles.into_flattened()))
 }
 
@@ -723,12 +715,11 @@ fn dress_the_map(
 
 fn yards_mesh(relief: &Relief, map: &Map) -> Mesh {
     let (corners, triangles) = ground::yards_grid(map);
-    let color = |at: &Vec3| surface_color(relief.surface(at.x, at.z)).to_linear().to_f32_array();
-    let colors: Vec<_> = corners.iter().map(color).collect();
+    let marks: Vec<_> = corners.iter().map(|at| ground_look::marks(relief, at.x, at.z)).collect();
     Mesh::new(PrimitiveTopology::TriangleList, RenderAssetUsages::RENDER_WORLD)
         .with_inserted_attribute(Mesh::ATTRIBUTE_NORMAL, vec![Vec3::Y; corners.len()])
         .with_inserted_attribute(Mesh::ATTRIBUTE_POSITION, corners)
-        .with_inserted_attribute(Mesh::ATTRIBUTE_COLOR, colors)
+        .with_inserted_attribute(Mesh::ATTRIBUTE_UV_0, marks)
         .with_inserted_indices(Indices::U32(triangles.into_flattened()))
 }
 
@@ -1032,7 +1023,7 @@ mod tests {
         time::TimeUpdateStrategy,
         window::WindowResolution,
     };
-    use std::{collections::BTreeSet, f32::consts::PI, time::Duration};
+    use std::{f32::consts::PI, time::Duration};
 
     #[test]
     fn keyboard_steers_and_accelerates() {
@@ -1232,20 +1223,12 @@ mod tests {
 
     #[test]
     fn the_ground_shows_its_four_approved_colours() {
-        let mut app = dressed_street();
-        let world = app.world_mut();
-        let mut pieces = world.query_filtered::<&Mesh3d, With<Ground>>();
-        let meshes = world.resource::<Assets<Mesh>>();
-        let mut shown = BTreeSet::new();
-        for piece in pieces.iter(world) {
-            let colors = meshes.get(&piece.0).unwrap().attribute(Mesh::ATTRIBUTE_COLOR);
-            let Some(VertexAttributeValues::Float32x4(colors)) = colors else { unreachable!() };
-            shown.extend(colors.iter().map(|&[red, green, blue, _]| {
-                Srgba::from(LinearRgba::rgb(red, green, blue)).to_hex().to_lowercase()
-            }));
-        }
-        let approved = ["#4a4a4f", "#6b3219", "#a8532b", "#c98b5e"].map(String::from);
-        assert_eq!(shown, BTreeSet::from(approved));
+        let app = dressed_street();
+        let earth = &app.world().resource::<Earth>().0;
+        let land = app.world().resource::<Assets<Wet>>().get(earth).unwrap().extension.land;
+        let shown = [land.asphalt, land.wet_earth, land.red_earth, land.dust]
+            .map(|color| Srgba::from(color).to_hex().to_lowercase());
+        assert_eq!(shown, ["#4a4a4f", "#6b3219", "#a8532b", "#c98b5e"]);
     }
 
     #[test]
