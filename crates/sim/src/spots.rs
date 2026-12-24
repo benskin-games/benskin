@@ -207,8 +207,22 @@ struct Around {
 }
 
 /// How fast a careful driver rides on a road of this quality, in metres per second.
-fn careful_speed(road: f32) -> f32 {
+pub(crate) fn careful_speed(road: f32) -> f32 {
     5.0 + 7.0 * road
+}
+
+/// From one stop to one that follows it, by their numbers in `stops`, and the seconds that a careful
+/// driver takes.
+pub(crate) fn legs(map: &Map, stops: &[(f32, f32)]) -> Vec<(usize, usize, f32)> {
+    let mut legs = Vec::new();
+    for (from, &(x, z)) in stops.iter().enumerate() {
+        for next in map.next_stops((x, z)) {
+            let Some(to) = stops.iter().position(|stop| *stop == next) else { continue };
+            let road = map.quality(f32::midpoint(x, next.0), f32::midpoint(z, next.1));
+            legs.push((from, to, (x - next.0).hypot(z - next.1) / careful_speed(road)));
+        }
+    }
+    legs
 }
 
 /// The crossings of the map, and the ways between them.
@@ -222,14 +236,7 @@ struct Ways {
 impl Ways {
     fn of(map: &Map) -> Self {
         let stops = map.stops();
-        let mut legs = Vec::new();
-        for (from, &(x, z)) in stops.iter().enumerate() {
-            for next in map.next_stops((x, z)) {
-                let Some(to) = stops.iter().position(|stop| *stop == next) else { continue };
-                let road = map.quality(f32::midpoint(x, next.0), f32::midpoint(z, next.1));
-                legs.push((from, to, (x - next.0).hypot(z - next.1) / careful_speed(road)));
-            }
-        }
+        let legs = legs(map, &stops);
         Self { crossings: map.crossings(), legs, stops }
     }
 

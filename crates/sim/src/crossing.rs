@@ -79,6 +79,7 @@ pub(crate) fn taken(map: &Map) -> Vec<Lot> {
     let crossings = map.crossings().into_iter();
     let crossings = crossings.map(|at| Area::around(at, (CROSSROADS, CROSSROADS)));
     taken.extend(trunks);
+    taken.extend(map.shortcuts.iter().flat_map(|it| [it.free(), it.yard()]));
     taken.extend(posts.chain(stops).chain(crossings).map(Lot::from));
     taken
 }

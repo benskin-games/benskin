@@ -48,11 +48,16 @@ pub enum BuildingKind {
     PoliceHut,
     /// The monument beside the crossroads. Everybody finds their way by it.
     Monument,
+    /// A small house with a veranda that is wide enough for a bike: see
+    /// [`shortcut`](crate::shortcut).
+    Veranda,
+    /// A piece of the wall around the yard of a shortcut.
+    YardWall,
 }
 
 impl BuildingKind {
     /// Every kind.
-    pub const ALL: [Self; 20] = [
+    pub const ALL: [Self; 22] = [
         Self::House,
         Self::Villa,
         Self::Kitchen,
@@ -73,6 +78,8 @@ impl BuildingKind {
         Self::Display,
         Self::PoliceHut,
         Self::Monument,
+        Self::Veranda,
+        Self::YardWall,
     ];
 
     /// Its size along the street, across it, and its height, in metres: that of its model.
@@ -99,6 +106,8 @@ impl BuildingKind {
             Self::Display => (4.0, 0.9, 0.9),
             Self::PoliceHut => (2.9, 3.2, 2.5),
             Self::Monument => (9.52, 9.52, 14.6),
+            Self::Veranda => (12.2, 8.48, 4.15),
+            Self::YardWall => (2.04, 0.46, 2.67),
         }
     }
 

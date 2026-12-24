@@ -14,6 +14,10 @@ fn buildings_leave_the_streets_and_each_other_free() {
             assert!(!street.area(free).overlaps(building.area), "{building:?}");
         }
         for other in &buildings[at + 1..] {
+            // The last piece of a wall lies partly in the piece before it.
+            if building.kind == BuildingKind::YardWall && other.kind == building.kind {
+                continue;
+            }
             assert!(!building.area.overlaps(other.area), "{building:?} in {other:?}");
         }
     }
@@ -105,7 +109,10 @@ fn every_building_looks_at_its_street() {
                 place.across.abs() < 1.0 && place.beyond < 7.0
             })
         });
-        assert!(near, "{kind:?} at {x}, {z} looks away");
+        // A house with a veranda looks at the shortcut that goes through it.
+        let looks_at_a_shortcut = kind == BuildingKind::Veranda
+            && map.shortcuts.iter().any(|it| it.yard().contains(x, z) || it.yard().overlaps(area));
+        assert!(near || looks_at_a_shortcut, "{kind:?} at {x}, {z} looks away");
     }
 }
 

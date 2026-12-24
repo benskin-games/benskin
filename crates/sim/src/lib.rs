@@ -23,6 +23,7 @@ pub mod relief;
 pub mod riding;
 pub mod runaway;
 pub mod shop;
+pub mod shortcut;
 pub mod soil;
 pub mod spots;
 pub mod story;
