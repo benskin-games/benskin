@@ -31,13 +31,17 @@ pub enum ObjectKind {
     TrafficCone,
     /// A low concrete wall that closes a part of a road.
     RoadDivider,
+    /// A barrier of planks in red and white.
+    Barrier,
+    /// An empty oil drum that marks the edge of a building site.
+    Drum,
     /// A branch that a driver lays behind a broken vehicle, to warn the others.
     Branch,
 }
 
 impl ObjectKind {
     /// Every kind.
-    pub const ALL: [Self; 14] = [
+    pub const ALL: [Self; 16] = [
         Self::LargeTree,
         Self::SmallTree,
         Self::Palm,
@@ -51,11 +55,13 @@ impl ObjectKind {
         Self::RoadSign,
         Self::TrafficCone,
         Self::RoadDivider,
+        Self::Barrier,
+        Self::Drum,
         Self::Branch,
     ];
 
     /// Half the width and half the depth of what stops a bike, and its height. A bike goes through
-    /// leaves and clothes. Nothing makes a cone fall yet, so a bike goes through it.
+    /// leaves and clothes, and a cone flies off without stopping it.
     #[must_use]
     pub fn trunk(self) -> Option<(f32, f32, f32)> {
         match self {
@@ -72,6 +78,8 @@ impl ObjectKind {
             Self::Billboard => Some((1.6, 1.6, 5.1)),
             Self::RoadSign => Some((0.05, 0.05, 2.9)),
             Self::RoadDivider => Some((1.25, 0.3, 0.8)),
+            Self::Barrier => Some((1.0, 0.29, 1.04)),
+            Self::Drum => Some((0.3, 0.3, 0.9)),
         }
     }
 
@@ -84,6 +92,8 @@ impl ObjectKind {
                 | Self::RoadSign
                 | Self::TrafficCone
                 | Self::RoadDivider
+                | Self::Barrier
+                | Self::Drum
                 | Self::Branch
         )
     }
@@ -99,6 +109,8 @@ impl ObjectKind {
             Self::SmallTree => 1.5,
             Self::Bush => 0.9,
             Self::PowerPole | Self::BrokenLamp | Self::RoadSign | Self::TrafficCone => 0.3,
+            Self::Drum => 0.4,
+            Self::Barrier => 1.1,
             Self::RoadDivider => 1.3,
             Self::Branch => 1.4,
         }

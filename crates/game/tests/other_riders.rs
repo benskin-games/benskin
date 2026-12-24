@@ -113,6 +113,15 @@ fn bone(app: &mut App, rider: Entity, name: &str) -> Option<Vec3> {
     Some(bike.affine().inverse().transform_point3(place))
 }
 
+/// How far the last bone of the fingers is from the wrist, for each hand.
+fn reach(app: &mut App, rider: Entity) -> Option<[f32; 2]> {
+    let mut from_wrist = |side: &str| {
+        let wrist = bone(app, rider, &format!("{side}Hand"))?;
+        Some(wrist.distance(bone(app, rider, &format!("{side}Fingers3"))?))
+    };
+    Some([from_wrist("Left")?, from_wrist("Right")?])
+}
+
 #[test]
 fn a_rider_sits_on_the_bike_with_both_hands_on_the_handlebar() {
     let (mut app, rider) = loaded(Manner::Ordinary);
@@ -129,6 +138,7 @@ fn a_rider_sits_on_the_bike_with_both_hands_on_the_handlebar() {
 #[test]
 fn an_arm_shows_what_a_rider_is_about_to_do() {
     let (mut app, rider) = loaded(Manner::ThreeClients);
+    let closed = reach(&mut app, rider).expect("fingers");
     for _ in 0..1500 {
         app.update();
         let signals = app.world().get::<OtherRider>(rider).unwrap().signals();
@@ -137,6 +147,11 @@ fn an_arm_shows_what_a_rider_is_about_to_do() {
         let is_out = hands.iter().any(|hand| hand.x.abs() > 0.65);
         let is_up = hands.iter().any(|hand| hand.y > head.y + 0.1);
         if signals.arm_out.is_some() && is_out || signals.arm_up && is_up {
+            let open = reach(&mut app, rider).expect("fingers");
+            assert!(
+                (0..2).any(|hand| open[hand] > closed[hand] + 0.01),
+                "a hand that signals is open: {closed:?} on the handlebar, {open:?} now"
+            );
             return;
         }
         let has_signal = signals.arm_out.is_some() || signals.arm_up;
