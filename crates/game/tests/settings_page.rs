@@ -295,9 +295,9 @@ fn the_keyboard_changes_every_setting() {
     assert!(world.resource::<Fullscreen>().0);
 }
 
-fn window_mode(app: &mut App) -> WindowMode {
+fn window_mode(app: &mut App) -> Option<WindowMode> {
     let window = window(app);
-    app.world().get::<Window>(window).unwrap().mode
+    app.world().get::<Window>(window).map(|window| window.mode)
 }
 
 const FULLSCREEN_ROW: Press = Press::Change { row: 2, forward: true };
@@ -305,16 +305,16 @@ const FULLSCREEN_ROW: Press = Press::Change { row: 2, forward: true };
 #[test]
 fn the_player_goes_to_the_full_screen_and_back_from_the_page() {
     let mut app = new_computer();
-    assert_eq!(window_mode(&mut app), WindowMode::Windowed, "every start is in a window");
+    assert_eq!(window_mode(&mut app), Some(WindowMode::Windowed), "every start is in a window");
     press(&mut app, Press::Open);
     frames(&mut app, 2);
     let (at, _) = button(&mut app, FULLSCREEN_ROW);
     touch(&mut app, TouchPhase::Started, at);
-    assert_eq!(window_mode(&mut app), WindowMode::Windowed, "a browser refuses it so early");
+    assert_eq!(window_mode(&mut app), Some(WindowMode::Windowed), "a browser refuses it so early");
     touch(&mut app, TouchPhase::Ended, at);
-    assert!(matches!(window_mode(&mut app), WindowMode::BorderlessFullscreen(_)));
+    assert!(matches!(window_mode(&mut app), Some(WindowMode::BorderlessFullscreen(_))));
     press(&mut app, FULLSCREEN_ROW);
-    assert_eq!(window_mode(&mut app), WindowMode::Windowed);
+    assert_eq!(window_mode(&mut app), Some(WindowMode::Windowed));
 }
 
 #[test]

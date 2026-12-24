@@ -481,6 +481,8 @@ fn fits_every_row(height: f32) -> bool {
     height >= HEADER + 2.0 * PADDING + LOWEST_ROW * Row::ALL.len() as f32
 }
 
+type OnlyLines = (Without<Panel>, Without<Opener>);
+
 /// Fits the page and the button to the screen: a rail, or the whole of it.
 fn fit(
     window: Single<&Window, (With<PrimaryWindow>, Changed<Window>)>,
@@ -488,7 +490,7 @@ fn fit(
     fullscreen: Option<Res<Fullscreen>>,
     mut panel: Single<&mut Node, With<Panel>>,
     mut opener: Single<&mut Node, (With<Opener>, Without<Panel>)>,
-    mut lines: Query<(&Line, &mut Node), (Without<Panel>, Without<Opener>)>,
+    mut lines: Query<(&Line, &mut Node), OnlyLines>,
 ) {
     let whole = fullscreen.as_ref().is_some_and(|wanted| wanted.0);
     let fullscreen = fullscreen.is_some() && fits_every_row(window.height());
