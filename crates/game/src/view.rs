@@ -1023,7 +1023,7 @@ mod tests {
         time::TimeUpdateStrategy,
         window::WindowResolution,
     };
-    use std::{collections::BTreeSet, f32::consts::PI, time::Duration};
+    use std::{f32::consts::PI, time::Duration};
 
     #[test]
     fn keyboard_steers_and_accelerates() {
