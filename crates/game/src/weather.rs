@@ -10,7 +10,7 @@ use benskin_sim::{
 use bevy::prelude::*;
 
 use crate::{
-    bike::{self, Bike},
+    bike::{self, Bike, Fitted},
     client::Client,
     daylight::{MORNING, NIGHT},
     parts::Damage,
@@ -32,6 +32,10 @@ pub struct Day {
     /// The hour of a day that never passes.
     still_at: f32,
 }
+
+/// How many days ended before this one.
+#[derive(Resource, Debug, Clone, Copy, Default, PartialEq, Eq)]
+pub struct DaysBefore(pub u32);
 
 /// The hour that the first day starts at, when it is not the morning.
 #[derive(Resource, Debug, Clone, Copy, PartialEq)]
@@ -142,6 +146,7 @@ pub struct WeatherPlugin;
 impl Plugin for WeatherPlugin {
     fn build(&self, app: &mut App) {
         app.init_resource::<Wetness>()
+            .init_resource::<DaysBefore>()
             .add_systems(PreStartup, start_the_day.run_if(not(resource_exists::<Day>)))
             .add_systems(PostStartup, fill_puddles)
             .add_systems(
@@ -152,15 +157,15 @@ impl Plugin for WeatherPlugin {
 }
 
 fn start_the_day(mut commands: Commands, first: Option<Res<FirstHour>>) -> Result {
-    let day = morning(SEED, &Tariffs::shipped()?);
+    let day = morning_after(0, &Tariffs::shipped()?);
     let hour = first.map_or(MORNING, |first| first.0);
     commands.insert_resource(day.at_hour(hour));
     Ok(())
 }
 
-/// The morning of the day with this seed.
-pub(crate) fn morning(seed: u64, tariffs: &Tariffs) -> Day {
-    Day::under(Sky::of_day(seed, tariffs.time.day))
+/// The next morning, once this many days have ended. Each day has its own weather.
+pub(crate) fn morning_after(days: u32, tariffs: &Tariffs) -> Day {
+    Day::under(Sky::of_day(SEED + u64::from(days), tariffs.time.day))
 }
 
 fn pass_time(time: Res<Time>, mut day: ResMut<Day>) {
@@ -194,9 +199,15 @@ pub(crate) fn fill_puddles(
     }
 }
 
-/// Nobody has an umbrella yet, so the weather reaches every client. So does a torn seat.
-fn tire_clients(day: Res<Day>, bike: Single<&Damage, With<Bike>>, mut clients: Query<&mut Client>) {
-    let share = day.weather().patience(false) * bike.0.patience();
+/// The weather reaches every client who is not under an umbrella. A torn seat reaches them all.
+fn tire_clients(
+    day: Res<Day>,
+    bike: Single<(&Damage, &Fitted), With<Bike>>,
+    mut clients: Query<&mut Client>,
+) {
+    let (damage, fitted) = *bike;
+    let weather = day.weather();
+    let share = weather.patience(fitted.0.shelters_from(weather)) * damage.0.patience();
     for mut client in &mut clients {
         client.set_patience(share);
     }

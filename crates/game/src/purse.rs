@@ -11,7 +11,7 @@ use crate::{
     ground::Shape,
     parts::Damage,
     runaway::{self, ChaseOver, Prices},
-    weather::{self, Day},
+    weather::{self, Day, DaysBefore},
 };
 
 /// Size of the kiosk, in metres.
@@ -60,6 +60,12 @@ pub struct Purse {
 }
 
 impl Purse {
+    /// A purse that already holds this money.
+    #[must_use]
+    pub fn with(wallet: Wallet) -> Self {
+        Self { wallet, ..Self::default() }
+    }
+
     /// The money now.
     #[must_use]
     pub fn wallet(&self) -> Wallet {
@@ -180,7 +186,7 @@ pub(crate) fn end_the_day(
     mut bike: Single<&mut Damage, With<Bike>>,
     mut purse: ResMut<Purse>,
     mut evening: MessageWriter<Evening>,
-    mut days: Local<u64>,
+    mut days: ResMut<DaysBefore>,
 ) {
     let tariffs: &Tariffs = &prices.0;
     if day.second() < tariffs.time.day {
@@ -193,8 +199,8 @@ pub(crate) fn end_the_day(
     });
     evening.write(Evening { fee });
     info!("the day is over, and the owner takes {fee} FCFA");
-    *days += 1;
-    *day = weather::morning(weather::SEED + *days, tariffs);
+    days.0 = days.0.saturating_add(1);
+    *day = weather::morning_after(days.0, tariffs);
 }
 
 #[cfg(test)]

@@ -13,6 +13,8 @@ pub mod breakage;
 pub mod camera;
 pub mod client;
 pub mod clouds;
+pub mod counter;
+pub mod counter_page;
 pub mod crossing;
 pub mod crossing_view;
 pub mod daylight;
@@ -23,6 +25,7 @@ pub mod frame_log;
 pub mod ground;
 pub mod hazard;
 pub mod hud;
+pub mod kit_view;
 pub mod lamps;
 pub mod look;
 pub mod mini_map;
@@ -44,6 +47,7 @@ pub mod riders_view;
 pub mod rides;
 pub mod runaway;
 pub mod runaway_view;
+pub mod savings;
 pub mod settings;
 pub mod settings_page;
 pub mod showers;
@@ -78,7 +82,7 @@ impl Plugin for SimulationPlugin {
             edge::EdgePlugin,
             ground::GroundPlugin,
             hazard::HazardPlugin,
-            parts::PartsPlugin,
+            (parts::PartsPlugin, counter::CounterPlugin),
             props::PropsPlugin,
             purse::PursePlugin,
             rides::RidesPlugin,
@@ -120,6 +124,7 @@ pub fn add_game_plugins(app: &mut App, store: impl quality::QualityStore) {
             town_view::TownViewPlugin,
             passenger_view::PassengerViewPlugin,
             on_foot_view::OnFootViewPlugin,
+            kit_view::KitViewPlugin,
         ),
         quality::QualityPlugin::new(store),
     ));
