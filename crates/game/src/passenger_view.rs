@@ -163,7 +163,7 @@ fn take_the_seat(
     for (model, &kind, client, shown) in &shown {
         let Ok(mut sits) = clients.get_mut(client.parent()) else { continue };
         let (Some(player), Some(ride)) = (shown.player, models.movement(kind, RIDE)) else {
-            error!("{} has no clip {RIDE}: the passenger stands on the bike", kind.file());
+            error!("{} has no clip {RIDE}: the passenger stands on the bike", kind.name());
             continue;
         };
         if let Ok(mut player) = players.get_mut(player) {
