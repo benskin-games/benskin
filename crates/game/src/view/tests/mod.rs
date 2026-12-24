@@ -1,0 +1,154 @@
+use std::{collections::HashMap, f32::consts::PI, time::Duration};
+
+use avian3d::prelude::Collider;
+use benskin_sim::{
+    map::BumpKind,
+    parts::{Broken, Part},
+    relief::Hole,
+    riding::{ACCELERATION, TOP_SPEED},
+    weather::{Sky, Weather},
+};
+use bevy::{
+    camera::{Exposure, visibility::VisibilityRange},
+    input::{
+        InputPlugin,
+        touch::{TouchInput, TouchPhase},
+    },
+    mesh::VertexAttributeValues,
+    render::view::Tonemapping,
+    time::TimeUpdateStrategy,
+    window::{PrimaryWindow, WindowResolution},
+};
+
+use super::*;
+use super::{
+    dressing::Dressing,
+    ground_mesh::{
+        MIDDLE, NEAR, NEAR_REACH, NEAR_ROAD, OUT_OF_SIGHT, SKIRT, STEEPEST_SHOWN, shown_normal,
+    },
+    input::{SLOW_KEY, SLOW_THROTTLE, keyboard_controls},
+};
+use crate::{
+    bike::{self, Bike, Controls},
+    bounce,
+    bumps::Bump,
+    daylight::{MORNING, NIGHT},
+    ground::{Ground, Road, Shape, Town, Yards},
+    lamps::{self, HEADLAMP_POWER},
+    street,
+    touch::Halves,
+    weather::Day,
+};
+
+mod colours;
+mod input;
+mod light;
+mod shape;
+
+/// The street with everything that the player sees, in the morning.
+fn dressed_street() -> App {
+    dressed_street_at(MORNING)
+}
+
+fn dressed_street_at(hour: f32) -> App {
+    let mut app = App::new();
+    app.init_resource::<Assets<Mesh>>().init_resource::<Assets<StandardMaterial>>();
+    app.add_plugins((MinimalPlugins, TransformPlugin, InputPlugin))
+        .add_plugins((crate::SimulationPlugin, ViewPlugin))
+        .insert_resource(Day::under(Sky::always(Weather::Dry)).at_hour(hour))
+        .insert_resource(TimeUpdateStrategy::ManualDuration(Duration::from_micros(15_625)));
+    app.finish();
+    app.cleanup();
+    go_to(&mut app, 0.0, 0.0);
+    app
+}
+
+/// Places all over the map: streets, crossings, a yard and the road out.
+const PLACES: [(f32, f32); 18] = [
+    (0.0, 0.0),
+    (0.0, 90.0),
+    (0.0, -30.0),
+    (3.0, -68.0),
+    (0.0, -150.0),
+    (0.0, -161.0),
+    (0.0, -320.0),
+    (0.0, -850.0),
+    (24.0, -150.0),
+    (60.0, 90.0),
+    (120.0, -70.0),
+    (-120.0, 90.0),
+    (-180.0, -150.0),
+    (60.0, 20.0),
+    // Between the winding lanes, and in the grid.
+    (-306.0, -10.0),
+    (-374.0, 100.0),
+    (320.0, -30.0),
+    (360.0, 30.0),
+];
+
+/// Puts the bike there, and waits until the ground around it shows itself.
+fn go_to(app: &mut App, x: f32, z: f32) {
+    app.update();
+    for _ in 0..3 {
+        let height = app.world().resource::<Shape>().0.height(x, z) + 0.6;
+        let world = app.world_mut();
+        let bike = world.query_filtered::<Entity, With<Bike>>().single(world).unwrap();
+        // The smoothing may take it back to where the physics left it.
+        let mut bike = world.entity_mut(bike);
+        bike.remove_with_requires::<TransformInterpolation>();
+        bike.get_mut::<Transform>().unwrap().translation = Vec3::new(x, height, z);
+        app.update();
+    }
+    let world = app.world_mut();
+    let mut waiting = world.query::<&Dressing>();
+    for _ in 0..5_000 {
+        if waiting.iter(app.world()).count() == 0 {
+            app.update();
+            return;
+        }
+        std::thread::sleep(Duration::from_millis(1));
+        app.update();
+    }
+    panic!("the ground around {x}, {z} never shows itself");
+}
+
+fn triangles(mesh: &Mesh) -> Vec<Triangle3d> {
+    mesh.triangles().unwrap().collect()
+}
+
+/// A mesh, where it is, and from how far the camera sees it. Without a range, it always does.
+type Drawn = (Vec3, Option<VisibilityRange>, Vec<Triangle3d>);
+
+/// Every mesh that is not hidden, or only the ones of the ground.
+fn drawn(app: &mut App, only_ground: bool) -> Vec<Drawn> {
+    let world = app.world_mut();
+    let mut looks = world.query::<(
+        &GlobalTransform,
+        &Mesh3d,
+        Option<&MeshMaterial3d<Wet>>,
+        Option<&VisibilityRange>,
+        Option<&Visibility>,
+        Has<Bump>,
+    )>();
+    let meshes = world.resource::<Assets<Mesh>>();
+    let earth = &world.resource::<Earth>().0;
+    looks
+        .iter(world)
+        .filter(|(.., visibility, _)| *visibility != Some(&Visibility::Hidden))
+        // A hump of asphalt has the material of the ground, and stands on it.
+        .filter(|(_, _, material, .., is_bump)| {
+            !only_ground || (!is_bump && material.is_some_and(|it| it.0 == *earth))
+        })
+        .map(|(place, mesh, _, range, ..)| {
+            (place.translation(), range.cloned(), triangles(meshes.get(&mesh.0).unwrap()))
+        })
+        .collect()
+}
+
+fn drawn_ground(app: &mut App) -> Vec<Drawn> {
+    drawn(app, true)
+}
+
+fn is_shown((place, range, _): &Drawn, camera: Vec3) -> bool {
+    range.as_ref().is_none_or(|range| range.is_visible_at_all(camera.distance(*place)))
+}
