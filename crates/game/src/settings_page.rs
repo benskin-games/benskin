@@ -1,5 +1,5 @@
-//! The settings page: the camera, the picture, the look, the thumbs and the language. It is a rail
-//! on the left, so that the player sees each camera as they choose it, or the whole screen when
+//! The settings page, with the dashboard and the volumes in tabs of their own. It is a rail on the
+//! left, so that the player sees each camera as they choose it, or the whole screen when
 //! the game fills the screen.
 //!
 //! It opens at any time, with a finger, the mouse, the keyboard or a gamepad. The ride goes on
@@ -25,6 +25,7 @@ use crate::{
     photo::{Album, PhotoAsk},
     quality::QualityPicker,
     settings::{Spoken, beside},
+    sound::{Group, Volumes},
     touch::{Halves, OnButtons},
     ui::{SMALL, TITLE},
     view::{CHARCOAL, CREAM, RIPE_PLANTAIN},
@@ -78,6 +79,12 @@ pub enum Tab {
     Settings,
     /// [What lies over the street during a ride](crate::dashboard).
     Dashboard,
+    /// [How loud the sounds are](crate::sound).
+    Sound,
+}
+
+impl Tab {
+    const ALL: [Self; 3] = [Self::Settings, Self::Dashboard, Self::Sound];
 }
 
 /// What the player sees over the street, and what the settings page shows.
@@ -163,6 +170,7 @@ impl Page {
         match row {
             Row::Dashboard(Item::MapPlace) => self.tab == Tab::Dashboard && self.places_the_map,
             Row::Dashboard(_) => self.tab == Tab::Dashboard,
+            Row::Volume(_) => self.tab == Tab::Sound,
             Row::Fullscreen => self.tab == Tab::Settings && self.fullscreen,
             _ => self.tab == Tab::Settings,
         }
@@ -172,6 +180,14 @@ impl Page {
     fn turn_to(&mut self, tab: Tab) {
         self.tab = tab;
         self.chosen = Row::ALL.iter().position(|row| self.has(*row)).unwrap_or_default();
+    }
+
+    /// The sounds that the player tries now: those of the volume that is chosen.
+    pub(crate) fn tries(&self) -> Option<Group> {
+        match Row::ALL[self.chosen] {
+            Row::Volume(group) if self.is_open() => Some(group),
+            _ => None,
+        }
     }
 
     /// Whether the player changes the dashboard and sees it beside the page.
@@ -201,10 +217,11 @@ enum Row {
     Thumbs,
     Language,
     Dashboard(Item),
+    Volume(Group),
 }
 
 impl Row {
-    const ALL: [Self; 14] = [
+    const ALL: [Self; 17] = [
         Self::Camera,
         Self::Picture,
         Self::Fullscreen,
@@ -219,6 +236,9 @@ impl Row {
         Self::Dashboard(Item::MoneyPlace),
         Self::Dashboard(Item::Hints),
         Self::Dashboard(Item::Faces),
+        Self::Volume(Group::Effects),
+        Self::Volume(Group::Street),
+        Self::Volume(Group::Radio),
     ];
 
     fn label(self, language: Language) -> &'static str {
@@ -231,6 +251,7 @@ impl Row {
             Self::Thumbs => ("Pouces", "Thumbs"),
             Self::Language => ("Langue", "Language"),
             Self::Dashboard(item) => return item.label(language),
+            Self::Volume(group) => return group.label(language),
         };
         in_language(language, french, english)
     }
@@ -269,6 +290,11 @@ pub(crate) fn quality_name(quality: Quality, language: Language) -> &'static str
     in_language(language, french, english)
 }
 
+/// With a space that does not break, as French asks for.
+fn percent_of(share: f32) -> String {
+    format!("{:.0}\u{a0}%", share * 100.0)
+}
+
 /// Everything that the page changes.
 #[derive(SystemParam)]
 struct Choices<'w> {
@@ -280,6 +306,7 @@ struct Choices<'w> {
     halves: ResMut<'w, Halves>,
     language: ResMut<'w, Spoken>,
     dashboard: ResMut<'w, Dashboard>,
+    volumes: ResMut<'w, Volumes>,
 }
 
 impl Choices<'_> {
@@ -293,14 +320,14 @@ impl Choices<'_> {
                 name("Oui", "On")
             }
             Row::Fullscreen => name("Non", "Off"),
-            // A space that does not break, as French asks for.
-            Row::LookSpeed => format!("{:.0}\u{a0}%", self.look.now().speed * 100.0),
+            Row::LookSpeed => percent_of(self.look.now().speed),
             Row::LookUp if self.look.now().invert_vertical => name("Inversé", "Inverted"),
             Row::LookUp => name("Normal", "Normal"),
             Row::Thumbs if self.halves.swapped => name("Échangés", "Swapped"),
             Row::Thumbs => name("Normaux", "Normal"),
             Row::Language => name("Français", "English"),
             Row::Dashboard(item) => self.dashboard.value(item, language),
+            Row::Volume(group) => percent_of(self.volumes.of(group)),
         }
     }
 
@@ -329,6 +356,7 @@ impl Choices<'_> {
             Row::Thumbs => self.halves.swapped = !self.halves.swapped,
             Row::Language => self.language.0 = beside(&Language::ALL, self.language.0, forward),
             Row::Dashboard(item) => self.dashboard.change(item, forward),
+            Row::Volume(group) => self.volumes.turn(group, forward),
         }
     }
 }
@@ -494,7 +522,7 @@ fn build_page(mut commands: Commands, assets: Res<AssetServer>) {
                 children![
                     (
                         Node { column_gap: px(4), ..default() },
-                        children![tab(Tab::Settings), tab(Tab::Dashboard)],
+                        children![tab(Tab::Settings), tab(Tab::Dashboard), tab(Tab::Sound)],
                     ),
                     (
                         Press::Close,
@@ -621,7 +649,9 @@ enum Ask {
         forward: bool,
     },
     NextCamera,
-    OtherTab,
+    OtherTab {
+        forward: bool,
+    },
 }
 
 /// What the keyboard and the gamepads ask.
@@ -662,7 +692,10 @@ fn ask_of_buttons(page: &Page, keys: &ButtonInput<KeyCode>, pads: &[&Gamepad]) -
         Shows::Map => closes(&[Escape, KeyM, Enter], &[East, DPadUp]),
         Shows::Settings if asks(&[ArrowDown, KeyS], &[DPadDown]) => Some(Ask::Down(1)),
         Shows::Settings if asks(&[ArrowUp, KeyW], &[DPadUp]) => Some(Ask::Down(Row::ALL.len() - 1)),
-        Shows::Settings if asks(&[TabKey], &[LeftTrigger, RightTrigger]) => Some(Ask::OtherTab),
+        Shows::Settings if asks(&[TabKey], &[RightTrigger]) => {
+            Some(Ask::OtherTab { forward: true })
+        }
+        Shows::Settings if asks(&[], &[LeftTrigger]) => Some(Ask::OtherTab { forward: false }),
         Shows::Settings => closes(&[Escape, KeyP, Enter], &[Start, East]).or_else(turn),
     }
 }
@@ -759,8 +792,8 @@ fn drive(
                 page.held = !resting;
             }
             Ask::Press(Press::Turn(tab)) if page.is_open() => page.turn_to(tab),
-            Ask::OtherTab => {
-                let other = if page.tab == Tab::Settings { Tab::Dashboard } else { Tab::Settings };
+            Ask::OtherTab { forward } => {
+                let other = beside(&Tab::ALL, page.tab, forward);
                 page.turn_to(other);
             }
             Ask::Press(Press::Change { row, forward }) if page.is_open() => {
@@ -815,6 +848,7 @@ fn write(page: Res<Page>, choices: Choices, mut texts: Query<(&Words, &mut Text)
             Words::Tab(Tab::Dashboard) => {
                 in_language(language, "Tableau de bord", "Dashboard").into()
             }
+            Words::Tab(Tab::Sound) => in_language(language, "Son", "Sound").into(),
             Words::Play if page.asks_first() => in_language(language, "Retour", "Back").into(),
             Words::Play => in_language(language, "Jouer", "Play").into(),
             Words::Label(row) => row.label(language).into(),
@@ -867,7 +901,7 @@ mod tests {
                 assert!(row >= 336.0, "rows {row} wide on {screen}");
             }
             let fullscreen = fits_every_row(screen.y);
-            for tab in [Tab::Settings, Tab::Dashboard] {
+            for tab in Tab::ALL {
                 let page = Page { tab, fullscreen, places_the_map: fullscreen, ..default() };
                 let rows = Row::ALL.into_iter().filter(|row| page.has(*row)).count();
                 let row = (screen.y - HEADER - 2.0 * PADDING) / rows as f32;

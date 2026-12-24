@@ -24,6 +24,7 @@ use benskin::{
     quality::{MemoryQualityStore, QualityChoice, QualityPlugin, QualityStore},
     settings::{SettingsPlugin, Spoken},
     settings_page::{Page, Press, SettingsPagePlugin, Tab},
+    sound::Volumes,
     store::MemoryStore,
     touch::Halves,
     view::ViewPlugin,
@@ -1031,4 +1032,27 @@ fn a_phone_or_a_browser_has_no_picture_mode() {
     assert!(!button(&mut app, Press::OpenPhoto).1);
     tap(&mut app, KeyCode::KeyF);
     assert!(!takes_pictures(&app) && !app.world().resource::<Time<Virtual>>().is_paused());
+}
+
+#[test]
+fn a_finger_sets_the_volumes_in_their_own_tab() {
+    let mut app = new_app();
+    press(&mut app, Press::Open);
+    press(&mut app, Press::Turn(Tab::Sound));
+    frames(&mut app, 2);
+    // The volumes come after the seven rows of the settings and the seven of the dashboard.
+    press(&mut app, Press::Change { row: 16, forward: false });
+    press(&mut app, Press::Change { row: 14, forward: true });
+    assert_eq!(*app.world().resource::<Volumes>(), Volumes { radio: 0.75, ..Volumes::default() });
+}
+
+#[test]
+fn a_keyboard_goes_to_the_volumes() {
+    let mut app = new_app();
+    tap(&mut app, KeyCode::Escape);
+    tap(&mut app, KeyCode::Tab);
+    tap(&mut app, KeyCode::Tab);
+    tap(&mut app, KeyCode::ArrowDown);
+    tap(&mut app, KeyCode::ArrowLeft);
+    assert_eq!(*app.world().resource::<Volumes>(), Volumes { street: 0.75, ..Volumes::default() });
 }
