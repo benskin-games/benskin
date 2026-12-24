@@ -10,7 +10,7 @@ use super::OUT_OF_SIGHT;
 
 /// How far away the middle of such a part shows on the light levels, in metres. `town.rs` lets things
 /// go at about the same distance.
-pub(super) const FAR_WHEN_LIGHT: f32 = 250.0;
+pub(super) const FAR_WHEN_LIGHT: f32 = 220.0;
 /// Side of a part of the map whose far looks are one mesh, in metres.
 const REGION: f32 = 130.0;
 

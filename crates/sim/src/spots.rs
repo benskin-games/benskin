@@ -116,8 +116,15 @@ impl Places {
         let mut places = Self::default();
         // For each two crossings, which list of `around` belongs to them. Some have no check.
         let mut known: Vec<(Turns, Option<usize>)> = Vec::new();
+        // What stands beside the street that the loop is at: the rest is too far away to ask it.
+        let mut beside: (Option<&Street>, Vec<Lot>) = (None, Vec::new());
         for (street, stand) in &stands {
-            if !has_room_for_the_colleague(stand, &solid) {
+            if beside.0 != Some(*street) {
+                let ground = street.area(ROOM).grown(WARNED + COLLEAGUE_ROOM.1);
+                let near = solid.iter().filter(|it| ground.overlaps(**it)).copied();
+                beside = (Some(*street), near.collect());
+            }
+            if !has_room_for_the_colleague(stand, &beside.1) {
                 continue;
             }
             let around = match ways.choice(street, stand) {
@@ -264,11 +271,16 @@ impl Ways {
         let mut best = vec![(f32::MAX, start); self.stops.len()];
         best[start].0 = 0.0;
         for _ in 0..self.stops.len() {
+            let mut is_shorter = false;
             for &(here, there, seconds) in &self.legs {
                 let seconds = best[here].0 + seconds;
                 if (here, there) != (start, end) && seconds < best[there].0 {
                     best[there] = (seconds, here);
+                    is_shorter = true;
                 }
+            }
+            if !is_shorter {
+                break;
             }
         }
         if best[end].0 == f32::MAX {

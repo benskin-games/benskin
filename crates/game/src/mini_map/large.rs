@@ -296,7 +296,7 @@ mod tests {
         let mut large = Large::default();
         large.drag(Vec2::ZERO, Vec2::new(-1e6, 0.0), 1e6);
         large.stay_on(&Map::first(1));
-        assert_eq!((large.scale, large.at.x), (*SCALES.end(), 534.0));
+        assert_eq!((large.scale, large.at.x), (*SCALES.end(), 994.0));
     }
 
     #[test]

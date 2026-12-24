@@ -37,6 +37,10 @@ const ASPHALT: [f32; 3] = [1.3, ASPHALT_FROM, -1.2];
 const MAIN_SIDES: (f32, f32) = (19.0, STRIP);
 /// The same for the other streets.
 const SIDES: (f32, f32) = (5.0, SIDE_STREET);
+/// How far from its ends a main street starts to become as narrow as the others.
+const NARROWS: f32 = 20.0;
+/// How much of the unevenness of the ground remains at the very end of a main street.
+const LEFT_AT_THE_ENDS: f32 = 0.5;
 /// Half the width of the uneven ground of a street that is not a main one.
 /// Its houses start there.
 pub const SIDE_STREET: f32 = 8.0;
@@ -288,7 +292,7 @@ impl Relief {
             let (across, along) = bump.locate(x, z);
             smooth(level, rough, along.max(across - LEVEL_BESIDE_A_BUMP))
         });
-        let share = share.fold(1.0, f32::min);
+        let share = share.fold(self.flatter_at_the_ends(x, z), f32::min);
         let swell = SWELL_HEIGHT * noise(seed, x / SWELL_LENGTH, z / SWELL_LENGTH);
         let bumps = ROUGH_HEIGHT * noise(seed ^ 0x17, x / ROUGH_LENGTH, z / ROUGH_LENGTH);
         let quality = self.quality(x, z);
@@ -301,6 +305,17 @@ impl Relief {
         if self.streets.is_empty() { WORN } else { quality(&self.streets, x, z) }
     }
 
+    /// How much of the unevenness remains near an end of a main street. The ground is made of other
+    /// cells there than on the street that goes on, and a small unevenness fits both.
+    fn flatter_at_the_ends(&self, x: f32, z: f32) -> f32 {
+        let main = self.streets.iter().filter(|street| street.main);
+        let away = main.map(|street| {
+            let along = street.locate(x, z).along;
+            along.abs().min((street.length() - along).abs())
+        });
+        mix(LEFT_AT_THE_ENDS, 1.0, smooth(0.0, NARROWS, away.fold(NARROWS, f32::min)))
+    }
+
     /// How uneven the ground is: 1 on the streets, and 0 on the level yards behind the houses.
     fn sides(&self, x: f32, z: f32) -> f32 {
         if self.streets.is_empty() {
@@ -308,7 +323,10 @@ impl Relief {
         }
         let sides = self.streets.iter().map(|street| {
             let place = street.locate(x, z);
-            let (from, to) = if street.main { MAIN_SIDES } else { SIDES };
+            let to_an_end = place.along.min(street.length() - place.along);
+            // Near its ends, a main street is as narrow as the street that goes on from there.
+            let wide = if street.main { smooth(0.0, NARROWS, to_an_end) } else { 0.0 };
+            let (from, to) = (mix(SIDES.0, MAIN_SIDES.0, wide), mix(SIDES.1, MAIN_SIDES.1, wide));
             1.0 - smooth(from, to, place.across.abs().max(place.beyond))
         });
         sides.fold(0.0, f32::max)

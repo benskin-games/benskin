@@ -88,9 +88,11 @@ pub(super) fn lanes(seed: u32, old: &[Vec<Street>]) -> Vec<Vec<Street>> {
 fn market() -> Vec<Vec<Street>> {
     vec![
         lane(&[(0.0, 300.0), (0.0, 510.0)], 0.2, Life::Trade),
-        lane(&[(-190.0, 430.0), (190.0, 430.0)], 0.15, Life::Trade),
+        // The stalls are west of the hall. Both sides full of them are too much for a phone.
+        lane(&[(-190.0, 430.0), (0.0, 430.0)], 0.15, Life::Trade),
+        lane(&[(0.0, 430.0), (190.0, 430.0)], 0.15, Life::OldHomes),
         lane(&[(-140.0, 350.0), (140.0, 350.0)], 0.1, Life::OldHomes),
-        lane(&[(-140.0, 510.0), (140.0, 510.0)], 0.05, Life::Trade),
+        lane(&[(-140.0, 510.0), (140.0, 510.0)], 0.05, Life::OldHomes),
         lane(
             &[(-140.0, 350.0), (-152.0, 390.0), (-140.0, 430.0), (-128.0, 470.0), (-140.0, 510.0)],
             0.1,
@@ -101,7 +103,7 @@ fn market() -> Vec<Vec<Street>> {
             0.3,
             Life::Homes,
         ),
-        lane(&[(-70.0, 350.0), (-60.0, 390.0), (-70.0, 430.0)], 0.05, Life::Trade),
+        lane(&[(-70.0, 350.0), (-60.0, 390.0), (-70.0, 430.0)], 0.05, Life::OldHomes),
         lane(&[(70.0, 430.0), (60.0, 470.0), (70.0, 510.0)], 0.05, Life::OldHomes),
         lane(&[(0.0, 510.0), (-10.0, 550.0), (0.0, 590.0)], 0.1, Life::Quiet),
     ]

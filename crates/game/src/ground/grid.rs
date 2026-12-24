@@ -121,12 +121,9 @@ impl Grid {
 /// Every stretch of road of a map.
 #[must_use]
 pub fn stretches(map: &Map) -> Vec<Stretch> {
-    let (main, others): (Vec<&Street>, Vec<&Street>) =
-        map.streets.iter().partition(|street| street.main);
+    let others: Vec<&Street> = map.streets.iter().filter(|street| !street.main).collect();
     // The ground of a street is uneven up to there.
     let sides: Vec<Lot> = others.iter().map(|street| street.area(0.0).grown(SIDE_STREET)).collect();
-    // The main street is uneven past its two ends too, where other streets go on.
-    let past_the_ends: Vec<Lot> = main.iter().map(|street| street.area(0.0).grown(STRIP)).collect();
 
     let (far, near) = ends_of_the_strip(map);
     let pieces: Vec<_> = middles(far, near)
@@ -145,9 +142,6 @@ pub fn stretches(map: &Map) -> Vec<Stretch> {
         .into_iter()
         .filter_map(|middle| {
             let square = Area::around(middle, (HALF_PIECE, HALF_PIECE));
-            if past_the_ends.iter().any(|end| end.overlaps(square)) {
-                return Some(Piece { road: Road::Crossing, middle });
-            }
             let mut here = others.iter().zip(&sides).filter(|(_, side)| side.overlaps(square));
             let (street, _) = here.next()?;
             let ahead = street.ahead();
@@ -220,26 +214,43 @@ pub fn yards(map: &Map) -> Vec<(f32, f32)> {
     yards
 }
 
-/// Two triangles for each row of yards along `x`, as corners around the origin of the map. The
-/// yards are level, so one large triangle looks the same as many small ones.
+/// Two triangles for each block of yards, as corners around the origin of the map. The yards are
+/// level, so one large triangle looks the same as many small ones.
 #[must_use]
 pub fn yards_grid(map: &Map) -> (Vec<Vec3>, Vec<[u32; 3]>) {
-    let yards = yards(map);
     let (mut corners, mut triangles) = (Vec::new(), Vec::new());
-    let next = |one: &(f32, f32), other: &(f32, f32)| {
-        one.1 == other.1 && other.0 - one.0 < PIECE_LENGTH * 1.5
-    };
-    for row in yards.chunk_by(next) {
-        let (Some(&(left, z)), Some(&(right, _))) = (row.first(), row.last()) else { continue };
+    for block in blocks(&yards(map)) {
         let first = corners.len() as u32;
-        let half = PIECE_LENGTH / 2.0;
-        let (left, right) = (left - half, right + half);
+        let (low, high) = (block.low, block.high);
         corners.extend(
-            [(left, z - half), (right, z - half), (left, z + half), (right, z + half)]
+            [(low.0, low.1), (high.0, low.1), (low.0, high.1), (high.0, high.1)]
                 .map(|(x, z)| Vec3::new(x, 0.0, z)),
         );
         triangles.push([first, first + 2, first + 1]);
         triangles.push([first + 1, first + 2, first + 3]);
     }
     (corners, triangles)
+}
+
+/// The rows of these squares, and rows with the same two ends as one block.
+fn blocks(yards: &[(f32, f32)]) -> Vec<Area> {
+    let half = PIECE_LENGTH / 2.0;
+    let next = |one: &(f32, f32), other: &(f32, f32)| {
+        one.1 == other.1 && other.0 - one.0 < PIECE_LENGTH * 1.5
+    };
+    let mut blocks: Vec<Area> = Vec::new();
+    for row in yards.chunk_by(next) {
+        let (Some(&(left, z)), Some(&(right, _))) = (row.first(), row.last()) else { continue };
+        let (left, right) = (left - half, right + half);
+        let above = blocks
+            .iter_mut()
+            .find(|above| above.high.1 == z - half && above.low.0 == left && above.high.0 == right);
+        match above {
+            Some(above) => above.high.1 = z + half,
+            None => {
+                blocks.push(Area { low: (left, z - half), high: (right, z + half) });
+            }
+        }
+    }
+    blocks
 }
