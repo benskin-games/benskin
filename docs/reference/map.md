@@ -87,7 +87,7 @@ stand close and a villa takes more room. Every building looks at its street.
 | Washing on a line, pots on a fire | Beside one house in three, and in front of one kitchen in two |
 | Large signs | Beside the road out, where each part of it begins |
 | A large bus with a broken engine | Beside the road out, 75 metres from its start. A branch lies 13 metres behind it, to warn the other drivers |
-| Road works | Beside the heavy axis, near its end in the new quarter: two parts of a concrete wall, two cones and a sign before them |
+| Road works | Beside the heavy axis, near its end in the new quarter: two parts of a concrete wall between two barriers of planks, with two cones, two oil drums and a sign before them. All but the wall and the sign fly off when a bike hits them |
 | Warning sign | Where the good road out ends |
 
 `crates/game/src/town_look/` says which models each of them is made of, and where its light bulbs
