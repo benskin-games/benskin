@@ -70,11 +70,27 @@ pub mod weather;
 mod wet;
 mod work;
 
+/// What gives the world its solid things at the start, in this order. The physics adds up its forces
+/// in the order in which they came, and the last digit of a sum depends on that. Without an order, a
+/// plugin that only draws could change a ride.
+#[derive(SystemSet, Debug, Clone, Copy, PartialEq, Eq, Hash)]
+pub(crate) enum Builds {
+    Ground,
+    Edge,
+    Street,
+    Kiosk,
+    Workshop,
+    Bench,
+    Bike,
+}
+
 /// Everything that moves, without anything that draws.
 pub struct SimulationPlugin;
 
 impl Plugin for SimulationPlugin {
     fn build(&self, app: &mut App) {
+        use Builds::{Bench, Bike, Edge, Ground, Kiosk, Street, Workshop};
+        app.configure_sets(Startup, (Ground, Edge, Street, Kiosk, Workshop, Bench, Bike).chain());
         app.add_plugins((
             PhysicsPlugins::default(),
             bike::BikePlugin,

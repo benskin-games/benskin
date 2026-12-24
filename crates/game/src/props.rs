@@ -28,7 +28,8 @@ pub struct PropsPlugin;
 
 impl Plugin for PropsPlugin {
     fn build(&self, app: &mut App) {
-        app.add_systems(Startup, spawn).add_systems(PreUpdate, stand_on_the_ground);
+        app.add_systems(Startup, spawn.in_set(crate::Builds::Bench))
+            .add_systems(PreUpdate, stand_on_the_ground);
     }
 }
 
