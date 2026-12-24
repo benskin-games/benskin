@@ -237,6 +237,13 @@ impl Soup {
         self.0.first().map_or([1.0; 4], |it| it.color)
     }
 
+    /// The middle of the box around it.
+    pub(crate) fn middle(&self) -> Vec3 {
+        let corners = || self.0.iter().flat_map(|it| it.corners);
+        let low = corners().reduce(Vec3::min).unwrap_or_default();
+        low.midpoint(corners().reduce(Vec3::max).unwrap_or_default())
+    }
+
     pub(crate) fn len(&self) -> usize {
         self.0.len()
     }

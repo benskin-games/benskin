@@ -1,0 +1,178 @@
+//! Looks at the models of the other riders: who rides, what they carry and what their arms say.
+
+use std::time::{Duration, Instant};
+
+use benskin::{
+    SimulationPlugin,
+    bike::Controls,
+    client::Passenger,
+    ground::Shape,
+    quality::QualityChoice,
+    rider_models::RiderModelsPlugin,
+    riders::{OtherRider, RidersPlugin, Traffic, the_same_way},
+    riders_view::RidersViewPlugin,
+    view::ViewPlugin,
+    walking::{Model, Shown, StandIn, WalkingPlugin},
+};
+use benskin_sim::{quality::Quality, relief::Relief, traffic::Manner};
+use bevy::{
+    log::LogPlugin,
+    prelude::*,
+    render::{RenderPlugin, settings::WgpuSettings},
+    time::TimeUpdateStrategy,
+    winit::WinitPlugin,
+};
+
+const LONGEST_LOAD: Duration = Duration::from_secs(60);
+/// The rider starts just ahead of the player, who stands still.
+const AHEAD: f32 = -4.0;
+
+/// Flat ground with this one rider, but no window and no graphics card.
+fn game(asset_folder: &str, manner: Manner) -> (App, Entity) {
+    let mut app = App::new();
+    app.add_plugins((
+        DefaultPlugins
+            .set(AssetPlugin { file_path: asset_folder.into(), ..default() })
+            .set(RenderPlugin {
+                render_creation: WgpuSettings { backends: None, ..default() }.into(),
+                ..default()
+            })
+            .disable::<WinitPlugin>()
+            .disable::<LogPlugin>(),
+        SimulationPlugin,
+        ViewPlugin,
+        RidersPlugin,
+        RidersViewPlugin,
+        WalkingPlugin,
+        RiderModelsPlugin,
+    ))
+    .insert_resource(Traffic::EMPTY)
+    .insert_resource(TimeUpdateStrategy::ManualDuration(Duration::ZERO))
+    .insert_resource(Shape(Relief::flat()))
+    .insert_resource(Controls { throttle: 0.0, steer: 0.0 });
+    app.finish();
+    app.cleanup();
+    app.update();
+    let rider = the_same_way(&Shape(Relief::flat()), manner, 1, 0, AHEAD);
+    let rider = app.world_mut().spawn(rider).id();
+    (app, rider)
+}
+
+/// The same once everyone on this bike has their model. No time passed until then.
+fn loaded(manner: Manner) -> (App, Entity) {
+    let (mut app, rider) = game("assets", manner);
+    let start = Instant::now();
+    while models(&app, rider).is_empty() || !models(&app, rider).iter().all(|it| it.1) {
+        assert!(start.elapsed() < LONGEST_LOAD, "a model never came");
+        app.update();
+    }
+    app.insert_resource(TimeUpdateStrategy::ManualDuration(Duration::from_millis(16)));
+    app.update();
+    app.update();
+    (app, rider)
+}
+
+/// The models of a rider, and whether each one is there.
+fn models(app: &App, rider: Entity) -> Vec<(Model, bool)> {
+    let world = app.world();
+    let children = world.get::<Children>(rider).into_iter().flatten();
+    children
+        .filter_map(|&it| Some((*world.get::<Model>(it)?, world.entity(it).contains::<Shown>())))
+        .collect()
+}
+
+/// Whether the boxes and the models of a rider can be seen.
+fn looks(app: &App, rider: Entity) -> (bool, bool) {
+    let world = app.world();
+    let seen = |is_box: bool| {
+        world.get::<Children>(rider).into_iter().flatten().any(|&it| {
+            let it = world.entity(it);
+            let is_kind = if is_box { it.contains::<StandIn>() } else { it.contains::<Model>() };
+            is_kind && it.get::<Visibility>() != Some(&Visibility::Hidden)
+        })
+    };
+    (seen(true), seen(false))
+}
+
+/// Where a bone of the rider is, from the middle of the bike, which goes towards `-z`.
+fn bone(app: &mut App, rider: Entity, name: &str) -> Option<Vec3> {
+    let world = app.world_mut();
+    let mut children = world.query::<&Children>();
+    let mut parts = world.query::<(&Name, &GlobalTransform)>();
+    let place = children
+        .query(world)
+        .iter_descendants(rider)
+        .filter_map(|part| parts.get(world, part).ok())
+        .find(|(it, _)| it.as_str() == format!("mixamorig:{name}"))
+        .map(|(_, place)| place.translation())?;
+    let bike = world.get::<GlobalTransform>(rider)?;
+    Some(bike.affine().inverse().transform_point3(place))
+}
+
+#[test]
+fn a_rider_sits_on_the_bike_with_both_hands_on_the_handlebar() {
+    let (mut app, rider) = loaded(Manner::Ordinary);
+    assert_eq!(looks(&app, rider), (false, true), "the model takes the place of the boxes");
+    let [left, right] = ["LeftHand", "RightHand"].map(|hand| bone(&mut app, rider, hand).unwrap());
+    let hips = bone(&mut app, rider, "Hips").unwrap();
+    assert!(left.x < -0.2 && right.x > 0.2, "{left} and {right}");
+    assert!(
+        (left.y - right.y).abs() < 0.1 && left.z < hips.z - 0.2,
+        "{left} and {right}, hips {hips}"
+    );
+}
+
+#[test]
+fn an_arm_shows_what_a_rider_is_about_to_do() {
+    let (mut app, rider) = loaded(Manner::ThreeClients);
+    for _ in 0..1500 {
+        app.update();
+        let signals = app.world().get::<OtherRider>(rider).unwrap().signals();
+        let hands = ["LeftHand", "RightHand"].map(|hand| bone(&mut app, rider, hand).unwrap());
+        let head = bone(&mut app, rider, "Head").unwrap();
+        let is_out = hands.iter().any(|hand| hand.x.abs() > 0.65);
+        let is_up = hands.iter().any(|hand| hand.y > head.y + 0.1);
+        if signals.arm_out.is_some() && is_out || signals.arm_up && is_up {
+            return;
+        }
+        let has_signal = signals.arm_out.is_some() || signals.arm_up;
+        assert!(has_signal || !(is_out || is_up), "an arm moves without a signal");
+    }
+    panic!("no signal in 24 seconds");
+}
+
+#[test]
+fn the_loads_are_people_and_a_goat() {
+    let (app, rider) = loaded(Manner::ThreeClients);
+    let clients = models(&app, rider).into_iter().filter(|(it, _)| {
+        matches!(
+            it,
+            Model::Passenger(
+                Passenger::LateStudent | Passenger::Grandfather | Passenger::GoatOwner
+            )
+        )
+    });
+    assert_eq!(clients.count(), 3);
+    let (app, rider) = loaded(Manner::WithGoat);
+    assert!(models(&app, rider).iter().any(|(it, _)| *it == Model::Goat));
+}
+
+#[test]
+fn on_the_lowest_tier_three_clients_stay_boxes() {
+    let (mut app, rider) = loaded(Manner::ThreeClients);
+    app.insert_resource(QualityChoice(Quality::Low));
+    for _ in 0..3 {
+        app.update();
+    }
+    assert_eq!(looks(&app, rider), (true, false));
+}
+
+#[test]
+fn without_the_files_the_boxes_stay() {
+    let (mut app, rider) = game("no-such-folder", Manner::Ordinary);
+    let start = Instant::now();
+    while start.elapsed() < Duration::from_secs(2) {
+        app.update();
+    }
+    assert_eq!(looks(&app, rider), (true, false));
+}

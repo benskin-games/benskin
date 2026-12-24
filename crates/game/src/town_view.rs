@@ -230,7 +230,7 @@ fn far_range(far: &FarTown, tier: Quality) -> VisibilityRange {
 }
 
 /// The colour of the texture there, linear.
-fn texel(image: &Image, at: Vec2) -> [f32; 4] {
+pub(crate) fn texel(image: &Image, at: Vec2) -> [f32; 4] {
     let size = image.size();
     let last = size.max(UVec2::ONE) - UVec2::ONE;
     let at = (at * size.as_vec2()).as_uvec2().min(last);

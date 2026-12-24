@@ -39,6 +39,7 @@ pub mod puffs;
 pub mod purse;
 pub mod purse_view;
 pub mod quality;
+pub mod rider_models;
 pub mod riders;
 pub mod riders_view;
 pub mod rides;
@@ -118,6 +119,7 @@ pub fn add_game_plugins(app: &mut App, store: impl quality::QualityStore) {
             driver_view::DriverViewPlugin,
             town_view::TownViewPlugin,
             passenger_view::PassengerViewPlugin,
+            rider_models::RiderModelsPlugin,
         ),
         quality::QualityPlugin::new(store),
     ));
