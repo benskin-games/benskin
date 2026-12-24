@@ -1,8 +1,10 @@
 //! The water on the street: how it moves when something touches it, and what it mirrors.
 
+use benskin_sim::quality::Level;
 use bevy::{
     asset::{RenderAssetUsages, embedded_asset, embedded_path},
     image::{ImageAddressMode, ImageSampler, ImageSamplerDescriptor},
+    mesh::MeshTag,
     pbr::{ExtendedMaterial, MaterialExtension},
     prelude::*,
     render::render_resource::{AsBindGroup, Extent3d, ShaderType, TextureDimension, TextureFormat},
@@ -83,6 +85,15 @@ pub(crate) fn pool() -> Pool {
         ..default()
     };
     Pool { base, extension: Ripples::default() }
+}
+
+/// What the earth under a puddle does to its water: the colour of the soaked earth, and how clear the
+/// water stays, from 0 to 1. `water.wesl` unpacks it.
+pub(crate) fn made_of(mud: Vec3, clear: f32) -> MeshTag {
+    // The eye sees small steps between dark colours, and the square root keeps them.
+    let [red, green, blue] = mud.map(f32::sqrt).to_array();
+    let parts = [red, green, blue, clear].map(|part| (part.clamp(0.0, 1.0) * 255.0).round() as u8);
+    MeshTag::new(u32::from_le_bytes(parts))
 }
 
 /// The water that moves around the player, and its picture for the shaders.
@@ -184,7 +195,8 @@ fn find_riders(
 
 /// Only a strong enough chip draws the street twice.
 fn choose(tier: Option<Res<QualityChoice>>, mut mirror: ResMut<Mirror>) {
-    mirror.is_on = tier.is_some_and(|tier| !tier.level().is_light());
+    mirror.is_on = tier.as_ref().is_some_and(|tier| !tier.level().is_light());
+    mirror.shows_copies = tier.is_some_and(|tier| tier.level() == Level::Medium);
 }
 
 /// A smaller change of the weather is not seen, and costs an upload.
@@ -268,6 +280,16 @@ mod tests {
         let (muzzle, pig) = (dent(0.15), dent(0.9));
         assert!(pig.0 > 2.0 * muzzle.0 && pig.1 > 3.0 * muzzle.1);
         assert_eq!(dent(7.0), dent(1.0));
+    }
+
+    #[test]
+    fn a_puddle_carries_the_colour_of_its_earth() {
+        let (mud, clear) = (Vec3::new(0.147, 0.032, 0.0097), 0.25);
+        let parts = made_of(mud, clear).value.to_le_bytes().map(|part| f32::from(part) / 255.0);
+        for (part, color) in parts.into_iter().zip(mud.to_array()) {
+            assert!((part * part - color).abs() < 0.002, "{part} for {color}");
+        }
+        assert!((parts[3] - clear).abs() < 0.003);
     }
 
     /// Whether the picture of the water still shows no wave after something touched it here.

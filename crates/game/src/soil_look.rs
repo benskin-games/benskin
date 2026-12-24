@@ -13,6 +13,8 @@ use crate::ground_look::{byte, image, surface_color};
 
 /// Metres between two texels of the picture that says which earth lies where.
 const APART: f32 = 6.0;
+/// The light that comes back from the grains of earth in muddy water, whatever their colour.
+const MILKY: Vec3 = Vec3::new(0.34, 0.26, 0.17);
 
 /// The look of one kind of earth. `wet.wesl` reads it: the last number of each colour is a share
 /// from 0 to 1 of something else.
@@ -26,6 +28,8 @@ pub(crate) struct Look {
     pub(crate) mud: Vec4,
     /// The colour of its stones or spots, then how soft it is: 1 for sand that blows.
     pub(crate) stone: Vec4,
+    /// The share of the rain that it drinks, then nothing.
+    pub(crate) rain: Vec4,
 }
 
 /// A colour with a share in place of its alpha.
@@ -36,48 +40,56 @@ fn with(color: Color, share: f32) -> Vec4 {
 /// How a kind of earth looks.
 pub(crate) fn look(soil: Soil) -> Look {
     let rgb = Color::srgb_u8;
+    let rain = Vec4::X * soil.drinks();
     match soil {
         Soil::Laterite => Look {
             loose: with(surface_color(Surface::Dust), 1.0),
             firm: with(surface_color(Surface::RedEarth), 0.15),
             mud: with(surface_color(Surface::WetEarth), 0.05),
             stone: with(rgb(0x73, 0x35, 0x29), 0.2),
+            rain,
         },
         Soil::RedClay => Look {
             loose: with(rgb(0xb3, 0x65, 0x3d), 0.15),
             firm: with(rgb(0x9a, 0x48, 0x32), 0.05),
             mud: with(rgb(0x71, 0x38, 0x20), 0.35),
             stone: with(rgb(0xb7, 0x62, 0x48), 0.1),
+            rain,
         },
         Soil::ValleyClay => Look {
             loose: with(rgb(0xa7, 0x90, 0x72), 0.3),
             firm: with(rgb(0x87, 0x77, 0x64), 0.0),
             mud: with(rgb(0x4f, 0x46, 0x3e), 0.6),
             stone: with(rgb(0x8c, 0x51, 0x36), 0.1),
+            rain,
         },
         Soil::CoastSand => Look {
             loose: with(rgb(0xac, 0x8f, 0x67), 0.1),
             firm: with(rgb(0x9b, 0x72, 0x36), 0.0),
             mud: with(rgb(0x59, 0x44, 0x2c), 0.0),
             stone: with(rgb(0xd6, 0xc6, 0xaf), 0.8),
+            rain,
         },
         Soil::Volcanic => Look {
             loose: with(rgb(0x6e, 0x5d, 0x4b), 0.8),
             firm: with(rgb(0x54, 0x45, 0x35), 1.0),
             mud: with(rgb(0x37, 0x30, 0x29), 0.0),
             stone: with(rgb(0x68, 0x5f, 0x55), 0.1),
+            rain,
         },
         Soil::PaleSand => Look {
             loose: with(rgb(0xc2, 0xaa, 0x8b), 0.05),
             firm: with(rgb(0xa7, 0x90, 0x72), 0.0),
             mud: with(rgb(0x73, 0x5c, 0x41), 0.0),
             stone: with(rgb(0xac, 0x8f, 0x67), 1.0),
+            rain,
         },
         Soil::CrackedClay => Look {
             loose: with(rgb(0x9b, 0x92, 0x88), 0.1),
             firm: with(rgb(0x81, 0x78, 0x6f), 0.0),
             mud: with(rgb(0x4f, 0x46, 0x3e), 1.0),
             stone: with(rgb(0xd6, 0xc6, 0xaf), 0.0),
+            rain,
         },
     }
 }
@@ -88,11 +100,25 @@ pub(crate) fn looks(soils: &Soils) -> [Look; MOST_SOILS] {
     std::array::from_fn(|at| kinds.get(at).map_or_else(Look::default, |&soil| look(soil)))
 }
 
+/// One colour of the kinds of earth that mix here.
+fn mixed(soils: &Soils, at: Vec2, color: impl Fn(Look) -> Vec4) -> Vec3 {
+    let looks = looks(soils).into_iter().zip(soils.shares(at.x, at.y));
+    looks.map(|(look, share)| color(look).truncate() * share).sum()
+}
+
 /// The colour of the dust that rises here.
 pub(crate) fn dust(soils: &Soils, at: Vec2) -> Color {
-    let looks = looks(soils).into_iter().zip(soils.shares(at.x, at.y));
-    let mixed = looks.map(|(look, share)| look.loose.truncate() * share).sum::<Vec3>();
-    LinearRgba::from_vec3(mixed).into()
+    LinearRgba::from_vec3(mixed(soils, at, |look| look.loose)).into()
+}
+
+/// The colour of the soaked earth here.
+pub(crate) fn mud(soils: &Soils, at: Vec2) -> Vec3 {
+    mixed(soils, at, |look| look.mud)
+}
+
+/// The colour of muddy water that flies through the air here, on a white day.
+pub(crate) fn muddy_water(soils: &Soils, at: Vec2) -> Color {
+    LinearRgba::from_vec3(mud(soils, at) + MILKY).into()
 }
 
 /// A picture of how much of each kind of earth lies where. It covers the same metres as a cover

@@ -9,9 +9,11 @@ use super::{BIKE_RED, CHARCOAL, CREAM, DRIVER_SIZE, Pools};
 use crate::{
     bike,
     client::{self, Client},
+    ground::Town,
     hazard::Puddle,
     mirror::not_mirrored,
     passenger_view::Sits,
+    soil_look, water,
 };
 
 /// The grey-box shape and colour of every `Body`.
@@ -52,15 +54,22 @@ pub(super) fn dress<Body: Component>(
     }
 }
 
+/// Things of this kind that nobody sees yet.
+type Bare<Kind> = (With<Kind>, Without<Mesh3d>);
+
 pub(super) fn dress_puddles(
     mut commands: Commands,
     pools: Res<Pools>,
-    puddles: Query<Entity, (With<Puddle>, Without<Mesh3d>)>,
+    town: Res<Town>,
+    puddles: Query<(Entity, &Transform), Bare<Puddle>>,
 ) {
-    for puddle in &puddles {
-        let look =
-            (Mesh3d(pools.mesh.clone()), MeshMaterial3d(pools.material.clone()), not_mirrored());
-        commands.entity(puddle).insert(look);
+    for (puddle, place) in &puddles {
+        let at = place.translation.xz();
+        let soils = town.0.soils();
+        // Sand sinks, so water on earth that drinks well stays clear. Clay floats.
+        let earth = water::made_of(soil_look::mud(&soils, at), soils.drinks(at.x, at.y));
+        let look = (Mesh3d(pools.mesh.clone()), MeshMaterial3d(pools.material.clone()));
+        commands.entity(puddle).insert((look, earth, not_mirrored()));
     }
 }
 

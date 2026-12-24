@@ -101,8 +101,10 @@ const BY_DAY: f32 = 0.45;
 /// The lamps of the bike of another rider, in front and behind, seen from its middle.
 pub(crate) const BIKE_LAMPS: LampPlaces =
     LampPlaces { front: &[Vec3::new(0.0, 0.35, -1.0)], back: &[Vec3::new(0.0, 0.05, 1.0)] };
-const FRONT_GLOW: Glow = Glow { radius: 1.3, strength: 0.0, is_beam: true, hue: Hue::Warm };
-const TAIL_GLOW: Glow = Glow { radius: 0.8, strength: 0.0, is_beam: true, hue: Hue::Red };
+pub(crate) const FRONT_GLOW: Glow =
+    Glow { radius: 1.3, strength: 0.0, is_beam: true, hue: Hue::Warm };
+pub(crate) const TAIL_GLOW: Glow =
+    Glow { radius: 0.8, strength: 0.0, is_beam: true, hue: Hue::Red };
 /// The red lamp behind the player's bike, seen from the ground under its middle.
 const PLAYER_TAIL: Vec3 = Vec3::new(0.0, 0.72, 0.8);
 
@@ -114,9 +116,9 @@ pub(crate) struct LampPlaces {
     pub(crate) back: &'static [Vec3],
 }
 
-/// One lamp of such a vehicle.
+/// The glow of one lamp of a vehicle. It hangs from the vehicle, and follows its switch.
 #[derive(Component)]
-struct VehicleLamp;
+pub(crate) struct VehicleLamp;
 
 /// The red lamp behind the player's bike.
 #[derive(Component)]
@@ -296,7 +298,7 @@ fn give_the_bike_a_headlamp(mut commands: Commands, bikes: Query<Entity, Added<B
 }
 
 /// A lamp here that shines towards `+z`.
-fn facing_back(at: Vec3) -> Transform {
+pub(crate) fn facing_back(at: Vec3) -> Transform {
     Transform::from_translation(at).with_rotation(Quat::from_rotation_y(PI))
 }
 
@@ -465,9 +467,8 @@ mod tests {
     use super::*;
     use crate::{street, town};
 
-    /// How bright each lamp of the map is for a camera at `x`, `z`.
-    fn shares(x: f32, z: f32, at_once: u8) -> Vec<f32> {
-        let lamps = street::map().lamps();
+    /// How bright each of these lamps is for a camera at `x`, `z`.
+    fn shares(lamps: &[map::StreetLamp], x: f32, z: f32, at_once: u8) -> Vec<f32> {
         let away = |lamp: &map::StreetLamp| (lamp.at.0 - x).hypot(lamp.at.1 - z);
         let reach = reach_of_lamps(lamps.iter().map(away), at_once);
         lamps.iter().map(|lamp| share_at(away(lamp), reach, LIGHTS_UP_OVER)).collect()
@@ -475,12 +476,14 @@ mod tests {
 
     #[test]
     fn no_level_lights_more_lamps_than_it_can_pay_for() {
+        let lamps = street::map().lamps();
         for level in Level::ALL {
             let at_once = level.settings().street_lamps;
             for metre in -300..=300i16 {
                 let metre = f32::from(metre);
                 for (x, z) in [(0.0, metre), (metre, -150.0), (metre, 90.0), (120.0, metre)] {
-                    let lit = shares(x, z, at_once).into_iter().filter(|share| *share > 0.0);
+                    let lit =
+                        shares(&lamps, x, z, at_once).into_iter().filter(|share| *share > 0.0);
                     assert!(lit.count() <= usize::from(at_once), "{level:?} at {x}, {z}");
                 }
             }
@@ -489,8 +492,9 @@ mod tests {
 
     #[test]
     fn a_lamp_lights_up_slowly_as_the_player_comes_closer() {
+        let lamps = street::map().lamps();
         for metre in -1_200..=1_200i16 {
-            let at = |step: i16| shares(0.5, f32::from(step) / 4.0, 4);
+            let at = |step: i16| shares(&lamps, 0.5, f32::from(step) / 4.0, 4);
             for (one, next) in at(metre).into_iter().zip(at(metre + 1)) {
                 assert!((one - next).abs() < 0.1, "{one} then {next} at {metre}");
             }

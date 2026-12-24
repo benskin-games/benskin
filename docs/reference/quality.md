@@ -43,6 +43,8 @@ are the same on all of them.
 
 For the real mirror, the game draws the street a second time, from below. It does so while a puddle is
 close or the street is flooded. That picture has no ground, no grass and no shadows.
+It leaves out what looks small from the camera: a person beyond 20 metres, a house beyond 100. On
+Medium, it shows simple copies of the houses.
 
 To make something stir the water, send `Stirs`, or give it `Wades` when it walks. Both are in
 `crates/game/src/stir.rs`.

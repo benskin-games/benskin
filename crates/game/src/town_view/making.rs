@@ -26,7 +26,7 @@ use crate::{
     shade::Tree,
     smooth,
     soup::{Soup, Spare},
-    town_detail::Better,
+    town_detail::{Better, Grade, copy_of},
     town_look::{Look, Part},
     work::{self, Work},
 };
@@ -64,8 +64,8 @@ pub(super) struct Made {
     pub(super) whole: Vec<(Look, Soup)>,
     /// The dark patch that each look leaves on the ground.
     pub(super) patches: HashMap<Look, Mesh>,
-    /// The light that comes through the parasols.
-    pub(super) cloth: HashMap<Look, Mesh>,
+    /// The light that comes through the parasols: for the plain copy, and for the round one.
+    pub(super) cloth: HashMap<Look, [Mesh; 2]>,
     /// The far looks of what people built, for each part of the map, and the middle of that part.
     pub(super) far: Vec<(Region, Mesh)>,
     /// The textures of the looks that have one.
@@ -79,7 +79,8 @@ pub(super) struct Looks {
     pub(super) meshes: HashMap<Look, [Handle<Mesh>; 3]>,
     pub(super) patches: HashMap<Look, Handle<Mesh>>,
     pub(super) paint: Handle<Finished>,
-    pub(super) cloth: HashMap<Look, Handle<Mesh>>,
+    /// For the plain copy of a parasol, and for the round one, which is larger.
+    pub(super) cloth: HashMap<Look, [Handle<Mesh>; 2]>,
     /// Adds light to what is behind it.
     pub(super) shine: Handle<StandardMaterial>,
     /// The materials of the looks that have a texture.
@@ -279,7 +280,9 @@ fn make_looks(
         let (bulb, Part::Model(name, place)) = look.lit_cloth()? else { return None };
         let mut parasol = Soup::default();
         parasol.add(models.get(name)?, place);
-        Some((look, parasol.shining(bulb, CLOTH)))
+        // A copy gets round where the finish lets the light flow over it.
+        let round = copy_of(&parasol.finished(look.is_plant()), Grade::Round);
+        Some((look, [parasol, round].map(|copy| copy.shining(bulb, CLOTH))))
     });
     let mut looks: HashMap<_, _> =
         soups.iter().map(|(&look, details)| (look, details.each_ref().map(Soup::mesh))).collect();
@@ -358,7 +361,10 @@ pub(super) fn make(
         meshes: looks.map(|(look, details)| (look, details.map(|it| meshes.add(it)))).collect(),
         patches: patches.into_iter().map(|(look, mesh)| (look, meshes.add(mesh))).collect(),
         paint,
-        cloth: cloth.into_iter().map(|(look, mesh)| (look, meshes.add(mesh))).collect(),
+        cloth: cloth
+            .into_iter()
+            .map(|(look, copies)| (look, copies.map(|it| meshes.add(it))))
+            .collect(),
         shine: materials.add(StandardMaterial {
             alpha_mode: AlphaMode::Add,
             unlit: true,
