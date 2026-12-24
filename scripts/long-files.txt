@@ -24,7 +24,6 @@ crates/sim/src/runaway.rs
 crates/sim/src/traffic.rs
 
 # These are over 400 lines only in a pull request that was open when the limit came.
-crates/bench/src/measure.rs #168
 crates/game/src/counter_page.rs #154
 crates/game/src/lamps.rs #215
 crates/game/src/parts_view.rs #205
