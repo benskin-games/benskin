@@ -74,6 +74,8 @@ pub struct Costs {
 pub struct CheckpointTariffs {
     /// Official fine.
     pub fine: i64,
+    /// Fine for riding in the rain without a light.
+    pub light_fine: i64,
     /// Bribe after bargaining.
     pub gombo: i64,
 }

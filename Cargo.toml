@@ -67,6 +67,10 @@ debug = false
 [profile.test.package."*"]
 opt-level = 1
 
+# The rules draw the whole map each time a test starts a street. This crate is small, so it builds fast.
+[profile.test.package.benskin-sim]
+opt-level = 2
+
 # `just play`: slow to build once, smooth to play.
 [profile.play]
 inherits = "dev"

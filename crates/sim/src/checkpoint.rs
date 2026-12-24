@@ -6,6 +6,7 @@
 use crate::{
     Outcome,
     tariffs::{CheckpointTariffs, Durations},
+    weather::Weather,
 };
 
 /// Chance of a check on a ride over a road that is neither good nor bad.
@@ -48,6 +49,43 @@ pub fn chance_on(road: f32) -> f32 {
 #[must_use]
 pub fn papers_are_valid(roll: f32) -> bool {
     roll < PAPERS_VALID_CHANCE
+}
+
+/// How much more often the police stop a driver without a light in the rain.
+const SEEN_WITHOUT_LIGHT: f32 = 1.2;
+
+/// Whether this driver rides without a light although the rain asks for one. The driver has a
+/// light when the headlamp is on and not broken.
+#[must_use]
+pub fn lacks_light(weather: Weather, has_light: bool) -> bool {
+    weather == Weather::Rain && !has_light
+}
+
+/// Chance of a check, from the usual one, for a driver who lacks a light or not.
+#[must_use]
+pub fn chance_for(usual: f32, lacks_light: bool) -> f32 {
+    if lacks_light { (usual * SEEN_WITHOUT_LIGHT).min(1.0) } else { usual }
+}
+
+/// What an honest officer finds wrong.
+#[derive(Debug, Clone, Copy, PartialEq, Eq)]
+pub enum Fault {
+    /// The papers are not valid.
+    Papers,
+    /// The driver rides in the rain without a light.
+    Light,
+}
+
+impl Fault {
+    /// The worst fault, if there is any. The driver pays for that one only.
+    #[must_use]
+    pub fn found(papers_valid: bool, lacks_light: bool) -> Option<Self> {
+        match (papers_valid, lacks_light) {
+            (false, _) => Some(Self::Papers),
+            (true, true) => Some(Self::Light),
+            (true, false) => None,
+        }
+    }
 }
 
 /// Whether someone who flees a corrupt officer gets away, for a `roll` between 0 and 1.
@@ -134,19 +172,23 @@ impl Approach {
     }
 }
 
-/// Resolves a checkpoint. `escaped` only matters when fleeing a corrupt officer.
+/// Resolves a checkpoint. `fault` only matters when stopping for an honest officer.
+/// `escaped` only matters when fleeing a corrupt officer.
 #[must_use]
 pub fn resolve(
     officer: Officer,
     response: Response,
-    papers_valid: bool,
+    fault: Option<Fault>,
     escaped: bool,
     tariffs: &CheckpointTariffs,
 ) -> Outcome {
     let cost = |paid, delay| Outcome { paid, delay, ..Outcome::default() };
     match (officer, response) {
-        (Officer::Honest, Response::Stop) if papers_valid => cost(0, 5),
-        (Officer::Honest, Response::Stop) => cost(tariffs.fine, 20),
+        (Officer::Honest, Response::Stop) => match fault {
+            None => cost(0, 5),
+            Some(Fault::Light) => cost(tariffs.light_fine, 20),
+            Some(Fault::Papers) => cost(tariffs.fine, 20),
+        },
         (Officer::Honest, Response::Negotiate) => cost(tariffs.fine * 2, 30),
         (Officer::Honest, Response::Flee) => cost(tariffs.fine * 3, 40),
         (Officer::Corrupt, Response::Stop) => cost(tariffs.gombo, 150),
@@ -252,6 +294,30 @@ mod tests {
     }
 
     #[test]
+    fn only_the_rain_asks_for_a_light() {
+        assert!(lacks_light(Weather::Rain, false) && !lacks_light(Weather::Rain, true));
+        for weather in [Weather::Dry, Weather::StrongSun] {
+            assert!(!lacks_light(weather, false), "{weather:?}");
+        }
+    }
+
+    #[test]
+    fn the_police_stop_a_driver_without_a_light_more_often() {
+        assert!(chance_for(0.2, true) > chance_for(0.2, false));
+        assert_eq!(chance_for(0.9, true), 1.0);
+    }
+
+    #[test]
+    fn an_honest_officer_fines_a_missing_light_less_than_bad_papers_and_never_both() {
+        let paid = |papers_valid, lacks_light| {
+            let fault = Fault::found(papers_valid, lacks_light);
+            resolve(Officer::Honest, Response::Stop, fault, false, &TARIFFS).paid
+        };
+        assert_eq!((paid(true, false), paid(true, true)), (0, TARIFFS.light_fine));
+        assert_eq!((paid(false, false), paid(false, true)), (TARIFFS.fine, TARIFFS.fine));
+    }
+
+    #[test]
     fn a_second_officer_waits_often_and_not_always() {
         assert!(second_waits(0.0) && second_waits(0.5) && !second_waits(0.7));
     }
@@ -264,58 +330,60 @@ mod tests {
         assert_eq!(around, Outcome { delay: around.delay, ..Outcome::default() });
     }
 
-    const TARIFFS: CheckpointTariffs = CheckpointTariffs { fine: 1_000, gombo: 400 };
+    const TARIFFS: CheckpointTariffs =
+        CheckpointTariffs { fine: 1_000, light_fine: 200, gombo: 400 };
 
     #[test]
     fn valid_papers_cost_nothing_with_an_honest_officer() {
-        let outcome = resolve(Officer::Honest, Response::Stop, true, false, &TARIFFS);
+        let outcome = resolve(Officer::Honest, Response::Stop, None, false, &TARIFFS);
         assert_eq!(outcome.paid, 0);
     }
 
     #[test]
     fn bribing_an_honest_officer_doubles_the_fine() {
-        let outcome = resolve(Officer::Honest, Response::Negotiate, true, false, &TARIFFS);
+        let outcome = resolve(Officer::Honest, Response::Negotiate, None, false, &TARIFFS);
         assert_eq!(outcome.paid, 2_000);
     }
 
     #[test]
     fn stopping_for_a_corrupt_officer_still_costs_the_bribe() {
-        let outcome = resolve(Officer::Corrupt, Response::Stop, true, false, &TARIFFS);
+        let outcome = resolve(Officer::Corrupt, Response::Stop, None, false, &TARIFFS);
         assert_eq!(outcome.paid, TARIFFS.gombo);
     }
 
     #[test]
     fn stopping_for_a_corrupt_officer_waits_150_seconds() {
-        let outcome = resolve(Officer::Corrupt, Response::Stop, true, false, &TARIFFS);
+        let outcome = resolve(Officer::Corrupt, Response::Stop, None, false, &TARIFFS);
         assert_eq!(outcome.delay, 150);
     }
 
     #[test]
     fn bargaining_with_a_corrupt_officer_costs_the_bribe() {
-        let outcome = resolve(Officer::Corrupt, Response::Negotiate, true, false, &TARIFFS);
+        let outcome = resolve(Officer::Corrupt, Response::Negotiate, None, false, &TARIFFS);
         assert_eq!(outcome.paid, TARIFFS.gombo);
     }
 
     #[test]
     fn stopping_for_an_honest_officer_without_valid_papers_costs_the_fine() {
-        let outcome = resolve(Officer::Honest, Response::Stop, false, false, &TARIFFS);
+        let outcome =
+            resolve(Officer::Honest, Response::Stop, Some(Fault::Papers), false, &TARIFFS);
         assert_eq!(outcome.paid, TARIFFS.fine);
     }
 
     #[test]
     fn fleeing_a_corrupt_officer_costs_three_bribes_when_caught() {
-        let outcome = resolve(Officer::Corrupt, Response::Flee, true, false, &TARIFFS);
+        let outcome = resolve(Officer::Corrupt, Response::Flee, None, false, &TARIFFS);
         assert_eq!(outcome.paid, TARIFFS.gombo * 3);
     }
 
     #[test]
     fn stopping_for_an_impostor_empties_the_pocket() {
-        assert!(resolve(Officer::Impostor, Response::Stop, true, false, &TARIFFS).robbed);
+        assert!(resolve(Officer::Impostor, Response::Stop, None, false, &TARIFFS).robbed);
     }
 
     #[test]
     fn fleeing_an_impostor_costs_nothing() {
-        let outcome = resolve(Officer::Impostor, Response::Flee, true, false, &TARIFFS);
+        let outcome = resolve(Officer::Impostor, Response::Flee, None, false, &TARIFFS);
         assert_eq!(outcome, Outcome::default());
     }
 }

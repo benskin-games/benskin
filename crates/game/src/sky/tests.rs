@@ -1,0 +1,311 @@
+use std::{collections::BTreeSet, time::Duration};
+
+use benskin_sim::{
+    quality::Platform,
+    weather::{Sky, Weather},
+};
+use bevy::{input::InputPlugin, time::TimeUpdateStrategy};
+
+use super::moving::Rain;
+use super::*;
+use crate::{
+    SimulationPlugin,
+    daylight::NIGHT,
+    quality::{MemoryQualityStore, QualityPlugin},
+    view::{Pools, ViewPlugin},
+    water::Pool,
+    weather,
+};
+
+const STEP: f32 = 0.05;
+
+/// The air after some seconds of a weather and its clues.
+fn later(mut air: Air, weather: Weather, coming: Option<Weather>, seconds: f32) -> Air {
+    for _ in 0..(seconds / STEP) as u32 {
+        air = air.next(Air::towards(weather, coming), STEP);
+    }
+    air
+}
+
+#[test]
+fn the_player_sees_dark_clouds_and_wind_in_the_first_half_of_the_warning() {
+    let air = later(Air::dry(), Weather::Dry, Some(Weather::Rain), 20.0);
+    assert!(air.sunlight < 0.5, "{air:?}");
+    let sky = air.sky(&Daylight::at(MORNING));
+    assert!(sky.luminance() < 0.7 * SKY_DAY.to_linear().luminance(), "{air:?}");
+    assert!(air.wind > 0.8, "{air:?}");
+    assert!(air.storm > 0.8, "{air:?}");
+    assert_eq!(air.rain, 0.0);
+}
+
+#[test]
+fn the_sun_grows_stronger_before_a_strong_sun() {
+    let air = later(Air::dry(), Weather::Dry, Some(Weather::StrongSun), 20.0);
+    assert!(air.sunlight > 1.1, "{air:?}");
+}
+
+#[test]
+fn the_heaviest_rain_never_hides_the_road() {
+    let air = later(Air::dry(), Weather::Rain, None, 600.0);
+    // Four seconds ahead at full speed.
+    let seen = |metres: f32| (-(metres * air.haze).powi(2)).exp();
+    assert!(seen(56.0) > 0.7, "only {} of the road shows", seen(56.0));
+    assert!(seen(200.0) < 0.1, "the view is not shorter than on a dry day");
+}
+
+#[test]
+fn the_dust_of_a_strong_sun_never_hides_the_road() {
+    let air = later(Air::dry(), Weather::StrongSun, None, 600.0);
+    assert!((-(56.0 * air.haze).powi(2)).exp() > 0.9, "{air:?}");
+    assert!(air.dust() > 0.99, "{air:?}");
+}
+
+#[test]
+fn dust_makes_the_sky_of_a_strong_sun_paler_and_not_darker() {
+    let light = Daylight::at(13.0);
+    let (clear, dusty) = (Air::dry().sky(&light), Air::of(Weather::StrongSun).sky(&light));
+    assert!(dusty.red > clear.red, "{dusty:?} against {clear:?}");
+    assert!(dusty.luminance() > 0.97 * clear.luminance(), "{dusty:?} against {clear:?}");
+}
+
+#[test]
+fn rain_covers_the_street_and_every_puddle_with_water_that_moves() {
+    let sheets = |app: &App| {
+        let world = app.world();
+        let wet = world.resource::<Assets<Wet>>();
+        let street = wet.get(&world.resource::<Earth>().0).unwrap().extension.sheet;
+        let pools = world.resource::<Assets<Pool>>();
+        let puddle = pools.get(&world.resource::<Pools>().material).unwrap().extension.surface;
+        (street, puddle)
+    };
+    let (street, puddle) = sheets(&street_in(Weather::Rain, 1.0));
+    assert_eq!(street.film, 1.0);
+    assert!(street.rain > 0.95 && puddle.rain > 0.95, "{street:?}, {puddle:?}");
+    let (street, puddle) = sheets(&street_in(Weather::Dry, 0.0));
+    assert_eq!((street, puddle.rain), (Sheet::default(), 0.0));
+}
+
+#[test]
+fn fair_and_dark_clouds_never_show_at_the_same_time() {
+    let mut app = street_in(Weather::Dry, 0.0);
+    app.insert_resource(Day::under(Sky::always(Weather::Rain)));
+    let mut seen = BTreeSet::new();
+    for _ in 0..600 {
+        app.world_mut().run_schedule(Update);
+        app.world_mut().resource_mut::<Time>().advance_by(Duration::from_millis(50));
+        let clouds: Vec<_> =
+            shown(&mut app).into_iter().filter(|name| name.contains("clouds")).collect();
+        assert!(clouds.len() < 2, "{clouds:?}");
+        seen.extend(clouds);
+    }
+    assert_eq!(seen.len(), 2, "{seen:?}");
+}
+
+#[test]
+fn a_higher_tier_draws_more_rain() {
+    let mut app = street_with_tiers(Weather::Rain, Platform::Phone);
+    let mut drops = |key| {
+        app.world_mut().resource_mut::<ButtonInput<KeyCode>>().press(key);
+        app.world_mut().run_schedule(Update);
+        app.world_mut().resource_mut::<ButtonInput<KeyCode>>().reset_all();
+        let world = app.world_mut();
+        let mesh = world.query_filtered::<&Mesh3d, With<Rain>>().single(world).unwrap().id();
+        world.resource::<Assets<Mesh>>().get(mesh).unwrap().count_vertices()
+    };
+    let [low, medium, high] = [KeyCode::Digit1, KeyCode::Digit2, KeyCode::Digit3].map(&mut drops);
+    assert!(low < medium && medium < high, "{low}, {medium}, {high}");
+}
+
+#[test]
+fn only_the_lowest_tier_of_a_phone_draws_simple_water() {
+    let mut app = street_with_tiers(Weather::Dry, Platform::Phone);
+    let mut fine = |key| {
+        app.world_mut().resource_mut::<ButtonInput<KeyCode>>().press(key);
+        app.world_mut().run_schedule(Update);
+        app.world_mut().resource_mut::<ButtonInput<KeyCode>>().reset_all();
+        let pools = app.world().resource::<Assets<Pool>>();
+        let pool = &app.world().resource::<Pools>().material;
+        pools.get(pool).unwrap().extension.surface.fine
+    };
+    assert_eq!([KeyCode::Digit1, KeyCode::Digit2, KeyCode::Digit3].map(&mut fine), [0.0, 1.0, 1.0]);
+}
+
+fn street_in(weather: Weather, wetness: f32) -> App {
+    settle(App::new(), weather, wetness)
+}
+
+fn street_with_tiers(weather: Weather, platform: Platform) -> App {
+    let mut app = App::new();
+    app.add_plugins(QualityPlugin::new(MemoryQualityStore::default()).on(platform));
+    settle(app, weather, 0.0)
+}
+
+fn settle(mut app: App, weather: Weather, wetness: f32) -> App {
+    app.init_resource::<Assets<Mesh>>().init_resource::<Assets<StandardMaterial>>();
+    app.add_plugins((MinimalPlugins, TransformPlugin, InputPlugin))
+        .add_plugins((SimulationPlugin, ViewPlugin))
+        .insert_resource(TimeUpdateStrategy::ManualDuration(Duration::from_millis(50)))
+        .insert_resource(Day::under(Sky::always(weather)))
+        .insert_resource(Wetness(wetness));
+    app.finish();
+    app.cleanup();
+    app.update();
+    half_a_minute(&mut app);
+    app
+}
+
+fn half_a_minute(app: &mut App) {
+    for _ in 0..600 {
+        app.world_mut().run_schedule(Update);
+        app.world_mut().resource_mut::<Time>().advance_by(Duration::from_millis(50));
+    }
+}
+
+fn shown(app: &mut App) -> Vec<&'static str> {
+    let world = app.world_mut();
+    let mut parts = world.query::<(&Name, &Visibility)>();
+    ["Rain", "Dust", "Fair clouds", "Dark clouds"]
+        .into_iter()
+        .filter(|wanted| {
+            parts.iter(world).any(|(name, visibility)| {
+                name.as_str() == *wanted && *visibility != Visibility::Hidden
+            })
+        })
+        .collect()
+}
+
+/// How wet the ground is drawn, and how rough.
+fn wet_look(app: &App) -> (f32, f32) {
+    let earth = app.world().resource::<Earth>();
+    let ground = app.world().resource::<Assets<Wet>>().get(&earth.0).unwrap();
+    (ground.extension.sheet.film, ground.base.perceptual_roughness)
+}
+
+fn casts_shadows(app: &mut App) -> bool {
+    let world = app.world_mut();
+    world.query::<&DirectionalLight>().single(world).unwrap().shadow_maps_enabled
+}
+
+#[test]
+fn each_weather_has_its_own_clouds_rain_and_shadows() {
+    let shows = |weather, wetness| {
+        let mut app = street_in(weather, wetness);
+        (shown(&mut app), casts_shadows(&mut app))
+    };
+    assert_eq!(shows(Weather::Dry, 0.0), (vec!["Fair clouds"], false));
+    assert_eq!(shows(Weather::StrongSun, 0.0), (vec![], true));
+    assert_eq!(shows(Weather::Rain, 1.0), (vec!["Rain", "Dark clouds"], false));
+}
+
+#[test]
+fn only_a_strong_sun_on_a_tier_with_shadows_casts_shadows() {
+    for (weather, low, medium, high) in [
+        (Weather::StrongSun, false, true, true),
+        (Weather::Dry, false, false, false),
+        (Weather::Rain, false, false, false),
+    ] {
+        let mut app = street_with_tiers(weather, Platform::Phone);
+        for (key, expected) in
+            [(KeyCode::Digit1, low), (KeyCode::Digit2, medium), (KeyCode::Digit3, high)]
+        {
+            app.world_mut().resource_mut::<ButtonInput<KeyCode>>().press(key);
+            app.world_mut().run_schedule(Update);
+            assert_eq!(casts_shadows(&mut app), expected, "{weather:?}, {key:?}");
+            app.world_mut().resource_mut::<ButtonInput<KeyCode>>().reset_all();
+            half_a_minute(&mut app);
+            assert_eq!(casts_shadows(&mut app), expected, "{weather:?}, {key:?}, later");
+        }
+    }
+}
+
+#[test]
+fn shadows_stay_near_the_player_and_reach_further_on_a_strong_computer() {
+    for (platform, key, cascades, furthest) in [
+        (Platform::Phone, KeyCode::Digit2, 2, SHADOW_DISTANCE),
+        (Platform::Phone, KeyCode::Digit3, 4, SHADOW_DISTANCE),
+        (Platform::Computer, KeyCode::Digit3, 4, 60.0),
+    ] {
+        let mut app = street_with_tiers(Weather::StrongSun, platform);
+        app.world_mut().resource_mut::<ButtonInput<KeyCode>>().press(key);
+        app.world_mut().run_schedule(Update);
+        let world = app.world_mut();
+        let shadows = world.query::<&CascadeShadowConfig>().single(world).unwrap();
+        assert_eq!(shadows.bounds.len(), cascades, "{key:?}");
+        let reach = shadows.bounds.last().unwrap();
+        assert!((reach - furthest).abs() < 0.01, "{platform:?} {key:?} reaches {reach} m");
+    }
+}
+
+#[test]
+fn wind_blows_dust_under_dark_clouds_before_the_rain() {
+    let mut app = street_in(Weather::Dry, 0.0);
+    let mut day = Day::under(Sky::of_day(weather::SEED, 1_800));
+    day.skip_to_the_next_warning();
+    assert_eq!(day.coming(), Some(Weather::Rain));
+    app.insert_resource(day);
+    half_a_minute(&mut app);
+    assert_eq!(shown(&mut app), ["Dust", "Dark clouds"]);
+}
+
+#[test]
+fn the_weather_leaves_no_trace_once_it_is_dry_again() {
+    for weather in [Weather::StrongSun, Weather::Rain] {
+        let mut app = street_in(weather, 1.0);
+        assert_eq!(wet_look(&app), (1.0, SOAKED_ROUGHNESS));
+        app.insert_resource(Day::under(Sky::always(Weather::Dry)));
+        app.insert_resource(Wetness(0.0));
+        half_a_minute(&mut app);
+        half_a_minute(&mut app);
+        assert_eq!((shown(&mut app), casts_shadows(&mut app)), (vec!["Fair clouds"], false));
+        assert_eq!(wet_look(&app), (0.0, DRY_ROUGHNESS));
+        let air = *app.world().resource::<Air>();
+        assert!((air.sunlight - 1.0).abs() < 0.002, "{air:?}");
+    }
+}
+
+#[test]
+fn the_evening_casts_shadows_that_grow_from_nothing_and_the_night_casts_none() {
+    let reach = |hour| SHADOW_DISTANCE * Air::dry().shadow_reach(&Daylight::at(hour));
+    assert_eq!((reach(12.0), reach(17.5), reach(21.0)), (0.0, SHADOW_DISTANCE, 0.0));
+    let steps: Vec<_> = (0..=200u8).map(|step| reach(16.0 + f32::from(step) / 100.0)).collect();
+    assert!(steps.windows(2).all(|pair| (pair[0] - pair[1]).abs() < 0.5), "{steps:?}");
+}
+
+#[test]
+fn rain_hides_the_colours_of_the_evening() {
+    let sky = Air::of(Weather::Rain).sky(&Daylight::at(18.0));
+    assert!(sky.red < 1.2 * sky.blue, "{sky:?}");
+}
+
+#[test]
+fn rain_at_night_keeps_the_road_in_sight() {
+    let light = StreetLight::of(&Daylight::at(NIGHT), &Air::of(Weather::Rain));
+    assert!(light.level.luminance() > 0.15, "{light:?}");
+}
+
+#[test]
+fn rain_takes_less_of_the_moon_than_of_the_sun() {
+    let rain = Air::of(Weather::Rain);
+    assert!((rain.through(&Daylight::at(12.0)) - rain.sunlight).abs() < 1e-6);
+    assert!((rain.through(&Daylight::at(NIGHT)) - 0.75).abs() < 1e-3);
+}
+
+#[test]
+fn only_wet_ground_shines() {
+    for (weather, wetness, shine) in
+        [(Weather::Dry, 0.0, 0.0), (Weather::Rain, 1.0, SOAKED_REFLECTANCE)]
+    {
+        let app = street_in(weather, wetness);
+        let earth = app.world().resource::<Earth>().0.clone();
+        let ground = app.world().resource::<Assets<Wet>>().get(&earth).unwrap();
+        let ground = &ground.base;
+        assert!((ground.reflectance - shine).abs() < 0.05, "{weather:?}: {}", ground.reflectance);
+    }
+}
+
+#[test]
+fn rain_is_darker_at_night_than_by_day() {
+    let level =
+        |hour| StreetLight::of(&Daylight::at(hour), &Air::of(Weather::Rain)).level.luminance();
+    assert!(level(NIGHT) < 0.5 * level(12.0));
+}
