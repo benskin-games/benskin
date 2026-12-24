@@ -98,25 +98,29 @@ impl Lane {
     }
 }
 
+/// Whether a street goes along `x`. The main roads are straight: along `x` or along `z`.
+fn is_across(street: &Street) -> bool {
+    street.ahead().1.abs() < street.ahead().0.abs()
+}
+
 /// The lanes of the main roads: two for the main street with the road out, two for each heavy axis.
 #[must_use]
 pub fn lanes(map: &Map) -> Vec<Lane> {
     let mut roads: Vec<(bool, f32, (f32, f32))> = Vec::new();
     let drives = |it: &&Street| it.main || it.life == Life::Axis;
     for street in map.streets.iter().filter(drives) {
-        let area = street.area(0.0);
-        let (middle, ends) = if street.is_across() {
-            (area.low.1, (area.low.0, area.high.0))
-        } else {
-            (area.low.0, (area.low.1, area.high.1))
-        };
+        let is_across = is_across(street);
+        let (from, to) = (street.from, street.to);
+        let (middle, one, other) =
+            if is_across { (from.1, from.0, to.0) } else { (from.0, from.1, to.1) };
+        let ends = (one.min(other), one.max(other));
         // Streets that follow each other are one road.
         let joined = roads.iter_mut().find(|(across, line, it)| {
-            (*across, *line) == (street.is_across(), middle) && it.0 <= ends.1 && ends.0 <= it.1
+            (*across, *line) == (is_across, middle) && it.0 <= ends.1 && ends.0 <= it.1
         });
         match joined {
             Some((.., it)) => *it = (it.0.min(ends.0), it.1.max(ends.1)),
-            None => roads.push((street.is_across(), middle, ends)),
+            None => roads.push((is_across, middle, ends)),
         }
     }
     let both_ways = roads.into_iter().flat_map(|(is_across, middle, (low, high))| {
@@ -275,6 +279,8 @@ mod tests {
         let map = Map::first(21);
         let lanes = lanes(&map);
         assert_eq!(lanes.len(), 4);
+        let straight = |it: &Street| it.ahead().0 == 0.0 || it.ahead().1 == 0.0;
+        assert!(map.streets.iter().filter(|it| it.main || it.life == Life::Axis).all(straight));
         assert!(lanes.iter().any(|it| it.goes_on(-840.0) && !it.is_across), "{lanes:?}");
         for lane in &lanes {
             let (x, z) = lane.at(-150.0);

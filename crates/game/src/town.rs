@@ -4,9 +4,7 @@
 use avian3d::prelude::*;
 use benskin_sim::{
     crash::Obstacle,
-    map::{
-        Area, Building, BuildingKind, Object, ObjectKind, Pit, StreetLamp, Vehicle, VehicleKind,
-    },
+    map::{Building, BuildingKind, Lot, Object, ObjectKind, Pit, StreetLamp, Vehicle, VehicleKind},
 };
 use benskin_streaming::domain::near::Band;
 use bevy::prelude::*;
@@ -208,13 +206,10 @@ fn spawn(commands: &mut Commands, at: Vec2, thing: &Thing, shape: &Shape, wet: f
 }
 
 /// Where a building stands: no corner of it hangs in the air.
-pub(crate) fn place_of(area: &Area, towards: (f32, f32), shape: &Shape) -> Transform {
-    let (low, high) = (area.low, area.high);
-    let height = [low, high, (low.0, high.1), (high.0, low.1), area.middle()]
-        .map(|(x, z)| shape.0.height(x, z))
-        .into_iter()
-        .fold(f32::MAX, f32::min);
+pub(crate) fn place_of(area: &Lot, towards: (f32, f32), shape: &Shape) -> Transform {
     let (x, z) = area.middle();
+    let corners = area.corners().into_iter().map(|(x, z)| shape.0.height(x, z));
+    let height = corners.fold(shape.0.height(x, z), f32::min);
     Transform::from_xyz(x, height, z).with_rotation(facing(towards))
 }
 

@@ -43,9 +43,10 @@ const ASPHALT: [f32; 3] = [1.3, ASPHALT_FROM, -1.2];
 /// middle. The yards behind are level.
 const MAIN_SIDES: (f32, f32) = (19.0, STRIP);
 /// The same for the other streets.
-const SIDES: (f32, f32) = (6.0, SIDE_STREET);
+const SIDES: (f32, f32) = (5.0, SIDE_STREET);
 /// Half the width of the uneven ground of a street that is not a main one.
-pub const SIDE_STREET: f32 = 10.0;
+/// Its houses start there.
+pub const SIDE_STREET: f32 = 8.0;
 /// Another street starts beside the road of the main street, between these distances.
 const LEAVES_THE_MAIN_ROAD: (f32, f32) = (6.0, 9.0);
 
@@ -101,6 +102,10 @@ pub struct Cover {
     pub dust: f32,
     /// Distance from the middle of the nearest road, up to [`Cover::FAR_ACROSS`].
     pub across: f32,
+    /// The same, but negative on one side of the road.
+    pub side: f32,
+    /// Place along the nearest road.
+    pub along: f32,
     /// How well the road is cared for, from 0 to 1. It is 0 where two roads meet.
     pub kept: f32,
 }
@@ -201,7 +206,7 @@ impl Relief {
         let asked = area.grown(ASKED_AROUND + holes.iter().map(reach).fold(0.0, f32::max));
         let near = |street: &&Street| {
             let far = if street.main { STRIP } else { SIDE_STREET };
-            street.area(0.0).grown(far).overlaps(&asked)
+            street.area(0.0).grown(far).overlaps(asked)
         };
         Self {
             holes,
@@ -259,18 +264,24 @@ impl Relief {
     /// The same as [`Relief::surface`] without the holes, for a picture of the ground.
     #[must_use]
     pub fn cover(&self, x: f32, z: f32) -> Cover {
-        let bare = Cover { asphalt: -EDGE_SEEN, dust: 1.0, across: Cover::FAR_ACROSS, kept: 0.0 };
+        let far = Cover::FAR_ACROSS;
+        let bare =
+            Cover { asphalt: -EDGE_SEEN, dust: 1.0, across: far, side: far, along: 0.0, kept: 0.0 };
         let Some(seed) = self.seed else { return bare };
         let quality = self.quality(x, z);
         let from = by_quality(ASPHALT, quality) + ASPHALT_EDGE / 2.0;
-        let (mut asphalt, mut nearest, mut second) = (-EDGE_SEEN, bare.across, bare.across);
+        let (mut asphalt, mut nearest, mut second) = (-EDGE_SEEN, far, far);
+        let (mut side, mut along) = (bare.side, bare.along);
         for road in self.roads(x, z) {
             let patch = (patch(seed, road.across, road.along) - from) * EDGE_FROM_NOISE;
-            let side = ASPHALT_HALF_WIDTH - 0.5 - road.across.abs();
+            let inside = ASPHALT_HALF_WIDTH - 0.5 - road.across.abs();
             let share = (road.share - 0.5) * EDGE_FROM_SHARE;
-            asphalt = asphalt.max(patch.min(side).min(share));
+            asphalt = asphalt.max(patch.min(inside).min(share));
             // Beside another road, the middle of this one goes away little by little.
-            let across = road.across.abs() + (1.0 - road.share) * Cover::FAR_ACROSS;
+            let across = road.across.abs() + (1.0 - road.share) * far;
+            if across < nearest {
+                (side, along) = (across.copysign(road.across), road.along);
+            }
             (nearest, second) = (nearest.min(across), second.min(across.max(nearest)));
         }
         for (across, along) in self.built_bumps(x, z) {
@@ -283,6 +294,8 @@ impl Relief {
             asphalt: asphalt.min(EDGE_SEEN),
             dust: dust(seed, x, z),
             across: nearest,
+            side,
+            along,
             kept: smooth(KEPT.0, KEPT.1, quality) * smooth(beside, away, second),
         }
     }
@@ -364,7 +377,7 @@ impl Relief {
         let others = others.filter_map(move |street| {
             let place = street.locate(x, z);
             // Another place in the noise, or two streets would have the same patches.
-            let along = place.along + 977.0 + street.from.1 + street.from.0;
+            let along = street.before + place.along + 977.0 + 131.0 * f32::from(street.lane);
             let ends = 1.0 - smooth(0.0, HALF_WIDTH, place.beyond);
             let road = Road { share: away * ends, across: place.across, along };
             (place.beyond < HALF_WIDTH).then_some(road)
@@ -734,7 +747,7 @@ mod tests {
     #[test]
     fn yards_are_level() {
         let relief = Relief::of(&map());
-        for (x, z) in [(60.0, 10.0), (-60.0, -90.0), (160.0, -30.0), (31.0, 0.0), (60.0, 79.0)] {
+        for (x, z) in [(60.0, 10.0), (-60.0, -90.0), (160.0, 30.0), (31.0, 0.0), (60.0, 79.0)] {
             assert_eq!(relief.height(x, z), 0.0, "at {x}, {z}");
         }
     }
