@@ -14,11 +14,16 @@ const SIGNALS: f32 = 10.0;
 /// How far an arm that is up leans to its side.
 const UP_LEANS: f32 = 0.2;
 
+/// The bones of one hand that close around the handlebar.
+const FINGERS: [&str; 4] = ["Fingers1", "Fingers2", "Fingers3", "Thumb"];
+
 /// The bones that show a signal, and how far each one is on its way.
 #[derive(Component, Debug, Clone, Copy)]
 pub(super) struct Limbs {
     /// The upper and the lower arm, left then right.
     arms: [[Entity; 2]; 2],
+    /// The bones of the fingers of each hand, and their turn when the hand is open.
+    fingers: [[Option<(Entity, Quat)>; FINGERS.len()]; 2],
     head: Entity,
     shows: Shows,
 }
@@ -72,6 +77,7 @@ pub(super) fn find_the_limbs(
     shown: Query<(Entity, &Model), Added<Shown>>,
     children: Query<&Children>,
     names: Query<&Name>,
+    places: Query<&Transform>,
 ) {
     for (model, kind) in &shown {
         if !matches!(kind, Model::Rider(_)) {
@@ -83,6 +89,13 @@ pub(super) fn find_the_limbs(
                 .iter_descendants(model)
                 .find(|&part| names.get(part).is_ok_and(|it| it.as_str() == name))
         };
+        // No clip moved them yet: they are straight.
+        let fingers = ["Left", "Right"].map(|side| {
+            FINGERS.map(|finger| {
+                let bone = bone(&format!("{side}{finger}"))?;
+                Some((bone, places.get(bone).ok()?.rotation))
+            })
+        });
         let arm =
             |side: &str| Some([bone(&format!("{side}Arm"))?, bone(&format!("{side}ForeArm"))?]);
         let (Some(left), Some(right), Some(head)) = (arm("Left"), arm("Right"), bone("Head"))
@@ -90,7 +103,12 @@ pub(super) fn find_the_limbs(
             error!("{} has no arms or no head: this rider shows no signal", kind.name());
             continue;
         };
-        commands.entity(model).insert(Limbs { arms: [left, right], head, shows: Shows::default() });
+        commands.entity(model).insert(Limbs {
+            arms: [left, right],
+            fingers,
+            head,
+            shows: Shows::default(),
+        });
     }
 }
 
@@ -136,6 +154,14 @@ pub(super) fn signal(
         }
         if shows.head.abs() > 0.01 {
             turn(limbs.head, &|now| Quat::from_rotation_y(shows.head) * now);
+        }
+        for (at, fingers) in limbs.fingers.iter().enumerate() {
+            let (_, how_much) = arm_points(shows, at);
+            for &(bone, open) in fingers.iter().flatten().filter(|_| how_much >= 0.01) {
+                if let Ok(mut bone) = bones.get_mut(bone) {
+                    bone.rotation = bone.rotation.slerp(open, how_much);
+                }
+            }
         }
     }
 }

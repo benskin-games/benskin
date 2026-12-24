@@ -3,7 +3,7 @@
 
 use avian3d::prelude::*;
 use benskin_sim::{
-    breakage::gives_way,
+    breakage::{gives_way, is_loose},
     crash::Obstacle,
     map::{Building, BuildingKind, Lot, Object, ObjectKind, Pit, StreetLamp, Vehicle, VehicleKind},
 };
@@ -17,6 +17,7 @@ use crate::{
     on_foot::Player,
     parts::Obstructs,
     street,
+    wares::{self, CONE},
     weather::{self, DaysBefore, Water, Wetness},
 };
 
@@ -218,6 +219,23 @@ fn spawn(
             let place = foot_of(at, *towards, shape);
             let mut object =
                 commands.spawn((Name::new("Street object"), Placed(*kind), Streamed, place));
+            if is_loose(*kind) {
+                // For `wares`. The physics asks for it as soon as the collider is there.
+                object.insert(CollisionEventsEnabled);
+                if kind.trunk().is_some() {
+                    object.insert(Obstructs(Obstacle::Wood));
+                } else {
+                    // The bike goes on as if it was not there.
+                    let size = wares::size_of(CONE);
+                    let shape = Collider::cuboid(size.x, size.y, size.z);
+                    let middle = Vec3::Y * size.y / 2.0;
+                    object.insert((
+                        RigidBody::Static,
+                        Sensor,
+                        Collider::compound(vec![(middle, Quat::IDENTITY, shape)]),
+                    ));
+                }
+            }
             if let Some((half, deep, height)) = kind.trunk() {
                 let trunk = Collider::cuboid(2.0 * half, height + FOOT, 2.0 * deep);
                 let middle = Vec3::Y * (height - FOOT) / 2.0;
