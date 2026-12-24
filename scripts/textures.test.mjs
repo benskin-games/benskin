@@ -32,7 +32,7 @@ test("two commits for the streamed models are refused", () => {
 });
 
 test("each streamed model is one that the game asks a texture for", () => {
-  const code = ["bike_view", "driver_view", "props"].map((file) => readFileSync(join(import.meta.dirname, `../crates/game/src/${file}.rs`), "utf8")).join("");
+  const code = ["bike_view", "driver_view", "props"].map((file) => readFileSync(join(import.meta.dirname, `../crates/game/src/show/${file}.rs`), "utf8")).join("");
   const asked = [...code.matchAll(/ModelTexture \{\s*name: "([^"]+)"/g)].map(([, name]) => name);
   assert.deepEqual(asked.sort(), [...STREAMED].sort());
 });

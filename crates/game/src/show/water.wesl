@@ -8,7 +8,7 @@ import bevy_pbr::render::{
     pbr_fragment::pbr_input_from_standard_material,
     pbr_functions::{apply_pbr_lighting, main_pass_post_lighting_processing},
 };
-import benskin::street_water::{
+import benskin::show::street_water::{
     glitter, mirror_fits, mirror_place, mirrors, noise, ring, sky_in, stirred, street_in, waves_reach,
 };
 

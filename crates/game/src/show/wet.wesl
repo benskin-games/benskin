@@ -3,7 +3,7 @@
 // of the wheels and in small hollows, and mirrors the sky. Everything else is the standard
 // material. `water.wesl` draws the puddles.
 
-import benskin::street_water::{
+import benskin::show::street_water::{
     glitter, mirror_fits, mirror_place, mirrors, noise, ring, sky_in, stirred, waves_reach,
 };
 import bevy_pbr::render::{
