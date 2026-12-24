@@ -11,6 +11,7 @@ use bevy::prelude::*;
 
 use crate::{
     bike::{self, Bike, Motorbike},
+    cars::{self, Car},
     client::Client,
     ground::{Shape, Town},
     street,
@@ -158,6 +159,7 @@ fn seen(place: &Transform, velocity: Vec3, along: f32) -> rule::Bike {
 /// A bike far from the player has no physics, and nobody near the player sees it.
 type RealBike = (With<Motorbike>, Without<RigidBodyDisabled>, Without<Crosser>);
 type Seen = (&'static Transform, &'static LinearVelocity, Has<Bike>);
+type DrivingCars<'w, 's> = Query<'w, 's, (&'static Car, &'static Transform), Without<Crosser>>;
 type Body = (
     &'static mut Crosser,
     &'static mut Transform,
@@ -169,7 +171,7 @@ type Body = (
 pub(crate) fn cross(
     time: Res<Time>,
     shape: Res<Shape>,
-    bikes: Query<Seen, RealBike>,
+    (bikes, cars): (Query<Seen, RealBike>, DrivingCars),
     mut crossings: Query<&mut Crossing>,
     mut bodies: Query<Body>,
     mut clients: Query<&mut Client>,
@@ -190,8 +192,11 @@ pub(crate) fn cross(
             continue;
         }
         let near_bikes = || bikes.iter().filter(|bike| bike.0.translation.x.abs() < ON_THE_STREET);
-        let seen: Vec<_> =
-            near_bikes().map(|(place, velocity, _)| seen(place, velocity.0, *z)).collect();
+        // The cars come last, so that the number of a bike stays the same.
+        let seen: Vec<_> = near_bikes()
+            .map(|(place, velocity, _)| seen(place, velocity.0, *z))
+            .chain(cars.iter().filter_map(|(car, place)| cars::seen(car, place, *z)))
+            .collect();
         if let Some(by) = party.step(&seen, seconds)
             && let Some((_, velocity, true)) = near_bikes().nth(by)
         {

@@ -17,6 +17,7 @@ use bevy::prelude::*;
 
 use crate::{
     bike::{self, Asked, Bike, Driven, Motorbike, Wobbling},
+    cars::Car,
     client::{self, Passenger},
     crossing::{self, Crossing},
     ground::Shape,
@@ -448,7 +449,7 @@ fn slide(
     }
 }
 
-/// Another bike, as the street sees it.
+/// Another bike or a car, as the street sees it.
 struct Seen {
     entity: Entity,
     place: Vec3,
@@ -456,6 +457,8 @@ struct Seen {
     /// The direction it points to.
     ahead: Vec3,
     half_width: f32,
+    /// How much further than a bike it reaches along the street.
+    longer: f32,
     signals: Signals,
 }
 
@@ -473,6 +476,7 @@ struct BikesNearby(Vec<Seen>);
 fn look_around(
     mut nearby: ResMut<BikesNearby>,
     bikes: Query<AnyBike, (With<Motorbike>, Without<Far>)>,
+    cars: Query<(Entity, &Car, Place)>,
 ) {
     nearby.0.clear();
     nearby.0.extend(bikes.iter().map(|(entity, place, velocity, rider)| {
@@ -486,7 +490,24 @@ fn look_around(
             velocity: velocity.0,
             ahead,
             half_width: load.max(sideways * bike::SIZE.z / 2.0),
+            longer: 0.0,
             signals: rider.map(OtherRider::signals).unwrap_or_default(),
+        }
+    }));
+    nearby.0.extend(cars.iter().filter(|(_, car, _)| car.is_here()).map(|(entity, car, place)| {
+        let ahead = place.rotation * Vec3::Z;
+        let half = car.half();
+        // A car of the heavy axis crosses the street sideways.
+        let (half_width, half_length) =
+            if ahead.x.abs() > ahead.z.abs() { (half.y, half.x) } else { (half.x, half.y) };
+        Seen {
+            entity,
+            place: place.translation,
+            velocity: ahead * car.speed(),
+            ahead,
+            half_width,
+            longer: (half_length - bike::SIZE.z / 2.0).max(0.0),
+            signals: Signals::default(),
         }
     }));
 }
@@ -538,7 +559,7 @@ fn choose(
             .filter(|other| other.entity != entity)
             .map(|other| OtherBike {
                 across: rider.across(other.place.x),
-                ahead: ahead(other.place.z),
+                ahead: nearest_part(ahead(other.place.z), other.longer),
                 half_width: other.half_width,
                 speed: other.velocity.z * rider.towards,
                 faces_me: other.ahead.z * rider.towards < 0.0,
@@ -564,6 +585,11 @@ fn choose(
         let seconds = std::mem::take(&mut rider.since_choice);
         rider.choice = rider.rider.choose(&sight, seconds);
     }
+}
+
+/// Where a bike would be whose end is where that of a longer vehicle is.
+fn nearest_part(ahead: f32, longer: f32) -> f32 {
+    (ahead.abs() - longer).max(0.0).copysign(ahead)
 }
 
 /// Holds the handlebars between two choices.

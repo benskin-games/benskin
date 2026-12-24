@@ -50,6 +50,14 @@ Some kinds have several looks on the same ground. The `variant` of the building 
 | `TwoStorey` | House of two floors, or one of two wooden houses with a balcony |
 | `Unfinished` | Empty frame, or one of two unfinished houses where people live on the ground floor |
 
+## Cars that drive
+
+A taxi, a minibus and a car drive slowly on the main roads: the main street, the road out and the
+heavy axis. They appear 155 metres from the bike and go away at 180 metres. They keep to the
+right and never overtake. A driver stops for anything solid in front of the car, and for people and
+animals on the road. A car of the heavy axis lets the main street go first. The rule is in
+`crates/sim/src/cars.rs`.
+
 ## Quality of a street
 
 One number from 0 to 1 says how good a road is. The ground reads it. A low number gives deeper
