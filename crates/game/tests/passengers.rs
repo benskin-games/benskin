@@ -2,6 +2,7 @@
 
 use std::time::{Duration, Instant};
 
+use avian3d::prelude::TransformInterpolation;
 use benskin::{
     SimulationPlugin,
     bike::{Bike, Controls},
@@ -20,7 +21,10 @@ use benskin::{
     view::ViewPlugin,
     walking::{Model, Shown, StandIn, WalkingPlugin},
 };
-use benskin_sim::{quality::Quality, relief::Relief};
+use benskin_sim::{
+    quality::{Platform, Quality},
+    relief::Relief,
+};
 use bevy::{
     ecs::query::QueryFilter,
     log::LogPlugin,
@@ -141,6 +145,10 @@ fn plain_shapes(app: &mut App) -> usize {
         .count()
 }
 
+fn on_a_phone(tier: Quality) -> QualityChoice {
+    QualityChoice { tier, platform: Platform::Phone }
+}
+
 #[test]
 fn the_client_sits_behind_the_driver_in_place_of_the_box() {
     let mut app = loaded();
@@ -244,7 +252,10 @@ fn whoever_gets_on_is_the_one_who_waited() {
     let waving = one::<With<Waving>>(&mut app).unwrap();
     let who = *app.world().get::<Passenger>(waving).unwrap();
     let there = app.world().get::<Transform>(waving).unwrap().translation;
-    let mut place = app.world_mut().get_mut::<Transform>(bike).unwrap();
+    // The smoothing may take it back to where the physics left it.
+    let mut bike = app.world_mut().entity_mut(bike);
+    bike.remove_with_requires::<TransformInterpolation>();
+    let mut place = bike.get_mut::<Transform>().unwrap();
     place.translation.x = there.x + 1.0;
     place.translation.z = there.z;
     hold(&mut app, STAY, 10);
@@ -259,10 +270,10 @@ fn whoever_gets_on_is_the_one_who_waited() {
 #[test]
 fn the_lowest_tier_draws_whoever_waits_far_away_as_a_box() {
     let mut app = loaded();
-    app.insert_resource(QualityChoice(Quality::Low));
+    app.insert_resource(on_a_phone(Quality::Low));
     app.update();
     assert_eq!(plain_shapes(&mut app), 2);
-    app.insert_resource(QualityChoice(Quality::Medium));
+    app.insert_resource(on_a_phone(Quality::Medium));
     app.update();
     assert_eq!(plain_shapes(&mut app), 0);
 }
