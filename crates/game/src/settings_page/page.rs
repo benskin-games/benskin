@@ -1,0 +1,192 @@
+//! Which page is open, and which tab and row.
+
+use benskin_sim::story::Language;
+use bevy::prelude::*;
+
+use super::{Press, in_language, input::Ask, rows::Row};
+use crate::{dashboard::Item, sound::Group};
+
+/// The page leaves the bike in the middle when it covers more than this share of the width.
+const TOO_WIDE: f32 = 0.8;
+
+/// What lies over the street. All but the settings stop the ride.
+#[derive(Debug, Clone, Copy, Default, PartialEq, Eq)]
+pub(super) enum Shows {
+    #[default]
+    Ride,
+    Settings,
+    /// [The large map](crate::mini_map).
+    Map,
+    /// [The picture mode](crate::photo).
+    Photo,
+    /// [The choice of the first start](crate::first_start).
+    FirstStart,
+    /// [The counter of the repair shop](crate::counter_page).
+    Counter,
+}
+
+/// The part of the settings that the page shows.
+#[derive(Debug, Clone, Copy, Default, PartialEq, Eq)]
+pub enum Tab {
+    /// The game itself.
+    #[default]
+    Game,
+    /// How the game looks.
+    Graphics,
+    /// [What lies over the street during a ride](crate::dashboard).
+    Dashboard,
+    /// [How loud the sounds are](crate::sound).
+    Sound,
+}
+
+impl Tab {
+    pub(super) const ALL: [Self; 4] = [Self::Game, Self::Graphics, Self::Dashboard, Self::Sound];
+
+    /// Its name. The long name of the dashboard does not fit in a narrow page.
+    pub(super) fn name(self, language: Language, narrow: bool) -> &'static str {
+        let (french, english) = match self {
+            Self::Game => ("Jeu", "Game"),
+            Self::Graphics => ("Graphismes", "Graphics"),
+            Self::Dashboard if narrow => ("Tableau", "Dashboard"),
+            Self::Dashboard => ("Tableau de bord", "Dashboard"),
+            Self::Sound => ("Son", "Sound"),
+        };
+        in_language(language, french, english)
+    }
+}
+
+/// What the player sees over the street, and what the settings page shows.
+#[derive(Resource, Debug, Clone, Copy, Default, PartialEq)]
+pub struct Page {
+    pub(super) shows: Shows,
+    /// The finger or the mouse button that closed the page is still down. It must not ride.
+    pub(super) held: bool,
+    /// The player has not answered the first start yet: the ride waits, also behind the settings.
+    pub(super) first: bool,
+    pub(super) tab: Tab,
+    /// The bike came to rest at the repair shop while the settings showed.
+    pub(super) counter_waits: bool,
+    pub(super) chosen: usize,
+    /// Whether the small map goes where the player wants: not where the thumbs need the corners.
+    pub(super) places_the_map: bool,
+    /// Whether the page has the row of the full screen.
+    pub(super) fullscreen: bool,
+    /// Whether the tabs have no room for their long names.
+    pub(super) narrow: bool,
+    /// Share of the width of the screen that the open page covers.
+    pub(super) wide: f32,
+}
+
+impl Page {
+    /// Whether the player sees the settings.
+    #[must_use]
+    pub fn is_open(&self) -> bool {
+        self.shows == Shows::Settings
+    }
+
+    /// Whether the player sees the large map.
+    #[must_use]
+    pub fn shows_map(&self) -> bool {
+        self.shows == Shows::Map
+    }
+
+    /// Whether the player moves the camera to take a picture.
+    #[must_use]
+    pub fn takes_pictures(&self) -> bool {
+        self.shows == Shows::Photo
+    }
+
+    /// Whether the player still picks a tier for the first ride.
+    #[must_use]
+    pub fn asks_first(&self) -> bool {
+        self.first
+    }
+
+    /// Whether the player is at the counter of the repair shop.
+    #[must_use]
+    pub fn shows_counter(&self) -> bool {
+        self.shows == Shows::Counter
+    }
+
+    /// Whether nothing of the street shows.
+    pub(crate) fn covers_everything(&self) -> bool {
+        self.shows_first_start() || self.shows_counter()
+    }
+
+    /// Whether what the player asks for may come over what they see now.
+    pub(super) fn can_show(&self, ask: Ask) -> bool {
+        let settings = matches!(ask, Ask::Press(Press::Open));
+        !self.covers_the_ride() || settings && (self.shows_map() || self.shows_first_start())
+    }
+
+    pub(crate) fn ask_first(&mut self) {
+        self.shows = Shows::FirstStart;
+        self.first = true;
+    }
+
+    /// Whether the choice of the first start is what the player sees.
+    pub(crate) fn shows_first_start(&self) -> bool {
+        self.shows == Shows::FirstStart
+    }
+
+    pub(super) fn covers_the_ride(&self) -> bool {
+        self.shows != Shows::Ride
+    }
+
+    pub(super) fn stops_the_ride(&self) -> bool {
+        self.first || self.shows_map() || self.takes_pictures() || self.shows_counter()
+    }
+
+    /// Goes back to what the player saw before the settings, or to the ride.
+    pub(super) fn close(&mut self) {
+        if self.is_open() && self.first {
+            self.shows = Shows::FirstStart;
+        } else {
+            self.shows = Shows::Ride;
+            self.first = false;
+        }
+    }
+
+    /// The row that many rows below the chosen one, without those that do not show.
+    pub(super) fn below(&self, rows: usize) -> usize {
+        let count = Row::ALL.len();
+        let mut next = (1..=count).map(|times| (self.chosen + times * rows) % count);
+        next.find(|row| self.has(Row::ALL[*row])).unwrap_or(self.chosen)
+    }
+
+    /// Whether the open page has this row.
+    pub(super) fn has(&self, row: Row) -> bool {
+        match row {
+            Row::Dashboard(Item::MapPlace) => self.tab == Tab::Dashboard && self.places_the_map,
+            Row::Dashboard(_) => self.tab == Tab::Dashboard,
+            Row::Volume(_) => self.tab == Tab::Sound,
+            Row::Picture | Row::Relief | Row::Round => self.tab == Tab::Graphics,
+            Row::Fullscreen => self.tab == Tab::Graphics && self.fullscreen,
+            _ => self.tab == Tab::Game,
+        }
+    }
+
+    /// Shows this part of the settings, from its first row.
+    pub(super) fn turn_to(&mut self, tab: Tab) {
+        self.tab = tab;
+        self.chosen = Row::ALL.iter().position(|row| self.has(*row)).unwrap_or_default();
+    }
+
+    /// The sounds that the player tries now: those of the volume that is chosen.
+    pub(crate) fn tries(&self) -> Option<Group> {
+        match Row::ALL[self.chosen] {
+            Row::Volume(group) if self.is_open() => Some(group),
+            _ => None,
+        }
+    }
+
+    /// Whether the player changes the dashboard and sees it beside the page.
+    pub(crate) fn previews(&self) -> bool {
+        self.tab == Tab::Dashboard && self.covers() > 0.0
+    }
+
+    /// The share of the width of the screen that the page takes from the bike.
+    pub(crate) fn covers(&self) -> f32 {
+        if self.is_open() && self.wide <= TOO_WIDE { self.wide } else { 0.0 }
+    }
+}

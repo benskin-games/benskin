@@ -57,6 +57,7 @@ impl Look {
             Self::Object(kind) => object(kind),
             // `textured` names its model.
             Self::Vehicle(_) => Vec::new(),
+            Self::Ware(part) => vec![model(part)],
             Self::Lamp => vec![Part::Model("prop-street-lamp", lamps::MODEL_PLACE)],
             Self::Kiosk => vec![
                 model("building-kiosk"),
@@ -136,35 +137,35 @@ fn building(kind: BuildingKind, edition: u8) -> Vec<Part> {
         }
         (BuildingKind::Display, 0) => vec![
             at("prop-tomato-table", -1.25, 0.0, 0.0),
-            at("prop-basket", -0.2, 0.0, 0.0),
+            at("prop-basket-tomatoes", -0.2, 0.0, 0.0),
             at("prop-jerrycan", 1.2, 0.0, 0.2),
             at("prop-jerrycan", 1.6, 0.1, -0.3),
         ],
         (BuildingKind::Display, _) => vec![
             at("prop-bottle-crates", -1.3, 0.0, 0.0),
             at("prop-jerrycan", -0.3, 0.0, 0.3),
-            at("prop-fruit-crate", 1.0, 0.0, 0.0),
-            at("prop-basket", 1.7, 0.1, 1.0),
+            at("prop-crate-mangoes", 1.0, 0.0, 0.0),
+            at("prop-basket-peppers", 1.7, 0.1, 1.0),
         ],
         (BuildingKind::Goods, 0) => vec![
             at("prop-tomato-table", -2.0, 0.0, 0.0),
             at("prop-tomato-table", -0.45, 0.0, PI),
             at("prop-parasol-yellow", -1.2, -0.1, 0.0),
-            at("prop-fruit-crate", 0.8, 0.2, 0.0),
-            at("prop-basket", 1.6, 0.1, 0.0),
-            at("prop-basket", 2.3, -0.1, 0.7),
+            at("prop-crate-oranges", 0.8, 0.2, 0.0),
+            at("prop-basket-peppers", 1.6, 0.1, 0.0),
+            at("prop-basket-tomatoes", 2.3, -0.1, 0.7),
         ],
         (BuildingKind::Goods, 1) => vec![
             at("building-stall-cloth", -1.3, 0.0, 0.0),
             at("prop-tomato-table", 1.5, 0.1, 0.0),
             at("prop-parasol-blue", 1.6, -0.1, 0.0),
-            at("prop-basket", 2.6, 0.1, 0.0),
+            at("prop-basket-peppers", 2.6, 0.1, 0.0),
         ],
         (BuildingKind::Goods, 2) => vec![
-            at("prop-fruit-crate", -2.4, 0.3, 0.0),
-            at("prop-fruit-crate", -1.7, 0.3, 0.1),
+            at("prop-crate-tomatoes", -2.4, 0.3, 0.0),
+            at("prop-crate-mangoes", -1.7, 0.3, 0.1),
             at("prop-parasol-green", -1.7, -0.2, 0.0),
-            at("prop-basket", -0.6, 0.2, 0.0),
+            at("prop-basket-peppers", -0.6, 0.2, 0.0),
             at("prop-plastic-table", 0.7, 0.0, 0.0),
             at("prop-chair-white", 0.8, -0.55, PI),
             at("prop-jerrycan", 1.9, 0.2, 0.4),

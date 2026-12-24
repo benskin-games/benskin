@@ -1,10 +1,6 @@
 //! The player's quality tier: where it is kept, and what it changes in the renderer.
 
-use std::{
-    fs,
-    path::PathBuf,
-    sync::{Arc, Mutex, PoisonError},
-};
+use std::sync::Arc;
 
 use benskin_sim::quality::{Level, Platform, Quality, initial_tier};
 use bevy::{
@@ -19,98 +15,12 @@ use bevy::{
     },
 };
 
-use crate::{mirror::Eye, sky, store};
+use crate::{adapters, mirror::Eye, ports::TextStore, sky};
 
-/// Where the player's quality choice is kept between starts.
-pub trait QualityStore: Send + Sync + 'static {
-    /// The saved tier, or `None` on the first start or when the saved one is unreadable.
-    fn load(&self) -> Option<Quality>;
-    /// Saves the tier for the next start.
-    fn save(&self, quality: Quality) -> std::io::Result<()>;
-}
-
-/// Keeps the tier in one small text file.
-#[derive(Debug, Clone)]
-pub struct FileQualityStore {
-    path: PathBuf,
-}
-
-impl FileQualityStore {
-    /// A store keeping the choice at `path`.
-    #[must_use]
-    pub fn new(path: PathBuf) -> Self {
-        Self { path }
-    }
-
-    /// The store in the user's config folder, shared by every start of the game.
-    #[must_use]
-    pub fn in_settings_folder() -> Self {
-        Self::new(store::settings_folder().join("quality.txt"))
-    }
-}
-
-impl QualityStore for FileQualityStore {
-    fn load(&self) -> Option<Quality> {
-        Quality::from_name(&fs::read_to_string(&self.path).ok()?)
-    }
-
-    fn save(&self, quality: Quality) -> std::io::Result<()> {
-        if let Some(folder) = self.path.parent() {
-            fs::create_dir_all(folder)?;
-        }
-        fs::write(&self.path, quality.name())
-    }
-}
-
-/// Keeps the tier for this run only.
-#[derive(Debug, Clone, Default)]
-pub struct MemoryQualityStore {
-    chosen: Arc<Mutex<Option<Quality>>>,
-}
-
-impl QualityStore for MemoryQualityStore {
-    fn load(&self) -> Option<Quality> {
-        *self.chosen.lock().unwrap_or_else(PoisonError::into_inner)
-    }
-
-    fn save(&self, quality: Quality) -> std::io::Result<()> {
-        *self.chosen.lock().unwrap_or_else(PoisonError::into_inner) = Some(quality);
-        Ok(())
-    }
-}
-
-/// Keeps the tier in the browser's storage.
-#[cfg(target_arch = "wasm32")]
-struct WebQualityStore(store::WebStore);
-
-#[cfg(target_arch = "wasm32")]
-impl QualityStore for WebQualityStore {
-    fn load(&self) -> Option<Quality> {
-        Quality::from_name(&store::TextStore::load(&self.0)?)
-    }
-
-    fn save(&self, quality: Quality) -> std::io::Result<()> {
-        store::TextStore::save(&self.0, quality.name())
-    }
-}
-
-/// The store this build uses: a file on a computer or a phone, the browser's storage on the web.
+/// The store that this build uses.
 #[must_use]
-pub fn platform_store() -> impl QualityStore {
-    platform_store_in(store::settings_folder())
-}
-
-/// The store this build uses when its settings live in `folder`.
-fn platform_store_in(folder: PathBuf) -> impl QualityStore {
-    #[cfg(target_arch = "wasm32")]
-    {
-        let _ = folder;
-        WebQualityStore(store::WebStore("benskin.quality"))
-    }
-    #[cfg(not(target_arch = "wasm32"))]
-    {
-        FileQualityStore::new(folder.join("quality.txt"))
-    }
+pub fn platform_store() -> impl TextStore {
+    adapters::platform_store("quality")
 }
 
 /// The tier in use now, and the platform that says what it draws.
@@ -141,17 +51,17 @@ pub struct AwaitingFirstChoice(pub bool);
 
 /// The store the systems read and save through.
 #[derive(Resource, Clone)]
-struct Store(Arc<dyn QualityStore>);
+struct Store(Arc<dyn TextStore>);
 
 /// Picks the tier at start, applies it, and changes it when the player presses a key.
 pub struct QualityPlugin {
-    store: Arc<dyn QualityStore>,
+    store: Arc<dyn TextStore>,
     platform: Platform,
 }
 
 impl QualityPlugin {
     /// The plugin keeping the player's choice in `store`.
-    pub fn new(store: impl QualityStore) -> Self {
+    pub fn new(store: impl TextStore) -> Self {
         Self { store: Arc::new(store), platform: Platform::of_this_build() }
     }
 
@@ -164,7 +74,7 @@ impl QualityPlugin {
 
 impl Plugin for QualityPlugin {
     fn build(&self, app: &mut App) {
-        let saved = self.store.load();
+        let saved = self.store.load().and_then(|name| Quality::from_name(&name));
         let platform = self.platform;
         app.insert_resource(QualityChoice { tier: initial_tier(saved, platform), platform })
             .insert_resource(AwaitingFirstChoice(saved.is_none()))
@@ -218,7 +128,7 @@ impl QualityPicker<'_> {
     pub(crate) fn choose(&mut self, quality: Quality) {
         self.choice.tier = quality;
         self.first.0 = false;
-        match self.store.0.save(quality) {
+        match self.store.0.save(quality.name()) {
             Ok(()) => info!("quality set to {}", quality.name()),
             Err(error) => warn!("quality set to {} but not saved: {error}", quality.name()),
         }
@@ -293,10 +203,6 @@ pub(crate) fn apply_quality(
 mod tests {
     use super::*;
 
-    fn temp_folder(name: &str) -> PathBuf {
-        std::env::temp_dir().join(format!("benskin-quality-{}-{name}", std::process::id()))
-    }
-
     #[test]
     fn a_chip_with_only_1_and_4_samples_never_gets_2() {
         let promised_by_webgpu = |samples| [1, 4].contains(&samples);
@@ -312,15 +218,5 @@ mod tests {
             let wanted = level.settings().msaa_samples;
             assert_eq!(offered_samples(wanted, |samples| [1, 2, 4].contains(&samples)), wanted);
         }
-    }
-
-    #[test]
-    fn the_platform_store_keeps_the_choice_between_starts() {
-        let folder = temp_folder("platform-store");
-        let _ = fs::remove_dir_all(&folder);
-        platform_store_in(folder.clone()).save(Quality::High).unwrap();
-        let next_start = platform_store_in(folder.clone());
-        assert_eq!(next_start.load(), Some(Quality::High));
-        let _ = fs::remove_dir_all(&folder);
     }
 }

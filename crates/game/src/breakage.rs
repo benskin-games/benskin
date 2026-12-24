@@ -12,6 +12,7 @@ use crate::{
     ground::Ground,
     parts::Smashed,
     props::{BENCH_SIZE, Bench},
+    wares::Ware,
 };
 
 const PIECES_MODEL: &str = "models/prop-bench-broken.glb";
@@ -38,16 +39,16 @@ const TIPPING: f32 = 4.0;
 const TUMBLING: f32 = 5.0;
 
 /// The ground is the only thing that a piece touches, so a piece never traps a bike.
-const GROUND_LAYER: LayerMask = LayerMask(1 << 1);
-const PIECE_LAYER: LayerMask = LayerMask(1 << 2);
+pub(crate) const GROUND_LAYER: LayerMask = LayerMask(1 << 1);
+pub(crate) const PIECE_LAYER: LayerMask = LayerMask(1 << 2);
 
 /// A piece of a broken bench: its place in `PIECES`.
 #[derive(Component, Debug, Clone, Copy, PartialEq, Eq)]
 pub struct Piece(usize);
 
-/// When a bench fell over, or the bench of a piece broke, in seconds since the game started.
+/// When a bench fell over, or what a piece was a part of broke, in seconds since the game started.
 #[derive(Component, Debug, Clone, Copy)]
-pub(crate) struct HitAt(f32);
+pub(crate) struct HitAt(pub(crate) f32);
 
 /// What the bikes did to a bench so far.
 #[derive(Component, Debug, Clone, Copy, Default, PartialEq, Eq)]
@@ -106,7 +107,7 @@ fn hit_a_bench(
     let Ok((bike, mut velocity, driven, is_player)) = bikes.get_mut(bike) else { return };
     // The physics has already stopped the bike: this is how it came.
     let came = driven.0;
-    let closing = closing_speed(place, bike.translation, came);
+    let closing = closing_speed(place, BENCH_SIZE.xz() / 2.0, bike.translation, came);
     if is_player {
         smashed.write(Smashed { obstacle: Obstacle::Wood, closing });
     }
@@ -135,11 +136,12 @@ fn hit_a_bench(
     }
 }
 
-/// How fast a bike at `bike` comes at the nearest point of the bench, and not past it.
-fn closing_speed(bench: &Transform, bike: Vec3, velocity: Vec3) -> f32 {
-    let seen = bench.compute_affine().inverse().transform_point3(bike);
-    let half = BENCH_SIZE.with_y(0.0) / 2.0;
-    let nearest = bench.transform_point(seen.clamp(-half, half));
+/// How fast a bike at `bike` comes at the nearest point of something, and not past it. `half` is half
+/// its width and half its depth.
+pub(crate) fn closing_speed(thing: &Transform, half: Vec2, bike: Vec3, velocity: Vec3) -> f32 {
+    let seen = thing.compute_affine().inverse().transform_point3(bike);
+    let half = Vec3::new(half.x, 0.0, half.y);
+    let nearest = thing.transform_point(seen.clamp(-half, half));
     let Some(towards) = (nearest - bike).with_y(0.0).try_normalize() else {
         return velocity.length();
     };
@@ -180,7 +182,9 @@ fn rest(mut commands: Commands, time: Res<Time>, moving: Query<Hit, With<RigidBo
     }
 }
 
-fn clear_the_oldest(mut commands: Commands, pieces: Query<(Entity, &HitAt), With<Piece>>) {
+type Loose = Or<(With<Piece>, With<Ware>)>;
+
+fn clear_the_oldest(mut commands: Commands, pieces: Query<(Entity, &HitAt), Loose>) {
     let mut pieces: Vec<_> = pieces.iter().collect();
     let too_many = pieces.len().saturating_sub(MOST_PIECES);
     if too_many > 0 {
@@ -239,13 +243,14 @@ mod tests {
     fn a_bike_that_only_brushes_the_bench_does_not_come_at_it() {
         let bench = Transform::from_rotation(Quat::from_rotation_y(std::f32::consts::FRAC_PI_2));
         let beside = Vec3::new(0.5, 0.5, 0.0);
-        assert!(closing_speed(&bench, beside, Vec3::NEG_Z * 14.0) < 0.01);
+        assert!(closing_speed(&bench, BENCH_SIZE.xz() / 2.0, beside, Vec3::NEG_Z * 14.0) < 0.01);
     }
 
     #[test]
     fn a_bike_that_rides_straight_at_the_bench_comes_at_its_whole_speed() {
         let ahead = Vec3::new(0.0, 0.5, 2.0);
-        let speed = closing_speed(&Transform::IDENTITY, ahead, Vec3::NEG_Z * 14.0);
+        let speed =
+            closing_speed(&Transform::IDENTITY, BENCH_SIZE.xz() / 2.0, ahead, Vec3::NEG_Z * 14.0);
         assert!((speed - 14.0).abs() < 0.01, "{speed}");
     }
 }

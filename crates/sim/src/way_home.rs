@@ -30,27 +30,31 @@ const THROUGH_A_WALL: f32 = 1_000.0;
 type Place = (f32, f32);
 
 /// Where someone goes into a building.
-#[derive(Debug, Clone, Copy, PartialEq)]
+#[derive(Debug, Clone, PartialEq)]
 pub struct Door {
-    /// In front of it.
+    /// In front of the building.
     step: Place,
-    /// Behind it, where nobody sees them any more.
-    inside: Place,
+    /// The corners of the way from there. At the last one, nobody sees them any more.
+    inside: Vec<Place>,
 }
 
 impl Door {
-    /// The door of this building. It is `aside` metres from the middle of the front, to the right of
-    /// someone who looks at it. Nobody sees whoever is `deep` metres behind the front.
+    /// The door of this building, and the way through it: how far each corner is to the right of the
+    /// middle of the front, for someone who looks at it, and how far behind the front, in metres.
+    /// `None` without a corner.
     #[must_use]
-    pub fn of(building: &Building, aside: f32, deep: f32) -> Self {
+    pub fn of(building: &Building, corners: &[(f32, f32)]) -> Option<Self> {
+        let &(first, _) = corners.first()?;
         let (x, z) = building.towards;
         let (middle, size) = (building.area.middle(), building.area.size());
         let (ahead_x, ahead_z) = building.area.ahead();
         // Its front can look along the lot or across it.
         let (along, across) = (x * ahead_x + z * ahead_z, z * ahead_x - x * ahead_z);
         let half = (size.0 * along.abs() + size.1 * across.abs()) / 2.0;
-        let at = |out: f32| (middle.0 + z * aside + x * out, middle.1 - x * aside + z * out);
-        Self { step: at(half + DOORSTEP), inside: at(half - deep) }
+        let at =
+            |aside: f32, out: f32| (middle.0 + z * aside + x * out, middle.1 - x * aside + z * out);
+        let inside = corners.iter().map(|&(aside, deep)| at(aside, half - deep)).collect();
+        Some(Self { step: at(first, half + DOORSTEP), inside })
     }
 }
 
@@ -100,7 +104,7 @@ impl Ways {
             high: (area.high.0.max(at.0), area.high.1.max(at.1)),
         });
         let mut legs = Squares::of(self, &around.grown(DETOUR)).way(from, door.step)?;
-        legs.push(door.inside);
+        legs.extend(&door.inside);
         legs.reverse();
         let place = legs.pop()?;
         Some(Walk { place, legs })
@@ -165,7 +169,7 @@ mod tests {
             matches!(it.kind, House | Villa | Shop | Bar | Bank | TwoStorey | TallBuilding)
         };
         let homes: Vec<_> = map.buildings().into_iter().filter(has_a_door).collect();
-        let doors = homes.iter().map(|it| Door::of(it, 0.0, 2.5)).collect();
+        let doors = homes.iter().filter_map(|it| Door::of(it, &[(0.0, 2.5)])).collect();
         (Ways::of(map, doors, &[]), homes)
     }
 
@@ -219,10 +223,10 @@ mod tests {
         let map = Map::first(1);
         let (ways, homes) = ways(&map);
         for home in &homes {
-            let door = Door::of(home, 0.0, 2.5);
+            let door = Door::of(home, &[(0.0, 2.5)]).unwrap();
             let from = (door.step.0 + 5.0 * home.towards.0, door.step.1 + 5.0 * home.towards.1);
             let walk = ways.home(&[from], door.step).unwrap();
-            assert_eq!(steps(walk).last(), Some(&door.inside));
+            assert_eq!(steps(walk).last(), door.inside.last());
         }
     }
 
@@ -254,11 +258,22 @@ mod tests {
             towards: (0.0, 1.0),
             variant: 0,
         };
-        let door = Door::of(&building, 1.5, 2.0);
-        assert_eq!(door, Door { step: (1.5, 3.0 + DOORSTEP), inside: (1.5, 1.0) });
+        let door = Door::of(&building, &[(1.5, 2.0)]).unwrap();
+        assert_eq!(door, Door { step: (1.5, 3.0 + DOORSTEP), inside: vec![(1.5, 1.0)] });
         let turned = Building { towards: (-1.0, 0.0), ..building };
-        let door = Door::of(&turned, 1.5, 2.0);
-        assert_eq!(door, Door { step: (-5.0 - DOORSTEP, 1.5), inside: (-3.0, 1.5) });
+        let door = Door::of(&turned, &[(1.5, 2.0)]).unwrap();
+        assert_eq!(door, Door { step: (-5.0 - DOORSTEP, 1.5), inside: vec![(-3.0, 1.5)] });
+    }
+
+    #[test]
+    fn someone_follows_each_corner_of_the_way_through_a_yard() {
+        let map = Map::first(1);
+        let (mut ways, homes) = ways(&map);
+        let door = Door::of(&homes[0], &[(1.0, 1.5), (-1.0, 2.0)]).unwrap();
+        ways.doors = vec![door.clone()];
+        let walk = ways.home(&[door.step], door.step).unwrap();
+        assert_eq!(walk.legs[..2], [door.inside[1], door.inside[0]]);
+        assert_eq!(steps(walk).last(), Some(&door.inside[1]));
     }
 
     #[test]
@@ -268,10 +283,10 @@ mod tests {
         let is_slanted = |it: &&Building| it.towards.0.abs().min(it.towards.1.abs()) > 0.1;
         assert!(homes.iter().filter(is_slanted).count() > 10);
         for home in &homes {
-            let door = Door::of(home, 0.0, 2.0);
+            let door = Door::of(home, &[(0.0, 2.0)]).unwrap();
             let step = home.area.distance(door.step.0, door.step.1);
             assert!((step - DOORSTEP).abs() < 1e-3, "{step} m from {home:?}");
-            assert!(home.area.contains(door.inside.0, door.inside.1), "{home:?}");
+            assert!(door.inside.iter().all(|at| home.area.contains(at.0, at.1)), "{home:?}");
         }
     }
 

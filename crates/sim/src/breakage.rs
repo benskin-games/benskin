@@ -1,6 +1,8 @@
 //! What a hit does to a wooden object of the street, and to the bike that hits it.
 //! Nobody is ever hurt.
 
+use crate::map::BuildingKind;
+
 /// Slower than this, a wooden object only stops the bike, in metres per second.
 const TIPS_OVER: f32 = 4.0;
 /// From this speed, it breaks into pieces, in metres per second.
@@ -32,6 +34,24 @@ pub fn wood_damage(closing: f32) -> WoodDamage {
     }
 }
 
+/// Whether something that a trader put beside the road gives way to a bike at all.
+#[must_use]
+pub fn gives_way(kind: BuildingKind) -> bool {
+    use BuildingKind::{Display, Goods, Stall, Terrace};
+    matches!(kind, Goods | Terrace | Display | Stall)
+}
+
+/// Whether its parts fly apart in a hit. `closing` is as in [`wood_damage`]. Tables and crates are
+/// light. A stall with its roof only gives way to a fast bike.
+#[must_use]
+pub fn falls_apart(kind: BuildingKind, closing: f32) -> bool {
+    match wood_damage(closing) {
+        WoodDamage::Holds => false,
+        WoodDamage::TipsOver => gives_way(kind) && kind != BuildingKind::Stall,
+        WoodDamage::Breaks => gives_way(kind),
+    }
+}
+
 /// Forward speed that the bike loses in a hit, in metres per second, with the same sign as
 /// `speed`.
 #[must_use]
@@ -57,6 +77,16 @@ mod tests {
             [2.0, 6.0, TOP_SPEED].map(wood_damage),
             [WoodDamage::Holds, WoodDamage::TipsOver, WoodDamage::Breaks]
         );
+    }
+
+    #[test]
+    fn tables_give_way_sooner_than_a_stall_and_a_house_never_does() {
+        let falls = |kind| [2.0, 6.0, TOP_SPEED].map(|speed| falls_apart(kind, speed));
+        assert_eq!(falls(BuildingKind::Terrace), [false, true, true]);
+        assert_eq!(falls(BuildingKind::Stall), [false, false, true]);
+        for kind in [BuildingKind::House, BuildingKind::Shop, BuildingKind::Bar] {
+            assert_eq!(falls(kind), [false; 3], "{kind:?}");
+        }
     }
 
     #[test]
