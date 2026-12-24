@@ -21,6 +21,7 @@ use crate::{
     quality::QualityChoice,
     runaway,
     view::CREAM,
+    way_home,
 };
 
 /// How long one movement melts into the next.
@@ -148,7 +149,7 @@ impl Model {
         }
     }
 
-    fn walking(self) -> Option<Movement> {
+    pub(crate) fn walking(self) -> Option<Movement> {
         match self {
             Self::Zebu => Some(("walk", 1.25)),
             Self::Goat => Some(("walk", 0.5)),
@@ -319,7 +320,11 @@ impl Plugin for WalkingPlugin {
             )
             .add_systems(
                 FixedUpdate,
-                measure.after(crossing::cross).after(stay_on_the_ground).after(runaway::run),
+                measure
+                    .after(crossing::cross)
+                    .after(stay_on_the_ground)
+                    .after(runaway::run)
+                    .after(way_home::go_home),
             )
             .add_systems(
                 Update,

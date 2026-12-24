@@ -18,6 +18,7 @@ use crate::{
     walking::{
         CATCH_BREATH, DrawnNear, Going, Model, Models, RIDE, Shown, StandIn, Standing, looking,
     },
+    way_home::WalksHome,
 };
 
 /// How far the origin of a passenger is behind that of the model of the bike, in metres:
@@ -74,11 +75,11 @@ impl Plugin for PassengerViewPlugin {
     }
 }
 
-type OnFoot = Or<(With<Waving>, With<Runner>)>;
+type OnFoot = Or<(With<Waving>, With<Runner>, With<WalksHome>)>;
 type WhoIsThere =
     (Entity, &'static Passenger, Option<&'static Dressed>, Has<Runner>, &'static Children);
 
-/// Whoever waits or runs, and also whoever waits there next.
+/// Whoever waits, runs or walks home, and also whoever waits there next.
 fn dress_those_on_foot(
     mut commands: Commands,
     models: Res<Models>,
@@ -110,22 +111,22 @@ fn dress_those_on_foot(
     }
 }
 
-type WhereTheyGo = (&'static Transform, &'static Going, Has<Runner>);
+type WhereTheyGo = (&'static Transform, &'static Going, Has<Waving>);
 type OfSomeoneOnFoot = (&'static Model, &'static ChildOf, &'static mut Transform);
 
-/// Whoever waits looks at the player, and a runner looks where they run.
+/// Whoever waits looks at the player, and the others look where they go.
 fn look_around(
     bike: Query<&Transform, With<Bike>>,
     people: Query<WhereTheyGo, (OnFoot, Without<Bike>)>,
     mut models: Query<OfSomeoneOnFoot, (Without<Going>, Without<Bike>)>,
 ) {
     for (model, body, mut place) in &mut models {
-        let Ok((there, going, runs)) = people.get(body.parent()) else { continue };
-        let turned = if runs {
-            going.heading()
-        } else {
+        let Ok((there, going, waits)) = people.get(body.parent()) else { continue };
+        let turned = if waits {
             let to_the_bike = |bike: &Transform| (bike.translation - there.translation).xz();
             bike.iter().next().map(|bike| looking(to_the_bike(bike)))
+        } else {
+            going.heading()
         };
         if let Some(turned) = turned {
             place.rotation = turned * model.ahead();

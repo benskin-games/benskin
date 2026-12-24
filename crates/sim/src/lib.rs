@@ -21,6 +21,7 @@ pub mod story;
 pub mod tariffs;
 pub mod traffic;
 pub mod wallet;
+pub mod way_home;
 pub mod weather;
 
 /// What an encounter costs the rider.

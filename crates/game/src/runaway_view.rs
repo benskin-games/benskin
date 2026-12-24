@@ -11,6 +11,7 @@ use crate::{
     runaway::{Flees, Runner},
     view::{CHARCOAL, RIPE_PLANTAIN, painted},
     walking::StandIn,
+    way_home::WalksHome,
 };
 
 /// How far a client leans out before they jump, in radians.
@@ -86,22 +87,30 @@ pub(crate) fn coin_beside(looks: &Looks) -> impl Bundle {
     )
 }
 
-fn dress(mut commands: Commands, looks: Res<Looks>, runners: Query<Entity, Added<Runner>>) {
-    for runner in &runners {
-        commands
-            .entity(runner)
-            .with_child((
-                StandIn,
-                Mesh3d(looks.runner.clone()),
-                MeshMaterial3d(looks.cloth.clone()),
-            ))
-            .with_child((
+/// A runner who walks home keeps what they already have.
+type JustGotOff = Or<(Added<Runner>, (Added<WalksHome>, Without<Children>))>;
+
+fn dress(
+    mut commands: Commands,
+    looks: Res<Looks>,
+    people: Query<(Entity, Has<Runner>), JustGotOff>,
+) {
+    for (entity, runs) in &people {
+        let mut person = commands.entity(entity);
+        person.with_child((
+            StandIn,
+            Mesh3d(looks.runner.clone()),
+            MeshMaterial3d(looks.cloth.clone()),
+        ));
+        if runs {
+            person.with_child((
                 Fare,
                 Mesh3d(looks.coin.clone()),
                 MeshMaterial3d(looks.shining.clone()),
                 Transform::from_xyz(0.0, ABOVE_A_RUNNER, 0.0),
                 Visibility::default(),
             ));
+        }
     }
 }
 

@@ -76,6 +76,37 @@ pub(crate) struct Reach {
 }
 
 impl Look {
+    /// Its door: how far it is to the right of the middle of the front, and how far behind the front
+    /// nobody sees a person any more, in metres. `None` when nobody can go inside.
+    pub(crate) fn door(self) -> Option<(f32, f32)> {
+        let Self::Building(kind, edition) = self else { return None };
+        // Behind the veranda.
+        let deep = 2.5;
+        match (kind, edition) {
+            (BuildingKind::House, 0) => Some((0.6, deep)),
+            (BuildingKind::House, 1) => Some((-0.4, deep)),
+            (BuildingKind::House, 2) => Some((0.0, deep)),
+            (BuildingKind::House, 3) => Some((-1.65, deep)),
+            (BuildingKind::House, _) => Some((-1.95, deep)),
+            // Through the gate and the yard, into the house.
+            (BuildingKind::Villa, _) => Some((0.0, 6.5)),
+            (BuildingKind::Shop | BuildingKind::Bar, _) => Some((1.65, deep)),
+            (BuildingKind::Bank, _) | (BuildingKind::TwoStorey, 0) => Some((1.0, deep)),
+            (BuildingKind::TwoStorey, 1) => Some((-0.85, deep)),
+            (BuildingKind::TwoStorey, _) => Some((-1.6, deep)),
+            (BuildingKind::TallBuilding, _) => Some((0.0, deep)),
+            (
+                BuildingKind::Kitchen
+                | BuildingKind::Unfinished
+                | BuildingKind::Goods
+                | BuildingKind::Terrace
+                | BuildingKind::Display
+                | BuildingKind::PoliceHut,
+                _,
+            ) => None,
+        }
+    }
+
     /// How many looks each kind of building has.
     fn editions(kind: BuildingKind) -> u8 {
         match kind {

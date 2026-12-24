@@ -64,6 +64,7 @@ pub mod town_view;
 mod ui;
 pub mod view;
 pub mod walking;
+pub mod way_home;
 pub mod weather;
 mod wet;
 mod work;
@@ -74,8 +75,8 @@ pub struct SimulationPlugin;
 impl Plugin for SimulationPlugin {
     fn build(&self, app: &mut App) {
         app.add_plugins((
-            PhysicsPlugins::default(),
-            bike::BikePlugin,
+            // One call takes 15 plugins at most.
+            (PhysicsPlugins::default(), bike::BikePlugin),
             breakage::BreakagePlugin,
             client::ClientPlugin,
             edge::EdgePlugin,
@@ -88,6 +89,7 @@ impl Plugin for SimulationPlugin {
             runaway::RunawayPlugin,
             street::StreetPlugin,
             town::TownPlugin,
+            way_home::WayHomePlugin,
             weather::WeatherPlugin,
         ));
     }

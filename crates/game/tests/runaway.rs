@@ -12,6 +12,7 @@ use benskin::{
     rides::Travels,
     runaway::{ChaseOver, Flees, Prices, Runner},
     runaway_view::RunawayViewPlugin,
+    way_home::WalksHome,
 };
 use benskin_sim::{comfort::Mood, relief::Relief, riding::TOP_SPEED, runaway::End};
 use bevy::{prelude::*, time::TimeUpdateStrategy};
@@ -182,7 +183,32 @@ fn a_player_who_rides_on_lets_the_client_go_and_nobody_stays_behind() {
     hold(&mut app, Controls { throttle: 1.0, steer: 0.0 }, 600);
     let heard = &app.world().resource::<Heard>().0;
     assert!(matches!(heard[..], [ChaseOver { end: End::Gone, .. }]), "{heard:?}");
-    assert_eq!(count::<Runner>(&mut app), 0);
+    assert_eq!((count::<Runner>(&mut app), count::<WalksHome>(&mut app)), (0, 0));
+}
+
+/// Whether the runner walks home within this many frames, in place of running.
+fn walks_home(app: &mut App, frames: u32) -> bool {
+    (0..frames).any(|_| {
+        hold(app, STAY, 1);
+        (count::<Runner>(app), count::<WalksHome>(app)) == (0, 1)
+    })
+}
+
+#[test]
+fn a_runner_who_got_away_walks_home_in_the_end() {
+    let mut app = fled().unwrap();
+    // It sees the whole street, so nobody is gone from it.
+    app.world_mut().spawn((Camera3d::default(), Transform::from_xyz(0.0, 2.0, 1_000.0)));
+    assert!(walks_home(&mut app, 3_000));
+}
+
+#[test]
+fn a_runner_who_was_caught_catches_their_breath_and_walks_home() {
+    let mut app = fled().unwrap();
+    assert_eq!(chase(&mut app, 7.0).unwrap().end, End::Caught);
+    hold(&mut app, BRAKE, 60);
+    assert_eq!((count::<Runner>(&mut app), count::<WalksHome>(&mut app)), (1, 0));
+    assert!(walks_home(&mut app, 600));
 }
 
 #[test]
