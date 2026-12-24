@@ -15,6 +15,7 @@ use crate::{
     hud::HintWordsPlugin,
     look::{self, LookPlugin},
     mini_map::{self, MiniMapPlugin},
+    money_plate::MoneyPlatePlugin,
     quality,
     settings::{self, SettingsPlugin},
     settings_page::SettingsPagePlugin,
@@ -54,6 +55,7 @@ pub fn main() -> AppExit {
         SettingsPagePlugin,
         HintWordsPlugin,
         FirstStartPlugin,
+        MoneyPlatePlugin,
         MiniMapPlugin::new(mini_map::platform_store()),
     ));
     if let Some(hour) = daylight::asked_hour() {

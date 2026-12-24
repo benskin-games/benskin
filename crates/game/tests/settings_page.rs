@@ -11,7 +11,9 @@ use benskin::{
     hud::{HintWordsPlugin, HudPlugin},
     look::{Captured, LookPlugin, LookSettings, MemoryLookStore},
     mini_map::{Found, MiniMapPlugin},
+    money_plate::MoneyPlatePlugin,
     police::Check,
+    purse::Purse,
     quality::{MemoryQualityStore, QualityChoice, QualityPlugin, QualityStore},
     settings::{SettingsPlugin, Spoken},
     settings_page::{Page, Press, SettingsPagePlugin},
@@ -72,9 +74,11 @@ fn app_with(tier: MemoryQualityStore, map: MemoryStore, asks: bool) -> App {
             SettingsPagePlugin,
             HintWordsPlugin,
             MiniMapPlugin::new(map),
+            MoneyPlatePlugin,
         ))
         .insert_resource(TimeUpdateStrategy::ManualDuration(Duration::from_millis(16)))
-        .insert_resource(Shape(Relief::flat()));
+        .insert_resource(Shape(Relief::flat()))
+        .init_resource::<Purse>();
     if asks {
         app.add_plugins(FirstStartPlugin);
     }
@@ -454,4 +458,21 @@ fn the_first_start_speaks_english_too() {
     press(&mut app, Press::OtherLanguage);
     frames(&mut app, 2);
     assert!(words(&mut app).contains(&"Picture quality".into()));
+}
+
+#[test]
+fn the_money_shows_when_it_changes_and_not_over_the_page() {
+    let mut app = new_app();
+    let shows = |app: &mut App, wanted: &str| words(app).iter().any(|text| text == wanted);
+    let (cash, change) = ("12\u{a0}000", "+12\u{a0}000\u{a0}FCFA");
+    assert!(!shows(&mut app, "0"), "a new player has no money to look at");
+    app.world_mut().resource_mut::<Purse>().update(|wallet| wallet.cash += 12_000);
+    frames(&mut app, 2);
+    assert!(shows(&mut app, cash) && shows(&mut app, change));
+    // The bike has not moved: the amount stays, and the change goes away after two seconds.
+    frames(&mut app, 130);
+    assert!(shows(&mut app, cash) && !shows(&mut app, change));
+    press(&mut app, Press::Open);
+    frames(&mut app, 2);
+    assert!(!shows(&mut app, cash));
 }

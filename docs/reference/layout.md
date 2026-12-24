@@ -127,6 +127,7 @@ off after 120 m, wherever that is.
 
 The two signs in `crates/game/assets/icons` are `icons/map-*.svg` of `benskin-assets`, drawn at 96
 by 96 pixels.
+`money.png` is `icons/money.svg`, drawn at 64 by 64 pixels.
 The three `picture-*.png` beside them are drawings for [the first start](quality.md#pick-a-tier).
 
 ## On the screen
@@ -145,4 +146,4 @@ The game draws one button, and the map.
 | A client who leans out of the bike | For three seconds or more before they can jump off with the fare |
 | A yellow coin | Beside a client who is there and pays at the next stop. Above a client who fled, while the player can still catch them |
 | Cash in yellow, which a thief could take, and mobile money in cream | At the top, for two seconds when the money changes, and while the bike has stopped |
-| The last change of the money | Under both amounts, for two seconds |
+| The last change of the money, in FCFA | Under both amounts, for two seconds |
