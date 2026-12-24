@@ -65,10 +65,18 @@ fn street_in(ray: vec3<f32>) -> vec3<f32> {
     return sky * mix(0.4, 1.0, smoothstep(roofs - 0.02, roofs + 0.02, up));
 }
 
+// How bright the clouds make the water here, around 1. The clouds of the game are few, and still
+// water without any looks like a flat plate. The haze hides them far away.
+fn overcast(ray: vec3<f32>, far: f32) -> f32 {
+    let at = ray.xz / (max(ray.y, 0.0) + 0.3);
+    let clouds = noise(at * 1.6 + 40.0).x * 0.6 + noise(at * 4.3 + 11.0).x * 0.4;
+    return mix(1.0, 0.72 + 0.62 * smoothstep(0.25, 0.75, clouds), 1.0 - smoothstep(18.0, 40.0, far));
+}
+
 // The share of the light that the water mirrors. The flatter the look on it, the more.
 fn mirrors(facing: f32) -> f32 {
     let away = 1.0 - clamp(facing, 0.0, 1.0);
-    return 0.05 + 0.92 * away * away * away;
+    return 0.05 + 0.92 * away * away * sqrt(away);
 }
 
 // The middle of the moving water is this far ahead of the camera, in metres.

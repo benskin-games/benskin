@@ -10,11 +10,15 @@ const WARNS_BEFORE: f32 = 13.0;
 const SIGN_BEFORE_WORKS: f32 = 48.0;
 /// The road works beside the heavy axis: how far each thing is from the end of the street and from
 /// the middle of the road, in metres.
-const WORKS: [(ObjectKind, f32, f32); 4] = [
+const WORKS: [(ObjectKind, f32, f32); 8] = [
+    (ObjectKind::Barrier, 43.5, 6.6),
     (ObjectKind::TrafficCone, 40.0, 6.2),
     (ObjectKind::RoadDivider, 37.0, 6.4),
     (ObjectKind::RoadDivider, 34.0, 6.4),
+    (ObjectKind::Drum, 32.2, 7.0),
     (ObjectKind::TrafficCone, 31.0, 6.2),
+    (ObjectKind::Drum, 29.6, 6.4),
+    (ObjectKind::Barrier, 27.5, 6.6),
 ];
 
 /// The bus that stands beside this street with a broken engine, on the good road out.
@@ -34,7 +38,9 @@ pub(crate) fn beside(street: &Street) -> Vec<Object> {
     };
     if street.life == Life::Axis {
         for (kind, before, across) in WORKS {
-            add(kind, street.length() - before, across, facing_the_road);
+            let is_across = kind == ObjectKind::Barrier;
+            let towards = if is_across { facing_the_drivers } else { facing_the_road };
+            add(kind, street.length() - before, across, towards);
         }
         let sign = street.length() - SIGN_BEFORE_WORKS;
         add(ObjectKind::RoadSign, sign, 6.6, facing_the_drivers);
