@@ -28,11 +28,9 @@ use crate::{
     weather::Day,
 };
 
-mod cut;
 mod second_bike;
 mod talk;
 
-pub use cut::CutPlugin;
 pub use second_bike::SecondBike;
 pub(crate) use second_bike::follow;
 pub use talk::StrangersTalkPlugin;

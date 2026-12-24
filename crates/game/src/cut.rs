@@ -2,7 +2,7 @@
 
 use bevy::prelude::*;
 
-use super::Robbed;
+use crate::strangers::Robbed;
 
 /// How long the picture is black, and how long it takes to come back, in seconds.
 const BLACK: f32 = 1.8;

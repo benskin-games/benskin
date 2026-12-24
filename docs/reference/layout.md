@@ -30,8 +30,8 @@ says why.
 | Show | `show` | What the player sees, hears and touches |
 | Root | `app.rs`, `lib.rs`, `bin` | Picks the adapters and joins the plugins |
 
-`ports` and `adapters` hold the saved texts. The other modules are still in `crates/game/src`, and move one
-area at a time. `crates/streaming` already has this shape.
+`ports` and `adapters` hold the saved texts, and `play` most of what moves. The other modules are still in
+`crates/game/src`, and move one area at a time. `lib.rs` keeps the old name of each module that moved. `crates/streaming` already has this shape.
 
 A file of code has 400 lines at most. `just lengths` fails on a longer one. The files that are still
 longer are in `scripts/long-files.txt`, and none may join them. To split a file:
@@ -401,7 +401,7 @@ No button asks for a choice. How the player rides is the answer:
 
 A robbery costs the cash and time, never a wound, and mobile money stays. The rule and the chances are
 in `crates/sim/src/bandit.rs`, the times in `data/tariffs.toml`. `Cast` in
-`crates/game/src/strangers.rs` picks the stranger for a test or a picture.
+`crates/game/src/play/strangers.rs` picks the stranger for a test or a picture.
 
 ## On the screen
 
@@ -439,7 +439,7 @@ The files are in `crates/game/assets/sounds`, where `SOURCES.txt` says where eac
 | Street by day, market, street at night | By the hour, and near a street of traders |
 | Rain | While it rains |
 | Wind | With the speed, and before the rain |
-| Radio | Near a bar. The tunes follow each other |
+| Radio | Near a bar. Eight tunes follow each other, one for each style. A tune loads when the bike comes within 120 m of a bar |
 | Horn | The player sounds it. Riders who hear it give way more often |
 | Skid | The player brakes above 22 km/h |
 | Splash | The bike enters a puddle |
