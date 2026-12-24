@@ -19,8 +19,8 @@ jobs:
       - uses: actions/checkout@v7
       - uses: jdx/mise-action@v5
       - uses: Swatinem/rust-cache@v2
-      # Gamepads need it on Linux.
-      - run: sudo apt-get update && sudo apt-get install -y libudev-dev
+      # Sounds and gamepads need them on Linux.
+      - run: sudo apt-get update && sudo apt-get install -y libasound2-dev libudev-dev
       - run: just setup
       - run: just check
       - run: just ride 5000
