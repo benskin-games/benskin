@@ -19,6 +19,7 @@ use crate::{
     hazard,
     headlamp::HeadlampSwitch,
     on_foot::Player,
+    rivals::{Respected, Taken},
     street,
 };
 
@@ -187,7 +188,9 @@ impl Plugin for RidersPlugin {
             .init_resource::<RidersRoad>()
             .init_resource::<BikesNearby>()
             .init_resource::<Town>()
+            .init_resource::<Respected>()
             .add_message::<Touched>()
+            .add_message::<Taken>()
             .add_observer(touch)
             .add_systems(PostStartup, (spawn, find_the_lanes))
             .add_systems(

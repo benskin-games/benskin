@@ -21,11 +21,14 @@ use crate::{
     police::{BESIDE, Check},
     riders::OtherRider,
     rides::Travels,
+    rivals::Contested,
     runaway::{ChaseOver, Flees, Runner},
     settings::Spoken,
     way_home::WalksHome,
     weather::Day,
 };
+
+mod other_riders;
 
 /// Silence before a client complains about a bump, in seconds. A complaint that comes late no
 /// longer belongs to its bump.
@@ -144,9 +147,18 @@ pub struct SpeechPlugin;
 
 impl Plugin for SpeechPlugin {
     fn build(&self, app: &mut App) {
-        app.init_resource::<Speech>().add_systems(
+        app.init_resource::<Speech>().add_message::<Contested>().add_systems(
             Update,
-            (pass, clients_talk, runaways_talk, officers_talk)
+            (
+                pass,
+                clients_talk,
+                runaways_talk,
+                other_riders::bargains,
+                other_riders::contests,
+                other_riders::warnings,
+                officers_talk,
+                other_riders::greetings,
+            )
                 .chain()
                 .run_if(resource_exists::<Spoken>),
         );

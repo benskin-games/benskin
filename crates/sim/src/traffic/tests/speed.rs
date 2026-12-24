@@ -76,6 +76,24 @@ fn a_client_is_on_the_bike_once_the_rider_has_waited() {
 }
 
 #[test]
+fn a_rider_who_cuts_in_has_the_client_in_half_the_time() {
+    let sight = Sight { across: 0.0, speed: 0.0, hazards: &[], bikes: &[], client: Some(1.0) };
+    let waits = |cuts_in| {
+        let mut rider = Rider::new(Manner::Ordinary, 1);
+        rider.cut_in(cuts_in);
+        assert!(!rider.bargains());
+        let beats = (0..200).take_while(|_| {
+            rider.choose(&sight, BEAT);
+            assert!(rider.bargains() != rider.took_the_client());
+            !rider.took_the_client()
+        });
+        beats.count() as f32 * BEAT
+    };
+    let (usual, short) = (waits(false), waits(true));
+    assert!((short * 2.0 - usual).abs() < 0.3, "{short} s, {usual} s");
+}
+
+#[test]
 fn people_wait_beside_the_road_on_both_sides_and_all_along_it() {
     let places: Vec<_> = (0..200).map(|turn| waiting_place(3, turn, 500.0)).collect();
     assert!(places.iter().all(|(across, _)| across.abs() > ROAD_HALF_WIDTH + 0.5));

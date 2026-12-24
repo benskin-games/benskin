@@ -19,22 +19,34 @@ fn each_speaker_finds_their_own_jokes() {
 }
 
 #[test]
-fn sixty_lines_in_each_language() {
-    assert_eq!(lines().count(), 60);
+fn a_hundred_and_two_lines_in_each_language() {
+    assert_eq!(lines().count(), 102);
 }
 
 #[test]
 fn each_stranger_speaks_at_each_moment_of_the_encounter() {
     let check = [Moment::Hail, Moment::Papers, Moment::Bargain, Moment::Fled];
-    let expected = [
-        (Speaker::Officer(Officer::Honest), check),
-        (Speaker::Officer(Officer::Corrupt), check),
-        (Speaker::Officer(Officer::Impostor), check),
+    // The riders have two jokes for each moment.
+    let riders = [
+        Moment::TakesTheClient,
+        Moment::Undercuts,
+        Moment::Slanders,
+        Moment::QueueJumped,
+        Moment::GreetsColleague,
+        Moment::InsultsRival,
+        Moment::WarnsOfCheck,
+    ];
+    let riders = riders.map(|moment| [moment; 2]).concat();
+    let expected: [(Speaker, &[Moment]); 6] = [
+        (Speaker::Officer(Officer::Honest), &check),
+        (Speaker::Officer(Officer::Corrupt), &check),
+        (Speaker::Officer(Officer::Impostor), &check),
         (
             Speaker::Bandit,
-            [Moment::Destination, Moment::Fare, Moment::SecondBike, Moment::Rerouted],
+            &[Moment::Destination, Moment::Fare, Moment::SecondBike, Moment::Rerouted],
         ),
-        (Speaker::Runaway, [Moment::LooksAround, Moment::Jumps, Moment::Chased, Moment::Caught]),
+        (Speaker::Runaway, &[Moment::LooksAround, Moment::Jumps, Moment::Chased, Moment::Caught]),
+        (Speaker::OtherRider, &riders),
     ];
     for (stranger, (who, moments)) in STRANGERS.iter().zip(expected) {
         assert_eq!(stranger.who, who);

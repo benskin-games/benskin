@@ -339,6 +339,9 @@ mod tests {
             pay: 5,
             mend: 6,
             detour: 40,
+            saved_by_a_crowd: 30,
+            next_client: 15,
+            help: 20,
         };
         assert_eq!(Weather::Rain.ride_time(&time), 70);
         assert_eq!(Weather::StrongSun.ride_time(&time), 80);

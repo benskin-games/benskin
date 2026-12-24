@@ -74,6 +74,7 @@ pub mod rider_models;
 pub mod riders;
 pub mod riders_view;
 pub mod rides;
+pub mod rivals;
 mod round;
 pub mod runaway;
 pub mod runaway_view;
@@ -169,7 +170,7 @@ pub fn add_game_plugins(app: &mut App, store: impl ports::TextStore) {
         clouds::CloudsViewPlugin,
         props::PropsViewPlugin,
         hud::HudPlugin,
-        riders::RidersPlugin,
+        (riders::RidersPlugin, rivals::RivalsPlugin),
         (riders_view::RidersViewPlugin, rider_models::RiderModelsPlugin),
         textures::ModelTexturesPlugin,
         on_foot_view::OnFootViewPlugin,

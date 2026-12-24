@@ -16,6 +16,7 @@ use crate::{
     ground::Town,
     purse::Purse,
     riders::Waving,
+    rivals::Taken,
     runaway::{self, Flees, Prices, Runner},
     way_home::GotOff,
 };
@@ -81,7 +82,8 @@ pub struct RidesPlugin;
 
 impl Plugin for RidesPlugin {
     fn build(&self, app: &mut App) {
-        app.add_systems(PreStartup, find_the_places)
+        app.add_message::<Taken>()
+            .add_systems(PreStartup, find_the_places)
             .add_systems(PostStartup, send_the_first_client.after(client::seat_first_client))
             .add_systems(
                 FixedUpdate,
@@ -167,6 +169,7 @@ fn get_on(
     runners: Query<&Runner>,
     mut waving: Query<WhoWaves, Without<Bike>>,
     mut rides: Local<u64>,
+    mut taken: MessageWriter<Taken>,
 ) {
     let (bike, place, velocity) = *bike;
     let chasing = runners.iter().any(|runner| runner.end().is_none());
@@ -175,7 +178,8 @@ fn get_on(
     }
     let near = |client: &Transform| client.translation.distance(place.translation) < NEXT_TO;
     let next = waving.iter_mut().find(|(waving, _, client, _)| waving.waits() && near(client));
-    let Some((mut waving, &who, _, mut visibility)) = next else { return };
+    let Some((mut waving, &who, waited, mut visibility)) = next else { return };
+    taken.write(Taken { at: waited.translation, by: bike });
     waving.leaves(&mut visibility);
     *rides += 1;
     let mut rng = Rng::with_seed(SEED ^ rides.wrapping_mul(0x9E37_79B9_7F4A_7C15));

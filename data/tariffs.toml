@@ -51,3 +51,9 @@ pay = 5
 mend = 6
 # The way around a police check, over a bad road. The map gives about this much: see `spots.rs`.
 detour = 40
+# Other riders wait where clients come sooner.
+saved_by_a_crowd = 30
+# Another moto-taxi took the client: the wait for the next one.
+next_client = 15
+# The driver stops for a rider who has broken down.
+help = 20
