@@ -77,7 +77,7 @@ impl Street {
 
     fn broken(&mut self) -> Broken {
         let world = self.0.world_mut();
-        world.query::<&Damage>().single(world).unwrap().0
+        world.query::<&Damage>().iter(world).map(|damage| damage.0).next().unwrap_or_default()
     }
 
     fn mend(&mut self) -> &mut Self {
