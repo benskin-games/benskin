@@ -4,6 +4,7 @@ pub mod breakage;
 pub mod checkpoint;
 pub mod comfort;
 pub mod contact;
+pub mod crash;
 pub mod crossing;
 pub mod day;
 pub mod destination;

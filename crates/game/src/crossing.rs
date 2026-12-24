@@ -5,7 +5,10 @@
 use std::f32::consts::{FRAC_PI_2, PI};
 
 use avian3d::prelude::*;
-use benskin_sim::crossing::{self as rule, Kind, Member, Party, Who, scare};
+use benskin_sim::{
+    crash::Obstacle,
+    crossing::{self as rule, Kind, Member, Party, Who, scare},
+};
 use benskin_streaming::domain::near::Band;
 use bevy::prelude::*;
 
@@ -13,6 +16,7 @@ use crate::{
     bike::{self, Bike, Motorbike},
     client::Client,
     ground::{Shape, Town},
+    parts::Obstructs,
     street,
 };
 
@@ -127,7 +131,12 @@ pub fn add_party(commands: &mut Commands, shape: &Shape, kind: Kind, seed: u64, 
         ));
         if who.is_solid() {
             let [length, height, width] = who.size();
-            body.insert((RigidBody::Kinematic, Collider::cuboid(width, height, length)));
+            let obstacle = if who == Who::Handcart { Obstacle::Cart } else { Obstacle::Cattle };
+            body.insert((
+                RigidBody::Kinematic,
+                Collider::cuboid(width, height, length),
+                Obstructs(obstacle),
+            ));
         }
         bodies.push(body.id());
     }

@@ -1,12 +1,16 @@
 //! Potholes, puddles and goats: the hazards on the street.
 
 use avian3d::prelude::*;
-use benskin_sim::hazard::{goat_shock, pothole_kick};
+use benskin_sim::{
+    crash::Obstacle,
+    hazard::{goat_shock, pothole_kick},
+};
 use bevy::prelude::*;
 
 use crate::{
     bike::{self, Motorbike},
     ground::Shape,
+    parts::Obstructs,
     street,
 };
 
@@ -27,6 +31,7 @@ pub struct Puddle;
 
 /// An animal that walks across the street and runs when hit.
 #[derive(Component)]
+#[require(Obstructs(Obstacle::Animal))]
 pub struct Goat;
 
 /// A bumped goat. It runs until it leaves the street, and nobody bumps it twice.
