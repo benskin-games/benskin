@@ -19,6 +19,8 @@ just play
 - [Layout, features and controls](docs/reference/layout.md) (reference)
 - [Budgets: 60 frames per second and what it allows](docs/reference/budgets.md) (reference)
 - [The map: streets, their quality, and what exists around the bike](docs/reference/map.md) (reference)
+- Drafts for the stores: [texts](docs/stores/texts.md), [Steam page](docs/stores/steam.md),
+  [forms](docs/stores/forms.md) and [images](docs/stores/art.md) (reference)
 - [Decisions](docs/decisions/README.md) (explanation)
 
 The agents are in [benskin-agents](https://github.com/benskin-games/benskin-agents), the art
