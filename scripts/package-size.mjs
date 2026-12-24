@@ -6,7 +6,7 @@ import { readdirSync, statSync } from "node:fs";
 import { basename, join } from "node:path";
 import { format, sizeLimit } from "./size-budget.mjs";
 
-const ROWS = { computer: "Computer, installer", phone: "Phone, download" };
+const ROWS = { computer: "Computer, first download", phone: "Phone, first download" };
 
 const [platform, ...paths] = process.argv.slice(2);
 if (!Object.hasOwn(ROWS, platform ?? "") || paths.length === 0) {
