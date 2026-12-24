@@ -1,6 +1,7 @@
 //! The settings and their stores.
 
 use super::*;
+use crate::adapters::MemoryStore;
 
 #[test]
 fn inverting_vertical_turns_up_into_down() {
@@ -77,36 +78,18 @@ fn settings_are_written_and_read_back_as_text() {
     }
 }
 
-#[test]
-fn the_file_store_saves_reads_and_refuses_corrupt_text() {
-    let folder = std::env::temp_dir().join(format!("benskin-look-test-{}", std::process::id()));
-    let path = folder.join("nested").join("look.txt");
-    let store = FileLookStore::new(path.clone());
-    assert_eq!(store.load(), None);
-
-    let first = LookSettings { speed: 1.5, invert_vertical: true };
-    store.save(first).unwrap();
-    assert_eq!(FileLookStore::new(path.clone()).load(), Some(first));
-
-    let second = LookSettings { speed: 2.0, invert_vertical: false };
-    store.save(second).unwrap();
-    assert_eq!(store.load(), Some(second));
-
-    fs::write(&path, "not settings").unwrap();
-    assert_eq!(store.load(), None);
-
-    fs::write(&path, "9 true").unwrap();
-    assert_eq!(store.load(), Some(LookSettings { speed: FASTEST_SPEED, invert_vertical: true }));
-
-    let _ = fs::remove_dir_all(&folder);
+/// The settings of a game that starts with this saved text.
+fn at_start(text: &str) -> LookSettings {
+    let store = MemoryStore::default();
+    store.save(text).unwrap();
+    let mut app = App::new();
+    app.add_plugins(LookPlugin::new(store));
+    *app.world().resource::<LookSettings>()
 }
 
 #[test]
-fn the_memory_store_shares_what_it_saves() {
-    let store = MemoryLookStore::default();
-    let same = store.clone();
-    assert_eq!(store.load(), None);
-    let saved = LookSettings { speed: 0.75, invert_vertical: true };
-    store.save(saved).unwrap();
-    assert_eq!(same.load(), Some(saved));
+fn a_start_reads_the_saved_text_and_ignores_a_corrupt_one() {
+    assert_eq!(at_start("1.5 true"), LookSettings { speed: 1.5, invert_vertical: true });
+    assert_eq!(at_start("9 true"), LookSettings { speed: FASTEST_SPEED, invert_vertical: true });
+    assert_eq!(at_start("not settings"), LookSettings::NORMAL);
 }

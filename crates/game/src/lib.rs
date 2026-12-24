@@ -3,6 +3,7 @@
 use avian3d::prelude::*;
 use bevy::prelude::*;
 
+pub mod adapters;
 pub mod app;
 #[cfg(feature = "bench")]
 pub mod bench;
@@ -63,6 +64,7 @@ pub mod photo;
 pub mod pieces;
 pub mod police;
 pub mod police_view;
+pub mod ports;
 pub mod props;
 pub mod puffs;
 pub mod purse;
@@ -157,7 +159,7 @@ impl Plugin for SimulationPlugin {
 }
 
 /// Adds every plugin the game needs beyond the platform's defaults.
-pub fn add_game_plugins(app: &mut App, store: impl quality::QualityStore) {
+pub fn add_game_plugins(app: &mut App, store: impl ports::TextStore) {
     app.add_plugins((
         SimulationPlugin,
         view::ViewPlugin,

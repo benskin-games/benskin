@@ -45,7 +45,7 @@ fn the_page_is_a_rail_or_the_whole_screen() {
 
 #[test]
 fn the_settings_open_on_the_first_start_and_go_back_to_it() {
-    let store = MemoryQualityStore::default();
+    let store = MemoryStore::default();
     let mut app = start(&store);
     press(&mut app, Press::Open);
     frames(&mut app, 2);

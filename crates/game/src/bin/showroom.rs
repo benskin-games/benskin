@@ -16,6 +16,7 @@ use std::{
 use avian3d::prelude::RigidBody;
 use benskin::{
     SimulationPlugin,
+    adapters::MemoryStore,
     bike::Bike,
     bike_motion::BikeMotionPlugin,
     bike_view::BikeViewPlugin,
@@ -23,7 +24,8 @@ use benskin::{
     driver_view::{Astride, DriverViewPlugin},
     finish::ModelDetail,
     passenger_view::PassengerViewPlugin,
-    quality::{MemoryQualityStore, QualityPlugin, QualityStore},
+    ports::TextStore,
+    quality::QualityPlugin,
     textures::ModelTexturesPlugin,
     town_detail::Better,
     town_look::Look,
@@ -175,8 +177,8 @@ fn showroom() -> Result<AppExit, Box<dyn std::error::Error>> {
     if shots.is_empty() {
         return Err("no model has such a name".into());
     }
-    let store = MemoryQualityStore::default();
-    store.save(tier)?;
+    let store = MemoryStore::default();
+    store.save(tier.name())?;
     Ok(App::new()
         .add_plugins(
             DefaultPlugins

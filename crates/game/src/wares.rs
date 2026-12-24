@@ -26,17 +26,20 @@ use crate::{
 pub(crate) const CONE: &str = "prop-traffic-cone";
 
 /// Every part of what flies apart or flies off, by the name of its model.
-pub(crate) const PARTS: [&str; 19] = [
+pub(crate) const PARTS: [&str; 22] = [
     "building-stall-cloth",
     "building-stall-food",
     "prop-barrier",
-    "prop-basket",
+    "prop-basket-peppers",
+    "prop-basket-tomatoes",
     "prop-bottle-crates",
     "prop-chair-blue",
     "prop-chair-red",
     "prop-chair-white",
+    "prop-crate-mangoes",
+    "prop-crate-oranges",
+    "prop-crate-tomatoes",
     "prop-drum",
-    "prop-fruit-crate",
     "prop-grill",
     "prop-jerrycan",
     "prop-parasol-blue",
@@ -95,15 +98,15 @@ pub(crate) fn size_of(part: &str) -> Vec3 {
         "building-stall-cloth" => Vec3::new(3.2, 2.33, 2.16),
         "building-stall-food" => Vec3::new(3.38, 2.45, 2.3),
         "prop-barrier" => Vec3::new(2.0, 1.04, 0.58),
-        "prop-basket" => Vec3::new(0.5, 0.45, 0.48),
         "prop-bottle-crates" => Vec3::new(1.28, 0.85, 0.36),
         "prop-drum" => Vec3::new(0.59, 0.89, 0.59),
-        "prop-fruit-crate" => Vec3::new(0.56, 0.32, 0.38),
         "prop-grill" => Vec3::new(1.0, 0.89, 0.48),
         "prop-jerrycan" => Vec3::new(0.28, 0.39, 0.18),
         "prop-plastic-table" => Vec3::new(0.86, 0.72, 0.86),
         "prop-tomato-table" => Vec3::new(1.4, 0.92, 0.8),
         CONE => Vec3::new(0.42, 0.7, 0.42),
+        basket if basket.starts_with("prop-basket") => Vec3::new(0.5, 0.38, 0.5),
+        fruit if fruit.starts_with("prop-crate") => Vec3::new(0.56, 0.31, 0.4),
         chair if chair.starts_with("prop-chair") => Vec3::new(0.52, 0.86, 0.54),
         _ => Vec3::new(2.4, 2.5, 2.28),
     }
@@ -251,7 +254,7 @@ mod tests {
             let at = Transform::from_xyz(x, 0.0, 0.0);
             let bike = Vec3::new(0.0, 0.5, 1.0);
             let came = Vec3::NEG_Z * 12.0;
-            let part = ware("prop-basket", Transform::IDENTITY, at, bike, came, 0.0);
+            let part = ware("prop-basket-peppers", Transform::IDENTITY, at, bike, came, 0.0);
             let part = app.world_mut().spawn(part).id();
             app.world().get::<LinearVelocity>(part).unwrap().0.dot(Vec3::NEG_Z)
         };

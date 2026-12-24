@@ -5,6 +5,7 @@ use std::time::Duration;
 use avian3d::prelude::{Collider, LinearVelocity, Position, RigidBody, TransformInterpolation};
 use benskin::{
     SimulationPlugin,
+    adapters::MemoryStore,
     bike::{Bike, Controls},
     camera::CameraMode,
     client::Client,
@@ -16,19 +17,19 @@ use benskin::{
     headlamp::HeadlampSwitch,
     hud::{HintWordsPlugin, HudPlugin},
     lamp_button::LampButtonPlugin,
-    look::{Captured, LookPlugin, LookSettings, MemoryLookStore},
+    look::{Captured, LookPlugin, LookSettings},
     mini_map::{Found, MiniMapPlugin, Tool},
     money_plate::MoneyPlatePlugin,
     on_foot::{OnFoot, Steps},
     on_foot_view::SeatButtonPlugin,
     photo::PhotoPlugin,
     police::Check,
+    ports::TextStore,
     purse::Purse,
-    quality::{MemoryQualityStore, QualityChoice, QualityPlugin, QualityStore},
+    quality::{QualityChoice, QualityPlugin},
     settings::{SettingsPlugin, Spoken},
     settings_page::{Page, Press, SettingsPagePlugin, Tab},
     sound::Volumes,
-    store::MemoryStore,
     touch::Halves,
     view::ViewPlugin,
 };
@@ -66,27 +67,27 @@ const SCREEN: Vec2 = Vec2::new(844.0, 390.0);
 
 /// The whole game but its window, on flat ground, with a bike that stands still.
 fn new_app() -> App {
-    app_with(MemoryQualityStore::default(), MemoryStore::default(), false)
+    app_with(MemoryStore::default(), MemoryStore::default(), false)
 }
 
 /// The same, on a computer: it has both a window and a full screen, and the picture mode.
 fn new_computer() -> App {
     let mut app = App::new();
     app.add_plugins((FullscreenPlugin, PhotoPlugin::new(std::env::temp_dir())));
-    fill(app, MemoryQualityStore::default(), MemoryStore::default(), false)
+    fill(app, MemoryStore::default(), MemoryStore::default(), false)
 }
 
 /// The same, with the shortcuts of this store.
 fn app_with_map(map: MemoryStore) -> App {
-    app_with(MemoryQualityStore::default(), map, false)
+    app_with(MemoryStore::default(), map, false)
 }
 
 /// The same, with the tier of this store. The first start only asks for one when `asks` is true.
-fn app_with(tier: MemoryQualityStore, map: MemoryStore, asks: bool) -> App {
+fn app_with(tier: MemoryStore, map: MemoryStore, asks: bool) -> App {
     fill(App::new(), tier, map, asks)
 }
 
-fn fill(mut app: App, tier: MemoryQualityStore, map: MemoryStore, asks: bool) -> App {
+fn fill(mut app: App, tier: MemoryStore, map: MemoryStore, asks: bool) -> App {
     app.add_plugins((MinimalPlugins, TransformPlugin, InputPlugin))
         .add_plugins((AssetPlugin::default(), ImagePlugin::default(), CameraPlugin))
         .add_plugins(MeshPlugin)
@@ -99,7 +100,7 @@ fn fill(mut app: App, tier: MemoryQualityStore, map: MemoryStore, asks: bool) ->
             SimulationPlugin,
             ViewPlugin,
             HudPlugin,
-            LookPlugin::new(MemoryLookStore::default()),
+            LookPlugin::new(MemoryStore::default()),
             QualityPlugin::new(tier),
             SettingsPlugin::new(MemoryStore::default()),
             (SettingsPagePlugin, LampButtonPlugin),
@@ -222,7 +223,7 @@ fn on_the_map(app: &mut App) -> Vec<(IVec2, bool)> {
 }
 
 /// A start of the game that asks for a tier when `store` has none.
-fn start(store: &MemoryQualityStore) -> App {
+fn start(store: &MemoryStore) -> App {
     app_with(store.clone(), MemoryStore::default(), true)
 }
 

@@ -15,6 +15,7 @@ use bevy::{
 use super::{
     FarTown, Rolling,
     built::{BuiltThing, boxed, built_things},
+    copies::{Copy, fruit, soup_of, stand_ins_of},
     far::{Region, far_range, middle_of},
 };
 use crate::{
@@ -39,7 +40,7 @@ const FAR: Spare = Spare::Edges { thin: 0.25, under: f32::MAX };
 /// The cloth of a parasol is higher than this, in metres.
 const CLOTH: f32 = 1.72;
 /// What stands in for a missing model.
-const PLAIN: Color = Color::srgb_u8(0xb9, 0xb2, 0xa6);
+pub(super) const PLAIN: Color = Color::srgb_u8(0xb9, 0xb2, 0xa6);
 
 /// The files of the models, until each is loaded or missing.
 #[derive(Resource)]
@@ -59,7 +60,7 @@ struct Textured {
 /// What the models give.
 pub(super) struct Made {
     pub(super) looks: HashMap<Look, [Mesh; 3]>,
-    /// The whole models, from which better copies come.
+    /// The whole models, from which better copies come. The first of `looks` may be a light copy.
     pub(super) whole: Vec<(Look, Soup)>,
     /// The dark patch that each look leaves on the ground.
     pub(super) patches: HashMap<Look, Mesh>,
@@ -103,7 +104,8 @@ pub(super) fn load(mut commands: Commands, assets: Res<AssetServer>) {
             .load(format!("models/{name}.glb"));
         (name, file)
     };
-    let painted = names.map(|name| open(name, RenderAssetUsages::MAIN_WORLD));
+    let painted = names.flat_map(|name| [Some(name), fruit(name).map(|it| it.light)]).flatten();
+    let painted = painted.map(|name| open(name, RenderAssetUsages::MAIN_WORLD));
     let textured = Look::all().filter_map(Look::textured).flatten();
     let textured = textured.map(|name| open(name, RenderAssetUsages::RENDER_WORLD));
     let files = painted.chain(textured);
@@ -192,11 +194,19 @@ pub(super) fn read(
         if models.contains_key(name) {
             continue;
         }
-        if let Some(model) = open(&files.0[name]) {
-            models.insert(name, model);
-        } else {
+        let Some((mesh, image)) = open(&files.0[name]) else {
             missing(name);
+            continue;
+        };
+        if let Some(light) = fruit(name).map(|it| it.light) {
+            // It has no texture of its own.
+            if let Some(copy) = join(&files.0[light], &|_| true) {
+                models.insert(light, (copy.rotated_by(turn.inverse()), image.clone()));
+            } else {
+                missing(light);
+            }
         }
+        models.insert(name, (mesh, image));
     }
     commands.remove_resource::<Files>();
     let built = built_things(&town.0, &shape);
@@ -214,7 +224,11 @@ fn make_looks(
         .filter_map(|(&name, (mesh, image))| Some((name, Soup::read(mesh, |at| texel(image, at))?)))
         .collect();
     let make = |&look: &Look| {
-        let whole = soup_of(look, &models).finished(look.is_plant());
+        let finished = |copy| soup_of(look, &models, copy).finished(look.is_plant());
+        let whole = finished(Copy::Light);
+        let has_fruit = |part| matches!(part, Part::Model(name, _) if fruit(name).is_some());
+        let has_fruit = look.parts().into_iter().any(has_fruit);
+        let full = has_fruit.then(|| finished(Copy::Whole));
         let patch = whole.patch();
         let [most, most_far] = look.most_from_afar();
         let (spare, spare_far) =
@@ -223,19 +237,28 @@ fn make_looks(
         if look.textured().is_some() {
             // Until its textured meshes take the place of the first two, or when they are missing.
             let far = far.simpler(most_far, spare_far);
-            return (look, [far.clone(), far.clone(), far], patch);
+            return (look, [far.clone(), far.clone(), far], patch, None);
         }
-        let middle = whole.simpler(most, spare);
+        let middle = if let Some(stand_ins) = stand_ins_of(look) {
+            let left = most.saturating_sub(stand_ins.len());
+            let mut middle = finished(Copy::WithoutStandIns).simpler(left, spare);
+            middle.add(&stand_ins, Transform::IDENTITY);
+            middle
+        } else {
+            whole.simpler(most, spare)
+        };
         if far.len() == 0 {
             far = whole.simpler(most_far, spare_far);
         }
-        (look, [whole, middle, far], patch)
+        (look, [whole, middle, far], patch, full)
     };
     let all: Vec<Look> = Look::all().collect();
     let mut patches = HashMap::new();
     let mut soups: HashMap<Look, [Soup; 3]> = HashMap::new();
-    for (look, details, patch) in work::on_all_cores(&all, make) {
+    let mut full_ones = HashMap::new();
+    for (look, details, patch, full) in work::on_all_cores(&all, make) {
         patches.extend(patch.map(|patch| (look, patch)));
+        full_ones.extend(full.map(|full| (look, full)));
         soups.insert(look, details);
     }
     let mut regions: BTreeMap<Region, Soup> = BTreeMap::new();
@@ -282,7 +305,8 @@ fn make_looks(
     let far = regions.iter().map(|(&region, soup)| (region, soup.mesh())).collect();
     // Better copies come from the parts of a look. A textured one has none.
     let whole = soups.into_iter().filter(|(look, _)| look.textured().is_none());
-    let whole = whole.map(|(look, [whole, ..])| (look, whole)).collect();
+    let whole =
+        whole.map(|(look, [whole, ..])| (look, full_ones.remove(&look).unwrap_or(whole))).collect();
     Made { looks, whole, patches, cloth: cloth.collect(), far, textures, rolling: wheels }
 }
 
@@ -292,31 +316,6 @@ pub(crate) fn texel(image: &Image, at: Vec2) -> [f32; 4] {
     let last = size.max(UVec2::ONE) - UVec2::ONE;
     let at = (at * size.as_vec2()).as_uvec2().min(last);
     image.get_color_at(at.x, at.y).unwrap_or(PLAIN).to_linear().to_f32_array()
-}
-
-/// All the models of a look together, or a plain box when one of them is missing.
-fn soup_of(look: Look, models: &HashMap<&'static str, Soup>) -> Soup {
-    let mut soup = Soup::default();
-    for part in look.parts() {
-        match part {
-            Part::Plain(middle, size, color) => {
-                let plain = Soup::boxed(middle, size, color.to_linear().to_f32_array());
-                soup.add(&plain, Transform::IDENTITY);
-            }
-            Part::Model(name, place) => {
-                let Some(model) = models.get(name) else {
-                    let size = look.size();
-                    return Soup::boxed(
-                        Vec3::Y * size.y / 2.0,
-                        size,
-                        PLAIN.to_linear().to_f32_array(),
-                    );
-                };
-                soup.add(model, place);
-            }
-        }
-    }
-    soup
 }
 
 pub(super) fn make(
