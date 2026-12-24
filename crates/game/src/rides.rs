@@ -44,11 +44,19 @@ impl GoesTo {
 /// The time that a client gives the driver. Someone who plans to flee has one too, so it gives
 /// nobody away.
 #[derive(Component, Debug)]
-struct Patience {
+pub struct Patience {
     deadline: Deadline,
     /// The first client sits there from the start. Their time runs once the bike moves, so a new
     /// player can look around first.
     runs: bool,
+}
+
+impl Patience {
+    /// For a ride of this many metres along the streets. The time runs once the bike moves.
+    #[must_use]
+    pub fn new(who: Passenger, metres: f32) -> Self {
+        Self { deadline: Deadline::new(who.hurry(), metres), runs: false }
+    }
 }
 
 /// An honest client on their way.
@@ -97,8 +105,8 @@ fn send_the_first_client(
     let from = (bike.translation.x, bike.translation.z);
     let Some(to) = places.0.straight_on(from) else { return };
     for (client, who) in &clients {
-        let deadline = Deadline::new(who.hurry(), places.0.metres(from, to));
-        commands.entity(client).insert((GoesTo(to.into()), Patience { deadline, runs: false }));
+        let patience = Patience::new(*who, places.0.metres(from, to));
+        commands.entity(client).insert((GoesTo(to.into()), patience));
     }
 }
 
@@ -169,8 +177,8 @@ fn get_on(
     let mut client = commands.spawn((client::seated(who), ChildOf(bike)));
     let from = (place.translation.x, place.translation.z);
     if let Some(to) = places.0.choose(from, rng.f32()) {
-        let deadline = Deadline::new(who.hurry(), places.0.metres(from, to));
-        client.insert((GoesTo(to.into()), Patience { deadline, runs: true }));
+        let patience = Patience::new(who, places.0.metres(from, to));
+        client.insert((GoesTo(to.into()), Patience { runs: true, ..patience }));
     }
     if plans_to_flee(roll) {
         client.insert(Flees::default());
