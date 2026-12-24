@@ -11,9 +11,9 @@ use crate::{
     quality::{AwaitingFirstChoice, QualityChoice},
     settings::Spoken,
     settings_page::{
-        Page, Press, SMALL, TEXT_FONT, TITLE, TITLE_FONT, button_node, in_language, quality_name,
-        side,
+        Page, Press, TEXT_FONT, TITLE_FONT, button_node, in_language, quality_name, side,
     },
+    ui::{SMALL, TITLE},
     view::{CHARCOAL, CREAM, RIPE_PLANTAIN},
 };
 
