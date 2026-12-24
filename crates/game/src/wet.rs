@@ -1,5 +1,5 @@
-//! Water on the ground and in the air: what makes a wet street shine, a puddle mirror the sky, and
-//! the drops next to the camera fade out.
+//! Water on the ground and in the air: what makes a wet street shine, and the drops next to
+//! the camera fade out.
 
 use std::path::PathBuf;
 
@@ -10,13 +10,6 @@ use bevy::{
     render::render_resource::{AsBindGroup, ShaderType},
     shader::ShaderRef,
 };
-
-/// How rough the water of a puddle is, from 0 for a mirror to 1. A mirror would show each lamp as
-/// one bright dot.
-const PUDDLE_ROUGHNESS: f32 = 0.2;
-/// The water of a puddle, without the sky in it. It differs from every ground, so that a rider sees
-/// it at any hour.
-const PUDDLE: Color = Color::srgb(0.2, 0.32, 0.43);
 
 /// Any ground that can be wet.
 pub(crate) type Wet = ExtendedMaterial<StandardMaterial, Water>;
@@ -46,6 +39,8 @@ pub(crate) struct Land {
     pub(crate) wet_earth: LinearRgba,
     pub(crate) asphalt: LinearRgba,
     pub(crate) paint: LinearRgba,
+    pub(crate) sand: LinearRgba,
+    pub(crate) grass: LinearRgba,
     /// The place of the first texel, along `x` and `z`.
     pub(crate) from: Vec2,
     /// How many texels the cover has along `x` and `z`: 0 for a material without a cover.
@@ -59,14 +54,7 @@ pub(crate) struct Sheet {
     pub(crate) film: f32,
     /// How hard it rains, from 0 to 1.
     pub(crate) rain: f32,
-    /// 1 for a puddle, 0 for the ground.
-    pub(crate) puddle: f32,
-    pub(crate) unused: f32,
-}
-
-impl Sheet {
-    /// A puddle without rain.
-    pub(crate) const PUDDLE: Self = Self { film: 1.0, rain: 0.0, puddle: 1.0, unused: 0.0 };
+    pub(crate) unused: Vec2,
 }
 
 impl MaterialExtension for Water {
@@ -88,23 +76,13 @@ impl MaterialExtension for FadesNear {
     }
 }
 
-fn embedded(path: PathBuf) -> ShaderRef {
+pub(crate) fn embedded(path: PathBuf) -> ShaderRef {
     ShaderRef::Path(AssetPath::from_path_buf(path).with_source("embedded"))
 }
 
 /// Ground of this material that no water covers yet.
 pub(crate) fn dry(base: StandardMaterial, land: Land) -> Wet {
     Wet { base, extension: Water { land, ..default() } }
-}
-
-/// The water of a puddle.
-pub(crate) fn puddle() -> Wet {
-    let base = StandardMaterial {
-        base_color: PUDDLE,
-        perceptual_roughness: PUDDLE_ROUGHNESS,
-        ..default()
-    };
-    Wet { base, extension: Water { sheet: Sheet::PUDDLE, ..default() } }
 }
 
 /// Draws wet ground, and rain and dust in the air.

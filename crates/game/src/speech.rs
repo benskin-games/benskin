@@ -288,7 +288,7 @@ fn officers_talk(
         }
         *said = Some((entity, moment));
         let mouth = Vec3::new(BESIDE * check.side(), OFFICER_MOUTH, 0.0);
-        let voice = Voice::Place(line.translation + mouth);
+        let voice = Voice::Place(line.transform_point(mouth));
         speech.say(Speaker::Officer(check.officer()).jokes(), moment, voice, *spoken);
     }
 }

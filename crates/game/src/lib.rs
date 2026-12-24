@@ -66,7 +66,9 @@ pub mod town_view;
 mod ui;
 pub mod view;
 pub mod walking;
+mod water;
 pub mod weather;
+pub mod weeds;
 mod wet;
 mod work;
 
@@ -122,6 +124,7 @@ pub fn add_game_plugins(app: &mut App, store: impl quality::QualityStore) {
             puffs::PuffsViewPlugin,
             driver_view::DriverViewPlugin,
             town_view::TownViewPlugin,
+            weeds::WeedsPlugin,
             passenger_view::PassengerViewPlugin,
         ),
         quality::QualityPlugin::new(store),

@@ -1,7 +1,7 @@
 // The ground, and the water on it. The ground is asphalt, dust, red earth and the wet earth of a
-// hole, with stones, cracks, stains and old paint. The water is a thin film on a wet street, or a
-// puddle: it mirrors the colour of the sky, and falling drops leave rings on it. Everything else is
-// the standard material.
+// hole, with stones, cracks, stains and old paint. The water is a thin film on a wet street: it
+// mirrors the colour of the sky, and falling drops leave rings on it. Everything else is the
+// standard material. `water.wesl` draws the puddles.
 
 import bevy_pbr::render::{
     forward_io::{VertexOutput, FragmentOutput},
@@ -15,14 +15,14 @@ struct Water {
     film: f32,
     // How hard it rains, from 0 to 1.
     rain: f32,
-    // 1 for a puddle, 0 for the ground.
-    puddle: f32,
-    unused: f32,
+    unused: vec2<f32>,
     dust: vec4<f32>,
     red_earth: vec4<f32>,
     wet_earth: vec4<f32>,
     asphalt: vec4<f32>,
     paint: vec4<f32>,
+    sand: vec4<f32>,
+    grass: vec4<f32>,
     // The place of the first texel of the cover, and its number of texels.
     cover_from: vec2<f32>,
     cover_size: vec2<f32>,
@@ -99,7 +99,9 @@ fn ground(place: vec2<f32>, wet: f32, worn: f32) -> vec3<f32> {
     );
     let inside = cover.r * 4.0 - 2.0;
     let across = cover.b * 8.0;
-    let kept = cover.a;
+    // Beside the road, the last number is the grass: `ROAD_UP_TO` in `ground_look.rs`.
+    let kept = cover.a * (1.0 - step(5.5, across));
+    let grass = cover.a * smoothstep(5.4, 6.2, across);
     let fine = textureSample(grain, grain_sampler, place / FINE);
     // Turned, so that the repeats of one do not lie on those of the other.
     let turned = vec2(place.x * 0.8 - place.y * 0.6, place.x * 0.6 + place.y * 0.8);
@@ -120,6 +122,18 @@ fn ground(place: vec2<f32>, wet: f32, worn: f32) -> vec3<f32> {
     let stones = smoothstep(0.1, 0.3, fine.g) * (0.25 + 0.75 * gravel);
     let stone = mix(vec3(0.09, 0.05, 0.035), vec3(0.42, 0.33, 0.25), fine.r);
     color = mix(color, stone, stones * 0.75);
+
+    // Pale sand lies in tongues beside the asphalt.
+    let drift = (1.0 - smoothstep(0.1, 1.9, -inside + (broad.r - 0.5) * 2.0))
+        * smoothstep(0.36, 0.62, wide.r * 0.7 + broad.r * 0.3);
+    color = mix(color, water.sand.rgb * (0.92 + 0.16 * fine.a), drift * 0.7);
+    // Grass: thick in the middle of a patch, and single tufts at its border. The sun dries some.
+    let tufts = grass + (wide.r - 0.5) * 0.9 + (fine.r - 0.5) * 0.5 + (fine.a - 0.5) * 0.25;
+    let green = smoothstep(0.42, 0.62, tufts) * step(0.01, grass);
+    let blades = 0.62 + 0.5 * fine.a + (fine.r - 0.5) * 0.7;
+    let dry = smoothstep(0.35, 0.7, broad.r * 0.6 + wide.r * 0.4) * 0.6;
+    let leaves = mix(water.grass.rgb, water.dust.rgb * vec3(0.85, 0.95, 0.6), dry) * blades;
+    color = mix(color, leaves, green * 0.88);
 
     // Asphalt: the edge breaks off, more on a road that nobody cares for.
     let ragged = (wide.r - 0.5) * mix(1.5, 0.45, kept) + (fine.r - 0.5) * mix(0.5, 0.25, kept);
@@ -172,8 +186,8 @@ fn fragment(in: VertexOutput, @builtin(front_facing) is_front: bool) -> Fragment
     let to_eye = view.world_position.xyz - in.world_position.xyz;
 
     // Water stays longer in some places than in others.
-    var cover = water.puddle;
-    if water.puddle < 0.5 && water.film > 0.0 {
+    var cover = 0.0;
+    if water.film > 0.0 {
         let low = noise(place * 0.3) * 0.75 + noise(place * 0.9) * 0.25;
         cover = water.film * smoothstep(0.9 - water.film, 1.7 - water.film, low);
     }
@@ -182,7 +196,7 @@ fn fragment(in: VertexOutput, @builtin(front_facing) is_front: bool) -> Fragment
         if near > 0.0 {
             let tip = ring(place, globals.time)
                 + ring(place.yx + 17.3, globals.time * 1.13).yx;
-            let strength = near * water.rain * cover * mix(0.2, 0.8, water.puddle);
+            let strength = near * water.rain * cover * 0.2;
             pbr_input.N = normalize(pbr_input.N + vec3(tip.x, 0.0, tip.y) * strength);
         }
     }
@@ -191,14 +205,9 @@ fn fragment(in: VertexOutput, @builtin(front_facing) is_front: bool) -> Fragment
     out.color = apply_pbr_lighting(pbr_input);
 
     // The flatter the look on the water, the more it mirrors. The haze has the colour of the sky.
-    // The water keeps some of its own colour: at night the sky is too dark to show a puddle.
     let facing = clamp(dot(pbr_input.N, normalize(to_eye)), 0.0, 1.0);
     let away = 1.0 - facing;
-    let mirror = cover * mix(
-        0.02 + 0.45 * away * away * away * away,
-        0.12 + 0.6 * away * away * away,
-        water.puddle,
-    );
+    let mirror = cover * (0.02 + 0.45 * away * away * away * away);
     let seen = out.color.rgb * (1.0 - 0.7 * mirror) + fog.base_color.rgb * mirror;
     out.color = vec4(seen, out.color.a);
     out.color = main_pass_post_lighting_processing(pbr_input, out.color);

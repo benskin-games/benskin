@@ -4,6 +4,7 @@
 use benskin_sim::{
     map::{Area, Map},
     relief::{Cover, Relief, Surface},
+    verge::Verge,
 };
 use bevy::{
     asset::RenderAssetUsages,
@@ -38,6 +39,14 @@ const ANISOTROPY: u16 = 8;
 /// The old paint of a road.
 const PAINT: Color = Color::srgb_u8(0xe6, 0xdc, 0xc3);
 
+/// Pale sand that rain washed to the edge of the asphalt.
+const SAND: Color = Color::srgb_u8(0xda, 0xb6, 0x8a);
+/// The approved green of all leaves.
+pub(crate) const GRASS: Color = Color::srgb_u8(0x3f, 0x7d, 0x3a);
+/// Up to this distance from the middle of a road, a texel says how well the road is cared for.
+/// Further away, where no road is, it says how thick the grass is.
+const ROAD_UP_TO: f32 = 5.5;
+
 /// The approved colour of a surface.
 pub(crate) fn surface_color(surface: Surface) -> Color {
     match surface {
@@ -57,6 +66,8 @@ pub(crate) fn palette() -> Land {
         wet_earth: color(Surface::WetEarth),
         asphalt: color(Surface::Asphalt),
         paint: PAINT.to_linear(),
+        sand: SAND.to_linear(),
+        grass: GRASS.to_linear(),
         from: Vec2::ZERO,
         size: Vec2::ZERO,
     }
@@ -123,17 +134,19 @@ fn cover(relief: &Relief, map: &Map) -> (Image, Vec2, Vec2) {
     let from = low.unwrap_or_default().floor();
     let size = high.unwrap_or_default().ceil() - from + 1.0;
     let (width, height) = (size.x as usize, size.y as usize);
+    let verge = Verge::of(map);
     let mut data = vec![0; width * height * 4];
     for top in (0..height).step_by(SQUARE) {
         for left in (0..width).step_by(SQUARE) {
             let (right, bottom) = ((left + SQUARE).min(width), (top + SQUARE).min(height));
             let place = |x: usize, z: usize| (from.x + x as f32, from.y + z as f32);
-            let near = relief.within(&Area { low: place(left, top), high: place(right, bottom) });
+            let area = Area { low: place(left, top), high: place(right, bottom) };
+            let (near, verge) = (relief.within(&area), verge.within(&area));
             for row in top..bottom {
                 for column in left..right {
                     let (x, z) = place(column, row);
                     let at = (row * width + column) * 4;
-                    data[at..at + 4].copy_from_slice(&texel(near.cover(x, z)));
+                    data[at..at + 4].copy_from_slice(&texel(near.cover(x, z), verge.grass(x, z)));
                 }
             }
         }
@@ -142,12 +155,12 @@ fn cover(relief: &Relief, map: &Map) -> (Image, Vec2, Vec2) {
 }
 
 /// `wet.wesl` turns these bytes back into a cover.
-fn texel(cover: Cover) -> [u8; 4] {
+fn texel(cover: Cover, grass: f32) -> [u8; 4] {
     [
         byte(0.5 + cover.asphalt / (2.0 * Cover::FAR_INSIDE)),
         byte(0.5 + cover.dust / 2.0),
         byte(cover.across / Cover::FAR_ACROSS),
-        byte(cover.kept),
+        byte(if cover.across < ROAD_UP_TO { cover.kept } else { grass }),
     ]
 }
 
@@ -271,13 +284,18 @@ mod tests {
     #[test]
     fn the_cover_has_a_texel_for_each_metre_of_the_map() {
         let (shape, town) = (Shape::default().0, Town::default().0);
+        let verge = Verge::of(&town);
         let start = std::time::Instant::now();
         let (image, from, size) = cover(&shape, &town);
         println!("made in {:?}", start.elapsed());
         assert_eq!((from, size), (Vec2::new(-190.0, -860.0), Vec2::new(381.0, 1_161.0)));
         for (x, z) in [(0.0, 0.0), (60.0, -150.0), (0.0, -450.0), (120.0, 20.0), (-190.0, 300.0)] {
             let at = (((z - from.y) * size.x + (x - from.x)) * 4.0) as usize;
-            assert_eq!(bytes(&image)[at..at + 4], texel(shape.cover(x, z)), "at {x}, {z}");
+            assert_eq!(
+                bytes(&image)[at..at + 4],
+                texel(shape.cover(x, z), verge.grass(x, z)),
+                "at {x}, {z}"
+            );
         }
     }
 
