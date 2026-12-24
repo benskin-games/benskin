@@ -18,8 +18,9 @@ Every tier shows the wet street, the dust, and puddles with waves, mud and rings
 water of a puddle to both sides, and leaves waves and foam behind it. The rules of the weather are the
 same on all of them.
 
-From `medium` up, the water has finer waves and mirrors the real street and its riders. The game then
-draws the street a second time, from below, while a puddle is within 32 metres ahead. On `low`, the
+From `medium` up, the water has finer waves and mirrors the real street and its riders. While a
+puddle is within 32 metres ahead, the game draws the street a second time, from below. That picture
+has no ground and no shadows. On `low`, the
 water mirrors the colour of the sky and the dark shape of a rider.
 
 On `low`, the people, the animals and the handcart that cross the street are plain shapes beyond 40

@@ -689,7 +689,7 @@ fn dress_the_ground(
         left -= i32::from(!urgent);
         let mut looks = work.finish().into_iter().map(|(mesh, range)| {
             let material = MeshMaterial3d(earth.0.clone());
-            (Mesh3d(meshes.add(mesh)), material, range, NotShadowCaster)
+            (Mesh3d(meshes.add(mesh)), material, range, NotShadowCaster, not_mirrored())
         });
         let mut piece = commands.entity(entity);
         piece.remove::<Dressing>().insert((Dressed, Visibility::default()));
@@ -719,7 +719,12 @@ fn dress_the_map(
     }
     for entity in &yards {
         let look = Mesh3d(meshes.add(yards_mesh(&shape.0, &town.0)));
-        commands.entity(entity).insert((look, MeshMaterial3d(earth.0.clone()), NotShadowCaster));
+        commands.entity(entity).insert((
+            look,
+            MeshMaterial3d(earth.0.clone()),
+            NotShadowCaster,
+            not_mirrored(),
+        ));
     }
 }
 
@@ -774,6 +779,7 @@ fn join_the_far_look(
             Mesh3d(meshes.add(joined)),
             MeshMaterial3d(earth.0.clone()),
             NotShadowCaster,
+            not_mirrored(),
         ));
     }
     *before = Some(now);

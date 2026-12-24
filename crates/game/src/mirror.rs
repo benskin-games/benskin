@@ -2,8 +2,12 @@
 //! riders into a picture that `water.wesl` lays on the water.
 
 use bevy::{
-    camera::{RenderTarget, visibility::RenderLayers},
+    camera::{
+        RenderTarget,
+        visibility::{CascadesVisibleEntities, RenderLayers},
+    },
     core_pipeline::tonemapping::Tonemapping,
+    light::SimulationLightSystems,
     prelude::*,
     render::{render_resource::TextureFormat, renderer::RenderDevice},
 };
@@ -14,8 +18,6 @@ use crate::{hazard::Puddle, view};
 const SEEN: [usize; 2] = [0, 1];
 /// Beyond this distance, the water mirrors only the sky, in metres. `water.wesl` has it too.
 const MIRRORS_UNTIL: f32 = 32.0;
-/// What stands further away does not show in the water, in metres.
-const SIGHT: f32 = 140.0;
 /// The picture has this share of the pixels of the window along each side, and no more than this
 /// along the wider one.
 const SHARE: f32 = 0.6;
@@ -23,7 +25,8 @@ const WIDEST: f32 = 1280.0;
 /// The ground just under the water shows too, so that no gap opens at the shore, in metres.
 const BELOW: f32 = 0.03;
 
-/// What the water never mirrors: the water itself, the rain, and marks for the player.
+/// What the water never mirrors: the water itself, the ground, the rain, and marks for the player.
+/// The ground is flat, so it would only cost triangles.
 pub(crate) fn not_mirrored() -> RenderLayers {
     RenderLayers::layer(SEEN[1])
 }
@@ -56,7 +59,11 @@ pub(crate) struct MirrorPlugin;
 impl Plugin for MirrorPlugin {
     fn build(&self, app: &mut App) {
         app.init_resource::<Mirror>()
-            .add_systems(Update, (fit_the_picture, look_up).chain().after(view::follow));
+            .add_systems(Update, (fit_the_picture, look_up).chain().after(view::follow))
+            .add_systems(
+                PostUpdate,
+                leave_out_shadows.after(SimulationLightSystems::CheckLightVisibility),
+            );
     }
 }
 
@@ -134,7 +141,7 @@ fn mirrored(
     // Nothing under the water may cover what is above it.
     let water = camera.rotation.inverse() * Vec3::NEG_Y;
     let near_clip_plane = water.extend(level + BELOW - camera.translation.y);
-    (place, PerspectiveProjection { near_clip_plane, far: SIGHT, ..projection.clone() })
+    (place, PerspectiveProjection { near_clip_plane, ..projection.clone() })
 }
 
 type PuddleOnly = (With<Puddle>, Without<UnderWater>);
@@ -160,6 +167,21 @@ fn look_up(
     if let Some((_, (next, lens))) = seen {
         *place = next;
         *projection = Projection::Perspective(lens);
+    }
+}
+
+/// The engine draws the shadows again for each camera. The water moves too much
+/// to show them, so the picture does without.
+fn leave_out_shadows(
+    under: Query<Entity, With<UnderWater>>,
+    mut lights: Query<&mut CascadesVisibleEntities>,
+) {
+    for camera in &under {
+        for mut casters in &mut lights {
+            if let Some(cascades) = casters.entities.get_mut(&camera) {
+                cascades.iter_mut().for_each(|cascade| cascade.entities.clear());
+            }
+        }
     }
 }
 
