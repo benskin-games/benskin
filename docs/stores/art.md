@@ -9,7 +9,7 @@ Every image below comes from them.
 
 | Source | What it is | How |
 |---|---|---|
-| Logo | The word Benskin on a transparent background, 1280 x 720 px or as SVG | After [the name check](https://github.com/benskin-games/benskin/issues/10). Needs a font with a free licence |
+| Logo | The word Benskin on a transparent background, 1280 x 720 px or as SVG | After [the name check](https://github.com/benskin-games/benskin/issues/10). The game uses Baloo 2, which has a free licence |
 | Icon | One strong shape without text, such as the front of the bike, 1024 x 1024 px. Keep a background layer and a front layer | From the approved bike model |
 | Key art | The driver, a client and a goat in the street, 3840 x 2160 px, without text, with room to crop | Rendered from the game's own models, so that it matches the game |
 | Captures and trailer | Real rides | After the 3D people and buildings are in the game |

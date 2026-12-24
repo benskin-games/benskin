@@ -15,67 +15,48 @@ const TURN_RATE: f32 = 1.9;
 /// Hands this fast turn the handlebar at once.
 const AT_ONCE: f32 = 1_000.0;
 
-/// How a bike answers its rider. No handling changes the top speed, so nobody cheats.
+/// How a bike answers its rider. The top speed is the same for everyone, so nobody cheats.
 #[derive(Debug, Clone, Copy, PartialEq)]
 pub struct Handling {
-    /// What people call it.
-    pub name: &'static str,
-    /// How fast the bike gains speed, in metres per second squared, before the ground rubs.
+    /// How fast a bike that stands still gains speed, in metres per second squared, before the
+    /// ground rubs.
     pub acceleration: f32,
+    /// The same close to the top speed.
+    pub last_acceleration: f32,
     /// How fast it loses speed under the brakes, in metres per second squared.
     pub braking: f32,
     /// How fast it slows down when the rider lets go of the throttle.
     pub coasting: f32,
-    /// The sharpest turn, in radians per second: the grip.
+    /// The sharpest turn, in radians per second.
     pub turn_rate: f32,
+    /// The strongest pull to the side in a turn, in metres per second squared: a fast bike turns
+    /// wider.
+    pub grip: f32,
     /// How fast the handlebar follows the player, in full turns to one side per second.
     pub hands: f32,
-    /// How many times heavier the bike is in the air: a heavier bike jumps less far.
-    pub weight: f32,
 }
 
 impl Handling {
-    /// How every other rider rides, and the player until a person keeps another handling.
-    pub const TODAY: Self = Self {
-        name: "Today",
+    /// How every other rider rides. Their hands plan ahead, so they need no help.
+    pub const OTHERS: Self = Self {
         acceleration: ACCELERATION,
+        last_acceleration: ACCELERATION,
         braking: ACCELERATION,
         coasting: COASTING,
         turn_rate: TURN_RATE,
+        grip: f32::MAX,
         hands: AT_ONCE,
-        weight: 1.0,
     };
 
-    /// Today's handling, then five changes of it for a person to compare.
-    pub const TO_COMPARE: [Self; 6] = [
-        Self::TODAY,
-        Self { name: "Soft hands", hands: 5.0, ..Self::TODAY },
-        Self { name: "Strong brakes", braking: 16.0, hands: 8.0, ..Self::TODAY },
-        Self {
-            name: "Heavy",
-            acceleration: 9.5,
-            braking: 8.0,
-            coasting: 3.0,
-            turn_rate: 1.5,
-            hands: 4.0,
-            weight: 1.4,
-        },
-        Self {
-            name: "Nimble",
-            acceleration: 13.0,
-            braking: 14.0,
-            coasting: 5.0,
-            turn_rate: 2.4,
-            hands: 10.0,
-            weight: 1.2,
-        },
-        Self { name: "Planted", braking: 12.0, hands: 6.0, weight: 1.8, ..Self::TODAY },
-    ];
+    /// How the player rides: a key is all or nothing, so the bike takes its time.
+    pub const PLAYER: Self =
+        Self { acceleration: 8.0, last_acceleration: 6.5, grip: 14.0, hands: 3.5, ..Self::OTHERS };
 
-    /// Next forward speed of a bike whose rider holds the throttle between -1 and 1.
+    /// Next forward speed of a bike whose rider holds the throttle between -1 and 1. Only the
+    /// other direction brakes: with less throttle, the bike coasts.
     #[must_use]
     pub fn next_speed(&self, current: f32, throttle: f32, seconds: f32) -> f32 {
-        self.speed_towards(current, throttle * TOP_SPEED, throttle != 0.0, seconds)
+        self.speed_towards(current, throttle * TOP_SPEED, throttle * current < 0.0, seconds)
     }
 
     /// Next forward speed of a bike whose rider wants to go at `target`. Without the brakes, the
@@ -85,18 +66,25 @@ impl Handling {
         let target = target.clamp(-REVERSE * TOP_SPEED, TOP_SPEED);
         let slows_down = (target - current) * current < 0.0;
         let rate = match (slows_down, brakes) {
-            (false, _) => self.acceleration,
+            (false, _) => self.acceleration_at(current),
             (true, true) => self.braking,
             (true, false) => self.coasting,
         };
         current + (target - current).clamp(-rate * seconds, rate * seconds)
     }
 
+    fn acceleration_at(&self, speed: f32) -> f32 {
+        let share = (speed.abs() / TOP_SPEED).min(1.0);
+        self.acceleration + (self.last_acceleration - self.acceleration) * share
+    }
+
     /// How fast the bike turns, in radians per second. Left is positive, as for `steer`, which is
     /// between -1 and 1. A bike that stands still does not turn.
     #[must_use]
     pub fn turn_rate(&self, speed: f32, steer: f32) -> f32 {
-        steer * self.turn_rate * (speed / TOP_SPEED * 3.0).clamp(-1.0, 1.0)
+        let sharpest = self.turn_rate * (speed / TOP_SPEED * 3.0).clamp(-1.0, 1.0);
+        let widest = self.grip / speed.abs().max(1.0);
+        steer * sharpest.clamp(-widest, widest)
     }
 
     /// Where the hands of the player are a moment later, on their way to `asked`.
@@ -112,22 +100,22 @@ impl Handling {
     }
 }
 
-/// [`Handling::next_speed`] of today's handling.
+/// [`Handling::next_speed`] of the other riders.
 #[must_use]
 pub fn next_speed(current: f32, throttle: f32, seconds: f32) -> f32 {
-    Handling::TODAY.next_speed(current, throttle, seconds)
+    Handling::OTHERS.next_speed(current, throttle, seconds)
 }
 
-/// [`Handling::speed_towards`] of today's handling.
+/// [`Handling::speed_towards`] of the other riders.
 #[must_use]
 pub fn speed_towards(current: f32, target: f32, brakes: bool, seconds: f32) -> f32 {
-    Handling::TODAY.speed_towards(current, target, brakes, seconds)
+    Handling::OTHERS.speed_towards(current, target, brakes, seconds)
 }
 
-/// [`Handling::turn_rate`] of today's handling.
+/// [`Handling::turn_rate`] of the other riders.
 #[must_use]
 pub fn turn_rate(speed: f32, steer: f32) -> f32 {
-    Handling::TODAY.turn_rate(speed, steer)
+    Handling::OTHERS.turn_rate(speed, steer)
 }
 
 #[cfg(test)]
@@ -161,28 +149,30 @@ mod tests {
     }
 
     #[test]
-    fn no_handling_goes_faster_than_another() {
-        for handling in Handling::TO_COMPARE {
-            let speed = (0..1_000).fold(0.0, |speed, _| handling.next_speed(speed, 1.0, 0.1));
-            assert_eq!(speed, TOP_SPEED, "{}", handling.name);
-        }
+    fn the_player_reaches_the_top_speed_of_the_others_but_takes_longer() {
+        let after = |handling: Handling, steps: u16| {
+            (0..steps).fold(0.0, |speed, _| handling.next_speed(speed, 1.0, 0.1))
+        };
+        assert!(after(Handling::PLAYER, 10) < after(Handling::OTHERS, 10));
+        assert_eq!(after(Handling::PLAYER, 1_000), TOP_SPEED);
     }
 
     #[test]
-    fn today_the_handlebar_follows_the_player_at_once() {
-        assert_eq!(Handling::TODAY.next_steer(-1.0, 1.0, 1.0 / 64.0), 1.0);
+    fn the_player_turns_wider_at_speed_and_as_sharply_as_the_others_when_slow() {
+        let [player, others] = [Handling::PLAYER, Handling::OTHERS];
+        assert_eq!(player.turn_rate(4.0, 1.0), others.turn_rate(4.0, 1.0));
+        assert!(player.turn_rate(TOP_SPEED, 1.0) < 0.6 * others.turn_rate(TOP_SPEED, 1.0));
+        assert!(player.turn_rate(TOP_SPEED, 0.5) < player.turn_rate(TOP_SPEED, 1.0));
     }
 
     #[test]
-    fn soft_hands_take_a_moment_then_reach_what_the_player_asks() {
-        let soft = Handling::TO_COMPARE[1];
-        assert_eq!(soft.next_steer(0.0, -1.0, 0.1), -0.5);
-        assert_eq!(soft.next_steer(0.0, 0.7, 0.2), 0.7);
+    fn the_hands_of_the_player_take_a_moment_then_reach_what_is_asked() {
+        assert!((Handling::PLAYER.next_steer(0.0, -1.0, 0.1) + 0.35).abs() < 1e-6);
+        assert_eq!(Handling::PLAYER.next_steer(0.0, 0.7, 0.2), 0.7);
     }
 
     #[test]
-    fn strong_brakes_stop_the_bike_sooner_than_today() {
-        let [today, _, strong, ..] = Handling::TO_COMPARE;
-        assert!(strong.next_speed(10.0, -1.0, 0.1) < today.next_speed(10.0, -1.0, 0.1));
+    fn a_fast_bike_coasts_down_to_a_lower_throttle() {
+        assert_eq!(Handling::PLAYER.next_speed(10.0, 0.3, 0.1), 10.0 - COASTING * 0.1);
     }
 }

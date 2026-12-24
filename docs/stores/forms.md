@@ -1,7 +1,7 @@
 # Age, privacy and AI forms
 
 Draft answers of 2026-12-24 for [#43](https://github.com/benskin-games/benskin/issues/43). A person
-checks and signs each form. The answers describe `main` at commit `bb916d7`.
+checks and signs each form. The answers describe `main` at commit `cfbc45f`.
 
 ## What the game contains
 
@@ -82,8 +82,8 @@ See [#50](https://github.com/benskin-games/benskin/issues/50).
 
 ## What the game still needs
 
-- **A link to the privacy page inside the game.** Google and Apple both require it. The game has no
-  menu yet.
+- **A link to the privacy page inside the game.** Google and Apple both require it. The settings
+  page is the place for it.
 - **The final Android name.** The app is still `games.benskin.placeholder`, "Benskin placeholder". The identifier
   can never change after the first upload, so it waits for
   [the name check](https://github.com/benskin-games/benskin/issues/10).
@@ -91,19 +91,17 @@ See [#50](https://github.com/benskin-games/benskin/issues/50).
 ## The privacy page
 
 The text is in `web/privacy.html`, in French and English. A merge puts it at
-<https://benskin-games.github.io/benskin/privacy.html> with the next browser version. A person must confirm:
-
-- the publisher's name, which must match the store accounts;
-- a contact address for privacy questions. The draft sends people to the public issues of the project.
+<https://benskin-games.github.io/benskin/privacy.html> with the next browser version.
+Stephane Segning chose the publisher's name, Benskin Games, and the contact address on 2026-12-24. The name must match the store accounts.
 
 What the code does today:
 
 | Version | Leaves the device | Stays on the device |
 |---|---|---|
-| Android | Nothing: no network permission | Quality and camera settings |
-| Browser | The request for the page. GitHub logs the IP address | Camera settings |
-| Computer, from GitHub | A request to GitHub for updates, every six hours | Quality and camera settings |
-| Steam and other stores | Nothing from the game. The updater is off | Quality and camera settings |
+| Android | Nothing: no network permission | Settings, and the streets found on the map |
+| Browser | The request for the page. GitHub logs the IP address | Settings, and the streets found on the map |
+| Computer, from GitHub | A request to GitHub for updates, every six hours | Settings, and the streets found on the map |
+| Steam and other stores | Nothing from the game. The updater is off | Settings, and the streets found on the map |
 
 ## Sources
 

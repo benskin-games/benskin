@@ -40,7 +40,7 @@ paragraph: the AI statement below has its own field.
 | Genres | Casual, Racing, Indie |
 | Tags | Driving, Motorbike, Comedy, Funny, Low-poly, 3D, Third person, Singleplayer, Arcade, Exploration |
 | Players | One player |
-| Languages | French and English for the interface. Tick them only once the menus exist, see [#30](https://github.com/benskin-games/benskin/issues/30) |
+| Languages | French and English for the interface |
 | Controller | Do not tick it yet: nobody has ridden with a real gamepad, see [#86](https://github.com/benskin-games/benskin/issues/86) |
 | Systems | Windows and Linux. The daily builds cover these two |
 | Minimum computer | Unknown: measure first. See [the budgets](../reference/budgets.md) |

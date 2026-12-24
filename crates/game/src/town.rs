@@ -1,8 +1,8 @@
-//! What stands along the streets, as grey boxes: buildings, street lamps, the goods of traders and
-//! the holes of the roads. Only what is around the driver exists.
+//! What stands along the streets: buildings, street lamps, the goods of traders, trees, power poles
+//! and the holes of the roads. Only what is around the driver exists. `town_view.rs` shows it.
 
 use avian3d::prelude::*;
-use benskin_sim::map::{Building, BuildingKind, Pit, StreetLamp};
+use benskin_sim::map::{Area, Building, BuildingKind, Object, ObjectKind, Pit, StreetLamp};
 use benskin_streaming::domain::near::Band;
 use bevy::prelude::*;
 
@@ -18,18 +18,44 @@ use crate::{
 const HERE: Band = Band { enter: 400.0, leave: 440.0 };
 /// How far holes exist: nobody meets them sooner.
 const HOLES_HERE: Band = Band { enter: 150.0, leave: 180.0 };
+/// How far trees, poles and goods exist: they are smaller than a house.
+const SMALL_HERE: Band = Band { enter: 220.0, leave: 250.0 };
+/// How deep the solid part of a building goes into the ground, which goes up and down by less than
+/// that.
+const FOOT: f32 = 0.5;
 /// The most things that appear in one step, so that no frame is late.
 const AT_ONCE: usize = 8;
 
-/// A building, as large as its scale.
+/// A building. Its origin is on the ground in its middle, and its front looks towards `+z`.
 #[derive(Component)]
 pub struct Built(pub BuildingKind);
+
+/// Tells a building apart from the others of its kind, so that they need not all look the same.
+#[derive(Component)]
+pub struct Edition(pub u8);
+
+/// A tree, a pole or a sign. Its origin is its foot, and its front looks towards `+z`.
+#[derive(Component)]
+pub struct Placed(pub ObjectKind);
 
 /// Something that may stand on the map.
 enum Thing {
     Building(Building),
+    Object(Object),
     Lamp(StreetLamp),
     Hole(Pit),
+}
+
+impl Thing {
+    /// How far from the bike it exists.
+    fn band(&self) -> Band {
+        match self {
+            Self::Hole(_) => HOLES_HERE,
+            Self::Object(_) => SMALL_HERE,
+            Self::Building(it) if it.height < 2.0 => SMALL_HERE,
+            Self::Building(_) | Self::Lamp(_) => HERE,
+        }
+    }
 }
 
 /// Everything that may stand on the map, and what exists now.
@@ -57,11 +83,13 @@ fn list(town: Res<Town>, mut things: ResMut<Things>) {
         let (x, z) = lamp.at;
         (Vec2::new(x, z), Thing::Lamp(lamp), None)
     });
+    let objects =
+        town.0.objects().into_iter().map(|it| (Vec2::from(it.at), Thing::Object(it), None));
     let holes = street::pits(&town.0).into_iter().map(|pit| {
         let (x, z) = pit.at;
         (Vec2::new(x, z), Thing::Hole(pit), None)
     });
-    things.0 = buildings.chain(lamps).chain(holes).collect();
+    things.0 = buildings.chain(lamps).chain(objects).chain(holes).collect();
 }
 
 fn appear(
@@ -76,8 +104,7 @@ fn appear(
     let mut left = if *started { AT_ONCE } else { usize::MAX };
     *started = true;
     for (at, thing, entity) in &mut things.0 {
-        let band = if matches!(thing, Thing::Hole(_)) { HOLES_HERE } else { HERE };
-        let near = band.is_near(entity.is_some(), at.distance(bike));
+        let near = thing.band().is_near(entity.is_some(), at.distance(bike));
         match *entity {
             Some(old) if !near => {
                 commands.entity(old).despawn();
@@ -95,15 +122,35 @@ fn appear(
 fn spawn(commands: &mut Commands, at: Vec2, thing: &Thing, shape: &Shape, wet: f32) -> Entity {
     let (x, z) = (at.x, at.y);
     match thing {
-        Thing::Building(Building { kind, area, height }) => {
-            let (width, depth) = area.size();
-            let size = Vec3::new(width, *height, depth);
-            // The ground goes up and down by less than half a metre.
-            let foot = 0.5;
-            let place =
-                Transform::from_xyz(x, (height - foot) / 2.0, z).with_scale(size + Vec3::Y * foot);
-            let body = (RigidBody::Static, Collider::cuboid(1.0, 1.0, 1.0));
-            commands.spawn((Name::new("Building"), Built(*kind), Streamed, body, place)).id()
+        Thing::Building(Building { kind, area, height, towards, variant }) => {
+            let (width, depth, _) = kind.size();
+            let solid = Collider::cuboid(width, height + FOOT, depth);
+            let middle = Vec3::Y * (height - FOOT) / 2.0;
+            commands
+                .spawn((
+                    Name::new("Building"),
+                    Built(*kind),
+                    Edition(*variant),
+                    Streamed,
+                    RigidBody::Static,
+                    Collider::compound(vec![(middle, Quat::IDENTITY, solid)]),
+                    place_of(area, *towards, shape),
+                ))
+                .id()
+        }
+        Thing::Object(Object { kind, towards, .. }) => {
+            let place = foot_of(at, *towards, shape);
+            let mut object =
+                commands.spawn((Name::new("Street object"), Placed(*kind), Streamed, place));
+            if let Some((half, height)) = kind.trunk() {
+                let trunk = Collider::cuboid(2.0 * half, height + FOOT, 2.0 * half);
+                let middle = Vec3::Y * (height - FOOT) / 2.0;
+                object.insert((
+                    RigidBody::Static,
+                    Collider::compound(vec![(middle, Quat::IDENTITY, trunk)]),
+                ));
+            }
+            object.id()
         }
         Thing::Lamp(lamp) => commands.spawn((lamps::street_lamp(lamp, shape), Streamed)).id(),
         Thing::Hole(Pit { water: None, .. }) => {
@@ -120,4 +167,25 @@ fn spawn(commands: &mut Commands, at: Vec2, thing: &Thing, shape: &Shape, wet: f
                 .id()
         }
     }
+}
+
+/// Where a building stands: no corner of it hangs in the air.
+pub(crate) fn place_of(area: &Area, towards: (f32, f32), shape: &Shape) -> Transform {
+    let (low, high) = (area.low, area.high);
+    let height = [low, high, (low.0, high.1), (high.0, low.1), area.middle()]
+        .map(|(x, z)| shape.0.height(x, z))
+        .into_iter()
+        .fold(f32::MAX, f32::min);
+    let (x, z) = area.middle();
+    Transform::from_xyz(x, height, z).with_rotation(facing(towards))
+}
+
+/// Where something with one foot stands.
+pub(crate) fn foot_of(at: Vec2, towards: (f32, f32), shape: &Shape) -> Transform {
+    Transform::from_xyz(at.x, shape.0.height(at.x, at.y), at.y).with_rotation(facing(towards))
+}
+
+/// The turn after which the front, at `+z`, looks this way.
+fn facing((x, z): (f32, f32)) -> Quat {
+    Quat::from_rotation_y(f32::atan2(x, z))
 }

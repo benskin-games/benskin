@@ -7,20 +7,27 @@ use std::{
 };
 
 use bevy::{
+    ecs::system::SystemParam,
     input::gamepad::{GamepadAxis, GamepadButton},
     prelude::*,
 };
 
-use crate::bike::Controls;
+use crate::{bike::Controls, settings::beside, store};
 
 /// Radians the camera turns per mouse pixel at normal speed.
-pub const MOUSE_TURN: f32 = 0.0025;
+pub const MOUSE_TURN: f32 = 0.0016;
 /// Radians per second the camera turns at full stick, at normal speed.
 pub const STICK_TURN: f32 = 2.5;
 /// Seconds the camera keeps looking around after the player stops, while the bike moves.
 pub const STILL_SECONDS: f32 = 2.0;
-/// Radians per second the camera turns back behind the bike once the wait is over.
-pub const RETURN_TURN: f32 = 4.0;
+/// Most radians per second the camera turns back behind the bike once the wait is over.
+pub const RETURN_TURN: f32 = 1.5;
+/// Seconds the camera takes to reach that speed.
+const RETURN_START: f32 = 0.5;
+/// How fast the camera slows down near its place behind the bike, per second.
+const RETURN_STIFFNESS: f32 = 3.0;
+/// The camera is behind the bike when it is this close, in radians.
+const BEHIND: f32 = 0.002;
 /// Most the camera looks up, in radians.
 pub const PITCH_UP: f32 = 0.6;
 /// Most the camera looks down, in radians.
@@ -118,30 +125,31 @@ pub fn step(
         };
     }
     let quiet = look.quiet + seconds;
-    let (yaw, pitch) = if moving && quiet >= STILL_SECONDS {
-        let back = RETURN_TURN * speed * seconds;
-        (towards_zero(look.yaw, back), towards_zero(look.pitch, back))
+    let away = Vec2::new(look.yaw, look.pitch);
+    let left = if moving && quiet >= STILL_SECONDS {
+        drift_back(away, quiet - STILL_SECONDS, seconds * speed)
     } else {
-        (look.yaw, look.pitch)
+        away
     };
-    Look { yaw, pitch, quiet, back: false }
+    Look { yaw: left.x, pitch: left.y, quiet, back: false }
 }
 
 /// Yaw within half a turn of straight ahead.
-fn wrap_half_turn(yaw: f32) -> f32 {
+pub(crate) fn wrap_half_turn(yaw: f32) -> f32 {
     let half = std::f32::consts::PI;
     (yaw + half).rem_euclid(2.0 * half) - half
 }
 
-/// Moves a value towards zero by at most `step`, stopping at zero.
-fn towards_zero(value: f32, step: f32) -> f32 {
-    if value.abs() <= step {
-        0.0
-    } else if value > 0.0 {
-        value - step
-    } else {
-        value + step
+/// What is left of a look `away` from behind the bike, `waited` seconds after the camera could come
+/// back: it starts gently and slows down at the end.
+fn drift_back(away: Vec2, waited: f32, seconds: f32) -> Vec2 {
+    let distance = away.length();
+    if distance <= BEHIND {
+        return Vec2::ZERO;
     }
+    let start = (waited / RETURN_START).min(1.0);
+    let turn = (distance * RETURN_STIFFNESS).min(RETURN_TURN) * start * seconds;
+    away * (1.0 - (turn / distance).min(1.0))
 }
 
 /// A stick at rest stretched back to -1..1.
@@ -259,6 +267,11 @@ impl LookSettings {
         self.with_speed(next)
     }
 
+    /// The next speed on the settings page, or the one before it.
+    pub(crate) fn beside(self, forward: bool) -> Self {
+        self.with_speed(beside(&SPEED_STEPS, self.valid_speed(), forward))
+    }
+
     /// The settings as one line of text.
     #[must_use]
     pub fn to_text(self) -> String {
@@ -306,7 +319,7 @@ impl FileLookStore {
     /// The store in the user's config folder, shared by every start of the game.
     #[must_use]
     pub fn in_settings_folder() -> Self {
-        Self::new(settings_folder().join("look.txt"))
+        Self::new(store::settings_folder().join("look.txt"))
     }
 }
 
@@ -321,20 +334,6 @@ impl LookSettingsStore for FileLookStore {
         }
         std::fs::write(&self.path, settings.to_text())
     }
-}
-
-/// The folder where the game keeps its settings, following each system's habit.
-fn settings_folder() -> PathBuf {
-    if let Some(app_data) = std::env::var_os("APPDATA") {
-        return PathBuf::from(app_data).join("Benskin");
-    }
-    if let Some(config) = std::env::var_os("XDG_CONFIG_HOME") {
-        return PathBuf::from(config).join("benskin");
-    }
-    if let Some(home) = std::env::var_os("HOME") {
-        return PathBuf::from(home).join(".config").join("benskin");
-    }
-    PathBuf::from(".")
 }
 
 /// Keeps the look settings for this run and for tests that share them.
@@ -354,32 +353,18 @@ impl LookSettingsStore for MemoryLookStore {
     }
 }
 
-/// The browser's own storage key for the look settings.
-#[cfg(target_arch = "wasm32")]
-const BROWSER_KEY: &str = "benskin.look";
-
 /// Keeps the look settings in the browser's storage.
 #[cfg(target_arch = "wasm32")]
-#[derive(Debug, Clone, Copy, Default)]
-struct WebLookStore;
+struct WebLookStore(store::WebStore);
 
 #[cfg(target_arch = "wasm32")]
 impl LookSettingsStore for WebLookStore {
     fn load(&self) -> Option<LookSettings> {
-        let storage = web_sys::window()?.local_storage().ok()??;
-        let text = storage.get_item(BROWSER_KEY).ok()??;
-        LookSettings::from_text(&text)
+        LookSettings::from_text(&store::TextStore::load(&self.0)?)
     }
 
     fn save(&self, settings: LookSettings) -> std::io::Result<()> {
-        let storage = web_sys::window()
-            .ok_or_else(|| std::io::Error::other("no window"))?
-            .local_storage()
-            .map_err(|_| std::io::Error::other("browser storage unavailable"))?
-            .ok_or_else(|| std::io::Error::other("browser storage unavailable"))?;
-        storage
-            .set_item(BROWSER_KEY, &settings.to_text())
-            .map_err(|_| std::io::Error::other("browser storage refused the settings"))
+        store::TextStore::save(&self.0, &settings.to_text())
     }
 }
 
@@ -388,7 +373,7 @@ impl LookSettingsStore for WebLookStore {
 pub fn platform_store() -> impl LookSettingsStore {
     #[cfg(target_arch = "wasm32")]
     {
-        WebLookStore
+        WebLookStore(store::WebStore("benskin.look"))
     }
     #[cfg(not(target_arch = "wasm32"))]
     {
@@ -422,26 +407,37 @@ impl Plugin for LookPlugin {
     }
 }
 
+/// Changes the look settings and saves them.
+#[derive(SystemParam)]
+pub(crate) struct LookChoice<'w> {
+    settings: ResMut<'w, LookSettings>,
+    store: Res<'w, Store>,
+}
+
+impl LookChoice<'_> {
+    pub(crate) fn now(&self) -> LookSettings {
+        *self.settings
+    }
+
+    pub(crate) fn choose(&mut self, next: LookSettings) {
+        *self.settings = next;
+        let said =
+            format!("speed {} and inverted vertical {}", next.valid_speed(), next.invert_vertical);
+        match self.store.0.save(next) {
+            Ok(()) => info!("look set to {said}"),
+            Err(error) => warn!("look set to {said} but not saved: {error}"),
+        }
+    }
+}
+
 /// F3 cycles the look speed and F4 turns vertical look upside down; both are saved at once.
-fn read_keys(
-    keys: Res<ButtonInput<KeyCode>>,
-    mut settings: ResMut<LookSettings>,
-    store: Res<Store>,
-) {
-    let next = if keys.just_pressed(SPEED_KEY) {
-        Some(settings.faster())
+fn read_keys(keys: Res<ButtonInput<KeyCode>>, mut look: LookChoice) {
+    if keys.just_pressed(SPEED_KEY) {
+        let next = look.now().faster();
+        look.choose(next);
     } else if keys.just_pressed(INVERT_KEY) {
-        Some(LookSettings { invert_vertical: !settings.invert_vertical, ..*settings })
-    } else {
-        None
-    };
-    let Some(next) = next else { return };
-    *settings = next;
-    let said =
-        format!("speed {} and inverted vertical {}", next.valid_speed(), next.invert_vertical);
-    match store.0.save(next) {
-        Ok(()) => info!("look set to {said}"),
-        Err(error) => warn!("look set to {said} but not saved: {error}"),
+        let now = look.now();
+        look.choose(LookSettings { invert_vertical: !now.invert_vertical, ..now });
     }
 }
 
@@ -731,13 +727,28 @@ mod tests {
         let full = look_right(1_000.0);
         assert!(full.yaw() > PI / 2.0, "yaw is {}", full.yaw());
         let mut look = full;
-        for _ in 0..30 {
+        for _ in 0..70 {
             look = turning(look, 0.1, true);
         }
         assert_eq!(look.yaw(), 0.0);
         // Just past half a turn on the right, the camera comes back by the left.
-        let wrapped = look_right(4_000.0);
+        let wrapped = look_right(2_500.0);
         assert!(wrapped.yaw() < -PI / 2.0, "yaw is {}", wrapped.yaw());
+    }
+
+    #[test]
+    fn the_camera_comes_back_without_a_jerk() {
+        let mut look = look_right(700.0);
+        let mut turned = vec![0.0];
+        for _ in 0..400 {
+            let next = turning(look, FRAME, true);
+            turned.push((look.yaw() - next.yaw()) / FRAME);
+            look = next;
+        }
+        assert_eq!(look.yaw(), 0.0);
+        assert!(turned.iter().all(|speed| (0.0..=RETURN_TURN + 0.01).contains(speed)));
+        let jerk = turned.windows(2).map(|pair| (pair[1] - pair[0]).abs()).fold(0.0, f32::max);
+        assert!(jerk < 0.2, "the turn changed by {jerk} rad/s in one frame");
     }
 
     #[test]

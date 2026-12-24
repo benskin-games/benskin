@@ -1,0 +1,170 @@
+//! What the player chose and the game keeps between starts: the camera, the language of the menus
+//! and which thumb steers. The picture quality and the look speed have their own stores.
+
+use std::sync::Arc;
+
+use benskin_sim::story::Language;
+use bevy::prelude::*;
+
+use crate::{
+    camera::CameraMode,
+    store::{self, TextStore},
+    touch::Halves,
+};
+
+/// The language of the menus.
+#[derive(Resource, Debug, Clone, Copy, PartialEq, Eq)]
+pub struct Spoken(pub Language);
+
+impl Default for Spoken {
+    /// French first: most players of the first cities read it.
+    fn default() -> Self {
+        Self(Language::Fr)
+    }
+}
+
+/// The value after this one in `all`, or the one before it. Both ends meet.
+pub(crate) fn beside<T: Copy + PartialEq>(all: &[T], now: T, forward: bool) -> T {
+    let at = all.iter().position(|value| *value == now).unwrap_or(0);
+    let step = if forward { 1 } else { all.len() - 1 };
+    all.get((at + step) % all.len()).copied().unwrap_or(now)
+}
+
+/// What the store holds.
+#[derive(Debug, Clone, Copy, Default, PartialEq)]
+struct Saved {
+    camera: CameraMode,
+    language: Spoken,
+    halves: Halves,
+}
+
+impl Saved {
+    /// One line for each choice.
+    fn to_text(self) -> String {
+        let language = match self.language.0 {
+            Language::Fr => "fr",
+            Language::En => "en",
+        };
+        let camera = self.camera.name();
+        format!("camera {camera}\nlanguage {language}\nthumbs-swapped {}\n", self.halves.swapped)
+    }
+
+    /// Reads the lines it knows. A choice that is missing or unreadable keeps its first value, so
+    /// that an older or newer version of the game can read the same text.
+    fn from_text(text: &str) -> Self {
+        let mut saved = Self::default();
+        for (choice, value) in text.lines().filter_map(|line| line.trim().split_once(' ')) {
+            match (choice, value) {
+                ("camera", name) => saved.camera = CameraMode::from_name(name).unwrap_or_default(),
+                ("language", "fr") => saved.language = Spoken(Language::Fr),
+                ("language", "en") => saved.language = Spoken(Language::En),
+                ("thumbs-swapped", value) => saved.halves.swapped = value == "true",
+                _ => {}
+            }
+        }
+        saved
+    }
+}
+
+#[derive(Resource)]
+struct Store(Arc<dyn TextStore>);
+
+/// Loads what the player chose at the last start, and saves each change.
+pub struct SettingsPlugin {
+    store: Arc<dyn TextStore>,
+}
+
+impl SettingsPlugin {
+    /// The plugin that keeps the choices in `store`.
+    pub fn new(store: impl TextStore) -> Self {
+        Self { store: Arc::new(store) }
+    }
+}
+
+impl Plugin for SettingsPlugin {
+    fn build(&self, app: &mut App) {
+        let saved = self.store.load().map(|text| Saved::from_text(&text)).unwrap_or_default();
+        app.insert_resource(saved.camera)
+            .insert_resource(saved.language)
+            .insert_resource(saved.halves)
+            .insert_resource(Store(Arc::clone(&self.store)))
+            .add_systems(Last, save);
+    }
+}
+
+/// The store that this build uses.
+#[must_use]
+pub fn platform_store() -> impl TextStore {
+    #[cfg(target_arch = "wasm32")]
+    {
+        store::WebStore("benskin.settings")
+    }
+    #[cfg(not(target_arch = "wasm32"))]
+    {
+        store::FileStore::new(store::settings_folder().join("settings.txt"))
+    }
+}
+
+/// Saves when a choice changes, wherever it changed: on the settings page, by a key or a pinch.
+fn save(
+    (camera, language, halves): (Res<CameraMode>, Res<Spoken>, Res<Halves>),
+    store: Res<Store>,
+    mut before: Local<Option<Saved>>,
+) {
+    let now = Saved { camera: *camera, language: *language, halves: *halves };
+    let known = before.replace(now);
+    if known.is_none_or(|known| known == now) {
+        return;
+    }
+    if let Err(error) = store.0.save(&now.to_text()) {
+        warn!("the settings are not saved: {error}");
+    }
+}
+
+#[cfg(test)]
+mod tests {
+    use super::*;
+    use crate::store::MemoryStore;
+
+    fn start(store: &MemoryStore) -> App {
+        let mut app = App::new();
+        app.add_plugins((MinimalPlugins, SettingsPlugin::new(store.clone())));
+        app.update();
+        app
+    }
+
+    #[test]
+    fn the_choices_come_back_at_the_next_start() {
+        let store = MemoryStore::default();
+        let mut app = start(&store);
+        app.insert_resource(CameraMode::Above);
+        app.insert_resource(Spoken(Language::En));
+        app.insert_resource(Halves { swapped: true });
+        app.update();
+
+        let next = start(&store);
+        assert_eq!(*next.world().resource::<CameraMode>(), CameraMode::Above);
+        assert_eq!(*next.world().resource::<Spoken>(), Spoken(Language::En));
+        assert!(next.world().resource::<Halves>().swapped);
+    }
+
+    #[test]
+    fn a_start_without_a_change_saves_nothing() {
+        let store = MemoryStore::default();
+        start(&store).update();
+        assert_eq!(store.load(), None);
+    }
+
+    #[test]
+    fn a_damaged_text_keeps_the_choices_that_it_can_read() {
+        let saved = Saved::from_text("camera drone\nlanguage en\n\nnoise\nvolume 7\n");
+        assert_eq!(saved, Saved { language: Spoken(Language::En), ..Saved::default() });
+    }
+
+    #[test]
+    fn both_ends_of_a_list_meet() {
+        assert_eq!(beside(&[1, 2, 3], 3, true), 1);
+        assert_eq!(beside(&[1, 2, 3], 1, false), 3);
+        assert_eq!(beside(&[1, 2, 3], 2, false), 1);
+    }
+}

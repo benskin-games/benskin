@@ -1,9 +1,7 @@
 //! What the player sees of a broken part: a piece flies off, and the part is missing, bent or torn
-//! until the repair. Also the workshop, in grey boxes.
+//! until the repair. `town_view.rs` shows the workshop.
 //!
 //! The boxes that stand in for the bike have only some of the parts.
-
-use std::f32::consts::FRAC_PI_2;
 
 use avian3d::prelude::LinearVelocity;
 use benskin_sim::parts::Part;
@@ -14,7 +12,7 @@ use crate::{
     bike_motion,
     bike_view::HasParts,
     ground::Shape,
-    parts::{Damage, PartBroke, WORKSHOP_SIZE, Workshop},
+    parts::{Damage, PartBroke},
     view::{CHARCOAL, CREAM, RIPE_PLANTAIN, painted},
 };
 
@@ -47,53 +45,17 @@ pub struct Piece {
     age: f32,
 }
 
-/// Shows broken parts and the workshop.
+/// Shows broken parts.
 pub struct PartsViewPlugin;
 
 impl Plugin for PartsViewPlugin {
     fn build(&self, app: &mut App) {
-        app.add_systems(
-            Update,
-            (dress_the_workshop, find_the_parts, take_parts_off, throw_pieces, move_pieces),
-        )
-        .add_systems(
-            PostUpdate,
-            bend_parts.after(bike_motion::move_the_parts).before(TransformSystems::Propagate),
-        );
+        app.add_systems(Update, (find_the_parts, take_parts_off, throw_pieces, move_pieces))
+            .add_systems(
+                PostUpdate,
+                bend_parts.after(bike_motion::move_the_parts).before(TransformSystems::Propagate),
+            );
     }
-}
-
-fn dress_the_workshop(
-    mut commands: Commands,
-    mut meshes: ResMut<Assets<Mesh>>,
-    mut materials: ResMut<Assets<StandardMaterial>>,
-    workshops: Query<Entity, (With<Workshop>, Without<Mesh3d>)>,
-) {
-    for workshop in &workshops {
-        commands.entity(workshop).insert((
-            Mesh3d(meshes.add(workshop_mesh())),
-            MeshMaterial3d(materials.add(Color::WHITE)),
-        ));
-    }
-}
-
-/// A shed with a large tyre on its roof and a pile of tyres in front, as a sign.
-fn workshop_mesh() -> Mesh {
-    let mut mesh = painted(Cuboid::from_size(WORKSHOP_SIZE).into(), CREAM);
-    let roof = Cuboid::new(WORKSHOP_SIZE.x + 0.6, 0.15, WORKSHOP_SIZE.z + 0.6);
-    let top = WORKSHOP_SIZE.y / 2.0;
-    let sign = tyre(0.8, 0.25)
-        .rotated_by(Quat::from_rotation_x(FRAC_PI_2))
-        .translated_by(Vec3::Y * (top + 0.9));
-    // All parts have the same attributes, so merging them cannot fail.
-    let _ = mesh.merge(&painted(roof.into(), RIPE_PLANTAIN).translated_by(Vec3::Y * top));
-    let _ = mesh.merge(&sign);
-    for level in 0..3u8 {
-        let up = 0.2 + 0.3 * f32::from(level) - top;
-        let beside = Vec3::new(WORKSHOP_SIZE.x / 2.0 + 0.6, up, WORKSHOP_SIZE.z / 2.0);
-        let _ = mesh.merge(&tyre(0.4, 0.2).translated_by(beside));
-    }
-    mesh
 }
 
 /// A tyre around `y`.
@@ -222,8 +184,8 @@ mod tests {
 
     /// The budget is 60,000 triangles for the whole street.
     #[test]
-    fn the_workshop_and_the_pieces_take_few_triangles() {
-        let meshes = Part::ALL.map(piece_of).into_iter().chain([workshop_mesh()]);
+    fn the_pieces_take_few_triangles() {
+        let meshes = Part::ALL.map(piece_of).into_iter();
         let count = meshes.map(|mesh| mesh.triangles().map_or(usize::MAX, Iterator::count)).max();
         assert!(count.is_some_and(|count| (100..=1_500).contains(&count)), "{count:?}");
     }

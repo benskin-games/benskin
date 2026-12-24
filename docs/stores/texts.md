@@ -133,8 +133,9 @@ Add each one to both stores, and remove the row, once its issue closes.
 ## What a person must confirm
 
 - The name, after [the name check](https://github.com/benskin-games/benskin/issues/10).
-- That the launch version has no ads and no purchases with real money.
-- The French, read by someone from Douala or Yaoundé. No one has read it yet.
+- The French. Stephane Segning reads it.
+
+Confirmed on 2026-12-24 by Stephane Segning: the launch version has no ads and no purchases with real money.
 
 ## Sources
 

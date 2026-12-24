@@ -1,0 +1,478 @@
+//! Opens the settings page and the map, without a window.
+
+use std::time::Duration;
+
+use benskin::{
+    SimulationPlugin,
+    bike::{Bike, Controls},
+    camera::CameraMode,
+    first_start::FirstStartPlugin,
+    ground::Shape,
+    hud::{HintWordsPlugin, HudPlugin},
+    look::{Captured, LookPlugin, LookSettings, MemoryLookStore},
+    mini_map::{Found, MiniMapPlugin},
+    money_plate::MoneyPlatePlugin,
+    police::Check,
+    purse::Purse,
+    quality::{MemoryQualityStore, QualityChoice, QualityPlugin, QualityStore},
+    settings::{SettingsPlugin, Spoken},
+    settings_page::{Page, Press, SettingsPagePlugin},
+    store::{MemoryStore, TextStore},
+    touch::Halves,
+    view::ViewPlugin,
+};
+use benskin_sim::{
+    checkpoint::Officer, known::Road, quality::Quality, relief::Relief, story::Language,
+};
+use bevy::{
+    a11y::AccessibilityPlugin,
+    camera::CameraPlugin,
+    gizmos::GizmoAsset,
+    input::{
+        ButtonState, InputPlugin,
+        keyboard::{Key, KeyboardInput, NativeKey},
+        mouse::MouseButtonInput,
+        touch::{TouchInput, TouchPhase},
+    },
+    mesh::MeshPlugin,
+    prelude::*,
+    text::TextPlugin,
+    time::TimeUpdateStrategy,
+    ui::{UiGlobalTransform, UiPlugin},
+    window::{CursorOptions, PrimaryWindow, WindowResolution},
+};
+
+const SCREEN: Vec2 = Vec2::new(844.0, 390.0);
+
+/// The whole game but its window, on flat ground, with a bike that stands still.
+fn new_app() -> App {
+    app_with(MemoryQualityStore::default(), MemoryStore::default(), false)
+}
+
+/// The same, with the shortcuts of this store.
+fn app_with_map(map: MemoryStore) -> App {
+    app_with(MemoryQualityStore::default(), map, false)
+}
+
+/// The same, with the tier of this store. The first start only asks for one when `asks` is true.
+fn app_with(tier: MemoryQualityStore, map: MemoryStore, asks: bool) -> App {
+    let mut app = App::new();
+    app.add_plugins((MinimalPlugins, TransformPlugin, InputPlugin))
+        .add_plugins((AssetPlugin::default(), ImagePlugin::default(), CameraPlugin))
+        .add_plugins(MeshPlugin)
+        .init_asset::<StandardMaterial>()
+        .init_asset::<GizmoAsset>()
+        .init_asset::<TextureAtlasLayout>()
+        .add_plugins((AccessibilityPlugin, TextPlugin, UiPlugin))
+        .add_plugins((
+            SimulationPlugin,
+            ViewPlugin,
+            HudPlugin,
+            LookPlugin::new(MemoryLookStore::default()),
+            QualityPlugin::new(tier),
+            SettingsPlugin::new(MemoryStore::default()),
+            SettingsPagePlugin,
+            HintWordsPlugin,
+            MiniMapPlugin::new(map),
+            MoneyPlatePlugin,
+        ))
+        .insert_resource(TimeUpdateStrategy::ManualDuration(Duration::from_millis(16)))
+        .insert_resource(Shape(Relief::flat()))
+        .init_resource::<Purse>();
+    if asks {
+        app.add_plugins(FirstStartPlugin);
+    }
+    let resolution = WindowResolution::new(SCREEN.x as u32, SCREEN.y as u32);
+    app.world_mut().spawn((PrimaryWindow, Window { resolution, ..default() }));
+    app.finish();
+    app.cleanup();
+    frames(&mut app, 30);
+    app
+}
+
+fn frames(app: &mut App, count: u32) {
+    (0..count).for_each(|_| app.update());
+}
+
+fn window(app: &mut App) -> Entity {
+    let world = app.world_mut();
+    world
+        .query_filtered::<Entity, With<PrimaryWindow>>()
+        .single(world)
+        .unwrap_or(Entity::PLACEHOLDER)
+}
+
+/// Presses and releases a key in two frames.
+fn tap(app: &mut App, key_code: KeyCode) {
+    let window = window(app);
+    for state in [ButtonState::Pressed, ButtonState::Released] {
+        app.world_mut().write_message(KeyboardInput {
+            key_code,
+            logical_key: Key::Unidentified(NativeKey::Unidentified),
+            state,
+            text: None,
+            repeat: false,
+            window,
+        });
+        app.update();
+    }
+}
+
+fn touch(app: &mut App, phase: TouchPhase, position: Vec2) {
+    let window = window(app);
+    app.world_mut().write_message(TouchInput { phase, position, window, force: None, id: 1 });
+    app.update();
+}
+
+/// The middle of what does `wanted` when the player presses it, and whether it shows.
+fn button(app: &mut App, wanted: Press) -> (Vec2, bool) {
+    let world = app.world_mut();
+    let mut buttons = world.query::<(&Press, &UiGlobalTransform, &InheritedVisibility)>();
+    // The page and the large map each have a button that closes them.
+    let found = buttons
+        .iter(world)
+        .filter(|(press, ..)| **press == wanted)
+        .max_by_key(|(.., visible)| visible.get());
+    found.map_or((Vec2::NAN, false), |(_, place, visible)| (place.translation, visible.get()))
+}
+
+/// Touches a button and lifts the finger.
+fn press(app: &mut App, wanted: Press) {
+    let (at, visible) = button(app, wanted);
+    assert!(visible, "{wanted:?} does not show");
+    touch(app, TouchPhase::Started, at);
+    touch(app, TouchPhase::Ended, at);
+}
+
+fn page_open(app: &App) -> bool {
+    app.world().resource::<Page>().is_open()
+}
+
+fn mode(app: &App) -> CameraMode {
+    *app.world().resource::<CameraMode>()
+}
+
+fn camera(app: &mut App) -> Transform {
+    let world = app.world_mut();
+    let cameras = world.query_filtered::<&Transform, With<Camera3d>>().single(world).copied();
+    cameras.unwrap_or_default()
+}
+
+fn camera_from_bike(app: &mut App) -> Vec3 {
+    let world = app.world_mut();
+    let bike = world.query_filtered::<&Transform, With<Bike>>().single(world).copied();
+    camera(app).translation - bike.unwrap_or_default().translation
+}
+
+#[test]
+fn a_finger_opens_the_page_changes_the_camera_and_goes_back_to_the_ride() {
+    let mut app = new_app();
+    press(&mut app, Press::Open);
+    assert!(page_open(&app));
+    frames(&mut app, 2);
+    press(&mut app, Press::Change { row: 0, forward: true });
+    assert_eq!(mode(&app), CameraMode::CloseUp);
+    press(&mut app, Press::Change { row: 0, forward: false });
+    press(&mut app, Press::Change { row: 0, forward: false });
+    assert_eq!(mode(&app), CameraMode::Driver);
+    press(&mut app, Press::Close);
+    assert!(!page_open(&app));
+}
+
+#[test]
+fn a_finger_on_the_page_or_its_buttons_never_rides() {
+    let mut app = new_app();
+    for wanted in [Press::Open, Press::Change { row: 0, forward: true }, Press::Close] {
+        let (at, _) = button(&mut app, wanted);
+        touch(&mut app, TouchPhase::Started, at);
+        for _ in 0..20 {
+            app.update();
+            assert_eq!(*app.world().resource::<Controls>(), Controls::default(), "{wanted:?}");
+        }
+        touch(&mut app, TouchPhase::Ended, at);
+        app.update();
+    }
+    assert!(!page_open(&app));
+    touch(&mut app, TouchPhase::Started, SCREEN * 0.75);
+    app.update();
+    assert_eq!(app.world().resource::<Controls>().throttle, 1.0, "the next finger rides");
+}
+
+#[test]
+fn the_ride_stops_while_the_page_is_open() {
+    let mut app = new_app();
+    let ride = |app: &App| app.world().resource::<Time<Virtual>>().elapsed();
+    tap(&mut app, KeyCode::Escape);
+    let before = ride(&app);
+    frames(&mut app, 30);
+    assert_eq!(ride(&app), before);
+    tap(&mut app, KeyCode::Escape);
+    frames(&mut app, 2);
+    assert!(ride(&app) > before);
+}
+
+#[test]
+fn the_button_shows_only_while_the_bike_has_stopped() {
+    let mut app = new_app();
+    assert!(button(&mut app, Press::Open).1);
+    touch(&mut app, TouchPhase::Started, SCREEN * 0.75);
+    frames(&mut app, 90);
+    assert!(!button(&mut app, Press::Open).1);
+}
+
+#[test]
+fn the_player_sees_each_camera_behind_the_page() {
+    let mut app = new_app();
+    tap(&mut app, KeyCode::KeyP);
+    for expected in CameraMode::ALL {
+        assert_eq!(mode(&app), expected);
+        frames(&mut app, 150);
+        let from_bike = camera_from_bike(&mut app);
+        let (near, far) = match expected {
+            CameraMode::Behind => (8.0, 10.0),
+            CameraMode::CloseUp => (4.0, 6.0),
+            CameraMode::Far => (13.0, 16.0),
+            CameraMode::ThreeQuarter => (6.0, 8.0),
+            CameraMode::Above => (16.0, 18.0),
+            CameraMode::Driver => (0.0, 2.0),
+        };
+        let away = from_bike.length();
+        assert!((near..far).contains(&away), "{expected:?} is at {from_bike}, {away} m away");
+        tap(&mut app, KeyCode::ArrowRight);
+    }
+}
+
+#[test]
+fn the_driver_sees_the_road_ahead_from_his_seat() {
+    let mut app = new_app();
+    app.insert_resource(CameraMode::Driver);
+    frames(&mut app, 2);
+    let from_bike = camera_from_bike(&mut app);
+    assert!(from_bike.xz().length() < 0.5 && from_bike.y > 0.8, "his eyes are at {from_bike}");
+    let ahead = *camera(&mut app).forward();
+    assert!(ahead.z < -0.9 && ahead.x.abs() < 0.01, "he looks towards {ahead}");
+}
+
+#[test]
+fn a_key_goes_to_the_next_camera_during_the_ride() {
+    let mut app = new_app();
+    tap(&mut app, KeyCode::KeyV);
+    assert_eq!(mode(&app), CameraMode::CloseUp);
+    assert!(!page_open(&app));
+}
+
+#[test]
+fn the_keyboard_changes_every_setting() {
+    let mut app = new_app();
+    tap(&mut app, KeyCode::Escape);
+    let quality = app.world().resource::<QualityChoice>().0;
+    for _ in 0..6 {
+        tap(&mut app, KeyCode::ArrowRight);
+        tap(&mut app, KeyCode::ArrowDown);
+    }
+    let world = app.world();
+    assert_eq!(*world.resource::<CameraMode>(), CameraMode::CloseUp);
+    assert_eq!((quality, world.resource::<QualityChoice>().0), (Quality::Medium, Quality::High));
+    assert_eq!(
+        world.resource::<LookSettings>(),
+        &LookSettings { speed: 1.5, invert_vertical: true }
+    );
+    assert!(world.resource::<Halves>().swapped);
+    assert_eq!(world.resource::<Spoken>().0, Language::En);
+}
+
+#[test]
+fn the_page_frees_the_mouse_and_a_click_on_it_does_not_take_it_again() {
+    let mut app = new_app();
+    let window = window(&mut app);
+    let click = |app: &mut App, at: Vec2| {
+        app.world_mut().get_mut::<Window>(window).unwrap().set_cursor_position(Some(at));
+        for state in [ButtonState::Pressed, ButtonState::Released] {
+            let button = MouseButton::Left;
+            app.world_mut().write_message(MouseButtonInput { button, state, window });
+            app.update();
+        }
+    };
+    click(&mut app, SCREEN / 2.0);
+    assert!(app.world().resource::<Captured>().0);
+    tap(&mut app, KeyCode::Escape);
+    frames(&mut app, 2);
+    assert!(!app.world().resource::<Captured>().0);
+    assert!(app.world().get::<CursorOptions>(window).unwrap().visible);
+    let (at, _) = button(&mut app, Press::Change { row: 0, forward: true });
+    click(&mut app, at);
+    assert_eq!(mode(&app), CameraMode::CloseUp);
+    let (at, _) = button(&mut app, Press::Close);
+    click(&mut app, at);
+    assert!(!page_open(&app) && !app.world().resource::<Captured>().0);
+}
+
+/// The words that the player sees, in the order of the alphabet.
+fn words(app: &mut App) -> Vec<String> {
+    let world = app.world_mut();
+    let mut texts = world.query::<(&Text, &InheritedVisibility)>();
+    let seen = texts.iter(world).filter(|(_, visible)| visible.get());
+    let mut words: Vec<_> = seen.map(|(text, _)| text.0.clone()).collect();
+    words.sort();
+    words
+}
+
+#[test]
+fn the_hints_have_words_in_the_language_of_the_player_until_the_gesture_is_used() {
+    let mut app = new_app();
+    assert_eq!(words(&mut app), ["Glisser\u{a0}: tourner", "Maintenir\u{a0}: accélérer"]);
+    app.insert_resource(Spoken(Language::En));
+    touch(&mut app, TouchPhase::Started, SCREEN * 0.75);
+    frames(&mut app, 2);
+    assert_eq!(words(&mut app), ["Slide: brake", "Slide: steer"]);
+}
+
+#[test]
+fn the_page_hides_the_words_of_the_hints() {
+    let mut app = new_app();
+    press(&mut app, Press::Open);
+    frames(&mut app, 2);
+    let words = words(&mut app);
+    assert!(!words.iter().any(|text| text.contains("tourner")), "{words:?}");
+}
+
+fn map_open(app: &App) -> bool {
+    app.world().resource::<Page>().shows_map()
+}
+
+#[test]
+fn a_finger_makes_the_map_large_and_stops_the_ride() {
+    let mut app = new_app();
+    let ride = |app: &App| app.world().resource::<Time<Virtual>>().elapsed();
+    press(&mut app, Press::OpenMap);
+    assert!(map_open(&app) && !page_open(&app));
+    let before = ride(&app);
+    frames(&mut app, 30);
+    assert_eq!((ride(&app), app.world().resource::<Controls>()), (before, &Controls::default()));
+    press(&mut app, Press::Close);
+    frames(&mut app, 2);
+    assert!(!map_open(&app) && ride(&app) > before);
+}
+
+#[test]
+fn a_key_opens_and_closes_the_map() {
+    let mut app = new_app();
+    for close in [KeyCode::KeyM, KeyCode::Escape] {
+        tap(&mut app, KeyCode::KeyM);
+        assert!(map_open(&app));
+        tap(&mut app, close);
+        assert!(!map_open(&app) && !page_open(&app), "{close:?}");
+    }
+}
+
+#[test]
+fn the_settings_page_hides_the_map() {
+    let mut app = new_app();
+    assert!(button(&mut app, Press::OpenMap).1);
+    press(&mut app, Press::Open);
+    frames(&mut app, 2);
+    assert!(!button(&mut app, Press::OpenMap).1);
+}
+
+#[test]
+fn a_shortcut_stays_on_the_map_at_the_next_start() {
+    let store = MemoryStore::default();
+    let shortcuts = |app: &App| {
+        let map = benskin_sim::map::Map::first(1);
+        let known = &app.world().resource::<Found>().0;
+        map.streets.iter().filter(|street| known.road(street) == Some(Road::Shortcut)).count()
+    };
+    let mut app = app_with_map(store.clone());
+    assert_eq!((shortcuts(&app), store.load()), (0, None));
+    let world = app.world_mut();
+    let mut bike = world.query_filtered::<&mut Transform, With<Bike>>();
+    bike.single_mut(world).unwrap().translation = Vec3::new(-120.0, 1.0, 30.0);
+    frames(&mut app, 2);
+    assert_eq!(shortcuts(&app), 1);
+    assert_eq!(shortcuts(&app_with_map(store)), 1);
+}
+
+/// All that the map draws: where each part is, and whether it shows.
+fn on_the_map(app: &mut App) -> Vec<(IVec2, bool)> {
+    let world = app.world_mut();
+    let mut maps = world.query::<(&Press, &Children)>();
+    let map = maps.iter(world).find(|(press, _)| **press == Press::OpenMap);
+    let parts: Vec<Entity> = map.into_iter().flat_map(|(_, parts)| parts.iter()).collect();
+    let mut places = world.query::<(&UiGlobalTransform, &InheritedVisibility)>();
+    let parts = parts.into_iter().filter_map(|part| places.get(world, part).ok());
+    parts.map(|(place, visible)| (place.translation.round().as_ivec2(), visible.get())).collect()
+}
+
+/// Reading the clues in the street must stay useful.
+#[test]
+fn the_map_never_shows_the_police() {
+    let mut app = new_app();
+    let before = on_the_map(&mut app);
+    // The main street, the repair shop and the driver.
+    assert_eq!(before.iter().filter(|(_, shows)| *shows).count(), 3, "{before:?}");
+    let check = Check::new(Officer::Honest, 1.0, 1.0);
+    app.world_mut().spawn((check, Transform::from_xyz(7.0, 0.0, -60.0)));
+    frames(&mut app, 5);
+    assert_eq!(on_the_map(&mut app), before);
+}
+
+/// A start of the game that asks for a tier when `store` has none.
+fn start(store: &MemoryQualityStore) -> App {
+    app_with(store.clone(), MemoryStore::default(), true)
+}
+
+fn asks_first(app: &App) -> bool {
+    app.world().resource::<Page>().asks_first()
+}
+
+#[test]
+fn a_new_player_picks_a_tier_once_and_then_rides() {
+    let store = MemoryQualityStore::default();
+    let mut app = start(&store);
+    assert!(asks_first(&app));
+    assert!(app.world().resource::<Time<Virtual>>().is_paused());
+    press(&mut app, Press::Pick(Quality::High));
+    assert_eq!(app.world().resource::<QualityChoice>().0, Quality::High);
+    assert!(asks_first(&app), "the player may change their mind");
+    press(&mut app, Press::Close);
+    frames(&mut app, 2);
+    assert!(!asks_first(&app) && !app.world().resource::<Time<Virtual>>().is_paused());
+    assert!(!words(&mut app).iter().any(|text| text == "Jouer"), "the screen is still there");
+    assert_eq!(store.load(), Some(Quality::High));
+    assert!(!asks_first(&start(&store)));
+}
+
+#[test]
+fn one_key_keeps_the_suggested_tier() {
+    let store = MemoryQualityStore::default();
+    let mut app = start(&store);
+    tap(&mut app, KeyCode::Enter);
+    assert!(!asks_first(&app));
+    assert_eq!(store.load(), Some(Quality::Medium));
+}
+
+#[test]
+fn the_first_start_speaks_english_too() {
+    let mut app = start(&MemoryQualityStore::default());
+    assert!(words(&mut app).contains(&"Qualité de l’image".into()));
+    press(&mut app, Press::OtherLanguage);
+    frames(&mut app, 2);
+    assert!(words(&mut app).contains(&"Picture quality".into()));
+}
+
+#[test]
+fn the_money_shows_when_it_changes_and_not_over_the_page() {
+    let mut app = new_app();
+    let shows = |app: &mut App, wanted: &str| words(app).iter().any(|text| text == wanted);
+    let (cash, change) = ("12\u{a0}000", "+12\u{a0}000\u{a0}FCFA");
+    assert!(!shows(&mut app, "0"), "a new player has no money to look at");
+    app.world_mut().resource_mut::<Purse>().update(|wallet| wallet.cash += 12_000);
+    frames(&mut app, 2);
+    assert!(shows(&mut app, cash) && shows(&mut app, change));
+    // The bike has not moved: the amount stays, and the change goes away after two seconds.
+    frames(&mut app, 130);
+    assert!(shows(&mut app, cash) && !shows(&mut app, change));
+    press(&mut app, Press::Open);
+    frames(&mut app, 2);
+    assert!(!shows(&mut app, cash));
+}

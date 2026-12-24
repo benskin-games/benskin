@@ -5,7 +5,7 @@ use std::time::Duration;
 use avian3d::prelude::*;
 use benskin::{
     SimulationPlugin,
-    bike::{Bike, Controls},
+    bike::{Bike, Controls, Feel},
     client::Client,
     ground::Shape,
     hazard::pothole,
@@ -16,6 +16,7 @@ use benskin::{
 use benskin_sim::{
     parts::{Broken, Part},
     relief::Relief,
+    riding::Handling,
     tariffs::Tariffs,
     wallet::Wallet,
 };
@@ -30,6 +31,8 @@ const GENTLE: Controls = Controls { throttle: 0.3, steer: 0.0 };
 fn new_app(broken: Broken, tariffs: Tariffs) -> App {
     let mut app = App::new();
     app.add_plugins((MinimalPlugins, TransformPlugin, SimulationPlugin))
+        // These tests count on the quick start and turns of the other riders.
+        .insert_resource(Feel(Handling::OTHERS))
         .insert_resource(TimeUpdateStrategy::ManualDuration(FRAME))
         .insert_resource(Shape(Relief::flat()))
         .insert_resource(Prices(tariffs));

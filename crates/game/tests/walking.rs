@@ -145,6 +145,57 @@ fn only_the_lowest_tier_draws_plain_shapes_far_away() {
     assert_eq!(plain_shapes(&mut app), 1);
 }
 
+/// The triangles of the models of each body of this kind.
+fn triangles(app: &mut App, who: Who) -> Vec<usize> {
+    let world = app.world_mut();
+    let mut bodies = world.query::<(Entity, &Crosser)>();
+    let mut children = world.query::<&Children>();
+    let mut meshes = world.query_filtered::<&Mesh3d, Without<StandIn>>();
+    let children = children.query(world);
+    let shapes = world.resource::<Assets<Mesh>>();
+    bodies
+        .iter(world)
+        .filter(|(_, crosser)| crosser.who == who)
+        .map(|(body, _)| {
+            children
+                .iter_descendants(body)
+                .filter_map(|part| shapes.get(&meshes.get(world, part).ok()?.0)?.indices())
+                .map(|corners| corners.len() / 3)
+                .sum()
+        })
+        .collect()
+}
+
+#[test]
+fn the_lowest_tier_draws_lighter_zebus_and_a_lighter_pusher() {
+    let mut app = loaded();
+    let full = [Who::Zebu, Who::Handcart].map(|who| triangles(&mut app, who));
+    assert_eq!(full[0].len(), 4);
+    app.insert_resource(QualityChoice(Quality::Low));
+    let start = Instant::now();
+    let is_light = |app: &mut App| {
+        triangles(app, Who::Zebu).iter().all(|&it| it > 0 && it <= 1_500)
+            && triangles(app, Who::Handcart).iter().all(|&it| it > 0 && it + 1_800 < full[1][0])
+    };
+    while !is_light(&mut app) {
+        assert!(start.elapsed() < LONGEST_LOAD, "a light model never came");
+        app.update();
+    }
+    (0..4).for_each(|_| app.update());
+    assert_eq!(count::<With<Shown>>(&mut app), 13);
+    assert!(moves(&mut app, Who::Zebu, "frontUpr"));
+
+    // A better tier brings the full models back.
+    app.insert_resource(QualityChoice(Quality::Medium));
+    let start = Instant::now();
+    while [Who::Zebu, Who::Handcart].map(|who| triangles(&mut app, who)) != full {
+        assert!(start.elapsed() < LONGEST_LOAD, "a full model never came back");
+        app.update();
+    }
+    (0..4).for_each(|_| app.update());
+    assert!(moves(&mut app, Who::Handcart, "mixamorig:LeftUpLeg"));
+}
+
 #[test]
 fn the_legs_move_and_the_wheels_turn_when_they_cross() {
     let mut app = loaded();

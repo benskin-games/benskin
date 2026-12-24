@@ -10,6 +10,7 @@ use bevy::{prelude::*, world_serialization::WorldInstanceReady};
 
 use crate::{
     bike::{self, Bike},
+    driver_view::Astride,
     textures::ModelTexture,
     view::{CHARCOAL, CREAM, DRIVER_SIZE, RIPE_PLANTAIN, body_mesh, painted},
 };
@@ -17,7 +18,7 @@ use crate::{
 const BIKE_MODEL: &str = "models/bike.glb";
 
 /// Middle of the two axles along the model, which looks towards `-x`, in metres.
-const BETWEEN_THE_AXLES: f32 = -0.059;
+pub(crate) const BETWEEN_THE_AXLES: f32 = -0.059;
 
 /// Where the driver sits: above the ground, and behind the middle of the bike, in metres.
 const DRIVER_SEAT: Vec3 = Vec3::new(0.0, 0.79, 0.35);
@@ -46,7 +47,7 @@ pub struct BikeBoxes;
 #[derive(Component)]
 pub(crate) struct HasParts;
 
-/// The driver of the player's bike: still a box.
+/// The driver of the player's bike: a box, until `driver_view` shows his model.
 #[derive(Component)]
 pub struct Driver;
 
@@ -147,13 +148,15 @@ fn wheel_mesh() -> Mesh {
     wheel
 }
 
-/// Once the model shows, only the driver is still a box.
+type IsABox = (With<Driver>, Without<Astride>);
+
+/// Once the model shows, only the driver can still be a box.
 fn leave_only_the_driver(
     ready: On<WorldInstanceReady>,
     mut commands: Commands,
     parents: Query<&ChildOf>,
     boxes: Query<(Entity, &ChildOf), With<BikeBoxes>>,
-    drivers: Query<(Entity, &ChildOf), With<Driver>>,
+    drivers: Query<(Entity, &ChildOf), IsABox>,
 ) {
     commands.entity(ready.entity).insert(HasParts);
     let Ok(look) = parents.get(ready.entity).map(ChildOf::parent) else { return };

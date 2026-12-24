@@ -25,13 +25,16 @@ pub struct RenderSettings {
     pub cascades: usize,
     /// How many street lamps light at once at night.
     pub street_lamps: u8,
+    /// How many drops fall in each block of the air. The rules of the rain stay the same.
+    pub rain: u16,
+    /// How many splashes and puffs of dust live at once.
+    pub puffs: u16,
 }
 
 /// The tier a start begins with: the saved one, or the first-start default.
 ///
 /// The first start on the web takes the lowest tier, because a phone is the
-/// weakest machine the game runs on and the browser keeps no choice between
-/// starts. Elsewhere the first start takes the middle tier.
+/// weakest machine the game runs on. Elsewhere the first start takes the middle tier.
 #[must_use]
 pub fn initial_tier(saved: Option<Quality>, is_web: bool) -> Quality {
     saved.unwrap_or(if is_web { Quality::Low } else { Quality::Medium })
@@ -86,6 +89,8 @@ impl Quality {
                 shadow_map_size: 1024,
                 cascades: 1,
                 street_lamps: 2,
+                rain: 50,
+                puffs: 96,
             },
             Self::Medium => RenderSettings {
                 msaa_samples: 2,
@@ -93,6 +98,8 @@ impl Quality {
                 shadow_map_size: 2048,
                 cascades: 2,
                 street_lamps: 4,
+                rain: 80,
+                puffs: 160,
             },
             Self::High => RenderSettings {
                 msaa_samples: 4,
@@ -100,6 +107,8 @@ impl Quality {
                 shadow_map_size: 4096,
                 cascades: 4,
                 street_lamps: 6,
+                rain: 120,
+                puffs: 256,
             },
         }
     }
@@ -122,6 +131,8 @@ mod tests {
             assert!(over.shadow_map_size >= under.shadow_map_size);
             assert!(over.cascades >= under.cascades);
             assert!(over.street_lamps >= under.street_lamps);
+            assert!(over.rain >= under.rain);
+            assert!(over.puffs >= under.puffs);
         }
     }
 
