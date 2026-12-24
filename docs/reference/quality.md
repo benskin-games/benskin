@@ -41,7 +41,7 @@ measured it yet.
 
 The first start asks the player for a tier, before the first ride. It suggests `low` in the browser
 and `medium` elsewhere, so one touch on the button to play is enough. A button there changes the
-language. The next starts do not ask.
+language, and another opens [all the settings](layout.md#the-settings-page). The next starts do not ask.
 
 Later, the player picks another tier on [the settings page](layout.md#the-settings-page) or with a
 key.
