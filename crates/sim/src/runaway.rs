@@ -8,12 +8,15 @@
 
 use crate::{
     comfort::Comfort,
-    passenger::{RIDE_LENGTH, RunawayOutcome, RunawayResponse, STOPPED, resolve_runaway},
+    passenger::{RunawayOutcome, RunawayResponse, STOPPED, resolve_runaway},
     tariffs::Tariffs,
 };
 
 /// The driver always sees the clue for at least this long before the jump, in seconds.
 const CLUE_SECONDS: f32 = 3.0;
+/// The clue starts this close to where the client said they go, in metres: before the place where
+/// an honest client holds the fare up.
+const NERVOUS_FROM: f32 = 45.0;
 
 /// How fast the runner goes, in metres per second.
 pub const RUNNING_SPEED: f32 = 5.0;
@@ -48,18 +51,18 @@ pub enum Nerves {
 /// The plan of a client who will flee.
 #[derive(Debug, Clone, Copy, Default, PartialEq)]
 pub struct Plan {
-    /// In metres.
-    ridden: f32,
+    /// Whether the clue has started. It never stops before the jump.
+    nervous: bool,
     /// How long the client has shown the clue, in seconds.
     shown: f32,
 }
 
 impl Plan {
-    /// Rides on for a moment. The client jumps the first time that the bike stops, once the
+    /// Rides on for a moment, `away` metres from where the client said they go. The client jumps the first time that the bike stops, once the
     /// driver had the time to see the clue.
-    pub fn ride(&mut self, speed: f32, seconds: f32) -> Nerves {
-        self.ridden += speed.abs() * seconds;
-        if self.ridden < RIDE_LENGTH {
+    pub fn ride(&mut self, away: f32, speed: f32, seconds: f32) -> Nerves {
+        self.nervous |= away <= NERVOUS_FROM;
+        if !self.nervous {
             return Nerves::Quiet;
         }
         self.shown += seconds;
@@ -408,22 +411,35 @@ mod tests {
         assert!(runner.place().0.is_finite() && runner.place().1.is_finite());
     }
 
-    /// Rides at `speed` until the nerves change, and returns how long it took.
-    fn until(plan: &mut Plan, speed: f32, wanted: Nerves) -> Option<f32> {
-        (1..4_000u16).find(|_| plan.ride(speed, STEP) == wanted).map(|step| f32::from(step) * STEP)
+    /// How long the plan takes to reach this at a steady speed, from `away` metres.
+    fn until(plan: &mut Plan, mut away: f32, speed: f32, wanted: Nerves) -> Option<f32> {
+        (1..4_000u16)
+            .find(|_| {
+                away -= speed * STEP;
+                plan.ride(away.abs(), speed, STEP) == wanted
+            })
+            .map(|step| f32::from(step) * STEP)
     }
 
     #[test]
-    fn the_clue_shows_for_three_seconds_before_the_jump() {
+    fn the_clue_comes_three_seconds_before_the_jump_even_at_full_speed() {
         let mut plan = Plan::default();
-        assert!(until(&mut plan, 14.0, Nerves::LooksAround).is_some());
-        let warned = until(&mut plan, 0.0, Nerves::Jumps);
-        assert!(warned.is_some_and(|seconds| seconds >= 2.9), "{warned:?}");
+        assert!(until(&mut plan, 100.0, 14.0, Nerves::LooksAround).is_some());
+        let warned = until(&mut plan, NERVOUS_FROM, 0.0, Nerves::Jumps);
+        assert!(warned.is_some_and(|seconds| seconds >= CLUE_SECONDS - 0.1), "{warned:?}");
     }
 
     #[test]
-    fn nobody_jumps_from_a_moving_bike_or_at_the_start() {
-        assert_eq!(until(&mut Plan::default(), 5.0, Nerves::Jumps), None);
-        assert_eq!(until(&mut Plan::default(), 0.0, Nerves::Jumps), None);
+    fn the_client_never_jumps_off_a_bike_that_rides_or_far_from_the_place() {
+        assert_eq!(until(&mut Plan::default(), 100.0, 5.0, Nerves::Jumps), None);
+        assert_eq!(until(&mut Plan::default(), 100.0, 0.0, Nerves::Jumps), None);
+    }
+
+    /// The driver cannot calm the client down by turning back.
+    #[test]
+    fn a_nervous_client_still_jumps_far_from_the_place() {
+        let mut plan = Plan::default();
+        plan.ride(NERVOUS_FROM, 10.0, STEP);
+        assert!(until(&mut plan, 200.0, 0.0, Nerves::Jumps).is_some());
     }
 }

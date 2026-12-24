@@ -1,7 +1,7 @@
 # Store texts for Google Play and the App Store
 
 Draft of 2026-12-24 for [#42](https://github.com/benskin-games/benskin/issues/42). A person approves
-every text before anyone submits it. The [Steam page](steam.md) has its own texts.
+each change before anyone submits it. The [Steam page](steam.md) has its own texts.
 
 The number in each heading is the limit of the store. `just test` fails when a text is longer.
 The texts describe only what `main` holds today, so nothing here promises a missing feature.
@@ -132,10 +132,9 @@ Add each one to both stores, and remove the row, once its issue closes.
 
 ## What a person must confirm
 
-- The name, after [the name check](https://github.com/benskin-games/benskin/issues/10).
-- The French. Stephane Segning reads it.
+The name, after [the name check](https://github.com/benskin-games/benskin/issues/10).
 
-Confirmed on 2026-12-24 by Stephane Segning: the launch version has no ads and no purchases with real money.
+Confirmed on 2026-12-24 by Stephane Segning: the texts, and that the launch version has no ads and no purchases with real money.
 
 ## Sources
 
