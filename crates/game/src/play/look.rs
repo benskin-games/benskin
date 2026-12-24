@@ -14,8 +14,9 @@ pub use camera::{Look, LookInput, step};
 pub(crate) use pad::trigger;
 pub use pad::{Pad, deadzone};
 pub(crate) use settings::LookChoice;
+pub use settings::LookSettings;
 use settings::Store;
-pub use settings::{LookSettings, platform_store};
+pub(crate) use settings::beside;
 
 pub use crate::bindings::fixed::{LOOK_SPEED as SPEED_KEY, LOOK_UPSIDE_DOWN as INVERT_KEY};
 use crate::ports::TextStore;

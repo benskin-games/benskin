@@ -5,7 +5,7 @@ use bevy::prelude::*;
 
 use crate::{
     look::{deadzone, trigger},
-    settings_page::in_language,
+    speech::in_language,
 };
 
 /// One of the two sticks.

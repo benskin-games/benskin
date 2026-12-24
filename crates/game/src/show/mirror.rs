@@ -256,6 +256,8 @@ fn leave_out_shadows(
 
 #[cfg(test)]
 mod tests {
+    use std::path::{Path, PathBuf};
+
     use bevy::{camera::CameraProjection, ecs::system::RunSystemOnce};
 
     use super::*;
@@ -331,10 +333,23 @@ mod tests {
         assert_eq!(level_ahead(&camera(), puddles[2..].iter()), None);
     }
 
+    /// Every file of code in `folder` and the folders in it, but no file of tests. The programs of
+    /// `bin` are left out: the showroom has no water, and its camera is its own.
+    fn sources(folder: &Path) -> Vec<PathBuf> {
+        let entries = std::fs::read_dir(folder).unwrap().map(|entry| entry.unwrap().path());
+        let ours = entries
+            .filter(|path| path.file_stem().is_some_and(|name| name != "tests" && name != "bin"));
+        ours.flat_map(|path| if path.is_dir() { sources(&path) } else { vec![path] }).collect()
+    }
+
     #[test]
     fn no_other_file_forgets_the_camera_under_the_water() {
-        let sources = std::fs::read_dir(concat!(env!("CARGO_MANIFEST_DIR"), "/src")).unwrap();
-        for path in sources.map(|file| file.unwrap().path()).filter(|path| path.is_file()) {
+        let files = sources(Path::new(concat!(env!("CARGO_MANIFEST_DIR"), "/src")));
+        assert!(
+            files.iter().any(|path| path.ends_with("play/bike.rs")),
+            "it reads the folders too"
+        );
+        for path in files {
             let text = std::fs::read_to_string(&path).unwrap_or_default();
             let code = text.split("mod tests {").next().unwrap_or_default();
             let is_ours = path.ends_with("mirror.rs");

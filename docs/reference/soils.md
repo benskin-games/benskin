@@ -57,5 +57,5 @@ The town of the game uses the grounds of Yaoundé.
 ## Add a kind
 
 Add it to `Soil` in `crates/sim/src/soil.rs`, and its four colours to `look` in
-`crates/game/src/soil_look.rs`. The last number of each colour is a share from 0 to 1: pebbles,
+`crates/game/src/show/soil_look.rs`. The last number of each colour is a share from 0 to 1: pebbles,
 large stones, cracks and softness. `wet.wesl` draws the rest.

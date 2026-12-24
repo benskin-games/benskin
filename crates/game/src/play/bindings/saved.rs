@@ -5,7 +5,7 @@ use std::sync::Arc;
 use bevy::prelude::*;
 
 use super::{Action, Bindings, Column, Input, PadPart, keys::from_saved};
-use crate::{adapters, ports::TextStore};
+use crate::ports::TextStore;
 
 /// An empty box in the saved text.
 const EMPTY: &str = "-";
@@ -79,12 +79,6 @@ impl Bindings {
         }
         Some(read)
     }
-}
-
-/// The store that this build uses.
-#[must_use]
-pub fn platform_store() -> impl TextStore {
-    adapters::platform_store("controls")
 }
 
 #[derive(Resource)]

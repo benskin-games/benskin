@@ -3,7 +3,7 @@
 use benskin_sim::story::Language;
 use bevy::prelude::*;
 
-use crate::settings_page::in_language;
+use crate::speech::in_language;
 
 /// Picks the low tier.
 pub const LOW_TIER: KeyCode = KeyCode::Digit1;

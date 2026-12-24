@@ -12,6 +12,7 @@ use crate::{
     quality::QualityPicker,
     settings::{Spoken, beside},
     sound::{Group, Volumes},
+    speech::in_language,
     touch::Halves,
 };
 
@@ -73,18 +74,6 @@ impl Row {
             Self::Volume(group) => return group.label(language),
         };
         in_language(language, french, english)
-    }
-}
-
-/// The words for a player who reads `language`.
-pub(crate) fn in_language(
-    language: Language,
-    french: &'static str,
-    english: &'static str,
-) -> &'static str {
-    match language {
-        Language::Fr => french,
-        Language::En => english,
     }
 }
 

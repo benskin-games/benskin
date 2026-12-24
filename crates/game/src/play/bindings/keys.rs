@@ -3,7 +3,7 @@
 use benskin_sim::story::Language;
 use bevy::{input::keyboard::Key, prelude::*};
 
-use crate::settings_page::in_language;
+use crate::speech::in_language;
 
 /// Each key that types a sign, with the sign of an American keyboard.
 const TYPES: [(KeyCode, char); 48] = {
