@@ -16,6 +16,7 @@ use crate::{
     bike::{self, Bike},
     ground::Town,
     parts::WORKSHOP,
+    rides::GoesTo,
     settings::Spoken,
     settings_page::{Page, Press, SMALL, TEXT_FONT, TITLE_FONT, button_node, in_language, side},
     store::{self, TextStore},
@@ -39,7 +40,7 @@ const MAIN_WIDTH: f32 = 0.32;
 const SHORTCUT_WIDTH: f32 = 0.17;
 
 const LARGEST: Vec2 = Vec2::new(440.0, 350.0);
-const LEGEND: Vec2 = Vec2::new(236.0, 224.0);
+const LEGEND: Vec2 = Vec2::new(236.0, 256.0);
 /// Between the large map and its legend.
 const APART: f32 = 12.0;
 
@@ -67,6 +68,9 @@ struct Line(usize);
 struct Shop;
 #[derive(Component)]
 struct Driver;
+/// Where the client on the bike goes.
+#[derive(Component)]
+struct Destination;
 #[derive(Component)]
 struct Legend;
 
@@ -75,6 +79,7 @@ struct Legend;
 enum Says {
     Paused,
     Me,
+    Client,
     RepairShop,
     MainRoad,
     Shortcut,
@@ -86,6 +91,7 @@ impl Says {
         let (french, english) = match self {
             Self::Paused => ("En pause", "Paused"),
             Self::Me => ("Moi", "Me"),
+            Self::Client => ("Le client va ici", "Client goes here"),
             Self::RepairShop => ("Garage", "Repair shop"),
             Self::MainRoad => ("Grande route", "Main road"),
             Self::Shortcut => ("Raccourci trouvé", "Shortcut found"),
@@ -160,6 +166,7 @@ fn in_the_middle(size: Vec2) -> Node {
 fn build(mut commands: Commands, assets: Res<AssetServer>, town: Res<Town>) {
     let driver: Handle<Image> = assets.load("icons/map-driver.png");
     let shop: Handle<Image> = assets.load("icons/map-repair-shop.png");
+    let destination: Handle<Image> = assets.load("icons/map-destination.png");
     let words = |says, title, color| {
         let (file, size) = if title { (TITLE_FONT, 24.0) } else { (TEXT_FONT, SMALL) };
         let font =
@@ -190,6 +197,8 @@ fn build(mut commands: Commands, assets: Res<AssetServer>, town: Res<Town>) {
             }
             let icon = in_the_middle(Vec2::splat(LARGE_ICON));
             plate.spawn((Shop, icon.clone(), ImageNode::new(shop.clone())));
+            let to = ImageNode::new(destination.clone());
+            plate.spawn((Destination, icon.clone(), to, Visibility::Hidden));
             plate.spawn((Driver, icon, ImageNode::new(driver.clone())));
         });
 
@@ -220,6 +229,13 @@ fn build(mut commands: Commands, assets: Res<AssetServer>, town: Res<Town>) {
             (
                 row(),
                 children![(sample.clone(), ImageNode::new(driver)), words(Says::Me, false, CREAM)]
+            ),
+            (
+                row(),
+                children![
+                    (sample.clone(), ImageNode::new(destination)),
+                    words(Says::Client, false, CREAM)
+                ]
             ),
             (
                 row(),
@@ -378,6 +394,7 @@ fn stretched(from: Vec2, to: Vec2, width: f32) -> UiTransform {
 
 type OnTheMap = (&'static mut UiTransform, &'static mut Visibility, &'static mut BackgroundColor);
 type OfIcons = (Or<(With<Shop>, With<Driver>)>, Without<Line>);
+type OfDestination = (With<Destination>, Without<Line>, Without<Shop>, Without<Driver>);
 
 /// Moves the streets under the driver.
 fn draw(
@@ -386,6 +403,8 @@ fn draw(
     bike: Single<&Transform, With<Bike>>,
     mut lines: Query<(&Line, OnTheMap)>,
     mut icons: Query<(&mut UiTransform, Has<Shop>), OfIcons>,
+    destination: Single<(&mut UiTransform, &mut Visibility), OfDestination>,
+    clients: Query<&GoesTo>,
 ) {
     if page.is_open() {
         return;
@@ -417,13 +436,19 @@ fn draw(
         place.set_if_neq(stretched);
         color.set_if_neq(BackgroundColor(paint));
     }
+    let icon_at = |at: Vec2| UiTransform {
+        translation: Val2::px(at.x, at.y),
+        scale: Vec2::splat(icon / LARGE_ICON),
+        ..default()
+    };
     for (mut place, is_shop) in &mut icons {
-        let at = if is_shop { view.held(WORKSHOP) } else { Vec2::ZERO };
-        place.set_if_neq(UiTransform {
-            translation: Val2::px(at.x, at.y),
-            scale: Vec2::splat(icon / LARGE_ICON),
-            ..default()
-        });
+        place.set_if_neq(icon_at(if is_shop { view.held(WORKSHOP) } else { Vec2::ZERO }));
+    }
+    let (mut place, mut visibility) = destination.into_inner();
+    let to = clients.iter().next();
+    visibility.set_if_neq(if to.is_some() { Visibility::Inherited } else { Visibility::Hidden });
+    if let Some(to) = to {
+        place.set_if_neq(icon_at(view.held(to.0)));
     }
 }
 
