@@ -43,7 +43,7 @@ fn new_app() -> App {
 /// The number and the place of the first shortcut of this kind.
 fn shortcut(app: &App, kind: Kind) -> (usize, Shortcut) {
     let all = &app.world().resource::<Town>().0.shortcuts;
-    let number = all.iter().position(|it| it.kind == kind).expect("the first map has every kind");
+    let number = all.iter().position(|it| it.kind == kind).unwrap_or(usize::MAX);
     (number, all[number])
 }
 

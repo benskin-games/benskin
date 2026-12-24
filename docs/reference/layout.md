@@ -138,7 +138,7 @@ neighbourhood, never on the open road.
 
 ## Shortcuts through yards
 
-Three ways between two streets go through a yard, a passage or a veranda. They save time and leave
+Four ways between two streets go through a yard, a passage or a veranda. They save time and leave
 the police checks out. `crates/sim/src/shortcut.rs` has the rule. [The map](map.md#shortcuts) says where they are.
 
 | What the driver does | What the owner does |
