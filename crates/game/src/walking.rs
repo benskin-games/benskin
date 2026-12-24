@@ -7,7 +7,7 @@
 use std::{f32::consts::FRAC_PI_2, time::Duration};
 
 use avian3d::prelude::LinearVelocity;
-use benskin_sim::quality::Quality;
+use benskin_sim::quality::Level;
 use bevy::{
     animation::RepeatAnimation, asset::AssetLoadFailedEvent, gltf::Gltf,
     platform::collections::HashMap, prelude::*, world_serialization::WorldInstanceReady,
@@ -17,11 +17,15 @@ use crate::{
     client::Passenger,
     crossing,
     hazard::{GOAT_SIZE, Goat, stay_on_the_ground},
+    pedestrians::{Pedestrian, hand_over},
     quality::QualityChoice,
     runaway,
     view::CREAM,
 };
 
+/// How large a zebu is, as a share of its file. The file is 1.18 m high at the shoulder, and the
+/// zebus of Cameroon are 1.3 to 1.5 m.
+pub(crate) const ZEBU: f32 = 1.15;
 /// How long one movement melts into the next.
 const MELTS: Duration = Duration::from_millis(250);
 /// Slower than this is standing, in metres per second.
@@ -34,9 +38,9 @@ const FOLLOWS: f32 = 12.0;
 const TURNING: f32 = 6.0;
 /// Radius of a wheel of the handcart, in metres.
 const WHEEL_RADIUS: f32 = 0.33;
-/// On the lowest tier, a model is only drawn nearer than this, in metres. Farther away its plain
+/// On the light levels, a model is only drawn nearer than this, in metres. Farther away its plain
 /// shape does, for the triangles of a whole herd are too many for a slow phone.
-const NEAR_ON_LOW: f32 = 40.0;
+const NEAR_WHEN_LIGHT: f32 = 40.0;
 /// A model stays until it is this much farther, so it does not flicker, in metres.
 const STAYS_FOR: f32 = 5.0;
 /// A passenger calls a moto-taxi.
@@ -63,49 +67,69 @@ pub enum Model {
     Pusher,
     /// Someone who waits at the side of the street, rides or runs away.
     Passenger(Passenger),
+    /// Someone who crosses the street.
+    Pedestrian(Pedestrian),
+    /// The football of the children.
+    Football,
+    /// The old tyre that a boy rolls in front of him.
+    Tyre,
 }
 
 /// A movement, by its name in the file, and the speed at which its feet do not slide, in metres per
 /// second.
-type Movement = (&'static str, f32);
+pub(crate) type Movement = (&'static str, f32);
 
 impl Model {
     /// Every model.
     pub fn all() -> impl Iterator<Item = Self> {
-        [Self::Zebu, Self::Goat, Self::Hen, Self::Handcart, Self::Pusher]
+        let others = [
+            Self::Zebu,
+            Self::Goat,
+            Self::Hen,
+            Self::Handcart,
+            Self::Pusher,
+            Self::Football,
+            Self::Tyre,
+        ];
+        others
             .into_iter()
             .chain(Passenger::ALL.map(Self::Passenger))
+            .chain(Pedestrian::ALL.map(Self::Pedestrian))
     }
 
-    /// Its file, among the assets of the game.
-    #[must_use]
-    pub fn file(self) -> &'static str {
+    /// The name of its file.
+    pub(crate) fn name(self) -> &'static str {
         match self {
-            Self::Zebu => "models/zebu.glb",
-            Self::Goat => "models/goat.glb",
-            Self::Hen => "models/hen.glb",
-            Self::Handcart => "models/handcart.glb",
-            Self::Pusher => "models/handcart-pusher.glb",
+            Self::Zebu => "zebu",
+            Self::Goat => "goat",
+            Self::Hen => "hen",
+            Self::Handcart => "handcart",
+            Self::Pusher => "handcart-pusher",
             Self::Passenger(who) => match who {
-                Passenger::LateStudent => "models/passenger-late-student.glb",
-                Passenger::MarketTrader => "models/passenger-market-trader.glb",
-                Passenger::Grandfather => "models/passenger-grandfather.glb",
-                Passenger::Businesswoman => "models/passenger-businesswoman.glb",
-                Passenger::Groom => "models/passenger-groom.glb",
-                Passenger::GoatOwner => "models/passenger-goat-owner.glb",
+                Passenger::LateStudent => "passenger-late-student",
+                Passenger::MarketTrader => "passenger-market-trader",
+                Passenger::Grandfather => "passenger-grandfather",
+                Passenger::Businesswoman => "passenger-businesswoman",
+                Passenger::Groom => "passenger-groom",
+                Passenger::GoatOwner => "passenger-goat-owner",
             },
+            Self::Pedestrian(who) => who.name(),
+            Self::Football => "prop-football",
+            Self::Tyre => "prop-hoop-tyre",
         }
     }
 
-    /// Its file on this tier. On the lowest one, those who come as a herd or beside something heavy
-    /// have fewer triangles.
+    /// Whether it has a light copy, with fewer triangles. The goats, the cart and the small things
+    /// have none.
+    fn has_a_light_copy(self) -> bool {
+        !matches!(self, Self::Goat | Self::Handcart | Self::Football | Self::Tyre)
+    }
+
+    /// Its file on this level, among the assets of the game. The light levels show the light copies.
     #[must_use]
-    pub fn file_on(self, tier: Option<Quality>) -> &'static str {
-        match self {
-            Self::Zebu if tier == Some(Quality::Low) => "models/zebu-light.glb",
-            Self::Pusher if tier == Some(Quality::Low) => "models/handcart-pusher-light.glb",
-            _ => self.file(),
-        }
+    pub fn file_on(self, level: Option<Level>) -> String {
+        let is_light = level.is_some_and(Level::is_light) && self.has_a_light_copy();
+        format!("models/{}{}.glb", self.name(), if is_light { "-light" } else { "" })
     }
 
     /// The textures of its other coats. Coat 0 is the one in the file.
@@ -122,28 +146,31 @@ impl Model {
             Self::Zebu | Self::Goat => Some("idle"),
             Self::Hen => Some("peck"),
             Self::Passenger(_) => Some(WAVE),
-            Self::Handcart | Self::Pusher => None,
+            Self::Pedestrian(who) => Some(who.standing()),
+            Self::Handcart | Self::Pusher | Self::Football | Self::Tyre => None,
         }
     }
 
     fn walking(self) -> Option<Movement> {
         match self {
-            Self::Zebu => Some(("walk", 1.25)),
+            Self::Zebu => Some(("walk", 1.25 * ZEBU)),
             Self::Goat => Some(("walk", 0.5)),
             Self::Hen => Some(("walk", 0.2)),
             Self::Pusher => Some(("push", 1.42)),
             Self::Passenger(who) => Some(("walk", steps(who).0)),
-            Self::Handcart => None,
+            Self::Pedestrian(who) => Some(who.walking()),
+            Self::Handcart | Self::Football | Self::Tyre => None,
         }
     }
 
     fn running(self) -> Option<Movement> {
         match self {
-            Self::Zebu => Some(("run", 6.8)),
+            Self::Zebu => Some(("run", 6.8 * ZEBU)),
             Self::Goat => Some(("run", 2.8)),
             Self::Hen => Some(("run", 0.89)),
             Self::Passenger(who) => Some(("run", steps(who).1)),
-            Self::Handcart | Self::Pusher => None,
+            Self::Pedestrian(who) => who.running(),
+            Self::Handcart | Self::Pusher | Self::Football | Self::Tyre => None,
         }
     }
 
@@ -169,11 +196,11 @@ impl Model {
     }
 
     /// Turns it to look towards `-z`, as everything in the game does. The files of the animals and
-    /// the people look towards `z`, and that of the cart towards `-x`, as the bike.
+    /// the people look towards `z`, and those of the cart, the ball and the tyre towards `-x`, as the bike.
     #[must_use]
     pub fn ahead(self) -> Quat {
         match self {
-            Self::Handcart => Quat::from_rotation_y(-FRAC_PI_2),
+            Self::Handcart | Self::Football | Self::Tyre => Quat::from_rotation_y(-FRAC_PI_2),
             _ => Quat::from_rotation_y(std::f32::consts::PI),
         }
     }
@@ -231,6 +258,15 @@ impl Going {
 /// Turns something that looks towards `-z` to this direction, seen from above.
 pub(crate) fn looking(towards: Vec2) -> Quat {
     Quat::from_rotation_y((-towards.x).atan2(-towards.y))
+}
+
+/// A model that rolls as a whole, as far as its body goes. In its file it stands on the ground.
+#[derive(Component, Debug, Clone, Copy)]
+pub(crate) struct Rolls {
+    /// Its middle, from the middle of the body, in metres.
+    pub(crate) middle: Vec3,
+    /// In metres.
+    pub(crate) radius: f32,
 }
 
 /// The plain shape that stands in for the models of its parent.
@@ -297,8 +333,10 @@ impl Plugin for WalkingPlugin {
                     show,
                     choose_the_look,
                     wear_coats,
+                    hand_over,
                     face_ahead,
                     step,
+                    turn_wheels,
                     roll,
                 )
                     .chain(),
@@ -308,8 +346,8 @@ impl Plugin for WalkingPlugin {
 
 /// Asks for the files of this tier. A model keeps the file of the last tier until its own is there.
 fn load(assets: Res<AssetServer>, tier: Option<Res<QualityChoice>>, mut models: ResMut<Models>) {
-    let tier = tier.map(|tier| tier.0);
-    models.files = Model::all().map(|model| (model, assets.load(model.file_on(tier)))).collect();
+    let level = tier.map(|tier| tier.level());
+    models.files = Model::all().map(|model| (model, assets.load(model.file_on(level)))).collect();
 }
 
 fn tell_what_is_missing(mut failures: MessageReader<AssetLoadFailedEvent<Gltf>>) {
@@ -439,7 +477,7 @@ fn choose_the_look(
     models: Query<Has<Shown>, With<Model>>,
     mut looks: Query<(&mut Visibility, Has<Model>), EitherLook>,
 ) {
-    let everywhere = tier.is_none_or(|tier| tier.0 != Quality::Low);
+    let everywhere = tier.is_none_or(|tier| !tier.level().is_light());
     for (place, children, near) in &bodies {
         let mut mine = children.iter().filter_map(|child| models.get(child).ok()).peekable();
         // The plain shape of a cart stands in for the man too, so it waits for both.
@@ -449,7 +487,7 @@ fn choose_the_look(
         let is_drawn = children.iter().any(|child| {
             looks.get(child).is_ok_and(|(look, is_model)| is_model && *look != Visibility::Hidden)
         });
-        let near = near.map_or(NEAR_ON_LOW, |near| near.0);
+        let near = near.map_or(NEAR_WHEN_LIGHT, |near| near.0);
         let until = if is_drawn { near + STAYS_FOR } else { near };
         let is_near = everywhere
             || eyes.iter().any(|eye| eye.translation().distance(place.translation()) < until);
@@ -586,7 +624,7 @@ fn step(
 }
 
 /// Turns the wheels as far as the cart went. The cart looks towards `-x` in its file.
-fn roll(
+fn turn_wheels(
     bodies: Query<&Going>,
     shown: Query<(&ChildOf, &Shown)>,
     mut wheels: Query<&mut Transform, Without<Shown>>,
@@ -598,6 +636,19 @@ fn roll(
                 wheel.rotation = Quat::from_rotation_z(going.way / WHEEL_RADIUS);
             }
         }
+    }
+}
+
+/// The football and the tyre roll on the ground, as far as the one behind them goes.
+fn roll(
+    bodies: Query<&Going>,
+    mut rolling: Query<(&Model, &Rolls, &ChildOf, &mut Transform), Without<Going>>,
+) {
+    for (model, rolls, body, mut place) in &mut rolling {
+        let Ok(going) = bodies.get(body.parent()) else { continue };
+        let turn = model.ahead() * Quat::from_rotation_z(going.way / rolls.radius);
+        let lowest = turn * Vec3::NEG_Y * rolls.radius;
+        place.set_if_neq(Transform::from_translation(rolls.middle + lowest).with_rotation(turn));
     }
 }
 
@@ -621,6 +672,6 @@ mod tests {
     #[test]
     fn a_movement_plays_faster_for_someone_who_goes_faster() {
         let pace = |speed| Model::Zebu.movement(speed).map_or(0.0, |it| it.1);
-        assert!((pace(1.25) - 1.0).abs() < 1e-6 && pace(1.5) > pace(1.0));
+        assert!((pace(1.25 * ZEBU) - 1.0).abs() < 1e-6 && pace(1.5) > pace(1.0));
     }
 }

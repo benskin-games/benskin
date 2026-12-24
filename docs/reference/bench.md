@@ -14,6 +14,7 @@ the street.
 | `--riders N` | Puts N other moto-taxis on the street of `just bench`, half in each direction | 0 |
 | `--crossings N` | Lets N parties of people and animals cross the street of `just bench` | 0 |
 | `--tier NAME` | Applies the [quality tier](quality.md) `low`, `medium` or `high` | None. The table then does not judge triangles and draw calls |
+| `--platform NAME` | Draws what the tier draws on a `browser`, a `phone` or a `computer`, and judges by its budgets. Needs `--tier` | The platform it runs on |
 | `--no-picture` | Opens no window. Only the physics and the rules run | Off |
 | `--out FILE` | Writes the JSON there | A new file in `target/bench` |
 
@@ -74,7 +75,7 @@ also runs on each pull request that can change the game. Its computer has no gra
 
 | Budget | How the workflow judges it |
 |---|---|
-| Triangles, draw calls | A ride of one minute on the `low` tier. The counts are the same on every chip |
+| Triangles, draw calls | A ride of one minute on the `low` tier of each platform. The counts are the same on every chip |
 | Physics and rules | The best of three rides without a picture. A busy computer only adds time |
 | Browser, first load | `just size` |
 | Frame time, memory | Not judged. The processor draws the picture, which costs time and memory that a player does not pay |

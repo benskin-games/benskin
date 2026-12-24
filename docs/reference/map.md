@@ -19,8 +19,28 @@ seed always gives the same map. `x` goes to the right and `z` goes back. The bik
 | End of the road, `z` from -620 to -860 | 0.1 | Open land, where the next neighbourhood will start |
 
 The kiosk stands beside the crossroads, and the workshop beside the main street at `z` = -240. Both
-are off the road. Police checks only appear on the main street, between `z` = -260 and 260. A client
-who runs away stays in the street where they jumped off.
+are off the road. A client who runs away stays in the street where they jumped off.
+
+## Where police checks stand
+
+`crates/sim/src/spots.rs` finds every place where a check can stand. A check never blocks the only
+way: it needs one of these two things.
+
+| Way around | Rule |
+|---|---|
+| Another street | The last crossing is 50 to 138 m before the line, and another way leads past the check |
+| Open land | Beside the road out, the officers look 20 m to each side, and the ground reaches 30 m |
+
+On a ride over a road of quality 1, the chance of a check is 35%. It is 5% on a road of quality 0.
+The colleague who warns the driver stands 90 m before the line. The driver has three seconds or more
+between the warning and the last crossing.
+
+Six times out of ten, a second officer waits on the way around, on the shortest way between the two
+crossings. No colleague warns about them. They leave once the driver has answered the first check.
+Beside the road out there is no second officer.
+
+Three streets have no place for a first check: the market street, the lane and the traders' lane. They
+are too short, or the goods take the room.
 
 ## What the streets are made of
 
@@ -40,11 +60,32 @@ stand close and a villa takes more room. Every building looks at its street.
 `crates/game/src/town_look.rs` says which models each of them is made of. No bank has a model yet: it
 is a house of two floors with a sign.
 
+Some kinds have several looks on the same ground. The `variant` of the building picks one:
+
+| Kind | Looks |
+|---|---|
+| `House` | Tin house, two plank houses, two earth brick houses |
+| `Villa` | Villa, or one of two brick houses with a veranda, always behind a wall with a gate |
+| `TwoStorey` | House of two floors, or one of two wooden houses with a balcony |
+| `Unfinished` | Empty frame, or one of two unfinished houses where people live on the ground floor |
+
 ## Quality of a street
 
 One number from 0 to 1 says how good a road is. The ground reads it. A low number gives deeper
 ruts, rougher earth, less asphalt and more holes. Between two streets that follow each other, it
 changes over 40 metres.
+
+## Speed bumps
+
+`Map::first` lists them. Both kinds go from one side of the road to the other.
+
+| Kind | Height | Length along the road | Where |
+|---|---|---|---|
+| Built, in asphalt, with worn white teeth | 10 cm | 2 m | Main street at `z` = -60 and -130, and the two ends of the good road out |
+| Laid, blocks of black and yellow rubber with bolts and reflectors | 5 cm | 60 cm | Heavy axis before each crossing, and the street of houses |
+
+The ground around a bump is level, and a built one has asphalt around it. A bike feels a slope of
+90 cm on the rubber, because its tyres and springs round a short block off. `crates/game/src/bumps.rs` makes both.
 
 ## Street lamps
 

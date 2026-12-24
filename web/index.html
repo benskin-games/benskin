@@ -17,6 +17,7 @@
       data-wasm-opt-params="--enable-bulk-memory --enable-bulk-memory-opt --enable-multivalue --enable-mutable-globals --enable-nontrapping-float-to-int --enable-reference-types --enable-sign-ext"
     />
     <link data-trunk rel="copy-dir" href="../crates/game/assets" />
+    <link data-trunk rel="copy-file" href="privacy.html" />
     <style>
       /* Without this, Safari enlarges part of the text on a phone held sideways. */
       html { -webkit-text-size-adjust: 100%; text-size-adjust: 100%; }
@@ -72,6 +73,8 @@
         document.getElementById("unsupported").hidden = id !== "unsupported";
         document.getElementById("failed").hidden = id !== "failed";
         document.getElementById("start").hidden = false;
+        // On the full screen, the game would cover this message.
+        if (document.fullscreenElement) document.exitFullscreen();
       }
 
       function fail(error) {

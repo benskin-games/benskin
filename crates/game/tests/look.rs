@@ -616,7 +616,8 @@ fn losing_the_window_frees_the_mouse() {
 #[test]
 fn a_wall_right_behind_the_bike_keeps_the_camera_in_front_of_it() {
     let mut app = new_app();
-    frames(&mut app, 6);
+    // The bike drops a little at the start. It stands still by then.
+    frames(&mut app, 30);
     let (place, _) = bike(&mut app);
     let target = place.translation + LOOK_TARGET;
     let wall_z = target.z + 0.15;
@@ -650,7 +651,8 @@ fn a_wall_right_behind_the_bike_keeps_the_camera_in_front_of_it() {
 #[test]
 fn a_collider_around_the_look_point_keeps_a_valid_camera() {
     let mut app = new_app();
-    frames(&mut app, 6);
+    // The bike drops a little at the start. It stands still by then.
+    frames(&mut app, 30);
     let (place, _) = bike(&mut app);
     let target = place.translation + LOOK_TARGET;
     app.world_mut().spawn((

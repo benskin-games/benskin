@@ -2,11 +2,14 @@
 
 use std::time::Duration;
 
+use avian3d::prelude::TransformInterpolation;
 use benskin::{
     SimulationPlugin,
     bike::{Bike, Controls},
     camera::CameraMode,
+    client::Client,
     first_start::FirstStartPlugin,
+    fullscreen::{Fullscreen, FullscreenPlugin},
     ground::Shape,
     hud::{HintWordsPlugin, HudPlugin},
     look::{Captured, LookPlugin, LookSettings, MemoryLookStore},
@@ -39,7 +42,7 @@ use bevy::{
     text::TextPlugin,
     time::TimeUpdateStrategy,
     ui::{UiGlobalTransform, UiPlugin},
-    window::{CursorOptions, PrimaryWindow, WindowResolution},
+    window::{CursorOptions, PrimaryWindow, WindowMode, WindowResolution},
 };
 
 const SCREEN: Vec2 = Vec2::new(844.0, 390.0);
@@ -49,6 +52,13 @@ fn new_app() -> App {
     app_with(MemoryQualityStore::default(), MemoryStore::default(), false)
 }
 
+/// The same, on a device that has both a window and a full screen.
+fn new_computer() -> App {
+    let mut app = App::new();
+    app.add_plugins(FullscreenPlugin);
+    fill(app, MemoryQualityStore::default(), MemoryStore::default(), false)
+}
+
 /// The same, with the shortcuts of this store.
 fn app_with_map(map: MemoryStore) -> App {
     app_with(MemoryQualityStore::default(), map, false)
@@ -56,7 +66,10 @@ fn app_with_map(map: MemoryStore) -> App {
 
 /// The same, with the tier of this store. The first start only asks for one when `asks` is true.
 fn app_with(tier: MemoryQualityStore, map: MemoryStore, asks: bool) -> App {
-    let mut app = App::new();
+    fill(App::new(), tier, map, asks)
+}
+
+fn fill(mut app: App, tier: MemoryQualityStore, map: MemoryStore, asks: bool) -> App {
     app.add_plugins((MinimalPlugins, TransformPlugin, InputPlugin))
         .add_plugins((AssetPlugin::default(), ImagePlugin::default(), CameraPlugin))
         .add_plugins(MeshPlugin)
@@ -199,25 +212,27 @@ fn a_finger_on_the_page_or_its_buttons_never_rides() {
 }
 
 #[test]
-fn the_ride_stops_while_the_page_is_open() {
+fn the_ride_goes_on_behind_the_page_without_hands() {
     let mut app = new_app();
     let ride = |app: &App| app.world().resource::<Time<Virtual>>().elapsed();
-    tap(&mut app, KeyCode::Escape);
+    touch(&mut app, TouchPhase::Started, SCREEN * 0.75);
+    frames(&mut app, 60);
     let before = ride(&app);
-    frames(&mut app, 30);
-    assert_eq!(ride(&app), before);
     tap(&mut app, KeyCode::Escape);
-    frames(&mut app, 2);
-    assert!(ride(&app) > before);
+    frames(&mut app, 30);
+    assert!(page_open(&app) && ride(&app) > before);
+    assert_eq!(app.world().resource::<Controls>(), &Controls::default());
 }
 
 #[test]
-fn the_button_shows_only_while_the_bike_has_stopped() {
+fn the_button_shows_during_the_ride_and_over_the_map() {
     let mut app = new_app();
-    assert!(button(&mut app, Press::Open).1);
     touch(&mut app, TouchPhase::Started, SCREEN * 0.75);
     frames(&mut app, 90);
-    assert!(!button(&mut app, Press::Open).1);
+    assert!(button(&mut app, Press::Open).1);
+    tap(&mut app, KeyCode::KeyM);
+    press(&mut app, Press::Open);
+    assert!(page_open(&app) && !app.world().resource::<Time<Virtual>>().is_paused());
 }
 
 #[test]
@@ -263,22 +278,95 @@ fn a_key_goes_to_the_next_camera_during_the_ride() {
 
 #[test]
 fn the_keyboard_changes_every_setting() {
-    let mut app = new_app();
+    let mut app = new_computer();
     tap(&mut app, KeyCode::Escape);
-    let quality = app.world().resource::<QualityChoice>().0;
-    for _ in 0..6 {
+    let quality = app.world().resource::<QualityChoice>().tier;
+    for _ in 0..7 {
         tap(&mut app, KeyCode::ArrowRight);
         tap(&mut app, KeyCode::ArrowDown);
     }
     let world = app.world();
     assert_eq!(*world.resource::<CameraMode>(), CameraMode::CloseUp);
-    assert_eq!((quality, world.resource::<QualityChoice>().0), (Quality::Medium, Quality::High));
+    assert_eq!((quality, world.resource::<QualityChoice>().tier), (Quality::Medium, Quality::High));
     assert_eq!(
         world.resource::<LookSettings>(),
         &LookSettings { speed: 1.5, invert_vertical: true }
     );
     assert!(world.resource::<Halves>().swapped);
     assert_eq!(world.resource::<Spoken>().0, Language::En);
+    assert!(world.resource::<Fullscreen>().0);
+}
+
+fn window_mode(app: &mut App) -> Option<WindowMode> {
+    let window = window(app);
+    app.world().get::<Window>(window).map(|window| window.mode)
+}
+
+const FULLSCREEN_ROW: Press = Press::Change { row: 2, forward: true };
+
+#[test]
+fn the_player_goes_to_the_full_screen_and_back_from_the_page() {
+    let mut app = new_computer();
+    assert_eq!(window_mode(&mut app), Some(WindowMode::Windowed), "every start is in a window");
+    press(&mut app, Press::Open);
+    frames(&mut app, 2);
+    let (at, _) = button(&mut app, FULLSCREEN_ROW);
+    touch(&mut app, TouchPhase::Started, at);
+    assert_eq!(window_mode(&mut app), Some(WindowMode::Windowed), "a browser refuses it so early");
+    touch(&mut app, TouchPhase::Ended, at);
+    assert!(matches!(window_mode(&mut app), Some(WindowMode::BorderlessFullscreen(_))));
+    press(&mut app, FULLSCREEN_ROW);
+    assert_eq!(window_mode(&mut app), Some(WindowMode::Windowed));
+}
+
+#[test]
+fn the_page_is_a_rail_or_the_whole_screen() {
+    let mut app = new_computer();
+    press(&mut app, Press::Open);
+    frames(&mut app, 2);
+    let panel = |app: &mut App| {
+        let world = app.world_mut();
+        let mut panels = world.query::<(&Name, &ComputedNode)>();
+        let page = panels.iter(world).find(|(name, _)| name.as_str() == "Settings page");
+        page.map(|(_, node)| node.size()).unwrap()
+    };
+    assert_eq!(panel(&mut app), Vec2::new(486.0, SCREEN.y));
+    press(&mut app, FULLSCREEN_ROW);
+    frames(&mut app, 2);
+    assert_eq!(panel(&mut app), SCREEN);
+}
+
+#[test]
+fn the_settings_open_on_the_first_start_and_go_back_to_it() {
+    let store = MemoryQualityStore::default();
+    let mut app = start(&store);
+    press(&mut app, Press::Open);
+    frames(&mut app, 2);
+    assert!(page_open(&app) && !words(&mut app).contains(&"Qualité de l’image".into()));
+    assert!(app.world().resource::<Time<Virtual>>().is_paused(), "no ride has started");
+    press(&mut app, Press::Close);
+    frames(&mut app, 2);
+    assert!(words(&mut app).contains(&"Qualité de l’image".into()));
+    assert_eq!(store.load(), None);
+    press(&mut app, Press::Close);
+    frames(&mut app, 2);
+    assert!(!asks_first(&app) && !app.world().resource::<Time<Virtual>>().is_paused());
+}
+
+#[test]
+fn a_device_without_a_choice_has_no_row_for_the_full_screen() {
+    let mut app = new_app();
+    tap(&mut app, KeyCode::Escape);
+    frames(&mut app, 2);
+    let world = app.world_mut();
+    let mut arrows = world.query::<(&Press, &ComputedNode)>();
+    let arrow = arrows.iter(world).find(|(press, _)| **press == FULLSCREEN_ROW);
+    assert_eq!(arrow.map(|(_, node)| node.size()), Some(Vec2::ZERO));
+    // From the picture to the look speed.
+    tap(&mut app, KeyCode::ArrowDown);
+    tap(&mut app, KeyCode::ArrowDown);
+    tap(&mut app, KeyCode::ArrowRight);
+    assert_eq!(app.world().resource::<LookSettings>().speed, 1.5);
 }
 
 #[test]
@@ -385,8 +473,11 @@ fn a_shortcut_stays_on_the_map_at_the_next_start() {
     let mut app = app_with_map(store.clone());
     assert_eq!((shortcuts(&app), store.load()), (0, None));
     let world = app.world_mut();
-    let mut bike = world.query_filtered::<&mut Transform, With<Bike>>();
-    bike.single_mut(world).unwrap().translation = Vec3::new(-120.0, 1.0, 30.0);
+    let bike = world.query_filtered::<Entity, With<Bike>>().single(world).unwrap();
+    // The smoothing may take it back to where the physics left it.
+    let mut bike = world.entity_mut(bike);
+    bike.remove_with_requires::<TransformInterpolation>();
+    bike.get_mut::<Transform>().unwrap().translation = Vec3::new(-120.0, 1.0, 30.0);
     frames(&mut app, 2);
     assert_eq!(shortcuts(&app), 1);
     assert_eq!(shortcuts(&app_with_map(store)), 1);
@@ -408,9 +499,9 @@ fn on_the_map(app: &mut App) -> Vec<(IVec2, bool)> {
 fn the_map_never_shows_the_police() {
     let mut app = new_app();
     let before = on_the_map(&mut app);
-    // The main street, the repair shop and the driver.
-    assert_eq!(before.iter().filter(|(_, shows)| *shows).count(), 3, "{before:?}");
-    let check = Check::new(Officer::Honest, 1.0, 1.0);
+    // The main street, the repair shop, where the client goes and the driver.
+    assert_eq!(before.iter().filter(|(_, shows)| *shows).count(), 4, "{before:?}");
+    let check = Check::new(Officer::Honest, 1.0);
     app.world_mut().spawn((check, Transform::from_xyz(7.0, 0.0, -60.0)));
     frames(&mut app, 5);
     assert_eq!(on_the_map(&mut app), before);
@@ -432,7 +523,7 @@ fn a_new_player_picks_a_tier_once_and_then_rides() {
     assert!(asks_first(&app));
     assert!(app.world().resource::<Time<Virtual>>().is_paused());
     press(&mut app, Press::Pick(Quality::High));
-    assert_eq!(app.world().resource::<QualityChoice>().0, Quality::High);
+    assert_eq!(app.world().resource::<QualityChoice>().tier, Quality::High);
     assert!(asks_first(&app), "the player may change their mind");
     press(&mut app, Press::Close);
     frames(&mut app, 2);
@@ -475,4 +566,16 @@ fn the_money_shows_when_it_changes_and_not_over_the_page() {
     press(&mut app, Press::Open);
     frames(&mut app, 2);
     assert!(!shows(&mut app, cash));
+}
+
+#[test]
+fn the_map_shows_where_the_client_goes_only_while_one_sits_there() {
+    let mut app = new_app();
+    let signs = |app: &mut App| on_the_map(app).iter().filter(|(_, shows)| *shows).count();
+    let before = signs(&mut app);
+    let world = app.world_mut();
+    let client = world.query_filtered::<Entity, With<Client>>().single(world).unwrap();
+    app.world_mut().despawn(client);
+    frames(&mut app, 2);
+    assert_eq!(signs(&mut app), before - 1);
 }

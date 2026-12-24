@@ -1,16 +1,19 @@
 //! The first start: the player picks the quality of the picture before the first ride. The game
 //! has already picked one, so a single touch is enough. The settings page can change it later.
 
-use benskin_sim::{quality::Quality, story::Language};
+use benskin_sim::{
+    quality::{Level, Quality},
+    story::Language,
+};
 use bevy::{prelude::*, window::PrimaryWindow};
 
 use crate::{
     quality::{AwaitingFirstChoice, QualityChoice},
     settings::Spoken,
     settings_page::{
-        Page, Press, SMALL, TEXT_FONT, TITLE, TITLE_FONT, button_node, in_language, quality_name,
-        side,
+        Page, Press, TEXT_FONT, TITLE_FONT, button_node, in_language, quality_name, side,
     },
+    ui::{SMALL, TITLE},
     view::{CHARCOAL, CREAM, RIPE_PLANTAIN},
 };
 
@@ -35,9 +38,9 @@ struct Card(Quality);
 enum Says {
     Title,
     Tier(Quality),
-    What(Quality),
+    What(Quality, Level),
     Suggested,
-    Later,
+    Settings,
     OtherLanguage,
     Play,
 }
@@ -47,18 +50,31 @@ impl Says {
         let (french, english) = match self {
             Self::Title => ("Qualité de l’image", "Picture quality"),
             Self::Tier(quality) => return quality_name(quality, language),
-            Self::What(Quality::Low) => ("La plus fluide", "The smoothest"),
-            Self::What(Quality::Medium) => ("Avec des ombres", "With shadows"),
-            Self::What(Quality::High) => {
+            Self::What(Quality::Low, _) => ("La plus fluide", "The smoothest"),
+            Self::What(_, Level::Least | Level::Light | Level::Medium) => {
+                ("Avec des ombres", "With shadows")
+            }
+            Self::What(_, Level::Strong) => {
                 ("Ombres nettes, plus de lampes", "Sharp shadows, more lamps")
             }
+            Self::What(_, Level::Full) => ("Plus de détails au loin", "More detail far away"),
             Self::Suggested => ("Conseillée", "Suggested"),
-            Self::Later => ("À changer dans les réglages.", "Change it in the settings."),
+            Self::Settings => ("Tous les réglages", "All settings"),
             // In the language of the player who looks for it.
             Self::OtherLanguage => ("English", "Français"),
             Self::Play => ("Jouer", "Play"),
         };
         in_language(language, french, english)
+    }
+}
+
+/// The drawing of what the game shows on this level.
+fn picture_of(level: Level) -> &'static str {
+    match level {
+        Level::Least | Level::Light => "icons/picture-low.png",
+        Level::Medium => "icons/picture-medium.png",
+        Level::Strong => "icons/picture-high.png",
+        Level::Full => "icons/picture-full.png",
     }
 }
 
@@ -70,7 +86,7 @@ impl Plugin for FirstStartPlugin {
         app.add_systems(Startup, ask.run_if(|first: Res<AwaitingFirstChoice>| first.0))
             .add_systems(
                 Update,
-                (fit, (mark, write), leave).chain().run_if(any_with_component::<Screen>),
+                (fit, (mark, write), hide, leave).chain().run_if(any_with_component::<Screen>),
             );
     }
 }
@@ -137,7 +153,8 @@ fn ask(
         Node { align_items: AlignItems::Stretch, column_gap: px(APART), ..default() },
     );
     for quality in Quality::ALL {
-        let picture = assets.load(format!("icons/picture-{}.png", quality.name()));
+        let level = quality.on(suggested.platform);
+        let picture = assets.load(picture_of(level));
         let card = commands
             .spawn((
                 Card(quality),
@@ -169,8 +186,8 @@ fn ask(
         };
         commands.spawn((ChildOf(card), texts)).with_children(|texts| {
             texts.spawn(words(Says::Tier(quality), 24.0, CREAM));
-            texts.spawn(words(Says::What(quality), SMALL, CREAM));
-            if quality == suggested.0 {
+            texts.spawn(words(Says::What(quality, level), SMALL, CREAM));
+            if quality == suggested.tier {
                 texts.spawn(words(Says::Suggested, SMALL, RIPE_PLANTAIN));
             }
         });
@@ -178,7 +195,12 @@ fn ask(
 
     let bottom = row(&mut commands, line());
     commands.entity(bottom).with_children(|bottom| {
-        bottom.spawn(words(Says::Later, SMALL, CREAM));
+        bottom.spawn((
+            Press::Open,
+            Node { border: UiRect::all(px(1)), ..button_node(px(170)) },
+            BorderColor::all(CREAM.with_alpha(0.4)),
+            children![words(Says::Settings, SMALL, CREAM)],
+        ));
         bottom.spawn((
             Press::Close,
             Node { flex_shrink: 0.0, ..button_node(px(150)) },
@@ -199,7 +221,7 @@ fn fit(window: Single<Ref<Window>, With<PrimaryWindow>>, screen: Single<(&mut No
 /// Marks the tier that the game uses now.
 fn mark(choice: Res<QualityChoice>, mut cards: Query<(&Card, &mut BorderColor)>) {
     for (card, mut border) in &mut cards {
-        let color = if card.0 == choice.0 { RIPE_PLANTAIN } else { CREAM.with_alpha(0.15) };
+        let color = if card.0 == choice.tier { RIPE_PLANTAIN } else { CREAM.with_alpha(0.15) };
         border.set_if_neq(BorderColor::all(color));
     }
 }
@@ -211,6 +233,12 @@ fn write(spoken: Res<Spoken>, mut texts: Query<(&Says, &mut Text)>) {
             text.0 = words.into();
         }
     }
+}
+
+/// Leaves the place to the settings while they are open.
+fn hide(page: Res<Page>, mut screen: Single<&mut Visibility, With<Screen>>) {
+    let shows = page.shows_first_start();
+    screen.set_if_neq(if shows { Visibility::Inherited } else { Visibility::Hidden });
 }
 
 /// The screen never comes back during this start.
