@@ -10,6 +10,7 @@ use crate::{
     bike, client,
     riders::{OtherRider, Waving, load_behind},
     view::{CHARCOAL, CREAM, DRIVER_SIZE, bike_mesh_in, painted},
+    walking::StandIn,
 };
 
 // The approved colours, from `style/palette.toml` in the `benskin-assets` repository. None is the
@@ -155,16 +156,13 @@ struct WavingArm;
 fn dress_the_waving(
     mut commands: Commands,
     looks: Res<Looks>,
-    clients: Query<Entity, (With<Waving>, Without<Mesh3d>)>,
+    clients: Query<Entity, Added<Waving>>,
 ) {
     for client in &clients {
         let look =
             |mesh: &Handle<Mesh>| (Mesh3d(mesh.clone()), MeshMaterial3d(looks.painted.clone()));
-        commands.entity(client).insert(look(&looks.person)).with_child((
-            WavingArm,
-            look(&looks.arm),
-            waving_arm(0.0),
-        ));
+        let arm = (WavingArm, look(&looks.arm), waving_arm(0.0));
+        commands.entity(client).with_child((StandIn, look(&looks.person), children![arm]));
     }
 }
 

@@ -26,6 +26,7 @@ pub mod lamps;
 pub mod look;
 pub mod parts;
 pub mod parts_view;
+pub mod passenger_view;
 pub mod police;
 pub mod police_view;
 pub mod props;
@@ -103,6 +104,7 @@ pub fn add_game_plugins(app: &mut App, store: impl quality::QualityStore) {
             crossing_view::CrossingViewPlugin,
             walking::WalkingPlugin,
             driver_view::DriverViewPlugin,
+            passenger_view::PassengerViewPlugin,
         ),
         quality::QualityPlugin::new(store),
     ));

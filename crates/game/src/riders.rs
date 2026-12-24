@@ -17,7 +17,7 @@ use bevy::prelude::*;
 
 use crate::{
     bike::{self, Asked, Bike, Driven, Motorbike, Wobbling},
-    client,
+    client::{self, Passenger},
     crossing::{self, Crossing},
     ground::Shape,
     hazard::{self, GOAT_SIZE, Goat, POTHOLE_SIZE, PUDDLE_SIZE, Pothole, Puddle},
@@ -271,7 +271,8 @@ fn spawn(mut commands: Commands, traffic: Res<Traffic>, shape: Res<Shape>) {
     for number in 0..u32::from(traffic.clients) {
         let client = Waving { number, turn: 0, away: None };
         let place = client.place(&traffic, &shape, (-END, END));
-        commands.spawn((Name::new("Waving client"), client, place, Visibility::default()));
+        let who = client.who(&traffic);
+        commands.spawn((Name::new("Waving client"), client, who, place, Visibility::default()));
     }
 }
 
@@ -303,9 +304,17 @@ impl Waving {
         visibility.set_if_neq(Visibility::Hidden);
     }
 
+    /// The turn of this person among all those who wait on the street.
+    fn turn_of_all(&self, traffic: &Traffic) -> u32 {
+        self.turn * u32::from(traffic.clients) + self.number
+    }
+
+    fn who(&self, traffic: &Traffic) -> Passenger {
+        Passenger::at_turn(traffic.seed, self.turn_of_all(traffic))
+    }
+
     fn place(&self, traffic: &Traffic, shape: &Shape, (far, near): (f32, f32)) -> Transform {
-        let turn = self.turn * u32::from(traffic.clients) + self.number;
-        let (x, along) = waiting_place(traffic.seed, turn, near - far);
+        let (x, along) = waiting_place(traffic.seed, self.turn_of_all(traffic), near - far);
         let z = along + far;
         Transform::from_xyz(x, shape.0.height(x, z) + client::SIZE.y / 2.0, z)
     }
@@ -313,6 +322,7 @@ impl Waving {
 
 type NearRider = (Without<Far>, Without<Waving>);
 type WhoWaits = (&'static mut Waving, &'static mut Transform, &'static mut Visibility);
+type WhoIsNext = (WhoWaits, &'static mut Passenger);
 
 /// The nearest client gets on the bike that stopped. They cross the road for it.
 fn board(mut riders: Query<(&mut OtherRider, Place), NearRider>, mut clients: Query<WhoWaits>) {
@@ -344,10 +354,10 @@ fn wait_somewhere_else(
     shape: Res<Shape>,
     road: Res<RidersRoad>,
     player: Single<Place, (With<Bike>, Without<Waving>)>,
-    mut clients: Query<WhoWaits>,
+    mut clients: Query<WhoIsNext>,
 ) {
     let road = road.now(player.translation.z);
-    for (mut client, mut place, mut visibility) in &mut clients {
+    for ((mut client, mut place, mut visibility), mut who) in &mut clients {
         // On a long road, the player left them behind.
         let alone = (place.translation.z - player.translation.z).abs() > TOO_FAR_TO_WAIT;
         if client.waits() && alone && road != (-END, END) {
@@ -361,6 +371,7 @@ fn wait_somewhere_else(
         let there = next.place(&traffic, &shape, road);
         let seen = there.translation.distance(player.translation) < NOBODY_APPEARS;
         if away > NOBODY_WAITS && !seen {
+            *who = next.who(&traffic);
             *client = next;
             *place = there;
             visibility.set_if_neq(Visibility::Inherited);

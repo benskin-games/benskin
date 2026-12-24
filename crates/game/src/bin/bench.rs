@@ -15,6 +15,7 @@ use benskin::{
     daylight,
     driver_view::DriverViewPlugin,
     parts_view::PartsViewPlugin,
+    passenger_view::PassengerViewPlugin,
     police::PolicePlugin,
     police_view::PoliceViewPlugin,
     props::PropsViewPlugin,
@@ -72,6 +73,7 @@ fn bench() -> Result<AppExit, Box<dyn std::error::Error>> {
             PoliceViewPlugin,
             WalkingPlugin,
             DriverViewPlugin,
+            PassengerViewPlugin,
         ));
     } else {
         app.add_plugins((MinimalPlugins, LogPlugin::default(), TransformPlugin));

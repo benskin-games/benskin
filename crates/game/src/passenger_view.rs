@@ -1,0 +1,239 @@
+//! The models of the passengers: they wave at the side of the street, sit behind the driver, and run
+//! away.
+//!
+//! Until a model is loaded, and when it is missing, a box stands in for them.
+
+use std::f32::consts::PI;
+
+use bevy::{app::AnimationSystems, prelude::*, transform::TransformSystems};
+
+use crate::{
+    bike::Bike,
+    bike_motion::{self, Moving},
+    bike_view::BETWEEN_THE_AXLES,
+    client::{self, Client, Passenger},
+    riders::Waving,
+    runaway::{Flees, Runner},
+    runaway_view::{lean, leans},
+    walking::{
+        CATCH_BREATH, DrawnNear, Going, Model, Models, RIDE, Shown, StandIn, Standing, looking,
+    },
+};
+
+/// How far the origin of a passenger is behind that of the model of the bike, in metres:
+/// `docs/reference/recipes.md` of `benskin-assets` says so.
+const BEHIND: f32 = 0.60;
+/// How far the back is bent at the end of the clip, in radians, and how long the clip is, in seconds.
+const BENT: f32 = 0.314;
+const LASTS: f32 = 1.0 / 3.0;
+/// The lowest part of the back.
+const SPINE: &str = "mixamorig:Spine";
+/// On the lowest tier, people who wait farther than this stay boxes, in metres. The herd, the driver
+/// and his client already take most of the triangles.
+const WAITS_NEAR: f32 = 15.0;
+
+/// A client whose model sits on the bike, in place of the box.
+#[derive(Component, Debug, Default)]
+pub struct Sits(Option<Body>);
+
+/// What moves in the model.
+#[derive(Debug, Clone, Copy)]
+struct Body {
+    model: Entity,
+    player: Entity,
+    ride: AnimationNodeIndex,
+    spine: Option<Entity>,
+}
+
+/// The passenger whose model this body has.
+#[derive(Component, PartialEq)]
+struct Dressed(Passenger);
+
+/// Shows the passengers. It needs `WalkingPlugin`.
+pub struct PassengerViewPlugin;
+
+impl Plugin for PassengerViewPlugin {
+    fn build(&self, app: &mut App) {
+        app.add_systems(
+            Update,
+            (
+                dress_those_on_foot,
+                look_around,
+                (dress_clients, take_the_seat, leave_the_box).chain(),
+            ),
+        )
+        .add_systems(
+            PostUpdate,
+            (sit, lean_out)
+                .chain()
+                .after(bike_motion::move_the_people)
+                .after(lean)
+                .after(AnimationSystems)
+                .before(TransformSystems::Propagate),
+        );
+    }
+}
+
+type OnFoot = Or<(With<Waving>, With<Runner>)>;
+type WhoIsThere =
+    (Entity, &'static Passenger, Option<&'static Dressed>, Has<Runner>, &'static Children);
+
+/// Whoever waits or runs, and also whoever waits there next.
+fn dress_those_on_foot(
+    mut commands: Commands,
+    models: Res<Models>,
+    people: Query<WhoIsThere, OnFoot>,
+    old: Query<(), With<Model>>,
+    mut boxes: Query<&mut Visibility, With<StandIn>>,
+) {
+    for (entity, &who, dressed, runs, children) in &people {
+        let model = Model::Passenger(who);
+        if dressed == Some(&Dressed(who)) || !models.is_ready(model) {
+            continue;
+        }
+        for &child in children {
+            if old.contains(child) {
+                commands.entity(child).despawn();
+            } else if let Ok(mut look) = boxes.get_mut(child) {
+                look.set_if_neq(Visibility::Hidden);
+            }
+        }
+        let on_the_ground = Transform::from_xyz(0.0, -client::SIZE.y / 2.0, 0.0);
+        let shown = (model, on_the_ground.with_rotation(model.ahead()));
+        let mut body = commands.entity(entity);
+        body.insert((Dressed(who), Going::default()));
+        if runs {
+            body.with_child((shown, Standing(CATCH_BREATH)));
+        } else {
+            body.insert(DrawnNear(WAITS_NEAR)).with_child(shown);
+        }
+    }
+}
+
+type WhereTheyGo = (&'static Transform, &'static Going, Has<Runner>);
+type OfSomeoneOnFoot = (&'static Model, &'static ChildOf, &'static mut Transform);
+
+/// Whoever waits looks at the player, and a runner looks where they run.
+fn look_around(
+    bike: Query<&Transform, With<Bike>>,
+    people: Query<WhereTheyGo, (OnFoot, Without<Bike>)>,
+    mut models: Query<OfSomeoneOnFoot, (Without<Going>, Without<Bike>)>,
+) {
+    for (model, body, mut place) in &mut models {
+        let Ok((there, going, runs)) = people.get(body.parent()) else { continue };
+        let turned = if runs {
+            going.heading()
+        } else {
+            let to_the_bike = |bike: &Transform| (bike.translation - there.translation).xz();
+            bike.iter().next().map(|bike| looking(to_the_bike(bike)))
+        };
+        if let Some(turned) = turned {
+            place.rotation = turned * model.ahead();
+        }
+    }
+}
+
+type WithoutAModel = (With<Client>, Without<Sits>);
+
+fn dress_clients(
+    mut commands: Commands,
+    models: Res<Models>,
+    clients: Query<(Entity, &Passenger), WithoutAModel>,
+) {
+    for (client, &who) in &clients {
+        let model = Model::Passenger(who);
+        if models.is_ready(model) {
+            commands
+                .entity(client)
+                .insert((Sits::default(), Visibility::default()))
+                .with_child((model, Transform::default()));
+        }
+    }
+}
+
+/// Finds what moves in a model that just came.
+fn take_the_seat(
+    models: Res<Models>,
+    mut clients: Query<&mut Sits>,
+    shown: Query<(Entity, &Model, &ChildOf, &Shown), Added<Shown>>,
+    mut players: Query<&mut AnimationPlayer>,
+    children: Query<&Children>,
+    names: Query<&Name>,
+) {
+    for (model, &kind, client, shown) in &shown {
+        let Ok(mut sits) = clients.get_mut(client.parent()) else { continue };
+        let (Some(player), Some(ride)) = (shown.player, models.movement(kind, RIDE)) else {
+            error!("{} has no clip {RIDE}: the passenger stands on the bike", kind.file());
+            continue;
+        };
+        if let Ok(mut player) = players.get_mut(player) {
+            // The brakes move the clip, and not the time.
+            player.play(ride).set_speed(0.0);
+        }
+        let spine = children
+            .iter_descendants(model)
+            .find(|&part| names.get(part).is_ok_and(|name| name.as_str() == SPINE));
+        sits.0 = Some(Body { model, player, ride, spine });
+    }
+}
+
+type StillABox = (With<Sits>, With<Mesh3d>);
+
+fn leave_the_box(mut commands: Commands, clients: Query<Entity, StillABox>) {
+    for client in &clients {
+        commands.entity(client).remove::<(Mesh3d, MeshMaterial3d<StandardMaterial>)>();
+    }
+}
+
+/// The model bends by itself, so it does not follow the box, which turns as one block.
+fn sit(
+    time: Res<Time<Fixed>>,
+    bikes: Query<&Moving>,
+    clients: Query<(&Sits, &Transform, &ChildOf)>,
+    mut models: Query<&mut Transform, Without<Sits>>,
+    mut players: Query<&mut AnimationPlayer>,
+) {
+    for (sits, client, bike) in &clients {
+        let (Some(body), Ok(moving)) = (&sits.0, bikes.get(bike.parent())) else { continue };
+        let pose = moving.shown(time.overstep_fraction());
+        // They look towards `+z` in their file, and the bike towards `-z`.
+        let seat = Transform::from_xyz(0.0, pose.hop, BEHIND - BETWEEN_THE_AXLES)
+            .with_rotation(Quat::from_rotation_y(PI));
+        if let Ok(mut model) = models.get_mut(body.model) {
+            let on_the_bike = pose.look() * seat;
+            let back = client.rotation.inverse();
+            *model =
+                Transform::from_translation(back * (on_the_bike.translation - client.translation))
+                    .with_rotation(back * on_the_bike.rotation);
+        }
+        if let Ok(mut player) = players.get_mut(body.player)
+            && let Some(clip) = player.animation_mut(body.ride)
+        {
+            clip.seek_to((pose.sway / BENT).clamp(0.0, 1.0) * LASTS);
+        }
+    }
+}
+
+/// Whoever is about to jump bends their back to the side. Their legs stay on the bike.
+fn lean_out(
+    time: Res<Time>,
+    clients: Query<(&Sits, &Flees)>,
+    parents: Query<&ChildOf>,
+    mut parts: Query<&mut Transform>,
+) {
+    for (sits, flees) in &clients {
+        let Some(Body { model, spine: Some(spine), .. }) = sits.0 else { continue };
+        let Some(angle) = leans(flees, &time) else { continue };
+        // The turn of what holds the spine, seen from the model.
+        let holder = parents
+            .iter_ancestors(spine)
+            .take_while(|&part| part != model)
+            .filter_map(|part| parts.get(part).ok())
+            .fold(Quat::IDENTITY, |turn, part| part.rotation * turn);
+        // The model looks backwards on the bike, so its `z` is the other way.
+        let aside = holder.inverse() * Quat::from_rotation_z(-angle) * holder;
+        if let Ok(mut spine) = parts.get_mut(spine) {
+            spine.rotation = aside * spine.rotation;
+        }
+    }
+}

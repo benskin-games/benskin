@@ -10,6 +10,7 @@ use crate::{
     client::{self, Client},
     runaway::{Flees, Runner},
     view::{CHARCOAL, RIPE_PLANTAIN, painted},
+    walking::StandIn,
 };
 
 /// How far a client leans out before they jump, in radians.
@@ -19,8 +20,10 @@ const FIDGET: (f32, f32) = (0.12, 9.0);
 /// Radius of the fare, in metres. It is large, so the player sees it from the other side of the
 /// street.
 const COIN: f32 = 0.28;
-/// From the middle of the runner to the middle of the fare, in metres.
-const ABOVE: f32 = client::SIZE.y / 2.0 + 0.5;
+/// From the middle of a client on the bike to the middle of the fare, in metres.
+const ABOVE_A_CLIENT: f32 = client::SIZE.y / 2.0 + 0.4;
+/// The same for a runner, who stands: above the head of the tallest passenger.
+const ABOVE_A_RUNNER: f32 = 1.75;
 
 /// The fare that a runner holds up.
 #[derive(Component)]
@@ -78,37 +81,42 @@ pub(crate) fn coin_beside(looks: &Looks) -> impl Bundle {
         Fare,
         Mesh3d(looks.coin.clone()),
         MeshMaterial3d(looks.shining.clone()),
-        Transform::from_xyz(0.55, ABOVE - 0.1, 0.0),
+        Transform::from_xyz(0.55, ABOVE_A_CLIENT, 0.0),
         Visibility::Hidden,
     )
 }
 
-fn dress(
-    mut commands: Commands,
-    looks: Res<Looks>,
-    runners: Query<Entity, (With<Runner>, Without<Mesh3d>)>,
-) {
+fn dress(mut commands: Commands, looks: Res<Looks>, runners: Query<Entity, Added<Runner>>) {
     for runner in &runners {
         commands
             .entity(runner)
-            .insert((Mesh3d(looks.runner.clone()), MeshMaterial3d(looks.cloth.clone())))
+            .with_child((
+                StandIn,
+                Mesh3d(looks.runner.clone()),
+                MeshMaterial3d(looks.cloth.clone()),
+            ))
             .with_child((
                 Fare,
                 Mesh3d(looks.coin.clone()),
                 MeshMaterial3d(looks.shining.clone()),
-                Transform::from_xyz(0.0, ABOVE, 0.0),
+                Transform::from_xyz(0.0, ABOVE_A_RUNNER, 0.0),
                 Visibility::default(),
             ));
     }
 }
 
-/// `BikeMotionPlugin` places each client again in every frame. The client leans from there.
-fn lean(time: Res<Time>, mut clients: Query<(&Flees, &mut Transform), With<Client>>) {
+/// How far a client leans out now, in radians around the axis `z` of the bike.
+pub(crate) fn leans(flees: &Flees, time: &Time) -> Option<f32> {
     let (much, fast) = FIDGET;
+    let angle = LEAN + much * (time.elapsed_secs_wrapped() * fast).sin();
+    Some(-flees.clue()?.sign() * angle)
+}
+
+/// `BikeMotionPlugin` places each client again in every frame. The client leans from there.
+pub(crate) fn lean(time: Res<Time>, mut clients: Query<(&Flees, &mut Transform), With<Client>>) {
     for (flees, mut place) in &mut clients {
-        if let Some(side) = flees.clue() {
-            let angle = LEAN + much * (time.elapsed_secs_wrapped() * fast).sin();
-            place.rotate_local_z(-side.sign() * angle);
+        if let Some(angle) = leans(flees, &time) {
+            place.rotate_local_z(angle);
         }
     }
 }
