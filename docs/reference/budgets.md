@@ -23,19 +23,22 @@ The maintainer set these limits on 2026-12-24. 1 MB is 1,000,000 bytes.
 
 | Download | Limit | Measured by |
 |---|---|---|
-| Computer, installer | 8 GB | `just package`, so also the `daily` workflow |
-| Phone, download | 400 MB | `just android`, `just android-test` and `just android-release` |
+| Computer, first download | 2 GB | `just package`, so also the `daily` workflow |
+| Computer, in all | 12 GB | Nothing yet: no build loads files after the install |
+| Phone, first download | 200 MB | `just android`, `just android-test` and `just android-release` |
 | Browser, first load | 50 MB, compressed | `just size`, in the `daily` and `bench` workflows |
 | Browser, in all | 250 MB, compressed | `just size`, in the `daily` and `bench` workflows |
 
 "First load" is all that the game asks for at the start. "In all" adds what it loads during a ride.
+A phone may load more after the first download, but it asks the player before a big one. Mobile data
+is expensive.
 
 Some hosts allow less than these limits:
 
 | Host | Its own limit |
 |---|---|
 | [GitHub Releases](https://docs.github.com/en/repositories/releasing-projects-on-github/about-releases), where players get the installer | Each file under 2 GiB |
-| [Google Play](https://support.google.com/googleplay/android-developer/answer/9859372) | 200 MB for the base of the app. The rest needs asset packs |
+| [Google Play](https://support.google.com/googleplay/android-developer/answer/9859372) | 500 MB for the base of the app, 1.5 GB for an asset pack, and 30 GB for the packs that load later |
 | [GitHub Pages](https://docs.github.com/en/pages/getting-started-with-github-pages/github-pages-limits), where the browser version is | 1 GB for the site, and about 100 GB of traffic a month |
 
 ## Limits still proposed
