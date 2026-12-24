@@ -16,6 +16,12 @@ const WAITING: f32 = 0.1;
 /// Patience lost per second of a chase after someone else, which this client never asked for.
 const CHASING: f32 = 0.25;
 
+/// Whether a client minds this sudden speed change, in metres per second.
+#[must_use]
+pub fn is_felt(speed_change: f32) -> bool {
+    speed_change.abs() > BEARABLE
+}
+
 /// How a client feels.
 #[derive(Debug, Clone, Copy, PartialEq, Eq)]
 pub enum Mood {
