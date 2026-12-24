@@ -12,5 +12,3 @@ crates/sim/src/map.rs
 
 # These are over 400 lines only in a pull request that was open when the limit came.
 crates/game/src/lamps.rs #215
-crates/game/src/photo.rs #207
-crates/game/src/sound.rs #161
