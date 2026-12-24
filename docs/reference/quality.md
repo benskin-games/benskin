@@ -50,8 +50,8 @@ phone and no computer with integrated graphics has measured it yet.
 
 ## Pick a tier
 
-The first start asks the player for a tier, before the first ride. It suggests `low` in the browser
-and `medium` elsewhere, so one touch on the button to play is enough. A button there changes the
+The first start asks the player for a tier, before the first ride. It suggests `medium` on a
+computer and `low` elsewhere, so one touch on the button to play is enough. A button there changes the
 language. The next starts do not ask.
 
 Later, the player picks another tier on [the settings page](layout.md#the-settings-page) or with a

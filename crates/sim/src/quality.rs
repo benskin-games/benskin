@@ -95,11 +95,14 @@ pub struct RenderSettings {
 
 /// The tier a start begins with: the saved one, or the first-start default.
 ///
-/// The first start in a browser takes the lowest tier, because the browser may be on the weakest
-/// phone. Elsewhere the first start takes the middle tier.
+/// The first start takes the lowest tier in a browser and on a phone: no phone has held 60 fps yet.
+/// A computer takes the middle tier.
 #[must_use]
 pub fn initial_tier(saved: Option<Quality>, platform: Platform) -> Quality {
-    saved.unwrap_or(if platform == Platform::Browser { Quality::Low } else { Quality::Medium })
+    saved.unwrap_or(match platform {
+        Platform::Browser | Platform::Phone => Quality::Low,
+        Platform::Computer => Quality::Medium,
+    })
 }
 
 impl Quality {
@@ -293,13 +296,13 @@ mod tests {
     }
 
     #[test]
-    fn the_first_start_in_a_browser_is_the_lowest_tier() {
+    fn the_first_start_in_a_browser_or_on_a_phone_is_the_lowest_tier() {
         assert_eq!(initial_tier(None, Platform::Browser), Quality::Low);
+        assert_eq!(initial_tier(None, Platform::Phone), Quality::Low);
     }
 
     #[test]
-    fn the_first_start_elsewhere_is_the_middle_tier() {
-        assert_eq!(initial_tier(None, Platform::Phone), Quality::Medium);
+    fn the_first_start_on_a_computer_is_the_middle_tier() {
         assert_eq!(initial_tier(None, Platform::Computer), Quality::Medium);
     }
 

@@ -160,14 +160,17 @@ fn every_tier_of_every_platform_reaches_the_camera_the_light_and_the_shadow_map(
 }
 
 #[test]
-fn a_new_player_in_a_browser_starts_on_the_lowest_tier() {
-    let (app, _) = rendered_app(MemoryQualityStore::default(), Platform::Browser);
-    assert_eq!(chosen(&app), Quality::Low);
+fn a_new_player_in_a_browser_or_on_a_phone_starts_on_the_lowest_tier() {
+    for platform in [Platform::Browser, Platform::Phone] {
+        let (app, _) = rendered_app(MemoryQualityStore::default(), platform);
+        assert_eq!(chosen(&app), Quality::Low, "{platform:?}");
+    }
 }
 
 #[test]
 fn a_key_changes_the_tier_the_store_and_the_picture_in_the_same_session() {
     let store = MemoryQualityStore::default();
+    store.save(Quality::Medium).unwrap();
     let (mut app, camera) = rendered_app(store.clone(), Platform::Phone);
     assert_eq!(chosen(&app), Quality::Medium);
 
