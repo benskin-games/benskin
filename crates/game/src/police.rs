@@ -18,6 +18,7 @@ use crate::{
     bike::{self, Bike},
     client::Client,
     ground::{Shape, Town},
+    headlamp::HeadlampSwitch,
     parts::{self, Damage},
     purse::Purse,
     runaway::Prices,
@@ -136,8 +137,8 @@ fn find_the_spots(town: Res<Town>, mut spots: ResMut<Spots>) {
 }
 
 /// Whether the police can blame this bike for its light now.
-fn lacks_light(day: &Day, broken: Broken) -> bool {
-    checkpoint::lacks_light(day.weather(), !broken.has(Part::Headlamp))
+fn lacks_light(day: &Day, switch: HeadlampSwitch, broken: Broken) -> bool {
+    checkpoint::lacks_light(day.weather(), switch.0 && !broken.has(Part::Headlamp))
 }
 
 /// Each time the player has ridden as far as a ride, there may be a new check on the street ahead:
@@ -147,12 +148,12 @@ fn set_up(
     mut commands: Commands,
     time: Res<Time>,
     (shape, spots, day): (Res<Shape>, Res<Spots>, Res<Day>),
-    bike: Single<(&Transform, &LinearVelocity, &Damage), With<Bike>>,
+    bike: Single<(&Transform, &LinearVelocity, &Damage, &HeadlampSwitch), With<Bike>>,
     checks: Query<(), With<Check>>,
     mut luck: ResMut<Luck>,
     mut ridden: Local<f32>,
 ) {
-    let (place, velocity, damage) = *bike;
+    let (place, velocity, damage, switch) = *bike;
     *ridden += velocity.length() * time.delta_secs();
     if *ridden < RIDE_LENGTH || !checks.is_empty() {
         return;
@@ -164,7 +165,7 @@ fn set_up(
     let Some(spot) = luck.0.choice(ahead) else { return };
     *ridden = 0.0;
     let chance = damage.0.checkpoint_chance(checkpoint::chance_on(spot.road));
-    if luck.0.f32() >= checkpoint::chance_for(chance, lacks_light(&day, damage.0)) {
+    if luck.0.f32() >= checkpoint::chance_for(chance, lacks_light(&day, *switch, damage.0)) {
         return;
     }
     commands.spawn(check_at(spot, Check::new(Officer::picked(luck.0.f32()), spot.side), &shape));
@@ -194,13 +195,13 @@ fn check_at(spot: &Spot, check: Check, shape: &Shape) -> impl Bundle + use<> {
 fn answer(
     time: Res<Time>,
     prices: Res<Prices>,
-    bike: Single<(&Transform, &LinearVelocity, &Damage), With<Bike>>,
+    bike: Single<(&Transform, &LinearVelocity, &Damage, &HeadlampSwitch), With<Bike>>,
     mut checks: Query<(&mut Check, &Transform)>,
     mut clients: Query<&mut Client>,
     (mut purse, mut day, mut luck): (ResMut<Purse>, ResMut<Day>, ResMut<Luck>),
     mut checked: MessageWriter<Checked>,
 ) {
-    let (place, velocity, damage) = *bike;
+    let (place, velocity, damage, switch) = *bike;
     for (mut check, line) in &mut checks {
         if check.answer.is_some() {
             continue;
@@ -212,7 +213,7 @@ fn answer(
         let answer = check.approach.ride(before, aside, speed, time.delta_secs());
         // Later, it is too late to switch the light on.
         if check.approach.is_watched() && !was_watched {
-            check.lacks_light = lacks_light(&day, damage.0);
+            check.lacks_light = lacks_light(&day, *switch, damage.0);
         }
         let Some(response) = answer else { continue };
         check.answer = Some(response);
