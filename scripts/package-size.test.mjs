@@ -22,17 +22,17 @@ function folder(t, sizes) {
 const check = (...args) => spawnSync(process.execPath, [join(import.meta.dirname, "package-size.mjs"), ...args], { encoding: "utf8" }).status;
 
 test("the page holds the limits that the maintainer set", () => {
-  const rows = ["Computer, installer", "Phone, download", "Browser, first load", "Browser, in all"];
-  assert.deepEqual(rows.map((row) => sizeLimit(row)), [8_000 * MB, 400 * MB, 50 * MB, 250 * MB]);
+  const rows = ["Computer, first download", "Computer, in all", "Phone, first download", "Browser, first load", "Browser, in all"];
+  assert.deepEqual(rows.map((row) => sizeLimit(row)), [2_000 * MB, 12_000 * MB, 200 * MB, 50 * MB, 250 * MB]);
 });
 
 test("a row that is missing or has no unit is refused", () => {
-  assert.throws(() => sizeLimit("Phone, download", "| Phone, download | 400 | a |"), /must start with/);
-  assert.throws(() => sizeLimit("Phone, download", ""), /must start with/);
+  assert.throws(() => sizeLimit("Phone, first download", "| Phone, first download | 200 | a |"), /must start with/);
+  assert.throws(() => sizeLimit("Phone, first download", ""), /must start with/);
 });
 
 test("a phone package of the limit passes, and one byte more fails", (t) => {
-  const root = folder(t, { "right.apk": 400 * MB, "over.apk": 400 * MB + 1 });
+  const root = folder(t, { "right.apk": 200 * MB, "over.apk": 200 * MB + 1 });
   assert.equal(check("phone", join(root, "right.apk")), 0);
   assert.equal(check("phone", join(root, "over.apk")), 1);
 });
