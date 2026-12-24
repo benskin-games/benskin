@@ -91,6 +91,24 @@ pub enum Model {
 pub(crate) type Movement = (&'static str, f32);
 
 impl Model {
+    /// Every model.
+    pub fn all() -> impl Iterator<Item = Self> {
+        let others = [
+            Self::Zebu,
+            Self::Goat,
+            Self::Dog,
+            Self::Hen,
+            Self::Handcart,
+            Self::Pusher,
+            Self::Football,
+            Self::Tyre,
+        ];
+        others
+            .into_iter()
+            .chain(Passenger::ALL.map(Self::Passenger))
+            .chain(Pedestrian::ALL.map(Self::Pedestrian))
+    }
+
     /// The name of its file.
     pub(crate) fn name(self) -> &'static str {
         match self {
