@@ -23,6 +23,7 @@ pub mod frame_log;
 pub mod ground;
 pub mod hazard;
 pub mod hud;
+pub mod kit_view;
 pub mod lamps;
 pub mod look;
 pub mod mini_map;
@@ -115,6 +116,7 @@ pub fn add_game_plugins(app: &mut App, store: impl quality::QualityStore) {
             driver_view::DriverViewPlugin,
             town_view::TownViewPlugin,
             passenger_view::PassengerViewPlugin,
+            kit_view::KitViewPlugin,
         ),
         quality::QualityPlugin::new(store),
     ));

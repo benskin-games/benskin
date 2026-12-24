@@ -10,7 +10,7 @@ use benskin_sim::{
 use bevy::prelude::*;
 
 use crate::{
-    bike::{self, Bike},
+    bike::{self, Bike, Fitted},
     client::Client,
     daylight::{MORNING, NIGHT},
     parts::Damage,
@@ -194,9 +194,15 @@ pub(crate) fn fill_puddles(
     }
 }
 
-/// Nobody has an umbrella yet, so the weather reaches every client. So does a torn seat.
-fn tire_clients(day: Res<Day>, bike: Single<&Damage, With<Bike>>, mut clients: Query<&mut Client>) {
-    let share = day.weather().patience(false) * bike.0.patience();
+/// The weather reaches every client who is not under an umbrella. A torn seat reaches them all.
+fn tire_clients(
+    day: Res<Day>,
+    bike: Single<(&Damage, &Fitted), With<Bike>>,
+    mut clients: Query<&mut Client>,
+) {
+    let (damage, fitted) = *bike;
+    let weather = day.weather();
+    let share = weather.patience(fitted.0.shelters_from(weather)) * damage.0.patience();
     for mut client in &mut clients {
         client.set_patience(share);
     }
