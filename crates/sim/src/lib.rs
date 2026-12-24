@@ -6,6 +6,7 @@ pub mod comfort;
 pub mod contact;
 pub mod crossing;
 pub mod day;
+pub mod destination;
 pub mod hazard;
 pub mod known;
 pub mod map;

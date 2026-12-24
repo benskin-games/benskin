@@ -133,11 +133,19 @@ middle, and it turns with him.
 | The main street, the road out and the heavy axis | From the first day |
 | Any other street, as a shortcut | Once the driver was on it, 15 m from every crossing. The game keeps it in the same place as [the quality tier](quality.md) |
 | The repair shop | Always. When it is far, its sign waits at the edge |
+| Where the client on the bike goes | While a client sits there. When it is far, its sign waits at the edge |
 
-It never shows the police or the bandits. It does not show where a client goes: today a client gets
-off after 120 m, wherever that is.
+It never shows the police or the bandits. A client who plans to flee has a place to go too, so the
+map gives nobody away.
 
-The two signs in `crates/game/assets/icons` are `icons/map-*.svg` of `benskin-assets`, drawn at 96
+A client goes to the front of a real building, 90 to 160 m away along the streets. On the road out,
+it is the building whose distance comes nearest to 120 m. The first client of a game goes straight
+on. Every client pays the same fare.
+
+The client is there within 15 m, and pays when the bike stops. A driver who rides more than 40 m
+past has to come back.
+
+The three signs in `crates/game/assets/icons` are `icons/map-*.svg` of `benskin-assets`, drawn at 96
 by 96 pixels.
 `money.png` is `icons/money.svg`, drawn at 64 by 64 pixels.
 The three `picture-*.png` beside them are drawings for [the first start](quality.md#pick-a-tier).
