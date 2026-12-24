@@ -7,6 +7,7 @@ use benskin::{
     bike::{Bike, Controls, Feel},
     ground::Shape,
     parts::Damage,
+    stir::Stirs,
     watering::{Drinker, Watering, WateringPlugin},
 };
 use benskin_sim::{
@@ -79,6 +80,25 @@ fn the_pig_leaves_the_road_when_the_player_comes_and_the_bike_is_not_hurt() {
     let world = app.world_mut();
     let damage = world.query_filtered::<&Damage, With<Bike>>().single(world).copied();
     assert_eq!(damage.ok(), Some(Damage::default()));
+}
+
+#[derive(Resource, Default)]
+struct Touches(Vec<Stirs>);
+
+#[test]
+fn the_pig_splashes_while_it_rolls_and_laps_while_it_drinks() {
+    let mut app = new_app(Watering::default());
+    app.init_resource::<Touches>().add_systems(
+        Update,
+        |mut stirs: MessageReader<Stirs>, mut touches: ResMut<Touches>| {
+            touches.0.extend(stirs.read().filter(|it| it.at.distance(PUDDLE) < 0.6));
+        },
+    );
+    run(&mut app, 18);
+    let touches = &app.world().resource::<Touches>().0;
+    let count = |strength: f32| touches.iter().filter(|it| it.strength == strength).count();
+    assert!((24..=32).contains(&count(0.9)), "{}", count(0.9));
+    assert!((6..=12).contains(&count(0.15)), "{}", count(0.15));
 }
 
 #[test]

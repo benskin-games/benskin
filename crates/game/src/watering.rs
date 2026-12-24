@@ -4,7 +4,7 @@
 use avian3d::prelude::*;
 use benskin_sim::{
     map::Area,
-    watering::{Grounds, Guest, Passing, Phase, Visitor},
+    watering::{Grounds, Guest, PLAY, Passing, Phase, Visitor},
 };
 use benskin_streaming::domain::near::Band;
 use bevy::prelude::*;
@@ -15,6 +15,7 @@ use crate::{
     crossing::{self, Crossing, RealBike},
     ground::{Shape, Town},
     hazard::PUDDLE_SIZE,
+    stir::{Stirs, Wades},
     weather::Water,
 };
 
@@ -25,6 +26,11 @@ const NEAR: Band = Band { enter: 80.0, leave: 95.0 };
 const TURNING: f32 = 5.0;
 /// Half the ground that an animal with a temper keeps for itself, in metres.
 const ROOM_OF_A_CHASER: f32 = 1.4;
+/// A tongue touches the water this often, in seconds, and this hard.
+const LAPS: (f32, f32) = (0.4, 0.15);
+/// The same for a pig that rolls, and when it does so in each [`PLAY`].
+const ROLLS: (f32, f32) = (0.3, 0.9);
+const IS_DOWN: std::ops::Range<f32> = 0.9..5.2;
 
 /// Which puddles have animals.
 #[derive(Resource, Debug, Clone, Copy, PartialEq, Eq)]
@@ -78,10 +84,11 @@ pub struct WateringPlugin;
 impl Plugin for WateringPlugin {
     fn build(&self, app: &mut App) {
         app.init_resource::<Watering>()
+            .add_message::<Stirs>()
             .add_systems(PostStartup, find_free_ground.after(crossing::spawn).after(chase::spawn))
             .add_systems(
                 FixedUpdate,
-                (invite.run_if(resource_exists::<Free>), visit)
+                (invite.run_if(resource_exists::<Free>), visit, stir)
                     .chain()
                     .after(crossing::cross)
                     .before(bike::drive),
@@ -115,10 +122,21 @@ fn invite(
         commands.spawn((
             Name::new(format!("{:?} at a puddle", bank.guest)),
             Drinker::new(animal, puddle),
+            wades(bank.guest),
             Transform::from_xyz(bank.at.0, 0.0, bank.at.1),
             Visibility::Hidden,
         ));
     }
+}
+
+/// How its hooves stir the water that it walks through.
+fn wades(guest: Guest) -> Wades {
+    let (strength, stride) = match guest {
+        Guest::Pig | Guest::Goat => (0.3, 0.3),
+        Guest::Dog => (0.3, 0.4),
+        Guest::Zebu => (0.55, 0.6),
+    };
+    Wades { strength, stride }
 }
 
 /// Where a body is and looks. Its middle is half its height above the ground.
@@ -178,6 +196,24 @@ pub(crate) fn visit(
             animal.settle(shore, &bikes);
             *body_place = place(&shape, animal);
             visibility.set_if_neq(Visibility::Inherited);
+        }
+    }
+}
+
+/// Whoever drinks laps, and the pig splashes while it rolls.
+fn stir(time: Res<Time>, drinkers: Query<&Drinker>, mut stirs: MessageWriter<Stirs>) {
+    let seconds = time.delta_secs();
+    let is_time = |now: f32, every: f32| (now / every).floor() > ((now - seconds) / every).floor();
+    for Drinker { animal, .. } in drinkers.iter().filter(|drinker| drinker.near) {
+        let (now, (every, strength), (x, z)) = match animal.phase() {
+            Phase::Drinks(left) => (left, LAPS, animal.muzzle()),
+            Phase::Plays(so_far) if IS_DOWN.contains(&(so_far % PLAY)) => {
+                (so_far, ROLLS, animal.at())
+            }
+            _ => continue,
+        };
+        if is_time(now, every) {
+            stirs.write(Stirs { at: Vec2::new(x, z), strength });
         }
     }
 }
