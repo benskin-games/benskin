@@ -85,7 +85,7 @@ fn ring(at: vec2<f32>, seconds: f32) -> vec2<f32> {
 fn mirrored(ray: vec3<f32>) -> vec3<f32> {
     // At night the sky is so dark that nobody would see the puddle: its water shines a little more.
     let brightness = dot(fog.base_color.rgb, vec3(0.2126, 0.7152, 0.0722));
-    let horizon = fog.base_color.rgb * mix(2.6, 1.0, smoothstep(0.0, 0.2, brightness));
+    let horizon = fog.base_color.rgb * mix(4.5, 1.0, smoothstep(0.0, 0.2, brightness));
     let up = clamp(ray.y, 0.0, 1.0);
     var sky = horizon * mix(vec3(1.0), vec3(0.72, 0.9, 1.15), sqrt(up));
     if surface.fine > 0.5 {
