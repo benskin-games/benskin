@@ -46,6 +46,8 @@ pub(crate) struct Land {
     pub(crate) wet_earth: LinearRgba,
     pub(crate) asphalt: LinearRgba,
     pub(crate) paint: LinearRgba,
+    pub(crate) sand: LinearRgba,
+    pub(crate) grass: LinearRgba,
     /// The place of the first texel, along `x` and `z`.
     pub(crate) from: Vec2,
     /// How many texels the cover has along `x` and `z`: 0 for a material without a cover.

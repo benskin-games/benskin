@@ -20,6 +20,7 @@ pub mod shop;
 pub mod story;
 pub mod tariffs;
 pub mod traffic;
+pub mod verge;
 pub mod wallet;
 pub mod weather;
 

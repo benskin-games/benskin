@@ -58,6 +58,15 @@ changes over 40 metres.
 The ground around a bump is level, and a built one has asphalt around it. A bike feels a slope of
 90 cm on the rubber, because its tyres and springs round a short block off. `crates/game/src/bumps.rs` makes both.
 
+## Grass
+
+`crates/sim/src/verge.rs` says how thick the grass is at each place. No grass grows on a road, under a
+building, or where people sweep the ground around their walls. The rest depends on who comes by:
+little beside shops, more beside houses, most on the quiet street and on the road out.
+
+The ground shows it as green patches, up to the horizon. `crates/game/src/weeds.rs` grows tufts on
+them and small stones beside the roads, around the camera only. [Quality](quality.md) says how far.
+
 ## Street lamps
 
 Lamps stand every 45 metres along the main street and the heavy axis, and on two corners of the lit
