@@ -31,8 +31,6 @@ off. Wheels pack the earth, so water always stands in their tracks first.
 | `RedClay` | 30% | A slick red skin and wide puddles | A guess: [clay drinks slowest](https://www.fao.org/3/S8684E/s8684e0a.htm) |
 | `ValleyClay` | 10% | Almost a sheet of water | A guess: the ground below is full already |
 
-The number changes only what the player sees. The grip of the bike does not depend on it.
-
 ## Give a place its ground
 
 1. In `crates/sim/src/layout.rs`, set `soil` of the `Zone`.

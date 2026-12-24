@@ -109,6 +109,13 @@ impl Soils {
         let sum: f32 = shares.iter().sum();
         if sum > 0.0 { shares.map(|share| share / sum) } else { shares }
     }
+
+    /// The share of the rain that the ground drinks at a place: see [`Soil::drinks`].
+    #[must_use]
+    pub fn drinks(&self, x: f32, z: f32) -> f32 {
+        let each = self.kinds().into_iter().zip(self.shares(x, z));
+        each.map(|(soil, share)| soil.drinks() * share).sum()
+    }
 }
 
 #[cfg(test)]
@@ -137,6 +144,8 @@ mod tests {
         let town = town();
         let sand = |x: f32| town.shares(x, 0.0)[0];
         assert_eq!(sand(0.0), 0.5);
+        let half = (Soil::CoastSand.drinks() + Soil::Volcanic.drinks()) / 2.0;
+        assert!((town.drinks(0.0, 0.0) - half).abs() < 1e-6);
         for step in -40..40i8 {
             let x = f32::from(step);
             let change = sand(x) - sand(x + 1.0);
