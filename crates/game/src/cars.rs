@@ -8,6 +8,7 @@ use benskin_sim::{
     cars::{
         self as rule, BESIDE, Crosses, DRIVES, Driver, InFront, Lane, SEES, gives_way, stops_for,
     },
+    crash::Obstacle,
     crossing as people,
     map::VehicleKind,
 };
@@ -19,6 +20,7 @@ use crate::{
     crossing::{self, Crosser, Crossing},
     ground::{Ground, Shape, Town},
     hazard::Goat,
+    parts::Obstructs,
 };
 
 /// How far the wheels are from the middle of a car, along it, in metres.
@@ -132,6 +134,7 @@ fn spawn(mut commands: Commands, cars: Res<Cars>, town: Res<Town>) {
         commands.spawn((
             Name::new("Car"),
             Car { kind, driver: Driver::default(), lane: None },
+            Obstructs(Obstacle::Vehicle),
             Transform::default(),
             Visibility::Hidden,
             RigidBody::Kinematic,
