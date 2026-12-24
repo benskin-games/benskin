@@ -31,10 +31,11 @@ test("two commits for the streamed models are refused", () => {
   assert.throws(() => commitOf(sources), /one commit/);
 });
 
-test("each streamed model is one that the game asks a texture for", () => {
-  const code = ["bike_view", "driver_view", "props"].map((file) => readFileSync(join(import.meta.dirname, `../crates/game/src/${file}.rs`), "utf8")).join("");
-  const asked = [...code.matchAll(/ModelTexture \{\s*name: "([^"]+)"/g)].map(([, name]) => name);
-  assert.deepEqual(asked.sort(), [...STREAMED].sort());
+// The game finds a large texture by the name of the model file.
+test("each streamed model is a model of the game", () => {
+  for (const name of STREAMED) {
+    assert.ok(existsSync(join(import.meta.dirname, `../crates/game/assets/models/${name}.glb`)), name);
+  }
 });
 
 test("a build gets only its own formats, and nothing of an earlier build", (t) => {

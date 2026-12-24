@@ -2,7 +2,11 @@
 
 use avian3d::prelude::{LinearVelocity, RigidBody, Sensor, SpatialQuery, SpatialQueryFilter};
 use benskin_streaming::plugin::StreamingViewer;
-use bevy::{ecs::system::SystemParam, prelude::*, render::view::Tonemapping};
+use bevy::{
+    ecs::system::SystemParam,
+    prelude::*,
+    render::view::{DebandDither, Tonemapping},
+};
 
 use crate::{
     bike::{self, Bike},
@@ -51,6 +55,8 @@ pub(super) fn spawn_camera(mut commands: Commands) {
         Camera3d::default(),
         Projection::Perspective(PerspectiveProjection { fov: FIELD, ..default() }),
         Tonemapping::None,
+        // It belongs to the tone mapping, and the engine warns about one without the other.
+        DebandDither::Disabled,
         seen_by_the_player(),
         place.looking_at(target, Vec3::Y),
         StreamingViewer::new(textures::LOOKAHEAD),

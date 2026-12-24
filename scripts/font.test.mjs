@@ -27,6 +27,6 @@ test("each recipe that builds the game for a player brings the font", () => {
   const recipes = read("justfile").split("\n");
   for (const name of ["play", "web", "android", "android-test", "android-release", "package"]) {
     const line = recipes.find((text) => new RegExp(`^${name}[ :]`).test(text));
-    assert.match(line, /: font$/, `${name} does not bring the font`);
+    assert.match(line, /: font( |$)/, `${name} does not bring the font`);
   }
 });

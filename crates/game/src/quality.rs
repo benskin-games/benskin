@@ -9,13 +9,14 @@ use bevy::{
     light::{CascadeShadowConfig, DirectionalLightShadowMap},
     prelude::*,
     render::{
+        camera::MipBias,
         render_resource::TextureFormat,
         renderer::{RenderAdapter, RenderDevice},
         settings::WgpuFeatures,
     },
 };
 
-use crate::{adapters, mirror::Eye, ports::TextStore, sky};
+use crate::{adapters, mirror::Eye, ports::TextStore, sky, textures::TextureTier};
 
 /// The store that this build uses.
 #[must_use]
@@ -186,7 +187,8 @@ pub(crate) fn apply_quality(
             }),
             _ => settings.msaa_samples,
         };
-        commands.entity(*camera).insert(Msaa::from_samples(samples));
+        let finer = MipBias(TextureTier::of(choice.level()).mip_bias());
+        commands.entity(*camera).insert((Msaa::from_samples(samples), finer));
     }
     if let Some(mut shadow_map) = shadow_map {
         shadow_map.size = settings.shadow_map_size;
@@ -210,13 +212,14 @@ mod tests {
             let samples = offered_samples(level.settings().msaa_samples, promised_by_webgpu);
             assert!(promised_by_webgpu(samples), "{level:?} asks for {samples} samples");
         }
+        assert_eq!(offered_samples(Level::Full.settings().msaa_samples, promised_by_webgpu), 4);
     }
 
     #[test]
     fn a_chip_that_offers_the_samples_of_a_level_gives_them() {
         for level in Level::ALL {
             let wanted = level.settings().msaa_samples;
-            assert_eq!(offered_samples(wanted, |samples| [1, 2, 4].contains(&samples)), wanted);
+            assert_eq!(offered_samples(wanted, |samples| [1, 2, 4, 8].contains(&samples)), wanted);
         }
     }
 }

@@ -11,6 +11,7 @@ is large on screen, and frees it when the object is small again. The code is in
 | `just textures` | Turns each original into every size, in `target/textures` |
 | `just textures <originals> <out> <recipes>` | The same, with the three folders named |
 | `just textures <originals> <out> <recipes> 512` | The same for a phone package: no model goes over 512 px |
+| `just large-textures` | Brings the originals of people, animals and vehicles, bakes them, and puts them in the assets of the game. `just play` runs it |
 | `just originals` | Copies the originals of the bike, the driver and the bench out of a checkout of `benskin-assets`, to `target/originals` |
 | `scripts/texture-proof.sh` | Bakes 67 test textures and crosses the test street, with streaming and without |
 
@@ -44,9 +45,17 @@ empties the folder of a format before it writes there.
 
 ## In the game and its builds
 
-The bike, the driver and the bench stream their texture. The clouds have none. The game reads
-`assets/textures/manifest.toml` at the start. In a build without that file, such as `just play`,
-the models keep the small texture that they hold themselves.
+Every model whose texture the manifest names streams it, and every coat of a model does too. The name
+is that of the file without `-small`: `zebu-black` for `zebu-black-small.png`. The game reads
+`assets/textures/manifest.toml` at the start. A texture that it does not name keeps the small size
+that its model holds. A model also shows that one until a larger size than 64 px is there.
+
+`just play` brings 85 textures of people, animals and vehicles, at 2048 px: about 290 MB, once.
+[large-textures.txt](../../scripts/large-textures.txt) names the commit and the SHA-256 of each. A
+model that changes needs its new line there, and a test says so. Without a network, the game plays
+with the small textures.
+
+The builds for players hold only the bike, the driver and the bench.
 
 The `daily` workflow makes the originals from `benskin-assets`, at the commit that `SOURCES.txt`
 names for the bike, the driver and the bench. A model and its original must come from the same commit: another
@@ -63,14 +72,16 @@ Each takes the baked files that exist, and says so when there are none. For the 
 
 ## Limits of each quality tier
 
-The maintainer approved these values on 2026-12-23. They are in
+The maintainer approved the limits of memory on 2026-12-23. The values are in
 `crates/game/src/textures.rs`. No phone has measured them yet.
 
 | Tier | Memory for textures | Sent to the chip in a frame | Texels for each pixel | Files kept in memory |
 |---|---:|---:|---:|---:|
 | Low | 24 MB | 128 KB | 0.75 | 4 MB |
 | Medium | 64 MB | 256 KB | 1.0 | 8 MB |
-| High | 160 MB | 512 KB | 1.0 | 16 MB |
+| High | 160 MB | 512 KB | 1.5 | 16 MB |
+
+High also reads each texture half a level finer (`MipBias`), so that faces and seams stay crisp.
 
 The quality that the player picks says which tier the textures use. Another choice counts from
 the next frame, during a ride too.

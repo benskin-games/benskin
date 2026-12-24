@@ -15,8 +15,12 @@ setup:
 font:
     node scripts/font.mjs
 
+# Bring the large textures of people, animals and vehicles, once: they are not in git
+large-textures:
+    node scripts/large-textures.mjs
+
 # Play on this computer
-play: font
+play: font large-textures
     cargo run --profile play -p benskin
 
 # Simulate working days without a screen
