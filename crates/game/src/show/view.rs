@@ -8,7 +8,7 @@ use bevy::prelude::*;
 use crate::{
     bike::Motorbike,
     breakage::HitAt,
-    bumps,
+    bumps_view,
     camera::CameraMode,
     crossing::Crosser,
     edge::Bank,
@@ -109,7 +109,7 @@ impl Plugin for ViewPlugin {
                 Update,
                 (
                     (prepare_the_ground, dress_the_ground, join_the_far_look).chain(),
-                    (dress_clients, dress_puddles, bumps::dress),
+                    (dress_clients, dress_puddles, bumps_view::dress),
                     ((look_around, follow.run_if(not(photo::takes_pictures))).chain(),),
                 ),
             );
