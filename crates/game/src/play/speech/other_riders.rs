@@ -8,14 +8,13 @@ use benskin_sim::{
 };
 use bevy::prelude::*;
 
-use super::{Speech, Voice};
+use super::{Speech, Spoken, Voice};
 use crate::{
     bike::Bike,
     client::Client,
     police::Check,
     riders::{OtherRider, Waving},
     rivals::{Contested, Respected},
-    settings::Spoken,
 };
 
 /// The player hears a rider from this far, in metres.

@@ -10,9 +10,7 @@ use benskin_sim::colleagues::{Deed, Opinion, Respect};
 use bevy::prelude::*;
 use fastrand::Rng;
 
-use crate::{
-    adapters, bike::Bike, client::Client, on_foot::OnFoot, ports::TextStore, riders::OtherRider,
-};
+use crate::{bike::Bike, client::Client, on_foot::OnFoot, ports::TextStore, riders::OtherRider};
 
 /// The same seed always gives the same luck.
 const SEED: u64 = 89;
@@ -150,12 +148,6 @@ impl Plugin for KeepRespectPlugin {
             .insert_resource(Store(Arc::clone(&self.store)))
             .add_systems(Last, save.run_if(on_message::<Contested>));
     }
-}
-
-/// The store that this build uses.
-#[must_use]
-pub fn platform_store() -> impl TextStore {
-    adapters::platform_store("riders")
 }
 
 fn save(respected: Res<Respected>, store: Res<Store>) {
