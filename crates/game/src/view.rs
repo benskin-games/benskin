@@ -36,6 +36,7 @@ use crate::{
     street::{self, Bump},
     textures::{self, TextureTier},
     touch::{self, Halves},
+    water::{self, Pool, WaterPlugin},
     wet::{self, Wet, WetPlugin},
     work::Work,
 };
@@ -155,7 +156,7 @@ pub(crate) struct Earth(pub(crate) Handle<Wet>);
 #[derive(Resource)]
 pub(crate) struct Pools {
     mesh: Handle<Mesh>,
-    pub(crate) material: Handle<Wet>,
+    pub(crate) material: Handle<Pool>,
 }
 
 /// Camera, grey-box shapes and the controls of keyboard, mouse and gamepad.
@@ -163,11 +164,11 @@ pub struct ViewPlugin;
 
 impl Plugin for ViewPlugin {
     fn build(&self, app: &mut App) {
-        app.add_plugins(WetPlugin);
+        app.add_plugins((WetPlugin, WaterPlugin));
         let world = app.world_mut();
         let earth = StandardMaterial { perceptual_roughness: DRY_ROUGHNESS, ..matte(Color::WHITE) };
-        let mut wet = world.resource_mut::<Assets<Wet>>();
-        let (earth, puddle) = (wet.add(wet::dry(earth)), wet.add(wet::puddle()));
+        let earth = world.resource_mut::<Assets<Wet>>().add(wet::dry(earth));
+        let puddle = world.resource_mut::<Assets<Pool>>().add(water::pool());
         let pool = world.resource_mut::<Assets<Mesh>>().add(pool(hazard::PUDDLE_SIZE));
         app.insert_resource(Earth(earth))
             .insert_resource(Pools { mesh: pool, material: puddle })
@@ -778,7 +779,11 @@ fn join_the_far_look(
     *before = Some(now);
 }
 
-/// Water lying on the road, with a round shore: it is 1 cm above its level, so the water and the
+/// How far the mesh of a puddle reaches beyond its usual shore. `water.wesl` cuts an uneven shore
+/// out of it, which is as large as the puddle on average.
+const SHORE: f32 = 1.2;
+
+/// Water lying on the road: it is 1 cm above its level, so the water and the
 /// ground never flicker.
 fn pool(size: Vec3) -> Mesh {
     Circle::new(0.5)
@@ -786,7 +791,7 @@ fn pool(size: Vec3) -> Mesh {
         .resolution(24)
         .build()
         .rotated_by(Quat::from_rotation_x(-FRAC_PI_2))
-        .scaled_by(size.with_y(1.0))
+        .scaled_by((size * SHORE).with_y(1.0))
         .translated_by(Vec3::Y * 0.01)
 }
 

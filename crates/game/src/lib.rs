@@ -58,6 +58,7 @@ pub mod town_look;
 pub mod town_view;
 pub mod view;
 pub mod walking;
+mod water;
 pub mod weather;
 mod wet;
 mod work;

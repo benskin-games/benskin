@@ -14,8 +14,9 @@ anti-aliasing off.
 Shadows reach 25 metres on every tier. The evening casts them from 16:00 until the sun sets at 18:30.
 The moon and the lamps cast none. The browser draws one cascade at most.
 
-Every tier shows the wet street, the rings on the puddles and the dust. The rules of the weather are
-the same on all of them.
+Every tier shows the wet street, the dust, and puddles with waves, mud and rings. From `medium` up,
+the water has finer waves, and mirrors clouds and a row of houses. The rules of the weather are the
+same on all of them.
 
 On `low`, the animals and the handcart that cross the street are plain shapes beyond 40 metres.
 The other tiers always draw their models.

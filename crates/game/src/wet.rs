@@ -11,13 +11,6 @@ use bevy::{
     shader::ShaderRef,
 };
 
-/// How rough the water of a puddle is, from 0 for a mirror to 1. A mirror would show each lamp as
-/// one bright dot.
-const PUDDLE_ROUGHNESS: f32 = 0.2;
-/// The water of a puddle, without the sky in it. It differs from every ground, so that a rider sees
-/// it at any hour.
-const PUDDLE: Color = Color::srgb(0.2, 0.32, 0.43);
-
 /// Any ground that can be wet.
 pub(crate) type Wet = ExtendedMaterial<StandardMaterial, Water>;
 
@@ -40,11 +33,6 @@ pub(crate) struct Sheet {
     pub(crate) unused: f32,
 }
 
-impl Sheet {
-    /// A puddle without rain.
-    pub(crate) const PUDDLE: Self = Self { film: 1.0, rain: 0.0, puddle: 1.0, unused: 0.0 };
-}
-
 impl MaterialExtension for Water {
     fn fragment_shader() -> ShaderRef {
         embedded(embedded_path!("wet.wesl"))
@@ -64,23 +52,13 @@ impl MaterialExtension for FadesNear {
     }
 }
 
-fn embedded(path: PathBuf) -> ShaderRef {
+pub(crate) fn embedded(path: PathBuf) -> ShaderRef {
     ShaderRef::Path(AssetPath::from_path_buf(path).with_source("embedded"))
 }
 
 /// Ground of this material that no water covers yet.
 pub(crate) fn dry(base: StandardMaterial) -> Wet {
     Wet { base, extension: Water::default() }
-}
-
-/// The water of a puddle.
-pub(crate) fn puddle() -> Wet {
-    let base = StandardMaterial {
-        base_color: PUDDLE,
-        perceptual_roughness: PUDDLE_ROUGHNESS,
-        ..default()
-    };
-    Wet { base, extension: Water { sheet: Sheet::PUDDLE } }
 }
 
 /// Draws wet ground, and rain and dust in the air.
