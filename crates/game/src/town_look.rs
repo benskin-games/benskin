@@ -114,9 +114,9 @@ impl Look {
                 let (width, depth, height) = kind.size();
                 Vec3::new(width, height, depth)
             }
-            Self::Object(kind) => {
-                kind.trunk().map_or(Vec3::ONE, |(half, height)| Vec3::new(2.0 * half, height, 0.3))
-            }
+            Self::Object(kind) => kind
+                .trunk()
+                .map_or(Vec3::ONE, |(half, _, height)| Vec3::new(2.0 * half, height, 0.3)),
             Self::Vehicle(kind) => {
                 let (length, width, height) = kind.size();
                 Vec3::new(width, height, length)
@@ -149,6 +149,7 @@ impl Look {
             VehicleKind::Suv => ["prop-suv", "prop-suv-light"],
             VehicleKind::Minibus => ["prop-minibus", "prop-minibus-light"],
             VehicleKind::Truck => ["prop-truck", "prop-truck-light"],
+            VehicleKind::Bus => ["prop-bus", "prop-bus-light"],
         })
     }
 
@@ -172,7 +173,12 @@ impl Look {
             Self::Building(BuildingKind::Display, _)
                 | Self::Lamp
                 | Self::Object(
-                    ObjectKind::BrokenLamp | ObjectKind::WashingLine | ObjectKind::CookingPot
+                    ObjectKind::BrokenLamp
+                        | ObjectKind::WashingLine
+                        | ObjectKind::CookingPot
+                        | ObjectKind::RoadSign
+                        | ObjectKind::TrafficCone
+                        | ObjectKind::Branch
                 )
         )
     }
@@ -200,6 +206,7 @@ impl Look {
             Self::Building(..) if self.is_small() => [220, 16],
             Self::Object(_) => [120, 16],
             Self::Vehicle(VehicleKind::Truck) => [800, 30],
+            Self::Vehicle(VehicleKind::Bus) => [650, 20],
             Self::Vehicle(_) => [500, 20],
             _ => [120, 18],
         }
@@ -294,6 +301,10 @@ fn vehicle(kind: VehicleKind) -> Vec<(Vec3, Vec3, Option<Color>)> {
             part((-3.2, 2.9), 0.44, (0.65, 1.15), BEIGE),
             part((0.9, 1.6), 0.82, (0.8, 2.25), BEIGE),
             part((-3.3, 0.45), 1.05, (1.15, 2.76), COVER),
+        ],
+        VehicleKind::Bus => vec![
+            part((-5.0, 5.0), 1.1, (0.7, 1.7), PALE),
+            part((-5.0, 4.8), 1.05, (1.7, 3.2), GLASS),
         ],
     }
 }
@@ -411,6 +422,10 @@ fn object(kind: ObjectKind) -> Vec<Part> {
         ObjectKind::Billboard => "prop-billboard",
         ObjectKind::WashingLine => "prop-washing-line",
         ObjectKind::CookingPot => "prop-cooking-pot",
+        ObjectKind::RoadSign => "prop-road-sign",
+        ObjectKind::TrafficCone => "prop-traffic-cone",
+        ObjectKind::RoadDivider => "prop-road-divider",
+        ObjectKind::Branch => "prop-branch",
     })]
 }
 

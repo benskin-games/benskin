@@ -39,6 +39,9 @@ stand close and a villa takes more room. Every building looks at its street.
 | Trees, palms, banana plants, bushes | Behind and between the houses, most of them on the quiet street |
 | Washing on a line, pots on a fire | Beside one house in three, and in front of one kitchen in two |
 | Large signs | Beside the road out, where each part of it begins |
+| A large bus with a broken engine | Beside the road out, 75 metres from its start. A branch lies 13 metres behind it, to warn the other drivers |
+| Road works | Beside the heavy axis, near its end at `x` = 190: two parts of a concrete wall, two cones and a sign before them |
+| Warning sign | Where the good road out ends |
 
 `crates/game/src/town_look.rs` says which models each of them is made of. No bank has a model yet: it
 is a house of two floors with a sign.

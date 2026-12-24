@@ -56,6 +56,20 @@ const BESIDE_A_VEHICLE: (f32, f32) = (1.2, 0.3);
 const VEHICLES_APART: (f32, f32) = (25.0, 60.0);
 /// The share of the drivers who park against the traffic.
 const WRONG_WAY: f32 = 0.2;
+/// From the start of the good road out to the middle of the bus that broke down there, in metres.
+const BROKEN_BUS: f32 = 75.0;
+/// From the middle of that bus to the branch that warns of it, in metres.
+const WARNS_BEFORE: f32 = 13.0;
+/// How far the sign of the road works is from the end of the street, in metres.
+const SIGN_BEFORE_WORKS: f32 = 48.0;
+/// The road works beside the heavy axis: how far each thing is from the end of the street and from
+/// the middle of the road, in metres.
+const WORKS: [(ObjectKind, f32, f32); 4] = [
+    (ObjectKind::TrafficCone, 40.0, 6.2),
+    (ObjectKind::RoadDivider, 37.0, 6.4),
+    (ObjectKind::RoadDivider, 34.0, 6.4),
+    (ObjectKind::TrafficCone, 31.0, 6.2),
+];
 /// How far from a street plants grow.
 const PLANTS_UP_TO: f32 = 26.0;
 
@@ -385,9 +399,10 @@ impl Street {
     }
 
     /// Power poles on one side of a street without lamps. In a street of traders, some lamps are
-    /// left on the other side, broken. A large sign stands where a good road begins.
+    /// left on the other side, broken. A large sign stands where a good road begins. A heavy axis has
+    /// road works, and a bus broke down on the good road out.
     fn poles_and_signs(&self) -> Vec<Object> {
-        let mut objects = Vec::new();
+        let (mut objects, mut signs) = (Vec::new(), Vec::new());
         let mut add = |kind, side: f32, along: f32, across: f32| {
             let at = self.place(side, along, across);
             objects.push(Object { kind, at, towards: self.towards(side) });
@@ -402,14 +417,35 @@ impl Street {
                 }
             }
         }
-        if self.main && self.life == Life::OpenRoad {
-            let (x, z) = (self.from.0 - self.to.0, self.from.1 - self.to.1);
-            // It looks at those who come from the start.
-            let towards = (x / self.length(), z / self.length());
-            let at = self.place(1.0, 30.0, 14.0);
-            objects.push(Object { kind: ObjectKind::Billboard, at, towards });
+        if self.life == Life::Axis {
+            for (kind, before, across) in WORKS {
+                add(kind, 1.0, self.length() - before, across);
+            }
+            signs.push((ObjectKind::RoadSign, self.length() - SIGN_BEFORE_WORKS, 6.6));
         }
+        if self.has_a_broken_bus() {
+            add(ObjectKind::Branch, 1.0, BROKEN_BUS - WARNS_BEFORE, PARKED.0);
+        }
+        if self.main && self.life == Life::OpenRoad {
+            signs.push((ObjectKind::Billboard, 30.0, 14.0));
+            if self.quality < 0.5 {
+                signs.push((ObjectKind::RoadSign, 4.0, 6.6));
+            }
+        }
+        // They look at those who come from the start.
+        let (x, z) = (self.from.0 - self.to.0, self.from.1 - self.to.1);
+        let towards = (x / self.length(), z / self.length());
+        objects.extend(signs.into_iter().map(|(kind, along, across)| Object {
+            kind,
+            at: self.place(1.0, along, across),
+            towards,
+        }));
         objects
+    }
+
+    /// Whether a bus stands beside it with a broken engine.
+    fn has_a_broken_bus(&self) -> bool {
+        self.main && self.life == Life::OpenRoad && self.quality > 0.5
     }
 
     /// What grows on both sides of it. Some of it has no room and never gets there.
@@ -567,11 +603,19 @@ pub enum ObjectKind {
     WashingLine,
     /// A pot on a wood fire in front of a kitchen.
     CookingPot,
+    /// A sign that warns of the road ahead.
+    RoadSign,
+    /// A cone in red and white.
+    TrafficCone,
+    /// A low concrete wall that closes a part of a road.
+    RoadDivider,
+    /// A branch that a driver lays behind a broken vehicle, to warn the others.
+    Branch,
 }
 
 impl ObjectKind {
     /// Every kind.
-    pub const ALL: [Self; 10] = [
+    pub const ALL: [Self; 14] = [
         Self::LargeTree,
         Self::SmallTree,
         Self::Palm,
@@ -582,25 +626,44 @@ impl ObjectKind {
         Self::Billboard,
         Self::WashingLine,
         Self::CookingPot,
+        Self::RoadSign,
+        Self::TrafficCone,
+        Self::RoadDivider,
+        Self::Branch,
     ];
 
-    /// Half the width of what stops a bike, and its height. A bike goes through leaves and clothes.
+    /// Half the width and half the depth of what stops a bike, and its height. A bike goes through
+    /// leaves and clothes. Nothing makes a cone fall yet, so a bike goes through it.
     #[must_use]
-    pub fn trunk(self) -> Option<(f32, f32)> {
+    pub fn trunk(self) -> Option<(f32, f32, f32)> {
         match self {
-            Self::LargeTree => Some((0.25, 3.4)),
-            Self::SmallTree | Self::Palm => Some((0.15, 2.0)),
-            Self::BananaPlant | Self::Bush | Self::WashingLine => None,
-            Self::CookingPot => Some((0.25, 0.5)),
-            Self::PowerPole => Some((0.13, 7.6)),
-            Self::BrokenLamp => Some((0.1, 4.8)),
-            Self::Billboard => Some((1.6, 5.1)),
+            Self::LargeTree => Some((0.25, 0.25, 3.4)),
+            Self::SmallTree | Self::Palm => Some((0.15, 0.15, 2.0)),
+            Self::BananaPlant
+            | Self::Bush
+            | Self::WashingLine
+            | Self::TrafficCone
+            | Self::Branch => None,
+            Self::CookingPot => Some((0.25, 0.25, 0.5)),
+            Self::PowerPole => Some((0.13, 0.13, 7.6)),
+            Self::BrokenLamp => Some((0.1, 0.1, 4.8)),
+            Self::Billboard => Some((1.6, 1.6, 5.1)),
+            Self::RoadSign => Some((0.05, 0.05, 2.9)),
+            Self::RoadDivider => Some((1.25, 0.3, 0.8)),
         }
     }
 
-    /// Whether it stands in a line along the street.
-    fn is_pole(self) -> bool {
-        matches!(self, Self::PowerPole | Self::BrokenLamp)
+    /// Whether it stands close to the road. All others keep behind the fronts of the houses.
+    fn is_close(self) -> bool {
+        matches!(
+            self,
+            Self::PowerPole
+                | Self::BrokenLamp
+                | Self::RoadSign
+                | Self::TrafficCone
+                | Self::RoadDivider
+                | Self::Branch
+        )
     }
 
     /// How much free ground it needs around its middle.
@@ -613,7 +676,9 @@ impl ObjectKind {
             Self::CookingPot => 0.5,
             Self::SmallTree => 1.5,
             Self::Bush => 0.9,
-            Self::PowerPole | Self::BrokenLamp => 0.3,
+            Self::PowerPole | Self::BrokenLamp | Self::RoadSign | Self::TrafficCone => 0.3,
+            Self::RoadDivider => 1.3,
+            Self::Branch => 1.4,
         }
     }
 }
@@ -633,7 +698,10 @@ impl Object {
     /// The ground that a bike or a person cannot take, if any.
     #[must_use]
     pub fn solid(&self) -> Option<Area> {
-        self.kind.trunk().map(|(half, _)| Area::around(self.at, (half, half)))
+        let (along, deep, _) = self.kind.trunk()?;
+        let looks_along_x = self.towards.0.abs() > self.towards.1.abs();
+        let half = if looks_along_x { (deep, along) } else { (along, deep) };
+        Some(Area::around(self.at, half))
     }
 }
 
@@ -650,11 +718,14 @@ pub enum VehicleKind {
     Minibus,
     /// A truck with a cover over its load.
     Truck,
+    /// A large bus that goes from town to town.
+    Bus,
 }
 
 impl VehicleKind {
     /// Every kind.
-    pub const ALL: [Self; 5] = [Self::Taxi, Self::Car, Self::Suv, Self::Minibus, Self::Truck];
+    pub const ALL: [Self; 6] =
+        [Self::Taxi, Self::Car, Self::Suv, Self::Minibus, Self::Truck, Self::Bus];
 
     /// Its length, its width and its height, in metres: those of its model.
     #[must_use]
@@ -665,6 +736,7 @@ impl VehicleKind {
             Self::Suv => (4.8, 2.08, 1.84),
             Self::Minibus => (4.7, 2.25, 2.26),
             Self::Truck => (7.0, 2.44, 3.01),
+            Self::Bus => (10.8, 3.35, 3.76),
         }
     }
 }
@@ -999,7 +1071,7 @@ impl Map {
         let mut objects: Vec<Object> = Vec::new();
         for street in &self.streets {
             for object in street.poles_and_signs().into_iter().chain(street.plants(&mut rng)) {
-                let tries: &[f32] = if object.kind.is_pole() { &POLE_TRIES } else { &[0.0] };
+                let tries: &[f32] = if object.kind.is_close() { &POLE_TRIES } else { &[0.0] };
                 let places = tries.iter().map(|&along| street.moved(&object, along));
                 let has_room = |it: &Object| self.has_room(it, &buildings, &lamps, &objects);
                 if let Some(object) = places.into_iter().find(has_room) {
@@ -1031,6 +1103,9 @@ impl Map {
         let mut rng = Rng::with_seed(u64::from(self.seed) ^ 0x7a11);
         let (buildings, lamps, objects) = (self.buildings(), self.lamps(), self.objects());
         let mut vehicles: Vec<Vehicle> = Vec::new();
+        for street in self.streets.iter().filter(|it| it.has_a_broken_bus()) {
+            vehicles.push(street.vehicle(VehicleKind::Bus, 1.0, BROKEN_BUS, true));
+        }
         for street in &self.streets {
             for side in [-1.0, 1.0] {
                 let (least, most) = VEHICLES_APART;
@@ -1088,7 +1163,7 @@ impl Map {
     ) -> bool {
         let Object { kind, at: (x, z), .. } = *object;
         let room = kind.room();
-        let is_plant = !kind.is_pole();
+        let is_close = kind.is_close();
         let leaves_a_way = |it: &Building| {
             it.kind != BuildingKind::Goods
                 || kind.trunk().is_none()
@@ -1096,7 +1171,7 @@ impl Map {
         };
         let far = |other: (f32, f32), least: f32| (other.0 - x).hypot(other.1 - z) >= least;
         let off_the_streets = self.streets.iter().all(|street| {
-            let sides = if is_plant { street.setback() + room } else { HALF_WIDTH + 2.0 };
+            let sides = if is_close { HALF_WIDTH + 2.0 } else { street.setback() + room };
             !street.area(sides).contains(x, z)
         });
         let leaves_the_stops = [KIOSK, WORKSHOP]
@@ -1568,6 +1643,34 @@ mod tests {
         }
         for kind in VehicleKind::ALL {
             assert!(vehicles.iter().any(|it| it.kind == kind), "no {kind:?}");
+        }
+    }
+
+    #[test]
+    fn a_branch_warns_those_who_drive_up_to_the_broken_bus() {
+        let map = map();
+        let vehicles = map.vehicles();
+        let mut buses = vehicles.iter().filter(|it| it.kind == VehicleKind::Bus);
+        let bus = buses.next().expect("a bus");
+        assert!(buses.next().is_none());
+        let objects = map.objects();
+        let branch = objects.iter().find(|it| it.kind == ObjectKind::Branch).expect("a branch");
+        let (x, z) = bus.area.middle();
+        let ahead = (branch.at.0 - x) * bus.towards.0 + (branch.at.1 - z) * bus.towards.1;
+        assert!((-20.0..-8.0).contains(&ahead), "the branch is {ahead} m ahead");
+    }
+
+    #[test]
+    fn the_road_works_are_whole() {
+        let map = map();
+        let objects = map.objects();
+        for (kind, least) in
+            WORKS.map(|(kind, ..)| (kind, WORKS.iter().filter(move |it| it.0 == kind)))
+        {
+            let found: Vec<_> = objects.iter().filter(|it| it.kind == kind).collect();
+            assert_eq!(found.len(), least.count(), "{kind:?}");
+            let far = |it: &&Object| (it.at.0 - found[0].at.0).abs() > 40.0;
+            assert!(!found.iter().any(far), "{kind:?} stands alone");
         }
     }
 

@@ -155,8 +155,8 @@ fn spawn(commands: &mut Commands, at: Vec2, thing: &Thing, shape: &Shape, wet: f
             let place = foot_of(at, *towards, shape);
             let mut object =
                 commands.spawn((Name::new("Street object"), Placed(*kind), Streamed, place));
-            if let Some((half, height)) = kind.trunk() {
-                let trunk = Collider::cuboid(2.0 * half, height + FOOT, 2.0 * half);
+            if let Some((half, deep, height)) = kind.trunk() {
+                let trunk = Collider::cuboid(2.0 * half, height + FOOT, 2.0 * deep);
                 let middle = Vec3::Y * (height - FOOT) / 2.0;
                 object.insert((
                     RigidBody::Static,
