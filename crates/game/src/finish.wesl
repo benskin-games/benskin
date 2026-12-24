@@ -25,6 +25,7 @@ const WOOD: i32 = 2;
 const WALL: i32 = 3;
 const LEAVES: i32 = 4;
 const CONCRETE: i32 = 5;
+const RIBBED_SHEET: i32 = 6;
 
 // From one rib of a sheet to the next, in metres.
 const RIB: f32 = 0.16;
@@ -67,9 +68,11 @@ fn fragment(in: VertexOutput, @builtin(front_facing) is_front: bool) -> Fragment
     if finish.detail > 0.0 && kind > 0 {
         var color = pbr_input.material.base_color.rgb;
         let is_upright = 1.0 - smoothstep(0.3, 0.6, abs(pbr_input.N.y));
-        if kind == SHEET {
+        if kind == SHEET || kind == RIBBED_SHEET {
             let turn = place.x / RIB * 6.2832;
-            let seen = shows(1.0 / RIB, along.x) * finish.detail;
+            // Some models have their own ribs.
+            let has_none = f32(kind == SHEET);
+            let seen = shows(1.0 / RIB, along.x) * finish.detail * has_none;
             let across = east * steps.x + south * steps.y;
             let length = max(length(across), 1e-6);
             pbr_input.N = normalize(pbr_input.N + across / length * sin(turn) * 0.42 * seen);

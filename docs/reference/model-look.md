@@ -25,8 +25,9 @@ relief with numbers, not with pictures: it takes no download and no memory.
 |---|---|
 | Neighbours share the place of their corners | The game finds round shapes there. A gap stays a sharp edge |
 | No side of a round part turns more than 50 degrees from the next one | A sharper turn stays an edge. Crowns of trees may turn further |
+| A part with smooth normals in its file keeps them | The file may round what turns further, such as a fruit |
 | Each part of a building is a closed shape of its own | The game finds out what each part is made of |
-| Sheets are grey, or grey with some blue. Boards are brown and narrower than 60 cm. Leaves are green | The colour picks the relief |
+| Sheets are grey, or grey with some blue. Boards are brown and narrower than 60 cm. Leaves are green. A sheet whose file has ribs gets rust, but no second set of ribs | The colour picks the relief |
 | No light and no shade in the texture | The game adds both, and they move with the sun |
 
 ## The test scene

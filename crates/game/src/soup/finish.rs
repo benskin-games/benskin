@@ -27,8 +27,18 @@ const WIDE_ENOUGH: f32 = 0.3;
 const LONG: f32 = 1.5;
 /// A brown part narrower than this is a board or a post, in metres.
 const BOARD: f32 = 0.6;
+/// A flat sheet has no more sides than this, also when a roof cuts it at an angle.
+const SIDES_OF_A_SLAB: usize = 7;
 /// A painted part at least this wide is a wall, in metres.
 const WALL_WIDTH: f32 = 0.9;
+
+impl Triangle {
+    /// Whether the light falls on it as on a flat one.
+    fn is_flat(&self) -> bool {
+        let face = self.cross().normalize_or_zero();
+        self.normals.iter().all(|normal| normal.dot(face) > 0.9999)
+    }
+}
 
 impl Part {
     /// The direction in which it is longest.
@@ -59,6 +69,17 @@ impl Part {
     fn is_long(&self, way: Vec3) -> bool {
         self.length_along(way) > LONG * self.width_across(way)
     }
+
+    /// Whether its file already has the ribs of a sheet: its faces look in many directions.
+    fn has_ribs(&self) -> bool {
+        let mut ways: Vec<Vec3> = Vec::new();
+        for way in self.triangles.iter().map(|it| it.cross().normalize_or_zero()) {
+            if ways.len() <= SIDES_OF_A_SLAB && ways.iter().all(|it| it.dot(way) < 0.99) {
+                ways.push(way);
+            }
+        }
+        ways.len() > SIDES_OF_A_SLAB
+    }
 }
 
 impl Soup {
@@ -71,11 +92,16 @@ impl Soup {
         for part in self.parts() {
             let along = part.longest_way();
             in_a_crown.resize(all.len() + part.triangles.len(), is_plant && !part.is_long(along));
+            let has_ribs = part.has_ribs();
             all.extend(part.triangles.iter().map(|it| {
                 let normal = it.cross().normalize_or_zero();
-                let stuff = stuff_of(it.color, part.width_across(along));
+                let stuff = match stuff_of(it.color, part.width_across(along)) {
+                    Stuff::Sheet if has_ribs => Stuff::RibbedSheet,
+                    other => other,
+                };
                 // A sheet or a board says its own way. On all others, up is up.
-                let is_long = part.is_long(along) && matches!(stuff, Stuff::Sheet | Stuff::Wood);
+                let is_long = part.is_long(along)
+                    && matches!(stuff, Stuff::Sheet | Stuff::RibbedSheet | Stuff::Wood);
                 let way = if is_long { along } else { Vec3::Y };
                 let on_the_face = way - normal * way.dot(normal);
                 let along = on_the_face.try_normalize().unwrap_or(normal.any_orthonormal_vector());
@@ -91,7 +117,10 @@ impl Soup {
         };
         let normals = smooth::normals(&corners, most);
         for (triangle, normals) in all.iter_mut().zip(normals) {
-            triangle.normals = normals;
+            // A model that is smooth in its file knows better.
+            if triangle.is_flat() {
+                triangle.normals = normals;
+            }
         }
         Self(all).lit()
     }
@@ -125,9 +154,7 @@ impl Soup {
     fn blend_the_leaves(&mut self) {
         let name = |corner: Vec3| (corner / SAME).round().as_ivec3();
         let bright = |it: &Triangle| it.color[1].max(1e-3);
-        let is_round = |it: &&mut Triangle| {
-            it.stuff == Stuff::Leaves && it.normals[0].dot(it.cross().normalize_or_zero()) < 0.9999
-        };
+        let is_round = |it: &&mut Triangle| it.stuff == Stuff::Leaves && !it.is_flat();
         let mut around: HashMap<IVec3, (f32, f32)> = HashMap::new();
         for triangle in self.0.iter_mut().filter(is_round) {
             for corner in triangle.corners {
@@ -266,6 +293,35 @@ mod tests {
     fn a_flat_wall_gets_no_rounder() {
         let plain = wall().finished(false);
         assert_eq!(plain.rounder().len(), plain.len());
+    }
+
+    #[test]
+    fn a_model_that_is_smooth_in_its_file_keeps_its_light() {
+        let mut fruit = Soup::boxed(Vec3::Y, Vec3::ONE, WHITE);
+        for triangle in &mut fruit.0 {
+            triangle.normals = triangle.corners.map(|corner| (corner - Vec3::Y).normalize());
+        }
+        let finished = fruit.finished(false);
+        for triangle in &finished.0 {
+            for (corner, normal) in triangle.corners.iter().zip(triangle.normals) {
+                assert!((corner - Vec3::Y).normalize().dot(normal) > 0.999);
+            }
+        }
+    }
+
+    #[test]
+    fn a_sheet_with_ribs_in_its_file_gets_no_second_set() {
+        let grey = Color::srgb_u8(0xa9, 0xb4, 0xb8).to_linear().to_f32_array();
+        let flat = Soup::boxed(Vec3::Y, Vec3::new(0.8, 0.02, 3.0), grey);
+        assert!(flat.finished(false).0.iter().all(|it| it.stuff == Stuff::Sheet));
+        // The two slopes of one rib have another angle than those of the next.
+        let mut ribbed = flat;
+        for rib in 0..4u8 {
+            let turn = Quat::from_rotation_z(0.2 + 0.15 * f32::from(rib));
+            let board = Soup::boxed(Vec3::ZERO, Vec3::new(0.8, 0.02, 3.0), grey);
+            ribbed.add(&board, Transform::from_xyz(0.0, 1.0, 0.0).with_rotation(turn));
+        }
+        assert!(Part::new(ribbed.0).has_ribs());
     }
 
     #[test]

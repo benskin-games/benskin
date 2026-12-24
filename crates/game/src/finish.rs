@@ -37,6 +37,8 @@ pub(crate) enum Stuff {
     Leaves = 4,
     /// Bare concrete.
     Concrete = 5,
+    /// Corrugated iron whose ribs are in its file.
+    RibbedSheet = 6,
 }
 
 /// What the player chose of the detail of the models. The level of the picture decides what is `None`.
