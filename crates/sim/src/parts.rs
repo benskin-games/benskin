@@ -7,7 +7,7 @@ use crate::{
     Outcome,
     riding::TOP_SPEED,
     tariffs::{RepairTariffs, Tariffs},
-    wallet::Wallet,
+    wallet::{Pays, Wallet},
 };
 
 /// Share of the top speed with a mudguard that rubs on the wheel.
@@ -132,16 +132,26 @@ impl Broken {
         if is_dark { HEADLAMP / self.sees_at_night() } else { 1.0 }
     }
 
-    /// Repairs every part that the wallet can pay for, in one visit. Nothing happens, and it
-    /// costs nothing, when no part is broken or the wallet pays for none.
+    /// Price of the repair of every broken part, in FCFA.
+    #[must_use]
+    pub fn price(self, tariffs: &RepairTariffs) -> i64 {
+        self.parts().map(|part| part.price(tariffs)).sum()
+    }
+
+    /// Repairs every part that the driver can pay for this way, in one visit. Nothing happens, and
+    /// it costs nothing, when no part is broken or he can pay for none.
     ///
     /// The outcome reports what was paid. The caller must not take it from the wallet again.
-    pub fn repair(&mut self, wallet: &mut Wallet, tariffs: &Tariffs) -> Option<Outcome> {
+    pub fn repair(
+        &mut self,
+        pays: Pays,
+        wallet: &mut Wallet,
+        tariffs: &Tariffs,
+    ) -> Option<Outcome> {
         let mut paid = 0;
         for part in self.parts() {
             let price = part.price(&tariffs.repairs);
-            if wallet.total() >= price {
-                wallet.pay(price);
+            if wallet.spend(price, pays) {
                 paid += price;
                 self.0[part as usize] = false;
             }
@@ -152,7 +162,7 @@ impl Broken {
 
     /// Repairs everything overnight, even if it leaves a debt. Returns the price, in FCFA.
     pub fn repair_overnight(&mut self, wallet: &mut Wallet, tariffs: &Tariffs) -> i64 {
-        let price = self.parts().map(|part| part.price(&tariffs.repairs)).sum();
+        let price = self.price(&tariffs.repairs);
         wallet.pay(price);
         *self = Self::default();
         price
@@ -253,7 +263,7 @@ mod tests {
         let tariffs = tariffs();
         let all: i64 = Part::ALL.iter().map(|part| part.price(&tariffs.repairs)).sum();
         let (mut bike, mut wallet) = (Broken::ALL, Wallet { cash: all, mobile: 10 });
-        let visit = bike.repair(&mut wallet, &tariffs);
+        let visit = bike.repair(Pays::Both, &mut wallet, &tariffs);
         let expected = Outcome { repair: all, delay: tariffs.time.repair, ..Outcome::default() };
         assert_eq!(visit, Some(expected));
         assert!(bike.is_empty());
@@ -265,18 +275,18 @@ mod tests {
         let tariffs = tariffs();
         let price = Part::Mirror.price(&tariffs.repairs);
         let (mut bike, mut wallet) = (Broken::ALL, Wallet { cash: price, mobile: 0 });
-        assert!(bike.repair(&mut wallet, &tariffs).is_some());
+        assert!(bike.repair(Pays::Both, &mut wallet, &tariffs).is_some());
         assert_eq!(wallet.total(), 0);
         assert!(!bike.has(Part::Mirror) && bike.parts().count() == Part::ALL.len() - 1);
         let before = bike;
-        assert_eq!(bike.repair(&mut wallet, &tariffs), None);
+        assert_eq!(bike.repair(Pays::Both, &mut wallet, &tariffs), None);
         assert_eq!((bike, wallet.total()), (before, 0));
     }
 
     #[test]
     fn a_whole_bike_costs_nothing_to_repair() {
         let (mut bike, mut wallet) = (Broken::default(), Wallet { cash: 9_000, mobile: 0 });
-        assert_eq!(bike.repair(&mut wallet, &tariffs()), None);
+        assert_eq!(bike.repair(Pays::Both, &mut wallet, &tariffs()), None);
         assert_eq!(bike.repair_overnight(&mut wallet, &tariffs()), 0);
         assert_eq!(wallet.total(), 9_000);
     }

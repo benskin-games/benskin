@@ -10,7 +10,9 @@ use bevy::{
 };
 
 use crate::{
-    add_game_plugins, daylight,
+    add_game_plugins,
+    counter_page::CounterPagePlugin,
+    daylight,
     first_start::FirstStartPlugin,
     fullscreen::{self, FullscreenPlugin},
     horn::HornPlugin,
@@ -22,6 +24,7 @@ use crate::{
     on_foot_view::SeatButtonPlugin,
     photo::{self, PhotoPlugin},
     quality,
+    savings::{self, SavingsPlugin},
     settings::{self, SettingsPlugin},
     settings_page::SettingsPagePlugin,
     sound::SoundPlugin,
@@ -68,6 +71,8 @@ pub fn main() -> AppExit {
         FirstStartPlugin,
         MoneyPlatePlugin,
         SeatButtonPlugin,
+        SavingsPlugin::new(savings::platform_store()),
+        CounterPagePlugin,
         SpeechPlugin,
         SpeechBubblePlugin,
         MiniMapPlugin::new(mini_map::platform_store()),

@@ -122,7 +122,7 @@ impl Plugin for PolicePlugin {
             .init_resource::<Spots>()
             .add_message::<Checked>()
             .add_systems(Startup, find_the_spots)
-            .add_systems(FixedUpdate, (set_up, answer, pack_up).chain().after(parts::repair));
+            .add_systems(FixedUpdate, (set_up, answer, pack_up).chain().after(parts::take_hits));
     }
 }
 

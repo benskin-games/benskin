@@ -511,6 +511,7 @@ fn fit(
             || (dashboard.map
                 && (previews || !page.is_open())
                 && !page.asks_first()
+                && !page.shows_counter()
                 && !page.takes_pictures()),
     ));
     let map = if large { Rect::from_corners(Vec2::ZERO, screen) } else { small };
@@ -596,6 +597,7 @@ fn draw(
     let whole = page.shows_map();
     if page.is_open() && !page.previews()
         || page.asks_first()
+        || page.shows_counter()
         || page.takes_pictures()
         || !(whole || dashboard.map)
     {

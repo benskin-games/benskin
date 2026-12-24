@@ -204,6 +204,31 @@ rider who keeps their line flashes the lamp when it is already on.
 
 The game loads the model of a thing only when the bike has it.
 
+## The counter of the repair shop
+
+It opens when the bike has stopped beside the repair shop for two seconds, and it stops the ride. It
+opens once for each stop. While the settings show, it waits until the player closes them.
+
+| What | How it works |
+|---|---|
+| Repair | Shows only when a part is broken. It repairs every part that the money can pay |
+| Umbrella, luxurious finish | Bought once, and [they stay on the bike](#what-the-bike-can-carry) |
+| Padlock | Not for sale until someone can steal a parked bike |
+| Pay in cash, pay by phone | Each one uses only its own money. A debt comes first |
+
+A finger or the mouse presses a card, then a way to pay. On a keyboard or a gamepad, left and right choose
+a card, and up and down a way to pay. Enter or the lower button pays, and Escape leaves. A client on
+board waits for each repair and each purchase.
+
+`check.png` and `padlock.png` in `crates/game/assets/icons` are the SVG icons of `benskin-assets`.
+`umbrella.png` and `finish.png` are its images `bike-umbrella` and `bike-luxury`, without their background.
+
+## What the game keeps between two starts
+
+The money, a debt included, the things on the bike, its broken parts, the number of the day and its hour.
+The game saves them when one of the first four changes, in the same place as
+[the quality tier](quality.md). The hour is there so that a new start does not skip the fee of the evening.
+
 ## The settings page
 
 It opens at any time, also on the first start, over the map and during a ride. Once a ride has started,
@@ -342,9 +367,7 @@ The game draws two buttons, and the map.
 
 | What | When |
 |---|---|
-| The button that opens the settings | At the top right, always but on the settings page. The first start has its own |
-| The button to get off | At the right, while the bike has stopped |
-| The button to get back on | At the same place, while the driver on foot is beside the bike |
+| The button that opens the settings | At the top right, always but on the settings page and at the counter. The first start has its own |
 | A thin, light mark | Under each thumb that touches the screen |
 | Hints for the thumbs | Follow the last device used. Touch shows them under the thumbs. A gamepad shows them at rest. The keyboard shows none. They stop once the player has steered, accelerated and braked, or has used the keyboard. They come back when the game starts again |
 | The hint to swap the thumbs | Once, for three seconds, when the bike stops, the device is touch, and the player knows the other gestures |

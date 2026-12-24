@@ -5,7 +5,9 @@
 //! It opens at any time, with a finger, the mouse, the keyboard or a gamepad. The ride goes on
 //! behind it without the player's hands: whoever reads the settings in the traffic pays for it.
 
-use benskin_sim::{on_foot::Push, quality::Quality, story::Language};
+use std::mem::take;
+
+use benskin_sim::{on_foot::Push, quality::Quality, story::Language, wallet::Pays};
 use bevy::{
     ecs::system::SystemParam,
     input::{InputSystems, touch::Touches},
@@ -17,6 +19,8 @@ use bevy::{
 use crate::{
     bike::Controls,
     camera::{CAMERA_KEY, CameraMode},
+    counter::{AtTheCounter, Goods},
+    counter_page::{Chosen, Till},
     dashboard::{Dashboard, Item},
     fullscreen::Fullscreen,
     headlamp::Flip,
@@ -58,7 +62,7 @@ const TOO_WIDE: f32 = 0.8;
 /// The page and its button lie over the large map and its words.
 const OVER_THE_MAP: GlobalZIndex = GlobalZIndex(3);
 
-/// What lies over the street. The map, the picture mode and the first start stop the ride.
+/// What lies over the street. All but the settings stop the ride.
 #[derive(Debug, Clone, Copy, Default, PartialEq, Eq)]
 enum Shows {
     #[default]
@@ -70,6 +74,8 @@ enum Shows {
     Photo,
     /// [The choice of the first start](crate::first_start).
     FirstStart,
+    /// [The counter of the repair shop](crate::counter_page).
+    Counter,
 }
 
 /// The part of the settings that the page shows.
@@ -97,6 +103,8 @@ pub struct Page {
     /// The player has not answered the first start yet: the ride waits, also behind the settings.
     first: bool,
     tab: Tab,
+    /// The bike came to rest at the repair shop while the settings showed.
+    counter_waits: bool,
     chosen: usize,
     /// Whether the small map goes where the player wants: not where the thumbs need the corners.
     places_the_map: bool,
@@ -131,6 +139,23 @@ impl Page {
         self.first
     }
 
+    /// Whether the player is at the counter of the repair shop.
+    #[must_use]
+    pub fn shows_counter(&self) -> bool {
+        self.shows == Shows::Counter
+    }
+
+    /// Whether nothing of the street shows.
+    pub(crate) fn covers_everything(&self) -> bool {
+        self.shows_first_start() || self.shows_counter()
+    }
+
+    /// Whether what the player asks for may come over what they see now.
+    fn can_show(&self, ask: Ask) -> bool {
+        let settings = matches!(ask, Ask::Press(Press::Open));
+        !self.covers_the_ride() || settings && (self.shows_map() || self.shows_first_start())
+    }
+
     pub(crate) fn ask_first(&mut self) {
         self.shows = Shows::FirstStart;
         self.first = true;
@@ -146,7 +171,7 @@ impl Page {
     }
 
     fn stops_the_ride(&self) -> bool {
-        self.first || self.shows_map() || self.takes_pictures()
+        self.first || self.shows_map() || self.takes_pictures() || self.shows_counter()
     }
 
     /// Goes back to what the player saw before the settings, or to the ride.
@@ -394,6 +419,10 @@ pub enum Press {
     Pick(Quality),
     /// Changes the language on the first start.
     OtherLanguage,
+    /// Chooses something at the counter.
+    Choose(Goods),
+    /// Pays for it.
+    Pay(Pays),
 }
 
 /// The whole page.
@@ -430,6 +459,7 @@ impl Plugin for SettingsPagePlugin {
             .add_message::<PhotoAsk>()
             .init_resource::<OnButtons>()
             .add_message::<Flip>()
+            .init_resource::<Chosen>()
             .add_systems(Startup, build_page)
             .add_systems(PreUpdate, drive.in_set(PageInput).after(InputSystems))
             .add_systems(Update, (fit, (show, write, mark).run_if(page_shown)));
@@ -655,6 +685,12 @@ enum Ask {
     OtherTab {
         forward: bool,
     },
+    /// Goes to the other way to pay.
+    OtherPay,
+    /// Pays the way that has the light edge.
+    Pay,
+    /// The driver stopped at the counter.
+    Counter,
 }
 
 /// What the keyboard and the gamepads ask.
@@ -686,6 +722,11 @@ fn ask_of_buttons(page: &Page, keys: &ButtonInput<KeyCode>, pads: &[&Gamepad]) -
         Shows::Photo if asks(&[Enter], &[South]) => Some(Ask::Press(Press::Shoot)),
         Shows::Photo if asks(&[KeyB], &[West]) => Some(Ask::Press(Press::HideButtons)),
         Shows::Photo => closes(&[Escape, KeyF], &[East, Start]),
+        Shows::Counter if asks(&[ArrowDown, KeyS, ArrowUp, KeyW], &[DPadDown, DPadUp]) => {
+            Some(Ask::OtherPay)
+        }
+        Shows::Counter if asks(&[Enter], &[South]) => Some(Ask::Pay),
+        Shows::Counter => closes(&[Escape, KeyP], &[Start, East]).or_else(turn),
         _ if asks(&[CAMERA_KEY], &[Select]) => Some(Ask::NextCamera),
         Shows::Ride if asks(&[KeyM], &[DPadUp]) => Some(Ask::Press(Press::OpenMap)),
         Shows::Ride if asks(&[KeyF], &[DPadDown]) => Some(Ask::Press(Press::OpenPhoto)),
@@ -744,6 +785,7 @@ fn drive(
     ),
     (album, mut photo): (Option<Res<Album>>, MessageWriter<PhotoAsk>),
     (mut seats, mut steps): (MessageWriter<ChangeSeat>, ResMut<Steps>),
+    (mut stops, mut till): (MessageReader<AtTheCounter>, Till),
     (mut controls, mut look, mut captured): (ResMut<Controls>, ResMut<LookInput>, ResMut<Captured>),
 ) {
     let (window, mut cursor) = window.into_inner();
@@ -766,17 +808,29 @@ fn drive(
     let pressed = pointers.chain(clicked.flatten()).filter_map(|at| part_at(at).map(Ask::Press));
     // Only the desktop game has an album, and so the picture mode.
     let offers = |ask: &Ask| album.is_some() || *ask != Ask::Press(Press::OpenPhoto);
-    let asks: Vec<_> = pressed.chain(ask_of_buttons(&page, &keys, &pads)).filter(offers).collect();
+    let asks: Vec<_> = stops
+        .read()
+        .map(|_| Ask::Counter)
+        .chain(pressed)
+        .chain(ask_of_buttons(&page, &keys, &pads))
+        .filter(offers)
+        .collect();
     for ask in asks {
         match ask {
-            Ask::Press(press @ (Press::Open | Press::OpenMap | Press::OpenPhoto))
-                if !page.covers_the_ride() || press == Press::Open && !page.is_open() =>
+            // The settings do not stop the ride, so the bike can come to rest at the shop behind them.
+            Ask::Counter if page.is_open() => page.counter_waits = true,
+            Ask::Counter | Ask::Press(Press::Open | Press::OpenMap | Press::OpenPhoto)
+                if page.can_show(ask) =>
             {
-                page.shows = match press {
-                    Press::OpenMap => Shows::Map,
-                    Press::OpenPhoto => Shows::Photo,
+                page.shows = match ask {
+                    Ask::Counter => Shows::Counter,
+                    Ask::Press(Press::OpenMap) => Shows::Map,
+                    Ask::Press(Press::OpenPhoto) => Shows::Photo,
                     _ => Shows::Settings,
                 };
+                if page.shows_counter() {
+                    till.open();
+                }
                 // The page takes the hands off the bike and frees the mouse.
                 *controls = Controls::default();
                 steps.0 = Push::default();
@@ -802,6 +856,10 @@ fn drive(
                     choices.quality.choose(kept);
                 }
                 page.close();
+                if take(&mut page.counter_waits) {
+                    page.shows = Shows::Counter;
+                    till.open();
+                }
                 page.held = !resting;
             }
             Ask::Press(Press::Turn(tab)) if page.is_open() => page.turn_to(tab),
@@ -825,13 +883,18 @@ fn drive(
             Ask::Press(Press::OtherLanguage) if page.shows_first_start() => {
                 choices.change(Row::Language, true);
             }
+            Ask::Press(Press::Choose(goods)) if page.shows_counter() => till.choose(goods),
+            Ask::Press(Press::Pay(pays)) if page.shows_counter() => till.pay(pays),
+            Ask::Turn { forward } if page.shows_counter() => till.turn(forward),
+            Ask::OtherPay => till.pay_the_other_way(),
+            Ask::Pay => till.pay_as_marked(),
             Ask::Turn { forward } if page.shows_first_start() => {
                 choices.change(Row::Picture, forward)
             }
             Ask::Down(rows) => page.chosen = page.below(rows),
             Ask::Turn { forward } => choices.change(Row::ALL[page.chosen], forward),
             Ask::NextCamera => *choices.camera = choices.camera.next(),
-            Ask::Press(_) => {}
+            Ask::Press(_) | Ask::Counter => {}
         }
         if page.stops_the_ride() {
             clock.pause();
@@ -849,7 +912,7 @@ fn show(
 ) {
     let seen = |yes| if yes { Visibility::Inherited } else { Visibility::Hidden };
     panel.set_if_neq(seen(page.is_open()));
-    opener.set_if_neq(seen(!page.is_open() && !page.takes_pictures() && !page.shows_first_start()));
+    opener.set_if_neq(seen(!page.is_open() && !page.takes_pictures() && !page.covers_everything()));
 }
 
 /// Writes the words in the language of the player, with the value of each setting.

@@ -10,7 +10,7 @@ use benskin::{
     client::Client,
     ground::Shape,
     hazard::{goat, pothole},
-    parts::{Damage, Obstructs, WORKSHOP},
+    parts::{Damage, Obstructs},
     props::bench,
     purse::Purse,
     runaway::Prices,
@@ -23,7 +23,6 @@ use benskin_sim::{
     relief::Relief,
     riding::Handling,
     tariffs::Tariffs,
-    wallet::Wallet,
 };
 use bevy::{prelude::*, time::TimeUpdateStrategy};
 
@@ -136,34 +135,6 @@ fn a_bent_wheel_pulls_and_a_bent_mudguard_slows_the_bike() {
     assert!(straight.x.abs() < 0.1 && slow < 0.9 * fast, "{slow} m/s, not {fast}");
     let (both, slow) = ride(Broken::default().with(Part::Wheel).with(Part::Mudguard), tariffs);
     assert!(both.x > 1.0 && slow < 0.9 * fast, "{both} at {slow} m/s");
-}
-
-#[test]
-fn a_stop_at_the_workshop_repairs_the_bike_and_keeps_the_client() {
-    let tariffs = Tariffs::shipped().unwrap();
-    let broken = Broken::default().with(Part::Seat).with(Part::Mirror);
-    let price: i64 = broken.parts().map(|part| part.price(&tariffs.repairs)).sum();
-    let mut app = new_app(broken, tariffs);
-    app.world_mut().resource_mut::<Purse>().update(|wallet| wallet.cash = 1_000);
-    put_the_bike(&mut app, WORKSHOP.x + 3.5, WORKSHOP.y);
-    hold(&mut app, STAY, 60);
-    assert_eq!(damage(&mut app), broken, "the repair takes a moment");
-    hold(&mut app, STAY, 120);
-    assert!(damage(&mut app).is_empty());
-    let wallet = app.world().resource::<Purse>().wallet();
-    assert_eq!(wallet, Wallet { cash: 1_000 - price, mobile: 0 });
-    let world = app.world_mut();
-    assert_eq!(world.query::<&Client>().iter(world).count(), 1);
-}
-
-#[test]
-fn a_driver_without_money_keeps_the_broken_parts() {
-    let broken = Broken::default().with(Part::Wheel);
-    let mut app = new_app(broken, Tariffs::shipped().unwrap());
-    put_the_bike(&mut app, WORKSHOP.x + 3.5, WORKSHOP.y);
-    hold(&mut app, STAY, 200);
-    assert_eq!(damage(&mut app), broken);
-    assert_eq!(app.world().resource::<Purse>().wallet(), Wallet::default());
 }
 
 #[test]

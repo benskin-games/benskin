@@ -15,8 +15,7 @@ use crate::{
     bike::{self, Bike, Driven},
     client::Client,
     ground::{Ground, Shape},
-    purse::{self, Purse, Stop},
-    runaway::Prices,
+    purse,
 };
 
 /// Size of the workshop, in metres.
@@ -44,7 +43,7 @@ pub struct Obstructs(pub Obstacle);
 
 /// The player's bike crashed hard enough to break something.
 #[derive(Message, Debug, Clone, Copy, PartialEq)]
-struct Crashed(Crash);
+pub(crate) struct Crashed(Crash);
 
 /// The player's bike hit something that is gone before [`crash`] looks for it.
 #[derive(Message, Debug, Clone, Copy, PartialEq)]
@@ -60,9 +59,9 @@ pub struct PartBroke(pub Part);
 
 /// Decides which hits break something.
 #[derive(Resource)]
-struct Luck(Rng);
+pub(crate) struct Luck(Rng);
 
-/// Breaks parts, and lets the player repair them.
+/// Breaks parts. `counter.rs` repairs them.
 pub struct PartsPlugin;
 
 impl Plugin for PartsPlugin {
@@ -74,7 +73,7 @@ impl Plugin for PartsPlugin {
             .add_systems(Startup, build_the_workshop)
             // `drive` forgets how fast the bike came at an obstacle.
             .add_systems(FixedUpdate, crash.before(bike::drive))
-            .add_systems(FixedUpdate, (take_hits, repair).chain().after(purse::end_the_day));
+            .add_systems(FixedUpdate, take_hits.after(purse::end_the_day));
     }
 }
 
@@ -144,7 +143,7 @@ fn crash(
     }
 }
 
-fn take_hits(
+pub(crate) fn take_hits(
     time: Res<Time>,
     mut damage: Single<&mut Damage, With<Bike>>,
     mut crashed: MessageReader<Crashed>,
@@ -166,26 +165,5 @@ fn take_hits(
                 info!("{crash:?} broke a part: {part:?}");
             }
         }
-    }
-}
-
-/// A client on board waits, as at the kiosk.
-pub(crate) fn repair(
-    time: Res<Time>,
-    prices: Res<Prices>,
-    bike: Single<(&Transform, &LinearVelocity, &mut Damage), With<Bike>>,
-    mut purse: ResMut<Purse>,
-    mut clients: Query<&mut Client>,
-    mut stop: Local<Stop>,
-) {
-    let (place, velocity, mut damage) = bike.into_inner();
-    if !stop.is_served((place, velocity), WORKSHOP, time.delta_secs()) {
-        return;
-    }
-    let mut visit = None;
-    purse.update(|wallet| visit = damage.0.repair(wallet, &prices.0));
-    if let Some(visit) = visit {
-        clients.iter_mut().for_each(|mut client| client.comfort_mut().wait(visit.delay));
-        info!("the workshop repaired the bike for {} FCFA", visit.repair);
     }
 }

@@ -12,7 +12,7 @@ use crate::{
     riding::TOP_SPEED,
     shop::{self, Item, Kit},
     tariffs::Tariffs,
-    wallet::Wallet,
+    wallet::{Pays, Wallet},
     weather::{Sky, Weather},
 };
 
@@ -240,7 +240,7 @@ pub fn play_under(sky: &Sky, driver: impl Into<Driver>, tariffs: &Tariffs, seed:
         if parts.f32() < CRASH_CHANCE * broken.holes_hit(is_dark) {
             broken = broken.and(crash(&mut parts));
         }
-        if repairs_at_once && let Some(visit) = broken.repair(&mut wallet, tariffs) {
+        if repairs_at_once && let Some(visit) = broken.repair(Pays::Both, &mut wallet, tariffs) {
             elapsed += visit.delay;
         }
 
@@ -251,7 +251,7 @@ pub fn play_under(sky: &Sky, driver: impl Into<Driver>, tariffs: &Tariffs, seed:
         }
 
         if let Some(item) = buys
-            && let Ok(visit) = shop::buy(item, &mut kit, &mut wallet, tariffs)
+            && let Ok(visit) = shop::buy(item, Pays::Both, &mut kit, &mut wallet, tariffs)
         {
             elapsed += visit.delay;
         }

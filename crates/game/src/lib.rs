@@ -17,6 +17,8 @@ pub mod chase;
 pub mod chase_view;
 pub mod client;
 pub mod clouds;
+pub mod counter;
+pub mod counter_page;
 pub mod crossing;
 pub mod crossing_view;
 pub mod dashboard;
@@ -67,6 +69,7 @@ pub mod rides;
 mod round;
 pub mod runaway;
 pub mod runaway_view;
+pub mod savings;
 pub mod settings;
 pub mod settings_page;
 mod shade;
@@ -115,7 +118,7 @@ impl Plugin for SimulationPlugin {
             edge::EdgePlugin,
             ground::GroundPlugin,
             (hazard::HazardPlugin, headlamp::HeadlampPlugin),
-            parts::PartsPlugin,
+            (parts::PartsPlugin, counter::CounterPlugin),
             props::PropsPlugin,
             purse::PursePlugin,
             rides::RidesPlugin,
