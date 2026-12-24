@@ -49,6 +49,7 @@ pub mod lamps;
 pub mod look;
 pub mod mini_map;
 mod mirror;
+mod mirror_copies;
 pub mod money_plate;
 pub mod officers;
 pub mod on_foot;
