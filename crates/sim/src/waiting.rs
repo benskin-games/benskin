@@ -1,0 +1,134 @@
+//! Where people wait for a moto-taxi beside the lanes, away from the main street.
+//!
+//! On the main street, `traffic::waiting_place` says where they wait. Places are in metres, as
+//! `(x, z)` on the ground.
+
+use fastrand::Rng;
+
+use crate::{
+    map::{HALF_WIDTH, Lot, Map, STRIP, Street},
+    traffic::BESIDE_THE_ROAD,
+};
+
+/// A client waits at least and at most this far from the driver, in metres: they never appear in
+/// front of him, and he meets them after a short ride.
+pub const NEAR_THE_DRIVER: (f32, f32) = (60.0, 150.0);
+/// One place for each of these metres of a lane.
+const APART: f32 = 8.0;
+/// Nobody waits closer than this to a crossing, in metres.
+const FREE_CROSSING: f32 = 8.0;
+/// The room that a person needs around the middle of their place, in metres.
+const ROOM: f32 = 0.5;
+
+/// Every place beside a lane where someone can wait.
+#[derive(Debug, Clone, PartialEq)]
+pub struct WaitingPlaces {
+    main: Vec<Street>,
+    beside: Vec<(f32, f32)>,
+}
+
+impl WaitingPlaces {
+    /// The places of this map, on ground where nothing stands.
+    #[must_use]
+    pub fn of(map: &Map) -> Self {
+        let (main, lanes): (Vec<Street>, Vec<Street>) =
+            map.streets.iter().partition(|street| street.main);
+        let mut places = Self { main, beside: Vec::new() };
+        let crossings = map.crossings();
+        let mut taken: Vec<Lot> = map.buildings().into_iter().map(|it| it.area).collect();
+        taken.extend(map.vehicles().into_iter().map(|it| it.area));
+        taken.extend(map.objects().iter().filter_map(|it| it.solid().map(Lot::from)));
+        let is_free = |&(x, z): &(f32, f32)| {
+            let near = |at: &(f32, f32)| (at.0 - x).hypot(at.1 - z) < FREE_CROSSING;
+            map.has_ground(x, z)
+                && !crossings.iter().any(near)
+                && !lanes.iter().any(|lane| lane.area(HALF_WIDTH).contains(x, z))
+                && taken.iter().all(|lot| lot.distance(x, z) > ROOM)
+        };
+        let steps = |lane: &Street| 1..(lane.length() / APART) as u16;
+        let beside = lanes.iter().flat_map(|lane| {
+            steps(lane).flat_map(move |step| {
+                [-1.0, 1.0].map(|side| {
+                    lane.point(f32::from(step) * APART, side * (HALF_WIDTH + BESIDE_THE_ROAD))
+                })
+            })
+        });
+        let beside: Vec<_> =
+            beside.filter(is_free).filter(|&at| places.is_beside_a_lane(at)).collect();
+        places.beside = beside;
+        places
+    }
+
+    /// Whether `x`, `z` is away from the main street and its sides.
+    #[must_use]
+    pub fn is_beside_a_lane(&self, (x, z): (f32, f32)) -> bool {
+        !self.main.iter().any(|street| street.area(STRIP).contains(x, z))
+    }
+
+    /// Where the next client waits while the driver is at `driver`. `None` when he is on the main
+    /// street, or when no lane is near. `turn` counts the people who waited before.
+    #[must_use]
+    pub fn near(&self, driver: (f32, f32), seed: u64, turn: u32) -> Option<(f32, f32)> {
+        if !self.is_beside_a_lane(driver) {
+            return None;
+        }
+        let (least, most) = NEAR_THE_DRIVER;
+        let away = |at: &(f32, f32)| (at.0 - driver.0).hypot(at.1 - driver.1);
+        let near: Vec<_> =
+            self.beside.iter().filter(|at| (least..most).contains(&away(at))).collect();
+        let mut rng = Rng::with_seed(seed ^ u64::from(turn).wrapping_mul(0x9E37_79B9_7F4A_7C15));
+        rng.choice(near).copied()
+    }
+}
+
+#[cfg(test)]
+mod tests {
+    use super::*;
+
+    #[test]
+    fn someone_waits_near_every_lane() {
+        let map = Map::first(21);
+        let places = WaitingPlaces::of(&map);
+        let lanes = map.streets.iter().filter(|street| !street.main);
+        for lane in lanes {
+            let driver = lane.point(lane.length() / 2.0, 0.0);
+            if !places.is_beside_a_lane(driver) {
+                continue;
+            }
+            for turn in 0..20 {
+                let (x, z) = places.near(driver, 3, turn).unwrap();
+                let away = (x - driver.0).hypot(z - driver.1);
+                assert!((60.0..150.0).contains(&away), "{away} m from the driver at {driver:?}");
+            }
+        }
+    }
+
+    #[test]
+    fn nobody_waits_in_a_house_or_on_a_road() {
+        let map = Map::first(21);
+        let places = WaitingPlaces::of(&map);
+        assert!(places.beside.len() > 200, "only {} places", places.beside.len());
+        let buildings = map.buildings();
+        for &(x, z) in &places.beside {
+            assert!(!buildings.iter().any(|it| it.area.contains(x, z)), "in a house at {x}, {z}");
+            let on_it = |it: &&Street| it.area(HALF_WIDTH).contains(x, z);
+            assert!(!map.streets.iter().any(|it| on_it(&it)), "on a road at {x}, {z}");
+        }
+    }
+
+    #[test]
+    fn beside_the_main_street_the_lanes_offer_nobody() {
+        let places = WaitingPlaces::of(&Map::first(21));
+        assert_eq!(places.near((2.0, -40.0), 3, 0), None);
+    }
+
+    #[test]
+    fn clients_wait_in_many_places() {
+        let places = WaitingPlaces::of(&Map::first(21));
+        let mut seen: Vec<_> =
+            (0..20).filter_map(|turn| places.near((-306.0, -10.0), 3, turn)).collect();
+        seen.sort_by(|one, other| one.0.total_cmp(&other.0));
+        seen.dedup();
+        assert!(seen.len() > 10, "only {} places", seen.len());
+    }
+}

@@ -231,14 +231,18 @@ impl Look {
                 Level::Full => Reach { whole: 120.0, middle: 500.0 },
             };
         }
+        let is_tall = matches!(self, Self::Building(BuildingKind::TwoStorey, _));
         match (level, self.is_small()) {
+            // Two of them can face each other across a street, with 2,000 triangles each.
+            (Level::Least, false) if is_tall => Reach { whole: 11.0, middle: 65.0 },
+            (Level::Light, false) if is_tall => Reach { whole: 12.0, middle: 78.0 },
             (Level::Least, true) => Reach { whole: 4.0, middle: 25.0 },
             // Every packet on the shelves of a shop is a part, so shops are the heaviest of all.
             (Level::Least, false) if self.sells() => Reach { whole: 9.0, middle: 65.0 },
             (Level::Least, false) => Reach { whole: 14.0, middle: 65.0 },
             (Level::Light, true) => Reach { whole: 5.0, middle: 35.0 },
             (Level::Light, false) if self.sells() => Reach { whole: 11.0, middle: 78.0 },
-            (Level::Light, false) => Reach { whole: 16.0, middle: 78.0 },
+            (Level::Light, false) => Reach { whole: 15.0, middle: 78.0 },
             (Level::Medium, true) => Reach { whole: 40.0, middle: 110.0 },
             (Level::Medium, false) => Reach { whole: 60.0, middle: 180.0 },
             (Level::Strong, true) => Reach { whole: 80.0, middle: 250.0 },
@@ -248,12 +252,18 @@ impl Look {
         }
     }
 
-    /// The middle of each glass bulb, in metres from the origin of the look. A look without any
-    /// gives no light.
-    #[must_use]
-    pub fn bulbs(self) -> &'static [Vec3] {
-        let Self::Building(kind, edition) = self else { return &[] };
+    /// The middle of each bulb that lights what it sells, in the space of its `parts`, in metres:
+    /// up from the ground, and in front of the wall. `lamps.rs` makes the light.
+    pub(crate) fn bulbs(self) -> &'static [Vec3] {
+        let (kind, edition) = match self {
+            Self::Building(kind, edition) => (kind, edition),
+            Self::Kiosk => return const { &[Vec3::new(0.0, 1.95, 1.4)] },
+            Self::Workshop => return const { &[Vec3::new(0.0, 2.3, 1.4)] },
+            _ => return &[],
+        };
+        // Each model of a shop has a bulb on a wire here.
         match (kind, edition) {
+            (BuildingKind::PoliceHut, _) => const { &[Vec3::new(0.0, 1.95, 1.4)] },
             (BuildingKind::Shop, 0) => const { &[Vec3::new(-0.75, 2.18, 1.93)] },
             (BuildingKind::Shop, 1) => const { &[Vec3::new(-0.55, 2.02, 2.49)] },
             (BuildingKind::Shop, 2) => const { &[Vec3::new(0.0, 2.2, 2.21)] },
@@ -264,10 +274,25 @@ impl Look {
             (BuildingKind::Callbox, _) => const { &[Vec3::new(0.22, 1.86, 0.49)] },
             (BuildingKind::Stall, 0) => const { &[Vec3::new(0.3, 1.86, 0.8)] },
             (BuildingKind::Stall, _) => const { &[Vec3::new(0.3, 1.86, 0.78)] },
-            (BuildingKind::Goods, 1) => const { &[Vec3::new(-1.0, 1.86, 0.78)] },
             (BuildingKind::Kitchen, _) => const { &[Vec3::new(0.2, 1.9, 1.15)] },
+            // On the pole of the parasol, but for the stand of cloth, which has its own.
+            (BuildingKind::Goods, 0) => const { &[Vec3::new(-1.2, 1.7, 0.2)] },
+            (BuildingKind::Goods, 1) => const { &[Vec3::new(-1.0, 1.86, 0.78)] },
+            (BuildingKind::Goods, 2) => const { &[Vec3::new(-1.7, 1.7, 0.1)] },
+            (BuildingKind::Goods, _) => const { &[Vec3::new(-0.6, 1.7, 0.2)] },
             _ => &[],
         }
+    }
+
+    /// The parasol that a bulb hangs under. Its cloth lets the light through.
+    pub(crate) fn lit_cloth(self) -> Option<(Vec3, Part)> {
+        let &bulb = self.bulbs().first()?;
+        // A parasol further away than its pole has no bulb.
+        let is_over_it = |part: &Part| {
+            matches!(part, Part::Model(name, place) if name.starts_with("prop-parasol")
+                && place.translation.xz().distance(bulb.xz()) < 0.5)
+        };
+        Some((bulb, self.parts().into_iter().find(is_over_it)?))
     }
 
     /// What it is made of. Its front looks towards `+z`.

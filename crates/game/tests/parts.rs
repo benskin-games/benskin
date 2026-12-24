@@ -17,7 +17,7 @@ use benskin::{
 };
 use benskin_sim::{
     crash::Obstacle,
-    map::Area,
+    map::{Area, Lot},
     parts::{Broken, Part},
     relief::Relief,
     riding::Handling,
@@ -87,24 +87,24 @@ fn ride(broken: Broken, tariffs: &Tariffs) -> (Vec3, f32) {
 }
 
 /// The first line beside the main street on which nothing stands, whatever the map puts there.
-fn clear_line() -> Option<f32> {
+fn clear_line() -> f32 {
     let map = street::map();
-    let trunks = map.objects().into_iter().filter_map(|it| it.solid());
+    let trunks = map.objects().into_iter().filter_map(|it| it.solid()).map(Lot::from);
     let vehicles = map.vehicles().into_iter().map(|it| it.area);
     let buildings = map.buildings().into_iter().map(|it| it.area);
     let solid: Vec<_> = buildings.chain(vehicles).chain(trunks).collect();
-    (20_u8..60).map(f32::from).find(|x| {
+    let found = (20_u8..60).map(f32::from).find(|x| {
         let line = Area { low: (x - 1.5, -35.0), high: (x + 1.5, 3.0) };
-        solid.iter().all(|it| !it.overlaps(&line))
-    })
+        solid.iter().all(|it| !it.overlaps(line))
+    });
+    assert!(found.is_some(), "something stands on every line beside the street");
+    found.unwrap_or_default()
 }
 
 /// Rides over this many potholes with a client who never gets off, and stops gently after each.
 fn over_potholes(controls: Controls, count: u16, tariffs: Tariffs) -> Broken {
     let mut app = new_app(Broken::default(), tariffs);
-    let line = clear_line();
-    assert!(line.is_some(), "something stands on every line beside the street");
-    let x = line.unwrap_or_default();
+    let x = clear_line();
     app.world_mut().spawn(pothole(x, -14.0));
     for _ in 0..count {
         let world = app.world_mut();
@@ -178,13 +178,14 @@ fn the_night_repairs_the_bike_and_the_driver_pays() {
 }
 
 /// Something solid across the street, 16 m ahead. Without more, it is a wall.
-fn block() -> impl Bundle {
-    let place = Transform::from_xyz(20.0, 1.0, -16.0);
+fn block(x: f32) -> impl Bundle {
+    let place = Transform::from_xyz(x, 1.0, -16.0);
     (RigidBody::Static, Collider::cuboid(8.0, 4.0, 1.0), place)
 }
 
-/// How many parts break at this throttle in a crash into this obstacle.
+/// How many parts break at this throttle in a crash into this obstacle, across this line.
 fn crash(
+    x: f32,
     controls: Controls,
     obstacle: impl Bundle,
     with_a_client: bool,
@@ -197,7 +198,7 @@ fn crash(
         clients.into_iter().for_each(|client| world.entity_mut(client).despawn());
     }
     world.spawn(obstacle);
-    put_the_bike(&mut app, 20.0, 0.0);
+    put_the_bike(&mut app, x, 0.0);
     for _ in 0..300 {
         // Farther on, a bike that rides through would meet a building.
         if place(&mut app).z > -19.0 {
@@ -209,25 +210,25 @@ fn crash(
 
 #[test]
 fn speed_people_and_the_obstacle_make_a_crash_worse() {
-    let tariffs = &Tariffs::shipped().unwrap();
-    let wall = crash(FULL, block(), false, tariffs);
+    let (x, tariffs) = (clear_line(), &Tariffs::shipped().unwrap());
+    let wall = crash(x, FULL, block(x), false, tariffs);
     assert!((2..=3).contains(&wall), "{wall} parts at a wall");
-    let loaded = crash(FULL, block(), true, tariffs);
+    let loaded = crash(x, FULL, block(x), true, tariffs);
     assert!((3..=4).contains(&loaded), "{loaded} parts at a wall with a client");
-    let vehicle = crash(FULL, (block(), Obstructs(Obstacle::Vehicle)), true, tariffs);
+    let vehicle = crash(x, FULL, (block(x), Obstructs(Obstacle::Vehicle)), true, tariffs);
     assert!((1..=3).contains(&vehicle), "{vehicle} parts at a vehicle with a client");
-    let slow = crash(GENTLE, block(), false, tariffs);
+    let slow = crash(x, GENTLE, block(x), false, tariffs);
     assert!(slow <= 1, "{slow} parts at a wall for a slow driver");
-    assert_eq!(crash(GENTLE, (block(), Obstructs(Obstacle::Cart)), true, tariffs), 0);
+    assert_eq!(crash(x, GENTLE, (block(x), Obstructs(Obstacle::Cart)), true, tariffs), 0);
 }
 
 #[test]
 fn what_gives_way_is_never_a_wall() {
-    let tariffs = &Tariffs::shipped().unwrap();
+    let (x, tariffs) = (clear_line(), &Tariffs::shipped().unwrap());
     let broken = [
-        crash(FULL, goat(20.0, -16.0), true, tariffs),
-        crash(FULL, bench(20.0, -16.0), true, tariffs),
-        crash(FULL, (block(), Motorbike), true, tariffs),
+        crash(x, FULL, goat(x, -16.0), true, tariffs),
+        crash(x, FULL, bench(x, -16.0), true, tariffs),
+        crash(x, FULL, (block(x), Motorbike), true, tariffs),
     ];
     assert!(broken.iter().all(|&parts| parts <= 1), "{broken:?} parts");
 }

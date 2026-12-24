@@ -5,7 +5,7 @@ use std::time::Duration;
 use avian3d::prelude::*;
 use benskin::{
     SimulationPlugin,
-    bike::{Bike, Controls, Feel},
+    bike::{Bike, Controls, Feel, Fitted},
     client::{Client, Passenger},
     ground::Shape,
     hazard::{Puddle, pothole},
@@ -17,6 +17,7 @@ use benskin_sim::{
     comfort::Mood,
     relief::Relief,
     riding::Handling,
+    shop::{Item, Kit},
     weather::{Sky, Weather},
 };
 use bevy::{prelude::*, time::TimeUpdateStrategy};
@@ -111,6 +112,29 @@ fn the_street_soaks_in_the_rain_and_dries_after_it() {
     }
     assert_eq!(app.world().resource::<Wetness>().0, 0.0);
     assert_eq!(puddles(&mut app).len(), dry);
+}
+
+/// A bump that a client only forgives in the shade, in metres per second.
+const JOLT: f32 = 3.25;
+
+/// The mood of a client whom one bump shakes in the sun.
+fn shaken(kit: Kit) -> Option<Mood> {
+    let mut app = flat(Weather::StrongSun, 0.0);
+    let world = app.world_mut();
+    world.query::<&mut Fitted>().iter_mut(world).for_each(|mut fitted| fitted.0 = kit);
+    app.update();
+    let world = app.world_mut();
+    let mut bikes = world.query_filtered::<&mut LinearVelocity, With<Bike>>();
+    bikes.iter_mut(world).for_each(|mut velocity| velocity.y = JOLT);
+    app.update();
+    mood(&mut app)
+}
+
+#[test]
+fn an_umbrella_keeps_a_client_calm_in_the_sun() {
+    let bare = shaken(Kit::default());
+    assert!(bare.is_some_and(|mood| mood != Mood::Calm), "{bare:?}");
+    assert_eq!(shaken(Kit::default().with(Item::Umbrella)), Some(Mood::Calm));
 }
 
 /// Steers at full throttle through a place that only rain fills.
