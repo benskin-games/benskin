@@ -13,6 +13,7 @@ use crate::{
     add_game_plugins, daylight,
     hud::HintWordsPlugin,
     look::{self, LookPlugin},
+    mini_map::{self, MiniMapPlugin},
     quality,
     settings::{self, SettingsPlugin},
     settings_page::SettingsPagePlugin,
@@ -51,6 +52,7 @@ pub fn main() -> AppExit {
         SettingsPlugin::new(settings::platform_store()),
         SettingsPagePlugin,
         HintWordsPlugin,
+        MiniMapPlugin::new(mini_map::platform_store()),
     ));
     if let Some(hour) = daylight::asked_hour() {
         app.insert_resource(FirstHour(hour));

@@ -1,4 +1,4 @@
-//! Opens the settings page and changes the camera, without a window.
+//! Opens the settings page and the map, without a window.
 
 use std::time::Duration;
 
@@ -9,14 +9,18 @@ use benskin::{
     ground::Shape,
     hud::{HintWordsPlugin, HudPlugin},
     look::{Captured, LookPlugin, LookSettings, MemoryLookStore},
+    mini_map::{Found, MiniMapPlugin},
+    police::Check,
     quality::{MemoryQualityStore, QualityChoice, QualityPlugin},
     settings::{SettingsPlugin, Spoken},
     settings_page::{Page, Press, SettingsPagePlugin},
-    store::MemoryStore,
+    store::{MemoryStore, TextStore},
     touch::Halves,
     view::ViewPlugin,
 };
-use benskin_sim::{quality::Quality, relief::Relief, story::Language};
+use benskin_sim::{
+    checkpoint::Officer, known::Road, quality::Quality, relief::Relief, story::Language,
+};
 use bevy::{
     a11y::AccessibilityPlugin,
     camera::CameraPlugin,
@@ -39,6 +43,11 @@ const SCREEN: Vec2 = Vec2::new(844.0, 390.0);
 
 /// The whole game but its window, on flat ground, with a bike that stands still.
 fn new_app() -> App {
+    app_with_map(MemoryStore::default())
+}
+
+/// The same, with the shortcuts of this store.
+fn app_with_map(map: MemoryStore) -> App {
     let mut app = App::new();
     app.add_plugins((MinimalPlugins, TransformPlugin, InputPlugin))
         .add_plugins((AssetPlugin::default(), ImagePlugin::default(), CameraPlugin))
@@ -56,6 +65,7 @@ fn new_app() -> App {
             SettingsPlugin::new(MemoryStore::default()),
             SettingsPagePlugin,
             HintWordsPlugin,
+            MiniMapPlugin::new(map),
         ))
         .insert_resource(TimeUpdateStrategy::ManualDuration(Duration::from_millis(16)))
         .insert_resource(Shape(Relief::flat()));
@@ -105,7 +115,11 @@ fn touch(app: &mut App, phase: TouchPhase, position: Vec2) {
 fn button(app: &mut App, wanted: Press) -> (Vec2, bool) {
     let world = app.world_mut();
     let mut buttons = world.query::<(&Press, &UiGlobalTransform, &InheritedVisibility)>();
-    let found = buttons.iter(world).find(|(press, ..)| **press == wanted);
+    // The page and the large map each have a button that closes them.
+    let found = buttons
+        .iter(world)
+        .filter(|(press, ..)| **press == wanted)
+        .max_by_key(|(.., visible)| visible.get());
     found.map_or((Vec2::NAN, false), |(_, place, visible)| (place.translation, visible.get()))
 }
 
@@ -307,4 +321,84 @@ fn the_page_hides_the_words_of_the_hints() {
     frames(&mut app, 2);
     let words = words(&mut app);
     assert!(!words.iter().any(|text| text.contains("tourner")), "{words:?}");
+}
+
+fn map_open(app: &App) -> bool {
+    app.world().resource::<Page>().shows_map()
+}
+
+#[test]
+fn a_finger_makes_the_map_large_and_stops_the_ride() {
+    let mut app = new_app();
+    let ride = |app: &App| app.world().resource::<Time<Virtual>>().elapsed();
+    press(&mut app, Press::OpenMap);
+    assert!(map_open(&app) && !page_open(&app));
+    let before = ride(&app);
+    frames(&mut app, 30);
+    assert_eq!((ride(&app), app.world().resource::<Controls>()), (before, &Controls::default()));
+    press(&mut app, Press::Close);
+    frames(&mut app, 2);
+    assert!(!map_open(&app) && ride(&app) > before);
+}
+
+#[test]
+fn a_key_opens_and_closes_the_map() {
+    let mut app = new_app();
+    for close in [KeyCode::KeyM, KeyCode::Escape] {
+        tap(&mut app, KeyCode::KeyM);
+        assert!(map_open(&app));
+        tap(&mut app, close);
+        assert!(!map_open(&app) && !page_open(&app), "{close:?}");
+    }
+}
+
+#[test]
+fn the_settings_page_hides_the_map() {
+    let mut app = new_app();
+    assert!(button(&mut app, Press::OpenMap).1);
+    press(&mut app, Press::Open);
+    frames(&mut app, 2);
+    assert!(!button(&mut app, Press::OpenMap).1);
+}
+
+#[test]
+fn a_shortcut_stays_on_the_map_at_the_next_start() {
+    let store = MemoryStore::default();
+    let shortcuts = |app: &App| {
+        let map = benskin_sim::map::Map::first(1);
+        let known = &app.world().resource::<Found>().0;
+        map.streets.iter().filter(|street| known.road(street) == Some(Road::Shortcut)).count()
+    };
+    let mut app = app_with_map(store.clone());
+    assert_eq!((shortcuts(&app), store.load()), (0, None));
+    let world = app.world_mut();
+    let mut bike = world.query_filtered::<&mut Transform, With<Bike>>();
+    bike.single_mut(world).unwrap().translation = Vec3::new(-120.0, 1.0, 30.0);
+    frames(&mut app, 2);
+    assert_eq!(shortcuts(&app), 1);
+    assert_eq!(shortcuts(&app_with_map(store)), 1);
+}
+
+/// All that the map draws: where each part is, and whether it shows.
+fn on_the_map(app: &mut App) -> Vec<(IVec2, bool)> {
+    let world = app.world_mut();
+    let mut maps = world.query::<(&Press, &Children)>();
+    let map = maps.iter(world).find(|(press, _)| **press == Press::OpenMap);
+    let parts: Vec<Entity> = map.into_iter().flat_map(|(_, parts)| parts.iter()).collect();
+    let mut places = world.query::<(&UiGlobalTransform, &InheritedVisibility)>();
+    let parts = parts.into_iter().filter_map(|part| places.get(world, part).ok());
+    parts.map(|(place, visible)| (place.translation.round().as_ivec2(), visible.get())).collect()
+}
+
+/// Reading the clues in the street must stay useful.
+#[test]
+fn the_map_never_shows_the_police() {
+    let mut app = new_app();
+    let before = on_the_map(&mut app);
+    // The main street, the repair shop and the driver.
+    assert_eq!(before.iter().filter(|(_, shows)| *shows).count(), 3, "{before:?}");
+    let check = Check::new(Officer::Honest, 1.0, 1.0);
+    app.world_mut().spawn((check, Transform::from_xyz(7.0, 0.0, -60.0)));
+    frames(&mut app, 5);
+    assert_eq!(on_the_map(&mut app), before);
 }

@@ -7,6 +7,7 @@ pub mod contact;
 pub mod crossing;
 pub mod day;
 pub mod hazard;
+pub mod known;
 pub mod map;
 pub mod parts;
 pub mod passenger;
