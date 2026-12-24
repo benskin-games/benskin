@@ -6,7 +6,7 @@ use avian3d::prelude::*;
 use benskin::{
     SimulationPlugin,
     bike::{Bike, Controls},
-    client::Client,
+    client::{Client, Passenger},
     ground::Shape,
     purse::Purse,
     riders::{RidersPlugin, Traffic, Waving},
@@ -160,23 +160,32 @@ fn the_client_who_stays_has_the_seat_alone_again() {
 }
 
 #[test]
+fn a_full_bag_goes_behind_the_other_client() {
+    let (mut app, [first, second]) = with_two();
+    for (client, who) in [(first, Passenger::LateStudent), (second, Passenger::Grandfather)] {
+        app.world_mut().entity_mut(client).insert(who);
+    }
+    hold(&mut app, STAY, 3);
+    let clients = on_board(&mut app);
+    assert_eq!([clients[0].0, clients[1].0], [second, first]);
+}
+
+#[test]
 fn two_clients_brake_later_than_one() {
-    let stops_after = |app: &mut App| {
+    let speed = |app: &mut App| {
         let world = app.world_mut();
-        let mut bikes = world.query_filtered::<(&mut Transform, &mut LinearVelocity), With<Bike>>();
-        for (mut place, mut velocity) in bikes.iter_mut(world) {
-            place.translation = Vec3::new(0.0, 0.55, -20.0);
-            velocity.0 = Vec3::NEG_Z * 12.0;
-        }
-        // A held brake reverses after the stop, so the farthest place counts.
-        (0..200).fold(0.0, |farthest: f32, _| {
-            hold(app, Controls { throttle: -1.0, steer: 0.0 }, 1);
-            let world = app.world_mut();
-            let place = world.query_filtered::<&Transform, With<Bike>>().single(world).unwrap();
-            farthest.max(-20.0 - place.translation.z)
-        })
+        world.query_filtered::<&LinearVelocity, With<Bike>>().single(world).unwrap().length()
+    };
+    // A sudden start would shake the clients off.
+    let speed_lost = |app: &mut App, clients: usize| {
+        put_the_bike(app, Vec2::new(0.0, -10.0));
+        hold(app, Controls { throttle: 1.0, steer: 0.0 }, 130);
+        let before = speed(app);
+        hold(app, Controls { throttle: -1.0, steer: 0.0 }, 15);
+        assert_eq!(on_board(app).len(), clients);
+        before - speed(app)
     };
     let (mut two, _) = with_two();
-    let (one, two) = (stops_after(&mut new_app()), stops_after(&mut two));
-    assert!(two > one + 1.0 && two < 1.5 * one, "one client: {one} m, two: {two} m");
+    let (one, two) = (speed_lost(&mut new_app(), 1), speed_lost(&mut two, 2));
+    assert!(0.6 * one < two && two < 0.95 * one, "one client: {one} m/s, two: {two} m/s");
 }

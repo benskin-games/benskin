@@ -9,7 +9,7 @@ use fastrand::Rng;
 
 use crate::{
     bike::Bike,
-    client::{self, Client},
+    client::{self, Client, Passenger},
     riders::Waving,
     rides::{self, Places},
     runaway,
@@ -72,20 +72,26 @@ impl Plugin for SecondClientPlugin {
     }
 }
 
-/// Two clients squeeze onto the seat. One who stays alone has it all again.
-fn share_the_seat(mut clients: Query<(&mut Seat, &mut Transform), With<Client>>) {
+type WhoSits = (&'static mut Seat, &'static mut Transform, Option<&'static Passenger>);
+
+/// Two clients squeeze onto the seat, and a full bag goes to the back. One who stays alone has the
+/// seat again.
+fn share_the_seat(mut clients: Query<WhoSits, With<Client>>) {
     let count = clients.iter().count();
-    let first = clients.iter().map(|(seat, _)| seat.turn).min().unwrap_or_default();
-    for (mut seat, mut place) in &mut clients {
+    let first = clients.iter().map(|(seat, ..)| seat.turn).min().unwrap_or_default();
+    let has_a_bag = |who: Option<&Passenger>| who == Some(&Passenger::LateStudent);
+    let place = |seat: &Seat, who: Option<&Passenger>| (has_a_bag(who), seat.turn);
+    let in_front = clients.iter().map(|(seat, _, who)| place(seat, who)).min();
+    for (mut seat, mut middle, who) in &mut clients {
         let turn = seat.turn - first;
-        let behind = match (count, turn) {
-            (..=1, _) => 0.0,
-            (_, 0) => -APART,
+        let behind = match count {
+            ..=1 => 0.0,
+            _ if in_front == Some(place(&seat, who)) => -APART,
             _ => APART,
         };
         let next = Seat { turn, behind };
         if seat.set_if_neq(next) {
-            place.translation = next.middle();
+            middle.translation = next.middle();
         }
     }
 }
