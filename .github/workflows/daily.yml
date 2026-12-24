@@ -69,10 +69,18 @@ jobs:
           ref: ${{ steps.models.outputs.commit }}
           path: benskin-assets
           persist-credentials: false
-      # Its tools include Blender.
+      # Blender's site sometimes refuses this machine, so keep Blender between runs.
+      - uses: actions/cache@v4
+        with:
+          path: ~/blender
+          key: blender-${{ hashFiles('scripts/blender.sh') }}
+      - run: scripts/blender.sh ~/blender benskin-assets
       - name: Clean the models
         working-directory: benskin-assets
+        env:
+          MISE_DISABLE_TOOLS: blender
         run: |
+          export PATH="$HOME/blender:$PATH"
           mise trust
           mise install
           mise exec -- just meshes

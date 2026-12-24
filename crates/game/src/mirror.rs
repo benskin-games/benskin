@@ -25,8 +25,8 @@ const WIDEST: f32 = 1280.0;
 /// The ground just under the water shows too, so that no gap opens at the shore, in metres.
 const BELOW: f32 = 0.03;
 
-/// What the water never mirrors: the water itself, the ground, the rain, and marks for the player.
-/// The ground is flat, so it would only cost triangles.
+/// What the water never mirrors: the water itself, the ground, the grass, the rain, and marks for
+/// the player. The ground is flat and the grass is low, so they would only cost triangles.
 pub(crate) fn not_mirrored() -> RenderLayers {
     RenderLayers::layer(SEEN[1])
 }

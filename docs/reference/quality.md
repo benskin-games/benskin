@@ -32,7 +32,7 @@ same on all of them.
 
 From Medium up, the water has finer waves and mirrors the real street and its riders. While a puddle
 is within 32 metres ahead, the game draws the street a second time, from below. That picture has no
-ground and no shadows. On Least and Light, the water mirrors the colour of the sky and the dark shape
+ground, no grass and no shadows. On Least and Light, the water mirrors the colour of the sky and the dark shape
 of a rider.
 
 On Least and Light, the people, the animals and the handcart that cross the street are plain shapes
@@ -49,6 +49,17 @@ The level says from how far each one shows:
 | Medium | up to 60 m | up to 180 m | up to 40 m | up to 110 m |
 | Strong | up to 140 m | up to 440 m | up to 80 m | up to 250 m |
 | Full | up to 280 m | up to 880 m | up to 160 m | up to 500 m |
+
+Tufts of grass stand around the camera, closer to each other on the higher levels. Least and Light
+show no stones beside the roads.
+
+| Level | Tufts up to |
+|---|---|
+| Least | 18 m |
+| Light | 22 m |
+| Medium | 50 m |
+| Strong | 70 m |
+| Full | 90 m |
 
 On Least and Light, the parts of the map more than 270 m away show no buildings.
 

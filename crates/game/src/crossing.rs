@@ -5,7 +5,10 @@
 use std::f32::consts::{FRAC_PI_2, PI};
 
 use avian3d::prelude::*;
-use benskin_sim::crossing::{self as rule, Kind, Member, Party, Who, scare};
+use benskin_sim::{
+    crash::Obstacle,
+    crossing::{self as rule, Kind, Member, Party, Who, scare},
+};
 use benskin_streaming::domain::near::Band;
 use bevy::prelude::*;
 
@@ -13,6 +16,7 @@ use crate::{
     bike::{self, Bike, Motorbike},
     client::Client,
     ground::{Shape, Town},
+    parts::Obstructs,
     street,
 };
 
@@ -73,6 +77,18 @@ impl Crossing {
         self.party.kind()
     }
 
+    /// Where along the main street they cross.
+    pub(crate) fn along(&self) -> f32 {
+        self.z
+    }
+
+    /// An angry hen is after this body: when it is one of them, they all run.
+    pub(crate) fn flee(&mut self, from: Entity) {
+        if self.bodies.contains(&from) {
+            self.party.flee();
+        }
+    }
+
     /// Everyone on the road, with their place along the street.
     pub(crate) fn on_the_road(&self) -> impl Iterator<Item = (&Member, f32)> {
         let on_the_road = self.party.members().iter().filter(|member| member.is_on_the_road());
@@ -103,7 +119,12 @@ impl Plugin for CrossingPlugin {
     }
 }
 
-fn spawn(mut commands: Commands, crossings: Res<Crossings>, town: Res<Town>, shape: Res<Shape>) {
+pub(crate) fn spawn(
+    mut commands: Commands,
+    crossings: Res<Crossings>,
+    town: Res<Town>,
+    shape: Res<Shape>,
+) {
     let Crossings { seed, parties } = *crossings;
     let places = rule::places(&town.0, seed, parties, street::HALF_LENGTH - END, CLEAR);
     for (number, (kind, z)) in places.into_iter().enumerate() {
@@ -127,7 +148,12 @@ pub fn add_party(commands: &mut Commands, shape: &Shape, kind: Kind, seed: u64, 
         ));
         if who.is_solid() {
             let [length, height, width] = who.size();
-            body.insert((RigidBody::Kinematic, Collider::cuboid(width, height, length)));
+            let obstacle = if who == Who::Handcart { Obstacle::Cart } else { Obstacle::Cattle };
+            body.insert((
+                RigidBody::Kinematic,
+                Collider::cuboid(width, height, length),
+                Obstructs(obstacle),
+            ));
         }
         bodies.push(body.id());
     }
@@ -156,7 +182,7 @@ fn seen(place: &Transform, velocity: Vec3, along: f32) -> rule::Bike {
 }
 
 /// A bike far from the player has no physics, and nobody near the player sees it.
-type RealBike = (With<Motorbike>, Without<RigidBodyDisabled>, Without<Crosser>);
+pub(crate) type RealBike = (With<Motorbike>, Without<RigidBodyDisabled>, Without<Crosser>);
 type Seen = (&'static Transform, &'static LinearVelocity, Has<Bike>);
 type Body = (
     &'static mut Crosser,
