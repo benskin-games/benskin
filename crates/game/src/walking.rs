@@ -7,13 +7,14 @@
 use std::{f32::consts::FRAC_PI_2, time::Duration};
 
 use avian3d::prelude::LinearVelocity;
-use benskin_sim::quality::Quality;
+use benskin_sim::quality::Level;
 use bevy::{
     animation::RepeatAnimation, asset::AssetLoadFailedEvent, gltf::Gltf,
     platform::collections::HashMap, prelude::*, world_serialization::WorldInstanceReady,
 };
 
 use crate::{
+    chase,
     client::Passenger,
     crossing,
     hazard::{GOAT_SIZE, Goat, stay_on_the_ground},
@@ -23,6 +24,9 @@ use crate::{
     view::CREAM,
 };
 
+/// How large a zebu is, as a share of its file. The file is 1.18 m high at the shoulder, and the
+/// zebus of Cameroon are 1.3 to 1.5 m.
+pub(crate) const ZEBU: f32 = 1.15;
 /// How long one movement melts into the next.
 const MELTS: Duration = Duration::from_millis(250);
 /// Slower than this is standing, in metres per second.
@@ -35,9 +39,9 @@ const FOLLOWS: f32 = 12.0;
 const TURNING: f32 = 6.0;
 /// Radius of a wheel of the handcart, in metres.
 const WHEEL_RADIUS: f32 = 0.33;
-/// On the lowest tier, a model is only drawn nearer than this, in metres. Farther away its plain
+/// On the light levels, a model is only drawn nearer than this, in metres. Farther away its plain
 /// shape does, for the triangles of a whole herd are too many for a slow phone.
-const NEAR_ON_LOW: f32 = 40.0;
+const NEAR_WHEN_LIGHT: f32 = 40.0;
 /// A model stays until it is this much farther, so it does not flicker, in metres.
 const STAYS_FOR: f32 = 5.0;
 /// A passenger calls a moto-taxi.
@@ -56,6 +60,8 @@ pub enum Model {
     Zebu,
     /// A goat.
     Goat,
+    /// A stray dog.
+    Dog,
     /// A hen. Her chicks are the same model, smaller.
     Hen,
     /// The cart alone, with its load. Its wheels turn.
@@ -82,6 +88,7 @@ impl Model {
         let others = [
             Self::Zebu,
             Self::Goat,
+            Self::Dog,
             Self::Hen,
             Self::Handcart,
             Self::Pusher,
@@ -99,6 +106,7 @@ impl Model {
         match self {
             Self::Zebu => "zebu",
             Self::Goat => "goat",
+            Self::Dog => "crossing-dog",
             Self::Hen => "hen",
             Self::Handcart => "handcart",
             Self::Pusher => "handcart-pusher",
@@ -116,16 +124,16 @@ impl Model {
         }
     }
 
-    /// Whether it has a light copy, with fewer triangles. The goats, the cart and the small things
-    /// have none.
+    /// Whether it has a light copy, with fewer triangles. The cart and the small things have
+    /// none.
     fn has_a_light_copy(self) -> bool {
-        !matches!(self, Self::Goat | Self::Handcart | Self::Football | Self::Tyre)
+        !matches!(self, Self::Handcart | Self::Football | Self::Tyre)
     }
 
-    /// Its file on this tier, among the assets of the game. The lowest tier shows the light copies.
+    /// Its file on this level, among the assets of the game. The light levels show the light copies.
     #[must_use]
-    pub fn file_on(self, tier: Option<Quality>) -> String {
-        let is_light = tier == Some(Quality::Low) && self.has_a_light_copy();
+    pub fn file_on(self, level: Option<Level>) -> String {
+        let is_light = level.is_some_and(Level::is_light) && self.has_a_light_copy();
         format!("models/{}{}.glb", self.name(), if is_light { "-light" } else { "" })
     }
 
@@ -140,7 +148,7 @@ impl Model {
     /// What it does while it stands. Without one, it stops in the middle of a step.
     fn standing(self) -> Option<&'static str> {
         match self {
-            Self::Zebu | Self::Goat => Some("idle"),
+            Self::Zebu | Self::Goat | Self::Dog => Some("idle"),
             Self::Hen => Some("peck"),
             Self::Passenger(_) => Some(WAVE),
             Self::Pedestrian(who) => Some(who.standing()),
@@ -150,8 +158,9 @@ impl Model {
 
     fn walking(self) -> Option<Movement> {
         match self {
-            Self::Zebu => Some(("walk", 1.25)),
+            Self::Zebu => Some(("walk", 1.25 * ZEBU)),
             Self::Goat => Some(("walk", 0.5)),
+            Self::Dog => Some(("walk", 0.32)),
             Self::Hen => Some(("walk", 0.2)),
             Self::Pusher => Some(("push", 1.42)),
             Self::Passenger(who) => Some(("walk", steps(who).0)),
@@ -162,8 +171,9 @@ impl Model {
 
     fn running(self) -> Option<Movement> {
         match self {
-            Self::Zebu => Some(("run", 6.8)),
+            Self::Zebu => Some(("run", 6.8 * ZEBU)),
             Self::Goat => Some(("run", 2.8)),
+            Self::Dog => Some(("run", 3.3)),
             Self::Hen => Some(("run", 0.89)),
             Self::Passenger(who) => Some(("run", steps(who).1)),
             Self::Pedestrian(who) => who.running(),
@@ -319,7 +329,11 @@ impl Plugin for WalkingPlugin {
             )
             .add_systems(
                 FixedUpdate,
-                measure.after(crossing::cross).after(stay_on_the_ground).after(runaway::run),
+                measure
+                    .after(crossing::cross)
+                    .after(chase::hunt)
+                    .after(stay_on_the_ground)
+                    .after(runaway::run),
             )
             .add_systems(
                 Update,
@@ -343,8 +357,8 @@ impl Plugin for WalkingPlugin {
 
 /// Asks for the files of this tier. A model keeps the file of the last tier until its own is there.
 fn load(assets: Res<AssetServer>, tier: Option<Res<QualityChoice>>, mut models: ResMut<Models>) {
-    let tier = tier.map(|tier| tier.0);
-    models.files = Model::all().map(|model| (model, assets.load(model.file_on(tier)))).collect();
+    let level = tier.map(|tier| tier.level());
+    models.files = Model::all().map(|model| (model, assets.load(model.file_on(level)))).collect();
 }
 
 fn tell_what_is_missing(mut failures: MessageReader<AssetLoadFailedEvent<Gltf>>) {
@@ -421,15 +435,24 @@ fn show_goats(
 }
 
 /// Gives each model its scene, and another one when the tier changes its file.
+///
+/// What hangs on a part of the old scene goes first: [`hand_over`] brings it back. Bevy only looks for
+/// the parent of a new scene before it takes the old scenes away, so the scene of a thing on a hand
+/// that goes in the same frame would stop the game.
 fn show(
     mut commands: Commands,
     models: Res<Models>,
     all: Query<(Entity, &Model, Option<&WorldAssetRoot>)>,
+    children: Query<&Children>,
+    scenes: Query<(), With<WorldAssetRoot>>,
 ) {
     for (entity, model, scene) in &all {
         let Some(ready) = models.ready.get(model) else { continue };
         if scene.is_some_and(|scene| scene.0 == ready.scene) {
             continue;
+        }
+        for held in children.iter_descendants(entity).filter(|&it| scenes.contains(it)) {
+            commands.entity(held).try_despawn();
         }
         let mut shown = commands.entity(entity);
         shown.remove::<Shown>().insert(WorldAssetRoot(ready.scene.clone()));
@@ -474,7 +497,7 @@ fn choose_the_look(
     models: Query<Has<Shown>, With<Model>>,
     mut looks: Query<(&mut Visibility, Has<Model>), EitherLook>,
 ) {
-    let everywhere = tier.is_none_or(|tier| tier.0 != Quality::Low);
+    let everywhere = tier.is_none_or(|tier| !tier.level().is_light());
     for (place, children, near) in &bodies {
         let mut mine = children.iter().filter_map(|child| models.get(child).ok()).peekable();
         // The plain shape of a cart stands in for the man too, so it waits for both.
@@ -484,7 +507,7 @@ fn choose_the_look(
         let is_drawn = children.iter().any(|child| {
             looks.get(child).is_ok_and(|(look, is_model)| is_model && *look != Visibility::Hidden)
         });
-        let near = near.map_or(NEAR_ON_LOW, |near| near.0);
+        let near = near.map_or(NEAR_WHEN_LIGHT, |near| near.0);
         let until = if is_drawn { near + STAYS_FOR } else { near };
         let is_near = everywhere
             || eyes.iter().any(|eye| eye.translation().distance(place.translation()) < until);
@@ -669,6 +692,6 @@ mod tests {
     #[test]
     fn a_movement_plays_faster_for_someone_who_goes_faster() {
         let pace = |speed| Model::Zebu.movement(speed).map_or(0.0, |it| it.1);
-        assert!((pace(1.25) - 1.0).abs() < 1e-6 && pace(1.5) > pace(1.0));
+        assert!((pace(1.25 * ZEBU) - 1.0).abs() < 1e-6 && pace(1.5) > pace(1.0));
     }
 }

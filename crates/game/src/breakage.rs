@@ -1,12 +1,16 @@
 //! A bench that falls over or breaks when a bike hits it. The rule is in `benskin_sim::breakage`.
 
 use avian3d::prelude::*;
-use benskin_sim::breakage::{WoodDamage, wood_damage, wood_shock};
+use benskin_sim::{
+    breakage::{WoodDamage, wood_damage, wood_shock},
+    crash::Obstacle,
+};
 use bevy::prelude::*;
 
 use crate::{
-    bike::{self, Driven, Motorbike},
+    bike::{self, Bike, Driven, Motorbike},
     ground::Ground,
+    parts::Smashed,
     props::{BENCH_SIZE, Bench},
 };
 
@@ -62,7 +66,8 @@ pub struct BreakagePlugin;
 
 impl Plugin for BreakagePlugin {
     fn build(&self, app: &mut App) {
-        app.add_observer(hit_a_bench)
+        app.add_message::<Smashed>()
+            .add_observer(hit_a_bench)
             .add_observer(let_pieces_touch_the_ground)
             .add_systems(FixedUpdate, (rest, clear_the_oldest).chain());
     }
@@ -83,7 +88,7 @@ fn let_pieces_touch_the_ground(ground: On<Add<Ground>>, mut commands: Commands) 
     commands.entity(ground.entity).insert(layers);
 }
 
-type Hitting = (&'static Transform, &'static mut LinearVelocity, &'static Driven);
+type Hitting = (&'static Transform, &'static mut LinearVelocity, &'static Driven, Has<Bike>);
 
 type Hittable = (&'static Transform, &'static mut Condition);
 
@@ -92,15 +97,20 @@ fn hit_a_bench(
     mut commands: Commands,
     time: Res<Time>,
     mut benches: Query<Hittable, With<Bench>>,
+    mut smashed: MessageWriter<Smashed>,
     mut bikes: Query<Hitting, (With<Motorbike>, Without<Bench>)>,
 ) {
     let (one, other) = (hit.collider1, hit.collider2);
     let (bench, bike) = if benches.contains(one) { (one, other) } else { (other, one) };
     let Ok((place, mut condition)) = benches.get_mut(bench) else { return };
-    let Ok((bike, mut velocity, driven)) = bikes.get_mut(bike) else { return };
+    let Ok((bike, mut velocity, driven, is_player)) = bikes.get_mut(bike) else { return };
     // The physics has already stopped the bike: this is how it came.
     let came = driven.0;
-    let damage = wood_damage(closing_speed(place, bike.translation, came));
+    let closing = closing_speed(place, bike.translation, came);
+    if is_player {
+        smashed.write(Smashed { obstacle: Obstacle::Wood, closing });
+    }
+    let damage = wood_damage(closing);
     let next = match (damage, *condition) {
         (WoodDamage::Breaks, Condition::Standing | Condition::Tipped) => Condition::Broken,
         (WoodDamage::TipsOver, Condition::Standing) => Condition::Tipped,

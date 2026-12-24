@@ -19,7 +19,7 @@ use benskin::{
 };
 use benskin_sim::{
     crossing::{Kind, Who},
-    quality::Quality,
+    quality::{Platform, Quality},
 };
 use bevy::{
     log::LogPlugin,
@@ -138,6 +138,10 @@ fn moves(app: &mut App, who: Who, part: &str) -> bool {
     before.iter().zip(&after).any(|(before, after)| before.angle_between(*after) > 0.05)
 }
 
+fn on_a_phone(tier: Quality) -> QualityChoice {
+    QualityChoice { tier, platform: Platform::Phone }
+}
+
 #[test]
 fn every_animal_and_the_handcart_show_their_model_and_no_box() {
     let mut app = loaded();
@@ -150,11 +154,11 @@ fn every_animal_and_the_handcart_show_their_model_and_no_box() {
 #[test]
 fn only_the_lowest_tier_draws_plain_shapes_far_away() {
     let mut app = loaded();
-    app.insert_resource(QualityChoice(Quality::Low));
+    app.insert_resource(on_a_phone(Quality::Low));
     app.update();
     // A hen with three chicks, the cart, and three goats.
     assert_eq!(plain_shapes(&mut app), 8);
-    app.insert_resource(QualityChoice(Quality::Medium));
+    app.insert_resource(on_a_phone(Quality::Medium));
     app.update();
     assert_eq!(plain_shapes(&mut app), 0);
 }
@@ -185,7 +189,7 @@ fn the_lowest_tier_draws_lighter_zebus_and_a_lighter_pusher() {
     let mut app = loaded();
     let full = [Who::Zebu, Who::Handcart].map(|who| triangles(&mut app, who));
     assert_eq!(full[0].len(), 4);
-    app.insert_resource(QualityChoice(Quality::Low));
+    app.insert_resource(on_a_phone(Quality::Low));
     let start = Instant::now();
     let is_light = |app: &mut App| {
         triangles(app, Who::Zebu).iter().all(|&it| it > 0 && it <= 1_500)
@@ -200,7 +204,7 @@ fn the_lowest_tier_draws_lighter_zebus_and_a_lighter_pusher() {
     assert!(moves(&mut app, Who::Zebu, "frontUpr"));
 
     // A better tier brings the full models back.
-    app.insert_resource(QualityChoice(Quality::Medium));
+    app.insert_resource(on_a_phone(Quality::Medium));
     let start = Instant::now();
     while [Who::Zebu, Who::Handcart].map(|who| triangles(&mut app, who)) != full {
         assert!(start.elapsed() < LONGEST_LOAD, "a full model never came back");
@@ -208,6 +212,34 @@ fn the_lowest_tier_draws_lighter_zebus_and_a_lighter_pusher() {
     }
     (0..4).for_each(|_| app.update());
     assert!(moves(&mut app, Who::Handcart, "mixamorig:LeftUpLeg"));
+}
+
+/// Asks again for the scene of each thing that hangs on a part of a model, as while its file loads.
+fn ask_again_for_what_they_hold(
+    parents: Query<&ChildOf>,
+    models: Query<(), With<Model>>,
+    mut held: Query<(Entity, &mut WorldAssetRoot), Without<Model>>,
+) {
+    for (thing, mut scene) in &mut held {
+        if parents.iter_ancestors(thing).any(|it| models.contains(it)) {
+            scene.set_changed();
+        }
+    }
+}
+
+/// The scene of the thing used to spawn on a hand that was gone, which stopped the game.
+#[test]
+fn a_new_quality_while_the_things_they_hold_still_load_keeps_the_game_running() {
+    let mut app = loaded();
+    app.add_systems(PreUpdate, ask_again_for_what_they_hold);
+    app.insert_resource(on_a_phone(Quality::Low));
+    let start = Instant::now();
+    while triangles(&mut app, Who::Zebu).iter().any(|&it| it == 0 || it > 1_500) {
+        assert!(start.elapsed() < LONGEST_LOAD, "a light model never came");
+        app.update();
+    }
+    (0..60).for_each(|_| app.update());
+    assert_eq!(count::<With<Shown>>(&mut app), 14);
 }
 
 #[test]
