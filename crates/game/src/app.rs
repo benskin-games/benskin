@@ -17,6 +17,7 @@ use crate::{
     look::{self, LookPlugin},
     mini_map::{self, MiniMapPlugin},
     money_plate::MoneyPlatePlugin,
+    photo::{self, PhotoPlugin},
     quality,
     settings::{self, SettingsPlugin},
     settings_page::SettingsPagePlugin,
@@ -58,6 +59,7 @@ pub fn main() -> AppExit {
         FirstStartPlugin,
         MoneyPlatePlugin,
         MiniMapPlugin::new(mini_map::platform_store()),
+        PhotoPlugin::new(photo::platform_album()),
     ));
     if fullscreen::platform_offers() {
         app.add_plugins(FullscreenPlugin);

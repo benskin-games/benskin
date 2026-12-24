@@ -3,7 +3,7 @@
 | Path | Holds | Depends on |
 |---|---|---|
 | `crates/sim` | Rules of encounters, the map with its streets and buildings, the shape of the ground, how a bike rides, other moto-taxis, a touch between two bikes, what a hit does to a bench, people and animals who cross, potholes, puddles, goats, weather, client comfort, money, clients who flee, purchases, simulated days, the lines of the passengers, officers, bandits and runaway clients | No engine |
-| `crates/game` | App, bike, clients who get on, pay or flee, the purse and the kiosk, broken parts and the workshop, police checks, other moto-taxis, people and animals who cross, models of animals, passengers and pedestrians that walk, wait, wave, ride and run, with the things they hold, models of the houses, stalls and trees, uneven ground, the ground and the town around the bike, street with bumps, potholes, puddles and goats, the bank at the edge of the ground, wooden bench that breaks, street lamps, model of the bike and how it moves, model of the driver on it, light of each hour, sky, rain, splashes, spray and dust, the water that shines on a wet street and on puddles, cameras, input, settings and their page, marks and hints for the thumbs, signs above the clients, texture limits of each tier, frame log | Bevy, Avian, `crates/sim`, `crates/streaming` |
+| `crates/game` | App, bike, clients who get on, pay or flee, the purse and the kiosk, broken parts and the workshop, police checks, other moto-taxis, people and animals who cross, models of animals, passengers and pedestrians that walk, wait, wave, ride and run, with the things they hold, models of the houses, stalls and trees, uneven ground, the ground and the town around the bike, street with bumps, potholes, puddles and goats, the bank at the edge of the ground, wooden bench that breaks, street lamps, model of the bike and how it moves, model of the driver on it, light of each hour, sky, rain, splashes, spray and dust, the water that shines on a wet street and on puddles, cameras, picture mode, input, settings and their page, marks and hints for the thumbs, signs above the clients, texture limits of each tier, frame log | Bevy, Avian, `crates/sim`, `crates/streaming` |
 | `crates/game/assets` | The clean models with the other coats of the zebu, and `SOURCES.txt`: where each one comes from. `just` adds [the font](#the-settings-page) | `benskin-assets` |
 | `crates/streaming` | [Texture streaming](texture-streaming.md), and what is near the viewer. Knows nothing about Benskin | Bevy |
 | `crates/bake` | The tool that turns each texture into every size, with BC7 and ETC2 encoders | Bevy, for PNG and KTX2 |
@@ -66,6 +66,7 @@ number from 7 to 22:
 | H, not in release builds | Skip one hour, and go from the night back to the morning |
 | Escape or P, or Start on a gamepad | Open or close [the settings page](#the-settings-page). On the large map, Escape closes the map. On the first start, Select on a gamepad opens the page |
 | M, or up on the cross of a gamepad | Open or close [the large map](#the-map) |
+| F, or down on the cross of a gamepad | Stop the ride for [the picture mode](#the-picture-mode), or go back to it |
 | V, or Select on a gamepad | Go to the next [camera](#cameras). The game saves it |
 | F2 | Swap what the left and right thumbs do. The game saves it |
 | F3 | Change the look speed. The game saves it |
@@ -90,6 +91,32 @@ the way brings the camera closer instead.
 | 3/4 view | 7 m away, behind and to the right, so that the side of the bike shows |
 | From above | 16 m above |
 | Driver's eyes | Above the handlebar, with a wider picture. It leans a little with the bike |
+
+## The picture mode
+
+It stops the ride, and the player flies the camera around it. The button with a camera, under the
+one of the settings, opens it. The map, the money, the hints and the faces above clients go away. When the
+player leaves, the ride goes on and the camera goes back to it.
+
+| Action | Keyboard and mouse | Touch | Gamepad |
+|---|---|---|---|
+| Turn | Drag with the left button | One finger | Right stick |
+| Move | Arrows, or W, A, S and D. With Left Shift, slowly | Two fingers, slid together | Left stick |
+| Come closer or go back | The same keys | Two fingers, apart or together | Left stick |
+| Go up or down | Space or C | Two fingers, slid up or down | Right or left trigger |
+| Zoom | Wheel, or + and - | None | Right or left bumper |
+| Take the picture | Enter | Button | Lower button |
+| Hide the buttons, or show them again | B | Button, then a tap | Left button |
+| Go back to the ride | F or Escape | Button | Right button, or Start |
+
+The camera stays within 25 m of where it was, above the ground and in front of the walls. It passes through
+whatever moves, such as a rider.
+
+| Where | What happens to the picture |
+|---|---|
+| Computer | A PNG in the folder `Benskin`, inside the folder of the system for pictures. No picture replaces another |
+| Browser | The browser downloads a PNG |
+| Android app | The game cannot save it yet. The player hides the buttons and takes a screenshot with the phone |
 
 ## The settings page
 

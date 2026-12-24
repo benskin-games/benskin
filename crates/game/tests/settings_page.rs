@@ -1,7 +1,8 @@
-//! Opens the settings page and the map, without a window.
+//! Opens the settings page, the map and the picture mode, without a window.
 
 use std::time::Duration;
 
+use avian3d::prelude::{Collider, Position, RigidBody};
 use benskin::{
     SimulationPlugin,
     bike::{Bike, Controls},
@@ -14,6 +15,7 @@ use benskin::{
     look::{Captured, LookPlugin, LookSettings, MemoryLookStore},
     mini_map::{Found, MiniMapPlugin},
     money_plate::MoneyPlatePlugin,
+    photo::{Album, PhotoPlugin},
     police::Check,
     purse::Purse,
     quality::{MemoryQualityStore, QualityChoice, QualityPlugin, QualityStore},
@@ -38,6 +40,7 @@ use bevy::{
     },
     mesh::MeshPlugin,
     prelude::*,
+    render::view::screenshot::Screenshot,
     text::TextPlugin,
     time::TimeUpdateStrategy,
     ui::{UiGlobalTransform, UiPlugin},
@@ -87,6 +90,7 @@ fn fill(mut app: App, tier: MemoryQualityStore, map: MemoryStore, asks: bool) ->
             HintWordsPlugin,
             MiniMapPlugin::new(map),
             MoneyPlatePlugin,
+            PhotoPlugin::new(Album::Browser),
         ))
         .insert_resource(TimeUpdateStrategy::ManualDuration(Duration::from_millis(16)))
         .insert_resource(Shape(Relief::flat()))
@@ -574,4 +578,117 @@ fn the_map_shows_where_the_client_goes_only_while_one_sits_there() {
     app.world_mut().despawn(client);
     frames(&mut app, 2);
     assert_eq!(signs(&mut app), before - 1);
+}
+
+fn ride_time(app: &App) -> Duration {
+    app.world().resource::<Time<Virtual>>().elapsed()
+}
+
+fn takes_pictures(app: &App) -> bool {
+    app.world().resource::<Page>().takes_pictures()
+}
+
+/// Holds a key for this many frames.
+fn hold(app: &mut App, key: KeyCode, count: u32) {
+    app.world_mut().resource_mut::<ButtonInput<KeyCode>>().press(key);
+    frames(app, count);
+    app.world_mut().resource_mut::<ButtonInput<KeyCode>>().release(key);
+    app.update();
+}
+
+#[test]
+fn the_picture_mode_stops_the_ride_and_leaves_only_its_own_buttons() {
+    let mut app = new_app();
+    press(&mut app, Press::OpenPhoto);
+    let before = ride_time(&app);
+    frames(&mut app, 30);
+    assert!(takes_pictures(&app));
+    assert_eq!((ride_time(&app), app.world().resource::<Controls>()), (before, &default()));
+    for gone in [Press::Open, Press::OpenMap, Press::OpenPhoto] {
+        assert!(!button(&mut app, gone).1, "{gone:?} still shows");
+    }
+    assert!(button(&mut app, Press::Shoot).1);
+    press(&mut app, Press::Close);
+    frames(&mut app, 2);
+    assert!(!takes_pictures(&app) && ride_time(&app) > before);
+}
+
+#[test]
+fn the_player_flies_the_camera_and_the_ride_takes_it_back() {
+    let mut app = new_app();
+    frames(&mut app, 120);
+    tap(&mut app, KeyCode::KeyF);
+    let (start, bike) = (camera(&mut app), camera_from_bike(&mut app));
+    hold(&mut app, KeyCode::ArrowRight, 60);
+    let side = camera(&mut app).translation - start.translation;
+    assert!(side.dot(*start.right()) > 1.0, "it went {side}");
+    // One finger turns it, and the street follows the finger.
+    touch(&mut app, TouchPhase::Started, SCREEN / 2.0);
+    touch(&mut app, TouchPhase::Moved, SCREEN / 2.0 + Vec2::X * 100.0);
+    touch(&mut app, TouchPhase::Ended, SCREEN / 2.0 + Vec2::X * 100.0);
+    assert!(camera(&mut app).forward().dot(*start.right()) < -0.1);
+    tap(&mut app, KeyCode::Escape);
+    frames(&mut app, 2);
+    let back = camera_from_bike(&mut app);
+    assert!(!page_open(&app) && back.distance(bike) < 0.5, "{back} is not {bike}");
+}
+
+#[test]
+fn the_camera_does_not_fly_through_the_ground_or_a_wall() {
+    let mut app = new_app();
+    frames(&mut app, 60);
+    tap(&mut app, KeyCode::KeyF);
+    let start = camera(&mut app).translation;
+    let wall = start + Vec3::X * 3.0;
+    app.world_mut().spawn((
+        RigidBody::Static,
+        Collider::cuboid(1.0, 50.0, 50.0),
+        Position(wall),
+        Transform::from_translation(wall),
+    ));
+    // The physics learns of the wall in the ride.
+    tap(&mut app, KeyCode::KeyF);
+    frames(&mut app, 5);
+    tap(&mut app, KeyCode::KeyF);
+    hold(&mut app, KeyCode::ArrowRight, 120);
+    let at = camera(&mut app).translation;
+    assert!(at.x > start.x + 1.0 && at.x < wall.x - 0.7, "{at} beside a wall at {wall}");
+    hold(&mut app, KeyCode::KeyC, 180);
+    let low = camera(&mut app).translation.y;
+    assert!((0.2..0.5).contains(&low), "{low} m above the ground");
+}
+
+#[test]
+fn nothing_lies_over_the_picture() {
+    let mut app = new_app();
+    tap(&mut app, KeyCode::KeyF);
+    frames(&mut app, 2);
+    assert!(!words(&mut app).is_empty());
+    let (at, _) = button(&mut app, Press::Shoot);
+    touch(&mut app, TouchPhase::Started, at);
+    let world = app.world_mut();
+    assert_eq!(world.query::<&Screenshot>().iter(world).count(), 1);
+    assert_eq!(words(&mut app), [""; 0]);
+    touch(&mut app, TouchPhase::Ended, at);
+    assert!(button(&mut app, Press::Shoot).1, "the buttons come back");
+}
+
+#[test]
+fn a_tap_brings_the_hidden_buttons_back_and_a_drag_does_not() {
+    let mut app = new_app();
+    tap(&mut app, KeyCode::KeyF);
+    frames(&mut app, 2);
+    press(&mut app, Press::HideButtons);
+    frames(&mut app, 2);
+    assert_eq!(words(&mut app), [""; 0]);
+    let middle = SCREEN / 2.0;
+    touch(&mut app, TouchPhase::Started, middle);
+    touch(&mut app, TouchPhase::Moved, middle + Vec2::X * 60.0);
+    touch(&mut app, TouchPhase::Ended, middle + Vec2::X * 60.0);
+    assert_eq!(words(&mut app), [""; 0]);
+    app.update();
+    touch(&mut app, TouchPhase::Started, middle);
+    touch(&mut app, TouchPhase::Ended, middle);
+    frames(&mut app, 2);
+    assert!(button(&mut app, Press::Shoot).1);
 }

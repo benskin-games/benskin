@@ -31,6 +31,7 @@ use crate::{
     hazard::{self, Puddle},
     look::{self, Captured, Device, Look as CameraLook, LookInput, LookSettings, Pad},
     passenger_view::Sits,
+    photo,
     settings_page::{self, Page, PageInput},
     sky::SkyPlugin,
     street::{self, Bump},
@@ -193,7 +194,11 @@ impl Plugin for ViewPlugin {
                 Update,
                 (
                     (prepare_the_ground, dress_the_ground, join_the_far_look).chain(),
-                    (dress_clients, dress_puddles, (look_around, follow).chain()),
+                    (
+                        dress_clients,
+                        dress_puddles,
+                        (look_around, follow.run_if(not(photo::takes_pictures))).chain(),
+                    ),
                 ),
             );
 
