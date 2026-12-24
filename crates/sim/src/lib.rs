@@ -1,13 +1,16 @@
 //! Rules of Benskin, free of any engine so thousands of days can run in a second.
 
 pub mod breakage;
+pub mod chase;
 pub mod checkpoint;
 pub mod comfort;
 pub mod contact;
+pub mod crash;
 pub mod crossing;
 pub mod day;
 pub mod destination;
 pub mod hazard;
+pub mod hurry;
 pub mod known;
 pub mod map;
 pub mod parts;
@@ -21,6 +24,7 @@ pub mod spots;
 pub mod story;
 pub mod tariffs;
 pub mod traffic;
+pub mod verge;
 pub mod wallet;
 pub mod weather;
 

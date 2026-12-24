@@ -41,6 +41,13 @@ pub fn pothole_kick(speed: f32) -> f32 {
     POTHOLE_KICK * speed.abs()
 }
 
+/// Speed at which a pothole throws a bike up by this much, both in metres per second. So a speed
+/// bump or a landing counts as the pothole that shakes the bike as much.
+#[must_use]
+pub fn speed_over_a_pothole(kick: f32) -> f32 {
+    kick.abs() / POTHOLE_KICK
+}
+
 /// Forward speed lost when the bike bumps a goat, in metres per second, with the same sign as
 /// `speed`.
 #[must_use]

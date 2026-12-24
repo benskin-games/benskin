@@ -12,6 +12,8 @@ pub mod bike_view;
 pub mod breakage;
 pub mod bumps;
 pub mod camera;
+pub mod chase;
+pub mod chase_view;
 pub mod client;
 pub mod clouds;
 pub mod crossing;
@@ -22,6 +24,7 @@ pub mod edge;
 pub mod first_start;
 pub mod frame_log;
 pub mod fullscreen;
+pub mod graphics;
 pub mod ground;
 mod ground_look;
 pub mod hazard;
@@ -65,7 +68,9 @@ pub mod town_view;
 mod ui;
 pub mod view;
 pub mod walking;
+mod water;
 pub mod weather;
+pub mod weeds;
 mod wet;
 mod work;
 
@@ -121,7 +126,10 @@ pub fn add_game_plugins(app: &mut App, store: impl quality::QualityStore) {
             puffs::PuffsViewPlugin,
             driver_view::DriverViewPlugin,
             town_view::TownViewPlugin,
+            weeds::WeedsPlugin,
             passenger_view::PassengerViewPlugin,
+            chase::ChasePlugin,
+            chase_view::ChaseViewPlugin,
         ),
         quality::QualityPlugin::new(store),
     ));

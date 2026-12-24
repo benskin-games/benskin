@@ -6,8 +6,10 @@ use crate::{
     Outcome,
     checkpoint::{self, Officer, Response},
     comfort::{Comfort, Mood},
-    parts::{Broken, Part},
+    crash::{Crash, Obstacle},
+    parts::Broken,
     passenger::{self, BanditResponse, RunawayResponse},
+    riding::TOP_SPEED,
     shop::{self, Item, Kit},
     tariffs::Tariffs,
     wallet::Wallet,
@@ -31,8 +33,8 @@ const SKY_SEED: u64 = 0x5EED_0F5C_1E5A_11AD;
 const REFUSAL_SEED: u64 = 0x0DD5_EED0_FC11_E575;
 /// Keeps broken parts apart as well.
 const PARTS_SEED: u64 = 0xB0C4_E17A_5EED_0069;
-/// Chance that a ride breaks a part.
-const BREAKING_CHANCE: f32 = 0.02;
+/// Chance that the driver crashes on a ride, into any obstacle, at half of the top speed or more.
+const CRASH_CHANCE: f32 = 0.02;
 /// Share of the day after which it is dark: about 18:30, on a day from 7:00 to 22:00.
 const NIGHTFALL: f32 = 0.77;
 
@@ -235,8 +237,8 @@ pub fn play_under(sky: &Sky, driver: impl Into<Driver>, tariffs: &Tariffs, seed:
                     .payment(&tariffs.income);
         }
 
-        if parts.f32() < BREAKING_CHANCE * broken.holes_hit(is_dark) {
-            broken = broken.with(Part::picked(parts.f32()));
+        if parts.f32() < CRASH_CHANCE * broken.holes_hit(is_dark) {
+            broken = broken.and(crash(&mut parts));
         }
         if repairs_at_once && let Some(visit) = broken.repair(&mut wallet, tariffs) {
             elapsed += visit.delay;
@@ -258,6 +260,14 @@ pub fn play_under(sky: &Sky, driver: impl Into<Driver>, tariffs: &Tariffs, seed:
     broken.repair_overnight(&mut wallet, tariffs);
     wallet.end_the_day(tariffs);
     DayReport { rides, net: wallet.total() - morning, kit, wallet }
+}
+
+/// What a crash with a client on board breaks.
+fn crash(rng: &mut Rng) -> Broken {
+    let obstacle = Obstacle::ALL[rng.usize(..Obstacle::ALL.len())];
+    let closing = TOP_SPEED * (0.5 + 0.5 * rng.f32());
+    let crash = Crash { obstacle, closing, clients: 1 };
+    crash.breaks(rng.f32(), std::array::from_fn(|_| rng.f32()))
 }
 
 /// Plays days in a row, with the seeds that follow `first_seed`. What is on the bike and
@@ -310,6 +320,7 @@ fn average(days: u32, play: impl Fn(u64) -> DayReport) -> i64 {
 #[cfg(test)]
 mod tests {
     use super::*;
+    use crate::parts::Part;
 
     /// Everyone who does the same at each check.
     const REFLEXES: [Rider; 4] =
