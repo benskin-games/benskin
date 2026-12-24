@@ -71,8 +71,8 @@ const DAY: Moment = Moment {
     sun_is_up: 1.0,
 };
 
-/// The sun is high and flattens every hole, so more of the light comes from it, and less from the sky.
-const MIDDAY: Moment = Moment { hour: 10.0, sunlight: 0.85, skylight: 0.15, ..DAY };
+/// The sun is high and flattens every hole, so a little more of the light comes from it.
+const MIDDAY: Moment = Moment { hour: 10.0, sunlight: 0.78, skylight: 0.22, ..DAY };
 
 const FULL_NIGHT: Moment = Moment {
     hour: 19.75,
@@ -91,12 +91,13 @@ const MOMENTS: [Moment; 11] = [
     DAY,
     MIDDAY,
     Moment { hour: 14.0, ..MIDDAY },
-    Moment { hour: 16.0, ..DAY },
+    Moment { hour: 16.0, sunlight: 0.65, skylight: 0.35, ..DAY },
     Moment {
         hour: 17.0,
         sky: Color::srgb_u8(0xb0, 0xc8, 0xd6),
         sun: Color::srgb(1.0, 0.93, 0.8),
-        sunlight: 0.7,
+        sunlight: 0.55,
+        skylight: 0.4,
         evening: 1.0,
         ..DAY
     },
@@ -104,9 +105,9 @@ const MOMENTS: [Moment; 11] = [
         hour: 17.5,
         sky: Color::srgb_u8(0xde, 0xc4, 0x9e),
         sun: Color::srgb(1.0, 0.87, 0.67),
-        sunlight: 0.6,
+        sunlight: 0.5,
         glow: Color::srgb(1.0, 0.95, 0.94),
-        skylight: 0.3,
+        skylight: 0.4,
         evening: 1.0,
         ..DAY
     },
@@ -179,7 +180,12 @@ impl Daylight {
     /// The brightness of the light from the sky, in candelas per square metre.
     #[must_use]
     pub fn sky_brightness(&self) -> f32 {
-        self.skylight / Exposure::default().exposure()
+        Self::in_candelas(self.skylight)
+    }
+
+    /// How strong a light from all sides must be to make the ground this bright.
+    pub(crate) fn in_candelas(brightness: f32) -> f32 {
+        brightness / Exposure::default().exposure()
     }
 
     /// How bright level ground is without any lamp.
