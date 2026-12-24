@@ -167,7 +167,7 @@ prop-suv-grey-small.png             3af6a48eea17e11b3bf183c224361858db39c5bb  CC
 prop-suv-light.glb                  91315c775c63570b19370fce6be5e3f692ead085  CC-BY-4.0  246b3a03170df69509d403cdfade55f78a7ad0b553aac1a03b1e63b08dafe994
 prop-suv.glb                        91315c775c63570b19370fce6be5e3f692ead085  CC-BY-4.0  87cdbc0926f32b9a02aed5d94c1ce3c616de5cc9fe0010bec02db92c608e349e
 prop-tanker-blue-small.png          798055583731563b9bffb2ab20f6e6160bd97efa  CC-BY-4.0  7d2a23a96c61a66277d052a42650dbf34e0de03e0d2be2e131ec617db2e45bd1
-prop-tanker-light.glb               c76afb8b356272b6568c733bd12639f395eb7173  CC-BY-4.0  0a4830a771d2887cd6d3c535768238b41939e2c0ca2db96f709662bdce30269e
+prop-tanker-light.glb               aa026b1353abca5abdfaf8eeefb7b24c6022ef11  CC-BY-4.0  0a4830a771d2887cd6d3c535768238b41939e2c0ca2db96f709662bdce30269e
 prop-tanker.glb                     798055583731563b9bffb2ab20f6e6160bd97efa  CC-BY-4.0  aa528f614b037fcf0e6c84a884e2628b28b7aa0474715f210b8883c11bd90cb9
 prop-taxi-light.glb                 b3c83dc26e312979e00387294f0dffb6228f9af2  CC-BY-4.0  40e5a94f774e03825cfb9b31adb75a1a9152ccf6e379311ab438fd28cda7683f
 prop-taxi-worn-small.png            3af6a48eea17e11b3bf183c224361858db39c5bb  CC-BY-4.0  179ce3c6a98c2097c81b7a068070ccd6dafb0abb5defbc58aee704fdf842d8b4
