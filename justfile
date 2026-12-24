@@ -46,7 +46,7 @@ bench-gate:
     node scripts/bench-gate.mjs target/bench/nightly/ride.json target/bench/nightly/ride-browser.json target/bench/nightly/ride-computer.json target/bench/nightly/physics-1.json target/bench/nightly/physics-2.json target/bench/nightly/physics-3.json
 
 # Everything CI checks
-check: guard rings lengths docs lint test
+check: guard rings lengths parts docs lint test
 
 # No build output in git
 guard:
@@ -59,6 +59,10 @@ rings:
 # No file of code over 400 lines, but for the old ones that scripts/long-files.txt names
 lengths:
     git ls-files --cached --others --exclude-standard | node scripts/file-length.mjs
+
+# What moves in the game never uses what draws, and only the root picks the adapters
+parts:
+    node scripts/parts.mjs
 
 # Plain language, short decisions and the size of AGENTS.md
 docs:
