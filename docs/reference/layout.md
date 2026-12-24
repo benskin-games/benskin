@@ -205,16 +205,18 @@ on. Every client pays the same fare.
 The client is there within 15 m, and pays when the bike stops. A driver who rides more than 40 m
 past has to come back.
 
+The three signs in `crates/game/assets/icons` are `icons/map-*.svg` of `benskin-assets`, drawn at 96
+by 96 pixels.
+`money.png` is `icons/money.svg`, drawn at 64 by 64 pixels.
+The three `picture-*.png` beside them are drawings for [the first start](quality.md#pick-a-tier).
+
+## When a client gets off
+
 Whoever got off walks beside the road to the door nearest to the place they asked for, and goes
 inside. A client who got off because of the ride takes the nearest door. So does one who fled, once
 they are out of breath. Nobody vanishes in sight: the game only removes someone in the street more
 than 45 m from the bike and behind the camera. The door of each building is in
 `crates/game/src/town_look.rs`: a new model needs its own.
-
-The three signs in `crates/game/assets/icons` are `icons/map-*.svg` of `benskin-assets`, drawn at 96
-by 96 pixels.
-`money.png` is `icons/money.svg`, drawn at 64 by 64 pixels.
-The three `picture-*.png` beside them are drawings for [the first start](quality.md#pick-a-tier).
 
 ## On the screen
 
