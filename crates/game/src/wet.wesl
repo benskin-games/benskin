@@ -29,23 +29,27 @@ struct Water {
 };
 
 @group(constants::MATERIAL_BIND_GROUP) @binding(100) var<uniform> water: Water;
-// What covers each metre of the map. `ground_look.rs` makes both pictures.
+// What covers each metre of the map. `ground_look.rs` makes these pictures.
 @group(constants::MATERIAL_BIND_GROUP) @binding(101) var cover_map: texture_2d<f32>;
 @group(constants::MATERIAL_BIND_GROUP) @binding(102) var cover_sampler: sampler;
 // Stains in red, stones in green, cracks in blue and sand in alpha.
 @group(constants::MATERIAL_BIND_GROUP) @binding(103) var grain: texture_2d<f32>;
 @group(constants::MATERIAL_BIND_GROUP) @binding(104) var grain_sampler: sampler;
+// The place across the nearest road, from one side to the other, then the turn of the dashes along
+// it as a cosine and a sine, then the grass.
+@group(constants::MATERIAL_BIND_GROUP) @binding(105) var lanes: texture_2d<f32>;
 
 // How many metres the grain covers before it repeats: for sand and stones, for cracks, and for
 // the largest stains.
 const FINE: f32 = 2.3;
 const WIDE: f32 = 9.7;
 const BROAD: f32 = 41.0;
-// Paint: half the width of a line, how far the lines beside the road are from its middle, and the
-// length of a dash with the gap after it, in metres.
+// Paint: half the width of a line, and how far the lines beside the road are from its middle, in
+// metres.
 const LINE: f32 = 0.07;
 const SIDE_LINE: f32 = 4.05;
-const DASHES: f32 = 9.0;
+// The lanes say where the middle is up to this distance from it: the same as in `ground_look.rs`.
+const BESIDE_THE_MIDDLE: f32 = 2.0;
 
 // Width of the square that one drop at a time falls in, in metres.
 const DROPS_APART: f32 = 0.55;
@@ -94,14 +98,13 @@ fn line(away: f32, pixel: f32) -> f32 {
 // The colour of the ground at `place`. `wet` is how wet the earth of a hole is, or -1 where a
 // speed bump was painted. `worn` is how much cars wore a rut.
 fn ground(place: vec2<f32>, wet: f32, worn: f32) -> vec3<f32> {
-    let cover = textureSample(
-        cover_map, cover_sampler, (place - water.cover_from + 0.5) / water.cover_size,
-    );
+    let on_the_map = (place - water.cover_from + 0.5) / water.cover_size;
+    let cover = textureSample(cover_map, cover_sampler, on_the_map);
+    let lane = textureSample(lanes, cover_sampler, on_the_map);
     let inside = cover.r * 4.0 - 2.0;
     let across = cover.b * 8.0;
-    // Beside the road, the last number is the grass: `ROAD_UP_TO` in `ground_look.rs`.
-    let kept = cover.a * (1.0 - step(5.5, across));
-    let grass = cover.a * smoothstep(5.4, 6.2, across);
+    let kept = cover.a;
+    let grass = lane.a;
     let fine = textureSample(grain, grain_sampler, place / FINE);
     // Turned, so that the repeats of one do not lie on those of the other.
     let turned = vec2(place.x * 0.8 - place.y * 0.6, place.x * 0.6 + place.y * 0.8);
@@ -153,8 +156,11 @@ fn ground(place: vec2<f32>, wet: f32, worn: f32) -> vec3<f32> {
         let old = smoothstep(0.62, 0.38, broad.r + (wide.r - 0.5) * 0.4 + 0.12 * kept);
         tar *= 1.0 - wide.b * old * mix(0.75, 0.6, kept);
         // Old paint, which the wheels wear off.
-        let dash = step(fract((place.x + place.y) / DASHES), 0.4);
-        let lines = max(line(across, pixel) * dash, line(across - SIDE_LINE, pixel));
+        let turn = atan2(lane.b - 0.5, lane.g - 0.5) / 6.2831853;
+        let dash = step(abs(turn), 0.2);
+        // Only the signed place is exact in the middle: `across` turns around between two texels.
+        let middle = line((lane.r * 2.0 - 1.0) * BESIDE_THE_MIDDLE, pixel) * dash;
+        let lines = max(middle, line(across - SIDE_LINE, pixel));
         let left = smoothstep(0.32, 0.55, wide.r * 0.6 + fine.r * 0.25 + fine.a * 0.15);
         tar = mix(tar, water.paint.rgb, lines * left * kept * 0.85);
         // Red dust lies along the edges, and the rim is dark where the asphalt broke.

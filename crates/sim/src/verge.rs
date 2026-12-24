@@ -3,7 +3,7 @@
 //! Lengths are in metres. The same seed always gives the same grass.
 
 use crate::{
-    map::{Area, KIOSK, Life, Map, Street, WORKSHOP, smooth},
+    map::{Area, KIOSK, Life, Lot, Map, Street, WORKSHOP, smooth},
     relief::noise,
 };
 
@@ -27,8 +27,9 @@ const THICKENS_OVER: f32 = 0.45;
 fn wildness(life: Life) -> f32 {
     match life {
         Life::Trade => 0.15,
-        Life::Axis => 0.3,
+        Life::Axis | Life::OldHomes => 0.3,
         Life::Homes => 0.55,
+        Life::NewHomes => 0.65,
         Life::Quiet => 0.75,
         Life::OpenRoad => 0.8,
     }
@@ -39,7 +40,7 @@ fn wildness(life: Life) -> f32 {
 pub struct Verge {
     seed: u32,
     streets: Vec<Street>,
-    built: Vec<Area>,
+    built: Vec<Lot>,
     visited: Vec<(f32, f32)>,
 }
 
@@ -115,12 +116,7 @@ mod tests {
         for street in map.streets.iter().filter(|street| street.life == life) {
             for step in 0..(street.length() / 3.0) as u16 {
                 for aside in 0..14u8 {
-                    let share = f32::from(step) * 3.0 / street.length();
-                    let (from, to) = (street.from, street.to);
-                    let (x, z) =
-                        (from.0 + (to.0 - from.0) * share, from.1 + (to.1 - from.1) * share);
-                    let aside = 6.0 + f32::from(aside);
-                    let (x, z) = if street.is_across() { (x, z + aside) } else { (x + aside, z) };
+                    let (x, z) = street.point(f32::from(step) * 3.0, 6.0 + f32::from(aside));
                     all += 1.0;
                     sum += verge.grass(x, z);
                 }

@@ -613,3 +613,28 @@ fn the_riders_and_the_clients_follow_the_player_out_of_the_neighbourhood() {
     let near = waiting.filter(|(place, _)| (place.translation.z - z).abs() < 300.0);
     assert!(near.count() >= 1, "nobody waits on the road out");
 }
+
+/// Puts the player among the winding lanes, far from the main street.
+#[test]
+fn the_clients_follow_the_player_into_the_lanes_and_back() {
+    let mut app = app_on(RidersRoad::default(), Traffic::default(), Shape::default());
+    let bike = player(&mut app);
+    let mut waiting_after_a_while = |x: f32| {
+        if let Some(mut place) = app.world_mut().get_mut::<Transform>(bike) {
+            place.translation = Vec3::new(x, 1.0, -10.0);
+        }
+        for _ in 0..30 * STEPS_PER_SECOND {
+            app.update();
+        }
+        let world = app.world_mut();
+        let mut clients = world.query::<(&Transform, &Waving)>();
+        let waiting = clients.iter(world).filter(|(_, client)| client.waits());
+        waiting.map(|(place, _)| place.translation).collect::<Vec<_>>()
+    };
+    let lane = Vec3::new(-306.0, 1.0, -10.0);
+    let waiting = waiting_after_a_while(lane.x);
+    assert_eq!(waiting.len(), 2);
+    assert!(waiting.iter().all(|at| at.distance(lane) < 160.0), "{waiting:?}");
+    let waiting = waiting_after_a_while(0.0);
+    assert!(waiting.iter().any(|at| at.x.abs() < 6.0), "{waiting:?}");
+}
