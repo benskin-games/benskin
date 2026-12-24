@@ -6,6 +6,7 @@ use bevy::prelude::*;
 use super::{AtWork, Worker};
 use crate::{
     bike::{Bike, Driven},
+    town::Built,
     walking::{ANGER, Model, Standing},
 };
 
@@ -18,13 +19,16 @@ const SHOUTS_FOR: f32 = 4.3;
 #[derive(Component)]
 pub(super) struct Angry(f32);
 
-/// Runs before `drive`, which forgets how fast the bike came.
+type Sellers<'w, 's> = Query<'w, 's, (&'static AtWork, &'static Children)>;
+type Calm<'w, 's> = Query<'w, 's, (), (With<Model>, Without<Angry>)>;
+
+/// She shouts when the bike hits her stall. Runs before `drive`, which forgets how fast it came.
 pub(super) fn shout(
     mut commands: Commands,
     collisions: Collisions,
     bike: Single<(Entity, &Driven), With<Bike>>,
-    sellers: Query<(&AtWork, &ChildOf, &Children)>,
-    models: Query<(), (With<Model>, Without<Angry>)>,
+    sellers: Sellers,
+    models: Calm,
 ) {
     let (bike, came) = *bike;
     if came.0.length() < FAST {
@@ -32,13 +36,27 @@ pub(super) fn shout(
     }
     for pair in collisions.collisions_with(bike) {
         let hit = if pair.collider1 == bike { pair.collider2 } else { pair.collider1 };
-        for (_, _, children) in sellers
-            .iter()
-            .filter(|(work, stall, _)| work.0.who == Worker::StallOwner && stall.parent() == hit)
-        {
-            for model in children.iter().filter(|&child| models.contains(child)) {
-                commands.entity(model).insert((Angry(SHOUTS_FOR), Standing(ANGER)));
-            }
+        anger(&mut commands, hit, &sellers, &models);
+    }
+}
+
+/// She also shouts when her stall breaks. It leaves the town in the same step.
+pub(super) fn shout_at_the_pieces(
+    mut commands: Commands,
+    mut gone: RemovedComponents<Built>,
+    sellers: Sellers,
+    models: Calm,
+) {
+    for stall in gone.read() {
+        anger(&mut commands, stall, &sellers, &models);
+    }
+}
+
+fn anger(commands: &mut Commands, stall: Entity, sellers: &Sellers, models: &Calm) {
+    let hers = |work: &AtWork| work.post.who == Worker::StallOwner && work.workplace == stall;
+    for (_, children) in sellers.iter().filter(|(work, _)| hers(work)) {
+        for model in children.iter().filter(|&child| models.contains(child)) {
+            commands.entity(model).insert((Angry(SHOUTS_FOR), Standing(ANGER)));
         }
     }
 }

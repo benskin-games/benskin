@@ -51,7 +51,8 @@ pub(super) fn notice_the_repair(
     if paid.read().count() == 0 || broken >= was {
         return;
     }
-    for (body, _, place) in workers.iter().filter(|(_, work, _)| work.0.who == Worker::Mechanic) {
+    for (body, _, place) in workers.iter().filter(|(_, work, _)| work.post.who == Worker::Mechanic)
+    {
         let he = place.translation();
         let side = (bike.rotation.inverse() * (he - bike.translation)).x.signum();
         let beside = bike.transform_point(Vec3::new(side * BESIDE.x, 0.0, BESIDE.y));
@@ -80,7 +81,7 @@ pub(super) fn mend(
         let Ok(workshop) = workshops.get(workshop.parent()) else { continue };
         let left = bike.translation.distance(errand.bike) > LEFT;
         errand.is_over |= left || errand.since > KNEELS_DOWN + WORKS_FOR;
-        let home = work.0.place();
+        let home = work.post.place();
         let goal = if errand.is_over {
             home.translation.xz()
         } else {

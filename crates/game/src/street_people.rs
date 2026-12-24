@@ -30,6 +30,8 @@ use crate::{
 
 /// How often the game looks who is near.
 const LOOKS_EVERY: Duration = Duration::from_millis(400);
+/// Someone whose stall broke sells at the next one that stands this near, in metres.
+const SAME_PLACE: f32 = 0.5;
 /// Someone who is there stays until the player is this much further away, in metres.
 const STAYS_FOR: f32 = 6.0;
 /// On the light levels they are models from this far, in metres.
@@ -152,9 +154,14 @@ impl Post {
     }
 }
 
-/// Someone who is at work, as a body on the ground. It is a child of the building.
+/// Someone who is at work, as a body on the ground. A bike can break a stall, but its seller stays:
+/// only those at the kiosk and at the workshop are children of their workplace.
 #[derive(Component, Debug, Clone, Copy)]
-struct AtWork(Post);
+struct AtWork {
+    post: Post,
+    /// The stall, the villa, the kiosk or the workshop.
+    workplace: Entity,
+}
 
 /// Shows the people who work beside the street.
 pub struct StreetPeoplePlugin;
@@ -164,6 +171,7 @@ impl Plugin for StreetPeoplePlugin {
         app.add_systems(Startup, prepare)
             .add_systems(Update, come_and_go.run_if(on_timer(LOOKS_EVERY)))
             .add_systems(FixedUpdate, (seller::shout.before(crate::bike::drive), seller::calm_down))
+            .add_systems(Update, seller::shout_at_the_pieces)
             .add_systems(Update, mechanic::notice_the_repair.after(counter::serve))
             .add_systems(FixedUpdate, mechanic::mend);
     }
@@ -221,11 +229,21 @@ fn come_and_go(
     tier: Option<Res<QualityChoice>>,
     player: Player<Without<AtWork>>,
     places: Query<Workplace, AnyWorkplace>,
-    there: Query<(Entity, &ChildOf), With<AtWork>>,
+    there: Query<(Entity, &AtWork, &GlobalTransform)>,
 ) {
     let (most, seen) = limits(tier.map_or(Level::Medium, |tier| tier.level()));
     let eye = player.place().translation.xz();
-    let body_at = |place: Entity| there.iter().find(|(_, at)| at.parent() == place).map(|it| it.0);
+    let has_a_place = |work: &AtWork| places.contains(work.workplace);
+    let body_at = |place: Entity, at: Vec3| {
+        let mine = there.iter().find(|(_, work, _)| work.workplace == place);
+        // The traders put a broken stall back overnight.
+        let waits = || {
+            there.iter().find(|(_, work, body)| {
+                !has_a_place(work) && body.translation().distance(at) < SAME_PLACE
+            })
+        };
+        mine.or_else(waits).map(|it| it.0)
+    };
     let mut near: Vec<_> = places
         .iter()
         .filter_map(|(entity, place, built, is_kiosk, is_workshop)| {
@@ -236,7 +254,7 @@ fn come_and_go(
                 None => return None,
             };
             let at = place.transform_point(Vec3::new(post.at.x, 0.0, post.at.y));
-            let body = body_at(entity);
+            let body = body_at(entity, at);
             let bonus = if body.is_some() { STAYS_FOR } else { 0.0 };
             let away = at.xz().distance(eye) - bonus;
             let works = body.is_some() || post.who.is_at_work(day.hour());
@@ -245,8 +263,11 @@ fn come_and_go(
         .collect();
     near.sort_by(|one, other| one.0.total_cmp(&other.0));
     near.truncate(most);
-    for (body, _) in &there {
-        if !near.iter().any(|it| it.2 == Some(body)) {
+    for (body, work, at) in &there {
+        let stays = !has_a_place(work) && at.translation().xz().distance(eye) < seen + STAYS_FOR;
+        if let Some(it) = near.iter().find(|it| it.2 == Some(body)) {
+            commands.entity(body).insert(AtWork { post: it.3, workplace: it.1 });
+        } else if !stays {
             commands.entity(body).despawn();
         }
     }
@@ -259,8 +280,7 @@ fn come_and_go(
         let number = (at.x * 3.0 + at.z * 7.0).rem_euclid(251.0) as u8;
         let mut body = commands.spawn((
             Name::new("Street worker"),
-            AtWork(post),
-            ChildOf(building),
+            AtWork { post, workplace: building },
             stands,
             Visibility::default(),
             Going::default(),
@@ -271,6 +291,11 @@ fn come_and_go(
             Mesh3d(looks.plain[who as usize].clone()),
             MeshMaterial3d(looks.paint.clone()),
         ));
+        if matches!(who, Worker::BikeOwner | Worker::Mechanic) {
+            body.insert(ChildOf(building));
+        } else {
+            body.insert(place.mul_transform(stands));
+        }
         let model = (Model::Worker(who), Variant { coat: number, number });
         if sits {
             body.with_child((model, Standing(SIT)));
