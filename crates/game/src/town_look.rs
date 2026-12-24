@@ -4,7 +4,7 @@
 use std::f32::consts::{FRAC_PI_2, PI};
 
 use benskin_sim::{
-    map::{BuildingKind, ObjectKind},
+    map::{BuildingKind, ObjectKind, VehicleKind},
     quality::Level,
 };
 use bevy::prelude::*;
@@ -21,6 +21,8 @@ pub enum Look {
     Building(BuildingKind, u8),
     /// A tree, a pole or a sign.
     Object(ObjectKind),
+    /// A vehicle that stands beside the road.
+    Vehicle(VehicleKind),
     /// A street lamp, without its light.
     Lamp,
     /// Where the driver deposits money.
@@ -129,11 +131,10 @@ impl Look {
         let buildings = BuildingKind::ALL
             .into_iter()
             .flat_map(|kind| (0..Self::editions(kind)).map(move |it| Self::Building(kind, it)));
-        buildings.chain(ObjectKind::ALL.map(Self::Object)).chain([
-            Self::Lamp,
-            Self::Kiosk,
-            Self::Workshop,
-        ])
+        buildings
+            .chain(ObjectKind::ALL.map(Self::Object))
+            .chain(VehicleKind::ALL.map(Self::Vehicle))
+            .chain([Self::Lamp, Self::Kiosk, Self::Workshop])
     }
 
     /// Its size along `x`, up and along `z`. It shows as a plain box of this size when a model is
@@ -146,6 +147,10 @@ impl Look {
             }
             Self::Object(kind) => {
                 kind.trunk().map_or(Vec3::ONE, |(half, height)| Vec3::new(2.0 * half, height, 0.3))
+            }
+            Self::Vehicle(kind) => {
+                let (length, width, height) = kind.size();
+                Vec3::new(width, height, length)
             }
             Self::Lamp => lamps::POLE,
             Self::Kiosk => crate::purse::KIOSK_SIZE,
@@ -165,21 +170,31 @@ impl Look {
         matches!(self, Self::Object(LargeTree | SmallTree | Palm | BananaPlant | Bush))
     }
 
-    /// The boxes that stand in for its largest parts from far: their middles and their sizes. Only
-    /// a frame that a rider sees through needs them, for its floors would float without posts.
-    pub(crate) fn frame(self) -> Vec<(Vec3, Vec3)> {
-        if !matches!(self, Self::Building(BuildingKind::Unfinished, 0)) {
-            return Vec::new();
-        }
-        // They lie inside the parts of the model, at the same places.
-        let floors = [3.3, 6.5, 9.7].map(|y| (Vec3::new(0.0, y, 0.0), Vec3::new(10.9, 0.18, 8.8)));
-        let posts = [(-4.8, 3.65), (-4.8, -3.95), (4.8, 3.65), (4.8, -3.95)]
-            .map(|(x, z)| (Vec3::new(x, 4.9, z), Vec3::new(0.3, 9.6, 0.3)));
-        let walls = (Vec3::new(0.0, 1.6, -3.82), Vec3::new(9.1, 2.7, 0.1));
-        let tank = (Vec3::new(-0.7, 11.0, -2.35), Vec3::new(3.3, 2.3, 2.3));
-        floors.into_iter().chain(posts).chain([walls, tank]).collect()
+    /// The files of its model when a texture gives its colours, as for a vehicle: the whole one, and
+    /// a light copy that shows the same texture.
+    pub(crate) fn textured(self) -> Option<[&'static str; 2]> {
+        let Self::Vehicle(kind) = self else { return None };
+        Some(match kind {
+            VehicleKind::Taxi => ["prop-taxi", "prop-taxi-light"],
+            VehicleKind::Car => ["prop-car", "prop-car-light"],
+            VehicleKind::Suv => ["prop-suv", "prop-suv-light"],
+            VehicleKind::Minibus => ["prop-minibus", "prop-minibus-light"],
+            VehicleKind::Truck => ["prop-truck", "prop-truck-light"],
+        })
     }
 
+    /// The boxes that stand in for its largest parts from far: their middles, their sizes, and
+    /// their colours when they have not that of the model. A frame that a rider sees through needs
+    /// them, for its floors would float without posts. So does a vehicle, whose body is one part.
+    pub(crate) fn frame(self) -> Vec<(Vec3, Vec3, Option<Color>)> {
+        match self {
+            Self::Building(BuildingKind::Unfinished, 0) => {
+                unfinished().into_iter().map(|(at, size)| (at, size, None)).collect()
+            }
+            Self::Vehicle(kind) => vehicle(kind),
+            _ => Vec::new(),
+        }
+    }
     /// Whether anybody would miss it from far. The goods in front of a shop are too small, and the
     /// bent post of a lamp is too thin.
     pub(crate) fn shows_from_afar(self) -> bool {
@@ -211,16 +226,38 @@ impl Look {
             Self::Building(BuildingKind::Goods, _) => [300, 16],
             Self::Building(..) if self.is_small() => [220, 16],
             Self::Object(_) => [120, 16],
+            Self::Vehicle(VehicleKind::Truck) => [800, 30],
+            Self::Vehicle(_) => [500, 20],
             _ => [120, 18],
         }
     }
 
+    /// From where nobody sees it any more, in metres, when that is nearer than where it goes away.
+    pub(crate) fn last_seen(self, level: Level) -> Option<f32> {
+        // From here, a bush is about 5 pixels high.
+        match (self, level) {
+            (Self::Object(ObjectKind::Bush), Level::Least) => Some(90.0),
+            (Self::Object(ObjectKind::Bush), Level::Light) => Some(110.0),
+            _ => None,
+        }
+    }
+
     pub(crate) fn reach(self, level: Level) -> Reach {
+        if matches!(self, Self::Vehicle(_)) {
+            // The light copy keeps the texture, so a light level never needs more.
+            return match level {
+                Level::Least => Reach { whole: 0.1, middle: 30.0 },
+                Level::Light => Reach { whole: 0.2, middle: 40.0 },
+                Level::Medium => Reach { whole: 25.0, middle: 110.0 },
+                Level::Strong => Reach { whole: 60.0, middle: 250.0 },
+                Level::Full => Reach { whole: 120.0, middle: 500.0 },
+            };
+        }
         match (level, self.is_small()) {
             (Level::Least, true) => Reach { whole: 4.0, middle: 25.0 },
             (Level::Least, false) => Reach { whole: 14.0, middle: 65.0 },
             (Level::Light, true) => Reach { whole: 5.0, middle: 35.0 },
-            (Level::Light, false) => Reach { whole: 20.0, middle: 90.0 },
+            (Level::Light, false) => Reach { whole: 16.0, middle: 78.0 },
             (Level::Medium, true) => Reach { whole: 40.0, middle: 110.0 },
             (Level::Medium, false) => Reach { whole: 60.0, middle: 180.0 },
             (Level::Strong, true) => Reach { whole: 80.0, middle: 250.0 },
@@ -235,6 +272,8 @@ impl Look {
         match self {
             Self::Building(kind, edition) => building(kind, edition),
             Self::Object(kind) => object(kind),
+            // `textured` names its model.
+            Self::Vehicle(_) => Vec::new(),
             Self::Lamp => vec![Part::Model("prop-street-lamp", lamps::MODEL_PLACE)],
             Self::Kiosk => vec![
                 model("building-kiosk"),
@@ -248,6 +287,55 @@ impl Look {
                 Part::Plain(Vec3::new(0.0, 3.0, 1.2), Vec3::new(2.2, 0.6, 0.1), RIPE_PLANTAIN),
             ],
         }
+    }
+}
+
+fn unfinished() -> Vec<(Vec3, Vec3)> {
+    // They lie inside the parts of the model, at the same places.
+    let floors = [3.3, 6.5, 9.7].map(|y| (Vec3::new(0.0, y, 0.0), Vec3::new(10.9, 0.18, 8.8)));
+    let posts = [(-4.8, 3.65), (-4.8, -3.95), (4.8, 3.65), (4.8, -3.95)]
+        .map(|(x, z)| (Vec3::new(x, 4.9, z), Vec3::new(0.3, 9.6, 0.3)));
+    let walls = (Vec3::new(0.0, 1.6, -3.82), Vec3::new(9.1, 2.7, 0.1));
+    let tank = (Vec3::new(-0.7, 11.0, -2.35), Vec3::new(3.3, 2.3, 2.3));
+    floors.into_iter().chain(posts).chain([walls, tank]).collect()
+}
+
+/// The body of a vehicle and its cabin, or its load. They lie inside the parts of the model.
+fn vehicle(kind: VehicleKind) -> Vec<(Vec3, Vec3, Option<Color>)> {
+    const YELLOW: Color = Color::srgb_u8(0xe9, 0xae, 0x1e);
+    const GREY: Color = Color::srgb_u8(0x8d, 0x90, 0x88);
+    const BLACK: Color = Color::srgb_u8(0x2b, 0x2d, 0x33);
+    const PALE: Color = Color::srgb_u8(0xd8, 0xcd, 0xb6);
+    const BEIGE: Color = Color::srgb_u8(0x8f, 0x84, 0x70);
+    const COVER: Color = Color::srgb_u8(0x7e, 0x85, 0x78);
+    const GLASS: Color = Color::srgb_u8(0x45, 0x55, 0x60);
+    // From its rear to its front, half its width, and from its lowest to its highest point.
+    let part = |(rear, front): (f32, f32), half: f32, (low, high): (f32, f32), color| {
+        let middle = Vec3::new(0.0, low.midpoint(high), rear.midpoint(front));
+        (middle, Vec3::new(2.0 * half, high - low, front - rear), Some(color))
+    };
+    match kind {
+        VehicleKind::Taxi => vec![
+            part((-1.95, 1.8), 0.66, (0.28, 0.67), YELLOW),
+            part((-1.15, 0.3), 0.52, (0.67, 1.1), GLASS),
+        ],
+        VehicleKind::Car => vec![
+            part((-1.95, 1.8), 0.7, (0.28, 0.76), GREY),
+            part((-1.15, 0.3), 0.55, (0.76, 1.18), GLASS),
+        ],
+        VehicleKind::Suv => vec![
+            part((-1.95, 1.9), 0.75, (0.35, 1.03), BLACK),
+            part((-1.9, 0.5), 0.64, (1.03, 1.44), GLASS),
+        ],
+        VehicleKind::Minibus => vec![
+            part((-2.1, 1.95), 0.85, (0.42, 1.25), PALE),
+            part((-2.05, 1.4), 0.75, (1.25, 1.88), PALE),
+        ],
+        VehicleKind::Truck => vec![
+            part((-3.2, 2.9), 0.44, (0.65, 1.15), BEIGE),
+            part((0.9, 1.6), 0.82, (0.8, 2.25), BEIGE),
+            part((-3.3, 0.45), 1.05, (1.15, 2.76), COVER),
+        ],
     }
 }
 
