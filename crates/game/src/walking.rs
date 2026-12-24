@@ -28,8 +28,8 @@ mod stepping;
 pub(crate) use files::Models;
 pub use model::Model;
 pub(crate) use model::{
-    CARRIED, CATCH_BREATH, DRINK, KNEEL, MEND, Movement, PAY, RIDE, SIT_ORDER, STEER, STOP_ORDER,
-    WALLOW, ZEBU,
+    ANGER, CARRIED, CATCH_BREATH, DRINK, KNEEL, MEND, Movement, PAY, RIDE, SIT, SIT_ORDER, STEER,
+    STOP_ORDER, WALLOW, ZEBU,
 };
 pub use stepping::Going;
 pub(crate) use stepping::{Rolls, looking};

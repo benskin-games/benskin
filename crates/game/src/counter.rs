@@ -140,7 +140,7 @@ fn stop_there(
 type Things = (&'static mut Damage, &'static mut Fitted, &'static mut Lent);
 
 /// A client on board waits, as at the kiosk.
-fn serve(
+pub(crate) fn serve(
     mut orders: MessageReader<Order>,
     prices: Res<Prices>,
     bike: Single<Things, With<Bike>>,

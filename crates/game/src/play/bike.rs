@@ -139,6 +139,11 @@ fn spawn(mut commands: Commands, shape: Res<Shape>) {
     commands.spawn((Name::new("Bike"), Bike, motorbike(standing(&shape, 0.0, 0.0), collider())));
 }
 
+/// Turns something that looks towards `-z` to this direction, seen from above.
+pub(crate) fn looking(towards: Vec2) -> Quat {
+    Quat::from_rotation_y((-towards.x).atan2(-towards.y))
+}
+
 /// Where the bike goes: its forward direction without its pitch.
 pub(crate) fn heading(bike: &Transform) -> Vec3 {
     Vec3::Y.cross(*bike.right())

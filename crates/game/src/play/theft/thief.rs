@@ -5,10 +5,9 @@ use bevy::prelude::*;
 
 use super::{News, What};
 use crate::{
-    bike::Bike,
+    bike::{self, Bike},
     ground::Shape,
     on_foot::{HEIGHT, OnFoot},
-    walking::looking,
 };
 
 /// He comes from this far, in metres: he is beside the bike before he touches it.
@@ -80,7 +79,8 @@ pub(super) fn come(
                 commands.spawn((
                     Name::new("Thief"),
                     Thief { to: at.xz() + out * BESIDE, out, leaves: None },
-                    Transform::from_xyz(from.x, middle.y, from.y).with_rotation(looking(-out)),
+                    Transform::from_xyz(from.x, middle.y, from.y)
+                        .with_rotation(bike::looking(-out)),
                     Visibility::default(),
                 ));
             }
@@ -122,7 +122,7 @@ pub(super) fn walk(
         if next != at {
             place.translation =
                 Vec3::new(next.x, shape.0.height(next.x, next.y) + HEIGHT / 2.0, next.y);
-            place.rotation = looking(next - at);
+            place.rotation = bike::looking(next - at);
         }
     }
 }

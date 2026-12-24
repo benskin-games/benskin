@@ -5,7 +5,7 @@ use benskin_sim::crash::Obstacle;
 use bevy::prelude::*;
 
 use super::KnownPlaces;
-use crate::{bike, ground::Shape, parts::Obstructs, walking::looking};
+use crate::{bike, ground::Shape, parts::Obstructs};
 
 /// From the middle of a stand to the middle of each bike, in metres.
 pub(crate) const BIKES: [f32; 2] = [-1.05, 1.05];
@@ -31,7 +31,7 @@ pub(super) fn spawn(mut commands: Commands, places: Res<KnownPlaces>, shape: Res
             Collider::compound(bikes.to_vec()),
             Obstructs(Obstacle::Bike),
             Transform::from_xyz(x, shape.0.height(x, z), z)
-                .with_rotation(looking(Vec2::from(stand.towards))),
+                .with_rotation(bike::looking(Vec2::from(stand.towards))),
             Visibility::default(),
         ));
     }

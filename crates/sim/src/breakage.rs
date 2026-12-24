@@ -1,7 +1,7 @@
 //! What a hit does to a wooden object of the street, and to the bike that hits it.
 //! Nobody is ever hurt.
 
-use crate::map::BuildingKind;
+use crate::map::{BuildingKind, ObjectKind};
 
 /// Slower than this, a wooden object only stops the bike, in metres per second.
 const TIPS_OVER: f32 = 4.0;
@@ -52,6 +52,19 @@ pub fn falls_apart(kind: BuildingKind, closing: f32) -> bool {
     }
 }
 
+/// Whether something beside the road can fly off.
+#[must_use]
+pub fn is_loose(kind: ObjectKind) -> bool {
+    matches!(kind, ObjectKind::TrafficCone | ObjectKind::Barrier | ObjectKind::Drum)
+}
+
+/// Whether it flies off in a hit. `closing` is as in [`wood_damage`]. A cone is so light that it never
+/// holds.
+#[must_use]
+pub fn flies_off(kind: ObjectKind, closing: f32) -> bool {
+    is_loose(kind) && (kind == ObjectKind::TrafficCone || wood_damage(closing) != WoodDamage::Holds)
+}
+
 /// Forward speed that the bike loses in a hit, in metres per second, with the same sign as
 /// `speed`.
 #[must_use]
@@ -86,6 +99,22 @@ mod tests {
         assert_eq!(falls(BuildingKind::Stall), [false, false, true]);
         for kind in [BuildingKind::House, BuildingKind::Shop, BuildingKind::Bar] {
             assert_eq!(falls(kind), [false; 3], "{kind:?}");
+        }
+    }
+
+    #[test]
+    fn a_cone_never_holds_and_a_drum_holds_a_slow_bike() {
+        let flies = |kind| [1.0, 6.0].map(|speed| flies_off(kind, speed));
+        assert_eq!(flies(ObjectKind::TrafficCone), [true, true]);
+        assert_eq!(flies(ObjectKind::Drum), [false, true]);
+        assert_eq!(flies(ObjectKind::Barrier), [false, true]);
+        assert_eq!(flies(ObjectKind::PowerPole), [false, false]);
+    }
+
+    #[test]
+    fn what_never_holds_a_bike_is_not_solid() {
+        for kind in ObjectKind::ALL.into_iter().filter(|&kind| is_loose(kind)) {
+            assert_eq!(kind.trunk().is_none(), flies_off(kind, 0.0), "{kind:?}");
         }
     }
 

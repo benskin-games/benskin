@@ -6,10 +6,11 @@ use avian3d::prelude::LinearVelocity;
 use bevy::{animation::RepeatAnimation, prelude::*};
 
 use super::{
-    CATCH_BREATH, DRINK, EitherLook, KNEEL, Keeps, Model, Models, PAY, SIT_ORDER, STOP_ORDER,
-    Shown, Standing, Variant, WALLOW,
+    ANGER, CATCH_BREATH, DRINK, EitherLook, KNEEL, Keeps, Model, Models, PAY, SIT_ORDER,
+    STOP_ORDER, Shown, Standing, Variant, WALLOW,
     model::{HEAD_GOES_DOWN, STANDS},
 };
+pub(crate) use crate::bike::looking;
 use crate::hazard::Goat;
 
 /// How long one movement melts into the next.
@@ -19,7 +20,7 @@ const TURNING: f32 = 6.0;
 /// Radius of a wheel of the handcart, in metres.
 const WHEEL_RADIUS: f32 = 0.33;
 /// These end, and then stay as they are.
-const ONCE: [&str; 5] = [CATCH_BREATH, STOP_ORDER, SIT_ORDER, PAY, KNEEL];
+const ONCE: [&str; 6] = [CATCH_BREATH, STOP_ORDER, SIT_ORDER, PAY, KNEEL, ANGER];
 /// How much later in their steps each one is than the one before, in seconds.
 const OUT_OF_STEP: f32 = 0.37;
 
@@ -40,11 +41,6 @@ impl Going {
     pub(crate) fn heading(&self) -> Option<Quat> {
         (self.towards != Vec2::ZERO).then(|| looking(self.towards))
     }
-}
-
-/// Turns something that looks towards `-z` to this direction, seen from above.
-pub(crate) fn looking(towards: Vec2) -> Quat {
-    Quat::from_rotation_y((-towards.x).atan2(-towards.y))
 }
 
 /// A model that rolls as a whole, as far as its body goes. In its file it stands on the ground.

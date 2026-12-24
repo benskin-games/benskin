@@ -5,7 +5,12 @@ use std::{f32::consts::FRAC_PI_2, time::Duration};
 use benskin_sim::{checkpoint::Officer, quality::Level};
 use bevy::prelude::*;
 
-use crate::{client::Passenger, pedestrians::Pedestrian, rider_models::RiderKind};
+use crate::{
+    client::Passenger,
+    pedestrians::Pedestrian,
+    rider_models::RiderKind,
+    street_people::{MECHANIC_WALKS, Worker},
+};
 
 /// Slower than this is standing, in metres per second.
 pub(super) const STANDS: f32 = 0.05;
@@ -39,6 +44,10 @@ pub(crate) const PAY: &str = "pay";
 pub(crate) const KNEEL: &str = "repair_kneel";
 /// The driver mends the bike, on one knee.
 pub(crate) const MEND: &str = "repair";
+/// Someone sits on a chair.
+pub(crate) const SIT: &str = "sit";
+/// A seller throws her arms up.
+pub(crate) const ANGER: &str = "anger";
 
 /// A model that moves.
 #[derive(Component, Debug, Clone, Copy, PartialEq, Eq, Hash)]
@@ -73,6 +82,8 @@ pub enum Model {
     PoliceCar,
     /// Someone else on a moto-taxi.
     Rider(RiderKind),
+    /// Someone who works beside the street.
+    Worker(Worker),
     /// The football of the children.
     Football,
     /// The old tyre that a boy rolls in front of him.
@@ -109,6 +120,7 @@ impl Model {
             .chain(Passenger::ALL.map(Self::Passenger))
             .chain(Pedestrian::ALL.map(Self::Pedestrian))
             .chain(RiderKind::ALL.map(Self::Rider))
+            .chain(Worker::ALL.map(Self::Worker))
     }
 
     /// The name of its file.
@@ -140,6 +152,7 @@ impl Model {
             Self::Bandit => "bandit-cap-revealed",
             Self::PoliceCar => "prop-police-car",
             Self::Rider(who) => who.name(),
+            Self::Worker(who) => who.name(),
             Self::Football => "prop-football",
             Self::Tyre => "prop-hoop-tyre",
         }
@@ -181,6 +194,7 @@ impl Model {
                     "models/uniform-impostor-municipal-small.png",
                 ],
             },
+            Self::Worker(who) => who.coats(),
             _ => &[],
         }
     }
@@ -193,10 +207,10 @@ impl Model {
             Self::Driver => Some("wait"),
             Self::Passenger(_) => Some(WAVE),
             Self::Pedestrian(who) => Some(who.standing()),
-            Self::Officer(Officer::Corrupt) => Some("sit"),
+            Self::Officer(Officer::Corrupt) => Some(SIT),
             Self::Officer(_) | Self::Accomplice | Self::Bandit => Some("stand"),
             Self::Handcart | Self::Pusher | Self::PoliceCar | Self::Football | Self::Tyre => None,
-            Self::Rider(_) => Some("stand"),
+            Self::Rider(_) | Self::Worker(_) => Some("stand"),
         }
     }
 
@@ -212,7 +226,9 @@ impl Model {
             Self::Passenger(who) => Some(("walk", steps(who).0)),
             Self::Pedestrian(who) => Some(who.walking()),
             Self::Accomplice | Self::Bandit => Some(("walk", 1.44)),
+            Self::Worker(Worker::Mechanic) => Some(("walk", MECHANIC_WALKS)),
             Self::Rider(_)
+            | Self::Worker(_)
             | Self::Handcart
             | Self::Officer(_)
             | Self::PoliceCar
@@ -233,6 +249,7 @@ impl Model {
             Self::Pedestrian(who) => who.running(),
             Self::Accomplice | Self::Bandit => Some(("run", 5.02)),
             Self::Rider(_)
+            | Self::Worker(_)
             | Self::Handcart
             | Self::Pusher
             | Self::Officer(_)
@@ -252,6 +269,12 @@ impl Model {
             Self::Officer(Officer::Corrupt) => &[SIT_ORDER],
             Self::Officer(_) => &[STOP_ORDER],
             Self::Rider(_) => &[STEER],
+            Self::Worker(who) => match who {
+                Worker::StallOwner => &[ANGER],
+                Worker::NightGuard => &[SIT],
+                Worker::Mechanic => &[KNEEL, MEND],
+                Worker::GrillCook | Worker::BikeOwner => &[],
+            },
             Self::Driver => &[PAY, KNEEL, MEND],
             Self::Bandit => &[RIDE],
             _ => &[],

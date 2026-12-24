@@ -26,7 +26,6 @@ use crate::{
     parts::Damage,
     purse::Purse,
     runaway::Prices,
-    walking::looking,
     weather::Day,
 };
 
@@ -173,7 +172,7 @@ fn on_the_road(map: &Map, shape: &Shape, driver: Vec2, thief: Vec2) -> Vec<Trans
         .map(|metres| {
             let along = (along(driver) + metres * sign).clamp(0.0, street.length());
             let (x, z) = street.point(along, KEEPS_RIGHT * sign);
-            bike::standing(shape, x, z).with_rotation(looking(ahead))
+            bike::standing(shape, x, z).with_rotation(bike::looking(ahead))
         })
         .collect()
 }
@@ -195,7 +194,7 @@ pub(super) fn ride(
     for (entity, mut stolen, mut place) in &mut stolen {
         let end = stolen.flight.ride((driver.x, driver.z), longest, seconds);
         let ((x, z), ahead) = (stolen.flight.place(), Vec2::from(stolen.flight.ahead()));
-        *place = bike::standing(&shape, x, z).with_rotation(looking(ahead));
+        *place = bike::standing(&shape, x, z).with_rotation(bike::looking(ahead));
         let at = place.translation;
         match (end, stolen.own) {
             (Some(End::Caught), Some(own)) => {
