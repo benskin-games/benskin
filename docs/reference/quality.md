@@ -10,7 +10,7 @@ a computer draws more on `low` than a phone does, and a browser draws the least.
 | `high` | Strong | Strong | Full |
 
 A browser on a computer counts as a browser. The code asks for the level, never for the tier:
-`QualityChoice::level` in `crates/game/src/quality.rs`.
+`QualityChoice::level` in `crates/game/src/show/quality.rs`.
 
 | Level | Anti-aliasing | Shadows | Shadow map | Cascades | Shadows reach | Street lamps lit at once | Bulbs of shops and stalls lit at once | Drops in each block of rain | Splashes and puffs of dust at once |
 |---|---|---|---|---|---|---|---|---|---|
@@ -98,7 +98,7 @@ show up to 90 m on Least and up to 110 m on Light. A vehicle shows a light copy 
 and up to 40 m on Light, and plain boxes farther away.
 
 On Least and Light, the parts of the player's bike that share a material are drawn at once. Each part
-still moves, bends and breaks by itself: `crates/game/src/bike_joined.rs`.
+still moves, bends and breaks by itself: `crates/game/src/show/bike_joined.rs`.
 
 `low` is the tier that must hold 60 frames per second on the lowest device of each platform. No
 phone and no computer with integrated graphics has measured it yet.

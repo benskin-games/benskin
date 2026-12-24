@@ -73,7 +73,7 @@ Each takes the baked files that exist, and says so when there are none. For the 
 ## Limits of each quality tier
 
 The maintainer approved the limits of memory on 2026-12-23. The values are in
-`crates/game/src/textures.rs`. No phone has measured them yet.
+`crates/game/src/show/textures.rs`. No phone has measured them yet.
 
 | Tier | Memory for textures | Sent to the chip in a frame | Texels for each pixel | Files kept in memory |
 |---|---:|---:|---:|---:|

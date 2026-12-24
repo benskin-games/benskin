@@ -16,13 +16,7 @@ use bevy::{
     },
 };
 
-use crate::{adapters, mirror::Eye, ports::TextStore, sky, textures::TextureTier};
-
-/// The store that this build uses.
-#[must_use]
-pub fn platform_store() -> impl TextStore {
-    adapters::platform_store("quality")
-}
+use crate::{mirror::Eye, ports::TextStore, sky, textures::TextureTier};
 
 /// The tier in use now, and the platform that says what it draws.
 #[derive(Resource, Debug, Clone, Copy, PartialEq, Eq)]
