@@ -16,10 +16,10 @@ use crate::{
     dome,
     glow::GlowPlugin,
     lamps::LampsViewPlugin,
+    mirror::{Eye, not_mirrored},
     quality::{self, QualityChoice},
     showers::Shower,
-    view::{self, CREAM, DRY_ROUGHNESS, Earth, Pools},
-    water::{Pool, Surface},
+    view::{self, CREAM, DRY_ROUGHNESS, Earth},
     weather::{Day, Wetness},
     wet::{FadesNear, InTheAir, Sheet, Wet},
 };
@@ -127,6 +127,11 @@ impl Air {
     /// From 0 for none to 1 for the heaviest.
     pub(crate) fn rain(&self) -> f32 {
         self.rain
+    }
+
+    /// From 0 for none to 1 for the strongest.
+    pub(crate) fn wind(&self) -> f32 {
+        self.wind
     }
 
     /// How much dust hangs in the air, from 0 for none to 1.
@@ -317,7 +322,6 @@ impl Plugin for SkyPlugin {
                         dome::color,
                         bounce::light_from_below,
                         wet_the_ground,
-                        stir_the_puddles,
                         thicken_the_rain,
                         move_showers,
                         move_clouds,
@@ -360,6 +364,7 @@ fn spawn_showers(
             Mesh3d(meshes.add(falling.shower.mesh())),
             MeshMaterial3d(materials.add(InTheAir { base, extension: FadesNear {} })),
             NotShadowCaster,
+            not_mirrored(),
             Visibility::Hidden,
             falling,
         ));
@@ -497,27 +502,6 @@ fn wet_the_ground(
     }
 }
 
-/// Moves the water of the puddles as the weather and the tier ask for.
-fn stir_the_puddles(
-    air: Res<Air>,
-    tier: Option<Res<QualityChoice>>,
-    pools: Res<Pools>,
-    mut materials: ResMut<Assets<Pool>>,
-) {
-    let is_fine = tier.is_some_and(|tier| !tier.level().is_light());
-    let fine = if is_fine { 1.0 } else { 0.0 };
-    let next = Surface { rain: air.rain, wind: air.wind, fine, ..default() };
-    let Some(now) = materials.get(&pools.material).map(|pool| pool.extension.surface) else {
-        return;
-    };
-    let changes = [(now.rain, next.rain), (now.wind, next.wind), (now.fine, next.fine)];
-    if changes.into_iter().any(|(now, next)| is_seen(now, next))
-        && let Some(mut pool) = materials.get_mut(&pools.material)
-    {
-        pool.extension.surface = next;
-    }
-}
-
 /// Gives the rain as many drops as the tier can pay for.
 fn thicken_the_rain(
     tier: Option<Res<QualityChoice>>,
@@ -536,7 +520,7 @@ fn move_showers(
     time: Res<Time>,
     air: Res<Air>,
     light: Res<StreetLight>,
-    camera: Single<&Transform, (With<Camera3d>, Without<Falling>)>,
+    camera: Single<&Transform, (Eye, Without<Falling>)>,
     mut materials: ResMut<Assets<InTheAir>>,
     mut showers: Query<(&Falling, &MeshMaterial3d<InTheAir>, &mut Transform, &mut Visibility)>,
 ) {
@@ -563,7 +547,7 @@ fn move_clouds(
     time: Res<Time>,
     air: Res<Air>,
     light: Res<StreetLight>,
-    camera: Single<&Transform, (With<Camera3d>, Without<Drifting>)>,
+    camera: Single<&Transform, (Eye, Without<Drifting>)>,
     mut materials: ResMut<Assets<StandardMaterial>>,
     mut clouds: Query<(
         &Drifting,
@@ -600,6 +584,7 @@ mod tests {
         view::ViewPlugin,
         weather,
     };
+    use crate::{view::Pools, water::Pool};
 
     const STEP: f32 = 0.05;
 

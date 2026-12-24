@@ -14,7 +14,7 @@ use bevy::{
     transform::TransformSystems,
 };
 
-use crate::daylight::STREET_LAMP;
+use crate::{daylight::STREET_LAMP, mirror::Eye};
 
 /// Width and height of the picture of a glow, in pixels.
 const PICTURE: u32 = 64;
@@ -156,7 +156,7 @@ fn mesh_of(spots: &[Spot], camera: &Transform) -> Mesh {
 }
 
 fn draw(
-    camera: Single<&Transform, With<Camera3d>>,
+    camera: Single<&Transform, Eye>,
     glows: Query<(&Glow, &GlobalTransform, &InheritedVisibility)>,
     mut meshes: ResMut<Assets<Mesh>>,
     drawn: Single<(&Mesh3d, &mut Visibility), With<Drawn>>,

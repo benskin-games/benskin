@@ -9,7 +9,7 @@ use bevy::{
     pbr::{ExtendedMaterial, MaterialExtension},
     prelude::*,
     render::render_resource::{AsBindGroup, ShaderType},
-    shader::ShaderRef,
+    shader::{ShaderRef, load_shader_library},
 };
 
 use crate::soil_look::Look;
@@ -32,6 +32,16 @@ pub(crate) struct Water {
     #[texture(103)]
     #[sampler(104)]
     pub(crate) grain: Option<Handle<Image>>,
+    #[uniform(100)]
+    pub(crate) gloss: Gloss,
+    /// The waves around the player.
+    #[texture(105)]
+    #[sampler(106)]
+    pub(crate) waves: Option<Handle<Image>>,
+    /// What the camera under the water sees.
+    #[texture(107)]
+    #[sampler(108)]
+    pub(crate) mirror: Option<Handle<Image>>,
     /// The paint of the roads and the grass, at the places of the cover.
     #[texture(109)]
     pub(crate) lanes: Option<Handle<Image>>,
@@ -64,6 +74,18 @@ pub(crate) struct Sheet {
     /// How hard it rains, from 0 to 1.
     pub(crate) rain: f32,
     pub(crate) unused: Vec2,
+}
+
+/// The waves and the mirror on any water. `water.rs` sets it.
+#[derive(ShaderType, Debug, Clone, Copy, Default, PartialEq)]
+pub(crate) struct Gloss {
+    /// Width of the square around the player where the water moves, in metres: 0 without one.
+    pub(crate) span: f32,
+    /// 1 when the picture of the mirror is there, else 0.
+    pub(crate) mirrors: f32,
+    /// The height of the water that the picture is right for.
+    pub(crate) level: f32,
+    pub(crate) unused: f32,
 }
 
 impl MaterialExtension for Water {
@@ -101,6 +123,10 @@ impl Plugin for WetPlugin {
     fn build(&self, app: &mut App) {
         // A test has nothing to draw with.
         if app.world().contains_resource::<AssetServer>() {
+            // The test of the settings page loads assets, but it has no shaders.
+            if app.world().contains_resource::<Assets<Shader>>() {
+                load_shader_library!(app, "street_water.wesl");
+            }
             embedded_asset!(app, "wet.wesl");
             embedded_asset!(app, "shower.wesl");
             app.add_plugins(MaterialPlugin::<Wet>::default())
