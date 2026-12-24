@@ -36,6 +36,17 @@ impl Stranger {
     }
 }
 
+impl Speaker {
+    /// Everything this speaker says.
+    #[must_use]
+    pub fn jokes(self) -> &'static [Joke] {
+        STRANGERS
+            .iter()
+            .find(|stranger| stranger.who == self)
+            .map_or(&[], |stranger| stranger.jokes)
+    }
+}
+
 /// The five strangers.
 pub const STRANGERS: [Stranger; 5] = [
     Stranger {
@@ -482,6 +493,14 @@ mod tests {
 
     fn lines() -> impl Iterator<Item = &'static Line> {
         STRANGERS.iter().flat_map(Stranger::lines)
+    }
+
+    #[test]
+    fn each_speaker_finds_their_own_jokes() {
+        for stranger in &STRANGERS {
+            let first = |jokes: &[Joke]| jokes.first().map(|joke| joke.versions[0]);
+            assert_eq!(first(stranger.who.jokes()), first(stranger.jokes), "{:?}", stranger.who);
+        }
     }
 
     #[test]
