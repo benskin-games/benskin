@@ -90,7 +90,7 @@ stand close and a villa takes more room. Every building looks at its street.
 | Road works | Beside the heavy axis, near its end in the new quarter: two parts of a concrete wall between two barriers of planks, with two cones, two oil drums and a sign before them. All but the wall and the sign fly off when a bike hits them |
 | Warning sign | Where the good road out ends |
 
-`crates/game/src/town_look/` says which models each of them is made of, and where its light bulbs
+`crates/game/src/show/town_look/` says which models each of them is made of, and where its light bulbs
 hang.
 
 Some kinds have several looks on the same ground. The `variant` of the building picks one:
@@ -105,7 +105,7 @@ Some kinds have several looks on the same ground. The `variant` of the building 
 | `Unfinished` | Empty frame, or one of two unfinished houses where people live on the ground floor |
 
 A parked vehicle has the paint of its model or one of its coats: another texture for the same mesh.
-The `variant` of the vehicle picks it, from the list in `crates/game/src/coats.rs`. Taxis are yellow.
+The `variant` of the vehicle picks it, from the list in `crates/game/src/show/coats.rs`. Taxis are yellow.
 
 ## Cars that drive
 
@@ -131,7 +131,8 @@ changes over 40 metres.
 | Laid, blocks of black and yellow rubber with bolts and reflectors | 5 cm | 60 cm | Heavy axis before each crossing, and the street of houses |
 
 The ground around a bump is level, and a built one has asphalt around it. A bike feels a slope of
-90 cm on the rubber, because its tyres and springs round a short block off. `crates/game/src/bumps.rs` makes both.
+90 cm on the rubber, because its tyres and springs round a short block off. `crates/game/src/play/bumps.rs`
+makes both, and `crates/game/src/show/bumps_view.rs` draws them.
 
 ## Grass
 
@@ -139,7 +140,7 @@ The ground around a bump is level, and a built one has asphalt around it. A bike
 building, or where people sweep the ground around their walls. The rest depends on who comes by:
 little beside shops, more beside houses, most on the quiet street and on the road out.
 
-The ground shows it as green patches, up to the horizon. `crates/game/src/weeds.rs` grows tufts on
+The ground shows it as green patches, up to the horizon. `crates/game/src/show/weeds.rs` grows tufts on
 them and small stones beside the roads, around the camera only. [Quality](quality.md) says how far.
 
 ## Street lamps
