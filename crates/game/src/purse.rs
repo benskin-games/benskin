@@ -107,7 +107,7 @@ impl Plugin for PursePlugin {
     fn build(&self, app: &mut App) {
         app.init_resource::<Purse>()
             .add_message::<Evening>()
-            .add_systems(Startup, build_the_kiosk)
+            .add_systems(Startup, build_the_kiosk.in_set(crate::Builds::Kiosk))
             .add_systems(
                 FixedUpdate,
                 (pay_for_a_lost_ride, take_the_fare_back, deposit, end_the_day)
