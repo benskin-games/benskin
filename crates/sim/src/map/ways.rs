@@ -1,6 +1,6 @@
 //! Where the streets meet, and how a rider goes from one place to the next.
 
-use super::{Map, ON_IT, Street, apart};
+use super::{Map, ON_IT, apart};
 
 impl Map {
     /// Every place where streets cross or one leaves another, once. Where a lane only bends, a rider
