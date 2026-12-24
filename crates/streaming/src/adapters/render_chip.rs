@@ -5,39 +5,33 @@
 //! says when the texture is whole. Only then does a material draw with it, so a frame never
 //! shows a texture that is half sent.
 
+mod link;
+mod no_render_world;
+mod uploads;
+
 use std::{
     collections::BTreeMap,
     sync::{
-        Arc, Mutex, PoisonError,
-        atomic::{AtomicUsize, Ordering},
-        mpsc::{Receiver, Sender, channel},
+        Mutex, PoisonError,
+        mpsc::{Receiver, Sender},
     },
 };
 
 use bevy::{
     asset::{AssetId, Assets, Handle, RenderAssetUsages},
-    ecs::{
-        resource::Resource,
-        system::{Res, ResMut},
-    },
     image::Image,
     pbr::{Material, StandardMaterial},
-    render::{
-        render_asset::RenderAssets,
-        render_resource::{
-            Extent3d, Origin3d, TexelCopyBufferLayout, TexelCopyTextureInfo, TextureAspect,
-            TextureDimension, TextureFormat,
-        },
-        renderer::RenderQueue,
-        texture::GpuImage,
-    },
+    render::render_resource::{Extent3d, TextureDimension, TextureFormat},
 };
+use link::Job;
+pub use link::{FromRender, Link, ToRender, UploadCount};
+pub use no_render_world::{NoRenderWorld, answer_at_once, answer_whole};
+pub use uploads::{Uploads, write_pieces};
 
 use crate::{
     domain::{
-        levels::{Blocks, Place, level_count, place_levels},
+        levels::{Blocks, level_count, place_levels},
         streams::TextureId,
-        upload::{Cursor, pieces_for_frame},
     },
     ports::{Chip, ChipError, ChipResult, FileBytes},
 };
@@ -58,69 +52,6 @@ impl TextureSlot for StandardMaterial {
 
     fn set_streamed(&mut self, image: Handle<Image>) {
         self.base_color_texture = Some(image);
-    }
-}
-
-/// What the main world tells the render world.
-#[derive(Debug)]
-pub enum ToRender {
-    /// Write these bytes into the texture of this image.
-    Begin(Job),
-    /// Stop writing into the texture of this image.
-    Cancel(AssetId<Image>),
-}
-
-/// One texture to write.
-#[derive(Debug)]
-pub struct Job {
-    image: AssetId<Image>,
-    size: u32,
-    blocks: Blocks,
-    parts: Vec<FileBytes>,
-    places: Vec<Place>,
-}
-
-/// What the render world tells the main world.
-#[derive(Debug)]
-pub enum FromRender {
-    /// Every byte of the texture of this image is written.
-    Whole(AssetId<Image>),
-    /// The texture of this image never appeared on the chip.
-    Refused(AssetId<Image>, String),
-}
-
-/// How many bytes went to the chip, shared by the two worlds for reports.
-#[derive(Clone, Debug, Default)]
-pub struct UploadCount {
-    /// Bytes written in the last frame.
-    pub last_frame: Arc<AtomicUsize>,
-    /// The most bytes written in one frame.
-    pub most_in_a_frame: Arc<AtomicUsize>,
-    /// Bytes written since the start.
-    pub total: Arc<AtomicUsize>,
-}
-
-/// The two ends of the link between the worlds.
-pub struct Link {
-    /// The end for the main world.
-    pub main: (Sender<ToRender>, Receiver<FromRender>),
-    /// The end for the render world.
-    pub render: (Receiver<ToRender>, Sender<FromRender>),
-}
-
-impl Link {
-    /// A new link.
-    #[must_use]
-    pub fn new() -> Self {
-        let (to_render, from_main) = channel();
-        let (to_main, from_render) = channel();
-        Self { main: (to_render, from_render), render: (from_main, to_main) }
-    }
-}
-
-impl Default for Link {
-    fn default() -> Self {
-        Self::new()
     }
 }
 
@@ -308,155 +239,5 @@ impl<M: TextureSlot> Chip for RenderChip<'_, M> {
                     + over(coming)
             })
             .sum()
-    }
-}
-
-/// Frames a texture may wait for Bevy to make it on the chip before it counts as refused.
-const PATIENCE: u32 = 600;
-
-/// The render world's end of the adapter: the textures being written.
-#[derive(Resource)]
-pub struct Uploads {
-    from_main: Mutex<Receiver<ToRender>>,
-    to_main: Mutex<Sender<FromRender>>,
-    /// The most bytes written in one frame. A piece is at least one row of blocks, so a frame
-    /// may pass this by one row.
-    pub bytes_per_frame: usize,
-    count: UploadCount,
-    writing: Vec<Writing>,
-}
-
-struct Writing {
-    job: Job,
-    cursor: Cursor,
-    waited: u32,
-}
-
-impl Uploads {
-    /// `link` is the render end of a [`Link`].
-    #[must_use]
-    pub fn new(
-        link: (Receiver<ToRender>, Sender<FromRender>),
-        bytes_per_frame: usize,
-        count: UploadCount,
-    ) -> Self {
-        Self {
-            from_main: Mutex::new(link.0),
-            to_main: Mutex::new(link.1),
-            bytes_per_frame,
-            count,
-            writing: Vec::new(),
-        }
-    }
-}
-
-/// Writes the next pieces of the textures on their way, the oldest first, within the bytes of
-/// one frame.
-pub fn write_pieces(
-    mut uploads: ResMut<Uploads>,
-    images: Res<RenderAssets<GpuImage>>,
-    queue: Res<RenderQueue>,
-) {
-    let uploads = &mut *uploads;
-    let from_main = uploads.from_main.get_mut().unwrap_or_else(PoisonError::into_inner);
-    for message in from_main.try_iter() {
-        match message {
-            ToRender::Begin(job) => {
-                let cursor = Cursor::new(job.blocks, job.size);
-                uploads.writing.push(Writing { job, cursor, waited: 0 });
-            }
-            ToRender::Cancel(image) => uploads.writing.retain(|writing| writing.job.image != image),
-        }
-    }
-
-    let to_main = uploads.to_main.get_mut().unwrap_or_else(PoisonError::into_inner);
-    let mut left = uploads.bytes_per_frame;
-    let mut written = 0;
-    uploads.writing.retain_mut(|writing| {
-        let job = &writing.job;
-        let Some(texture) = images.get(job.image) else {
-            writing.waited += 1;
-            if writing.waited > PATIENCE {
-                let reason = format!("no texture on the chip after {PATIENCE} frames");
-                let _ = to_main.send(FromRender::Refused(job.image, reason));
-                return false;
-            }
-            return true;
-        };
-        for piece in pieces_for_frame(&mut writing.cursor, &mut left) {
-            let region = piece.region(job.blocks, job.size);
-            let (part, place) = &job.places[piece.level as usize];
-            let bytes =
-                &job.parts[*part][place.start + piece.bytes.start..place.start + piece.bytes.end];
-            queue.write_texture(
-                TexelCopyTextureInfo {
-                    texture: &texture.texture,
-                    mip_level: piece.level,
-                    origin: Origin3d { x: 0, y: region.top, z: 0 },
-                    aspect: TextureAspect::All,
-                },
-                bytes,
-                TexelCopyBufferLayout {
-                    offset: 0,
-                    bytes_per_row: Some(region.row_bytes),
-                    rows_per_image: Some(piece.rows),
-                },
-                Extent3d { width: region.width, height: region.height, depth_or_array_layers: 1 },
-            );
-            written += bytes.len();
-        }
-        if writing.cursor.is_done() {
-            let _ = to_main.send(FromRender::Whole(job.image));
-            return false;
-        }
-        true
-    });
-
-    uploads.count.last_frame.store(written, Ordering::Relaxed);
-    uploads.count.most_in_a_frame.fetch_max(written, Ordering::Relaxed);
-    uploads.count.total.fetch_add(written, Ordering::Relaxed);
-}
-
-/// Stands in for the render world when there is none, as in a test without a graphics chip:
-/// every texture is whole at once.
-#[derive(Resource)]
-pub struct NoRenderWorld {
-    from_main: Mutex<Receiver<ToRender>>,
-    to_main: Mutex<Sender<FromRender>>,
-}
-
-impl NoRenderWorld {
-    /// `link` is the render end of a [`Link`].
-    #[must_use]
-    pub fn new(link: (Receiver<ToRender>, Sender<FromRender>)) -> Self {
-        Self { from_main: Mutex::new(link.0), to_main: Mutex::new(link.1) }
-    }
-
-    /// Gives the link back, for a render world that arrived later.
-    #[must_use]
-    pub fn into_link(self) -> (Receiver<ToRender>, Sender<FromRender>) {
-        let from_main = self.from_main.into_inner().unwrap_or_else(PoisonError::into_inner);
-        let to_main = self.to_main.into_inner().unwrap_or_else(PoisonError::into_inner);
-        (from_main, to_main)
-    }
-}
-
-/// Answers every texture as whole, while no render world has taken the link.
-pub fn answer_at_once(world: Option<ResMut<NoRenderWorld>>) {
-    let Some(mut world) = world else {
-        return;
-    };
-    let world = &mut *world;
-    let from_main = world.from_main.get_mut().unwrap_or_else(PoisonError::into_inner);
-    let to_main = world.to_main.get_mut().unwrap_or_else(PoisonError::into_inner);
-    answer_whole(from_main, to_main);
-}
-
-/// Answers every texture that waits on the render end of a [`Link`] as whole.
-pub fn answer_whole(from_main: &Receiver<ToRender>, to_main: &Sender<FromRender>) {
-    for message in from_main.try_iter() {
-        if let ToRender::Begin(job) = message {
-            let _ = to_main.send(FromRender::Whole(job.image));
-        }
     }
 }

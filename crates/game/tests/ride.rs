@@ -66,19 +66,19 @@ fn bike_stays_upright_over_the_first_bump() {
     assert!(bike.up().y > 0.99, "bike leans: {}", bike.up().y);
 }
 
-const PAST_THE_THIRD_BUMP_AT_FULL_SPEED: u32 = 800;
-const PAST_THE_THIRD_BUMP_SLOWLY: u32 = 2_400;
+const PAST_THE_BUMPS_AT_FULL_SPEED: u32 = 800;
+const PAST_THE_BUMPS_SLOWLY: u32 = 2_400;
 
 #[test]
-fn careless_riding_over_three_bumps_loses_the_client() {
+fn careless_riding_over_the_bumps_loses_the_client() {
     let controls = Controls { throttle: 1.0, steer: 0.0 };
-    assert_eq!(clients_after(controls, PAST_THE_THIRD_BUMP_AT_FULL_SPEED), 0);
+    assert_eq!(clients_after(controls, PAST_THE_BUMPS_AT_FULL_SPEED), 0);
 }
 
 #[test]
 fn careful_riding_over_the_same_bumps_keeps_the_client() {
     let controls = Controls { throttle: 0.3, steer: 0.0 };
-    let bike = ride(controls, PAST_THE_THIRD_BUMP_SLOWLY).unwrap();
+    let bike = ride(controls, PAST_THE_BUMPS_SLOWLY).unwrap();
     assert!(bike.translation.z < -135.0, "the bike only reached {}", bike.translation);
-    assert_eq!(clients_after(controls, PAST_THE_THIRD_BUMP_SLOWLY), 1);
+    assert_eq!(clients_after(controls, PAST_THE_BUMPS_SLOWLY), 1);
 }
