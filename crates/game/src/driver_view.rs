@@ -11,6 +11,8 @@ use bevy::{gltf::Gltf, prelude::*, world_serialization::WorldInstanceReady};
 use crate::{
     bike_motion::{Moving, Pose},
     bike_view::{BETWEEN_THE_AXLES, Driver, Seated},
+    textures::ModelTexture,
+    view::DRIVER_SIZE,
 };
 
 const DRIVER_MODEL: &str = "models/driver.glb";
@@ -75,7 +77,8 @@ fn dress(
         let clips = [upright, bent].map(|clip| graph.add_clip(clip, 1.0, graph.root));
         let graph = AnimationGraphHandle(graphs.add(graph));
         commands.entity(driver).with_children(|driver| {
-            driver.spawn((Name::new("Driver model"), WorldAssetRoot(scene))).observe(
+            let texture = ModelTexture { name: "driver", radius: DRIVER_SIZE.length() / 2.0 };
+            driver.spawn((Name::new("Driver model"), texture, WorldAssetRoot(scene))).observe(
                 move |there: On<WorldInstanceReady>,
                       commands: Commands,
                       parents: Query<&ChildOf>,

@@ -21,16 +21,21 @@ use bevy::{
 };
 
 use crate::{
+    finish::{FinishPlugin, Finished, ModelDetail, ROUND, TownPaint},
     ground::{Shape, Streamed, Town},
     lamps::{self, StreetLamp},
     parts::Workshop,
+    patch::{self, Lying, PatchPlugin},
     purse::{self, Kiosk},
-    quality::QualityChoice,
+    quality::{self, QualityChoice},
+    shade::Tree,
     sky::{self, StreetLight},
+    smooth,
     soup::{Soup, Spare},
     town::{self, Built, Edition, Parked, Placed},
+    town_detail::{Better, Grade, improve},
     town_look::{Look, Part, Reach},
-    work::Work,
+    work::{self, Work},
 };
 
 /// Side of a part of the map whose far looks are one mesh, in metres.
@@ -46,6 +51,8 @@ const NEARER: Spare = Spare::Edges { thin: 0.04, under: 1.5 };
 /// What the largest parts do without, 78 metres away or more: every underside, and the edges of
 /// every board.
 const FAR: Spare = Spare::Edges { thin: 0.25, under: f32::MAX };
+/// The patches on the ground show at least and at most this far, in metres.
+const PATCHES_SHOW: (f32, f32) = (12.0, 70.0);
 /// The cloth of a parasol is higher than this, in metres.
 const CLOTH: f32 = 1.72;
 /// How much light comes through the cloth of a parasol, right above its bulb.
@@ -60,7 +67,7 @@ pub struct TownViewPlugin;
 
 impl Plugin for TownViewPlugin {
     fn build(&self, app: &mut App) {
-        app.add_systems(Startup, load).add_systems(
+        app.add_plugins((FinishPlugin, PatchPlugin)).add_systems(Startup, load).add_systems(
             Update,
             (
                 read.run_if(resource_exists::<Files>),
@@ -68,7 +75,13 @@ impl Plugin for TownViewPlugin {
                 name_the_looks,
                 dress.run_if(resource_exists::<Looks>),
                 light_the_cloth.after(sky::light_the_street),
-                follow_the_tier.run_if(resource_exists_and_changed::<QualityChoice>).after(dress),
+                follow_the_tier
+                    .run_if(
+                        resource_exists_and_changed::<QualityChoice>
+                            .or_else(resource_changed::<ModelDetail>),
+                    )
+                    .after(dress),
+                improve.run_if(resource_exists::<Better>),
             )
                 .chain(),
         );
@@ -92,6 +105,10 @@ struct Textured {
 /// What the models give.
 struct Made {
     looks: HashMap<Look, [Mesh; 3]>,
+    /// The whole models, from which better copies come.
+    whole: Vec<(Look, Soup)>,
+    /// The dark patch that each look leaves on the ground.
+    patches: HashMap<Look, Mesh>,
     /// The light that comes through the parasols.
     cloth: HashMap<Look, Mesh>,
     /// The far looks of what people built, for each part of the map, and the middle of that part.
@@ -104,7 +121,8 @@ struct Made {
 #[derive(Resource)]
 struct Looks {
     meshes: HashMap<Look, [Handle<Mesh>; 3]>,
-    paint: Handle<StandardMaterial>,
+    patches: HashMap<Look, Handle<Mesh>>,
+    paint: Handle<Finished>,
     cloth: HashMap<Look, Handle<Mesh>>,
     /// Adds light to what is behind it.
     shine: Handle<StandardMaterial>,
@@ -255,32 +273,38 @@ fn make_looks(
         .iter()
         .filter_map(|(&name, (mesh, image))| Some((name, Soup::read(mesh, |at| texel(image, at))?)))
         .collect();
-    let soups: HashMap<Look, [Soup; 3]> = Look::all()
-        .map(|look| {
-            let whole = soup_of(look, &models);
-            let [most, most_far] = look.most_from_afar();
-            let (spare, spare_far) =
-                if look.is_plant() { (Spare::Small, Spare::Curves) } else { (NEARER, FAR) };
-            let middle = whole.simpler(most, spare);
-            let mut far = Soup::default();
-            for (at, size, color) in look.frame() {
-                let color = color.map_or(whole.color(), |it| it.to_linear().to_f32_array());
-                far.add(&Soup::boxed(at, size, color), Transform::IDENTITY);
-            }
-            if look.textured().is_some() {
-                // Until its textured meshes take the place of the first two, or when they are missing.
-                let far = far.simpler(most_far, spare_far);
-                return (look, [far.clone(), far.clone(), far]);
-            }
-            if far.len() == 0 {
-                far = whole.simpler(most_far, spare_far);
-            }
-            (look, [whole, middle, far])
-        })
-        .collect();
+    let make = |&look: &Look| {
+        let whole = soup_of(look, &models).finished(look.is_plant());
+        let patch = whole.patch();
+        let [most, most_far] = look.most_from_afar();
+        let (spare, spare_far) =
+            if look.is_plant() { (Spare::Small, Spare::Curves) } else { (NEARER, FAR) };
+        let mut far = Soup::default();
+        for (at, size, color) in look.frame() {
+            let color = color.map_or(whole.color(), |it| it.to_linear().to_f32_array());
+            far.add(&Soup::boxed(at, size, color), Transform::IDENTITY);
+        }
+        if look.textured().is_some() {
+            // Until its textured meshes take the place of the first two, or when they are missing.
+            let far = far.simpler(most_far, spare_far);
+            return (look, [far.clone(), far.clone(), far], patch);
+        }
+        let middle = whole.simpler(most, spare);
+        if far.len() == 0 {
+            far = whole.simpler(most_far, spare_far);
+        }
+        (look, [whole, middle, far], patch)
+    };
+    let all: Vec<Look> = Look::all().collect();
+    let mut patches = HashMap::new();
+    let mut soups: HashMap<Look, [Soup; 3]> = HashMap::new();
+    for (look, details, patch) in work::on_all_cores(&all, make) {
+        patches.extend(patch.map(|patch| (look, patch)));
+        soups.insert(look, details);
+    }
     let mut regions: BTreeMap<Region, Soup> = BTreeMap::new();
     for (look, place, region) in built {
-        if let Some([.., far]) = soups.get(look)
+        if let Some([_, _, far]) = soups.get(look)
             && look.shows_from_afar()
         {
             let place = place.with_translation(place.translation - middle_of(*region));
@@ -296,14 +320,23 @@ fn make_looks(
     let mut looks: HashMap<_, _> =
         soups.iter().map(|(&look, details)| (look, details.each_ref().map(Soup::mesh))).collect();
     let mut textures = HashMap::new();
-    for (look, Textured { meshes: [near, light], texture }) in textured {
+    for (look, Textured { meshes: [mut near, mut light], texture }) in textured {
+        if let Ok(triangles) = near.triangles() {
+            let tree = Tree::new(triangles.map(|it| it.vertices).collect());
+            patches.extend(patch::patch_under(&tree).map(|patch| (look, patch)));
+        }
+        smooth::round_off(&mut near, ROUND);
+        smooth::round_off(&mut light, ROUND);
         if let Some([whole, middle, _]) = looks.get_mut(&look) {
             (*whole, *middle) = (near, light);
             textures.insert(look, texture);
         }
     }
     let far = regions.iter().map(|(&region, soup)| (region, soup.mesh())).collect();
-    Made { looks, cloth: cloth.collect(), far, textures }
+    // Better copies come from the parts of a look. A textured one has none.
+    let whole = soups.into_iter().filter(|(look, _)| look.textured().is_none());
+    let whole = whole.map(|(look, [whole, ..])| (look, whole)).collect();
+    Made { looks, whole, patches, cloth: cloth.collect(), far, textures }
 }
 
 /// A part of the map: a square of the neighbourhood, or all of the road out of it, where little
@@ -364,15 +397,16 @@ fn make(
     mut making: ResMut<Making>,
     mut meshes: ResMut<Assets<Mesh>>,
     mut materials: ResMut<Assets<StandardMaterial>>,
+    paint: Res<TownPaint>,
     choice: Option<Res<QualityChoice>>,
 ) {
     if !making.0.as_ref().is_some_and(Work::is_ready) {
         return;
     }
     let Some(work) = making.0.take() else { return };
-    let Made { looks, cloth, far, textures } = work.finish();
-    let paint = materials.add(StandardMaterial { perceptual_roughness: 1.0, ..default() });
-    let level = level_of(choice);
+    let Made { looks, whole, patches, cloth, far, textures } = work.finish();
+    let paint = paint.0.clone();
+    let level = quality::now(choice);
     for (region, mesh) in far {
         let far = FarTown(region);
         commands.spawn((
@@ -395,6 +429,7 @@ fn make(
     commands.insert_resource(Looks {
         textured: textured.collect(),
         meshes: looks.map(|(look, details)| (look, details.map(|it| meshes.add(it)))).collect(),
+        patches: patches.into_iter().map(|(look, mesh)| (look, meshes.add(mesh))).collect(),
         paint,
         cloth: cloth.into_iter().map(|(look, mesh)| (look, meshes.add(mesh))).collect(),
         shine: materials.add(StandardMaterial {
@@ -403,6 +438,7 @@ fn make(
             ..default()
         }),
     });
+    commands.insert_resource(Better::new(whole));
     commands.remove_resource::<Making>();
 }
 
@@ -450,32 +486,46 @@ fn range(look: Look, detail: u8, level: Level) -> VisibilityRange {
     }
 }
 
-fn level_of(choice: Option<Res<QualityChoice>>) -> Level {
-    choice.map_or(Level::Medium, |choice| choice.level())
+/// A patch shows under the whole model only. Farther away it is a thin line.
+fn patch_reach(look: Look, level: Level) -> f32 {
+    look.reach(level).whole.clamp(PATCHES_SHOW.0, PATCHES_SHOW.1)
 }
 
 fn dress(
     mut commands: Commands,
-    looks: Res<Looks>,
+    (looks, better): (Res<Looks>, Res<Better>),
+    asked: Res<ModelDetail>,
     choice: Option<Res<QualityChoice>>,
     waiting: Query<(Entity, &Look), Without<Dressed>>,
 ) {
-    let level = level_of(choice);
+    let level = quality::now(choice);
+    let grade = Grade::of(level, *asked);
     for (entity, &look) in &waiting {
         let Some(meshes) = looks.meshes.get(&look) else { continue };
         // The kiosk and the workshop are not on the list of what stands on the map.
         let is_joined = !look.is_plant() && !matches!(look, Look::Kiosk | Look::Workshop);
         let details = if is_joined { 2 } else { 3 };
-        let paint = looks.textured.get(&look).unwrap_or(&looks.paint);
+        let textured = looks.textured.get(&look);
         commands.entity(entity).insert(Dressed).with_children(|thing| {
             for (detail, mesh) in (0..).zip(meshes).take(details) {
-                thing.spawn((
+                let better = better.copy(look, grade).filter(|_| detail == 0);
+                let mut thing = thing.spawn((
                     Detail(detail),
                     Streamed,
-                    Mesh3d(mesh.clone()),
-                    MeshMaterial3d(paint.clone()),
+                    Mesh3d(better.unwrap_or(mesh).clone()),
                     range(look, detail, level),
                     place_of(look),
+                ));
+                match textured {
+                    Some(paint) => thing.insert(MeshMaterial3d(paint.clone())),
+                    None => thing.insert(MeshMaterial3d(looks.paint.clone())),
+                };
+            }
+            if let Some(mesh) = looks.patches.get(&look) {
+                thing.spawn((
+                    Lying { mesh: mesh.clone(), reach: patch_reach(look, level), moves: false },
+                    Streamed,
+                    place_of(look) * patch::raised(),
                 ));
             }
             if let Some(cloth) = looks.cloth.get(&look) {
@@ -517,17 +567,34 @@ pub struct Dressed;
 
 fn follow_the_tier(
     choice: Option<Res<QualityChoice>>,
+    asked: Res<ModelDetail>,
+    made: Option<(Res<Looks>, Res<Better>)>,
     looks: Query<&Look>,
-    mut details: Query<(&Detail, &ChildOf, &mut VisibilityRange)>,
+    mut details: Query<(&Detail, &ChildOf, &mut VisibilityRange, &mut Mesh3d)>,
     mut regions: Query<(&FarTown, &mut VisibilityRange), Without<Detail>>,
+    mut patches: Query<(&ChildOf, &mut Lying)>,
 ) {
-    let level = level_of(choice);
+    let level = quality::now(choice);
     for (far, mut shown) in &mut regions {
         *shown = far_range(far, level);
     }
-    for (detail, thing, mut shown) in &mut details {
+    for (thing, mut patch) in &mut patches {
+        if let Ok(&look) = looks.get(thing.parent()) {
+            patch.reach = patch_reach(look, level);
+        }
+    }
+    for (detail, thing, mut shown, mut mesh) in &mut details {
         if let Ok(&look) = looks.get(thing.parent()) {
             *shown = range(look, detail.0, level);
+            if detail.0 == 0
+                && let Some((plain, better)) = &made
+                && let Some([whole, ..]) = plain.meshes.get(&look)
+            {
+                let shown = better.copy(look, Grade::of(level, *asked)).unwrap_or(whole);
+                if mesh.0 != *shown {
+                    mesh.0 = shown.clone();
+                }
+            }
         }
     }
 }
@@ -581,7 +648,14 @@ mod tests {
         let get = |mesh: &Handle<Mesh>| meshes.get(mesh).cloned().unwrap();
         let far = far.iter(world).map(|(far, mesh)| (far.0, get(&mesh.0))).collect();
         let looks = looks.iter().map(|(&look, details)| (look, details.each_ref().map(get)));
-        Made { looks: looks.collect(), cloth: HashMap::new(), far, textures: HashMap::new() }
+        Made {
+            looks: looks.collect(),
+            whole: Vec::new(),
+            patches: HashMap::new(),
+            cloth: HashMap::new(),
+            far,
+            textures: HashMap::new(),
+        }
     }
 
     fn triangles(mesh: &Mesh) -> usize {

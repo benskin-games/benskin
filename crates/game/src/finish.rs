@@ -1,0 +1,220 @@
+//! How every model takes the light, whoever made it: round things look round, and what people built
+//! has fine detail.
+
+use std::collections::HashMap;
+
+use benskin_sim::quality::Level;
+use bevy::{
+    asset::{AssetPath, RenderAssetUsages, embedded_asset, embedded_path},
+    mesh::MeshVertexAttribute,
+    pbr::{ExtendedMaterial, MaterialExtension},
+    prelude::*,
+    render::render_resource::{AsBindGroup, ShaderType},
+    shader::ShaderRef,
+};
+
+use crate::{
+    quality::{self, QualityChoice},
+    round, smooth,
+};
+
+/// Two faces of a round thing turn less than this from one to the next, in radians: 50 degrees.
+pub(crate) const ROUND: f32 = 0.87;
+
+/// What a triangle of the town is made of. `finish.wesl` reads its number.
+#[derive(Debug, Clone, Copy, PartialEq, Eq, Default)]
+pub(crate) enum Stuff {
+    /// Nothing that needs detail, such as cloth, plastic or a tyre.
+    #[default]
+    Plain = 0,
+    /// A corrugated metal sheet.
+    Sheet = 1,
+    /// A board or a post.
+    Wood = 2,
+    /// A painted or an earth wall.
+    Wall = 3,
+    /// Leaves.
+    Leaves = 4,
+    /// Bare concrete.
+    Concrete = 5,
+    /// Corrugated iron whose ribs are in its file.
+    RibbedSheet = 6,
+}
+
+/// What the player chose of the detail of the models. The level of the picture decides what is `None`.
+#[derive(Resource, Debug, Clone, Copy, Default, PartialEq, Eq)]
+pub struct ModelDetail {
+    /// The ribs, the grain and the stains of what people built.
+    pub relief: Option<bool>,
+    /// More triangles on round things.
+    pub round: Option<bool>,
+}
+
+impl ModelDetail {
+    /// Whether the relief shows on this level.
+    #[must_use]
+    pub fn has_relief(self, level: Level) -> bool {
+        self.relief.unwrap_or(level >= Level::Medium)
+    }
+
+    /// Whether round things have more triangles on this level.
+    #[must_use]
+    pub fn is_round(self, level: Level) -> bool {
+        self.round.unwrap_or(level >= Level::Strong)
+    }
+}
+
+/// The place of a corner on its surface, in metres.
+pub(crate) const PLACE: MeshVertexAttribute = Mesh::ATTRIBUTE_UV_0;
+
+/// The material of the town.
+pub(crate) type Finished = ExtendedMaterial<StandardMaterial, Finish>;
+
+/// The fine detail on top of a material.
+#[derive(Asset, AsBindGroup, TypePath, Debug, Clone, Default)]
+pub(crate) struct Finish {
+    #[uniform(100)]
+    show: Show,
+}
+
+/// The browser needs the size of a uniform to be a multiple of 16 bytes: here, four numbers.
+#[derive(ShaderType, Debug, Clone, Copy, Default)]
+struct Show {
+    detail: f32,
+    unused: Vec3,
+}
+
+impl MaterialExtension for Finish {
+    fn fragment_shader() -> ShaderRef {
+        ShaderRef::Path(
+            AssetPath::from_path_buf(embedded_path!("finish.wesl")).with_source("embedded"),
+        )
+    }
+}
+
+/// The one material of the whole town.
+#[derive(Resource)]
+pub(crate) struct TownPaint(pub(crate) Handle<Finished>);
+
+impl FromWorld for TownPaint {
+    fn from_world(world: &mut World) -> Self {
+        let base = StandardMaterial { perceptual_roughness: 1.0, ..default() };
+        let paint = Finished { base, extension: Finish::default() };
+        Self(world.resource_mut::<Assets<Finished>>().add(paint))
+    }
+}
+
+/// Rounds off the models, and holds the material of the town.
+pub struct FinishPlugin;
+
+impl Plugin for FinishPlugin {
+    fn build(&self, app: &mut App) {
+        // A test has nothing to draw with.
+        if app.world().contains_resource::<AssetServer>() {
+            embedded_asset!(app, "finish.wesl");
+            app.add_plugins(MaterialPlugin::<Finished>::default());
+        } else {
+            app.init_resource::<Assets<Finished>>();
+        }
+        app.init_resource::<TownPaint>()
+            .init_resource::<Drawn>()
+            .init_resource::<ModelDetail>()
+            .add_systems(
+                Update,
+                (
+                    (round_off_the_models, add_triangles)
+                        .chain()
+                        .run_if(resource_exists::<AssetServer>),
+                    show_the_detail.run_if(
+                        resource_exists_and_changed::<QualityChoice>
+                            .or_else(resource_changed::<ModelDetail>),
+                    ),
+                ),
+            );
+    }
+}
+
+/// The parts of the models that no skeleton moves come with flat triangles.
+fn round_off_the_models(
+    mut added: MessageReader<AssetEvent<Mesh>>,
+    assets: Res<AssetServer>,
+    mut meshes: ResMut<Assets<Mesh>>,
+    mut drawn: ResMut<Drawn>,
+) {
+    for event in added.read() {
+        let AssetEvent::Added { id } = event else { continue };
+        let is_a_file = assets.get_path(*id).is_some();
+        // The town reads its own files: nobody draws them.
+        let is_drawn = |mesh: &Mesh| mesh.asset_usage.contains(RenderAssetUsages::RENDER_WORLD);
+        if is_a_file
+            && meshes.get(*id).is_some_and(is_drawn)
+            && let Some(mut mesh) = meshes.get_mut(*id)
+        {
+            smooth::round_off(&mut mesh, ROUND);
+            drawn.new.push(*id);
+        }
+    }
+}
+
+/// The meshes of the models that are drawn.
+#[derive(Resource, Default)]
+struct Drawn {
+    /// Not looked at yet.
+    new: Vec<AssetId<Mesh>>,
+    /// What they were before they got more triangles, or nothing for those without a round part.
+    plain: HashMap<AssetId<Mesh>, Option<Mesh>>,
+}
+
+/// Gives round things more triangles, when the tier or the player asks for them. One mesh in each
+/// frame, so that no frame takes long.
+fn add_triangles(
+    tier: Option<Res<QualityChoice>>,
+    asked: Res<ModelDetail>,
+    mut drawn: ResMut<Drawn>,
+    mut meshes: ResMut<Assets<Mesh>>,
+) {
+    if asked.is_round(quality::now(tier)) {
+        let Some(id) = drawn.new.pop() else { return };
+        let Some(plain) = meshes.get(id) else { return };
+        let rounder = round::rounder(plain);
+        let before = rounder.is_some().then(|| plain.clone());
+        drawn.plain.insert(id, before);
+        if let (Some(rounder), Some(mut mesh)) = (rounder, meshes.get_mut(id)) {
+            *mesh = rounder;
+        }
+    } else if !drawn.plain.is_empty() {
+        for (id, plain) in std::mem::take(&mut drawn.plain) {
+            if let (Some(plain), Some(mut mesh)) = (plain, meshes.get_mut(id)) {
+                *mesh = plain;
+            }
+            drawn.new.push(id);
+        }
+    }
+}
+
+/// Without the relief, the town shows plain colours.
+fn show_the_detail(
+    tier: Option<Res<QualityChoice>>,
+    asked: Res<ModelDetail>,
+    paint: Res<TownPaint>,
+    mut paints: ResMut<Assets<Finished>>,
+) {
+    if let Some(mut paint) = paints.get_mut(&paint.0) {
+        let has_relief = asked.has_relief(quality::now(tier));
+        paint.extension.show.detail = if has_relief { 1.0 } else { 0.0 };
+    }
+}
+
+#[cfg(test)]
+mod tests {
+    use super::*;
+
+    #[test]
+    fn the_level_decides_the_detail_until_the_player_does() {
+        let usual = ModelDetail::default();
+        assert!(!usual.has_relief(Level::Light) && usual.has_relief(Level::Medium));
+        assert!(!usual.is_round(Level::Medium) && usual.is_round(Level::Strong));
+        let asked = ModelDetail { relief: Some(true), round: Some(false) };
+        assert!(asked.has_relief(Level::Least) && !asked.is_round(Level::Full));
+    }
+}
