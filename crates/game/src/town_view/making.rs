@@ -15,7 +15,7 @@ use bevy::{
 use super::{
     FarTown, Rolling,
     built::{BuiltThing, boxed, built_things},
-    copies::{Copy, fruit, soup_of, stand_ins_of},
+    copies::{Copy, light_copy, soup_of, stand_ins_of},
     far::{Region, far_range, middle_of},
 };
 use crate::{
@@ -104,7 +104,7 @@ pub(super) fn load(mut commands: Commands, assets: Res<AssetServer>) {
             .load(format!("models/{name}.glb"));
         (name, file)
     };
-    let painted = names.flat_map(|name| [Some(name), fruit(name).map(|it| it.light)]).flatten();
+    let painted = names.flat_map(|name| [Some(name), light_copy(name)]).flatten();
     let painted = painted.map(|name| open(name, RenderAssetUsages::MAIN_WORLD));
     let textured = Look::all().filter_map(Look::textured).flatten();
     let textured = textured.map(|name| open(name, RenderAssetUsages::RENDER_WORLD));
@@ -198,7 +198,7 @@ pub(super) fn read(
             missing(name);
             continue;
         };
-        if let Some(light) = fruit(name).map(|it| it.light) {
+        if let Some(light) = light_copy(name) {
             // It has no texture of its own.
             if let Some(copy) = join(&files.0[light], &|_| true) {
                 models.insert(light, (copy.rotated_by(turn.inverse()), image.clone()));
@@ -226,9 +226,9 @@ fn make_looks(
     let make = |&look: &Look| {
         let finished = |copy| soup_of(look, &models, copy).finished(look.is_plant());
         let whole = finished(Copy::Light);
-        let has_fruit = |part| matches!(part, Part::Model(name, _) if fruit(name).is_some());
-        let has_fruit = look.parts().into_iter().any(has_fruit);
-        let full = has_fruit.then(|| finished(Copy::Whole));
+        let has_copy = |part| matches!(part, Part::Model(name, _) if light_copy(name).is_some());
+        let has_copy = look.parts().into_iter().any(has_copy);
+        let full = has_copy.then(|| finished(Copy::Whole));
         let patch = whole.patch();
         let [most, most_far] = look.most_from_afar();
         let (spare, spare_far) =
