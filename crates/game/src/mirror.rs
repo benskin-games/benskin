@@ -1,10 +1,13 @@
 //! What a puddle mirrors: a second camera, upside down under the water, draws the street and its
 //! riders into a picture that `water.wesl` lays on the water.
 
+use std::any::TypeId;
+
 use bevy::{
     camera::{
         RenderTarget,
-        visibility::{CascadesVisibleEntities, RenderLayers},
+        primitives::Aabb,
+        visibility::{CascadesVisibleEntities, RenderLayers, VisibilitySystems, VisibleEntities},
     },
     core_pipeline::tonemapping::Tonemapping,
     light::SimulationLightSystems,
@@ -12,16 +15,28 @@ use bevy::{
     render::{render_resource::TextureFormat, renderer::RenderDevice},
 };
 
-use crate::{ground::Shape, hazard::Puddle, stir::FLOODED_FROM, view, weather::Wetness};
+use crate::{
+    ground::Shape,
+    hazard::Puddle,
+    mirror_copies::{self, Mirrored, WaterCopy},
+    stir::FLOODED_FROM,
+    view,
+    weather::Wetness,
+};
 
 /// The layers that the player sees. The water mirrors only the first.
 const SEEN: [usize; 2] = [0, 1];
+/// The layer that only the water shows.
+const MIRRORED: usize = 2;
 /// Beyond this distance, the water mirrors only the sky, in metres. `street_water.wesl` has it too.
 const MIRRORS_UNTIL: f32 = 32.0;
 /// The picture has this share of the pixels of the window along each side, and no more than this
 /// along the wider one.
 const SHARE: f32 = 0.6;
 const WIDEST: f32 = 1280.0;
+/// The water moves, so nobody sees a small or distant thing in it. This is the smallest size that
+/// counts, as a share of the distance: a person shows up to 20 m away, and a house up to 100 m.
+const SMALLEST: f32 = 0.05;
 /// The ground just under the water shows too, so that no gap opens at the shore, in metres.
 const BELOW: f32 = 0.03;
 
@@ -29,6 +44,11 @@ const BELOW: f32 = 0.03;
 /// the player. The ground is flat and the grass is low, so they would only cost triangles.
 pub(crate) fn not_mirrored() -> RenderLayers {
     RenderLayers::layer(SEEN[1])
+}
+
+/// What only the water shows.
+pub(crate) fn only_mirrored() -> RenderLayers {
+    RenderLayers::layer(MIRRORED)
 }
 
 /// What the camera of the player shows.
@@ -54,6 +74,8 @@ pub(crate) struct Mirror {
     pub(crate) level: Option<f32>,
     /// Whether the level pays for it.
     pub(crate) is_on: bool,
+    /// Whether simple copies take the place of large things, to save triangles.
+    pub(crate) shows_copies: bool,
 }
 
 /// Draws the picture in the water.
@@ -63,9 +85,15 @@ impl Plugin for MirrorPlugin {
     fn build(&self, app: &mut App) {
         app.init_resource::<Mirror>()
             .add_systems(Update, (fit_the_picture, look_up).chain().after(view::follow))
+            .add_systems(Update, (mirror_copies::make, mirror_copies::follow).chain())
             .add_systems(
                 PostUpdate,
-                leave_out_shadows.after(SimulationLightSystems::CheckLightVisibility),
+                (
+                    save_triangles
+                        .after(VisibilitySystems::CheckVisibility)
+                        .before(VisibilitySystems::MarkNewlyHiddenEntitiesInvisible),
+                    leave_out_shadows.after(SimulationLightSystems::CheckLightVisibility),
+                ),
             );
     }
 }
@@ -78,7 +106,7 @@ fn spawn(commands: &mut Commands, picture: Handle<Image>) {
         // The picture must be there before the camera of the player looks at the water.
         Camera { order: -1, is_active: false, invert_culling: true, ..default() },
         RenderTarget::Image(picture.into()),
-        RenderLayers::layer(SEEN[0]),
+        RenderLayers::from_layers(&[SEEN[0], MIRRORED]),
         Tonemapping::None,
         Msaa::Off,
     ));
@@ -184,6 +212,32 @@ fn look_up(
     }
 }
 
+/// Whether something this large, from its middle to a corner, is worth a place in the water.
+fn is_worth_it(size: f32, distance: f32) -> bool {
+    size > SMALLEST * distance
+}
+
+/// Each thing in the water costs its triangles a second time, so small things stay out of it, and
+/// things that have a simple copy too.
+fn save_triangles(
+    mut under: Query<(&GlobalTransform, &mut VisibleEntities), With<UnderWater>>,
+    things: Query<(&GlobalTransform, &Aabb, Option<&Mirrored>, Has<WaterCopy>)>,
+    mirror: Res<Mirror>,
+) {
+    for (camera, mut seen) in &mut under {
+        seen.get_mut(TypeId::of::<Mesh3d>()).retain(|thing| {
+            // What has no known size, such as the glow of the lamps, stays.
+            things.get(*thing).map_or(true, |(place, bounds, mirrored, is_copy)| {
+                let has_a_copy = mirrored.is_some_and(|mirrored| mirrored.0.is_some());
+                let middle = place.transform_point(bounds.center.into());
+                let size = place.radius_vec3a(bounds.half_extents);
+                let has_another = if mirror.shows_copies { has_a_copy } else { is_copy };
+                !has_another && is_worth_it(size, middle.distance(camera.translation()))
+            })
+        });
+    }
+}
+
 /// The engine draws the shadows again for each camera. The water moves too much
 /// to show them, so the picture does without.
 fn leave_out_shadows(
@@ -201,7 +255,7 @@ fn leave_out_shadows(
 
 #[cfg(test)]
 mod tests {
-    use bevy::camera::CameraProjection;
+    use bevy::{camera::CameraProjection, ecs::system::RunSystemOnce};
 
     use super::*;
 
@@ -233,6 +287,34 @@ mod tests {
         };
         assert!(is_drawn(0.6) && is_drawn(3.0));
         assert!(!is_drawn(0.4) && !is_drawn(-2.0));
+    }
+
+    #[test]
+    fn the_water_mirrors_people_close_by_and_houses_far_away() {
+        let (person, house) = (1.0, 5.5);
+        assert!(is_worth_it(person, 12.0) && !is_worth_it(person, 30.0));
+        assert!(is_worth_it(house, 90.0) && !is_worth_it(house, 200.0));
+    }
+
+    #[test]
+    fn the_water_shows_a_house_or_its_copy_and_no_small_hen() {
+        let mut world = World::new();
+        let sized = |size: f32| {
+            let bounds = Aabb::from_min_max(Vec3::splat(-size), Vec3::splat(size));
+            (GlobalTransform::from_xyz(0.0, 0.0, -30.0), bounds)
+        };
+        let copy = world.spawn((sized(4.0), WaterCopy)).id();
+        let house = world.spawn((sized(4.0), Mirrored(Some(copy)))).id();
+        let hen = world.spawn((sized(0.2), Mirrored(None))).id();
+        for (shows_copies, shown) in [(true, copy), (false, house)] {
+            world.insert_resource(Mirror { shows_copies, ..default() });
+            let mut seen = VisibleEntities::default();
+            seen.get_mut(TypeId::of::<Mesh3d>()).extend([copy, house, hen]);
+            let camera = world.spawn((GlobalTransform::IDENTITY, seen, UnderWater)).id();
+            world.run_system_once(save_triangles).unwrap();
+            let seen = world.get::<VisibleEntities>(camera).unwrap();
+            assert_eq!(seen.get(TypeId::of::<Mesh3d>()), [shown]);
+        }
     }
 
     #[test]
