@@ -27,6 +27,7 @@ pub mod first_start;
 pub mod frame_log;
 pub mod fullscreen;
 mod glow;
+pub mod graphics;
 pub mod ground;
 mod ground_look;
 pub mod hazard;

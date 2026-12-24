@@ -120,6 +120,28 @@ fn goes_to(app: &mut App) -> Option<Vec2> {
     world.query::<&GoesTo>().single(world).ok().map(|to| to.0)
 }
 
+/// How the client on the bike feels after each second of a break far from their place, until they
+/// leave.
+fn moods_on_a_break(app: &mut App) -> Vec<Mood> {
+    let each_second = std::iter::from_fn(|| {
+        hold(app, STAY, 62);
+        moods(app).first().copied()
+    });
+    each_second.take(300).collect()
+}
+
+#[test]
+fn a_client_gets_angry_when_the_driver_takes_a_long_break() {
+    let mut app = new_app(0, Tariffs::shipped().unwrap());
+    hold(&mut app, GENTLE, 62);
+    hold(&mut app, BRAKE, 20);
+    let felt = moods_on_a_break(&mut app);
+    let calm = felt.iter().filter(|mood| **mood == Mood::Calm).count();
+    assert!((30..60).contains(&calm), "calm for {calm} s");
+    assert!(felt.last() == Some(&Mood::Worried) && felt.len() < 90, "{} s", felt.len());
+    assert_eq!(wallet(&app).cash, 0);
+}
+
 #[test]
 fn nobody_pays_far_from_where_they_go() {
     let mut app = new_app(0, Tariffs::shipped().unwrap());
