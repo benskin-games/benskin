@@ -72,6 +72,8 @@
         document.getElementById("unsupported").hidden = id !== "unsupported";
         document.getElementById("failed").hidden = id !== "failed";
         document.getElementById("start").hidden = false;
+        // On the full screen, the game would cover this message.
+        if (document.fullscreenElement) document.exitFullscreen();
       }
 
       function fail(error) {
