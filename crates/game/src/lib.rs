@@ -45,11 +45,14 @@ pub mod showers;
 pub mod sign;
 pub mod sky;
 pub mod soak;
+mod soup;
 pub mod store;
 pub mod street;
 pub mod textures;
 pub mod touch;
 pub mod town;
+pub mod town_look;
+pub mod town_view;
 pub mod view;
 pub mod walking;
 pub mod weather;
@@ -107,6 +110,7 @@ pub fn add_game_plugins(app: &mut App, store: impl quality::QualityStore) {
             walking::WalkingPlugin,
             puffs::PuffsViewPlugin,
             driver_view::DriverViewPlugin,
+            town_view::TownViewPlugin,
             passenger_view::PassengerViewPlugin,
         ),
         quality::QualityPlugin::new(store),
