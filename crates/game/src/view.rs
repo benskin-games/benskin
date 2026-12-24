@@ -97,6 +97,7 @@ pub(crate) const BIKE_RED: Color = Color::srgb_u8(0xc8, 0x36, 0x2b);
 /// The shirt of an officer, in boxes.
 pub(crate) const UNIFORM: Color = Color::srgb_u8(0x2f, 0x62, 0xa8);
 pub(crate) const SKIN: Color = Color::srgb_u8(0x5a, 0x3a, 0x28);
+pub(crate) const SHEET_METAL: Color = Color::srgb_u8(0x9f, 0xa8, 0xab);
 pub(crate) const CHARCOAL: Color = Color::srgb_u8(0x1e, 0x1b, 0x1a);
 pub(crate) const CREAM: Color = Color::srgb_u8(0xea, 0xdf, 0xc8);
 

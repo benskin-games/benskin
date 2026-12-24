@@ -78,13 +78,16 @@ number from 7 to 22:
 | Down arrow or S | Brake. Once the bike has stopped, hold to reverse slowly |
 | Left and right arrows, or A and D | Steer |
 | Move the mouse after a click | Look around. The click captures the mouse, and Escape frees it as it opens the settings |
+| Space | Sound the horn. Hold it for a long one |
 | Middle mouse button, held | Look back behind the bike |
 | Left thumb, dragged sideways | Steer |
+| Left thumb, a quick tap | Sound the horn |
 | Right thumb, held | Accelerate |
 | Right thumb, slid down | Brake. Once the bike has stopped, hold to reverse slowly |
 | Gamepad left stick | Steer |
 | Gamepad right trigger | Accelerate |
 | Gamepad left trigger | Brake. Once the bike has stopped, hold to reverse slowly |
+| Gamepad left stick, pressed | Sound the horn. Hold it for a long one |
 | Gamepad right stick | Look around |
 | Gamepad right stick, pressed | Look back behind the bike |
 | N, not in release builds | Skip to the next change of weather |
@@ -242,6 +245,7 @@ The files are in `crates/game/assets/sounds`, where `SOURCES.txt` says where eac
 | Rain | While it rains |
 | Wind | With the speed, and before the rain |
 | Radio | Near a bar. The tunes follow each other |
+| Horn | The player sounds it. Riders who hear it give way more often |
 | Skid | The player brakes above 22 km/h |
 | Splash | The bike enters a puddle |
 | Light hit, hard hit | A jolt from the road, or from something in the way |
@@ -251,8 +255,6 @@ The files are in `crates/game/assets/sounds`, where `SOURCES.txt` says where eac
 | Cry of fright | The bike scares someone who crosses |
 | "Hey" | Someone who waits sees the bike with a free seat |
 | Dog | It barks at night and when it chases someone. It growls as it bites, and at a driver who stays in the dark |
-
-`horn-short.ogg` and `horn-long.ogg` wait for a horn button.
 
 ## Who speaks
 

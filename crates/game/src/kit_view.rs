@@ -4,13 +4,20 @@
 //! Each one is a model that holds only what changes. The game loads it once the bike has it, so
 //! nothing costs memory before that. Without its model, the thing still does its work.
 
-use benskin_sim::shop::{Item, Kit};
-use bevy::{prelude::*, world_serialization::WorldInstanceReady};
+use benskin_sim::{
+    parts::Part,
+    shop::{Item, Kit},
+};
+use bevy::{
+    camera::visibility::VisibilitySystems, prelude::*, world_serialization::WorldInstanceReady,
+};
 
 use crate::{
     bike::{Bike, Fitted},
     bike_motion::MovingPart,
     bike_view::{BikeModel, HasParts},
+    parts::Damage,
+    parts_view::Smashed,
     weather::Day,
 };
 
@@ -34,12 +41,24 @@ struct Cloth {
     open: bool,
 }
 
+/// The red seat of the finish, with its backrest.
+#[derive(Component)]
+pub(crate) struct RedSeat;
+
+/// The black seat of a bike that has the red one.
+#[derive(Component)]
+struct BlackSeat;
+
 /// Shows what is fitted to the bike.
 pub struct KitViewPlugin;
 
 impl Plugin for KitViewPlugin {
     fn build(&self, app: &mut App) {
-        app.add_systems(Update, (fit, open_the_umbrella));
+        app.add_systems(Update, (fit, open_the_umbrella)).add_systems(
+            PostUpdate,
+            // A break and a repair of the seat change what shows, in `Update`.
+            show_one_seat.before(VisibilitySystems::VisibilityPropagate),
+        );
     }
 }
 
@@ -99,7 +118,7 @@ fn put_in_place(
     extras: Query<(&Extra, &ChildOf)>,
     children: Query<&Children>,
     places: Query<Placed>,
-    paints: Query<&MeshMaterial3d<StandardMaterial>>,
+    paints: Query<&MeshMaterial3d<StandardMaterial>, Without<Smashed>>,
     mut materials: ResMut<Assets<StandardMaterial>>,
 ) {
     let thing = ready.entity;
@@ -121,12 +140,11 @@ fn put_in_place(
         return;
     }
 
-    // The red seat takes the place of the black one. The foam of a torn seat stays: it is not a
-    // part of the model.
-    if let Some(seat) = named(model, "seat") {
-        for mesh in meshes(seat).filter(|&mesh| !is_foam(mesh, &places)) {
-            commands.entity(mesh).insert(Visibility::Hidden);
-        }
+    for mesh in named(model, "seat").into_iter().flat_map(meshes) {
+        commands.entity(mesh).insert(BlackSeat);
+    }
+    for mesh in named(thing, "frame").into_iter().flat_map(meshes) {
+        commands.entity(mesh).insert(RedSeat);
     }
     for (cap, wheel) in [("cap_front", "wheel_front"), ("cap_rear", "wheel_rear")] {
         let (Some(cap), Some(wheel)) = (named(thing, cap), named(model, wheel)) else { continue };
@@ -152,8 +170,16 @@ fn put_in_place(
     }
 }
 
-fn is_foam(part: Entity, places: &Query<Placed>) -> bool {
-    places.get(part).is_ok_and(|(name, ..)| name.is_some_and(|name| name.as_str() == "Tear"))
+/// The red seat takes the place of the black one, and the torn seat the place of both.
+fn show_one_seat(
+    bikes: Query<&Damage, With<Bike>>,
+    mut red: Query<&mut Visibility, With<RedSeat>>,
+    mut black: Query<&mut Visibility, (With<BlackSeat>, Without<RedSeat>)>,
+) {
+    let is_torn = bikes.single().is_ok_and(|damage| damage.0.has(Part::Seat));
+    let shown = if is_torn { Visibility::Hidden } else { Visibility::Inherited };
+    red.iter_mut().for_each(|mut seat| _ = seat.set_if_neq(shown));
+    black.iter_mut().for_each(|mut seat| _ = seat.set_if_neq(Visibility::Hidden));
 }
 
 fn open_the_umbrella(
