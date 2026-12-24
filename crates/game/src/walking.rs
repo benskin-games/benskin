@@ -77,6 +77,8 @@ pub enum Model {
     Accomplice,
     /// The same man with his face covered.
     Bandit,
+    /// The service car of an honest officer.
+    PoliceCar,
     /// The football of the children.
     Football,
     /// The old tyre that a boy rolls in front of him.
@@ -101,6 +103,7 @@ impl Model {
             Self::Officer(Officer::Impostor),
             Self::Accomplice,
             Self::Bandit,
+            Self::PoliceCar,
             Self::Football,
             Self::Tyre,
         ];
@@ -134,6 +137,7 @@ impl Model {
             },
             Self::Accomplice => "bandit-cap-disguised",
             Self::Bandit => "bandit-cap-revealed",
+            Self::PoliceCar => "prop-police-car",
             Self::Football => "prop-football",
             Self::Tyre => "prop-hoop-tyre",
         }
@@ -156,6 +160,8 @@ impl Model {
     fn coats(self) -> &'static [&'static str] {
         match self {
             Self::Zebu => &["models/zebu-brown-small.png", "models/zebu-black-small.png"],
+            // Its light copy has no texture of its own.
+            Self::PoliceCar => &["models/prop-police-car.glb#Texture0"],
             Self::Officer(who) => match who {
                 Officer::Honest => &[
                     "models/uniform-honest-gendarme-small.png",
@@ -186,7 +192,7 @@ impl Model {
             Self::Pedestrian(who) => Some(who.standing()),
             Self::Officer(Officer::Corrupt) => Some("sit"),
             Self::Officer(_) | Self::Accomplice | Self::Bandit => Some("stand"),
-            Self::Handcart | Self::Pusher | Self::Football | Self::Tyre => None,
+            Self::Handcart | Self::Pusher | Self::PoliceCar | Self::Football | Self::Tyre => None,
         }
     }
 
@@ -202,6 +208,7 @@ impl Model {
             | Self::Officer(_)
             | Self::Accomplice
             | Self::Bandit
+            | Self::PoliceCar
             | Self::Football
             | Self::Tyre => None,
         }
@@ -219,6 +226,7 @@ impl Model {
             | Self::Officer(_)
             | Self::Accomplice
             | Self::Bandit
+            | Self::PoliceCar
             | Self::Football
             | Self::Tyre => None,
         }
@@ -248,11 +256,13 @@ impl Model {
     }
 
     /// Turns it to look towards `-z`, as everything in the game does. The files of the animals and
-    /// the people look towards `z`, and those of the cart, the ball and the tyre towards `-x`, as the bike.
+    /// the people look towards `z`, and those of the cart, the car, the ball and the tyre towards `-x`, as the bike.
     #[must_use]
     pub fn ahead(self) -> Quat {
         match self {
-            Self::Handcart | Self::Football | Self::Tyre => Quat::from_rotation_y(-FRAC_PI_2),
+            Self::Handcart | Self::PoliceCar | Self::Football | Self::Tyre => {
+                Quat::from_rotation_y(-FRAC_PI_2)
+            }
             _ => Quat::from_rotation_y(std::f32::consts::PI),
         }
     }
@@ -573,6 +583,7 @@ fn wear_coats(
             // All zebus of one coat share one material.
             let made = models.coats.entry((model, coat)).or_insert_with(|| {
                 let mut material = materials.get(&paint.0).cloned().unwrap_or_default();
+                material.base_color = Color::WHITE;
                 material.base_color_texture = Some(assets.load(*texture));
                 materials.add(material)
             });

@@ -110,6 +110,8 @@ prop-parasol-green.glb                   253200bc282a95a9c2d6e2fa94ac5508eccce33
 prop-parasol-red.glb                     253200bc282a95a9c2d6e2fa94ac5508eccce33a  CC-BY-4.0  ab657f49acf586524af946323054fe505c1b11f5a42a8574946977fb0b7a574c
 prop-parasol-yellow.glb                  253200bc282a95a9c2d6e2fa94ac5508eccce33a  CC-BY-4.0  38bc52a209d6e32c958fb3de895b1c523c4c472790e11e0573049fafed361b52
 prop-plastic-table.glb                   253200bc282a95a9c2d6e2fa94ac5508eccce33a  CC-BY-4.0  bf219fe98471fc44153b979f25794047ee70444b4bcb3e496c3e33c5719bd040
+prop-police-car-light.glb                877d26abbda7f30a825ffa502d624c2f44f961e5  CC-BY-4.0  ecfc7b2bd5b7c03fbc1b1a9b3427c57389e0be2de2be1481bedc2b7193a3b193
+prop-police-car.glb                      877d26abbda7f30a825ffa502d624c2f44f961e5  CC-BY-4.0  8729114a1a7f64234989803a6e3077d491e68f3aad44ce6942b97b2d7e5bc8bd
 prop-power-pole.glb                      253200bc282a95a9c2d6e2fa94ac5508eccce33a  CC-BY-4.0  6134640df1c8fba660664d31ec6e21754bac9fb988ae48a559d15040352e294e
 prop-shopping-bag.glb                    8bd2155094002628902d2b094d4a20865ab7fa44  CC-BY-4.0  8d9bc969101c1f1b5304687566dbd6e40e75e45ff74d992d9d91b0e91af90bca
 prop-street-lamp-broken.glb              253200bc282a95a9c2d6e2fa94ac5508eccce33a  CC-BY-4.0  55460a7d0e35a9de6c35c4b1827d1586e85e396f9b7aaecf32a7fbf7d5acaa68

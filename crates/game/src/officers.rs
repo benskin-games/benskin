@@ -1,8 +1,11 @@
 //! The people of a police check, as models: the officer, and the accomplice of a thief in uniform.
+//! Also the service car of an honest officer.
 //! The things around them are in `police_view`.
 //!
 //! The officer holds a hand up as soon as they watch the player. The accomplice covers his face once
 //! the player stopped for the thief.
+
+use std::f32::consts::PI;
 
 use benskin_sim::checkpoint::{Officer, Response, WATCHED};
 use bevy::prelude::*;
@@ -19,6 +22,8 @@ pub(crate) const BEFORE: f32 = 1.0;
 /// Where the accomplice stands, on the road side of his bike: from the middle of the road, and
 /// before the line, in metres.
 const ACCOMPLICE: (f32, f32) = (BESIDE - 0.9, -3.0);
+/// Where the middle of the car is, in the same way.
+const CAR: (f32, f32) = (BESIDE, -2.1);
 /// On the lowest tier they are models from this far, in metres: a little before the hand goes up,
 /// for the camera is behind the bike.
 const DRAWN: f32 = WATCHED + 10.0;
@@ -74,7 +79,16 @@ fn arrive(
             .spawn((Name::new("Officer"), ChildOf(entity), body(BESIDE, BEFORE)))
             .with_child(plain(up, UNIFORM))
             .with_child(officer);
-        if who == Officer::Impostor {
+        if who == Officer::Honest {
+            // Its front looks at the player, who sees it from far: it is one mesh there.
+            let ahead =
+                Transform::from_rotation(Quat::from_rotation_y(PI) * Model::PoliceCar.ahead());
+            commands
+                .spawn((Name::new("Police car"), ChildOf(entity), body(CAR.0, CAR.1)))
+                .insert(DrawnNear(f32::MAX))
+                .with_child((StandIn, Mesh3d(meshes.add(plain_car())), paint))
+                .with_child((Model::PoliceCar, Variant { coat: 1, number: 0 }, ahead));
+        } else if who == Officer::Impostor {
             let accomplice = (Model::Accomplice, Variant::default(), WaitsAt(entity));
             commands
                 .spawn((Name::new("Accomplice"), ChildOf(entity), body(ACCOMPLICE.0, ACCOMPLICE.1)))
@@ -112,6 +126,21 @@ fn cover_the_face(checks: Query<&Check>, mut accomplices: Query<(&WaitsAt, &mut 
             model.set_if_neq(Model::Bandit);
         }
     }
+}
+
+/// The service car in boxes, on the ground.
+fn plain_car() -> Mesh {
+    let part = |size: Vec3, color, y: f32| {
+        painted(Cuboid::from_size(size).into(), color).translated_by(Vec3::Y * y)
+    };
+    let mut mesh = part(Vec3::new(1.85, 1.0, 4.4), CREAM, 0.7);
+    for other in
+        [part(Vec3::new(1.87, 0.3, 4.42), UNIFORM, 0.7), part(Vec3::new(1.7, 0.5, 2.2), CREAM, 1.4)]
+    {
+        // All parts have the same attributes, so merging them cannot fail.
+        let _ = mesh.merge(&other);
+    }
+    mesh
 }
 
 /// Someone in boxes, with their feet at 0. A lower `up` makes them sit.

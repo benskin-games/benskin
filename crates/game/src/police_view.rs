@@ -22,7 +22,7 @@ use crate::{
     ground::Shape,
     officers::{self, OfficersPlugin},
     police::{BESIDE, Check},
-    view::{CHARCOAL, CREAM, RIPE_PLANTAIN, UNIFORM, bike_mesh_in, painted, parked_bike_mesh_in},
+    view::{CHARCOAL, CREAM, RIPE_PLANTAIN, bike_mesh_in, painted, parked_bike_mesh_in},
 };
 
 // The approved colours, from `style/palette.toml` in the `benskin-assets` repository.
@@ -122,11 +122,6 @@ fn scene(who: Officer, side: f32, ground: impl Fn(f32, f32) -> f32) -> Mesh {
     let at = aside(BESIDE);
     match who {
         Officer::Honest => {
-            let car = Vec3::new(aside(BESIDE), 0.9, -2.1);
-            pieces.push(boxed(Vec3::new(2.0, 1.0, 4.6), CREAM, car));
-            pieces.push(boxed(Vec3::new(2.04, 0.3, 4.64), UNIFORM, car));
-            pieces.push(boxed(Vec3::new(1.8, 0.8, 2.2), CREAM, car + Vec3::Y * 0.9));
-            pieces.push(boxed(Vec3::new(1.2, 0.2, 0.3), UNIFORM, car + Vec3::Y * 1.4));
             for x in [-3.5, -1.2, 1.2, 3.5] {
                 let cone = Cone::new(0.3, 0.8).mesh().resolution(10).into();
                 pieces.push((cone, RIPE_PLANTAIN, Vec3::new(x, 0.4, 0.0)));

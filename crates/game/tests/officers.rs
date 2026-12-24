@@ -66,7 +66,7 @@ fn game(officers: &[Officer]) -> App {
     app
 }
 
-/// The people of the checks, officers first. The goats of the street are not among them.
+/// The people of the checks and their cars, officers first. The goats of the street are not among them.
 fn people(app: &mut App) -> Vec<Model> {
     let world = app.world_mut();
     let mut models = world.query::<&Model>();
@@ -76,7 +76,7 @@ fn people(app: &mut App) -> Vec<Model> {
 }
 
 fn is_from_a_check(model: &Model) -> bool {
-    matches!(model, Model::Officer(_) | Model::Accomplice | Model::Bandit)
+    matches!(model, Model::Officer(_) | Model::Accomplice | Model::Bandit | Model::PoliceCar)
 }
 
 fn all_there(app: &mut App) -> bool {
@@ -115,7 +115,9 @@ fn hand_above_head(app: &mut App) -> f32 {
 fn each_officer_is_a_model_who_holds_a_hand_up_while_the_player_comes() {
     for officer in [Officer::Honest, Officer::Corrupt] {
         let mut app = game(&[officer]);
-        assert_eq!(people(&mut app), [Model::Officer(officer)]);
+        let car = (officer == Officer::Honest).then_some(Model::PoliceCar);
+        let expected: Vec<_> = [Model::Officer(officer)].into_iter().chain(car).collect();
+        assert_eq!(people(&mut app), expected);
         let world = app.world_mut();
         let mut boxes = world.query_filtered::<&Visibility, With<StandIn>>();
         assert!(boxes.iter(world).all(|look| *look == Visibility::Hidden), "{officer:?} in boxes");
@@ -154,7 +156,7 @@ fn the_same_kind_of_officer_wears_the_uniform_of_any_force() {
     let children = children.query(world);
     let coats: std::collections::HashSet<_> = models
         .iter(world)
-        .filter(|(_, model)| is_from_a_check(model))
+        .filter(|(_, model)| matches!(model, Model::Officer(_)))
         .flat_map(|(model, _)| children.iter_descendants(model).collect::<Vec<_>>())
         .filter_map(|part| paints.get(world, part).ok().map(|paint| paint.0.id()))
         .collect();
