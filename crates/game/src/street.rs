@@ -10,7 +10,7 @@ use bevy::prelude::*;
 
 use crate::{
     bumps,
-    ground::Shape,
+    ground::{Shape, Town},
     hazard::{POTHOLE_SIZE, PUDDLE_SIZE, goat, pothole, puddle},
     weather::Water,
 };
@@ -127,13 +127,14 @@ pub fn relief() -> Relief {
     Relief::of(&map).with_holes(holes.chain(dips).chain(pits).collect())
 }
 
-fn spawn(mut commands: Commands, shape: Res<Shape>) {
+fn spawn(mut commands: Commands, shape: Res<Shape>, town: Res<Town>) {
+    let soils = town.0.soils();
     let rim = |x, z| shape.0.rim(x, z);
     for (x, z) in POTHOLES {
         commands.spawn(pothole(x, z)).insert(Transform::from_xyz(x, rim(x, z), z));
     }
     for (x, z, source) in puddles() {
-        let water = Water { hole: dip(x, z), rim: rim(x, z), source };
+        let water = Water { hole: dip(x, z), rim: rim(x, z), source, drinks: soils.drinks(x, z) };
         commands.spawn(puddle(x, z)).insert((water.place(0.0), Visibility::default(), water));
     }
     for (x, z) in GOATS {

@@ -2,7 +2,7 @@
 
 use avian3d::prelude::ColliderDisabled;
 use benskin_sim::{
-    hazard::{Source, water_below_rim},
+    hazard::{Source, water_below_rim, wetness_in_a_hole},
     relief::Hole,
     tariffs::Tariffs,
     weather::{Sky, Weather},
@@ -121,11 +121,14 @@ pub struct Water {
     pub rim: f32,
     /// What fills it.
     pub source: Source,
+    /// How fast the earth under it drinks, from 0 for clay to 1 for loose sand.
+    pub drinks: f32,
 }
 
 impl Water {
     /// Size of the puddle, as a share of the size that lasting water has on a dry street.
     fn size(&self, wetness: f32) -> f32 {
+        let wetness = wetness_in_a_hole(wetness, self.drinks);
         let reach =
             |source, wetness| self.hole.reach(water_below_rim(source, self.hole.depth, wetness));
         reach(self.source, wetness) / reach(Source::Lasting, 0.0)
@@ -134,7 +137,8 @@ impl Water {
     /// Where the puddle lies on a street this wet, and how large it is.
     #[must_use]
     pub fn place(&self, wetness: f32) -> Transform {
-        let level = self.rim - water_below_rim(self.source, self.hole.depth, wetness);
+        let in_hole = wetness_in_a_hole(wetness, self.drinks);
+        let level = self.rim - water_below_rim(self.source, self.hole.depth, in_hole);
         let size = self.size(wetness).max(SMALLEST_PUDDLE);
         Transform::from_xyz(self.hole.x, level, self.hole.z).with_scale(Vec3::new(size, 1.0, size))
     }

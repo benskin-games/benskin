@@ -114,7 +114,7 @@ fn list(town: Res<Town>, mut things: ResMut<Things>) {
 fn appear(
     mut commands: Commands,
     mut things: ResMut<Things>,
-    shape: Res<Shape>,
+    (shape, town): (Res<Shape>, Res<Town>),
     wetness: Res<Wetness>,
     player: Player,
     mut started: Local<bool>,
@@ -131,14 +131,20 @@ fn appear(
             }
             None if near && left > 0 => {
                 left -= 1;
-                *entity = Some(spawn(&mut commands, *at, thing, &shape, wetness.0));
+                *entity = Some(spawn(&mut commands, *at, thing, (&shape, &town), wetness.0));
             }
             _ => {}
         }
     }
 }
 
-fn spawn(commands: &mut Commands, at: Vec2, thing: &Thing, shape: &Shape, wet: f32) -> Entity {
+fn spawn(
+    commands: &mut Commands,
+    at: Vec2,
+    thing: &Thing,
+    (shape, town): (&Shape, &Town),
+    wet: f32,
+) -> Entity {
     let (x, z) = (at.x, at.y);
     match thing {
         Thing::Building(Building { kind, area, height, towards, variant }) => {
@@ -204,7 +210,8 @@ fn spawn(commands: &mut Commands, at: Vec2, thing: &Thing, shape: &Shape, wet: f
         }
         Thing::Hole(Pit { water: Some(source), .. }) => {
             let hole = street::dip(x, z);
-            let water = Water { hole, rim: shape.0.rim(x, z), source: *source };
+            let drinks = town.0.soils().drinks(x, z);
+            let water = Water { hole, rim: shape.0.rim(x, z), source: *source, drinks };
             let place = water.place(wet);
             commands
                 .spawn(puddle(x, z))

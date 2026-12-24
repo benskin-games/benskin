@@ -85,7 +85,8 @@ impl Better {
     }
 }
 
-fn copy_of(plain: &Soup, grade: Grade) -> Soup {
+/// This model with the triangles that this grade gives it.
+pub(crate) fn copy_of(plain: &Soup, grade: Grade) -> Soup {
     match grade {
         Grade::Plain => plain.clone(),
         Grade::Fine => plain.finer_within(MOST_WHEN_FINE),

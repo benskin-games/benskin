@@ -39,11 +39,12 @@ are the same on all of them.
 | Level | Moving water around the player | What the water mirrors |
 |---|---|---|
 | Least and Light | 128 by 128 cells of 10 cm | The sky. In a puddle, also the dark shape of a rider |
-| Medium | 256 by 256 cells of 6 cm | The same as Strong, but beyond 12 m only what looks large, such as houses |
-| Strong and up | 256 by 256 cells of 6 cm | The real street and its riders, up to 32 m away |
+| Medium and up | 256 by 256 cells of 6 cm | The real street and its riders, up to 32 m away |
 
 For the real mirror, the game draws the street a second time, from below. It does so while a puddle is
 close or the street is flooded. That picture has no ground, no grass and no shadows.
+It leaves out what looks small from the camera: a person beyond 20 metres, a house beyond 100. On
+Medium, it shows simple copies of the houses.
 
 To make something stir the water, send `Stirs`, or give it `Wades` when it walks. Both are in
 `crates/game/src/stir.rs`.
