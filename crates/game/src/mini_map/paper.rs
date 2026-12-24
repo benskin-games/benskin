@@ -70,8 +70,9 @@ pub(super) struct Look {
     pub(super) down: Vec2,
     pub(super) low: Vec2,
     pub(super) size: Vec2,
+    pub(super) round: f32,
     /// The browser needs the size of a uniform to be a multiple of 16 bytes.
-    pub(super) unused: Vec2,
+    pub(super) unused: f32,
 }
 
 impl UiMaterial for Paper {

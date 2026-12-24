@@ -125,8 +125,8 @@ puts the plate over white, the worst street.
 
 ## The map
 
-The small map lies over the street, turns with the driver, and keeps him in its middle. A click, a
-touch or M opens it over the whole screen and stops the ride. There, north is at the top.
+The small map is a circle over the street. It turns with the driver and keeps him in its middle. A
+click, a touch or M opens it over the whole screen and stops the ride. There, north is at the top.
 
 | What | When it shows |
 |---|---|

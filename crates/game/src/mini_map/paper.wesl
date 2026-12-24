@@ -11,7 +11,9 @@ struct Look {
     // The corner of the drawing with the lowest x and z, and its size, in metres.
     low: vec2<f32>,
     size: vec2<f32>,
-    unused: vec2<f32>,
+    // 1 for a round map, 0 for one that fills its corners.
+    round: f32,
+    unused: f32,
 }
 
 @group(1) @binding(0) var<uniform> look: Look;
@@ -31,5 +33,8 @@ fn fragment(in: UiVertexOutput) -> @location(0) vec4<f32> {
     // The drawing keeps in its alpha where the roads are.
     let drawn = textureSample(sheet, sheet_sampler, uv);
     let was_here = textureSample(ridden, ridden_sampler, uv).r * drawn.a * STRENGTH;
-    return vec4(mix(drawn.rgb, RIDDEN, was_here), 1.0);
+    // Pixels from the edge of the circle, to the inside. The last pixel is half clear.
+    let inside = (0.5 - distance(in.uv, vec2(0.5))) * in.size.x;
+    let shown = mix(1.0, clamp(inside, 0.0, 1.0), look.round);
+    return vec4(mix(drawn.rgb, RIDDEN, was_here), shown);
 }

@@ -35,10 +35,10 @@ use crate::{
 };
 
 // Sizes are in logical pixels.
-/// The small map on most screens.
-const SMALL_SIDE: f32 = 100.0;
+/// The small map on most screens: it is a circle, this wide.
+const SMALL_SIDE: f32 = 112.0;
 /// It is never higher than this share of the screen, so that a small phone keeps its street.
-const SMALL_SHARE: f32 = 0.26;
+const SMALL_SHARE: f32 = 0.29;
 const TOP: f32 = 16.0;
 const EDGE: f32 = 2.0;
 /// How many pixels a metre takes on the small map.
@@ -501,6 +501,7 @@ fn fit(
     (node.left, node.top) = (px(map.min.x), px(map.min.y));
     (node.width, node.height) = (px(map.width()), px(map.height()));
     node.border = UiRect::all(px(if large { 0.0 } else { EDGE }));
+    node.border_radius = if large { BorderRadius::ZERO } else { BorderRadius::MAX };
     let (mut node, mut visibility) = over.into_inner();
     visibility.set_if_neq(seen(large));
     node.padding = UiRect::axes(px(side(screen.x)), px(12));
@@ -514,6 +515,8 @@ struct View {
     scale: f32,
     /// From the middle of the map to its edges.
     half: Vec2,
+    /// Whether the map is a circle, and has no corners.
+    round: bool,
 }
 
 impl View {
@@ -531,12 +534,19 @@ impl View {
     /// The same place, or the nearest one on the map when a sign of this size would leave it.
     fn held(&self, at: Vec2, size: f32) -> Vec2 {
         let half = (self.half - size / 2.0).max(Vec2::ZERO);
-        self.place(at).clamp(-half, half)
+        let place = self.place(at);
+        if self.round { place.clamp_length_max(half.x) } else { place.clamp(-half, half) }
     }
 
-    /// Whether a part of a sign of this size is on the map.
+    /// Whether a sign of this size is on the map: all of it on a round one, which cannot cut it
+    /// at its edge, and a part of it on any other.
     fn shows(&self, at: Vec2, size: f32) -> bool {
-        self.place(at).abs().cmple(self.half + size / 2.0).all()
+        let place = self.place(at);
+        if self.round {
+            place.length() <= self.half.x - size / 2.0
+        } else {
+            place.abs().cmple(self.half + size / 2.0).all()
+        }
     }
 
     /// The part of the drawing that shows.
@@ -546,6 +556,7 @@ impl View {
             at: self.at,
             across: self.right() * metres.x,
             down: -self.ahead * metres.y,
+            round: f32::from(self.round),
             ..drawing
         }
     }
@@ -572,14 +583,15 @@ fn draw(
     let driver = bike.translation.xz();
     let (view, icon) = if whole {
         let half = window.size() / 2.0;
-        let view = View { at: large.at, ahead: Vec2::NEG_Y, scale: large.scale, half };
+        let view =
+            View { at: large.at, ahead: Vec2::NEG_Y, scale: large.scale, half, round: false };
         (view, LARGE_ICON)
     } else {
         // A larger map shows the same places, larger.
         let size = dashboard.map_size;
         let half = small_map(window.size(), None, size).size() / 2.0 - EDGE;
         let scale = SMALL_SCALE * size.share();
-        (View { at: driver, ahead, scale, half }, SMALL_ICON * size.share())
+        (View { at: driver, ahead, scale, half, round: true }, SMALL_ICON * size.share())
     };
     if let Some(look) = papers.get(&map.0).map(|paper| paper.look)
         && look != view.look(look)
@@ -717,7 +729,7 @@ mod tests {
     ];
 
     fn view(at: Vec2, ahead: Vec2) -> View {
-        View { at, ahead, scale: 0.3, half: Vec2::splat(48.0) }
+        View { at, ahead, scale: 0.3, half: Vec2::splat(48.0), round: true }
     }
 
     #[test]
@@ -771,7 +783,18 @@ mod tests {
     fn the_repair_shop_waits_at_the_edge_when_it_is_far() {
         let view = view(Vec2::new(0.0, 250.0), Vec2::NEG_Y);
         let place = view.held(WORKSHOP, SMALL_ICON);
-        assert_eq!(place.y, -48.0 + SMALL_ICON / 2.0);
+        assert!((place.length() - (48.0 - SMALL_ICON / 2.0)).abs() < 1e-3, "{place}");
+        assert!(place.y < 0.0, "ahead of him");
+    }
+
+    #[test]
+    fn no_sign_reaches_over_the_edge_of_the_round_map() {
+        let view = view(Vec2::ZERO, Vec2::NEG_Y);
+        let corner = Vec2::new(130.0, 130.0);
+        assert!(view.place(corner).max_element() < 48.0, "a square map would show it");
+        assert!(!view.shows(corner, SMALL_ICON));
+        assert!(view.shows(corner / 2.0, SMALL_ICON));
+        assert!(view.held(corner, SMALL_ICON).length() <= 48.0 - SMALL_ICON / 2.0 + 1e-3);
     }
 
     /// The ticket allows 8% for the marks of the thumbs and the map together.
@@ -780,7 +803,8 @@ mod tests {
         for screen in SCREENS {
             let map = small_map(screen, None, Size::default()).size();
             let marks = 2.0 * std::f32::consts::PI * 32.0_f32.powi(2);
-            let share = (map.x * map.y + marks) / (screen.x * screen.y);
+            let share =
+                (std::f32::consts::FRAC_PI_4 * map.x * map.y + marks) / (screen.x * screen.y);
             assert!(share < 0.08, "{share} of {screen}");
         }
     }
