@@ -1,0 +1,173 @@
+//! What the player sees of the things that they fitted to the bike: an umbrella that opens in the
+//! rain and in a strong sun, and the luxurious finish.
+//!
+//! Each one is a model that holds only what changes. The game loads it once the bike has it, so
+//! nothing costs memory before that. Without its model, the thing still does its work.
+
+use benskin_sim::shop::{Item, Kit};
+use bevy::{prelude::*, world_serialization::WorldInstanceReady};
+
+use crate::{
+    bike::{Bike, Fitted},
+    bike_motion::MovingPart,
+    bike_view::{BikeModel, HasParts},
+    weather::Day,
+};
+
+/// How strongly the lamps of the finish shine.
+const SHINE: f32 = 1.6;
+
+/// The things that show on the bike, with their model and its place on the model of the bike:
+/// `docs/reference/recipes.md` of `benskin-assets` says so. A padlock stays in the pocket.
+const MODELS: [(Item, &str, Vec3); 2] = [
+    (Item::Umbrella, "models/bike-umbrella.glb", Vec3::new(0.065, 0.98, 0.0)),
+    (Item::Finish, "models/bike-luxury.glb", Vec3::new(0.071, 0.28, 0.0)),
+];
+
+/// The model of something that the bike has.
+#[derive(Component, Debug, Clone, Copy, PartialEq, Eq)]
+pub struct Extra(pub Item);
+
+/// The cloth of the umbrella, open or closed.
+#[derive(Component)]
+struct Cloth {
+    open: bool,
+}
+
+/// Shows what is fitted to the bike.
+pub struct KitViewPlugin;
+
+impl Plugin for KitViewPlugin {
+    fn build(&self, app: &mut App) {
+        app.add_systems(Update, (fit, open_the_umbrella));
+    }
+}
+
+fn fit(
+    mut commands: Commands,
+    assets: Res<AssetServer>,
+    bikes: Query<Ref<Fitted>, With<Bike>>,
+    // The parts of the bike are there once its model is.
+    models: Query<(Entity, Ref<HasParts>), With<BikeModel>>,
+    extras: Query<(Entity, &Extra)>,
+) {
+    let (Ok(fitted), Ok((model, parts))) = (bikes.single(), models.single()) else { return };
+    if !fitted.is_changed() && !parts.is_added() {
+        return;
+    }
+    for (item, file, place) in MODELS {
+        let shown = extras.iter().any(|(_, extra)| extra.0 == item);
+        if fitted.0.has(item) && !shown {
+            let scene = assets.load(GltfAssetLabel::Scene(0).from_asset(file));
+            commands
+                .spawn((
+                    Extra(item),
+                    Name::new(file),
+                    ChildOf(model),
+                    WorldAssetRoot(scene),
+                    Transform::from_translation(place),
+                ))
+                .observe(put_in_place);
+        }
+    }
+}
+
+/// Where a part of the bike is at rest, seen from the model of the bike.
+fn at_rest(part: Entity, model: Entity, places: &Query<Placed>) -> Transform {
+    let mut place = Transform::IDENTITY;
+    let mut at = part;
+    while at != model {
+        let Ok((_, now, moving, holder)) = places.get(at) else { break };
+        place = moving.map_or(*now, MovingPart::rest) * place;
+        let Some(holder) = holder else { break };
+        at = holder.parent();
+    }
+    place
+}
+
+type Placed = (
+    Option<&'static Name>,
+    &'static Transform,
+    Option<&'static MovingPart>,
+    Option<&'static ChildOf>,
+);
+
+/// Joins the parts of a new model to the parts of the bike.
+fn put_in_place(
+    ready: On<WorldInstanceReady>,
+    mut commands: Commands,
+    extras: Query<(&Extra, &ChildOf)>,
+    children: Query<&Children>,
+    places: Query<Placed>,
+    paints: Query<&MeshMaterial3d<StandardMaterial>>,
+    mut materials: ResMut<Assets<StandardMaterial>>,
+) {
+    let thing = ready.entity;
+    let Ok((Extra(item), model)) = extras.get(thing) else { return };
+    let model = model.parent();
+    let named = |root: Entity, name: &str| {
+        children.iter_descendants(root).find(|&part| {
+            places.get(part).is_ok_and(|(found, ..)| found.is_some_and(|it| it.as_str() == name))
+        })
+    };
+    let meshes = |part: Entity| children.iter_descendants(part).filter(|&it| paints.contains(it));
+
+    if *item == Item::Umbrella {
+        for (name, open) in [("umbrella_open", true), ("umbrella_closed", false)] {
+            if let Some(cloth) = named(thing, name) {
+                commands.entity(cloth).insert((Cloth { open }, Visibility::Hidden));
+            }
+        }
+        return;
+    }
+
+    // The red seat takes the place of the black one. The foam of a torn seat stays: it is not a
+    // part of the model.
+    if let Some(seat) = named(model, "seat") {
+        for mesh in meshes(seat).filter(|&mesh| !is_foam(mesh, &places)) {
+            commands.entity(mesh).insert(Visibility::Hidden);
+        }
+    }
+    for (cap, wheel) in [("cap_front", "wheel_front"), ("cap_rear", "wheel_rear")] {
+        let (Some(cap), Some(wheel)) = (named(thing, cap), named(model, wheel)) else { continue };
+        let on_the_wheel = GlobalTransform::from(at_rest(cap, model, &places))
+            .reparented_to(&GlobalTransform::from(at_rest(wheel, model, &places)));
+        commands.entity(cap).insert((ChildOf(wheel), on_the_wheel));
+    }
+    let lit: Vec<_> = ["lamps", "light_row"]
+        .into_iter()
+        .filter_map(|name| named(thing, name))
+        .flat_map(meshes)
+        .collect();
+    let paint = lit.first().and_then(|&lamp| materials.get(&paints.get(lamp).ok()?.0)).cloned();
+    if let Some(paint) = paint {
+        let shining = materials.add(StandardMaterial {
+            emissive: LinearRgba::rgb(SHINE, SHINE, SHINE),
+            emissive_texture: paint.base_color_texture.clone(),
+            ..paint
+        });
+        for lamp in lit {
+            commands.entity(lamp).insert(MeshMaterial3d(shining.clone()));
+        }
+    }
+}
+
+fn is_foam(part: Entity, places: &Query<Placed>) -> bool {
+    places.get(part).is_ok_and(|(name, ..)| name.is_some_and(|name| name.as_str() == "Tear"))
+}
+
+fn open_the_umbrella(
+    day: Res<Day>,
+    bikes: Query<&Fitted, With<Bike>>,
+    mut cloths: Query<(&Cloth, &mut Visibility)>,
+) {
+    if cloths.is_empty() {
+        return;
+    }
+    let kit = bikes.single().map_or_else(|_| Kit::default(), |fitted| fitted.0);
+    let is_open = kit.shelters_from(day.weather());
+    for (cloth, mut visibility) in &mut cloths {
+        let shown = if cloth.open == is_open { Visibility::Inherited } else { Visibility::Hidden };
+        visibility.set_if_neq(shown);
+    }
+}

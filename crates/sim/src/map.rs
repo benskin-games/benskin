@@ -6,7 +6,7 @@
 
 use fastrand::Rng;
 
-use crate::{hazard::Source, runaway::Bounds};
+use crate::{hazard::Source, layout, runaway::Bounds};
 
 /// The quality of a street that nobody looked after since long ago: patches of asphalt and ruts.
 pub const WORN: f32 = 0.4;
@@ -126,6 +126,117 @@ impl Area {
     }
 }
 
+/// A rectangle on the ground that looks any way: the ground of a house beside a crooked lane.
+#[derive(Debug, Clone, Copy, PartialEq)]
+pub struct Lot {
+    middle: (f32, f32),
+    /// Half its size along `ahead` and across it.
+    half: (f32, f32),
+    /// The direction of its first side, of length 1.
+    ahead: (f32, f32),
+}
+
+/// Two lots that share less than this, in metres, only touch.
+const TOUCH: f32 = 1e-3;
+
+impl Lot {
+    /// The ground around `middle`, this far along `ahead` and across it. `ahead` has the length 1.
+    #[must_use]
+    pub fn around(middle: (f32, f32), half: (f32, f32), ahead: (f32, f32)) -> Self {
+        Self { middle, half, ahead }
+    }
+
+    /// Its middle.
+    #[must_use]
+    pub fn middle(&self) -> (f32, f32) {
+        self.middle
+    }
+
+    /// Its size along the direction it follows, and across it.
+    #[must_use]
+    pub fn size(&self) -> (f32, f32) {
+        (2.0 * self.half.0, 2.0 * self.half.1)
+    }
+
+    /// The direction of its first side.
+    #[must_use]
+    pub fn ahead(&self) -> (f32, f32) {
+        self.ahead
+    }
+
+    /// Its four corners, one after the other.
+    #[must_use]
+    pub fn corners(&self) -> [(f32, f32); 4] {
+        let ((x, z), (ahead_x, ahead_z)) = (self.middle, self.ahead);
+        [(1.0, 1.0), (1.0, -1.0), (-1.0, -1.0), (-1.0, 1.0)].map(|(along, across)| {
+            let (along, across) = (along * self.half.0, across * self.half.1);
+            (x + along * ahead_x - across * ahead_z, z + along * ahead_z + across * ahead_x)
+        })
+    }
+
+    /// Whether `x`, `z` is inside.
+    #[must_use]
+    pub fn contains(&self, x: f32, z: f32) -> bool {
+        self.distance(x, z) == 0.0
+    }
+
+    /// Distance from `x`, `z` to the lot: 0 inside.
+    #[must_use]
+    pub fn distance(&self, x: f32, z: f32) -> f32 {
+        let (dx, dz) = (x - self.middle.0, z - self.middle.1);
+        let along = (dx * self.ahead.0 + dz * self.ahead.1).abs() - self.half.0;
+        let across = (dz * self.ahead.0 - dx * self.ahead.1).abs() - self.half.1;
+        along.max(0.0).hypot(across.max(0.0))
+    }
+
+    /// Whether the two share more than an edge.
+    #[must_use]
+    pub fn overlaps(&self, other: impl Into<Self>) -> bool {
+        let other = other.into();
+        let (dx, dz) = (other.middle.0 - self.middle.0, other.middle.1 - self.middle.1);
+        let reach = self.half.0 + self.half.1 + other.half.0 + other.half.1;
+        if dx.abs().max(dz.abs()) >= reach {
+            return false;
+        }
+        // Two rectangles are apart when the direction of one of their sides shows a gap.
+        let half_along = |lot: &Self, (x, z): (f32, f32)| {
+            let (ahead_x, ahead_z) = lot.ahead;
+            lot.half.0 * (ahead_x * x + ahead_z * z).abs()
+                + lot.half.1 * (ahead_x * z - ahead_z * x).abs()
+        };
+        let sides = [self.ahead, other.ahead].map(|(x, z)| [(x, z), (-z, x)]);
+        sides.as_flattened().iter().all(|&side| {
+            let apart = (dx * side.0 + dz * side.1).abs();
+            half_along(self, side) + half_along(&other, side) - apart > TOUCH
+        })
+    }
+
+    /// The same lot with this much more on each side.
+    #[must_use]
+    pub fn grown(&self, by: f32) -> Self {
+        Self { half: (self.half.0 + by, self.half.1 + by), ..*self }
+    }
+}
+
+impl From<Area> for Lot {
+    fn from(area: Area) -> Self {
+        let (width, length) = area.size();
+        Self::around(area.middle(), (width / 2.0, length / 2.0), (1.0, 0.0))
+    }
+}
+
+impl From<&Area> for Lot {
+    fn from(area: &Area) -> Self {
+        (*area).into()
+    }
+}
+
+impl From<&Self> for Lot {
+    fn from(lot: &Self) -> Self {
+        *lot
+    }
+}
+
 /// What kind of place it is.
 #[derive(Debug, Clone, Copy, PartialEq, Eq, Hash)]
 pub enum PlaceKind {
@@ -155,6 +266,10 @@ pub enum Life {
     Homes,
     /// Shops and bars side by side. The goods of the traders make the road narrow.
     Trade,
+    /// An old quarter: small houses against each other, with a kitchen or a shop between them.
+    OldHomes,
+    /// A new quarter: villas, houses that nobody finished yet, and many empty lots.
+    NewHomes,
     /// Almost nobody.
     Quiet,
     /// A road between two neighbourhoods.
@@ -166,7 +281,9 @@ impl Life {
     fn density(self) -> f32 {
         match self {
             Self::Axis | Self::Trade => 0.95,
+            Self::OldHomes => 0.8,
             Self::Homes => 0.8,
+            Self::NewHomes => 0.6,
             Self::Quiet => 0.2,
             Self::OpenRoad => 0.12,
         }
@@ -176,7 +293,9 @@ impl Life {
     fn gap(self) -> (f32, f32) {
         match self {
             Self::Axis | Self::Trade => (PASSAGE, 4.5),
+            Self::OldHomes => (PASSAGE, 7.0),
             Self::Homes => (3.0, 8.0),
+            Self::NewHomes => (5.0, 12.0),
             Self::Quiet | Self::OpenRoad => (4.0, 10.0),
         }
     }
@@ -185,6 +304,8 @@ impl Life {
     fn greenery(self) -> f32 {
         match self {
             Self::Axis | Self::Trade => 0.25,
+            Self::NewHomes => 0.18,
+            Self::OldHomes => 0.3,
             Self::Homes | Self::OpenRoad => 0.55,
             Self::Quiet => 0.9,
         }
@@ -214,6 +335,10 @@ impl Life {
                 (Bar, 2),
                 (Unfinished, 1),
             ],
+            Self::OldHomes => &[(House, 12), (Kitchen, 3), (Shop, 3), (Bar, 1), (TwoStorey, 1)],
+            Self::NewHomes => {
+                &[(Villa, 6), (House, 4), (TwoStorey, 4), (Unfinished, 4), (Shop, 1), (Bar, 1)]
+            }
             Self::Trade => &[(Shop, 12), (Bar, 6), (Kitchen, 1), (TwoStorey, 1)],
             Self::Quiet | Self::OpenRoad => {
                 &[(House, 11), (Kitchen, 3), (Shop, 2), (Bar, 1), (Unfinished, 1), (Villa, 2)]
@@ -235,6 +360,8 @@ impl Life {
         let (share, kinds): (f32, &[VehicleKind]) = match self {
             Self::Axis => (0.85, &[Taxi, Taxi, Taxi, Car, Suv, Minibus]),
             Self::Homes => (0.55, &[Taxi, Car, Car, Suv, Minibus]),
+            Self::OldHomes => (0.3, &[Taxi, Car]),
+            Self::NewHomes => (0.5, &[Car, Car, Suv, Taxi]),
             Self::Trade => (0.8, &[Minibus, Truck, Taxi]),
             Self::Quiet => (0.2, &[Car, Truck]),
             Self::OpenRoad => (0.15, &[Truck, Minibus, Taxi]),
@@ -247,7 +374,8 @@ impl Life {
         use ObjectKind::{BananaPlant, Bush, LargeTree, Palm, SmallTree};
         let kinds: &[ObjectKind] = match self {
             Self::Axis | Self::Trade => &[SmallTree, Bush, Palm],
-            Self::Homes => &[BananaPlant, SmallTree, LargeTree, Bush, Palm],
+            Self::NewHomes => &[SmallTree, Bush, Palm, SmallTree],
+            Self::Homes | Self::OldHomes => &[BananaPlant, SmallTree, LargeTree, Bush, Palm],
             Self::Quiet | Self::OpenRoad => {
                 &[LargeTree, Bush, Palm, BananaPlant, SmallTree, Bush, LargeTree]
             }
@@ -256,7 +384,7 @@ impl Life {
     }
 }
 
-/// A straight street, along `x` or along `z`.
+/// A straight street, or one straight part of a lane that bends.
 #[derive(Debug, Clone, Copy, PartialEq)]
 pub struct Street {
     /// Where it starts.
@@ -269,36 +397,80 @@ pub struct Street {
     pub main: bool,
     /// Who lives and works there.
     pub life: Life,
+    /// The parts of one lane have the same number, and no other street has it.
+    pub lane: u16,
+    /// How many metres of its lane come before it.
+    pub before: f32,
+    /// From its start to its end, with the length 1.
+    ahead: (f32, f32),
+    length: f32,
 }
 
 /// Where something is, as a rider on a street sees it.
 #[derive(Debug, Clone, Copy, PartialEq)]
 pub struct OnStreet {
-    /// Distance from the middle of the street. One side is positive.
+    /// Distance from the middle of the street. It is positive on the right of a rider who goes from
+    /// its start to its end.
     pub across: f32,
-    /// Place along the street, on the axis of the map that the street follows.
+    /// How far it is from the start of the street, in metres.
     pub along: f32,
     /// How far before the start or after the end of the street: 0 between them.
     pub beyond: f32,
 }
 
+/// A place this close to the middle of a street is on it, in metres. No machine places a crossing of
+/// two slanted streets exactly.
+const ON_IT: f32 = 0.05;
+
 impl Street {
-    /// Whether it goes along `x`.
+    /// A street that is a lane of its own.
     #[must_use]
-    pub fn is_across(&self) -> bool {
-        self.from.1 == self.to.1
+    pub fn new(from: (f32, f32), to: (f32, f32), quality: f32, life: Life) -> Self {
+        let (x, z) = (to.0 - from.0, to.1 - from.1);
+        let length = x.hypot(z);
+        let ahead = if length > 0.0 { (x / length, z / length) } else { (1.0, 0.0) };
+        Self { from, to, quality, main: false, life, lane: 0, before: 0.0, ahead, length }
+    }
+
+    /// The same street, to which the others give way.
+    #[must_use]
+    pub fn main(self) -> Self {
+        Self { main: true, ..self }
+    }
+
+    /// The same street as a part of a lane, after this many metres of it.
+    pub(crate) fn part_of(self, lane: u16, before: f32) -> Self {
+        Self { lane, before, ..self }
+    }
+
+    /// The direction from its start to its end, with the length 1.
+    #[must_use]
+    pub fn ahead(&self) -> (f32, f32) {
+        self.ahead
     }
 
     /// Where `x`, `z` is on this street.
     #[must_use]
     pub fn locate(&self, x: f32, z: f32) -> OnStreet {
-        let (across, along, from, to) = if self.is_across() {
-            (z - self.from.1, x, self.from.0, self.to.0)
-        } else {
-            (x - self.from.0, z, self.from.1, self.to.1)
-        };
-        let beyond = (from.min(to) - along).max(along - from.max(to)).max(0.0);
-        OnStreet { across, along, beyond }
+        let (dx, dz) = (x - self.from.0, z - self.from.1);
+        let along = dx * self.ahead.0 + dz * self.ahead.1;
+        let across = dz * self.ahead.0 - dx * self.ahead.1;
+        OnStreet { across, along, beyond: (-along).max(along - self.length).max(0.0) }
+    }
+
+    /// The place this far from its start, and this far from its middle: the other way around from
+    /// [`Self::locate`].
+    #[must_use]
+    pub fn point(&self, along: f32, across: f32) -> (f32, f32) {
+        let (x, z) = self.ahead;
+        (self.from.0 + along * x - across * z, self.from.1 + along * z + across * x)
+    }
+
+    /// Whether the middle of its road goes through this place.
+    #[must_use]
+    pub fn passes(&self, (x, z): (f32, f32)) -> bool {
+        let place = self.locate(x, z);
+        place.across.abs() < ON_IT && place.beyond < ON_IT
     }
 
     /// Whether street lamps stand along it. The others are dark at night.
@@ -310,17 +482,13 @@ impl Street {
     /// Its length.
     #[must_use]
     pub fn length(&self) -> f32 {
-        (self.to.0 - self.from.0).abs() + (self.to.1 - self.from.1).abs()
+        self.length
     }
 
     /// The ground up to `half_width` from its middle.
     #[must_use]
-    pub fn area(&self, half_width: f32) -> Area {
-        let (one, other) = (self.from, self.to);
-        let low = (one.0.min(other.0), one.1.min(other.1));
-        let high = (one.0.max(other.0), one.1.max(other.1));
-        let (x, z) = if self.is_across() { (0.0, half_width) } else { (half_width, 0.0) };
-        Area { low: (low.0 - x, low.1 - z), high: (high.0 + x, high.1 + z) }
+    pub fn area(&self, half_width: f32) -> Lot {
+        Lot::around(self.point(self.length / 2.0, 0.0), (self.length / 2.0, half_width), self.ahead)
     }
 
     /// From its middle to the lots beside it.
@@ -330,29 +498,24 @@ impl Street {
 
     /// The point `along` metres from its start and `across` metres from its middle, on this side.
     pub(crate) fn place(&self, side: f32, along: f32, across: f32) -> (f32, f32) {
-        let share = along / self.length();
-        let at = |from: f32, to: f32| from + (to - from) * share;
-        let (x, z) = (at(self.from.0, self.to.0), at(self.from.1, self.to.1));
-        if self.is_across() { (x, z + side * across) } else { (x + side * across, z) }
+        self.point(along, side * across)
     }
 
     /// The same object, this far along the street.
     fn moved(&self, object: &Object, along: f32) -> Object {
-        let (x, z) = object.at;
-        let at = if self.is_across() { (x + along, z) } else { (x, z + along) };
-        Object { at, ..*object }
+        let ((x, z), (ahead_x, ahead_z)) = (object.at, self.ahead);
+        Object { at: (x + along * ahead_x, z + along * ahead_z), ..*object }
     }
 
     /// From this side towards its middle.
     pub(crate) fn towards(&self, side: f32) -> (f32, f32) {
-        if self.is_across() { (0.0, -side) } else { (-side, 0.0) }
+        (side * self.ahead.1, -side * self.ahead.0)
     }
 
     /// The ground of this width and depth that starts `from` metres from its middle.
-    fn lot(&self, side: f32, along: f32, from: f32, (width, depth): (f32, f32)) -> Area {
-        let (width, half) = (width / 2.0, depth / 2.0);
-        let half_size = if self.is_across() { (width, half) } else { (half, width) };
-        Area::around(self.place(side, along, from + half), half_size)
+    fn lot(&self, side: f32, along: f32, from: f32, (width, depth): (f32, f32)) -> Lot {
+        let half = (width / 2.0, depth / 2.0);
+        Lot::around(self.place(side, along, from + half.1), half, self.ahead)
     }
 
     fn building(
@@ -373,8 +536,8 @@ impl Street {
         let (length, width, _) = kind.size();
         let middle = if self.main { PARKED.0 } else { PARKED.1 };
         let area = self.lot(side, along, middle - width / 2.0, (length, width));
-        let (x, z) = self.towards(side);
-        let towards = if keeps_right { (-z, x) } else { (z, -x) };
+        let way = if keeps_right { side } else { -side };
+        let towards = (way * self.ahead.0, way * self.ahead.1);
         Vehicle { kind, area, towards }
     }
 
@@ -397,9 +560,8 @@ impl Street {
             }
         }
         if self.main && self.life == Life::OpenRoad {
-            let (x, z) = (self.from.0 - self.to.0, self.from.1 - self.to.1);
             // It looks at those who come from the start.
-            let towards = (x / self.length(), z / self.length());
+            let towards = (-self.ahead.0, -self.ahead.1);
             let at = self.place(1.0, 30.0, 14.0);
             objects.push(Object { kind: ObjectKind::Billboard, at, towards });
         }
@@ -426,20 +588,39 @@ impl Street {
         plants
     }
 
-    /// Where it meets another street, if it does.
-    #[must_use]
-    pub fn crossing(&self, other: &Self) -> Option<(f32, f32)> {
-        if self.is_across() == other.is_across() {
+    /// Where it meets another street, if it does. Two streets that only follow each other meet too.
+    fn meets(&self, other: &Self) -> Option<(f32, f32)> {
+        // An end is a more exact place than where two lines cross.
+        let ends = [other.from, other.to].into_iter().filter(|end| self.passes(*end));
+        let mut ends =
+            ends.chain([self.from, self.to].into_iter().filter(|end| other.passes(*end)));
+        if let Some(end) = ends.next() {
+            return Some(end);
+        }
+        let ((x, z), (other_x, other_z)) = (self.ahead, other.ahead);
+        let turn = x * other_z - z * other_x;
+        if turn.abs() < 1e-3 {
             return None;
         }
-        let at = if self.is_across() {
-            (other.from.0, self.from.1)
-        } else {
-            (self.from.0, other.from.1)
-        };
-        let meets = |street: &Self| street.locate(at.0, at.1).beyond == 0.0;
-        (meets(self) && meets(other)).then_some(at)
+        let (dx, dz) = (other.from.0 - self.from.0, other.from.1 - self.from.1);
+        let (along, there) = ((dx * other_z - dz * other_x) / turn, (dx * z - dz * x) / turn);
+        let meets = (0.0..=self.length).contains(&along) && (0.0..=other.length).contains(&there);
+        meets.then(|| self.point(along, 0.0))
     }
+
+    /// In how many directions a rider at this place can go along it.
+    fn arms(&self, at: (f32, f32)) -> u8 {
+        if !self.passes(at) {
+            return 0;
+        }
+        let is_end = [self.from, self.to].iter().any(|end| apart(*end, at) < ON_IT);
+        if is_end { 1 } else { 2 }
+    }
+}
+
+/// How far two places are from each other.
+fn apart(one: (f32, f32), other: (f32, f32)) -> f32 {
+    (one.0 - other.0).hypot(one.1 - other.1)
 }
 
 /// What a building is.
@@ -524,8 +705,8 @@ impl BuildingKind {
 pub struct Building {
     /// What it is.
     pub kind: BuildingKind,
-    /// The ground it takes.
-    pub area: Area,
+    /// The ground it takes. Its first side follows the street.
+    pub area: Lot,
     /// Its height.
     pub height: f32,
     /// Which way its front looks: towards its street.
@@ -656,7 +837,7 @@ pub struct Vehicle {
     /// What it is.
     pub kind: VehicleKind,
     /// The ground it takes.
-    pub area: Area,
+    pub area: Lot,
     /// Which way its front looks: along its street.
     pub towards: (f32, f32),
 }
@@ -754,12 +935,35 @@ const LAMP_CORNER: f32 = 7.0;
 /// No lamp of a street stands closer than this to a crossing: it would be in the way.
 const LAMP_FREE: f32 = 14.0;
 
+/// How the streets of a neighbourhood lie.
+#[derive(Debug, Clone, Copy, PartialEq, Eq, Hash)]
+pub enum Layout {
+    /// Nobody planned it: lanes that bend, and some that end between the houses.
+    Winding,
+    /// Straight roads that somebody planned, with crooked lanes between them.
+    Mixed,
+    /// A new quarter: straight streets, all across each other.
+    Grid,
+}
+
+/// A neighbourhood.
+#[derive(Debug, Clone, Copy, PartialEq)]
+pub struct Zone {
+    /// Its ground.
+    pub area: Area,
+    /// How its streets lie.
+    pub layout: Layout,
+}
+
 /// The whole map.
 #[derive(Debug, Clone, PartialEq)]
 pub struct Map {
     /// The same seed always gives the same map.
     pub seed: u32,
-    /// The ground that a rider can reach. Two of these areas may overlap.
+    /// The neighbourhoods. Each has its own kind of streets.
+    pub zones: Vec<Zone>,
+    /// The ground that a rider can reach: the neighbourhoods, then the two sides of the main
+    /// street. Two of these areas may overlap.
     pub ground: Vec<Area>,
     /// The places with a name.
     pub places: Vec<Place>,
@@ -778,33 +982,21 @@ impl Map {
     /// The crossroads neighbourhood, one road out of it, and a stub where the next one starts.
     #[must_use]
     pub fn first(seed: u32) -> Self {
-        let street = |from, to, quality, main, life| Street { from, to, quality, main, life };
         let laid = |x, z, is_across| SpeedBump { kind: BumpKind::Laid, at: (x, z), is_across };
+        let zones = layout::zones();
+        let mut ground: Vec<Area> = zones.iter().map(|zone| zone.area).collect();
+        ground.push(Area { low: (-STRIP, -860.0), high: (STRIP, 300.0) });
         Self {
             seed,
-            ground: vec![
-                Area { low: (-190.0, -200.0), high: (190.0, 200.0) },
-                Area { low: (-STRIP, -860.0), high: (STRIP, 300.0) },
-            ],
+            zones,
+            ground,
             places: vec![
                 Place { kind: PlaceKind::Crossroads, at: (0.0, -150.0) },
                 Place { kind: PlaceKind::PoliceCheck, at: (0.0, -470.0) },
                 Place { kind: PlaceKind::NextNeighbourhood, at: (0.0, -840.0) },
             ],
-            streets: vec![
-                street((0.0, 300.0), (0.0, -320.0), WORN, true, Life::Homes),
-                // The good road is the trap: the police wait there.
-                street((0.0, -320.0), (0.0, -620.0), 0.95, true, Life::OpenRoad),
-                street((0.0, -620.0), (0.0, -860.0), 0.1, true, Life::OpenRoad),
-                // The heavy axis, well paved.
-                street((-190.0, -150.0), (190.0, -150.0), 0.95, false, Life::Axis),
-                street((-190.0, 90.0), (190.0, 90.0), 0.05, false, Life::Trade),
-                street((-120.0, 90.0), (-120.0, -150.0), 0.3, false, Life::Quiet),
-                street((120.0, 90.0), (120.0, -150.0), 0.85, false, Life::Homes),
-                street((-120.0, -30.0), (0.0, -30.0), 0.1, false, Life::Homes),
-                street((120.0, -70.0), (0.0, -70.0), 0.25, false, Life::Trade),
-            ],
-            lit: vec![(0.0, -150.0), (0.0, 90.0), (120.0, -150.0)],
+            streets: layout::streets(seed),
+            lit: vec![(0.0, -150.0), (0.0, 90.0), (120.0, -150.0), (320.0, -30.0), (320.0, 90.0)],
             bumps: vec![
                 // The people of the main street built two, before the traders' lane and the axis.
                 SpeedBump::built(-60.0),
@@ -830,20 +1022,12 @@ impl Map {
         let crossings = self.crossings();
         let mut lamps = Vec::new();
         for street in self.streets.iter().filter(|street| street.has_lamps()) {
-            let start = street.locate(street.from.0, street.from.1).along;
-            let end = street.locate(street.to.0, street.to.1).along;
             let count = (street.length() / LAMP_SPACING) as u16;
             for number in 0..count {
-                let along =
-                    start + (end - start).signum() * (f32::from(number) + 0.5) * LAMP_SPACING;
+                let along = (f32::from(number) + 0.5) * LAMP_SPACING;
                 let side = if number % 2 == 0 { 1.0 } else { -1.0 };
-                let (at, towards) = if street.is_across() {
-                    ((along, street.from.1 + side * LAMP_ASIDE), (0.0, -side))
-                } else {
-                    ((street.from.0 + side * LAMP_ASIDE, along), (-side, 0.0))
-                };
-                let near = |other: &(f32, f32)| (other.0 - at.0).hypot(other.1 - at.1) < LAMP_FREE;
-                if !crossings.iter().any(near) {
+                let (at, towards) = (street.place(side, along, LAMP_ASIDE), street.towards(side));
+                if !crossings.iter().any(|other| apart(*other, at) < LAMP_FREE) {
                     lamps.push(StreetLamp { at, towards });
                 }
             }
@@ -873,24 +1057,36 @@ impl Map {
         quality(&self.streets, x, z)
     }
 
-    /// Every place where two streets meet, once.
+    /// Whether `x`, `z` is in a neighbourhood, and not only beside the road out of it.
+    #[must_use]
+    pub fn is_in_a_zone(&self, x: f32, z: f32) -> bool {
+        self.zones.iter().any(|zone| zone.area.contains(x, z))
+    }
+
+    /// Every place where streets cross or one leaves another, once. Where a lane only bends, a rider
+    /// has nothing to choose.
     #[must_use]
     pub fn crossings(&self) -> Vec<(f32, f32)> {
-        let mut crossings = Vec::new();
+        let mut crossings: Vec<(f32, f32)> = Vec::new();
         for (at, street) in self.streets.iter().enumerate() {
             for other in &self.streets[at + 1..] {
-                crossings.extend(street.crossing(other).filter(|it| !crossings.contains(it)));
+                let Some(place) = street.meets(other) else { continue };
+                let is_new = crossings.iter().all(|it| apart(*it, place) > 1.0);
+                if is_new && self.streets.iter().map(|it| it.arms(place)).sum::<u8>() > 2 {
+                    crossings.push(place);
+                }
             }
         }
         crossings
     }
 
-    /// The places where a rider can choose where to go: the crossings and the ends of streets.
+    /// The crossings, the bends and the ends of the streets: a rider goes straight from one to the
+    /// next.
     #[must_use]
     pub fn stops(&self) -> Vec<(f32, f32)> {
         let mut stops = self.crossings();
         for end in self.streets.iter().flat_map(|street| [street.from, street.to]) {
-            if !stops.contains(&end) {
+            if stops.iter().all(|stop| apart(*stop, end) > 1.0) {
                 stops.push(end);
             }
         }
@@ -904,8 +1100,7 @@ impl Map {
         let mut next: Vec<(f32, f32)> = Vec::new();
         for street in &self.streets {
             let along = |stop: &(f32, f32)| {
-                let place = street.locate(stop.0, stop.1);
-                (place.across == 0.0 && place.beyond == 0.0).then_some(place.along)
+                street.passes(*stop).then(|| street.locate(stop.0, stop.1).along)
             };
             let Some(here) = along(&at) else { continue };
             let others = stops.iter().filter_map(|stop| Some((*stop, along(stop)? - here)));
@@ -913,7 +1108,7 @@ impl Map {
             for side in [-1.0, 1.0] {
                 let nearest = others
                     .iter()
-                    .filter(|(_, away)| away * side > 0.0)
+                    .filter(|(_, away)| away * side > ON_IT)
                     .min_by(|one, other| one.1.abs().total_cmp(&other.1.abs()));
                 next.extend(nearest.map(|(stop, _)| *stop).filter(|it| !next.contains(it)));
             }
@@ -969,9 +1164,10 @@ impl Map {
     pub fn buildings(&self) -> Vec<Building> {
         let mut rng = Rng::with_seed(u64::from(self.seed) ^ 0x56);
         let mut buildings = self.landmarks();
+        let crossings = self.crossings();
         for street in &self.streets {
             for side in [-1.0, 1.0] {
-                self.build_a_side(street, side, &mut rng, &mut buildings);
+                self.build_a_side(street, side, &crossings, &mut rng, &mut buildings);
             }
         }
         buildings
@@ -982,14 +1178,14 @@ impl Map {
         &self,
         street: &Street,
         side: f32,
+        crossings: &[(f32, f32)],
         rng: &mut Rng,
         buildings: &mut Vec<Building>,
     ) {
-        let inside = self.ground.first().map_or(Area::around((0.0, 0.0), (0.0, 0.0)), |it| *it);
         let mut done = 0.0;
         while done < street.length() {
             let here = street.place(side, done, 0.0);
-            let life = if inside.contains(here.0, here.1) { street.life } else { Life::OpenRoad };
+            let life = if self.is_in_a_zone(here.0, here.1) { street.life } else { Life::OpenRoad };
             let (least, most) = life.gap();
             let gap = least + (most - least) * rng.f32();
             let is_built = rng.f32() < life.density();
@@ -1014,8 +1210,8 @@ impl Map {
             if has_goods {
                 let from = GOODS - GOODS_SIZE.1 / 2.0;
                 let goods = street.building(BuildingKind::Goods, side, middle, from, variant);
-                if self.is_open(&goods.area)
-                    && buildings.iter().all(|it| !it.area.overlaps(&goods.area.grown(1.5)))
+                if self.is_open(&goods.area, crossings)
+                    && buildings.iter().all(|it| !it.area.overlaps(goods.area.grown(1.5)))
                 {
                     buildings.push(goods);
                 }
@@ -1029,13 +1225,16 @@ impl Map {
     pub fn objects(&self) -> Vec<Object> {
         let mut rng = Rng::with_seed(u64::from(self.seed) ^ 0x7ee5);
         let buildings = self.buildings();
-        let lamps = self.lamps();
+        let (lamps, crossings) = (self.lamps(), self.crossings());
         let mut objects: Vec<Object> = Vec::new();
         for street in &self.streets {
             for object in street.poles_and_signs().into_iter().chain(street.plants(&mut rng)) {
                 let tries: &[f32] = if object.kind.is_pole() { &POLE_TRIES } else { &[0.0] };
                 let places = tries.iter().map(|&along| street.moved(&object, along));
-                let has_room = |it: &Object| self.has_room(it, &buildings, &lamps, &objects);
+                let has_room = |it: &Object| {
+                    crossings.iter().all(|at| apart(*at, it.at) >= POLE_FREE)
+                        && self.has_room(it, &buildings, &lamps, &objects)
+                };
                 if let Some(object) = places.into_iter().find(has_room) {
                     objects.push(object);
                 }
@@ -1049,6 +1248,7 @@ impl Map {
     pub fn vehicles(&self) -> Vec<Vehicle> {
         let mut rng = Rng::with_seed(u64::from(self.seed) ^ 0x7a11);
         let (buildings, lamps, objects) = (self.buildings(), self.lamps(), self.objects());
+        let crossings = self.crossings();
         let mut vehicles: Vec<Vehicle> = Vec::new();
         for street in &self.streets {
             for side in [-1.0, 1.0] {
@@ -1060,10 +1260,8 @@ impl Map {
                     let gap = least + (most - least) * rng.f32();
                     let vehicle = kind.map(|kind| street.vehicle(kind, side, along, keeps_right));
                     vehicles.extend(vehicle.filter(|it| {
-                        self.can_park(&it.area, &buildings, &lamps, &objects)
-                            && vehicles
-                                .iter()
-                                .all(|other| !other.area.overlaps(&it.area.grown(3.0)))
+                        self.can_park(&it.area, (&buildings, &lamps, &objects), &crossings)
+                            && vehicles.iter().all(|other| !other.area.overlaps(it.area.grown(3.0)))
                     }));
                     along += gap;
                 }
@@ -1074,29 +1272,28 @@ impl Map {
 
     fn can_park(
         &self,
-        area: &Area,
-        buildings: &[Building],
-        lamps: &[StreetLamp],
-        objects: &[Object],
+        area: &Lot,
+        (buildings, lamps, objects): (&[Building], &[StreetLamp], &[Object]),
+        crossings: &[(f32, f32)],
     ) -> bool {
         let (from_a_house, from_a_pole) = BESIDE_A_VEHICLE;
         let leaves_a_way = |it: &Building| {
             // A bike that slips behind the goods must be able to come out again.
             let way = if it.kind == BuildingKind::Goods { BEHIND_GOODS } else { from_a_house };
-            !it.area.overlaps(&area.grown(way))
+            !it.area.overlaps(area.grown(way))
         };
         let clear = area.grown(from_a_pole);
         let near_a_crossing = area.grown(POLE_FREE);
         self.ground.iter().any(|ground| {
             let inner = ground.grown(-PASSAGE);
-            inner.contains(area.low.0, area.low.1) && inner.contains(area.high.0, area.high.1)
+            area.corners().iter().all(|&(x, z)| inner.contains(x, z))
         }) && self.streets.iter().all(|street| !street.area(HALF_WIDTH).overlaps(area))
-            && self.bumps.iter().all(|bump| !bump.area(PASSAGE).overlaps(area))
-            && self.crossings().iter().all(|it| !near_a_crossing.contains(it.0, it.1))
-            && [KIOSK, WORKSHOP].iter().all(|it| !Area::around(*it, AROUND_A_STOP).overlaps(area))
+            && self.bumps.iter().all(|bump| !area.overlaps(bump.area(PASSAGE)))
+            && crossings.iter().all(|it| !near_a_crossing.contains(it.0, it.1))
+            && [KIOSK, WORKSHOP].iter().all(|it| !area.overlaps(Area::around(*it, AROUND_A_STOP)))
             && buildings.iter().all(leaves_a_way)
             && lamps.iter().all(|it| !clear.contains(it.at.0, it.at.1))
-            && objects.iter().filter_map(Object::solid).all(|it| !it.overlaps(&clear))
+            && objects.iter().filter_map(Object::solid).all(|it| !clear.overlaps(it))
     }
 
     fn has_room(
@@ -1125,7 +1322,6 @@ impl Map {
         self.ground.iter().any(|ground| ground.grown(-room).contains(x, z))
             && off_the_streets
             && leaves_the_stops
-            && self.crossings().iter().all(|it| far(*it, POLE_FREE))
             && buildings.iter().all(|it| it.area.distance(x, z) >= room && leaves_a_way(it))
             && lamps.iter().all(|it| far(it.at, room + 0.5))
             && objects.iter().all(|it| far(it.at, room + it.kind.room()))
@@ -1139,7 +1335,7 @@ impl Map {
                 let kind = BuildingKind::PoliceHut;
                 let (width, depth, height) = kind.size();
                 let middle = (place.at.0 + 9.0, place.at.1);
-                let area = Area::around(middle, (depth / 2.0, width / 2.0));
+                let area = Lot::around(middle, (width / 2.0, depth / 2.0), (0.0, 1.0));
                 landmarks.push(Building { kind, area, height, towards: (-1.0, 0.0), variant: 0 });
             }
         }
@@ -1147,30 +1343,29 @@ impl Map {
     }
 
     /// Whether goods on the road leave the crossings and the main road free.
-    fn is_open(&self, goods: &Area) -> bool {
+    fn is_open(&self, goods: &Lot, crossings: &[(f32, f32)]) -> bool {
         let near = goods.grown(8.0);
-        self.crossings().iter().all(|at| !near.contains(at.0, at.1))
-            && self
-                .streets
-                .iter()
-                .all(|street| !street.main || !street.area(MAIN_SETBACK).overlaps(goods))
-            && self.ground.iter().any(|ground| ground.contains(goods.high.0, goods.high.1))
+        crossings.iter().all(|at| !near.contains(at.0, at.1))
+            && self.streets.iter().all(|street| {
+                // Where a lane bends, the goods beside one part leave the other part free.
+                let free =
+                    if street.main { MAIN_SETBACK } else { GOODS - GOODS_SIZE.1 / 2.0 - 0.1 };
+                !street.area(free).overlaps(goods)
+            })
+            && self.ground.iter().any(|ground| holds(ground, goods))
     }
 
-    fn is_free(&self, area: &Area, buildings: &[Building]) -> bool {
-        let on_the_ground = self.ground.iter().any(|ground| {
-            let inner = ground.grown(-PASSAGE);
-            inner.contains(area.low.0, area.low.1) && inner.contains(area.high.0, area.high.1)
-        });
+    fn is_free(&self, area: &Lot, buildings: &[Building]) -> bool {
+        let on_the_ground = self.ground.iter().any(|it| holds(&it.grown(-PASSAGE), area));
         let off_the_streets =
             self.streets.iter().all(|street| !street.area(street.setback() - 0.1).overlaps(area));
         let passage = area.grown(PASSAGE);
         let leaves_the_stops =
-            [KIOSK, WORKSHOP].iter().all(|stop| !Area::around(*stop, AROUND_A_STOP).overlaps(area));
+            [KIOSK, WORKSHOP].iter().all(|stop| !area.overlaps(Area::around(*stop, AROUND_A_STOP)));
         on_the_ground
             && off_the_streets
             && leaves_the_stops
-            && buildings.iter().all(|it| !it.area.overlaps(&passage))
+            && buildings.iter().all(|it| !it.area.overlaps(passage))
     }
 
     /// Where someone who runs away at `x`, `z` can go: along the nearest street, between the
@@ -1179,34 +1374,35 @@ impl Map {
     pub fn open_street(&self, x: f32, z: f32) -> Bounds {
         let far = |street: &Street| {
             let place = street.locate(x, z);
-            place.across.abs().max(place.beyond)
+            let far = place.across.abs().max(place.beyond);
+            // Where a lane leaves the main street, a runner stays on the main street.
+            if street.main && far < RUNS_BESIDE { 0.0 } else { far }
         };
         let nearest = self.streets.iter().min_by(|one, other| far(one).total_cmp(&far(other)));
         let Some(nearest) = nearest else {
-            return Bounds { middle: (x, z), half: (f32::MAX, f32::MAX) };
+            let half = (f32::MAX, f32::MAX);
+            return Bounds { middle: (x, z), half, ahead: (1.0, 0.0) };
         };
         // The main streets follow each other.
-        let same = self
-            .streets
-            .iter()
-            .filter(|street| if nearest.main { street.main } else { *street == nearest });
-        let half_width = if nearest.main { RUNS_BESIDE } else { SETBACK };
-        let (low, high) = same.map(|street| street.area(half_width)).fold(
-            ((f32::MAX, f32::MAX), (f32::MIN, f32::MIN)),
-            |(low, high), area| {
-                (
-                    (area.low.0.min(low.0), area.low.1.min(low.1)),
-                    (area.high.0.max(high.0), area.high.1.max(high.1)),
-                )
-            },
-        );
-        let (width, length) = ((high.0 - low.0) / 2.0, (high.1 - low.1) / 2.0);
-        let half = if nearest.is_across() {
-            (width - RUNS_UP_TO, length)
-        } else {
-            (width, length - RUNS_UP_TO)
+        let mut same: Vec<&Street> = vec![nearest];
+        if nearest.main {
+            same.extend(self.streets.iter().filter(|street| street.main));
+        }
+        // They turn back before the end of a street, but not where a lane bends.
+        let end = |end: (f32, f32), side: f32| {
+            let goes_on = |it: &&Street| it.lane == nearest.lane && it.arms(end) == 1;
+            let bends = self.streets.iter().filter(goes_on).count() > 1;
+            nearest.locate(end.0, end.1).along + if bends { 0.0 } else { side * RUNS_UP_TO }
         };
-        Bounds { middle: ((low.0 + high.0) / 2.0, (low.1 + high.1) / 2.0), half }
+        let ends = || same.iter().flat_map(|street| [street.from, street.to]);
+        let first = ends().map(|it| end(it, 1.0)).fold(f32::MAX, f32::min);
+        let last = ends().map(|it| end(it, -1.0)).fold(f32::MIN, f32::max);
+        let half_width = if nearest.main { RUNS_BESIDE } else { SETBACK };
+        Bounds {
+            middle: nearest.point(f32::midpoint(first, last), 0.0),
+            half: ((last - first) / 2.0, half_width),
+            ahead: nearest.ahead,
+        }
     }
 
     /// The holes of every street but those of `skipped` areas: more of them on a worse road.
@@ -1216,13 +1412,11 @@ impl Map {
         let crossings = self.crossings();
         let mut pits = Vec::new();
         for street in &self.streets {
-            let start = street.locate(street.from.0, street.from.1).along;
-            let end = street.locate(street.to.0, street.to.1).along;
             let steps = (street.length() / 12.0) as u16;
             // A rare hole even on the best road.
             let chance = 0.03 + 0.5 * (1.0 - street.quality).powi(2);
             for step in 1..steps {
-                let along = start + (end - start) * f32::from(step) / f32::from(steps);
+                let along = street.length() * f32::from(step) / f32::from(steps);
                 let dug = rng.f32() < chance;
                 // Rain fills many holes that are dry on other days.
                 let water = match rng.f32() / (1.0 - street.quality) {
@@ -1231,11 +1425,7 @@ impl Map {
                     _ => None,
                 };
                 let across = 1.8 * (2.0 * rng.f32() - 1.0);
-                let at = if street.is_across() {
-                    (along, street.from.1 + across)
-                } else {
-                    (street.from.0 + across, along)
-                };
+                let at = street.point(along, across);
                 let near = |other: &(f32, f32)| (other.0 - at.0).hypot(other.1 - at.1) < 12.0;
                 let free = !crossings.iter().any(near)
                     && skipped.iter().all(|area| !area.contains(at.0, at.1));
@@ -1257,7 +1447,7 @@ pub(crate) fn quality(streets: &[Street], x: f32, z: f32) -> f32 {
         let near = 1.0 - smooth(HALF_WIDTH + 1.0, HALF_WIDTH + 8.0, place.across.abs());
         // Two main streets that follow each other share the metres where one becomes the other.
         let half = QUALITY_CHANGES_OVER / 2.0;
-        let inside = distance_inside(street, place.along);
+        let inside = place.along.min(street.length() - place.along).max(0.0);
         let here = smooth(-half, half, inside - place.beyond);
         quality += (street.quality - WORN) * near * here;
         main_road = main_road.max(if place.beyond == 0.0 { near } else { 0.0 });
@@ -1270,13 +1460,9 @@ pub(crate) fn quality(streets: &[Street], x: f32, z: f32) -> f32 {
     quality
 }
 
-/// How far a place between the two ends of a street is from the nearest one.
-fn distance_inside(street: &Street, along: f32) -> f32 {
-    let (from, to) = (
-        street.locate(street.from.0, street.from.1).along,
-        street.locate(street.to.0, street.to.1).along,
-    );
-    (along - from.min(to)).min(from.max(to) - along).max(0.0)
+/// Whether the whole lot is on this ground.
+fn holds(ground: &Area, lot: &Lot) -> bool {
+    lot.corners().iter().all(|&(x, z)| ground.contains(x, z))
 }
 
 /// 0 up to `from`, 1 after `to`, and a smooth slope in between.
@@ -1334,11 +1520,7 @@ mod tests {
             for across in [-6.0, -2.0, 0.0, 3.0, 5.5] {
                 let mut last = None;
                 for step in 0..=steps {
-                    let share = f32::from(step) / f32::from(steps);
-                    let along = |from: f32, to: f32| from + (to - from) * share;
-                    let (x, z) =
-                        (along(street.from.0, street.to.0), along(street.from.1, street.to.1));
-                    let (x, z) = if street.is_across() { (x, z + across) } else { (x + across, z) };
+                    let (x, z) = street.point(f32::from(step) / 10.0, across);
                     let quality = map.quality(x, z);
                     assert!((0.0..=1.0).contains(&quality), "{quality} at {x}, {z}");
                     let change = (quality - last.unwrap_or(quality)).abs();
@@ -1387,8 +1569,8 @@ mod tests {
         }
         let length: f32 =
             outline.iter().map(|(from, to)| (to.0 - from.0).abs() + (to.1 - from.1).abs()).sum();
-        // The two rectangles, without what one hides of the other.
-        assert_eq!(length, 2.0 * (380.0 + 400.0) + 2.0 * (100.0 + 660.0));
+        // The neighbourhoods side by side and the strip, without what one hides of the other.
+        assert_eq!(length, 2.0 * (1020.0 + 400.0) + 2.0 * (100.0 + 660.0));
     }
 
     #[test]
@@ -1400,10 +1582,10 @@ mod tests {
             let goods = building.kind == BuildingKind::Goods;
             for street in map.streets.iter() {
                 let free = if goods { 2.5 } else { HALF_WIDTH + 3.0 };
-                assert!(!street.area(free).overlaps(&building.area), "{building:?}");
+                assert!(!street.area(free).overlaps(building.area), "{building:?}");
             }
             for other in &buildings[at + 1..] {
-                assert!(!building.area.overlaps(&other.area), "{building:?} in {other:?}");
+                assert!(!building.area.overlaps(other.area), "{building:?} in {other:?}");
             }
         }
         let landmarks = |kind| buildings.iter().filter(|it| it.kind == kind).count();
@@ -1419,7 +1601,7 @@ mod tests {
                 assert!(!street.area(HALF_WIDTH + 3.0).contains(x, z), "on the road at {x}, {z}");
             }
             let way = Area::around((x / 2.0, z), (x.abs() / 2.0, 3.0));
-            let in_the_way = map.buildings().into_iter().find(|it| it.area.overlaps(&way));
+            let in_the_way = map.buildings().into_iter().find(|it| it.area.overlaps(way));
             assert_eq!(in_the_way, None);
         }
     }
@@ -1427,13 +1609,30 @@ mod tests {
     #[test]
     fn a_runner_stays_in_the_street_where_they_jumped_off() {
         let map = map();
-        let main = Bounds { middle: (0.0, -280.0), half: (12.0, 570.0) };
+        let main = Bounds { middle: (0.0, -280.0), half: (570.0, 12.0), ahead: (0.0, -1.0) };
         assert_eq!(map.open_street(3.0, 20.0), main);
         assert_eq!(map.open_street(-3.0, -700.0), main);
-        let trade = Bounds { middle: (0.0, 90.0), half: (180.0, SETBACK) };
+        let trade = Bounds { middle: (0.0, 90.0), half: (180.0, SETBACK), ahead: (1.0, 0.0) };
         assert_eq!(map.open_street(60.0, 93.0), trade);
-        let quiet = Bounds { middle: (-120.0, -30.0), half: (SETBACK, 110.0) };
-        assert_eq!(map.open_street(-118.0, 20.0), quiet);
+    }
+
+    #[test]
+    fn a_runner_in_a_lane_stays_between_its_houses() {
+        let map = map();
+        let stops = map.stops();
+        for street in map.streets.iter().filter(|street| !street.main) {
+            // Close to a crossing or a bend, the runner may be on the other street.
+            let mut places =
+                (1..20u8).map(|step| street.point(street.length() * f32::from(step) / 20.0, 1.0));
+            let far = |at: &(f32, f32)| stops.iter().all(|it| apart(*it, *at) > 15.0);
+            let Some((x, z)) = places.find(far) else { continue };
+            let Bounds { middle, half, ahead } = map.open_street(x, z);
+            assert_eq!((half.1, ahead), (SETBACK, street.ahead()));
+            for end in [-half.0, half.0] {
+                let end = (middle.0 + end * ahead.0, middle.1 + end * ahead.1);
+                assert!(street.passes(end), "{end:?} is not on {street:?}");
+            }
+        }
     }
 
     #[test]
@@ -1442,7 +1641,7 @@ mod tests {
         let (inside, outside): (Vec<_>, Vec<_>) = map
             .buildings()
             .into_iter()
-            .partition(|it| map.ground[0].contains(it.area.middle().0, it.area.middle().1));
+            .partition(|it| map.is_in_a_zone(it.area.middle().0, it.area.middle().1));
         assert!(inside.len() > 80, "{} houses", inside.len());
         assert!((3..=20).contains(&outside.len()), "{} houses outside", outside.len());
     }
@@ -1491,7 +1690,7 @@ mod tests {
         let buildings = map.buildings();
         let along = |x: f32, from: f32, to: f32| {
             let area = Area { low: (x - 20.0, from), high: (x + 20.0, to) };
-            let near = buildings.iter().filter(|it| it.area.overlaps(&area));
+            let near = buildings.iter().filter(|it| it.area.overlaps(area));
             near.filter(|it| it.kind != BuildingKind::Goods).count()
         };
         let (quiet, homes) = (along(-120.0, -130.0, 70.0), along(120.0, -130.0, 70.0));
@@ -1510,8 +1709,7 @@ mod tests {
         for bump in &map.bumps {
             let (x, z) = bump.at;
             let street = map.streets.iter().find(|street| {
-                let place = street.locate(x, z);
-                street.is_across() == bump.is_across && place.across == 0.0 && place.beyond == 0.0
+                (street.ahead().1.abs() < 0.5) == bump.is_across && street.passes((x, z))
             });
             let street = street.unwrap();
             for (crossing_x, crossing_z) in map.crossings() {
@@ -1531,13 +1729,17 @@ mod tests {
         for Building { kind, area, towards, .. } in map.buildings() {
             let (x, z) = area.middle();
             let (width, depth, _) = kind.size();
-            let (along_x, along_z) = area.size();
-            let across = if towards.0 == 0.0 { along_z } else { along_x };
-            assert!((across - depth).abs() < 1e-3 && (along_x + along_z - width - depth) < 1e-3);
+            assert_eq!(area.size(), (width, depth));
+            let (ahead_x, ahead_z) = area.ahead();
+            assert!((ahead_x * towards.0 + ahead_z * towards.1).abs() < 1e-5, "{kind:?} is turned");
             let near = (0..=20u8).any(|step| {
                 let ahead = f32::from(step);
                 let ahead = (x + ahead * towards.0, z + ahead * towards.1);
-                map.streets.iter().any(|street| street.area(1.0).contains(ahead.0, ahead.1))
+                map.streets.iter().any(|street| {
+                    let place = street.locate(ahead.0, ahead.1);
+                    // The last house of a lane reaches a little over its end.
+                    place.across.abs() < 1.0 && place.beyond < 7.0
+                })
             });
             assert!(near, "{kind:?} at {x}, {z} looks away");
         }
@@ -1554,7 +1756,7 @@ mod tests {
                 assert!(!street.area(HALF_WIDTH + 1.0).contains(x, z), "{object:?} on a road");
             }
             let solid = object.solid().unwrap_or(Area::around(object.at, (0.1, 0.1)));
-            assert!(buildings.iter().all(|it| !it.area.overlaps(&solid)), "{object:?} in a house");
+            assert!(buildings.iter().all(|it| !it.area.overlaps(solid)), "{object:?} in a house");
             // A soak ride got stuck between goods, a pole and a house.
             let mut goods = buildings.iter().filter(|it| it.kind == BuildingKind::Goods);
             assert!(
@@ -1578,28 +1780,29 @@ mod tests {
         let map = map();
         let (vehicles, buildings) = (map.vehicles(), map.buildings());
         let (lamps, objects) = (map.lamps(), map.objects());
-        assert!((25..=40).contains(&vehicles.len()), "{} vehicles", vehicles.len());
+        assert!((50..=90).contains(&vehicles.len()), "{} vehicles", vehicles.len());
         for (at, vehicle) in vehicles.iter().enumerate() {
             let area = &vehicle.area;
             for street in &map.streets {
                 assert!(!street.area(HALF_WIDTH).overlaps(area), "{vehicle:?} on a road");
             }
             let mut bumps = map.bumps.iter();
-            assert!(bumps.all(|it| !it.area(0.5).overlaps(area)), "{vehicle:?} on a speed bump");
+            assert!(bumps.all(|it| !area.overlaps(it.area(0.5))), "{vehicle:?} on a speed bump");
             let beside = area.grown(1.1);
-            assert!(buildings.iter().all(|it| !it.area.overlaps(&beside)), "{vehicle:?}");
-            assert!(vehicles[at + 1..].iter().all(|it| !it.area.overlaps(&beside)), "{vehicle:?}");
+            assert!(buildings.iter().all(|it| !it.area.overlaps(beside)), "{vehicle:?}");
+            assert!(vehicles[at + 1..].iter().all(|it| !it.area.overlaps(beside)), "{vehicle:?}");
             assert!(lamps.iter().all(|it| !area.contains(it.at.0, it.at.1)), "{vehicle:?}");
             let mut solids = objects.iter().filter_map(Object::solid);
-            assert!(solids.all(|it| !it.overlaps(area)), "{vehicle:?} against a pole");
+            assert!(solids.all(|it| !area.overlaps(it)), "{vehicle:?} against a pole");
             for stop in [KIOSK, WORKSHOP] {
-                assert!(!Area::around(stop, AROUND_A_STOP).overlaps(area), "{vehicle:?}");
+                assert!(!area.overlaps(Area::around(stop, AROUND_A_STOP)), "{vehicle:?}");
             }
             // Its length lies along the way that it looks.
             let (length, width, _) = vehicle.kind.size();
-            let (along_x, along_z) = area.size();
-            let ahead = if vehicle.towards.0 == 0.0 { along_z } else { along_x };
-            assert!((ahead - length).abs() < 1e-3 && (along_x + along_z - length - width) < 1e-3);
+            let ((along, across), (x, z)) = (area.size(), area.ahead());
+            assert!((along - length).abs() < 1e-3 && (across - width).abs() < 1e-3);
+            let turned = (vehicle.towards.0 * x + vehicle.towards.1 * z).abs();
+            assert!((turned - 1.0).abs() < 1e-3, "{vehicle:?}");
         }
         for kind in VehicleKind::ALL {
             assert!(vehicles.iter().any(|it| it.kind == kind), "no {kind:?}");
@@ -1630,7 +1833,7 @@ mod tests {
         let goods: Vec<_> = goods.iter().filter(|it| it.kind == BuildingKind::Goods).collect();
         assert!(goods.len() > 10, "{}", goods.len());
         for street in &map.streets {
-            let narrow = goods.iter().any(|it| street.area(HALF_WIDTH).overlaps(&it.area));
+            let narrow = goods.iter().any(|it| street.area(HALF_WIDTH).overlaps(it.area));
             assert_eq!(narrow, street.life == Life::Trade, "{street:?}");
         }
     }

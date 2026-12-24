@@ -3,7 +3,7 @@
 
 use benskin_sim::{
     hazard::Source,
-    map::{Area, Map, Pit},
+    map::{Area, Map, Pit, STRIP},
     relief::{Hole, Relief},
 };
 use bevy::prelude::*;
@@ -106,7 +106,8 @@ pub fn map() -> Map {
 /// The holes that the map digs. The main street already has its own.
 #[must_use]
 pub fn pits(map: &Map) -> Vec<Pit> {
-    let mut taken = vec![Area::around((0.0, 0.0), (6.0, HALF_LENGTH))];
+    // Beside the main road, the ground has too few corners to show a hole of another street.
+    let mut taken = vec![Area::around((0.0, 0.0), (STRIP, HALF_LENGTH))];
     // Nobody digs into a speed bump.
     taken.extend(map.bumps.iter().map(|bump| bump.area(FREE_AROUND_A_BUMP)));
     map.pits(&taken)

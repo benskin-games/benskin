@@ -12,19 +12,23 @@ a computer draws more on `low` than a phone does, and a browser draws the least.
 A browser on a computer counts as a browser. The code asks for the level, never for the tier:
 `QualityChoice::level` in `crates/game/src/quality.rs`.
 
-| Level | Anti-aliasing | Shadows | Shadow map | Cascades | Shadows reach | Street lamps lit at once | Drops in each block of rain | Splashes and puffs of dust at once |
-|---|---|---|---|---|---|---|---|---|
-| Least | off | off | 1024 | 1 | - | 1 | 30 | 48 |
-| Light | off | off | 1024 | 1 | - | 2 | 50 | 96 |
-| Medium | 2 samples | under a strong sun, and in the evening | 2048 | 2 | 25 m | 4 | 80 | 160 |
-| Strong | 4 samples | under a strong sun, and in the evening | 4096 | 4 | 25 m | 6 | 120 | 256 |
-| Full | 4 samples | under a strong sun, and in the evening | 4096 | 4 | 60 m | 10 | 180 | 384 |
+| Level | Anti-aliasing | Shadows | Shadow map | Cascades | Shadows reach | Street lamps lit at once | Bulbs of shops and stalls lit at once | Drops in each block of rain | Splashes and puffs of dust at once |
+|---|---|---|---|---|---|---|---|---|---|
+| Least | off | off | 1024 | 1 | - | 1 | 1 | 30 | 48 |
+| Light | off | off | 1024 | 1 | - | 2 | 2 | 50 | 96 |
+| Medium | 2 samples | under a strong sun, and in the evening | 2048 | 2 | 25 m | 4 | 6 | 80 | 160 |
+| Strong | 4 samples | under a strong sun, and in the evening | 4096 | 4 | 25 m | 6 | 10 | 120 | 256 |
+| Full | 4 samples | under a strong sun, and in the evening | 4096 | 4 | 60 m | 10 | 16 | 180 | 384 |
 
 Some graphics chips do not offer 2 samples: Medium then turns
 anti-aliasing off.
 
 The evening casts shadows from 16:00 until the sun sets at 18:30.
 The moon and the lamps cast none. The browser draws one cascade at most.
+
+Every level shows the light that the ground sends back to walls, and the pale horizon.
+
+Every level shows a soft glow around each lamp and each bulb, also around those that light nothing.
 
 Every level shows the wet street, the dust, and puddles with waves, mud and rings. From Medium up,
 the water has finer waves, and mirrors clouds and a row of houses. The rules of the weather are the
@@ -56,7 +60,7 @@ show no stones beside the roads.
 | Strong | 70 m |
 | Full | 90 m |
 
-On Least and Light, the parts of the map more than 270 m away show no buildings. Bushes
+On Least and Light, the parts of the map more than 250 m away show no buildings. Bushes
 show up to 90 m on Least and up to 110 m on Light. A vehicle shows a light copy up to 30 m on Least
 and up to 40 m on Light, and plain boxes farther away.
 
