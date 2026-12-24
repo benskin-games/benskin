@@ -241,7 +241,7 @@ The files are in `crates/game/assets/sounds`, where `SOURCES.txt` says where eac
 | Man or woman who shouts | A client starts to complain. Also the man, when two bikes touch |
 | Cry of fright | The bike scares someone who crosses |
 | "Hey" | Someone who waits sees the bike with a free seat |
-| Dog | It barks at night, and growls at a driver who stays in the dark |
+| Dog | It barks at night and when it chases someone. It growls as it bites, and at a driver who stays in the dark |
 
 `horn-short.ogg` and `horn-long.ogg` wait for a horn button.
 

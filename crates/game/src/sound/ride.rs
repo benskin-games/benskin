@@ -2,6 +2,7 @@
 
 use avian3d::prelude::{CollidingEntities, LinearVelocity};
 use benskin_sim::{
+    chase::Beast,
     comfort::Mood,
     map::{HALF_WIDTH, Map},
     parts::{self, Part},
@@ -13,6 +14,7 @@ use fastrand::Rng;
 use super::{Heard, Sound};
 use crate::{
     bike::{self, Bike, Controls},
+    chase::{Bitten, Chased},
     client::{Client, Passenger},
     crossing::Scared,
     ground::Town,
@@ -53,8 +55,13 @@ impl Plugin for RideSoundsPlugin {
         app.add_message::<PartBroke>()
             .add_message::<Touched>()
             .add_message::<Scared>()
+            .add_message::<Chased>()
+            .add_message::<Bitten>()
             .add_systems(FixedUpdate, (hits, splash).after(bike::drive))
-            .add_systems(Update, (breaks, skid, voices, calls, thief, dogs).before(super::play));
+            .add_systems(
+                Update,
+                (breaks, skid, voices, calls, thief, dogs, angry_dogs).before(super::play),
+            );
     }
 }
 
@@ -228,9 +235,40 @@ fn dogs(
     }
 }
 
+/// A dog barks as it starts to chase someone, and growls as it bites.
+fn angry_dogs(
+    places: Query<&Transform>,
+    mut chased: MessageReader<Chased>,
+    mut bitten: MessageReader<Bitten>,
+    mut heard: MessageWriter<Heard>,
+) {
+    let chases = chased.read().filter(|chased| chased.by == Beast::Dog);
+    for place in chases.filter_map(|chased| places.get(chased.who).ok()) {
+        heard.write(Heard::from(Sound::DogBark, place.translation));
+    }
+    for bite in bitten.read().filter(|bite| bite.by == Beast::Dog) {
+        heard.write(Heard::from(Sound::DogGrowl, bite.at));
+    }
+}
+
 #[cfg(test)]
 mod tests {
     use super::*;
+
+    #[test]
+    fn a_dog_barks_when_it_chases_and_a_goat_does_not() {
+        let mut app = App::new();
+        app.add_message::<Chased>()
+            .add_message::<Bitten>()
+            .add_message::<Heard>()
+            .add_systems(Update, angry_dogs);
+        let who = app.world_mut().spawn(Transform::from_xyz(3.0, 0.0, 0.0)).id();
+        app.world_mut().write_message(Chased { by: Beast::Goat, who });
+        app.world_mut().write_message(Chased { by: Beast::Dog, who });
+        app.update();
+        let heard: Vec<_> = app.world_mut().resource_mut::<Messages<Heard>>().drain().collect();
+        assert_eq!(heard, [Heard::from(Sound::DogBark, Vec3::X * 3.0)]);
+    }
 
     #[test]
     fn the_road_and_a_wall_sound_different() {
