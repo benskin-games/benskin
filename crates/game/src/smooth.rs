@@ -2,7 +2,7 @@
 
 use std::collections::HashMap;
 
-use bevy::prelude::*;
+use bevy::{mesh::Indices, prelude::*};
 
 /// Corners closer than this are the same one, in metres.
 const SAME: f32 = 0.0002;
@@ -63,6 +63,8 @@ pub(crate) fn round_off(mesh: &mut Mesh, most: f32) {
     let triangles: Vec<_> = triangles.map(|it| it.vertices).collect();
     let normals = normals(&triangles, |_| most);
     mesh.duplicate_vertices();
+    // Bevy reads the triangles of a mesh only through its indices, and what breaks needs them.
+    mesh.insert_indices(Indices::U32((0..mesh.count_vertices() as u32).collect()));
     let normals = normals.into_flattened();
     if normals.len() == mesh.count_vertices() {
         mesh.insert_attribute(Mesh::ATTRIBUTE_NORMAL, normals);
@@ -90,6 +92,7 @@ mod tests {
     fn a_box_keeps_its_sharp_edges() {
         let mut mesh = Mesh::from(Cuboid::new(1.0, 2.0, 3.0));
         round_off(&mut mesh, MOST);
+        assert_eq!(mesh.triangles().map(Iterator::count).ok(), Some(12));
         assert!(lit(&mesh).iter().all(|normal| normal.abs().max_element() > 0.999));
     }
 
