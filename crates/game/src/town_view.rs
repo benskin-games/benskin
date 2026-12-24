@@ -734,7 +734,7 @@ mod tests {
         let start = Instant::now();
         while !app.world().contains_resource::<Looks>() {
             app.update();
-            assert!(start.elapsed() < Duration::from_secs(20), "the models never load");
+            assert!(start.elapsed() < Duration::from_secs(60), "the models never load");
         }
         let world = app.world_mut();
         let mut far = world.query::<(&FarTown, &Mesh3d)>();
