@@ -29,6 +29,7 @@ pub mod ground;
 mod ground_look;
 pub mod hazard;
 pub mod hud;
+pub mod kit_view;
 pub mod lamps;
 pub mod look;
 pub mod mini_map;
@@ -104,7 +105,7 @@ pub fn add_game_plugins(app: &mut App, store: impl quality::QualityStore) {
     app.add_plugins((
         SimulationPlugin,
         view::ViewPlugin,
-        bike_view::BikeViewPlugin,
+        (bike_view::BikeViewPlugin, kit_view::KitViewPlugin),
         bike_motion::BikeMotionPlugin,
         breakage::BreakageViewPlugin,
         clouds::CloudsViewPlugin,

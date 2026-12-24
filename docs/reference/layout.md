@@ -132,6 +132,15 @@ neighbourhood, never on the open road.
 | From above | 16 m above |
 | Driver's eyes | Above the handlebar, with a wider picture. It leans a little with the bike |
 
+## What the bike can carry
+
+| Thing | What the player sees | What it does |
+|---|---|---|
+| Umbrella | It opens by itself in the rain and in a strong sun, and closes after them | The client keeps the patience of a dry day. While it is open, a fast bike turns wider |
+| Luxurious finish | A red seat with a backrest, lamps that shine, and caps on the wheels | Nothing more yet |
+
+The game loads the model of a thing only when the bike has it.
+
 ## The settings page
 
 It opens at any time, also on the first start, over the map and during a ride. Once a ride has started,
