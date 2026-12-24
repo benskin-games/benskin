@@ -89,6 +89,7 @@ mod water;
 pub mod watering;
 pub mod watering_view;
 mod waves;
+pub mod way_home;
 pub mod weather;
 pub mod weeds;
 mod wet;
@@ -100,8 +101,8 @@ pub struct SimulationPlugin;
 impl Plugin for SimulationPlugin {
     fn build(&self, app: &mut App) {
         app.add_plugins((
-            PhysicsPlugins::default(),
-            bike::BikePlugin,
+            // One call takes 15 plugins at most.
+            (PhysicsPlugins::default(), bike::BikePlugin),
             breakage::BreakagePlugin,
             client::ClientPlugin,
             edge::EdgePlugin,
@@ -114,6 +115,7 @@ impl Plugin for SimulationPlugin {
             runaway::RunawayPlugin,
             street::StreetPlugin,
             town::TownPlugin,
+            way_home::WayHomePlugin,
             weather::WeatherPlugin,
         ));
     }

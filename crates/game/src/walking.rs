@@ -29,7 +29,7 @@ use crate::{
     mirror::Eye,
     pedestrians::{Pedestrian, hand_over},
     quality::QualityChoice,
-    runaway,
+    runaway, way_home,
 };
 
 /// How large a zebu is, as a share of its file. The file is 1.18 m high at the shoulder, and the
@@ -174,7 +174,7 @@ impl Model {
         }
     }
 
-    fn walking(self) -> Option<Movement> {
+    pub(crate) fn walking(self) -> Option<Movement> {
         match self {
             Self::Zebu => Some(("walk", 1.25 * ZEBU)),
             Self::Goat => Some(("walk", 0.5)),
@@ -365,7 +365,8 @@ impl Plugin for WalkingPlugin {
                     .after(crossing::cross)
                     .after(chase::hunt)
                     .after(stay_on_the_ground)
-                    .after(runaway::run),
+                    .after(runaway::run)
+                    .after(way_home::go_home),
             )
             .add_systems(
                 Update,

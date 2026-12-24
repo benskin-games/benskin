@@ -16,6 +16,7 @@ use crate::{
     purse::Purse,
     riders::Waving,
     runaway::{self, Flees, Prices, Runner},
+    way_home::GotOff,
 };
 
 /// The same seed always gives the same clients.
@@ -125,15 +126,16 @@ fn pass_time(
     }
 }
 
-fn arrive(
+pub(crate) fn arrive(
     mut commands: Commands,
     prices: Res<Prices>,
     bike: Single<(&Transform, &LinearVelocity), With<Bike>>,
-    mut clients: Query<(Entity, &Client, &GoesTo, &mut Travels)>,
+    mut clients: Query<(Entity, &Client, &GoesTo, &mut Travels, Option<&Passenger>)>,
     mut purse: ResMut<Purse>,
+    mut got_off: MessageWriter<GotOff>,
 ) {
     let speed = bike.1.dot(bike::heading(bike.0));
-    for (entity, client, goes_to, mut travels) in &mut clients {
+    for (entity, client, goes_to, mut travels, who) in &mut clients {
         let stage = travels.trip.ride(goes_to.away(bike.0), speed);
         travels.arrived = stage != Stage::OnTheWay;
         if stage == Stage::Pays {
@@ -143,6 +145,7 @@ fn arrive(
                 wallet.pay(prices.0.costs.fuel_per_ride);
             });
             commands.entity(entity).despawn();
+            got_off.write(GotOff { client: entity, who: who.copied(), to: Some(goes_to.0) });
             info!("the client pays {paid} FCFA");
         }
     }

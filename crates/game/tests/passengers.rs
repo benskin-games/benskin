@@ -20,6 +20,7 @@ use benskin::{
     runaway_view::RunawayViewPlugin,
     view::ViewPlugin,
     walking::{Model, Shown, StandIn, WalkingPlugin},
+    way_home::{GotOff, WalksHome},
 };
 use benskin_sim::{
     quality::{Platform, Quality},
@@ -133,10 +134,19 @@ fn make_them_flee(app: &mut App) -> Option<()> {
     Some(())
 }
 
-/// How many of those who wait or run show their box.
+/// Which way the model of someone on foot looks.
+fn looks_to(app: &mut App, who: Entity) -> Option<Vec3> {
+    let mut models = app.world_mut().query_filtered::<(&ChildOf, &Transform), With<Model>>();
+    let mut models = models.iter(app.world());
+    let (_, place) = models.find(|(body, _)| body.parent() == who)?;
+    Some(place.rotation * Vec3::Z)
+}
+
+/// How many of those who wait, run or walk home show their box.
 fn plain_shapes(app: &mut App) -> usize {
     let world = app.world_mut();
-    let mut people = world.query_filtered::<(), Or<(With<Waving>, With<Runner>)>>();
+    let mut people =
+        world.query_filtered::<(), Or<(With<Waving>, With<Runner>, With<WalksHome>)>>();
     let mut looks = world.query_filtered::<(&Visibility, &ChildOf), With<StandIn>>();
     looks
         .iter(world)
@@ -213,16 +223,30 @@ fn a_client_who_flees_leans_out_on_the_seat_then_runs_away() {
     assert_eq!(plain_shapes(&mut app), 0);
     // The runner itself never turns, so the way they go shows in its place.
     let way = |app: &App| app.world().get::<Transform>(runner).unwrap().translation;
-    let mut children = app.world_mut().query::<(&Model, &ChildOf, &Transform)>();
-    let turned = children
-        .iter(app.world())
-        .find(|(_, body, _)| body.parent() == runner)
-        .map(|(_, _, place)| place.rotation * Vec3::Z)
-        .unwrap();
+    let turned = looks_to(&mut app, runner).unwrap();
     let before = way(&app);
     hold(&mut app, STAY, 5);
     let went = (way(&app) - before).normalize();
     assert!(turned.dot(went) > 0.9, "looks to {turned} and goes to {went}");
+}
+
+#[test]
+fn whoever_got_off_walks_away_as_the_same_person() {
+    let mut app = loaded();
+    let client = one::<With<Client>>(&mut app).unwrap();
+    app.world_mut().despawn(client);
+    let who = Some(Passenger::LateStudent);
+    app.world_mut().write_message(GotOff { client, who, to: None });
+    hold(&mut app, STAY, 60);
+    let walker = one::<With<WalksHome>>(&mut app).unwrap();
+    assert_eq!(app.world().get::<Passenger>(walker), who.as_ref());
+    assert_eq!(plain_shapes(&mut app), 0);
+    let way = |app: &App| app.world().get::<Transform>(walker).unwrap().translation;
+    let before = way(&app);
+    hold(&mut app, STAY, 5);
+    let went = (way(&app) - before).normalize();
+    let looks = looks_to(&mut app, walker).unwrap();
+    assert!(looks.dot(went) > 0.9, "looks to {looks} and goes to {went}");
 }
 
 #[test]

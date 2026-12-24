@@ -22,6 +22,7 @@ use crate::{
     rides::Travels,
     runaway::{ChaseOver, Flees, Runner},
     settings::Spoken,
+    way_home::WalksHome,
     weather::Day,
 };
 
@@ -151,9 +152,21 @@ impl Plugin for SpeechPlugin {
     }
 }
 
-fn pass(time: Res<Time>, people: Query<()>, mut speech: ResMut<Speech>) {
+fn pass(
+    time: Res<Time>,
+    people: Query<()>,
+    walkers: Query<(Entity, &WalksHome), Added<WalksHome>>,
+    mut speech: ResMut<Speech>,
+) {
     speech.pass(time.delta_secs());
-    // A client who has paid is gone at once, and still ends the line.
+    // A client who got off ends the line on foot.
+    if let Some(said) = &mut speech.now
+        && let Some((walker, _)) =
+            walkers.iter().find(|(_, walks)| said.voice == Voice::Person(walks.client()))
+    {
+        said.voice = Voice::Person(walker);
+    }
+    // A client who has paid still ends the line when they are gone.
     let gone = |said: &Said| {
         let left = matches!(said.voice, Voice::Person(person) if !people.contains(person));
         left && said.moment != Moment::Paying

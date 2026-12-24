@@ -273,6 +273,14 @@ by 96 pixels.
 `money.png` is `icons/money.svg`, drawn at 64 by 64 pixels.
 The three `picture-*.png` beside them are drawings for [the first start](quality.md#pick-a-tier).
 
+## When a client gets off
+
+Whoever got off walks beside the road to the door nearest to the place they asked for, and goes
+inside. A client who got off because of the ride takes the nearest door. So does one who fled, once
+they are out of breath. Nobody vanishes in sight: the game only removes someone in the street more
+than 45 m from the bike and behind the camera. The door of each building is in
+`crates/game/src/town_look.rs`: a new model needs its own.
+
 ## On the screen
 
 The game draws one button, and the map.
