@@ -12,8 +12,10 @@ use benskin::{
     parts::{Damage, WORKSHOP},
     purse::Purse,
     runaway::Prices,
+    street,
 };
 use benskin_sim::{
+    map::Area,
     parts::{Broken, Part},
     relief::Relief,
     riding::Handling,
@@ -82,12 +84,26 @@ fn ride(broken: Broken, tariffs: &Tariffs) -> (Vec3, f32) {
     end.map_or((Vec3::NAN, f32::NAN), |(place, velocity)| (place.translation, velocity.length()))
 }
 
+/// The first line beside the main street on which nothing stands, whatever the map puts there.
+fn clear_line() -> Option<f32> {
+    let map = street::map();
+    let trunks = map.objects().into_iter().filter_map(|it| it.solid());
+    let vehicles = map.vehicles().into_iter().map(|it| it.area);
+    let buildings = map.buildings().into_iter().map(|it| it.area);
+    let solid: Vec<_> = buildings.chain(vehicles).chain(trunks).collect();
+    (20_u8..60).map(f32::from).find(|x| {
+        let line = Area { low: (x - 1.5, -35.0), high: (x + 1.5, 3.0) };
+        solid.iter().all(|it| !it.overlaps(&line))
+    })
+}
+
 /// Rides over this many potholes, and stops gently after each one.
 fn over_potholes(controls: Controls, count: u16, tariffs: Tariffs) -> Broken {
     let mut app = new_app(Broken::default(), tariffs);
-    app.world_mut().spawn(pothole(20.0, -14.0));
+    let x = clear_line().expect("a line beside the street without anything on it");
+    app.world_mut().spawn(pothole(x, -14.0));
     for _ in 0..count {
-        put_the_bike(&mut app, 20.0, 0.0);
+        put_the_bike(&mut app, x, 0.0);
         while place(&mut app).z > -20.0 {
             hold(&mut app, controls, 1);
         }
