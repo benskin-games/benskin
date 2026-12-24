@@ -6,16 +6,10 @@ use benskin_sim::shortcut::Temper;
 use bevy::prelude::*;
 
 use super::{Yard, Yards, find};
-use crate::{adapters, ports::TextStore};
+use crate::ports::TextStore;
 
 #[derive(Resource)]
 struct Store(Arc<dyn TextStore>);
-
-/// The store that this build uses.
-#[must_use]
-pub fn platform_store() -> impl TextStore {
-    adapters::platform_store("yards")
-}
 
 /// Brings back the tempers of the last start, and saves each change.
 pub struct YardsMemoryPlugin {

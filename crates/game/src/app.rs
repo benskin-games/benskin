@@ -10,6 +10,7 @@ use bevy::{
 };
 
 use crate::{
+    adapters::platform_store,
     add_game_plugins,
     counter_page::CounterPagePlugin,
     daylight,
@@ -18,20 +19,19 @@ use crate::{
     horn::HornPlugin,
     hud::HintWordsPlugin,
     lamp_button::LampButtonPlugin,
-    look::{self, LookPlugin},
-    mini_map::{self, MiniMapPlugin},
+    look::LookPlugin,
+    mini_map::MiniMapPlugin,
     money_plate::MoneyPlatePlugin,
     on_foot_view::SeatButtonPlugin,
     photo::{self, PhotoPlugin},
-    quality,
     savings::{self, SavingsPlugin},
-    settings::{self, SettingsPlugin},
+    settings::SettingsPlugin,
     settings_page::SettingsPagePlugin,
     sound::SoundPlugin,
     speech::SpeechPlugin,
     speech_bubble::SpeechBubblePlugin,
     weather::FirstHour,
-    yards::{self, YardsMemoryPlugin},
+    yards::YardsMemoryPlugin,
 };
 
 #[cfg(any(debug_assertions, feature = "android-test"))]
@@ -60,10 +60,10 @@ pub fn main() -> AppExit {
     app.add_plugins(frame_log::FrameLogPlugin);
     #[cfg(target_arch = "wasm32")]
     app.insert_resource(bevy::render::error_handler::RenderErrorHandler(tell_the_page));
-    add_game_plugins(&mut app, quality::platform_store());
+    add_game_plugins(&mut app, platform_store("quality"));
     app.add_plugins((
-        LookPlugin::new(look::platform_store()),
-        SettingsPlugin::new(settings::platform_store()),
+        LookPlugin::new(platform_store("look")),
+        SettingsPlugin::new(platform_store("settings")),
         SettingsPagePlugin,
         LampButtonPlugin,
         SoundPlugin,
@@ -74,9 +74,9 @@ pub fn main() -> AppExit {
         SeatButtonPlugin,
         SavingsPlugin::new(savings::platform_store()),
         CounterPagePlugin,
-        YardsMemoryPlugin::new(yards::platform_store()),
+        YardsMemoryPlugin::new(platform_store("yards")),
         (SpeechPlugin, SpeechBubblePlugin),
-        MiniMapPlugin::new(mini_map::platform_store()),
+        MiniMapPlugin::new(platform_store("map")),
     ));
     if photo::platform_offers() {
         app.add_plugins(PhotoPlugin::new(photo::platform_folder()));

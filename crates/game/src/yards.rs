@@ -16,7 +16,7 @@ use benskin_streaming::domain::near::Band;
 use bevy::prelude::*;
 
 pub use belongings::Pot;
-pub use memory::{YardsMemoryPlugin, platform_store};
+pub use memory::YardsMemoryPlugin;
 
 use crate::{
     bike::{self, Bike},
