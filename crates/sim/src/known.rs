@@ -1,14 +1,20 @@
-//! The streets that the driver has on his small map: the main roads from the first day, and each
-//! shortcut once he has ridden it.
+//! What the driver has on his map: the main roads from the first day, each shortcut once he has
+//! ridden it, where he already was, and the point that he picked.
 //!
-//! The map only ever learns streets. It never knows where the police or the bandits are, because
+//! The map only ever learns where he goes. It never knows where the police or the bandits are, because
 //! reading the clues in the street must stay useful.
+
+use std::collections::BTreeSet;
 
 use crate::map::{HALF_WIDTH, Life, Map, Street};
 
 /// How far from every crossing a driver must be on a shortcut to have found it, in metres. Closer
 /// than this, he may only be crossing it.
 const FOUND_AFTER: f32 = 15.0;
+/// How far apart the points of a ridden road are, in metres.
+pub const RIDDEN_EVERY: f32 = 10.0;
+/// The driver has reached the point that he picked within this distance, in metres.
+const REACHED: f32 = 12.0;
 
 /// What a street is on the small map.
 #[derive(Debug, Clone, Copy, PartialEq, Eq)]
@@ -19,11 +25,25 @@ pub enum Road {
     Shortcut,
 }
 
-/// The shortcuts that the driver found, by where they start and end. A new street on the map
-/// changes nothing for the others.
+/// A point on whole metres, `x` before `z`.
+type Point = (i32, i32);
+
+/// What the driver found. It keeps a shortcut by where it starts and ends, and the rest by where it
+/// is, so that a new street on the map changes nothing for the others.
 #[derive(Debug, Clone, Default, PartialEq)]
 pub struct Known {
     found: Vec<Ends>,
+    ridden: BTreeSet<Point>,
+    visited: BTreeSet<Point>,
+    picked: Option<Point>,
+}
+
+fn point((x, z): (f32, f32)) -> Point {
+    (x.round() as i32, z.round() as i32)
+}
+
+fn place((x, z): Point) -> (f32, f32) {
+    (x as f32, z as f32)
 }
 
 type Ends = ((f32, f32), (f32, f32));
@@ -33,13 +53,20 @@ fn is_main(street: &Street) -> bool {
 }
 
 impl Known {
-    /// The driver is at `x`, `z`. Returns whether he just found a shortcut.
+    /// The driver is at `x`, `z`. Returns whether the map changed.
     pub fn ride(&mut self, map: &Map, x: f32, z: f32) -> bool {
-        let before = self.found.len();
-        for street in map.streets.iter().filter(|street| !is_main(street)) {
+        let before = (self.found.len(), self.ridden.len(), self.picked);
+        for street in &map.streets {
             let place = street.locate(x, z);
-            let on_it = place.beyond == 0.0 && place.across.abs() <= HALF_WIDTH;
-            if !on_it || self.has(street) {
+            if place.beyond > 0.0 || place.across.abs() > HALF_WIDTH {
+                continue;
+            }
+            // The nearest of the points in the middle of the road.
+            let along = (place.along / RIDDEN_EVERY).round() * RIDDEN_EVERY;
+            let middle =
+                if street.is_across() { (along, street.from.1) } else { (street.from.0, along) };
+            self.ridden.insert(point(middle));
+            if is_main(street) || self.has(street) {
                 continue;
             }
             let crossings = map.streets.iter().filter_map(|other| street.crossing(other));
@@ -48,7 +75,42 @@ impl Known {
                 self.found.push((street.from, street.to));
             }
         }
-        self.found.len() > before
+        if self.picked().is_some_and(|(to_x, to_z)| (to_x - x).hypot(to_z - z) < REACHED) {
+            self.picked = None;
+        }
+        (self.found.len(), self.ridden.len(), self.picked) != before
+    }
+
+    /// The driver stopped at this place. Returns whether it is new to him.
+    pub fn visit(&mut self, at: (f32, f32)) -> bool {
+        self.visited.insert(point(at))
+    }
+
+    /// The player picks a point to ride to, or none.
+    pub fn pick(&mut self, at: Option<(f32, f32)>) {
+        self.picked = at.map(point);
+    }
+
+    /// The point that the player picked, until the driver reaches it.
+    #[must_use]
+    pub fn picked(&self) -> Option<(f32, f32)> {
+        self.picked.map(place)
+    }
+
+    /// Points in the middle of each road that the driver rode, [`RIDDEN_EVERY`] metres apart.
+    pub fn ridden(&self) -> impl ExactSizeIterator<Item = (f32, f32)> {
+        self.ridden.iter().copied().map(place)
+    }
+
+    /// The places where the driver stopped.
+    pub fn visited(&self) -> impl ExactSizeIterator<Item = (f32, f32)> {
+        self.visited.iter().copied().map(place)
+    }
+
+    /// How many shortcuts he found.
+    #[must_use]
+    pub fn shortcuts(&self) -> usize {
+        self.found.len()
     }
 
     fn has(&self, street: &Street) -> bool {
@@ -61,23 +123,40 @@ impl Known {
         if is_main(street) { Some(Road::Main) } else { self.has(street).then_some(Road::Shortcut) }
     }
 
-    /// One line for each shortcut.
+    /// One line for each thing that he knows.
     #[must_use]
     pub fn to_text(&self) -> String {
-        let line = |((x, z), (to_x, to_z)): &Ends| format!("shortcut {x} {z} {to_x} {to_z}\n");
-        self.found.iter().map(line).collect()
+        let shortcut = |((x, z), (to_x, to_z)): &Ends| format!("shortcut {x} {z} {to_x} {to_z}\n");
+        let points = |name, points: Vec<&Point>| {
+            points.into_iter().map(|(x, z)| format!("{name} {x} {z}\n")).collect::<String>()
+        };
+        self.found.iter().map(shortcut).collect::<String>()
+            + &points("ridden", self.ridden.iter().collect())
+            + &points("visited", self.visited.iter().collect())
+            + &points("picked", self.picked.iter().collect())
     }
 
     /// Reads the lines it knows, and skips every other one.
     #[must_use]
     pub fn from_text(text: &str) -> Self {
-        let read = |line: &str| {
-            let numbers = line.strip_prefix("shortcut ")?.split_whitespace();
-            let numbers: Vec<f32> = numbers.map(str::parse).collect::<Result<_, _>>().ok()?;
-            let &[x, z, to_x, to_z] = numbers.as_slice() else { return None };
-            Some(((x, z), (to_x, to_z)))
-        };
-        Self { found: text.lines().filter_map(read).collect() }
+        fn numbers<T: std::str::FromStr, const N: usize>(words: &str) -> Option<[T; N]> {
+            let numbers: Result<Vec<T>, _> = words.split_whitespace().map(str::parse).collect();
+            numbers.ok()?.try_into().ok()
+        }
+        let mut known = Self::default();
+        for (name, words) in text.lines().filter_map(|line| line.split_once(' ')) {
+            let point = || numbers(words).map(|[x, z]| (x, z));
+            match name {
+                "shortcut" => known
+                    .found
+                    .extend(numbers(words).map(|[x, z, to_x, to_z]| ((x, z), (to_x, to_z)))),
+                "ridden" => known.ridden.extend(point()),
+                "visited" => known.visited.extend(point()),
+                "picked" => known.picked = point(),
+                _ => {}
+            }
+        }
+        known
     }
 }
 
@@ -103,22 +182,43 @@ mod tests {
     fn a_ride_through_a_shortcut_finds_that_one_only_once() {
         let (map, mut known) = (Map::first(1), Known::default());
         assert!(known.ride(&map, QUIET.0, QUIET.1));
-        assert!(!known.ride(&map, QUIET.0, QUIET.1 - 5.0));
-        assert_eq!(roads(&map, &known), (4, 1));
+        assert!(!known.ride(&map, QUIET.0, QUIET.1 - 2.0), "nothing new");
+        assert_eq!((roads(&map, &known), known.shortcuts()), ((4, 1), 1));
     }
 
     #[test]
     fn a_ride_along_the_main_street_finds_no_shortcut() {
         let (map, mut known) = (Map::first(1), Known::default());
         for metre in -860_i16..300 {
-            assert!(!known.ride(&map, 2.0, f32::from(metre)), "at {metre}");
+            known.ride(&map, 2.0, f32::from(metre));
         }
+        assert_eq!(known.shortcuts(), 0);
+        // One point every 10 m, and one on each of the five roads that he crossed.
+        assert!((117..=122).contains(&known.ridden().len()), "{}", known.ridden().len());
     }
 
     #[test]
     fn a_driver_behind_the_houses_finds_nothing() {
         let mut known = Known::default();
         assert!(!known.ride(&Map::first(1), QUIET.0 + 20.0, QUIET.1));
+    }
+
+    #[test]
+    fn the_picked_point_goes_once_the_driver_is_there() {
+        let (map, mut known) = (Map::first(1), Known::default());
+        known.pick(Some((0.0, 60.0)));
+        known.ride(&map, 0.0, 30.0);
+        assert_eq!(known.picked(), Some((0.0, 60.0)));
+        assert!(known.ride(&map, 0.0, 50.0));
+        assert_eq!(known.picked(), None);
+    }
+
+    #[test]
+    fn a_second_stop_at_a_place_is_not_new() {
+        let mut known = Known::default();
+        assert!(known.visit((16.0, -137.0)));
+        assert!(!known.visit((16.0, -137.0)));
+        assert_eq!(known.visited().collect::<Vec<_>>(), [(16.0, -137.0)]);
     }
 
     #[test]
@@ -135,15 +235,19 @@ mod tests {
     }
 
     #[test]
-    fn the_shortcuts_come_back_from_their_text() {
+    fn everything_comes_back_from_its_text() {
         let mut known = Known::default();
         known.ride(&Map::first(1), QUIET.0, QUIET.1);
+        known.visit((16.0, -137.0));
+        known.pick(Some((-40.0, 90.0)));
         assert_eq!(Known::from_text(&known.to_text()), known);
     }
 
     #[test]
     fn a_damaged_text_keeps_the_lines_that_it_can_read() {
-        let text = "shortcut 1 2 3\nnoise\nshortcut 1 2 x 4\nshortcut 1 2 3 4\n";
-        assert_eq!(Known::from_text(text).found, [((1.0, 2.0), (3.0, 4.0))]);
+        let text = "shortcut 1 2 3\nnoise\nshortcut 1 2 x 4\nshortcut 1 2 3 4\nridden 5\n";
+        let known = Known::from_text(text);
+        assert_eq!(known.found, [((1.0, 2.0), (3.0, 4.0))]);
+        assert_eq!(known.ridden().len(), 0);
     }
 }

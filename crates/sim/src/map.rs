@@ -236,6 +236,8 @@ impl Life {
 /// A straight street, along `x` or along `z`.
 #[derive(Debug, Clone, Copy, PartialEq)]
 pub struct Street {
+    /// What people call it. The name is made up, and the same in every language.
+    pub name: &'static str,
     /// Where it starts.
     pub from: (f32, f32),
     /// Where it ends.
@@ -635,7 +637,8 @@ impl Map {
     /// The crossroads neighbourhood, one road out of it, and a stub where the next one starts.
     #[must_use]
     pub fn first(seed: u32) -> Self {
-        let street = |from, to, quality, main, life| Street { from, to, quality, main, life };
+        let street =
+            |name, from, to, quality, main, life| Street { name, from, to, quality, main, life };
         Self {
             seed,
             ground: vec![
@@ -648,17 +651,38 @@ impl Map {
                 Place { kind: PlaceKind::NextNeighbourhood, at: (0.0, -840.0) },
             ],
             streets: vec![
-                street((0.0, 300.0), (0.0, -320.0), WORN, true, Life::Homes),
+                street("Rue de la Patience", (0.0, 300.0), (0.0, -320.0), WORN, true, Life::Homes),
                 // The good road is the trap: the police wait there.
-                street((0.0, -320.0), (0.0, -620.0), 0.95, true, Life::OpenRoad),
-                street((0.0, -620.0), (0.0, -860.0), 0.1, true, Life::OpenRoad),
+                street("Route Neuve", (0.0, -320.0), (0.0, -620.0), 0.95, true, Life::OpenRoad),
+                street("Route Promise", (0.0, -620.0), (0.0, -860.0), 0.1, true, Life::OpenRoad),
                 // The heavy axis, well paved.
-                street((-190.0, -150.0), (190.0, -150.0), 0.95, false, Life::Axis),
-                street((-190.0, 90.0), (190.0, 90.0), 0.05, false, Life::Trade),
-                street((-120.0, 90.0), (-120.0, -150.0), 0.3, false, Life::Quiet),
-                street((120.0, 90.0), (120.0, -150.0), 0.85, false, Life::Homes),
-                street((-120.0, -30.0), (0.0, -30.0), 0.1, false, Life::Homes),
-                street((120.0, -70.0), (0.0, -70.0), 0.25, false, Life::Trade),
+                street(
+                    "Boulevard de l’Avenir",
+                    (-190.0, -150.0),
+                    (190.0, -150.0),
+                    0.95,
+                    false,
+                    Life::Axis,
+                ),
+                street("Rue du Marché", (-190.0, 90.0), (190.0, 90.0), 0.05, false, Life::Trade),
+                street("Rue Sans Bruit", (-120.0, 90.0), (-120.0, -150.0), 0.3, false, Life::Quiet),
+                street(
+                    "Rue des Manguiers",
+                    (120.0, 90.0),
+                    (120.0, -150.0),
+                    0.85,
+                    false,
+                    Life::Homes,
+                ),
+                street("Rue des Flaques", (-120.0, -30.0), (0.0, -30.0), 0.1, false, Life::Homes),
+                street(
+                    "Rue des Brochettes",
+                    (120.0, -70.0),
+                    (0.0, -70.0),
+                    0.25,
+                    false,
+                    Life::Trade,
+                ),
             ],
             lit: vec![(0.0, -150.0), (0.0, 90.0), (120.0, -150.0)],
         }
@@ -1076,6 +1100,15 @@ mod tests {
 
     fn map() -> Map {
         Map::first(21)
+    }
+
+    #[test]
+    fn every_street_has_its_own_name() {
+        let map = Map::first(1);
+        let names: std::collections::BTreeSet<_> =
+            map.streets.iter().map(|street| street.name).collect();
+        assert_eq!(names.len(), map.streets.len());
+        assert!(!names.contains(""));
     }
 
     #[test]

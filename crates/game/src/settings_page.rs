@@ -512,6 +512,8 @@ fn drive(
         let at = at * window.scale_factor();
         parts
             .iter()
+            // The large map lies under its own buttons.
+            .filter(|(press, ..)| **press != Press::OpenMap || !page.stops_the_ride())
             .find(|(_, node, place, visible)| visible.get() && node.contains_point(**place, at))
             .map(|(press, ..)| Ask::Press(*press))
     });

@@ -1,26 +1,36 @@
-//! The small map: the streets around the driver, who stays in its middle, and the repair shop. It
-//! turns with him. A touch or a key makes it large and stops the ride.
+//! The map of the driver. The small one lies over the street, turns with him, and keeps him in its
+//! middle. A touch, a click or a key opens it [over the whole screen](large) and stops the ride.
 //!
-//! It draws the list of streets, and not the scene from above, which would cost a second picture.
-//! The police and the bandits never show: this file reads nothing about them.
+//! It is [a drawing](paper) of the streets and the houses, and not the scene from above, which would
+//! cost a second picture. The police and the bandits never show: this file reads nothing about them.
+
+mod large;
+mod paper;
+mod signs;
 
 use std::sync::Arc;
 
-use benskin_sim::{
-    known::{Known, Road},
-    map::Street,
-};
-use bevy::{prelude::*, window::PrimaryWindow};
+use avian3d::prelude::LinearVelocity;
+use benskin_sim::known::Known;
+use bevy::{asset::embedded_asset, prelude::*, window::PrimaryWindow};
 
+pub use self::large::Tool;
+use self::{
+    large::Large,
+    paper::{Look, Paper},
+    signs::Sign,
+};
 use crate::{
     bike::{self, Bike},
+    dashboard::{Dashboard, MapPlace, Size},
     ground::Town,
-    parts::WORKSHOP,
+    hud::{Learned, thumbs_need_the_corners},
+    look::Device,
     rides::GoesTo,
     settings::Spoken,
     settings_page::{Page, Press, TEXT_FONT, TITLE_FONT, button_node, in_language, side},
     store::{self, TextStore},
-    ui::{BODY, SMALL},
+    ui::{BODY, PLATE, SMALL},
     view::{CHARCOAL, CREAM, RIPE_PLANTAIN},
 };
 
@@ -31,59 +41,76 @@ const SMALL_SIDE: f32 = 100.0;
 const SMALL_SHARE: f32 = 0.26;
 const TOP: f32 = 16.0;
 const EDGE: f32 = 2.0;
-/// How many pixels a metre takes.
-const SMALL_SCALE: f32 = 0.3;
-const LARGE_SCALE: f32 = 0.72;
+/// How many pixels a metre takes on the small map.
+const SMALL_SCALE: f32 = 0.5;
 const SMALL_ICON: f32 = 22.0;
 const LARGE_ICON: f32 = 36.0;
-/// The width of a road beside the size of an icon.
-const MAIN_WIDTH: f32 = 0.32;
-const SHORTCUT_WIDTH: f32 = 0.17;
+/// Two signs keep this much of their size between their middles.
+const APART: f32 = 1.2;
+/// Room for the name of a street, and between it and the ends of the street.
+const NAME: Vec2 = Vec2::new(260.0, 28.0);
+/// The width of one letter of a name, on average.
+const LETTER: f32 = 9.5;
 
-const LARGEST: Vec2 = Vec2::new(440.0, 350.0);
-const LEGEND: Vec2 = Vec2::new(236.0, 256.0);
-/// Between the large map and its legend.
-const APART: f32 = 12.0;
+/// The names show on a map larger than this, in pixels for each metre.
+const NAMES_FROM: f32 = 0.8;
 
-/// `laterite_dust` in the palette, for a shortcut.
-const DUST: Color = Color::srgb_u8(0xc9, 0x8b, 0x5e);
+/// `cloth_blue` in the palette, lighter: a road that the driver rode. `paper.wesl` has it too.
+const BLUE: Color = Color::srgb_u8(0x5b, 0x8f, 0xd6);
 
-/// The base size of a line, which its scale stretches: a new size would lay the page out again.
-/// It is long, or its soft ends would stretch into the street.
-const LINE: Vec2 = Vec2::new(200.0, 10.0);
+/// The driver keeps this many visited places on the screen at most.
+const MOST_VISITED: usize = 48;
+/// A driver who stops this near a shop, a bar or a bank was there, in metres.
+const AT_THE_DOOR: f32 = 12.0;
+/// A client who gets off within this distance is where he wanted to go, in metres.
+const WITH_CLIENT: f32 = 16.0;
+/// A bike slower than this stops, in metres per second. The client gets off a little later.
+const STOPS: f32 = 1.0;
+/// The game writes the ridden roads no more often than this, in seconds.
+const SAVES_EVERY: f32 = 3.0;
 
-/// The shortcuts that the driver found.
+/// Where the small map lies on the screen, for whatever must stay beside it.
+#[derive(Resource, Debug, Clone, Copy, Default, PartialEq)]
+pub(crate) struct SmallMapArea(pub Rect);
+
+/// What the driver found, and the point that the player picked.
 #[derive(Resource, Debug, Default)]
 pub struct Found(pub Known);
 
 #[derive(Resource)]
 struct Store(Arc<dyn TextStore>);
 
-/// The dark plate under the map.
+/// The map, small or over the whole screen.
 #[derive(Component)]
 struct Plate;
-/// The line of the street with this number.
+/// What lies over the map only when it covers the screen.
 #[derive(Component)]
-struct Line(usize);
+struct Over;
+/// A part of the screen on top of the large map, where a finger does not touch the map.
 #[derive(Component)]
-struct Shop;
+struct OnTop;
+/// The cross in the middle, for a player without a pointer.
 #[derive(Component)]
-struct Driver;
-/// Where the client on the bike goes.
+struct Aim;
+/// The name of the street with this number.
 #[derive(Component)]
-struct Destination;
-#[derive(Component)]
-struct Legend;
+struct StreetName(usize);
 
-/// The words beside the large map.
+/// The words on the large map.
 #[derive(Component, Debug, Clone, Copy, PartialEq, Eq)]
 enum Says {
     Paused,
+    Help,
     Me,
     Client,
+    Picked,
+    Visited,
     RepairShop,
-    MainRoad,
-    Shortcut,
+    Counter,
+    Shop,
+    Bar,
+    Bank,
+    Ridden,
     Resume,
 }
 
@@ -91,24 +118,30 @@ impl Says {
     fn words(self, page: &Spoken) -> &'static str {
         let (french, english) = match self {
             Self::Paused => ("En pause", "Paused"),
+            Self::Help => ("Touche la carte pour choisir un point", "Tap the map to pick a point"),
             Self::Me => ("Moi", "Me"),
             Self::Client => ("Le client va ici", "Client goes here"),
+            Self::Picked => ("Mon point", "My point"),
+            Self::Visited => ("Déjà visité", "Visited"),
             Self::RepairShop => ("Garage", "Repair shop"),
-            Self::MainRoad => ("Grande route", "Main road"),
-            Self::Shortcut => ("Raccourci trouvé", "Shortcut found"),
+            Self::Counter => ("Kiosque", "Kiosk"),
+            Self::Shop => ("Boutique", "Shop"),
+            Self::Bar => ("Bar", "Bar"),
+            Self::Bank => ("Banque", "Bank"),
+            Self::Ridden => ("Route déjà prise", "Ridden road"),
             Self::Resume => ("Reprendre", "Resume"),
         };
         in_language(page.0, french, english)
     }
 }
 
-/// Shows the map, and remembers the shortcuts between two starts.
+/// Shows the map, and remembers between two starts what the driver found.
 pub struct MiniMapPlugin {
     store: Arc<dyn TextStore>,
 }
 
 impl MiniMapPlugin {
-    /// The plugin that keeps the shortcuts in `store`.
+    /// The plugin that keeps what the driver found in `store`.
     pub fn new(store: impl TextStore) -> Self {
         Self { store: Arc::new(store) }
     }
@@ -116,11 +149,18 @@ impl MiniMapPlugin {
 
 impl Plugin for MiniMapPlugin {
     fn build(&self, app: &mut App) {
+        embedded_asset!(app, "mini_map/paper.wesl");
         let known = self.store.load().map(|text| Known::from_text(&text)).unwrap_or_default();
-        app.insert_resource(Found(known))
+        app.add_plugins(UiMaterialPlugin::<Paper>::default())
+            .insert_resource(Found(known))
+            .init_resource::<SmallMapArea>()
+            .init_resource::<Large>()
             .insert_resource(Store(Arc::clone(&self.store)))
-            .add_systems(Startup, build)
-            .add_systems(Update, (find_shortcuts, (fit, draw).chain(), write));
+            .add_systems(Startup, (build, build_over))
+            .add_systems(
+                Update,
+                ((learn, large::steer, draw_again, (fit, draw)).chain(), save, write),
+            );
     }
 }
 
@@ -137,17 +177,81 @@ pub fn platform_store() -> impl TextStore {
     }
 }
 
-fn find_shortcuts(
+/// Learns where the driver is, and where he stops.
+fn learn(
     town: Res<Town>,
-    bike: Single<&Transform, With<Bike>>,
-    store: Res<Store>,
+    bike: Single<(&Transform, &LinearVelocity), With<Bike>>,
+    clients: Query<&GoesTo>,
+    signs: Query<&Sign>,
     mut found: ResMut<Found>,
+    mut stopped: Local<bool>,
 ) {
-    let at = bike.translation;
-    if found.bypass_change_detection().0.ride(&town.0, at.x, at.z)
-        && let Err(error) = store.0.save(&found.0.to_text())
-    {
-        warn!("the shortcuts are not saved: {error}");
+    let (place, speed) = *bike;
+    let at = place.translation.xz();
+    let known = &mut found.bypass_change_detection().0;
+    let mut new = known.ride(&town.0, at.x, at.y);
+    let stops = speed.length() < STOPS;
+    if stops && !std::mem::replace(&mut *stopped, stops) {
+        let client = clients.iter().map(|to| to.0).find(|to| to.distance(at) < WITH_CLIENT);
+        let doors: Vec<_> = signs
+            .iter()
+            .filter_map(|sign| match sign {
+                Sign::Trade { at, .. } => Some(*at),
+                _ => None,
+            })
+            .collect();
+        if let Some(place) = client.or_else(|| signs::visited(&doors, at, AT_THE_DOOR)) {
+            new |= known.visit(place.into());
+        }
+    }
+    *stopped = stops;
+    if new {
+        found.set_changed();
+    }
+}
+
+/// What the game writes at once: how many shortcuts and places he found, and the picked point.
+type Rare = (usize, usize, Option<(f32, f32)>);
+
+/// Writes what the driver found: a road that he only rides, not at every metre.
+fn save(
+    time: Res<Time<Real>>,
+    store: Res<Store>,
+    found: Res<Found>,
+    mut last: Local<Option<f32>>,
+    (mut waits, mut kept): (Local<bool>, Local<Rare>),
+) {
+    let known = &found.0;
+    let rare = (known.shortcuts(), known.visited().len(), known.picked());
+    let at_once = std::mem::replace(&mut *kept, rare) != rare;
+    *waits |= found.is_changed() && !found.is_added();
+    let now = time.elapsed_secs();
+    if !*waits || !at_once && last.is_some_and(|last| now - last < SAVES_EVERY) {
+        return;
+    }
+    (*waits, *last) = (false, Some(now));
+    if let Err(error) = store.0.save(&found.0.to_text()) {
+        warn!("the map is not saved: {error}");
+    }
+}
+
+/// Draws the ridden roads again, and the whole map when it has one more shortcut.
+fn draw_again(
+    (town, found): (Res<Town>, Res<Found>),
+    map: Single<&MaterialNode<Paper>>,
+    mut papers: ResMut<Assets<Paper>>,
+    mut images: ResMut<Assets<Image>>,
+    mut drawn: Local<Option<(usize, usize)>>,
+) {
+    let now = (found.0.shortcuts(), found.0.ridden().len());
+    let Some(before) = drawn.replace(now) else { return };
+    if before == now {
+        return;
+    }
+    let Some(mut paper) = papers.get_mut(&map.0) else { return };
+    paper.ridden = images.add(paper::ridden(&town.0, &found.0));
+    if before.0 != now.0 {
+        paper.sheet = images.add(paper::draw(&town.0, &found.0));
     }
 }
 
@@ -160,207 +264,414 @@ fn in_the_middle(size: Vec2) -> Node {
         width: px(size.x),
         height: px(size.y),
         margin: UiRect { left: px(-size.x / 2.0), top: px(-size.y / 2.0), ..default() },
+        align_items: AlignItems::Center,
+        justify_content: JustifyContent::Center,
         ..default()
     }
 }
 
-fn build(mut commands: Commands, assets: Res<AssetServer>, town: Res<Town>) {
-    let driver: Handle<Image> = assets.load("icons/map-driver.png");
-    let shop: Handle<Image> = assets.load("icons/map-repair-shop.png");
-    let destination: Handle<Image> = assets.load("icons/map-destination.png");
-    let words = |says, title, color| {
-        let (file, size) = if title { (TITLE_FONT, BODY) } else { (TEXT_FONT, SMALL) };
-        let font =
-            TextFont { font: assets.load(file).into(), font_size: FontSize::Px(size), ..default() };
-        (says, Text::default(), font, TextColor(color), TextLayout::no_wrap())
-    };
+fn font(assets: &AssetServer, title: bool) -> TextFont {
+    let (file, size) = if title { (TITLE_FONT, BODY) } else { (TEXT_FONT, SMALL) };
+    TextFont { font: assets.load(file).into(), font_size: FontSize::Px(size), ..default() }
+}
 
+fn build(
+    mut commands: Commands,
+    assets: Res<AssetServer>,
+    (town, found): (Res<Town>, Res<Found>),
+    mut papers: ResMut<Assets<Paper>>,
+    mut images: ResMut<Assets<Image>>,
+) {
+    let area = paper::area(&town.0);
+    let look = Look { low: area.low.into(), size: area.size().into(), ..default() };
+    let paper = papers.add(Paper {
+        look,
+        sheet: images.add(paper::draw(&town.0, &found.0)),
+        ridden: images.add(paper::ridden(&town.0, &found.0)),
+    });
     commands
         .spawn((
             Plate,
             Press::OpenMap,
+            // The large map covers every other plate, and its own words cover it.
+            GlobalZIndex(1),
             Name::new("Map"),
-            Node {
-                position_type: PositionType::Absolute,
-                border: UiRect::all(px(EDGE)),
-                border_radius: BorderRadius::all(px(8)),
-                overflow: Overflow::clip(),
-                ..default()
-            },
-            BackgroundColor(CHARCOAL.with_alpha(0.97)),
+            Node { position_type: PositionType::Absolute, overflow: Overflow::clip(), ..default() },
+            BackgroundColor(CHARCOAL),
             BorderColor::all(CREAM),
         ))
         .with_children(|plate| {
-            // The main roads lie over the shortcuts.
-            for number in (0..town.0.streets.len()).rev() {
-                let line = in_the_middle(LINE);
-                plate.spawn((Line(number), line, BackgroundColor(CREAM), Visibility::Hidden));
+            let whole = Node { width: percent(100), height: percent(100), ..default() };
+            plate.spawn((MaterialNode(paper), whole));
+            for (number, street) in town.0.streets.iter().enumerate() {
+                let text = (Text::new(street.name), font(&assets, false), TextColor(CHARCOAL));
+                let around = Node {
+                    padding: UiRect::axes(px(5), px(0)),
+                    border_radius: BorderRadius::all(px(4)),
+                    ..default()
+                };
+                plate.spawn((
+                    StreetName(number),
+                    in_the_middle(NAME),
+                    Visibility::Hidden,
+                    children![(
+                        around,
+                        BackgroundColor(Color::WHITE.with_alpha(0.75)),
+                        children![(text, TextLayout::no_wrap())]
+                    )],
+                ));
             }
-            let icon = in_the_middle(Vec2::splat(LARGE_ICON));
-            plate.spawn((Shop, icon.clone(), ImageNode::new(shop.clone())));
-            let to = ImageNode::new(destination.clone());
-            plate.spawn((Destination, icon.clone(), to, Visibility::Hidden));
-            plate.spawn((Driver, icon, ImageNode::new(driver.clone())));
+            let signs = signs::trades(&town.0)
+                .into_iter()
+                .chain((0..MOST_VISITED).map(Sign::Visited))
+                .chain([Sign::Counter, Sign::RepairShop, Sign::Destination, Sign::Picked])
+                .chain([Sign::Driver]);
+            for sign in signs {
+                let icon = ImageNode::new(assets.load(sign.icon()));
+                plate.spawn((
+                    sign,
+                    in_the_middle(Vec2::splat(LARGE_ICON)),
+                    icon,
+                    Visibility::Hidden,
+                ));
+            }
         });
+}
 
-    let row = || Node { align_items: AlignItems::Center, column_gap: px(12), ..default() };
-    let sample = Node { width: px(26), height: px(26), ..default() };
-    let line = |icon_share: f32| Node {
-        width: px(26),
-        height: px((icon_share * LARGE_ICON * 0.7).round()),
-        ..default()
+/// Builds the words and the buttons on top of the large map.
+fn build_over(mut commands: Commands, assets: Res<AssetServer>) {
+    let words =
+        |says, title, color| (says, Text::default(), font(&assets, title), TextColor(color));
+    let dark = || BackgroundColor(CHARCOAL.with_alpha(PLATE));
+    let rounded = || BorderRadius::all(px(8));
+    let tool = |tool: Tool| {
+        let node = Node { border: UiRect::all(px(1)), ..button_node(px(44)) };
+        (tool, OnTop, node, dark(), BorderColor::all(CREAM))
     };
-    commands.spawn((
-        Legend,
-        Name::new("Legend of the map"),
+    let sign = |text| (Text::new(text), font(&assets, true), TextColor(CREAM));
+    let me = ImageNode::new(assets.load(Sign::Driver.icon()));
+    let icon = || Node { width: px(26), height: px(26), ..default() };
+
+    let mut over = commands.spawn((
+        Over,
+        GlobalZIndex(2),
+        Name::new("On the large map"),
         Node {
             position_type: PositionType::Absolute,
-            width: px(LEGEND.x),
-            height: px(LEGEND.y),
+            width: percent(100),
+            height: percent(100),
             flex_direction: FlexDirection::Column,
             justify_content: JustifyContent::SpaceBetween,
-            padding: UiRect::axes(px(16), px(10)),
-            border_radius: BorderRadius::all(px(8)),
             ..default()
         },
-        BackgroundColor(CHARCOAL.with_alpha(0.97)),
         Visibility::Hidden,
-        children![
-            words(Says::Paused, true, RIPE_PLANTAIN),
-            (
-                row(),
-                children![(sample.clone(), ImageNode::new(driver)), words(Says::Me, false, CREAM)]
-            ),
-            (
-                row(),
-                children![
-                    (sample.clone(), ImageNode::new(destination)),
-                    words(Says::Client, false, CREAM)
-                ]
-            ),
-            (
-                row(),
-                children![(sample, ImageNode::new(shop)), words(Says::RepairShop, false, CREAM)]
-            ),
-            (
-                row(),
-                children![
-                    (line(MAIN_WIDTH), BackgroundColor(CREAM)),
-                    words(Says::MainRoad, false, CREAM)
-                ]
-            ),
-            (
-                row(),
-                children![
-                    (line(SHORTCUT_WIDTH), BackgroundColor(DUST)),
-                    words(Says::Shortcut, false, CREAM)
-                ]
-            ),
-            (
-                Press::Close,
-                button_node(percent(100)),
-                BackgroundColor(RIPE_PLANTAIN),
-                children![words(Says::Resume, true, CHARCOAL)],
-            ),
-        ],
     ));
-}
-
-/// Where the map and its legend are on a screen of this size.
-#[derive(Debug, Clone, Copy, PartialEq)]
-struct Layout {
-    map: Rect,
-    legend: Vec2,
-}
-
-impl Layout {
-    fn small(screen: Vec2) -> Self {
-        let size = SMALL_SIDE.min(screen.y * SMALL_SHARE);
-        let corner = Vec2::new(side(screen.x), TOP);
-        Self { map: Rect::from_corners(corner, corner + size), legend: Vec2::ZERO }
-    }
-
-    fn large(screen: Vec2) -> Self {
-        let edge = side(screen.x);
-        let beside = screen.x > screen.y;
-        let mut room = screen - 2.0 * Vec2::new(edge, TOP);
-        if beside {
-            room.x -= LEGEND.x + APART;
-        } else {
-            room.y -= LEGEND.y + APART;
+    over.with_children(|over| {
+        over.spawn((
+            Node { align_items: AlignItems::Start, column_gap: px(8), ..default() },
+            children![
+                (
+                    OnTop,
+                    Node {
+                        flex_direction: FlexDirection::Column,
+                        flex_shrink: 1.0,
+                        padding: UiRect::axes(px(12), px(4)),
+                        border_radius: rounded(),
+                        ..default()
+                    },
+                    dark(),
+                    children![
+                        (words(Says::Paused, true, RIPE_PLANTAIN), TextLayout::no_wrap()),
+                        words(Says::Help, false, CREAM)
+                    ],
+                ),
+                Node { flex_grow: 1.0, ..default() },
+                (
+                    Node {
+                        flex_direction: FlexDirection::Column,
+                        align_items: AlignItems::End,
+                        row_gap: px(8),
+                        flex_shrink: 0.0,
+                        ..default()
+                    },
+                    children![
+                        (
+                            Press::Close,
+                            OnTop,
+                            button_node(px(130)),
+                            BackgroundColor(RIPE_PLANTAIN),
+                            children![(words(Says::Resume, true, CHARCOAL), TextLayout::no_wrap())],
+                        ),
+                        (tool(Tool::Closer), children![sign("+")]),
+                        (tool(Tool::Farther), children![sign("–")]),
+                        (tool(Tool::ToMe), children![(icon(), me)]),
+                    ],
+                )
+            ],
+        ));
+        over.spawn((
+            OnTop,
+            Name::new("Legend of the map"),
+            Node {
+                flex_wrap: FlexWrap::Wrap,
+                align_self: AlignSelf::Start,
+                column_gap: px(16),
+                padding: UiRect::axes(px(12), px(6)),
+                border_radius: rounded(),
+                ..default()
+            },
+            dark(),
+        ))
+        .with_children(|legend| {
+            use signs::Trade::{Bank, Bar, Shop};
+            let trade = |kind| Sign::Trade { kind, at: Vec2::ZERO, free: 0.0 };
+            for (says, sign) in [
+                (Says::Me, Sign::Driver),
+                (Says::Client, Sign::Destination),
+                (Says::Picked, Sign::Picked),
+                (Says::Visited, Sign::Visited(0)),
+                (Says::RepairShop, Sign::RepairShop),
+                (Says::Counter, Sign::Counter),
+                (Says::Shop, trade(Shop)),
+                (Says::Bar, trade(Bar)),
+                (Says::Bank, trade(Bank)),
+            ] {
+                let image = ImageNode::new(assets.load(sign.icon()));
+                legend.spawn((
+                    Node { align_items: AlignItems::Center, column_gap: px(6), ..default() },
+                    children![(icon(), image), (words(says, false, CREAM), TextLayout::no_wrap())],
+                ));
+            }
+            let line = Node { width: px(26), height: px(8), ..default() };
+            legend.spawn((
+                Node { align_items: AlignItems::Center, column_gap: px(6), ..default() },
+                children![
+                    (line, BackgroundColor(BLUE)),
+                    (words(Says::Ridden, false, CREAM), TextLayout::no_wrap())
+                ],
+            ));
+        });
+        for size in [Vec2::new(26.0, 3.0), Vec2::new(3.0, 26.0)] {
+            over.spawn((Aim, in_the_middle(size), BackgroundColor(CHARCOAL), Visibility::Hidden));
         }
-        let map = Rect::from_corners(Vec2::ZERO, room.min(LARGEST));
-        let whole = if beside {
-            Vec2::new(map.width() + APART + LEGEND.x, map.height())
-        } else {
-            Vec2::new(map.width(), map.height() + APART + LEGEND.y)
-        };
-        let corner = ((screen - whole) / 2.0).round();
-        let map = Rect::from_corners(corner, corner + map.size());
-        let legend = if beside {
-            Vec2::new(map.max.x + APART, map.min.y)
-        } else {
-            Vec2::new(map.min.x, map.max.y + APART)
-        };
-        Self { map, legend }
-    }
+    });
 }
 
-type OfLegend = (With<Legend>, Without<Plate>);
+/// Where the small map is on a screen of this size: at this place, or where the thumbs leave room for it.
+fn small_map(screen: Vec2, place: Option<MapPlace>, size: Size) -> Rect {
+    let size = SMALL_SIDE.min(screen.y * SMALL_SHARE) * size.share();
+    // A computer has no notch at the side.
+    let (left, top) = (TOP, TOP);
+    let (right, bottom) = (screen.x - TOP - size, screen.y - TOP - size);
+    let corner = match place {
+        None => Vec2::new(side(screen.x), TOP),
+        Some(MapPlace::BottomLeft) => Vec2::new(left, bottom),
+        Some(MapPlace::BottomRight) => Vec2::new(right, bottom),
+        Some(MapPlace::TopLeft) => Vec2::new(left, top),
+    };
+    Rect::from_corners(corner, corner + size)
+}
 
-/// Fits the map and its legend to the screen, when the map opens or the screen changes.
+type OfOver = (With<Over>, Without<Plate>);
+
+/// Fits the map to the screen, when it opens or moves, or the screen changes.
 fn fit(
     page: Res<Page>,
+    (device, learned): (Res<Device>, Res<Learned>),
+    dashboard: Res<Dashboard>,
+    mut area: ResMut<SmallMapArea>,
     window: Single<Ref<Window>, With<PrimaryWindow>>,
     plate: Single<(&mut Node, &mut Visibility), With<Plate>>,
-    legend: Single<(&mut Node, &mut Visibility), OfLegend>,
+    over: Single<(&mut Node, &mut Visibility), OfOver>,
 ) {
-    if !page.is_changed() && !window.is_changed() {
+    let moved = device.is_changed() || learned.is_changed() || dashboard.is_changed();
+    if !page.is_changed() && !window.is_changed() && !moved {
         return;
     }
+    let place = (!thumbs_need_the_corners(*device, *learned)).then_some(dashboard.map_place);
     let large = page.shows_map();
     let seen = |yes| if yes { Visibility::Inherited } else { Visibility::Hidden };
-    let layout = if large { Layout::large(window.size()) } else { Layout::small(window.size()) };
+    let screen = window.size();
+    let small = small_map(screen, place, dashboard.map_size);
+    // A map that is hidden leaves its place to the others.
+    area.set_if_neq(SmallMapArea(if dashboard.map { small } else { Rect::default() }));
     let (mut node, mut visibility) = plate.into_inner();
-    visibility.set_if_neq(seen(!page.is_open() && !page.asks_first()));
-    let map = layout.map;
+    visibility.set_if_neq(seen(large || (dashboard.map && !page.is_open() && !page.asks_first())));
+    let map = if large { Rect::from_corners(Vec2::ZERO, screen) } else { small };
     (node.left, node.top) = (px(map.min.x), px(map.min.y));
     (node.width, node.height) = (px(map.width()), px(map.height()));
-    let (mut node, mut visibility) = legend.into_inner();
+    node.border = UiRect::all(px(if large { 0.0 } else { EDGE }));
+    let (mut node, mut visibility) = over.into_inner();
     visibility.set_if_neq(seen(large));
-    (node.left, node.top) = (px(layout.legend.x), px(layout.legend.y));
+    node.padding = UiRect::axes(px(side(screen.x)), px(12));
 }
 
-/// What the driver sees on the map: where he is, where he goes, and how much fits.
+/// What a map shows: the place in its middle, what is at its top, and how much fits.
 #[derive(Debug, Clone, Copy)]
 struct View {
     at: Vec2,
     ahead: Vec2,
     scale: f32,
-    icon: f32,
     /// From the middle of the map to its edges.
     half: Vec2,
 }
 
 impl View {
-    /// Where a place is on the map, from its middle. He goes to the top.
+    /// To the right on the map.
+    fn right(&self) -> Vec2 {
+        Vec2::new(-self.ahead.y, self.ahead.x)
+    }
+
+    /// Where a place is on the map, from its middle.
     fn place(&self, at: Vec2) -> Vec2 {
         let away = (at - self.at) * self.scale;
-        Vec2::new(away.dot(Vec2::new(-self.ahead.y, self.ahead.x)), -away.dot(self.ahead))
+        Vec2::new(away.dot(self.right()), -away.dot(self.ahead))
     }
 
-    /// The part of a street that is on the map, for a line of this width.
-    fn line(&self, street: &Street, width: f32) -> Option<(Vec2, Vec2)> {
-        let ends = [street.from, street.to].map(|end| self.place(Vec2::from(end)));
-        // The corners of the line stay inside too.
-        inside(ends, self.half - width / 2.0)
-    }
-
-    /// The same place, or the nearest one on the map when it is outside.
-    fn held(&self, at: Vec2) -> Vec2 {
-        let half = self.half - self.icon / 2.0;
+    /// The same place, or the nearest one on the map when a sign of this size would leave it.
+    fn held(&self, at: Vec2, size: f32) -> Vec2 {
+        let half = (self.half - size / 2.0).max(Vec2::ZERO);
         self.place(at).clamp(-half, half)
     }
+
+    /// Whether a part of a sign of this size is on the map.
+    fn shows(&self, at: Vec2, size: f32) -> bool {
+        self.place(at).abs().cmple(self.half + size / 2.0).all()
+    }
+
+    /// The part of the drawing that shows.
+    fn look(&self, drawing: Look) -> Look {
+        let metres = 2.0 * self.half / self.scale;
+        Look {
+            at: self.at,
+            across: self.right() * metres.x,
+            down: -self.ahead * metres.y,
+            ..drawing
+        }
+    }
+}
+
+type OnTheMap = (&'static mut UiTransform, &'static mut Visibility);
+type OfNames = (Without<Sign>, Without<Aim>);
+
+/// Moves the map under the driver, and the signs with it.
+fn draw(
+    (page, town, found, dashboard): (Res<Page>, Res<Town>, Res<Found>, Res<Dashboard>),
+    (large, window): (Res<Large>, Single<&Window, With<PrimaryWindow>>),
+    (bike, clients): (Single<&Transform, With<Bike>>, Query<&GoesTo>),
+    (map, mut papers): (Single<&MaterialNode<Paper>>, ResMut<Assets<Paper>>),
+    mut signs: Query<(&Sign, OnTheMap)>,
+    mut names: Query<(&StreetName, OnTheMap), OfNames>,
+    mut aim: Query<&mut Visibility, (With<Aim>, Without<Sign>)>,
+) {
+    let whole = page.shows_map();
+    if page.is_open() || page.asks_first() || !(whole || dashboard.map) {
+        return;
+    }
+    let ahead = bike::heading(&bike).xz().normalize_or(Vec2::NEG_Y);
+    let driver = bike.translation.xz();
+    let (view, icon) = if whole {
+        let half = window.size() / 2.0;
+        let view = View { at: large.at, ahead: Vec2::NEG_Y, scale: large.scale, half };
+        (view, LARGE_ICON)
+    } else {
+        // A larger map shows the same places, larger.
+        let size = dashboard.map_size;
+        let half = small_map(window.size(), None, size).size() / 2.0 - EDGE;
+        let scale = SMALL_SCALE * size.share();
+        (View { at: driver, ahead, scale, half }, SMALL_ICON * size.share())
+    };
+    if let Some(look) = papers.get(&map.0).map(|paper| paper.look)
+        && look != view.look(look)
+        && let Some(mut paper) = papers.get_mut(&map.0)
+    {
+        paper.look = view.look(look);
+    }
+
+    let seen = |yes| if yes { Visibility::Inherited } else { Visibility::Hidden };
+    let visited: Vec<Vec2> = found.0.visited().map(Vec2::from).collect();
+    let nearest = nearest(visited, view.at);
+    for (sign, (mut place, mut visibility)) in &mut signs {
+        let size = icon * sign.share();
+        let at = match *sign {
+            Sign::Trade { at, free, .. } => (free * view.scale > size * APART).then_some(at),
+            Sign::Visited(number) => nearest.get(number).copied(),
+            Sign::Counter => Some(crate::purse::KIOSK),
+            Sign::RepairShop => Some(crate::parts::WORKSHOP),
+            Sign::Destination => clients.iter().next().map(|to| to.0),
+            Sign::Picked => found.0.picked().map(Vec2::from),
+            Sign::Driver => Some(driver),
+        };
+        let at = at.filter(|at| sign.waits_at_the_edge() || view.shows(*at, size));
+        visibility.set_if_neq(seen(at.is_some()));
+        let Some(at) = at else { continue };
+        let mut middle =
+            if sign.waits_at_the_edge() { view.held(at, size) } else { view.place(at) };
+        if matches!(sign, Sign::Visited(_)) {
+            // Beside the sign of the place, and not over it.
+            middle += icon * 0.25;
+        }
+        let turn = match sign {
+            Sign::Driver => Vec2::NEG_Y.angle_to(view.place(view.at + ahead)),
+            _ => 0.0,
+        };
+        place.set_if_neq(UiTransform {
+            translation: Val2::px(middle.x, middle.y),
+            scale: Vec2::splat(size / LARGE_ICON),
+            rotation: Rot2::radians(turn),
+        });
+    }
+    for (StreetName(number), (mut place, mut visibility)) in &mut names {
+        let street = town.0.streets.get(*number).filter(|street| {
+            // A small map has no room for names, nor has a road seen from far.
+            whole && view.scale > NAMES_FROM && found.0.road(street).is_some()
+        });
+        let at = street.and_then(|street| {
+            let ends = [street.from, street.to].map(|end| view.place(Vec2::from(end)));
+            let others = town.0.streets.iter().filter(|other| found.0.road(other).is_some());
+            let crossings = others.filter_map(|other| street.crossing(other)).map(Vec2::from);
+            let busy: Vec<Vec2> = crossings.chain([driver]).map(|at| view.place(at)).collect();
+            let letters = street.name.chars().count() as f32;
+            // The plates at the top and at the bottom would hide a name there.
+            let clear = view.half * Vec2::new(1.0, 0.75);
+            name_place(inside(ends, clear)?, letters * LETTER + NAME.y, &busy)
+        });
+        visibility.set_if_neq(seen(at.is_some()));
+        let (Some(at), Some(street)) = (at, street) else { continue };
+        let turn = if street.is_across() { 0.0 } else { -std::f32::consts::FRAC_PI_2 };
+        place.set_if_neq(UiTransform {
+            translation: Val2::px(at.x, at.y),
+            rotation: Rot2::radians(turn),
+            ..default()
+        });
+    }
+    for mut visibility in &mut aim {
+        visibility.set_if_neq(seen(whole && large.aims));
+    }
+}
+
+/// Where the name of a street has room on the part of the street that shows: clear of what is
+/// busy, when it can be.
+fn name_place((from, to): (Vec2, Vec2), room: f32, busy: &[Vec2]) -> Option<Vec2> {
+    let length = from.distance(to);
+    // On a short piece, the name would hide the whole street.
+    if length < room * 1.25 {
+        return None;
+    }
+    let edge = room / 2.0 / length;
+    let shares = [0.25, 0.7, 0.4, 0.55, 0.85, 0.15].map(|share: f32| share.clamp(edge, 1.0 - edge));
+    let mut places = shares.into_iter().map(|share| from.lerp(to, share));
+    let first = places.clone().next();
+    places.find(|at| busy.iter().all(|busy| busy.distance(*at) > room / 2.0)).or(first)
+}
+
+/// The visited places that show: the nearest ones when there are too many.
+fn nearest(mut places: Vec<Vec2>, at: Vec2) -> Vec<Vec2> {
+    if places.len() > MOST_VISITED {
+        places.sort_by(|a, b| a.distance(at).total_cmp(&b.distance(at)));
+        places.truncate(MOST_VISITED);
+    }
+    places
 }
 
 /// The part of a line inside a box around zero.
@@ -382,77 +693,6 @@ fn inside([from, to]: [Vec2; 2], half: Vec2) -> Option<(Vec2, Vec2)> {
     (start < end).then(|| (from + along * start, from + along * end))
 }
 
-/// A line of the interface between two places, from the middle of the map.
-fn stretched(from: Vec2, to: Vec2, width: f32) -> UiTransform {
-    let (middle, along) = ((from + to) / 2.0, to - from);
-    // A little longer than the street, to close the corner with the next one.
-    UiTransform {
-        translation: Val2::px(middle.x, middle.y),
-        scale: Vec2::new(along.length() + width, width) / LINE,
-        rotation: Rot2::radians(along.to_angle()),
-    }
-}
-
-type OnTheMap = (&'static mut UiTransform, &'static mut Visibility, &'static mut BackgroundColor);
-type OfIcons = (Or<(With<Shop>, With<Driver>)>, Without<Line>);
-type OfDestination = (With<Destination>, Without<Line>, Without<Shop>, Without<Driver>);
-
-/// Moves the streets under the driver.
-fn draw(
-    (page, town, found): (Res<Page>, Res<Town>, Res<Found>),
-    window: Single<&Window, With<PrimaryWindow>>,
-    bike: Single<&Transform, With<Bike>>,
-    mut lines: Query<(&Line, OnTheMap)>,
-    mut icons: Query<(&mut UiTransform, Has<Shop>), OfIcons>,
-    destination: Single<(&mut UiTransform, &mut Visibility), OfDestination>,
-    clients: Query<&GoesTo>,
-) {
-    if page.is_open() {
-        return;
-    }
-    let (layout, scale, icon) = if page.shows_map() {
-        (Layout::large(window.size()), LARGE_SCALE, LARGE_ICON)
-    } else {
-        (Layout::small(window.size()), SMALL_SCALE, SMALL_ICON)
-    };
-    let ahead = bike::heading(&bike).xz().normalize_or(Vec2::NEG_Y);
-    let half = layout.map.size() / 2.0 - EDGE;
-    let view = View { at: bike.translation.xz(), ahead, scale, icon, half };
-
-    for (line, (mut place, mut visibility, mut color)) in &mut lines {
-        let shown = town.0.streets.get(line.0).and_then(|street| {
-            let (share, paint) = match found.0.road(street)? {
-                Road::Main => (MAIN_WIDTH, CREAM),
-                Road::Shortcut => (SHORTCUT_WIDTH, DUST),
-            };
-            let width = share * icon;
-            let (from, to) = view.line(street, width * std::f32::consts::SQRT_2)?;
-            Some((stretched(from, to, width), paint))
-        });
-        let Some((stretched, paint)) = shown else {
-            visibility.set_if_neq(Visibility::Hidden);
-            continue;
-        };
-        visibility.set_if_neq(Visibility::Inherited);
-        place.set_if_neq(stretched);
-        color.set_if_neq(BackgroundColor(paint));
-    }
-    let icon_at = |at: Vec2| UiTransform {
-        translation: Val2::px(at.x, at.y),
-        scale: Vec2::splat(icon / LARGE_ICON),
-        ..default()
-    };
-    for (mut place, is_shop) in &mut icons {
-        place.set_if_neq(icon_at(if is_shop { view.held(WORKSHOP) } else { Vec2::ZERO }));
-    }
-    let (mut place, mut visibility) = destination.into_inner();
-    let to = clients.iter().next();
-    visibility.set_if_neq(if to.is_some() { Visibility::Inherited } else { Visibility::Hidden });
-    if let Some(to) = to {
-        place.set_if_neq(icon_at(view.held(to.0)));
-    }
-}
-
 fn write(spoken: Res<Spoken>, mut texts: Query<(&Says, &mut Text)>) {
     if !spoken.is_changed() {
         return;
@@ -464,9 +704,8 @@ fn write(spoken: Res<Spoken>, mut texts: Query<(&Says, &mut Text)>) {
 
 #[cfg(test)]
 mod tests {
-    use benskin_sim::map::Map;
-
     use super::*;
+    use crate::parts::WORKSHOP;
 
     /// From the smallest phone to the largest one, held sideways, one held upright, a computer.
     const SCREENS: [Vec2; 5] = [
@@ -478,7 +717,7 @@ mod tests {
     ];
 
     fn view(at: Vec2, ahead: Vec2) -> View {
-        View { at, ahead, scale: 0.3, icon: SMALL_ICON, half: Vec2::splat(48.0) }
+        View { at, ahead, scale: 0.3, half: Vec2::splat(48.0) }
     }
 
     #[test]
@@ -497,16 +736,17 @@ mod tests {
         assert!((place - Vec2::new(30.0, 0.0)).length() < 1e-3, "{place}");
     }
 
+    /// What `paper.wesl` does with the numbers it gets.
     #[test]
-    fn no_street_leaves_the_map() {
+    fn the_drawing_and_the_signs_agree_on_every_place() {
         for turn in 0_u8..36 {
             let ahead = Vec2::from_angle(f32::from(turn) * 10_f32.to_radians());
             let view = view(Vec2::new(-60.0, -100.0), ahead);
-            let lines = Map::first(1).streets;
-            let lines: Vec<_> = lines.iter().filter_map(|it| view.line(it, 7.0)).collect();
-            assert!(!lines.is_empty());
-            for at in lines.into_iter().flat_map(|(from, to)| [from, to]) {
-                assert!(at.abs().max_element() <= 48.0 - 3.5 + 1e-3, "{at}");
+            let look = view.look(Look::default());
+            for share in [Vec2::ZERO, Vec2::new(0.4, -0.2), Vec2::new(-0.5, 0.5)] {
+                let place = look.at + look.across * share.x + look.down * share.y;
+                let sign = view.place(place);
+                assert!(sign.distance(share * 2.0 * view.half) < 1e-2, "{sign} {share}");
             }
         }
     }
@@ -518,9 +758,19 @@ mod tests {
     }
 
     #[test]
+    fn the_name_of_a_street_stays_clear_of_its_crossings() {
+        let street = (Vec2::new(0.0, 300.0), Vec2::new(0.0, -300.0));
+        let clear = name_place(street, 150.0, &[]);
+        assert_eq!(clear, Some(Vec2::new(0.0, 150.0)));
+        let moved = name_place(street, 150.0, &[Vec2::new(0.0, 140.0)]);
+        assert!(moved.is_some_and(|at| at.y < 0.0), "{moved:?}");
+        assert_eq!(name_place((Vec2::ZERO, Vec2::X * 180.0), 150.0, &[]), None);
+    }
+
+    #[test]
     fn the_repair_shop_waits_at_the_edge_when_it_is_far() {
         let view = view(Vec2::new(0.0, 250.0), Vec2::NEG_Y);
-        let place = view.held(WORKSHOP);
+        let place = view.held(WORKSHOP, SMALL_ICON);
         assert_eq!(place.y, -48.0 + SMALL_ICON / 2.0);
     }
 
@@ -528,7 +778,7 @@ mod tests {
     #[test]
     fn the_small_map_and_the_marks_cover_less_than_eight_percent() {
         for screen in SCREENS {
-            let map = Layout::small(screen).map.size();
+            let map = small_map(screen, None, Size::default()).size();
             let marks = 2.0 * std::f32::consts::PI * 32.0_f32.powi(2);
             let share = (map.x * map.y + marks) / (screen.x * screen.y);
             assert!(share < 0.08, "{share} of {screen}");
@@ -536,15 +786,14 @@ mod tests {
     }
 
     #[test]
-    fn the_large_map_and_its_legend_fit_every_screen() {
+    fn the_small_map_is_on_the_screen_at_every_place() {
         for screen in SCREENS {
-            let layout = Layout::large(screen);
-            let legend = Rect::from_corners(layout.legend, layout.legend + LEGEND);
-            let all = layout.map.union(legend);
-            let whole = Rect::from_corners(Vec2::ZERO, screen);
-            assert!(whole.contains(all.min) && whole.contains(all.max), "{layout:?} on {screen}");
-            assert!(layout.map.intersect(legend).is_empty(), "{layout:?} on {screen}");
-            assert!(layout.map.size().min_element() > 200.0, "{layout:?} on {screen}");
+            use MapPlace::{BottomLeft, BottomRight, TopLeft};
+            for place in [None, Some(BottomLeft), Some(BottomRight), Some(TopLeft)] {
+                let map = small_map(screen, place, Size::LARGEST);
+                let whole = Rect::from_corners(Vec2::ZERO, screen).inflate(-10.0);
+                assert!(whole.contains(map.min) && whole.contains(map.max), "{place:?} {screen}");
+            }
         }
     }
 }

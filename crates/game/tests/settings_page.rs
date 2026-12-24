@@ -2,23 +2,25 @@
 
 use std::time::Duration;
 
+use avian3d::prelude::LinearVelocity;
 use benskin::{
     SimulationPlugin,
     bike::{Bike, Controls},
     camera::CameraMode,
     client::Client,
+    dashboard::{Dashboard, MapPlace, MoneyShows, Size},
     first_start::FirstStartPlugin,
     ground::Shape,
     hud::{HintWordsPlugin, HudPlugin},
     look::{Captured, LookPlugin, LookSettings, MemoryLookStore},
-    mini_map::{Found, MiniMapPlugin},
+    mini_map::{Found, MiniMapPlugin, Tool},
     money_plate::MoneyPlatePlugin,
     police::Check,
     purse::Purse,
     quality::{MemoryQualityStore, QualityChoice, QualityPlugin, QualityStore},
     settings::{SettingsPlugin, Spoken},
     settings_page::{Page, Press, SettingsPagePlugin},
-    store::{MemoryStore, TextStore},
+    store::MemoryStore,
     touch::Halves,
     view::ViewPlugin,
 };
@@ -61,6 +63,7 @@ fn app_with(tier: MemoryQualityStore, map: MemoryStore, asks: bool) -> App {
     app.add_plugins((MinimalPlugins, TransformPlugin, InputPlugin))
         .add_plugins((AssetPlugin::default(), ImagePlugin::default(), CameraPlugin))
         .add_plugins(MeshPlugin)
+        .init_asset::<Shader>()
         .init_asset::<StandardMaterial>()
         .init_asset::<GizmoAsset>()
         .init_asset::<TextureAtlasLayout>()
@@ -384,7 +387,7 @@ fn a_shortcut_stays_on_the_map_at_the_next_start() {
         map.streets.iter().filter(|street| known.road(street) == Some(Road::Shortcut)).count()
     };
     let mut app = app_with_map(store.clone());
-    assert_eq!((shortcuts(&app), store.load()), (0, None));
+    assert_eq!(shortcuts(&app), 0);
     let world = app.world_mut();
     let mut bike = world.query_filtered::<&mut Transform, With<Bike>>();
     bike.single_mut(world).unwrap().translation = Vec3::new(-120.0, 1.0, 30.0);
@@ -409,8 +412,7 @@ fn on_the_map(app: &mut App) -> Vec<(IVec2, bool)> {
 fn the_map_never_shows_the_police() {
     let mut app = new_app();
     let before = on_the_map(&mut app);
-    // The main street, the repair shop, where the client goes and the driver.
-    assert_eq!(before.iter().filter(|(_, shows)| *shows).count(), 4, "{before:?}");
+    assert!(before.iter().filter(|(_, shows)| *shows).count() > 4, "{before:?}");
     let check = Check::new(Officer::Honest, 1.0, 1.0);
     app.world_mut().spawn((check, Transform::from_xyz(7.0, 0.0, -60.0)));
     frames(&mut app, 5);
@@ -488,4 +490,184 @@ fn the_map_shows_where_the_client_goes_only_while_one_sits_there() {
     app.world_mut().despawn(client);
     frames(&mut app, 2);
     assert_eq!(signs(&mut app), before - 1);
+}
+
+/// The middle and the width of the small map.
+fn small_map(app: &mut App) -> (Vec2, f32) {
+    let world = app.world_mut();
+    let mut parts =
+        world.query::<(&Press, &UiGlobalTransform, &ComputedNode, &InheritedVisibility)>();
+    let map = parts.iter(world).find(|(press, .., seen)| **press == Press::OpenMap && seen.get());
+    map.map_or((Vec2::NAN, 0.0), |(_, place, node, _)| (place.translation, node.size().x))
+}
+
+fn set(app: &mut App, change: impl FnOnce(&mut Dashboard)) {
+    change(&mut app.world_mut().resource_mut::<Dashboard>());
+    frames(app, 2);
+}
+
+#[test]
+fn the_small_map_leaves_the_corners_to_the_thumbs_and_goes_where_a_computer_wants_it() {
+    let mut app = new_app();
+    let middle = SCREEN / 2.0;
+    let touched = small_map(&mut app).0;
+    assert!(touched.x < middle.x && touched.y < middle.y, "{touched}");
+    // A key of the bike shows that the player has a keyboard.
+    tap(&mut app, KeyCode::ArrowUp);
+    frames(&mut app, 2);
+    let at = small_map(&mut app).0;
+    assert!(at.x < middle.x && at.y > middle.y, "{at}");
+    set(&mut app, |dashboard| dashboard.map_place = MapPlace::BottomRight);
+    let at = small_map(&mut app).0;
+    assert!(at.x > middle.x && at.y > middle.y, "{at}");
+    touch(&mut app, TouchPhase::Started, SCREEN * Vec2::new(0.8, 0.5));
+    touch(&mut app, TouchPhase::Ended, SCREEN * Vec2::new(0.8, 0.5));
+    frames(&mut app, 2);
+    assert_eq!(small_map(&mut app).0, touched);
+}
+
+#[test]
+fn the_player_resizes_and_hides_the_small_map_and_still_opens_the_large_one() {
+    let mut app = new_app();
+    let before = small_map(&mut app).1;
+    set(&mut app, |dashboard| dashboard.map_size = Size::new(150));
+    assert!((small_map(&mut app).1 / before - 1.5).abs() < 0.02);
+    set(&mut app, |dashboard| dashboard.map = false);
+    assert_eq!(small_map(&mut app).1, 0.0);
+    tap(&mut app, KeyCode::KeyM);
+    assert!(small_map(&mut app).1 > before);
+}
+
+#[test]
+fn the_money_shows_always_or_never_and_grows() {
+    let mut app = new_app();
+    let zeros = |app: &mut App| words(app).iter().filter(|text| *text == "0").count();
+    assert_eq!(zeros(&mut app), 0);
+    set(&mut app, |dashboard| dashboard.money = MoneyShows::Always);
+    assert_eq!(zeros(&mut app), 2, "cash and mobile money, and no change");
+    set(&mut app, |dashboard| dashboard.money_size = Size::new(200));
+    assert_eq!(zeros(&mut app), 2);
+    set(&mut app, |dashboard| dashboard.money = MoneyShows::Never);
+    app.world_mut().resource_mut::<Purse>().update(|wallet| wallet.cash += 12_000);
+    frames(&mut app, 2);
+    assert!(!words(&mut app).iter().any(|text| text.contains("12")));
+}
+
+#[test]
+fn a_player_hides_the_hints() {
+    let mut app = new_app();
+    assert_eq!(words(&mut app).len(), 2);
+    set(&mut app, |dashboard| dashboard.hints = false);
+    assert!(words(&mut app).is_empty());
+}
+
+/// Opens the map over the whole screen. The street under the bike goes up and down in its middle.
+fn open_map(app: &mut App) {
+    press(app, Press::OpenMap);
+    frames(app, 2);
+}
+
+fn picked(app: &App) -> Option<Vec2> {
+    app.world().resource::<Found>().0.picked().map(Vec2::from)
+}
+
+fn tap_at(app: &mut App, at: Vec2) {
+    touch(app, TouchPhase::Started, at);
+    touch(app, TouchPhase::Ended, at);
+}
+
+#[test]
+fn the_map_covers_the_whole_screen_and_its_words_fit() {
+    let mut app = new_app();
+    open_map(&mut app);
+    let (at, width) = small_map(&mut app);
+    assert_eq!((at, width), (SCREEN / 2.0, SCREEN.x));
+    let words = words(&mut app);
+    for wanted in ["En pause", "Déjà visité", "Rue de la Patience"] {
+        assert!(words.iter().any(|text| text == wanted), "{wanted} in {words:?}");
+    }
+}
+
+#[test]
+fn a_tap_on_the_large_map_picks_a_point_and_a_second_one_takes_it_away() {
+    let mut app = new_app();
+    open_map(&mut app);
+    assert_eq!(picked(&app), None, "the finger that opened the map picks nothing");
+    let ahead = SCREEN * Vec2::new(0.5, 0.35);
+    tap_at(&mut app, ahead);
+    let at = picked(&app).unwrap();
+    assert!(at.x == 0.0 && at.y < -30.0, "{at} is not ahead on the street");
+    tap_at(&mut app, ahead);
+    assert_eq!(picked(&app), None);
+}
+
+#[test]
+fn a_finger_that_moves_the_map_picks_nothing() {
+    let mut app = new_app();
+    open_map(&mut app);
+    let from = SCREEN / 2.0;
+    touch(&mut app, TouchPhase::Started, from);
+    touch(&mut app, TouchPhase::Moved, from + Vec2::Y * 60.0);
+    touch(&mut app, TouchPhase::Ended, from + Vec2::Y * 60.0);
+    assert_eq!(picked(&app), None);
+    // What was above the middle is there now.
+    tap_at(&mut app, from);
+    assert!(picked(&app).is_some_and(|at| at.y < -30.0), "{:?}", picked(&app));
+}
+
+#[test]
+fn the_buttons_on_the_large_map_pick_nothing() {
+    let mut app = new_app();
+    open_map(&mut app);
+    for wanted in [Tool::Closer, Tool::Farther, Tool::ToMe] {
+        let world = app.world_mut();
+        let mut tools = world.query::<(&Tool, &UiGlobalTransform)>();
+        let place = tools.iter(world).find(|(tool, _)| **tool == wanted).unwrap().1.translation;
+        tap_at(&mut app, place);
+        assert_eq!(picked(&app), None, "{wanted:?}");
+    }
+}
+
+#[test]
+fn a_player_without_a_pointer_moves_the_map_and_picks_its_middle() {
+    let mut app = new_app();
+    open_map(&mut app);
+    tap(&mut app, KeyCode::Space);
+    assert_eq!(picked(&app), None, "the driver is there already");
+    let window = window(&mut app);
+    let key = |state| KeyboardInput {
+        key_code: KeyCode::ArrowUp,
+        logical_key: Key::Unidentified(NativeKey::Unidentified),
+        state,
+        text: None,
+        repeat: false,
+        window,
+    };
+    app.world_mut().write_message(key(ButtonState::Pressed));
+    frames(&mut app, 12);
+    app.world_mut().write_message(key(ButtonState::Released));
+    tap(&mut app, KeyCode::Space);
+    assert!(map_open(&app));
+    let at = picked(&app).unwrap();
+    assert!(at.x == 0.0 && at.y < -30.0, "{at}");
+}
+
+#[test]
+fn a_stop_marks_the_place_and_the_ridden_road_stays_at_the_next_start() {
+    let store = MemoryStore::default();
+    let mut app = app_with_map(store.clone());
+    let kiosk = Vec2::from(benskin_sim::map::KIOSK);
+    let world = app.world_mut();
+    let mut bike = world.query_filtered::<(&mut Transform, &mut LinearVelocity), With<Bike>>();
+    let (mut place, mut speed) = bike.single_mut(world).unwrap();
+    place.translation = Vec3::new(kiosk.x - 6.0, 1.0, kiosk.y);
+    speed.z = -6.0;
+    app.update();
+    let world = app.world_mut();
+    bike.single_mut(world).unwrap().1.0 = Vec3::ZERO;
+    frames(&mut app, 3);
+    let next = app_with_map(store);
+    let known = &next.world().resource::<Found>().0;
+    assert_eq!(known.visited().map(Vec2::from).collect::<Vec<_>>(), [kiosk]);
+    assert!(known.ridden().len() > 0);
 }

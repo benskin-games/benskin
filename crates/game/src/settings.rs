@@ -1,5 +1,6 @@
 //! What the player chose and the game keeps between starts: the camera, the language of the menus
-//! and which thumb steers. The picture quality and the look speed have their own stores.
+//! which
+//! thumb steers and the dashboard. The picture quality and the look speed have their own stores.
 
 use std::sync::Arc;
 
@@ -8,6 +9,7 @@ use bevy::prelude::*;
 
 use crate::{
     camera::CameraMode,
+    dashboard::Dashboard,
     store::{self, TextStore},
     touch::Halves,
 };
@@ -36,6 +38,7 @@ struct Saved {
     camera: CameraMode,
     language: Spoken,
     halves: Halves,
+    dashboard: Dashboard,
 }
 
 impl Saved {
@@ -46,7 +49,8 @@ impl Saved {
             Language::En => "en",
         };
         let camera = self.camera.name();
-        format!("camera {camera}\nlanguage {language}\nthumbs-swapped {}\n", self.halves.swapped)
+        let (swapped, dashboard) = (self.halves.swapped, self.dashboard.to_text());
+        format!("camera {camera}\nlanguage {language}\nthumbs-swapped {swapped}\n{dashboard}")
     }
 
     /// Reads the lines it knows. A choice that is missing or unreadable keeps its first value, so
@@ -59,7 +63,7 @@ impl Saved {
                 ("language", "fr") => saved.language = Spoken(Language::Fr),
                 ("language", "en") => saved.language = Spoken(Language::En),
                 ("thumbs-swapped", value) => saved.halves.swapped = value == "true",
-                _ => {}
+                (name, value) => saved.dashboard.read(name, value),
             }
         }
         saved
@@ -87,6 +91,7 @@ impl Plugin for SettingsPlugin {
         app.insert_resource(saved.camera)
             .insert_resource(saved.language)
             .insert_resource(saved.halves)
+            .insert_resource(saved.dashboard)
             .insert_resource(Store(Arc::clone(&self.store)))
             .add_systems(Last, save);
     }
@@ -108,10 +113,12 @@ pub fn platform_store() -> impl TextStore {
 /// Saves when a choice changes, wherever it changed: on the settings page, by a key or a pinch.
 fn save(
     (camera, language, halves): (Res<CameraMode>, Res<Spoken>, Res<Halves>),
+    dashboard: Res<Dashboard>,
     store: Res<Store>,
     mut before: Local<Option<Saved>>,
 ) {
-    let now = Saved { camera: *camera, language: *language, halves: *halves };
+    let now =
+        Saved { camera: *camera, language: *language, halves: *halves, dashboard: *dashboard };
     let known = before.replace(now);
     if known.is_none_or(|known| known == now) {
         return;
@@ -140,12 +147,14 @@ mod tests {
         app.insert_resource(CameraMode::Above);
         app.insert_resource(Spoken(Language::En));
         app.insert_resource(Halves { swapped: true });
+        app.insert_resource(Dashboard { faces: false, ..default() });
         app.update();
 
         let next = start(&store);
         assert_eq!(*next.world().resource::<CameraMode>(), CameraMode::Above);
         assert_eq!(*next.world().resource::<Spoken>(), Spoken(Language::En));
         assert!(next.world().resource::<Halves>().swapped);
+        assert!(!next.world().resource::<Dashboard>().faces);
     }
 
     #[test]
