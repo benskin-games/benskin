@@ -7,8 +7,10 @@ use bevy::{prelude::*, window::PrimaryWindow};
 
 use crate::{
     bike::Bike,
+    dashboard::{Dashboard, MoneyPlace, MoneyShows, Size},
+    mini_map::SmallMapArea,
     purse::Purse,
-    settings_page::{Page, TITLE_FONT, riding},
+    settings_page::{Page, TITLE_FONT, riding, side},
     ui::{BODY, PLATE, SMALL},
     view::{CHARCOAL, CREAM, RIPE_PLANTAIN},
 };
@@ -20,9 +22,10 @@ const STOPPED: f32 = 0.1;
 
 // Sizes are in logical pixels.
 const TOP: f32 = 16.0;
-/// Under the small map, on a screen that has no room beside it.
-const UNDER_THE_MAP: f32 = 124.0;
-const NARROW: f32 = 500.0;
+/// Between the small map and the plate.
+const APART: f32 = 8.0;
+/// Half the width that large amounts take.
+const HALF_WIDTH: f32 = 115.0;
 
 /// Both plates.
 #[derive(Component)]
@@ -44,15 +47,29 @@ pub struct MoneyPlatePlugin;
 
 impl Plugin for MoneyPlatePlugin {
     fn build(&self, app: &mut App) {
-        app.add_systems(Startup, build).add_systems(Update, (fit, show, write));
+        app.init_resource::<Dashboard>().add_systems(Update, (build, fit, show, write).chain());
     }
 }
 
-fn build(mut commands: Commands, assets: Res<AssetServer>) {
+/// Builds the plates at the start, and again in another size.
+fn build(
+    mut commands: Commands,
+    assets: Res<AssetServer>,
+    dashboard: Res<Dashboard>,
+    old: Query<Entity, With<Money>>,
+    mut built: Local<Option<Size>>,
+) {
+    let size = dashboard.money_size;
+    if built.replace(size) == Some(size) {
+        return;
+    }
+    old.iter().for_each(|old| commands.entity(old).despawn());
+    let share = size.share();
+    let px = |pixels: f32| px(pixels * share);
     let text = |amount, size, color| {
         let font = TextFont {
             font: assets.load(TITLE_FONT).into(),
-            font_size: FontSize::Px(size),
+            font_size: FontSize::Px(size * share),
             ..default()
         };
         (amount, Text::default(), font, TextColor(color), TextLayout::no_wrap())
@@ -60,20 +77,20 @@ fn build(mut commands: Commands, assets: Res<AssetServer>) {
     let plate = || {
         let node = Node {
             align_items: AlignItems::Center,
-            column_gap: px(6),
-            padding: UiRect::axes(px(12), px(2)),
-            border_radius: BorderRadius::all(px(8)),
+            column_gap: px(6.0),
+            padding: UiRect::axes(px(12.0), px(2.0)),
+            border_radius: BorderRadius::all(px(8.0)),
             ..default()
         };
         (node, BackgroundColor(CHARCOAL.with_alpha(PLATE)))
     };
-    let coin = Node { width: px(20), height: px(20), ..default() };
+    let coin = Node { width: px(20.0), height: px(20.0), ..default() };
     let phone = Node {
-        width: px(12),
-        height: px(20),
-        margin: UiRect::left(px(12)),
-        border: UiRect { top: px(3), bottom: px(5), left: px(2), right: px(2) },
-        border_radius: BorderRadius::all(px(2)),
+        width: px(12.0),
+        height: px(20.0),
+        margin: UiRect::left(px(12.0)),
+        border: UiRect { top: px(3.0), bottom: px(5.0), left: px(2.0), right: px(2.0) },
+        border_radius: BorderRadius::all(px(2.0)),
         ..default()
     };
     commands.spawn((
@@ -84,7 +101,7 @@ fn build(mut commands: Commands, assets: Res<AssetServer>) {
             width: percent(100),
             flex_direction: FlexDirection::Column,
             align_items: AlignItems::Center,
-            row_gap: px(6),
+            row_gap: px(6.0),
             ..default()
         },
         Visibility::Hidden,
@@ -131,11 +148,53 @@ impl Amount {
     }
 }
 
+/// Puts the money at its place, past the small map when it would cover it.
 fn fit(
-    window: Single<&Window, (With<PrimaryWindow>, Changed<Window>)>,
+    window: Single<Ref<Window>, With<PrimaryWindow>>,
+    map: Option<Res<SmallMapArea>>,
+    (page, dashboard): (Option<Res<Page>>, Res<Dashboard>),
     mut money: Single<&mut Node, With<Money>>,
 ) {
-    money.top = px(if window.width() < NARROW { UNDER_THE_MAP } else { TOP });
+    let moved = map.as_ref().is_some_and(|map| map.is_changed());
+    let turned = page.as_ref().is_some_and(|page| page.is_changed());
+    let changed = window.is_changed() || dashboard.is_changed() || moved || turned;
+    if !changed && !money.is_added() {
+        return;
+    }
+    let place = dashboard.money_place;
+    // While the player changes the dashboard, the money lies beside the page.
+    let covered = page.filter(|page| page.previews()).map_or(0.0, |page| page.covers());
+    let left = covered * window.width();
+    let screen = window.size() - Vec2::X * left;
+    let map = map.map_or(Rect::default(), |map| map.0);
+    let map = Rect::from_corners(map.min - Vec2::X * left, map.max - Vec2::X * left);
+    let from_the_edge = px(from_the_edge(place, dashboard.money_size, screen, map));
+    let side = if place == MoneyPlace::TopLeft { side(screen.x) } else { 0.0 };
+    (money.top, money.bottom) =
+        if place == MoneyPlace::Bottom { (auto(), from_the_edge) } else { (from_the_edge, auto()) };
+    money.padding.left = px(left + side);
+    money.align_items =
+        if place == MoneyPlace::TopLeft { AlignItems::Start } else { AlignItems::Center };
+}
+
+/// How far the money is from the edge of the screen above it, or under it at the bottom.
+fn from_the_edge(place: MoneyPlace, size: Size, screen: Vec2, map: Rect) -> f32 {
+    let half_width = HALF_WIDTH * size.share();
+    let middle = match place {
+        MoneyPlace::TopLeft => side(screen.x) + half_width,
+        MoneyPlace::Top | MoneyPlace::Bottom => screen.x / 2.0,
+    };
+    let bottom = place == MoneyPlace::Bottom;
+    let same_edge = (map.center().y > screen.y / 2.0) == bottom;
+    let beside =
+        map.max.x + APART <= middle - half_width || map.min.x - APART >= middle + half_width;
+    if map.is_empty() || !same_edge || beside {
+        TOP
+    } else if bottom {
+        screen.y - map.min.y + APART
+    } else {
+        map.max.y + APART
+    }
 }
 
 /// Which change shows, and how long it has.
@@ -148,7 +207,7 @@ struct Shown {
 fn show(
     time: Res<Time>,
     purse: Res<Purse>,
-    page: Option<Res<Page>>,
+    (page, dashboard): (Option<Res<Page>>, Res<Dashboard>),
     bike: Single<&LinearVelocity, With<Bike>>,
     mut shown: Local<Shown>,
     mut money: Single<&mut Visibility, With<Money>>,
@@ -162,17 +221,25 @@ fn show(
     let changed = shown.since <= SHOWN_SECONDS;
     let stopped = bike.length() < STOPPED;
     let seen = |yes| if yes { Visibility::Inherited } else { Visibility::Hidden };
-    // A new player has no money to look at yet.
-    money.set_if_neq(seen(riding(page) && purse.changes() > 0 && (changed || stopped)));
-    change.set_if_neq(seen(changed));
+    let previews = page.as_ref().is_some_and(|page| page.previews());
+    let shows = match dashboard.money {
+        MoneyShows::Always => true,
+        // The player sees where it goes.
+        MoneyShows::Changes if previews => true,
+        // A new player has no money to look at yet.
+        MoneyShows::Changes => purse.changes() > 0 && (changed || stopped),
+        MoneyShows::Never => false,
+    };
+    money.set_if_neq(seen((previews || riding(page)) && shows));
+    // `Shown` also starts at zero, before any change.
+    change.set_if_neq(seen(changed && purse.changes() > 0));
 }
 
 fn write(purse: Res<Purse>, mut texts: Query<(&Amount, &mut Text)>) {
-    if !purse.is_changed() {
-        return;
-    }
     for (amount, mut text) in &mut texts {
-        text.0 = amount.text(&purse);
+        if purse.is_changed() || text.is_added() {
+            text.0 = amount.text(&purse);
+        }
     }
 }
 
@@ -197,5 +264,19 @@ mod tests {
         assert_eq!(Amount::LastChange.text(&purse), "\u{2212}1\u{a0}050\u{a0}FCFA");
         assert_eq!(Amount::Cash.text(&purse), "0");
         assert_eq!(Amount::Mobile.text(&purse), "\u{2212}650");
+    }
+
+    #[test]
+    fn the_money_stays_clear_of_the_small_map() {
+        let map = |x: f32, y: f32, side: f32| Rect::new(x, y, x + side, y + side);
+        let (sideways, upright) = (Vec2::new(844.0, 390.0), Vec2::new(360.0, 740.0));
+        let edge = |place, screen, map| from_the_edge(place, Size::default(), screen, map);
+        assert_eq!(edge(MoneyPlace::Top, sideways, map(60.0, 16.0, 100.0)), TOP);
+        assert_eq!(edge(MoneyPlace::Top, sideways, map(60.0, 16.0, 260.0)), 284.0);
+        assert_eq!(edge(MoneyPlace::Top, upright, map(12.0, 16.0, 100.0)), 124.0);
+        assert_eq!(edge(MoneyPlace::Top, upright, map(16.0, 624.0, 100.0)), TOP);
+        assert_eq!(edge(MoneyPlace::TopLeft, sideways, map(60.0, 16.0, 100.0)), 124.0);
+        assert_eq!(edge(MoneyPlace::TopLeft, sideways, Rect::default()), TOP);
+        assert_eq!(edge(MoneyPlace::Bottom, upright, map(16.0, 624.0, 100.0)), 124.0);
     }
 }

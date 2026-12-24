@@ -153,7 +153,10 @@ traffic pays for it. Before the first ride, the game waits.
 The page is a rail on the left, as high as the window, and the street stays in sight beside it. When
 the full screen is on, the page covers the whole screen.
 
-| Row | Values |
+The page has two tabs, the settings and the dashboard. A press, Tab, or a shoulder button of a gamepad
+goes to the other one.
+
+| Row of the settings | Values |
 |---|---|
 | Camera | The six cameras above |
 | Picture | The three [quality tiers](quality.md). What each one draws depends on the platform |
@@ -162,6 +165,19 @@ the full screen is on, the page covers the whole screen.
 | Up and down | Normal or inverted |
 | Thumbs | Normal or swapped |
 | Language | French or English, for this page, the words of the hints and what people say. The first start uses French |
+
+The dashboard is what lies over the street during a ride. While the player changes it, the small map
+and the money show beside the page. A page that covers the screen has no room for them.
+
+| Row of the dashboard | Values |
+|---|---|
+| Map | The small map: hidden, or 75% to 200%. M opens the large one in any case |
+| Map position | Bottom left, bottom right or top left. Only when no thumb needs the corners, on a screen at least 361 px high |
+| Money | At times (when it changes and while the bike has stopped), always, or never |
+| Money size | 75% to 200% |
+| Money position | Top, top left or bottom. It stays clear of the small map |
+| Thumb hints | Yes or no. The marks under the thumbs stay |
+| Faces | Yes or no, for the worried and the angry face above a client |
 
 Up and down go to another row, and left and right change it. A finger or the mouse presses the
 arrows of a row. The game keeps each other choice in the same place as [the quality tier](quality.md).
@@ -188,15 +204,45 @@ puts the plate over white, the worst street.
 
 ## The map
 
-It is small, at the top left. A touch makes it large and stops the ride. The driver stays in its
-middle, and it turns with him.
+The small map is a circle over the street. It turns with the driver and keeps him in its middle. A
+click, a touch or M opens it over the whole screen and stops the ride. There, north is at the top.
 
 | What | When it shows |
 |---|---|
-| The main street, the road out and the heavy axis | From the first day |
-| Any other street, as a shortcut | Once the driver was on it, 15 m from every crossing. The game keeps it in the same place as [the quality tier](quality.md) |
+| Houses, trees and the goods of the traders | Always |
+| The main street and the road out, in yellow, and the heavy axis, in orange | From the first day |
+| Any other street, as a shortcut: white, or brown dashes for an earth road | Once the driver was on it, 15 m from every crossing |
+| The road that the driver already rode, in blue | From then on, in steps of 10 m |
+| A blue tick | At each shop, bar, bank, kiosk or repair shop where he stopped, and where a client got off. The nearest 48 |
+| Shops, bars and banks | Always, as many as have room. A larger map shows more |
+| The kiosk | Always |
 | The repair shop | Always. When it is far, its sign waits at the edge |
 | Where the client on the bike goes | While a client sits there. When it is far, its sign waits at the edge |
+| The point that the player picked, a red flag | Until the driver is 12 m from it. When it is far, its sign waits at the edge |
+| The names of the streets | On the large map, when there is room. The team has not chosen them yet |
+
+The game keeps the shortcuts, the ridden roads, the visited places and the picked point in the same
+place as [the quality tier](quality.md).
+
+On the large map:
+
+| Input | What it does |
+|---|---|
+| A tap or a click | Pick a point. Within 30 m of a known road, the point is on the road. A tap on the flag takes it away |
+| One finger or the mouse, dragged | Move the map |
+| Two fingers, or the mouse wheel | Zoom |
+| The buttons +, – and the arrow | Zoom, and go back to the driver |
+| Arrows or WASD, + and – | Move the map, and zoom |
+| Space | Pick the point under the cross in the middle |
+| Gamepad left stick, triggers and South | Move the map, zoom, and pick the point under the cross |
+| M, Escape, P or Enter, or Start or East on a gamepad | Go back to the ride |
+
+On a computer the small map is at the bottom left, unless [the settings](#the-settings-page) move it.
+While the thumbs need the lower corners, on a
+touchscreen or for the hints of a gamepad, it is at the top left.
+
+The map is a drawing of the streets and the buildings in `crates/sim/src/map.rs`, in the manner of a
+printed street map. It uses no map data from the real world. `crates/game/src/mini_map/paper.rs` draws it at the start, at 2 pixels for each metre.
 
 It never shows the police or the bandits. A client who plans to flee has a place to go too, so the
 map gives nobody away.
@@ -208,7 +254,7 @@ on. Every client pays the same fare.
 The client is there within 15 m, and pays when the bike stops. A driver who rides more than 40 m
 past has to come back.
 
-The three signs in `crates/game/assets/icons` are `icons/map-*.svg` of `benskin-assets`, drawn at 96
+The nine signs in `crates/game/assets/icons` are `icons/map-*.svg` of `benskin-assets`, drawn at 96
 by 96 pixels.
 `money.png` is `icons/money.svg`, drawn at 64 by 64 pixels.
 The three `picture-*.png` beside them are drawings for [the first start](quality.md#pick-a-tier).
