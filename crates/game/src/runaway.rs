@@ -14,6 +14,7 @@ use crate::{
     bike::{self, Bike},
     client::{self, Client, Passenger},
     ground::{Shape, Town},
+    on_foot::OnFoot,
 };
 
 /// The runner starts this far to the side for each metre ahead, so the player sees them go.
@@ -142,18 +143,24 @@ pub(crate) fn jump_off(
     }
 }
 
+/// The bike, and the driver while he is off it.
+type Players<'w, 's> =
+    (Single<'w, 's, Ridden, With<Bike>>, Option<Single<'w, 's, Ridden, With<OnFoot>>>);
+type NotThePlayer = (Without<Bike>, Without<OnFoot>);
+
 pub(crate) fn run(
     mut commands: Commands,
     time: Res<Time>,
     (shape, town, prices): (Res<Shape>, Res<Town>, Res<Prices>),
-    bike: Single<Ridden, With<Bike>>,
+    (bike, walker): Players,
     mut clients: Query<&mut Client>,
-    mut runners: Query<(Entity, &mut Runner, &mut Transform), Without<Bike>>,
+    mut runners: Query<(Entity, &mut Runner, &mut Transform), NotThePlayer>,
     mut over: MessageWriter<ChaseOver>,
 ) {
-    let (bike, velocity) = *bike;
+    // The driver can also run after them.
+    let (player, velocity) = walker.map_or(*bike, |walker| *walker);
     let driver = Pursuer {
-        place: (bike.translation.x, bike.translation.z),
+        place: (player.translation.x, player.translation.z),
         velocity: (velocity.x, velocity.z),
     };
     let (longest, seconds) = (prices.0.time.chase, time.delta_secs());
@@ -176,7 +183,7 @@ pub(crate) fn run(
                 if end == End::Gone {
                     runner.rule.run(&driver, [], bounds, longest, seconds);
                 }
-                let far = place.translation.distance(bike.translation) > OUT_OF_MIND;
+                let far = place.translation.distance(player.translation) > OUT_OF_MIND;
                 if far || (end == End::Gone && runner.since > HIDDEN_AFTER) {
                     commands.entity(entity).despawn();
                 }

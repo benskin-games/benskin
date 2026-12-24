@@ -14,11 +14,7 @@ use benskin_sim::{
 use benskin_streaming::domain::near::Band;
 use bevy::prelude::*;
 
-use crate::{
-    bike::{self, Bike},
-    street,
-    work::Work,
-};
+use crate::{bike, on_foot::Player, street, work::Work};
 
 /// Length of a piece along its street, in metres.
 pub const PIECE_LENGTH: f32 = 20.0;
@@ -408,15 +404,15 @@ fn spawn(mut commands: Commands, town: Res<Town>) -> Result {
     Ok(())
 }
 
-/// Makes the stretches near the bike, and removes the ones far from it. Where the bike is decides
+/// Makes the stretches near the player, and removes the ones far from it. Where the player is decides
 /// when a stretch appears, never how fast the other thread works: the same ride stays the same.
 fn load_around_the_bike(
     mut commands: Commands,
     shape: Res<Shape>,
-    bike: Single<&Transform, With<Bike>>,
+    player: Player,
     mut stretches: Query<&mut Stretch>,
 ) -> Result {
-    let Vec3 { x, z, .. } = bike.translation;
+    let Vec3 { x, z, .. } = player.place().translation;
     for mut stretch in &mut stretches {
         let distance = stretch.area.distance(x, z);
         let is_here = matches!(stretch.state, State::Here(_));

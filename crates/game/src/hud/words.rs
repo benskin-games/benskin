@@ -1,13 +1,11 @@
 //! What each hint of the first rides says, on a dark plate above its mark. The hand of the player
 //! comes from below, so nothing is written there.
 
-use avian3d::prelude::LinearVelocity;
 use benskin_sim::story::Language;
 use bevy::{input::touch::Touches, prelude::*, window::PrimaryWindow};
 
-use super::{Finger, Learned, MARK_RADIUS, SAFE_SIDE, SwapHint, fingers, hint_place};
+use super::{Finger, Learned, MARK_RADIUS, Ride, SAFE_SIDE, SwapHint, fingers, hint_place};
 use crate::{
-    bike::Bike,
     look::Device,
     settings::Spoken,
     settings_page::{Page, SMALL, TITLE_FONT, in_language, riding},
@@ -140,12 +138,12 @@ fn show(
     (page, device, spoken): (Option<Res<Page>>, Res<Device>, Res<Spoken>),
     (learned, hint, halves): (Res<Learned>, Res<SwapHint>, Res<Halves>),
     touches: Res<Touches>,
-    bike: Single<&LinearVelocity, With<Bike>>,
+    (bike, walkers): Ride,
     window: Single<&Window, With<PrimaryWindow>>,
     mut plates: Query<(&Lesson, &mut Node, &mut Visibility)>,
     mut texts: Query<(&Says, &mut Text)>,
 ) {
-    let teaches = riding(page) && *device == Device::Touch;
+    let teaches = riding(page) && walkers.is_empty() && *device == Device::Touch;
     let swaps = hint.shows(*learned, bike.length());
     let fingers = fingers(&touches);
     for (lesson, mut node, mut visibility) in &mut plates {

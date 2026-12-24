@@ -1,4 +1,4 @@
-//! Models that walk: animals, the passengers, and the man who pushes a handcart. Their feet and their wheels follow
+//! Models that walk: animals, the passengers, the driver off his bike, and the man who pushes a handcart. Their feet and their wheels follow
 //! the way they really go. `assets/models/SOURCES.txt` says where the models come from.
 //!
 //! Until a model is loaded, when it is missing, and far away on the lowest tier, a plain shape stands
@@ -61,6 +61,8 @@ pub enum Model {
     Handcart,
     /// The man who pushes the cart.
     Pusher,
+    /// The driver, off his bike.
+    Driver,
     /// Someone who waits at the side of the street, rides or runs away.
     Passenger(Passenger),
 }
@@ -72,7 +74,7 @@ type Movement = (&'static str, f32);
 impl Model {
     /// Every model.
     pub fn all() -> impl Iterator<Item = Self> {
-        [Self::Zebu, Self::Goat, Self::Hen, Self::Handcart, Self::Pusher]
+        [Self::Zebu, Self::Goat, Self::Hen, Self::Handcart, Self::Pusher, Self::Driver]
             .into_iter()
             .chain(Passenger::ALL.map(Self::Passenger))
     }
@@ -86,6 +88,7 @@ impl Model {
             Self::Hen => "models/hen.glb",
             Self::Handcart => "models/handcart.glb",
             Self::Pusher => "models/handcart-pusher.glb",
+            Self::Driver => "models/driver.glb",
             Self::Passenger(who) => match who {
                 Passenger::LateStudent => "models/passenger-late-student.glb",
                 Passenger::MarketTrader => "models/passenger-market-trader.glb",
@@ -121,6 +124,7 @@ impl Model {
         match self {
             Self::Zebu | Self::Goat => Some("idle"),
             Self::Hen => Some("peck"),
+            Self::Driver => Some("wait"),
             Self::Passenger(_) => Some(WAVE),
             Self::Handcart | Self::Pusher => None,
         }
@@ -132,6 +136,7 @@ impl Model {
             Self::Goat => Some(("walk", 0.5)),
             Self::Hen => Some(("walk", 0.2)),
             Self::Pusher => Some(("push", 1.42)),
+            Self::Driver => Some(("walk", 1.44)),
             Self::Passenger(who) => Some(("walk", steps(who).0)),
             Self::Handcart => None,
         }
@@ -142,6 +147,7 @@ impl Model {
             Self::Zebu => Some(("run", 6.8)),
             Self::Goat => Some(("run", 2.8)),
             Self::Hen => Some(("run", 0.89)),
+            Self::Driver => Some(("run", 5.09)),
             Self::Passenger(who) => Some(("run", steps(who).1)),
             Self::Handcart | Self::Pusher => None,
         }

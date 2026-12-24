@@ -9,6 +9,7 @@ pub mod day;
 pub mod hazard;
 pub mod known;
 pub mod map;
+pub mod on_foot;
 pub mod parts;
 pub mod passenger;
 pub mod quality;

@@ -15,6 +15,7 @@ use bevy::{
 use crate::{
     bike::{Bike, Controls},
     look::Device,
+    on_foot::{OnFoot, on_the_bike},
     settings_page::riding,
     sign::SignPlugin,
     touch::Halves,
@@ -126,11 +127,18 @@ impl Plugin for HudPlugin {
             // After the input is read, and before the bike moves.
             .add_systems(
                 RunFixedMainLoop,
-                pinch.in_set(RunFixedMainLoopSystems::BeforeFixedMainLoop).run_if(riding),
+                pinch
+                    .in_set(RunFixedMainLoopSystems::BeforeFixedMainLoop)
+                    .run_if(riding)
+                    .run_if(on_the_bike),
             )
             .add_systems(
                 Update,
-                (swap_halves, (learn, time_swap_hint).chain().run_if(riding), fit_lines_to_screen),
+                (
+                    swap_halves,
+                    (learn, time_swap_hint).chain().run_if(riding).run_if(on_the_bike),
+                    fit_lines_to_screen,
+                ),
             )
             .add_systems(
                 PostUpdate,
@@ -276,11 +284,15 @@ fn fingers(touches: &Touches) -> Vec<Finger> {
 /// A line through these points of the screen.
 type Stroke = Vec<Vec2>;
 
+/// How fast the bike goes, and whether the driver is off it.
+type Ride<'w, 's> =
+    (Single<'w, 's, &'static LinearVelocity, With<Bike>>, Query<'w, 's, (), With<OnFoot>>);
+
 fn draw(
     mut gizmos: Gizmos<Overlay>,
     (touches, halves): (Res<Touches>, Res<Halves>),
     (device, learned, hint): (Res<Device>, Res<Learned>, Res<SwapHint>),
-    bike: Single<&LinearVelocity, With<Bike>>,
+    (bike, walkers): Ride,
     window: Single<&Window, With<PrimaryWindow>>,
     camera: Single<(&Camera, &GlobalTransform), With<Camera3d>>,
 ) {
@@ -291,12 +303,14 @@ fn draw(
     let in_front = |at: Vec2| Some(camera.viewport_to_world(place, at).ok()?.get_point(1.0));
     let marks = fingers.iter().map(|finger| ring(finger.position, MARK_RADIUS));
     let under_thumbs = if *device == Device::Touch { &fingers[..] } else { &[][..] };
-    let mut hints = if device.shows_hints() {
+    // The hints are about the bike.
+    let rides = walkers.is_empty();
+    let mut hints = if rides && device.shows_hints() {
         hints(*learned, *halves, under_thumbs, window.size())
     } else {
         Vec::new()
     };
-    if *device == Device::Touch && hint.shows(*learned, bike.length()) {
+    if rides && *device == Device::Touch && hint.shows(*learned, bike.length()) {
         hints.extend(swap_hint(window.size()));
     }
     for stroke in marks.chain(hints) {

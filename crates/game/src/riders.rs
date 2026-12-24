@@ -21,6 +21,7 @@ use crate::{
     crossing::{self, Crossing},
     ground::Shape,
     hazard::{self, GOAT_SIZE, Goat, POTHOLE_SIZE, PUDDLE_SIZE, Pothole, Puddle},
+    on_foot::{self, OnFoot, Player},
     street,
 };
 
@@ -353,13 +354,13 @@ fn wait_somewhere_else(
     traffic: Res<Traffic>,
     shape: Res<Shape>,
     road: Res<RidersRoad>,
-    player: Single<Place, (With<Bike>, Without<Waving>)>,
+    player: Player<Without<Waving>>,
     mut clients: Query<WhoIsNext>,
 ) {
-    let road = road.now(player.translation.z);
+    let road = road.now(player.place().translation.z);
     for ((mut client, mut place, mut visibility), mut who) in &mut clients {
         // On a long road, the player left them behind.
-        let alone = (place.translation.z - player.translation.z).abs() > TOO_FAR_TO_WAIT;
+        let alone = (place.translation.z - player.place().translation.z).abs() > TOO_FAR_TO_WAIT;
         if client.waits() && alone && road != (-END, END) {
             client.away = Some(NOBODY_WAITS);
             visibility.set_if_neq(Visibility::Hidden);
@@ -369,7 +370,7 @@ fn wait_somewhere_else(
         client.away = Some(away);
         let next = Waving { number: client.number, turn: client.turn + 1, away: None };
         let there = next.place(&traffic, &shape, road);
-        let seen = there.translation.distance(player.translation) < NOBODY_APPEARS;
+        let seen = there.translation.distance(player.place().translation) < NOBODY_APPEARS;
         if away > NOBODY_WAITS && !seen {
             *who = next.who(&traffic);
             *client = next;
@@ -390,12 +391,12 @@ type Place = &'static Transform;
 fn come_near(
     mut commands: Commands,
     road: Res<RidersRoad>,
-    player: Single<Place, With<Bike>>,
+    player: Player,
     mut riders: Query<(Entity, &OtherRider, &Transform, &mut LinearVelocity, Has<Far>)>,
 ) {
-    let road = road.now(player.translation.z);
+    let road = road.now(player.place().translation.z);
     for (entity, rider, place, mut velocity, far) in &mut riders {
-        let near = NEAR.is_near(!far, place.translation.distance(player.translation))
+        let near = NEAR.is_near(!far, place.translation.distance(player.place().translation))
             && !rider.is_at_the_end(place, road);
         if near && far {
             velocity.0 = bike::heading(place) * rider.manner().pace();
@@ -414,17 +415,17 @@ fn start_again(
     traffic: Res<Traffic>,
     shape: Res<Shape>,
     road: Res<RidersRoad>,
-    player: Single<Place, (With<Bike>, Without<OtherRider>)>,
+    player: Player<Without<OtherRider>>,
     mut riders: Query<(Entity, &mut OtherRider, &mut Transform, &mut Visibility)>,
 ) {
-    let road = road.now(player.translation.z);
+    let road = road.now(player.place().translation.z);
     for (entity, mut rider, mut place, mut visibility) in &mut riders {
         if !rider.is_at_the_end(&place, road) {
             continue;
         }
         commands.entity(entity).insert((Far, Wobbling::default()));
         let start = if rider.towards > 0.0 { road.0 } else { road.1 };
-        let seen = (player.translation.z - start).abs() < OUT_OF_SIGHT;
+        let seen = (player.place().translation.z - start).abs() < OUT_OF_SIGHT;
         visibility.set_if_neq(if seen { Visibility::Hidden } else { Visibility::Inherited });
         if !seen {
             let OtherRider { towards, number, crossings, .. } = *rider;
@@ -493,12 +494,12 @@ fn look_around(
 
 /// Lets the riders whose turn it is choose their line, their speed and their signals.
 fn choose(
-    time: Res<Time>,
+    (time, bikes): (Res<Time>, Res<BikesNearby>),
     mut step: Local<u32>,
-    bikes: Res<BikesNearby>,
     mut riders: Query<Choosing, Without<Far>>,
     hazards: Hazards,
     crossings: Query<&Crossing>,
+    walker: Query<Place, With<OnFoot>>,
     clients: Query<(&Waving, Place)>,
 ) {
     *step = step.wrapping_add(1);
@@ -529,6 +530,12 @@ fn choose(
                 across: rider.across(member.across),
                 ahead: ahead(z),
                 half_width: member.who.size()[0] / 2.0,
+            }))
+            .chain(walker.iter().map(|walker| Hazard {
+                kind: HazardKind::Person,
+                across: rider.across(walker.translation.x),
+                ahead: ahead(walker.translation.z),
+                half_width: on_foot::RADIUS,
             }))
             .filter(|hazard| hazard.ahead.abs() < SEES)
             .collect();

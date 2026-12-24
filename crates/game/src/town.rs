@@ -7,10 +7,11 @@ use benskin_streaming::domain::near::Band;
 use bevy::prelude::*;
 
 use crate::{
-    bike::Bike,
     ground::{Shape, Streamed, Town},
     hazard::{pothole, puddle},
-    lamps, street,
+    lamps,
+    on_foot::Player,
+    street,
     weather::{self, Water, Wetness},
 };
 
@@ -97,14 +98,14 @@ fn appear(
     mut things: ResMut<Things>,
     shape: Res<Shape>,
     wetness: Res<Wetness>,
-    bike: Single<&Transform, With<Bike>>,
+    player: Player,
     mut started: Local<bool>,
 ) {
-    let bike = bike.translation.xz();
+    let player = player.place().translation.xz();
     let mut left = if *started { AT_ONCE } else { usize::MAX };
     *started = true;
     for (at, thing, entity) in &mut things.0 {
-        let near = thing.band().is_near(entity.is_some(), at.distance(bike));
+        let near = thing.band().is_near(entity.is_some(), at.distance(player));
         match *entity {
             Some(old) if !near => {
                 commands.entity(old).despawn();

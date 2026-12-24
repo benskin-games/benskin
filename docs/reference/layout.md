@@ -2,8 +2,8 @@
 
 | Path | Holds | Depends on |
 |---|---|---|
-| `crates/sim` | Rules of encounters, the map with its streets and buildings, the shape of the ground, how a bike rides, other moto-taxis, a touch between two bikes, what a hit does to a bench, people and animals who cross, potholes, puddles, goats, weather, client comfort, money, clients who flee, purchases, simulated days, the lines of the passengers, officers, bandits and runaway clients | No engine |
-| `crates/game` | App, bike, clients who get on, pay or flee, the purse and the kiosk, broken parts and the workshop, police checks, other moto-taxis, people and animals who cross, models of animals and passengers that walk, wave, ride and run, models of the houses, stalls and trees, uneven ground, the ground and the town around the bike, street with bumps, potholes, puddles and goats, the bank at the edge of the ground, wooden bench that breaks, street lamps, model of the bike and how it moves, model of the driver on it, light of each hour, sky, rain, splashes, spray and dust, the water that shines on a wet street and on puddles, cameras, input, settings and their page, marks and hints for the thumbs, signs above the clients, texture limits of each tier, frame log | Bevy, Avian, `crates/sim`, `crates/streaming` |
+| `crates/sim` | Rules of encounters, the map with its streets and buildings, the shape of the ground, how a bike rides, other moto-taxis, how fast the driver walks and runs, a touch between two bikes, what a hit does to a bench, people and animals who cross, potholes, puddles, goats, weather, client comfort, money, clients who flee, purchases, simulated days, the lines of the passengers, officers, bandits and runaway clients | No engine |
+| `crates/game` | App, bike, clients who get on, pay or flee, the purse and the kiosk, broken parts and the workshop, police checks, other moto-taxis, people and animals who cross, models of animals and passengers that walk, wave, ride and run, models of the houses, stalls and trees, uneven ground, the ground and the town around the bike, street with bumps, potholes, puddles and goats, the bank at the edge of the ground, wooden bench that breaks, street lamps, model of the bike and how it moves, model of the driver on it, the driver who gets off and walks, light of each hour, sky, rain, splashes, spray and dust, the water that shines on a wet street and on puddles, cameras, input, settings and their page, marks and hints for the thumbs, signs above the clients, texture limits of each tier, frame log | Bevy, Avian, `crates/sim`, `crates/streaming` |
 | `crates/game/assets` | The clean models with the other coats of the zebu, and `SOURCES.txt`: where each one comes from. `just` adds [the font](#the-settings-page) | `benskin-assets` |
 | `crates/streaming` | [Texture streaming](texture-streaming.md), and what is near the viewer. Knows nothing about Benskin | Bevy |
 | `crates/bake` | The tool that turns each texture into every size, with BC7 and ETC2 encoders | Bevy, for PNG and KTX2 |
@@ -62,6 +62,7 @@ number from 7 to 22:
 | Gamepad left trigger | Brake. Once the bike has stopped, hold to reverse slowly |
 | Gamepad right stick | Look around |
 | Gamepad right stick, pressed | Look back behind the bike |
+| E, or the upper button of a gamepad | Get off the bike once it has stopped, and get back on beside it |
 | N, not in release builds | Skip to the next change of weather |
 | H, not in release builds | Skip one hour, and go from the night back to the morning |
 | Escape or P, or Start on a gamepad | Open or close [the settings page](#the-settings-page) |
@@ -74,6 +75,14 @@ number from 7 to 22:
 | Both thumbs, landed together and at rest, when the bike has stopped | The bike waits one second, or as long as the hint to swap shows, then accelerates |
 | 1, 2, 3 | Pick the low, medium or high [quality tier](quality.md) |
 | F1 | Go to the next quality tier |
+
+On foot, these controls move the driver, and nothing else changes place on the screen:
+
+| Key | Action |
+|---|---|
+| Arrows, or W, A, S and D | Run that way, as seen by the camera |
+| Left Shift, held with them | Walk |
+| Left thumb, dragged, or the left stick | Walk that way. Further out, the driver runs |
 
 Looking around never changes where the bike goes. The camera glides around the bike at the same
 distance. Two seconds after the last look input, it comes back gently behind the moving bike.
@@ -90,6 +99,8 @@ the way brings the camera closer instead.
 | 3/4 view | 7 m away, behind and to the right, so that the side of the bike shows |
 | From above | 16 m above |
 | Driver's eyes | Above the handlebar, with a wider picture. It leans a little with the bike |
+
+On foot, each camera follows the driver in place of the bike. The driver's eyes become the close-up.
 
 ## The settings page
 
@@ -127,16 +138,19 @@ off after 120 m, wherever that is.
 
 The two signs in `crates/game/assets/icons` are `icons/map-*.svg` of `benskin-assets`, drawn at 96
 by 96 pixels.
+`get-off.png` and `get-on.png` are the icons of the same names, at the same size.
 `money.png` is `icons/money.svg`, drawn at 64 by 64 pixels.
 The three `picture-*.png` beside them are drawings for [the first start](quality.md#pick-a-tier).
 
 ## On the screen
 
-The game draws one button, and the map.
+The game draws two buttons, and the map.
 
 | What | When |
 |---|---|
 | The button that opens the settings | At the top right, while the bike has stopped |
+| The button to get off | At the right, while the bike has stopped |
+| The button to get back on | At the same place, while the driver on foot is beside the bike |
 | A thin, light mark | Under each thumb that touches the screen |
 | Hints for the thumbs | Follow the last device used. Touch shows them under the thumbs. A gamepad shows them at rest. The keyboard shows none. They stop once the player has steered, accelerated and braked, or has used the keyboard. They come back when the game starts again |
 | The hint to swap the thumbs | Once, for three seconds, when the bike stops, the device is touch, and the player knows the other gestures |

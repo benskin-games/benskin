@@ -12,6 +12,8 @@ use benskin::{
     look::{Captured, LookPlugin, LookSettings, MemoryLookStore},
     mini_map::{Found, MiniMapPlugin},
     money_plate::MoneyPlatePlugin,
+    on_foot::{OnFoot, Steps},
+    on_foot_view::SeatButtonPlugin,
     police::Check,
     purse::Purse,
     quality::{MemoryQualityStore, QualityChoice, QualityPlugin, QualityStore},
@@ -75,6 +77,7 @@ fn app_with(tier: MemoryQualityStore, map: MemoryStore, asks: bool) -> App {
             HintWordsPlugin,
             MiniMapPlugin::new(map),
             MoneyPlatePlugin,
+            SeatButtonPlugin,
         ))
         .insert_resource(TimeUpdateStrategy::ManualDuration(Duration::from_millis(16)))
         .insert_resource(Shape(Relief::flat()))
@@ -218,6 +221,64 @@ fn the_button_shows_only_while_the_bike_has_stopped() {
     touch(&mut app, TouchPhase::Started, SCREEN * 0.75);
     frames(&mut app, 90);
     assert!(!button(&mut app, Press::Open).1);
+}
+
+/// Where the driver is off the bike.
+fn walker(app: &mut App) -> Option<Vec3> {
+    let world = app.world_mut();
+    let mut walkers = world.query_filtered::<&Transform, With<OnFoot>>();
+    walkers.single(world).ok().map(|place| place.translation)
+}
+
+#[test]
+fn one_button_gets_off_and_on_and_its_finger_never_walks() {
+    let mut app = new_app();
+    let (at, visible) = button(&mut app, Press::ChangeSeat);
+    assert!(visible && SCREEN.x - at.x > 72.0, "{at}");
+    touch(&mut app, TouchPhase::Started, at);
+    frames(&mut app, 10);
+    assert!(walker(&mut app).is_some());
+    assert_eq!(*app.world().resource::<Steps>(), Steps::default());
+    touch(&mut app, TouchPhase::Ended, at);
+    assert_eq!(button(&mut app, Press::ChangeSeat), (at, true), "the button never moves");
+    press(&mut app, Press::ChangeSeat);
+    frames(&mut app, 5);
+    assert_eq!(walker(&mut app), None);
+}
+
+#[test]
+fn the_button_leaves_while_the_bike_rides_or_is_far() {
+    let mut app = new_app();
+    touch(&mut app, TouchPhase::Started, SCREEN * 0.75);
+    frames(&mut app, 60);
+    assert!(!button(&mut app, Press::ChangeSeat).1);
+
+    let mut app = new_app();
+    tap(&mut app, KeyCode::KeyE);
+    let thumb = Vec2::new(200.0, 300.0);
+    touch(&mut app, TouchPhase::Started, thumb);
+    touch(&mut app, TouchPhase::Moved, thumb - Vec2::Y * 80.0);
+    frames(&mut app, 120);
+    assert!(!button(&mut app, Press::ChangeSeat).1);
+}
+
+#[test]
+fn the_left_thumb_walks_and_the_camera_follows_him() {
+    let mut app = new_app();
+    app.insert_resource(CameraMode::Driver);
+    tap(&mut app, KeyCode::KeyE);
+    frames(&mut app, 60);
+    let from = walker(&mut app).unwrap();
+    let thumb = Vec2::new(200.0, 300.0);
+    touch(&mut app, TouchPhase::Started, thumb);
+    touch(&mut app, TouchPhase::Moved, thumb - Vec2::Y * 80.0);
+    frames(&mut app, 180);
+    let to = walker(&mut app).unwrap();
+    assert!(to.z < from.z - 10.0, "he went from {from} to {to}");
+    // Nobody sees through his eyes on foot: the camera goes behind him.
+    let camera = camera(&mut app);
+    let away = camera.translation - to;
+    assert!((3.0..7.0).contains(&away.length()) && away.z > 2.0, "{away}");
 }
 
 #[test]

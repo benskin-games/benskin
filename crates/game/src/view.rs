@@ -6,6 +6,7 @@ use avian3d::prelude::{LinearVelocity, RigidBody, Sensor, SpatialQuery, SpatialQ
 use benskin_sim::{
     comfort::Mood,
     map::Map,
+    on_foot::{Push, WALKS_UP_TO},
     relief::{Relief, Surface},
 };
 use benskin_streaming::plugin::{StreamingPlugin, StreamingViewer};
@@ -30,6 +31,7 @@ use crate::{
     ground::{self, Grid, Ground, Piece, Road, Shape, Stretch, Town, Yards},
     hazard::{self, Puddle},
     look::{self, Captured, Device, Look as CameraLook, LookInput, LookSettings, Pad},
+    on_foot::{self, OnFoot, Steps},
     passenger_view::Sits,
     settings_page::{self, Page, PageInput},
     sky::SkyPlugin,
@@ -254,6 +256,7 @@ fn read_input(
     halves: Option<Res<Halves>>,
     mut controls: ResMut<Controls>,
     look_input: Option<ResMut<LookInput>>,
+    (steps, walkers): (Option<ResMut<Steps>>, Query<(), With<OnFoot>>),
     device: Option<ResMut<Device>>,
     captured: Option<ResMut<Captured>>,
     was_used: Option<ResMut<WasUsed>>,
@@ -261,10 +264,12 @@ fn read_input(
     let keyboard = keyboard_controls(&keys);
     let halves = halves.map_or_else(Halves::default, |halves| *halves);
     let touching = touches.iter().next().is_some();
-    let fingers = touches.iter().map(|touch| {
-        let shift = halves.shift(touch.start_position(), window.width());
-        (touch.id(), touch.start_position() + shift, touch.position() + shift)
-    });
+    let fingers = || {
+        touches.iter().map(|touch| {
+            let shift = halves.shift(touch.start_position(), window.width());
+            (touch.id(), touch.start_position() + shift, touch.position() + shift)
+        })
+    };
     // A pad with a resting stick that drifts must not take over from the keyboard.
     let pad = gamepads.iter().map(Pad::read).find(Pad::used).unwrap_or_default();
     let pad_active = pad.used();
@@ -323,8 +328,23 @@ fn read_input(
         was_used.touch = touching;
     }
 
-    *controls = if touching {
-        touch::controls(fingers, window.size()).unwrap_or(keyboard)
+    let on_foot = !walkers.is_empty();
+    if let Some(mut steps) = steps {
+        let push = if !on_foot {
+            Push::default()
+        } else if touching {
+            touch::steps(fingers(), window.size())
+        } else if next == Device::Gamepad {
+            pad.steps()
+        } else {
+            keyboard_steps(&keys)
+        };
+        steps.set_if_neq(Steps(push));
+    }
+    *controls = if on_foot {
+        Controls::default()
+    } else if touching {
+        touch::controls(fingers(), window.size()).unwrap_or(keyboard)
     } else if next == Device::Gamepad {
         pad.controls()
     } else {
@@ -351,6 +371,15 @@ fn keyboard_controls(keys: &ButtonInput<KeyCode>) -> Controls {
         throttle: if slowly { SLOW_THROTTLE } else { throttle },
         steer: axis([KeyCode::ArrowLeft, KeyCode::KeyA], [KeyCode::ArrowRight, KeyCode::KeyD]),
     }
+}
+
+/// The same keys walk. Shift, which rides slowly, also keeps him from running.
+fn keyboard_steps(keys: &ButtonInput<KeyCode>) -> Push {
+    let Controls { throttle, steer } = keyboard_controls(keys);
+    let push = Vec2::new(-steer, if throttle > 0.0 { 1.0 } else { throttle });
+    let most = if keys.pressed(SLOW_KEY) { WALKS_UP_TO } else { 1.0 };
+    let push = push.normalize_or_zero() * most;
+    Push { right: push.x, ahead: push.y }
 }
 
 /// The grey-box shape and colour of every `Body`.
@@ -827,6 +856,7 @@ fn look_around(
     bike: Option<Single<&LinearVelocity, With<Bike>>>,
     mut look: ResMut<CameraLook>,
 ) {
+    // On foot the bike stands still, so the view stays where the player turned it: that is ahead.
     let moving = bike.is_some_and(|speed| speed.length() > BIKE_STOPPED);
     let next = look::step(*look, *input, *settings, moving, time.delta_secs());
     if *look != next {
@@ -841,6 +871,9 @@ type BikePlace<'w, 's> = Single<
     (Entity, &'static Transform, Option<&'static Moving>),
     (With<Bike>, Without<Camera3d>),
 >;
+
+/// The driver off the bike.
+type Walker = (Entity, &'static OnFoot, &'static Transform);
 
 /// Where the camera is on its way around the bike. It moves along a circle: a straight way to the
 /// other side would pass through the bike.
@@ -904,16 +937,27 @@ pub(crate) fn follow(
     clock: CameraClock,
     (look, mode, page): (Res<CameraLook>, Res<CameraMode>, Option<Res<Page>>),
     bike: BikePlace,
+    walker: Option<Single<Walker, Without<Camera3d>>>,
     camera: Single<(&mut Transform, &mut Projection), With<Camera3d>>,
     mut orbit: Local<Option<Orbit>>,
-    spatial: SpatialQuery,
-    solids: Solids,
+    (spatial, solids): (SpatialQuery, Solids),
 ) {
     let (bike_entity, bike, moving) = *bike;
     let (mut camera, mut projection) = camera.into_inner();
-    // Without the pitch of the bike, or each bump would swing the camera.
-    let ahead = bike::heading(bike);
-    let heading = (-ahead.x).atan2(-ahead.z);
+    let walker = walker.map(|walker| *walker);
+    let (place, heading) = match walker {
+        // As high above the ground as the middle of the bike.
+        Some((_, driver, place)) => {
+            let down = Vec3::Y * (on_foot::HEIGHT - bike::SIZE.y) / 2.0;
+            (place.translation - down, driver.view)
+        }
+        // Without the pitch of the bike, or each bump would swing the camera.
+        None => {
+            let ahead = bike::heading(bike);
+            (bike.translation, (-ahead.x).atan2(-ahead.z))
+        }
+    };
+    let from_his_eyes = *mode == CameraMode::Driver && walker.is_none();
     let orbit = orbit.get_or_insert_with(|| {
         let look = Vec2::new(look.yaw(), look.pitch());
         let shot = CameraMode::Behind.shot();
@@ -921,9 +965,9 @@ pub(crate) fn follow(
         Orbit { bike, heading, look, looks_back: false, reach: 1.0, shot, aside: 0.0 }
     });
     let seconds = clock.seconds();
-    orbit.follow(bike.translation, heading, &look, mode.shot(), seconds);
+    orbit.follow(place, heading, &look, mode.shot(), seconds);
 
-    let field = if *mode == CameraMode::Driver { DRIVER_FIELD } else { FIELD };
+    let field = if from_his_eyes { DRIVER_FIELD } else { FIELD };
     let mut aspect = 1.0;
     if let Projection::Perspective(lens) = &*projection {
         aspect = lens.aspect_ratio;
@@ -933,7 +977,7 @@ pub(crate) fn follow(
         }
     }
 
-    if *mode == CameraMode::Driver {
+    if from_his_eyes {
         // His chest leans with the bike, or a corner would take the handlebar from him.
         let pose =
             moving.map_or_else(Pose::default, |it| it.shown(clock.steps.overstep_fraction()));
@@ -943,8 +987,9 @@ pub(crate) fn follow(
         camera.translation = *bike * pose.look() * CHEST + neck + turned * Vec3::NEG_Z * EYES;
         camera.rotation = turned * leans * Quat::from_rotation_x(orbit.look.y - EYES_DOWN);
     } else {
-        let target = bike.translation + orbit.shot.target();
-        let filter = SpatialQueryFilter::default().with_excluded_entities([bike_entity]);
+        let target = place + orbit.shot.target();
+        let own = walker.map(|walker| walker.0).into_iter().chain([bike_entity]);
+        let filter = SpatialQueryFilter::default().with_excluded_entities(own);
         let free = orbit.bike + orbit.shot.target() + orbit.shot.arm(orbit.heading, orbit.look);
         let cleared = clear_camera(&spatial, &solids, &filter, target, free);
         let distance = free.distance(target).max(CLOSEST_CAMERA);

@@ -6,6 +6,7 @@ use std::{
     sync::{Arc, Mutex, PoisonError},
 };
 
+use benskin_sim::on_foot::Push;
 use bevy::{
     ecs::system::SystemParam,
     input::gamepad::{GamepadAxis, GamepadButton},
@@ -68,6 +69,11 @@ impl Look {
     #[must_use]
     pub fn yaw(&self) -> f32 {
         if self.back { std::f32::consts::PI } else { self.yaw }
+    }
+
+    /// The same without a glance back: what is ahead for someone on foot.
+    pub(crate) fn aside(&self) -> f32 {
+        self.yaw
     }
 
     /// Pitch in radians: positive looks up.
@@ -204,6 +210,13 @@ impl Pad {
         let steer = (-deadzone(self.left_stick).x).clamp(-1.0, 1.0);
         let throttle = (trigger(self.right_trigger) - trigger(self.left_trigger)).clamp(-1.0, 1.0);
         Controls { throttle, steer }
+    }
+
+    /// Where the left stick asks the driver to walk.
+    #[must_use]
+    pub fn steps(&self) -> Push {
+        let Vec2 { x, y } = deadzone(self.left_stick);
+        Push { right: x, ahead: y }
     }
 
     /// Whether the player touches the gamepad at all.

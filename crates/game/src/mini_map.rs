@@ -13,8 +13,9 @@ use benskin_sim::{
 use bevy::{prelude::*, window::PrimaryWindow};
 
 use crate::{
-    bike::{self, Bike},
+    bike,
     ground::Town,
+    on_foot::Player,
     parts::WORKSHOP,
     settings::Spoken,
     settings_page::{Page, Press, SMALL, TEXT_FONT, TITLE_FONT, button_node, in_language, side},
@@ -130,13 +131,8 @@ pub fn platform_store() -> impl TextStore {
     }
 }
 
-fn find_shortcuts(
-    town: Res<Town>,
-    bike: Single<&Transform, With<Bike>>,
-    store: Res<Store>,
-    mut found: ResMut<Found>,
-) {
-    let at = bike.translation;
+fn find_shortcuts(town: Res<Town>, player: Player, store: Res<Store>, mut found: ResMut<Found>) {
+    let at = player.place().translation;
     if found.bypass_change_detection().0.ride(&town.0, at.x, at.z)
         && let Err(error) = store.0.save(&found.0.to_text())
     {
@@ -383,7 +379,7 @@ type OfIcons = (Or<(With<Shop>, With<Driver>)>, Without<Line>);
 fn draw(
     (page, town, found): (Res<Page>, Res<Town>, Res<Found>),
     window: Single<&Window, With<PrimaryWindow>>,
-    bike: Single<&Transform, With<Bike>>,
+    player: Player,
     mut lines: Query<(&Line, OnTheMap)>,
     mut icons: Query<(&mut UiTransform, Has<Shop>), OfIcons>,
 ) {
@@ -395,9 +391,9 @@ fn draw(
     } else {
         (Layout::small(window.size()), SMALL_SCALE, SMALL_ICON)
     };
-    let ahead = bike::heading(&bike).xz().normalize_or(Vec2::NEG_Y);
+    let ahead = bike::heading(player.place()).xz().normalize_or(Vec2::NEG_Y);
     let half = layout.map.size() / 2.0 - EDGE;
-    let view = View { at: bike.translation.xz(), ahead, scale, icon, half };
+    let view = View { at: player.place().translation.xz(), ahead, scale, icon, half };
 
     for (line, (mut place, mut visibility, mut color)) in &mut lines {
         let shown = town.0.streets.get(line.0).and_then(|street| {

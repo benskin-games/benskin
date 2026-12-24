@@ -6,7 +6,7 @@
 //! only while the bike has stopped, so that nothing covers the street during a ride.
 
 use avian3d::prelude::LinearVelocity;
-use benskin_sim::{quality::Quality, story::Language};
+use benskin_sim::{on_foot::Push, quality::Quality, story::Language};
 use bevy::{
     ecs::system::SystemParam,
     input::{InputSystems, touch::Touches},
@@ -19,6 +19,7 @@ use crate::{
     bike::{Bike, Controls},
     camera::{CAMERA_KEY, CameraMode},
     look::{Captured, LookChoice, LookInput, LookSettings},
+    on_foot::{ChangeSeat, Steps},
     quality::QualityPicker,
     settings::{Spoken, beside},
     touch::Halves,
@@ -229,6 +230,8 @@ pub enum Press {
     Open,
     /// Makes the small map large.
     OpenMap,
+    /// Gets off the bike, or back on.
+    ChangeSeat,
     /// Goes back to the ride.
     Close,
     /// Goes to the next value of a row, or to the one before it.
@@ -452,10 +455,10 @@ enum Ask {
 
 /// What the keyboard and the gamepads ask.
 fn ask_of_buttons(page: &Page, keys: &ButtonInput<KeyCode>, pads: &[&Gamepad]) -> Option<Ask> {
-    use GamepadButton::{DPadDown, DPadLeft, DPadRight, DPadUp, East, Select, South, Start};
+    use GamepadButton::{DPadDown, DPadLeft, DPadRight, DPadUp, East, North, Select, South, Start};
     use KeyCode::{
-        ArrowDown, ArrowLeft, ArrowRight, ArrowUp, Enter, Escape, KeyA, KeyD, KeyM, KeyP, KeyS,
-        KeyW, Space,
+        ArrowDown, ArrowLeft, ArrowRight, ArrowUp, Enter, Escape, KeyA, KeyD, KeyE, KeyM, KeyP,
+        KeyS, KeyW, Space,
     };
 
     let asks = |pressed: &[KeyCode], buttons: &[GamepadButton]| {
@@ -474,6 +477,7 @@ fn ask_of_buttons(page: &Page, keys: &ButtonInput<KeyCode>, pads: &[&Gamepad]) -
         Shows::FirstStart => closes(&[Enter, Space, Escape], &[Start, South]).or_else(turn),
         _ if asks(&[CAMERA_KEY], &[Select]) => Some(Ask::NextCamera),
         Shows::Ride if asks(&[KeyM], &[DPadUp]) => Some(Ask::Press(Press::OpenMap)),
+        Shows::Ride if asks(&[KeyE], &[North]) => Some(Ask::Press(Press::ChangeSeat)),
         Shows::Ride => asks(&[Escape, KeyP], &[Start]).then_some(Ask::Press(Press::Open)),
         Shows::Map => closes(&[Escape, KeyP, KeyM, Enter], &[Start, East, DPadUp]),
         Shows::Settings if asks(&[ArrowDown, KeyS], &[DPadDown]) => Some(Ask::Down(1)),
@@ -499,6 +503,7 @@ fn drive(
     mut page: ResMut<Page>,
     mut choices: Choices,
     mut clock: ResMut<Time<Virtual>>,
+    (mut seats, mut steps): (MessageWriter<ChangeSeat>, ResMut<Steps>),
     (mut controls, mut look, mut captured): (ResMut<Controls>, ResMut<LookInput>, ResMut<Captured>),
 ) {
     let (window, mut cursor) = window.into_inner();
@@ -525,10 +530,18 @@ fn drive(
                 clock.pause();
                 // The page takes the hands off the bike and frees the mouse.
                 *controls = Controls::default();
+                steps.0 = Push::default();
                 *look = LookInput::default();
                 captured.0 = false;
                 cursor.grab_mode = CursorGrabMode::None;
                 cursor.visible = true;
+            }
+            Ask::Press(Press::ChangeSeat) if !page.stops_the_ride() => {
+                seats.write(ChangeSeat);
+                // The finger on the button neither rides nor walks.
+                page.held = !resting;
+                *controls = Controls::default();
+                steps.0 = Push::default();
             }
             Ask::Press(Press::Close) if page.stops_the_ride() => {
                 if page.asks_first() {

@@ -7,6 +7,7 @@ use fastrand::Rng;
 
 use crate::{
     bike::{self, Bike},
+    bike_motion::OnStand,
     client::{self, Client, Passenger},
     purse::Purse,
     riders::Waving,
@@ -74,11 +75,13 @@ fn arrive(
 type WhoWaves =
     (&'static mut Waving, &'static Passenger, &'static Transform, &'static mut Visibility);
 
+type Ridden = (With<Bike>, Without<OnStand>);
+
 /// Someone who waves gets on when the bike stops next to them. There is one seat, and nobody gets
-/// on during a chase.
+/// on during a chase, or without the driver.
 fn get_on(
     mut commands: Commands,
-    bike: Single<(Entity, &Transform, &LinearVelocity), With<Bike>>,
+    bike: Single<(Entity, &Transform, &LinearVelocity), Ridden>,
     seated: Query<(), With<Client>>,
     runners: Query<&Runner>,
     mut waving: Query<WhoWaves, Without<Bike>>,

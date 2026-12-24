@@ -27,6 +27,8 @@ pub mod lamps;
 pub mod look;
 pub mod mini_map;
 pub mod money_plate;
+pub mod on_foot;
+pub mod on_foot_view;
 pub mod parts;
 pub mod parts_view;
 pub mod passenger_view;
@@ -83,7 +85,8 @@ impl Plugin for SimulationPlugin {
             street::StreetPlugin,
             town::TownPlugin,
             weather::WeatherPlugin,
-        ));
+        ))
+        .add_plugins(on_foot::OnFootPlugin);
     }
 }
 
@@ -115,6 +118,7 @@ pub fn add_game_plugins(app: &mut App, store: impl quality::QualityStore) {
             driver_view::DriverViewPlugin,
             town_view::TownViewPlugin,
             passenger_view::PassengerViewPlugin,
+            on_foot_view::OnFootViewPlugin,
         ),
         quality::QualityPlugin::new(store),
     ));
