@@ -1,9 +1,6 @@
-//! The main street of the first neighbourhood: speed bumps, potholes, puddles and goats that a
+//! The main street of the first neighbourhood: potholes, puddles and goats that a
 //! person placed. The rest of the map comes from `benskin_sim::map`.
 
-use std::f32::consts::FRAC_PI_2;
-
-use avian3d::prelude::*;
 use benskin_sim::{
     hazard::Source,
     map::{Area, Map, Pit},
@@ -12,6 +9,7 @@ use benskin_sim::{
 use bevy::prelude::*;
 
 use crate::{
+    bumps,
     ground::Shape,
     hazard::{POTHOLE_SIZE, PUDDLE_SIZE, goat, pothole, puddle},
     weather::Water,
@@ -24,17 +22,10 @@ pub const HALF_LENGTH: f32 = 300.0;
 pub const FAR_END: f32 = -860.0;
 /// Width of the ground on both sides of the main street, in metres.
 pub const WIDTH: f32 = 60.0;
-/// Length of a bump across the street, in metres.
-pub const BUMP_LENGTH: f32 = 8.0;
-/// Radius of the cylinder whose top sticks out of the ground, in metres.
-pub const BUMP_RADIUS: f32 = 3.25;
-
-const BUMP_HEIGHT: f32 = 0.1;
 
 /// The same seed always gives the same street.
 pub const SEED: u32 = 21;
 
-const BUMPS: [f32; 3] = [-60.0, -95.0, -130.0];
 // The middle stays clear until z = -175: the tests ride there to judge one thing at a time.
 const POTHOLES: [(f32, f32); 5] =
     [(1.6, -35.0), (-1.6, -78.0), (-1.4, -112.0), (0.0, -190.0), (1.5, -225.0)];
@@ -52,6 +43,8 @@ const RAIN_PUDDLES: [(f32, f32); 8] = [
 ];
 const GOATS: [(f32, f32); 3] = [(-4.0, -180.0), (3.0, -215.0), (-2.0, -265.0)];
 
+/// No hole is closer than this to a speed bump, in metres along the street.
+const FREE_AROUND_A_BUMP: f32 = 4.0;
 const POTHOLE_DEPTH: f32 = 0.06;
 /// How far the rim of a pothole reaches beyond the part that shakes the bike.
 const POTHOLE_RIM: f32 = 1.6;
@@ -59,16 +52,12 @@ const DIP_DEPTH: f32 = 0.12;
 /// How far the dip around a puddle reaches beyond the water.
 const DIP_RIM: f32 = 1.5;
 
-/// A bump that shakes the passenger.
-#[derive(Component)]
-pub struct Bump;
-
 /// Spawns the street.
 pub struct StreetPlugin;
 
 impl Plugin for StreetPlugin {
     fn build(&self, app: &mut App) {
-        app.add_systems(Startup, spawn.in_set(crate::Builds::Street));
+        app.add_systems(Startup, (spawn, bumps::spawn).chain().in_set(crate::Builds::Street));
     }
 }
 
@@ -117,7 +106,10 @@ pub fn map() -> Map {
 /// The holes that the map digs. The main street already has its own.
 #[must_use]
 pub fn pits(map: &Map) -> Vec<Pit> {
-    map.pits(&[Area::around((0.0, 0.0), (6.0, HALF_LENGTH))])
+    let mut taken = vec![Area::around((0.0, 0.0), (6.0, HALF_LENGTH))];
+    // Nobody digs into a speed bump.
+    taken.extend(map.bumps.iter().map(|bump| bump.area(FREE_AROUND_A_BUMP)));
+    map.pits(&taken)
 }
 
 /// The uneven ground of the map, with a hole under each pothole and each puddle.
@@ -131,21 +123,11 @@ pub fn relief() -> Relief {
     );
     let holes = POTHOLES.into_iter().map(|(x, z)| hole(x, z));
     let dips = puddles().map(|(x, z, _)| dip(x, z));
-    Relief::of(&map, BUMPS.to_vec()).with_holes(holes.chain(dips).chain(pits).collect())
+    Relief::of(&map).with_holes(holes.chain(dips).chain(pits).collect())
 }
 
 fn spawn(mut commands: Commands, shape: Res<Shape>) {
     let rim = |x, z| shape.0.rim(x, z);
-    for z in BUMPS {
-        commands.spawn((
-            Name::new("Bump"),
-            Bump,
-            RigidBody::Static,
-            Collider::cylinder(BUMP_RADIUS, BUMP_LENGTH),
-            Transform::from_xyz(0.0, rim(0.0, z) + BUMP_HEIGHT - BUMP_RADIUS, z)
-                .with_rotation(Quat::from_rotation_z(FRAC_PI_2)),
-        ));
-    }
     for (x, z) in POTHOLES {
         commands.spawn(pothole(x, z)).insert(Transform::from_xyz(x, rim(x, z), z));
     }
