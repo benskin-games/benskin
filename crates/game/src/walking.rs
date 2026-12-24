@@ -7,7 +7,7 @@
 use std::{f32::consts::FRAC_PI_2, time::Duration};
 
 use avian3d::prelude::LinearVelocity;
-use benskin_sim::quality::Quality;
+use benskin_sim::{checkpoint::Officer, quality::Quality};
 use bevy::{
     animation::RepeatAnimation, asset::AssetLoadFailedEvent, gltf::Gltf,
     platform::collections::HashMap, prelude::*, world_serialization::WorldInstanceReady,
@@ -46,6 +46,11 @@ const WAVE: &str = "wave";
 pub(crate) const RIDE: &str = "ride";
 /// A passenger who ran bends down and breathes. Then they stay so.
 pub(crate) const CATCH_BREATH: &str = "catch_breath";
+/// An officer stands, or sits, and holds a hand up for some seconds.
+pub(crate) const STOP_ORDER: &str = "stop_order";
+pub(crate) const SIT_ORDER: &str = "sit_order";
+/// These end, and then stay as they are.
+const ONCE: [&str; 3] = [CATCH_BREATH, STOP_ORDER, SIT_ORDER];
 /// How much later in their steps each one is than the one before, in seconds.
 const OUT_OF_STEP: f32 = 0.37;
 
@@ -66,6 +71,12 @@ pub enum Model {
     Passenger(Passenger),
     /// Someone who crosses the street.
     Pedestrian(Pedestrian),
+    /// Someone in uniform at a police check.
+    Officer(Officer),
+    /// The accomplice of a thief in uniform, who looks like anyone.
+    Accomplice,
+    /// The same man with his face covered.
+    Bandit,
     /// The football of the children.
     Football,
     /// The old tyre that a boy rolls in front of him.
@@ -85,6 +96,11 @@ impl Model {
             Self::Hen,
             Self::Handcart,
             Self::Pusher,
+            Self::Officer(Officer::Honest),
+            Self::Officer(Officer::Corrupt),
+            Self::Officer(Officer::Impostor),
+            Self::Accomplice,
+            Self::Bandit,
             Self::Football,
             Self::Tyre,
         ];
@@ -111,6 +127,13 @@ impl Model {
                 Passenger::GoatOwner => "passenger-goat-owner",
             },
             Self::Pedestrian(who) => who.name(),
+            Self::Officer(who) => match who {
+                Officer::Honest => "uniform-honest",
+                Officer::Corrupt => "uniform-corrupt",
+                Officer::Impostor => "uniform-impostor",
+            },
+            Self::Accomplice => "bandit-cap-disguised",
+            Self::Bandit => "bandit-cap-revealed",
             Self::Football => "prop-football",
             Self::Tyre => "prop-hoop-tyre",
         }
@@ -133,6 +156,23 @@ impl Model {
     fn coats(self) -> &'static [&'static str] {
         match self {
             Self::Zebu => &["models/zebu-brown-small.png", "models/zebu-black-small.png"],
+            Self::Officer(who) => match who {
+                Officer::Honest => &[
+                    "models/uniform-honest-gendarme-small.png",
+                    "models/uniform-honest-intervention-small.png",
+                    "models/uniform-honest-municipal-small.png",
+                ],
+                Officer::Corrupt => &[
+                    "models/uniform-corrupt-gendarme-small.png",
+                    "models/uniform-corrupt-intervention-small.png",
+                    "models/uniform-corrupt-municipal-small.png",
+                ],
+                Officer::Impostor => &[
+                    "models/uniform-impostor-gendarme-small.png",
+                    "models/uniform-impostor-intervention-small.png",
+                    "models/uniform-impostor-municipal-small.png",
+                ],
+            },
             _ => &[],
         }
     }
@@ -144,6 +184,8 @@ impl Model {
             Self::Hen => Some("peck"),
             Self::Passenger(_) => Some(WAVE),
             Self::Pedestrian(who) => Some(who.standing()),
+            Self::Officer(Officer::Corrupt) => Some("sit"),
+            Self::Officer(_) | Self::Accomplice | Self::Bandit => Some("stand"),
             Self::Handcart | Self::Pusher | Self::Football | Self::Tyre => None,
         }
     }
@@ -156,7 +198,12 @@ impl Model {
             Self::Pusher => Some(("push", 1.42)),
             Self::Passenger(who) => Some(("walk", steps(who).0)),
             Self::Pedestrian(who) => Some(who.walking()),
-            Self::Handcart | Self::Football | Self::Tyre => None,
+            Self::Handcart
+            | Self::Officer(_)
+            | Self::Accomplice
+            | Self::Bandit
+            | Self::Football
+            | Self::Tyre => None,
         }
     }
 
@@ -167,7 +214,13 @@ impl Model {
             Self::Hen => Some(("run", 0.89)),
             Self::Passenger(who) => Some(("run", steps(who).1)),
             Self::Pedestrian(who) => who.running(),
-            Self::Handcart | Self::Pusher | Self::Football | Self::Tyre => None,
+            Self::Handcart
+            | Self::Pusher
+            | Self::Officer(_)
+            | Self::Accomplice
+            | Self::Bandit
+            | Self::Football
+            | Self::Tyre => None,
         }
     }
 
@@ -175,6 +228,8 @@ impl Model {
     fn others(self) -> &'static [&'static str] {
         match self {
             Self::Passenger(_) => &[RIDE, CATCH_BREATH],
+            Self::Officer(Officer::Corrupt) => &[SIT_ORDER],
+            Self::Officer(_) => &[STOP_ORDER],
             _ => &[],
         }
     }
@@ -604,7 +659,7 @@ fn step(
             shown.plays = Some(name);
             let melts = if first { Duration::ZERO } else { MELTS };
             let active = transitions.play(&mut player, movement, melts);
-            active.set_repeat(if name == CATCH_BREATH {
+            active.set_repeat(if ONCE.contains(&name) {
                 RepeatAnimation::Never
             } else {
                 RepeatAnimation::Forever

@@ -1,5 +1,6 @@
-//! What the player sees of a police check, in grey boxes. The uniform is always the same: what is
-//! around the officer tells who they are.
+//! What the player sees of a police check, around the officers and the
+//! bandit of `officers`. Any of them can wear the uniform of any force: what is around the officer
+//! tells who they are.
 //!
 //! - An honest officer has a service car and cones.
 //! - A corrupt one sits in the shade of a parasol, and has no car.
@@ -19,15 +20,14 @@ use bevy::prelude::*;
 use crate::{
     bike::{self, Bike},
     ground::Shape,
+    officers::{self, OfficersPlugin},
     police::{BESIDE, Check},
-    view::{CHARCOAL, CREAM, RIPE_PLANTAIN, bike_mesh_in, painted},
+    view::{CHARCOAL, CREAM, RIPE_PLANTAIN, UNIFORM, bike_mesh_in, painted, parked_bike_mesh_in},
 };
 
 // The approved colours, from `style/palette.toml` in the `benskin-assets` repository.
-const BLUE: Color = Color::srgb_u8(0x2f, 0x62, 0xa8);
 const GREEN: Color = Color::srgb_u8(0x3f, 0x7d, 0x3a);
 const LIGHT: Color = Color::srgb_u8(0xff, 0xc8, 0x70);
-const SKIN: Color = Color::srgb_u8(0x5a, 0x3a, 0x28);
 
 /// How often the headlamp flashes, per second.
 const FLASHES: f32 = 3.0;
@@ -37,7 +37,7 @@ pub struct PoliceViewPlugin;
 
 impl Plugin for PoliceViewPlugin {
     fn build(&self, app: &mut App) {
-        app.add_systems(Update, (dress, flash).chain());
+        app.add_plugins(OfficersPlugin).add_systems(Update, (dress, flash).chain());
     }
 }
 
@@ -111,15 +111,6 @@ fn boxed(size: Vec3, color: Color, middle: Vec3) -> Piece {
     (Cuboid::from_size(size).into(), color, middle)
 }
 
-/// Someone in the only uniform there is, at `x`, `z`. A lower `up` makes them sit.
-fn officer(x: f32, z: f32, up: f32) -> [Piece; 3] {
-    [
-        boxed(Vec3::new(0.5, 1.4, 0.35), BLUE, Vec3::new(x, 0.7 + up, z)),
-        boxed(Vec3::splat(0.3), SKIN, Vec3::new(x, 1.55 + up, z)),
-        boxed(Vec3::new(0.38, 0.12, 0.45), CHARCOAL, Vec3::new(x, 1.75 + up, z)),
-    ]
-}
-
 /// Everything around the line of a check, for a player who comes from `+z`. `side` is the side of
 /// the officer: -1 or 1. Each piece stands on the ground below it.
 fn scene(who: Officer, side: f32, ground: impl Fn(f32, f32) -> f32) -> Mesh {
@@ -131,19 +122,21 @@ fn scene(who: Officer, side: f32, ground: impl Fn(f32, f32) -> f32) -> Mesh {
     let at = aside(BESIDE);
     match who {
         Officer::Honest => {
-            pieces.extend(officer(at, 1.0, 0.0));
             let car = Vec3::new(aside(BESIDE), 0.9, -2.1);
             pieces.push(boxed(Vec3::new(2.0, 1.0, 4.6), CREAM, car));
-            pieces.push(boxed(Vec3::new(2.04, 0.3, 4.64), BLUE, car));
+            pieces.push(boxed(Vec3::new(2.04, 0.3, 4.64), UNIFORM, car));
             pieces.push(boxed(Vec3::new(1.8, 0.8, 2.2), CREAM, car + Vec3::Y * 0.9));
-            pieces.push(boxed(Vec3::new(1.2, 0.2, 0.3), BLUE, car + Vec3::Y * 1.4));
+            pieces.push(boxed(Vec3::new(1.2, 0.2, 0.3), UNIFORM, car + Vec3::Y * 1.4));
             for x in [-3.5, -1.2, 1.2, 3.5] {
                 let cone = Cone::new(0.3, 0.8).mesh().resolution(10).into();
                 pieces.push((cone, RIPE_PLANTAIN, Vec3::new(x, 0.4, 0.0)));
             }
         }
         Officer::Corrupt => {
-            pieces.extend(officer(at, 1.0, -0.4));
+            // He sits: a seat as high as his model needs, and a back.
+            let seat = Vec3::new(at, 0.4, officers::BEFORE);
+            pieces.push(boxed(Vec3::new(0.45, 0.06, 0.45), CREAM, seat));
+            pieces.push(boxed(Vec3::new(0.45, 0.8, 0.05), CREAM, seat - Vec3::Z * 0.25));
             let pole = Vec3::new(at, 1.3, 0.4);
             pieces.push(boxed(Vec3::new(0.08, 2.6, 0.08), CHARCOAL, pole));
             let shade = Cone::new(1.25, 0.7).mesh().resolution(12).into();
@@ -157,7 +150,6 @@ fn scene(who: Officer, side: f32, ground: impl Fn(f32, f32) -> f32) -> Mesh {
             pieces.push(boxed(Vec3::new(8.0, 0.1, 0.25), CREAM, Vec3::Y * 0.1));
         }
         Officer::Impostor => {
-            pieces.extend(officer(at, 1.0, 0.0));
             pieces.push(boxed(Vec3::new(6.0, 0.25, 0.3), GREEN, Vec3::new(0.0, 0.15, 0.0)));
             pieces.push(boxed(Vec3::new(0.3, 0.2, 1.8), GREEN, Vec3::new(aside(1.5), 0.15, 0.4)));
         }
@@ -171,7 +163,7 @@ fn scene(who: Officer, side: f32, ground: impl Fn(f32, f32) -> f32) -> Mesh {
     if who == Officer::Impostor {
         let (x, z) = (aside(BESIDE), -3.0);
         let place = Vec3::new(x, ground(x, z) + bike::SIZE.y / 2.0, z);
-        let _ = mesh.merge(&bike_mesh_in(CHARCOAL).translated_by(place));
+        let _ = mesh.merge(&parked_bike_mesh_in(CHARCOAL).translated_by(place));
     }
     mesh
 }

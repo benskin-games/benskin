@@ -86,6 +86,9 @@ const RIDING_KEYS: [KeyCode; 8] = [
 // The approved colours, from `style/palette.toml` in the `benskin-assets` repository.
 pub(crate) const RIPE_PLANTAIN: Color = Color::srgb_u8(0xe8, 0xb6, 0x2c);
 pub(crate) const BIKE_RED: Color = Color::srgb_u8(0xc8, 0x36, 0x2b);
+/// The shirt of an officer, in boxes.
+pub(crate) const UNIFORM: Color = Color::srgb_u8(0x2f, 0x62, 0xa8);
+pub(crate) const SKIN: Color = Color::srgb_u8(0x5a, 0x3a, 0x28);
 pub(crate) const CHARCOAL: Color = Color::srgb_u8(0x1e, 0x1b, 0x1a);
 pub(crate) const CREAM: Color = Color::srgb_u8(0xea, 0xdf, 0xc8);
 
@@ -416,17 +419,24 @@ pub(crate) fn body_mesh(color: Color) -> Mesh {
 
 /// The same box on two dark wheels, with its driver.
 pub(crate) fn bike_mesh_in(color: Color) -> Mesh {
+    let mut mesh = parked_bike_mesh_in(color);
+    let seat = Vec3::Y * ((bike::SIZE.y + DRIVER_SIZE.y) / 2.0);
+    // All parts have the same attributes, so merging them cannot fail.
+    let _ = mesh.merge(&painted(Cuboid::from_size(DRIVER_SIZE).into(), CREAM).translated_by(seat));
+    mesh
+}
+
+/// The same without its driver.
+pub(crate) fn parked_bike_mesh_in(color: Color) -> Mesh {
     let radius = bike::SIZE.x / 2.0;
     let mut mesh = body_mesh(color);
-    let seat = Vec3::Y * ((bike::SIZE.y + DRIVER_SIZE.y) / 2.0);
-    let driver = painted(Cuboid::from_size(DRIVER_SIZE).into(), CREAM).translated_by(seat);
     let wheels = [-0.5, 0.5].map(|side| {
         let axle = Vec3::new(0.0, radius - bike::SIZE.y / 2.0, side * bike::WHEELBASE);
         painted(Cylinder::new(radius, bike::SIZE.x * 0.6).into(), CHARCOAL)
             .rotated_by(Quat::from_rotation_z(FRAC_PI_2))
             .translated_by(axle)
     });
-    for part in [driver].iter().chain(&wheels) {
+    for part in &wheels {
         // All parts have the same attributes, so merging them cannot fail.
         let _ = mesh.merge(part);
     }
