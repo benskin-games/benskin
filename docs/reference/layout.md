@@ -65,6 +65,7 @@ number from 7 to 22:
 | N, not in release builds | Skip to the next change of weather |
 | H, not in release builds | Skip one hour, and go from the night back to the morning |
 | Escape or P, or Start on a gamepad | Open or close [the settings page](#the-settings-page) |
+| M, or up on the cross of a gamepad | Open or close [the large map](#the-map) |
 | V, or Select on a gamepad | Go to the next [camera](#cameras). The game saves it |
 | F2 | Swap what the left and right thumbs do. The game saves it |
 | F3 | Change the look speed. The game saves it |
@@ -110,9 +111,26 @@ The font is Baloo 2, under the SIL Open Font License. It is not in git. `just fo
 its SHA-256 and puts it in `crates/game/assets/fonts` with its licence. Each recipe that builds the
 game for a player runs it first. After a bare `cargo run` without it, the page and the hints have no words.
 
+## The map
+
+It is small, at the top left. A touch makes it large and stops the ride. The driver stays in its
+middle, and it turns with him.
+
+| What | When it shows |
+|---|---|
+| The main street, the road out and the heavy axis | From the first day |
+| Any other street, as a shortcut | Once the driver was on it, 15 m from every crossing. The game keeps it in the same place as [the quality tier](quality.md) |
+| The repair shop | Always. When it is far, its sign waits at the edge |
+
+It never shows the police or the bandits. It does not show where a client goes: today a client gets
+off after 120 m, wherever that is.
+
+The two signs in `crates/game/assets/icons` are `icons/map-*.svg` of `benskin-assets`, drawn at 96
+by 96 pixels.
+
 ## On the screen
 
-The game draws one button.
+The game draws one button, and the map.
 
 | What | When |
 |---|---|

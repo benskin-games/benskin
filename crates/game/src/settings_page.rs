@@ -25,7 +25,7 @@ use crate::{
     view::{CHARCOAL, CREAM, RIPE_PLANTAIN},
 };
 
-const TEXT_FONT: &str = "fonts/Baloo2-Medium.ttf";
+pub(crate) const TEXT_FONT: &str = "fonts/Baloo2-Medium.ttf";
 pub(crate) const TITLE_FONT: &str = "fonts/Baloo2-Bold.ttf";
 
 // Sizes are in logical pixels, from `style/type.toml` of `benskin-assets`.
@@ -50,10 +50,12 @@ const TOO_WIDE: f32 = 0.8;
 /// A bike slower than this has stopped, in metres per second.
 const STOPPED: f32 = 0.1;
 
-/// Whether the page is open, and what it shows.
+/// Whether the page or [the large map](crate::mini_map) is open, and what the page shows. Only one
+/// of the two is open, and both stop the ride.
 #[derive(Resource, Debug, Clone, Copy, Default, PartialEq)]
 pub struct Page {
     open: bool,
+    map: bool,
     /// The finger or the mouse button that closed the page is still down. It must not ride.
     held: bool,
     chosen: usize,
@@ -68,6 +70,16 @@ impl Page {
         self.open
     }
 
+    /// Whether the player sees the large map.
+    #[must_use]
+    pub fn shows_map(&self) -> bool {
+        self.map
+    }
+
+    fn stops_the_ride(&self) -> bool {
+        self.open || self.map
+    }
+
     /// The share of the width of the screen that the page takes from the bike.
     pub(crate) fn covers(&self) -> f32 {
         if self.open && self.wide <= TOO_WIDE { self.wide } else { 0.0 }
@@ -76,7 +88,7 @@ impl Page {
 
 /// Whether the player's hands ride the bike: not on the page, nor without one.
 pub(crate) fn riding(page: Option<Res<Page>>) -> bool {
-    page.is_none_or(|page| !page.open && !page.held)
+    page.is_none_or(|page| !page.stops_the_ride() && !page.held)
 }
 
 /// One setting of the page.
@@ -195,6 +207,8 @@ impl Choices<'_> {
 pub enum Press {
     /// Opens the page.
     Open,
+    /// Makes the small map large.
+    OpenMap,
     /// Goes back to the ride.
     Close,
     /// Goes to the next value of a row, or to the one before it.
@@ -240,7 +254,19 @@ impl Plugin for SettingsPagePlugin {
 }
 
 fn page_shown(page: Res<Page>, bikes: Query<(), (With<Bike>, Changed<LinearVelocity>)>) -> bool {
-    page.open || page.is_changed() || !bikes.is_empty()
+    page.stops_the_ride() || page.is_changed() || !bikes.is_empty()
+}
+
+/// A button with words, as high as a thumb needs.
+pub(crate) fn button_node(width: Val) -> Node {
+    Node {
+        width,
+        height: px(THUMB),
+        align_items: AlignItems::Center,
+        justify_content: JustifyContent::Center,
+        border_radius: BorderRadius::all(px(8)),
+        ..default()
+    }
 }
 
 fn build_page(mut commands: Commands, assets: Res<AssetServer>) {
@@ -302,12 +328,7 @@ fn build_page(mut commands: Commands, assets: Res<AssetServer>) {
                     words(Words::Title, true, RIPE_PLANTAIN),
                     (
                         Press::Close,
-                        Node {
-                            width: px(110),
-                            height: px(THUMB),
-                            border_radius: BorderRadius::all(px(8)),
-                            ..centered.clone()
-                        },
+                        button_node(px(110)),
                         BackgroundColor(RIPE_PLANTAIN),
                         children![words(Words::Play, false, CHARCOAL)],
                     )
@@ -357,7 +378,7 @@ fn build_page(mut commands: Commands, assets: Res<AssetServer>) {
 }
 
 /// Room at the side of a screen this wide.
-fn side(width: f32) -> f32 {
+pub(crate) fn side(width: f32) -> f32 {
     if width >= WITH_NOTCH { NOTCH } else { SIDE }
 }
 
@@ -406,10 +427,11 @@ enum Ask {
 }
 
 /// What the keyboard and the gamepads ask.
-fn ask_of_buttons(open: bool, keys: &ButtonInput<KeyCode>, pads: &[&Gamepad]) -> Option<Ask> {
+fn ask_of_buttons(page: &Page, keys: &ButtonInput<KeyCode>, pads: &[&Gamepad]) -> Option<Ask> {
     use GamepadButton::{DPadDown, DPadLeft, DPadRight, DPadUp, East, Select, Start};
     use KeyCode::{
-        ArrowDown, ArrowLeft, ArrowRight, ArrowUp, Enter, Escape, KeyA, KeyD, KeyP, KeyS, KeyW,
+        ArrowDown, ArrowLeft, ArrowRight, ArrowUp, Enter, Escape, KeyA, KeyD, KeyM, KeyP, KeyS,
+        KeyW,
     };
 
     let asks = |pressed: &[KeyCode], buttons: &[GamepadButton]| {
@@ -418,8 +440,15 @@ fn ask_of_buttons(open: bool, keys: &ButtonInput<KeyCode>, pads: &[&Gamepad]) ->
     };
     if asks(&[CAMERA_KEY], &[Select]) {
         Some(Ask::NextCamera)
-    } else if !open {
-        asks(&[Escape, KeyP], &[Start]).then_some(Ask::Press(Press::Open))
+    } else if page.map {
+        asks(&[Escape, KeyP, KeyM, Enter], &[Start, East, DPadUp])
+            .then_some(Ask::Press(Press::Close))
+    } else if !page.open {
+        if asks(&[KeyM], &[DPadUp]) {
+            Some(Ask::Press(Press::OpenMap))
+        } else {
+            asks(&[Escape, KeyP], &[Start]).then_some(Ask::Press(Press::Open))
+        }
     } else if asks(&[Escape, KeyP, Enter], &[Start, East]) {
         Some(Ask::Press(Press::Close))
     } else if asks(&[ArrowDown, KeyS], &[DPadDown]) {
@@ -470,11 +499,12 @@ fn drive(
             .find(|(_, node, place, visible)| visible.get() && node.contains_point(**place, at))
             .map(|(press, ..)| Ask::Press(*press))
     });
-    let asks: Vec<_> = pressed.chain(ask_of_buttons(page.open, &keys, &pads)).collect();
+    let asks: Vec<_> = pressed.chain(ask_of_buttons(&page, &keys, &pads)).collect();
     for ask in asks {
         match ask {
-            Ask::Press(Press::Open) if !page.open => {
-                page.open = true;
+            Ask::Press(press @ (Press::Open | Press::OpenMap)) if !page.stops_the_ride() => {
+                page.open = press == Press::Open;
+                page.map = press == Press::OpenMap;
                 clock.pause();
                 // The page takes the hands off the bike and frees the mouse.
                 *controls = Controls::default();
@@ -483,8 +513,9 @@ fn drive(
                 cursor.grab_mode = CursorGrabMode::None;
                 cursor.visible = true;
             }
-            Ask::Press(Press::Close) if page.open => {
+            Ask::Press(Press::Close) if page.stops_the_ride() => {
                 page.open = false;
+                page.map = false;
                 page.held = !resting;
                 clock.unpause();
             }
@@ -512,7 +543,7 @@ fn show(
     let stopped = bike.is_none_or(|speed| speed.length() < STOPPED);
     for (press, mut visibility) in &mut buttons {
         if *press == Press::Open {
-            visibility.set_if_neq(seen(stopped && !page.open));
+            visibility.set_if_neq(seen(stopped && !page.stops_the_ride()));
         }
     }
 }

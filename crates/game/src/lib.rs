@@ -24,6 +24,7 @@ pub mod hazard;
 pub mod hud;
 pub mod lamps;
 pub mod look;
+pub mod mini_map;
 pub mod parts;
 pub mod parts_view;
 pub mod passenger_view;
