@@ -276,7 +276,11 @@ impl Look {
             Self::Building(BuildingKind::Unfinished, _) => [250, 30],
             // Without its balcony and its doors, it is a plain block.
             Self::Building(BuildingKind::TwoStorey, 1..) => [200, 30],
-            Self::Building(BuildingKind::Goods, _) => [300, 16],
+            // Without enough triangles, tables lose their legs and parasols their poles.
+            Self::Building(
+                BuildingKind::Goods | BuildingKind::Display | BuildingKind::Terrace,
+                _,
+            ) => [400, 16],
             // Its board, its open front and its roof tell a shop from a house.
             Self::Building(BuildingKind::Shop | BuildingKind::Bar, _) => [150, 18],
             Self::Building(BuildingKind::Callbox | BuildingKind::Stall, _) => [110, 16],
@@ -315,6 +319,17 @@ impl Look {
                 Level::Light => return Reach { whole: 9.0, middle: 78.0 },
                 _ => {}
             }
+        }
+        if matches!(self, Self::Building(BuildingKind::Goods | BuildingKind::Display, _)) {
+            // Each fruit in a crate or a basket has 80 triangles, so one place has up to 10,000. A
+            // light level shows the light copies.
+            return match level {
+                Level::Least => Reach { whole: 4.0, middle: 25.0 },
+                Level::Light => Reach { whole: 5.0, middle: 35.0 },
+                Level::Medium => Reach { whole: 12.0, middle: 110.0 },
+                Level::Strong => Reach { whole: 20.0, middle: 250.0 },
+                Level::Full => Reach { whole: 30.0, middle: 500.0 },
+            };
         }
         let is_tall = matches!(self, Self::Building(BuildingKind::TwoStorey, _));
         match (level, self.is_small()) {
@@ -469,35 +484,35 @@ fn building(kind: BuildingKind, edition: u8) -> Vec<Part> {
         }
         (BuildingKind::Display, 0) => vec![
             at("prop-tomato-table", -1.25, 0.0, 0.0),
-            at("prop-basket", -0.2, 0.0, 0.0),
+            at("prop-basket-tomatoes", -0.2, 0.0, 0.0),
             at("prop-jerrycan", 1.2, 0.0, 0.2),
             at("prop-jerrycan", 1.6, 0.1, -0.3),
         ],
         (BuildingKind::Display, _) => vec![
             at("prop-bottle-crates", -1.3, 0.0, 0.0),
             at("prop-jerrycan", -0.3, 0.0, 0.3),
-            at("prop-fruit-crate", 1.0, 0.0, 0.0),
-            at("prop-basket", 1.7, 0.1, 1.0),
+            at("prop-crate-mangoes", 1.0, 0.0, 0.0),
+            at("prop-basket-peppers", 1.7, 0.1, 1.0),
         ],
         (BuildingKind::Goods, 0) => vec![
             at("prop-tomato-table", -2.0, 0.0, 0.0),
             at("prop-tomato-table", -0.45, 0.0, PI),
             at("prop-parasol-yellow", -1.2, -0.1, 0.0),
-            at("prop-fruit-crate", 0.8, 0.2, 0.0),
-            at("prop-basket", 1.6, 0.1, 0.0),
-            at("prop-basket", 2.3, -0.1, 0.7),
+            at("prop-crate-oranges", 0.8, 0.2, 0.0),
+            at("prop-basket-peppers", 1.6, 0.1, 0.0),
+            at("prop-basket-tomatoes", 2.3, -0.1, 0.7),
         ],
         (BuildingKind::Goods, 1) => vec![
             at("building-stall-cloth", -1.3, 0.0, 0.0),
             at("prop-tomato-table", 1.5, 0.1, 0.0),
             at("prop-parasol-blue", 1.6, -0.1, 0.0),
-            at("prop-basket", 2.6, 0.1, 0.0),
+            at("prop-basket-peppers", 2.6, 0.1, 0.0),
         ],
         (BuildingKind::Goods, 2) => vec![
-            at("prop-fruit-crate", -2.4, 0.3, 0.0),
-            at("prop-fruit-crate", -1.7, 0.3, 0.1),
+            at("prop-crate-tomatoes", -2.4, 0.3, 0.0),
+            at("prop-crate-mangoes", -1.7, 0.3, 0.1),
             at("prop-parasol-green", -1.7, -0.2, 0.0),
-            at("prop-basket", -0.6, 0.2, 0.0),
+            at("prop-basket-peppers", -0.6, 0.2, 0.0),
             at("prop-plastic-table", 0.7, 0.0, 0.0),
             at("prop-chair-white", 0.8, -0.55, PI),
             at("prop-jerrycan", 1.9, 0.2, 0.4),

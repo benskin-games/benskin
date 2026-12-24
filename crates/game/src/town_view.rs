@@ -28,6 +28,7 @@ use crate::{
 };
 
 mod built;
+mod copies;
 mod far;
 mod making;
 

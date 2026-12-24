@@ -220,6 +220,16 @@ impl Soup {
         Some(Self(triangles.collect()))
     }
 
+    /// These triangles, each with its colour and without any roundness.
+    pub(crate) fn flat(triangles: impl IntoIterator<Item = ([Vec3; 3], [f32; 4])>) -> Self {
+        let triangles = triangles.into_iter().map(|(corners, color)| {
+            let [a, b, c] = corners;
+            let normal = (b - a).cross(c - a).normalize_or_zero();
+            Triangle::new(corners, [normal; 3], color)
+        });
+        Self(triangles.collect())
+    }
+
     /// A plain box around `middle`.
     pub(crate) fn boxed(middle: Vec3, size: Vec3, color: [f32; 4]) -> Self {
         let mut triangles = Vec::with_capacity(12);
