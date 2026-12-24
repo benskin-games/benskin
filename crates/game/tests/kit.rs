@@ -9,10 +9,13 @@ use benskin::{
     bike_view::{BikeBoxes, BikeViewPlugin},
     ground::Shape,
     kit_view::{Extra, KitViewPlugin},
+    parts::Damage,
+    parts_view::{PartsViewPlugin, Smashed},
     view::ViewPlugin,
     weather::Day,
 };
 use benskin_sim::{
+    parts::{Broken, Part},
     relief::Relief,
     shop::{Item, Kit},
     weather::{Sky, Weather},
@@ -43,12 +46,19 @@ fn game(kit: Kit) -> App {
         BikeViewPlugin,
         BikeMotionPlugin,
         KitViewPlugin,
+        PartsViewPlugin,
     ))
     .insert_resource(TimeUpdateStrategy::ManualDuration(Duration::from_millis(16)))
     .insert_resource(Shape(Relief::flat()));
     app.finish();
     app.cleanup();
     app.update();
+    fit(&mut app, kit);
+    app
+}
+
+/// Gives the bike this kit, and waits for the models.
+fn fit(app: &mut App, kit: Kit) {
     let world = app.world_mut();
     world.query::<&mut Fitted>().iter_mut(world).for_each(|mut fitted| fitted.0 = kit);
 
@@ -66,7 +76,6 @@ fn game(kit: Kit) -> App {
         std::thread::sleep(Duration::from_millis(5));
     }
     (0..5).for_each(|_| app.update());
-    app
 }
 
 /// The parts with this name: where they are, and whether the player sees any of their meshes.
@@ -129,4 +138,54 @@ fn the_finish_brings_its_own_seat_and_its_caps_ride_on_the_wheels() {
         let [(cap_at, _), (wheel_at, _)] = [parts(&mut app, cap)[0], parts(&mut app, wheel)[0]];
         assert!(cap_at.distance(wheel_at) < 0.05, "{cap} is {} m off", cap_at.distance(wheel_at));
     }
+}
+
+/// How many of these seats the player sees: the black one, the red one and the torn one.
+fn seats(app: &mut App) -> [usize; 3] {
+    let world = app.world_mut();
+    let mut meshes = world.query::<(&InheritedVisibility, &ChildOf, Option<&Smashed>, &Mesh3d)>();
+    let mut names = world.query::<(&Name, &ChildOf)>();
+    let mut extras = world.query_filtered::<(), With<Extra>>();
+    let mut seen = [0; 3];
+    for (_, holder, smashed, _) in meshes.iter(world).filter(|it| it.0.get()) {
+        let mut holders = std::iter::successors(Some(holder.parent()), |&at| {
+            names.get(world, at).ok().map(|(_, above)| above.parent())
+        });
+        let is_extra = holders.any(|at| extras.get(world, at).is_ok());
+        let name = names.get(world, holder.parent()).map_or("", |(name, _)| name.as_str());
+        match (name, smashed.is_some(), is_extra) {
+            ("seat", true, _) => seen[2] += 1,
+            ("seat", false, _) => seen[0] += 1,
+            ("frame", _, true) => seen[1] += 1,
+            _ => {}
+        }
+    }
+    seen
+}
+
+fn set(app: &mut App, broken: Broken) {
+    let world = app.world_mut();
+    world.query::<&mut Damage>().iter_mut(world).for_each(|mut damage| damage.0 = broken);
+    app.update();
+}
+
+#[test]
+fn the_bike_shows_one_seat_whatever_breaks_first() {
+    let torn = Broken::default().with(Part::Seat);
+    let finish = Kit::default().with(Item::Finish);
+
+    let mut app = game(finish);
+    assert_eq!(seats(&mut app), [0, 1, 0], "the finish");
+    set(&mut app, torn);
+    assert_eq!(seats(&mut app), [0, 0, 1], "the finish, then torn");
+    set(&mut app, Broken::default());
+    assert_eq!(seats(&mut app), [0, 1, 0], "the finish, repaired");
+
+    let mut app = game(Kit::default());
+    assert_eq!(seats(&mut app), [1, 0, 0], "bare");
+    set(&mut app, torn);
+    fit(&mut app, finish);
+    assert_eq!(seats(&mut app), [0, 0, 1], "torn, then the finish");
+    set(&mut app, Broken::default());
+    assert_eq!(seats(&mut app), [0, 1, 0], "torn, then the finish, repaired");
 }

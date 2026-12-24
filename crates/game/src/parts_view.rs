@@ -14,6 +14,7 @@ use crate::{
     bike::Bike,
     bike_motion,
     bike_view::HasParts,
+    kit_view::RedSeat,
     parts::{Damage, PartBroke},
     pieces::{self, Lost, Thrown},
 };
@@ -349,7 +350,13 @@ fn throw_pieces(
     children: Query<&Children>,
     names: Query<&Name>,
     drawn: Query<Whole>,
+    red_seats: Query<Whole, With<RedSeat>>,
 ) {
+    let lose = |(mesh, paint, size): (&Mesh3d, &MeshMaterial3d<StandardMaterial>, &Aabb)| Lost {
+        mesh: mesh.clone(),
+        paint: paint.clone(),
+        middle: size.center.into(),
+    };
     let find = |name: &str| {
         looks
             .iter()
@@ -357,15 +364,13 @@ fn throw_pieces(
             .filter(|&it| names.get(it).is_ok_and(|found| found.as_str() == name))
             .flat_map(|it| children.iter_descendants(it))
             .find_map(|it| drawn.get(it).ok())
-            .map(|(mesh, paint, size)| Lost {
-                mesh: mesh.clone(),
-                paint: paint.clone(),
-                middle: size.center.into(),
-            })
+            .map(lose)
     };
     for &PartBroke(part) in broke.read() {
         let (smashed, whole) = lost(part);
-        thrown.write(Thrown { part, smashed: find(smashed), whole: whole.and_then(find) });
+        let red = red_seats.iter().next().filter(|_| part == Part::Seat).map(lose);
+        let smashed = red.or_else(|| find(smashed));
+        thrown.write(Thrown { part, smashed, whole: whole.and_then(find) });
     }
 }
 
