@@ -5,7 +5,7 @@ use benskin_sim::{
     chase::Beast,
     comfort::Mood,
     map::{HALF_WIDTH, Map},
-    parts::{self, Part},
+    parts::Part,
     riding::TOP_SPEED,
 };
 use bevy::prelude::*;
@@ -29,6 +29,9 @@ use crate::{
 const SOFT: f32 = 0.9;
 /// A jolt this hard is as loud as it gets, in metres per second.
 const LOUDEST: f32 = 6.0;
+/// A jolt from the side or the front sounds like a crash from here, in metres per second. What breaks
+/// has its own rule, in `benskin_sim::crash`.
+const CRASHES_FROM: f32 = 3.0;
 /// One hit shakes the bike several times. The player hears it once, in seconds.
 const ONE_HIT: f32 = 0.35;
 /// A slower bike stops without a skid, in metres per second.
@@ -71,7 +74,7 @@ fn hit(jolt: Vec3) -> Option<Heard> {
     if strong < SOFT {
         return None;
     }
-    let crash = parts::is_hard(jolt.xz().length());
+    let crash = jolt.xz().length() > CRASHES_FROM;
     let sound = if crash { Sound::HitHard } else { Sound::HitLight };
     Some(Heard::here(sound).with_strength((strong / LOUDEST).max(0.25)))
 }
