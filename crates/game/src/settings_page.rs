@@ -30,7 +30,7 @@ pub(crate) const TITLE_FONT: &str = "fonts/Baloo2-Bold.ttf";
 
 // Sizes are in logical pixels, from `style/type.toml` of `benskin-assets`.
 pub(crate) const SMALL: f32 = 18.0;
-const TITLE: f32 = 32.0;
+pub(crate) const TITLE: f32 = 32.0;
 
 /// A thumb needs this much to hit a button.
 const THUMB: f32 = 44.0;
@@ -50,12 +50,22 @@ const TOO_WIDE: f32 = 0.8;
 /// A bike slower than this has stopped, in metres per second.
 const STOPPED: f32 = 0.1;
 
-/// Whether the page or [the large map](crate::mini_map) is open, and what the page shows. Only one
-/// of the two is open, and both stop the ride.
+/// What lies over the street. All but the ride itself stop the ride.
+#[derive(Debug, Clone, Copy, Default, PartialEq, Eq)]
+enum Shows {
+    #[default]
+    Ride,
+    Settings,
+    /// [The large map](crate::mini_map).
+    Map,
+    /// [The choice of the first start](crate::first_start).
+    FirstStart,
+}
+
+/// What the player sees over the street, and what the settings page shows.
 #[derive(Resource, Debug, Clone, Copy, Default, PartialEq)]
 pub struct Page {
-    open: bool,
-    map: bool,
+    shows: Shows,
     /// The finger or the mouse button that closed the page is still down. It must not ride.
     held: bool,
     chosen: usize,
@@ -64,25 +74,35 @@ pub struct Page {
 }
 
 impl Page {
-    /// Whether the player sees the page.
+    /// Whether the player sees the settings.
     #[must_use]
     pub fn is_open(&self) -> bool {
-        self.open
+        self.shows == Shows::Settings
     }
 
     /// Whether the player sees the large map.
     #[must_use]
     pub fn shows_map(&self) -> bool {
-        self.map
+        self.shows == Shows::Map
+    }
+
+    /// Whether the player still picks a tier for the first ride.
+    #[must_use]
+    pub fn asks_first(&self) -> bool {
+        self.shows == Shows::FirstStart
+    }
+
+    pub(crate) fn ask_first(&mut self) {
+        self.shows = Shows::FirstStart;
     }
 
     fn stops_the_ride(&self) -> bool {
-        self.open || self.map
+        self.shows != Shows::Ride
     }
 
     /// The share of the width of the screen that the page takes from the bike.
     pub(crate) fn covers(&self) -> f32 {
-        if self.open && self.wide <= TOO_WIDE { self.wide } else { 0.0 }
+        if self.is_open() && self.wide <= TOO_WIDE { self.wide } else { 0.0 }
     }
 }
 
@@ -143,7 +163,7 @@ fn camera_name(mode: CameraMode, language: Language) -> &'static str {
     in_language(language, french, english)
 }
 
-fn quality_name(quality: Quality, language: Language) -> &'static str {
+pub(crate) fn quality_name(quality: Quality, language: Language) -> &'static str {
     let (french, english) = match quality {
         Quality::Low => ("Basse", "Low"),
         Quality::Medium => ("Moyenne", "Medium"),
@@ -218,6 +238,10 @@ pub enum Press {
         /// Whether it goes to the next value.
         forward: bool,
     },
+    /// Picks a tier on the first start.
+    Pick(Quality),
+    /// Changes the language on the first start.
+    OtherLanguage,
 }
 
 /// The whole page.
@@ -428,39 +452,33 @@ enum Ask {
 
 /// What the keyboard and the gamepads ask.
 fn ask_of_buttons(page: &Page, keys: &ButtonInput<KeyCode>, pads: &[&Gamepad]) -> Option<Ask> {
-    use GamepadButton::{DPadDown, DPadLeft, DPadRight, DPadUp, East, Select, Start};
+    use GamepadButton::{DPadDown, DPadLeft, DPadRight, DPadUp, East, Select, South, Start};
     use KeyCode::{
         ArrowDown, ArrowLeft, ArrowRight, ArrowUp, Enter, Escape, KeyA, KeyD, KeyM, KeyP, KeyS,
-        KeyW,
+        KeyW, Space,
     };
 
     let asks = |pressed: &[KeyCode], buttons: &[GamepadButton]| {
         keys.any_just_pressed(pressed.iter().copied())
             || pads.iter().any(|pad| pad.any_just_pressed(buttons.iter().copied()))
     };
-    if asks(&[CAMERA_KEY], &[Select]) {
-        Some(Ask::NextCamera)
-    } else if page.map {
-        asks(&[Escape, KeyP, KeyM, Enter], &[Start, East, DPadUp])
-            .then_some(Ask::Press(Press::Close))
-    } else if !page.open {
-        if asks(&[KeyM], &[DPadUp]) {
-            Some(Ask::Press(Press::OpenMap))
+    let turn = || {
+        if asks(&[ArrowRight, KeyD], &[DPadRight]) {
+            Some(Ask::Turn { forward: true })
         } else {
-            asks(&[Escape, KeyP], &[Start]).then_some(Ask::Press(Press::Open))
+            asks(&[ArrowLeft, KeyA], &[DPadLeft]).then_some(Ask::Turn { forward: false })
         }
-    } else if asks(&[Escape, KeyP, Enter], &[Start, East]) {
-        Some(Ask::Press(Press::Close))
-    } else if asks(&[ArrowDown, KeyS], &[DPadDown]) {
-        Some(Ask::Down(1))
-    } else if asks(&[ArrowUp, KeyW], &[DPadUp]) {
-        Some(Ask::Down(Row::ALL.len() - 1))
-    } else if asks(&[ArrowRight, KeyD], &[DPadRight]) {
-        Some(Ask::Turn { forward: true })
-    } else if asks(&[ArrowLeft, KeyA], &[DPadLeft]) {
-        Some(Ask::Turn { forward: false })
-    } else {
-        None
+    };
+    let closes = |pressed, buttons| asks(pressed, buttons).then_some(Ask::Press(Press::Close));
+    match page.shows {
+        Shows::FirstStart => closes(&[Enter, Space, Escape], &[Start, South]).or_else(turn),
+        _ if asks(&[CAMERA_KEY], &[Select]) => Some(Ask::NextCamera),
+        Shows::Ride if asks(&[KeyM], &[DPadUp]) => Some(Ask::Press(Press::OpenMap)),
+        Shows::Ride => asks(&[Escape, KeyP], &[Start]).then_some(Ask::Press(Press::Open)),
+        Shows::Map => closes(&[Escape, KeyP, KeyM, Enter], &[Start, East, DPadUp]),
+        Shows::Settings if asks(&[ArrowDown, KeyS], &[DPadDown]) => Some(Ask::Down(1)),
+        Shows::Settings if asks(&[ArrowUp, KeyW], &[DPadUp]) => Some(Ask::Down(Row::ALL.len() - 1)),
+        Shows::Settings => closes(&[Escape, KeyP, Enter], &[Start, East]).or_else(turn),
     }
 }
 
@@ -503,8 +521,7 @@ fn drive(
     for ask in asks {
         match ask {
             Ask::Press(press @ (Press::Open | Press::OpenMap)) if !page.stops_the_ride() => {
-                page.open = press == Press::Open;
-                page.map = press == Press::OpenMap;
+                page.shows = if press == Press::Open { Shows::Settings } else { Shows::Map };
                 clock.pause();
                 // The page takes the hands off the bike and frees the mouse.
                 *controls = Controls::default();
@@ -514,15 +531,26 @@ fn drive(
                 cursor.visible = true;
             }
             Ask::Press(Press::Close) if page.stops_the_ride() => {
-                page.open = false;
-                page.map = false;
+                if page.asks_first() {
+                    // The first start asks only once, also a player who keeps the suggested tier.
+                    let kept = choices.quality.now();
+                    choices.quality.choose(kept);
+                }
+                page.shows = Shows::Ride;
                 page.held = !resting;
                 clock.unpause();
             }
-            Ask::Press(Press::Change { row, forward }) if page.open => {
+            Ask::Press(Press::Change { row, forward }) if page.is_open() => {
                 page.chosen = row;
                 choices.change(Row::ALL[row], forward);
             }
+            Ask::Press(Press::Pick(quality)) if page.asks_first() => {
+                choices.quality.choose(quality);
+            }
+            Ask::Press(Press::OtherLanguage) if page.asks_first() => {
+                choices.change(Row::Language, true);
+            }
+            Ask::Turn { forward } if page.asks_first() => choices.change(Row::Picture, forward),
             Ask::Down(rows) => page.chosen = (page.chosen + rows) % Row::ALL.len(),
             Ask::Turn { forward } => choices.change(Row::ALL[page.chosen], forward),
             Ask::NextCamera => *choices.camera = choices.camera.next(),
@@ -539,7 +567,7 @@ fn show(
     mut buttons: Query<(&Press, &mut Visibility), Without<Panel>>,
 ) {
     let seen = |yes| if yes { Visibility::Inherited } else { Visibility::Hidden };
-    panel.set_if_neq(seen(page.open));
+    panel.set_if_neq(seen(page.is_open()));
     let stopped = bike.is_none_or(|speed| speed.length() < STOPPED);
     for (press, mut visibility) in &mut buttons {
         if *press == Press::Open {
@@ -599,7 +627,10 @@ mod tests {
     fn a_phone_held_sideways_still_shows_the_bike_beside_the_page() {
         for screen in SCREENS.into_iter().filter(|screen| screen.x > screen.y) {
             let wide = page_size(screen).x / screen.x;
-            assert!(Page { open: true, wide, ..default() }.covers() > 0.0, "{wide} of {screen}");
+            assert!(
+                Page { shows: Shows::Settings, wide, ..default() }.covers() > 0.0,
+                "{wide} of {screen}"
+            );
         }
     }
 

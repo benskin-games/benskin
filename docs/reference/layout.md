@@ -127,6 +127,7 @@ off after 120 m, wherever that is.
 
 The two signs in `crates/game/assets/icons` are `icons/map-*.svg` of `benskin-assets`, drawn at 96
 by 96 pixels.
+The three `picture-*.png` beside them are drawings for [the first start](quality.md#pick-a-tier).
 
 ## On the screen
 

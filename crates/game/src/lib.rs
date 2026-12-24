@@ -18,6 +18,7 @@ pub mod crossing_view;
 pub mod daylight;
 pub mod driver_view;
 pub mod edge;
+pub mod first_start;
 pub mod frame_log;
 pub mod ground;
 pub mod hazard;

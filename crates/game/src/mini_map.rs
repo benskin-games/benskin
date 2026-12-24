@@ -305,7 +305,7 @@ fn fit(
     let seen = |yes| if yes { Visibility::Inherited } else { Visibility::Hidden };
     let layout = if large { Layout::large(window.size()) } else { Layout::small(window.size()) };
     let (mut node, mut visibility) = plate.into_inner();
-    visibility.set_if_neq(seen(!page.is_open()));
+    visibility.set_if_neq(seen(!page.is_open() && !page.asks_first()));
     let map = layout.map;
     (node.left, node.top) = (px(map.min.x), px(map.min.y));
     (node.width, node.height) = (px(map.width()), px(map.height()));
