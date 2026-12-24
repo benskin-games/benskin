@@ -1,10 +1,13 @@
-//! What lights the road at night: a few street lamps, and the headlamp of the player's bike.
+//! What lights the road at night: street lamps, the bulbs of those who sell beside the road, and
+//! the headlamp of the player's bike. All of them follow the hour.
 //!
-//! The poles are part of the street. Their light, like the headlamp, follows the hour.
+//! A real lamp spreads its light through its glass and off everything around it. Here each light
+//! shines from a point, so close things would show one white spot. So the light starts further
+//! away than the glass, and `glow.rs` shows the glass itself.
 
 use avian3d::prelude::*;
 use benskin_sim::{
-    map::{self, LAMP_SPACING},
+    map::{self, BuildingKind, LAMP_SPACING},
     parts::Broken,
 };
 use bevy::{light::NotShadowCaster, prelude::*};
@@ -13,10 +16,13 @@ use crate::{
     bike::Bike,
     bike_view::BikeLook,
     daylight::STREET_LAMP,
+    glow::Glow,
     ground::Shape,
     parts::Damage,
     quality::QualityChoice,
     sky::{self, StreetLight},
+    town_look::Look,
+    town_view,
 };
 
 pub(crate) const POLE: Vec3 = Vec3::new(0.14, 5.4, 0.14);
@@ -33,42 +39,86 @@ const GLASS: Vec3 = Vec3::new(0.38, 0.05, 0.17);
 // The approved colour, from `style/palette.toml` in the `benskin-assets` repository.
 const SHEET_METAL: Color = Color::srgb_u8(0x9f, 0xa8, 0xab);
 
-/// The light of one street lamp, in lumens. The ground under it is about as bright as by day.
-const LAMP_POWER: f32 = 1_000_000.0;
+/// How much whiter the light on the ground is than the glass, from 0 to 1. The red earth would
+/// turn the light of the glass into a bright orange.
+const WHITER: f32 = 0.4;
+
+/// The light of one street lamp, in lumens. The ground under it is as bright as by day.
+const LAMP_POWER: f32 = 1_600_000.0;
 /// How far a street lamp lights, in metres.
-const LAMP_RANGE: f32 = 20.0;
+const LAMP_RANGE: f32 = 26.0;
+/// How far above its glass the light of a street lamp starts, in metres.
+const LAMP_ABOVE: f32 = 1.2;
+/// Half the angle of the brightest part and of the whole light, in degrees. The head of the lamp
+/// covers the rest: a bright pool on the ground fades slowly, and no wall above the lamp is lit.
+const LAMP_BEAM: (f32, f32) = (35.0, 75.0);
+const LAMP_GLOW: Glow = Glow { radius: 1.7, strength: 0.0, is_beam: false };
 /// A lamp lights up over this distance as the player comes closer, in metres.
 const LIGHTS_UP_OVER: f32 = 12.0;
 /// How many street lamps light at once when no tier says it.
 const LAMPS_AT_ONCE: u8 = 4;
 
+/// The light of one bulb of a shop or a stall, in lumens.
+const BULB_POWER: f32 = 90_000.0;
+/// How far such a bulb lights, in metres.
+const BULB_RANGE: f32 = 11.0;
+/// Where the light of a bulb starts, seen from the bulb, in metres: in front of the wall, and low
+/// enough to leave the top of the roof dark.
+const FROM_THE_BULB: Vec3 = Vec3::new(0.0, -0.5, 1.3);
+/// The same for a bulb under a parasol: its light starts under the canopy too.
+const UNDER_THE_PARASOL: Vec3 = Vec3::new(0.0, -0.1, 0.6);
+/// A bulb lights up over this distance as the player comes closer, in metres.
+const BULB_LIGHTS_UP_OVER: f32 = 6.0;
+/// No bulb lights anything farther away than this, in metres. Its glow still shows.
+const BULB_REACH: f32 = 40.0;
+/// How many bulbs light at once when no tier says it.
+const BULBS_AT_ONCE: u8 = 6;
+/// The player looks at what is this far ahead of the camera, in metres: those bulbs light first.
+const LOOKS_AHEAD: f32 = 16.0;
+const BULB_GLOW: Glow = Glow { radius: 1.0, strength: 0.0, is_beam: false };
+
 /// The light of the headlamp, in lumens.
-pub(crate) const HEADLAMP_POWER: f32 = 10_000_000.0;
+pub(crate) const HEADLAMP_POWER: f32 = 6_000_000.0;
 /// How far the headlamp lights, in metres.
 const HEADLAMP_RANGE: f32 = 60.0;
 /// Where the headlamp shines from: above the ground, and ahead of the middle of the bike, in
-/// metres. It is higher than the glass of the model, or it would only brush the road.
-const HEADLAMP: Vec3 = Vec3::new(0.0, 2.2, -0.8);
-/// How far the headlamp points down, in degrees.
-const HEADLAMP_DOWN: f32 = 3.0;
-/// Half the angle of the brightest part and of the whole beam, in degrees.
-const HEADLAMP_BEAM: (f32, f32) = (1.0, 24.0);
+/// metres. From as low as the glass, it would brush the road and turn everyone ahead white. From
+/// higher up, holes would lose their shadows.
+const HEADLAMP: Vec3 = Vec3::new(0.0, 3.8, -0.8);
+/// Half the angle of the whole beam, in degrees. It points straight ahead and fades all the way
+/// from its middle: the road close to the bike gets its weak edge, and looks like the road ahead.
+const HEADLAMP_BEAM: f32 = 58.0;
+/// The glass of the model, seen from the ground under the middle of the bike, in metres.
+const HEADLAMP_GLASS: Vec3 = Vec3::new(0.0, 0.85, -0.57);
+const HEADLAMP_GLOW: Glow = Glow { radius: 0.9, strength: 0.0, is_beam: true };
 
 /// A street lamp. Its origin is on the ground, at the foot of the pole.
 #[derive(Component)]
 pub struct StreetLamp;
 
-/// The light of a street lamp.
+/// Where the light of a street lamp starts.
 #[derive(Component)]
-struct Bulb;
+struct LampLight;
 
-/// A street lamp that has its light.
+/// Where the light of a bulb starts.
 #[derive(Component)]
-struct HasBulb;
+struct BulbLight;
+
+/// The glass of a street lamp or of a bulb.
+#[derive(Component)]
+struct Glass;
+
+/// Something that has its lights.
+#[derive(Component)]
+struct HasLights;
 
 /// The headlamp of the player's bike.
 #[derive(Component)]
 pub struct Headlamp;
+
+/// The glass of that headlamp.
+#[derive(Component)]
+struct HeadlampGlass;
 
 /// Shows the street lamps, and lights them and the headlamp at night.
 pub(crate) struct LampsViewPlugin;
@@ -77,7 +127,10 @@ impl Plugin for LampsViewPlugin {
     fn build(&self, app: &mut App) {
         app.add_systems(Startup, prepare).add_systems(
             Update,
-            (dress, give_the_bike_a_headlamp, (light_the_lamps, light_the_headlamp))
+            (
+                (dress, hang_the_bulbs, give_the_bike_a_headlamp),
+                (light_the_glass, light_the_lamps, light_the_bulbs, light_the_headlamp),
+            )
                 .chain()
                 .after(sky::light_the_street),
         );
@@ -125,90 +178,168 @@ fn prepare(
 fn dress(
     mut commands: Commands,
     looks: Res<Looks>,
-    lamps: Query<Entity, (With<StreetLamp>, Without<HasBulb>)>,
+    lamps: Query<Entity, (With<StreetLamp>, Without<HasLights>)>,
 ) {
     for lamp in &lamps {
         let head = Vec3::new(ARM, 7.08 * MODEL_SIZE, 0.0);
-        commands.entity(lamp).insert(HasBulb).with_children(|lamp| {
+        commands.entity(lamp).insert(HasLights).with_children(|lamp| {
             lamp.spawn((
                 Mesh3d(looks.head.clone()),
                 MeshMaterial3d(looks.glass.clone()),
                 NotShadowCaster,
                 Transform::from_translation(head),
+                Glass,
+                LAMP_GLOW,
             ));
+            let (inner, outer) = LAMP_BEAM;
+            let down = SpotLight {
+                color: on_the_ground().into(),
+                intensity: 0.0,
+                range: LAMP_RANGE,
+                inner_angle: inner.to_radians(),
+                outer_angle: outer.to_radians(),
+                ..default()
+            };
+            let start = Transform::from_translation(head + Vec3::Y * LAMP_ABOVE);
             lamp.spawn((
-                Bulb,
-                PointLight { color: STREET_LAMP, intensity: 0.0, range: LAMP_RANGE, ..default() },
-                Transform::from_translation(head - Vec3::Y * 0.2),
+                LampLight,
+                down,
+                start.looking_to(Vec3::NEG_Y, Vec3::X),
                 Visibility::Hidden,
             ));
         });
     }
 }
 
+/// The colour that the light of a lamp has on what it shines on.
+pub(crate) fn on_the_ground() -> LinearRgba {
+    STREET_LAMP.mix(&Color::WHITE, WHITER).to_linear()
+}
+
+/// Gives each shop, kiosk and stall the light of its bulbs. The bulbs are parts of the models.
+fn hang_the_bulbs(mut commands: Commands, looks: Query<(Entity, &Look), Without<HasLights>>) {
+    for (entity, &look) in &looks {
+        // A street lamp has its own light.
+        if look.bulbs().is_empty() {
+            continue;
+        }
+        let model = town_view::place_of(look);
+        let is_a_stall = matches!(look, Look::Building(BuildingKind::Goods, _));
+        let from_the_bulb = if is_a_stall { UNDER_THE_PARASOL } else { FROM_THE_BULB };
+        commands.entity(entity).insert(HasLights).with_children(|thing| {
+            for &bulb in look.bulbs() {
+                let glass = Transform::from_translation(model * bulb);
+                thing.spawn((Glass, BULB_GLOW, glass, Visibility::default()));
+                let start = model * (bulb + from_the_bulb);
+                thing.spawn((
+                    BulbLight,
+                    PointLight {
+                        color: on_the_ground().into(),
+                        intensity: 0.0,
+                        range: BULB_RANGE,
+                        ..default()
+                    },
+                    Transform::from_translation(start),
+                    Visibility::Hidden,
+                ));
+            }
+        });
+    }
+}
+
 fn give_the_bike_a_headlamp(mut commands: Commands, bikes: Query<Entity, Added<BikeLook>>) {
     for bike in &bikes {
-        commands.entity(bike).with_child((
-            Name::new("Headlamp"),
-            Headlamp,
-            headlamp(),
-            Visibility::Hidden,
-        ));
+        commands.entity(bike).with_children(|bike| {
+            bike.spawn((Name::new("Headlamp"), Headlamp, headlamp(), Visibility::Hidden));
+            let glass = Transform::from_translation(HEADLAMP_GLASS);
+            bike.spawn((HeadlampGlass, HEADLAMP_GLOW, glass, Visibility::default()));
+        });
     }
 }
 
 /// The beam at full power, seen from the bike. It is still out.
 pub(crate) fn headlamp() -> (SpotLight, Transform) {
-    let (inner, outer) = HEADLAMP_BEAM;
     let light = SpotLight {
         color: STREET_LAMP.mix(&Color::WHITE, 0.5),
         intensity: 0.0,
         range: HEADLAMP_RANGE,
-        inner_angle: inner.to_radians(),
-        outer_angle: outer.to_radians(),
+        inner_angle: 0.0,
+        outer_angle: HEADLAMP_BEAM.to_radians(),
         ..default()
     };
-    let down = Quat::from_rotation_x(-HEADLAMP_DOWN.to_radians());
-    (light, Transform::from_translation(HEADLAMP).with_rotation(down))
+    (light, Transform::from_translation(HEADLAMP))
 }
 
-/// How far from the camera a lamp goes out, so that at most `at_once` of them light: at the one
-/// after them, or sooner.
-fn reach(distances: impl Iterator<Item = f32>, at_once: u8) -> f32 {
+/// How far away a light goes out, so that at most `at_once` of them light: at the one after them,
+/// or sooner, at `most`.
+fn reach(distances: impl Iterator<Item = f32>, at_once: u8, most: f32) -> f32 {
     let mut distances: Vec<f32> = distances.collect();
     distances.sort_by(f32::total_cmp);
-    let along_a_street = f32::from(at_once) * LAMP_SPACING / 2.0;
     let next = distances.get(usize::from(at_once)).copied();
-    next.map_or(along_a_street, |next| next.min(along_a_street))
+    next.map_or(most, |next| next.min(most))
 }
 
-/// How bright a lamp is at this distance, from 0 to 1. None lights up at once.
-fn share_at(distance: f32, reach: f32) -> f32 {
-    ((reach - distance) / LIGHTS_UP_OVER).clamp(0.0, 1.0)
+/// Where the street lamps go out, for a street where they follow each other.
+fn reach_of_lamps(distances: impl Iterator<Item = f32>, at_once: u8) -> f32 {
+    reach(distances, at_once, f32::from(at_once) * LAMP_SPACING / 2.0)
 }
 
-fn light_the_lamps(
+/// How bright a light is at this distance, from 0 to 1. None lights up at once.
+fn share_at(distance: f32, reach: f32, over: f32) -> f32 {
+    ((reach - distance) / over).clamp(0.0, 1.0)
+}
+
+fn light_the_glass(
     light: Res<StreetLight>,
-    tier: Option<Res<QualityChoice>>,
     looks: Res<Looks>,
-    camera: Single<&GlobalTransform, With<Camera3d>>,
     mut materials: ResMut<Assets<StandardMaterial>>,
-    mut bulbs: Query<(&GlobalTransform, &mut PointLight, &mut Visibility), With<Bulb>>,
+    mut glasses: Query<&mut Glow, With<Glass>>,
 ) {
     if light.is_changed()
         && let Some(mut glass) = materials.get_mut(&looks.glass)
     {
         glass.emissive = STREET_LAMP.to_linear() * light.lamps;
     }
+    for mut glow in &mut glasses {
+        glow.strength = light.lamps;
+    }
+}
+
+fn light_the_lamps(
+    light: Res<StreetLight>,
+    tier: Option<Res<QualityChoice>>,
+    camera: Single<&GlobalTransform, With<Camera3d>>,
+    mut lamps: Query<(&GlobalTransform, &mut SpotLight, &mut Visibility), With<LampLight>>,
+) {
     let at_once = tier.map_or(LAMPS_AT_ONCE, |tier| tier.level().settings().street_lamps);
-    let away =
-        |place: &GlobalTransform| place.translation().xz().distance(camera.translation().xz());
-    let reach = reach(bulbs.iter().map(|(place, ..)| away(place)), at_once);
-    for (place, mut bulb, mut visibility) in &mut bulbs {
-        let share = light.lamps * share_at(away(place), reach);
+    let here = camera.translation().xz();
+    let away = |place: &GlobalTransform| place.translation().xz().distance(here);
+    let reach = reach_of_lamps(lamps.iter().map(|(place, ..)| away(place)), at_once);
+    for (place, mut lamp, mut visibility) in &mut lamps {
+        let share = light.lamps * share_at(away(place), reach, LIGHTS_UP_OVER);
         shine(&mut visibility, share);
         if share > 0.0 {
-            bulb.intensity = LAMP_POWER * share;
+            lamp.intensity = LAMP_POWER * share;
+        }
+    }
+}
+
+fn light_the_bulbs(
+    light: Res<StreetLight>,
+    tier: Option<Res<QualityChoice>>,
+    camera: Single<&GlobalTransform, With<Camera3d>>,
+    mut bulbs: Query<(&GlobalTransform, &mut PointLight, &mut Visibility), With<BulbLight>>,
+) {
+    let at_once = tier.map_or(BULBS_AT_ONCE, |tier| tier.level().settings().bulbs);
+    let ahead = camera.forward().xz().normalize_or_zero() * LOOKS_AHEAD;
+    let looks_at = camera.translation().xz() + ahead;
+    let away = |place: &GlobalTransform| place.translation().xz().distance(looks_at);
+    let reach = reach(bulbs.iter().map(|(place, ..)| away(place)), at_once, BULB_REACH);
+    for (place, mut bulb, mut visibility) in &mut bulbs {
+        let share = light.lamps * share_at(away(place), reach, BULB_LIGHTS_UP_OVER);
+        shine(&mut visibility, share);
+        if share > 0.0 {
+            bulb.intensity = BULB_POWER * share;
         }
     }
 }
@@ -223,8 +354,12 @@ fn light_the_headlamp(
     light: Res<StreetLight>,
     bike: Option<Single<&Damage, With<Bike>>>,
     mut headlamps: Query<(&mut SpotLight, &mut Visibility), With<Headlamp>>,
+    mut glasses: Query<&mut Glow, With<HeadlampGlass>>,
 ) {
     let power = bike.map_or(1.0, |damage| power(damage.0));
+    for mut glow in &mut glasses {
+        glow.strength = light.lamps * power;
+    }
     for (mut beam, mut visibility) in &mut headlamps {
         let share = light.lamps * power;
         shine(&mut visibility, share);
@@ -245,14 +380,14 @@ mod tests {
     use benskin_sim::quality::Level;
 
     use super::*;
-    use crate::street;
+    use crate::{street, town};
 
     /// How bright each lamp of the map is for a camera at `x`, `z`.
     fn shares(x: f32, z: f32, at_once: u8) -> Vec<f32> {
         let lamps = street::map().lamps();
         let away = |lamp: &map::StreetLamp| (lamp.at.0 - x).hypot(lamp.at.1 - z);
-        let reach = reach(lamps.iter().map(away), at_once);
-        lamps.iter().map(|lamp| share_at(away(lamp), reach)).collect()
+        let reach = reach_of_lamps(lamps.iter().map(away), at_once);
+        lamps.iter().map(|lamp| share_at(away(lamp), reach, LIGHTS_UP_OVER)).collect()
     }
 
     #[test]
@@ -288,6 +423,45 @@ mod tests {
             let place = world.get::<Transform>(entity).copied().unwrap_or_default();
             let arm = place.right().xz();
             assert!(arm.distance(Vec2::from(lamp.towards)) < 1e-3, "{arm} and {lamp:?}");
+        }
+    }
+
+    #[test]
+    fn no_level_lights_more_bulbs_than_it_can_pay_for() {
+        let bulbs: Vec<Vec2> = street::map()
+            .buildings()
+            .iter()
+            .flat_map(|it| {
+                let place = town::place_of(&it.area, it.towards, &Shape::default());
+                let bulbs = Look::of(it.kind, it.variant).bulbs().iter();
+                bulbs.map(move |&bulb| (place * bulb).xz()).collect::<Vec<_>>()
+            })
+            .collect();
+        for level in Level::ALL {
+            let at_once = level.settings().bulbs;
+            let mut most = 0;
+            for metre in (-300..=300i16).map(f32::from) {
+                for eye in [Vec2::new(0.0, metre), Vec2::new(metre, 90.0)] {
+                    let away = |bulb: &Vec2| bulb.distance(eye);
+                    let reach = reach(bulbs.iter().map(away), at_once, BULB_REACH);
+                    let share = |bulb| share_at(away(bulb), reach, BULB_LIGHTS_UP_OVER);
+                    most = most.max(bulbs.iter().filter(|bulb| share(bulb) > 0.0).count());
+                }
+            }
+            assert!((1..=usize::from(at_once)).contains(&most), "{level:?}: {most}");
+        }
+    }
+
+    #[test]
+    fn every_bulb_hangs_above_the_counter_and_on_its_own_ground() {
+        for look in Look::all() {
+            let half = look.size() / 2.0;
+            for bulb in look.bulbs() {
+                assert!((1.6..2.6).contains(&bulb.y), "{look:?}: {bulb}");
+                // Roofs and parasols reach a little further.
+                assert!(bulb.x.abs() < half.x && bulb.z < half.z + 0.6, "{look:?}: {bulb}");
+                assert!(bulb.z > 0.0, "{look:?}: {bulb} is behind the counter");
+            }
         }
     }
 }

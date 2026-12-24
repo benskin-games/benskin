@@ -26,7 +26,7 @@ pub const STEPS_PER_CHOICE: u32 = 6;
 pub const ROAD_HALF_WIDTH: f32 = 4.0;
 
 /// How far beside the road people wait, in metres.
-const BESIDE_THE_ROAD: f32 = 0.8;
+pub(crate) const BESIDE_THE_ROAD: f32 = 0.8;
 
 /// Whether this rider chooses at this step. Riders take turns, so few of them choose at once.
 #[must_use]
