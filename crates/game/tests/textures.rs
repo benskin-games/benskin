@@ -8,9 +8,10 @@ use std::{
 
 use benskin::{
     SimulationPlugin,
+    adapters::MemoryStore,
     bike_view::{BikeModel, BikeViewPlugin},
     props::{Bench, PropsViewPlugin},
-    quality::{MemoryQualityStore, QualityChoice, QualityPlugin},
+    quality::{QualityChoice, QualityPlugin},
     textures::{ModelTexturesPlugin, TextureTier},
     view::ViewPlugin,
 };
@@ -58,7 +59,7 @@ fn game(folder: &Path) -> App {
         BikeViewPlugin,
         PropsViewPlugin,
         ModelTexturesPlugin,
-        QualityPlugin::new(MemoryQualityStore::default()).on(Platform::Computer),
+        QualityPlugin::new(MemoryStore::default()).on(Platform::Computer),
     ));
     app.finish();
     app.cleanup();

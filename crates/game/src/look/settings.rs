@@ -1,13 +1,10 @@
 //! How fast the camera turns and which way, and where that is saved.
 
-use std::{
-    path::PathBuf,
-    sync::{Arc, Mutex, PoisonError},
-};
+use std::sync::Arc;
 
 use bevy::{ecs::system::SystemParam, prelude::*};
 
-use crate::{settings::beside, store};
+use crate::{adapters, ports::TextStore, settings::beside};
 
 pub(super) const SLOWEST_SPEED: f32 = 0.25;
 pub(super) const FASTEST_SPEED: f32 = 3.0;
@@ -83,95 +80,15 @@ impl LookSettings {
     }
 }
 
-/// Where the player's look settings are kept between starts.
-pub trait LookSettingsStore: Send + Sync + 'static {
-    /// The saved settings, or `None` on the first start or when the saved ones are unreadable.
-    fn load(&self) -> Option<LookSettings>;
-    /// Saves the settings for the next start.
-    fn save(&self, settings: LookSettings) -> std::io::Result<()>;
-}
-
-/// Keeps the look settings in one small text file.
-#[derive(Debug, Clone)]
-pub struct FileLookStore {
-    path: PathBuf,
-}
-
-impl FileLookStore {
-    /// A store keeping the settings at `path`.
-    #[must_use]
-    pub fn new(path: PathBuf) -> Self {
-        Self { path }
-    }
-
-    /// The store in the user's config folder, shared by every start of the game.
-    #[must_use]
-    pub fn in_settings_folder() -> Self {
-        Self::new(store::settings_folder().join("look.txt"))
-    }
-}
-
-impl LookSettingsStore for FileLookStore {
-    fn load(&self) -> Option<LookSettings> {
-        LookSettings::from_text(&std::fs::read_to_string(&self.path).ok()?)
-    }
-
-    fn save(&self, settings: LookSettings) -> std::io::Result<()> {
-        if let Some(folder) = self.path.parent() {
-            std::fs::create_dir_all(folder)?;
-        }
-        std::fs::write(&self.path, settings.to_text())
-    }
-}
-
-/// Keeps the look settings for this run and for tests that share them.
-#[derive(Debug, Clone, Default)]
-pub struct MemoryLookStore {
-    saved: Arc<Mutex<Option<LookSettings>>>,
-}
-
-impl LookSettingsStore for MemoryLookStore {
-    fn load(&self) -> Option<LookSettings> {
-        *self.saved.lock().unwrap_or_else(PoisonError::into_inner)
-    }
-
-    fn save(&self, settings: LookSettings) -> std::io::Result<()> {
-        *self.saved.lock().unwrap_or_else(PoisonError::into_inner) = Some(settings);
-        Ok(())
-    }
-}
-
-/// Keeps the look settings in the browser's storage.
-#[cfg(target_arch = "wasm32")]
-struct WebLookStore(store::WebStore);
-
-#[cfg(target_arch = "wasm32")]
-impl LookSettingsStore for WebLookStore {
-    fn load(&self) -> Option<LookSettings> {
-        LookSettings::from_text(&store::TextStore::load(&self.0)?)
-    }
-
-    fn save(&self, settings: LookSettings) -> std::io::Result<()> {
-        store::TextStore::save(&self.0, &settings.to_text())
-    }
-}
-
-/// The store that this build uses: a file on desktop, the browser's storage on the web.
+/// The store that this build uses.
 #[must_use]
-pub fn platform_store() -> impl LookSettingsStore {
-    #[cfg(target_arch = "wasm32")]
-    {
-        WebLookStore(store::WebStore("benskin.look"))
-    }
-    #[cfg(not(target_arch = "wasm32"))]
-    {
-        FileLookStore::in_settings_folder()
-    }
+pub fn platform_store() -> impl TextStore {
+    adapters::platform_store("look")
 }
 
 /// The store the systems save through.
 #[derive(Resource, Clone)]
-pub(super) struct Store(pub(super) Arc<dyn LookSettingsStore>);
+pub(super) struct Store(pub(super) Arc<dyn TextStore>);
 
 /// Changes the look settings and saves them.
 #[derive(SystemParam)]
@@ -189,7 +106,7 @@ impl LookChoice<'_> {
         *self.settings = next;
         let said =
             format!("speed {} and inverted vertical {}", next.valid_speed(), next.invert_vertical);
-        match self.store.0.save(next) {
+        match self.store.0.save(&next.to_text()) {
             Ok(()) => info!("look set to {said}"),
             Err(error) => warn!("look set to {said} but not saved: {error}"),
         }

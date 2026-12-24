@@ -49,7 +49,11 @@ impl Look {
             Self::Building(BuildingKind::Unfinished, _) => [250, 30],
             // Without its balcony and its doors, it is a plain block.
             Self::Building(BuildingKind::TwoStorey, 1..) => [200, 30],
-            Self::Building(BuildingKind::Goods, _) => [300, 16],
+            // Without enough triangles, tables lose their legs and parasols their poles.
+            Self::Building(
+                BuildingKind::Goods | BuildingKind::Display | BuildingKind::Terrace,
+                _,
+            ) => [400, 16],
             // Its board, its open front and its roof tell a shop from a house.
             Self::Building(BuildingKind::Shop | BuildingKind::Bar, _) => [150, 18],
             Self::Building(BuildingKind::Callbox | BuildingKind::Stall, _) => [110, 16],
@@ -88,6 +92,17 @@ impl Look {
                 Level::Light => return Reach { whole: 9.0, middle: 78.0 },
                 _ => {}
             }
+        }
+        if matches!(self, Self::Building(BuildingKind::Goods | BuildingKind::Display, _)) {
+            // Each fruit in a crate or a basket has 80 triangles, so one place has up to 10,000. A
+            // light level shows the light copies.
+            return match level {
+                Level::Least => Reach { whole: 4.0, middle: 25.0 },
+                Level::Light => Reach { whole: 5.0, middle: 35.0 },
+                Level::Medium => Reach { whole: 12.0, middle: 110.0 },
+                Level::Strong => Reach { whole: 20.0, middle: 250.0 },
+                Level::Full => Reach { whole: 30.0, middle: 500.0 },
+            };
         }
         let is_tall = matches!(self, Self::Building(BuildingKind::TwoStorey, _));
         match (level, self.is_small()) {

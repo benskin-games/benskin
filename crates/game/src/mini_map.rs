@@ -12,13 +12,8 @@ use benskin_sim::known::Known;
 use bevy::{asset::embedded_asset, prelude::*};
 
 use crate::{
-    bike::Bike,
-    ground::Town,
-    on_foot::Player,
-    rides::GoesTo,
-    settings::Spoken,
-    settings_page::in_language,
-    store::{self, TextStore},
+    adapters, bike::Bike, ground::Town, on_foot::Player, ports::TextStore, rides::GoesTo,
+    settings::Spoken, settings_page::in_language,
 };
 
 mod drawing;
@@ -145,14 +140,7 @@ impl Plugin for MiniMapPlugin {
 /// The store that this build uses.
 #[must_use]
 pub fn platform_store() -> impl TextStore {
-    #[cfg(target_arch = "wasm32")]
-    {
-        store::WebStore("benskin.map")
-    }
-    #[cfg(not(target_arch = "wasm32"))]
-    {
-        store::FileStore::new(store::settings_folder().join("map.txt"))
-    }
+    adapters::platform_store("map")
 }
 
 /// Learns where the driver is, and where he stops.

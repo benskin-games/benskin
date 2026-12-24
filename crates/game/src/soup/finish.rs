@@ -205,6 +205,23 @@ impl Soup {
 
     /// The same shape in smaller triangles, so that the shade at the foot of a wall stays there.
     pub(crate) fn finer(&self) -> Self {
+        self.cut(LONGEST_SIDE).lit()
+    }
+
+    /// The same as [`Soup::finer`], in larger triangles when it would take more than `most`: the
+    /// walls of a tall office hold thousands of small ones, and their shade is only at their foot.
+    pub(crate) fn finer_within(&self, most: usize) -> Self {
+        let mut longest = LONGEST_SIDE;
+        let mut fine = self.cut(longest);
+        while fine.len() > most.max(self.len()) {
+            longest *= 1.25;
+            fine = self.cut(longest);
+        }
+        fine.lit()
+    }
+
+    /// The same shape in triangles whose sides are no longer than this, unless they are narrow.
+    fn cut(&self, longest_side: f32) -> Self {
         let mut fine = Vec::with_capacity(self.len() * 2);
         let mut waiting: Vec<Triangle> = self.0.iter().rev().copied().collect();
         while let Some(triangle) = waiting.pop() {
@@ -213,7 +230,7 @@ impl Soup {
             let longest = (0..3).max_by(|&one, &other| sides[one].total_cmp(&sides[other]));
             let first = longest.unwrap_or(0);
             // Only its longest side: the triangle beyond it cuts the same one at the same place.
-            if sides[first] < LONGEST_SIDE || triangle.width() < WIDE_ENOUGH {
+            if sides[first] < longest_side || triangle.width() < WIDE_ENOUGH {
                 fine.push(triangle);
                 continue;
             }
@@ -229,7 +246,7 @@ impl Soup {
             waiting.push(halves(from, to));
             waiting.push(halves(to, from));
         }
-        Self(fine).lit()
+        Self(fine)
     }
 }
 
@@ -268,6 +285,16 @@ mod tests {
 
     fn wall() -> Soup {
         Soup::boxed(Vec3::Y * 2.0, Vec3::new(8.0, 4.0, 0.2), WHITE)
+    }
+
+    #[test]
+    fn a_copy_that_would_be_too_large_gets_larger_triangles() {
+        let wall = wall().finished(false);
+        let most = wall.finer().len() / 2;
+        let (small, enough) = (wall.finer_within(most), wall.finer_within(usize::MAX));
+        assert!((wall.len()..=most).contains(&small.len()), "{} of {most}", small.len());
+        assert_eq!(enough.len(), wall.finer().len());
+        assert_eq!(wall.finer_within(0).len(), wall.len());
     }
 
     #[test]

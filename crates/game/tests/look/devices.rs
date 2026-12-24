@@ -106,19 +106,19 @@ fn the_game_follows_the_last_device_used() {
 
 #[test]
 fn the_look_settings_are_changed_with_f3_f4_and_saved() {
-    let store = MemoryLookStore::default();
+    let store = MemoryStore::default();
     let mut app = new_app_with(store.clone());
     assert_eq!(*app.world().resource::<LookSettings>(), LookSettings::NORMAL);
 
     tap(&mut app, SPEED_KEY);
     let faster = LookSettings { speed: 1.5, invert_vertical: false };
     assert_eq!(*app.world().resource::<LookSettings>(), faster);
-    assert_eq!(store.load(), Some(faster));
+    assert_eq!(store.load().as_deref(), Some("1.5 false"));
 
     tap(&mut app, INVERT_KEY);
     let saved = LookSettings { speed: 1.5, invert_vertical: true };
     assert_eq!(*app.world().resource::<LookSettings>(), saved);
-    assert_eq!(store.load(), Some(saved));
+    assert_eq!(store.load().as_deref(), Some("1.5 true"));
     assert_eq!(*app.world().resource::<Device>(), Device::Touch, "an option key is no riding");
 
     drop(app);

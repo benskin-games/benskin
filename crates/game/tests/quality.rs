@@ -2,11 +2,10 @@
 //! and turned into renderer settings the player can see.
 
 use benskin::{
+    adapters::{FileStore, MemoryStore},
     add_game_plugins,
-    quality::{
-        AwaitingFirstChoice, FileQualityStore, MemoryQualityStore, QualityChoice, QualityPlugin,
-        QualityStore, tier_for_key,
-    },
+    ports::TextStore,
+    quality::{AwaitingFirstChoice, QualityChoice, QualityPlugin, tier_for_key},
 };
 use benskin_sim::quality::{Platform, Quality};
 use bevy::{
@@ -14,7 +13,7 @@ use bevy::{
     prelude::*,
 };
 
-fn app_with(store: impl QualityStore) -> App {
+fn app_with(store: impl TextStore) -> App {
     let mut app = App::new();
     app.add_plugins(MinimalPlugins)
         .init_resource::<ButtonInput<KeyCode>>()
@@ -24,7 +23,7 @@ fn app_with(store: impl QualityStore) -> App {
 }
 
 /// An app with what the quality system touches: a camera, a sun and a shadow map.
-fn rendered_app(store: impl QualityStore, platform: Platform) -> (App, Entity) {
+fn rendered_app(store: impl TextStore, platform: Platform) -> (App, Entity) {
     let mut app = App::new();
     app.add_plugins(MinimalPlugins)
         .init_resource::<ButtonInput<KeyCode>>()
@@ -68,15 +67,15 @@ fn cascade_count(app: &mut App) -> Option<usize> {
 
 #[test]
 fn first_start_keeps_the_default_until_the_player_picks() {
-    let app = app_with(MemoryQualityStore::default());
+    let app = app_with(MemoryStore::default());
     assert_eq!(chosen(&app), Quality::Medium);
     assert!(app.world().resource::<AwaitingFirstChoice>().0);
 }
 
 #[test]
 fn a_saved_choice_wins_at_start() {
-    let store = MemoryQualityStore::default();
-    store.save(Quality::Low).unwrap();
+    let store = MemoryStore::default();
+    store.save(Quality::Low.name()).unwrap();
     let app = app_with(store);
     assert_eq!(chosen(&app), Quality::Low);
     assert!(!app.world().resource::<AwaitingFirstChoice>().0);
@@ -89,12 +88,12 @@ fn each_digit_picks_its_tier() {
         (KeyCode::Digit2, Quality::Medium),
         (KeyCode::Digit3, Quality::High),
     ] {
-        let store = MemoryQualityStore::default();
+        let store = MemoryStore::default();
         let mut app = app_with(store.clone());
         tap(&mut app, key);
         app.update();
         assert_eq!(chosen(&app), expected, "{key:?}");
-        assert_eq!(store.load(), Some(expected), "{key:?}");
+        assert_eq!(store.load().as_deref(), Some(expected.name()), "{key:?}");
         assert!(!app.world().resource::<AwaitingFirstChoice>().0, "{key:?}");
     }
 }
@@ -116,7 +115,7 @@ fn f1_goes_to_the_next_tier_and_wraps() {
 
 #[test]
 fn f1_cycles_through_the_three_tiers() {
-    let mut app = app_with(MemoryQualityStore::default());
+    let mut app = app_with(MemoryStore::default());
     for expected in [Quality::High, Quality::Low, Quality::Medium] {
         tap(&mut app, KeyCode::F1);
         app.update();
@@ -126,7 +125,7 @@ fn f1_cycles_through_the_three_tiers() {
 
 #[test]
 fn another_key_changes_nothing() {
-    let store = MemoryQualityStore::default();
+    let store = MemoryStore::default();
     let mut app = app_with(store.clone());
     tap(&mut app, KeyCode::KeyQ);
     app.update();
@@ -146,8 +145,8 @@ fn every_tier_of_every_platform_reaches_the_camera_the_light_and_the_shadow_map(
     ];
     for (platform, tiers) in platforms {
         for (quality, (samples, shadows, map, cascades)) in Quality::ALL.into_iter().zip(tiers) {
-            let store = MemoryQualityStore::default();
-            store.save(quality).unwrap();
+            let store = MemoryStore::default();
+            store.save(quality.name()).unwrap();
             let (mut app, camera) = rendered_app(store, platform);
             let capped = if cfg!(target_arch = "wasm32") { cascades.min(1) } else { cascades };
             let at = format!("{quality:?} on {platform:?}");
@@ -162,15 +161,15 @@ fn every_tier_of_every_platform_reaches_the_camera_the_light_and_the_shadow_map(
 #[test]
 fn a_new_player_in_a_browser_or_on_a_phone_starts_on_the_lowest_tier() {
     for platform in [Platform::Browser, Platform::Phone] {
-        let (app, _) = rendered_app(MemoryQualityStore::default(), platform);
+        let (app, _) = rendered_app(MemoryStore::default(), platform);
         assert_eq!(chosen(&app), Quality::Low, "{platform:?}");
     }
 }
 
 #[test]
 fn a_key_changes_the_tier_the_store_and_the_picture_in_the_same_session() {
-    let store = MemoryQualityStore::default();
-    store.save(Quality::Medium).unwrap();
+    let store = MemoryStore::default();
+    store.save(Quality::Medium.name()).unwrap();
     let (mut app, camera) = rendered_app(store.clone(), Platform::Phone);
     assert_eq!(chosen(&app), Quality::Medium);
 
@@ -178,7 +177,7 @@ fn a_key_changes_the_tier_the_store_and_the_picture_in_the_same_session() {
     app.update();
 
     assert_eq!(chosen(&app), Quality::Low);
-    assert_eq!(store.load(), Some(Quality::Low));
+    assert_eq!(store.load().as_deref(), Some("low"));
     assert_eq!(msaa_samples(&app, camera), Some(1));
     assert_eq!(shadows_enabled(&mut app), Some(false));
     assert_eq!(shadow_map_size(&app), 1024);
@@ -192,7 +191,7 @@ fn the_game_app_installs_the_quality_plugin() {
         .init_resource::<Assets<Mesh>>()
         .init_resource::<Assets<StandardMaterial>>();
 
-    add_game_plugins(&mut app, MemoryQualityStore::default());
+    add_game_plugins(&mut app, MemoryStore::default());
 
     assert!(app.is_plugin_added::<QualityPlugin>());
     assert!(app.world().contains_resource::<QualityChoice>());
@@ -206,10 +205,10 @@ fn temp_path(name: &str) -> std::path::PathBuf {
 fn the_file_store_keeps_the_choice_between_runs() {
     let path = temp_path("round-trip");
     let _ = std::fs::remove_file(&path);
-    let store = FileQualityStore::new(path.clone());
+    let store = FileStore::new(path.clone());
     assert_eq!(store.load(), None);
-    store.save(Quality::High).unwrap();
-    assert_eq!(FileQualityStore::new(path.clone()).load(), Some(Quality::High));
+    store.save(Quality::High.name()).unwrap();
+    assert_eq!(FileStore::new(path.clone()).load().as_deref(), Some("high"));
     std::fs::remove_file(&path).unwrap();
 }
 
@@ -220,11 +219,11 @@ fn the_file_store_creates_the_folder_it_saves_into() {
     let _ = std::fs::remove_dir_all(&folder);
     let path = folder.join("nested").join("quality.txt");
 
-    let store = FileQualityStore::new(path.clone());
+    let store = FileStore::new(path.clone());
     assert_eq!(store.load(), None);
-    store.save(Quality::Low).unwrap();
+    store.save(Quality::Low.name()).unwrap();
 
-    assert_eq!(FileQualityStore::new(path).load(), Some(Quality::Low));
+    assert_eq!(FileStore::new(path).load().as_deref(), Some("low"));
     std::fs::remove_dir_all(&folder).unwrap();
 }
 
@@ -232,6 +231,8 @@ fn the_file_store_creates_the_folder_it_saves_into() {
 fn a_corrupt_settings_file_means_no_choice() {
     let path = temp_path("corrupt");
     std::fs::write(&path, "ultra-max!!").unwrap();
-    assert_eq!(FileQualityStore::new(path.clone()).load(), None);
+    let app = app_with(FileStore::new(path.clone()));
+    assert_eq!(chosen(&app), Quality::Medium);
+    assert!(app.world().resource::<AwaitingFirstChoice>().0);
     std::fs::remove_file(&path).unwrap();
 }

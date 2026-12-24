@@ -8,12 +8,8 @@ use benskin_sim::story::Language;
 use bevy::prelude::*;
 
 use crate::{
-    camera::CameraMode,
-    dashboard::Dashboard,
-    finish::ModelDetail,
-    sound::Volumes,
-    store::{self, TextStore},
-    touch::Halves,
+    adapters, camera::CameraMode, dashboard::Dashboard, finish::ModelDetail, ports::TextStore,
+    sound::Volumes, touch::Halves,
 };
 
 /// The language of the menus.
@@ -119,14 +115,7 @@ impl Plugin for SettingsPlugin {
 /// The store that this build uses.
 #[must_use]
 pub fn platform_store() -> impl TextStore {
-    #[cfg(target_arch = "wasm32")]
-    {
-        store::WebStore("benskin.settings")
-    }
-    #[cfg(not(target_arch = "wasm32"))]
-    {
-        store::FileStore::new(store::settings_folder().join("settings.txt"))
-    }
+    adapters::platform_store("settings")
 }
 
 /// Saves when a choice changes, wherever it changed: on the settings page, by a key or a pinch.
@@ -156,7 +145,7 @@ fn save(
 #[cfg(test)]
 mod tests {
     use super::*;
-    use crate::store::MemoryStore;
+    use crate::adapters::MemoryStore;
 
     fn start(store: &MemoryStore) -> App {
         let mut app = App::new();
