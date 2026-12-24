@@ -268,8 +268,9 @@ board waits for each repair and each purchase.
 
 ## What the game keeps between two starts
 
-The money, a debt included, the things on the bike, its broken parts, whether it is the old bike of the owner,
-the number of the day and its hour. The game saves them when anything but the hour changes, in the same place as
+The money, a debt included, the things on the bike and its broken parts. Also whether it is the old bike of
+the owner, the number of the day and its hour. The game saves them when anything but the hour changes, in the same
+place as
 [the quality tier](quality.md). The hour is there so that a new start does not skip the fee of the evening.
 
 ## The settings page
