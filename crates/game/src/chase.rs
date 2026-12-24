@@ -80,12 +80,14 @@ pub struct Chased {
 }
 
 /// An animal bites someone. Nobody is hurt.
-#[derive(Message, Debug, Clone, Copy, PartialEq, Eq)]
+#[derive(Message, Debug, Clone, Copy, PartialEq)]
 pub struct Bitten {
     /// Which animal.
     pub by: Beast,
     /// The one without a piece of their trousers.
     pub who: Entity,
+    /// Where the animal is.
+    pub at: Vec3,
 }
 
 /// Puts animals with a temper beside the streets.
@@ -97,7 +99,10 @@ impl Plugin for ChasePlugin {
             .add_message::<Chased>()
             .add_message::<Bitten>()
             .add_systems(PostStartup, spawn.after(crossing::spawn))
-            .add_systems(FixedUpdate, hunt.after(crossing::cross).before(bike::drive));
+            .add_systems(
+                FixedUpdate,
+                (hunt, flee, wobble).chain().after(crossing::cross).before(bike::drive),
+            );
     }
 }
 
@@ -135,8 +140,7 @@ fn place(shape: &Shape, animal: &Animal) -> Transform {
     Transform::from_xyz(x, height, z).looking_to(Vec3::new(towards.0, 0.0, towards.1), Vec3::Y)
 }
 
-type Moving = (Entity, &'static Transform, &'static mut LinearVelocity, &'static mut Wobbling);
-type OnABike = (With<Motorbike>, RealBike);
+type Rider = (Entity, &'static Transform, &'static LinearVelocity);
 type Body = (&'static mut Chaser, &'static mut Transform, &'static mut Visibility);
 
 fn flat(way: Vec3) -> (f32, f32) {
@@ -148,15 +152,14 @@ pub(crate) fn hunt(
     time: Res<Time>,
     shape: Res<Shape>,
     player: Single<&Transform, (With<Bike>, Without<Chaser>)>,
-    mut bikes: Query<Moving, (OnABike, Without<Chaser>)>,
+    bikes: Query<Rider, (RealBike, Without<Chaser>)>,
     people: Query<(Entity, &Crosser, &Transform), Without<Chaser>>,
-    mut crossings: Query<&mut Crossing>,
     mut chasers: Query<Body>,
     (mut chased, mut bitten): (MessageWriter<Chased>, MessageWriter<Bitten>),
 ) {
     let seconds = time.delta_secs();
     let player = player.translation;
-    let riders = bikes.iter().map(|(rider, place, velocity, _)| Prey {
+    let riders = bikes.iter().map(|(rider, place, velocity)| Prey {
         id: rider.to_bits(),
         kind: Kind::Bike,
         at: flat(place.translation),
@@ -187,27 +190,39 @@ pub(crate) fn hunt(
         visibility.set_if_neq(Visibility::Inherited);
         let beast = animal.beast();
         let is_free = |(x, z): (f32, f32)| !walls.iter().any(|wall| wall.contains(x, z));
-        match animal.step(&prey, is_free, seconds) {
+        let event = animal.step(&prey, is_free, seconds);
+        let next = place(&shape, animal);
+        match event {
             Some(Event::Chases(id)) => {
-                let who = Entity::from_bits(id);
-                crossings.iter_mut().for_each(|mut party| party.flee(who));
-                chased.write(Chased { by: beast, who });
+                chased.write(Chased { by: beast, who: Entity::from_bits(id) });
             }
             Some(Event::Bites(id)) => {
                 let who = Entity::from_bits(id);
-                if let Ok((_, bike, mut velocity, mut wobbling)) = bikes.get_mut(who) {
-                    let ahead = bike::heading(bike);
-                    let slower = rule::tug(velocity.dot(ahead));
-                    velocity.0 -= ahead * slower;
-                    let to_it = Vec3::new(animal.at().0, 0.0, animal.at().1) - bike.translation;
-                    wobbling.0 = rule::wobble(to_it.dot(*bike.right()) < 0.0);
-                }
-                bitten.write(Bitten { by: beast, who });
+                bitten.write(Bitten { by: beast, who, at: next.translation });
             }
             None => {}
         }
-        let next = place(&shape, animal);
         let blend = 1.0 - (-TURNING * seconds).exp();
         *body = next.with_rotation(body.rotation.slerp(next.rotation, blend));
+    }
+}
+
+/// People run from an angry hen, and the rest of their party with them.
+fn flee(mut chased: MessageReader<Chased>, mut crossings: Query<&mut Crossing>) {
+    for chase in chased.read() {
+        crossings.iter_mut().for_each(|mut party| party.flee(chase.who));
+    }
+}
+
+type Shaken = (&'static Transform, &'static mut LinearVelocity, &'static mut Wobbling);
+
+/// A bite pulls on a bike and shakes its handlebars.
+fn wobble(mut bitten: MessageReader<Bitten>, mut bikes: Query<Shaken, With<Motorbike>>) {
+    for bite in bitten.read() {
+        let Ok((bike, mut velocity, mut wobbling)) = bikes.get_mut(bite.who) else { continue };
+        let ahead = bike::heading(bike);
+        let slower = rule::tug(velocity.dot(ahead));
+        velocity.0 -= ahead * slower;
+        wobbling.0 = rule::wobble((bite.at - bike.translation).dot(*bike.right()) < 0.0);
     }
 }
