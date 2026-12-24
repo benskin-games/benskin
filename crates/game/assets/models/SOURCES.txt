@@ -4,19 +4,19 @@
 #
 # file                            commit of benskin-assets                  licence    SHA-256
 bike.glb                          70724ec872108b438980c4aa31dd077aef0acd15  CC-BY-4.0  5bb6dc05c754ecd733336b6b207faed86d33ef7799a624fa1223a18acdaeb787
-building-bar.glb                  946d5b1a74f117acfca66e8b2047ec900f2d66f1  CC-BY-4.0  be9133ef9da8bec143d554f7284bb12db65b6951efd94320489237589dd4322e
-building-callbox.glb              946d5b1a74f117acfca66e8b2047ec900f2d66f1  CC-BY-4.0  242db00c2a7bfbc11840b7a37000d967833eda831ee122122fc8ad69e3aab606
-building-eatery.glb               946d5b1a74f117acfca66e8b2047ec900f2d66f1  CC-BY-4.0  839db91e9830d625f4a202ee1a0ce40bd1c725274c2f0c16f1b954d5f8dc6251
+building-bar.glb                  628ae19198f1a9992a381cfb6fbf29553c221ffc  CC-BY-4.0  be9133ef9da8bec143d554f7284bb12db65b6951efd94320489237589dd4322e
+building-callbox.glb              628ae19198f1a9992a381cfb6fbf29553c221ffc  CC-BY-4.0  242db00c2a7bfbc11840b7a37000d967833eda831ee122122fc8ad69e3aab606
+building-eatery.glb               628ae19198f1a9992a381cfb6fbf29553c221ffc  CC-BY-4.0  839db91e9830d625f4a202ee1a0ce40bd1c725274c2f0c16f1b954d5f8dc6251
 building-flats.glb                253200bc282a95a9c2d6e2fa94ac5508eccce33a  CC-BY-4.0  0f95ef5719398f417c1a701ef46ddc67750f752eb8750afcbe3408e670a8874e
 building-gate.glb                 253200bc282a95a9c2d6e2fa94ac5508eccce33a  CC-BY-4.0  d6764a807f40faccd8f6c185d02d1de3e859bd91d0fc55e2d716a78a857ad4aa
 building-kiosk.glb                253200bc282a95a9c2d6e2fa94ac5508eccce33a  CC-BY-4.0  cec35023a05a53c7b1fee6b3a3c2e79fc7b8390552e21f289edb5458115b7888
 building-kitchen.glb              253200bc282a95a9c2d6e2fa94ac5508eccce33a  CC-BY-4.0  d99e947759ee0420f8e7ea736c53769eb784ce92b55aadf2a560db21f071057d
-building-shop-container.glb       946d5b1a74f117acfca66e8b2047ec900f2d66f1  CC-BY-4.0  ba5cbc74bf88a38622d3e9f94d793f0029351302b0591777115854d4f3a90032
-building-shop-planks.glb          946d5b1a74f117acfca66e8b2047ec900f2d66f1  CC-BY-4.0  b1d88db6298d6f7bdf867aaec7fbfef0b0a986a90d035b82e591e3452e415d14
-building-shop-row.glb             946d5b1a74f117acfca66e8b2047ec900f2d66f1  CC-BY-4.0  b737715326d97c43cd662d408085b47e8022d032048734dd26f930d5f48b2827
-building-shop.glb                 946d5b1a74f117acfca66e8b2047ec900f2d66f1  CC-BY-4.0  d6d7aea66473e7ec920b44e7cf2e72d32ff6e06826c0adc154a06c74d5bff468
-building-stall-cloth.glb          946d5b1a74f117acfca66e8b2047ec900f2d66f1  CC-BY-4.0  218c3c4da5a03da40379c1164b284c9e10741cc2b3b7dc6c8519ca4ff2751036
-building-stall-food.glb           946d5b1a74f117acfca66e8b2047ec900f2d66f1  CC-BY-4.0  9d319a6c1d2fdb9ea4c86e2da0fc646687d02da89b9f21f6fa400bfcd9be5204
+building-shop-container.glb       628ae19198f1a9992a381cfb6fbf29553c221ffc  CC-BY-4.0  ba5cbc74bf88a38622d3e9f94d793f0029351302b0591777115854d4f3a90032
+building-shop-planks.glb          628ae19198f1a9992a381cfb6fbf29553c221ffc  CC-BY-4.0  b1d88db6298d6f7bdf867aaec7fbfef0b0a986a90d035b82e591e3452e415d14
+building-shop-row.glb             628ae19198f1a9992a381cfb6fbf29553c221ffc  CC-BY-4.0  b737715326d97c43cd662d408085b47e8022d032048734dd26f930d5f48b2827
+building-shop.glb                 628ae19198f1a9992a381cfb6fbf29553c221ffc  CC-BY-4.0  d6d7aea66473e7ec920b44e7cf2e72d32ff6e06826c0adc154a06c74d5bff468
+building-stall-cloth.glb          628ae19198f1a9992a381cfb6fbf29553c221ffc  CC-BY-4.0  218c3c4da5a03da40379c1164b284c9e10741cc2b3b7dc6c8519ca4ff2751036
+building-stall-food.glb           628ae19198f1a9992a381cfb6fbf29553c221ffc  CC-BY-4.0  9d319a6c1d2fdb9ea4c86e2da0fc646687d02da89b9f21f6fa400bfcd9be5204
 building-tin-house.glb            253200bc282a95a9c2d6e2fa94ac5508eccce33a  CC-BY-4.0  700bc6851bce80a82d286a7acff0e357340fd3701a4fd03502ba713567df2547
 building-two-storey.glb           253200bc282a95a9c2d6e2fa94ac5508eccce33a  CC-BY-4.0  836fa6149df632790599f6472dc224e90864e20668df13f02d36ab300c380df9
 building-unfinished.glb           253200bc282a95a9c2d6e2fa94ac5508eccce33a  CC-BY-4.0  ea549225a20b84d3eab8c8e7730869b7c7fbfad2cda933c6d7f6c3cfa6e883d3
@@ -123,7 +123,7 @@ prop-suv-light.glb                b3c83dc26e312979e00387294f0dffb6228f9af2  CC-B
 prop-suv.glb                      b3c83dc26e312979e00387294f0dffb6228f9af2  CC-BY-4.0  7bf85a807a1eebad53c43095b7888190a750d718842956286a4b62764e43bf0a
 prop-taxi-light.glb               b3c83dc26e312979e00387294f0dffb6228f9af2  CC-BY-4.0  40e5a94f774e03825cfb9b31adb75a1a9152ccf6e379311ab438fd28cda7683f
 prop-taxi.glb                     b3c83dc26e312979e00387294f0dffb6228f9af2  CC-BY-4.0  38feb3027a21c3085142888b7a638c1f5fc56a57a940cb8df251d8c93cb49ade
-prop-tomato-table.glb             946d5b1a74f117acfca66e8b2047ec900f2d66f1  CC-BY-4.0  3eee2e12e86fa041c783ec6bc529a6e62d39a9a2294b6f96357906f0ee5eac13
+prop-tomato-table.glb             628ae19198f1a9992a381cfb6fbf29553c221ffc  CC-BY-4.0  3eee2e12e86fa041c783ec6bc529a6e62d39a9a2294b6f96357906f0ee5eac13
 prop-tree-large.glb               253200bc282a95a9c2d6e2fa94ac5508eccce33a  CC-BY-4.0  7d5a14a65c2a6e11a049fa2d1d9a6a01bd8af5f0c74fdb7e1072acdd9b35be9a
 prop-tree-small.glb               253200bc282a95a9c2d6e2fa94ac5508eccce33a  CC-BY-4.0  5750e46e4b524a12bcc77a6755ff5944a1b41065a9521399208b80731d2dabba
 prop-truck-light.glb              b3c83dc26e312979e00387294f0dffb6228f9af2  CC-BY-4.0  d74f7adb51271f3dd525d3c32243ff9589a104ca2ef5fa378169e83a21e26b22
