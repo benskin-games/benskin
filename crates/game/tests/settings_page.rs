@@ -21,6 +21,7 @@ use benskin::{
     quality::{MemoryQualityStore, QualityChoice, QualityPlugin, QualityStore},
     settings::{SettingsPlugin, Spoken},
     settings_page::{Page, Press, SettingsPagePlugin, Tab},
+    sound::Volumes,
     store::MemoryStore,
     touch::Halves,
     view::ViewPlugin,
@@ -852,4 +853,27 @@ fn a_player_with_a_touchscreen_has_no_place_to_choose_for_the_map() {
     assert_eq!(row(8), Some(0.0));
     assert!(row(9).is_some_and(|height| height >= 43.0));
     assert!(has_row(&mut app, "Tableau de bord"));
+}
+
+#[test]
+fn a_finger_sets_the_volumes_in_their_own_tab() {
+    let mut app = new_app();
+    press(&mut app, Press::Open);
+    press(&mut app, Press::Turn(Tab::Sound));
+    frames(&mut app, 2);
+    // The volumes come after the seven rows of the settings and the seven of the dashboard.
+    press(&mut app, Press::Change { row: 16, forward: false });
+    press(&mut app, Press::Change { row: 14, forward: true });
+    assert_eq!(*app.world().resource::<Volumes>(), Volumes { radio: 0.75, ..Volumes::default() });
+}
+
+#[test]
+fn a_keyboard_goes_to_the_volumes() {
+    let mut app = new_app();
+    tap(&mut app, KeyCode::Escape);
+    tap(&mut app, KeyCode::Tab);
+    tap(&mut app, KeyCode::Tab);
+    tap(&mut app, KeyCode::ArrowDown);
+    tap(&mut app, KeyCode::ArrowLeft);
+    assert_eq!(*app.world().resource::<Volumes>(), Volumes { street: 0.75, ..Volumes::default() });
 }

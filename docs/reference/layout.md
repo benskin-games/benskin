@@ -153,8 +153,8 @@ traffic pays for it. Before the first ride, the game waits.
 The page is a rail on the left, as high as the window, and the street stays in sight beside it. When
 the full screen is on, the page covers the whole screen.
 
-The page has two tabs, the settings and the dashboard. A press, Tab, or a shoulder button of a gamepad
-goes to the other one.
+The page has three tabs: the settings, the dashboard and the sound. A press, Tab, or a shoulder
+button of a gamepad goes to another one.
 
 | Row of the settings | Values |
 |---|---|
@@ -178,6 +178,14 @@ and the money show beside the page. A page that covers the screen has no room fo
 | Money position | Top, top left or bottom. It stays clear of the small map |
 | Thumb hints | Yes or no. The marks under the thumbs stay |
 | Faces | Yes or no, for the worried and the angry face above a client |
+
+The player hears each volume while they choose it.
+
+| Row of the sound | Values |
+|---|---|
+| Bike and voices | 0% to 100% |
+| Street and weather | 0% to 100% |
+| Bar radio | 0% to 100% |
 
 Up and down go to another row, and left and right change it. A finger or the mouse presses the
 arrows of a row. The game keeps each other choice in the same place as [the quality tier](quality.md).

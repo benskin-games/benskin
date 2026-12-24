@@ -8,13 +8,15 @@ use std::time::Duration;
 use bevy::{audio::Volume, prelude::*, window::AppLifecycle};
 use fastrand::Rng;
 
-use crate::bike::Bike;
+use crate::{bike::Bike, settings_page::Page};
 
 mod list;
 pub mod ride;
 pub mod street;
+mod volumes;
 
 pub use list::{Group, Sound};
+pub use volumes::Volumes;
 
 /// A sound with a place is half as loud this far from the bike, in metres.
 const HALF_AS_LOUD: f32 = 8.0;
@@ -26,35 +28,6 @@ const MOST_AT_ONCE: usize = 10;
 const LONGEST_SHORT: f32 = 6.0;
 /// How far the pitch of the same sound varies from one time to the next.
 const VARIES: f32 = 0.06;
-
-/// How loud the player wants each group, from 0 to 1.
-#[derive(Resource, Debug, Clone, Copy, PartialEq)]
-pub struct Volumes {
-    /// For [`Group::Effects`].
-    pub effects: f32,
-    /// For [`Group::Street`].
-    pub street: f32,
-    /// For [`Group::Radio`].
-    pub radio: f32,
-}
-
-impl Default for Volumes {
-    fn default() -> Self {
-        Self { effects: 1.0, street: 1.0, radio: 1.0 }
-    }
-}
-
-impl Volumes {
-    /// The volume of this group.
-    #[must_use]
-    pub fn of(&self, group: Group) -> f32 {
-        match group {
-            Group::Effects => self.effects,
-            Group::Street => self.street,
-            Group::Radio => self.radio,
-        }
-    }
-}
 
 /// Plays a short sound once.
 #[derive(Message, Debug, Clone, Copy, PartialEq)]
@@ -177,9 +150,10 @@ fn play(
 }
 
 /// Stops every sound while the ride is paused, and while the player looks at another app. A phone
-/// would go on playing the engine.
+/// would go on playing the engine. A player who sets a volume hears it at once.
 fn hush(
     clock: Res<Time<Virtual>>,
+    page: Option<Res<Page>>,
     mut lifecycle: MessageReader<AppLifecycle>,
     mut quiet: ResMut<Quiet>,
     shorts: Query<&AudioSink, With<Short>>,
@@ -187,7 +161,8 @@ fn hush(
     let away = lifecycle.read().fold(quiet.away, |_, state| {
         matches!(state, AppLifecycle::WillSuspend | AppLifecycle::Suspended)
     });
-    quiet.set_if_neq(Quiet { paused: clock.is_paused(), away });
+    let tries = page.is_some_and(|page| page.tries().is_some());
+    quiet.set_if_neq(Quiet { paused: clock.is_paused() && !tries, away });
     for sink in &shorts {
         if quiet.now() {
             sink.pause();
