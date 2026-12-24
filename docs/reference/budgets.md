@@ -7,7 +7,7 @@ a budget does not merge.
 |---|---|---|---|---|
 | Frame time | 16.7 ms | 16.7 ms | 16.7 ms | `just bench`, which has no chase yet: its bike never stops, so no client flees |
 | Physics and rules | 3 ms | 3 ms | 3 ms | `just bench` |
-| Triangles on screen | 250,000 | 60,000 | 50,000 | `just bench` |
+| Triangles on screen | 250,000 | 60,000 | 60,000 | `just bench` |
 | Draw calls | 250 | 100 | 100 | `just bench` |
 | Memory | 1,000 MB | 400 MB | 400 MB | `just bench` |
 
@@ -22,8 +22,8 @@ of each frame. Triangles and draw calls are for the lowest [quality tier](qualit
 The `bench` workflow checks physics, triangles, draw calls and the browser size every night and on
 pull requests. [Frame time and memory need a real graphics chip](bench.md#every-night).
 
-The limits for triangles, draw calls and physics are proposed until gate 1 measures them on
-the reference phone and on a computer with integrated graphics.
+The limits for triangles, draw calls and physics are proposed. Gate 1 measures them on the
+reference phone and on a computer with integrated graphics.
 
 ## Where 60 frames per second holds
 

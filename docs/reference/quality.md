@@ -1,8 +1,7 @@
 # Quality
 
-The player picks one of three quality tiers. What a tier draws depends on the platform, because the
-lowest device differs: a computer draws more on `low` than a phone does, and a browser draws the
-least.
+The player picks one of three quality tiers. What a tier draws depends on the platform:
+a computer draws more on `low` than a phone does, and a browser draws the least.
 
 | Tier | Browser | Phone | Computer |
 |---|---|---|---|
