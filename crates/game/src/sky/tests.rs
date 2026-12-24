@@ -10,8 +10,9 @@ use super::moving::Rain;
 use super::*;
 use crate::{
     SimulationPlugin,
+    adapters::MemoryStore,
     daylight::NIGHT,
-    quality::{MemoryQualityStore, QualityPlugin},
+    quality::QualityPlugin,
     view::{Pools, ViewPlugin},
     water::Pool,
     weather,
@@ -136,7 +137,7 @@ fn street_in(weather: Weather, wetness: f32) -> App {
 
 fn street_with_tiers(weather: Weather, platform: Platform) -> App {
     let mut app = App::new();
-    app.add_plugins(QualityPlugin::new(MemoryQualityStore::default()).on(platform));
+    app.add_plugins(QualityPlugin::new(MemoryStore::default()).on(platform));
     settle(app, weather, 0.0)
 }
 

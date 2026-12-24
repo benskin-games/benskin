@@ -5,6 +5,7 @@
 
 use benskin::{
     SimulationPlugin,
+    adapters::MemoryStore,
     bench::RidePlugin,
     bike::{Bike, Fitted},
     bike_joined::BikeJoinedPlugin,
@@ -26,10 +27,11 @@ use benskin::{
     passenger_view::PassengerViewPlugin,
     police::PolicePlugin,
     police_view::PoliceViewPlugin,
+    ports::TextStore,
     props::PropsViewPlugin,
     puffs::PuffsViewPlugin,
     purse_view::PurseViewPlugin,
-    quality::{MemoryQualityStore, QualityPlugin, QualityStore},
+    quality::QualityPlugin,
     rider_models::RiderModelsPlugin,
     riders::{RidersPlugin, Traffic},
     riders_view::RidersViewPlugin,
@@ -140,8 +142,8 @@ fn bench() -> Result<AppExit, Box<dyn std::error::Error>> {
     }
     if let Some(tier) = tier {
         // The choice stays in memory: a bench must not change the settings of the player.
-        let store = MemoryQualityStore::default();
-        store.save(tier)?;
+        let store = MemoryStore::default();
+        store.save(tier.name())?;
         app.add_plugins(QualityPlugin::new(store).on(platform));
         app.world_mut().resource_mut::<Scene>().quality_tier = Some(QualityTier {
             name: tier.name().to_owned(),

@@ -30,8 +30,8 @@ says why.
 | Show | `show` | What the player sees, hears and touches |
 | Root | `app.rs`, `lib.rs`, `bin` | Picks the adapters and joins the plugins |
 
-The folders do not exist yet: today every module is in `crates/game/src`. The files move there one area at
-a time. `crates/streaming` already has this shape.
+`ports` and `adapters` hold the saved texts. The other modules are still in `crates/game/src`, and move one
+area at a time. `crates/streaming` already has this shape.
 
 A file of code has 400 lines at most. `just lengths` fails on a longer one. The files that are still
 longer are in `scripts/long-files.txt`, and none may join them. To split a file:
