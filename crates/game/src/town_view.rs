@@ -11,7 +11,7 @@ use std::{
     f32::consts::{FRAC_PI_2, PI},
 };
 
-use benskin_sim::{map::Map, quality::Quality};
+use benskin_sim::{map::Map, quality::Level};
 use bevy::{
     asset::RenderAssetUsages,
     camera::visibility::VisibilityRange,
@@ -37,9 +37,9 @@ use crate::{
 
 /// Side of a part of the map whose far looks are one mesh, in metres.
 const REGION: f32 = 130.0;
-/// How far away the middle of such a part shows on the lowest tier, in metres. `town.rs` lets things
+/// How far away the middle of such a part shows on the light levels, in metres. `town.rs` lets things
 /// go at about the same distance.
-const FAR_ON_LOW: f32 = 270.0;
+const FAR_WHEN_LIGHT: f32 = 270.0;
 /// A rider sees wheels turn up to here at least, in metres.
 const ROLLS_WITHIN: f32 = 18.0;
 /// Farther than the camera sees, in metres.
@@ -361,9 +361,9 @@ fn middle_of(region: Region) -> Vec3 {
 }
 
 /// Up to how far the far looks of a part of the map show. The road out of it is too long to hide.
-fn far_range(far: &FarTown, tier: Quality) -> VisibilityRange {
-    let is_hidden = tier == Quality::Low && far.0.is_some();
-    VisibilityRange::abrupt(0.0, if is_hidden { FAR_ON_LOW } else { OUT_OF_SIGHT })
+fn far_range(far: &FarTown, level: Level) -> VisibilityRange {
+    let is_hidden = level.is_light() && far.0.is_some();
+    VisibilityRange::abrupt(0.0, if is_hidden { FAR_WHEN_LIGHT } else { OUT_OF_SIGHT })
 }
 
 /// The colour of the texture there, linear.
@@ -412,12 +412,12 @@ fn make(
     let Some(work) = making.0.take() else { return };
     let Made { looks, far, textures, rolling } = work.finish();
     let paint = materials.add(StandardMaterial { perceptual_roughness: 1.0, ..default() });
-    let tier = tier_of(choice);
+    let level = level_of(choice);
     for (region, mesh) in far {
         let far = FarTown(region);
         commands.spawn((
             Name::new("Far town"),
-            far_range(&far, tier),
+            far_range(&far, level),
             far,
             Transform::from_translation(middle_of(region)),
             Mesh3d(meshes.add(mesh)),
@@ -481,8 +481,8 @@ fn place_of(look: Look) -> Transform {
 }
 
 /// From how far one of the three looks shows, and up to how far.
-fn range(look: Look, detail: u8, tier: Quality, drives: bool) -> VisibilityRange {
-    let Reach { mut whole, middle } = look.reach(tier);
+fn range(look: Look, detail: u8, level: Level, drives: bool) -> VisibilityRange {
+    let Reach { mut whole, middle } = look.reach(level);
     if drives {
         // Only the whole model has wheels that turn.
         whole = whole.max(ROLLS_WITHIN);
@@ -490,12 +490,12 @@ fn range(look: Look, detail: u8, tier: Quality, drives: bool) -> VisibilityRange
     match detail {
         0 => VisibilityRange::abrupt(0.0, whole),
         1 => VisibilityRange::abrupt(whole, middle),
-        _ => VisibilityRange::abrupt(middle, look.last_seen(tier).unwrap_or(OUT_OF_SIGHT)),
+        _ => VisibilityRange::abrupt(middle, look.last_seen(level).unwrap_or(OUT_OF_SIGHT)),
     }
 }
 
-fn tier_of(choice: Option<Res<QualityChoice>>) -> Quality {
-    choice.map_or_else(Quality::default, |choice| choice.0)
+fn level_of(choice: Option<Res<QualityChoice>>) -> Level {
+    choice.map_or(Level::Medium, |choice| choice.level())
 }
 
 fn dress(
@@ -504,7 +504,7 @@ fn dress(
     choice: Option<Res<QualityChoice>>,
     waiting: Query<(Entity, &Look, Has<Car>), Without<Dressed>>,
 ) {
-    let tier = tier_of(choice);
+    let level = level_of(choice);
     for (entity, &look, drives) in &waiting {
         let Some(meshes) = looks.meshes.get(&look) else { continue };
         // The kiosk and the workshop are not on the list of what stands on the map.
@@ -523,7 +523,7 @@ fn dress(
                     Streamed,
                     Mesh3d(mesh.clone()),
                     MeshMaterial3d(paint.clone()),
-                    range(look, detail, tier, drives),
+                    range(look, detail, level, drives),
                     place_of(look),
                 ));
             }
@@ -536,7 +536,7 @@ fn dress(
                     Streamed,
                     Mesh3d(wheel.clone()),
                     MeshMaterial3d(paint.clone()),
-                    range(look, 0, tier, drives),
+                    range(look, 0, level, drives),
                     Transform::from_translation(at).with_rotation(around),
                 ));
             }
@@ -554,13 +554,13 @@ fn follow_the_tier(
     mut details: Query<(&Detail, &ChildOf, &mut VisibilityRange)>,
     mut regions: Query<(&FarTown, &mut VisibilityRange), Without<Detail>>,
 ) {
-    let tier = tier_of(choice);
+    let level = level_of(choice);
     for (far, mut shown) in &mut regions {
-        *shown = far_range(far, tier);
+        *shown = far_range(far, level);
     }
     for (detail, thing, mut shown) in &mut details {
         if let Ok((&look, drives)) = looks.get(thing.parent()) {
-            *shown = range(look, detail.0, tier, drives);
+            *shown = range(look, detail.0, level, drives);
         }
     }
 }
@@ -699,7 +699,7 @@ mod tests {
                     };
                     for (region, count, (low, high)) in &far {
                         let away = middle_of(*region).xz().distance(eye);
-                        let is_near = region.is_none() || away < FAR_ON_LOW;
+                        let is_near = region.is_none() || away < FAR_WHEN_LIGHT;
                         if is_near
                             && shows(low.midpoint(*high).xz(), (high - low).xz().length() / 2.0)
                         {
@@ -710,8 +710,8 @@ mod tests {
                     for &(at, look, paint) in &town {
                         // The camera is 4 metres above the road.
                         let near = at.distance(eye).hypot(4.0);
-                        let reach = look.reach(Quality::Low);
-                        let last = look.last_seen(Quality::Low).unwrap_or(250.0);
+                        let reach = look.reach(Level::Light);
+                        let last = look.last_seen(Level::Light).unwrap_or(250.0);
                         let gone = if look.is_plant() { last } else { reach.middle };
                         if near > gone || !shows(at, look.size().xz().length() / 2.0) {
                             continue;
