@@ -6,7 +6,7 @@
 use benskin_sim::weather::Weather;
 use bevy::prelude::*;
 
-use crate::{bike::Bike, daylight::Daylight, riders::OtherRider, weather::Day};
+use crate::{bike::Bike, cars::Car, daylight::Daylight, riders::OtherRider, weather::Day};
 
 /// How far the street lamps are turned up when night falls for a driver, from 0 to 1.
 const NIGHT_FALLS: f32 = 0.3;
@@ -21,13 +21,13 @@ pub struct HeadlampSwitch(pub bool);
 #[derive(Message, Debug, Clone, Copy, PartialEq, Eq)]
 pub struct Flip;
 
-/// Turns the switches of the player and of the other riders.
+/// Turns the switches of the player, of the other riders and of the cars.
 pub struct HeadlampPlugin;
 
 impl Plugin for HeadlampPlugin {
     fn build(&self, app: &mut App) {
         app.add_message::<Flip>()
-            .add_systems(PreUpdate, (switch_by_the_hour, flip, others_switch).chain());
+            .add_systems(PreUpdate, (switch_by_the_hour, flip, others_switch, cars_switch).chain());
     }
 }
 
@@ -70,6 +70,14 @@ fn others_switch(day: Res<Day>, mut riders: Query<(&OtherRider, &mut HeadlampSwi
     let needed = is_needed(&day);
     for (rider, mut switch) in &mut riders {
         switch.set_if_neq(HeadlampSwitch(needed && has_a_lamp(rider.number())));
+    }
+}
+
+/// The lamps of a car always work.
+fn cars_switch(day: Res<Day>, mut cars: Query<&mut HeadlampSwitch, With<Car>>) {
+    let needed = HeadlampSwitch(is_needed(&day));
+    for mut switch in &mut cars {
+        switch.set_if_neq(needed);
     }
 }
 

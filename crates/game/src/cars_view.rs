@@ -1,12 +1,17 @@
-//! What moves on a car that drives: its wheels, and its lights at night. `town_view.rs` shows the
-//! rest of it, like any other vehicle.
+//! What moves on a car that drives: its wheels, and its lights. `town_view.rs` shows the rest of
+//! it, like any other vehicle.
 
 use std::f32::consts::TAU;
 
 use avian3d::prelude::TransformInterpolation;
 use bevy::{camera::visibility::VisibilityRange, light::NotShadowCaster, prelude::*};
 
-use crate::{cars::Car, sky::StreetLight, soup::Soup};
+use crate::{
+    cars::Car,
+    headlamp::HeadlampSwitch,
+    lamps::{FRONT_GLOW, TAIL_GLOW, VehicleLamp, facing_back},
+    soup::Soup,
+};
 
 /// A lamp of a car: its size, in metres.
 const LAMP: Vec3 = Vec3::new(0.24, 0.12, 0.06);
@@ -49,13 +54,26 @@ fn give_lamps(
             .get_or_insert_with(|| materials.add(StandardMaterial { unlit: true, ..default() }));
         let half = car.half();
         let mut lamps = Soup::default();
+        let mut glows = Vec::new();
         for (end, color) in [(1.0, FRONT), (-1.0, REAR)] {
             for side in [1.0, -1.0] {
                 let at = Vec3::new(side * half.x * 0.62, LAMPS_AT, end * (half.y - 0.13));
+                // The car looks towards `+z`, and a glow shines towards its own `-z`.
+                glows.push(if end > 0.0 {
+                    (VehicleLamp, FRONT_GLOW, facing_back(at), Visibility::default())
+                } else {
+                    let place = Transform::from_translation(at);
+                    (VehicleLamp, TAIL_GLOW, place, Visibility::default())
+                });
                 let lamp = Soup::boxed(at, LAMP, color.to_linear().to_f32_array());
                 lamps.add(&lamp, Transform::IDENTITY);
             }
         }
+        commands.entity(entity).with_children(|car| {
+            for glow in glows {
+                car.spawn(glow);
+            }
+        });
         commands.entity(entity).with_child((
             Lamps,
             Mesh3d(meshes.add(lamps.mesh())),
@@ -68,12 +86,12 @@ fn give_lamps(
 }
 
 fn light_the_lamps(
-    light: Option<Res<StreetLight>>,
-    mut lamps: Query<&mut Visibility, With<Lamps>>,
+    cars: Query<&HeadlampSwitch>,
+    mut lamps: Query<(&ChildOf, &mut Visibility), With<Lamps>>,
 ) {
-    let is_dark = light.is_some_and(|light| light.lamps > 0.0);
-    for mut lamps in &mut lamps {
-        lamps.set_if_neq(if is_dark { Visibility::Inherited } else { Visibility::Hidden });
+    for (car, mut lamps) in &mut lamps {
+        let is_on = cars.get(car.parent()).is_ok_and(|switch| switch.0);
+        lamps.set_if_neq(if is_on { Visibility::Inherited } else { Visibility::Hidden });
     }
 }
 
