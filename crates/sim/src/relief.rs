@@ -43,9 +43,10 @@ const ASPHALT: [f32; 3] = [1.3, ASPHALT_FROM, -1.2];
 /// middle. The yards behind are level.
 const MAIN_SIDES: (f32, f32) = (19.0, STRIP);
 /// The same for the other streets.
-const SIDES: (f32, f32) = (6.0, SIDE_STREET);
+const SIDES: (f32, f32) = (5.0, SIDE_STREET);
 /// Half the width of the uneven ground of a street that is not a main one.
-pub const SIDE_STREET: f32 = 10.0;
+/// Its houses start there.
+pub const SIDE_STREET: f32 = 8.0;
 /// Another street starts beside the road of the main street, between these distances.
 const LEAVES_THE_MAIN_ROAD: (f32, f32) = (6.0, 9.0);
 
@@ -201,7 +202,7 @@ impl Relief {
         let asked = area.grown(ASKED_AROUND + holes.iter().map(reach).fold(0.0, f32::max));
         let near = |street: &&Street| {
             let far = if street.main { STRIP } else { SIDE_STREET };
-            street.area(0.0).grown(far).overlaps(&asked)
+            street.area(0.0).grown(far).overlaps(asked)
         };
         Self {
             holes,
@@ -364,7 +365,7 @@ impl Relief {
         let others = others.filter_map(move |street| {
             let place = street.locate(x, z);
             // Another place in the noise, or two streets would have the same patches.
-            let along = place.along + 977.0 + street.from.1 + street.from.0;
+            let along = street.before + place.along + 977.0 + 131.0 * f32::from(street.lane);
             let ends = 1.0 - smooth(0.0, HALF_WIDTH, place.beyond);
             let road = Road { share: away * ends, across: place.across, along };
             (place.beyond < HALF_WIDTH).then_some(road)
@@ -734,7 +735,7 @@ mod tests {
     #[test]
     fn yards_are_level() {
         let relief = Relief::of(&map());
-        for (x, z) in [(60.0, 10.0), (-60.0, -90.0), (160.0, -30.0), (31.0, 0.0), (60.0, 79.0)] {
+        for (x, z) in [(60.0, 10.0), (-60.0, -90.0), (160.0, 30.0), (31.0, 0.0), (60.0, 79.0)] {
             assert_eq!(relief.height(x, z), 0.0, "at {x}, {z}");
         }
     }

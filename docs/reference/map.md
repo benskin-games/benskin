@@ -4,23 +4,39 @@
 buildings, the holes and the edge of the world all come from this list and one seed. The same
 seed always gives the same map. `x` goes to the right and `z` goes back. The bike starts at 0, 0.
 
-## The first neighbourhood
+## Three quarters
+
+The town is one map without any loading. Each quarter has its own kind of streets, as in a real
+town: only the new one looks like a grid. `crates/sim/src/layout.rs` draws them.
+
+| Quarter | Where | Its streets |
+|---|---|---|
+| Old quarter | `x` from -510 to -190 | Winding. The seed bends the lanes, takes some away and leaves dead ends |
+| Centre | `x` from -190 to 190 | Mixed. Large streets are straight, and crooked lanes lie between them |
+| New quarter | `x` from 190 to 510 | A grid. Straight streets, well laid out and still of earth |
+
+All three go from `z` = -200 to 200. The heavy axis goes on through the new quarter.
+
+## The centre
 
 | Street | Quality | What stands there |
 |---|---|---|
 | Main street, `x` = 0 | 0.4 | Houses, with a shop or a bar here and there |
 | Heavy axis, `z` = -150 | 0.95 | Tall buildings and banks next to small shops |
 | Market street, `z` = 90 | 0.05 | Shops and bars side by side. The goods of the traders make the road narrow |
-| Quiet street, `x` = -120 | 0.3 | Almost nobody |
+| Quiet lane, about `x` = -120 | 0.3 | Almost nobody. It bends three times |
 | Street of houses, `x` = 120 | 0.85 | Houses, close to each other |
-| Lane, `z` = -30 | 0.1 | Houses |
-| Traders' lane, `z` = -70 | 0.25 | Shops, bars and goods |
+| Lane, from `z` = -30 | 0.1 | Houses |
+| Traders' lane, from `z` = -70 | 0.25 | Shops, bars and goods |
 | Road out, `z` from -320 to -620 | 0.95 | Open land, and the hut of the police |
 | End of the road, `z` from -620 to -860 | 0.1 | Open land, where the next neighbourhood will start |
 
 The kiosk stands beside the crossroads, and the workshop beside the main street at `z` = -240. Both
 are off the road. Police checks only appear on the main street, between `z` = -260 and 260. A client
 who runs away stays in the street where they jumped off.
+
+Other riders only use the main street. A client can wait anywhere: while the player rides through the
+lanes, the next one waits beside a lane, 60 to 150 metres away.
 
 ## What the streets are made of
 
@@ -69,7 +85,7 @@ at night.
 | Thing | Appears at | Goes away at |
 |---|---|---|
 | Ground of the main street that the bike touches | 100 m | 130 m |
-| Ground of the other streets that the bike touches | 60 m | 90 m |
+| Ground of the other streets that the bike touches | 40 m | 70 m |
 | Holes | 150 m | 180 m |
 | Buildings and lamps | 400 m | 440 m |
 | Trees, poles and goods | 220 m | 250 m |
@@ -80,6 +96,13 @@ always exists.
 
 ## To add a street
 
-Add one line to `Map::first`. The tests of `map.rs` check that every street can be reached and
-that the crossroads have two ways to them. The tests of `view.rs` check the triangles at each
-place in their list `PLACES`: add the new crossing there.
+A `Street` is a straight line that can lie in any direction. A lane that bends is a list of streets
+with the same number. A `Lot` is the ground of a building, turned like its street. Never compare
+`x` or `z` with a street: ask `Street::locate`.
+
+- For the centre or the grid, add a line to `layout.rs`.
+- For another quarter, add a `Zone` with its `Layout`, and its ground in `Map::first`.
+
+The tests of `map.rs` check that every street can be reached and that the crossroads have two ways
+to them. The tests of `view.rs` check the triangles at each place in their list `PLACES`: add the
+new crossing there.

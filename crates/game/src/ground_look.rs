@@ -274,7 +274,7 @@ mod tests {
         let start = std::time::Instant::now();
         let (image, from, size) = cover(&shape, &town);
         println!("made in {:?}", start.elapsed());
-        assert_eq!((from, size), (Vec2::new(-190.0, -860.0), Vec2::new(381.0, 1_161.0)));
+        assert_eq!((from, size), (Vec2::new(-510.0, -860.0), Vec2::new(1_021.0, 1_161.0)));
         for (x, z) in [(0.0, 0.0), (60.0, -150.0), (0.0, -450.0), (120.0, 20.0), (-190.0, 300.0)] {
             let at = (((z - from.y) * size.x + (x - from.x)) * 4.0) as usize;
             assert_eq!(bytes(&image)[at..at + 4], texel(shape.cover(x, z)), "at {x}, {z}");

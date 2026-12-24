@@ -213,9 +213,8 @@ fn make_looks(
 type Region = Option<(i32, i32)>;
 
 fn region(map: &Map, at: Vec3) -> Region {
-    let is_inside = map.ground.first().is_some_and(|it| it.contains(at.x, at.z));
     let part = (at.xz() / REGION).round().as_ivec2();
-    is_inside.then_some((part.x, part.y))
+    map.is_in_a_zone(at.x, at.z).then_some((part.x, part.y))
 }
 
 /// Where the mesh of a part of the map has its origin.

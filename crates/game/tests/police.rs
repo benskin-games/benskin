@@ -16,7 +16,7 @@ use benskin::{
 };
 use benskin_sim::{
     checkpoint::{Officer, Response},
-    map::{Area, Object},
+    map::{Area, Lot, Object},
     relief::Relief,
     tariffs::Tariffs,
 };
@@ -141,7 +141,7 @@ fn a_thief_in_uniform_takes_the_cash_of_whoever_stops_and_nothing_from_whoever_f
 fn way_beside_the_street() -> Option<f32> {
     let map = street::map();
     let mut solid: Vec<_> = map.buildings().into_iter().map(|it| it.area).collect();
-    solid.extend(map.objects().iter().filter_map(Object::solid));
+    solid.extend(map.objects().iter().filter_map(Object::solid).map(Lot::from));
     let ways = (40..200u8).map(|step| f32::from(step) / 2.0);
     let is_free = |x: &f32| {
         let way = Area { low: (x - 1.0, LINE - 20.0), high: (x + 1.0, 5.0) };

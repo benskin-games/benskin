@@ -6,9 +6,11 @@
 //! Only the pieces around the driver exist. They come and go by stretches of road, and level yards
 //! fill the rest of the map.
 
+use std::collections::HashSet;
+
 use avian3d::prelude::*;
 use benskin_sim::{
-    map::{Area, Map, STRIP, Street},
+    map::{Area, Lot, Map, STRIP, Street},
     relief::{Relief, SIDE_STREET},
 };
 use benskin_streaming::domain::near::Band;
@@ -22,14 +24,17 @@ use crate::{
 
 /// Length of a piece along its street, in metres.
 pub const PIECE_LENGTH: f32 = 20.0;
-/// The most pieces in a stretch.
+const HALF_PIECE: f32 = PIECE_LENGTH / 2.0;
+/// The most pieces in a stretch of the main street.
 const PIECES: usize = 5;
+/// The same for the other streets, where many stretches lie side by side.
+const PIECES_BESIDE: usize = 2;
 
 /// How far from the bike a stretch of the main street exists, in metres. Other riders have physics
 /// up to 85 m from the player, and they need ground.
 const HERE: Band = Band { enter: 100.0, leave: 130.0 };
 /// The same for the other streets, where no other rider goes: further than the player sees holes.
-const HERE_BESIDE: Band = Band { enter: 60.0, leave: 90.0 };
+const HERE_BESIDE: Band = Band { enter: 40.0, leave: 70.0 };
 /// The work on a stretch starts this much before it exists, in metres: 2 seconds at the top speed.
 const PREPARED: f32 = 30.0;
 
@@ -64,7 +69,7 @@ pub struct Yards;
 /// Which streets a piece of ground carries.
 #[derive(Debug, Clone, Copy, PartialEq, Eq)]
 pub enum Road {
-    /// The main street, along `z`, and whether another street leaves it on each side.
+    /// The main street, along `z`, and whether another street is on each side of it.
     Main {
         /// Towards the lowest `x`.
         left: bool,
@@ -75,7 +80,7 @@ pub enum Road {
     Across,
     /// Another street along `z`.
     Along,
-    /// Where two streets meet, away from the main one.
+    /// Streets that meet, bend or lie at an angle, away from the main one.
     Crossing,
 }
 
@@ -93,8 +98,8 @@ impl Piece {
     #[must_use]
     pub fn area(&self) -> Area {
         let main = matches!(self.road, Road::Main { .. });
-        let half_width = if main { STRIP } else { SIDE_STREET };
-        Area::around(self.middle, (half_width, PIECE_LENGTH / 2.0))
+        let half_width = if main { STRIP } else { HALF_PIECE };
+        Area::around(self.middle, (half_width, HALF_PIECE))
     }
 
     fn place(&self) -> Transform {
@@ -150,8 +155,13 @@ impl Stretch {
 
     /// How far from the bike it exists.
     fn band(&self) -> &'static Band {
-        let is_main = |piece: &Piece| matches!(piece.road, Road::Main { .. });
-        if self.pieces.iter().any(is_main) { &HERE } else { &HERE_BESIDE }
+        if self.is_main() { &HERE } else { &HERE_BESIDE }
+    }
+
+    /// Whether it is a part of the main street.
+    #[must_use]
+    pub fn is_main(&self) -> bool {
+        self.pieces.iter().any(|piece| matches!(piece.road, Road::Main { .. }))
     }
 
     /// The pieces that exist, while the bike is near.
@@ -188,8 +198,7 @@ const ROAD: f32 = 6.0;
 const BESIDE: [f32; 4] = [8.0, 12.0, 19.0, STRIP];
 /// The same where another street leaves: closer to each other, because the bike rides there. They
 /// hold the usual ones, so that two pieces meet.
-pub const WITH_A_STREET: [f32; 11] =
-    [7.0, 8.0, 10.0, 12.0, 14.0, 16.0, 19.0, 21.0, 23.0, 26.0, STRIP];
+pub const WITH_A_STREET: [f32; 8] = [7.0, 8.0, 10.0, 12.0, 15.0, 19.0, 24.0, STRIP];
 /// Cells on each side of a piece of another street: 50 cm each.
 pub const SIDE_CELLS: u16 = 40;
 
@@ -231,11 +240,25 @@ impl Grid {
     /// it.
     #[must_use]
     pub fn over(relief: &Relief, middle: (f32, f32), columns: &[f32], rows: &[f32]) -> Self {
-        let height = |x: f32, z: f32| relief.height(middle.0 + x, middle.1 + z);
+        let exact = |x: f32, z: f32| relief.height(middle.0 + x, middle.1 + z);
+        let is_main = columns.last() == Some(&STRIP);
+        // Beside the main road, the ground is straight over the cells of another street, so that
+        // the player sees the ground that the bike rides on.
+        let height = |x: f32, z: f32| {
+            if !is_main || x.abs() <= ROAD {
+                return exact(x, z);
+            }
+            let cell = PIECE_LENGTH / f32::from(SIDE_CELLS);
+            let from = (z / cell).floor() * cell;
+            let share = (z - from) / cell;
+            if share == 0.0 {
+                return exact(x, z);
+            }
+            exact(x, from) + (exact(x, from + cell) - exact(x, from)) * share
+        };
         // The next piece may have only the usual columns: no step may show between the two.
         let shared = |x: f32, z: f32| {
-            let width = columns.last().copied().unwrap_or_default();
-            if width != STRIP || x.abs() <= ROAD {
+            if !is_main || x.abs() <= ROAD {
                 return height(x, z);
             }
             let after = BESIDE.iter().position(|&side| side >= x.abs()).unwrap_or_default();
@@ -272,76 +295,71 @@ impl Grid {
 /// Every stretch of road of a map.
 #[must_use]
 pub fn stretches(map: &Map) -> Vec<Stretch> {
-    let mut stretches = Vec::new();
-    let mut add = |pieces: &[Piece]| {
-        // A piece that another street already has cuts a street in two.
-        let next = |one: &Piece, other: &Piece| {
-            let apart =
-                (one.middle.0 - other.middle.0).abs() + (one.middle.1 - other.middle.1).abs();
-            apart < PIECE_LENGTH * 1.5
-        };
-        for part in pieces.chunk_by(next).flat_map(|part| part.chunks(PIECES)) {
-            stretches.push(Stretch::new(part.to_vec()));
-        }
-    };
-
     let (main, others): (Vec<&Street>, Vec<&Street>) =
         map.streets.iter().partition(|street| street.main);
+    // The ground of a street is uneven up to there.
+    let sides: Vec<Lot> = others.iter().map(|street| street.area(0.0).grown(SIDE_STREET)).collect();
+
     let ends = main.iter().flat_map(|street| [street.from.1, street.to.1]);
     let (far, near) = ends.fold((0.0f32, 0.0f32), |(far, near), z| (far.min(z), near.max(z)));
     let pieces: Vec<_> = middles(far, near)
         .map(|z| {
             let leaves = |side: f32| {
-                let at = |street: &&&Street| {
-                    street.is_across() && street.from.1 == z && {
-                        street.locate(side * STRIP, z).beyond == 0.0
-                    }
-                };
-                others.iter().any(|street| at(&street))
+                let beside = Area::around((side * STRIP / 2.0, z), (STRIP / 2.0, HALF_PIECE));
+                sides.iter().any(|street| street.overlaps(beside))
             };
             Piece { road: Road::Main { left: leaves(-1.0), right: leaves(1.0) }, middle: (0.0, z) }
         })
         .collect();
-    add(&pieces);
+    let mut stretches: Vec<Stretch> =
+        pieces.chunks(PIECES).map(|part| Stretch::new(part.to_vec())).collect();
 
-    let mut taken: Vec<(f32, f32)> = Vec::new();
-    for street in &others {
-        // The same squares as the yards, so that every piece of ground meets the next one.
-        let on_it = |at: &(f32, f32)| street.locate(at.0, at.1).beyond == 0.0;
-        let places = map.ground.iter().flat_map(|area| -> Vec<(f32, f32)> {
-            if street.is_across() {
-                middles(area.low.0, area.high.0).map(|x| (x, street.from.1)).collect()
-            } else {
-                middles(area.low.1, area.high.1).map(|z| (street.from.0, z)).collect()
-            }
-        });
-        let mut places: Vec<_> = places.filter(on_it).collect();
-        // Two areas of the ground may have the same square.
-        places.sort_by(|one, other| (one.0 + one.1).total_cmp(&(other.0 + other.1)));
-        places.dedup();
-        let crossed = |at: (f32, f32)| {
-            let here = |other: &&&Street| {
-                let place = other.locate(at.0, at.1);
-                place.across == 0.0 && place.beyond == 0.0
+    let pieces: Vec<Piece> = squares(map)
+        .into_iter()
+        .filter_map(|middle| {
+            let square = Area::around(middle, (HALF_PIECE, HALF_PIECE));
+            let mut here = others.iter().zip(&sides).filter(|(_, side)| side.overlaps(square));
+            let (street, _) = here.next()?;
+            let ahead = street.ahead();
+            let is_alone = here.next().is_none() && street.passes(middle);
+            let road = match (is_alone, ahead.0 == 0.0, ahead.1 == 0.0) {
+                (true, true, _) => Road::Along,
+                (true, _, true) => Road::Across,
+                _ => Road::Crossing,
             };
-            others.iter().filter(here).count() > 1
-        };
-        let pieces: Vec<_> = places
-            .into_iter()
-            .filter(|at| at.0.abs() > STRIP && !taken.contains(at))
-            .map(|middle| {
-                let road = match (crossed(middle), street.is_across()) {
-                    (true, _) => Road::Crossing,
-                    (_, true) => Road::Across,
-                    _ => Road::Along,
-                };
-                Piece { road, middle }
-            })
-            .collect();
-        taken.extend(pieces.iter().map(|piece| piece.middle));
-        add(&pieces);
+            Some(Piece { road, middle })
+        })
+        .collect();
+    let follows = |one: &Piece, other: &Piece| {
+        let step = (other.middle.0 - one.middle.0, other.middle.1 - one.middle.1);
+        one.road == other.road && step.0.max(step.1) < PIECE_LENGTH * 1.5
+    };
+    // Each stretch is one row of squares, so that its ground is a rectangle.
+    let (mut along, across): (Vec<Piece>, Vec<Piece>) =
+        pieces.into_iter().partition(|piece| piece.road == Road::Along);
+    along.sort_by(|one, other| one.middle.0.total_cmp(&other.middle.0));
+    for row in across
+        .chunk_by(|one, other| one.middle.1 == other.middle.1 && follows(one, other))
+        .chain(along.chunk_by(|one, other| one.middle.0 == other.middle.0 && follows(one, other)))
+    {
+        stretches.extend(row.chunks(PIECES_BESIDE).map(|part| Stretch::new(part.to_vec())));
     }
     stretches
+}
+
+/// The squares beside the strip of the main street, by their middle, row by row: `z` changes last.
+fn squares(map: &Map) -> Vec<(f32, f32)> {
+    let mut squares = Vec::new();
+    for area in &map.ground {
+        for z in middles(area.low.1, area.high.1) {
+            squares.extend(middles(area.low.0, area.high.0).map(|x| (x, z)));
+        }
+    }
+    squares.retain(|(x, _)| x.abs() > STRIP);
+    squares.sort_by(|one, other| one.1.total_cmp(&other.1).then(one.0.total_cmp(&other.0)));
+    // Two areas of the ground may have the same square.
+    squares.dedup();
+    squares
 }
 
 /// The middle of each piece between two places.
@@ -354,14 +372,13 @@ fn middles(from: f32, to: f32) -> impl Iterator<Item = f32> {
 /// piece of a street.
 #[must_use]
 pub fn yards(map: &Map) -> Vec<(f32, f32)> {
-    let covered: Vec<Area> = stretches(map).iter().map(Stretch::area).collect();
-    let mut yards = Vec::new();
-    for area in &map.ground {
-        for x in middles(area.low.0, area.high.0) {
-            let free = |z: &f32| !covered.iter().any(|area| area.contains(x, *z));
-            yards.extend(middles(area.low.1, area.high.1).filter(free).map(|z| (x, z)));
-        }
-    }
+    let covered: HashSet<(i32, i32)> = stretches(map)
+        .iter()
+        .flat_map(|stretch| &stretch.pieces)
+        .map(|piece| (piece.middle.0 as i32, piece.middle.1 as i32))
+        .collect();
+    let mut yards = squares(map);
+    yards.retain(|(x, z)| !covered.contains(&(*x as i32, *z as i32)));
     yards
 }
 
@@ -369,8 +386,7 @@ pub fn yards(map: &Map) -> Vec<(f32, f32)> {
 /// yards are level, so one large triangle looks the same as many small ones.
 #[must_use]
 pub fn yards_grid(map: &Map) -> (Vec<Vec3>, Vec<[u32; 3]>) {
-    let mut yards = yards(map);
-    yards.sort_by(|one, other| one.1.total_cmp(&other.1).then(one.0.total_cmp(&other.0)));
+    let yards = yards(map);
     let (mut corners, mut triangles) = (Vec::new(), Vec::new());
     let next = |one: &(f32, f32), other: &(f32, f32)| {
         one.1 == other.1 && other.0 - one.0 < PIECE_LENGTH * 1.5
@@ -492,7 +508,7 @@ mod tests {
             assert!(squares[at + 1..].iter().all(|other| !one.overlaps(other)), "{one:?} twice");
         }
         let covered: f32 = squares.iter().map(|it| it.size().0 * it.size().1).sum();
-        assert_eq!(covered, 380.0 * 400.0 + 60.0 * (100.0 + 660.0));
+        assert_eq!(covered, 1020.0 * 400.0 + 60.0 * (100.0 + 660.0));
     }
 
     #[test]

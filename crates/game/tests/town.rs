@@ -94,8 +94,27 @@ fn the_driver_leaves_the_neighbourhood_reaches_the_end_of_the_road_and_comes_bac
 fn two_ways_lead_from_the_market_street_to_the_crossroads() {
     for stops in [
         vec![(0.0, 90.0), (0.0, -150.0)],
-        vec![(0.0, 90.0), (-60.0, 90.0), (-120.0, 88.0), (-120.0, -148.0), (0.0, -150.0)],
-        vec![(0.0, 90.0), (60.0, 90.0), (120.0, 88.0), (120.0, -148.0), (0.0, -150.0)],
+        vec![
+            // The goods of the traders leave little room to turn.
+            (0.0, 86.0),
+            (-14.0, 90.0),
+            (-60.0, 90.0),
+            (-120.0, 88.0),
+            // The lane bends.
+            (-136.0, 38.0),
+            (-112.0, -30.0),
+            (-130.0, -92.0),
+            (-120.0, -148.0),
+            (0.0, -150.0),
+        ],
+        vec![
+            (0.0, 86.0),
+            (14.0, 90.0),
+            (60.0, 90.0),
+            (120.0, 88.0),
+            (120.0, -148.0),
+            (0.0, -150.0),
+        ],
     ] {
         let mut app = new_app();
         assert!(ride_to(&mut app, &stops, |app, at| stays_on_the_ground(app, at)), "{stops:?}");

@@ -9,6 +9,7 @@ pub mod day;
 pub mod destination;
 pub mod hazard;
 pub mod known;
+mod layout;
 pub mod map;
 pub mod parts;
 pub mod passenger;
@@ -20,6 +21,7 @@ pub mod shop;
 pub mod story;
 pub mod tariffs;
 pub mod traffic;
+pub mod waiting;
 pub mod wallet;
 pub mod weather;
 

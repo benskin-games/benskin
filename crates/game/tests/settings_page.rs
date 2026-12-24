@@ -387,10 +387,12 @@ fn a_shortcut_stays_on_the_map_at_the_next_start() {
     assert_eq!((shortcuts(&app), store.load()), (0, None));
     let world = app.world_mut();
     let mut bike = world.query_filtered::<&mut Transform, With<Bike>>();
-    bike.single_mut(world).unwrap().translation = Vec3::new(-120.0, 1.0, 30.0);
+    bike.single_mut(world).unwrap().translation = Vec3::new(-124.0, 1.0, 4.0);
     frames(&mut app, 2);
-    assert_eq!(shortcuts(&app), 1);
-    assert_eq!(shortcuts(&app_with_map(store)), 1);
+    // One lane, with each of its parts between two bends.
+    let found = shortcuts(&app);
+    assert!(found > 0);
+    assert_eq!(shortcuts(&app_with_map(store)), found);
 }
 
 /// All that the map draws: where each part is, and whether it shows.
