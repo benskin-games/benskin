@@ -9,11 +9,14 @@ use benskin::{
     client::Client,
     ground::{Ground, Shape, Streamed},
     lamps::StreetLamp,
-    parts::Damage,
+    parts::{Damage, Obstructs},
     street,
-    town::Built,
+    town::{Built, Parked},
 };
-use benskin_sim::map::{BuildingKind, Life};
+use benskin_sim::{
+    crash::Obstacle,
+    map::{BuildingKind, Life},
+};
 use bevy::{prelude::*, time::TimeUpdateStrategy};
 
 fn new_app() -> App {
@@ -211,4 +214,15 @@ fn the_crossroads_have_their_landmarks_and_lamps_and_the_traders_street_is_dark(
     let mut near = near;
     assert!(near(0.0, -150.0) > 0);
     assert_eq!(near(-120.0, 90.0), 0);
+}
+
+/// Without that, a bike that hits a parked car breaks as if it had hit a wall.
+#[test]
+fn a_parked_vehicle_gives_way_like_a_vehicle() {
+    let mut app = new_app();
+    let world = app.world_mut();
+    let mut vehicles = world.query_filtered::<Option<&Obstructs>, With<Parked>>();
+    let found: Vec<_> = vehicles.iter(world).collect();
+    assert!(!found.is_empty(), "no vehicle near the start");
+    assert!(found.iter().all(|it| *it == Some(&Obstructs(Obstacle::Vehicle))), "{found:?}");
 }

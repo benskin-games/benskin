@@ -126,7 +126,7 @@ fn a_herd_stops_a_bike_until_it_has_passed() {
         let bike = bike(&mut app);
         assert!(steps < 40 * STEPS_PER_SECOND, "still behind the herd, at {bike}");
         for (who, zebu) in crossers(&mut app) {
-            let inside = (bike.x - zebu.x).abs() < 1.0 && (bike.z - zebu.z).abs() < 0.6;
+            let inside = (bike.x - zebu.x).abs() < 1.15 && (bike.z - zebu.z).abs() < 0.65;
             assert!(who != Who::Zebu || !inside, "the bike at {bike} is in the zebu at {zebu}");
         }
     }

@@ -1,9 +1,13 @@
-//! Debug-only frame timing log: median, 99th percentile and the share over 16.7 ms.
+//! Frame times for debug and test builds, in the log and on the screen.
 
-use bevy::{prelude::*, render::renderer::RenderAdapterInfo, time::Real};
+use bevy::{platform::time::Instant, prelude::*, render::renderer::RenderAdapterInfo, time::Real};
+
+use crate::{photo::takes_pictures, quality::QualityChoice, settings_page::Page, ui::SMALL};
 
 const FRAME_BUDGET_MS: f32 = 16.7;
 const LOG_EVERY_SECONDS: f32 = 10.0;
+/// How often the numbers on the screen change, in seconds.
+const SHOW_EVERY_SECONDS: f32 = 2.0;
 
 /// Frame time summary for one run.
 #[derive(Debug, Clone, Copy, PartialEq)]
@@ -43,13 +47,99 @@ fn percentile(sorted: &[f32], fraction: f32) -> f32 {
     sorted[rank - 1]
 }
 
-/// Logs the renderer and frame times in debug builds.
+/// Logs the renderer and frame times, and shows the frame rate on the screen. Only debug and
+/// `android-test` builds add it: a player never sees it.
 pub struct FrameLogPlugin;
 
 impl Plugin for FrameLogPlugin {
     fn build(&self, app: &mut App) {
-        app.init_resource::<FrameLog>().add_systems(Update, (log_adapter, record_frame));
+        app.init_resource::<FrameLog>()
+            .add_systems(Startup, add_readout)
+            .add_systems(First, start_work)
+            .add_systems(Update, (log_adapter, record_frame, show_readout))
+            .add_systems(Last, end_work);
     }
+}
+
+/// The frame times that the screen shows.
+#[derive(Component, Default)]
+struct Readout {
+    samples: Vec<f32>,
+    seconds: f32,
+    work_started: Option<Instant>,
+    work: Vec<f32>,
+}
+
+fn start_work(mut readout: Single<&mut Readout>) {
+    readout.work_started = Some(Instant::now());
+}
+
+/// Notes how long the rules, the physics and the scene took, without the drawing and the waiting.
+fn end_work(mut readout: Single<&mut Readout>) {
+    if let Some(started) = readout.work_started.take() {
+        readout.work.push(started.elapsed().as_secs_f32() * 1000.0);
+    }
+}
+
+/// Puts the numbers at the bottom, between the thumbs.
+fn add_readout(mut commands: Commands) {
+    commands
+        .spawn((
+            Node {
+                position_type: PositionType::Absolute,
+                bottom: px(4),
+                width: percent(100),
+                justify_content: JustifyContent::Center,
+                ..default()
+            },
+            GlobalZIndex(i32::MAX),
+        ))
+        .with_child((
+            Readout::default(),
+            Text::default(),
+            TextFont { font_size: FontSize::Px(SMALL), ..default() },
+            TextShadow::default(),
+        ));
+}
+
+/// Changes the numbers every [`SHOW_EVERY_SECONDS`], from the frames since the last change.
+fn show_readout(
+    time: Res<Time<Real>>,
+    info: Option<Res<RenderAdapterInfo>>,
+    quality: Option<Res<QualityChoice>>,
+    page: Option<Res<Page>>,
+    readout: Single<(&mut Readout, &mut Text, &mut Visibility)>,
+) {
+    let (mut readout, mut text, mut visibility) = readout.into_inner();
+    // Nothing lies over a picture.
+    let shown = if takes_pictures(page) { Visibility::Hidden } else { Visibility::Inherited };
+    visibility.set_if_neq(shown);
+    let seconds = time.delta_secs();
+    readout.seconds += seconds;
+    readout.samples.push(seconds * 1000.0);
+    if readout.seconds < SHOW_EVERY_SECONDS {
+        return;
+    }
+    if let Some(summary) = summarize(&mut readout.samples) {
+        let quality = quality.map_or("", |quality| quality.tier.name());
+        let backend = info.map(|info| info.backend.to_string()).unwrap_or_default();
+        let work = summarize(&mut readout.work).map_or(0.0, |work| work.median_ms);
+        text.0 = readout_line(&summary, work, quality, &backend);
+    }
+    readout.samples.clear();
+    readout.work.clear();
+    readout.seconds = 0.0;
+}
+
+/// Such as `58 fps, slowest 24 ms, game 6 ms, medium, vulkan`. The slowest is the 99th percentile.
+/// `game` is the time of the processor before it draws: when it is long, a lower quality helps
+/// little.
+fn readout_line(summary: &FrameSummary, work_ms: f32, quality: &str, backend: &str) -> String {
+    let fps = 1000.0 / summary.median_ms.max(0.1);
+    format!(
+        "{fps:.0} fps, slowest {:.0} ms, game {work_ms:.0} ms, {quality}, {backend}",
+        summary.p99_ms
+    )
 }
 
 #[derive(Resource, Default)]
@@ -108,6 +198,32 @@ mod tests {
         assert_eq!(summary.frames, 5);
         assert_eq!(summary.median_ms, 30.0);
         assert_eq!(summary.p99_ms, 100.0);
+    }
+
+    #[test]
+    fn the_readout_names_the_rate_the_slowest_frame_and_the_settings() {
+        let summary = FrameSummary { frames: 60, median_ms: 20.0, p99_ms: 33.4, over_budget: 1.0 };
+        assert_eq!(
+            readout_line(&summary, 6.2, "low", "vulkan"),
+            "50 fps, slowest 33 ms, game 6 ms, low, vulkan"
+        );
+    }
+
+    #[test]
+    fn the_readout_changes_only_every_two_seconds() {
+        let mut app = App::new();
+        app.init_resource::<Time<Real>>()
+            .add_systems(Startup, add_readout)
+            .add_systems(Update, show_readout);
+        let mut ride = |millis| {
+            let step = std::time::Duration::from_millis(millis);
+            app.world_mut().resource_mut::<Time<Real>>().advance_by(step);
+            app.update();
+            let world = app.world_mut();
+            world.query_filtered::<&Text, With<Readout>>().single(world).unwrap().0.clone()
+        };
+        assert_eq!(ride(1000), "");
+        assert!(ride(1000).starts_with("1 fps"));
     }
 
     #[test]

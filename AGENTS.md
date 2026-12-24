@@ -21,6 +21,8 @@ Rules of this repository that override the skills:
 5. The game holds 60 frames per second. [The budgets](docs/reference/budgets.md) are limits,
    not goals.
 6. A change to money, updates or workflows is high tier.
+7. A file of code has 400 lines at most. The game has
+   [ports and adapters](docs/reference/layout.md#ports-and-adapters).
 
 ## Commands
 

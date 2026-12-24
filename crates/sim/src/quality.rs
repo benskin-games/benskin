@@ -1,18 +1,78 @@
-//! Quality tiers: what the game turns on for a weak phone, a computer or a strong one.
+//! Quality tiers: what the player picks, and what the game then draws on each platform.
 
-/// How much the game may spend on looks, from the weakest phone up.
+/// What the player picks: how much the game may spend on looks. What each tier draws depends on the
+/// [`Platform`].
 #[derive(Debug, Clone, Copy, Default, PartialEq, Eq, PartialOrd, Ord)]
 pub enum Quality {
-    /// The weakest phone: the tier that must hold 60 fps.
+    /// The tier that must hold 60 fps on the lowest device of the platform.
     Low,
-    /// The ordinary phone, computer or browser.
+    /// The ordinary device of the platform.
     #[default]
     Medium,
-    /// A strong computer.
+    /// A strong device of the platform.
     High,
 }
 
-/// The renderer knobs one tier turns on.
+/// Where the game runs, from the one that can draw the least.
+#[derive(Debug, Clone, Copy, PartialEq, Eq, PartialOrd, Ord)]
+pub enum Platform {
+    /// A browser, on a phone or on a computer.
+    Browser,
+    /// The Android or iPhone app.
+    Phone,
+    /// The game installed on a computer.
+    Computer,
+}
+
+impl Platform {
+    /// Every platform, from the one that can draw the least.
+    pub const ALL: [Self; 3] = [Self::Browser, Self::Phone, Self::Computer];
+
+    /// The platform of this build.
+    #[must_use]
+    pub const fn of_this_build() -> Self {
+        if cfg!(target_arch = "wasm32") {
+            Self::Browser
+        } else if cfg!(any(target_os = "android", target_os = "ios")) {
+            Self::Phone
+        } else {
+            Self::Computer
+        }
+    }
+
+    /// The name used on the command line and in the budgets.
+    #[must_use]
+    pub fn name(self) -> &'static str {
+        match self {
+            Self::Browser => "browser",
+            Self::Phone => "phone",
+            Self::Computer => "computer",
+        }
+    }
+
+    /// Reads a name that [`Platform::name`] gives.
+    #[must_use]
+    pub fn from_name(name: &str) -> Option<Self> {
+        Self::ALL.into_iter().find(|platform| platform.name() == name)
+    }
+}
+
+/// What the game draws, from the least to the most. A tier is another level on each platform.
+#[derive(Debug, Clone, Copy, PartialEq, Eq, PartialOrd, Ord)]
+pub enum Level {
+    /// The lowest tier of a browser.
+    Least,
+    /// The lowest tier of a phone.
+    Light,
+    /// The first level with shadows, and the lowest tier of a computer.
+    Medium,
+    /// Sharp shadows, and whole models far away.
+    Strong,
+    /// Only for a computer with a graphics card.
+    Full,
+}
+
+/// The renderer knobs one level turns on.
 #[derive(Debug, Clone, Copy, PartialEq, Eq)]
 pub struct RenderSettings {
     /// Samples of multi-sample anti-aliasing; 1 turns it off.
@@ -23,8 +83,12 @@ pub struct RenderSettings {
     pub shadow_map_size: usize,
     /// How many shadow cascades cover the view.
     pub cascades: usize,
+    /// How far from the player shadows reach under a strong sun, in metres.
+    pub shadow_distance: u16,
     /// How many street lamps light at once at night.
     pub street_lamps: u8,
+    /// How many bulbs of shops and stalls light at once at night.
+    pub bulbs: u8,
     /// How many drops fall in each block of the air. The rules of the rain stay the same.
     pub rain: u16,
     /// How many splashes and puffs of dust live at once.
@@ -33,11 +97,14 @@ pub struct RenderSettings {
 
 /// The tier a start begins with: the saved one, or the first-start default.
 ///
-/// The first start on the web takes the lowest tier, because a phone is the
-/// weakest machine the game runs on. Elsewhere the first start takes the middle tier.
+/// The first start takes the lowest tier in a browser and on a phone: no phone has held 60 fps yet.
+/// A computer takes the middle tier.
 #[must_use]
-pub fn initial_tier(saved: Option<Quality>, is_web: bool) -> Quality {
-    saved.unwrap_or(if is_web { Quality::Low } else { Quality::Medium })
+pub fn initial_tier(saved: Option<Quality>, platform: Platform) -> Quality {
+    saved.unwrap_or(match platform {
+        Platform::Browser | Platform::Phone => Quality::Low,
+        Platform::Computer => Quality::Medium,
+    })
 }
 
 impl Quality {
@@ -77,38 +144,84 @@ impl Quality {
         }
     }
 
-    /// What this tier turns on in the renderer.
+    /// What this tier draws on `platform`.
+    #[must_use]
+    pub fn on(self, platform: Platform) -> Level {
+        match (self, platform) {
+            (Self::Low, Platform::Browser) => Level::Least,
+            (Self::Low, Platform::Phone) => Level::Light,
+            (Self::Low, Platform::Computer)
+            | (Self::Medium, Platform::Browser | Platform::Phone) => Level::Medium,
+            (Self::Medium, Platform::Computer)
+            | (Self::High, Platform::Browser | Platform::Phone) => Level::Strong,
+            (Self::High, Platform::Computer) => Level::Full,
+        }
+    }
+}
+
+impl Level {
+    /// Every level, from the least to the most.
+    pub const ALL: [Self; 5] = [Self::Least, Self::Light, Self::Medium, Self::Strong, Self::Full];
+
+    /// Whether this is a level for the weakest devices, which hides or simplifies what is far.
+    #[must_use]
+    pub fn is_light(self) -> bool {
+        self <= Self::Light
+    }
+
+    /// What this level turns on in the renderer.
     ///
-    /// No tier asks for 8 MSAA samples: a browser commonly offers at most 4.
+    /// No level asks for 8 MSAA samples: a browser commonly offers at most 4.
     #[must_use]
     pub fn settings(self) -> RenderSettings {
         match self {
-            Self::Low => RenderSettings {
+            Self::Least => RenderSettings {
                 msaa_samples: 1,
                 shadows: false,
                 shadow_map_size: 1024,
                 cascades: 1,
+                shadow_distance: 25,
+                street_lamps: 1,
+                bulbs: 1,
+                rain: 30,
+                puffs: 48,
+            },
+            Self::Light => RenderSettings {
                 street_lamps: 2,
+                bulbs: 2,
                 rain: 50,
                 puffs: 96,
+                ..Self::Least.settings()
             },
             Self::Medium => RenderSettings {
                 msaa_samples: 2,
                 shadows: true,
                 shadow_map_size: 2048,
                 cascades: 2,
+                shadow_distance: 25,
                 street_lamps: 4,
+                bulbs: 6,
                 rain: 80,
                 puffs: 160,
             },
-            Self::High => RenderSettings {
+            Self::Strong => RenderSettings {
                 msaa_samples: 4,
                 shadows: true,
                 shadow_map_size: 4096,
                 cascades: 4,
+                shadow_distance: 25,
                 street_lamps: 6,
+                bulbs: 10,
                 rain: 120,
                 puffs: 256,
+            },
+            Self::Full => RenderSettings {
+                shadow_distance: 60,
+                street_lamps: 10,
+                bulbs: 16,
+                rain: 180,
+                puffs: 384,
+                ..Self::Strong.settings()
             },
         }
     }
@@ -119,34 +232,48 @@ mod tests {
     use super::*;
 
     #[test]
-    fn the_tiers_are_ordered_from_the_weakest_phone_up() {
-        assert!(Quality::Low < Quality::Medium && Quality::Medium < Quality::High);
-    }
-
-    #[test]
-    fn each_tier_costs_at_least_as_much_as_the_one_under_it() {
-        for pair in Quality::ALL.windows(2) {
-            let (under, over) = (pair[0].settings(), pair[1].settings());
-            assert!(over.msaa_samples >= under.msaa_samples);
-            assert!(over.shadow_map_size >= under.shadow_map_size);
-            assert!(over.cascades >= under.cascades);
-            assert!(over.street_lamps >= under.street_lamps);
-            assert!(over.rain >= under.rain);
-            assert!(over.puffs >= under.puffs);
+    fn a_higher_tier_draws_more_on_every_platform() {
+        for platform in Platform::ALL {
+            let levels = Quality::ALL.map(|tier| tier.on(platform));
+            assert!(levels.windows(2).all(|pair| pair[0] < pair[1]), "{platform:?}: {levels:?}");
         }
     }
 
     #[test]
-    fn the_lowest_tier_turns_the_expensive_parts_off() {
-        let low = Quality::Low.settings();
-        assert_eq!(low.msaa_samples, 1);
-        assert!(!low.shadows);
+    fn the_lowest_tier_draws_more_on_a_phone_and_most_on_a_computer() {
+        let lowest = Platform::ALL.map(|platform| Quality::Low.on(platform));
+        assert_eq!(lowest, [Level::Least, Level::Light, Level::Medium]);
     }
 
     #[test]
-    fn a_higher_tier_turns_shadows_on() {
-        assert!(Quality::Medium.settings().shadows);
-        assert!(Quality::High.settings().shadows);
+    fn each_level_costs_at_least_as_much_as_the_one_under_it() {
+        for pair in Level::ALL.windows(2) {
+            let (under, over) = (pair[0].settings(), pair[1].settings());
+            assert!(over.msaa_samples >= under.msaa_samples);
+            assert!(over.shadow_map_size >= under.shadow_map_size);
+            assert!(over.cascades >= under.cascades);
+            assert!(over.shadow_distance >= under.shadow_distance);
+            assert!(over.street_lamps > under.street_lamps);
+            assert!(over.bulbs > under.bulbs);
+            assert!(over.rain > under.rain);
+            assert!(over.puffs > under.puffs);
+        }
+    }
+
+    #[test]
+    fn only_the_light_levels_turn_the_expensive_parts_off() {
+        for level in Level::ALL {
+            let RenderSettings { msaa_samples, shadows, .. } = level.settings();
+            assert_eq!((msaa_samples == 1, !shadows), (level.is_light(), level.is_light()));
+        }
+    }
+
+    #[test]
+    fn platform_names_round_trip() {
+        for platform in Platform::ALL {
+            assert_eq!(Platform::from_name(platform.name()), Some(platform));
+        }
+        assert_eq!(Platform::from_name("console"), None);
     }
 
     #[test]
@@ -180,20 +307,21 @@ mod tests {
     }
 
     #[test]
-    fn the_first_start_on_the_web_is_the_lowest_tier() {
-        assert_eq!(initial_tier(None, true), Quality::Low);
+    fn the_first_start_in_a_browser_or_on_a_phone_is_the_lowest_tier() {
+        assert_eq!(initial_tier(None, Platform::Browser), Quality::Low);
+        assert_eq!(initial_tier(None, Platform::Phone), Quality::Low);
     }
 
     #[test]
-    fn the_first_start_elsewhere_is_the_middle_tier() {
-        assert_eq!(initial_tier(None, false), Quality::Medium);
+    fn the_first_start_on_a_computer_is_the_middle_tier() {
+        assert_eq!(initial_tier(None, Platform::Computer), Quality::Medium);
     }
 
     #[test]
     fn a_saved_tier_wins_on_every_platform() {
-        for is_web in [false, true] {
-            assert_eq!(initial_tier(Some(Quality::High), is_web), Quality::High);
-            assert_eq!(initial_tier(Some(Quality::Low), is_web), Quality::Low);
+        for platform in Platform::ALL {
+            assert_eq!(initial_tier(Some(Quality::High), platform), Quality::High);
+            assert_eq!(initial_tier(Some(Quality::Low), platform), Quality::Low);
         }
     }
 }
