@@ -78,6 +78,7 @@ mod round;
 pub mod runaway;
 pub mod runaway_view;
 pub mod savings;
+pub mod second_client;
 pub mod settings;
 pub mod settings_page;
 mod shade;
@@ -147,7 +148,7 @@ impl Plugin for SimulationPlugin {
             (parts::PartsPlugin, counter::CounterPlugin),
             props::PropsPlugin,
             purse::PursePlugin,
-            rides::RidesPlugin,
+            (rides::RidesPlugin, second_client::SecondClientPlugin),
             runaway::RunawayPlugin,
             street::StreetPlugin,
             town::TownPlugin,

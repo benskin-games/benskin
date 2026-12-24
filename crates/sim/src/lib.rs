@@ -16,6 +16,7 @@ pub mod known;
 mod layout;
 pub mod map;
 pub mod on_foot;
+pub mod pair;
 pub mod parts;
 pub mod passenger;
 pub mod quality;

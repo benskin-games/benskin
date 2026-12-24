@@ -1,6 +1,8 @@
 use super::*;
+use crate::comfort::Mood;
 
 mod money;
+mod second;
 mod weather;
 
 /// Everyone who does the same at each check.
@@ -59,7 +61,7 @@ fn the_way_around_a_check_costs_money_through_its_time_and_its_bad_road() {
         (0..5_000)
             .filter(|_| {
                 let broken = Broken::default();
-                mood_on_arrival(&mut rng, Weather::Dry, false, broken, turned_off, false)
+                on_arrival(&mut rng, Weather::Dry, false, broken, turned_off, false, 1).mood()
                     == Mood::Calm
             })
             .count()

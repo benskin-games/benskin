@@ -207,7 +207,6 @@ type OnTheBike = (Entity, &'static Passenger, Option<&'static Travels>, Option<&
 /// What a client has talked about on this ride.
 #[derive(Default)]
 struct Ride {
-    client: Option<Entity>,
     paid: bool,
     rain: bool,
     looked_around: bool,
@@ -222,38 +221,40 @@ fn clients_talk(
     clients: Query<OnTheBike, With<Client>>,
     mut bumped: MessageReader<Bumped>,
     mut speech: ResMut<Speech>,
-    mut ride: Local<Ride>,
+    mut rides: Local<HashMap<Entity, Ride>>,
 ) {
     let bumped = bumped.read().count() > 0;
-    let Some((client, &who, travels, flees)) = clients.iter().next() else { return };
-    let (jokes, voice) = (jokes_of(who), Voice::Person(client));
-    let mut say = |jokes, moment| speech.say(jokes, moment, voice, *spoken);
+    rides.retain(|client, _| clients.contains(*client));
+    for (client, &who, travels, flees) in &clients {
+        let (jokes, voice) = (jokes_of(who), Voice::Person(client));
+        let mut say = |jokes, moment| speech.say(jokes, moment, voice, *spoken);
 
-    if ride.client != Some(client) {
-        *ride = Ride { client: Some(client), ..default() };
-        say(jokes, Moment::Boarding);
-        return;
-    }
-    if travels.is_some_and(Travels::has_arrived) && !ride.paid {
-        ride.paid = true;
-        say(jokes, Moment::Paying);
-    }
-    if flees.is_some_and(|flees| flees.clue().is_some()) && !ride.looked_around {
-        ride.looked_around = true;
-        say(Speaker::Runaway.jokes(), Moment::LooksAround);
-    }
-    if bumped {
-        say(jokes, Moment::Bump);
-    }
-    ride.stuck = if street.is_jammed() { ride.stuck + time.delta_secs() } else { 0.0 };
-    if ride.stuck >= STUCK_SECONDS && say(jokes, Moment::Traffic) {
-        ride.stuck = f32::NEG_INFINITY;
-    }
-    if street.day.weather() == Weather::Rain && !ride.rain {
-        ride.rain = say(jokes, Moment::Rain);
-    }
-    if street.rolls() {
-        say(jokes, Moment::Street);
+        let Some(ride) = rides.get_mut(&client) else {
+            rides.insert(client, Ride::default());
+            say(jokes, Moment::Boarding);
+            continue;
+        };
+        if travels.is_some_and(Travels::has_arrived) && !ride.paid {
+            ride.paid = true;
+            say(jokes, Moment::Paying);
+        }
+        if flees.is_some_and(|flees| flees.clue().is_some()) && !ride.looked_around {
+            ride.looked_around = true;
+            say(Speaker::Runaway.jokes(), Moment::LooksAround);
+        }
+        if bumped {
+            say(jokes, Moment::Bump);
+        }
+        ride.stuck = if street.is_jammed() { ride.stuck + time.delta_secs() } else { 0.0 };
+        if ride.stuck >= STUCK_SECONDS && say(jokes, Moment::Traffic) {
+            ride.stuck = f32::NEG_INFINITY;
+        }
+        if street.day.weather() == Weather::Rain && !ride.rain {
+            ride.rain = say(jokes, Moment::Rain);
+        }
+        if street.rolls() {
+            say(jokes, Moment::Street);
+        }
     }
 }
 

@@ -58,6 +58,12 @@ impl Handling {
         Self { grip: self.grip * share, ..self }
     }
 
+    /// The same bike with only this share of its braking.
+    #[must_use]
+    pub fn with_braking(self, share: f32) -> Self {
+        Self { braking: self.braking * share, ..self }
+    }
+
     /// Next forward speed of a bike whose rider holds the throttle between -1 and 1. Only the
     /// other direction brakes: with less throttle, the bike coasts.
     #[must_use]

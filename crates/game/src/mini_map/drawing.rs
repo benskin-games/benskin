@@ -10,7 +10,12 @@ use super::{
     window::{EDGE, LARGE_ICON, MOST_VISITED, NAME, small_map},
 };
 use crate::{
-    dashboard::Dashboard, ground::Town, on_foot::Player, rides::GoesTo, settings::Spoken,
+    dashboard::Dashboard,
+    ground::Town,
+    on_foot::Player,
+    rides::GoesTo,
+    second_client::{Asks, Seat},
+    settings::Spoken,
     settings_page::Page,
 };
 
@@ -90,7 +95,7 @@ type Crossings = Option<Vec<(f32, f32)>>;
 pub(super) fn draw(
     (page, town, found, dashboard): (Res<Page>, Res<Town>, Res<Found>, Res<Dashboard>),
     (large, window): (Res<Large>, Single<&Window, With<PrimaryWindow>>),
-    (player, clients): (Player, Query<&GoesTo>),
+    (player, clients, asking): (Player, Query<(&GoesTo, &Seat)>, Query<(&Asks, &Transform)>),
     (map, mut papers): (Single<&MaterialNode<Paper>>, ResMut<Assets<Paper>>),
     mut signs: Query<(&Sign, OnTheMap)>,
     (mut names, mut crossings): (Query<(&StreetName, OnTheMap), OfNames>, Local<Crossings>),
@@ -136,7 +141,14 @@ pub(super) fn draw(
             Sign::Visited(number) => nearest.get(number).copied(),
             Sign::Counter => Some(crate::purse::KIOSK),
             Sign::RepairShop => Some(crate::parts::WORKSHOP),
-            Sign::Destination => clients.iter().next().map(|to| to.0),
+            Sign::Destination(turn) => {
+                clients.iter().find(|(_, seat)| seat.turn() == turn).map(|(to, _)| to.0)
+            }
+            Sign::Asked => {
+                let away = |place: &Transform| place.translation.xz().distance(driver);
+                let nearest = asking.iter().min_by(|a, b| away(a.1).total_cmp(&away(b.1)));
+                nearest.map(|(asks, _)| asks.0)
+            }
             Sign::Picked => found.0.picked().map(Vec2::from),
             Sign::Driver => Some(driver),
         };

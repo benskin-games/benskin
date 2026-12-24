@@ -95,7 +95,7 @@ fn a_calm_client_pays_in_cash_at_the_first_stop_after_the_ride() {
 }
 
 #[test]
-fn someone_who_waves_gets_on_when_the_bike_stops_next_to_them_and_the_seat_is_free() {
+fn someone_who_waves_gets_on_at_once_when_nobody_else_is_on_the_bike() {
     let mut app = new_app(1, Tariffs::shipped().unwrap());
     let world = app.world_mut();
     let there = world.query_filtered::<&Transform, With<Waving>>().single(world).unwrap();
@@ -106,7 +106,11 @@ fn someone_who_waves_gets_on_when_the_bike_stops_next_to_them_and_the_seat_is_fr
         let world = app.world_mut();
         world.query::<&Waving>().iter(world).filter(|waving| waving.waits()).count()
     };
-    assert_eq!((moods(&mut app).len(), waits(&mut app)), (1, 1), "the seat was taken");
+    assert_eq!(
+        (moods(&mut app).len(), waits(&mut app)),
+        (1, 1),
+        "a short stop takes no second client"
+    );
 
     nobody_rides(&mut app);
     hold(&mut app, STAY, 5);
