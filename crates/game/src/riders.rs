@@ -11,6 +11,7 @@ use benskin_sim::{
         Choice, Hazard, HazardKind, Manner, OtherBike, Plea, Rider, SEES, SEES_CLIENT, Sight,
         Signals, chooses, steer_towards, waiting_place,
     },
+    waiting::WaitingPlaces,
 };
 use benskin_streaming::domain::near::Band;
 use bevy::prelude::*;
@@ -19,7 +20,7 @@ use crate::{
     bike::{self, Asked, Bike, Driven, Motorbike, Wobbling},
     client::{self, Passenger},
     crossing::{self, Crossing},
-    ground::Shape,
+    ground::{Shape, Town},
     hazard::{self, GOAT_SIZE, Goat, POTHOLE_SIZE, PUDDLE_SIZE, Pothole, Puddle},
     street,
 };
@@ -31,6 +32,8 @@ const NEAR: Band = Band { enter: 70.0, leave: 85.0 };
 const END: f32 = street::HALF_LENGTH - 10.0;
 /// A client who waits further than this from the player gives up, in metres.
 const TOO_FAR_TO_WAIT: f32 = END + 60.0;
+/// The same for one who waits beside a lane, or while the player rides through the lanes.
+const TOO_FAR_IN_THE_LANES: f32 = 180.0;
 /// A rider starts at least this far from the player, in metres.
 const OUT_OF_SIGHT: f32 = 150.0;
 
@@ -189,9 +192,10 @@ impl Plugin for RidersPlugin {
         app.init_resource::<Traffic>()
             .init_resource::<RidersRoad>()
             .init_resource::<BikesNearby>()
+            .init_resource::<Town>()
             .add_message::<Touched>()
             .add_observer(touch)
-            .add_systems(PostStartup, spawn)
+            .add_systems(PostStartup, (spawn, find_the_lanes))
             .add_systems(
                 FixedUpdate,
                 (
@@ -315,7 +319,10 @@ impl Waving {
 
     fn place(&self, traffic: &Traffic, shape: &Shape, (far, near): (f32, f32)) -> Transform {
         let (x, along) = waiting_place(traffic.seed, self.turn_of_all(traffic), near - far);
-        let z = along + far;
+        Self::stands(shape, (x, along + far))
+    }
+
+    fn stands(shape: &Shape, (x, z): (f32, f32)) -> Transform {
         Transform::from_xyz(x, shape.0.height(x, z) + client::SIZE.y / 2.0, z)
     }
 }
@@ -323,6 +330,11 @@ impl Waving {
 type NearRider = (Without<Far>, Without<Waving>);
 type WhoWaits = (&'static mut Waving, &'static mut Transform, &'static mut Visibility);
 type WhoIsNext = (WhoWaits, &'static mut Passenger);
+
+/// The other riders only see the clients of the main street, and not the ones of the lanes.
+fn is_on_the_main_street(client: &Transform) -> bool {
+    client.translation.x.abs() < NEXT_TO
+}
 
 /// The nearest client gets on the bike that stopped. They cross the road for it.
 fn board(mut riders: Query<(&mut OtherRider, Place), NearRider>, mut clients: Query<WhoWaits>) {
@@ -338,7 +350,8 @@ fn board(mut riders: Query<(&mut OtherRider, Place), NearRider>, mut clients: Qu
         let distance = |client: &Transform| (client.translation.z - bike.translation.z).abs();
         let nearest = clients
             .iter_mut()
-            .filter(|(client, place, _)| client.waits() && distance(place) < NEXT_TO)
+            .filter(|(client, place, _)| client.waits() && is_on_the_main_street(place))
+            .filter(|(_, place, _)| distance(place) < NEXT_TO)
             .min_by(|one, other| distance(&one.1).total_cmp(&distance(&other.1)));
         if let Some((mut client, _, mut visibility)) = nearest {
             client.leaves(&mut visibility);
@@ -346,21 +359,36 @@ fn board(mut riders: Query<(&mut OtherRider, Place), NearRider>, mut clients: Qu
     }
 }
 
-/// Some time after a client left, someone else waits somewhere else. The player never sees them
-/// appear.
+/// Where people wait beside the lanes.
+#[derive(Resource)]
+struct Lanes(WaitingPlaces);
+
+fn find_the_lanes(mut commands: Commands, town: Res<Town>) {
+    commands.insert_resource(Lanes(WaitingPlaces::of(&town.0)));
+}
+
+/// Some time after a client left, someone else waits somewhere else: near the player when they
+/// ride through the lanes. The player never sees them appear.
 fn wait_somewhere_else(
     time: Res<Time>,
     traffic: Res<Traffic>,
     shape: Res<Shape>,
     road: Res<RidersRoad>,
+    lanes: Res<Lanes>,
     player: Single<Place, (With<Bike>, Without<Waving>)>,
     mut clients: Query<WhoIsNext>,
 ) {
     let road = road.now(player.translation.z);
+    let driver = (player.translation.x, player.translation.z);
     for ((mut client, mut place, mut visibility), mut who) in &mut clients {
-        // On a long road, the player left them behind.
-        let alone = (place.translation.z - player.translation.z).abs() > TOO_FAR_TO_WAIT;
-        if client.waits() && alone && road != (-END, END) {
+        // The player left them behind, on a long road or in the lanes.
+        let away = (place.translation - player.translation).xz();
+        let alone = if lanes.0.is_beside_a_lane(driver) || !is_on_the_main_street(&place) {
+            away.length() > TOO_FAR_IN_THE_LANES
+        } else {
+            away.y.abs() > TOO_FAR_TO_WAIT && road != (-END, END)
+        };
+        if client.waits() && alone {
             client.away = Some(NOBODY_WAITS);
             visibility.set_if_neq(Visibility::Hidden);
         }
@@ -368,7 +396,9 @@ fn wait_somewhere_else(
         let away = away + time.delta_secs();
         client.away = Some(away);
         let next = Waving { number: client.number, turn: client.turn + 1, away: None };
-        let there = next.place(&traffic, &shape, road);
+        let beside_a_lane = lanes.0.near(driver, traffic.seed, next.turn_of_all(&traffic));
+        let there = beside_a_lane
+            .map_or_else(|| next.place(&traffic, &shape, road), |at| Waving::stands(&shape, at));
         let seen = there.translation.distance(player.translation) < NOBODY_APPEARS;
         if away > NOBODY_WAITS && !seen {
             *who = next.who(&traffic);
@@ -550,7 +580,7 @@ fn choose(
             .collect();
         let client = clients
             .iter()
-            .filter(|(client, _)| client.waits())
+            .filter(|(client, place)| client.waits() && is_on_the_main_street(place))
             .map(|(_, client)| ahead(client.translation.z))
             .filter(|ahead| (SEES_CLIENT.0..SEES_CLIENT.1).contains(ahead))
             .min_by(|one, other| one.abs().total_cmp(&other.abs()));

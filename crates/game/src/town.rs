@@ -1,8 +1,11 @@
-//! What stands along the streets: buildings, street lamps, the goods of traders, trees, power poles
-//! and the holes of the roads. Only what is around the driver exists. `town_view.rs` shows it.
+//! What stands along the streets: buildings, street lamps, the goods of traders, vehicles, trees,
+//! power poles and the holes of the roads. Only what is around the driver exists. `town_view.rs` shows it.
 
 use avian3d::prelude::*;
-use benskin_sim::map::{Area, Building, BuildingKind, Object, ObjectKind, Pit, StreetLamp};
+use benskin_sim::{
+    crash::Obstacle,
+    map::{Building, BuildingKind, Lot, Object, ObjectKind, Pit, StreetLamp, Vehicle, VehicleKind},
+};
 use benskin_streaming::domain::near::Band;
 use bevy::prelude::*;
 
@@ -10,7 +13,9 @@ use crate::{
     bike::Bike,
     ground::{Shape, Streamed, Town},
     hazard::{pothole, puddle},
-    lamps, street,
+    lamps,
+    parts::Obstructs,
+    street,
     weather::{self, Water, Wetness},
 };
 
@@ -38,10 +43,16 @@ pub struct Edition(pub u8);
 #[derive(Component)]
 pub struct Placed(pub ObjectKind);
 
+/// A vehicle that stands beside the road. Its origin is on the ground in its middle, and its front
+/// looks towards `+z`.
+#[derive(Component)]
+pub struct Parked(pub VehicleKind);
+
 /// Something that may stand on the map.
 enum Thing {
     Building(Building),
     Object(Object),
+    Vehicle(Vehicle),
     Lamp(StreetLamp),
     Hole(Pit),
 }
@@ -51,7 +62,7 @@ impl Thing {
     fn band(&self) -> Band {
         match self {
             Self::Hole(_) => HOLES_HERE,
-            Self::Object(_) => SMALL_HERE,
+            Self::Object(_) | Self::Vehicle(_) => SMALL_HERE,
             Self::Building(it) if it.height < 2.0 => SMALL_HERE,
             Self::Building(_) | Self::Lamp(_) => HERE,
         }
@@ -85,11 +96,16 @@ fn list(town: Res<Town>, mut things: ResMut<Things>) {
     });
     let objects =
         town.0.objects().into_iter().map(|it| (Vec2::from(it.at), Thing::Object(it), None));
+    let vehicles = town
+        .0
+        .vehicles()
+        .into_iter()
+        .map(|it| (Vec2::from(it.area.middle()), Thing::Vehicle(it), None));
     let holes = street::pits(&town.0).into_iter().map(|pit| {
         let (x, z) = pit.at;
         (Vec2::new(x, z), Thing::Hole(pit), None)
     });
-    things.0 = buildings.chain(lamps).chain(objects).chain(holes).collect();
+    things.0 = buildings.chain(lamps).chain(objects).chain(vehicles).chain(holes).collect();
 }
 
 fn appear(
@@ -152,6 +168,22 @@ fn spawn(commands: &mut Commands, at: Vec2, thing: &Thing, shape: &Shape, wet: f
             }
             object.id()
         }
+        Thing::Vehicle(Vehicle { kind, area, towards }) => {
+            let (length, width, height) = kind.size();
+            let solid = Collider::cuboid(width, height + FOOT, length);
+            let middle = Vec3::Y * (height - FOOT) / 2.0;
+            commands
+                .spawn((
+                    Name::new("Vehicle"),
+                    Parked(*kind),
+                    Obstructs(Obstacle::Vehicle),
+                    Streamed,
+                    RigidBody::Static,
+                    Collider::compound(vec![(middle, Quat::IDENTITY, solid)]),
+                    place_of(area, *towards, shape),
+                ))
+                .id()
+        }
         Thing::Lamp(lamp) => commands.spawn((lamps::street_lamp(lamp, shape), Streamed)).id(),
         Thing::Hole(Pit { water: None, .. }) => {
             let place = Transform::from_xyz(x, shape.0.rim(x, z), z);
@@ -170,13 +202,10 @@ fn spawn(commands: &mut Commands, at: Vec2, thing: &Thing, shape: &Shape, wet: f
 }
 
 /// Where a building stands: no corner of it hangs in the air.
-pub(crate) fn place_of(area: &Area, towards: (f32, f32), shape: &Shape) -> Transform {
-    let (low, high) = (area.low, area.high);
-    let height = [low, high, (low.0, high.1), (high.0, low.1), area.middle()]
-        .map(|(x, z)| shape.0.height(x, z))
-        .into_iter()
-        .fold(f32::MAX, f32::min);
+pub(crate) fn place_of(area: &Lot, towards: (f32, f32), shape: &Shape) -> Transform {
     let (x, z) = area.middle();
+    let corners = area.corners().into_iter().map(|(x, z)| shape.0.height(x, z));
+    let height = corners.fold(shape.0.height(x, z), f32::min);
     Transform::from_xyz(x, height, z).with_rotation(facing(towards))
 }
 
