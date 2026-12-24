@@ -100,7 +100,9 @@ fn clear_line() -> Option<f32> {
 /// Rides over this many potholes, and stops gently after each one.
 fn over_potholes(controls: Controls, count: u16, tariffs: Tariffs) -> Broken {
     let mut app = new_app(Broken::default(), tariffs);
-    let x = clear_line().expect("a line beside the street without anything on it");
+    let line = clear_line();
+    assert!(line.is_some(), "something stands on every line beside the street");
+    let x = line.unwrap_or_default();
     app.world_mut().spawn(pothole(x, -14.0));
     for _ in 0..count {
         put_the_bike(&mut app, x, 0.0);
