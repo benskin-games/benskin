@@ -144,7 +144,7 @@ fn plain_car() -> Mesh {
 }
 
 /// Someone in boxes, with their feet at 0. A lower `up` makes them sit.
-fn someone(up: f32, color: Color) -> Mesh {
+pub(crate) fn someone(up: f32, color: Color) -> Mesh {
     let part = |size: Vec3, color, y: f32| {
         painted(Cuboid::from_size(size).into(), color).translated_by(Vec3::Y * (y + up))
     };

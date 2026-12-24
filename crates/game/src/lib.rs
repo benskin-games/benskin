@@ -74,6 +74,7 @@ pub mod sound;
 mod soup;
 pub mod speech_bubble;
 pub mod store;
+pub mod street_people;
 pub mod textures;
 pub mod town;
 pub mod town_detail;
@@ -174,7 +175,11 @@ pub fn add_game_plugins(app: &mut App, store: impl ports::TextStore) {
             passenger_view::PassengerViewPlugin,
             (chase::ChasePlugin, chase_view::ChaseViewPlugin),
         ),
-        (watering::WateringPlugin, watering_view::WateringViewPlugin),
+        (
+            watering::WateringPlugin,
+            watering_view::WateringViewPlugin,
+            street_people::StreetPeoplePlugin,
+        ),
         quality::QualityPlugin::new(store),
     ));
 }

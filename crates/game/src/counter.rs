@@ -123,7 +123,7 @@ fn stop_there(
 }
 
 /// A client on board waits, as at the kiosk.
-fn serve(
+pub(crate) fn serve(
     mut orders: MessageReader<Order>,
     prices: Res<Prices>,
     bike: Single<(&mut Damage, &mut Fitted), With<Bike>>,
