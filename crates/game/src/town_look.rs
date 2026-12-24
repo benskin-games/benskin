@@ -89,7 +89,9 @@ impl Look {
                 | BuildingKind::Terrace
                 | BuildingKind::Display
                 | BuildingKind::PoliceHut
-                | BuildingKind::Monument,
+                | BuildingKind::Monument
+                | BuildingKind::Veranda
+                | BuildingKind::YardWall,
                 _,
             ) => &[],
         }

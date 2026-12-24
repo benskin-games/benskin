@@ -118,6 +118,12 @@ fn building(kind: BuildingKind, edition: u8) -> Vec<Part> {
         (BuildingKind::GlassOffice, _) => vec![model("building-glass-office")],
         (BuildingKind::Scrapyard, _) => vec![model("building-scrapyard")],
         (BuildingKind::Monument, _) => vec![model("building-monument")],
+        (BuildingKind::Veranda, _) => vec![model("building-veranda")],
+        // Half as long as the wall of a villa.
+        (BuildingKind::YardWall, _) => {
+            let half = Transform::from_scale(Vec3::new(0.5, 1.0, 1.0));
+            vec![Part::Model("building-wall", half)]
+        }
         (BuildingKind::PoliceHut, _) => vec![
             model("building-kiosk"),
             Part::Plain(Vec3::new(0.0, 2.72, 0.9), Vec3::new(2.5, 0.5, 0.1), POLICE_BLUE),

@@ -53,6 +53,7 @@ building-stall-food.glb           628ae19198f1a9992a381cfb6fbf29553c221ffc  CC-B
 building-tin-house.glb              91315c775c63570b19370fce6be5e3f692ead085  CC-BY-4.0  e8290011cbbb9fa5c4479a3a9737c6e97980d4ab193eff6474ce4b946b6bbb42
 building-two-storey.glb             253200bc282a95a9c2d6e2fa94ac5508eccce33a  CC-BY-4.0  836fa6149df632790599f6472dc224e90864e20668df13f02d36ab300c380df9
 building-unfinished.glb             253200bc282a95a9c2d6e2fa94ac5508eccce33a  CC-BY-4.0  ea549225a20b84d3eab8c8e7730869b7c7fbfad2cda933c6d7f6c3cfa6e883d3
+building-veranda.glb                91315c775c63570b19370fce6be5e3f692ead085  CC-BY-4.0  86acf6444cffa6eff17dc071d9356c8ae02d46e061fdc463ad612ce3cac6ae8c
 building-villa.glb                  253200bc282a95a9c2d6e2fa94ac5508eccce33a  CC-BY-4.0  842681e3ce99411937b97fe3ce479ead7828913fb773de0d0f6660402296d074
 building-wall.glb                   91315c775c63570b19370fce6be5e3f692ead085  CC-BY-4.0  060710d7a44bb6ec0b9bea51dea8a66431c5937450fff50cbb6b725f4e303238
 cloud-long.glb                      deae2dc358c4e4dcdf5f0f9cd8e4b8007f8fe22b  CC-BY-4.0  e6a39004b88a51ff651150eb61e8de3e663c5dd64d2307069e2a8d3ad15a03cb

@@ -115,6 +115,8 @@ pub mod weather;
 pub mod weeds;
 mod wet;
 mod work;
+pub mod yards;
+pub mod yards_view;
 
 /// What gives the world its solid things at the start, in this order. The physics adds up its forces
 /// in the order in which they came, and the last digit of a sum depends on that. Without an order, a
@@ -196,6 +198,7 @@ pub fn add_game_plugins(app: &mut App, store: impl ports::TextStore) {
             watering::WateringPlugin,
             watering_view::WateringViewPlugin,
             street_people::StreetPeoplePlugin,
+            (yards::YardsPlugin, yards_view::YardsViewPlugin),
         ),
         quality::QualityPlugin::new(store),
     ));

@@ -22,6 +22,18 @@ pub const CLOSED_FOR: u8 = 3;
 /// The least and the most patience of an owner: so many passes until the warning.
 pub const PATIENCE: (u8, u8) = (3, 5);
 
+/// The ground of a yard shakes the client once in this many metres.
+pub const SHAKES_EVERY: f32 = 8.0;
+/// How hard it shakes, as a sudden speed change in metres per second: at rest, and more for each
+/// metre per second. A bike at walking pace is comfortable.
+const SHAKES: (f32, f32) = (0.6, 0.14);
+
+/// The jolt of the bad ground in a yard for a bike at this speed, in metres per second.
+#[must_use]
+pub fn shake(speed: f32) -> f32 {
+    SHAKES.0 + SHAKES.1 * speed.abs()
+}
+
 /// Something in a yard that a bike can knock over. A bike goes through the washing.
 #[derive(Debug, Clone, Copy, PartialEq, Eq, Hash)]
 pub enum Belonging {
@@ -155,6 +167,7 @@ mod tests {
     use fastrand::Rng;
 
     use super::*;
+    use crate::comfort::{Comfort, Mood};
 
     const PATIENT: u8 = PATIENCE.1;
 
@@ -164,6 +177,17 @@ mod tests {
                 return barrier;
             }
         }
+    }
+
+    /// The longest shortcut of the first map is about 120 m long.
+    #[test]
+    fn a_slow_client_stays_calm_and_a_fast_one_gets_off() {
+        let mood = |speed| {
+            let mut client = Comfort::default();
+            (0..(120.0 / SHAKES_EVERY) as u8).for_each(|_| client.jolt(shake(speed)));
+            client.mood()
+        };
+        assert_eq!([4.0, 9.5, 14.0].map(mood), [Mood::Calm, Mood::Worried, Mood::WantsOff]);
     }
 
     #[test]

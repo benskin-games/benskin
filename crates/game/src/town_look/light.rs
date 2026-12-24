@@ -45,6 +45,8 @@ impl Look {
             Self::Building(BuildingKind::Villa, _) => [240, 30],
             // Its column and its steps are many small parts.
             Self::Building(BuildingKind::Monument, _) => [240, 60],
+            // Its posts and its rail tell it from a plain house.
+            Self::Building(BuildingKind::Veranda, _) => [240, 30],
             // A wall without windows does not look like flats.
             Self::Building(BuildingKind::TallBuilding, _) => [360, 20],
             Self::Building(BuildingKind::Unfinished, 0) => [300, 108],
