@@ -381,7 +381,7 @@ fn light_the_lamps(
     camera: Single<&GlobalTransform, With<Camera3d>>,
     mut lamps: Query<(&GlobalTransform, &mut SpotLight, &mut Visibility), With<LampLight>>,
 ) {
-    let at_once = tier.map_or(LAMPS_AT_ONCE, |tier| tier.0.settings().street_lamps);
+    let at_once = tier.map_or(LAMPS_AT_ONCE, |tier| tier.level().settings().street_lamps);
     let here = camera.translation().xz();
     let away = |place: &GlobalTransform| place.translation().xz().distance(here);
     let reach = reach_of_lamps(lamps.iter().map(|(place, ..)| away(place)), at_once);
@@ -400,7 +400,7 @@ fn light_the_bulbs(
     camera: Single<&GlobalTransform, With<Camera3d>>,
     mut bulbs: Query<(&GlobalTransform, &mut PointLight, &mut Visibility), With<BulbLight>>,
 ) {
-    let at_once = tier.map_or(BULBS_AT_ONCE, |tier| tier.0.settings().bulbs);
+    let at_once = tier.map_or(BULBS_AT_ONCE, |tier| tier.level().settings().bulbs);
     let ahead = camera.forward().xz().normalize_or_zero() * LOOKS_AHEAD;
     let looks_at = camera.translation().xz() + ahead;
     let away = |place: &GlobalTransform| place.translation().xz().distance(looks_at);
@@ -459,7 +459,7 @@ fn shine(visibility: &mut Mut<Visibility>, share: f32) {
 
 #[cfg(test)]
 mod tests {
-    use benskin_sim::quality::Quality;
+    use benskin_sim::quality::Level;
 
     use super::*;
     use crate::{street, town};
@@ -473,14 +473,14 @@ mod tests {
     }
 
     #[test]
-    fn no_tier_lights_more_lamps_than_it_can_pay_for() {
-        for tier in Quality::ALL {
-            let at_once = tier.settings().street_lamps;
+    fn no_level_lights_more_lamps_than_it_can_pay_for() {
+        for level in Level::ALL {
+            let at_once = level.settings().street_lamps;
             for metre in -300..=300i16 {
                 let metre = f32::from(metre);
                 for (x, z) in [(0.0, metre), (metre, -150.0), (metre, 90.0), (120.0, metre)] {
                     let lit = shares(x, z, at_once).into_iter().filter(|share| *share > 0.0);
-                    assert!(lit.count() <= usize::from(at_once), "{tier:?} at {x}, {z}");
+                    assert!(lit.count() <= usize::from(at_once), "{level:?} at {x}, {z}");
                 }
             }
         }
@@ -509,7 +509,7 @@ mod tests {
     }
 
     #[test]
-    fn no_tier_lights_more_bulbs_than_it_can_pay_for() {
+    fn no_level_lights_more_bulbs_than_it_can_pay_for() {
         let bulbs: Vec<Vec2> = street::map()
             .buildings()
             .iter()
@@ -519,8 +519,8 @@ mod tests {
                 bulbs.map(move |&bulb| (place * bulb).xz()).collect::<Vec<_>>()
             })
             .collect();
-        for tier in Quality::ALL {
-            let at_once = tier.settings().bulbs;
+        for level in Level::ALL {
+            let at_once = level.settings().bulbs;
             let mut most = 0;
             for metre in (-300..=300i16).map(f32::from) {
                 for eye in [Vec2::new(0.0, metre), Vec2::new(metre, 90.0)] {
@@ -530,7 +530,7 @@ mod tests {
                     most = most.max(bulbs.iter().filter(|bulb| share(bulb) > 0.0).count());
                 }
             }
-            assert!((1..=usize::from(at_once)).contains(&most), "{tier:?}: {most}");
+            assert!((1..=usize::from(at_once)).contains(&most), "{level:?}: {most}");
         }
     }
 

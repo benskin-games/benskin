@@ -19,6 +19,7 @@ use crate::{
     quality::{self, QualityChoice},
     showers::Shower,
     view::{self, CREAM, DRY_ROUGHNESS, Earth, Pools},
+    water::{Pool, Surface},
     weather::{Day, Wetness},
     wet::{FadesNear, InTheAir, Sheet, Wet},
 };
@@ -190,12 +191,12 @@ impl Air {
         self.sky(light).mix(&LinearRgba::from_vec3(pale), share).with_alpha(1.0)
     }
 
-    /// How far the shadows of the sun reach at this hour, in metres. They grow out of nothing, so
-    /// that none of them appears at once.
+    /// How far the shadows of the sun reach at this hour, from 0 to 1 for as far as the level
+    /// draws them. They grow out of nothing, so that none of them appears at once.
     fn shadow_reach(&self, light: &Daylight) -> f32 {
         let hardest = self.shadows.max(light.evening) * light.sun_is_up * (1.0 - self.storm);
         // The air never quite reaches the next weather.
-        SHADOW_DISTANCE * (1.25 * hardest).min(1.0)
+        (1.25 * hardest).min(1.0)
     }
 
     fn fog(&self, horizon: LinearRgba) -> DistanceFog {
@@ -318,7 +319,7 @@ impl Plugin for SkyPlugin {
                         dome::color,
                         bounce::light_from_below,
                         wet_the_ground,
-                        wet_the_puddles,
+                        stir_the_puddles,
                         thicken_the_rain,
                         move_showers,
                         move_clouds,
@@ -426,8 +427,9 @@ pub(crate) fn light_the_street(
 
     // Only a strong sun and the evening cast shadows, and only on a tier that can pay for a second
     // drawing of the street.
-    let tier = tier.map(|choice| choice.0.settings());
-    let reach = air.shadow_reach(&hour);
+    let tier = tier.map(|choice| choice.level().settings());
+    let furthest = tier.map_or(SHADOW_DISTANCE, |tier| f32::from(tier.shadow_distance));
+    let reach = furthest * air.shadow_reach(&hour);
     let shadows = reach > SHORTEST_SHADOWS && tier.is_none_or(|tier| tier.shadows);
     for (mut light, mut place, mut cascades) in &mut suns {
         light.color = hour.sun.into();
@@ -466,9 +468,6 @@ const SMALLEST_CHANGE: f32 = 0.004;
 /// Changes the water on a material, unless nobody would see it.
 fn flood(materials: &mut Assets<Wet>, id: AssetId<Wet>, sheet: Sheet) -> bool {
     let Some(now) = materials.get(id).map(|wet| wet.extension.sheet) else { return false };
-    let is_seen = |now: f32, next: f32| {
-        (now - next).abs() > SMALLEST_CHANGE || (now != next && (next == 0.0 || next == 1.0))
-    };
     if !is_seen(now.film, sheet.film) && !is_seen(now.rain, sheet.rain) {
         return false;
     }
@@ -476,6 +475,11 @@ fn flood(materials: &mut Assets<Wet>, id: AssetId<Wet>, sheet: Sheet) -> bool {
         wet.extension.sheet = sheet;
     }
     true
+}
+
+/// Whether a change of the water is worth a new copy of its material.
+fn is_seen(now: f32, next: f32) -> bool {
+    (now - next).abs() > SMALLEST_CHANGE || (now != next && (next == 0.0 || next == 1.0))
 }
 
 fn wet_the_ground(
@@ -497,9 +501,25 @@ fn wet_the_ground(
     }
 }
 
-fn wet_the_puddles(air: Res<Air>, pools: Res<Pools>, mut materials: ResMut<Assets<Wet>>) {
-    let sheet = Sheet { rain: air.rain, ..Sheet::PUDDLE };
-    flood(&mut materials, pools.material.id(), sheet);
+/// Moves the water of the puddles as the weather and the tier ask for.
+fn stir_the_puddles(
+    air: Res<Air>,
+    tier: Option<Res<QualityChoice>>,
+    pools: Res<Pools>,
+    mut materials: ResMut<Assets<Pool>>,
+) {
+    let is_fine = tier.is_some_and(|tier| !tier.level().is_light());
+    let fine = if is_fine { 1.0 } else { 0.0 };
+    let next = Surface { rain: air.rain, wind: air.wind, fine, ..default() };
+    let Some(now) = materials.get(&pools.material).map(|pool| pool.extension.surface) else {
+        return;
+    };
+    let changes = [(now.rain, next.rain), (now.wind, next.wind), (now.fine, next.fine)];
+    if changes.into_iter().any(|(now, next)| is_seen(now, next))
+        && let Some(mut pool) = materials.get_mut(&pools.material)
+    {
+        pool.extension.surface = next;
+    }
 }
 
 /// Gives the rain as many drops as the tier can pay for.
@@ -510,7 +530,7 @@ fn thicken_the_rain(
 ) {
     let Some(tier) = tier.filter(DetectChanges::is_changed) else { return };
     for mesh in &rain {
-        let shower = Shower { count: tier.0.settings().rain, ..RAIN };
+        let shower = Shower { count: tier.level().settings().rain, ..RAIN };
         // The handle is ours, so the mesh is always there.
         let _ = meshes.insert(mesh.id(), shower.mesh());
     }
@@ -573,7 +593,7 @@ fn move_clouds(
 mod tests {
     use std::{collections::BTreeSet, time::Duration};
 
-    use benskin_sim::weather::Sky;
+    use benskin_sim::{quality::Platform, weather::Sky};
     use bevy::{input::InputPlugin, time::TimeUpdateStrategy};
 
     use super::*;
@@ -641,14 +661,16 @@ mod tests {
         let sheets = |app: &App| {
             let world = app.world();
             let wet = world.resource::<Assets<Wet>>();
-            let sheet = |id: &Handle<Wet>| wet.get(id).unwrap().extension.sheet;
-            (sheet(&world.resource::<Earth>().0), sheet(&world.resource::<Pools>().material))
+            let street = wet.get(&world.resource::<Earth>().0).unwrap().extension.sheet;
+            let pools = world.resource::<Assets<Pool>>();
+            let puddle = pools.get(&world.resource::<Pools>().material).unwrap().extension.surface;
+            (street, puddle)
         };
         let (street, puddle) = sheets(&street_in(Weather::Rain, 1.0));
-        assert_eq!((street.film, street.puddle, puddle.film, puddle.puddle), (1.0, 0.0, 1.0, 1.0));
+        assert_eq!(street.film, 1.0);
         assert!(street.rain > 0.95 && puddle.rain > 0.95, "{street:?}, {puddle:?}");
         let (street, puddle) = sheets(&street_in(Weather::Dry, 0.0));
-        assert_eq!((street, puddle), (Sheet::default(), Sheet::PUDDLE));
+        assert_eq!((street, puddle.rain), (Sheet::default(), 0.0));
     }
 
     #[test]
@@ -669,7 +691,7 @@ mod tests {
 
     #[test]
     fn a_higher_tier_draws_more_rain() {
-        let mut app = street_with_tiers(Weather::Rain);
+        let mut app = street_with_tiers(Weather::Rain, Platform::Phone);
         let mut drops = |key| {
             app.world_mut().resource_mut::<ButtonInput<KeyCode>>().press(key);
             app.world_mut().run_schedule(Update);
@@ -681,6 +703,23 @@ mod tests {
         let [low, medium, high] =
             [KeyCode::Digit1, KeyCode::Digit2, KeyCode::Digit3].map(&mut drops);
         assert!(low < medium && medium < high, "{low}, {medium}, {high}");
+    }
+
+    #[test]
+    fn only_the_lowest_tier_of_a_phone_draws_simple_water() {
+        let mut app = street_with_tiers(Weather::Dry, Platform::Phone);
+        let mut fine = |key| {
+            app.world_mut().resource_mut::<ButtonInput<KeyCode>>().press(key);
+            app.world_mut().run_schedule(Update);
+            app.world_mut().resource_mut::<ButtonInput<KeyCode>>().reset_all();
+            let pools = app.world().resource::<Assets<Pool>>();
+            let pool = &app.world().resource::<Pools>().material;
+            pools.get(pool).unwrap().extension.surface.fine
+        };
+        assert_eq!(
+            [KeyCode::Digit1, KeyCode::Digit2, KeyCode::Digit3].map(&mut fine),
+            [0.0, 1.0, 1.0]
+        );
     }
 
     #[test]
@@ -696,9 +735,9 @@ mod tests {
         settle(App::new(), weather, wetness)
     }
 
-    fn street_with_tiers(weather: Weather) -> App {
+    fn street_with_tiers(weather: Weather, platform: Platform) -> App {
         let mut app = App::new();
-        app.add_plugins(QualityPlugin::new(MemoryQualityStore::default()));
+        app.add_plugins(QualityPlugin::new(MemoryQualityStore::default()).on(platform));
         settle(app, weather, 0.0)
     }
 
@@ -765,7 +804,7 @@ mod tests {
             (Weather::Dry, false, false, false),
             (Weather::Rain, false, false, false),
         ] {
-            let mut app = street_with_tiers(weather);
+            let mut app = street_with_tiers(weather, Platform::Phone);
             for (key, expected) in
                 [(KeyCode::Digit1, low), (KeyCode::Digit2, medium), (KeyCode::Digit3, high)]
             {
@@ -780,16 +819,20 @@ mod tests {
     }
 
     #[test]
-    fn shadows_stay_near_the_player_on_every_tier() {
-        for (key, cascades) in [(KeyCode::Digit2, 2), (KeyCode::Digit3, 4)] {
-            let mut app = street_with_tiers(Weather::StrongSun);
+    fn shadows_stay_near_the_player_and_reach_further_on_a_strong_computer() {
+        for (platform, key, cascades, furthest) in [
+            (Platform::Phone, KeyCode::Digit2, 2, SHADOW_DISTANCE),
+            (Platform::Phone, KeyCode::Digit3, 4, SHADOW_DISTANCE),
+            (Platform::Computer, KeyCode::Digit3, 4, 60.0),
+        ] {
+            let mut app = street_with_tiers(Weather::StrongSun, platform);
             app.world_mut().resource_mut::<ButtonInput<KeyCode>>().press(key);
             app.world_mut().run_schedule(Update);
             let world = app.world_mut();
             let shadows = world.query::<&CascadeShadowConfig>().single(world).unwrap();
             assert_eq!(shadows.bounds.len(), cascades, "{key:?}");
             let reach = shadows.bounds.last().unwrap();
-            assert!((reach - SHADOW_DISTANCE).abs() < 0.01, "{key:?} reaches {reach} m");
+            assert!((reach - furthest).abs() < 0.01, "{platform:?} {key:?} reaches {reach} m");
         }
     }
 
@@ -822,7 +865,7 @@ mod tests {
 
     #[test]
     fn the_evening_casts_shadows_that_grow_from_nothing_and_the_night_casts_none() {
-        let reach = |hour| Air::dry().shadow_reach(&Daylight::at(hour));
+        let reach = |hour| SHADOW_DISTANCE * Air::dry().shadow_reach(&Daylight::at(hour));
         assert_eq!((reach(12.0), reach(17.5), reach(21.0)), (0.0, SHADOW_DISTANCE, 0.0));
         let steps: Vec<_> = (0..=200u8).map(|step| reach(16.0 + f32::from(step) / 100.0)).collect();
         assert!(steps.windows(2).all(|pair| (pair[0] - pair[1]).abs() < 0.5), "{steps:?}");

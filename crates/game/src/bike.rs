@@ -1,10 +1,15 @@
 //! Arcade handling: grip is forced, so the bike goes where it points.
 
 use avian3d::prelude::*;
-use benskin_sim::{contact::Wobble, hazard, riding::Handling};
+use benskin_sim::{contact::Wobble, crash::Obstacle, hazard, riding::Handling};
 use bevy::prelude::*;
 
-use crate::{ground::Shape, hazard::Puddle, headlamp::HeadlampSwitch, parts::Damage};
+use crate::{
+    ground::Shape,
+    hazard::Puddle,
+    headlamp::HeadlampSwitch,
+    parts::{Damage, Obstructs},
+};
 
 /// How long a held brake keeps the bike still before it reverses, in seconds.
 const STILL_BEFORE_REVERSE: f32 = 0.5;
@@ -25,7 +30,7 @@ pub const SIZE: Vec3 = Vec3::new(0.6, 1.0, 1.9);
 
 /// Any moto-taxi on the street.
 #[derive(Component, Default)]
-#[require(Wobbling, Driven, HeldStill)]
+#[require(Wobbling, Driven, HeldStill, Obstructs(Obstacle::Bike))]
 pub struct Motorbike;
 
 /// The player's bike.

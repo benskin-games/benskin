@@ -13,7 +13,7 @@ use bevy::{
 };
 
 use crate::{
-    budget::{BudgetError, Budgets},
+    budget::{BudgetError, Budgets, this_platform},
     counts::{Drawn, count_what_is_drawn},
     machine,
     memory::MemoryWatch,
@@ -73,17 +73,27 @@ pub struct Finished(pub Report);
 #[derive(Debug, Clone)]
 pub struct BenchPlugin {
     options: BenchOptions,
+    platform: String,
     budgets: Budgets,
 }
 
 impl BenchPlugin {
-    /// A plugin that measures as `options` say.
+    /// A plugin that measures as `options` say, against the budgets of this platform.
     ///
     /// # Errors
     ///
     /// When the budgets page cannot be read.
     pub fn new(options: BenchOptions) -> Result<Self, BudgetError> {
-        Ok(Self { options, budgets: Budgets::read()? })
+        Self::for_platform(options, this_platform())
+    }
+
+    /// The same, against the budgets of `platform`: a scene can show what another one draws.
+    ///
+    /// # Errors
+    ///
+    /// When the budgets page cannot be read, or has no such platform.
+    pub fn for_platform(options: BenchOptions, platform: &str) -> Result<Self, BudgetError> {
+        Ok(Self { options, platform: platform.to_owned(), budgets: Budgets::read(platform)? })
     }
 }
 
@@ -157,6 +167,7 @@ enum Stage {
 #[derive(Resource)]
 struct Run {
     options: BenchOptions,
+    platform: String,
     budgets: Budgets,
     stage: Stage,
     started: Instant,
@@ -179,6 +190,7 @@ impl Run {
     fn new(plugin: &BenchPlugin) -> Self {
         Self {
             options: plugin.options.clone(),
+            platform: plugin.platform.clone(),
             budgets: plugin.budgets,
             stage: Stage::Loading,
             started: Instant::now(),
@@ -328,6 +340,7 @@ fn report(world: &mut World) -> Report {
         processor: machine::processor(),
         graphics: world.get_resource::<RenderAdapterInfo>().map(machine::graphics),
         resolution,
+        platform: run.platform.clone(),
         quality_tier: scene.quality_tier,
         refresh_limit: run.options.refresh_limit,
         follows_the_screen: !run.options.refresh_limit
