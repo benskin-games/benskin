@@ -19,6 +19,8 @@ use crate::{
     quality,
     settings::{self, SettingsPlugin},
     settings_page::SettingsPagePlugin,
+    speech::SpeechPlugin,
+    speech_bubble::SpeechBubblePlugin,
     weather::FirstHour,
 };
 
@@ -56,6 +58,8 @@ pub fn main() -> AppExit {
         HintWordsPlugin,
         FirstStartPlugin,
         MoneyPlatePlugin,
+        SpeechPlugin,
+        SpeechBubblePlugin,
         MiniMapPlugin::new(mini_map::platform_store()),
     ));
     if let Some(hour) = daylight::asked_hour() {
