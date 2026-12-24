@@ -111,6 +111,18 @@ The font is Baloo 2, under the SIL Open Font License. It is not in git. `just fo
 its SHA-256 and puts it in `crates/game/assets/fonts` with its licence. Each recipe that builds the
 game for a player runs it first. After a bare `cargo run` without it, the page and the hints have no words.
 
+## The text
+
+| Size | Use |
+|---|---|
+| 18 px | Every line, and nothing is smaller |
+| 24 px | The last change of the money, and the name of the large map |
+| 32 px | The name of a page |
+
+Text is cream or yellow on charcoal, or charcoal on yellow. The red of the bike never carries text.
+A test in `crates/game/src/ui.rs` holds each pair to a contrast of 4.5, the level AA of WCAG. It
+puts the plate over white, the worst street.
+
 ## The map
 
 It is small, at the top left. A touch makes it large and stops the ride. The driver stays in its
