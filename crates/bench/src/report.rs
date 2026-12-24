@@ -74,6 +74,8 @@ pub struct Report {
     pub graphics: Option<Graphics>,
     /// Width and height of the picture, in pixels.
     pub resolution: Option<[u32; 2]>,
+    /// Whose budgets judge the run.
+    pub platform: String,
     /// The quality tier, when the scene has one.
     pub quality_tier: Option<QualityTier>,
     /// Whether the run asked to wait for the screen.
@@ -174,6 +176,7 @@ impl Report {
             ("processor", text(self.processor.as_deref().unwrap_or("unknown"))),
             ("graphics", graphics),
             ("resolution", resolution),
+            ("platform", text(&self.platform)),
             ("quality_tier", text(self.tier_name())),
             ("refresh_limit", text(self.refresh_limit_state())),
             ("slowed_by_ms", number(self.slowed_by_ms)),
@@ -202,8 +205,9 @@ impl Report {
         lines.push(format!("Graphics chip: {}", graphics.as_deref().unwrap_or(NOT_MEASURED)));
         let pixels = self.resolution.map(|[width, height]| format!("{width}x{height}"));
         lines.push(format!(
-            "Pixels: {}, quality tier: {}, refresh limit: {}",
+            "Pixels: {}, platform: {}, quality tier: {}, refresh limit: {}",
             pixels.as_deref().unwrap_or(NOT_MEASURED),
+            self.platform,
             self.tier_name(),
             self.refresh_limit_state()
         ));
@@ -369,6 +373,7 @@ mod tests {
                 driver: "test 1.2".into(),
             }),
             resolution: Some([1280, 720]),
+            platform: "phone".into(),
             quality_tier: Some(QualityTier { name: "low".into(), lowest: true }),
             refresh_limit: false,
             follows_the_screen: false,
