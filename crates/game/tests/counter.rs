@@ -100,10 +100,14 @@ fn at_the_counter_on(screen: Vec2, wallet: Wallet, broken: Broken) -> App {
 
 fn stop_there(app: &mut App) {
     let world = app.world_mut();
-    let mut bikes = world.query_filtered::<(&mut Transform, &mut LinearVelocity), With<Bike>>();
-    for (mut place, mut velocity) in bikes.iter_mut(world) {
-        place.translation = Vec3::new(WORKSHOP.x + 3.5, 0.55, WORKSHOP.y);
-        velocity.0 = Vec3::ZERO;
+    let bikes: Vec<_> = world.query_filtered::<Entity, With<Bike>>().iter(world).collect();
+    for bike in bikes {
+        let place = Vec3::new(WORKSHOP.x + 3.5, 0.55, WORKSHOP.y);
+        // The smoothing may take it back to where the physics left it.
+        world
+            .entity_mut(bike)
+            .remove_with_requires::<TransformInterpolation>()
+            .insert((Transform::from_translation(place), LinearVelocity::ZERO));
     }
     frames(app, 160);
 }
