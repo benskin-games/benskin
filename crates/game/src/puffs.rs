@@ -71,9 +71,6 @@ const SMOKE: f32 = 24.0;
 /// Where the smoke leaves the engine, seen from the middle of the bike, in metres.
 const ENGINE: Vec3 = Vec3::new(0.15, -0.1, 0.1);
 
-/// Water of a street of red earth, on a white day.
-const MUDDY: Color = Color::srgb_u8(0xb9, 0x93, 0x74);
-
 /// Clouds of dust that a strong sun leaves in the wind, each second.
 const GUSTS: f32 = 1.6;
 const GUSTS_SEEN: Range<f32> = 10.0..34.0;
@@ -228,7 +225,7 @@ impl Puffs {
     }
 
     /// Water that a wheel throws up.
-    fn spray(&mut self, wheel: Vec3, ridden: Vec3) {
+    fn spray(&mut self, wheel: Vec3, ridden: Vec3, muddy: Color) {
         let side = Vec2::from_angle(self.between(0.0..TAU)) * self.between(0.0..0.7);
         let up = self.between(0.8..2.2);
         let back = self.behind(ridden);
@@ -242,14 +239,14 @@ impl Puffs {
             life,
             width: if is_mist { (0.12, 0.5) } else { (0.03, 0.05) },
             streak: if is_mist { 0.0 } else { 0.045 },
-            color: SKY_WATER.mix(&MUDDY, 0.5),
+            color: SKY_WATER.mix(&muddy, 0.5),
             alpha: if is_mist { 0.13 } else { 0.6 },
         });
     }
 
     /// Water that a wheel pushes out of a puddle, to its left or its right: large drops that fall
     /// back, and some mist.
-    fn sheet(&mut self, wheel: Vec3, ridden: Vec3, share: f32) {
+    fn sheet(&mut self, wheel: Vec3, ridden: Vec3, share: f32, muddy: Color) {
         let side = if self.dice.bool() { 1.0 } else { -1.0 };
         let across = ridden.cross(Vec3::Y).normalize_or_zero() * side;
         let force = 0.45 + 0.55 * share;
@@ -267,13 +264,13 @@ impl Puffs {
             life: 2.0 * up / GRAVITY + 0.08,
             width,
             streak: if is_mist { 0.0 } else { 0.05 },
-            color: SKY_WATER.mix(&MUDDY, 0.65),
+            color: SKY_WATER.mix(&muddy, 0.65),
             alpha,
         });
     }
 
     /// Drops of something that hits the water of a puddle, to all sides.
-    fn kick(&mut self, at: Vec3, strength: f32) {
+    fn kick(&mut self, at: Vec3, strength: f32, muddy: Color) {
         for _ in 0..(KICKED * strength * strength).round() as u16 {
             let side = Vec2::from_angle(self.between(0.0..TAU)) * self.between(0.3..1.5) * strength;
             let up = self.between(1.2..3.2) * strength.sqrt();
@@ -286,7 +283,7 @@ impl Puffs {
                 life: 2.0 * up / GRAVITY + 0.05,
                 width: (thick, thick),
                 streak: 0.045,
-                color: SKY_WATER.mix(&MUDDY, 0.65),
+                color: SKY_WATER.mix(&muddy, 0.65),
                 alpha: 0.85,
             });
         }
@@ -400,7 +397,8 @@ fn blow(
             && is_seen
             && let Some(puddle) = waters.at(at)
         {
-            puffs.kick(Vec3::new(at.x, puddle.translation.y, at.y), strength);
+            let muddy = soil_look::muddy_water(&soils, at);
+            puffs.kick(Vec3::new(at.x, puddle.translation.y, at.y), strength, muddy);
         }
     }
     for (bike, velocity) in &bikes {
@@ -413,17 +411,18 @@ fn blow(
         if bike.translation.y - ground.y > IN_THE_AIR {
             continue;
         }
+        let muddy = || soil_look::muddy_water(&soils, wheel.xz());
         if let Some(puddle) = waters.at(wheel.xz()) {
             let water = ground.with_y(puddle.translation.y);
             for _ in 0..puffs.thrown.take(SHEET * share, seconds) {
-                puffs.sheet(water, velocity.0, share);
+                puffs.sheet(water, velocity.0, share, muddy());
             }
             continue;
         }
         let surface = shape.0.surface(wheel.x, wheel.z);
         if wetness.0 > SPLASHES_FROM || surface == Surface::WetEarth {
             for _ in 0..puffs.thrown.take(SPRAY * share, seconds) {
-                puffs.spray(ground, velocity.0);
+                puffs.spray(ground, velocity.0, muddy());
             }
             continue;
         }
@@ -569,7 +568,7 @@ mod tests {
     fn every_puff_goes_away() {
         let mut puffs = puffs(PUFFS);
         puffs.splash(Vec3::ZERO);
-        puffs.spray(Vec3::ZERO, Vec3::NEG_Z);
+        puffs.spray(Vec3::ZERO, Vec3::NEG_Z, Color::WHITE);
         puffs.dust(Vec3::ZERO, Vec3::NEG_Z, 0.5, CREAM);
         puffs.gust(Vec3::ZERO, 1.0, CREAM);
         puffs.smoke(Vec3::ZERO, Vec3::NEG_Z);
@@ -613,7 +612,7 @@ mod tests {
     fn a_puddle_splashes_to_both_sides_of_the_wheel() {
         let mut puffs = puffs(PUFFS);
         for _ in 0..60 {
-            puffs.sheet(Vec3::ZERO, Vec3::NEG_Z * 8.0, 1.0);
+            puffs.sheet(Vec3::ZERO, Vec3::NEG_Z * 8.0, 1.0, Color::WHITE);
         }
         let left = puffs.alive.iter().filter(|puff| puff.velocity.x < 0.0).count();
         assert!((15..=45).contains(&left), "{left} of 60 fly to the left");

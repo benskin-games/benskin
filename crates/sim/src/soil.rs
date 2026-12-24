@@ -34,6 +34,24 @@ impl Soil {
         Self::PaleSand,
         Self::CrackedClay,
     ];
+
+    /// The share of the rain that it drinks, from 0 to 1. The rest stands on it or runs off.
+    ///
+    /// Someone measured the clay and the gravelly earth near Maroua under artificial rain. The
+    /// others are guesses from how sandy or dense they are: `docs/reference/soils.md`.
+    #[must_use]
+    pub fn drinks(self) -> f32 {
+        match self {
+            Self::Laterite => 0.52,
+            Self::RedClay => 0.3,
+            // The ground water of the valley leaves no room.
+            Self::ValleyClay => 0.1,
+            Self::CoastSand => 0.85,
+            Self::Volcanic => 0.8,
+            Self::PaleSand => 0.95,
+            Self::CrackedClay => 0.36,
+        }
+    }
 }
 
 /// How many kinds of earth one map can have.
@@ -91,6 +109,13 @@ impl Soils {
         let sum: f32 = shares.iter().sum();
         if sum > 0.0 { shares.map(|share| share / sum) } else { shares }
     }
+
+    /// The share of the rain that the ground drinks at a place: see [`Soil::drinks`].
+    #[must_use]
+    pub fn drinks(&self, x: f32, z: f32) -> f32 {
+        let each = self.kinds().into_iter().zip(self.shares(x, z));
+        each.map(|(soil, share)| soil.drinks() * share).sum()
+    }
 }
 
 #[cfg(test)]
@@ -119,11 +144,23 @@ mod tests {
         let town = town();
         let sand = |x: f32| town.shares(x, 0.0)[0];
         assert_eq!(sand(0.0), 0.5);
+        let half = (Soil::CoastSand.drinks() + Soil::Volcanic.drinks()) / 2.0;
+        assert!((town.drinks(0.0, 0.0) - half).abs() < 1e-6);
         for step in -40..40i8 {
             let x = f32::from(step);
             let change = sand(x) - sand(x + 1.0);
             assert!((0.0..0.06).contains(&change), "{change} at {x}");
         }
+    }
+
+    #[test]
+    fn sand_drinks_the_rain_and_clay_keeps_it_on_top() {
+        let drinks = |soils: &[Soil]| soils.iter().map(|soil| soil.drinks()).collect::<Vec<_>>();
+        let clays = drinks(&[Soil::RedClay, Soil::ValleyClay, Soil::CrackedClay]);
+        let open = drinks(&[Soil::CoastSand, Soil::PaleSand, Soil::Volcanic]);
+        let gravel = Soil::Laterite.drinks();
+        assert!(clays.iter().all(|&clay| (0.0..gravel).contains(&clay)), "{clays:?}");
+        assert!(open.iter().all(|&sand| sand > gravel && sand <= 1.0), "{open:?}");
     }
 
     #[test]
