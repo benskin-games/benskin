@@ -1077,6 +1077,7 @@ mod tests {
 
     use super::*;
     use crate::{
+        bounce,
         bumps::Bump,
         daylight::{MORNING, NIGHT},
         lamps::{self, HEADLAMP_POWER},
@@ -1610,7 +1611,8 @@ mod tests {
         let mut suns = world.query::<(&DirectionalLight, &Transform)>();
         let (sun, at) = suns.single(world).unwrap();
         let sunlight = sun.illuminance * normal.dot(-*at.forward()).max(0.0) / PI;
-        (sunlight + sky) * Exposure::default().exposure()
+        let level = (sun.illuminance * -at.forward().y / PI + sky) * Exposure::default().exposure();
+        (sunlight + sky) * Exposure::default().exposure() + bounce::share(normal) * level
     }
 
     /// Which way the nearby ground seems to face at `x`, `z`.
