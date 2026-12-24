@@ -40,7 +40,7 @@ The level says from how far each one shows:
 | Level | Whole building | Main parts of a building | Whole goods, tree or pole | Main parts of them |
 |---|---|---|---|---|
 | Least | up to 14 m | up to 65 m | up to 4 m | up to 25 m |
-| Light | up to 20 m | up to 90 m | up to 5 m | up to 35 m |
+| Light | up to 16 m | up to 78 m | up to 5 m | up to 35 m |
 | Medium | up to 60 m | up to 180 m | up to 40 m | up to 110 m |
 | Strong | up to 140 m | up to 440 m | up to 80 m | up to 250 m |
 | Full | up to 280 m | up to 880 m | up to 160 m | up to 500 m |
@@ -56,7 +56,9 @@ show no stones beside the roads.
 | Strong | 70 m |
 | Full | 90 m |
 
-On Least and Light, the parts of the map more than 250 m away show no buildings.
+On Least and Light, the parts of the map more than 250 m away show no buildings. Bushes
+show up to 90 m on Least and up to 110 m on Light. A vehicle shows a light copy up to 30 m on Least
+and up to 40 m on Light, and plain boxes farther away.
 
 `low` is the tier that must hold 60 frames per second on the lowest device of each platform. No
 phone and no computer with integrated graphics has measured it yet.

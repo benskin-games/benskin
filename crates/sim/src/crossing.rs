@@ -613,6 +613,7 @@ pub(crate) fn taken(map: &Map) -> Vec<Lot> {
     let objects = map.objects();
     let trunks = objects.iter().filter_map(Object::solid).map(|area| area.grown(0.3));
     let stops = [KIOSK, WORKSHOP].map(|stop| Area::around(stop, AROUND_A_STOP));
+    taken.extend(map.vehicles().into_iter().map(|vehicle| vehicle.area.grown(0.3)));
     let crossings = map.crossings().into_iter();
     let crossings = crossings.map(|at| Area::around(at, (CROSSROADS, CROSSROADS)));
     taken.extend(posts.chain(trunks).chain(stops).chain(crossings).map(Lot::from));
