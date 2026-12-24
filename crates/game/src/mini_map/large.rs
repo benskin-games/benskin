@@ -16,7 +16,7 @@ use bevy::{
 };
 
 use super::{Found, LARGE_ICON, OnTop, paper};
-use crate::{bike::Bike, ground::Town, settings_page::Page};
+use crate::{ground::Town, on_foot::Player, settings_page::Page};
 
 /// Pixels for each metre when it opens: a few streets around the driver.
 const OPENS_AT: f32 = 1.4;
@@ -156,7 +156,7 @@ pub(super) fn steer(
     (page, town, time): (Res<Page>, Res<Town>, Res<Time<Real>>),
     hands: Hands,
     window: Single<&Window, With<PrimaryWindow>>,
-    bike: Single<&Transform, With<Bike>>,
+    player: Player,
     on_top: Query<Buttons, With<OnTop>>,
     (mut large, mut found): (ResMut<Large>, ResMut<Found>),
     mut gesture: Local<Gesture>,
@@ -165,7 +165,7 @@ pub(super) fn steer(
         *gesture = Gesture::default();
         return;
     }
-    let driver = bike.translation.xz();
+    let driver = player.place().translation.xz();
     if !gesture.was_open {
         *large = Large { at: driver, ..default() };
         // The finger that opened the map is still down. It must not pick a point.

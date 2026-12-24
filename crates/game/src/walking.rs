@@ -1,4 +1,4 @@
-//! Models that walk: animals, the passengers, and the man who pushes a handcart. Their feet and their wheels follow
+//! Models that walk: animals, the passengers, the driver off his bike, and the man who pushes a handcart. Their feet and their wheels follow
 //! the way they really go. `assets/models/SOURCES.txt` says where the models come from.
 //!
 //! Until a model is loaded, when it is missing, and far away on the lowest tier, a plain shape stands
@@ -94,6 +94,8 @@ pub enum Model {
     Handcart,
     /// The man who pushes the cart.
     Pusher,
+    /// The driver, off his bike.
+    Driver,
     /// Someone who waits at the side of the street, rides or runs away.
     Passenger(Passenger),
     /// Someone who crosses the street.
@@ -135,6 +137,7 @@ impl Model {
             Self::Accomplice,
             Self::Bandit,
             Self::PoliceCar,
+            Self::Driver,
             Self::Football,
             Self::Tyre,
         ];
@@ -155,6 +158,7 @@ impl Model {
             Self::Hen => "hen",
             Self::Handcart => "handcart",
             Self::Pusher => "handcart-pusher",
+            Self::Driver => "driver",
             Self::Passenger(who) => match who {
                 Passenger::LateStudent => "passenger-late-student",
                 Passenger::MarketTrader => "passenger-market-trader",
@@ -181,7 +185,7 @@ impl Model {
     /// Whether it has a light copy, with fewer triangles. The cart and the small things have
     /// none.
     fn has_a_light_copy(self) -> bool {
-        !matches!(self, Self::Handcart | Self::Football | Self::Tyre)
+        !matches!(self, Self::Handcart | Self::Driver | Self::Football | Self::Tyre)
     }
 
     /// Its file on this level, among the assets of the game. The light levels show the light copies.
@@ -223,6 +227,7 @@ impl Model {
         match self {
             Self::Zebu | Self::Goat | Self::Dog | Self::Pig => Some("idle"),
             Self::Hen => Some("peck"),
+            Self::Driver => Some("wait"),
             Self::Passenger(_) => Some(WAVE),
             Self::Pedestrian(who) => Some(who.standing()),
             Self::Officer(Officer::Corrupt) => Some("sit"),
@@ -240,6 +245,7 @@ impl Model {
             Self::Pig => Some(("walk", 0.37)),
             Self::Hen => Some(("walk", 0.2)),
             Self::Pusher => Some(("push", 1.42)),
+            Self::Driver => Some(("walk", 1.44)),
             Self::Passenger(who) => Some(("walk", steps(who).0)),
             Self::Pedestrian(who) => Some(who.walking()),
             Self::Rider(_)
@@ -260,6 +266,7 @@ impl Model {
             Self::Dog => Some(("run", 3.3)),
             Self::Pig => Some(("run", 2.7)),
             Self::Hen => Some(("run", 0.89)),
+            Self::Driver => Some(("run", 5.09)),
             Self::Passenger(who) => Some(("run", steps(who).1)),
             Self::Pedestrian(who) => who.running(),
             Self::Rider(_)

@@ -15,6 +15,7 @@ use bevy::{ecs::system::SystemParam, platform::collections::HashMap, prelude::*}
 
 use crate::{
     bike::Bike,
+    bike_motion::OnStand,
     client::{Bumped, Client, Passenger},
     crossing::Crosser,
     police::{BESIDE, Check},
@@ -184,15 +185,16 @@ struct Street<'w, 's> {
     day: Res<'w, Day>,
     bike: Single<'w, 's, (&'static Transform, &'static LinearVelocity), With<Bike>>,
     others: Query<'w, 's, &'static GlobalTransform, InTheWay>,
+    parked: Query<'w, 's, (), (With<Bike>, With<OnStand>)>,
 }
 
 impl Street<'_, '_> {
-    /// Whether the bike hardly moves, with someone in its way.
+    /// Whether the bike hardly moves, with someone in its way. A driver who got off is not in a jam.
     fn is_jammed(&self) -> bool {
         let (bike, velocity) = *self.bike;
         let near =
             |other: &GlobalTransform| other.translation().distance(bike.translation) < IN_THE_WAY;
-        velocity.length() < STUCK && self.others.iter().any(near)
+        velocity.length() < STUCK && self.parked.is_empty() && self.others.iter().any(near)
     }
 
     fn rolls(&self) -> bool {

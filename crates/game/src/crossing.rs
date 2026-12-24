@@ -16,6 +16,7 @@ use crate::{
     bike::{self, Bike, Motorbike},
     client::Client,
     ground::{Shape, Town},
+    on_foot::OnFoot,
     parts::Obstructs,
     stir::Wades,
     street,
@@ -206,19 +207,20 @@ type Body = (
     Option<&'static mut LinearVelocity>,
 );
 
+type Walker = (With<OnFoot>, Without<Crosser>);
+
 /// Lets every party near the player act, and shows where everyone is.
 pub(crate) fn cross(
-    time: Res<Time>,
-    shape: Res<Shape>,
+    (time, shape): (Res<Time>, Res<Shape>),
     bikes: Query<Seen, RealBike>,
+    walker: Option<Single<&Transform, Walker>>,
     mut crossings: Query<&mut Crossing>,
     mut bodies: Query<Body>,
     mut clients: Query<&mut Client>,
     mut scared: MessageWriter<Scared>,
 ) {
-    let Some(player) = bikes.iter().find(|bike| bike.2).map(|bike| bike.0.translation) else {
-        return;
-    };
+    let bike = || bikes.iter().find(|bike| bike.2).map(|bike| bike.0.translation);
+    let Some(player) = walker.map(|walker| walker.translation).or_else(bike) else { return };
     let seconds = time.delta_secs();
     for mut crossing in &mut crossings {
         let Crossing { party, z, bodies: ids, near } = &mut *crossing;

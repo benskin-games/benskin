@@ -44,6 +44,8 @@ pub mod mini_map;
 mod mirror;
 pub mod money_plate;
 pub mod officers;
+pub mod on_foot;
+pub mod on_foot_view;
 pub mod parts;
 pub mod parts_view;
 pub mod passenger_view;
@@ -122,7 +124,8 @@ impl Plugin for SimulationPlugin {
             town::TownPlugin,
             way_home::WayHomePlugin,
             weather::WeatherPlugin,
-        ));
+        ))
+        .add_plugins(on_foot::OnFootPlugin);
     }
 }
 
@@ -140,6 +143,7 @@ pub fn add_game_plugins(app: &mut App, store: impl quality::QualityStore) {
         riders::RidersPlugin,
         (riders_view::RidersViewPlugin, rider_models::RiderModelsPlugin),
         textures::ModelTexturesPlugin,
+        on_foot_view::OnFootViewPlugin,
         // One call takes 15 plugins at most.
         (
             runaway_view::RunawayViewPlugin,

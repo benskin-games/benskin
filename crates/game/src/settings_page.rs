@@ -5,7 +5,7 @@
 //! It opens at any time, with a finger, the mouse, the keyboard or a gamepad. The ride goes on
 //! behind it without the player's hands: whoever reads the settings in the traffic pays for it.
 
-use benskin_sim::{quality::Quality, story::Language};
+use benskin_sim::{on_foot::Push, quality::Quality, story::Language};
 use bevy::{
     ecs::system::SystemParam,
     input::{InputSystems, touch::Touches},
@@ -22,6 +22,7 @@ use crate::{
     headlamp::Flip,
     hud::{Learned, thumbs_need_the_corners},
     look::{Captured, Device, LookChoice, LookInput, LookSettings},
+    on_foot::{ChangeSeat, Steps},
     photo::{Album, PhotoAsk},
     quality::QualityPicker,
     settings::{Spoken, beside},
@@ -378,6 +379,8 @@ pub enum Press {
     HideButtons,
     /// Switches the headlamp on or off.
     Lamp,
+    /// Gets off the bike, or back on.
+    ChangeSeat,
     /// Goes back to the ride.
     Close,
     /// Goes to the next value of a row, or to the one before it.
@@ -657,12 +660,12 @@ enum Ask {
 /// What the keyboard and the gamepads ask.
 fn ask_of_buttons(page: &Page, keys: &ButtonInput<KeyCode>, pads: &[&Gamepad]) -> Option<Ask> {
     use GamepadButton::{
-        DPadDown, DPadLeft, DPadRight, DPadUp, East, LeftTrigger, RightTrigger, Select, South,
-        Start, West,
+        DPadDown, DPadLeft, DPadRight, DPadUp, East, LeftTrigger, North, RightTrigger, Select,
+        South, Start, West,
     };
     use KeyCode::{
-        ArrowDown, ArrowLeft, ArrowRight, ArrowUp, Enter, Escape, KeyA, KeyB, KeyD, KeyF, KeyL,
-        KeyM, KeyP, KeyS, KeyW, Space, Tab as TabKey,
+        ArrowDown, ArrowLeft, ArrowRight, ArrowUp, Enter, Escape, KeyA, KeyB, KeyD, KeyE, KeyF,
+        KeyL, KeyM, KeyP, KeyS, KeyW, Space, Tab as TabKey,
     };
 
     let asks = |pressed: &[KeyCode], buttons: &[GamepadButton]| {
@@ -687,6 +690,7 @@ fn ask_of_buttons(page: &Page, keys: &ButtonInput<KeyCode>, pads: &[&Gamepad]) -
         Shows::Ride if asks(&[KeyM], &[DPadUp]) => Some(Ask::Press(Press::OpenMap)),
         Shows::Ride if asks(&[KeyF], &[DPadDown]) => Some(Ask::Press(Press::OpenPhoto)),
         Shows::Ride if asks(&[KeyL], &[DPadLeft]) => Some(Ask::Press(Press::Lamp)),
+        Shows::Ride if asks(&[KeyE], &[North]) => Some(Ask::Press(Press::ChangeSeat)),
         Shows::Ride => asks(&[Escape, KeyP], &[Start]).then_some(Ask::Press(Press::Open)),
         Shows::Map if asks(&[KeyP], &[Start]) => Some(Ask::Press(Press::Open)),
         Shows::Map => closes(&[Escape, KeyM, Enter], &[East, DPadUp]),
@@ -739,6 +743,7 @@ fn drive(
         ResMut<OnButtons>,
     ),
     (album, mut photo): (Option<Res<Album>>, MessageWriter<PhotoAsk>),
+    (mut seats, mut steps): (MessageWriter<ChangeSeat>, ResMut<Steps>),
     (mut controls, mut look, mut captured): (ResMut<Controls>, ResMut<LookInput>, ResMut<Captured>),
 ) {
     let (window, mut cursor) = window.into_inner();
@@ -774,6 +779,7 @@ fn drive(
                 };
                 // The page takes the hands off the bike and frees the mouse.
                 *controls = Controls::default();
+                steps.0 = Push::default();
                 *look = LookInput::default();
                 captured.0 = false;
                 cursor.grab_mode = CursorGrabMode::None;
@@ -781,6 +787,13 @@ fn drive(
             }
             Ask::Press(Press::Lamp) if !page.covers_the_ride() => {
                 flips.write(Flip);
+            }
+            Ask::Press(Press::ChangeSeat) if !page.covers_the_ride() => {
+                seats.write(ChangeSeat);
+                // The finger on the button neither rides nor walks.
+                page.held = !resting;
+                *controls = Controls::default();
+                steps.0 = Push::default();
             }
             Ask::Press(Press::Close) if page.covers_the_ride() => {
                 if page.shows_first_start() {
