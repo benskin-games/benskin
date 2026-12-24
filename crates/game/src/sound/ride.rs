@@ -31,7 +31,7 @@ const SOFT: f32 = 0.9;
 const LOUDEST: f32 = 6.0;
 /// A jolt from the side or the front sounds like a crash from here, in metres per second. What breaks
 /// has its own rule, in `benskin_sim::crash`.
-const CRASHES_FROM: f32 = 3.0;
+const CRASHES_FROM: f32 = 2.0;
 /// One hit shakes the bike several times. The player hears it once, in seconds.
 const ONE_HIT: f32 = 0.35;
 /// A slower bike stops without a skid, in metres per second.
