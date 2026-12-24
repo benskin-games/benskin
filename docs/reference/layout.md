@@ -81,6 +81,22 @@ distance. Two seconds after the last look input, it comes back gently behind the
 While the bike is stopped, the camera stays where the player left it. A wall or the ground in
 the way brings the camera closer instead.
 
+## Animals who chase
+
+| Animal | Chases | Top speed | How to get away |
+|---|---|---|---|
+| Stray dog | Bikes, also those of other riders | 34 km/h | Ride faster, or stop |
+| Goat | The same | 27 km/h | The same |
+| Hen | People on foot | 15 km/h | Nobody does |
+
+A dog or a goat first looks at the bike, and runs once it has passed. A bite makes the bike wobble and
+slow down a little, and the animal takes a scrap of trousers home. It costs no money, breaks nothing,
+and the client does not mind. A hen goes for whoever comes too close, and sometimes for someone who only
+stands near. Then people run across the road.
+
+The rule and its numbers are in `crates/sim/src/chase.rs`. The animals live beside the streets of the
+neighbourhood, never on the open road.
+
 ## Cameras
 
 | Camera | Where it is |

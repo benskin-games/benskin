@@ -28,6 +28,9 @@ building-wall.glb                 91315c775c63570b19370fce6be5e3f692ead085  CC-B
 cloud-long.glb                    deae2dc358c4e4dcdf5f0f9cd8e4b8007f8fe22b  CC-BY-4.0  e6a39004b88a51ff651150eb61e8de3e663c5dd64d2307069e2a8d3ad15a03cb
 cloud-small.glb                   deae2dc358c4e4dcdf5f0f9cd8e4b8007f8fe22b  CC-BY-4.0  2648feda735364eaf690bfb6723dad48f96ad3373cf9eb37eda26ce9c5aa5866
 cloud-tall.glb                    deae2dc358c4e4dcdf5f0f9cd8e4b8007f8fe22b  CC-BY-4.0  36632a495d72a9637605f568341b2d591e2a5b270a0a715a7a1d36696ca42fd1
+crossing-dog-light.glb            708869fca67cb155f2282942711b34cd3b45965f  CC-BY-4.0  ee4c8fe4f81c0e3c65a0a98afc5863a0b90306d08bfda9af22c4c9f0524b95e1
+crossing-dog-small.png            708869fca67cb155f2282942711b34cd3b45965f  CC-BY-4.0  619f3840b03ac9c001218053496863ded4fede1dcfef2ec532df54d64978a640
+crossing-dog.glb                  708869fca67cb155f2282942711b34cd3b45965f  CC-BY-4.0  1a7ab16b83e14c497d3b690c152b53c44609df24a5d2140d8ccc587761ce02f8
 crossing-dress-girl-light.glb     8bd2155094002628902d2b094d4a20865ab7fa44  CC-BY-4.0  b7fd89501f95c18b94d8ea075fc8aaada5c14c26c3d244b459bcdebf7005e1ef
 crossing-dress-girl-small.png     8bd2155094002628902d2b094d4a20865ab7fa44  CC-BY-4.0  94beb1da8f20cb2d0f2b4ef106928e1363d2610d8c1493aeb4fca95ddbf8ab22
 crossing-dress-girl.glb           8bd2155094002628902d2b094d4a20865ab7fa44  CC-BY-4.0  4e0fb0c95c7177cfd79910d513c56d9e14ec105ec616ae5a388f3b56bfda4593
@@ -60,6 +63,7 @@ crossing-tyre-boy-small.png       8bd2155094002628902d2b094d4a20865ab7fa44  CC-B
 crossing-tyre-boy.glb             8bd2155094002628902d2b094d4a20865ab7fa44  CC-BY-4.0  e4116be428c382e0fbc8863d1cb2b45d1d081c1600ba6b91d472b4fd528506f7
 driver-small.png                  8bd2155094002628902d2b094d4a20865ab7fa44  CC-BY-4.0  44030e6dd27a6e37f1fb2812f5bbbb48908dab8d8196f0faec7d472c3ce7c196
 driver.glb                        91315c775c63570b19370fce6be5e3f692ead085  CC-BY-4.0  440b9edd03c9d41ac89449d7f89f5e6348d00e3bdd17faaf3e249437143b2742
+goat-light.glb                    708869fca67cb155f2282942711b34cd3b45965f  CC-BY-4.0  b83dfd5764775431bc4890aebbd8fbaea09470f92d23ab3393095a8b314df42f
 goat-small.png                    8bd2155094002628902d2b094d4a20865ab7fa44  CC-BY-4.0  d91eb34b368cf5632411c2f2a46ae1339e067db63528f54ba2e2be6f0e17c154
 goat.glb                          8bd2155094002628902d2b094d4a20865ab7fa44  CC-BY-4.0  45b2f5ebf9ad31314e68a9d25b249257bebdaefa5cb41a1a27b7a1dc110eafea
 handcart-pusher-light.glb         91315c775c63570b19370fce6be5e3f692ead085  CC-BY-4.0  dbafe0fec626c3616cd6c8772d2be1a4431c12bbb37c217edcfa9f7cd742cfed
