@@ -9,6 +9,7 @@ use benskin::{
     camera::CameraMode,
     client::Client,
     dashboard::{Dashboard, MapPlace, MoneyShows, Size},
+    finish::ModelDetail,
     first_start::FirstStartPlugin,
     fullscreen::{Fullscreen, FullscreenPlugin},
     ground::Shape,
@@ -389,11 +390,18 @@ fn the_keyboard_changes_every_setting() {
     let mut app = new_computer();
     tap(&mut app, KeyCode::Escape);
     let quality = app.world().resource::<QualityChoice>().tier;
-    for _ in 0..7 {
-        tap(&mut app, KeyCode::ArrowRight);
-        tap(&mut app, KeyCode::ArrowDown);
-    }
+    let turn_every_row = |app: &mut App, rows| {
+        for _ in 0..rows {
+            tap(app, KeyCode::ArrowRight);
+            tap(app, KeyCode::ArrowDown);
+        }
+    };
+    turn_every_row(&mut app, 5);
+    tap(&mut app, KeyCode::Tab);
+    turn_every_row(&mut app, 4);
     let world = app.world();
+    let detail = ModelDetail { relief: Some(true), round: Some(true) };
+    assert_eq!(*world.resource::<ModelDetail>(), detail);
     assert_eq!(*world.resource::<CameraMode>(), CameraMode::CloseUp);
     assert_eq!((quality, world.resource::<QualityChoice>().tier), (Quality::Medium, Quality::High));
     assert_eq!(
@@ -417,6 +425,7 @@ fn the_player_goes_to_the_full_screen_and_back_from_the_page() {
     let mut app = new_computer();
     assert_eq!(window_mode(&mut app), Some(WindowMode::Windowed), "every start is in a window");
     press(&mut app, Press::Open);
+    press(&mut app, Press::Turn(Tab::Graphics));
     frames(&mut app, 2);
     let (at, _) = button(&mut app, FULLSCREEN_ROW);
     touch(&mut app, TouchPhase::Started, at);
@@ -431,6 +440,7 @@ fn the_player_goes_to_the_full_screen_and_back_from_the_page() {
 fn the_page_is_a_rail_or_the_whole_screen() {
     let mut app = new_computer();
     press(&mut app, Press::Open);
+    press(&mut app, Press::Turn(Tab::Graphics));
     frames(&mut app, 2);
     let panel = |app: &mut App| {
         let world = app.world_mut();
@@ -465,16 +475,16 @@ fn the_settings_open_on_the_first_start_and_go_back_to_it() {
 fn a_device_without_a_choice_has_no_row_for_the_full_screen() {
     let mut app = new_app();
     tap(&mut app, KeyCode::Escape);
+    tap(&mut app, KeyCode::Tab);
     frames(&mut app, 2);
     let world = app.world_mut();
     let mut arrows = world.query::<(&Press, &ComputedNode)>();
     let arrow = arrows.iter(world).find(|(press, _)| **press == FULLSCREEN_ROW);
     assert_eq!(arrow.map(|(_, node)| node.size()), Some(Vec2::ZERO));
-    // From the picture to the look speed.
-    tap(&mut app, KeyCode::ArrowDown);
+    // From the picture to the relief.
     tap(&mut app, KeyCode::ArrowDown);
     tap(&mut app, KeyCode::ArrowRight);
-    assert_eq!(app.world().resource::<LookSettings>().speed, 1.5);
+    assert_eq!(app.world().resource::<ModelDetail>().relief, Some(true));
 }
 
 #[test]
@@ -915,7 +925,7 @@ fn a_finger_opens_the_dashboard_and_sees_each_change_beside_the_page() {
     let (at, before) = small_map(&mut app);
     let page = app.world().resource::<Page>();
     assert!(page.is_open() && at.x > SCREEN.x / 2.0 && before > 0.0, "{at} {before}");
-    // The first row of the dashboard is the map, after the seven rows of the settings.
+    // The first row of the dashboard is the map, after the seven rows of the game and the graphics.
     press(&mut app, Press::Change { row: 7, forward: true });
     frames(&mut app, 2);
     assert!(small_map(&mut app).1 > before);
@@ -932,6 +942,7 @@ fn a_keyboard_goes_to_the_dashboard_and_places_the_map() {
     let mut app = new_app();
     tap(&mut app, KeyCode::ArrowUp);
     tap(&mut app, KeyCode::Escape);
+    tap(&mut app, KeyCode::Tab);
     tap(&mut app, KeyCode::Tab);
     tap(&mut app, KeyCode::ArrowDown);
     tap(&mut app, KeyCode::ArrowRight);
@@ -957,7 +968,7 @@ fn a_player_with_a_touchscreen_has_no_place_to_choose_for_the_map() {
     let mut row = row;
     assert_eq!(row(8), Some(0.0));
     assert!(row(9).is_some_and(|height| height >= 43.0));
-    assert!(has_row(&mut app, "Tableau de bord"));
+    assert!(has_row(&mut app, "Tableau"));
 }
 
 fn ride_time(app: &App) -> Duration {
@@ -1101,7 +1112,7 @@ fn a_finger_sets_the_volumes_in_their_own_tab() {
     press(&mut app, Press::Open);
     press(&mut app, Press::Turn(Tab::Sound));
     frames(&mut app, 2);
-    // The volumes come after the seven rows of the settings and the seven of the dashboard.
+    // The volumes come after the seven rows of the game and the graphics, and the seven of the dashboard.
     press(&mut app, Press::Change { row: 16, forward: false });
     press(&mut app, Press::Change { row: 14, forward: true });
     assert_eq!(*app.world().resource::<Volumes>(), Volumes { radio: 0.75, ..Volumes::default() });
@@ -1111,8 +1122,9 @@ fn a_finger_sets_the_volumes_in_their_own_tab() {
 fn a_keyboard_goes_to_the_volumes() {
     let mut app = new_app();
     tap(&mut app, KeyCode::Escape);
-    tap(&mut app, KeyCode::Tab);
-    tap(&mut app, KeyCode::Tab);
+    for _ in 0..3 {
+        tap(&mut app, KeyCode::Tab);
+    }
     tap(&mut app, KeyCode::ArrowDown);
     tap(&mut app, KeyCode::ArrowLeft);
     assert_eq!(*app.world().resource::<Volumes>(), Volumes { street: 0.75, ..Volumes::default() });
