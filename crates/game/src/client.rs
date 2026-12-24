@@ -1,7 +1,7 @@
 //! Clients on the bike: they feel each jolt, complain, then get off.
 
 use avian3d::prelude::*;
-use benskin_sim::comfort::{Comfort, Mood};
+use benskin_sim::comfort::{self, Comfort, Mood};
 use bevy::prelude::*;
 
 use crate::{
@@ -78,12 +78,17 @@ impl Client {
 #[derive(Message, Debug)]
 pub struct RideLost;
 
+/// The road shook the client on the bike hard enough for them to mind.
+#[derive(Message, Debug)]
+pub struct Bumped;
+
 /// Seats the first client and lets clients feel the road.
 pub struct ClientPlugin;
 
 impl Plugin for ClientPlugin {
     fn build(&self, app: &mut App) {
         app.add_message::<RideLost>()
+            .add_message::<Bumped>()
             .add_systems(PostStartup, seat_first_client)
             .add_systems(FixedUpdate, (feel_the_road.after(bike::drive), get_off).chain());
     }
@@ -107,12 +112,16 @@ fn feel_the_road(
     bike: Single<&LinearVelocity, With<Bike>>,
     mut clients: Query<&mut Client>,
     mut last_velocity: Local<Vec3>,
+    mut bumped: MessageWriter<Bumped>,
 ) {
     let velocity = bike.0;
     let jolt = velocity.distance(*last_velocity);
     *last_velocity = velocity;
     for mut client in &mut clients {
         client.comfort.jolt(jolt);
+        if comfort::is_felt(jolt) {
+            bumped.write(Bumped);
+        }
     }
 }
 

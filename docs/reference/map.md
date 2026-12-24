@@ -40,11 +40,32 @@ stand close and a villa takes more room. Every building looks at its street.
 `crates/game/src/town_look.rs` says which models each of them is made of. No bank has a model yet: it
 is a house of two floors with a sign.
 
+Some kinds have several looks on the same ground. The `variant` of the building picks one:
+
+| Kind | Looks |
+|---|---|
+| `House` | Tin house, two plank houses, two earth brick houses |
+| `Villa` | Villa, or one of two brick houses with a veranda, always behind a wall with a gate |
+| `TwoStorey` | House of two floors, or one of two wooden houses with a balcony |
+| `Unfinished` | Empty frame, or one of two unfinished houses where people live on the ground floor |
+
 ## Quality of a street
 
 One number from 0 to 1 says how good a road is. The ground reads it. A low number gives deeper
 ruts, rougher earth, less asphalt and more holes. Between two streets that follow each other, it
 changes over 40 metres.
+
+## Speed bumps
+
+`Map::first` lists them. Both kinds go from one side of the road to the other.
+
+| Kind | Height | Length along the road | Where |
+|---|---|---|---|
+| Built, in asphalt, with worn white teeth | 10 cm | 2 m | Main street at `z` = -60 and -130, and the two ends of the good road out |
+| Laid, blocks of black and yellow rubber with bolts and reflectors | 5 cm | 60 cm | Heavy axis before each crossing, and the street of houses |
+
+The ground around a bump is level, and a built one has asphalt around it. A bike feels a slope of
+90 cm on the rubber, because its tyres and springs round a short block off. `crates/game/src/bumps.rs` makes both.
 
 ## Street lamps
 

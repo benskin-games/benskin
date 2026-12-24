@@ -172,12 +172,12 @@ impl Air {
             .with_alpha(1.0)
     }
 
-    /// How far the shadows of the sun reach at this hour, in metres. They grow out of nothing, so
-    /// that none of them appears at once.
+    /// How far the shadows of the sun reach at this hour, from 0 to 1 for as far as the level
+    /// draws them. They grow out of nothing, so that none of them appears at once.
     fn shadow_reach(&self, light: &Daylight) -> f32 {
         let hardest = self.shadows.max(light.evening) * light.sun_is_up * (1.0 - self.storm);
         // The air never quite reaches the next weather.
-        SHADOW_DISTANCE * (1.25 * hardest).min(1.0)
+        (1.25 * hardest).min(1.0)
     }
 
     fn fog(&self, sky: LinearRgba) -> DistanceFog {
@@ -391,8 +391,9 @@ pub(crate) fn light_the_street(
 
     // Only a strong sun and the evening cast shadows, and only on a tier that can pay for a second
     // drawing of the street.
-    let tier = tier.map(|choice| choice.0.settings());
-    let reach = air.shadow_reach(&hour);
+    let tier = tier.map(|choice| choice.level().settings());
+    let furthest = tier.map_or(SHADOW_DISTANCE, |tier| f32::from(tier.shadow_distance));
+    let reach = furthest * air.shadow_reach(&hour);
     let shadows = reach > SHORTEST_SHADOWS && tier.is_none_or(|tier| tier.shadows);
     for (mut light, mut place, mut cascades) in &mut suns {
         light.color = hour.sun.into();
@@ -475,7 +476,7 @@ fn thicken_the_rain(
 ) {
     let Some(tier) = tier.filter(DetectChanges::is_changed) else { return };
     for mesh in &rain {
-        let shower = Shower { count: tier.0.settings().rain, ..RAIN };
+        let shower = Shower { count: tier.level().settings().rain, ..RAIN };
         // The handle is ours, so the mesh is always there.
         let _ = meshes.insert(mesh.id(), shower.mesh());
     }
@@ -538,7 +539,7 @@ fn move_clouds(
 mod tests {
     use std::{collections::BTreeSet, time::Duration};
 
-    use benskin_sim::weather::Sky;
+    use benskin_sim::{quality::Platform, weather::Sky};
     use bevy::{input::InputPlugin, time::TimeUpdateStrategy};
 
     use super::*;
@@ -634,7 +635,7 @@ mod tests {
 
     #[test]
     fn a_higher_tier_draws_more_rain() {
-        let mut app = street_with_tiers(Weather::Rain);
+        let mut app = street_with_tiers(Weather::Rain, Platform::Phone);
         let mut drops = |key| {
             app.world_mut().resource_mut::<ButtonInput<KeyCode>>().press(key);
             app.world_mut().run_schedule(Update);
@@ -661,9 +662,9 @@ mod tests {
         settle(App::new(), weather, wetness)
     }
 
-    fn street_with_tiers(weather: Weather) -> App {
+    fn street_with_tiers(weather: Weather, platform: Platform) -> App {
         let mut app = App::new();
-        app.add_plugins(QualityPlugin::new(MemoryQualityStore::default()));
+        app.add_plugins(QualityPlugin::new(MemoryQualityStore::default()).on(platform));
         settle(app, weather, 0.0)
     }
 
@@ -730,7 +731,7 @@ mod tests {
             (Weather::Dry, false, false, false),
             (Weather::Rain, false, false, false),
         ] {
-            let mut app = street_with_tiers(weather);
+            let mut app = street_with_tiers(weather, Platform::Phone);
             for (key, expected) in
                 [(KeyCode::Digit1, low), (KeyCode::Digit2, medium), (KeyCode::Digit3, high)]
             {
@@ -745,16 +746,20 @@ mod tests {
     }
 
     #[test]
-    fn shadows_stay_near_the_player_on_every_tier() {
-        for (key, cascades) in [(KeyCode::Digit2, 2), (KeyCode::Digit3, 4)] {
-            let mut app = street_with_tiers(Weather::StrongSun);
+    fn shadows_stay_near_the_player_and_reach_further_on_a_strong_computer() {
+        for (platform, key, cascades, furthest) in [
+            (Platform::Phone, KeyCode::Digit2, 2, SHADOW_DISTANCE),
+            (Platform::Phone, KeyCode::Digit3, 4, SHADOW_DISTANCE),
+            (Platform::Computer, KeyCode::Digit3, 4, 60.0),
+        ] {
+            let mut app = street_with_tiers(Weather::StrongSun, platform);
             app.world_mut().resource_mut::<ButtonInput<KeyCode>>().press(key);
             app.world_mut().run_schedule(Update);
             let world = app.world_mut();
             let shadows = world.query::<&CascadeShadowConfig>().single(world).unwrap();
             assert_eq!(shadows.bounds.len(), cascades, "{key:?}");
             let reach = shadows.bounds.last().unwrap();
-            assert!((reach - SHADOW_DISTANCE).abs() < 0.01, "{key:?} reaches {reach} m");
+            assert!((reach - furthest).abs() < 0.01, "{platform:?} {key:?} reaches {reach} m");
         }
     }
 
@@ -787,7 +792,7 @@ mod tests {
 
     #[test]
     fn the_evening_casts_shadows_that_grow_from_nothing_and_the_night_casts_none() {
-        let reach = |hour| Air::dry().shadow_reach(&Daylight::at(hour));
+        let reach = |hour| SHADOW_DISTANCE * Air::dry().shadow_reach(&Daylight::at(hour));
         assert_eq!((reach(12.0), reach(17.5), reach(21.0)), (0.0, SHADOW_DISTANCE, 0.0));
         let steps: Vec<_> = (0..=200u8).map(|step| reach(16.0 + f32::from(step) / 100.0)).collect();
         assert!(steps.windows(2).all(|pair| (pair[0] - pair[1]).abs() < 0.5), "{steps:?}");
