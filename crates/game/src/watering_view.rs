@@ -9,6 +9,7 @@ use bevy::prelude::*;
 
 use crate::{
     chase_view::Looks,
+    crossing_view,
     walking::{DRINK, DrawnNear, Going, Model, StandIn, Standing, Variant, WALLOW, ZEBU},
     watering::Drinker,
 };
@@ -21,7 +22,9 @@ pub struct WateringViewPlugin;
 
 impl Plugin for WateringViewPlugin {
     fn build(&self, app: &mut App) {
-        app.init_resource::<Looks>().add_systems(Update, (dress, act).chain());
+        app.init_resource::<Looks>()
+            .init_resource::<crossing_view::Looks>()
+            .add_systems(Update, (dress, act).chain());
         // The rule moves them 64 times a second. This shows them moving smoothly on a fast screen.
         app.register_required_components::<Drinker, TransformInterpolation>();
     }
@@ -30,6 +33,7 @@ impl Plugin for WateringViewPlugin {
 fn dress(
     mut commands: Commands,
     mut looks: ResMut<Looks>,
+    mut crossers: ResMut<crossing_view::Looks>,
     mut meshes: ResMut<Assets<Mesh>>,
     mut materials: ResMut<Assets<StandardMaterial>>,
     drinkers: Query<(Entity, &Drinker), Added<Drinker>>,
@@ -37,7 +41,7 @@ fn dress(
     for (number, (body, drinker)) in (0..).zip(&drinkers) {
         let guest = drinker.guest();
         let (beast, size) = plain(guest);
-        let looks = looks.plain(beast, &mut meshes, &mut materials);
+        let looks = looks.plain(beast, &mut crossers, &mut meshes, &mut materials);
         let (model, scale) = match guest {
             Guest::Pig => (Model::Pig, 1.0),
             Guest::Goat => (Model::Goat, 1.0),

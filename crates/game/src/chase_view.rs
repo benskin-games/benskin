@@ -9,7 +9,7 @@ use bevy::{
 
 use crate::{
     chase::Chaser,
-    crossing_view::{Block, EARTH, KHAKI, blocks, built},
+    crossing_view::{self, Block, EARTH, KHAKI, blocks, built},
     view::{CHARCOAL, CREAM, painted},
     walking::{DrawnNear, Going, Model, StandIn, Variant},
 };
@@ -47,7 +47,9 @@ pub struct ChaseViewPlugin;
 
 impl Plugin for ChaseViewPlugin {
     fn build(&self, app: &mut App) {
-        app.init_resource::<Looks>().add_systems(Update, (dress, carry).chain());
+        app.init_resource::<Looks>()
+            .init_resource::<crossing_view::Looks>()
+            .add_systems(Update, (dress, carry).chain());
         // The rule moves them 64 times a second. This shows them moving smoothly on a fast screen.
         app.register_required_components::<Chaser, TransformInterpolation>();
     }
@@ -58,8 +60,6 @@ impl Plugin for ChaseViewPlugin {
 pub(crate) struct Looks {
     boxes: HashMap<Beast, Handle<Mesh>>,
     scrap: Option<Handle<Mesh>>,
-    /// White: the colours are in the corners of each mesh.
-    paint: Option<Handle<StandardMaterial>>,
 }
 
 impl Looks {
@@ -67,12 +67,15 @@ impl Looks {
     pub(crate) fn plain(
         &mut self,
         beast: Beast,
+        crossers: &mut crossing_view::Looks,
         meshes: &mut Assets<Mesh>,
         materials: &mut Assets<StandardMaterial>,
     ) -> (Mesh3d, MeshMaterial3d<StandardMaterial>) {
+        if beast == Beast::Hen {
+            return crossers.plain((Who::Hen, 0), meshes, materials);
+        }
         let shape = self.boxes.entry(beast).or_insert_with(|| meshes.add(figure(beast)));
-        let paint = self.paint.get_or_insert_with(|| materials.add(Color::WHITE));
-        (Mesh3d(shape.clone()), MeshMaterial3d(paint.clone()))
+        (Mesh3d(shape.clone()), crossers.paint(materials))
     }
 }
 
@@ -83,6 +86,7 @@ pub struct Scrap;
 fn dress(
     mut commands: Commands,
     mut looks: ResMut<Looks>,
+    mut crossers: ResMut<crossing_view::Looks>,
     mut meshes: ResMut<Assets<Mesh>>,
     mut materials: ResMut<Assets<StandardMaterial>>,
     chasers: Query<(Entity, &Chaser), Added<Chaser>>,
@@ -90,7 +94,7 @@ fn dress(
     for (number, (body, chaser)) in (0..).zip(&chasers) {
         let beast = chaser.beast();
         let ground = -beast.size()[1] / 2.0;
-        let (shape, paint) = looks.plain(beast, &mut meshes, &mut materials);
+        let (shape, paint) = looks.plain(beast, &mut crossers, &mut meshes, &mut materials);
         let scrap = looks.scrap.get_or_insert_with(|| meshes.add(torn_cloth()));
         let model = match beast {
             Beast::Dog => Model::Dog,
