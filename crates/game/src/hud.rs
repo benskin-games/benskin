@@ -8,8 +8,12 @@ use std::f32::consts::TAU;
 
 use avian3d::prelude::LinearVelocity;
 use bevy::{
-    app::RunFixedMainLoopSystems, camera::CameraUpdateSystems, input::touch::Touches, prelude::*,
-    transform::TransformSystems, window::PrimaryWindow,
+    app::RunFixedMainLoopSystems,
+    camera::CameraUpdateSystems,
+    input::touch::{Touch, Touches},
+    prelude::*,
+    transform::TransformSystems,
+    window::PrimaryWindow,
 };
 
 use crate::{
@@ -17,7 +21,7 @@ use crate::{
     look::Device,
     settings_page::riding,
     sign::SignPlugin,
-    touch::Halves,
+    touch::{Halves, OnButtons},
     view::CREAM,
 };
 
@@ -181,14 +185,16 @@ impl Thumbs {
 /// Two thumbs that slide together swap the halves.
 fn pinch(
     time: Res<Time>,
-    touches: Res<Touches>,
+    (touches, on_buttons): (Res<Touches>, Option<Res<OnButtons>>),
     window: Single<&Window, With<PrimaryWindow>>,
     bike: Single<&LinearVelocity, With<Bike>>,
     mut thumbs: Local<Thumbs>,
     (mut controls, mut halves): (ResMut<Controls>, ResMut<Halves>),
     (mut learned, mut hint): (ResMut<Learned>, ResMut<SwapHint>),
 ) {
-    let fingers = fingers(&touches);
+    let on_buttons = on_buttons.as_ref().map_or(&[][..], |on_buttons| &on_buttons.fingers);
+    let riding = touches.iter().filter(|touch| !on_buttons.contains(&touch.id()));
+    let fingers: Vec<Finger> = riding.map(Finger::of).collect();
     if fingers.is_empty() {
         *thumbs = Thumbs::Lifted;
         return;
@@ -266,11 +272,14 @@ struct Finger {
     position: Vec2,
 }
 
+impl Finger {
+    fn of(touch: &Touch) -> Self {
+        Self { start: touch.start_position(), position: touch.position() }
+    }
+}
+
 fn fingers(touches: &Touches) -> Vec<Finger> {
-    touches
-        .iter()
-        .map(|touch| Finger { start: touch.start_position(), position: touch.position() })
-        .collect()
+    touches.iter().map(Finger::of).collect()
 }
 
 /// A line through these points of the screen.

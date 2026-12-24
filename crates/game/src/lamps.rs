@@ -95,13 +95,13 @@ const HEADLAMP_BEAM: f32 = 58.0;
 const HEADLAMP_GLASS: Vec3 = Vec3::new(0.0, 0.85, -0.57);
 const HEADLAMP_GLOW: Glow = Glow { radius: 0.9, strength: 0.0, is_beam: true, hue: Hue::Warm };
 /// How much of its light the headlamp shows by day, beside its light at night.
-const BY_DAY: f32 = 0.2;
+const BY_DAY: f32 = 0.45;
 
 /// The lamps of the bike of another rider, in front and behind, seen from its middle.
 pub(crate) const BIKE_LAMPS: LampPlaces =
     LampPlaces { front: &[Vec3::new(0.0, 0.35, -1.0)], back: &[Vec3::new(0.0, 0.05, 1.0)] };
-const FRONT_GLOW: Glow = Glow { radius: 0.8, strength: 0.0, is_beam: true, hue: Hue::Warm };
-const TAIL_GLOW: Glow = Glow { radius: 0.55, strength: 0.0, is_beam: true, hue: Hue::Red };
+const FRONT_GLOW: Glow = Glow { radius: 1.3, strength: 0.0, is_beam: true, hue: Hue::Warm };
+const TAIL_GLOW: Glow = Glow { radius: 0.8, strength: 0.0, is_beam: true, hue: Hue::Red };
 /// The red lamp behind the player's bike, seen from the ground under its middle.
 const PLAYER_TAIL: Vec3 = Vec3::new(0.0, 0.72, 0.8);
 
@@ -288,7 +288,8 @@ fn give_the_bike_a_headlamp(mut commands: Commands, bikes: Query<Entity, Added<B
             bike.spawn((Name::new("Headlamp"), Headlamp, headlamp(), Visibility::Hidden));
             let glass = Transform::from_translation(HEADLAMP_GLASS);
             bike.spawn((HeadlampGlass, HEADLAMP_GLOW, glass, Visibility::default()));
-            bike.spawn((PlayerTail, TAIL_GLOW, facing_back(PLAYER_TAIL), Visibility::default()));
+            let tail = Glow { radius: 0.5, ..TAIL_GLOW };
+            bike.spawn((PlayerTail, tail, facing_back(PLAYER_TAIL), Visibility::default()));
         });
     }
 }
@@ -322,7 +323,7 @@ fn light_the_vehicles(
 ) {
     for (mut glow, vehicle) in &mut lamps {
         let is_on = vehicles.get(vehicle.parent()).is_ok_and(|switch| switch.0);
-        glow.strength = if is_on { 0.8 } else { 0.0 };
+        glow.strength = if is_on { 1.0 } else { 0.0 };
     }
 }
 
