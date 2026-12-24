@@ -88,10 +88,11 @@ impl Street {
                 said.push(now);
             }
             if done(self.app.world(), self) {
-                return said;
+                break;
             }
         }
-        panic!("it never happens, but {said:?}");
+        assert!(done(self.app.world(), self), "it never happens, but {said:?}");
+        said
     }
 
     fn opinion(&self) -> Opinion {
