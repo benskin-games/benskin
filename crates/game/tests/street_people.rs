@@ -58,12 +58,16 @@ fn town(hour: f32, at: Vec2) -> App {
 
 fn put_the_bike(app: &mut App, at: Vec2) {
     let world = app.world_mut();
-    let mut bikes = world.query_filtered::<Entity, With<Bike>>();
-    let bike = bikes.single(world).unwrap();
-    let mut bike = world.entity_mut(bike);
-    bike.remove::<TransformInterpolation>();
-    bike.get_mut::<Transform>().unwrap().translation = Vec3::new(at.x, HEIGHT, at.y);
-    bike.get_mut::<LinearVelocity>().unwrap().0 = Vec3::ZERO;
+    let mut bikes =
+        world.query_filtered::<(Entity, &mut Transform, &mut LinearVelocity), With<Bike>>();
+    let mut moved = Vec::new();
+    for (bike, mut place, mut speed) in bikes.iter_mut(world) {
+        place.translation = Vec3::new(at.x, HEIGHT, at.y);
+        speed.0 = Vec3::ZERO;
+        moved.push(bike);
+    }
+    assert_eq!(moved.len(), 1, "the player has one bike");
+    world.entity_mut(moved[0]).remove::<TransformInterpolation>();
 }
 
 fn wait(app: &mut App, seconds: f32) {
@@ -86,20 +90,17 @@ fn workers(app: &mut App) -> Vec<(Worker, Vec3)> {
 }
 
 /// The middle of a building, and a place some metres in front of it.
-fn before(app: &App, kind: BuildingKind, looks: u8, look: u8, away: f32) -> (Vec2, Vec2) {
+fn before(app: &App, kind: BuildingKind, looks: u8, look: u8, away: f32) -> Option<(Vec2, Vec2)> {
     let buildings = app.world().resource::<Town>().0.buildings();
-    let building = buildings
-        .iter()
-        .find(|it| it.kind == kind && it.variant % looks == look)
-        .expect("the town has this building");
+    let building = buildings.iter().find(|it| it.kind == kind && it.variant % looks == look)?;
     let middle = Vec2::from(building.area.middle());
-    (middle, middle + Vec2::from(building.towards) * away)
+    Some((middle, middle + Vec2::from(building.towards) * away))
 }
 
 #[test]
 fn a_seller_stands_behind_the_goods_and_goes_when_the_player_is_far() {
     let mut app = town(12.0, Vec2::ZERO);
-    let (stall, street) = before(&app, BuildingKind::Goods, 4, 0, 6.0);
+    let (stall, street) = before(&app, BuildingKind::Goods, 4, 0, 6.0).expect("the town has it");
     put_the_bike(&mut app, street);
     wait(&mut app, 1.0);
     let sellers = workers(&mut app);
@@ -120,7 +121,7 @@ fn a_seller_stands_behind_the_goods_and_goes_when_the_player_is_far() {
 fn the_guard_sits_at_the_gate_only_after_dark() {
     for (hour, is_there) in [(12.0, false), (20.0, true)] {
         let mut app = town(hour, Vec2::ZERO);
-        let (_, street) = before(&app, BuildingKind::Villa, 4, 3, 12.0);
+        let (_, street) = before(&app, BuildingKind::Villa, 4, 3, 12.0).expect("the town has it");
         put_the_bike(&mut app, street);
         wait(&mut app, 1.0);
         let guards = workers(&mut app).into_iter().filter(|it| it.0 == Worker::NightGuard);
@@ -137,10 +138,10 @@ fn the_mechanic_comes_to_the_bike_after_a_repair_and_goes_back() {
         assert!(start.elapsed() < LONGEST_LOAD, "the mechanic never came");
         app.update();
     }
-    let home = mechanic(&mut app);
+    let home = mechanic(&mut app).expect("a mechanic");
     set_damage(&mut app, Broken::default());
     wait(&mut app, 2.0);
-    assert!(mechanic(&mut app).distance(home) < 0.01, "nobody paid him");
+    assert!(mechanic(&mut app).expect("a mechanic").distance(home) < 0.01, "nobody paid him");
 
     set_damage(&mut app, Broken::default().with(Part::Wheel));
     wait(&mut app, 0.1);
@@ -148,18 +149,21 @@ fn the_mechanic_comes_to_the_bike_after_a_repair_and_goes_back() {
     app.world_mut().write_message(Paid);
     wait(&mut app, 6.0);
     let bike = WORKSHOP + Vec2::X * 6.5;
-    let there = mechanic(&mut app).distance(bike);
+    let there = mechanic(&mut app).expect("a mechanic").distance(bike);
     assert!((0.5..1.3).contains(&there), "he kneels {there} m from the bike");
 
     put_the_bike(&mut app, bike + Vec2::X * 8.0);
     wait(&mut app, 6.0);
-    assert!(mechanic(&mut app).distance(home) < 0.1, "he stays away from his place");
+    assert!(
+        mechanic(&mut app).expect("a mechanic").distance(home) < 0.1,
+        "he stays away from his place"
+    );
 }
 
 #[test]
 fn a_seller_throws_her_arms_up_when_the_player_hits_her_stall() {
     let mut app = town(12.0, Vec2::ZERO);
-    let (stall, street) = before(&app, BuildingKind::Goods, 4, 0, 5.0);
+    let (stall, street) = before(&app, BuildingKind::Goods, 4, 0, 5.0).expect("the town has it");
     put_the_bike(&mut app, street);
     let start = Instant::now();
     while highest_hand(&mut app, stall) == 0.0 {
@@ -200,9 +204,9 @@ fn set_damage(app: &mut App, broken: Broken) {
     world.query::<&mut Damage>().iter_mut(world).for_each(|mut damage| damage.0 = broken);
 }
 
-fn mechanic(app: &mut App) -> Vec2 {
+fn mechanic(app: &mut App) -> Option<Vec2> {
     let all = workers(app);
-    all.iter().find(|it| it.0 == Worker::Mechanic).expect("a mechanic").1.xz()
+    all.iter().find(|it| it.0 == Worker::Mechanic).map(|it| it.1.xz())
 }
 
 /// Whether the model of the mechanic is there.
