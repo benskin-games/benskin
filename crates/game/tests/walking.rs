@@ -232,7 +232,7 @@ fn ask_again_for_what_they_hold(
 fn a_new_quality_while_the_things_they_hold_still_load_keeps_the_game_running() {
     let mut app = loaded();
     app.add_systems(PreUpdate, ask_again_for_what_they_hold);
-    app.insert_resource(QualityChoice(Quality::Low));
+    app.insert_resource(on_a_phone(Quality::Low));
     let start = Instant::now();
     while triangles(&mut app, Who::Zebu).iter().any(|&it| it == 0 || it > 1_500) {
         assert!(start.elapsed() < LONGEST_LOAD, "a light model never came");
