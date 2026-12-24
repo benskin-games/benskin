@@ -10,6 +10,7 @@ pub mod bike;
 pub mod bike_motion;
 pub mod bike_view;
 pub mod breakage;
+pub mod bumps;
 pub mod camera;
 pub mod chase;
 pub mod chase_view;

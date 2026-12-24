@@ -33,7 +33,7 @@ use benskin::{
     weather::FirstHour,
 };
 use benskin_bench::{BenchOptions, BenchPlugin, QualityTier, Scene};
-use benskin_sim::quality::Quality;
+use benskin_sim::quality::{Platform, Quality};
 use bevy::{asset::AssetMetaCheck, log::LogPlugin, prelude::*};
 
 fn main() -> AppExit {
@@ -51,10 +51,15 @@ fn bench() -> Result<AppExit, Box<dyn std::error::Error>> {
     let riders = take_count(&mut args, "--riders")?;
     let parties = take_count(&mut args, "--crossings")?;
     let tier = take_tier(&mut args)?;
+    let platform = take_platform(&mut args)?;
     let has_picture = !take_no_picture(&mut args);
     if tier.is_some() && !has_picture {
         return Err("--tier changes the picture, so it needs one".into());
     }
+    if platform.is_some() && tier.is_none() {
+        return Err("--platform says what a tier draws, so it needs --tier".into());
+    }
+    let platform = platform.unwrap_or(Platform::of_this_build());
     let options = BenchOptions::from_args(args)?;
     let mut app = App::new();
     if has_picture {
@@ -84,7 +89,11 @@ fn bench() -> Result<AppExit, Box<dyn std::error::Error>> {
     } else {
         app.add_plugins((MinimalPlugins, LogPlugin::default(), TransformPlugin));
     }
-    app.add_plugins((SimulationPlugin, RidePlugin::default(), BenchPlugin::new(options)?));
+    app.add_plugins((
+        SimulationPlugin,
+        RidePlugin::default(),
+        BenchPlugin::for_platform(options, platform.name())?,
+    ));
     if riders > 0 {
         app.add_plugins((RidersPlugin, PolicePlugin)).insert_resource(Traffic {
             from_the_front: riders.div_ceil(2),
@@ -112,7 +121,7 @@ fn bench() -> Result<AppExit, Box<dyn std::error::Error>> {
         // The choice stays in memory: a bench must not change the settings of the player.
         let store = MemoryQualityStore::default();
         store.save(tier)?;
-        app.add_plugins(QualityPlugin::new(store));
+        app.add_plugins(QualityPlugin::new(store).on(platform));
         app.world_mut().resource_mut::<Scene>().quality_tier = Some(QualityTier {
             name: tier.name().to_owned(),
             lowest: Some(&tier) == Quality::ALL.first(),
@@ -138,6 +147,11 @@ fn take_count(args: &mut Vec<String>, name: &str) -> Result<u8, String> {
 /// Takes `--tier NAME` out of the command line. Without it, no tier is applied.
 fn take_tier(args: &mut Vec<String>) -> Result<Option<Quality>, &'static str> {
     take(args, "--tier", Quality::from_name, "--tier needs low, medium or high")
+}
+
+/// Takes `--platform NAME` out of the command line. Without it, a tier draws what it draws here.
+fn take_platform(args: &mut Vec<String>) -> Result<Option<Platform>, &'static str> {
+    take(args, "--platform", Platform::from_name, "--platform needs browser, phone or computer")
 }
 
 /// Takes `--no-picture` out of the command line, and says if it was there.
@@ -202,6 +216,14 @@ mod tests {
     fn an_unknown_tier_is_refused() {
         assert!(take_tier(&mut args("--tier")).is_err());
         assert!(take_tier(&mut args("--tier ultra")).is_err());
+    }
+
+    #[test]
+    fn the_platform_is_taken_by_its_name() {
+        let mut line = args("--platform phone --tier low");
+        assert_eq!(take_platform(&mut line), Ok(Some(Platform::Phone)));
+        assert_eq!(line, args("--tier low"));
+        assert!(take_platform(&mut args("--platform console")).is_err());
     }
 
     #[test]

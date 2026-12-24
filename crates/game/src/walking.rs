@@ -7,7 +7,7 @@
 use std::{f32::consts::FRAC_PI_2, time::Duration};
 
 use avian3d::prelude::LinearVelocity;
-use benskin_sim::quality::Quality;
+use benskin_sim::quality::Level;
 use bevy::{
     animation::RepeatAnimation, asset::AssetLoadFailedEvent, gltf::Gltf,
     platform::collections::HashMap, prelude::*, world_serialization::WorldInstanceReady,
@@ -36,9 +36,9 @@ const FOLLOWS: f32 = 12.0;
 const TURNING: f32 = 6.0;
 /// Radius of a wheel of the handcart, in metres.
 const WHEEL_RADIUS: f32 = 0.33;
-/// On the lowest tier, a model is only drawn nearer than this, in metres. Farther away its plain
+/// On the light levels, a model is only drawn nearer than this, in metres. Farther away its plain
 /// shape does, for the triangles of a whole herd are too many for a slow phone.
-const NEAR_ON_LOW: f32 = 40.0;
+const NEAR_WHEN_LIGHT: f32 = 40.0;
 /// A model stays until it is this much farther, so it does not flicker, in metres.
 const STAYS_FOR: f32 = 5.0;
 /// A passenger calls a moto-taxi.
@@ -127,10 +127,10 @@ impl Model {
         !matches!(self, Self::Handcart | Self::Football | Self::Tyre)
     }
 
-    /// Its file on this tier, among the assets of the game. The lowest tier shows the light copies.
+    /// Its file on this level, among the assets of the game. The light levels show the light copies.
     #[must_use]
-    pub fn file_on(self, tier: Option<Quality>) -> String {
-        let is_light = tier == Some(Quality::Low) && self.has_a_light_copy();
+    pub fn file_on(self, level: Option<Level>) -> String {
+        let is_light = level.is_some_and(Level::is_light) && self.has_a_light_copy();
         format!("models/{}{}.glb", self.name(), if is_light { "-light" } else { "" })
     }
 
@@ -354,8 +354,8 @@ impl Plugin for WalkingPlugin {
 
 /// Asks for the files of this tier. A model keeps the file of the last tier until its own is there.
 fn load(assets: Res<AssetServer>, tier: Option<Res<QualityChoice>>, mut models: ResMut<Models>) {
-    let tier = tier.map(|tier| tier.0);
-    models.files = Model::all().map(|model| (model, assets.load(model.file_on(tier)))).collect();
+    let level = tier.map(|tier| tier.level());
+    models.files = Model::all().map(|model| (model, assets.load(model.file_on(level)))).collect();
 }
 
 fn tell_what_is_missing(mut failures: MessageReader<AssetLoadFailedEvent<Gltf>>) {
@@ -485,7 +485,7 @@ fn choose_the_look(
     models: Query<Has<Shown>, With<Model>>,
     mut looks: Query<(&mut Visibility, Has<Model>), EitherLook>,
 ) {
-    let everywhere = tier.is_none_or(|tier| tier.0 != Quality::Low);
+    let everywhere = tier.is_none_or(|tier| !tier.level().is_light());
     for (place, children, near) in &bodies {
         let mut mine = children.iter().filter_map(|child| models.get(child).ok()).peekable();
         // The plain shape of a cart stands in for the man too, so it waits for both.
@@ -495,7 +495,7 @@ fn choose_the_look(
         let is_drawn = children.iter().any(|child| {
             looks.get(child).is_ok_and(|(look, is_model)| is_model && *look != Visibility::Hidden)
         });
-        let near = near.map_or(NEAR_ON_LOW, |near| near.0);
+        let near = near.map_or(NEAR_WHEN_LIGHT, |near| near.0);
         let until = if is_drawn { near + STAYS_FOR } else { near };
         let is_near = everywhere
             || eyes.iter().any(|eye| eye.translation().distance(place.translation()) < until);
