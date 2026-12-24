@@ -21,9 +21,11 @@ use fastrand::Rng;
 use crate::{
     bike::{self, Motorbike},
     ground::Shape,
+    mirror::Eye,
     quality::QualityChoice,
     sky::{self, Air, LATERITE_DUST, SKY_WATER, StreetLight},
     view::CREAM,
+    water::Waters,
     weather::Wetness,
 };
 
@@ -50,6 +52,8 @@ const IN_THE_AIR: f32 = 1.0;
 /// Puffs of dust, and drops of spray, behind one bike at full speed, each second.
 const DUST: f32 = 20.0;
 const SPRAY: f32 = 45.0;
+/// Drops that fly to both sides of a wheel in a puddle, at full speed, each second.
+const SHEET: f32 = 170.0;
 /// Ground wetter than this holds its dust, and ground wetter than that one splashes.
 const DUSTY_UNTIL: f32 = 0.15;
 const SPLASHES_FROM: f32 = 0.35;
@@ -220,6 +224,29 @@ impl Puffs {
         });
     }
 
+    /// Water that a wheel pushes out of a puddle, to its left or its right: large drops that fall
+    /// back, and some mist.
+    fn sheet(&mut self, wheel: Vec3, ridden: Vec3, share: f32) {
+        let side = if self.dice.bool() { 1.0 } else { -1.0 };
+        let across = ridden.cross(Vec3::Y).normalize_or_zero() * side;
+        let force = 0.45 + 0.55 * share;
+        let out = self.between(0.9..3.4) * force;
+        let up = self.between(1.6..4.2) * force;
+        let back = self.behind(ridden);
+        let is_mist = self.dice.f32() < 0.3;
+        let (width, alpha) = if is_mist { ((0.2, 0.9), 0.3) } else { ((0.09, 0.2), 0.8) };
+        self.add(Puff {
+            at: wheel + back + across * 0.12,
+            velocity: ridden * 0.35 + across * out + Vec3::Y * up,
+            weight: if is_mist { 0.6 } else { 1.0 },
+            age: 0.0,
+            life: 2.0 * up / GRAVITY + 0.08,
+            width,
+            color: SKY_WATER.mix(&LATERITE_DUST, 0.3),
+            alpha,
+        });
+    }
+
     /// Dust that a wheel throws up.
     fn dust(&mut self, wheel: Vec3, ridden: Vec3, alpha: f32) {
         let side = Vec2::from_angle(self.between(0.0..TAU)) * self.between(0.0..0.9);
@@ -276,8 +303,8 @@ fn blow(
     (air, wetness): (Res<Air>, Res<Wetness>),
     shape: Res<Shape>,
     tier: Option<Res<QualityChoice>>,
-    camera: Single<&Transform, With<Camera3d>>,
-    bikes: Query<(&Transform, &LinearVelocity), With<Motorbike>>,
+    camera: Single<&Transform, Eye>,
+    (bikes, waters): (Query<(&Transform, &LinearVelocity), With<Motorbike>>, Waters),
     mut puffs: ResMut<Puffs>,
 ) {
     let seconds = time.delta_secs();
@@ -303,6 +330,13 @@ fn blow(
         let wheel = bike.translation - bike::heading(bike) * (bike::WHEELBASE / 2.0);
         let ground = on_the_ground(wheel.xz());
         if bike.translation.y - ground.y > IN_THE_AIR {
+            continue;
+        }
+        if let Some(puddle) = waters.at(wheel.xz()) {
+            let water = ground.with_y(puddle.translation.y);
+            for _ in 0..puffs.thrown.take(SHEET * share, seconds) {
+                puffs.sheet(water, velocity.0, share);
+            }
             continue;
         }
         let surface = shape.0.surface(wheel.x, wheel.z);
@@ -393,7 +427,7 @@ fn mesh_of(puffs: &[Puff], camera: &Transform, light: Vec3) -> Mesh {
 fn draw(
     puffs: Res<Puffs>,
     light: Res<StreetLight>,
-    camera: Single<&Transform, With<Camera3d>>,
+    camera: Single<&Transform, Eye>,
     mut meshes: ResMut<Assets<Mesh>>,
     drawn: Single<(&Mesh3d, &mut Visibility), With<Drawn>>,
 ) {
@@ -463,6 +497,17 @@ mod tests {
         assert_eq!(dust_of(Surface::WetEarth, 0.0, 1.0), 0.0);
         assert!(dust_of(Surface::Dust, 0.0, 1.0) > 1.5 * dust_of(Surface::Dust, 0.0, 0.0));
         assert!(dust_of(Surface::Asphalt, 0.0, 1.0) < dust_of(Surface::RedEarth, 0.0, 1.0));
+    }
+
+    #[test]
+    fn a_puddle_splashes_to_both_sides_of_the_wheel() {
+        let mut puffs = puffs(PUFFS);
+        for _ in 0..60 {
+            puffs.sheet(Vec3::ZERO, Vec3::NEG_Z * 8.0, 1.0);
+        }
+        let left = puffs.alive.iter().filter(|puff| puff.velocity.x < 0.0).count();
+        assert!((15..=45).contains(&left), "{left} of 60 fly to the left");
+        assert!(puffs.alive.iter().all(|puff| puff.velocity.y > 0.0));
     }
 
     #[test]

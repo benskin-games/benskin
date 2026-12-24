@@ -28,6 +28,7 @@ pub mod hud;
 pub mod lamps;
 pub mod look;
 pub mod mini_map;
+mod mirror;
 pub mod money_plate;
 pub mod parts;
 pub mod parts_view;

@@ -17,6 +17,7 @@ use crate::{
     client::Passenger,
     crossing,
     hazard::{GOAT_SIZE, Goat, stay_on_the_ground},
+    mirror::Eye,
     pedestrians::{Pedestrian, hand_over},
     quality::QualityChoice,
     runaway,
@@ -469,7 +470,7 @@ type EitherLook = Or<(With<Model>, With<StandIn>)>;
 /// Draws either the models of a body, or its plain shapes.
 fn choose_the_look(
     tier: Option<Res<QualityChoice>>,
-    eyes: Query<&GlobalTransform, With<Camera3d>>,
+    eyes: Query<&GlobalTransform, Eye>,
     bodies: Query<(&GlobalTransform, &Children, Option<&DrawnNear>), With<Going>>,
     models: Query<Has<Shown>, With<Model>>,
     mut looks: Query<(&mut Visibility, Has<Model>), EitherLook>,

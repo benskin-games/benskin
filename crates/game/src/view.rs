@@ -33,6 +33,7 @@ use crate::{
     ground_look::{self, surface_color},
     hazard::{self, Puddle},
     look::{self, Captured, Device, Look as CameraLook, LookInput, LookSettings, Pad},
+    mirror::{Eye, not_mirrored, seen_by_the_player},
     passenger_view::Sits,
     settings_page::{self, Page, PageInput},
     sky::SkyPlugin,
@@ -223,6 +224,7 @@ fn spawn_camera(mut commands: Commands) {
         Camera3d::default(),
         Projection::Perspective(PerspectiveProjection { fov: FIELD, ..default() }),
         Tonemapping::None,
+        seen_by_the_player(),
         place.looking_at(target, Vec3::Y),
         StreamingViewer::new(textures::LOOKAHEAD),
     ));
@@ -406,7 +408,8 @@ fn dress_puddles(
     puddles: Query<Entity, (With<Puddle>, Without<Mesh3d>)>,
 ) {
     for puddle in &puddles {
-        let look = (Mesh3d(pools.mesh.clone()), MeshMaterial3d(pools.material.clone()));
+        let look =
+            (Mesh3d(pools.mesh.clone()), MeshMaterial3d(pools.material.clone()), not_mirrored());
         commands.entity(puddle).insert(look);
     }
 }
@@ -672,7 +675,7 @@ fn dress_the_ground(
     mut commands: Commands,
     mut meshes: ResMut<Assets<Mesh>>,
     earth: Res<Earth>,
-    camera: Single<&Transform, With<Camera3d>>,
+    camera: Single<&Transform, Eye>,
     mut pieces: Query<(Entity, &Ground, &mut Dressing)>,
 ) {
     let Vec3 { x, z, .. } = camera.translation;
@@ -906,7 +909,7 @@ pub(crate) fn follow(
     clock: CameraClock,
     (look, mode, page): (Res<CameraLook>, Res<CameraMode>, Option<Res<Page>>),
     bike: BikePlace,
-    camera: Single<(&mut Transform, &mut Projection), With<Camera3d>>,
+    camera: Single<(&mut Transform, &mut Projection), Eye>,
     mut orbit: Local<Option<Orbit>>,
     spatial: SpatialQuery,
     solids: Solids,

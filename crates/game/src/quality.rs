@@ -19,7 +19,7 @@ use bevy::{
     },
 };
 
-use crate::{sky, store};
+use crate::{mirror::Eye, sky, store};
 
 /// Where the player's quality choice is kept between starts.
 pub trait QualityStore: Send + Sync + 'static {
@@ -233,7 +233,7 @@ pub(crate) fn apply_quality(
     choice: Res<QualityChoice>,
     mut commands: Commands,
     chip: (Option<Res<RenderAdapter>>, Option<Res<RenderDevice>>),
-    camera: Option<Single<Entity, With<Camera3d>>>,
+    camera: Option<Single<Entity, Eye>>,
     mut lights: Query<&mut DirectionalLight>,
     shadow_map: Option<ResMut<DirectionalLightShadowMap>>,
     mut cascades: Query<&mut CascadeShadowConfig>,

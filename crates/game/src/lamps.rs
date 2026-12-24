@@ -14,6 +14,7 @@ use crate::{
     bike_view::BikeLook,
     daylight::STREET_LAMP,
     ground::Shape,
+    mirror::Eye,
     parts::Damage,
     quality::QualityChoice,
     sky::{self, StreetLight},
@@ -191,7 +192,7 @@ fn light_the_lamps(
     light: Res<StreetLight>,
     tier: Option<Res<QualityChoice>>,
     looks: Res<Looks>,
-    camera: Single<&GlobalTransform, With<Camera3d>>,
+    camera: Single<&GlobalTransform, Eye>,
     mut materials: ResMut<Assets<StandardMaterial>>,
     mut bulbs: Query<(&GlobalTransform, &mut PointLight, &mut Visibility), With<Bulb>>,
 ) {
