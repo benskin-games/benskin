@@ -4,26 +4,28 @@ import { readdirSync, readFileSync } from "node:fs";
 import { join } from "node:path";
 import { test } from "node:test";
 
-const folder = join(import.meta.dirname, "../crates/game/assets/models");
-const sources = readFileSync(join(folder, "SOURCES.txt"), "utf8")
-  .split("\n")
-  .filter((line) => line.trim() && !line.startsWith("#"))
-  .map((line) => line.trim().split(/\s+/));
+for (const kind of ["models", "sounds"]) {
+  const folder = join(import.meta.dirname, "../crates/game/assets", kind);
+  const sources = readFileSync(join(folder, "SOURCES.txt"), "utf8")
+    .split("\n")
+    .filter((line) => line.trim() && !line.startsWith("#"))
+    .map((line) => line.trim().split(/\s+/));
 
-test("every model has one line in SOURCES.txt, and every line has a model", () => {
-  const models = readdirSync(folder).filter((name) => name !== "SOURCES.txt");
-  assert.ok(models.length > 0);
-  assert.deepEqual(sources.map(([name]) => name).sort(), models.sort());
-});
-
-for (const [name, commit, licence, sha256] of sources) {
-  test(`${name} matches its recorded SHA-256`, () => {
-    const found = createHash("sha256").update(readFileSync(join(folder, name))).digest("hex");
-    assert.equal(found, sha256);
+  test(`every file of ${kind} has one line in SOURCES.txt, and every line has a file`, () => {
+    const files = readdirSync(folder).filter((name) => name !== "SOURCES.txt");
+    assert.ok(files.length > 0);
+    assert.deepEqual(sources.map(([name]) => name).sort(), files.sort());
   });
 
-  test(`${name} names its commit and its licence`, () => {
-    assert.match(commit, /^[0-9a-f]{40}$/);
-    assert.match(licence, /^CC-BY-4\.0$/);
-  });
+  for (const [name, commit, licence, sha256] of sources) {
+    test(`${name} matches its recorded SHA-256`, () => {
+      const found = createHash("sha256").update(readFileSync(join(folder, name))).digest("hex");
+      assert.equal(found, sha256);
+    });
+
+    test(`${name} names its commit and its licence`, () => {
+      assert.match(commit, /^[0-9a-f]{40}$/);
+      assert.match(licence, /^CC-BY-4\.0$/);
+    });
+  }
 }

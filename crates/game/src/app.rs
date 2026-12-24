@@ -19,6 +19,7 @@ use crate::{
     quality,
     settings::{self, SettingsPlugin},
     settings_page::SettingsPagePlugin,
+    sound::SoundPlugin,
     weather::FirstHour,
 };
 
@@ -53,6 +54,7 @@ pub fn main() -> AppExit {
         LookPlugin::new(look::platform_store()),
         SettingsPlugin::new(settings::platform_store()),
         SettingsPagePlugin,
+        SoundPlugin,
         HintWordsPlugin,
         FirstStartPlugin,
         MoneyPlatePlugin,
