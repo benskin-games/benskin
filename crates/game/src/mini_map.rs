@@ -13,7 +13,6 @@ use benskin_sim::{
 use bevy::{prelude::*, window::PrimaryWindow};
 
 use crate::{
-    bike,
     ground::Town,
     on_foot::Player,
     parts::WORKSHOP,
@@ -411,7 +410,7 @@ fn draw(
     } else {
         (Layout::small(window.size()), SMALL_SCALE, SMALL_ICON)
     };
-    let ahead = bike::heading(player.place()).xz().normalize_or(Vec2::NEG_Y);
+    let ahead = player.ahead();
     let half = layout.map.size() / 2.0 - EDGE;
     let view = View { at: player.place().translation.xz(), ahead, scale, icon, half };
 
