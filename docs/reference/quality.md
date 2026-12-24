@@ -29,8 +29,9 @@ The tier says from how far each one shows:
 | `medium` | up to 60 m | up to 180 m | up to 40 m | up to 110 m |
 | `high` | up to 140 m | up to 440 m | up to 80 m | up to 250 m |
 
-Tufts of grass stand up to 22 m from the camera on `low`, 50 m on `medium` and 90 m on `high`, closer
-to each other on the higher tiers. Only `medium` and `high` show small stones beside the roads.
+Tufts of grass stand around the camera: up to 22 m away on `low`, 50 m on `medium` and 90 m on
+`high`. They stand closer to each other on the higher tiers. Only `medium` and `high` show small
+stones beside the roads.
 
 On `low`, the parts of the map more than 270 m away show no buildings.
 

@@ -29,6 +29,7 @@ use benskin::{
     view::ViewPlugin,
     walking::WalkingPlugin,
     weather::FirstHour,
+    weeds::WeedsPlugin,
 };
 use benskin_bench::{BenchOptions, BenchPlugin, QualityTier, Scene};
 use benskin_sim::quality::Quality;
@@ -67,7 +68,8 @@ fn bench() -> Result<AppExit, Box<dyn std::error::Error>> {
             BikeViewPlugin,
             BikeMotionPlugin,
             BreakageViewPlugin,
-            TownViewPlugin,
+            // One call takes 15 plugins at most.
+            (TownViewPlugin, WeedsPlugin),
             CloudsViewPlugin,
             PropsViewPlugin,
             PurseViewPlugin,
