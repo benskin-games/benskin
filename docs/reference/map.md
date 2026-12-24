@@ -81,7 +81,7 @@ stand close and a villa takes more room. Every building looks at its street.
 | Power poles | Along the streets without lamps, about every 38 metres, at least 3 metres from the goods of a trader |
 | Broken lamps | Opposite some poles, where traders sell |
 | Taxis, cars, hatchbacks, station wagons, pickups, minibuses, tricycles, trucks, dump trucks, tankers | Beside the roads, never on them, and never within 14 metres of a crossing. Most stand on the heavy axis. None stands in the streets of the traders, where the goods leave no room |
-| Trees, palms, banana plants, bushes | Behind and between the houses, most of them on the quiet street |
+| Trees, palms, banana plants, bushes | Behind and between the houses, most of them on the quiet street. From the medium level up, seven kinds of trees stand among the plain ones: mango, almond, flamboyant, ashoka, papaya, eucalyptus and coconut |
 | Rows of rooms to rent | Among the houses, most of them in the old quarter |
 | Scrapyards | On the quiet streets and beside the road out |
 | Washing on a line, pots on a fire | Beside one house in three, and in front of one kitchen in two |

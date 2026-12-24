@@ -34,6 +34,8 @@ impl Look {
     /// The most triangles that it takes from some way off, and from far.
     pub(crate) fn most_from_afar(self) -> [usize; 2] {
         match self {
+            // No light level shows it.
+            Self::Tree(_) => [600, 160],
             // Without most of its leaves, a palm is a post.
             Self::Object(ObjectKind::Palm) => [320, 100],
             Self::Object(ObjectKind::BananaPlant) => [284, 84],

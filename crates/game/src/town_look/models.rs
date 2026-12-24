@@ -66,6 +66,7 @@ impl Look {
         match self {
             Self::Building(kind, edition) => building(kind, edition),
             Self::Object(kind) => object(kind),
+            Self::Tree(tree) => vec![tree.part()],
             // `textured` names its model.
             Self::Vehicle(_) => Vec::new(),
             Self::Ware(part) => vec![model(part)],
