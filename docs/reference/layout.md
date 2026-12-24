@@ -64,7 +64,7 @@ number from 7 to 22:
 | Gamepad right stick, pressed | Look back behind the bike |
 | N, not in release builds | Skip to the next change of weather |
 | H, not in release builds | Skip one hour, and go from the night back to the morning |
-| Escape or P, or Start on a gamepad | Open or close [the settings page](#the-settings-page) |
+| Escape or P, or Start on a gamepad | Open or close [the settings page](#the-settings-page). On the large map, Escape closes the map. On the first start, Select on a gamepad opens the page |
 | M, or up on the cross of a gamepad | Open or close [the large map](#the-map) |
 | V, or Select on a gamepad | Go to the next [camera](#cameras). The game saves it |
 | F2 | Swap what the left and right thumbs do. The game saves it |
@@ -93,19 +93,29 @@ the way brings the camera closer instead.
 
 ## The settings page
 
-It stops the ride. The street stays in sight beside it, so the player sees each camera at once.
+It opens at any time, also on the first start, over the map and during a ride. Once a ride has started,
+it goes on behind the page. Nobody holds the bike then, so a player who opens the settings in the
+traffic pays for it. Before the first ride, the game waits.
+
+The page is a rail on the left, as high as the window, and the street stays in sight beside it. When
+the full screen is on, the page covers the whole screen.
 
 | Row | Values |
 |---|---|
 | Camera | The six cameras above |
 | Picture | The three [quality tiers](quality.md) |
+| Full screen | Off or on. Every start is in a window, so the game does not save this one |
 | Look speed | 50% to 200% |
 | Up and down | Normal or inverted |
 | Thumbs | Normal or swapped |
 | Language | French or English, for this page and the words of the hints. The first start uses French |
 
 Up and down go to another row, and left and right change it. A finger or the mouse presses the
-arrows of a row. The game keeps each choice in the same place as [the quality tier](quality.md).
+arrows of a row. The game keeps each other choice in the same place as [the quality tier](quality.md).
+
+The row of the full screen only shows where the player has the choice, and where the screen is high
+enough for it. The Android app always fills the screen, and Safari on an iPhone never does. In a
+browser, Escape also leaves the full screen.
 
 The font is Baloo 2, under the SIL Open Font License. It is not in git. `just font` downloads it, checks
 its SHA-256 and puts it in `crates/game/assets/fonts` with its licence. Each recipe that builds the
@@ -148,7 +158,7 @@ The game draws one button, and the map.
 
 | What | When |
 |---|---|
-| The button that opens the settings | At the top right, while the bike has stopped |
+| The button that opens the settings | At the top right, always but on the settings page. The first start has its own |
 | A thin, light mark | Under each thumb that touches the screen |
 | Hints for the thumbs | Follow the last device used. Touch shows them under the thumbs. A gamepad shows them at rest. The keyboard shows none. They stop once the player has steered, accelerated and braked, or has used the keyboard. They come back when the game starts again |
 | The hint to swap the thumbs | Once, for three seconds, when the bike stops, the device is touch, and the player knows the other gestures |
