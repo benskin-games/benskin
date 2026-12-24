@@ -10,7 +10,7 @@ seed always gives the same map. `x` goes to the right and `z` goes back. The bik
 |---|---|---|
 | Main street, `x` = 0 | 0.4 | Houses, with a shop or a bar here and there |
 | Heavy axis, `z` = -150 | 0.95 | Tall buildings and banks next to small shops |
-| Market street, `z` = 90 | 0.05 | Shops and bars side by side. The goods of the traders make the road narrow |
+| Market street, `z` = 90 | 0.05 | Shops, bars and market stands side by side. The goods of the traders make the road narrow |
 | Quiet street, `x` = -120 | 0.3 | Almost nobody |
 | Street of houses, `x` = 120 | 0.85 | Houses, close to each other |
 | Lane, `z` = -30 | 0.1 | Houses |
@@ -30,7 +30,9 @@ stand close and a villa takes more room. Every building looks at its street.
 
 | Thing | Where |
 |---|---|
-| Tables and chairs, or goods | On the ground of a bar or a shop, beside the road |
+| Tables and chairs, or goods | On the ground of a bar or a shop, right in front of it |
+| Booths that sell phone credit | Between the houses and the shops of the main street, the axis and the streets of the traders |
+| Market stands | Beside the streets of the traders, not on the road |
 | Goods of traders | On the road of the market street and the traders' lane |
 | Power poles | Along the streets without lamps, about every 38 metres, at least 3 metres from the goods of a trader |
 | Broken lamps | Opposite some poles, where traders sell |
@@ -38,7 +40,8 @@ stand close and a villa takes more room. Every building looks at its street.
 | Trees, palms, banana plants, bushes | Behind and between the houses, most of them on the quiet street |
 | Large signs | Beside the road out, where each part of it begins |
 
-`crates/game/src/town_look.rs` says which models each of them is made of. No bank has a model yet: it
+`crates/game/src/town_look.rs` says which models each of them is made of, and where its light bulbs
+hang. No bank has a model yet: it
 is a house of two floors with a sign.
 
 ## Quality of a street

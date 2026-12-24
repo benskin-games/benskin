@@ -71,8 +71,8 @@ impl Look {
     /// How many looks each kind of building has.
     fn editions(kind: BuildingKind) -> u8 {
         match kind {
-            BuildingKind::Goods => 4,
-            BuildingKind::Terrace | BuildingKind::Display => 2,
+            BuildingKind::Goods | BuildingKind::Shop => 4,
+            BuildingKind::Terrace | BuildingKind::Display | BuildingKind::Stall => 2,
             _ => 1,
         }
     }
@@ -118,6 +118,12 @@ impl Look {
     /// Whether it is goods, a tree, a pole or a sign: `town.rs` lets them appear later.
     pub(crate) fn is_small(self) -> bool {
         self.size().y < 2.0 || matches!(self, Self::Object(_))
+    }
+
+    /// Whether it is a place where people buy, with its goods.
+    fn sells(self) -> bool {
+        use BuildingKind::{Bar, Callbox, Kitchen, Shop, Stall};
+        matches!(self, Self::Building(Shop | Bar | Callbox | Kitchen | Stall, _))
     }
 
     /// Whether it grows. From far, plants show one by one: they have too many triangles to be seen
@@ -178,6 +184,9 @@ impl Look {
             Self::Building(BuildingKind::TallBuilding, _) => [360, 20],
             Self::Building(BuildingKind::Unfinished, _) => [300, 108],
             Self::Building(BuildingKind::Goods, _) => [300, 16],
+            // Its board, its open front and its roof tell a shop from a house.
+            Self::Building(BuildingKind::Shop | BuildingKind::Bar, _) => [170, 18],
+            Self::Building(BuildingKind::Callbox | BuildingKind::Stall, _) => [110, 16],
             Self::Building(..) if self.is_small() => [220, 16],
             Self::Object(_) => [120, 16],
             Self::Vehicle(VehicleKind::Truck) => [800, 30],
@@ -204,11 +213,35 @@ impl Look {
         }
         match (tier, self.is_small()) {
             (Quality::Low, true) => Reach { whole: 5.0, middle: 35.0 },
+            // Every packet on their shelves is a part, so they are the heaviest of all.
+            (Quality::Low, false) if self.sells() => Reach { whole: 11.0, middle: 90.0 },
             (Quality::Low, false) => Reach { whole: 20.0, middle: 90.0 },
             (Quality::Medium, true) => Reach { whole: 40.0, middle: 110.0 },
             (Quality::Medium, false) => Reach { whole: 60.0, middle: 180.0 },
             (Quality::High, true) => Reach { whole: 80.0, middle: 250.0 },
             (Quality::High, false) => Reach { whole: 140.0, middle: 440.0 },
+        }
+    }
+
+    /// The middle of each glass bulb, in metres from the origin of the look. A look without any
+    /// gives no light.
+    #[must_use]
+    pub fn bulbs(self) -> &'static [Vec3] {
+        let Self::Building(kind, edition) = self else { return &[] };
+        match (kind, edition) {
+            (BuildingKind::Shop, 0) => const { &[Vec3::new(-0.75, 2.18, 1.93)] },
+            (BuildingKind::Shop, 1) => const { &[Vec3::new(-0.55, 2.02, 2.49)] },
+            (BuildingKind::Shop, 2) => const { &[Vec3::new(0.0, 2.2, 2.21)] },
+            (BuildingKind::Shop, _) => const { &[Vec3::new(-1.55, 2.2, 1.93)] },
+            (BuildingKind::Bar, _) => {
+                const { &[Vec3::new(-1.1, 2.2, 1.76), Vec3::new(1.9, 2.08, 2.36)] }
+            }
+            (BuildingKind::Callbox, _) => const { &[Vec3::new(0.22, 1.86, 0.49)] },
+            (BuildingKind::Stall, 0) => const { &[Vec3::new(0.3, 1.86, 0.8)] },
+            (BuildingKind::Stall, _) => const { &[Vec3::new(0.3, 1.86, 0.78)] },
+            (BuildingKind::Goods, 1) => const { &[Vec3::new(-1.0, 1.86, 0.78)] },
+            (BuildingKind::Kitchen, _) => const { &[Vec3::new(0.2, 1.9, 1.15)] },
+            _ => &[],
         }
     }
 
@@ -292,9 +325,16 @@ fn building(kind: BuildingKind, edition: u8) -> Vec<Part> {
             at("building-gate", 0.0, 5.9, 0.0),
             at("building-wall", 4.3, 5.9, 0.0),
         ],
-        (BuildingKind::Kitchen, _) => vec![model("building-kitchen")],
-        (BuildingKind::Shop, _) => vec![model("building-shop")],
+        (BuildingKind::Kitchen, _) => vec![model("building-eatery")],
+        // The fronts of all four stand at the same distance from the road.
+        (BuildingKind::Shop, 0) => vec![model("building-shop")],
+        (BuildingKind::Shop, 1) => vec![at("building-shop-planks", 0.0, 0.65, 0.0)],
+        (BuildingKind::Shop, 2) => vec![at("building-shop-container", 0.0, 1.14, 0.0)],
+        (BuildingKind::Shop, _) => vec![at("building-shop-row", 0.0, 0.2, 0.0)],
         (BuildingKind::Bar, _) => vec![model("building-bar")],
+        (BuildingKind::Callbox, _) => vec![model("building-callbox")],
+        (BuildingKind::Stall, 0) => vec![model("building-stall-food")],
+        (BuildingKind::Stall, _) => vec![model("building-stall-cloth")],
         // No bank has a model yet: a house of two floors with a dark sign across its front.
         (BuildingKind::Bank, _) => vec![
             model("building-two-storey"),
@@ -325,30 +365,30 @@ fn building(kind: BuildingKind, edition: u8) -> Vec<Part> {
             parts
         }
         (BuildingKind::Display, 0) => vec![
-            at("prop-fruit-crate", -1.6, 0.0, 0.0),
-            at("prop-fruit-crate", -0.95, 0.05, 0.1),
+            at("prop-tomato-table", -1.25, 0.0, 0.0),
             at("prop-basket", -0.2, 0.0, 0.0),
             at("prop-jerrycan", 1.2, 0.0, 0.2),
             at("prop-jerrycan", 1.6, 0.1, -0.3),
         ],
         (BuildingKind::Display, _) => vec![
-            at("prop-bottle-crates", -1.2, 0.0, 0.0),
-            at("prop-jerrycan", 0.0, 0.0, 0.3),
-            at("prop-basket", 1.0, 0.0, 0.0),
-            at("prop-basket", 1.6, 0.1, 1.0),
+            at("prop-bottle-crates", -1.3, 0.0, 0.0),
+            at("prop-jerrycan", -0.3, 0.0, 0.3),
+            at("prop-fruit-crate", 1.0, 0.0, 0.0),
+            at("prop-basket", 1.7, 0.1, 1.0),
         ],
         (BuildingKind::Goods, 0) => vec![
-            at("prop-food-stall", -1.8, 0.0, 0.0),
-            at("prop-parasol-yellow", -1.8, 0.0, 0.0),
-            at("prop-fruit-crate", 0.2, 0.3, 0.0),
-            at("prop-basket", 1.1, 0.2, 0.0),
-            at("prop-basket", 1.9, -0.2, 0.7),
+            at("prop-tomato-table", -2.0, 0.0, 0.0),
+            at("prop-tomato-table", -0.45, 0.0, PI),
+            at("prop-parasol-yellow", -1.2, -0.1, 0.0),
+            at("prop-fruit-crate", 0.8, 0.2, 0.0),
+            at("prop-basket", 1.6, 0.1, 0.0),
+            at("prop-basket", 2.3, -0.1, 0.7),
         ],
         (BuildingKind::Goods, 1) => vec![
-            at("prop-cloth-stall", -1.9, 0.0, 0.0),
-            at("prop-cloth-stall", 0.4, 0.0, 0.0),
-            at("prop-parasol-blue", -0.7, -0.1, 0.0),
-            at("prop-basket", 2.2, 0.1, 0.0),
+            at("building-stall-cloth", -1.3, 0.0, 0.0),
+            at("prop-tomato-table", 1.5, 0.1, 0.0),
+            at("prop-parasol-blue", 1.6, -0.1, 0.0),
+            at("prop-basket", 2.6, 0.1, 0.0),
         ],
         (BuildingKind::Goods, 2) => vec![
             at("prop-fruit-crate", -2.4, 0.3, 0.0),
@@ -364,7 +404,7 @@ fn building(kind: BuildingKind, edition: u8) -> Vec<Part> {
             at("prop-parasol-red", -0.6, -0.1, 0.0),
             at("prop-plastic-table", -0.6, 0.0, 0.0),
             at("prop-chair-blue", 0.2, 0.1, -FRAC_PI_2),
-            at("prop-cloth-stall", 1.9, 0.0, 0.0),
+            at("prop-tomato-table", 1.9, 0.1, 0.0),
         ],
     }
 }
