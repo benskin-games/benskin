@@ -29,8 +29,9 @@ The moon and the lamps cast none. The browser draws one cascade at most.
 Every level shows the wet street, the rings on the puddles and the dust. The rules of the weather are
 the same on all of them.
 
-On Least and Light, the animals and the handcart that cross the street are plain shapes beyond
-40 metres. The other levels always draw their models.
+On Least and Light, the people, the animals and the handcart that cross the street are plain shapes
+beyond 40 metres. Nearer, light copies with about half the triangles show everyone but the goats and
+the cart. The other levels always draw the whole models.
 
 Each building, tree and pole has three looks: its whole model, its main parts, and its largest parts.
 The level says from how far each one shows:
@@ -52,7 +53,7 @@ phone and no computer with integrated graphics has measured it yet.
 
 The first start asks the player for a tier, before the first ride. It suggests `medium` on a
 computer and `low` elsewhere, so one touch on the button to play is enough. A button there changes the
-language. The next starts do not ask.
+language, and another opens [all the settings](layout.md#the-settings-page). The next starts do not ask.
 
 Later, the player picks another tier on [the settings page](layout.md#the-settings-page) or with a
 key.

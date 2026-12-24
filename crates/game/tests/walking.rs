@@ -1,6 +1,9 @@
 //! Looks at the animals and at the handcart that cross the street, without a window.
 
-use std::time::{Duration, Instant};
+use std::{
+    collections::HashSet,
+    time::{Duration, Instant},
+};
 
 use benskin::{
     SimulationPlugin,
@@ -9,6 +12,7 @@ use benskin::{
     crossing_view::CrossingViewPlugin,
     ground::Shape,
     hazard::Goat,
+    pedestrians::Pedestrian,
     quality::QualityChoice,
     view::ViewPlugin,
     walking::{Model, Shown, StandIn, WalkingPlugin},
@@ -33,6 +37,14 @@ const HENS: f32 = -60.0;
 
 /// The game with a herd, a handcart and hens, but no window and no graphics card.
 fn game(asset_folder: &str) -> App {
+    game_with(
+        asset_folder,
+        &[(Kind::Herd, 2, HERD), (Kind::Handcart, 2, CART), (Kind::Hens, 2, HENS)],
+    )
+}
+
+/// The same with these parties: who, their seed and their place along the street.
+fn game_with(asset_folder: &str, parties: &[(Kind, u64, f32)]) -> App {
     let mut app = App::new();
     app.add_plugins((
         DefaultPlugins
@@ -57,8 +69,8 @@ fn game(asset_folder: &str) -> App {
     app.update();
     let shape = app.world().resource::<Shape>().clone();
     let mut commands = app.world_mut().commands();
-    for (kind, z) in [(Kind::Herd, HERD), (Kind::Handcart, CART), (Kind::Hens, HENS)] {
-        add_party(&mut commands, &shape, kind, 2, z);
+    for &(kind, seed, z) in parties {
+        add_party(&mut commands, &shape, kind, seed, z);
     }
     app.world_mut().flush();
     app
@@ -77,7 +89,10 @@ fn plain_shapes(app: &mut App) -> usize {
 
 /// The game once every model is there.
 fn loaded() -> App {
-    let mut app = game("assets");
+    with_models(game("assets"))
+}
+
+fn with_models(mut app: App) -> App {
     let start = Instant::now();
     while count::<With<Model>>(&mut app) == 0
         || count::<(With<Model>, Without<Shown>)>(&mut app) > 0
@@ -130,10 +145,9 @@ fn on_a_phone(tier: Quality) -> QualityChoice {
 #[test]
 fn every_animal_and_the_handcart_show_their_model_and_no_box() {
     let mut app = loaded();
-    // Four zebus, a hen with three chicks, a cart, the man who pushes it, and three goats.
-    assert_eq!(count::<With<Shown>>(&mut app), 13);
-    // Only the herder is still a box.
-    assert_eq!(plain_shapes(&mut app), 1);
+    // Four zebus and their herder, a hen with three chicks, a cart, the man who pushes it, and three goats.
+    assert_eq!(count::<With<Shown>>(&mut app), 14);
+    assert_eq!(plain_shapes(&mut app), 0);
 }
 
 /// The herd is near the player, and everyone else is not.
@@ -142,11 +156,11 @@ fn only_the_lowest_tier_draws_plain_shapes_far_away() {
     let mut app = loaded();
     app.insert_resource(on_a_phone(Quality::Low));
     app.update();
-    // The herder, a hen with three chicks, the cart, and three goats.
-    assert_eq!(plain_shapes(&mut app), 9);
+    // A hen with three chicks, the cart, and three goats.
+    assert_eq!(plain_shapes(&mut app), 8);
     app.insert_resource(on_a_phone(Quality::Medium));
     app.update();
-    assert_eq!(plain_shapes(&mut app), 1);
+    assert_eq!(plain_shapes(&mut app), 0);
 }
 
 /// The triangles of the models of each body of this kind.
@@ -186,7 +200,7 @@ fn the_lowest_tier_draws_lighter_zebus_and_a_lighter_pusher() {
         app.update();
     }
     (0..4).for_each(|_| app.update());
-    assert_eq!(count::<With<Shown>>(&mut app), 13);
+    assert_eq!(count::<With<Shown>>(&mut app), 14);
     assert!(moves(&mut app, Who::Zebu, "frontUpr"));
 
     // A better tier brings the full models back.
@@ -276,6 +290,67 @@ fn a_model_is_as_long_as_what_a_bike_hits() {
         assert!((back - length / 2.0).abs() < 0.3, "{who:?} ends at {back}");
         assert!((low + height / 2.0).abs() < 0.02, "{who:?} stands at {low}");
     }
+}
+
+/// Enough parties to see all ten. The seed of a party chooses who is in it.
+fn everyone() -> App {
+    let walkers = (0..3).map(|seed| (Kind::Walker, seed, -20.0 - 4.0 * seed as f32));
+    let pupils = [(Kind::Pupils, 2, -36.0)];
+    let children = [(Kind::ChildrenAtPlay, 1, -44.0), (Kind::ChildrenAtPlay, 2, -50.0)];
+    let parties: Vec<_> =
+        walkers.chain(pupils).chain(children).chain([(Kind::Herd, 2, -60.0)]).collect();
+    with_models(game_with("assets", &parties))
+}
+
+#[test]
+fn everyone_who_crosses_has_a_model_and_a_pose_to_wait_in() {
+    let mut app = everyone();
+    let world = app.world_mut();
+    let mut models = world.query::<&Model>();
+    let there: HashSet<Pedestrian> = models
+        .iter(world)
+        .filter_map(|model| if let Model::Pedestrian(who) = model { Some(*who) } else { None })
+        .collect();
+    assert_eq!(there.len(), Pedestrian::ALL.len(), "{there:?}");
+    assert_eq!(plain_shapes(&mut app), 0);
+    // A clip that is not in the file would leave them in a T-pose.
+    for who in [Who::Adult, Who::LeadingPupil, Who::Pupil, Who::Child, Who::Herder] {
+        let arms = turns(&mut app, who, "mixamorig:LeftArm");
+        assert!(!arms.is_empty(), "{who:?}");
+        for arm in arms {
+            assert!(arm.angle_between(Quat::IDENTITY) > 0.3, "{who:?} stands in a T-pose");
+        }
+    }
+}
+
+#[test]
+fn the_things_they_hold_hang_from_their_hand_and_the_tyre_rolls() {
+    let mut app = everyone();
+    let world = app.world_mut();
+    let mut names = world.query::<(&Name, &ChildOf)>();
+    let mut held: Vec<_> = names
+        .iter(world)
+        .filter(|(name, _)| name.starts_with("models/prop-"))
+        .map(|(name, hand)| (name.to_string(), hand.parent()))
+        .collect();
+    held.sort();
+    held.dedup_by(|one, other| one.0 == other.0);
+    assert_eq!(held.len(), 5, "{held:?}");
+    for (name, hand) in held {
+        let hand = names.get(world, hand).map(|it| it.0.to_string()).unwrap_or_default();
+        assert!(hand.ends_with("Hand"), "{name} hangs from {hand}");
+    }
+    let tyre = |app: &mut App| {
+        let world = app.world_mut();
+        let mut models = world.query::<(&Model, &Transform)>();
+        let tyre = models.iter(world).find(|(model, _)| **model == Model::Tyre);
+        tyre.map(|(_, place)| place.rotation).unwrap_or_default()
+    };
+    let before = tyre(&mut app);
+    assert!((0..64 * 30).any(|_| {
+        app.update();
+        tyre(&mut app).angle_between(before) > 1.0
+    }));
 }
 
 #[test]
