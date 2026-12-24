@@ -1,0 +1,211 @@
+//! Which models each thing in the town is made of.
+
+use std::f32::consts::{FRAC_PI_2, PI};
+
+use benskin_sim::map::{BuildingKind, ObjectKind};
+use bevy::prelude::*;
+
+use super::{Look, Part};
+use crate::{
+    lamps, parts,
+    view::{CHARCOAL, RIPE_PLANTAIN},
+};
+
+fn model(name: &'static str) -> Part {
+    Part::Model(name, Transform::IDENTITY)
+}
+
+/// A model that stands at `x`, `z`, turned by an angle in radians.
+pub(super) fn at(name: &'static str, x: f32, z: f32, turn: f32) -> Part {
+    let place = Transform::from_xyz(x, 0.0, z).with_rotation(Quat::from_rotation_y(turn));
+    Part::Model(name, place)
+}
+
+/// A table with a chair on two sides.
+fn table(x: f32, chair: &'static str) -> [Part; 3] {
+    [
+        at("prop-plastic-table", x, 0.0, 0.0),
+        at(chair, x - 0.68, 0.1, FRAC_PI_2),
+        at(chair, x + 0.68, -0.1, -FRAC_PI_2),
+    ]
+}
+
+/// A house behind two pieces of this wall, with a gate between them.
+fn behind_a_wall(house: &'static str, wall: &'static str) -> Vec<Part> {
+    vec![
+        at(house, 0.0, -1.1, 0.0),
+        at(wall, -4.3, 5.9, 0.0),
+        at("building-gate", 0.0, 5.9, 0.0),
+        at(wall, 4.3, 5.9, 0.0),
+    ]
+}
+
+/// The same, with the booth of a guard beside the gate. It takes half of one piece of the wall.
+fn behind_a_guard(house: &'static str, wall: &'static str) -> Vec<Part> {
+    let mut parts = behind_a_wall(house, wall);
+    let half = Transform::from_xyz(5.26, 0.0, 5.9).with_scale(Vec3::new(0.54, 1.0, 1.0));
+    parts[3] = Part::Model(wall, half);
+    parts.push(at("building-guard-booth", 3.22, 5.2, 0.0));
+    parts
+}
+
+impl Look {
+    /// What it is made of. Its front looks towards `+z`.
+    pub(crate) fn parts(self) -> Vec<Part> {
+        match self {
+            Self::Building(kind, edition) => building(kind, edition),
+            Self::Object(kind) => object(kind),
+            // `textured` names its model.
+            Self::Vehicle(_) => Vec::new(),
+            Self::Ware(part) => vec![model(part)],
+            Self::Lamp => vec![Part::Model("prop-street-lamp", lamps::MODEL_PLACE)],
+            Self::Kiosk => vec![
+                model("building-kiosk"),
+                Part::Plain(Vec3::new(0.0, 2.72, 0.9), Vec3::new(2.5, 0.62, 0.1), CHARCOAL),
+                Part::Plain(Vec3::new(0.0, 2.72, 0.93), Vec3::new(2.3, 0.44, 0.1), RIPE_PLANTAIN),
+            ],
+            Self::Workshop => vec![at("building-repair-shop", 0.0, -parts::WORKSHOP_BEHIND, 0.0)],
+        }
+    }
+}
+
+pub(super) fn unfinished() -> Vec<(Vec3, Vec3)> {
+    // They lie inside the parts of the model, at the same places.
+    let floors = [3.3, 6.5, 9.7].map(|y| (Vec3::new(0.0, y, 0.0), Vec3::new(10.9, 0.18, 8.8)));
+    let posts = [(-4.8, 3.65), (-4.8, -3.95), (4.8, 3.65), (4.8, -3.95)]
+        .map(|(x, z)| (Vec3::new(x, 4.9, z), Vec3::new(0.3, 9.6, 0.3)));
+    let walls = (Vec3::new(0.0, 1.6, -3.82), Vec3::new(9.1, 2.7, 0.1));
+    let tank = (Vec3::new(-0.7, 11.0, -2.35), Vec3::new(3.3, 2.3, 2.3));
+    floors.into_iter().chain(posts).chain([walls, tank]).collect()
+}
+
+fn building(kind: BuildingKind, edition: u8) -> Vec<Part> {
+    match (kind, edition) {
+        (BuildingKind::House, 0) => vec![model("building-tin-house")],
+        (BuildingKind::House, 1) => vec![model("building-plank-house")],
+        (BuildingKind::House, 2) => vec![model("building-plank-house-2")],
+        (BuildingKind::House, 3) => vec![model("building-earth-brick-house")],
+        (BuildingKind::House, _) => vec![model("building-earth-brick-house-2")],
+        (BuildingKind::Villa, 0) => behind_a_wall("building-villa", "building-wall"),
+        (BuildingKind::Villa, 1) => behind_a_wall("building-brick-hipped-house", "building-wall"),
+        (BuildingKind::Villa, 2) => {
+            behind_a_wall("building-brick-hipped-house-2", "building-barbed-wall")
+        }
+        (BuildingKind::Villa, _) => behind_a_guard("building-villa", "building-barbed-wall"),
+        (BuildingKind::Kitchen, _) => vec![model("building-eatery")],
+        // The fronts of all four stand at the same distance from the road.
+        (BuildingKind::Shop, 0) => vec![model("building-shop")],
+        (BuildingKind::Shop, 1) => vec![at("building-shop-planks", 0.0, 0.65, 0.0)],
+        (BuildingKind::Shop, 2) => vec![at("building-shop-container", 0.0, 1.14, 0.0)],
+        (BuildingKind::Shop, _) => vec![at("building-shop-row", 0.0, 0.2, 0.0)],
+        (BuildingKind::Bar, _) => vec![model("building-bar")],
+        (BuildingKind::Callbox, _) => vec![model("building-callbox")],
+        (BuildingKind::Stall, 0) => vec![model("building-stall-food")],
+        (BuildingKind::Stall, _) => vec![model("building-stall-cloth")],
+        (BuildingKind::Bank, _) => vec![model("building-bank")],
+        (BuildingKind::TwoStorey, 0) => vec![model("building-two-storey")],
+        (BuildingKind::TwoStorey, 1) => vec![model("building-balcony-house")],
+        (BuildingKind::TwoStorey, _) => vec![model("building-balcony-house-2")],
+        (BuildingKind::TallBuilding, _) => vec![model("building-flats")],
+        (BuildingKind::Unfinished, 0) => vec![model("building-unfinished")],
+        // People live on its ground floor.
+        (BuildingKind::Unfinished, 1) => vec![model("building-half-finished-home")],
+        (BuildingKind::Unfinished, _) => vec![model("building-half-finished-home-2")],
+        (BuildingKind::Rooms, 0) => vec![model("building-room-row")],
+        (BuildingKind::Rooms, _) => vec![model("building-room-row-2")],
+        (BuildingKind::TradingHouse, 0) => vec![model("building-merchant-house")],
+        (BuildingKind::TradingHouse, _) => vec![model("building-merchant-house-2")],
+        (BuildingKind::GlassOffice, _) => vec![model("building-glass-office")],
+        (BuildingKind::Scrapyard, _) => vec![model("building-scrapyard")],
+        (BuildingKind::Monument, _) => vec![model("building-monument")],
+        (BuildingKind::PoliceHut, _) => vec![
+            model("building-kiosk"),
+            Part::Plain(Vec3::new(0.0, 2.72, 0.9), Vec3::new(2.5, 0.5, 0.1), POLICE_BLUE),
+        ],
+        (BuildingKind::Terrace, 0) => {
+            let mut parts = vec![
+                at("prop-parasol-red", -1.95, 0.0, 0.0),
+                at("prop-bottle-crates", 2.1, -0.3, 0.0),
+            ];
+            parts.extend(table(-1.95, "prop-chair-red"));
+            parts.extend(table(0.25, "prop-chair-red"));
+            parts
+        }
+        (BuildingKind::Terrace, _) => {
+            let mut parts =
+                vec![at("prop-parasol-green", 1.95, 0.0, 0.0), at("prop-grill", -2.2, 0.1, 0.0)];
+            parts.extend(table(1.95, "prop-chair-blue"));
+            parts.extend(table(-0.25, "prop-chair-white"));
+            parts
+        }
+        (BuildingKind::Display, 0) => vec![
+            at("prop-tomato-table", -1.25, 0.0, 0.0),
+            at("prop-basket", -0.2, 0.0, 0.0),
+            at("prop-jerrycan", 1.2, 0.0, 0.2),
+            at("prop-jerrycan", 1.6, 0.1, -0.3),
+        ],
+        (BuildingKind::Display, _) => vec![
+            at("prop-bottle-crates", -1.3, 0.0, 0.0),
+            at("prop-jerrycan", -0.3, 0.0, 0.3),
+            at("prop-fruit-crate", 1.0, 0.0, 0.0),
+            at("prop-basket", 1.7, 0.1, 1.0),
+        ],
+        (BuildingKind::Goods, 0) => vec![
+            at("prop-tomato-table", -2.0, 0.0, 0.0),
+            at("prop-tomato-table", -0.45, 0.0, PI),
+            at("prop-parasol-yellow", -1.2, -0.1, 0.0),
+            at("prop-fruit-crate", 0.8, 0.2, 0.0),
+            at("prop-basket", 1.6, 0.1, 0.0),
+            at("prop-basket", 2.3, -0.1, 0.7),
+        ],
+        (BuildingKind::Goods, 1) => vec![
+            at("building-stall-cloth", -1.3, 0.0, 0.0),
+            at("prop-tomato-table", 1.5, 0.1, 0.0),
+            at("prop-parasol-blue", 1.6, -0.1, 0.0),
+            at("prop-basket", 2.6, 0.1, 0.0),
+        ],
+        (BuildingKind::Goods, 2) => vec![
+            at("prop-fruit-crate", -2.4, 0.3, 0.0),
+            at("prop-fruit-crate", -1.7, 0.3, 0.1),
+            at("prop-parasol-green", -1.7, -0.2, 0.0),
+            at("prop-basket", -0.6, 0.2, 0.0),
+            at("prop-plastic-table", 0.7, 0.0, 0.0),
+            at("prop-chair-white", 0.8, -0.55, PI),
+            at("prop-jerrycan", 1.9, 0.2, 0.4),
+        ],
+        (BuildingKind::Goods, _) => vec![
+            at("prop-grill", -1.9, 0.0, 0.0),
+            at("prop-parasol-red", -0.6, -0.1, 0.0),
+            at("prop-plastic-table", -0.6, 0.0, 0.0),
+            at("prop-chair-blue", 0.2, 0.1, -FRAC_PI_2),
+            at("prop-tomato-table", 1.9, 0.1, 0.0),
+        ],
+    }
+}
+
+// The colour of the police hut.
+const POLICE_BLUE: Color = Color::srgb_u8(0x2e, 0x4a, 0x7d);
+
+fn object(kind: ObjectKind) -> Vec<Part> {
+    if kind == ObjectKind::CookingPot {
+        // The pot stands on the stones of the fire.
+        let pot = Transform::from_xyz(0.0, 0.17, 0.0);
+        return vec![model("prop-cooking-fire"), Part::Model("prop-cooking-pot", pot)];
+    }
+    vec![model(match kind {
+        ObjectKind::LargeTree => "prop-tree-large",
+        ObjectKind::SmallTree => "prop-tree-small",
+        ObjectKind::Palm => "prop-palm",
+        ObjectKind::BananaPlant => "prop-banana-plant",
+        ObjectKind::Bush => "prop-bush",
+        ObjectKind::PowerPole => "prop-power-pole",
+        ObjectKind::BrokenLamp => "prop-street-lamp-broken",
+        ObjectKind::Billboard => "prop-billboard",
+        ObjectKind::WashingLine => "prop-washing-line",
+        ObjectKind::CookingPot => "prop-cooking-pot",
+        ObjectKind::RoadSign => "prop-road-sign",
+        ObjectKind::TrafficCone => "prop-traffic-cone",
+        ObjectKind::RoadDivider => "prop-road-divider",
+        ObjectKind::Branch => "prop-branch",
+    })]
+}

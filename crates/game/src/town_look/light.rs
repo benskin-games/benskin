@@ -1,0 +1,155 @@
+//! How far each thing in the town is seen, and where its light is.
+
+use benskin_sim::{
+    map::{BuildingKind, ObjectKind},
+    quality::Level,
+};
+use bevy::prelude::*;
+
+use super::{Look, Part, Reach};
+use crate::vehicle_look;
+
+impl Look {
+    /// Whether anybody would miss it from far. The goods in front of a shop are too small, and the
+    /// bent post of a lamp is too thin.
+    pub(crate) fn shows_from_afar(self) -> bool {
+        !matches!(
+            self,
+            Self::Building(BuildingKind::Display, _)
+                | Self::Lamp
+                | Self::Object(
+                    ObjectKind::BrokenLamp
+                        | ObjectKind::WashingLine
+                        | ObjectKind::CookingPot
+                        | ObjectKind::RoadSign
+                        | ObjectKind::TrafficCone
+                        | ObjectKind::Branch
+                )
+        )
+    }
+
+    /// The most triangles that it takes from some way off, and from far.
+    pub(crate) fn most_from_afar(self) -> [usize; 2] {
+        match self {
+            // Without most of its leaves, a palm is a post.
+            Self::Object(ObjectKind::Palm) => [320, 100],
+            Self::Object(ObjectKind::BananaPlant) => [284, 84],
+            Self::Object(ObjectKind::LargeTree) => [222, 72],
+            Self::Object(ObjectKind::SmallTree) => [86, 48],
+            Self::Object(ObjectKind::Bush) => [60, 24],
+            // This look replaces the whole one on the light levels: see `reach`.
+            Self::Building(BuildingKind::Villa, 2..) => [560, 30],
+            // The leaves of its gate are small parts.
+            Self::Building(BuildingKind::Villa, _) => [240, 30],
+            // Its column and its steps are many small parts.
+            Self::Building(BuildingKind::Monument, _) => [240, 60],
+            // A wall without windows does not look like flats.
+            Self::Building(BuildingKind::TallBuilding, _) => [360, 20],
+            Self::Building(BuildingKind::Unfinished, 0) => [300, 108],
+            Self::Building(BuildingKind::Unfinished, _) => [250, 30],
+            // Without its balcony and its doors, it is a plain block.
+            Self::Building(BuildingKind::TwoStorey, 1..) => [200, 30],
+            Self::Building(BuildingKind::Goods, _) => [300, 16],
+            // Its board, its open front and its roof tell a shop from a house.
+            Self::Building(BuildingKind::Shop | BuildingKind::Bar, _) => [150, 18],
+            Self::Building(BuildingKind::Callbox | BuildingKind::Stall, _) => [110, 16],
+            Self::Building(..) if self.is_small() => [220, 16],
+            Self::Object(_) => [120, 16],
+            Self::Vehicle(kind) => vehicle_look::most_from_afar(kind),
+            _ => [120, 18],
+        }
+    }
+
+    /// From where nobody sees it any more, in metres, when that is nearer than where it goes away.
+    pub(crate) fn last_seen(self, level: Level) -> Option<f32> {
+        // From here, a bush is about 5 pixels high.
+        match (self, level) {
+            (Self::Object(ObjectKind::Bush), Level::Least) => Some(90.0),
+            (Self::Object(ObjectKind::Bush), Level::Light) => Some(110.0),
+            _ => None,
+        }
+    }
+
+    pub(crate) fn reach(self, level: Level) -> Reach {
+        if matches!(self, Self::Vehicle(_)) {
+            // The light copy keeps the texture, so a light level never needs more.
+            return match level {
+                Level::Least => Reach { whole: 0.1, middle: 30.0 },
+                Level::Light => Reach { whole: 0.2, middle: 40.0 },
+                Level::Medium => Reach { whole: 25.0, middle: 110.0 },
+                Level::Strong => Reach { whole: 60.0, middle: 250.0 },
+                Level::Full => Reach { whole: 120.0, middle: 500.0 },
+            };
+        }
+        if matches!(self, Self::Building(BuildingKind::Villa, 2..)) {
+            // Its barbed wire alone has 1,800 triangles: too many beside the road for a light level.
+            match level {
+                Level::Least => return Reach { whole: 8.0, middle: 65.0 },
+                Level::Light => return Reach { whole: 9.0, middle: 78.0 },
+                _ => {}
+            }
+        }
+        let is_tall = matches!(self, Self::Building(BuildingKind::TwoStorey, _));
+        match (level, self.is_small()) {
+            // Two of them can face each other across a street, with 2,000 triangles each.
+            (Level::Least, false) if is_tall => Reach { whole: 11.0, middle: 65.0 },
+            (Level::Light, false) if is_tall => Reach { whole: 12.0, middle: 78.0 },
+            (Level::Least, true) => Reach { whole: 4.0, middle: 25.0 },
+            // Every packet on the shelves of a shop is a part, so shops are the heaviest of all.
+            (Level::Least, false) if self.sells() => Reach { whole: 9.0, middle: 65.0 },
+            (Level::Least, false) => Reach { whole: 14.0, middle: 65.0 },
+            (Level::Light, true) => Reach { whole: 5.0, middle: 35.0 },
+            (Level::Light, false) if self.sells() => Reach { whole: 11.0, middle: 78.0 },
+            (Level::Light, false) => Reach { whole: 15.0, middle: 78.0 },
+            (Level::Medium, true) => Reach { whole: 40.0, middle: 110.0 },
+            (Level::Medium, false) => Reach { whole: 50.0, middle: 180.0 },
+            (Level::Strong, true) => Reach { whole: 80.0, middle: 250.0 },
+            (Level::Strong, false) => Reach { whole: 140.0, middle: 440.0 },
+            (Level::Full, true) => Reach { whole: 160.0, middle: 500.0 },
+            (Level::Full, false) => Reach { whole: 280.0, middle: 880.0 },
+        }
+    }
+
+    /// The middle of each bulb that lights what it sells, in the space of its `parts`, in metres:
+    /// up from the ground, and in front of the wall. `lamps.rs` makes the light.
+    pub(crate) fn bulbs(self) -> &'static [Vec3] {
+        let (kind, edition) = match self {
+            Self::Building(kind, edition) => (kind, edition),
+            Self::Kiosk => return const { &[Vec3::new(0.0, 1.95, 1.4)] },
+            Self::Workshop => return const { &[Vec3::new(0.0, 2.3, 1.4)] },
+            _ => return &[],
+        };
+        // Each model of a shop has a bulb on a wire here.
+        match (kind, edition) {
+            (BuildingKind::PoliceHut, _) => const { &[Vec3::new(0.0, 1.95, 1.4)] },
+            (BuildingKind::Shop, 0) => const { &[Vec3::new(-0.75, 2.18, 1.93)] },
+            (BuildingKind::Shop, 1) => const { &[Vec3::new(-0.55, 2.02, 2.49)] },
+            (BuildingKind::Shop, 2) => const { &[Vec3::new(0.0, 2.2, 2.21)] },
+            (BuildingKind::Shop, _) => const { &[Vec3::new(-1.55, 2.2, 1.93)] },
+            (BuildingKind::Bar, _) => {
+                const { &[Vec3::new(-1.1, 2.2, 1.76), Vec3::new(1.9, 2.08, 2.36)] }
+            }
+            (BuildingKind::Callbox, _) => const { &[Vec3::new(0.22, 1.86, 0.49)] },
+            (BuildingKind::Stall, 0) => const { &[Vec3::new(0.3, 1.86, 0.8)] },
+            (BuildingKind::Stall, _) => const { &[Vec3::new(0.3, 1.86, 0.78)] },
+            (BuildingKind::Kitchen, _) => const { &[Vec3::new(0.2, 1.9, 1.15)] },
+            // On the pole of the parasol, but for the stand of cloth, which has its own.
+            (BuildingKind::Goods, 0) => const { &[Vec3::new(-1.2, 1.7, 0.2)] },
+            (BuildingKind::Goods, 1) => const { &[Vec3::new(-1.0, 1.86, 0.78)] },
+            (BuildingKind::Goods, 2) => const { &[Vec3::new(-1.7, 1.7, 0.1)] },
+            (BuildingKind::Goods, _) => const { &[Vec3::new(-0.6, 1.7, 0.2)] },
+            _ => &[],
+        }
+    }
+
+    /// The parasol that a bulb hangs under. Its cloth lets the light through.
+    pub(crate) fn lit_cloth(self) -> Option<(Vec3, Part)> {
+        let &bulb = self.bulbs().first()?;
+        // A parasol further away than its pole has no bulb.
+        let is_over_it = |part: &Part| {
+            matches!(part, Part::Model(name, place) if name.starts_with("prop-parasol")
+                && place.translation.xz().distance(bulb.xz()) < 0.5)
+        };
+        Some((bulb, self.parts().into_iter().find(is_over_it)?))
+    }
+}
