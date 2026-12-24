@@ -91,3 +91,14 @@ test("someone who walks loads when they first appear, and the goat with the stre
   assert.doesNotMatch(stdout, /models\/zebu/);
   assert.match(stdout, /someone first appears: 2 files/);
 });
+
+test("a tune of the radio loads when a bar is close, and counts in all", (t) => {
+  const { status, stdout } = run("web-size.mjs", folder(t, {
+    "assets/sounds/horn-short.ogg": "horn", "assets/sounds/radio-makossa.ogg": randomBytes(5000),
+  }));
+  assert.equal(status, 0);
+  assert.match(stdout, /sounds\/horn-short\.ogg/);
+  assert.doesNotMatch(stdout, /radio-makossa/);
+  assert.match(stdout, /when a bar is close: 1 tunes, 5\.0 KB/);
+  assert.match(stdout, /In all[^\n]*5\.\d KB/);
+});

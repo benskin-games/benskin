@@ -55,7 +55,6 @@ pub(super) fn spawn_camera(mut commands: Commands) {
         Camera3d::default(),
         Projection::Perspective(PerspectiveProjection { fov: FIELD, ..default() }),
         Tonemapping::None,
-        // It belongs to the tone mapping, and the engine warns about one without the other.
         DebandDither::Disabled,
         seen_by_the_player(),
         place.looking_at(target, Vec3::Y),

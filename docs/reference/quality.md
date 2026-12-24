@@ -47,12 +47,22 @@ It leaves out what looks small from the camera: a person beyond 20 metres, a hou
 Medium, it shows simple copies of the houses.
 
 To make something stir the water, send `Stirs`, or give it `Wades` when it walks. Both are in
-`crates/game/src/stir.rs`.
+`crates/game/src/play/stir.rs`.
 
 On Least and Light, the people, the animals and the handcart that cross the street are plain shapes
 beyond 40 metres. Nearer, light copies with about half the triangles show everyone but the goats and
 the cart. The officers and the bandit are models from 50 metres, before they ask the player to stop.
 The other levels always draw the whole models.
+
+Sellers, grill cooks, night guards, a bike owner and the mechanic work beside the street. Each level
+shows only the nearest of them:
+
+| Level | People at work at once | Up to |
+|---|---|---|
+| Least and Light | 2 | 24 m |
+| Medium | 4 | 60 m |
+| Strong | 8 | 90 m |
+| Full | 12 | 120 m |
 
 Each building, tree and pole has three looks: its whole model, its main parts, and its largest parts.
 The level says from how far each one shows:

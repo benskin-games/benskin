@@ -55,7 +55,7 @@ async function main() {
   if (existsSync(stamp) && readFileSync(stamp, "utf8") === now) return;
 
   const textures = parse(text);
-  console.log(`Bringing ${textures.length} large textures, about 290 MB. This happens once.`);
+  console.log(`Bringing ${textures.length} large textures, about 320 MB. This happens once.`);
   for (const folder of [originals, recipes]) mkdirSync(folder, { recursive: true });
   const names = new Set(textures.map(({ name }) => name));
   for (const old of readdirSync(originals)) {

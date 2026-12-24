@@ -8,6 +8,7 @@
 # file                               commit of benskin-assets                  SHA-256
 bandit-cap-disguised.glb             8bd2155094002628902d2b094d4a20865ab7fa44  e837d5f1b62535a872e69b98fe06d6136d9e7363eae69d51560becf90221bc11
 bandit-cap-revealed.glb              8bd2155094002628902d2b094d4a20865ab7fa44  2cf3e010144bd0101bc73d9e4e5c435d9e28e44469c20d8ecececf12db634462
+bike-owner.glb                       7241a934e59ba2d324aed3f5b8ab702323e3f65f  a855338c536fde8245872b1d6846db567607e3189ca637e15755b2217145227d
 crossing-dog.glb                     708869fca67cb155f2282942711b34cd3b45965f  4bdee7108bd1ddb21f3f4494c3e9f38fb83ee36a7432a9ad72a1156bb1cca4cf
 crossing-dress-girl.glb              8bd2155094002628902d2b094d4a20865ab7fa44  d0f62459cc8fe6dbcc293ea95f0260be8a52356a355e983d4c0af5267d768220
 crossing-football-boy.glb            8bd2155094002628902d2b094d4a20865ab7fa44  c8f02ec408fecb9a9c0260244432dbad4e12f96777d9b6de04380f9872c38f60
@@ -21,9 +22,16 @@ crossing-street-seller.glb           8bd2155094002628902d2b094d4a20865ab7fa44  0
 crossing-tyre-boy.glb                8bd2155094002628902d2b094d4a20865ab7fa44  236ddbded9463e2080f7350c62cf677a24f81e9f75a53bcdf5f4417704e1654d
 driver.glb                           821eddcc3a8422868689024de02146d9697cd50a  d3ffe90a70406a4feae2a5028aedbfc2937f5f657cf0f478499f8e0110afcba8
 goat.glb                             8bd2155094002628902d2b094d4a20865ab7fa44  bfd6946f12852525aea173ff07a73f9b12c37187c3bac9907c2f46f5fc05a67b
+grill-cook.glb                       7241a934e59ba2d324aed3f5b8ab702323e3f65f  5ef66d4920b779cf67c4c5285d82b0f1fc6a9a4946461bfb44b5fb34e830f0cd
+grill-cook-green.png                 7241a934e59ba2d324aed3f5b8ab702323e3f65f  57eb260f8bfb7b568b41a400c2c23a234c163d325ddf6b1dd151e86ca80bf378
+grill-cook-white.png                 7241a934e59ba2d324aed3f5b8ab702323e3f65f  c886b31bbeb5ce0d82afa0ef68b457f452f78dc1be84113579418c8422306237
 handcart.glb                         91315c775c63570b19370fce6be5e3f692ead085  8ef4d3ded7777dd5cd090924b66ad0a490182f5566a8dbbf27ff2f7ea2bcf02d
 handcart-pusher.glb                  8bd2155094002628902d2b094d4a20865ab7fa44  0d650da62d63391a80aaf61bda25a1fa809acbb0697620a34fa3e0f66c64ff40
 hen.glb                              8bd2155094002628902d2b094d4a20865ab7fa44  a6b981d1761da087a3240e61278df9d5ccbc367dbe6e877372d149bdb5c8279a
+mechanic.glb                         7241a934e59ba2d324aed3f5b8ab702323e3f65f  7b3fc523474ec2c0bc3d9d5feee3f11ae230e51d9f016b1049e1332eb61b0178
+night-guard.glb                      7241a934e59ba2d324aed3f5b8ab702323e3f65f  9f91ba7e0158398b744390c3b9fe961ec192c9a33fbeef2a1055f6a9f4e17e1b
+night-guard-navy.png                 7241a934e59ba2d324aed3f5b8ab702323e3f65f  8d185cc959fa5f1d463731526ca28e91d8e78c636755f4546f2b4bc2c972b8c8
+night-guard-olive.png                7241a934e59ba2d324aed3f5b8ab702323e3f65f  55823c07c4c59d32696470bc4829471770d1d684d66ce3b5828a3a823e00e4bd
 passenger-businesswoman.glb          8bd2155094002628902d2b094d4a20865ab7fa44  aaad0e3b3d08c7693ff7f9dd0c7a3d63848b790050e13c28b632fe759925788a
 passenger-goat-owner.glb             8bd2155094002628902d2b094d4a20865ab7fa44  c7cefbee7f6cc971d6bc6888917961bab04df48b25a58ee6d8c04c9a1f6edcbc
 passenger-grandfather.glb            8bd2155094002628902d2b094d4a20865ab7fa44  f57f4a19befa0cade550a9236c43f933468f8c72b8655c7abe829ca2d3f5c28c
@@ -72,10 +80,14 @@ prop-truck.glb                       91315c775c63570b19370fce6be5e3f692ead085  0
 prop-truck-blue.png                  3af6a48eea17e11b3bf183c224361858db39c5bb  696a41fd841204f082285cf70e6dd9c4cb9c8ceae5a812f40a79480d628eac75
 prop-truck-red.png                   3af6a48eea17e11b3bf183c224361858db39c5bb  76ccc4625e400f085bd8922da714c79236890deb7b0f59c5ab45c0d8b1463d74
 prop-truck-yellow.png                3af6a48eea17e11b3bf183c224361858db39c5bb  0570128ed575fd481884525c3bc498aa61186eda132b2e4d11bdb397bb3758c4
-rider-elder.glb                      877d26abbda7f30a825ffa502d624c2f44f961e5  f102eec2a3ec653aba9665dd11043bbd12864ffa5bd7c241d306d30ce88a61b3
-rider-football.glb                   877d26abbda7f30a825ffa502d624c2f44f961e5  d3f9da03d0061acfc180ad04d5c8e2356fd78af4dc675fa17a26db70a164a72e
-rider-rival.glb                      877d26abbda7f30a825ffa502d624c2f44f961e5  d4f2dc82d95b42dd0232deaa74891294efdb788326d1a278038c3f30bac6189f
-rider-woman.glb                      877d26abbda7f30a825ffa502d624c2f44f961e5  aeea0bfa798986be343b9fc2ee5e0a09228b2df87dc40cee1c6a71ac33ffa627
+rider-elder.glb                      f567654dccf889f3fc66bae304cdecbd69aa9bc0  66b1b1cbfa99022dd4832aaf397c272340de5c738c1a824002fa8c8625a7be9a
+rider-football.glb                   f567654dccf889f3fc66bae304cdecbd69aa9bc0  d3a0e36db7033e7ad94a3698796b551754ef6b817dfd0f2ab238c579bfa4e8f2
+rider-rival.glb                      f567654dccf889f3fc66bae304cdecbd69aa9bc0  91baccaff45bcde62cdbc92ad8409051910dd42a5273961924aea38d131f8d2d
+rider-woman.glb                      f567654dccf889f3fc66bae304cdecbd69aa9bc0  8f59839d3db4b26ff6e280636a2efefa4cb9525fc3915c579a95039c858673a4
+stall-owner.glb                      7241a934e59ba2d324aed3f5b8ab702323e3f65f  e6def634ff8aded4567d0181ea87241cd7216964046873204355600d0e932fea
+stall-owner-clay.png                 7241a934e59ba2d324aed3f5b8ab702323e3f65f  485bc8c73cde87f9ae5be6e58f77ac72d0193bf11689664f47175bcabb1ae67d
+stall-owner-indigo.png               7241a934e59ba2d324aed3f5b8ab702323e3f65f  5f90c1bf46358fd60fc52581a249f43d37e6dc57b5fc1c764863c4971bca55a3
+stall-owner-sunday.png               7241a934e59ba2d324aed3f5b8ab702323e3f65f  78dbcba54d15a4a67b184466c849af02c14b8fb682bdc45fad9e56e6e2a896df
 uniform-corrupt.glb                  8bd2155094002628902d2b094d4a20865ab7fa44  809848a567de59d09b81407a30f4c2388588245170706140a5e893263baf7130
 uniform-corrupt-gendarme.png         8bd2155094002628902d2b094d4a20865ab7fa44  66a60573326dfeab1033dc6a6d13f000f7dc5786bb788453c1cc9ec9a12605e1
 uniform-corrupt-intervention.png     8bd2155094002628902d2b094d4a20865ab7fa44  11ab2ab245628297420c6d955c63ca8c1b8bdd632afe33f2032bf39e0fa55bda
