@@ -1,21 +1,12 @@
 # Files of code that may still be over 400 lines. Never add one: split it instead.
 # Remove a file here in the pull request that splits it.
 
-crates/game/src/bike_motion.rs
 crates/game/src/ground.rs
-crates/game/src/hud.rs
-crates/game/src/look.rs
-crates/game/src/mini_map.rs
 crates/game/src/puffs.rs
 crates/game/src/riders.rs
 crates/game/src/settings_page.rs
-crates/game/src/soup.rs
 crates/game/tests/settings_page.rs
 crates/sim/src/day.rs
 
 # These are over 400 lines only in a pull request that was open when the limit came.
 crates/game/src/lamps.rs #215
-crates/game/src/parts_view.rs #205
-crates/game/src/photo.rs #207
-crates/game/src/sound.rs #161
-crates/game/src/town_look.rs #156

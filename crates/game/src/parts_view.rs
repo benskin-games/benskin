@@ -6,9 +6,7 @@
 //! nothing blinks at the first hit. The boxes that stand in for the bike have only a wheel to bend.
 
 use benskin_sim::parts::{Broken, Part};
-use bevy::{
-    camera::primitives::Aabb, mesh::VertexAttributeValues, prelude::*, transform::TransformSystems,
-};
+use bevy::{camera::primitives::Aabb, prelude::*, transform::TransformSystems};
 
 use crate::{
     bike::Bike,
@@ -19,11 +17,14 @@ use crate::{
     pieces::{self, Lost, Thrown},
 };
 
+mod bent;
+
+use bent::{BUCKLED, bend, bend_parts, buckle};
+
 const BROKEN_MODEL: &str = "models/bike-broken.glb";
 /// Where the origin of that model is on the model of the bike: `docs/reference/recipes.md` of
 /// `benskin-assets` says so.
 const BROKEN_PLACE: Vec3 = Vec3::new(-0.031, 0.176, 0.060);
-
 /// The parts of the bike that another shape replaces, and the number of its mesh in the file.
 const REPLACED: [(Part, &str, usize); 4] = [
     (Part::Seat, "seat", 0),
@@ -31,32 +32,8 @@ const REPLACED: [(Part, &str, usize); 4] = [
     (Part::Mirror, "mirror_left", 2),
     (Part::Mudguard, "mudguard_front", 3),
 ];
-
-/// The parts that a hit bends out of their place: the point that still holds each one, inside the
-/// part, and its turn around `x`, `y` and `z`, in radians.
-const BENT: [(Part, &str, Vec3, Vec3); 4] = [
-    // It hangs from its fixing, and looks at the road.
-    (Part::Headlamp, "headlamp", Vec3::ZERO, Vec3::new(0.35, 0.3, 0.6)),
-    // The camera behind the bike sees the rack.
-    (Part::Seat, "rack", Vec3::new(0.60, 0.76, 0.0), Vec3::new(0.5, 0.15, -0.45)),
-    (Part::Mudguard, "guard_front", Vec3::new(-0.2, 0.32, 0.0), Vec3::new(0.0, 0.25, 0.14)),
-    (Part::Wheel, "guard_right", Vec3::new(0.45, 0.6, -0.16), Vec3::new(-0.35, 0.0, 0.2)),
-];
-
 /// The parts that fall off.
 const GONE: [(Part, &str); 1] = [(Part::Seat, "side_cover_left")];
-
-/// The parts of a wheel that a hit buckles.
-const BUCKLED: [&str; 2] = ["wheel_front", "tyre_front"];
-/// How far the edge of a buckled wheel is out of its plane, in metres.
-const BUCKLE: f32 = 0.075;
-/// How deep the dent in its edge is, and half the angle that it covers, in metres and radians.
-const DENT: (f32, f32) = (0.08, 0.7);
-/// Radius of the edge of the wheel, in metres.
-const EDGE: f32 = 0.31;
-
-/// Angle of a bent wheel or mudguard, in radians.
-const ASKEW: f32 = 0.2;
 
 /// A part that the bike moves in every frame, and that bends from there.
 #[derive(Component)]
@@ -271,65 +248,6 @@ fn buckle_the_wheel(
     }
 }
 
-/// Bends what broke out of its place, and puts what was repaired back. It runs last, and notes what
-/// the bike now shows.
-fn bend(
-    bike: Single<&Damage, With<Bike>>,
-    mut looks: Query<(Entity, &mut Shown)>,
-    children: Query<&Children>,
-    mut parts: Query<(&Name, &AtRest, &mut Transform)>,
-) {
-    for (look, mut shown) in &mut looks {
-        if shown.0 == bike.0 {
-            continue;
-        }
-        shown.0 = bike.0;
-        for entity in children.iter_descendants(look) {
-            let Ok((name, rest, mut place)) = parts.get_mut(entity) else { continue };
-            for (part, _, held, turn) in BENT.into_iter().filter(|it| it.1 == name.as_str()) {
-                let turn = if bike.0.has(part) { around(held, turn) } else { Transform::IDENTITY };
-                *place = rest.here * turn;
-            }
-        }
-    }
-}
-
-/// A turn that leaves `held` where it is.
-fn around(held: Vec3, turn: Vec3) -> Transform {
-    let turn = Quat::from_euler(EulerRot::XYZ, turn.x, turn.y, turn.z);
-    Transform::from_translation(held - turn * held).with_rotation(turn)
-}
-
-/// Bends a wheel that turns around `z` out of its plane, and dents its edge.
-fn buckle(wheel: &mut Mesh) {
-    let Ok(VertexAttributeValues::Float32x3(corners)) =
-        wheel.try_attribute_mut(Mesh::ATTRIBUTE_POSITION)
-    else {
-        return;
-    };
-    for corner in corners {
-        *corner = buckled(Vec3::from_array(*corner)).to_array();
-    }
-}
-
-fn buckled(corner: Vec3) -> Vec3 {
-    let out = corner.xy().length() / EDGE;
-    let angle = corner.y.atan2(corner.x);
-    let (depth, half) = DENT;
-    let dent = depth * out.powi(3) * (1.0 - (angle / half).powi(2)).max(0.0);
-    let flat = corner.xy() - corner.xy().normalize_or_zero() * dent;
-    flat.extend(corner.z + BUCKLE * out.powi(2) * (2.0 * angle).cos())
-}
-
-/// `BikeMotionPlugin` places each of these parts again in every frame. They bend from there.
-fn bend_parts(bike: Single<&Damage, With<Bike>>, mut parts: Query<(&Fragile, &mut Transform)>) {
-    for (Fragile(part), mut place) in &mut parts {
-        if bike.0.has(*part) {
-            place.rotate_local_x(ASKEW);
-        }
-    }
-}
-
 /// The part of the model that breaks into fragments, and the one that flies off whole.
 fn lost(part: Part) -> (&'static str, Option<&'static str>) {
     match part {
@@ -375,36 +293,4 @@ fn throw_pieces(
 }
 
 #[cfg(test)]
-mod tests {
-    use std::f32::consts::TAU;
-
-    use super::*;
-
-    #[test]
-    fn every_broken_part_shows() {
-        for part in Part::ALL {
-            let shows = REPLACED.iter().any(|it| it.0 == part) || part == Part::Wheel;
-            assert!(shows, "{part:?}");
-        }
-    }
-
-    #[test]
-    fn a_bent_part_still_hangs_from_what_holds_it() {
-        for (_, name, held, turn) in BENT {
-            let bent = around(held, turn);
-            assert!((bent * held).distance(held) < 1e-6, "{name}");
-            assert!(bent.rotation.angle_between(Quat::IDENTITY) > 0.2, "{name}");
-        }
-    }
-
-    #[test]
-    fn a_buckled_wheel_keeps_its_hub_and_loses_its_shape() {
-        assert_eq!(buckled(Vec3::new(0.0, 0.0, 0.03)), Vec3::new(0.0, 0.0, 0.03));
-        let edge = (0..36u8).map(|step| Vec2::from_angle(f32::from(step) / 36.0 * TAU) * EDGE);
-        let edge: Vec<_> = edge.map(|at| buckled(at.extend(0.0))).collect();
-        let far = |at: &Vec3| at.xy().length();
-        let out = edge.iter().map(|at| at.z.abs()).fold(0.0, f32::max);
-        assert!(edge.iter().any(|at| far(at) < EDGE - 0.04) && (0.06..0.08).contains(&out));
-        assert!(edge.iter().all(|at| far(at) <= EDGE + 1e-4), "it would go into the ground");
-    }
-}
+mod tests;

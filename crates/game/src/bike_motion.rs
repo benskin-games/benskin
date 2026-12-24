@@ -12,10 +12,16 @@ use bevy::{prelude::*, transform::TransformSystems};
 
 use crate::{
     bike::{self, Bike, Controls, Feel, Fitted, Hands, WHEELBASE, Wobbling, heading},
-    bike_view::{BikeLook, HasParts, Seated},
-    client::{self, Client},
+    bike_view::Seated,
     weather::Day,
 };
+
+mod parts;
+mod spring;
+
+pub(crate) use parts::{MovingPart, move_the_parts, move_the_people};
+use parts::{Part, find_the_parts, lean, seat_the_clients};
+use spring::Spring;
 
 /// Radius of a wheel of the model, in metres.
 const WHEEL_RADIUS: f32 = 0.31;
@@ -23,32 +29,26 @@ const WHEEL_RADIUS: f32 = 0.31;
 const HARD_BRAKE: f32 = 0.9;
 /// A bike slower than this is not braking any more, in metres per second.
 const STOPPED: f32 = 0.1;
-
 /// Below this speed, the handlebar turns as it does at this speed, in metres per second.
 const SLOWEST_STEERING: f32 = 0.5;
 /// How fast the handlebar follows the hands, per second.
 const STEERING_RATE: f32 = 14.0;
-
 const GRAVITY: f32 = 9.81;
 /// Share of the lean of a real bike in the same turn. All of it would lay the bike down.
 const LEAN_SHARE: f32 = 0.45;
 const LEANING: Spring = Spring { swing: 8.0, calm: 0.8, most: 0.6 };
-
 /// The body goes up and down on its wheels, in metres.
 const SUSPENSION: Spring = Spring { swing: 14.0, calm: 0.35, most: 0.07 };
-
 /// How far people sway for each metre per second that the bike loses at once, in radians per
 /// second.
 const SWAY: f32 = 1.3;
 const SWAYING: Spring = Spring { swing: 8.0, calm: 0.6, most: 0.35 };
-
 /// A jolt under this one throws nobody up, in metres per second.
 const FIRM_SEAT: f32 = 0.8;
 /// Share of a jolt that throws people up.
 const THROWN: f32 = 0.5;
 /// Nobody is thrown up faster, in metres per second.
 const FASTEST_THROW: f32 = 1.5;
-
 /// Angle of the stand once it is folded, towards the back, in radians.
 const FOLDED: f32 = FRAC_PI_2;
 /// How fast the stand folds, in radians per second.
@@ -58,32 +58,11 @@ const FOLDING: f32 = 6.0;
 #[derive(Component)]
 pub struct OnStand;
 
-/// Something that swings around a place and calms down.
-struct Spring {
-    /// How fast it swings, in radians per second.
-    swing: f32,
-    /// How fast it calms down: at 1, it no longer swings.
-    calm: f32,
-    /// It never goes further.
-    most: f32,
-}
-
 /// Where a spring is, and how fast it moves.
 #[derive(Debug, Clone, Copy, Default, PartialEq)]
 struct Swinging {
     at: f32,
     rate: f32,
-}
-
-impl Spring {
-    /// The spring a moment later, pulled to `target` and pushed at once by `push`.
-    fn later(&self, from: Swinging, target: f32, push: f32, seconds: f32) -> Swinging {
-        let pull = self.swing * self.swing * (target - from.at);
-        let rate = from.rate + push + (pull - 2.0 * self.calm * self.swing * from.rate) * seconds;
-        let wanted = from.at + rate * seconds;
-        let at = wanted.clamp(-self.most, self.most);
-        Swinging { at, rate: if at == wanted { rate } else { 0.0 } }
-    }
 }
 
 /// What the motion reads of a bike.
@@ -283,43 +262,6 @@ impl Moving {
     }
 }
 
-/// A part that moves, of the model or of the boxes.
-#[derive(Component, Debug, Clone, Copy)]
-pub(crate) struct MovingPart {
-    part: Part,
-    rest: Transform,
-    /// How far the part slides along what holds it to go up by one metre: the fork is tilted.
-    slide: f32,
-}
-
-#[derive(Debug, Clone, Copy, PartialEq, Eq)]
-enum Part {
-    /// It also holds the fork, the front wheel and the front mudguard.
-    Handlebar,
-    Wheel,
-    Mudguard,
-    Stand,
-}
-
-impl Part {
-    fn named(name: &str) -> Option<Self> {
-        match name {
-            "handlebar" => Some(Self::Handlebar),
-            "wheel_front" | "wheel_rear" => Some(Self::Wheel),
-            "mudguard_front" => Some(Self::Mudguard),
-            "stand" => Some(Self::Stand),
-            _ => None,
-        }
-    }
-}
-
-impl MovingPart {
-    /// Where the part is at rest, inside what holds it.
-    pub(crate) fn rest(&self) -> Transform {
-        self.rest
-    }
-}
-
 /// Moves what `BikeViewPlugin` shows, and the clients.
 pub struct BikeMotionPlugin;
 
@@ -338,31 +280,6 @@ impl Plugin for BikeMotionPlugin {
 fn watch(mut commands: Commands, bikes: Query<Entity, Added<Bike>>) {
     for bike in &bikes {
         commands.entity(bike).insert(Moving::default());
-    }
-}
-
-/// A part that a model does not have simply does not move.
-fn find_the_parts(
-    mut commands: Commands,
-    looks: Query<Entity, Added<HasParts>>,
-    children: Query<&Children>,
-    parts: Query<(&Name, &Transform, &ChildOf)>,
-    holders: Query<&Transform>,
-) {
-    for look in &looks {
-        for entity in children.iter_descendants(look) {
-            let Ok((name, &rest, holder)) = parts.get(entity) else { continue };
-            let Some(part) = Part::named(name) else { continue };
-            let up = holders.get(holder.parent()).map_or(1.0, |holder| holder.up().y);
-            commands.entity(entity).insert(MovingPart { part, rest, slide: up.recip() });
-        }
-    }
-}
-
-fn seat_the_clients(mut commands: Commands, clients: Query<(Entity, &Transform), Added<Client>>) {
-    for (client, place) in &clients {
-        let seat = place.translation + Vec3::Y * (bike::SIZE.y - client::SIZE.y) / 2.0;
-        commands.entity(client).insert(Seated { seat, height: client::SIZE.y });
     }
 }
 
@@ -399,222 +316,5 @@ fn step(
     }
 }
 
-fn lean(
-    time: Res<Time<Fixed>>,
-    bikes: Query<&Moving>,
-    mut looks: Query<(&mut Transform, &ChildOf), With<BikeLook>>,
-) {
-    for (mut look, bike) in &mut looks {
-        let Ok(moving) = bikes.get(bike.parent()) else { continue };
-        *look = moving.shown(time.overstep_fraction()).look();
-    }
-}
-
-pub(crate) fn move_the_people(
-    time: Res<Time<Fixed>>,
-    bikes: Query<&Moving>,
-    mut people: Query<(&mut Transform, &Seated, &ChildOf)>,
-) {
-    for (mut person, seated, bike) in &mut people {
-        let Ok(moving) = bikes.get(bike.parent()) else { continue };
-        *person = moving.shown(time.overstep_fraction()).person(*seated);
-    }
-}
-
-pub(crate) fn move_the_parts(
-    time: Res<Time<Fixed>>,
-    bikes: Query<&Moving>,
-    holders: Query<&ChildOf>,
-    mut parts: Query<(Entity, &MovingPart, &mut Transform)>,
-) {
-    for (entity, part, mut place) in &mut parts {
-        let bike = holders.iter_ancestors(entity).find_map(|holder| bikes.get(holder).ok());
-        let Some(moving) = bike else { continue };
-        *place = moving.shown(time.overstep_fraction()).part(part);
-    }
-}
-
 #[cfg(test)]
-mod tests {
-    use benskin_sim::riding::{TOP_SPEED, turn_rate};
-
-    use super::*;
-
-    const OTHERS: Handling = Handling::OTHERS;
-    const STEP: f32 = 1.0 / 64.0;
-    const FAST: Ride = Ride {
-        speed: TOP_SPEED,
-        climb: 0.0,
-        turning: 0.0,
-        steer: 0.0,
-        handling: OTHERS,
-        throttle: 1.0,
-        on_stand: false,
-    };
-
-    /// The motion once the bike has ridden like this for some seconds.
-    fn after(from: Motion, ride: Ride, seconds: f32) -> Motion {
-        (0..(seconds / STEP) as u32).fold(from, |motion, _| motion.later(&ride, STEP))
-    }
-
-    fn riding() -> Motion {
-        after(Motion::default(), FAST, 5.0)
-    }
-
-    fn in_a_turn(speed: f32, steer: f32) -> Ride {
-        Ride { speed, steer, turning: turn_rate(speed, steer), ..FAST }
-    }
-
-    /// The poses that follow a change of ride.
-    fn poses(ride: Ride, seconds: f32) -> Vec<Pose> {
-        let mut motion = riding();
-        (0..(seconds / STEP) as u32)
-            .map(|_| {
-                motion = motion.later(&ride, STEP);
-                motion.pose()
-            })
-            .collect()
-    }
-
-    #[test]
-    fn a_wheel_turns_once_for_each_length_of_its_edge() {
-        let ride = Ride { speed: TAU * WHEEL_RADIUS / 4.0, ..FAST };
-        let quarter = after(Motion::default(), ride, 1.0).pose().roll;
-        assert!((quarter - TAU / 4.0).abs() < 1e-3, "{quarter}");
-    }
-
-    #[test]
-    fn a_wheel_rolls_back_in_reverse() {
-        let back = after(Motion::default(), Ride { speed: -0.1, throttle: -1.0, ..FAST }, 1.0);
-        assert!(back.pose().roll > PI, "{}", back.pose().roll);
-    }
-
-    #[test]
-    fn a_hard_brake_locks_the_wheels() {
-        let before = riding();
-        let after = after(before, Ride { throttle: -1.0, ..FAST }, 0.5);
-        assert_eq!(before.pose().roll, after.pose().roll);
-    }
-
-    #[test]
-    fn a_soft_brake_lets_the_wheels_roll() {
-        let before = riding();
-        let after = before.later(&Ride { throttle: -0.5, ..FAST }, STEP);
-        assert!(before.pose().roll != after.pose().roll);
-    }
-
-    #[test]
-    fn the_front_wheel_points_along_the_path() {
-        for speed in [2.0, 6.0, TOP_SPEED] {
-            let ride = in_a_turn(speed, 1.0);
-            let angle = after(Motion::default(), ride, 2.0).pose().handlebar;
-            let path = (WHEELBASE * ride.turning / speed).atan();
-            assert!((angle - path).abs() < 1e-3, "{angle} is not {path} at {speed} m/s");
-        }
-    }
-
-    #[test]
-    fn the_handlebar_turns_the_same_way_in_reverse() {
-        assert!(
-            steering_angle(&OTHERS, -3.0, 1.0) > 0.0 && steering_angle(&OTHERS, -3.0, -1.0) < 0.0
-        );
-    }
-
-    #[test]
-    fn the_handlebar_turns_before_the_bike_moves() {
-        assert!(steering_angle(&OTHERS, 0.0, 1.0) > 0.3);
-    }
-
-    #[test]
-    fn the_bike_leans_into_a_turn_and_more_at_speed() {
-        let lean =
-            |speed, steer| after(Motion::default(), in_a_turn(speed, steer), 2.0).pose().lean;
-        assert!(lean(5.0, 1.0) > 0.1 && lean(TOP_SPEED, 1.0) > lean(5.0, 1.0));
-        assert!((lean(5.0, 1.0) + lean(5.0, -1.0)).abs() < 1e-6);
-        assert!(lean(TOP_SPEED, 1.0) < LEANING.most);
-    }
-
-    #[test]
-    fn a_left_lean_tips_the_bike_to_the_left_around_its_wheels() {
-        let look = Pose { lean: 0.3, ..Pose::default() }.look();
-        assert!((look * Vec3::Y).x < -0.2);
-        assert_eq!(look.translation, Vec3::NEG_Y * bike::SIZE.y / 2.0);
-    }
-
-    #[test]
-    fn a_landing_presses_the_body_down_then_the_bike_calms() {
-        let landing = Motion { climb: -2.0, ..riding() };
-        let landed = after(landing, FAST, 0.1);
-        assert!(landed.pose().body < -0.02, "{}", landed.pose().body);
-        let calm = after(landed, FAST, 2.0).pose();
-        assert!(calm.body.abs() < 1e-3 && calm.hop == 0.0, "{calm:?}");
-    }
-
-    #[test]
-    fn the_hardest_landing_stays_inside_the_suspension() {
-        let mut motion = Motion { climb: -20.0, ..riding() };
-        for _ in 0..200 {
-            motion = motion.later(&FAST, STEP);
-            assert!(motion.pose().body.abs() <= SUSPENSION.most);
-            assert!(motion.pose().hop < 0.12, "{} m", motion.pose().hop);
-        }
-    }
-
-    #[test]
-    fn people_jump_on_a_bump_and_land_on_their_seat() {
-        let jump = poses(Ride { climb: 2.0, ..FAST }, 1.0);
-        assert!(jump.iter().any(|pose| pose.hop > 0.01));
-        assert!(jump.iter().all(|pose| pose.hop >= 0.0));
-        assert_eq!(jump.last().map(|pose| pose.hop), Some(0.0));
-    }
-
-    #[test]
-    fn nobody_jumps_on_a_small_bump() {
-        let ride = poses(Ride { climb: 0.6, ..FAST }, 1.0);
-        assert!(ride.iter().all(|pose| pose.hop == 0.0));
-    }
-
-    #[test]
-    fn people_bend_forward_under_the_brakes_and_sit_up_after() {
-        let mut motion = riding();
-        let mut ride = Ride { throttle: -1.0, ..FAST };
-        while ride.speed > 0.0 {
-            ride.speed = benskin_sim::riding::next_speed(ride.speed, -1.0, STEP).max(0.0);
-            motion = motion.later(&ride, STEP);
-        }
-        assert!(motion.pose().sway > 0.1, "{}", motion.pose().sway);
-        assert!(after(motion, ride, 3.0).pose().sway.abs() < 1e-3);
-    }
-
-    #[test]
-    fn a_bent_head_is_ahead_of_its_seat() {
-        let seated = Seated { seat: Vec3::Y, height: 1.0 };
-        let person = Pose { sway: 0.3, ..Pose::default() }.person(seated);
-        assert!((person * (Vec3::Y / 2.0)).z < -0.2);
-        assert!((person * (Vec3::NEG_Y / 2.0)).distance(Vec3::Y * 0.5) < 1e-6);
-    }
-
-    #[test]
-    fn people_lean_with_the_bike() {
-        let pose = Pose { lean: 0.3, body: 0.02, ..Pose::default() };
-        let person = pose.person(Seated { seat: Vec3::Y, height: 1.0 });
-        assert!((person * (Vec3::NEG_Y / 2.0)).distance(pose.look() * Vec3::Y) < 1e-6);
-        assert!(person.rotation.angle_between(pose.look().rotation) < 1e-3);
-    }
-
-    #[test]
-    fn the_stand_goes_down_when_the_driver_gets_off_and_up_again() {
-        let parked = Ride { speed: 0.0, throttle: 0.0, on_stand: true, ..FAST };
-        let down = after(Motion::default(), parked, 1.0);
-        assert_eq!(down.pose().stand, 0.0);
-        assert_eq!(after(down, Ride { on_stand: false, ..parked }, 1.0).pose().stand, FOLDED);
-    }
-
-    #[test]
-    fn a_wheel_never_rolls_back_between_two_steps() {
-        let last = Pose { roll: TAU - 0.1, ..Pose::default() };
-        let next = Pose { roll: 0.3, ..Pose::default() };
-        let halfway = last.towards(next, 0.5).roll;
-        assert!((halfway - TAU - 0.1).abs() < 1e-5, "{halfway}");
-    }
-}
+mod tests;
