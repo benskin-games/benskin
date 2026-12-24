@@ -282,7 +282,7 @@ fn blow(
 ) {
     let seconds = time.delta_secs();
     let puffs = &mut *puffs;
-    puffs.most = tier.map_or(PUFFS, |tier| tier.0.settings().puffs);
+    puffs.most = tier.map_or(PUFFS, |tier| tier.level().settings().puffs);
     puffs.step(seconds);
     let on_the_ground = |at: Vec2| Vec3::new(at.x, shape.0.height(at.x, at.y), at.y);
 
@@ -411,7 +411,7 @@ fn draw(
 
 #[cfg(test)]
 mod tests {
-    use benskin_sim::quality::Quality;
+    use benskin_sim::quality::Level;
 
     use super::*;
 
@@ -420,14 +420,14 @@ mod tests {
     }
 
     #[test]
-    fn no_more_puffs_live_than_the_tier_can_pay_for() {
-        for tier in Quality::ALL {
-            let most = tier.settings().puffs;
+    fn no_more_puffs_live_than_the_level_can_pay_for() {
+        for level in Level::ALL {
+            let most = level.settings().puffs;
             let mut puffs = puffs(most);
             for _ in 0..2 * most {
                 puffs.dust(Vec3::ZERO, Vec3::NEG_Z * 10.0, 0.5);
             }
-            assert_eq!(puffs.alive.len(), usize::from(most), "{tier:?}");
+            assert_eq!(puffs.alive.len(), usize::from(most), "{level:?}");
         }
     }
 

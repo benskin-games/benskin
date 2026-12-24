@@ -8,7 +8,7 @@ use crate::{
     crossing::Crosser,
     pedestrians::Pedestrian,
     view::{CHARCOAL, CREAM, RIPE_PLANTAIN, painted},
-    walking::{Going, Model, Rolls, StandIn, Variant},
+    walking::{Going, Model, Rolls, StandIn, Variant, ZEBU},
 };
 
 // The approved colours, from `style/palette.toml` in the `benskin-assets` repository.
@@ -16,9 +16,9 @@ const SKIN: Color = Color::srgb_u8(0x6b, 0x32, 0x19);
 const BLUE: Color = Color::srgb_u8(0x2f, 0x62, 0xa8);
 const LIGHT_BLUE: Color = Color::srgb_u8(0x9e, 0xc7, 0xe0);
 const GREEN: Color = Color::srgb_u8(0x3f, 0x7d, 0x3a);
-const RED: Color = Color::srgb_u8(0xc8, 0x36, 0x2b);
-const EARTH: Color = Color::srgb_u8(0xa8, 0x53, 0x2b);
-const KHAKI: Color = Color::srgb_u8(0xc9, 0x8b, 0x5e);
+pub(crate) const RED: Color = Color::srgb_u8(0xc8, 0x36, 0x2b);
+pub(crate) const EARTH: Color = Color::srgb_u8(0xa8, 0x53, 0x2b);
+pub(crate) const KHAKI: Color = Color::srgb_u8(0xc9, 0x8b, 0x5e);
 
 /// Where the middle of the cart is, and where the man stands who pushes it, behind the middle of
 /// both, in metres. His hands are on the bar when he stands 1.3 m behind the middle of the cart.
@@ -101,7 +101,10 @@ fn models(who: Who, look: u8) -> Vec<(Model, Transform)> {
     let at =
         |model: Model, z| (model, Transform::from_xyz(0.0, ground, z).with_rotation(model.ahead()));
     match who {
-        Who::Zebu => vec![at(Model::Zebu, 0.0)],
+        Who::Zebu => {
+            let (model, place) = at(Model::Zebu, 0.0);
+            vec![(model, place.with_scale(Vec3::splat(ZEBU)))]
+        }
         Who::Hen => vec![at(Model::Hen, 0.0)],
         Who::Chick => {
             let (model, place) = at(Model::Hen, 0.0);
@@ -171,12 +174,15 @@ fn gait(who: Who, phase: f32) -> Transform {
 }
 
 /// A box of this size and colour, with its middle at `at`.
-type Block = ([f32; 3], Color, [f32; 3]);
+pub(crate) type Block = ([f32; 3], Color, [f32; 3]);
 
 /// The shape of someone who looks towards -z, with their middle at half their height.
 fn figure(who: Who, look: u8) -> Mesh {
-    let [_, height, _] = who.size();
-    let blocks = blocks(who, look);
+    built(blocks(who, look), who.size()[1])
+}
+
+/// One mesh of these boxes, for someone this tall.
+pub(crate) fn built(blocks: Vec<Block>, height: f32) -> Mesh {
     let mut figure = Mesh::from(Cuboid::from_size(Vec3::ZERO));
     for (at, (size, color, middle)) in blocks.into_iter().enumerate() {
         let from_the_ground = Vec3::from(middle) - Vec3::Y * height / 2.0;
@@ -218,7 +224,7 @@ fn bag(height: f32) -> Block {
     ([0.28, 0.34, 0.16], CHARCOAL, [0.0, height * 0.68, 0.2])
 }
 
-fn blocks(who: Who, look: u8) -> Vec<Block> {
+pub(crate) fn blocks(who: Who, look: u8) -> Vec<Block> {
     let [length, height, width] = who.size();
     match (who, look) {
         // A mother in a wrapper, with her baby on her back.
@@ -310,23 +316,23 @@ fn blocks(who: Who, look: u8) -> Vec<Block> {
 
 /// A humped back, a low neck and long horns.
 fn zebu(coat: Color) -> Vec<Block> {
-    let leg = |x, z| ([0.14, 0.7, 0.16], coat, [x, 0.35, z]);
+    let leg = |x, z| ([0.16, 0.8, 0.18], coat, [x, 0.4, z]);
     let horn = |side: f32| {
         [
-            ([0.3, 0.07, 0.07], KHAKI, [side * 0.25, 1.42, -0.95]),
-            ([0.07, 0.4, 0.07], KHAKI, [side * 0.4, 1.6, -0.95]),
+            ([0.34, 0.08, 0.08], KHAKI, [side * 0.29, 1.63, -1.09]),
+            ([0.08, 0.46, 0.08], KHAKI, [side * 0.46, 1.84, -1.09]),
         ]
     };
     let mut blocks = vec![
-        ([0.6, 0.6, 1.4], coat, [0.0, 1.0, 0.1]),
-        ([0.3, 0.25, 0.35], coat, [0.0, 1.4, -0.35]),
-        ([0.26, 0.32, 0.45], coat, [0.0, 1.25, -0.8]),
-        ([0.2, 0.18, 0.12], SKIN, [0.0, 1.15, -1.02]),
-        ([0.05, 0.6, 0.05], SKIN, [0.0, 0.9, 0.83]),
-        leg(-0.2, -0.45),
-        leg(0.2, -0.45),
-        leg(-0.2, 0.65),
-        leg(0.2, 0.65),
+        ([0.69, 0.69, 1.61], coat, [0.0, 1.15, 0.11]),
+        ([0.34, 0.29, 0.4], coat, [0.0, 1.61, -0.4]),
+        ([0.3, 0.37, 0.52], coat, [0.0, 1.44, -0.92]),
+        ([0.23, 0.21, 0.14], SKIN, [0.0, 1.32, -1.17]),
+        ([0.06, 0.69, 0.06], SKIN, [0.0, 1.03, 0.95]),
+        leg(-0.23, -0.52),
+        leg(0.23, -0.52),
+        leg(-0.23, 0.75),
+        leg(0.23, 0.75),
     ];
     blocks.extend(horn(1.0));
     blocks.extend(horn(-1.0));

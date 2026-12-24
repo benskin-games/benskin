@@ -1,6 +1,6 @@
 //! Lets people speak on the street, without a window.
 
-use std::time::Duration;
+use std::{f32::consts::FRAC_PI_2, time::Duration};
 
 use avian3d::prelude::*;
 use benskin::{
@@ -10,11 +10,11 @@ use benskin::{
     client::{Bumped, Client, Passenger},
     crossing::Crosser,
     ground::Shape,
-    police::{Check, PolicePlugin},
+    police::{BESIDE, Check, PolicePlugin},
     rides::Travels,
     runaway::{Flees, Runner},
     settings::Spoken,
-    speech::{Speech, SpeechPlugin},
+    speech::{Speech, SpeechPlugin, Voice},
 };
 use benskin_sim::{checkpoint::Officer, crossing::Who, relief::Relief, story::Moment};
 use bevy::{prelude::*, time::TimeUpdateStrategy};
@@ -151,10 +151,26 @@ fn an_officer_hails_the_driver_then_speaks_about_what_the_driver_did() {
     ] {
         let mut app = new_app();
         app.update();
-        app.world_mut().spawn((Check::new(officer, 1.0, 1.0), Transform::default()));
+        app.world_mut().spawn((Check::new(officer, 1.0), Transform::default()));
         put_the_bike(&mut app, aside, 30.0);
         assert_eq!(moments(&mut app, STAY, 5), [Moment::Hail], "{officer:?}");
         put_the_bike(&mut app, aside, 8.0);
         assert_eq!(moments(&mut app, STAY, 120), [Moment::Hail, answer], "{officer:?}");
     }
+}
+
+#[test]
+fn the_voice_comes_from_the_officer_at_a_check_across_the_map() {
+    let mut app = new_app();
+    app.update();
+    // The check looks along +X, so its right side is at -Z.
+    let turned = Transform::from_rotation(Quat::from_rotation_y(FRAC_PI_2));
+    app.world_mut().spawn((Check::new(Officer::Honest, 1.0), turned));
+    put_the_bike(&mut app, 0.0, 30.0);
+    assert_eq!(moments(&mut app, STAY, 5), [Moment::Hail]);
+    let Some(Voice::Place(mouth)) = app.world().resource::<Speech>().now().map(|said| said.voice)
+    else {
+        panic!("the officer speaks from a place");
+    };
+    assert!(mouth.xz().distance(Vec2::new(0.0, -BESIDE)) < 0.01, "{mouth}");
 }
