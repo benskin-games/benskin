@@ -87,7 +87,7 @@ stand close and a villa takes more room. Every building looks at its street.
 | Road works | Beside the heavy axis, near its end in the new quarter: two parts of a concrete wall, two cones and a sign before them |
 | Warning sign | Where the good road out ends |
 
-`crates/game/src/town_look.rs` says which models each of them is made of, and where its light bulbs
+`crates/game/src/town_look/` says which models each of them is made of, and where its light bulbs
 hang.
 
 Some kinds have several looks on the same ground. The `variant` of the building picks one:

@@ -1,0 +1,178 @@
+//! One part of a model: triangles that touch.
+
+use std::collections::{HashMap, HashSet};
+
+use bevy::prelude::*;
+
+use super::{SAME, Spare, TOUCH, joined};
+use crate::finish::Stuff;
+
+/// How much larger one of two parts of one row may be than the other.
+const ALIKE: f32 = 1.3;
+/// How much of a level face counts beside an upright one: a rider looks at walls, not at floors.
+const LEVEL_COUNTS: f32 = 0.35;
+/// How much more a part that stands on the ground counts: without its legs, a table floats.
+const LEGS_COUNT: f32 = 3.0;
+/// A part that starts lower than this stands on the ground, in metres.
+const ON_THE_GROUND: f32 = 0.05;
+/// A face counts as an underside when it looks down at least this much: 1 is straight down.
+const DOWN: f32 = 0.9;
+/// The narrow sides of a part have less than this share of its largest face.
+const NARROW: f32 = 0.25;
+
+/// One triangle of one colour.
+#[derive(Debug, Clone, Copy, PartialEq)]
+pub(super) struct Triangle {
+    pub(super) corners: [Vec3; 3],
+    pub(super) normals: [Vec3; 3],
+    /// Linear red, green, blue and opacity.
+    pub(super) color: [f32; 4],
+    /// The share of the light around that reaches each corner, from 0 to 1.
+    pub(super) light: [f32; 3],
+    /// What it is made of, and which way its ribs or its grain run.
+    pub(super) stuff: Stuff,
+    pub(super) along: Vec3,
+}
+
+impl Triangle {
+    pub(super) fn new(corners: [Vec3; 3], normals: [Vec3; 3], color: [f32; 4]) -> Self {
+        Self { corners, normals, color, light: [1.0; 3], stuff: Stuff::Plain, along: Vec3::Y }
+    }
+
+    pub(super) fn cross(&self) -> Vec3 {
+        let [a, b, c] = self.corners;
+        (b - a).cross(c - a) / 2.0
+    }
+
+    /// The distance between its longest side and the corner opposite.
+    pub(super) fn width(&self) -> f32 {
+        let [a, b, c] = self.corners;
+        let longest = a.distance(b).max(b.distance(c)).max(c.distance(a));
+        2.0 * self.cross().length() / longest.max(SAME)
+    }
+}
+
+/// A closed part of a model, such as one board.
+pub(super) struct Part {
+    pub(super) triangles: Vec<Triangle>,
+    pub(super) low: Vec3,
+    high: Vec3,
+    /// How much of it a rider sees, in square metres.
+    pub(super) seen: f32,
+    /// Which way it slopes: the two sides of a roof differ.
+    lean: Vec3,
+}
+
+impl Part {
+    pub(super) fn new(triangles: Vec<Triangle>) -> Self {
+        let corners = || triangles.iter().flat_map(|it| it.corners);
+        let (low, high) =
+            (corners().fold(Vec3::MAX, Vec3::min), corners().fold(Vec3::MIN, Vec3::max));
+        let seen = triangles
+            .iter()
+            .map(|it| it.cross())
+            .map(|cross| Vec2::new(cross.xz().length(), LEVEL_COUNTS * cross.y).length());
+        let lean = triangles.iter().map(|it| {
+            let (cross, normal) = (it.cross(), it.cross().normalize_or_zero());
+            cross * Vec3::new(normal.y, normal.z, normal.x)
+        });
+        Self { seen: seen.sum(), lean: lean.sum(), triangles, low, high }
+    }
+
+    pub(super) fn size(&self) -> Vec3 {
+        self.high - self.low
+    }
+
+    /// How soon it goes when something is seen from further: the lowest first.
+    pub(super) fn weight(&self) -> f32 {
+        if self.low.y < ON_THE_GROUND { LEGS_COUNT * self.seen } else { self.seen }
+    }
+
+    pub(super) fn middle(&self) -> Vec3 {
+        self.low.midpoint(self.high)
+    }
+
+    fn volume(&self) -> f32 {
+        self.size().element_product()
+    }
+
+    /// Leaves out the triangles that nobody misses.
+    pub(super) fn spare(&mut self, what: Spare) {
+        match what {
+            Spare::Small => {}
+            Spare::Edges { thin, under } => {
+                let area = |it: &Triangle| it.cross().length();
+                let largest = self.triangles.iter().map(area).fold(0.0, f32::max);
+                self.triangles.retain(|it| {
+                    let is_edge = it.width() < thin && area(it) < NARROW * largest;
+                    let is_under = it.corners.iter().all(|corner| corner.y < under)
+                        && it.cross().normalize_or_zero().y < -DOWN;
+                    !is_edge && !is_under
+                });
+            }
+            Spare::Curves => self.triangles = self.without_curves(),
+        }
+    }
+
+    /// Whether it is nearly a box, such as a post: it has a corner in each eighth of its box.
+    pub(super) fn is_boxy(&self) -> bool {
+        let middle = self.middle();
+        let corners = self.triangles.iter().flat_map(|it| it.corners);
+        let eighths: HashSet<u32> = corners.map(|it| it.cmpgt(middle).bitmask()).collect();
+        eighths.len() == 8
+    }
+
+    /// Its triangles once all corners in the same eighth of its box are one: the one nearest to the
+    /// corner of the box.
+    fn without_curves(&self) -> Vec<Triangle> {
+        let (middle, size) = (self.middle(), self.size().max(Vec3::splat(SAME)));
+        let eighth = |corner: Vec3| corner.cmpgt(middle).bitmask();
+        let outwards = |corner: Vec3| ((corner - middle) / size).abs().element_sum();
+        let mut outermost: HashMap<u32, Vec3> = HashMap::new();
+        for corner in self.triangles.iter().flat_map(|it| it.corners) {
+            let kept = outermost.entry(eighth(corner)).or_insert(corner);
+            if outwards(corner) > outwards(*kept) {
+                *kept = corner;
+            }
+        }
+        let mut known: HashSet<[u32; 3]> = HashSet::new();
+        let mut kept = Vec::new();
+        for triangle in &self.triangles {
+            let mut names = triangle.corners.map(eighth);
+            let corners = names.map(|name| outermost[&name]);
+            // The same triangle always starts at its smallest name.
+            let first = (0..3).min_by_key(|&at| names[at]).unwrap_or(0);
+            names.rotate_left(first);
+            let flat = Triangle { corners, ..*triangle };
+            let normal = flat.cross().normalize_or_zero();
+            if normal != Vec3::ZERO && known.insert(names) {
+                kept.push(Triangle { normals: [normal; 3], ..flat });
+            }
+        }
+        kept
+    }
+
+    fn is_beside(&self, other: &Self) -> bool {
+        let is_alike = |one: f32, other: f32| one <= other * ALIKE && other <= one * ALIKE;
+        self.triangles.len() == other.triangles.len()
+            && is_alike(self.seen, other.seen)
+            && is_alike(self.volume(), other.volume())
+            && self.lean.distance(other.lean) < (ALIKE - 1.0) * self.seen
+            && (self.low - TOUCH).cmple(other.high).all()
+            && (self.high + TOUCH).cmpge(other.low).all()
+    }
+}
+
+/// Replaces each row of three parts or more that touch and are alike by one part.
+pub(super) fn rows(parts: Vec<Part>) -> Vec<Part> {
+    let mut rows: Vec<Vec<Part>> = Vec::new();
+    for part in parts {
+        let (beside, mut others): (Vec<_>, Vec<_>) =
+            rows.into_iter().partition(|row| row.iter().any(|it| it.is_beside(&part)));
+        let mut row: Vec<Part> = beside.into_iter().flatten().collect();
+        row.push(part);
+        others.push(row);
+        rows = others;
+    }
+    rows.into_iter().flat_map(|row| joined(&row).map_or(row, |it| vec![it])).collect()
+}
