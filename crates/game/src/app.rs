@@ -108,16 +108,19 @@ fn window() -> Window {
 }
 
 fn wgpu_settings() -> WgpuSettings {
-    #[allow(unused_mut, reason = "the Android debug block changes the backends")]
+    #[allow(unused_mut, reason = "the Android block changes the backends")]
     let mut settings = WgpuSettings::default();
-    #[cfg(all(target_os = "android", any(debug_assertions, feature = "android-test")))]
+    #[cfg(target_os = "android")]
     {
         use bevy::render::settings::Backends;
 
-        if cfg!(feature = "android-vulkan") {
+        use crate::graphics;
+
+        let test_build = cfg!(any(debug_assertions, feature = "android-test"));
+        if test_build && cfg!(feature = "android-vulkan") {
             settings.backends = Some(Backends::VULKAN);
-        } else if cfg!(feature = "android-gl") {
-            settings.backends = Some(Backends::GL);
+        } else if test_build && cfg!(feature = "android-gl") || graphics::needs_opengl() {
+            graphics::use_opengl(&mut settings);
         }
     }
     settings

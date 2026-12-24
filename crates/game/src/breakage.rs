@@ -47,7 +47,7 @@ pub struct Piece(usize);
 
 /// When a bench fell over, or the bench of a piece broke, in seconds since the game started.
 #[derive(Component, Debug, Clone, Copy)]
-struct HitAt(f32);
+pub(crate) struct HitAt(f32);
 
 /// What the bikes did to a bench so far.
 #[derive(Component, Debug, Clone, Copy, Default, PartialEq, Eq)]

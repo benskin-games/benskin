@@ -11,6 +11,7 @@ pub mod crossing;
 pub mod day;
 pub mod destination;
 pub mod hazard;
+pub mod hurry;
 pub mod known;
 pub mod map;
 pub mod parts;

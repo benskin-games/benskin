@@ -7,6 +7,7 @@ use benskin::{
     SimulationPlugin,
     bike::{Bike, Controls, Feel},
     cars::{Car, Cars, CarsPlugin, put},
+    cars_view::CarsViewPlugin,
     crossing::{Crosser, CrossingPlugin, Crossings, add_party},
     ground::{Shape, Town},
     riders::{OtherRider, RidersPlugin, Traffic, from_the_front},
@@ -22,6 +23,10 @@ use bevy::{prelude::*, time::TimeUpdateStrategy};
 const STEPS_PER_SECOND: u32 = 64;
 
 fn new_app(count: u8) -> App {
+    start(count, |_| {})
+}
+
+fn start(count: u8, extend: impl FnOnce(&mut App)) -> App {
     let mut app = App::new();
     app.add_plugins((
         MinimalPlugins,
@@ -37,6 +42,7 @@ fn new_app(count: u8) -> App {
     .insert_resource(Crossings::EMPTY)
     .insert_resource(Traffic::EMPTY)
     .insert_resource(Cars { count, ..default() });
+    extend(&mut app);
     app.finish();
     app.cleanup();
     app.update();
@@ -196,4 +202,22 @@ fn cars_come_and_go_around_the_player_and_never_drive_off() {
         most = most.max(seen);
     }
     assert_eq!(most, 3);
+}
+
+#[test]
+fn a_car_moves_in_every_frame_of_a_fast_screen() {
+    let mut app = start(1, |app| {
+        app.init_resource::<Assets<Mesh>>().init_resource::<Assets<StandardMaterial>>();
+        app.add_plugins(CarsViewPlugin);
+        let frame = Duration::from_secs(1) / 120;
+        app.insert_resource(TimeUpdateStrategy::ManualDuration(frame));
+    });
+    let car = put_the_car(&mut app, 1.0, -60.0).unwrap();
+    put_the_bike(&mut app, 3.0, 0.0);
+    (0..120).for_each(|_| app.update());
+    for _ in 0..60 {
+        let before = place(&app, car);
+        app.update();
+        assert!(before.distance(place(&app, car)) > 0.001, "it stands still in a frame");
+    }
 }
