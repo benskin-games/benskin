@@ -446,7 +446,7 @@ fn dust(seed: u32, x: f32, z: f32) -> f32 {
 }
 
 /// Smooth noise between -1 and 1, with one random value on each whole number.
-fn noise(seed: u32, x: f32, z: f32) -> f32 {
+pub(crate) fn noise(seed: u32, x: f32, z: f32) -> f32 {
     let (left, back) = (x.floor(), z.floor());
     let (across, along) = (smooth(0.0, 1.0, x - left), smooth(0.0, 1.0, z - back));
     let corner = |dx: f32, dz: f32| random(seed, (left + dx) as i32, (back + dz) as i32);
