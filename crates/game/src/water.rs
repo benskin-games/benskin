@@ -11,8 +11,6 @@ use bevy::{
     render::render_resource::{AsBindGroup, ShaderType},
     shader::ShaderRef,
 };
-
-use benskin_sim::quality::Quality;
 use fastrand::Rng;
 
 use crate::{
@@ -199,7 +197,7 @@ impl Stirred {
 
 /// Only a strong enough chip draws the street twice.
 fn choose(tier: Option<Res<QualityChoice>>, mut mirror: ResMut<Mirror>) {
-    mirror.is_on = tier.is_some_and(|tier| tier.0 != Quality::Low);
+    mirror.is_on = tier.is_some_and(|tier| !tier.level().is_light());
 }
 
 /// Lets the bikes push the water.

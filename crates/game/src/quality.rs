@@ -6,7 +6,7 @@ use std::{
     sync::{Arc, Mutex, PoisonError},
 };
 
-use benskin_sim::quality::{Quality, initial_tier};
+use benskin_sim::quality::{Level, Platform, Quality, initial_tier};
 use bevy::{
     core_pipeline::core_3d::CORE_3D_DEPTH_FORMAT,
     ecs::system::SystemParam,
@@ -113,9 +113,22 @@ fn platform_store_in(folder: PathBuf) -> impl QualityStore {
     }
 }
 
-/// The tier in use now.
+/// The tier in use now, and the platform that says what it draws.
 #[derive(Resource, Debug, Clone, Copy, PartialEq, Eq)]
-pub struct QualityChoice(pub Quality);
+pub struct QualityChoice {
+    /// What the player picked.
+    pub tier: Quality,
+    /// Where the game runs. The bench can stand for another one.
+    pub platform: Platform,
+}
+
+impl QualityChoice {
+    /// What the game draws now.
+    #[must_use]
+    pub fn level(self) -> Level {
+        self.tier.on(self.platform)
+    }
+}
 
 /// True until the player picks a tier for the first time.
 #[derive(Resource, Debug, Clone, Copy, PartialEq, Eq)]
@@ -128,20 +141,27 @@ struct Store(Arc<dyn QualityStore>);
 /// Picks the tier at start, applies it, and changes it when the player presses a key.
 pub struct QualityPlugin {
     store: Arc<dyn QualityStore>,
+    platform: Platform,
 }
 
 impl QualityPlugin {
     /// The plugin keeping the player's choice in `store`.
     pub fn new(store: impl QualityStore) -> Self {
-        Self { store: Arc::new(store) }
+        Self { store: Arc::new(store), platform: Platform::of_this_build() }
+    }
+
+    /// The same, drawing what `platform` draws.
+    #[must_use]
+    pub fn on(self, platform: Platform) -> Self {
+        Self { platform, ..self }
     }
 }
 
 impl Plugin for QualityPlugin {
     fn build(&self, app: &mut App) {
         let saved = self.store.load();
-        let first = initial_tier(saved, cfg!(target_arch = "wasm32"));
-        app.insert_resource(QualityChoice(first))
+        let platform = self.platform;
+        app.insert_resource(QualityChoice { tier: initial_tier(saved, platform), platform })
             .insert_resource(AwaitingFirstChoice(saved.is_none()))
             .insert_resource(Store(Arc::clone(&self.store)))
             .add_systems(PostStartup, (apply_quality, announce_first_start).chain())
@@ -183,11 +203,11 @@ pub(crate) struct QualityPicker<'w> {
 
 impl QualityPicker<'_> {
     pub(crate) fn now(&self) -> Quality {
-        self.choice.0
+        self.choice.tier
     }
 
     pub(crate) fn choose(&mut self, quality: Quality) {
-        self.choice.0 = quality;
+        self.choice.tier = quality;
         self.first.0 = false;
         match self.store.0.save(quality) {
             Ok(()) => info!("quality set to {}", quality.name()),
@@ -238,7 +258,7 @@ pub(crate) fn apply_quality(
     shadow_map: Option<ResMut<DirectionalLightShadowMap>>,
     mut cascades: Query<&mut CascadeShadowConfig>,
 ) {
-    let settings = choice.0.settings();
+    let settings = choice.level().settings();
     if let Some(camera) = camera {
         // Without a renderer, as in the tests, nothing limits the count.
         let samples = match chip {
@@ -256,7 +276,7 @@ pub(crate) fn apply_quality(
         light.shadow_maps_enabled = settings.shadows;
     }
     for mut config in &mut cascades {
-        *config = sky::near_shadows(settings.cascades, sky::SHADOW_DISTANCE);
+        *config = sky::near_shadows(settings.cascades, f32::from(settings.shadow_distance));
     }
 }
 
@@ -271,16 +291,16 @@ mod tests {
     #[test]
     fn a_chip_with_only_1_and_4_samples_never_gets_2() {
         let promised_by_webgpu = |samples| [1, 4].contains(&samples);
-        for quality in Quality::ALL {
-            let samples = offered_samples(quality.settings().msaa_samples, promised_by_webgpu);
-            assert!(promised_by_webgpu(samples), "{} asks for {samples} samples", quality.name());
+        for level in Level::ALL {
+            let samples = offered_samples(level.settings().msaa_samples, promised_by_webgpu);
+            assert!(promised_by_webgpu(samples), "{level:?} asks for {samples} samples");
         }
     }
 
     #[test]
-    fn a_chip_that_offers_the_samples_of_a_tier_gives_them() {
-        for quality in Quality::ALL {
-            let wanted = quality.settings().msaa_samples;
+    fn a_chip_that_offers_the_samples_of_a_level_gives_them() {
+        for level in Level::ALL {
+            let wanted = level.settings().msaa_samples;
             assert_eq!(offered_samples(wanted, |samples| [1, 2, 4].contains(&samples)), wanted);
         }
     }

@@ -49,7 +49,7 @@ pub(crate) struct Mirror {
     pub(crate) picture: Option<Handle<Image>>,
     /// None while no puddle is close.
     pub(crate) level: Option<f32>,
-    /// Whether the tier pays for it.
+    /// Whether the level pays for it.
     pub(crate) is_on: bool,
 }
 
