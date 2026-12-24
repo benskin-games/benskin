@@ -145,7 +145,7 @@ fn way_beside_the_street() -> Option<f32> {
     let ways = (40..200u8).map(|step| f32::from(step) / 2.0);
     let is_free = |x: &f32| {
         let way = Area { low: (x - 1.0, LINE - 20.0), high: (x + 1.0, 5.0) };
-        solid.iter().all(|it| !it.overlaps(&way))
+        solid.iter().all(|it| !it.overlaps(way))
     };
     ways.into_iter().find(is_free)
 }
