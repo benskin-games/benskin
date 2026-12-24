@@ -1,48 +1,94 @@
-//! What the player sees of a broken part: a piece flies off, and the part is missing, bent or torn
-//! until the repair. `town_view.rs` shows the workshop.
+//! What the player sees of a broken part: it is smashed, bent, torn or gone until the repair, and
+//! pieces fly off when it breaks. `puffs.rs` shows the smoke of a bike in a bad state, and
+//! `town_view.rs` shows the workshop.
 //!
-//! The boxes that stand in for the bike have only some of the parts.
+//! `bike-broken.glb` has the parts that change shape. The game loads it at the start, so that
+//! nothing blinks at the first hit. The boxes that stand in for the bike have only a wheel to bend.
 
-use avian3d::prelude::LinearVelocity;
-use benskin_sim::parts::Part;
-use bevy::{prelude::*, transform::TransformSystems};
+use benskin_sim::parts::{Broken, Part};
+use bevy::{
+    camera::primitives::Aabb, mesh::VertexAttributeValues, prelude::*, transform::TransformSystems,
+};
 
 use crate::{
     bike::Bike,
     bike_motion,
     bike_view::HasParts,
-    ground::Shape,
     parts::{Damage, PartBroke},
-    view::{CHARCOAL, CREAM, RIPE_PLANTAIN, painted},
+    pieces::{self, Lost, Thrown},
 };
 
-/// Angle of a bent wheel or mudguard, in radians.
-const BENT: f32 = 0.22;
-/// How fast a piece flies off to the right and up, in metres per second. The bike hides less of it
-/// there.
-const THROW: Vec3 = Vec3::new(2.2, 4.0, 0.0);
-/// How fast a piece turns, in radians per second.
-const TUMBLE: f32 = 7.0;
-/// How long a piece stays, in seconds.
-const PIECE_SECONDS: f32 = 2.5;
-/// Pieces are larger than the part, so the player sees them behind a moving bike.
-const PIECE_SCALE: f32 = 1.5;
-const GRAVITY: f32 = 9.81;
+const BROKEN_MODEL: &str = "models/bike-broken.glb";
+/// Where the origin of that model is on the model of the bike: `docs/reference/recipes.md` of
+/// `benskin-assets` says so.
+const BROKEN_PLACE: Vec3 = Vec3::new(-0.031, 0.176, 0.060);
 
-/// A part of the bike that can look broken.
+/// The parts of the bike that another shape replaces, and the number of its mesh in the file.
+const REPLACED: [(Part, &str, usize); 4] = [
+    (Part::Seat, "seat", 0),
+    (Part::Headlamp, "headlamp_glass", 1),
+    (Part::Mirror, "mirror_left", 2),
+    (Part::Mudguard, "mudguard_front", 3),
+];
+
+/// The parts that a hit bends out of their place: the point that still holds each one, inside the
+/// part, and its turn around `x`, `y` and `z`, in radians.
+const BENT: [(Part, &str, Vec3, Vec3); 4] = [
+    // It hangs from its fixing, and looks at the road.
+    (Part::Headlamp, "headlamp", Vec3::ZERO, Vec3::new(0.35, 0.3, 0.6)),
+    // The camera behind the bike sees the rack.
+    (Part::Seat, "rack", Vec3::new(0.60, 0.76, 0.0), Vec3::new(0.5, 0.15, -0.45)),
+    (Part::Mudguard, "guard_front", Vec3::new(-0.2, 0.32, 0.0), Vec3::new(0.0, 0.25, 0.14)),
+    (Part::Wheel, "guard_right", Vec3::new(0.45, 0.6, -0.16), Vec3::new(-0.35, 0.0, 0.2)),
+];
+
+/// The parts that fall off.
+const GONE: [(Part, &str); 1] = [(Part::Seat, "side_cover_left")];
+
+/// The parts of a wheel that a hit buckles.
+const BUCKLED: [&str; 2] = ["wheel_front", "tyre_front"];
+/// How far the edge of a buckled wheel is out of its plane, in metres.
+const BUCKLE: f32 = 0.075;
+/// How deep the dent in its edge is, and half the angle that it covers, in metres and radians.
+const DENT: (f32, f32) = (0.08, 0.7);
+/// Radius of the edge of the wheel, in metres.
+const EDGE: f32 = 0.31;
+
+/// Angle of a bent wheel or mudguard, in radians.
+const ASKEW: f32 = 0.2;
+
+/// A part that the bike moves in every frame, and that bends from there.
 #[derive(Component)]
 struct Fragile(Part);
 
-/// What hangs out of a torn seat.
-#[derive(Component)]
-struct Tear;
+/// What this look of the bike shows as broken.
+#[derive(Component, Default)]
+struct Shown(Broken);
 
-/// A piece that flew off the bike.
+/// Where a part is at rest: inside what holds it, and on the model of the bike.
+#[derive(Component, Clone, Copy)]
+struct AtRest {
+    here: Transform,
+    on_the_bike: GlobalTransform,
+}
+
+/// The broken shape of a part.
 #[derive(Component)]
-pub struct Piece {
-    velocity: Vec3,
-    /// In seconds.
-    age: f32,
+pub struct Smashed(pub Part);
+
+/// A mesh of the bike that does not show while this part is broken, and how it showed before.
+#[derive(Component)]
+struct Away(Part, Visibility);
+
+/// The mesh of a buckled wheel, before the hit.
+#[derive(Component)]
+struct Straight(Handle<Mesh>);
+
+/// The broken shapes, in the order of the file.
+#[derive(Resource)]
+struct Shapes {
+    meshes: [Handle<Mesh>; REPLACED.len()],
+    material: Handle<StandardMaterial>,
 }
 
 /// Shows broken parts.
@@ -50,7 +96,12 @@ pub struct PartsViewPlugin;
 
 impl Plugin for PartsViewPlugin {
     fn build(&self, app: &mut App) {
-        app.add_systems(Update, (find_the_parts, take_parts_off, throw_pieces, move_pieces))
+        app.add_message::<Thrown>()
+            .add_systems(Startup, load_the_shapes)
+            .add_systems(
+                Update,
+                (find_the_parts, throw_pieces, mend, wreck, pieces::spawn, pieces::fly).chain(),
+            )
             .add_systems(
                 PostUpdate,
                 bend_parts.after(bike_motion::move_the_parts).before(TransformSystems::Propagate),
@@ -58,135 +109,258 @@ impl Plugin for PartsViewPlugin {
     }
 }
 
-/// A tyre around `y`.
-fn tyre(radius: f32, width: f32) -> Mesh {
-    let ring = Torus::new(radius - width, radius).mesh().major_resolution(16).minor_resolution(8);
-    painted(ring.into(), CHARCOAL)
+fn load_the_shapes(mut commands: Commands, assets: Res<AssetServer>) {
+    let mesh = |mesh| {
+        assets.load(GltfAssetLabel::Primitive { mesh, primitive: 0 }.from_asset(BROKEN_MODEL))
+    };
+    commands.insert_resource(Shapes {
+        meshes: REPLACED.map(|(_, _, number)| mesh(number)),
+        material: assets.load(format!("{BROKEN_MODEL}#Material0/std")),
+    });
 }
 
+/// The bike has not moved its parts yet: they are at rest.
 fn find_the_parts(
     mut commands: Commands,
-    mut meshes: ResMut<Assets<Mesh>>,
-    mut materials: ResMut<Assets<StandardMaterial>>,
     looks: Query<Entity, Added<HasParts>>,
     children: Query<&Children>,
+    places: Query<(&Transform, &ChildOf)>,
     names: Query<&Name>,
 ) {
     for look in &looks {
+        commands.entity(look).insert(Shown::default());
         for entity in children.iter_descendants(look) {
-            let part = match names.get(entity).map(Name::as_str) {
-                Ok("headlamp") => Part::Headlamp,
-                Ok("mirror_left") => Part::Mirror,
-                Ok("mudguard_front") => Part::Mudguard,
-                Ok("wheel_front") => Part::Wheel,
-                Ok("seat") => Part::Seat,
+            let Ok((&here, _)) = places.get(entity) else { continue };
+            let mut on_the_bike = here;
+            let mut at = entity;
+            while let Ok((_, holder)) = places.get(at)
+                && holder.parent() != look
+                && let Ok((place, _)) = places.get(holder.parent())
+            {
+                at = holder.parent();
+                on_the_bike = *place * on_the_bike;
+            }
+            commands.entity(entity).insert(AtRest { here, on_the_bike: on_the_bike.into() });
+            match names.get(entity).map(Name::as_str) {
+                Ok("wheel_front") => commands.entity(entity).insert(Fragile(Part::Wheel)),
+                Ok("mudguard_front") => commands.entity(entity).insert(Fragile(Part::Mudguard)),
                 _ => continue,
             };
-            commands.entity(entity).insert(Fragile(part));
-            if part == Part::Seat {
-                // Foam that comes out on both sides, between the driver and the client.
-                let foam = painted(Cuboid::new(0.2, 0.16, 0.36).into(), CREAM);
-                commands.entity(entity).with_child((
-                    Name::new("Tear"),
-                    Tear,
-                    Mesh3d(meshes.add(foam)),
-                    MeshMaterial3d(materials.add(Color::WHITE)),
-                    Transform::from_xyz(0.52, 0.76, 0.0),
-                    Visibility::Hidden,
-                ));
+        }
+    }
+}
+
+type Look = (Entity, &'static mut Shown);
+
+/// Puts back what was repaired.
+fn mend(
+    mut commands: Commands,
+    bike: Single<&Damage, With<Bike>>,
+    looks: Query<Look>,
+    smashed: Query<(Entity, &Smashed)>,
+    away: Query<(Entity, &Away)>,
+    straight: Query<(Entity, &Straight)>,
+    children: Query<&Children>,
+    mut places: Query<(&Name, &AtRest, &mut Transform)>,
+) {
+    for (look, shown) in &looks {
+        let repaired = |part| shown.0.has(part) && !bike.0.has(part);
+        if !Part::ALL.into_iter().any(repaired) {
+            continue;
+        }
+        for (entity, _) in smashed.iter().filter(|(_, smashed)| repaired(smashed.0)) {
+            commands.entity(entity).despawn();
+        }
+        for (entity, &Away(part, before)) in &away {
+            if repaired(part) {
+                commands.entity(entity).insert(before).remove::<Away>();
+            }
+        }
+        if repaired(Part::Wheel) {
+            for (entity, Straight(mesh)) in &straight {
+                commands.entity(entity).insert(Mesh3d(mesh.clone())).remove::<Straight>();
+            }
+        }
+        for entity in children.iter_descendants(look) {
+            let Ok((name, rest, mut place)) = places.get_mut(entity) else { continue };
+            if BENT.iter().any(|&(part, bent, ..)| repaired(part) && bent == name.as_str()) {
+                *place = rest.here;
             }
         }
     }
 }
 
-fn take_parts_off(
+/// Shows what broke since the last frame.
+fn wreck(
+    mut commands: Commands,
+    assets: Res<AssetServer>,
+    shapes: Res<Shapes>,
+    mut meshes: ResMut<Assets<Mesh>>,
     bike: Single<&Damage, With<Bike>>,
-    mut parts: Query<(&Fragile, &mut Visibility), Without<Tear>>,
-    mut tears: Query<&mut Visibility, With<Tear>>,
+    mut looks: Query<Look>,
+    children: Query<&Children>,
+    mut places: Query<(&Name, &AtRest, &mut Transform)>,
+    drawn: Query<(&Mesh3d, Option<&Visibility>), Without<Smashed>>,
 ) {
-    let shown = |shown| if shown { Visibility::Inherited } else { Visibility::Hidden };
-    for (Fragile(part), mut visibility) in &mut parts {
-        if matches!(part, Part::Headlamp | Part::Mirror) {
-            visibility.set_if_neq(shown(!bike.0.has(*part)));
+    for (look, mut shown) in &mut looks {
+        let broke = |part| bike.0.has(part) && !shown.0.has(part);
+        if shown.0 == bike.0 {
+            continue;
         }
+        for entity in children.iter_descendants(look) {
+            let Ok((name, rest, mut place)) = places.get_mut(entity) else { continue };
+            let name = name.as_str();
+            let meshes_of = || {
+                let below = children.get(entity).into_iter().flatten().copied();
+                std::iter::once(entity)
+                    .chain(below)
+                    .filter_map(|it| Some((it, drawn.get(it).ok()?)))
+            };
+            let hide = |commands: &mut Commands, part| {
+                for (mesh, (_, before)) in meshes_of() {
+                    let before = before.copied().unwrap_or_default();
+                    commands.entity(mesh).insert((Away(part, before), Visibility::Hidden));
+                }
+            };
+            if let Some(&(part, _)) = GONE.iter().find(|(part, gone)| *gone == name && broke(*part))
+            {
+                hide(&mut commands, part);
+            }
+            let replaced = REPLACED.iter().zip(&shapes.meshes);
+            for ((part, _, _), mesh) in replaced.filter(|((_, old, _), _)| *old == name) {
+                // Without the model, the whole part stays.
+                if !broke(*part) || assets.load_state(mesh).is_failed() {
+                    continue;
+                }
+                hide(&mut commands, *part);
+                let place = GlobalTransform::from_translation(BROKEN_PLACE);
+                commands.spawn((
+                    Name::new("Broken part"),
+                    Smashed(*part),
+                    ChildOf(entity),
+                    Mesh3d(mesh.clone()),
+                    MeshMaterial3d(shapes.material.clone()),
+                    place.reparented_to(&rest.on_the_bike),
+                ));
+            }
+            for &(_, _, held, turn) in BENT.iter().filter(|bent| bent.1 == name && broke(bent.0)) {
+                *place = rest.here * around(held, turn);
+            }
+            if broke(Part::Wheel) && BUCKLED.contains(&name) {
+                for (wheel, (mesh, _)) in meshes_of() {
+                    let Some(mut bent) = meshes.get(&mesh.0).cloned() else { continue };
+                    buckle(&mut bent);
+                    let bent = Mesh3d(meshes.add(bent));
+                    commands.entity(wheel).insert((bent, Straight(mesh.0.clone())));
+                }
+            }
+        }
+        shown.0 = bike.0;
     }
-    for mut visibility in &mut tears {
-        visibility.set_if_neq(shown(bike.0.has(Part::Seat)));
+}
+
+/// A turn that leaves `held` where it is.
+fn around(held: Vec3, turn: Vec3) -> Transform {
+    let turn = Quat::from_euler(EulerRot::XYZ, turn.x, turn.y, turn.z);
+    Transform::from_translation(held - turn * held).with_rotation(turn)
+}
+
+/// Bends a wheel that turns around `z` out of its plane, and dents its edge.
+fn buckle(wheel: &mut Mesh) {
+    let Ok(VertexAttributeValues::Float32x3(corners)) =
+        wheel.try_attribute_mut(Mesh::ATTRIBUTE_POSITION)
+    else {
+        return;
+    };
+    for corner in corners {
+        *corner = buckled(Vec3::from_array(*corner)).to_array();
     }
+}
+
+fn buckled(corner: Vec3) -> Vec3 {
+    let out = corner.xy().length() / EDGE;
+    let angle = corner.y.atan2(corner.x);
+    let (depth, half) = DENT;
+    let dent = depth * out.powi(3) * (1.0 - (angle / half).powi(2)).max(0.0);
+    let flat = corner.xy() - corner.xy().normalize_or_zero() * dent;
+    flat.extend(corner.z + BUCKLE * out.powi(2) * (2.0 * angle).cos())
 }
 
 /// `BikeMotionPlugin` places each of these parts again in every frame. They bend from there.
 fn bend_parts(bike: Single<&Damage, With<Bike>>, mut parts: Query<(&Fragile, &mut Transform)>) {
     for (Fragile(part), mut place) in &mut parts {
-        if matches!(part, Part::Wheel | Part::Mudguard) && bike.0.has(*part) {
-            place.rotate_local_x(BENT);
+        if bike.0.has(*part) {
+            place.rotate_local_x(ASKEW);
         }
     }
 }
 
-/// What flies off when this part breaks.
-fn piece_of(part: Part) -> Mesh {
+/// The parts that fly off whole, when the model of the bike has them.
+fn lost(part: Part) -> Option<&'static str> {
     match part {
-        Part::Headlamp => painted(Cylinder::new(0.16, 0.12).into(), RIPE_PLANTAIN),
-        Part::Wheel => tyre(0.31, 0.08),
-        Part::Mudguard => painted(Cuboid::new(0.18, 0.05, 0.6).into(), RIPE_PLANTAIN),
-        Part::Seat => painted(Cuboid::new(0.3, 0.15, 0.3).into(), CREAM),
-        Part::Mirror => painted(Cuboid::new(0.24, 0.16, 0.04).into(), CHARCOAL),
+        Part::Mirror => Some("mirror_left"),
+        Part::Seat => Some("side_cover_left"),
+        Part::Headlamp | Part::Wheel | Part::Mudguard => None,
     }
 }
+
+type Drawn = (&'static Mesh3d, &'static MeshMaterial3d<StandardMaterial>, &'static Aabb);
 
 fn throw_pieces(
-    mut commands: Commands,
     mut broke: MessageReader<PartBroke>,
-    mut meshes: ResMut<Assets<Mesh>>,
-    mut materials: ResMut<Assets<StandardMaterial>>,
-    bike: Single<(&Transform, &LinearVelocity), With<Bike>>,
+    mut thrown: MessageWriter<Thrown>,
+    looks: Query<Entity, With<HasParts>>,
+    children: Query<&Children>,
+    names: Query<&Name>,
+    drawn: Query<Drawn>,
 ) {
-    let (place, ridden) = *bike;
-    for PartBroke(part) in broke.read() {
-        commands.spawn((
-            Name::new("Piece"),
-            Piece { velocity: ridden.0 + place.rotation * THROW, age: 0.0 },
-            Mesh3d(meshes.add(piece_of(*part))),
-            MeshMaterial3d(materials.add(Color::WHITE)),
-            Transform::from_translation(place.translation + Vec3::Y * 0.5)
-                .with_scale(Vec3::splat(PIECE_SCALE)),
-        ));
-    }
-}
-
-fn move_pieces(
-    mut commands: Commands,
-    time: Res<Time>,
-    shape: Res<Shape>,
-    mut pieces: Query<(Entity, &mut Piece, &mut Transform)>,
-) {
-    let seconds = time.delta_secs();
-    for (entity, mut piece, mut place) in &mut pieces {
-        piece.age += seconds;
-        if piece.age > PIECE_SECONDS {
-            commands.entity(entity).despawn();
-            continue;
-        }
-        let Vec3 { x, z, .. } = place.translation;
-        if place.translation.y <= shape.0.height(x, z) + 0.05 {
-            continue;
-        }
-        piece.velocity.y -= GRAVITY * seconds;
-        place.translation += piece.velocity * seconds;
-        place.rotate_x(TUMBLE * seconds);
+    for &PartBroke(part) in broke.read() {
+        let whole = looks
+            .iter()
+            .flat_map(|look| children.iter_descendants(look))
+            .filter(|&it| names.get(it).is_ok_and(|name| Some(name.as_str()) == lost(part)))
+            .flat_map(|it| children.iter_descendants(it))
+            .find_map(|it| drawn.get(it).ok());
+        let whole = whole.map(|(mesh, paint, size)| Lost {
+            mesh: mesh.clone(),
+            paint: paint.clone(),
+            middle: size.center.into(),
+        });
+        thrown.write(Thrown { part, whole });
     }
 }
 
 #[cfg(test)]
 mod tests {
+    use std::f32::consts::TAU;
+
     use super::*;
 
-    /// The budget is 60,000 triangles for the whole street.
     #[test]
-    fn the_pieces_take_few_triangles() {
-        let meshes = Part::ALL.map(piece_of).into_iter();
-        let count = meshes.map(|mesh| mesh.triangles().map_or(usize::MAX, Iterator::count)).max();
-        assert!(count.is_some_and(|count| (100..=1_500).contains(&count)), "{count:?}");
+    fn every_broken_part_shows() {
+        for part in Part::ALL {
+            let shows = REPLACED.iter().any(|it| it.0 == part) || part == Part::Wheel;
+            assert!(shows, "{part:?}");
+        }
+    }
+
+    #[test]
+    fn a_bent_part_still_hangs_from_what_holds_it() {
+        for (_, name, held, turn) in BENT {
+            let bent = around(held, turn);
+            assert!((bent * held).distance(held) < 1e-6, "{name}");
+            assert!(bent.rotation.angle_between(Quat::IDENTITY) > 0.2, "{name}");
+        }
+    }
+
+    #[test]
+    fn a_buckled_wheel_keeps_its_hub_and_loses_its_shape() {
+        assert_eq!(buckled(Vec3::new(0.0, 0.0, 0.03)), Vec3::new(0.0, 0.0, 0.03));
+        let edge = (0..36u8).map(|step| Vec2::from_angle(f32::from(step) / 36.0 * TAU) * EDGE);
+        let edge: Vec<_> = edge.map(|at| buckled(at.extend(0.0))).collect();
+        let far = |at: &Vec3| at.xy().length();
+        let out = edge.iter().map(|at| at.z.abs()).fold(0.0, f32::max);
+        assert!(edge.iter().any(|at| far(at) < EDGE - 0.04) && (0.06..0.08).contains(&out));
+        assert!(edge.iter().all(|at| far(at) <= EDGE + 1e-4), "it would go into the ground");
     }
 }

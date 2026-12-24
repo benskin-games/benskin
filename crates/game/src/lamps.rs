@@ -17,6 +17,7 @@ use crate::{
     parts::Damage,
     quality::QualityChoice,
     sky::{self, StreetLight},
+    view::SHEET_METAL,
 };
 
 pub(crate) const POLE: Vec3 = Vec3::new(0.14, 5.4, 0.14);
@@ -30,8 +31,6 @@ pub(crate) const MODEL_PLACE: Transform =
 const ARM: f32 = (0.88 + 0.78) * MODEL_SIZE;
 /// The glass under the head of the lamp.
 const GLASS: Vec3 = Vec3::new(0.38, 0.05, 0.17);
-// The approved colour, from `style/palette.toml` in the `benskin-assets` repository.
-const SHEET_METAL: Color = Color::srgb_u8(0x9f, 0xa8, 0xab);
 
 /// The light of one street lamp, in lumens. The ground under it is about as bright as by day.
 const LAMP_POWER: f32 = 1_000_000.0;
