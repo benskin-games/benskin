@@ -29,6 +29,9 @@ const SMALL_HERE: Band = Band { enter: 220.0, leave: 250.0 };
 /// How deep the solid part of a building goes into the ground, which goes up and down by less than
 /// that.
 const FOOT: f32 = 0.5;
+/// What is solid at the gate of the bus station: the middle and the width of its left pillar, and of
+/// its right one together with the booth and the mast.
+const GATE: [(f32, f32); 2] = [(-7.1, 1.4), (4.2, 5.6)];
 /// The most things that appear in one step, so that no frame is late.
 const AT_ONCE: usize = 8;
 
@@ -183,8 +186,15 @@ fn spawn(
     match thing {
         Thing::Building(Building { kind, area, height, towards, variant }) => {
             let (width, depth, _) = kind.size();
-            let solid = Collider::cuboid(width, height + FOOT, depth);
-            let middle = Vec3::Y * (height - FOOT) / 2.0;
+            let solid = |x: f32, width: f32| {
+                let middle = Vec3::new(x, (height - FOOT) / 2.0, 0.0);
+                (middle, Quat::IDENTITY, Collider::cuboid(width, height + FOOT, depth))
+            };
+            // The way through the gate stays free.
+            let solids = match kind {
+                BuildingKind::StationGate => GATE.map(|(x, width)| solid(x, width)).to_vec(),
+                _ => vec![solid(0.0, width)],
+            };
             // The stalls, tables and goods of the traders give way. A shop does not.
             let is_wood = gives_way(*kind);
             let obstacle = if is_wood { Obstacle::Wood } else { Obstacle::Wall };
@@ -199,7 +209,7 @@ fn spawn(
                 Edition(*variant),
                 Streamed,
                 RigidBody::Static,
-                Collider::compound(vec![(middle, Quat::IDENTITY, solid)]),
+                Collider::compound(solids),
                 place_of(area, *towards, shape),
             ));
             building.id()

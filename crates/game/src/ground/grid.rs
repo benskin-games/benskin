@@ -125,9 +125,10 @@ pub fn stretches(map: &Map) -> Vec<Stretch> {
         map.streets.iter().partition(|street| street.main);
     // The ground of a street is uneven up to there.
     let sides: Vec<Lot> = others.iter().map(|street| street.area(0.0).grown(SIDE_STREET)).collect();
+    // The main street is uneven past its two ends too, where other streets go on.
+    let past_the_ends: Vec<Lot> = main.iter().map(|street| street.area(0.0).grown(STRIP)).collect();
 
-    let ends = main.iter().flat_map(|street| [street.from.1, street.to.1]);
-    let (far, near) = ends.fold((0.0f32, 0.0f32), |(far, near), z| (far.min(z), near.max(z)));
+    let (far, near) = ends_of_the_strip(map);
     let pieces: Vec<_> = middles(far, near)
         .map(|z| {
             let leaves = |side: f32| {
@@ -144,6 +145,9 @@ pub fn stretches(map: &Map) -> Vec<Stretch> {
         .into_iter()
         .filter_map(|middle| {
             let square = Area::around(middle, (HALF_PIECE, HALF_PIECE));
+            if past_the_ends.iter().any(|end| end.overlaps(square)) {
+                return Some(Piece { road: Road::Crossing, middle });
+            }
             let mut here = others.iter().zip(&sides).filter(|(_, side)| side.overlaps(square));
             let (street, _) = here.next()?;
             let ahead = street.ahead();
@@ -173,6 +177,13 @@ pub fn stretches(map: &Map) -> Vec<Stretch> {
     stretches
 }
 
+/// Where the ground of the main street starts and ends along `z`: the lowest place first.
+fn ends_of_the_strip(map: &Map) -> (f32, f32) {
+    let main = map.streets.iter().filter(|street| street.main);
+    let ends = main.flat_map(|street| [street.from.1, street.to.1]);
+    ends.fold((0.0f32, 0.0f32), |(far, near), z| (far.min(z), near.max(z)))
+}
+
 /// The squares beside the strip of the main street, by their middle, row by row: `z` changes last.
 pub(super) fn squares(map: &Map) -> Vec<(f32, f32)> {
     let mut squares = Vec::new();
@@ -181,7 +192,8 @@ pub(super) fn squares(map: &Map) -> Vec<(f32, f32)> {
             squares.extend(middles(area.low.0, area.high.0).map(|x| (x, z)));
         }
     }
-    squares.retain(|(x, _)| x.abs() > STRIP);
+    let (far, near) = ends_of_the_strip(map);
+    squares.retain(|&(x, z)| x.abs() > STRIP || !(far..near).contains(&z));
     squares.sort_by(|one, other| one.1.total_cmp(&other.1).then(one.0.total_cmp(&other.0)));
     // Two areas of the ground may have the same square.
     squares.dedup();

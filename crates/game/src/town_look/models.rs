@@ -118,6 +118,12 @@ fn building(kind: BuildingKind, edition: u8) -> Vec<Part> {
         (BuildingKind::GlassOffice, _) => vec![model("building-glass-office")],
         (BuildingKind::Scrapyard, _) => vec![model("building-scrapyard")],
         (BuildingKind::Monument, _) => vec![model("building-monument")],
+        (BuildingKind::StiltHouse, 0) => vec![model("building-stilt-house")],
+        (BuildingKind::StiltHouse, _) => vec![model("building-stilt-house-2")],
+        (BuildingKind::MarketHall, _) => vec![model("building-market-hall")],
+        (BuildingKind::StationGate, _) => vec![model("building-station-gate")],
+        (BuildingKind::WaterTower, _) => vec![model("building-water-tower")],
+        (BuildingKind::ChiefHall, _) => vec![model("building-chief-hall")],
         (BuildingKind::PoliceHut, _) => vec![
             model("building-kiosk"),
             Part::Plain(Vec3::new(0.0, 2.72, 0.9), Vec3::new(2.5, 0.5, 0.1), POLICE_BLUE),

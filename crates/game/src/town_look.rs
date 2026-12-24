@@ -89,7 +89,12 @@ impl Look {
                 | BuildingKind::Terrace
                 | BuildingKind::Display
                 | BuildingKind::PoliceHut
-                | BuildingKind::Monument,
+                | BuildingKind::Monument
+                | BuildingKind::StiltHouse
+                | BuildingKind::MarketHall
+                | BuildingKind::StationGate
+                | BuildingKind::WaterTower
+                | BuildingKind::ChiefHall,
                 _,
             ) => &[],
         }
@@ -102,7 +107,7 @@ impl Look {
             BuildingKind::Goods | BuildingKind::Shop => 4,
             BuildingKind::Villa => 4,
             BuildingKind::TwoStorey | BuildingKind::Unfinished => 3,
-            BuildingKind::Rooms | BuildingKind::TradingHouse => 2,
+            BuildingKind::Rooms | BuildingKind::TradingHouse | BuildingKind::StiltHouse => 2,
             BuildingKind::Terrace | BuildingKind::Display | BuildingKind::Stall => 2,
             _ => 1,
         }

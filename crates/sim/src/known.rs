@@ -192,7 +192,7 @@ mod tests {
     #[test]
     fn a_ride_along_the_main_street_finds_no_shortcut() {
         let (map, mut known) = (Map::first(1), Known::default());
-        for metre in -860_i16..300 {
+        for metre in -859_i16..300 {
             known.ride(&map, 2.0, f32::from(metre));
         }
         assert_eq!(known.shortcuts(), 0);

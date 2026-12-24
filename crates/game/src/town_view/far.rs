@@ -1,6 +1,9 @@
 //! The parts of the map whose far looks are one mesh.
 
-use benskin_sim::{map::Map, quality::Level};
+use benskin_sim::{
+    map::{Map, STRIP},
+    quality::Level,
+};
 use bevy::{camera::visibility::VisibilityRange, prelude::*};
 
 use super::OUT_OF_SIGHT;
@@ -15,13 +18,13 @@ const REGION: f32 = 130.0;
 #[derive(Component)]
 pub struct FarTown(pub(super) Region);
 
-/// A part of the map: a square of the neighbourhood, or all of the road out of it, where little
-/// stands.
+/// A part of the map: a square, or all of the road out of the centre, where little stands.
 pub(super) type Region = Option<(i32, i32)>;
 
 pub(super) fn region(map: &Map, at: Vec3) -> Region {
     let part = (at.xz() / REGION).round().as_ivec2();
-    map.is_in_a_zone(at.x, at.z).then_some((part.x, part.y))
+    let is_beside_the_road_out = at.x.abs() <= STRIP && !map.is_in_a_zone(at.x, at.z);
+    (!is_beside_the_road_out).then_some((part.x, part.y))
 }
 
 /// Where the mesh of a part of the map has its origin.

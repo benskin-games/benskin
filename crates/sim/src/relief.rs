@@ -317,13 +317,16 @@ impl Relief {
     /// The roads that shape the ground at `x`, `z`.
     fn roads(&self, x: f32, z: f32) -> impl Iterator<Item = Road> {
         let main = self.streets.iter().filter(|street| street.main);
+        // At its end, it fades out over a few metres, and another street may go on.
+        let fades = |beyond| 1.0 - smooth(0.0, HALF_WIDTH, beyond);
         let nearest = main.map(|street| street.locate(x, z));
-        let nearest = nearest.filter(|place| place.beyond == 0.0).map(|place| place.across.abs());
-        let nearest = nearest.fold(f32::MAX, f32::min);
-        let has_main = nearest < f32::MAX || (self.streets.is_empty() && !self.has_streets);
-        let main = has_main.then_some(Road { share: 1.0, across: x, along: z });
+        let nearest = nearest.map(|place| (place.across.abs(), fades(place.beyond)));
+        let is_endless = self.streets.is_empty() && !self.has_streets;
+        let alone = if is_endless { (0.0, 1.0) } else { (f32::MAX, 0.0) };
+        let nearest = nearest.fold(alone, |one, other| if other.1 > one.1 { other } else { one });
+        let main = (nearest.1 > 0.0).then_some(Road { share: nearest.1, across: x, along: z });
         let (from, to) = LEAVES_THE_MAIN_ROAD;
-        let away = smooth(from, to, nearest.min(to));
+        let away = 1.0 - nearest.1 * (1.0 - smooth(from, to, nearest.0.min(to)));
         let others = self.streets.iter().filter(move |street| !street.main && away > 0.0);
         let others = others.filter_map(move |street| {
             let place = street.locate(x, z);
