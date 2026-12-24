@@ -7,21 +7,20 @@
 use std::{f32::consts::FRAC_PI_2, time::Duration};
 
 use avian3d::prelude::LinearVelocity;
-use benskin_sim::quality::Level;
+use benskin_sim::{chase::Beast, quality::Level};
 use bevy::{
     animation::RepeatAnimation, asset::AssetLoadFailedEvent, gltf::Gltf,
     platform::collections::HashMap, prelude::*, world_serialization::WorldInstanceReady,
 };
 
 use crate::{
-    chase,
+    chase, chase_view,
     client::Passenger,
-    crossing,
+    crossing, crossing_view,
     hazard::{GOAT_SIZE, Goat, stay_on_the_ground},
     pedestrians::{Pedestrian, hand_over},
     quality::QualityChoice,
     runaway,
-    view::CREAM,
 };
 
 /// How large a zebu is, as a share of its file. The file is 1.18 m high at the shoulder, and the
@@ -336,6 +335,8 @@ pub struct WalkingPlugin;
 impl Plugin for WalkingPlugin {
     fn build(&self, app: &mut App) {
         app.init_resource::<Models>()
+            .init_resource::<chase_view::Looks>()
+            .init_resource::<crossing_view::Looks>()
             .add_systems(Startup, load)
             .add_systems(
                 Update,
@@ -424,16 +425,15 @@ fn prepare(
 
 fn show_goats(
     mut commands: Commands,
+    mut plain: ResMut<chase_view::Looks>,
+    mut crossers: ResMut<crossing_view::Looks>,
     mut meshes: ResMut<Assets<Mesh>>,
     mut materials: ResMut<Assets<StandardMaterial>>,
     goats: Query<Entity, (With<Goat>, Without<Going>)>,
 ) {
     for (number, goat) in (0..).zip(&goats) {
-        let stand_in = (
-            StandIn,
-            Mesh3d(meshes.add(Cuboid::from_size(GOAT_SIZE))),
-            MeshMaterial3d(materials.add(CREAM)),
-        );
+        let plain = plain.plain(Beast::Goat, &mut crossers, &mut meshes, &mut materials);
+        let stand_in = (StandIn, plain);
         let model = (
             Model::Goat,
             Variant { number, ..default() },
@@ -586,15 +586,14 @@ fn measure(time: Res<Time>, mut bodies: Query<(&Transform, &mut Going)>) {
 fn face_ahead(
     time: Res<Time>,
     goats: Query<&LinearVelocity, With<Goat>>,
-    mut models: Query<(&Model, &ChildOf, &mut Transform)>,
+    mut models: Query<(Option<&Model>, &ChildOf, &mut Transform), EitherLook>,
 ) {
     let blend = 1.0 - (-TURNING * time.delta_secs()).exp();
     for (model, body, mut place) in &mut models {
-        if *model != Model::Goat {
-            continue;
-        }
         let Ok(velocity) = goats.get(body.parent()) else { continue };
-        let across = Quat::from_rotation_y(-FRAC_PI_2.copysign(velocity.x)) * model.ahead();
+        // The plain shape already looks ahead.
+        let ahead = model.map_or(Quat::IDENTITY, |model| model.ahead());
+        let across = Quat::from_rotation_y(-FRAC_PI_2.copysign(velocity.x)) * ahead;
         place.rotation = place.rotation.slerp(across, blend);
     }
 }
