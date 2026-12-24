@@ -159,6 +159,8 @@ fn change_seat(
                 OnFoot { view },
                 RigidBody::Dynamic,
                 body(),
+                // The camera follows him: without this, he moves in jumps on a fast screen.
+                TransformInterpolation,
                 LockedAxes::ROTATION_LOCKED,
                 Friction::ZERO.with_combine_rule(CoefficientCombine::Min),
                 Transform::from_translation(at).with_rotation(Quat::from_rotation_y(view)),

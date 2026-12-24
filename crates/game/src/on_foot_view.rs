@@ -8,6 +8,7 @@ use crate::{
     bike_view::Driver,
     on_foot::{self, OnFoot, Seat},
     settings_page::{Page, Press, riding},
+    ui::PLATE,
     view::{CHARCOAL, CREAM, DRIVER_SIZE},
     walking::{Going, Model, StandIn},
 };
@@ -19,7 +20,6 @@ const ICON: f32 = 48.0;
 const FROM_THE_SIDE: f32 = 72.0;
 /// The middle of the button, from the top of the screen: higher than a resting thumb.
 const HEIGHT: f32 = 46.0;
-const PLATE: f32 = 0.95;
 
 /// One of the two signs of the button.
 #[derive(Component)]

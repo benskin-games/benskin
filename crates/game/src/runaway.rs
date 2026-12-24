@@ -15,6 +15,7 @@ use crate::{
     client::{self, Client, Passenger},
     ground::{Shape, Town},
     on_foot::OnFoot,
+    rides::GoesTo,
 };
 
 /// The runner starts this far to the side for each metre ahead, so the player sees them go.
@@ -112,16 +113,19 @@ fn read_prices(mut commands: Commands) -> Result {
 
 type Ridden = (&'static Transform, &'static LinearVelocity);
 
+type Nervous =
+    (Entity, &'static Transform, &'static mut Flees, &'static GoesTo, Option<&'static Passenger>);
+
 pub(crate) fn jump_off(
     mut commands: Commands,
     time: Res<Time>,
     bike: Single<Ridden, With<Bike>>,
-    mut clients: Query<(Entity, &Transform, &mut Flees, Option<&Passenger>), Without<Bike>>,
+    mut clients: Query<Nervous, Without<Bike>>,
 ) {
     let (bike, velocity) = *bike;
     let ahead = bike::heading(bike);
-    for (client, seat, mut flees, who) in &mut clients {
-        let nerves = flees.plan.ride(velocity.dot(ahead), time.delta_secs());
+    for (client, seat, mut flees, goes_to, who) in &mut clients {
+        let nerves = flees.plan.ride(goes_to.away(bike), velocity.dot(ahead), time.delta_secs());
         let side = flees.clue.unwrap_or_else(|| Side::with_more_room(bike));
         flees.clue = (nerves != Nerves::Quiet).then_some(side);
         if nerves == Nerves::Jumps {
