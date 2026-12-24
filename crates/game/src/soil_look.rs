@@ -13,6 +13,8 @@ use crate::ground_look::{byte, image, surface_color};
 
 /// Metres between two texels of the picture that says which earth lies where.
 const APART: f32 = 6.0;
+/// The light that comes back from the grains of earth in muddy water, whatever their colour.
+const MILKY: Vec3 = Vec3::new(0.34, 0.26, 0.17);
 
 /// The look of one kind of earth. `wet.wesl` reads it: the last number of each colour is a share
 /// from 0 to 1 of something else.
@@ -98,11 +100,25 @@ pub(crate) fn looks(soils: &Soils) -> [Look; MOST_SOILS] {
     std::array::from_fn(|at| kinds.get(at).map_or_else(Look::default, |&soil| look(soil)))
 }
 
+/// One colour of the kinds of earth that mix here.
+fn mixed(soils: &Soils, at: Vec2, color: impl Fn(Look) -> Vec4) -> Vec3 {
+    let looks = looks(soils).into_iter().zip(soils.shares(at.x, at.y));
+    looks.map(|(look, share)| color(look).truncate() * share).sum()
+}
+
 /// The colour of the dust that rises here.
 pub(crate) fn dust(soils: &Soils, at: Vec2) -> Color {
-    let looks = looks(soils).into_iter().zip(soils.shares(at.x, at.y));
-    let mixed = looks.map(|(look, share)| look.loose.truncate() * share).sum::<Vec3>();
-    LinearRgba::from_vec3(mixed).into()
+    LinearRgba::from_vec3(mixed(soils, at, |look| look.loose)).into()
+}
+
+/// The colour of the soaked earth here.
+pub(crate) fn mud(soils: &Soils, at: Vec2) -> Vec3 {
+    mixed(soils, at, |look| look.mud)
+}
+
+/// The colour of muddy water that flies through the air here, on a white day.
+pub(crate) fn muddy_water(soils: &Soils, at: Vec2) -> Color {
+    LinearRgba::from_vec3(mud(soils, at) + MILKY).into()
 }
 
 /// A picture of how much of each kind of earth lies where. It covers the same metres as a cover

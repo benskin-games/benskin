@@ -45,6 +45,7 @@ use crate::{
     runaway::Runner,
     settings_page::{self, Page, PageInput},
     sky::SkyPlugin,
+    soil_look,
     textures::{self, TextureTier},
     touch::{self, Halves, OnButtons},
     water::{self, Pool, WaterPlugin},
@@ -446,15 +447,22 @@ fn dress<Body: Component>(
     }
 }
 
+/// Things of this kind that nobody sees yet.
+type Bare<Kind> = (With<Kind>, Without<Mesh3d>);
+
 fn dress_puddles(
     mut commands: Commands,
     pools: Res<Pools>,
-    puddles: Query<Entity, (With<Puddle>, Without<Mesh3d>)>,
+    town: Res<Town>,
+    puddles: Query<(Entity, &Transform), Bare<Puddle>>,
 ) {
-    for puddle in &puddles {
-        let look =
-            (Mesh3d(pools.mesh.clone()), MeshMaterial3d(pools.material.clone()), not_mirrored());
-        commands.entity(puddle).insert(look);
+    for (puddle, place) in &puddles {
+        let at = place.translation.xz();
+        let soils = town.0.soils();
+        // Sand sinks, so water on earth that drinks well stays clear. Clay floats.
+        let earth = water::made_of(soil_look::mud(&soils, at), soils.drinks(at.x, at.y));
+        let look = (Mesh3d(pools.mesh.clone()), MeshMaterial3d(pools.material.clone()));
+        commands.entity(puddle).insert((look, earth, not_mirrored()));
     }
 }
 
@@ -1383,7 +1391,7 @@ mod tests {
         let app = dressed_street();
         let earth = &app.world().resource::<Earth>().0;
         let land = app.world().resource::<Assets<Wet>>().get(earth).unwrap().extension.land;
-        let red = crate::soil_look::look(benskin_sim::soil::Soil::Laterite);
+        let red = soil_look::look(benskin_sim::soil::Soil::Laterite);
         let shown = [land.asphalt.to_vec4(), red.mud, red.firm, red.loose].map(|color| {
             Srgba::from(LinearRgba::from_vec3(color.truncate())).to_hex().to_lowercase()
         });
