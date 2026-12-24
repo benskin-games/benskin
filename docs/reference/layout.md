@@ -3,7 +3,7 @@
 | Path | Holds | Depends on |
 |---|---|---|
 | `crates/sim` | Rules of encounters, the map with its streets and buildings, the shape of the ground, how a bike rides, other moto-taxis, a touch between two bikes, what a hit does to a bench, people and animals who cross, potholes, puddles, goats, weather, client comfort, money, clients who flee, purchases, simulated days, the lines of the passengers, officers, bandits and runaway clients | No engine |
-| `crates/game` | App, bike, clients who get on, pay or flee, the purse and the kiosk, broken parts and the workshop, police checks, other moto-taxis, people and animals who cross, models of animals and passengers that walk, wave, ride and run, models of the houses, stalls and trees, uneven ground, the ground and the town around the bike, street with bumps, potholes, puddles and goats, the bank at the edge of the ground, wooden bench that breaks, street lamps, model of the bike and how it moves, the umbrella and the luxurious finish on it, model of the driver, light of each hour, sky, rain, splashes, spray and dust, the water that shines on a wet street and on puddles, cameras, input, settings and their page, marks and hints for the thumbs, signs above the clients, texture limits of each tier, frame log | Bevy, Avian, `crates/sim`, `crates/streaming` |
+| `crates/game` | App, bike, clients who get on, pay or flee, the purse and the kiosk, broken parts and the workshop, police checks, other moto-taxis, people and animals who cross, models of animals, passengers and pedestrians that walk, wait, wave, ride and run, with the things they hold, models of the houses, stalls and trees, uneven ground, the ground and the town around the bike, street with bumps, potholes, puddles and goats, the bank at the edge of the ground, wooden bench that breaks, street lamps, model of the bike and how it moves, the umbrella and the luxurious finish on it, model of the driver, light of each hour, sky, rain, splashes, spray and dust, the water that shines on a wet street and on puddles, cameras, input, settings and their page, marks and hints for the thumbs, signs above the clients, texture limits of each tier, frame log | Bevy, Avian, `crates/sim`, `crates/streaming` |
 | `crates/game/assets` | The clean models with the other coats of the zebu, and `SOURCES.txt`: where each one comes from. `just` adds [the font](#the-settings-page) | `benskin-assets` |
 | `crates/streaming` | [Texture streaming](texture-streaming.md), and what is near the viewer. Knows nothing about Benskin | Bevy |
 | `crates/bake` | The tool that turns each texture into every size, with BC7 and ETC2 encoders | Bevy, for PNG and KTX2 |
@@ -12,7 +12,7 @@
 | `android/` | Hand-written Gradle project for the Android APK | Android SDK, NDK, Gradle |
 | `data/tariffs.toml` | Every price and duration | Nothing |
 | `web`, `Trunk.toml` | The page that hosts the browser version, its loading bar and messages, and how it is built | Trunk |
-| `scripts` | The checks of the browser build's size and of the models' source file, the message when the browser game stops, the comparison of two bench reports, the budget check and the history of the nightly bench, the version, date and commit on its page, the test of a desktop update, the download of the font, and the Android build | Node, cargo-ndk, Gradle |
+| `scripts` | The checks of the size of each build and of the models' source file, the message when the browser game stops, the comparison of two bench reports, the budget check and the history of the nightly bench, the version, date and commit on its page, the test of a desktop update, the download of the font, and the Android build | Node, cargo-ndk, Gradle |
 | `docs/decisions` | Architecture decisions | Nothing |
 
 ## Features of `crates/game`
@@ -120,6 +120,18 @@ The font is Baloo 2, under the SIL Open Font License. It is not in git. `just fo
 its SHA-256 and puts it in `crates/game/assets/fonts` with its licence. Each recipe that builds the
 game for a player runs it first. After a bare `cargo run` without it, the page and the hints have no words.
 
+## The text
+
+| Size | Use |
+|---|---|
+| 18 px | Every line, and nothing is smaller |
+| 24 px | The last change of the money, and the name of the large map |
+| 32 px | The name of a page |
+
+Text is cream or yellow on charcoal, or charcoal on yellow. The red of the bike never carries text.
+A test in `crates/game/src/ui.rs` holds each pair to a contrast of 4.5, the level AA of WCAG. It
+puts the plate over white, the worst street.
+
 ## The map
 
 It is small, at the top left. A touch makes it large and stops the ride. The driver stays in its
@@ -130,11 +142,19 @@ middle, and it turns with him.
 | The main street, the road out and the heavy axis | From the first day |
 | Any other street, as a shortcut | Once the driver was on it, 15 m from every crossing. The game keeps it in the same place as [the quality tier](quality.md) |
 | The repair shop | Always. When it is far, its sign waits at the edge |
+| Where the client on the bike goes | While a client sits there. When it is far, its sign waits at the edge |
 
-It never shows the police or the bandits. It does not show where a client goes: today a client gets
-off after 120 m, wherever that is.
+It never shows the police or the bandits. A client who plans to flee has a place to go too, so the
+map gives nobody away.
 
-The two signs in `crates/game/assets/icons` are `icons/map-*.svg` of `benskin-assets`, drawn at 96
+A client goes to the front of a real building, 90 to 160 m away along the streets. On the road out,
+it is the building whose distance comes nearest to 120 m. The first client of a game goes straight
+on. Every client pays the same fare.
+
+The client is there within 15 m, and pays when the bike stops. A driver who rides more than 40 m
+past has to come back.
+
+The three signs in `crates/game/assets/icons` are `icons/map-*.svg` of `benskin-assets`, drawn at 96
 by 96 pixels.
 `money.png` is `icons/money.svg`, drawn at 64 by 64 pixels.
 The three `picture-*.png` beside them are drawings for [the first start](quality.md#pick-a-tier).
