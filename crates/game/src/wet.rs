@@ -21,11 +21,35 @@ const PUDDLE: Color = Color::srgb(0.2, 0.32, 0.43);
 /// Any ground that can be wet.
 pub(crate) type Wet = ExtendedMaterial<StandardMaterial, Water>;
 
-/// The water on top of a material. `wet.wesl` reads it.
+/// The water on top of a material, and what covers the ground below it. `wet.wesl` reads it.
 #[derive(Asset, AsBindGroup, TypePath, Debug, Clone, Default)]
 pub(crate) struct Water {
     #[uniform(100)]
     pub(crate) sheet: Sheet,
+    #[uniform(100)]
+    pub(crate) land: Land,
+    /// What covers the ground at each metre of the map.
+    #[texture(101)]
+    #[sampler(102)]
+    pub(crate) cover: Option<Handle<Image>>,
+    /// Small stones, cracks and stains, which repeat.
+    #[texture(103)]
+    #[sampler(104)]
+    pub(crate) grain: Option<Handle<Image>>,
+}
+
+/// The colours of the ground, and the part of the map that the cover shows.
+#[derive(ShaderType, Debug, Clone, Copy, Default, PartialEq)]
+pub(crate) struct Land {
+    pub(crate) dust: LinearRgba,
+    pub(crate) red_earth: LinearRgba,
+    pub(crate) wet_earth: LinearRgba,
+    pub(crate) asphalt: LinearRgba,
+    pub(crate) paint: LinearRgba,
+    /// The place of the first texel, along `x` and `z`.
+    pub(crate) from: Vec2,
+    /// How many texels the cover has along `x` and `z`: 0 for a material without a cover.
+    pub(crate) size: Vec2,
 }
 
 /// The browser needs the size of a uniform to be a multiple of 16 bytes: here, four numbers.
@@ -69,8 +93,8 @@ fn embedded(path: PathBuf) -> ShaderRef {
 }
 
 /// Ground of this material that no water covers yet.
-pub(crate) fn dry(base: StandardMaterial) -> Wet {
-    Wet { base, extension: Water::default() }
+pub(crate) fn dry(base: StandardMaterial, land: Land) -> Wet {
+    Wet { base, extension: Water { land, ..default() } }
 }
 
 /// The water of a puddle.
@@ -80,7 +104,7 @@ pub(crate) fn puddle() -> Wet {
         perceptual_roughness: PUDDLE_ROUGHNESS,
         ..default()
     };
-    Wet { base, extension: Water { sheet: Sheet::PUDDLE } }
+    Wet { base, extension: Water { sheet: Sheet::PUDDLE, ..default() } }
 }
 
 /// Draws wet ground, and rain and dust in the air.
