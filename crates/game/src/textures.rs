@@ -307,12 +307,16 @@ mod tests {
     #[test]
     fn what_changes_its_material_changes_its_texture() {
         let mut app = App::new();
-        app.add_plugins((TaskPoolPlugin::default(), AssetPlugin::default()))
-            .init_asset::<Image>()
-            .init_asset::<Mesh>()
-            .init_asset::<StandardMaterial>()
-            .add_plugins(StreamingPlugin::<StandardMaterial>::default())
-            .add_systems(Update, stream);
+        app.add_plugins((
+            TaskPoolPlugin::default(),
+            bevy::time::TimePlugin,
+            AssetPlugin::default(),
+        ))
+        .init_asset::<Image>()
+        .init_asset::<Mesh>()
+        .init_asset::<StandardMaterial>()
+        .add_plugins(StreamingPlugin::<StandardMaterial>::default())
+        .add_systems(Update, stream);
         let text =
             "[textures.\"zebu\"]\nlargest = 2048\n\n[textures.\"zebu-black\"]\nlargest = 2048\n";
         app.insert_resource(parse(text).unwrap());

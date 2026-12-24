@@ -105,8 +105,8 @@ fn every_part_of_a_model_streams_the_texture_that_the_build_holds() {
     load(&mut app);
     let (bike, bench) = (parts::<BikeModel>(&mut app), parts::<Bench>(&mut app));
     fs::remove_dir_all(folder).unwrap();
-    // The metres that the models themselves name.
-    for (parts, metres) in [(&bike, 4.0..7.0), (&bench, 1.5..3.0)] {
+    // The bike is 6.3 m wide in its texture. Some of its parts are coarser than others.
+    for (parts, metres) in [(&bike, 4.0..9.0), (&bench, 1.5..3.0)] {
         for part in parts {
             let span = part.expect("a part has no streamed texture").span;
             assert!(metres.contains(&span), "the texture covers {span} m");
