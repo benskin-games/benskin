@@ -6,6 +6,7 @@ use avian3d::prelude::*;
 use benskin::{
     SimulationPlugin,
     bike::{Bike, Controls, Feel, Motorbike},
+    bumps::Bump,
     client::Client,
     ground::Shape,
     hazard::{goat, pothole},
@@ -212,4 +213,15 @@ fn what_gives_way_is_never_a_wall() {
         crash(FULL, (block(), Motorbike), true, tariffs),
     ];
     assert!(broken.iter().all(|&parts| parts <= 1), "{broken:?} parts");
+}
+
+/// A bump is solid, but the bike rides over it: only the jolt counts.
+#[test]
+fn every_speed_bump_is_a_part_of_the_road() {
+    let mut app = new_app(Broken::default(), Tariffs::shipped().unwrap());
+    let world = app.world_mut();
+    let mut bumps = world.query_filtered::<Option<&Obstructs>, With<Bump>>();
+    let found: Vec<_> = bumps.iter(world).map(|it| it.map(|obstructs| obstructs.0)).collect();
+    assert!(!found.is_empty(), "the map has no bump");
+    assert!(found.iter().all(|it| *it == Some(Obstacle::Road)), "{found:?}");
 }
