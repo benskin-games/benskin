@@ -2,7 +2,7 @@
 
 use std::sync::{
     Arc,
-    atomic::AtomicUsize,
+    atomic::{AtomicUsize, Ordering},
     mpsc::{Receiver, Sender, channel},
 };
 
@@ -50,6 +50,29 @@ pub struct UploadCount {
     pub most_in_a_frame: Arc<AtomicUsize>,
     /// Bytes written since the start.
     pub total: Arc<AtomicUsize>,
+}
+
+/// The most bytes written in one frame, shared by the two worlds. It may change at any moment.
+#[derive(Clone, Debug)]
+pub struct UploadLimit(Arc<AtomicUsize>);
+
+impl UploadLimit {
+    /// A limit of `bytes` in a frame.
+    #[must_use]
+    pub fn new(bytes: usize) -> Self {
+        Self(Arc::new(AtomicUsize::new(bytes)))
+    }
+
+    /// The most bytes in a frame.
+    #[must_use]
+    pub fn get(&self) -> usize {
+        self.0.load(Ordering::Relaxed)
+    }
+
+    /// Changes the limit, from the next frame on.
+    pub fn set(&self, bytes: usize) {
+        self.0.store(bytes, Ordering::Relaxed);
+    }
 }
 
 /// The two ends of the link between the worlds.

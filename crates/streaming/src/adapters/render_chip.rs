@@ -24,7 +24,7 @@ use bevy::{
     render::render_resource::{Extent3d, TextureDimension, TextureFormat},
 };
 use link::Job;
-pub use link::{FromRender, Link, ToRender, UploadCount};
+pub use link::{FromRender, Link, ToRender, UploadCount, UploadLimit};
 pub use no_render_world::{NoRenderWorld, answer_at_once, answer_whole};
 pub use uploads::{Uploads, write_pieces};
 
