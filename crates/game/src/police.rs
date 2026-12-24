@@ -86,6 +86,12 @@ impl Check {
     pub fn answer(&self) -> Option<Response> {
         self.answer
     }
+
+    /// Whether the officers watch the player, who did not answer yet.
+    #[must_use]
+    pub fn waits_for_an_answer(&self) -> bool {
+        self.answer.is_none() && self.approach.is_watched()
+    }
 }
 
 /// The player answered a check.

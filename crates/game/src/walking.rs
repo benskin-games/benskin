@@ -11,7 +11,7 @@ use std::{
 };
 
 use avian3d::prelude::LinearVelocity;
-use benskin_sim::{chase::Beast, quality::Level};
+use benskin_sim::{chase::Beast, checkpoint::Officer, quality::Level};
 use bevy::{
     animation::RepeatAnimation,
     asset::AssetLoadFailedEvent,
@@ -29,6 +29,7 @@ use crate::{
     mirror::Eye,
     pedestrians::{Pedestrian, hand_over},
     quality::QualityChoice,
+    rider_models::RiderKind,
     runaway, way_home,
 };
 
@@ -64,6 +65,15 @@ pub(crate) const DRINK: &str = "drink";
 pub(crate) const WALLOW: &str = "wallow";
 /// How long a head takes to go down to the water, or up again.
 const HEAD_GOES_DOWN: Duration = Duration::from_millis(800);
+/// An officer stands, or sits, and holds a hand up for some seconds.
+pub(crate) const STOP_ORDER: &str = "stop_order";
+pub(crate) const SIT_ORDER: &str = "sit_order";
+/// These end, and then stay as they are.
+const ONCE: [&str; 3] = [CATCH_BREATH, STOP_ORDER, SIT_ORDER];
+/// Someone else holds the handlebar of a moto-taxi. The time of this clip is how far it turns.
+pub(crate) const STEER: &str = "steer";
+/// A goat lies on a lap.
+pub(crate) const CARRIED: &str = "carried";
 /// How much later in their steps each one is than the one before, in seconds.
 const OUT_OF_STEP: f32 = 0.37;
 
@@ -88,6 +98,16 @@ pub enum Model {
     Passenger(Passenger),
     /// Someone who crosses the street.
     Pedestrian(Pedestrian),
+    /// Someone in uniform at a police check.
+    Officer(Officer),
+    /// The accomplice of a thief in uniform, who looks like anyone.
+    Accomplice,
+    /// The same man with his face covered.
+    Bandit,
+    /// The service car of an honest officer.
+    PoliceCar,
+    /// Someone else on a moto-taxi.
+    Rider(RiderKind),
     /// The football of the children.
     Football,
     /// The old tyre that a boy rolls in front of him.
@@ -109,6 +129,12 @@ impl Model {
             Self::Hen,
             Self::Handcart,
             Self::Pusher,
+            Self::Officer(Officer::Honest),
+            Self::Officer(Officer::Corrupt),
+            Self::Officer(Officer::Impostor),
+            Self::Accomplice,
+            Self::Bandit,
+            Self::PoliceCar,
             Self::Football,
             Self::Tyre,
         ];
@@ -116,6 +142,7 @@ impl Model {
             .into_iter()
             .chain(Passenger::ALL.map(Self::Passenger))
             .chain(Pedestrian::ALL.map(Self::Pedestrian))
+            .chain(RiderKind::ALL.map(Self::Rider))
     }
 
     /// The name of its file.
@@ -137,6 +164,15 @@ impl Model {
                 Passenger::GoatOwner => "passenger-goat-owner",
             },
             Self::Pedestrian(who) => who.name(),
+            Self::Officer(who) => match who {
+                Officer::Honest => "uniform-honest",
+                Officer::Corrupt => "uniform-corrupt",
+                Officer::Impostor => "uniform-impostor",
+            },
+            Self::Accomplice => "bandit-cap-disguised",
+            Self::Bandit => "bandit-cap-revealed",
+            Self::PoliceCar => "prop-police-car",
+            Self::Rider(who) => who.name(),
             Self::Football => "prop-football",
             Self::Tyre => "prop-hoop-tyre",
         }
@@ -159,6 +195,25 @@ impl Model {
     fn coats(self) -> &'static [&'static str] {
         match self {
             Self::Zebu => &["models/zebu-brown-small.png", "models/zebu-black-small.png"],
+            // Its light copy has no texture of its own.
+            Self::PoliceCar => &["models/prop-police-car.glb#Texture0"],
+            Self::Officer(who) => match who {
+                Officer::Honest => &[
+                    "models/uniform-honest-gendarme-small.png",
+                    "models/uniform-honest-intervention-small.png",
+                    "models/uniform-honest-municipal-small.png",
+                ],
+                Officer::Corrupt => &[
+                    "models/uniform-corrupt-gendarme-small.png",
+                    "models/uniform-corrupt-intervention-small.png",
+                    "models/uniform-corrupt-municipal-small.png",
+                ],
+                Officer::Impostor => &[
+                    "models/uniform-impostor-gendarme-small.png",
+                    "models/uniform-impostor-intervention-small.png",
+                    "models/uniform-impostor-municipal-small.png",
+                ],
+            },
             _ => &[],
         }
     }
@@ -170,7 +225,10 @@ impl Model {
             Self::Hen => Some("peck"),
             Self::Passenger(_) => Some(WAVE),
             Self::Pedestrian(who) => Some(who.standing()),
-            Self::Handcart | Self::Pusher | Self::Football | Self::Tyre => None,
+            Self::Officer(Officer::Corrupt) => Some("sit"),
+            Self::Officer(_) | Self::Accomplice | Self::Bandit => Some("stand"),
+            Self::Handcart | Self::Pusher | Self::PoliceCar | Self::Football | Self::Tyre => None,
+            Self::Rider(_) => Some("stand"),
         }
     }
 
@@ -184,7 +242,14 @@ impl Model {
             Self::Pusher => Some(("push", 1.42)),
             Self::Passenger(who) => Some(("walk", steps(who).0)),
             Self::Pedestrian(who) => Some(who.walking()),
-            Self::Handcart | Self::Football | Self::Tyre => None,
+            Self::Rider(_)
+            | Self::Handcart
+            | Self::Officer(_)
+            | Self::Accomplice
+            | Self::Bandit
+            | Self::PoliceCar
+            | Self::Football
+            | Self::Tyre => None,
         }
     }
 
@@ -197,16 +262,28 @@ impl Model {
             Self::Hen => Some(("run", 0.89)),
             Self::Passenger(who) => Some(("run", steps(who).1)),
             Self::Pedestrian(who) => who.running(),
-            Self::Handcart | Self::Pusher | Self::Football | Self::Tyre => None,
+            Self::Rider(_)
+            | Self::Handcart
+            | Self::Pusher
+            | Self::Officer(_)
+            | Self::Accomplice
+            | Self::Bandit
+            | Self::PoliceCar
+            | Self::Football
+            | Self::Tyre => None,
         }
     }
 
-    /// What only some of them do: see [`Standing`] and `passenger_view`.
+    /// What only some of them do: see [`Standing`], [`Keeps`] and `passenger_view`.
     fn others(self) -> &'static [&'static str] {
         match self {
             Self::Passenger(_) => &[RIDE, CATCH_BREATH],
-            Self::Zebu | Self::Goat | Self::Dog => &[DRINK],
+            Self::Zebu | Self::Dog => &[DRINK],
+            Self::Goat => &[DRINK, CARRIED],
             Self::Pig => &[DRINK, WALLOW],
+            Self::Officer(Officer::Corrupt) => &[SIT_ORDER],
+            Self::Officer(_) => &[STOP_ORDER],
+            Self::Rider(_) => &[STEER],
             _ => &[],
         }
     }
@@ -225,11 +302,13 @@ impl Model {
     }
 
     /// Turns it to look towards `-z`, as everything in the game does. The files of the animals and
-    /// the people look towards `z`, and those of the cart, the ball and the tyre towards `-x`, as the bike.
+    /// the people look towards `z`, and those of the cart, the car, the ball and the tyre towards `-x`, as the bike.
     #[must_use]
     pub fn ahead(self) -> Quat {
         match self {
-            Self::Handcart | Self::Football | Self::Tyre => Quat::from_rotation_y(-FRAC_PI_2),
+            Self::Handcart | Self::PoliceCar | Self::Football | Self::Tyre => {
+                Quat::from_rotation_y(-FRAC_PI_2)
+            }
             _ => Quat::from_rotation_y(std::f32::consts::PI),
         }
     }
@@ -252,6 +331,14 @@ fn steps(who: Passenger) -> (f32, f32) {
 #[derive(Component, Debug, Clone, Copy)]
 pub(crate) struct Standing(pub(crate) &'static str);
 
+/// What this one always does, however fast their body goes: someone on a bike.
+#[derive(Component, Debug, Clone, Copy)]
+pub(crate) struct Keeps {
+    pub(crate) clip: &'static str,
+    /// The moment of the clip that they hold, in seconds. `None` plays it over and over.
+    pub(crate) at: Option<f32>,
+}
+
 /// On the lowest tier, the models of this body are only drawn nearer than this, in metres.
 #[derive(Component, Debug, Clone, Copy)]
 pub(crate) struct DrawnNear(pub(crate) f32);
@@ -271,7 +358,7 @@ pub struct Going {
     /// In metres per second.
     speed: f32,
     /// In metres, since the start.
-    way: f32,
+    pub(crate) way: f32,
     last: Option<Vec3>,
     /// Where they went last, seen from above.
     towards: Vec2,
@@ -591,6 +678,7 @@ fn wear_coats(
             // All zebus of one coat share one material.
             let made = models.coats.entry((model, coat)).or_insert_with(|| {
                 let mut material = materials.get(&paint.0).cloned().unwrap_or_default();
+                material.base_color = Color::WHITE;
                 material.base_color_texture = Some(assets.load(*texture));
                 materials.add(material)
             });
@@ -638,6 +726,7 @@ type WhoSteps = (
     &'static Model,
     Option<&'static Variant>,
     Option<&'static Standing>,
+    Option<&'static Keeps>,
     &'static ChildOf,
     &'static InheritedVisibility,
     &'static mut Shown,
@@ -650,7 +739,7 @@ fn step(
     mut shown: Query<WhoSteps>,
     mut players: Query<(&mut AnimationPlayer, &mut AnimationTransitions)>,
 ) {
-    for (model, variant, standing, body, visible, mut shown) in &mut shown {
+    for (model, variant, standing, keeps, body, visible, mut shown) in &mut shown {
         let Some((mut player, mut transitions)) =
             shown.player.and_then(|player| players.get_mut(player).ok())
         else {
@@ -664,7 +753,10 @@ fn step(
             continue;
         }
         let stands = standing.filter(|_| going.speed < STANDS).map(|it| (it.0, 1.0));
-        let Some((name, pace)) = stands.or_else(|| model.movement(going.speed)) else { continue };
+        let kept = keeps.map(|it| (it.clip, if it.at.is_some() { 0.0 } else { 1.0 }));
+        let Some((name, pace)) = kept.or(stands).or_else(|| model.movement(going.speed)) else {
+            continue;
+        };
         let Some(&movement) = models.ready.get(model).and_then(|it| it.movements.get(name)) else {
             continue;
         };
@@ -681,7 +773,7 @@ fn step(
                 _ => MELTS,
             };
             let active = transitions.play(&mut player, movement, melts);
-            active.set_repeat(if name == CATCH_BREATH {
+            active.set_repeat(if ONCE.contains(&name) {
                 RepeatAnimation::Never
             } else {
                 RepeatAnimation::Forever
@@ -693,6 +785,9 @@ fn step(
         }
         if let Some(active) = player.animation_mut(movement) {
             active.set_speed(pace);
+            if let Some(at) = keeps.and_then(|it| it.at) {
+                active.seek_to(at);
+            }
         }
     }
 }

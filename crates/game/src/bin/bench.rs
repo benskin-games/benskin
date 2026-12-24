@@ -26,6 +26,7 @@ use benskin::{
     puffs::PuffsViewPlugin,
     purse_view::PurseViewPlugin,
     quality::{MemoryQualityStore, QualityPlugin, QualityStore},
+    rider_models::RiderModelsPlugin,
     riders::{RidersPlugin, Traffic},
     riders_view::RidersViewPlugin,
     runaway_view::RunawayViewPlugin,
@@ -113,7 +114,7 @@ fn bench() -> Result<AppExit, Box<dyn std::error::Error>> {
             ..default()
         });
         if has_picture {
-            app.add_plugins(RidersViewPlugin);
+            app.add_plugins((RidersViewPlugin, RiderModelsPlugin));
         }
     }
     if parties > 0 {

@@ -41,6 +41,7 @@ pub mod look;
 pub mod mini_map;
 mod mirror;
 pub mod money_plate;
+pub mod officers;
 pub mod parts;
 pub mod parts_view;
 pub mod passenger_view;
@@ -54,6 +55,7 @@ pub mod puffs;
 pub mod purse;
 pub mod purse_view;
 pub mod quality;
+pub mod rider_models;
 pub mod riders;
 pub mod riders_view;
 pub mod rides;
@@ -133,7 +135,7 @@ pub fn add_game_plugins(app: &mut App, store: impl quality::QualityStore) {
         props::PropsViewPlugin,
         hud::HudPlugin,
         riders::RidersPlugin,
-        riders_view::RidersViewPlugin,
+        (riders_view::RidersViewPlugin, rider_models::RiderModelsPlugin),
         textures::ModelTexturesPlugin,
         // One call takes 15 plugins at most.
         (
