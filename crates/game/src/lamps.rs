@@ -382,9 +382,8 @@ mod tests {
     use super::*;
     use crate::{street, town};
 
-    /// How bright each lamp of the map is for a camera at `x`, `z`.
-    fn shares(x: f32, z: f32, at_once: u8) -> Vec<f32> {
-        let lamps = street::map().lamps();
+    /// How bright each of these lamps is for a camera at `x`, `z`.
+    fn shares(lamps: &[map::StreetLamp], x: f32, z: f32, at_once: u8) -> Vec<f32> {
         let away = |lamp: &map::StreetLamp| (lamp.at.0 - x).hypot(lamp.at.1 - z);
         let reach = reach_of_lamps(lamps.iter().map(away), at_once);
         lamps.iter().map(|lamp| share_at(away(lamp), reach, LIGHTS_UP_OVER)).collect()
@@ -392,12 +391,14 @@ mod tests {
 
     #[test]
     fn no_level_lights_more_lamps_than_it_can_pay_for() {
+        let lamps = street::map().lamps();
         for level in Level::ALL {
             let at_once = level.settings().street_lamps;
             for metre in -300..=300i16 {
                 let metre = f32::from(metre);
                 for (x, z) in [(0.0, metre), (metre, -150.0), (metre, 90.0), (120.0, metre)] {
-                    let lit = shares(x, z, at_once).into_iter().filter(|share| *share > 0.0);
+                    let lit =
+                        shares(&lamps, x, z, at_once).into_iter().filter(|share| *share > 0.0);
                     assert!(lit.count() <= usize::from(at_once), "{level:?} at {x}, {z}");
                 }
             }
@@ -406,8 +407,9 @@ mod tests {
 
     #[test]
     fn a_lamp_lights_up_slowly_as_the_player_comes_closer() {
+        let lamps = street::map().lamps();
         for metre in -1_200..=1_200i16 {
-            let at = |step: i16| shares(0.5, f32::from(step) / 4.0, 4);
+            let at = |step: i16| shares(&lamps, 0.5, f32::from(step) / 4.0, 4);
             for (one, next) in at(metre).into_iter().zip(at(metre + 1)) {
                 assert!((one - next).abs() < 0.1, "{one} then {next} at {metre}");
             }
