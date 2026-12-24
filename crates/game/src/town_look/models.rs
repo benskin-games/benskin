@@ -254,6 +254,8 @@ fn object(kind: ObjectKind) -> Vec<Part> {
         ObjectKind::RoadSign => "prop-road-sign",
         ObjectKind::TrafficCone => "prop-traffic-cone",
         ObjectKind::RoadDivider => "prop-road-divider",
+        ObjectKind::Barrier => "prop-barrier",
+        ObjectKind::Drum => "prop-drum",
         ObjectKind::Branch => "prop-branch",
     })]
 }
