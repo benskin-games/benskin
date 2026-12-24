@@ -143,6 +143,7 @@ fn crash(
     }
 }
 
+/// The bike feels the same jolts as the client.
 pub(crate) fn take_hits(
     time: Res<Time>,
     mut damage: Single<&mut Damage, With<Bike>>,

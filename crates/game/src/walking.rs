@@ -68,12 +68,18 @@ const HEAD_GOES_DOWN: Duration = Duration::from_millis(800);
 /// An officer stands, or sits, and holds a hand up for some seconds.
 pub(crate) const STOP_ORDER: &str = "stop_order";
 pub(crate) const SIT_ORDER: &str = "sit_order";
-/// These end, and then stay as they are.
-const ONCE: [&str; 3] = [CATCH_BREATH, STOP_ORDER, SIT_ORDER];
 /// Someone else holds the handlebar of a moto-taxi. The time of this clip is how far it turns.
 pub(crate) const STEER: &str = "steer";
 /// A goat lies on a lap.
 pub(crate) const CARRIED: &str = "carried";
+/// The driver counts the money and hands it over.
+pub(crate) const PAY: &str = "pay";
+/// The driver goes down on one knee.
+pub(crate) const KNEEL: &str = "repair_kneel";
+/// The driver mends the bike, on one knee.
+pub(crate) const MEND: &str = "repair";
+/// These end, and then stay as they are.
+const ONCE: [&str; 5] = [CATCH_BREATH, STOP_ORDER, SIT_ORDER, PAY, KNEEL];
 /// How much later in their steps each one is than the one before, in seconds.
 const OUT_OF_STEP: f32 = 0.37;
 
@@ -291,6 +297,7 @@ impl Model {
             Self::Officer(Officer::Corrupt) => &[SIT_ORDER],
             Self::Officer(_) => &[STOP_ORDER],
             Self::Rider(_) => &[STEER],
+            Self::Driver => &[PAY, KNEEL, MEND],
             _ => &[],
         }
     }

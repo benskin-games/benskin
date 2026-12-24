@@ -3,7 +3,7 @@
 | Path | Holds | Depends on |
 |---|---|---|
 | `crates/sim` | Rules of encounters, the map with its streets, buildings and [kinds of earth](soils.md), the shape of the ground, how a bike rides, other moto-taxis, how fast the driver walks and runs, a touch between two bikes, what a hit does to a bench, people and animals who cross, animals at the puddles, potholes, puddles, goats, weather, client comfort, money, clients who flee, purchases, simulated days, the lines of the passengers, officers, bandits and runaway clients | No engine |
-| `crates/game` | App, bike, clients who get on, pay or flee, the purse and the kiosk, broken parts and the workshop, police checks, other moto-taxis, people and animals who cross, models of animals, passengers and pedestrians that walk, wait, wave, ride and run, with the things they hold, models of the houses, stalls and trees, uneven ground, the asphalt, earth, cracks and paint that it shows, tufts of grass and stones beside the roads, the ground and the town around the bike, speed bumps of asphalt and of rubber, street with potholes, puddles and goats, the bank at the edge of the ground, wooden bench that breaks, street lamps, switch of the headlamp, bulbs of shops and stalls, the glow around them, model of the bike and how it moves, model of the driver on it, the driver who gets off and walks, light of each hour, light that the ground sends back, sky with a pale horizon, rain, splashes, spray and dust, the water that shines on a wet street and on puddles, cameras, picture mode, input, settings and their page, marks and hints for the thumbs, signs above the clients, texture limits of each tier, frame log | Bevy, Avian, `crates/sim`, `crates/streaming` |
+| `crates/game` | App, bike, clients who get on, pay or flee, the purse and the kiosk, broken parts, the counter of the repair shop, what the game keeps between two starts, police checks, other moto-taxis, people and animals who cross, models of animals, passengers and pedestrians that walk, wait, wave, ride and run, with the things they hold, models of the houses, stalls and trees, uneven ground, the asphalt, earth, cracks and paint that it shows, tufts of grass and stones beside the roads, the ground and the town around the bike, speed bumps of asphalt and of rubber, street with potholes, puddles and goats, the bank at the edge of the ground, wooden bench that breaks, street lamps, switch of the headlamp, bulbs of shops and stalls, the glow around them, model of the bike and how it moves, model of the driver on it, the driver who gets off and walks, light of each hour, light that the ground sends back, sky with a pale horizon, rain, splashes, spray and dust, the water that shines on a wet street and on puddles, cameras, picture mode, input, settings and their page, marks and hints for the thumbs, signs above the clients, texture limits of each tier, frame log | Bevy, Avian, `crates/sim`, `crates/streaming` |
 | `crates/game/assets` | The clean models with the other coats of the zebu, and `SOURCES.txt`: where each one comes from. `just` adds [the font](#the-settings-page) | `benskin-assets` |
 | `crates/streaming` | [Texture streaming](texture-streaming.md), and what is near the viewer. Knows nothing about Benskin | Bevy |
 | `crates/bake` | The tool that turns each texture into every size, with BC7 and ETC2 encoders | Bevy, for PNG and KTX2 |
@@ -91,6 +91,7 @@ number from 7 to 22:
 | Gamepad right stick | Look around |
 | Gamepad right stick, pressed | Look back behind the bike |
 | E, or the upper button of a gamepad | Get off the bike once it has stopped, and get back on beside it |
+| R, or the left button of a gamepad | On foot beside the bike, [mend a small part](#repairs-at-the-roadside) |
 | N, not in release builds | Skip to the next change of weather |
 | H, not in release builds | Skip one hour, and go from the night back to the morning |
 | Escape or P, or Start on a gamepad | Open or close [the settings page](#the-settings-page). On the large map, Escape closes the map. On the first start, Select on a gamepad opens the page |
@@ -195,6 +196,12 @@ do it.
 Other riders turn theirs on in the rain and in the dark. One in seven has a lamp that does not work. A
 rider who keeps their line flashes the lamp when it is already on.
 
+## Repairs at the roadside
+
+Beside the bike, the driver mends a small part himself: the mudguard, the seat or the mirror. It is free,
+takes a few seconds for each part, and a client on board waits. A bent wheel and a broken headlamp need
+[the repair shop](#the-counter-of-the-repair-shop).
+
 ## What the bike can carry
 
 | Thing | What the player sees | What it does |
@@ -206,8 +213,9 @@ The game loads the model of a thing only when the bike has it.
 
 ## The counter of the repair shop
 
-It opens when the bike has stopped beside the repair shop for two seconds, and it stops the ride. It
-opens once for each stop. While the settings show, it waits until the player closes them.
+It opens when the driver, off his bike, has stood at the shop for one second, and it stops the ride. It
+opens once for each visit. The kiosk for mobile money serves him the same way, without a screen.
+After he pays, he counts the money for a few seconds before he can walk again. While the settings show, it waits until the player closes them.
 
 | What | How it works |
 |---|---|
@@ -363,11 +371,16 @@ than 45 m from the bike and behind the camera. The door of each building is in
 
 ## On the screen
 
-The game draws two buttons, and the map.
+The game draws these buttons, and the map.
 
 | What | When |
 |---|---|
 | The button that opens the settings | At the top right, always but on the settings page and at the counter. The first start has its own |
+| The button of the headlamp | Under the one of the settings, while the player rides |
+| The button that opens the picture mode | Under the one of the headlamp, in the desktop game |
+| The button to get off | At the right, while the bike has stopped |
+| The button to get back on | At the same place, while the driver on foot is beside the bike |
+| The button to mend a small part | Under the button to get back on, while the driver can mend one |
 | A thin, light mark | Under each thumb that touches the screen |
 | Hints for the thumbs | Follow the last device used. Touch shows them under the thumbs. A gamepad shows them at rest. The keyboard shows none. They stop once the player has steered, accelerated and braked, or has used the keyboard. They come back when the game starts again |
 | The hint to swap the thumbs | Once, for three seconds, when the bike stops, the device is touch, and the player knows the other gestures |

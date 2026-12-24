@@ -12,6 +12,7 @@ pub mod bike_view;
 mod bounce;
 pub mod breakage;
 pub mod bumps;
+pub mod busy;
 pub mod camera;
 pub mod chase;
 pub mod chase_view;
@@ -128,7 +129,7 @@ impl Plugin for SimulationPlugin {
             way_home::WayHomePlugin,
             weather::WeatherPlugin,
         ))
-        .add_plugins(on_foot::OnFootPlugin);
+        .add_plugins((on_foot::OnFootPlugin, busy::BusyPlugin));
     }
 }
 

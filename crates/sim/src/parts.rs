@@ -54,6 +54,13 @@ impl Part {
             Self::Mirror => tariffs.mirror,
         }
     }
+
+    /// Whether the driver mends it himself at the roadside, with his own tools and for free. The
+    /// others need the repair shop.
+    #[must_use]
+    pub fn is_small(self) -> bool {
+        matches!(self, Self::Mudguard | Self::Seat | Self::Mirror)
+    }
 }
 
 /// The parts of one bike that are broken.
@@ -75,6 +82,19 @@ impl Broken {
     pub fn with(mut self, part: Part) -> Self {
         self.0[part as usize] = true;
         self
+    }
+
+    /// The same bike with this part whole again.
+    #[must_use]
+    pub fn without(mut self, part: Part) -> Self {
+        self.0[part as usize] = false;
+        self
+    }
+
+    /// The next broken part that the driver can mend himself.
+    #[must_use]
+    pub fn by_hand(self) -> Option<Part> {
+        self.parts().find(|part| part.is_small())
     }
 
     /// The same bike with all of these parts broken too.
@@ -188,6 +208,15 @@ mod tests {
 
     fn only(part: Part) -> Broken {
         Broken::default().with(part)
+    }
+
+    #[test]
+    fn the_driver_mends_the_small_parts_and_leaves_the_others_to_the_shop() {
+        let mut broken = Broken::ALL;
+        while let Some(part) = broken.by_hand() {
+            broken = broken.without(part);
+        }
+        assert_eq!(broken, only(Part::Headlamp).with(Part::Wheel));
     }
 
     #[test]
