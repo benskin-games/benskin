@@ -77,8 +77,8 @@ pub(super) fn build(mut commands: Commands, assets: Res<AssetServer>) {
         Opener,
         Press::OpenPhoto,
         Name::new("Picture button"),
-        // Under the button of the settings.
-        Node { top: px(64), ..button_node(px(44)) },
+        // Under the buttons of the settings and of the headlamp.
+        Node { top: px(116), ..button_node(px(44)) },
         BackgroundColor(CHARCOAL.with_alpha(0.7)),
         children![(
             Node {

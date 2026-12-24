@@ -20,9 +20,10 @@ use crate::{
     bike,
     bike_view::BETWEEN_THE_AXLES,
     client::Passenger,
+    headlamp::HeadlampSwitch,
     quality::QualityChoice,
     riders::{OtherRider, load_behind},
-    riders_view::{BIKE_COLORS, SIGNAL_GLOW},
+    riders_view::{BIKE_COLORS, SIGNAL_GLOW, flashes},
     walking::{CARRIED, DrawnNear, Going, Keeps, Model, RIDE, STEER},
 };
 
@@ -217,13 +218,16 @@ fn turn_wheels(
 }
 
 fn shine(
-    riders: Query<&OtherRider>,
+    time: Res<Time>,
+    riders: Query<(&OtherRider, &HeadlampSwitch)>,
     parents: Query<&ChildOf>,
     mut lamps: Query<(Entity, &mut Visibility), With<Lit>>,
 ) {
     for (lamp, mut look) in &mut lamps {
         let shines = parents.iter_ancestors(lamp).find_map(|it| riders.get(it).ok());
-        let shines = shines.is_some_and(|rider| rider.signals().light);
+        let shines = shines.is_some_and(|(rider, headlamp)| {
+            rider.signals().light && flashes(headlamp.0, time.elapsed_secs())
+        });
         look.set_if_neq(if shines { Visibility::Inherited } else { Visibility::Hidden });
     }
 }

@@ -9,6 +9,7 @@ use bevy::prelude::*;
 use crate::{
     ground::Shape,
     hazard::Puddle,
+    headlamp::HeadlampSwitch,
     parts::{Damage, Obstructs},
     weather::Day,
 };
@@ -37,7 +38,7 @@ pub struct Motorbike;
 
 /// The player's bike.
 #[derive(Component)]
-#[require(Motorbike, Damage, Fitted, Hands)]
+#[require(Motorbike, Damage, Fitted, Hands, HeadlampSwitch)]
 pub struct Bike;
 
 /// What the player fitted to the bike.

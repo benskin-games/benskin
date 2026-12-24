@@ -18,6 +18,15 @@ pub struct Halves {
     pub swapped: bool,
 }
 
+/// What pressed a button of the ride. It does nothing else, and the other thumb rides on.
+#[derive(Resource, Debug, Clone, Default, PartialEq, Eq)]
+pub(crate) struct OnButtons {
+    /// The fingers that landed on a button, until they lift.
+    pub(crate) fingers: Vec<u64>,
+    /// Whether the mouse clicked on a button in this frame.
+    pub(crate) mouse: bool,
+}
+
 impl Halves {
     /// How far to move a finger sideways, so that `controls` finds it on the half it expects.
     pub(crate) fn shift(self, start: Vec2, width: f32) -> Vec2 {

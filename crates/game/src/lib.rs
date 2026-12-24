@@ -33,9 +33,11 @@ pub mod graphics;
 pub mod ground;
 mod ground_look;
 pub mod hazard;
+pub mod headlamp;
 pub mod horn;
 pub mod hud;
 pub mod kit_view;
+pub mod lamp_button;
 pub mod lamps;
 pub mod look;
 pub mod mini_map;
@@ -110,7 +112,7 @@ impl Plugin for SimulationPlugin {
             client::ClientPlugin,
             edge::EdgePlugin,
             ground::GroundPlugin,
-            hazard::HazardPlugin,
+            (hazard::HazardPlugin, headlamp::HeadlampPlugin),
             parts::PartsPlugin,
             props::PropsPlugin,
             purse::PursePlugin,

@@ -19,12 +19,13 @@ use crate::{
     camera::{CAMERA_KEY, CameraMode},
     dashboard::{Dashboard, Item},
     fullscreen::Fullscreen,
+    headlamp::Flip,
     hud::{Learned, thumbs_need_the_corners},
     look::{Captured, Device, LookChoice, LookInput, LookSettings},
     photo::{Album, PhotoAsk},
     quality::QualityPicker,
     settings::{Spoken, beside},
-    touch::Halves,
+    touch::{Halves, OnButtons},
     ui::{SMALL, TITLE},
     view::{CHARCOAL, CREAM, RIPE_PLANTAIN},
 };
@@ -34,7 +35,7 @@ pub(crate) const TITLE_FONT: &str = "fonts/Baloo2-Bold.ttf";
 
 // Sizes are in logical pixels.
 /// A thumb needs this much to hit a button.
-const THUMB: f32 = 44.0;
+pub(crate) const THUMB: f32 = 44.0;
 /// The rows grow up to this height on a high screen.
 const HIGHEST_ROW: f32 = 60.0;
 /// A screen too low for rows of this height goes without the row of the full screen.
@@ -48,7 +49,7 @@ const WIDEST: f32 = 640.0;
 const NOTCH: f32 = 60.0;
 const WITH_NOTCH: f32 = 700.0;
 /// Room at the side of any other screen.
-const SIDE: f32 = 12.0;
+pub(crate) const SIDE: f32 = 12.0;
 /// The page leaves the bike in the middle when it covers more than this share of the width.
 const TOO_WIDE: f32 = 0.8;
 
@@ -347,6 +348,8 @@ pub enum Press {
     Shoot,
     /// Hides the buttons of the picture mode, or shows them again.
     HideButtons,
+    /// Switches the headlamp on or off.
+    Lamp,
     /// Goes back to the ride.
     Close,
     /// Goes to the next value of a row, or to the one before it.
@@ -394,6 +397,8 @@ impl Plugin for SettingsPagePlugin {
         app.init_resource::<Page>()
             .init_resource::<Dashboard>()
             .add_message::<PhotoAsk>()
+            .init_resource::<OnButtons>()
+            .add_message::<Flip>()
             .add_systems(Startup, build_page)
             .add_systems(PreUpdate, drive.in_set(PageInput).after(InputSystems))
             .add_systems(Update, (fit, (show, write, mark).run_if(page_shown)));
@@ -626,8 +631,8 @@ fn ask_of_buttons(page: &Page, keys: &ButtonInput<KeyCode>, pads: &[&Gamepad]) -
         Start, West,
     };
     use KeyCode::{
-        ArrowDown, ArrowLeft, ArrowRight, ArrowUp, Enter, Escape, KeyA, KeyB, KeyD, KeyF, KeyM,
-        KeyP, KeyS, KeyW, Space, Tab as TabKey,
+        ArrowDown, ArrowLeft, ArrowRight, ArrowUp, Enter, Escape, KeyA, KeyB, KeyD, KeyF, KeyL,
+        KeyM, KeyP, KeyS, KeyW, Space, Tab as TabKey,
     };
 
     let asks = |pressed: &[KeyCode], buttons: &[GamepadButton]| {
@@ -651,6 +656,7 @@ fn ask_of_buttons(page: &Page, keys: &ButtonInput<KeyCode>, pads: &[&Gamepad]) -
         _ if asks(&[CAMERA_KEY], &[Select]) => Some(Ask::NextCamera),
         Shows::Ride if asks(&[KeyM], &[DPadUp]) => Some(Ask::Press(Press::OpenMap)),
         Shows::Ride if asks(&[KeyF], &[DPadDown]) => Some(Ask::Press(Press::OpenPhoto)),
+        Shows::Ride if asks(&[KeyL], &[DPadLeft]) => Some(Ask::Press(Press::Lamp)),
         Shows::Ride => asks(&[Escape, KeyP], &[Start]).then_some(Ask::Press(Press::Open)),
         Shows::Map if asks(&[KeyP], &[Start]) => Some(Ask::Press(Press::Open)),
         Shows::Map => closes(&[Escape, KeyM, Enter], &[East, DPadUp]),
@@ -694,7 +700,11 @@ fn drive(
     parts: Query<Pressable>,
     mut page: ResMut<Page>,
     mut choices: Choices,
-    mut clock: ResMut<Time<Virtual>>,
+    (mut clock, mut flips, mut on_buttons): (
+        ResMut<Time<Virtual>>,
+        MessageWriter<Flip>,
+        ResMut<OnButtons>,
+    ),
     (album, mut photo): (Option<Res<Album>>, MessageWriter<PhotoAsk>),
     (mut controls, mut look, mut captured): (ResMut<Controls>, ResMut<LookInput>, ResMut<Captured>),
 ) {
@@ -706,10 +716,16 @@ fn drive(
 
     let pads: Vec<_> = gamepads.iter().collect();
     let clicked = buttons.just_pressed(MouseButton::Left).then(|| window.cursor_position());
+    let part_at = |at: Vec2| pressed_at(&page, &parts, window, at);
+    on_buttons.fingers.retain(|finger| touches.get_pressed(*finger).is_some());
+    let on_the_lamp = touches
+        .iter_just_pressed()
+        .filter(|touch| part_at(touch.position()) == Some(Press::Lamp))
+        .map(|touch| touch.id());
+    on_buttons.fingers.extend(on_the_lamp);
+    on_buttons.mouse = clicked.flatten().and_then(part_at) == Some(Press::Lamp);
     let pointers = touches.iter_just_pressed().map(|touch| touch.position());
-    let pressed = pointers
-        .chain(clicked.flatten())
-        .filter_map(|at| pressed_at(&page, &parts, window, at).map(Ask::Press));
+    let pressed = pointers.chain(clicked.flatten()).filter_map(|at| part_at(at).map(Ask::Press));
     // Only the desktop game has an album, and so the picture mode.
     let offers = |ask: &Ask| album.is_some() || *ask != Ask::Press(Press::OpenPhoto);
     let asks: Vec<_> = pressed.chain(ask_of_buttons(&page, &keys, &pads)).filter(offers).collect();
@@ -729,6 +745,9 @@ fn drive(
                 captured.0 = false;
                 cursor.grab_mode = CursorGrabMode::None;
                 cursor.visible = true;
+            }
+            Ask::Press(Press::Lamp) if !page.covers_the_ride() => {
+                flips.write(Flip);
             }
             Ask::Press(Press::Close) if page.covers_the_ride() => {
                 if page.shows_first_start() {

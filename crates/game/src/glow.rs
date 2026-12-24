@@ -37,6 +37,25 @@ pub(crate) struct Glow {
     pub(crate) strength: f32,
     /// Whether it only shines ahead, towards its own `-z`, like the lamp of a bike.
     pub(crate) is_beam: bool,
+    pub(crate) hue: Hue,
+}
+
+/// The colour of a glow.
+#[derive(Debug, Clone, Copy, PartialEq, Eq)]
+pub(crate) enum Hue {
+    /// A bulb.
+    Warm,
+    /// The lamp behind a vehicle.
+    Red,
+}
+
+impl Hue {
+    fn color(self) -> LinearRgba {
+        match self {
+            Self::Warm => STREET_LAMP.mix(&Color::WHITE, 0.25).to_linear(),
+            Self::Red => LinearRgba::rgb(1.0, 0.05, 0.03),
+        }
+    }
 }
 
 /// Shows every glow.
@@ -107,6 +126,7 @@ struct Spot {
     at: Vec3,
     half: f32,
     strength: f32,
+    hue: Hue,
 }
 
 /// How this camera sees a glow, or nothing when it does not.
@@ -127,18 +147,18 @@ fn seen(glow: &Glow, place: &GlobalTransform, camera: &Transform) -> Option<Spot
     let half = glow.radius * (1.0 + away / WIDER_FROM);
     let forward = BEFORE_THE_GLASS.min(away / 2.0);
     let at = place.translation() + to_camera / away * forward;
-    Some(Spot { at, half, strength })
+    Some(Spot { at, half, strength, hue: glow.hue })
 }
 
 fn mesh_of(spots: &[Spot], camera: &Transform) -> Mesh {
     let (right, up) = (*camera.right(), *camera.up());
-    let color = STREET_LAMP.mix(&Color::WHITE, 0.25).to_linear();
     let corners = spots.len() * 4;
     let mut positions = Vec::with_capacity(corners);
     let mut colors = Vec::with_capacity(corners);
     let mut uvs = Vec::with_capacity(corners);
     let mut indices = Vec::with_capacity(spots.len() * 6);
     for spot in spots {
+        let color = spot.hue.color();
         let first = positions.len() as u32;
         for (x, y) in [(-1.0, -1.0), (1.0, -1.0), (1.0, 1.0), (-1.0, 1.0)] {
             positions.push(spot.at + (right * x + up * y) * spot.half);
@@ -178,7 +198,7 @@ fn draw(
 mod tests {
     use super::*;
 
-    const LAMP: Glow = Glow { radius: 1.5, strength: 1.0, is_beam: false };
+    const LAMP: Glow = Glow { radius: 1.5, strength: 1.0, is_beam: false, hue: Hue::Warm };
 
     /// A camera at the origin that looks towards `-z`, and a glow this far ahead of it.
     fn seen_at(glow: Glow, ahead: f32) -> Option<Spot> {

@@ -12,7 +12,9 @@ use benskin::{
     first_start::FirstStartPlugin,
     fullscreen::{Fullscreen, FullscreenPlugin},
     ground::Shape,
+    headlamp::HeadlampSwitch,
     hud::{HintWordsPlugin, HudPlugin},
+    lamp_button::LampButtonPlugin,
     look::{Captured, LookPlugin, LookSettings, MemoryLookStore},
     mini_map::{Found, MiniMapPlugin, Tool},
     money_plate::MoneyPlatePlugin,
@@ -88,7 +90,7 @@ fn fill(mut app: App, tier: MemoryQualityStore, map: MemoryStore, asks: bool) ->
             LookPlugin::new(MemoryLookStore::default()),
             QualityPlugin::new(tier),
             SettingsPlugin::new(MemoryStore::default()),
-            SettingsPagePlugin,
+            (SettingsPagePlugin, LampButtonPlugin),
             HintWordsPlugin,
             MiniMapPlugin::new(map),
             MoneyPlatePlugin,
@@ -136,8 +138,12 @@ fn tap(app: &mut App, key_code: KeyCode) {
 }
 
 fn touch(app: &mut App, phase: TouchPhase, position: Vec2) {
+    finger(app, 1, phase, position);
+}
+
+fn finger(app: &mut App, id: u64, phase: TouchPhase, position: Vec2) {
     let window = window(app);
-    app.world_mut().write_message(TouchInput { phase, position, window, force: None, id: 1 });
+    app.world_mut().write_message(TouchInput { phase, position, window, force: None, id });
     app.update();
 }
 
@@ -213,6 +219,42 @@ fn a_finger_on_the_page_or_its_buttons_never_rides() {
     touch(&mut app, TouchPhase::Started, SCREEN * 0.75);
     app.update();
     assert_eq!(app.world().resource::<Controls>().throttle, 1.0, "the next finger rides");
+}
+
+fn lamp_is_on(app: &mut App) -> bool {
+    let world = app.world_mut();
+    let mut switches = world.query_filtered::<&HeadlampSwitch, With<Bike>>();
+    switches.single(world).is_ok_and(|switch| switch.0)
+}
+
+#[test]
+fn a_finger_switches_the_headlamp_while_the_other_one_rides() {
+    let mut app = new_app();
+    finger(&mut app, 2, TouchPhase::Started, SCREEN * 0.75);
+    let (at, visible) = button(&mut app, Press::Lamp);
+    assert!(visible);
+    for expected in [true, false] {
+        // A finger on the button that slides down does not brake.
+        touch(&mut app, TouchPhase::Started, at);
+        touch(&mut app, TouchPhase::Moved, at + Vec2::Y * 100.0);
+        frames(&mut app, 5);
+        assert_eq!(app.world().resource::<Controls>().throttle, 1.0);
+        assert_eq!(lamp_is_on(&mut app), expected);
+        touch(&mut app, TouchPhase::Ended, at);
+    }
+    assert!(!page_open(&app));
+}
+
+#[test]
+fn a_key_switches_the_headlamp_during_the_ride_only() {
+    let mut app = new_app();
+    tap(&mut app, KeyCode::KeyL);
+    frames(&mut app, 2);
+    assert!(lamp_is_on(&mut app));
+    tap(&mut app, KeyCode::KeyP);
+    tap(&mut app, KeyCode::KeyL);
+    frames(&mut app, 2);
+    assert!(lamp_is_on(&mut app), "the page takes the keys");
 }
 
 #[test]
