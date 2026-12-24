@@ -129,7 +129,7 @@ impl Plugin for LampsViewPlugin {
             Update,
             (
                 (dress, hang_the_bulbs, give_the_bike_a_headlamp),
-                (light_the_lamps, light_the_headlamp),
+                (light_the_glass, light_the_lamps, light_the_bulbs, light_the_headlamp),
             )
                 .chain()
                 .after(sky::light_the_street),
@@ -289,17 +289,10 @@ fn share_at(distance: f32, reach: f32, over: f32) -> f32 {
     ((reach - distance) / over).clamp(0.0, 1.0)
 }
 
-fn light_the_lamps(
+fn light_the_glass(
     light: Res<StreetLight>,
-    tier: Option<Res<QualityChoice>>,
     looks: Res<Looks>,
-    camera: Single<&GlobalTransform, With<Camera3d>>,
     mut materials: ResMut<Assets<StandardMaterial>>,
-    mut lamps: Query<(&GlobalTransform, &mut SpotLight, &mut Visibility), With<LampLight>>,
-    mut bulbs: Query<
-        (&GlobalTransform, &mut PointLight, &mut Visibility),
-        (With<BulbLight>, Without<LampLight>),
-    >,
     mut glasses: Query<&mut Glow, With<Glass>>,
 ) {
     if light.is_changed()
@@ -310,30 +303,43 @@ fn light_the_lamps(
     for mut glow in &mut glasses {
         glow.strength = light.lamps;
     }
-    let (most_lamps, most_bulbs) = tier.map_or((LAMPS_AT_ONCE, BULBS_AT_ONCE), |tier| {
-        let settings = tier.0.settings();
-        (settings.street_lamps, settings.bulbs)
-    });
+}
 
+fn light_the_lamps(
+    light: Res<StreetLight>,
+    tier: Option<Res<QualityChoice>>,
+    camera: Single<&GlobalTransform, With<Camera3d>>,
+    mut lamps: Query<(&GlobalTransform, &mut SpotLight, &mut Visibility), With<LampLight>>,
+) {
+    let at_once = tier.map_or(LAMPS_AT_ONCE, |tier| tier.0.settings().street_lamps);
     let here = camera.translation().xz();
     let away = |place: &GlobalTransform| place.translation().xz().distance(here);
-    let reach_of_lamps = reach_of_lamps(lamps.iter().map(|(place, ..)| away(place)), most_lamps);
-    for (place, mut spot, mut visibility) in &mut lamps {
-        let share = light.lamps * share_at(away(place), reach_of_lamps, LIGHTS_UP_OVER);
+    let reach = reach_of_lamps(lamps.iter().map(|(place, ..)| away(place)), at_once);
+    for (place, mut lamp, mut visibility) in &mut lamps {
+        let share = light.lamps * share_at(away(place), reach, LIGHTS_UP_OVER);
         shine(&mut visibility, share);
         if share > 0.0 {
-            spot.intensity = LAMP_POWER * share;
+            lamp.intensity = LAMP_POWER * share;
         }
     }
+}
 
-    let ahead = here + camera.forward().xz().normalize_or_zero() * LOOKS_AHEAD;
-    let away = |place: &GlobalTransform| place.translation().xz().distance(ahead);
-    let reach = reach(bulbs.iter().map(|(place, ..)| away(place)), most_bulbs, BULB_REACH);
-    for (place, mut point, mut visibility) in &mut bulbs {
+fn light_the_bulbs(
+    light: Res<StreetLight>,
+    tier: Option<Res<QualityChoice>>,
+    camera: Single<&GlobalTransform, With<Camera3d>>,
+    mut bulbs: Query<(&GlobalTransform, &mut PointLight, &mut Visibility), With<BulbLight>>,
+) {
+    let at_once = tier.map_or(BULBS_AT_ONCE, |tier| tier.0.settings().bulbs);
+    let ahead = camera.forward().xz().normalize_or_zero() * LOOKS_AHEAD;
+    let looks_at = camera.translation().xz() + ahead;
+    let away = |place: &GlobalTransform| place.translation().xz().distance(looks_at);
+    let reach = reach(bulbs.iter().map(|(place, ..)| away(place)), at_once, BULB_REACH);
+    for (place, mut bulb, mut visibility) in &mut bulbs {
         let share = light.lamps * share_at(away(place), reach, BULB_LIGHTS_UP_OVER);
         shine(&mut visibility, share);
         if share > 0.0 {
-            point.intensity = BULB_POWER * share;
+            bulb.intensity = BULB_POWER * share;
         }
     }
 }
