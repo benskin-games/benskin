@@ -194,7 +194,8 @@ under the one of the settings. The button blinks when it rains or is dark and th
 At nightfall the lamp turns on by itself, and in the morning it turns off. In the rain, the player must
 do it.
 
-Other riders turn theirs on in the rain and in the dark. One in seven has a lamp that does not work. A
+Other riders and the cars that drive turn theirs on in the rain and in the dark. One rider in seven has a
+lamp that does not work. A
 rider who keeps their line flashes the lamp when it is already on.
 
 ## Repairs at the roadside
