@@ -103,7 +103,7 @@ the full screen is on, the page covers the whole screen.
 | Row | Values |
 |---|---|
 | Camera | The six cameras above |
-| Picture | The three [quality tiers](quality.md) |
+| Picture | The three [quality tiers](quality.md). What each one draws depends on the platform |
 | Full screen | Off or on. Every start is in a window, so the game does not save this one |
 | Look speed | 50% to 200% |
 | Up and down | Normal or inverted |

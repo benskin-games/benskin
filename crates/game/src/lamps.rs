@@ -200,7 +200,7 @@ fn light_the_lamps(
     {
         glass.emissive = STREET_LAMP.to_linear() * light.lamps;
     }
-    let at_once = tier.map_or(LAMPS_AT_ONCE, |tier| tier.0.settings().street_lamps);
+    let at_once = tier.map_or(LAMPS_AT_ONCE, |tier| tier.level().settings().street_lamps);
     let away =
         |place: &GlobalTransform| place.translation().xz().distance(camera.translation().xz());
     let reach = reach(bulbs.iter().map(|(place, ..)| away(place)), at_once);
@@ -242,7 +242,7 @@ fn shine(visibility: &mut Mut<Visibility>, share: f32) {
 
 #[cfg(test)]
 mod tests {
-    use benskin_sim::quality::Quality;
+    use benskin_sim::quality::Level;
 
     use super::*;
     use crate::street;
@@ -256,14 +256,14 @@ mod tests {
     }
 
     #[test]
-    fn no_tier_lights_more_lamps_than_it_can_pay_for() {
-        for tier in Quality::ALL {
-            let at_once = tier.settings().street_lamps;
+    fn no_level_lights_more_lamps_than_it_can_pay_for() {
+        for level in Level::ALL {
+            let at_once = level.settings().street_lamps;
             for metre in -300..=300i16 {
                 let metre = f32::from(metre);
                 for (x, z) in [(0.0, metre), (metre, -150.0), (metre, 90.0), (120.0, metre)] {
                     let lit = shares(x, z, at_once).into_iter().filter(|share| *share > 0.0);
-                    assert!(lit.count() <= usize::from(at_once), "{tier:?} at {x}, {z}");
+                    assert!(lit.count() <= usize::from(at_once), "{level:?} at {x}, {z}");
                 }
             }
         }

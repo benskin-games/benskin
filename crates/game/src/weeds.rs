@@ -3,7 +3,7 @@
 
 use std::collections::BTreeMap;
 
-use benskin_sim::{map::Area, quality::Quality, relief::Relief, verge::Verge};
+use benskin_sim::{map::Area, quality::Level, relief::Relief, verge::Verge};
 use bevy::{
     asset::RenderAssetUsages,
     light::NotShadowCaster,
@@ -30,7 +30,7 @@ const STONES: f32 = 14.0;
 /// Where the leaves are dry, their colour goes this much towards that of dust.
 const DRIEST: f32 = 0.7;
 
-/// How many plants a tier can pay for.
+/// How many plants a level can pay for.
 #[derive(Debug, Clone, Copy, PartialEq)]
 struct Growth {
     /// How far from the camera they stand, in metres.
@@ -42,12 +42,15 @@ struct Growth {
     has_stones: bool,
 }
 
-fn growth(tier: Quality) -> Growth {
-    match tier {
-        Quality::Low => Growth { reach: 22.0, apart: 2.6, blades: 3, has_stones: false },
-        Quality::Medium => Growth { reach: 50.0, apart: 1.5, blades: 5, has_stones: true },
-        Quality::High => Growth { reach: 90.0, apart: 1.1, blades: 7, has_stones: true },
-    }
+fn growth(level: Level) -> Growth {
+    let (reach, apart, blades, has_stones) = match level {
+        Level::Least => (18.0, 2.8, 3, false),
+        Level::Light => (22.0, 2.6, 3, false),
+        Level::Medium => (50.0, 1.5, 5, true),
+        Level::Strong => (70.0, 1.3, 6, true),
+        Level::Full => (90.0, 1.1, 7, true),
+    };
+    Growth { reach, apart, blades, has_stones }
 }
 
 /// Shows the plants beside the roads.
@@ -71,7 +74,7 @@ struct Field {
 /// The squares around the camera, by their place on the map.
 #[derive(Resource, Default)]
 struct Squares {
-    tier: Option<Quality>,
+    level: Option<Level>,
     here: BTreeMap<(i32, i32), Entity>,
 }
 
@@ -112,12 +115,12 @@ fn grow_and_go(
     camera: Single<&Transform, With<Camera3d>>,
     mut squares: ResMut<Squares>,
 ) {
-    let tier = choice.map_or(Quality::Low, |choice| choice.0);
-    let growth = growth(tier);
+    let level = choice.map_or(Level::Least, |choice| choice.level());
+    let growth = growth(level);
     let Vec3 { x, z, .. } = camera.translation;
-    let is_new_tier = squares.tier.replace(tier) != Some(tier);
+    let is_new_level = squares.level.replace(level) != Some(level);
     squares.here.retain(|&square, &mut entity| {
-        let stays = !is_new_tier && area_of(square).distance(x, z) < growth.reach + LINGERS;
+        let stays = !is_new_level && area_of(square).distance(x, z) < growth.reach + LINGERS;
         if !stays {
             commands.entity(entity).despawn();
         }
@@ -293,17 +296,17 @@ mod tests {
     use super::*;
     use crate::street;
 
-    fn triangles(square: (i32, i32), tier: Quality) -> usize {
+    fn triangles(square: (i32, i32), level: Level) -> usize {
         let map = street::map();
         let mut plants = Plants::default();
         let verge = Verge::of(&map);
-        plants.grow(&street::relief(), &verge, &map.ground, square, growth(tier));
+        plants.grow(&street::relief(), &verge, &map.ground, square, growth(level));
         plants.triangles.len()
     }
 
     /// The most triangles of plants that a camera has around it.
-    fn most(tier: Quality) -> usize {
-        let growth = growth(tier);
+    fn most(level: Level) -> usize {
+        let growth = growth(level);
         let around = (growth.reach / SQUARE).ceil() as i32 + 1;
         let mut squares = BTreeMap::new();
         // The greenest places: the road out, the quiet street and the yards.
@@ -315,7 +318,7 @@ mod tests {
                 for dz in -around..=around {
                     let square = (column + dx, row + dz);
                     if area_of(square).distance(x, z) < growth.reach + LINGERS {
-                        all += *squares.entry(square).or_insert_with(|| triangles(square, tier));
+                        all += *squares.entry(square).or_insert_with(|| triangles(square, level));
                     }
                 }
             }
@@ -325,13 +328,17 @@ mod tests {
     }
 
     #[test]
-    fn the_plants_stay_inside_the_budget_of_each_tier() {
-        for (tier, limit) in
-            [(Quality::Low, 2_500), (Quality::Medium, 25_000), (Quality::High, 90_000)]
-        {
-            let most = most(tier);
-            println!("{tier:?}: {most} triangles of plants all around");
-            assert!((limit / 10..=limit).contains(&most), "{tier:?}: {most}");
+    fn the_plants_stay_inside_the_budget_of_each_level() {
+        for (level, limit) in [
+            (Level::Least, 2_000),
+            (Level::Light, 2_500),
+            (Level::Medium, 25_000),
+            (Level::Strong, 50_000),
+            (Level::Full, 90_000),
+        ] {
+            let most = most(level);
+            println!("{level:?}: {most} triangles of plants all around");
+            assert!((limit / 10..=limit).contains(&most), "{level:?}: {most}");
         }
     }
 }
