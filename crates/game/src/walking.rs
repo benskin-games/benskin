@@ -7,22 +7,21 @@
 use std::{f32::consts::FRAC_PI_2, time::Duration};
 
 use avian3d::prelude::LinearVelocity;
-use benskin_sim::quality::Level;
+use benskin_sim::{chase::Beast, quality::Level};
 use bevy::{
     animation::RepeatAnimation, asset::AssetLoadFailedEvent, gltf::Gltf,
     platform::collections::HashMap, prelude::*, world_serialization::WorldInstanceReady,
 };
 
 use crate::{
-    chase,
+    chase, chase_view,
     client::Passenger,
-    crossing,
+    crossing, crossing_view,
     hazard::{GOAT_SIZE, Goat, stay_on_the_ground},
     mirror::Eye,
     pedestrians::{Pedestrian, hand_over},
     quality::QualityChoice,
     runaway,
-    view::CREAM,
 };
 
 /// How large a zebu is, as a share of its file. The file is 1.18 m high at the shoulder, and the
@@ -51,6 +50,12 @@ const WAVE: &str = "wave";
 pub(crate) const RIDE: &str = "ride";
 /// A passenger who ran bends down and breathes. Then they stay so.
 pub(crate) const CATCH_BREATH: &str = "catch_breath";
+/// An animal has its muzzle in the water.
+pub(crate) const DRINK: &str = "drink";
+/// The pig rolls in the mud. The clip starts and ends on its feet.
+pub(crate) const WALLOW: &str = "wallow";
+/// How long a head takes to go down to the water, or up again.
+const HEAD_GOES_DOWN: Duration = Duration::from_millis(800);
 /// How much later in their steps each one is than the one before, in seconds.
 const OUT_OF_STEP: f32 = 0.37;
 
@@ -63,6 +68,8 @@ pub enum Model {
     Goat,
     /// A stray dog.
     Dog,
+    /// A black pig.
+    Pig,
     /// A hen. Her chicks are the same model, smaller.
     Hen,
     /// The cart alone, with its load. Its wheels turn.
@@ -90,6 +97,7 @@ impl Model {
             Self::Zebu,
             Self::Goat,
             Self::Dog,
+            Self::Pig,
             Self::Hen,
             Self::Handcart,
             Self::Pusher,
@@ -108,6 +116,7 @@ impl Model {
             Self::Zebu => "zebu",
             Self::Goat => "goat",
             Self::Dog => "crossing-dog",
+            Self::Pig => "crossing-pig",
             Self::Hen => "hen",
             Self::Handcart => "handcart",
             Self::Pusher => "handcart-pusher",
@@ -149,7 +158,7 @@ impl Model {
     /// What it does while it stands. Without one, it stops in the middle of a step.
     fn standing(self) -> Option<&'static str> {
         match self {
-            Self::Zebu | Self::Goat | Self::Dog => Some("idle"),
+            Self::Zebu | Self::Goat | Self::Dog | Self::Pig => Some("idle"),
             Self::Hen => Some("peck"),
             Self::Passenger(_) => Some(WAVE),
             Self::Pedestrian(who) => Some(who.standing()),
@@ -162,6 +171,7 @@ impl Model {
             Self::Zebu => Some(("walk", 1.25 * ZEBU)),
             Self::Goat => Some(("walk", 0.5)),
             Self::Dog => Some(("walk", 0.32)),
+            Self::Pig => Some(("walk", 0.37)),
             Self::Hen => Some(("walk", 0.2)),
             Self::Pusher => Some(("push", 1.42)),
             Self::Passenger(who) => Some(("walk", steps(who).0)),
@@ -175,6 +185,7 @@ impl Model {
             Self::Zebu => Some(("run", 6.8 * ZEBU)),
             Self::Goat => Some(("run", 2.8)),
             Self::Dog => Some(("run", 3.3)),
+            Self::Pig => Some(("run", 2.7)),
             Self::Hen => Some(("run", 0.89)),
             Self::Passenger(who) => Some(("run", steps(who).1)),
             Self::Pedestrian(who) => who.running(),
@@ -186,6 +197,8 @@ impl Model {
     fn others(self) -> &'static [&'static str] {
         match self {
             Self::Passenger(_) => &[RIDE, CATCH_BREATH],
+            Self::Zebu | Self::Goat | Self::Dog => &[DRINK],
+            Self::Pig => &[DRINK, WALLOW],
             _ => &[],
         }
     }
@@ -323,6 +336,8 @@ pub struct WalkingPlugin;
 impl Plugin for WalkingPlugin {
     fn build(&self, app: &mut App) {
         app.init_resource::<Models>()
+            .init_resource::<chase_view::Looks>()
+            .init_resource::<crossing_view::Looks>()
             .add_systems(Startup, load)
             .add_systems(
                 Update,
@@ -411,16 +426,15 @@ fn prepare(
 
 fn show_goats(
     mut commands: Commands,
+    mut plain: ResMut<chase_view::Looks>,
+    mut crossers: ResMut<crossing_view::Looks>,
     mut meshes: ResMut<Assets<Mesh>>,
     mut materials: ResMut<Assets<StandardMaterial>>,
     goats: Query<Entity, (With<Goat>, Without<Going>)>,
 ) {
     for (number, goat) in (0..).zip(&goats) {
-        let stand_in = (
-            StandIn,
-            Mesh3d(meshes.add(Cuboid::from_size(GOAT_SIZE))),
-            MeshMaterial3d(materials.add(CREAM)),
-        );
+        let plain = plain.plain(Beast::Goat, &mut crossers, &mut meshes, &mut materials);
+        let stand_in = (StandIn, plain);
         let model = (
             Model::Goat,
             Variant { number, ..default() },
@@ -573,15 +587,14 @@ fn measure(time: Res<Time>, mut bodies: Query<(&Transform, &mut Going)>) {
 fn face_ahead(
     time: Res<Time>,
     goats: Query<&LinearVelocity, With<Goat>>,
-    mut models: Query<(&Model, &ChildOf, &mut Transform)>,
+    mut models: Query<(Option<&Model>, &ChildOf, &mut Transform), EitherLook>,
 ) {
     let blend = 1.0 - (-TURNING * time.delta_secs()).exp();
     for (model, body, mut place) in &mut models {
-        if *model != Model::Goat {
-            continue;
-        }
         let Ok(velocity) = goats.get(body.parent()) else { continue };
-        let across = Quat::from_rotation_y(-FRAC_PI_2.copysign(velocity.x)) * model.ahead();
+        // The plain shape already looks ahead.
+        let ahead = model.map_or(Quat::IDENTITY, |model| model.ahead());
+        let across = Quat::from_rotation_y(-FRAC_PI_2.copysign(velocity.x)) * ahead;
         place.rotation = place.rotation.slerp(across, blend);
     }
 }
@@ -625,15 +638,20 @@ fn step(
         }
         if shown.plays != Some(name) {
             let first = shown.plays.is_none();
+            let drinks = name == DRINK || shown.plays == Some(DRINK);
             shown.plays = Some(name);
-            let melts = if first { Duration::ZERO } else { MELTS };
+            let melts = match (first, drinks) {
+                (true, _) => Duration::ZERO,
+                (_, true) => HEAD_GOES_DOWN,
+                _ => MELTS,
+            };
             let active = transitions.play(&mut player, movement, melts);
             active.set_repeat(if name == CATCH_BREATH {
                 RepeatAnimation::Never
             } else {
                 RepeatAnimation::Forever
             });
-            if first {
+            if first && name != WALLOW {
                 let number = variant.map_or(0, |variant| variant.number);
                 active.seek_to(f32::from(number) * OUT_OF_STEP % 1.0);
             }

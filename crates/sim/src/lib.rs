@@ -29,6 +29,7 @@ pub mod traffic;
 pub mod verge;
 pub mod waiting;
 pub mod wallet;
+pub mod watering;
 pub mod weather;
 
 /// What an encounter costs the rider.

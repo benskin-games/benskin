@@ -32,6 +32,8 @@ use benskin::{
     town_view::TownViewPlugin,
     view::ViewPlugin,
     walking::WalkingPlugin,
+    watering::WateringPlugin,
+    watering_view::WateringViewPlugin,
     weather::FirstHour,
     weeds::WeedsPlugin,
 };
@@ -115,10 +117,10 @@ fn bench() -> Result<AppExit, Box<dyn std::error::Error>> {
         }
     }
     if parties > 0 {
-        app.add_plugins((CrossingPlugin, ChasePlugin))
+        app.add_plugins((CrossingPlugin, ChasePlugin, WateringPlugin))
             .insert_resource(Crossings { parties, ..default() });
         if has_picture {
-            app.add_plugins((CrossingViewPlugin, ChaseViewPlugin));
+            app.add_plugins((CrossingViewPlugin, ChaseViewPlugin, WateringViewPlugin));
         }
     }
     if riders > 0 || parties > 0 {

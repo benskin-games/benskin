@@ -31,9 +31,9 @@ building-wall.glb                 91315c775c63570b19370fce6be5e3f692ead085  CC-B
 cloud-long.glb                    deae2dc358c4e4dcdf5f0f9cd8e4b8007f8fe22b  CC-BY-4.0  e6a39004b88a51ff651150eb61e8de3e663c5dd64d2307069e2a8d3ad15a03cb
 cloud-small.glb                   deae2dc358c4e4dcdf5f0f9cd8e4b8007f8fe22b  CC-BY-4.0  2648feda735364eaf690bfb6723dad48f96ad3373cf9eb37eda26ce9c5aa5866
 cloud-tall.glb                    deae2dc358c4e4dcdf5f0f9cd8e4b8007f8fe22b  CC-BY-4.0  36632a495d72a9637605f568341b2d591e2a5b270a0a715a7a1d36696ca42fd1
-crossing-dog-light.glb            708869fca67cb155f2282942711b34cd3b45965f  CC-BY-4.0  ee4c8fe4f81c0e3c65a0a98afc5863a0b90306d08bfda9af22c4c9f0524b95e1
+crossing-dog-light.glb            7241a934e59ba2d324aed3f5b8ab702323e3f65f  CC-BY-4.0  3c9d7a0a0fed0df4ea187ef0f94b6b0deca8263471fd8986360ae3350adce0b0
 crossing-dog-small.png            708869fca67cb155f2282942711b34cd3b45965f  CC-BY-4.0  619f3840b03ac9c001218053496863ded4fede1dcfef2ec532df54d64978a640
-crossing-dog.glb                  708869fca67cb155f2282942711b34cd3b45965f  CC-BY-4.0  1a7ab16b83e14c497d3b690c152b53c44609df24a5d2140d8ccc587761ce02f8
+crossing-dog.glb                  7241a934e59ba2d324aed3f5b8ab702323e3f65f  CC-BY-4.0  a831134b641739f682a2b053afe9b5370ebe9928934f00d2457e60ab9ad4a264
 crossing-dress-girl-light.glb     8bd2155094002628902d2b094d4a20865ab7fa44  CC-BY-4.0  b7fd89501f95c18b94d8ea075fc8aaada5c14c26c3d244b459bcdebf7005e1ef
 crossing-dress-girl-small.png     8bd2155094002628902d2b094d4a20865ab7fa44  CC-BY-4.0  94beb1da8f20cb2d0f2b4ef106928e1363d2610d8c1493aeb4fca95ddbf8ab22
 crossing-dress-girl.glb           8bd2155094002628902d2b094d4a20865ab7fa44  CC-BY-4.0  4e0fb0c95c7177cfd79910d513c56d9e14ec105ec616ae5a388f3b56bfda4593
@@ -49,6 +49,9 @@ crossing-mother.glb               91315c775c63570b19370fce6be5e3f692ead085  CC-B
 crossing-old-woman-light.glb      8bd2155094002628902d2b094d4a20865ab7fa44  CC-BY-4.0  f40d03164f3d7d4698ef514b5797857d32f78daabe52c4b3c2ab1e4b16ee5653
 crossing-old-woman-small.png      8bd2155094002628902d2b094d4a20865ab7fa44  CC-BY-4.0  ad4dd7806fd675385bf94efb64b924a0e2648a1badfde9bca08aa1e07abb5813
 crossing-old-woman.glb            8bd2155094002628902d2b094d4a20865ab7fa44  CC-BY-4.0  cb816db5a83b165c4c8cfa075732bc13845bd7be4ee73403e67c3ed8d9ac4d7e
+crossing-pig-light.glb            7241a934e59ba2d324aed3f5b8ab702323e3f65f  CC-BY-4.0  233b6f27bfc84dbce15f2aede6942f5e788d4b73505ead9a19116e20dd660b6f
+crossing-pig-small.png            7241a934e59ba2d324aed3f5b8ab702323e3f65f  CC-BY-4.0  d8fdb79bd26bf4325f7aae37a44057d4b877d5ed493714c8dc9b355e6ac41f4b
+crossing-pig.glb                  7241a934e59ba2d324aed3f5b8ab702323e3f65f  CC-BY-4.0  f8d25b54abedc112003f9744561a47ff04b1c7ecefd45bf015e21f251c5f1572
 crossing-primary-pupil-light.glb  8bd2155094002628902d2b094d4a20865ab7fa44  CC-BY-4.0  66b23fb0405f744dd516460b3d8e3f8bf4441b1c1f6c7cee9ff75c8176987832
 crossing-primary-pupil-small.png  8bd2155094002628902d2b094d4a20865ab7fa44  CC-BY-4.0  1723c84bcca11d5c67eba5483ce24d6b860742fd0261cab0108c9a45cf2f10ae
 crossing-primary-pupil.glb        8bd2155094002628902d2b094d4a20865ab7fa44  CC-BY-4.0  38f4deb43e1b703f6dedbfbcb8bfc69c850494cb71d6bdfc865865ca7620d3d2
@@ -66,9 +69,9 @@ crossing-tyre-boy-small.png       8bd2155094002628902d2b094d4a20865ab7fa44  CC-B
 crossing-tyre-boy.glb             8bd2155094002628902d2b094d4a20865ab7fa44  CC-BY-4.0  e4116be428c382e0fbc8863d1cb2b45d1d081c1600ba6b91d472b4fd528506f7
 driver-small.png                  821eddcc3a8422868689024de02146d9697cd50a  CC-BY-4.0  44030e6dd27a6e37f1fb2812f5bbbb48908dab8d8196f0faec7d472c3ce7c196
 driver.glb                        821eddcc3a8422868689024de02146d9697cd50a  CC-BY-4.0  de6a96a324ea0e76e41c05465d1184cbba05bc4960a189135e5d7da1a6f51757
-goat-light.glb                    708869fca67cb155f2282942711b34cd3b45965f  CC-BY-4.0  b83dfd5764775431bc4890aebbd8fbaea09470f92d23ab3393095a8b314df42f
+goat-light.glb                    7241a934e59ba2d324aed3f5b8ab702323e3f65f  CC-BY-4.0  1427f45d35ce7f5a463c8733bcbf1a08544e7370a72224eda4d5fba0f9ce2d60
 goat-small.png                    8bd2155094002628902d2b094d4a20865ab7fa44  CC-BY-4.0  d91eb34b368cf5632411c2f2a46ae1339e067db63528f54ba2e2be6f0e17c154
-goat.glb                          8bd2155094002628902d2b094d4a20865ab7fa44  CC-BY-4.0  45b2f5ebf9ad31314e68a9d25b249257bebdaefa5cb41a1a27b7a1dc110eafea
+goat.glb                          7241a934e59ba2d324aed3f5b8ab702323e3f65f  CC-BY-4.0  52d586f038252d2bfd539516c9bb680447290a735c7b59baefa7c934880d812b
 handcart-pusher-light.glb         91315c775c63570b19370fce6be5e3f692ead085  CC-BY-4.0  dbafe0fec626c3616cd6c8772d2be1a4431c12bbb37c217edcfa9f7cd742cfed
 handcart-pusher-small.png         8bd2155094002628902d2b094d4a20865ab7fa44  CC-BY-4.0  c26607b4bbc5e1f25a216c9e6d1ae3280858055d432b2c8a5b1fda70c4a752e5
 handcart-pusher.glb               91315c775c63570b19370fce6be5e3f692ead085  CC-BY-4.0  3a945cc97758b1ed39457ff745d880376d206d819dbb50b43edf954e1b3cbe66
@@ -140,6 +143,6 @@ prop-truck.glb                    91315c775c63570b19370fce6be5e3f692ead085  CC-B
 prop-tyre-pile.glb                253200bc282a95a9c2d6e2fa94ac5508eccce33a  CC-BY-4.0  0df88229cecb629519b32c214e91b069694c6c54541a0d21b0df40d0951524fc
 zebu-black-small.png              8bd2155094002628902d2b094d4a20865ab7fa44  CC-BY-4.0  88870a674f24b0de0f3c197a3395b64faed7641e86609a7524bbfc2e2f0e3624
 zebu-brown-small.png              8bd2155094002628902d2b094d4a20865ab7fa44  CC-BY-4.0  80bb9e179677a7e482de58ac7bd396751d7d2b6abaea57a53dfc1fbe8218f8a3
-zebu-light.glb                    8bd2155094002628902d2b094d4a20865ab7fa44  CC-BY-4.0  8d929ecd07072e639533e39b4285e7029e7e3f6081104f9867b52567e7092dc7
+zebu-light.glb                    7241a934e59ba2d324aed3f5b8ab702323e3f65f  CC-BY-4.0  2e7de6ba0fe513981aae68cc2ecf05f1e37c25734687e1cdbdc01797b934e0ef
 zebu-small.png                    8bd2155094002628902d2b094d4a20865ab7fa44  CC-BY-4.0  f03a7c81e4f9a51f0a267959a6b43ef5ffdf6995b03ef12a38404c1e1a170380
-zebu.glb                          8bd2155094002628902d2b094d4a20865ab7fa44  CC-BY-4.0  95aeb7ef2152b267ea93faaec56a36f429652215cdc31c640c802f655517db59
+zebu.glb                          7241a934e59ba2d324aed3f5b8ab702323e3f65f  CC-BY-4.0  8b22e5f56199fb4c92d03580b4a40fa7a9f6ab1d3a334e86eeb838394f8785d7

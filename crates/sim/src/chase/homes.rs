@@ -90,7 +90,7 @@ pub fn homes(map: &Map, seed: u64, parties: &[(crossing::Kind, f32)]) -> Vec<Hom
 }
 
 /// Beside one street, a place can still be on the road of the next.
-fn is_on_a_road(map: &Map, (x, z): Place) -> bool {
+pub(crate) fn is_on_a_road(map: &Map, (x, z): Place) -> bool {
     map.streets.iter().any(|street| {
         let place = street.locate(x, z);
         place.beyond < HALF_WIDTH && place.across.abs() < HALF_WIDTH

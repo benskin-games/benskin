@@ -107,7 +107,7 @@ impl Plugin for ChasePlugin {
     }
 }
 
-fn spawn(
+pub(crate) fn spawn(
     mut commands: Commands,
     beasts: Res<Beasts>,
     town: Res<Town>,
