@@ -11,6 +11,7 @@ use bevy::{
 use crate::{
     bike::Bike,
     client::{self, Client, RideLost},
+    dashboard::Dashboard,
     view::{BIKE_RED, CHARCOAL, CREAM, RIPE_PLANTAIN},
 };
 
@@ -59,6 +60,7 @@ pub struct SignPlugin;
 impl Plugin for SignPlugin {
     fn build(&self, app: &mut App) {
         app.add_message::<RideLost>()
+            .init_resource::<Dashboard>()
             .add_systems(Startup, draw_faces)
             .add_systems(
                 Update,
@@ -96,13 +98,15 @@ fn give_signs(mut commands: Commands, faces: Res<Faces>, clients: Query<Entity, 
 }
 
 fn show_moods(
+    dashboard: Res<Dashboard>,
     clients: Query<(&Client, &Children)>,
     mut signs: Query<&mut Visibility, With<MoodSign>>,
 ) {
     for (client, children) in &clients {
         let wanted = match client.mood() {
             Mood::Calm => Visibility::Hidden,
-            Mood::Worried | Mood::WantsOff => Visibility::Inherited,
+            Mood::Worried | Mood::WantsOff if dashboard.faces => Visibility::Inherited,
+            Mood::Worried | Mood::WantsOff => Visibility::Hidden,
         };
         for child in children {
             if let Ok(mut shown) = signs.get_mut(*child) {
@@ -116,10 +120,10 @@ fn show_moods(
 fn show_angry_faces(
     mut commands: Commands,
     mut lost: MessageReader<RideLost>,
-    faces: Res<Faces>,
+    (faces, dashboard): (Res<Faces>, Res<Dashboard>),
     bike: Query<Entity, With<Bike>>,
 ) {
-    if lost.read().count() == 0 {
+    if lost.read().count() == 0 || !dashboard.faces {
         return;
     }
     let Ok(bike) = bike.single() else { return };
