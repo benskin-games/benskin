@@ -130,6 +130,8 @@ pub struct Durations {
     pub pay: u32,
     /// How long the driver mends one small part himself.
     pub mend: u32,
+    /// The way around a police check, over a bad road.
+    pub detour: u32,
 }
 
 impl Tariffs {

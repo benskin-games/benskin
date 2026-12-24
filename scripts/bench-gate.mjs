@@ -7,10 +7,12 @@ import { basename } from "node:path";
 const SCHEMA = 1;
 
 // A picture drawn by the processor says nothing about a graphics chip, and slows everything that
-// runs beside it. The counts of triangles and draw calls are the same on every chip.
+// runs beside it. The counts of triangles and draw calls are the same on every chip, but each
+// platform draws something else on its lowest tier.
+const PLATFORMS = ["computer", "phone", "browser"];
 const LIMITS = [
-  { name: "Triangles, most", budget: "triangles", value: (run) => run.triangles.worst, judge: isLowest, required: true },
-  { name: "Draw calls, most", budget: "draw_calls", value: (run) => run.draw_calls.worst, judge: isLowest, required: true },
+  ...PLATFORMS.map((platform) => ({ name: `Triangles, most, ${platform}`, budget: "triangles", platform, value: (run) => run.triangles.worst, judge: isLowest, required: true })),
+  ...PLATFORMS.map((platform) => ({ name: `Draw calls, most, ${platform}`, budget: "draw_calls", platform, value: (run) => run.draw_calls.worst, judge: isLowest, required: true })),
   { name: "Physics, 99th percentile (ms)", budget: "physics_ms", value: (run) => run.physics_ms.p99, judge: isQuiet, required: true },
   { name: "Frame, 99th percentile (ms)", budget: "frame_ms", value: (run) => run.frame_ms.p99, judge: isResult },
   { name: "Memory, peak (MB)", budget: "memory_mb", value: (run) => run.memory_mb, judge: isResult },
@@ -54,9 +56,10 @@ const runs = paths.map(read);
 
 const rows = [];
 let broken = false;
-for (const { name, budget, value, judge, required } of LIMITS) {
-  const limit = runs[0].budgets[budget];
-  const judges = runs.filter((run) => judge(run) && typeof value(run) === "number");
+for (const { name, budget, platform, value, judge, required } of LIMITS) {
+  const mine = runs.filter((run) => !platform || run.platform === platform);
+  const limit = mine[0]?.budgets[budget] ?? "-";
+  const judges = mine.filter((run) => judge(run) && typeof value(run) === "number");
   if (judges.length === 0) {
     // A limit that nothing checks must not look like a limit that holds.
     broken ||= Boolean(required);

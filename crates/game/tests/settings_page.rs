@@ -2,6 +2,7 @@
 
 use std::time::Duration;
 
+use avian3d::prelude::TransformInterpolation;
 use benskin::{
     SimulationPlugin,
     bike::{Bike, Controls},
@@ -340,14 +341,14 @@ fn a_key_goes_to_the_next_camera_during_the_ride() {
 fn the_keyboard_changes_every_setting() {
     let mut app = new_computer();
     tap(&mut app, KeyCode::Escape);
-    let quality = app.world().resource::<QualityChoice>().0;
+    let quality = app.world().resource::<QualityChoice>().tier;
     for _ in 0..7 {
         tap(&mut app, KeyCode::ArrowRight);
         tap(&mut app, KeyCode::ArrowDown);
     }
     let world = app.world();
     assert_eq!(*world.resource::<CameraMode>(), CameraMode::CloseUp);
-    assert_eq!((quality, world.resource::<QualityChoice>().0), (Quality::Medium, Quality::High));
+    assert_eq!((quality, world.resource::<QualityChoice>().tier), (Quality::Medium, Quality::High));
     assert_eq!(
         world.resource::<LookSettings>(),
         &LookSettings { speed: 1.5, invert_vertical: true }
@@ -533,8 +534,11 @@ fn a_shortcut_stays_on_the_map_at_the_next_start() {
     let mut app = app_with_map(store.clone());
     assert_eq!((shortcuts(&app), store.load()), (0, None));
     let world = app.world_mut();
-    let mut bike = world.query_filtered::<&mut Transform, With<Bike>>();
-    bike.single_mut(world).unwrap().translation = Vec3::new(-120.0, 1.0, 30.0);
+    let bike = world.query_filtered::<Entity, With<Bike>>().single(world).unwrap();
+    // The smoothing may take it back to where the physics left it.
+    let mut bike = world.entity_mut(bike);
+    bike.remove_with_requires::<TransformInterpolation>();
+    bike.get_mut::<Transform>().unwrap().translation = Vec3::new(-120.0, 1.0, 30.0);
     frames(&mut app, 2);
     assert_eq!(shortcuts(&app), 1);
     assert_eq!(shortcuts(&app_with_map(store)), 1);
@@ -558,7 +562,7 @@ fn the_map_never_shows_the_police() {
     let before = on_the_map(&mut app);
     // The main street, the repair shop, where the client goes and the driver.
     assert_eq!(before.iter().filter(|(_, shows)| *shows).count(), 4, "{before:?}");
-    let check = Check::new(Officer::Honest, 1.0, 1.0);
+    let check = Check::new(Officer::Honest, 1.0);
     app.world_mut().spawn((check, Transform::from_xyz(7.0, 0.0, -60.0)));
     frames(&mut app, 5);
     assert_eq!(on_the_map(&mut app), before);
@@ -580,7 +584,7 @@ fn a_new_player_picks_a_tier_once_and_then_rides() {
     assert!(asks_first(&app));
     assert!(app.world().resource::<Time<Virtual>>().is_paused());
     press(&mut app, Press::Pick(Quality::High));
-    assert_eq!(app.world().resource::<QualityChoice>().0, Quality::High);
+    assert_eq!(app.world().resource::<QualityChoice>().tier, Quality::High);
     assert!(asks_first(&app), "the player may change their mind");
     press(&mut app, Press::Close);
     frames(&mut app, 2);

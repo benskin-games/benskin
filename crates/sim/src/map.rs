@@ -306,7 +306,7 @@ impl Street {
     }
 
     /// The point `along` metres from its start and `across` metres from its middle, on this side.
-    fn place(&self, side: f32, along: f32, across: f32) -> (f32, f32) {
+    pub(crate) fn place(&self, side: f32, along: f32, across: f32) -> (f32, f32) {
         let share = along / self.length();
         let at = |from: f32, to: f32| from + (to - from) * share;
         let (x, z) = (at(self.from.0, self.to.0), at(self.from.1, self.to.1));
@@ -321,7 +321,7 @@ impl Street {
     }
 
     /// From this side towards its middle.
-    fn towards(&self, side: f32) -> (f32, f32) {
+    pub(crate) fn towards(&self, side: f32) -> (f32, f32) {
         if self.is_across() { (0.0, -side) } else { (-side, 0.0) }
     }
 
@@ -594,6 +594,71 @@ pub struct Pit {
     pub water: Option<Source>,
 }
 
+/// How a speed bump was made.
+#[derive(Debug, Clone, Copy, PartialEq, Eq, Hash)]
+pub enum BumpKind {
+    /// Asphalt, built with the road or by the people who live beside it.
+    Built,
+    /// Blocks of rubber, bolted on the road next to each other.
+    Laid,
+}
+
+impl BumpKind {
+    /// From the road to the top, in metres.
+    #[must_use]
+    pub fn height(self) -> f32 {
+        match self {
+            Self::Built => 0.1,
+            Self::Laid => 0.05,
+        }
+    }
+
+    /// Length along the street, in metres.
+    #[must_use]
+    pub fn length(self) -> f32 {
+        match self {
+            Self::Built => 2.0,
+            Self::Laid => 0.6,
+        }
+    }
+}
+
+/// A speed bump, from one side of a street to the other.
+#[derive(Debug, Clone, Copy, PartialEq)]
+pub struct SpeedBump {
+    /// How it was made.
+    pub kind: BumpKind,
+    /// Its middle, in the middle of the street.
+    pub at: (f32, f32),
+    /// Whether its street goes along `x`.
+    pub is_across: bool,
+}
+
+impl SpeedBump {
+    /// Length across the street, in metres. The asphalt of the best road goes a little further.
+    pub const WIDTH: f32 = 8.5;
+
+    /// One that was built on a street along `z`, such as the main street.
+    #[must_use]
+    pub fn built(z: f32) -> Self {
+        Self { kind: BumpKind::Built, at: (0.0, z), is_across: false }
+    }
+
+    /// Distance from its middle to `x`, `z`: across the street, then along it.
+    #[must_use]
+    pub fn locate(&self, x: f32, z: f32) -> (f32, f32) {
+        let (dx, dz) = ((x - self.at.0).abs(), (z - self.at.1).abs());
+        if self.is_across { (dz, dx) } else { (dx, dz) }
+    }
+
+    /// The ground up to `around` metres before and behind it.
+    #[must_use]
+    pub fn area(&self, around: f32) -> Area {
+        let (across, along) = (Self::WIDTH / 2.0, self.kind.length() / 2.0 + around);
+        Area::around(self.at, if self.is_across { (along, across) } else { (across, along) })
+    }
+}
+
 /// A street lamp.
 #[derive(Debug, Clone, Copy, PartialEq)]
 pub struct StreetLamp {
@@ -626,6 +691,8 @@ pub struct Map {
     pub streets: Vec<Street>,
     /// The crossroads with street lamps on two corners.
     pub lit: Vec<(f32, f32)>,
+    /// The speed bumps: before crossings, beside homes, and where a fast road meets a place.
+    pub bumps: Vec<SpeedBump>,
 }
 
 /// Half the width of the ground on the two sides of the main street and of the road out.
@@ -636,6 +703,7 @@ impl Map {
     #[must_use]
     pub fn first(seed: u32) -> Self {
         let street = |from, to, quality, main, life| Street { from, to, quality, main, life };
+        let laid = |x, z, is_across| SpeedBump { kind: BumpKind::Laid, at: (x, z), is_across };
         Self {
             seed,
             ground: vec![
@@ -661,6 +729,22 @@ impl Map {
                 street((120.0, -70.0), (0.0, -70.0), 0.25, false, Life::Trade),
             ],
             lit: vec![(0.0, -150.0), (0.0, 90.0), (120.0, -150.0)],
+            bumps: vec![
+                // The people of the main street built two, before the traders' lane and the axis.
+                SpeedBump::built(-60.0),
+                SpeedBump::built(-130.0),
+                // The two ends of the good road out.
+                SpeedBump::built(-345.0),
+                SpeedBump::built(-595.0),
+                // The heavy axis, before each crossing.
+                laid(-100.0, -150.0, true),
+                laid(-22.0, -150.0, true),
+                laid(22.0, -150.0, true),
+                laid(100.0, -150.0, true),
+                // The street of houses.
+                laid(120.0, 30.0, false),
+                laid(120.0, -45.0, false),
+            ],
         }
     }
 
@@ -1287,6 +1371,27 @@ mod tests {
         for kind in BuildingKind::ALL {
             assert!(kinds(kind) > 0, "no {kind:?}");
         }
+    }
+
+    #[test]
+    fn speed_bumps_lie_across_a_street_and_away_from_its_crossings() {
+        let map = Map::first(1);
+        for bump in &map.bumps {
+            let (x, z) = bump.at;
+            let street = map.streets.iter().find(|street| {
+                let place = street.locate(x, z);
+                street.is_across() == bump.is_across && place.across == 0.0 && place.beyond == 0.0
+            });
+            let street = street.unwrap();
+            for (crossing_x, crossing_z) in map.crossings() {
+                let away = (x - crossing_x).hypot(z - crossing_z);
+                assert!(away > HALF_WIDTH + 5.0, "a bump {away} m from a crossing, at {x}, {z}");
+            }
+            // Rubber blocks need a road that holds the bolts.
+            assert!(bump.kind == BumpKind::Built || street.quality > 0.8, "at {x}, {z}");
+        }
+        let kinds: Vec<_> = map.bumps.iter().map(|bump| bump.kind).collect();
+        assert!(kinds.contains(&BumpKind::Built) && kinds.contains(&BumpKind::Laid));
     }
 
     #[test]

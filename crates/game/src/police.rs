@@ -1,5 +1,5 @@
 //! Police checks on the street, by honest officers, corrupt ones and thieves in uniform. Their
-//! rule is in `benskin_sim::checkpoint`.
+//! rule is in `benskin_sim::checkpoint`, and where they can stand is in `benskin_sim::spots`.
 //!
 //! They are not in `SimulationPlugin`: without this plugin, nobody stops the player.
 
@@ -8,6 +8,7 @@ use benskin_sim::{
     Outcome,
     checkpoint::{self, Approach, Officer, Response},
     passenger::RIDE_LENGTH,
+    spots::{Places, Spot},
 };
 use bevy::prelude::*;
 use fastrand::Rng;
@@ -15,50 +16,57 @@ use fastrand::Rng;
 use crate::{
     bike::{self, Bike},
     client::Client,
-    ground::Shape,
+    ground::{Shape, Town},
     parts::{self, Damage},
     purse::Purse,
     runaway::Prices,
-    street,
     weather::Day,
 };
 
 /// Where the officer stands, from the middle of the road, in metres.
-pub const BESIDE: f32 = 7.0;
-/// Quality of the road for the police. Every road counts the same until the police know the map
-/// (#27).
-const ROAD: f32 = 0.5;
-/// A check appears at least this far from the player, and up to `SOMEWHERE` further, in metres.
-const OUT_OF_SIGHT: f32 = 130.0;
-const SOMEWHERE: f32 = 60.0;
-/// How close to the end of the street a check can be, in metres.
-const END: f32 = street::HALF_LENGTH - 40.0;
+pub const BESIDE: f32 = 6.5;
 /// After the answer, the officers leave once the player is this far, in metres.
 const LEFT_BEHIND: f32 = 80.0;
 /// The officers give up on a player who is this far, in metres.
 const GONE: f32 = 230.0;
+/// A second officer on the way around appears at least this far from the player, in metres: behind
+/// a corner, among the houses.
+const AROUND_THE_CORNER: f32 = 80.0;
 /// The same seed always gives the same checks.
 const SEED: u64 = 27;
 
-/// A police check on the street.
+/// A police check. Its origin is the middle of its line, and its `+z` points to where the player
+/// comes from.
 #[derive(Component, Debug)]
 pub struct Check {
     officer: Officer,
-    /// Side of the road where the officer stands: -1 or 1, along `x`.
+    /// Side of the road where the officer stands: -1 or 1, along its own `x`.
     side: f32,
-    /// Where the player comes from: -1 or 1, along `z`.
-    from: f32,
+    /// Whether they wait on the way around another check.
+    is_second: bool,
     approach: Approach,
     answer: Option<Response>,
 }
 
 impl Check {
-    /// A check by this officer. `side` is where they stand along `x`, and `from` is where the
-    /// player comes from along `z`: only the sign counts.
+    /// A check by this officer. `side` is where they stand along the `x` of the check: only the
+    /// sign counts.
     #[must_use]
-    pub fn new(officer: Officer, side: f32, from: f32) -> Self {
-        let (side, from) = (side.signum(), from.signum());
-        Self { officer, side, from, approach: Approach::default(), answer: None }
+    pub fn new(officer: Officer, side: f32) -> Self {
+        let (side, approach) = (side.signum(), Approach::default());
+        Self { officer, side, is_second: false, approach, answer: None }
+    }
+
+    /// The same check on the way around another one: no colleague warns the player.
+    #[must_use]
+    pub fn on_the_way_around(self) -> Self {
+        Self { is_second: true, ..self }
+    }
+
+    /// Whether they wait on the way around another check, where no colleague warns the player.
+    #[must_use]
+    pub fn is_second(&self) -> bool {
+        self.is_second
     }
 
     /// Who is really standing there.
@@ -67,16 +75,10 @@ impl Check {
         self.officer
     }
 
-    /// Side of the road where the officer stands: -1 or 1, along `x`.
+    /// Side of the road where the officer stands: -1 or 1, along the `x` of the check.
     #[must_use]
     pub fn side(&self) -> f32 {
         self.side
-    }
-
-    /// Where the player comes from: -1 or 1, along `z`.
-    #[must_use]
-    pub fn from(&self) -> f32 {
-        self.from
     }
 
     /// What the player did, once it is clear.
@@ -101,23 +103,34 @@ pub struct Checked {
 #[derive(Resource)]
 struct Luck(Rng);
 
+/// Every place of the map where a check can stand.
+#[derive(Resource, Default)]
+struct Spots(Places);
+
 /// Puts checks on the street, and lets the player answer them.
 pub struct PolicePlugin;
 
 impl Plugin for PolicePlugin {
     fn build(&self, app: &mut App) {
         app.insert_resource(Luck(Rng::with_seed(SEED)))
+            .init_resource::<Spots>()
             .add_message::<Checked>()
+            .add_systems(Startup, find_the_spots)
             .add_systems(FixedUpdate, (set_up, answer, pack_up).chain().after(parts::take_hits));
     }
 }
 
-/// Each time the player has ridden as far as a ride, there may be a new check somewhere ahead. Its
-/// place always changes, so nobody learns it by heart.
+fn find_the_spots(town: Res<Town>, mut spots: ResMut<Spots>) {
+    spots.0 = Places::of(&town.0);
+}
+
+/// Each time the player has ridden as far as a ride, there may be a new check on the street ahead:
+/// often on a good road, and rarely on a bad one. Its place always changes, so nobody learns it by
+/// heart. A second officer may wait for those who turn off.
 fn set_up(
     mut commands: Commands,
     time: Res<Time>,
-    shape: Res<Shape>,
+    (shape, spots): (Res<Shape>, Res<Spots>),
     bike: Single<(&Transform, &LinearVelocity, &Damage), With<Bike>>,
     checks: Query<(), With<Check>>,
     mut luck: ResMut<Luck>,
@@ -125,32 +138,40 @@ fn set_up(
 ) {
     let (place, velocity, damage) = *bike;
     *ridden += velocity.length() * time.delta_secs();
-    // The police only stand on the main street.
-    let on_the_main_street = place.translation.x.abs() < street::WIDTH / 2.0;
-    if *ridden < RIDE_LENGTH || !on_the_main_street {
+    if *ridden < RIDE_LENGTH || !checks.is_empty() {
         return;
     }
+    let (at, way) = (place.translation.xz(), bike::heading(place).xz());
+    let is_ahead = |spot: &&Spot| spot.is_ahead_of(at.into(), way.into());
+    let ahead: Vec<_> = spots.0.spots.iter().filter(is_ahead).collect();
+    // Where no check can stand, the next street decides.
+    let Some(spot) = luck.0.choice(ahead) else { return };
     *ridden = 0.0;
-    let chance = damage.0.checkpoint_chance(checkpoint::chance_on(ROAD));
-    if luck.0.f32() >= chance || !checks.is_empty() {
+    if luck.0.f32() >= damage.0.checkpoint_chance(checkpoint::chance_on(spot.road)) {
         return;
     }
-    let ahead = bike::heading(place).z.signum();
-    let far = OUT_OF_SIGHT + SOMEWHERE * luck.0.f32();
-    let there = |way: f32| place.translation.z + way * far;
-    // At the end of the street the player has to turn around.
-    let Some(way) = [ahead, -ahead].into_iter().find(|&way| there(way).abs() < END) else {
+    commands.spawn(check_at(spot, Check::new(Officer::picked(luck.0.f32()), spot.side), &shape));
+    if !checkpoint::second_waits(luck.0.f32()) {
         return;
-    };
-    let side = if luck.0.bool() { 1.0 } else { -1.0 };
-    let check = Check::new(Officer::picked(luck.0.f32()), side, -way);
-    let z = there(way);
-    commands.spawn((
+    }
+    let is_hidden =
+        |second: &&Spot| (AROUND_THE_CORNER..GONE).contains(&at.distance(second.at.into()));
+    let hidden: Vec<_> = spots.0.around(spot).iter().filter(is_hidden).collect();
+    if let Some(second) = luck.0.choice(hidden) {
+        let check = Check::new(Officer::picked(luck.0.f32()), second.side).on_the_way_around();
+        commands.spawn(check_at(second, check, &shape));
+    }
+}
+
+fn check_at(spot: &Spot, check: Check, shape: &Shape) -> impl Bundle + use<> {
+    let ((x, z), (right, back)) = (spot.at, spot.from);
+    (
         Name::new("Police check"),
         check,
-        Transform::from_xyz(0.0, shape.0.height(0.0, z), z),
+        Transform::from_xyz(x, shape.0.height(x, z), z)
+            .with_rotation(Quat::from_rotation_y(right.atan2(back))),
         Visibility::default(),
-    ));
+    )
 }
 
 fn answer(
@@ -167,8 +188,8 @@ fn answer(
         if check.answer.is_some() {
             continue;
         }
-        let before = (place.translation.z - line.translation.z) * check.from;
-        let aside = place.translation.x * check.side;
+        let seen = line.rotation.inverse() * (place.translation - line.translation);
+        let (before, aside) = (seen.z, seen.x * check.side);
         let speed = velocity.length();
         let answer = check.approach.ride(before, aside, speed, time.delta_secs());
         let Some(response) = answer else { continue };
@@ -186,14 +207,18 @@ fn answer(
     }
 }
 
+/// A second officer only waits for those who turn off: they leave once the player has answered the
+/// first check.
 fn pack_up(
     mut commands: Commands,
     bike: Single<&Transform, With<Bike>>,
     checks: Query<(Entity, &Check, &Transform)>,
 ) {
+    let first_is_done = checks.iter().any(|(_, it, _)| !it.is_second && it.answer.is_some());
     for (entity, check, line) in &checks {
         let far = bike.translation.distance(line.translation);
-        if far > GONE || (check.answer.is_some() && far > LEFT_BEHIND) {
+        let is_done = check.answer.is_some() || (check.is_second && first_is_done);
+        if far > GONE || (is_done && far > LEFT_BEHIND) {
             commands.entity(entity).despawn();
         }
     }
@@ -213,63 +238,93 @@ mod tests {
 
     const RIDES: usize = 400;
 
-    /// How far away each check appears on many rides, seen from a bike at `z` that never gets any
-    /// further.
-    fn checks_met(z: f32, broken: Broken) -> Vec<f32> {
-        checks_met_at(Vec3::new(0.0, 0.0, z), broken)
+    /// Where checks appear on many rides, seen from a bike at `at` that looks this way and never
+    /// gets any further.
+    fn checks_met(at: Vec2, way: Vec3, broken: Broken) -> Vec<Transform> {
+        all_met(at, way, broken).into_iter().filter(|it| !it.1).map(|it| it.0).collect()
     }
 
-    fn checks_met_at(at: Vec3, broken: Broken) -> Vec<f32> {
-        let z = at.z;
+    /// The same, and whether each one waits on the way around another.
+    fn all_met(at: Vec2, way: Vec3, broken: Broken) -> Vec<(Transform, bool)> {
         let mut app = App::new();
         app.add_plugins(MinimalPlugins)
             .insert_resource(TimeUpdateStrategy::ManualDuration(Duration::from_millis(200)))
             .insert_resource(Shape(Relief::flat()))
             .insert_resource(Luck(Rng::with_seed(SEED)))
+            .init_resource::<Town>()
+            .init_resource::<Spots>()
+            .add_systems(Startup, find_the_spots)
             .add_systems(Update, set_up);
         // One ride in each step.
-        let velocity = LinearVelocity(Vec3::NEG_Z * RIDE_LENGTH * 5.1);
-        app.world_mut().spawn((Bike, Transform::from_translation(at), velocity, Damage(broken)));
+        let velocity = LinearVelocity(way * RIDE_LENGTH * 5.1);
+        let place = Transform::from_xyz(at.x, 0.0, at.y).looking_to(way, Vec3::Y);
+        app.world_mut().spawn((Bike, place, velocity, Damage(broken)));
         app.update();
         let mut met = Vec::new();
         for _ in 0..RIDES {
             app.update();
             let world = app.world_mut();
-            let mut checks = world.query_filtered::<(Entity, &Transform), With<Check>>();
+            let mut checks = world.query::<(Entity, &Transform, &Check)>();
             let found: Vec<_> =
-                checks.iter(world).map(|(check, place)| (check, place.translation.z)).collect();
-            for (check, place) in found {
-                assert!(place.abs() < END, "a check at {place}, past the end of the street");
-                met.push(place - z);
+                checks.iter(world).map(|(e, line, check)| (e, *line, check.is_second)).collect();
+            for (check, line, is_second) in found {
+                met.push((line, is_second));
                 world.despawn(check);
             }
         }
         met
     }
 
+    /// The good road out of the neighbourhood.
+    const GOOD_ROAD: Vec2 = Vec2::new(0.0, -330.0);
+    /// Where the same road is bad again.
+    const BAD_ROAD: Vec2 = Vec2::new(0.0, -640.0);
+
     #[test]
-    fn one_ride_in_five_meets_a_check_somewhere_else_and_out_of_sight() {
-        let met = checks_met(0.0, Broken::default());
-        assert!((RIDES / 7..RIDES / 4).contains(&met.len()), "{} checks", met.len());
-        assert!(met.iter().all(|far| (-190.0..=-130.0).contains(far)), "{met:?}");
-        assert!(met.windows(2).all(|pair| pair[0] != pair[1]));
+    fn a_check_stands_out_of_sight_and_looks_at_the_player() {
+        // One street along each axis.
+        for (at, way) in [(GOOD_ROAD, Vec3::NEG_Z), (Vec2::new(-190.0, -150.0), Vec3::X)] {
+            let met = checks_met(at, way, Broken::default());
+            assert!(met.len() > RIDES / 5, "{} checks from {at}", met.len());
+            for line in met {
+                let ahead = line.translation - Vec3::new(at.x, 0.0, at.y);
+                assert!((129.0..=191.0).contains(&ahead.dot(way)), "{ahead}");
+                assert!((line.rotation * Vec3::Z).distance(-way) < 1e-3, "{line:?}");
+            }
+        }
     }
 
     #[test]
-    fn no_check_appears_for_a_player_in_another_street() {
-        assert_eq!(checks_met_at(Vec3::new(120.0, 0.0, 0.0), Broken::default()), Vec::<f32>::new());
+    fn a_second_officer_often_waits_out_of_sight_on_the_way_around() {
+        let at = Vec2::new(-190.0, -150.0);
+        let all = all_met(at, Vec3::X, Broken::default());
+        let seconds: Vec<_> = all.iter().filter(|it| it.1).map(|it| it.0).collect();
+        let firsts = all.len() - seconds.len();
+        println!("{} seconds for {firsts} checks", seconds.len());
+        assert!(seconds.len() * 2 > firsts && seconds.len() * 10 < firsts * 8);
+        for line in seconds {
+            assert!(line.translation.xz().distance(at) >= AROUND_THE_CORNER, "{line:?}");
+        }
     }
 
     #[test]
-    fn at_the_end_of_the_street_the_check_is_on_the_way_back() {
-        let met = checks_met(-250.0, Broken::default());
-        assert!(!met.is_empty() && met.iter().all(|far| *far >= OUT_OF_SIGHT), "{met:?}");
+    fn the_place_of_a_check_changes() {
+        let met = checks_met(GOOD_ROAD, Vec3::NEG_Z, Broken::default());
+        let same = met.windows(2).filter(|two| two[0].translation == two[1].translation).count();
+        assert!(same * 5 < met.len(), "{same} of {} checks where the last one was", met.len());
+    }
+
+    #[test]
+    fn a_good_road_has_many_more_checks_than_a_bad_one() {
+        let good = checks_met(GOOD_ROAD, Vec3::NEG_Z, Broken::default()).len();
+        let bad = checks_met(BAD_ROAD, Vec3::NEG_Z, Broken::default()).len();
+        assert!(bad > 0 && good > 2 * bad, "{good} on the good road, {bad} on the bad one");
     }
 
     #[test]
     fn without_a_mirror_the_player_meets_more_checks() {
-        let whole = checks_met(0.0, Broken::default()).len();
-        let broken = checks_met(0.0, Broken::default().with(Part::Mirror)).len();
+        let [whole, broken] = [Broken::default(), Broken::default().with(Part::Mirror)]
+            .map(|bike| checks_met(GOOD_ROAD, Vec3::NEG_Z, bike).len());
         assert!(broken * 5 > whole * 6, "{broken} without a mirror, {whole} with it");
     }
 }

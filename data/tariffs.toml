@@ -47,3 +47,5 @@ repair = 40
 pay = 5
 # The driver mends one small part himself, for free.
 mend = 6
+# The way around a police check, over a bad road. The map gives about this much: see `spots.rs`.
+detour = 40

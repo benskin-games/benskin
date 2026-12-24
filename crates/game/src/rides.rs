@@ -3,6 +3,7 @@
 use avian3d::prelude::LinearVelocity;
 use benskin_sim::{
     destination::Destinations,
+    hurry::Deadline,
     passenger::{Stage, Trip, plans_to_flee},
 };
 use bevy::prelude::*;
@@ -41,6 +42,24 @@ impl GoesTo {
     }
 }
 
+/// The time that a client gives the driver. Someone who plans to flee has one too, so it gives
+/// nobody away.
+#[derive(Component, Debug)]
+pub struct Patience {
+    deadline: Deadline,
+    /// The first client sits there from the start. Their time runs once the bike moves, so a new
+    /// player can look around first.
+    runs: bool,
+}
+
+impl Patience {
+    /// For a ride of this many metres along the streets. The time runs once the bike moves.
+    #[must_use]
+    pub fn new(who: Passenger, metres: f32) -> Self {
+        Self { deadline: Deadline::new(who.hurry(), metres), runs: false }
+    }
+}
+
 /// An honest client on their way.
 #[derive(Component, Debug, Default)]
 pub struct Travels {
@@ -65,7 +84,10 @@ impl Plugin for RidesPlugin {
             .add_systems(PostStartup, send_the_first_client.after(client::seat_first_client))
             .add_systems(
                 FixedUpdate,
-                (arrive, get_on).chain().after(client::get_off).before(runaway::jump_off),
+                (
+                    pass_time.after(client::feel_the_road).before(client::get_off),
+                    (arrive, get_on).chain().after(client::get_off).before(runaway::jump_off),
+                ),
             );
     }
 }
@@ -79,11 +101,28 @@ fn send_the_first_client(
     mut commands: Commands,
     places: Res<Places>,
     bike: Single<&Transform, With<Bike>>,
-    clients: Query<Entity, With<Client>>,
+    clients: Query<(Entity, &Passenger), With<Client>>,
 ) {
-    let Some(to) = places.0.straight_on((bike.translation.x, bike.translation.z)) else { return };
-    for client in &clients {
-        commands.entity(client).insert(GoesTo(to.into()));
+    let from = (bike.translation.x, bike.translation.z);
+    let Some(to) = places.0.straight_on(from) else { return };
+    for (client, who) in &clients {
+        let patience = Patience::new(*who, places.0.metres(from, to));
+        commands.entity(client).insert((GoesTo(to.into()), patience));
+    }
+}
+
+/// A ride that takes too long costs the patience of the client.
+fn pass_time(
+    time: Res<Time>,
+    bike: Single<(&Transform, &LinearVelocity), With<Bike>>,
+    mut clients: Query<(&mut Client, &mut Patience)>,
+) {
+    let moves = bike.1.dot(bike::heading(bike.0)).abs() > STOPPED;
+    for (mut client, mut patience) in &mut clients {
+        patience.runs |= moves;
+        if patience.runs {
+            patience.deadline.pass(time.delta_secs(), client.comfort_mut());
+        }
     }
 }
 
@@ -141,11 +180,58 @@ fn get_on(
     let mut client = commands.spawn((client::seated(who), ChildOf(bike)));
     let from = (place.translation.x, place.translation.z);
     if let Some(to) = places.0.choose(from, rng.f32()) {
-        client.insert(GoesTo(to.into()));
+        let patience = Patience::new(who, places.0.metres(from, to));
+        client.insert((GoesTo(to.into()), Patience { runs: true, ..patience }));
     }
     if plans_to_flee(roll) {
         client.insert(Flees::default());
     } else {
         client.insert(Travels::default());
+    }
+}
+
+#[cfg(test)]
+mod tests {
+    use std::time::Duration;
+
+    use benskin_sim::{comfort::Mood, map::Map};
+    use bevy::time::TimeUpdateStrategy;
+
+    use super::*;
+
+    const STEP: Duration = Duration::from_millis(200);
+
+    /// The first client on a bike that stands still, without physics.
+    fn new_app() -> App {
+        let mut app = App::new();
+        app.add_plugins(MinimalPlugins)
+            .insert_resource(TimeUpdateStrategy::ManualDuration(STEP))
+            .insert_resource(Places(Destinations::of(&Map::first(1))))
+            .add_systems(PostStartup, send_the_first_client)
+            .add_systems(Update, pass_time);
+        app.world_mut()
+            .spawn((Bike, Transform::default(), LinearVelocity::ZERO))
+            .with_child(client::seated(Passenger::LateStudent));
+        app.update();
+        app
+    }
+
+    fn ride(app: &mut App, speed: f32, seconds: f32) -> Mood {
+        let world = app.world_mut();
+        let mut bikes = world.query_filtered::<(&Transform, &mut LinearVelocity), With<Bike>>();
+        for (place, mut velocity) in bikes.iter_mut(world) {
+            velocity.0 = bike::heading(place) * speed;
+        }
+        (0..(seconds / STEP.as_secs_f32()) as u32).for_each(|_| app.update());
+        let world = app.world_mut();
+        world.query::<&Client>().single(world).unwrap().mood()
+    }
+
+    #[test]
+    fn the_first_client_waits_for_a_new_player_and_then_for_nobody() {
+        let mut app = new_app();
+        assert_eq!(ride(&mut app, 0.0, 600.0), Mood::Calm);
+        assert_eq!(ride(&mut app, 5.0, 1.0), Mood::Calm);
+        assert_eq!(ride(&mut app, 0.0, 600.0), Mood::WantsOff);
     }
 }

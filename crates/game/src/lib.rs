@@ -10,8 +10,11 @@ pub mod bike;
 pub mod bike_motion;
 pub mod bike_view;
 pub mod breakage;
+pub mod bumps;
 pub mod busy;
 pub mod camera;
+pub mod chase;
+pub mod chase_view;
 pub mod client;
 pub mod clouds;
 pub mod counter;
@@ -24,6 +27,7 @@ pub mod edge;
 pub mod first_start;
 pub mod frame_log;
 pub mod fullscreen;
+pub mod graphics;
 pub mod ground;
 mod ground_look;
 pub mod hazard;
@@ -71,7 +75,9 @@ pub mod town_view;
 mod ui;
 pub mod view;
 pub mod walking;
+mod water;
 pub mod weather;
+pub mod weeds;
 mod wet;
 mod work;
 
@@ -115,6 +121,8 @@ pub fn add_game_plugins(app: &mut App, store: impl quality::QualityStore) {
         riders::RidersPlugin,
         riders_view::RidersViewPlugin,
         textures::ModelTexturesPlugin,
+        on_foot_view::OnFootViewPlugin,
+        kit_view::KitViewPlugin,
         // One call takes 15 plugins at most.
         (
             runaway_view::RunawayViewPlugin,
@@ -128,9 +136,10 @@ pub fn add_game_plugins(app: &mut App, store: impl quality::QualityStore) {
             puffs::PuffsViewPlugin,
             driver_view::DriverViewPlugin,
             town_view::TownViewPlugin,
+            weeds::WeedsPlugin,
             passenger_view::PassengerViewPlugin,
-            on_foot_view::OnFootViewPlugin,
-            kit_view::KitViewPlugin,
+            chase::ChasePlugin,
+            chase_view::ChaseViewPlugin,
         ),
         quality::QualityPlugin::new(store),
     ));

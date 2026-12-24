@@ -1,4 +1,5 @@
-//! Parts of the bike that break. Each one changes the ride until the driver repairs it.
+//! Parts of the bike that break. Each one changes the ride until the driver repairs it. What
+//! breaks them is in [`crash`](crate::crash).
 //!
 //! A bike with every part broken still rides: bad luck costs money and time, never the day.
 
@@ -8,13 +9,6 @@ use crate::{
     tariffs::{RepairTariffs, Tariffs},
     wallet::{Pays, Wallet},
 };
-
-/// A softer jolt breaks nothing, in metres per second. A careful driver never feels a harder one.
-const HARMLESS: f32 = 2.0;
-/// Chance of breaking a part for each metre per second above it.
-const FRAGILITY: f32 = 0.12;
-/// The worst hit still spares the bike half of the time.
-const WORST_CHANCE: f32 = 0.5;
 
 /// Share of the top speed with a mudguard that rubs on the wheel.
 const RUBBING: f32 = 0.85;
@@ -28,12 +22,6 @@ const NOTICED: f32 = 1.5;
 const HEADLAMP: f32 = 45.0;
 /// The same with a broken headlamp: later, but always in time to brake.
 const NO_HEADLAMP: f32 = 22.0;
-
-/// Whether a jolt can break something, in metres per second.
-#[must_use]
-pub fn is_hard(jolt: f32) -> bool {
-    jolt.abs() > HARMLESS
-}
 
 /// A part that can break.
 #[derive(Debug, Clone, Copy, PartialEq, Eq)]
@@ -73,21 +61,6 @@ impl Part {
     pub fn is_small(self) -> bool {
         matches!(self, Self::Mudguard | Self::Seat | Self::Mirror)
     }
-
-    /// What a jolt breaks, in metres per second. Both rolls are between 0 and 1: whether
-    /// something breaks, and which part.
-    #[must_use]
-    pub fn broken_by(jolt: f32, roll: f32, which: f32) -> Option<Self> {
-        let chance = ((jolt.abs() - HARMLESS) * FRAGILITY).clamp(0.0, WORST_CHANCE);
-        (roll < chance).then(|| Self::picked(which))
-    }
-
-    /// One part for each roll between 0 and 1.
-    #[must_use]
-    pub fn picked(roll: f32) -> Self {
-        let at = (roll * Self::ALL.len() as f32) as usize;
-        Self::ALL[at.min(Self::ALL.len() - 1)]
-    }
 }
 
 /// The parts of one bike that are broken.
@@ -122,6 +95,12 @@ impl Broken {
     #[must_use]
     pub fn by_hand(self) -> Option<Part> {
         self.parts().find(|part| part.is_small())
+    }
+
+    /// The same bike with all of these parts broken too.
+    #[must_use]
+    pub fn and(self, more: Self) -> Self {
+        more.parts().fold(self, Self::with)
     }
 
     /// The broken parts.
@@ -208,7 +187,6 @@ mod tests {
     use super::*;
     use crate::{
         comfort::{Comfort, Mood},
-        contact::touch_shock,
         hazard::pothole_kick,
         riding::{ACCELERATION, turn_rate},
         weather::Weather,
@@ -226,39 +204,12 @@ mod tests {
     }
 
     #[test]
-    fn a_careful_driver_breaks_nothing() {
-        for jolt in [pothole_kick(CAREFUL), touch_shock(CAREFUL, 2.0 * CAREFUL)] {
-            assert_eq!(Part::broken_by(jolt, 0.0, 0.5), None);
-        }
-    }
-
-    #[test]
-    fn a_harder_hit_breaks_more_often_and_never_every_time() {
-        let breaks = |jolt: f32| {
-            (0..100u8)
-                .filter(|&roll| Part::broken_by(jolt, f32::from(roll) / 100.0, 0.0).is_some())
-                .count()
-        };
-        let pothole = breaks(pothole_kick(TOP_SPEED));
-        let touch = breaks(touch_shock(TOP_SPEED, 2.0 * TOP_SPEED));
-        assert!(0 < pothole && pothole < touch && touch < 100, "{pothole} and {touch}");
-        assert_eq!(breaks(1_000.0), 50);
-    }
-
-    #[test]
     fn the_driver_mends_the_small_parts_and_leaves_the_others_to_the_shop() {
         let mut broken = Broken::ALL;
         while let Some(part) = broken.by_hand() {
             broken = broken.without(part);
         }
         assert_eq!(broken, only(Part::Headlamp).with(Part::Wheel));
-    }
-
-    #[test]
-    fn each_part_can_break() {
-        for (part, roll) in Part::ALL.into_iter().zip([0.1, 0.3, 0.5, 0.7, 1.0]) {
-            assert_eq!(Part::picked(roll), part);
-        }
     }
 
     #[test]
