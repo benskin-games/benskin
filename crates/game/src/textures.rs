@@ -11,7 +11,6 @@ use benskin_streaming::{
 };
 use bevy::{
     asset::io::AssetSourceId,
-    mesh::VertexAttributeValues,
     platform::collections::HashMap,
     prelude::*,
     tasks::{IoTaskPool, Task, futures::check_ready},
@@ -19,6 +18,10 @@ use bevy::{
 };
 
 use crate::quality::QualityChoice;
+
+use cover::{Cover, cover};
+
+mod cover;
 
 /// Seconds ahead of the camera that count as already there. At 14 m/s, a size that the bike
 /// reaches within a second is loaded before it is needed.
@@ -171,15 +174,6 @@ struct Known {
     meshes: HashMap<AssetId<Mesh>, Option<Cover>>,
 }
 
-/// How the texture lies on a mesh, in the units of the mesh.
-#[derive(Clone, Copy, Debug, PartialEq)]
-struct Cover {
-    /// How much of the surface the whole width of the texture covers.
-    span: f32,
-    /// How far the mesh reaches from its origin.
-    radius: f32,
-}
-
 type Painted<'a> = (
     Entity,
     &'a MeshMaterial3d<StandardMaterial>,
@@ -258,29 +252,6 @@ fn name_in(file: &Path) -> Option<&str> {
     Some(name.strip_suffix("-small").unwrap_or(name))
 }
 
-/// Compares the surface of the mesh with its surface in the texture.
-fn cover(mesh: &Mesh) -> Option<Cover> {
-    let corners = mesh.try_attribute(Mesh::ATTRIBUTE_POSITION).ok()?.as_float3()?;
-    let Ok(VertexAttributeValues::Float32x2(places)) = mesh.try_attribute(Mesh::ATTRIBUTE_UV_0)
-    else {
-        return None;
-    };
-    let order: Vec<usize> = match mesh.try_indices() {
-        Ok(order) => order.iter().collect(),
-        Err(_) => (0..corners.len()).collect(),
-    };
-    let (mut surface, mut in_texture) = (0.0, 0.0);
-    for &[a, b, c] in order.as_chunks().0 {
-        let [from, to, other] = [a, b, c].map(|it| corners.get(it).copied().map(Vec3::from));
-        surface += (to? - from?).cross(other? - from?).length();
-        let [from, to, other] = [a, b, c].map(|it| places.get(it).copied().map(Vec2::from));
-        in_texture += (to? - from?).perp_dot(other? - from?).abs();
-    }
-    let span = (surface / in_texture).sqrt();
-    let radius = corners.iter().map(|&it| Vec3::from(it).length()).fold(0.0, f32::max);
-    (span.is_finite() && span > 0.0).then_some(Cover { span, radius })
-}
-
 #[cfg(test)]
 mod tests {
     use benskin_streaming::plugin::StreamingPlugin;
@@ -292,15 +263,6 @@ mod tests {
         let name = |file| name_in(Path::new(file));
         assert_eq!(name("models/zebu-black-small.png"), Some("zebu-black"));
         assert_eq!(name("models/prop-taxi.glb"), Some("prop-taxi"));
-    }
-
-    #[test]
-    fn the_span_is_the_surface_that_the_whole_texture_covers() {
-        // Each side of 4 square metres shows the whole texture.
-        let side = Mesh::from(Rectangle::new(2.0, 2.0));
-        let Cover { span, radius } = cover(&side).unwrap();
-        assert!((span - 2.0).abs() < 1e-5 && (radius - 2.0_f32.sqrt()).abs() < 1e-5);
-        assert_eq!(cover(&side.with_removed_attribute(Mesh::ATTRIBUTE_UV_0)), None);
     }
 
     /// A model that gets a coat streams the texture of the coat, and one that gets plain paint none.
