@@ -152,20 +152,27 @@ impl Amount {
 fn fit(
     window: Single<Ref<Window>, With<PrimaryWindow>>,
     map: Option<Res<SmallMapArea>>,
-    dashboard: Res<Dashboard>,
+    (page, dashboard): (Option<Res<Page>>, Res<Dashboard>),
     mut money: Single<&mut Node, With<Money>>,
 ) {
     let moved = map.as_ref().is_some_and(|map| map.is_changed());
-    if !window.is_changed() && !dashboard.is_changed() && !moved && !money.is_added() {
+    let turned = page.as_ref().is_some_and(|page| page.is_changed());
+    let changed = window.is_changed() || dashboard.is_changed() || moved || turned;
+    if !changed && !money.is_added() {
         return;
     }
     let place = dashboard.money_place;
+    // While the player changes the dashboard, the money lies beside the page.
+    let covered = page.filter(|page| page.previews()).map_or(0.0, |page| page.covers());
+    let left = covered * window.width();
+    let screen = window.size() - Vec2::X * left;
     let map = map.map_or(Rect::default(), |map| map.0);
-    let from_the_edge = px(from_the_edge(place, dashboard.money_size, window.size(), map));
-    let side = if place == MoneyPlace::TopLeft { px(side(window.width())) } else { px(0) };
+    let map = Rect::from_corners(map.min - Vec2::X * left, map.max - Vec2::X * left);
+    let from_the_edge = px(from_the_edge(place, dashboard.money_size, screen, map));
+    let side = if place == MoneyPlace::TopLeft { side(screen.x) } else { 0.0 };
     (money.top, money.bottom) =
         if place == MoneyPlace::Bottom { (auto(), from_the_edge) } else { (from_the_edge, auto()) };
-    money.padding.left = side;
+    money.padding.left = px(left + side);
     money.align_items =
         if place == MoneyPlace::TopLeft { AlignItems::Start } else { AlignItems::Center };
 }
@@ -214,13 +221,16 @@ fn show(
     let changed = shown.since <= SHOWN_SECONDS;
     let stopped = bike.length() < STOPPED;
     let seen = |yes| if yes { Visibility::Inherited } else { Visibility::Hidden };
+    let previews = page.as_ref().is_some_and(|page| page.previews());
     let shows = match dashboard.money {
         MoneyShows::Always => true,
+        // The player sees where it goes.
+        MoneyShows::Changes if previews => true,
         // A new player has no money to look at yet.
         MoneyShows::Changes => purse.changes() > 0 && (changed || stopped),
         MoneyShows::Never => false,
     };
-    money.set_if_neq(seen(riding(page) && shows));
+    money.set_if_neq(seen((previews || riding(page)) && shows));
     // `Shown` also starts at zero, before any change.
     change.set_if_neq(seen(changed && purse.changes() > 0));
 }

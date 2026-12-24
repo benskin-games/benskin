@@ -100,7 +100,10 @@ traffic pays for it. Before the first ride, the game waits.
 The page is a rail on the left, as high as the window, and the street stays in sight beside it. When
 the full screen is on, the page covers the whole screen.
 
-| Row | Values |
+The page has two tabs, the settings and the dashboard. A press, Tab, or a shoulder button of a gamepad
+goes to the other one.
+
+| Row of the settings | Values |
 |---|---|
 | Camera | The six cameras above |
 | Picture | The three [quality tiers](quality.md) |
@@ -109,6 +112,19 @@ the full screen is on, the page covers the whole screen.
 | Up and down | Normal or inverted |
 | Thumbs | Normal or swapped |
 | Language | French or English, for this page and the words of the hints. The first start uses French |
+
+The dashboard is what lies over the street during a ride. While the player changes it, the small map
+and the money show beside the page. A page that covers the screen has no room for them.
+
+| Row of the dashboard | Values |
+|---|---|
+| Map | The small map: hidden, or 75% to 200%. M opens the large one in any case |
+| Map position | Bottom left, bottom right or top left. Only when no thumb needs the corners, on a screen at least 361 px high |
+| Money | At times (when it changes and while the bike has stopped), always, or never |
+| Money size | 75% to 200% |
+| Money position | Top, top left or bottom. It stays clear of the small map |
+| Thumb hints | Yes or no. The marks under the thumbs stay |
+| Faces | Yes or no, for the worried and the angry face above a client |
 
 Up and down go to another row, and left and right change it. A finger or the mouse presses the
 arrows of a row. The game keeps each other choice in the same place as [the quality tier](quality.md).
@@ -168,7 +184,8 @@ On the large map:
 | Gamepad left stick, triggers and South | Move the map, zoom, and pick the point under the cross |
 | M, Escape, P or Enter, or Start or East on a gamepad | Go back to the ride |
 
-On a computer the small map is at the bottom left. While the thumbs need the lower corners, on a
+On a computer the small map is at the bottom left, unless [the settings](#the-settings-page) move it.
+While the thumbs need the lower corners, on a
 touchscreen or for the hints of a gamepad, it is at the top left.
 
 The map is a drawing of the streets and the buildings in `crates/sim/src/map.rs`, in the manner of a

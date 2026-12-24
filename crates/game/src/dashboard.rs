@@ -6,6 +6,9 @@ use bevy::prelude::*;
 
 use crate::{settings::beside, settings_page::in_language};
 
+/// The small map that does not show, in the saved settings.
+const HIDDEN: &str = "hidden";
+
 /// How large a part of the dashboard is, in percent of its ordinary size.
 #[derive(Debug, Clone, Copy, PartialEq, Eq)]
 pub struct Size(u16);
@@ -162,10 +165,8 @@ impl Default for Dashboard {
 /// One setting of the dashboard, in the order of the settings page.
 #[derive(Debug, Clone, Copy, PartialEq, Eq)]
 pub enum Item {
-    /// Whether the small map shows.
+    /// Whether the small map shows, and how large it is.
     Map,
-    /// How large the small map is.
-    MapSize,
     /// Where the small map is. Only a computer has it.
     MapPlace,
     /// When the money shows.
@@ -182,9 +183,8 @@ pub enum Item {
 
 impl Item {
     /// Every setting.
-    pub const ALL: [Self; 8] = [
+    pub const ALL: [Self; 7] = [
         Self::Map,
-        Self::MapSize,
         Self::MapPlace,
         Self::Money,
         Self::MoneySize,
@@ -197,7 +197,6 @@ impl Item {
     fn saved(self) -> &'static str {
         match self {
             Self::Map => "map",
-            Self::MapSize => "map-size",
             Self::MapPlace => "map-place",
             Self::Money => "money",
             Self::MoneySize => "money-size",
@@ -212,7 +211,6 @@ impl Item {
     pub fn label(self, language: Language) -> &'static str {
         let (french, english) = match self {
             Self::Map => ("Carte", "Map"),
-            Self::MapSize => ("Taille de la carte", "Map size"),
             Self::MapPlace => ("Place de la carte", "Map position"),
             Self::Money => ("Argent", "Money"),
             Self::MoneySize => ("Taille de l’argent", "Money size"),
@@ -232,9 +230,9 @@ impl Dashboard {
             (size.0.to_string(), shown.clone(), shown)
         };
         let (saved, french, english) = match item {
-            Item::MapSize => return percent(self.map_size),
+            Item::Map if self.map => return percent(self.map_size),
+            Item::Map => (HIDDEN, "Cachée", "Hidden"),
             Item::MoneySize => return percent(self.money_size),
-            Item::Map => self.map.names(),
             Item::MapPlace => self.map_place.names(),
             Item::Money => self.money.names(),
             Item::MoneyPlace => self.money_place.names(),
@@ -257,8 +255,10 @@ impl Dashboard {
     /// Goes to the next value of a setting, or to the one before it.
     pub fn change(&mut self, item: Item, forward: bool) {
         match item {
-            Item::Map => self.map = !self.map,
-            Item::MapSize => self.map_size = self.map_size.beside(forward),
+            // A hidden map comes before the smallest one.
+            Item::Map if !self.map => (self.map, self.map_size) = (forward, Size::SMALLEST),
+            Item::Map if !forward && self.map_size == Size::SMALLEST => self.map = false,
+            Item::Map => self.map_size = self.map_size.beside(forward),
             Item::MapPlace => self.map_place = self.map_place.next(forward),
             Item::Money => self.money = self.money.next(forward),
             Item::MoneySize => self.money_size = self.money_size.beside(forward),
@@ -282,8 +282,10 @@ impl Dashboard {
         }
         let size = || value.parse().ok().map(Size::new);
         match Item::ALL.into_iter().find(|item| item.saved() == name) {
-            Some(Item::Map) => set(&mut self.map, Named::read(value)),
-            Some(Item::MapSize) => set(&mut self.map_size, size()),
+            Some(Item::Map) if value == HIDDEN => {
+                (self.map, self.map_size) = (false, Size::SMALLEST);
+            }
+            Some(Item::Map) => set(&mut self.map_size, size()),
             Some(Item::MapPlace) => set(&mut self.map_place, Named::read(value)),
             Some(Item::Money) => set(&mut self.money, Named::read(value)),
             Some(Item::MoneySize) => set(&mut self.money_size, size()),
@@ -322,14 +324,28 @@ mod tests {
 
     #[test]
     fn a_damaged_line_keeps_the_ordinary_value() {
-        assert_eq!(read("map maybe\nmap-size big\nmoney-place moon\nnoise 1\n"), default());
-        assert_eq!(read("map-size 9000\n").map_size, Size::LARGEST);
+        assert_eq!(read("map maybe\nmoney-size big\nmoney-place moon\nnoise 1\n"), default());
+        assert_eq!(read("map 9000\n").map_size, Size::LARGEST);
     }
 
     #[test]
     fn a_size_stops_at_both_ends_of_its_range() {
         let after = |larger| (0..20).fold(Size::default(), |size, _| size.beside(larger));
         assert_eq!((after(false), after(true)), (Size::SMALLEST, Size::LARGEST));
+    }
+
+    #[test]
+    fn the_smallest_map_is_one_step_from_a_hidden_one() {
+        let mut dashboard = Dashboard::default();
+        dashboard.change(Item::Map, false);
+        assert!(dashboard.map);
+        for _ in 0..2 {
+            dashboard.change(Item::Map, false);
+            assert!(!dashboard.map);
+        }
+        assert_eq!(read(&dashboard.to_text()), dashboard);
+        dashboard.change(Item::Map, true);
+        assert_eq!((dashboard.map, dashboard.map_size), (true, Size::SMALLEST));
     }
 
     #[test]

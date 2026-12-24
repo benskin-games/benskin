@@ -497,11 +497,18 @@ fn fit(
     let large = page.shows_map();
     let seen = |yes| if yes { Visibility::Inherited } else { Visibility::Hidden };
     let screen = window.size();
-    let small = small_map(screen, place, dashboard.map_size);
+    // While the player changes the dashboard, the map lies beside the page.
+    let previews = page.previews();
+    let left = if previews { page.covers() * screen.x } else { 0.0 };
+    let beside = screen - Vec2::X * left;
+    let mut small = small_map(beside, place, dashboard.map_size);
+    small = Rect::from_corners(small.min + Vec2::X * left, small.max + Vec2::X * left);
     // A map that is hidden leaves its place to the others.
     area.set_if_neq(SmallMapArea(if dashboard.map { small } else { Rect::default() }));
     let (mut node, mut visibility) = plate.into_inner();
-    visibility.set_if_neq(seen(large || (dashboard.map && !page.is_open() && !page.asks_first())));
+    visibility.set_if_neq(seen(
+        large || (dashboard.map && (previews || !page.is_open()) && !page.asks_first()),
+    ));
     let map = if large { Rect::from_corners(Vec2::ZERO, screen) } else { small };
     (node.left, node.top) = (px(map.min.x), px(map.min.y));
     (node.width, node.height) = (px(map.width()), px(map.height()));
@@ -581,7 +588,7 @@ fn draw(
     mut aim: Query<&mut Visibility, (With<Aim>, Without<Sign>)>,
 ) {
     let whole = page.shows_map();
-    if page.is_open() || page.asks_first() || !(whole || dashboard.map) {
+    if page.is_open() && !page.previews() || page.asks_first() || !(whole || dashboard.map) {
         return;
     }
     let ahead = bike::heading(&bike).xz().normalize_or(Vec2::NEG_Y);

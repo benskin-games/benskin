@@ -20,7 +20,7 @@ use benskin::{
     purse::Purse,
     quality::{MemoryQualityStore, QualityChoice, QualityPlugin, QualityStore},
     settings::{SettingsPlugin, Spoken},
-    settings_page::{Page, Press, SettingsPagePlugin},
+    settings_page::{Page, Press, SettingsPagePlugin, Tab},
     store::MemoryStore,
     touch::Halves,
     view::ViewPlugin,
@@ -783,4 +783,65 @@ fn a_stop_marks_the_place_and_the_ridden_road_stays_at_the_next_start() {
     let known = &next.world().resource::<Found>().0;
     assert_eq!(known.visited().map(Vec2::from).collect::<Vec<_>>(), [kiosk]);
     assert!(known.ridden().len() > 0);
+}
+
+/// Whether the page has a row with these words.
+fn has_row(app: &mut App, label: &str) -> bool {
+    words(app).iter().any(|text| text == label)
+}
+
+#[test]
+fn a_finger_opens_the_dashboard_and_sees_each_change_beside_the_page() {
+    let mut app = new_app();
+    press(&mut app, Press::Open);
+    frames(&mut app, 2);
+    assert_eq!(small_map(&mut app).1, 0.0, "the settings hide the map");
+    press(&mut app, Press::Turn(Tab::Dashboard));
+    frames(&mut app, 2);
+    let (at, before) = small_map(&mut app);
+    let page = app.world().resource::<Page>();
+    assert!(page.is_open() && at.x > SCREEN.x / 2.0 && before > 0.0, "{at} {before}");
+    // The first row of the dashboard is the map, after the seven rows of the settings.
+    press(&mut app, Press::Change { row: 7, forward: true });
+    frames(&mut app, 2);
+    assert!(small_map(&mut app).1 > before);
+    for _ in 0..3 {
+        press(&mut app, Press::Change { row: 7, forward: false });
+    }
+    frames(&mut app, 2);
+    assert_eq!(small_map(&mut app).1, 0.0);
+    assert!(!app.world().resource::<Dashboard>().map);
+}
+
+#[test]
+fn a_keyboard_goes_to_the_dashboard_and_places_the_map() {
+    let mut app = new_app();
+    tap(&mut app, KeyCode::ArrowUp);
+    tap(&mut app, KeyCode::Escape);
+    tap(&mut app, KeyCode::Tab);
+    tap(&mut app, KeyCode::ArrowDown);
+    tap(&mut app, KeyCode::ArrowRight);
+    assert_eq!(app.world().resource::<Dashboard>().map_place, MapPlace::BottomRight);
+    tap(&mut app, KeyCode::ArrowUp);
+    tap(&mut app, KeyCode::ArrowUp);
+    tap(&mut app, KeyCode::ArrowRight);
+    assert!(!app.world().resource::<Dashboard>().faces, "the last row comes after the first");
+}
+
+#[test]
+fn a_player_with_a_touchscreen_has_no_place_to_choose_for_the_map() {
+    let mut app = new_app();
+    press(&mut app, Press::Open);
+    press(&mut app, Press::Turn(Tab::Dashboard));
+    frames(&mut app, 2);
+    let world = app.world_mut();
+    let mut arrows = world.query::<(&Press, &ComputedNode)>();
+    let row = |wanted| {
+        let wanted = Press::Change { row: wanted, forward: true };
+        arrows.iter(world).find(|(press, _)| **press == wanted).map(|(_, node)| node.size().y)
+    };
+    let mut row = row;
+    assert_eq!(row(8), Some(0.0));
+    assert!(row(9).is_some_and(|height| height >= 43.0));
+    assert!(has_row(&mut app, "Tableau de bord"));
 }
