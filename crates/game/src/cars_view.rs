@@ -8,6 +8,7 @@ use bevy::{camera::visibility::VisibilityRange, light::NotShadowCaster, prelude:
 
 use crate::{
     cars::Car,
+    glow::Glow,
     headlamp::HeadlampSwitch,
     lamps::{FRONT_GLOW, TAIL_GLOW, VehicleLamp, facing_back},
     soup::Soup,
@@ -19,6 +20,9 @@ const LAMP: Vec3 = Vec3::new(0.24, 0.12, 0.06);
 const LAMPS_AT: f32 = 0.62;
 /// How far the lamps show, in metres.
 const LAMPS_SHOW: f32 = 200.0;
+/// How wide their glow is, beside the one of a bike. These lamps are lower, and the road cuts a wide
+/// glow in a hard line.
+const GLOW: f32 = 0.6;
 /// The light of the lamps in front and behind.
 const FRONT: Color = Color::srgb_u8(0xff, 0xf1, 0xc9);
 const REAR: Color = Color::srgb_u8(0xd8, 0x1c, 0x12);
@@ -42,6 +46,10 @@ impl Plugin for CarsViewPlugin {
     }
 }
 
+fn narrower(glow: Glow) -> Glow {
+    Glow { radius: glow.radius * GLOW, ..glow }
+}
+
 fn give_lamps(
     mut commands: Commands,
     mut meshes: ResMut<Assets<Mesh>>,
@@ -60,10 +68,10 @@ fn give_lamps(
                 let at = Vec3::new(side * half.x * 0.62, LAMPS_AT, end * (half.y - 0.13));
                 // The car looks towards `+z`, and a glow shines towards its own `-z`.
                 glows.push(if end > 0.0 {
-                    (VehicleLamp, FRONT_GLOW, facing_back(at), Visibility::default())
+                    (VehicleLamp, narrower(FRONT_GLOW), facing_back(at), Visibility::default())
                 } else {
                     let place = Transform::from_translation(at);
-                    (VehicleLamp, TAIL_GLOW, place, Visibility::default())
+                    (VehicleLamp, narrower(TAIL_GLOW), place, Visibility::default())
                 });
                 let lamp = Soup::boxed(at, LAMP, color.to_linear().to_f32_array());
                 lamps.add(&lamp, Transform::IDENTITY);
