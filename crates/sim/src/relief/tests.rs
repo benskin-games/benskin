@@ -1,0 +1,253 @@
+use super::{patterns::RUT_OFFSET, *};
+
+const DIP: Hole =
+    Hole { x: 1.0, z: -40.0, half_width: 2.0, half_length: 3.0, depth: 0.12, holds_water: true };
+const POTHOLE: Hole =
+    Hole { x: -1.5, z: -70.0, half_width: 0.9, half_length: 0.8, depth: 0.06, holds_water: false };
+const BUMP: SpeedBump = SpeedBump { kind: BumpKind::Built, at: (0.0, -20.0), is_across: false };
+
+fn street(seed: u32) -> Relief {
+    Relief::uneven(seed, vec![BUMP]).with_holes(vec![DIP, POTHOLE])
+}
+
+/// Places on and beside the road, 30 cm apart.
+fn places() -> impl Iterator<Item = (f32, f32)> {
+    (-600..0i16).flat_map(|z| (-30..=30i16).map(move |x| (f32::from(x) * 0.3, f32::from(z) * 0.3)))
+}
+
+fn ground(relief: &Relief) -> Vec<(f32, Surface)> {
+    places().map(|(x, z)| (relief.height(x, z), relief.surface(x, z))).collect()
+}
+
+#[test]
+fn water_reaches_the_place_where_the_ground_has_its_level() {
+    assert_eq!(DIP.reach(0.0), 1.0);
+    assert_eq!(DIP.reach(DIP.depth), 0.0);
+    assert_eq!(DIP.reach(2.0 * DIP.depth), 0.0);
+    for below in [0.01, 0.04, 0.1] {
+        let shore = DIP.x + DIP.half_width * DIP.reach(below);
+        assert!((DIP.drop(shore, DIP.z) - below).abs() < 1e-5, "{below}");
+    }
+}
+
+#[test]
+fn the_same_seed_gives_the_same_ground() {
+    assert_eq!(ground(&street(7)), ground(&street(7)));
+}
+
+#[test]
+fn another_seed_gives_another_ground() {
+    let (one, other) = (ground(&street(7)), ground(&street(8)));
+    let same = one.iter().zip(&other).filter(|(one, other)| one == other).count();
+    assert!(same < one.len() / 10, "{same} places of {} are the same", one.len());
+}
+
+#[test]
+fn flat_ground_is_level_everywhere() {
+    assert!(places().all(|(x, z)| Relief::flat().height(x, z) == 0.0));
+}
+
+#[test]
+fn the_ground_goes_up_and_down_by_centimetres() {
+    let relief = Relief::uneven(7, Vec::new());
+    let heights = places().map(|(x, z)| relief.height(x, z));
+    let (low, high) =
+        heights.fold((0.0f32, 0.0f32), |(low, high), height| (low.min(height), high.max(height)));
+    assert!(low < -0.05 && high > 0.05, "from {low} to {high}");
+    assert!(low > -0.4 && high < 0.4, "from {low} to {high}");
+}
+
+#[test]
+fn cars_left_a_rut_on_each_side_of_the_middle() {
+    let relief = Relief::uneven(7, Vec::new());
+    let mean = |x: f32| {
+        let heights = (0..2_000i16).map(|z| relief.height(x, -f32::from(z)));
+        heights.sum::<f32>() / 2_000.0
+    };
+    assert!(mean(-RUT_OFFSET) < mean(0.0) - 0.01);
+    assert!(mean(RUT_OFFSET) < mean(0.0) - 0.01);
+}
+
+#[test]
+fn the_ground_has_no_step() {
+    let relief = street(7);
+    let step = |(x, z): (f32, f32)| (relief.height(x, z - 0.01) - relief.height(x, z)).abs();
+    let highest = places().map(step).fold(0.0, f32::max);
+    assert!(highest < 0.01 * 0.4, "{highest} m over 1 cm");
+}
+
+#[test]
+fn a_hole_is_as_deep_as_it_says() {
+    for hole in [DIP, POTHOLE] {
+        let relief = street(7);
+        let depth = relief.rim(hole.x, hole.z) - relief.height(hole.x, hole.z);
+        assert!((depth - hole.depth).abs() < 1e-5, "depth is {depth}");
+    }
+}
+
+#[test]
+fn the_rim_of_a_dip_is_level() {
+    let relief = street(7);
+    let centre = relief.rim(DIP.x, DIP.z);
+    for (x, z) in places().filter(|&(x, z)| DIP.distance_squared(x, z) < 1.0) {
+        assert!((relief.rim(x, z) - centre).abs() < 1e-5, "the rim slopes at {x}, {z}");
+    }
+}
+
+#[test]
+fn the_ground_is_level_around_a_speed_bump() {
+    let relief = street(7);
+    let near = places().filter(|(_, z)| (z - BUMP.at.1).abs() < LEVEL_AROUND_A_BUMP.0);
+    assert!(near.into_iter().all(|(x, z)| relief.height(x, z) == 0.0));
+}
+
+/// Or a bump of asphalt would stand on bare earth.
+#[test]
+fn asphalt_lies_around_a_bump_that_was_built() {
+    let relief = street(7);
+    for (x, z) in places().filter(|(x, z)| x.abs() < 4.3 && (z - BUMP.at.1).abs() < 2.4) {
+        assert_eq!(relief.surface(x, z), Surface::Asphalt, "at {x}, {z}");
+        assert!(relief.cover(x, z).asphalt > 0.0, "at {x}, {z}");
+    }
+}
+
+#[test]
+fn wet_earth_is_in_the_holes_and_nowhere_else() {
+    let relief = street(7);
+    for (x, z) in places() {
+        let in_a_hole = [DIP, POTHOLE].iter().any(|hole| hole.distance_squared(x, z) < 1.0);
+        assert_eq!(relief.surface(x, z) == Surface::WetEarth, in_a_hole, "at {x}, {z}");
+    }
+}
+
+#[test]
+fn dust_red_earth_and_asphalt_each_cover_part_of_the_road() {
+    let relief = street(7);
+    let road: Vec<_> = places().filter(|(x, _)| x.abs() < 4.0).collect();
+    for (surface, least) in
+        [(Surface::Dust, 0.2), (Surface::RedEarth, 0.2), (Surface::Asphalt, 0.03)]
+    {
+        let covered = road.iter().filter(|&&(x, z)| relief.surface(x, z) == surface).count();
+        let share = covered as f32 / road.len() as f32;
+        assert!((least..0.7).contains(&share), "{surface:?} covers {share}");
+    }
+}
+
+/// The picture draws the edges from `cover`, and the dust of the wheels comes from `surface`.
+#[test]
+fn the_cover_changes_where_the_surface_does() {
+    let relief = Relief::of(&map());
+    let (mut places, mut wrong) = (0, 0);
+    for step in 0..120_000u32 {
+        let (x, z) = ((step % 380) as f32 - 189.7, (step / 380) as f32 * 3.1 - 700.0);
+        let cover = relief.cover(x, z);
+        let surface = match (cover.asphalt > 0.0, cover.dust > 0.0) {
+            (true, _) => Surface::Asphalt,
+            (false, true) => Surface::Dust,
+            (false, false) => Surface::RedEarth,
+        };
+        places += 1;
+        wrong += u32::from(surface != relief.surface(x, z));
+    }
+    // Where a road fades out next to another one, the two rules differ by some centimetres.
+    assert!(wrong * 500 < places, "{wrong} of {places} places differ");
+}
+
+#[test]
+fn good_roads_look_cared_for_except_where_they_meet() {
+    let relief = Relief::of(&map());
+    let kept = |x: f32, z: f32| relief.cover(x, z).kept;
+    assert_eq!(kept(60.0, -150.0), 1.0, "the heavy axis");
+    assert_eq!(kept(0.0, -450.0), 1.0, "the road out");
+    assert_eq!(kept(120.0, -150.0), 0.0, "a crossing");
+    assert_eq!(kept(0.0, 40.0), 0.0, "a worn street");
+    assert_eq!(kept(60.0, 90.0), 0.0, "bare earth");
+}
+
+#[test]
+fn wet_earth_ends_around_the_rim_of_a_hole() {
+    let relief = street(7);
+    let along = |share: f32| relief.wet_earth(DIP.x, DIP.z + share * DIP.half_length);
+    assert_eq!(along(0.0), 1.0);
+    assert!((along(1.0) - 0.5).abs() < 1e-5);
+    assert_eq!(along(1.6), 0.0);
+}
+
+#[test]
+fn leaving_a_hole_climbs_and_entering_it_descends() {
+    let relief = Relief::flat().with_holes(vec![DIP]);
+    let beside = DIP.z - 1.5;
+    assert!(relief.climb(DIP.x, beside, (0.0, -1.0), 1.3) > 0.02);
+    assert!(relief.climb(DIP.x, beside, (0.0, 1.0), 1.3) < -0.02);
+}
+
+fn map() -> Map {
+    Map::first(21)
+}
+
+/// The street of the older rides did not change when the map came.
+#[test]
+fn the_worn_main_street_is_the_endless_worn_street() {
+    let map = Map { bumps: vec![BUMP], ..map() };
+    let (map, street) = (Relief::of(&map), Relief::uneven(21, vec![BUMP]));
+    for step in 0..5_000i16 {
+        let (x, z) = (f32::from(step % 21) * 0.5 - 5.0, 280.0 - f32::from(step) * 0.11);
+        assert_eq!(map.height(x, z), street.height(x, z), "at {x}, {z}");
+        assert_eq!(map.surface(x, z), street.surface(x, z), "at {x}, {z}");
+    }
+}
+
+#[test]
+fn a_part_of_the_ground_is_like_the_whole() {
+    let whole = Relief::of(&map()).with_holes(vec![DIP, POTHOLE]);
+    for middle in [(0.0, -50.0), (0.0, -150.0), (120.0, 90.0), (60.0, 10.0), (0.0, -620.0)] {
+        let area = Area::around(middle, (30.0, 10.0));
+        let part = whole.within(&area);
+        for step in 0..600i16 {
+            let x = area.low.0 + f32::from(step % 25) * 2.5;
+            let z = area.low.1 + f32::from(step / 25) * 0.8;
+            assert_eq!(part.height(x, z), whole.height(x, z), "at {x}, {z}");
+            assert_eq!(part.surface(x, z), whole.surface(x, z), "at {x}, {z}");
+            assert_eq!(part.cover(x, z), whole.cover(x, z), "at {x}, {z}");
+        }
+    }
+}
+
+/// How far a wheel goes up and down along a road at `z`, for each metre.
+fn shakes(relief: &Relief, z: f32) -> f32 {
+    let height = |step: i16| relief.height(20.0 + f32::from(step) * 0.5, z + 1.0);
+    (0..160i16).map(|step| (height(step + 1) - height(step)).abs()).sum::<f32>() / 80.0
+}
+
+#[test]
+fn a_bad_street_shakes_more_than_a_good_one_and_has_no_asphalt() {
+    let relief = Relief::of(&map());
+    let (good, bad) = (shakes(&relief, -150.0), shakes(&relief, 90.0));
+    assert!(bad > 1.8 * good, "{bad} and {good} m for each metre");
+    let asphalt = |z: f32| {
+        let places = (40..160i16).filter(|x| (x - 120).abs() > 8);
+        places.filter(|&x| relief.surface(f32::from(x), z) == Surface::Asphalt).count()
+    };
+    assert!(asphalt(-150.0) > 100, "{} m of asphalt on the good street", asphalt(-150.0));
+    assert_eq!(asphalt(90.0), 0);
+}
+
+#[test]
+fn the_ground_of_the_map_has_no_step() {
+    let relief = Relief::of(&map());
+    for step in 0..60_000u32 {
+        let (x, z) = ((step % 379) as f32 - 189.3, (step / 379) as f32 * 2.51 - 199.0);
+        for (dx, dz) in [(0.01, 0.0), (0.0, 0.01)] {
+            let rise = (relief.height(x + dx, z + dz) - relief.height(x, z)).abs();
+            assert!(rise < 0.01 * 0.5, "{rise} m over 1 cm at {x}, {z}");
+        }
+    }
+}
+
+#[test]
+fn yards_are_level() {
+    let relief = Relief::of(&map());
+    for (x, z) in [(60.0, 10.0), (-60.0, -90.0), (160.0, 30.0), (31.0, 0.0), (60.0, 79.0)] {
+        assert_eq!(relief.height(x, z), 0.0, "at {x}, {z}");
+    }
+}
