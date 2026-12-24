@@ -26,8 +26,9 @@ const MAIN_SETBACK: f32 = 11.5;
 const SETBACK: f32 = 8.0;
 /// Where nothing fits, the next lot along a street is tried this much further.
 const NEXT_TRY: f32 = 2.0;
-/// Free ground between a bar and the road, for its tables. The goods of a shop take less.
-const TERRACE: f32 = 2.2;
+/// Between a bar or a shop and what stands in front of it. It is less than what a bike needs, so
+/// the goods of a shop belong to it.
+const DOORSTEP: f32 = 0.15;
 /// From the middle of a street to the middle of the goods that traders put on it.
 const GOODS: f32 = 3.6;
 /// Size along the street and across it of what traders put on the road.
@@ -318,12 +319,14 @@ impl Life {
 
     fn build(self, rng: &mut Rng) -> BuildingKind {
         use BuildingKind::{
-            Bank, Bar, House, Kitchen, Shop, TallBuilding, TwoStorey, Unfinished, Villa,
+            Bank, Bar, Callbox, House, Kitchen, Shop, Stall, TallBuilding, TwoStorey, Unfinished,
+            Villa,
         };
         // Out of 20 lots, how many have each kind.
         let shares: &[(BuildingKind, u8)] = match self {
             Self::Axis => &[
-                (Shop, 6),
+                (Shop, 5),
+                (Callbox, 1),
                 (Bar, 2),
                 (Bank, 4),
                 (TallBuilding, 4),
@@ -332,7 +335,8 @@ impl Life {
                 (House, 1),
             ],
             Self::Homes => &[
-                (House, 9),
+                (House, 8),
+                (Callbox, 1),
                 (TwoStorey, 3),
                 (Villa, 2),
                 (Kitchen, 1),
@@ -340,11 +344,13 @@ impl Life {
                 (Bar, 2),
                 (Unfinished, 1),
             ],
+            Self::Trade => {
+                &[(Shop, 9), (Bar, 4), (Stall, 4), (Callbox, 1), (Kitchen, 1), (TwoStorey, 1)]
+            }
             Self::OldHomes => &[(House, 12), (Kitchen, 3), (Shop, 3), (Bar, 1), (TwoStorey, 1)],
             Self::NewHomes => {
                 &[(Villa, 6), (House, 4), (TwoStorey, 4), (Unfinished, 4), (Shop, 1), (Bar, 1)]
             }
-            Self::Trade => &[(Shop, 12), (Bar, 6), (Kitchen, 1), (TwoStorey, 1)],
             Self::Quiet | Self::OpenRoad => {
                 &[(House, 11), (Kitchen, 3), (Shop, 2), (Bar, 1), (Unfinished, 1), (Villa, 2)]
             }
@@ -661,6 +667,10 @@ pub enum BuildingKind {
     Shop,
     /// A bar: quiet by day.
     Bar,
+    /// A metal booth where people buy phone credit.
+    Callbox,
+    /// A market stand: a table under a roof on four posts.
+    Stall,
     /// A bank.
     Bank,
     /// A house with one floor above the other.
@@ -681,12 +691,14 @@ pub enum BuildingKind {
 
 impl BuildingKind {
     /// Every kind.
-    pub const ALL: [Self; 13] = [
+    pub const ALL: [Self; 15] = [
         Self::House,
         Self::Villa,
         Self::Kitchen,
         Self::Shop,
         Self::Bar,
+        Self::Callbox,
+        Self::Stall,
         Self::Bank,
         Self::TwoStorey,
         Self::TallBuilding,
@@ -704,7 +716,10 @@ impl BuildingKind {
             Self::House => (7.8, 7.6, 4.2),
             Self::Villa => (12.7, 12.4, 8.3),
             Self::Kitchen => (4.1, 3.7, 2.8),
-            Self::Shop | Self::Bar => (6.6, 6.9, 3.7),
+            Self::Shop => (6.0, 5.7, 3.6),
+            Self::Bar => (6.5, 6.4, 3.9),
+            Self::Callbox => (2.1, 2.0, 2.7),
+            Self::Stall => (3.3, 2.3, 2.4),
             Self::Bank | Self::TwoStorey => (9.2, 8.7, 7.7),
             Self::TallBuilding => (12.3, 10.2, 17.7),
             Self::Unfinished => (11.0, 8.9, 12.3),
@@ -1216,6 +1231,8 @@ impl Map {
         buildings: &mut Vec<Building>,
     ) {
         let mut done = 0.0;
+        // Neighbours differ: the variants of one side follow each other.
+        let (mut variant, mut last) = (rng.u8(..), None);
         while done < street.length() {
             let here = street.place(side, done, 0.0);
             let life = if self.is_in_a_zone(here.0, here.1) { street.life } else { Life::OpenRoad };
@@ -1224,21 +1241,27 @@ impl Map {
             let is_built = rng.f32() < life.density();
             let has_goods = street.life == Life::Trade && rng.f32() < 0.6;
             let has_front = rng.f32() < 0.6;
-            let variant = rng.u8(..);
-            let kind = life.build(rng);
+            let mut kind = life.build(rng);
+            if last == Some(kind) && kind != BuildingKind::House {
+                kind = life.build(rng);
+            }
             let (width, depth, _) = kind.size();
             let middle = done + width / 2.0;
             let front = kind.front().filter(|_| has_front);
-            let room = if front.is_some() { TERRACE } else { 0.0 };
+            let room = front.map_or(0.0, |front| front.size().1 + DOORSTEP);
             let new = street.building(kind, side, middle, street.setback() + room, variant);
             // The ground in front of it is its own.
             let deep = street.lot(side, middle, street.setback(), (width, depth + room));
             let is_free = self.is_free(&deep, buildings);
             if is_free && is_built {
+                variant = variant.wrapping_add(1);
+                last = Some(kind);
                 buildings.push(new);
-                buildings.extend(front.map(|front| {
-                    street.building(front, side, middle, street.setback() + 0.2, variant)
-                }));
+                buildings.extend(
+                    front.map(|front| {
+                        street.building(front, side, middle, street.setback(), variant)
+                    }),
+                );
             }
             if has_goods {
                 let from = GOODS - GOODS_SIZE.1 / 2.0;
@@ -1759,6 +1782,10 @@ mod tests {
             }
             // Rubber blocks need a road that holds the bolts.
             assert!(bump.kind == BumpKind::Built || street.quality > 0.8, "at {x}, {z}");
+        }
+        for building in map.buildings() {
+            let is_clear = map.bumps.iter().all(|it| !building.area.overlaps(it.area(0.5)));
+            assert!(is_clear, "{building:?} on a speed bump");
         }
         let kinds: Vec<_> = map.bumps.iter().map(|bump| bump.kind).collect();
         assert!(kinds.contains(&BumpKind::Built) && kinds.contains(&BumpKind::Laid));
