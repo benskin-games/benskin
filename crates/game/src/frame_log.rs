@@ -117,7 +117,7 @@ fn show_readout(
         return;
     }
     if let Some(summary) = summarize(&mut readout.samples) {
-        let quality = quality.map_or("", |quality| quality.0.name());
+        let quality = quality.map_or("", |quality| quality.tier.name());
         let backend = info.map(|info| info.backend.to_string()).unwrap_or_default();
         let work = summarize(&mut readout.work).map_or(0.0, |work| work.median_ms);
         text.0 = readout_line(&summary, work, quality, &backend);
