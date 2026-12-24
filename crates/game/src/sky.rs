@@ -338,8 +338,10 @@ fn spawn_showers(
 
 /// `CloudsViewPlugin` gives them their shapes.
 fn spawn_clouds(mut commands: Commands, mut materials: ResMut<Assets<StandardMaterial>>) {
-    let fair = Drifting { color: CREAM, strength: |air| air.fair };
-    let storm = Drifting { color: ASPHALT, strength: |air| air.storm };
+    // One kind goes back into the sky before the other comes out: both at once would cost the
+    // triangles of 30 clouds more.
+    let fair = Drifting { color: CREAM, strength: |air| air.fair - air.storm };
+    let storm = Drifting { color: ASPHALT, strength: |air| air.storm - air.fair };
     for (name, clouds, drifting) in [("Fair clouds", FAIR, fair), ("Dark clouds", STORM, storm)] {
         let material = StandardMaterial {
             perceptual_roughness: 1.0,
@@ -535,7 +537,7 @@ fn move_clouds(
 
 #[cfg(test)]
 mod tests {
-    use std::time::Duration;
+    use std::{collections::BTreeSet, time::Duration};
 
     use benskin_sim::weather::Sky;
     use bevy::{input::InputPlugin, time::TimeUpdateStrategy};
@@ -613,6 +615,22 @@ mod tests {
         assert!(street.rain > 0.95 && puddle.rain > 0.95, "{street:?}, {puddle:?}");
         let (street, puddle) = sheets(&street_in(Weather::Dry, 0.0));
         assert_eq!((street, puddle), (Sheet::default(), Sheet::PUDDLE));
+    }
+
+    #[test]
+    fn fair_and_dark_clouds_never_show_at_the_same_time() {
+        let mut app = street_in(Weather::Dry, 0.0);
+        app.insert_resource(Day::under(Sky::always(Weather::Rain)));
+        let mut seen = BTreeSet::new();
+        for _ in 0..600 {
+            app.world_mut().run_schedule(Update);
+            app.world_mut().resource_mut::<Time>().advance_by(Duration::from_millis(50));
+            let clouds: Vec<_> =
+                shown(&mut app).into_iter().filter(|name| name.contains("clouds")).collect();
+            assert!(clouds.len() < 2, "{clouds:?}");
+            seen.extend(clouds);
+        }
+        assert_eq!(seen.len(), 2, "{seen:?}");
     }
 
     #[test]
