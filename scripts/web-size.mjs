@@ -1,7 +1,7 @@
 #!/usr/bin/env node
 // Reports the raw and gzip-compressed size of the browser build and enforces its budgets.
-// What loads during a ride is reported apart: a texture over 64 px, when its object is close, and
-// someone who walks, when they first appear.
+// What loads during a ride is reported apart: a texture over 64 px, when its object is close,
+// someone who walks, when they first appear, and a tune of the radio, when a bar is close.
 
 import { appendFileSync, readdirSync, readFileSync, writeFileSync } from "node:fs";
 import { join, relative, sep } from "node:path";
@@ -9,7 +9,7 @@ import { gzipSync } from "node:zlib";
 import { format, sizeLimit } from "./size-budget.mjs";
 
 // The game loads the files of these models on demand. Goats stand in the street from the start.
-const CODE = ["walking/model.rs", "pedestrians.rs"].map((file) => readFileSync(join(import.meta.dirname, "../crates/game/src", file), "utf8")).join("");
+const CODE = ["walking/model.rs", "pedestrians.rs"].map((file) => readFileSync(join(import.meta.dirname, "../crates/game/src/show", file), "utf8")).join("");
 const MET_LATER = new Set([...CODE.matchAll(/=> "([\w-]+)"/g)].map(([, name]) => name));
 MET_LATER.delete("goat");
 const FIRST = sizeLimit("Browser, first load");
@@ -61,7 +61,8 @@ function isMetLater({ name }) {
   if (!file) return false;
   return [file, file.replace(/-(light|small)$/, ""), file.replace(/-\w+-small$/, "")].some((model) => MET_LATER.has(model));
 }
-const isLater = (file) => isTexture(file) || isMetLater(file);
+const isTune = ({ name }) => /(^|\/)sounds\/radio-[\w-]+\.ogg$/.test(name);
+const isLater = (file) => isTexture(file) || isMetLater(file) || isTune(file);
 /** What a browser may load during a ride. It reads one of the formats, so the largest one counts. */
 function mostRead(textures) {
   const formats = Object.values(Object.groupBy(textures, ({ name }) => name.match(/textures\/([^/]+)\//)[1]));
@@ -73,7 +74,8 @@ const raw = sum(files, "raw");
 const compressed = sum(files, "gzip");
 const textures = later.filter(isTexture);
 const met = later.filter(isMetLater);
-const inAll = compressed + mostRead(textures) + sum(met, "gzip");
+const tunes = later.filter(isTune);
+const inAll = compressed + mostRead(textures) + sum(met, "gzip") + sum(tunes, "gzip");
 const verdict = (bytes, limit) => (bytes <= limit ? "Pass" : "FAIL");
 const report = [
   "### Browser first load",
@@ -91,6 +93,7 @@ const report = [
         "",
         `Loaded later, when an object is close: ${textures.length} textures, ${format(sum(textures, "raw"))} raw. A browser reads one of the formats.`,
         `Loaded later, when someone first appears: ${met.length} files, ${format(sum(met, "gzip"))} compressed.`,
+        `Loaded later, when a bar is close: ${tunes.length} tunes, ${format(sum(tunes, "gzip"))} compressed.`,
       ]),
 ].join("\n");
 

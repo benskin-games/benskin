@@ -4,7 +4,7 @@ use std::sync::Arc;
 
 use bevy::{ecs::system::SystemParam, prelude::*};
 
-use crate::{adapters, ports::TextStore, settings::beside};
+use crate::ports::TextStore;
 
 pub(super) const SLOWEST_SPEED: f32 = 0.25;
 pub(super) const FASTEST_SPEED: f32 = 3.0;
@@ -80,10 +80,11 @@ impl LookSettings {
     }
 }
 
-/// The store that this build uses.
-#[must_use]
-pub fn platform_store() -> impl TextStore {
-    adapters::platform_store("look")
+/// The value after this one in `all`, or the one before it. Both ends meet.
+pub(crate) fn beside<T: Copy + PartialEq>(all: &[T], now: T, forward: bool) -> T {
+    let at = all.iter().position(|value| *value == now).unwrap_or(0);
+    let step = if forward { 1 } else { all.len() - 1 };
+    all.get((at + step) % all.len()).copied().unwrap_or(now)
 }
 
 /// The store the systems save through.
