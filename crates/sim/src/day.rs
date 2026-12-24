@@ -33,6 +33,8 @@ const REFUSAL_SEED: u64 = 0x0DD5_EED0_FC11_E575;
 const PARTS_SEED: u64 = 0xB0C4_E17A_5EED_0069;
 /// Chance that a ride breaks a part.
 const BREAKING_CHANCE: f32 = 0.02;
+/// Share of the day after which it is dark: about 18:30, on a day from 7:00 to 22:00.
+const NIGHTFALL: f32 = 0.77;
 
 /// How a simulated rider decides.
 #[derive(Debug, Clone, Copy, PartialEq, Eq)]
@@ -118,12 +120,18 @@ fn random_officer(rng: &mut Rng) -> Officer {
 }
 
 /// Mood on arrival. Drivers here differ by how they decide, not by how they ride.
-fn mood_on_arrival(rng: &mut Rng, weather: Weather, sheltered: bool, broken: Broken) -> Mood {
+fn mood_on_arrival(
+    rng: &mut Rng,
+    weather: Weather,
+    sheltered: bool,
+    broken: Broken,
+    is_dark: bool,
+) -> Mood {
     let chance = match weather {
         Weather::Rain => ROUGH_ROAD_CHANCE_IN_THE_RAIN,
         Weather::Dry | Weather::StrongSun => ROUGH_ROAD_CHANCE,
     };
-    let rough = rng.f32() < chance;
+    let rough = rng.f32() < chance * broken.holes_hit(is_dark);
     let careless = rng.f32() < CARELESS_CHANCE;
     let mut client = Comfort::with_patience(weather.patience(sheltered) * broken.patience());
     for _ in 0..BUMPS_ON_A_ROUGH_ROAD {
@@ -166,6 +174,7 @@ pub fn play_under(sky: &Sky, driver: impl Into<Driver>, tariffs: &Tariffs, seed:
             elapsed += tariffs.time.refusal;
             continue;
         }
+        let is_dark = elapsed as f32 > NIGHTFALL * tariffs.time.day as f32;
         elapsed += ride;
         rides += 1;
         wallet.pay(tariffs.costs.fuel_per_ride);
@@ -194,11 +203,11 @@ pub fn play_under(sky: &Sky, driver: impl Into<Driver>, tariffs: &Tariffs, seed:
             wallet.cash += outcome.recovered - outcome.tip_lost;
             elapsed += outcome.delay;
         } else {
-            wallet.cash +=
-                mood_on_arrival(&mut rng, weather, sheltered, broken).payment(&tariffs.income);
+            wallet.cash += mood_on_arrival(&mut rng, weather, sheltered, broken, is_dark)
+                .payment(&tariffs.income);
         }
 
-        if parts.f32() < BREAKING_CHANCE {
+        if parts.f32() < BREAKING_CHANCE * broken.holes_hit(is_dark) {
             broken = broken.with(Part::picked(parts.f32()));
         }
         if repairs_at_once && let Some(visit) = broken.repair(&mut wallet, tariffs) {
@@ -359,6 +368,15 @@ mod tests {
             let price = part.price(&tariffs.repairs);
             assert!(net + price < whole, "{part:?}: {net} and {price}, {whole} on a whole bike");
         }
+    }
+
+    /// Only the last rides of the day are dark, so it costs little, and less than the repair.
+    #[test]
+    fn a_broken_headlamp_costs_something_at_night_and_does_not_ruin_the_day() {
+        let whole = net_with(Broken::default(), false);
+        let price = Part::Headlamp.price(&Tariffs::shipped().unwrap().repairs);
+        let net = net_with(Broken::default().with(Part::Headlamp), false) + price;
+        assert!(net < whole && net > whole / 2, "{net} before the repair, {whole} on a whole bike");
     }
 
     #[test]
