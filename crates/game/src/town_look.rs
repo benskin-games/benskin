@@ -58,6 +58,16 @@ fn table(x: f32, chair: &'static str) -> [Part; 3] {
     ]
 }
 
+/// A house behind a wall with a gate.
+fn behind_a_wall(house: &'static str) -> Vec<Part> {
+    vec![
+        at(house, 0.0, -1.1, 0.0),
+        at("building-wall", -4.3, 5.9, 0.0),
+        at("building-gate", 0.0, 5.9, 0.0),
+        at("building-wall", 4.3, 5.9, 0.0),
+    ]
+}
+
 /// From how far each look shows, in metres.
 #[derive(Debug, Clone, Copy, PartialEq)]
 pub(crate) struct Reach {
@@ -71,7 +81,9 @@ impl Look {
     /// How many looks each kind of building has.
     fn editions(kind: BuildingKind) -> u8 {
         match kind {
+            BuildingKind::House => 5,
             BuildingKind::Goods | BuildingKind::Shop => 4,
+            BuildingKind::Villa | BuildingKind::TwoStorey | BuildingKind::Unfinished => 3,
             BuildingKind::Terrace | BuildingKind::Display | BuildingKind::Stall => 2,
             _ => 1,
         }
@@ -151,7 +163,7 @@ impl Look {
     /// them, for its floors would float without posts. So does a vehicle, whose body is one part.
     pub(crate) fn frame(self) -> Vec<(Vec3, Vec3, Option<Color>)> {
         match self {
-            Self::Building(BuildingKind::Unfinished, _) => {
+            Self::Building(BuildingKind::Unfinished, 0) => {
                 unfinished().into_iter().map(|(at, size)| (at, size, None)).collect()
             }
             Self::Vehicle(kind) => vehicle(kind),
@@ -182,10 +194,13 @@ impl Look {
             Self::Building(BuildingKind::Villa, _) => [240, 30],
             // A wall without windows does not look like flats.
             Self::Building(BuildingKind::TallBuilding, _) => [360, 20],
-            Self::Building(BuildingKind::Unfinished, _) => [300, 108],
+            Self::Building(BuildingKind::Unfinished, 0) => [300, 108],
+            Self::Building(BuildingKind::Unfinished, _) => [250, 30],
+            // Without its balcony and its doors, it is a plain block.
+            Self::Building(BuildingKind::TwoStorey, 1..) => [200, 30],
             Self::Building(BuildingKind::Goods, _) => [300, 16],
             // Its board, its open front and its roof tell a shop from a house.
-            Self::Building(BuildingKind::Shop | BuildingKind::Bar, _) => [170, 18],
+            Self::Building(BuildingKind::Shop | BuildingKind::Bar, _) => [150, 18],
             Self::Building(BuildingKind::Callbox | BuildingKind::Stall, _) => [110, 16],
             Self::Building(..) if self.is_small() => [220, 16],
             Self::Object(_) => [120, 16],
@@ -197,9 +212,9 @@ impl Look {
 
     /// From where nobody sees it any more, in metres, when that is nearer than where it goes away.
     pub(crate) fn last_seen(self, tier: Quality) -> Option<f32> {
-        // From here, a bush is about 4 pixels high.
+        // From here, a bush is about 5 pixels high.
         let is_bush = matches!(self, Self::Object(ObjectKind::Bush));
-        (is_bush && tier == Quality::Low).then_some(130.0)
+        (is_bush && tier == Quality::Low).then_some(110.0)
     }
 
     pub(crate) fn reach(self, tier: Quality) -> Reach {
@@ -214,8 +229,8 @@ impl Look {
         match (tier, self.is_small()) {
             (Quality::Low, true) => Reach { whole: 5.0, middle: 35.0 },
             // Every packet on their shelves is a part, so they are the heaviest of all.
-            (Quality::Low, false) if self.sells() => Reach { whole: 11.0, middle: 90.0 },
-            (Quality::Low, false) => Reach { whole: 20.0, middle: 90.0 },
+            (Quality::Low, false) if self.sells() => Reach { whole: 11.0, middle: 78.0 },
+            (Quality::Low, false) => Reach { whole: 16.0, middle: 78.0 },
             (Quality::Medium, true) => Reach { whole: 40.0, middle: 110.0 },
             (Quality::Medium, false) => Reach { whole: 60.0, middle: 180.0 },
             (Quality::High, true) => Reach { whole: 80.0, middle: 250.0 },
@@ -283,6 +298,7 @@ fn vehicle(kind: VehicleKind) -> Vec<(Vec3, Vec3, Option<Color>)> {
     const YELLOW: Color = Color::srgb_u8(0xe9, 0xae, 0x1e);
     const GREY: Color = Color::srgb_u8(0x8d, 0x90, 0x88);
     const BLACK: Color = Color::srgb_u8(0x2b, 0x2d, 0x33);
+    const PALE: Color = Color::srgb_u8(0xd8, 0xcd, 0xb6);
     const BEIGE: Color = Color::srgb_u8(0x8f, 0x84, 0x70);
     const COVER: Color = Color::srgb_u8(0x7e, 0x85, 0x78);
     const GLASS: Color = Color::srgb_u8(0x45, 0x55, 0x60);
@@ -305,8 +321,8 @@ fn vehicle(kind: VehicleKind) -> Vec<(Vec3, Vec3, Option<Color>)> {
             part((-1.9, 0.5), 0.64, (1.03, 1.44), GLASS),
         ],
         VehicleKind::Minibus => vec![
-            part((-2.1, 1.9), 0.82, (0.35, 1.15), BEIGE),
-            part((-2.0, 1.2), 0.7, (1.15, 1.82), BEIGE),
+            part((-2.1, 1.95), 0.85, (0.42, 1.25), PALE),
+            part((-2.05, 1.4), 0.75, (1.25, 1.88), PALE),
         ],
         VehicleKind::Truck => vec![
             part((-3.2, 2.9), 0.44, (0.65, 1.15), BEIGE),
@@ -318,13 +334,14 @@ fn vehicle(kind: VehicleKind) -> Vec<(Vec3, Vec3, Option<Color>)> {
 
 fn building(kind: BuildingKind, edition: u8) -> Vec<Part> {
     match (kind, edition) {
-        (BuildingKind::House, _) => vec![model("building-tin-house")],
-        (BuildingKind::Villa, _) => vec![
-            at("building-villa", 0.0, -1.1, 0.0),
-            at("building-wall", -4.3, 5.9, 0.0),
-            at("building-gate", 0.0, 5.9, 0.0),
-            at("building-wall", 4.3, 5.9, 0.0),
-        ],
+        (BuildingKind::House, 0) => vec![model("building-tin-house")],
+        (BuildingKind::House, 1) => vec![model("building-plank-house")],
+        (BuildingKind::House, 2) => vec![model("building-plank-house-2")],
+        (BuildingKind::House, 3) => vec![model("building-earth-brick-house")],
+        (BuildingKind::House, _) => vec![model("building-earth-brick-house-2")],
+        (BuildingKind::Villa, 0) => behind_a_wall("building-villa"),
+        (BuildingKind::Villa, 1) => behind_a_wall("building-brick-hipped-house"),
+        (BuildingKind::Villa, _) => behind_a_wall("building-brick-hipped-house-2"),
         (BuildingKind::Kitchen, _) => vec![model("building-eatery")],
         // The fronts of all four stand at the same distance from the road.
         (BuildingKind::Shop, 0) => vec![model("building-shop")],
@@ -341,9 +358,14 @@ fn building(kind: BuildingKind, edition: u8) -> Vec<Part> {
             Part::Plain(Vec3::new(0.0, 5.75, 3.35), Vec3::new(7.4, 0.8, 0.2), CHARCOAL),
             Part::Plain(Vec3::new(0.0, 5.75, 3.42), Vec3::new(7.0, 0.5, 0.2), CREAM),
         ],
-        (BuildingKind::TwoStorey, _) => vec![model("building-two-storey")],
+        (BuildingKind::TwoStorey, 0) => vec![model("building-two-storey")],
+        (BuildingKind::TwoStorey, 1) => vec![model("building-balcony-house")],
+        (BuildingKind::TwoStorey, _) => vec![model("building-balcony-house-2")],
         (BuildingKind::TallBuilding, _) => vec![model("building-flats")],
-        (BuildingKind::Unfinished, _) => vec![model("building-unfinished")],
+        (BuildingKind::Unfinished, 0) => vec![model("building-unfinished")],
+        // People live on its ground floor.
+        (BuildingKind::Unfinished, 1) => vec![model("building-half-finished-home")],
+        (BuildingKind::Unfinished, _) => vec![model("building-half-finished-home-2")],
         (BuildingKind::PoliceHut, _) => vec![
             model("building-kiosk"),
             Part::Plain(Vec3::new(0.0, 2.72, 0.9), Vec3::new(2.5, 0.5, 0.1), POLICE_BLUE),

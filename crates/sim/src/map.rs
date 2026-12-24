@@ -659,7 +659,7 @@ impl VehicleKind {
             Self::Taxi => (4.4, 1.74, 1.4),
             Self::Car => (4.4, 1.85, 1.4),
             Self::Suv => (4.8, 2.08, 1.84),
-            Self::Minibus => (4.7, 2.0, 2.17),
+            Self::Minibus => (4.7, 2.25, 2.26),
             Self::Truck => (7.0, 2.44, 3.01),
         }
     }
