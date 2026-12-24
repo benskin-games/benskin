@@ -1,9 +1,9 @@
 //! The ground cut into squares, and the cheapest way over them.
 
-use std::{cmp::Reverse, collections::BinaryHeap};
+use std::{cmp::Reverse, collections::BinaryHeap, ops::Range};
 
 use super::{BETWEEN_GOODS, FREE, ON_THE_ROAD, Place, THROUGH_A_WALL, Ways, length, minus};
-use crate::map::Area;
+use crate::map::{Area, Lot};
 
 /// Side of a square of the ground, in metres. Someone goes from the middle of one to the next.
 pub(super) const SQUARE: f32 = 0.5;
@@ -29,23 +29,34 @@ impl Squares {
             (&ways.goods, BETWEEN_GOODS),
             (&ways.walls, THROUGH_A_WALL),
         ];
-        for (areas, cost) in layers {
-            areas.iter().for_each(|area| squares.cover(area, cost));
+        for (lots, cost) in layers {
+            lots.iter().for_each(|lot| squares.cover(lot, cost));
         }
         squares
     }
 
-    /// Gives this cost to every square whose middle is in the area.
-    fn cover(&mut self, area: &Area, cost: f32) {
-        // A negative number becomes 0.
-        let first = |at: f32, low: f32| ((at - low) / SQUARE).ceil() as usize;
-        let end = |at: f32, low: f32| ((at - low) / SQUARE + 1.0).floor() as usize;
-        let columns = first(area.low.0, self.low.0)..end(area.high.0, self.low.0).min(self.across);
-        for row in first(area.low.1, self.low.1)..end(area.high.1, self.low.1).min(self.along) {
+    /// Gives this cost to every square whose middle is in the lot.
+    fn cover(&mut self, lot: &Lot, cost: f32) {
+        let corners = lot.corners();
+        let columns = Self::between(corners.map(|at| at.0), self.low.0, self.across);
+        for row in Self::between(corners.map(|at| at.1), self.low.1, self.along) {
             for column in columns.clone() {
-                self.costs[row * self.across + column] = cost;
+                let square = row * self.across + column;
+                let (x, z) = self.middle(square);
+                if lot.contains(x, z) {
+                    self.costs[square] = cost;
+                }
             }
         }
+    }
+
+    /// The numbers of the squares, out of `count` from `low` on, that lie between these corners.
+    fn between(corners: [f32; 4], low: f32, count: usize) -> Range<usize> {
+        let first = corners.into_iter().fold(f32::MAX, f32::min);
+        let last = corners.into_iter().fold(f32::MIN, f32::max);
+        // A negative number becomes 0.
+        let number = |at: f32| ((at - low) / SQUARE) as usize;
+        number(first)..(number(last) + 1).min(count)
     }
 
     fn at(&self, (x, z): Place) -> usize {

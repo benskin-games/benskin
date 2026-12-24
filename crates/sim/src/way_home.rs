@@ -7,7 +7,7 @@ mod squares;
 
 use squares::Squares;
 
-use crate::map::{Area, Building, BuildingKind, HALF_WIDTH, Map, Object};
+use crate::map::{Area, Building, BuildingKind, HALF_WIDTH, Lot, Map, Object};
 
 /// Half the width of a person, in metres.
 const BODY: f32 = 0.3;
@@ -45,7 +45,10 @@ impl Door {
     pub fn of(building: &Building, aside: f32, deep: f32) -> Self {
         let (x, z) = building.towards;
         let (middle, size) = (building.area.middle(), building.area.size());
-        let half = (size.0 * x.abs() + size.1 * z.abs()) / 2.0;
+        let (ahead_x, ahead_z) = building.area.ahead();
+        // Its front can look along the lot or across it.
+        let (along, across) = (x * ahead_x + z * ahead_z, z * ahead_x - x * ahead_z);
+        let half = (size.0 * along.abs() + size.1 * across.abs()) / 2.0;
         let at = |out: f32| (middle.0 + z * aside + x * out, middle.1 - x * aside + z * out);
         Self { step: at(half + DOORSTEP), inside: at(half - deep) }
     }
@@ -55,17 +58,17 @@ impl Door {
 #[derive(Debug, Clone, PartialEq)]
 pub struct Ways {
     doors: Vec<Door>,
-    ground: Vec<Area>,
-    roads: Vec<Area>,
-    goods: Vec<Area>,
-    walls: Vec<Area>,
+    ground: Vec<Lot>,
+    roads: Vec<Lot>,
+    goods: Vec<Lot>,
+    walls: Vec<Lot>,
 }
 
 impl Ways {
     /// The ways to these doors. `others` are walls that the map does not know.
     #[must_use]
     pub fn of(map: &Map, doors: Vec<Door>, others: &[Area]) -> Self {
-        let grown = |area: Area| area.grown(BODY);
+        let grown = |lot: Lot| lot.grown(BODY);
         let buildings = map.buildings();
         let areas = |are_goods: bool| {
             let some = buildings.iter().filter(move |it| is_open(it.kind) == are_goods);
@@ -75,10 +78,11 @@ impl Ways {
         let objects = map.objects();
         let poles = objects.iter().filter_map(Object::solid);
         let vehicles = map.vehicles().into_iter().map(|it| it.area);
-        let alone = poles.chain(lamps).chain(vehicles).chain(others.iter().copied()).map(grown);
+        let straight = poles.chain(lamps).chain(others.iter().copied()).map(Lot::from);
+        let alone = straight.chain(vehicles).map(grown);
         Self {
             doors,
-            ground: map.ground.clone(),
+            ground: map.ground.iter().map(Lot::from).collect(),
             roads: map.streets.iter().map(|street| street.area(HALF_WIDTH)).collect(),
             goods: areas(true).collect(),
             walls: areas(false).chain(alone).collect(),
@@ -152,6 +156,7 @@ fn length(of: Place) -> f32 {
 #[cfg(test)]
 mod tests {
     use super::{squares::SQUARE, *};
+    use crate::map::Street;
 
     /// A door in the middle of each building where people live or work.
     fn ways(map: &Map) -> (Ways, Vec<Building>) {
@@ -176,23 +181,12 @@ mod tests {
 
     /// Both edges of every street, every 15 metres.
     fn edges(map: &Map) -> Vec<Place> {
-        let beside = |street: &crate::map::Street| {
-            let area = street.area(HALF_WIDTH - 1.0);
-            let across = street.is_across();
+        let beside = |&street: &Street| {
             let count = (street.length() / 15.0) as u16;
-            (1..count)
-                .flat_map(move |number| {
-                    let along = f32::from(number) * 15.0;
-                    [0.0, 1.0].map(|side| {
-                        let ((x, z), (width, depth)) = (area.low, area.size());
-                        if across {
-                            (x + along, z + side * depth)
-                        } else {
-                            (x + side * width, z + along)
-                        }
-                    })
-                })
-                .collect::<Vec<_>>()
+            (1..count).flat_map(move |number| {
+                let along = f32::from(number) * 15.0;
+                [-1.0, 1.0].map(|side| street.point(along, side * (HALF_WIDTH - 1.0)))
+            })
         };
         map.streets.iter().flat_map(beside).collect()
     }
@@ -246,7 +240,7 @@ mod tests {
     fn someone_gets_off_on_the_side_that_is_free() {
         let map = Map::first(1);
         let (mut ways, _) = ways(&map);
-        ways.walls.push(Area::around((-1.0, 0.0), (0.8, 3.0)));
+        ways.walls.push(Area::around((-1.0, 0.0), (0.8, 3.0)).into());
         let walk = ways.home(&[(-1.0, 0.0), (1.0, 0.0)], (-20.0, 0.0)).unwrap();
         assert_eq!(walk.place(), (1.0, 0.0));
     }
@@ -255,7 +249,7 @@ mod tests {
     fn the_door_is_on_the_front_and_to_the_right_of_who_looks_at_it() {
         let building = Building {
             kind: BuildingKind::House,
-            area: Area::around((0.0, 0.0), (5.0, 3.0)),
+            area: Lot::around((0.0, 0.0), (5.0, 3.0), (1.0, 0.0)),
             height: 4.0,
             towards: (0.0, 1.0),
             variant: 0,
@@ -265,6 +259,20 @@ mod tests {
         let turned = Building { towards: (-1.0, 0.0), ..building };
         let door = Door::of(&turned, 1.5, 2.0);
         assert_eq!(door, Door { step: (-5.0 - DOORSTEP, 1.5), inside: (-3.0, 1.5) });
+    }
+
+    #[test]
+    fn the_door_of_a_building_beside_a_slanted_street_is_on_its_front() {
+        let map = Map::first(1);
+        let (_, homes) = ways(&map);
+        let is_slanted = |it: &&Building| it.towards.0.abs().min(it.towards.1.abs()) > 0.1;
+        assert!(homes.iter().filter(is_slanted).count() > 10);
+        for home in &homes {
+            let door = Door::of(home, 0.0, 2.0);
+            let step = home.area.distance(door.step.0, door.step.1);
+            assert!((step - DOORSTEP).abs() < 1e-3, "{step} m from {home:?}");
+            assert!(home.area.contains(door.inside.0, door.inside.1), "{home:?}");
+        }
     }
 
     #[test]
