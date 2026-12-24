@@ -11,7 +11,7 @@ use bevy::prelude::*;
 
 use crate::{
     lamps, parts,
-    view::{CHARCOAL, CREAM, RIPE_PLANTAIN},
+    view::{CHARCOAL, RIPE_PLANTAIN},
 };
 
 /// Everything that may stand in the town. The number tells apart those of one kind.
@@ -58,14 +58,23 @@ fn table(x: f32, chair: &'static str) -> [Part; 3] {
     ]
 }
 
-/// A house behind a wall with a gate.
-fn behind_a_wall(house: &'static str) -> Vec<Part> {
+/// A house behind two pieces of this wall, with a gate between them.
+fn behind_a_wall(house: &'static str, wall: &'static str) -> Vec<Part> {
     vec![
         at(house, 0.0, -1.1, 0.0),
-        at("building-wall", -4.3, 5.9, 0.0),
+        at(wall, -4.3, 5.9, 0.0),
         at("building-gate", 0.0, 5.9, 0.0),
-        at("building-wall", 4.3, 5.9, 0.0),
+        at(wall, 4.3, 5.9, 0.0),
     ]
+}
+
+/// The same, with the booth of a guard beside the gate. It takes half of one piece of the wall.
+fn behind_a_guard(house: &'static str, wall: &'static str) -> Vec<Part> {
+    let mut parts = behind_a_wall(house, wall);
+    let half = Transform::from_xyz(5.26, 0.0, 5.9).with_scale(Vec3::new(0.54, 1.0, 1.0));
+    parts[3] = Part::Model(wall, half);
+    parts.push(at("building-guard-booth", 3.22, 5.2, 0.0));
+    parts
 }
 
 /// From how far each look shows, in metres.
@@ -83,7 +92,9 @@ impl Look {
         match kind {
             BuildingKind::House => 5,
             BuildingKind::Goods => 4,
-            BuildingKind::Villa | BuildingKind::TwoStorey | BuildingKind::Unfinished => 3,
+            BuildingKind::Villa => 4,
+            BuildingKind::TwoStorey | BuildingKind::Unfinished => 3,
+            BuildingKind::Rooms | BuildingKind::TradingHouse => 2,
             BuildingKind::Terrace | BuildingKind::Display => 2,
             _ => 1,
         }
@@ -184,6 +195,8 @@ impl Look {
             Self::Object(ObjectKind::LargeTree) => [222, 72],
             Self::Object(ObjectKind::SmallTree) => [86, 48],
             Self::Object(ObjectKind::Bush) => [60, 24],
+            // This look replaces the whole one on the light levels: see `reach`.
+            Self::Building(BuildingKind::Villa, 2..) => [560, 30],
             // The leaves of its gate are small parts.
             Self::Building(BuildingKind::Villa, _) => [240, 30],
             // A wall without windows does not look like flats.
@@ -222,11 +235,19 @@ impl Look {
                 Level::Full => Reach { whole: 120.0, middle: 500.0 },
             };
         }
+        if matches!(self, Self::Building(BuildingKind::Villa, 2..)) {
+            // Its barbed wire alone has 1,800 triangles: too many beside the road for a light level.
+            match level {
+                Level::Least => return Reach { whole: 8.0, middle: 65.0 },
+                Level::Light => return Reach { whole: 9.0, middle: 78.0 },
+                _ => {}
+            }
+        }
         match (level, self.is_small()) {
             (Level::Least, true) => Reach { whole: 4.0, middle: 25.0 },
             (Level::Least, false) => Reach { whole: 14.0, middle: 65.0 },
             (Level::Light, true) => Reach { whole: 5.0, middle: 35.0 },
-            (Level::Light, false) => Reach { whole: 16.0, middle: 78.0 },
+            (Level::Light, false) => Reach { whole: 15.0, middle: 78.0 },
             (Level::Medium, true) => Reach { whole: 40.0, middle: 110.0 },
             (Level::Medium, false) => Reach { whole: 60.0, middle: 180.0 },
             (Level::Strong, true) => Reach { whole: 80.0, middle: 250.0 },
@@ -349,18 +370,16 @@ fn building(kind: BuildingKind, edition: u8) -> Vec<Part> {
         (BuildingKind::House, 2) => vec![model("building-plank-house-2")],
         (BuildingKind::House, 3) => vec![model("building-earth-brick-house")],
         (BuildingKind::House, _) => vec![model("building-earth-brick-house-2")],
-        (BuildingKind::Villa, 0) => behind_a_wall("building-villa"),
-        (BuildingKind::Villa, 1) => behind_a_wall("building-brick-hipped-house"),
-        (BuildingKind::Villa, _) => behind_a_wall("building-brick-hipped-house-2"),
+        (BuildingKind::Villa, 0) => behind_a_wall("building-villa", "building-wall"),
+        (BuildingKind::Villa, 1) => behind_a_wall("building-brick-hipped-house", "building-wall"),
+        (BuildingKind::Villa, 2) => {
+            behind_a_wall("building-brick-hipped-house-2", "building-barbed-wall")
+        }
+        (BuildingKind::Villa, _) => behind_a_guard("building-villa", "building-barbed-wall"),
         (BuildingKind::Kitchen, _) => vec![model("building-kitchen")],
         (BuildingKind::Shop, _) => vec![model("building-shop")],
         (BuildingKind::Bar, _) => vec![model("building-bar")],
-        // No bank has a model yet: a house of two floors with a dark sign across its front.
-        (BuildingKind::Bank, _) => vec![
-            model("building-two-storey"),
-            Part::Plain(Vec3::new(0.0, 5.75, 3.35), Vec3::new(7.4, 0.8, 0.2), CHARCOAL),
-            Part::Plain(Vec3::new(0.0, 5.75, 3.42), Vec3::new(7.0, 0.5, 0.2), CREAM),
-        ],
+        (BuildingKind::Bank, _) => vec![model("building-bank")],
         (BuildingKind::TwoStorey, 0) => vec![model("building-two-storey")],
         (BuildingKind::TwoStorey, 1) => vec![model("building-balcony-house")],
         (BuildingKind::TwoStorey, _) => vec![model("building-balcony-house-2")],
@@ -369,6 +388,12 @@ fn building(kind: BuildingKind, edition: u8) -> Vec<Part> {
         // People live on its ground floor.
         (BuildingKind::Unfinished, 1) => vec![model("building-half-finished-home")],
         (BuildingKind::Unfinished, _) => vec![model("building-half-finished-home-2")],
+        (BuildingKind::Rooms, 0) => vec![model("building-room-row")],
+        (BuildingKind::Rooms, _) => vec![model("building-room-row-2")],
+        (BuildingKind::TradingHouse, 0) => vec![model("building-merchant-house")],
+        (BuildingKind::TradingHouse, _) => vec![model("building-merchant-house-2")],
+        (BuildingKind::GlassOffice, _) => vec![model("building-glass-office")],
+        (BuildingKind::Scrapyard, _) => vec![model("building-scrapyard")],
         (BuildingKind::PoliceHut, _) => vec![
             model("building-kiosk"),
             Part::Plain(Vec3::new(0.0, 2.72, 0.9), Vec3::new(2.5, 0.5, 0.1), POLICE_BLUE),

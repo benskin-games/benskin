@@ -21,6 +21,8 @@ const MAIN_SETBACK: f32 = 11.5;
 const SETBACK: f32 = 8.0;
 /// Where nothing fits, the next lot along a street is tried this much further.
 const NEXT_TRY: f32 = 2.0;
+/// How far past the end of a street the middle of its last building may be, in metres.
+const PAST_THE_END: f32 = 6.5;
 /// Free ground between a bar and the road, for its tables. The goods of a shop take less.
 const TERRACE: f32 = 2.2;
 /// From the middle of a street to the middle of the goods that traders put on it.
@@ -313,36 +315,55 @@ impl Life {
 
     fn build(self, rng: &mut Rng) -> BuildingKind {
         use BuildingKind::{
-            Bank, Bar, House, Kitchen, Shop, TallBuilding, TwoStorey, Unfinished, Villa,
+            Bank, Bar, GlassOffice, House, Kitchen, Rooms, Scrapyard, Shop, TallBuilding,
+            TradingHouse, TwoStorey, Unfinished, Villa,
         };
         // Out of 20 lots, how many have each kind.
         let shares: &[(BuildingKind, u8)] = match self {
             Self::Axis => &[
-                (Shop, 6),
+                (Shop, 5),
                 (Bar, 2),
-                (Bank, 4),
+                (Bank, 3),
                 (TallBuilding, 4),
-                (TwoStorey, 2),
+                (GlassOffice, 1),
+                (TradingHouse, 2),
+                (TwoStorey, 1),
                 (Unfinished, 1),
                 (House, 1),
             ],
             Self::Homes => &[
-                (House, 9),
+                (House, 7),
+                (Rooms, 2),
+                (TradingHouse, 1),
                 (TwoStorey, 3),
                 (Villa, 2),
                 (Kitchen, 1),
                 (Shop, 2),
-                (Bar, 2),
+                (Bar, 1),
                 (Unfinished, 1),
             ],
-            Self::OldHomes => &[(House, 12), (Kitchen, 3), (Shop, 3), (Bar, 1), (TwoStorey, 1)],
-            Self::NewHomes => {
-                &[(Villa, 6), (House, 4), (TwoStorey, 4), (Unfinished, 4), (Shop, 1), (Bar, 1)]
+            Self::OldHomes => {
+                &[(House, 9), (Rooms, 3), (Kitchen, 3), (Shop, 3), (Bar, 1), (TwoStorey, 1)]
             }
+            Self::NewHomes => &[
+                (Villa, 6),
+                (House, 3),
+                (Rooms, 1),
+                (TwoStorey, 4),
+                (Unfinished, 4),
+                (Shop, 1),
+                (Bar, 1),
+            ],
             Self::Trade => &[(Shop, 12), (Bar, 6), (Kitchen, 1), (TwoStorey, 1)],
-            Self::Quiet | Self::OpenRoad => {
-                &[(House, 11), (Kitchen, 3), (Shop, 2), (Bar, 1), (Unfinished, 1), (Villa, 2)]
-            }
+            Self::Quiet | Self::OpenRoad => &[
+                (House, 10),
+                (Kitchen, 3),
+                (Shop, 2),
+                (Bar, 1),
+                (Unfinished, 1),
+                (Villa, 1),
+                (Scrapyard, 2),
+            ],
         };
         let mut roll = rng.u8(0..shares.iter().map(|it| it.1).sum());
         for &(kind, share) in shares {
@@ -644,6 +665,14 @@ pub enum BuildingKind {
     TallBuilding,
     /// Several floors that nobody finished.
     Unfinished,
+    /// A long low house: a row of rooms to rent, each with its door.
+    Rooms,
+    /// A large old trading house with a store under its flats.
+    TradingHouse,
+    /// A high office building of glass.
+    GlassOffice,
+    /// A yard of old cars and metal.
+    Scrapyard,
     /// What traders put on the road to sell.
     Goods,
     /// The tables and chairs in front of a bar.
@@ -656,7 +685,7 @@ pub enum BuildingKind {
 
 impl BuildingKind {
     /// Every kind.
-    pub const ALL: [Self; 13] = [
+    pub const ALL: [Self; 17] = [
         Self::House,
         Self::Villa,
         Self::Kitchen,
@@ -666,6 +695,10 @@ impl BuildingKind {
         Self::TwoStorey,
         Self::TallBuilding,
         Self::Unfinished,
+        Self::Rooms,
+        Self::TradingHouse,
+        Self::GlassOffice,
+        Self::Scrapyard,
         Self::Goods,
         Self::Terrace,
         Self::Display,
@@ -680,9 +713,14 @@ impl BuildingKind {
             Self::Villa => (12.7, 12.4, 8.3),
             Self::Kitchen => (4.1, 3.7, 2.8),
             Self::Shop | Self::Bar => (6.6, 6.9, 3.7),
-            Self::Bank | Self::TwoStorey => (9.2, 8.7, 7.7),
+            Self::Bank => (9.4, 9.0, 8.6),
+            Self::TwoStorey => (9.2, 8.7, 7.7),
             Self::TallBuilding => (12.3, 10.2, 17.7),
             Self::Unfinished => (11.0, 8.9, 12.3),
+            Self::Rooms => (17.8, 6.6, 3.7),
+            Self::TradingHouse => (16.0, 11.0, 10.5),
+            Self::GlassOffice => (13.8, 11.8, 31.8),
+            Self::Scrapyard => (9.4, 9.4, 3.3),
             Self::Goods => (GOODS_SIZE.0, GOODS_SIZE.1, 1.0),
             Self::Terrace => (5.6, 1.7, 0.9),
             Self::Display => (4.0, 0.9, 0.9),
@@ -1200,7 +1238,8 @@ impl Map {
             let new = street.building(kind, side, middle, street.setback() + room, variant);
             // The ground in front of it is its own.
             let deep = street.lot(side, middle, street.setback(), (width, depth + room));
-            let is_free = self.is_free(&deep, buildings);
+            let is_free =
+                middle <= street.length() + PAST_THE_END && self.is_free(&deep, buildings);
             if is_free && is_built {
                 buildings.push(new);
                 buildings.extend(front.map(|front| {
