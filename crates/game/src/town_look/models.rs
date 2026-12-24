@@ -117,10 +117,7 @@ fn building(kind: BuildingKind, edition: u8) -> Vec<Part> {
         (BuildingKind::GlassOffice, _) => vec![model("building-glass-office")],
         (BuildingKind::Scrapyard, _) => vec![model("building-scrapyard")],
         (BuildingKind::Monument, _) => vec![model("building-monument")],
-        (BuildingKind::PoliceHut, _) => vec![
-            model("building-kiosk"),
-            Part::Plain(Vec3::new(0.0, 2.72, 0.9), Vec3::new(2.5, 0.5, 0.1), POLICE_BLUE),
-        ],
+        (BuildingKind::PoliceHut, _) => vec![model("building-police-hut")],
         (BuildingKind::Terrace, 0) => {
             let mut parts = vec![
                 at("prop-parasol-red", -1.95, 0.0, 0.0),
@@ -181,9 +178,6 @@ fn building(kind: BuildingKind, edition: u8) -> Vec<Part> {
         ],
     }
 }
-
-// The colour of the police hut.
-const POLICE_BLUE: Color = Color::srgb_u8(0x2e, 0x4a, 0x7d);
 
 fn object(kind: ObjectKind) -> Vec<Part> {
     if kind == ObjectKind::CookingPot {

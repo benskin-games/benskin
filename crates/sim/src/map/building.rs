@@ -97,7 +97,7 @@ impl BuildingKind {
             Self::Goods => (GOODS_SIZE.0, GOODS_SIZE.1, 1.0),
             Self::Terrace => (5.6, 1.7, 0.9),
             Self::Display => (4.0, 0.9, 0.9),
-            Self::PoliceHut => (2.9, 3.2, 2.5),
+            Self::PoliceHut => (5.27, 4.35, 4.4),
             Self::Monument => (9.52, 9.52, 14.6),
         }
     }

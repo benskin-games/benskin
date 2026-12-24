@@ -121,7 +121,8 @@ impl Look {
         };
         // Each model of a shop has a bulb on a wire here.
         match (kind, edition) {
-            (BuildingKind::PoliceHut, _) => const { &[Vec3::new(0.0, 1.95, 1.4)] },
+            // Under the roof of its porch.
+            (BuildingKind::PoliceHut, _) => const { &[Vec3::new(0.0, 2.1, 1.3)] },
             (BuildingKind::Shop, 0) => const { &[Vec3::new(-0.75, 2.18, 1.93)] },
             (BuildingKind::Shop, 1) => const { &[Vec3::new(-0.55, 2.02, 2.49)] },
             (BuildingKind::Shop, 2) => const { &[Vec3::new(0.0, 2.2, 2.21)] },
