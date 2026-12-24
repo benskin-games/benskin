@@ -8,6 +8,7 @@ use bevy::{input::touch::Touches, prelude::*, window::PrimaryWindow};
 use super::{Finger, Learned, MARK_RADIUS, SAFE_SIDE, SwapHint, fingers, hint_place};
 use crate::{
     bike::Bike,
+    dashboard::Dashboard,
     look::Device,
     settings::Spoken,
     settings_page::{Page, TITLE_FONT, in_language, riding},
@@ -137,14 +138,14 @@ fn make_plates(mut commands: Commands, assets: Res<AssetServer>) {
 /// Only a thumb on a touchscreen slides, holds and pinches.
 fn show(
     (page, device, spoken): (Option<Res<Page>>, Res<Device>, Res<Spoken>),
+    (dashboard, touches): (Res<Dashboard>, Res<Touches>),
     (learned, hint, halves): (Res<Learned>, Res<SwapHint>, Res<Halves>),
-    touches: Res<Touches>,
     bike: Single<&LinearVelocity, With<Bike>>,
     window: Single<&Window, With<PrimaryWindow>>,
     mut plates: Query<(&Lesson, &mut Node, &mut Visibility)>,
     mut texts: Query<(&Says, &mut Text)>,
 ) {
-    let teaches = riding(page) && *device == Device::Touch;
+    let teaches = dashboard.hints && riding(page) && *device == Device::Touch;
     let swaps = hint.shows(*learned, bike.length());
     let fingers = fingers(&touches);
     for (lesson, mut node, mut visibility) in &mut plates {

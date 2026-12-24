@@ -21,6 +21,7 @@ pub mod counter;
 pub mod counter_page;
 pub mod crossing;
 pub mod crossing_view;
+pub mod dashboard;
 pub mod daylight;
 mod dome;
 pub mod driver_view;

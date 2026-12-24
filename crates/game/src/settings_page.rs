@@ -21,8 +21,10 @@ use crate::{
     camera::{CAMERA_KEY, CameraMode},
     counter::{AtTheCounter, Goods},
     counter_page::{Chosen, Till},
+    dashboard::{Dashboard, Item},
     fullscreen::Fullscreen,
-    look::{Captured, LookChoice, LookInput, LookSettings},
+    hud::{Learned, thumbs_need_the_corners},
+    look::{Captured, Device, LookChoice, LookInput, LookSettings},
     quality::QualityPicker,
     settings::{Spoken, beside},
     touch::Halves,
@@ -53,6 +55,9 @@ const SIDE: f32 = 12.0;
 /// The page leaves the bike in the middle when it covers more than this share of the width.
 const TOO_WIDE: f32 = 0.8;
 
+/// The page and its button lie over the large map and its words.
+const OVER_THE_MAP: GlobalZIndex = GlobalZIndex(3);
+
 /// What lies over the street. All but the settings stop the ride.
 #[derive(Debug, Clone, Copy, Default, PartialEq, Eq)]
 enum Shows {
@@ -67,6 +72,16 @@ enum Shows {
     Counter,
 }
 
+/// The part of the settings that the page shows.
+#[derive(Debug, Clone, Copy, Default, PartialEq, Eq)]
+pub enum Tab {
+    /// The game itself.
+    #[default]
+    Settings,
+    /// [What lies over the street during a ride](crate::dashboard).
+    Dashboard,
+}
+
 /// What the player sees over the street, and what the settings page shows.
 #[derive(Resource, Debug, Clone, Copy, Default, PartialEq)]
 pub struct Page {
@@ -77,7 +92,10 @@ pub struct Page {
     first: bool,
     /// The bike came to rest at the repair shop while the settings showed.
     counter_waits: bool,
+    tab: Tab,
     chosen: usize,
+    /// Whether the small map goes where the player wants: not where the thumbs need the corners.
+    places_the_map: bool,
     /// Whether the page has the row of the full screen.
     fullscreen: bool,
     /// Share of the width of the screen that the open page covers.
@@ -150,8 +168,30 @@ impl Page {
 
     /// The row that many rows below the chosen one, without those that do not show.
     fn below(&self, rows: usize) -> usize {
-        let next = (self.chosen + rows) % Row::ALL.len();
-        if Row::ALL[next].shows(self.fullscreen) { next } else { (next + rows) % Row::ALL.len() }
+        let count = Row::ALL.len();
+        let mut next = (1..=count).map(|times| (self.chosen + times * rows) % count);
+        next.find(|row| self.has(Row::ALL[*row])).unwrap_or(self.chosen)
+    }
+
+    /// Whether the open page has this row.
+    fn has(&self, row: Row) -> bool {
+        match row {
+            Row::Dashboard(Item::MapPlace) => self.tab == Tab::Dashboard && self.places_the_map,
+            Row::Dashboard(_) => self.tab == Tab::Dashboard,
+            Row::Fullscreen => self.tab == Tab::Settings && self.fullscreen,
+            _ => self.tab == Tab::Settings,
+        }
+    }
+
+    /// Shows this part of the settings, from its first row.
+    fn turn_to(&mut self, tab: Tab) {
+        self.tab = tab;
+        self.chosen = Row::ALL.iter().position(|row| self.has(*row)).unwrap_or_default();
+    }
+
+    /// Whether the player changes the dashboard and sees it beside the page.
+    pub(crate) fn previews(&self) -> bool {
+        self.tab == Tab::Dashboard && self.covers() > 0.0
     }
 
     /// The share of the width of the screen that the page takes from the bike.
@@ -175,10 +215,11 @@ enum Row {
     LookUp,
     Thumbs,
     Language,
+    Dashboard(Item),
 }
 
 impl Row {
-    const ALL: [Self; 7] = [
+    const ALL: [Self; 14] = [
         Self::Camera,
         Self::Picture,
         Self::Fullscreen,
@@ -186,12 +227,14 @@ impl Row {
         Self::LookUp,
         Self::Thumbs,
         Self::Language,
+        Self::Dashboard(Item::Map),
+        Self::Dashboard(Item::MapPlace),
+        Self::Dashboard(Item::Money),
+        Self::Dashboard(Item::MoneySize),
+        Self::Dashboard(Item::MoneyPlace),
+        Self::Dashboard(Item::Hints),
+        Self::Dashboard(Item::Faces),
     ];
-
-    /// Whether the page has this row, with or without the row of the full screen.
-    fn shows(self, fullscreen: bool) -> bool {
-        self != Self::Fullscreen || fullscreen
-    }
 
     fn label(self, language: Language) -> &'static str {
         let (french, english) = match self {
@@ -202,6 +245,7 @@ impl Row {
             Self::LookUp => ("Haut et bas", "Up and down"),
             Self::Thumbs => ("Pouces", "Thumbs"),
             Self::Language => ("Langue", "Language"),
+            Self::Dashboard(item) => return item.label(language),
         };
         in_language(language, french, english)
     }
@@ -250,6 +294,7 @@ struct Choices<'w> {
     look: LookChoice<'w>,
     halves: ResMut<'w, Halves>,
     language: ResMut<'w, Spoken>,
+    dashboard: ResMut<'w, Dashboard>,
 }
 
 impl Choices<'_> {
@@ -270,6 +315,7 @@ impl Choices<'_> {
             Row::Thumbs if self.halves.swapped => name("Échangés", "Swapped"),
             Row::Thumbs => name("Normaux", "Normal"),
             Row::Language => name("Français", "English"),
+            Row::Dashboard(item) => self.dashboard.value(item, language),
         }
     }
 
@@ -297,6 +343,7 @@ impl Choices<'_> {
             }
             Row::Thumbs => self.halves.swapped = !self.halves.swapped,
             Row::Language => self.language.0 = beside(&Language::ALL, self.language.0, forward),
+            Row::Dashboard(item) => self.dashboard.change(item, forward),
         }
     }
 }
@@ -308,6 +355,8 @@ pub enum Press {
     Open,
     /// Makes the small map large.
     OpenMap,
+    /// Shows this part of the settings.
+    Turn(Tab),
     /// Goes back to the ride.
     Close,
     /// Goes to the next value of a row, or to the one before it.
@@ -340,7 +389,7 @@ struct Line(usize);
 /// The words that a text of the page shows.
 #[derive(Component, Debug, Clone, Copy)]
 enum Words {
-    Title,
+    Tab(Tab),
     Play,
     Label(Row),
     Value(Row),
@@ -358,6 +407,7 @@ impl Plugin for SettingsPagePlugin {
     fn build(&self, app: &mut App) {
         app.init_resource::<Page>()
             .init_resource::<Chosen>()
+            .init_resource::<Dashboard>()
             .add_systems(Startup, build_page)
             .add_systems(PreUpdate, drive.in_set(PageInput).after(InputSystems))
             .add_systems(Update, (fit, (show, write, mark).run_if(page_shown)));
@@ -401,6 +451,7 @@ fn build_page(mut commands: Commands, assets: Res<AssetServer>) {
     commands.spawn((
         Opener,
         Press::Open,
+        OVER_THE_MAP,
         Name::new("Settings button"),
         Node {
             position_type: PositionType::Absolute,
@@ -416,9 +467,21 @@ fn build_page(mut commands: Commands, assets: Res<AssetServer>) {
         children![bar(), bar(), bar()],
     ));
 
+    // A line lies under the part that shows.
+    let tab = |tab: Tab| {
+        let node = Node {
+            padding: UiRect::axes(px(8), px(0)),
+            border: UiRect::bottom(px(3)),
+            border_radius: BorderRadius::ZERO,
+            ..button_node(auto())
+        };
+        let line = BorderColor::all(Color::NONE);
+        (Press::Turn(tab), node, line, children![words(Words::Tab(tab), false, CREAM)])
+    };
     let page = commands
         .spawn((
             Panel,
+            OVER_THE_MAP,
             Name::new("Settings page"),
             Node {
                 position_type: PositionType::Absolute,
@@ -438,10 +501,13 @@ fn build_page(mut commands: Commands, assets: Res<AssetServer>) {
                     ..default()
                 },
                 children![
-                    words(Words::Title, true, RIPE_PLANTAIN),
+                    (
+                        Node { column_gap: px(4), ..default() },
+                        children![tab(Tab::Settings), tab(Tab::Dashboard)],
+                    ),
                     (
                         Press::Close,
-                        button_node(px(110)),
+                        button_node(px(90)),
                         BackgroundColor(RIPE_PLANTAIN),
                         children![words(Words::Play, false, CHARCOAL)],
                     )
@@ -506,39 +572,44 @@ fn page_width(screen: f32, whole: bool) -> (f32, f32, f32) {
     }
 }
 
+/// How many rows the settings and the dashboard of a computer each have.
+const MOST_ROWS: f32 = 7.0;
+
 /// Whether a screen this high has room for every row.
 fn fits_every_row(height: f32) -> bool {
-    height >= HEADER + 2.0 * PADDING + LOWEST_ROW * Row::ALL.len() as f32
+    height >= HEADER + 2.0 * PADDING + LOWEST_ROW * MOST_ROWS
 }
 
 type OnlyLines = (Without<Panel>, Without<Opener>);
 
 /// Fits the page and the button to the screen: a rail, or the whole of it.
 fn fit(
-    window: Single<&Window, (With<PrimaryWindow>, Changed<Window>)>,
+    window: Single<Ref<Window>, With<PrimaryWindow>>,
     mut page: ResMut<Page>,
     fullscreen: Option<Res<Fullscreen>>,
+    hands: (Option<Res<Device>>, Option<Res<Learned>>),
     mut panel: Single<&mut Node, With<Panel>>,
     mut opener: Single<&mut Node, (With<Opener>, Without<Panel>)>,
     mut lines: Query<(&Line, &mut Node), OnlyLines>,
 ) {
-    let whole = fullscreen.as_ref().is_some_and(|wanted| wanted.0);
-    let fullscreen = fullscreen.is_some() && fits_every_row(window.height());
-    if page.fullscreen != fullscreen {
-        page.fullscreen = fullscreen;
+    if !window.is_changed() && !page.is_changed() {
+        return;
     }
-    if !Row::ALL[page.chosen].shows(fullscreen) {
-        page.chosen = 0;
+    let whole = fullscreen.as_ref().is_some_and(|wanted| wanted.0);
+    let every_row = fits_every_row(window.height());
+    let mut next = *page;
+    next.fullscreen = fullscreen.is_some() && every_row;
+    next.places_the_map = every_row
+        && !matches!(hands, (Some(device), Some(learned)) if thumbs_need_the_corners(*device, *learned));
+    if !next.has(Row::ALL[next.chosen]) {
+        next.turn_to(next.tab);
     }
     for (line, mut node) in &mut lines {
-        node.display =
-            if Row::ALL[line.0].shows(fullscreen) { Display::Flex } else { Display::None };
+        node.display = if next.has(Row::ALL[line.0]) { Display::Flex } else { Display::None };
     }
     let (width, left, right) = page_width(window.width(), whole);
-    let wide = width / window.width().max(1.0);
-    if page.wide != wide {
-        page.wide = wide;
-    }
+    next.wide = width / window.width().max(1.0);
+    page.set_if_neq(next);
     panel.width = px(width);
     panel.height = px(window.height());
     panel.padding =
@@ -565,14 +636,18 @@ enum Ask {
     Pay,
     /// The driver stopped at the counter.
     Counter,
+    OtherTab,
 }
 
 /// What the keyboard and the gamepads ask.
 fn ask_of_buttons(page: &Page, keys: &ButtonInput<KeyCode>, pads: &[&Gamepad]) -> Option<Ask> {
-    use GamepadButton::{DPadDown, DPadLeft, DPadRight, DPadUp, East, Select, South, Start};
+    use GamepadButton::{
+        DPadDown, DPadLeft, DPadRight, DPadUp, East, LeftTrigger, RightTrigger, Select, South,
+        Start,
+    };
     use KeyCode::{
         ArrowDown, ArrowLeft, ArrowRight, ArrowUp, Enter, Escape, KeyA, KeyD, KeyM, KeyP, KeyS,
-        KeyW, Space,
+        KeyW, Space, Tab as TabKey,
     };
 
     let asks = |pressed: &[KeyCode], buttons: &[GamepadButton]| {
@@ -602,6 +677,7 @@ fn ask_of_buttons(page: &Page, keys: &ButtonInput<KeyCode>, pads: &[&Gamepad]) -
         Shows::Map => closes(&[Escape, KeyM, Enter], &[East, DPadUp]),
         Shows::Settings if asks(&[ArrowDown, KeyS], &[DPadDown]) => Some(Ask::Down(1)),
         Shows::Settings if asks(&[ArrowUp, KeyW], &[DPadUp]) => Some(Ask::Down(Row::ALL.len() - 1)),
+        Shows::Settings if asks(&[TabKey], &[LeftTrigger, RightTrigger]) => Some(Ask::OtherTab),
         Shows::Settings => closes(&[Escape, KeyP, Enter], &[Start, East]).or_else(turn),
     }
 }
@@ -639,6 +715,8 @@ fn drive(
         let at = at * window.scale_factor();
         parts
             .iter()
+            // The large map lies under its own buttons.
+            .filter(|(press, ..)| **press != Press::OpenMap || !page.stops_the_ride())
             .find(|(_, node, place, visible)| visible.get() && node.contains_point(**place, at))
             .map(|(press, ..)| Ask::Press(*press))
     });
@@ -680,6 +758,11 @@ fn drive(
                     till.open();
                 }
                 page.held = !resting;
+            }
+            Ask::Press(Press::Turn(tab)) if page.is_open() => page.turn_to(tab),
+            Ask::OtherTab => {
+                let other = if page.tab == Tab::Settings { Tab::Dashboard } else { Tab::Settings };
+                page.turn_to(other);
             }
             Ask::Press(Press::Change { row, forward }) if page.is_open() => {
                 page.chosen = row;
@@ -728,7 +811,10 @@ fn write(page: Res<Page>, choices: Choices, mut texts: Query<(&Words, &mut Text)
     let language = choices.language.0;
     for (words, mut text) in &mut texts {
         let now = match *words {
-            Words::Title => in_language(language, "Réglages", "Settings").into(),
+            Words::Tab(Tab::Settings) => in_language(language, "Réglages", "Settings").into(),
+            Words::Tab(Tab::Dashboard) => {
+                in_language(language, "Tableau de bord", "Dashboard").into()
+            }
             Words::Play if page.asks_first() => in_language(language, "Retour", "Back").into(),
             Words::Play => in_language(language, "Jouer", "Play").into(),
             Words::Label(row) => row.label(language).into(),
@@ -740,8 +826,18 @@ fn write(page: Res<Page>, choices: Choices, mut texts: Query<(&Words, &mut Text)
     }
 }
 
-/// Marks the row that the arrows change.
-fn mark(page: Res<Page>, mut lines: Query<(&Line, &mut BackgroundColor)>) {
+/// Marks the row that the arrows change, and the part of the settings that shows.
+fn mark(
+    page: Res<Page>,
+    mut lines: Query<(&Line, &mut BackgroundColor)>,
+    mut tabs: Query<(&Press, &mut BorderColor)>,
+) {
+    for (press, mut line) in &mut tabs {
+        if let Press::Turn(tab) = press {
+            let color = if *tab == page.tab { RIPE_PLANTAIN } else { Color::NONE };
+            line.set_if_neq(BorderColor::all(color));
+        }
+    }
     for (line, mut color) in &mut lines {
         let marked = if line.0 == page.chosen { CREAM.with_alpha(0.05) } else { Color::NONE };
         color.set_if_neq(BackgroundColor(marked));
@@ -771,9 +867,12 @@ mod tests {
                 assert!(row >= 336.0, "rows {row} wide on {screen}");
             }
             let fullscreen = fits_every_row(screen.y);
-            let rows = Row::ALL.into_iter().filter(|row| row.shows(fullscreen)).count();
-            let row = (screen.y - HEADER - 2.0 * PADDING) / rows as f32;
-            assert!(row >= 43.0, "rows of {row} on {screen}");
+            for tab in [Tab::Settings, Tab::Dashboard] {
+                let page = Page { tab, fullscreen, places_the_map: fullscreen, ..default() };
+                let rows = Row::ALL.into_iter().filter(|row| page.has(*row)).count();
+                let row = (screen.y - HEADER - 2.0 * PADDING) / rows as f32;
+                assert!(row >= 43.0, "rows of {row} on {screen}");
+            }
         }
     }
 

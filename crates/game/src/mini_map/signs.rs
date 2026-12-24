@@ -1,0 +1,149 @@
+//! The signs on the map: what they mean, where they are, and which ones have room.
+
+use benskin_sim::map::{BuildingKind, Map};
+use bevy::prelude::*;
+
+use crate::{parts::WORKSHOP, purse::KIOSK};
+
+/// What a sign on the map stands for. A later one lies over an earlier one.
+#[derive(Component, Debug, Clone, Copy, PartialEq)]
+pub(super) enum Sign {
+    /// A shop, a bar or a bank. It shows once the map is so large that this many metres, which are
+    /// free around it, have room for it.
+    Trade { kind: Trade, at: Vec2, free: f32 },
+    /// The driver stopped here. The number tells the places apart.
+    Visited(usize),
+    /// Where he deposits money.
+    Counter,
+    /// Where he repairs the bike.
+    RepairShop,
+    /// Where the client on the bike goes.
+    Destination,
+    /// The point that the player picked.
+    Picked,
+    /// The driver himself.
+    Driver,
+}
+
+/// Who trades there.
+#[derive(Debug, Clone, Copy, PartialEq, Eq)]
+pub(super) enum Trade {
+    Shop,
+    Bar,
+    Bank,
+}
+
+impl Trade {
+    fn of(kind: BuildingKind) -> Option<Self> {
+        match kind {
+            BuildingKind::Shop => Some(Self::Shop),
+            BuildingKind::Bar => Some(Self::Bar),
+            BuildingKind::Bank => Some(Self::Bank),
+            _ => None,
+        }
+    }
+}
+
+impl Sign {
+    pub(super) fn icon(self) -> &'static str {
+        match self {
+            Self::Trade { kind: Trade::Shop, .. } => "icons/map-shop.png",
+            Self::Trade { kind: Trade::Bar, .. } => "icons/map-bar.png",
+            Self::Trade { kind: Trade::Bank, .. } => "icons/map-bank.png",
+            Self::Visited(_) => "icons/map-visited.png",
+            Self::Counter => "icons/map-counter.png",
+            Self::RepairShop => "icons/map-repair-shop.png",
+            Self::Destination => "icons/map-destination.png",
+            Self::Picked => "icons/map-picked.png",
+            Self::Driver => "icons/map-driver.png",
+        }
+    }
+
+    /// Its size beside the sign of the driver.
+    pub(super) fn share(self) -> f32 {
+        match self {
+            Self::Trade { .. } => 0.6,
+            Self::Visited(_) => 0.5,
+            _ => 1.0,
+        }
+    }
+
+    /// Whether it waits at the edge of the map when its place is farther away.
+    pub(super) fn waits_at_the_edge(self) -> bool {
+        matches!(self, Self::RepairShop | Self::Destination | Self::Picked)
+    }
+}
+
+/// The shops, the bars and the banks, each with the free room around it. The first ones are far
+/// apart, and each next one is the farthest from all before it. So the signs with more room than
+/// some distance never lie on each other, and no gap between them could take one more.
+pub(super) fn trades(map: &Map) -> Vec<Sign> {
+    let mut left: Vec<(Trade, Vec2, f32)> = map
+        .buildings()
+        .iter()
+        .filter_map(|building| {
+            let at = Vec2::from(building.area.middle());
+            let free = at.distance(KIOSK).min(at.distance(WORKSHOP));
+            Some((Trade::of(building.kind)?, at, free))
+        })
+        .collect();
+    let mut placed = Vec::with_capacity(left.len());
+    while let Some(next) =
+        (0..left.len()).max_by(|&one, &other| left[one].2.total_cmp(&left[other].2))
+    {
+        let (kind, at, free) = left.swap_remove(next);
+        placed.push(Sign::Trade { kind, at, free });
+        for (_, other, free) in &mut left {
+            *free = free.min(at.distance(*other));
+        }
+    }
+    placed
+}
+
+/// The place that a driver who stops at `at` visits: the nearest one, up to this many metres from
+/// it.
+pub(super) fn visited(map_trades: &[Vec2], at: Vec2, up_to: f32) -> Option<Vec2> {
+    map_trades
+        .iter()
+        .copied()
+        .chain([KIOSK, WORKSHOP])
+        .filter(|place| place.distance(at) <= up_to)
+        .min_by(|one, other| one.distance(at).total_cmp(&other.distance(at)))
+}
+
+#[cfg(test)]
+mod tests {
+    use super::*;
+
+    fn places() -> Vec<(Vec2, f32)> {
+        let all = trades(&Map::first(1)).into_iter();
+        all.filter_map(|sign| match sign {
+            Sign::Trade { at, free, .. } => Some((at, free)),
+            _ => None,
+        })
+        .collect()
+    }
+
+    #[test]
+    fn the_signs_that_show_together_never_lie_on_each_other() {
+        let all = places();
+        assert!(all.len() > 50, "{}", all.len());
+        for room in [15.0, 30.0, 80.0] {
+            let shown: Vec<_> = all.iter().filter(|(_, free)| *free >= room).collect();
+            assert!(!shown.is_empty(), "{room}");
+            for (number, (one, _)) in shown.iter().enumerate() {
+                for (other, _) in &shown[number + 1..] {
+                    assert!(one.distance(*other) >= room, "{one} and {other} for {room} m");
+                }
+            }
+        }
+    }
+
+    #[test]
+    fn a_stop_visits_the_nearest_place_and_none_far_from_all() {
+        let trades = [Vec2::new(10.0, 0.0), Vec2::new(14.0, 0.0)];
+        assert_eq!(visited(&trades, Vec2::new(4.0, 0.0), 12.0), Some(trades[0]));
+        assert_eq!(visited(&trades, Vec2::new(-4.0, 0.0), 12.0), None);
+        assert_eq!(visited(&[], KIOSK + Vec2::X, 12.0), Some(KIOSK));
+    }
+}

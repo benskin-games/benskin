@@ -131,6 +131,13 @@ impl Broken {
         self.parts().map(|part| part.price(tariffs)).sum()
     }
 
+    /// How much more often the driver hits a hole in the road, from 1 for a whole bike. Without a
+    /// headlamp, the driver has less road to see it on, but only when it is dark.
+    #[must_use]
+    pub fn holes_hit(self, is_dark: bool) -> f32 {
+        if is_dark { HEADLAMP / self.sees_at_night() } else { 1.0 }
+    }
+
     /// Repairs every part that the driver can pay for this way, in one visit. Nothing happens, and
     /// it costs nothing, when no part is broken or he can pay for none.
     ///
@@ -225,6 +232,13 @@ mod tests {
     #[test]
     fn a_bent_wheel_does_not_turn_a_bike_that_stands_still() {
         assert_eq!(only(Part::Wheel).pull(0.0), 0.0);
+    }
+
+    #[test]
+    fn a_broken_headlamp_hides_holes_only_in_the_dark() {
+        let bike = only(Part::Headlamp);
+        assert_eq!((bike.holes_hit(false), Broken::default().holes_hit(true)), (1.0, 1.0));
+        assert!(bike.holes_hit(true) > 1.5);
     }
 
     /// Night hides some clues, but never the road.
