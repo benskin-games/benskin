@@ -21,6 +21,7 @@ use crate::{
     crossing::{self, Crossing},
     ground::Shape,
     hazard::{self, GOAT_SIZE, Goat, POTHOLE_SIZE, PUDDLE_SIZE, Pothole, Puddle},
+    horn::Horn,
     street,
 };
 
@@ -457,6 +458,7 @@ struct Seen {
     ahead: Vec3,
     half_width: f32,
     signals: Signals,
+    honks: bool,
 }
 
 type AnyBike = (Entity, Place, &'static LinearVelocity, Option<&'static OtherRider>);
@@ -472,8 +474,10 @@ struct BikesNearby(Vec<Seen>);
 /// Riders all see the street of the same moment, whatever their order.
 fn look_around(
     mut nearby: ResMut<BikesNearby>,
+    horn: Option<Res<Horn>>,
     bikes: Query<AnyBike, (With<Motorbike>, Without<Far>)>,
 ) {
+    let honks = horn.is_some_and(|horn| horn.is_heard());
     nearby.0.clear();
     nearby.0.extend(bikes.iter().map(|(entity, place, velocity, rider)| {
         let ahead = bike::heading(place);
@@ -487,6 +491,8 @@ fn look_around(
             ahead,
             half_width: load.max(sideways * bike::SIZE.z / 2.0),
             signals: rider.map(OtherRider::signals).unwrap_or_default(),
+            // Only the player has a horn.
+            honks: honks && rider.is_none(),
         }
     }));
 }
@@ -542,8 +548,8 @@ fn choose(
                 half_width: other.half_width,
                 speed: other.velocity.z * rider.towards,
                 faces_me: other.ahead.z * rider.towards < 0.0,
-                // The horn and the headlamp have no button yet.
-                plea: Plea { horn: false, headlamp: other.signals.light },
+                // The headlamp has no button yet.
+                plea: Plea { horn: other.honks, headlamp: other.signals.light },
                 signals: other.signals,
             })
             .filter(|other| other.ahead.abs() < SEES)
@@ -640,5 +646,22 @@ mod tests {
             choices += now;
         }
         assert!((78..=90).contains(&choices), "{choices} choices in a second");
+    }
+
+    #[test]
+    fn riders_hear_the_horn_from_the_bike_of_the_player_only() {
+        let mut app = App::new();
+        app.init_resource::<BikesNearby>()
+            .insert_resource(Horn::sounding())
+            .add_systems(Update, look_around);
+        let player = (Motorbike, Transform::default(), LinearVelocity::ZERO);
+        let player = app.world_mut().spawn(player).id();
+        app.world_mut().spawn(from_the_front(&Shape::default(), 1, 1, -10.0));
+        app.update();
+        let seen = &app.world().resource::<BikesNearby>().0;
+        assert_eq!(seen.len(), 2);
+        for bike in seen {
+            assert_eq!(bike.honks, bike.entity == player);
+        }
     }
 }
