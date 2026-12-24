@@ -1,0 +1,586 @@
+//! The settings page: the camera, the picture, the look, the thumbs and the language. It stops the
+//! ride, and the street stays in sight beside it, so that the player sees each camera as they
+//! choose it.
+//!
+//! A finger, the mouse, the keyboard and a gamepad all work. The button that opens the page shows
+//! only while the bike has stopped, so that nothing covers the street during a ride.
+
+use avian3d::prelude::LinearVelocity;
+use benskin_sim::{quality::Quality, story::Language};
+use bevy::{
+    ecs::system::SystemParam,
+    input::{InputSystems, touch::Touches},
+    prelude::*,
+    ui::UiGlobalTransform,
+    window::{CursorGrabMode, CursorOptions, PrimaryWindow},
+};
+
+use crate::{
+    bike::{Bike, Controls},
+    camera::{CAMERA_KEY, CameraMode},
+    look::{Captured, LookChoice, LookInput, LookSettings},
+    quality::QualityPicker,
+    settings::{Spoken, beside},
+    touch::Halves,
+    view::{CHARCOAL, CREAM, RIPE_PLANTAIN},
+};
+
+const TEXT_FONT: &str = "fonts/Baloo2-Medium.ttf";
+const TITLE_FONT: &str = "fonts/Baloo2-Bold.ttf";
+
+// Sizes are in logical pixels, from `style/type.toml` of `benskin-assets`.
+const SMALL: f32 = 18.0;
+const TITLE: f32 = 32.0;
+
+/// A thumb needs this much to hit a button.
+const THUMB: f32 = 44.0;
+/// The rows grow up to this height on a high screen.
+const HIGHEST_ROW: f32 = 60.0;
+const HEADER: f32 = 48.0;
+const PADDING: f32 = 6.0;
+const WIDTH: f32 = 420.0;
+/// Room for a notch or a rounded corner, on a screen that is wide enough to have one at its side.
+const NOTCH: f32 = 60.0;
+const WITH_NOTCH: f32 = 700.0;
+/// Room at the side of any other screen.
+const SIDE: f32 = 12.0;
+/// The page leaves the bike in the middle when it covers more than this share of the width.
+const TOO_WIDE: f32 = 0.8;
+
+/// A bike slower than this has stopped, in metres per second.
+const STOPPED: f32 = 0.1;
+
+/// Whether the page is open, and what it shows.
+#[derive(Resource, Debug, Clone, Copy, Default, PartialEq)]
+pub struct Page {
+    open: bool,
+    /// The finger or the mouse button that closed the page is still down. It must not ride.
+    held: bool,
+    chosen: usize,
+    /// Share of the width of the screen that the open page covers.
+    wide: f32,
+}
+
+impl Page {
+    /// Whether the player sees the page.
+    #[must_use]
+    pub fn is_open(&self) -> bool {
+        self.open
+    }
+
+    /// The share of the width of the screen that the page takes from the bike.
+    pub(crate) fn covers(&self) -> f32 {
+        if self.open && self.wide <= TOO_WIDE { self.wide } else { 0.0 }
+    }
+}
+
+/// Whether the player's hands ride the bike: not on the page, nor without one.
+pub(crate) fn riding(page: Option<Res<Page>>) -> bool {
+    page.is_none_or(|page| !page.open && !page.held)
+}
+
+/// One setting of the page.
+#[derive(Debug, Clone, Copy, PartialEq, Eq)]
+enum Row {
+    Camera,
+    Picture,
+    LookSpeed,
+    LookUp,
+    Thumbs,
+    Language,
+}
+
+impl Row {
+    const ALL: [Self; 6] =
+        [Self::Camera, Self::Picture, Self::LookSpeed, Self::LookUp, Self::Thumbs, Self::Language];
+
+    fn label(self, language: Language) -> &'static str {
+        let (french, english) = match self {
+            Self::Camera => ("Caméra", "Camera"),
+            Self::Picture => ("Image", "Picture"),
+            Self::LookSpeed => ("Vitesse du regard", "Look speed"),
+            Self::LookUp => ("Haut et bas", "Up and down"),
+            Self::Thumbs => ("Pouces", "Thumbs"),
+            Self::Language => ("Langue", "Language"),
+        };
+        in_language(language, french, english)
+    }
+}
+
+fn in_language(language: Language, french: &'static str, english: &'static str) -> &'static str {
+    match language {
+        Language::Fr => french,
+        Language::En => english,
+    }
+}
+
+fn camera_name(mode: CameraMode, language: Language) -> &'static str {
+    let (french, english) = match mode {
+        CameraMode::Behind => ("Derrière", "Behind"),
+        CameraMode::CloseUp => ("De près", "Close up"),
+        CameraMode::Far => ("De loin", "Far"),
+        CameraMode::ThreeQuarter => ("Trois quarts", "3/4 view"),
+        CameraMode::Above => ("Vue du dessus", "From above"),
+        CameraMode::Driver => ("Yeux du pilote", "Driver’s eyes"),
+    };
+    in_language(language, french, english)
+}
+
+fn quality_name(quality: Quality, language: Language) -> &'static str {
+    let (french, english) = match quality {
+        Quality::Low => ("Basse", "Low"),
+        Quality::Medium => ("Moyenne", "Medium"),
+        Quality::High => ("Haute", "High"),
+    };
+    in_language(language, french, english)
+}
+
+/// Everything that the page changes.
+#[derive(SystemParam)]
+struct Choices<'w> {
+    camera: ResMut<'w, CameraMode>,
+    quality: QualityPicker<'w>,
+    look: LookChoice<'w>,
+    halves: ResMut<'w, Halves>,
+    language: ResMut<'w, Spoken>,
+}
+
+impl Choices<'_> {
+    fn value(&self, row: Row) -> String {
+        let language = self.language.0;
+        let name = |french, english| in_language(language, french, english).into();
+        match row {
+            Row::Camera => camera_name(*self.camera, language).into(),
+            Row::Picture => quality_name(self.quality.now(), language).into(),
+            // A space that does not break, as French asks for.
+            Row::LookSpeed => format!("{:.0}\u{a0}%", self.look.now().speed * 100.0),
+            Row::LookUp if self.look.now().invert_vertical => name("Inversé", "Inverted"),
+            Row::LookUp => name("Normal", "Normal"),
+            Row::Thumbs if self.halves.swapped => name("Échangés", "Swapped"),
+            Row::Thumbs => name("Normaux", "Normal"),
+            Row::Language => name("Français", "English"),
+        }
+    }
+
+    /// Goes to the next value of `row`, or to the one before it.
+    fn change(&mut self, row: Row, forward: bool) {
+        match row {
+            Row::Camera => *self.camera = beside(&CameraMode::ALL, *self.camera, forward),
+            Row::Picture => {
+                let next = beside(&Quality::ALL, self.quality.now(), forward);
+                self.quality.choose(next);
+            }
+            Row::LookSpeed => {
+                let next = self.look.now().beside(forward);
+                self.look.choose(next);
+            }
+            Row::LookUp => {
+                let now = self.look.now();
+                let inverted = LookSettings { invert_vertical: !now.invert_vertical, ..now };
+                self.look.choose(inverted);
+            }
+            Row::Thumbs => self.halves.swapped = !self.halves.swapped,
+            Row::Language => self.language.0 = beside(&Language::ALL, self.language.0, forward),
+        }
+    }
+}
+
+/// What a press on this part of the screen does.
+#[derive(Component, Debug, Clone, Copy, PartialEq)]
+pub enum Press {
+    /// Opens the page.
+    Open,
+    /// Goes back to the ride.
+    Close,
+    /// Goes to the next value of a row, or to the one before it.
+    Change {
+        /// The place of the row on the page, from 0 at the top.
+        row: usize,
+        /// Whether it goes to the next value.
+        forward: bool,
+    },
+}
+
+/// The whole page.
+#[derive(Component)]
+struct Panel;
+/// The line of one setting.
+#[derive(Component)]
+struct Line(usize);
+
+/// The words that a text of the page shows.
+#[derive(Component, Debug, Clone, Copy)]
+enum Words {
+    Title,
+    Play,
+    Label(Row),
+    Value(Row),
+}
+
+/// Reads the input for the page. The bike reads it afterwards, so that a press on a button never
+/// makes it ride.
+#[derive(SystemSet, Debug, Clone, Copy, PartialEq, Eq, Hash)]
+pub(crate) struct PageInput;
+
+/// Shows the settings page and the button that opens it, and changes the settings.
+pub struct SettingsPagePlugin;
+
+impl Plugin for SettingsPagePlugin {
+    fn build(&self, app: &mut App) {
+        app.init_resource::<Page>()
+            .add_systems(Startup, build_page)
+            .add_systems(PreUpdate, drive.in_set(PageInput).after(InputSystems))
+            .add_systems(Update, (fit, (show, write, mark).run_if(page_shown)));
+    }
+}
+
+fn page_shown(page: Res<Page>, bikes: Query<(), (With<Bike>, Changed<LinearVelocity>)>) -> bool {
+    page.open || page.is_changed() || !bikes.is_empty()
+}
+
+fn build_page(mut commands: Commands, assets: Res<AssetServer>) {
+    let words = |words, title, color| {
+        let (font, size) = if title { (TITLE_FONT, TITLE) } else { (TEXT_FONT, SMALL) };
+        let font =
+            TextFont { font: assets.load(font).into(), font_size: FontSize::Px(size), ..default() };
+        (words, Text::default(), font, TextColor(color), TextLayout::no_wrap())
+    };
+    let centered = Node {
+        align_items: AlignItems::Center,
+        justify_content: JustifyContent::Center,
+        ..default()
+    };
+
+    // Two bars, for a pause.
+    let bar = || {
+        let node = Node { width: px(5), height: px(18), ..default() };
+        (node, BackgroundColor(CREAM))
+    };
+    commands.spawn((
+        Press::Open,
+        Name::new("Settings button"),
+        Node {
+            position_type: PositionType::Absolute,
+            top: px(SIDE),
+            width: px(THUMB),
+            height: px(THUMB),
+            column_gap: px(6),
+            border_radius: BorderRadius::all(px(8)),
+            ..centered.clone()
+        },
+        BackgroundColor(CHARCOAL.with_alpha(0.7)),
+        Visibility::Hidden,
+        children![bar(), bar()],
+    ));
+
+    let page = commands
+        .spawn((
+            Panel,
+            Name::new("Settings page"),
+            Node {
+                position_type: PositionType::Absolute,
+                left: px(0),
+                top: px(0),
+                flex_direction: FlexDirection::Column,
+                ..default()
+            },
+            BackgroundColor(CHARCOAL.with_alpha(0.97)),
+            Visibility::Hidden,
+            children![(
+                Node {
+                    height: px(HEADER),
+                    align_items: AlignItems::Center,
+                    justify_content: JustifyContent::SpaceBetween,
+                    ..default()
+                },
+                children![
+                    words(Words::Title, true, RIPE_PLANTAIN),
+                    (
+                        Press::Close,
+                        Node {
+                            width: px(110),
+                            height: px(THUMB),
+                            border_radius: BorderRadius::all(px(8)),
+                            ..centered.clone()
+                        },
+                        BackgroundColor(RIPE_PLANTAIN),
+                        children![words(Words::Play, false, CHARCOAL)],
+                    )
+                ],
+            )],
+        ))
+        .id();
+    for (at, row) in Row::ALL.into_iter().enumerate() {
+        let arrow = |forward: bool| {
+            let sign = Text::new(if forward { "›" } else { "‹" });
+            let font = TextFont {
+                font: assets.load(TITLE_FONT).into(),
+                font_size: FontSize::Px(TITLE),
+                ..default()
+            };
+            (
+                Press::Change { row: at, forward },
+                Node { width: px(THUMB), height: percent(100), ..centered.clone() },
+                children![(sign, font, TextColor(RIPE_PLANTAIN))],
+            )
+        };
+        commands.spawn((
+            Line(at),
+            ChildOf(page),
+            Node {
+                flex_grow: 1.0,
+                align_items: AlignItems::Center,
+                padding: UiRect::left(px(10)),
+                border_radius: BorderRadius::all(px(8)),
+                ..default()
+            },
+            BackgroundColor(Color::NONE),
+            children![
+                (
+                    Node { flex_grow: 1.0, ..default() },
+                    children![words(Words::Label(row), false, CREAM)]
+                ),
+                arrow(false),
+                (
+                    Node { width: px(130), ..centered.clone() },
+                    children![words(Words::Value(row), false, CREAM)]
+                ),
+                arrow(true),
+            ],
+        ));
+    }
+}
+
+/// Room at the side of a screen this wide.
+fn side(width: f32) -> f32 {
+    if width >= WITH_NOTCH { NOTCH } else { SIDE }
+}
+
+/// Width and height of the page on a screen of this size.
+fn page_size(screen: Vec2) -> Vec2 {
+    let width = (side(screen.x) + WIDTH + PADDING).min(screen.x);
+    let highest = HEADER + 2.0 * PADDING + HIGHEST_ROW * Row::ALL.len() as f32;
+    Vec2::new(width, highest.min(screen.y))
+}
+
+/// Fits the page and the button to the screen.
+fn fit(
+    window: Single<&Window, (With<PrimaryWindow>, Changed<Window>)>,
+    mut page: ResMut<Page>,
+    mut panel: Single<&mut Node, With<Panel>>,
+    mut buttons: Query<(&Press, &mut Node), Without<Panel>>,
+) {
+    let size = page_size(window.size());
+    let side = side(window.width());
+    let wide = size.x / window.width().max(1.0);
+    if page.wide != wide {
+        page.wide = wide;
+    }
+    panel.width = px(size.x);
+    panel.height = px(size.y);
+    panel.padding =
+        UiRect { left: px(side), right: px(PADDING), top: px(PADDING), bottom: px(PADDING) };
+    for (press, mut node) in &mut buttons {
+        if *press == Press::Open {
+            node.right = px(side);
+        }
+    }
+}
+
+/// Something the player asks the page.
+#[derive(Debug, Clone, Copy, PartialEq)]
+enum Ask {
+    Press(Press),
+    /// Goes this many rows down.
+    Down(usize),
+    /// Changes the row that is chosen.
+    Turn {
+        forward: bool,
+    },
+    NextCamera,
+}
+
+/// What the keyboard and the gamepads ask.
+fn ask_of_buttons(open: bool, keys: &ButtonInput<KeyCode>, pads: &[&Gamepad]) -> Option<Ask> {
+    use GamepadButton::{DPadDown, DPadLeft, DPadRight, DPadUp, East, Select, Start};
+    use KeyCode::{
+        ArrowDown, ArrowLeft, ArrowRight, ArrowUp, Enter, Escape, KeyA, KeyD, KeyP, KeyS, KeyW,
+    };
+
+    let asks = |pressed: &[KeyCode], buttons: &[GamepadButton]| {
+        keys.any_just_pressed(pressed.iter().copied())
+            || pads.iter().any(|pad| pad.any_just_pressed(buttons.iter().copied()))
+    };
+    if asks(&[CAMERA_KEY], &[Select]) {
+        Some(Ask::NextCamera)
+    } else if !open {
+        asks(&[Escape, KeyP], &[Start]).then_some(Ask::Press(Press::Open))
+    } else if asks(&[Escape, KeyP, Enter], &[Start, East]) {
+        Some(Ask::Press(Press::Close))
+    } else if asks(&[ArrowDown, KeyS], &[DPadDown]) {
+        Some(Ask::Down(1))
+    } else if asks(&[ArrowUp, KeyW], &[DPadUp]) {
+        Some(Ask::Down(Row::ALL.len() - 1))
+    } else if asks(&[ArrowRight, KeyD], &[DPadRight]) {
+        Some(Ask::Turn { forward: true })
+    } else if asks(&[ArrowLeft, KeyA], &[DPadLeft]) {
+        Some(Ask::Turn { forward: false })
+    } else {
+        None
+    }
+}
+
+/// The parts of the screen that the player can press.
+type Pressable<'a> = (&'a Press, &'a ComputedNode, &'a UiGlobalTransform, &'a InheritedVisibility);
+
+/// Reads the fingers, the mouse, the keyboard and the gamepads, and does what they ask.
+#[allow(clippy::too_many_arguments, reason = "each device has its own resource")]
+fn drive(
+    (keys, buttons, touches): (
+        Res<ButtonInput<KeyCode>>,
+        Res<ButtonInput<MouseButton>>,
+        Res<Touches>,
+    ),
+    gamepads: Query<&Gamepad>,
+    window: Single<(&Window, &mut CursorOptions), With<PrimaryWindow>>,
+    parts: Query<Pressable>,
+    mut page: ResMut<Page>,
+    mut choices: Choices,
+    mut clock: ResMut<Time<Virtual>>,
+    (mut controls, mut look, mut captured): (ResMut<Controls>, ResMut<LookInput>, ResMut<Captured>),
+) {
+    let (window, mut cursor) = window.into_inner();
+    let resting = touches.iter().next().is_none() && !buttons.pressed(MouseButton::Left);
+    if page.held && resting {
+        page.held = false;
+    }
+
+    let pads: Vec<_> = gamepads.iter().collect();
+    let clicked = buttons.just_pressed(MouseButton::Left).then(|| window.cursor_position());
+    let pointers = touches.iter_just_pressed().map(|touch| touch.position());
+    let pressed = pointers.chain(clicked.flatten()).filter_map(|at| {
+        let at = at * window.scale_factor();
+        parts
+            .iter()
+            .find(|(_, node, place, visible)| visible.get() && node.contains_point(**place, at))
+            .map(|(press, ..)| Ask::Press(*press))
+    });
+    let asks: Vec<_> = pressed.chain(ask_of_buttons(page.open, &keys, &pads)).collect();
+    for ask in asks {
+        match ask {
+            Ask::Press(Press::Open) if !page.open => {
+                page.open = true;
+                clock.pause();
+                // The page takes the hands off the bike and frees the mouse.
+                *controls = Controls::default();
+                *look = LookInput::default();
+                captured.0 = false;
+                cursor.grab_mode = CursorGrabMode::None;
+                cursor.visible = true;
+            }
+            Ask::Press(Press::Close) if page.open => {
+                page.open = false;
+                page.held = !resting;
+                clock.unpause();
+            }
+            Ask::Press(Press::Change { row, forward }) if page.open => {
+                page.chosen = row;
+                choices.change(Row::ALL[row], forward);
+            }
+            Ask::Down(rows) => page.chosen = (page.chosen + rows) % Row::ALL.len(),
+            Ask::Turn { forward } => choices.change(Row::ALL[page.chosen], forward),
+            Ask::NextCamera => *choices.camera = choices.camera.next(),
+            Ask::Press(_) => {}
+        }
+    }
+}
+
+/// Shows the page, or the button that opens it while the bike has stopped.
+fn show(
+    page: Res<Page>,
+    bike: Option<Single<&LinearVelocity, With<Bike>>>,
+    mut panel: Single<&mut Visibility, With<Panel>>,
+    mut buttons: Query<(&Press, &mut Visibility), Without<Panel>>,
+) {
+    let seen = |yes| if yes { Visibility::Inherited } else { Visibility::Hidden };
+    panel.set_if_neq(seen(page.open));
+    let stopped = bike.is_none_or(|speed| speed.length() < STOPPED);
+    for (press, mut visibility) in &mut buttons {
+        if *press == Press::Open {
+            visibility.set_if_neq(seen(stopped && !page.open));
+        }
+    }
+}
+
+/// Writes the words in the language of the player, with the value of each setting.
+fn write(choices: Choices, mut texts: Query<(&Words, &mut Text)>) {
+    let language = choices.language.0;
+    for (words, mut text) in &mut texts {
+        let now = match *words {
+            Words::Title => in_language(language, "Réglages", "Settings").into(),
+            Words::Play => in_language(language, "Jouer", "Play").into(),
+            Words::Label(row) => row.label(language).into(),
+            Words::Value(row) => choices.value(row),
+        };
+        if text.0 != now {
+            text.0 = now;
+        }
+    }
+}
+
+/// Marks the row that the arrows change.
+fn mark(page: Res<Page>, mut lines: Query<(&Line, &mut BackgroundColor)>) {
+    for (line, mut color) in &mut lines {
+        let marked = if line.0 == page.chosen { CREAM.with_alpha(0.05) } else { Color::NONE };
+        color.set_if_neq(BackgroundColor(marked));
+    }
+}
+
+#[cfg(test)]
+mod tests {
+    use super::*;
+
+    /// From the smallest phone to the largest one, held sideways, one held upright, a computer.
+    const SCREENS: [Vec2; 5] = [
+        Vec2::new(568.0, 320.0),
+        Vec2::new(844.0, 390.0),
+        Vec2::new(956.0, 440.0),
+        Vec2::new(360.0, 740.0),
+        Vec2::new(1920.0, 1080.0),
+    ];
+
+    #[test]
+    fn each_row_is_high_enough_for_a_thumb_and_the_page_fits_the_screen() {
+        for screen in SCREENS {
+            let size = page_size(screen);
+            assert!(size.x <= screen.x && size.y <= screen.y, "{size} on {screen}");
+            let row = (size.y - HEADER - 2.0 * PADDING) / Row::ALL.len() as f32;
+            assert!(row >= 43.0, "rows of {row} on {screen}");
+        }
+    }
+
+    #[test]
+    fn a_phone_held_sideways_still_shows_the_bike_beside_the_page() {
+        for screen in SCREENS.into_iter().filter(|screen| screen.x > screen.y) {
+            let wide = page_size(screen).x / screen.x;
+            assert!(Page { open: true, wide, ..default() }.covers() > 0.0, "{wide} of {screen}");
+        }
+    }
+
+    #[test]
+    fn a_page_that_is_closed_covers_nothing() {
+        assert_eq!(Page { wide: 0.5, ..default() }.covers(), 0.0);
+    }
+
+    #[test]
+    fn every_row_has_a_name_in_both_languages() {
+        for language in Language::ALL {
+            let names: std::collections::BTreeSet<_> =
+                Row::ALL.map(|row| row.label(language)).into();
+            assert_eq!(names.len(), Row::ALL.len());
+            let cameras: std::collections::BTreeSet<_> =
+                CameraMode::ALL.map(|mode| camera_name(mode, language)).into();
+            assert_eq!(cameras.len(), CameraMode::ALL.len());
+        }
+    }
+}

@@ -8,3 +8,4 @@ skills-lock.json
 /android/app/build/
 /android/app/src/main/jniLibs/
 /android/local.properties
+/crates/game/assets/fonts/
