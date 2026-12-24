@@ -18,6 +18,7 @@ use crate::{
     daylight::STREET_LAMP,
     glow::Glow,
     ground::Shape,
+    mirror::Eye,
     parts::Damage,
     quality::QualityChoice,
     sky::{self, StreetLight},
@@ -308,7 +309,7 @@ fn light_the_glass(
 fn light_the_lamps(
     light: Res<StreetLight>,
     tier: Option<Res<QualityChoice>>,
-    camera: Single<&GlobalTransform, With<Camera3d>>,
+    camera: Single<&GlobalTransform, Eye>,
     mut lamps: Query<(&GlobalTransform, &mut SpotLight, &mut Visibility), With<LampLight>>,
 ) {
     let at_once = tier.map_or(LAMPS_AT_ONCE, |tier| tier.level().settings().street_lamps);
@@ -327,7 +328,7 @@ fn light_the_lamps(
 fn light_the_bulbs(
     light: Res<StreetLight>,
     tier: Option<Res<QualityChoice>>,
-    camera: Single<&GlobalTransform, With<Camera3d>>,
+    camera: Single<&GlobalTransform, Eye>,
     mut bulbs: Query<(&GlobalTransform, &mut PointLight, &mut Visibility), With<BulbLight>>,
 ) {
     let at_once = tier.map_or(BULBS_AT_ONCE, |tier| tier.level().settings().bulbs);

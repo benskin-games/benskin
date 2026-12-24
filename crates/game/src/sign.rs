@@ -12,6 +12,7 @@ use crate::{
     bike::Bike,
     client::{self, Client, RideLost},
     dashboard::Dashboard,
+    mirror::Eye,
     view::{BIKE_RED, CHARCOAL, CREAM, RIPE_PLANTAIN},
 };
 
@@ -152,7 +153,7 @@ fn take_angry_faces(
 
 /// The faces are flat. The bike leans and turns under them.
 fn face_the_camera(
-    camera: Query<&Transform, (With<Camera3d>, Without<FacesCamera>)>,
+    camera: Query<&Transform, (Eye, Without<FacesCamera>)>,
     parents: Query<&GlobalTransform>,
     mut signs: Query<(&mut Transform, &ChildOf), With<FacesCamera>>,
 ) {

@@ -6,6 +6,7 @@ use bevy::{prelude::*, window::PrimaryWindow};
 
 use crate::{
     client,
+    mirror::Eye,
     settings::Spoken,
     settings_page::{Page, TEXT_FONT, riding, side},
     speech::{Speech, Voice},
@@ -162,7 +163,7 @@ type TailOnly = (With<Tail>, Without<Room>);
 fn show(
     (speech, page): (Res<Speech>, Option<Res<Page>>),
     window: Single<&Window, With<PrimaryWindow>>,
-    camera: Query<(&Camera, &GlobalTransform), With<Camera3d>>,
+    camera: Query<(&Camera, &GlobalTransform), Eye>,
     people: Query<&GlobalTransform, Without<Camera3d>>,
     mut room: Single<(&mut Node, &mut Visibility), With<Room>>,
     mut tail: Single<(&mut Node, &mut Visibility), TailOnly>,

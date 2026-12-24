@@ -7,7 +7,10 @@
 
 use fastrand::Rng;
 
-use crate::map::{Area, Layout, Life, Street, WORN, Zone};
+use crate::{
+    map::{Area, Layout, Life, Street, WORN, Zone},
+    soil::Soil,
+};
 
 type Point = (f32, f32);
 
@@ -45,11 +48,14 @@ const APART: f32 = 24.0;
 const TRIES: u8 = 200;
 
 /// The three neighbourhoods. The centre comes first.
+///
+/// The town stands on hills of red earth. The old quarter lies in the valley, where the clay is
+/// grey, and the diggers of the new quarter have just cut into the red clay of a hill.
 pub(crate) fn zones() -> Vec<Zone> {
     vec![
-        Zone { area: CENTRE, layout: Layout::Mixed },
-        Zone { area: OLD, layout: Layout::Winding },
-        Zone { area: NEW, layout: Layout::Grid },
+        Zone { area: CENTRE, layout: Layout::Mixed, soil: Soil::Laterite },
+        Zone { area: OLD, layout: Layout::Winding, soil: Soil::ValleyClay },
+        Zone { area: NEW, layout: Layout::Grid, soil: Soil::RedClay },
     ]
 }
 

@@ -15,6 +15,7 @@ use bevy::{
 
 use crate::{
     ground::{Shape, Town},
+    soil_look,
     view::Earth,
     wet::{Land, Wet},
 };
@@ -64,12 +65,11 @@ pub(crate) fn palette() -> Land {
     let color = |surface| surface_color(surface).to_linear();
     Land {
         dust: color(Surface::Dust),
-        red_earth: color(Surface::RedEarth),
-        wet_earth: color(Surface::WetEarth),
         asphalt: color(Surface::Asphalt),
         paint: PAINT.to_linear(),
         sand: SAND.to_linear(),
         grass: GRASS.to_linear(),
+        soils: default(),
         from: Vec2::ZERO,
         size: Vec2::ZERO,
     }
@@ -98,19 +98,22 @@ pub(crate) fn cover_the_ground(
     let Some(mut images) = images else { return };
     let Some(mut ground) = materials.get_mut(&earth.0) else { return };
     let ([cover, lanes], from, size) = cover(&shape.0, &town.0);
+    let soils = town.0.soils();
     let water = &mut ground.extension;
     (water.land.from, water.land.size) = (from, size);
+    water.land.soils = soil_look::looks(&soils);
+    water.soils = Some(images.add(soil_look::spread(&soils, from, size)));
     water.cover = Some(images.add(cover));
     water.lanes = Some(images.add(lanes));
     water.grain = Some(images.add(grain()));
 }
 
 /// A number from 0 to 1 as a byte.
-fn byte(share: f32) -> u8 {
+pub(crate) fn byte(share: f32) -> u8 {
     (share.clamp(0.0, 1.0) * 255.0).round() as u8
 }
 
-fn image(
+pub(crate) fn image(
     size: (usize, usize),
     data: Vec<u8>,
     levels: u32,

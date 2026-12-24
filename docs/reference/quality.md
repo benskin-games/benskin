@@ -32,9 +32,20 @@ Each level also decides how much [detail the models show](model-look.md).
 
 Every level shows a soft glow around each lamp and each bulb, also around those that light nothing.
 
-Every level shows the wet street, the dust, and puddles with waves, mud and rings. From Medium up,
-the water has finer waves, and mirrors clouds and a row of houses. The rules of the weather are the
-same on all of them.
+Every level shows the same water: muddy puddles, water in the ruts of a wet street, and rings of rain.
+Wheels, feet and hooves push it, and their waves run out and meet each other. The rules of the weather
+are the same on all of them.
+
+| Level | Moving water around the player | What the water mirrors |
+|---|---|---|
+| Least and Light | 128 by 128 cells of 10 cm | The sky. In a puddle, also the dark shape of a rider |
+| Medium and up | 256 by 256 cells of 6 cm | The real street and its riders, up to 32 m away |
+
+For the real mirror, the game draws the street a second time, from below. It does so while a puddle is
+close or the street is flooded. That picture has no ground, no grass and no shadows.
+
+To make something stir the water, send `Stirs`, or give it `Wades` when it walks. Both are in
+`crates/game/src/stir.rs`.
 
 On Least and Light, the people, the animals and the handcart that cross the street are plain shapes
 beyond 40 metres. Nearer, light copies with about half the triangles show everyone but the goats and
