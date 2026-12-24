@@ -25,6 +25,16 @@ pub enum Sound {
     RadioHighlife,
     /// A makossa tune.
     RadioMakossa,
+    /// An afro-trap tune.
+    RadioAfrotrap,
+    /// A mbolé tune.
+    RadioMbole,
+    /// A bend-skin tune.
+    RadioBendskin,
+    /// An assiko tune.
+    RadioAssiko,
+    /// A coupé-décalé tune.
+    RadioCoupedecale,
     /// A quick press on the horn.
     HornShort,
     /// A long press on the horn.
@@ -61,6 +71,20 @@ pub enum Sound {
     DogGrowl,
 }
 
+/// What the bars play, one after the other.
+pub(super) const TUNES: [Sound; 8] = [
+    Sound::RadioBikutsi,
+    Sound::RadioAfrotrap,
+    Sound::RadioHighlife,
+    Sound::RadioMbole,
+    Sound::RadioMakossa,
+    Sound::RadioBendskin,
+    Sound::RadioAssiko,
+    Sound::RadioCoupedecale,
+];
+/// The place of every tune in the mix.
+pub(super) const TUNE_LEVEL: f32 = 0.45;
+
 /// Sounds whose volume the player sets together.
 #[derive(Debug, Clone, Copy, PartialEq, Eq)]
 pub enum Group {
@@ -74,7 +98,7 @@ pub enum Group {
 
 impl Sound {
     /// Every sound.
-    pub const ALL: [Self; 27] = [
+    pub const ALL: [Self; 32] = [
         Self::EngineLow,
         Self::EngineMid,
         Self::StreetDay,
@@ -85,6 +109,11 @@ impl Sound {
         Self::RadioBikutsi,
         Self::RadioHighlife,
         Self::RadioMakossa,
+        Self::RadioAfrotrap,
+        Self::RadioMbole,
+        Self::RadioBendskin,
+        Self::RadioAssiko,
+        Self::RadioCoupedecale,
         Self::HornShort,
         Self::HornLong,
         Self::Skid,
@@ -118,6 +147,11 @@ impl Sound {
             Self::RadioBikutsi => "radio-bikutsi",
             Self::RadioHighlife => "radio-highlife",
             Self::RadioMakossa => "radio-makossa",
+            Self::RadioAfrotrap => "radio-afrotrap",
+            Self::RadioMbole => "radio-mbole",
+            Self::RadioBendskin => "radio-bendskin",
+            Self::RadioAssiko => "radio-assiko",
+            Self::RadioCoupedecale => "radio-coupedecale",
             Self::HornShort => "horn-short",
             Self::HornLong => "horn-long",
             Self::Skid => "skid",
@@ -145,7 +179,7 @@ impl Sound {
             Self::StreetDay | Self::StreetMarket | Self::StreetNight | Self::Rain | Self::Wind => {
                 Group::Street
             }
-            Self::RadioBikutsi | Self::RadioHighlife | Self::RadioMakossa => Group::Radio,
+            _ if TUNES.contains(&self) => Group::Radio,
             _ => Group::Effects,
         }
     }
@@ -158,7 +192,6 @@ impl Sound {
             Self::StreetDay | Self::StreetMarket | Self::StreetNight => 0.35,
             Self::Rain => 0.6,
             Self::Wind => 0.4,
-            Self::RadioBikutsi | Self::RadioHighlife | Self::RadioMakossa => 0.45,
             Self::HornShort | Self::HornLong => 0.4,
             Self::Skid | Self::Splash => 0.35,
             Self::HitLight | Self::HitHard => 0.5,
@@ -166,6 +199,7 @@ impl Sound {
             Self::WarningTheft => 0.45,
             Self::ShoutMan | Self::ShoutWoman | Self::ShoutFright | Self::ShoutHey => 0.45,
             Self::DogBark | Self::DogGrowl => 0.45,
+            _ => TUNE_LEVEL,
         }
     }
 
