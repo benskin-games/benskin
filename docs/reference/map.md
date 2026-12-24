@@ -68,6 +68,6 @@ always exists.
 
 ## To add a street
 
-Add one line to `Map::first`, with a made-up name for the map. The tests of `map.rs` check that every street can be reached and
+Add one line to `Map::first`. Give it a made-up name once the team has chosen one. The tests of `map.rs` check that every street can be reached and
 that the crossroads have two ways to them. The tests of `view.rs` check the triangles at each
 place in their list `PLACES`: add the new crossing there.

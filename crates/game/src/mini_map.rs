@@ -304,7 +304,8 @@ fn build(
             let whole = Node { width: percent(100), height: percent(100), ..default() };
             plate.spawn((MaterialNode(paper), whole));
             for (number, street) in town.0.streets.iter().enumerate() {
-                let text = (Text::new(street.name), font(&assets, false), TextColor(CREAM));
+                let Some(name) = street.name else { continue };
+                let text = (Text::new(name), font(&assets, false), TextColor(CREAM));
                 let around = Node {
                     padding: UiRect::axes(px(5), px(0)),
                     border_radius: BorderRadius::all(px(4)),
@@ -643,7 +644,7 @@ fn draw(
             let others = town.0.streets.iter().filter(|other| found.0.road(other).is_some());
             let crossings = others.filter_map(|other| street.crossing(other)).map(Vec2::from);
             let busy: Vec<Vec2> = crossings.chain([driver]).map(|at| view.place(at)).collect();
-            let letters = street.name.chars().count() as f32;
+            let letters = street.name?.chars().count() as f32;
             // The plates at the top and at the bottom would hide a name there.
             let clear = view.half * Vec2::new(1.0, 0.75);
             name_place(inside(ends, clear)?, letters * LETTER + NAME.y, &busy)

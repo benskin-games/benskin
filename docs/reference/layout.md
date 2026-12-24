@@ -140,7 +140,7 @@ click, a touch or M opens it over the whole screen and stops the ride. There, no
 | The repair shop | Always. When it is far, its sign waits at the edge |
 | Where the client on the bike goes | While a client sits there. When it is far, its sign waits at the edge |
 | The point that the player picked, a red flag | Until the driver is 12 m from it. When it is far, its sign waits at the edge |
-| The names of the streets | On the large map, when there is room |
+| The names of the streets | On the large map, when there is room. The team has not chosen them yet |
 
 The game keeps the shortcuts, the ridden roads, the visited places and the picked point in the same
 place as [the quality tier](quality.md).
@@ -162,8 +162,7 @@ On a computer the small map is at the bottom left. While the thumbs need the low
 touchscreen or for the hints of a gamepad, it is at the top left.
 
 The map is a drawing of the streets and the buildings in `crates/sim/src/map.rs`, in the manner of a
-printed street map. It uses no map data from the real world, and the names of the streets are made
-up. `crates/game/src/mini_map/paper.rs` draws it at the start, at 2 pixels for each metre.
+printed street map. It uses no map data from the real world. `crates/game/src/mini_map/paper.rs` draws it at the start, at 2 pixels for each metre.
 
 It never shows the police or the bandits. A client who plans to flee has a place to go too, so the
 map gives nobody away.

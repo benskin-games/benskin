@@ -583,7 +583,7 @@ fn the_map_covers_the_whole_screen_and_its_words_fit() {
     let (at, width) = small_map(&mut app);
     assert_eq!((at, width), (SCREEN / 2.0, SCREEN.x));
     let words = words(&mut app);
-    for wanted in ["En pause", "Déjà visité", "Rue de la Patience"] {
+    for wanted in ["En pause", "Déjà visité"] {
         assert!(words.iter().any(|text| text == wanted), "{wanted} in {words:?}");
     }
 }
