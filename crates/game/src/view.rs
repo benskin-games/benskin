@@ -2,7 +2,9 @@
 
 use std::{f32::consts::FRAC_PI_2, marker::PhantomData};
 
-use avian3d::prelude::{LinearVelocity, RigidBody, Sensor, SpatialQuery, SpatialQueryFilter};
+use avian3d::prelude::{
+    LinearVelocity, RigidBody, Sensor, SpatialQuery, SpatialQueryFilter, TransformInterpolation,
+};
 use benskin_sim::{
     comfort::Mood,
     map::Map,
@@ -22,7 +24,7 @@ use bevy::{
 };
 
 use crate::{
-    bike::{self, Bike, Controls},
+    bike::{self, Bike, Controls, Motorbike},
     bike_motion::{Moving, Pose},
     camera::{CameraMode, Shot},
     client::{self, Client},
@@ -166,6 +168,10 @@ pub struct ViewPlugin;
 impl Plugin for ViewPlugin {
     fn build(&self, app: &mut App) {
         app.add_plugins((WetPlugin, WaterPlugin));
+        // The physics moves a bike 64 times a second. In between, a fast screen would show it standing
+        // still. Outside the fixed steps, its `Transform` is now where the player sees it, and
+        // the next step may undo whatever is written to it there.
+        app.register_required_components::<Motorbike, TransformInterpolation>();
         let world = app.world_mut();
         let earth = StandardMaterial { perceptual_roughness: DRY_ROUGHNESS, ..matte(Color::WHITE) };
         let earth = wet::dry(earth, ground_look::palette());
@@ -1151,8 +1157,11 @@ mod tests {
         for _ in 0..3 {
             let height = app.world().resource::<Shape>().0.height(x, z) + 0.6;
             let world = app.world_mut();
-            let mut bikes = world.query_filtered::<&mut Transform, With<Bike>>();
-            bikes.single_mut(world).unwrap().translation = Vec3::new(x, height, z);
+            let bike = world.query_filtered::<Entity, With<Bike>>().single(world).unwrap();
+            // The smoothing may take it back to where the physics left it.
+            let mut bike = world.entity_mut(bike);
+            bike.remove_with_requires::<TransformInterpolation>();
+            bike.get_mut::<Transform>().unwrap().translation = Vec3::new(x, height, z);
             app.update();
         }
         let world = app.world_mut();
