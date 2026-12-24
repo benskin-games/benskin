@@ -2,15 +2,13 @@
 
 use avian3d::prelude::TransformInterpolation;
 use benskin_sim::{
-    crossing::Who,
+    chase::Beast,
     watering::{Guest, Phase},
 };
-use bevy::{platform::collections::HashMap, prelude::*};
+use bevy::prelude::*;
 
 use crate::{
-    chase_view::on_four_legs,
-    crossing_view::{EARTH, blocks, built},
-    view::{CHARCOAL, CREAM},
+    chase_view::Looks,
     walking::{DRINK, DrawnNear, Going, Model, StandIn, Standing, Variant, WALLOW, ZEBU},
     watering::Drinker,
 };
@@ -29,13 +27,6 @@ impl Plugin for WateringViewPlugin {
     }
 }
 
-/// The plain shapes made so far, and their paint. It is white: the colours are in the corners.
-#[derive(Resource, Default)]
-struct Looks {
-    boxes: HashMap<Guest, Handle<Mesh>>,
-    paint: Option<Handle<StandardMaterial>>,
-}
-
 fn dress(
     mut commands: Commands,
     mut looks: ResMut<Looks>,
@@ -45,9 +36,8 @@ fn dress(
 ) {
     for (number, (body, drinker)) in (0..).zip(&drinkers) {
         let guest = drinker.guest();
-        let Looks { boxes, paint } = &mut *looks;
-        let shape = boxes.entry(guest).or_insert_with(|| meshes.add(figure(guest))).clone();
-        let paint = paint.get_or_insert_with(|| materials.add(Color::WHITE)).clone();
+        let (beast, size) = plain(guest);
+        let looks = looks.plain(beast, &mut meshes, &mut materials);
         let (model, scale) = match guest {
             Guest::Pig => (Model::Pig, 1.0),
             Guest::Goat => (Model::Goat, 1.0),
@@ -60,7 +50,7 @@ fn dress(
         commands
             .entity(body)
             .insert((Going::default(), DrawnNear(NEAR_ON_LOW)))
-            .with_child((StandIn, Mesh3d(shape), MeshMaterial3d(paint)))
+            .with_child((StandIn, looks, Transform::from_scale(size)))
             .with_child((model, Variant { number, coat: number }, Standing("idle"), on_the_ground));
     }
 }
@@ -84,14 +74,13 @@ fn act(drinkers: Query<&Drinker>, mut models: Query<(&ChildOf, &mut Standing)>) 
     }
 }
 
-/// The plain shape of an animal that looks towards `-z`.
-fn figure(guest: Guest) -> Mesh {
-    let size = guest.size();
-    let blocks = match guest {
-        Guest::Pig => on_four_legs(size, CHARCOAL, 0.26),
-        Guest::Goat => on_four_legs(size, CREAM, 0.2),
-        Guest::Dog => on_four_legs(size, EARTH, 0.14),
-        Guest::Zebu => blocks(Who::Zebu, 0),
+/// The plain shape for a far animal: that of a dog or a goat who chases, in the size of this one.
+/// So the slowest phones draw them together, and the animals here cost no draw call of their own.
+fn plain(guest: Guest) -> (Beast, Vec3) {
+    let beast = match guest {
+        Guest::Pig | Guest::Dog => Beast::Dog,
+        Guest::Goat | Guest::Zebu => Beast::Goat,
     };
-    built(blocks, size[1])
+    let size = |[length, height, width]: [f32; 3]| Vec3::new(width, height, length);
+    (beast, size(guest.size()) / size(beast.size()))
 }

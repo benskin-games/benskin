@@ -55,11 +55,25 @@ impl Plugin for ChaseViewPlugin {
 
 /// The shapes made so far.
 #[derive(Resource, Default)]
-struct Looks {
+pub(crate) struct Looks {
     boxes: HashMap<Beast, Handle<Mesh>>,
     scrap: Option<Handle<Mesh>>,
     /// White: the colours are in the corners of each mesh.
     paint: Option<Handle<StandardMaterial>>,
+}
+
+impl Looks {
+    /// The plain shape of an animal, and its paint. All that share a shape are drawn together.
+    pub(crate) fn plain(
+        &mut self,
+        beast: Beast,
+        meshes: &mut Assets<Mesh>,
+        materials: &mut Assets<StandardMaterial>,
+    ) -> (Mesh3d, MeshMaterial3d<StandardMaterial>) {
+        let shape = self.boxes.entry(beast).or_insert_with(|| meshes.add(figure(beast)));
+        let paint = self.paint.get_or_insert_with(|| materials.add(Color::WHITE));
+        (Mesh3d(shape.clone()), MeshMaterial3d(paint.clone()))
+    }
 }
 
 /// The scrap of trousers in the mouth of its parent.
@@ -76,10 +90,8 @@ fn dress(
     for (number, (body, chaser)) in (0..).zip(&chasers) {
         let beast = chaser.beast();
         let ground = -beast.size()[1] / 2.0;
-        let Looks { boxes, scrap, paint } = &mut *looks;
-        let shape = boxes.entry(beast).or_insert_with(|| meshes.add(figure(beast)));
-        let scrap = scrap.get_or_insert_with(|| meshes.add(torn_cloth()));
-        let material = paint.get_or_insert_with(|| materials.add(Color::WHITE));
+        let (shape, paint) = looks.plain(beast, &mut meshes, &mut materials);
+        let scrap = looks.scrap.get_or_insert_with(|| meshes.add(torn_cloth()));
         let model = match beast {
             Beast::Dog => Model::Dog,
             Beast::Goat => Model::Goat,
@@ -89,11 +101,10 @@ fn dress(
         commands
             .entity(body)
             .insert((Going::default(), DrawnNear(NEAR_ON_LOW)))
-            .with_child((StandIn, Mesh3d(shape.clone()), MeshMaterial3d(material.clone())))
+            .with_child((StandIn, shape, paint.clone()))
             .with_child((model, Variant { number, ..default() }, on_the_ground));
         if let Some(mouth) = mouth(beast) {
             let held = Transform::from_translation(mouth + Vec3::Y * ground);
-            let paint = MeshMaterial3d(material.clone());
             commands.entity(body).with_child((
                 Scrap,
                 Mesh3d(scrap.clone()),
@@ -148,11 +159,7 @@ fn figure(beast: Beast) -> Mesh {
 }
 
 /// Four legs, a body, a head and a muzzle, for an animal of this length, height and width.
-pub(crate) fn on_four_legs(
-    [length, height, width]: [f32; 3],
-    coat: Color,
-    belly: f32,
-) -> Vec<Block> {
+fn on_four_legs([length, height, width]: [f32; 3], coat: Color, belly: f32) -> Vec<Block> {
     let legs = height * 0.5;
     let leg = |x: f32, z: f32| {
         ([0.06, legs, 0.07], coat, [x * width * 0.35, legs / 2.0, z * length * 0.26])
