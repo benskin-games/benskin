@@ -23,6 +23,8 @@ impl Look {
                         | ObjectKind::CookingPot
                         | ObjectKind::RoadSign
                         | ObjectKind::TrafficCone
+                        | ObjectKind::Barrier
+                        | ObjectKind::Drum
                         | ObjectKind::Branch
                 )
         )

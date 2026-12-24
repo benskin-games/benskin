@@ -1,0 +1,222 @@
+//! Looks at the people who work beside the street, without a window.
+
+use std::time::{Duration, Instant};
+
+use avian3d::prelude::{LinearVelocity, TransformInterpolation};
+use benskin::{
+    SimulationPlugin,
+    bike::Bike,
+    busy::Paid,
+    ground::Town,
+    parts::{Damage, WORKSHOP},
+    street_people::{StreetPeoplePlugin, Worker},
+    view::ViewPlugin,
+    walking::{Going, Model, Shown, WalkingPlugin},
+    weather::Day,
+};
+use benskin_sim::{
+    map::BuildingKind,
+    parts::{Broken, Part},
+};
+use bevy::{
+    log::LogPlugin,
+    prelude::*,
+    render::{RenderPlugin, settings::WgpuSettings},
+    time::TimeUpdateStrategy,
+    winit::WinitPlugin,
+};
+
+const LONGEST_LOAD: Duration = Duration::from_secs(60);
+/// The height of the middle of the bike above the ground, in metres.
+const HEIGHT: f32 = 0.55;
+
+/// The town at this hour, with the bike here, but no window and no graphics card.
+fn town(hour: f32, at: Vec2) -> App {
+    let mut app = App::new();
+    app.add_plugins((
+        DefaultPlugins
+            .set(RenderPlugin {
+                render_creation: WgpuSettings { backends: None, ..default() }.into(),
+                ..default()
+            })
+            .disable::<WinitPlugin>()
+            .disable::<LogPlugin>(),
+        SimulationPlugin,
+        ViewPlugin,
+        WalkingPlugin,
+        StreetPeoplePlugin,
+    ))
+    .insert_resource(TimeUpdateStrategy::ManualDuration(Duration::from_micros(15_625)));
+    app.finish();
+    app.cleanup();
+    app.update();
+    let day = app.world().resource::<Day>().clone().at_hour(hour);
+    app.insert_resource(day);
+    put_the_bike(&mut app, at);
+    app
+}
+
+fn put_the_bike(app: &mut App, at: Vec2) {
+    let world = app.world_mut();
+    let mut bikes =
+        world.query_filtered::<(Entity, &mut Transform, &mut LinearVelocity), With<Bike>>();
+    let mut moved = Vec::new();
+    for (bike, mut place, mut speed) in bikes.iter_mut(world) {
+        place.translation = Vec3::new(at.x, HEIGHT, at.y);
+        speed.0 = Vec3::ZERO;
+        moved.push(bike);
+    }
+    assert_eq!(moved.len(), 1, "the player has one bike");
+    world.entity_mut(moved[0]).remove::<TransformInterpolation>();
+}
+
+fn wait(app: &mut App, seconds: f32) {
+    for _ in 0..(seconds * 64.0) as u32 {
+        app.update();
+    }
+}
+
+/// Everyone at work, and where they stand.
+fn workers(app: &mut App) -> Vec<(Worker, Vec3)> {
+    let world = app.world_mut();
+    let mut models = world.query::<(&Model, &GlobalTransform)>();
+    models
+        .iter(world)
+        .filter_map(|(model, place)| match model {
+            Model::Worker(who) => Some((*who, place.translation())),
+            _ => None,
+        })
+        .collect()
+}
+
+/// The middle of a building, and a place some metres in front of it.
+fn before(app: &App, kind: BuildingKind, looks: u8, look: u8, away: f32) -> Option<(Vec2, Vec2)> {
+    let buildings = app.world().resource::<Town>().0.buildings();
+    let building = buildings.iter().find(|it| it.kind == kind && it.variant % looks == look)?;
+    let middle = Vec2::from(building.area.middle());
+    Some((middle, middle + Vec2::from(building.towards) * away))
+}
+
+#[test]
+fn a_seller_stands_behind_the_goods_and_goes_when_the_player_is_far() {
+    let mut app = town(12.0, Vec2::ZERO);
+    let (stall, street) = before(&app, BuildingKind::Goods, 4, 0, 6.0).expect("the town has it");
+    put_the_bike(&mut app, street);
+    wait(&mut app, 1.0);
+    let sellers = workers(&mut app);
+    let nearest = sellers
+        .iter()
+        .filter(|it| it.0 == Worker::StallOwner)
+        .map(|it| it.1.xz())
+        .min_by(|one, other| one.distance(stall).total_cmp(&other.distance(stall)))
+        .expect("a seller");
+    assert!(nearest.distance(stall) < 2.5, "{nearest} is not at {stall}");
+    assert!(nearest.distance(street) > stall.distance(street), "in front of the goods");
+    put_the_bike(&mut app, stall + Vec2::splat(400.0));
+    wait(&mut app, 1.0);
+    assert!(workers(&mut app).iter().all(|it| it.1.xz().distance(stall) > 100.0));
+}
+
+#[test]
+fn the_guard_sits_at_the_gate_only_after_dark() {
+    for (hour, is_there) in [(12.0, false), (20.0, true)] {
+        let mut app = town(hour, Vec2::ZERO);
+        let (_, street) = before(&app, BuildingKind::Villa, 4, 3, 12.0).expect("the town has it");
+        put_the_bike(&mut app, street);
+        wait(&mut app, 1.0);
+        let guards = workers(&mut app).into_iter().filter(|it| it.0 == Worker::NightGuard);
+        assert_eq!(guards.count() > 0, is_there, "at {hour}");
+    }
+}
+
+#[test]
+fn the_mechanic_comes_to_the_bike_after_a_repair_and_goes_back() {
+    let mut app = town(12.0, WORKSHOP + Vec2::X * 6.5);
+    set_damage(&mut app, Broken::default().with(Part::Wheel));
+    let start = Instant::now();
+    while !is_shown(&mut app) {
+        assert!(start.elapsed() < LONGEST_LOAD, "the mechanic never came");
+        app.update();
+    }
+    let home = mechanic(&mut app).expect("a mechanic");
+    set_damage(&mut app, Broken::default());
+    wait(&mut app, 2.0);
+    assert!(mechanic(&mut app).expect("a mechanic").distance(home) < 0.01, "nobody paid him");
+
+    set_damage(&mut app, Broken::default().with(Part::Wheel));
+    wait(&mut app, 0.1);
+    set_damage(&mut app, Broken::default());
+    app.world_mut().write_message(Paid);
+    wait(&mut app, 6.0);
+    let bike = WORKSHOP + Vec2::X * 6.5;
+    let there = mechanic(&mut app).expect("a mechanic").distance(bike);
+    assert!((0.5..1.3).contains(&there), "he kneels {there} m from the bike");
+
+    put_the_bike(&mut app, bike + Vec2::X * 8.0);
+    wait(&mut app, 6.0);
+    assert!(
+        mechanic(&mut app).expect("a mechanic").distance(home) < 0.1,
+        "he stays away from his place"
+    );
+}
+
+#[test]
+fn a_seller_throws_her_arms_up_when_the_player_hits_her_stall() {
+    let mut app = town(12.0, Vec2::ZERO);
+    let (stall, street) = before(&app, BuildingKind::Goods, 4, 0, 5.0).expect("the town has it");
+    put_the_bike(&mut app, street);
+    let start = Instant::now();
+    while highest_hand(&mut app, stall) == 0.0 {
+        assert!(start.elapsed() < LONGEST_LOAD, "the seller never came");
+        app.update();
+    }
+    wait(&mut app, 1.0);
+    assert!(highest_hand(&mut app, stall) < 1.1, "she shouts at nobody");
+    let mut highest = 0.0_f32;
+    for frame in 0..320 {
+        if frame < 50 {
+            let world = app.world_mut();
+            let mut bikes = world.query_filtered::<&mut LinearVelocity, With<Bike>>();
+            let ahead = (stall - street).normalize() * 7.0;
+            bikes.single_mut(world).unwrap().0 = Vec3::new(ahead.x, 0.0, ahead.y);
+        }
+        app.update();
+        highest = highest.max(highest_hand(&mut app, stall));
+    }
+    assert!(highest > 1.2, "her hands only reach {highest} m");
+}
+
+/// How high the hands of the people at this stall are, in metres. 0 before their models are there.
+fn highest_hand(app: &mut App, stall: Vec2) -> f32 {
+    let world = app.world_mut();
+    let mut bones = world.query::<(&Name, &GlobalTransform)>();
+    bones
+        .iter(world)
+        .filter(|(name, _)| name.ends_with("LeftHand") || name.ends_with("RightHand"))
+        .map(|(_, place)| place.translation())
+        .filter(|hand| hand.xz().distance(stall) < 3.0 && hand.xz().distance(stall) > 0.5)
+        .map(|hand| hand.y)
+        .fold(0.0, f32::max)
+}
+
+fn set_damage(app: &mut App, broken: Broken) {
+    let world = app.world_mut();
+    world.query::<&mut Damage>().iter_mut(world).for_each(|mut damage| damage.0 = broken);
+}
+
+fn mechanic(app: &mut App) -> Option<Vec2> {
+    let all = workers(app);
+    all.iter().find(|it| it.0 == Worker::Mechanic).map(|it| it.1.xz())
+}
+
+/// Whether the model of the mechanic is there.
+fn is_shown(app: &mut App) -> bool {
+    let world = app.world_mut();
+    let mut models = world.query_filtered::<(&Model, &ChildOf), With<Shown>>();
+    let bodies: Vec<_> = models
+        .iter(world)
+        .filter(|(model, _)| **model == Model::Worker(Worker::Mechanic))
+        .map(|(_, body)| body.parent())
+        .collect();
+    bodies.iter().any(|&body| world.entity(body).contains::<Going>())
+}
