@@ -37,6 +37,7 @@ use benskin::{
     town_view::TownViewPlugin,
     view::ViewPlugin,
     walking::WalkingPlugin,
+    wares::WaresViewPlugin,
     watering::WateringPlugin,
     watering_view::WateringViewPlugin,
     weather::FirstHour,
@@ -86,7 +87,7 @@ fn bench() -> Result<AppExit, Box<dyn std::error::Error>> {
             ViewPlugin,
             BikeViewPlugin,
             (BikeMotionPlugin, BikeJoinedPlugin),
-            BreakageViewPlugin,
+            (BreakageViewPlugin, WaresViewPlugin),
             // One call takes 15 plugins at most.
             (TownViewPlugin, WeedsPlugin),
             CloudsViewPlugin,
