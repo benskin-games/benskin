@@ -472,7 +472,7 @@ impl Street {
     }
 
     /// The point `along` metres from its start and `across` metres from its middle, on this side.
-    fn place(&self, side: f32, along: f32, across: f32) -> (f32, f32) {
+    pub(crate) fn place(&self, side: f32, along: f32, across: f32) -> (f32, f32) {
         self.point(along, side * across)
     }
 
@@ -483,7 +483,7 @@ impl Street {
     }
 
     /// From this side towards its middle.
-    fn towards(&self, side: f32) -> (f32, f32) {
+    pub(crate) fn towards(&self, side: f32) -> (f32, f32) {
         (side * self.ahead.1, -side * self.ahead.0)
     }
 

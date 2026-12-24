@@ -102,6 +102,10 @@ pub struct Cover {
     pub dust: f32,
     /// Distance from the middle of the nearest road, up to [`Cover::FAR_ACROSS`].
     pub across: f32,
+    /// The same, but negative on one side of the road.
+    pub side: f32,
+    /// Place along the nearest road.
+    pub along: f32,
     /// How well the road is cared for, from 0 to 1. It is 0 where two roads meet.
     pub kept: f32,
 }
@@ -260,18 +264,24 @@ impl Relief {
     /// The same as [`Relief::surface`] without the holes, for a picture of the ground.
     #[must_use]
     pub fn cover(&self, x: f32, z: f32) -> Cover {
-        let bare = Cover { asphalt: -EDGE_SEEN, dust: 1.0, across: Cover::FAR_ACROSS, kept: 0.0 };
+        let far = Cover::FAR_ACROSS;
+        let bare =
+            Cover { asphalt: -EDGE_SEEN, dust: 1.0, across: far, side: far, along: 0.0, kept: 0.0 };
         let Some(seed) = self.seed else { return bare };
         let quality = self.quality(x, z);
         let from = by_quality(ASPHALT, quality) + ASPHALT_EDGE / 2.0;
-        let (mut asphalt, mut nearest, mut second) = (-EDGE_SEEN, bare.across, bare.across);
+        let (mut asphalt, mut nearest, mut second) = (-EDGE_SEEN, far, far);
+        let (mut side, mut along) = (bare.side, bare.along);
         for road in self.roads(x, z) {
             let patch = (patch(seed, road.across, road.along) - from) * EDGE_FROM_NOISE;
-            let side = ASPHALT_HALF_WIDTH - 0.5 - road.across.abs();
+            let inside = ASPHALT_HALF_WIDTH - 0.5 - road.across.abs();
             let share = (road.share - 0.5) * EDGE_FROM_SHARE;
-            asphalt = asphalt.max(patch.min(side).min(share));
+            asphalt = asphalt.max(patch.min(inside).min(share));
             // Beside another road, the middle of this one goes away little by little.
-            let across = road.across.abs() + (1.0 - road.share) * Cover::FAR_ACROSS;
+            let across = road.across.abs() + (1.0 - road.share) * far;
+            if across < nearest {
+                (side, along) = (across.copysign(road.across), road.along);
+            }
             (nearest, second) = (nearest.min(across), second.min(across.max(nearest)));
         }
         for (across, along) in self.built_bumps(x, z) {
@@ -284,6 +294,8 @@ impl Relief {
             asphalt: asphalt.min(EDGE_SEEN),
             dust: dust(seed, x, z),
             across: nearest,
+            side,
+            along,
             kept: smooth(KEPT.0, KEPT.1, quality) * smooth(beside, away, second),
         }
     }
@@ -447,7 +459,7 @@ fn dust(seed: u32, x: f32, z: f32) -> f32 {
 }
 
 /// Smooth noise between -1 and 1, with one random value on each whole number.
-fn noise(seed: u32, x: f32, z: f32) -> f32 {
+pub(crate) fn noise(seed: u32, x: f32, z: f32) -> f32 {
     let (left, back) = (x.floor(), z.floor());
     let (across, along) = (smooth(0.0, 1.0, x - left), smooth(0.0, 1.0, z - back));
     let corner = |dx: f32, dz: f32| random(seed, (left + dx) as i32, (back + dz) as i32);

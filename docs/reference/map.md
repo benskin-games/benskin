@@ -32,8 +32,32 @@ All three go from `z` = -200 to 200. The heavy axis goes on through the new quar
 | End of the road, `z` from -620 to -860 | 0.1 | Open land, where the next neighbourhood will start |
 
 The kiosk stands beside the crossroads, and the workshop beside the main street at `z` = -240. Both
-are off the road. Police checks only appear on the main street, between `z` = -260 and 260. A client
-who runs away stays in the street where they jumped off.
+are off the road. A client who runs away stays in the street where they jumped off.
+
+## Where police checks stand
+
+`crates/sim/src/spots.rs` finds every place where a check can stand. A check never blocks the only
+way: it needs one of these two things.
+
+| Way around | Rule |
+|---|---|
+| Another street | The last crossing is 50 to 138 m before the line, and another way leads past the check. That way takes a careful driver at least 20 seconds longer |
+| Open land | Beside the road out, the officers look 20 m to each side, and the ground reaches 30 m |
+
+On a ride over a road of quality 1, the chance of a check is 35%. It is 5% on a road of quality 0.
+The colleague who warns the driver stands 90 m before the line. The driver has three seconds or more
+between the warning and the last crossing.
+
+Six times out of ten, a second officer waits on the way around, on the fastest way between the two
+crossings. No colleague warns about them. They leave once the driver has answered the first check.
+Beside the road out there is no second officer.
+
+These streets have no place for a first check:
+
+- The market street, the lane, the traders' lane and the quiet lane. They are too short, or the goods
+  take the room.
+- The old quarter, because its lanes bend too often. The driver would see the officers too late.
+- Most of the new quarter, because its blocks are short. Everyone would ride around the check.
 
 Other riders only use the main street. A client can wait anywhere: while the player rides through the
 lanes, the next one waits beside a lane, 60 to 150 metres away.
@@ -82,6 +106,15 @@ changes over 40 metres.
 
 The ground around a bump is level, and a built one has asphalt around it. A bike feels a slope of
 90 cm on the rubber, because its tyres and springs round a short block off. `crates/game/src/bumps.rs` makes both.
+
+## Grass
+
+`crates/sim/src/verge.rs` says how thick the grass is at each place. No grass grows on a road, under a
+building, or where people sweep the ground around their walls. The rest depends on who comes by:
+little beside shops, more beside houses, most on the quiet street and on the road out.
+
+The ground shows it as green patches, up to the horizon. `crates/game/src/weeds.rs` grows tufts on
+them and small stones beside the roads, around the camera only. [Quality](quality.md) says how far.
 
 ## Street lamps
 

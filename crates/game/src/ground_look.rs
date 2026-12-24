@@ -1,9 +1,10 @@
-//! What the ground shows between the corners of its meshes: two small pictures that the game makes
+//! What the ground shows between the corners of its meshes: small pictures that the game makes
 //! when it starts. The shader `wet.wesl` draws asphalt, earth, stones, cracks and paint from them.
 
 use benskin_sim::{
     map::{Area, Map},
     relief::{Cover, Relief, Surface},
+    verge::Verge,
 };
 use bevy::{
     asset::RenderAssetUsages,
@@ -38,6 +39,16 @@ const ANISOTROPY: u16 = 8;
 /// The old paint of a road.
 const PAINT: Color = Color::srgb_u8(0xe6, 0xdc, 0xc3);
 
+/// Pale sand that rain washed to the edge of the asphalt.
+const SAND: Color = Color::srgb_u8(0xda, 0xb6, 0x8a);
+/// The approved green of all leaves.
+pub(crate) const GRASS: Color = Color::srgb_u8(0x3f, 0x7d, 0x3a);
+/// From one dash in the middle of a road to the next, in metres.
+const DASHES: f32 = 9.0;
+/// How far from the middle of a road a texel still says where that middle is, in metres. A byte has
+/// few steps: with a longer reach, the line in the middle would have stairs.
+const BESIDE_THE_MIDDLE: f32 = 2.0;
+
 /// The approved colour of a surface.
 pub(crate) fn surface_color(surface: Surface) -> Color {
     match surface {
@@ -57,6 +68,8 @@ pub(crate) fn palette() -> Land {
         wet_earth: color(Surface::WetEarth),
         asphalt: color(Surface::Asphalt),
         paint: PAINT.to_linear(),
+        sand: SAND.to_linear(),
+        grass: GRASS.to_linear(),
         from: Vec2::ZERO,
         size: Vec2::ZERO,
     }
@@ -73,7 +86,7 @@ pub(crate) fn marks(relief: &Relief, x: f32, z: f32) -> [f32; 2] {
 /// In place of how wet the earth is, where someone painted the asphalt.
 pub(crate) const PAINTED: f32 = -1.0;
 
-/// Makes the two pictures and gives them to the ground.
+/// Makes the pictures and gives them to the ground.
 pub(crate) fn cover_the_ground(
     shape: Res<Shape>,
     town: Res<Town>,
@@ -84,10 +97,11 @@ pub(crate) fn cover_the_ground(
     // A test has nothing to draw with.
     let Some(mut images) = images else { return };
     let Some(mut ground) = materials.get_mut(&earth.0) else { return };
-    let (cover, from, size) = cover(&shape.0, &town.0);
+    let ([cover, lanes], from, size) = cover(&shape.0, &town.0);
     let water = &mut ground.extension;
     (water.land.from, water.land.size) = (from, size);
     water.cover = Some(images.add(cover));
+    water.lanes = Some(images.add(lanes));
     water.grain = Some(images.add(grain()));
 }
 
@@ -115,30 +129,36 @@ fn image(
     image
 }
 
-/// What covers the whole map, with one texel for each metre, the place of the first texel and the
-/// number of texels.
-fn cover(relief: &Relief, map: &Map) -> (Image, Vec2, Vec2) {
+/// What covers the whole map and the paint on it, with one texel for each metre. Then the place of
+/// the first texel and the number of texels.
+fn cover(relief: &Relief, map: &Map) -> ([Image; 2], Vec2, Vec2) {
     let low = map.ground.iter().map(|area| Vec2::from(area.low)).reduce(Vec2::min);
     let high = map.ground.iter().map(|area| Vec2::from(area.high)).reduce(Vec2::max);
     let from = low.unwrap_or_default().floor();
     let size = high.unwrap_or_default().ceil() - from + 1.0;
     let (width, height) = (size.x as usize, size.y as usize);
-    let mut data = vec![0; width * height * 4];
+    let verge = Verge::of(map);
+    let (mut data, mut lanes) = (vec![0; width * height * 4], vec![0; width * height * 4]);
     for top in (0..height).step_by(SQUARE) {
         for left in (0..width).step_by(SQUARE) {
             let (right, bottom) = ((left + SQUARE).min(width), (top + SQUARE).min(height));
             let place = |x: usize, z: usize| (from.x + x as f32, from.y + z as f32);
-            let near = relief.within(&Area { low: place(left, top), high: place(right, bottom) });
+            let area = Area { low: place(left, top), high: place(right, bottom) };
+            let (near, verge) = (relief.within(&area), verge.within(&area));
             for row in top..bottom {
                 for column in left..right {
                     let (x, z) = place(column, row);
                     let at = (row * width + column) * 4;
-                    data[at..at + 4].copy_from_slice(&texel(near.cover(x, z)));
+                    let cover = near.cover(x, z);
+                    data[at..at + 4].copy_from_slice(&texel(cover));
+                    lanes[at..at + 4].copy_from_slice(&lane(cover, verge.grass(x, z)));
                 }
             }
         }
     }
-    (image((width, height), data, 1, ImageSamplerDescriptor::linear()), from, size)
+    let images =
+        [data, lanes].map(|it| image((width, height), it, 1, ImageSamplerDescriptor::linear()));
+    (images, from, size)
 }
 
 /// `wet.wesl` turns these bytes back into a cover.
@@ -148,6 +168,18 @@ fn texel(cover: Cover) -> [u8; 4] {
         byte(0.5 + cover.dust / 2.0),
         byte(cover.across / Cover::FAR_ACROSS),
         byte(cover.kept),
+    ]
+}
+
+/// The place in the lane, and the grass. The dashes are a turn of a circle, because the place along
+/// the road jumps back after each one: between two texels, a cosine and a sine do not.
+fn lane(cover: Cover, grass: f32) -> [u8; 4] {
+    let (sin, cos) = (cover.along / DASHES * std::f32::consts::TAU).sin_cos();
+    [
+        byte(0.5 + cover.side / (2.0 * BESIDE_THE_MIDDLE)),
+        byte(0.5 + cos / 2.0),
+        byte(0.5 + sin / 2.0),
+        byte(grass),
     ]
 }
 
@@ -271,13 +303,17 @@ mod tests {
     #[test]
     fn the_cover_has_a_texel_for_each_metre_of_the_map() {
         let (shape, town) = (Shape::default().0, Town::default().0);
+        let verge = Verge::of(&town);
         let start = std::time::Instant::now();
-        let (image, from, size) = cover(&shape, &town);
+        let ([image, lanes], from, size) = cover(&shape, &town);
         println!("made in {:?}", start.elapsed());
         assert_eq!((from, size), (Vec2::new(-510.0, -860.0), Vec2::new(1_021.0, 1_161.0)));
         for (x, z) in [(0.0, 0.0), (60.0, -150.0), (0.0, -450.0), (120.0, 20.0), (-190.0, 300.0)] {
             let at = (((z - from.y) * size.x + (x - from.x)) * 4.0) as usize;
-            assert_eq!(bytes(&image)[at..at + 4], texel(shape.cover(x, z)), "at {x}, {z}");
+            let cover = shape.cover(x, z);
+            assert_eq!(bytes(&image)[at..at + 4], texel(cover), "at {x}, {z}");
+            let lane = lane(cover, verge.grass(x, z));
+            assert_eq!(bytes(&lanes)[at..at + 4], lane, "at {x}, {z}");
         }
     }
 

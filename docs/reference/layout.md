@@ -3,7 +3,7 @@
 | Path | Holds | Depends on |
 |---|---|---|
 | `crates/sim` | Rules of encounters, the map with its streets and buildings, the shape of the ground, how a bike rides, other moto-taxis, a touch between two bikes, what a hit does to a bench, people and animals who cross, potholes, puddles, goats, weather, client comfort, money, clients who flee, purchases, simulated days, the lines of the passengers, officers, bandits and runaway clients | No engine |
-| `crates/game` | App, bike, clients who get on, pay or flee, the purse and the kiosk, broken parts and the workshop, police checks, other moto-taxis, people and animals who cross, models of animals, passengers and pedestrians that walk, wait, wave, ride and run, with the things they hold, models of the houses, stalls and trees, uneven ground, the asphalt, earth, cracks and paint that it shows, the ground and the town around the bike, speed bumps of asphalt and of rubber, street with potholes, puddles and goats, the bank at the edge of the ground, wooden bench that breaks, street lamps, model of the bike and how it moves, model of the driver on it, light of each hour, sky, rain, splashes, spray and dust, the water that shines on a wet street and on puddles, cameras, input, settings and their page, marks and hints for the thumbs, signs above the clients, texture limits of each tier, frame log | Bevy, Avian, `crates/sim`, `crates/streaming` |
+| `crates/game` | App, bike, clients who get on, pay or flee, the purse and the kiosk, broken parts and the workshop, police checks, other moto-taxis, people and animals who cross, models of animals, passengers and pedestrians that walk, wait, wave, ride and run, with the things they hold, models of the houses, stalls and trees, uneven ground, the asphalt, earth, cracks and paint that it shows, tufts of grass and stones beside the roads, the ground and the town around the bike, speed bumps of asphalt and of rubber, street with potholes, puddles and goats, the bank at the edge of the ground, wooden bench that breaks, street lamps, model of the bike and how it moves, model of the driver on it, light of each hour, sky, rain, splashes, spray and dust, the water that shines on a wet street and on puddles, cameras, input, settings and their page, marks and hints for the thumbs, signs above the clients, texture limits of each tier, frame log | Bevy, Avian, `crates/sim`, `crates/streaming` |
 | `crates/game/assets` | The clean models with the other coats of the zebu, and `SOURCES.txt`: where each one comes from. `just` adds [the font](#the-settings-page) | `benskin-assets` |
 | `crates/streaming` | [Texture streaming](texture-streaming.md), and what is near the viewer. Knows nothing about Benskin | Bevy |
 | `crates/bake` | The tool that turns each texture into every size, with BC7 and ETC2 encoders | Bevy, for PNG and KTX2 |
@@ -11,9 +11,34 @@
 | `crates/updater` | Desktop updates | Velopack |
 | `android/` | Hand-written Gradle project for the Android APK | Android SDK, NDK, Gradle |
 | `data/tariffs.toml` | Every price and duration | Nothing |
-| `web`, `Trunk.toml` | The page that hosts the browser version, its loading bar and messages, and how it is built | Trunk |
-| `scripts` | The checks of the size of each build and of the models' source file, the message when the browser game stops, the comparison of two bench reports, the budget check and the history of the nightly bench, the version, date and commit on its page, the test of a desktop update, the download of the font, and the Android build | Node, cargo-ndk, Gradle |
+| `web`, `Trunk.toml` | The page that hosts the browser version, its loading bar and messages, the privacy page, and how it is built | Trunk |
+| `scripts` | The checks of the size of each build and of the models' source file, the message when the browser game stops, the comparison of two bench reports, the budget check and the history of the nightly bench, the version, date and commit on its page, the length of the store texts, the test of a desktop update, the download of the font, the download of Blender for the daily build, and the Android build | Node, cargo-ndk, Gradle |
+| `docs/stores` | Drafts of the store texts, forms and image lists | Nothing |
 | `docs/decisions` | Architecture decisions | Nothing |
+
+## Ports and adapters
+
+Each part knows only the parts above it. [Decision 0005](../decisions/0005-give-the-game-ports-and-adapters.md)
+says why.
+
+| Part | Folder in `crates/game/src` | Holds |
+|---|---|---|
+| Rules | None: they are in `crates/sim` | What the game decides, without an engine |
+| Ports | `ports` | What the game asks of the device, as traits: keep a text, fill the screen |
+| Adapters | `adapters` | One answer for each device: a file, the storage of a browser, the memory of a test |
+| Play | `play` | What moves. It calls the rules, and never what draws |
+| Show | `show` | What the player sees, hears and touches |
+| Root | `app.rs`, `lib.rs`, `bin` | Picks the adapters and joins the plugins |
+
+The folders do not exist yet: today every module is in `crates/game/src`. The files move there one area at
+a time. `crates/streaming` already has this shape.
+
+A file of code has 400 lines at most. `just lengths` fails on a longer one. The files that are still
+longer are in `scripts/long-files.txt`, and none may join them. To split a file:
+
+- cut by what each part does, never by a number of lines;
+- keep the public names where they were, with `pub use`;
+- put long tests in a `tests.rs` beside the code.
 
 ## Features of `crates/game`
 
@@ -79,6 +104,22 @@ Looking around never changes where the bike goes. The camera glides around the b
 distance. Two seconds after the last look input, it comes back gently behind the moving bike.
 While the bike is stopped, the camera stays where the player left it. A wall or the ground in
 the way brings the camera closer instead.
+
+## Animals who chase
+
+| Animal | Chases | Top speed | How to get away |
+|---|---|---|---|
+| Stray dog | Bikes, also those of other riders | 34 km/h | Ride faster, or stop |
+| Goat | The same | 27 km/h | The same |
+| Hen | People on foot | 15 km/h | Nobody does |
+
+A dog or a goat first looks at the bike, and runs once it has passed. A bite makes the bike wobble and
+slow down a little, and the animal takes a scrap of trousers home. It costs no money, breaks nothing,
+and the client does not mind. A hen goes for whoever comes too close, and sometimes for someone who only
+stands near. Then people run across the road.
+
+The rule and its numbers are in `crates/sim/src/chase.rs`. The animals live beside the streets of the
+neighbourhood, never on the open road.
 
 ## Cameras
 
@@ -181,7 +222,7 @@ The game draws one button, and the map.
 
 ## Who speaks
 
-One person speaks at a time. The lines are in `crates/sim/src/story.rs`. The three versions of a joke
+One person speaks at a time. The lines are in `crates/sim/src/story`, in one file for each person. The three versions of a joke
 follow each other. A line that waits for a local confirmation (`unsure`) is never said.
 
 | Who | When |

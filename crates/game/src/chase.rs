@@ -1,0 +1,228 @@
+//! Dogs and goats who run after bikes and bite, and hens who go for people. Their rule is in
+//! `benskin_sim::chase`.
+//!
+//! They are not in `SimulationPlugin`: without this plugin, no animal has a temper.
+
+use avian3d::prelude::*;
+use benskin_sim::{
+    chase::{self as rule, Animal, Beast, Event, Home, Kind, Phase, Prey},
+    map::Lot,
+};
+use benskin_streaming::domain::near::Band;
+use bevy::prelude::*;
+
+use crate::{
+    bike::{self, Bike, Motorbike, Wobbling},
+    crossing::{self, Crosser, Crossing, RealBike},
+    ground::{Shape, Town},
+};
+
+/// Distance to the player under which an animal is there and acts, and distance over which nobody
+/// sees it, in metres.
+const NEAR: Band = Band { enter: 80.0, leave: 95.0 };
+/// How fast an animal turns, per second.
+const TURNING: f32 = 12.0;
+
+/// Which animals have a temper.
+#[derive(Resource, Debug, Clone, Copy, PartialEq, Eq)]
+pub struct Beasts {
+    /// The same seed always puts the same animals at the same places. Without one, there are none.
+    pub seed: Option<u64>,
+}
+
+impl Beasts {
+    /// None at all.
+    pub const EMPTY: Self = Self { seed: None };
+}
+
+impl Default for Beasts {
+    fn default() -> Self {
+        Self { seed: Some(2412) }
+    }
+}
+
+/// An animal that runs after others.
+#[derive(Component)]
+pub struct Chaser {
+    animal: Animal,
+    /// The houses and trunks that it can reach.
+    walls: Vec<Lot>,
+    near: bool,
+}
+
+impl Chaser {
+    /// Which animal it is.
+    #[must_use]
+    pub fn beast(&self) -> Beast {
+        self.animal.beast()
+    }
+
+    /// What it does now.
+    #[must_use]
+    pub fn phase(&self) -> Phase {
+        self.animal.phase()
+    }
+
+    /// Whether it has a scrap of trousers in its mouth.
+    #[must_use]
+    pub fn has_cloth(&self) -> bool {
+        self.animal.has_cloth()
+    }
+}
+
+/// An animal starts to run after someone.
+#[derive(Message, Debug, Clone, Copy, PartialEq, Eq)]
+pub struct Chased {
+    /// Which animal.
+    pub by: Beast,
+    /// The one who runs away.
+    pub who: Entity,
+}
+
+/// An animal bites someone. Nobody is hurt.
+#[derive(Message, Debug, Clone, Copy, PartialEq)]
+pub struct Bitten {
+    /// Which animal.
+    pub by: Beast,
+    /// The one without a piece of their trousers.
+    pub who: Entity,
+    /// Where the animal is.
+    pub at: Vec3,
+}
+
+/// Puts animals with a temper beside the streets.
+pub struct ChasePlugin;
+
+impl Plugin for ChasePlugin {
+    fn build(&self, app: &mut App) {
+        app.init_resource::<Beasts>()
+            .add_message::<Chased>()
+            .add_message::<Bitten>()
+            .add_systems(PostStartup, spawn.after(crossing::spawn))
+            .add_systems(
+                FixedUpdate,
+                (hunt, flee, wobble).chain().after(crossing::cross).before(bike::drive),
+            );
+    }
+}
+
+fn spawn(
+    mut commands: Commands,
+    beasts: Res<Beasts>,
+    town: Res<Town>,
+    shape: Res<Shape>,
+    crossings: Query<&Crossing>,
+) {
+    let Some(seed) = beasts.seed else { return };
+    let mut parties: Vec<_> = crossings.iter().map(|it| (it.kind(), it.along())).collect();
+    parties.sort_by(|one, other| one.1.total_cmp(&other.1));
+    let walls = rule::walls(&town.0);
+    for (number, home) in (1..).zip(rule::homes(&town.0, seed, &parties)) {
+        commands.spawn(chaser(&shape, home, seed ^ number, &walls));
+    }
+}
+
+/// An animal at home.
+pub fn chaser(shape: &Shape, home: Home, seed: u64, walls: &[Lot]) -> impl Bundle {
+    let (x, z) = home.at;
+    let within_reach = |wall: &&Lot| wall.distance(x, z) < rule::farthest();
+    let animal = Animal::new(home, seed);
+    let place = place(shape, &animal);
+    let walls = walls.iter().filter(within_reach).copied().collect();
+    let name = Name::new(format!("Angry {:?}", home.beast));
+    (name, Chaser { animal, walls, near: false }, place, Visibility::Hidden)
+}
+
+/// Where a body is and looks. Its middle is half its height above the ground.
+fn place(shape: &Shape, animal: &Animal) -> Transform {
+    let ((x, z), towards) = (animal.at(), animal.facing());
+    let height = shape.0.height(x, z) + animal.beast().size()[1] / 2.0;
+    Transform::from_xyz(x, height, z).looking_to(Vec3::new(towards.0, 0.0, towards.1), Vec3::Y)
+}
+
+type Rider = (Entity, &'static Transform, &'static LinearVelocity);
+type Body = (&'static mut Chaser, &'static mut Transform, &'static mut Visibility);
+
+fn flat(way: Vec3) -> (f32, f32) {
+    (way.x, way.z)
+}
+
+/// Lets every animal near the player act, and shows where it is.
+pub(crate) fn hunt(
+    time: Res<Time>,
+    shape: Res<Shape>,
+    player: Single<&Transform, (With<Bike>, Without<Chaser>)>,
+    bikes: Query<Rider, (RealBike, Without<Chaser>)>,
+    people: Query<(Entity, &Crosser, &Transform), Without<Chaser>>,
+    mut chasers: Query<Body>,
+    (mut chased, mut bitten): (MessageWriter<Chased>, MessageWriter<Bitten>),
+) {
+    let seconds = time.delta_secs();
+    let player = player.translation;
+    let riders = bikes.iter().map(|(rider, place, velocity)| Prey {
+        id: rider.to_bits(),
+        kind: Kind::Bike,
+        at: flat(place.translation),
+        velocity: flat(velocity.0),
+        ahead: flat(bike::heading(place)),
+    });
+    let on_foot = people.iter().filter(|(_, crosser, _)| crosser.who.is_person());
+    let on_foot = on_foot.map(|(who, _, place)| Prey {
+        id: who.to_bits(),
+        kind: Kind::Person,
+        at: flat(place.translation),
+        velocity: (0.0, 0.0),
+        ahead: flat(*place.forward()),
+    });
+    let prey: Vec<_> = riders.chain(on_foot).collect();
+    for (mut chaser, mut body, mut visibility) in &mut chasers {
+        let Chaser { animal, walls, near } = &mut *chaser;
+        let was_near = *near;
+        *near = NEAR.is_near(was_near, player.xz().distance(body.translation.xz()));
+        if !*near {
+            if was_near {
+                visibility.set_if_neq(Visibility::Hidden);
+                animal.go_home();
+                *body = place(&shape, animal);
+            }
+            continue;
+        }
+        visibility.set_if_neq(Visibility::Inherited);
+        let beast = animal.beast();
+        let is_free = |(x, z): (f32, f32)| !walls.iter().any(|wall| wall.contains(x, z));
+        let event = animal.step(&prey, is_free, seconds);
+        let next = place(&shape, animal);
+        match event {
+            Some(Event::Chases(id)) => {
+                chased.write(Chased { by: beast, who: Entity::from_bits(id) });
+            }
+            Some(Event::Bites(id)) => {
+                let who = Entity::from_bits(id);
+                bitten.write(Bitten { by: beast, who, at: next.translation });
+            }
+            None => {}
+        }
+        let blend = 1.0 - (-TURNING * seconds).exp();
+        *body = next.with_rotation(body.rotation.slerp(next.rotation, blend));
+    }
+}
+
+/// People run from an angry hen, and the rest of their party with them.
+fn flee(mut chased: MessageReader<Chased>, mut crossings: Query<&mut Crossing>) {
+    for chase in chased.read() {
+        crossings.iter_mut().for_each(|mut party| party.flee(chase.who));
+    }
+}
+
+type Shaken = (&'static Transform, &'static mut LinearVelocity, &'static mut Wobbling);
+
+/// A bite pulls on a bike and shakes its handlebars.
+fn wobble(mut bitten: MessageReader<Bitten>, mut bikes: Query<Shaken, With<Motorbike>>) {
+    for bite in bitten.read() {
+        let Ok((bike, mut velocity, mut wobbling)) = bikes.get_mut(bite.who) else { continue };
+        let ahead = bike::heading(bike);
+        let slower = rule::tug(velocity.dot(ahead));
+        velocity.0 -= ahead * slower;
+        wobbling.0 = rule::wobble((bite.at - bike.translation).dot(*bike.right()) < 0.0);
+    }
+}

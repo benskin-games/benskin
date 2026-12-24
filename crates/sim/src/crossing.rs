@@ -57,6 +57,8 @@ const CROSSROADS: f32 = 14.0;
 const APART: f32 = 12.0;
 /// How many places a party tries in its part of the street, and then in the rest.
 const TRIES: u8 = 60;
+/// Share of their pace at which people run away from an angry hen.
+const FLEES: f32 = 2.6;
 /// How long a hen runs, walks or stands before it changes its mind.
 const CHANGES_MIND: f32 = 0.7;
 
@@ -98,10 +100,10 @@ impl Kind {
             ],
             Self::Herd => &[
                 (Who::Zebu, 0.0, -0.9, 0.0),
-                (Who::Zebu, 0.6, 0.9, 0.0),
-                (Who::Zebu, 2.2, -0.8, 0.0),
-                (Who::Zebu, 2.8, 1.0, 0.0),
-                (Who::Herder, 4.2, 0.0, 0.0),
+                (Who::Zebu, 0.7, 0.9, 0.0),
+                (Who::Zebu, 2.5, -0.8, 0.0),
+                (Who::Zebu, 3.2, 1.0, 0.0),
+                (Who::Herder, 4.8, 0.0, 0.0),
             ],
             Self::Hens => &[
                 (Who::Hen, 0.0, 0.0, 0.0),
@@ -111,6 +113,11 @@ impl Kind {
             ],
             Self::Handcart => &[(Who::Handcart, 0.0, 0.0, 0.0)],
         }
+    }
+
+    /// Whether there are people in it whose hands are free to run.
+    pub(crate) fn has_people(self) -> bool {
+        matches!(self, Self::Walker | Self::Pupils | Self::ChildrenAtPlay)
     }
 
     /// From the middle of the road to the first who waits, to their middle.
@@ -130,7 +137,7 @@ impl Kind {
 
     /// The ground that a party needs when it crosses the main street at `along`: the road, and room
     /// to wait on both sides.
-    fn ground(self, along: f32) -> Area {
+    pub(crate) fn ground(self, along: f32) -> Area {
         Area::around((0.0, along), (self.front() + self.depth() + self.longest(), WAITING_ROOM))
     }
 
@@ -174,7 +181,9 @@ impl Who {
             Self::LeadingPupil | Self::Pupil => [0.35, 1.4, 0.4],
             Self::Child => [0.35, 1.2, 0.4],
             Self::Ball => [0.24, 0.24, 0.24],
-            Self::Zebu => [2.0, 1.4, 0.7],
+            // As high at the shoulder as the zebus of Cameroon, 1.3 to 1.4 m: a Goudali is a
+            // little lower, and a Bororo a little higher.
+            Self::Zebu => [2.3, 1.6, 0.8],
             Self::Hen => [0.4, 0.4, 0.25],
             Self::Chick => [0.16, 0.16, 0.12],
             Self::Handcart => [2.7, 1.35, 1.2],
@@ -198,7 +207,7 @@ impl Who {
             Self::Adult | Self::LeadingPupil | Self::Pupil => 1.4,
             Self::Child => 2.6,
             Self::Ball => 3.0,
-            Self::Zebu | Self::Herder => 1.0,
+            Self::Zebu | Self::Herder => 1.15,
             Self::Hen | Self::Chick => 1.6,
             Self::Handcart => 0.9,
         }
@@ -318,7 +327,7 @@ pub struct Member {
     aside: f32,
     /// How much later than the first of the party they start.
     later: f32,
-    /// A hen's share of its pace, until it changes its mind.
+    /// Share of their pace: a hen's until it changes its mind, and that of people who flee.
     hurry: f32,
 }
 
@@ -402,6 +411,15 @@ impl Party {
     #[must_use]
     pub fn faces(&self) -> Option<f32> {
         (!matches!(self.phase, Phase::Rests(_))).then_some(-self.side)
+    }
+
+    /// An angry hen is after one of them: they all run to the other side. They still look before
+    /// they step on the road.
+    pub fn flee(&mut self) {
+        if let Phase::Rests(_) = self.phase {
+            self.phase = Phase::Rests(0.0);
+        }
+        self.members.iter_mut().for_each(|member| member.hurry = FLEES);
     }
 
     /// Lets everyone act for some `seconds`. Returns the bike that someone had to jump away from.
@@ -533,6 +551,7 @@ impl Party {
             self.phase = Phase::Rests(4.0 + self.rng.f32() * 8.0);
             for member in &mut self.members {
                 member.behind = depth - member.behind;
+                member.hurry = 1.0;
             }
         }
     }
@@ -587,8 +606,8 @@ pub fn places(map: &Map, seed: u64, count: u8, half_length: f32, clear: f32) -> 
     places
 }
 
-/// The ground of the map where nobody waits to cross.
-fn taken(map: &Map) -> Vec<Lot> {
+/// The ground of the map where nobody waits to cross, and no animal lives.
+pub(crate) fn taken(map: &Map) -> Vec<Lot> {
     let mut taken: Vec<_> = map.buildings().into_iter().map(|building| building.area).collect();
     let posts = map.lamps().into_iter().map(|lamp| Area::around(lamp.at, (0.5, 0.5)));
     let objects = map.objects();
@@ -676,6 +695,25 @@ mod tests {
                 })
             })
         })
+    }
+
+    #[test]
+    fn people_who_flee_cross_faster_and_calm_down_on_the_other_side() {
+        let crossing_time = |flees: bool| {
+            let mut party = Party::new(Kind::Walker, 3);
+            if flees {
+                party.flee();
+            }
+            let from = party.side;
+            let steps = (0..64 * 60).take_while(|_| {
+                party.step(&[], STEP);
+                party.side == from
+            });
+            (steps.count() as f32 * STEP, party.members[0].hurry)
+        };
+        let ((calm, _), (fled, hurry)) = (crossing_time(false), crossing_time(true));
+        assert!(fled < 0.6 * calm, "{fled} s against {calm} s");
+        assert_eq!(hurry, 1.0);
     }
 
     #[test]
@@ -809,8 +847,8 @@ mod tests {
             let zebus: Vec<_> = party.members().iter().filter(|it| it.who == Who::Zebu).collect();
             for (at, one) in zebus.iter().enumerate() {
                 for other in &zebus[at + 1..] {
-                    let apart = (one.across - other.across).abs() >= 1.99
-                        || (one.along - other.along).abs() >= 0.7;
+                    let apart = (one.across - other.across).abs() >= one.who.size()[0] - 0.01
+                        || (one.along - other.along).abs() >= one.who.size()[2];
                     assert!(apart, "{one:?} is in {other:?}");
                 }
             }
