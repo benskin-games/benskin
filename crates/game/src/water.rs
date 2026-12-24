@@ -1,5 +1,6 @@
 //! The water on the street: how it moves when something touches it, and what it mirrors.
 
+use benskin_sim::quality::Level;
 use bevy::{
     asset::{RenderAssetUsages, embedded_asset, embedded_path},
     image::{ImageAddressMode, ImageSampler, ImageSamplerDescriptor},
@@ -194,7 +195,8 @@ fn find_riders(
 
 /// Only a strong enough chip draws the street twice.
 fn choose(tier: Option<Res<QualityChoice>>, mut mirror: ResMut<Mirror>) {
-    mirror.is_on = tier.is_some_and(|tier| !tier.level().is_light());
+    mirror.is_on = tier.as_ref().is_some_and(|tier| !tier.level().is_light());
+    mirror.shows_copies = tier.is_some_and(|tier| tier.level() == Level::Medium);
 }
 
 /// A smaller change of the weather is not seen, and costs an upload.

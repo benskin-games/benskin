@@ -205,7 +205,8 @@ fn dress(
                     Transform::from_translation(at).with_rotation(around),
                 ));
             }
-            if let Some(cloth) = looks.cloth.get(&look) {
+            // `light_the_cloth` gives it the shape of the copy that shows.
+            if let Some([cloth, _]) = looks.cloth.get(&look) {
                 thing.spawn((
                     LitCloth,
                     VisibilityRange::abrupt(0.0, CLOTH_SHINES_UP_TO),
@@ -222,14 +223,25 @@ fn dress(
 
 fn light_the_cloth(
     light: Option<Res<StreetLight>>,
-    looks: Option<Res<Looks>>,
+    made: Option<(Res<Looks>, Res<Better>)>,
+    (choice, asked): (Option<Res<QualityChoice>>, Res<ModelDetail>),
     mut materials: ResMut<Assets<StandardMaterial>>,
-    mut cloths: Query<&mut Visibility, With<LitCloth>>,
+    things: Query<&Look>,
+    mut cloths: Query<(&ChildOf, &mut Mesh3d, &mut Visibility), With<LitCloth>>,
 ) {
-    let (Some(light), Some(looks)) = (light, looks) else { return };
+    let (Some(light), Some((looks, better))) = (light, made) else { return };
+    let grade = Grade::of(quality::now(choice), *asked);
     let shown = if light.lamps > 0.0 { Visibility::Inherited } else { Visibility::Hidden };
-    for mut visibility in &mut cloths {
+    for (thing, mut mesh, mut visibility) in &mut cloths {
         visibility.set_if_neq(shown);
+        let Ok(look) = things.get(thing.parent()) else { continue };
+        let Some([plain, round]) = looks.cloth.get(look) else { continue };
+        // Any other light would lie partly under the cloth.
+        let is_round = grade == Grade::Round && better.copy(*look, grade).is_some();
+        let right = if is_round { round } else { plain };
+        if mesh.0 != *right {
+            mesh.0 = right.clone();
+        }
     }
     if (light.is_changed() || looks.is_added())
         && let Some(mut shine) = materials.get_mut(&looks.shine)
