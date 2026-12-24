@@ -4,13 +4,21 @@
 //! Until a model is loaded, when it is missing, and far away on the lowest tier, a plain shape stands
 //! in for it.
 
-use std::{f32::consts::FRAC_PI_2, time::Duration};
+use std::{
+    f32::consts::FRAC_PI_2,
+    sync::{Mutex, PoisonError},
+    time::Duration,
+};
 
 use avian3d::prelude::LinearVelocity;
 use benskin_sim::quality::Level;
 use bevy::{
-    animation::RepeatAnimation, asset::AssetLoadFailedEvent, gltf::Gltf,
-    platform::collections::HashMap, prelude::*, world_serialization::WorldInstanceReady,
+    animation::RepeatAnimation,
+    asset::AssetLoadFailedEvent,
+    gltf::Gltf,
+    platform::collections::{HashMap, HashSet},
+    prelude::*,
+    world_serialization::WorldInstanceReady,
 };
 
 use crate::{
@@ -300,14 +308,21 @@ struct Ready {
 #[derive(Resource, Default)]
 pub(crate) struct Models {
     files: HashMap<Model, Handle<Gltf>>,
+    /// Asked for, and not loading yet.
+    wanted: Mutex<HashSet<Model>>,
     ready: HashMap<Model, Ready>,
     coats: HashMap<(Model, usize), Handle<StandardMaterial>>,
 }
 
 impl Models {
-    /// Whether the file of this model is loaded.
-    pub(crate) fn is_ready(&self, model: Model) -> bool {
-        self.ready.contains_key(&model)
+    /// Whether the file of this model is loaded. The first ask starts to load it: a browser must not
+    /// download, or keep in memory, someone whom the player never meets.
+    pub(crate) fn ask_for(&self, model: Model) -> bool {
+        let is_ready = self.ready.contains_key(&model);
+        if !is_ready && !self.files.contains_key(&model) {
+            self.wanted.lock().unwrap_or_else(PoisonError::into_inner).insert(model);
+        }
+        is_ready
     }
 
     /// The place of a movement in the graph of a model.
@@ -322,10 +337,11 @@ pub struct WalkingPlugin;
 impl Plugin for WalkingPlugin {
     fn build(&self, app: &mut App) {
         app.init_resource::<Models>()
-            .add_systems(Startup, load)
             .add_systems(
                 Update,
-                load.run_if(resource_exists_and_changed::<QualityChoice>).before(prepare),
+                (load, load_again.run_if(resource_exists_and_changed::<QualityChoice>))
+                    .chain()
+                    .before(prepare),
             )
             .add_systems(
                 FixedUpdate,
@@ -355,10 +371,28 @@ impl Plugin for WalkingPlugin {
     }
 }
 
-/// Asks for the files of this tier. A model keeps the file of the last tier until its own is there.
-fn load(assets: Res<AssetServer>, tier: Option<Res<QualityChoice>>, mut models: ResMut<Models>) {
+/// Loads the file of each model that just came, or that someone asked for.
+fn load(
+    assets: Res<AssetServer>,
+    tier: Option<Res<QualityChoice>>,
+    mut models: ResMut<Models>,
+    new: Query<&Model, Added<Model>>,
+) {
     let level = tier.map(|tier| tier.level());
-    models.files = Model::all().map(|model| (model, assets.load(model.file_on(level)))).collect();
+    let models = &mut *models;
+    let mut wanted =
+        std::mem::take(models.wanted.get_mut().unwrap_or_else(PoisonError::into_inner));
+    wanted.extend(&new);
+    for model in wanted {
+        models.files.entry(model).or_insert_with(|| assets.load(model.file_on(level)));
+    }
+}
+
+/// Loads the files of the new tier. A model keeps the file of the last tier until its own is there.
+fn load_again(assets: Res<AssetServer>, tier: Res<QualityChoice>, mut models: ResMut<Models>) {
+    for (model, file) in &mut models.files {
+        *file = assets.load(model.file_on(Some(tier.level())));
+    }
 }
 
 fn tell_what_is_missing(mut failures: MessageReader<AssetLoadFailedEvent<Gltf>>) {

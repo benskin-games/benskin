@@ -79,3 +79,14 @@ test("the browser build fails over the limit for the first load, and over the li
   assert.match(heavyRide.stderr, /in all is 252\.\d MB, over the limit of 250\.0 MB/);
   assert.doesNotMatch(heavyRide.stderr, /first load/);
 });
+
+test("someone who walks loads when they first appear, and the goat with the street", (t) => {
+  const { status, stdout } = run("web-size.mjs", folder(t, {
+    "assets/models/bike.glb": "bike", "assets/models/goat.glb": "goat", "assets/models/zebu.glb": "zebu", "assets/models/zebu-brown-small.png": "coat",
+  }));
+  assert.equal(status, 0);
+  assert.match(stdout, /models\/bike\.glb/);
+  assert.match(stdout, /models\/goat\.glb/);
+  assert.doesNotMatch(stdout, /models\/zebu/);
+  assert.match(stdout, /someone first appears: 2 files/);
+});
