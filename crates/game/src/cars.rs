@@ -5,7 +5,9 @@
 
 use avian3d::prelude::*;
 use benskin_sim::{
-    cars::{self as rule, BESIDE, Crosses, Driver, InFront, Lane, SEES, gives_way, stops_for},
+    cars::{
+        self as rule, BESIDE, Crosses, DRIVES, Driver, InFront, Lane, SEES, gives_way, stops_for,
+    },
     crossing as people,
     map::VehicleKind,
 };
@@ -19,8 +21,6 @@ use crate::{
     hazard::Goat,
 };
 
-/// What drives, one of each.
-const KINDS: [VehicleKind; 3] = [VehicleKind::Taxi, VehicleKind::Minibus, VehicleKind::Car];
 /// How far the wheels are from the middle of a car, along it, in metres.
 const WHEELS: f32 = 1.3;
 /// The feeler in front of a car: how high above the road it starts, how high it is and how long, in
@@ -40,7 +40,7 @@ pub struct Cars {
 
 impl Default for Cars {
     fn default() -> Self {
-        Self { seed: 237, count: KINDS.len() as u8 }
+        Self { seed: 237, count: DRIVES.len() as u8 }
     }
 }
 
@@ -124,7 +124,7 @@ fn spawn(mut commands: Commands, cars: Res<Cars>, town: Res<Town>) {
         crossings: town.0.crossings().into_iter().filter(|it| it.0 == 0.0).collect(),
         rng: Rng::with_seed(cars.seed),
     });
-    for kind in KINDS.into_iter().take(cars.count.into()) {
+    for kind in DRIVES.into_iter().take(cars.count.into()) {
         let (length, width, height) = kind.size();
         // Its foot is above the road, or it would push the ground.
         let solid = Collider::cuboid(width, height - 0.2, length);

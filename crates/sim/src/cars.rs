@@ -8,8 +8,11 @@ use fastrand::Rng;
 
 use crate::{
     crossing::Who,
-    map::{Life, Map, Street},
+    map::{Life, Map, Street, VehicleKind},
 };
+
+/// What drives, one of each. Each one leaves half of the road free.
+pub const DRIVES: [VehicleKind; 3] = [VehicleKind::Taxi, VehicleKind::Minibus, VehicleKind::Car];
 
 /// From the middle of the road to the middle of a car.
 pub const LINE: f32 = 2.2;
@@ -288,7 +291,7 @@ mod tests {
 
     #[test]
     fn half_of_the_road_is_free_beside_every_car() {
-        for kind in crate::map::VehicleKind::ALL {
+        for kind in DRIVES {
             let (_, width, _) = kind.size();
             assert!(LINE - width / 2.0 > 0.9, "{kind:?} is over the middle");
             assert!(LINE + width / 2.0 < HALF_WIDTH, "{kind:?} is beside the road");
