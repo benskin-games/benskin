@@ -26,18 +26,21 @@ export default function loader() {
 // A browser keeps a page silent until the player touches it or presses a key, and the game opens
 // its sound before that. A page in the background goes silent too: only its picture stops by itself.
 function letTheGameBeHeard() {
-  const Original = window.AudioContext;
-  if (!Original) return;
-  const opened = [];
-  window.AudioContext = class extends Original {
-    constructor(...options) {
-      super(...options);
-      opened.push(this);
-    }
+  const { prototype } = window.AudioContext ?? {};
+  if (!prototype) return;
+  // The game already holds the class when this runs, so only its methods can still be changed.
+  const opened = new Set();
+  const { resume } = prototype;
+  prototype.resume = function () {
+    opened.add(this);
+    return resume.call(this);
   };
   const follow = () => {
     for (const context of opened) {
-      if (context.state === "closed") continue;
+      if (context.state === "closed") {
+        opened.delete(context);
+        continue;
+      }
       // Before the first touch the browser refuses, and the next touch asks again.
       (document.hidden ? context.suspend() : context.resume()).catch(() => {});
     }
