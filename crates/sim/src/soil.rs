@@ -34,6 +34,24 @@ impl Soil {
         Self::PaleSand,
         Self::CrackedClay,
     ];
+
+    /// The share of the rain that it drinks, from 0 to 1. The rest stands on it or runs off.
+    ///
+    /// Someone measured the clay and the gravelly earth near Maroua under artificial rain. The
+    /// others are guesses from how sandy or dense they are: `docs/reference/soils.md`.
+    #[must_use]
+    pub fn drinks(self) -> f32 {
+        match self {
+            Self::Laterite => 0.52,
+            Self::RedClay => 0.3,
+            // The ground water of the valley leaves no room.
+            Self::ValleyClay => 0.1,
+            Self::CoastSand => 0.85,
+            Self::Volcanic => 0.8,
+            Self::PaleSand => 0.95,
+            Self::CrackedClay => 0.36,
+        }
+    }
 }
 
 /// How many kinds of earth one map can have.
@@ -124,6 +142,16 @@ mod tests {
             let change = sand(x) - sand(x + 1.0);
             assert!((0.0..0.06).contains(&change), "{change} at {x}");
         }
+    }
+
+    #[test]
+    fn sand_drinks_the_rain_and_clay_keeps_it_on_top() {
+        let drinks = |soils: &[Soil]| soils.iter().map(|soil| soil.drinks()).collect::<Vec<_>>();
+        let clays = drinks(&[Soil::RedClay, Soil::ValleyClay, Soil::CrackedClay]);
+        let open = drinks(&[Soil::CoastSand, Soil::PaleSand, Soil::Volcanic]);
+        let gravel = Soil::Laterite.drinks();
+        assert!(clays.iter().all(|&clay| (0.0..gravel).contains(&clay)), "{clays:?}");
+        assert!(open.iter().all(|&sand| sand > gravel && sand <= 1.0), "{open:?}");
     }
 
     #[test]

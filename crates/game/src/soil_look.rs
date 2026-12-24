@@ -26,6 +26,8 @@ pub(crate) struct Look {
     pub(crate) mud: Vec4,
     /// The colour of its stones or spots, then how soft it is: 1 for sand that blows.
     pub(crate) stone: Vec4,
+    /// The share of the rain that it drinks, then nothing.
+    pub(crate) rain: Vec4,
 }
 
 /// A colour with a share in place of its alpha.
@@ -36,48 +38,56 @@ fn with(color: Color, share: f32) -> Vec4 {
 /// How a kind of earth looks.
 pub(crate) fn look(soil: Soil) -> Look {
     let rgb = Color::srgb_u8;
+    let rain = Vec4::X * soil.drinks();
     match soil {
         Soil::Laterite => Look {
             loose: with(surface_color(Surface::Dust), 1.0),
             firm: with(surface_color(Surface::RedEarth), 0.15),
             mud: with(surface_color(Surface::WetEarth), 0.05),
             stone: with(rgb(0x73, 0x35, 0x29), 0.2),
+            rain,
         },
         Soil::RedClay => Look {
             loose: with(rgb(0xb3, 0x65, 0x3d), 0.15),
             firm: with(rgb(0x9a, 0x48, 0x32), 0.05),
             mud: with(rgb(0x71, 0x38, 0x20), 0.35),
             stone: with(rgb(0xb7, 0x62, 0x48), 0.1),
+            rain,
         },
         Soil::ValleyClay => Look {
             loose: with(rgb(0xa7, 0x90, 0x72), 0.3),
             firm: with(rgb(0x87, 0x77, 0x64), 0.0),
             mud: with(rgb(0x4f, 0x46, 0x3e), 0.6),
             stone: with(rgb(0x8c, 0x51, 0x36), 0.1),
+            rain,
         },
         Soil::CoastSand => Look {
             loose: with(rgb(0xac, 0x8f, 0x67), 0.1),
             firm: with(rgb(0x9b, 0x72, 0x36), 0.0),
             mud: with(rgb(0x59, 0x44, 0x2c), 0.0),
             stone: with(rgb(0xd6, 0xc6, 0xaf), 0.8),
+            rain,
         },
         Soil::Volcanic => Look {
             loose: with(rgb(0x6e, 0x5d, 0x4b), 0.8),
             firm: with(rgb(0x54, 0x45, 0x35), 1.0),
             mud: with(rgb(0x37, 0x30, 0x29), 0.0),
             stone: with(rgb(0x68, 0x5f, 0x55), 0.1),
+            rain,
         },
         Soil::PaleSand => Look {
             loose: with(rgb(0xc2, 0xaa, 0x8b), 0.05),
             firm: with(rgb(0xa7, 0x90, 0x72), 0.0),
             mud: with(rgb(0x73, 0x5c, 0x41), 0.0),
             stone: with(rgb(0xac, 0x8f, 0x67), 1.0),
+            rain,
         },
         Soil::CrackedClay => Look {
             loose: with(rgb(0x9b, 0x92, 0x88), 0.1),
             firm: with(rgb(0x81, 0x78, 0x6f), 0.0),
             mud: with(rgb(0x4f, 0x46, 0x3e), 1.0),
             stone: with(rgb(0xd6, 0xc6, 0xaf), 0.0),
+            rain,
         },
     }
 }

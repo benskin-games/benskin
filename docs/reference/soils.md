@@ -16,6 +16,23 @@ mud and the dust behind the wheels take their colours from it.
 The colours come from the Munsell codes and the words in these soil surveys. Nobody has compared
 them with photos yet.
 
+## How each kind takes the rain
+
+`Soil::drinks` is the share of the rain that goes into the ground. The rest stands on it or runs
+off. Wheels pack the earth, so water always stands in their tracks first.
+
+| `Soil` | Drinks | What the player sees | Source |
+|---|---|---|---|
+| `PaleSand` | 95% | Dark and dull. Water only in the wheel tracks. The first to be dry again | A guess: [sand drinks fastest](https://www.fao.org/3/S8684E/s8684e0a.htm) |
+| `CoastSand` | 85% | The same | A guess, less than pure sand |
+| `Volcanic` | 80% | Nearly black and dull. The stones stick out | A guess: it is [light and crumbly](https://orbi.uliege.be/bitstream/2268/335327/1/Ndzana%20et%20al%202025%20Geoderma%20Regional.pdf) |
+| `Laterite` | 52% | Red water in the tracks and hollows, with gravel sticking out | [Measured](https://afes.fr/wp-content/uploads/2023/04/EGS_2_2_MAHOP.pdf) on gravelly red earth near Maroua |
+| `CrackedClay` | 36% | The first rain runs into the cracks. Then they close and wide puddles stand | [Measured](https://afes.fr/wp-content/uploads/2023/04/EGS_2_2_MAHOP.pdf) on worn clay near Maroua |
+| `RedClay` | 30% | A slick red skin and wide puddles | A guess: [clay drinks slowest](https://www.fao.org/3/S8684E/s8684e0a.htm) |
+| `ValleyClay` | 10% | Almost a sheet of water | A guess: the ground below is full already |
+
+The number changes only what the player sees. The grip of the bike does not depend on it.
+
 ## Give a place its ground
 
 1. In `crates/sim/src/layout.rs`, set `soil` of the `Zone`.
