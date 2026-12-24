@@ -363,9 +363,9 @@ fn build_page(mut commands: Commands, assets: Res<AssetServer>) {
         ..default()
     };
 
-    // Two bars, for a pause.
+    // Three lines, for a menu: the ride does not pause.
     let bar = || {
-        let node = Node { width: px(5), height: px(18), ..default() };
+        let node = Node { width: px(20), height: px(3), ..default() };
         (node, BackgroundColor(CREAM))
     };
     commands.spawn((
@@ -377,12 +377,13 @@ fn build_page(mut commands: Commands, assets: Res<AssetServer>) {
             top: px(SIDE),
             width: px(THUMB),
             height: px(THUMB),
-            column_gap: px(6),
+            flex_direction: FlexDirection::Column,
+            row_gap: px(5),
             border_radius: BorderRadius::all(px(8)),
             ..centered.clone()
         },
         BackgroundColor(CHARCOAL.with_alpha(0.7)),
-        children![bar(), bar()],
+        children![bar(), bar(), bar()],
     ));
 
     let page = commands
@@ -658,11 +659,12 @@ fn show(
 }
 
 /// Writes the words in the language of the player, with the value of each setting.
-fn write(choices: Choices, mut texts: Query<(&Words, &mut Text)>) {
+fn write(page: Res<Page>, choices: Choices, mut texts: Query<(&Words, &mut Text)>) {
     let language = choices.language.0;
     for (words, mut text) in &mut texts {
         let now = match *words {
             Words::Title => in_language(language, "Réglages", "Settings").into(),
+            Words::Play if page.asks_first() => in_language(language, "Retour", "Back").into(),
             Words::Play => in_language(language, "Jouer", "Play").into(),
             Words::Label(row) => row.label(language).into(),
             Words::Value(row) => choices.value(row),
