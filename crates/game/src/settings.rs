@@ -1,6 +1,6 @@
 //! What the player chose and the game keeps between starts: the camera, the language of the menus,
-//! which thumb steers, the dashboard and the volumes. The picture quality and the look speed have
-//! their own stores.
+//! which thumb steers, the dashboard, the volumes and the detail of the models. The picture quality
+//! and the look speed have their own stores.
 
 use std::sync::Arc;
 
@@ -10,6 +10,7 @@ use bevy::prelude::*;
 use crate::{
     camera::CameraMode,
     dashboard::Dashboard,
+    finish::ModelDetail,
     sound::Volumes,
     store::{self, TextStore},
     touch::Halves,
@@ -41,6 +42,7 @@ struct Saved {
     halves: Halves,
     dashboard: Dashboard,
     volumes: Volumes,
+    detail: ModelDetail,
 }
 
 impl Saved {
@@ -53,8 +55,12 @@ impl Saved {
         let camera = self.camera.name();
         let (swapped, dashboard) = (self.halves.swapped, self.dashboard.to_text());
         let volumes = self.volumes.to_text();
+        let detail = [("relief", self.detail.relief), ("round-shapes", self.detail.round)]
+            .into_iter()
+            .filter_map(|(name, choice)| choice.map(|on| format!("{name} {on}\n")))
+            .collect::<String>();
         format!(
-            "camera {camera}\nlanguage {language}\nthumbs-swapped {swapped}\n{dashboard}{volumes}"
+            "camera {camera}\nlanguage {language}\nthumbs-swapped {swapped}\n{dashboard}{volumes}{detail}"
         )
     }
 
@@ -68,6 +74,9 @@ impl Saved {
                 ("language", "fr") => saved.language = Spoken(Language::Fr),
                 ("language", "en") => saved.language = Spoken(Language::En),
                 ("thumbs-swapped", value) => saved.halves.swapped = value == "true",
+                // Without a line, the quality decides.
+                ("relief", value) => saved.detail.relief = value.parse().ok(),
+                ("round-shapes", value) => saved.detail.round = value.parse().ok(),
                 (name, value) => {
                     saved.dashboard.read(name, value);
                     saved.volumes.read(name, value);
@@ -101,6 +110,7 @@ impl Plugin for SettingsPlugin {
             .insert_resource(saved.halves)
             .insert_resource(saved.dashboard)
             .insert_resource(saved.volumes)
+            .insert_resource(saved.detail)
             .insert_resource(Store(Arc::clone(&self.store)))
             .add_systems(Last, save);
     }
@@ -122,7 +132,7 @@ pub fn platform_store() -> impl TextStore {
 /// Saves when a choice changes, wherever it changed: on the settings page, by a key or a pinch.
 fn save(
     (camera, language, halves): (Res<CameraMode>, Res<Spoken>, Res<Halves>),
-    (dashboard, volumes): (Res<Dashboard>, Res<Volumes>),
+    (dashboard, volumes, detail): (Res<Dashboard>, Res<Volumes>, Res<ModelDetail>),
     store: Res<Store>,
     mut before: Local<Option<Saved>>,
 ) {
@@ -132,6 +142,7 @@ fn save(
         halves: *halves,
         dashboard: *dashboard,
         volumes: *volumes,
+        detail: *detail,
     };
     let known = before.replace(now);
     if known.is_none_or(|known| known == now) {
@@ -164,6 +175,8 @@ mod tests {
         app.insert_resource(Dashboard { faces: false, ..default() });
         let volumes = Volumes { effects: 0.75, street: 0.0, radio: 0.25 };
         app.insert_resource(volumes);
+        let detail = ModelDetail { relief: Some(false), round: None };
+        app.insert_resource(detail);
         app.update();
 
         let next = start(&store);
@@ -172,6 +185,7 @@ mod tests {
         assert!(next.world().resource::<Halves>().swapped);
         assert!(!next.world().resource::<Dashboard>().faces);
         assert_eq!(*next.world().resource::<Volumes>(), volumes);
+        assert_eq!(*next.world().resource::<ModelDetail>(), detail);
     }
 
     #[test]
