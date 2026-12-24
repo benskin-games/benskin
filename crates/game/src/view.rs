@@ -1305,8 +1305,10 @@ mod tests {
         let app = dressed_street();
         let earth = &app.world().resource::<Earth>().0;
         let land = app.world().resource::<Assets<Wet>>().get(earth).unwrap().extension.land;
-        let shown = [land.asphalt, land.wet_earth, land.red_earth, land.dust]
-            .map(|color| Srgba::from(color).to_hex().to_lowercase());
+        let red = crate::soil_look::look(benskin_sim::soil::Soil::Laterite);
+        let shown = [land.asphalt.to_vec4(), red.mud, red.firm, red.loose].map(|color| {
+            Srgba::from(LinearRgba::from_vec3(color.truncate())).to_hex().to_lowercase()
+        });
         assert_eq!(shown, ["#4a4a4f", "#6b3219", "#a8532b", "#c98b5e"]);
     }
 

@@ -3,6 +3,7 @@
 
 use std::path::PathBuf;
 
+use benskin_sim::soil::MOST_SOILS;
 use bevy::{
     asset::{AssetPath, embedded_asset, embedded_path},
     pbr::{ExtendedMaterial, MaterialExtension},
@@ -10,6 +11,8 @@ use bevy::{
     render::render_resource::{AsBindGroup, ShaderType},
     shader::ShaderRef,
 };
+
+use crate::soil_look::Look;
 
 /// Any ground that can be wet.
 pub(crate) type Wet = ExtendedMaterial<StandardMaterial, Water>;
@@ -30,20 +33,23 @@ pub(crate) struct Water {
     #[sampler(104)]
     pub(crate) grain: Option<Handle<Image>>,
     /// The paint of the roads and the grass, at the places of the cover.
-    #[texture(105)]
+    #[texture(109)]
     pub(crate) lanes: Option<Handle<Image>>,
+    /// How much of each kind of earth lies where.
+    #[texture(110)]
+    pub(crate) soils: Option<Handle<Image>>,
 }
 
 /// The colours of the ground, and the part of the map that the cover shows.
 #[derive(ShaderType, Debug, Clone, Copy, Default, PartialEq)]
 pub(crate) struct Land {
     pub(crate) dust: LinearRgba,
-    pub(crate) red_earth: LinearRgba,
-    pub(crate) wet_earth: LinearRgba,
     pub(crate) asphalt: LinearRgba,
     pub(crate) paint: LinearRgba,
     pub(crate) sand: LinearRgba,
     pub(crate) grass: LinearRgba,
+    /// The kinds of earth of the map.
+    pub(crate) soils: [Look; MOST_SOILS],
     /// The place of the first texel, along `x` and `z`.
     pub(crate) from: Vec2,
     /// How many texels the cover has along `x` and `z`: 0 for a material without a cover.

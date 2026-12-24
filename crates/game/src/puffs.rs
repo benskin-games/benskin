@@ -20,9 +20,10 @@ use fastrand::Rng;
 
 use crate::{
     bike::{self, Motorbike},
-    ground::Shape,
+    ground::{Shape, Town},
     quality::QualityChoice,
-    sky::{self, Air, LATERITE_DUST, SKY_WATER, StreetLight},
+    sky::{self, Air, SKY_WATER, StreetLight},
+    soil_look,
     view::CREAM,
     weather::Wetness,
 };
@@ -221,7 +222,7 @@ impl Puffs {
     }
 
     /// Dust that a wheel throws up.
-    fn dust(&mut self, wheel: Vec3, ridden: Vec3, alpha: f32) {
+    fn dust(&mut self, wheel: Vec3, ridden: Vec3, alpha: f32, earth: Color) {
         let side = Vec2::from_angle(self.between(0.0..TAU)) * self.between(0.0..0.9);
         let life = self.between(0.8..1.5);
         let back = self.behind(ridden);
@@ -232,13 +233,13 @@ impl Puffs {
             age: 0.0,
             life,
             width: (0.35, 2.1),
-            color: LATERITE_DUST.mix(&CREAM, 0.25),
+            color: earth.mix(&CREAM, 0.25),
             alpha,
         });
     }
 
     /// Dust in the wind.
-    fn gust(&mut self, ground: Vec3, strength: f32) {
+    fn gust(&mut self, ground: Vec3, strength: f32, earth: Color) {
         let width = self.between(2.0..3.6);
         let life = self.between(3.0..4.5);
         self.add(Puff {
@@ -248,7 +249,7 @@ impl Puffs {
             age: 0.0,
             life,
             width: (width * 0.6, width),
-            color: LATERITE_DUST.mix(&CREAM, 0.5),
+            color: earth.mix(&CREAM, 0.5),
             alpha: 0.4 * strength,
         });
     }
@@ -274,7 +275,7 @@ fn dust_of(surface: Surface, wetness: f32, sun: f32) -> f32 {
 fn blow(
     time: Res<Time>,
     (air, wetness): (Res<Air>, Res<Wetness>),
-    shape: Res<Shape>,
+    (shape, town): (Res<Shape>, Res<Town>),
     tier: Option<Res<QualityChoice>>,
     camera: Single<&Transform, With<Camera3d>>,
     bikes: Query<(&Transform, &LinearVelocity), With<Motorbike>>,
@@ -284,6 +285,7 @@ fn blow(
     let puffs = &mut *puffs;
     puffs.most = tier.map_or(PUFFS, |tier| tier.level().settings().puffs);
     puffs.step(seconds);
+    let soils = town.0.soils();
     let on_the_ground = |at: Vec2| Vec3::new(at.x, shape.0.height(at.x, at.y), at.y);
 
     let hits = SPLASHES * f32::from(puffs.most) * air.rain();
@@ -293,7 +295,7 @@ fn blow(
     }
     for _ in 0..puffs.gusts.take(GUSTS * air.dust(), seconds) {
         let at = puffs.place_ahead(&camera, GUSTS_SEEN);
-        puffs.gust(on_the_ground(at), air.dust());
+        puffs.gust(on_the_ground(at), air.dust(), soil_look::dust(&soils, at));
     }
     for (bike, velocity) in &bikes {
         let share = thrown_at(velocity.length());
@@ -314,8 +316,9 @@ fn blow(
         }
         let alpha = dust_of(surface, wetness.0, air.dust());
         if alpha > 0.0 {
+            let earth = soil_look::dust(&soils, ground.xz());
             for _ in 0..puffs.thrown.take(DUST * share, seconds) {
-                puffs.dust(ground, velocity.0, alpha);
+                puffs.dust(ground, velocity.0, alpha, earth);
             }
         }
     }
@@ -425,7 +428,7 @@ mod tests {
             let most = level.settings().puffs;
             let mut puffs = puffs(most);
             for _ in 0..2 * most {
-                puffs.dust(Vec3::ZERO, Vec3::NEG_Z * 10.0, 0.5);
+                puffs.dust(Vec3::ZERO, Vec3::NEG_Z * 10.0, 0.5, CREAM);
             }
             assert_eq!(puffs.alive.len(), usize::from(most), "{level:?}");
         }
@@ -436,8 +439,8 @@ mod tests {
         let mut puffs = puffs(PUFFS);
         puffs.splash(Vec3::ZERO);
         puffs.spray(Vec3::ZERO, Vec3::NEG_Z);
-        puffs.dust(Vec3::ZERO, Vec3::NEG_Z, 0.5);
-        puffs.gust(Vec3::ZERO, 1.0);
+        puffs.dust(Vec3::ZERO, Vec3::NEG_Z, 0.5, CREAM);
+        puffs.gust(Vec3::ZERO, 1.0, CREAM);
         assert_eq!(puffs.alive.len(), 4);
         puffs.step(5.0);
         assert!(puffs.alive.is_empty(), "{:?}", puffs.alive);
@@ -446,7 +449,7 @@ mod tests {
     #[test]
     fn a_puff_comes_and_goes_without_a_jump() {
         let mut puffs = puffs(PUFFS);
-        puffs.gust(Vec3::ZERO, 1.0);
+        puffs.gust(Vec3::ZERO, 1.0, CREAM);
         let mut puff = puffs.alive[0];
         let mut before = 0.0;
         while puff.age < puff.life {

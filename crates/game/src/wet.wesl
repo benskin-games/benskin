@@ -10,6 +10,18 @@ import bevy_pbr::render::{
     pbr_functions::{apply_pbr_lighting, main_pass_post_lighting_processing},
 };
 
+// Each colour has a share of something else as its last number.
+struct Soil {
+    // Loose and dry, then how many pebbles.
+    loose: vec4<f32>,
+    // Packed and dry, then how many stones as large as a fist.
+    firm: vec4<f32>,
+    // Soaked, then how much it cracks when dry.
+    mud: vec4<f32>,
+    // Its stones, then how soft it is.
+    stone: vec4<f32>,
+};
+
 struct Water {
     // How wet the ground is, from 0 to 1.
     film: f32,
@@ -17,12 +29,12 @@ struct Water {
     rain: f32,
     unused: vec2<f32>,
     dust: vec4<f32>,
-    red_earth: vec4<f32>,
-    wet_earth: vec4<f32>,
     asphalt: vec4<f32>,
     paint: vec4<f32>,
     sand: vec4<f32>,
     grass: vec4<f32>,
+    // The kinds of earth of the map: `soil_look.rs`.
+    soils: array<Soil, 4>,
     // The place of the first texel of the cover, and its number of texels.
     cover_from: vec2<f32>,
     cover_size: vec2<f32>,
@@ -37,7 +49,9 @@ struct Water {
 @group(constants::MATERIAL_BIND_GROUP) @binding(104) var grain_sampler: sampler;
 // The place across the nearest road, from one side to the other, then the turn of the dashes along
 // it as a cosine and a sine, then the grass.
-@group(constants::MATERIAL_BIND_GROUP) @binding(105) var lanes: texture_2d<f32>;
+@group(constants::MATERIAL_BIND_GROUP) @binding(109) var lanes: texture_2d<f32>;
+// How much of each kind of earth lies where.
+@group(constants::MATERIAL_BIND_GROUP) @binding(110) var soil_map: texture_2d<f32>;
 
 // How many metres the grain covers before it repeats: for sand and stones, for cracks, and for
 // the largest stains.
@@ -50,6 +64,9 @@ const LINE: f32 = 0.07;
 const SIDE_LINE: f32 = 4.05;
 // The lanes say where the middle is up to this distance from it: the same as in `ground_look.rs`.
 const BESIDE_THE_MIDDLE: f32 = 2.0;
+
+// What soaked asphalt, grass and stones keep of their colour.
+const SOAKED: f32 = 0.38;
 
 // Width of the square that one drop at a time falls in, in metres.
 const DROPS_APART: f32 = 0.55;
@@ -95,9 +112,9 @@ fn line(away: f32, pixel: f32) -> f32 {
     return (1.0 - smoothstep(half - pixel * 0.5, half + pixel * 0.5, abs(away))) * LINE / half;
 }
 
-// The colour of the ground at `place`. `wet` is how wet the earth of a hole is, or -1 where a
+// The colour of the ground at `place`, and how many metres its grain stands up. `wet` is how wet the earth of a hole is, or -1 where a
 // speed bump was painted. `worn` is how much cars wore a rut.
-fn ground(place: vec2<f32>, wet: f32, worn: f32) -> vec3<f32> {
+fn ground(place: vec2<f32>, wet: f32, worn: f32) -> vec4<f32> {
     let on_the_map = (place - water.cover_from + 0.5) / water.cover_size;
     let cover = textureSample(cover_map, cover_sampler, on_the_map);
     let lane = textureSample(lanes, cover_sampler, on_the_map);
@@ -114,29 +131,70 @@ fn ground(place: vec2<f32>, wet: f32, worn: f32) -> vec3<f32> {
     let streak = textureSample(grain, grain_sampler, vec2(across / 1.9, (place.x + place.y) / 23.0));
     let wheels = (streak.r - 0.5) * (1.0 - smoothstep(2.6, 4.4, across + (wide.r - 0.5) * 1.5));
 
-    // Earth: dust runs out over the red earth in small tongues, and wheels pack it.
-    let loose = (cover.g - 0.5) * 2.0 + (wide.r - 0.5) * 0.9 + (broad.r - 0.5) * 0.5;
-    var color = mix(water.red_earth.rgb, water.dust.rgb, smoothstep(-0.16, 0.16, loose));
-    color *= 1.0 + (wide.r - 0.5) * 0.35 + (fine.a - 0.5) * 0.16 + (fine.r - 0.5) * 0.3 + wheels * 0.7;
-    let packed = worn * (0.75 + 0.5 * (wide.r - 0.5));
-    color = mix(color, color * 0.8, packed);
-    // Stones lie together, beside the wheels.
-    let gravel = smoothstep(0.42, 0.62, wide.r * 0.6 + broad.r * 0.4) * (1.0 - packed);
-    let stones = smoothstep(0.1, 0.3, fine.g) * (0.25 + 0.75 * gravel);
-    let stone = mix(vec3(0.09, 0.05, 0.035), vec3(0.42, 0.33, 0.25), fine.r);
-    color = mix(color, stone, stones * 0.75);
+    let near = 1.0 - smoothstep(0.012, 0.05, max(fwidth(place.x), fwidth(place.y)));
+
+    // The earth of this place. Two kinds meet in tongues.
+    var share = textureSample(soil_map, cover_sampler, on_the_map);
+    share *= share * (0.4 + vec4(broad.r, wide.r, 1.0 - broad.r, 1.0 - wide.r));
+    share /= max(share.r + share.g + share.b + share.a, 0.001);
+    let loose = water.soils[0].loose * share.r + water.soils[1].loose * share.g
+        + water.soils[2].loose * share.b + water.soils[3].loose * share.a;
+    let firm = water.soils[0].firm * share.r + water.soils[1].firm * share.g
+        + water.soils[2].firm * share.b + water.soils[3].firm * share.a;
+    let mud = water.soils[0].mud * share.r + water.soils[1].mud * share.g
+        + water.soils[2].mud * share.b + water.soils[3].mud * share.a;
+    let stone = water.soils[0].stone * share.r + water.soils[1].stone * share.g
+        + water.soils[2].stone * share.b + water.soils[3].stone * share.a;
+    let soft = stone.a;
+
+    // Wheels and feet pack the earth in two tracks on each side of the road. The rest is loose.
+    let wander = across + (broad.r - 0.5) * 1.6 + (wide.r - 0.5) * 0.4;
+    let track = max(1.0 - smoothstep(0.25, 0.75, abs(wander - 0.95)),
+        1.0 - smoothstep(0.25, 0.8, abs(wander - 2.6))) * (1.0 - smoothstep(3.6, 4.6, across));
+    let packed = clamp(max(track * 0.8, worn), 0.0, 1.0);
+    let dusty_here = (cover.g - 0.5) * 0.9 + (wide.r - 0.5) * 0.7 + (broad.r - 0.5) * 0.8;
+    let powder = smoothstep(-0.75, 0.75, dusty_here + packed * 0.35);
+    var color = mix(firm.rgb, loose.rgb, powder);
+    // Lumps: large ones in clay, and only grains in sand.
+    let lumps = (fine.r - 0.5) * mix(0.55, 0.12, soft) * (1.0 - 0.6 * packed);
+    color *= 1.0 + (wide.r - 0.5) * 0.22 + lumps + (fine.a - 0.5) * mix(0.16, 0.26, soft);
+    var height = lumps * 0.03 + (wide.r - 0.5) * 0.05 * soft;
+
+    // Pebbles roll out of the tracks and lie together. Stones as large as a fist stick out.
+    let gather = smoothstep(0.35, 0.65, wide.r * 0.55 + broad.r * 0.45) * (1.0 - 0.85 * packed);
+    let pebbles = smoothstep(0.08, 0.2, fine.g) * loose.a * (0.2 + 0.8 * gather);
+    let rocks = smoothstep(0.1, 0.16, wide.g) * firm.a * (1.0 - packed) * step(0.45, broad.r + firm.a * 0.2);
+    let shown = max(pebbles, rocks);
+    color = mix(color, stone.rgb * (0.65 + 0.7 * fine.r + 0.3 * (fine.a - 0.5)), shown * 0.8);
+    height += pebbles * fine.g * 0.02 + rocks * sqrt(wide.g) * 0.05;
+
+    // Clay splits when it dries: into slabs, and each slab into smaller ones.
+    let parched = mud.a * (1.0 - water.film) * (1.0 - 0.7 * packed) * (1.0 - shown)
+        * smoothstep(0.3, 0.62, broad.r * 0.5 + wide.r * 0.3 + mud.a * 0.28);
+    let splits = max(wide.b, fine.b * 0.75) * parched;
+    color *= 1.0 - 0.62 * splits;
+    height -= splits * 0.015;
+
+    // Rain makes mud of it, first where it is packed. Stones only shine.
+    let sodden = smoothstep(0.0, 0.75, water.film * 1.3 - 0.35 * (wide.r + 0.4 * soft - 0.4 * packed));
+    let soup = mud.rgb * (1.0 + (wide.r - 0.5) * 0.3 + lumps * 0.7 + (fine.a - 0.5) * 0.1);
+    color = mix(color, mix(soup, color * SOAKED, shown * 0.8), sodden);
+    let shade = mix(1.0, SOAKED, water.film);
 
     // Pale sand lies in tongues beside the asphalt.
     let drift = (1.0 - smoothstep(0.1, 1.9, -inside + (broad.r - 0.5) * 2.0))
         * smoothstep(0.36, 0.62, wide.r * 0.7 + broad.r * 0.3);
-    color = mix(color, water.sand.rgb * (0.92 + 0.16 * fine.a), drift * 0.7);
+    // It has the colour of the earth it came from, bleached.
+    let washed = mix(loose.rgb, water.sand.rgb, 0.4) * (0.92 + 0.16 * fine.a) * shade;
+    color = mix(color, washed, drift * 0.7);
     // Grass: thick in the middle of a patch, and single tufts at its border. The sun dries some.
     let tufts = grass + (wide.r - 0.5) * 0.9 + (fine.r - 0.5) * 0.5 + (fine.a - 0.5) * 0.25;
     let green = smoothstep(0.42, 0.62, tufts) * step(0.01, grass);
     let blades = 0.62 + 0.5 * fine.a + (fine.r - 0.5) * 0.7;
     let dry = smoothstep(0.35, 0.7, broad.r * 0.6 + wide.r * 0.4) * 0.6;
-    let leaves = mix(water.grass.rgb, water.dust.rgb * vec3(0.85, 0.95, 0.6), dry) * blades;
+    let leaves = mix(water.grass.rgb, water.dust.rgb * vec3(0.85, 0.95, 0.6), dry) * blades * shade;
     color = mix(color, leaves, green * 0.88);
+    height *= 1.0 - green;
 
     // Asphalt: the edge breaks off, more on a road that nobody cares for.
     let ragged = (wide.r - 0.5) * mix(1.5, 0.45, kept) + (fine.r - 0.5) * mix(0.5, 0.25, kept);
@@ -163,19 +221,37 @@ fn ground(place: vec2<f32>, wet: f32, worn: f32) -> vec3<f32> {
         let lines = max(middle, line(across - SIDE_LINE, pixel));
         let left = smoothstep(0.32, 0.55, wide.r * 0.6 + fine.r * 0.25 + fine.a * 0.15);
         tar = mix(tar, water.paint.rgb, lines * left * kept * 0.85);
-        // Red dust lies along the edges, and the rim is dark where the asphalt broke.
+        // The dust of the place lies along the edges, and the rim is dark where the asphalt broke.
         let dusty = (1.0 - smoothstep(0.0, 1.3, edge + (broad.r - 0.5))) * (0.35 + 0.5 * wide.r);
-        tar = mix(tar, mix(water.red_earth.rgb, water.dust.rgb, 0.5), dusty * mix(0.45, 0.75, kept));
+        tar = mix(tar, mix(firm.rgb, loose.rgb, 0.5), dusty * mix(0.45, 0.75, kept));
         let rim = 1.0 - smoothstep(0.0, 0.07 + blur, edge);
         tar *= 1.0 - 0.5 * rim * mix(1.0, 0.4, kept);
-        color = mix(color, tar, paved);
+        color = mix(color, tar * shade, paved);
+        // Its edge stands above the earth.
+        height = mix(height, 0.03 + smoothstep(0.1, 0.5, fine.g) * 0.003 - wide.b * old * 0.008, paved);
     }
 
     let soaked = smoothstep(0.35, 0.65, wet + (wide.r - 0.5) * 0.5 + (fine.r - 0.5) * 0.2);
-    let mud = water.wet_earth.rgb * (1.0 + (wide.r - 0.5) * 0.4 + (fine.a - 0.5) * 0.12);
     let brush = -wet * smoothstep(0.3, 0.42, wide.r * 0.5 + fine.r * 0.35 + fine.a * 0.15);
-    color = mix(color, water.paint.rgb * (0.85 + 0.3 * wide.r), clamp(brush, 0.0, 1.0) * 0.9);
-    return mix(color, mud, soaked);
+    color = mix(color, water.paint.rgb * (0.85 + 0.3 * wide.r) * shade, clamp(brush, 0.0, 1.0) * 0.9);
+    return vec4(mix(color, soup, soaked), height * near * (1.0 - soaked));
+}
+
+// No grain is steeper than this.
+const STEEPEST: f32 = 0.25;
+
+// The direction of the ground, tipped by the height of its grain.
+fn tipped(normal: vec3<f32>, place: vec3<f32>, height: f32) -> vec3<f32> {
+    let right = dpdx(place);
+    let down = dpdy(place);
+    let one = cross(down, normal);
+    let other = cross(normal, right);
+    let size = dot(right, one);
+    let slope = sign(size) * (dpdx(height) * one + dpdy(height) * other);
+    // Two pixels next to each other can lie on two stones.
+    let steep = slope / max(abs(size), 1e-9);
+    let much = length(steep);
+    return normalize(normal - steep * (STEEPEST / max(much, STEEPEST)));
 }
 
 @fragment
@@ -183,7 +259,9 @@ fn fragment(in: VertexOutput, @builtin(front_facing) is_front: bool) -> Fragment
     var pbr_input = pbr_input_from_standard_material(in, is_front);
     let place = in.world_position.xz;
     // A step of `place` between two pixels decides how fine the grain is, so this is no branch.
-    let bare = ground(place, in.uv.x, in.uv.y);
+    let earth = ground(place, in.uv.x, in.uv.y);
+    pbr_input.N = tipped(pbr_input.N, in.world_position.xyz, earth.a);
+    let bare = earth.rgb;
     if water.cover_size.x > 0.0 {
         pbr_input.material.base_color = vec4(
             pbr_input.material.base_color.rgb * bare, pbr_input.material.base_color.a,

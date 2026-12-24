@@ -6,7 +6,12 @@
 
 use fastrand::Rng;
 
-use crate::{hazard::Source, layout, runaway::Bounds};
+use crate::{
+    hazard::Source,
+    layout,
+    runaway::Bounds,
+    soil::{Soil, Soils},
+};
 
 /// The quality of a street that nobody looked after since long ago: patches of asphalt and ruts.
 pub const WORN: f32 = 0.4;
@@ -875,6 +880,8 @@ pub struct Zone {
     pub area: Area,
     /// How its streets lie.
     pub layout: Layout,
+    /// The earth it stands on.
+    pub soil: Soil,
 }
 
 /// The whole map.
@@ -936,6 +943,12 @@ impl Map {
                 laid(120.0, -45.0, false),
             ],
         }
+    }
+
+    /// Where each kind of earth lies. Outside the neighbourhoods, the nearest one goes on.
+    #[must_use]
+    pub fn soils(&self) -> Soils {
+        Soils::new(self.zones.iter().map(|zone| (zone.area, zone.soil)))
     }
 
     /// Every street lamp: along the streets that have them, and at the lit crossroads.
