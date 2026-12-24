@@ -6,9 +6,11 @@ use benskin_sim::{map, tariffs::Tariffs, wallet::Wallet};
 use bevy::prelude::*;
 
 use crate::{
-    bike::{self, Bike},
+    bike::Bike,
+    busy::Paid,
     client::{Client, RideLost},
     ground::Shape,
+    on_foot::OnFoot,
     parts::Damage,
     runaway::{self, ChaseOver, Prices},
     weather::{self, Day, DaysBefore},
@@ -18,28 +20,31 @@ use crate::{
 pub const KIOSK_SIZE: Vec3 = Vec3::new(2.4, 2.4, 1.8);
 /// Where the kiosk is on the ground, in metres.
 pub const KIOSK: Vec2 = Vec2::new(map::KIOSK.0, map::KIOSK.1);
-/// The driver reaches the counter from this far around the middle of the kiosk, in metres.
-const COUNTER: f32 = 6.0;
-/// A bike slower than this has stopped, in metres per second.
+/// The driver on foot reaches a counter from this far around the middle of its building, in metres.
+const COUNTER: f32 = 3.2;
+/// A driver slower than this has stopped, in metres per second.
 const STOPPED: f32 = 0.5;
-/// How long the driver stops at the counter before the deposit, in seconds.
-const AT_THE_COUNTER: f32 = 2.0;
+/// How long he stands there before he is served, in seconds.
+const AT_THE_COUNTER: f32 = 1.0;
 
-/// How long the bike has stopped at a counter, in seconds.
+/// How long the driver on foot has stood at a counter, in seconds.
 #[derive(Default)]
 pub(crate) struct Stop(f32);
 
 impl Stop {
-    /// Whether the driver is served now, at a counter around this place on the ground. One stop
-    /// is served once.
+    /// Whether the driver is served now, at a counter around this place on the ground. Nobody is
+    /// served on the bike, and one stop is served once.
     pub(crate) fn is_served(
         &mut self,
-        (place, velocity): (&Transform, &LinearVelocity),
+        walker: Option<(&Transform, &LinearVelocity)>,
         counter: Vec2,
         seconds: f32,
     ) -> bool {
-        let there = place.translation.xz().distance(counter) < COUNTER + bike::SIZE.z / 2.0;
-        if !there || velocity.length() > STOPPED {
+        let stands = walker.is_some_and(|(place, velocity)| {
+            let there = place.translation.xz().distance(counter) < COUNTER;
+            there && velocity.length() < STOPPED
+        });
+        if !stands {
             self.0 = 0.0;
             return false;
         }
@@ -163,15 +168,17 @@ fn take_the_fare_back(
 fn deposit(
     time: Res<Time>,
     prices: Res<Prices>,
-    bike: Single<(&Transform, &LinearVelocity), With<Bike>>,
+    walker: Option<Single<(&Transform, &LinearVelocity), With<OnFoot>>>,
     mut purse: ResMut<Purse>,
     mut clients: Query<&mut Client>,
     mut stop: Local<Stop>,
+    mut handed: MessageWriter<Paid>,
 ) {
-    if stop.is_served(*bike, KIOSK, time.delta_secs()) {
+    if stop.is_served(walker.map(|walker| *walker), KIOSK, time.delta_secs()) {
         let mut visit = None;
         purse.update(|wallet| visit = wallet.deposit(&prices.0));
         if let Some(visit) = visit {
+            handed.write(Paid);
             clients.iter_mut().for_each(|mut client| client.comfort_mut().wait(visit.delay));
             info!("the cash is on the phone now, for a fee of {} FCFA", visit.paid);
         }

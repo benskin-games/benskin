@@ -63,6 +63,7 @@ number from 7 to 22:
 | Gamepad right stick | Look around |
 | Gamepad right stick, pressed | Look back behind the bike |
 | E, or the upper button of a gamepad | Get off the bike once it has stopped, and get back on beside it |
+| R, or the left button of a gamepad | On foot beside the bike, [mend a small part](#repairs-at-the-roadside) |
 | N, not in release builds | Skip to the next change of weather |
 | H, not in release builds | Skip one hour, and go from the night back to the morning |
 | Escape or P, or Start on a gamepad | Open or close [the settings page](#the-settings-page) |
@@ -102,6 +103,12 @@ the way brings the camera closer instead.
 
 On foot, each camera follows the driver in place of the bike. The driver's eyes become the close-up.
 
+## Repairs at the roadside
+
+Beside the bike, the driver mends a small part himself: the mudguard, the seat or the mirror. It is free,
+takes a few seconds for each part, and a client on board waits. A bent wheel and a broken headlamp need
+[the repair shop](#the-counter-of-the-repair-shop).
+
 ## What the bike can carry
 
 | Thing | What the player sees | What it does |
@@ -113,8 +120,9 @@ The game loads the model of a thing only when the bike has it.
 
 ## The counter of the repair shop
 
-It opens when the bike has stopped beside the repair shop for two seconds, and it stops the ride. It
-opens once for each stop.
+It opens when the driver, off his bike, has stood at the shop for one second, and it stops the ride. It
+opens once for each visit. The kiosk for mobile money serves him the same way, without a screen.
+After he pays, he counts the money for a few seconds before he can walk again.
 
 | What | How it works |
 |---|---|
@@ -198,13 +206,14 @@ The three `picture-*.png` beside them are drawings for [the first start](quality
 
 ## On the screen
 
-The game draws two buttons, and the map.
+The game draws three buttons, and the map.
 
 | What | When |
 |---|---|
 | The button that opens the settings | At the top right, while the bike has stopped |
 | The button to get off | At the right, while the bike has stopped |
 | The button to get back on | At the same place, while the driver on foot is beside the bike |
+| The button to mend a small part | Under the button to get back on, while the driver can mend one |
 | A thin, light mark | Under each thumb that touches the screen |
 | Hints for the thumbs | Follow the last device used. Touch shows them under the thumbs. A gamepad shows them at rest. The keyboard shows none. They stop once the player has steered, accelerated and braked, or has used the keyboard. They come back when the game starts again |
 | The hint to swap the thumbs | Once, for three seconds, when the bike stops, the device is touch, and the player knows the other gestures |

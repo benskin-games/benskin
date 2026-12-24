@@ -43,3 +43,7 @@ chase = 20
 deposit = 20
 # One visit to the repair shop, however many parts are broken.
 repair = 40
+# The driver counts the money at a counter.
+pay = 5
+# The driver mends one small part himself, for free.
+mend = 6

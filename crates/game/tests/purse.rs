@@ -8,6 +8,7 @@ use benskin::{
     bike::{Bike, Controls},
     client::{Client, RideLost},
     ground::Shape,
+    on_foot::{ChangeSeat, HEIGHT, OnFoot},
     purse::{KIOSK, Purse},
     riders::{RidersPlugin, Traffic, Waving},
     rides::{GoesTo, Travels},
@@ -137,8 +138,8 @@ fn a_stop_at_the_kiosk_makes_one_deposit_and_keeps_the_client() {
     let tariffs = Tariffs::shipped().unwrap();
     let mut app = new_app(0, tariffs.clone());
     app.world_mut().resource_mut::<Purse>().update(|wallet| wallet.cash = 1_000);
-    put_the_bike(&mut app, KIOSK.x - 3.0, KIOSK.y);
-    hold(&mut app, STAY, 60);
+    stand_at(&mut app, KIOSK.x, KIOSK.y + 2.0);
+    hold(&mut app, STAY, 20);
     assert_eq!(wallet(&app).cash, 1_000, "the deposit takes a moment");
     hold(&mut app, STAY, 120);
     let safe = Wallet { cash: 0, mobile: 1_000 - tariffs.costs.deposit_fee };
@@ -155,9 +156,18 @@ fn nobody_deposits_from_the_road() {
     let mut app = new_app(0, Tariffs::shipped().unwrap());
     app.world_mut().resource_mut::<Purse>().update(|wallet| wallet.cash = 1_000);
     // The edge of the road, as near to the kiosk as it goes.
-    put_the_bike(&mut app, 6.0, KIOSK.y);
+    stand_at(&mut app, 6.0, KIOSK.y);
     hold(&mut app, STAY, 200);
     assert_eq!(wallet(&app), Wallet { cash: 1_000, mobile: 0 });
+}
+
+/// The driver gets off, and stands here.
+fn stand_at(app: &mut App, x: f32, z: f32) {
+    app.world_mut().write_message(ChangeSeat);
+    hold(app, STAY, 5);
+    let world = app.world_mut();
+    let mut drivers = world.query_filtered::<&mut Position, With<OnFoot>>();
+    drivers.single_mut(world).unwrap().0 = Vec3::new(x, HEIGHT / 2.0, z);
 }
 
 #[test]

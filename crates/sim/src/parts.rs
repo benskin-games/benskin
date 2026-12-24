@@ -67,6 +67,13 @@ impl Part {
         }
     }
 
+    /// Whether the driver mends it himself at the roadside, with his own tools and for free. The
+    /// others need the repair shop.
+    #[must_use]
+    pub fn is_small(self) -> bool {
+        matches!(self, Self::Mudguard | Self::Seat | Self::Mirror)
+    }
+
     /// What a jolt breaks, in metres per second. Both rolls are between 0 and 1: whether
     /// something breaks, and which part.
     #[must_use]
@@ -102,6 +109,19 @@ impl Broken {
     pub fn with(mut self, part: Part) -> Self {
         self.0[part as usize] = true;
         self
+    }
+
+    /// The same bike with this part whole again.
+    #[must_use]
+    pub fn without(mut self, part: Part) -> Self {
+        self.0[part as usize] = false;
+        self
+    }
+
+    /// The next broken part that the driver can mend himself.
+    #[must_use]
+    pub fn by_hand(self) -> Option<Part> {
+        self.parts().find(|part| part.is_small())
     }
 
     /// The broken parts.
@@ -223,6 +243,15 @@ mod tests {
         let touch = breaks(touch_shock(TOP_SPEED, 2.0 * TOP_SPEED));
         assert!(0 < pothole && pothole < touch && touch < 100, "{pothole} and {touch}");
         assert_eq!(breaks(1_000.0), 50);
+    }
+
+    #[test]
+    fn the_driver_mends_the_small_parts_and_leaves_the_others_to_the_shop() {
+        let mut broken = Broken::ALL;
+        while let Some(part) = broken.by_hand() {
+            broken = broken.without(part);
+        }
+        assert_eq!(broken, only(Part::Headlamp).with(Part::Wheel));
     }
 
     #[test]

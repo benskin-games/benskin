@@ -45,6 +45,14 @@ const WAVE: &str = "wave";
 pub(crate) const RIDE: &str = "ride";
 /// A passenger who ran bends down and breathes. Then they stay so.
 pub(crate) const CATCH_BREATH: &str = "catch_breath";
+/// The driver counts the money and hands it over.
+pub(crate) const PAY: &str = "pay";
+/// The driver goes down on one knee.
+pub(crate) const KNEEL: &str = "repair_kneel";
+/// The driver mends the bike, on one knee.
+pub(crate) const MEND: &str = "repair";
+/// These play once, and then the last pose stays.
+const ONCE: [&str; 3] = [CATCH_BREATH, PAY, KNEEL];
 /// How much later in their steps each one is than the one before, in seconds.
 const OUT_OF_STEP: f32 = 0.37;
 
@@ -157,6 +165,7 @@ impl Model {
     fn others(self) -> &'static [&'static str] {
         match self {
             Self::Passenger(_) => &[RIDE, CATCH_BREATH],
+            Self::Driver => &[PAY, KNEEL, MEND],
             _ => &[],
         }
     }
@@ -575,7 +584,7 @@ fn step(
             shown.plays = Some(name);
             let melts = if first { Duration::ZERO } else { MELTS };
             let active = transitions.play(&mut player, movement, melts);
-            active.set_repeat(if name == CATCH_BREATH {
+            active.set_repeat(if ONCE.contains(&name) {
                 RepeatAnimation::Never
             } else {
                 RepeatAnimation::Forever

@@ -13,6 +13,7 @@ use bevy::{
 use crate::{
     bike::{self, Bike},
     bike_motion::OnStand,
+    busy::Busy,
     client::{self, Client},
     ground::Shape,
     look::Look,
@@ -86,14 +87,16 @@ pub(crate) fn on_the_bike(walkers: Query<(), With<OnFoot>>) -> bool {
     walkers.is_empty()
 }
 
+/// Whether a driver at `walker` can reach the bike.
+pub(crate) fn is_beside(bike: &Transform, walker: &Transform) -> bool {
+    walker.translation.xz().distance(bike.translation.xz()) < REACH
+}
+
 /// What the button does for a driver at `walker`, or on a bike with this speed.
 pub(crate) fn offer(bike: &Transform, speed: f32, walker: Option<&Transform>) -> Option<Seat> {
     match walker {
         None => (speed < STOPPED).then_some(Seat::GetOff),
-        Some(walker) => {
-            let away = walker.translation.xz().distance(bike.translation.xz());
-            (away < REACH).then_some(Seat::GetOn)
-        }
+        Some(walker) => is_beside(bike, walker).then_some(Seat::GetOn),
     }
 }
 
@@ -121,13 +124,15 @@ fn standing(shape: &Shape, x: f32, z: f32) -> Vec3 {
     Vec3::new(x, shape.0.height(x, z) + HEIGHT / 2.0 + 0.02, z)
 }
 
+type Walker = (Entity, &'static Transform, Has<Busy>);
+
 fn change_seat(
     mut commands: Commands,
     mut asked: MessageReader<ChangeSeat>,
     shape: Res<Shape>,
     spatial: SpatialQuery,
     bike: Single<Ridden, OnTheBike>,
-    walker: Option<Single<(Entity, &Transform), With<OnFoot>>>,
+    walker: Option<Single<Walker, With<OnFoot>>>,
     sensors: Query<(), With<Sensor>>,
 ) {
     // Two presses between two steps are a mistake, not a wish to get off and on.
@@ -136,6 +141,9 @@ fn change_seat(
     }
     let (bike, place, velocity) = *bike;
     let walker = walker.map(|walker| *walker);
+    if walker.is_some_and(|(.., busy)| busy) {
+        return;
+    }
     match offer(place, velocity.length(), walker.map(|walker| walker.1)) {
         Some(Seat::GetOff) => {
             let filter = SpatialQueryFilter::from_excluded_entities([bike]);
@@ -168,7 +176,7 @@ fn change_seat(
             ));
         }
         Some(Seat::GetOn) => {
-            if let Some((walker, _)) = walker {
+            if let Some((walker, ..)) = walker {
                 commands.entity(walker).despawn();
             }
             commands.entity(bike).remove::<OnStand>().insert(RigidBody::Dynamic);
@@ -177,16 +185,19 @@ fn change_seat(
     }
 }
 
-fn walk(
+type Walks = (&'static mut OnFoot, &'static mut Transform, &'static mut LinearVelocity, Has<Busy>);
+
+pub(crate) fn walk(
     time: Res<Time>,
     shape: Res<Shape>,
     steps: Res<Steps>,
     look: Option<Res<Look>>,
-    walker: Option<Single<(&mut OnFoot, &mut Transform, &mut LinearVelocity)>>,
+    walker: Option<Single<Walks>>,
 ) {
     let Some(walker) = walker else { return };
-    let (mut driver, mut place, mut velocity) = walker.into_inner();
-    let (push, seconds) = (steps.0, time.delta_secs());
+    let (mut driver, mut place, mut velocity, busy) = walker.into_inner();
+    let push = if busy { Push::default() } else { steps.0 };
+    let seconds = time.delta_secs();
     let view = push.turns(driver.view, seconds);
     if view != driver.view {
         driver.view = view;

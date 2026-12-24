@@ -2,16 +2,22 @@
 
 use std::time::Duration;
 
+use avian3d::prelude::Position;
 use benskin::{
     SimulationPlugin,
     bike::{Bike, Controls},
     bike_motion::OnStand,
+    busy::{Busy, Mend},
     ground::Shape,
     on_foot::{ChangeSeat, HEIGHT, OnFoot, Steps},
+    parts::Damage,
+    purse::{KIOSK, Purse},
 };
 use benskin_sim::{
     on_foot::{Push, RUNNING_SPEED, WALKING_SPEED, WALKS_UP_TO},
+    parts::{Broken, Part},
     relief::Relief,
+    tariffs::Tariffs,
 };
 use bevy::{prelude::*, time::TimeUpdateStrategy};
 
@@ -54,6 +60,33 @@ impl Street {
     fn press(&mut self) -> &mut Self {
         self.0.world_mut().write_message(ChangeSeat);
         self.wait(0.1)
+    }
+
+    fn put<Who: Component>(&mut self, at: Vec3) -> &mut Self {
+        let world = self.0.world_mut();
+        let mut places = world.query_filtered::<&mut Position, With<Who>>();
+        places.iter_mut(world).for_each(|mut place| place.0 = at);
+        self
+    }
+
+    fn breaks(&mut self, broken: Broken) -> &mut Self {
+        let world = self.0.world_mut();
+        world.query::<&mut Damage>().iter_mut(world).for_each(|mut damage| damage.0 = broken);
+        self
+    }
+
+    fn broken(&mut self) -> Broken {
+        let world = self.0.world_mut();
+        world.query::<&Damage>().single(world).unwrap().0
+    }
+
+    fn mend(&mut self) -> &mut Self {
+        self.0.world_mut().write_message(Mend);
+        self.wait(0.1)
+    }
+
+    fn cash(&mut self) -> i64 {
+        self.0.world().resource::<Purse>().wallet().cash
     }
 
     fn place<Who: Component>(&mut self) -> Option<Vec3> {
@@ -134,4 +167,32 @@ fn the_ground_is_there_wherever_he_goes_and_the_bike_still_rides_after() {
     let bike = street.press().press().place::<Bike>().unwrap();
     street.ride(FAST, 3.0);
     assert!(street.place::<Bike>().unwrap().distance(bike) > 5.0);
+}
+
+#[test]
+fn he_mends_a_small_part_in_a_few_seconds_and_stays_there_meanwhile() {
+    let lasts = Tariffs::shipped().unwrap().time.mend as f32;
+    let broken = Broken::default().with(Part::Wheel).with(Part::Mirror);
+    let mut street = Street::new();
+    street.breaks(broken).press().mend();
+    let before = street.place::<OnFoot>().unwrap();
+    street.walk(RUNS, lasts - 1.0).press();
+    assert_eq!((street.broken(), street.count::<Busy>()), (broken, 1));
+    assert!(street.place::<OnFoot>().unwrap().distance(before) < 0.1, "he walked away");
+    street.walk(Push::default(), 1.5);
+    assert_eq!((street.broken(), street.count::<Busy>()), (Broken::default().with(Part::Wheel), 0));
+    street.mend();
+    assert_eq!(street.count::<Busy>(), 0, "a wheel needs the shop");
+}
+
+#[test]
+fn he_pays_at_the_kiosk_only_on_foot() {
+    let mut street = Street::new();
+    street.0.world_mut().resource_mut::<Purse>().update(|wallet| wallet.cash = 1_000);
+    street.put::<Bike>(Vec3::new(KIOSK.x - 3.0, 0.55, KIOSK.y)).wait(3.0);
+    assert_eq!(street.cash(), 1_000, "nobody gets off to pay");
+    street.press().put::<OnFoot>(Vec3::new(KIOSK.x, HEIGHT / 2.0, KIOSK.y + 2.0)).wait(1.5);
+    assert_eq!((street.cash(), street.count::<Busy>()), (0, 1));
+    street.wait(Tariffs::shipped().unwrap().time.pay as f32);
+    assert_eq!(street.count::<Busy>(), 0);
 }

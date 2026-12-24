@@ -1,4 +1,4 @@
-//! The counter of the repair shop: the driver stops there, repairs the bike or buys something for
+//! The counter of the repair shop: the driver stands there on foot, repairs the bike or buys something for
 //! it, and pays in cash or by phone. The rules are in `benskin_sim::shop` and
 //! `benskin_sim::parts`, and `counter_page.rs` shows the counter.
 
@@ -13,13 +13,15 @@ use bevy::prelude::*;
 
 use crate::{
     bike::{Bike, Fitted},
+    busy::Paid,
     client::Client,
+    on_foot::OnFoot,
     parts::{Damage, WORKSHOP},
     purse::{self, Purse, Stop},
     runaway::Prices,
 };
 
-/// The driver has stopped at the counter.
+/// The driver stands at the counter.
 #[derive(Message, Debug, Clone, Copy, PartialEq, Eq)]
 pub struct AtTheCounter;
 
@@ -111,11 +113,11 @@ impl Plugin for CounterPlugin {
 
 fn stop_there(
     time: Res<Time>,
-    bike: Single<(&Transform, &LinearVelocity), With<Bike>>,
+    walker: Option<Single<(&Transform, &LinearVelocity), With<OnFoot>>>,
     mut stop: Local<Stop>,
     mut there: MessageWriter<AtTheCounter>,
 ) {
-    if stop.is_served(*bike, WORKSHOP, time.delta_secs()) {
+    if stop.is_served(walker.map(|walker| *walker), WORKSHOP, time.delta_secs()) {
         there.write(AtTheCounter);
     }
 }
@@ -127,6 +129,7 @@ fn serve(
     bike: Single<(&mut Damage, &mut Fitted), With<Bike>>,
     mut purse: ResMut<Purse>,
     mut clients: Query<&mut Client>,
+    mut handed: MessageWriter<Paid>,
 ) {
     let (mut damage, mut fitted) = bike.into_inner();
     for order in orders.read() {
@@ -135,6 +138,7 @@ fn serve(
         let Some(Visit { paid, delay }) = visit else { continue };
         damage.set_if_neq(Damage(broken));
         fitted.set_if_neq(Fitted(kit));
+        handed.write(Paid);
         clients.iter_mut().for_each(|mut client| client.comfort_mut().wait(delay));
         info!("the counter took {paid} FCFA for {:?}", order.goods);
     }

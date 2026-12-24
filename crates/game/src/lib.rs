@@ -10,6 +10,7 @@ pub mod bike;
 pub mod bike_motion;
 pub mod bike_view;
 pub mod breakage;
+pub mod busy;
 pub mod camera;
 pub mod client;
 pub mod clouds;
@@ -91,7 +92,7 @@ impl Plugin for SimulationPlugin {
             town::TownPlugin,
             weather::WeatherPlugin,
         ))
-        .add_plugins(on_foot::OnFootPlugin);
+        .add_plugins((on_foot::OnFootPlugin, busy::BusyPlugin));
     }
 }
 

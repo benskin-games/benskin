@@ -17,6 +17,7 @@ use bevy::{
 
 use crate::{
     bike::{Bike, Controls},
+    busy::Mend,
     camera::{CAMERA_KEY, CameraMode},
     counter::{AtTheCounter, Goods},
     counter_page::{Chosen, Till},
@@ -245,6 +246,8 @@ pub enum Press {
     OpenMap,
     /// Gets off the bike, or back on.
     ChangeSeat,
+    /// Mends a small part of the bike.
+    Mend,
     /// Goes back to the ride.
     Close,
     /// Goes to the next value of a row, or to the one before it.
@@ -479,10 +482,12 @@ enum Ask {
 
 /// What the keyboard and the gamepads ask.
 fn ask_of_buttons(page: &Page, keys: &ButtonInput<KeyCode>, pads: &[&Gamepad]) -> Option<Ask> {
-    use GamepadButton::{DPadDown, DPadLeft, DPadRight, DPadUp, East, North, Select, South, Start};
+    use GamepadButton::{
+        DPadDown, DPadLeft, DPadRight, DPadUp, East, North, Select, South, Start, West,
+    };
     use KeyCode::{
         ArrowDown, ArrowLeft, ArrowRight, ArrowUp, Enter, Escape, KeyA, KeyD, KeyE, KeyM, KeyP,
-        KeyS, KeyW, Space,
+        KeyR, KeyS, KeyW, Space,
     };
 
     let asks = |pressed: &[KeyCode], buttons: &[GamepadButton]| {
@@ -507,6 +512,7 @@ fn ask_of_buttons(page: &Page, keys: &ButtonInput<KeyCode>, pads: &[&Gamepad]) -
         _ if asks(&[CAMERA_KEY], &[Select]) => Some(Ask::NextCamera),
         Shows::Ride if asks(&[KeyM], &[DPadUp]) => Some(Ask::Press(Press::OpenMap)),
         Shows::Ride if asks(&[KeyE], &[North]) => Some(Ask::Press(Press::ChangeSeat)),
+        Shows::Ride if asks(&[KeyR], &[West]) => Some(Ask::Press(Press::Mend)),
         Shows::Ride => asks(&[Escape, KeyP], &[Start]).then_some(Ask::Press(Press::Open)),
         Shows::Map => closes(&[Escape, KeyP, KeyM, Enter], &[Start, East, DPadUp]),
         Shows::Settings if asks(&[ArrowDown, KeyS], &[DPadDown]) => Some(Ask::Down(1)),
@@ -533,7 +539,11 @@ fn drive(
     mut choices: Choices,
     (mut stops, mut till): (MessageReader<AtTheCounter>, Till),
     mut clock: ResMut<Time<Virtual>>,
-    (mut seats, mut steps): (MessageWriter<ChangeSeat>, ResMut<Steps>),
+    (mut seats, mut mends, mut steps): (
+        MessageWriter<ChangeSeat>,
+        MessageWriter<Mend>,
+        ResMut<Steps>,
+    ),
     (mut controls, mut look, mut captured): (ResMut<Controls>, ResMut<LookInput>, ResMut<Captured>),
 ) {
     let (window, mut cursor) = window.into_inner();
@@ -578,8 +588,12 @@ fn drive(
                 cursor.grab_mode = CursorGrabMode::None;
                 cursor.visible = true;
             }
-            Ask::Press(Press::ChangeSeat) if !page.stops_the_ride() => {
-                seats.write(ChangeSeat);
+            Ask::Press(press @ (Press::ChangeSeat | Press::Mend)) if !page.stops_the_ride() => {
+                if press == Press::Mend {
+                    mends.write(Mend);
+                } else {
+                    seats.write(ChangeSeat);
+                }
                 // The finger on the button neither rides nor walks.
                 page.held = !resting;
                 *controls = Controls::default();

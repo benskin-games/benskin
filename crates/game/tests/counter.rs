@@ -6,13 +6,14 @@ use std::time::Duration;
 use avian3d::prelude::*;
 use benskin::{
     SimulationPlugin,
-    bike::{Bike, Fitted},
+    bike::Fitted,
     client::Client,
     counter::Goods,
     counter_page::CounterPagePlugin,
     ground::Shape,
     hud::HudPlugin,
     look::{LookPlugin, MemoryLookStore},
+    on_foot::{ChangeSeat, HEIGHT, OnFoot},
     parts::{Damage, WORKSHOP},
     purse::Purse,
     quality::{MemoryQualityStore, QualityPlugin},
@@ -99,13 +100,24 @@ fn at_the_counter_on(screen: Vec2, wallet: Wallet, broken: Broken) -> App {
 }
 
 fn stop_there(app: &mut App) {
+    if !is_on_foot(app) {
+        // The bike comes to rest first.
+        frames(app, 60);
+        app.world_mut().write_message(ChangeSeat);
+        frames(app, 5);
+    }
     let world = app.world_mut();
-    let mut bikes = world.query_filtered::<(&mut Transform, &mut LinearVelocity), With<Bike>>();
-    for (mut place, mut velocity) in bikes.iter_mut(world) {
-        place.translation = Vec3::new(WORKSHOP.x + 3.5, 0.55, WORKSHOP.y);
+    let mut drivers = world.query_filtered::<(&mut Position, &mut LinearVelocity), With<OnFoot>>();
+    for (mut place, mut velocity) in drivers.iter_mut(world) {
+        place.0 = Vec3::new(WORKSHOP.x + 2.5, HEIGHT / 2.0, WORKSHOP.y);
         velocity.0 = Vec3::ZERO;
     }
     frames(app, 160);
+}
+
+fn is_on_foot(app: &mut App) -> bool {
+    let world = app.world_mut();
+    world.query_filtered::<(), With<OnFoot>>().iter(world).count() > 0
 }
 
 fn frames(app: &mut App, count: u32) {
