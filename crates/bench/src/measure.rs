@@ -1,33 +1,32 @@
 //! The run itself: load, warm up, measure, report, stop.
 
-use std::{fs, io, path::Path, time::Duration};
+mod ending;
+
+use std::time::Duration;
 
 use bevy::{
     app::{RunFixedMainLoop, RunFixedMainLoopSystems},
     platform::time::Instant,
     prelude::*,
-    render::{ExtractSchedule, RenderApp, renderer::RenderAdapterInfo},
+    render::{ExtractSchedule, RenderApp},
     time::TimeSystems,
-    window::{ExitSystems, Monitor, PrimaryWindow},
+    window::ExitSystems,
     winit::WinitSettings,
 };
+use ending::{finish, refuse_an_early_end};
 
 use crate::{
-    budget::{BudgetError, Budgets},
+    budget::{BudgetError, Budgets, this_platform},
     counts::{Drawn, count_what_is_drawn},
-    machine,
     memory::MemoryWatch,
     options::BenchOptions,
     report::{QualityTier, Report},
-    stats::{Summary, follows_the_screen, percent_over},
 };
 
 /// Complete frames in a row before the scene counts as loaded.
 const SETTLED: u32 = 5;
 /// A scene that takes longer to load is broken.
 const LONGEST_LOADING: Duration = Duration::from_secs(120);
-/// Starts the line of the log that holds the JSON.
-const LOG_MARK: &str = "BENCH_JSON";
 
 /// What the report says about the scene. The scene fills it in, before or during the run.
 #[derive(Resource, Debug, Clone, Default)]
@@ -73,17 +72,27 @@ pub struct Finished(pub Report);
 #[derive(Debug, Clone)]
 pub struct BenchPlugin {
     options: BenchOptions,
+    platform: String,
     budgets: Budgets,
 }
 
 impl BenchPlugin {
-    /// A plugin that measures as `options` say.
+    /// A plugin that measures as `options` say, against the budgets of this platform.
     ///
     /// # Errors
     ///
     /// When the budgets page cannot be read.
     pub fn new(options: BenchOptions) -> Result<Self, BudgetError> {
-        Ok(Self { options, budgets: Budgets::read()? })
+        Self::for_platform(options, this_platform())
+    }
+
+    /// The same, against the budgets of `platform`: a scene can show what another one draws.
+    ///
+    /// # Errors
+    ///
+    /// When the budgets page cannot be read, or has no such platform.
+    pub fn for_platform(options: BenchOptions, platform: &str) -> Result<Self, BudgetError> {
+        Ok(Self { options, platform: platform.to_owned(), budgets: Budgets::read(platform)? })
     }
 }
 
@@ -157,6 +166,7 @@ enum Stage {
 #[derive(Resource)]
 struct Run {
     options: BenchOptions,
+    platform: String,
     budgets: Budgets,
     stage: Stage,
     started: Instant,
@@ -179,6 +189,7 @@ impl Run {
     fn new(plugin: &BenchPlugin) -> Self {
         Self {
             options: plugin.options.clone(),
+            platform: plugin.platform.clone(),
             budgets: plugin.budgets,
             stage: Stage::Loading,
             started: Instant::now(),
@@ -265,92 +276,6 @@ fn finish_loading(
     run.complete = None;
     if run.started.elapsed() > LONGEST_LOADING {
         error!("the scene is not loaded after {} s", LONGEST_LOADING.as_secs());
-        exits.write(AppExit::error());
-    }
-}
-
-/// Writes the report, then stops the app.
-fn finish(world: &mut World) {
-    if world.contains_resource::<Finished>() {
-        return;
-    }
-    let report = report(world);
-    let json = report.json();
-    info!("\n{}", report.table());
-    info!("{LOG_MARK} {json}");
-    let output = world.resource::<Run>().options.output.clone();
-    let exit = match output.map(|path| (save(&path, &json), path)) {
-        Some((Err(error), path)) => {
-            error!("cannot write {}: {error}", path.display());
-            AppExit::error()
-        }
-        Some((Ok(()), path)) => {
-            info!("the report is in {}", path.display());
-            AppExit::Success
-        }
-        None => AppExit::Success,
-    };
-    world.insert_resource(Finished(report));
-    world.write_message(exit);
-}
-
-fn save(path: &Path, json: &str) -> io::Result<()> {
-    if let Some(folder) = path.parent() {
-        fs::create_dir_all(folder)?;
-    }
-    fs::write(path, format!("{json}\n"))
-}
-
-fn report(world: &mut World) -> Report {
-    let resolution = world
-        .query_filtered::<&Window, With<PrimaryWindow>>()
-        .iter(world)
-        .next()
-        .map(|window| [window.physical_width(), window.physical_height()]);
-    let refresh_rates: Vec<f64> = world
-        .query::<&Monitor>()
-        .iter(world)
-        .filter_map(|monitor| monitor.refresh_rate_millihertz)
-        .map(|rate| f64::from(rate) / 1_000.0)
-        .collect();
-    let scene = world.resource::<Scene>().clone();
-    let run = world.resource::<Run>();
-    let frame_ms = Summary::of(&run.frames);
-    let paced = |median| refresh_rates.iter().any(|rate| follows_the_screen(median, *rate));
-    Report {
-        scene: scene.name,
-        notes: scene.notes,
-        seed: scene.seed,
-        path: run.path,
-        commit: machine::COMMIT.unwrap_or("unknown").into(),
-        optimised: !cfg!(debug_assertions),
-        system: format!("{} {}", std::env::consts::OS, std::env::consts::ARCH),
-        processor: machine::processor(),
-        graphics: world.get_resource::<RenderAdapterInfo>().map(machine::graphics),
-        resolution,
-        quality_tier: scene.quality_tier,
-        refresh_limit: run.options.refresh_limit,
-        follows_the_screen: !run.options.refresh_limit
-            && frame_ms.is_some_and(|frame_ms| paced(frame_ms.median)),
-        slowed_by_ms: milliseconds(run.options.slow_by),
-        loading_s: run.loading.as_secs_f64(),
-        warm_up_s: run.options.warm_up.as_secs_f64(),
-        measured_s: run.frames.iter().sum::<f64>() / 1_000.0,
-        frames: run.frames.len(),
-        frame_ms,
-        over_limit_percent: percent_over(&run.frames, run.budgets.frame_ms),
-        physics_ms: Summary::of(&run.physics),
-        triangles: Summary::of(&run.triangles),
-        draw_calls: Summary::of(&run.draw_calls),
-        memory_mb: world.get_resource::<MemoryWatch>().and_then(MemoryWatch::peak_mb),
-        budgets: run.budgets,
-    }
-}
-
-/// A run that somebody closes has no report, so it must not look like a success.
-fn refuse_an_early_end(mut exits: ResMut<Messages<AppExit>>, finished: Option<Res<Finished>>) {
-    if finished.is_none() && !exits.is_empty() {
-        error!("the run stopped before its end: there is no report");
         exits.write(AppExit::error());
     }
 }

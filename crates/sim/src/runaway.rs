@@ -88,8 +88,10 @@ pub struct Pursuer {
 pub struct Bounds {
     /// The middle of the street.
     pub middle: (f32, f32),
-    /// How far from the middle, along `x` and along `z`.
+    /// How far from the middle, along the street and across it.
     pub half: (f32, f32),
+    /// The direction of the street, with the length 1.
+    pub ahead: (f32, f32),
 }
 
 /// How the runner left.
@@ -192,12 +194,13 @@ impl Runaway {
         };
         // At the edge, the runner turns back into the street.
         let (x, z) = self.place;
-        let (aside, along) = minus(self.place, bounds.middle);
-        if aside.abs() >= bounds.half.0 {
-            direction.0 = -direction.0.abs() * aside.signum();
-        }
-        if along.abs() >= bounds.half.1 {
-            direction.1 = -direction.1.abs() * along.signum();
+        let from_the_middle = minus(self.place, bounds.middle);
+        let sides = [bounds.ahead, (-bounds.ahead.1, bounds.ahead.0)];
+        for (side, half) in sides.into_iter().zip([bounds.half.0, bounds.half.1]) {
+            let (out, going) = (dot(from_the_middle, side), dot(direction, side));
+            if out.abs() >= half && out * going > 0.0 {
+                direction = minus(direction, scaled(side, 2.0 * going));
+            }
         }
         self.velocity = scaled(direction, RUNNING_SPEED);
         self.place = (x + self.velocity.0 * seconds, z + self.velocity.1 * seconds);
@@ -241,7 +244,7 @@ mod tests {
     };
 
     const STEP: f32 = 1.0 / 64.0;
-    const STREET: Bounds = Bounds { middle: (0.0, 0.0), half: (12.0, 290.0) };
+    const STREET: Bounds = Bounds { middle: (0.0, 0.0), half: (290.0, 12.0), ahead: (0.0, 1.0) };
 
     fn tariffs() -> Tariffs {
         Tariffs::shipped().unwrap()

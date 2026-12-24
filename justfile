@@ -33,14 +33,16 @@ bench-compare before after:
 
 # Ride as the nightly report does, on a computer without a graphics chip, and fail over a budget
 bench-gate:
-    just bench --tier low --size 320x180 --seconds 60 --out target/bench/nightly/ride.json
+    just bench --tier low --platform phone --size 320x180 --seconds 60 --out target/bench/nightly/ride.json
+    just bench --tier low --platform browser --size 320x180 --seconds 60 --out target/bench/nightly/ride-browser.json
+    just bench --tier low --platform computer --size 320x180 --seconds 60 --out target/bench/nightly/ride-computer.json
     just bench --no-picture --seconds 20 --out target/bench/nightly/physics-1.json
     just bench --no-picture --seconds 20 --out target/bench/nightly/physics-2.json
     just bench --no-picture --seconds 20 --out target/bench/nightly/physics-3.json
-    node scripts/bench-gate.mjs target/bench/nightly/ride.json target/bench/nightly/physics-1.json target/bench/nightly/physics-2.json target/bench/nightly/physics-3.json
+    node scripts/bench-gate.mjs target/bench/nightly/ride.json target/bench/nightly/ride-browser.json target/bench/nightly/ride-computer.json target/bench/nightly/physics-1.json target/bench/nightly/physics-2.json target/bench/nightly/physics-3.json
 
 # Everything CI checks
-check: guard rings docs lint test
+check: guard rings lengths docs lint test
 
 # No build output in git
 guard:
@@ -49,6 +51,10 @@ guard:
 # No crate reaches a ring it may not, and each one names its ring
 rings:
     cargo metadata --format-version 1 | node .agents/skills/aa-hexagonal/scripts/rings.mjs
+
+# No file of code over 400 lines, but for the old ones that scripts/long-files.txt names
+lengths:
+    git ls-files --cached --others --exclude-standard | node scripts/file-length.mjs
 
 # Plain language, short decisions and the size of AGENTS.md
 docs:

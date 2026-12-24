@@ -1,7 +1,10 @@
 //! Clients on the bike: they feel each jolt, complain, then get off.
 
 use avian3d::prelude::*;
-use benskin_sim::comfort::{self, Comfort, Mood};
+use benskin_sim::{
+    comfort::{self, Comfort, Mood},
+    hurry::Hurry,
+};
 use bevy::prelude::*;
 
 use crate::{
@@ -42,6 +45,17 @@ impl Passenger {
         Self::Groom,
         Self::GoatOwner,
     ];
+
+    /// How much the time matters to this passenger.
+    #[must_use]
+    pub fn hurry(self) -> Hurry {
+        match self {
+            Self::LateStudent | Self::Groom => Hurry::Rushed,
+            Self::Businesswoman => Hurry::Busy,
+            Self::MarketTrader | Self::GoatOwner => Hurry::Ordinary,
+            Self::Grandfather => Hurry::Unhurried,
+        }
+    }
 
     /// The one who waits at this turn. Those who wait at the same time differ.
     pub(crate) fn at_turn(seed: u64, turn: u32) -> Self {
@@ -108,7 +122,7 @@ pub(crate) fn seated(who: Passenger) -> impl Bundle {
     (Name::new("Client"), Client::default(), who, Transform::from_translation(seat()))
 }
 
-fn feel_the_road(
+pub(crate) fn feel_the_road(
     bike: Single<&LinearVelocity, With<Bike>>,
     mut clients: Query<&mut Client>,
     mut last_velocity: Local<Vec3>,

@@ -15,6 +15,7 @@ use crate::{
     daylight,
     first_start::FirstStartPlugin,
     fullscreen::{self, FullscreenPlugin},
+    horn::HornPlugin,
     hud::HintWordsPlugin,
     look::{self, LookPlugin},
     mini_map::{self, MiniMapPlugin},
@@ -23,6 +24,7 @@ use crate::{
     savings::{self, SavingsPlugin},
     settings::{self, SettingsPlugin},
     settings_page::SettingsPagePlugin,
+    sound::SoundPlugin,
     speech::SpeechPlugin,
     speech_bubble::SpeechBubblePlugin,
     weather::FirstHour,
@@ -59,6 +61,8 @@ pub fn main() -> AppExit {
         LookPlugin::new(look::platform_store()),
         SettingsPlugin::new(settings::platform_store()),
         SettingsPagePlugin,
+        SoundPlugin,
+        HornPlugin,
         HintWordsPlugin,
         FirstStartPlugin,
         MoneyPlatePlugin,
@@ -113,16 +117,19 @@ fn window() -> Window {
 }
 
 fn wgpu_settings() -> WgpuSettings {
-    #[allow(unused_mut, reason = "the Android debug block changes the backends")]
+    #[allow(unused_mut, reason = "the Android block changes the backends")]
     let mut settings = WgpuSettings::default();
-    #[cfg(all(target_os = "android", any(debug_assertions, feature = "android-test")))]
+    #[cfg(target_os = "android")]
     {
         use bevy::render::settings::Backends;
 
-        if cfg!(feature = "android-vulkan") {
+        use crate::graphics;
+
+        let test_build = cfg!(any(debug_assertions, feature = "android-test"));
+        if test_build && cfg!(feature = "android-vulkan") {
             settings.backends = Some(Backends::VULKAN);
-        } else if cfg!(feature = "android-gl") {
-            settings.backends = Some(Backends::GL);
+        } else if test_build && cfg!(feature = "android-gl") || graphics::needs_opengl() {
+            graphics::use_opengl(&mut settings);
         }
     }
     settings

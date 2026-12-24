@@ -1,0 +1,175 @@
+//! The sounds of the game: the file, the group and the level of each one.
+
+use bevy::prelude::*;
+
+/// Every sound of the game. Each one is a file of `assets/sounds`.
+#[derive(Debug, Clone, Copy, PartialEq, Eq, Hash)]
+pub enum Sound {
+    /// The engine at 2,074 turns a minute.
+    EngineLow,
+    /// The engine at 8,018 turns a minute.
+    EngineMid,
+    /// A lively street by day.
+    StreetDay,
+    /// A crowded market.
+    StreetMarket,
+    /// Insects, and few people.
+    StreetNight,
+    /// Heavy rain.
+    Rain,
+    /// The wind.
+    Wind,
+    /// A tune for the bars.
+    RadioBikutsi,
+    /// Another tune for the bars.
+    RadioHighlife,
+    /// A makossa tune.
+    RadioMakossa,
+    /// A quick press on the horn.
+    HornShort,
+    /// A long press on the horn.
+    HornLong,
+    /// Tyres that slide on earth.
+    Skid,
+    /// A wheel in a puddle.
+    Splash,
+    /// A wheel in a pothole.
+    HitLight,
+    /// A crash.
+    HitHard,
+    /// The headlamp breaks.
+    BreakLamp,
+    /// The mirror breaks.
+    BreakMirror,
+    /// The mudguard bends.
+    BreakMudguard,
+    /// The seat tears.
+    BreakSeat,
+    /// Someone steals from the driver.
+    WarningTheft,
+    /// An angry man.
+    ShoutMan,
+    /// An annoyed woman.
+    ShoutWoman,
+    /// Someone jumps with fright.
+    ShoutFright,
+    /// Someone calls the driver.
+    ShoutHey,
+    /// A dog barks.
+    DogBark,
+    /// A dog growls before it bites.
+    DogGrowl,
+}
+
+/// Sounds whose volume the player sets together.
+#[derive(Debug, Clone, Copy, PartialEq, Eq)]
+pub enum Group {
+    /// The bike, the hits, the voices and the dogs.
+    Effects,
+    /// The street, the rain and the wind.
+    Street,
+    /// The music of the bars.
+    Radio,
+}
+
+impl Sound {
+    /// Every sound.
+    pub const ALL: [Self; 27] = [
+        Self::EngineLow,
+        Self::EngineMid,
+        Self::StreetDay,
+        Self::StreetMarket,
+        Self::StreetNight,
+        Self::Rain,
+        Self::Wind,
+        Self::RadioBikutsi,
+        Self::RadioHighlife,
+        Self::RadioMakossa,
+        Self::HornShort,
+        Self::HornLong,
+        Self::Skid,
+        Self::Splash,
+        Self::HitLight,
+        Self::HitHard,
+        Self::BreakLamp,
+        Self::BreakMirror,
+        Self::BreakMudguard,
+        Self::BreakSeat,
+        Self::WarningTheft,
+        Self::ShoutMan,
+        Self::ShoutWoman,
+        Self::ShoutFright,
+        Self::ShoutHey,
+        Self::DogBark,
+        Self::DogGrowl,
+    ];
+
+    /// Its file, without the folder and the ending.
+    #[must_use]
+    pub fn name(self) -> &'static str {
+        match self {
+            Self::EngineLow => "engine-low",
+            Self::EngineMid => "engine-mid",
+            Self::StreetDay => "street-day",
+            Self::StreetMarket => "street-market",
+            Self::StreetNight => "street-night",
+            Self::Rain => "rain",
+            Self::Wind => "wind",
+            Self::RadioBikutsi => "radio-bikutsi",
+            Self::RadioHighlife => "radio-highlife",
+            Self::RadioMakossa => "radio-makossa",
+            Self::HornShort => "horn-short",
+            Self::HornLong => "horn-long",
+            Self::Skid => "skid",
+            Self::Splash => "splash",
+            Self::HitLight => "hit-light",
+            Self::HitHard => "hit-hard",
+            Self::BreakLamp => "break-lamp",
+            Self::BreakMirror => "break-mirror",
+            Self::BreakMudguard => "break-mudguard",
+            Self::BreakSeat => "break-seat",
+            Self::WarningTheft => "warning-theft",
+            Self::ShoutMan => "shout-man",
+            Self::ShoutWoman => "shout-woman",
+            Self::ShoutFright => "shout-fright",
+            Self::ShoutHey => "shout-hey",
+            Self::DogBark => "dog-bark",
+            Self::DogGrowl => "dog-growl",
+        }
+    }
+
+    /// Whose volume it follows.
+    #[must_use]
+    pub fn group(self) -> Group {
+        match self {
+            Self::StreetDay | Self::StreetMarket | Self::StreetNight | Self::Rain | Self::Wind => {
+                Group::Street
+            }
+            Self::RadioBikutsi | Self::RadioHighlife | Self::RadioMakossa => Group::Radio,
+            _ => Group::Effects,
+        }
+    }
+
+    /// Its place in the mix, from 0 to 1. The files of the short sounds are much louder than the
+    /// loops, so they start lower.
+    pub(super) fn level(self) -> f32 {
+        match self {
+            Self::EngineLow | Self::EngineMid => 1.0,
+            Self::StreetDay | Self::StreetMarket | Self::StreetNight => 0.35,
+            Self::Rain => 0.6,
+            Self::Wind => 0.4,
+            Self::RadioBikutsi | Self::RadioHighlife | Self::RadioMakossa => 0.45,
+            Self::HornShort | Self::HornLong => 0.4,
+            Self::Skid | Self::Splash => 0.35,
+            Self::HitLight | Self::HitHard => 0.5,
+            Self::BreakLamp | Self::BreakMirror | Self::BreakMudguard | Self::BreakSeat => 0.5,
+            Self::WarningTheft => 0.45,
+            Self::ShoutMan | Self::ShoutWoman | Self::ShoutFright | Self::ShoutHey => 0.45,
+            Self::DogBark | Self::DogGrowl => 0.45,
+        }
+    }
+
+    pub(super) fn load(self, assets: &AssetServer) -> Handle<AudioSource> {
+        assets.load(format!("sounds/{}.ogg", self.name()))
+    }
+}

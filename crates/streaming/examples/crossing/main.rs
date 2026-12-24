@@ -29,37 +29,27 @@
     reason = "a measuring tool stops at the first surprise"
 )]
 
+mod fixed;
+mod measure;
+
 use std::{
     collections::BTreeMap,
-    sync::{Arc, Mutex, atomic::Ordering},
+    sync::{Arc, Mutex},
     time::{Duration, Instant},
 };
 
 use benskin_streaming::{
-    adapters::{
-        asset_files::{AssetFiles, AssetFilesState},
-        texture_format,
-    },
-    domain::{
-        encoding::Encoding,
-        levels::{level_count, sizes},
-        streams::{Settings, TextureId},
-    },
+    domain::streams::Settings,
     plugin::{StreamedTexture, StreamingConfig, StreamingPlugin, StreamingViewer, TextureStreams},
-    ports::Files,
 };
 use bevy::{
-    asset::RenderAssetUsages,
-    image::{CompressedImageFormatSupport, CompressedImageFormats},
     prelude::*,
-    render::{
-        Render, RenderApp, RenderSystems,
-        render_resource::{Extent3d, TextureDimension},
-        view::screenshot::{Screenshot, ScreenshotCaptured},
-    },
+    render::{Render, RenderApp, RenderSystems},
     time::TimeUpdateStrategy,
     window::PresentMode,
 };
+use fixed::{Fixed, load_fixed};
+use measure::{look, measure};
 
 const SPEED: f32 = 14.0;
 const SPACING: f32 = 6.0;
@@ -122,14 +112,6 @@ struct Models(Vec<(String, u32)>);
 /// One object of the street and its material.
 #[derive(Component)]
 struct Thing(Handle<StandardMaterial>);
-
-/// The textures of the `fixed` mode while they load.
-#[derive(Resource)]
-struct Fixed {
-    files: AssetFilesState,
-    asked: bool,
-    built: bool,
-}
 
 #[derive(Resource, Default)]
 struct Ride {
@@ -303,71 +285,8 @@ fn build_street(
         }
     }
     if !ask.streaming {
-        commands.insert_resource(Fixed {
-            files: AssetFilesState::new("textures", Encoding::Bc7),
-            asked: false,
-            built: false,
-        });
+        commands.insert_resource(Fixed::new());
     }
-}
-
-/// The `fixed` mode: loads every size up to `FIXED` px of every texture, then gives each
-/// object one whole texture, the way a game without streaming does.
-fn load_fixed(
-    fixed: Option<ResMut<Fixed>>,
-    (ask, models): (Res<Ask>, Res<Models>),
-    support: Res<CompressedImageFormatSupport>,
-    server: Res<AssetServer>,
-    mut images: ResMut<Assets<Image>>,
-    mut materials: ResMut<Assets<StandardMaterial>>,
-    things: Query<&Thing>,
-) {
-    let Some(mut fixed) = fixed else {
-        return;
-    };
-    if fixed.built {
-        return;
-    }
-    assert!(support.0.contains(CompressedImageFormats::BC), "the fixed mode reads BC7 files");
-    let wanted = || sizes(64, ask.fixed);
-    if !fixed.asked {
-        fixed.asked = true;
-        for (index, (name, _)) in models.0.iter().enumerate() {
-            fixed.files.name(TextureId(index as u32), name.clone());
-            let mut files = AssetFiles { state: &mut fixed.files, server: &server };
-            wanted().for_each(|size| files.request(TextureId(index as u32), size));
-        }
-    }
-    fixed.files.collect(&server, &mut images);
-    let mut files = AssetFiles { state: &mut fixed.files, server: &server };
-    for ended in files.poll() {
-        ended
-            .result
-            .unwrap_or_else(|error| panic!("{:?} at {} px: {error}", ended.texture, ended.size));
-    }
-    let all = (0..models.0.len() as u32)
-        .all(|index| wanted().all(|size| files.bytes(TextureId(index), size).is_some()));
-    if !all {
-        return;
-    }
-    for (index, thing) in things.iter().enumerate() {
-        let mut data = Vec::new();
-        let mut parts: Vec<u32> = wanted().collect();
-        parts.reverse();
-        for size in parts {
-            data.extend_from_slice(&files.bytes(TextureId(index as u32), size).unwrap());
-        }
-        let mut image = Image::new_uninit(
-            Extent3d { width: ask.fixed, height: ask.fixed, depth_or_array_layers: 1 },
-            TextureDimension::D2,
-            texture_format(Encoding::Bc7),
-            RenderAssetUsages::RENDER_WORLD,
-        );
-        image.texture_descriptor.mip_level_count = level_count(ask.fixed);
-        image.data = Some(data);
-        materials.get_mut(&thing.0).unwrap().base_color_texture = Some(images.add(image));
-    }
-    fixed.built = true;
 }
 
 /// Starts the ride once every object has a texture, then moves the camera at 14 m/s.
@@ -409,149 +328,4 @@ fn drive(
             ride.changes = 0;
         }
     }
-}
-
-fn measure(
-    mut ride: ResMut<Ride>,
-    streams: Option<Res<TextureStreams>>,
-    (models, ask): (Res<Models>, Res<Ask>),
-    stages: Res<Stages>,
-    render_times: Res<RenderTimes>,
-    looked: Res<Looked>,
-    mut exits: MessageReader<AppExit>,
-) {
-    let now = Instant::now();
-    let riding = ride.started.is_some_and(|started| ride.frame >= started);
-    if let (true, Some(last)) = (riding, ride.last) {
-        let frame = now.duration_since(last).as_secs_f32() * 1e3;
-        let update =
-            ride.update_started.map_or(0.0, |started| started.elapsed().as_secs_f32() * 1e3);
-        let sent = streams
-            .as_ref()
-            .map_or(0, |streams| streams.uploads().last_frame.load(Ordering::Relaxed));
-        ride.frames_ms.push(frame);
-        ride.detail.push((frame, update, sent));
-    }
-    ride.last = Some(now);
-    if !riding {
-        stages.0.lock().unwrap().clear();
-        render_times.0.lock().unwrap().clear();
-    }
-    if let Some(streams) = &streams {
-        if riding {
-            ride.memory.push(streams.memory());
-        }
-        for index in 0..models.0.len() as u32 {
-            let shown = streams.shown(TextureId(index));
-            let before = ride.shown.insert(index, shown);
-            if riding && before.is_some_and(|before| before != shown) {
-                ride.changes += 1;
-            }
-            ride.largest_shown = ride.largest_shown.max(shown);
-        }
-    }
-    if exits.read().next().is_some() {
-        let times = render_times.0.lock().unwrap();
-        let most = |pick: fn(&(f32, f32)) -> f32| times.iter().map(pick).fold(0.0, f32::max);
-        println!(
-            "RENDER the longest time before drawing: {:.1} ms; the longest time to draw and hand over: {:.1} ms",
-            most(|time| time.0),
-            most(|time| time.1)
-        );
-        report(&ride, streams.as_deref(), &models, &ask, &stages, &looked);
-    }
-}
-
-fn percentile(sorted: &[f32], share: f32) -> f32 {
-    if sorted.is_empty() {
-        return 0.0;
-    }
-    sorted[((sorted.len() - 1) as f32 * share).round() as usize]
-}
-
-fn report(
-    ride: &Ride,
-    streams: Option<&TextureStreams>,
-    models: &Models,
-    ask: &Ask,
-    stages: &Stages,
-    looked: &Looked,
-) {
-    let mut frames = ride.frames_ms.clone();
-    frames.sort_by(f32::total_cmp);
-    let mut stage: Vec<f32> = stages.0.lock().unwrap().clone();
-    stage.sort_by(f32::total_cmp);
-    let blocks = Encoding::Bc7.blocks();
-    let (peak, mean, most_upload, total_upload) = match streams {
-        Some(streams) => {
-            let uploads = streams.uploads();
-            (
-                ride.memory.iter().copied().max().unwrap_or(0),
-                ride.memory.iter().sum::<usize>() / ride.memory.len().max(1),
-                uploads.most_in_a_frame.load(Ordering::Relaxed),
-                uploads.total.load(Ordering::Relaxed),
-            )
-        }
-        None => {
-            let all = models.0.len() * blocks.chain_bytes(ask.fixed);
-            (all, all, all, all)
-        }
-    };
-    let mut slowest: Vec<(usize, &(f32, f32, usize))> = ride.detail.iter().enumerate().collect();
-    slowest.sort_by(|left, right| right.1.0.total_cmp(&left.1.0));
-    for (frame, (whole, update, sent)) in slowest.into_iter().take(5) {
-        println!(
-            "SLOW frame {frame}: {whole:.1} ms, of which the main world {update:.1} ms; {sent} bytes sent"
-        );
-    }
-    let looked = looked.0.lock().unwrap();
-    let missing = looked.iter().filter(|count| count[0] > 0 || count[1] > 0).count();
-    println!(
-        "RESULT {{\"mode\":\"{}\",\"textures\":{},\"frames\":{},\"frame_ms\":{{\"p50\":{:.2},\"p99\":{:.2},\"max\":{:.2}}},\"assets_stage_ms\":{{\"p50\":{:.3},\"p99\":{:.3},\"max\":{:.3}}},\"chip_bytes\":{{\"peak\":{peak},\"mean\":{mean}}},\"upload_bytes\":{{\"most_in_a_frame\":{most_upload},\"total\":{total_upload}}},\"size_changes\":{},\"largest_shown\":{},\"load_ms\":{:.0},\"frames_looked_at\":{},\"frames_with_a_missing_texture\":{missing}}}",
-        if ask.streaming { "stream".to_string() } else { format!("fixed-{}", ask.fixed) },
-        models.0.len(),
-        frames.len(),
-        percentile(&frames, 0.5),
-        percentile(&frames, 0.99),
-        percentile(&frames, 1.0),
-        percentile(&stage, 0.5),
-        percentile(&stage, 0.99),
-        percentile(&stage, 1.0),
-        ride.changes,
-        ride.largest_shown,
-        ride.load_ms,
-        looked.len(),
-    );
-}
-
-/// Looks at the frame that was drawn. An object without a texture is white, and a texture
-/// that is not whole on the chip is black. The test textures have neither colour.
-fn look(mut commands: Commands, ask: Res<Ask>, ride: Res<Ride>, looked: Res<Looked>) {
-    let Some(started) = ride.started.filter(|&started| ride.frame >= started) else {
-        return;
-    };
-    let since = ride.frame - started;
-    let shot = ask.shots.clone().filter(|_| [120, 600, 1200].contains(&since));
-    if !ask.check && shot.is_none() {
-        return;
-    }
-    let looked = looked.clone();
-    commands.spawn(Screenshot::primary_window()).observe(
-        move |captured: On<ScreenshotCaptured>| {
-            let data = captured.image.data.as_ref().unwrap();
-            let mut count = [0; 2];
-            for pixel in data.chunks_exact(4) {
-                if pixel[..3].iter().all(|&channel| channel > 250) {
-                    count[0] += 1;
-                } else if pixel[..3].iter().all(|&channel| channel < 5) {
-                    count[1] += 1;
-                }
-            }
-            looked.0.lock().unwrap().push(count);
-            if let Some(folder) = &shot {
-                let image = captured.image.clone().try_into_dynamic().unwrap();
-                image.to_rgb8().save(format!("{folder}/frame-{since}.png")).unwrap();
-            }
-        },
-    );
 }

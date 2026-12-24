@@ -1,7 +1,7 @@
 // The ground, and the water on it. The ground is asphalt, dust, red earth and the wet earth of a
-// hole, with stones, cracks, stains and old paint. The water is a thin film on a wet street, or a
-// puddle: it mirrors the colour of the sky, and falling drops leave rings on it. Everything else is
-// the standard material.
+// hole, with stones, cracks, stains and old paint. The water is a thin film on a wet street: it
+// mirrors the colour of the sky, and falling drops leave rings on it. Everything else is the
+// standard material. `water.wesl` draws the puddles.
 
 import bevy_pbr::render::{
     forward_io::{VertexOutput, FragmentOutput},
@@ -15,37 +15,41 @@ struct Water {
     film: f32,
     // How hard it rains, from 0 to 1.
     rain: f32,
-    // 1 for a puddle, 0 for the ground.
-    puddle: f32,
-    unused: f32,
+    unused: vec2<f32>,
     dust: vec4<f32>,
     red_earth: vec4<f32>,
     wet_earth: vec4<f32>,
     asphalt: vec4<f32>,
     paint: vec4<f32>,
+    sand: vec4<f32>,
+    grass: vec4<f32>,
     // The place of the first texel of the cover, and its number of texels.
     cover_from: vec2<f32>,
     cover_size: vec2<f32>,
 };
 
 @group(constants::MATERIAL_BIND_GROUP) @binding(100) var<uniform> water: Water;
-// What covers each metre of the map. `ground_look.rs` makes both pictures.
+// What covers each metre of the map. `ground_look.rs` makes these pictures.
 @group(constants::MATERIAL_BIND_GROUP) @binding(101) var cover_map: texture_2d<f32>;
 @group(constants::MATERIAL_BIND_GROUP) @binding(102) var cover_sampler: sampler;
 // Stains in red, stones in green, cracks in blue and sand in alpha.
 @group(constants::MATERIAL_BIND_GROUP) @binding(103) var grain: texture_2d<f32>;
 @group(constants::MATERIAL_BIND_GROUP) @binding(104) var grain_sampler: sampler;
+// The place across the nearest road, from one side to the other, then the turn of the dashes along
+// it as a cosine and a sine, then the grass.
+@group(constants::MATERIAL_BIND_GROUP) @binding(105) var lanes: texture_2d<f32>;
 
 // How many metres the grain covers before it repeats: for sand and stones, for cracks, and for
 // the largest stains.
 const FINE: f32 = 2.3;
 const WIDE: f32 = 9.7;
 const BROAD: f32 = 41.0;
-// Paint: half the width of a line, how far the lines beside the road are from its middle, and the
-// length of a dash with the gap after it, in metres.
+// Paint: half the width of a line, and how far the lines beside the road are from its middle, in
+// metres.
 const LINE: f32 = 0.07;
 const SIDE_LINE: f32 = 4.05;
-const DASHES: f32 = 9.0;
+// The lanes say where the middle is up to this distance from it: the same as in `ground_look.rs`.
+const BESIDE_THE_MIDDLE: f32 = 2.0;
 
 // Width of the square that one drop at a time falls in, in metres.
 const DROPS_APART: f32 = 0.55;
@@ -91,15 +95,16 @@ fn line(away: f32, pixel: f32) -> f32 {
     return (1.0 - smoothstep(half - pixel * 0.5, half + pixel * 0.5, abs(away))) * LINE / half;
 }
 
-// The colour of the ground at `place`. `wet` is how wet the earth of a hole is, `worn` how much
-// cars wore a rut.
+// The colour of the ground at `place`. `wet` is how wet the earth of a hole is, or -1 where a
+// speed bump was painted. `worn` is how much cars wore a rut.
 fn ground(place: vec2<f32>, wet: f32, worn: f32) -> vec3<f32> {
-    let cover = textureSample(
-        cover_map, cover_sampler, (place - water.cover_from + 0.5) / water.cover_size,
-    );
+    let on_the_map = (place - water.cover_from + 0.5) / water.cover_size;
+    let cover = textureSample(cover_map, cover_sampler, on_the_map);
+    let lane = textureSample(lanes, cover_sampler, on_the_map);
     let inside = cover.r * 4.0 - 2.0;
     let across = cover.b * 8.0;
     let kept = cover.a;
+    let grass = lane.a;
     let fine = textureSample(grain, grain_sampler, place / FINE);
     // Turned, so that the repeats of one do not lie on those of the other.
     let turned = vec2(place.x * 0.8 - place.y * 0.6, place.x * 0.6 + place.y * 0.8);
@@ -121,6 +126,18 @@ fn ground(place: vec2<f32>, wet: f32, worn: f32) -> vec3<f32> {
     let stone = mix(vec3(0.09, 0.05, 0.035), vec3(0.42, 0.33, 0.25), fine.r);
     color = mix(color, stone, stones * 0.75);
 
+    // Pale sand lies in tongues beside the asphalt.
+    let drift = (1.0 - smoothstep(0.1, 1.9, -inside + (broad.r - 0.5) * 2.0))
+        * smoothstep(0.36, 0.62, wide.r * 0.7 + broad.r * 0.3);
+    color = mix(color, water.sand.rgb * (0.92 + 0.16 * fine.a), drift * 0.7);
+    // Grass: thick in the middle of a patch, and single tufts at its border. The sun dries some.
+    let tufts = grass + (wide.r - 0.5) * 0.9 + (fine.r - 0.5) * 0.5 + (fine.a - 0.5) * 0.25;
+    let green = smoothstep(0.42, 0.62, tufts) * step(0.01, grass);
+    let blades = 0.62 + 0.5 * fine.a + (fine.r - 0.5) * 0.7;
+    let dry = smoothstep(0.35, 0.7, broad.r * 0.6 + wide.r * 0.4) * 0.6;
+    let leaves = mix(water.grass.rgb, water.dust.rgb * vec3(0.85, 0.95, 0.6), dry) * blades;
+    color = mix(color, leaves, green * 0.88);
+
     // Asphalt: the edge breaks off, more on a road that nobody cares for.
     let ragged = (wide.r - 0.5) * mix(1.5, 0.45, kept) + (fine.r - 0.5) * mix(0.5, 0.25, kept);
     let edge = inside + ragged;
@@ -139,8 +156,11 @@ fn ground(place: vec2<f32>, wet: f32, worn: f32) -> vec3<f32> {
         let old = smoothstep(0.62, 0.38, broad.r + (wide.r - 0.5) * 0.4 + 0.12 * kept);
         tar *= 1.0 - wide.b * old * mix(0.75, 0.6, kept);
         // Old paint, which the wheels wear off.
-        let dash = step(fract((place.x + place.y) / DASHES), 0.4);
-        let lines = max(line(across, pixel) * dash, line(across - SIDE_LINE, pixel));
+        let turn = atan2(lane.b - 0.5, lane.g - 0.5) / 6.2831853;
+        let dash = step(abs(turn), 0.2);
+        // Only the signed place is exact in the middle: `across` turns around between two texels.
+        let middle = line((lane.r * 2.0 - 1.0) * BESIDE_THE_MIDDLE, pixel) * dash;
+        let lines = max(middle, line(across - SIDE_LINE, pixel));
         let left = smoothstep(0.32, 0.55, wide.r * 0.6 + fine.r * 0.25 + fine.a * 0.15);
         tar = mix(tar, water.paint.rgb, lines * left * kept * 0.85);
         // Red dust lies along the edges, and the rim is dark where the asphalt broke.
@@ -153,6 +173,8 @@ fn ground(place: vec2<f32>, wet: f32, worn: f32) -> vec3<f32> {
 
     let soaked = smoothstep(0.35, 0.65, wet + (wide.r - 0.5) * 0.5 + (fine.r - 0.5) * 0.2);
     let mud = water.wet_earth.rgb * (1.0 + (wide.r - 0.5) * 0.4 + (fine.a - 0.5) * 0.12);
+    let brush = -wet * smoothstep(0.3, 0.42, wide.r * 0.5 + fine.r * 0.35 + fine.a * 0.15);
+    color = mix(color, water.paint.rgb * (0.85 + 0.3 * wide.r), clamp(brush, 0.0, 1.0) * 0.9);
     return mix(color, mud, soaked);
 }
 
@@ -170,8 +192,8 @@ fn fragment(in: VertexOutput, @builtin(front_facing) is_front: bool) -> Fragment
     let to_eye = view.world_position.xyz - in.world_position.xyz;
 
     // Water stays longer in some places than in others.
-    var cover = water.puddle;
-    if water.puddle < 0.5 && water.film > 0.0 {
+    var cover = 0.0;
+    if water.film > 0.0 {
         let low = noise(place * 0.3) * 0.75 + noise(place * 0.9) * 0.25;
         cover = water.film * smoothstep(0.9 - water.film, 1.7 - water.film, low);
     }
@@ -180,7 +202,7 @@ fn fragment(in: VertexOutput, @builtin(front_facing) is_front: bool) -> Fragment
         if near > 0.0 {
             let tip = ring(place, globals.time)
                 + ring(place.yx + 17.3, globals.time * 1.13).yx;
-            let strength = near * water.rain * cover * mix(0.2, 0.8, water.puddle);
+            let strength = near * water.rain * cover * 0.2;
             pbr_input.N = normalize(pbr_input.N + vec3(tip.x, 0.0, tip.y) * strength);
         }
     }
@@ -189,14 +211,9 @@ fn fragment(in: VertexOutput, @builtin(front_facing) is_front: bool) -> Fragment
     out.color = apply_pbr_lighting(pbr_input);
 
     // The flatter the look on the water, the more it mirrors. The haze has the colour of the sky.
-    // The water keeps some of its own colour: at night the sky is too dark to show a puddle.
     let facing = clamp(dot(pbr_input.N, normalize(to_eye)), 0.0, 1.0);
     let away = 1.0 - facing;
-    let mirror = cover * mix(
-        0.02 + 0.45 * away * away * away * away,
-        0.12 + 0.6 * away * away * away,
-        water.puddle,
-    );
+    let mirror = cover * (0.02 + 0.45 * away * away * away * away);
     let seen = out.color.rgb * (1.0 - 0.7 * mirror) + fog.base_color.rgb * mirror;
     out.color = vec4(seen, out.color.a);
     out.color = main_pass_post_lighting_processing(pbr_input, out.color);

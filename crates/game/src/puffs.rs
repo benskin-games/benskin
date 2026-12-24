@@ -1,5 +1,5 @@
 //! Small soft spots that live for a moment: drops that hit the ground, the water and the dust that
-//! wheels throw up, and the dust that a strong sun leaves in the wind.
+//! wheels throw up, the dust that a strong sun leaves in the wind, and the smoke of a broken bike.
 //!
 //! The processor moves them and writes them all into one mesh. So they cost one draw call, and they
 //! work in a browser, which cannot move them on the graphics chip.
@@ -7,7 +7,10 @@
 use std::{f32::consts::TAU, ops::Range};
 
 use avian3d::prelude::LinearVelocity;
-use benskin_sim::relief::Surface;
+use benskin_sim::{
+    parts::{Broken, Part},
+    relief::Surface,
+};
 use bevy::{
     asset::RenderAssetUsages,
     camera::visibility::NoFrustumCulling,
@@ -19,11 +22,12 @@ use bevy::{
 use fastrand::Rng;
 
 use crate::{
-    bike::{self, Motorbike},
+    bike::{self, Bike, Motorbike},
     ground::Shape,
+    parts::Damage,
     quality::QualityChoice,
     sky::{self, Air, LATERITE_DUST, SKY_WATER, StreetLight},
-    view::CREAM,
+    view::{CHARCOAL, CREAM, SHEET_METAL},
     weather::Wetness,
 };
 
@@ -54,6 +58,11 @@ const SPRAY: f32 = 45.0;
 const DUSTY_UNTIL: f32 = 0.15;
 const SPLASHES_FROM: f32 = 0.35;
 
+/// Puffs of smoke from a bike with every part broken, each second.
+const SMOKE: f32 = 24.0;
+/// Where the smoke leaves the engine, seen from the middle of the bike, in metres.
+const ENGINE: Vec3 = Vec3::new(0.15, -0.1, 0.1);
+
 /// Clouds of dust that a strong sun leaves in the wind, each second.
 const GUSTS: f32 = 1.6;
 const GUSTS_SEEN: Range<f32> = 10.0..34.0;
@@ -70,7 +79,7 @@ impl Plugin for PuffsViewPlugin {
     fn build(&self, app: &mut App) {
         app.init_resource::<Puffs>()
             .add_systems(Startup, prepare)
-            .add_systems(Update, (blow, draw).chain().after(sky::light_the_street));
+            .add_systems(Update, (blow, smoke, draw).chain().after(sky::light_the_street));
     }
 }
 
@@ -138,6 +147,7 @@ struct Puffs {
     gusts: Due,
     /// Of all wheels together.
     thrown: Due,
+    smoke: Due,
 }
 
 impl Default for Puffs {
@@ -149,6 +159,7 @@ impl Default for Puffs {
             splashes: Due::default(),
             gusts: Due::default(),
             thrown: Due::default(),
+            smoke: Due::default(),
         }
     }
 }
@@ -237,6 +248,24 @@ impl Puffs {
         });
     }
 
+    /// Smoke of an engine.
+    fn smoke(&mut self, engine: Vec3, ridden: Vec3) {
+        let side = Vec2::from_angle(self.between(0.0..TAU)) * self.between(0.0..0.25);
+        let life = self.between(0.9..1.6);
+        let up = self.between(0.9..1.5);
+        let back = self.behind(ridden);
+        self.add(Puff {
+            at: engine + back,
+            velocity: ridden * 0.5 + Vec3::new(side.x, up, side.y),
+            weight: 0.0,
+            age: 0.0,
+            life,
+            width: (0.3, 1.7),
+            color: SHEET_METAL.mix(&CHARCOAL, 0.7),
+            alpha: 0.75,
+        });
+    }
+
     /// Dust in the wind.
     fn gust(&mut self, ground: Vec3, strength: f32) {
         let width = self.between(2.0..3.6);
@@ -257,6 +286,11 @@ impl Puffs {
 /// How much dust or water a wheel throws up at this speed, from 0 to 1.
 fn thrown_at(speed: f32) -> f32 {
     ((speed - SLOWEST) / (FASTEST - SLOWEST)).clamp(0.0, 1.0)
+}
+
+/// How much the bike smokes, from 0 to 1. One broken part does not make it smoke.
+fn smoke_of(broken: Broken) -> f32 {
+    broken.parts().skip(1).count() as f32 / (Part::ALL.len() - 1) as f32
 }
 
 /// How well the dust behind a wheel shows on this ground: wet earth and asphalt have little.
@@ -282,7 +316,7 @@ fn blow(
 ) {
     let seconds = time.delta_secs();
     let puffs = &mut *puffs;
-    puffs.most = tier.map_or(PUFFS, |tier| tier.0.settings().puffs);
+    puffs.most = tier.map_or(PUFFS, |tier| tier.level().settings().puffs);
     puffs.step(seconds);
     let on_the_ground = |at: Vec2| Vec3::new(at.x, shape.0.height(at.x, at.y), at.y);
 
@@ -317,6 +351,18 @@ fn blow(
             for _ in 0..puffs.thrown.take(DUST * share, seconds) {
                 puffs.dust(ground, velocity.0, alpha);
             }
+        }
+    }
+}
+
+fn smoke(
+    time: Res<Time>,
+    bikes: Query<(&Transform, &LinearVelocity, &Damage), With<Bike>>,
+    mut puffs: ResMut<Puffs>,
+) {
+    for (bike, velocity, damage) in &bikes {
+        for _ in 0..puffs.smoke.take(SMOKE * smoke_of(damage.0), time.delta_secs()) {
+            puffs.smoke(bike.transform_point(ENGINE), velocity.0);
         }
     }
 }
@@ -411,7 +457,7 @@ fn draw(
 
 #[cfg(test)]
 mod tests {
-    use benskin_sim::quality::Quality;
+    use benskin_sim::quality::Level;
 
     use super::*;
 
@@ -420,14 +466,14 @@ mod tests {
     }
 
     #[test]
-    fn no_more_puffs_live_than_the_tier_can_pay_for() {
-        for tier in Quality::ALL {
-            let most = tier.settings().puffs;
+    fn no_more_puffs_live_than_the_level_can_pay_for() {
+        for level in Level::ALL {
+            let most = level.settings().puffs;
             let mut puffs = puffs(most);
             for _ in 0..2 * most {
                 puffs.dust(Vec3::ZERO, Vec3::NEG_Z * 10.0, 0.5);
             }
-            assert_eq!(puffs.alive.len(), usize::from(most), "{tier:?}");
+            assert_eq!(puffs.alive.len(), usize::from(most), "{level:?}");
         }
     }
 
@@ -438,7 +484,8 @@ mod tests {
         puffs.spray(Vec3::ZERO, Vec3::NEG_Z);
         puffs.dust(Vec3::ZERO, Vec3::NEG_Z, 0.5);
         puffs.gust(Vec3::ZERO, 1.0);
-        assert_eq!(puffs.alive.len(), 4);
+        puffs.smoke(Vec3::ZERO, Vec3::NEG_Z);
+        assert_eq!(puffs.alive.len(), 5);
         puffs.step(5.0);
         assert!(puffs.alive.is_empty(), "{:?}", puffs.alive);
     }
@@ -463,6 +510,15 @@ mod tests {
         assert_eq!(dust_of(Surface::WetEarth, 0.0, 1.0), 0.0);
         assert!(dust_of(Surface::Dust, 0.0, 1.0) > 1.5 * dust_of(Surface::Dust, 0.0, 0.0));
         assert!(dust_of(Surface::Asphalt, 0.0, 1.0) < dust_of(Surface::RedEarth, 0.0, 1.0));
+    }
+
+    #[test]
+    fn a_bike_smokes_from_the_second_broken_part_and_more_with_each_one() {
+        let one = Broken::default().with(Part::Mirror);
+        let two = one.with(Part::Seat);
+        assert_eq!((smoke_of(Broken::default()), smoke_of(one)), (0.0, 0.0));
+        assert!(0.0 < smoke_of(two) && smoke_of(two) < smoke_of(Broken::ALL));
+        assert_eq!(smoke_of(Broken::ALL), 1.0);
     }
 
     #[test]

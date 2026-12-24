@@ -52,6 +52,7 @@ benskin-updater = { workspace = true, optional = true }
 [target.'cfg(target_os = "android")'.dependencies]
 bevy = { workspace = true, features = ["android-native-activity"] }
 bevy_render = { version = "=0.20.1", default-features = false, features = ["gles"] }
+wgpu = { version = "=30.0.2", default-features = false, features = ["std", "vulkan"] }
 
 [target.'cfg(target_arch = "wasm32")'.dependencies]
 web-sys = { version = "=0.3.107", features = ["Document", "Event", "EventTarget", "Location", "Storage", "Window"] }
