@@ -98,10 +98,10 @@ impl Kind {
             ],
             Self::Herd => &[
                 (Who::Zebu, 0.0, -0.9, 0.0),
-                (Who::Zebu, 0.6, 0.9, 0.0),
-                (Who::Zebu, 2.2, -0.8, 0.0),
-                (Who::Zebu, 2.8, 1.0, 0.0),
-                (Who::Herder, 4.2, 0.0, 0.0),
+                (Who::Zebu, 0.7, 0.9, 0.0),
+                (Who::Zebu, 2.5, -0.8, 0.0),
+                (Who::Zebu, 3.2, 1.0, 0.0),
+                (Who::Herder, 4.8, 0.0, 0.0),
             ],
             Self::Hens => &[
                 (Who::Hen, 0.0, 0.0, 0.0),
@@ -174,7 +174,9 @@ impl Who {
             Self::LeadingPupil | Self::Pupil => [0.35, 1.4, 0.4],
             Self::Child => [0.35, 1.2, 0.4],
             Self::Ball => [0.24, 0.24, 0.24],
-            Self::Zebu => [2.0, 1.4, 0.7],
+            // As high at the shoulder as the zebus of Cameroon, 1.3 to 1.4 m: a Goudali is a
+            // little lower, and a Bororo a little higher.
+            Self::Zebu => [2.3, 1.6, 0.8],
             Self::Hen => [0.4, 0.4, 0.25],
             Self::Chick => [0.16, 0.16, 0.12],
             Self::Handcart => [2.7, 1.35, 1.2],
@@ -198,7 +200,7 @@ impl Who {
             Self::Adult | Self::LeadingPupil | Self::Pupil => 1.4,
             Self::Child => 2.6,
             Self::Ball => 3.0,
-            Self::Zebu | Self::Herder => 1.0,
+            Self::Zebu | Self::Herder => 1.15,
             Self::Hen | Self::Chick => 1.6,
             Self::Handcart => 0.9,
         }
@@ -807,8 +809,8 @@ mod tests {
             let zebus: Vec<_> = party.members().iter().filter(|it| it.who == Who::Zebu).collect();
             for (at, one) in zebus.iter().enumerate() {
                 for other in &zebus[at + 1..] {
-                    let apart = (one.across - other.across).abs() >= 1.99
-                        || (one.along - other.along).abs() >= 0.7;
+                    let apart = (one.across - other.across).abs() >= one.who.size()[0] - 0.01
+                        || (one.along - other.along).abs() >= one.who.size()[2];
                     assert!(apart, "{one:?} is in {other:?}");
                 }
             }

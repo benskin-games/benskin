@@ -33,11 +33,13 @@ bench-compare before after:
 
 # Ride as the nightly report does, on a computer without a graphics chip, and fail over a budget
 bench-gate:
-    just bench --tier low --size 320x180 --seconds 60 --out target/bench/nightly/ride.json
+    just bench --tier low --platform phone --size 320x180 --seconds 60 --out target/bench/nightly/ride.json
+    just bench --tier low --platform browser --size 320x180 --seconds 60 --out target/bench/nightly/ride-browser.json
+    just bench --tier low --platform computer --size 320x180 --seconds 60 --out target/bench/nightly/ride-computer.json
     just bench --no-picture --seconds 20 --out target/bench/nightly/physics-1.json
     just bench --no-picture --seconds 20 --out target/bench/nightly/physics-2.json
     just bench --no-picture --seconds 20 --out target/bench/nightly/physics-3.json
-    node scripts/bench-gate.mjs target/bench/nightly/ride.json target/bench/nightly/physics-1.json target/bench/nightly/physics-2.json target/bench/nightly/physics-3.json
+    node scripts/bench-gate.mjs target/bench/nightly/ride.json target/bench/nightly/ride-browser.json target/bench/nightly/ride-computer.json target/bench/nightly/physics-1.json target/bench/nightly/physics-2.json target/bench/nightly/physics-3.json
 
 # Everything CI checks
 check: guard rings docs lint test
