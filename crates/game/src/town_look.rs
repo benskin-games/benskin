@@ -265,6 +265,7 @@ fn vehicle(kind: VehicleKind) -> Vec<(Vec3, Vec3, Option<Color>)> {
     const YELLOW: Color = Color::srgb_u8(0xe9, 0xae, 0x1e);
     const GREY: Color = Color::srgb_u8(0x8d, 0x90, 0x88);
     const BLACK: Color = Color::srgb_u8(0x2b, 0x2d, 0x33);
+    const PALE: Color = Color::srgb_u8(0xd8, 0xcd, 0xb6);
     const BEIGE: Color = Color::srgb_u8(0x8f, 0x84, 0x70);
     const COVER: Color = Color::srgb_u8(0x7e, 0x85, 0x78);
     const GLASS: Color = Color::srgb_u8(0x45, 0x55, 0x60);
@@ -287,8 +288,8 @@ fn vehicle(kind: VehicleKind) -> Vec<(Vec3, Vec3, Option<Color>)> {
             part((-1.9, 0.5), 0.64, (1.03, 1.44), GLASS),
         ],
         VehicleKind::Minibus => vec![
-            part((-2.1, 1.9), 0.82, (0.35, 1.15), BEIGE),
-            part((-2.0, 1.2), 0.7, (1.15, 1.82), BEIGE),
+            part((-2.1, 1.95), 0.85, (0.42, 1.25), PALE),
+            part((-2.05, 1.4), 0.75, (1.25, 1.88), PALE),
         ],
         VehicleKind::Truck => vec![
             part((-3.2, 2.9), 0.44, (0.65, 1.15), BEIGE),

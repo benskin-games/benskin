@@ -109,8 +109,8 @@ prop-herder-stick.glb             8bd2155094002628902d2b094d4a20865ab7fa44  CC-B
 prop-hoop-stick.glb               8bd2155094002628902d2b094d4a20865ab7fa44  CC-BY-4.0  13adda3ce101484ecc55bd59d7547b8a84186a015e04d5a4c99be605e8cc7ce3
 prop-hoop-tyre.glb                8bd2155094002628902d2b094d4a20865ab7fa44  CC-BY-4.0  e3c91f33e3f42864038b9e14274287e7dee10ed7c41a985f3f5971a6f436b4c4
 prop-jerrycan.glb                 253200bc282a95a9c2d6e2fa94ac5508eccce33a  CC-BY-4.0  4e36f67fda5df494149427133e17934c39fed401b1b62d9a924c34b42f07d855
-prop-minibus-light.glb            b3c83dc26e312979e00387294f0dffb6228f9af2  CC-BY-4.0  5a2ca0a0ba0a0881e9a2025f47320086c363b64629a308ca8ebad10684314a44
-prop-minibus.glb                  b3c83dc26e312979e00387294f0dffb6228f9af2  CC-BY-4.0  790a2090382c3af4ffe47f597b1e49a864cee2582ecaf86fe53aa08f8efaa666
+prop-minibus-light.glb            b95d50f08d46058fa680137fbfbda8ef8bfca30e  CC-BY-4.0  d359998935edf618751e4a33188fa1154b6369cb3bd5c8acc361a63a261865fb
+prop-minibus.glb                  b95d50f08d46058fa680137fbfbda8ef8bfca30e  CC-BY-4.0  6f227a8d5820ddf75a1ad238ad6a3aa52196c96dd44ad0fb384182e59ed66393
 prop-packet-box.glb               8bd2155094002628902d2b094d4a20865ab7fa44  CC-BY-4.0  e575bd8506129bdd89aa071227c0355b59bc41eea6edc863c15e7f865abf698d
 prop-palm.glb                     253200bc282a95a9c2d6e2fa94ac5508eccce33a  CC-BY-4.0  44499f7bc41ff3a062dc0ddd149937b2a8805c5c27343ad9a5e2e2cc6ff786c1
 prop-parasol-blue.glb             253200bc282a95a9c2d6e2fa94ac5508eccce33a  CC-BY-4.0  46368500b008c96548813afa2182609569c6864774ee353565bbe4b6303239d7
