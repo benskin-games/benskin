@@ -20,6 +20,7 @@ cloud-small.glb             deae2dc358c4e4dcdf5f0f9cd8e4b8007f8fe22b  CC-BY-4.0 
 cloud-tall.glb              deae2dc358c4e4dcdf5f0f9cd8e4b8007f8fe22b  CC-BY-4.0  36632a495d72a9637605f568341b2d591e2a5b270a0a715a7a1d36696ca42fd1
 driver.glb                  3da67c65ede686c370e1ffa90eaae64494838416  CC-BY-4.0  e4dfe9f9bfac4dcf5b2320445eaaca2997f6b3942d5b7f5826deffd0f6e24157
 goat.glb                    2a35a46949aa0fbd976d8c11ab045958d3e866a1  CC-BY-4.0  35d0f03f0c1e878af41259032ec18cdcfba2674abded99387f00458f3bf3b7c3
+handcart-pusher-light.glb   8b1d0345f1fa88724aca708f1cf62316d4deb430  CC-BY-4.0  80e0b5d9ce2f764e2871948898f111c506359a6a899061cb2c1b7fee4865937e
 handcart-pusher.glb         2a35a46949aa0fbd976d8c11ab045958d3e866a1  CC-BY-4.0  17cf85ed05e22f47ce14fbf2631f0a8e305180bca8f79ebb87676a753ac2548a
 handcart.glb                2a35a46949aa0fbd976d8c11ab045958d3e866a1  CC-BY-4.0  542a43726e8e46545afe1daa357ec685d02f611f628ae314fcbaa1361a021d80
 hen.glb                     2a35a46949aa0fbd976d8c11ab045958d3e866a1  CC-BY-4.0  5ddba31f864af3804f1a38951ab8693eadcd7a51439aad5ac2bf8ed7f860a6a8
@@ -58,4 +59,5 @@ prop-tree-small.glb         253200bc282a95a9c2d6e2fa94ac5508eccce33a  CC-BY-4.0 
 prop-tyre-pile.glb          253200bc282a95a9c2d6e2fa94ac5508eccce33a  CC-BY-4.0  0df88229cecb629519b32c214e91b069694c6c54541a0d21b0df40d0951524fc
 zebu-black-small.png        2a35a46949aa0fbd976d8c11ab045958d3e866a1  CC-BY-4.0  5ceb959713ccb936e80227332958404f30615a3a32c59edf2ac57b3002c95619
 zebu-brown-small.png        2a35a46949aa0fbd976d8c11ab045958d3e866a1  CC-BY-4.0  61cb0f887c5ac863a31c3a6f15df04955250b88cd854adad9dc781feb25d44c5
+zebu-light.glb              8b1d0345f1fa88724aca708f1cf62316d4deb430  CC-BY-4.0  85b7f169394b630ff79754abd07be9a16bd3eee425927c7ab23b8788027745ca
 zebu.glb                    2a35a46949aa0fbd976d8c11ab045958d3e866a1  CC-BY-4.0  9ae5892fdd78a7e34ea169956bfb032ee7c7af5cea16e1931ce6a81d75131b26
