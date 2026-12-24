@@ -6,9 +6,7 @@ crates/game/src/puffs.rs
 crates/game/src/riders.rs
 crates/game/src/settings_page.rs
 crates/game/tests/settings_page.rs
-crates/sim/src/crossing.rs
 crates/sim/src/day.rs
-crates/sim/src/map.rs
 
 # These are over 400 lines only in a pull request that was open when the limit came.
 crates/game/src/lamps.rs #215

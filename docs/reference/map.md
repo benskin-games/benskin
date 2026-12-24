@@ -53,6 +53,9 @@ Six times out of ten, a second officer waits on the way around, on the fastest w
 crossings. No colleague warns about them. They leave once the driver has answered the first check.
 Beside the road out there is no second officer.
 
+In the rain, a driver whose headlamp is off or broken meets 20% more checks, and an honest officer
+fines them. The officers judge the light once, 40 m before the line.
+
 These streets have no place for a first check:
 
 - The market street, the lane, the traders' lane and the quiet lane. They are too short, or the goods
@@ -65,7 +68,7 @@ lanes, the next one waits beside a lane, 60 to 150 metres away.
 
 ## What the streets are made of
 
-`BuildingKind` and `ObjectKind` in `crates/sim/src/map.rs` list what may stand there. `size` gives
+`BuildingKind` and `ObjectKind`, in `crates/sim/src/map/`, list what may stand there. `size` gives
 the ground of each building: that of its model. A lot is as wide as its building, so small shops
 stand close and a villa takes more room. Every building looks at its street.
 
