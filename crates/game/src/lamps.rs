@@ -427,7 +427,7 @@ mod tests {
     }
 
     #[test]
-    fn no_tier_lights_more_bulbs_than_it_can_pay_for() {
+    fn no_level_lights_more_bulbs_than_it_can_pay_for() {
         let bulbs: Vec<Vec2> = street::map()
             .buildings()
             .iter()
@@ -437,8 +437,8 @@ mod tests {
                 bulbs.map(move |&bulb| (place * bulb).xz()).collect::<Vec<_>>()
             })
             .collect();
-        for tier in Level::ALL {
-            let at_once = tier.settings().bulbs;
+        for level in Level::ALL {
+            let at_once = level.settings().bulbs;
             let mut most = 0;
             for metre in (-300..=300i16).map(f32::from) {
                 for eye in [Vec2::new(0.0, metre), Vec2::new(metre, 90.0)] {
@@ -448,7 +448,7 @@ mod tests {
                     most = most.max(bulbs.iter().filter(|bulb| share(bulb) > 0.0).count());
                 }
             }
-            assert!((1..=usize::from(at_once)).contains(&most), "{tier:?}: {most}");
+            assert!((1..=usize::from(at_once)).contains(&most), "{level:?}: {most}");
         }
     }
 

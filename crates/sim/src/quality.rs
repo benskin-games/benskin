@@ -182,13 +182,17 @@ impl Level {
                 cascades: 1,
                 shadow_distance: 25,
                 street_lamps: 1,
-                bulbs: 2,
+                bulbs: 1,
                 rain: 30,
                 puffs: 48,
             },
-            Self::Light => {
-                RenderSettings { street_lamps: 2, rain: 50, puffs: 96, ..Self::Least.settings() }
-            }
+            Self::Light => RenderSettings {
+                street_lamps: 2,
+                bulbs: 2,
+                rain: 50,
+                puffs: 96,
+                ..Self::Least.settings()
+            },
             Self::Medium => RenderSettings {
                 msaa_samples: 2,
                 shadows: true,
@@ -214,6 +218,7 @@ impl Level {
             Self::Full => RenderSettings {
                 shadow_distance: 60,
                 street_lamps: 10,
+                bulbs: 16,
                 rain: 180,
                 puffs: 384,
                 ..Self::Strong.settings()
@@ -249,7 +254,7 @@ mod tests {
             assert!(over.cascades >= under.cascades);
             assert!(over.shadow_distance >= under.shadow_distance);
             assert!(over.street_lamps > under.street_lamps);
-            assert!(over.bulbs >= under.bulbs);
+            assert!(over.bulbs > under.bulbs);
             assert!(over.rain > under.rain);
             assert!(over.puffs > under.puffs);
         }

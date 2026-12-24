@@ -14,11 +14,11 @@ A browser on a computer counts as a browser. The code asks for the level, never 
 
 | Level | Anti-aliasing | Shadows | Shadow map | Cascades | Shadows reach | Street lamps lit at once | Bulbs of shops and stalls lit at once | Drops in each block of rain | Splashes and puffs of dust at once |
 |---|---|---|---|---|---|---|---|---|---|
-| Least | off | off | 1024 | 1 | - | 1 | 2 | 30 | 48 |
+| Least | off | off | 1024 | 1 | - | 1 | 1 | 30 | 48 |
 | Light | off | off | 1024 | 1 | - | 2 | 2 | 50 | 96 |
 | Medium | 2 samples | under a strong sun, and in the evening | 2048 | 2 | 25 m | 4 | 6 | 80 | 160 |
 | Strong | 4 samples | under a strong sun, and in the evening | 4096 | 4 | 25 m | 6 | 10 | 120 | 256 |
-| Full | 4 samples | under a strong sun, and in the evening | 4096 | 4 | 60 m | 10 | 10 | 180 | 384 |
+| Full | 4 samples | under a strong sun, and in the evening | 4096 | 4 | 60 m | 10 | 16 | 180 | 384 |
 
 Some graphics chips do not offer 2 samples: Medium then turns
 anti-aliasing off.
@@ -32,8 +32,9 @@ Each level also decides how much [detail the models show](model-look.md).
 
 Every level shows a soft glow around each lamp and each bulb, also around those that light nothing.
 
-Every level shows the wet street, the rings on the puddles and the dust. The rules of the weather are
-the same on all of them.
+Every level shows the wet street, the dust, and puddles with waves, mud and rings. From Medium up,
+the water has finer waves, and mirrors clouds and a row of houses. The rules of the weather are the
+same on all of them.
 
 On Least and Light, the people, the animals and the handcart that cross the street are plain shapes
 beyond 40 metres. Nearer, light copies with about half the triangles show everyone but the goats and
@@ -49,6 +50,17 @@ The level says from how far each one shows:
 | Medium | up to 60 m | up to 180 m | up to 40 m | up to 110 m |
 | Strong | up to 140 m | up to 440 m | up to 80 m | up to 250 m |
 | Full | up to 280 m | up to 880 m | up to 160 m | up to 500 m |
+
+Tufts of grass stand around the camera, closer to each other on the higher levels. Least and Light
+show no stones beside the roads.
+
+| Level | Tufts up to |
+|---|---|
+| Least | 18 m |
+| Light | 22 m |
+| Medium | 50 m |
+| Strong | 70 m |
+| Full | 90 m |
 
 On Least and Light, the parts of the map more than 270 m away show no buildings.
 

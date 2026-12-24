@@ -19,6 +19,7 @@ use crate::{
     quality::{self, QualityChoice},
     showers::Shower,
     view::{self, CREAM, DRY_ROUGHNESS, Earth, Pools},
+    water::{Pool, Surface},
     weather::{Day, Wetness},
     wet::{FadesNear, InTheAir, Sheet, Wet},
 };
@@ -318,7 +319,7 @@ impl Plugin for SkyPlugin {
                         dome::color,
                         bounce::light_from_below,
                         wet_the_ground,
-                        wet_the_puddles,
+                        stir_the_puddles,
                         thicken_the_rain,
                         move_showers,
                         move_clouds,
@@ -467,9 +468,6 @@ const SMALLEST_CHANGE: f32 = 0.004;
 /// Changes the water on a material, unless nobody would see it.
 fn flood(materials: &mut Assets<Wet>, id: AssetId<Wet>, sheet: Sheet) -> bool {
     let Some(now) = materials.get(id).map(|wet| wet.extension.sheet) else { return false };
-    let is_seen = |now: f32, next: f32| {
-        (now - next).abs() > SMALLEST_CHANGE || (now != next && (next == 0.0 || next == 1.0))
-    };
     if !is_seen(now.film, sheet.film) && !is_seen(now.rain, sheet.rain) {
         return false;
     }
@@ -477,6 +475,11 @@ fn flood(materials: &mut Assets<Wet>, id: AssetId<Wet>, sheet: Sheet) -> bool {
         wet.extension.sheet = sheet;
     }
     true
+}
+
+/// Whether a change of the water is worth a new copy of its material.
+fn is_seen(now: f32, next: f32) -> bool {
+    (now - next).abs() > SMALLEST_CHANGE || (now != next && (next == 0.0 || next == 1.0))
 }
 
 fn wet_the_ground(
@@ -498,9 +501,25 @@ fn wet_the_ground(
     }
 }
 
-fn wet_the_puddles(air: Res<Air>, pools: Res<Pools>, mut materials: ResMut<Assets<Wet>>) {
-    let sheet = Sheet { rain: air.rain, ..Sheet::PUDDLE };
-    flood(&mut materials, pools.material.id(), sheet);
+/// Moves the water of the puddles as the weather and the tier ask for.
+fn stir_the_puddles(
+    air: Res<Air>,
+    tier: Option<Res<QualityChoice>>,
+    pools: Res<Pools>,
+    mut materials: ResMut<Assets<Pool>>,
+) {
+    let is_fine = tier.is_some_and(|tier| !tier.level().is_light());
+    let fine = if is_fine { 1.0 } else { 0.0 };
+    let next = Surface { rain: air.rain, wind: air.wind, fine, ..default() };
+    let Some(now) = materials.get(&pools.material).map(|pool| pool.extension.surface) else {
+        return;
+    };
+    let changes = [(now.rain, next.rain), (now.wind, next.wind), (now.fine, next.fine)];
+    if changes.into_iter().any(|(now, next)| is_seen(now, next))
+        && let Some(mut pool) = materials.get_mut(&pools.material)
+    {
+        pool.extension.surface = next;
+    }
 }
 
 /// Gives the rain as many drops as the tier can pay for.
@@ -642,14 +661,16 @@ mod tests {
         let sheets = |app: &App| {
             let world = app.world();
             let wet = world.resource::<Assets<Wet>>();
-            let sheet = |id: &Handle<Wet>| wet.get(id).unwrap().extension.sheet;
-            (sheet(&world.resource::<Earth>().0), sheet(&world.resource::<Pools>().material))
+            let street = wet.get(&world.resource::<Earth>().0).unwrap().extension.sheet;
+            let pools = world.resource::<Assets<Pool>>();
+            let puddle = pools.get(&world.resource::<Pools>().material).unwrap().extension.surface;
+            (street, puddle)
         };
         let (street, puddle) = sheets(&street_in(Weather::Rain, 1.0));
-        assert_eq!((street.film, street.puddle, puddle.film, puddle.puddle), (1.0, 0.0, 1.0, 1.0));
+        assert_eq!(street.film, 1.0);
         assert!(street.rain > 0.95 && puddle.rain > 0.95, "{street:?}, {puddle:?}");
         let (street, puddle) = sheets(&street_in(Weather::Dry, 0.0));
-        assert_eq!((street, puddle), (Sheet::default(), Sheet::PUDDLE));
+        assert_eq!((street, puddle.rain), (Sheet::default(), 0.0));
     }
 
     #[test]
@@ -682,6 +703,23 @@ mod tests {
         let [low, medium, high] =
             [KeyCode::Digit1, KeyCode::Digit2, KeyCode::Digit3].map(&mut drops);
         assert!(low < medium && medium < high, "{low}, {medium}, {high}");
+    }
+
+    #[test]
+    fn only_the_lowest_tier_of_a_phone_draws_simple_water() {
+        let mut app = street_with_tiers(Weather::Dry, Platform::Phone);
+        let mut fine = |key| {
+            app.world_mut().resource_mut::<ButtonInput<KeyCode>>().press(key);
+            app.world_mut().run_schedule(Update);
+            app.world_mut().resource_mut::<ButtonInput<KeyCode>>().reset_all();
+            let pools = app.world().resource::<Assets<Pool>>();
+            let pool = &app.world().resource::<Pools>().material;
+            pools.get(pool).unwrap().extension.surface.fine
+        };
+        assert_eq!(
+            [KeyCode::Digit1, KeyCode::Digit2, KeyCode::Digit3].map(&mut fine),
+            [0.0, 1.0, 1.0]
+        );
     }
 
     #[test]

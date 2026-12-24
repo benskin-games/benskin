@@ -5,13 +5,14 @@
 //! - A corrupt one sits in the shade of a parasol, and has no car.
 //! - A thief in uniform has a branch on the road, and an accomplice ready on a bike.
 //!
-//! Long before that, a colleague beside the road flashes their headlamp at the player.
+//! Long before that, a colleague beside the road flashes their headlamp at the player. Nobody warns
+//! about a second officer on the way around.
 
 use std::f32::consts::PI;
 
 use benskin_sim::{
-    checkpoint::{Officer, PULLED_OVER, WATCHED},
-    riding::TOP_SPEED,
+    checkpoint::{Officer, PULLED_OVER, WARNED},
+    spots::{COLLEAGUE_BESIDE, SEEN_FROM},
 };
 use bevy::prelude::*;
 
@@ -29,16 +30,8 @@ const GREEN: Color = Color::srgb_u8(0x3f, 0x7d, 0x3a);
 const LIGHT: Color = Color::srgb_u8(0xff, 0xc8, 0x70);
 const SKIN: Color = Color::srgb_u8(0x5a, 0x3a, 0x28);
 
-/// The colleague waits this far before the line, in metres: the player still has time to turn off.
-const COLLEAGUE: f32 = WATCHED + 50.0;
-/// Where the colleague stands, from the middle of the road, in metres.
-const COLLEAGUE_BESIDE: f32 = 4.5;
-/// The warning comes three seconds before anyone watches, even at top speed.
-const _: () = assert!(COLLEAGUE > WATCHED + 3.0 * TOP_SPEED);
 /// How often the headlamp flashes, per second.
 const FLASHES: f32 = 3.0;
-/// The colleague warns a player who is this close, in metres.
-const WARNS: f32 = 90.0;
 
 /// Shows the checks and the colleague.
 pub struct PoliceViewPlugin;
@@ -63,19 +56,16 @@ fn dress(
     for (entity, check, line) in &checks {
         // How high the ground is at a place of the scene, above the middle of the line.
         let ground = |x: f32, z: f32| {
-            let there = line.translation + Vec3::new(x, 0.0, z) * check.from();
+            let there = line.transform_point(Vec3::new(x, 0.0, z));
             shape.0.height(there.x, there.z) - line.translation.y
         };
         let paint = MeshMaterial3d(materials.add(Color::WHITE));
         let glow = materials.add(StandardMaterial { base_color: LIGHT, unlit: true, ..default() });
-        let turn = if check.from() < 0.0 { PI } else { 0.0 };
-        // A turned scene has its sides the other way round.
-        let mesh = scene(check.officer(), check.side() * check.from(), ground)
-            .rotated_by(Quat::from_rotation_y(turn));
+        let mesh = scene(check.officer(), check.side(), ground);
         let x = -COLLEAGUE_BESIDE * check.side();
-        let height = ground(x * check.from(), COLLEAGUE) + bike::SIZE.y / 2.0;
-        let place = Vec3::new(x, height, COLLEAGUE * check.from());
-        let facing = Quat::from_rotation_y(turn + PI);
+        let place = Vec3::new(x, ground(x, WARNED) + bike::SIZE.y / 2.0, WARNED);
+        // They look at the player.
+        let facing = Quat::from_rotation_y(PI);
         let colleague = (
             Name::new("Colleague"),
             Mesh3d(meshes.add(bike_mesh_in(GREEN))),
@@ -90,24 +80,27 @@ fn dress(
             Transform::from_xyz(0.0, 0.35, -bike::SIZE.z / 2.0 - 0.1),
             Visibility::Hidden,
         );
-        commands.entity(entity).insert((Mesh3d(meshes.add(mesh)), paint)).with_children(|check| {
-            check.spawn(colleague).with_child(lamp);
-        });
+        commands.entity(entity).insert((Mesh3d(meshes.add(mesh)), paint));
+        if !check.is_second() {
+            commands.entity(entity).with_children(|check| {
+                check.spawn(colleague).with_child(lamp);
+            });
+        }
     }
 }
 
 fn flash(
     time: Res<Time>,
     bike: Single<&Transform, With<Bike>>,
-    checks: Query<&Check>,
+    checks: Query<(&Check, &Transform), Without<Flash>>,
     parents: Query<&ChildOf>,
     mut lamps: Query<(Entity, &GlobalTransform, &mut Visibility), With<Flash>>,
 ) {
     for (lamp, place, mut visibility) in &mut lamps {
         let check = parents.iter_ancestors(lamp).find_map(|parent| checks.get(parent).ok());
-        let Some(check) = check else { continue };
-        let ahead = (bike.translation.z - place.translation().z) * check.from();
-        let warns = check.answer().is_none() && (0.0..WARNS).contains(&ahead);
+        let Some((check, line)) = check else { continue };
+        let ahead = (bike.translation - place.translation()).dot(line.rotation * Vec3::Z);
+        let warns = check.answer().is_none() && (0.0..SEEN_FROM).contains(&ahead);
         let on = warns && (time.elapsed_secs_wrapped() * FLASHES).fract() < 0.5;
         visibility.set_if_neq(if on { Visibility::Inherited } else { Visibility::Hidden });
     }
@@ -137,11 +130,11 @@ fn scene(who: Officer, side: f32, ground: impl Fn(f32, f32) -> f32) -> Mesh {
     let mat = Vec3::new(3.0, 0.3, 3.5);
     let mat_at = Vec3::new(aside(PULLED_OVER + mat.x / 2.0), 0.06, 5.0);
     let mut pieces = vec![boxed(mat, CREAM, mat_at)];
-    let at = aside(BESIDE + 1.0);
+    let at = aside(BESIDE);
     match who {
         Officer::Honest => {
             pieces.extend(officer(at, 1.0, 0.0));
-            let car = Vec3::new(aside(BESIDE + 4.0), 0.9, -2.0);
+            let car = Vec3::new(aside(BESIDE), 0.9, -2.1);
             pieces.push(boxed(Vec3::new(2.0, 1.0, 4.6), CREAM, car));
             pieces.push(boxed(Vec3::new(2.04, 0.3, 4.64), BLUE, car));
             pieces.push(boxed(Vec3::new(1.8, 0.8, 2.2), CREAM, car + Vec3::Y * 0.9));
@@ -155,13 +148,13 @@ fn scene(who: Officer, side: f32, ground: impl Fn(f32, f32) -> f32) -> Mesh {
             pieces.extend(officer(at, 1.0, -0.4));
             let pole = Vec3::new(at, 1.3, 0.4);
             pieces.push(boxed(Vec3::new(0.08, 2.6, 0.08), CHARCOAL, pole));
-            let shade = Cone::new(1.8, 0.7).mesh().resolution(12).into();
+            let shade = Cone::new(1.25, 0.7).mesh().resolution(12).into();
             pieces.push((shade, RIPE_PLANTAIN, Vec3::new(at, 2.8, 0.4)));
             // The table where the money goes.
             pieces.push(boxed(
                 Vec3::new(0.9, 0.7, 0.6),
                 CHARCOAL,
-                Vec3::new(aside(6.6), 0.35, 1.0),
+                Vec3::new(aside(BESIDE - 1.1), 0.35, 1.0),
             ));
             pieces.push(boxed(Vec3::new(8.0, 0.1, 0.25), CREAM, Vec3::Y * 0.1));
         }
@@ -178,7 +171,7 @@ fn scene(who: Officer, side: f32, ground: impl Fn(f32, f32) -> f32) -> Mesh {
         let _ = mesh.merge(&painted(shape, color).translated_by(middle));
     }
     if who == Officer::Impostor {
-        let (x, z) = (aside(BESIDE + 3.5), -1.0);
+        let (x, z) = (aside(BESIDE), -3.0);
         let place = Vec3::new(x, ground(x, z) + bike::SIZE.y / 2.0, z);
         let _ = mesh.merge(&bike_mesh_in(CHARCOAL).translated_by(place));
     }
@@ -187,12 +180,27 @@ fn scene(who: Officer, side: f32, ground: impl Fn(f32, f32) -> f32) -> Mesh {
 
 #[cfg(test)]
 mod tests {
+    use benskin_sim::spots::{LENGTH, ROOM};
+
     use super::*;
 
     const OFFICERS: [Officer; 3] = [Officer::Honest, Officer::Corrupt, Officer::Impostor];
 
     fn triangles(mesh: &Mesh) -> usize {
         mesh.triangles().map_or(usize::MAX, Iterator::count)
+    }
+
+    /// Beside a small street, the houses start where this room ends.
+    #[test]
+    fn each_check_fits_in_the_room_that_the_map_keeps_free() {
+        for who in OFFICERS {
+            let mesh = scene(who, 1.0, |_, _| 0.0);
+            let places = mesh.attribute(Mesh::ATTRIBUTE_POSITION).and_then(|it| it.as_float3());
+            for [x, _, z] in places.unwrap_or_default() {
+                let fits = *x <= ROOM && (-LENGTH.1..=LENGTH.0).contains(z);
+                assert!(fits, "{who:?} at {x}, {z}");
+            }
+        }
     }
 
     /// The budget is 60,000 triangles for the whole street.

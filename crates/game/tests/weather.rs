@@ -6,9 +6,10 @@ use avian3d::prelude::*;
 use benskin::{
     SimulationPlugin,
     bike::{Bike, Controls, Feel},
-    client::Client,
+    client::{Client, Passenger},
     ground::Shape,
     hazard::{Puddle, pothole},
+    rides::{GoesTo, Patience},
     street,
     weather::{Day, SEED, Wetness},
 };
@@ -154,10 +155,15 @@ fn a_client_minds_a_pothole_more_in_the_sun_and_in_the_rain() {
     assert_eq!(moods, [Some(Mood::Calm), Some(Mood::Worried), Some(Mood::Worried)]);
 }
 
-/// Rides the whole uneven street slowly, swaying from side to side of the road, on soaked ground.
+/// Takes a client to the end of the whole uneven street slowly, swaying from side to side of the road, on soaked ground.
 fn careful_ride_in(weather: Weather) -> (Vec3, Option<Mood>) {
     let day = Day::under(Sky::always(weather));
     let mut app = new_app(Some(day), Shape(street::relief()), 1.0);
+    let world = app.world_mut();
+    let mut clients = world.query_filtered::<(Entity, &Passenger), With<Client>>();
+    let Ok((client, &who)) = clients.single(world) else { unreachable!("no client") };
+    let to = GoesTo(Vec2::new(0.0, -290.0));
+    world.entity_mut(client).insert((to, Patience::new(who, 290.0)));
     for step in 0..5_000u16 {
         let (place, _) = bike(&mut app);
         if place.translation.z < -290.0 {
