@@ -2,6 +2,7 @@
 //! and never what draws.
 
 pub mod bike;
+pub mod bumps;
 pub mod busy;
 pub mod cars;
 pub mod chase;
@@ -12,6 +13,7 @@ pub mod edge;
 pub mod ground;
 pub mod hazard;
 pub mod headlamp;
+pub mod look;
 pub mod on_foot;
 pub mod parts;
 pub mod pieces;

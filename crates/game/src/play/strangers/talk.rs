@@ -5,10 +5,7 @@ use benskin_sim::story::strangers::Speaker;
 use bevy::prelude::*;
 
 use super::Says;
-use crate::{
-    settings::Spoken,
-    speech::{Speech, Talks, Voice},
-};
+use crate::speech::{Speech, Spoken, Talks, Voice};
 
 /// Lets strangers speak. It needs `SpeechPlugin`.
 pub struct StrangersTalkPlugin;

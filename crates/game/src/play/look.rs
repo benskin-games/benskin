@@ -13,8 +13,9 @@ pub(crate) use camera::wrap_half_turn;
 pub use camera::{Look, LookInput, step};
 pub use pad::{Pad, deadzone};
 pub(crate) use settings::LookChoice;
+pub use settings::LookSettings;
 use settings::Store;
-pub use settings::{LookSettings, platform_store};
+pub(crate) use settings::beside;
 
 use crate::ports::TextStore;
 

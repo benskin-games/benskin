@@ -30,8 +30,11 @@ says why.
 | Show | `show` | What the player sees, hears and touches |
 | Root | `app.rs`, `lib.rs`, `bin` | Picks the adapters and joins the plugins |
 
-`ports` and `adapters` hold the saved texts, and `play` most of what moves. The other modules are still in
-`crates/game/src`, and move one area at a time. `lib.rs` keeps the old name of each module that moved. `crates/streaming` already has this shape.
+`ports` and `adapters` hold the saved texts, `play` most of what moves, and `show` what the player sees. The
+other modules are still in `crates/game/src`, and move one area at a time. `lib.rs` keeps the old name of each module that moved. `crates/streaming` already has this shape.
+
+`just parts` fails when a file uses a part that it may not know: `play` never uses `show`, and only the
+root picks an adapter. It does not check the modules that are still outside the folders, nor the tests.
 
 A file of code has 400 lines at most. `just lengths` fails on a longer one. The files that are still
 longer are in `scripts/long-files.txt`, and none may join them. To split a file:
@@ -310,7 +313,7 @@ game for a player runs it first. After a bare `cargo run` without it, the page a
 | 32 px | The name of a page |
 
 Text is cream or yellow on charcoal, or charcoal on yellow. What a person says is charcoal on cream. The red of the bike never carries text.
-A test in `crates/game/src/ui.rs` holds each pair to a contrast of 4.5, the level AA of WCAG. It
+A test in `crates/game/src/show/ui.rs` holds each pair to a contrast of 4.5, the level AA of WCAG. It
 puts the plate over white, the worst street.
 
 ## The map
@@ -353,7 +356,7 @@ While the thumbs need the lower corners, on a
 touchscreen or for the hints of a gamepad, it is at the top left.
 
 The map is a drawing of the streets and the buildings in `crates/sim/src/map.rs`, in the manner of a
-printed street map. It uses no map data from the real world. `crates/game/src/mini_map/paper.rs` draws it at the start, at 2 pixels for each metre.
+printed street map. It uses no map data from the real world. `crates/game/src/show/mini_map/paper.rs` draws it at the start, at 2 pixels for each metre.
 
 It never shows the police or the bandits: [strangers](#strangers) look like any client on it. A client who plans to flee has a place to go too, so the
 map gives nobody away.
@@ -377,7 +380,7 @@ Whoever got off walks beside the road to the door nearest to the place they aske
 inside. A client who got off because of the ride takes the nearest door. So does one who fled, once
 they are out of breath. Nobody vanishes in sight: the game only removes someone in the street more
 than 45 m from the bike and behind the camera. The door of each building is in
-`crates/game/src/town_look.rs`: a new model needs its own.
+`crates/game/src/show/town_look.rs`: a new model needs its own.
 
 ## Strangers
 
