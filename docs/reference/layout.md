@@ -3,7 +3,7 @@
 | Path | Holds | Depends on |
 |---|---|---|
 | `crates/sim` | Rules of encounters, the map with its streets, buildings and [kinds of earth](soils.md), the shape of the ground, how a bike rides, other moto-taxis, how fast the driver walks and runs, cars on the main roads, a touch between two bikes, what a hit does to a bench, people and animals who cross, animals at the puddles, potholes, puddles, goats, weather, client comfort, money, clients who flee, purchases, simulated days, the lines of the passengers, officers, bandits and runaway clients | No engine |
-| `crates/game` | App, bike, clients who get on, pay or flee, the purse and the kiosk, broken parts, the counter of the repair shop, what the game keeps between two starts, police checks, other moto-taxis, cars that drive, people and animals who cross, models of animals, passengers and pedestrians that walk, wait, wave, ride and run, with the things they hold, models of the houses, stalls and trees, uneven ground, the asphalt, earth, cracks and paint that it shows, tufts of grass and stones beside the roads, the ground and the town around the bike, speed bumps of asphalt and of rubber, street with potholes, puddles and goats, the bank at the edge of the ground, wooden bench that breaks, stalls, tables and goods that fly apart, street lamps, switch of the headlamp, bulbs of shops and stalls, the glow around them, model of the bike and how it moves, model of the driver on it, the driver who gets off and walks, light of each hour, light that the ground sends back, sky with a pale horizon, rain, splashes, spray and dust, the water that shines on a wet street and on puddles, cameras, picture mode, input, settings and their page, marks and hints for the thumbs, signs above the clients, texture limits of each tier, frame log | Bevy, Avian, `crates/sim`, `crates/streaming` |
+| `crates/game` | App, bike, clients who get on, pay or flee, the purse and the kiosk, broken parts, the counter of the repair shop, what the game keeps between two starts, police checks, other moto-taxis, cars that drive, people who work beside the street, people and animals who cross, models of animals, passengers and pedestrians that walk, wait, wave, ride and run, with the things they hold, models of the houses, stalls and trees, uneven ground, the asphalt, earth, cracks and paint that it shows, tufts of grass and stones beside the roads, the ground and the town around the bike, speed bumps of asphalt and of rubber, street with potholes, puddles and goats, the bank at the edge of the ground, wooden bench that breaks, stalls, tables and goods that fly apart, street lamps, switch of the headlamp, bulbs of shops and stalls, the glow around them, model of the bike and how it moves, model of the driver on it, the driver who gets off and walks, light of each hour, light that the ground sends back, sky with a pale horizon, rain, splashes, spray and dust, the water that shines on a wet street and on puddles, cameras, picture mode, input, settings and their page, marks and hints for the thumbs, signs above the clients, texture limits of each tier, frame log | Bevy, Avian, `crates/sim`, `crates/streaming` |
 | `crates/game/assets` | The clean models with the other coats of the zebu, and `SOURCES.txt`: where each one comes from. `just` adds [the font](#the-settings-page) | `benskin-assets` |
 | `crates/streaming` | [Texture streaming](texture-streaming.md), and what is near the viewer. Knows nothing about Benskin | Bevy |
 | `crates/bake` | The tool that turns each texture into every size, with BC7 and ETC2 encoders | Bevy, for PNG and KTX2 |
@@ -30,8 +30,8 @@ says why.
 | Show | `show` | What the player sees, hears and touches |
 | Root | `app.rs`, `lib.rs`, `bin` | Picks the adapters and joins the plugins |
 
-`ports` and `adapters` hold the saved texts. The other modules are still in `crates/game/src`, and move one
-area at a time. `crates/streaming` already has this shape.
+`ports` and `adapters` hold the saved texts, and `play` most of what moves. The other modules are still in
+`crates/game/src`, and move one area at a time. `lib.rs` keeps the old name of each module that moved. `crates/streaming` already has this shape.
 
 A file of code has 400 lines at most. `just lengths` fails on a longer one. The files that are still
 longer are in `scripts/long-files.txt`, and none may join them. To split a file:
@@ -415,7 +415,7 @@ The files are in `crates/game/assets/sounds`, where `SOURCES.txt` says where eac
 | Street by day, market, street at night | By the hour, and near a street of traders |
 | Rain | While it rains |
 | Wind | With the speed, and before the rain |
-| Radio | Near a bar. The tunes follow each other |
+| Radio | Near a bar. Eight tunes follow each other, one for each style. A tune loads when the bike comes within 120 m of a bar |
 | Horn | The player sounds it. Riders who hear it give way more often |
 | Skid | The player brakes above 22 km/h |
 | Splash | The bike enters a puddle |
