@@ -29,8 +29,8 @@ const HEADLAMP: &str = "headlamp_glass";
 const STAND: &str = "stand";
 /// Radius of a wheel, in metres.
 pub(super) const WHEEL_RADIUS: f32 = 0.31;
-/// Radius of the light that says "I keep my line", in metres.
-const GLOW: f32 = 0.16;
+/// Radius and thickness of the glass of the headlamp when it is lit, in metres.
+const GLASS: Vec2 = Vec2::new(0.11, 0.03);
 
 /// What the bike keeps at the lightest level: at most this many triangles of each part, and whether the
 /// part keeps its curves. The other parts are small.
@@ -77,7 +77,7 @@ pub(super) struct Bikes {
     pub(super) wheel: Handle<Mesh>,
     /// Front and rear, in the space of the model.
     pub(super) axles: [Vec3; 2],
-    pub(super) glow: Handle<Mesh>,
+    pub(super) glass: Handle<Mesh>,
     pub(super) headlamp: Vec3,
     pub(super) painted: Handle<StandardMaterial>,
     pub(super) glowing: Handle<StandardMaterial>,
@@ -225,7 +225,11 @@ pub(super) fn build_bikes(
         looks,
         wheel: assets.add(wheel.mesh()),
         axles,
-        glow: assets.add(Circle::new(GLOW).into()),
+        // Ahead is `-z`, as for its glow.
+        glass: assets.add(
+            Mesh::from(Cylinder::new(GLASS.x, GLASS.y))
+                .rotated_by(Quat::from_rotation_x(FRAC_PI_2)),
+        ),
         headlamp,
         painted: materials.add(Color::WHITE),
         glowing: materials.add(StandardMaterial { base_color: LIGHT, unlit: true, ..default() }),

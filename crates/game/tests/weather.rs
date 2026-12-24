@@ -5,10 +5,11 @@ use std::time::Duration;
 use avian3d::prelude::*;
 use benskin::{
     SimulationPlugin,
-    bike::{Bike, Controls, Feel},
-    client::Client,
+    bike::{Bike, Controls, Feel, Fitted},
+    client::{Client, Passenger},
     ground::Shape,
     hazard::{Puddle, pothole},
+    rides::{GoesTo, Patience},
     street,
     weather::{Day, SEED, Wetness},
 };
@@ -16,6 +17,7 @@ use benskin_sim::{
     comfort::Mood,
     relief::Relief,
     riding::Handling,
+    shop::{Item, Kit},
     weather::{Sky, Weather},
 };
 use bevy::{prelude::*, time::TimeUpdateStrategy};
@@ -112,6 +114,29 @@ fn the_street_soaks_in_the_rain_and_dries_after_it() {
     assert_eq!(puddles(&mut app).len(), dry);
 }
 
+/// A bump that a client only forgives in the shade, in metres per second.
+const JOLT: f32 = 3.25;
+
+/// The mood of a client whom one bump shakes in the sun.
+fn shaken(kit: Kit) -> Option<Mood> {
+    let mut app = flat(Weather::StrongSun, 0.0);
+    let world = app.world_mut();
+    world.query::<&mut Fitted>().iter_mut(world).for_each(|mut fitted| fitted.0 = kit);
+    app.update();
+    let world = app.world_mut();
+    let mut bikes = world.query_filtered::<&mut LinearVelocity, With<Bike>>();
+    bikes.iter_mut(world).for_each(|mut velocity| velocity.y = JOLT);
+    app.update();
+    mood(&mut app)
+}
+
+#[test]
+fn an_umbrella_keeps_a_client_calm_in_the_sun() {
+    let bare = shaken(Kit::default());
+    assert!(bare.is_some_and(|mood| mood != Mood::Calm), "{bare:?}");
+    assert_eq!(shaken(Kit::default().with(Item::Umbrella)), Some(Mood::Calm));
+}
+
 /// Steers at full throttle through a place that only rain fills.
 fn fastest_slide(weather: Weather, wetness: f32) -> f32 {
     let mut app = flat(weather, wetness);
@@ -154,10 +179,15 @@ fn a_client_minds_a_pothole_more_in_the_sun_and_in_the_rain() {
     assert_eq!(moods, [Some(Mood::Calm), Some(Mood::Worried), Some(Mood::Worried)]);
 }
 
-/// Rides the whole uneven street slowly, swaying from side to side of the road, on soaked ground.
+/// Takes a client to the end of the whole uneven street slowly, swaying from side to side of the road, on soaked ground.
 fn careful_ride_in(weather: Weather) -> (Vec3, Option<Mood>) {
     let day = Day::under(Sky::always(weather));
     let mut app = new_app(Some(day), Shape(street::relief()), 1.0);
+    let world = app.world_mut();
+    let mut clients = world.query_filtered::<(Entity, &Passenger), With<Client>>();
+    let Ok((client, &who)) = clients.single(world) else { unreachable!("no client") };
+    let to = GoesTo(Vec2::new(0.0, -290.0));
+    world.entity_mut(client).insert((to, Patience::new(who, 290.0)));
     for step in 0..5_000u16 {
         let (place, _) = bike(&mut app);
         if place.translation.z < -290.0 {

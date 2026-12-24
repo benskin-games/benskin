@@ -22,7 +22,7 @@ use crate::{
     client::Passenger,
     quality::QualityChoice,
     riders::{OtherRider, load_behind},
-    riders_view::BIKE_COLORS,
+    riders_view::{BIKE_COLORS, SIGNAL_GLOW},
     walking::{CARRIED, DrawnNear, Going, Keeps, Model, RIDE, STEER},
 };
 
@@ -103,9 +103,9 @@ struct Ridden(Paint);
 #[derive(Component)]
 struct Wheel;
 
-/// The light in front of the headlamp.
+/// The glass of the headlamp, while it says "I keep my line".
 #[derive(Component)]
-struct Glow;
+struct Lit;
 
 /// This rider has their models.
 #[derive(Component)]
@@ -139,19 +139,19 @@ fn dress(
         let look =
             |mesh: &Handle<Mesh>| (Mesh3d(mesh.clone()), MeshMaterial3d(bikes.painted.clone()));
         let wheel = |at| (Wheel, look(&bikes.wheel), Transform::from_translation(at));
-        let glow = (
-            Glow,
-            Mesh3d(bikes.glow.clone()),
+        let glass = (
+            (Lit, SIGNAL_GLOW),
+            Mesh3d(bikes.glass.clone()),
             MeshMaterial3d(bikes.glowing.clone()),
             Transform::from_translation(bikes.headlamp - Vec3::X * 0.06)
-                .with_rotation(Quat::from_rotation_y(-FRAC_PI_2)),
+                .with_rotation(Quat::from_rotation_y(FRAC_PI_2)),
             Visibility::Hidden,
         );
         let ridden = (
             Ridden(paint),
             look(whole),
             bike,
-            children![wheel(bikes.axles[0]), wheel(bikes.axles[1]), glow],
+            children![wheel(bikes.axles[0]), wheel(bikes.axles[1]), glass],
         );
         // Hidden until everyone on this bike is there.
         let shown = |model: Model, clip, at, place: Transform| {
@@ -219,10 +219,10 @@ fn turn_wheels(
 fn shine(
     riders: Query<&OtherRider>,
     parents: Query<&ChildOf>,
-    mut glows: Query<(Entity, &mut Visibility), With<Glow>>,
+    mut lamps: Query<(Entity, &mut Visibility), With<Lit>>,
 ) {
-    for (glow, mut look) in &mut glows {
-        let shines = parents.iter_ancestors(glow).find_map(|it| riders.get(it).ok());
+    for (lamp, mut look) in &mut lamps {
+        let shines = parents.iter_ancestors(lamp).find_map(|it| riders.get(it).ok());
         let shines = shines.is_some_and(|rider| rider.signals().light);
         look.set_if_neq(if shines { Visibility::Inherited } else { Visibility::Hidden });
     }

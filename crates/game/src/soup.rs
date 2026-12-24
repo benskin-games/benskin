@@ -315,6 +315,34 @@ impl Soup {
         parts.into_iter().map(Part::new).collect()
     }
 
+    /// The light that comes through cloth from a bulb under it: every part above `lowest`, a hair
+    /// outside its place, in its own colour and brighter close to the bulb.
+    pub(crate) fn shining(&self, bulb: Vec3, lowest: f32) -> Mesh {
+        /// At this distance from the bulb, the cloth gets half of the light, in metres.
+        const HALF_THE_LIGHT: f32 = 0.55;
+        const OUTSIDE: f32 = 0.008;
+        let cloth = self.0.iter().filter(|it| it.corners.iter().all(|corner| corner.y > lowest));
+        let (mut corners, mut normals, mut colors) = (Vec::new(), Vec::new(), Vec::new());
+        for triangle in cloth {
+            let [red, green, blue, _] = triangle.color;
+            for (&corner, &normal) in triangle.corners.iter().zip(&triangle.normals) {
+                let light = 1.0 / (1.0 + (corner.distance(bulb) / HALF_THE_LIGHT).powi(2));
+                // Away from the bulb, or towards it on the side of the cloth that faces it. Two
+                // panels then still meet at their seam.
+                let away = (corner - bulb).normalize_or_zero();
+                corners.push(corner + away * OUTSIDE.copysign(normal.dot(away)));
+                normals.push(normal);
+                colors.push([red * light, green * light, blue * light, 1.0]);
+            }
+        }
+        let order = (0..corners.len() as u32).collect();
+        Mesh::new(PrimitiveTopology::TriangleList, RenderAssetUsages::default())
+            .with_inserted_attribute(Mesh::ATTRIBUTE_POSITION, corners)
+            .with_inserted_attribute(Mesh::ATTRIBUTE_NORMAL, normals)
+            .with_inserted_attribute(Mesh::ATTRIBUTE_COLOR, colors)
+            .with_inserted_indices(Indices::U32(order))
+    }
+
     /// The mesh, with its colours in its corners.
     pub(crate) fn mesh(&self) -> Mesh {
         type Corner = ([u32; 3], [u32; 3], [u32; 4]);
@@ -486,5 +514,29 @@ mod tests {
         let mesh = wall_with_a_roof_of_sheets().mesh();
         assert_eq!(mesh.indices().map(Indices::len), Some(9 * 36));
         assert_eq!(mesh.count_vertices(), 9 * 24);
+    }
+
+    #[test]
+    fn cloth_shines_most_right_above_its_bulb() {
+        let green = [0.1, 0.5, 0.1, 1.0];
+        let mut parasol = Soup::boxed(Vec3::Y * 2.2, Vec3::new(2.4, 0.1, 2.4), green);
+        parasol.add(
+            &Soup::boxed(Vec3::Y * 0.85, Vec3::new(0.1, 1.7, 0.1), green),
+            Transform::IDENTITY,
+        );
+        let bulb = Vec3::new(0.9, 1.7, 0.9);
+        let mesh = parasol.shining(bulb, 1.8);
+        assert_eq!(mesh.indices().unwrap().len(), 36, "the pole shines too");
+        let Some(VertexAttributeValues::Float32x4(colors)) = mesh.attribute(Mesh::ATTRIBUTE_COLOR)
+        else {
+            unreachable!()
+        };
+        let corners = mesh.attribute(Mesh::ATTRIBUTE_POSITION).unwrap().as_float3().unwrap();
+        let mut seen: Vec<_> =
+            corners.iter().map(|&at| Vec3::from(at).distance(bulb)).zip(colors).collect();
+        seen.sort_by(|one, other| one.0.total_cmp(&other.0));
+        let (nearest, farthest) = (seen[0].1, seen[seen.len() - 1].1);
+        assert!(nearest[1] > 3.0 * farthest[1], "{nearest:?} and {farthest:?}");
+        assert!(nearest[1] > nearest[0], "it keeps its colour");
     }
 }

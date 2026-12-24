@@ -10,7 +10,7 @@
 use fastrand::Rng;
 
 use crate::{
-    map::{AROUND_A_STOP, Area, KIOSK, Map, Object, WORKSHOP},
+    map::{AROUND_A_STOP, Area, KIOSK, Lot, Map, Object, WORKSHOP},
     traffic::ROAD_HALF_WIDTH,
 };
 
@@ -598,7 +598,7 @@ pub fn places(map: &Map, seed: u64, count: u8, half_length: f32, clear: f32) -> 
             .map(|(from, length)| side * (from + length * rng.f32()))
             .find(|&place| {
                 let ground = kind.ground(place);
-                taken.iter().all(|area| !area.overlaps(&ground))
+                taken.iter().all(|area| !area.overlaps(ground))
                     && places.iter().all(|(_, other)| (other - place).abs() > APART)
             });
         places.extend(place.map(|place| (kind, place)));
@@ -607,13 +607,16 @@ pub fn places(map: &Map, seed: u64, count: u8, half_length: f32, clear: f32) -> 
 }
 
 /// The ground of the map where nobody waits to cross, and no animal lives.
-pub(crate) fn taken(map: &Map) -> Vec<Area> {
+pub(crate) fn taken(map: &Map) -> Vec<Lot> {
     let mut taken: Vec<_> = map.buildings().into_iter().map(|building| building.area).collect();
-    taken.extend(map.lamps().into_iter().map(|lamp| Area::around(lamp.at, (0.5, 0.5))));
-    taken.extend(map.objects().iter().filter_map(Object::solid).map(|area| area.grown(0.3)));
-    taken.extend([KIOSK, WORKSHOP].map(|stop| Area::around(stop, AROUND_A_STOP)));
+    let posts = map.lamps().into_iter().map(|lamp| Area::around(lamp.at, (0.5, 0.5)));
+    let objects = map.objects();
+    let trunks = objects.iter().filter_map(Object::solid).map(|area| area.grown(0.3));
+    let stops = [KIOSK, WORKSHOP].map(|stop| Area::around(stop, AROUND_A_STOP));
+    taken.extend(map.vehicles().into_iter().map(|vehicle| vehicle.area.grown(0.3)));
     let crossings = map.crossings().into_iter();
-    taken.extend(crossings.map(|at| Area::around(at, (CROSSROADS, CROSSROADS))));
+    let crossings = crossings.map(|at| Area::around(at, (CROSSROADS, CROSSROADS)));
+    taken.extend(posts.chain(trunks).chain(stops).chain(crossings).map(Lot::from));
     taken
 }
 
@@ -912,7 +915,7 @@ mod tests {
                 for member in party.members() {
                     let half = (member.who.half_length(), member.who.half_width());
                     let body = Area::around((member.across, z + member.along), half);
-                    let free = taken.iter().all(|area| !area.overlaps(&body));
+                    let free = taken.iter().all(|area| !area.overlaps(body));
                     assert!(free, "{member:?} at {z} is in something");
                 }
             }
