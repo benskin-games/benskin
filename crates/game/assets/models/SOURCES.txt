@@ -122,6 +122,7 @@ passenger-market-trader-light.glb   91315c775c63570b19370fce6be5e3f692ead085  CC
 passenger-market-trader-small.png   8bd2155094002628902d2b094d4a20865ab7fa44  CC-BY-4.0  a9b8ab4f480e3d25579c2435fde83f03f75b9510383570a0b10d2be64462c751
 passenger-market-trader.glb         91315c775c63570b19370fce6be5e3f692ead085  CC-BY-4.0  21652b80a5fb47a6950669ca46cde1909480ef55998b87803bc8495257baeaa5
 prop-banana-plant.glb               253200bc282a95a9c2d6e2fa94ac5508eccce33a  CC-BY-4.0  8ff2a6728de2041cad4559690fbfea535af02055d19cfbc9e93537612382be35
+prop-barrier.glb                    7241a934e59ba2d324aed3f5b8ab702323e3f65f  CC-BY-4.0  b63bf69c45469200b03ec18d43934ac669987b3dca3c84bd3e76213044c08091
 prop-basket.glb                     91315c775c63570b19370fce6be5e3f692ead085  CC-BY-4.0  22b65cf0449ddf22a83d836ea1878e9309a8e4cc22c69e4ba7a67616d2755949
 prop-bench-broken.glb               48fd9c6451d356fa7aa22665ac92fcbdc9e67f82  CC-BY-4.0  d63528625ffdd367c5c8e774c0f62afab0f3c03b60708dbb1f1e9fa89a7a4f4e
 prop-bench.glb                    821eddcc3a8422868689024de02146d9697cd50a  CC-BY-4.0  ce4728f4f0aa850654df55d2843cb5c2cd49ff71bdc1e42b38303bddc3d0b7ef
@@ -144,6 +145,7 @@ prop-chair-white.glb                253200bc282a95a9c2d6e2fa94ac5508eccce33a  CC
 prop-cloth-stall.glb                253200bc282a95a9c2d6e2fa94ac5508eccce33a  CC-BY-4.0  1c564652572fb00c0a9386cc33c65d56893e274dbdf5dc0ad4be813be0fce127
 prop-cooking-fire.glb               b3c83dc26e312979e00387294f0dffb6228f9af2  CC-BY-4.0  ef19c7e21e19634c0f1306b3d363653abe6e4457567b137103709381ed62b989
 prop-cooking-pot.glb                b3c83dc26e312979e00387294f0dffb6228f9af2  CC-BY-4.0  9a9c1a45f2c903ecee40f3701912cd0e70c1151ce53bf9cb066f04027a05b06a
+prop-drum.glb                       7241a934e59ba2d324aed3f5b8ab702323e3f65f  CC-BY-4.0  a51d074ea0c414df21cf45464cb142eca48b15eca643f98af36c05469e613698
 prop-dump-truck-blue-small.png      798055583731563b9bffb2ab20f6e6160bd97efa  CC-BY-4.0  6f2e53986cc421a43de43ce2561e839245909bbd20558a7a038a5d1cae7e90bd
 prop-dump-truck-light.glb           798055583731563b9bffb2ab20f6e6160bd97efa  CC-BY-4.0  f333eb114b6ba1fc58eeb093cff5173669cee2fe642324278078952c4551ea62
 prop-dump-truck.glb                 798055583731563b9bffb2ab20f6e6160bd97efa  CC-BY-4.0  aa4d30e5b0bfab8f57817ded88f2a5e875f0f39ea00bd5cd82d332c2ef8ebd29

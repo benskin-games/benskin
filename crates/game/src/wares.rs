@@ -1,4 +1,5 @@
-//! The stalls, tables and goods of the traders that fly apart when a bike hits them. The rule is in
+//! The stalls, tables and goods of the traders that fly apart when a bike hits them, and the cones,
+//! barriers and drums that fly off. The rule is in
 //! `benskin_sim::breakage`.
 //!
 //! What stood there is made of the parts of its [`Look`]. Each part becomes a thing of its own,
@@ -6,7 +7,7 @@
 
 use avian3d::prelude::*;
 use benskin_sim::{
-    breakage::{falls_apart, wood_damage, wood_shock},
+    breakage::{falls_apart, flies_off, wood_damage, wood_shock},
     crash::Obstacle,
 };
 use bevy::prelude::*;
@@ -16,20 +17,25 @@ use crate::{
     breakage::{GROUND_LAYER, HitAt, PIECE_LAYER, closing_speed},
     parts::Smashed,
     patch::Lying,
-    town::{Built, Edition, Things},
+    town::{Built, Edition, Placed, Things},
     town_look::{Look, Part},
     town_view::Dressed,
 };
 
-/// Every part of the stalls, tables and goods, by the name of its model.
-pub(crate) const PARTS: [&str; 16] = [
+/// The model of a cone.
+pub(crate) const CONE: &str = "prop-traffic-cone";
+
+/// Every part of what flies apart or flies off, by the name of its model.
+pub(crate) const PARTS: [&str; 19] = [
     "building-stall-cloth",
     "building-stall-food",
+    "prop-barrier",
     "prop-basket",
     "prop-bottle-crates",
     "prop-chair-blue",
     "prop-chair-red",
     "prop-chair-white",
+    "prop-drum",
     "prop-fruit-crate",
     "prop-grill",
     "prop-jerrycan",
@@ -39,6 +45,7 @@ pub(crate) const PARTS: [&str; 16] = [
     "prop-parasol-yellow",
     "prop-plastic-table",
     "prop-tomato-table",
+    CONE,
 ];
 
 /// How wide the pole of a parasol is, and the size of its cloth: half its width, and its height. The
@@ -64,12 +71,12 @@ const ABOVE_THE_GROUND: f32 = 0.08;
 #[derive(Component, Debug, Clone, Copy, PartialEq, Eq)]
 pub struct Ware(pub(crate) &'static str);
 
-/// Lets a bike ride through what the traders put beside the road.
+/// Lets a bike ride through what gives way beside the road.
 pub struct WaresPlugin;
 
 impl Plugin for WaresPlugin {
     fn build(&self, app: &mut App) {
-        app.add_observer(hit_a_stall);
+        app.add_observer(hit_what_stands);
     }
 }
 
@@ -87,13 +94,16 @@ pub(crate) fn size_of(part: &str) -> Vec3 {
     match part {
         "building-stall-cloth" => Vec3::new(3.2, 2.33, 2.16),
         "building-stall-food" => Vec3::new(3.38, 2.45, 2.3),
+        "prop-barrier" => Vec3::new(2.0, 1.04, 0.58),
         "prop-basket" => Vec3::new(0.5, 0.45, 0.48),
         "prop-bottle-crates" => Vec3::new(1.28, 0.85, 0.36),
+        "prop-drum" => Vec3::new(0.59, 0.89, 0.59),
         "prop-fruit-crate" => Vec3::new(0.56, 0.32, 0.38),
         "prop-grill" => Vec3::new(1.0, 0.89, 0.48),
         "prop-jerrycan" => Vec3::new(0.28, 0.39, 0.18),
         "prop-plastic-table" => Vec3::new(0.86, 0.72, 0.86),
         "prop-tomato-table" => Vec3::new(1.4, 0.92, 0.8),
+        CONE => Vec3::new(0.42, 0.7, 0.42),
         chair if chair.starts_with("prop-chair") => Vec3::new(0.52, 0.86, 0.54),
         _ => Vec3::new(2.4, 2.5, 2.28),
     }
@@ -112,35 +122,52 @@ fn solid(part: &str) -> Collider {
 
 type Hitting = (&'static Transform, &'static mut LinearVelocity, &'static Driven, Has<Bike>);
 
-fn hit_a_stall(
+type MayGiveWay = Or<(With<Built>, With<Placed>)>;
+type Standing =
+    (&'static Transform, Option<(&'static Built, &'static Edition)>, Option<&'static Placed>);
+
+fn hit_what_stands(
     hit: On<CollisionStart>,
     mut commands: Commands,
     time: Res<Time>,
-    stalls: Query<(&Transform, &Built, &Edition)>,
+    standing: Query<Standing, MayGiveWay>,
     mut things: ResMut<Things>,
     mut smashed: MessageWriter<Smashed>,
     mut bikes: Query<Hitting, With<Motorbike>>,
 ) {
     let (one, other) = (hit.collider1, hit.collider2);
-    let (stall, bike) = if stalls.contains(one) { (one, other) } else { (other, one) };
-    let Ok((place, &Built(kind), &Edition(edition))) = stalls.get(stall) else { return };
+    let (thing, bike) = if standing.contains(one) { (one, other) } else { (other, one) };
+    let Ok((place, building, object)) = standing.get(thing) else { return };
     let Ok((bike, mut velocity, driven, is_player)) = bikes.get_mut(bike) else { return };
     // The physics has already stopped the bike: this is how it came.
     let came = driven.0;
-    let (width, depth, _) = kind.size();
-    let closing = closing_speed(place, Vec2::new(width, depth) / 2.0, bike.translation, came);
+    let closing = |half| closing_speed(place, half, bike.translation, came);
+    let (look, closing, goes) = if let Some((&Built(kind), edition)) = building {
+        let (width, depth, _) = kind.size();
+        let closing = closing(Vec2::new(width, depth) / 2.0);
+        (Look::of(kind, edition.0), closing, falls_apart(kind, closing))
+    } else if let Some(&Placed(kind)) = object {
+        let (half, deep, _) = kind.trunk().unwrap_or_default();
+        let closing = closing(Vec2::new(half, deep));
+        (Look::Object(kind), closing, flies_off(kind, closing))
+    } else {
+        return;
+    };
     // Two bikes can hit it in the same step: only the first finds it on the list.
-    if !falls_apart(kind, closing) || !things.lose(stall) {
+    if !goes || !things.lose(thing) {
         return;
     }
-    if is_player {
-        smashed.write(Smashed { obstacle: Obstacle::Wood, closing });
+    let is_felt = object.is_none_or(|object| object.0.trunk().is_some());
+    if is_felt {
+        if is_player {
+            smashed.write(Smashed { obstacle: Obstacle::Wood, closing });
+        }
+        let ahead = bike::heading(bike);
+        velocity.0 = came - ahead * wood_shock(wood_damage(closing), came.dot(ahead));
     }
-    let ahead = bike::heading(bike);
-    velocity.0 = came - ahead * wood_shock(wood_damage(closing), came.dot(ahead));
-    commands.entity(stall).despawn();
+    commands.entity(thing).despawn();
     let now = time.elapsed_secs();
-    for part in Look::of(kind, edition).parts() {
+    for part in look.parts() {
         if let Part::Model(name, at) = part {
             commands.spawn(ware(name, *place, at, bike.translation, came.with_y(0.0), now));
         }
@@ -192,7 +219,10 @@ fn lift_the_patch(
 
 #[cfg(test)]
 mod tests {
-    use benskin_sim::map::BuildingKind;
+    use benskin_sim::{
+        breakage::is_loose,
+        map::{BuildingKind, ObjectKind},
+    };
 
     use super::*;
 
@@ -200,7 +230,9 @@ mod tests {
     fn the_list_names_every_part_of_what_falls_apart() {
         let falling = BuildingKind::ALL.into_iter().filter(|&kind| falls_apart(kind, 14.0));
         let looks = falling.flat_map(|kind| (0..8).map(move |edition| Look::of(kind, edition)));
+        let loose = ObjectKind::ALL.into_iter().filter(|&kind| is_loose(kind)).map(Look::Object);
         let mut names: Vec<_> = looks
+            .chain(loose)
             .flat_map(Look::parts)
             .map(|part| match part {
                 Part::Model(name, _) => name,
