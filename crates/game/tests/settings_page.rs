@@ -2,7 +2,7 @@
 
 use std::time::Duration;
 
-use avian3d::prelude::LinearVelocity;
+use avian3d::prelude::{LinearVelocity, TransformInterpolation};
 use benskin::{
     SimulationPlugin,
     bike::{Bike, Controls},
@@ -475,8 +475,11 @@ fn a_shortcut_stays_on_the_map_at_the_next_start() {
     let mut app = app_with_map(store.clone());
     assert_eq!(shortcuts(&app), 0);
     let world = app.world_mut();
-    let mut bike = world.query_filtered::<&mut Transform, With<Bike>>();
-    bike.single_mut(world).unwrap().translation = Vec3::new(-120.0, 1.0, 30.0);
+    let bike = world.query_filtered::<Entity, With<Bike>>().single(world).unwrap();
+    // The smoothing may take it back to where the physics left it.
+    let mut bike = world.entity_mut(bike);
+    bike.remove_with_requires::<TransformInterpolation>();
+    bike.get_mut::<Transform>().unwrap().translation = Vec3::new(-120.0, 1.0, 30.0);
     frames(&mut app, 2);
     assert_eq!(shortcuts(&app), 1);
     assert_eq!(shortcuts(&app_with_map(store)), 1);
@@ -771,6 +774,9 @@ fn a_stop_marks_the_place_and_the_ridden_road_stays_at_the_next_start() {
     let mut app = app_with_map(store.clone());
     let kiosk = Vec2::from(benskin_sim::map::KIOSK);
     let world = app.world_mut();
+    let rider = world.query_filtered::<Entity, With<Bike>>().single(world).unwrap();
+    // The smoothing may take it back to where the physics left it.
+    world.entity_mut(rider).remove_with_requires::<TransformInterpolation>();
     let mut bike = world.query_filtered::<(&mut Transform, &mut LinearVelocity), With<Bike>>();
     let (mut place, mut speed) = bike.single_mut(world).unwrap();
     place.translation = Vec3::new(kiosk.x - 6.0, 1.0, kiosk.y);
