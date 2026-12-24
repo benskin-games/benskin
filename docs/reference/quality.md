@@ -60,7 +60,7 @@ show no stones beside the roads.
 | Strong | 70 m |
 | Full | 90 m |
 
-On Least and Light, the parts of the map more than 270 m away show no buildings. Bushes
+On Least and Light, the parts of the map more than 250 m away show no buildings. Bushes
 show up to 90 m on Least and up to 110 m on Light. A vehicle shows a light copy up to 30 m on Least
 and up to 40 m on Light, and plain boxes farther away.
 

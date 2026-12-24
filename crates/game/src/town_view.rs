@@ -37,7 +37,7 @@ use crate::{
 const REGION: f32 = 130.0;
 /// How far away the middle of such a part shows on the light levels, in metres. `town.rs` lets things
 /// go at about the same distance.
-const FAR_WHEN_LIGHT: f32 = 270.0;
+const FAR_WHEN_LIGHT: f32 = 250.0;
 /// Farther than the camera sees, in metres.
 const OUT_OF_SIGHT: f32 = 2_000.0;
 /// What the main parts of a house do without: undersides below the eyes of a rider, and edges that
@@ -311,9 +311,8 @@ fn make_looks(
 type Region = Option<(i32, i32)>;
 
 fn region(map: &Map, at: Vec3) -> Region {
-    let is_inside = map.ground.first().is_some_and(|it| it.contains(at.x, at.z));
     let part = (at.xz() / REGION).round().as_ivec2();
-    is_inside.then_some((part.x, part.y))
+    map.is_in_a_zone(at.x, at.z).then_some((part.x, part.y))
 }
 
 /// Where the mesh of a part of the map has its origin.
