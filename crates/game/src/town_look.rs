@@ -87,38 +87,41 @@ pub(crate) struct Reach {
 }
 
 impl Look {
-    /// Its door: how far it is to the right of the middle of the front, and how far behind the front
-    /// nobody sees a person any more, in metres. `None` when nobody can go inside.
-    pub(crate) fn door(self) -> Option<(f32, f32)> {
-        let Self::Building(kind, edition) = self else { return None };
-        // Behind the veranda.
-        let deep = 2.5;
+    /// The way through its door: how far each corner is to the right of the middle of the front, and
+    /// how far behind the front, in metres. At the last corner nobody sees a person any more. Empty
+    /// when nobody can go inside.
+    pub(crate) fn door(self) -> &'static [(f32, f32)] {
+        let Self::Building(kind, edition) = self else { return &[] };
+        // Most doors are behind a veranda, and hide someone 2.5 m behind the front.
         match (kind, edition) {
-            (BuildingKind::House, 0) => Some((0.6, deep)),
-            (BuildingKind::House, 1) => Some((-0.4, deep)),
-            (BuildingKind::House, 2) => Some((0.0, deep)),
-            (BuildingKind::House, 3) => Some((-1.65, deep)),
-            (BuildingKind::House, _) => Some((-1.95, deep)),
+            (BuildingKind::House, 0) => &[(0.6, 2.5)],
+            (BuildingKind::House, 1) => &[(-0.4, 2.5)],
+            (BuildingKind::House, 2) => &[(0.0, 2.5)],
+            (BuildingKind::House, 3) => &[(-1.65, 2.5)],
+            (BuildingKind::House, _) => &[(-1.95, 2.5)],
             // Through the gate and the yard, into the house.
-            (BuildingKind::Villa, _) => Some((0.0, 6.5)),
-            (BuildingKind::Shop, 0) => Some((1.8, deep)),
-            (BuildingKind::Shop, 1) => Some((1.4, deep)),
-            (BuildingKind::Shop, 3) => Some((-1.0, 3.2)),
-            (BuildingKind::Bar, _) => Some((0.35, 4.2)),
-            (BuildingKind::TwoStorey, 0) => Some((1.0, deep)),
-            (BuildingKind::TwoStorey, 1) => Some((-0.85, deep)),
-            (BuildingKind::TwoStorey, _) => Some((-1.6, deep)),
-            (BuildingKind::TallBuilding, _) => Some((0.0, deep)),
-            // Nobody has measured the doors of the bank and the wide buildings yet.
+            (BuildingKind::Villa, _) => &[(0.0, 6.5)],
+            (BuildingKind::Shop, 0) => &[(1.8, 2.5)],
+            (BuildingKind::Shop, 1) => &[(1.4, 2.5)],
+            (BuildingKind::Shop, 3) => &[(-1.0, 3.2)],
+            (BuildingKind::Bar, _) => &[(0.35, 4.2)],
+            (BuildingKind::TwoStorey, 0) => &[(1.0, 2.5)],
+            (BuildingKind::TwoStorey, 1) => &[(-0.85, 2.5)],
+            (BuildingKind::TwoStorey, _) => &[(-1.6, 2.5)],
+            (BuildingKind::TallBuilding | BuildingKind::Bank | BuildingKind::GlassOffice, _) => {
+                &[(0.0, 2.5)]
+            }
+            // One of the two rooms in the middle: no tap and no washing in front of it.
+            (BuildingKind::Rooms, 0) => &[(0.75, 2.6)],
+            (BuildingKind::Rooms, _) => &[(1.21, 2.6)],
+            // Under the arches.
+            (BuildingKind::TradingHouse, _) => &[(0.0, 3.8)],
+            // Through the open gate, past the heap of scrap, into the hut at the back.
+            (BuildingKind::Scrapyard, _) => &[(-0.9, 4.7), (-3.3, 5.3), (-3.3, 6.8)],
             (
                 BuildingKind::Shop
                 | BuildingKind::Callbox
                 | BuildingKind::Stall
-                | BuildingKind::Bank
-                | BuildingKind::Rooms
-                | BuildingKind::TradingHouse
-                | BuildingKind::GlassOffice
-                | BuildingKind::Scrapyard
                 | BuildingKind::Kitchen
                 | BuildingKind::Unfinished
                 | BuildingKind::Goods
@@ -127,7 +130,7 @@ impl Look {
                 | BuildingKind::PoliceHut
                 | BuildingKind::Monument,
                 _,
-            ) => None,
+            ) => &[],
         }
     }
 
@@ -542,6 +545,16 @@ fn object(kind: ObjectKind) -> Vec<Part> {
 #[cfg(test)]
 mod tests {
     use super::*;
+
+    #[test]
+    fn every_door_leads_from_the_front_to_a_place_inside_the_walls() {
+        for look in Look::all() {
+            let size = look.size();
+            for &(aside, deep) in look.door() {
+                assert!(aside.abs() < size.x / 2.0 && (0.0..size.z).contains(&deep), "{look:?}");
+            }
+        }
+    }
 
     #[test]
     fn a_higher_level_shows_whole_models_from_further() {
