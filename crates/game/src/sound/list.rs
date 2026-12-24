@@ -23,6 +23,8 @@ pub enum Sound {
     RadioBikutsi,
     /// Another tune for the bars.
     RadioHighlife,
+    /// A makossa tune.
+    RadioMakossa,
     /// A quick press on the horn.
     HornShort,
     /// A long press on the horn.
@@ -72,7 +74,7 @@ pub enum Group {
 
 impl Sound {
     /// Every sound.
-    pub const ALL: [Self; 26] = [
+    pub const ALL: [Self; 27] = [
         Self::EngineLow,
         Self::EngineMid,
         Self::StreetDay,
@@ -82,6 +84,7 @@ impl Sound {
         Self::Wind,
         Self::RadioBikutsi,
         Self::RadioHighlife,
+        Self::RadioMakossa,
         Self::HornShort,
         Self::HornLong,
         Self::Skid,
@@ -114,6 +117,7 @@ impl Sound {
             Self::Wind => "wind",
             Self::RadioBikutsi => "radio-bikutsi",
             Self::RadioHighlife => "radio-highlife",
+            Self::RadioMakossa => "radio-makossa",
             Self::HornShort => "horn-short",
             Self::HornLong => "horn-long",
             Self::Skid => "skid",
@@ -141,7 +145,7 @@ impl Sound {
             Self::StreetDay | Self::StreetMarket | Self::StreetNight | Self::Rain | Self::Wind => {
                 Group::Street
             }
-            Self::RadioBikutsi | Self::RadioHighlife => Group::Radio,
+            Self::RadioBikutsi | Self::RadioHighlife | Self::RadioMakossa => Group::Radio,
             _ => Group::Effects,
         }
     }
@@ -154,7 +158,7 @@ impl Sound {
             Self::StreetDay | Self::StreetMarket | Self::StreetNight => 0.35,
             Self::Rain => 0.6,
             Self::Wind => 0.4,
-            Self::RadioBikutsi | Self::RadioHighlife => 0.45,
+            Self::RadioBikutsi | Self::RadioHighlife | Self::RadioMakossa => 0.45,
             Self::HornShort | Self::HornLong => 0.4,
             Self::Skid | Self::Splash => 0.35,
             Self::HitLight | Self::HitHard => 0.5,
