@@ -49,6 +49,7 @@ pub fn homes(map: &Map, seed: u64, parties: &[(crossing::Kind, f32)]) -> Vec<Hom
         let ground = Area::around(at, (ROOM, ROOM));
         length(at) > CLEAR
             && map.has_ground(at.0, at.1)
+            && !is_on_a_road(map, at)
             && !taken.iter().any(|area| area.overlaps(ground))
     };
     let mut homes: Vec<Home> = Vec::new();
@@ -88,6 +89,14 @@ pub fn homes(map: &Map, seed: u64, parties: &[(crossing::Kind, f32)]) -> Vec<Hom
     homes
 }
 
+/// Beside one street, a place can still be on the road of the next.
+fn is_on_a_road(map: &Map, (x, z): Place) -> bool {
+    map.streets.iter().any(|street| {
+        let place = street.locate(x, z);
+        place.beyond < HALF_WIDTH && place.across.abs() < HALF_WIDTH
+    })
+}
+
 /// What stops an animal that runs: houses, trunks and goods.
 #[must_use]
 pub fn walls(map: &Map) -> Vec<Lot> {
@@ -114,11 +123,7 @@ mod tests {
         for home in &homes {
             let (x, z) = home.at;
             assert!(walls.iter().all(|area| !area.contains(x, z)), "{home:?}");
-            let on_a_road = |street: &crate::map::Street| {
-                let place = street.locate(x, z);
-                place.beyond == 0.0 && place.across.abs() < HALF_WIDTH
-            };
-            assert!(!map.streets.iter().any(on_a_road), "{home:?} is on the road");
+            assert!(!is_on_a_road(&map, home.at), "{home:?} is on the road");
         }
     }
 }

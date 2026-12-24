@@ -81,7 +81,12 @@ impl Destinations {
             .min_by(|one, other| ahead(one).total_cmp(&ahead(other)))
     }
 
-    /// How far it is along the streets, in metres.
+    /// How far it is from one place to another along the streets, in metres.
+    #[must_use]
+    pub fn metres(&self, from: (f32, f32), to: (f32, f32)) -> f32 {
+        self.by_road(&self.beside(from), &self.beside(to))
+    }
+
     fn by_road(&self, from: &Beside, to: &Beside) -> f32 {
         let same = from.streets.iter().filter(|street| to.streets.contains(street));
         let straight = same.map(|&street| apart(&self.streets[street], from.at, to.at));
@@ -176,10 +181,6 @@ mod tests {
         (-850_i16..=290).step_by(10).map(|z| (6.0, f32::from(z)))
     }
 
-    fn metres(places: &Destinations, from: (f32, f32), to: (f32, f32)) -> f32 {
-        places.by_road(&places.beside(from), &places.beside(to))
-    }
-
     const ROLLS: [f32; 5] = [0.0, 0.25, 0.5, 0.75, 0.999];
 
     #[test]
@@ -200,7 +201,7 @@ mod tests {
         let (places, mut all) = (destinations(), Vec::new());
         for from in pickups().filter(|(_, z)| *z > -200.0) {
             for roll in ROLLS {
-                let metres = metres(&places, from, places.choose(from, roll).unwrap());
+                let metres = places.metres(from, places.choose(from, roll).unwrap());
                 assert!((SHORTEST..=LONGEST).contains(&metres), "{metres} m from {from:?}");
                 all.push(metres);
             }
@@ -213,7 +214,7 @@ mod tests {
     fn nobody_on_the_road_out_asks_for_a_very_short_or_long_ride() {
         let places = destinations();
         for from in pickups() {
-            let metres = metres(&places, from, places.choose(from, 0.5).unwrap());
+            let metres = places.metres(from, places.choose(from, 0.5).unwrap());
             assert!((70.0..=250.0).contains(&metres), "{metres} m from {from:?}");
         }
     }
@@ -236,12 +237,12 @@ mod tests {
     fn the_way_follows_the_streets() {
         let places = destinations();
         // Along the main street, then along the axis.
-        assert_eq!(metres(&places, (0.0, 0.0), (100.0, -150.0)), 250.0);
-        assert_eq!(metres(&places, (0.0, 0.0), (0.0, -100.0)), 100.0);
+        assert_eq!(places.metres((0.0, 0.0), (100.0, -150.0)), 250.0);
+        assert_eq!(places.metres((0.0, 0.0), (0.0, -100.0)), 100.0);
         // From the axis to the homes in the east.
-        assert_eq!(metres(&places, (-60.0, -150.0), (120.0, -100.0)), 230.0);
+        assert_eq!(places.metres((-60.0, -150.0), (120.0, -100.0)), 230.0);
         // A lane that bends is longer than the straight line between its ends.
-        let around = metres(&places, (-120.0, 90.0), (-112.0, -30.0));
+        let around = places.metres((-120.0, 90.0), (-112.0, -30.0));
         assert!((125.0..130.0).contains(&around), "{around}");
     }
 }
