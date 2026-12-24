@@ -10,7 +10,7 @@ use benskin::{
     ground::Shape,
     purse::{KIOSK, Purse},
     riders::{RidersPlugin, Traffic, Waving},
-    rides::Travels,
+    rides::{GoesTo, Travels},
     runaway::{ChaseOver, Prices},
     weather::Day,
 };
@@ -110,6 +110,26 @@ fn someone_who_waves_gets_on_when_the_bike_stops_next_to_them_and_the_seat_is_fr
     nobody_rides(&mut app);
     hold(&mut app, STAY, 5);
     assert_eq!((moods(&mut app).len(), waits(&mut app)), (1, 0));
+    let away = goes_to(&mut app).unwrap().distance(Vec2::new(x, z));
+    assert!((45.0..=160.0).contains(&away), "the client goes {away} m away");
+}
+
+/// Where the client on the bike goes.
+fn goes_to(app: &mut App) -> Option<Vec2> {
+    let world = app.world_mut();
+    world.query::<&GoesTo>().single(world).ok().map(|to| to.0)
+}
+
+#[test]
+fn nobody_pays_far_from_where_they_go() {
+    let mut app = new_app(0, Tariffs::shipped().unwrap());
+    let to = goes_to(&mut app).unwrap();
+    put_the_bike(&mut app, to.x, to.y + 60.0);
+    hold(&mut app, STAY, 60);
+    assert_eq!((moods(&mut app).len(), wallet(&app)), (1, Wallet::default()));
+    put_the_bike(&mut app, to.x, to.y + 10.0);
+    hold(&mut app, STAY, 60);
+    assert!(moods(&mut app).is_empty() && wallet(&app).cash > 0);
 }
 
 #[test]

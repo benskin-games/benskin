@@ -79,16 +79,21 @@ pub fn resolve_runaway(
     }
 }
 
-/// How far a client goes, in metres.
+/// How far a client goes, more or less, in metres.
 pub const RIDE_LENGTH: f32 = 120.0;
 /// A client gets off a bike that is slower than this, in metres per second.
 pub const STOPPED: f32 = 1.0;
 
+/// A client is there this close to where they go, in metres.
+pub const THERE: f32 = 15.0;
+/// A client who was there wants to go back once the bike is this far, in metres. It leaves room to
+/// brake.
+const MISSED: f32 = 40.0;
+
 /// The way of an honest client.
 #[derive(Debug, Clone, Copy, Default, PartialEq)]
 pub struct Trip {
-    /// In metres.
-    ridden: f32,
+    there: bool,
 }
 
 /// Where a client is on their way.
@@ -103,10 +108,10 @@ pub enum Stage {
 }
 
 impl Trip {
-    /// Rides on for a moment.
-    pub fn ride(&mut self, speed: f32, seconds: f32) -> Stage {
-        self.ridden += speed.abs() * seconds;
-        if self.ridden < RIDE_LENGTH {
+    /// Rides on for a moment. The place where the client goes is `away` metres from the bike.
+    pub fn ride(&mut self, away: f32, speed: f32) -> Stage {
+        self.there = away <= if self.there { MISSED } else { THERE };
+        if !self.there {
             Stage::OnTheWay
         } else if speed.abs() < STOPPED {
             Stage::Pays
@@ -127,12 +132,21 @@ mod tests {
     }
 
     #[test]
-    fn a_client_pays_at_the_first_stop_after_the_ride_and_never_before() {
+    fn a_client_pays_at_the_first_stop_near_their_place_and_never_before() {
         let mut trip = Trip::default();
-        assert_eq!(trip.ride(0.0, 60.0), Stage::OnTheWay);
-        assert_eq!(trip.ride(10.0, RIDE_LENGTH / 10.0 - 1.0), Stage::OnTheWay);
-        assert_eq!(trip.ride(10.0, 2.0), Stage::Arrived);
-        assert_eq!(trip.ride(0.0, 0.1), Stage::Pays);
+        assert_eq!(trip.ride(100.0, 0.0), Stage::OnTheWay);
+        assert_eq!(trip.ride(THERE + 1.0, 10.0), Stage::OnTheWay);
+        assert_eq!(trip.ride(THERE - 1.0, 10.0), Stage::Arrived);
+        assert_eq!(trip.ride(THERE + 5.0, 0.0), Stage::Pays);
+    }
+
+    #[test]
+    fn a_driver_who_rides_past_has_to_come_back() {
+        let mut trip = Trip::default();
+        assert_eq!(trip.ride(5.0, 10.0), Stage::Arrived);
+        assert_eq!(trip.ride(MISSED + 1.0, 10.0), Stage::OnTheWay);
+        assert_eq!(trip.ride(THERE + 5.0, 0.0), Stage::OnTheWay);
+        assert_eq!(trip.ride(THERE - 5.0, 0.0), Stage::Pays);
     }
 
     #[test]

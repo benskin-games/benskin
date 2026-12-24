@@ -6,6 +6,7 @@ use benskin::{
     SimulationPlugin,
     bike::{Bike, Controls},
     camera::CameraMode,
+    client::Client,
     first_start::FirstStartPlugin,
     fullscreen::{Fullscreen, FullscreenPlugin},
     ground::Shape,
@@ -494,8 +495,8 @@ fn on_the_map(app: &mut App) -> Vec<(IVec2, bool)> {
 fn the_map_never_shows_the_police() {
     let mut app = new_app();
     let before = on_the_map(&mut app);
-    // The main street, the repair shop and the driver.
-    assert_eq!(before.iter().filter(|(_, shows)| *shows).count(), 3, "{before:?}");
+    // The main street, the repair shop, where the client goes and the driver.
+    assert_eq!(before.iter().filter(|(_, shows)| *shows).count(), 4, "{before:?}");
     let check = Check::new(Officer::Honest, 1.0, 1.0);
     app.world_mut().spawn((check, Transform::from_xyz(7.0, 0.0, -60.0)));
     frames(&mut app, 5);
@@ -561,4 +562,16 @@ fn the_money_shows_when_it_changes_and_not_over_the_page() {
     press(&mut app, Press::Open);
     frames(&mut app, 2);
     assert!(!shows(&mut app, cash));
+}
+
+#[test]
+fn the_map_shows_where_the_client_goes_only_while_one_sits_there() {
+    let mut app = new_app();
+    let signs = |app: &mut App| on_the_map(app).iter().filter(|(_, shows)| *shows).count();
+    let before = signs(&mut app);
+    let world = app.world_mut();
+    let client = world.query_filtered::<Entity, With<Client>>().single(world).unwrap();
+    app.world_mut().despawn(client);
+    frames(&mut app, 2);
+    assert_eq!(signs(&mut app), before - 1);
 }
