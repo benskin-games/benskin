@@ -98,7 +98,7 @@ It stops the ride. The street stays in sight beside it, so the player sees each 
 | Row | Values |
 |---|---|
 | Camera | The six cameras above |
-| Picture | The three [quality tiers](quality.md) |
+| Picture | The three [quality tiers](quality.md). What each one draws depends on the platform |
 | Look speed | 50% to 200% |
 | Up and down | Normal or inverted |
 | Thumbs | Normal or swapped |

@@ -15,7 +15,7 @@ use benskin::{
 };
 use benskin_sim::{
     crossing::{Kind, Who},
-    quality::Quality,
+    quality::{Platform, Quality},
 };
 use bevy::{
     log::LogPlugin,
@@ -123,6 +123,10 @@ fn moves(app: &mut App, who: Who, part: &str) -> bool {
     before.iter().zip(&after).any(|(before, after)| before.angle_between(*after) > 0.05)
 }
 
+fn on_a_phone(tier: Quality) -> QualityChoice {
+    QualityChoice { tier, platform: Platform::Phone }
+}
+
 #[test]
 fn every_animal_and_the_handcart_show_their_model_and_no_box() {
     let mut app = loaded();
@@ -136,11 +140,11 @@ fn every_animal_and_the_handcart_show_their_model_and_no_box() {
 #[test]
 fn only_the_lowest_tier_draws_plain_shapes_far_away() {
     let mut app = loaded();
-    app.insert_resource(QualityChoice(Quality::Low));
+    app.insert_resource(on_a_phone(Quality::Low));
     app.update();
     // The herder, a hen with three chicks, the cart, and three goats.
     assert_eq!(plain_shapes(&mut app), 9);
-    app.insert_resource(QualityChoice(Quality::Medium));
+    app.insert_resource(on_a_phone(Quality::Medium));
     app.update();
     assert_eq!(plain_shapes(&mut app), 1);
 }
@@ -171,7 +175,7 @@ fn the_lowest_tier_draws_lighter_zebus_and_a_lighter_pusher() {
     let mut app = loaded();
     let full = [Who::Zebu, Who::Handcart].map(|who| triangles(&mut app, who));
     assert_eq!(full[0].len(), 4);
-    app.insert_resource(QualityChoice(Quality::Low));
+    app.insert_resource(on_a_phone(Quality::Low));
     let start = Instant::now();
     let is_light = |app: &mut App| {
         triangles(app, Who::Zebu).iter().all(|&it| it > 0 && it <= 1_500)
@@ -186,7 +190,7 @@ fn the_lowest_tier_draws_lighter_zebus_and_a_lighter_pusher() {
     assert!(moves(&mut app, Who::Zebu, "frontUpr"));
 
     // A better tier brings the full models back.
-    app.insert_resource(QualityChoice(Quality::Medium));
+    app.insert_resource(on_a_phone(Quality::Medium));
     let start = Instant::now();
     while [Who::Zebu, Who::Handcart].map(|who| triangles(&mut app, who)) != full {
         assert!(start.elapsed() < LONGEST_LOAD, "a full model never came back");
