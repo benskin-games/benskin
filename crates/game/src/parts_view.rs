@@ -100,7 +100,12 @@ impl Plugin for PartsViewPlugin {
             .add_systems(Startup, load_the_shapes)
             .add_systems(
                 Update,
-                (find_the_parts, throw_pieces, mend, wreck, pieces::spawn, pieces::fly).chain(),
+                (
+                    (find_the_parts, throw_pieces, mend).chain(),
+                    (smash, buckle_the_wheel, bend).chain(),
+                    (pieces::spawn, pieces::fly).chain(),
+                )
+                    .chain(),
             )
             .add_systems(
                 PostUpdate,
@@ -150,112 +155,141 @@ fn find_the_parts(
     }
 }
 
-type Look = (Entity, &'static mut Shown);
+type Drawn = (&'static Mesh3d, Option<&'static Visibility>);
 
-/// Puts back what was repaired.
+/// The meshes that show this part. Bevy puts the mesh of a model in a child of the named part.
+fn meshes_of<'a>(
+    part: Entity,
+    children: &'a Query<&Children>,
+    drawn: &'a Query<Drawn, Without<Smashed>>,
+) -> impl Iterator<Item = (Entity, &'a Mesh3d, Visibility)> {
+    let below = children.get(part).into_iter().flatten().copied();
+    std::iter::once(part).chain(below).filter_map(|entity| {
+        let (mesh, visibility) = drawn.get(entity).ok()?;
+        Some((entity, mesh, visibility.copied().unwrap_or_default()))
+    })
+}
+
+/// Puts back the meshes of what was repaired.
 fn mend(
     mut commands: Commands,
     bike: Single<&Damage, With<Bike>>,
-    looks: Query<Look>,
+    looks: Query<&Shown>,
     smashed: Query<(Entity, &Smashed)>,
     away: Query<(Entity, &Away)>,
     straight: Query<(Entity, &Straight)>,
+) {
+    if looks.iter().all(|shown| shown.0 == bike.0) {
+        return;
+    }
+    for (entity, _) in smashed.iter().filter(|(_, smashed)| !bike.0.has(smashed.0)) {
+        commands.entity(entity).despawn();
+    }
+    for (entity, &Away(part, before)) in &away {
+        if !bike.0.has(part) {
+            commands.entity(entity).insert(before).remove::<Away>();
+        }
+    }
+    if !bike.0.has(Part::Wheel) {
+        for (entity, Straight(mesh)) in &straight {
+            commands.entity(entity).insert(Mesh3d(mesh.clone())).remove::<Straight>();
+        }
+    }
+}
+
+/// Hides what broke, and shows its broken shape.
+fn smash(
+    mut commands: Commands,
+    (assets, shapes): (Res<AssetServer>, Res<Shapes>),
+    bike: Single<&Damage, With<Bike>>,
+    looks: Query<(Entity, &Shown)>,
     children: Query<&Children>,
-    mut places: Query<(&Name, &AtRest, &mut Transform)>,
+    parts: Query<(&Name, &AtRest)>,
+    drawn: Query<Drawn, Without<Smashed>>,
 ) {
     for (look, shown) in &looks {
-        let repaired = |part| shown.0.has(part) && !bike.0.has(part);
-        if !Part::ALL.into_iter().any(repaired) {
+        let broke = |part| bike.0.has(part) && !shown.0.has(part);
+        if !Part::ALL.into_iter().any(broke) {
             continue;
         }
-        for (entity, _) in smashed.iter().filter(|(_, smashed)| repaired(smashed.0)) {
-            commands.entity(entity).despawn();
-        }
-        for (entity, &Away(part, before)) in &away {
-            if repaired(part) {
-                commands.entity(entity).insert(before).remove::<Away>();
-            }
-        }
-        if repaired(Part::Wheel) {
-            for (entity, Straight(mesh)) in &straight {
-                commands.entity(entity).insert(Mesh3d(mesh.clone())).remove::<Straight>();
-            }
-        }
         for entity in children.iter_descendants(look) {
-            let Ok((name, rest, mut place)) = places.get_mut(entity) else { continue };
-            if BENT.iter().any(|&(part, bent, ..)| repaired(part) && bent == name.as_str()) {
-                *place = rest.here;
+            let Ok((name, rest)) = parts.get(entity) else { continue };
+            let gone = GONE.map(|(part, name)| (part, name, None));
+            let replaced = REPLACED.map(|(part, name, mesh)| (part, name, Some(mesh)));
+            for (part, _, shape) in
+                gone.into_iter().chain(replaced).filter(|it| it.1 == name.as_str() && broke(it.0))
+            {
+                let shape = shape.map(|number| &shapes.meshes[number]);
+                // Without the model, the whole part stays.
+                if shape.is_some_and(|shape| assets.load_state(shape).is_failed()) {
+                    continue;
+                }
+                for (mesh, _, before) in meshes_of(entity, &children, &drawn) {
+                    commands.entity(mesh).insert((Away(part, before), Visibility::Hidden));
+                }
+                if let Some(shape) = shape {
+                    let place = GlobalTransform::from_translation(BROKEN_PLACE);
+                    commands.spawn((
+                        Name::new("Broken part"),
+                        Smashed(part),
+                        ChildOf(entity),
+                        Mesh3d(shape.clone()),
+                        MeshMaterial3d(shapes.material.clone()),
+                        place.reparented_to(&rest.on_the_bike),
+                    ));
+                }
             }
         }
     }
 }
 
-/// Shows what broke since the last frame.
-fn wreck(
+/// Gives a wheel that broke its buckled shape.
+fn buckle_the_wheel(
     mut commands: Commands,
-    assets: Res<AssetServer>,
-    shapes: Res<Shapes>,
     mut meshes: ResMut<Assets<Mesh>>,
     bike: Single<&Damage, With<Bike>>,
-    mut looks: Query<Look>,
+    looks: Query<(Entity, &Shown)>,
     children: Query<&Children>,
-    mut places: Query<(&Name, &AtRest, &mut Transform)>,
-    drawn: Query<(&Mesh3d, Option<&Visibility>), Without<Smashed>>,
+    names: Query<&Name>,
+    drawn: Query<Drawn, Without<Smashed>>,
+) {
+    for (look, shown) in &looks {
+        if shown.0.has(Part::Wheel) || !bike.0.has(Part::Wheel) {
+            continue;
+        }
+        let is_wheel =
+            |&part: &Entity| names.get(part).is_ok_and(|name| BUCKLED.contains(&name.as_str()));
+        for part in children.iter_descendants(look).filter(is_wheel) {
+            for (wheel, mesh, _) in meshes_of(part, &children, &drawn) {
+                let Some(mut bent) = meshes.get(&mesh.0).cloned() else { continue };
+                buckle(&mut bent);
+                let bent = Mesh3d(meshes.add(bent));
+                commands.entity(wheel).insert((bent, Straight(mesh.0.clone())));
+            }
+        }
+    }
+}
+
+/// Bends what broke out of its place, and puts what was repaired back. It runs last, and notes what
+/// the bike now shows.
+fn bend(
+    bike: Single<&Damage, With<Bike>>,
+    mut looks: Query<(Entity, &mut Shown)>,
+    children: Query<&Children>,
+    mut parts: Query<(&Name, &AtRest, &mut Transform)>,
 ) {
     for (look, mut shown) in &mut looks {
-        let broke = |part| bike.0.has(part) && !shown.0.has(part);
         if shown.0 == bike.0 {
             continue;
         }
+        shown.0 = bike.0;
         for entity in children.iter_descendants(look) {
-            let Ok((name, rest, mut place)) = places.get_mut(entity) else { continue };
-            let name = name.as_str();
-            let meshes_of = || {
-                let below = children.get(entity).into_iter().flatten().copied();
-                std::iter::once(entity)
-                    .chain(below)
-                    .filter_map(|it| Some((it, drawn.get(it).ok()?)))
-            };
-            let hide = |commands: &mut Commands, part| {
-                for (mesh, (_, before)) in meshes_of() {
-                    let before = before.copied().unwrap_or_default();
-                    commands.entity(mesh).insert((Away(part, before), Visibility::Hidden));
-                }
-            };
-            if let Some(&(part, _)) = GONE.iter().find(|(part, gone)| *gone == name && broke(*part))
-            {
-                hide(&mut commands, part);
-            }
-            let replaced = REPLACED.iter().zip(&shapes.meshes);
-            for ((part, _, _), mesh) in replaced.filter(|((_, old, _), _)| *old == name) {
-                // Without the model, the whole part stays.
-                if !broke(*part) || assets.load_state(mesh).is_failed() {
-                    continue;
-                }
-                hide(&mut commands, *part);
-                let place = GlobalTransform::from_translation(BROKEN_PLACE);
-                commands.spawn((
-                    Name::new("Broken part"),
-                    Smashed(*part),
-                    ChildOf(entity),
-                    Mesh3d(mesh.clone()),
-                    MeshMaterial3d(shapes.material.clone()),
-                    place.reparented_to(&rest.on_the_bike),
-                ));
-            }
-            for &(_, _, held, turn) in BENT.iter().filter(|bent| bent.1 == name && broke(bent.0)) {
-                *place = rest.here * around(held, turn);
-            }
-            if broke(Part::Wheel) && BUCKLED.contains(&name) {
-                for (wheel, (mesh, _)) in meshes_of() {
-                    let Some(mut bent) = meshes.get(&mesh.0).cloned() else { continue };
-                    buckle(&mut bent);
-                    let bent = Mesh3d(meshes.add(bent));
-                    commands.entity(wheel).insert((bent, Straight(mesh.0.clone())));
-                }
+            let Ok((name, rest, mut place)) = parts.get_mut(entity) else { continue };
+            for (part, _, held, turn) in BENT.into_iter().filter(|it| it.1 == name.as_str()) {
+                let turn = if bike.0.has(part) { around(held, turn) } else { Transform::IDENTITY };
+                *place = rest.here * turn;
             }
         }
-        shown.0 = bike.0;
     }
 }
 
@@ -304,7 +338,7 @@ fn lost(part: Part) -> Option<&'static str> {
     }
 }
 
-type Drawn = (&'static Mesh3d, &'static MeshMaterial3d<StandardMaterial>, &'static Aabb);
+type Whole = (&'static Mesh3d, &'static MeshMaterial3d<StandardMaterial>, &'static Aabb);
 
 fn throw_pieces(
     mut broke: MessageReader<PartBroke>,
@@ -312,7 +346,7 @@ fn throw_pieces(
     looks: Query<Entity, With<HasParts>>,
     children: Query<&Children>,
     names: Query<&Name>,
-    drawn: Query<Drawn>,
+    drawn: Query<Whole>,
 ) {
     for &PartBroke(part) in broke.read() {
         let whole = looks

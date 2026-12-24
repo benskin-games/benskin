@@ -79,7 +79,7 @@ impl Plugin for PuffsViewPlugin {
     fn build(&self, app: &mut App) {
         app.init_resource::<Puffs>()
             .add_systems(Startup, prepare)
-            .add_systems(Update, (blow, draw).chain().after(sky::light_the_street));
+            .add_systems(Update, (blow, smoke, draw).chain().after(sky::light_the_street));
     }
 }
 
@@ -312,7 +312,6 @@ fn blow(
     tier: Option<Res<QualityChoice>>,
     camera: Single<&Transform, With<Camera3d>>,
     bikes: Query<(&Transform, &LinearVelocity), With<Motorbike>>,
-    broken: Query<(&Transform, &LinearVelocity, &Damage), With<Bike>>,
     mut puffs: ResMut<Puffs>,
 ) {
     let seconds = time.delta_secs();
@@ -329,11 +328,6 @@ fn blow(
     for _ in 0..puffs.gusts.take(GUSTS * air.dust(), seconds) {
         let at = puffs.place_ahead(&camera, GUSTS_SEEN);
         puffs.gust(on_the_ground(at), air.dust());
-    }
-    for (bike, velocity, damage) in &broken {
-        for _ in 0..puffs.smoke.take(SMOKE * smoke_of(damage.0), seconds) {
-            puffs.smoke(bike.transform_point(ENGINE), velocity.0);
-        }
     }
     for (bike, velocity) in &bikes {
         let share = thrown_at(velocity.length());
@@ -357,6 +351,18 @@ fn blow(
             for _ in 0..puffs.thrown.take(DUST * share, seconds) {
                 puffs.dust(ground, velocity.0, alpha);
             }
+        }
+    }
+}
+
+fn smoke(
+    time: Res<Time>,
+    bikes: Query<(&Transform, &LinearVelocity, &Damage), With<Bike>>,
+    mut puffs: ResMut<Puffs>,
+) {
+    for (bike, velocity, damage) in &bikes {
+        for _ in 0..puffs.smoke.take(SMOKE * smoke_of(damage.0), time.delta_secs()) {
+            puffs.smoke(bike.transform_point(ENGINE), velocity.0);
         }
     }
 }
