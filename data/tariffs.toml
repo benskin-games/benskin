@@ -43,3 +43,5 @@ chase = 20
 deposit = 20
 # One visit to the repair shop, however many parts are broken.
 repair = 40
+# The way around a police check, over a bad road. The map gives about this much: see `spots.rs`.
+detour = 40
