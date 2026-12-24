@@ -17,6 +17,17 @@ The moon and the lamps cast none. The browser draws one cascade at most.
 On `low`, the animals and the handcart that cross the street are plain shapes beyond 40 metres.
 The other tiers always draw their models.
 
+Each building, tree and pole has three looks: its whole model, its main parts, and its largest parts.
+The tier says from how far each one shows:
+
+| Tier | Whole building | Main parts of a building | Whole goods, tree or pole | Main parts of them |
+|---|---|---|---|---|
+| `low` | up to 20 m | up to 90 m | up to 5 m | up to 35 m |
+| `medium` | up to 60 m | up to 180 m | up to 40 m | up to 110 m |
+| `high` | up to 140 m | up to 440 m | up to 80 m | up to 250 m |
+
+On `low`, the parts of the map more than 270 m away show no buildings.
+
 `low` is the tier that must hold 60 frames per second on the reference phone. No phone has
 measured it yet.
 

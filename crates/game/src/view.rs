@@ -1,11 +1,11 @@
 //! Everything the player sees and presses.
 
-use std::{collections::HashMap, f32::consts::FRAC_PI_2, marker::PhantomData};
+use std::{f32::consts::FRAC_PI_2, marker::PhantomData};
 
 use avian3d::prelude::{LinearVelocity, RigidBody, Sensor, SpatialQuery, SpatialQueryFilter};
 use benskin_sim::{
     comfort::Mood,
-    map::{BuildingKind, Map},
+    map::Map,
     relief::{Relief, Surface},
 };
 use benskin_streaming::plugin::{StreamingPlugin, StreamingViewer};
@@ -31,7 +31,6 @@ use crate::{
     street::{self, Bump},
     textures::{self, TextureTier},
     touch::{self, Halves},
-    town::Built,
     work::Work,
 };
 
@@ -159,8 +158,8 @@ impl Plugin for ViewPlugin {
             .add_systems(
                 Update,
                 (
-                    (prepare_the_ground, dress_the_ground, hide_the_far_look).chain(),
-                    (dress_clients, dress_buildings, (look_around, follow).chain()),
+                    (prepare_the_ground, dress_the_ground, join_the_far_look).chain(),
+                    (dress_clients, (look_around, follow).chain()),
                 ),
             );
 
@@ -663,15 +662,14 @@ fn dress_the_map(
     yards: Query<Entity, With<Yards>>,
     town: Res<Town>,
 ) {
-    let mut dress = |entity: Entity, mesh: Mesh| {
-        let look = (Mesh3d(meshes.add(mesh)), MeshMaterial3d(earth.0.clone()), NotShadowCaster);
-        commands.entity(entity).insert(look);
-    };
     for (entity, stretch) in &stretches {
-        dress(entity, far_mesh(&shape.0, stretch));
+        let (x, z) = stretch.area().middle();
+        let look = far_mesh(&shape.0, stretch).translated_by(Vec3::new(x, 0.0, z));
+        commands.entity(entity).insert(FarLook(look));
     }
     for entity in &yards {
-        dress(entity, yards_mesh(&shape.0, &town.0));
+        let look = Mesh3d(meshes.add(yards_mesh(&shape.0, &town.0)));
+        commands.entity(entity).insert((look, MeshMaterial3d(earth.0.clone()), NotShadowCaster));
     }
 }
 
@@ -686,44 +684,50 @@ fn yards_mesh(relief: &Relief, map: &Map) -> Mesh {
         .with_inserted_indices(Indices::U32(triangles.into_flattened()))
 }
 
-/// Hides the far look of each stretch while all its pieces show themselves.
-fn hide_the_far_look(
-    mut stretches: Query<(&Stretch, &mut Visibility)>,
-    dressed: Query<(), With<Dressed>>,
-) {
-    for (stretch, mut visibility) in &mut stretches {
-        let here = stretch.here();
-        let shown = !here.is_empty() && here.iter().all(|&piece| dressed.contains(piece));
-        visibility.set_if_neq(if shown { Visibility::Hidden } else { Visibility::Inherited });
-    }
-}
+/// A stretch as it looks from far, where it is on the map.
+#[derive(Component)]
+struct FarLook(Mesh);
 
-fn building_color(kind: BuildingKind) -> Color {
-    match kind {
-        BuildingKind::House => Color::srgb_u8(0xb9, 0xb2, 0xa6),
-        BuildingKind::Shop => Color::srgb_u8(0x9a, 0xa8, 0xa0),
-        BuildingKind::Bar => Color::srgb_u8(0xa8, 0x8f, 0x9c),
-        BuildingKind::Bank => Color::srgb_u8(0xd6, 0xd2, 0xc8),
-        BuildingKind::TallBuilding => Color::srgb_u8(0x8e, 0x92, 0x99),
-        BuildingKind::Goods => Color::srgb_u8(0x7d, 0x9a, 0x55),
-        BuildingKind::PoliceHut => Color::srgb_u8(0x2e, 0x4a, 0x7d),
-    }
-}
+/// The far looks of all stretches together: one draw call for all of them.
+#[derive(Component)]
+struct FarGround;
 
-/// One mesh for all the boxes and one material for each kind, so they take few draw calls.
-fn dress_buildings(
+/// Shows the far look of a stretch until all its pieces are dressed. The mesh is only made again
+/// when that changes: it has few triangles.
+fn join_the_far_look(
     mut commands: Commands,
     mut meshes: ResMut<Assets<Mesh>>,
-    mut materials: ResMut<Assets<StandardMaterial>>,
-    mut looks: Local<Option<Handle<Mesh>>>,
-    mut colors: Local<HashMap<BuildingKind, Handle<StandardMaterial>>>,
-    buildings: Query<(Entity, &Built), Added<Built>>,
+    earth: Res<Earth>,
+    stretches: Query<(Entity, &Stretch, &FarLook)>,
+    dressed: Query<(), With<Dressed>>,
+    ground: Query<Entity, With<FarGround>>,
+    mut before: Local<Option<Vec<Entity>>>,
 ) {
-    for (building, &Built(kind)) in &buildings {
-        let mesh = looks.get_or_insert_with(|| meshes.add(Cuboid::from_size(Vec3::ONE))).clone();
-        let material = colors.entry(kind).or_insert_with(|| materials.add(building_color(kind)));
-        commands.entity(building).insert((Mesh3d(mesh), MeshMaterial3d(material.clone())));
+    let is_far = |stretch: &Stretch| {
+        let here = stretch.here();
+        here.is_empty() || !here.iter().all(|&piece| dressed.contains(piece))
+    };
+    let far = || stretches.iter().filter(|(_, stretch, _)| is_far(stretch));
+    let now: Vec<_> = far().map(|(entity, ..)| entity).collect();
+    if before.as_ref() == Some(&now) {
+        return;
     }
+    let joined = far().map(|(.., look)| look.0.clone()).reduce(|mut all, look| {
+        // All of them have the same attributes, so merging them cannot fail.
+        let _ = all.merge(&look);
+        all
+    });
+    ground.iter().for_each(|old| commands.entity(old).despawn());
+    if let Some(joined) = joined {
+        commands.spawn((
+            Name::new("Far ground"),
+            FarGround,
+            Mesh3d(meshes.add(joined)),
+            MeshMaterial3d(earth.0.clone()),
+            NotShadowCaster,
+        ));
+    }
+    *before = Some(now);
 }
 
 /// Water lying on the road, with a round shore: it is 1 cm above its level, so the water and the
@@ -897,6 +901,8 @@ fn clear_camera(
 
 #[cfg(test)]
 mod tests {
+    use std::collections::HashMap;
+
     use super::*;
     use crate::{
         daylight::{MORNING, NIGHT},

@@ -1,6 +1,6 @@
 //! The money on the screen: cash beside a banknote, in the yellow of what a thief could take, and
 //! mobile money beside a phone. It shows for two seconds when the money changes, and while the
-//! bike has stopped. Also the kiosk, in grey boxes.
+//! bike has stopped. `town_view.rs` shows the kiosk.
 
 use avian3d::prelude::LinearVelocity;
 use benskin_sim::wallet::Wallet;
@@ -11,10 +11,10 @@ use bevy::{
 use crate::{
     bike::Bike,
     client::Client,
-    purse::{KIOSK_SIZE, Kiosk, Purse},
+    purse::Purse,
     rides::Travels,
     runaway_view::{Fare, Looks, coin_beside},
-    view::{CHARCOAL, CREAM, RIPE_PLANTAIN, painted},
+    view::{CHARCOAL, CREAM, RIPE_PLANTAIN},
 };
 
 /// How long the money shows after it changed, in seconds.
@@ -43,38 +43,18 @@ struct Amounts;
 #[derive(Default, Reflect, GizmoConfigGroup)]
 struct Edges;
 
-/// Shows the money and the kiosk.
+/// Shows the money.
 pub struct PurseViewPlugin;
 
 impl Plugin for PurseViewPlugin {
     fn build(&self, app: &mut App) {
         app.insert_gizmo_config(Edges, GizmoConfig { depth_bias: -0.99, ..default() })
             .insert_gizmo_config(Amounts, GizmoConfig { depth_bias: -1.0, ..default() })
-            .add_systems(Update, (dress_the_kiosk, give_fares, show_fares, fit_lines_to_screen))
+            .add_systems(Update, (give_fares, show_fares, fit_lines_to_screen))
             .add_systems(
                 PostUpdate,
                 draw.after(TransformSystems::Propagate).after(CameraUpdateSystems),
             );
-    }
-}
-
-fn dress_the_kiosk(
-    mut commands: Commands,
-    mut meshes: ResMut<Assets<Mesh>>,
-    mut materials: ResMut<Assets<StandardMaterial>>,
-    kiosks: Query<Entity, (With<Kiosk>, Without<Mesh3d>)>,
-) {
-    for kiosk in &kiosks {
-        let mut mesh = painted(Cuboid::from_size(KIOSK_SIZE).into(), RIPE_PLANTAIN);
-        let sign = Cuboid::new(KIOSK_SIZE.x + 0.5, 0.6, KIOSK_SIZE.z + 0.5);
-        let counter = Cuboid::new(KIOSK_SIZE.x + 0.3, 0.15, KIOSK_SIZE.z + 0.3);
-        for (part, color, up) in [(sign, CHARCOAL, 1.4), (counter, CREAM, -0.2)] {
-            // All parts have the same attributes, so merging them cannot fail.
-            let _ = mesh.merge(&painted(part.into(), color).translated_by(Vec3::Y * up));
-        }
-        commands
-            .entity(kiosk)
-            .insert((Mesh3d(meshes.add(mesh)), MeshMaterial3d(materials.add(Color::WHITE))));
     }
 }
 
