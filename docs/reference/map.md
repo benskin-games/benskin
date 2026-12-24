@@ -54,6 +54,7 @@ stand close and a villa takes more room. Every building looks at its street.
 | Goods of traders | On the road of the market street and the traders' lane |
 | Power poles | Along the streets without lamps, about every 38 metres, at least 3 metres from the goods of a trader |
 | Broken lamps | Opposite some poles, where traders sell |
+| Taxis, cars, minibuses, trucks | Beside the roads, never on them, and never within 14 metres of a crossing. Most stand on the heavy axis. None stands in the streets of the traders, where the goods leave no room |
 | Trees, palms, banana plants, bushes | Behind and between the houses, most of them on the quiet street |
 | Large signs | Beside the road out, where each part of it begins |
 
@@ -110,7 +111,7 @@ at night.
 | Ground of the other streets that the bike touches | 60 m | 90 m |
 | Holes | 150 m | 180 m |
 | Buildings and lamps | 400 m | 440 m |
-| Trees, poles and goods | 220 m | 250 m |
+| Trees, poles, goods and vehicles | 220 m | 250 m |
 
 Other riders only use the main street, so its ground reaches further. Another thread prepares the ground before it is needed. The browser has one thread, so it does
 the work when the ground appears. The far look of the ground and of the buildings
