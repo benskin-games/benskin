@@ -6,7 +6,8 @@
 use avian3d::prelude::LinearVelocity;
 use benskin_sim::{
     Outcome,
-    checkpoint::{self, Approach, Officer, Response},
+    checkpoint::{self, Approach, Fault, Officer, Response},
+    parts::{Broken, Part},
     passenger::RIDE_LENGTH,
     spots::{Places, Spot},
 };
@@ -44,6 +45,8 @@ pub struct Check {
     side: f32,
     /// Whether they wait on the way around another check.
     is_second: bool,
+    /// Whether the player had no light in the rain when the officers first saw them.
+    lacks_light: bool,
     approach: Approach,
     answer: Option<Response>,
 }
@@ -54,7 +57,7 @@ impl Check {
     #[must_use]
     pub fn new(officer: Officer, side: f32) -> Self {
         let (side, approach) = (side.signum(), Approach::default());
-        Self { officer, side, is_second: false, approach, answer: None }
+        Self { officer, side, is_second: false, lacks_light: false, approach, answer: None }
     }
 
     /// The same check on the way around another one: no colleague warns the player.
@@ -101,6 +104,8 @@ pub struct Checked {
     pub officer: Officer,
     /// What the player did.
     pub response: Response,
+    /// Whether the officers saw them ride in the rain without a light.
+    pub lacks_light: bool,
     /// What it cost.
     pub outcome: Outcome,
 }
@@ -130,13 +135,18 @@ fn find_the_spots(town: Res<Town>, mut spots: ResMut<Spots>) {
     spots.0 = Places::of(&town.0);
 }
 
+/// Whether the police can blame this bike for its light now.
+fn lacks_light(day: &Day, broken: Broken) -> bool {
+    checkpoint::lacks_light(day.weather(), !broken.has(Part::Headlamp))
+}
+
 /// Each time the player has ridden as far as a ride, there may be a new check on the street ahead:
 /// often on a good road, and rarely on a bad one. Its place always changes, so nobody learns it by
 /// heart. A second officer may wait for those who turn off.
 fn set_up(
     mut commands: Commands,
     time: Res<Time>,
-    (shape, spots): (Res<Shape>, Res<Spots>),
+    (shape, spots, day): (Res<Shape>, Res<Spots>, Res<Day>),
     bike: Single<(&Transform, &LinearVelocity, &Damage), With<Bike>>,
     checks: Query<(), With<Check>>,
     mut luck: ResMut<Luck>,
@@ -153,7 +163,8 @@ fn set_up(
     // Where no check can stand, the next street decides.
     let Some(spot) = luck.0.choice(ahead) else { return };
     *ridden = 0.0;
-    if luck.0.f32() >= damage.0.checkpoint_chance(checkpoint::chance_on(spot.road)) {
+    let chance = damage.0.checkpoint_chance(checkpoint::chance_on(spot.road));
+    if luck.0.f32() >= checkpoint::chance_for(chance, lacks_light(&day, damage.0)) {
         return;
     }
     commands.spawn(check_at(spot, Check::new(Officer::picked(luck.0.f32()), spot.side), &shape));
@@ -183,13 +194,13 @@ fn check_at(spot: &Spot, check: Check, shape: &Shape) -> impl Bundle + use<> {
 fn answer(
     time: Res<Time>,
     prices: Res<Prices>,
-    bike: Single<(&Transform, &LinearVelocity), With<Bike>>,
+    bike: Single<(&Transform, &LinearVelocity, &Damage), With<Bike>>,
     mut checks: Query<(&mut Check, &Transform)>,
     mut clients: Query<&mut Client>,
     (mut purse, mut day, mut luck): (ResMut<Purse>, ResMut<Day>, ResMut<Luck>),
     mut checked: MessageWriter<Checked>,
 ) {
-    let (place, velocity) = *bike;
+    let (place, velocity, damage) = *bike;
     for (mut check, line) in &mut checks {
         if check.answer.is_some() {
             continue;
@@ -197,18 +208,25 @@ fn answer(
         let seen = line.rotation.inverse() * (place.translation - line.translation);
         let (before, aside) = (seen.z, seen.x * check.side);
         let speed = velocity.length();
+        let was_watched = check.approach.is_watched();
         let answer = check.approach.ride(before, aside, speed, time.delta_secs());
+        // Later, it is too late to switch the light on.
+        if check.approach.is_watched() && !was_watched {
+            check.lacks_light = lacks_light(&day, damage.0);
+        }
         let Some(response) = answer else { continue };
         check.answer = Some(response);
         let officer = check.officer;
         let papers_valid = checkpoint::papers_are_valid(luck.0.f32());
+        let lacks_light = check.lacks_light;
+        let fault = Fault::found(papers_valid, lacks_light);
         let escaped = checkpoint::gets_away(luck.0.f32());
         let tariffs = &prices.0.checkpoint;
-        let outcome = checkpoint::resolve(officer, response, papers_valid, escaped, tariffs);
+        let outcome = checkpoint::resolve(officer, response, fault, escaped, tariffs);
         purse.update(|wallet| wallet.settle(outcome));
         clients.iter_mut().for_each(|mut client| client.comfort_mut().wait(outcome.delay));
         day.lose(outcome.delay);
-        checked.write(Checked { officer, response, outcome });
+        checked.write(Checked { officer, response, lacks_light, outcome });
         info!("a check by an officer ({officer:?}): {response:?}, {outcome:?}");
     }
 }
@@ -237,6 +255,7 @@ mod tests {
     use benskin_sim::{
         parts::{Broken, Part},
         relief::Relief,
+        weather::{Sky, Weather},
     };
     use bevy::time::TimeUpdateStrategy;
 
@@ -257,6 +276,7 @@ mod tests {
             .insert_resource(TimeUpdateStrategy::ManualDuration(Duration::from_millis(200)))
             .insert_resource(Shape(Relief::flat()))
             .insert_resource(Luck(Rng::with_seed(SEED)))
+            .insert_resource(Day::under(Sky::always(Weather::Dry)))
             .init_resource::<Town>()
             .init_resource::<Spots>()
             .add_systems(Startup, find_the_spots)

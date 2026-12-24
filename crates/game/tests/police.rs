@@ -8,6 +8,7 @@ use benskin::{
     bike::{Bike, Controls},
     client::Client,
     ground::Shape,
+    parts::Damage,
     police::{BESIDE, Check, Checked, PolicePlugin},
     purse::Purse,
     runaway::Prices,
@@ -17,8 +18,10 @@ use benskin::{
 use benskin_sim::{
     checkpoint::{Officer, Response},
     map::{Area, Object},
+    parts::{Broken, Part},
     relief::Relief,
     tariffs::Tariffs,
+    weather::{Sky, Weather},
 };
 use bevy::{prelude::*, time::TimeUpdateStrategy};
 
@@ -123,6 +126,44 @@ fn a_driver_who_stops_beside_a_corrupt_officer_bargains() {
     let checked = meet(&mut app, BESIDE - 1.5, true).unwrap();
     assert_eq!(checked.response, Response::Negotiate);
     assert_eq!(cash(&app), CASH - tariffs.checkpoint.gombo);
+}
+
+/// What an honest officer finds when a bike with these broken parts comes in this weather. The
+/// headlamp breaks only at the line when `too_late`.
+fn stopped_in(weather: Weather, broken: Broken, too_late: bool, tariffs: &Tariffs) -> Checked {
+    let mut app = new_app(Some(Officer::Honest), tariffs.clone());
+    app.insert_resource(Day::under(Sky::always(weather)));
+    let set = |app: &mut App, broken| {
+        let world = app.world_mut();
+        world.query::<&mut Damage>().iter_mut(world).for_each(|mut damage| damage.0 = broken);
+    };
+    set(&mut app, if too_late { Broken::default() } else { broken });
+    put_the_bike(&mut app, 0.0, LINE + 30.0);
+    hold(&mut app, STAY, 5);
+    set(&mut app, broken);
+    put_the_bike(&mut app, 0.0, LINE + 5.0);
+    hold(&mut app, STAY, 100);
+    app.world().resource::<Answers>().0[0]
+}
+
+#[test]
+fn an_honest_officer_fines_a_broken_headlamp_only_in_the_rain() {
+    let tariffs = &Tariffs::shipped().unwrap();
+    let dark = Broken::default().with(Part::Headlamp);
+    let caught = stopped_in(Weather::Rain, dark, false, tariffs);
+    assert!(
+        caught.lacks_light && caught.outcome.paid >= tariffs.checkpoint.light_fine,
+        "{caught:?}"
+    );
+    assert!(!stopped_in(Weather::Dry, dark, false, tariffs).lacks_light);
+    assert!(!stopped_in(Weather::Rain, Broken::default(), false, tariffs).lacks_light);
+}
+
+#[test]
+fn the_officers_judge_the_light_when_they_first_see_the_bike() {
+    let tariffs = &Tariffs::shipped().unwrap();
+    let dark = Broken::default().with(Part::Headlamp);
+    assert!(!stopped_in(Weather::Rain, dark, true, tariffs).lacks_light);
 }
 
 /// On the heavy axis, for a player who comes from the left: the officer is on their right.
