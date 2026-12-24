@@ -513,7 +513,10 @@ mod tests {
     fn cloth_shines_most_right_above_its_bulb() {
         let green = [0.1, 0.5, 0.1, 1.0];
         let mut parasol = Soup::boxed(Vec3::Y * 2.2, Vec3::new(2.4, 0.1, 2.4), green);
-        parasol.add(&Soup::boxed(Vec3::Y, Vec3::new(0.1, 2.0, 0.1), green), Transform::IDENTITY);
+        parasol.add(
+            &Soup::boxed(Vec3::Y * 0.85, Vec3::new(0.1, 1.7, 0.1), green),
+            Transform::IDENTITY,
+        );
         let bulb = Vec3::new(0.9, 1.7, 0.9);
         let mesh = parasol.shining(bulb, 1.8);
         assert_eq!(mesh.indices().unwrap().len(), 36, "the pole shines too");
