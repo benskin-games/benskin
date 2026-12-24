@@ -56,6 +56,7 @@ pub mod showers;
 pub mod sign;
 pub mod sky;
 pub mod soak;
+pub mod sound;
 mod soup;
 pub mod speech;
 pub mod speech_bubble;
