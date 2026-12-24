@@ -23,6 +23,7 @@ use bevy::{
 use crate::{
     cars::Car,
     cars_view::Wheel,
+    coats,
     ground::{Shape, Streamed, Town},
     lamps::{self, StreetLamp},
     parts::Workshop,
@@ -241,8 +242,16 @@ fn read(
         .insert_resource(Making(Some(Work::start(move || make_looks(&models, textured, &built)))));
 }
 
+/// Something that people built, where, and its coat if it has one.
+struct BuiltThing {
+    look: Look,
+    place: Transform,
+    region: Region,
+    coat: Option<&'static coats::Coat>,
+}
+
 /// Everything that people built, and where.
-fn built_things(map: &Map, shape: &Shape) -> Vec<(Look, Transform, Region)> {
+fn built_things(map: &Map, shape: &Shape) -> Vec<BuiltThing> {
     let buildings = map
         .buildings()
         .into_iter()
@@ -252,19 +261,37 @@ fn built_things(map: &Map, shape: &Shape) -> Vec<(Look, Transform, Region)> {
         .into_iter()
         .map(|it| (Look::Object(it.kind), town::foot_of(Vec2::from(it.at), it.towards, shape)));
     let lamps = map.lamps().into_iter().map(|it| (Look::Lamp, lamps::place_of(&it, shape)));
-    let vehicles = map
-        .vehicles()
-        .into_iter()
-        .map(|it| (Look::Vehicle(it.kind), town::place_of(&it.area, it.towards, shape)));
-    let all =
-        buildings.chain(objects).chain(lamps).chain(vehicles).filter(|(look, _)| !look.is_plant());
-    all.map(|(look, place)| (look, place, region(map, place.translation))).collect()
+    let vehicles = map.vehicles().into_iter().map(|it| {
+        let place = town::place_of(&it.area, it.towards, shape);
+        (Look::Vehicle(it.kind), place, coats::coat_of(it.kind, it.variant))
+    });
+    let all = buildings
+        .chain(objects)
+        .chain(lamps)
+        .filter(|(look, _)| !look.is_plant())
+        .map(|(look, place)| (look, place, None))
+        .chain(vehicles);
+    all.map(|(look, place, coat)| {
+        let region = region(map, place.translation);
+        BuiltThing { look, place, region, coat }
+    })
+    .collect()
+}
+
+/// Joins these boxes. Those without a colour get this one.
+fn boxed(boxes: &[(Vec3, Vec3, Option<Color>)], plain: [f32; 4]) -> Soup {
+    let mut joined = Soup::default();
+    for &(at, size, color) in boxes {
+        let color = color.map_or(plain, |it| it.to_linear().to_f32_array());
+        joined.add(&Soup::boxed(at, size, color), Transform::IDENTITY);
+    }
+    joined
 }
 
 fn make_looks(
     models: &HashMap<&'static str, (Mesh, Image)>,
     textured: HashMap<Look, Textured>,
-    built: &[(Look, Transform, Region)],
+    built: &[BuiltThing],
 ) -> Made {
     let models = models
         .iter()
@@ -277,11 +304,7 @@ fn make_looks(
             let (spare, spare_far) =
                 if look.is_plant() { (Spare::Small, Spare::Curves) } else { (NEARER, FAR) };
             let middle = whole.simpler(most, spare);
-            let mut far = Soup::default();
-            for (at, size, color) in look.frame() {
-                let color = color.map_or(whole.color(), |it| it.to_linear().to_f32_array());
-                far.add(&Soup::boxed(at, size, color), Transform::IDENTITY);
-            }
+            let mut far = boxed(&look.frame(), whole.color());
             if look.textured().is_some() {
                 // Until its textured meshes take the place of the first two, or when they are missing.
                 let far = far.simpler(most_far, spare_far);
@@ -294,12 +317,18 @@ fn make_looks(
         })
         .collect();
     let mut regions: BTreeMap<Region, Soup> = BTreeMap::new();
-    for (look, place, region) in built {
+    for BuiltThing { look, place, region, coat } in built {
         if let Some([.., far]) = soups.get(look)
             && look.shows_from_afar()
         {
             let place = place.with_translation(place.translation - middle_of(*region));
-            regions.entry(*region).or_default().add(far, place);
+            let painted = coat.map(|coat| {
+                let mut boxes = look.frame();
+                coat.paint(&mut boxes);
+                boxed(&boxes, PLAIN.to_linear().to_f32_array())
+                    .simpler(look.most_from_afar()[1], FAR)
+            });
+            regions.entry(*region).or_default().add(painted.as_ref().unwrap_or(far), place);
         }
     }
     let mut looks: HashMap<_, _> =
@@ -643,8 +672,17 @@ mod tests {
             map.objects().into_iter().map(|it| (Vec2::from(it.at), Look::Object(it.kind)));
         let lamps = map.lamps().into_iter().map(|it| (Vec2::from(it.at), Look::Lamp));
         let vehicles = map.vehicles().into_iter();
-        let vehicles = vehicles.map(|it| (Vec2::from(it.area.middle()), Look::Vehicle(it.kind)));
-        let town: Vec<_> = buildings.chain(objects).chain(lamps).chain(vehicles).collect();
+        let vehicles = vehicles.map(|it| {
+            // Each paint is a draw call of its own.
+            let paint = coats::coat_of(it.kind, it.variant).map(std::ptr::from_ref);
+            (Vec2::from(it.area.middle()), Look::Vehicle(it.kind), paint)
+        });
+        let town: Vec<_> = buildings
+            .chain(objects)
+            .chain(lamps)
+            .map(|(at, look)| (at, look, None))
+            .chain(vehicles)
+            .collect();
         let (mut worst, mut most_meshes) = ((0, Vec2::ZERO), 0);
         for street in &map.streets {
             let (from, to) = (Vec2::from(street.from), Vec2::from(street.to));
@@ -666,10 +704,10 @@ mod tests {
                             && shows(low.midpoint(*high).xz(), (high - low).xz().length() / 2.0)
                         {
                             seen += count;
-                            meshes.insert((None, *region, 0));
+                            meshes.insert((None, None, *region, 0));
                         }
                     }
-                    for &(at, look) in &town {
+                    for &(at, look, paint) in &town {
                         // The camera is 4 metres above the road.
                         let near = at.distance(eye).hypot(4.0);
                         let reach = look.reach(Quality::Low);
@@ -681,7 +719,7 @@ mod tests {
                         let detail =
                             usize::from(near >= reach.whole) + usize::from(near >= reach.middle);
                         seen += triangles(&looks[&look][detail]);
-                        meshes.insert((Some(look), None, detail));
+                        meshes.insert((Some(look), paint, None, detail));
                     }
                     if seen > worst.0 {
                         worst = (seen, eye);

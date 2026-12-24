@@ -395,7 +395,7 @@ impl Street {
         let area = self.lot(side, along, middle - width / 2.0, (length, width));
         let (x, z) = self.towards(side);
         let towards = if keeps_right { (-z, x) } else { (z, -x) };
-        Vehicle { kind, area, towards }
+        Vehicle { kind, area, towards, variant: 0 }
     }
 
     /// Power poles on one side of a street without lamps. In a street of traders, some lamps are
@@ -750,6 +750,8 @@ pub struct Vehicle {
     pub area: Area,
     /// Which way its front looks: along its street.
     pub towards: (f32, f32),
+    /// Any number: it picks the colour of its paint.
+    pub variant: u8,
 }
 
 /// A hole in a street that the map digs.
@@ -1124,6 +1126,10 @@ impl Map {
                     along += gap;
                 }
             }
+        }
+        // Chosen last, so that no choice moves a vehicle.
+        for vehicle in &mut vehicles {
+            vehicle.variant = rng.u8(..);
         }
         vehicles
     }

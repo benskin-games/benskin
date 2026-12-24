@@ -165,7 +165,7 @@ fn spawn(commands: &mut Commands, at: Vec2, thing: &Thing, shape: &Shape, wet: f
             }
             object.id()
         }
-        Thing::Vehicle(Vehicle { kind, area, towards }) => {
+        Thing::Vehicle(Vehicle { kind, area, towards, variant }) => {
             let (length, width, height) = kind.size();
             let solid = Collider::cuboid(width, height + FOOT, length);
             let middle = Vec3::Y * (height - FOOT) / 2.0;
@@ -173,6 +173,7 @@ fn spawn(commands: &mut Commands, at: Vec2, thing: &Thing, shape: &Shape, wet: f
                 .spawn((
                     Name::new("Vehicle"),
                     Parked(*kind),
+                    Edition(*variant),
                     Streamed,
                     RigidBody::Static,
                     Collider::compound(vec![(middle, Quat::IDENTITY, solid)]),

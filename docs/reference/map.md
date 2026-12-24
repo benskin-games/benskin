@@ -55,6 +55,9 @@ Some kinds have several looks on the same ground. The `variant` of the building 
 | `TwoStorey` | House of two floors, or one of two wooden houses with a balcony |
 | `Unfinished` | Empty frame, or one of two unfinished houses where people live on the ground floor |
 
+A parked vehicle has the paint of its model or one of its coats: another texture for the same mesh.
+The `variant` of the vehicle picks it, from the list in `crates/game/src/coats.rs`. Taxis are yellow.
+
 ## Cars that drive
 
 A taxi, a minibus and a car drive slowly on the main roads: the main street, the road out and the
