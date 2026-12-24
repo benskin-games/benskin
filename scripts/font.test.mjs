@@ -8,7 +8,7 @@ import { FILES, matches } from "./font.mjs";
 const read = (path) => readFileSync(join(import.meta.dirname, "..", path), "utf8");
 
 test("the game loads the fonts that the script puts there, and no other", () => {
-  const loaded = [...read("crates/game/src/settings_page.rs").matchAll(/"fonts\/([^"]+)"/g)].map(([, name]) => name);
+  const loaded = [...read("crates/game/src/show/settings_page.rs").matchAll(/"fonts\/([^"]+)"/g)].map(([, name]) => name);
   const fonts = FILES.map(([name]) => name).filter((name) => name.endsWith(".ttf"));
   assert.deepEqual(loaded.sort(), fonts.sort());
 });
