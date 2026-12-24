@@ -14,6 +14,7 @@ use benskin::{
 };
 use benskin_sim::{comfort::Mood, relief::Relief, riding::Handling};
 use bevy::{
+    input::InputPlugin,
     log::LogPlugin,
     prelude::*,
     render::{RenderPlugin, settings::WgpuSettings},
@@ -223,10 +224,9 @@ fn the_stand_is_folded_until_the_driver_gets_off() {
     }
 }
 
-/// A ride on the real street, without a picture: a turn, bumps, then the brakes.
-fn street(moves: bool, frames_per_second: u32, seconds: u32) -> (App, Vec<Pose>) {
-    let mut app = App::new();
-    app.add_plugins((MinimalPlugins, TransformPlugin, SimulationPlugin))
+/// A turn, bumps, then the brakes.
+fn drive(app: &mut App, frames_per_second: u32) {
+    app
         // These tests count on the quick start and turns of the other riders.
         .insert_resource(Feel(Handling::OTHERS))
         .insert_resource(TimeUpdateStrategy::ManualDuration(
@@ -237,6 +237,13 @@ fn street(moves: bool, frames_per_second: u32, seconds: u32) -> (App, Vec<Pose>)
             let throttle = if time.elapsed_secs() < 6.5 { 1.0 } else { -1.0 };
             *controls = Controls { throttle, steer };
         });
+}
+
+/// A ride on the real street, without a picture.
+fn street(moves: bool, frames_per_second: u32, seconds: u32) -> (App, Vec<Pose>) {
+    let mut app = App::new();
+    app.add_plugins((MinimalPlugins, TransformPlugin, SimulationPlugin));
+    drive(&mut app, frames_per_second);
     if moves {
         app.add_plugins(BikeMotionPlugin);
     }
@@ -298,4 +305,51 @@ fn a_wheel_moves_in_every_frame_at_120_frames_per_second() {
     let (_, poses) = street(true, 120, 3);
     let moved = poses[120..].windows(2).map(|pair| (pair[1].roll - pair[0].roll).abs());
     assert!(moved.clone().all(|by| by > 0.05), "{:?}", moved.fold(f32::MAX, f32::min));
+}
+
+/// Rides with a camera, and returns where the player sees the bike and the camera in each frame.
+fn filmed(frames_per_second: u32, seconds: u32, ground: Relief) -> (App, Vec<[Vec3; 2]>) {
+    let mut app = App::new();
+    app.init_resource::<Assets<Mesh>>().init_resource::<Assets<StandardMaterial>>();
+    app.add_plugins((MinimalPlugins, TransformPlugin, InputPlugin, SimulationPlugin, ViewPlugin))
+        .insert_resource(Shape(ground));
+    drive(&mut app, frames_per_second);
+    app.finish();
+    app.cleanup();
+    let mut film = Vec::new();
+    for _ in 0..seconds * frames_per_second {
+        app.update();
+        let shown = (place::<Bike>(&mut app), place::<Camera3d>(&mut app));
+        let (Some(bike), Some(camera)) = shown else { unreachable!("no bike or no camera") };
+        film.push([bike.translation, camera.translation]);
+    }
+    (app, film)
+}
+
+/// The physics only moves the bike 64 times per second. A fast screen shows it in between too.
+#[test]
+fn the_bike_and_the_camera_glide_at_120_frames_per_second() {
+    let (_, film) = filmed(120, 3, Relief::flat());
+    // The first second has the start, where the bike hardly moves.
+    let film = &film[120..];
+    let moved = film.windows(2).map(|pair| pair[1][0].distance(pair[0][0]));
+    let slowest = moved.fold(f32::MAX, f32::min);
+    assert!(slowest > 0.01, "the bike moved only {slowest} m in a frame");
+    let away: Vec<f32> = film.iter().map(|[bike, camera]| bike.distance(*camera)).collect();
+    let jump = away.windows(2).map(|pair| (pair[1] - pair[0]).abs()).fold(0.0, f32::max);
+    assert!(jump < 0.02, "the camera jumped by {jump} m towards or away from the bike");
+}
+
+#[test]
+fn the_smooth_picture_never_changes_the_ride() {
+    let ends = |mut app: App| {
+        let world = app.world_mut();
+        let mut bikes =
+            world.query_filtered::<(&Position, &Rotation, &LinearVelocity), With<Bike>>();
+        let (&place, &turned, &velocity) = bikes.single(world).unwrap();
+        (place, turned, velocity)
+    };
+    let (filmed, _) = filmed(120, 8, Shape::default().0);
+    let (alone, _) = street(false, 120, 8);
+    assert_eq!(ends(filmed), ends(alone));
 }
