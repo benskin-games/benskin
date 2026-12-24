@@ -125,12 +125,13 @@ the way brings the camera closer instead.
 |---|---|---|---|
 | Stray dog | Bikes, also those of other riders | 34 km/h | Ride faster, or stop |
 | Goat | The same | 27 km/h | The same |
-| Hen | People on foot | 15 km/h | Nobody does |
+| Hen | People on foot, also the driver off his bike | 15 km/h | Run, or get back on the bike |
 
 A dog or a goat first looks at the bike, and runs once it has passed. A bite makes the bike wobble and
 slow down a little, and the animal takes a scrap of trousers home. It costs no money, breaks nothing,
 and the client does not mind. A hen goes for whoever comes too close, and sometimes for someone who only
-stands near. Then people run across the road.
+stands near. Then people run across the road. It pecks the driver only while he is off his bike, and not
+while he pays or mends.
 
 The rule and its numbers are in `crates/sim/src/chase.rs`. The animals live beside the streets of the
 neighbourhood, never on the open road.
