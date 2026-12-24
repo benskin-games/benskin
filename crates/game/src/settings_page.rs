@@ -26,10 +26,10 @@ use crate::{
 };
 
 const TEXT_FONT: &str = "fonts/Baloo2-Medium.ttf";
-const TITLE_FONT: &str = "fonts/Baloo2-Bold.ttf";
+pub(crate) const TITLE_FONT: &str = "fonts/Baloo2-Bold.ttf";
 
 // Sizes are in logical pixels, from `style/type.toml` of `benskin-assets`.
-const SMALL: f32 = 18.0;
+pub(crate) const SMALL: f32 = 18.0;
 const TITLE: f32 = 32.0;
 
 /// A thumb needs this much to hit a button.
@@ -107,7 +107,12 @@ impl Row {
     }
 }
 
-fn in_language(language: Language, french: &'static str, english: &'static str) -> &'static str {
+/// The words for a player who reads `language`.
+pub(crate) fn in_language(
+    language: Language,
+    french: &'static str,
+    english: &'static str,
+) -> &'static str {
     match language {
         Language::Fr => french,
         Language::En => english,

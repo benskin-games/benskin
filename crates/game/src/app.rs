@@ -11,6 +11,7 @@ use bevy::{
 
 use crate::{
     add_game_plugins, daylight,
+    hud::HintWordsPlugin,
     look::{self, LookPlugin},
     quality,
     settings::{self, SettingsPlugin},
@@ -49,6 +50,7 @@ pub fn main() -> AppExit {
         LookPlugin::new(look::platform_store()),
         SettingsPlugin::new(settings::platform_store()),
         SettingsPagePlugin,
+        HintWordsPlugin,
     ));
     if let Some(hour) = daylight::asked_hour() {
         app.insert_resource(FirstHour(hour));

@@ -7,7 +7,7 @@ use benskin::{
     bike::{Bike, Controls},
     camera::CameraMode,
     ground::Shape,
-    hud::HudPlugin,
+    hud::{HintWordsPlugin, HudPlugin},
     look::{Captured, LookPlugin, LookSettings, MemoryLookStore},
     quality::{MemoryQualityStore, QualityChoice, QualityPlugin},
     settings::{SettingsPlugin, Spoken},
@@ -55,6 +55,7 @@ fn new_app() -> App {
             QualityPlugin::new(MemoryQualityStore::default()),
             SettingsPlugin::new(MemoryStore::default()),
             SettingsPagePlugin,
+            HintWordsPlugin,
         ))
         .insert_resource(TimeUpdateStrategy::ManualDuration(Duration::from_millis(16)))
         .insert_resource(Shape(Relief::flat()));
@@ -277,4 +278,33 @@ fn the_page_frees_the_mouse_and_a_click_on_it_does_not_take_it_again() {
     let (at, _) = button(&mut app, Press::Close);
     click(&mut app, at);
     assert!(!page_open(&app) && !app.world().resource::<Captured>().0);
+}
+
+/// The words that the player sees, in the order of the alphabet.
+fn words(app: &mut App) -> Vec<String> {
+    let world = app.world_mut();
+    let mut texts = world.query::<(&Text, &InheritedVisibility)>();
+    let seen = texts.iter(world).filter(|(_, visible)| visible.get());
+    let mut words: Vec<_> = seen.map(|(text, _)| text.0.clone()).collect();
+    words.sort();
+    words
+}
+
+#[test]
+fn the_hints_have_words_in_the_language_of_the_player_until_the_gesture_is_used() {
+    let mut app = new_app();
+    assert_eq!(words(&mut app), ["Glisser\u{a0}: tourner", "Maintenir\u{a0}: accélérer"]);
+    app.insert_resource(Spoken(Language::En));
+    touch(&mut app, TouchPhase::Started, SCREEN * 0.75);
+    frames(&mut app, 2);
+    assert_eq!(words(&mut app), ["Slide: brake", "Slide: steer"]);
+}
+
+#[test]
+fn the_page_hides_the_words_of_the_hints() {
+    let mut app = new_app();
+    press(&mut app, Press::Open);
+    frames(&mut app, 2);
+    let words = words(&mut app);
+    assert!(!words.iter().any(|text| text.contains("tourner")), "{words:?}");
 }
