@@ -211,6 +211,10 @@ impl QualityPicker<'_> {
         self.choice.tier
     }
 
+    pub(crate) fn level(&self) -> Level {
+        self.choice.level()
+    }
+
     pub(crate) fn choose(&mut self, quality: Quality) {
         self.choice.tier = quality;
         self.first.0 = false;
