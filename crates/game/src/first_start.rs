@@ -37,7 +37,7 @@ enum Says {
     Tier(Quality),
     What(Quality),
     Suggested,
-    Later,
+    Settings,
     OtherLanguage,
     Play,
 }
@@ -53,7 +53,7 @@ impl Says {
                 ("Ombres nettes, plus de lampes", "Sharp shadows, more lamps")
             }
             Self::Suggested => ("Conseillée", "Suggested"),
-            Self::Later => ("À changer dans les réglages.", "Change it in the settings."),
+            Self::Settings => ("Tous les réglages", "All settings"),
             // In the language of the player who looks for it.
             Self::OtherLanguage => ("English", "Français"),
             Self::Play => ("Jouer", "Play"),
@@ -70,7 +70,7 @@ impl Plugin for FirstStartPlugin {
         app.add_systems(Startup, ask.run_if(|first: Res<AwaitingFirstChoice>| first.0))
             .add_systems(
                 Update,
-                (fit, (mark, write), leave).chain().run_if(any_with_component::<Screen>),
+                (fit, (mark, write), hide, leave).chain().run_if(any_with_component::<Screen>),
             );
     }
 }
@@ -178,7 +178,12 @@ fn ask(
 
     let bottom = row(&mut commands, line());
     commands.entity(bottom).with_children(|bottom| {
-        bottom.spawn(words(Says::Later, SMALL, CREAM));
+        bottom.spawn((
+            Press::Open,
+            Node { border: UiRect::all(px(1)), ..button_node(px(170)) },
+            BorderColor::all(CREAM.with_alpha(0.4)),
+            children![words(Says::Settings, SMALL, CREAM)],
+        ));
         bottom.spawn((
             Press::Close,
             Node { flex_shrink: 0.0, ..button_node(px(150)) },
@@ -211,6 +216,12 @@ fn write(spoken: Res<Spoken>, mut texts: Query<(&Says, &mut Text)>) {
             text.0 = words.into();
         }
     }
+}
+
+/// Leaves the place to the settings while they are open.
+fn hide(page: Res<Page>, mut screen: Single<&mut Visibility, With<Screen>>) {
+    let shows = page.shows_first_start();
+    screen.set_if_neq(if shows { Visibility::Inherited } else { Visibility::Hidden });
 }
 
 /// The screen never comes back during this start.
