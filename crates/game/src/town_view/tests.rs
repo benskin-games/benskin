@@ -48,16 +48,17 @@ fn made() -> Made {
     }
     let world = app.world_mut();
     let mut far = world.query::<(&FarTown, &Mesh3d)>();
-    let looks = &world.resource::<Looks>().meshes;
+    let Looks { meshes: looks, cloth, .. } = world.resource::<Looks>();
     let meshes = world.resource::<Assets<Mesh>>();
     let get = |mesh: &Handle<Mesh>| meshes.get(mesh).cloned().unwrap();
     let far = far.iter(world).map(|(far, mesh)| (far.0, get(&mesh.0))).collect();
     let looks = looks.iter().map(|(&look, details)| (look, details.each_ref().map(get)));
+    let cloth = cloth.iter().map(|(&look, copies)| (look, copies.each_ref().map(get)));
     Made {
         looks: looks.collect(),
         whole: Vec::new(),
         patches: HashMap::new(),
-        cloth: HashMap::new(),
+        cloth: cloth.collect(),
         far,
         textures: HashMap::new(),
         rolling: HashMap::new(),
@@ -176,4 +177,13 @@ fn every_model_fits_its_ground_and_the_town_fits_the_lowest_tier() {
     println!("{} triangles at {}, {most_meshes} meshes", worst.0, worst.1);
     assert!(worst.0 <= MOST_TRIANGLES, "{} triangles at {}", worst.0, worst.1);
     assert!(most_meshes <= MOST_MESHES, "{most_meshes} meshes");
+}
+
+#[test]
+fn the_light_through_a_round_parasol_is_round_too() {
+    let Made { cloth, .. } = made();
+    assert!(!cloth.is_empty());
+    for (look, [plain, round]) in &cloth {
+        assert!(triangles(round) > triangles(plain), "{look:?}");
+    }
 }
