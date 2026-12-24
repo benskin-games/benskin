@@ -802,7 +802,8 @@ mod tests {
         {
             let app = street_in(weather, wetness);
             let earth = app.world().resource::<Earth>().0.clone();
-            let ground = app.world().resource::<Assets<StandardMaterial>>().get(&earth).unwrap();
+            let ground = app.world().resource::<Assets<Wet>>().get(&earth).unwrap();
+            let ground = &ground.base;
             assert!(
                 (ground.reflectance - shine).abs() < 0.05,
                 "{weather:?}: {}",

@@ -273,8 +273,7 @@ fn dust_of(surface: Surface, wetness: f32, sun: f32) -> f32 {
 
 fn blow(
     time: Res<Time>,
-    air: Res<Air>,
-    wetness: Res<Wetness>,
+    (air, wetness): (Res<Air>, Res<Wetness>),
     shape: Res<Shape>,
     tier: Option<Res<QualityChoice>>,
     camera: Single<&Transform, With<Camera3d>>,
