@@ -101,14 +101,14 @@ It stops the ride. The street stays in sight beside it, so the player sees each 
 | Look speed | 50% to 200% |
 | Up and down | Normal or inverted |
 | Thumbs | Normal or swapped |
-| Language | French or English, for this page. The first start uses French |
+| Language | French or English, for this page and the words of the hints. The first start uses French |
 
 Up and down go to another row, and left and right change it. A finger or the mouse presses the
 arrows of a row. The game keeps each choice in the same place as [the quality tier](quality.md).
 
 The font is Baloo 2, under the SIL Open Font License. It is not in git. `just font` downloads it, checks
 its SHA-256 and puts it in `crates/game/assets/fonts` with its licence. Each recipe that builds the
-game for a player runs it first. After a bare `cargo run` without it, the page has no words.
+game for a player runs it first. After a bare `cargo run` without it, the page and the hints have no words.
 
 ## On the screen
 
@@ -120,7 +120,9 @@ The game draws one button.
 | A thin, light mark | Under each thumb that touches the screen |
 | Hints for the thumbs | Follow the last device used. Touch shows them under the thumbs. A gamepad shows them at rest. The keyboard shows none. They stop once the player has steered, accelerated and braked, or has used the keyboard. They come back when the game starts again |
 | The hint to swap the thumbs | Once, for three seconds, when the bike stops, the device is touch, and the player knows the other gestures |
-| A yellow exclamation mark | Above the head of each client who is not calm |
+| A word above each hint | With the hint, on touch only: a gamepad has no thumb that slides |
+| A yellow worried face | Above the head of each client who is not calm |
+| A red angry face with spikes | For two seconds above the empty seat, when a client gets off because of the ride |
 | A client who leans out of the bike | For three seconds or more before they can jump off with the fare |
 | A yellow coin | Beside a client who is there and pays at the next stop. Above a client who fled, while the player can still catch them |
 | Cash in yellow, which a thief could take, and mobile money in cream | At the top, for two seconds when the money changes, and while the bike has stopped |

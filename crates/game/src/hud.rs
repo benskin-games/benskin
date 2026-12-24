@@ -2,6 +2,8 @@
 //! first rides. Two thumbs that slide together swap the halves. The only button is in
 //! `settings_page`.
 
+mod words;
+
 use std::f32::consts::TAU;
 
 use avian3d::prelude::LinearVelocity;
@@ -18,6 +20,8 @@ use crate::{
     touch::Halves,
     view::CREAM,
 };
+
+pub use words::HintWordsPlugin;
 
 /// Radius of the mark under a thumb. All sizes here are in logical pixels.
 const MARK_RADIUS: f32 = 30.0;
