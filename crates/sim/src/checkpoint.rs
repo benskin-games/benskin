@@ -12,6 +12,9 @@ use crate::{
 const USUAL_CHANCE: f32 = 0.20;
 const PAPERS_VALID_CHANCE: f32 = 0.85;
 const ESCAPE_CHANCE: f32 = 0.5;
+/// How often a second officer waits on the way around a check. With less, always turning off would
+/// earn more than reading the officers.
+const SECOND_CHANCE: f32 = 0.6;
 
 /// The officers watch a driver from this far before the line, in metres. Before that, the driver
 /// can still turn off.
@@ -51,6 +54,12 @@ pub fn papers_are_valid(roll: f32) -> bool {
 #[must_use]
 pub fn gets_away(roll: f32) -> bool {
     roll < ESCAPE_CHANCE
+}
+
+/// Whether a second officer waits on the way around a check, for a `roll` between 0 and 1.
+#[must_use]
+pub fn second_waits(roll: f32) -> bool {
+    roll < SECOND_CHANCE
 }
 
 /// Who is really standing at the checkpoint.
@@ -234,6 +243,11 @@ mod tests {
         let picked = [0.0, 0.39, 0.4, 0.69, 0.7, 1.0].map(Officer::picked);
         let [honest, corrupt, impostor] = [Officer::Honest, Officer::Corrupt, Officer::Impostor];
         assert_eq!(picked, [honest, honest, corrupt, corrupt, impostor, impostor]);
+    }
+
+    #[test]
+    fn a_second_officer_waits_often_and_not_always() {
+        assert!(second_waits(0.0) && second_waits(0.5) && !second_waits(0.7));
     }
 
     #[test]

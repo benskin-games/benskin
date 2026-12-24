@@ -45,35 +45,42 @@ pub enum Rider {
     AlwaysFlees,
     /// Reads the clues, and is wrong one time in five.
     ReadsClues,
-    /// Turns off before every checkpoint, onto a bad road around it.
+    /// Turns off before every checkpoint, onto a bad road around it. Stops for a second officer.
     AlwaysTurnsOff,
+    /// Turns off as well, and reads the clues of a second officer.
+    TurnsOffThenReads,
 }
 
 impl Rider {
     /// Every way of deciding.
-    pub const ALL: [Self; 5] = [
+    pub const ALL: [Self; 6] = [
         Self::AlwaysStops,
         Self::AlwaysNegotiates,
         Self::AlwaysFlees,
         Self::ReadsClues,
         Self::AlwaysTurnsOff,
+        Self::TurnsOffThenReads,
     ];
 
-    /// The answer to this officer. Nobody answers when they took another road.
-    fn at_checkpoint(self, officer: Officer, rng: &mut Rng) -> Option<Response> {
-        let response = match self {
-            Self::AlwaysTurnsOff => return None,
-            Self::AlwaysStops => Response::Stop,
+    fn turns_off(self) -> bool {
+        matches!(self, Self::AlwaysTurnsOff | Self::TurnsOffThenReads)
+    }
+
+    /// The answer to an officer whom they meet.
+    fn at_checkpoint(self, officer: Officer, rng: &mut Rng) -> Response {
+        match self {
+            Self::AlwaysStops | Self::AlwaysTurnsOff => Response::Stop,
             Self::AlwaysNegotiates => Response::Negotiate,
             Self::AlwaysFlees => Response::Flee,
-            Self::ReadsClues if rng.f32() >= CLUE_READING_CHANCE => Response::Stop,
-            Self::ReadsClues => match officer {
+            Self::ReadsClues | Self::TurnsOffThenReads if rng.f32() >= CLUE_READING_CHANCE => {
+                Response::Stop
+            }
+            Self::ReadsClues | Self::TurnsOffThenReads => match officer {
                 Officer::Honest => Response::Stop,
                 Officer::Corrupt => Response::Negotiate,
                 Officer::Impostor => Response::Flee,
             },
-        };
-        Some(response)
+        }
     }
 }
 
@@ -189,22 +196,20 @@ pub fn play_under(sky: &Sky, driver: impl Into<Driver>, tariffs: &Tariffs, seed:
 
         let mut turned_off = false;
         if rng.f32() < broken.checkpoint_chance(checkpoint::chance_on(USUAL_ROAD)) {
-            let officer = random_officer(&mut rng);
-            let response = rider.at_checkpoint(officer, &mut rng);
-            let papers_valid = checkpoint::papers_are_valid(rng.f32());
-            let escaped = checkpoint::gets_away(rng.f32());
-            let outcome = match response {
-                Some(response) => checkpoint::resolve(
-                    officer,
-                    response,
-                    papers_valid,
-                    escaped,
-                    &tariffs.checkpoint,
-                ),
-                None => checkpoint::go_around(&tariffs.time),
-            };
-            turned_off = response.is_none();
-            apply(outcome, &mut wallet, &mut elapsed);
+            if rider.turns_off() {
+                turned_off = true;
+                apply(checkpoint::go_around(&tariffs.time), &mut wallet, &mut elapsed);
+            }
+            if !turned_off || checkpoint::second_waits(rng.f32()) {
+                let officer = random_officer(&mut rng);
+                let response = rider.at_checkpoint(officer, &mut rng);
+                let papers_valid = checkpoint::papers_are_valid(rng.f32());
+                let escaped = checkpoint::gets_away(rng.f32());
+                let tariffs = &tariffs.checkpoint;
+                let outcome =
+                    checkpoint::resolve(officer, response, papers_valid, escaped, tariffs);
+                apply(outcome, &mut wallet, &mut elapsed);
+            }
         }
 
         if rng.f32() < BANDIT_CHANCE {
@@ -301,6 +306,10 @@ fn average(days: u32, play: impl Fn(u64) -> DayReport) -> i64 {
 mod tests {
     use super::*;
 
+    /// Everyone who does the same at each check.
+    const REFLEXES: [Rider; 4] =
+        [Rider::AlwaysStops, Rider::AlwaysNegotiates, Rider::AlwaysFlees, Rider::AlwaysTurnsOff];
+
     #[test]
     fn same_seed_gives_the_same_day() {
         let tariffs = Tariffs::shipped().unwrap();
@@ -311,7 +320,7 @@ mod tests {
     fn no_fixed_reflex_beats_reading_the_clues() {
         let tariffs = Tariffs::shipped().unwrap();
         let reader = average_net(Rider::ReadsClues, &tariffs, 5_000);
-        for rider in [Rider::AlwaysStops, Rider::AlwaysNegotiates, Rider::AlwaysFlees] {
+        for rider in REFLEXES {
             let net = average_net(rider, &tariffs, 5_000);
             assert!(net < reader, "{rider:?} earns {net}, reading the clues earns {reader}");
         }
@@ -322,7 +331,7 @@ mod tests {
         let tariffs = Tariffs::shipped().unwrap();
         let reader = average_net(Rider::ReadsClues, &tariffs, 5_000);
         assert!(reader > 0, "reading the clues must earn something, earns {reader}");
-        for rider in [Rider::AlwaysStops, Rider::AlwaysNegotiates, Rider::AlwaysFlees] {
+        for rider in REFLEXES {
             let net = average_net(rider, &tariffs, 5_000);
             assert!(
                 net * 100 <= reader * 85,
@@ -331,7 +340,15 @@ mod tests {
         }
     }
 
-    /// How this price compares with an answer waits for the real prices (#8).
+    /// The second officer on the way around is what keeps this true.
+    #[test]
+    fn turning_off_every_time_earns_less_than_reading_the_clues_at_the_check() {
+        let tariffs = Tariffs::shipped().unwrap();
+        let [turns_off, reader] = [Rider::TurnsOffThenReads, Rider::ReadsClues]
+            .map(|it| average_net(it, &tariffs, 5_000));
+        assert!(0 < turns_off && turns_off < reader, "{turns_off}, reading earns {reader}");
+    }
+
     #[test]
     fn the_way_around_a_check_costs_money_through_its_time_and_its_bad_road() {
         let tariffs = Tariffs::shipped().unwrap();
@@ -423,8 +440,7 @@ mod tests {
         let draws = 10_000;
         let bargains = (0..draws)
             .filter(|_| {
-                Rider::ReadsClues.at_checkpoint(Officer::Corrupt, &mut rng)
-                    == Some(Response::Negotiate)
+                Rider::ReadsClues.at_checkpoint(Officer::Corrupt, &mut rng) == Response::Negotiate
             })
             .count();
         assert!(
@@ -440,7 +456,7 @@ mod tests {
         let draws = 10_000;
         let wrong = (0..draws)
             .filter(|_| {
-                Rider::ReadsClues.at_checkpoint(Officer::Impostor, &mut rng) == Some(Response::Stop)
+                Rider::ReadsClues.at_checkpoint(Officer::Impostor, &mut rng) == Response::Stop
             })
             .count();
         assert!(

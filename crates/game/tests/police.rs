@@ -157,6 +157,23 @@ fn a_thief_in_uniform_takes_the_cash_of_whoever_stops_and_nothing_from_whoever_f
     assert_eq!(cash(&app), CASH);
 }
 
+/// The checks that are still there.
+fn checks(app: &mut App) -> usize {
+    let world = app.world_mut();
+    world.query::<&Check>().iter(world).count()
+}
+
+#[test]
+fn a_second_officer_leaves_once_the_player_has_answered_the_first() {
+    let mut app = new_app(Some(Officer::Honest), Tariffs::shipped().unwrap());
+    let second = Check::new(Officer::Corrupt, 1.0).on_the_way_around();
+    app.world_mut().spawn((second, Transform::from_xyz(120.0, 0.0, LINE)));
+    hold(&mut app, STAY, 5);
+    assert_eq!(checks(&mut app), 2);
+    assert_eq!(meet(&mut app, 0.0, true).unwrap().officer, Officer::Honest);
+    assert_eq!(checks(&mut app), 1);
+}
+
 /// The nearest way behind the houses that is free up to the line and past it.
 fn way_beside_the_street() -> Option<f32> {
     let map = street::map();

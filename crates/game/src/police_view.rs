@@ -5,7 +5,8 @@
 //! - A corrupt one sits in the shade of a parasol, and has no car.
 //! - A thief in uniform has a branch on the road, and an accomplice ready on a bike.
 //!
-//! Long before that, a colleague beside the road flashes their headlamp at the player.
+//! Long before that, a colleague beside the road flashes their headlamp at the player. Nobody warns
+//! about a second officer on the way around.
 
 use std::f32::consts::PI;
 
@@ -77,9 +78,12 @@ fn dress(
             Transform::from_xyz(0.0, 0.35, -bike::SIZE.z / 2.0 - 0.1),
             Visibility::Hidden,
         );
-        commands.entity(entity).insert((Mesh3d(meshes.add(mesh)), paint)).with_children(|check| {
-            check.spawn(colleague).with_child(lamp);
-        });
+        commands.entity(entity).insert((Mesh3d(meshes.add(mesh)), paint));
+        if !check.is_second() {
+            commands.entity(entity).with_children(|check| {
+                check.spawn(colleague).with_child(lamp);
+            });
+        }
     }
 }
 

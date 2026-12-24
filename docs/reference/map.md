@@ -33,8 +33,14 @@ way: it needs one of these two things.
 
 On a ride over a road of quality 1, the chance of a check is 35%. It is 5% on a road of quality 0.
 The colleague who warns the driver stands 90 m before the line. The driver has three seconds or more
-between the warning and the last crossing. The market street, the lane and the traders' lane have no
-place for a check: they are too short, or the goods take the room.
+between the warning and the last crossing.
+
+Six times out of ten, a second officer waits on the way around, on the shortest way between the two
+crossings. No colleague warns about them. They leave once the driver has answered the first check.
+Beside the road out there is no second officer.
+
+Three streets have no place for a first check: the market street, the lane and the traders' lane. They
+are too short, or the goods take the room.
 
 ## What the streets are made of
 
