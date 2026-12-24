@@ -42,10 +42,11 @@ impl Known {
             if !on_it || self.has(street) {
                 continue;
             }
-            let crossings = map.streets.iter().filter_map(|other| street.crossing(other));
-            let far = |at: (f32, f32)| (at.0 - x).hypot(at.1 - z) > FOUND_AFTER;
-            if crossings.into_iter().all(far) {
-                self.found.push((street.from, street.to));
+            let mut crossings = map.crossings().into_iter().filter(|at| street.passes(*at));
+            if crossings.all(|at| (at.0 - x).hypot(at.1 - z) > FOUND_AFTER) {
+                // Whoever rides a part of a lane that bends knows where the rest goes.
+                let lane = map.streets.iter().filter(|part| part.lane == street.lane);
+                self.found.extend(lane.map(|part| (part.from, part.to)));
             }
         }
         self.found.len() > before
@@ -86,7 +87,7 @@ mod tests {
     use super::*;
 
     /// On the quiet street, far from its crossings.
-    const QUIET: (f32, f32) = (-120.0, 30.0);
+    const QUIET: (f32, f32) = (-124.0, 4.0);
 
     fn roads(map: &Map, known: &Known) -> (usize, usize) {
         let count =
@@ -104,7 +105,10 @@ mod tests {
         let (map, mut known) = (Map::first(1), Known::default());
         assert!(known.ride(&map, QUIET.0, QUIET.1));
         assert!(!known.ride(&map, QUIET.0, QUIET.1 - 5.0));
-        assert_eq!(roads(&map, &known), (4, 1));
+        // The whole lane, with each of its parts.
+        let lane = map.streets.iter().find(|street| street.passes(QUIET)).unwrap().lane;
+        let parts = map.streets.iter().filter(|street| street.lane == lane).count();
+        assert_eq!(roads(&map, &known), (4, parts));
     }
 
     #[test]
@@ -131,7 +135,7 @@ mod tests {
                 known.ride(&map, mix(street.from.0, street.to.0), mix(street.from.1, street.to.1));
             }
         }
-        assert_eq!(roads(&map, &known), (4, 5));
+        assert_eq!(roads(&map, &known), (4, map.streets.len() - 4));
     }
 
     #[test]

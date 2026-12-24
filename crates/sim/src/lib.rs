@@ -13,6 +13,7 @@ pub mod destination;
 pub mod hazard;
 pub mod hurry;
 pub mod known;
+mod layout;
 pub mod map;
 pub mod parts;
 pub mod passenger;
@@ -26,8 +27,11 @@ pub mod story;
 pub mod tariffs;
 pub mod traffic;
 pub mod verge;
+pub mod waiting;
 pub mod wallet;
+mod warnings;
 pub mod weather;
+mod yards;
 
 /// What an encounter costs the rider.
 #[derive(Debug, Clone, Copy, Default, PartialEq, Eq)]

@@ -6,6 +6,7 @@
 use benskin::{
     SimulationPlugin,
     bench::RidePlugin,
+    bike::{Bike, Fitted},
     bike_motion::BikeMotionPlugin,
     bike_view::BikeViewPlugin,
     breakage::BreakageViewPlugin,
@@ -18,6 +19,7 @@ use benskin::{
     crossing_view::CrossingViewPlugin,
     daylight,
     driver_view::DriverViewPlugin,
+    kit_view::KitViewPlugin,
     parts_view::PartsViewPlugin,
     passenger_view::PassengerViewPlugin,
     police::PolicePlugin,
@@ -36,7 +38,10 @@ use benskin::{
     weeds::WeedsPlugin,
 };
 use benskin_bench::{BenchOptions, BenchPlugin, QualityTier, Scene};
-use benskin_sim::quality::{Platform, Quality};
+use benskin_sim::{
+    quality::{Platform, Quality},
+    shop::{Item, Kit},
+};
 use bevy::{asset::AssetMetaCheck, log::LogPlugin, prelude::*};
 
 fn main() -> AppExit {
@@ -89,7 +94,8 @@ fn bench() -> Result<AppExit, Box<dyn std::error::Error>> {
             PuffsViewPlugin,
             DriverViewPlugin,
             PassengerViewPlugin,
-        ));
+        ))
+        .add_plugins(KitViewPlugin);
     } else {
         app.add_plugins((MinimalPlugins, LogPlugin::default(), TransformPlugin));
     }
@@ -97,7 +103,9 @@ fn bench() -> Result<AppExit, Box<dyn std::error::Error>> {
         SimulationPlugin,
         RidePlugin::default(),
         BenchPlugin::for_platform(options, platform.name())?,
-    ));
+    ))
+    // With no picture too, so that the path of the ride stays the same.
+    .add_observer(fit_everything);
     if riders > 0 {
         app.add_plugins((RidersPlugin, PolicePlugin, CarsPlugin)).insert_resource(Traffic {
             from_the_front: riders.div_ceil(2),
@@ -143,6 +151,12 @@ fn bench() -> Result<AppExit, Box<dyn std::error::Error>> {
             .push(format!("the ride starts at hour {hour}"));
     }
     Ok(app.run())
+}
+
+/// The bike has all that shows on it, or the bench would not measure what that costs.
+fn fit_everything(new: On<Add<Bike>>, mut commands: Commands) {
+    let kit = Kit::default().with(Item::Umbrella).with(Item::Finish);
+    commands.entity(new.entity).insert(Fitted(kit));
 }
 
 /// Takes `name N` out of the command line. The other options belong to `BenchOptions`.

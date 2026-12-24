@@ -477,10 +477,12 @@ fn a_shortcut_stays_on_the_map_at_the_next_start() {
     // The smoothing may take it back to where the physics left it.
     let mut bike = world.entity_mut(bike);
     bike.remove_with_requires::<TransformInterpolation>();
-    bike.get_mut::<Transform>().unwrap().translation = Vec3::new(-120.0, 1.0, 30.0);
+    bike.get_mut::<Transform>().unwrap().translation = Vec3::new(-124.0, 1.0, 4.0);
     frames(&mut app, 2);
-    assert_eq!(shortcuts(&app), 1);
-    assert_eq!(shortcuts(&app_with_map(store)), 1);
+    // One lane, with each of its parts between two bends.
+    let found = shortcuts(&app);
+    assert!(found > 0);
+    assert_eq!(shortcuts(&app_with_map(store)), found);
 }
 
 /// All that the map draws: where each part is, and whether it shows.
