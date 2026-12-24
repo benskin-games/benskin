@@ -91,7 +91,7 @@ fn market() -> Vec<Vec<Street>> {
         // The stalls are west of the hall. Both sides full of them are too much for a phone.
         lane(&[(-190.0, 430.0), (0.0, 430.0)], 0.15, Life::Trade),
         lane(&[(0.0, 430.0), (190.0, 430.0)], 0.15, Life::OldHomes),
-        lane(&[(-140.0, 350.0), (140.0, 350.0)], 0.1, Life::OldHomes),
+        lane(&[(-140.0, 350.0), (140.0, 350.0)], 0.1, Life::Homes),
         lane(&[(-140.0, 510.0), (140.0, 510.0)], 0.05, Life::OldHomes),
         lane(
             &[(-140.0, 350.0), (-152.0, 390.0), (-140.0, 430.0), (-128.0, 470.0), (-140.0, 510.0)],
