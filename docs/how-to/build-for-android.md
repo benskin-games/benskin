@@ -6,7 +6,8 @@ Build a debug APK for a 64-bit ARM phone, test Vulkan and OpenGL, and send the l
 
 1. Run `mise install` once.
 2. Run `just android vulkan` or `just android gl` for a debug APK. `just android` uses the
-   automatic backend.
+   automatic backend: Vulkan, or OpenGL on a phone whose Vulkan driver crashes the game.
+   `crates/game/src/graphics.rs` lists those drivers.
 3. Run `just android-test vulkan` or `just android-test gl` for an optimised, debug-signed test
    APK with frame logging.
 4. Find the APK in `target/android/`: `benskin-debug-<backend>.apk` or
