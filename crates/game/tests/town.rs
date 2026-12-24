@@ -9,11 +9,14 @@ use benskin::{
     client::Client,
     ground::{Ground, Shape, Streamed},
     lamps::StreetLamp,
-    parts::Damage,
+    parts::{Damage, Obstructs},
     street,
-    town::Built,
+    town::{Built, Parked},
 };
-use benskin_sim::map::{BuildingKind, Life};
+use benskin_sim::{
+    crash::Obstacle,
+    map::{BuildingKind, Life},
+};
 use bevy::{prelude::*, time::TimeUpdateStrategy};
 
 fn new_app() -> App {
@@ -94,8 +97,27 @@ fn the_driver_leaves_the_neighbourhood_reaches_the_end_of_the_road_and_comes_bac
 fn two_ways_lead_from_the_market_street_to_the_crossroads() {
     for stops in [
         vec![(0.0, 90.0), (0.0, -150.0)],
-        vec![(0.0, 90.0), (-60.0, 90.0), (-120.0, 88.0), (-120.0, -148.0), (0.0, -150.0)],
-        vec![(0.0, 90.0), (60.0, 90.0), (120.0, 88.0), (120.0, -148.0), (0.0, -150.0)],
+        vec![
+            // The goods of the traders leave little room to turn.
+            (0.0, 86.0),
+            (-14.0, 90.0),
+            (-60.0, 90.0),
+            (-120.0, 88.0),
+            // The lane bends.
+            (-136.0, 38.0),
+            (-112.0, -30.0),
+            (-130.0, -92.0),
+            (-120.0, -148.0),
+            (0.0, -150.0),
+        ],
+        vec![
+            (0.0, 86.0),
+            (14.0, 90.0),
+            (60.0, 90.0),
+            (120.0, 88.0),
+            (120.0, -148.0),
+            (0.0, -150.0),
+        ],
     ] {
         let mut app = new_app();
         assert!(ride_to(&mut app, &stops, |app, at| stays_on_the_ground(app, at)), "{stops:?}");
@@ -211,4 +233,15 @@ fn the_crossroads_have_their_landmarks_and_lamps_and_the_traders_street_is_dark(
     let mut near = near;
     assert!(near(0.0, -150.0) > 0);
     assert_eq!(near(-120.0, 90.0), 0);
+}
+
+/// Without that, a bike that hits a parked car breaks as if it had hit a wall.
+#[test]
+fn a_parked_vehicle_gives_way_like_a_vehicle() {
+    let mut app = new_app();
+    let world = app.world_mut();
+    let mut vehicles = world.query_filtered::<Option<&Obstructs>, With<Parked>>();
+    let found: Vec<_> = vehicles.iter(world).collect();
+    assert!(!found.is_empty(), "no vehicle near the start");
+    assert!(found.iter().all(|it| *it == Some(&Obstructs(Obstacle::Vehicle))), "{found:?}");
 }

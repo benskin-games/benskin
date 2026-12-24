@@ -8,8 +8,8 @@ use benskin::{
     bike::Bike,
     ground::Ground,
     props::{BENCH_SIZE, Bench, PropsViewPlugin, bench},
-    street,
 };
+use benskin_sim::map::SpeedBump;
 use bevy::{
     ecs::query::QuerySingleError,
     log::LogPlugin,
@@ -207,5 +207,5 @@ fn the_collider_surrounds_the_model() {
 #[test]
 fn the_bench_is_beside_the_road_and_out_of_reach_of_the_goats() {
     let edge = collider(&mut simulation()).unwrap().0.x;
-    assert!(edge > street::BUMP_LENGTH / 2.0 + 2.0, "the bench starts {edge} m from the middle");
+    assert!(edge > SpeedBump::WIDTH / 2.0 + 2.0, "the bench starts {edge} m from the middle");
 }

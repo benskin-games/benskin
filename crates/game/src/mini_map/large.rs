@@ -261,10 +261,7 @@ fn pick(found: &mut Found, map: &Map, at: Vec2, near: f32) {
         found.0.pick(None);
     } else if on_ground {
         let roads = map.streets.iter().filter(|street| found.0.road(street).is_some());
-        let on_roads = roads.map(|street| {
-            let (from, to) = (Vec2::from(street.from), Vec2::from(street.to));
-            at.clamp(from.min(to), from.max(to))
-        });
+        let on_roads = roads.map(|street| Vec2::from(street.nearest(at.x, at.y)));
         let nearest = on_roads.min_by(|a, b| a.distance(at).total_cmp(&b.distance(at)));
         let at = nearest.filter(|road| road.distance(at) < BESIDE_A_ROAD).unwrap_or(at);
         found.0.pick(Some(at.into()));
@@ -299,7 +296,7 @@ mod tests {
         let mut large = Large::default();
         large.drag(Vec2::ZERO, Vec2::new(-1e6, 0.0), 1e6);
         large.stay_on(&Map::first(1));
-        assert_eq!((large.scale, large.at.x), (*SCALES.end(), 214.0));
+        assert_eq!((large.scale, large.at.x), (*SCALES.end(), 534.0));
     }
 
     #[test]

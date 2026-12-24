@@ -1,5 +1,6 @@
 //! Everything the player sees and presses.
 
+use std::collections::BTreeMap;
 use std::{f32::consts::FRAC_PI_2, marker::PhantomData};
 
 use avian3d::prelude::{
@@ -7,7 +8,7 @@ use avian3d::prelude::{
 };
 use benskin_sim::{
     comfort::Mood,
-    map::Map,
+    map::{Area, Map},
     relief::{Relief, Surface},
 };
 use benskin_streaming::plugin::{StreamingPlugin, StreamingViewer};
@@ -17,7 +18,7 @@ use bevy::{
     ecs::system::SystemParam,
     input::{gamepad::Gamepad, mouse::AccumulatedMouseMotion, touch::Touches},
     light::NotShadowCaster,
-    mesh::{Indices, PrimitiveTopology, VertexAttributeValues},
+    mesh::{Indices, PrimitiveTopology},
     prelude::*,
     render::view::Tonemapping,
     window::{CursorGrabMode, CursorOptions, PrimaryWindow},
@@ -26,19 +27,23 @@ use bevy::{
 use crate::{
     bike::{self, Bike, Controls, Motorbike},
     bike_motion::{Moving, Pose},
+    breakage::HitAt,
+    bumps,
     camera::{CameraMode, Shot},
     client::{self, Client},
+    crossing::Crosser,
     edge::Bank,
     ground::{self, Grid, Ground, Piece, Road, Shape, Stretch, Town, Yards},
     ground_look::{self, surface_color},
-    hazard::{self, Puddle},
+    hazard::{self, Goat, Puddle},
     look::{self, Captured, Device, Look as CameraLook, LookInput, LookSettings, Pad},
     passenger_view::Sits,
+    runaway::Runner,
     settings_page::{self, Page, PageInput},
     sky::SkyPlugin,
-    street::{self, Bump},
     textures::{self, TextureTier},
     touch::{self, Halves},
+    water::{self, Pool, WaterPlugin},
     wet::{self, Wet, WetPlugin},
     work::Work,
 };
@@ -115,14 +120,12 @@ const NEAR_ROAD: f32 = 3.0;
 // Where the corners of the drawn ground are: distances from the middle of the street, in metres.
 const NEAR_SIDES: [f32; 9] = [NEAR_ROAD, 3.5, 4.0, 5.0, 6.0, 8.0, 12.0, 19.0, 30.0];
 /// The near sides, where another street leaves the main one.
-const NEAR_STREET: [f32; 16] =
-    [NEAR_ROAD, 3.5, 4.0, 5.0, 6.0, 7.0, 8.0, 10.0, 12.0, 14.0, 16.0, 19.0, 21.0, 23.0, 26.0, 30.0];
+const NEAR_STREET: [f32; 13] =
+    [NEAR_ROAD, 3.5, 4.0, 5.0, 6.0, 7.0, 8.0, 10.0, 12.0, 15.0, 19.0, 24.0, 30.0];
 const MIDDLE_COLUMNS: [f32; 14] =
     [0.0, 0.5, 1.0, 1.5, 2.0, 2.5, 3.0, 4.0, 5.0, 6.0, 8.0, 12.0, 19.0, 30.0];
-const MIDDLE_STREET: [f32; 19] = [
-    0.0, 0.5, 1.0, 1.5, 2.0, 2.5, 3.0, 4.0, 5.0, 6.0, 8.0, 10.0, 12.0, 14.0, 16.0, 19.0, 23.0,
-    26.0, 30.0,
-];
+const MIDDLE_STREET: [f32; 16] =
+    [0.0, 0.5, 1.0, 1.5, 2.0, 2.5, 3.0, 4.0, 5.0, 6.0, 8.0, 12.0, 15.0, 19.0, 24.0, 30.0];
 // The same across the other streets.
 const NEAR_OTHER: [f32; 15] =
     [0.0, 0.5, 1.0, 1.5, 2.0, 2.5, 3.0, 3.5, 4.0, 5.0, 6.0, 7.0, 8.0, 9.0, 10.0];
@@ -132,10 +135,13 @@ const FAR_COLUMNS: [f32; 4] = [0.0, 4.5, 12.0, 30.0];
 // Rows of cells along a piece.
 const NEAR_SIDE_ROWS: u16 = 40;
 const MIDDLE_ROWS: u16 = 17;
-/// The same where another street leaves: the bike rides there too.
-const MIDDLE_STREET_ROWS: u16 = 20;
 const MIDDLE_OTHER_ROWS: u16 = 12;
+/// Cells on each side of a piece where the road can lie anywhere.
+const MIDDLE_CROSSING: u16 = 20;
 const FAR_ROWS: u16 = 2;
+/// Cells on each side of a block that needs only two triangles where the ground is level. The last
+/// one is a cell.
+const LEVEL_BLOCKS: [u32; 3] = [4, 2, 1];
 /// Length of a cell of a stretch seen from far, in metres.
 const FAR_STEP: f32 = 20.0;
 // How far around a corner the light looks for the slope there: half a cell, in metres.
@@ -158,7 +164,7 @@ pub(crate) struct Earth(pub(crate) Handle<Wet>);
 #[derive(Resource)]
 pub(crate) struct Pools {
     mesh: Handle<Mesh>,
-    pub(crate) material: Handle<Wet>,
+    pub(crate) material: Handle<Pool>,
 }
 
 /// Camera, grey-box shapes and the controls of keyboard, mouse and gamepad.
@@ -166,16 +172,20 @@ pub struct ViewPlugin;
 
 impl Plugin for ViewPlugin {
     fn build(&self, app: &mut App) {
-        app.add_plugins(WetPlugin);
-        // The physics moves a bike 64 times a second. In between, a fast screen would show it standing
-        // still. Outside the fixed steps, its `Transform` is now where the player sees it, and
+        app.add_plugins((WetPlugin, WaterPlugin));
+        // The game moves these 64 times a second. In between, a fast screen would show them standing
+        // still. Outside the fixed steps, their `Transform` is now where the player sees them, and
         // the next step may undo whatever is written to it there.
-        app.register_required_components::<Motorbike, TransformInterpolation>();
+        app.register_required_components::<Motorbike, TransformInterpolation>()
+            .register_required_components::<Crosser, TransformInterpolation>()
+            .register_required_components::<Goat, TransformInterpolation>()
+            .register_required_components::<HitAt, TransformInterpolation>()
+            .register_required_components::<Runner, TransformInterpolation>();
         let world = app.world_mut();
         let earth = StandardMaterial { perceptual_roughness: DRY_ROUGHNESS, ..matte(Color::WHITE) };
-        let mut wet = world.resource_mut::<Assets<Wet>>();
-        let (earth, puddle) =
-            (wet.add(wet::dry(earth, ground_look::palette())), wet.add(wet::puddle()));
+        let earth = wet::dry(earth, ground_look::palette());
+        let earth = world.resource_mut::<Assets<Wet>>().add(earth);
+        let puddle = world.resource_mut::<Assets<Pool>>().add(water::pool());
         let pool = world.resource_mut::<Assets<Mesh>>().add(pool(hazard::PUDDLE_SIZE));
         app.insert_resource(Earth(earth))
             .insert_resource(Pools { mesh: pool, material: puddle })
@@ -201,15 +211,12 @@ impl Plugin for ViewPlugin {
                 Update,
                 (
                     (prepare_the_ground, dress_the_ground, join_the_far_look).chain(),
-                    (dress_clients, dress_puddles, (look_around, follow).chain()),
+                    (dress_clients, dress_puddles, bumps::dress),
+                    ((look_around, follow).chain(),),
                 ),
             );
 
-        let bump = Cylinder::new(street::BUMP_RADIUS, street::BUMP_LENGTH);
         let boxed = Cuboid::from_size;
-        // It lies across the street.
-        let ridge = exaggerate(bump.mesh().resolution(96).into(), Quat::from_rotation_z(FRAC_PI_2));
-        add_look::<Bump>(app, ridge, matte(Color::srgb(0.95, 0.8, 0.2)));
         add_look::<Bank>(app, boxed(Vec3::ONE), surface_color(Surface::RedEarth));
     }
 }
@@ -371,7 +378,7 @@ struct Look<Body> {
 
 /// A material without any shine: a shine lays a white haze over the approved colours, and over the
 /// dark side of a bump or a hole.
-fn matte(color: Color) -> StandardMaterial {
+pub(crate) fn matte(color: Color) -> StandardMaterial {
     StandardMaterial { base_color: color, reflectance: 0.0, ..default() }
 }
 
@@ -461,7 +468,8 @@ struct Detail {
 /// The ground around `middle`. The shader draws what covers it.
 fn ground_mesh(relief: &Relief, middle: (f32, f32), detail: &Detail) -> Mesh {
     let &Detail { ref columns, ref rows, reach, .. } = detail;
-    let Grid { mut corners, mut triangles, columns } = Grid::over(relief, middle, columns, rows);
+    let Grid { mut corners, triangles, columns } = Grid::over(relief, middle, columns, rows);
+    let mut triangles = without_level_cells(&corners, triangles, columns);
     let last_row = corners.len() as u32 - columns;
     let last_column = columns - 1;
     // Counter-clockwise from above.
@@ -497,6 +505,39 @@ fn ground_mesh(relief: &Relief, middle: (f32, f32), detail: &Detail) -> Mesh {
         .with_inserted_indices(Indices::U32(triangles.into_flattened()))
 }
 
+/// The same triangles, but two for each block of cells that is level, the largest blocks first.
+/// The corners between them stay on straight lines, so no gap opens.
+fn without_level_cells(corners: &[Vec3], triangles: Vec<[u32; 3]>, columns: u32) -> Vec<[u32; 3]> {
+    let cells = (columns - 1, corners.len() as u32 / columns - 1);
+    let fits = |cells: u32| cells.is_multiple_of(LEVEL_BLOCKS[0]);
+    if !fits(cells.0) || !fits(cells.1) {
+        return triangles;
+    }
+    let is_level = |first: u32, side: u32| {
+        let mut rows = (0..=side).map(|row| (first + row * columns) as usize);
+        rows.all(|at| corners[at..=at + side as usize].iter().all(|it| it.y == 0.0))
+    };
+    let mut left = Vec::with_capacity(triangles.len());
+    let mut done = vec![false; corners.len()];
+    for side in LEVEL_BLOCKS {
+        for row in (0..cells.1).step_by(side as usize) {
+            for column in (0..cells.0).step_by(side as usize) {
+                let corner = row * columns + column;
+                if done[corner as usize] || !(side == 1 || is_level(corner, side)) {
+                    continue;
+                }
+                for row in 0..side {
+                    let from = (corner + row * columns) as usize;
+                    done[from..from + side as usize].fill(true);
+                }
+                let (beside, next) = (corner + side, corner + side * columns);
+                left.extend([[corner, next, beside], [beside, next, next + side]]);
+            }
+        }
+    }
+    left
+}
+
 /// Which way the ground seems to face, from its heights at `reach` metres on each side. It comes
 /// from the shape and not from the triangles, so two meshes with the same reach meet without a
 /// visible line.
@@ -507,27 +548,10 @@ fn shown_normal(relief: &Relief, x: f32, z: f32, reach: f32) -> Vec3 {
 }
 
 /// Which way ground seems to face, when it falls by `slope` towards `+x` and `+z` for each metre.
-fn show_slope(slope: Vec2) -> Vec3 {
+pub(crate) fn show_slope(slope: Vec2) -> Vec3 {
     let slope = slope * SHOWN_SLOPE;
     let shown = slope / (1.0 + (slope / STEEPEST_SHOWN).length_squared()).sqrt();
     Vec3::new(shown.x, 1.0, shown.y).normalize()
-}
-
-/// Shows the slopes of a mesh that stands in the world with `rotation` as those of the ground.
-///
-/// Its walls and its faces below stay as they are: the rule would turn a wall into a gentle slope.
-fn exaggerate(mut mesh: Mesh, rotation: Quat) -> Mesh {
-    if let Some(VertexAttributeValues::Float32x3(normals)) =
-        mesh.attribute_mut(Mesh::ATTRIBUTE_NORMAL)
-    {
-        for normal in normals {
-            let real = rotation * Vec3::from(*normal);
-            if real.y > 0.0 && real.xz().length() < STEEPEST_SHOWN * real.y {
-                *normal = (rotation.inverse() * show_slope(real.xz() / real.y)).to_array();
-            }
-        }
-    }
-    mesh
 }
 
 /// The same places on the left of the middle, from left to right.
@@ -570,12 +594,15 @@ fn details(road: Road) -> Vec<Detail> {
             turned(near, along(ground::SIDE_CELLS))
         };
         let (middle, middle_rows) = if road == Road::Crossing {
-            (middle.clone(), middle)
+            (along(MIDDLE_CROSSING), along(MIDDLE_CROSSING))
         } else {
             turned(middle, along(MIDDLE_OTHER_ROWS))
         };
-        let (far, far_rows) =
-            if road == Road::Crossing { (far.clone(), far) } else { turned(far, along(FAR_ROWS)) };
+        let (far, far_rows) = if road == Road::Crossing {
+            (along(FAR_ROWS), along(FAR_ROWS))
+        } else {
+            turned(far, along(FAR_ROWS))
+        };
         return vec![
             detail(near, near_rows, NEAR_REACH, 0.0, NEAR),
             detail(middle, middle_rows, MIDDLE_REACH, NEAR, MIDDLE),
@@ -593,11 +620,7 @@ fn details(road: Road) -> Vec<Detail> {
         detail(
             on_both_sides(middle(left), middle(right)),
             // The heights of the last row fit the next piece, and only there.
-            with_a_row_next_to_the_ends(if left || right {
-                MIDDLE_STREET_ROWS
-            } else {
-                MIDDLE_ROWS
-            }),
+            with_a_row_next_to_the_ends(MIDDLE_ROWS),
             MIDDLE_REACH,
             NEAR,
             MIDDLE,
@@ -628,18 +651,22 @@ fn far_mesh(relief: &Relief, stretch: &Stretch) -> Mesh {
     let area = stretch.area();
     let (width, length) = area.size();
     let middle = area.middle();
-    let along = |length: f32| -> Vec<f32> {
-        let cells = (length / FAR_STEP).round().max(1.0) as u16;
-        (0..=cells).map(|cell| length * (f32::from(cell) / f32::from(cells) - 0.5)).collect()
-    };
-    let main = matches!(stretch.pieces.first(), Some(Piece { road: Road::Main { .. }, .. }));
-    let across = if main {
-        on_both_sides(&FAR_COLUMNS, &FAR_COLUMNS)
-    } else {
-        on_both_sides(&FAR_OTHER, &FAR_OTHER)
-    };
-    let (columns, rows) =
-        if width > length && !main { (along(width), across) } else { (across, along(length)) };
+    let ends = |length: f32| vec![-length / 2.0, length / 2.0];
+    if !stretch.is_main() {
+        // The other streets are never shown like this near the bike, and houses hide most of
+        // them: from there, nobody sees that they are not level.
+        let detail = Detail {
+            columns: ends(width),
+            rows: ends(length),
+            reach: FAR_REACH,
+            seen: (0.0, OUT_OF_SIGHT),
+        };
+        return ground_mesh(&Relief::flat(), middle, &detail);
+    }
+    let cells = (length / FAR_STEP).round().max(1.0) as u16;
+    let rows =
+        (0..=cells).map(|cell| length * (f32::from(cell) / f32::from(cells) - 0.5)).collect();
+    let columns = on_both_sides(&FAR_COLUMNS, &FAR_COLUMNS);
     let detail = Detail { columns, rows, reach: FAR_REACH, seen: (0.0, OUT_OF_SIGHT) };
     ground_mesh(&relief.within(&area), middle, &detail)
 }
@@ -710,8 +737,12 @@ fn dress_the_map(
 ) {
     for (entity, stretch) in &stretches {
         let (x, z) = stretch.area().middle();
-        let look = far_mesh(&shape.0, stretch).translated_by(Vec3::new(x, 0.0, z));
-        commands.entity(entity).insert(FarLook(look));
+        let look = FarLook {
+            hanging: far_mesh(&shape.0, stretch).translated_by(Vec3::new(x, 0.0, z)),
+            level: (!stretch.is_main()).then(|| level_mesh(&shape.0, &stretch.area())),
+            part: (x / FAR_PART).round() as i32,
+        };
+        commands.entity(entity).insert(look);
     }
     for entity in &yards {
         let look = Mesh3d(meshes.add(yards_mesh(&shape.0, &town.0)));
@@ -721,6 +752,18 @@ fn dress_the_map(
 
 fn yards_mesh(relief: &Relief, map: &Map) -> Mesh {
     let (corners, triangles) = ground::yards_grid(map);
+    level(relief, corners, triangles)
+}
+
+/// Two triangles, without a hanging edge.
+fn level_mesh(relief: &Relief, area: &Area) -> Mesh {
+    let (low, high) = (area.low, area.high);
+    let corners = [(low.0, low.1), (high.0, low.1), (low.0, high.1), (high.0, high.1)];
+    let corners = corners.map(|(x, z)| Vec3::new(x, 0.0, z)).to_vec();
+    level(relief, corners, vec![[0, 2, 1], [1, 2, 3]])
+}
+
+fn level(relief: &Relief, corners: Vec<Vec3>, triangles: Vec<[u32; 3]>) -> Mesh {
     let marks: Vec<_> = corners.iter().map(|at| ground_look::marks(relief, at.x, at.z)).collect();
     Mesh::new(PrimitiveTopology::TriangleList, RenderAssetUsages::RENDER_WORLD)
         .with_inserted_attribute(Mesh::ATTRIBUTE_NORMAL, vec![Vec3::Y; corners.len()])
@@ -729,13 +772,23 @@ fn yards_mesh(relief: &Relief, map: &Map) -> Mesh {
         .with_inserted_indices(Indices::U32(triangles.into_flattened()))
 }
 
-/// A stretch as it looks from far, where it is on the map.
+/// A stretch as it looks from far, where it is on the map, and the part of the map that it is in.
 #[derive(Component)]
-struct FarLook(Mesh);
+struct FarLook {
+    /// With an edge that hangs all around it.
+    hanging: Mesh,
+    /// For a stretch that looks level: without that edge, where all ground around it is level too.
+    level: Option<Mesh>,
+    part: i32,
+}
 
-/// The far looks of all stretches together: one draw call for all of them.
+/// The far looks of all stretches in one part of the map together: one draw call for all of them.
 #[derive(Component)]
-struct FarGround;
+struct FarGround(i32);
+
+/// How wide a part of the map is, along `x`, in metres: about a neighbourhood. The camera leaves
+/// out the parts that it does not see.
+const FAR_PART: f32 = 340.0;
 
 /// Shows the far look of a stretch until all its pieces are dressed. The mesh is only made again
 /// when that changes: it has few triangles.
@@ -745,37 +798,53 @@ fn join_the_far_look(
     earth: Res<Earth>,
     stretches: Query<(Entity, &Stretch, &FarLook)>,
     dressed: Query<(), With<Dressed>>,
-    ground: Query<Entity, With<FarGround>>,
-    mut before: Local<Option<Vec<Entity>>>,
+    ground: Query<(Entity, &FarGround)>,
+    mut before: Local<BTreeMap<i32, Vec<(Entity, bool)>>>,
 ) {
     let is_far = |stretch: &Stretch| {
         let here = stretch.here();
         here.is_empty() || !here.iter().all(|&piece| dressed.contains(piece))
     };
-    let far = || stretches.iter().filter(|(_, stretch, _)| is_far(stretch));
-    let now: Vec<_> = far().map(|(entity, ..)| entity).collect();
-    if before.as_ref() == Some(&now) {
-        return;
+    let uneven = stretches.iter().filter(|(_, stretch, _)| stretch.is_main() || !is_far(stretch));
+    let uneven: Vec<Area> = uneven.map(|(_, stretch, _)| stretch.area().grown(1.0)).collect();
+    let mut now: BTreeMap<i32, Vec<(Entity, bool)>> = BTreeMap::new();
+    for (entity, stretch, look) in &stretches {
+        let part = now.entry(look.part).or_default();
+        if is_far(stretch) {
+            part.push((entity, uneven.iter().any(|area| area.overlaps(&stretch.area()))));
+        }
     }
-    let joined = far().map(|(.., look)| look.0.clone()).reduce(|mut all, look| {
-        // All of them have the same attributes, so merging them cannot fail.
-        let _ = all.merge(&look);
-        all
-    });
-    ground.iter().for_each(|old| commands.entity(old).despawn());
-    if let Some(joined) = joined {
-        commands.spawn((
-            Name::new("Far ground"),
-            FarGround,
-            Mesh3d(meshes.add(joined)),
-            MeshMaterial3d(earth.0.clone()),
-            NotShadowCaster,
-        ));
+    for (&part, far) in now.iter().filter(|(part, far)| before.get(part) != Some(far)) {
+        let looks = far.iter().filter_map(|&(stretch, hangs)| {
+            let (.., look) = stretches.get(stretch).ok()?;
+            Some(if hangs { &look.hanging } else { look.level.as_ref().unwrap_or(&look.hanging) })
+        });
+        let joined = looks.cloned().reduce(|mut all, look| {
+            // All of them have the same attributes, so merging them cannot fail.
+            let _ = all.merge(&look);
+            all
+        });
+        for (old, _) in ground.iter().filter(|(_, ground)| ground.0 == part) {
+            commands.entity(old).despawn();
+        }
+        if let Some(joined) = joined {
+            commands.spawn((
+                Name::new("Far ground"),
+                FarGround(part),
+                Mesh3d(meshes.add(joined)),
+                MeshMaterial3d(earth.0.clone()),
+                NotShadowCaster,
+            ));
+        }
     }
-    *before = Some(now);
+    *before = now;
 }
 
-/// Water lying on the road, with a round shore: it is 1 cm above its level, so the water and the
+/// How far the mesh of a puddle reaches beyond its usual shore. `water.wesl` cuts an uneven shore
+/// out of it, which is as large as the puddle on average.
+const SHORE: f32 = 1.2;
+
+/// Water lying on the road: it is 1 cm above its level, so the water and the
 /// ground never flicker.
 fn pool(size: Vec3) -> Mesh {
     Circle::new(0.5)
@@ -783,7 +852,7 @@ fn pool(size: Vec3) -> Mesh {
         .resolution(24)
         .build()
         .rotated_by(Quat::from_rotation_x(-FRAC_PI_2))
-        .scaled_by(size.with_y(1.0))
+        .scaled_by((size * SHORE).with_y(1.0))
         .translated_by(Vec3::Y * 0.01)
 }
 
@@ -1008,12 +1077,16 @@ mod tests {
 
     use super::*;
     use crate::{
+        bounce,
+        bumps::Bump,
         daylight::{MORNING, NIGHT},
         lamps::{self, HEADLAMP_POWER},
+        street,
         weather::Day,
     };
     use avian3d::prelude::Collider;
     use benskin_sim::{
+        map::BumpKind,
         parts::{Broken, Part},
         relief::Hole,
         riding::{ACCELERATION, TOP_SPEED},
@@ -1129,7 +1202,7 @@ mod tests {
     }
 
     /// Places all over the map: streets, crossings, a yard and the road out.
-    const PLACES: [(f32, f32); 14] = [
+    const PLACES: [(f32, f32); 18] = [
         (0.0, 0.0),
         (0.0, 90.0),
         (0.0, -30.0),
@@ -1144,6 +1217,11 @@ mod tests {
         (-120.0, 90.0),
         (-180.0, -150.0),
         (60.0, 20.0),
+        // Between the winding lanes, and in the grid.
+        (-306.0, -10.0),
+        (-374.0, 100.0),
+        (320.0, -30.0),
+        (360.0, 30.0),
     ];
 
     /// Puts the bike there, and waits until the ground around it shows itself.
@@ -1271,16 +1349,18 @@ mod tests {
             Option<&MeshMaterial3d<Wet>>,
             Option<&VisibilityRange>,
             Option<&Visibility>,
+            Has<Bump>,
         )>();
         let meshes = world.resource::<Assets<Mesh>>();
         let earth = &world.resource::<Earth>().0;
         looks
             .iter(world)
-            .filter(|(.., visibility)| *visibility != Some(&Visibility::Hidden))
-            .filter(|(_, _, material, ..)| {
-                !only_ground || material.is_some_and(|material| material.0 == *earth)
+            .filter(|(.., visibility, _)| *visibility != Some(&Visibility::Hidden))
+            // A hump of asphalt has the material of the ground, and stands on it.
+            .filter(|(_, _, material, .., is_bump)| {
+                !only_ground || (!is_bump && material.is_some_and(|it| it.0 == *earth))
             })
-            .map(|(place, mesh, _, range, _)| {
+            .map(|(place, mesh, _, range, ..)| {
                 (place.translation(), range.cloned(), triangles(meshes.get(&mesh.0).unwrap()))
             })
             .collect()
@@ -1361,8 +1441,8 @@ mod tests {
         let from_above = |mesh: &[Triangle3d]| -> f32 {
             mesh.iter().map(|it| it.area() * it.normal().unwrap().y.max(0.0)).sum()
         };
-        // The neighbourhood, then the rest of the road.
-        let whole = 380.0 * 400.0 + 60.0 * (100.0 + 660.0);
+        // The neighbourhoods, then the rest of the road.
+        let whole = 1020.0 * 400.0 + 60.0 * (100.0 + 660.0);
         for (x, z) in PLACES {
             go_to(&mut app, x, z);
             let ground: Vec<_> = drawn_ground(&mut app)
@@ -1529,7 +1609,8 @@ mod tests {
         let mut suns = world.query::<(&DirectionalLight, &Transform)>();
         let (sun, at) = suns.single(world).unwrap();
         let sunlight = sun.illuminance * normal.dot(-*at.forward()).max(0.0) / PI;
-        (sunlight + sky) * Exposure::default().exposure()
+        let level = (sun.illuminance * -at.forward().y / PI + sky) * Exposure::default().exposure();
+        (sunlight + sky) * Exposure::default().exposure() + bounce::share(normal) * level
     }
 
     /// Which way the nearby ground seems to face at `x`, `z`.
@@ -1636,19 +1717,12 @@ mod tests {
         for hour in [9.0, 13.0, 17.0, NIGHT] {
             let mut app = dressed_street_at(hour);
             let world = app.world_mut();
-            let mut bumps = world.query_filtered::<(&Transform, &Mesh3d), With<Bump>>();
-            let (place, mesh) = bumps.iter(world).next().unwrap();
+            let mut bumps = world.query::<(&Bump, &Mesh3d)>();
+            let built = |(bump, _): &(&Bump, &Mesh3d)| bump.0 == BumpKind::Built;
+            let (_, mesh) = bumps.iter(world).find(built).unwrap();
             let mesh = world.resource::<Assets<Mesh>>().get(&mesh.0).unwrap();
-            let read = |id| mesh.attribute(id).unwrap().as_float3().unwrap().iter();
-            // Only the part above the road: a tenth of a metre at the top of the cylinder.
-            let normals: Vec<Vec3> = read(Mesh::ATTRIBUTE_POSITION)
-                .zip(read(Mesh::ATTRIBUTE_NORMAL))
-                .map(|(at, normal)| {
-                    (place.rotation * Vec3::from(*at), place.rotation * Vec3::from(*normal))
-                })
-                .filter(|(at, normal)| at.y > street::BUMP_RADIUS - 0.08 && normal.x.abs() < 0.5)
-                .map(|(_, normal)| normal)
-                .collect();
+            let normals = mesh.attribute(Mesh::ATTRIBUTE_NORMAL).unwrap().as_float3().unwrap();
+            let normals: Vec<Vec3> = normals.iter().map(|&normal| Vec3::from(normal)).collect();
             assert!(!normals.is_empty());
             let seen: Vec<_> =
                 normals.into_iter().map(|normal| brightness(&mut app, normal)).collect();

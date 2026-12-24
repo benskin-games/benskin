@@ -4,7 +4,7 @@
 
 use benskin_sim::{
     known::{Known, Road},
-    map::{Area, BuildingKind, Map, ObjectKind, Street},
+    map::{Area, BuildingKind, Life, Lot, Map, ObjectKind, Street},
 };
 use bevy::{
     asset::{AssetPath, RenderAssetUsages, embedded_path},
@@ -15,7 +15,7 @@ use bevy::{
 };
 
 /// How many pixels of the drawing a metre takes.
-const FINE: f32 = 2.0;
+const FINE: f32 = 1.5;
 /// The drawing goes on this far past the ground, in metres, so that its edge is never in sight as
 /// a line.
 const MARGIN: f32 = 24.0;
@@ -116,6 +116,26 @@ impl<const N: usize> Sheet<N> {
 
     /// The pixels whose middle is inside.
     fn fill(&mut self, area: &Area, paint: [u8; N]) {
+        self.fill_where(area, |_, _| 1.0, paint);
+    }
+
+    /// The pixels inside, and a part of the paint for those on the edge, so that a slanted line has
+    /// no steps.
+    fn fill_lot(&mut self, lot: &Lot, paint: [u8; N]) {
+        let mut area = Area { low: lot.middle(), high: lot.middle() };
+        for (x, z) in lot.corners() {
+            area.low = (area.low.0.min(x), area.low.1.min(z));
+            area.high = (area.high.0.max(x), area.high.1.max(z));
+        }
+        // Half a pixel smaller, a pixel on the edge is half a pixel away from it.
+        let inner = lot.grown(-0.5 / self.fine);
+        let fine = self.fine;
+        let share = |x, z| 1.0 - inner.distance(x, z) * fine;
+        self.fill_where(&area.grown(1.0 / fine), share, paint);
+    }
+
+    /// Paints the pixels in this area, each with the share that it gets.
+    fn fill_where(&mut self, area: &Area, share: impl Fn(f32, f32) -> f32, paint: [u8; N]) {
         let pixels = |from: f32, to: f32, low: f32, count: usize| {
             // A negative number becomes 0.
             let at = |metres: f32| (((metres - low) * self.fine).round() as usize).min(count);
@@ -124,7 +144,17 @@ impl<const N: usize> Sheet<N> {
         let columns = pixels(area.low.0, area.high.0, self.low.0, self.width);
         for row in pixels(area.low.1, area.high.1, self.low.1, self.height()) {
             let start = row * self.width;
-            self.pixels[start + columns.start..start + columns.end].fill(paint);
+            let z = self.low.1 + (row as f32 + 0.5) / self.fine;
+            for column in columns.clone() {
+                let share = share(self.low.0 + (column as f32 + 0.5) / self.fine, z);
+                if share <= 0.0 {
+                    continue;
+                }
+                for (part, paint) in self.pixels[start + column].iter_mut().zip(paint) {
+                    let (from, to) = (f32::from(*part), f32::from(paint));
+                    *part = (from + (to - from) * share.min(1.0)).round() as u8;
+                }
+            }
         }
     }
 }
@@ -140,11 +170,17 @@ struct Class {
 fn class(street: &Street, known: &Known) -> Option<Class> {
     let class = |half, paint| Class { half, paint, dashed: false };
     Some(match known.road(street)? {
-        Road::Main if street.is_across() => class(5.0, AXIS),
+        Road::Main if street.life == Life::Axis => class(5.0, AXIS),
         Road::Main => class(4.5, MAIN),
         Road::Shortcut if street.quality < EARTH => Class { half: 1.6, paint: TRACK, dashed: true },
         Road::Shortcut => class(3.0, LANE),
     })
+}
+
+/// The ground of a road, and a little more at its ends, so that a bend has no gap on its outside.
+fn joined(street: &Street, half: f32) -> Lot {
+    let middle = street.point(street.length() / 2.0, 0.0);
+    Lot::around(middle, (street.length() / 2.0 + half / 2.0, half), street.ahead())
 }
 
 /// Draws the map for a driver who knows these roads.
@@ -169,10 +205,10 @@ pub(super) fn draw(map: &Map, known: &Known) -> Image {
         match building.kind {
             // The map knows nothing about the police.
             PoliceHut => {}
-            Goods | Terrace | Display => sheet.fill(&building.area, off_road(GOODS)),
+            Goods | Terrace | Display => sheet.fill_lot(&building.area, off_road(GOODS)),
             _ => {
-                sheet.fill(&building.area, off_road(HOUSE_EDGE));
-                sheet.fill(&building.area.grown(-1.0 / FINE), off_road(HOUSE));
+                sheet.fill_lot(&building.area, off_road(HOUSE_EDGE));
+                sheet.fill_lot(&building.area.grown(-1.0 / FINE), off_road(HOUSE));
             }
         }
     }
@@ -181,26 +217,18 @@ pub(super) fn draw(map: &Map, known: &Known) -> Image {
         .filter_map(|street| Some((street, class(street, known)?)))
         .collect();
     for (street, class) in roads.iter().filter(|(_, class)| !class.dashed) {
-        sheet.fill(&street.area(class.half + CASING), on_road(ROAD_EDGE));
+        sheet.fill_lot(&joined(street, class.half + CASING), on_road(ROAD_EDGE));
     }
     for (street, class) in &roads {
-        let road = street.area(class.half);
         if !class.dashed {
-            sheet.fill(&road, on_road(class.paint));
+            sheet.fill_lot(&joined(street, class.half), on_road(class.paint));
             continue;
         }
         let dashes = (street.length() / (2.0 * DASH)) as u16;
         for dash in 0..dashes {
-            let from = f32::from(dash) * 2.0 * DASH;
-            let mut piece = road;
-            if street.is_across() {
-                piece.low.0 += from;
-                piece.high.0 = piece.low.0 + DASH;
-            } else {
-                piece.low.1 += from;
-                piece.high.1 = piece.low.1 + DASH;
-            }
-            sheet.fill(&piece, on_road(class.paint));
+            let middle = street.point((f32::from(dash) * 2.0 + 0.5) * DASH, 0.0);
+            let piece = Lot::around(middle, (DASH / 2.0, class.half), street.ahead());
+            sheet.fill_lot(&piece, on_road(class.paint));
         }
     }
     image(sheet, TextureFormat::Rgba8UnormSrgb)
@@ -271,7 +299,7 @@ mod tests {
     use super::*;
 
     /// On the quiet street, an earth road far from its crossings.
-    const QUIET: (f32, f32) = (-120.0, 30.0);
+    const QUIET: (f32, f32) = (-124.0, 4.0);
 
     /// The largest drawing, and the colour and the road at a place.
     fn pixel(map: &Map, image: &Image, (x, z): (f32, f32)) -> (Paint, bool) {
@@ -295,6 +323,27 @@ mod tests {
         assert!(!on_shortcut(&first));
         known.ride(&map, QUIET.0, QUIET.1);
         assert!(on_shortcut(&draw(&map, &known)));
+    }
+
+    #[test]
+    fn a_lane_that_bends_is_one_line_without_a_gap() {
+        let (map, mut known) = (Map::first(1), Known::default());
+        for street in &map.streets {
+            for share in [0.2, 0.35, 0.5, 0.65, 0.8] {
+                let (x, z) = street.point(street.length() * share, 0.0);
+                known.ride(&map, x, z);
+            }
+        }
+        let image = draw(&map, &known);
+        for street in map.streets.iter().filter(|street| street.quality >= EARTH) {
+            assert!(known.road(street).is_some(), "{street:?}");
+            let mut along = 0.0;
+            while along < street.length() {
+                let at = street.point(along, 0.0);
+                assert!(pixel(&map, &image, at).1, "{at:?}");
+                along += 1.0;
+            }
+        }
     }
 
     #[test]

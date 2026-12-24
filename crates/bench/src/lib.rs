@@ -28,7 +28,7 @@ mod options;
 mod report;
 mod stats;
 
-pub use budget::{BudgetError, Budgets};
+pub use budget::{BudgetError, Budgets, this_platform};
 pub use measure::{BenchPlugin, Finished, Scene, StillLoading};
 pub use options::{BenchOptions, OptionError};
 pub use report::{ChipKind, Graphics, NOT_MEASURED, QualityTier, Report};

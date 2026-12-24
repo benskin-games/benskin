@@ -63,16 +63,16 @@ impl Known {
             }
             // The nearest of the points in the middle of the road.
             let along = (place.along / RIDDEN_EVERY).round() * RIDDEN_EVERY;
-            let middle =
-                if street.is_across() { (along, street.from.1) } else { (street.from.0, along) };
+            let middle = street.point(along.clamp(0.0, street.length()), 0.0);
             self.ridden.insert(point(middle));
             if is_main(street) || self.has(street) {
                 continue;
             }
-            let crossings = map.streets.iter().filter_map(|other| street.crossing(other));
-            let far = |at: (f32, f32)| (at.0 - x).hypot(at.1 - z) > FOUND_AFTER;
-            if crossings.into_iter().all(far) {
-                self.found.push((street.from, street.to));
+            let mut crossings = map.crossings().into_iter().filter(|at| street.passes(*at));
+            if crossings.all(|at| (at.0 - x).hypot(at.1 - z) > FOUND_AFTER) {
+                // Whoever rides a part of a lane that bends knows where the rest goes.
+                let lane = map.streets.iter().filter(|part| part.lane == street.lane);
+                self.found.extend(lane.map(|part| (part.from, part.to)));
             }
         }
         if self.picked().is_some_and(|(to_x, to_z)| (to_x - x).hypot(to_z - z) < REACHED) {
@@ -165,7 +165,7 @@ mod tests {
     use super::*;
 
     /// On the quiet street, far from its crossings.
-    const QUIET: (f32, f32) = (-120.0, 30.0);
+    const QUIET: (f32, f32) = (-124.0, 4.0);
 
     fn roads(map: &Map, known: &Known) -> (usize, usize) {
         let count =
@@ -182,8 +182,11 @@ mod tests {
     fn a_ride_through_a_shortcut_finds_that_one_only_once() {
         let (map, mut known) = (Map::first(1), Known::default());
         assert!(known.ride(&map, QUIET.0, QUIET.1));
-        assert!(!known.ride(&map, QUIET.0, QUIET.1 - 2.0), "nothing new");
-        assert_eq!((roads(&map, &known), known.shortcuts()), ((4, 1), 1));
+        assert!(!known.ride(&map, QUIET.0, QUIET.1 - 1.0), "nothing new");
+        // The whole lane, with each of its parts.
+        let lane = map.streets.iter().find(|street| street.passes(QUIET)).unwrap().lane;
+        let parts = map.streets.iter().filter(|street| street.lane == lane).count();
+        assert_eq!((roads(&map, &known), known.shortcuts()), ((4, parts), parts));
     }
 
     #[test]
@@ -231,7 +234,7 @@ mod tests {
                 known.ride(&map, mix(street.from.0, street.to.0), mix(street.from.1, street.to.1));
             }
         }
-        assert_eq!(roads(&map, &known), (4, 5));
+        assert_eq!(roads(&map, &known), (4, map.streets.len() - 4));
     }
 
     #[test]

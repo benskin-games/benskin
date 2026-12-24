@@ -1,44 +1,76 @@
 # Quality
 
-Benskin runs at one of three quality tiers:
+The player picks one of three quality tiers. What a tier draws depends on the platform:
+a computer draws more on `low` than a phone does, and a browser draws the least.
 
-| Tier | Anti-aliasing | Shadows | Shadow map | Cascades | Street lamps lit at once | Drops in each block of rain | Splashes and puffs of dust at once |
-|---|---|---|---|---|---|---|---|
-| `low` | off | off | 1024 | 1 | 2 | 50 | 96 |
-| `medium` | 2 samples | under a strong sun, and in the evening | 2048 | 2 | 4 | 80 | 160 |
-| `high` | 4 samples | under a strong sun, and in the evening | 4096 | 4 | 6 | 120 | 256 |
+| Tier | Browser | Phone | Computer |
+|---|---|---|---|
+| `low` | Least | Light | Medium |
+| `medium` | Medium | Medium | Strong |
+| `high` | Strong | Strong | Full |
 
-Some graphics chips do not offer 2 samples: `medium` then turns
+A browser on a computer counts as a browser. The code asks for the level, never for the tier:
+`QualityChoice::level` in `crates/game/src/quality.rs`.
+
+| Level | Anti-aliasing | Shadows | Shadow map | Cascades | Shadows reach | Street lamps lit at once | Bulbs of shops and stalls lit at once | Drops in each block of rain | Splashes and puffs of dust at once |
+|---|---|---|---|---|---|---|---|---|---|
+| Least | off | off | 1024 | 1 | - | 1 | 1 | 30 | 48 |
+| Light | off | off | 1024 | 1 | - | 2 | 2 | 50 | 96 |
+| Medium | 2 samples | under a strong sun, and in the evening | 2048 | 2 | 25 m | 4 | 6 | 80 | 160 |
+| Strong | 4 samples | under a strong sun, and in the evening | 4096 | 4 | 25 m | 6 | 10 | 120 | 256 |
+| Full | 4 samples | under a strong sun, and in the evening | 4096 | 4 | 60 m | 10 | 16 | 180 | 384 |
+
+Some graphics chips do not offer 2 samples: Medium then turns
 anti-aliasing off.
 
-Shadows reach 25 metres on every tier. The evening casts them from 16:00 until the sun sets at 18:30.
+The evening casts shadows from 16:00 until the sun sets at 18:30.
 The moon and the lamps cast none. The browser draws one cascade at most.
 
-Every tier shows the wet street, the rings on the puddles and the dust. The rules of the weather are
-the same on all of them.
+Every level shows the light that the ground sends back to walls, and the pale horizon.
 
-On `low`, the people, the animals and the handcart that cross the street are plain shapes beyond 40
-metres. Nearer, light copies with about half the triangles show everyone but the goats and the cart.
-The other tiers always draw the whole models.
+Every level shows a soft glow around each lamp and each bulb, also around those that light nothing.
+
+Every level shows the wet street, the dust, and puddles with waves, mud and rings. From Medium up,
+the water has finer waves, and mirrors clouds and a row of houses. The rules of the weather are the
+same on all of them.
+
+On Least and Light, the people, the animals and the handcart that cross the street are plain shapes
+beyond 40 metres. Nearer, light copies with about half the triangles show everyone but the goats and
+the cart. The other levels always draw the whole models.
 
 Each building, tree and pole has three looks: its whole model, its main parts, and its largest parts.
-The tier says from how far each one shows:
+The level says from how far each one shows:
 
-| Tier | Whole building | Main parts of a building | Whole goods, tree or pole | Main parts of them |
+| Level | Whole building | Main parts of a building | Whole goods, tree or pole | Main parts of them |
 |---|---|---|---|---|
-| `low` | up to 20 m | up to 90 m | up to 5 m | up to 35 m |
-| `medium` | up to 60 m | up to 180 m | up to 40 m | up to 110 m |
-| `high` | up to 140 m | up to 440 m | up to 80 m | up to 250 m |
+| Least | up to 14 m | up to 65 m | up to 4 m | up to 25 m |
+| Light | up to 16 m | up to 78 m | up to 5 m | up to 35 m |
+| Medium | up to 60 m | up to 180 m | up to 40 m | up to 110 m |
+| Strong | up to 140 m | up to 440 m | up to 80 m | up to 250 m |
+| Full | up to 280 m | up to 880 m | up to 160 m | up to 500 m |
 
-On `low`, the parts of the map more than 270 m away show no buildings.
+Tufts of grass stand around the camera, closer to each other on the higher levels. Least and Light
+show no stones beside the roads.
 
-`low` is the tier that must hold 60 frames per second on the reference phone. No phone has
-measured it yet.
+| Level | Tufts up to |
+|---|---|
+| Least | 18 m |
+| Light | 22 m |
+| Medium | 50 m |
+| Strong | 70 m |
+| Full | 90 m |
+
+On Least and Light, the parts of the map more than 250 m away show no buildings. Bushes
+show up to 90 m on Least and up to 110 m on Light. A vehicle shows a light copy up to 30 m on Least
+and up to 40 m on Light, and plain boxes farther away.
+
+`low` is the tier that must hold 60 frames per second on the lowest device of each platform. No
+phone and no computer with integrated graphics has measured it yet.
 
 ## Pick a tier
 
-The first start asks the player for a tier, before the first ride. It suggests `low` in the browser
-and `medium` elsewhere, so one touch on the button to play is enough. A button there changes the
+The first start asks the player for a tier, before the first ride. It suggests `medium` on a
+computer and `low` elsewhere, so one touch on the button to play is enough. A button there changes the
 language, and another opens [all the settings](layout.md#the-settings-page). The next starts do not ask.
 
 Later, the player picks another tier on [the settings page](layout.md#the-settings-page) or with a

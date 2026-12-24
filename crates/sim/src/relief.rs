@@ -3,7 +3,9 @@
 //! Everything comes from a seed. The height uses no function that machines round differently, such
 //! as a sine, so the same seed gives the same street everywhere. Lengths are in metres.
 
-use crate::map::{Area, HALF_WIDTH, Map, STRIP, Street, WORN, quality, smooth};
+use crate::map::{
+    Area, BumpKind, HALF_WIDTH, Map, STRIP, SpeedBump, Street, WORN, quality, smooth,
+};
 
 /// Distance between two swells of the ground.
 const SWELL_LENGTH: f32 = 11.0;
@@ -41,15 +43,21 @@ const ASPHALT: [f32; 3] = [1.3, ASPHALT_FROM, -1.2];
 /// middle. The yards behind are level.
 const MAIN_SIDES: (f32, f32) = (19.0, STRIP);
 /// The same for the other streets.
-const SIDES: (f32, f32) = (6.0, SIDE_STREET);
+const SIDES: (f32, f32) = (5.0, SIDE_STREET);
 /// Half the width of the uneven ground of a street that is not a main one.
-pub const SIDE_STREET: f32 = 10.0;
+/// Its houses start there.
+pub const SIDE_STREET: f32 = 8.0;
 /// Another street starts beside the road of the main street, between these distances.
 const LEAVES_THE_MAIN_ROAD: (f32, f32) = (6.0, 9.0);
 
 /// Around a speed bump, the ground is level up to the first distance, and rough again after the
 /// second.
 const LEVEL_AROUND_A_BUMP: (f32, f32) = (1.5, 8.0);
+/// How far across the street the ground is level there, from the middle of the bump.
+const LEVEL_BESIDE_A_BUMP: f32 = 10.0;
+/// Whoever built a bump put asphalt around it: all of it up to the first distance along the
+/// street, and none after the second.
+const ASPHALT_AROUND_A_BUMP: (f32, f32) = (1.9, 3.1);
 /// The same around a hole that holds water, as a share of the size of the hole.
 const LEVEL_AROUND_WATER: (f32, f32) = (1.0, 2.0);
 
@@ -94,6 +102,10 @@ pub struct Cover {
     pub dust: f32,
     /// Distance from the middle of the nearest road, up to [`Cover::FAR_ACROSS`].
     pub across: f32,
+    /// The same, but negative on one side of the road.
+    pub side: f32,
+    /// Place along the nearest road.
+    pub along: f32,
     /// How well the road is cared for, from 0 to 1. It is 0 where two roads meet.
     pub kept: f32,
 }
@@ -157,7 +169,7 @@ impl Hole {
 pub struct Relief {
     seed: Option<u32>,
     holes: Vec<Hole>,
-    bumps: Vec<f32>,
+    bumps: Vec<SpeedBump>,
     /// The streets of the map. Without any, the ground is one endless worn street.
     streets: Vec<Street>,
     /// Whether this is a part of a map, where a place far from every street is a level yard.
@@ -171,17 +183,16 @@ impl Relief {
         Self::default()
     }
 
-    /// The uneven ground of a street. It is level around each speed bump, given by its place along
-    /// the street.
+    /// The uneven ground of a street. It is level around each speed bump.
     #[must_use]
-    pub fn uneven(seed: u32, bumps: Vec<f32>) -> Self {
+    pub fn uneven(seed: u32, bumps: Vec<SpeedBump>) -> Self {
         Self { seed: Some(seed), bumps, ..Self::default() }
     }
 
-    /// The ground of every street of a map, with speed bumps on the main street.
+    /// The ground of every street of a map.
     #[must_use]
-    pub fn of(map: &Map, bumps: Vec<f32>) -> Self {
-        Self { streets: map.streets.clone(), ..Self::uneven(map.seed, bumps) }
+    pub fn of(map: &Map) -> Self {
+        Self { streets: map.streets.clone(), ..Self::uneven(map.seed, map.bumps.clone()) }
     }
 
     /// The same ground inside `area`, faster to ask: it forgets what is too far to matter there.
@@ -195,7 +206,7 @@ impl Relief {
         let asked = area.grown(ASKED_AROUND + holes.iter().map(reach).fold(0.0, f32::max));
         let near = |street: &&Street| {
             let far = if street.main { STRIP } else { SIDE_STREET };
-            street.area(0.0).grown(far).overlaps(&asked)
+            street.area(0.0).grown(far).overlaps(asked)
         };
         Self {
             holes,
@@ -253,25 +264,38 @@ impl Relief {
     /// The same as [`Relief::surface`] without the holes, for a picture of the ground.
     #[must_use]
     pub fn cover(&self, x: f32, z: f32) -> Cover {
-        let bare = Cover { asphalt: -EDGE_SEEN, dust: 1.0, across: Cover::FAR_ACROSS, kept: 0.0 };
+        let far = Cover::FAR_ACROSS;
+        let bare =
+            Cover { asphalt: -EDGE_SEEN, dust: 1.0, across: far, side: far, along: 0.0, kept: 0.0 };
         let Some(seed) = self.seed else { return bare };
         let quality = self.quality(x, z);
         let from = by_quality(ASPHALT, quality) + ASPHALT_EDGE / 2.0;
-        let (mut asphalt, mut nearest, mut second) = (-EDGE_SEEN, bare.across, bare.across);
+        let (mut asphalt, mut nearest, mut second) = (-EDGE_SEEN, far, far);
+        let (mut side, mut along) = (bare.side, bare.along);
         for road in self.roads(x, z) {
             let patch = (patch(seed, road.across, road.along) - from) * EDGE_FROM_NOISE;
-            let side = ASPHALT_HALF_WIDTH - 0.5 - road.across.abs();
+            let inside = ASPHALT_HALF_WIDTH - 0.5 - road.across.abs();
             let share = (road.share - 0.5) * EDGE_FROM_SHARE;
-            asphalt = asphalt.max(patch.min(side).min(share));
+            asphalt = asphalt.max(patch.min(inside).min(share));
             // Beside another road, the middle of this one goes away little by little.
-            let across = road.across.abs() + (1.0 - road.share) * Cover::FAR_ACROSS;
+            let across = road.across.abs() + (1.0 - road.share) * far;
+            if across < nearest {
+                (side, along) = (across.copysign(road.across), road.along);
+            }
             (nearest, second) = (nearest.min(across), second.min(across.max(nearest)));
+        }
+        for (across, along) in self.built_bumps(x, z) {
+            let (whole, none) = ASPHALT_AROUND_A_BUMP;
+            let ahead = f32::midpoint(whole, none) - along;
+            asphalt = asphalt.max(ahead.min(ASPHALT_HALF_WIDTH - 0.5 - across));
         }
         let (beside, away) = KEPT_BESIDE_A_ROAD;
         Cover {
             asphalt: asphalt.min(EDGE_SEEN),
             dust: dust(seed, x, z),
             across: nearest,
+            side,
+            along,
             kept: smooth(KEPT.0, KEPT.1, quality) * smooth(beside, away, second),
         }
     }
@@ -309,7 +333,10 @@ impl Relief {
             return 0.0;
         }
         let (level, rough) = LEVEL_AROUND_A_BUMP;
-        let share = self.bumps.iter().map(|bump| smooth(level, rough, (z - bump).abs()));
+        let share = self.bumps.iter().map(|bump| {
+            let (across, along) = bump.locate(x, z);
+            smooth(level, rough, along.max(across - LEVEL_BESIDE_A_BUMP))
+        });
         let share = share.fold(1.0, f32::min);
         let swell = SWELL_HEIGHT * noise(seed, x / SWELL_LENGTH, z / SWELL_LENGTH);
         let bumps = ROUGH_HEIGHT * noise(seed ^ 0x17, x / ROUGH_LENGTH, z / ROUGH_LENGTH);
@@ -350,7 +377,7 @@ impl Relief {
         let others = others.filter_map(move |street| {
             let place = street.locate(x, z);
             // Another place in the noise, or two streets would have the same patches.
-            let along = place.along + 977.0 + street.from.1 + street.from.0;
+            let along = street.before + place.along + 977.0 + 131.0 * f32::from(street.lane);
             let ends = 1.0 - smooth(0.0, HALF_WIDTH, place.beyond);
             let road = Road { share: away * ends, across: place.across, along };
             (place.beyond < HALF_WIDTH).then_some(road)
@@ -374,7 +401,17 @@ impl Relief {
     /// How much of the asphalt remains: 0 for none, 1 for its full height.
     fn asphalt(&self, seed: u32, quality: f32, x: f32, z: f32) -> f32 {
         let from = by_quality(ASPHALT, quality);
-        self.on_the_roads(x, z, |across, along| asphalt(seed, from, across, along))
+        let road = self.on_the_roads(x, z, |across, along| asphalt(seed, from, across, along));
+        self.built_bumps(x, z).fold(road, |most, (across, along)| {
+            let (whole, none) = ASPHALT_AROUND_A_BUMP;
+            most.max(asphalt_side(across) * (1.0 - smooth(whole, none, along)))
+        })
+    }
+
+    /// How far `x`, `z` is across and along the street from each bump that is made of asphalt.
+    fn built_bumps(&self, x: f32, z: f32) -> impl Iterator<Item = (f32, f32)> {
+        let built = self.bumps.iter().filter(|bump| bump.kind == BumpKind::Built);
+        built.map(move |bump| bump.locate(x, z))
     }
 }
 
@@ -403,8 +440,12 @@ fn asphalt(seed: u32, from: f32, x: f32, z: f32) -> f32 {
     if x.abs() > ASPHALT_HALF_WIDTH {
         return 0.0;
     }
-    let side = 1.0 - smooth(ASPHALT_HALF_WIDTH - 1.0, ASPHALT_HALF_WIDTH, x.abs());
-    side * smooth(from, from + ASPHALT_EDGE, patch(seed, x, z))
+    asphalt_side(x) * smooth(from, from + ASPHALT_EDGE, patch(seed, x, z))
+}
+
+/// How much of the asphalt remains at this distance from the middle of the road, at most.
+fn asphalt_side(across: f32) -> f32 {
+    1.0 - smooth(ASPHALT_HALF_WIDTH - 1.0, ASPHALT_HALF_WIDTH, across.abs())
 }
 
 /// The noise that decides where asphalt remains on a road.
@@ -418,7 +459,7 @@ fn dust(seed: u32, x: f32, z: f32) -> f32 {
 }
 
 /// Smooth noise between -1 and 1, with one random value on each whole number.
-fn noise(seed: u32, x: f32, z: f32) -> f32 {
+pub(crate) fn noise(seed: u32, x: f32, z: f32) -> f32 {
     let (left, back) = (x.floor(), z.floor());
     let (across, along) = (smooth(0.0, 1.0, x - left), smooth(0.0, 1.0, z - back));
     let corner = |dx: f32, dz: f32| random(seed, (left + dx) as i32, (back + dz) as i32);
@@ -462,7 +503,7 @@ mod tests {
         depth: 0.06,
         holds_water: false,
     };
-    const BUMP: f32 = -20.0;
+    const BUMP: SpeedBump = SpeedBump { kind: BumpKind::Built, at: (0.0, -20.0), is_across: false };
 
     fn street(seed: u32) -> Relief {
         Relief::uneven(seed, vec![BUMP]).with_holes(vec![DIP, POTHOLE])
@@ -556,8 +597,18 @@ mod tests {
     #[test]
     fn the_ground_is_level_around_a_speed_bump() {
         let relief = street(7);
-        let near = places().filter(|(_, z)| (z - BUMP).abs() < LEVEL_AROUND_A_BUMP.0);
+        let near = places().filter(|(_, z)| (z - BUMP.at.1).abs() < LEVEL_AROUND_A_BUMP.0);
         assert!(near.into_iter().all(|(x, z)| relief.height(x, z) == 0.0));
+    }
+
+    /// Or a bump of asphalt would stand on bare earth.
+    #[test]
+    fn asphalt_lies_around_a_bump_that_was_built() {
+        let relief = street(7);
+        for (x, z) in places().filter(|(x, z)| x.abs() < 4.3 && (z - BUMP.at.1).abs() < 2.4) {
+            assert_eq!(relief.surface(x, z), Surface::Asphalt, "at {x}, {z}");
+            assert!(relief.cover(x, z).asphalt > 0.0, "at {x}, {z}");
+        }
     }
 
     #[test]
@@ -585,7 +636,7 @@ mod tests {
     /// The picture draws the edges from `cover`, and the dust of the wheels comes from `surface`.
     #[test]
     fn the_cover_changes_where_the_surface_does() {
-        let relief = Relief::of(&map(), Vec::new());
+        let relief = Relief::of(&map());
         let (mut places, mut wrong) = (0, 0);
         for step in 0..120_000u32 {
             let (x, z) = ((step % 380) as f32 - 189.7, (step / 380) as f32 * 3.1 - 700.0);
@@ -604,7 +655,7 @@ mod tests {
 
     #[test]
     fn good_roads_look_cared_for_except_where_they_meet() {
-        let relief = Relief::of(&map(), Vec::new());
+        let relief = Relief::of(&map());
         let kept = |x: f32, z: f32| relief.cover(x, z).kept;
         assert_eq!(kept(60.0, -150.0), 1.0, "the heavy axis");
         assert_eq!(kept(0.0, -450.0), 1.0, "the road out");
@@ -637,7 +688,8 @@ mod tests {
     /// The street of the older rides did not change when the map came.
     #[test]
     fn the_worn_main_street_is_the_endless_worn_street() {
-        let (map, street) = (Relief::of(&map(), vec![BUMP]), Relief::uneven(21, vec![BUMP]));
+        let map = Map { bumps: vec![BUMP], ..map() };
+        let (map, street) = (Relief::of(&map), Relief::uneven(21, vec![BUMP]));
         for step in 0..5_000i16 {
             let (x, z) = (f32::from(step % 21) * 0.5 - 5.0, 280.0 - f32::from(step) * 0.11);
             assert_eq!(map.height(x, z), street.height(x, z), "at {x}, {z}");
@@ -647,7 +699,7 @@ mod tests {
 
     #[test]
     fn a_part_of_the_ground_is_like_the_whole() {
-        let whole = Relief::of(&map(), vec![BUMP]).with_holes(vec![DIP, POTHOLE]);
+        let whole = Relief::of(&map()).with_holes(vec![DIP, POTHOLE]);
         for middle in [(0.0, -50.0), (0.0, -150.0), (120.0, 90.0), (60.0, 10.0), (0.0, -620.0)] {
             let area = Area::around(middle, (30.0, 10.0));
             let part = whole.within(&area);
@@ -669,7 +721,7 @@ mod tests {
 
     #[test]
     fn a_bad_street_shakes_more_than_a_good_one_and_has_no_asphalt() {
-        let relief = Relief::of(&map(), Vec::new());
+        let relief = Relief::of(&map());
         let (good, bad) = (shakes(&relief, -150.0), shakes(&relief, 90.0));
         assert!(bad > 1.8 * good, "{bad} and {good} m for each metre");
         let asphalt = |z: f32| {
@@ -682,7 +734,7 @@ mod tests {
 
     #[test]
     fn the_ground_of_the_map_has_no_step() {
-        let relief = Relief::of(&map(), Vec::new());
+        let relief = Relief::of(&map());
         for step in 0..60_000u32 {
             let (x, z) = ((step % 379) as f32 - 189.3, (step / 379) as f32 * 2.51 - 199.0);
             for (dx, dz) in [(0.01, 0.0), (0.0, 0.01)] {
@@ -694,8 +746,8 @@ mod tests {
 
     #[test]
     fn yards_are_level() {
-        let relief = Relief::of(&map(), Vec::new());
-        for (x, z) in [(60.0, 10.0), (-60.0, -90.0), (160.0, -30.0), (31.0, 0.0), (60.0, 79.0)] {
+        let relief = Relief::of(&map());
+        for (x, z) in [(60.0, 10.0), (-60.0, -90.0), (160.0, 30.0), (31.0, 0.0), (60.0, 79.0)] {
             assert_eq!(relief.height(x, z), 0.0, "at {x}, {z}");
         }
     }

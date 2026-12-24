@@ -576,6 +576,8 @@ impl View {
 
 type OnTheMap = (&'static mut UiTransform, &'static mut Visibility);
 type OfNames = (Without<Sign>, Without<Aim>);
+/// Where the streets meet, once a name needs it.
+type Crossings = Option<Vec<(f32, f32)>>;
 
 /// Moves the map under the driver, and the signs with it.
 fn draw(
@@ -584,7 +586,7 @@ fn draw(
     (bike, clients): (Single<&Transform, With<Bike>>, Query<&GoesTo>),
     (map, mut papers): (Single<&MaterialNode<Paper>>, ResMut<Assets<Paper>>),
     mut signs: Query<(&Sign, OnTheMap)>,
-    mut names: Query<(&StreetName, OnTheMap), OfNames>,
+    (mut names, mut crossings): (Query<(&StreetName, OnTheMap), OfNames>, Local<Crossings>),
     mut aim: Query<&mut Visibility, (With<Aim>, Without<Sign>)>,
 ) {
     let whole = page.shows_map();
@@ -652,8 +654,8 @@ fn draw(
         });
         let at = street.and_then(|street| {
             let ends = [street.from, street.to].map(|end| view.place(Vec2::from(end)));
-            let others = town.0.streets.iter().filter(|other| found.0.road(other).is_some());
-            let crossings = others.filter_map(|other| street.crossing(other)).map(Vec2::from);
+            let crossings = crossings.get_or_insert_with(|| town.0.crossings()).iter();
+            let crossings = crossings.filter(|at| street.passes(**at)).copied().map(Vec2::from);
             let busy: Vec<Vec2> = crossings.chain([driver]).map(|at| view.place(at)).collect();
             let letters = street.name?.chars().count() as f32;
             // The plates at the top and at the bottom would hide a name there.
@@ -662,7 +664,7 @@ fn draw(
         });
         visibility.set_if_neq(seen(at.is_some()));
         let (Some(at), Some(street)) = (at, street) else { continue };
-        let turn = if street.is_across() { 0.0 } else { -std::f32::consts::FRAC_PI_2 };
+        let turn = upright(Vec2::from(street.ahead()));
         place.set_if_neq(UiTransform {
             translation: Val2::px(at.x, at.y),
             rotation: Rot2::radians(turn),
@@ -672,6 +674,12 @@ fn draw(
     for mut visibility in &mut aim {
         visibility.set_if_neq(seen(whole && large.aims));
     }
+}
+
+/// How far to turn words so that they follow a road, and nobody reads them upside down.
+fn upright(along: Vec2) -> f32 {
+    let along = if along.x > 1e-3 || along.x > -1e-3 && along.y < 0.0 { along } else { -along };
+    along.to_angle()
 }
 
 /// Where the name of a street has room on the part of the street that shows: clear of what is
@@ -789,6 +797,19 @@ mod tests {
         let moved = name_place(street, 150.0, &[Vec2::new(0.0, 140.0)]);
         assert!(moved.is_some_and(|at| at.y < 0.0), "{moved:?}");
         assert_eq!(name_place((Vec2::ZERO, Vec2::X * 180.0), 150.0, &[]), None);
+    }
+
+    #[test]
+    fn a_name_follows_its_road_and_is_never_upside_down() {
+        for turn in 0_u8..36 {
+            let road = Vec2::from_angle(f32::from(turn) * 10_f32.to_radians());
+            let words = Vec2::from_angle(upright(road));
+            assert!(words.perp_dot(road).abs() < 1e-3, "{road} {words}");
+            assert!(words.x > -1e-3, "{road} {words}");
+        }
+        for road in [Vec2::Y, Vec2::NEG_Y] {
+            assert_eq!(upright(road), -std::f32::consts::FRAC_PI_2);
+        }
     }
 
     #[test]
