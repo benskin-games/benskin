@@ -12,13 +12,15 @@ use std::{
 use avian3d::prelude::*;
 use benskin::{
     SimulationPlugin,
+    adapters::MemoryStore,
     bike::{Bike, Controls, Feel},
     ground::Shape,
     hud::{HudPlugin, Learned},
     look::{
-        Captured, Device, INVERT_KEY, Look, LookPlugin, LookSettings, LookSettingsStore,
-        MOUSE_TURN, MemoryLookStore, PITCH_UP, SPEED_KEY,
+        Captured, Device, INVERT_KEY, Look, LookPlugin, LookSettings, MOUSE_TURN, PITCH_UP,
+        SPEED_KEY,
     },
+    ports::TextStore,
     view::ViewPlugin,
 };
 use benskin_sim::{relief::Relief, riding::Handling};
@@ -45,11 +47,11 @@ const FRAME: Duration = Duration::from_millis(16);
 
 /// The whole game but its window, on flat ground.
 fn new_app() -> App {
-    new_app_with(MemoryLookStore::default())
+    new_app_with(MemoryStore::default())
 }
 
 /// The whole game with `store` for the look settings, on flat ground.
-fn new_app_with(store: impl LookSettingsStore) -> App {
+fn new_app_with(store: impl TextStore) -> App {
     let mut app = App::new();
     app.init_resource::<Assets<Mesh>>()
         .init_resource::<Assets<StandardMaterial>>()

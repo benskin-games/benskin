@@ -14,9 +14,9 @@ pub use camera::{Look, LookInput, step};
 pub use pad::{Pad, deadzone};
 pub(crate) use settings::LookChoice;
 use settings::Store;
-pub use settings::{
-    FileLookStore, LookSettings, LookSettingsStore, MemoryLookStore, platform_store,
-};
+pub use settings::{LookSettings, platform_store};
+
+use crate::ports::TextStore;
 
 /// Radians the camera turns per mouse pixel at normal speed.
 pub const MOUSE_TURN: f32 = 0.0016;
@@ -39,19 +39,19 @@ pub const INVERT_KEY: KeyCode = KeyCode::F4;
 
 /// Loads the saved look settings, and changes and saves them with F3 and F4.
 pub struct LookPlugin {
-    store: Arc<dyn LookSettingsStore>,
+    store: Arc<dyn TextStore>,
 }
 
 impl LookPlugin {
     /// The plugin keeping the player's look settings in `store`.
-    pub fn new(store: impl LookSettingsStore) -> Self {
+    pub fn new(store: impl TextStore) -> Self {
         Self { store: Arc::new(store) }
     }
 }
 
 impl Plugin for LookPlugin {
     fn build(&self, app: &mut App) {
-        let saved = self.store.load();
+        let saved = self.store.load().and_then(|text| LookSettings::from_text(&text));
         app.init_resource::<Look>()
             .insert_resource(saved.unwrap_or_default())
             .insert_resource(Store(Arc::clone(&self.store)))

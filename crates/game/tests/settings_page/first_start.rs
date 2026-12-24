@@ -4,7 +4,7 @@ use super::*;
 
 #[test]
 fn a_new_player_picks_a_tier_once_and_then_rides() {
-    let store = MemoryQualityStore::default();
+    let store = MemoryStore::default();
     let mut app = start(&store);
     assert!(asks_first(&app));
     assert!(app.world().resource::<Time<Virtual>>().is_paused());
@@ -15,22 +15,22 @@ fn a_new_player_picks_a_tier_once_and_then_rides() {
     frames(&mut app, 2);
     assert!(!asks_first(&app) && !app.world().resource::<Time<Virtual>>().is_paused());
     assert!(!words(&mut app).iter().any(|text| text == "Jouer"), "the screen is still there");
-    assert_eq!(store.load(), Some(Quality::High));
+    assert_eq!(store.load().as_deref(), Some("high"));
     assert!(!asks_first(&start(&store)));
 }
 
 #[test]
 fn one_key_keeps_the_suggested_tier() {
-    let store = MemoryQualityStore::default();
+    let store = MemoryStore::default();
     let mut app = start(&store);
     tap(&mut app, KeyCode::Enter);
     assert!(!asks_first(&app));
-    assert_eq!(store.load(), Some(Quality::Medium));
+    assert_eq!(store.load().as_deref(), Some("medium"));
 }
 
 #[test]
 fn the_first_start_speaks_english_too() {
-    let mut app = start(&MemoryQualityStore::default());
+    let mut app = start(&MemoryStore::default());
     assert!(words(&mut app).contains(&"Qualité de l’image".into()));
     press(&mut app, Press::OtherLanguage);
     frames(&mut app, 2);
