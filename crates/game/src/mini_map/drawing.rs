@@ -91,11 +91,17 @@ type OfNames = (Without<Sign>, Without<Aim>);
 /// Where the streets meet, once a name needs it.
 type Crossings = Option<Vec<(f32, f32)>>;
 
+/// Where a client on the bike goes, and which one it is.
+type Rides = (&'static GoesTo, &'static Seat);
+
+/// Where someone who waves wants to go, and where they are.
+type Waits = (&'static Asks, &'static Transform);
+
 /// Moves the map under the driver, and the signs with it.
 pub(super) fn draw(
     (page, town, found, dashboard): (Res<Page>, Res<Town>, Res<Found>, Res<Dashboard>),
     (large, window): (Res<Large>, Single<&Window, With<PrimaryWindow>>),
-    (player, clients, asking): (Player, Query<(&GoesTo, &Seat)>, Query<(&Asks, &Transform)>),
+    (player, clients, asking): (Player, Query<Rides>, Query<Waits>),
     (map, mut papers): (Single<&MaterialNode<Paper>>, ResMut<Assets<Paper>>),
     mut signs: Query<(&Sign, OnTheMap)>,
     (mut names, mut crossings): (Query<(&StreetName, OnTheMap), OfNames>, Local<Crossings>),
