@@ -74,7 +74,8 @@ impl Ways {
         let lamps = map.lamps().into_iter().map(|it| Area::around(it.at, (LAMP, LAMP)));
         let objects = map.objects();
         let poles = objects.iter().filter_map(Object::solid);
-        let alone = poles.chain(lamps).chain(others.iter().copied()).map(grown);
+        let vehicles = map.vehicles().into_iter().map(|it| it.area);
+        let alone = poles.chain(lamps).chain(vehicles).chain(others.iter().copied()).map(grown);
         Self {
             doors,
             ground: map.ground.clone(),
@@ -197,10 +198,10 @@ mod tests {
     }
 
     #[test]
-    fn from_every_street_people_reach_a_building_without_going_through_another_one() {
+    fn from_every_street_people_reach_a_building_around_houses_and_vehicles() {
         let map = Map::first(1);
         let (ways, homes) = ways(&map);
-        let buildings = map.buildings();
+        let (buildings, vehicles) = (map.buildings(), map.vehicles());
         for from in edges(&map) {
             if ways.walls.iter().any(|wall| wall.contains(from.0, from.1)) {
                 continue;
@@ -209,6 +210,8 @@ mod tests {
             let (x, z) = places[places.len() - 1];
             let home = homes.iter().find(|it| it.area.contains(x, z)).unwrap();
             for &(x, z) in &places {
+                let vehicle = vehicles.iter().find(|it| it.area.contains(x, z));
+                assert!(vehicle.is_none(), "{from:?} through {vehicle:?}");
                 let others = buildings.iter().filter(|it| !is_open(it.kind) && *it != home);
                 for other in others {
                     assert!(!other.area.contains(x, z), "{from:?} through {other:?}");
