@@ -81,10 +81,17 @@ impl Destinations {
             .min_by(|one, other| ahead(one).total_cmp(&ahead(other)))
     }
 
-    /// How far it is along the streets, in metres.
+    /// How far it is from one place to another along the streets, in metres.
+    #[must_use]
+    pub fn metres(&self, from: (f32, f32), to: (f32, f32)) -> f32 {
+        self.by_road(&self.beside(from), &self.beside(to))
+    }
+
     fn by_road(&self, from: &Beside, to: &Beside) -> f32 {
-        if from.streets.iter().any(|street| to.streets.contains(street)) {
-            return apart(from.at, to.at);
+        let same = from.streets.iter().filter(|street| to.streets.contains(street));
+        let straight = same.map(|&street| apart(&self.streets[street], from.at, to.at));
+        if let Some(metres) = straight.reduce(f32::min) {
+            return metres;
         }
         let over = |&(first, start): &(usize, f32)| {
             to.stops.iter().map(move |&(last, end)| start + self.ways[first][last] + end)
@@ -99,9 +106,13 @@ impl Destinations {
         };
         let streets = (0..self.streets.len()).filter(|&it| on(&self.streets[it], at, BESIDE));
         let streets: Vec<_> = streets.collect();
-        let meets = |stop| streets.iter().any(|&street| on(&self.streets[street], stop, 0.0));
-        let stops = self.stops.iter().enumerate().filter(|(_, stop)| meets(**stop));
-        let stops = stops.map(|(number, &stop)| (number, apart(at, stop))).collect();
+        let away = |stop: (f32, f32)| {
+            let passing = streets.iter().map(|&street| &self.streets[street]);
+            let passing = passing.filter(|street| street.passes(stop));
+            passing.map(|street| apart(street, at, stop)).reduce(f32::min)
+        };
+        let stops = self.stops.iter().enumerate();
+        let stops = stops.filter_map(|(number, &stop)| Some((number, away(stop)?))).collect();
         Beside { at, streets, stops }
     }
 }
@@ -113,7 +124,8 @@ fn ways(map: &Map, stops: &[(f32, f32)]) -> Vec<Vec<f32>> {
         if from == to {
             0.0
         } else if next[from].contains(&stops[to]) {
-            apart(stops[from], stops[to])
+            let ((x, z), (to_x, to_z)) = (stops[from], stops[to]);
+            (x - to_x).hypot(z - to_z)
         } else {
             f32::INFINITY
         }
@@ -134,9 +146,10 @@ fn ways(map: &Map, stops: &[(f32, f32)]) -> Vec<Vec<f32>> {
 /// Someone this far from the middle of a street is still beside it, in metres.
 const BESIDE: f32 = 12.0;
 
-/// How far two places are from each other on a map whose streets all go along `x` or `z`.
-fn apart(one: (f32, f32), other: (f32, f32)) -> f32 {
-    (one.0 - other.0).abs() + (one.1 - other.1).abs()
+/// How far a rider goes from one place beside this street to another one.
+fn apart(street: &Street, one: (f32, f32), other: (f32, f32)) -> f32 {
+    let (one, other) = (street.locate(one.0, one.1), street.locate(other.0, other.1));
+    (one.along - other.along).abs() + (one.across - other.across).abs()
 }
 
 /// Whether someone can live, work or shop there.
@@ -152,11 +165,7 @@ fn front(map: &Map, (x, z): (f32, f32)) -> Option<(f32, f32)> {
         .filter(|(_, place)| place.beyond == 0.0)
         .min_by(|(_, one), (_, other)| one.across.abs().total_cmp(&other.across.abs()))?;
     let across = (HALF_WIDTH - FROM_THE_EDGE) * place.across.signum();
-    Some(if street.is_across() {
-        (place.along, street.from.1 + across)
-    } else {
-        (street.from.0 + across, place.along)
-    })
+    Some(street.point(place.along, across))
 }
 
 #[cfg(test)]
@@ -170,10 +179,6 @@ mod tests {
     /// Where people wave: beside the main street and the road out.
     fn pickups() -> impl Iterator<Item = (f32, f32)> {
         (-850_i16..=290).step_by(10).map(|z| (6.0, f32::from(z)))
-    }
-
-    fn metres(places: &Destinations, from: (f32, f32), to: (f32, f32)) -> f32 {
-        places.by_road(&places.beside(from), &places.beside(to))
     }
 
     const ROLLS: [f32; 5] = [0.0, 0.25, 0.5, 0.75, 0.999];
@@ -196,7 +201,7 @@ mod tests {
         let (places, mut all) = (destinations(), Vec::new());
         for from in pickups().filter(|(_, z)| *z > -200.0) {
             for roll in ROLLS {
-                let metres = metres(&places, from, places.choose(from, roll).unwrap());
+                let metres = places.metres(from, places.choose(from, roll).unwrap());
                 assert!((SHORTEST..=LONGEST).contains(&metres), "{metres} m from {from:?}");
                 all.push(metres);
             }
@@ -209,7 +214,7 @@ mod tests {
     fn nobody_on_the_road_out_asks_for_a_very_short_or_long_ride() {
         let places = destinations();
         for from in pickups() {
-            let metres = metres(&places, from, places.choose(from, 0.5).unwrap());
+            let metres = places.metres(from, places.choose(from, 0.5).unwrap());
             assert!((70.0..=250.0).contains(&metres), "{metres} m from {from:?}");
         }
     }
@@ -232,9 +237,12 @@ mod tests {
     fn the_way_follows_the_streets() {
         let places = destinations();
         // Along the main street, then along the axis.
-        assert_eq!(metres(&places, (0.0, 0.0), (100.0, -150.0)), 250.0);
-        assert_eq!(metres(&places, (0.0, 0.0), (0.0, -100.0)), 100.0);
-        // From the quiet street to the homes on the other side.
-        assert_eq!(metres(&places, (-120.0, -100.0), (120.0, -100.0)), 340.0);
+        assert_eq!(places.metres((0.0, 0.0), (100.0, -150.0)), 250.0);
+        assert_eq!(places.metres((0.0, 0.0), (0.0, -100.0)), 100.0);
+        // From the axis to the homes in the east.
+        assert_eq!(places.metres((-60.0, -150.0), (120.0, -100.0)), 230.0);
+        // A lane that bends is longer than the straight line between its ends.
+        let around = places.metres((-120.0, 90.0), (-112.0, -30.0));
+        assert!((125.0..130.0).contains(&around), "{around}");
     }
 }

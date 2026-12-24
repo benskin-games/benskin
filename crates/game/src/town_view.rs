@@ -1,18 +1,21 @@
 //! Shows the town with its models. Each thing has three looks, from its whole model down to its
 //! largest parts, and shows one of them by its distance. Their colours are in their corners, so
-//! they all share one material and no texture.
+//! they all share one material and no texture. Only a vehicle has a texture, except from far.
 //!
 //! The far looks of what people built are always there, joined into a few large meshes: a draw call
 //! for each kind of house would be too many. The parts of a far look are also in the nearer looks,
 //! at the same place and of the same colour, so nobody sees both.
 
-use std::collections::{BTreeMap, HashMap};
+use std::{
+    collections::{BTreeMap, HashMap},
+    f32::consts::FRAC_PI_2,
+};
 
 use benskin_sim::{map::Map, quality::Level};
 use bevy::{
     asset::RenderAssetUsages,
     camera::visibility::VisibilityRange,
-    gltf::{Gltf, GltfLoaderSettings, GltfMaterial, GltfMesh},
+    gltf::{Gltf, GltfLoaderSettings, GltfMaterial, GltfMesh, GltfNode},
     light::NotShadowCaster,
     prelude::*,
 };
@@ -23,8 +26,9 @@ use crate::{
     parts::Workshop,
     purse::{self, Kiosk},
     quality::QualityChoice,
+    sky::{self, StreetLight},
     soup::{Soup, Spare},
-    town::{self, Built, Edition, Placed},
+    town::{self, Built, Edition, Parked, Placed},
     town_look::{Look, Part, Reach},
     work::Work,
 };
@@ -33,15 +37,21 @@ use crate::{
 const REGION: f32 = 130.0;
 /// How far away the middle of such a part shows on the light levels, in metres. `town.rs` lets things
 /// go at about the same distance.
-const FAR_WHEN_LIGHT: f32 = 270.0;
+const FAR_WHEN_LIGHT: f32 = 250.0;
 /// Farther than the camera sees, in metres.
 const OUT_OF_SIGHT: f32 = 2_000.0;
 /// What the main parts of a house do without: undersides below the eyes of a rider, and edges that
 /// are thinner than a pixel.
 const NEARER: Spare = Spare::Edges { thin: 0.04, under: 1.5 };
-/// What the largest parts do without, 90 metres away or more: every underside, and the edges of
+/// What the largest parts do without, 78 metres away or more: every underside, and the edges of
 /// every board.
 const FAR: Spare = Spare::Edges { thin: 0.25, under: f32::MAX };
+/// The cloth of a parasol is higher than this, in metres.
+const CLOTH: f32 = 1.72;
+/// How much light comes through the cloth of a parasol, right above its bulb.
+const THROUGH_THE_CLOTH: f32 = 2.6;
+/// Farther than this, only the glow of its bulb shows, in metres. Each cloth is a draw call.
+const CLOTH_SHINES_UP_TO: f32 = 120.0;
 /// What stands in for a missing model.
 const PLAIN: Color = Color::srgb_u8(0xb9, 0xb2, 0xa6);
 
@@ -57,6 +67,7 @@ impl Plugin for TownViewPlugin {
                 make.run_if(resource_exists::<Making>),
                 name_the_looks,
                 dress.run_if(resource_exists::<Looks>),
+                light_the_cloth.after(sky::light_the_street),
                 follow_the_tier.run_if(resource_exists_and_changed::<QualityChoice>).after(dress),
             )
                 .chain(),
@@ -72,11 +83,21 @@ pub(crate) struct Files(HashMap<&'static str, Handle<Gltf>>);
 #[derive(Resource)]
 pub(crate) struct Making(Option<Work<Made>>);
 
+/// The whole model and the light copy of something with a texture, and that texture.
+struct Textured {
+    meshes: [Mesh; 2],
+    texture: Handle<Image>,
+}
+
 /// What the models give.
 struct Made {
     looks: HashMap<Look, [Mesh; 3]>,
+    /// The light that comes through the parasols.
+    cloth: HashMap<Look, Mesh>,
     /// The far looks of what people built, for each part of the map, and the middle of that part.
     far: Vec<(Region, Mesh)>,
+    /// The textures of the looks that have one.
+    textures: HashMap<Look, Handle<Image>>,
 }
 
 /// The meshes of each look, from near to far, and the material that they share.
@@ -84,7 +105,16 @@ struct Made {
 struct Looks {
     meshes: HashMap<Look, [Handle<Mesh>; 3]>,
     paint: Handle<StandardMaterial>,
+    cloth: HashMap<Look, Handle<Mesh>>,
+    /// Adds light to what is behind it.
+    shine: Handle<StandardMaterial>,
+    /// The materials of the looks that have a texture.
+    textured: HashMap<Look, Handle<StandardMaterial>>,
 }
+
+/// The light that comes through a parasol at night.
+#[derive(Component)]
+struct LitCloth;
 
 /// The far looks of all that people built in one part of the map.
 #[derive(Component)]
@@ -99,26 +129,32 @@ fn load(mut commands: Commands, assets: Res<AssetServer>) {
         Part::Model(name, _) => Some(name),
         Part::Plain(..) => None,
     });
-    let files = names.map(|name| {
-        // The graphics chip never needs these files: only what is made of them.
+    let open = |name, materials| {
+        // The graphics chip never needs these meshes: only what is made of them.
         let file = assets
             .load_builder()
-            .with_settings(|settings: &mut GltfLoaderSettings| {
+            .with_settings(move |settings: &mut GltfLoaderSettings| {
                 settings.load_meshes = RenderAssetUsages::MAIN_WORLD;
-                settings.load_materials = RenderAssetUsages::MAIN_WORLD;
+                settings.load_materials = materials;
             })
             .load(format!("models/{name}.glb"));
         (name, file)
-    });
+    };
+    let painted = names.map(|name| open(name, RenderAssetUsages::MAIN_WORLD));
+    let textured = Look::all().filter_map(Look::textured).flatten();
+    let textured = textured.map(|name| open(name, RenderAssetUsages::RENDER_WORLD));
+    let files = painted.chain(textured);
     commands.insert_resource(Files(files.collect()));
 }
+
+type Models<'w> = (Res<'w, Assets<Gltf>>, Res<'w, Assets<GltfNode>>, Res<'w, Assets<GltfMesh>>);
 
 /// Once every file is there, starts to make the looks.
 fn read(
     mut commands: Commands,
     assets: Res<AssetServer>,
     files: Res<Files>,
-    (scenes, shapes): (Res<Assets<Gltf>>, Res<Assets<GltfMesh>>),
+    (scenes, nodes, shapes): Models,
     (meshes, materials): (Res<Assets<Mesh>>, Res<Assets<GltfMaterial>>),
     images: Res<Assets<Image>>,
     (town, shape): (Res<Town>, Res<Shape>),
@@ -135,19 +171,59 @@ fn read(
         let texture = materials.get(shape.material.as_ref()?)?.base_color_texture.as_ref()?;
         Some((meshes.get(&shape.mesh)?.clone(), images.get(texture)?.clone()))
     };
+    let missing = |name: &str| {
+        error!(
+            "cannot load models/{name}.glb: a plain box stands in for it. Install the game again, or restore the file from git."
+        );
+    };
+    // A vehicle: its parts hang from one that stays at the origin.
+    let join = |file: &Handle<Gltf>| {
+        let parts = scenes.get(file)?.nodes.iter().filter_map(|node| {
+            let node = nodes.get(node)?;
+            let shape = shapes.get(node.mesh.as_ref()?)?.primitives.first()?;
+            Some(meshes.get(&shape.mesh)?.clone().transformed_by(node.transform))
+        });
+        let mut whole = parts.reduce(|mut whole, part| {
+            whole.merge(&part).ok();
+            whole
+        })?;
+        whole.asset_usage = RenderAssetUsages::default();
+        // Its front is at -x in the file.
+        Some(whole.rotated_by(Quat::from_rotation_y(FRAC_PI_2)))
+    };
+    let texture_of = |file: &Handle<Gltf>| {
+        let shape = shapes.get(scenes.get(file)?.meshes.first()?)?.primitives.first()?;
+        materials.get(shape.material.as_ref()?)?.base_color_texture.clone()
+    };
+    let mut textured = HashMap::new();
+    for look in Look::all() {
+        let Some([whole, light]) = look.textured() else { continue };
+        let opened = join(&files.0[whole]).zip(join(&files.0[light]));
+        if let Some(((whole, light), texture)) = opened.zip(texture_of(&files.0[whole])) {
+            textured.insert(look, Textured { meshes: [whole, light], texture });
+        } else {
+            missing(whole);
+        }
+    }
     let mut models = HashMap::new();
-    for (&name, file) in &files.0 {
-        if let Some(model) = open(file) {
+    let painted = Look::all().flat_map(Look::parts).filter_map(|part| match part {
+        Part::Model(name, _) => Some(name),
+        Part::Plain(..) => None,
+    });
+    for name in painted {
+        if models.contains_key(name) {
+            continue;
+        }
+        if let Some(model) = open(&files.0[name]) {
             models.insert(name, model);
         } else {
-            error!(
-                "cannot load models/{name}.glb: a plain box stands in for it. Install the game again, or restore the file from git."
-            );
+            missing(name);
         }
     }
     commands.remove_resource::<Files>();
     let built = built_things(&town.0, &shape);
-    commands.insert_resource(Making(Some(Work::start(move || make_looks(&models, &built)))));
+    commands
+        .insert_resource(Making(Some(Work::start(move || make_looks(&models, textured, &built)))));
 }
 
 /// Everything that people built, and where.
@@ -161,12 +237,18 @@ fn built_things(map: &Map, shape: &Shape) -> Vec<(Look, Transform, Region)> {
         .into_iter()
         .map(|it| (Look::Object(it.kind), town::foot_of(Vec2::from(it.at), it.towards, shape)));
     let lamps = map.lamps().into_iter().map(|it| (Look::Lamp, lamps::place_of(&it, shape)));
-    let all = buildings.chain(objects).chain(lamps).filter(|(look, _)| !look.is_plant());
+    let vehicles = map
+        .vehicles()
+        .into_iter()
+        .map(|it| (Look::Vehicle(it.kind), town::place_of(&it.area, it.towards, shape)));
+    let all =
+        buildings.chain(objects).chain(lamps).chain(vehicles).filter(|(look, _)| !look.is_plant());
     all.map(|(look, place)| (look, place, region(map, place.translation))).collect()
 }
 
 fn make_looks(
     models: &HashMap<&'static str, (Mesh, Image)>,
+    textured: HashMap<Look, Textured>,
     built: &[(Look, Transform, Region)],
 ) -> Made {
     let models = models
@@ -181,8 +263,14 @@ fn make_looks(
                 if look.is_plant() { (Spare::Small, Spare::Curves) } else { (NEARER, FAR) };
             let middle = whole.simpler(most, spare);
             let mut far = Soup::default();
-            for (at, size) in look.frame() {
-                far.add(&Soup::boxed(at, size, whole.color()), Transform::IDENTITY);
+            for (at, size, color) in look.frame() {
+                let color = color.map_or(whole.color(), |it| it.to_linear().to_f32_array());
+                far.add(&Soup::boxed(at, size, color), Transform::IDENTITY);
+            }
+            if look.textured().is_some() {
+                // Until its textured meshes take the place of the first two, or when they are missing.
+                let far = far.simpler(most_far, spare_far);
+                return (look, [far.clone(), far.clone(), far]);
             }
             if far.len() == 0 {
                 far = whole.simpler(most_far, spare_far);
@@ -199,13 +287,23 @@ fn make_looks(
             regions.entry(*region).or_default().add(far, place);
         }
     }
-    Made {
-        looks: soups
-            .iter()
-            .map(|(&look, details)| (look, details.each_ref().map(Soup::mesh)))
-            .collect(),
-        far: regions.iter().map(|(&region, soup)| (region, soup.mesh())).collect(),
+    let cloth = Look::all().filter_map(|look| {
+        let (bulb, Part::Model(name, place)) = look.lit_cloth()? else { return None };
+        let mut parasol = Soup::default();
+        parasol.add(models.get(name)?, place);
+        Some((look, parasol.shining(bulb, CLOTH)))
+    });
+    let mut looks: HashMap<_, _> =
+        soups.iter().map(|(&look, details)| (look, details.each_ref().map(Soup::mesh))).collect();
+    let mut textures = HashMap::new();
+    for (look, Textured { meshes: [near, light], texture }) in textured {
+        if let Some([whole, middle, _]) = looks.get_mut(&look) {
+            (*whole, *middle) = (near, light);
+            textures.insert(look, texture);
+        }
     }
+    let far = regions.iter().map(|(&region, soup)| (region, soup.mesh())).collect();
+    Made { looks, cloth: cloth.collect(), far, textures }
 }
 
 /// A part of the map: a square of the neighbourhood, or all of the road out of it, where little
@@ -213,9 +311,8 @@ fn make_looks(
 type Region = Option<(i32, i32)>;
 
 fn region(map: &Map, at: Vec3) -> Region {
-    let is_inside = map.ground.first().is_some_and(|it| it.contains(at.x, at.z));
     let part = (at.xz() / REGION).round().as_ivec2();
-    is_inside.then_some((part.x, part.y))
+    map.is_in_a_zone(at.x, at.z).then_some((part.x, part.y))
 }
 
 /// Where the mesh of a part of the map has its origin.
@@ -230,7 +327,7 @@ fn far_range(far: &FarTown, level: Level) -> VisibilityRange {
 }
 
 /// The colour of the texture there, linear.
-fn texel(image: &Image, at: Vec2) -> [f32; 4] {
+pub(crate) fn texel(image: &Image, at: Vec2) -> [f32; 4] {
     let size = image.size();
     let last = size.max(UVec2::ONE) - UVec2::ONE;
     let at = (at * size.as_vec2()).as_uvec2().min(last);
@@ -273,7 +370,7 @@ fn make(
         return;
     }
     let Some(work) = making.0.take() else { return };
-    let Made { looks, far } = work.finish();
+    let Made { looks, cloth, far, textures } = work.finish();
     let paint = materials.add(StandardMaterial { perceptual_roughness: 1.0, ..default() });
     let level = level_of(choice);
     for (region, mesh) in far {
@@ -290,9 +387,21 @@ fn make(
         ));
     }
     let looks = looks.into_iter();
+    let textured = textures.into_iter().map(|(look, texture)| {
+        let base_color_texture = Some(texture);
+        let paint = StandardMaterial { base_color_texture, perceptual_roughness: 1.0, ..default() };
+        (look, materials.add(paint))
+    });
     commands.insert_resource(Looks {
+        textured: textured.collect(),
         meshes: looks.map(|(look, details)| (look, details.map(|it| meshes.add(it)))).collect(),
         paint,
+        cloth: cloth.into_iter().map(|(look, mesh)| (look, meshes.add(mesh))).collect(),
+        shine: materials.add(StandardMaterial {
+            alpha_mode: AlphaMode::Add,
+            unlit: true,
+            ..default()
+        }),
     });
     commands.remove_resource::<Making>();
 }
@@ -303,6 +412,7 @@ fn name_the_looks(
     mut commands: Commands,
     buildings: Query<(Entity, &Built, &Edition), New<Built>>,
     objects: Query<(Entity, &Placed), New<Placed>>,
+    vehicles: Query<(Entity, &Parked), New<Parked>>,
     lamps: Query<Entity, New<StreetLamp>>,
     kiosks: Query<Entity, New<Kiosk>>,
     workshops: Query<Entity, New<Workshop>>,
@@ -310,6 +420,7 @@ fn name_the_looks(
     let buildings = buildings.iter().map(|(it, kind, edition)| (it, Look::of(kind.0, edition.0)));
     let looks = buildings
         .chain(objects.iter().map(|(it, kind)| (it, Look::Object(kind.0))))
+        .chain(vehicles.iter().map(|(it, kind)| (it, Look::Vehicle(kind.0))))
         .chain(lamps.iter().map(|it| (it, Look::Lamp)))
         .chain(kiosks.iter().map(|it| (it, Look::Kiosk)))
         .chain(workshops.iter().map(|it| (it, Look::Workshop)));
@@ -320,10 +431,10 @@ fn name_the_looks(
 
 /// Where the models of a look are, seen from the entity. The kiosk and the workshop have their
 /// origin in the middle of their box, and look towards the main street.
-fn place_of(look: Look) -> Transform {
+pub(crate) fn place_of(look: Look) -> Transform {
     let (down, turn) = match look {
-        Look::Kiosk => (purse::KIOSK_SIZE.y / 2.0, -std::f32::consts::FRAC_PI_2),
-        Look::Workshop => (crate::parts::WORKSHOP_SIZE.y / 2.0, std::f32::consts::FRAC_PI_2),
+        Look::Kiosk => (purse::KIOSK_SIZE.y / 2.0, -FRAC_PI_2),
+        Look::Workshop => (crate::parts::WORKSHOP_SIZE.y / 2.0, FRAC_PI_2),
         _ => (0.0, 0.0),
     };
     Transform::from_xyz(0.0, -down, 0.0).with_rotation(Quat::from_rotation_y(turn))
@@ -335,7 +446,7 @@ fn range(look: Look, detail: u8, level: Level) -> VisibilityRange {
     match detail {
         0 => VisibilityRange::abrupt(0.0, whole),
         1 => VisibilityRange::abrupt(whole, middle),
-        _ => VisibilityRange::abrupt(middle, OUT_OF_SIGHT),
+        _ => VisibilityRange::abrupt(middle, look.last_seen(level).unwrap_or(OUT_OF_SIGHT)),
     }
 }
 
@@ -355,18 +466,48 @@ fn dress(
         // The kiosk and the workshop are not on the list of what stands on the map.
         let is_joined = !look.is_plant() && !matches!(look, Look::Kiosk | Look::Workshop);
         let details = if is_joined { 2 } else { 3 };
+        let paint = looks.textured.get(&look).unwrap_or(&looks.paint);
         commands.entity(entity).insert(Dressed).with_children(|thing| {
             for (detail, mesh) in (0..).zip(meshes).take(details) {
                 thing.spawn((
                     Detail(detail),
                     Streamed,
                     Mesh3d(mesh.clone()),
-                    MeshMaterial3d(looks.paint.clone()),
+                    MeshMaterial3d(paint.clone()),
                     range(look, detail, level),
                     place_of(look),
                 ));
             }
+            if let Some(cloth) = looks.cloth.get(&look) {
+                thing.spawn((
+                    LitCloth,
+                    VisibilityRange::abrupt(0.0, CLOTH_SHINES_UP_TO),
+                    Mesh3d(cloth.clone()),
+                    MeshMaterial3d(looks.shine.clone()),
+                    NotShadowCaster,
+                    place_of(look),
+                    Visibility::Hidden,
+                ));
+            }
         });
+    }
+}
+
+fn light_the_cloth(
+    light: Option<Res<StreetLight>>,
+    looks: Option<Res<Looks>>,
+    mut materials: ResMut<Assets<StandardMaterial>>,
+    mut cloths: Query<&mut Visibility, With<LitCloth>>,
+) {
+    let (Some(light), Some(looks)) = (light, looks) else { return };
+    let shown = if light.lamps > 0.0 { Visibility::Inherited } else { Visibility::Hidden };
+    for mut visibility in &mut cloths {
+        visibility.set_if_neq(shown);
+    }
+    if (light.is_changed() || looks.is_added())
+        && let Some(mut shine) = materials.get_mut(&looks.shine)
+    {
+        shine.base_color = (lamps::on_the_ground() * (THROUGH_THE_CLOTH * light.lamps)).into();
     }
 }
 
@@ -440,7 +581,7 @@ mod tests {
         let get = |mesh: &Handle<Mesh>| meshes.get(mesh).cloned().unwrap();
         let far = far.iter(world).map(|(far, mesh)| (far.0, get(&mesh.0))).collect();
         let looks = looks.iter().map(|(&look, details)| (look, details.each_ref().map(get)));
-        Made { looks: looks.collect(), far }
+        Made { looks: looks.collect(), cloth: HashMap::new(), far, textures: HashMap::new() }
     }
 
     fn triangles(mesh: &Mesh) -> usize {
@@ -455,7 +596,7 @@ mod tests {
 
     #[test]
     fn every_model_fits_its_ground_and_the_town_fits_the_lowest_tier() {
-        let Made { looks, far } = made();
+        let Made { looks, far, .. } = made();
         let far: Vec<_> = far
             .iter()
             .map(|(region, mesh)| {
@@ -471,6 +612,14 @@ mod tests {
                 middle <= look.most_from_afar()[0] && (1..=look.most_from_afar()[1]).contains(&far),
                 "{look:?}"
             );
+            if let Look::Vehicle(kind) = look {
+                assert!(triangles(&details[0]) > middle, "{kind:?} has no model");
+                let half = look.size() / 2.0;
+                for (low, high) in details.each_ref().map(bounds) {
+                    let fits = low.x > -half.x - 0.06 && low.z > -half.z - 0.06 && low.y > -0.06;
+                    assert!(fits && high.x < half.x + 0.06 && high.z < half.z + 0.06, "{kind:?}");
+                }
+            }
             if let Look::Building(kind, _) = look {
                 let (low, high) = bounds(&details[0]);
                 let size = look.size();
@@ -489,7 +638,9 @@ mod tests {
         let objects =
             map.objects().into_iter().map(|it| (Vec2::from(it.at), Look::Object(it.kind)));
         let lamps = map.lamps().into_iter().map(|it| (Vec2::from(it.at), Look::Lamp));
-        let town: Vec<_> = buildings.chain(objects).chain(lamps).collect();
+        let vehicles = map.vehicles().into_iter();
+        let vehicles = vehicles.map(|it| (Vec2::from(it.area.middle()), Look::Vehicle(it.kind)));
+        let town: Vec<_> = buildings.chain(objects).chain(lamps).chain(vehicles).collect();
         let (mut worst, mut most_meshes) = ((0, Vec2::ZERO), 0);
         for street in &map.streets {
             let (from, to) = (Vec2::from(street.from), Vec2::from(street.to));
@@ -518,7 +669,8 @@ mod tests {
                         // The camera is 4 metres above the road.
                         let near = at.distance(eye).hypot(4.0);
                         let reach = look.reach(Level::Light);
-                        let gone = if look.is_plant() { 250.0 } else { reach.middle };
+                        let last = look.last_seen(Level::Light).unwrap_or(250.0);
+                        let gone = if look.is_plant() { last } else { reach.middle };
                         if near > gone || !shows(at, look.size().xz().length() / 2.0) {
                             continue;
                         }

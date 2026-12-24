@@ -22,6 +22,7 @@ use crate::{
     ground::Shape,
     officers::{self, OfficersPlugin},
     police::{BESIDE, Check},
+    riders_view::{SIGNAL_GLOW, round_light},
     view::{CHARCOAL, CREAM, RIPE_PLANTAIN, bike_mesh_in, painted, parked_bike_mesh_in},
 };
 
@@ -73,7 +74,8 @@ fn dress(
         );
         let lamp = (
             Flash,
-            Mesh3d(meshes.add(Cuboid::new(0.55, 0.45, 0.1))),
+            SIGNAL_GLOW,
+            Mesh3d(meshes.add(round_light())),
             MeshMaterial3d(glow),
             Transform::from_xyz(0.0, 0.35, -bike::SIZE.z / 2.0 - 0.1),
             Visibility::Hidden,

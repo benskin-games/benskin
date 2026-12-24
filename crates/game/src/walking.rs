@@ -20,6 +20,7 @@ use crate::{
     hazard::{GOAT_SIZE, Goat, stay_on_the_ground},
     pedestrians::{Pedestrian, hand_over},
     quality::QualityChoice,
+    rider_models::RiderKind,
     runaway,
     view::CREAM,
 };
@@ -55,6 +56,10 @@ pub(crate) const STOP_ORDER: &str = "stop_order";
 pub(crate) const SIT_ORDER: &str = "sit_order";
 /// These end, and then stay as they are.
 const ONCE: [&str; 3] = [CATCH_BREATH, STOP_ORDER, SIT_ORDER];
+/// Someone else holds the handlebar of a moto-taxi. The time of this clip is how far it turns.
+pub(crate) const STEER: &str = "steer";
+/// A goat lies on a lap.
+pub(crate) const CARRIED: &str = "carried";
 /// How much later in their steps each one is than the one before, in seconds.
 const OUT_OF_STEP: f32 = 0.37;
 
@@ -85,6 +90,8 @@ pub enum Model {
     Bandit,
     /// The service car of an honest officer.
     PoliceCar,
+    /// Someone else on a moto-taxi.
+    Rider(RiderKind),
     /// The football of the children.
     Football,
     /// The old tyre that a boy rolls in front of him.
@@ -118,6 +125,7 @@ impl Model {
             .into_iter()
             .chain(Passenger::ALL.map(Self::Passenger))
             .chain(Pedestrian::ALL.map(Self::Pedestrian))
+            .chain(RiderKind::ALL.map(Self::Rider))
     }
 
     /// The name of its file.
@@ -146,6 +154,7 @@ impl Model {
             Self::Accomplice => "bandit-cap-disguised",
             Self::Bandit => "bandit-cap-revealed",
             Self::PoliceCar => "prop-police-car",
+            Self::Rider(who) => who.name(),
             Self::Football => "prop-football",
             Self::Tyre => "prop-hoop-tyre",
         }
@@ -201,6 +210,7 @@ impl Model {
             Self::Officer(Officer::Corrupt) => Some("sit"),
             Self::Officer(_) | Self::Accomplice | Self::Bandit => Some("stand"),
             Self::Handcart | Self::Pusher | Self::PoliceCar | Self::Football | Self::Tyre => None,
+            Self::Rider(_) => Some("stand"),
         }
     }
 
@@ -213,7 +223,8 @@ impl Model {
             Self::Pusher => Some(("push", 1.42)),
             Self::Passenger(who) => Some(("walk", steps(who).0)),
             Self::Pedestrian(who) => Some(who.walking()),
-            Self::Handcart
+            Self::Rider(_)
+            | Self::Handcart
             | Self::Officer(_)
             | Self::Accomplice
             | Self::Bandit
@@ -231,7 +242,8 @@ impl Model {
             Self::Hen => Some(("run", 0.89)),
             Self::Passenger(who) => Some(("run", steps(who).1)),
             Self::Pedestrian(who) => who.running(),
-            Self::Handcart
+            Self::Rider(_)
+            | Self::Handcart
             | Self::Pusher
             | Self::Officer(_)
             | Self::Accomplice
@@ -242,12 +254,14 @@ impl Model {
         }
     }
 
-    /// What only some of them do: see [`Standing`] and `passenger_view`.
+    /// What only some of them do: see [`Standing`], [`Keeps`] and `passenger_view`.
     fn others(self) -> &'static [&'static str] {
         match self {
             Self::Passenger(_) => &[RIDE, CATCH_BREATH],
             Self::Officer(Officer::Corrupt) => &[SIT_ORDER],
             Self::Officer(_) => &[STOP_ORDER],
+            Self::Rider(_) => &[STEER],
+            Self::Goat => &[CARRIED],
             _ => &[],
         }
     }
@@ -295,6 +309,14 @@ fn steps(who: Passenger) -> (f32, f32) {
 #[derive(Component, Debug, Clone, Copy)]
 pub(crate) struct Standing(pub(crate) &'static str);
 
+/// What this one always does, however fast their body goes: someone on a bike.
+#[derive(Component, Debug, Clone, Copy)]
+pub(crate) struct Keeps {
+    pub(crate) clip: &'static str,
+    /// The moment of the clip that they hold, in seconds. `None` plays it over and over.
+    pub(crate) at: Option<f32>,
+}
+
 /// On the lowest tier, the models of this body are only drawn nearer than this, in metres.
 #[derive(Component, Debug, Clone, Copy)]
 pub(crate) struct DrawnNear(pub(crate) f32);
@@ -314,7 +336,7 @@ pub struct Going {
     /// In metres per second.
     speed: f32,
     /// In metres, since the start.
-    way: f32,
+    pub(crate) way: f32,
     last: Option<Vec3>,
     /// Where they went last, seen from above.
     towards: Vec2,
@@ -655,6 +677,7 @@ type WhoSteps = (
     &'static Model,
     Option<&'static Variant>,
     Option<&'static Standing>,
+    Option<&'static Keeps>,
     &'static ChildOf,
     &'static InheritedVisibility,
     &'static mut Shown,
@@ -667,7 +690,7 @@ fn step(
     mut shown: Query<WhoSteps>,
     mut players: Query<(&mut AnimationPlayer, &mut AnimationTransitions)>,
 ) {
-    for (model, variant, standing, body, visible, mut shown) in &mut shown {
+    for (model, variant, standing, keeps, body, visible, mut shown) in &mut shown {
         let Some((mut player, mut transitions)) =
             shown.player.and_then(|player| players.get_mut(player).ok())
         else {
@@ -681,7 +704,10 @@ fn step(
             continue;
         }
         let stands = standing.filter(|_| going.speed < STANDS).map(|it| (it.0, 1.0));
-        let Some((name, pace)) = stands.or_else(|| model.movement(going.speed)) else { continue };
+        let kept = keeps.map(|it| (it.clip, if it.at.is_some() { 0.0 } else { 1.0 }));
+        let Some((name, pace)) = kept.or(stands).or_else(|| model.movement(going.speed)) else {
+            continue;
+        };
         let Some(&movement) = models.ready.get(model).and_then(|it| it.movements.get(name)) else {
             continue;
         };
@@ -705,6 +731,9 @@ fn step(
         }
         if let Some(active) = player.animation_mut(movement) {
             active.set_speed(pace);
+            if let Some(at) = keeps.and_then(|it| it.at) {
+                active.seek_to(at);
+            }
         }
     }
 }
