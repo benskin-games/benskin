@@ -329,7 +329,7 @@ impl Look {
             (Level::Light, false) if self.sells() => Reach { whole: 11.0, middle: 78.0 },
             (Level::Light, false) => Reach { whole: 15.0, middle: 78.0 },
             (Level::Medium, true) => Reach { whole: 40.0, middle: 110.0 },
-            (Level::Medium, false) => Reach { whole: 60.0, middle: 180.0 },
+            (Level::Medium, false) => Reach { whole: 50.0, middle: 180.0 },
             (Level::Strong, true) => Reach { whole: 80.0, middle: 250.0 },
             (Level::Strong, false) => Reach { whole: 140.0, middle: 440.0 },
             (Level::Full, true) => Reach { whole: 160.0, middle: 500.0 },

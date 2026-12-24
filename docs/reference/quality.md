@@ -59,7 +59,7 @@ The level says from how far each one shows:
 |---|---|---|---|---|
 | Least | up to 14 m | up to 65 m | up to 4 m | up to 25 m |
 | Light | up to 15 m | up to 78 m | up to 5 m | up to 35 m |
-| Medium | up to 60 m | up to 180 m | up to 40 m | up to 110 m |
+| Medium | up to 50 m | up to 180 m | up to 40 m | up to 110 m |
 | Strong | up to 140 m | up to 440 m | up to 80 m | up to 250 m |
 | Full | up to 280 m | up to 880 m | up to 160 m | up to 500 m |
 
