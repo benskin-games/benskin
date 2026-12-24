@@ -134,7 +134,7 @@ pub(crate) fn go_home(
     time: Res<Time>,
     shape: Res<Shape>,
     bike: Single<&Transform, With<Bike>>,
-    eyes: Query<&GlobalTransform, With<Camera3d>>,
+    eyes: Query<&GlobalTransform, crate::mirror::Eye>,
     mut people: Query<(Entity, &mut WalksHome, &mut Transform), NotTheBike>,
 ) {
     for (entity, mut home, mut place) in &mut people {

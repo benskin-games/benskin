@@ -116,7 +116,7 @@ pub(super) fn fly(
     gamepads: Query<&Gamepad>,
     (drag, look, time): (Res<Drag>, Res<LookSettings>, Res<Time<Real>>),
     window: Single<&Window, With<PrimaryWindow>>,
-    camera: Single<(&mut Transform, &mut Projection), With<Camera3d>>,
+    camera: Single<(&mut Transform, &mut Projection), crate::mirror::Eye>,
     (spatial, walls, ground): (SpatialQuery, Walls, Res<Shape>),
     (mut device, mut studio): (ResMut<Device>, ResMut<Studio>),
 ) {
