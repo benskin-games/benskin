@@ -15,6 +15,41 @@ pub const SIZE: Vec3 = Vec3::new(0.45, 0.9, 0.45);
 /// Where a client sits: above the ground, and behind the middle of the bike, in metres.
 const SEAT: Vec3 = Vec3::new(0.0, 0.83, 0.7);
 
+/// Who a client is. It never says whether they pay.
+#[derive(Component, Debug, Clone, Copy, PartialEq, Eq, Hash)]
+pub enum Passenger {
+    /// He is late for school, with a full bag on his back.
+    LateStudent,
+    /// She comes from the market.
+    MarketTrader,
+    /// He wears a green cap and a long shirt.
+    Grandfather,
+    /// She wears a blue suit.
+    Businesswoman,
+    /// He is on his way to his wedding.
+    Groom,
+    /// He comes from the country.
+    GoatOwner,
+}
+
+impl Passenger {
+    /// Every passenger.
+    pub const ALL: [Self; 6] = [
+        Self::LateStudent,
+        Self::MarketTrader,
+        Self::Grandfather,
+        Self::Businesswoman,
+        Self::Groom,
+        Self::GoatOwner,
+    ];
+
+    /// The one who waits at this turn. Those who wait at the same time differ.
+    pub(crate) fn at_turn(seed: u64, turn: u32) -> Self {
+        let count = Self::ALL.len() as u64;
+        Self::ALL[((seed % count + u64::from(turn)) % count) as usize]
+    }
+}
+
 /// Someone sitting behind the driver.
 #[derive(Component, Default)]
 pub struct Client {
@@ -55,13 +90,13 @@ impl Plugin for ClientPlugin {
 }
 
 fn seat_first_client(mut commands: Commands, bike: Single<Entity, With<Bike>>) {
-    commands.entity(*bike).with_child((seated(), Travels::default()));
+    commands.entity(*bike).with_child((seated(Passenger::LateStudent), Travels::default()));
 }
 
-/// A client on the seat behind the driver.
-pub(crate) fn seated() -> impl Bundle {
+/// This client, on the seat behind the driver.
+pub(crate) fn seated(who: Passenger) -> impl Bundle {
     let seat = SEAT + Vec3::Y * (SIZE.y - bike::SIZE.y) / 2.0;
-    (Name::new("Client"), Client::default(), Transform::from_translation(seat))
+    (Name::new("Client"), Client::default(), who, Transform::from_translation(seat))
 }
 
 fn feel_the_road(

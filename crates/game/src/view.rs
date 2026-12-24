@@ -27,6 +27,7 @@ use crate::{
     ground::{self, Grid, Ground, Piece, Road, Shape, Stretch, Town, Yards},
     hazard::{self, Puddle},
     look::{self, Captured, Device, Look as CameraLook, LookInput, LookSettings, Pad},
+    passenger_view::Sits,
     sky::SkyPlugin,
     street::{self, Bump},
     textures::{self, TextureTier},
@@ -764,11 +765,14 @@ fn pool(size: Vec3) -> Mesh {
 #[derive(Component, PartialEq)]
 struct ShownMood(Mood);
 
+/// Once the model of a client is there, only the sign shows their mood.
+type IsABox = (Changed<Client>, Without<Sits>);
+
 fn dress_clients(
     mut commands: Commands,
     mut meshes: ResMut<Assets<Mesh>>,
     mut materials: ResMut<Assets<StandardMaterial>>,
-    clients: Query<(Entity, &Client, Option<&ShownMood>), Changed<Client>>,
+    clients: Query<(Entity, &Client, Option<&ShownMood>), IsABox>,
 ) {
     for (entity, client, shown) in &clients {
         let mood = client.mood();
