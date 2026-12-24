@@ -18,8 +18,9 @@ use crate::{
     parts::WORKSHOP,
     rides::GoesTo,
     settings::Spoken,
-    settings_page::{Page, Press, SMALL, TEXT_FONT, TITLE_FONT, button_node, in_language, side},
+    settings_page::{Page, Press, TEXT_FONT, TITLE_FONT, button_node, in_language, side},
     store::{self, TextStore},
+    ui::{BODY, SMALL},
     view::{CHARCOAL, CREAM, RIPE_PLANTAIN},
 };
 
@@ -168,7 +169,7 @@ fn build(mut commands: Commands, assets: Res<AssetServer>, town: Res<Town>) {
     let shop: Handle<Image> = assets.load("icons/map-repair-shop.png");
     let destination: Handle<Image> = assets.load("icons/map-destination.png");
     let words = |says, title, color| {
-        let (file, size) = if title { (TITLE_FONT, 24.0) } else { (TEXT_FONT, SMALL) };
+        let (file, size) = if title { (TITLE_FONT, BODY) } else { (TEXT_FONT, SMALL) };
         let font =
             TextFont { font: assets.load(file).into(), font_size: FontSize::Px(size), ..default() };
         (says, Text::default(), font, TextColor(color), TextLayout::no_wrap())
