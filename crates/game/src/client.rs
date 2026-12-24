@@ -132,15 +132,18 @@ pub(crate) fn get_off(
 
 #[cfg(test)]
 mod tests {
+    use benskin_sim::weather::{Sky, Weather};
     use bevy::ecs::schedule::{LogLevel, ScheduleBuildSettings};
 
     use super::*;
-    use crate::{bike::BikePlugin, ground::Shape};
+    use crate::{bike::BikePlugin, ground::Shape, weather::Day};
 
     /// The bike and its client, without physics.
     fn app() -> App {
         let mut app = App::new();
-        app.add_plugins((MinimalPlugins, BikePlugin, ClientPlugin)).init_resource::<Shape>();
+        app.add_plugins((MinimalPlugins, BikePlugin, ClientPlugin))
+            .init_resource::<Shape>()
+            .insert_resource(Day::under(Sky::always(Weather::Dry)));
         app.world_mut().run_schedule(Startup);
         app.world_mut().run_schedule(PostStartup);
         app
