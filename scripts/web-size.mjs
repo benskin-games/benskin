@@ -8,10 +8,10 @@ import { join, relative, sep } from "node:path";
 import { gzipSync } from "node:zlib";
 import { format, sizeLimit } from "./size-budget.mjs";
 
-// The game loads these files on demand. A goat stands in the street from the start.
-const CODE = readFileSync(join(import.meta.dirname, "../crates/game/src/walking.rs"), "utf8");
-const WALKING = new Set([...CODE.matchAll(/"(models\/[\w-]+\.(?:glb|png))"/g)].map(([, name]) => name));
-WALKING.delete("models/goat.glb");
+// The game loads the files of these models on demand. Goats stand in the street from the start.
+const CODE = ["walking.rs", "pedestrians.rs"].map((file) => readFileSync(join(import.meta.dirname, "../crates/game/src", file), "utf8")).join("");
+const MET_LATER = new Set([...CODE.matchAll(/=> "([\w-]+)"/g)].map(([, name]) => name));
+MET_LATER.delete("goat");
 const FIRST = sizeLimit("Browser, first load");
 const ALL = sizeLimit("Browser, in all");
 const directory = process.argv[2] ?? "target/web";
@@ -55,7 +55,12 @@ if (files.length === 0) {
 
 const sum = (files, key) => files.reduce((total, file) => total + file[key], 0);
 const isTexture = ({ name }) => /(^|\/)textures\/.+\/\d+\.ktx2$/.test(name) && !name.endsWith("/64.ktx2");
-const isMetLater = ({ name }) => WALKING.has(name.match(/(?:^|\/)(models\/[^/]+)$/)?.[1]);
+/** `zebu.glb`, its light copy `zebu-light.glb`, and its coats `zebu-small.png` and `zebu-brown-small.png`. */
+function isMetLater({ name }) {
+  const file = name.match(/(?:^|\/)models\/([^/]+)\.(?:glb|png)$/)?.[1];
+  if (!file) return false;
+  return [file, file.replace(/-(light|small)$/, ""), file.replace(/-\w+-small$/, "")].some((model) => MET_LATER.has(model));
+}
 const isLater = (file) => isTexture(file) || isMetLater(file);
 /** What a browser may load during a ride. It reads one of the formats, so the largest one counts. */
 function mostRead(textures) {
