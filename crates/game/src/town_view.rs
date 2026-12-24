@@ -29,6 +29,7 @@ use crate::{
 
 mod built;
 mod far;
+mod gone;
 mod making;
 
 pub use far::FarTown;
@@ -59,6 +60,7 @@ impl Plugin for TownViewPlugin {
                 make.run_if(resource_exists::<Making>),
                 name_the_looks,
                 dress.run_if(resource_exists::<Looks>),
+                gone::hide_the_broken,
                 light_the_cloth.after(sky::light_the_street),
                 follow_the_tier
                     .run_if(

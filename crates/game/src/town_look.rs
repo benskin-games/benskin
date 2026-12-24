@@ -4,7 +4,7 @@
 use benskin_sim::map::{BuildingKind, ObjectKind, VehicleKind};
 use bevy::prelude::*;
 
-use crate::{lamps, parts, vehicle_look};
+use crate::{lamps, parts, vehicle_look, wares};
 
 mod light;
 mod models;
@@ -20,6 +20,8 @@ pub enum Look {
     Object(ObjectKind),
     /// A vehicle that stands beside the road.
     Vehicle(VehicleKind),
+    /// A part of a stall or of goods that a bike hit, by the name of its model.
+    Ware(&'static str),
     /// A street lamp, without its light.
     Lamp,
     /// Where the driver deposits money.
@@ -120,6 +122,7 @@ impl Look {
         buildings
             .chain(ObjectKind::ALL.map(Self::Object))
             .chain(VehicleKind::ALL.map(Self::Vehicle))
+            .chain(wares::PARTS.map(Self::Ware))
             .chain([Self::Lamp, Self::Kiosk, Self::Workshop])
     }
 
@@ -138,6 +141,7 @@ impl Look {
                 let (length, width, height) = kind.size();
                 Vec3::new(width, height, length)
             }
+            Self::Ware(part) => wares::size_of(part),
             Self::Lamp => lamps::POLE,
             Self::Kiosk => crate::purse::KIOSK_SIZE,
             Self::Workshop => parts::WORKSHOP_SIZE.zyx(),

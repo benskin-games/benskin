@@ -102,6 +102,7 @@ mod ui;
 mod vehicle_look;
 pub mod view;
 pub mod walking;
+pub mod wares;
 mod water;
 pub mod watering;
 pub mod watering_view;
@@ -136,7 +137,7 @@ impl Plugin for SimulationPlugin {
         app.add_plugins((
             // One call takes 15 plugins at most.
             (PhysicsPlugins::default(), bike::BikePlugin),
-            breakage::BreakagePlugin,
+            (breakage::BreakagePlugin, wares::WaresPlugin),
             client::ClientPlugin,
             edge::EdgePlugin,
             ground::GroundPlugin,
@@ -162,7 +163,7 @@ pub fn add_game_plugins(app: &mut App, store: impl quality::QualityStore) {
         view::ViewPlugin,
         (bike_view::BikeViewPlugin, kit_view::KitViewPlugin),
         (bike_motion::BikeMotionPlugin, bike_joined::BikeJoinedPlugin),
-        breakage::BreakageViewPlugin,
+        (breakage::BreakageViewPlugin, wares::WaresViewPlugin),
         clouds::CloudsViewPlugin,
         props::PropsViewPlugin,
         hud::HudPlugin,

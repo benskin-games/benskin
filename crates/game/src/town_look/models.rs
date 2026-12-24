@@ -57,6 +57,7 @@ impl Look {
             Self::Object(kind) => object(kind),
             // `textured` names its model.
             Self::Vehicle(_) => Vec::new(),
+            Self::Ware(part) => vec![model(part)],
             Self::Lamp => vec![Part::Model("prop-street-lamp", lamps::MODEL_PLACE)],
             Self::Kiosk => vec![
                 model("building-kiosk"),
