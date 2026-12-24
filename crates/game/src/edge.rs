@@ -21,7 +21,7 @@ pub struct EdgePlugin;
 
 impl Plugin for EdgePlugin {
     fn build(&self, app: &mut App) {
-        app.add_systems(Startup, spawn);
+        app.add_systems(Startup, spawn.in_set(crate::Builds::Edge));
     }
 }
 

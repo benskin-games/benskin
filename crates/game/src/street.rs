@@ -68,7 +68,7 @@ pub struct StreetPlugin;
 
 impl Plugin for StreetPlugin {
     fn build(&self, app: &mut App) {
-        app.add_systems(Startup, spawn);
+        app.add_systems(Startup, spawn.in_set(crate::Builds::Street));
     }
 }
 

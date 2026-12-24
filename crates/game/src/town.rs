@@ -10,7 +10,7 @@ use bevy::prelude::*;
 
 use crate::{
     bike::Bike,
-    ground::{Shape, Streamed, Town},
+    ground::{self, Shape, Streamed, Town},
     hazard::{pothole, puddle},
     lamps, street,
     weather::{self, Water, Wetness},
@@ -77,7 +77,10 @@ impl Plugin for TownPlugin {
     fn build(&self, app: &mut App) {
         app.init_resource::<Things>()
             .add_systems(Startup, list)
-            .add_systems(PostStartup, appear.before(weather::fill_puddles))
+            .add_systems(
+                PostStartup,
+                appear.after(ground::load_around_the_bike).before(weather::fill_puddles),
+            )
             .add_systems(FixedPreUpdate, appear);
     }
 }
