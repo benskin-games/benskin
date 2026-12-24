@@ -22,7 +22,7 @@ All three go from `z` = -200 to 200. The heavy axis goes on through the new quar
 | Street | Quality | What stands there |
 |---|---|---|
 | Main street, `x` = 0 | 0.4 | Houses, with a shop or a bar here and there |
-| Heavy axis, `z` = -150 | 0.95 | Tall buildings and banks next to small shops |
+| Heavy axis, `z` = -150 | 0.95 | Tall buildings, glass offices, banks and old trading houses next to small shops |
 | Market street, `z` = 90 | 0.05 | Shops, bars and market stands side by side. The goods of the traders make the road narrow |
 | Quiet lane, about `x` = -120 | 0.3 | Almost nobody. It bends three times |
 | Street of houses, `x` = 120 | 0.85 | Houses, close to each other |
@@ -78,19 +78,22 @@ stand close and a villa takes more room. Every building looks at its street.
 | Broken lamps | Opposite some poles, where traders sell |
 | Taxis, cars, minibuses, trucks | Beside the roads, never on them, and never within 14 metres of a crossing. Most stand on the heavy axis. None stands in the streets of the traders, where the goods leave no room |
 | Trees, palms, banana plants, bushes | Behind and between the houses, most of them on the quiet street |
+| Rows of rooms to rent | Among the houses, most of them in the old quarter |
+| Scrapyards | On the quiet streets and beside the road out |
 | Large signs | Beside the road out, where each part of it begins |
 
 `crates/game/src/town_look.rs` says which models each of them is made of, and where its light bulbs
-hang. No bank has a model yet: it
-is a house of two floors with a sign.
+hang.
 
 Some kinds have several looks on the same ground. The `variant` of the building picks one:
 
 | Kind | Looks |
 |---|---|
 | `House` | Tin house, two plank houses, two earth brick houses |
-| `Villa` | Villa, or one of two brick houses with a veranda, always behind a wall with a gate |
+| `Villa` | Villa, or one of two brick houses with a veranda, always behind a wall with a gate. Two of the four looks have barbed wire, and one has a guard booth |
 | `TwoStorey` | House of two floors, or one of two wooden houses with a balcony |
+| `Rooms` | Two rows of rooms |
+| `TradingHouse` | Two old trading houses |
 | `Unfinished` | Empty frame, or one of two unfinished houses where people live on the ground floor |
 
 ## Quality of a street
