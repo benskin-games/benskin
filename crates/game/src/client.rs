@@ -94,7 +94,7 @@ impl Plugin for ClientPlugin {
     }
 }
 
-fn seat_first_client(mut commands: Commands, bike: Single<Entity, With<Bike>>) {
+pub(crate) fn seat_first_client(mut commands: Commands, bike: Single<Entity, With<Bike>>) {
     commands.entity(*bike).with_child((seated(Passenger::LateStudent), Travels::default()));
 }
 
