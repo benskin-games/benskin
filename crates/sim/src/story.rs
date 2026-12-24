@@ -62,6 +62,15 @@ pub enum Moment {
     Caught,
 }
 
+impl Moment {
+    /// Whether the line only fills a silence. Any other line belongs to what happens now, and may
+    /// cut this one short.
+    #[must_use]
+    pub fn is_small_talk(self) -> bool {
+        matches!(self, Self::Traffic | Self::Bump | Self::Rain | Self::Street)
+    }
+}
+
 /// One version of a joke, in French and English.
 #[derive(Debug, Clone, Copy, PartialEq, Eq)]
 pub struct Line {
@@ -82,6 +91,31 @@ impl Line {
             Language::En => self.en,
         }
     }
+
+    /// How long the line stays on the screen, in seconds: a rider reads it between two looks at
+    /// the road.
+    #[must_use]
+    pub fn reading_time(&self, language: Language) -> f32 {
+        let letters = self.in_language(language).chars().count();
+        LOOK + letters as f32 / LETTERS_PER_SECOND
+    }
+}
+
+/// Time to notice a line, in seconds.
+const LOOK: f32 = 1.5;
+/// A slow reader, who also rides.
+const LETTERS_PER_SECOND: f32 = 15.0;
+
+/// The line of this turn at this moment, or `None` when nobody has one. The versions follow each
+/// other, so that a joke comes back as late as possible. A line that waits for a local confirmation
+/// is never said.
+#[must_use]
+pub fn said_at(jokes: &'static [Joke], moment: Moment, turn: usize) -> Option<&'static Line> {
+    let sure = || {
+        let now = jokes.iter().filter(move |joke| joke.moment == moment);
+        now.flat_map(|joke| &joke.versions).filter(|line| !line.unsure)
+    };
+    sure().nth(turn.checked_rem(sure().count())?)
 }
 
 /// A joke offered in three versions.
@@ -556,6 +590,41 @@ mod tests {
     use std::collections::HashSet;
 
     use super::*;
+
+    #[test]
+    fn the_versions_of_a_joke_follow_each_other() {
+        let jokes = PASSENGERS[0].jokes;
+        let said = |turn| said_at(jokes, Moment::Bump, turn);
+        assert_ne!(said(0), said(1));
+        assert_ne!(said(1), said(2));
+        assert_ne!(said(2), said(0));
+        assert_eq!(said(3), said(0));
+    }
+
+    #[test]
+    fn nobody_says_a_line_that_waits_for_a_confirmation() {
+        for passenger in &PASSENGERS {
+            for joke in passenger.jokes {
+                let said = (0..6).filter_map(|turn| said_at(passenger.jokes, joke.moment, turn));
+                assert!(said.clone().count() == 6 && said.clone().all(|line| !line.unsure));
+            }
+        }
+    }
+
+    #[test]
+    fn a_passenger_without_a_joke_for_the_moment_stays_silent() {
+        assert_eq!(said_at(PASSENGERS[0].jokes, Moment::Rain, 0), None);
+        assert_eq!(said_at(&[], Moment::Bump, 0), None);
+    }
+
+    #[test]
+    fn every_line_stays_long_enough_to_read_and_never_long() {
+        for line in PASSENGERS.iter().flat_map(Passenger::lines) {
+            for language in Language::ALL {
+                assert!((2.0..=5.5).contains(&line.reading_time(language)), "{}", line.en);
+            }
+        }
+    }
 
     #[test]
     fn six_passengers_ride() {
