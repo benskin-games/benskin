@@ -130,12 +130,14 @@ fn load(mut commands: Commands, assets: Res<AssetServer>) {
     commands.insert_resource(Files(files.collect()));
 }
 
+type Models<'w> = (Res<'w, Assets<Gltf>>, Res<'w, Assets<GltfNode>>, Res<'w, Assets<GltfMesh>>);
+
 /// Once every file is there, starts to make the looks.
 fn read(
     mut commands: Commands,
     assets: Res<AssetServer>,
     files: Res<Files>,
-    (scenes, nodes, shapes): (Res<Assets<Gltf>>, Res<Assets<GltfNode>>, Res<Assets<GltfMesh>>),
+    (scenes, nodes, shapes): Models,
     (meshes, materials): (Res<Assets<Mesh>>, Res<Assets<GltfMaterial>>),
     images: Res<Assets<Image>>,
     (town, shape): (Res<Town>, Res<Shape>),
