@@ -107,6 +107,7 @@ impl Places {
     #[must_use]
     pub fn of(map: &Map) -> Self {
         let mut solid: Vec<Lot> = map.buildings().into_iter().map(|it| it.area).collect();
+        solid.extend(map.vehicles().into_iter().map(|it| it.area));
         solid.extend(map.objects().iter().filter_map(Object::solid).map(Lot::from));
         let post = |at| Lot::around(at, (0.1, 0.1), (1.0, 0.0));
         solid.extend(map.lamps().iter().map(|lamp| post(lamp.at)));

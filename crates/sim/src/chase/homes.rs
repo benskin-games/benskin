@@ -97,11 +97,15 @@ fn is_on_a_road(map: &Map, (x, z): Place) -> bool {
     })
 }
 
-/// What stops an animal that runs: houses, trunks and goods.
+/// What stops an animal that runs: houses, vehicles, trunks and goods.
 #[must_use]
 pub fn walls(map: &Map) -> Vec<Lot> {
     let buildings = map.buildings().into_iter().map(|building| building.area);
-    buildings.chain(map.objects().iter().filter_map(Object::solid).map(Lot::from)).collect()
+    let vehicles = map.vehicles().into_iter().map(|vehicle| vehicle.area);
+    buildings
+        .chain(vehicles)
+        .chain(map.objects().iter().filter_map(Object::solid).map(Lot::from))
+        .collect()
 }
 
 #[cfg(test)]
