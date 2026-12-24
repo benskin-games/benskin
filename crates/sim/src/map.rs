@@ -387,6 +387,9 @@ impl Life {
 /// A straight street, or one straight part of a lane that bends.
 #[derive(Debug, Clone, Copy, PartialEq)]
 pub struct Street {
+    /// What people call it, once the team has chosen a made-up name. It is the same in every
+    /// language.
+    pub name: Option<&'static str>,
     /// Where it starts.
     pub from: (f32, f32),
     /// Where it ends.
@@ -429,7 +432,18 @@ impl Street {
         let (x, z) = (to.0 - from.0, to.1 - from.1);
         let length = x.hypot(z);
         let ahead = if length > 0.0 { (x / length, z / length) } else { (1.0, 0.0) };
-        Self { from, to, quality, main: false, life, lane: 0, before: 0.0, ahead, length }
+        Self {
+            name: None,
+            from,
+            to,
+            quality,
+            main: false,
+            life,
+            lane: 0,
+            before: 0.0,
+            ahead,
+            length,
+        }
     }
 
     /// The same street, to which the others give way.
@@ -464,6 +478,12 @@ impl Street {
     pub fn point(&self, along: f32, across: f32) -> (f32, f32) {
         let (x, z) = self.ahead;
         (self.from.0 + along * x - across * z, self.from.1 + along * z + across * x)
+    }
+
+    /// The place in the middle of its road that is nearest to `x`, `z`.
+    #[must_use]
+    pub fn nearest(&self, x: f32, z: f32) -> (f32, f32) {
+        self.point(self.locate(x, z).along.clamp(0.0, self.length), 0.0)
     }
 
     /// Whether the middle of its road goes through this place.
@@ -1477,6 +1497,14 @@ mod tests {
 
     fn map() -> Map {
         Map::first(21)
+    }
+
+    #[test]
+    fn no_two_streets_have_the_same_name() {
+        let map = Map::first(1);
+        let names: Vec<_> = map.streets.iter().filter_map(|street| street.name).collect();
+        let different: std::collections::BTreeSet<_> = names.iter().collect();
+        assert_eq!(different.len(), names.len());
     }
 
     #[test]

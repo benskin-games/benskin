@@ -19,6 +19,7 @@ pub mod client;
 pub mod clouds;
 pub mod crossing;
 pub mod crossing_view;
+pub mod dashboard;
 pub mod daylight;
 mod dome;
 pub mod driver_view;

@@ -14,6 +14,7 @@ use bevy::{
 
 use crate::{
     bike::{Bike, Controls},
+    dashboard::Dashboard,
     look::Device,
     settings_page::riding,
     sign::SignPlugin,
@@ -94,6 +95,12 @@ impl Learned {
     }
 }
 
+/// Whether the thumbs need the lower corners of the screen: on a touchscreen always, and with a
+/// gamepad while the hints show there.
+pub(crate) fn thumbs_need_the_corners(device: Device, learned: Learned) -> bool {
+    device == Device::Touch || (device.shows_hints() && learned != Learned::ALL)
+}
+
 /// How long the player has seen the hint to swap the halves, in seconds.
 #[derive(Resource, Debug, Clone, Copy, Default, PartialEq)]
 struct SwapHint(f32);
@@ -123,6 +130,7 @@ impl Plugin for HudPlugin {
             .init_resource::<Learned>()
             .init_resource::<SwapHint>()
             .init_resource::<Device>()
+            .init_resource::<Dashboard>()
             // After the input is read, and before the bike moves.
             .add_systems(
                 RunFixedMainLoop,
@@ -280,6 +288,7 @@ fn draw(
     mut gizmos: Gizmos<Overlay>,
     (touches, halves): (Res<Touches>, Res<Halves>),
     (device, learned, hint): (Res<Device>, Res<Learned>, Res<SwapHint>),
+    dashboard: Res<Dashboard>,
     bike: Single<&LinearVelocity, With<Bike>>,
     window: Single<&Window, With<PrimaryWindow>>,
     camera: Single<(&Camera, &GlobalTransform), With<Camera3d>>,
@@ -291,12 +300,12 @@ fn draw(
     let in_front = |at: Vec2| Some(camera.viewport_to_world(place, at).ok()?.get_point(1.0));
     let marks = fingers.iter().map(|finger| ring(finger.position, MARK_RADIUS));
     let under_thumbs = if *device == Device::Touch { &fingers[..] } else { &[][..] };
-    let mut hints = if device.shows_hints() {
+    let mut hints = if dashboard.hints && device.shows_hints() {
         hints(*learned, *halves, under_thumbs, window.size())
     } else {
         Vec::new()
     };
-    if *device == Device::Touch && hint.shows(*learned, bike.length()) {
+    if dashboard.hints && *device == Device::Touch && hint.shows(*learned, bike.length()) {
         hints.extend(swap_hint(window.size()));
     }
     for stroke in marks.chain(hints) {

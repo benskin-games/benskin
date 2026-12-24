@@ -144,6 +144,7 @@ with the same number. A `Lot` is the ground of a building, turned like its stree
 `x` or `z` with a street: ask `Street::locate`.
 
 - For the centre or the grid, add a line to `layout.rs`.
+- Give a street a made-up `name` once the team has chosen one: the large map writes it.
 - For another quarter, add a `Zone` with its `Layout`, and its ground in `Map::first`.
 
 The tests of `map.rs` check that every street can be reached and that the crossroads have two ways
