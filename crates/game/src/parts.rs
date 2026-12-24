@@ -51,7 +51,7 @@ impl Plugin for PartsPlugin {
     fn build(&self, app: &mut App) {
         app.insert_resource(Luck(Rng::with_seed(SEED)))
             .add_message::<PartBroke>()
-            .add_systems(Startup, build_the_workshop)
+            .add_systems(Startup, build_the_workshop.in_set(crate::Builds::Workshop))
             .add_systems(FixedUpdate, (take_hits, repair).chain().after(purse::end_the_day));
     }
 }

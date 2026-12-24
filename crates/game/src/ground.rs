@@ -172,7 +172,7 @@ impl Plugin for GroundPlugin {
     fn build(&self, app: &mut App) {
         app.init_resource::<Shape>()
             .init_resource::<Town>()
-            .add_systems(Startup, spawn)
+            .add_systems(Startup, spawn.in_set(crate::Builds::Ground))
             .add_systems(PostStartup, load_around_the_bike)
             .add_systems(FixedUpdate, load_around_the_bike.before(bike::drive));
     }
@@ -410,7 +410,7 @@ fn spawn(mut commands: Commands, town: Res<Town>) -> Result {
 
 /// Makes the stretches near the bike, and removes the ones far from it. Where the bike is decides
 /// when a stretch appears, never how fast the other thread works: the same ride stays the same.
-fn load_around_the_bike(
+pub(crate) fn load_around_the_bike(
     mut commands: Commands,
     shape: Res<Shape>,
     bike: Single<&Transform, With<Bike>>,
