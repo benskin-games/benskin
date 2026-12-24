@@ -1,10 +1,13 @@
 //! What a puddle mirrors: a second camera, upside down under the water, draws the street and its
 //! riders into a picture that `water.wesl` lays on the water.
 
+use std::any::TypeId;
+
 use bevy::{
     camera::{
         RenderTarget,
-        visibility::{CascadesVisibleEntities, RenderLayers},
+        primitives::Aabb,
+        visibility::{CascadesVisibleEntities, RenderLayers, VisibilitySystems, VisibleEntities},
     },
     core_pipeline::tonemapping::Tonemapping,
     light::SimulationLightSystems,
@@ -24,6 +27,12 @@ const SHARE: f32 = 0.6;
 const WIDEST: f32 = 1280.0;
 /// The ground just under the water shows too, so that no gap opens at the shore, in metres.
 const BELOW: f32 = 0.03;
+
+/// The simpler mirror leaves out what looks smaller than this: its radius over its distance. Houses
+/// stay, and the waves hide that a person far away is missing.
+const TOO_SMALL: f32 = 0.08;
+/// It leaves out nothing nearer than this, in metres, or a bike would lose its small parts.
+const NEAR: f32 = 12.0;
 
 /// What the water never mirrors: the water itself, the ground and its bumps, the grass, the rain, and marks for
 /// the player. The ground is flat and the grass is low, so they would only cost triangles.
@@ -54,6 +63,8 @@ pub(crate) struct Mirror {
     pub(crate) level: Option<f32>,
     /// Whether the level pays for it.
     pub(crate) is_on: bool,
+    /// Whether it leaves out what looks small. The street would cost its triangles twice.
+    pub(crate) is_simple: bool,
 }
 
 /// Draws the picture in the water.
@@ -65,7 +76,10 @@ impl Plugin for MirrorPlugin {
             .add_systems(Update, (fit_the_picture, look_up).chain().after(view::follow))
             .add_systems(
                 PostUpdate,
-                leave_out_shadows.after(SimulationLightSystems::CheckLightVisibility),
+                (
+                    leave_out_the_small.after(VisibilitySystems::CheckVisibility),
+                    leave_out_shadows.after(SimulationLightSystems::CheckLightVisibility),
+                ),
             );
     }
 }
@@ -184,6 +198,30 @@ fn look_up(
     }
 }
 
+/// Whether something with this radius looks too small for the simpler mirror.
+fn is_small(radius: f32, distance: f32) -> bool {
+    distance > NEAR && radius < distance * TOO_SMALL
+}
+
+fn leave_out_the_small(
+    mirror: Res<Mirror>,
+    mut under: Query<(&GlobalTransform, &mut VisibleEntities), With<UnderWater>>,
+    bounds: Query<(&Aabb, &GlobalTransform)>,
+) {
+    if !mirror.is_simple || mirror.level.is_none() {
+        return;
+    }
+    for (camera, mut seen) in &mut under {
+        seen.get_mut(TypeId::of::<Mesh3d>()).retain(|body| {
+            bounds.get(*body).map_or(true, |(bounds, place)| {
+                let middle = place.transform_point(bounds.center.into());
+                let radius = place.radius_vec3a(bounds.half_extents);
+                !is_small(radius, camera.translation().distance(middle))
+            })
+        });
+    }
+}
+
 /// The engine draws the shadows again for each camera. The water moves too much
 /// to show them, so the picture does without.
 fn leave_out_shadows(
@@ -233,6 +271,14 @@ mod tests {
         };
         assert!(is_drawn(0.6) && is_drawn(3.0));
         assert!(!is_drawn(0.4) && !is_drawn(-2.0));
+    }
+
+    #[test]
+    fn the_simpler_mirror_leaves_out_people_far_away_but_no_house_and_no_near_thing() {
+        let (person, house, lamp) = (1.0, 7.0, 0.1);
+        assert!(is_small(person, 20.0) && !is_small(person, 10.0));
+        assert!(!is_small(house, 80.0));
+        assert!(!is_small(lamp, 5.0), "a bike keeps its small parts");
     }
 
     #[test]

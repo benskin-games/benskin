@@ -39,7 +39,8 @@ are the same on all of them.
 | Level | Moving water around the player | What the water mirrors |
 |---|---|---|
 | Least and Light | 128 by 128 cells of 10 cm | The sky. In a puddle, also the dark shape of a rider |
-| Medium and up | 256 by 256 cells of 6 cm | The real street and its riders, up to 32 m away |
+| Medium | 256 by 256 cells of 6 cm | The same as Strong, but beyond 12 m only what looks large, such as houses |
+| Strong and up | 256 by 256 cells of 6 cm | The real street and its riders, up to 32 m away |
 
 For the real mirror, the game draws the street a second time, from below. It does so while a puddle is
 close or the street is flooded. That picture has no ground, no grass and no shadows.
