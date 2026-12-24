@@ -7,6 +7,7 @@ use benskin::{
     SimulationPlugin,
     bench::RidePlugin,
     bike::{Bike, Fitted},
+    bike_joined::BikeJoinedPlugin,
     bike_motion::BikeMotionPlugin,
     bike_view::BikeViewPlugin,
     breakage::BreakageViewPlugin,
@@ -78,7 +79,7 @@ fn bench() -> Result<AppExit, Box<dyn std::error::Error>> {
         .add_plugins((
             ViewPlugin,
             BikeViewPlugin,
-            BikeMotionPlugin,
+            (BikeMotionPlugin, BikeJoinedPlugin),
             BreakageViewPlugin,
             // One call takes 15 plugins at most.
             (TownViewPlugin, WeedsPlugin),

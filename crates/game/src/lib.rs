@@ -7,6 +7,7 @@ pub mod app;
 #[cfg(feature = "bench")]
 pub mod bench;
 pub mod bike;
+pub mod bike_joined;
 pub mod bike_motion;
 pub mod bike_view;
 mod bounce;
@@ -112,7 +113,7 @@ pub fn add_game_plugins(app: &mut App, store: impl quality::QualityStore) {
         SimulationPlugin,
         view::ViewPlugin,
         (bike_view::BikeViewPlugin, kit_view::KitViewPlugin),
-        bike_motion::BikeMotionPlugin,
+        (bike_motion::BikeMotionPlugin, bike_joined::BikeJoinedPlugin),
         breakage::BreakageViewPlugin,
         clouds::CloudsViewPlugin,
         props::PropsViewPlugin,
