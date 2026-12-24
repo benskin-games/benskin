@@ -15,6 +15,30 @@
 | `scripts` | The checks of the size of each build and of the models' source file, the message when the browser game stops, the comparison of two bench reports, the budget check and the history of the nightly bench, the version, date and commit on its page, the test of a desktop update, the download of the font, and the Android build | Node, cargo-ndk, Gradle |
 | `docs/decisions` | Architecture decisions | Nothing |
 
+## Ports and adapters
+
+Each part knows only the parts above it. [Decision 0005](../decisions/0005-give-the-game-ports-and-adapters.md)
+says why.
+
+| Part | Folder in `crates/game/src` | Holds |
+|---|---|---|
+| Rules | None: they are in `crates/sim` | What the game decides, without an engine |
+| Ports | `ports` | What the game asks of the device, as traits: keep a text, fill the screen |
+| Adapters | `adapters` | One answer for each device: a file, the storage of a browser, the memory of a test |
+| Play | `play` | What moves. It calls the rules, and never what draws |
+| Show | `show` | What the player sees, hears and touches |
+| Root | `app.rs`, `lib.rs`, `bin` | Picks the adapters and joins the plugins |
+
+The folders do not exist yet: today every module is in `crates/game/src`. The files move there one area at
+a time. `crates/streaming` already has this shape.
+
+A file of code has 400 lines at most. `just lengths` fails on a longer one. The files that are still
+longer are in `scripts/long-files.txt`, and none may join them. To split a file:
+
+- cut by what each part does, never by a number of lines;
+- keep the public names where they were, with `pub use`;
+- put long tests in a `tests.rs` beside the code.
+
 ## Features of `crates/game`
 
 | Feature | Default | Effect |
