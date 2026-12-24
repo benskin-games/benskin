@@ -1,6 +1,6 @@
 //! `just bench`: rides the street, measures it and stops. The street is empty, unless `--riders`
-//! puts other moto-taxis on it, and `--crossings` people and animals who cross it. `--tier` picks a
-//! quality tier, as a player does. `--no-picture` opens no window, so that nothing competes with the
+//! puts other moto-taxis on it, and `--crossings` people and animals who cross it, with the dogs,
+//! goats and hens who chase. `--tier` picks a quality tier, as a player does. `--no-picture` opens no window, so that nothing competes with the
 //! physics and the rules.
 
 use benskin::{
@@ -9,6 +9,8 @@ use benskin::{
     bike_motion::BikeMotionPlugin,
     bike_view::BikeViewPlugin,
     breakage::BreakageViewPlugin,
+    chase::ChasePlugin,
+    chase_view::ChaseViewPlugin,
     clouds::CloudsViewPlugin,
     crossing::{CrossingPlugin, Crossings},
     crossing_view::CrossingViewPlugin,
@@ -29,6 +31,7 @@ use benskin::{
     view::ViewPlugin,
     walking::WalkingPlugin,
     weather::FirstHour,
+    weeds::WeedsPlugin,
 };
 use benskin_bench::{BenchOptions, BenchPlugin, QualityTier, Scene};
 use benskin_sim::quality::{Platform, Quality};
@@ -72,7 +75,8 @@ fn bench() -> Result<AppExit, Box<dyn std::error::Error>> {
             BikeViewPlugin,
             BikeMotionPlugin,
             BreakageViewPlugin,
-            TownViewPlugin,
+            // One call takes 15 plugins at most.
+            (TownViewPlugin, WeedsPlugin),
             CloudsViewPlugin,
             PropsViewPlugin,
             PurseViewPlugin,
@@ -103,9 +107,10 @@ fn bench() -> Result<AppExit, Box<dyn std::error::Error>> {
         }
     }
     if parties > 0 {
-        app.add_plugins(CrossingPlugin).insert_resource(Crossings { parties, ..default() });
+        app.add_plugins((CrossingPlugin, ChasePlugin))
+            .insert_resource(Crossings { parties, ..default() });
         if has_picture {
-            app.add_plugins(CrossingViewPlugin);
+            app.add_plugins((CrossingViewPlugin, ChaseViewPlugin));
         }
     }
     if riders > 0 || parties > 0 {

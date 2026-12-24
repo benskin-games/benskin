@@ -49,6 +49,17 @@ The level says from how far each one shows:
 | Strong | up to 140 m | up to 440 m | up to 80 m | up to 250 m |
 | Full | up to 280 m | up to 880 m | up to 160 m | up to 500 m |
 
+Tufts of grass stand around the camera, closer to each other on the higher levels. Least and Light
+show no stones beside the roads.
+
+| Level | Tufts up to |
+|---|---|
+| Least | 18 m |
+| Light | 22 m |
+| Medium | 50 m |
+| Strong | 70 m |
+| Full | 90 m |
+
 On Least and Light, the parts of the map more than 270 m away show no buildings.
 
 `low` is the tier that must hold 60 frames per second on the lowest device of each platform. No
