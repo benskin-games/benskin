@@ -12,7 +12,7 @@ use benskin_sim::{
 };
 use bevy::{audio::Volume, prelude::*};
 
-use super::{Files, Group, Quiet, SILENT, Sound, Volumes, ease, nearness};
+use super::{Files, Group, Quiet, SILENT, Sound, TUNE_LEVEL, TUNES, Volumes, ease, nearness};
 use crate::{
     bike::{self, Bike, Controls},
     ground::Town,
@@ -32,9 +32,6 @@ pub(super) const LOOPS: [Sound; 7] = [
     Sound::Wind,
 ];
 
-/// What the bars play, one after the other.
-const TUNES: [Sound; 3] = [Sound::RadioBikutsi, Sound::RadioHighlife, Sound::RadioMakossa];
-
 /// Turns of the engine in a minute: at rest, at full speed, and in each file.
 const IDLE: f32 = 1_400.0;
 const FASTEST: f32 = 8_500.0;
@@ -52,6 +49,8 @@ const EVENING: (f32, f32) = (18.0, 19.5);
 const MARKET_HEARD: f32 = 40.0;
 /// Nobody looks for a radio further than this, in metres.
 const RADIO_HEARD: f32 = 60.0;
+/// The next tune loads this far from a bar, so that it is there once the player can hear it.
+const RADIO_LOADS: f32 = 120.0;
 
 /// How fast each sound follows the ride.
 const ENGINE_FOLLOWS: Duration = Duration::from_millis(250);
@@ -140,6 +139,8 @@ struct Radio {
     /// The next tune, as a place in [`TUNES`].
     next: usize,
     volume: f32,
+    /// Whether someone may soon hear it.
+    wanted: bool,
 }
 
 pub(super) struct StreetSoundsPlugin;
@@ -147,16 +148,16 @@ pub(super) struct StreetSoundsPlugin;
 impl Plugin for StreetSoundsPlugin {
     fn build(&self, app: &mut App) {
         app.add_systems(Startup, start.after(super::load))
-            .add_systems(Update, (follow, (change_the_tune, listen).chain()).after(super::hush));
+            .add_systems(Update, (follow, (listen, change_the_tune).chain()).after(super::hush));
     }
 }
 
-fn start(mut commands: Commands, files: Res<Files>) {
+fn start(mut commands: Commands, files: Res<Files>, assets: Res<AssetServer>) {
     for sound in LOOPS {
         commands.spawn((
             Name::new("Loop"),
             Loop { sound, tone: (0.0, 1.0) },
-            AudioPlayer(files.of(sound)),
+            AudioPlayer(files.of(sound, &assets)),
             PlaybackSettings::LOOP.with_volume(Volume::Linear(0.0)).paused(),
         ));
     }
@@ -202,17 +203,21 @@ fn set(sink: &mut AudioSink, volume: f32, quiet: Quiet) {
     }
 }
 
-/// Once a tune ends, its player goes away and the next one starts.
+/// Once a tune ends, its player goes away and the next one starts, if a bar is close. A tune that
+/// nobody can hear is never loaded.
 fn change_the_tune(
     mut commands: Commands,
-    files: Res<Files>,
+    assets: Res<AssetServer>,
     radio: Single<(Entity, &mut Radio), Without<AudioPlayer>>,
 ) {
     let (entity, mut radio) = radio.into_inner();
+    if !radio.wanted {
+        return;
+    }
     let tune = TUNES[radio.next];
     radio.next = (radio.next + 1) % TUNES.len();
     commands.entity(entity).insert((
-        AudioPlayer(files.of(tune)),
+        AudioPlayer(tune.load(&assets)),
         PlaybackSettings::REMOVE.with_volume(Volume::Linear(0.0)).paused(),
     ));
 }
@@ -239,10 +244,10 @@ fn listen(
     } else {
         0.0
     };
+    radio.wanted = tried || nearest < RADIO_LOADS;
     radio.volume = ease(radio.volume, heard, ENGINE_FOLLOWS, time.delta_secs());
     let Some(mut sink) = sink else { return };
-    let tune = TUNES[0];
-    set(&mut sink, radio.volume * tune.level() * volumes.of(tune.group()), *quiet);
+    set(&mut sink, radio.volume * TUNE_LEVEL * volumes.of(Group::Radio), *quiet);
 }
 
 #[cfg(test)]
@@ -292,5 +297,27 @@ mod tests {
         let trade = map.streets.iter().find(|street| street.life == Life::Trade).unwrap();
         assert_eq!(market_at(&map, trade.from.0, trade.from.1), 1.0);
         assert_eq!(market_at(&map, 5_000.0, 5_000.0), 0.0);
+    }
+
+    /// The tune that plays after the bike has stood this far from a bar, in metres.
+    fn tune_at(distance: f32) -> Option<String> {
+        let mut app = App::new();
+        app.add_plugins((MinimalPlugins, AssetPlugin::default()))
+            .init_asset::<AudioSource>()
+            .init_resource::<Volumes>()
+            .init_resource::<Quiet>()
+            .add_systems(Update, (listen, change_the_tune).chain());
+        app.world_mut().spawn((Bike, Transform::default()));
+        app.world_mut().spawn((Built(BuildingKind::Bar), Transform::from_xyz(distance, 0.0, 0.0)));
+        let radio = app.world_mut().spawn(Radio::default()).id();
+        app.update();
+        let player = app.world().get::<AudioPlayer>(radio)?;
+        player.0.path().map(ToString::to_string)
+    }
+
+    #[test]
+    fn a_tune_loads_only_when_a_bar_is_close() {
+        assert_eq!(tune_at(RADIO_LOADS + 1.0), None);
+        assert_eq!(tune_at(RADIO_LOADS - 1.0).as_deref(), Some("sounds/radio-bikutsi.ogg"));
     }
 }

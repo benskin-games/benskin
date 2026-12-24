@@ -16,6 +16,7 @@ pub mod street;
 mod volumes;
 
 pub use list::{Group, Sound};
+use list::{TUNE_LEVEL, TUNES};
 pub use volumes::Volumes;
 
 /// A sound with a place is half as loud this far from the bike, in metres.
@@ -71,13 +72,14 @@ fn nearness(distance: f32) -> f32 {
     1.0 / (1.0 + (distance / HALF_AS_LOUD).powi(2))
 }
 
-/// The files, loaded before the first ride so that no sound comes late.
+/// The files, loaded before the first ride so that no sound comes late. A tune of the radio is
+/// large, so it has no place here and loads when a bar is close.
 #[derive(Resource)]
-struct Files(Vec<Handle<AudioSource>>);
+struct Files(Vec<Option<Handle<AudioSource>>>);
 
 impl Files {
-    fn of(&self, sound: Sound) -> Handle<AudioSource> {
-        self.0[sound as usize].clone()
+    fn of(&self, sound: Sound, assets: &AssetServer) -> Handle<AudioSource> {
+        self.0[sound as usize].clone().unwrap_or_else(|| sound.load(assets))
     }
 }
 
@@ -118,12 +120,13 @@ impl Plugin for SoundPlugin {
 }
 
 fn load(mut commands: Commands, assets: Res<AssetServer>) {
-    commands.insert_resource(Files(Sound::ALL.map(|sound| sound.load(&assets)).into()));
+    let files = Sound::ALL.map(|sound| (!TUNES.contains(&sound)).then(|| sound.load(&assets)));
+    commands.insert_resource(Files(files.into()));
 }
 
 fn play(
     mut commands: Commands,
-    files: Res<Files>,
+    (files, assets): (Res<Files>, Res<AssetServer>),
     volumes: Res<Volumes>,
     bike: Option<Single<&Transform, With<Bike>>>,
     playing: Query<(), With<Short>>,
@@ -141,7 +144,7 @@ fn play(
         free -= 1;
         commands.spawn((
             Short { sound: heard.sound, left: LONGEST_SHORT },
-            AudioPlayer(files.of(heard.sound)),
+            AudioPlayer(files.of(heard.sound, &assets)),
             PlaybackSettings::DESPAWN
                 .with_volume(Volume::Linear(volume))
                 .with_speed(1.0 + VARIES * (2.0 * dice.f32() - 1.0)),
@@ -206,6 +209,13 @@ mod tests {
         for (at, sound) in Sound::ALL.into_iter().enumerate() {
             assert_eq!(at, sound as usize);
             assert!(file(sound).decoder().take(1_000).any(|sample| sample != 0.0), "{sound:?}");
+        }
+    }
+
+    #[test]
+    fn the_bars_play_every_tune_and_nothing_else() {
+        for sound in Sound::ALL {
+            assert_eq!(TUNES.contains(&sound), sound.name().starts_with("radio-"), "{sound:?}");
         }
     }
 
