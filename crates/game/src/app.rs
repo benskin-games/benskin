@@ -24,6 +24,8 @@ use crate::{
     savings::{self, SavingsPlugin},
     settings::{self, SettingsPlugin},
     settings_page::SettingsPagePlugin,
+    speech::SpeechPlugin,
+    speech_bubble::SpeechBubblePlugin,
     weather::FirstHour,
 };
 
@@ -64,6 +66,8 @@ pub fn main() -> AppExit {
         SeatButtonPlugin,
         SavingsPlugin::new(savings::platform_store()),
         CounterPagePlugin,
+        SpeechPlugin,
+        SpeechBubblePlugin,
         MiniMapPlugin::new(mini_map::platform_store()),
     ));
     if fullscreen::platform_offers() {

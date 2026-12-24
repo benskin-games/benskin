@@ -58,6 +58,8 @@ pub mod sign;
 pub mod sky;
 pub mod soak;
 mod soup;
+pub mod speech;
+pub mod speech_bubble;
 pub mod store;
 pub mod street;
 pub mod textures;
