@@ -283,12 +283,10 @@ mod tests {
         assert!(map.streets.iter().filter(|it| it.main || it.life == Life::Axis).all(straight));
         assert!(lanes.iter().any(|it| it.goes_on(-840.0) && !it.is_across), "{lanes:?}");
         for lane in &lanes {
-            let (x, z) = lane.at(-150.0);
-            let (ahead_x, ahead_z) = lane.ahead();
-            // The middle of the road is on the left.
-            let (left_x, left_z) = (x + ahead_z * LINE, z - ahead_x * LINE);
+            let ((x, z), (ahead_x, ahead_z)) = (lane.at(-150.0), lane.ahead());
             let on_a_road = |street: &Street| {
-                let place = street.locate(left_x, left_z);
+                // The middle of the road is on the left.
+                let place = street.locate(x + ahead_z * LINE, z - ahead_x * LINE);
                 place.across.abs() < 1e-3 && place.beyond == 0.0
             };
             assert!(map.streets.iter().any(on_a_road), "{lane:?}");
