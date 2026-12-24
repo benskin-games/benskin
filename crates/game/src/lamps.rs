@@ -43,12 +43,15 @@ const SHEET_METAL: Color = Color::srgb_u8(0x9f, 0xa8, 0xab);
 /// turn the light of the glass into a bright orange.
 const WHITER: f32 = 0.4;
 
-/// The light of one street lamp, in lumens. The ground under it is nearly as bright as by day.
-const LAMP_POWER: f32 = 1_900_000.0;
+/// The light of one street lamp, in lumens. The ground under it is as bright as by day.
+const LAMP_POWER: f32 = 1_600_000.0;
 /// How far a street lamp lights, in metres.
 const LAMP_RANGE: f32 = 26.0;
 /// How far above its glass the light of a street lamp starts, in metres.
-const LAMP_ABOVE: f32 = 3.2;
+const LAMP_ABOVE: f32 = 1.2;
+/// Half the angle of the brightest part and of the whole light, in degrees. The head of the lamp
+/// covers the rest: a bright pool on the ground fades slowly, and no wall above the lamp is lit.
+const LAMP_BEAM: (f32, f32) = (35.0, 75.0);
 const LAMP_GLOW: Glow = Glow { radius: 1.7, strength: 0.0, is_beam: false };
 /// A lamp lights up over this distance as the player comes closer, in metres.
 const LIGHTS_UP_OVER: f32 = 12.0;
@@ -93,12 +96,13 @@ const HEADLAMP_GLOW: Glow = Glow { radius: 0.9, strength: 0.0, is_beam: true };
 #[derive(Component)]
 pub struct StreetLamp;
 
-/// Where the light of a street lamp or of a bulb starts.
-#[derive(Component, Debug, Clone, Copy, PartialEq, Eq)]
-enum Source {
-    Lamp,
-    Bulb,
-}
+/// Where the light of a street lamp starts.
+#[derive(Component)]
+struct LampLight;
+
+/// Where the light of a bulb starts.
+#[derive(Component)]
+struct BulbLight;
 
 /// The glass of a street lamp or of a bulb.
 #[derive(Component)]
@@ -187,7 +191,22 @@ fn dress(
                 Glass,
                 LAMP_GLOW,
             ));
-            lamp.spawn(light(Source::Lamp, LAMP_RANGE, head + Vec3::Y * LAMP_ABOVE));
+            let (inner, outer) = LAMP_BEAM;
+            let down = SpotLight {
+                color: on_the_ground().into(),
+                intensity: 0.0,
+                range: LAMP_RANGE,
+                inner_angle: inner.to_radians(),
+                outer_angle: outer.to_radians(),
+                ..default()
+            };
+            let start = Transform::from_translation(head + Vec3::Y * LAMP_ABOVE);
+            lamp.spawn((
+                LampLight,
+                down,
+                start.looking_to(Vec3::NEG_Y, Vec3::X),
+                Visibility::Hidden,
+            ));
         });
     }
 }
@@ -195,12 +214,6 @@ fn dress(
 /// The colour that the light of a lamp has on what it shines on.
 pub(crate) fn on_the_ground() -> LinearRgba {
     STREET_LAMP.mix(&Color::WHITE, WHITER).to_linear()
-}
-
-/// A light that is still out.
-fn light(source: Source, range: f32, at: Vec3) -> impl Bundle {
-    let light = PointLight { color: on_the_ground().into(), intensity: 0.0, range, ..default() };
-    (source, light, Transform::from_translation(at), Visibility::Hidden)
 }
 
 /// Gives each shop, kiosk and stall the light of its bulbs. The bulbs are parts of the models.
@@ -218,7 +231,17 @@ fn hang_the_bulbs(mut commands: Commands, looks: Query<(Entity, &Look), Without<
                 let glass = Transform::from_translation(model * bulb);
                 thing.spawn((Glass, BULB_GLOW, glass, Visibility::default()));
                 let start = model * (bulb + from_the_bulb);
-                thing.spawn(light(Source::Bulb, BULB_RANGE, start));
+                thing.spawn((
+                    BulbLight,
+                    PointLight {
+                        color: on_the_ground().into(),
+                        intensity: 0.0,
+                        range: BULB_RANGE,
+                        ..default()
+                    },
+                    Transform::from_translation(start),
+                    Visibility::Hidden,
+                ));
             }
         });
     }
@@ -272,7 +295,11 @@ fn light_the_lamps(
     looks: Res<Looks>,
     camera: Single<&GlobalTransform, With<Camera3d>>,
     mut materials: ResMut<Assets<StandardMaterial>>,
-    mut sources: Query<(&Source, &GlobalTransform, &mut PointLight, &mut Visibility)>,
+    mut lamps: Query<(&GlobalTransform, &mut SpotLight, &mut Visibility), With<LampLight>>,
+    mut bulbs: Query<
+        (&GlobalTransform, &mut PointLight, &mut Visibility),
+        (With<BulbLight>, Without<LampLight>),
+    >,
     mut glasses: Query<&mut Glow, With<Glass>>,
 ) {
     if light.is_changed()
@@ -283,30 +310,30 @@ fn light_the_lamps(
     for mut glow in &mut glasses {
         glow.strength = light.lamps;
     }
-    let (lamps, bulbs) = tier.map_or((LAMPS_AT_ONCE, BULBS_AT_ONCE), |tier| {
+    let (most_lamps, most_bulbs) = tier.map_or((LAMPS_AT_ONCE, BULBS_AT_ONCE), |tier| {
         let settings = tier.0.settings();
         (settings.street_lamps, settings.bulbs)
     });
+
     let here = camera.translation().xz();
-    let ahead = here + camera.forward().xz().normalize_or_zero() * LOOKS_AHEAD;
-    let away = |source: &Source, place: &GlobalTransform| {
-        place.translation().xz().distance(if *source == Source::Lamp { here } else { ahead })
-    };
-    let all = |kind: Source| {
-        let all = sources.iter().filter(move |(source, ..)| **source == kind);
-        all.map(|(source, place, ..)| away(source, place))
-    };
-    let lamps = reach_of_lamps(all(Source::Lamp), lamps);
-    let bulbs = reach(all(Source::Bulb), bulbs, BULB_REACH);
-    for (source, place, mut point, mut visibility) in &mut sources {
-        let (power, reach, over) = match source {
-            Source::Lamp => (LAMP_POWER, lamps, LIGHTS_UP_OVER),
-            Source::Bulb => (BULB_POWER, bulbs, BULB_LIGHTS_UP_OVER),
-        };
-        let share = light.lamps * share_at(away(source, place), reach, over);
+    let away = |place: &GlobalTransform| place.translation().xz().distance(here);
+    let reach_of_lamps = reach_of_lamps(lamps.iter().map(|(place, ..)| away(place)), most_lamps);
+    for (place, mut spot, mut visibility) in &mut lamps {
+        let share = light.lamps * share_at(away(place), reach_of_lamps, LIGHTS_UP_OVER);
         shine(&mut visibility, share);
         if share > 0.0 {
-            point.intensity = power * share;
+            spot.intensity = LAMP_POWER * share;
+        }
+    }
+
+    let ahead = here + camera.forward().xz().normalize_or_zero() * LOOKS_AHEAD;
+    let away = |place: &GlobalTransform| place.translation().xz().distance(ahead);
+    let reach = reach(bulbs.iter().map(|(place, ..)| away(place)), most_bulbs, BULB_REACH);
+    for (place, mut point, mut visibility) in &mut bulbs {
+        let share = light.lamps * share_at(away(place), reach, BULB_LIGHTS_UP_OVER);
+        shine(&mut visibility, share);
+        if share > 0.0 {
+            point.intensity = BULB_POWER * share;
         }
     }
 }
