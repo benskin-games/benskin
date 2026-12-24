@@ -151,17 +151,26 @@ fn half_size(model: Model) -> Option<Vec2> {
     })
 }
 
+/// What has its patch, or needs none.
+#[derive(Component)]
+struct HasPatch;
+
+/// Drawn, and new. The bike of another rider can wait some frames before it is drawn, and a patch
+/// under something that is not drawn would never show.
+type IsNew = (With<InheritedVisibility>, Without<HasPatch>);
+
 fn lay_them(
     mut commands: Commands,
     patches: Res<Patches>,
-    models: Query<(Entity, &Model), Added<Model>>,
-    bikes: Query<Entity, Added<Bike>>,
+    models: Query<(Entity, &Model), IsNew>,
+    bikes: Query<Entity, (With<Bike>, IsNew)>,
 ) {
     let round = |half: Vec2| {
         let place = raised().with_scale(Vec3::new(half.x, 1.0, half.y));
         (Name::new("Patch"), look(patches.round.clone(), &patches), place)
     };
     for (entity, &model) in &models {
+        commands.entity(entity).insert(HasPatch);
         if let Some(half) = half_size(model) {
             // Some models look along `x` in their file.
             let along_x = matches!(model, Model::Handcart);
@@ -171,7 +180,7 @@ fn lay_them(
     for bike in &bikes {
         let (name, look, mut place) = round(Vec2::new(0.55, bike::SIZE.z * 0.62));
         place.translation.y -= bike::SIZE.y / 2.0;
-        commands.entity(bike).with_child((name, look, place));
+        commands.entity(bike).insert(HasPatch).with_child((name, look, place));
     }
 }
 
@@ -208,6 +217,21 @@ mod tests {
         let high = Mesh::from(Cuboid::new(2.0, 0.05, 2.0)).translated_by(Vec3::Y * 3.0);
         let triangles = high.triangles().unwrap().map(|it| it.vertices).collect();
         assert!(patch_under(&Tree::new(triangles)).is_none());
+    }
+
+    #[test]
+    fn an_animal_gets_one_patch_once_it_is_drawn() {
+        let mut app = App::new();
+        app.init_resource::<Assets<Mesh>>().init_resource::<Assets<StandardMaterial>>();
+        app.add_systems(Startup, prepare).add_systems(Update, lay_them);
+        let zebu = app.world_mut().spawn(Model::Zebu).id();
+        app.world_mut().entity_mut(zebu).remove::<(Visibility, InheritedVisibility)>();
+        app.update();
+        assert!(app.world().get::<Children>(zebu).is_none());
+        app.world_mut().entity_mut(zebu).insert(Visibility::default());
+        app.update();
+        app.update();
+        assert_eq!(app.world().get::<Children>(zebu).map(|it| it.len()), Some(1));
     }
 
     #[test]
