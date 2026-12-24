@@ -39,6 +39,8 @@ const POLE_TRIES: [f32; 5] = [0.0, 5.0, -5.0, 10.0, -10.0];
 /// The way that stays free between the goods of a trader and a pole or a tree, in metres. A bike
 /// that slips behind the goods must be able to come out again.
 const BEHIND_GOODS: f32 = 3.0;
+/// From the middle of the crossroads to the monument: on the corner across from the kiosk.
+const MONUMENT: (f32, f32) = (-16.5, 15.0);
 /// No pole of a street stands closer than this to a crossing.
 const POLE_FREE: f32 = 14.0;
 /// From the middle of the main street, and of the smaller ones, to a vehicle that stands beside it.
@@ -471,11 +473,13 @@ pub enum BuildingKind {
     Display,
     /// The hut of a police check.
     PoliceHut,
+    /// The monument beside the crossroads. Everybody finds their way by it.
+    Monument,
 }
 
 impl BuildingKind {
     /// Every kind.
-    pub const ALL: [Self; 13] = [
+    pub const ALL: [Self; 14] = [
         Self::House,
         Self::Villa,
         Self::Kitchen,
@@ -489,6 +493,7 @@ impl BuildingKind {
         Self::Terrace,
         Self::Display,
         Self::PoliceHut,
+        Self::Monument,
     ];
 
     /// Its size along the street, across it, and its height, in metres: that of its model.
@@ -506,6 +511,7 @@ impl BuildingKind {
             Self::Terrace => (5.6, 1.7, 0.9),
             Self::Display => (4.0, 0.9, 0.9),
             Self::PoliceHut => (2.9, 3.2, 2.5),
+            Self::Monument => (9.52, 9.52, 14.6),
         }
     }
 
@@ -688,6 +694,13 @@ const LAMP_ASIDE: f32 = 6.2;
 const LAMP_CORNER: f32 = 7.0;
 /// No lamp of a street stands closer than this to a crossing: it would be in the way.
 const LAMP_FREE: f32 = 14.0;
+
+/// A building beside the main street at a place with a name, this far from it.
+fn beside(place: &Place, kind: BuildingKind, (x, z): (f32, f32)) -> Building {
+    let (width, depth, height) = kind.size();
+    let area = Area::around((place.at.0 + x, place.at.1 + z), (depth / 2.0, width / 2.0));
+    Building { kind, area, height, towards: (-x.signum(), 0.0), variant: 0 }
+}
 
 /// The whole map.
 #[derive(Debug, Clone, PartialEq)]
@@ -890,6 +903,7 @@ impl Map {
                 self.build_a_side(street, side, &mut rng, &mut buildings);
             }
         }
+        self.raise_the_monument(&mut buildings);
         buildings
     }
 
@@ -1051,14 +1065,21 @@ impl Map {
         let mut landmarks = Vec::new();
         for place in &self.places {
             if place.kind == PlaceKind::PoliceCheck {
-                let kind = BuildingKind::PoliceHut;
-                let (width, depth, height) = kind.size();
-                let middle = (place.at.0 + 9.0, place.at.1);
-                let area = Area::around(middle, (depth / 2.0, width / 2.0));
-                landmarks.push(Building { kind, area, height, towards: (-1.0, 0.0), variant: 0 });
+                landmarks.push(beside(place, BuildingKind::PoliceHut, (9.0, 0.0)));
             }
         }
         landmarks
+    }
+
+    /// The monument takes the place of the houses on its corner, so that all others stay where they
+    /// are.
+    fn raise_the_monument(&self, buildings: &mut Vec<Building>) {
+        for place in self.places.iter().filter(|it| it.kind == PlaceKind::Crossroads) {
+            let monument = beside(place, BuildingKind::Monument, MONUMENT);
+            let around = monument.area.grown(PASSAGE);
+            buildings.retain(|it| !it.area.overlaps(&around));
+            buildings.push(monument);
+        }
     }
 
     /// Whether goods on the road leave the crossings and the main road free.
@@ -1323,6 +1344,7 @@ mod tests {
         }
         let landmarks = |kind| buildings.iter().filter(|it| it.kind == kind).count();
         assert_eq!(landmarks(BuildingKind::PoliceHut), 1);
+        assert_eq!(landmarks(BuildingKind::Monument), 1);
     }
 
     #[test]

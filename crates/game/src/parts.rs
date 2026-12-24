@@ -18,7 +18,9 @@ use crate::{
 };
 
 /// Size of the workshop, in metres.
-pub const WORKSHOP_SIZE: Vec3 = Vec3::new(3.0, 2.6, 3.0);
+pub const WORKSHOP_SIZE: Vec3 = Vec3::new(4.28, 3.74, 5.8);
+/// How far its middle is behind the place where the driver stops, in metres.
+pub(crate) const WORKSHOP_BEHIND: f32 = 0.64;
 /// Where the workshop is on the ground, in metres.
 pub const WORKSHOP: Vec2 = Vec2::new(map::WORKSHOP.0, map::WORKSHOP.1);
 
@@ -58,11 +60,12 @@ impl Plugin for PartsPlugin {
 
 fn build_the_workshop(mut commands: Commands, shape: Res<Shape>) {
     let Vec2 { x, y: z } = WORKSHOP;
+    let solid = Collider::cuboid(WORKSHOP_SIZE.x, WORKSHOP_SIZE.y, WORKSHOP_SIZE.z);
     commands.spawn((
         Name::new("Workshop"),
         Workshop,
         RigidBody::Static,
-        Collider::cuboid(WORKSHOP_SIZE.x, WORKSHOP_SIZE.y, WORKSHOP_SIZE.z),
+        Collider::compound(vec![(Vec3::NEG_X * WORKSHOP_BEHIND, Quat::IDENTITY, solid)]),
         Transform::from_xyz(x, shape.0.height(x, z) + WORKSHOP_SIZE.y / 2.0 - 0.1, z),
         Visibility::default(),
     ));

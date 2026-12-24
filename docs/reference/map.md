@@ -18,7 +18,8 @@ seed always gives the same map. `x` goes to the right and `z` goes back. The bik
 | Road out, `z` from -320 to -620 | 0.95 | Open land, and the hut of the police |
 | End of the road, `z` from -620 to -860 | 0.1 | Open land, where the next neighbourhood will start |
 
-The kiosk stands beside the crossroads, and the workshop beside the main street at `z` = -240. Both
+The kiosk stands beside the crossroads, across from a monument that shows from far away: the
+landmark of this neighbourhood. The workshop stands beside the main street at `z` = -240. Both
 are off the road. Police checks only appear on the main street, between `z` = -260 and 260. A client
 who runs away stays in the street where they jumped off.
 

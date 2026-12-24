@@ -123,7 +123,7 @@ impl Look {
             }
             Self::Lamp => lamps::POLE,
             Self::Kiosk => crate::purse::KIOSK_SIZE,
-            Self::Workshop => parts::WORKSHOP_SIZE,
+            Self::Workshop => parts::WORKSHOP_SIZE.zyx(),
         }
     }
 
@@ -186,6 +186,8 @@ impl Look {
             Self::Object(ObjectKind::Bush) => [60, 24],
             // The leaves of its gate are small parts.
             Self::Building(BuildingKind::Villa, _) => [240, 30],
+            // Its column and its steps are many small parts.
+            Self::Building(BuildingKind::Monument, _) => [240, 60],
             // A wall without windows does not look like flats.
             Self::Building(BuildingKind::TallBuilding, _) => [360, 20],
             Self::Building(BuildingKind::Unfinished, 0) => [300, 108],
@@ -240,12 +242,7 @@ impl Look {
                 Part::Plain(Vec3::new(0.0, 2.72, 0.9), Vec3::new(2.5, 0.62, 0.1), CHARCOAL),
                 Part::Plain(Vec3::new(0.0, 2.72, 0.93), Vec3::new(2.3, 0.44, 0.1), RIPE_PLANTAIN),
             ],
-            Self::Workshop => vec![
-                model("building-kitchen"),
-                at("prop-tyre-pile", 2.6, 1.0, FRAC_PI_2),
-                at("prop-jerrycan", -1.6, 2.1, 0.4),
-                Part::Plain(Vec3::new(0.0, 3.0, 1.2), Vec3::new(2.2, 0.6, 0.1), RIPE_PLANTAIN),
-            ],
+            Self::Workshop => vec![at("building-repair-shop", 0.0, -parts::WORKSHOP_BEHIND, 0.0)],
         }
     }
 }
@@ -326,6 +323,7 @@ fn building(kind: BuildingKind, edition: u8) -> Vec<Part> {
         // People live on its ground floor.
         (BuildingKind::Unfinished, 1) => vec![model("building-half-finished-home")],
         (BuildingKind::Unfinished, _) => vec![model("building-half-finished-home-2")],
+        (BuildingKind::Monument, _) => vec![model("building-monument")],
         (BuildingKind::PoliceHut, _) => vec![
             model("building-kiosk"),
             Part::Plain(Vec3::new(0.0, 2.72, 0.9), Vec3::new(2.5, 0.5, 0.1), POLICE_BLUE),

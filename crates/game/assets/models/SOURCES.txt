@@ -17,8 +17,10 @@ building-half-finished-home-2.glb e91d5320deab5dc0e6f78f62cd21daf1ae88488b  CC-B
 building-half-finished-home.glb   e91d5320deab5dc0e6f78f62cd21daf1ae88488b  CC-BY-4.0  2cc896c0a1f46a050843d61f9136e0ace178df398898562b65c52f2f59164ba2
 building-kiosk.glb                253200bc282a95a9c2d6e2fa94ac5508eccce33a  CC-BY-4.0  cec35023a05a53c7b1fee6b3a3c2e79fc7b8390552e21f289edb5458115b7888
 building-kitchen.glb              253200bc282a95a9c2d6e2fa94ac5508eccce33a  CC-BY-4.0  d99e947759ee0420f8e7ea736c53769eb784ce92b55aadf2a560db21f071057d
+building-monument.glb             b3c83dc26e312979e00387294f0dffb6228f9af2  CC-BY-4.0  f62f2f49dcd9db267bc7123b48e46b9125e6b6d4be3daa7b454941099afd1d98
 building-plank-house-2.glb        e91d5320deab5dc0e6f78f62cd21daf1ae88488b  CC-BY-4.0  89ad200defa55c8032e2b40b24fcab8f67c8daf6d78acb73eb18b88efc6f12e0
 building-plank-house.glb          e91d5320deab5dc0e6f78f62cd21daf1ae88488b  CC-BY-4.0  5753e24aaa18f16306af4d0e02edb513549c3bc24e573147e4829b4e7abf2efd
+building-repair-shop.glb          91315c775c63570b19370fce6be5e3f692ead085  CC-BY-4.0  73440b60c8845a1f70d4fc06f23a434c515c2c05d27d9f0248cedce536fc277c
 building-shop.glb                 253200bc282a95a9c2d6e2fa94ac5508eccce33a  CC-BY-4.0  435f85f91065d617dc56c9a490de67ff8fa963e9cf70ec78b4f56650db159ea5
 building-tin-house.glb            253200bc282a95a9c2d6e2fa94ac5508eccce33a  CC-BY-4.0  700bc6851bce80a82d286a7acff0e357340fd3701a4fd03502ba713567df2547
 building-two-storey.glb           253200bc282a95a9c2d6e2fa94ac5508eccce33a  CC-BY-4.0  836fa6149df632790599f6472dc224e90864e20668df13f02d36ab300c380df9
