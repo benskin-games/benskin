@@ -3,6 +3,7 @@
 
 use avian3d::prelude::*;
 use benskin_sim::{
+    breakage::gives_way,
     crash::Obstacle,
     map::{Building, BuildingKind, Lot, Object, ObjectKind, Pit, StreetLamp, Vehicle, VehicleKind},
 };
@@ -16,7 +17,7 @@ use crate::{
     on_foot::Player,
     parts::Obstructs,
     street,
-    weather::{self, Water, Wetness},
+    weather::{self, DaysBefore, Water, Wetness},
 };
 
 /// How far from the bike something exists, in metres. A house is then 7 pixels high on a phone.
@@ -71,7 +72,29 @@ impl Thing {
 
 /// Everything that may stand on the map, and what exists now.
 #[derive(Resource, Default)]
-struct Things(Vec<(Vec2, Thing, Option<Entity>)>);
+pub(crate) struct Things {
+    all: Vec<(Vec2, Thing, Option<Entity>)>,
+    /// What a bike broke today.
+    broken: Vec<(Vec2, Thing)>,
+}
+
+impl Things {
+    /// Takes something off the map until the next day. Says whether it was there.
+    pub(crate) fn lose(&mut self, entity: Entity) -> bool {
+        let Some(number) = self.all.iter().position(|it| it.2 == Some(entity)) else {
+            return false;
+        };
+        let (at, thing, _) = self.all.swap_remove(number);
+        self.broken.push((at, thing));
+        true
+    }
+}
+
+/// The traders put everything back overnight.
+fn put_back(mut things: ResMut<Things>) {
+    let back = std::mem::take(&mut things.broken);
+    things.all.extend(back.into_iter().map(|(at, thing)| (at, thing, None)));
+}
 
 /// Lets the town appear around the bike.
 pub struct TownPlugin;
@@ -84,7 +107,10 @@ impl Plugin for TownPlugin {
                 PostStartup,
                 appear.after(ground::load_around_the_bike).before(weather::fill_puddles),
             )
-            .add_systems(FixedPreUpdate, appear);
+            .add_systems(
+                FixedPreUpdate,
+                (put_back.run_if(resource_exists_and_changed::<DaysBefore>), appear).chain(),
+            );
     }
 }
 
@@ -108,7 +134,7 @@ fn list(town: Res<Town>, mut things: ResMut<Things>) {
         let (x, z) = pit.at;
         (Vec2::new(x, z), Thing::Hole(pit), None)
     });
-    things.0 = buildings.chain(lamps).chain(objects).chain(vehicles).chain(holes).collect();
+    things.all = buildings.chain(lamps).chain(objects).chain(vehicles).chain(holes).collect();
 }
 
 fn appear(
@@ -122,7 +148,7 @@ fn appear(
     let player = player.place().translation.xz();
     let mut left = if *started { AT_ONCE } else { usize::MAX };
     *started = true;
-    for (at, thing, entity) in &mut things.0 {
+    for (at, thing, entity) in &mut things.all {
         let near = thing.band().is_near(entity.is_some(), at.distance(player));
         match *entity {
             Some(old) if !near => {
@@ -146,25 +172,23 @@ fn spawn(commands: &mut Commands, at: Vec2, thing: &Thing, shape: &Shape, wet: f
             let solid = Collider::cuboid(width, height + FOOT, depth);
             let middle = Vec3::Y * (height - FOOT) / 2.0;
             // The stalls, tables and goods of the traders give way. A shop does not.
-            let obstacle = match kind {
-                BuildingKind::Stall
-                | BuildingKind::Goods
-                | BuildingKind::Terrace
-                | BuildingKind::Display => Obstacle::Wood,
-                _ => Obstacle::Wall,
-            };
-            commands
-                .spawn((
-                    Name::new("Building"),
-                    Built(*kind),
-                    Obstructs(obstacle),
-                    Edition(*variant),
-                    Streamed,
-                    RigidBody::Static,
-                    Collider::compound(vec![(middle, Quat::IDENTITY, solid)]),
-                    place_of(area, *towards, shape),
-                ))
-                .id()
+            let is_wood = gives_way(*kind);
+            let obstacle = if is_wood { Obstacle::Wood } else { Obstacle::Wall };
+            let mut building = commands.spawn(Name::new("Building"));
+            if is_wood {
+                // For `wares`. The physics asks for it as soon as the collider is there.
+                building.insert(CollisionEventsEnabled);
+            }
+            building.insert((
+                Built(*kind),
+                Obstructs(obstacle),
+                Edition(*variant),
+                Streamed,
+                RigidBody::Static,
+                Collider::compound(vec![(middle, Quat::IDENTITY, solid)]),
+                place_of(area, *towards, shape),
+            ));
+            building.id()
         }
         Thing::Object(Object { kind, towards, .. }) => {
             let place = foot_of(at, *towards, shape);
