@@ -10,7 +10,7 @@ use benskin_sim::{
 use bevy::prelude::*;
 
 use crate::{
-    lamps, parts,
+    lamps, parts, vehicle_look,
     view::{CHARCOAL, RIPE_PLANTAIN},
 };
 
@@ -124,7 +124,8 @@ impl Look {
                 | BuildingKind::Goods
                 | BuildingKind::Terrace
                 | BuildingKind::Display
-                | BuildingKind::PoliceHut,
+                | BuildingKind::PoliceHut
+                | BuildingKind::Monument,
                 _,
             ) => None,
         }
@@ -168,16 +169,16 @@ impl Look {
                 let (width, depth, height) = kind.size();
                 Vec3::new(width, height, depth)
             }
-            Self::Object(kind) => {
-                kind.trunk().map_or(Vec3::ONE, |(half, height)| Vec3::new(2.0 * half, height, 0.3))
-            }
+            Self::Object(kind) => kind
+                .trunk()
+                .map_or(Vec3::ONE, |(half, _, height)| Vec3::new(2.0 * half, height, 0.3)),
             Self::Vehicle(kind) => {
                 let (length, width, height) = kind.size();
                 Vec3::new(width, height, length)
             }
             Self::Lamp => lamps::POLE,
             Self::Kiosk => crate::purse::KIOSK_SIZE,
-            Self::Workshop => parts::WORKSHOP_SIZE,
+            Self::Workshop => parts::WORKSHOP_SIZE.zyx(),
         }
     }
 
@@ -218,14 +219,10 @@ impl Look {
     /// The files of its model when a texture gives its colours, as for a vehicle: the whole one, and
     /// a light copy that shows the same texture.
     pub(crate) fn textured(self) -> Option<[&'static str; 2]> {
-        let Self::Vehicle(kind) = self else { return None };
-        Some(match kind {
-            VehicleKind::Taxi => ["prop-taxi", "prop-taxi-light"],
-            VehicleKind::Car => ["prop-car", "prop-car-light"],
-            VehicleKind::Suv => ["prop-suv", "prop-suv-light"],
-            VehicleKind::Minibus => ["prop-minibus", "prop-minibus-light"],
-            VehicleKind::Truck => ["prop-truck", "prop-truck-light"],
-        })
+        match self {
+            Self::Vehicle(kind) => Some(vehicle_look::models(kind)),
+            _ => None,
+        }
     }
 
     /// The boxes that stand in for its largest parts from far: their middles, their sizes, and
@@ -236,7 +233,7 @@ impl Look {
             Self::Building(BuildingKind::Unfinished, 0) => {
                 unfinished().into_iter().map(|(at, size)| (at, size, None)).collect()
             }
-            Self::Vehicle(kind) => vehicle(kind),
+            Self::Vehicle(kind) => vehicle_look::frame(kind),
             _ => Vec::new(),
         }
     }
@@ -247,7 +244,14 @@ impl Look {
             self,
             Self::Building(BuildingKind::Display, _)
                 | Self::Lamp
-                | Self::Object(ObjectKind::BrokenLamp)
+                | Self::Object(
+                    ObjectKind::BrokenLamp
+                        | ObjectKind::WashingLine
+                        | ObjectKind::CookingPot
+                        | ObjectKind::RoadSign
+                        | ObjectKind::TrafficCone
+                        | ObjectKind::Branch
+                )
         )
     }
 
@@ -264,6 +268,8 @@ impl Look {
             Self::Building(BuildingKind::Villa, 2..) => [560, 30],
             // The leaves of its gate are small parts.
             Self::Building(BuildingKind::Villa, _) => [240, 30],
+            // Its column and its steps are many small parts.
+            Self::Building(BuildingKind::Monument, _) => [240, 60],
             // A wall without windows does not look like flats.
             Self::Building(BuildingKind::TallBuilding, _) => [360, 20],
             Self::Building(BuildingKind::Unfinished, 0) => [300, 108],
@@ -276,8 +282,7 @@ impl Look {
             Self::Building(BuildingKind::Callbox | BuildingKind::Stall, _) => [110, 16],
             Self::Building(..) if self.is_small() => [220, 16],
             Self::Object(_) => [120, 16],
-            Self::Vehicle(VehicleKind::Truck) => [800, 30],
-            Self::Vehicle(_) => [500, 20],
+            Self::Vehicle(kind) => vehicle_look::most_from_afar(kind),
             _ => [120, 18],
         }
     }
@@ -388,12 +393,7 @@ impl Look {
                 Part::Plain(Vec3::new(0.0, 2.72, 0.9), Vec3::new(2.5, 0.62, 0.1), CHARCOAL),
                 Part::Plain(Vec3::new(0.0, 2.72, 0.93), Vec3::new(2.3, 0.44, 0.1), RIPE_PLANTAIN),
             ],
-            Self::Workshop => vec![
-                model("building-kitchen"),
-                at("prop-tyre-pile", 2.6, 1.0, FRAC_PI_2),
-                at("prop-jerrycan", -1.6, 2.1, 0.4),
-                Part::Plain(Vec3::new(0.0, 3.0, 1.2), Vec3::new(2.2, 0.6, 0.1), RIPE_PLANTAIN),
-            ],
+            Self::Workshop => vec![at("building-repair-shop", 0.0, -parts::WORKSHOP_BEHIND, 0.0)],
         }
     }
 }
@@ -406,45 +406,6 @@ fn unfinished() -> Vec<(Vec3, Vec3)> {
     let walls = (Vec3::new(0.0, 1.6, -3.82), Vec3::new(9.1, 2.7, 0.1));
     let tank = (Vec3::new(-0.7, 11.0, -2.35), Vec3::new(3.3, 2.3, 2.3));
     floors.into_iter().chain(posts).chain([walls, tank]).collect()
-}
-
-/// The body of a vehicle and its cabin, or its load. They lie inside the parts of the model.
-fn vehicle(kind: VehicleKind) -> Vec<(Vec3, Vec3, Option<Color>)> {
-    const YELLOW: Color = Color::srgb_u8(0xe9, 0xae, 0x1e);
-    const GREY: Color = Color::srgb_u8(0x8d, 0x90, 0x88);
-    const BLACK: Color = Color::srgb_u8(0x2b, 0x2d, 0x33);
-    const PALE: Color = Color::srgb_u8(0xd8, 0xcd, 0xb6);
-    const BEIGE: Color = Color::srgb_u8(0x8f, 0x84, 0x70);
-    const COVER: Color = Color::srgb_u8(0x7e, 0x85, 0x78);
-    const GLASS: Color = Color::srgb_u8(0x45, 0x55, 0x60);
-    // From its rear to its front, half its width, and from its lowest to its highest point.
-    let part = |(rear, front): (f32, f32), half: f32, (low, high): (f32, f32), color| {
-        let middle = Vec3::new(0.0, low.midpoint(high), rear.midpoint(front));
-        (middle, Vec3::new(2.0 * half, high - low, front - rear), Some(color))
-    };
-    match kind {
-        VehicleKind::Taxi => vec![
-            part((-1.95, 1.8), 0.66, (0.28, 0.67), YELLOW),
-            part((-1.15, 0.3), 0.52, (0.67, 1.1), GLASS),
-        ],
-        VehicleKind::Car => vec![
-            part((-1.95, 1.8), 0.7, (0.28, 0.76), GREY),
-            part((-1.15, 0.3), 0.55, (0.76, 1.18), GLASS),
-        ],
-        VehicleKind::Suv => vec![
-            part((-1.95, 1.9), 0.75, (0.35, 1.03), BLACK),
-            part((-1.9, 0.5), 0.64, (1.03, 1.44), GLASS),
-        ],
-        VehicleKind::Minibus => vec![
-            part((-2.1, 1.95), 0.85, (0.42, 1.25), PALE),
-            part((-2.05, 1.4), 0.75, (1.25, 1.88), PALE),
-        ],
-        VehicleKind::Truck => vec![
-            part((-3.2, 2.9), 0.44, (0.65, 1.15), BEIGE),
-            part((0.9, 1.6), 0.82, (0.8, 2.25), BEIGE),
-            part((-3.3, 0.45), 1.05, (1.15, 2.76), COVER),
-        ],
-    }
 }
 
 fn building(kind: BuildingKind, edition: u8) -> Vec<Part> {
@@ -485,6 +446,7 @@ fn building(kind: BuildingKind, edition: u8) -> Vec<Part> {
         (BuildingKind::TradingHouse, _) => vec![model("building-merchant-house-2")],
         (BuildingKind::GlassOffice, _) => vec![model("building-glass-office")],
         (BuildingKind::Scrapyard, _) => vec![model("building-scrapyard")],
+        (BuildingKind::Monument, _) => vec![model("building-monument")],
         (BuildingKind::PoliceHut, _) => vec![
             model("building-kiosk"),
             Part::Plain(Vec3::new(0.0, 2.72, 0.9), Vec3::new(2.5, 0.5, 0.1), POLICE_BLUE),
@@ -554,6 +516,11 @@ fn building(kind: BuildingKind, edition: u8) -> Vec<Part> {
 const POLICE_BLUE: Color = Color::srgb_u8(0x2e, 0x4a, 0x7d);
 
 fn object(kind: ObjectKind) -> Vec<Part> {
+    if kind == ObjectKind::CookingPot {
+        // The pot stands on the stones of the fire.
+        let pot = Transform::from_xyz(0.0, 0.17, 0.0);
+        return vec![model("prop-cooking-fire"), Part::Model("prop-cooking-pot", pot)];
+    }
     vec![model(match kind {
         ObjectKind::LargeTree => "prop-tree-large",
         ObjectKind::SmallTree => "prop-tree-small",
@@ -563,6 +530,12 @@ fn object(kind: ObjectKind) -> Vec<Part> {
         ObjectKind::PowerPole => "prop-power-pole",
         ObjectKind::BrokenLamp => "prop-street-lamp-broken",
         ObjectKind::Billboard => "prop-billboard",
+        ObjectKind::WashingLine => "prop-washing-line",
+        ObjectKind::CookingPot => "prop-cooking-pot",
+        ObjectKind::RoadSign => "prop-road-sign",
+        ObjectKind::TrafficCone => "prop-traffic-cone",
+        ObjectKind::RoadDivider => "prop-road-divider",
+        ObjectKind::Branch => "prop-branch",
     })]
 }
 

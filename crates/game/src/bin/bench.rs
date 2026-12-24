@@ -10,6 +10,8 @@ use benskin::{
     bike_motion::BikeMotionPlugin,
     bike_view::BikeViewPlugin,
     breakage::BreakageViewPlugin,
+    cars::CarsPlugin,
+    cars_view::CarsViewPlugin,
     chase::ChasePlugin,
     chase_view::ChaseViewPlugin,
     clouds::CloudsViewPlugin,
@@ -109,13 +111,13 @@ fn bench() -> Result<AppExit, Box<dyn std::error::Error>> {
     // With no picture too, so that the path of the ride stays the same.
     .add_observer(fit_everything);
     if riders > 0 {
-        app.add_plugins((RidersPlugin, PolicePlugin)).insert_resource(Traffic {
+        app.add_plugins((RidersPlugin, PolicePlugin, CarsPlugin)).insert_resource(Traffic {
             from_the_front: riders.div_ceil(2),
             same_way: riders / 2,
             ..default()
         });
         if has_picture {
-            app.add_plugins((RidersViewPlugin, RiderModelsPlugin));
+            app.add_plugins((RidersViewPlugin, RiderModelsPlugin, CarsViewPlugin));
         }
     }
     if parties > 0 {
@@ -127,7 +129,11 @@ fn bench() -> Result<AppExit, Box<dyn std::error::Error>> {
     }
     if riders > 0 || parties > 0 {
         let mut scene = app.world_mut().resource_mut::<Scene>();
-        let police = if riders > 0 { ", and police checks on the street" } else { "" };
+        let police = if riders > 0 {
+            ", with police checks on the street and cars on the main roads"
+        } else {
+            ""
+        };
         let others = format!("{riders} other riders, {parties} parties who cross{police}");
         scene.notes = vec![format!("no chase, {others}")];
     }

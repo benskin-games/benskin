@@ -31,7 +31,8 @@ All three go from `z` = -200 to 200. The heavy axis goes on through the new quar
 | Road out, `z` from -320 to -620 | 0.95 | Open land, and the hut of the police |
 | End of the road, `z` from -620 to -860 | 0.1 | Open land, where the next neighbourhood will start |
 
-The kiosk stands beside the crossroads, and the workshop beside the main street at `z` = -240. Both
+The kiosk stands beside the crossroads, across from a monument that shows from far away: the
+landmark of this neighbourhood. The workshop stands beside the main street at `z` = -240. Both
 are off the road. A client who runs away stays in the street where they jumped off.
 
 ## Where police checks stand
@@ -76,11 +77,15 @@ stand close and a villa takes more room. Every building looks at its street.
 | Goods of traders | On the road of the market street and the traders' lane |
 | Power poles | Along the streets without lamps, about every 38 metres, at least 3 metres from the goods of a trader |
 | Broken lamps | Opposite some poles, where traders sell |
-| Taxis, cars, minibuses, trucks | Beside the roads, never on them, and never within 14 metres of a crossing. Most stand on the heavy axis. None stands in the streets of the traders, where the goods leave no room |
+| Taxis, cars, hatchbacks, station wagons, pickups, minibuses, tricycles, trucks, dump trucks, tankers | Beside the roads, never on them, and never within 14 metres of a crossing. Most stand on the heavy axis. None stands in the streets of the traders, where the goods leave no room |
 | Trees, palms, banana plants, bushes | Behind and between the houses, most of them on the quiet street |
 | Rows of rooms to rent | Among the houses, most of them in the old quarter |
 | Scrapyards | On the quiet streets and beside the road out |
+| Washing on a line, pots on a fire | Beside one house in three, and in front of one kitchen in two |
 | Large signs | Beside the road out, where each part of it begins |
+| A large bus with a broken engine | Beside the road out, 75 metres from its start. A branch lies 13 metres behind it, to warn the other drivers |
+| Road works | Beside the heavy axis, near its end in the new quarter: two parts of a concrete wall, two cones and a sign before them |
+| Warning sign | Where the good road out ends |
 
 `crates/game/src/town_look.rs` says which models each of them is made of, and where its light bulbs
 hang.
@@ -95,6 +100,17 @@ Some kinds have several looks on the same ground. The `variant` of the building 
 | `Rooms` | Two rows of rooms |
 | `TradingHouse` | Two old trading houses |
 | `Unfinished` | Empty frame, or one of two unfinished houses where people live on the ground floor |
+
+A parked vehicle has the paint of its model or one of its coats: another texture for the same mesh.
+The `variant` of the vehicle picks it, from the list in `crates/game/src/coats.rs`. Taxis are yellow.
+
+## Cars that drive
+
+A taxi, a minibus and a car drive slowly on the main roads: the main street, the road out and the
+heavy axis. They appear 155 metres from the bike and go away at 180 metres. They keep to the
+right and never overtake. A driver stops for anything solid in front of the car, and for people and
+animals on the road. A car of the heavy axis lets the main street go first. The rule is in
+`crates/sim/src/cars.rs`.
 
 ## Quality of a street
 

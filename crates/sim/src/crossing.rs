@@ -203,6 +203,12 @@ impl Who {
         matches!(self, Self::Adult | Self::Herder | Self::LeadingPupil | Self::Pupil | Self::Child)
     }
 
+    /// How close to the end of a vehicle, along the road, it is still in their way. Negative when
+    /// it has to stand in front of them.
+    pub(crate) fn stands_off(self) -> f32 {
+        if self.is_solid() { -IN_THE_WAY } else { ROOM }
+    }
+
     fn pace(self) -> f32 {
         match self {
             Self::Adult | Self::LeadingPupil | Self::Pupil => 1.4,
@@ -306,8 +312,8 @@ impl Bike {
         let beside = (self.along - member.along).abs();
         let before = (self.across - member.across) * direction;
         let near = self.half_width + member.who.half_length() + KEEPS_OFF;
-        let room = if member.who.is_solid() { -IN_THE_WAY } else { ROOM };
-        beside < self.half_length + member.who.half_width() + room && (0.0..near).contains(&before)
+        beside < self.half_length + member.who.half_width() + member.who.stands_off()
+            && (0.0..near).contains(&before)
     }
 }
 
@@ -617,7 +623,8 @@ pub(crate) fn taken(map: &Map) -> Vec<Lot> {
     taken.extend(map.vehicles().into_iter().map(|vehicle| vehicle.area.grown(0.3)));
     let crossings = map.crossings().into_iter();
     let crossings = crossings.map(|at| Area::around(at, (CROSSROADS, CROSSROADS)));
-    taken.extend(posts.chain(trunks).chain(stops).chain(crossings).map(Lot::from));
+    taken.extend(trunks);
+    taken.extend(posts.chain(stops).chain(crossings).map(Lot::from));
     taken
 }
 

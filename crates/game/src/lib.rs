@@ -14,10 +14,13 @@ pub mod breakage;
 pub mod bumps;
 pub mod busy;
 pub mod camera;
+pub mod cars;
+pub mod cars_view;
 pub mod chase;
 pub mod chase_view;
 pub mod client;
 pub mod clouds;
+pub mod coats;
 pub mod counter;
 pub mod counter_page;
 pub mod crossing;
@@ -94,6 +97,7 @@ pub mod town_detail;
 pub mod town_look;
 pub mod town_view;
 mod ui;
+mod vehicle_look;
 pub mod view;
 pub mod walking;
 mod water;
@@ -106,11 +110,27 @@ pub mod weeds;
 mod wet;
 mod work;
 
+/// What gives the world its solid things at the start, in this order. The physics adds up its forces
+/// in the order in which they came, and the last digit of a sum depends on that. Without an order, a
+/// plugin that only draws could change a ride.
+#[derive(SystemSet, Debug, Clone, Copy, PartialEq, Eq, Hash)]
+pub(crate) enum Builds {
+    Ground,
+    Edge,
+    Street,
+    Kiosk,
+    Workshop,
+    Bench,
+    Bike,
+}
+
 /// Everything that moves, without anything that draws.
 pub struct SimulationPlugin;
 
 impl Plugin for SimulationPlugin {
     fn build(&self, app: &mut App) {
+        use Builds::{Bench, Bike, Edge, Ground, Kiosk, Street, Workshop};
+        app.configure_sets(Startup, (Ground, Edge, Street, Kiosk, Workshop, Bench, Bike).chain());
         app.add_plugins((
             // One call takes 15 plugins at most.
             (PhysicsPlugins::default(), bike::BikePlugin),
@@ -161,10 +181,10 @@ pub fn add_game_plugins(app: &mut App, store: impl quality::QualityStore) {
             puffs::PuffsViewPlugin,
             driver_view::DriverViewPlugin,
             town_view::TownViewPlugin,
+            (cars::CarsPlugin, cars_view::CarsViewPlugin, coats::CoatsPlugin),
             weeds::WeedsPlugin,
             passenger_view::PassengerViewPlugin,
-            chase::ChasePlugin,
-            chase_view::ChaseViewPlugin,
+            (chase::ChasePlugin, chase_view::ChaseViewPlugin),
         ),
         (watering::WateringPlugin, watering_view::WateringViewPlugin),
         quality::QualityPlugin::new(store),

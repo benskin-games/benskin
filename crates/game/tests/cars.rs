@@ -1,0 +1,223 @@
+//! Lets cars drive on the main roads around the bike, without a window.
+
+use std::time::Duration;
+
+use avian3d::prelude::*;
+use benskin::{
+    SimulationPlugin,
+    bike::{Bike, Controls, Feel},
+    cars::{Car, Cars, CarsPlugin, put},
+    cars_view::CarsViewPlugin,
+    crossing::{Crosser, CrossingPlugin, Crossings, add_party},
+    ground::{Shape, Town},
+    riders::{OtherRider, RidersPlugin, Traffic, from_the_front},
+};
+use benskin_sim::{
+    cars::{LINE, LOST, Lane, lanes},
+    crossing::Kind,
+    relief::Relief,
+    riding::Handling,
+};
+use bevy::{prelude::*, time::TimeUpdateStrategy};
+
+const STEPS_PER_SECOND: u32 = 64;
+
+fn new_app(count: u8) -> App {
+    start(count, |_| {})
+}
+
+fn start(count: u8, extend: impl FnOnce(&mut App)) -> App {
+    let mut app = App::new();
+    app.add_plugins((
+        MinimalPlugins,
+        TransformPlugin,
+        SimulationPlugin,
+        CrossingPlugin,
+        RidersPlugin,
+        CarsPlugin,
+    ))
+    .insert_resource(Feel(Handling::OTHERS))
+    .insert_resource(TimeUpdateStrategy::ManualDuration(Duration::from_micros(15_625)))
+    .insert_resource(Shape(Relief::flat()))
+    .insert_resource(Crossings::EMPTY)
+    .insert_resource(Traffic::EMPTY)
+    .insert_resource(Cars { count, ..default() });
+    extend(&mut app);
+    app.finish();
+    app.cleanup();
+    app.update();
+    app
+}
+
+fn run(app: &mut App, seconds: u32) {
+    (0..seconds * STEPS_PER_SECOND).for_each(|_| app.update());
+}
+
+/// The lane of the main street towards `+z` or `-z`.
+fn main_street(app: &App, towards: f32) -> Option<Lane> {
+    let lanes = lanes(&app.world().resource::<Town>().0);
+    lanes.into_iter().find(|it| !it.is_across && it.towards == towards)
+}
+
+/// Puts the only car on the main street.
+fn put_the_car(app: &mut App, towards: f32, z: f32) -> Option<Entity> {
+    let lane = main_street(app, towards)?;
+    let world = app.world_mut();
+    let car = world.query_filtered::<Entity, With<Car>>().single(world).ok()?;
+    put(&mut world.entity_mut(car), lane, z);
+    Some(car)
+}
+
+fn put_the_bike(app: &mut App, x: f32, z: f32) {
+    let world = app.world_mut();
+    let mut bikes = world.query_filtered::<&mut Transform, With<Bike>>();
+    for mut bike in bikes.iter_mut(world) {
+        (bike.translation.x, bike.translation.z) = (x, z);
+    }
+}
+
+fn place(app: &App, entity: Entity) -> Vec3 {
+    app.world().get::<Transform>(entity).map_or(Vec3::NAN, |place| place.translation)
+}
+
+fn bike(app: &mut App) -> Vec3 {
+    let world = app.world_mut();
+    let place = world.query_filtered::<&Transform, With<Bike>>().single(world);
+    place.map_or(Vec3::NAN, |place| place.translation)
+}
+
+#[test]
+fn a_car_drives_on_its_side_of_the_road() {
+    let mut app = new_app(1);
+    let car = put_the_car(&mut app, 1.0, -60.0).unwrap();
+    put_the_bike(&mut app, 3.0, 0.0);
+    run(&mut app, 5);
+    let at = place(&app, car);
+    assert!((at.x + LINE).abs() < 0.05, "{at}");
+    assert!((-45.0..-30.0).contains(&at.z), "{at}");
+}
+
+#[test]
+fn a_car_stops_for_the_player_and_does_not_push() {
+    let mut app = new_app(1);
+    let car = put_the_car(&mut app, 1.0, -30.0).unwrap();
+    put_the_bike(&mut app, -LINE, 0.0);
+    run(&mut app, 1);
+    let before = bike(&mut app);
+    run(&mut app, 15);
+    let (at, after) = (place(&app, car), bike(&mut app));
+    assert!(before.distance(after) < 0.1, "the bike went from {before} to {after}");
+    let gap = after.z - at.z;
+    assert!((3.5..7.5).contains(&gap), "{gap} m between them");
+    assert!(app.world().get::<Car>(car).unwrap().speed() < 0.1);
+    // Once the way is free, it goes on.
+    put_the_bike(&mut app, 3.0, 0.0);
+    run(&mut app, 8);
+    assert!(place(&app, car).z > 5.0, "{}", place(&app, car));
+}
+
+#[test]
+fn a_bike_that_hits_a_car_stops_like_at_a_wall() {
+    let mut app = new_app(1);
+    let car = put_the_car(&mut app, 1.0, -60.0).unwrap();
+    put_the_bike(&mut app, -LINE, 0.0);
+    app.world_mut().resource_mut::<Controls>().throttle = 1.0;
+    run(&mut app, 8);
+    let (at, bike) = (place(&app, car), bike(&mut app));
+    assert!(bike.z > at.z || (bike.x - at.x).abs() > 1.0, "{bike} went through {at}");
+}
+
+#[test]
+fn nobody_who_crosses_is_ever_under_a_car() {
+    for kind in Kind::ALL {
+        for seed in 0..3 {
+            let mut app = new_app(1);
+            let shape = app.world().resource::<Shape>().clone();
+            add_party(&mut app.world_mut().commands(), &shape, kind, seed, -45.0);
+            app.world_mut().flush();
+            let car = put_the_car(&mut app, 1.0, -85.0).unwrap();
+            put_the_bike(&mut app, 6.0, -20.0);
+            for step in 0..60 * STEPS_PER_SECOND {
+                app.update();
+                let world = app.world_mut();
+                let at = world.get::<Transform>(car).unwrap().translation;
+                if at.z > -38.0 {
+                    break;
+                }
+                let mut people = world.query::<(&Crosser, &Transform)>();
+                for (crosser, person) in people.iter(world) {
+                    let away = (person.translation - at).abs();
+                    // Half a car, and nothing of the person.
+                    let is_under = away.x < 0.87 && away.z < 2.2;
+                    assert!(
+                        !is_under,
+                        "{:?} of {kind:?} {seed} at {} under the car at {at}, step {step}",
+                        crosser.who, person.translation
+                    );
+                }
+            }
+            let at = place(&app, car);
+            assert!(at.z > -40.0, "{kind:?} {seed} holds the car up at {at} for a minute");
+        }
+    }
+}
+
+#[test]
+fn another_rider_passes_a_car() {
+    for seed in 0..6 {
+        let mut app = new_app(1);
+        put_the_bike(&mut app, 6.0, -20.0);
+        let car = put_the_car(&mut app, -1.0, 0.0).unwrap();
+        let shape = app.world().resource::<Shape>().clone();
+        app.world_mut().spawn(from_the_front(&shape, seed, 0, -70.0));
+        run(&mut app, 20);
+        let world = app.world_mut();
+        let rider = world.query_filtered::<&Transform, With<OtherRider>>().single(world).unwrap();
+        let rider = rider.translation;
+        assert!(rider.z > place(&app, car).z + 10.0, "seed {seed}: the rider is at {rider}");
+    }
+}
+
+#[test]
+fn cars_come_and_go_around_the_player_and_never_drive_off() {
+    let mut app = new_app(3);
+    let town = app.world().resource::<Town>().0.clone();
+    let mut most = 0;
+    for (x, z) in [(3.0, 0.0), (3.0, -140.0), (100.0, -145.0), (3.0, -500.0)] {
+        put_the_bike(&mut app, x, z);
+        let mut seen = 0;
+        for _ in 0..60 * STEPS_PER_SECOND {
+            app.update();
+            let world = app.world_mut();
+            let mut cars = world.query::<(&Car, &Transform, Has<ColliderDisabled>)>();
+            let here: Vec<_> = cars.iter(world).filter(|(car, ..)| car.is_here()).collect();
+            seen = seen.max(here.len());
+            for (_, place, is_ghost) in here {
+                let at = place.translation;
+                assert!(!is_ghost && town.has_ground(at.x, at.z), "{at}");
+                assert!(at.xz().distance(Vec2::new(x, z)) < LOST + 1.0, "{at}");
+            }
+        }
+        assert!(seen >= 2, "{seen} cars around {x}, {z}");
+        most = most.max(seen);
+    }
+    assert_eq!(most, 3);
+}
+
+#[test]
+fn a_car_moves_in_every_frame_of_a_fast_screen() {
+    let mut app = start(1, |app| {
+        app.init_resource::<Assets<Mesh>>().init_resource::<Assets<StandardMaterial>>();
+        app.add_plugins(CarsViewPlugin);
+        let frame = Duration::from_secs(1) / 120;
+        app.insert_resource(TimeUpdateStrategy::ManualDuration(frame));
+    });
+    let car = put_the_car(&mut app, 1.0, -60.0).unwrap();
+    put_the_bike(&mut app, 3.0, 0.0);
+    (0..120).for_each(|_| app.update());
+    for _ in 0..60 {
+        let before = place(&app, car);
+        app.update();
+        assert!(before.distance(place(&app, car)) > 0.001, "it stands still in a frame");
+    }
+}

@@ -74,11 +74,11 @@ impl Ways {
             let some = buildings.iter().filter(move |it| is_open(it.kind) == are_goods);
             some.map(|it| grown(it.area))
         };
-        let lamps = map.lamps().into_iter().map(|it| Area::around(it.at, (LAMP, LAMP)));
+        let lamps = map.lamps().into_iter().map(|it| Area::around(it.at, (LAMP, LAMP)).into());
         let objects = map.objects();
         let poles = objects.iter().filter_map(Object::solid);
         let vehicles = map.vehicles().into_iter().map(|it| it.area);
-        let straight = poles.chain(lamps).chain(others.iter().copied()).map(Lot::from);
+        let straight = poles.chain(lamps).chain(others.iter().copied().map(Lot::from));
         let alone = straight.chain(vehicles).map(grown);
         Self {
             doors,

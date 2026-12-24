@@ -18,7 +18,7 @@ use benskin::{
 };
 use benskin_sim::{
     crash::Obstacle,
-    map::{Area, Lot},
+    map::Area,
     parts::{Broken, Part},
     relief::Relief,
     riding::Handling,
@@ -89,7 +89,7 @@ fn ride(broken: Broken, tariffs: &Tariffs) -> (Vec3, f32) {
 /// The first line beside the main street on which nothing stands, whatever the map puts there.
 fn clear_line() -> f32 {
     let map = street::map();
-    let trunks = map.objects().into_iter().filter_map(|it| it.solid()).map(Lot::from);
+    let trunks = map.objects().into_iter().filter_map(|it| it.solid());
     let vehicles = map.vehicles().into_iter().map(|it| it.area);
     let buildings = map.buildings().into_iter().map(|it| it.area);
     let solid: Vec<_> = buildings.chain(vehicles).chain(trunks).collect();

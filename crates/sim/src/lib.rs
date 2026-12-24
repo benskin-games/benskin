@@ -1,6 +1,7 @@
 //! Rules of Benskin, free of any engine so thousands of days can run in a second.
 
 pub mod breakage;
+pub mod cars;
 pub mod chase;
 pub mod checkpoint;
 pub mod comfort;
@@ -30,9 +31,11 @@ pub mod traffic;
 pub mod verge;
 pub mod waiting;
 pub mod wallet;
+mod warnings;
 pub mod watering;
 pub mod way_home;
 pub mod weather;
+mod yards;
 
 /// What an encounter costs the rider.
 #[derive(Debug, Clone, Copy, Default, PartialEq, Eq)]
