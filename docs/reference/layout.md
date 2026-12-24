@@ -119,7 +119,7 @@ the full screen is on, the page covers the whole screen.
 | Look speed | 50% to 200% |
 | Up and down | Normal or inverted |
 | Thumbs | Normal or swapped |
-| Language | French or English, for this page and the words of the hints. The first start uses French |
+| Language | French or English, for this page, the words of the hints and what people say. The first start uses French |
 
 Up and down go to another row, and left and right change it. A finger or the mouse presses the
 arrows of a row. The game keeps each other choice in the same place as [the quality tier](quality.md).
@@ -140,7 +140,7 @@ game for a player runs it first. After a bare `cargo run` without it, the page a
 | 24 px | The last change of the money, and the name of the large map |
 | 32 px | The name of a page |
 
-Text is cream or yellow on charcoal, or charcoal on yellow. The red of the bike never carries text.
+Text is cream or yellow on charcoal, or charcoal on yellow. What a person says is charcoal on cream. The red of the bike never carries text.
 A test in `crates/game/src/ui.rs` holds each pair to a contrast of 4.5, the level AA of WCAG. It
 puts the plate over white, the worst street.
 
@@ -187,7 +187,23 @@ The game draws two buttons, and the map.
 | A word above each hint | With the hint, on touch only: a gamepad has no thumb that slides |
 | A yellow worried face | Above the head of each client who is not calm |
 | A red angry face with spikes | For two seconds above the empty seat, when a client gets off because of the ride |
+| What someone says, in a cream bubble beside their head | For 2 to 6 seconds: see [who speaks](#who-speaks) |
 | A client who leans out of the bike | For three seconds or more before they can jump off with the fare |
 | A yellow coin | Beside a client who is there and pays at the next stop. Above a client who fled, while the player can still catch them |
 | Cash in yellow, which a thief could take, and mobile money in cream | At the top, for two seconds when the money changes, and while the bike has stopped |
 | The last change of the money, in FCFA | Under both amounts, for two seconds |
+
+## Who speaks
+
+One person speaks at a time. The lines are in `crates/sim/src/story.rs`. The three versions of a joke
+follow each other. A line that waits for a local confirmation (`unsure`) is never said.
+
+| Who | When |
+|---|---|
+| A client | As they get on, and when they are there and pay |
+| A client, after a silence | After a bump, stuck behind someone, in the rain, or on a calm street |
+| A client who will flee | With the clue, as they jump off, during the chase and when caught |
+| An officer | 40 m before the check, then about what the driver did |
+
+What happens now cuts small talk short. Someone who is out of the picture speaks from a box at the
+top right, as clients do with the driver's eyes camera. On a narrow screen, the bubble is above the head.
