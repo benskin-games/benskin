@@ -3,6 +3,7 @@
 
 import bevy_pbr::render::{
     forward_io::{VertexOutput, FragmentOutput},
+    mesh_functions::get_tag,
     mesh_view_bindings::{globals, view},
     pbr_fragment::pbr_input_from_standard_material,
     pbr_functions::{apply_pbr_lighting, main_pass_post_lighting_processing},
@@ -45,11 +46,10 @@ const RIDER: vec3<f32> = vec3<f32>(0.03, 0.035, 0.05);
 const DETAIL_SEEN: f32 = 30.0;
 // How far the shore moves in and out, as a share of the radius of the puddle.
 const UNEVEN: f32 = 0.44;
-// Rain washes red earth into the water: brown where it is deep, like milky coffee at the shore.
-const DEEP: vec3<f32> = vec3<f32>(0.14, 0.064, 0.026);
-const SILT: vec3<f32> = vec3<f32>(0.4, 0.2, 0.09);
-// The earth that the water has just left.
-const SOAKED: vec3<f32> = vec3<f32>(0.05, 0.02, 0.01);
+// Rain washes earth into the water. This light comes back from the grains in it: from deep water,
+// and from the milky water at the shore.
+const DEEP: vec3<f32> = vec3<f32>(0.022, 0.024, 0.018);
+const SILT: vec3<f32> = vec3<f32>(0.15, 0.115, 0.075);
 
 // How the wind tips the water, along x and z.
 fn waves(at: vec2<f32>, seconds: f32) -> vec2<f32> {
@@ -84,6 +84,10 @@ fn fragment(in: VertexOutput, @builtin(front_facing) is_front: bool) -> Fragment
     var pbr_input = pbr_input_from_standard_material(in, is_front);
     let place = in.world_position.xz;
     let to_eye = view.world_position.xyz - in.world_position.xyz;
+    // `water.rs` packs the square root of the colour of the soaked earth, and how clear the water is.
+    let own_earth = unpack4x8unorm(get_tag(in.instance_index));
+    let earth = own_earth.rgb * own_earth.rgb;
+    let clear = own_earth.a;
     let far = length(to_eye);
 
     // From the shore, 0, to the middle, 1. The shore has bays and tongues of land.
@@ -122,13 +126,14 @@ fn fragment(in: VertexOutput, @builtin(front_facing) is_front: bool) -> Fragment
     // Mud drifts in long clouds, and there is more of it at the shore.
     let drift = noise(place * vec2(1.1, 0.6) + tip * 2.0 + 0.03 * globals.time).x * 0.7
         + noise(place * vec2(3.1, 2.2) - 0.05 * globals.time).x * 0.3;
-    let mud = clamp(1.0 - 0.8 * depth + 1.1 * (drift - 0.5), 0.0, 1.0);
+    let cloudy = 1.0 - clear;
+    let mud = clamp(1.0 - 0.8 * depth + 1.1 * (drift - 0.5), 0.0, 1.0) * mix(0.45, 1.0, cloudy);
     // A wheel stirs the mud up, and leaves foam for a moment.
     let foam = smoothstep(0.55, 0.95, noise(place * 11.0 + pushed.xy * 4.0).x * 0.7 + 0.5 * pushed.z)
         * pushed.z;
-    var own = mix(DEEP, SILT, clamp(mud + 0.5 * pushed.z * (0.5 + drift), 0.0, 1.0));
-    own = mix(own, vec3(0.62, 0.47, 0.35), foam * 0.6);
-    pbr_input.material.base_color = vec4(mix(SOAKED, own, covered), 1.0);
+    var own = mix(earth * 0.8 + DEEP, earth * 1.7 + SILT, clamp(mud + 0.5 * pushed.z * (0.5 + drift), 0.0, 1.0));
+    own = mix(own, earth * 1.5 + vec3(0.4, 0.38, 0.33), foam * 0.6);
+    pbr_input.material.base_color = vec4(mix(earth * 0.35, own, covered), 1.0);
     var out: FragmentOutput;
     out.color = apply_pbr_lighting(pbr_input);
 
@@ -150,7 +155,7 @@ fn fragment(in: VertexOutput, @builtin(front_facing) is_front: bool) -> Fragment
     }
     let seen = out.color.rgb * (1.0 - mirror) + above * glitter(eye, pbr_input.N, ray) * mirror;
     // Shallow water shows the ground under it, unless it mirrors.
-    let body = mix(0.72, 0.98, depth);
+    let body = mix(0.72, 0.98, depth) * mix(0.62, 1.0, cloudy);
     let rim = 0.55 * smoothstep(0.0, 0.06, inside);
     out.color = vec4(seen, mix(rim, 1.0 - (1.0 - body) * (1.0 - mirror), covered));
     out.color = main_pass_post_lighting_processing(pbr_input, out.color);

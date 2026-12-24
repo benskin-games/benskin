@@ -35,6 +35,14 @@ pub fn water_below_rim(source: Source, depth: f32, wetness: f32) -> f32 {
     dry + (HIGH_WATER.min(depth) - dry) * wetness
 }
 
+/// How wet a hole still is on a street this wet, both from 0 to 1. The earth under it `drinks` from
+/// 0, like clay, to 1, like loose sand: there the water rises later and leaves sooner. On a soaked
+/// street every hole is full.
+#[must_use]
+pub fn wetness_in_a_hole(wetness: f32, drinks: f32) -> f32 {
+    wetness.powf(1.0 + 2.0 * drinks)
+}
+
 /// Upward speed a pothole gives the bike, in metres per second. Never negative.
 #[must_use]
 pub fn pothole_kick(speed: f32) -> f32 {
@@ -153,6 +161,17 @@ mod tests {
         }
         assert_eq!(water_below_rim(Source::Lasting, DEPTH, 0.0), LASTING_WATER);
         assert_eq!(water_below_rim(Source::Rain, DEPTH, 0.0), DEPTH);
+    }
+
+    #[test]
+    fn water_leaves_sand_before_clay_and_fills_every_hole_on_a_soaked_street() {
+        for wetness in [0.2, 0.5, 0.8] {
+            let left = [0.0, 0.3, 1.0].map(|drinks| wetness_in_a_hole(wetness, drinks));
+            assert!(left.is_sorted_by(|clay, sand| clay > sand), "{left:?}");
+        }
+        for drinks in [0.0, 1.0] {
+            assert_eq!([0.0, 1.0].map(|wet| wetness_in_a_hole(wet, drinks)), [0.0, 1.0]);
+        }
     }
 
     #[test]
