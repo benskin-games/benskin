@@ -41,6 +41,15 @@ stand close and a villa takes more room. Every building looks at its street.
 `crates/game/src/town_look.rs` says which models each of them is made of. No bank has a model yet: it
 is a house of two floors with a sign.
 
+Some kinds have several looks on the same ground. The `variant` of the building picks one:
+
+| Kind | Looks |
+|---|---|
+| `House` | Tin house, two plank houses, two earth brick houses |
+| `Villa` | Villa, or one of two brick houses with a veranda, always behind a wall with a gate |
+| `TwoStorey` | House of two floors, or one of two wooden houses with a balcony |
+| `Unfinished` | Empty frame, or one of two unfinished houses where people live on the ground floor |
+
 ## Quality of a street
 
 One number from 0 to 1 says how good a road is. The ground reads it. A low number gives deeper
