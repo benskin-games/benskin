@@ -8,11 +8,14 @@ use benskin::{
     bike::{Bike, Controls},
     ground::Shape,
     street,
-    town::Built,
+    town::{Built, Placed},
     wares::Ware,
     weather::DaysBefore,
 };
-use benskin_sim::{map::BuildingKind, relief::Relief};
+use benskin_sim::{
+    map::{BuildingKind, ObjectKind},
+    relief::Relief,
+};
 use bevy::{prelude::*, time::TimeUpdateStrategy};
 
 const FRAME: Duration = Duration::from_millis(16);
@@ -30,6 +33,23 @@ fn simulation() -> App {
     app
 }
 
+/// Puts the bike this far before something, holds it there until the town is around it, and lets it go.
+fn start_before(app: &mut App, middle: Vec3, front: Vec3, before: f32, speed: f32) {
+    let start = middle + front * before + Vec3::Y * 0.6;
+    let mut put = |velocity: Vec3| {
+        let world = app.world_mut();
+        let mut bikes = world.query_filtered::<(&mut Transform, &mut LinearVelocity), With<Bike>>();
+        for (mut place, mut old) in bikes.iter_mut(world) {
+            *place = Transform::from_translation(start).looking_to(-front, Vec3::Y);
+            old.0 = velocity;
+        }
+        app.update();
+    };
+    (0..60).for_each(|_| put(Vec3::ZERO));
+    put(-front * speed);
+    app.insert_resource(Controls { throttle: speed / 14.0, steer: 0.0 });
+}
+
 /// The middle of the first building of this kind on the map, and where its front looks.
 fn first(kind: BuildingKind) -> (Vec3, Vec3) {
     let buildings = street::map().buildings();
@@ -43,20 +63,7 @@ fn first(kind: BuildingKind) -> (Vec3, Vec3) {
 /// Rides at `speed` from the road straight at the front of the first building of this kind.
 fn ride_into(app: &mut App, kind: BuildingKind, speed: f32, frames: u32) {
     let (middle, front) = first(kind);
-    let start = middle + front * BEFORE + Vec3::Y * 0.6;
-    let mut put = |velocity: Vec3| {
-        let world = app.world_mut();
-        let mut bikes = world.query_filtered::<(&mut Transform, &mut LinearVelocity), With<Bike>>();
-        for (mut place, mut old) in bikes.iter_mut(world) {
-            *place = Transform::from_translation(start).looking_to(-front, Vec3::Y);
-            old.0 = velocity;
-        }
-        app.update();
-    };
-    // The town and the ground appear around it first.
-    (0..60).for_each(|_| put(Vec3::ZERO));
-    put(-front * speed);
-    app.insert_resource(Controls { throttle: speed / 14.0, steer: 0.0 });
+    start_before(app, middle, front, BEFORE, speed);
     (0..frames).for_each(|_| app.update());
 }
 
@@ -124,4 +131,25 @@ fn the_traders_put_everything_back_overnight() {
     app.world_mut().resource_mut::<DaysBefore>().0 += 1;
     (0..3).for_each(|_| app.update());
     assert!(stands(&mut app, BuildingKind::Terrace));
+}
+
+#[test]
+fn cones_barriers_and_drums_of_the_road_works_fly_off() {
+    for kind in [ObjectKind::TrafficCone, ObjectKind::Barrier, ObjectKind::Drum] {
+        let objects = street::map().objects();
+        let found = objects.iter().find(|it| it.kind == kind);
+        let (at, towards) = found.map(|it| (it.at, it.towards)).unwrap_or_default();
+        let middle = Vec3::new(at.0, 0.0, at.1);
+        let mut app = simulation();
+        // The sign of the road works stands 4.5 metres before the first barrier.
+        start_before(&mut app, middle, Vec3::new(towards.0, 0.0, towards.1), 3.5, 9.0);
+        (0..60).for_each(|_| app.update());
+        let world = app.world_mut();
+        let mut placed = world.query::<(&Placed, &Transform)>();
+        let stands = placed
+            .iter(world)
+            .any(|(it, place)| it.0 == kind && place.translation.distance(middle) < 0.5);
+        assert!(!stands, "the {kind:?} still stands");
+        assert!(wares(&mut app) >= 1);
+    }
 }
