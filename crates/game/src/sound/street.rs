@@ -32,7 +32,7 @@ pub(super) const LOOPS: [Sound; 7] = [
 ];
 
 /// What the bars play, one after the other.
-const TUNES: [Sound; 2] = [Sound::RadioBikutsi, Sound::RadioHighlife];
+const TUNES: [Sound; 3] = [Sound::RadioBikutsi, Sound::RadioHighlife, Sound::RadioMakossa];
 
 /// Turns of the engine in a minute: at rest, at full speed, and in each file.
 const IDLE: f32 = 1_400.0;

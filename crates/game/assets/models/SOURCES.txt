@@ -3,6 +3,7 @@
 # Never edit a model here: docs/how-to/change-a-model.md says how to change one.
 #
 # file                            commit of benskin-assets                  licence    SHA-256
+bike-broken.glb                   91315c775c63570b19370fce6be5e3f692ead085  CC-BY-4.0  847e4b520b72da1026f0c4f74e1916093c21f44990647578050e0ed99e90ee89
 bike.glb                          70724ec872108b438980c4aa31dd077aef0acd15  CC-BY-4.0  5bb6dc05c754ecd733336b6b207faed86d33ef7799a624fa1223a18acdaeb787
 bike-luxury.glb                   8b1d0345f1fa88724aca708f1cf62316d4deb430  CC-BY-4.0  466c272d480afc97fb64bfde85ac721eafec6487411914aff392d220b22ae843
 bike-umbrella.glb                 8b1d0345f1fa88724aca708f1cf62316d4deb430  CC-BY-4.0  d54301fb0bfb1ac5a0fa507d55d1887c7437ef189a6f3798f10b4a239093b256
