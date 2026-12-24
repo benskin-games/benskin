@@ -14,7 +14,11 @@ use benskin::{
     view::ViewPlugin,
     walking::{Model, Shown, StandIn, WalkingPlugin},
 };
-use benskin_sim::{quality::Quality, relief::Relief, traffic::Manner};
+use benskin_sim::{
+    quality::{Platform, Quality},
+    relief::Relief,
+    traffic::Manner,
+};
 use bevy::{
     log::LogPlugin,
     prelude::*,
@@ -158,9 +162,9 @@ fn the_loads_are_people_and_a_goat() {
 }
 
 #[test]
-fn on_the_lowest_tier_three_clients_stay_boxes() {
+fn on_a_slow_phone_three_clients_stay_boxes() {
     let (mut app, rider) = loaded(Manner::ThreeClients);
-    app.insert_resource(QualityChoice(Quality::Low));
+    app.insert_resource(QualityChoice { tier: Quality::Low, platform: Platform::Phone });
     for _ in 0..3 {
         app.update();
     }

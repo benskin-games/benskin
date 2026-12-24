@@ -2,14 +2,11 @@
 //! show what they are about to do.
 //!
 //! The boxes of [`riders_view`](crate::riders_view) stand in for them until everything is loaded,
-//! and far away on the lowest tier.
+//! and far away at the lightest level.
 
 use std::{collections::HashMap, f32::consts::FRAC_PI_2};
 
-use benskin_sim::{
-    quality::Quality,
-    traffic::{Manner, Side, Signals},
-};
+use benskin_sim::traffic::{Manner, Side, Signals};
 use bevy::{
     app::AnimationSystems,
     gltf::{Gltf, GltfMaterial, GltfMesh, GltfNode},
@@ -44,7 +41,7 @@ const WHEEL_RADIUS: f32 = 0.31;
 /// Radius of the light that says "I keep my line", in metres.
 const GLOW: f32 = 0.16;
 
-/// What the bike keeps on the lowest tier: at most this many triangles of each part, and whether the
+/// What the bike keeps at the lightest level: at most this many triangles of each part, and whether the
 /// part keeps its curves. The other parts are small.
 const ON_LOW: [(&str, usize, Spare); 7] = [
     ("frame", 380, Spare::Curves),
@@ -61,7 +58,7 @@ const RIM: Vec2 = Vec2::new(0.24, 0.1);
 const RIM_COLOR: Color = Color::srgb_u8(0x9f, 0xa8, 0xab);
 /// How many sides such a wheel has.
 const SIDES: u32 = 12;
-/// How near a rider is on the lowest tier before their model shows, in metres.
+/// How near a rider is at the lightest level before their model shows, in metres.
 const NEAR: f32 = 10.0;
 /// The same with a goat, which is a second model.
 const NEAR_WITH_A_GOAT: f32 = 6.0;
@@ -238,7 +235,7 @@ fn joined(parts: &[Piece], keeps: impl Fn(&str) -> bool) -> Soup {
     all
 }
 
-/// The bike for the lowest tier, with its wheels.
+/// The bike for the lightest level, with its wheels.
 fn simple_bike(parts: &[Piece], axles: [Vec3; 2]) -> Soup {
     let mut bike = Soup::default();
     for (part, most, spare) in ON_LOW {
@@ -346,7 +343,7 @@ struct Glow;
 #[derive(Component)]
 struct Dressed;
 
-/// On the lowest tier, the models of this rider show up to this distance, in metres. Three clients
+/// At the lightest level, the models of this rider show up to this distance, in metres. Three clients
 /// are three more people: too many triangles for a slow phone.
 fn near(manner: Manner) -> f32 {
     match manner {
@@ -414,14 +411,14 @@ fn dress(
     }
 }
 
-/// The lowest tier shows bikes with fewer triangles, in one piece with their wheels.
+/// The lightest level shows bikes with fewer triangles, in one piece with their wheels.
 fn choose_the_bike(
     tier: Option<Res<QualityChoice>>,
     bikes: Res<Bikes>,
     mut ridden: Query<(&Ridden, &mut Mesh3d, &Children)>,
     mut wheels: Query<&mut Visibility, With<Wheel>>,
 ) {
-    let is_low = tier.is_some_and(|tier| tier.0 == Quality::Low);
+    let is_low = tier.is_some_and(|tier| tier.level().is_light());
     for (ridden, mut mesh, children) in &mut ridden {
         let Some(looks) = bikes.looks.get(&ridden.0) else { continue };
         let look = &looks[usize::from(is_low)];
