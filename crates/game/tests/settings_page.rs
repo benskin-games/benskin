@@ -501,7 +501,7 @@ fn the_map_never_shows_the_police() {
     let before = on_the_map(&mut app);
     // The main street, the repair shop, where the client goes and the driver.
     assert_eq!(before.iter().filter(|(_, shows)| *shows).count(), 4, "{before:?}");
-    let check = Check::new(Officer::Honest, 1.0, 1.0);
+    let check = Check::new(Officer::Honest, 1.0);
     app.world_mut().spawn((check, Transform::from_xyz(7.0, 0.0, -60.0)));
     frames(&mut app, 5);
     assert_eq!(on_the_map(&mut app), before);

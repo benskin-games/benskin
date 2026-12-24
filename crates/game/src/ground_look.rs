@@ -64,9 +64,14 @@ pub(crate) fn palette() -> Land {
 
 /// What a corner of the ground knows better than the cover, because it is smaller than a metre:
 /// how wet the earth of a hole is, and how much cars wore a rut.
+///
+/// The first is [`PAINTED`] on the paint of a speed bump.
 pub(crate) fn marks(relief: &Relief, x: f32, z: f32) -> [f32; 2] {
     [relief.wet_earth(x, z), relief.worn(x, z)]
 }
+
+/// In place of how wet the earth is, where someone painted the asphalt.
+pub(crate) const PAINTED: f32 = -1.0;
 
 /// Makes the two pictures and gives them to the ground.
 pub(crate) fn cover_the_ground(

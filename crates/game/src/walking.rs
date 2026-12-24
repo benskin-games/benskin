@@ -24,6 +24,9 @@ use crate::{
     view::CREAM,
 };
 
+/// How large a zebu is, as a share of its file. The file is 1.18 m high at the shoulder, and the
+/// zebus of Cameroon are 1.3 to 1.5 m.
+pub(crate) const ZEBU: f32 = 1.15;
 /// How long one movement melts into the next.
 const MELTS: Duration = Duration::from_millis(250);
 /// Slower than this is standing, in metres per second.
@@ -160,7 +163,7 @@ impl Model {
 
     fn walking(self) -> Option<Movement> {
         match self {
-            Self::Zebu => Some(("walk", 1.25)),
+            Self::Zebu => Some(("walk", 1.25 * ZEBU)),
             Self::Goat => Some(("walk", 0.5)),
             Self::Hen => Some(("walk", 0.2)),
             Self::Pusher => Some(("push", 1.42)),
@@ -172,7 +175,7 @@ impl Model {
 
     fn running(self) -> Option<Movement> {
         match self {
-            Self::Zebu => Some(("run", 6.8)),
+            Self::Zebu => Some(("run", 6.8 * ZEBU)),
             Self::Goat => Some(("run", 2.8)),
             Self::Hen => Some(("run", 0.89)),
             Self::Passenger(who) => Some(("run", steps(who).1)),
@@ -696,6 +699,6 @@ mod tests {
     #[test]
     fn a_movement_plays_faster_for_someone_who_goes_faster() {
         let pace = |speed| Model::Zebu.movement(speed).map_or(0.0, |it| it.1);
-        assert!((pace(1.25) - 1.0).abs() < 1e-6 && pace(1.5) > pace(1.0));
+        assert!((pace(1.25 * ZEBU) - 1.0).abs() < 1e-6 && pace(1.5) > pace(1.0));
     }
 }

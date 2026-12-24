@@ -26,8 +26,9 @@ anti-aliasing off.
 The evening casts shadows from 16:00 until the sun sets at 18:30.
 The moon and the lamps cast none. The browser draws one cascade at most.
 
-Every level shows the wet street, the rings on the puddles and the dust. The rules of the weather are
-the same on all of them.
+Every level shows the wet street, the dust, and puddles with waves, mud and rings. From Medium up,
+the water has finer waves, and mirrors clouds and a row of houses. The rules of the weather are the
+same on all of them.
 
 On Least and Light, the people, the animals and the handcart that cross the street are plain shapes
 beyond 40 metres. Nearer, light copies with about half the triangles show everyone but the goats and
