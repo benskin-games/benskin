@@ -71,13 +71,23 @@ type Ridden = (Entity, &'static Transform, &'static LinearVelocity);
 #[derive(SystemParam)]
 pub(crate) struct Player<'w, 's, F: QueryFilter + 'static = ()> {
     bike: Single<'w, 's, &'static Transform, (OnTheBike, F)>,
-    walker: Option<Single<'w, 's, &'static Transform, (With<OnFoot>, F)>>,
+    walker: Option<Single<'w, 's, (&'static Transform, &'static OnFoot), F>>,
 }
 
 impl<F: QueryFilter + 'static> Player<'_, '_, F> {
-    /// Where the player is, and where they look.
+    /// Where the player is.
     pub(crate) fn place(&self) -> &Transform {
-        self.walker.as_deref().copied().unwrap_or(*self.bike)
+        self.walker.as_deref().map_or(*self.bike, |walker| walker.0)
+    }
+
+    /// What is ahead on the ground: where the bike points, or where the camera looks on foot. The
+    /// driver may walk another way.
+    pub(crate) fn ahead(&self) -> Vec2 {
+        let ahead = match self.walker.as_deref() {
+            Some((_, driver)) => Vec2::new(-driver.view.sin(), -driver.view.cos()),
+            None => bike::heading(*self.bike).xz(),
+        };
+        ahead.normalize_or(Vec2::NEG_Y)
     }
 }
 
@@ -246,6 +256,17 @@ mod tests {
     fn a_client_loses_patience_only_when_left_alone() {
         assert_eq!(mood_after_a_minute(()), Mood::Calm);
         assert_eq!(mood_after_a_minute(OnStand), Mood::Worried);
+    }
+
+    #[test]
+    fn the_map_follows_the_view_of_a_driver_on_foot_and_not_his_steps() {
+        let mut world = World::new();
+        world.spawn((Bike, Transform::default()));
+        let ahead = |player: Player| player.ahead();
+        assert!(world.run_system_once(ahead).unwrap().distance(Vec2::NEG_Y) < 1e-3);
+        let body = Transform::from_rotation(Quat::from_rotation_y(2.0));
+        world.spawn((OnFoot { view: std::f32::consts::FRAC_PI_2 }, body));
+        assert!(world.run_system_once(ahead).unwrap().distance(Vec2::NEG_X) < 1e-3);
     }
 
     #[test]
