@@ -49,6 +49,9 @@ const SIDE: f32 = 12.0;
 /// The page leaves the bike in the middle when it covers more than this share of the width.
 const TOO_WIDE: f32 = 0.8;
 
+/// The page and its button lie over the large map and its words.
+const OVER_THE_MAP: GlobalZIndex = GlobalZIndex(3);
+
 /// What lies over the street. The map and the first start stop the ride.
 #[derive(Debug, Clone, Copy, Default, PartialEq, Eq)]
 enum Shows {
@@ -371,6 +374,7 @@ fn build_page(mut commands: Commands, assets: Res<AssetServer>) {
     commands.spawn((
         Opener,
         Press::Open,
+        OVER_THE_MAP,
         Name::new("Settings button"),
         Node {
             position_type: PositionType::Absolute,
@@ -389,6 +393,7 @@ fn build_page(mut commands: Commands, assets: Res<AssetServer>) {
     let page = commands
         .spawn((
             Panel,
+            OVER_THE_MAP,
             Name::new("Settings page"),
             Node {
                 position_type: PositionType::Absolute,

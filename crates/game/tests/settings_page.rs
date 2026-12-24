@@ -702,6 +702,33 @@ fn a_finger_that_moves_the_map_picks_nothing() {
 }
 
 #[test]
+fn no_button_on_the_large_map_covers_another_one() {
+    let mut app = new_app();
+    open_map(&mut app);
+    let world = app.world_mut();
+    let mut parts = world.query::<(
+        &UiGlobalTransform,
+        &ComputedNode,
+        &InheritedVisibility,
+        Option<&Press>,
+        Option<&Tool>,
+    )>();
+    let buttons: Vec<Rect> = parts
+        .iter(world)
+        .filter(|(.., seen, press, tool)| {
+            seen.get() && (tool.is_some() || press.is_some_and(|press| *press != Press::OpenMap))
+        })
+        .map(|(place, node, ..)| Rect::from_center_size(place.translation, node.size()))
+        .collect();
+    assert_eq!(buttons.len(), 5, "back, settings, two to zoom and one to the driver");
+    for (number, one) in buttons.iter().enumerate() {
+        for other in &buttons[number + 1..] {
+            assert!(one.intersect(*other).is_empty(), "{one:?} and {other:?}");
+        }
+    }
+}
+
+#[test]
 fn the_buttons_on_the_large_map_pick_nothing() {
     let mut app = new_app();
     open_map(&mut app);

@@ -399,7 +399,11 @@ fn build_over(mut commands: Commands, assets: Res<AssetServer>) {
                         (
                             Press::Close,
                             OnTop,
-                            button_node(px(130)),
+                            Node {
+                                // The button of the settings is beside it.
+                                margin: UiRect::right(px(52)),
+                                ..button_node(px(130))
+                            },
                             BackgroundColor(RIPE_PLANTAIN),
                             children![(words(Says::Resume, true, CHARCOAL), TextLayout::no_wrap())],
                         ),
