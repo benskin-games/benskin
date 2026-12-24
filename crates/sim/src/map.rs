@@ -41,6 +41,10 @@ const POLE_TRIES: [f32; 5] = [0.0, 5.0, -5.0, 10.0, -10.0];
 const BEHIND_GOODS: f32 = 3.0;
 /// From the middle of the crossroads to the monument: on the corner across from the kiosk.
 const MONUMENT: (f32, f32) = (-16.5, 15.0);
+/// One house in so many has washing on a line, this far from its side wall, in metres.
+const WASHING: (usize, f32) = (3, 0.7);
+/// One kitchen in so many cooks outside, this far in front of it, in metres.
+const POTS: (usize, f32) = (2, 0.75);
 /// No pole of a street stands closer than this to a crossing.
 const POLE_FREE: f32 = 14.0;
 /// From the middle of the main street, and of the smaller ones, to a vehicle that stands beside it.
@@ -559,11 +563,15 @@ pub enum ObjectKind {
     BrokenLamp,
     /// A large sign on two posts.
     Billboard,
+    /// Clothes that dry on a line beside a house.
+    WashingLine,
+    /// A pot on a wood fire in front of a kitchen.
+    CookingPot,
 }
 
 impl ObjectKind {
     /// Every kind.
-    pub const ALL: [Self; 8] = [
+    pub const ALL: [Self; 10] = [
         Self::LargeTree,
         Self::SmallTree,
         Self::Palm,
@@ -572,15 +580,18 @@ impl ObjectKind {
         Self::PowerPole,
         Self::BrokenLamp,
         Self::Billboard,
+        Self::WashingLine,
+        Self::CookingPot,
     ];
 
-    /// Half the width of what stops a bike, and its height. A bike goes through leaves.
+    /// Half the width of what stops a bike, and its height. A bike goes through leaves and clothes.
     #[must_use]
     pub fn trunk(self) -> Option<(f32, f32)> {
         match self {
             Self::LargeTree => Some((0.25, 3.4)),
             Self::SmallTree | Self::Palm => Some((0.15, 2.0)),
-            Self::BananaPlant | Self::Bush => None,
+            Self::BananaPlant | Self::Bush | Self::WashingLine => None,
+            Self::CookingPot => Some((0.25, 0.5)),
             Self::PowerPole => Some((0.13, 7.6)),
             Self::BrokenLamp => Some((0.1, 4.8)),
             Self::Billboard => Some((1.6, 5.1)),
@@ -598,6 +609,8 @@ impl ObjectKind {
             Self::LargeTree => 2.8,
             Self::Palm | Self::Billboard => 2.3,
             Self::BananaPlant => 1.7,
+            Self::WashingLine => 2.2,
+            Self::CookingPot => 0.5,
             Self::SmallTree => 1.5,
             Self::Bush => 0.9,
             Self::PowerPole | Self::BrokenLamp => 0.3,
@@ -694,6 +707,29 @@ const LAMP_ASIDE: f32 = 6.2;
 const LAMP_CORNER: f32 = 7.0;
 /// No lamp of a street stands closer than this to a crossing: it would be in the way.
 const LAMP_FREE: f32 = 14.0;
+
+/// The washing beside some houses, and the pots in front of some kitchens. They follow the
+/// buildings, wherever those stand.
+fn chores(buildings: &[Building]) -> impl Iterator<Item = Object> {
+    let every =
+        |kind, number: usize| buildings.iter().filter(move |it| it.kind == kind).step_by(number);
+    let beside = |it: &Building, along: f32, ahead: f32| {
+        let ((x, z), (ahead_x, ahead_z)) = (it.area.middle(), it.towards);
+        (x + ahead_x * ahead + ahead_z * along, z + ahead_z * ahead - ahead_x * along)
+    };
+    let lines = every(BuildingKind::House, WASHING.0).map(move |it| {
+        let (width, depth, _) = it.kind.size();
+        // It hangs along the side wall, so that a rider sees the clothes from the street.
+        let at = beside(it, width / 2.0 + WASHING.1, depth / 2.0 - ObjectKind::WashingLine.room());
+        let towards = (it.towards.1, -it.towards.0);
+        Object { kind: ObjectKind::WashingLine, at, towards }
+    });
+    let pots = every(BuildingKind::Kitchen, POTS.0).map(move |it| {
+        let at = beside(it, 1.0, it.kind.size().1 / 2.0 + POTS.1);
+        Object { kind: ObjectKind::CookingPot, at, towards: it.towards }
+    });
+    lines.chain(pots)
+}
 
 /// A building beside the main street at a place with a name, this far from it.
 fn beside(place: &Place, kind: BuildingKind, (x, z): (f32, f32)) -> Building {
@@ -969,6 +1005,21 @@ impl Map {
                 if let Some(object) = places.into_iter().find(has_room) {
                     objects.push(object);
                 }
+            }
+        }
+        for object in chores(&buildings) {
+            let far = |other: (f32, f32), least: f32| {
+                (other.0 - object.at.0).hypot(other.1 - object.at.1) >= least
+            };
+            let leaves_a_way = |it: &Building| {
+                it.kind != BuildingKind::Goods
+                    || it.area.distance(object.at.0, object.at.1) >= BEHIND_GOODS
+            };
+            if buildings.iter().all(leaves_a_way)
+                && lamps.iter().all(|it| far(it.at, object.kind.room() + 0.5))
+                && objects.iter().all(|it| far(it.at, object.kind.room() + it.kind.room()))
+            {
+                objects.push(object);
             }
         }
         objects

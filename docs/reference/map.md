@@ -37,6 +37,7 @@ stand close and a villa takes more room. Every building looks at its street.
 | Broken lamps | Opposite some poles, where traders sell |
 | Taxis, cars, minibuses, trucks | Beside the roads, never on them, and never within 14 metres of a crossing. Most stand on the heavy axis. None stands in the streets of the traders, where the goods leave no room |
 | Trees, palms, banana plants, bushes | Behind and between the houses, most of them on the quiet street |
+| Washing on a line, pots on a fire | Beside one house in three, and in front of one kitchen in two |
 | Large signs | Beside the road out, where each part of it begins |
 
 `crates/game/src/town_look.rs` says which models each of them is made of. No bank has a model yet: it

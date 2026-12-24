@@ -103,6 +103,8 @@ prop-chair-blue.glb               253200bc282a95a9c2d6e2fa94ac5508eccce33a  CC-B
 prop-chair-red.glb                253200bc282a95a9c2d6e2fa94ac5508eccce33a  CC-BY-4.0  d7309be5c755958a1bb052230345c69022ca5453b718ee343dd169a398e5781e
 prop-chair-white.glb              253200bc282a95a9c2d6e2fa94ac5508eccce33a  CC-BY-4.0  6cf85dbd67434b994b83067185a7b9713769114d9425d41a393cf6f55aef8d1d
 prop-cloth-stall.glb              253200bc282a95a9c2d6e2fa94ac5508eccce33a  CC-BY-4.0  1c564652572fb00c0a9386cc33c65d56893e274dbdf5dc0ad4be813be0fce127
+prop-cooking-fire.glb             b3c83dc26e312979e00387294f0dffb6228f9af2  CC-BY-4.0  ef19c7e21e19634c0f1306b3d363653abe6e4457567b137103709381ed62b989
+prop-cooking-pot.glb              b3c83dc26e312979e00387294f0dffb6228f9af2  CC-BY-4.0  9a9c1a45f2c903ecee40f3701912cd0e70c1151ce53bf9cb066f04027a05b06a
 prop-food-stall.glb               253200bc282a95a9c2d6e2fa94ac5508eccce33a  CC-BY-4.0  4b774bec626f2ee3d50cca36beca239cc2b9f3f78de4a672aad7739df743d7ce
 prop-football.glb                 8bd2155094002628902d2b094d4a20865ab7fa44  CC-BY-4.0  861e28a24b91a0e019e7b8caf059152af86afce2c53176f183ad5dda188584ae
 prop-fruit-crate.glb              253200bc282a95a9c2d6e2fa94ac5508eccce33a  CC-BY-4.0  2259edfde77e73f32df9548616a19a0ea25f89454e1d6ed1d3e0fa9d9166ae79
@@ -133,6 +135,7 @@ prop-tree-small.glb               253200bc282a95a9c2d6e2fa94ac5508eccce33a  CC-B
 prop-truck-light.glb              91315c775c63570b19370fce6be5e3f692ead085  CC-BY-4.0  9e7c8e5edc94bfd1cddc911b8d6c9bdc0038dbff869764a0dbf16d52df48f189
 prop-truck.glb                    91315c775c63570b19370fce6be5e3f692ead085  CC-BY-4.0  76c1ffcbe2f7e1af574d85139f09c419271093a9d45ddf6a07ddaf34d462c929
 prop-tyre-pile.glb                253200bc282a95a9c2d6e2fa94ac5508eccce33a  CC-BY-4.0  0df88229cecb629519b32c214e91b069694c6c54541a0d21b0df40d0951524fc
+prop-washing-line.glb             b3c83dc26e312979e00387294f0dffb6228f9af2  CC-BY-4.0  4f70f8efafdd8b15330183528f76eb188dbfa1d00abaf5dd100259105148e648
 zebu-black-small.png              8bd2155094002628902d2b094d4a20865ab7fa44  CC-BY-4.0  88870a674f24b0de0f3c197a3395b64faed7641e86609a7524bbfc2e2f0e3624
 zebu-brown-small.png              8bd2155094002628902d2b094d4a20865ab7fa44  CC-BY-4.0  80bb9e179677a7e482de58ac7bd396751d7d2b6abaea57a53dfc1fbe8218f8a3
 zebu-light.glb                    8bd2155094002628902d2b094d4a20865ab7fa44  CC-BY-4.0  8d929ecd07072e639533e39b4285e7029e7e3f6081104f9867b52567e7092dc7

@@ -171,7 +171,9 @@ impl Look {
             self,
             Self::Building(BuildingKind::Display, _)
                 | Self::Lamp
-                | Self::Object(ObjectKind::BrokenLamp)
+                | Self::Object(
+                    ObjectKind::BrokenLamp | ObjectKind::WashingLine | ObjectKind::CookingPot
+                )
         )
     }
 
@@ -393,6 +395,11 @@ fn building(kind: BuildingKind, edition: u8) -> Vec<Part> {
 const POLICE_BLUE: Color = Color::srgb_u8(0x2e, 0x4a, 0x7d);
 
 fn object(kind: ObjectKind) -> Vec<Part> {
+    if kind == ObjectKind::CookingPot {
+        // The pot stands on the stones of the fire.
+        let pot = Transform::from_xyz(0.0, 0.17, 0.0);
+        return vec![model("prop-cooking-fire"), Part::Model("prop-cooking-pot", pot)];
+    }
     vec![model(match kind {
         ObjectKind::LargeTree => "prop-tree-large",
         ObjectKind::SmallTree => "prop-tree-small",
@@ -402,6 +409,8 @@ fn object(kind: ObjectKind) -> Vec<Part> {
         ObjectKind::PowerPole => "prop-power-pole",
         ObjectKind::BrokenLamp => "prop-street-lamp-broken",
         ObjectKind::Billboard => "prop-billboard",
+        ObjectKind::WashingLine => "prop-washing-line",
+        ObjectKind::CookingPot => "prop-cooking-pot",
     })]
 }
 
