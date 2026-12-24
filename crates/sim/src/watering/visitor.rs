@@ -105,6 +105,12 @@ impl Visitor {
         self.at
     }
 
+    /// Where its muzzle is while it drinks.
+    #[must_use]
+    pub fn muzzle(&self) -> Place {
+        plus(self.at, times(self.facing, self.guest().muzzle()))
+    }
+
     /// Where it looks. The length is 1.
     #[must_use]
     pub fn facing(&self) -> Place {
