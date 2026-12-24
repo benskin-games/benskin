@@ -108,7 +108,7 @@ impl Plugin for PolicePlugin {
     fn build(&self, app: &mut App) {
         app.insert_resource(Luck(Rng::with_seed(SEED)))
             .add_message::<Checked>()
-            .add_systems(FixedUpdate, (set_up, answer, pack_up).chain().after(parts::repair));
+            .add_systems(FixedUpdate, (set_up, answer, pack_up).chain().after(parts::take_hits));
     }
 }
 

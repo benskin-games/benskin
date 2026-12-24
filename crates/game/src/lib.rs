@@ -13,6 +13,8 @@ pub mod breakage;
 pub mod camera;
 pub mod client;
 pub mod clouds;
+pub mod counter;
+pub mod counter_page;
 pub mod crossing;
 pub mod crossing_view;
 pub mod daylight;
@@ -43,6 +45,7 @@ pub mod riders_view;
 pub mod rides;
 pub mod runaway;
 pub mod runaway_view;
+pub mod savings;
 pub mod settings;
 pub mod settings_page;
 pub mod showers;
@@ -76,7 +79,7 @@ impl Plugin for SimulationPlugin {
             edge::EdgePlugin,
             ground::GroundPlugin,
             hazard::HazardPlugin,
-            parts::PartsPlugin,
+            (parts::PartsPlugin, counter::CounterPlugin),
             props::PropsPlugin,
             purse::PursePlugin,
             rides::RidesPlugin,

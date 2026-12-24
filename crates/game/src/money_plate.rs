@@ -3,6 +3,7 @@
 //! has stopped.
 
 use avian3d::prelude::LinearVelocity;
+use benskin_sim::wallet::Wallet;
 use bevy::{prelude::*, window::PrimaryWindow};
 
 use crate::{
@@ -106,7 +107,7 @@ fn build(mut commands: Commands, assets: Res<AssetServer>) {
 }
 
 /// A whole number, with a space between thousands. A debt has a minus sign.
-fn number(value: i64) -> String {
+pub(crate) fn number(value: i64) -> String {
     let digits = value.unsigned_abs().to_string();
     let mut text = String::from(if value < 0 { "\u{2212}" } else { "" });
     for (at, digit) in digits.chars().enumerate() {
@@ -164,9 +165,10 @@ fn show(
     let changed = shown.since <= SHOWN_SECONDS;
     let stopped = bike.length() < STOPPED;
     let seen = |yes| if yes { Visibility::Inherited } else { Visibility::Hidden };
-    // A new player has no money to look at yet.
-    money.set_if_neq(seen(riding(page) && purse.changes() > 0 && (changed || stopped)));
-    change.set_if_neq(seen(changed));
+    // A new player has no money to look at yet. The money of the last start is not a change.
+    let has_money = purse.changes() > 0 || purse.wallet() != Wallet::default();
+    money.set_if_neq(seen(riding(page) && has_money && (changed || stopped)));
+    change.set_if_neq(seen(changed && purse.changes() > 0));
 }
 
 fn write(purse: Res<Purse>, mut texts: Query<(&Amount, &mut Text)>) {
