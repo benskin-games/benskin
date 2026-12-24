@@ -11,6 +11,7 @@ use crate::{
     look::{LookChoice, LookSettings},
     quality::QualityPicker,
     settings::{Spoken, beside},
+    shake::Shakes,
     sound::{Group, Volumes},
     touch::Halves,
 };
@@ -31,10 +32,11 @@ pub(super) enum Row {
     Round,
     /// Opens [the overview of the controls](super::overview).
     Controls,
+    Shakes,
 }
 
 impl Row {
-    pub(super) const ALL: [Self; 20] = [
+    pub(super) const ALL: [Self; 21] = [
         Self::Camera,
         Self::Picture,
         Self::Fullscreen,
@@ -55,6 +57,7 @@ impl Row {
         Self::Relief,
         Self::Round,
         Self::Controls,
+        Self::Shakes,
     ];
 
     pub(super) fn label(self, language: Language) -> &'static str {
@@ -68,6 +71,7 @@ impl Row {
             Self::Language => ("Langue", "Language"),
             Self::Relief => ("Relief", "Relief"),
             Self::Round => ("Formes arrondies", "Rounder shapes"),
+            Self::Shakes => ("Vibration de la manette", "Gamepad vibration"),
             Self::Controls => ("Commandes", "Controls"),
             Self::Dashboard(item) => return item.label(language),
             Self::Volume(group) => return group.label(language),
@@ -141,6 +145,7 @@ pub(super) struct Choices<'w> {
     dashboard: ResMut<'w, Dashboard>,
     volumes: ResMut<'w, Volumes>,
     detail: ResMut<'w, ModelDetail>,
+    shakes: ResMut<'w, Shakes>,
 }
 
 impl Choices<'_> {
@@ -160,6 +165,8 @@ impl Choices<'_> {
             Row::Thumbs if self.halves.swapped => name("Échangés", "Swapped"),
             Row::Thumbs => name("Normaux", "Normal"),
             Row::Language => name("Français", "English"),
+            Row::Shakes if self.shakes.0 => name("Oui", "On"),
+            Row::Shakes => name("Non", "Off"),
             Row::Controls => name("Voir", "See"),
             Row::Dashboard(item) => self.dashboard.value(item, language),
             Row::Volume(group) => percent_of(self.volumes.of(group)),
@@ -202,6 +209,7 @@ impl Choices<'_> {
             Row::Volume(group) => self.volumes.turn(group, forward),
             Row::Relief => self.detail.relief = beside(&ASKED, self.detail.relief, forward),
             Row::Round => self.detail.round = beside(&ASKED, self.detail.round, forward),
+            Row::Shakes => self.shakes.0 = !self.shakes.0,
             // `drive` opens its page.
             Row::Controls => {}
         }

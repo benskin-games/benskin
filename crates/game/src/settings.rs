@@ -1,5 +1,6 @@
 //! What the player chose and the game keeps between starts: the camera, the language of the menus,
-//! which thumb steers, the dashboard, the volumes and the detail of the models. The picture quality
+//! which thumb steers, the dashboard, the volumes, the detail of the models and
+//! whether a gamepad shakes. The picture quality
 //! and the look speed have their own stores.
 
 use std::sync::Arc;
@@ -9,7 +10,7 @@ use bevy::prelude::*;
 
 use crate::{
     adapters, camera::CameraMode, dashboard::Dashboard, finish::ModelDetail, ports::TextStore,
-    sound::Volumes, touch::Halves,
+    shake::Shakes, sound::Volumes, touch::Halves,
 };
 
 /// The language of the menus.
@@ -39,6 +40,7 @@ struct Saved {
     dashboard: Dashboard,
     volumes: Volumes,
     detail: ModelDetail,
+    shakes: Shakes,
 }
 
 impl Saved {
@@ -56,7 +58,8 @@ impl Saved {
             .filter_map(|(name, choice)| choice.map(|on| format!("{name} {on}\n")))
             .collect::<String>();
         format!(
-            "camera {camera}\nlanguage {language}\nthumbs-swapped {swapped}\n{dashboard}{volumes}{detail}"
+            "camera {camera}\nlanguage {language}\nthumbs-swapped {swapped}\n{dashboard}{volumes}{detail}vibration {}\n",
+            self.shakes.0
         )
     }
 
@@ -73,6 +76,7 @@ impl Saved {
                 // Without a line, the quality decides.
                 ("relief", value) => saved.detail.relief = value.parse().ok(),
                 ("round-shapes", value) => saved.detail.round = value.parse().ok(),
+                ("vibration", value) => saved.shakes = Shakes(value != "false"),
                 (name, value) => {
                     saved.dashboard.read(name, value);
                     saved.volumes.read(name, value);
@@ -107,6 +111,7 @@ impl Plugin for SettingsPlugin {
             .insert_resource(saved.dashboard)
             .insert_resource(saved.volumes)
             .insert_resource(saved.detail)
+            .insert_resource(saved.shakes)
             .insert_resource(Store(Arc::clone(&self.store)))
             .add_systems(Last, save);
     }
@@ -122,6 +127,7 @@ pub fn platform_store() -> impl TextStore {
 fn save(
     (camera, language, halves): (Res<CameraMode>, Res<Spoken>, Res<Halves>),
     (dashboard, volumes, detail): (Res<Dashboard>, Res<Volumes>, Res<ModelDetail>),
+    shakes: Res<Shakes>,
     store: Res<Store>,
     mut before: Local<Option<Saved>>,
 ) {
@@ -132,6 +138,7 @@ fn save(
         dashboard: *dashboard,
         volumes: *volumes,
         detail: *detail,
+        shakes: *shakes,
     };
     let known = before.replace(now);
     if known.is_none_or(|known| known == now) {
@@ -166,6 +173,7 @@ mod tests {
         app.insert_resource(volumes);
         let detail = ModelDetail { relief: Some(false), round: None };
         app.insert_resource(detail);
+        app.insert_resource(Shakes(false));
         app.update();
 
         let next = start(&store);
@@ -175,6 +183,7 @@ mod tests {
         assert!(!next.world().resource::<Dashboard>().faces);
         assert_eq!(*next.world().resource::<Volumes>(), volumes);
         assert_eq!(*next.world().resource::<ModelDetail>(), detail);
+        assert_eq!(*next.world().resource::<Shakes>(), Shakes(false));
     }
 
     #[test]

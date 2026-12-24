@@ -294,6 +294,7 @@ The player hears each volume while they choose it.
 | Bike and voices | 0% to 100% |
 | Street and weather | 0% to 100% |
 | Bar radio | 0% to 100% |
+| Gamepad vibration | On or off. [The gamepad shakes](#a-gamepad-that-shakes) at first |
 
 Up and down go to another row, and left and right change it. A finger or the mouse presses the
 arrows of a row. The game keeps each other choice in the same place as [the quality tier](quality.md).
@@ -460,6 +461,15 @@ The files are in `crates/game/assets/sounds`, where `SOURCES.txt` says where eac
 | Cry of fright | The bike scares someone who crosses |
 | "Hey" | Someone who waits sees the bike with a free seat |
 | Dog | It barks at night and when it chases someone. It growls as it bites, and at a driver who stays in the dark |
+
+## A gamepad that shakes
+
+Each jolt that a client would feel shakes the gamepad once, for 0.15 seconds. A harder jolt shakes more. The
+rule for the client is in `crates/sim/src/comfort.rs`, and there is no second one. After a shake, the hands rest
+for 0.2 seconds, so a bad road never becomes one long shake.
+
+Nothing shakes behind a page, when another window has the focus, or while the player uses the keyboard or the
+screen. A gamepad or a browser that cannot shake does nothing.
 
 ## Who speaks
 
