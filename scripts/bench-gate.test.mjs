@@ -20,6 +20,7 @@ const drawn = {
   is_result: false,
   build: "optimised",
   slowed_by_ms: 0,
+  platform: "phone",
   quality_tier: "low",
   graphics: { chip: "llvmpipe", kind: "software" },
   frame_ms: { median: 40, p99: 55, worst: 90 },
@@ -29,6 +30,11 @@ const drawn = {
   memory_mb: 485,
   budgets,
 };
+/** The rides of the other platforms, each under its own limits. */
+const others = [
+  { ...drawn, platform: "browser", triangles: { worst: 50000 }, budgets: { ...budgets, triangles: 50000 } },
+  { ...drawn, platform: "computer", triangles: { worst: 200000 }, budgets: { ...budgets, triangles: 200000 } },
+];
 const quiet = {
   ...drawn,
   quality_tier: "none",
@@ -46,7 +52,12 @@ const real = {
   memory_mb: 400,
 };
 
+/** Judges these runs beside good ones of the other platforms. */
 function gate(...runs) {
+  return gateOnly(...runs, ...others);
+}
+
+function gateOnly(...runs) {
   const paths = runs.map((run, index) => join(folder, `${index}.json`));
   runs.forEach((run, index) => writeFileSync(paths[index], JSON.stringify(run)));
   const { status, stdout } = spawnSync("node", [script, ...paths], { encoding: "utf8" });
@@ -61,8 +72,19 @@ test("limits that are just reached hold", () => {
 test("one triangle or draw call too many fails, even without a graphics chip", () => {
   const triangles = gate({ ...drawn, triangles: { worst: 60001 } }, quiet);
   assert.equal(triangles.status, 1);
-  assert.match(triangles.row("Triangles"), /OVER/);
+  assert.match(triangles.row("Triangles, most, phone"), /OVER/);
   assert.equal(gate({ ...drawn, draw_calls: { worst: 101 } }, quiet).status, 1);
+});
+
+test("each platform has its own limit, and none may be missing", () => {
+  const [browser, computer] = others;
+  const over = gateOnly(drawn, quiet, { ...browser, triangles: { worst: 50001 } }, computer);
+  assert.equal(over.status, 1);
+  assert.match(over.row("Triangles, most, browser"), /50001.*50000.*OVER/);
+  assert.match(over.row("Triangles, most, computer"), /200000.*holds/);
+  const missing = gateOnly(drawn, quiet, browser);
+  assert.equal(missing.status, 1);
+  assert.match(missing.row("Triangles, most, computer"), /NOT CHECKED/);
 });
 
 test("physics is judged where nothing is drawn", () => {
@@ -102,5 +124,5 @@ test("a slowed or slow build does not judge physics", () => {
 });
 
 test("refuses a file that is not a report", () => {
-  assert.equal(gate({ schema: 2 }).status, 2);
+  assert.equal(gateOnly({ schema: 2 }).status, 2);
 });

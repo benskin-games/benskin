@@ -6,14 +6,16 @@ use avian3d::prelude::*;
 use benskin::{
     SimulationPlugin,
     bike::{self, Bike, Controls},
+    bumps::Bump,
     client::{Client, Passenger},
-    ground::Shape,
+    ground::{Shape, Town},
     hazard::{GOAT_SIZE, Goat, Pothole, Puddle, pothole},
     rides::{GoesTo, Patience},
-    street::{self, Bump},
+    street,
 };
 use benskin_sim::{
     comfort::Mood,
+    map::{BumpKind, Map, SpeedBump},
     relief::{Hole, Relief, Surface},
 };
 use bevy::{prelude::*, time::TimeUpdateStrategy};
@@ -140,6 +142,37 @@ fn a_full_throttle_ride_down_the_street_loses_the_client() {
     let ride = &*CARELESS_RIDE;
     assert!(ride.end.z < END_OF_THE_STREET, "the bike only reached {}", ride.end);
     assert_eq!(ride.mood, None);
+}
+
+/// A ride over one speed bump on level ground.
+fn ride_over_a_bump(kind: BumpKind, throttle: f32) -> Ride {
+    let mut app = App::new();
+    let bumps = vec![SpeedBump { kind, ..SpeedBump::built(-60.0) }];
+    app.add_plugins((MinimalPlugins, TransformPlugin, SimulationPlugin))
+        .insert_resource(TimeUpdateStrategy::ManualDuration(Duration::from_micros(15_625)))
+        .insert_resource(Town(Map { bumps, ..street::map() }))
+        .insert_resource(Shape(Relief::flat()));
+    app.finish();
+    app.cleanup();
+    app.update();
+    let world = app.world_mut();
+    let mut others =
+        world.query_filtered::<Entity, Or<(With<Pothole>, With<Puddle>, With<Goat>)>>();
+    for other in others.iter(world).collect::<Vec<_>>() {
+        world.despawn(other);
+    }
+    ride(&mut app, throttle, -75.0)
+}
+
+#[test]
+fn both_kinds_of_speed_bump_shake_a_fast_bike_and_spare_a_slow_one() {
+    for kind in [BumpKind::Built, BumpKind::Laid] {
+        let (slow, fast) = (ride_over_a_bump(kind, CAREFUL), ride_over_a_bump(kind, 1.0));
+        println!("{kind:?}: slow {:?}, fast {:?}, {} m high", slow.jolts, fast.jolts, fast.highest);
+        assert!(slow.end.z < -75.0 && fast.end.z < -75.0, "{kind:?} stops the bike");
+        assert_eq!(slow.mood, Some(Mood::Calm), "{kind:?}: {:?}", slow.jolts);
+        assert!(fast.shaking() > 1.0 && fast.shaking() > 4.0 * slow.shaking(), "{kind:?}");
+    }
 }
 
 /// Without this test, the bumps and potholes could hide a ground that nobody feels.
