@@ -1544,6 +1544,10 @@ mod tests {
             // Rubber blocks need a road that holds the bolts.
             assert!(bump.kind == BumpKind::Built || street.quality > 0.8, "at {x}, {z}");
         }
+        for building in map.buildings() {
+            let is_clear = map.bumps.iter().all(|it| !it.area(0.5).overlaps(&building.area));
+            assert!(is_clear, "{building:?} on a speed bump");
+        }
         let kinds: Vec<_> = map.bumps.iter().map(|bump| bump.kind).collect();
         assert!(kinds.contains(&BumpKind::Built) && kinds.contains(&BumpKind::Laid));
     }
