@@ -9,7 +9,7 @@ use bevy::prelude::*;
 
 use crate::{
     bike::{self, Bike, Driven, Motorbike},
-    ground::Ground,
+    ground::{Ground, Yards},
     parts::Smashed,
     props::{BENCH_SIZE, Bench},
     wares::Ware,
@@ -84,7 +84,8 @@ impl Plugin for BreakageViewPlugin {
     }
 }
 
-fn let_pieces_touch_the_ground(ground: On<Add<Ground>>, mut commands: Commands) {
+/// Also behind the houses, where a stall can fly to.
+fn let_pieces_touch_the_ground(ground: On<Add<(Ground, Yards)>>, mut commands: Commands) {
     let layers = CollisionLayers::new(LayerMask::DEFAULT | GROUND_LAYER, LayerMask::ALL);
     commands.entity(ground.entity).insert(layers);
 }
