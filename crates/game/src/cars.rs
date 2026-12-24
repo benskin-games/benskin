@@ -20,6 +20,7 @@ use crate::{
     crossing::{self, Crosser, Crossing},
     ground::{Ground, Shape, Town},
     hazard::Goat,
+    headlamp::HeadlampSwitch,
     parts::Obstructs,
 };
 
@@ -49,7 +50,7 @@ impl Default for Cars {
 /// A car that drives. Its origin is on the road under its middle, and its front looks towards
 /// `+z`.
 #[derive(Component, Debug)]
-#[require(Visibility)]
+#[require(HeadlampSwitch, Visibility)]
 pub struct Car {
     kind: VehicleKind,
     driver: Driver,

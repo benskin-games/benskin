@@ -1,27 +1,38 @@
-//! What moves on a car that drives: its wheels, and its lights in the rain and in the dark. `town_view.rs` shows the
-//! rest of it, like any other vehicle.
+//! What moves on a car that drives: its wheels, and its lights. `town_view.rs` shows the rest of
+//! it, like any other vehicle.
 
-use std::f32::consts::{PI, TAU};
+use std::f32::consts::TAU;
 
 use avian3d::prelude::TransformInterpolation;
-use benskin_sim::map::VehicleKind;
-use bevy::prelude::*;
+use bevy::{camera::visibility::VisibilityRange, light::NotShadowCaster, prelude::*};
 
 use crate::{
     cars::Car,
-    headlamp::{self, HeadlampSwitch},
-    lamps::LampPlaces,
-    weather::Day,
+    glow::Glow,
+    headlamp::HeadlampSwitch,
+    lamps::{FRONT_GLOW, TAIL_GLOW, VehicleLamp, facing_back},
+    soup::Soup,
 };
+
+/// A lamp of a car: its size, in metres.
+const LAMP: Vec3 = Vec3::new(0.24, 0.12, 0.06);
+/// How high the lamps are, in metres.
+const LAMPS_AT: f32 = 0.62;
+/// How far the lamps show, in metres.
+const LAMPS_SHOW: f32 = 200.0;
+/// How wide their glow is, beside the one of a bike. These lamps are lower, and the road cuts a wide
+/// glow in a hard line.
+const GLOW: f32 = 0.6;
+/// The light of the lamps in front and behind.
+const FRONT: Color = Color::srgb_u8(0xff, 0xf1, 0xc9);
+const REAR: Color = Color::srgb_u8(0xd8, 0x1c, 0x12);
 
 /// A wheel that turns. It hangs from the car.
 #[derive(Component)]
 pub(crate) struct Wheel;
 
-/// What holds the four lamps of a car. It looks where the car goes, towards its own `-z`, as
-/// [`LampPlaces`] wants, while the car itself looks towards `+z`.
+/// The four lamps of a car.
 #[derive(Component)]
-#[require(HeadlampSwitch, Visibility)]
 struct Lamps;
 
 /// Turns the wheels and lights the lamps of the cars that drive.
@@ -29,43 +40,66 @@ pub struct CarsViewPlugin;
 
 impl Plugin for CarsViewPlugin {
     fn build(&self, app: &mut App) {
-        let switch = switch.run_if(resource_exists::<Day>);
-        app.add_systems(Update, (give_lamps, switch, roll).chain());
+        app.add_systems(Update, (give_lamps, light_the_lamps, roll).chain());
         // The rule moves them 64 times a second. This shows them moving smoothly on a fast screen.
         app.register_required_components::<Car, TransformInterpolation>();
     }
 }
 
-/// How wide the glow of these lamps is, beside the one of a bike: less, because they are lower.
-const GLOW: f32 = 0.6;
-/// The lamps of a taxi and of a car, on their front and on their back, in metres.
-const LOW: LampPlaces = LampPlaces {
-    front: &[Vec3::new(-0.56, 0.62, -2.2), Vec3::new(0.56, 0.62, -2.2)],
-    back: &[Vec3::new(-0.56, 0.62, 2.2), Vec3::new(0.56, 0.62, 2.2)],
-    glow: GLOW,
-};
-/// The same for a minibus.
-const HIGH: LampPlaces = LampPlaces {
-    front: &[Vec3::new(-0.7, 0.75, -2.35), Vec3::new(0.7, 0.75, -2.35)],
-    back: &[Vec3::new(-0.7, 0.75, 2.35), Vec3::new(0.7, 0.75, 2.35)],
-    glow: GLOW,
-};
-
-fn lamps_of(kind: VehicleKind) -> LampPlaces {
-    if kind == VehicleKind::Minibus { HIGH } else { LOW }
+fn narrower(glow: Glow) -> Glow {
+    Glow { radius: glow.radius * GLOW, ..glow }
 }
 
-fn give_lamps(mut commands: Commands, cars: Query<(Entity, &Car), Added<Car>>) {
+fn give_lamps(
+    mut commands: Commands,
+    mut meshes: ResMut<Assets<Mesh>>,
+    mut materials: ResMut<Assets<StandardMaterial>>,
+    mut glowing: Local<Option<Handle<StandardMaterial>>>,
+    cars: Query<(Entity, &Car), Added<Car>>,
+) {
     for (entity, car) in &cars {
-        let turned = Transform::from_rotation(Quat::from_rotation_y(PI));
-        commands.entity(entity).with_child((Lamps, lamps_of(car.kind()), turned));
+        let glowing = glowing
+            .get_or_insert_with(|| materials.add(StandardMaterial { unlit: true, ..default() }));
+        let half = car.half();
+        let mut lamps = Soup::default();
+        let mut glows = Vec::new();
+        for (end, color) in [(1.0, FRONT), (-1.0, REAR)] {
+            for side in [1.0, -1.0] {
+                let at = Vec3::new(side * half.x * 0.62, LAMPS_AT, end * (half.y - 0.13));
+                // The car looks towards `+z`, and a glow shines towards its own `-z`.
+                glows.push(if end > 0.0 {
+                    (VehicleLamp, narrower(FRONT_GLOW), facing_back(at), Visibility::default())
+                } else {
+                    let place = Transform::from_translation(at);
+                    (VehicleLamp, narrower(TAIL_GLOW), place, Visibility::default())
+                });
+                let lamp = Soup::boxed(at, LAMP, color.to_linear().to_f32_array());
+                lamps.add(&lamp, Transform::IDENTITY);
+            }
+        }
+        commands.entity(entity).with_children(|car| {
+            for glow in glows {
+                car.spawn(glow);
+            }
+        });
+        commands.entity(entity).with_child((
+            Lamps,
+            Mesh3d(meshes.add(lamps.mesh())),
+            MeshMaterial3d(glowing.clone()),
+            VisibilityRange::abrupt(0.0, LAMPS_SHOW),
+            NotShadowCaster,
+            Visibility::Hidden,
+        ));
     }
 }
 
-fn switch(day: Res<Day>, mut lamps: Query<&mut HeadlampSwitch, With<Lamps>>) {
-    let needed = headlamp::is_needed(&day);
-    for mut lamps in &mut lamps {
-        lamps.set_if_neq(HeadlampSwitch(needed));
+fn light_the_lamps(
+    cars: Query<&HeadlampSwitch>,
+    mut lamps: Query<(&ChildOf, &mut Visibility), With<Lamps>>,
+) {
+    for (car, mut lamps) in &mut lamps {
+        let is_on = cars.get(car.parent()).is_ok_and(|switch| switch.0);
+        lamps.set_if_neq(if is_on { Visibility::Inherited } else { Visibility::Hidden });
     }
 }
 
@@ -79,44 +113,5 @@ fn roll(
         let radius = wheel.translation.y.max(0.1);
         let step = Quat::from_rotation_x((car.speed() * time.delta_secs() / radius) % TAU);
         wheel.rotation = (step * wheel.rotation).normalize();
-    }
-}
-
-#[cfg(test)]
-mod tests {
-    use benskin_sim::{
-        cars::DRIVES,
-        weather::{Sky, Weather},
-    };
-
-    use super::*;
-
-    fn is_lit(weather: Weather, hour: f32) -> bool {
-        let mut app = App::new();
-        app.insert_resource(Day::under(Sky::always(weather)).at_hour(hour));
-        app.add_systems(Update, switch);
-        let lamps = app.world_mut().spawn(Lamps).id();
-        app.update();
-        app.world().get::<HeadlampSwitch>(lamps).unwrap().0
-    }
-
-    #[test]
-    fn cars_drive_with_light_in_the_rain_and_in_the_dark() {
-        assert!(is_lit(Weather::Rain, 12.0));
-        assert!(is_lit(Weather::Dry, 21.0));
-        assert!(!is_lit(Weather::Dry, 12.0));
-    }
-
-    #[test]
-    fn the_lamps_are_on_the_ends_of_each_car() {
-        for kind in DRIVES {
-            let ((length, width, height), lamps) = (kind.size(), lamps_of(kind));
-            for (places, end) in [(lamps.front, -length / 2.0), (lamps.back, length / 2.0)] {
-                for at in places {
-                    assert!((at.z - end).abs() < 0.05, "{kind:?} {at}");
-                    assert!(at.x.abs() < width / 2.0 && at.y < height / 2.0, "{kind:?} {at}");
-                }
-            }
-        }
     }
 }

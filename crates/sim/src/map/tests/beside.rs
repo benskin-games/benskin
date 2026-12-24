@@ -1,0 +1,203 @@
+//! What stands beside the streets.
+
+use super::*;
+
+#[test]
+fn buildings_leave_the_streets_and_each_other_free() {
+    let map = map();
+    let buildings = map.buildings();
+    for (at, building) in buildings.iter().enumerate() {
+        // Goods stand on the road, and a bike still passes between them.
+        let goods = building.kind == BuildingKind::Goods;
+        for street in map.streets.iter() {
+            let free = if goods { 2.5 } else { HALF_WIDTH + 3.0 };
+            assert!(!street.area(free).overlaps(building.area), "{building:?}");
+        }
+        for other in &buildings[at + 1..] {
+            assert!(!building.area.overlaps(other.area), "{building:?} in {other:?}");
+        }
+    }
+    let landmarks = |kind| buildings.iter().filter(|it| it.kind == kind).count();
+    assert_eq!(landmarks(BuildingKind::PoliceHut), 1);
+    assert_eq!(landmarks(BuildingKind::Monument), 1);
+}
+
+#[test]
+fn a_bike_reaches_the_kiosk_and_the_workshop_from_the_main_street() {
+    let map = map();
+    for (x, z) in [KIOSK, WORKSHOP] {
+        assert!(map.has_ground(x, z));
+        for street in &map.streets {
+            assert!(!street.area(HALF_WIDTH + 3.0).contains(x, z), "on the road at {x}, {z}");
+        }
+        let way = Area::around((x / 2.0, z), (x.abs() / 2.0, 3.0));
+        let in_the_way = map.buildings().into_iter().find(|it| it.area.overlaps(way));
+        assert_eq!(in_the_way, None);
+    }
+}
+
+#[test]
+fn houses_stand_close_in_the_neighbourhood_and_are_rare_on_the_road_out() {
+    let map = map();
+    let (inside, outside): (Vec<_>, Vec<_>) = map
+        .buildings()
+        .into_iter()
+        .partition(|it| map.is_in_a_zone(it.area.middle().0, it.area.middle().1));
+    assert!(inside.len() > 80, "{} houses", inside.len());
+    assert!((3..=20).contains(&outside.len()), "{} houses outside", outside.len());
+}
+
+#[test]
+fn lamps_stand_beside_the_roads_and_leave_dark_streets() {
+    let map = map();
+    let lamps = map.lamps();
+    for lamp in &lamps {
+        let (x, z) = lamp.at;
+        for street in &map.streets {
+            let place = street.locate(x, z);
+            let on_the_road = place.beyond == 0.0 && place.across.abs() < HALF_WIDTH + 1.0;
+            assert!(!on_the_road, "a lamp stands on the road at {x}, {z}");
+        }
+        let inside = |it: &Building| it.area.contains(x, z);
+        assert!(!map.buildings().iter().any(inside), "a lamp stands in a house at {x}, {z}");
+    }
+    let near = |x: f32, z: f32, reach: f32| {
+        lamps.iter().filter(|it| (it.at.0 - x).hypot(it.at.1 - z) < reach).count()
+    };
+    assert!(near(0.0, -150.0, 15.0) >= 2 && near(60.0, -150.0, 40.0) >= 1);
+    assert_eq!((near(-120.0, -30.0, 60.0), near(60.0, 90.0, 40.0)), (0, 0));
+}
+
+#[test]
+fn packed_streets_are_next_to_almost_empty_ones() {
+    let map = map();
+    let buildings = map.buildings();
+    let along = |x: f32, from: f32, to: f32| {
+        let area = Area { low: (x - 20.0, from), high: (x + 20.0, to) };
+        let near = buildings.iter().filter(|it| it.area.overlaps(area));
+        near.filter(|it| it.kind != BuildingKind::Goods).count()
+    };
+    let (quiet, homes) = (along(-120.0, -130.0, 70.0), along(120.0, -130.0, 70.0));
+    assert!(homes >= 2 * quiet, "{homes} and {quiet} buildings");
+    let kinds = |kind| buildings.iter().filter(|it| it.kind == kind).count();
+    assert!(kinds(BuildingKind::TallBuilding) >= 3 && kinds(BuildingKind::Bank) >= 3);
+    assert!(kinds(BuildingKind::Shop) >= 10 && kinds(BuildingKind::Bar) >= 5);
+    for kind in BuildingKind::ALL {
+        assert!(kinds(kind) > 0, "no {kind:?}");
+    }
+}
+
+#[test]
+fn every_building_looks_at_its_street() {
+    let map = map();
+    for Building { kind, area, towards, .. } in map.buildings() {
+        let (x, z) = area.middle();
+        let (width, depth, _) = kind.size();
+        assert_eq!(area.size(), (width, depth));
+        let (ahead_x, ahead_z) = area.ahead();
+        assert!((ahead_x * towards.0 + ahead_z * towards.1).abs() < 1e-5, "{kind:?} is turned");
+        let near = (0..=20u8).any(|step| {
+            let ahead = f32::from(step);
+            let ahead = (x + ahead * towards.0, z + ahead * towards.1);
+            map.streets.iter().any(|street| {
+                let place = street.locate(ahead.0, ahead.1);
+                // The last house of a lane reaches a little over its end.
+                place.across.abs() < 1.0 && place.beyond < 7.0
+            })
+        });
+        assert!(near, "{kind:?} at {x}, {z} looks away");
+    }
+}
+
+#[test]
+fn objects_stand_beside_the_roads_and_not_in_each_other() {
+    let map = map();
+    let (objects, buildings, lamps) = (map.objects(), map.buildings(), map.lamps());
+    for (at, object) in objects.iter().enumerate() {
+        let (x, z) = object.at;
+        assert!(map.has_ground(x, z));
+        for street in &map.streets {
+            assert!(!street.area(HALF_WIDTH + 1.0).contains(x, z), "{object:?} on a road");
+        }
+        let solid = object.solid().unwrap_or(Area::around(object.at, (0.1, 0.1)).into());
+        assert!(buildings.iter().all(|it| !it.area.overlaps(solid)), "{object:?} in a house");
+        // A soak ride got stuck between goods, a pole and a house.
+        let mut goods = buildings.iter().filter(|it| it.kind == BuildingKind::Goods);
+        assert!(
+            object.solid().is_none() || goods.all(|it| it.area.distance(x, z) > 2.9),
+            "{object:?} closes the way behind the goods"
+        );
+        let away = |other: (f32, f32)| (other.0 - x).hypot(other.1 - z);
+        assert!(lamps.iter().all(|it| away(it.at) > 0.5));
+        assert!(objects[at + 1..].iter().all(|it| away(it.at) > 0.5));
+        for stop in [KIOSK, WORKSHOP] {
+            assert!(Area::around(stop, AROUND_A_STOP).distance(x, z) > 0.0, "{object:?}");
+        }
+    }
+    for kind in ObjectKind::ALL {
+        assert!(objects.iter().any(|it| it.kind == kind), "no {kind:?}");
+    }
+}
+
+#[test]
+fn vehicles_stand_beside_the_roads_and_leave_a_way() {
+    let map = map();
+    let (vehicles, buildings) = (map.vehicles(), map.buildings());
+    let (lamps, objects) = (map.lamps(), map.objects());
+    assert!((50..=90).contains(&vehicles.len()), "{} vehicles", vehicles.len());
+    for (at, vehicle) in vehicles.iter().enumerate() {
+        let area = &vehicle.area;
+        for street in &map.streets {
+            assert!(!street.area(HALF_WIDTH).overlaps(area), "{vehicle:?} on a road");
+        }
+        let mut bumps = map.bumps.iter();
+        assert!(bumps.all(|it| !area.overlaps(it.area(0.5))), "{vehicle:?} on a speed bump");
+        let beside = area.grown(1.1);
+        assert!(buildings.iter().all(|it| !it.area.overlaps(beside)), "{vehicle:?}");
+        assert!(vehicles[at + 1..].iter().all(|it| !it.area.overlaps(beside)), "{vehicle:?}");
+        assert!(lamps.iter().all(|it| !area.contains(it.at.0, it.at.1)), "{vehicle:?}");
+        let mut solids = objects.iter().filter_map(Object::solid);
+        assert!(solids.all(|it| !area.overlaps(it)), "{vehicle:?} against a pole");
+        for stop in [KIOSK, WORKSHOP] {
+            assert!(!area.overlaps(Area::around(stop, AROUND_A_STOP)), "{vehicle:?}");
+        }
+        // Its length lies along the way that it looks.
+        let (length, width, _) = vehicle.kind.size();
+        let ((along, across), (x, z)) = (area.size(), area.ahead());
+        assert!((along - length).abs() < 1e-3 && (across - width).abs() < 1e-3);
+        let turned = (vehicle.towards.0 * x + vehicle.towards.1 * z).abs();
+        assert!((turned - 1.0).abs() < 1e-3, "{vehicle:?}");
+    }
+    for kind in VehicleKind::ALL {
+        assert!(vehicles.iter().any(|it| it.kind == kind), "no {kind:?}");
+    }
+}
+
+#[test]
+fn most_drivers_park_with_the_traffic_on_the_right() {
+    let map = map();
+    let vehicles = map.vehicles();
+    let keeps_right = |it: &&Vehicle| {
+        let ((x, z), (ahead_x, ahead_z)) = (it.area.middle(), it.towards);
+        // The point 4 to 10 metres to its left is on its road.
+        map.streets.iter().any(|street| {
+            (4..=10u8)
+                .map(f32::from)
+                .any(|left| street.area(1.0).contains(x + ahead_z * left, z - ahead_x * left))
+        })
+    };
+    let right = vehicles.iter().filter(keeps_right).count();
+    assert!(right * 10 >= vehicles.len() * 6 && right < vehicles.len(), "{right}");
+}
+
+#[test]
+fn traders_make_only_their_own_streets_narrow() {
+    let map = map();
+    let goods: Vec<_> = map.buildings();
+    let goods: Vec<_> = goods.iter().filter(|it| it.kind == BuildingKind::Goods).collect();
+    assert!(goods.len() > 10, "{}", goods.len());
+    for street in &map.streets {
+        let narrow = goods.iter().any(|it| street.area(HALF_WIDTH).overlaps(it.area));
+        assert_eq!(narrow, street.life == Life::Trade, "{street:?}");
+    }
+}
