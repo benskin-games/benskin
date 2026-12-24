@@ -69,6 +69,7 @@ pub mod town;
 pub mod town_look;
 pub mod town_view;
 mod ui;
+mod vehicle_look;
 pub mod view;
 pub mod walking;
 mod water;

@@ -251,13 +251,16 @@ impl Life {
 
     /// What stands beside the road, if anything.
     fn parked(self, rng: &mut Rng) -> Option<VehicleKind> {
-        use VehicleKind::{Car, Minibus, Suv, Taxi, Truck};
+        use VehicleKind::{
+            Car, DumpTruck, Hatchback, Minibus, Pickup, StationWagon, Suv, Tanker, Taxi, Tricycle,
+            Truck,
+        };
         let (share, kinds): (f32, &[VehicleKind]) = match self {
-            Self::Axis => (0.85, &[Taxi, Taxi, Taxi, Car, Suv, Minibus]),
-            Self::Homes => (0.55, &[Taxi, Car, Car, Suv, Minibus]),
-            Self::Trade => (0.8, &[Minibus, Truck, Taxi]),
-            Self::Quiet => (0.2, &[Car, Truck]),
-            Self::OpenRoad => (0.15, &[Truck, Minibus, Taxi]),
+            Self::Axis => (0.85, &[Taxi, Hatchback, Taxi, StationWagon, Car, Taxi, Suv, Minibus]),
+            Self::Homes => (0.55, &[Taxi, Car, Hatchback, Suv, Pickup, Tricycle, Minibus]),
+            Self::Trade => (0.8, &[Minibus, Tricycle, Truck, Taxi, Pickup]),
+            Self::Quiet => (0.3, &[Car, Truck, Pickup, DumpTruck]),
+            Self::OpenRoad => (0.3, &[StationWagon, Truck, Minibus, Tanker, Taxi, DumpTruck]),
         };
         let kind = rng.choice(kinds).copied();
         kind.filter(|_| rng.f32() < share)
@@ -720,12 +723,36 @@ pub enum VehicleKind {
     Truck,
     /// A large bus that goes from town to town.
     Bus,
+    /// A small car with a large door at its rear.
+    Hatchback,
+    /// A pickup.
+    Pickup,
+    /// A long car with a rack on its roof, which takes people from town to town.
+    StationWagon,
+    /// Half a motorbike with a box on two wheels behind it.
+    Tricycle,
+    /// A truck that brings sand.
+    DumpTruck,
+    /// A truck that brings fuel.
+    Tanker,
 }
 
 impl VehicleKind {
     /// Every kind.
-    pub const ALL: [Self; 6] =
-        [Self::Taxi, Self::Car, Self::Suv, Self::Minibus, Self::Truck, Self::Bus];
+    pub const ALL: [Self; 12] = [
+        Self::Taxi,
+        Self::Car,
+        Self::Suv,
+        Self::Minibus,
+        Self::Truck,
+        Self::Bus,
+        Self::Hatchback,
+        Self::Pickup,
+        Self::StationWagon,
+        Self::Tricycle,
+        Self::DumpTruck,
+        Self::Tanker,
+    ];
 
     /// Its length, its width and its height, in metres: those of its model.
     #[must_use]
@@ -737,6 +764,12 @@ impl VehicleKind {
             Self::Minibus => (4.7, 2.25, 2.26),
             Self::Truck => (7.0, 2.44, 3.01),
             Self::Bus => (10.8, 3.35, 3.76),
+            Self::Hatchback => (3.7, 1.84, 1.5),
+            Self::Pickup => (5.0, 2.14, 1.99),
+            Self::StationWagon => (4.84, 1.94, 1.77),
+            Self::Tricycle => (3.3, 1.24, 1.29),
+            Self::DumpTruck => (7.0, 3.12, 3.58),
+            Self::Tanker => (8.2, 3.04, 3.16),
         }
     }
 }
