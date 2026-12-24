@@ -1,7 +1,6 @@
 # Files of code that may still be over 400 lines. Never add one: split it instead.
 # Remove a file here in the pull request that splits it.
 
-crates/bench/src/report.rs
 crates/game/src/bike_motion.rs
 crates/game/src/ground.rs
 crates/game/src/hud.rs
@@ -15,7 +14,6 @@ crates/game/src/soup.rs
 crates/game/src/town_view.rs
 crates/game/src/view.rs
 crates/game/src/walking.rs
-crates/game/tests/look.rs
 crates/game/tests/riders.rs
 crates/game/tests/settings_page.rs
 crates/sim/src/crossing.rs
