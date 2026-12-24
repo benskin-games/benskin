@@ -196,6 +196,8 @@ do it.
 Other riders turn theirs on in the rain and in the dark. One in seven has a lamp that does not work. A
 rider who keeps their line flashes the lamp when it is already on.
 
+The cars that drive turn on their four lamps at the same times.
+
 ## Repairs at the roadside
 
 Beside the bike, the driver mends a small part himself: the mudguard, the seat or the mirror. It is free,

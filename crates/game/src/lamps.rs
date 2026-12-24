@@ -99,8 +99,11 @@ const HEADLAMP_GLOW: Glow = Glow { radius: 0.9, strength: 0.0, is_beam: true, hu
 const BY_DAY: f32 = 0.45;
 
 /// The lamps of the bike of another rider, in front and behind, seen from its middle.
-pub(crate) const BIKE_LAMPS: LampPlaces =
-    LampPlaces { front: &[Vec3::new(0.0, 0.35, -1.0)], back: &[Vec3::new(0.0, 0.05, 1.0)] };
+pub(crate) const BIKE_LAMPS: LampPlaces = LampPlaces {
+    front: &[Vec3::new(0.0, 0.35, -1.0)],
+    back: &[Vec3::new(0.0, 0.05, 1.0)],
+    glow: 1.0,
+};
 const FRONT_GLOW: Glow = Glow { radius: 1.3, strength: 0.0, is_beam: true, hue: Hue::Warm };
 const TAIL_GLOW: Glow = Glow { radius: 0.8, strength: 0.0, is_beam: true, hue: Hue::Red };
 /// The red lamp behind the player's bike, seen from the ground under its middle.
@@ -112,6 +115,8 @@ const PLAYER_TAIL: Vec3 = Vec3::new(0.0, 0.72, 0.8);
 pub(crate) struct LampPlaces {
     pub(crate) front: &'static [Vec3],
     pub(crate) back: &'static [Vec3],
+    /// How wide their glow is, beside the one of a bike. The road cuts a wide glow of a low lamp.
+    pub(crate) glow: f32,
 }
 
 /// One lamp of such a vehicle.
@@ -305,13 +310,19 @@ fn fit_the_lamps(
     vehicles: Query<(Entity, &LampPlaces), Added<LampPlaces>>,
 ) {
     for (vehicle, places) in &vehicles {
+        let sized = |glow: Glow| Glow { radius: glow.radius * places.glow, ..glow };
         commands.entity(vehicle).with_children(|vehicle| {
             for &at in places.front {
                 let place = Transform::from_translation(at);
-                vehicle.spawn((VehicleLamp, FRONT_GLOW, place, Visibility::default()));
+                vehicle.spawn((VehicleLamp, sized(FRONT_GLOW), place, Visibility::default()));
             }
             for &at in places.back {
-                vehicle.spawn((VehicleLamp, TAIL_GLOW, facing_back(at), Visibility::default()));
+                vehicle.spawn((
+                    VehicleLamp,
+                    sized(TAIL_GLOW),
+                    facing_back(at),
+                    Visibility::default(),
+                ));
             }
         });
     }
