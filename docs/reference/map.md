@@ -131,7 +131,8 @@ changes over 40 metres.
 | Laid, blocks of black and yellow rubber with bolts and reflectors | 5 cm | 60 cm | Heavy axis before each crossing, and the street of houses |
 
 The ground around a bump is level, and a built one has asphalt around it. A bike feels a slope of
-90 cm on the rubber, because its tyres and springs round a short block off. `crates/game/src/show/bumps.rs` makes both.
+90 cm on the rubber, because its tyres and springs round a short block off. `crates/game/src/play/bumps.rs`
+makes both, and `crates/game/src/show/bumps_view.rs` draws them.
 
 ## Grass
 
