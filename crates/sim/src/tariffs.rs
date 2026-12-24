@@ -126,6 +126,8 @@ pub struct Durations {
     pub deposit: u32,
     /// One visit to the repair shop, however many parts are broken.
     pub repair: u32,
+    /// The way around a police check, over a bad road.
+    pub detour: u32,
 }
 
 impl Tariffs {
