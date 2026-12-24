@@ -18,6 +18,7 @@ pub mod daylight;
 pub mod driver_view;
 pub mod edge;
 pub mod frame_log;
+pub mod graphics;
 pub mod ground;
 pub mod hazard;
 pub mod hud;
