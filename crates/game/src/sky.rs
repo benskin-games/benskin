@@ -15,14 +15,18 @@ use crate::{
     lamps::LampsViewPlugin,
     quality::{self, QualityChoice},
     showers::Shower,
-    view::{self, CREAM, DRY_ROUGHNESS, Earth},
+    view::{self, CREAM, DRY_ROUGHNESS, Earth, Pools},
     weather::{Day, Wetness},
+    wet::{FadesNear, InTheAir, Sheet, Wet},
 };
 
 // The approved colours, from `style/palette.toml` in the `benskin-assets` repository.
 const SHEET_METAL: Color = Color::srgb_u8(0x9f, 0xa8, 0xab);
 const ASPHALT: Color = Color::srgb_u8(0x4a, 0x4a, 0x4f);
-const LATERITE_DUST: Color = Color::srgb_u8(0xc9, 0x8b, 0x5e);
+pub(crate) const LATERITE_DUST: Color = Color::srgb_u8(0xc9, 0x8b, 0x5e);
+
+/// Drops in the air and on the ground, under the clouds: lighter than the sheet metal of the roofs.
+pub(crate) const SKY_WATER: Color = Color::srgb_u8(0xd4, 0xde, 0xe2);
 
 /// Time in which the air closes two thirds of the gap to the next weather, in seconds.
 const CHANGE: f32 = 7.0;
@@ -36,6 +40,9 @@ const SOAKED_REFLECTANCE: f32 = 0.5;
 /// The share of what the weather does to the sun that it does to the moon. The moon is what shows
 /// the road at night, so the rain leaves 0.75 of it, and not the 0.4 that it leaves of the sun.
 const DONE_TO_THE_MOON: f32 = 5.0 / 12.0;
+
+/// How much of the sky the dust of a strong sun hides.
+const DUSTY_SKY: f32 = 0.3;
 
 /// Share of its colour by day that the sky keeps under the clouds of the rain.
 const UNDER_THE_CLOUDS: f32 = 0.6;
@@ -52,6 +59,7 @@ const SHADOW_MAP: usize = 1024;
 const DRIFT: f32 = 0.004;
 
 const RAIN: Shower = Shower {
+    // Each tier changes it.
     count: 50,
     tile: Vec3::new(8.0, 5.0, 8.0),
     layers: 2,
@@ -91,6 +99,8 @@ pub(crate) struct Air {
     rain: f32,
     /// From 0 for none to 1 for the strongest.
     wind: f32,
+    /// How much dust hangs in the air, from 0 for none to 1.
+    dust: f32,
 }
 
 impl Air {
@@ -104,13 +114,31 @@ impl Air {
             storm: 0.0,
             rain: 0.0,
             wind: 0.0,
+            dust: 0.0,
         }
+    }
+
+    /// From 0 for none to 1 for the heaviest.
+    pub(crate) fn rain(&self) -> f32 {
+        self.rain
+    }
+
+    /// How much dust hangs in the air, from 0 for none to 1.
+    pub(crate) fn dust(&self) -> f32 {
+        self.dust
     }
 
     fn of(weather: Weather) -> Self {
         match weather {
             Weather::Dry => Self::dry(),
-            Weather::StrongSun => Self { sunlight: 1.25, shadows: 1.0, fair: 0.0, ..Self::dry() },
+            Weather::StrongSun => Self {
+                sunlight: 1.25,
+                shadows: 1.0,
+                haze: 0.0035,
+                fair: 0.0,
+                dust: 1.0,
+                ..Self::dry()
+            },
             Weather::Rain => Self {
                 sunlight: 0.4,
                 sky_light: 1.6,
@@ -120,6 +148,7 @@ impl Air {
                 storm: 1.0,
                 rain: 1.0,
                 wind: 0.0,
+                dust: 0.0,
             },
         }
     }
@@ -130,12 +159,18 @@ impl Air {
         moon + (self.sunlight - moon) * light.sun_is_up
     }
 
-    /// The colour of the sky at this hour. Clouds of the rain hide the colours of the evening.
+    /// The colour of the sky at this hour. Clouds of the rain hide the colours of the evening, and
+    /// dust in a strong sun makes it paler.
     fn sky(&self, light: &Daylight) -> LinearRgba {
         // Squared: seen from the lit street, the sky darkens sooner than the ground.
         let level = UNDER_THE_CLOUDS * light.level().powi(2);
         let clouds = SHEET_METAL.to_linear().to_vec3() * light.glow.to_vec3() * level;
-        light.sky.mix(&LinearRgba::from_vec3(clouds), self.storm).with_alpha(1.0)
+        let dust = LATERITE_DUST.mix(&CREAM, 0.8).to_linear().to_vec3() * light.level().powi(2);
+        light
+            .sky
+            .mix(&LinearRgba::from_vec3(dust), DUSTY_SKY * self.dust)
+            .mix(&LinearRgba::from_vec3(clouds), self.storm)
+            .with_alpha(1.0)
     }
 
     /// How far the shadows of the sun reach at this hour, in metres. They grow out of nothing, so
@@ -181,6 +216,7 @@ impl Air {
             storm: mix(self.storm, other.storm),
             rain: mix(self.rain, other.rain),
             wind: mix(self.wind, other.wind),
+            dust: mix(self.dust, other.dust),
         }
     }
 }
@@ -202,6 +238,11 @@ impl StreetLight {
         let glow = light.glow * (light.skylight * air.sky_light);
         Self { sky: air.sky(light), level: (sun + glow).with_alpha(1.0), lamps: light.lamps }
     }
+
+    /// The colour that a white thing on level ground has, without any lamp.
+    pub(crate) fn level(&self) -> Vec3 {
+        self.level.to_vec3()
+    }
 }
 
 /// A shower around the camera, its colour by day, and how strong it is in the air.
@@ -211,6 +252,10 @@ struct Falling {
     color: Color,
     strength: fn(&Air) -> f32,
 }
+
+/// The shower whose drops each tier counts.
+#[derive(Component)]
+struct Rain;
 
 /// Clouds around the camera, their colour, and how well they show in the air.
 #[derive(Component)]
@@ -236,7 +281,14 @@ impl Plugin for SkyPlugin {
                 (
                     change_the_air,
                     light_the_street,
-                    (haze, wet_the_ground, move_showers, move_clouds),
+                    (
+                        haze,
+                        wet_the_ground,
+                        wet_the_puddles,
+                        thicken_the_rain,
+                        move_showers,
+                        move_clouds,
+                    ),
                 )
                     .chain()
                     .after(view::follow)
@@ -258,33 +310,38 @@ fn spawn_the_sun(mut commands: Commands) {
 fn spawn_showers(
     mut commands: Commands,
     mut meshes: ResMut<Assets<Mesh>>,
-    mut materials: ResMut<Assets<StandardMaterial>>,
+    mut materials: ResMut<Assets<InTheAir>>,
 ) {
     let rain = Falling { shower: &RAIN, color: SKY_DAY, strength: |air| 0.45 * air.rain };
     let dust = Falling { shower: &DUST, color: LATERITE_DUST, strength: |air| 0.7 * air.wind };
     for (name, falling) in [("Rain", rain), ("Dust", dust)] {
-        let material = StandardMaterial {
+        let base = StandardMaterial {
             base_color: falling.color.with_alpha(0.0),
             alpha_mode: AlphaMode::Blend,
             unlit: true,
             cull_mode: None,
             ..default()
         };
-        commands.spawn((
+        let mut shower = commands.spawn((
             Name::new(name),
             Mesh3d(meshes.add(falling.shower.mesh())),
-            MeshMaterial3d(materials.add(material)),
+            MeshMaterial3d(materials.add(InTheAir { base, extension: FadesNear {} })),
             NotShadowCaster,
             Visibility::Hidden,
             falling,
         ));
+        if name == "Rain" {
+            shower.insert(Rain);
+        }
     }
 }
 
 /// `CloudsViewPlugin` gives them their shapes.
 fn spawn_clouds(mut commands: Commands, mut materials: ResMut<Assets<StandardMaterial>>) {
-    let fair = Drifting { color: CREAM, strength: |air| air.fair };
-    let storm = Drifting { color: ASPHALT, strength: |air| air.storm };
+    // One kind goes back into the sky before the other comes out: both at once would cost the
+    // triangles of 30 clouds more.
+    let fair = Drifting { color: CREAM, strength: |air| air.fair - air.storm };
+    let storm = Drifting { color: ASPHALT, strength: |air| air.storm - air.fair };
     for (name, clouds, drifting) in [("Fair clouds", FAIR, fair), ("Dark clouds", STORM, storm)] {
         let material = StandardMaterial {
             perceptual_roughness: 1.0,
@@ -369,20 +426,59 @@ fn haze(air: Res<Air>, light: Res<StreetLight>, mut views: Query<&mut DistanceFo
     }
 }
 
+/// A smaller change of the water is not seen, and costs an upload.
+const SMALLEST_CHANGE: f32 = 0.004;
+
+/// Changes the water on a material, unless nobody would see it.
+fn flood(materials: &mut Assets<Wet>, id: AssetId<Wet>, sheet: Sheet) -> bool {
+    let Some(now) = materials.get(id).map(|wet| wet.extension.sheet) else { return false };
+    let is_seen = |now: f32, next: f32| {
+        (now - next).abs() > SMALLEST_CHANGE || (now != next && (next == 0.0 || next == 1.0))
+    };
+    if !is_seen(now.film, sheet.film) && !is_seen(now.rain, sheet.rain) {
+        return false;
+    }
+    if let Some(mut wet) = materials.get_mut(id) {
+        wet.extension.sheet = sheet;
+    }
+    true
+}
+
 fn wet_the_ground(
     wetness: Res<Wetness>,
+    air: Res<Air>,
     earth: Res<Earth>,
-    mut materials: ResMut<Assets<StandardMaterial>>,
+    mut materials: ResMut<Assets<Wet>>,
 ) {
-    if !wetness.is_changed() {
+    let sheet = Sheet { film: wetness.0, rain: air.rain, ..default() };
+    if !flood(&mut materials, earth.0.id(), sheet) {
         return;
     }
     if let Some(mut ground) = materials.get_mut(&earth.0) {
         let share = |dry: f32, soaked: f32| dry + (soaked - dry) * wetness.0;
         let tint = share(1.0, SOAKED_TINT);
-        ground.base_color = LinearRgba::rgb(tint, tint, tint).into();
-        ground.perceptual_roughness = share(DRY_ROUGHNESS, SOAKED_ROUGHNESS);
-        ground.reflectance = share(0.0, SOAKED_REFLECTANCE);
+        ground.base.base_color = LinearRgba::rgb(tint, tint, tint).into();
+        ground.base.perceptual_roughness = share(DRY_ROUGHNESS, SOAKED_ROUGHNESS);
+        ground.base.reflectance = share(0.0, SOAKED_REFLECTANCE);
+    }
+}
+
+fn wet_the_puddles(air: Res<Air>, pools: Res<Pools>, mut materials: ResMut<Assets<Wet>>) {
+    let sheet = Sheet { rain: air.rain, ..Sheet::PUDDLE };
+    flood(&mut materials, pools.material.id(), sheet);
+}
+
+/// Gives the rain as many drops as the tier can pay for.
+fn thicken_the_rain(
+    tier: Option<Res<QualityChoice>>,
+    mut meshes: ResMut<Assets<Mesh>>,
+    rain: Query<&Mesh3d, With<Rain>>,
+) {
+    let Some(tier) = tier.filter(DetectChanges::is_changed) else { return };
+    for mesh in &rain {
+        let shower = Shower { count: tier.0.settings().rain, ..RAIN };
+        // The handle is ours, so the mesh is always there.
+        let _ = meshes.insert(mesh.id(), shower.mesh());
     }
 }
 
@@ -391,13 +487,8 @@ fn move_showers(
     air: Res<Air>,
     light: Res<StreetLight>,
     camera: Single<&Transform, (With<Camera3d>, Without<Falling>)>,
-    mut materials: ResMut<Assets<StandardMaterial>>,
-    mut showers: Query<(
-        &Falling,
-        &MeshMaterial3d<StandardMaterial>,
-        &mut Transform,
-        &mut Visibility,
-    )>,
+    mut materials: ResMut<Assets<InTheAir>>,
+    mut showers: Query<(&Falling, &MeshMaterial3d<InTheAir>, &mut Transform, &mut Visibility)>,
 ) {
     for (falling, material, mut place, mut visibility) in &mut showers {
         let strength = (falling.strength)(&air);
@@ -411,8 +502,8 @@ fn move_showers(
         place.translation = falling.shower.place(middle, time.elapsed_secs());
         if let Some(mut material) = materials.get_mut(&material.0) {
             // Nothing lights these thin lines, so they take the light of the street from here.
-            let color = falling.color.to_linear().to_vec3() * light.level.to_vec3();
-            material.base_color = LinearRgba::from_vec3(color).with_alpha(strength).into();
+            let color = falling.color.to_linear().to_vec3() * light.level();
+            material.base.base_color = LinearRgba::from_vec3(color).with_alpha(strength).into();
         }
     }
 }
@@ -446,7 +537,7 @@ fn move_clouds(
 
 #[cfg(test)]
 mod tests {
-    use std::time::Duration;
+    use std::{collections::BTreeSet, time::Duration};
 
     use benskin_sim::weather::Sky;
     use bevy::{input::InputPlugin, time::TimeUpdateStrategy};
@@ -494,6 +585,68 @@ mod tests {
         let seen = |metres: f32| (-(metres * air.haze).powi(2)).exp();
         assert!(seen(56.0) > 0.7, "only {} of the road shows", seen(56.0));
         assert!(seen(200.0) < 0.1, "the view is not shorter than on a dry day");
+    }
+
+    #[test]
+    fn the_dust_of_a_strong_sun_never_hides_the_road() {
+        let air = later(Air::dry(), Weather::StrongSun, None, 600.0);
+        assert!((-(56.0 * air.haze).powi(2)).exp() > 0.9, "{air:?}");
+        assert!(air.dust() > 0.99, "{air:?}");
+    }
+
+    #[test]
+    fn dust_makes_the_sky_of_a_strong_sun_paler_and_not_darker() {
+        let light = Daylight::at(13.0);
+        let (clear, dusty) = (Air::dry().sky(&light), Air::of(Weather::StrongSun).sky(&light));
+        assert!(dusty.red > clear.red, "{dusty:?} against {clear:?}");
+        assert!(dusty.luminance() > 0.97 * clear.luminance(), "{dusty:?} against {clear:?}");
+    }
+
+    #[test]
+    fn rain_covers_the_street_and_every_puddle_with_water_that_moves() {
+        let sheets = |app: &App| {
+            let world = app.world();
+            let wet = world.resource::<Assets<Wet>>();
+            let sheet = |id: &Handle<Wet>| wet.get(id).unwrap().extension.sheet;
+            (sheet(&world.resource::<Earth>().0), sheet(&world.resource::<Pools>().material))
+        };
+        let (street, puddle) = sheets(&street_in(Weather::Rain, 1.0));
+        assert_eq!((street.film, street.puddle, puddle.film, puddle.puddle), (1.0, 0.0, 1.0, 1.0));
+        assert!(street.rain > 0.95 && puddle.rain > 0.95, "{street:?}, {puddle:?}");
+        let (street, puddle) = sheets(&street_in(Weather::Dry, 0.0));
+        assert_eq!((street, puddle), (Sheet::default(), Sheet::PUDDLE));
+    }
+
+    #[test]
+    fn fair_and_dark_clouds_never_show_at_the_same_time() {
+        let mut app = street_in(Weather::Dry, 0.0);
+        app.insert_resource(Day::under(Sky::always(Weather::Rain)));
+        let mut seen = BTreeSet::new();
+        for _ in 0..600 {
+            app.world_mut().run_schedule(Update);
+            app.world_mut().resource_mut::<Time>().advance_by(Duration::from_millis(50));
+            let clouds: Vec<_> =
+                shown(&mut app).into_iter().filter(|name| name.contains("clouds")).collect();
+            assert!(clouds.len() < 2, "{clouds:?}");
+            seen.extend(clouds);
+        }
+        assert_eq!(seen.len(), 2, "{seen:?}");
+    }
+
+    #[test]
+    fn a_higher_tier_draws_more_rain() {
+        let mut app = street_with_tiers(Weather::Rain);
+        let mut drops = |key| {
+            app.world_mut().resource_mut::<ButtonInput<KeyCode>>().press(key);
+            app.world_mut().run_schedule(Update);
+            app.world_mut().resource_mut::<ButtonInput<KeyCode>>().reset_all();
+            let world = app.world_mut();
+            let mesh = world.query_filtered::<&Mesh3d, With<Rain>>().single(world).unwrap().id();
+            world.resource::<Assets<Mesh>>().get(mesh).unwrap().count_vertices()
+        };
+        let [low, medium, high] =
+            [KeyCode::Digit1, KeyCode::Digit2, KeyCode::Digit3].map(&mut drops);
+        assert!(low < medium && medium < high, "{low}, {medium}, {high}");
     }
 
     #[test]
@@ -551,8 +704,8 @@ mod tests {
 
     fn ground_colour(app: &App) -> Color {
         let earth = app.world().resource::<Earth>();
-        let materials = app.world().resource::<Assets<StandardMaterial>>();
-        materials.get(&earth.0).unwrap().base_color
+        let materials = app.world().resource::<Assets<Wet>>();
+        materials.get(&earth.0).unwrap().base.base_color
     }
 
     fn casts_shadows(app: &mut App) -> bool {
@@ -667,7 +820,8 @@ mod tests {
         {
             let app = street_in(weather, wetness);
             let earth = app.world().resource::<Earth>().0.clone();
-            let ground = app.world().resource::<Assets<StandardMaterial>>().get(&earth).unwrap();
+            let ground = app.world().resource::<Assets<Wet>>().get(&earth).unwrap();
+            let ground = &ground.base;
             assert!(
                 (ground.reflectance - shine).abs() < 0.05,
                 "{weather:?}: {}",

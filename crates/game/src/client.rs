@@ -93,10 +93,14 @@ fn seat_first_client(mut commands: Commands, bike: Single<Entity, With<Bike>>) {
     commands.entity(*bike).with_child((seated(Passenger::LateStudent), Travels::default()));
 }
 
+/// The middle of a client on the seat behind the driver, from the middle of the bike.
+pub(crate) fn seat() -> Vec3 {
+    SEAT + Vec3::Y * (SIZE.y - bike::SIZE.y) / 2.0
+}
+
 /// This client, on the seat behind the driver.
 pub(crate) fn seated(who: Passenger) -> impl Bundle {
-    let seat = SEAT + Vec3::Y * (SIZE.y - bike::SIZE.y) / 2.0;
-    (Name::new("Client"), Client::default(), who, Transform::from_translation(seat))
+    (Name::new("Client"), Client::default(), who, Transform::from_translation(seat()))
 }
 
 fn feel_the_road(

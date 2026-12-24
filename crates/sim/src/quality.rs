@@ -25,6 +25,10 @@ pub struct RenderSettings {
     pub cascades: usize,
     /// How many street lamps light at once at night.
     pub street_lamps: u8,
+    /// How many drops fall in each block of the air. The rules of the rain stay the same.
+    pub rain: u16,
+    /// How many splashes and puffs of dust live at once.
+    pub puffs: u16,
 }
 
 /// The tier a start begins with: the saved one, or the first-start default.
@@ -85,6 +89,8 @@ impl Quality {
                 shadow_map_size: 1024,
                 cascades: 1,
                 street_lamps: 2,
+                rain: 50,
+                puffs: 96,
             },
             Self::Medium => RenderSettings {
                 msaa_samples: 2,
@@ -92,6 +98,8 @@ impl Quality {
                 shadow_map_size: 2048,
                 cascades: 2,
                 street_lamps: 4,
+                rain: 80,
+                puffs: 160,
             },
             Self::High => RenderSettings {
                 msaa_samples: 4,
@@ -99,6 +107,8 @@ impl Quality {
                 shadow_map_size: 4096,
                 cascades: 4,
                 street_lamps: 6,
+                rain: 120,
+                puffs: 256,
             },
         }
     }
@@ -121,6 +131,8 @@ mod tests {
             assert!(over.shadow_map_size >= under.shadow_map_size);
             assert!(over.cascades >= under.cascades);
             assert!(over.street_lamps >= under.street_lamps);
+            assert!(over.rain >= under.rain);
+            assert!(over.puffs >= under.puffs);
         }
     }
 
