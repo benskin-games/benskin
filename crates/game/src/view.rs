@@ -32,6 +32,7 @@ use crate::{
     street::{self, Bump},
     textures::{self, TextureTier},
     touch::{self, Halves},
+    wet::{self, Wet, WetPlugin},
     work::Work,
 };
 
@@ -70,7 +71,7 @@ const RIDING_KEYS: [KeyCode; 8] = [
 
 // The approved colours, from `style/palette.toml` in the `benskin-assets` repository.
 pub(crate) const RIPE_PLANTAIN: Color = Color::srgb_u8(0xe8, 0xb6, 0x2c);
-const BIKE_RED: Color = Color::srgb_u8(0xc8, 0x36, 0x2b);
+pub(crate) const BIKE_RED: Color = Color::srgb_u8(0xc8, 0x36, 0x2b);
 pub(crate) const CHARCOAL: Color = Color::srgb_u8(0x1e, 0x1b, 0x1a);
 pub(crate) const CREAM: Color = Color::srgb_u8(0xea, 0xdf, 0xc8);
 
@@ -134,17 +135,28 @@ pub(crate) const DRY_ROUGHNESS: f32 = 1.0;
 
 /// What covers the ground: the weather makes it darker and shinier.
 #[derive(Resource)]
-pub(crate) struct Earth(pub(crate) Handle<StandardMaterial>);
+pub(crate) struct Earth(pub(crate) Handle<Wet>);
+
+/// How every puddle looks.
+#[derive(Resource)]
+pub(crate) struct Pools {
+    mesh: Handle<Mesh>,
+    pub(crate) material: Handle<Wet>,
+}
 
 /// Camera, grey-box shapes and the controls of keyboard, mouse and gamepad.
 pub struct ViewPlugin;
 
 impl Plugin for ViewPlugin {
     fn build(&self, app: &mut App) {
+        app.add_plugins(WetPlugin);
         let world = app.world_mut();
         let earth = StandardMaterial { perceptual_roughness: DRY_ROUGHNESS, ..matte(Color::WHITE) };
-        let earth = world.resource_mut::<Assets<StandardMaterial>>().add(earth);
+        let mut wet = world.resource_mut::<Assets<Wet>>();
+        let (earth, puddle) = (wet.add(wet::dry(earth)), wet.add(wet::puddle()));
+        let pool = world.resource_mut::<Assets<Mesh>>().add(pool(hazard::PUDDLE_SIZE));
         app.insert_resource(Earth(earth))
+            .insert_resource(Pools { mesh: pool, material: puddle })
             .add_plugins(StreamingPlugin::<StandardMaterial>::new(TextureTier::Low.config()))
             .init_resource::<CameraLook>()
             .init_resource::<LookInput>()
@@ -160,7 +172,7 @@ impl Plugin for ViewPlugin {
                 Update,
                 (
                     (prepare_the_ground, dress_the_ground, join_the_far_look).chain(),
-                    (dress_clients, (look_around, follow).chain()),
+                    (dress_clients, dress_puddles, (look_around, follow).chain()),
                 ),
             );
 
@@ -169,7 +181,6 @@ impl Plugin for ViewPlugin {
         // It lies across the street.
         let ridge = exaggerate(bump.mesh().resolution(96).into(), Quat::from_rotation_z(FRAC_PI_2));
         add_look::<Bump>(app, ridge, matte(Color::srgb(0.95, 0.8, 0.2)));
-        add_look::<Puddle>(app, pool(hazard::PUDDLE_SIZE), Color::srgb(0.25, 0.4, 0.55));
         add_look::<Bank>(app, boxed(Vec3::ONE), surface_color(Surface::RedEarth));
     }
 }
@@ -352,6 +363,17 @@ fn dress<Body: Component>(
         commands
             .entity(body)
             .insert((Mesh3d(look.mesh.clone()), MeshMaterial3d(look.material.clone())));
+    }
+}
+
+fn dress_puddles(
+    mut commands: Commands,
+    pools: Res<Pools>,
+    puddles: Query<Entity, (With<Puddle>, Without<Mesh3d>)>,
+) {
+    for puddle in &puddles {
+        let look = (Mesh3d(pools.mesh.clone()), MeshMaterial3d(pools.material.clone()));
+        commands.entity(puddle).insert(look);
     }
 }
 
@@ -1174,7 +1196,7 @@ mod tests {
         let mut looks = world.query::<(
             &GlobalTransform,
             &Mesh3d,
-            &MeshMaterial3d<StandardMaterial>,
+            Option<&MeshMaterial3d<Wet>>,
             Option<&VisibilityRange>,
             Option<&Visibility>,
         )>();
@@ -1183,7 +1205,9 @@ mod tests {
         looks
             .iter(world)
             .filter(|(.., visibility)| *visibility != Some(&Visibility::Hidden))
-            .filter(|(_, _, material, ..)| !only_ground || material.0 == *earth)
+            .filter(|(_, _, material, ..)| {
+                !only_ground || material.is_some_and(|material| material.0 == *earth)
+            })
             .map(|(place, mesh, _, range, _)| {
                 (place.translation(), range.cloned(), triangles(meshes.get(&mesh.0).unwrap()))
             })

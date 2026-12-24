@@ -19,6 +19,7 @@ use benskin::{
     police::PolicePlugin,
     police_view::PoliceViewPlugin,
     props::PropsViewPlugin,
+    puffs::PuffsViewPlugin,
     purse_view::PurseViewPlugin,
     quality::{MemoryQualityStore, QualityPlugin, QualityStore},
     riders::{RidersPlugin, Traffic},
@@ -74,6 +75,7 @@ fn bench() -> Result<AppExit, Box<dyn std::error::Error>> {
             PartsViewPlugin,
             PoliceViewPlugin,
             WalkingPlugin,
+            PuffsViewPlugin,
             DriverViewPlugin,
             PassengerViewPlugin,
         ));
