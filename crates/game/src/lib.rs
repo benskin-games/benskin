@@ -81,6 +81,7 @@ pub mod savings;
 pub mod settings;
 pub mod settings_page;
 mod shade;
+mod shore;
 pub mod showers;
 pub mod sign;
 pub mod sky;
