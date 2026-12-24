@@ -50,6 +50,12 @@ const WAVE: &str = "wave";
 pub(crate) const RIDE: &str = "ride";
 /// A passenger who ran bends down and breathes. Then they stay so.
 pub(crate) const CATCH_BREATH: &str = "catch_breath";
+/// An animal has its muzzle in the water.
+pub(crate) const DRINK: &str = "drink";
+/// The pig rolls in the mud. The clip starts and ends on its feet.
+pub(crate) const WALLOW: &str = "wallow";
+/// How long a head takes to go down to the water, or up again.
+const HEAD_GOES_DOWN: Duration = Duration::from_millis(800);
 /// How much later in their steps each one is than the one before, in seconds.
 const OUT_OF_STEP: f32 = 0.37;
 
@@ -62,6 +68,8 @@ pub enum Model {
     Goat,
     /// A stray dog.
     Dog,
+    /// A black pig.
+    Pig,
     /// A hen. Her chicks are the same model, smaller.
     Hen,
     /// The cart alone, with its load. Its wheels turn.
@@ -89,6 +97,7 @@ impl Model {
             Self::Zebu,
             Self::Goat,
             Self::Dog,
+            Self::Pig,
             Self::Hen,
             Self::Handcart,
             Self::Pusher,
@@ -107,6 +116,7 @@ impl Model {
             Self::Zebu => "zebu",
             Self::Goat => "goat",
             Self::Dog => "crossing-dog",
+            Self::Pig => "crossing-pig",
             Self::Hen => "hen",
             Self::Handcart => "handcart",
             Self::Pusher => "handcart-pusher",
@@ -148,7 +158,7 @@ impl Model {
     /// What it does while it stands. Without one, it stops in the middle of a step.
     fn standing(self) -> Option<&'static str> {
         match self {
-            Self::Zebu | Self::Goat | Self::Dog => Some("idle"),
+            Self::Zebu | Self::Goat | Self::Dog | Self::Pig => Some("idle"),
             Self::Hen => Some("peck"),
             Self::Passenger(_) => Some(WAVE),
             Self::Pedestrian(who) => Some(who.standing()),
@@ -161,6 +171,7 @@ impl Model {
             Self::Zebu => Some(("walk", 1.25 * ZEBU)),
             Self::Goat => Some(("walk", 0.5)),
             Self::Dog => Some(("walk", 0.32)),
+            Self::Pig => Some(("walk", 0.37)),
             Self::Hen => Some(("walk", 0.2)),
             Self::Pusher => Some(("push", 1.42)),
             Self::Passenger(who) => Some(("walk", steps(who).0)),
@@ -174,6 +185,7 @@ impl Model {
             Self::Zebu => Some(("run", 6.8 * ZEBU)),
             Self::Goat => Some(("run", 2.8)),
             Self::Dog => Some(("run", 3.3)),
+            Self::Pig => Some(("run", 2.7)),
             Self::Hen => Some(("run", 0.89)),
             Self::Passenger(who) => Some(("run", steps(who).1)),
             Self::Pedestrian(who) => who.running(),
@@ -185,6 +197,8 @@ impl Model {
     fn others(self) -> &'static [&'static str] {
         match self {
             Self::Passenger(_) => &[RIDE, CATCH_BREATH],
+            Self::Zebu | Self::Goat | Self::Dog => &[DRINK],
+            Self::Pig => &[DRINK, WALLOW],
             _ => &[],
         }
     }
@@ -624,15 +638,20 @@ fn step(
         }
         if shown.plays != Some(name) {
             let first = shown.plays.is_none();
+            let drinks = name == DRINK || shown.plays == Some(DRINK);
             shown.plays = Some(name);
-            let melts = if first { Duration::ZERO } else { MELTS };
+            let melts = match (first, drinks) {
+                (true, _) => Duration::ZERO,
+                (_, true) => HEAD_GOES_DOWN,
+                _ => MELTS,
+            };
             let active = transitions.play(&mut player, movement, melts);
             active.set_repeat(if name == CATCH_BREATH {
                 RepeatAnimation::Never
             } else {
                 RepeatAnimation::Forever
             });
-            if first {
+            if first && name != WALLOW {
                 let number = variant.map_or(0, |variant| variant.number);
                 active.seek_to(f32::from(number) * OUT_OF_STEP % 1.0);
             }

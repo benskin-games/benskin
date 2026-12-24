@@ -137,7 +137,8 @@ impl Kind {
 
     /// The ground that a party needs when it crosses the main street at `along`: the road, and room
     /// to wait on both sides.
-    pub(crate) fn ground(self, along: f32) -> Area {
+    #[must_use]
+    pub fn ground(self, along: f32) -> Area {
         Area::around((0.0, along), (self.front() + self.depth() + self.longest(), WAITING_ROOM))
     }
 

@@ -140,16 +140,19 @@ fn torn_cloth() -> Mesh {
 /// The plain shape of an animal that looks towards `-z`.
 fn figure(beast: Beast) -> Mesh {
     let blocks = match beast {
-        Beast::Dog => on_four_legs(beast, EARTH, 0.14),
-        Beast::Goat => on_four_legs(beast, CREAM, 0.2),
+        Beast::Dog => on_four_legs(beast.size(), EARTH, 0.14),
+        Beast::Goat => on_four_legs(beast.size(), CREAM, 0.2),
         Beast::Hen => blocks(Who::Hen, 0),
     };
     built(blocks, beast.size()[1])
 }
 
-/// Four legs, a body, a head and a muzzle.
-fn on_four_legs(beast: Beast, coat: Color, belly: f32) -> Vec<Block> {
-    let [length, height, width] = beast.size();
+/// Four legs, a body, a head and a muzzle, for an animal of this length, height and width.
+pub(crate) fn on_four_legs(
+    [length, height, width]: [f32; 3],
+    coat: Color,
+    belly: f32,
+) -> Vec<Block> {
     let legs = height * 0.5;
     let leg = |x: f32, z: f32| {
         ([0.06, legs, 0.07], coat, [x * width * 0.35, legs / 2.0, z * length * 0.26])

@@ -12,7 +12,7 @@ use crate::contact::Wobble;
 mod animal;
 mod beast;
 mod homes;
-mod plane;
+pub(crate) mod plane;
 mod prey;
 #[cfg(test)]
 mod tests;

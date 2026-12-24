@@ -68,7 +68,10 @@ pub mod town_view;
 mod ui;
 pub mod view;
 pub mod walking;
+
 mod water;
+pub mod watering;
+pub mod watering_view;
 pub mod weather;
 pub mod weeds;
 mod wet;
@@ -131,6 +134,7 @@ pub fn add_game_plugins(app: &mut App, store: impl quality::QualityStore) {
             chase::ChasePlugin,
             chase_view::ChaseViewPlugin,
         ),
+        (watering::WateringPlugin, watering_view::WateringViewPlugin),
         quality::QualityPlugin::new(store),
     ));
 }
