@@ -523,7 +523,7 @@ fn dress(
             }
             if let Some(mesh) = looks.patches.get(&look) {
                 thing.spawn((
-                    Lying { mesh: mesh.clone(), reach: patch_reach(look, level) },
+                    Lying { mesh: mesh.clone(), reach: patch_reach(look, level), moves: false },
                     Streamed,
                     place_of(look) * patch::raised(),
                 ));

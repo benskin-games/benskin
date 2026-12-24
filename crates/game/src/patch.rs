@@ -31,6 +31,8 @@ const OUT: f32 = 1.2;
 const CELLS: f32 = 11.0;
 /// Weaker than this, nobody sees it.
 const FAINT: f32 = 0.03;
+/// The patch of what moves shows up to this far, in metres.
+const MOVING_SHOWS: f32 = 70.0;
 /// The rings of a round patch, as shares of its radius, and how dark each one is.
 const RINGS: [(f32, f32); 3] = [(0.45, 0.8), (0.75, 0.3), (1.0, 0.0)];
 const SIDES: u16 = 12;
@@ -177,7 +179,8 @@ fn lay_them(
 ) {
     let round = |half: Vec2| {
         let place = raised().with_scale(Vec3::new(half.x, 1.0, half.y));
-        (Name::new("Patch"), look(patches.round.clone(), &patches), place)
+        let patch = Lying { mesh: patches.round.clone(), reach: MOVING_SHOWS, moves: true };
+        (Name::new("Patch"), patch, place)
     };
     for (entity, &model) in &models {
         commands.entity(entity).insert(HasPatch);
@@ -188,9 +191,9 @@ fn lay_them(
         }
     }
     for bike in &bikes {
-        let (name, look, mut place) = round(Vec2::new(0.55, bike::SIZE.z * 0.62));
+        let (name, patch, mut place) = round(Vec2::new(0.55, bike::SIZE.z * 0.62));
         place.translation.y -= bike::SIZE.y / 2.0;
-        commands.entity(bike).insert(HasPatch).with_child((name, look, place));
+        commands.entity(bike).insert(HasPatch).with_child((name, patch, place));
     }
 }
 

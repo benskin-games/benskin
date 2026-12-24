@@ -1,8 +1,8 @@
-//! The patches of everything that stands still, in one mesh.
+//! All patches, in two meshes: one for what stands still, and one for what moves.
 //!
 //! The chip draws see-through things in the order of their distance, so patches of different shapes
-//! would each cost a draw call. Together they cost one. The mesh changes only when a patch comes
-//! into view or leaves it.
+//! would each cost a draw call, and so would two of the same shape with something between them.
+//! The first mesh changes only when a patch comes into view or leaves it.
 
 use bevy::{
     asset::RenderAssetUsages, camera::visibility::NoFrustumCulling, prelude::*,
@@ -15,30 +15,41 @@ use super::Patches;
 /// width of the largest building.
 const BEHIND: f32 = 14.0;
 
-/// The patch of something that stands still, around its own origin.
+/// The patch of something, around its own origin.
 #[derive(Component, Debug)]
 #[require(Transform, Visibility)]
 pub(crate) struct Lying {
     pub(crate) mesh: Handle<Mesh>,
     /// Up to how far it shows, in metres.
     pub(crate) reach: f32,
+    pub(crate) moves: bool,
 }
 
 /// Draws every [`Lying`].
 pub(super) fn plugin(app: &mut App) {
-    // After everything has its place for this frame.
-    app.add_systems(
-        PostUpdate,
-        draw.after(TransformSystems::Propagate).run_if(resource_exists::<Patches>),
-    );
+    // After everything has its place for this frame, or a patch would trail behind its rider.
+    app.add_systems(PostStartup, prepare)
+        .add_systems(PostUpdate, draw.after(TransformSystems::Propagate));
 }
 
-/// The one mesh that shows them all.
-#[derive(Component)]
-struct Together;
+/// A mesh that shows many patches, and what is in it now.
+#[derive(Component, Default)]
+struct Together {
+    moves: bool,
+    shown: Vec<(Entity, GlobalTransform)>,
+}
 
-/// What the mesh shows: each patch and its place.
-type Shown = Vec<(Entity, GlobalTransform)>;
+fn prepare(mut commands: Commands, mut meshes: ResMut<Assets<Mesh>>, patches: Res<Patches>) {
+    for moves in [false, true] {
+        commands.spawn((
+            Name::new("Patches"),
+            Together { moves, ..default() },
+            super::look(meshes.add(super::mesh(Vec::new(), Vec::new())), &patches),
+            NoFrustumCulling,
+            Visibility::Hidden,
+        ));
+    }
+}
 
 /// Whether this camera can see a patch there.
 fn is_seen(at: Vec3, reach: f32, camera: &Transform) -> bool {
@@ -47,45 +58,42 @@ fn is_seen(at: Vec3, reach: f32, camera: &Transform) -> bool {
 }
 
 fn draw(
-    mut commands: Commands,
     camera: Single<&Transform, With<Camera3d>>,
     lying: Query<(Entity, &Lying, &GlobalTransform, &InheritedVisibility)>,
-    patches: Res<Patches>,
     mut meshes: ResMut<Assets<Mesh>>,
-    together: Option<Single<Entity, With<Together>>>,
-    mut shown: Local<Shown>,
+    mut all: Query<(&mut Together, &Mesh3d, &mut Visibility)>,
 ) {
-    let seen: Shown = lying
-        .iter()
-        .filter(|(_, patch, place, visibility)| {
-            visibility.get() && is_seen(place.translation(), patch.reach, &camera)
-        })
-        .map(|(entity, _, place, _)| (entity, *place))
-        .collect();
-    if seen == *shown {
-        return;
-    }
-    let shapes = seen.iter().filter_map(|&(entity, place)| {
-        let (_, patch, ..) = lying.get(entity).ok()?;
-        Some(meshes.get(&patch.mesh)?.clone().transformed_by(place.compute_transform()))
-    });
-    let mesh = shapes.reduce(|mut all, patch| {
-        // Every patch has the same kinds of corners.
-        let _ = all.merge(&patch);
-        all
-    });
-    *shown = seen;
-    if let Some(old) = together {
-        commands.entity(*old).despawn();
-    }
-    if let Some(mut mesh) = mesh {
+    for (mut together, drawn, mut visibility) in &mut all {
+        let seen: Vec<_> = lying
+            .iter()
+            .filter(|(_, patch, place, visibility)| {
+                patch.moves == together.moves
+                    && visibility.get()
+                    && is_seen(place.translation(), patch.reach, &camera)
+            })
+            .map(|(entity, _, place, _)| (entity, *place))
+            .collect();
+        if seen == together.shown {
+            continue;
+        }
+        let shapes = seen.iter().filter_map(|&(entity, place)| {
+            let (_, patch, ..) = lying.get(entity).ok()?;
+            Some(meshes.get(&patch.mesh)?.clone().transformed_by(place.compute_transform()))
+        });
+        let mesh = shapes.reduce(|mut all, patch| {
+            // Every patch has the same kinds of corners.
+            let _ = all.merge(&patch);
+            all
+        });
+        together.shown = seen;
+        let Some(mut mesh) = mesh else {
+            visibility.set_if_neq(Visibility::Hidden);
+            continue;
+        };
         mesh.asset_usage = RenderAssetUsages::RENDER_WORLD;
-        commands.spawn((
-            Name::new("Patches"),
-            Together,
-            super::look(meshes.add(mesh), &patches),
-            NoFrustumCulling,
-        ));
+        visibility.set_if_neq(Visibility::Inherited);
+        // The handle is ours, so the mesh is always there.
+        let _ = meshes.insert(drawn.id(), mesh);
     }
 }
 
@@ -93,20 +101,33 @@ fn draw(
 mod tests {
     use super::*;
 
-    fn count(app: &mut App) -> usize {
-        app.world_mut().query::<&Together>().iter(app.world()).count()
+    /// How many corners each mesh of patches has: of what stands still, and of what moves.
+    fn corners(app: &mut App) -> [usize; 2] {
+        let mut all = app.world_mut().query::<(&Together, &Mesh3d, &Visibility)>();
+        let meshes = app.world().resource::<Assets<Mesh>>();
+        let mut corners = [0; 2];
+        for (together, mesh, visibility) in all.iter(app.world()) {
+            if *visibility != Visibility::Hidden {
+                let mesh = meshes.get(&mesh.0).unwrap();
+                corners[usize::from(together.moves)] = mesh.count_vertices();
+            }
+        }
+        corners
     }
 
     #[test]
-    fn many_patches_make_one_mesh_that_goes_when_nobody_sees_them() {
+    fn many_patches_make_two_meshes_that_hide_when_nobody_sees_them() {
         let mut app = App::new();
         app.add_plugins(TransformPlugin);
         app.init_resource::<Assets<Mesh>>().init_resource::<Assets<StandardMaterial>>();
         app.add_systems(Startup, super::super::prepare).add_plugins(plugin);
         let camera = app.world_mut().spawn((Camera3d::default(), Transform::default())).id();
-        let shape = app.world_mut().resource_mut::<Assets<Mesh>>().add(super::super::round_patch());
-        for ahead in [5.0, 15.0, 90.0] {
-            let patch = Lying { mesh: shape.clone(), reach: 70.0 };
+        let shape = super::super::round_patch();
+        let one = shape.count_vertices();
+        let shape = app.world_mut().resource_mut::<Assets<Mesh>>().add(shape);
+        let places = [(5.0, false), (15.0, false), (90.0, false), (9.0, true)];
+        for (ahead, moves) in places {
+            let patch = Lying { mesh: shape.clone(), reach: 70.0, moves };
             app.world_mut().spawn((patch, Transform::from_xyz(0.0, 0.0, -ahead)));
         }
         // The visibility of the engine is not part of this small app.
@@ -115,15 +136,11 @@ mod tests {
             *visibility = InheritedVisibility::VISIBLE;
         }
         app.update();
-        let one = app.world_mut().query_filtered::<&Mesh3d, With<Together>>().single(app.world());
-        let one = one.unwrap().0.clone();
-        let meshes = app.world().resource::<Assets<Mesh>>();
-        let corners = |mesh: &Handle<Mesh>| meshes.get(mesh).unwrap().count_vertices();
-        assert_eq!(corners(&one), 2 * corners(&shape));
+        assert_eq!(corners(&mut app), [2 * one, one]);
 
         app.world_mut().get_mut::<Transform>(camera).unwrap().translation.z = 200.0;
         app.update();
-        assert_eq!(count(&mut app), 0);
+        assert_eq!(corners(&mut app), [0, 0]);
     }
 
     #[test]
