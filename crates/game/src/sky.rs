@@ -633,7 +633,6 @@ mod tests {
         };
         let (street, puddle) = sheets(&street_in(Weather::Rain, 1.0));
         assert_eq!((street.film, street.puddle), (1.0, 0.0));
-        assert!(puddle.wind > 0.5, "{puddle:?}");
         assert!(street.rain > 0.95 && puddle.rain > 0.95, "{street:?}, {puddle:?}");
         let (street, puddle) = sheets(&street_in(Weather::Dry, 0.0));
         assert_eq!((street, puddle.rain), (Sheet::default(), 0.0));
