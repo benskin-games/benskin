@@ -280,14 +280,14 @@ fn a_key_goes_to_the_next_camera_during_the_ride() {
 fn the_keyboard_changes_every_setting() {
     let mut app = new_computer();
     tap(&mut app, KeyCode::Escape);
-    let quality = app.world().resource::<QualityChoice>().0;
+    let quality = app.world().resource::<QualityChoice>().tier;
     for _ in 0..7 {
         tap(&mut app, KeyCode::ArrowRight);
         tap(&mut app, KeyCode::ArrowDown);
     }
     let world = app.world();
     assert_eq!(*world.resource::<CameraMode>(), CameraMode::CloseUp);
-    assert_eq!((quality, world.resource::<QualityChoice>().0), (Quality::Medium, Quality::High));
+    assert_eq!((quality, world.resource::<QualityChoice>().tier), (Quality::Medium, Quality::High));
     assert_eq!(
         world.resource::<LookSettings>(),
         &LookSettings { speed: 1.5, invert_vertical: true }
@@ -523,7 +523,7 @@ fn a_new_player_picks_a_tier_once_and_then_rides() {
     assert!(asks_first(&app));
     assert!(app.world().resource::<Time<Virtual>>().is_paused());
     press(&mut app, Press::Pick(Quality::High));
-    assert_eq!(app.world().resource::<QualityChoice>().0, Quality::High);
+    assert_eq!(app.world().resource::<QualityChoice>().tier, Quality::High);
     assert!(asks_first(&app), "the player may change their mind");
     press(&mut app, Press::Close);
     frames(&mut app, 2);

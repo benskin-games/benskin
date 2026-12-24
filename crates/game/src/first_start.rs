@@ -1,7 +1,10 @@
 //! The first start: the player picks the quality of the picture before the first ride. The game
 //! has already picked one, so a single touch is enough. The settings page can change it later.
 
-use benskin_sim::{quality::Quality, story::Language};
+use benskin_sim::{
+    quality::{Level, Quality},
+    story::Language,
+};
 use bevy::{prelude::*, window::PrimaryWindow};
 
 use crate::{
@@ -35,7 +38,7 @@ struct Card(Quality);
 enum Says {
     Title,
     Tier(Quality),
-    What(Quality),
+    What(Quality, Level),
     Suggested,
     Settings,
     OtherLanguage,
@@ -47,11 +50,14 @@ impl Says {
         let (french, english) = match self {
             Self::Title => ("Qualité de l’image", "Picture quality"),
             Self::Tier(quality) => return quality_name(quality, language),
-            Self::What(Quality::Low) => ("La plus fluide", "The smoothest"),
-            Self::What(Quality::Medium) => ("Avec des ombres", "With shadows"),
-            Self::What(Quality::High) => {
+            Self::What(Quality::Low, _) => ("La plus fluide", "The smoothest"),
+            Self::What(_, Level::Least | Level::Light | Level::Medium) => {
+                ("Avec des ombres", "With shadows")
+            }
+            Self::What(_, Level::Strong) => {
                 ("Ombres nettes, plus de lampes", "Sharp shadows, more lamps")
             }
+            Self::What(_, Level::Full) => ("Plus de détails au loin", "More detail far away"),
             Self::Suggested => ("Conseillée", "Suggested"),
             Self::Settings => ("Tous les réglages", "All settings"),
             // In the language of the player who looks for it.
@@ -59,6 +65,16 @@ impl Says {
             Self::Play => ("Jouer", "Play"),
         };
         in_language(language, french, english)
+    }
+}
+
+/// The drawing of what the game shows on this level.
+fn picture_of(level: Level) -> &'static str {
+    match level {
+        Level::Least | Level::Light => "icons/picture-low.png",
+        Level::Medium => "icons/picture-medium.png",
+        Level::Strong => "icons/picture-high.png",
+        Level::Full => "icons/picture-full.png",
     }
 }
 
@@ -137,7 +153,8 @@ fn ask(
         Node { align_items: AlignItems::Stretch, column_gap: px(APART), ..default() },
     );
     for quality in Quality::ALL {
-        let picture = assets.load(format!("icons/picture-{}.png", quality.name()));
+        let level = quality.on(suggested.platform);
+        let picture = assets.load(picture_of(level));
         let card = commands
             .spawn((
                 Card(quality),
@@ -169,8 +186,8 @@ fn ask(
         };
         commands.spawn((ChildOf(card), texts)).with_children(|texts| {
             texts.spawn(words(Says::Tier(quality), 24.0, CREAM));
-            texts.spawn(words(Says::What(quality), SMALL, CREAM));
-            if quality == suggested.0 {
+            texts.spawn(words(Says::What(quality, level), SMALL, CREAM));
+            if quality == suggested.tier {
                 texts.spawn(words(Says::Suggested, SMALL, RIPE_PLANTAIN));
             }
         });
@@ -204,7 +221,7 @@ fn fit(window: Single<Ref<Window>, With<PrimaryWindow>>, screen: Single<(&mut No
 /// Marks the tier that the game uses now.
 fn mark(choice: Res<QualityChoice>, mut cards: Query<(&Card, &mut BorderColor)>) {
     for (card, mut border) in &mut cards {
-        let color = if card.0 == choice.0 { RIPE_PLANTAIN } else { CREAM.with_alpha(0.15) };
+        let color = if card.0 == choice.tier { RIPE_PLANTAIN } else { CREAM.with_alpha(0.15) };
         border.set_if_neq(BorderColor::all(color));
     }
 }
