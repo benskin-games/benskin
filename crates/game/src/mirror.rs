@@ -12,11 +12,11 @@ use bevy::{
     render::{render_resource::TextureFormat, renderer::RenderDevice},
 };
 
-use crate::{hazard::Puddle, view};
+use crate::{ground::Shape, hazard::Puddle, stir::FLOODED_FROM, view, weather::Wetness};
 
 /// The layers that the player sees. The water mirrors only the first.
 const SEEN: [usize; 2] = [0, 1];
-/// Beyond this distance, the water mirrors only the sky, in metres. `water.wesl` has it too.
+/// Beyond this distance, the water mirrors only the sky, in metres. `street_water.wesl` has it too.
 const MIRRORS_UNTIL: f32 = 32.0;
 /// The picture has this share of the pixels of the window along each side, and no more than this
 /// along the wider one.
@@ -25,7 +25,7 @@ const WIDEST: f32 = 1280.0;
 /// The ground just under the water shows too, so that no gap opens at the shore, in metres.
 const BELOW: f32 = 0.03;
 
-/// What the water never mirrors: the water itself, the ground, the grass, the rain, and marks for
+/// What the water never mirrors: the water itself, the ground and its bumps, the grass, the rain, and marks for
 /// the player. The ground is flat and the grass is low, so they would only cost triangles.
 pub(crate) fn not_mirrored() -> RenderLayers {
     RenderLayers::layer(SEEN[1])
@@ -129,6 +129,15 @@ fn level_ahead<'a>(
         .map(|(_, level)| level)
 }
 
+/// The height of the street ahead of the camera while water stands in its ruts. It changes in small
+/// steps, because each new height costs an upload.
+fn flooded(camera: &Transform, wetness: Option<&Wetness>, shape: Option<&Shape>) -> Option<f32> {
+    let (wetness, shape) = (wetness?, shape?);
+    let ahead = camera.translation.xz() + camera.forward().xz().normalize_or_zero() * 10.0;
+    let height = (shape.0.height(ahead.x, ahead.y) / 0.04).round() * 0.04;
+    (wetness.0 > FLOODED_FROM).then_some(height)
+}
+
 /// The camera that sees in the water at this height what the camera of the player would.
 fn mirrored(
     camera: &Transform,
@@ -148,6 +157,7 @@ type PuddleOnly = (With<Puddle>, Without<UnderWater>);
 
 fn look_up(
     mut mirror: ResMut<Mirror>,
+    (wetness, shape): (Option<Res<Wetness>>, Option<Res<Shape>>),
     eye: Query<(&Transform, &Projection), Eye>,
     puddles: Query<(&Transform, &Visibility), PuddleOnly>,
     under: Single<(&mut Transform, &mut Projection, &mut Camera), With<UnderWater>>,
@@ -156,7 +166,8 @@ fn look_up(
     let water = puddles.iter().filter(|(_, shown)| **shown != Visibility::Hidden).map(|(at, _)| at);
     let seen = match eye.single() {
         Ok((eye, Projection::Perspective(lens))) if mirror.is_on && mirror.picture.is_some() => {
-            level_ahead(eye, water).map(|level| (level, mirrored(eye, lens, level)))
+            let street = || flooded(eye, wetness.as_deref(), shape.as_deref());
+            level_ahead(eye, water).or_else(street).map(|level| (level, mirrored(eye, lens, level)))
         }
         _ => None,
     };

@@ -24,8 +24,8 @@ use crate::{
     mirror::Eye,
     quality::QualityChoice,
     sky::{self, Air, LATERITE_DUST, SKY_WATER, StreetLight},
+    stir::{Stirs, Waters},
     view::CREAM,
-    water::Waters,
     weather::Wetness,
 };
 
@@ -51,12 +51,18 @@ const WHEELS_SEEN: f32 = 35.0;
 const IN_THE_AIR: f32 = 1.0;
 /// Puffs of dust, and drops of spray, behind one bike at full speed, each second.
 const DUST: f32 = 20.0;
-const SPRAY: f32 = 45.0;
+const SPRAY: f32 = 70.0;
 /// Drops that fly to both sides of a wheel in a puddle, at full speed, each second.
-const SHEET: f32 = 170.0;
+const SHEET: f32 = 230.0;
+/// Drops of the hardest kick into a puddle, and how hard a kick must be to throw some.
+const KICKED: f32 = 14.0;
+const THROWS_FROM: f32 = 0.3;
 /// Ground wetter than this holds its dust, and ground wetter than that one splashes.
 const DUSTY_UNTIL: f32 = 0.15;
 const SPLASHES_FROM: f32 = 0.35;
+
+/// Water of a street of red earth, on a white day.
+const MUDDY: Color = Color::srgb_u8(0xb9, 0x93, 0x74);
 
 /// Clouds of dust that a strong sun leaves in the wind, each second.
 const GUSTS: f32 = 1.6;
@@ -90,6 +96,8 @@ struct Puff {
     life: f32,
     /// Width when it appears and when it goes, in metres.
     width: (f32, f32),
+    /// How long the streak of a flying drop is, in seconds of its flight. 0 for a round spot.
+    streak: f32,
     /// Its colour on a white day, and how well it shows at its best.
     color: Color,
     alpha: f32,
@@ -194,9 +202,10 @@ impl Puffs {
             weight: 1.0,
             age: 0.0,
             life: 0.2,
-            width: (0.06, 0.26),
+            width: (0.025, 0.07),
+            streak: 0.05,
             color: SKY_WATER,
-            alpha: 0.6,
+            alpha: 0.7,
         });
     }
 
@@ -212,15 +221,17 @@ impl Puffs {
         let up = self.between(0.8..2.2);
         let back = self.behind(ridden);
         let life = self.between(0.25..0.5);
+        let is_mist = self.dice.f32() < 0.3;
         self.add(Puff {
             at: wheel + back,
             velocity: ridden * 0.45 + Vec3::new(side.x, up, side.y),
             weight: 0.8,
             age: 0.0,
             life,
-            width: (0.12, 0.6),
-            color: SKY_WATER,
-            alpha: 0.32,
+            width: if is_mist { (0.12, 0.5) } else { (0.03, 0.05) },
+            streak: if is_mist { 0.0 } else { 0.045 },
+            color: SKY_WATER.mix(&MUDDY, 0.5),
+            alpha: if is_mist { 0.13 } else { 0.6 },
         });
     }
 
@@ -233,8 +244,9 @@ impl Puffs {
         let out = self.between(0.9..3.4) * force;
         let up = self.between(1.6..4.2) * force;
         let back = self.behind(ridden);
-        let is_mist = self.dice.f32() < 0.3;
-        let (width, alpha) = if is_mist { ((0.2, 0.9), 0.3) } else { ((0.09, 0.2), 0.8) };
+        let is_mist = self.dice.f32() < 0.2;
+        let thick = self.between(0.03..0.075);
+        let (width, alpha) = if is_mist { ((0.2, 0.9), 0.16) } else { ((thick, thick), 0.85) };
         self.add(Puff {
             at: wheel + back + across * 0.12,
             velocity: ridden * 0.35 + across * out + Vec3::Y * up,
@@ -242,9 +254,30 @@ impl Puffs {
             age: 0.0,
             life: 2.0 * up / GRAVITY + 0.08,
             width,
-            color: SKY_WATER.mix(&LATERITE_DUST, 0.3),
+            streak: if is_mist { 0.0 } else { 0.05 },
+            color: SKY_WATER.mix(&MUDDY, 0.65),
             alpha,
         });
+    }
+
+    /// Drops of something that hits the water of a puddle, to all sides.
+    fn kick(&mut self, at: Vec3, strength: f32) {
+        for _ in 0..(KICKED * strength * strength).round() as u16 {
+            let side = Vec2::from_angle(self.between(0.0..TAU)) * self.between(0.3..1.5) * strength;
+            let up = self.between(1.2..3.2) * strength.sqrt();
+            let thick = self.between(0.025..0.06);
+            self.add(Puff {
+                at,
+                velocity: Vec3::new(side.x, up, side.y),
+                weight: 1.0,
+                age: 0.0,
+                life: 2.0 * up / GRAVITY + 0.05,
+                width: (thick, thick),
+                streak: 0.045,
+                color: SKY_WATER.mix(&MUDDY, 0.65),
+                alpha: 0.85,
+            });
+        }
     }
 
     /// Dust that a wheel throws up.
@@ -259,6 +292,7 @@ impl Puffs {
             age: 0.0,
             life,
             width: (0.35, 2.1),
+            streak: 0.0,
             color: LATERITE_DUST.mix(&CREAM, 0.25),
             alpha,
         });
@@ -275,6 +309,7 @@ impl Puffs {
             age: 0.0,
             life,
             width: (width * 0.6, width),
+            streak: 0.0,
             color: LATERITE_DUST.mix(&CREAM, 0.5),
             alpha: 0.4 * strength,
         });
@@ -300,11 +335,11 @@ fn dust_of(surface: Surface, wetness: f32, sun: f32) -> f32 {
 
 fn blow(
     time: Res<Time>,
-    (air, wetness): (Res<Air>, Res<Wetness>),
-    shape: Res<Shape>,
+    (air, wetness, shape): (Res<Air>, Res<Wetness>, Res<Shape>),
     tier: Option<Res<QualityChoice>>,
     camera: Single<&Transform, Eye>,
-    (bikes, waters): (Query<(&Transform, &LinearVelocity), With<Motorbike>>, Waters),
+    bikes: Query<(&Transform, &LinearVelocity), With<Motorbike>>,
+    (waters, mut stirs): (Waters, MessageReader<Stirs>),
     mut puffs: ResMut<Puffs>,
 ) {
     let seconds = time.delta_secs();
@@ -321,6 +356,15 @@ fn blow(
     for _ in 0..puffs.gusts.take(GUSTS * air.dust(), seconds) {
         let at = puffs.place_ahead(&camera, GUSTS_SEEN);
         puffs.gust(on_the_ground(at), air.dust());
+    }
+    for Stirs { at, strength } in stirs.read().copied() {
+        let is_seen = at.distance(camera.translation.xz()) < WHEELS_SEEN;
+        if strength > THROWS_FROM
+            && is_seen
+            && let Some(puddle) = waters.at(at)
+        {
+            puffs.kick(Vec3::new(at.x, puddle.translation.y, at.y), strength);
+        }
     }
     for (bike, velocity) in &bikes {
         let share = thrown_at(velocity.length());
@@ -409,8 +453,14 @@ fn mesh_of(puffs: &[Puff], camera: &Transform, light: Vec3) -> Mesh {
         let half = puff.width_now() / 2.0;
         let color = puff.color.to_linear().to_vec3() * light;
         let first = positions.len() as u16;
+        // A streak lies along the flight as the camera sees it.
+        let flight = puff.velocity * puff.streak / 2.0;
+        let (over, along) = (flight.dot(right), flight.dot(up));
+        let long = over.hypot(along);
+        let (sin, cos) = if long > 0.001 { (over / long, along / long) } else { (0.0, 1.0) };
+        let (thick, tall) = (right * cos - up * sin, right * sin + up * cos);
         for (x, y) in [(-1.0, -1.0), (1.0, -1.0), (1.0, 1.0), (-1.0, 1.0)] {
-            positions.push(puff.at + (right * x + up * y) * half);
+            positions.push(puff.at + thick * x * half + tall * y * (half + long));
             colors.push(color.extend(puff.alpha_now()).to_array());
             uvs.push([(x + 1.0) / 2.0, (1.0 - y) / 2.0]);
         }

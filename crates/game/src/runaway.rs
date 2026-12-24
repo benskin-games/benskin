@@ -15,6 +15,7 @@ use crate::{
     client::{self, Client, Passenger},
     ground::{Shape, Town},
     rides::GoesTo,
+    stir::Wades,
 };
 
 /// The runner starts this far to the side for each metre ahead, so the player sees them go.
@@ -135,6 +136,7 @@ pub(crate) fn jump_off(
             let mut runner = commands.spawn((
                 Name::new("Runner"),
                 Runner { rule, end: None, since: 0.0 },
+                Wades { strength: 0.45, stride: 0.8 },
                 Transform::from_translation(place),
                 Visibility::default(),
             ));

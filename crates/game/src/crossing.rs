@@ -17,6 +17,7 @@ use crate::{
     client::Client,
     ground::{Shape, Town},
     parts::Obstructs,
+    stir::Wades,
     street,
 };
 
@@ -145,6 +146,7 @@ pub fn add_party(commands: &mut Commands, shape: &Shape, kind: Kind, seed: u64, 
             crosser,
             place(shape, member, z).with_rotation(Quat::from_rotation_y(PI)),
             Visibility::Hidden,
+            wades(who),
         ));
         if who.is_solid() {
             let [length, height, width] = who.size();
@@ -158,6 +160,19 @@ pub fn add_party(commands: &mut Commands, shape: &Shape, kind: Kind, seed: u64, 
         bodies.push(body.id());
     }
     commands.spawn((Name::new("Crossing"), Crossing { party, z, bodies, near: false })).id()
+}
+
+/// How they stir the water that they cross. A wheel and a ball never leave the water.
+fn wades(who: Who) -> Wades {
+    let (strength, stride) = match who {
+        Who::Zebu => (0.55, 0.45),
+        Who::Handcart => (0.45, 0.2),
+        Who::Ball => (0.3, 0.2),
+        Who::Hen => (0.12, 0.15),
+        Who::Chick => (0.05, 0.1),
+        Who::Adult | Who::LeadingPupil | Who::Pupil | Who::Child | Who::Herder => (0.35, 0.5),
+    };
+    Wades { strength, stride }
 }
 
 /// Where a body is. Its middle is half its height above the ground.

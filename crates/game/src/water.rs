@@ -1,48 +1,33 @@
-//! The water of a puddle: how it moves, what it mirrors and how muddy it is.
+//! The water on the street: how it moves when something touches it, and what it mirrors.
 
-use std::{collections::VecDeque, f32::consts::TAU};
-
-use avian3d::prelude::LinearVelocity;
 use bevy::{
-    asset::{embedded_asset, embedded_path},
-    ecs::{entity::EntityHashMap, system::SystemParam},
+    asset::{RenderAssetUsages, embedded_asset, embedded_path},
+    image::{ImageAddressMode, ImageSampler, ImageSamplerDescriptor},
     pbr::{ExtendedMaterial, MaterialExtension},
     prelude::*,
-    render::render_resource::{AsBindGroup, ShaderType},
+    render::render_resource::{AsBindGroup, Extent3d, ShaderType, TextureDimension, TextureFormat},
     shader::ShaderRef,
 };
-use fastrand::Rng;
 
 use crate::{
-    bike::{self, Motorbike},
-    hazard::{PUDDLE_SIZE, Puddle},
+    bike::Motorbike,
     mirror::{Eye, Mirror, MirrorPlugin},
     quality::QualityChoice,
     sky::{self, Air},
-    view::Pools,
-    wet::embedded,
+    stir::{StirPlugin, Stirs, Waters},
+    view::{Earth, Pools},
+    waves::Waves,
+    wet::{Gloss, Wet, embedded},
 };
 
-/// How many pushes of a wheel the water remembers. `water.wesl` has it too.
-const RINGS: usize = 16;
 /// How many riders the simple water mirrors. `water.wesl` has it too.
 const RIDERS: usize = 4;
-/// Seconds until the ring of a push is flat again. `water.wesl` has it too.
-const RING_LIFE: f32 = 2.4;
-/// A wheel that rolls pushes the water again after this distance, in metres.
-const PUSH_EVERY: f32 = 0.38;
-/// A bike that stands in the water still shakes it a little, this often, in seconds.
-const SHAKE_EVERY: f32 = 0.7;
-/// Beyond this distance from the camera, nobody sees what a wheel does, in metres.
-const WHEELS_SEEN: f32 = 30.0;
-/// In metres per second.
-const FULL_PUSH: f32 = 8.0;
+/// Beyond this distance from the camera, nobody sees a rider in the water, in metres.
+const RIDERS_SEEN: f32 = 30.0;
 
 /// How rough the water is, from 0 for a mirror to 1. A mirror would show each lamp as one bright
 /// dot.
-const ROUGHNESS: f32 = 0.16;
-/// Deep water on red earth. Mud makes it lighter near the shore.
-const DEEP: Color = Color::linear_rgb(0.06, 0.085, 0.1);
+const ROUGHNESS: f32 = 0.12;
 /// The water is drawn before all else that one can see through, so that splashes and drops show in
 /// front of it.
 const DRAWN_FIRST: f32 = -500.0;
@@ -51,14 +36,20 @@ const DRAWN_FIRST: f32 = -500.0;
 pub(crate) type Pool = ExtendedMaterial<StandardMaterial, Ripples>;
 
 /// The surface on top of the water. `water.wesl` draws it.
-#[derive(Asset, AsBindGroup, TypePath, Debug, Clone, Default)]
+#[derive(Asset, AsBindGroup, TypePath, Debug, Clone, Default, PartialEq)]
 pub(crate) struct Ripples {
     #[uniform(100)]
     pub(crate) surface: Surface,
+    #[uniform(100)]
+    pub(crate) gloss: Gloss,
     /// What the camera under the water sees.
     #[texture(101)]
     #[sampler(102)]
     pub(crate) mirror: Option<Handle<Image>>,
+    /// The waves around the player.
+    #[texture(103)]
+    #[sampler(104)]
+    pub(crate) waves: Option<Handle<Image>>,
 }
 
 /// The browser needs the size of a uniform to be a multiple of 16 bytes: here, groups of four
@@ -71,16 +62,8 @@ pub(crate) struct Surface {
     pub(crate) wind: f32,
     /// 1 for finer waves, and clouds and houses in the water. 0 for a weak chip.
     pub(crate) fine: f32,
-    /// 1 when the picture of the mirror is there, else 0.
-    pub(crate) mirrors: f32,
-    /// The height of the water that the picture is right for.
-    pub(crate) level: f32,
-    /// How many of the rings and of the riders below are used.
-    pub(crate) rings_used: f32,
+    /// How many of the riders below are used.
     pub(crate) riders_used: f32,
-    pub(crate) unused: f32,
-    /// Where a wheel pushed the water, along x and z, how many seconds ago, and how hard.
-    pub(crate) rings: [Vec4; RINGS],
     /// Where a rider is close to the water, and the height of the wheels.
     pub(crate) riders: [Vec4; RIDERS],
 }
@@ -94,7 +77,6 @@ impl MaterialExtension for Ripples {
 /// Still water.
 pub(crate) fn pool() -> Pool {
     let base = StandardMaterial {
-        base_color: DEEP,
         perceptual_roughness: ROUGHNESS,
         alpha_mode: AlphaMode::Blend,
         depth_bias: DRAWN_FIRST,
@@ -103,96 +85,101 @@ pub(crate) fn pool() -> Pool {
     Pool { base, extension: Ripples::default() }
 }
 
-/// Whether the water of a puddle at this place covers a point of the street.
-pub(crate) fn covers(puddle: &Transform, point: Vec2) -> bool {
-    let away = (point - puddle.translation.xz()) / (PUDDLE_SIZE.xz() * puddle.scale.xz() / 2.0);
-    away.length() < 0.95
-}
-
-/// The water that one can see: a dry puddle is hidden.
-#[derive(SystemParam)]
-pub(crate) struct Waters<'w, 's> {
-    puddles: Query<'w, 's, (&'static Transform, &'static Visibility), (With<Puddle>, NoBike)>,
-}
-
-type NoBike = (Without<Motorbike>, Without<Camera3d>);
-
-impl Waters<'_, '_> {
-    /// The puddle that covers this point of the street.
-    pub(crate) fn at(&self, point: Vec2) -> Option<&Transform> {
-        let shown = self.puddles.iter().filter(|(_, shown)| **shown != Visibility::Hidden);
-        shown.map(|(place, _)| place).find(|place| covers(place, point))
-    }
-}
-
-/// One push of a wheel.
-#[derive(Debug, Clone, Copy, PartialEq)]
-struct Push {
-    at: Vec2,
-    age: f32,
-    strength: f32,
-}
-
-/// What the wheels did to the water.
+/// The water that moves around the player, and its picture for the shaders.
 #[derive(Resource)]
-struct Stirred {
-    dice: Rng,
-    pushes: VecDeque<Push>,
-    /// The last push of each bike that is in the water.
-    last: EntityHashMap<(Vec2, f32)>,
-    riders: Vec<Vec3>,
+struct Basin {
+    waves: Waves,
+    picture: Handle<Image>,
 }
 
-impl Default for Stirred {
-    fn default() -> Self {
-        Self {
-            dice: Rng::with_seed(164),
-            pushes: VecDeque::new(),
-            last: EntityHashMap::default(),
-            riders: Vec::new(),
-        }
+/// Cells along each side of the moving water, and their width in metres: on a weak chip, and on the
+/// others.
+const COARSE: (usize, f32) = (128, 0.1);
+const FINE: (usize, f32) = (256, 0.0625);
+/// The middle of the moving water is this far ahead of the camera, in metres. The camera is 8 m
+/// behind the bike. `street_water.wesl` has it too.
+const AHEAD: f32 = 9.0;
+
+/// How wide and how deep something of this strength dents the water, in metres.
+fn dent(strength: f32) -> (f32, f32) {
+    let strength = strength.clamp(0.0, 1.0);
+    (0.07 + 0.17 * strength, 0.005 + 0.045 * strength)
+}
+
+fn blank(side: usize) -> Image {
+    let size = Extent3d { width: side as u32, height: side as u32, depth_or_array_layers: 1 };
+    // Flat water without mud.
+    let flat = [128, 128, 0, 255];
+    let format = TextureFormat::Rgba8Unorm;
+    let mut picture =
+        Image::new_fill(size, TextureDimension::D2, &flat, format, RenderAssetUsages::all());
+    picture.sampler = ImageSampler::Descriptor(ImageSamplerDescriptor {
+        address_mode_u: ImageAddressMode::Repeat,
+        address_mode_v: ImageAddressMode::Repeat,
+        ..ImageSamplerDescriptor::linear()
+    });
+    picture
+}
+
+/// Fills the basin with as many cells as the level pays for.
+fn fill(
+    mut commands: Commands,
+    choice: Option<Res<QualityChoice>>,
+    basin: Option<Res<Basin>>,
+    images: Option<ResMut<Assets<Image>>>,
+) {
+    let Some(mut images) = images else { return };
+    let is_light = choice.is_none_or(|choice| choice.level().is_light());
+    let (side, cell) = if is_light { COARSE } else { FINE };
+    if basin.is_none_or(|basin| basin.waves.side() != side) {
+        let picture = images.add(blank(side));
+        commands.insert_resource(Basin { waves: Waves::new(side, cell), picture });
     }
 }
 
-impl Stirred {
-    fn pass(&mut self, seconds: f32) {
-        for push in &mut self.pushes {
-            push.age += seconds;
-        }
-        self.pushes.retain(|push| push.age < RING_LIFE);
-        for (_, waited) in self.last.values_mut() {
-            *waited += seconds;
-        }
+/// Lets all that touches the water move it.
+fn ripple(
+    time: Res<Time>,
+    eye: Query<&Transform, Eye>,
+    waters: Waters,
+    mut stirs: MessageReader<Stirs>,
+    basin: Option<ResMut<Basin>>,
+    images: Option<ResMut<Assets<Image>>>,
+) {
+    let (Some(mut basin), Some(mut images), Ok(eye)) = (basin, images, eye.single()) else {
+        return;
+    };
+    let ahead = eye.forward().xz().normalize_or_zero() * AHEAD;
+    let Basin { waves, picture } = &mut *basin;
+    waves.follow(eye.translation.xz() + ahead);
+    for stir in stirs.read().filter(|stir| waters.reach(stir.at)) {
+        let (radius, depth) = dent(stir.strength);
+        waves.push(stir.at, radius, depth);
     }
+    if waves.pass(time.delta_secs())
+        && let Some(mut image) = images.get_mut(&*picture)
+        && let Some(pixels) = image.data.as_mut()
+    {
+        waves.paint(pixels);
+    }
+}
 
-    /// The wheel of a bike is at this point of the water.
-    /// Evenly spaced rings in one line would look like a ladder, so each lies a little aside.
-    fn wade(&mut self, bike: Entity, at: Vec2, speed: f32) {
-        let is_due = self.last.get(&bike).is_none_or(|(before, waited)| {
-            at.distance(*before) > PUSH_EVERY || *waited > SHAKE_EVERY
-        });
-        if !is_due {
-            return;
-        }
-        self.last.insert(bike, (at, 0.0));
-        if self.pushes.len() == RINGS {
-            self.pushes.pop_front();
-        }
-        let strength = 0.35 + 0.65 * (speed / FULL_PUSH).min(1.0);
-        let aside = Vec2::from_angle(self.dice.f32() * TAU) * 0.2;
-        self.pushes.push_back(Push { at: at + aside, age: 0.0, strength });
-    }
+/// The riders that the simple water mirrors: the nearest ones.
+#[derive(Resource, Default)]
+struct Riders(Vec<Vec3>);
 
-    fn write(&self, surface: &mut Surface) {
-        for (ring, push) in surface.rings.iter_mut().zip(&self.pushes) {
-            *ring = Vec4::new(push.at.x, push.at.y, push.age, push.strength);
-        }
-        for (place, rider) in surface.riders.iter_mut().zip(&self.riders) {
-            *place = rider.extend(0.0);
-        }
-        surface.rings_used = self.pushes.len().min(RINGS) as f32;
-        surface.riders_used = self.riders.len().min(RIDERS) as f32;
-    }
+fn find_riders(
+    eye: Query<&Transform, Eye>,
+    bikes: Query<&Transform, With<Motorbike>>,
+    mut riders: ResMut<Riders>,
+) {
+    let Ok(eye) = eye.single() else { return };
+    let away = |rider: &Vec3| rider.distance_squared(eye.translation);
+    riders.0.clear();
+    riders.0.extend(bikes.iter().map(|bike| bike.translation));
+    riders.0.retain(|rider| away(rider) < RIDERS_SEEN * RIDERS_SEEN);
+    riders.0.sort_by(|a, b| away(a).total_cmp(&away(b)));
+    riders.0.truncate(RIDERS);
 }
 
 /// Only a strong enough chip draws the street twice.
@@ -200,58 +187,53 @@ fn choose(tier: Option<Res<QualityChoice>>, mut mirror: ResMut<Mirror>) {
     mirror.is_on = tier.is_some_and(|tier| !tier.level().is_light());
 }
 
-/// Lets the bikes push the water.
-fn push(
-    time: Res<Time>,
-    eye: Query<&Transform, Eye>,
-    bikes: Query<(Entity, &Transform, &LinearVelocity), With<Motorbike>>,
-    waters: Waters,
-    mut stirred: ResMut<Stirred>,
-) {
-    stirred.pass(time.delta_secs());
-    stirred.riders.clear();
-    let Ok(eye) = eye.single() else { return };
-    for (entity, bike, velocity) in &bikes {
-        if bike.translation.distance(eye.translation) > WHEELS_SEEN {
-            continue;
-        }
-        stirred.riders.push(bike.translation);
-        let half = bike::heading(bike) * (bike::WHEELBASE / 2.0);
-        let wheels = [bike.translation + half, bike.translation - half].map(|wheel| wheel.xz());
-        match wheels.into_iter().find(|wheel| waters.at(*wheel).is_some()) {
-            Some(wheel) => stirred.wade(entity, wheel, velocity.length()),
-            None => _ = stirred.last.remove(&entity),
-        }
-    }
-    let near = |rider: &Vec3| rider.distance_squared(eye.translation);
-    stirred.riders.sort_by(|a, b| near(a).total_cmp(&near(b)));
-}
-
 /// A smaller change of the weather is not seen, and costs an upload.
 const SMALLEST_CHANGE: f32 = 0.004;
 
-/// Moves the water of the puddles as the weather, the wheels and the tier ask for.
+/// Shows the weather, the waves and the mirror on the water of the puddles and of the road.
 fn show(
     air: Res<Air>,
-    (stirred, mirror): (Res<Stirred>, Res<Mirror>),
-    pools: Res<Pools>,
-    mut materials: ResMut<Assets<Pool>>,
+    (basin, mirror, riders): (Option<Res<Basin>>, Res<Mirror>, Res<Riders>),
+    (pools, earth): (Res<Pools>, Res<Earth>),
+    mut puddles: ResMut<Assets<Pool>>,
+    mut grounds: ResMut<Assets<Wet>>,
 ) {
     let whole = |share: f32| (share / SMALLEST_CHANGE).round() * SMALLEST_CHANGE;
-    let mut next = Surface {
+    let gloss = Gloss {
+        span: basin.as_ref().map_or(0.0, |basin| basin.waves.span()),
+        mirrors: f32::from(u8::from(mirror.level.is_some())),
+        level: mirror.level.unwrap_or_default(),
+        unused: 0.0,
+    };
+    let waves = basin.map(|basin| basin.picture.clone());
+    let mut surface = Surface {
         rain: whole(air.rain()),
         wind: whole(air.wind()),
         fine: f32::from(u8::from(mirror.is_on)),
-        mirrors: f32::from(u8::from(mirror.level.is_some())),
-        level: mirror.level.unwrap_or_default(),
+        riders_used: riders.0.len() as f32,
         ..default()
     };
-    stirred.write(&mut next);
-    let Some(now) = materials.get(&pools.material).map(|pool| &pool.extension) else { return };
-    if (now.surface != next || now.mirror != mirror.picture)
-        && let Some(mut pool) = materials.get_mut(&pools.material)
+    // The real mirror shows the riders by itself.
+    if mirror.level.is_none() {
+        for (place, rider) in surface.riders.iter_mut().zip(&riders.0) {
+            *place = rider.extend(0.0);
+        }
+    }
+    let next = Ripples { surface, gloss, mirror: mirror.picture.clone(), waves };
+    if puddles.get(&pools.material).is_some_and(|pool| pool.extension != next)
+        && let Some(mut pool) = puddles.get_mut(&pools.material)
     {
-        pool.extension = Ripples { surface: next, mirror: mirror.picture.clone() };
+        pool.extension = next.clone();
+    }
+    let is_new = |ground: &Wet| {
+        let ground = &ground.extension;
+        ground.gloss != next.gloss || ground.waves != next.waves || ground.mirror != next.mirror
+    };
+    if grounds.get(&earth.0).is_some_and(is_new)
+        && let Some(mut ground) = grounds.get_mut(&earth.0)
+    {
+        let ground = &mut ground.extension;
+        (ground.gloss, ground.waves, ground.mirror) = (next.gloss, next.waves, next.mirror);
     }
 }
 
@@ -267,60 +249,50 @@ impl Plugin for WaterPlugin {
         } else {
             app.init_resource::<Assets<Pool>>();
         }
-        app.add_plugins(MirrorPlugin)
-            .init_resource::<Stirred>()
-            .add_systems(Update, (choose, push, show).chain().after(sky::light_the_street));
+        app.add_plugins((MirrorPlugin, StirPlugin)).init_resource::<Riders>().add_systems(
+            Update,
+            (choose, fill, ripple, find_riders, show).chain().after(sky::light_the_street),
+        );
     }
 }
 
 #[cfg(test)]
 mod tests {
+    use bevy::ecs::system::RunSystemOnce;
+
     use super::*;
-
-    const BIKE: Entity = Entity::PLACEHOLDER;
+    use crate::weather::Wetness;
 
     #[test]
-    fn a_puddle_covers_its_oval_and_no_corner() {
-        let puddle = Transform::from_xyz(5.0, 0.0, -10.0).with_scale(Vec3::new(0.5, 1.0, 0.5));
-        assert!(covers(&puddle, Vec2::new(5.6, -10.0)));
-        assert!(!covers(&puddle, Vec2::new(5.7, -10.9)));
-        assert!(!covers(&puddle, Vec2::new(5.0, -12.0)));
+    fn a_pig_dents_the_water_more_than_a_muzzle() {
+        let (muzzle, pig) = (dent(0.15), dent(0.9));
+        assert!(pig.0 > 2.0 * muzzle.0 && pig.1 > 3.0 * muzzle.1);
+        assert_eq!(dent(7.0), dent(1.0));
+    }
+
+    /// Whether the picture of the water still shows no wave after something touched it here.
+    fn is_flat_after(at: Vec2, wetness: f32) -> bool {
+        let mut world = World::new();
+        world.init_resource::<Assets<Image>>();
+        world.init_resource::<Messages<Stirs>>();
+        world.insert_resource(Wetness(wetness));
+        let mut time = Time::<()>::default();
+        time.advance_by(std::time::Duration::from_millis(50));
+        world.insert_resource(time);
+        world.spawn((Camera3d::default(), Transform::from_xyz(0.0, 4.0, AHEAD)));
+        world.run_system_once(fill).unwrap();
+        world.write_message(Stirs { at, strength: 0.4 });
+        world.run_system_once(ripple).unwrap();
+        let picture = &world.resource::<Basin>().picture;
+        let image = world.resource::<Assets<Image>>().get(picture).unwrap();
+        let pixels = image.data.as_ref().unwrap();
+        pixels.chunks_exact(4).all(|pixel| pixel == [128, 128, 0, 255])
     }
 
     #[test]
-    fn a_wheel_that_rolls_leaves_rings_and_a_faster_one_pushes_harder() {
-        let mut stirred = Stirred::default();
-        for step in 0..10 {
-            stirred.wade(BIKE, Vec2::X * step as f32 * 0.2, 2.0);
-        }
-        assert!((4..=6).contains(&stirred.pushes.len()), "{:?}", stirred.pushes);
-        let slow = stirred.pushes[0].strength;
-        stirred.wade(BIKE, Vec2::X * 9.0, 12.0);
-        assert!(stirred.pushes.back().unwrap().strength > 1.5 * slow);
-    }
-
-    #[test]
-    fn a_bike_that_stands_in_the_water_shakes_it_and_the_rings_go_away() {
-        let mut stirred = Stirred::default();
-        for _ in 0..60 {
-            stirred.pass(0.05);
-            stirred.wade(BIKE, Vec2::ZERO, 0.0);
-        }
-        assert!((3..=5).contains(&stirred.pushes.len()), "{:?}", stirred.pushes);
-        stirred.pass(RING_LIFE);
-        assert!(stirred.pushes.is_empty());
-    }
-
-    #[test]
-    fn the_water_never_remembers_more_than_the_shader_reads() {
-        let mut stirred = Stirred::default();
-        for step in 0..100 {
-            stirred.wade(BIKE, Vec2::X * step as f32, 5.0);
-        }
-        stirred.riders = vec![Vec3::ONE; 9];
-        let mut surface = Surface::default();
-        stirred.write(&mut surface);
-        assert_eq!((surface.rings_used, surface.riders_used), (RINGS as f32, RIDERS as f32));
-        assert!((surface.rings[RINGS - 1].x - 99.0).abs() < 0.3);
+    fn only_water_moves_when_something_touches_it() {
+        assert!(is_flat_after(Vec2::ZERO, 0.0));
+        assert!(!is_flat_after(Vec2::ZERO, 1.0));
+        assert!(is_flat_after(Vec2::X * 40.0, 1.0));
     }
 }

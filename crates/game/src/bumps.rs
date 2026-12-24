@@ -15,6 +15,7 @@ use bevy::{
 use crate::{
     ground::{Shape, Town},
     ground_look::PAINTED,
+    mirror::not_mirrored,
     view::{Earth, matte, show_slope},
 };
 
@@ -114,11 +115,13 @@ pub(crate) fn dress(
                 Mesh3d(hump.clone()),
                 MeshMaterial3d(earth.0.clone()),
                 NotShadowCaster,
+                not_mirrored(),
             )),
             BumpKind::Laid => bump_look.insert((
                 Mesh3d(blocks.clone()),
                 MeshMaterial3d(rubber.clone()),
                 NotShadowCaster,
+                not_mirrored(),
             )),
         };
     }

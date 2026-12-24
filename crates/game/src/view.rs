@@ -767,7 +767,7 @@ fn join_the_far_look(
 
 /// How far the mesh of a puddle reaches beyond its usual shore. `water.wesl` cuts an uneven shore
 /// out of it, which is as large as the puddle on average.
-const SHORE: f32 = 1.2;
+const SHORE: f32 = 1.28;
 
 /// Water lying on the road: it is 1 cm above its level, so the water and the
 /// ground never flicker.

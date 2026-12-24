@@ -26,14 +26,20 @@ anti-aliasing off.
 The evening casts shadows from 16:00 until the sun sets at 18:30.
 The moon and the lamps cast none. The browser draws one cascade at most.
 
-Every level shows the wet street, the dust, and puddles with waves, mud and rings. A bike throws the
-water of a puddle to both sides, and leaves waves and foam behind it. The rules of the weather are the
-same on all of them.
+Every level shows the same water: muddy puddles, water in the ruts of a wet street, and rings of rain.
+Wheels, feet and hooves push it, and their waves run out and meet each other. The rules of the weather
+are the same on all of them.
 
-From Medium up, the water has finer waves and mirrors the real street and its riders. While a puddle
-is within 32 metres ahead, the game draws the street a second time, from below. That picture has no
-ground, no grass and no shadows. On Least and Light, the water mirrors the colour of the sky and the dark shape
-of a rider.
+| Level | Moving water around the player | What the water mirrors |
+|---|---|---|
+| Least and Light | 128 by 128 cells of 10 cm | The sky. In a puddle, also the dark shape of a rider |
+| Medium and up | 256 by 256 cells of 6 cm | The real street and its riders, up to 32 m away |
+
+For the real mirror, the game draws the street a second time, from below. It does so while a puddle is
+close or the street is flooded. That picture has no ground, no grass and no shadows.
+
+To make something stir the water, send `Stirs`, or give it `Wades` when it walks. Both are in
+`crates/game/src/stir.rs`.
 
 On Least and Light, the people, the animals and the handcart that cross the street are plain shapes
 beyond 40 metres. Nearer, light copies with about half the triangles show everyone but the goats and
