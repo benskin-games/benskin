@@ -97,6 +97,17 @@ impl Model {
         }
     }
 
+    /// Its file on this tier. On the lowest one, those who come as a herd or beside something heavy
+    /// have fewer triangles.
+    #[must_use]
+    pub fn file_on(self, tier: Option<Quality>) -> &'static str {
+        match self {
+            Self::Zebu if tier == Some(Quality::Low) => "models/zebu-light.glb",
+            Self::Pusher if tier == Some(Quality::Low) => "models/handcart-pusher-light.glb",
+            _ => self.file(),
+        }
+    }
+
     /// The textures of its other coats. Coat 0 is the one in the file.
     fn coats(self) -> &'static [&'static str] {
         match self {
@@ -236,6 +247,7 @@ pub struct Shown {
 
 /// A loaded file, with its movements.
 struct Ready {
+    file: AssetId<Gltf>,
     scene: Handle<WorldAsset>,
     graph: Handle<AnimationGraph>,
     movements: HashMap<&'static str, AnimationNodeIndex>,
@@ -269,6 +281,10 @@ impl Plugin for WalkingPlugin {
         app.init_resource::<Models>()
             .add_systems(Startup, load)
             .add_systems(
+                Update,
+                load.run_if(resource_exists_and_changed::<QualityChoice>).before(prepare),
+            )
+            .add_systems(
                 FixedUpdate,
                 measure.after(crossing::cross).after(stay_on_the_ground).after(runaway::run),
             )
@@ -290,8 +306,10 @@ impl Plugin for WalkingPlugin {
     }
 }
 
-fn load(assets: Res<AssetServer>, mut models: ResMut<Models>) {
-    models.files = Model::all().map(|model| (model, assets.load(model.file()))).collect();
+/// Asks for the files of this tier. A model keeps the file of the last tier until its own is there.
+fn load(assets: Res<AssetServer>, tier: Option<Res<QualityChoice>>, mut models: ResMut<Models>) {
+    let tier = tier.map(|tier| tier.0);
+    models.files = Model::all().map(|model| (model, assets.load(model.file_on(tier)))).collect();
 }
 
 fn tell_what_is_missing(mut failures: MessageReader<AssetLoadFailedEvent<Gltf>>) {
@@ -309,12 +327,16 @@ fn prepare(
     files: Res<Assets<Gltf>>,
     mut graphs: ResMut<Assets<AnimationGraph>>,
 ) {
-    if models.ready.len() == models.files.len() {
+    let is_done = models
+        .files
+        .iter()
+        .all(|(model, file)| models.ready.get(model).is_some_and(|it| it.file == file.id()));
+    if is_done {
         return;
     }
     let Models { files: handles, ready, .. } = &mut *models;
     for (&model, handle) in handles.iter() {
-        if ready.contains_key(&model) {
+        if ready.get(&model).is_some_and(|it| it.file == handle.id()) {
             continue;
         }
         let Some(file) = files.get(handle) else { continue };
@@ -332,7 +354,8 @@ fn prepare(
                 Some((name, graph.add_clip(clip, 1.0, graph.root)))
             })
             .collect();
-        ready.insert(model, Ready { scene, graph: graphs.add(graph), movements });
+        ready
+            .insert(model, Ready { file: handle.id(), scene, graph: graphs.add(graph), movements });
     }
 }
 
@@ -362,12 +385,22 @@ fn show_goats(
     }
 }
 
-type NotShown = (Without<WorldAssetRoot>, With<Model>);
-
-fn show(mut commands: Commands, models: Res<Models>, waiting: Query<(Entity, &Model), NotShown>) {
-    for (entity, model) in &waiting {
+/// Gives each model its scene, and another one when the tier changes its file.
+fn show(
+    mut commands: Commands,
+    models: Res<Models>,
+    all: Query<(Entity, &Model, Option<&WorldAssetRoot>)>,
+) {
+    for (entity, model, scene) in &all {
         let Some(ready) = models.ready.get(model) else { continue };
-        commands.entity(entity).insert(WorldAssetRoot(ready.scene.clone())).observe(bring_to_life);
+        if scene.is_some_and(|scene| scene.0 == ready.scene) {
+            continue;
+        }
+        let mut shown = commands.entity(entity);
+        shown.remove::<Shown>().insert(WorldAssetRoot(ready.scene.clone()));
+        if scene.is_none() {
+            shown.observe(bring_to_life);
+        }
     }
 }
 
