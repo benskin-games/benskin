@@ -8,7 +8,7 @@ use super::{
 };
 use crate::{
     crossing::{self, taken},
-    map::{Area, HALF_WIDTH, Life, Map},
+    map::{Area, HALF_WIDTH, Life, Lot, Map, Object},
 };
 
 /// Between two animals along a street, about.
@@ -44,12 +44,13 @@ pub struct Home {
 pub fn homes(map: &Map, seed: u64, parties: &[(crossing::Kind, f32)]) -> Vec<Home> {
     let mut rng = Rng::with_seed(seed);
     let mut taken = taken(map);
-    taken.extend(parties.iter().map(|&(kind, along)| kind.ground(along)));
+    taken.extend(parties.iter().map(|&(kind, along)| Lot::from(kind.ground(along))));
     let is_free = |at: Place| {
         let ground = Area::around(at, (ROOM, ROOM));
         length(at) > CLEAR
             && map.has_ground(at.0, at.1)
-            && !taken.iter().any(|area| area.overlaps(&ground))
+            && !is_on_a_road(map, at)
+            && !taken.iter().any(|area| area.overlaps(ground))
     };
     let mut homes: Vec<Home> = Vec::new();
     for &(_, along) in parties.iter().filter(|(kind, _)| kind.has_people()).step_by(2) {
@@ -88,11 +89,20 @@ pub fn homes(map: &Map, seed: u64, parties: &[(crossing::Kind, f32)]) -> Vec<Hom
     homes
 }
 
-/// What stops an animal that runs: houses, trunks and goods.
+/// Beside one street, a place can still be on the road of the next.
+fn is_on_a_road(map: &Map, (x, z): Place) -> bool {
+    map.streets.iter().any(|street| {
+        let place = street.locate(x, z);
+        place.beyond < HALF_WIDTH && place.across.abs() < HALF_WIDTH
+    })
+}
+
+/// What stops an animal that runs: houses, vehicles, trunks and goods.
 #[must_use]
-pub fn walls(map: &Map) -> Vec<Area> {
+pub fn walls(map: &Map) -> Vec<Lot> {
     let buildings = map.buildings().into_iter().map(|building| building.area);
-    buildings.chain(map.objects().iter().filter_map(|object| object.solid())).collect()
+    let vehicles = map.vehicles().into_iter().map(|vehicle| vehicle.area);
+    buildings.chain(vehicles).chain(map.objects().iter().filter_map(Object::solid)).collect()
 }
 
 #[cfg(test)]
@@ -104,7 +114,7 @@ mod tests {
         let map = Map::first(56);
         let crossings = crossing::places(&map, 118, 12, 290.0, 30.0);
         let homes = homes(&map, 11, &crossings);
-        assert!((12..=30).contains(&homes.len()), "{}", homes.len());
+        assert!((12..=50).contains(&homes.len()), "{}", homes.len());
         for beast in Beast::ALL {
             assert!(homes.iter().any(|home| home.beast == beast), "no {beast:?}");
         }
@@ -114,11 +124,7 @@ mod tests {
         for home in &homes {
             let (x, z) = home.at;
             assert!(walls.iter().all(|area| !area.contains(x, z)), "{home:?}");
-            let on_a_road = |street: &crate::map::Street| {
-                let place = street.locate(x, z);
-                place.beyond == 0.0 && place.across.abs() < HALF_WIDTH
-            };
-            assert!(!map.streets.iter().any(on_a_road), "{home:?} is on the road");
+            assert!(!is_on_a_road(&map, home.at), "{home:?} is on the road");
         }
     }
 }

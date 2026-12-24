@@ -9,6 +9,7 @@ pub mod bench;
 pub mod bike;
 pub mod bike_motion;
 pub mod bike_view;
+mod bounce;
 pub mod breakage;
 pub mod bumps;
 pub mod camera;
@@ -22,16 +23,19 @@ pub mod coats;
 pub mod crossing;
 pub mod crossing_view;
 pub mod daylight;
+mod dome;
 pub mod driver_view;
 pub mod edge;
 pub mod first_start;
 pub mod frame_log;
 pub mod fullscreen;
+mod glow;
 pub mod graphics;
 pub mod ground;
 mod ground_look;
 pub mod hazard;
 pub mod hud;
+pub mod kit_view;
 pub mod lamps;
 pub mod look;
 pub mod mini_map;
@@ -58,6 +62,7 @@ pub mod showers;
 pub mod sign;
 pub mod sky;
 pub mod soak;
+pub mod sound;
 mod soup;
 pub mod speech;
 pub mod speech_bubble;
@@ -123,7 +128,7 @@ pub fn add_game_plugins(app: &mut App, store: impl quality::QualityStore) {
     app.add_plugins((
         SimulationPlugin,
         view::ViewPlugin,
-        bike_view::BikeViewPlugin,
+        (bike_view::BikeViewPlugin, kit_view::KitViewPlugin),
         bike_motion::BikeMotionPlugin,
         breakage::BreakageViewPlugin,
         clouds::CloudsViewPlugin,
