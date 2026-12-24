@@ -1,11 +1,10 @@
-//! The settings page: the camera, the picture, the look, the thumbs and the language. It stops the
-//! ride, and the street stays in sight beside it, so that the player sees each camera as they
-//! choose it.
+//! The settings page: the camera, the picture, the look, the thumbs and the language. It is a rail
+//! on the left, so that the player sees each camera as they choose it, or the whole screen when
+//! the game fills the screen.
 //!
-//! A finger, the mouse, the keyboard and a gamepad all work. The button that opens the page shows
-//! only while the bike has stopped, so that nothing covers the street during a ride.
+//! It opens at any time, with a finger, the mouse, the keyboard or a gamepad. The ride goes on
+//! behind it without the player's hands: whoever reads the settings in the traffic pays for it.
 
-use avian3d::prelude::LinearVelocity;
 use benskin_sim::{on_foot::Push, quality::Quality, story::Language};
 use bevy::{
     ecs::system::SystemParam,
@@ -16,8 +15,9 @@ use bevy::{
 };
 
 use crate::{
-    bike::{Bike, Controls},
+    bike::Controls,
     camera::{CAMERA_KEY, CameraMode},
+    fullscreen::Fullscreen,
     look::{Captured, LookChoice, LookInput, LookSettings},
     on_foot::{ChangeSeat, Steps},
     quality::QualityPicker,
@@ -35,9 +35,13 @@ pub(crate) const TITLE_FONT: &str = "fonts/Baloo2-Bold.ttf";
 const THUMB: f32 = 44.0;
 /// The rows grow up to this height on a high screen.
 const HIGHEST_ROW: f32 = 60.0;
+/// A screen too low for rows of this height goes without the row of the full screen.
+const LOWEST_ROW: f32 = 43.0;
 const HEADER: f32 = 48.0;
 const PADDING: f32 = 6.0;
 const WIDTH: f32 = 420.0;
+/// How wide the rows become on a page that covers the screen.
+const WIDEST: f32 = 640.0;
 /// Room for a notch or a rounded corner, on a screen that is wide enough to have one at its side.
 const NOTCH: f32 = 60.0;
 const WITH_NOTCH: f32 = 700.0;
@@ -46,10 +50,7 @@ const SIDE: f32 = 12.0;
 /// The page leaves the bike in the middle when it covers more than this share of the width.
 const TOO_WIDE: f32 = 0.8;
 
-/// A bike slower than this has stopped, in metres per second.
-const STOPPED: f32 = 0.1;
-
-/// What lies over the street. All but the ride itself stop the ride.
+/// What lies over the street. The map and the first start stop the ride.
 #[derive(Debug, Clone, Copy, Default, PartialEq, Eq)]
 enum Shows {
     #[default]
@@ -67,7 +68,11 @@ pub struct Page {
     shows: Shows,
     /// The finger or the mouse button that closed the page is still down. It must not ride.
     held: bool,
+    /// The player has not answered the first start yet: the ride waits, also behind the settings.
+    first: bool,
     chosen: usize,
+    /// Whether the page has the row of the full screen.
+    fullscreen: bool,
     /// Share of the width of the screen that the open page covers.
     wide: f32,
 }
@@ -88,15 +93,41 @@ impl Page {
     /// Whether the player still picks a tier for the first ride.
     #[must_use]
     pub fn asks_first(&self) -> bool {
-        self.shows == Shows::FirstStart
+        self.first
     }
 
     pub(crate) fn ask_first(&mut self) {
         self.shows = Shows::FirstStart;
+        self.first = true;
+    }
+
+    /// Whether the choice of the first start is what the player sees.
+    pub(crate) fn shows_first_start(&self) -> bool {
+        self.shows == Shows::FirstStart
+    }
+
+    fn covers_the_ride(&self) -> bool {
+        self.shows != Shows::Ride
     }
 
     fn stops_the_ride(&self) -> bool {
-        self.shows != Shows::Ride
+        self.first || self.shows_map()
+    }
+
+    /// Goes back to what the player saw before the settings, or to the ride.
+    fn close(&mut self) {
+        if self.is_open() && self.first {
+            self.shows = Shows::FirstStart;
+        } else {
+            self.shows = Shows::Ride;
+            self.first = false;
+        }
+    }
+
+    /// The row that many rows below the chosen one, without those that do not show.
+    fn below(&self, rows: usize) -> usize {
+        let next = (self.chosen + rows) % Row::ALL.len();
+        if Row::ALL[next].shows(self.fullscreen) { next } else { (next + rows) % Row::ALL.len() }
     }
 
     /// The share of the width of the screen that the page takes from the bike.
@@ -107,7 +138,7 @@ impl Page {
 
 /// Whether the player's hands ride the bike: not on the page, nor without one.
 pub(crate) fn riding(page: Option<Res<Page>>) -> bool {
-    page.is_none_or(|page| !page.stops_the_ride() && !page.held)
+    page.is_none_or(|page| !page.covers_the_ride() && !page.held)
 }
 
 /// One setting of the page.
@@ -115,6 +146,7 @@ pub(crate) fn riding(page: Option<Res<Page>>) -> bool {
 enum Row {
     Camera,
     Picture,
+    Fullscreen,
     LookSpeed,
     LookUp,
     Thumbs,
@@ -122,13 +154,26 @@ enum Row {
 }
 
 impl Row {
-    const ALL: [Self; 6] =
-        [Self::Camera, Self::Picture, Self::LookSpeed, Self::LookUp, Self::Thumbs, Self::Language];
+    const ALL: [Self; 7] = [
+        Self::Camera,
+        Self::Picture,
+        Self::Fullscreen,
+        Self::LookSpeed,
+        Self::LookUp,
+        Self::Thumbs,
+        Self::Language,
+    ];
+
+    /// Whether the page has this row, with or without the row of the full screen.
+    fn shows(self, fullscreen: bool) -> bool {
+        self != Self::Fullscreen || fullscreen
+    }
 
     fn label(self, language: Language) -> &'static str {
         let (french, english) = match self {
             Self::Camera => ("Caméra", "Camera"),
             Self::Picture => ("Image", "Picture"),
+            Self::Fullscreen => ("Plein écran", "Full screen"),
             Self::LookSpeed => ("Vitesse du regard", "Look speed"),
             Self::LookUp => ("Haut et bas", "Up and down"),
             Self::Thumbs => ("Pouces", "Thumbs"),
@@ -176,6 +221,8 @@ pub(crate) fn quality_name(quality: Quality, language: Language) -> &'static str
 struct Choices<'w> {
     camera: ResMut<'w, CameraMode>,
     quality: QualityPicker<'w>,
+    /// Only on a device that has both a window and a full screen.
+    fullscreen: Option<ResMut<'w, Fullscreen>>,
     look: LookChoice<'w>,
     halves: ResMut<'w, Halves>,
     language: ResMut<'w, Spoken>,
@@ -188,6 +235,10 @@ impl Choices<'_> {
         match row {
             Row::Camera => camera_name(*self.camera, language).into(),
             Row::Picture => quality_name(self.quality.now(), language).into(),
+            Row::Fullscreen if self.fullscreen.as_ref().is_some_and(|full| full.0) => {
+                name("Oui", "On")
+            }
+            Row::Fullscreen => name("Non", "Off"),
             // A space that does not break, as French asks for.
             Row::LookSpeed => format!("{:.0}\u{a0}%", self.look.now().speed * 100.0),
             Row::LookUp if self.look.now().invert_vertical => name("Inversé", "Inverted"),
@@ -205,6 +256,11 @@ impl Choices<'_> {
             Row::Picture => {
                 let next = beside(&Quality::ALL, self.quality.now(), forward);
                 self.quality.choose(next);
+            }
+            Row::Fullscreen => {
+                if let Some(fullscreen) = &mut self.fullscreen {
+                    fullscreen.0 = !fullscreen.0;
+                }
             }
             Row::LookSpeed => {
                 let next = self.look.now().beside(forward);
@@ -248,6 +304,9 @@ pub enum Press {
 /// The whole page.
 #[derive(Component)]
 struct Panel;
+/// The button at the top right that opens the page.
+#[derive(Component)]
+struct Opener;
 /// The line of one setting.
 #[derive(Component)]
 struct Line(usize);
@@ -278,8 +337,8 @@ impl Plugin for SettingsPagePlugin {
     }
 }
 
-fn page_shown(page: Res<Page>, bikes: Query<(), (With<Bike>, Changed<LinearVelocity>)>) -> bool {
-    page.stops_the_ride() || page.is_changed() || !bikes.is_empty()
+fn page_shown(page: Res<Page>) -> bool {
+    page.is_open() || page.is_changed()
 }
 
 /// A button with words, as high as a thumb needs.
@@ -307,12 +366,13 @@ fn build_page(mut commands: Commands, assets: Res<AssetServer>) {
         ..default()
     };
 
-    // Two bars, for a pause.
+    // Three lines, for a menu: the ride does not pause.
     let bar = || {
-        let node = Node { width: px(5), height: px(18), ..default() };
+        let node = Node { width: px(20), height: px(3), ..default() };
         (node, BackgroundColor(CREAM))
     };
     commands.spawn((
+        Opener,
         Press::Open,
         Name::new("Settings button"),
         Node {
@@ -320,13 +380,13 @@ fn build_page(mut commands: Commands, assets: Res<AssetServer>) {
             top: px(SIDE),
             width: px(THUMB),
             height: px(THUMB),
-            column_gap: px(6),
+            flex_direction: FlexDirection::Column,
+            row_gap: px(5),
             border_radius: BorderRadius::all(px(8)),
             ..centered.clone()
         },
         BackgroundColor(CHARCOAL.with_alpha(0.7)),
-        Visibility::Hidden,
-        children![bar(), bar()],
+        children![bar(), bar(), bar()],
     ));
 
     let page = commands
@@ -345,6 +405,7 @@ fn build_page(mut commands: Commands, assets: Res<AssetServer>) {
             children![(
                 Node {
                     height: px(HEADER),
+                    flex_shrink: 0.0,
                     align_items: AlignItems::Center,
                     justify_content: JustifyContent::SpaceBetween,
                     ..default()
@@ -380,6 +441,7 @@ fn build_page(mut commands: Commands, assets: Res<AssetServer>) {
             ChildOf(page),
             Node {
                 flex_grow: 1.0,
+                max_height: px(HIGHEST_ROW),
                 align_items: AlignItems::Center,
                 padding: UiRect::left(px(10)),
                 border_radius: BorderRadius::all(px(8)),
@@ -407,35 +469,56 @@ pub(crate) fn side(width: f32) -> f32 {
     if width >= WITH_NOTCH { NOTCH } else { SIDE }
 }
 
-/// Width and height of the page on a screen of this size.
-fn page_size(screen: Vec2) -> Vec2 {
-    let width = (side(screen.x) + WIDTH + PADDING).min(screen.x);
-    let highest = HEADER + 2.0 * PADDING + HIGHEST_ROW * Row::ALL.len() as f32;
-    Vec2::new(width, highest.min(screen.y))
+/// Width of the page on a screen this wide, and the room on its left and on its right.
+fn page_width(screen: f32, whole: bool) -> (f32, f32, f32) {
+    if whole {
+        let beside = side(screen).max((screen - WIDEST) / 2.0);
+        (screen, beside, beside)
+    } else {
+        ((side(screen) + WIDTH + PADDING).min(screen), side(screen), PADDING)
+    }
 }
 
-/// Fits the page and the button to the screen.
+/// Whether a screen this high has room for every row.
+fn fits_every_row(height: f32) -> bool {
+    height >= HEADER + 2.0 * PADDING + LOWEST_ROW * Row::ALL.len() as f32
+}
+
+type OnlyLines = (Without<Panel>, Without<Opener>);
+
+/// Fits the page and the button to the screen: a rail, or the whole of it.
 fn fit(
     window: Single<&Window, (With<PrimaryWindow>, Changed<Window>)>,
     mut page: ResMut<Page>,
+    fullscreen: Option<Res<Fullscreen>>,
     mut panel: Single<&mut Node, With<Panel>>,
-    mut buttons: Query<(&Press, &mut Node), Without<Panel>>,
+    mut opener: Single<&mut Node, (With<Opener>, Without<Panel>)>,
+    mut lines: Query<(&Line, &mut Node), OnlyLines>,
 ) {
-    let size = page_size(window.size());
-    let side = side(window.width());
-    let wide = size.x / window.width().max(1.0);
+    let whole = fullscreen.as_ref().is_some_and(|wanted| wanted.0);
+    let fullscreen = fullscreen.is_some() && fits_every_row(window.height());
+    if page.fullscreen != fullscreen {
+        page.fullscreen = fullscreen;
+    }
+    if !Row::ALL[page.chosen].shows(fullscreen) {
+        page.chosen = 0;
+    }
+    for (line, mut node) in &mut lines {
+        node.display =
+            if Row::ALL[line.0].shows(fullscreen) { Display::Flex } else { Display::None };
+    }
+    let (width, left, right) = page_width(window.width(), whole);
+    let wide = width / window.width().max(1.0);
     if page.wide != wide {
         page.wide = wide;
     }
-    panel.width = px(size.x);
-    panel.height = px(size.y);
+    panel.width = px(width);
+    panel.height = px(window.height());
     panel.padding =
-        UiRect { left: px(side), right: px(PADDING), top: px(PADDING), bottom: px(PADDING) };
-    for (press, mut node) in &mut buttons {
-        if *press == Press::Open {
-            node.right = px(side);
-        }
-    }
+        UiRect { left: px(left), right: px(right), top: px(PADDING), bottom: px(PADDING) };
+    // The rows of a screen that is higher than they need stay together, in its middle.
+    panel.justify_content = if whole { JustifyContent::Center } else { JustifyContent::Start };
+    opener.right = px(side(window.width()));
 }
 
 /// Something the player asks the page.
@@ -472,12 +555,14 @@ fn ask_of_buttons(page: &Page, keys: &ButtonInput<KeyCode>, pads: &[&Gamepad]) -
     };
     let closes = |pressed, buttons| asks(pressed, buttons).then_some(Ask::Press(Press::Close));
     match page.shows {
-        Shows::FirstStart => closes(&[Enter, Space, Escape], &[Start, South]).or_else(turn),
+        Shows::FirstStart if asks(&[Escape, KeyP], &[Select]) => Some(Ask::Press(Press::Open)),
+        Shows::FirstStart => closes(&[Enter, Space], &[Start, South]).or_else(turn),
         _ if asks(&[CAMERA_KEY], &[Select]) => Some(Ask::NextCamera),
         Shows::Ride if asks(&[KeyM], &[DPadUp]) => Some(Ask::Press(Press::OpenMap)),
         Shows::Ride if asks(&[KeyE], &[North]) => Some(Ask::Press(Press::ChangeSeat)),
         Shows::Ride => asks(&[Escape, KeyP], &[Start]).then_some(Ask::Press(Press::Open)),
-        Shows::Map => closes(&[Escape, KeyP, KeyM, Enter], &[Start, East, DPadUp]),
+        Shows::Map if asks(&[KeyP], &[Start]) => Some(Ask::Press(Press::Open)),
+        Shows::Map => closes(&[Escape, KeyM, Enter], &[East, DPadUp]),
         Shows::Settings if asks(&[ArrowDown, KeyS], &[DPadDown]) => Some(Ask::Down(1)),
         Shows::Settings if asks(&[ArrowUp, KeyW], &[DPadUp]) => Some(Ask::Down(Row::ALL.len() - 1)),
         Shows::Settings => closes(&[Escape, KeyP, Enter], &[Start, East]).or_else(turn),
@@ -523,9 +608,10 @@ fn drive(
     let asks: Vec<_> = pressed.chain(ask_of_buttons(&page, &keys, &pads)).collect();
     for ask in asks {
         match ask {
-            Ask::Press(press @ (Press::Open | Press::OpenMap)) if !page.stops_the_ride() => {
+            Ask::Press(press @ (Press::Open | Press::OpenMap))
+                if !page.covers_the_ride() || press == Press::Open && !page.is_open() =>
+            {
                 page.shows = if press == Press::Open { Shows::Settings } else { Shows::Map };
-                clock.pause();
                 // The page takes the hands off the bike and frees the mouse.
                 *controls = Controls::default();
                 steps.0 = Push::default();
@@ -534,65 +620,66 @@ fn drive(
                 cursor.grab_mode = CursorGrabMode::None;
                 cursor.visible = true;
             }
-            Ask::Press(Press::ChangeSeat) if !page.stops_the_ride() => {
+            Ask::Press(Press::ChangeSeat) if !page.covers_the_ride() => {
                 seats.write(ChangeSeat);
                 // The finger on the button neither rides nor walks.
                 page.held = !resting;
                 *controls = Controls::default();
                 steps.0 = Push::default();
             }
-            Ask::Press(Press::Close) if page.stops_the_ride() => {
-                if page.asks_first() {
+            Ask::Press(Press::Close) if page.covers_the_ride() => {
+                if page.shows_first_start() {
                     // The first start asks only once, also a player who keeps the suggested tier.
                     let kept = choices.quality.now();
                     choices.quality.choose(kept);
                 }
-                page.shows = Shows::Ride;
+                page.close();
                 page.held = !resting;
-                clock.unpause();
             }
             Ask::Press(Press::Change { row, forward }) if page.is_open() => {
                 page.chosen = row;
                 choices.change(Row::ALL[row], forward);
             }
-            Ask::Press(Press::Pick(quality)) if page.asks_first() => {
+            Ask::Press(Press::Pick(quality)) if page.shows_first_start() => {
                 choices.quality.choose(quality);
             }
-            Ask::Press(Press::OtherLanguage) if page.asks_first() => {
+            Ask::Press(Press::OtherLanguage) if page.shows_first_start() => {
                 choices.change(Row::Language, true);
             }
-            Ask::Turn { forward } if page.asks_first() => choices.change(Row::Picture, forward),
-            Ask::Down(rows) => page.chosen = (page.chosen + rows) % Row::ALL.len(),
+            Ask::Turn { forward } if page.shows_first_start() => {
+                choices.change(Row::Picture, forward)
+            }
+            Ask::Down(rows) => page.chosen = page.below(rows),
             Ask::Turn { forward } => choices.change(Row::ALL[page.chosen], forward),
             Ask::NextCamera => *choices.camera = choices.camera.next(),
             Ask::Press(_) => {}
         }
-    }
-}
-
-/// Shows the page, or the button that opens it while the bike has stopped.
-fn show(
-    page: Res<Page>,
-    bike: Option<Single<&LinearVelocity, With<Bike>>>,
-    mut panel: Single<&mut Visibility, With<Panel>>,
-    mut buttons: Query<(&Press, &mut Visibility), Without<Panel>>,
-) {
-    let seen = |yes| if yes { Visibility::Inherited } else { Visibility::Hidden };
-    panel.set_if_neq(seen(page.is_open()));
-    let stopped = bike.is_none_or(|speed| speed.length() < STOPPED);
-    for (press, mut visibility) in &mut buttons {
-        if *press == Press::Open {
-            visibility.set_if_neq(seen(stopped && !page.stops_the_ride()));
+        if page.stops_the_ride() {
+            clock.pause();
+        } else {
+            clock.unpause();
         }
     }
 }
 
+/// Shows the page, or the button that opens it. The first start has its own.
+fn show(
+    page: Res<Page>,
+    mut panel: Single<&mut Visibility, With<Panel>>,
+    mut opener: Single<&mut Visibility, (With<Opener>, Without<Panel>)>,
+) {
+    let seen = |yes| if yes { Visibility::Inherited } else { Visibility::Hidden };
+    panel.set_if_neq(seen(page.is_open()));
+    opener.set_if_neq(seen(!page.is_open() && !page.shows_first_start()));
+}
+
 /// Writes the words in the language of the player, with the value of each setting.
-fn write(choices: Choices, mut texts: Query<(&Words, &mut Text)>) {
+fn write(page: Res<Page>, choices: Choices, mut texts: Query<(&Words, &mut Text)>) {
     let language = choices.language.0;
     for (words, mut text) in &mut texts {
         let now = match *words {
             Words::Title => in_language(language, "Réglages", "Settings").into(),
+            Words::Play if page.asks_first() => in_language(language, "Retour", "Back").into(),
             Words::Play => in_language(language, "Jouer", "Play").into(),
             Words::Label(row) => row.label(language).into(),
             Words::Value(row) => choices.value(row),
@@ -627,9 +714,15 @@ mod tests {
     #[test]
     fn each_row_is_high_enough_for_a_thumb_and_the_page_fits_the_screen() {
         for screen in SCREENS {
-            let size = page_size(screen);
-            assert!(size.x <= screen.x && size.y <= screen.y, "{size} on {screen}");
-            let row = (size.y - HEADER - 2.0 * PADDING) / Row::ALL.len() as f32;
+            for whole in [false, true] {
+                let (width, left, right) = page_width(screen.x, whole);
+                assert!(width <= screen.x, "{width} on {screen}");
+                let row = width - left - right;
+                assert!(row >= 336.0, "rows {row} wide on {screen}");
+            }
+            let fullscreen = fits_every_row(screen.y);
+            let rows = Row::ALL.into_iter().filter(|row| row.shows(fullscreen)).count();
+            let row = (screen.y - HEADER - 2.0 * PADDING) / rows as f32;
             assert!(row >= 43.0, "rows of {row} on {screen}");
         }
     }
@@ -637,7 +730,7 @@ mod tests {
     #[test]
     fn a_phone_held_sideways_still_shows_the_bike_beside_the_page() {
         for screen in SCREENS.into_iter().filter(|screen| screen.x > screen.y) {
-            let wide = page_size(screen).x / screen.x;
+            let wide = page_width(screen.x, false).0 / screen.x;
             assert!(
                 Page { shows: Shows::Settings, wide, ..default() }.covers() > 0.0,
                 "{wide} of {screen}"
