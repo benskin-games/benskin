@@ -198,8 +198,8 @@ with the same number. A `Lot` is the ground of a building, turned like its stree
 - For another quarter, add a `Zone` with its `Layout`, its streets, its place and its landmark in
   `layout/outskirts.rs`. Two areas of open land must not overlap, or the edge between them is drawn
   twice.
-- The map stays under 2,000 metres on each side: the picture of the ground has one texel for each
-  metre, and some phones take no larger picture than 2,048 texels.
+- The map stays under 2,000 metres on each side. The picture of the ground has one texel for each
+  metre, and some phones take no picture over 2,048 texels.
 
 The tests of `map.rs` check that every street can be reached and that the crossroads have two ways
 to them. The tests of `view.rs` check the triangles at each place in their list `PLACES`: add the

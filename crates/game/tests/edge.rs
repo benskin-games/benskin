@@ -129,7 +129,7 @@ fn can_ride_away(slant: f32) {
         // Back, then away while turning.
         app.insert_resource(Controls { throttle: -1.0, steer: 0.5 });
         let stopped = ride(&mut app, 1)[0].0;
-        let away = ride(&mut app, 300).last().unwrap().0;
+        let away = ride(&mut app, 300).last().map_or(stopped, |last| last.0);
         assert!(away.distance(stopped) > 4.0, "from {stopped} to {away}");
     }
 }
