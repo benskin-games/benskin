@@ -26,8 +26,9 @@ placeholders until the name is cleared (#10).
 7. Repeat steps 2 to 6 with the OpenGL APK.
 
 In debug and test builds, the game logs the backend and GPU at startup. Every 10 seconds it
-logs the frame time median, p99 and the share over 16.7 ms. Release builds do not force a
-backend or log frame times.
+logs the frame time median, p99 and the share over 16.7 ms. The bottom of the screen
+shows the frame rate, the slowest frame, the time of the game's own work, the quality and the
+backend. Release builds do not force a backend, log frame times or show them.
 
 ## Check the APK
 
