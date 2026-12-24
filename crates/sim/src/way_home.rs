@@ -5,7 +5,7 @@
 
 mod squares;
 
-use squares::{SQUARE, Squares};
+use squares::Squares;
 
 use crate::map::{Area, Building, BuildingKind, HALF_WIDTH, Map, Object};
 
@@ -150,7 +150,7 @@ fn length(of: Place) -> f32 {
 
 #[cfg(test)]
 mod tests {
-    use super::*;
+    use super::{squares::SQUARE, *};
 
     /// A door in the middle of each building where people live or work.
     fn ways(map: &Map) -> (Ways, Vec<Building>) {
