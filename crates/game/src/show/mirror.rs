@@ -9,7 +9,7 @@ use bevy::{
         primitives::Aabb,
         visibility::{CascadesVisibleEntities, RenderLayers, VisibilitySystems, VisibleEntities},
     },
-    core_pipeline::tonemapping::Tonemapping,
+    core_pipeline::tonemapping::{DebandDither, Tonemapping},
     light::SimulationLightSystems,
     prelude::*,
     render::{render_resource::TextureFormat, renderer::RenderDevice},
@@ -108,6 +108,7 @@ fn spawn(commands: &mut Commands, picture: Handle<Image>) {
         RenderTarget::Image(picture.into()),
         RenderLayers::from_layers(&[SEEN[0], MIRRORED]),
         Tonemapping::None,
+        DebandDither::Disabled,
         Msaa::Off,
     ));
 }

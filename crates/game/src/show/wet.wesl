@@ -4,7 +4,7 @@
 // material. `water.wesl` draws the puddles.
 
 import benskin::show::street_water::{
-    glitter, mirror_fits, mirror_place, mirrors, noise, ring, sky_in, stirred, waves_reach,
+    glitter, mirror_fits, mirror_place, mirrors, noise, overcast, ring, sky_in, stirred, waves_reach,
 };
 import bevy_pbr::render::{
     forward_io::{VertexOutput, FragmentOutput},
@@ -281,8 +281,8 @@ fn fragment(in: VertexOutput, @builtin(front_facing) is_front: bool) -> Fragment
     var damp = 0.0;
     if water.film > 0.0 {
         let low = noise(place * vec2(0.3, 0.17)).x * 0.62 + noise(place * 1.1).x * 0.24
-            + noise(place * 4.1).x * 0.09 + noise(place * 13.0).x * 0.05 + in.uv.y * 0.16
-            - sticks * 0.2;
+            + noise(place * 4.1).x * 0.11 + noise(place * 13.0).x * 0.03 + in.uv.y * 0.16
+            - sticks * 0.03;
         // Sand drinks the rain until almost nothing stands. On clay it has nowhere to go.
         let level = 1.0 - water.film * mix(0.5, 0.12, smoothstep(0.0, 1.0, drinks));
         // Far away, a pixel is wider than the shore.
@@ -310,7 +310,7 @@ fn fragment(in: VertexOutput, @builtin(front_facing) is_front: bool) -> Fragment
                 * 0.3 * near * water.rain;
         }
         pbr_input.N = normalize(mix(pbr_input.N, vec3(-tip.x, 1.0, -tip.y), stands));
-        let brown = mix(pbr_input.material.base_color.rgb, silt, clamp(0.55 + 0.4 * pushed.z, 0.0, 1.0));
+        let brown = mix(pbr_input.material.base_color.rgb, silt, 0.6) * (0.6 + 0.6 * pushed.z);
         pbr_input.material.base_color = vec4(
             mix(pbr_input.material.base_color.rgb, brown, stands), pbr_input.material.base_color.a,
         );
@@ -328,6 +328,9 @@ fn fragment(in: VertexOutput, @builtin(front_facing) is_front: bool) -> Fragment
             mirror_picture, mirror_sampler, mirror_place(in.position.xy, tip, far), 0.0,
         ).rgb;
         above = mix(above, picture, mirror_fits(in.world_position.y, water.level, far));
+    }
+    if stands > 0.0 {
+        above *= overcast(ray, far);
     }
     out.color = vec4(mix(out.color.rgb, above * glitter(eye, pbr_input.N, ray), mirror), out.color.a);
     out.color = main_pass_post_lighting_processing(pbr_input, out.color);
