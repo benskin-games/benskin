@@ -15,6 +15,7 @@ use bevy::{
 use crate::{
     bike::{Bike, Controls},
     look::Device,
+    mirror::{Eye, not_mirrored},
     settings_page::riding,
     sign::SignPlugin,
     touch::Halves,
@@ -116,7 +117,7 @@ pub struct HudPlugin;
 
 impl Plugin for HudPlugin {
     fn build(&self, app: &mut App) {
-        let config = GizmoConfig { depth_bias: -1.0, ..default() };
+        let config = GizmoConfig { depth_bias: -1.0, render_layers: not_mirrored(), ..default() };
         app.add_plugins(SignPlugin)
             .insert_gizmo_config(Overlay, config)
             .init_resource::<Halves>()
@@ -282,7 +283,7 @@ fn draw(
     (device, learned, hint): (Res<Device>, Res<Learned>, Res<SwapHint>),
     bike: Single<&LinearVelocity, With<Bike>>,
     window: Single<&Window, With<PrimaryWindow>>,
-    camera: Single<(&Camera, &GlobalTransform), With<Camera3d>>,
+    camera: Single<(&Camera, &GlobalTransform), Eye>,
 ) {
     let fingers = fingers(&touches);
     let (camera, place) = *camera;

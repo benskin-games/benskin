@@ -15,6 +15,7 @@ use crate::{
     bike::{self, Bike, Motorbike, Wobbling},
     crossing::{self, Crosser, Crossing, RealBike},
     ground::{Shape, Town},
+    stir::Wades,
 };
 
 /// Distance to the player under which an animal is there and acts, and distance over which nobody
@@ -130,7 +131,13 @@ pub fn chaser(shape: &Shape, home: Home, seed: u64, walls: &[Area]) -> impl Bund
     let place = place(shape, &animal);
     let walls = walls.iter().filter(within_reach).copied().collect();
     let name = Name::new(format!("Angry {:?}", home.beast));
-    (name, Chaser { animal, walls, near: false }, place, Visibility::Hidden)
+    let (strength, stride) = match home.beast {
+        Beast::Dog => (0.3, 0.4),
+        Beast::Goat => (0.3, 0.3),
+        Beast::Hen => (0.12, 0.15),
+    };
+    let wades = Wades { strength, stride };
+    (name, Chaser { animal, walls, near: false }, wades, place, Visibility::Hidden)
 }
 
 /// Where a body is and looks. Its middle is half its height above the ground.

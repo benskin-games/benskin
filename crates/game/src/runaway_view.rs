@@ -8,6 +8,7 @@ use bevy::{prelude::*, transform::TransformSystems};
 use crate::{
     bike_motion,
     client::{self, Client},
+    mirror::Eye,
     runaway::{Flees, Runner},
     view::{CHARCOAL, RIPE_PLANTAIN, painted},
     walking::StandIn,
@@ -123,7 +124,7 @@ pub(crate) fn lean(time: Res<Time>, mut clients: Query<(&Flees, &mut Transform),
 
 /// The fare turns to the camera, and disappears once the chase is over.
 fn hold_the_fare(
-    camera: Single<&Transform, (With<Camera3d>, Without<Fare>)>,
+    camera: Single<&Transform, (Eye, Without<Fare>)>,
     runners: Query<(&Runner, &Children)>,
     mut fares: Query<(&mut Transform, &mut Visibility), With<Fare>>,
 ) {

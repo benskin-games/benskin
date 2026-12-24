@@ -1,11 +1,14 @@
 // The ground, and the water on it. The ground is asphalt, dust, red earth and the wet earth of a
-// hole, with stones, cracks, stains and old paint. The water is a thin film on a wet street: it
-// mirrors the colour of the sky, and falling drops leave rings on it. Everything else is the
-// standard material. `water.wesl` draws the puddles.
+// hole, with stones, cracks, stains and old paint. On a wet street, brown water stands in the ruts
+// of the wheels and in small hollows, and mirrors the sky. Everything else is the standard
+// material. `water.wesl` draws the puddles.
 
+import benskin::street_water::{
+    glitter, mirror_fits, mirror_place, mirrors, noise, ring, sky_in, stirred, waves_reach,
+};
 import bevy_pbr::render::{
     forward_io::{VertexOutput, FragmentOutput},
-    mesh_view_bindings::{fog, globals, view},
+    mesh_view_bindings::{globals, view},
     pbr_fragment::pbr_input_from_standard_material,
     pbr_functions::{apply_pbr_lighting, main_pass_post_lighting_processing},
 };
@@ -26,6 +29,12 @@ struct Water {
     // The place of the first texel of the cover, and its number of texels.
     cover_from: vec2<f32>,
     cover_size: vec2<f32>,
+    // Width of the square where the water moves, in metres: 0 without one.
+    span: f32,
+    // 1 when the picture of the mirror is there, else 0, and the height of the water it is for.
+    mirrors: f32,
+    level: f32,
+    unused_too: f32,
 };
 
 @group(constants::MATERIAL_BIND_GROUP) @binding(100) var<uniform> water: Water;
@@ -35,6 +44,11 @@ struct Water {
 // Stains in red, stones in green, cracks in blue and sand in alpha.
 @group(constants::MATERIAL_BIND_GROUP) @binding(103) var grain: texture_2d<f32>;
 @group(constants::MATERIAL_BIND_GROUP) @binding(104) var grain_sampler: sampler;
+// The waves around the player, and what a camera under the water sees.
+@group(constants::MATERIAL_BIND_GROUP) @binding(105) var waves_picture: texture_2d<f32>;
+@group(constants::MATERIAL_BIND_GROUP) @binding(106) var waves_sampler: sampler;
+@group(constants::MATERIAL_BIND_GROUP) @binding(107) var mirror_picture: texture_2d<f32>;
+@group(constants::MATERIAL_BIND_GROUP) @binding(108) var mirror_sampler: sampler;
 
 // How many metres the grain covers before it repeats: for sand and stones, for cracks, and for
 // the largest stains.
@@ -47,43 +61,10 @@ const LINE: f32 = 0.07;
 const SIDE_LINE: f32 = 4.05;
 const DASHES: f32 = 9.0;
 
-// Width of the square that one drop at a time falls in, in metres.
-const DROPS_APART: f32 = 0.55;
-// Drops in one square, each second.
-const DROPS: f32 = 1.4;
+// The mud in the water that stands on the road.
+const SILT: vec3<f32> = vec3<f32>(0.15, 0.075, 0.035);
 // Beyond this distance, a ring is thinner than a pixel.
 const RINGS_SEEN: f32 = 22.0;
-
-fn hash(at: vec2<f32>) -> vec3<f32> {
-    // Small numbers only: the chips of weak phones lose the rest.
-    var p = fract(vec3<f32>(at.xyx) * vec3<f32>(0.1031, 0.1030, 0.0973));
-    p += dot(p, p.yxz + 33.33);
-    return fract((p.xxy + p.yzz) * p.zyx);
-}
-
-fn noise(at: vec2<f32>) -> f32 {
-    let cell = floor(at);
-    let part = fract(at);
-    let ease = part * part * (3.0 - 2.0 * part);
-    let near = mix(hash(cell).x, hash(cell + vec2(1.0, 0.0)).x, ease.x);
-    let far = mix(hash(cell + vec2(0.0, 1.0)).x, hash(cell + vec2(1.0, 1.0)).x, ease.x);
-    return mix(near, far, ease.y);
-}
-
-// How far the ring of the drop in this square tips the water, along x and z.
-fn ring(at: vec2<f32>, seconds: f32) -> vec2<f32> {
-    let cell = floor(at / DROPS_APART);
-    let own = hash(cell);
-    let turns = seconds * DROPS + own.z * 7.0;
-    let age = fract(turns);
-    // Another place for each drop.
-    let place = hash(cell + floor(turns) % 61.0).xy;
-    let away = at - (cell + 0.25 + 0.5 * place) * DROPS_APART;
-    let distance = length(away);
-    let wave = distance - age * 0.24;
-    let height = sin(wave * 90.0) * exp(-wave * wave * 900.0) * (1.0 - age);
-    return away / max(distance, 0.01) * height;
-}
 
 // How much of a pixel a line covers, when its middle is `away` metres from here.
 fn line(away: f32, pixel: f32) -> f32 {
@@ -185,31 +166,57 @@ fn fragment(in: VertexOutput, @builtin(front_facing) is_front: bool) -> Fragment
     }
     let to_eye = view.world_position.xyz - in.world_position.xyz;
 
-    // Water stays longer in some places than in others.
-    var cover = 0.0;
+    let far = length(to_eye);
+    let eye = to_eye / far;
+
+    // Water stands where the ground is low: in the ruts of the wheels, and in small hollows. The
+    // more it rains, the higher it stands.
+    var stands = 0.0;
+    var damp = 0.0;
     if water.film > 0.0 {
-        let low = noise(place * 0.3) * 0.75 + noise(place * 0.9) * 0.25;
-        cover = water.film * smoothstep(0.9 - water.film, 1.7 - water.film, low);
+        let low = noise(place * vec2(0.3, 0.17)).x * 0.62 + noise(place * 1.1).x * 0.24
+            + noise(place * 4.1).x * 0.09 + noise(place * 13.0).x * 0.05 + in.uv.y * 0.16;
+        let level = mix(1.0, 0.63, water.film);
+        // Far away, a pixel is wider than the shore.
+        let blur = 0.012 + 0.0016 * far;
+        stands = smoothstep(level - blur, level + blur, low);
+        damp = water.film * smoothstep(level - 0.2, level, low);
     }
-    if water.rain > 0.0 && cover > 0.05 {
-        let near = 1.0 - smoothstep(0.4, 1.0, length(to_eye) / RINGS_SEEN);
-        if near > 0.0 {
-            let tip = ring(place, globals.time)
-                + ring(place.yx + 17.3, globals.time * 1.13).yx;
-            let strength = near * water.rain * cover * 0.2;
-            pbr_input.N = normalize(pbr_input.N + vec3(tip.x, 0.0, tip.y) * strength);
+    var tip = vec2(0.0);
+    if stands > 0.0 {
+        tip = noise(place * 5.0 + 0.5 * globals.time).yz * 0.012;
+        var pushed = vec3(0.0);
+        if water.span > 0.0 {
+            let pixel = textureSampleLevel(waves_picture, waves_sampler, place / water.span, 0.0);
+            pushed = stirred(pixel) * waves_reach(place, water.span);
         }
+        tip += pushed.xy;
+        let near = 1.0 - smoothstep(0.4, 1.0, far / RINGS_SEEN);
+        if near * water.rain > 0.0 {
+            tip += (ring(place, globals.time) + ring(place.yx + 17.3, globals.time * 1.13).yx)
+                * 0.3 * near * water.rain;
+        }
+        pbr_input.N = normalize(mix(pbr_input.N, vec3(-tip.x, 1.0, -tip.y), stands));
+        let brown = mix(pbr_input.material.base_color.rgb, SILT, clamp(0.55 + 0.4 * pushed.z, 0.0, 1.0));
+        pbr_input.material.base_color = vec4(
+            mix(pbr_input.material.base_color.rgb, brown, stands), pbr_input.material.base_color.a,
+        );
     }
+    pbr_input.material.perceptual_roughness *= 1.0 - 0.35 * damp;
 
     var out: FragmentOutput;
     out.color = apply_pbr_lighting(pbr_input);
 
-    // The flatter the look on the water, the more it mirrors. The haze has the colour of the sky.
-    let facing = clamp(dot(pbr_input.N, normalize(to_eye)), 0.0, 1.0);
-    let away = 1.0 - facing;
-    let mirror = cover * (0.02 + 0.45 * away * away * away * away);
-    let seen = out.color.rgb * (1.0 - 0.7 * mirror) + fog.base_color.rgb * mirror;
-    out.color = vec4(seen, out.color.a);
+    let mirror = mirrors(dot(pbr_input.N, eye)) * max(stands, 0.12 * damp);
+    let ray = reflect(-eye, pbr_input.N);
+    var above = sky_in(ray);
+    if water.mirrors > 0.5 && stands > 0.0 {
+        let picture = textureSampleLevel(
+            mirror_picture, mirror_sampler, mirror_place(in.position.xy, tip, far), 0.0,
+        ).rgb;
+        above = mix(above, picture, mirror_fits(in.world_position.y, water.level, far));
+    }
+    out.color = vec4(mix(out.color.rgb, above * glitter(eye, pbr_input.N, ray), mirror), out.color.a);
     out.color = main_pass_post_lighting_processing(pbr_input, out.color);
     return out;
 }

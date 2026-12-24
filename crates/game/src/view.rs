@@ -36,6 +36,7 @@ use crate::{
     ground_look::{self, surface_color},
     hazard::{self, Goat, Puddle},
     look::{self, Captured, Device, Look as CameraLook, LookInput, LookSettings, Pad},
+    mirror::{Eye, not_mirrored, seen_by_the_player},
     passenger_view::Sits,
     runaway::Runner,
     settings_page::{self, Page, PageInput},
@@ -227,6 +228,7 @@ fn spawn_camera(mut commands: Commands) {
         Camera3d::default(),
         Projection::Perspective(PerspectiveProjection { fov: FIELD, ..default() }),
         Tonemapping::None,
+        seen_by_the_player(),
         place.looking_at(target, Vec3::Y),
         StreamingViewer::new(textures::LOOKAHEAD),
     ));
@@ -410,7 +412,8 @@ fn dress_puddles(
     puddles: Query<Entity, (With<Puddle>, Without<Mesh3d>)>,
 ) {
     for puddle in &puddles {
-        let look = (Mesh3d(pools.mesh.clone()), MeshMaterial3d(pools.material.clone()));
+        let look =
+            (Mesh3d(pools.mesh.clone()), MeshMaterial3d(pools.material.clone()), not_mirrored());
         commands.entity(puddle).insert(look);
     }
 }
@@ -659,7 +662,7 @@ fn dress_the_ground(
     mut commands: Commands,
     mut meshes: ResMut<Assets<Mesh>>,
     earth: Res<Earth>,
-    camera: Single<&Transform, With<Camera3d>>,
+    camera: Single<&Transform, Eye>,
     mut pieces: Query<(Entity, &Ground, &mut Dressing)>,
 ) {
     let Vec3 { x, z, .. } = camera.translation;
@@ -673,7 +676,7 @@ fn dress_the_ground(
         left -= i32::from(!urgent);
         let mut looks = work.finish().into_iter().map(|(mesh, range)| {
             let material = MeshMaterial3d(earth.0.clone());
-            (Mesh3d(meshes.add(mesh)), material, range, NotShadowCaster)
+            (Mesh3d(meshes.add(mesh)), material, range, NotShadowCaster, not_mirrored())
         });
         let mut piece = commands.entity(entity);
         piece.remove::<Dressing>().insert((Dressed, Visibility::default()));
@@ -703,7 +706,12 @@ fn dress_the_map(
     }
     for entity in &yards {
         let look = Mesh3d(meshes.add(yards_mesh(&shape.0, &town.0)));
-        commands.entity(entity).insert((look, MeshMaterial3d(earth.0.clone()), NotShadowCaster));
+        commands.entity(entity).insert((
+            look,
+            MeshMaterial3d(earth.0.clone()),
+            NotShadowCaster,
+            not_mirrored(),
+        ));
     }
 }
 
@@ -758,6 +766,7 @@ fn join_the_far_look(
             Mesh3d(meshes.add(joined)),
             MeshMaterial3d(earth.0.clone()),
             NotShadowCaster,
+            not_mirrored(),
         ));
     }
     *before = Some(now);
@@ -765,7 +774,7 @@ fn join_the_far_look(
 
 /// How far the mesh of a puddle reaches beyond its usual shore. `water.wesl` cuts an uneven shore
 /// out of it, which is as large as the puddle on average.
-const SHORE: f32 = 1.2;
+const SHORE: f32 = 1.28;
 
 /// Water lying on the road: it is 1 cm above its level, so the water and the
 /// ground never flicker.
@@ -893,7 +902,7 @@ pub(crate) fn follow(
     clock: CameraClock,
     (look, mode, page): (Res<CameraLook>, Res<CameraMode>, Option<Res<Page>>),
     bike: BikePlace,
-    camera: Single<(&mut Transform, &mut Projection), With<Camera3d>>,
+    camera: Single<(&mut Transform, &mut Projection), Eye>,
     mut orbit: Local<Option<Orbit>>,
     spatial: SpatialQuery,
     solids: Solids,
