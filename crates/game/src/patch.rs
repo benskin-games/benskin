@@ -1,6 +1,8 @@
 //! The soft dark patch on the ground under everything that stands on it. Without it, things float
 //! whenever no sun casts a shadow: that is most of the time, and always on the lowest tier.
 
+mod together;
+
 use bevy::{
     asset::RenderAssetUsages,
     light::{NotShadowCaster, NotShadowReceiver},
@@ -14,6 +16,8 @@ use crate::{
     shade::Tree,
     walking::Model,
 };
+
+pub(crate) use together::Lying;
 
 /// How dark a place is that sees nothing of the sky, from 0 to 1.
 const DARKEST: f32 = 0.62;
@@ -33,9 +37,9 @@ const SIDES: u16 = 12;
 
 /// The round patch of whatever moves, and the material of every patch.
 #[derive(Resource)]
-pub(crate) struct Patches {
+struct Patches {
     round: Handle<Mesh>,
-    pub(crate) material: Handle<StandardMaterial>,
+    material: Handle<StandardMaterial>,
 }
 
 /// Puts a patch under the bike, the people and the animals.
@@ -43,7 +47,8 @@ pub(crate) struct PatchPlugin;
 
 impl Plugin for PatchPlugin {
     fn build(&self, app: &mut App) {
-        app.add_systems(Startup, prepare)
+        app.add_plugins(together::plugin)
+            .add_systems(Startup, prepare)
             .add_systems(Update, lay_them.run_if(resource_exists::<Patches>));
     }
 }
@@ -112,7 +117,12 @@ pub(crate) fn patch_under(tree: &Tree) -> Option<Mesh> {
             order.extend([a, c, b, b, c, d]);
         }
     }
-    (!order.is_empty()).then(|| mesh(corners, order))
+    (!order.is_empty()).then(|| {
+        let mut patch = mesh(corners, order);
+        // The chip only gets the mesh of all patches together.
+        patch.asset_usage = RenderAssetUsages::MAIN_WORLD;
+        patch
+    })
 }
 
 /// Black, and more or less of it at each corner.
@@ -128,7 +138,7 @@ fn mesh(corners: Vec<([f32; 3], f32)>, order: Vec<u32>) -> Mesh {
 }
 
 /// How a patch is drawn, whatever its shape.
-pub(crate) fn look(mesh: Handle<Mesh>, patches: &Patches) -> impl Bundle + use<> {
+fn look(mesh: Handle<Mesh>, patches: &Patches) -> impl Bundle + use<> {
     let material = MeshMaterial3d(patches.material.clone());
     (Mesh3d(mesh), material, NotShadowCaster, NotShadowReceiver)
 }

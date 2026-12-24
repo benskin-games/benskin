@@ -25,7 +25,7 @@ use crate::{
     ground::{Shape, Streamed, Town},
     lamps::{self, StreetLamp},
     parts::Workshop,
-    patch::{self, PatchPlugin, Patches},
+    patch::{self, Lying, PatchPlugin},
     purse::{self, Kiosk},
     quality::{self, QualityChoice},
     shade::Tree,
@@ -487,14 +487,13 @@ fn range(look: Look, detail: u8, level: Level) -> VisibilityRange {
 }
 
 /// A patch shows under the whole model only. Farther away it is a thin line.
-fn patch_range(look: Look, level: Level) -> VisibilityRange {
-    VisibilityRange::abrupt(0.0, look.reach(level).whole.clamp(PATCHES_SHOW.0, PATCHES_SHOW.1))
+fn patch_reach(look: Look, level: Level) -> f32 {
+    look.reach(level).whole.clamp(PATCHES_SHOW.0, PATCHES_SHOW.1)
 }
 
 fn dress(
     mut commands: Commands,
     (looks, better): (Res<Looks>, Res<Better>),
-    ground: Res<Patches>,
     asked: Res<ModelDetail>,
     choice: Option<Res<QualityChoice>>,
     waiting: Query<(Entity, &Look), Without<Dressed>>,
@@ -524,10 +523,8 @@ fn dress(
             }
             if let Some(mesh) = looks.patches.get(&look) {
                 thing.spawn((
-                    OnTheGround,
+                    Lying { mesh: mesh.clone(), reach: patch_reach(look, level) },
                     Streamed,
-                    patch::look(mesh.clone(), &ground),
-                    patch_range(look, level),
                     place_of(look) * patch::raised(),
                 ));
             }
@@ -545,10 +542,6 @@ fn dress(
         });
     }
 }
-
-/// The dark patch under something.
-#[derive(Component)]
-pub struct OnTheGround;
 
 fn light_the_cloth(
     light: Option<Res<StreetLight>>,
@@ -572,8 +565,6 @@ fn light_the_cloth(
 #[derive(Component)]
 pub struct Dressed;
 
-type IsAPatch = (With<OnTheGround>, Without<Detail>, Without<FarTown>);
-
 fn follow_the_tier(
     choice: Option<Res<QualityChoice>>,
     asked: Res<ModelDetail>,
@@ -581,15 +572,15 @@ fn follow_the_tier(
     looks: Query<&Look>,
     mut details: Query<(&Detail, &ChildOf, &mut VisibilityRange, &mut Mesh3d)>,
     mut regions: Query<(&FarTown, &mut VisibilityRange), Without<Detail>>,
-    mut patches: Query<(&ChildOf, &mut VisibilityRange), IsAPatch>,
+    mut patches: Query<(&ChildOf, &mut Lying)>,
 ) {
     let level = quality::now(choice);
     for (far, mut shown) in &mut regions {
         *shown = far_range(far, level);
     }
-    for (thing, mut shown) in &mut patches {
+    for (thing, mut patch) in &mut patches {
         if let Ok(&look) = looks.get(thing.parent()) {
-            *shown = patch_range(look, level);
+            patch.reach = patch_reach(look, level);
         }
     }
     for (detail, thing, mut shown, mut mesh) in &mut details {
