@@ -60,6 +60,11 @@ debug = "line-tables-only"
 [profile.dev.package."*"]
 debug = false
 
+# The tests spend their time in Bevy, Avian and the image decoders. Optimised, they run about five times
+# faster. The first build takes longer, and our own crates stay quick to build.
+[profile.test.package."*"]
+opt-level = 1
+
 # `just play`: slow to build once, smooth to play.
 [profile.play]
 inherits = "dev"

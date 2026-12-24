@@ -71,7 +71,8 @@ that costs the faster one time does not show. A run at a small `--size` shows th
 ## Every night
 
 The `bench` workflow runs `just bench-gate` and measures the browser build at 03:00 Douala time. It
-also runs on each pull request that can change the game. Its computer has no graphics chip.
+also runs on each pull request that can change the game, once it is no longer a draft. Its computer has
+no graphics chip.
 
 | Budget | How the workflow judges it |
 |---|---|
