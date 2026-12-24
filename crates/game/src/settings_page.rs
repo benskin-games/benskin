@@ -18,10 +18,11 @@ use crate::{
     bike::Controls,
     camera::{CAMERA_KEY, CameraMode},
     fullscreen::Fullscreen,
+    headlamp::Flip,
     look::{Captured, LookChoice, LookInput, LookSettings},
     quality::QualityPicker,
     settings::{Spoken, beside},
-    touch::Halves,
+    touch::{Halves, OnButtons},
     ui::{SMALL, TITLE},
     view::{CHARCOAL, CREAM, RIPE_PLANTAIN},
 };
@@ -31,7 +32,7 @@ pub(crate) const TITLE_FONT: &str = "fonts/Baloo2-Bold.ttf";
 
 // Sizes are in logical pixels.
 /// A thumb needs this much to hit a button.
-const THUMB: f32 = 44.0;
+pub(crate) const THUMB: f32 = 44.0;
 /// The rows grow up to this height on a high screen.
 const HIGHEST_ROW: f32 = 60.0;
 /// A screen too low for rows of this height goes without the row of the full screen.
@@ -45,7 +46,7 @@ const WIDEST: f32 = 640.0;
 const NOTCH: f32 = 60.0;
 const WITH_NOTCH: f32 = 700.0;
 /// Room at the side of any other screen.
-const SIDE: f32 = 12.0;
+pub(crate) const SIDE: f32 = 12.0;
 /// The page leaves the bike in the middle when it covers more than this share of the width.
 const TOO_WIDE: f32 = 0.8;
 
@@ -283,6 +284,8 @@ pub enum Press {
     Open,
     /// Makes the small map large.
     OpenMap,
+    /// Switches the headlamp on or off.
+    Lamp,
     /// Goes back to the ride.
     Close,
     /// Goes to the next value of a row, or to the one before it.
@@ -328,6 +331,8 @@ pub struct SettingsPagePlugin;
 impl Plugin for SettingsPagePlugin {
     fn build(&self, app: &mut App) {
         app.init_resource::<Page>()
+            .init_resource::<OnButtons>()
+            .add_message::<Flip>()
             .add_systems(Startup, build_page)
             .add_systems(PreUpdate, drive.in_set(PageInput).after(InputSystems))
             .add_systems(Update, (fit, (show, write, mark).run_if(page_shown)));
@@ -535,8 +540,8 @@ enum Ask {
 fn ask_of_buttons(page: &Page, keys: &ButtonInput<KeyCode>, pads: &[&Gamepad]) -> Option<Ask> {
     use GamepadButton::{DPadDown, DPadLeft, DPadRight, DPadUp, East, Select, South, Start};
     use KeyCode::{
-        ArrowDown, ArrowLeft, ArrowRight, ArrowUp, Enter, Escape, KeyA, KeyD, KeyM, KeyP, KeyS,
-        KeyW, Space,
+        ArrowDown, ArrowLeft, ArrowRight, ArrowUp, Enter, Escape, KeyA, KeyD, KeyL, KeyM, KeyP,
+        KeyS, KeyW, Space,
     };
 
     let asks = |pressed: &[KeyCode], buttons: &[GamepadButton]| {
@@ -556,6 +561,7 @@ fn ask_of_buttons(page: &Page, keys: &ButtonInput<KeyCode>, pads: &[&Gamepad]) -
         Shows::FirstStart => closes(&[Enter, Space], &[Start, South]).or_else(turn),
         _ if asks(&[CAMERA_KEY], &[Select]) => Some(Ask::NextCamera),
         Shows::Ride if asks(&[KeyM], &[DPadUp]) => Some(Ask::Press(Press::OpenMap)),
+        Shows::Ride if asks(&[KeyL], &[DPadLeft]) => Some(Ask::Press(Press::Lamp)),
         Shows::Ride => asks(&[Escape, KeyP], &[Start]).then_some(Ask::Press(Press::Open)),
         Shows::Map if asks(&[KeyP], &[Start]) => Some(Ask::Press(Press::Open)),
         Shows::Map => closes(&[Escape, KeyM, Enter], &[East, DPadUp]),
@@ -581,7 +587,11 @@ fn drive(
     parts: Query<Pressable>,
     mut page: ResMut<Page>,
     mut choices: Choices,
-    mut clock: ResMut<Time<Virtual>>,
+    (mut clock, mut flips, mut on_buttons): (
+        ResMut<Time<Virtual>>,
+        MessageWriter<Flip>,
+        ResMut<OnButtons>,
+    ),
     (mut controls, mut look, mut captured): (ResMut<Controls>, ResMut<LookInput>, ResMut<Captured>),
 ) {
     let (window, mut cursor) = window.into_inner();
@@ -592,14 +602,22 @@ fn drive(
 
     let pads: Vec<_> = gamepads.iter().collect();
     let clicked = buttons.just_pressed(MouseButton::Left).then(|| window.cursor_position());
-    let pointers = touches.iter_just_pressed().map(|touch| touch.position());
-    let pressed = pointers.chain(clicked.flatten()).filter_map(|at| {
+    let part_at = |at: Vec2| {
         let at = at * window.scale_factor();
         parts
             .iter()
             .find(|(_, node, place, visible)| visible.get() && node.contains_point(**place, at))
-            .map(|(press, ..)| Ask::Press(*press))
-    });
+            .map(|(press, ..)| *press)
+    };
+    on_buttons.fingers.retain(|finger| touches.get_pressed(*finger).is_some());
+    let on_the_lamp = touches
+        .iter_just_pressed()
+        .filter(|touch| part_at(touch.position()) == Some(Press::Lamp))
+        .map(|touch| touch.id());
+    on_buttons.fingers.extend(on_the_lamp);
+    on_buttons.mouse = clicked.flatten().and_then(part_at) == Some(Press::Lamp);
+    let pointers = touches.iter_just_pressed().map(|touch| touch.position());
+    let pressed = pointers.chain(clicked.flatten()).filter_map(|at| part_at(at).map(Ask::Press));
     let asks: Vec<_> = pressed.chain(ask_of_buttons(&page, &keys, &pads)).collect();
     for ask in asks {
         match ask {
@@ -613,6 +631,9 @@ fn drive(
                 captured.0 = false;
                 cursor.grab_mode = CursorGrabMode::None;
                 cursor.visible = true;
+            }
+            Ask::Press(Press::Lamp) if !page.covers_the_ride() => {
+                flips.write(Flip);
             }
             Ask::Press(Press::Close) if page.covers_the_ride() => {
                 if page.shows_first_start() {

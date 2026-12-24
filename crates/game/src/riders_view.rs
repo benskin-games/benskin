@@ -8,7 +8,9 @@ use bevy::prelude::*;
 
 use crate::{
     bike, client,
-    glow::Glow,
+    glow::{Glow, Hue},
+    headlamp::HeadlampSwitch,
+    lamps::BIKE_LAMPS,
     riders::{OtherRider, Waving, load_behind},
     view::{CHARCOAL, CREAM, DRIVER_SIZE, bike_mesh_in, painted},
     walking::StandIn,
@@ -36,6 +38,9 @@ const LOOKS_ASIDE: f32 = 1.2;
 /// How fast and how far a waving arm swings: in radians per second, and in radians.
 const WAVE: Vec2 = Vec2::new(7.0, 0.5);
 
+/// How many times a rider flashes the headlamp in a second.
+const FLASHES: f32 = 4.0;
+
 /// Shows the other riders and their signals.
 pub struct RidersViewPlugin;
 
@@ -56,7 +61,8 @@ enum Part {
 }
 
 /// Around the light in front of a rider who keeps their line, by day too.
-pub(crate) const SIGNAL_GLOW: Glow = Glow { radius: 1.1, strength: 0.7, is_beam: true };
+pub(crate) const SIGNAL_GLOW: Glow =
+    Glow { radius: 1.1, strength: 0.7, is_beam: true, hue: Hue::Warm };
 
 /// The meshes and materials that all riders share.
 #[derive(Resource)]
@@ -152,7 +158,7 @@ fn dress(
         };
         commands
             .entity(entity)
-            .insert((Mesh3d(bike), MeshMaterial3d(looks.painted.clone())))
+            .insert((Mesh3d(bike), MeshMaterial3d(looks.painted.clone()), BIKE_LAMPS))
             .with_child(part(Part::Head, &looks.head, &looks.painted))
             .with_child(part(Part::Arm(Side::Left), &looks.arm, &looks.painted))
             .with_child(part(Part::Arm(Side::Right), &looks.arm, &looks.painted))
@@ -226,14 +232,22 @@ fn pose(part: Part, signals: Signals) -> Transform {
     }
 }
 
+/// Whether the light that says "I keep my line" shows now. A rider whose headlamp is already on
+/// flashes it, as drivers do, or nobody could tell the two apart.
+fn flashes(headlamp: bool, seconds: f32) -> bool {
+    !headlamp || (seconds * FLASHES).fract() < 0.5
+}
+
 fn show_signals(
-    riders: Query<&OtherRider>,
+    time: Res<Time>,
+    riders: Query<(&OtherRider, &HeadlampSwitch)>,
     mut parts: Query<(&Part, &ChildOf, &mut Transform, &mut Visibility)>,
 ) {
     for (&part, rider, mut place, mut visibility) in &mut parts {
-        let Ok(rider) = riders.get(rider.parent()) else { continue };
+        let Ok((rider, headlamp)) = riders.get(rider.parent()) else { continue };
         let signals = rider.signals();
-        let shown = is_shown(part, signals);
+        let steady = part != Part::Light || flashes(headlamp.0, time.elapsed_secs());
+        let shown = steady && is_shown(part, signals);
         // A hidden rider hides their parts too.
         visibility.set_if_neq(if shown { Visibility::Inherited } else { Visibility::Hidden });
         place.set_if_neq(pose(part, signals));
@@ -300,6 +314,13 @@ mod tests {
         let signals = Signals { light: true, ..Signals::default() };
         assert_eq!(shown(signals), [Part::Light]);
         assert!(pose(Part::Light, signals).translation.z < -bike::SIZE.z / 2.0);
+    }
+
+    #[test]
+    fn a_rider_flashes_only_a_headlamp_that_is_already_on() {
+        let seen = |headlamp| [0.0, 0.15].map(|at| flashes(headlamp, at));
+        assert_eq!(seen(false), [true, true]);
+        assert_eq!(seen(true), [true, false]);
     }
 
     #[test]

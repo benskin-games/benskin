@@ -36,7 +36,7 @@ use crate::{
     sky::SkyPlugin,
     street::{self, Bump},
     textures::{self, TextureTier},
-    touch::{self, Halves},
+    touch::{self, Halves, OnButtons},
     wet::{self, Wet, WetPlugin},
     work::Work,
 };
@@ -253,7 +253,7 @@ fn read_input(
     gamepads: Query<&Gamepad>,
     window: Single<&Window, With<PrimaryWindow>>,
     mut cursor: Query<&mut CursorOptions, With<PrimaryWindow>>,
-    halves: Option<Res<Halves>>,
+    (halves, on_buttons): (Option<Res<Halves>>, Option<Res<OnButtons>>),
     mut controls: ResMut<Controls>,
     look_input: Option<ResMut<LookInput>>,
     device: Option<ResMut<Device>>,
@@ -263,7 +263,9 @@ fn read_input(
     let keyboard = keyboard_controls(&keys);
     let halves = halves.map_or_else(Halves::default, |halves| *halves);
     let touching = touches.iter().next().is_some();
-    let fingers = touches.iter().map(|touch| {
+    let on_buttons = on_buttons.map(|on_buttons| on_buttons.clone()).unwrap_or_default();
+    let riding = touches.iter().filter(|touch| !on_buttons.fingers.contains(&touch.id()));
+    let fingers = riding.map(|touch| {
         let shift = halves.shift(touch.start_position(), window.width());
         (touch.id(), touch.start_position() + shift, touch.position() + shift)
     });
@@ -273,7 +275,7 @@ fn read_input(
     let keys_active = keys.any_pressed(RIDING_KEYS);
 
     let mut captured_now = captured.as_ref().is_some_and(|it| it.0);
-    let clicked = window.focused && buttons.just_pressed(MouseButton::Left);
+    let clicked = window.focused && buttons.just_pressed(MouseButton::Left) && !on_buttons.mouse;
     if captured_now && (keys.just_pressed(KeyCode::Escape) || !window.focused) {
         captured_now = false;
         if let Ok(mut options) = cursor.single_mut() {

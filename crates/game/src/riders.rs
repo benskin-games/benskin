@@ -21,6 +21,7 @@ use crate::{
     crossing::{self, Crossing},
     ground::Shape,
     hazard::{self, GOAT_SIZE, Goat, POTHOLE_SIZE, PUDDLE_SIZE, Pothole, Puddle},
+    headlamp::HeadlampSwitch,
     street,
 };
 
@@ -112,6 +113,7 @@ pub struct Touched {
 
 /// Someone else on a moto-taxi.
 #[derive(Component)]
+#[require(HeadlampSwitch)]
 pub struct OtherRider {
     rider: Rider,
     choice: Choice,

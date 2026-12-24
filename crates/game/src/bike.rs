@@ -4,7 +4,7 @@ use avian3d::prelude::*;
 use benskin_sim::{contact::Wobble, hazard, riding::Handling};
 use bevy::prelude::*;
 
-use crate::{ground::Shape, hazard::Puddle, parts::Damage};
+use crate::{ground::Shape, hazard::Puddle, headlamp::HeadlampSwitch, parts::Damage};
 
 /// How long a held brake keeps the bike still before it reverses, in seconds.
 const STILL_BEFORE_REVERSE: f32 = 0.5;
@@ -30,7 +30,7 @@ pub struct Motorbike;
 
 /// The player's bike.
 #[derive(Component)]
-#[require(Motorbike, Damage, Hands)]
+#[require(Motorbike, Damage, Hands, HeadlampSwitch)]
 pub struct Bike;
 
 /// Where the hands of the player turn the handlebar, between -1 and 1. Left is positive.
