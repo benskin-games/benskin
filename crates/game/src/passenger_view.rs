@@ -88,7 +88,7 @@ fn dress_those_on_foot(
 ) {
     for (entity, &who, dressed, runs, children) in &people {
         let model = Model::Passenger(who);
-        if dressed == Some(&Dressed(who)) || !models.is_ready(model) {
+        if dressed == Some(&Dressed(who)) || !models.ask_for(model) {
             continue;
         }
         for &child in children {
@@ -142,7 +142,7 @@ fn dress_clients(
 ) {
     for (client, &who) in &clients {
         let model = Model::Passenger(who);
-        if models.is_ready(model) {
+        if models.ask_for(model) {
             commands
                 .entity(client)
                 .insert((Sits::default(), Visibility::default()))

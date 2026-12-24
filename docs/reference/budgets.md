@@ -28,7 +28,8 @@ The maintainer set these limits on 2026-12-24. 1 MB is 1,000,000 bytes.
 | Browser, first load | 50 MB, compressed | `just size`, in the `daily` and `bench` workflows |
 | Browser, in all | 250 MB, compressed | `just size`, in the `daily` and `bench` workflows |
 
-"First load" is all that the game asks for at the start. "In all" adds what it loads during a ride.
+"First load" is what the game asks for to open the street. "In all" adds what it loads during a
+ride: the larger textures, and each animal or person when they first appear.
 
 Some hosts allow less than these limits:
 

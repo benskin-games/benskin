@@ -289,3 +289,12 @@ fn without_the_files_the_plain_shapes_stay() {
     // Four zebus and their herder, a hen with three chicks, the cart, and the goats.
     assert_eq!(plain_shapes(&mut app), 10 + goats);
 }
+
+/// Nobody waits in this street, so no passenger loads. A browser then downloads less.
+#[test]
+fn only_those_who_are_there_load() {
+    let mut app = loaded();
+    let files = app.world().resource::<Assets<Gltf>>().len();
+    // The zebu, the goat, the hen, the cart and the man who pushes it.
+    assert_eq!(files, 5);
+}
