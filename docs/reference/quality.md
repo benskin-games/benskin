@@ -14,6 +14,8 @@ anti-aliasing off.
 Shadows reach 25 metres on every tier. The evening casts them from 16:00 until the sun sets at 18:30.
 The moon and the lamps cast none. The browser draws one cascade at most.
 
+Every tier shows the light that the ground sends back to walls, and the pale horizon.
+
 Every tier shows a soft glow around each lamp and each bulb, also around those that light nothing.
 
 Every tier shows the wet street, the rings on the puddles and the dust. The rules of the weather are
