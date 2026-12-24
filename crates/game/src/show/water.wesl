@@ -8,8 +8,8 @@ import bevy_pbr::render::{
     pbr_fragment::pbr_input_from_standard_material,
     pbr_functions::{apply_pbr_lighting, main_pass_post_lighting_processing},
 };
-import benskin::street_water::{
-    glitter, mirror_fits, mirror_place, mirrors, noise, ring, sky_in, stirred, street_in, waves_reach,
+import benskin::show::street_water::{
+    glitter, mirror_fits, mirror_place, mirrors, noise, overcast, ring, sky_in, stirred, street_in, waves_reach,
 };
 
 struct Surface {
@@ -48,15 +48,15 @@ const DETAIL_SEEN: f32 = 30.0;
 const UNEVEN: f32 = 0.44;
 // Rain washes earth into the water. This light comes back from the grains in it: from deep water,
 // and from the milky water at the shore.
-const DEEP: vec3<f32> = vec3<f32>(0.022, 0.024, 0.018);
-const SILT: vec3<f32> = vec3<f32>(0.15, 0.115, 0.075);
+const DEEP: vec3<f32> = vec3<f32>(0.012, 0.013, 0.01);
+const SILT: vec3<f32> = vec3<f32>(0.05, 0.036, 0.02);
 
 // How the wind tips the water, along x and z.
 fn waves(at: vec2<f32>, seconds: f32) -> vec2<f32> {
     var tip = noise(at * vec2(1.7, 2.3) + vec2(0.25, 0.4) * seconds).yz * 0.6
         + noise(at.yx * vec2(4.6, 3.6) + vec2(-0.6, 0.35) * seconds).zy * 0.4;
     if surface.fine > 0.5 {
-        tip += noise(at * vec2(8.0, 10.0) + vec2(0.7, -1.2) * seconds).yz * 0.2;
+        tip += noise(at * vec2(8.0, 10.0) + vec2(0.7, -1.2) * seconds).yz * 0.3;
     }
     return tip;
 }
@@ -97,9 +97,10 @@ fn fragment(in: VertexOutput, @builtin(front_facing) is_front: bool) -> Fragment
     if inside < 0.0 {
         discard;
     }
-    // Wet earth lies around the water.
-    let covered = smoothstep(0.055, 0.085, inside);
-    let depth = smoothstep(0.07, 0.42, inside);
+    // Wet earth lies around the water, and the water gets deeper without a step.
+    let blur = max(fwidth(inside), 0.004);
+    let covered = smoothstep(0.1 - blur, 0.1 + blur, inside);
+    let depth = smoothstep(0.1, 0.5, inside);
 
     var pushed = vec3(0.0);
     if surface.span > 0.0 {
@@ -109,7 +110,7 @@ fn fragment(in: VertexOutput, @builtin(front_facing) is_front: bool) -> Fragment
     let near = 1.0 - smoothstep(0.35, 1.0, far / DETAIL_SEEN);
     var tip = vec2(0.0);
     if near > 0.0 {
-        tip = waves(place, globals.time) * (0.035 + 0.04 * surface.wind);
+        tip = waves(place, globals.time) * (0.045 + 0.05 * surface.wind);
         if surface.rain > 0.0 {
             var rings = ring(place, globals.time) + ring(place.yx + 17.3, globals.time * 1.13).yx;
             if surface.fine > 0.5 {
@@ -131,14 +132,18 @@ fn fragment(in: VertexOutput, @builtin(front_facing) is_front: bool) -> Fragment
     // A wheel stirs the mud up, and leaves foam for a moment.
     let foam = smoothstep(0.55, 0.95, noise(place * 11.0 + pushed.xy * 4.0).x * 0.7 + 0.5 * pushed.z)
         * pushed.z;
-    var own = mix(earth * 0.8 + DEEP, earth * 1.7 + SILT, clamp(mud + 0.5 * pushed.z * (0.5 + drift), 0.0, 1.0));
+    var own = mix(earth * 0.45 + DEEP, earth * 1.15 + SILT, clamp(mud + 0.5 * pushed.z * (0.5 + drift), 0.0, 1.0));
     own = mix(own, earth * 1.5 + vec3(0.4, 0.38, 0.33), foam * 0.6);
-    pbr_input.material.base_color = vec4(mix(earth * 0.35, own, covered), 1.0);
+    // Shallow water shows the soaked ground under it.
+    let bottom = earth * (0.45 + 0.5 * noise(place * 6.0 + tip * 1.5).x);
+    let thick = clamp(mix(0.12, 0.95, depth) + 0.35 * cloudy * depth + foam, 0.0, 1.0);
+    pbr_input.material.base_color = vec4(mix(bottom, own, thick * covered), 1.0);
     var out: FragmentOutput;
     out.color = apply_pbr_lighting(pbr_input);
 
     let eye = to_eye / far;
-    let mirror = mirrors(dot(pbr_input.N, eye)) * (1.0 - 0.6 * foam) * covered;
+    let mirror = mirrors(dot(pbr_input.N, eye)) * (1.0 - 0.6 * foam) * covered
+        * mix(0.45, 1.0, smoothstep(0.0, 0.5, depth));
     let ray = reflect(-eye, pbr_input.N);
     var above = sky_in(ray);
     if surface.fine > 0.5 {
@@ -153,11 +158,10 @@ fn fragment(in: VertexOutput, @builtin(front_facing) is_front: bool) -> Fragment
     } else {
         above = mix(above, RIDER, 0.85 * rider_in(ray, in.world_position.xyz));
     }
+    above *= overcast(ray, far);
     let seen = out.color.rgb * (1.0 - mirror) + above * glitter(eye, pbr_input.N, ray) * mirror;
-    // Shallow water shows the ground under it, unless it mirrors.
-    let body = mix(0.72, 0.98, depth) * mix(0.62, 1.0, cloudy);
-    let rim = 0.55 * smoothstep(0.0, 0.06, inside);
-    out.color = vec4(seen, mix(rim, 1.0 - (1.0 - body) * (1.0 - mirror), covered));
+    // The soaked earth fades into the ground, or into the water in the ruts around it.
+    out.color = vec4(seen, max(0.4 * smoothstep(0.03, 0.1, inside), covered));
     out.color = main_pass_post_lighting_processing(pbr_input, out.color);
     return out;
 }
