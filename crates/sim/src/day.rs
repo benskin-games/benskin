@@ -45,15 +45,24 @@ pub enum Rider {
     AlwaysFlees,
     /// Reads the clues, and is wrong one time in five.
     ReadsClues,
+    /// Turns off before every checkpoint, onto a bad road around it.
+    AlwaysTurnsOff,
 }
 
 impl Rider {
     /// Every way of deciding.
-    pub const ALL: [Self; 4] =
-        [Self::AlwaysStops, Self::AlwaysNegotiates, Self::AlwaysFlees, Self::ReadsClues];
+    pub const ALL: [Self; 5] = [
+        Self::AlwaysStops,
+        Self::AlwaysNegotiates,
+        Self::AlwaysFlees,
+        Self::ReadsClues,
+        Self::AlwaysTurnsOff,
+    ];
 
-    fn at_checkpoint(self, officer: Officer, rng: &mut Rng) -> Response {
-        match self {
+    /// The answer to this officer. Nobody answers when they took another road.
+    fn at_checkpoint(self, officer: Officer, rng: &mut Rng) -> Option<Response> {
+        let response = match self {
+            Self::AlwaysTurnsOff => return None,
             Self::AlwaysStops => Response::Stop,
             Self::AlwaysNegotiates => Response::Negotiate,
             Self::AlwaysFlees => Response::Flee,
@@ -63,7 +72,8 @@ impl Rider {
                 Officer::Corrupt => Response::Negotiate,
                 Officer::Impostor => Response::Flee,
             },
-        }
+        };
+        Some(response)
     }
 }
 
@@ -118,8 +128,15 @@ fn random_officer(rng: &mut Rng) -> Officer {
 }
 
 /// Mood on arrival. Drivers here differ by how they decide, not by how they ride.
-fn mood_on_arrival(rng: &mut Rng, weather: Weather, sheltered: bool, broken: Broken) -> Mood {
+fn mood_on_arrival(
+    rng: &mut Rng,
+    weather: Weather,
+    sheltered: bool,
+    broken: Broken,
+    turned_off: bool,
+) -> Mood {
     let chance = match weather {
+        _ if turned_off => 1.0,
         Weather::Rain => ROUGH_ROAD_CHANCE_IN_THE_RAIN,
         Weather::Dry | Weather::StrongSun => ROUGH_ROAD_CHANCE,
     };
@@ -170,13 +187,23 @@ pub fn play_under(sky: &Sky, driver: impl Into<Driver>, tariffs: &Tariffs, seed:
         rides += 1;
         wallet.pay(tariffs.costs.fuel_per_ride);
 
+        let mut turned_off = false;
         if rng.f32() < broken.checkpoint_chance(checkpoint::chance_on(USUAL_ROAD)) {
             let officer = random_officer(&mut rng);
             let response = rider.at_checkpoint(officer, &mut rng);
             let papers_valid = checkpoint::papers_are_valid(rng.f32());
             let escaped = checkpoint::gets_away(rng.f32());
-            let outcome =
-                checkpoint::resolve(officer, response, papers_valid, escaped, &tariffs.checkpoint);
+            let outcome = match response {
+                Some(response) => checkpoint::resolve(
+                    officer,
+                    response,
+                    papers_valid,
+                    escaped,
+                    &tariffs.checkpoint,
+                ),
+                None => checkpoint::go_around(&tariffs.time),
+            };
+            turned_off = response.is_none();
             apply(outcome, &mut wallet, &mut elapsed);
         }
 
@@ -194,8 +221,8 @@ pub fn play_under(sky: &Sky, driver: impl Into<Driver>, tariffs: &Tariffs, seed:
             wallet.cash += outcome.recovered - outcome.tip_lost;
             elapsed += outcome.delay;
         } else {
-            wallet.cash +=
-                mood_on_arrival(&mut rng, weather, sheltered, broken).payment(&tariffs.income);
+            wallet.cash += mood_on_arrival(&mut rng, weather, sheltered, broken, turned_off)
+                .payment(&tariffs.income);
         }
 
         if parts.f32() < BREAKING_CHANCE {
@@ -304,6 +331,28 @@ mod tests {
         }
     }
 
+    /// How this price compares with an answer waits for the real prices (#8).
+    #[test]
+    fn the_way_around_a_check_costs_money_through_its_time_and_its_bad_road() {
+        let tariffs = Tariffs::shipped().unwrap();
+        let mut free = tariffs.clone();
+        free.time.detour = 0;
+        let [net, without_time] =
+            [&tariffs, &free].map(|it| average_net(Rider::AlwaysTurnsOff, it, 5_000));
+        assert!(net < without_time, "{net}, {without_time} with a detour that takes no time");
+        let mut rng = Rng::with_seed(7);
+        let mut happy = |turned_off| {
+            (0..5_000)
+                .filter(|_| {
+                    let broken = Broken::default();
+                    mood_on_arrival(&mut rng, Weather::Dry, false, broken, turned_off) == Mood::Calm
+                })
+                .count()
+        };
+        let (around, straight) = (happy(true), happy(false));
+        assert!(around * 10 < straight * 9, "{around} happy clients, {straight} without a detour");
+    }
+
     /// The net of the clue reader on a day that starts with these parts broken.
     fn net_with(broken: Broken, repairs_at_once: bool) -> i64 {
         let tariffs = Tariffs::shipped().unwrap();
@@ -374,7 +423,8 @@ mod tests {
         let draws = 10_000;
         let bargains = (0..draws)
             .filter(|_| {
-                Rider::ReadsClues.at_checkpoint(Officer::Corrupt, &mut rng) == Response::Negotiate
+                Rider::ReadsClues.at_checkpoint(Officer::Corrupt, &mut rng)
+                    == Some(Response::Negotiate)
             })
             .count();
         assert!(
@@ -390,7 +440,7 @@ mod tests {
         let draws = 10_000;
         let wrong = (0..draws)
             .filter(|_| {
-                Rider::ReadsClues.at_checkpoint(Officer::Impostor, &mut rng) == Response::Stop
+                Rider::ReadsClues.at_checkpoint(Officer::Impostor, &mut rng) == Some(Response::Stop)
             })
             .count();
         assert!(

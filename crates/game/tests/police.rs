@@ -1,6 +1,6 @@
 //! Meets police checks on the street, without a window.
 
-use std::time::Duration;
+use std::{f32::consts::FRAC_PI_2, time::Duration};
 
 use avian3d::prelude::*;
 use benskin::{
@@ -51,7 +51,7 @@ fn new_app(officer: Option<Officer>, tariffs: Tariffs) -> App {
     app.cleanup();
     app.update();
     if let Some(officer) = officer {
-        let check = Check::new(officer, 1.0, 1.0);
+        let check = Check::new(officer, 1.0);
         app.world_mut().spawn((check, Transform::from_xyz(0.0, 0.0, LINE)));
     }
     app.world_mut().resource_mut::<Purse>().update(|wallet| wallet.cash = CASH);
@@ -123,6 +123,26 @@ fn a_driver_who_stops_beside_a_corrupt_officer_bargains() {
     let checked = meet(&mut app, BESIDE - 1.5, true).unwrap();
     assert_eq!(checked.response, Response::Negotiate);
     assert_eq!(cash(&app), CASH - tariffs.checkpoint.gombo);
+}
+
+/// On the heavy axis, for a player who comes from the left: the officer is on their right.
+#[test]
+fn a_check_works_the_same_in_a_street_that_goes_the_other_way() {
+    let (line, side) = (Vec2::new(60.0, -150.0), 1.0);
+    let answer = |aside: f32| {
+        let mut app = new_app(None, Tariffs::shipped().unwrap());
+        let turned = Transform::from_xyz(line.x, 0.0, line.y)
+            .with_rotation(Quat::from_rotation_y(-FRAC_PI_2));
+        app.world_mut().spawn((Check::new(Officer::Honest, side), turned));
+        put_the_bike(&mut app, line.x - 30.0, line.y + aside);
+        hold(&mut app, STAY, 5);
+        put_the_bike(&mut app, line.x - 5.0, line.y + aside);
+        hold(&mut app, STAY, 100);
+        app.world().resource::<Answers>().0.first().map(|it| it.response)
+    };
+    assert_eq!(answer(0.0), Some(Response::Stop));
+    assert_eq!(answer(BESIDE - 1.5), Some(Response::Negotiate));
+    assert_eq!(answer(1.5 - BESIDE), Some(Response::Stop));
 }
 
 #[test]

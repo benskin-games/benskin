@@ -16,6 +16,7 @@ pub mod relief;
 pub mod riding;
 pub mod runaway;
 pub mod shop;
+pub mod spots;
 pub mod story;
 pub mod tariffs;
 pub mod traffic;

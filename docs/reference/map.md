@@ -19,8 +19,22 @@ seed always gives the same map. `x` goes to the right and `z` goes back. The bik
 | End of the road, `z` from -620 to -860 | 0.1 | Open land, where the next neighbourhood will start |
 
 The kiosk stands beside the crossroads, and the workshop beside the main street at `z` = -240. Both
-are off the road. Police checks only appear on the main street, between `z` = -260 and 260. A client
-who runs away stays in the street where they jumped off.
+are off the road. A client who runs away stays in the street where they jumped off.
+
+## Where police checks stand
+
+`crates/sim/src/spots.rs` finds every place where a check can stand. A check never blocks the only
+way: it needs one of these two things.
+
+| Way around | Rule |
+|---|---|
+| Another street | The last crossing is 50 to 138 m before the line, and another way leads past the check |
+| Open land | Beside the road out, the officers look 20 m to each side, and the ground reaches 30 m |
+
+On a ride over a road of quality 1, the chance of a check is 35%. It is 5% on a road of quality 0.
+The colleague who warns the driver stands 90 m before the line. The driver has three seconds or more
+between the warning and the last crossing. The market street, the lane and the traders' lane have no
+place for a check: they are too short, or the goods take the room.
 
 ## What the streets are made of
 

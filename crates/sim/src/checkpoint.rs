@@ -3,7 +3,10 @@
 //! Nobody presses a button to answer them. Where the driver stops, or that they ride through, is
 //! the answer.
 
-use crate::{Outcome, tariffs::CheckpointTariffs};
+use crate::{
+    Outcome,
+    tariffs::{CheckpointTariffs, Durations},
+};
 
 /// Chance of a check on a ride over a road that is neither good nor bad.
 const USUAL_CHANCE: f32 = 0.20;
@@ -13,8 +16,10 @@ const ESCAPE_CHANCE: f32 = 0.5;
 /// The officers watch a driver from this far before the line, in metres. Before that, the driver
 /// can still turn off.
 pub const WATCHED: f32 = 40.0;
-/// They do not see someone who rides further from the middle of the road, in metres.
+/// The officers do not see someone who rides further from the middle of the road, in metres.
 pub const OUT_OF_THE_WAY: f32 = 20.0;
+/// A colleague of the driver waits this far before the line and warns them, in metres.
+pub const WARNED: f32 = WATCHED + 50.0;
 /// A driver who stops this close to the line answers, in metres.
 const REACH: f32 = 14.0;
 /// This far behind the line, the driver fled, in metres.
@@ -140,6 +145,12 @@ pub fn resolve(
     }
 }
 
+/// What it costs to turn off before the check and go around it: nothing but time, and a bad road.
+#[must_use]
+pub fn go_around(tariffs: &Durations) -> Outcome {
+    Outcome { delay: tariffs.detour, ..Outcome::default() }
+}
+
 #[cfg(test)]
 mod tests {
     use super::*;
@@ -223,6 +234,14 @@ mod tests {
         let picked = [0.0, 0.39, 0.4, 0.69, 0.7, 1.0].map(Officer::picked);
         let [honest, corrupt, impostor] = [Officer::Honest, Officer::Corrupt, Officer::Impostor];
         assert_eq!(picked, [honest, honest, corrupt, corrupt, impostor, impostor]);
+    }
+
+    #[test]
+    fn the_way_around_costs_time_and_no_money() {
+        let time = crate::tariffs::Tariffs::shipped().unwrap().time;
+        let around = go_around(&time);
+        assert!(around.delay > 0);
+        assert_eq!(around, Outcome { delay: around.delay, ..Outcome::default() });
     }
 
     const TARIFFS: CheckpointTariffs = CheckpointTariffs { fine: 1_000, gombo: 400 };
