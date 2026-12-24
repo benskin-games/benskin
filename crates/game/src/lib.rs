@@ -21,6 +21,7 @@ pub mod edge;
 pub mod first_start;
 pub mod frame_log;
 pub mod ground;
+mod ground_look;
 pub mod hazard;
 pub mod hud;
 pub mod lamps;
