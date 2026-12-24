@@ -39,6 +39,9 @@ pub(crate) struct Water {
     #[texture(107)]
     #[sampler(108)]
     pub(crate) mirror: Option<Handle<Image>>,
+    /// The paint of the roads and the grass, at the places of the cover.
+    #[texture(109)]
+    pub(crate) lanes: Option<Handle<Image>>,
 }
 
 /// The colours of the ground, and the part of the map that the cover shows.
