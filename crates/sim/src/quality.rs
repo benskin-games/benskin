@@ -25,6 +25,8 @@ pub struct RenderSettings {
     pub cascades: usize,
     /// How many street lamps light at once at night.
     pub street_lamps: u8,
+    /// How many bulbs of shops and stalls light at once at night.
+    pub bulbs: u8,
     /// How many drops fall in each block of the air. The rules of the rain stay the same.
     pub rain: u16,
     /// How many splashes and puffs of dust live at once.
@@ -89,6 +91,7 @@ impl Quality {
                 shadow_map_size: 1024,
                 cascades: 1,
                 street_lamps: 2,
+                bulbs: 2,
                 rain: 50,
                 puffs: 96,
             },
@@ -98,6 +101,7 @@ impl Quality {
                 shadow_map_size: 2048,
                 cascades: 2,
                 street_lamps: 4,
+                bulbs: 6,
                 rain: 80,
                 puffs: 160,
             },
@@ -107,6 +111,7 @@ impl Quality {
                 shadow_map_size: 4096,
                 cascades: 4,
                 street_lamps: 6,
+                bulbs: 10,
                 rain: 120,
                 puffs: 256,
             },
@@ -131,6 +136,7 @@ mod tests {
             assert!(over.shadow_map_size >= under.shadow_map_size);
             assert!(over.cascades >= under.cascades);
             assert!(over.street_lamps >= under.street_lamps);
+            assert!(over.bulbs >= under.bulbs);
             assert!(over.rain >= under.rain);
             assert!(over.puffs >= under.puffs);
         }

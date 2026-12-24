@@ -320,7 +320,7 @@ fn name_the_looks(
 
 /// Where the models of a look are, seen from the entity. The kiosk and the workshop have their
 /// origin in the middle of their box, and look towards the main street.
-fn place_of(look: Look) -> Transform {
+pub(crate) fn place_of(look: Look) -> Transform {
     let (down, turn) = match look {
         Look::Kiosk => (purse::KIOSK_SIZE.y / 2.0, -std::f32::consts::FRAC_PI_2),
         Look::Workshop => (crate::parts::WORKSHOP_SIZE.y / 2.0, std::f32::consts::FRAC_PI_2),

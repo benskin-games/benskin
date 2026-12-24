@@ -12,6 +12,7 @@ use bevy::{
 use crate::{
     clouds::{FAIR, STORM},
     daylight::{Daylight, MORNING, SKY_DAY},
+    glow::GlowPlugin,
     lamps::LampsViewPlugin,
     quality::{self, QualityChoice},
     showers::Shower,
@@ -271,7 +272,7 @@ impl Plugin for SkyPlugin {
     fn build(&self, app: &mut App) {
         app.insert_resource(Air::dry())
             .insert_resource(StreetLight::of(&Daylight::at(MORNING), &Air::dry()))
-            .add_plugins(LampsViewPlugin)
+            .add_plugins((LampsViewPlugin, GlowPlugin))
             .insert_resource(ClearColor(SKY_DAY))
             .init_resource::<GlobalAmbientLight>()
             .insert_resource(DirectionalLightShadowMap { size: SHADOW_MAP })

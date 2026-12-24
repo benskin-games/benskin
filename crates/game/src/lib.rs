@@ -20,6 +20,7 @@ pub mod driver_view;
 pub mod edge;
 pub mod first_start;
 pub mod frame_log;
+mod glow;
 pub mod ground;
 pub mod hazard;
 pub mod hud;

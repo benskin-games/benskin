@@ -180,6 +180,32 @@ impl Look {
         }
     }
 
+    /// The middle of each bulb that lights what it sells, in the space of its `parts`, in metres:
+    /// up from the ground, and in front of the wall. `lamps.rs` makes the light.
+    pub(crate) fn bulbs(self) -> &'static [Vec3] {
+        const KIOSK: &[Vec3] = &[Vec3::new(0.0, 1.95, 1.4)];
+        const KITCHEN: &[Vec3] = &[Vec3::new(0.0, 2.3, 1.4)];
+        const SHOP: &[Vec3] = &[Vec3::new(0.0, 2.15, 3.1)];
+        const BAR: &[Vec3] = &[Vec3::new(-1.6, 2.15, 3.1), Vec3::new(1.6, 2.15, 3.1)];
+        /// On the pole of each parasol.
+        const STALLS: [&[Vec3]; 4] = [
+            &[Vec3::new(-1.8, 1.7, 0.3)],
+            &[Vec3::new(-0.7, 1.7, 0.2)],
+            &[Vec3::new(-1.7, 1.7, 0.1)],
+            &[Vec3::new(-0.6, 1.7, 0.2)],
+        ];
+        match self {
+            Self::Building(BuildingKind::Shop, _) => SHOP,
+            Self::Building(BuildingKind::Bar, _) => BAR,
+            Self::Building(BuildingKind::Kitchen, _) | Self::Workshop => KITCHEN,
+            Self::Building(BuildingKind::PoliceHut, _) | Self::Kiosk => KIOSK,
+            Self::Building(BuildingKind::Goods, edition) => {
+                STALLS[usize::from(edition) % STALLS.len()]
+            }
+            _ => &[],
+        }
+    }
+
     /// What it is made of. Its front looks towards `+z`.
     pub(crate) fn parts(self) -> Vec<Part> {
         match self {
