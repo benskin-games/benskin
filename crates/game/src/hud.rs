@@ -1,5 +1,6 @@
 //! What the player sees over the street: a light mark under each thumb, and the hints of the
-//! first rides. Two thumbs that slide together swap the halves. Nothing here is a button.
+//! first rides. Two thumbs that slide together swap the halves. The only button is in
+//! `settings_page`.
 
 use std::f32::consts::TAU;
 
@@ -12,6 +13,7 @@ use bevy::{
 use crate::{
     bike::{Bike, Controls},
     look::Device,
+    settings_page::riding,
     sign::SignPlugin,
     touch::Halves,
     view::CREAM,
@@ -41,7 +43,7 @@ const PRESS_RADIUS: f32 = 10.0;
 /// Steering this far, out of 1, shows that the player knows the gesture.
 const STEERED: f32 = 0.3;
 
-/// Swaps what the two halves of the screen do. No menu has this option yet (#30).
+/// Swaps what the two halves of the screen do, as the settings page does.
 const SWAP_KEY: KeyCode = KeyCode::F2;
 
 /// How far each thumb slides towards the other one to swap the halves. No other gesture asks
@@ -120,15 +122,15 @@ impl Plugin for HudPlugin {
             // After the input is read, and before the bike moves.
             .add_systems(
                 RunFixedMainLoop,
-                pinch.in_set(RunFixedMainLoopSystems::BeforeFixedMainLoop),
+                pinch.in_set(RunFixedMainLoopSystems::BeforeFixedMainLoop).run_if(riding),
             )
             .add_systems(
                 Update,
-                (swap_halves, (learn, time_swap_hint).chain(), fit_lines_to_screen),
+                (swap_halves, (learn, time_swap_hint).chain().run_if(riding), fit_lines_to_screen),
             )
             .add_systems(
                 PostUpdate,
-                draw.after(TransformSystems::Propagate).after(CameraUpdateSystems),
+                draw.after(TransformSystems::Propagate).after(CameraUpdateSystems).run_if(riding),
             );
     }
 }

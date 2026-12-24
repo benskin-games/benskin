@@ -26,6 +26,8 @@ bevy = { version = "=0.20.1", default-features = false, features = [
     "webgl2",
     "x11",
     "3d_bevy_render",
+    "bevy_ui",
+    "bevy_ui_render",
 ] }
 benskin-bake = { path = "crates/bake" }
 benskin-bench = { path = "crates/bench" }

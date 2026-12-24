@@ -9,6 +9,7 @@ use std::{
 use benskin_sim::quality::{Quality, initial_tier};
 use bevy::{
     core_pipeline::core_3d::CORE_3D_DEPTH_FORMAT,
+    ecs::system::SystemParam,
     light::{CascadeShadowConfig, DirectionalLightShadowMap},
     prelude::*,
     render::{
@@ -18,7 +19,7 @@ use bevy::{
     },
 };
 
-use crate::sky;
+use crate::{sky, store};
 
 /// Where the player's quality choice is kept between starts.
 pub trait QualityStore: Send + Sync + 'static {
@@ -44,7 +45,7 @@ impl FileQualityStore {
     /// The store in the user's config folder, shared by every start of the game.
     #[must_use]
     pub fn in_settings_folder() -> Self {
-        Self::new(settings_folder().join("quality.txt"))
+        Self::new(store::settings_folder().join("quality.txt"))
     }
 }
 
@@ -61,7 +62,7 @@ impl QualityStore for FileQualityStore {
     }
 }
 
-/// Keeps the tier for this run only: the browser build has no settings file yet.
+/// Keeps the tier for this run only.
 #[derive(Debug, Clone, Default)]
 pub struct MemoryQualityStore {
     chosen: Arc<Mutex<Option<Quality>>>,
@@ -78,10 +79,25 @@ impl QualityStore for MemoryQualityStore {
     }
 }
 
-/// The store this build uses: a file on desktop, memory in the browser.
+/// Keeps the tier in the browser's storage.
+#[cfg(target_arch = "wasm32")]
+struct WebQualityStore(store::WebStore);
+
+#[cfg(target_arch = "wasm32")]
+impl QualityStore for WebQualityStore {
+    fn load(&self) -> Option<Quality> {
+        Quality::from_name(&store::TextStore::load(&self.0)?)
+    }
+
+    fn save(&self, quality: Quality) -> std::io::Result<()> {
+        store::TextStore::save(&self.0, quality.name())
+    }
+}
+
+/// The store this build uses: a file on a computer or a phone, the browser's storage on the web.
 #[must_use]
 pub fn platform_store() -> impl QualityStore {
-    platform_store_in(settings_folder())
+    platform_store_in(store::settings_folder())
 }
 
 /// The store this build uses when its settings live in `folder`.
@@ -89,26 +105,12 @@ fn platform_store_in(folder: PathBuf) -> impl QualityStore {
     #[cfg(target_arch = "wasm32")]
     {
         let _ = folder;
-        MemoryQualityStore::default()
+        WebQualityStore(store::WebStore("benskin.quality"))
     }
     #[cfg(not(target_arch = "wasm32"))]
     {
         FileQualityStore::new(folder.join("quality.txt"))
     }
-}
-
-/// The folder where the game keeps its settings, following each system's habit.
-fn settings_folder() -> PathBuf {
-    if let Some(app_data) = std::env::var_os("APPDATA") {
-        return PathBuf::from(app_data).join("Benskin");
-    }
-    if let Some(config) = std::env::var_os("XDG_CONFIG_HOME") {
-        return PathBuf::from(config).join("benskin");
-    }
-    if let Some(home) = std::env::var_os("HOME") {
-        return PathBuf::from(home).join(".config").join("benskin");
-    }
-    PathBuf::from(".")
 }
 
 /// The tier in use now.
@@ -150,7 +152,7 @@ impl Plugin for QualityPlugin {
     }
 }
 
-/// Tells the player in the log how to pick a tier, since there is no menu yet.
+/// Tells the player in the log how to pick a tier.
 fn announce_first_start(first: Res<AwaitingFirstChoice>) {
     if first.0 {
         info!(
@@ -171,25 +173,37 @@ pub fn tier_for_key(key: KeyCode, current: Quality) -> Option<Quality> {
     }
 }
 
+/// Changes the tier and saves it.
+#[derive(SystemParam)]
+pub(crate) struct QualityPicker<'w> {
+    choice: ResMut<'w, QualityChoice>,
+    first: ResMut<'w, AwaitingFirstChoice>,
+    store: Res<'w, Store>,
+}
+
+impl QualityPicker<'_> {
+    pub(crate) fn now(&self) -> Quality {
+        self.choice.0
+    }
+
+    pub(crate) fn choose(&mut self, quality: Quality) {
+        self.choice.0 = quality;
+        self.first.0 = false;
+        match self.store.0.save(quality) {
+            Ok(()) => info!("quality set to {}", quality.name()),
+            Err(error) => warn!("quality set to {} but not saved: {error}", quality.name()),
+        }
+    }
+}
+
 /// Keys 1, 2 and 3 pick a tier; F1 goes to the next one.
-fn read_keys(
-    keys: Res<ButtonInput<KeyCode>>,
-    mut choice: ResMut<QualityChoice>,
-    mut first: ResMut<AwaitingFirstChoice>,
-    store: Res<Store>,
-) {
+fn read_keys(keys: Res<ButtonInput<KeyCode>>, mut tier: QualityPicker) {
     let picked = [KeyCode::Digit1, KeyCode::Digit2, KeyCode::Digit3, KeyCode::F1]
         .into_iter()
         .find(|key| keys.just_pressed(*key))
-        .and_then(|key| tier_for_key(key, choice.0));
-    let Some(quality) = picked else {
-        return;
-    };
-    choice.0 = quality;
-    first.0 = false;
-    match store.0.save(quality) {
-        Ok(()) => info!("quality set to {}", quality.name()),
-        Err(error) => warn!("quality set to {} but not saved: {error}", quality.name()),
+        .and_then(|key| tier_for_key(key, tier.now()));
+    if let Some(quality) = picked {
+        tier.choose(quality);
     }
 }
 
@@ -272,15 +286,12 @@ mod tests {
     }
 
     #[test]
-    fn the_platform_store_keeps_the_choice_between_starts_on_desktop_only() {
+    fn the_platform_store_keeps_the_choice_between_starts() {
         let folder = temp_folder("platform-store");
         let _ = fs::remove_dir_all(&folder);
         platform_store_in(folder.clone()).save(Quality::High).unwrap();
         let next_start = platform_store_in(folder.clone());
-        #[cfg(not(target_arch = "wasm32"))]
         assert_eq!(next_start.load(), Some(Quality::High));
-        #[cfg(target_arch = "wasm32")]
-        assert_eq!(next_start.load(), None);
         let _ = fs::remove_dir_all(&folder);
     }
 }

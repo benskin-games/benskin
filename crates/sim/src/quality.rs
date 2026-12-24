@@ -30,8 +30,7 @@ pub struct RenderSettings {
 /// The tier a start begins with: the saved one, or the first-start default.
 ///
 /// The first start on the web takes the lowest tier, because a phone is the
-/// weakest machine the game runs on and the browser keeps no choice between
-/// starts. Elsewhere the first start takes the middle tier.
+/// weakest machine the game runs on. Elsewhere the first start takes the middle tier.
 #[must_use]
 pub fn initial_tier(saved: Option<Quality>, is_web: bool) -> Quality {
     saved.unwrap_or(if is_web { Quality::Low } else { Quality::Medium })
