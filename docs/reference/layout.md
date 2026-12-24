@@ -2,8 +2,8 @@
 
 | Path | Holds | Depends on |
 |---|---|---|
-| `crates/sim` | Rules of encounters, the map with its streets and buildings, the shape of the ground, how a bike rides, other moto-taxis, a touch between two bikes, what a hit does to a bench, people and animals who cross, potholes, puddles, goats, weather, client comfort, money, clients who flee, purchases, simulated days, the six passengers' lines | No engine |
-| `crates/game` | App, bike, clients who get on, pay or flee, the purse and the kiosk, broken parts and the workshop, police checks, other moto-taxis, people and animals who cross, animal models that walk, uneven ground, the ground and the town around the bike, street with bumps, potholes, puddles and goats, the bank at the edge of the ground, wooden bench that breaks, street lamps, model of the bike and how it moves, light of each hour, sky, rain, camera, input, marks and hints for the thumbs, signs above the clients, texture limits of each tier, frame log | Bevy, Avian, `crates/sim`, `crates/streaming` |
+| `crates/sim` | Rules of encounters, the map with its streets and buildings, the shape of the ground, how a bike rides, other moto-taxis, a touch between two bikes, what a hit does to a bench, people and animals who cross, potholes, puddles, goats, weather, client comfort, money, clients who flee, purchases, simulated days, the lines of the passengers, officers, bandits and runaway clients | No engine |
+| `crates/game` | App, bike, clients who get on, pay or flee, the purse and the kiosk, broken parts and the workshop, police checks, other moto-taxis, people and animals who cross, animal models that walk, uneven ground, the ground and the town around the bike, street with bumps, potholes, puddles and goats, the bank at the edge of the ground, wooden bench that breaks, street lamps, model of the bike and how it moves, model of the driver on it, light of each hour, sky, rain, camera, input, marks and hints for the thumbs, signs above the clients, texture limits of each tier, frame log | Bevy, Avian, `crates/sim`, `crates/streaming` |
 | `crates/game/assets` | The clean models with the other coats of the zebu, and `SOURCES.txt`: where each one comes from | `benskin-assets` |
 | `crates/streaming` | [Texture streaming](texture-streaming.md), and what is near the viewer. Knows nothing about Benskin | Bevy |
 | `crates/bake` | The tool that turns each texture into every size, with BC7 and ETC2 encoders | Bevy, for PNG and KTX2 |
@@ -49,6 +49,7 @@ number from 7 to 22:
 | Key | Action |
 |---|---|
 | Up arrow or W | Accelerate |
+| Left Shift, held with the throttle | Ride slowly, at 18 km/h. A faster bike coasts down to it |
 | Down arrow or S | Brake. Once the bike has stopped, hold to reverse slowly |
 | Left and right arrows, or A and D | Steer |
 | Move the mouse after a click | Look around. The click captures the mouse, and Escape frees it |
@@ -56,7 +57,6 @@ number from 7 to 22:
 | Left thumb, dragged sideways | Steer |
 | Right thumb, held | Accelerate |
 | Right thumb, slid down | Brake. Once the bike has stopped, hold to reverse slowly |
-| T, or a third finger on the screen | Ride with the next handling, until [a person keeps one](../how-to/compare-handlings.md) |
 | Gamepad left stick | Steer |
 | Gamepad right trigger | Accelerate |
 | Gamepad left trigger | Brake. Once the bike has stopped, hold to reverse slowly |
@@ -72,10 +72,10 @@ number from 7 to 22:
 | 1, 2, 3 | Pick the low, medium or high [quality tier](quality.md) |
 | F1 | Go to the next quality tier |
 
-Looking around never changes where the bike goes. Two seconds after the last look
-input, the camera comes back behind the moving bike. While the bike is stopped, the
-camera stays where the player left it. A wall or the ground in the way brings the
-camera closer instead.
+Looking around never changes where the bike goes. The camera glides around the bike at the same
+distance. Two seconds after the last look input, it comes back gently behind the moving bike.
+While the bike is stopped, the camera stays where the player left it. A wall or the ground in
+the way brings the camera closer instead.
 
 ## On the screen
 

@@ -7,6 +7,7 @@ bike.glb              70724ec872108b438980c4aa31dd077aef0acd15  CC-BY-4.0  5bb6d
 cloud-long.glb        deae2dc358c4e4dcdf5f0f9cd8e4b8007f8fe22b  CC-BY-4.0  e6a39004b88a51ff651150eb61e8de3e663c5dd64d2307069e2a8d3ad15a03cb
 cloud-small.glb       deae2dc358c4e4dcdf5f0f9cd8e4b8007f8fe22b  CC-BY-4.0  2648feda735364eaf690bfb6723dad48f96ad3373cf9eb37eda26ce9c5aa5866
 cloud-tall.glb        deae2dc358c4e4dcdf5f0f9cd8e4b8007f8fe22b  CC-BY-4.0  36632a495d72a9637605f568341b2d591e2a5b270a0a715a7a1d36696ca42fd1
+driver.glb            3da67c65ede686c370e1ffa90eaae64494838416  CC-BY-4.0  e4dfe9f9bfac4dcf5b2320445eaaca2997f6b3942d5b7f5826deffd0f6e24157
 goat.glb              2a35a46949aa0fbd976d8c11ab045958d3e866a1  CC-BY-4.0  35d0f03f0c1e878af41259032ec18cdcfba2674abded99387f00458f3bf3b7c3
 handcart-pusher.glb   2a35a46949aa0fbd976d8c11ab045958d3e866a1  CC-BY-4.0  17cf85ed05e22f47ce14fbf2631f0a8e305180bca8f79ebb87676a753ac2548a
 handcart.glb          2a35a46949aa0fbd976d8c11ab045958d3e866a1  CC-BY-4.0  542a43726e8e46545afe1daa357ec685d02f611f628ae314fcbaa1361a021d80

@@ -5,11 +5,11 @@ use std::time::Duration;
 use avian3d::prelude::*;
 use benskin::{
     SimulationPlugin,
-    bike::{Bike, Controls},
+    bike::{Bike, Controls, Feel},
     client::Client,
     ground::Shape,
 };
-use benskin_sim::{comfort::Mood, relief::Relief};
+use benskin_sim::{comfort::Mood, relief::Relief, riding::Handling};
 use bevy::{prelude::*, time::TimeUpdateStrategy};
 
 const FRAME: Duration = Duration::from_millis(16);
@@ -20,6 +20,8 @@ const BRAKE: Controls = Controls { throttle: -1.0, steer: 0.0 };
 fn new_app() -> App {
     let mut app = App::new();
     app.add_plugins((MinimalPlugins, TransformPlugin, SimulationPlugin))
+        // These tests count on the quick start and turns of the other riders.
+        .insert_resource(Feel(Handling::OTHERS))
         .insert_resource(TimeUpdateStrategy::ManualDuration(FRAME))
         .insert_resource(Shape(Relief::flat()));
     app.finish();

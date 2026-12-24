@@ -10,6 +10,9 @@ pub const MORNING: f32 = 7.0;
 /// The hour when the day ends. The night then stays.
 pub const NIGHT: f32 = 22.0;
 
+/// The sun climbs no higher than this, in degrees: the higher it is, the flatter a hole looks.
+const HIGHEST_SUN: f32 = 40.5;
+
 /// The hour when the sun is gone and the moon takes its place in the sky.
 const SUN_TO_MOON: f32 = 18.5;
 
@@ -68,11 +71,14 @@ const DAY: Moment = Moment {
     sun_is_up: 1.0,
 };
 
+/// The sun is high and flattens every hole, so more of the light comes from it, and less from the sky.
+const MIDDAY: Moment = Moment { hour: 10.0, sunlight: 0.85, skylight: 0.15, ..DAY };
+
 const FULL_NIGHT: Moment = Moment {
     hour: 19.75,
     sky: SKY_NIGHT,
     sun: Color::srgb(0.72, 0.82, 1.0),
-    sunlight: 0.17,
+    sunlight: 0.26,
     glow: Color::srgb(0.72, 0.8, 1.0),
     skylight: 0.13,
     lamps: 1.0,
@@ -80,9 +86,11 @@ const FULL_NIGHT: Moment = Moment {
     sun_is_up: 0.0,
 };
 
-const MOMENTS: [Moment; 9] = [
+const MOMENTS: [Moment; 11] = [
     Moment { hour: MORNING, sun: Color::srgb(1.0, 0.96, 0.9), sunlight: 0.7, skylight: 0.3, ..DAY },
     DAY,
+    MIDDAY,
+    Moment { hour: 14.0, ..MIDDAY },
     Moment { hour: 16.0, ..DAY },
     Moment {
         hour: 17.0,
@@ -127,7 +135,7 @@ const MOMENTS: [Moment; 9] = [
     Moment {
         hour: 19.0,
         sky: Color::srgb_u8(0x44, 0x42, 0x66),
-        sunlight: 0.09,
+        sunlight: 0.14,
         skylight: 0.3,
         ..FULL_NIGHT
     },
@@ -188,9 +196,9 @@ fn to_the_sun(hour: f32) -> Vec3 {
     // The moon stands still. It takes the place of the sun while neither of them shines.
     let (aside, up) = if hour < SUN_TO_MOON {
         let share = (hour - 5.5) / 13.0;
-        (50.0 - 100.0 * share, 16.0 + 29.0 * (PI * share).sin().max(0.0))
+        (50.0 - 100.0 * share, (16.0 + 29.0 * (PI * share).sin().max(0.0)).min(HIGHEST_SUN))
     } else {
-        (38.0, 35.0)
+        (38.0, 29.0)
     };
     let (aside, up) = (aside.to_radians(), up.to_radians());
     Vec3::new(aside.sin() * up.cos(), up.sin(), aside.cos() * up.cos())
