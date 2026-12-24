@@ -41,11 +41,10 @@ pub(crate) const PARTS: [&str; 16] = [
     "prop-tomato-table",
 ];
 
-/// The pole and the cloth of a parasol: their middles and their sizes, in metres.
-const PARASOL: [(Vec3, Vec3); 2] = [
-    (Vec3::new(0.0, 1.1, 0.0), Vec3::new(0.12, 2.2, 0.12)),
-    (Vec3::new(0.0, 2.15, 0.0), Vec3::new(2.3, 0.6, 2.2)),
-];
+/// How wide the pole of a parasol is, and the size of its cloth: half its width, and its height. The
+/// cloth is a cone, so that no parasol stands on its head.
+const POLE: f32 = 0.12;
+const CLOTH: (f32, f32) = (1.15, 0.6);
 
 /// Share of the bike's speed that a part takes when the bike hits it, and when it stood too far away
 /// to be hit.
@@ -55,7 +54,7 @@ const FAR: f32 = 4.0;
 /// How fast the parts fly up, and away from each other, in metres per second.
 const UP: f32 = 1.8;
 const APART: f32 = 1.0;
-/// How fast a part tumbles, and something as heavy as a stall, in radians per second.
+/// How fast a part tumbles, and how fast something high falls over, in radians per second.
 const TUMBLING: f32 = 4.0;
 const TIPPING: f32 = 1.6;
 /// Higher than the ground by this, a part does not start in it, in metres.
@@ -101,16 +100,14 @@ pub(crate) fn size_of(part: &str) -> Vec3 {
 }
 
 fn solid(part: &str) -> Collider {
-    let boxed = |(middle, size): (Vec3, Vec3)| {
-        (middle, Quat::IDENTITY, Collider::cuboid(size.x, size.y, size.z))
-    };
     let size = size_of(part);
-    let boxes = if part.starts_with("prop-parasol") {
-        PARASOL.map(boxed).to_vec()
-    } else {
-        vec![boxed((Vec3::Y * size.y / 2.0, size))]
-    };
-    Collider::compound(boxes)
+    let at = |height: f32, shape: Collider| (Vec3::Y * height, Quat::IDENTITY, shape);
+    if part.starts_with("prop-parasol") {
+        let pole = Collider::cuboid(POLE, size.y, POLE);
+        let cloth = Collider::cone(CLOTH.0, CLOTH.1);
+        return Collider::compound(vec![at(size.y / 2.0, pole), at(size.y - CLOTH.1 / 2.0, cloth)]);
+    }
+    Collider::compound(vec![at(size.y / 2.0, Collider::cuboid(size.x, size.y, size.z))])
 }
 
 type Hitting = (&'static Transform, &'static mut LinearVelocity, &'static Driven, Has<Bike>);
@@ -163,7 +160,7 @@ fn ware(
     let away = (place.translation - bike).with_y(0.0);
     let share = PUSH.0.lerp(PUSH.1, (away.length() / FAR).min(1.0));
     let outwards = away.normalize_or_zero();
-    let spin = if size_of(name).x > 3.0 { TIPPING } else { TUMBLING };
+    let spin = if size_of(name).y > 2.0 { TIPPING } else { TUMBLING };
     let falls = (came.normalize_or_zero() + outwards).normalize_or_zero();
     (
         Name::new("Ware"),

@@ -88,6 +88,14 @@ impl Things {
         self.broken.push((at, thing));
         true
     }
+
+    /// Where the things stood that a bike broke today.
+    pub(crate) fn broken(&self) -> impl Iterator<Item = &Lot> {
+        self.broken.iter().filter_map(|(_, thing)| match thing {
+            Thing::Building(it) => Some(&it.area),
+            _ => None,
+        })
+    }
 }
 
 /// The traders put everything back overnight.
