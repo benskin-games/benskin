@@ -1,14 +1,14 @@
-//! How those who cross the street look. The zebus, the hens and the handcart have a model. The
-//! people have none yet: they are plain boxes in the approved colours, which also stand in for a
-//! model until it is loaded. All boxes share one material, and two of the same look share one mesh.
+//! How those who cross the street look. Everyone has a model. Plain boxes in the approved colours
+//! stand in for it until it is loaded. All boxes share one material, and two of the same look share one mesh.
 
 use benskin_sim::crossing::Who;
 use bevy::{platform::collections::HashMap, prelude::*};
 
 use crate::{
     crossing::Crosser,
+    pedestrians::Pedestrian,
     view::{CHARCOAL, CREAM, RIPE_PLANTAIN, painted},
-    walking::{Going, Model, StandIn, Variant},
+    walking::{Going, Model, Rolls, StandIn, Variant},
 };
 
 // The approved colours, from `style/palette.toml` in the `benskin-assets` repository.
@@ -26,6 +26,11 @@ const CART: f32 = -0.35;
 const PUSHER: f32 = CART + 1.3;
 /// How large a chick is, as a share of its mother.
 const CHICK: f32 = 0.4;
+/// Where the tyre of the boy rolls: how far to his right and in front of him, in metres.
+const TYRE: Vec2 = Vec2::new(0.20, 0.72);
+/// Radius of the tyre and of the football, in metres.
+const TYRE_RADIUS: f32 = 0.29;
+const BALL_RADIUS: f32 = 0.107;
 
 /// How far a step lifts the body, in metres, and how far it leans, in radians.
 const GAIT: Vec2 = Vec2::new(0.06, 0.06);
@@ -56,8 +61,8 @@ struct Figure;
 /// How many looks there are.
 fn looks(who: Who) -> u8 {
     match who {
-        Who::Adult | Who::Zebu => 3,
-        Who::Pupil | Who::Child => 2,
+        Who::Adult | Who::Zebu | Who::Child => 3,
+        Who::Pupil => 2,
         _ => 1,
     }
 }
@@ -80,15 +85,18 @@ fn dress(
             looks_made.painted.get_or_insert_with(|| materials.add(Color::WHITE)).clone();
         let figure = (Figure, StandIn, Mesh3d(mesh), MeshMaterial3d(material));
         commands.entity(body).insert(Going::default()).with_child(figure);
-        for (model, place) in models(crosser.who) {
+        for (model, place) in models(crosser.who, look) {
             let variant = Variant { coat: look, number: crosser.number };
             commands.entity(body).with_child((model, variant, place));
+        }
+        if let Some((model, rolls)) = rolling(crosser.who, look) {
+            commands.entity(body).with_child((model, rolls));
         }
     }
 }
 
 /// The models of someone who looks towards -z, with their middle at half their height.
-fn models(who: Who) -> Vec<(Model, Transform)> {
+fn models(who: Who, look: u8) -> Vec<(Model, Transform)> {
     let ground = -who.size()[1] / 2.0;
     let at =
         |model: Model, z| (model, Transform::from_xyz(0.0, ground, z).with_rotation(model.ahead()));
@@ -100,8 +108,39 @@ fn models(who: Who) -> Vec<(Model, Transform)> {
             vec![(model, place.with_scale(Vec3::splat(CHICK)))]
         }
         Who::Handcart => vec![at(Model::Handcart, CART), at(Model::Pusher, PUSHER)],
-        _ => Vec::new(),
+        Who::Adult | Who::LeadingPupil | Who::Pupil | Who::Child | Who::Herder => {
+            pedestrian(who, look).map(|it| at(Model::Pedestrian(it), 0.0)).into_iter().collect()
+        }
+        Who::Ball => Vec::new(),
     }
+}
+
+/// Who this person is.
+fn pedestrian(who: Who, look: u8) -> Option<Pedestrian> {
+    Some(match (who, look) {
+        (Who::Adult, 0) => Pedestrian::Mother,
+        (Who::Adult, 1) => Pedestrian::StreetSeller,
+        (Who::Adult, _) => Pedestrian::OldWoman,
+        (Who::LeadingPupil, _) => Pedestrian::Schoolgirl,
+        (Who::Pupil, 0) => Pedestrian::Schoolboy,
+        (Who::Pupil, _) => Pedestrian::PrimaryPupil,
+        (Who::Child, 0) => Pedestrian::FootballBoy,
+        (Who::Child, 1) => Pedestrian::TyreBoy,
+        (Who::Child, _) => Pedestrian::DressGirl,
+        (Who::Herder, _) => Pedestrian::Herder,
+        _ => return None,
+    })
+}
+
+/// What rolls: the football, and the tyre in front of its boy.
+fn rolling(who: Who, look: u8) -> Option<(Model, Rolls)> {
+    let ground = -who.size()[1] / 2.0;
+    let rolls = |x, z, radius| Rolls { middle: Vec3::new(x, ground + radius, z), radius };
+    if who == Who::Ball {
+        return Some((Model::Football, rolls(0.0, 0.0, BALL_RADIUS)));
+    }
+    let is_his = pedestrian(who, look) == Some(Pedestrian::TyreBoy);
+    is_his.then(|| (Model::Tyre, rolls(TYRE.x, -TYRE.y, TYRE_RADIUS)))
 }
 
 /// Makes those who walk bob and lean from one foot to the other.
@@ -217,7 +256,11 @@ fn blocks(who: Who, look: u8) -> Vec<Block> {
             blocks
         }
         (Who::Child, look) => {
-            let (top, bottom) = if look == 0 { (RED, BLUE) } else { (GREEN, CHARCOAL) };
+            let (top, bottom) = match look {
+                0 => (RED, BLUE),
+                1 => (GREEN, CHARCOAL),
+                _ => (RIPE_PLANTAIN, RIPE_PLANTAIN),
+            };
             person(height, top, bottom)
         }
         (Who::Ball, _) => vec![

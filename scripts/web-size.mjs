@@ -1,12 +1,14 @@
 #!/usr/bin/env node
-// Reports the raw and gzip-compressed size of the browser build and enforces its budget.
+// Reports the raw and gzip-compressed size of the browser build and enforces its budgets.
 // A texture over 64 px loads only when its object is close, so it is reported apart.
 
 import { appendFileSync, readdirSync, readFileSync, writeFileSync } from "node:fs";
 import { join, relative, sep } from "node:path";
 import { gzipSync } from "node:zlib";
+import { format, sizeLimit } from "./size-budget.mjs";
 
-const BUDGET = 25_000_000;
+const FIRST = sizeLimit("Browser, first load");
+const ALL = sizeLimit("Browser, in all");
 const directory = process.argv[2] ?? "target/web";
 // Where the numbers go as JSON, for the history of the `bench` workflow.
 const output = process.argv[3];
@@ -46,17 +48,19 @@ if (files.length === 0) {
   process.exit(2);
 }
 
-const format = (bytes) => {
-  if (bytes < 1_000) return `${bytes} B`;
-  if (bytes < 1_000_000) return `${(bytes / 1_000).toFixed(1)} KB`;
-  return `${(bytes / 1_000_000).toFixed(1)} MB`;
-};
 const sum = (files, key) => files.reduce((total, file) => total + file[key], 0);
 const isLater = ({ name }) => /(^|\/)textures\/.+\/\d+\.ktx2$/.test(name) && !name.endsWith("/64.ktx2");
+/** What a browser may load during a ride. It reads one of the formats, so the largest one counts. */
+function mostRead(textures) {
+  const formats = Object.values(Object.groupBy(textures, ({ name }) => name.match(/textures\/([^/]+)\//)[1]));
+  return Math.max(0, ...formats.map((files) => sum(files, "gzip")));
+}
 const later = files.filter(isLater);
 files = files.filter((file) => !isLater(file));
 const raw = sum(files, "raw");
 const compressed = sum(files, "gzip");
+const inAll = compressed + mostRead(later);
+const verdict = (bytes, limit) => (bytes <= limit ? "Pass" : "FAIL");
 const report = [
   "### Browser first load",
   "",
@@ -65,7 +69,8 @@ const report = [
   ...files.map((file) => `| \`${file.name}\` | ${format(file.raw)} | ${format(file.gzip)} |`),
   `| **Total** | **${format(raw)}** | **${format(compressed)}** |`,
   "",
-  `Budget: ${format(BUDGET)} compressed. ${compressed <= BUDGET ? "Pass" : "FAIL"}.`,
+  `First load: ${format(compressed)} compressed. The limit is ${format(FIRST)}. ${verdict(compressed, FIRST)}.`,
+  `In all, with every texture in one format: ${format(inAll)}. The limit is ${format(ALL)}. ${verdict(inAll, ALL)}.`,
   ...(later.length === 0
     ? []
     : ["", `Loaded later, when an object is close: ${later.length} textures, ${format(sum(later, "raw"))} raw. A browser reads one of the formats.`]),
@@ -73,7 +78,7 @@ const report = [
 
 console.log(report);
 if (output) {
-  writeFileSync(output, `${JSON.stringify({ raw, compressed, budget: BUDGET })}\n`);
+  writeFileSync(output, `${JSON.stringify({ raw, compressed, budget: FIRST, in_all: inAll, budget_in_all: ALL })}\n`);
 }
 if (process.env.GITHUB_STEP_SUMMARY) {
   try {
@@ -83,7 +88,9 @@ if (process.env.GITHUB_STEP_SUMMARY) {
     process.exit(2);
   }
 }
-if (compressed > BUDGET) {
-  console.error(`Browser first load is ${format(compressed)}, over the ${format(BUDGET)} budget.`);
-  process.exit(1);
+for (const [name, bytes, limit] of [["first load", compressed, FIRST], ["build in all", inAll, ALL]]) {
+  if (bytes > limit) {
+    console.error(`Browser ${name} is ${format(bytes)}, over the limit of ${format(limit)}.`);
+    process.exitCode = 1;
+  }
 }
