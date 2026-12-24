@@ -41,6 +41,15 @@ const POLE_TRIES: [f32; 5] = [0.0, 5.0, -5.0, 10.0, -10.0];
 const BEHIND_GOODS: f32 = 3.0;
 /// No pole of a street stands closer than this to a crossing.
 const POLE_FREE: f32 = 14.0;
+/// From the middle of the main street, and of the smaller ones, to a vehicle that stands beside it.
+/// Lamps, poles and houses keep their place, and the asphalt stays free.
+const PARKED: (f32, f32) = (9.0, 5.25);
+/// The way that stays free between a vehicle and a house, and between it and a pole, in metres.
+const BESIDE_A_VEHICLE: (f32, f32) = (1.2, 0.3);
+/// Free ground between two vehicles, at least and at most, in metres.
+const VEHICLES_APART: (f32, f32) = (25.0, 60.0);
+/// The share of the drivers who park against the traffic.
+const WRONG_WAY: f32 = 0.2;
 /// How far from a street plants grow.
 const PLANTS_UP_TO: f32 = 26.0;
 
@@ -220,6 +229,20 @@ impl Life {
         House
     }
 
+    /// What stands beside the road, if anything.
+    fn parked(self, rng: &mut Rng) -> Option<VehicleKind> {
+        use VehicleKind::{Car, Minibus, Suv, Taxi, Truck};
+        let (share, kinds): (f32, &[VehicleKind]) = match self {
+            Self::Axis => (0.85, &[Taxi, Taxi, Taxi, Car, Suv, Minibus]),
+            Self::Homes => (0.55, &[Taxi, Car, Car, Suv, Minibus]),
+            Self::Trade => (0.8, &[Minibus, Truck, Taxi]),
+            Self::Quiet => (0.2, &[Car, Truck]),
+            Self::OpenRoad => (0.15, &[Truck, Minibus, Taxi]),
+        };
+        let kind = rng.choice(kinds).copied();
+        kind.filter(|_| rng.f32() < share)
+    }
+
     fn plant(self, rng: &mut Rng) -> ObjectKind {
         use ObjectKind::{BananaPlant, Bush, LargeTree, Palm, SmallTree};
         let kinds: &[ObjectKind] = match self {
@@ -343,6 +366,16 @@ impl Street {
         let (width, depth, height) = kind.size();
         let area = self.lot(side, along, from, (width, depth));
         Building { kind, area, height, towards: self.towards(side), variant }
+    }
+
+    /// A vehicle beside the road. The traffic keeps to the right.
+    fn vehicle(&self, kind: VehicleKind, side: f32, along: f32, keeps_right: bool) -> Vehicle {
+        let (length, width, _) = kind.size();
+        let middle = if self.main { PARKED.0 } else { PARKED.1 };
+        let area = self.lot(side, along, middle - width / 2.0, (length, width));
+        let (x, z) = self.towards(side);
+        let towards = if keeps_right { (-z, x) } else { (z, -x) };
+        Vehicle { kind, area, towards }
     }
 
     /// Power poles on one side of a street without lamps. In a street of traders, some lamps are
@@ -583,6 +616,49 @@ impl Object {
     pub fn solid(&self) -> Option<Area> {
         self.kind.trunk().map(|(half, _)| Area::around(self.at, (half, half)))
     }
+}
+
+/// A vehicle that stands beside a road.
+#[derive(Debug, Clone, Copy, PartialEq, Eq, Hash)]
+pub enum VehicleKind {
+    /// A yellow taxi.
+    Taxi,
+    /// An old car.
+    Car,
+    /// A large car of someone who earns well.
+    Suv,
+    /// A minibus with luggage on its roof.
+    Minibus,
+    /// A truck with a cover over its load.
+    Truck,
+}
+
+impl VehicleKind {
+    /// Every kind.
+    pub const ALL: [Self; 5] = [Self::Taxi, Self::Car, Self::Suv, Self::Minibus, Self::Truck];
+
+    /// Its length, its width and its height, in metres: those of its model.
+    #[must_use]
+    pub fn size(self) -> (f32, f32, f32) {
+        match self {
+            Self::Taxi => (4.4, 1.74, 1.4),
+            Self::Car => (4.4, 1.85, 1.4),
+            Self::Suv => (4.8, 2.08, 1.84),
+            Self::Minibus => (4.7, 2.0, 2.17),
+            Self::Truck => (7.0, 2.44, 3.01),
+        }
+    }
+}
+
+/// A vehicle that stands beside a road.
+#[derive(Debug, Clone, Copy, PartialEq)]
+pub struct Vehicle {
+    /// What it is.
+    pub kind: VehicleKind,
+    /// The ground it takes.
+    pub area: Area,
+    /// Which way its front looks: along its street.
+    pub towards: (f32, f32),
 }
 
 /// A hole in a street that the map digs.
@@ -882,6 +958,60 @@ impl Map {
             }
         }
         objects
+    }
+
+    /// The vehicles that stand beside the roads.
+    #[must_use]
+    pub fn vehicles(&self) -> Vec<Vehicle> {
+        let mut rng = Rng::with_seed(u64::from(self.seed) ^ 0x7a11);
+        let (buildings, lamps, objects) = (self.buildings(), self.lamps(), self.objects());
+        let mut vehicles: Vec<Vehicle> = Vec::new();
+        for street in &self.streets {
+            for side in [-1.0, 1.0] {
+                let (least, most) = VEHICLES_APART;
+                let mut along = most * rng.f32();
+                while along < street.length() {
+                    let kind = street.life.parked(&mut rng);
+                    let keeps_right = rng.f32() >= WRONG_WAY;
+                    let gap = least + (most - least) * rng.f32();
+                    let vehicle = kind.map(|kind| street.vehicle(kind, side, along, keeps_right));
+                    vehicles.extend(vehicle.filter(|it| {
+                        self.can_park(&it.area, &buildings, &lamps, &objects)
+                            && vehicles
+                                .iter()
+                                .all(|other| !other.area.overlaps(&it.area.grown(3.0)))
+                    }));
+                    along += gap;
+                }
+            }
+        }
+        vehicles
+    }
+
+    fn can_park(
+        &self,
+        area: &Area,
+        buildings: &[Building],
+        lamps: &[StreetLamp],
+        objects: &[Object],
+    ) -> bool {
+        let (from_a_house, from_a_pole) = BESIDE_A_VEHICLE;
+        let leaves_a_way = |it: &Building| {
+            // A bike that slips behind the goods must be able to come out again.
+            let way = if it.kind == BuildingKind::Goods { BEHIND_GOODS } else { from_a_house };
+            !it.area.overlaps(&area.grown(way))
+        };
+        let clear = area.grown(from_a_pole);
+        let near_a_crossing = area.grown(POLE_FREE);
+        self.ground.iter().any(|ground| {
+            let inner = ground.grown(-PASSAGE);
+            inner.contains(area.low.0, area.low.1) && inner.contains(area.high.0, area.high.1)
+        }) && self.streets.iter().all(|street| !street.area(HALF_WIDTH).overlaps(area))
+            && self.crossings().iter().all(|it| !near_a_crossing.contains(it.0, it.1))
+            && [KIOSK, WORKSHOP].iter().all(|it| !Area::around(*it, AROUND_A_STOP).overlaps(area))
+            && buildings.iter().all(leaves_a_way)
+            && lamps.iter().all(|it| !clear.contains(it.at.0, it.at.1))
+            && objects.iter().filter_map(Object::solid).all(|it| !it.overlaps(&clear))
     }
 
     fn has_room(
@@ -1335,6 +1465,54 @@ mod tests {
         for kind in ObjectKind::ALL {
             assert!(objects.iter().any(|it| it.kind == kind), "no {kind:?}");
         }
+    }
+
+    #[test]
+    fn vehicles_stand_beside_the_roads_and_leave_a_way() {
+        let map = map();
+        let (vehicles, buildings) = (map.vehicles(), map.buildings());
+        let (lamps, objects) = (map.lamps(), map.objects());
+        assert!((25..=40).contains(&vehicles.len()), "{} vehicles", vehicles.len());
+        for (at, vehicle) in vehicles.iter().enumerate() {
+            let area = &vehicle.area;
+            for street in &map.streets {
+                assert!(!street.area(HALF_WIDTH).overlaps(area), "{vehicle:?} on a road");
+            }
+            let beside = area.grown(1.1);
+            assert!(buildings.iter().all(|it| !it.area.overlaps(&beside)), "{vehicle:?}");
+            assert!(vehicles[at + 1..].iter().all(|it| !it.area.overlaps(&beside)), "{vehicle:?}");
+            assert!(lamps.iter().all(|it| !area.contains(it.at.0, it.at.1)), "{vehicle:?}");
+            let mut solids = objects.iter().filter_map(Object::solid);
+            assert!(solids.all(|it| !it.overlaps(area)), "{vehicle:?} against a pole");
+            for stop in [KIOSK, WORKSHOP] {
+                assert!(!Area::around(stop, AROUND_A_STOP).overlaps(area), "{vehicle:?}");
+            }
+            // Its length lies along the way that it looks.
+            let (length, width, _) = vehicle.kind.size();
+            let (along_x, along_z) = area.size();
+            let ahead = if vehicle.towards.0 == 0.0 { along_z } else { along_x };
+            assert!((ahead - length).abs() < 1e-3 && (along_x + along_z - length - width) < 1e-3);
+        }
+        for kind in VehicleKind::ALL {
+            assert!(vehicles.iter().any(|it| it.kind == kind), "no {kind:?}");
+        }
+    }
+
+    #[test]
+    fn most_drivers_park_with_the_traffic_on_the_right() {
+        let map = map();
+        let vehicles = map.vehicles();
+        let keeps_right = |it: &&Vehicle| {
+            let ((x, z), (ahead_x, ahead_z)) = (it.area.middle(), it.towards);
+            // The point 4 to 10 metres to its left is on its road.
+            map.streets.iter().any(|street| {
+                (4..=10u8)
+                    .map(f32::from)
+                    .any(|left| street.area(1.0).contains(x + ahead_z * left, z - ahead_x * left))
+            })
+        };
+        let right = vehicles.iter().filter(keeps_right).count();
+        assert!(right * 10 >= vehicles.len() * 6 && right < vehicles.len(), "{right}");
     }
 
     #[test]
