@@ -2,7 +2,9 @@
 
 use std::{f32::consts::FRAC_PI_2, marker::PhantomData};
 
-use avian3d::prelude::{LinearVelocity, RigidBody, Sensor, SpatialQuery, SpatialQueryFilter};
+use avian3d::prelude::{
+    LinearVelocity, RigidBody, Sensor, SpatialQuery, SpatialQueryFilter, TransformInterpolation,
+};
 use benskin_sim::{
     comfort::Mood,
     map::Map,
@@ -15,15 +17,16 @@ use bevy::{
     ecs::system::SystemParam,
     input::{gamepad::Gamepad, mouse::AccumulatedMouseMotion, touch::Touches},
     light::NotShadowCaster,
-    mesh::{Indices, PrimitiveTopology, VertexAttributeValues},
+    mesh::{Indices, PrimitiveTopology},
     prelude::*,
     render::view::Tonemapping,
     window::{CursorGrabMode, CursorOptions, PrimaryWindow},
 };
 
 use crate::{
-    bike::{self, Bike, Controls},
+    bike::{self, Bike, Controls, Motorbike},
     bike_motion::{Moving, Pose},
+    bumps,
     camera::{CameraMode, Shot},
     client::{self, Client},
     edge::Bank,
@@ -34,9 +37,9 @@ use crate::{
     passenger_view::Sits,
     settings_page::{self, Page, PageInput},
     sky::SkyPlugin,
-    street::{self, Bump},
     textures::{self, TextureTier},
     touch::{self, Halves},
+    water::{self, Pool, WaterPlugin},
     wet::{self, Wet, WetPlugin},
     work::Work,
 };
@@ -156,7 +159,7 @@ pub(crate) struct Earth(pub(crate) Handle<Wet>);
 #[derive(Resource)]
 pub(crate) struct Pools {
     mesh: Handle<Mesh>,
-    pub(crate) material: Handle<Wet>,
+    pub(crate) material: Handle<Pool>,
 }
 
 /// Camera, grey-box shapes and the controls of keyboard, mouse and gamepad.
@@ -164,12 +167,16 @@ pub struct ViewPlugin;
 
 impl Plugin for ViewPlugin {
     fn build(&self, app: &mut App) {
-        app.add_plugins(WetPlugin);
+        app.add_plugins((WetPlugin, WaterPlugin));
+        // The physics moves a bike 64 times a second. In between, a fast screen would show it standing
+        // still. Outside the fixed steps, its `Transform` is now where the player sees it, and
+        // the next step may undo whatever is written to it there.
+        app.register_required_components::<Motorbike, TransformInterpolation>();
         let world = app.world_mut();
         let earth = StandardMaterial { perceptual_roughness: DRY_ROUGHNESS, ..matte(Color::WHITE) };
-        let mut wet = world.resource_mut::<Assets<Wet>>();
-        let (earth, puddle) =
-            (wet.add(wet::dry(earth, ground_look::palette())), wet.add(wet::puddle()));
+        let earth = wet::dry(earth, ground_look::palette());
+        let earth = world.resource_mut::<Assets<Wet>>().add(earth);
+        let puddle = world.resource_mut::<Assets<Pool>>().add(water::pool());
         let pool = world.resource_mut::<Assets<Mesh>>().add(pool(hazard::PUDDLE_SIZE));
         app.insert_resource(Earth(earth))
             .insert_resource(Pools { mesh: pool, material: puddle })
@@ -195,15 +202,12 @@ impl Plugin for ViewPlugin {
                 Update,
                 (
                     (prepare_the_ground, dress_the_ground, join_the_far_look).chain(),
-                    (dress_clients, dress_puddles, (look_around, follow).chain()),
+                    (dress_clients, dress_puddles, bumps::dress),
+                    ((look_around, follow).chain(),),
                 ),
             );
 
-        let bump = Cylinder::new(street::BUMP_RADIUS, street::BUMP_LENGTH);
         let boxed = Cuboid::from_size;
-        // It lies across the street.
-        let ridge = exaggerate(bump.mesh().resolution(96).into(), Quat::from_rotation_z(FRAC_PI_2));
-        add_look::<Bump>(app, ridge, matte(Color::srgb(0.95, 0.8, 0.2)));
         add_look::<Bank>(app, boxed(Vec3::ONE), surface_color(Surface::RedEarth));
     }
 }
@@ -365,7 +369,7 @@ struct Look<Body> {
 
 /// A material without any shine: a shine lays a white haze over the approved colours, and over the
 /// dark side of a bump or a hole.
-fn matte(color: Color) -> StandardMaterial {
+pub(crate) fn matte(color: Color) -> StandardMaterial {
     StandardMaterial { base_color: color, reflectance: 0.0, ..default() }
 }
 
@@ -501,27 +505,10 @@ fn shown_normal(relief: &Relief, x: f32, z: f32, reach: f32) -> Vec3 {
 }
 
 /// Which way ground seems to face, when it falls by `slope` towards `+x` and `+z` for each metre.
-fn show_slope(slope: Vec2) -> Vec3 {
+pub(crate) fn show_slope(slope: Vec2) -> Vec3 {
     let slope = slope * SHOWN_SLOPE;
     let shown = slope / (1.0 + (slope / STEEPEST_SHOWN).length_squared()).sqrt();
     Vec3::new(shown.x, 1.0, shown.y).normalize()
-}
-
-/// Shows the slopes of a mesh that stands in the world with `rotation` as those of the ground.
-///
-/// Its walls and its faces below stay as they are: the rule would turn a wall into a gentle slope.
-fn exaggerate(mut mesh: Mesh, rotation: Quat) -> Mesh {
-    if let Some(VertexAttributeValues::Float32x3(normals)) =
-        mesh.attribute_mut(Mesh::ATTRIBUTE_NORMAL)
-    {
-        for normal in normals {
-            let real = rotation * Vec3::from(*normal);
-            if real.y > 0.0 && real.xz().length() < STEEPEST_SHOWN * real.y {
-                *normal = (rotation.inverse() * show_slope(real.xz() / real.y)).to_array();
-            }
-        }
-    }
-    mesh
 }
 
 /// The same places on the left of the middle, from left to right.
@@ -769,7 +756,11 @@ fn join_the_far_look(
     *before = Some(now);
 }
 
-/// Water lying on the road, with a round shore: it is 1 cm above its level, so the water and the
+/// How far the mesh of a puddle reaches beyond its usual shore. `water.wesl` cuts an uneven shore
+/// out of it, which is as large as the puddle on average.
+const SHORE: f32 = 1.2;
+
+/// Water lying on the road: it is 1 cm above its level, so the water and the
 /// ground never flicker.
 fn pool(size: Vec3) -> Mesh {
     Circle::new(0.5)
@@ -777,7 +768,7 @@ fn pool(size: Vec3) -> Mesh {
         .resolution(24)
         .build()
         .rotated_by(Quat::from_rotation_x(-FRAC_PI_2))
-        .scaled_by(size.with_y(1.0))
+        .scaled_by((size * SHORE).with_y(1.0))
         .translated_by(Vec3::Y * 0.01)
 }
 
@@ -1003,12 +994,15 @@ mod tests {
     use super::*;
     use crate::{
         bounce,
+        bumps::Bump,
         daylight::{MORNING, NIGHT},
         lamps::{self, HEADLAMP_POWER},
+        street,
         weather::Day,
     };
     use avian3d::prelude::Collider;
     use benskin_sim::{
+        map::BumpKind,
         parts::{Broken, Part},
         relief::Hole,
         riding::{ACCELERATION, TOP_SPEED},
@@ -1147,8 +1141,11 @@ mod tests {
         for _ in 0..3 {
             let height = app.world().resource::<Shape>().0.height(x, z) + 0.6;
             let world = app.world_mut();
-            let mut bikes = world.query_filtered::<&mut Transform, With<Bike>>();
-            bikes.single_mut(world).unwrap().translation = Vec3::new(x, height, z);
+            let bike = world.query_filtered::<Entity, With<Bike>>().single(world).unwrap();
+            // The smoothing may take it back to where the physics left it.
+            let mut bike = world.entity_mut(bike);
+            bike.remove_with_requires::<TransformInterpolation>();
+            bike.get_mut::<Transform>().unwrap().translation = Vec3::new(x, height, z);
             app.update();
         }
         let world = app.world_mut();
@@ -1263,16 +1260,18 @@ mod tests {
             Option<&MeshMaterial3d<Wet>>,
             Option<&VisibilityRange>,
             Option<&Visibility>,
+            Has<Bump>,
         )>();
         let meshes = world.resource::<Assets<Mesh>>();
         let earth = &world.resource::<Earth>().0;
         looks
             .iter(world)
-            .filter(|(.., visibility)| *visibility != Some(&Visibility::Hidden))
-            .filter(|(_, _, material, ..)| {
-                !only_ground || material.is_some_and(|material| material.0 == *earth)
+            .filter(|(.., visibility, _)| *visibility != Some(&Visibility::Hidden))
+            // A hump of asphalt has the material of the ground, and stands on it.
+            .filter(|(_, _, material, .., is_bump)| {
+                !only_ground || (!is_bump && material.is_some_and(|it| it.0 == *earth))
             })
-            .map(|(place, mesh, _, range, _)| {
+            .map(|(place, mesh, _, range, ..)| {
                 (place.translation(), range.cloned(), triangles(meshes.get(&mesh.0).unwrap()))
             })
             .collect()
@@ -1629,19 +1628,12 @@ mod tests {
         for hour in [9.0, 13.0, 17.0, NIGHT] {
             let mut app = dressed_street_at(hour);
             let world = app.world_mut();
-            let mut bumps = world.query_filtered::<(&Transform, &Mesh3d), With<Bump>>();
-            let (place, mesh) = bumps.iter(world).next().unwrap();
+            let mut bumps = world.query::<(&Bump, &Mesh3d)>();
+            let built = |(bump, _): &(&Bump, &Mesh3d)| bump.0 == BumpKind::Built;
+            let (_, mesh) = bumps.iter(world).find(built).unwrap();
             let mesh = world.resource::<Assets<Mesh>>().get(&mesh.0).unwrap();
-            let read = |id| mesh.attribute(id).unwrap().as_float3().unwrap().iter();
-            // Only the part above the road: a tenth of a metre at the top of the cylinder.
-            let normals: Vec<Vec3> = read(Mesh::ATTRIBUTE_POSITION)
-                .zip(read(Mesh::ATTRIBUTE_NORMAL))
-                .map(|(at, normal)| {
-                    (place.rotation * Vec3::from(*at), place.rotation * Vec3::from(*normal))
-                })
-                .filter(|(at, normal)| at.y > street::BUMP_RADIUS - 0.08 && normal.x.abs() < 0.5)
-                .map(|(_, normal)| normal)
-                .collect();
+            let normals = mesh.attribute(Mesh::ATTRIBUTE_NORMAL).unwrap().as_float3().unwrap();
+            let normals: Vec<Vec3> = normals.iter().map(|&normal| Vec3::from(normal)).collect();
             assert!(!normals.is_empty());
             let seen: Vec<_> =
                 normals.into_iter().map(|normal| brightness(&mut app, normal)).collect();

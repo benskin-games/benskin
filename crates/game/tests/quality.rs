@@ -8,7 +8,7 @@ use benskin::{
         QualityStore, tier_for_key,
     },
 };
-use benskin_sim::quality::Quality;
+use benskin_sim::quality::{Platform, Quality};
 use bevy::{
     light::{CascadeShadowConfig, DirectionalLightShadowMap},
     prelude::*,
@@ -24,12 +24,12 @@ fn app_with(store: impl QualityStore) -> App {
 }
 
 /// An app with what the quality system touches: a camera, a sun and a shadow map.
-fn rendered_app(store: impl QualityStore) -> (App, Entity) {
+fn rendered_app(store: impl QualityStore, platform: Platform) -> (App, Entity) {
     let mut app = App::new();
     app.add_plugins(MinimalPlugins)
         .init_resource::<ButtonInput<KeyCode>>()
         .insert_resource(DirectionalLightShadowMap { size: 2048 })
-        .add_plugins(QualityPlugin::new(store));
+        .add_plugins(QualityPlugin::new(store).on(platform));
     let camera = app.world_mut().spawn(Camera3d::default()).id();
     app.world_mut().spawn(DirectionalLight::default());
     app.update();
@@ -45,7 +45,7 @@ fn tap(app: &mut App, key: KeyCode) {
 }
 
 fn chosen(app: &App) -> Quality {
-    app.world().resource::<QualityChoice>().0
+    app.world().resource::<QualityChoice>().tier
 }
 
 fn msaa_samples(app: &App, camera: Entity) -> Option<u32> {
@@ -135,29 +135,43 @@ fn another_key_changes_nothing() {
 }
 
 #[test]
-fn every_tier_reaches_the_camera_the_light_and_the_shadow_map() {
-    // Written out, not read from `settings()`: a wrong tier table must fail here.
-    let tiers = [
-        (Quality::Low, (1, false, 1024, 1)),
-        (Quality::Medium, (2, true, 2048, 2)),
-        (Quality::High, (4, true, 4096, 4)),
+fn every_tier_of_every_platform_reaches_the_camera_the_light_and_the_shadow_map() {
+    // Written out, not read from `settings()`: a wrong table must fail here.
+    let plain = (1, false, 1024, 1);
+    let (shadows, sharp) = ((2, true, 2048, 2), (4, true, 4096, 4));
+    let platforms = [
+        (Platform::Browser, [plain, shadows, sharp]),
+        (Platform::Phone, [plain, shadows, sharp]),
+        (Platform::Computer, [shadows, sharp, sharp]),
     ];
-    for (quality, (samples, shadows, map, cascades)) in tiers {
-        let store = MemoryQualityStore::default();
-        store.save(quality).unwrap();
-        let (mut app, camera) = rendered_app(store);
-        let capped = if cfg!(target_arch = "wasm32") { cascades.min(1) } else { cascades };
-        assert_eq!(msaa_samples(&app, camera), Some(samples), "{quality:?} MSAA");
-        assert_eq!(shadows_enabled(&mut app), Some(shadows), "{quality:?} shadows");
-        assert_eq!(shadow_map_size(&app), map, "{quality:?} shadow map");
-        assert_eq!(cascade_count(&mut app), Some(capped), "{quality:?} cascades");
+    for (platform, tiers) in platforms {
+        for (quality, (samples, shadows, map, cascades)) in Quality::ALL.into_iter().zip(tiers) {
+            let store = MemoryQualityStore::default();
+            store.save(quality).unwrap();
+            let (mut app, camera) = rendered_app(store, platform);
+            let capped = if cfg!(target_arch = "wasm32") { cascades.min(1) } else { cascades };
+            let at = format!("{quality:?} on {platform:?}");
+            assert_eq!(msaa_samples(&app, camera), Some(samples), "{at}: MSAA");
+            assert_eq!(shadows_enabled(&mut app), Some(shadows), "{at}: shadows");
+            assert_eq!(shadow_map_size(&app), map, "{at}: shadow map");
+            assert_eq!(cascade_count(&mut app), Some(capped), "{at}: cascades");
+        }
+    }
+}
+
+#[test]
+fn a_new_player_in_a_browser_or_on_a_phone_starts_on_the_lowest_tier() {
+    for platform in [Platform::Browser, Platform::Phone] {
+        let (app, _) = rendered_app(MemoryQualityStore::default(), platform);
+        assert_eq!(chosen(&app), Quality::Low, "{platform:?}");
     }
 }
 
 #[test]
 fn a_key_changes_the_tier_the_store_and_the_picture_in_the_same_session() {
     let store = MemoryQualityStore::default();
-    let (mut app, camera) = rendered_app(store.clone());
+    store.save(Quality::Medium).unwrap();
+    let (mut app, camera) = rendered_app(store.clone(), Platform::Phone);
     assert_eq!(chosen(&app), Quality::Medium);
 
     tap(&mut app, KeyCode::Digit1);

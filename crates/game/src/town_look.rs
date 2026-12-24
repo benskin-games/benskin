@@ -5,7 +5,7 @@ use std::f32::consts::{FRAC_PI_2, PI};
 
 use benskin_sim::{
     map::{BuildingKind, ObjectKind},
-    quality::Quality,
+    quality::Level,
 };
 use bevy::prelude::*;
 
@@ -184,14 +184,18 @@ impl Look {
         }
     }
 
-    pub(crate) fn reach(self, tier: Quality) -> Reach {
-        match (tier, self.is_small()) {
-            (Quality::Low, true) => Reach { whole: 5.0, middle: 35.0 },
-            (Quality::Low, false) => Reach { whole: 20.0, middle: 90.0 },
-            (Quality::Medium, true) => Reach { whole: 40.0, middle: 110.0 },
-            (Quality::Medium, false) => Reach { whole: 60.0, middle: 180.0 },
-            (Quality::High, true) => Reach { whole: 80.0, middle: 250.0 },
-            (Quality::High, false) => Reach { whole: 140.0, middle: 440.0 },
+    pub(crate) fn reach(self, level: Level) -> Reach {
+        match (level, self.is_small()) {
+            (Level::Least, true) => Reach { whole: 4.0, middle: 25.0 },
+            (Level::Least, false) => Reach { whole: 14.0, middle: 65.0 },
+            (Level::Light, true) => Reach { whole: 5.0, middle: 35.0 },
+            (Level::Light, false) => Reach { whole: 20.0, middle: 90.0 },
+            (Level::Medium, true) => Reach { whole: 40.0, middle: 110.0 },
+            (Level::Medium, false) => Reach { whole: 60.0, middle: 180.0 },
+            (Level::Strong, true) => Reach { whole: 80.0, middle: 250.0 },
+            (Level::Strong, false) => Reach { whole: 140.0, middle: 440.0 },
+            (Level::Full, true) => Reach { whole: 160.0, middle: 500.0 },
+            (Level::Full, false) => Reach { whole: 280.0, middle: 880.0 },
         }
     }
 
@@ -363,9 +367,9 @@ mod tests {
     use super::*;
 
     #[test]
-    fn a_better_tier_shows_whole_models_from_further() {
+    fn a_higher_level_shows_whole_models_from_further() {
         for look in Look::all() {
-            for pair in Quality::ALL.windows(2) {
+            for pair in Level::ALL.windows(2) {
                 let (under, over) = (look.reach(pair[0]), look.reach(pair[1]));
                 assert!(under.whole < over.whole && under.middle < over.middle, "{look:?}");
                 assert!(under.whole < under.middle);
