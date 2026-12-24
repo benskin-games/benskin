@@ -33,7 +33,7 @@ use crate::{
 const REGION: f32 = 130.0;
 /// How far away the middle of such a part shows on the lowest tier, in metres. `town.rs` lets things
 /// go at about the same distance.
-const FAR_ON_LOW: f32 = 270.0;
+const FAR_ON_LOW: f32 = 250.0;
 /// Farther than the camera sees, in metres.
 const OUT_OF_SIGHT: f32 = 2_000.0;
 /// What the main parts of a house do without: undersides below the eyes of a rider, and edges that

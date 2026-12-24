@@ -30,7 +30,7 @@ The tier says from how far each one shows:
 | `medium` | up to 60 m | up to 180 m | up to 40 m | up to 110 m |
 | `high` | up to 140 m | up to 440 m | up to 80 m | up to 250 m |
 
-On `low`, the parts of the map more than 270 m away show no buildings.
+On `low`, the parts of the map more than 250 m away show no buildings.
 
 `low` is the tier that must hold 60 frames per second on the reference phone. No phone has
 measured it yet.

@@ -37,6 +37,8 @@ const HERE: Band = Band { enter: 100.0, leave: 130.0 };
 const HERE_BESIDE: Band = Band { enter: 40.0, leave: 70.0 };
 /// The work on a stretch starts this much before it exists, in metres: 2 seconds at the top speed.
 const PREPARED: f32 = 30.0;
+/// The same for the other streets: many of them can be near at once, and riders are slower there.
+const PREPARED_BESIDE: f32 = 15.0;
 
 /// The shape of the ground. Without one, the game uses the uneven ground of the map.
 #[derive(Resource, Clone)]
@@ -156,6 +158,12 @@ impl Stretch {
     /// How far from the bike it exists.
     fn band(&self) -> &'static Band {
         if self.is_main() { &HERE } else { &HERE_BESIDE }
+    }
+
+    /// How far from the bike the work on it starts, in metres.
+    fn prepared_at(&self) -> f32 {
+        let before = if self.is_main() { PREPARED } else { PREPARED_BESIDE };
+        self.band().enter + before
     }
 
     /// Whether it is a part of the main street.
@@ -444,7 +452,7 @@ fn load_around_the_bike(
             }
             stretch.state = State::Away;
         } else if !is_here
-            && distance < band.enter + PREPARED
+            && distance < stretch.prepared_at()
             && matches!(stretch.state, State::Away)
         {
             let works = stretch.pieces.iter().map(|&piece| {
@@ -492,8 +500,7 @@ mod tests {
         let map = street::map();
         let stretches = stretches(&map);
         for (x, z) in map.stops().into_iter().chain(map.crossings()) {
-            let made =
-                |stretch: &&Stretch| stretch.area.distance(x, z) < stretch.band().enter + PREPARED;
+            let made = |stretch: &&Stretch| stretch.area.distance(x, z) < stretch.prepared_at();
             let made: usize =
                 stretches.iter().filter(made).map(|stretch| stretch.pieces.len()).sum();
             println!("{made} pieces at {x}, {z}");

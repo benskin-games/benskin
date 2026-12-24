@@ -272,7 +272,7 @@ impl Life {
     fn density(self) -> f32 {
         match self {
             Self::Axis | Self::Trade => 0.95,
-            Self::OldHomes => 0.9,
+            Self::OldHomes => 0.8,
             Self::Homes => 0.8,
             Self::NewHomes => 0.6,
             Self::Quiet => 0.2,
@@ -284,7 +284,7 @@ impl Life {
     fn gap(self) -> (f32, f32) {
         match self {
             Self::Axis | Self::Trade => (PASSAGE, 4.5),
-            Self::OldHomes => (PASSAGE, 5.0),
+            Self::OldHomes => (PASSAGE, 7.0),
             Self::Homes => (3.0, 8.0),
             Self::NewHomes => (5.0, 12.0),
             Self::Quiet | Self::OpenRoad => (4.0, 10.0),
@@ -295,8 +295,8 @@ impl Life {
     fn greenery(self) -> f32 {
         match self {
             Self::Axis | Self::Trade => 0.25,
-            Self::NewHomes => 0.3,
-            Self::OldHomes => 0.45,
+            Self::NewHomes => 0.18,
+            Self::OldHomes => 0.3,
             Self::Homes | Self::OpenRoad => 0.55,
             Self::Quiet => 0.9,
         }
@@ -1488,8 +1488,13 @@ mod tests {
     #[test]
     fn a_runner_in_a_lane_stays_between_its_houses() {
         let map = map();
+        let stops = map.stops();
         for street in map.streets.iter().filter(|street| !street.main) {
-            let (x, z) = street.point(street.length() * 0.3, 1.0);
+            // Close to a crossing or a bend, the runner may be on the other street.
+            let mut places =
+                (1..20u8).map(|step| street.point(street.length() * f32::from(step) / 20.0, 1.0));
+            let far = |at: &(f32, f32)| stops.iter().all(|it| apart(*it, *at) > 15.0);
+            let Some((x, z)) = places.find(far) else { continue };
             let Bounds { middle, half, ahead } = map.open_street(x, z);
             assert_eq!((half.1, ahead), (SETBACK, street.ahead()));
             for end in [-half.0, half.0] {
