@@ -206,6 +206,14 @@ impl Look {
         }
     }
 
+    /// The parasol that a bulb hangs under. Its cloth lets the light through.
+    pub(crate) fn lit_cloth(self) -> Option<(Vec3, Part)> {
+        let &bulb = self.bulbs().first()?;
+        let is_parasol =
+            |part: &Part| matches!(part, Part::Model(name, _) if name.starts_with("prop-parasol"));
+        Some((bulb, self.parts().into_iter().find(is_parasol)?))
+    }
+
     /// What it is made of. Its front looks towards `+z`.
     pub(crate) fn parts(self) -> Vec<Part> {
         match self {

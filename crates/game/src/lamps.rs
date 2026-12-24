@@ -192,10 +192,14 @@ fn dress(
     }
 }
 
+/// The colour that the light of a lamp has on what it shines on.
+pub(crate) fn on_the_ground() -> LinearRgba {
+    STREET_LAMP.mix(&Color::WHITE, WHITER).to_linear()
+}
+
 /// A light that is still out.
 fn light(source: Source, range: f32, at: Vec3) -> impl Bundle {
-    let color = STREET_LAMP.mix(&Color::WHITE, WHITER);
-    let light = PointLight { color, intensity: 0.0, range, ..default() };
+    let light = PointLight { color: on_the_ground().into(), intensity: 0.0, range, ..default() };
     (source, light, Transform::from_translation(at), Visibility::Hidden)
 }
 
