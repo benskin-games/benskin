@@ -3,7 +3,7 @@
 # Never edit a model here: docs/how-to/change-a-model.md says how to change one.
 #
 # file                            commit of benskin-assets                  licence    SHA-256
-bike.glb                          41b77913a832410d020a53c3fcbd0befea13df37  CC-BY-4.0  5bb6dc05c754ecd733336b6b207faed86d33ef7799a624fa1223a18acdaeb787
+bike.glb                          821eddcc3a8422868689024de02146d9697cd50a  CC-BY-4.0  4ecc7c8a634ffc5462664ba9f90861f35277313837c6d0583e1ac375c088dc5c
 building-balcony-house-2.glb      e91d5320deab5dc0e6f78f62cd21daf1ae88488b  CC-BY-4.0  f808f701a4b80677f79930fc03ccf1650ac2baefdf34e894225d1234846dcc91
 building-balcony-house.glb        e91d5320deab5dc0e6f78f62cd21daf1ae88488b  CC-BY-4.0  1bfff7a5487990f43a48df9337911d83c182cead7b83975a85973011857f67e1
 building-bar.glb                  253200bc282a95a9c2d6e2fa94ac5508eccce33a  CC-BY-4.0  72e0b5a20cabbbaa5696df87ec8c6973099b96dd2943646ae977702f93de0ba1
@@ -58,8 +58,8 @@ crossing-street-seller.glb        8bd2155094002628902d2b094d4a20865ab7fa44  CC-B
 crossing-tyre-boy-light.glb       8bd2155094002628902d2b094d4a20865ab7fa44  CC-BY-4.0  0443995b93ca2f1e9229e74878c8bd24220a33fb8fa80bd4bed8a18c053d318b
 crossing-tyre-boy-small.png       8bd2155094002628902d2b094d4a20865ab7fa44  CC-BY-4.0  347d5d0cd134d0e80be511b11091b70fc2a33f06b0008e1def72698663648bd2
 crossing-tyre-boy.glb             8bd2155094002628902d2b094d4a20865ab7fa44  CC-BY-4.0  e4116be428c382e0fbc8863d1cb2b45d1d081c1600ba6b91d472b4fd528506f7
-driver-small.png                  41b77913a832410d020a53c3fcbd0befea13df37  CC-BY-4.0  44030e6dd27a6e37f1fb2812f5bbbb48908dab8d8196f0faec7d472c3ce7c196
-driver.glb                        41b77913a832410d020a53c3fcbd0befea13df37  CC-BY-4.0  0df787b888eb26915c8da4210d78535cd6a52f36940e5b651830f142852b4586
+driver-small.png                  821eddcc3a8422868689024de02146d9697cd50a  CC-BY-4.0  44030e6dd27a6e37f1fb2812f5bbbb48908dab8d8196f0faec7d472c3ce7c196
+driver.glb                        821eddcc3a8422868689024de02146d9697cd50a  CC-BY-4.0  de6a96a324ea0e76e41c05465d1184cbba05bc4960a189135e5d7da1a6f51757
 goat-small.png                    8bd2155094002628902d2b094d4a20865ab7fa44  CC-BY-4.0  d91eb34b368cf5632411c2f2a46ae1339e067db63528f54ba2e2be6f0e17c154
 goat.glb                          8bd2155094002628902d2b094d4a20865ab7fa44  CC-BY-4.0  45b2f5ebf9ad31314e68a9d25b249257bebdaefa5cb41a1a27b7a1dc110eafea
 handcart-pusher-light.glb         91315c775c63570b19370fce6be5e3f692ead085  CC-BY-4.0  dbafe0fec626c3616cd6c8772d2be1a4431c12bbb37c217edcfa9f7cd742cfed
@@ -90,7 +90,7 @@ passenger-market-trader.glb       91315c775c63570b19370fce6be5e3f692ead085  CC-B
 prop-banana-plant.glb             253200bc282a95a9c2d6e2fa94ac5508eccce33a  CC-BY-4.0  8ff2a6728de2041cad4559690fbfea535af02055d19cfbc9e93537612382be35
 prop-basket.glb                   91315c775c63570b19370fce6be5e3f692ead085  CC-BY-4.0  22b65cf0449ddf22a83d836ea1878e9309a8e4cc22c69e4ba7a67616d2755949
 prop-bench-broken.glb             48fd9c6451d356fa7aa22665ac92fcbdc9e67f82  CC-BY-4.0  d63528625ffdd367c5c8e774c0f62afab0f3c03b60708dbb1f1e9fa89a7a4f4e
-prop-bench.glb                    41b77913a832410d020a53c3fcbd0befea13df37  CC-BY-4.0  ce4728f4f0aa850654df55d2843cb5c2cd49ff71bdc1e42b38303bddc3d0b7ef
+prop-bench.glb                    821eddcc3a8422868689024de02146d9697cd50a  CC-BY-4.0  ce4728f4f0aa850654df55d2843cb5c2cd49ff71bdc1e42b38303bddc3d0b7ef
 prop-billboard.glb                253200bc282a95a9c2d6e2fa94ac5508eccce33a  CC-BY-4.0  b6a6ffe9cd8429fc8cefef5d6b642094c045721348b520652d4bd471559bfdb5
 prop-black-umbrella.glb           8bd2155094002628902d2b094d4a20865ab7fa44  CC-BY-4.0  df34e524146391857cbed086faee31ef001f63e44eca6550f8143ca9c32a01d8
 prop-bottle-crates.glb            91315c775c63570b19370fce6be5e3f692ead085  CC-BY-4.0  28a69cb66693bd27de11195e3366b0646bd0815814771fdab4c9406e5609583b
