@@ -6,7 +6,13 @@
 
 use fastrand::Rng;
 
-use crate::{hazard::Source, layout, runaway::Bounds};
+use crate::{
+    hazard::Source,
+    layout,
+    runaway::Bounds,
+    soil::{Soil, Soils},
+    warnings, yards,
+};
 
 /// The quality of a street that nobody looked after since long ago: patches of asphalt and ruts.
 pub const WORN: f32 = 0.4;
@@ -21,14 +27,17 @@ const MAIN_SETBACK: f32 = 11.5;
 const SETBACK: f32 = 8.0;
 /// Where nothing fits, the next lot along a street is tried this much further.
 const NEXT_TRY: f32 = 2.0;
-/// Free ground between a bar and the road, for its tables. The goods of a shop take less.
-const TERRACE: f32 = 2.2;
+/// Between a bar or a shop and what stands in front of it. It is less than what a bike needs, so
+/// the goods of a shop belong to it.
+const DOORSTEP: f32 = 0.15;
+/// How far past the end of a street the middle of its last building may be, in metres.
+const PAST_THE_END: f32 = 6.5;
 /// From the middle of a street to the middle of the goods that traders put on it.
 const GOODS: f32 = 3.6;
 /// Size along the street and across it of what traders put on the road.
 const GOODS_SIZE: (f32, f32) = (6.0, 1.6);
 /// Free ground between two houses.
-const PASSAGE: f32 = 2.5;
+pub(crate) const PASSAGE: f32 = 2.5;
 
 /// From the middle of a street to a power pole.
 const POLE_ASIDE: f32 = 6.6;
@@ -43,7 +52,7 @@ const BEHIND_GOODS: f32 = 3.0;
 const POLE_FREE: f32 = 14.0;
 /// From the middle of the main street, and of the smaller ones, to a vehicle that stands beside it.
 /// Lamps, poles and houses keep their place, and the asphalt stays free.
-const PARKED: (f32, f32) = (9.0, 5.25);
+pub(crate) const PARKED: (f32, f32) = (9.0, 5.25);
 /// The way that stays free between a vehicle and a house, and between it and a pole, in metres.
 const BESIDE_A_VEHICLE: (f32, f32) = (1.2, 0.3);
 /// Free ground between two vehicles, at least and at most, in metres.
@@ -313,36 +322,59 @@ impl Life {
 
     fn build(self, rng: &mut Rng) -> BuildingKind {
         use BuildingKind::{
-            Bank, Bar, House, Kitchen, Shop, TallBuilding, TwoStorey, Unfinished, Villa,
+            Bank, Bar, Callbox, GlassOffice, House, Kitchen, Rooms, Scrapyard, Shop, Stall,
+            TallBuilding, TradingHouse, TwoStorey, Unfinished, Villa,
         };
         // Out of 20 lots, how many have each kind.
         let shares: &[(BuildingKind, u8)] = match self {
             Self::Axis => &[
-                (Shop, 6),
+                (Shop, 5),
+                (Callbox, 1),
                 (Bar, 2),
-                (Bank, 4),
+                (Bank, 3),
                 (TallBuilding, 4),
-                (TwoStorey, 2),
+                (GlassOffice, 1),
+                (TradingHouse, 1),
+                (TwoStorey, 1),
                 (Unfinished, 1),
                 (House, 1),
             ],
             Self::Homes => &[
-                (House, 9),
+                (House, 6),
+                (Rooms, 2),
+                (TradingHouse, 1),
+                (Callbox, 1),
                 (TwoStorey, 3),
                 (Villa, 2),
                 (Kitchen, 1),
                 (Shop, 2),
-                (Bar, 2),
+                (Bar, 1),
                 (Unfinished, 1),
             ],
-            Self::OldHomes => &[(House, 12), (Kitchen, 3), (Shop, 3), (Bar, 1), (TwoStorey, 1)],
-            Self::NewHomes => {
-                &[(Villa, 6), (House, 4), (TwoStorey, 4), (Unfinished, 4), (Shop, 1), (Bar, 1)]
+            Self::Trade => {
+                &[(Shop, 9), (Bar, 4), (Stall, 4), (Callbox, 1), (Kitchen, 1), (TwoStorey, 1)]
             }
-            Self::Trade => &[(Shop, 12), (Bar, 6), (Kitchen, 1), (TwoStorey, 1)],
-            Self::Quiet | Self::OpenRoad => {
-                &[(House, 11), (Kitchen, 3), (Shop, 2), (Bar, 1), (Unfinished, 1), (Villa, 2)]
+            Self::OldHomes => {
+                &[(House, 9), (Rooms, 3), (Kitchen, 3), (Shop, 3), (Bar, 1), (TwoStorey, 1)]
             }
+            Self::NewHomes => &[
+                (Villa, 6),
+                (House, 3),
+                (Rooms, 1),
+                (TwoStorey, 4),
+                (Unfinished, 4),
+                (Shop, 1),
+                (Bar, 1),
+            ],
+            Self::Quiet | Self::OpenRoad => &[
+                (House, 10),
+                (Kitchen, 3),
+                (Shop, 2),
+                (Bar, 1),
+                (Unfinished, 1),
+                (Villa, 1),
+                (Scrapyard, 2),
+            ],
         };
         let mut roll = rng.u8(0..shares.iter().map(|it| it.1).sum());
         for &(kind, share) in shares {
@@ -356,15 +388,18 @@ impl Life {
 
     /// What stands beside the road, if anything.
     fn parked(self, rng: &mut Rng) -> Option<VehicleKind> {
-        use VehicleKind::{Car, Minibus, Suv, Taxi, Truck};
+        use VehicleKind::{
+            Car, DumpTruck, Hatchback, Minibus, Pickup, StationWagon, Suv, Tanker, Taxi, Tricycle,
+            Truck,
+        };
         let (share, kinds): (f32, &[VehicleKind]) = match self {
-            Self::Axis => (0.85, &[Taxi, Taxi, Taxi, Car, Suv, Minibus]),
-            Self::Homes => (0.55, &[Taxi, Car, Car, Suv, Minibus]),
-            Self::OldHomes => (0.3, &[Taxi, Car]),
-            Self::NewHomes => (0.5, &[Car, Car, Suv, Taxi]),
-            Self::Trade => (0.8, &[Minibus, Truck, Taxi]),
-            Self::Quiet => (0.2, &[Car, Truck]),
-            Self::OpenRoad => (0.15, &[Truck, Minibus, Taxi]),
+            Self::Axis => (0.85, &[Taxi, Hatchback, Taxi, StationWagon, Car, Taxi, Suv, Minibus]),
+            Self::Homes => (0.55, &[Taxi, Car, Hatchback, Suv, Pickup, Tricycle, Minibus]),
+            Self::OldHomes => (0.3, &[Taxi, Car, Hatchback, Tricycle]),
+            Self::NewHomes => (0.5, &[Car, Hatchback, Suv, Pickup, Taxi]),
+            Self::Trade => (0.8, &[Minibus, Tricycle, Truck, Taxi, Pickup]),
+            Self::Quiet => (0.2, &[Car, Truck, Pickup, DumpTruck]),
+            Self::OpenRoad => (0.3, &[StationWagon, Truck, Minibus, Tanker, Taxi, DumpTruck]),
         };
         let kind = rng.choice(kinds).copied();
         kind.filter(|_| rng.f32() < share)
@@ -552,13 +587,19 @@ impl Street {
     }
 
     /// A vehicle beside the road. The traffic keeps to the right.
-    fn vehicle(&self, kind: VehicleKind, side: f32, along: f32, keeps_right: bool) -> Vehicle {
+    pub(crate) fn vehicle(
+        &self,
+        kind: VehicleKind,
+        side: f32,
+        along: f32,
+        keeps_right: bool,
+    ) -> Vehicle {
         let (length, width, _) = kind.size();
         let middle = if self.main { PARKED.0 } else { PARKED.1 };
         let area = self.lot(side, along, middle - width / 2.0, (length, width));
         let way = if keeps_right { side } else { -side };
         let towards = (way * self.ahead.0, way * self.ahead.1);
-        Vehicle { kind, area, towards }
+        Vehicle { kind, area, towards, variant: 0 }
     }
 
     /// Power poles on one side of a street without lamps. In a street of traders, some lamps are
@@ -585,6 +626,7 @@ impl Street {
             let at = self.place(1.0, 30.0, 14.0);
             objects.push(Object { kind: ObjectKind::Billboard, at, towards });
         }
+        objects.extend(warnings::beside(self));
         objects
     }
 
@@ -656,6 +698,10 @@ pub enum BuildingKind {
     Shop,
     /// A bar: quiet by day.
     Bar,
+    /// A metal booth where people buy phone credit.
+    Callbox,
+    /// A market stand: a table under a roof on four posts.
+    Stall,
     /// A bank.
     Bank,
     /// A house with one floor above the other.
@@ -664,6 +710,14 @@ pub enum BuildingKind {
     TallBuilding,
     /// Several floors that nobody finished.
     Unfinished,
+    /// A long low house: a row of rooms to rent, each with its door.
+    Rooms,
+    /// A large old trading house with a store under its flats.
+    TradingHouse,
+    /// A high office building of glass.
+    GlassOffice,
+    /// A yard of old cars and metal.
+    Scrapyard,
     /// What traders put on the road to sell.
     Goods,
     /// The tables and chairs in front of a bar.
@@ -672,24 +726,33 @@ pub enum BuildingKind {
     Display,
     /// The hut of a police check.
     PoliceHut,
+    /// The monument beside the crossroads. Everybody finds their way by it.
+    Monument,
 }
 
 impl BuildingKind {
     /// Every kind.
-    pub const ALL: [Self; 13] = [
+    pub const ALL: [Self; 20] = [
         Self::House,
         Self::Villa,
         Self::Kitchen,
         Self::Shop,
         Self::Bar,
+        Self::Callbox,
+        Self::Stall,
         Self::Bank,
         Self::TwoStorey,
         Self::TallBuilding,
         Self::Unfinished,
+        Self::Rooms,
+        Self::TradingHouse,
+        Self::GlassOffice,
+        Self::Scrapyard,
         Self::Goods,
         Self::Terrace,
         Self::Display,
         Self::PoliceHut,
+        Self::Monument,
     ];
 
     /// Its size along the street, across it, and its height, in metres: that of its model.
@@ -699,14 +762,23 @@ impl BuildingKind {
             Self::House => (7.8, 7.6, 4.2),
             Self::Villa => (12.7, 12.4, 8.3),
             Self::Kitchen => (4.1, 3.7, 2.8),
-            Self::Shop | Self::Bar => (6.6, 6.9, 3.7),
-            Self::Bank | Self::TwoStorey => (9.2, 8.7, 7.7),
+            Self::Shop => (6.0, 5.7, 3.6),
+            Self::Bar => (6.5, 6.4, 3.9),
+            Self::Callbox => (2.1, 2.0, 2.7),
+            Self::Stall => (3.3, 2.3, 2.4),
+            Self::Bank => (9.4, 9.0, 8.6),
+            Self::TwoStorey => (9.2, 8.7, 7.7),
             Self::TallBuilding => (12.3, 10.2, 17.7),
             Self::Unfinished => (11.0, 8.9, 12.3),
+            Self::Rooms => (17.8, 6.6, 3.7),
+            Self::TradingHouse => (16.0, 11.0, 10.5),
+            Self::GlassOffice => (13.8, 11.8, 31.8),
+            Self::Scrapyard => (9.4, 9.4, 3.3),
             Self::Goods => (GOODS_SIZE.0, GOODS_SIZE.1, 1.0),
             Self::Terrace => (5.6, 1.7, 0.9),
             Self::Display => (4.0, 0.9, 0.9),
             Self::PoliceHut => (2.9, 3.2, 2.5),
+            Self::Monument => (9.52, 9.52, 14.6),
         }
     }
 
@@ -754,11 +826,23 @@ pub enum ObjectKind {
     BrokenLamp,
     /// A large sign on two posts.
     Billboard,
+    /// Clothes that dry on a line beside a house.
+    WashingLine,
+    /// A pot on a wood fire in front of a kitchen.
+    CookingPot,
+    /// A sign that warns of the road ahead.
+    RoadSign,
+    /// A cone in red and white.
+    TrafficCone,
+    /// A low concrete wall that closes a part of a road.
+    RoadDivider,
+    /// A branch that a driver lays behind a broken vehicle, to warn the others.
+    Branch,
 }
 
 impl ObjectKind {
     /// Every kind.
-    pub const ALL: [Self; 8] = [
+    pub const ALL: [Self; 14] = [
         Self::LargeTree,
         Self::SmallTree,
         Self::Palm,
@@ -767,35 +851,61 @@ impl ObjectKind {
         Self::PowerPole,
         Self::BrokenLamp,
         Self::Billboard,
+        Self::WashingLine,
+        Self::CookingPot,
+        Self::RoadSign,
+        Self::TrafficCone,
+        Self::RoadDivider,
+        Self::Branch,
     ];
 
-    /// Half the width of what stops a bike, and its height. A bike goes through leaves.
+    /// Half the width and half the depth of what stops a bike, and its height. A bike goes through
+    /// leaves and clothes. Nothing makes a cone fall yet, so a bike goes through it.
     #[must_use]
-    pub fn trunk(self) -> Option<(f32, f32)> {
+    pub fn trunk(self) -> Option<(f32, f32, f32)> {
         match self {
-            Self::LargeTree => Some((0.25, 3.4)),
-            Self::SmallTree | Self::Palm => Some((0.15, 2.0)),
-            Self::BananaPlant | Self::Bush => None,
-            Self::PowerPole => Some((0.13, 7.6)),
-            Self::BrokenLamp => Some((0.1, 4.8)),
-            Self::Billboard => Some((1.6, 5.1)),
+            Self::LargeTree => Some((0.25, 0.25, 3.4)),
+            Self::SmallTree | Self::Palm => Some((0.15, 0.15, 2.0)),
+            Self::BananaPlant
+            | Self::Bush
+            | Self::WashingLine
+            | Self::TrafficCone
+            | Self::Branch => None,
+            Self::CookingPot => Some((0.25, 0.25, 0.5)),
+            Self::PowerPole => Some((0.13, 0.13, 7.6)),
+            Self::BrokenLamp => Some((0.1, 0.1, 4.8)),
+            Self::Billboard => Some((1.6, 1.6, 5.1)),
+            Self::RoadSign => Some((0.05, 0.05, 2.9)),
+            Self::RoadDivider => Some((1.25, 0.3, 0.8)),
         }
     }
 
-    /// Whether it stands in a line along the street.
-    fn is_pole(self) -> bool {
-        matches!(self, Self::PowerPole | Self::BrokenLamp)
+    /// Whether it stands close to the road. All others keep behind the fronts of the houses.
+    fn is_close(self) -> bool {
+        matches!(
+            self,
+            Self::PowerPole
+                | Self::BrokenLamp
+                | Self::RoadSign
+                | Self::TrafficCone
+                | Self::RoadDivider
+                | Self::Branch
+        )
     }
 
     /// How much free ground it needs around its middle.
-    fn room(self) -> f32 {
+    pub(crate) fn room(self) -> f32 {
         match self {
             Self::LargeTree => 2.8,
             Self::Palm | Self::Billboard => 2.3,
             Self::BananaPlant => 1.7,
+            Self::WashingLine => 2.2,
+            Self::CookingPot => 0.5,
             Self::SmallTree => 1.5,
             Self::Bush => 0.9,
-            Self::PowerPole | Self::BrokenLamp => 0.3,
+            Self::PowerPole | Self::BrokenLamp | Self::RoadSign | Self::TrafficCone => 0.3,
+            Self::RoadDivider => 1.3,
+            Self::Branch => 1.4,
         }
     }
 }
@@ -814,8 +924,9 @@ pub struct Object {
 impl Object {
     /// The ground that a bike or a person cannot take, if any.
     #[must_use]
-    pub fn solid(&self) -> Option<Area> {
-        self.kind.trunk().map(|(half, _)| Area::around(self.at, (half, half)))
+    pub fn solid(&self) -> Option<Lot> {
+        let (half, deep, _) = self.kind.trunk()?;
+        Some(Lot::around(self.at, (deep, half), self.towards))
     }
 }
 
@@ -832,11 +943,38 @@ pub enum VehicleKind {
     Minibus,
     /// A truck with a cover over its load.
     Truck,
+    /// A large bus that goes from town to town.
+    Bus,
+    /// A small car with a large door at its rear.
+    Hatchback,
+    /// A pickup.
+    Pickup,
+    /// A long car with a rack on its roof, which takes people from town to town.
+    StationWagon,
+    /// Half a motorbike with a box on two wheels behind it.
+    Tricycle,
+    /// A truck that brings sand.
+    DumpTruck,
+    /// A truck that brings fuel.
+    Tanker,
 }
 
 impl VehicleKind {
     /// Every kind.
-    pub const ALL: [Self; 5] = [Self::Taxi, Self::Car, Self::Suv, Self::Minibus, Self::Truck];
+    pub const ALL: [Self; 12] = [
+        Self::Taxi,
+        Self::Car,
+        Self::Suv,
+        Self::Minibus,
+        Self::Truck,
+        Self::Bus,
+        Self::Hatchback,
+        Self::Pickup,
+        Self::StationWagon,
+        Self::Tricycle,
+        Self::DumpTruck,
+        Self::Tanker,
+    ];
 
     /// Its length, its width and its height, in metres: those of its model.
     #[must_use]
@@ -847,6 +985,13 @@ impl VehicleKind {
             Self::Suv => (4.8, 2.08, 1.84),
             Self::Minibus => (4.7, 2.25, 2.26),
             Self::Truck => (7.0, 2.44, 3.01),
+            Self::Bus => (10.8, 3.35, 3.76),
+            Self::Hatchback => (3.7, 1.84, 1.5),
+            Self::Pickup => (5.0, 2.14, 1.99),
+            Self::StationWagon => (4.84, 1.94, 1.77),
+            Self::Tricycle => (3.3, 1.24, 1.29),
+            Self::DumpTruck => (7.0, 3.12, 3.58),
+            Self::Tanker => (8.2, 3.04, 3.16),
         }
     }
 }
@@ -860,6 +1005,8 @@ pub struct Vehicle {
     pub area: Lot,
     /// Which way its front looks: along its street.
     pub towards: (f32, f32),
+    /// Any number: it picks the colour of its paint.
+    pub variant: u8,
 }
 
 /// A hole in a street that the map digs.
@@ -973,6 +1120,8 @@ pub struct Zone {
     pub area: Area,
     /// How its streets lie.
     pub layout: Layout,
+    /// The earth it stands on.
+    pub soil: Soil,
 }
 
 /// The whole map.
@@ -1034,6 +1183,12 @@ impl Map {
                 laid(120.0, -45.0, false),
             ],
         }
+    }
+
+    /// Where each kind of earth lies. Outside the neighbourhoods, the nearest one goes on.
+    #[must_use]
+    pub fn soils(&self) -> Soils {
+        Soils::new(self.zones.iter().map(|zone| (zone.area, zone.soil)))
     }
 
     /// Every street lamp: along the streets that have them, and at the lit crossroads.
@@ -1190,6 +1345,7 @@ impl Map {
                 self.build_a_side(street, side, &crossings, &mut rng, &mut buildings);
             }
         }
+        yards::raise_the_monuments(&self.places, &mut buildings);
         buildings
     }
 
@@ -1203,6 +1359,8 @@ impl Map {
         buildings: &mut Vec<Building>,
     ) {
         let mut done = 0.0;
+        // Neighbours differ: the variants of one side follow each other.
+        let (mut variant, mut last) = (rng.u8(..), None);
         while done < street.length() {
             let here = street.place(side, done, 0.0);
             let life = if self.is_in_a_zone(here.0, here.1) { street.life } else { Life::OpenRoad };
@@ -1211,21 +1369,28 @@ impl Map {
             let is_built = rng.f32() < life.density();
             let has_goods = street.life == Life::Trade && rng.f32() < 0.6;
             let has_front = rng.f32() < 0.6;
-            let variant = rng.u8(..);
-            let kind = life.build(rng);
+            let mut kind = life.build(rng);
+            if last == Some(kind) && kind != BuildingKind::House {
+                kind = life.build(rng);
+            }
             let (width, depth, _) = kind.size();
             let middle = done + width / 2.0;
             let front = kind.front().filter(|_| has_front);
-            let room = if front.is_some() { TERRACE } else { 0.0 };
+            let room = front.map_or(0.0, |front| front.size().1 + DOORSTEP);
             let new = street.building(kind, side, middle, street.setback() + room, variant);
             // The ground in front of it is its own.
             let deep = street.lot(side, middle, street.setback(), (width, depth + room));
-            let is_free = self.is_free(&deep, buildings);
+            let is_free =
+                middle <= street.length() + PAST_THE_END && self.is_free(&deep, buildings);
             if is_free && is_built {
+                variant = variant.wrapping_add(1);
+                last = Some(kind);
                 buildings.push(new);
-                buildings.extend(front.map(|front| {
-                    street.building(front, side, middle, street.setback() + 0.2, variant)
-                }));
+                buildings.extend(
+                    front.map(|front| {
+                        street.building(front, side, middle, street.setback(), variant)
+                    }),
+                );
             }
             if has_goods {
                 let from = GOODS - GOODS_SIZE.1 / 2.0;
@@ -1249,7 +1414,7 @@ impl Map {
         let mut objects: Vec<Object> = Vec::new();
         for street in &self.streets {
             for object in street.poles_and_signs().into_iter().chain(street.plants(&mut rng)) {
-                let tries: &[f32] = if object.kind.is_pole() { &POLE_TRIES } else { &[0.0] };
+                let tries: &[f32] = if object.kind.is_close() { &POLE_TRIES } else { &[0.0] };
                 let places = tries.iter().map(|&along| street.moved(&object, along));
                 let has_room = |it: &Object| {
                     crossings.iter().all(|at| apart(*at, it.at) >= POLE_FREE)
@@ -1258,6 +1423,21 @@ impl Map {
                 if let Some(object) = places.into_iter().find(has_room) {
                     objects.push(object);
                 }
+            }
+        }
+        for object in yards::chores(&buildings) {
+            let far = |other: (f32, f32), least: f32| {
+                (other.0 - object.at.0).hypot(other.1 - object.at.1) >= least
+            };
+            let leaves_a_way = |it: &Building| {
+                it.kind != BuildingKind::Goods
+                    || it.area.distance(object.at.0, object.at.1) >= BEHIND_GOODS
+            };
+            if buildings.iter().all(leaves_a_way)
+                && lamps.iter().all(|it| far(it.at, object.kind.room() + 0.5))
+                && objects.iter().all(|it| far(it.at, object.kind.room() + it.kind.room()))
+            {
+                objects.push(object);
             }
         }
         objects
@@ -1270,6 +1450,7 @@ impl Map {
         let (buildings, lamps, objects) = (self.buildings(), self.lamps(), self.objects());
         let crossings = self.crossings();
         let mut vehicles: Vec<Vehicle> = Vec::new();
+        vehicles.extend(self.streets.iter().filter_map(warnings::broken_bus));
         for street in &self.streets {
             for side in [-1.0, 1.0] {
                 let (least, most) = VEHICLES_APART;
@@ -1286,6 +1467,10 @@ impl Map {
                     along += gap;
                 }
             }
+        }
+        // Chosen last, so that no choice moves a vehicle.
+        for vehicle in &mut vehicles {
+            vehicle.variant = rng.u8(..);
         }
         vehicles
     }
@@ -1325,7 +1510,7 @@ impl Map {
     ) -> bool {
         let Object { kind, at: (x, z), .. } = *object;
         let room = kind.room();
-        let is_plant = !kind.is_pole();
+        let is_close = kind.is_close();
         let leaves_a_way = |it: &Building| {
             it.kind != BuildingKind::Goods
                 || kind.trunk().is_none()
@@ -1333,7 +1518,7 @@ impl Map {
         };
         let far = |other: (f32, f32), least: f32| (other.0 - x).hypot(other.1 - z) >= least;
         let off_the_streets = self.streets.iter().all(|street| {
-            let sides = if is_plant { street.setback() + room } else { HALF_WIDTH + 2.0 };
+            let sides = if is_close { HALF_WIDTH + 2.0 } else { street.setback() + room };
             !street.area(sides).contains(x, z)
         });
         let leaves_the_stops = [KIOSK, WORKSHOP]
@@ -1618,6 +1803,7 @@ mod tests {
         }
         let landmarks = |kind| buildings.iter().filter(|it| it.kind == kind).count();
         assert_eq!(landmarks(BuildingKind::PoliceHut), 1);
+        assert_eq!(landmarks(BuildingKind::Monument), 1);
     }
 
     #[test]
@@ -1747,6 +1933,10 @@ mod tests {
             // Rubber blocks need a road that holds the bolts.
             assert!(bump.kind == BumpKind::Built || street.quality > 0.8, "at {x}, {z}");
         }
+        for building in map.buildings() {
+            let is_clear = map.bumps.iter().all(|it| !building.area.overlaps(it.area(0.5)));
+            assert!(is_clear, "{building:?} on a speed bump");
+        }
         let kinds: Vec<_> = map.bumps.iter().map(|bump| bump.kind).collect();
         assert!(kinds.contains(&BumpKind::Built) && kinds.contains(&BumpKind::Laid));
     }
@@ -1783,7 +1973,7 @@ mod tests {
             for street in &map.streets {
                 assert!(!street.area(HALF_WIDTH + 1.0).contains(x, z), "{object:?} on a road");
             }
-            let solid = object.solid().unwrap_or(Area::around(object.at, (0.1, 0.1)));
+            let solid = object.solid().unwrap_or(Area::around(object.at, (0.1, 0.1)).into());
             assert!(buildings.iter().all(|it| !it.area.overlaps(solid)), "{object:?} in a house");
             // A soak ride got stuck between goods, a pole and a house.
             let mut goods = buildings.iter().filter(|it| it.kind == BuildingKind::Goods);

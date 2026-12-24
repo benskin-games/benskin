@@ -1,5 +1,6 @@
 //! Touch controls: one thumb steers on the left, one accelerates and brakes on the right.
 
+use benskin_sim::on_foot::Push;
 use bevy::prelude::*;
 
 use crate::bike::Controls;
@@ -11,11 +12,25 @@ const BRAKE_TRAVEL: f32 = 0.08;
 /// A shorter slide is only a thumb that trembles, wherever it landed.
 const SHORTEST_BRAKE_TRAVEL: f32 = 0.02;
 
+/// Share of the screen height that a thumb travels to run.
+const WALK_TRAVEL: f32 = 0.15;
+/// A thumb that trembles by less than this share of that way does not walk.
+const RESTS: f32 = 0.15;
+
 /// Which half of the screen steers. The left one does, unless the player swaps them.
 #[derive(Resource, Debug, Clone, Copy, Default, PartialEq, Eq)]
 pub struct Halves {
     /// The right half steers, and the left one accelerates and brakes.
     pub swapped: bool,
+}
+
+/// What pressed a button of the ride. It does nothing else, and the other thumb rides on.
+#[derive(Resource, Debug, Clone, Default, PartialEq, Eq)]
+pub(crate) struct OnButtons {
+    /// The fingers that landed on a button, until they lift.
+    pub(crate) fingers: Vec<u64>,
+    /// Whether the mouse clicked on a button in this frame.
+    pub(crate) mouse: bool,
 }
 
 impl Halves {
@@ -66,6 +81,23 @@ pub(crate) fn controls(
     })
 }
 
+/// Where the thumb on the left half asks the driver to walk, once he is off the bike: the way it slid
+/// from where it landed. The other thumb does nothing.
+pub(crate) fn steps(fingers: impl IntoIterator<Item = (u64, Vec2, Vec2)>, screen: Vec2) -> Push {
+    let travel = (screen.y * WALK_TRAVEL).max(1.0);
+    let slid = fingers
+        .into_iter()
+        .filter(|(_, start, position)| start.is_finite() && position.is_finite())
+        .filter(|(_, start, _)| start.x < screen.x / 2.0)
+        .min_by_key(|(id, ..)| *id)
+        .map_or(Vec2::ZERO, |(_, start, position)| (position - start) / travel);
+    if slid.length() < RESTS {
+        return Push::default();
+    }
+    let slid = slid.clamp_length_max(1.0);
+    Push { right: slid.x, ahead: -slid.y }
+}
+
 /// Whether a thumb slid down far enough to brake. A thumb that landed near the bottom of the
 /// screen needs half the room left under it, or it could never brake.
 fn brakes(start: f32, position: f32, height: f32) -> bool {
@@ -81,6 +113,23 @@ mod tests {
     const SCREEN: Vec2 = Vec2::new(800.0, 400.0);
     const LEFT_START: Vec2 = Vec2::new(120.0, 320.0);
     const RIGHT_START: Vec2 = Vec2::new(680.0, 320.0);
+
+    #[test]
+    fn on_foot_the_left_thumb_walks_every_way() {
+        let push = |slide: Vec2| steps([(1, LEFT_START, LEFT_START + slide)], SCREEN);
+        let is = |push: Push, right: f32, ahead: f32| {
+            (push.right - right).abs() < 1e-3 && (push.ahead - ahead).abs() < 1e-3
+        };
+        assert!(is(push(Vec2::Y * -60.0), 0.0, 1.0));
+        assert!(is(push(Vec2::X * 30.0), 0.5, 0.0));
+        assert_eq!(push(Vec2::Y * 5.0), Push::default());
+    }
+
+    #[test]
+    fn on_foot_the_right_thumb_does_nothing() {
+        let far = RIGHT_START - Vec2::splat(200.0);
+        assert_eq!(steps([(1, RIGHT_START, far)], SCREEN), Push::default());
+    }
 
     #[test]
     fn a_resting_left_thumb_does_not_steer() {

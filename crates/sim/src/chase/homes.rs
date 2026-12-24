@@ -90,7 +90,7 @@ pub fn homes(map: &Map, seed: u64, parties: &[(crossing::Kind, f32)]) -> Vec<Hom
 }
 
 /// Beside one street, a place can still be on the road of the next.
-fn is_on_a_road(map: &Map, (x, z): Place) -> bool {
+pub(crate) fn is_on_a_road(map: &Map, (x, z): Place) -> bool {
     map.streets.iter().any(|street| {
         let place = street.locate(x, z);
         place.beyond < HALF_WIDTH && place.across.abs() < HALF_WIDTH
@@ -102,10 +102,7 @@ fn is_on_a_road(map: &Map, (x, z): Place) -> bool {
 pub fn walls(map: &Map) -> Vec<Lot> {
     let buildings = map.buildings().into_iter().map(|building| building.area);
     let vehicles = map.vehicles().into_iter().map(|vehicle| vehicle.area);
-    buildings
-        .chain(vehicles)
-        .chain(map.objects().iter().filter_map(Object::solid).map(Lot::from))
-        .collect()
+    buildings.chain(vehicles).chain(map.objects().iter().filter_map(Object::solid)).collect()
 }
 
 #[cfg(test)]

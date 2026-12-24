@@ -32,13 +32,25 @@ Each level also decides how much [detail the models show](model-look.md).
 
 Every level shows a soft glow around each lamp and each bulb, also around those that light nothing.
 
-Every level shows the wet street, the dust, and puddles with waves, mud and rings. From Medium up,
-the water has finer waves, and mirrors clouds and a row of houses. The rules of the weather are the
-same on all of them.
+Every level shows the same water: muddy puddles, water in the ruts of a wet street, and rings of rain.
+Wheels, feet and hooves push it, and their waves run out and meet each other. The rules of the weather
+are the same on all of them.
+
+| Level | Moving water around the player | What the water mirrors |
+|---|---|---|
+| Least and Light | 128 by 128 cells of 10 cm | The sky. In a puddle, also the dark shape of a rider |
+| Medium and up | 256 by 256 cells of 6 cm | The real street and its riders, up to 32 m away |
+
+For the real mirror, the game draws the street a second time, from below. It does so while a puddle is
+close or the street is flooded. That picture has no ground, no grass and no shadows.
+
+To make something stir the water, send `Stirs`, or give it `Wades` when it walks. Both are in
+`crates/game/src/stir.rs`.
 
 On Least and Light, the people, the animals and the handcart that cross the street are plain shapes
 beyond 40 metres. Nearer, light copies with about half the triangles show everyone but the goats and
-the cart. The other levels always draw the whole models.
+the cart. The officers and the bandit are models from 50 metres, before they ask the player to stop.
+The other levels always draw the whole models.
 
 Each building, tree and pole has three looks: its whole model, its main parts, and its largest parts.
 The level says from how far each one shows:
@@ -46,10 +58,13 @@ The level says from how far each one shows:
 | Level | Whole building | Main parts of a building | Whole goods, tree or pole | Main parts of them |
 |---|---|---|---|---|
 | Least | up to 14 m | up to 65 m | up to 4 m | up to 25 m |
-| Light | up to 16 m | up to 78 m | up to 5 m | up to 35 m |
-| Medium | up to 60 m | up to 180 m | up to 40 m | up to 110 m |
+| Light | up to 15 m | up to 78 m | up to 5 m | up to 35 m |
+| Medium | up to 50 m | up to 180 m | up to 40 m | up to 110 m |
 | Strong | up to 140 m | up to 440 m | up to 80 m | up to 250 m |
 | Full | up to 280 m | up to 880 m | up to 160 m | up to 500 m |
+
+A house with two floors shows its whole model up to 11 m on Least and 12 m on Light. A shop or a bar
+does so up to 9 m and 11 m.
 
 Tufts of grass stand around the camera, closer to each other on the higher levels. Least and Light
 show no stones beside the roads.
@@ -65,6 +80,9 @@ show no stones beside the roads.
 On Least and Light, the parts of the map more than 250 m away show no buildings. Bushes
 show up to 90 m on Least and up to 110 m on Light. A vehicle shows a light copy up to 30 m on Least
 and up to 40 m on Light, and plain boxes farther away.
+
+On Least and Light, the parts of the player's bike that share a material are drawn at once. Each part
+still moves, bends and breaks by itself: `crates/game/src/bike_joined.rs`.
 
 `low` is the tier that must hold 60 frames per second on the lowest device of each platform. No
 phone and no computer with integrated graphics has measured it yet.

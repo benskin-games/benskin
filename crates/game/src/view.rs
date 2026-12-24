@@ -9,6 +9,7 @@ use avian3d::prelude::{
 use benskin_sim::{
     comfort::Mood,
     map::{Area, Map},
+    on_foot::{Push, WALKS_UP_TO},
     relief::{Relief, Surface},
 };
 use benskin_streaming::plugin::{StreamingPlugin, StreamingViewer};
@@ -37,13 +38,17 @@ use crate::{
     ground_look::{self, surface_color},
     hazard::{self, Goat, Puddle},
     look::{self, Captured, Device, Look as CameraLook, LookInput, LookSettings, Pad},
+    mirror::{Eye, not_mirrored, seen_by_the_player},
+    on_foot::{self, OnFoot, Steps},
     passenger_view::Sits,
+    photo,
     runaway::Runner,
     settings_page::{self, Page, PageInput},
     sky::SkyPlugin,
     textures::{self, TextureTier},
-    touch::{self, Halves},
+    touch::{self, Halves, OnButtons},
     water::{self, Pool, WaterPlugin},
+    way_home::WalksHome,
     wet::{self, Wet, WetPlugin},
     work::Work,
 };
@@ -94,6 +99,9 @@ const RIDING_KEYS: [KeyCode; 8] = [
 // The approved colours, from `style/palette.toml` in the `benskin-assets` repository.
 pub(crate) const RIPE_PLANTAIN: Color = Color::srgb_u8(0xe8, 0xb6, 0x2c);
 pub(crate) const BIKE_RED: Color = Color::srgb_u8(0xc8, 0x36, 0x2b);
+/// The shirt of an officer, in boxes.
+pub(crate) const UNIFORM: Color = Color::srgb_u8(0x2f, 0x62, 0xa8);
+pub(crate) const SKIN: Color = Color::srgb_u8(0x5a, 0x3a, 0x28);
 pub(crate) const SHEET_METAL: Color = Color::srgb_u8(0x9f, 0xa8, 0xab);
 pub(crate) const CHARCOAL: Color = Color::srgb_u8(0x1e, 0x1b, 0x1a);
 pub(crate) const CREAM: Color = Color::srgb_u8(0xea, 0xdf, 0xc8);
@@ -181,7 +189,8 @@ impl Plugin for ViewPlugin {
             .register_required_components::<Crosser, TransformInterpolation>()
             .register_required_components::<Goat, TransformInterpolation>()
             .register_required_components::<HitAt, TransformInterpolation>()
-            .register_required_components::<Runner, TransformInterpolation>();
+            .register_required_components::<Runner, TransformInterpolation>()
+            .register_required_components::<WalksHome, TransformInterpolation>();
         let world = app.world_mut();
         let earth = StandardMaterial { perceptual_roughness: DRY_ROUGHNESS, ..matte(Color::WHITE) };
         let earth = wet::dry(earth, ground_look::palette());
@@ -213,7 +222,7 @@ impl Plugin for ViewPlugin {
                 (
                     (prepare_the_ground, dress_the_ground, join_the_far_look).chain(),
                     (dress_clients, dress_puddles, bumps::dress),
-                    ((look_around, follow).chain(),),
+                    ((look_around, follow.run_if(not(photo::takes_pictures))).chain(),),
                 ),
             );
 
@@ -230,6 +239,7 @@ fn spawn_camera(mut commands: Commands) {
         Camera3d::default(),
         Projection::Perspective(PerspectiveProjection { fov: FIELD, ..default() }),
         Tonemapping::None,
+        seen_by_the_player(),
         place.looking_at(target, Vec3::Y),
         StreamingViewer::new(textures::LOOKAHEAD),
     ));
@@ -267,9 +277,10 @@ fn read_input(
     gamepads: Query<&Gamepad>,
     window: Single<&Window, With<PrimaryWindow>>,
     mut cursor: Query<&mut CursorOptions, With<PrimaryWindow>>,
-    halves: Option<Res<Halves>>,
+    (halves, on_buttons): (Option<Res<Halves>>, Option<Res<OnButtons>>),
     mut controls: ResMut<Controls>,
     look_input: Option<ResMut<LookInput>>,
+    (steps, walkers): (Option<ResMut<Steps>>, Query<(), With<OnFoot>>),
     device: Option<ResMut<Device>>,
     captured: Option<ResMut<Captured>>,
     was_used: Option<ResMut<WasUsed>>,
@@ -277,17 +288,21 @@ fn read_input(
     let keyboard = keyboard_controls(&keys);
     let halves = halves.map_or_else(Halves::default, |halves| *halves);
     let touching = touches.iter().next().is_some();
-    let fingers = touches.iter().map(|touch| {
-        let shift = halves.shift(touch.start_position(), window.width());
-        (touch.id(), touch.start_position() + shift, touch.position() + shift)
-    });
+    let on_buttons = on_buttons.map(|on_buttons| on_buttons.clone()).unwrap_or_default();
+    let fingers = || {
+        let riding = touches.iter().filter(|touch| !on_buttons.fingers.contains(&touch.id()));
+        riding.map(|touch| {
+            let shift = halves.shift(touch.start_position(), window.width());
+            (touch.id(), touch.start_position() + shift, touch.position() + shift)
+        })
+    };
     // A pad with a resting stick that drifts must not take over from the keyboard.
     let pad = gamepads.iter().map(Pad::read).find(Pad::used).unwrap_or_default();
     let pad_active = pad.used();
     let keys_active = keys.any_pressed(RIDING_KEYS);
 
     let mut captured_now = captured.as_ref().is_some_and(|it| it.0);
-    let clicked = window.focused && buttons.just_pressed(MouseButton::Left);
+    let clicked = window.focused && buttons.just_pressed(MouseButton::Left) && !on_buttons.mouse;
     if captured_now && (keys.just_pressed(KeyCode::Escape) || !window.focused) {
         captured_now = false;
         if let Ok(mut options) = cursor.single_mut() {
@@ -339,8 +354,23 @@ fn read_input(
         was_used.touch = touching;
     }
 
-    *controls = if touching {
-        touch::controls(fingers, window.size()).unwrap_or(keyboard)
+    let on_foot = !walkers.is_empty();
+    if let Some(mut steps) = steps {
+        let push = if !on_foot {
+            Push::default()
+        } else if touching {
+            touch::steps(fingers(), window.size())
+        } else if next == Device::Gamepad {
+            pad.steps()
+        } else {
+            keyboard_steps(&keys)
+        };
+        steps.set_if_neq(Steps(push));
+    }
+    *controls = if on_foot {
+        Controls::default()
+    } else if touching {
+        touch::controls(fingers(), window.size()).unwrap_or(keyboard)
     } else if next == Device::Gamepad {
         pad.controls()
     } else {
@@ -367,6 +397,15 @@ fn keyboard_controls(keys: &ButtonInput<KeyCode>) -> Controls {
         throttle: if slowly { SLOW_THROTTLE } else { throttle },
         steer: axis([KeyCode::ArrowLeft, KeyCode::KeyA], [KeyCode::ArrowRight, KeyCode::KeyD]),
     }
+}
+
+/// The same keys walk. Shift, which rides slowly, also keeps him from running.
+fn keyboard_steps(keys: &ButtonInput<KeyCode>) -> Push {
+    let Controls { throttle, steer } = keyboard_controls(keys);
+    let push = Vec2::new(-steer, if throttle > 0.0 { 1.0 } else { throttle });
+    let most = if keys.pressed(SLOW_KEY) { WALKS_UP_TO } else { 1.0 };
+    let push = push.normalize_or_zero() * most;
+    Push { right: push.x, ahead: push.y }
 }
 
 /// The grey-box shape and colour of every `Body`.
@@ -413,7 +452,8 @@ fn dress_puddles(
     puddles: Query<Entity, (With<Puddle>, Without<Mesh3d>)>,
 ) {
     for puddle in &puddles {
-        let look = (Mesh3d(pools.mesh.clone()), MeshMaterial3d(pools.material.clone()));
+        let look =
+            (Mesh3d(pools.mesh.clone()), MeshMaterial3d(pools.material.clone()), not_mirrored());
         commands.entity(puddle).insert(look);
     }
 }
@@ -432,17 +472,24 @@ pub(crate) fn body_mesh(color: Color) -> Mesh {
 
 /// The same box on two dark wheels, with its driver.
 pub(crate) fn bike_mesh_in(color: Color) -> Mesh {
+    let mut mesh = parked_bike_mesh_in(color);
+    let seat = Vec3::Y * ((bike::SIZE.y + DRIVER_SIZE.y) / 2.0);
+    // All parts have the same attributes, so merging them cannot fail.
+    let _ = mesh.merge(&painted(Cuboid::from_size(DRIVER_SIZE).into(), CREAM).translated_by(seat));
+    mesh
+}
+
+/// The same without its driver.
+pub(crate) fn parked_bike_mesh_in(color: Color) -> Mesh {
     let radius = bike::SIZE.x / 2.0;
     let mut mesh = body_mesh(color);
-    let seat = Vec3::Y * ((bike::SIZE.y + DRIVER_SIZE.y) / 2.0);
-    let driver = painted(Cuboid::from_size(DRIVER_SIZE).into(), CREAM).translated_by(seat);
     let wheels = [-0.5, 0.5].map(|side| {
         let axle = Vec3::new(0.0, radius - bike::SIZE.y / 2.0, side * bike::WHEELBASE);
         painted(Cylinder::new(radius, bike::SIZE.x * 0.6).into(), CHARCOAL)
             .rotated_by(Quat::from_rotation_z(FRAC_PI_2))
             .translated_by(axle)
     });
-    for part in [driver].iter().chain(&wheels) {
+    for part in &wheels {
         // All parts have the same attributes, so merging them cannot fail.
         let _ = mesh.merge(part);
     }
@@ -699,7 +746,7 @@ fn dress_the_ground(
     mut commands: Commands,
     mut meshes: ResMut<Assets<Mesh>>,
     earth: Res<Earth>,
-    camera: Single<&Transform, With<Camera3d>>,
+    camera: Single<&Transform, Eye>,
     mut pieces: Query<(Entity, &Ground, &mut Dressing)>,
 ) {
     let Vec3 { x, z, .. } = camera.translation;
@@ -713,7 +760,7 @@ fn dress_the_ground(
         left -= i32::from(!urgent);
         let mut looks = work.finish().into_iter().map(|(mesh, range)| {
             let material = MeshMaterial3d(earth.0.clone());
-            (Mesh3d(meshes.add(mesh)), material, range, NotShadowCaster)
+            (Mesh3d(meshes.add(mesh)), material, range, NotShadowCaster, not_mirrored())
         });
         let mut piece = commands.entity(entity);
         piece.remove::<Dressing>().insert((Dressed, Visibility::default()));
@@ -747,7 +794,12 @@ fn dress_the_map(
     }
     for entity in &yards {
         let look = Mesh3d(meshes.add(yards_mesh(&shape.0, &town.0)));
-        commands.entity(entity).insert((look, MeshMaterial3d(earth.0.clone()), NotShadowCaster));
+        commands.entity(entity).insert((
+            look,
+            MeshMaterial3d(earth.0.clone()),
+            NotShadowCaster,
+            not_mirrored(),
+        ));
     }
 }
 
@@ -835,6 +887,7 @@ fn join_the_far_look(
                 Mesh3d(meshes.add(joined)),
                 MeshMaterial3d(earth.0.clone()),
                 NotShadowCaster,
+                not_mirrored(),
             ));
         }
     }
@@ -843,7 +896,7 @@ fn join_the_far_look(
 
 /// How far the mesh of a puddle reaches beyond its usual shore. `water.wesl` cuts an uneven shore
 /// out of it, which is as large as the puddle on average.
-const SHORE: f32 = 1.2;
+const SHORE: f32 = 1.28;
 
 /// Water lying on the road: it is 1 cm above its level, so the water and the
 /// ground never flicker.
@@ -894,6 +947,7 @@ fn look_around(
     bike: Option<Single<&LinearVelocity, With<Bike>>>,
     mut look: ResMut<CameraLook>,
 ) {
+    // On foot the bike stands still, so the view stays where the player turned it: that is ahead.
     let moving = bike.is_some_and(|speed| speed.length() > BIKE_STOPPED);
     let next = look::step(*look, *input, *settings, moving, time.delta_secs());
     if *look != next {
@@ -908,6 +962,9 @@ type BikePlace<'w, 's> = Single<
     (Entity, &'static Transform, Option<&'static Moving>),
     (With<Bike>, Without<Camera3d>),
 >;
+
+/// The driver off the bike.
+type Walker = (Entity, &'static OnFoot, &'static Transform);
 
 /// Where the camera is on its way around the bike. It moves along a circle: a straight way to the
 /// other side would pass through the bike.
@@ -971,16 +1028,27 @@ pub(crate) fn follow(
     clock: CameraClock,
     (look, mode, page): (Res<CameraLook>, Res<CameraMode>, Option<Res<Page>>),
     bike: BikePlace,
-    camera: Single<(&mut Transform, &mut Projection), With<Camera3d>>,
+    walker: Option<Single<Walker, Without<Camera3d>>>,
+    camera: Single<(&mut Transform, &mut Projection), Eye>,
     mut orbit: Local<Option<Orbit>>,
-    spatial: SpatialQuery,
-    solids: Solids,
+    (spatial, solids): (SpatialQuery, Solids),
 ) {
     let (bike_entity, bike, moving) = *bike;
     let (mut camera, mut projection) = camera.into_inner();
-    // Without the pitch of the bike, or each bump would swing the camera.
-    let ahead = bike::heading(bike);
-    let heading = (-ahead.x).atan2(-ahead.z);
+    let walker = walker.map(|walker| *walker);
+    let (place, heading) = match walker {
+        // As high above the ground as the middle of the bike.
+        Some((_, driver, place)) => {
+            let down = Vec3::Y * (on_foot::HEIGHT - bike::SIZE.y) / 2.0;
+            (place.translation - down, driver.view)
+        }
+        // Without the pitch of the bike, or each bump would swing the camera.
+        None => {
+            let ahead = bike::heading(bike);
+            (bike.translation, (-ahead.x).atan2(-ahead.z))
+        }
+    };
+    let from_his_eyes = *mode == CameraMode::Driver && walker.is_none();
     let orbit = orbit.get_or_insert_with(|| {
         let look = Vec2::new(look.yaw(), look.pitch());
         let shot = CameraMode::Behind.shot();
@@ -988,9 +1056,9 @@ pub(crate) fn follow(
         Orbit { bike, heading, look, looks_back: false, reach: 1.0, shot, aside: 0.0 }
     });
     let seconds = clock.seconds();
-    orbit.follow(bike.translation, heading, &look, mode.shot(), seconds);
+    orbit.follow(place, heading, &look, mode.shot(), seconds);
 
-    let field = if *mode == CameraMode::Driver { DRIVER_FIELD } else { FIELD };
+    let field = if from_his_eyes { DRIVER_FIELD } else { FIELD };
     let mut aspect = 1.0;
     if let Projection::Perspective(lens) = &*projection {
         aspect = lens.aspect_ratio;
@@ -1000,7 +1068,7 @@ pub(crate) fn follow(
         }
     }
 
-    if *mode == CameraMode::Driver {
+    if from_his_eyes {
         // His chest leans with the bike, or a corner would take the handlebar from him.
         let pose =
             moving.map_or_else(Pose::default, |it| it.shown(clock.steps.overstep_fraction()));
@@ -1010,8 +1078,9 @@ pub(crate) fn follow(
         camera.translation = *bike * pose.look() * CHEST + neck + turned * Vec3::NEG_Z * EYES;
         camera.rotation = turned * leans * Quat::from_rotation_x(orbit.look.y - EYES_DOWN);
     } else {
-        let target = bike.translation + orbit.shot.target();
-        let filter = SpatialQueryFilter::default().with_excluded_entities([bike_entity]);
+        let target = place + orbit.shot.target();
+        let own = walker.map(|walker| walker.0).into_iter().chain([bike_entity]);
+        let filter = SpatialQueryFilter::default().with_excluded_entities(own);
         let free = orbit.bike + orbit.shot.target() + orbit.shot.arm(orbit.heading, orbit.look);
         let cleared = clear_camera(&spatial, &solids, &filter, target, free);
         let distance = free.distance(target).max(CLOSEST_CAMERA);
@@ -1314,8 +1383,10 @@ mod tests {
         let app = dressed_street();
         let earth = &app.world().resource::<Earth>().0;
         let land = app.world().resource::<Assets<Wet>>().get(earth).unwrap().extension.land;
-        let shown = [land.asphalt, land.wet_earth, land.red_earth, land.dust]
-            .map(|color| Srgba::from(color).to_hex().to_lowercase());
+        let red = crate::soil_look::look(benskin_sim::soil::Soil::Laterite);
+        let shown = [land.asphalt.to_vec4(), red.mud, red.firm, red.loose].map(|color| {
+            Srgba::from(LinearRgba::from_vec3(color.truncate())).to_hex().to_lowercase()
+        });
         assert_eq!(shown, ["#4a4a4f", "#6b3219", "#a8532b", "#c98b5e"]);
     }
 

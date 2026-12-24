@@ -6,7 +6,7 @@
 use fastrand::Rng;
 
 use crate::{
-    map::{HALF_WIDTH, Lot, Map, STRIP, Street},
+    map::{HALF_WIDTH, Lot, Map, Object, STRIP, Street},
     traffic::BESIDE_THE_ROAD,
 };
 
@@ -37,7 +37,7 @@ impl WaitingPlaces {
         let crossings = map.crossings();
         let mut taken: Vec<Lot> = map.buildings().into_iter().map(|it| it.area).collect();
         taken.extend(map.vehicles().into_iter().map(|it| it.area));
-        taken.extend(map.objects().iter().filter_map(|it| it.solid().map(Lot::from)));
+        taken.extend(map.objects().iter().filter_map(Object::solid));
         let is_free = |&(x, z): &(f32, f32)| {
             let near = |at: &(f32, f32)| (at.0 - x).hypot(at.1 - z) < FREE_CROSSING;
             map.has_ground(x, z)

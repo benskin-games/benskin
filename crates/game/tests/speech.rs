@@ -6,7 +6,9 @@ use avian3d::prelude::*;
 use benskin::{
     SimulationPlugin,
     bike::{Bike, Controls},
+    bike_motion::OnStand,
     client::{Bumped, Client, Passenger},
+    crossing::Crosser,
     ground::Shape,
     police::{BESIDE, Check, PolicePlugin},
     rides::Travels,
@@ -14,7 +16,7 @@ use benskin::{
     settings::Spoken,
     speech::{Speech, SpeechPlugin, Voice},
 };
-use benskin_sim::{checkpoint::Officer, relief::Relief, story::Moment};
+use benskin_sim::{checkpoint::Officer, crossing::Who, relief::Relief, story::Moment};
 use bevy::{prelude::*, time::TimeUpdateStrategy};
 
 const GENTLE: Controls = Controls { throttle: 0.4, steer: 0.0 };
@@ -85,6 +87,27 @@ fn a_client_speaks_as_they_get_on_and_again_after_a_bump() {
     assert_eq!(moments(&mut app, STAY, A_LINE), []);
     app.world_mut().write_message(Bumped);
     assert_eq!(moments(&mut app, STAY, 1), [Moment::Bump]);
+}
+
+#[test]
+fn a_client_complains_about_a_jam_and_not_about_a_parked_bike() {
+    for (parked, expected) in [(false, &[Moment::Traffic][..]), (true, &[])] {
+        let mut app = new_app();
+        app.update();
+        let world = app.world_mut();
+        world.query::<&mut Passenger>().iter_mut(world).for_each(|mut who| *who = Passenger::Groom);
+        moments(&mut app, STAY, A_LINE);
+        let world = app.world_mut();
+        let bikes: Vec<_> = world.query_filtered::<Entity, With<Bike>>().iter(world).collect();
+        for bike in bikes {
+            let place = *world.entity(bike).get::<Transform>().unwrap();
+            world.spawn((Crosser { who: Who::Adult, number: 0, moves: false }, place));
+            if parked {
+                world.entity_mut(bike).insert(OnStand);
+            }
+        }
+        assert_eq!(moments(&mut app, STAY, 2 * A_LINE), expected, "parked: {parked}");
+    }
 }
 
 #[test]

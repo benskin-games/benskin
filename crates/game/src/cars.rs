@@ -1,0 +1,298 @@
+//! A taxi, a minibus and a car that drive slowly on the main roads. Their rule is in
+//! `benskin_sim::cars`.
+//!
+//! They are not in `SimulationPlugin`: without this plugin, every vehicle stands still.
+
+use avian3d::prelude::*;
+use benskin_sim::{
+    cars::{
+        self as rule, BESIDE, Crosses, DRIVES, Driver, InFront, Lane, SEES, gives_way, stops_for,
+    },
+    crash::Obstacle,
+    crossing as people,
+    map::VehicleKind,
+};
+use bevy::prelude::*;
+use fastrand::Rng;
+
+use crate::{
+    bike::{self, Bike, Motorbike},
+    crossing::{self, Crosser, Crossing},
+    ground::{Ground, Shape, Town},
+    hazard::Goat,
+    parts::Obstructs,
+};
+
+/// How far the wheels are from the middle of a car, along it, in metres.
+const WHEELS: f32 = 1.3;
+/// The feeler in front of a car: how high above the road it starts, how high it is and how long, in
+/// metres. It passes over the bumps of the road.
+const FEELER: (f32, f32, f32) = (0.45, 0.9, 0.2);
+/// Someone further than this from the middle of the main street is on another street, in metres.
+const ON_THE_STREET: f32 = 5.0;
+
+/// How many cars drive.
+#[derive(Resource, Debug, Clone, Copy, PartialEq, Eq)]
+pub struct Cars {
+    /// The same seed always gives the same cars.
+    pub seed: u64,
+    /// How many at a time: 3 at most.
+    pub count: u8,
+}
+
+impl Default for Cars {
+    fn default() -> Self {
+        Self { seed: 237, count: DRIVES.len() as u8 }
+    }
+}
+
+/// A car that drives. Its origin is on the road under its middle, and its front looks towards
+/// `+z`.
+#[derive(Component, Debug)]
+#[require(Visibility)]
+pub struct Car {
+    kind: VehicleKind,
+    driver: Driver,
+    /// Where it drives. `None` while it waits out of sight for its next way.
+    lane: Option<Lane>,
+}
+
+impl Car {
+    /// What it is.
+    #[must_use]
+    pub fn kind(&self) -> VehicleKind {
+        self.kind
+    }
+
+    /// How fast it goes, in metres per second.
+    #[must_use]
+    pub fn speed(&self) -> f32 {
+        self.driver.speed()
+    }
+
+    /// Whether it is on a road now.
+    #[must_use]
+    pub fn is_here(&self) -> bool {
+        self.lane.is_some()
+    }
+
+    /// Half its width and half its length.
+    pub(crate) fn half(&self) -> Vec2 {
+        let (length, width, _) = self.kind.size();
+        Vec2::new(width, length) / 2.0
+    }
+
+    /// The car on its lane at this place along it, as steep as the road under its wheels.
+    fn place(lane: &Lane, along: f32, shape: &Shape) -> Transform {
+        let height = |along: f32| {
+            let (x, z) = lane.at(along);
+            shape.0.height(x, z)
+        };
+        let (rear, front) =
+            (height(along - lane.towards * WHEELS), height(along + lane.towards * WHEELS));
+        let (x, z) = lane.at(along);
+        let (ahead_x, ahead_z) = lane.ahead();
+        let steep = Quat::from_rotation_x(-(front - rear).atan2(2.0 * WHEELS));
+        Transform::from_xyz(x, rear.midpoint(front), z)
+            .with_rotation(Quat::from_rotation_y(ahead_x.atan2(ahead_z)) * steep)
+    }
+}
+
+/// Lets some cars drive on the main roads.
+pub struct CarsPlugin;
+
+impl Plugin for CarsPlugin {
+    fn build(&self, app: &mut App) {
+        app.init_resource::<Cars>().add_systems(PostStartup, spawn).add_systems(
+            FixedUpdate,
+            (come_and_go, drive).chain().after(crossing::cross).before(bike::drive),
+        );
+    }
+}
+
+/// Where cars may drive.
+#[derive(Resource)]
+struct Lanes {
+    all: Vec<Lane>,
+    /// Where another road crosses the main street.
+    crossings: Vec<(f32, f32)>,
+    /// The dice that choose a lane.
+    rng: Rng,
+}
+
+fn spawn(mut commands: Commands, cars: Res<Cars>, town: Res<Town>) {
+    commands.insert_resource(Lanes {
+        all: rule::lanes(&town.0),
+        crossings: town.0.crossings().into_iter().filter(|it| it.0 == 0.0).collect(),
+        rng: Rng::with_seed(cars.seed),
+    });
+    for kind in DRIVES.into_iter().take(cars.count.into()) {
+        let (length, width, height) = kind.size();
+        // Its foot is above the road, or it would push the ground.
+        let solid = Collider::cuboid(width, height - 0.2, length);
+        let middle = Vec3::Y * (height + 0.2) / 2.0;
+        commands.spawn((
+            Name::new("Car"),
+            Car { kind, driver: Driver::default(), lane: None },
+            Obstructs(Obstacle::Vehicle),
+            Transform::default(),
+            Visibility::Hidden,
+            RigidBody::Kinematic,
+            ColliderDisabled,
+            Collider::compound(vec![(middle, Quat::IDENTITY, solid)]),
+        ));
+    }
+}
+
+/// Puts a car on a lane.
+pub fn put(car: &mut EntityWorldMut, lane: Lane, along: f32) {
+    let place = car.world_scope(|world| {
+        let quality = world.resource::<Town>().0.quality(lane.at(along).0, lane.at(along).1);
+        (Car::place(&lane, along, world.resource::<Shape>()), Driver::on_the_way(quality))
+    });
+    if let Some(mut it) = car.get_mut::<Car>() {
+        (it.lane, it.driver) = (Some(lane), place.1);
+    }
+    car.insert((place.0, Visibility::Inherited)).remove::<ColliderDisabled>();
+}
+
+/// A car that the player left behind goes away, and comes back somewhere else out of sight.
+fn come_and_go(
+    mut commands: Commands,
+    mut lanes: ResMut<Lanes>,
+    player: Single<&Transform, (With<Bike>, Without<Car>)>,
+    mut cars: Query<(Entity, &mut Car, &Transform, &mut LinearVelocity)>,
+) {
+    let player = player.translation.xz();
+    let here: Vec<(f32, f32)> = cars
+        .iter()
+        .filter(|(_, car, ..)| car.is_here())
+        .map(|(_, _, place, _)| place.translation.xz().into())
+        .collect();
+    let mut is_taken = false;
+    for (entity, mut car, place, mut velocity) in &mut cars {
+        if let Some(lane) = car.lane {
+            let at = place.translation.xz();
+            let is_over = !lane.goes_on(lane.locate(at.into()).0);
+            if is_over || car.driver.is_lost(at.distance(player)) {
+                (car.lane, car.driver, velocity.0) = (None, Driver::default(), Vec3::ZERO);
+                commands.entity(entity).insert((ColliderDisabled, Visibility::Hidden));
+            }
+        } else if !is_taken {
+            let Lanes { all, rng, .. } = &mut *lanes;
+            // One at a time: the next one must see where this one is.
+            if let Some((lane, along)) = rule::appears(all, player.into(), &here, rng) {
+                let lane = all[lane];
+                commands.entity(entity).queue(move |mut car: EntityWorldMut| {
+                    put(&mut car, lane, along);
+                });
+                is_taken = true;
+            }
+        }
+    }
+}
+
+type AnyBike = (With<Motorbike>, Without<Car>, Without<RigidBodyDisabled>);
+type Way<'a> = (&'a Transform, &'a LinearVelocity);
+/// What a car drives over, and those who cross: `stops_for` tells about them.
+type Passed = Or<(With<Ground>, With<Crosser>, (With<Sensor>, Without<Goat>))>;
+
+/// Every driver looks in front of the car, then drives on or stops.
+fn drive(
+    time: Res<Time>,
+    (town, shape, lanes): (Res<Town>, Res<Shape>, Res<Lanes>),
+    (space, passed): (SpatialQuery, Query<(), Passed>),
+    moving: Query<&LinearVelocity, Without<Car>>,
+    bikes: Query<Way, AnyBike>,
+    crossings: Query<&Crossing>,
+    mut cars: Query<(Entity, &mut Car, &mut Transform, &mut LinearVelocity)>,
+) {
+    let seconds = time.delta_secs();
+    if seconds <= 0.0 {
+        return;
+    }
+    let others: Vec<(Entity, Vec3, Vec3)> = cars
+        .iter()
+        .filter(|(_, car, ..)| car.is_here())
+        .map(|(entity, car, place, ..)| {
+            (entity, place.translation, place.rotation * Vec3::Z * car.speed())
+        })
+        .collect();
+    let on_the_main_street: Vec<(f32, f32)> = bikes
+        .iter()
+        .map(|(place, velocity)| (place.translation, velocity.0))
+        .chain(others.iter().map(|&(_, at, velocity)| (at, velocity)))
+        .filter(|(at, velocity)| at.x.abs() < ON_THE_STREET && velocity.z.abs() > velocity.x.abs())
+        .map(|(at, velocity)| (at.z, velocity.z))
+        .collect();
+    for (entity, mut car, mut place, mut velocity) in &mut cars {
+        let Some(lane) = car.lane else { continue };
+        let at = place.translation;
+        let half = car.half();
+        let (along, _) = lane.locate(at.xz().into());
+        let ahead = |it: f32| (it - along) * lane.towards - half.y;
+        let mut in_front = Vec::new();
+
+        let (low, high, long) = FEELER;
+        let feeler = Collider::cuboid(2.0 * (half.x + BESIDE), high, long);
+        let way = place.rotation * Vec3::Z;
+        // It starts inside the car, which it does not feel.
+        let from = at + way * (half.y - long / 2.0) + Vec3::Y * (low + high / 2.0);
+        let feels = |it: Entity| it != entity && !passed.contains(it);
+        let hit = Dir3::new(way).ok().and_then(|way| {
+            space.cast_shape_predicate(
+                &feeler,
+                from,
+                place.rotation,
+                way,
+                &ShapeCastConfig::from_max_distance(SEES),
+                &SpatialQueryFilter::default(),
+                &feels,
+            )
+        });
+        in_front.extend(hit.map(|hit| {
+            let other = others.iter().find(|other| other.0 == hit.entity).map(|other| other.2);
+            let other = other.or_else(|| moving.get(hit.entity).ok().map(|it| it.0));
+            InFront { gap: hit.distance, speed: other.unwrap_or_default().dot(way) }
+        }));
+
+        if !lane.is_across {
+            let people = crossings.iter().flat_map(Crossing::on_the_road);
+            in_front.extend(people.filter_map(|(member, z)| {
+                let [length, _, width] = member.who.size();
+                let aside = (member.across - at.x).abs() - half.x - length / 2.0;
+                stops_for(member.who, ahead(z) - width / 2.0, aside)
+            }));
+        } else {
+            let meets = |it: &&(f32, f32)| (it.1 - at.z).abs() < ON_THE_STREET;
+            for &(x, z) in lanes.crossings.iter().filter(meets) {
+                let comes = on_the_main_street.iter().map(|&(other, speed)| Crosses {
+                    before: (z - other) * speed.signum(),
+                    speed: speed.abs(),
+                });
+                in_front.extend(gives_way(ahead(x), comes));
+            }
+        }
+
+        let quality = town.0.quality(at.x, at.z);
+        let speed = car.driver.drive(quality, in_front, seconds);
+        let next = Car::place(&lane, along + lane.towards * speed * seconds, &shape);
+        // The physics moves it there, so that a bike feels it.
+        velocity.0 = (next.translation - at) / seconds;
+        place.rotation = next.rotation;
+    }
+}
+
+/// A car on the main street, as those who cross see it: like a wide bike.
+pub(crate) fn seen(car: &Car, place: &Transform, along: f32) -> Option<people::Bike> {
+    let lane = car.lane.filter(|lane| !lane.is_across)?;
+    let half = car.half();
+    Some(people::Bike {
+        across: place.translation.x,
+        along: place.translation.z - along,
+        speed_across: 0.0,
+        speed_along: lane.towards * car.speed(),
+        half_width: half.x,
+        half_length: half.y,
+    })
+}

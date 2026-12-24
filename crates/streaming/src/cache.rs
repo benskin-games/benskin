@@ -33,6 +33,12 @@ impl FileCache {
         Self { capacity, ..Self::default() }
     }
 
+    /// Changes how many bytes the cache keeps. The files dropped first go until the rest fits.
+    pub fn set_capacity(&mut self, capacity: usize) {
+        self.capacity = capacity;
+        self.shrink();
+    }
+
     /// The bytes the cache keeps now.
     #[must_use]
     pub fn used(&self) -> usize {
@@ -48,6 +54,10 @@ impl FileCache {
         if let Some((replaced, _)) = self.kept.insert(key, (bytes, self.drops)) {
             self.used -= replaced.len();
         }
+        self.shrink();
+    }
+
+    fn shrink(&mut self) {
         while self.used > self.capacity {
             let oldest = self.kept.iter().min_by_key(|(_, (_, drop))| *drop).map(|(key, _)| *key);
             let Some((removed, _)) = oldest.and_then(|key| self.kept.remove(&key)) else {
@@ -166,6 +176,18 @@ mod tests {
             &mut files,
             FilesCase { pump: &mut |_| {}, present: (A, 128, vec![1; 100]), absent: (A, 512) },
         );
+    }
+
+    #[test]
+    fn cache_that_keeps_less_lets_the_file_dropped_first_go() {
+        let mut cache = FileCache::new(1000);
+        let mut files = CachedFiles { cache: &mut cache, inner: stored() };
+        for size in [128, 256] {
+            load(&mut files, size);
+            files.forget(A, size);
+        }
+        cache.set_capacity(450);
+        assert_eq!(cache.used(), 400);
     }
 
     #[test]

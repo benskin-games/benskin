@@ -10,15 +10,21 @@ use bevy::{
 };
 
 use crate::{
-    add_game_plugins, daylight,
+    add_game_plugins,
+    counter_page::CounterPagePlugin,
+    daylight,
     first_start::FirstStartPlugin,
     fullscreen::{self, FullscreenPlugin},
     horn::HornPlugin,
     hud::HintWordsPlugin,
+    lamp_button::LampButtonPlugin,
     look::{self, LookPlugin},
     mini_map::{self, MiniMapPlugin},
     money_plate::MoneyPlatePlugin,
+    on_foot_view::SeatButtonPlugin,
+    photo::{self, PhotoPlugin},
     quality,
+    savings::{self, SavingsPlugin},
     settings::{self, SettingsPlugin},
     settings_page::SettingsPagePlugin,
     sound::SoundPlugin,
@@ -58,15 +64,22 @@ pub fn main() -> AppExit {
         LookPlugin::new(look::platform_store()),
         SettingsPlugin::new(settings::platform_store()),
         SettingsPagePlugin,
+        LampButtonPlugin,
         SoundPlugin,
         HornPlugin,
         HintWordsPlugin,
         FirstStartPlugin,
         MoneyPlatePlugin,
+        SeatButtonPlugin,
+        SavingsPlugin::new(savings::platform_store()),
+        CounterPagePlugin,
         SpeechPlugin,
         SpeechBubblePlugin,
         MiniMapPlugin::new(mini_map::platform_store()),
     ));
+    if photo::platform_offers() {
+        app.add_plugins(PhotoPlugin::new(photo::platform_folder()));
+    }
     if fullscreen::platform_offers() {
         app.add_plugins(FullscreenPlugin);
     }

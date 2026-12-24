@@ -15,6 +15,7 @@ use bevy::{ecs::system::SystemParam, platform::collections::HashMap, prelude::*}
 
 use crate::{
     bike::Bike,
+    bike_motion::OnStand,
     client::{Bumped, Client, Passenger},
     crossing::Crosser,
     police::{BESIDE, Check},
@@ -22,6 +23,7 @@ use crate::{
     rides::Travels,
     runaway::{ChaseOver, Flees, Runner},
     settings::Spoken,
+    way_home::WalksHome,
     weather::Day,
 };
 
@@ -151,9 +153,21 @@ impl Plugin for SpeechPlugin {
     }
 }
 
-fn pass(time: Res<Time>, people: Query<()>, mut speech: ResMut<Speech>) {
+fn pass(
+    time: Res<Time>,
+    people: Query<()>,
+    walkers: Query<(Entity, &WalksHome), Added<WalksHome>>,
+    mut speech: ResMut<Speech>,
+) {
     speech.pass(time.delta_secs());
-    // A client who has paid is gone at once, and still ends the line.
+    // A client who got off ends the line on foot.
+    if let Some(said) = &mut speech.now
+        && let Some((walker, _)) =
+            walkers.iter().find(|(_, walks)| said.voice == Voice::Person(walks.client()))
+    {
+        said.voice = Voice::Person(walker);
+    }
+    // A client who has paid still ends the line when they are gone.
     let gone = |said: &Said| {
         let left = matches!(said.voice, Voice::Person(person) if !people.contains(person));
         left && said.moment != Moment::Paying
@@ -171,15 +185,16 @@ struct Street<'w, 's> {
     day: Res<'w, Day>,
     bike: Single<'w, 's, (&'static Transform, &'static LinearVelocity), With<Bike>>,
     others: Query<'w, 's, &'static GlobalTransform, InTheWay>,
+    parked: Query<'w, 's, (), (With<Bike>, With<OnStand>)>,
 }
 
 impl Street<'_, '_> {
-    /// Whether the bike hardly moves, with someone in its way.
+    /// Whether the bike hardly moves, with someone in its way. A driver who got off is not in a jam.
     fn is_jammed(&self) -> bool {
         let (bike, velocity) = *self.bike;
         let near =
             |other: &GlobalTransform| other.translation().distance(bike.translation) < IN_THE_WAY;
-        velocity.length() < STUCK && self.others.iter().any(near)
+        velocity.length() < STUCK && self.parked.is_empty() && self.others.iter().any(near)
     }
 
     fn rolls(&self) -> bool {

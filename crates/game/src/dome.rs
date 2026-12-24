@@ -12,7 +12,10 @@ use bevy::{
     prelude::*,
 };
 
-use crate::sky::StreetLight;
+use crate::{
+    mirror::{Eye, not_mirrored},
+    sky::StreetLight,
+};
 
 /// From the player to the dome, in metres: beyond every cloud, and nearer than the camera's limit.
 const RADIUS: f32 = 900.0;
@@ -39,13 +42,15 @@ pub(crate) fn spawn(
         MeshMaterial3d(materials.add(material)),
         NotShadowCaster,
         NotShadowReceiver,
+        // The water has a sky of its own, see `street_water.wesl`.
+        not_mirrored(),
     ));
 }
 
 /// The dome follows the player, and takes the colours of the hour and the weather.
 pub(crate) fn color(
     light: Res<StreetLight>,
-    camera: Single<&Transform, (With<Camera3d>, Without<Dome>)>,
+    camera: Single<&Transform, (Eye, Without<Dome>)>,
     mut meshes: ResMut<Assets<Mesh>>,
     mut domes: Query<(&Mesh3d, &mut Transform), With<Dome>>,
 ) {

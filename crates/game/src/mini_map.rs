@@ -21,11 +21,12 @@ use self::{
     signs::Sign,
 };
 use crate::{
-    bike::{self, Bike},
+    bike::Bike,
     dashboard::{Dashboard, MapPlace, Size},
     ground::Town,
     hud::{Learned, thumbs_need_the_corners},
     look::Device,
+    on_foot::Player,
     rides::GoesTo,
     settings::Spoken,
     settings_page::{Page, Press, TEXT_FONT, TITLE_FONT, button_node, in_language, side},
@@ -180,14 +181,13 @@ pub fn platform_store() -> impl TextStore {
 /// Learns where the driver is, and where he stops.
 fn learn(
     town: Res<Town>,
-    bike: Single<(&Transform, &LinearVelocity), With<Bike>>,
+    (player, speed): (Player, Single<&LinearVelocity, With<Bike>>),
     clients: Query<&GoesTo>,
     signs: Query<&Sign>,
     mut found: ResMut<Found>,
     mut stopped: Local<bool>,
 ) {
-    let (place, speed) = *bike;
-    let at = place.translation.xz();
+    let at = player.place().translation.xz();
     let known = &mut found.bypass_change_detection().0;
     let mut new = known.ride(&town.0, at.x, at.y);
     let stops = speed.length() < STOPS;
@@ -507,7 +507,12 @@ fn fit(
     area.set_if_neq(SmallMapArea(if dashboard.map { small } else { Rect::default() }));
     let (mut node, mut visibility) = plate.into_inner();
     visibility.set_if_neq(seen(
-        large || (dashboard.map && (previews || !page.is_open()) && !page.asks_first()),
+        large
+            || (dashboard.map
+                && (previews || !page.is_open())
+                && !page.asks_first()
+                && !page.shows_counter()
+                && !page.takes_pictures()),
     ));
     let map = if large { Rect::from_corners(Vec2::ZERO, screen) } else { small };
     (node.left, node.top) = (px(map.min.x), px(map.min.y));
@@ -583,18 +588,23 @@ type Crossings = Option<Vec<(f32, f32)>>;
 fn draw(
     (page, town, found, dashboard): (Res<Page>, Res<Town>, Res<Found>, Res<Dashboard>),
     (large, window): (Res<Large>, Single<&Window, With<PrimaryWindow>>),
-    (bike, clients): (Single<&Transform, With<Bike>>, Query<&GoesTo>),
+    (player, clients): (Player, Query<&GoesTo>),
     (map, mut papers): (Single<&MaterialNode<Paper>>, ResMut<Assets<Paper>>),
     mut signs: Query<(&Sign, OnTheMap)>,
     (mut names, mut crossings): (Query<(&StreetName, OnTheMap), OfNames>, Local<Crossings>),
     mut aim: Query<&mut Visibility, (With<Aim>, Without<Sign>)>,
 ) {
     let whole = page.shows_map();
-    if page.is_open() && !page.previews() || page.asks_first() || !(whole || dashboard.map) {
+    if page.is_open() && !page.previews()
+        || page.asks_first()
+        || page.shows_counter()
+        || page.takes_pictures()
+        || !(whole || dashboard.map)
+    {
         return;
     }
-    let ahead = bike::heading(&bike).xz().normalize_or(Vec2::NEG_Y);
-    let driver = bike.translation.xz();
+    let ahead = player.ahead();
+    let driver = player.place().translation.xz();
     let (view, icon) = if whole {
         let half = window.size() / 2.0;
         let view =

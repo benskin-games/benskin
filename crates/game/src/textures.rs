@@ -3,6 +3,7 @@
 
 use std::{collections::BTreeMap, path::Path};
 
+use benskin_sim::quality::Level;
 use benskin_streaming::{
     domain::streams::Settings,
     plugin::{StreamedTexture, StreamingConfig, TextureStreams},
@@ -14,6 +15,8 @@ use bevy::{
     tasks::{IoTaskPool, Task, futures::check_ready},
     world_serialization::WorldInstanceReady,
 };
+
+use crate::quality::QualityChoice;
 
 /// Seconds ahead of the camera that count as already there. At 14 m/s, a size that the bike
 /// reaches within a second is loaded before it is needed.
@@ -37,6 +40,17 @@ pub enum TextureTier {
 impl TextureTier {
     /// Every tier, from the lowest.
     pub const ALL: [Self; 3] = [Self::Low, Self::Medium, Self::High];
+
+    /// What a level gets. Phones and browsers never reach the highest tier, which is for a
+    /// computer with a graphics card.
+    #[must_use]
+    pub fn of(level: Level) -> Self {
+        match level {
+            Level::Least | Level::Light => Self::Low,
+            Level::Medium | Level::Strong => Self::Medium,
+            Level::Full => Self::High,
+        }
+    }
 
     /// The limits of this tier.
     #[must_use]
@@ -100,7 +114,17 @@ impl Plugin for ModelTexturesPlugin {
             )
                 .chain(),
         );
+        app.add_systems(
+            Update,
+            follow_quality.run_if(resource_exists_and_changed::<QualityChoice>),
+        );
     }
+}
+
+/// Gives the textures the limits of the quality, when the game starts and when the player picks
+/// another one.
+fn follow_quality(choice: Res<QualityChoice>, mut streams: ResMut<TextureStreams>) {
+    streams.set_limits(&TextureTier::of(choice.level()).config());
 }
 
 /// Reads the manifest without the asset server, which would log an error in a build without one.
@@ -232,6 +256,20 @@ mod tests {
             let used = config.settings.memory_budget + config.file_cache_bytes;
             assert!(used <= GAME_MEMORY / 2, "{tier:?} takes {used} bytes");
         }
+    }
+
+    #[test]
+    fn only_a_computer_on_high_gets_the_highest_tier() {
+        use benskin_sim::quality::{Platform, Quality};
+
+        let of = |platform| {
+            [Quality::Low, Quality::Medium, Quality::High]
+                .map(|tier: Quality| TextureTier::of(tier.on(platform)))
+        };
+        use TextureTier::{High, Low, Medium};
+        assert_eq!(of(Platform::Browser), [Low, Medium, Medium]);
+        assert_eq!(of(Platform::Phone), [Low, Medium, Medium]);
+        assert_eq!(of(Platform::Computer), [Medium, Medium, High]);
     }
 
     #[test]

@@ -86,6 +86,11 @@ impl Comfort {
         self.discomfort += seconds as f32 * WAITING;
     }
 
+    /// Leaves the client alone on the bike for a moment, while the driver walks.
+    pub fn left_alone(&mut self, seconds: f32) {
+        self.discomfort += seconds * WAITING;
+    }
+
     /// Takes the client along on a chase after someone else.
     pub fn chase(&mut self, seconds: f32) {
         self.discomfort += seconds * CHASING;
@@ -124,10 +129,25 @@ mod tests {
         client.mood()
     }
 
+    fn after_shop_visits_of(seconds: u32) -> Mood {
+        let mut client = Comfort::default();
+        client.wait(seconds);
+        client.mood()
+    }
+
     fn after(jolts: &[f32]) -> Mood {
         let mut client = Comfort::default();
         jolts.iter().for_each(|&jolt| client.jolt(jolt));
         client.mood()
+    }
+
+    #[test]
+    fn a_client_left_alone_loses_patience_as_in_the_shop() {
+        let mut alone = Comfort::default();
+        (0..64 * 60).for_each(|_| alone.left_alone(1.0 / 64.0));
+        assert_eq!(alone.mood(), after_shop_visits_of(60));
+        alone.left_alone(60.0);
+        assert_eq!(alone.mood(), Mood::WantsOff);
     }
 
     #[test]

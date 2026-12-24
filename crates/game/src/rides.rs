@@ -11,11 +11,13 @@ use fastrand::Rng;
 
 use crate::{
     bike::{self, Bike},
+    bike_motion::OnStand,
     client::{self, Client, Passenger},
     ground::Town,
     purse::Purse,
     riders::Waving,
     runaway::{self, Flees, Prices, Runner},
+    way_home::GotOff,
 };
 
 /// The same seed always gives the same clients.
@@ -125,15 +127,16 @@ fn pass_time(
     }
 }
 
-fn arrive(
+pub(crate) fn arrive(
     mut commands: Commands,
     prices: Res<Prices>,
     bike: Single<(&Transform, &LinearVelocity), With<Bike>>,
-    mut clients: Query<(Entity, &Client, &GoesTo, &mut Travels)>,
+    mut clients: Query<(Entity, &Client, &GoesTo, &mut Travels, Option<&Passenger>)>,
     mut purse: ResMut<Purse>,
+    mut got_off: MessageWriter<GotOff>,
 ) {
     let speed = bike.1.dot(bike::heading(bike.0));
-    for (entity, client, goes_to, mut travels) in &mut clients {
+    for (entity, client, goes_to, mut travels, who) in &mut clients {
         let stage = travels.trip.ride(goes_to.away(bike.0), speed);
         travels.arrived = stage != Stage::OnTheWay;
         if stage == Stage::Pays {
@@ -143,6 +146,7 @@ fn arrive(
                 wallet.pay(prices.0.costs.fuel_per_ride);
             });
             commands.entity(entity).despawn();
+            got_off.write(GotOff { client: entity, who: who.copied(), to: Some(goes_to.0) });
             info!("the client pays {paid} FCFA");
         }
     }
@@ -151,12 +155,14 @@ fn arrive(
 type WhoWaves =
     (&'static mut Waving, &'static Passenger, &'static Transform, &'static mut Visibility);
 
+type Ridden = (With<Bike>, Without<OnStand>);
+
 /// Someone who waves gets on when the bike stops next to them. There is one seat, and nobody gets
-/// on during a chase.
+/// on during a chase, or without the driver.
 fn get_on(
     mut commands: Commands,
     places: Res<Places>,
-    bike: Single<(Entity, &Transform, &LinearVelocity), With<Bike>>,
+    bike: Single<(Entity, &Transform, &LinearVelocity), Ridden>,
     seated: Query<(), With<Client>>,
     runners: Query<&Runner>,
     mut waving: Query<WhoWaves, Without<Bike>>,

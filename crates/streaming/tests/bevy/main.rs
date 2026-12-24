@@ -7,6 +7,7 @@
 )]
 
 mod asset_files;
+mod limits;
 mod plugin;
 mod render_chip;
 

@@ -1,4 +1,5 @@
-//! How other riders look, in grey boxes: their bike and its load, and the arm, the head and the
+//! How other riders look until [`rider_models`](crate::rider_models) shows their models, in plain
+//! boxes: their bike and its load, and the arm, the head and the
 //! light that show what they are about to do. Also the people who wave at them.
 
 use std::f32::consts::FRAC_PI_2;
@@ -8,15 +9,17 @@ use bevy::prelude::*;
 
 use crate::{
     bike, client,
-    glow::Glow,
+    glow::{Glow, Hue},
+    headlamp::HeadlampSwitch,
+    lamps::BIKE_LAMPS,
     riders::{OtherRider, Waving, load_behind},
     view::{CHARCOAL, CREAM, DRIVER_SIZE, bike_mesh_in, painted},
-    walking::StandIn,
+    walking::{Going, StandIn},
 };
 
 // The approved colours, from `style/palette.toml` in the `benskin-assets` repository. None is the
 // yellow of the player's bike.
-const BIKE_COLORS: [Color; 4] = [
+pub(crate) const BIKE_COLORS: [Color; 4] = [
     Color::srgb_u8(0x2f, 0x62, 0xa8),
     Color::srgb_u8(0x9f, 0xa8, 0xab),
     Color::srgb_u8(0x3f, 0x7d, 0x3a),
@@ -24,7 +27,7 @@ const BIKE_COLORS: [Color; 4] = [
 ];
 const CLOTH: Color = Color::srgb_u8(0x2f, 0x62, 0xa8);
 const GREEN: Color = Color::srgb_u8(0x3f, 0x7d, 0x3a);
-const LIGHT: Color = Color::srgb_u8(0xff, 0xc8, 0x70);
+pub(crate) const LIGHT: Color = Color::srgb_u8(0xff, 0xc8, 0x70);
 
 const HEAD: f32 = 0.3;
 /// Length and thickness of an arm, in metres.
@@ -32,9 +35,12 @@ const ARM: Vec2 = Vec2::new(0.9, 0.2);
 /// Radius and thickness of the light in front, in metres.
 const LIGHT_SIZE: Vec2 = Vec2::new(0.24, 0.1);
 /// How far a rider turns their head to look at the side where they overtake, in radians.
-const LOOKS_ASIDE: f32 = 1.2;
+pub(crate) const LOOKS_ASIDE: f32 = 1.2;
 /// How fast and how far a waving arm swings: in radians per second, and in radians.
 const WAVE: Vec2 = Vec2::new(7.0, 0.5);
+
+/// How many times a rider flashes the headlamp in a second.
+const FLASHES: f32 = 4.0;
 
 /// Shows the other riders and their signals.
 pub struct RidersViewPlugin;
@@ -56,7 +62,8 @@ enum Part {
 }
 
 /// Around the light in front of a rider who keeps their line, by day too.
-pub(crate) const SIGNAL_GLOW: Glow = Glow { radius: 1.1, strength: 0.7, is_beam: true };
+pub(crate) const SIGNAL_GLOW: Glow =
+    Glow { radius: 1.1, strength: 0.7, is_beam: true, hue: Hue::Warm };
 
 /// The meshes and materials that all riders share.
 #[derive(Resource)]
@@ -136,7 +143,7 @@ fn dress(
     mut commands: Commands,
     looks: Res<Looks>,
     mut meshes: ResMut<Assets<Mesh>>,
-    riders: Query<(Entity, &OtherRider), Without<Mesh3d>>,
+    riders: Query<(Entity, &OtherRider), Without<Going>>,
 ) {
     for (entity, rider) in &riders {
         let color = BIKE_COLORS[rider.number() as usize % BIKE_COLORS.len()];
@@ -150,13 +157,18 @@ fn dress(
                 Visibility::Hidden,
             )
         };
-        commands
-            .entity(entity)
-            .insert((Mesh3d(bike), MeshMaterial3d(looks.painted.clone())))
-            .with_child(part(Part::Head, &looks.head, &looks.painted))
-            .with_child(part(Part::Arm(Side::Left), &looks.arm, &looks.painted))
-            .with_child(part(Part::Arm(Side::Right), &looks.arm, &looks.painted))
-            .with_child((part(Part::Light, &looks.light, &looks.glowing), SIGNAL_GLOW));
+        let boxes = (
+            StandIn,
+            Mesh3d(bike),
+            MeshMaterial3d(looks.painted.clone()),
+            children![
+                part(Part::Head, &looks.head, &looks.painted),
+                part(Part::Arm(Side::Left), &looks.arm, &looks.painted),
+                part(Part::Arm(Side::Right), &looks.arm, &looks.painted),
+                (part(Part::Light, &looks.light, &looks.glowing), SIGNAL_GLOW),
+            ],
+        );
+        commands.entity(entity).insert((Going::default(), BIKE_LAMPS)).with_child(boxes);
     }
 }
 
@@ -191,7 +203,7 @@ fn wave(time: Res<Time>, mut arms: Query<&mut Transform, With<WavingArm>>) {
 }
 
 /// The arm that a rider holds up: the one they do not hold out.
-fn arm_up(signals: Signals) -> Option<Side> {
+pub(crate) fn arm_up(signals: Signals) -> Option<Side> {
     let free = if signals.arm_out == Some(Side::Right) { Side::Left } else { Side::Right };
     signals.arm_up.then_some(free)
 }
@@ -226,15 +238,27 @@ fn pose(part: Part, signals: Signals) -> Transform {
     }
 }
 
+/// Whether the light that says "I keep my line" shows now. A rider whose headlamp is already on
+/// flashes it, as drivers do, or nobody could tell the two apart.
+pub(crate) fn flashes(headlamp: bool, seconds: f32) -> bool {
+    !headlamp || (seconds * FLASHES).fract() < 0.5
+}
+
 fn show_signals(
-    riders: Query<&OtherRider>,
-    mut parts: Query<(&Part, &ChildOf, &mut Transform, &mut Visibility)>,
+    time: Res<Time>,
+    riders: Query<(&OtherRider, &HeadlampSwitch)>,
+    parents: Query<&ChildOf>,
+    mut parts: Query<(Entity, &Part, &mut Transform, &mut Visibility)>,
 ) {
-    for (&part, rider, mut place, mut visibility) in &mut parts {
-        let Ok(rider) = riders.get(rider.parent()) else { continue };
+    for (entity, &part, mut place, mut visibility) in &mut parts {
+        let mut above = parents.iter_ancestors(entity);
+        let Some((rider, headlamp)) = above.find_map(|it| riders.get(it).ok()) else {
+            continue;
+        };
         let signals = rider.signals();
-        let shown = is_shown(part, signals);
-        // A hidden rider hides their parts too.
+        let steady = part != Part::Light || flashes(headlamp.0, time.elapsed_secs());
+        let shown = steady && is_shown(part, signals);
+        // Hidden boxes hide their parts too.
         visibility.set_if_neq(if shown { Visibility::Inherited } else { Visibility::Hidden });
         place.set_if_neq(pose(part, signals));
     }
@@ -300,6 +324,13 @@ mod tests {
         let signals = Signals { light: true, ..Signals::default() };
         assert_eq!(shown(signals), [Part::Light]);
         assert!(pose(Part::Light, signals).translation.z < -bike::SIZE.z / 2.0);
+    }
+
+    #[test]
+    fn a_rider_flashes_only_a_headlamp_that_is_already_on() {
+        let seen = |headlamp| [0.0, 0.15].map(|at| flashes(headlamp, at));
+        assert_eq!(seen(false), [true, true]);
+        assert_eq!(seen(true), [true, false]);
     }
 
     #[test]

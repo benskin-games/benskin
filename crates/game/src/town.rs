@@ -10,10 +10,10 @@ use benskin_streaming::domain::near::Band;
 use bevy::prelude::*;
 
 use crate::{
-    bike::Bike,
-    ground::{Shape, Streamed, Town},
+    ground::{self, Shape, Streamed, Town},
     hazard::{pothole, puddle},
     lamps,
+    on_foot::Player,
     parts::Obstructs,
     street,
     weather::{self, Water, Wetness},
@@ -80,7 +80,10 @@ impl Plugin for TownPlugin {
     fn build(&self, app: &mut App) {
         app.init_resource::<Things>()
             .add_systems(Startup, list)
-            .add_systems(PostStartup, appear.before(weather::fill_puddles))
+            .add_systems(
+                PostStartup,
+                appear.after(ground::load_around_the_bike).before(weather::fill_puddles),
+            )
             .add_systems(FixedPreUpdate, appear);
     }
 }
@@ -113,14 +116,14 @@ fn appear(
     mut things: ResMut<Things>,
     shape: Res<Shape>,
     wetness: Res<Wetness>,
-    bike: Single<&Transform, With<Bike>>,
+    player: Player,
     mut started: Local<bool>,
 ) {
-    let bike = bike.translation.xz();
+    let player = player.place().translation.xz();
     let mut left = if *started { AT_ONCE } else { usize::MAX };
     *started = true;
     for (at, thing, entity) in &mut things.0 {
-        let near = thing.band().is_near(entity.is_some(), at.distance(bike));
+        let near = thing.band().is_near(entity.is_some(), at.distance(player));
         match *entity {
             Some(old) if !near => {
                 commands.entity(old).despawn();
@@ -142,10 +145,19 @@ fn spawn(commands: &mut Commands, at: Vec2, thing: &Thing, shape: &Shape, wet: f
             let (width, depth, _) = kind.size();
             let solid = Collider::cuboid(width, height + FOOT, depth);
             let middle = Vec3::Y * (height - FOOT) / 2.0;
+            // The stalls, tables and goods of the traders give way. A shop does not.
+            let obstacle = match kind {
+                BuildingKind::Stall
+                | BuildingKind::Goods
+                | BuildingKind::Terrace
+                | BuildingKind::Display => Obstacle::Wood,
+                _ => Obstacle::Wall,
+            };
             commands
                 .spawn((
                     Name::new("Building"),
                     Built(*kind),
+                    Obstructs(obstacle),
                     Edition(*variant),
                     Streamed,
                     RigidBody::Static,
@@ -158,8 +170,8 @@ fn spawn(commands: &mut Commands, at: Vec2, thing: &Thing, shape: &Shape, wet: f
             let place = foot_of(at, *towards, shape);
             let mut object =
                 commands.spawn((Name::new("Street object"), Placed(*kind), Streamed, place));
-            if let Some((half, height)) = kind.trunk() {
-                let trunk = Collider::cuboid(2.0 * half, height + FOOT, 2.0 * half);
+            if let Some((half, deep, height)) = kind.trunk() {
+                let trunk = Collider::cuboid(2.0 * half, height + FOOT, 2.0 * deep);
                 let middle = Vec3::Y * (height - FOOT) / 2.0;
                 object.insert((
                     RigidBody::Static,
@@ -168,7 +180,7 @@ fn spawn(commands: &mut Commands, at: Vec2, thing: &Thing, shape: &Shape, wet: f
             }
             object.id()
         }
-        Thing::Vehicle(Vehicle { kind, area, towards }) => {
+        Thing::Vehicle(Vehicle { kind, area, towards, variant }) => {
             let (length, width, height) = kind.size();
             let solid = Collider::cuboid(width, height + FOOT, length);
             let middle = Vec3::Y * (height - FOOT) / 2.0;
@@ -176,6 +188,7 @@ fn spawn(commands: &mut Commands, at: Vec2, thing: &Thing, shape: &Shape, wet: f
                 .spawn((
                     Name::new("Vehicle"),
                     Parked(*kind),
+                    Edition(*variant),
                     Obstructs(Obstacle::Vehicle),
                     Streamed,
                     RigidBody::Static,

@@ -5,6 +5,8 @@
 //! shines from a point, so close things would show one white spot. So the light starts further
 //! away than the glass, and `glow.rs` shows the glass itself.
 
+use std::f32::consts::PI;
+
 use avian3d::prelude::*;
 use benskin_sim::{
     map::{self, BuildingKind, LAMP_SPACING},
@@ -16,8 +18,10 @@ use crate::{
     bike::Bike,
     bike_view::BikeLook,
     daylight::STREET_LAMP,
-    glow::Glow,
+    glow::{Glow, Hue},
     ground::Shape,
+    headlamp::HeadlampSwitch,
+    mirror::Eye,
     parts::Damage,
     quality::QualityChoice,
     sky::{self, StreetLight},
@@ -52,7 +56,7 @@ const LAMP_ABOVE: f32 = 1.2;
 /// Half the angle of the brightest part and of the whole light, in degrees. The head of the lamp
 /// covers the rest: a bright pool on the ground fades slowly, and no wall above the lamp is lit.
 const LAMP_BEAM: (f32, f32) = (35.0, 75.0);
-const LAMP_GLOW: Glow = Glow { radius: 1.7, strength: 0.0, is_beam: false };
+const LAMP_GLOW: Glow = Glow { radius: 1.7, strength: 0.0, is_beam: false, hue: Hue::Warm };
 /// A lamp lights up over this distance as the player comes closer, in metres.
 const LIGHTS_UP_OVER: f32 = 12.0;
 /// How many street lamps light at once when no tier says it.
@@ -75,7 +79,7 @@ const BULB_REACH: f32 = 40.0;
 const BULBS_AT_ONCE: u8 = 6;
 /// The player looks at what is this far ahead of the camera, in metres: those bulbs light first.
 const LOOKS_AHEAD: f32 = 16.0;
-const BULB_GLOW: Glow = Glow { radius: 1.0, strength: 0.0, is_beam: false };
+const BULB_GLOW: Glow = Glow { radius: 1.0, strength: 0.0, is_beam: false, hue: Hue::Warm };
 
 /// The light of the headlamp, in lumens.
 pub(crate) const HEADLAMP_POWER: f32 = 6_000_000.0;
@@ -90,7 +94,33 @@ const HEADLAMP: Vec3 = Vec3::new(0.0, 3.8, -0.8);
 const HEADLAMP_BEAM: f32 = 58.0;
 /// The glass of the model, seen from the ground under the middle of the bike, in metres.
 const HEADLAMP_GLASS: Vec3 = Vec3::new(0.0, 0.85, -0.57);
-const HEADLAMP_GLOW: Glow = Glow { radius: 0.9, strength: 0.0, is_beam: true };
+const HEADLAMP_GLOW: Glow = Glow { radius: 0.9, strength: 0.0, is_beam: true, hue: Hue::Warm };
+/// How much of its light the headlamp shows by day, beside its light at night.
+const BY_DAY: f32 = 0.45;
+
+/// The lamps of the bike of another rider, in front and behind, seen from its middle.
+pub(crate) const BIKE_LAMPS: LampPlaces =
+    LampPlaces { front: &[Vec3::new(0.0, 0.35, -1.0)], back: &[Vec3::new(0.0, 0.05, 1.0)] };
+const FRONT_GLOW: Glow = Glow { radius: 1.3, strength: 0.0, is_beam: true, hue: Hue::Warm };
+const TAIL_GLOW: Glow = Glow { radius: 0.8, strength: 0.0, is_beam: true, hue: Hue::Red };
+/// The red lamp behind the player's bike, seen from the ground under its middle.
+const PLAYER_TAIL: Vec3 = Vec3::new(0.0, 0.72, 0.8);
+
+/// Where the lamps of a vehicle are, seen from its origin. It points towards `-z`. They shine while
+/// its [`HeadlampSwitch`] is on.
+#[derive(Component, Debug, Clone, Copy)]
+pub(crate) struct LampPlaces {
+    pub(crate) front: &'static [Vec3],
+    pub(crate) back: &'static [Vec3],
+}
+
+/// One lamp of such a vehicle.
+#[derive(Component)]
+struct VehicleLamp;
+
+/// The red lamp behind the player's bike.
+#[derive(Component)]
+struct PlayerTail;
 
 /// A street lamp. Its origin is on the ground, at the foot of the pole.
 #[derive(Component)]
@@ -128,8 +158,14 @@ impl Plugin for LampsViewPlugin {
         app.add_systems(Startup, prepare).add_systems(
             Update,
             (
-                (dress, hang_the_bulbs, give_the_bike_a_headlamp),
-                (light_the_glass, light_the_lamps, light_the_bulbs, light_the_headlamp),
+                (dress, hang_the_bulbs, give_the_bike_a_headlamp, fit_the_lamps),
+                (
+                    light_the_glass,
+                    light_the_lamps,
+                    light_the_bulbs,
+                    light_the_headlamp,
+                    light_the_vehicles,
+                ),
             )
                 .chain()
                 .after(sky::light_the_street),
@@ -253,7 +289,42 @@ fn give_the_bike_a_headlamp(mut commands: Commands, bikes: Query<Entity, Added<B
             bike.spawn((Name::new("Headlamp"), Headlamp, headlamp(), Visibility::Hidden));
             let glass = Transform::from_translation(HEADLAMP_GLASS);
             bike.spawn((HeadlampGlass, HEADLAMP_GLOW, glass, Visibility::default()));
+            let tail = Glow { radius: 0.5, ..TAIL_GLOW };
+            bike.spawn((PlayerTail, tail, facing_back(PLAYER_TAIL), Visibility::default()));
         });
+    }
+}
+
+/// A lamp here that shines towards `+z`.
+fn facing_back(at: Vec3) -> Transform {
+    Transform::from_translation(at).with_rotation(Quat::from_rotation_y(PI))
+}
+
+fn fit_the_lamps(
+    mut commands: Commands,
+    vehicles: Query<(Entity, &LampPlaces), Added<LampPlaces>>,
+) {
+    for (vehicle, places) in &vehicles {
+        commands.entity(vehicle).with_children(|vehicle| {
+            for &at in places.front {
+                let place = Transform::from_translation(at);
+                vehicle.spawn((VehicleLamp, FRONT_GLOW, place, Visibility::default()));
+            }
+            for &at in places.back {
+                vehicle.spawn((VehicleLamp, TAIL_GLOW, facing_back(at), Visibility::default()));
+            }
+        });
+    }
+}
+
+/// Only the glow: a light on the ground for each vehicle would cost too much.
+fn light_the_vehicles(
+    vehicles: Query<&HeadlampSwitch>,
+    mut lamps: Query<(&mut Glow, &ChildOf), With<VehicleLamp>>,
+) {
+    for (mut glow, vehicle) in &mut lamps {
+        let is_on = vehicles.get(vehicle.parent()).is_ok_and(|switch| switch.0);
+        glow.strength = if is_on { 1.0 } else { 0.0 };
     }
 }
 
@@ -308,7 +379,7 @@ fn light_the_glass(
 fn light_the_lamps(
     light: Res<StreetLight>,
     tier: Option<Res<QualityChoice>>,
-    camera: Single<&GlobalTransform, With<Camera3d>>,
+    camera: Single<&GlobalTransform, Eye>,
     mut lamps: Query<(&GlobalTransform, &mut SpotLight, &mut Visibility), With<LampLight>>,
 ) {
     let at_once = tier.map_or(LAMPS_AT_ONCE, |tier| tier.level().settings().street_lamps);
@@ -327,7 +398,7 @@ fn light_the_lamps(
 fn light_the_bulbs(
     light: Res<StreetLight>,
     tier: Option<Res<QualityChoice>>,
-    camera: Single<&GlobalTransform, With<Camera3d>>,
+    camera: Single<&GlobalTransform, Eye>,
     mut bulbs: Query<(&GlobalTransform, &mut PointLight, &mut Visibility), With<BulbLight>>,
 ) {
     let at_once = tier.map_or(BULBS_AT_ONCE, |tier| tier.level().settings().bulbs);
@@ -350,21 +421,33 @@ pub(crate) fn power(broken: Broken) -> f32 {
     (broken.sees_at_night() / Broken::default().sees_at_night()).powi(2)
 }
 
+/// How bright the beam on the ground is, when the lamp is on. The sun outshines most of it.
+fn beam(lamps: f32) -> f32 {
+    BY_DAY + (1.0 - BY_DAY) * lamps
+}
+
+type HeadlampGlasses = (With<HeadlampGlass>, Without<PlayerTail>);
+
 fn light_the_headlamp(
     light: Res<StreetLight>,
-    bike: Option<Single<&Damage, With<Bike>>>,
+    bike: Option<Single<(&Damage, &HeadlampSwitch), With<Bike>>>,
     mut headlamps: Query<(&mut SpotLight, &mut Visibility), With<Headlamp>>,
-    mut glasses: Query<&mut Glow, With<HeadlampGlass>>,
+    mut glasses: Query<&mut Glow, HeadlampGlasses>,
+    mut tails: Query<&mut Glow, With<PlayerTail>>,
 ) {
-    let power = bike.map_or(1.0, |damage| power(damage.0));
+    let (power, is_on) = bike.map_or((1.0, false), |bike| (power(bike.0.0), bike.1.0));
+    let is_on = f32::from(u8::from(is_on));
     for mut glow in &mut glasses {
-        glow.strength = light.lamps * power;
+        glow.strength = is_on * power;
     }
-    for (mut beam, mut visibility) in &mut headlamps {
-        let share = light.lamps * power;
+    for mut glow in &mut tails {
+        glow.strength = is_on * 0.6;
+    }
+    for (mut lamp, mut visibility) in &mut headlamps {
+        let share = is_on * power * beam(light.lamps);
         shine(&mut visibility, share);
         if share > 0.0 {
-            beam.intensity = HEADLAMP_POWER * share;
+            lamp.intensity = HEADLAMP_POWER * share;
         }
     }
 }

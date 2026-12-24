@@ -58,7 +58,7 @@ fn is_seen(at: Vec3, reach: f32, camera: &Transform) -> bool {
 }
 
 fn draw(
-    camera: Single<&Transform, With<Camera3d>>,
+    camera: Single<&Transform, crate::mirror::Eye>,
     lying: Query<(Entity, &Lying, &GlobalTransform, &InheritedVisibility)>,
     mut meshes: ResMut<Assets<Mesh>>,
     mut all: Query<(&mut Together, &Mesh3d, &mut Visibility)>,

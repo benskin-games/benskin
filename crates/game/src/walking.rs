@@ -1,27 +1,36 @@
-//! Models that walk: animals, the passengers, and the man who pushes a handcart. Their feet and their wheels follow
+//! Models that walk: animals, the passengers, the driver off his bike, and the man who pushes a handcart. Their feet and their wheels follow
 //! the way they really go. `assets/models/SOURCES.txt` says where the models come from.
 //!
 //! Until a model is loaded, when it is missing, and far away on the lowest tier, a plain shape stands
 //! in for it.
 
-use std::{f32::consts::FRAC_PI_2, time::Duration};
+use std::{
+    f32::consts::FRAC_PI_2,
+    sync::{Mutex, PoisonError},
+    time::Duration,
+};
 
 use avian3d::prelude::LinearVelocity;
-use benskin_sim::quality::Level;
+use benskin_sim::{chase::Beast, checkpoint::Officer, quality::Level};
 use bevy::{
-    animation::RepeatAnimation, asset::AssetLoadFailedEvent, gltf::Gltf,
-    platform::collections::HashMap, prelude::*, world_serialization::WorldInstanceReady,
+    animation::RepeatAnimation,
+    asset::AssetLoadFailedEvent,
+    gltf::Gltf,
+    platform::collections::{HashMap, HashSet},
+    prelude::*,
+    world_serialization::WorldInstanceReady,
 };
 
 use crate::{
-    chase,
+    chase, chase_view,
     client::Passenger,
-    crossing,
+    crossing, crossing_view,
     hazard::{GOAT_SIZE, Goat, stay_on_the_ground},
+    mirror::Eye,
     pedestrians::{Pedestrian, hand_over},
     quality::QualityChoice,
-    runaway,
-    view::CREAM,
+    rider_models::RiderKind,
+    runaway, way_home,
 };
 
 /// How large a zebu is, as a share of its file. The file is 1.18 m high at the shoulder, and the
@@ -50,6 +59,27 @@ const WAVE: &str = "wave";
 pub(crate) const RIDE: &str = "ride";
 /// A passenger who ran bends down and breathes. Then they stay so.
 pub(crate) const CATCH_BREATH: &str = "catch_breath";
+/// An animal has its muzzle in the water.
+pub(crate) const DRINK: &str = "drink";
+/// The pig rolls in the mud. The clip starts and ends on its feet.
+pub(crate) const WALLOW: &str = "wallow";
+/// How long a head takes to go down to the water, or up again.
+const HEAD_GOES_DOWN: Duration = Duration::from_millis(800);
+/// An officer stands, or sits, and holds a hand up for some seconds.
+pub(crate) const STOP_ORDER: &str = "stop_order";
+pub(crate) const SIT_ORDER: &str = "sit_order";
+/// Someone else holds the handlebar of a moto-taxi. The time of this clip is how far it turns.
+pub(crate) const STEER: &str = "steer";
+/// A goat lies on a lap.
+pub(crate) const CARRIED: &str = "carried";
+/// The driver counts the money and hands it over.
+pub(crate) const PAY: &str = "pay";
+/// The driver goes down on one knee.
+pub(crate) const KNEEL: &str = "repair_kneel";
+/// The driver mends the bike, on one knee.
+pub(crate) const MEND: &str = "repair";
+/// These end, and then stay as they are.
+const ONCE: [&str; 5] = [CATCH_BREATH, STOP_ORDER, SIT_ORDER, PAY, KNEEL];
 /// How much later in their steps each one is than the one before, in seconds.
 const OUT_OF_STEP: f32 = 0.37;
 
@@ -62,16 +92,30 @@ pub enum Model {
     Goat,
     /// A stray dog.
     Dog,
+    /// A black pig.
+    Pig,
     /// A hen. Her chicks are the same model, smaller.
     Hen,
     /// The cart alone, with its load. Its wheels turn.
     Handcart,
     /// The man who pushes the cart.
     Pusher,
+    /// The driver, off his bike.
+    Driver,
     /// Someone who waits at the side of the street, rides or runs away.
     Passenger(Passenger),
     /// Someone who crosses the street.
     Pedestrian(Pedestrian),
+    /// Someone in uniform at a police check.
+    Officer(Officer),
+    /// The accomplice of a thief in uniform, who looks like anyone.
+    Accomplice,
+    /// The same man with his face covered.
+    Bandit,
+    /// The service car of an honest officer.
+    PoliceCar,
+    /// Someone else on a moto-taxi.
+    Rider(RiderKind),
     /// The football of the children.
     Football,
     /// The old tyre that a boy rolls in front of him.
@@ -89,9 +133,17 @@ impl Model {
             Self::Zebu,
             Self::Goat,
             Self::Dog,
+            Self::Pig,
             Self::Hen,
             Self::Handcart,
             Self::Pusher,
+            Self::Officer(Officer::Honest),
+            Self::Officer(Officer::Corrupt),
+            Self::Officer(Officer::Impostor),
+            Self::Accomplice,
+            Self::Bandit,
+            Self::PoliceCar,
+            Self::Driver,
             Self::Football,
             Self::Tyre,
         ];
@@ -99,6 +151,7 @@ impl Model {
             .into_iter()
             .chain(Passenger::ALL.map(Self::Passenger))
             .chain(Pedestrian::ALL.map(Self::Pedestrian))
+            .chain(RiderKind::ALL.map(Self::Rider))
     }
 
     /// The name of its file.
@@ -107,9 +160,11 @@ impl Model {
             Self::Zebu => "zebu",
             Self::Goat => "goat",
             Self::Dog => "crossing-dog",
+            Self::Pig => "crossing-pig",
             Self::Hen => "hen",
             Self::Handcart => "handcart",
             Self::Pusher => "handcart-pusher",
+            Self::Driver => "driver",
             Self::Passenger(who) => match who {
                 Passenger::LateStudent => "passenger-late-student",
                 Passenger::MarketTrader => "passenger-market-trader",
@@ -119,6 +174,15 @@ impl Model {
                 Passenger::GoatOwner => "passenger-goat-owner",
             },
             Self::Pedestrian(who) => who.name(),
+            Self::Officer(who) => match who {
+                Officer::Honest => "uniform-honest",
+                Officer::Corrupt => "uniform-corrupt",
+                Officer::Impostor => "uniform-impostor",
+            },
+            Self::Accomplice => "bandit-cap-disguised",
+            Self::Bandit => "bandit-cap-revealed",
+            Self::PoliceCar => "prop-police-car",
+            Self::Rider(who) => who.name(),
             Self::Football => "prop-football",
             Self::Tyre => "prop-hoop-tyre",
         }
@@ -127,7 +191,7 @@ impl Model {
     /// Whether it has a light copy, with fewer triangles. The cart and the small things have
     /// none.
     fn has_a_light_copy(self) -> bool {
-        !matches!(self, Self::Handcart | Self::Football | Self::Tyre)
+        !matches!(self, Self::Handcart | Self::Driver | Self::Football | Self::Tyre)
     }
 
     /// Its file on this level, among the assets of the game. The light levels show the light copies.
@@ -141,6 +205,25 @@ impl Model {
     fn coats(self) -> &'static [&'static str] {
         match self {
             Self::Zebu => &["models/zebu-brown-small.png", "models/zebu-black-small.png"],
+            // Its light copy has no texture of its own.
+            Self::PoliceCar => &["models/prop-police-car.glb#Texture0"],
+            Self::Officer(who) => match who {
+                Officer::Honest => &[
+                    "models/uniform-honest-gendarme-small.png",
+                    "models/uniform-honest-intervention-small.png",
+                    "models/uniform-honest-municipal-small.png",
+                ],
+                Officer::Corrupt => &[
+                    "models/uniform-corrupt-gendarme-small.png",
+                    "models/uniform-corrupt-intervention-small.png",
+                    "models/uniform-corrupt-municipal-small.png",
+                ],
+                Officer::Impostor => &[
+                    "models/uniform-impostor-gendarme-small.png",
+                    "models/uniform-impostor-intervention-small.png",
+                    "models/uniform-impostor-municipal-small.png",
+                ],
+            },
             _ => &[],
         }
     }
@@ -148,24 +231,37 @@ impl Model {
     /// What it does while it stands. Without one, it stops in the middle of a step.
     fn standing(self) -> Option<&'static str> {
         match self {
-            Self::Zebu | Self::Goat | Self::Dog => Some("idle"),
+            Self::Zebu | Self::Goat | Self::Dog | Self::Pig => Some("idle"),
             Self::Hen => Some("peck"),
+            Self::Driver => Some("wait"),
             Self::Passenger(_) => Some(WAVE),
             Self::Pedestrian(who) => Some(who.standing()),
-            Self::Handcart | Self::Pusher | Self::Football | Self::Tyre => None,
+            Self::Officer(Officer::Corrupt) => Some("sit"),
+            Self::Officer(_) | Self::Accomplice | Self::Bandit => Some("stand"),
+            Self::Handcart | Self::Pusher | Self::PoliceCar | Self::Football | Self::Tyre => None,
+            Self::Rider(_) => Some("stand"),
         }
     }
 
-    fn walking(self) -> Option<Movement> {
+    pub(crate) fn walking(self) -> Option<Movement> {
         match self {
             Self::Zebu => Some(("walk", 1.25 * ZEBU)),
             Self::Goat => Some(("walk", 0.5)),
             Self::Dog => Some(("walk", 0.32)),
+            Self::Pig => Some(("walk", 0.37)),
             Self::Hen => Some(("walk", 0.2)),
             Self::Pusher => Some(("push", 1.42)),
+            Self::Driver => Some(("walk", 1.44)),
             Self::Passenger(who) => Some(("walk", steps(who).0)),
             Self::Pedestrian(who) => Some(who.walking()),
-            Self::Handcart | Self::Football | Self::Tyre => None,
+            Self::Rider(_)
+            | Self::Handcart
+            | Self::Officer(_)
+            | Self::Accomplice
+            | Self::Bandit
+            | Self::PoliceCar
+            | Self::Football
+            | Self::Tyre => None,
         }
     }
 
@@ -174,17 +270,34 @@ impl Model {
             Self::Zebu => Some(("run", 6.8 * ZEBU)),
             Self::Goat => Some(("run", 2.8)),
             Self::Dog => Some(("run", 3.3)),
+            Self::Pig => Some(("run", 2.7)),
             Self::Hen => Some(("run", 0.89)),
+            Self::Driver => Some(("run", 5.09)),
             Self::Passenger(who) => Some(("run", steps(who).1)),
             Self::Pedestrian(who) => who.running(),
-            Self::Handcart | Self::Pusher | Self::Football | Self::Tyre => None,
+            Self::Rider(_)
+            | Self::Handcart
+            | Self::Pusher
+            | Self::Officer(_)
+            | Self::Accomplice
+            | Self::Bandit
+            | Self::PoliceCar
+            | Self::Football
+            | Self::Tyre => None,
         }
     }
 
-    /// What only some of them do: see [`Standing`] and `passenger_view`.
+    /// What only some of them do: see [`Standing`], [`Keeps`] and `passenger_view`.
     fn others(self) -> &'static [&'static str] {
         match self {
             Self::Passenger(_) => &[RIDE, CATCH_BREATH],
+            Self::Zebu | Self::Dog => &[DRINK],
+            Self::Goat => &[DRINK, CARRIED],
+            Self::Pig => &[DRINK, WALLOW],
+            Self::Officer(Officer::Corrupt) => &[SIT_ORDER],
+            Self::Officer(_) => &[STOP_ORDER],
+            Self::Rider(_) => &[STEER],
+            Self::Driver => &[PAY, KNEEL, MEND],
             _ => &[],
         }
     }
@@ -203,11 +316,13 @@ impl Model {
     }
 
     /// Turns it to look towards `-z`, as everything in the game does. The files of the animals and
-    /// the people look towards `z`, and those of the cart, the ball and the tyre towards `-x`, as the bike.
+    /// the people look towards `z`, and those of the cart, the car, the ball and the tyre towards `-x`, as the bike.
     #[must_use]
     pub fn ahead(self) -> Quat {
         match self {
-            Self::Handcart | Self::Football | Self::Tyre => Quat::from_rotation_y(-FRAC_PI_2),
+            Self::Handcart | Self::PoliceCar | Self::Football | Self::Tyre => {
+                Quat::from_rotation_y(-FRAC_PI_2)
+            }
             _ => Quat::from_rotation_y(std::f32::consts::PI),
         }
     }
@@ -230,6 +345,14 @@ fn steps(who: Passenger) -> (f32, f32) {
 #[derive(Component, Debug, Clone, Copy)]
 pub(crate) struct Standing(pub(crate) &'static str);
 
+/// What this one always does, however fast their body goes: someone on a bike.
+#[derive(Component, Debug, Clone, Copy)]
+pub(crate) struct Keeps {
+    pub(crate) clip: &'static str,
+    /// The moment of the clip that they hold, in seconds. `None` plays it over and over.
+    pub(crate) at: Option<f32>,
+}
+
 /// On the lowest tier, the models of this body are only drawn nearer than this, in metres.
 #[derive(Component, Debug, Clone, Copy)]
 pub(crate) struct DrawnNear(pub(crate) f32);
@@ -249,7 +372,7 @@ pub struct Going {
     /// In metres per second.
     speed: f32,
     /// In metres, since the start.
-    way: f32,
+    pub(crate) way: f32,
     last: Option<Vec3>,
     /// Where they went last, seen from above.
     towards: Vec2,
@@ -300,14 +423,21 @@ struct Ready {
 #[derive(Resource, Default)]
 pub(crate) struct Models {
     files: HashMap<Model, Handle<Gltf>>,
+    /// Asked for, and not loading yet.
+    wanted: Mutex<HashSet<Model>>,
     ready: HashMap<Model, Ready>,
     coats: HashMap<(Model, usize), Handle<StandardMaterial>>,
 }
 
 impl Models {
-    /// Whether the file of this model is loaded.
-    pub(crate) fn is_ready(&self, model: Model) -> bool {
-        self.ready.contains_key(&model)
+    /// Whether the file of this model is loaded. The first ask starts to load it: a browser must not
+    /// download, or keep in memory, someone whom the player never meets.
+    pub(crate) fn ask_for(&self, model: Model) -> bool {
+        let is_ready = self.ready.contains_key(&model);
+        if !is_ready && !self.files.contains_key(&model) {
+            self.wanted.lock().unwrap_or_else(PoisonError::into_inner).insert(model);
+        }
+        is_ready
     }
 
     /// The place of a movement in the graph of a model.
@@ -322,10 +452,13 @@ pub struct WalkingPlugin;
 impl Plugin for WalkingPlugin {
     fn build(&self, app: &mut App) {
         app.init_resource::<Models>()
-            .add_systems(Startup, load)
+            .init_resource::<chase_view::Looks>()
+            .init_resource::<crossing_view::Looks>()
             .add_systems(
                 Update,
-                load.run_if(resource_exists_and_changed::<QualityChoice>).before(prepare),
+                (load, load_again.run_if(resource_exists_and_changed::<QualityChoice>))
+                    .chain()
+                    .before(prepare),
             )
             .add_systems(
                 FixedUpdate,
@@ -333,7 +466,8 @@ impl Plugin for WalkingPlugin {
                     .after(crossing::cross)
                     .after(chase::hunt)
                     .after(stay_on_the_ground)
-                    .after(runaway::run),
+                    .after(runaway::run)
+                    .after(way_home::go_home),
             )
             .add_systems(
                 Update,
@@ -355,10 +489,28 @@ impl Plugin for WalkingPlugin {
     }
 }
 
-/// Asks for the files of this tier. A model keeps the file of the last tier until its own is there.
-fn load(assets: Res<AssetServer>, tier: Option<Res<QualityChoice>>, mut models: ResMut<Models>) {
+/// Loads the file of each model that just came, or that someone asked for.
+fn load(
+    assets: Res<AssetServer>,
+    tier: Option<Res<QualityChoice>>,
+    mut models: ResMut<Models>,
+    new: Query<&Model, Added<Model>>,
+) {
     let level = tier.map(|tier| tier.level());
-    models.files = Model::all().map(|model| (model, assets.load(model.file_on(level)))).collect();
+    let models = &mut *models;
+    let mut wanted =
+        std::mem::take(models.wanted.get_mut().unwrap_or_else(PoisonError::into_inner));
+    wanted.extend(&new);
+    for model in wanted {
+        models.files.entry(model).or_insert_with(|| assets.load(model.file_on(level)));
+    }
+}
+
+/// Loads the files of the new tier. A model keeps the file of the last tier until its own is there.
+fn load_again(assets: Res<AssetServer>, tier: Res<QualityChoice>, mut models: ResMut<Models>) {
+    for (model, file) in &mut models.files {
+        *file = assets.load(model.file_on(Some(tier.level())));
+    }
 }
 
 fn tell_what_is_missing(mut failures: MessageReader<AssetLoadFailedEvent<Gltf>>) {
@@ -410,16 +562,15 @@ fn prepare(
 
 fn show_goats(
     mut commands: Commands,
+    mut plain: ResMut<chase_view::Looks>,
+    mut crossers: ResMut<crossing_view::Looks>,
     mut meshes: ResMut<Assets<Mesh>>,
     mut materials: ResMut<Assets<StandardMaterial>>,
     goats: Query<Entity, (With<Goat>, Without<Going>)>,
 ) {
     for (number, goat) in (0..).zip(&goats) {
-        let stand_in = (
-            StandIn,
-            Mesh3d(meshes.add(Cuboid::from_size(GOAT_SIZE))),
-            MeshMaterial3d(materials.add(CREAM)),
-        );
+        let plain = plain.plain(Beast::Goat, &mut crossers, &mut meshes, &mut materials);
+        let stand_in = (StandIn, plain);
         let model = (
             Model::Goat,
             Variant { number, ..default() },
@@ -492,7 +643,7 @@ type EitherLook = Or<(With<Model>, With<StandIn>)>;
 /// Draws either the models of a body, or its plain shapes.
 fn choose_the_look(
     tier: Option<Res<QualityChoice>>,
-    eyes: Query<&GlobalTransform, With<Camera3d>>,
+    eyes: Query<&GlobalTransform, Eye>,
     bodies: Query<(&GlobalTransform, &Children, Option<&DrawnNear>), With<Going>>,
     models: Query<Has<Shown>, With<Model>>,
     mut looks: Query<(&mut Visibility, Has<Model>), EitherLook>,
@@ -541,6 +692,7 @@ fn wear_coats(
             // All zebus of one coat share one material.
             let made = models.coats.entry((model, coat)).or_insert_with(|| {
                 let mut material = materials.get(&paint.0).cloned().unwrap_or_default();
+                material.base_color = Color::WHITE;
                 material.base_color_texture = Some(assets.load(*texture));
                 materials.add(material)
             });
@@ -572,15 +724,14 @@ fn measure(time: Res<Time>, mut bodies: Query<(&Transform, &mut Going)>) {
 fn face_ahead(
     time: Res<Time>,
     goats: Query<&LinearVelocity, With<Goat>>,
-    mut models: Query<(&Model, &ChildOf, &mut Transform)>,
+    mut models: Query<(Option<&Model>, &ChildOf, &mut Transform), EitherLook>,
 ) {
     let blend = 1.0 - (-TURNING * time.delta_secs()).exp();
     for (model, body, mut place) in &mut models {
-        if *model != Model::Goat {
-            continue;
-        }
         let Ok(velocity) = goats.get(body.parent()) else { continue };
-        let across = Quat::from_rotation_y(-FRAC_PI_2.copysign(velocity.x)) * model.ahead();
+        // The plain shape already looks ahead.
+        let ahead = model.map_or(Quat::IDENTITY, |model| model.ahead());
+        let across = Quat::from_rotation_y(-FRAC_PI_2.copysign(velocity.x)) * ahead;
         place.rotation = place.rotation.slerp(across, blend);
     }
 }
@@ -589,6 +740,7 @@ type WhoSteps = (
     &'static Model,
     Option<&'static Variant>,
     Option<&'static Standing>,
+    Option<&'static Keeps>,
     &'static ChildOf,
     &'static InheritedVisibility,
     &'static mut Shown,
@@ -601,7 +753,7 @@ fn step(
     mut shown: Query<WhoSteps>,
     mut players: Query<(&mut AnimationPlayer, &mut AnimationTransitions)>,
 ) {
-    for (model, variant, standing, body, visible, mut shown) in &mut shown {
+    for (model, variant, standing, keeps, body, visible, mut shown) in &mut shown {
         let Some((mut player, mut transitions)) =
             shown.player.and_then(|player| players.get_mut(player).ok())
         else {
@@ -615,7 +767,10 @@ fn step(
             continue;
         }
         let stands = standing.filter(|_| going.speed < STANDS).map(|it| (it.0, 1.0));
-        let Some((name, pace)) = stands.or_else(|| model.movement(going.speed)) else { continue };
+        let kept = keeps.map(|it| (it.clip, if it.at.is_some() { 0.0 } else { 1.0 }));
+        let Some((name, pace)) = kept.or(stands).or_else(|| model.movement(going.speed)) else {
+            continue;
+        };
         let Some(&movement) = models.ready.get(model).and_then(|it| it.movements.get(name)) else {
             continue;
         };
@@ -624,21 +779,29 @@ fn step(
         }
         if shown.plays != Some(name) {
             let first = shown.plays.is_none();
+            let drinks = name == DRINK || shown.plays == Some(DRINK);
             shown.plays = Some(name);
-            let melts = if first { Duration::ZERO } else { MELTS };
+            let melts = match (first, drinks) {
+                (true, _) => Duration::ZERO,
+                (_, true) => HEAD_GOES_DOWN,
+                _ => MELTS,
+            };
             let active = transitions.play(&mut player, movement, melts);
-            active.set_repeat(if name == CATCH_BREATH {
+            active.set_repeat(if ONCE.contains(&name) {
                 RepeatAnimation::Never
             } else {
                 RepeatAnimation::Forever
             });
-            if first {
+            if first && name != WALLOW {
                 let number = variant.map_or(0, |variant| variant.number);
                 active.seek_to(f32::from(number) * OUT_OF_STEP % 1.0);
             }
         }
         if let Some(active) = player.animation_mut(movement) {
             active.set_speed(pace);
+            if let Some(at) = keeps.and_then(|it| it.at) {
+                active.seek_to(at);
+            }
         }
     }
 }

@@ -1,11 +1,13 @@
-//! The settings page: the camera, the picture, the look, the thumbs and the language. It is a rail
-//! on the left, so that the player sees each camera as they choose it, or the whole screen when
+//! The settings page, with the dashboard and the volumes in tabs of their own. It is a rail on the
+//! left, so that the player sees each camera as they choose it, or the whole screen when
 //! the game fills the screen.
 //!
 //! It opens at any time, with a finger, the mouse, the keyboard or a gamepad. The ride goes on
 //! behind it without the player's hands: whoever reads the settings in the traffic pays for it.
 
-use benskin_sim::{quality::Quality, story::Language};
+use std::mem::take;
+
+use benskin_sim::{on_foot::Push, quality::Quality, story::Language, wallet::Pays};
 use bevy::{
     ecs::system::SystemParam,
     input::{InputSystems, touch::Touches},
@@ -16,14 +18,21 @@ use bevy::{
 
 use crate::{
     bike::Controls,
+    busy::Mend,
     camera::{CAMERA_KEY, CameraMode},
+    counter::{AtTheCounter, Goods},
+    counter_page::{Chosen, Till},
     dashboard::{Dashboard, Item},
     fullscreen::Fullscreen,
+    headlamp::Flip,
     hud::{Learned, thumbs_need_the_corners},
     look::{Captured, Device, LookChoice, LookInput, LookSettings},
+    on_foot::{ChangeSeat, Steps},
+    photo::{Album, PhotoAsk},
     quality::QualityPicker,
     settings::{Spoken, beside},
-    touch::Halves,
+    sound::{Group, Volumes},
+    touch::{Halves, OnButtons},
     ui::{SMALL, TITLE},
     view::{CHARCOAL, CREAM, RIPE_PLANTAIN},
 };
@@ -33,7 +42,7 @@ pub(crate) const TITLE_FONT: &str = "fonts/Baloo2-Bold.ttf";
 
 // Sizes are in logical pixels.
 /// A thumb needs this much to hit a button.
-const THUMB: f32 = 44.0;
+pub(crate) const THUMB: f32 = 44.0;
 /// The rows grow up to this height on a high screen.
 const HIGHEST_ROW: f32 = 60.0;
 /// A screen too low for rows of this height goes without the row of the full screen.
@@ -47,14 +56,14 @@ const WIDEST: f32 = 640.0;
 const NOTCH: f32 = 60.0;
 const WITH_NOTCH: f32 = 700.0;
 /// Room at the side of any other screen.
-const SIDE: f32 = 12.0;
+pub(crate) const SIDE: f32 = 12.0;
 /// The page leaves the bike in the middle when it covers more than this share of the width.
 const TOO_WIDE: f32 = 0.8;
 
 /// The page and its button lie over the large map and its words.
 const OVER_THE_MAP: GlobalZIndex = GlobalZIndex(3);
 
-/// What lies over the street. The map and the first start stop the ride.
+/// What lies over the street. All but the settings stop the ride.
 #[derive(Debug, Clone, Copy, Default, PartialEq, Eq)]
 enum Shows {
     #[default]
@@ -62,8 +71,12 @@ enum Shows {
     Settings,
     /// [The large map](crate::mini_map).
     Map,
+    /// [The picture mode](crate::photo).
+    Photo,
     /// [The choice of the first start](crate::first_start).
     FirstStart,
+    /// [The counter of the repair shop](crate::counter_page).
+    Counter,
 }
 
 /// The part of the settings that the page shows.
@@ -74,6 +87,12 @@ pub enum Tab {
     Settings,
     /// [What lies over the street during a ride](crate::dashboard).
     Dashboard,
+    /// [How loud the sounds are](crate::sound).
+    Sound,
+}
+
+impl Tab {
+    const ALL: [Self; 3] = [Self::Settings, Self::Dashboard, Self::Sound];
 }
 
 /// What the player sees over the street, and what the settings page shows.
@@ -85,6 +104,8 @@ pub struct Page {
     /// The player has not answered the first start yet: the ride waits, also behind the settings.
     first: bool,
     tab: Tab,
+    /// The bike came to rest at the repair shop while the settings showed.
+    counter_waits: bool,
     chosen: usize,
     /// Whether the small map goes where the player wants: not where the thumbs need the corners.
     places_the_map: bool,
@@ -107,10 +128,33 @@ impl Page {
         self.shows == Shows::Map
     }
 
+    /// Whether the player moves the camera to take a picture.
+    #[must_use]
+    pub fn takes_pictures(&self) -> bool {
+        self.shows == Shows::Photo
+    }
+
     /// Whether the player still picks a tier for the first ride.
     #[must_use]
     pub fn asks_first(&self) -> bool {
         self.first
+    }
+
+    /// Whether the player is at the counter of the repair shop.
+    #[must_use]
+    pub fn shows_counter(&self) -> bool {
+        self.shows == Shows::Counter
+    }
+
+    /// Whether nothing of the street shows.
+    pub(crate) fn covers_everything(&self) -> bool {
+        self.shows_first_start() || self.shows_counter()
+    }
+
+    /// Whether what the player asks for may come over what they see now.
+    fn can_show(&self, ask: Ask) -> bool {
+        let settings = matches!(ask, Ask::Press(Press::Open));
+        !self.covers_the_ride() || settings && (self.shows_map() || self.shows_first_start())
     }
 
     pub(crate) fn ask_first(&mut self) {
@@ -128,7 +172,7 @@ impl Page {
     }
 
     fn stops_the_ride(&self) -> bool {
-        self.first || self.shows_map()
+        self.first || self.shows_map() || self.takes_pictures() || self.shows_counter()
     }
 
     /// Goes back to what the player saw before the settings, or to the ride.
@@ -153,6 +197,7 @@ impl Page {
         match row {
             Row::Dashboard(Item::MapPlace) => self.tab == Tab::Dashboard && self.places_the_map,
             Row::Dashboard(_) => self.tab == Tab::Dashboard,
+            Row::Volume(_) => self.tab == Tab::Sound,
             Row::Fullscreen => self.tab == Tab::Settings && self.fullscreen,
             _ => self.tab == Tab::Settings,
         }
@@ -162,6 +207,14 @@ impl Page {
     fn turn_to(&mut self, tab: Tab) {
         self.tab = tab;
         self.chosen = Row::ALL.iter().position(|row| self.has(*row)).unwrap_or_default();
+    }
+
+    /// The sounds that the player tries now: those of the volume that is chosen.
+    pub(crate) fn tries(&self) -> Option<Group> {
+        match Row::ALL[self.chosen] {
+            Row::Volume(group) if self.is_open() => Some(group),
+            _ => None,
+        }
     }
 
     /// Whether the player changes the dashboard and sees it beside the page.
@@ -191,10 +244,11 @@ enum Row {
     Thumbs,
     Language,
     Dashboard(Item),
+    Volume(Group),
 }
 
 impl Row {
-    const ALL: [Self; 14] = [
+    const ALL: [Self; 17] = [
         Self::Camera,
         Self::Picture,
         Self::Fullscreen,
@@ -209,6 +263,9 @@ impl Row {
         Self::Dashboard(Item::MoneyPlace),
         Self::Dashboard(Item::Hints),
         Self::Dashboard(Item::Faces),
+        Self::Volume(Group::Effects),
+        Self::Volume(Group::Street),
+        Self::Volume(Group::Radio),
     ];
 
     fn label(self, language: Language) -> &'static str {
@@ -221,6 +278,7 @@ impl Row {
             Self::Thumbs => ("Pouces", "Thumbs"),
             Self::Language => ("Langue", "Language"),
             Self::Dashboard(item) => return item.label(language),
+            Self::Volume(group) => return group.label(language),
         };
         in_language(language, french, english)
     }
@@ -259,6 +317,11 @@ pub(crate) fn quality_name(quality: Quality, language: Language) -> &'static str
     in_language(language, french, english)
 }
 
+/// With a space that does not break, as French asks for.
+fn percent_of(share: f32) -> String {
+    format!("{:.0}\u{a0}%", share * 100.0)
+}
+
 /// Everything that the page changes.
 #[derive(SystemParam)]
 struct Choices<'w> {
@@ -270,6 +333,7 @@ struct Choices<'w> {
     halves: ResMut<'w, Halves>,
     language: ResMut<'w, Spoken>,
     dashboard: ResMut<'w, Dashboard>,
+    volumes: ResMut<'w, Volumes>,
 }
 
 impl Choices<'_> {
@@ -283,14 +347,14 @@ impl Choices<'_> {
                 name("Oui", "On")
             }
             Row::Fullscreen => name("Non", "Off"),
-            // A space that does not break, as French asks for.
-            Row::LookSpeed => format!("{:.0}\u{a0}%", self.look.now().speed * 100.0),
+            Row::LookSpeed => percent_of(self.look.now().speed),
             Row::LookUp if self.look.now().invert_vertical => name("Inversé", "Inverted"),
             Row::LookUp => name("Normal", "Normal"),
             Row::Thumbs if self.halves.swapped => name("Échangés", "Swapped"),
             Row::Thumbs => name("Normaux", "Normal"),
             Row::Language => name("Français", "English"),
             Row::Dashboard(item) => self.dashboard.value(item, language),
+            Row::Volume(group) => percent_of(self.volumes.of(group)),
         }
     }
 
@@ -319,6 +383,7 @@ impl Choices<'_> {
             Row::Thumbs => self.halves.swapped = !self.halves.swapped,
             Row::Language => self.language.0 = beside(&Language::ALL, self.language.0, forward),
             Row::Dashboard(item) => self.dashboard.change(item, forward),
+            Row::Volume(group) => self.volumes.turn(group, forward),
         }
     }
 }
@@ -332,6 +397,18 @@ pub enum Press {
     OpenMap,
     /// Shows this part of the settings.
     Turn(Tab),
+    /// Stops the ride to take pictures.
+    OpenPhoto,
+    /// Takes a picture.
+    Shoot,
+    /// Hides the buttons of the picture mode, or shows them again.
+    HideButtons,
+    /// Switches the headlamp on or off.
+    Lamp,
+    /// Gets off the bike, or back on.
+    ChangeSeat,
+    /// Mends a small part of the bike.
+    Mend,
     /// Goes back to the ride.
     Close,
     /// Goes to the next value of a row, or to the one before it.
@@ -345,6 +422,10 @@ pub enum Press {
     Pick(Quality),
     /// Changes the language on the first start.
     OtherLanguage,
+    /// Chooses something at the counter.
+    Choose(Goods),
+    /// Pays for it.
+    Pay(Pays),
 }
 
 /// The whole page.
@@ -378,6 +459,10 @@ impl Plugin for SettingsPagePlugin {
     fn build(&self, app: &mut App) {
         app.init_resource::<Page>()
             .init_resource::<Dashboard>()
+            .add_message::<PhotoAsk>()
+            .init_resource::<OnButtons>()
+            .add_message::<Flip>()
+            .init_resource::<Chosen>()
             .add_systems(Startup, build_page)
             .add_systems(PreUpdate, drive.in_set(PageInput).after(InputSystems))
             .add_systems(Update, (fit, (show, write, mark).run_if(page_shown)));
@@ -473,7 +558,7 @@ fn build_page(mut commands: Commands, assets: Res<AssetServer>) {
                 children![
                     (
                         Node { column_gap: px(4), ..default() },
-                        children![tab(Tab::Settings), tab(Tab::Dashboard)],
+                        children![tab(Tab::Settings), tab(Tab::Dashboard), tab(Tab::Sound)],
                     ),
                     (
                         Press::Close,
@@ -600,18 +685,26 @@ enum Ask {
         forward: bool,
     },
     NextCamera,
-    OtherTab,
+    OtherTab {
+        forward: bool,
+    },
+    /// Goes to the other way to pay.
+    OtherPay,
+    /// Pays the way that has the light edge.
+    Pay,
+    /// The driver stopped at the counter.
+    Counter,
 }
 
 /// What the keyboard and the gamepads ask.
 fn ask_of_buttons(page: &Page, keys: &ButtonInput<KeyCode>, pads: &[&Gamepad]) -> Option<Ask> {
     use GamepadButton::{
-        DPadDown, DPadLeft, DPadRight, DPadUp, East, LeftTrigger, RightTrigger, Select, South,
-        Start,
+        DPadDown, DPadLeft, DPadRight, DPadUp, East, LeftTrigger, North, RightTrigger, Select,
+        South, Start, West,
     };
     use KeyCode::{
-        ArrowDown, ArrowLeft, ArrowRight, ArrowUp, Enter, Escape, KeyA, KeyD, KeyM, KeyP, KeyS,
-        KeyW, Space, Tab as TabKey,
+        ArrowDown, ArrowLeft, ArrowRight, ArrowUp, Enter, Escape, KeyA, KeyB, KeyD, KeyE, KeyF,
+        KeyL, KeyM, KeyP, KeyR, KeyS, KeyW, Space, Tab as TabKey,
     };
 
     let asks = |pressed: &[KeyCode], buttons: &[GamepadButton]| {
@@ -629,20 +722,52 @@ fn ask_of_buttons(page: &Page, keys: &ButtonInput<KeyCode>, pads: &[&Gamepad]) -
     match page.shows {
         Shows::FirstStart if asks(&[Escape, KeyP], &[Select]) => Some(Ask::Press(Press::Open)),
         Shows::FirstStart => closes(&[Enter, Space], &[Start, South]).or_else(turn),
+        Shows::Photo if asks(&[Enter], &[South]) => Some(Ask::Press(Press::Shoot)),
+        Shows::Photo if asks(&[KeyB], &[West]) => Some(Ask::Press(Press::HideButtons)),
+        Shows::Photo => closes(&[Escape, KeyF], &[East, Start]),
+        Shows::Counter if asks(&[ArrowDown, KeyS, ArrowUp, KeyW], &[DPadDown, DPadUp]) => {
+            Some(Ask::OtherPay)
+        }
+        Shows::Counter if asks(&[Enter], &[South]) => Some(Ask::Pay),
+        Shows::Counter => closes(&[Escape, KeyP], &[Start, East]).or_else(turn),
         _ if asks(&[CAMERA_KEY], &[Select]) => Some(Ask::NextCamera),
         Shows::Ride if asks(&[KeyM], &[DPadUp]) => Some(Ask::Press(Press::OpenMap)),
+        Shows::Ride if asks(&[KeyF], &[DPadDown]) => Some(Ask::Press(Press::OpenPhoto)),
+        Shows::Ride if asks(&[KeyL], &[DPadLeft]) => Some(Ask::Press(Press::Lamp)),
+        Shows::Ride if asks(&[KeyE], &[North]) => Some(Ask::Press(Press::ChangeSeat)),
+        Shows::Ride if asks(&[KeyR], &[West]) => Some(Ask::Press(Press::Mend)),
         Shows::Ride => asks(&[Escape, KeyP], &[Start]).then_some(Ask::Press(Press::Open)),
         Shows::Map if asks(&[KeyP], &[Start]) => Some(Ask::Press(Press::Open)),
         Shows::Map => closes(&[Escape, KeyM, Enter], &[East, DPadUp]),
         Shows::Settings if asks(&[ArrowDown, KeyS], &[DPadDown]) => Some(Ask::Down(1)),
         Shows::Settings if asks(&[ArrowUp, KeyW], &[DPadUp]) => Some(Ask::Down(Row::ALL.len() - 1)),
-        Shows::Settings if asks(&[TabKey], &[LeftTrigger, RightTrigger]) => Some(Ask::OtherTab),
+        Shows::Settings if asks(&[TabKey], &[RightTrigger]) => {
+            Some(Ask::OtherTab { forward: true })
+        }
+        Shows::Settings if asks(&[], &[LeftTrigger]) => Some(Ask::OtherTab { forward: false }),
         Shows::Settings => closes(&[Escape, KeyP, Enter], &[Start, East]).or_else(turn),
     }
 }
 
 /// The parts of the screen that the player can press.
-type Pressable<'a> = (&'a Press, &'a ComputedNode, &'a UiGlobalTransform, &'a InheritedVisibility);
+pub(crate) type Pressable<'a> =
+    (&'a Press, &'a ComputedNode, &'a UiGlobalTransform, &'a InheritedVisibility);
+
+/// What the player presses at this place of the window, in logical pixels.
+pub(crate) fn pressed_at(
+    page: &Page,
+    parts: &Query<Pressable>,
+    window: &Window,
+    at: Vec2,
+) -> Option<Press> {
+    let at = at * window.scale_factor();
+    parts
+        .iter()
+        // The large map lies under its own buttons.
+        .filter(|(press, ..)| **press != Press::OpenMap || !page.stops_the_ride())
+        .find(|(_, node, place, visible)| visible.get() && node.contains_point(**place, at))
+        .map(|(press, ..)| *press)
+}
 
 /// Reads the fingers, the mouse, the keyboard and the gamepads, and does what they ask.
 #[allow(clippy::too_many_arguments, reason = "each device has its own resource")]
@@ -657,7 +782,18 @@ fn drive(
     parts: Query<Pressable>,
     mut page: ResMut<Page>,
     mut choices: Choices,
-    mut clock: ResMut<Time<Virtual>>,
+    (mut clock, mut flips, mut on_buttons): (
+        ResMut<Time<Virtual>>,
+        MessageWriter<Flip>,
+        ResMut<OnButtons>,
+    ),
+    (album, mut photo): (Option<Res<Album>>, MessageWriter<PhotoAsk>),
+    (mut seats, mut mends, mut steps): (
+        MessageWriter<ChangeSeat>,
+        MessageWriter<Mend>,
+        ResMut<Steps>,
+    ),
+    (mut stops, mut till): (MessageReader<AtTheCounter>, Till),
     (mut controls, mut look, mut captured): (ResMut<Controls>, ResMut<LookInput>, ResMut<Captured>),
 ) {
     let (window, mut cursor) = window.into_inner();
@@ -668,29 +804,62 @@ fn drive(
 
     let pads: Vec<_> = gamepads.iter().collect();
     let clicked = buttons.just_pressed(MouseButton::Left).then(|| window.cursor_position());
+    let part_at = |at: Vec2| pressed_at(&page, &parts, window, at);
+    on_buttons.fingers.retain(|finger| touches.get_pressed(*finger).is_some());
+    let on_the_lamp = touches
+        .iter_just_pressed()
+        .filter(|touch| part_at(touch.position()) == Some(Press::Lamp))
+        .map(|touch| touch.id());
+    on_buttons.fingers.extend(on_the_lamp);
+    on_buttons.mouse = clicked.flatten().and_then(part_at) == Some(Press::Lamp);
     let pointers = touches.iter_just_pressed().map(|touch| touch.position());
-    let pressed = pointers.chain(clicked.flatten()).filter_map(|at| {
-        let at = at * window.scale_factor();
-        parts
-            .iter()
-            // The large map lies under its own buttons.
-            .filter(|(press, ..)| **press != Press::OpenMap || !page.stops_the_ride())
-            .find(|(_, node, place, visible)| visible.get() && node.contains_point(**place, at))
-            .map(|(press, ..)| Ask::Press(*press))
-    });
-    let asks: Vec<_> = pressed.chain(ask_of_buttons(&page, &keys, &pads)).collect();
+    let pressed = pointers.chain(clicked.flatten()).filter_map(|at| part_at(at).map(Ask::Press));
+    // Only the desktop game has an album, and so the picture mode.
+    let offers = |ask: &Ask| album.is_some() || *ask != Ask::Press(Press::OpenPhoto);
+    let asks: Vec<_> = stops
+        .read()
+        .map(|_| Ask::Counter)
+        .chain(pressed)
+        .chain(ask_of_buttons(&page, &keys, &pads))
+        .filter(offers)
+        .collect();
     for ask in asks {
         match ask {
-            Ask::Press(press @ (Press::Open | Press::OpenMap))
-                if !page.covers_the_ride() || press == Press::Open && !page.is_open() =>
+            // The settings do not stop the ride, so the bike can come to rest at the shop behind them.
+            Ask::Counter if page.is_open() => page.counter_waits = true,
+            Ask::Counter | Ask::Press(Press::Open | Press::OpenMap | Press::OpenPhoto)
+                if page.can_show(ask) =>
             {
-                page.shows = if press == Press::Open { Shows::Settings } else { Shows::Map };
+                page.shows = match ask {
+                    Ask::Counter => Shows::Counter,
+                    Ask::Press(Press::OpenMap) => Shows::Map,
+                    Ask::Press(Press::OpenPhoto) => Shows::Photo,
+                    _ => Shows::Settings,
+                };
+                if page.shows_counter() {
+                    till.open();
+                }
                 // The page takes the hands off the bike and frees the mouse.
                 *controls = Controls::default();
+                steps.0 = Push::default();
                 *look = LookInput::default();
                 captured.0 = false;
                 cursor.grab_mode = CursorGrabMode::None;
                 cursor.visible = true;
+            }
+            Ask::Press(Press::Lamp) if !page.covers_the_ride() => {
+                flips.write(Flip);
+            }
+            Ask::Press(press @ (Press::ChangeSeat | Press::Mend)) if !page.covers_the_ride() => {
+                if press == Press::Mend {
+                    mends.write(Mend);
+                } else {
+                    seats.write(ChangeSeat);
+                }
+                // The finger on the button neither rides nor walks.
+                page.held = !resting;
+                *controls = Controls::default();
+                steps.0 = Push::default();
             }
             Ask::Press(Press::Close) if page.covers_the_ride() => {
                 if page.shows_first_start() {
@@ -699,16 +868,26 @@ fn drive(
                     choices.quality.choose(kept);
                 }
                 page.close();
+                if take(&mut page.counter_waits) {
+                    page.shows = Shows::Counter;
+                    till.open();
+                }
                 page.held = !resting;
             }
             Ask::Press(Press::Turn(tab)) if page.is_open() => page.turn_to(tab),
-            Ask::OtherTab => {
-                let other = if page.tab == Tab::Settings { Tab::Dashboard } else { Tab::Settings };
+            Ask::OtherTab { forward } => {
+                let other = beside(&Tab::ALL, page.tab, forward);
                 page.turn_to(other);
             }
             Ask::Press(Press::Change { row, forward }) if page.is_open() => {
                 page.chosen = row;
                 choices.change(Row::ALL[row], forward);
+            }
+            Ask::Press(Press::Shoot) if page.takes_pictures() => {
+                photo.write(PhotoAsk::Shoot);
+            }
+            Ask::Press(Press::HideButtons) if page.takes_pictures() => {
+                photo.write(PhotoAsk::HideButtons);
             }
             Ask::Press(Press::Pick(quality)) if page.shows_first_start() => {
                 choices.quality.choose(quality);
@@ -716,13 +895,18 @@ fn drive(
             Ask::Press(Press::OtherLanguage) if page.shows_first_start() => {
                 choices.change(Row::Language, true);
             }
+            Ask::Press(Press::Choose(goods)) if page.shows_counter() => till.choose(goods),
+            Ask::Press(Press::Pay(pays)) if page.shows_counter() => till.pay(pays),
+            Ask::Turn { forward } if page.shows_counter() => till.turn(forward),
+            Ask::OtherPay => till.pay_the_other_way(),
+            Ask::Pay => till.pay_as_marked(),
             Ask::Turn { forward } if page.shows_first_start() => {
                 choices.change(Row::Picture, forward)
             }
             Ask::Down(rows) => page.chosen = page.below(rows),
             Ask::Turn { forward } => choices.change(Row::ALL[page.chosen], forward),
             Ask::NextCamera => *choices.camera = choices.camera.next(),
-            Ask::Press(_) => {}
+            Ask::Press(_) | Ask::Counter => {}
         }
         if page.stops_the_ride() {
             clock.pause();
@@ -740,7 +924,7 @@ fn show(
 ) {
     let seen = |yes| if yes { Visibility::Inherited } else { Visibility::Hidden };
     panel.set_if_neq(seen(page.is_open()));
-    opener.set_if_neq(seen(!page.is_open() && !page.shows_first_start()));
+    opener.set_if_neq(seen(!page.is_open() && !page.takes_pictures() && !page.covers_everything()));
 }
 
 /// Writes the words in the language of the player, with the value of each setting.
@@ -752,6 +936,7 @@ fn write(page: Res<Page>, choices: Choices, mut texts: Query<(&Words, &mut Text)
             Words::Tab(Tab::Dashboard) => {
                 in_language(language, "Tableau de bord", "Dashboard").into()
             }
+            Words::Tab(Tab::Sound) => in_language(language, "Son", "Sound").into(),
             Words::Play if page.asks_first() => in_language(language, "Retour", "Back").into(),
             Words::Play => in_language(language, "Jouer", "Play").into(),
             Words::Label(row) => row.label(language).into(),
@@ -804,7 +989,7 @@ mod tests {
                 assert!(row >= 336.0, "rows {row} wide on {screen}");
             }
             let fullscreen = fits_every_row(screen.y);
-            for tab in [Tab::Settings, Tab::Dashboard] {
+            for tab in Tab::ALL {
                 let page = Page { tab, fullscreen, places_the_map: fullscreen, ..default() };
                 let rows = Row::ALL.into_iter().filter(|row| page.has(*row)).count();
                 let row = (screen.y - HEADER - 2.0 * PADDING) / rows as f32;
