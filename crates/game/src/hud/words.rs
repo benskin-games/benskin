@@ -10,8 +10,9 @@ use crate::{
     bike::Bike,
     look::Device,
     settings::Spoken,
-    settings_page::{Page, SMALL, TITLE_FONT, in_language, riding},
+    settings_page::{Page, TITLE_FONT, in_language, riding},
     touch::Halves,
+    ui::{PLATE, SMALL},
     view::{CHARCOAL, CREAM},
 };
 
@@ -25,8 +26,6 @@ const HEIGHT: f32 = 66.0;
 const GAP: f32 = 12.0;
 /// Room at the edge of a screen that is held upright, which has no notch at its sides.
 const EDGE: f32 = 8.0;
-/// Dark enough to read the words in the sun, over any street.
-const PLATE: f32 = 0.9;
 
 /// What the words teach.
 #[derive(Component, Debug, Clone, Copy, PartialEq, Eq)]

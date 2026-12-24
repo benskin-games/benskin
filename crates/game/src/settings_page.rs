@@ -22,16 +22,14 @@ use crate::{
     quality::QualityPicker,
     settings::{Spoken, beside},
     touch::Halves,
+    ui::{SMALL, TITLE},
     view::{CHARCOAL, CREAM, RIPE_PLANTAIN},
 };
 
 pub(crate) const TEXT_FONT: &str = "fonts/Baloo2-Medium.ttf";
 pub(crate) const TITLE_FONT: &str = "fonts/Baloo2-Bold.ttf";
 
-// Sizes are in logical pixels, from `style/type.toml` of `benskin-assets`.
-pub(crate) const SMALL: f32 = 18.0;
-pub(crate) const TITLE: f32 = 32.0;
-
+// Sizes are in logical pixels.
 /// A thumb needs this much to hit a button.
 const THUMB: f32 = 44.0;
 /// The rows grow up to this height on a high screen.
