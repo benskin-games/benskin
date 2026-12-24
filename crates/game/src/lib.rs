@@ -31,6 +31,7 @@ pub mod graphics;
 pub mod ground;
 mod ground_look;
 pub mod hazard;
+pub mod horn;
 pub mod hud;
 pub mod kit_view;
 pub mod lamps;
