@@ -60,7 +60,7 @@ jobs:
           persist-credentials: false
       - uses: jdx/mise-action@v5
       - uses: Swatinem/rust-cache@v2
-      - run: sudo apt-get update && sudo apt-get install -y libudev-dev
+      - run: sudo apt-get update && sudo apt-get install -y libasound2-dev libudev-dev
       - id: models
         run: echo "commit=$(node scripts/originals.mjs commit)" >> "$GITHUB_OUTPUT"
       - uses: actions/checkout@v7
@@ -118,9 +118,9 @@ jobs:
           persist-credentials: false
       - uses: jdx/mise-action@v5
       - uses: Swatinem/rust-cache@v2
-      # Gamepads need it on Linux.
+      # Sounds and gamepads need them on Linux.
       - if: runner.os == 'Linux'
-        run: sudo apt-get update && sudo apt-get install -y libudev-dev
+        run: sudo apt-get update && sudo apt-get install -y libasound2-dev libudev-dev
       - uses: actions/download-artifact@v4
         with:
           name: textures
