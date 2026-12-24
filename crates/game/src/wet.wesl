@@ -1,7 +1,7 @@
 // The ground, and the water on it. The ground is asphalt, dust, red earth and the wet earth of a
-// hole, with stones, cracks, stains and old paint. The water is a thin film on a wet street, or a
-// puddle: it mirrors the colour of the sky, and falling drops leave rings on it. Everything else is
-// the standard material.
+// hole, with stones, cracks, stains and old paint. The water is a thin film on a wet street: it
+// mirrors the colour of the sky, and falling drops leave rings on it. Everything else is the
+// standard material. `water.wesl` draws the puddles.
 
 import bevy_pbr::render::{
     forward_io::{VertexOutput, FragmentOutput},
@@ -15,9 +15,7 @@ struct Water {
     film: f32,
     // How hard it rains, from 0 to 1.
     rain: f32,
-    // 1 for a puddle, 0 for the ground.
-    puddle: f32,
-    unused: f32,
+    unused: vec2<f32>,
     dust: vec4<f32>,
     red_earth: vec4<f32>,
     wet_earth: vec4<f32>,
@@ -172,8 +170,8 @@ fn fragment(in: VertexOutput, @builtin(front_facing) is_front: bool) -> Fragment
     let to_eye = view.world_position.xyz - in.world_position.xyz;
 
     // Water stays longer in some places than in others.
-    var cover = water.puddle;
-    if water.puddle < 0.5 && water.film > 0.0 {
+    var cover = 0.0;
+    if water.film > 0.0 {
         let low = noise(place * 0.3) * 0.75 + noise(place * 0.9) * 0.25;
         cover = water.film * smoothstep(0.9 - water.film, 1.7 - water.film, low);
     }
@@ -182,7 +180,7 @@ fn fragment(in: VertexOutput, @builtin(front_facing) is_front: bool) -> Fragment
         if near > 0.0 {
             let tip = ring(place, globals.time)
                 + ring(place.yx + 17.3, globals.time * 1.13).yx;
-            let strength = near * water.rain * cover * mix(0.2, 0.8, water.puddle);
+            let strength = near * water.rain * cover * 0.2;
             pbr_input.N = normalize(pbr_input.N + vec3(tip.x, 0.0, tip.y) * strength);
         }
     }
@@ -191,14 +189,9 @@ fn fragment(in: VertexOutput, @builtin(front_facing) is_front: bool) -> Fragment
     out.color = apply_pbr_lighting(pbr_input);
 
     // The flatter the look on the water, the more it mirrors. The haze has the colour of the sky.
-    // The water keeps some of its own colour: at night the sky is too dark to show a puddle.
     let facing = clamp(dot(pbr_input.N, normalize(to_eye)), 0.0, 1.0);
     let away = 1.0 - facing;
-    let mirror = cover * mix(
-        0.02 + 0.45 * away * away * away * away,
-        0.12 + 0.6 * away * away * away,
-        water.puddle,
-    );
+    let mirror = cover * (0.02 + 0.45 * away * away * away * away);
     let seen = out.color.rgb * (1.0 - 0.7 * mirror) + fog.base_color.rgb * mirror;
     out.color = vec4(seen, out.color.a);
     out.color = main_pass_post_lighting_processing(pbr_input, out.color);
