@@ -89,7 +89,7 @@ pub(super) fn load(mut commands: Commands, assets: Res<AssetServer>) {
 
 /// What is needed to read the triangles of a file.
 #[derive(SystemParam)]
-struct Shapes<'w> {
+pub(super) struct Shapes<'w> {
     files: Res<'w, Assets<Gltf>>,
     nodes: Res<'w, Assets<GltfNode>>,
     shapes: Res<'w, Assets<GltfMesh>>,
