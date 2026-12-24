@@ -22,6 +22,7 @@ impl Look {
                         | ObjectKind::WashingLine
                         | ObjectKind::CookingPot
                         | ObjectKind::RoadSign
+                        | ObjectKind::Sign(_)
                         | ObjectKind::TrafficCone
                         | ObjectKind::Branch
                 )
@@ -58,6 +59,8 @@ impl Look {
             Self::Building(BuildingKind::Shop | BuildingKind::Bar, _) => [150, 18],
             Self::Building(BuildingKind::Callbox | BuildingKind::Stall, _) => [110, 16],
             Self::Building(..) if self.is_small() => [220, 16],
+            // The letters are the smallest parts, and a sign without them says nothing.
+            Self::Object(ObjectKind::Sign(_)) => [340, 16],
             Self::Object(_) => [120, 16],
             Self::Vehicle(kind) => vehicle_look::most_from_afar(kind),
             _ => [120, 18],

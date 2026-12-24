@@ -2,7 +2,10 @@
 
 use std::f32::consts::{FRAC_PI_2, PI};
 
-use benskin_sim::map::{BuildingKind, ObjectKind};
+use benskin_sim::{
+    map::{BuildingKind, ObjectKind},
+    signs::Sign,
+};
 use bevy::prelude::*;
 
 use super::{Look, Part};
@@ -234,6 +237,19 @@ fn building(kind: BuildingKind, edition: u8) -> Vec<Part> {
 // The colour of the police hut.
 const POLICE_BLUE: Color = Color::srgb_u8(0x2e, 0x4a, 0x7d);
 
+fn painted(sign: Sign) -> &'static str {
+    match sign {
+        Sign::Hair => "prop-sign-coiffure",
+        Sign::Tailor => "prop-sign-couture",
+        Sign::Photos => "prop-sign-photo",
+        Sign::Tyres => "prop-sign-pneus",
+        Sign::Menu => "prop-sign-menu",
+        Sign::ForSale => "prop-sign-a-vendre",
+        Sign::Market => "prop-sign-marche",
+        Sign::Milestone => "prop-sign-milestone",
+    }
+}
+
 fn object(kind: ObjectKind) -> Vec<Part> {
     if kind == ObjectKind::CookingPot {
         // The pot stands on the stones of the fire.
@@ -251,6 +267,7 @@ fn object(kind: ObjectKind) -> Vec<Part> {
         ObjectKind::Billboard => "prop-billboard",
         ObjectKind::WashingLine => "prop-washing-line",
         ObjectKind::CookingPot => "prop-cooking-pot",
+        ObjectKind::Sign(sign) => painted(sign),
         ObjectKind::RoadSign => "prop-road-sign",
         ObjectKind::TrafficCone => "prop-traffic-cone",
         ObjectKind::RoadDivider => "prop-road-divider",

@@ -85,6 +85,8 @@ stand close and a villa takes more room. Every building looks at its street.
 | Rows of rooms to rent | Among the houses, most of them in the old quarter |
 | Scrapyards | On the quiet streets and beside the road out |
 | Washing on a line, pots on a fire | Beside one house in three, and in front of one kitchen in two |
+| Painted signs | Beside the front of what they speak of: the rows of rooms to rent, the scrapyards, one kitchen in two, and one unfinished house in two. An arrow shows where each street of the traders begins. None takes the ground of a police check |
+| Stones that count the way | Beside the road out, every 60 metres |
 | Large signs | Beside the road out, where each part of it begins |
 | A large bus with a broken engine | Beside the road out, 75 metres from its start. A branch lies 13 metres behind it, to warn the other drivers |
 | Road works | Beside the heavy axis, near its end in the new quarter: two parts of a concrete wall, two cones and a sign before them |

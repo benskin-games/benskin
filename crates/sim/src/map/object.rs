@@ -1,6 +1,7 @@
 //! What stands beside a road: objects and parked vehicles.
 
 use super::Lot;
+use crate::signs::Sign;
 
 /// Something along the streets that is not a building.
 #[derive(Debug, Clone, Copy, PartialEq, Eq, Hash)]
@@ -25,6 +26,8 @@ pub enum ObjectKind {
     WashingLine,
     /// A pot on a wood fire in front of a kitchen.
     CookingPot,
+    /// A sign that somebody painted.
+    Sign(Sign),
     /// A sign that warns of the road ahead.
     RoadSign,
     /// A cone in red and white.
@@ -37,7 +40,7 @@ pub enum ObjectKind {
 
 impl ObjectKind {
     /// Every kind.
-    pub const ALL: [Self; 14] = [
+    pub const ALL: [Self; 22] = [
         Self::LargeTree,
         Self::SmallTree,
         Self::Palm,
@@ -52,6 +55,14 @@ impl ObjectKind {
         Self::TrafficCone,
         Self::RoadDivider,
         Self::Branch,
+        Self::Sign(Sign::Hair),
+        Self::Sign(Sign::Tailor),
+        Self::Sign(Sign::Photos),
+        Self::Sign(Sign::Tyres),
+        Self::Sign(Sign::Menu),
+        Self::Sign(Sign::ForSale),
+        Self::Sign(Sign::Market),
+        Self::Sign(Sign::Milestone),
     ];
 
     /// Half the width and half the depth of what stops a bike, and its height. A bike goes through
@@ -71,6 +82,7 @@ impl ObjectKind {
             Self::BrokenLamp => Some((0.1, 0.1, 4.8)),
             Self::Billboard => Some((1.6, 1.6, 5.1)),
             Self::RoadSign => Some((0.05, 0.05, 2.9)),
+            Self::Sign(sign) => Some(sign.trunk()),
             Self::RoadDivider => Some((1.25, 0.3, 0.8)),
         }
     }
@@ -82,6 +94,7 @@ impl ObjectKind {
             Self::PowerPole
                 | Self::BrokenLamp
                 | Self::RoadSign
+                | Self::Sign(_)
                 | Self::TrafficCone
                 | Self::RoadDivider
                 | Self::Branch
@@ -94,6 +107,7 @@ impl ObjectKind {
             Self::LargeTree => 2.8,
             Self::Palm | Self::Billboard => 2.3,
             Self::BananaPlant => 1.7,
+            Self::Sign(_) => 0.7,
             Self::WashingLine => 2.2,
             Self::CookingPot => 0.5,
             Self::SmallTree => 1.5,
