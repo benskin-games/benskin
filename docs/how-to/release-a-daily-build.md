@@ -10,7 +10,8 @@ To release or test one by hand, you need write access to the repository.
 4. Start a game that Velopack installed earlier, close it, and start it again. It runs the new version.
 
 The `update-test` workflow does step 4 by itself, on Windows and Linux, every Monday and on each pull
-request that touches updates. It uses a stand-in for GitHub, so it publishes nothing.
+request that touches updates. A draft waits until it is ready for review. The workflow uses a stand-in
+for GitHub, so it publishes nothing.
 
 ## Test an update yourself
 
