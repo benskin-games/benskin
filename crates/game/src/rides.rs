@@ -17,19 +17,20 @@ use crate::{
     purse::Purse,
     riders::Waving,
     runaway::{self, Flees, Prices, Runner},
+    strangers::Meeting,
     way_home::GotOff,
 };
 
 /// The same seed always gives the same clients.
 const SEED: u64 = 28;
 /// A client gets on from this far, in metres.
-const NEXT_TO: f32 = 4.0;
+pub(crate) const NEXT_TO: f32 = 4.0;
 /// A bike slower than this has stopped, in metres per second.
 const STOPPED: f32 = 0.5;
 
 /// Every place where a client can go.
 #[derive(Resource)]
-struct Places(Destinations);
+pub(crate) struct Places(pub(crate) Destinations);
 
 /// Where a client on the bike goes, as `x` and `z`. Someone who plans to flee has one too, so it
 /// gives nobody away.
@@ -58,6 +59,11 @@ impl Patience {
     #[must_use]
     pub fn new(who: Passenger, metres: f32) -> Self {
         Self { deadline: Deadline::new(who.hurry(), metres), runs: false }
+    }
+
+    /// The same for someone who gets on during the day: their time runs at once.
+    pub(crate) fn running(who: Passenger, metres: f32) -> Self {
+        Self { runs: true, ..Self::new(who, metres) }
     }
 }
 
@@ -153,15 +159,15 @@ pub(crate) fn arrive(
 }
 
 type WhoWaves =
-    (&'static mut Waving, &'static Passenger, &'static Transform, &'static mut Visibility);
+    (Entity, &'static mut Waving, &'static Passenger, &'static Transform, &'static mut Visibility);
 
 type Ridden = (With<Bike>, Without<OnStand>);
 
-/// Someone who waves gets on when the bike stops next to them. There is one seat, and nobody gets
+/// Someone who waves gets on when the bike stops next to them, and a stranger once they have talked. There is one seat, and nobody gets
 /// on during a chase, or without the driver.
-fn get_on(
+pub(crate) fn get_on(
     mut commands: Commands,
-    places: Res<Places>,
+    (places, meeting): (Res<Places>, Res<Meeting>),
     bike: Single<(Entity, &Transform, &LinearVelocity), Ridden>,
     seated: Query<(), With<Client>>,
     runners: Query<&Runner>,
@@ -174,8 +180,10 @@ fn get_on(
         return;
     }
     let near = |client: &Transform| client.translation.distance(place.translation) < NEXT_TO;
-    let next = waving.iter_mut().find(|(waving, _, client, _)| waving.waits() && near(client));
-    let Some((mut waving, &who, _, mut visibility)) = next else { return };
+    let next = waving.iter_mut().find(|(waits, waving, who, client, _)| {
+        waving.waits() && near(client) && meeting.lets_on(*waits, **who)
+    });
+    let Some((_, mut waving, &who, _, mut visibility)) = next else { return };
     waving.leaves(&mut visibility);
     *rides += 1;
     let mut rng = Rng::with_seed(SEED ^ rides.wrapping_mul(0x9E37_79B9_7F4A_7C15));
@@ -183,8 +191,8 @@ fn get_on(
     let mut client = commands.spawn((client::seated(who), ChildOf(bike)));
     let from = (place.translation.x, place.translation.z);
     if let Some(to) = places.0.choose(from, rng.f32()) {
-        let patience = Patience::new(who, places.0.metres(from, to));
-        client.insert((GoesTo(to.into()), Patience { runs: true, ..patience }));
+        let patience = Patience::running(who, places.0.metres(from, to));
+        client.insert((GoesTo(to.into()), patience));
     }
     if plans_to_flee(roll) {
         client.insert(Flees::default());

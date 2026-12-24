@@ -34,18 +34,30 @@ pub enum Passenger {
     Groom,
     /// He comes from the country.
     GoatOwner,
+    /// A stranger with a cap. A few of them are bandits.
+    ManInCap,
+    /// A stranger with an open shirt. A few of them are bandits.
+    ManInOpenShirt,
 }
 
 impl Passenger {
     /// Every passenger.
-    pub const ALL: [Self; 6] = [
+    pub const ALL: [Self; 8] = [
         Self::LateStudent,
         Self::MarketTrader,
         Self::Grandfather,
+        Self::ManInCap,
         Self::Businesswoman,
         Self::Groom,
         Self::GoatOwner,
+        Self::ManInOpenShirt,
     ];
+
+    /// Whether the driver never saw them before. They are a share of [`benskin_sim::bandit::STRANGERS`].
+    #[must_use]
+    pub fn is_stranger(self) -> bool {
+        matches!(self, Self::ManInCap | Self::ManInOpenShirt)
+    }
 
     /// How much the time matters to this passenger.
     #[must_use]
@@ -53,7 +65,9 @@ impl Passenger {
         match self {
             Self::LateStudent | Self::Groom => Hurry::Rushed,
             Self::Businesswoman => Hurry::Busy,
-            Self::MarketTrader | Self::GoatOwner => Hurry::Ordinary,
+            Self::MarketTrader | Self::GoatOwner | Self::ManInCap | Self::ManInOpenShirt => {
+                Hurry::Ordinary
+            }
             Self::Grandfather => Hurry::Unhurried,
         }
     }
@@ -187,6 +201,14 @@ mod tests {
         world.run_schedule(FixedUpdate);
         let mood = world.query::<&Client>().single(world).ok().map(Client::mood);
         assert_eq!(mood, Some(Mood::Calm));
+    }
+
+    /// The simulated days count on the same share.
+    #[test]
+    fn one_client_in_four_is_a_stranger() {
+        let strangers = Passenger::ALL.into_iter().filter(|who| who.is_stranger()).count();
+        let share = strangers as f32 / Passenger::ALL.len() as f32;
+        assert_eq!(share, benskin_sim::bandit::STRANGERS);
     }
 
     /// Without an explicit order, the test above could still pass by luck.

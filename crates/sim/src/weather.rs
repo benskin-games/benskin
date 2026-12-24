@@ -339,6 +339,10 @@ mod tests {
             pay: 5,
             mend: 6,
             detour: 40,
+            search: 50,
+            lights_near: 20,
+            lights_far: 75,
+            robbery: 60,
         };
         assert_eq!(Weather::Rain.ride_time(&time), 70);
         assert_eq!(Weather::StrongSun.ride_time(&time), 80);

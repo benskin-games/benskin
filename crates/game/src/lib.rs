@@ -93,6 +93,7 @@ pub mod speech;
 pub mod speech_bubble;
 pub mod stir;
 pub mod store;
+pub mod strangers;
 pub mod street;
 pub mod textures;
 pub mod touch;
@@ -154,7 +155,11 @@ impl Plugin for SimulationPlugin {
             way_home::WayHomePlugin,
             weather::WeatherPlugin,
         ))
-        .add_plugins((on_foot::OnFootPlugin, busy::BusyPlugin));
+        .add_plugins((
+            on_foot::OnFootPlugin,
+            busy::BusyPlugin,
+            strangers::StrangersPlugin,
+        ));
     }
 }
 
@@ -175,7 +180,7 @@ pub fn add_game_plugins(app: &mut App, store: impl ports::TextStore) {
         on_foot_view::OnFootViewPlugin,
         // One call takes 15 plugins at most.
         (
-            runaway_view::RunawayViewPlugin,
+            (runaway_view::RunawayViewPlugin, strangers::CutPlugin),
             purse_view::PurseViewPlugin,
             parts_view::PartsViewPlugin,
             police::PolicePlugin,

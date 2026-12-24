@@ -22,7 +22,7 @@ use crate::{
     client::Passenger,
     headlamp::HeadlampSwitch,
     quality::QualityChoice,
-    riders::{OtherRider, load_behind},
+    riders::{OtherRider, TaxiLook, load_behind},
     riders_view::{BIKE_COLORS, SIGNAL_GLOW, flashes},
     walking::{CARRIED, DrawnNear, Going, Keeps, Model, RIDE, STEER},
 };
@@ -124,17 +124,13 @@ fn near(manner: Manner) -> f32 {
 
 type HasBoxes = (With<Going>, Without<Dressed>);
 
-fn dress(
-    mut commands: Commands,
-    bikes: Res<Bikes>,
-    riders: Query<(Entity, &OtherRider), HasBoxes>,
-) {
+fn dress(mut commands: Commands, bikes: Res<Bikes>, riders: Query<(Entity, &TaxiLook), HasBoxes>) {
     for (entity, rider) in &riders {
-        let color = rider.number() as usize % BIKE_COLORS.len();
-        let paint = Paint { color, has_mattress: rider.manner() == Manner::WithMattress };
+        let color = rider.number as usize % BIKE_COLORS.len();
+        let paint = Paint { color, has_mattress: rider.manner == Manner::WithMattress };
         let Some([whole, _]) = bikes.looks.get(&paint) else { continue };
         let ground = Transform::from_xyz(0.0, -bike::SIZE.y / 2.0, -BETWEEN_THE_AXLES);
-        let who = Model::Rider(RiderKind::of(rider.number()));
+        let who = Model::Rider(RiderKind::of(rider.number));
         // The model of the rider looks towards `z`, and that of the bike towards `-x`.
         let bike = Transform::from_rotation(Quat::from_rotation_y(FRAC_PI_2));
         let look =
@@ -160,9 +156,9 @@ fn dress(
         };
         let ahead = ground.with_rotation(who.ahead());
         let mut body = commands.entity(entity);
-        body.insert((Dressed, DrawnNear(near(rider.manner()))))
+        body.insert((Dressed, DrawnNear(near(rider.manner))))
             .with_child((shown(who, STEER, Some(STRAIGHT), ahead), children![ridden]));
-        match rider.manner() {
+        match rider.manner {
             Manner::ThreeClients => {
                 for (client, behind) in CLIENTS {
                     let seat = ahead.with_translation(ground.translation + Vec3::Z * behind);
