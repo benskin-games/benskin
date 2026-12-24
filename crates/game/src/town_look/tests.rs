@@ -20,3 +20,13 @@ fn any_number_gives_a_look_that_exists() {
         assert!((0..=u8::MAX).all(|number| all.contains(&Look::of(kind, number))));
     }
 }
+
+#[test]
+fn every_door_leads_from_the_front_to_a_place_inside_the_walls() {
+    for look in Look::all() {
+        let size = look.size();
+        for &(aside, deep) in look.door() {
+            assert!(aside.abs() < size.x / 2.0 && (0.0..size.z).contains(&deep), "{look:?}");
+        }
+    }
+}
