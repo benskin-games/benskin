@@ -43,6 +43,9 @@ pub(crate) struct UnderWater;
 /// The camera of the player. A query for `Camera3d` alone finds the one under the water too.
 pub(crate) type Eye = (With<Camera3d>, Without<UnderWater>);
 
+/// The camera of the player and the one under the water.
+pub(crate) type BothCameras = With<Camera3d>;
+
 /// The picture in the water, and the height of the water that it is right for.
 #[derive(Resource, Default)]
 pub(crate) struct Mirror {

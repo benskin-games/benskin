@@ -52,6 +52,12 @@ impl Handling {
     pub const PLAYER: Self =
         Self { acceleration: 8.0, last_acceleration: 6.5, grip: 14.0, hands: 3.5, ..Self::OTHERS };
 
+    /// The same bike with only this share of its grip.
+    #[must_use]
+    pub fn with_grip(self, share: f32) -> Self {
+        Self { grip: self.grip * share, ..self }
+    }
+
     /// Next forward speed of a bike whose rider holds the throttle between -1 and 1. Only the
     /// other direction brakes: with less throttle, the bike coasts.
     #[must_use]

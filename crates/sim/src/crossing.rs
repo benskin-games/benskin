@@ -611,6 +611,7 @@ pub(crate) fn taken(map: &Map) -> Vec<Area> {
     let mut taken: Vec<_> = map.buildings().into_iter().map(|building| building.area).collect();
     taken.extend(map.lamps().into_iter().map(|lamp| Area::around(lamp.at, (0.5, 0.5))));
     taken.extend(map.objects().iter().filter_map(Object::solid).map(|area| area.grown(0.3)));
+    taken.extend(map.vehicles().into_iter().map(|vehicle| vehicle.area.grown(0.3)));
     taken.extend([KIOSK, WORKSHOP].map(|stop| Area::around(stop, AROUND_A_STOP)));
     let crossings = map.crossings().into_iter();
     taken.extend(crossings.map(|at| Area::around(at, (CROSSROADS, CROSSROADS))));

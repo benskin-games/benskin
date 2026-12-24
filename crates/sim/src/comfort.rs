@@ -2,7 +2,8 @@
 //!
 //! Only hard jolts count, so a bad road taken slowly is bearable. It takes a bad road and a
 //! careless driver together to lose a client on the way. Waiting adds to the jolts: a client
-//! complains during one visit to the shop, and does not stay for a second one.
+//! complains during one visit to the shop, and does not stay for a second one. So does a ride that
+//! takes too long: see [`crate::hurry`].
 
 use crate::tariffs::Income;
 
@@ -88,6 +89,12 @@ impl Comfort {
     /// Takes the client along on a chase after someone else.
     pub fn chase(&mut self, seconds: f32) {
         self.discomfort += seconds * CHASING;
+    }
+
+    /// Lets the client sit through a ride that takes too long. `share` is the part of an ordinary
+    /// patience that it uses up.
+    pub fn delay(&mut self, share: f32) {
+        self.discomfort += share * ORDINARY_PATIENCE;
     }
 
     /// How the client feels now.
