@@ -165,7 +165,25 @@ fn animals_wait_beside_the_road_where_nothing_else_is() {
         let half = bank.guest.size()[0] / 2.0;
         assert!(bank.at.0.abs() - half > HALF_WIDTH, "{bank:?}");
         let ground = Area::around(bank.at, (half, half));
-        assert!(!map.buildings().iter().any(|it| it.area.overlaps(&ground)), "{bank:?}");
+        assert!(!map.buildings().iter().any(|it| it.area.overlaps(ground)), "{bank:?}");
     }
     assert!((15..58).contains(&found), "{found}");
+}
+
+#[test]
+fn animals_leave_the_road_of_streets_in_every_direction() {
+    let map = Map::first(56);
+    let grounds = Grounds::of(&map, []);
+    let banks = map.pits(&[]).into_iter().filter_map(|pit| grounds.bank_of(Guest::Zebu, pit.at));
+    let mut slanted = 0;
+    for bank in banks {
+        slanted += u32::from(bank.out.0.abs() > 0.1 && bank.out.1.abs() > 0.1);
+        assert!((bank.out.0.hypot(bank.out.1) - 1.0).abs() < 1e-3, "{bank:?}");
+        let on_a_road = |street: &crate::map::Street| {
+            let place = street.locate(bank.at.0, bank.at.1);
+            place.beyond == 0.0 && place.across.abs() < HALF_WIDTH
+        };
+        assert!(!map.streets.iter().any(on_a_road), "{bank:?}");
+    }
+    assert!(slanted > 5, "{slanted}");
 }

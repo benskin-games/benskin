@@ -3,6 +3,8 @@ export default function loader() {
   // Stops before the download, so an unsupported browser does not spend the player's data.
   if (!canRun()) throw new Error("This browser cannot run the game");
 
+  letTheGameBeHeard();
+
   const bar = document.getElementById("bar");
   const percent = document.getElementById("percent");
   return {
@@ -19,4 +21,31 @@ export default function loader() {
     },
     onFailure: fail,
   };
+}
+
+// A browser keeps a page silent until the player touches it or presses a key, and the game opens
+// its sound before that. A page in the background goes silent too: only its picture stops by itself.
+function letTheGameBeHeard() {
+  const { prototype } = window.AudioContext ?? {};
+  if (!prototype) return;
+  // The game already holds the class when this runs, so only its methods can still be changed.
+  const opened = new Set();
+  const { resume } = prototype;
+  prototype.resume = function () {
+    opened.add(this);
+    return resume.call(this);
+  };
+  const follow = () => {
+    for (const context of opened) {
+      if (context.state === "closed") {
+        opened.delete(context);
+        continue;
+      }
+      // Before the first touch the browser refuses, and the next touch asks again.
+      (document.hidden ? context.suspend() : context.resume()).catch(() => {});
+    }
+  };
+  for (const name of ["pointerdown", "pointerup", "touchend", "keydown", "visibilitychange"]) {
+    document.addEventListener(name, follow, { capture: true, passive: true });
+  }
 }

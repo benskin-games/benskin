@@ -161,7 +161,7 @@ pub(crate) fn visit(
             continue;
         };
         let out = animal.bank().out;
-        let half = (out.0 * PUDDLE_SIZE.x).hypot(out.1 * PUDDLE_SIZE.z) / 2.0;
+        let half = 0.5 / (out.0 / PUDDLE_SIZE.x).hypot(out.1 / PUDDLE_SIZE.z);
         let shore = (!is_dry).then_some(half * water.scale.x);
         let was_near = *near;
         let far = player.translation.xz().distance(body_place.translation.xz());

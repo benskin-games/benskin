@@ -11,9 +11,10 @@ use benskin_sim::riding::Handling;
 use bevy::{prelude::*, transform::TransformSystems};
 
 use crate::{
-    bike::{self, Bike, Controls, Feel, Hands, WHEELBASE, Wobbling, heading},
+    bike::{self, Bike, Controls, Feel, Fitted, Hands, WHEELBASE, Wobbling, heading},
     bike_view::{BikeLook, HasParts, Seated},
     client::{self, Client},
+    weather::Day,
 };
 
 /// Radius of a wheel of the model, in metres.
@@ -312,6 +313,13 @@ impl Part {
     }
 }
 
+impl MovingPart {
+    /// Where the part is at rest, inside what holds it.
+    pub(crate) fn rest(&self) -> Transform {
+        self.rest
+    }
+}
+
 /// Moves what `BikeViewPlugin` shows, and the clients.
 pub struct BikeMotionPlugin;
 
@@ -364,6 +372,7 @@ type Ridden = (
     &'static AngularVelocity,
     &'static Wobbling,
     &'static Hands,
+    &'static Fitted,
     Has<OnStand>,
     &'static mut Moving,
 );
@@ -372,15 +381,16 @@ fn step(
     time: Res<Time>,
     controls: Res<Controls>,
     feel: Res<Feel>,
+    day: Res<Day>,
     mut bikes: Query<Ridden, With<Bike>>,
 ) {
-    for (place, velocity, spin, wobbling, hands, on_stand, mut moving) in &mut bikes {
+    for (place, velocity, spin, wobbling, hands, fitted, on_stand, mut moving) in &mut bikes {
         let ride = Ride {
             speed: velocity.dot(heading(place)),
             climb: velocity.y,
             turning: spin.y,
             steer: hands.0 + wobbling.0.turn(),
-            handling: feel.0,
+            handling: feel.with(*fitted, day.weather()),
             throttle: controls.throttle,
             on_stand,
         };

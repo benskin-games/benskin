@@ -6,7 +6,7 @@
 use avian3d::prelude::*;
 use benskin_sim::{
     chase::{self as rule, Animal, Beast, Event, Home, Kind, Phase, Prey},
-    map::Area,
+    map::Lot,
 };
 use benskin_streaming::domain::near::Band;
 use bevy::prelude::*;
@@ -46,7 +46,7 @@ impl Default for Beasts {
 pub struct Chaser {
     animal: Animal,
     /// The houses and trunks that it can reach.
-    walls: Vec<Area>,
+    walls: Vec<Lot>,
     near: bool,
 }
 
@@ -123,9 +123,9 @@ pub(crate) fn spawn(
 }
 
 /// An animal at home.
-pub fn chaser(shape: &Shape, home: Home, seed: u64, walls: &[Area]) -> impl Bundle {
+pub fn chaser(shape: &Shape, home: Home, seed: u64, walls: &[Lot]) -> impl Bundle {
     let (x, z) = home.at;
-    let within_reach = |wall: &&Area| wall.distance(x, z) < rule::farthest();
+    let within_reach = |wall: &&Lot| wall.distance(x, z) < rule::farthest();
     let animal = Animal::new(home, seed);
     let place = place(shape, &animal);
     let walls = walls.iter().filter(within_reach).copied().collect();

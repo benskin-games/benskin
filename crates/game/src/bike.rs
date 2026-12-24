@@ -1,13 +1,16 @@
 //! Arcade handling: grip is forced, so the bike goes where it points.
 
 use avian3d::prelude::*;
-use benskin_sim::{contact::Wobble, crash::Obstacle, hazard, riding::Handling};
+use benskin_sim::{
+    contact::Wobble, crash::Obstacle, hazard, riding::Handling, shop::Kit, weather::Weather,
+};
 use bevy::prelude::*;
 
 use crate::{
     ground::Shape,
     hazard::Puddle,
     parts::{Damage, Obstructs},
+    weather::Day,
 };
 
 /// How long a held brake keeps the bike still before it reverses, in seconds.
@@ -34,8 +37,12 @@ pub struct Motorbike;
 
 /// The player's bike.
 #[derive(Component)]
-#[require(Motorbike, Damage, Hands)]
+#[require(Motorbike, Damage, Fitted, Hands)]
 pub struct Bike;
+
+/// What the player fitted to the bike.
+#[derive(Component, Debug, Clone, Copy, Default, PartialEq, Eq)]
+pub struct Fitted(pub Kit);
 
 /// Where the hands of the player turn the handlebar, between -1 and 1. Left is positive.
 #[derive(Component, Debug, Clone, Copy, Default, PartialEq)]
@@ -48,6 +55,13 @@ pub struct Feel(pub Handling);
 impl Default for Feel {
     fn default() -> Self {
         Self(Handling::PLAYER)
+    }
+}
+
+impl Feel {
+    /// How the bike rides with this kit, in this weather.
+    pub(crate) fn with(&self, kit: Fitted, weather: Weather) -> Handling {
+        self.0.with_grip(kit.0.grip(weather))
     }
 }
 
@@ -134,6 +148,7 @@ type Ridden = (
     &'static Transform,
     Option<&'static Asked>,
     Option<&'static Damage>,
+    Option<&'static Fitted>,
     &'static mut LinearVelocity,
     &'static mut AngularVelocity,
     &'static mut Wobbling,
@@ -176,7 +191,7 @@ fn climb_back(
 }
 
 pub(crate) fn drive(
-    (controls, feel): (Res<Controls>, Res<Feel>),
+    (controls, feel, day): (Res<Controls>, Res<Feel>, Res<Day>),
     time: Res<Time>,
     mut bikes: Query<Ridden, WithPhysics>,
     puddles: Query<&CollidingEntities, With<Puddle>>,
@@ -187,6 +202,7 @@ pub(crate) fn drive(
         transform,
         asked,
         damage,
+        fitted,
         mut velocity,
         mut spin,
         mut wobbling,
@@ -199,7 +215,10 @@ pub(crate) fn drive(
         let forward = heading(transform);
         let right = *transform.right();
         let current = velocity.dot(forward);
-        let ride = if asked.is_some() { Handling::OTHERS } else { feel.0 };
+        let ride = match asked {
+            Some(_) => Handling::OTHERS,
+            None => feel.with(fitted.copied().unwrap_or_default(), day.weather()),
+        };
         let speed = match asked {
             Some(asked) => ride.speed_towards(current, asked.speed, asked.brakes, seconds),
             None if controls.throttle < 0.0 => {

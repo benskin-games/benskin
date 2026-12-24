@@ -8,6 +8,7 @@ use bevy::prelude::*;
 
 use crate::{
     bike, client,
+    glow::Glow,
     riders::{OtherRider, Waving, load_behind},
     view::{CHARCOAL, CREAM, DRIVER_SIZE, bike_mesh_in, painted},
     walking::StandIn,
@@ -28,7 +29,8 @@ const LIGHT: Color = Color::srgb_u8(0xff, 0xc8, 0x70);
 const HEAD: f32 = 0.3;
 /// Length and thickness of an arm, in metres.
 const ARM: Vec2 = Vec2::new(0.9, 0.2);
-const LIGHT_SIZE: Vec3 = Vec3::new(0.6, 0.45, 0.1);
+/// Radius and thickness of the light in front, in metres.
+const LIGHT_SIZE: Vec2 = Vec2::new(0.24, 0.1);
 /// How far a rider turns their head to look at the side where they overtake, in radians.
 const LOOKS_ASIDE: f32 = 1.2;
 /// How fast and how far a waving arm swings: in radians per second, and in radians.
@@ -53,6 +55,9 @@ enum Part {
     Light,
 }
 
+/// Around the light in front of a rider who keeps their line, by day too.
+pub(crate) const SIGNAL_GLOW: Glow = Glow { radius: 1.1, strength: 0.7, is_beam: true };
+
 /// The meshes and materials that all riders share.
 #[derive(Resource)]
 struct Looks {
@@ -74,10 +79,16 @@ fn prepare(
         person: meshes.add(painted(Cuboid::from_size(client::SIZE).into(), CLOTH)),
         head: meshes.add(head_mesh()),
         arm: meshes.add(painted(Cuboid::new(ARM.x, ARM.y, ARM.y).into(), CHARCOAL)),
-        light: meshes.add(Cuboid::from_size(LIGHT_SIZE)),
+        light: meshes.add(round_light()),
         painted: materials.add(Color::WHITE),
         glowing: materials.add(StandardMaterial { base_color: LIGHT, unlit: true, ..default() }),
     });
+}
+
+/// A round lamp that shines along `-z`.
+pub(crate) fn round_light() -> Mesh {
+    let lamp = Cylinder::new(LIGHT_SIZE.x, LIGHT_SIZE.y).mesh().resolution(16).build();
+    lamp.rotated_by(Quat::from_rotation_x(FRAC_PI_2))
 }
 
 /// What a rider carries, on their bike.
@@ -145,7 +156,7 @@ fn dress(
             .with_child(part(Part::Head, &looks.head, &looks.painted))
             .with_child(part(Part::Arm(Side::Left), &looks.arm, &looks.painted))
             .with_child(part(Part::Arm(Side::Right), &looks.arm, &looks.painted))
-            .with_child(part(Part::Light, &looks.light, &looks.glowing));
+            .with_child((part(Part::Light, &looks.light, &looks.glowing), SIGNAL_GLOW));
     }
 }
 
@@ -211,7 +222,7 @@ fn pose(part: Part, signals: Signals) -> Transform {
         Part::Arm(side) => {
             Transform::from_xyz(to_the(side) * (DRIVER_SIZE.x + ARM.x) / 2.0, shoulders, 0.0)
         }
-        Part::Light => Transform::from_xyz(0.0, 0.35, -(bike::SIZE.z + LIGHT_SIZE.z) / 2.0),
+        Part::Light => Transform::from_xyz(0.0, 0.35, -(bike::SIZE.z + LIGHT_SIZE.y) / 2.0),
     }
 }
 

@@ -6,10 +6,11 @@ use super::Guest;
 use crate::{
     chase::{
         Place,
+        homes::is_on_a_road,
         plane::{length, minus, side, times},
     },
     crossing::taken,
-    map::{Area, HALF_WIDTH, Life, Map, Street},
+    map::{Area, HALF_WIDTH, Life, Lot, Map},
 };
 
 /// From the edge of the road to the middle of an animal that waits, without half its length.
@@ -40,8 +41,8 @@ pub struct Bank {
 /// The ground of a map where an animal can wait.
 #[derive(Debug, Clone)]
 pub struct Grounds {
-    streets: Vec<Street>,
-    taken: Vec<Area>,
+    map: Map,
+    taken: Vec<Lot>,
 }
 
 impl Grounds {
@@ -49,9 +50,8 @@ impl Grounds {
     #[must_use]
     pub fn of(map: &Map, others: impl IntoIterator<Item = Area>) -> Self {
         let mut taken = taken(map);
-        taken.extend(others);
-        let busy = |street: &&Street| street.life != Life::OpenRoad;
-        Self { streets: map.streets.iter().filter(busy).copied().collect(), taken }
+        taken.extend(others.into_iter().map(Lot::from));
+        Self { map: map.clone(), taken }
     }
 
     /// Who comes to the puddle with this middle, and from where. The same seed always gives the
@@ -72,8 +72,10 @@ impl Grounds {
     #[must_use]
     pub fn bank_of(&self, guest: Guest, water: Place) -> Option<Bank> {
         let (street, on_it) = self
+            .map
             .streets
             .iter()
+            .filter(|street| street.life != Life::OpenRoad)
             .map(|street| (street, street.locate(water.0, water.1)))
             .find(|(_, on_it)| on_it.beyond == 0.0 && on_it.across.abs() < HALF_WIDTH)?;
         let half = guest.size()[0] / 2.0;
@@ -81,14 +83,13 @@ impl Grounds {
         [near, -near].into_iter().find_map(|side| {
             ALONG.into_iter().find_map(|along| {
                 let across = side * (HALF_WIDTH + BESIDE_THE_ROAD + half);
-                let (at, out) = if street.is_across() {
-                    ((on_it.along + along, street.from.1 + across), (0.0, side))
-                } else {
-                    ((street.from.0 + across, on_it.along + along), (side, 0.0))
-                };
+                let at = street.point(on_it.along + along, across);
                 let ground = Area::around(at, (half + ROOM, half + ROOM));
-                let is_free =
-                    length(at) > CLEAR && !self.taken.iter().any(|area| area.overlaps(&ground));
+                let is_free = length(at) > CLEAR
+                    && self.map.has_ground(at.0, at.1)
+                    && !is_on_a_road(&self.map, at)
+                    && !self.taken.iter().any(|lot| lot.overlaps(ground));
+                let out = minus(street.point(0.0, side), street.point(0.0, 0.0));
                 is_free.then_some(Bank { guest, water, at, out })
             })
         })

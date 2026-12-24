@@ -11,7 +11,7 @@ use crate::contact::Wobble;
 
 mod animal;
 mod beast;
-mod homes;
+pub(crate) mod homes;
 pub(crate) mod plane;
 mod prey;
 #[cfg(test)]
