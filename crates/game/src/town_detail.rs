@@ -43,7 +43,7 @@ impl Grade {
 
 /// The better copies that are there, and what makes the others.
 #[derive(Resource)]
-pub(crate) struct Better {
+pub struct Better {
     plain: Vec<(Look, Arc<Soup>)>,
     copies: HashMap<(Look, Grade), Handle<Mesh>>,
     making: Vec<(Look, Grade, Work<Mesh>)>,
@@ -53,6 +53,12 @@ impl Better {
     pub(crate) fn new(plain: impl IntoIterator<Item = (Look, Soup)>) -> Self {
         let plain = plain.into_iter().map(|(look, soup)| (look, Arc::new(soup))).collect();
         Self { plain, copies: HashMap::new(), making: Vec::new() }
+    }
+
+    /// Whether no copy is on its way.
+    #[must_use]
+    pub fn is_done(&self) -> bool {
+        self.making.is_empty()
     }
 
     /// The copy of this grade, when it is there.

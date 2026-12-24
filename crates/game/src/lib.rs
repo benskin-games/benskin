@@ -72,7 +72,7 @@ pub mod street;
 pub mod textures;
 pub mod touch;
 pub mod town;
-mod town_detail;
+pub mod town_detail;
 pub mod town_look;
 pub mod town_view;
 mod ui;

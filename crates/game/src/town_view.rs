@@ -28,6 +28,7 @@ use crate::{
     patch::{self, PatchPlugin, Patches},
     purse::{self, Kiosk},
     quality::{self, QualityChoice},
+    shade::Tree,
     sky::{self, StreetLight},
     smooth,
     soup::{Soup, Spare},
@@ -320,6 +321,10 @@ fn make_looks(
         soups.iter().map(|(&look, details)| (look, details.each_ref().map(Soup::mesh))).collect();
     let mut textures = HashMap::new();
     for (look, Textured { meshes: [mut near, mut light], texture }) in textured {
+        if let Ok(triangles) = near.triangles() {
+            let tree = Tree::new(triangles.map(|it| it.vertices).collect());
+            patches.extend(patch::patch_under(&tree).map(|patch| (look, patch)));
+        }
         smooth::round_off(&mut near, ROUND);
         smooth::round_off(&mut light, ROUND);
         if let Some([whole, middle, _]) = looks.get_mut(&look) {

@@ -25,6 +25,7 @@ use benskin::{
     passenger_view::PassengerViewPlugin,
     quality::{MemoryQualityStore, QualityPlugin, QualityStore},
     textures::ModelTexturesPlugin,
+    town_detail::Better,
     town_look::Look,
     town_view::{Dressed, TownViewPlugin},
     view::ViewPlugin,
@@ -323,6 +324,7 @@ fn take_pictures(
     pictures: Query<(), With<Screenshot>>,
     dressed: Query<(), With<Dressed>>,
     riders: Query<(), With<Astride>>,
+    better: Option<Res<Better>>,
     mut exit: MessageWriter<AppExit>,
 ) {
     if !pictures.is_empty() {
@@ -330,7 +332,7 @@ fn take_pictures(
     }
     // The town makes its looks on another thread, however long that takes.
     let is_early = plan.started.elapsed() < WARM_UP || riders.is_empty();
-    if dressed.is_empty() || is_early {
+    if dressed.is_empty() || is_early || !better.is_some_and(|it| it.is_done()) {
         return;
     }
     if plan.wait > 0 {
