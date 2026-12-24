@@ -71,4 +71,5 @@ node scripts/add-textures.mjs target/phone-textures target/android/assets/textur
 mkdir -p target/android
 output="target/android/benskin-$mode-$backend.apk"
 cp "$apk" "$output"
+node scripts/package-size.mjs phone "$output"
 echo "APK: $output"

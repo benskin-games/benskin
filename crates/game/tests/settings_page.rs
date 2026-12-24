@@ -8,6 +8,7 @@ use benskin::{
     camera::CameraMode,
     client::Client,
     first_start::FirstStartPlugin,
+    fullscreen::{Fullscreen, FullscreenPlugin},
     ground::Shape,
     hud::{HintWordsPlugin, HudPlugin},
     look::{Captured, LookPlugin, LookSettings, MemoryLookStore},
@@ -40,7 +41,7 @@ use bevy::{
     text::TextPlugin,
     time::TimeUpdateStrategy,
     ui::{UiGlobalTransform, UiPlugin},
-    window::{CursorOptions, PrimaryWindow, WindowResolution},
+    window::{CursorOptions, PrimaryWindow, WindowMode, WindowResolution},
 };
 
 const SCREEN: Vec2 = Vec2::new(844.0, 390.0);
@@ -50,6 +51,13 @@ fn new_app() -> App {
     app_with(MemoryQualityStore::default(), MemoryStore::default(), false)
 }
 
+/// The same, on a device that has both a window and a full screen.
+fn new_computer() -> App {
+    let mut app = App::new();
+    app.add_plugins(FullscreenPlugin);
+    fill(app, MemoryQualityStore::default(), MemoryStore::default(), false)
+}
+
 /// The same, with the shortcuts of this store.
 fn app_with_map(map: MemoryStore) -> App {
     app_with(MemoryQualityStore::default(), map, false)
@@ -57,7 +65,10 @@ fn app_with_map(map: MemoryStore) -> App {
 
 /// The same, with the tier of this store. The first start only asks for one when `asks` is true.
 fn app_with(tier: MemoryQualityStore, map: MemoryStore, asks: bool) -> App {
-    let mut app = App::new();
+    fill(App::new(), tier, map, asks)
+}
+
+fn fill(mut app: App, tier: MemoryQualityStore, map: MemoryStore, asks: bool) -> App {
     app.add_plugins((MinimalPlugins, TransformPlugin, InputPlugin))
         .add_plugins((AssetPlugin::default(), ImagePlugin::default(), CameraPlugin))
         .add_plugins(MeshPlugin)
@@ -200,25 +211,27 @@ fn a_finger_on_the_page_or_its_buttons_never_rides() {
 }
 
 #[test]
-fn the_ride_stops_while_the_page_is_open() {
+fn the_ride_goes_on_behind_the_page_without_hands() {
     let mut app = new_app();
     let ride = |app: &App| app.world().resource::<Time<Virtual>>().elapsed();
-    tap(&mut app, KeyCode::Escape);
+    touch(&mut app, TouchPhase::Started, SCREEN * 0.75);
+    frames(&mut app, 60);
     let before = ride(&app);
-    frames(&mut app, 30);
-    assert_eq!(ride(&app), before);
     tap(&mut app, KeyCode::Escape);
-    frames(&mut app, 2);
-    assert!(ride(&app) > before);
+    frames(&mut app, 30);
+    assert!(page_open(&app) && ride(&app) > before);
+    assert_eq!(app.world().resource::<Controls>(), &Controls::default());
 }
 
 #[test]
-fn the_button_shows_only_while_the_bike_has_stopped() {
+fn the_button_shows_during_the_ride_and_over_the_map() {
     let mut app = new_app();
-    assert!(button(&mut app, Press::Open).1);
     touch(&mut app, TouchPhase::Started, SCREEN * 0.75);
     frames(&mut app, 90);
-    assert!(!button(&mut app, Press::Open).1);
+    assert!(button(&mut app, Press::Open).1);
+    tap(&mut app, KeyCode::KeyM);
+    press(&mut app, Press::Open);
+    assert!(page_open(&app) && !app.world().resource::<Time<Virtual>>().is_paused());
 }
 
 #[test]
@@ -264,10 +277,10 @@ fn a_key_goes_to_the_next_camera_during_the_ride() {
 
 #[test]
 fn the_keyboard_changes_every_setting() {
-    let mut app = new_app();
+    let mut app = new_computer();
     tap(&mut app, KeyCode::Escape);
     let quality = app.world().resource::<QualityChoice>().0;
-    for _ in 0..6 {
+    for _ in 0..7 {
         tap(&mut app, KeyCode::ArrowRight);
         tap(&mut app, KeyCode::ArrowDown);
     }
@@ -280,6 +293,79 @@ fn the_keyboard_changes_every_setting() {
     );
     assert!(world.resource::<Halves>().swapped);
     assert_eq!(world.resource::<Spoken>().0, Language::En);
+    assert!(world.resource::<Fullscreen>().0);
+}
+
+fn window_mode(app: &mut App) -> Option<WindowMode> {
+    let window = window(app);
+    app.world().get::<Window>(window).map(|window| window.mode)
+}
+
+const FULLSCREEN_ROW: Press = Press::Change { row: 2, forward: true };
+
+#[test]
+fn the_player_goes_to_the_full_screen_and_back_from_the_page() {
+    let mut app = new_computer();
+    assert_eq!(window_mode(&mut app), Some(WindowMode::Windowed), "every start is in a window");
+    press(&mut app, Press::Open);
+    frames(&mut app, 2);
+    let (at, _) = button(&mut app, FULLSCREEN_ROW);
+    touch(&mut app, TouchPhase::Started, at);
+    assert_eq!(window_mode(&mut app), Some(WindowMode::Windowed), "a browser refuses it so early");
+    touch(&mut app, TouchPhase::Ended, at);
+    assert!(matches!(window_mode(&mut app), Some(WindowMode::BorderlessFullscreen(_))));
+    press(&mut app, FULLSCREEN_ROW);
+    assert_eq!(window_mode(&mut app), Some(WindowMode::Windowed));
+}
+
+#[test]
+fn the_page_is_a_rail_or_the_whole_screen() {
+    let mut app = new_computer();
+    press(&mut app, Press::Open);
+    frames(&mut app, 2);
+    let panel = |app: &mut App| {
+        let world = app.world_mut();
+        let mut panels = world.query::<(&Name, &ComputedNode)>();
+        let page = panels.iter(world).find(|(name, _)| name.as_str() == "Settings page");
+        page.map(|(_, node)| node.size()).unwrap()
+    };
+    assert_eq!(panel(&mut app), Vec2::new(486.0, SCREEN.y));
+    press(&mut app, FULLSCREEN_ROW);
+    frames(&mut app, 2);
+    assert_eq!(panel(&mut app), SCREEN);
+}
+
+#[test]
+fn the_settings_open_on_the_first_start_and_go_back_to_it() {
+    let store = MemoryQualityStore::default();
+    let mut app = start(&store);
+    press(&mut app, Press::Open);
+    frames(&mut app, 2);
+    assert!(page_open(&app) && !words(&mut app).contains(&"Qualité de l’image".into()));
+    assert!(app.world().resource::<Time<Virtual>>().is_paused(), "no ride has started");
+    press(&mut app, Press::Close);
+    frames(&mut app, 2);
+    assert!(words(&mut app).contains(&"Qualité de l’image".into()));
+    assert_eq!(store.load(), None);
+    press(&mut app, Press::Close);
+    frames(&mut app, 2);
+    assert!(!asks_first(&app) && !app.world().resource::<Time<Virtual>>().is_paused());
+}
+
+#[test]
+fn a_device_without_a_choice_has_no_row_for_the_full_screen() {
+    let mut app = new_app();
+    tap(&mut app, KeyCode::Escape);
+    frames(&mut app, 2);
+    let world = app.world_mut();
+    let mut arrows = world.query::<(&Press, &ComputedNode)>();
+    let arrow = arrows.iter(world).find(|(press, _)| **press == FULLSCREEN_ROW);
+    assert_eq!(arrow.map(|(_, node)| node.size()), Some(Vec2::ZERO));
+    // From the picture to the look speed.
+    tap(&mut app, KeyCode::ArrowDown);
+    tap(&mut app, KeyCode::ArrowDown);
+    tap(&mut app, KeyCode::ArrowRight);
+    assert_eq!(app.world().resource::<LookSettings>().speed, 1.5);
 }
 
 #[test]
