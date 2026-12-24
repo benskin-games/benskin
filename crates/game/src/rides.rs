@@ -162,14 +162,13 @@ type Ridden = (With<Bike>, Without<OnStand>);
 /// Someone who waves gets on when the bike stops next to them. There is one seat, and nobody gets
 /// on during a chase, or without the driver.
 fn get_on(
-    mut commands: Commands,
+    (mut commands, mut taken): (Commands, MessageWriter<Taken>),
     places: Res<Places>,
     bike: Single<(Entity, &Transform, &LinearVelocity), Ridden>,
     seated: Query<(), With<Client>>,
     runners: Query<&Runner>,
     mut waving: Query<WhoWaves, Without<Bike>>,
     mut rides: Local<u64>,
-    mut taken: MessageWriter<Taken>,
 ) {
     let (bike, place, velocity) = *bike;
     let chasing = runners.iter().any(|runner| runner.end().is_none());

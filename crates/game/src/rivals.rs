@@ -95,8 +95,7 @@ type Riders<'w, 's> = Query<'w, 's, (Entity, &'static OtherRider, &'static Trans
 fn judge(
     mut taken: MessageReader<Taken>,
     bike: Single<(Entity, &Transform), With<Bike>>,
-    seated: Query<(), With<Client>>,
-    on_foot: Query<(), With<OnFoot>>,
+    (seated, on_foot): (Query<(), With<Client>>, Query<(), With<OnFoot>>),
     riders: Riders,
     mut bargained: Local<Vec<(Entity, Vec3)>>,
     mut respected: ResMut<Respected>,

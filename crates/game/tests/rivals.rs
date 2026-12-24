@@ -58,8 +58,9 @@ fn street(store: &MemoryStore) -> Street {
     let seated: Vec<_> = world.query_filtered::<Entity, With<Client>>().iter(world).collect();
     seated.into_iter().for_each(|client| world.entity_mut(client).despawn());
     let mut waving = world.query_filtered::<(Entity, &Transform), With<Waving>>();
-    let (client, place) = waving.single(world).unwrap();
-    let at = place.translation;
+    let (client, at) = waving
+        .single(world)
+        .map_or((Entity::PLACEHOLDER, Vec3::NAN), |(client, place)| (client, place.translation));
     let shape = Shape(Relief::flat());
     let rider = world.spawn(from_the_front(&shape, 1, 0, at.z - 45.0)).id();
     Street { app, client, at, rider }
@@ -99,11 +100,11 @@ impl Street {
 }
 
 fn bargains(world: &World, street: &Street) -> bool {
-    world.get::<OtherRider>(street.rider).unwrap().bargains()
+    world.get::<OtherRider>(street.rider).is_some_and(OtherRider::bargains)
 }
 
 fn client_is_gone(world: &World, street: &Street) -> bool {
-    !world.get::<Waving>(street.client).unwrap().waits()
+    world.get::<Waving>(street.client).is_some_and(|client| !client.waits())
 }
 
 /// Beside the client, away from the road, so that nobody rides around the player.

@@ -47,8 +47,7 @@ pub(super) fn contests(
 
 /// A rider who bargains talks the client out of the player's bike. A colleague does not.
 pub(super) fn bargains(
-    spoken: Res<Spoken>,
-    respected: Option<Res<Respected>>,
+    (spoken, respected): (Res<Spoken>, Option<Res<Respected>>),
     bike: Single<&Transform, With<Bike>>,
     seated: Query<(), With<Client>>,
     riders: Query<(Entity, &OtherRider, &Transform)>,
