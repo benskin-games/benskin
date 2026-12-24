@@ -19,6 +19,7 @@ the same on all of them.
 
 On `low`, the people, the animals and the handcart that cross the street are plain shapes beyond 40
 metres. Nearer, light copies with about half the triangles show everyone but the goats and the cart.
+The officers and the bandit are models from 50 metres, before they ask the player to stop.
 The other tiers always draw the whole models.
 
 Each building, tree and pole has three looks: its whole model, its main parts, and its largest parts.
