@@ -6,12 +6,13 @@ use benskin::{
     SimulationPlugin,
     bike::{Bike, Controls},
     camera::CameraMode,
+    first_start::FirstStartPlugin,
     ground::Shape,
     hud::{HintWordsPlugin, HudPlugin},
     look::{Captured, LookPlugin, LookSettings, MemoryLookStore},
     mini_map::{Found, MiniMapPlugin},
     police::Check,
-    quality::{MemoryQualityStore, QualityChoice, QualityPlugin},
+    quality::{MemoryQualityStore, QualityChoice, QualityPlugin, QualityStore},
     settings::{SettingsPlugin, Spoken},
     settings_page::{Page, Press, SettingsPagePlugin},
     store::{MemoryStore, TextStore},
@@ -43,11 +44,16 @@ const SCREEN: Vec2 = Vec2::new(844.0, 390.0);
 
 /// The whole game but its window, on flat ground, with a bike that stands still.
 fn new_app() -> App {
-    app_with_map(MemoryStore::default())
+    app_with(MemoryQualityStore::default(), MemoryStore::default(), false)
 }
 
 /// The same, with the shortcuts of this store.
 fn app_with_map(map: MemoryStore) -> App {
+    app_with(MemoryQualityStore::default(), map, false)
+}
+
+/// The same, with the tier of this store. The first start only asks for one when `asks` is true.
+fn app_with(tier: MemoryQualityStore, map: MemoryStore, asks: bool) -> App {
     let mut app = App::new();
     app.add_plugins((MinimalPlugins, TransformPlugin, InputPlugin))
         .add_plugins((AssetPlugin::default(), ImagePlugin::default(), CameraPlugin))
@@ -61,7 +67,7 @@ fn app_with_map(map: MemoryStore) -> App {
             ViewPlugin,
             HudPlugin,
             LookPlugin::new(MemoryLookStore::default()),
-            QualityPlugin::new(MemoryQualityStore::default()),
+            QualityPlugin::new(tier),
             SettingsPlugin::new(MemoryStore::default()),
             SettingsPagePlugin,
             HintWordsPlugin,
@@ -69,6 +75,9 @@ fn app_with_map(map: MemoryStore) -> App {
         ))
         .insert_resource(TimeUpdateStrategy::ManualDuration(Duration::from_millis(16)))
         .insert_resource(Shape(Relief::flat()));
+    if asks {
+        app.add_plugins(FirstStartPlugin);
+    }
     let resolution = WindowResolution::new(SCREEN.x as u32, SCREEN.y as u32);
     app.world_mut().spawn((PrimaryWindow, Window { resolution, ..default() }));
     app.finish();
@@ -401,4 +410,48 @@ fn the_map_never_shows_the_police() {
     app.world_mut().spawn((check, Transform::from_xyz(7.0, 0.0, -60.0)));
     frames(&mut app, 5);
     assert_eq!(on_the_map(&mut app), before);
+}
+
+/// A start of the game that asks for a tier when `store` has none.
+fn start(store: &MemoryQualityStore) -> App {
+    app_with(store.clone(), MemoryStore::default(), true)
+}
+
+fn asks_first(app: &App) -> bool {
+    app.world().resource::<Page>().asks_first()
+}
+
+#[test]
+fn a_new_player_picks_a_tier_once_and_then_rides() {
+    let store = MemoryQualityStore::default();
+    let mut app = start(&store);
+    assert!(asks_first(&app));
+    assert!(app.world().resource::<Time<Virtual>>().is_paused());
+    press(&mut app, Press::Pick(Quality::High));
+    assert_eq!(app.world().resource::<QualityChoice>().0, Quality::High);
+    assert!(asks_first(&app), "the player may change their mind");
+    press(&mut app, Press::Close);
+    frames(&mut app, 2);
+    assert!(!asks_first(&app) && !app.world().resource::<Time<Virtual>>().is_paused());
+    assert!(!words(&mut app).iter().any(|text| text == "Jouer"), "the screen is still there");
+    assert_eq!(store.load(), Some(Quality::High));
+    assert!(!asks_first(&start(&store)));
+}
+
+#[test]
+fn one_key_keeps_the_suggested_tier() {
+    let store = MemoryQualityStore::default();
+    let mut app = start(&store);
+    tap(&mut app, KeyCode::Enter);
+    assert!(!asks_first(&app));
+    assert_eq!(store.load(), Some(Quality::Medium));
+}
+
+#[test]
+fn the_first_start_speaks_english_too() {
+    let mut app = start(&MemoryQualityStore::default());
+    assert!(words(&mut app).contains(&"Qualité de l’image".into()));
+    press(&mut app, Press::OtherLanguage);
+    frames(&mut app, 2);
+    assert!(words(&mut app).contains(&"Picture quality".into()));
 }

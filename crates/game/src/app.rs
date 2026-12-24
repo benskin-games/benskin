@@ -11,6 +11,7 @@ use bevy::{
 
 use crate::{
     add_game_plugins, daylight,
+    first_start::FirstStartPlugin,
     hud::HintWordsPlugin,
     look::{self, LookPlugin},
     mini_map::{self, MiniMapPlugin},
@@ -52,6 +53,7 @@ pub fn main() -> AppExit {
         SettingsPlugin::new(settings::platform_store()),
         SettingsPagePlugin,
         HintWordsPlugin,
+        FirstStartPlugin,
         MiniMapPlugin::new(mini_map::platform_store()),
     ));
     if let Some(hour) = daylight::asked_hour() {
