@@ -52,6 +52,16 @@ beyond 40 metres. Nearer, light copies with about half the triangles show everyo
 the cart. The officers and the bandit are models from 50 metres, before they ask the player to stop.
 The other levels always draw the whole models.
 
+Sellers, grill cooks, night guards, a bike owner and the mechanic work beside the street. Each level
+shows only the nearest of them:
+
+| Level | People at work at once | Up to |
+|---|---|---|
+| Least and Light | 2 | 24 m |
+| Medium | 4 | 60 m |
+| Strong | 8 | 90 m |
+| Full | 12 | 120 m |
+
 Each building, tree and pole has three looks: its whole model, its main parts, and its largest parts.
 The level says from how far each one shows:
 
