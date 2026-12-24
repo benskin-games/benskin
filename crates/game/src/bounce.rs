@@ -14,6 +14,7 @@ use bevy::{
 
 use crate::{
     daylight::Daylight,
+    mirror::BothCameras,
     sky::{LATERITE_DUST, StreetLight},
 };
 
@@ -44,13 +45,13 @@ pub(crate) fn make(mut commands: Commands, images: Option<ResMut<Assets<Image>>>
     commands.insert_resource(Bounce(images.add(cube())));
 }
 
-/// Gives the light to the camera, which lights all that it sees with it, and keeps it as strong as
-/// the ground is bright.
+/// Gives the light to both cameras, which light all that they see with it, so a wall is as bright in
+/// the water as above it. Keeps the light as strong as the ground is bright.
 pub(crate) fn light_from_below(
     mut commands: Commands,
     bounce: Option<Res<Bounce>>,
     street: Res<StreetLight>,
-    mut cameras: Query<(Entity, Option<&mut EnvironmentMapLight>), With<Camera3d>>,
+    mut cameras: Query<(Entity, Option<&mut EnvironmentMapLight>), BothCameras>,
 ) {
     let Some(bounce) = bounce else { return };
     let intensity = COMES_BACK * Daylight::in_candelas(street.brightness());

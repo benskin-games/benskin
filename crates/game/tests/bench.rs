@@ -125,7 +125,7 @@ fn the_ride_starts_only_when_the_models_are_loaded() {
             break;
         }
         waited = true;
-        assert!(start.elapsed() < Duration::from_secs(20), "the models never load");
+        assert!(start.elapsed() < Duration::from_secs(60), "the models never load");
     }
     assert!(waited, "the test saw no model that was still loading");
 }

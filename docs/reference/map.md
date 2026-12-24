@@ -9,11 +9,11 @@ seed always gives the same map. `x` goes to the right and `z` goes back. The bik
 The town is one map without any loading. Each quarter has its own kind of streets, as in a real
 town: only the new one looks like a grid. `crates/sim/src/layout.rs` draws them.
 
-| Quarter | Where | Its streets |
-|---|---|---|
-| Old quarter | `x` from -510 to -190 | Winding. The seed bends the lanes, takes some away and leaves dead ends |
-| Centre | `x` from -190 to 190 | Mixed. Large streets are straight, and crooked lanes lie between them |
-| New quarter | `x` from 190 to 510 | A grid. Straight streets, well laid out and still of earth |
+| Quarter | Where | Its [ground](soils.md) | Its streets |
+|---|---|---|---|
+| Old quarter | `x` from -510 to -190 | Grey valley clay | Winding. The seed bends the lanes, takes some away and leaves dead ends |
+| Centre | `x` from -190 to 190 | Gravelly red laterite | Mixed. Large streets are straight, and crooked lanes lie between them |
+| New quarter | `x` from 190 to 510 | Red clay, freshly cut | A grid. Straight streets, well laid out and still of earth |
 
 All three go from `z` = -200 to 200. The heavy axis goes on through the new quarter.
 
@@ -22,8 +22,8 @@ All three go from `z` = -200 to 200. The heavy axis goes on through the new quar
 | Street | Quality | What stands there |
 |---|---|---|
 | Main street, `x` = 0 | 0.4 | Houses, with a shop or a bar here and there |
-| Heavy axis, `z` = -150 | 0.95 | Tall buildings and banks next to small shops |
-| Market street, `z` = 90 | 0.05 | Shops and bars side by side. The goods of the traders make the road narrow |
+| Heavy axis, `z` = -150 | 0.95 | Tall buildings, glass offices, banks and old trading houses next to small shops |
+| Market street, `z` = 90 | 0.05 | Shops, bars and market stands side by side. The goods of the traders make the road narrow |
 | Quiet lane, about `x` = -120 | 0.3 | Almost nobody. It bends three times |
 | Street of houses, `x` = 120 | 0.85 | Houses, close to each other |
 | Lane, from `z` = -30 | 0.1 | Houses |
@@ -31,7 +31,8 @@ All three go from `z` = -200 to 200. The heavy axis goes on through the new quar
 | Road out, `z` from -320 to -620 | 0.95 | Open land, and the hut of the police |
 | End of the road, `z` from -620 to -860 | 0.1 | Open land, where the next neighbourhood will start |
 
-The kiosk stands beside the crossroads, and the workshop beside the main street at `z` = -240. Both
+The kiosk stands beside the crossroads, across from a monument that shows from far away: the
+landmark of this neighbourhood. The workshop stands beside the main street at `z` = -240. Both
 are off the road. A client who runs away stays in the street where they jumped off.
 
 ## Where police checks stand
@@ -70,25 +71,46 @@ stand close and a villa takes more room. Every building looks at its street.
 
 | Thing | Where |
 |---|---|
-| Tables and chairs, or goods | On the ground of a bar or a shop, beside the road |
+| Tables and chairs, or goods | On the ground of a bar or a shop, right in front of it |
+| Booths that sell phone credit | Between the houses and the shops of the main street, the axis and the streets of the traders |
+| Market stands | Beside the streets of the traders, not on the road |
 | Goods of traders | On the road of the market street and the traders' lane |
 | Power poles | Along the streets without lamps, about every 38 metres, at least 3 metres from the goods of a trader |
 | Broken lamps | Opposite some poles, where traders sell |
-| Taxis, cars, minibuses, trucks | Beside the roads, never on them, and never within 14 metres of a crossing. Most stand on the heavy axis. None stands in the streets of the traders, where the goods leave no room |
+| Taxis, cars, hatchbacks, station wagons, pickups, minibuses, tricycles, trucks, dump trucks, tankers | Beside the roads, never on them, and never within 14 metres of a crossing. Most stand on the heavy axis. None stands in the streets of the traders, where the goods leave no room |
 | Trees, palms, banana plants, bushes | Behind and between the houses, most of them on the quiet street |
+| Rows of rooms to rent | Among the houses, most of them in the old quarter |
+| Scrapyards | On the quiet streets and beside the road out |
+| Washing on a line, pots on a fire | Beside one house in three, and in front of one kitchen in two |
 | Large signs | Beside the road out, where each part of it begins |
+| A large bus with a broken engine | Beside the road out, 75 metres from its start. A branch lies 13 metres behind it, to warn the other drivers |
+| Road works | Beside the heavy axis, near its end in the new quarter: two parts of a concrete wall, two cones and a sign before them |
+| Warning sign | Where the good road out ends |
 
-`crates/game/src/town_look.rs` says which models each of them is made of. No bank has a model yet: it
-is a house of two floors with a sign.
+`crates/game/src/town_look.rs` says which models each of them is made of, and where its light bulbs
+hang.
 
 Some kinds have several looks on the same ground. The `variant` of the building picks one:
 
 | Kind | Looks |
 |---|---|
 | `House` | Tin house, two plank houses, two earth brick houses |
-| `Villa` | Villa, or one of two brick houses with a veranda, always behind a wall with a gate |
+| `Villa` | Villa, or one of two brick houses with a veranda, always behind a wall with a gate. Two of the four looks have barbed wire, and one has a guard booth |
 | `TwoStorey` | House of two floors, or one of two wooden houses with a balcony |
+| `Rooms` | Two rows of rooms |
+| `TradingHouse` | Two old trading houses |
 | `Unfinished` | Empty frame, or one of two unfinished houses where people live on the ground floor |
+
+A parked vehicle has the paint of its model or one of its coats: another texture for the same mesh.
+The `variant` of the vehicle picks it, from the list in `crates/game/src/coats.rs`. Taxis are yellow.
+
+## Cars that drive
+
+A taxi, a minibus and a car drive slowly on the main roads: the main street, the road out and the
+heavy axis. They appear 155 metres from the bike and go away at 180 metres. They keep to the
+right and never overtake. A driver stops for anything solid in front of the car, and for people and
+animals on the road. A car of the heavy axis lets the main street go first. The rule is in
+`crates/sim/src/cars.rs`.
 
 ## Quality of a street
 

@@ -6,40 +6,45 @@ use benskin_sim::{map, tariffs::Tariffs, wallet::Wallet};
 use bevy::prelude::*;
 
 use crate::{
-    bike::{self, Bike},
+    bike::Bike,
+    busy::Paid,
     client::{Client, RideLost},
     ground::Shape,
+    on_foot::OnFoot,
     parts::Damage,
     runaway::{self, ChaseOver, Prices},
-    weather::{self, Day},
+    weather::{self, Day, DaysBefore},
 };
 
 /// Size of the kiosk, in metres.
 pub const KIOSK_SIZE: Vec3 = Vec3::new(2.4, 2.4, 1.8);
 /// Where the kiosk is on the ground, in metres.
 pub const KIOSK: Vec2 = Vec2::new(map::KIOSK.0, map::KIOSK.1);
-/// The driver reaches the counter from this far around the middle of the kiosk, in metres.
-const COUNTER: f32 = 6.0;
-/// A bike slower than this has stopped, in metres per second.
+/// The driver on foot reaches a counter from this far around the middle of its building, in metres.
+const COUNTER: f32 = 3.2;
+/// A driver slower than this has stopped, in metres per second.
 const STOPPED: f32 = 0.5;
-/// How long the driver stops at the counter before the deposit, in seconds.
-const AT_THE_COUNTER: f32 = 2.0;
+/// How long he stands there before he is served, in seconds.
+const AT_THE_COUNTER: f32 = 1.0;
 
-/// How long the bike has stopped at a counter, in seconds.
+/// How long the driver on foot has stood at a counter, in seconds.
 #[derive(Default)]
 pub(crate) struct Stop(f32);
 
 impl Stop {
-    /// Whether the driver is served now, at a counter around this place on the ground. One stop
-    /// is served once.
+    /// Whether the driver is served now, at a counter around this place on the ground. Nobody is
+    /// served on the bike, and one stop is served once.
     pub(crate) fn is_served(
         &mut self,
-        (place, velocity): (&Transform, &LinearVelocity),
+        walker: Option<(&Transform, &LinearVelocity)>,
         counter: Vec2,
         seconds: f32,
     ) -> bool {
-        let there = place.translation.xz().distance(counter) < COUNTER + bike::SIZE.z / 2.0;
-        if !there || velocity.length() > STOPPED {
+        let stands = walker.is_some_and(|(place, velocity)| {
+            let there = place.translation.xz().distance(counter) < COUNTER;
+            there && velocity.length() < STOPPED
+        });
+        if !stands {
             self.0 = 0.0;
             return false;
         }
@@ -60,6 +65,12 @@ pub struct Purse {
 }
 
 impl Purse {
+    /// A purse that already holds this money.
+    #[must_use]
+    pub fn with(wallet: Wallet) -> Self {
+        Self { wallet, ..Self::default() }
+    }
+
     /// The money now.
     #[must_use]
     pub fn wallet(&self) -> Wallet {
@@ -107,7 +118,7 @@ impl Plugin for PursePlugin {
     fn build(&self, app: &mut App) {
         app.init_resource::<Purse>()
             .add_message::<Evening>()
-            .add_systems(Startup, build_the_kiosk)
+            .add_systems(Startup, build_the_kiosk.in_set(crate::Builds::Kiosk))
             .add_systems(
                 FixedUpdate,
                 (pay_for_a_lost_ride, take_the_fare_back, deposit, end_the_day)
@@ -157,15 +168,17 @@ fn take_the_fare_back(
 fn deposit(
     time: Res<Time>,
     prices: Res<Prices>,
-    bike: Single<(&Transform, &LinearVelocity), With<Bike>>,
+    walker: Option<Single<(&Transform, &LinearVelocity), With<OnFoot>>>,
     mut purse: ResMut<Purse>,
     mut clients: Query<&mut Client>,
     mut stop: Local<Stop>,
+    mut handed: MessageWriter<Paid>,
 ) {
-    if stop.is_served(*bike, KIOSK, time.delta_secs()) {
+    if stop.is_served(walker.map(|walker| *walker), KIOSK, time.delta_secs()) {
         let mut visit = None;
         purse.update(|wallet| visit = wallet.deposit(&prices.0));
         if let Some(visit) = visit {
+            handed.write(Paid);
             clients.iter_mut().for_each(|mut client| client.comfort_mut().wait(visit.delay));
             info!("the cash is on the phone now, for a fee of {} FCFA", visit.paid);
         }
@@ -180,7 +193,7 @@ pub(crate) fn end_the_day(
     mut bike: Single<&mut Damage, With<Bike>>,
     mut purse: ResMut<Purse>,
     mut evening: MessageWriter<Evening>,
-    mut days: Local<u64>,
+    mut days: ResMut<DaysBefore>,
 ) {
     let tariffs: &Tariffs = &prices.0;
     if day.second() < tariffs.time.day {
@@ -193,8 +206,8 @@ pub(crate) fn end_the_day(
     });
     evening.write(Evening { fee });
     info!("the day is over, and the owner takes {fee} FCFA");
-    *days += 1;
-    *day = weather::morning(weather::SEED + *days, tariffs);
+    days.0 = days.0.saturating_add(1);
+    *day = weather::morning_after(days.0, tariffs);
 }
 
 #[cfg(test)]

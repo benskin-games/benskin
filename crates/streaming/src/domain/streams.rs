@@ -331,6 +331,12 @@ impl Streams {
             .sum()
     }
 
+    /// Follows other limits from the next plan on. A texture that no longer fits shrinks then.
+    /// The smallest size stays as it was, because every texture already holds it.
+    pub fn set_settings(&mut self, settings: Settings) {
+        self.settings = Settings { smallest: self.settings.smallest, ..settings };
+    }
+
     /// The settings these textures follow.
     #[must_use]
     pub fn settings(&self) -> &Settings {

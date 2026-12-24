@@ -14,9 +14,12 @@ use bevy::prelude::*;
 
 use crate::{
     bike::{self, Bike, Motorbike},
+    cars::{self, Car},
     client::Client,
     ground::{Shape, Town},
+    on_foot::OnFoot,
     parts::Obstructs,
+    stir::Wades,
     street,
 };
 
@@ -145,6 +148,7 @@ pub fn add_party(commands: &mut Commands, shape: &Shape, kind: Kind, seed: u64, 
             crosser,
             place(shape, member, z).with_rotation(Quat::from_rotation_y(PI)),
             Visibility::Hidden,
+            wades(who),
         ));
         if who.is_solid() {
             let [length, height, width] = who.size();
@@ -158,6 +162,19 @@ pub fn add_party(commands: &mut Commands, shape: &Shape, kind: Kind, seed: u64, 
         bodies.push(body.id());
     }
     commands.spawn((Name::new("Crossing"), Crossing { party, z, bodies, near: false })).id()
+}
+
+/// How they stir the water that they cross. A wheel and a ball never leave the water.
+fn wades(who: Who) -> Wades {
+    let (strength, stride) = match who {
+        Who::Zebu => (0.55, 0.45),
+        Who::Handcart => (0.45, 0.2),
+        Who::Ball => (0.3, 0.2),
+        Who::Hen => (0.12, 0.15),
+        Who::Chick => (0.05, 0.1),
+        Who::Adult | Who::LeadingPupil | Who::Pupil | Who::Child | Who::Herder => (0.35, 0.5),
+    };
+    Wades { strength, stride }
 }
 
 /// Where a body is. Its middle is half its height above the ground.
@@ -184,6 +201,7 @@ fn seen(place: &Transform, velocity: Vec3, along: f32) -> rule::Bike {
 /// A bike far from the player has no physics, and nobody near the player sees it.
 pub(crate) type RealBike = (With<Motorbike>, Without<RigidBodyDisabled>, Without<Crosser>);
 type Seen = (&'static Transform, &'static LinearVelocity, Has<Bike>);
+type DrivingCars<'w, 's> = Query<'w, 's, (&'static Car, &'static Transform), Without<Crosser>>;
 type Body = (
     &'static mut Crosser,
     &'static mut Transform,
@@ -191,19 +209,20 @@ type Body = (
     Option<&'static mut LinearVelocity>,
 );
 
+type Walker = (With<OnFoot>, Without<Crosser>);
+
 /// Lets every party near the player act, and shows where everyone is.
 pub(crate) fn cross(
-    time: Res<Time>,
-    shape: Res<Shape>,
-    bikes: Query<Seen, RealBike>,
+    (time, shape): (Res<Time>, Res<Shape>),
+    (bikes, cars): (Query<Seen, RealBike>, DrivingCars),
+    walker: Option<Single<&Transform, Walker>>,
     mut crossings: Query<&mut Crossing>,
     mut bodies: Query<Body>,
     mut clients: Query<&mut Client>,
     mut scared: MessageWriter<Scared>,
 ) {
-    let Some(player) = bikes.iter().find(|bike| bike.2).map(|bike| bike.0.translation) else {
-        return;
-    };
+    let bike = || bikes.iter().find(|bike| bike.2).map(|bike| bike.0.translation);
+    let Some(player) = walker.map(|walker| walker.translation).or_else(bike) else { return };
     let seconds = time.delta_secs();
     for mut crossing in &mut crossings {
         let Crossing { party, z, bodies: ids, near } = &mut *crossing;
@@ -216,8 +235,11 @@ pub(crate) fn cross(
             continue;
         }
         let near_bikes = || bikes.iter().filter(|bike| bike.0.translation.x.abs() < ON_THE_STREET);
-        let seen: Vec<_> =
-            near_bikes().map(|(place, velocity, _)| seen(place, velocity.0, *z)).collect();
+        // The cars come last, so that the number of a bike stays the same.
+        let seen: Vec<_> = near_bikes()
+            .map(|(place, velocity, _)| seen(place, velocity.0, *z))
+            .chain(cars.iter().filter_map(|(car, place)| cars::seen(car, place, *z)))
+            .collect();
         if let Some(by) = party.step(&seen, seconds)
             && let Some((_, velocity, true)) = near_bikes().nth(by)
         {

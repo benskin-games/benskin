@@ -10,6 +10,7 @@ use bevy::prelude::*;
 use crate::{
     bike::{self, Bike},
     rides::Travels,
+    way_home::GotOff,
 };
 
 /// Size of a grey-box client, in metres.
@@ -103,6 +104,7 @@ impl Plugin for ClientPlugin {
     fn build(&self, app: &mut App) {
         app.add_message::<RideLost>()
             .add_message::<Bumped>()
+            .add_message::<GotOff>()
             .add_systems(PostStartup, seat_first_client)
             .add_systems(FixedUpdate, (feel_the_road.after(bike::drive), get_off).chain());
     }
@@ -141,13 +143,15 @@ pub(crate) fn feel_the_road(
 
 pub(crate) fn get_off(
     mut commands: Commands,
-    clients: Query<(Entity, &Client)>,
+    clients: Query<(Entity, &Client, Option<&Passenger>)>,
     mut lost: MessageWriter<RideLost>,
+    mut got_off: MessageWriter<GotOff>,
 ) {
-    for (entity, client) in &clients {
+    for (entity, client, who) in &clients {
         if client.mood() == Mood::WantsOff {
             commands.entity(entity).despawn();
             lost.write(RideLost);
+            got_off.write(GotOff { client: entity, who: who.copied(), to: None });
             info!("the client asked to get off: this ride is lost");
         }
     }

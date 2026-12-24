@@ -10,10 +10,12 @@ use benskin::{
     SimulationPlugin,
     bike_view::{BikeModel, BikeViewPlugin},
     props::{Bench, PropsViewPlugin},
-    textures::ModelTexturesPlugin,
+    quality::{MemoryQualityStore, QualityChoice, QualityPlugin},
+    textures::{ModelTexturesPlugin, TextureTier},
     view::ViewPlugin,
 };
-use benskin_streaming::plugin::StreamedTexture;
+use benskin_sim::quality::{Platform, Quality};
+use benskin_streaming::plugin::{StreamedTexture, TextureStreams};
 use bevy::{
     log::LogPlugin,
     prelude::*,
@@ -56,6 +58,7 @@ fn game(folder: &Path) -> App {
         BikeViewPlugin,
         PropsViewPlugin,
         ModelTexturesPlugin,
+        QualityPlugin::new(MemoryQualityStore::default()).on(Platform::Computer),
     ));
     app.finish();
     app.cleanup();
@@ -120,4 +123,18 @@ fn a_build_without_textures_keeps_those_of_the_models() {
     let parts = [parts::<BikeModel>(&mut app), parts::<Bench>(&mut app)].concat();
     fs::remove_dir_all(folder).unwrap();
     assert!(parts.iter().all(Option::is_none), "a part waits for a texture that no file holds");
+}
+
+#[test]
+fn textures_follow_the_quality_that_the_player_picks_during_a_ride() {
+    let folder = assets("quality", None).unwrap();
+    let mut app = game(&folder);
+    let limits = [Quality::High, Quality::Low].map(|tier| {
+        app.world_mut().resource_mut::<QualityChoice>().tier = tier;
+        app.update();
+        app.world().resource::<TextureStreams>().config().settings
+    });
+    fs::remove_dir_all(folder).unwrap();
+    let expected = [TextureTier::High, TextureTier::Medium].map(|tier| tier.config().settings);
+    assert_eq!(limits, expected);
 }

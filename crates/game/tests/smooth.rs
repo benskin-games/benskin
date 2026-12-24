@@ -15,6 +15,7 @@ use benskin::{
     rides::Travels,
     runaway::{Flees, Runner},
     view::ViewPlugin,
+    way_home::{GotOff, WalksHome},
 };
 use benskin_sim::{crossing::Kind, relief::Relief};
 use bevy::{ecs::query::QueryFilter, input::InputPlugin, prelude::*, time::TimeUpdateStrategy};
@@ -92,6 +93,17 @@ fn someone_who_crosses_walks_in_every_frame() {
         }
     }
     unreachable!("nobody crossed");
+}
+
+#[test]
+fn a_client_who_got_off_walks_home_in_every_frame() {
+    let mut app = game();
+    let client = first::<With<Client>>(&mut app).unwrap();
+    app.world_mut().despawn(client);
+    app.world_mut().write_message(GotOff { client, who: None, to: None });
+    (0..10).for_each(|_| app.update());
+    let walker = first::<With<WalksHome>>(&mut app).unwrap();
+    assert_eq!(still_frames(&mut app, walker, 60), 0);
 }
 
 #[test]

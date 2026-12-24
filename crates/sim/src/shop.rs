@@ -3,7 +3,7 @@
 use crate::{
     Outcome,
     tariffs::{ShopTariffs, Tariffs},
-    wallet::Wallet,
+    wallet::{Pays, Wallet},
     weather::Weather,
 };
 
@@ -87,7 +87,7 @@ pub enum Refusal {
     /// The object is already fitted to the bike.
     #[error("already fitted")]
     AlreadyFitted,
-    /// The wallet holds less than the price.
+    /// The driver has less than the price in what he pays with.
     #[error("not enough money")]
     NotEnoughMoney,
 }
@@ -102,9 +102,10 @@ pub enum Refusal {
 /// # Errors
 ///
 /// Returns [`Refusal::AlreadyFitted`] when the object is fitted, and
-/// [`Refusal::NotEnoughMoney`] when the wallet holds less than the price.
+/// [`Refusal::NotEnoughMoney`] when the driver has less than the price in what he pays with.
 pub fn buy(
     item: Item,
+    pays: Pays,
     kit: &mut Kit,
     wallet: &mut Wallet,
     tariffs: &Tariffs,
@@ -113,10 +114,9 @@ pub fn buy(
         return Err(Refusal::AlreadyFitted);
     }
     let price = item.price(&tariffs.shop);
-    if wallet.total() < price {
+    if !wallet.spend(price, pays) {
         return Err(Refusal::NotEnoughMoney);
     }
-    wallet.pay(price);
     *kit = kit.with(item);
     Ok(Outcome { paid: price, delay: tariffs.time.shop_visit, ..Outcome::default() })
 }
@@ -137,7 +137,7 @@ mod tests {
         let mut wallet = Wallet { cash: price, mobile: 0 };
         let mut kit = Kit::default();
         assert_eq!(
-            buy(Item::Umbrella, &mut kit, &mut wallet, &tariffs),
+            buy(Item::Umbrella, Pays::Both, &mut kit, &mut wallet, &tariffs),
             Ok(Outcome { paid: price, delay: tariffs.time.shop_visit, ..Outcome::default() })
         );
         assert_eq!(wallet, Wallet { cash: 0, mobile: 0 });
@@ -151,7 +151,7 @@ mod tests {
         let mut wallet = Wallet { cash: price - 1, mobile: 0 };
         let mut kit = Kit::default();
         assert_eq!(
-            buy(Item::Umbrella, &mut kit, &mut wallet, &tariffs),
+            buy(Item::Umbrella, Pays::Both, &mut kit, &mut wallet, &tariffs),
             Err(Refusal::NotEnoughMoney)
         );
     }
@@ -163,7 +163,7 @@ mod tests {
         let wallet = Wallet { cash: price - 1, mobile: 0 };
         let mut refused_wallet = wallet;
         let mut kit = Kit::default();
-        assert!(buy(Item::Umbrella, &mut kit, &mut refused_wallet, &tariffs).is_err());
+        assert!(buy(Item::Umbrella, Pays::Both, &mut kit, &mut refused_wallet, &tariffs).is_err());
         assert_eq!(refused_wallet, wallet);
         assert_eq!(kit, Kit::default());
     }
@@ -175,7 +175,7 @@ mod tests {
             let mut kit = Kit::default();
             let price = item.price(&tariffs.shop);
             let mut wallet = Wallet { cash: price, mobile: 0 };
-            assert!(buy(item, &mut kit, &mut wallet, &tariffs).is_ok());
+            assert!(buy(item, Pays::Both, &mut kit, &mut wallet, &tariffs).is_ok());
             for other in Item::ALL {
                 assert_eq!(kit.has(other), other == item);
             }
@@ -188,9 +188,9 @@ mod tests {
         let price = Item::Umbrella.price(&tariffs.shop);
         let mut wallet = Wallet { cash: price, mobile: 0 };
         let mut kit = Kit::default();
-        assert!(buy(Item::Umbrella, &mut kit, &mut wallet, &tariffs).is_ok());
+        assert!(buy(Item::Umbrella, Pays::Both, &mut kit, &mut wallet, &tariffs).is_ok());
         assert_eq!(
-            buy(Item::Umbrella, &mut kit, &mut wallet, &tariffs),
+            buy(Item::Umbrella, Pays::Both, &mut kit, &mut wallet, &tariffs),
             Err(Refusal::AlreadyFitted)
         );
         assert_eq!(wallet, Wallet { cash: 0, mobile: 0 });
@@ -203,7 +203,7 @@ mod tests {
         let mut kit = Kit::default().with(Item::Padlock);
         let mut wallet = Wallet::default();
         assert_eq!(
-            buy(Item::Padlock, &mut kit, &mut wallet, &tariffs),
+            buy(Item::Padlock, Pays::Both, &mut kit, &mut wallet, &tariffs),
             Err(Refusal::AlreadyFitted)
         );
     }
@@ -214,7 +214,7 @@ mod tests {
         let price = Item::Finish.price(&tariffs.shop);
         let mut wallet = Wallet { cash: 0, mobile: price };
         let mut kit = Kit::default();
-        assert!(buy(Item::Finish, &mut kit, &mut wallet, &tariffs).is_ok());
+        assert!(buy(Item::Finish, Pays::Both, &mut kit, &mut wallet, &tariffs).is_ok());
         assert_eq!(wallet, Wallet { cash: 0, mobile: 0 });
     }
 
@@ -224,7 +224,7 @@ mod tests {
         let price = Item::Padlock.price(&tariffs.shop);
         let mut wallet = Wallet { cash: price / 2, mobile: price - price / 2 };
         let mut kit = Kit::default();
-        assert!(buy(Item::Padlock, &mut kit, &mut wallet, &tariffs).is_ok());
+        assert!(buy(Item::Padlock, Pays::Both, &mut kit, &mut wallet, &tariffs).is_ok());
         assert_eq!(wallet, Wallet { cash: 0, mobile: 0 });
     }
 
@@ -246,6 +246,18 @@ mod tests {
         let open = bare.with_grip(Kit::default().with(Item::Umbrella).grip(Weather::Rain));
         assert!(open.turn_rate(TOP_SPEED, 1.0) < 0.8 * bare.turn_rate(TOP_SPEED, 1.0));
         assert_eq!(open.turn_rate(3.0, 1.0), bare.turn_rate(3.0, 1.0));
+    }
+
+    #[test]
+    fn a_driver_who_pays_in_cash_keeps_his_mobile_money() {
+        let tariffs = tariffs();
+        let price = Item::Umbrella.price(&tariffs.shop);
+        let mut kit = Kit::default();
+        let mut wallet = Wallet { cash: price - 1, mobile: price };
+        let refused = buy(Item::Umbrella, Pays::Cash, &mut kit, &mut wallet, &tariffs);
+        assert_eq!(refused, Err(Refusal::NotEnoughMoney));
+        assert!(buy(Item::Umbrella, Pays::Phone, &mut kit, &mut wallet, &tariffs).is_ok());
+        assert_eq!(wallet, Wallet { cash: price - 1, mobile: 0 });
     }
 
     #[test]

@@ -2,7 +2,7 @@
 
 use bevy::{platform::time::Instant, prelude::*, render::renderer::RenderAdapterInfo, time::Real};
 
-use crate::{quality::QualityChoice, ui::SMALL};
+use crate::{photo::takes_pictures, quality::QualityChoice, settings_page::Page, ui::SMALL};
 
 const FRAME_BUDGET_MS: f32 = 16.7;
 const LOG_EVERY_SECONDS: f32 = 10.0;
@@ -107,9 +107,13 @@ fn show_readout(
     time: Res<Time<Real>>,
     info: Option<Res<RenderAdapterInfo>>,
     quality: Option<Res<QualityChoice>>,
-    readout: Single<(&mut Readout, &mut Text)>,
+    page: Option<Res<Page>>,
+    readout: Single<(&mut Readout, &mut Text, &mut Visibility)>,
 ) {
-    let (mut readout, mut text) = readout.into_inner();
+    let (mut readout, mut text, mut visibility) = readout.into_inner();
+    // Nothing lies over a picture.
+    let shown = if takes_pictures(page) { Visibility::Hidden } else { Visibility::Inherited };
+    visibility.set_if_neq(shown);
     let seconds = time.delta_secs();
     readout.seconds += seconds;
     readout.samples.push(seconds * 1000.0);

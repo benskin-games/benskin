@@ -14,21 +14,14 @@ crates/game/src/soup.rs
 crates/game/src/town_view.rs
 crates/game/src/view.rs
 crates/game/src/walking.rs
-crates/game/tests/riders.rs
 crates/game/tests/settings_page.rs
 crates/sim/src/crossing.rs
 crates/sim/src/day.rs
 crates/sim/src/map.rs
-crates/sim/src/relief.rs
-crates/sim/src/runaway.rs
-crates/sim/src/traffic.rs
 
 # These are over 400 lines only in a pull request that was open when the limit came.
-crates/game/src/counter_page.rs #154
 crates/game/src/lamps.rs #215
 crates/game/src/parts_view.rs #205
 crates/game/src/photo.rs #207
-crates/game/src/rider_models.rs #209
 crates/game/src/sound.rs #161
 crates/game/src/town_look.rs #156
-crates/sim/src/spots.rs #152

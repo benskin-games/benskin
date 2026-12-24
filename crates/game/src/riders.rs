@@ -18,11 +18,14 @@ use bevy::prelude::*;
 
 use crate::{
     bike::{self, Asked, Bike, Driven, Motorbike, Wobbling},
+    cars::Car,
     client::{self, Passenger},
     crossing::{self, Crossing},
     ground::{Shape, Town},
     hazard::{self, GOAT_SIZE, Goat, POTHOLE_SIZE, PUDDLE_SIZE, Pothole, Puddle},
+    headlamp::HeadlampSwitch,
     horn::Horn,
+    on_foot::{self, OnFoot, Player},
     street,
 };
 
@@ -116,6 +119,7 @@ pub struct Touched {
 
 /// Someone else on a moto-taxi.
 #[derive(Component)]
+#[require(HeadlampSwitch)]
 pub struct OtherRider {
     rider: Rider,
     choice: Choice,
@@ -376,9 +380,10 @@ fn wait_somewhere_else(
     shape: Res<Shape>,
     road: Res<RidersRoad>,
     lanes: Res<Lanes>,
-    player: Single<Place, (With<Bike>, Without<Waving>)>,
+    player: Player<Without<Waving>>,
     mut clients: Query<WhoIsNext>,
 ) {
+    let player = player.place();
     let road = road.now(player.translation.z);
     let driver = (player.translation.x, player.translation.z);
     for ((mut client, mut place, mut visibility), mut who) in &mut clients {
@@ -421,12 +426,12 @@ type Place = &'static Transform;
 fn come_near(
     mut commands: Commands,
     road: Res<RidersRoad>,
-    player: Single<Place, With<Bike>>,
+    player: Player,
     mut riders: Query<(Entity, &OtherRider, &Transform, &mut LinearVelocity, Has<Far>)>,
 ) {
-    let road = road.now(player.translation.z);
+    let road = road.now(player.place().translation.z);
     for (entity, rider, place, mut velocity, far) in &mut riders {
-        let near = NEAR.is_near(!far, place.translation.distance(player.translation))
+        let near = NEAR.is_near(!far, place.translation.distance(player.place().translation))
             && !rider.is_at_the_end(place, road);
         if near && far {
             velocity.0 = bike::heading(place) * rider.manner().pace();
@@ -445,17 +450,17 @@ fn start_again(
     traffic: Res<Traffic>,
     shape: Res<Shape>,
     road: Res<RidersRoad>,
-    player: Single<Place, (With<Bike>, Without<OtherRider>)>,
+    player: Player<Without<OtherRider>>,
     mut riders: Query<(Entity, &mut OtherRider, &mut Transform, &mut Visibility)>,
 ) {
-    let road = road.now(player.translation.z);
+    let road = road.now(player.place().translation.z);
     for (entity, mut rider, mut place, mut visibility) in &mut riders {
         if !rider.is_at_the_end(&place, road) {
             continue;
         }
         commands.entity(entity).insert((Far, Wobbling::default()));
         let start = if rider.towards > 0.0 { road.0 } else { road.1 };
-        let seen = (player.translation.z - start).abs() < OUT_OF_SIGHT;
+        let seen = (player.place().translation.z - start).abs() < OUT_OF_SIGHT;
         visibility.set_if_neq(if seen { Visibility::Hidden } else { Visibility::Inherited });
         if !seen {
             let OtherRider { towards, number, crossings, .. } = *rider;
@@ -479,7 +484,7 @@ fn slide(
     }
 }
 
-/// Another bike, as the street sees it.
+/// Another bike or a car, as the street sees it.
 struct Seen {
     entity: Entity,
     place: Vec3,
@@ -487,6 +492,8 @@ struct Seen {
     /// The direction it points to.
     ahead: Vec3,
     half_width: f32,
+    /// How much further than a bike it reaches along the street.
+    longer: f32,
     signals: Signals,
     honks: bool,
 }
@@ -506,6 +513,7 @@ fn look_around(
     mut nearby: ResMut<BikesNearby>,
     horn: Option<Res<Horn>>,
     bikes: Query<AnyBike, (With<Motorbike>, Without<Far>)>,
+    cars: Query<(Entity, &Car, Place)>,
 ) {
     let honks = horn.is_some_and(|horn| horn.is_heard());
     nearby.0.clear();
@@ -520,21 +528,39 @@ fn look_around(
             velocity: velocity.0,
             ahead,
             half_width: load.max(sideways * bike::SIZE.z / 2.0),
+            longer: 0.0,
             signals: rider.map(OtherRider::signals).unwrap_or_default(),
             // Only the player has a horn.
             honks: honks && rider.is_none(),
+        }
+    }));
+    nearby.0.extend(cars.iter().filter(|(_, car, _)| car.is_here()).map(|(entity, car, place)| {
+        let ahead = place.rotation * Vec3::Z;
+        let half = car.half();
+        // A car of the heavy axis crosses the street sideways.
+        let (half_width, half_length) =
+            if ahead.x.abs() > ahead.z.abs() { (half.y, half.x) } else { (half.x, half.y) };
+        Seen {
+            entity,
+            place: place.translation,
+            velocity: ahead * car.speed(),
+            ahead,
+            half_width,
+            longer: (half_length - bike::SIZE.z / 2.0).max(0.0),
+            signals: Signals::default(),
+            honks: false,
         }
     }));
 }
 
 /// Lets the riders whose turn it is choose their line, their speed and their signals.
 fn choose(
-    time: Res<Time>,
+    (time, bikes): (Res<Time>, Res<BikesNearby>),
     mut step: Local<u32>,
-    bikes: Res<BikesNearby>,
     mut riders: Query<Choosing, Without<Far>>,
     hazards: Hazards,
     crossings: Query<&Crossing>,
+    walker: Query<Place, With<OnFoot>>,
     clients: Query<(&Waving, Place)>,
 ) {
     *step = step.wrapping_add(1);
@@ -566,6 +592,12 @@ fn choose(
                 ahead: ahead(z),
                 half_width: member.who.size()[0] / 2.0,
             }))
+            .chain(walker.iter().map(|walker| Hazard {
+                kind: HazardKind::Person,
+                across: rider.across(walker.translation.x),
+                ahead: ahead(walker.translation.z),
+                half_width: on_foot::RADIUS,
+            }))
             .filter(|hazard| hazard.ahead.abs() < SEES)
             .collect();
         let others: Vec<_> = bikes
@@ -574,7 +606,7 @@ fn choose(
             .filter(|other| other.entity != entity)
             .map(|other| OtherBike {
                 across: rider.across(other.place.x),
-                ahead: ahead(other.place.z),
+                ahead: nearest_part(ahead(other.place.z), other.longer),
                 half_width: other.half_width,
                 speed: other.velocity.z * rider.towards,
                 faces_me: other.ahead.z * rider.towards < 0.0,
@@ -600,6 +632,11 @@ fn choose(
         let seconds = std::mem::take(&mut rider.since_choice);
         rider.choice = rider.rider.choose(&sight, seconds);
     }
+}
+
+/// Where a bike would be whose end is where that of a longer vehicle is.
+fn nearest_part(ahead: f32, longer: f32) -> f32 {
+    (ahead.abs() - longer).max(0.0).copysign(ahead)
 }
 
 /// Holds the handlebars between two choices.

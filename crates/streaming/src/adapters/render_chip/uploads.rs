@@ -21,7 +21,7 @@ use bevy::{
     },
 };
 
-use super::link::{FromRender, Job, ToRender, UploadCount};
+use super::link::{FromRender, Job, ToRender, UploadCount, UploadLimit};
 use crate::domain::upload::{Cursor, pieces_for_frame};
 
 /// Frames a texture may wait for Bevy to make it on the chip before it counts as refused.
@@ -34,7 +34,7 @@ pub struct Uploads {
     to_main: Mutex<Sender<FromRender>>,
     /// The most bytes written in one frame. A piece is at least one row of blocks, so a frame
     /// may pass this by one row.
-    pub bytes_per_frame: usize,
+    pub bytes_per_frame: UploadLimit,
     count: UploadCount,
     writing: Vec<Writing>,
 }
@@ -50,7 +50,7 @@ impl Uploads {
     #[must_use]
     pub fn new(
         link: (Receiver<ToRender>, Sender<FromRender>),
-        bytes_per_frame: usize,
+        bytes_per_frame: UploadLimit,
         count: UploadCount,
     ) -> Self {
         Self {
@@ -83,7 +83,7 @@ pub fn write_pieces(
     }
 
     let to_main = uploads.to_main.get_mut().unwrap_or_else(PoisonError::into_inner);
-    let mut left = uploads.bytes_per_frame;
+    let mut left = uploads.bytes_per_frame.get();
     let mut written = 0;
     uploads.writing.retain_mut(|writing| {
         let job = &writing.job;

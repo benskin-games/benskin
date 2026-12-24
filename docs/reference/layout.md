@@ -2,8 +2,8 @@
 
 | Path | Holds | Depends on |
 |---|---|---|
-| `crates/sim` | Rules of encounters, the map with its streets and buildings, the shape of the ground, how a bike rides, other moto-taxis, a touch between two bikes, what a hit does to a bench, people and animals who cross, potholes, puddles, goats, weather, client comfort, money, clients who flee, purchases, simulated days, the lines of the passengers, officers, bandits and runaway clients | No engine |
-| `crates/game` | App, bike, clients who get on, pay or flee, the purse and the kiosk, broken parts and the workshop, police checks, other moto-taxis, people and animals who cross, models of animals, passengers and pedestrians that walk, wait, wave, ride and run, with the things they hold, models of the houses, stalls and trees, uneven ground, the asphalt, earth, cracks and paint that it shows, tufts of grass and stones beside the roads, the ground and the town around the bike, speed bumps of asphalt and of rubber, street with potholes, puddles and goats, the bank at the edge of the ground, wooden bench that breaks, street lamps, bulbs of shops and stalls, the glow around them, model of the bike and how it moves, model of the driver on it, light of each hour, light that the ground sends back, sky with a pale horizon, rain, splashes, spray and dust, the water that shines on a wet street and on puddles, cameras, input, settings and their page, marks and hints for the thumbs, signs above the clients, texture limits of each tier, frame log | Bevy, Avian, `crates/sim`, `crates/streaming` |
+| `crates/sim` | Rules of encounters, the map with its streets, buildings and [kinds of earth](soils.md), the shape of the ground, how a bike rides, other moto-taxis, how fast the driver walks and runs, cars on the main roads, a touch between two bikes, what a hit does to a bench, people and animals who cross, animals at the puddles, potholes, puddles, goats, weather, client comfort, money, clients who flee, purchases, simulated days, the lines of the passengers, officers, bandits and runaway clients | No engine |
+| `crates/game` | App, bike, clients who get on, pay or flee, the purse and the kiosk, broken parts, the counter of the repair shop, what the game keeps between two starts, police checks, other moto-taxis, cars that drive, people and animals who cross, models of animals, passengers and pedestrians that walk, wait, wave, ride and run, with the things they hold, models of the houses, stalls and trees, uneven ground, the asphalt, earth, cracks and paint that it shows, tufts of grass and stones beside the roads, the ground and the town around the bike, speed bumps of asphalt and of rubber, street with potholes, puddles and goats, the bank at the edge of the ground, wooden bench that breaks, street lamps, switch of the headlamp, bulbs of shops and stalls, the glow around them, model of the bike and how it moves, model of the driver on it, the driver who gets off and walks, light of each hour, light that the ground sends back, sky with a pale horizon, rain, splashes, spray and dust, the water that shines on a wet street and on puddles, cameras, picture mode, input, settings and their page, marks and hints for the thumbs, signs above the clients, texture limits of each tier, frame log | Bevy, Avian, `crates/sim`, `crates/streaming` |
 | `crates/game/assets` | The clean models with the other coats of the zebu, and `SOURCES.txt`: where each one comes from. `just` adds [the font](#the-settings-page) | `benskin-assets` |
 | `crates/streaming` | [Texture streaming](texture-streaming.md), and what is near the viewer. Knows nothing about Benskin | Bevy |
 | `crates/bake` | The tool that turns each texture into every size, with BC7 and ETC2 encoders | Bevy, for PNG and KTX2 |
@@ -90,10 +90,13 @@ number from 7 to 22:
 | Gamepad left stick, pressed | Sound the horn. Hold it for a long one |
 | Gamepad right stick | Look around |
 | Gamepad right stick, pressed | Look back behind the bike |
+| E, or the upper button of a gamepad | Get off the bike once it has stopped, and get back on beside it |
+| R, or the left button of a gamepad | On foot beside the bike, [mend a small part](#repairs-at-the-roadside) |
 | N, not in release builds | Skip to the next change of weather |
 | H, not in release builds | Skip one hour, and go from the night back to the morning |
 | Escape or P, or Start on a gamepad | Open or close [the settings page](#the-settings-page). On the large map, Escape closes the map. On the first start, Select on a gamepad opens the page |
 | M, or up on the cross of a gamepad | Open or close [the large map](#the-map) |
+| F, or down on the cross of a gamepad | Only in the desktop game: stop the ride for [the picture mode](#the-picture-mode), or go back to it |
 | V, or Select on a gamepad | Go to the next [camera](#cameras). The game saves it |
 | F2 | Swap what the left and right thumbs do. The game saves it |
 | F3 | Change the look speed. The game saves it |
@@ -102,6 +105,14 @@ number from 7 to 22:
 | Both thumbs, landed together and at rest, when the bike has stopped | The bike waits one second, or as long as the hint to swap shows, then accelerates |
 | 1, 2, 3 | Pick the low, medium or high [quality tier](quality.md) |
 | F1 | Go to the next quality tier |
+
+On foot, these controls move the driver, and nothing else changes place on the screen:
+
+| Key | Action |
+|---|---|
+| Arrows, or W, A, S and D | Run that way, as seen by the camera |
+| Left Shift, held with them | Walk |
+| Left thumb, dragged, or the left stick | Walk that way. Further out, the driver runs |
 
 Looking around never changes where the bike goes. The camera glides around the bike at the same
 distance. Two seconds after the last look input, it comes back gently behind the moving bike.
@@ -124,6 +135,20 @@ stands near. Then people run across the road.
 The rule and its numbers are in `crates/sim/src/chase.rs`. The animals live beside the streets of the
 neighbourhood, never on the open road.
 
+## Animals at the puddles
+
+| Animal | At the water |
+|---|---|
+| Pig | Rolls in the mud in the middle, twice, then drinks |
+| Goat, dog, zebu | Drinks at the edge, for 6 to 12 seconds |
+
+About three puddles in ten have nobody. An animal waits beside the road and goes to the water when no
+bike comes for 9 seconds. It runs back before a bike is there. A bike that passes 2 m away or stands
+does not disturb it. Nobody rides over an animal, so these animals cost no money and break nothing.
+They stay beside the road when their puddle is dry.
+
+The rule and its numbers are in `crates/sim/src/watering.rs`.
+
 ## Cameras
 
 | Camera | Where it is |
@@ -135,6 +160,48 @@ neighbourhood, never on the open road.
 | From above | 16 m above |
 | Driver's eyes | Above the handlebar, with a wider picture. It leans a little with the bike |
 
+On foot, each camera follows the driver in place of the bike. The driver's eyes become the close-up.
+
+## The picture mode
+
+Only the desktop game has it: neither the browser version nor the Android app does. It stops the ride, and the
+player flies the camera around it. The button with a camera, under the one of the headlamp, opens it. The map, the
+money, the hints, the text bubbles and the faces above clients go away. When the player leaves, the ride goes on
+and the camera goes back to it.
+
+| Action | Keyboard and mouse | Gamepad |
+|---|---|---|
+| Turn | Drag with the left button | Right stick |
+| Move | Arrows, or W, A, S and D. With Left Shift, slowly | Left stick |
+| Go up or down | Space or C | Right or left trigger |
+| Zoom | Wheel, or + and - | Right or left bumper |
+| Take the picture | Enter | Lower button |
+| Hide the buttons, or show them again | B. A click also shows them | Left button |
+| Go back to the ride | F or Escape | Right button, or Start |
+
+The camera stays within 25 m of where it was, above the ground and in front of the walls. It passes through
+whatever moves, such as a rider.
+
+The picture is a PNG in the folder `Benskin`, inside the folder of the system for pictures. No picture replaces
+another.
+
+## The headlamp
+
+L switches the lamps of the player's bike. So does left on the cross of a gamepad, and the button
+under the one of the settings. The button blinks when it rains or is dark and the lamp is off.
+
+At nightfall the lamp turns on by itself, and in the morning it turns off. In the rain, the player must
+do it.
+
+Other riders turn theirs on in the rain and in the dark. One in seven has a lamp that does not work. A
+rider who keeps their line flashes the lamp when it is already on.
+
+## Repairs at the roadside
+
+Beside the bike, the driver mends a small part himself: the mudguard, the seat or the mirror. It is free,
+takes a few seconds for each part, and a client on board waits. A bent wheel and a broken headlamp need
+[the repair shop](#the-counter-of-the-repair-shop).
+
 ## What the bike can carry
 
 | Thing | What the player sees | What it does |
@@ -143,6 +210,32 @@ neighbourhood, never on the open road.
 | Luxurious finish | A red seat with a backrest, lamps that shine, and caps on the wheels | Nothing more yet |
 
 The game loads the model of a thing only when the bike has it.
+
+## The counter of the repair shop
+
+It opens when the driver, off his bike, has stood at the shop for one second, and it stops the ride. It
+opens once for each visit. The kiosk for mobile money serves him the same way, without a screen.
+After he pays, he counts the money for a few seconds before he can walk again. While the settings show, it waits until the player closes them.
+
+| What | How it works |
+|---|---|
+| Repair | Shows only when a part is broken. It repairs every part that the money can pay |
+| Umbrella, luxurious finish | Bought once, and [they stay on the bike](#what-the-bike-can-carry) |
+| Padlock | Not for sale until someone can steal a parked bike |
+| Pay in cash, pay by phone | Each one uses only its own money. A debt comes first |
+
+A finger or the mouse presses a card, then a way to pay. On a keyboard or a gamepad, left and right choose
+a card, and up and down a way to pay. Enter or the lower button pays, and Escape leaves. A client on
+board waits for each repair and each purchase.
+
+`check.png` and `padlock.png` in `crates/game/assets/icons` are the SVG icons of `benskin-assets`.
+`umbrella.png` and `finish.png` are its images `bike-umbrella` and `bike-luxury`, without their background.
+
+## What the game keeps between two starts
+
+The money, a debt included, the things on the bike, its broken parts, the number of the day and its hour.
+The game saves them when one of the first four changes, in the same place as
+[the quality tier](quality.md). The hour is there so that a new start does not skip the fee of the evening.
 
 ## The settings page
 
@@ -153,8 +246,8 @@ traffic pays for it. Before the first ride, the game waits.
 The page is a rail on the left, as high as the window, and the street stays in sight beside it. When
 the full screen is on, the page covers the whole screen.
 
-The page has two tabs, the settings and the dashboard. A press, Tab, or a shoulder button of a gamepad
-goes to the other one.
+The page has three tabs: the settings, the dashboard and the sound. A press, Tab, or a shoulder
+button of a gamepad goes to another one.
 
 | Row of the settings | Values |
 |---|---|
@@ -178,6 +271,14 @@ and the money show beside the page. A page that covers the screen has no room fo
 | Money position | Top, top left or bottom. It stays clear of the small map |
 | Thumb hints | Yes or no. The marks under the thumbs stay |
 | Faces | Yes or no, for the worried and the angry face above a client |
+
+The player hears each volume while they choose it.
+
+| Row of the sound | Values |
+|---|---|
+| Bike and voices | 0% to 100% |
+| Street and weather | 0% to 100% |
+| Bar radio | 0% to 100% |
 
 Up and down go to another row, and left and right change it. A finger or the mouse presses the
 arrows of a row. The game keeps each other choice in the same place as [the quality tier](quality.md).
@@ -256,16 +357,30 @@ past has to come back.
 
 The nine signs in `crates/game/assets/icons` are `icons/map-*.svg` of `benskin-assets`, drawn at 96
 by 96 pixels.
+`get-off.png` and `get-on.png` are the icons of the same names, at the same size.
 `money.png` is `icons/money.svg`, drawn at 64 by 64 pixels.
 The three `picture-*.png` beside them are drawings for [the first start](quality.md#pick-a-tier).
 
+## When a client gets off
+
+Whoever got off walks beside the road to the door nearest to the place they asked for, and goes
+inside. A client who got off because of the ride takes the nearest door. So does one who fled, once
+they are out of breath. Nobody vanishes in sight: the game only removes someone in the street more
+than 45 m from the bike and behind the camera. The door of each building is in
+`crates/game/src/town_look.rs`: a new model needs its own.
+
 ## On the screen
 
-The game draws one button, and the map.
+The game draws these buttons, and the map.
 
 | What | When |
 |---|---|
-| The button that opens the settings | At the top right, always but on the settings page. The first start has its own |
+| The button that opens the settings | At the top right, always but on the settings page and at the counter. The first start has its own |
+| The button of the headlamp | Under the one of the settings, while the player rides |
+| The button that opens the picture mode | Under the one of the headlamp, in the desktop game |
+| The button to get off | At the right, while the bike has stopped |
+| The button to get back on | At the same place, while the driver on foot is beside the bike |
+| The button to mend a small part | Under the button to get back on, while the driver can mend one |
 | A thin, light mark | Under each thumb that touches the screen |
 | Hints for the thumbs | Follow the last device used. Touch shows them under the thumbs. A gamepad shows them at rest. The keyboard shows none. They stop once the player has steered, accelerated and braked, or has used the keyboard. They come back when the game starts again |
 | The hint to swap the thumbs | Once, for three seconds, when the bike stops, the device is touch, and the player knows the other gestures |

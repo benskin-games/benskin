@@ -12,10 +12,11 @@ use benskin_sim::{
 };
 use bevy::{audio::Volume, prelude::*};
 
-use super::{Files, Quiet, SILENT, Sound, Volumes, ease, nearness};
+use super::{Files, Group, Quiet, SILENT, Sound, Volumes, ease, nearness};
 use crate::{
     bike::{self, Bike, Controls},
     ground::Town,
+    settings_page::Page,
     town::Built,
     weather::Day,
 };
@@ -216,9 +217,10 @@ fn change_the_tune(
     ));
 }
 
-/// The nearest bar decides how loud the radio is.
+/// The nearest bar decides how loud the radio is, unless the player tries its volume.
 fn listen(
     time: Res<Time<Real>>,
+    page: Option<Res<Page>>,
     (volumes, quiet): (Res<Volumes>, Res<Quiet>),
     bike: Option<Single<&Transform, With<Bike>>>,
     buildings: Query<(&Built, &Transform), Without<Bike>>,
@@ -229,7 +231,14 @@ fn listen(
     let nearest =
         bars.map(|(_, bar)| bar.translation.distance(bike.translation)).fold(f32::MAX, f32::min);
     let (mut radio, sink) = radio.into_inner();
-    let heard = if nearest < RADIO_HEARD { nearness(nearest) } else { 0.0 };
+    let tried = page.is_some_and(|page| page.tries() == Some(Group::Radio));
+    let heard = if tried {
+        1.0
+    } else if nearest < RADIO_HEARD {
+        nearness(nearest)
+    } else {
+        0.0
+    };
     radio.volume = ease(radio.volume, heard, ENGINE_FOLLOWS, time.delta_secs());
     let Some(mut sink) = sink else { return };
     let tune = TUNES[0];

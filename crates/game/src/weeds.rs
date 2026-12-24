@@ -14,6 +14,7 @@ use bevy::{
 use crate::{
     ground::{Shape, Town},
     ground_look::{GRASS, surface_color},
+    mirror::{Eye, not_mirrored},
     quality::QualityChoice,
     work::Work,
 };
@@ -112,7 +113,7 @@ fn grow_and_go(
     mut commands: Commands,
     (field, shape, town): (Res<Field>, Res<Shape>, Res<Town>),
     choice: Option<Res<QualityChoice>>,
-    camera: Single<&Transform, With<Camera3d>>,
+    camera: Single<&Transform, Eye>,
     mut squares: ResMut<Squares>,
 ) {
     let level = choice.map_or(Level::Least, |choice| choice.level());
@@ -173,7 +174,7 @@ fn show(
     square.remove::<Growing>();
     if let Some(mesh) = work.finish() {
         let material = MeshMaterial3d(field.material.clone());
-        square.insert((Mesh3d(meshes.add(mesh)), material, NotShadowCaster));
+        square.insert((Mesh3d(meshes.add(mesh)), material, NotShadowCaster, not_mirrored()));
     }
 }
 

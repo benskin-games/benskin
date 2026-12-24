@@ -1,0 +1,252 @@
+//! The models of the other riders, on their bikes and with their loads. Their arms and their heads
+//! show what they are about to do.
+//!
+//! The boxes of [`riders_view`](crate::riders_view) stand in for them until everything is loaded,
+//! and far away at the lightest level.
+
+mod bikes;
+mod signals;
+
+use std::f32::consts::FRAC_PI_2;
+
+use benskin_sim::traffic::Manner;
+use bevy::{app::AnimationSystems, prelude::*, transform::TransformSystems};
+
+use self::{
+    bikes::{Bikes, Files, Paint, WHEEL_RADIUS, build_bikes, load},
+    signals::{find_the_limbs, signal},
+};
+use crate::{
+    bike,
+    bike_view::BETWEEN_THE_AXLES,
+    client::Passenger,
+    headlamp::HeadlampSwitch,
+    quality::QualityChoice,
+    riders::{OtherRider, load_behind},
+    riders_view::{BIKE_COLORS, SIGNAL_GLOW, flashes},
+    walking::{CARRIED, DrawnNear, Going, Keeps, Model, RIDE, STEER},
+};
+
+/// How near a rider is at the lightest level before their model shows, in metres.
+const NEAR: f32 = 10.0;
+/// The same with a goat, which is a second model.
+const NEAR_WITH_A_GOAT: f32 = 6.0;
+
+/// The middle of the clip [`STEER`], where the handlebar is straight, in seconds.
+const STRAIGHT: f32 = 0.5;
+/// Who sits behind a rider with three clients, and how far behind the middle of the bike, in metres.
+const CLIENTS: [(Passenger, f32); 3] =
+    [(Passenger::LateStudent, 0.46), (Passenger::Grandfather, 0.74), (Passenger::GoatOwner, 1.0)];
+/// Height of the feet of a goat on a lap, above the ground, in metres.
+const LAP: f32 = 0.72;
+
+/// Who rides one of the other moto-taxis.
+#[derive(Debug, Clone, Copy, PartialEq, Eq, Hash)]
+pub enum RiderKind {
+    /// In the shirt of a football team.
+    Football,
+    /// The rival, always faster.
+    Rival,
+    /// A woman.
+    Woman,
+    /// An old man who rode all his life.
+    Elder,
+}
+
+impl RiderKind {
+    /// Every kind.
+    pub const ALL: [Self; 4] = [Self::Football, Self::Rival, Self::Woman, Self::Elder];
+
+    /// The rider with this number. The same rider has another colour of bike four numbers later.
+    fn of(number: u32) -> Self {
+        let number = number as usize;
+        Self::ALL[(number + number / BIKE_COLORS.len()) % Self::ALL.len()]
+    }
+
+    pub(crate) fn name(self) -> &'static str {
+        match self {
+            Self::Football => "rider-football",
+            Self::Rival => "rider-rival",
+            Self::Woman => "rider-woman",
+            Self::Elder => "rider-elder",
+        }
+    }
+}
+
+/// Shows the models of the other riders. It needs `WalkingPlugin` and `RidersViewPlugin`.
+pub struct RiderModelsPlugin;
+
+impl Plugin for RiderModelsPlugin {
+    fn build(&self, app: &mut App) {
+        app.add_systems(Startup, load)
+            .add_systems(
+                Update,
+                (
+                    build_bikes.run_if(resource_exists::<Files>),
+                    (dress, choose_the_bike).chain().run_if(resource_exists::<Bikes>),
+                    find_the_limbs,
+                    turn_wheels,
+                    shine,
+                ),
+            )
+            .add_systems(
+                PostUpdate,
+                signal.after(AnimationSystems).before(TransformSystems::Propagate),
+            );
+    }
+}
+
+/// The bike of a rider, below the model of the rider.
+#[derive(Component)]
+struct Ridden(Paint);
+
+/// A wheel that turns.
+#[derive(Component)]
+struct Wheel;
+
+/// The glass of the headlamp, while it says "I keep my line".
+#[derive(Component)]
+struct Lit;
+
+/// This rider has their models.
+#[derive(Component)]
+struct Dressed;
+
+/// At the lightest level, the models of this rider show up to this distance, in metres. Three clients
+/// are three more people: too many triangles for a slow phone.
+fn near(manner: Manner) -> f32 {
+    match manner {
+        Manner::ThreeClients => 0.0,
+        Manner::WithGoat => NEAR_WITH_A_GOAT,
+        Manner::WithMattress | Manner::Ordinary | Manner::Hurried => NEAR,
+    }
+}
+
+type HasBoxes = (With<Going>, Without<Dressed>);
+
+fn dress(
+    mut commands: Commands,
+    bikes: Res<Bikes>,
+    riders: Query<(Entity, &OtherRider), HasBoxes>,
+) {
+    for (entity, rider) in &riders {
+        let color = rider.number() as usize % BIKE_COLORS.len();
+        let paint = Paint { color, has_mattress: rider.manner() == Manner::WithMattress };
+        let Some([whole, _]) = bikes.looks.get(&paint) else { continue };
+        let ground = Transform::from_xyz(0.0, -bike::SIZE.y / 2.0, -BETWEEN_THE_AXLES);
+        let who = Model::Rider(RiderKind::of(rider.number()));
+        // The model of the rider looks towards `z`, and that of the bike towards `-x`.
+        let bike = Transform::from_rotation(Quat::from_rotation_y(FRAC_PI_2));
+        let look =
+            |mesh: &Handle<Mesh>| (Mesh3d(mesh.clone()), MeshMaterial3d(bikes.painted.clone()));
+        let wheel = |at| (Wheel, look(&bikes.wheel), Transform::from_translation(at));
+        let glass = (
+            (Lit, SIGNAL_GLOW),
+            Mesh3d(bikes.glass.clone()),
+            MeshMaterial3d(bikes.glowing.clone()),
+            Transform::from_translation(bikes.headlamp - Vec3::X * 0.06)
+                .with_rotation(Quat::from_rotation_y(FRAC_PI_2)),
+            Visibility::Hidden,
+        );
+        let ridden = (
+            Ridden(paint),
+            look(whole),
+            bike,
+            children![wheel(bikes.axles[0]), wheel(bikes.axles[1]), glass],
+        );
+        // Hidden until everyone on this bike is there.
+        let shown = |model: Model, clip, at, place: Transform| {
+            (model, Keeps { clip, at }, place, Visibility::Hidden)
+        };
+        let ahead = ground.with_rotation(who.ahead());
+        let mut body = commands.entity(entity);
+        body.insert((Dressed, DrawnNear(near(rider.manner()))))
+            .with_child((shown(who, STEER, Some(STRAIGHT), ahead), children![ridden]));
+        match rider.manner() {
+            Manner::ThreeClients => {
+                for (client, behind) in CLIENTS {
+                    let seat = ahead.with_translation(ground.translation + Vec3::Z * behind);
+                    body.with_child(shown(Model::Passenger(client), RIDE, Some(0.0), seat));
+                }
+            }
+            Manner::WithGoat => {
+                let lap = Vec3::new(0.0, ground.translation.y + LAP, load_behind(Manner::WithGoat));
+                let across = Transform::from_translation(lap)
+                    .with_rotation(Quat::from_rotation_y(FRAC_PI_2));
+                body.with_child(shown(Model::Goat, CARRIED, None, across));
+            }
+            Manner::WithMattress | Manner::Ordinary | Manner::Hurried => {}
+        }
+    }
+}
+
+/// The lightest level shows bikes with fewer triangles, in one piece with their wheels.
+fn choose_the_bike(
+    tier: Option<Res<QualityChoice>>,
+    bikes: Res<Bikes>,
+    mut ridden: Query<(&Ridden, &mut Mesh3d, &Children)>,
+    mut wheels: Query<&mut Visibility, With<Wheel>>,
+) {
+    let is_low = tier.is_some_and(|tier| tier.level().is_light());
+    for (ridden, mut mesh, children) in &mut ridden {
+        let Some(looks) = bikes.looks.get(&ridden.0) else { continue };
+        let look = &looks[usize::from(is_low)];
+        if mesh.0 != *look {
+            mesh.0 = look.clone();
+        }
+        let seen = if is_low { Visibility::Hidden } else { Visibility::Inherited };
+        for &child in children {
+            if let Ok(mut wheel) = wheels.get_mut(child) {
+                wheel.set_if_neq(seen);
+            }
+        }
+    }
+}
+
+/// The wheels turn as far as the bike went.
+fn turn_wheels(
+    riders: Query<&Going>,
+    parents: Query<&ChildOf>,
+    mut wheels: Query<(Entity, &InheritedVisibility, &mut Transform), With<Wheel>>,
+) {
+    for (wheel, _, mut place) in wheels.iter_mut().filter(|it| it.1.get()) {
+        let Some(going) = parents.iter_ancestors(wheel).find_map(|it| riders.get(it).ok()) else {
+            continue;
+        };
+        place.rotation = Quat::from_rotation_z(going.way / WHEEL_RADIUS);
+    }
+}
+
+fn shine(
+    time: Res<Time>,
+    riders: Query<(&OtherRider, &HeadlampSwitch)>,
+    parents: Query<&ChildOf>,
+    mut lamps: Query<(Entity, &mut Visibility), With<Lit>>,
+) {
+    for (lamp, mut look) in &mut lamps {
+        let shines = parents.iter_ancestors(lamp).find_map(|it| riders.get(it).ok());
+        let shines = shines.is_some_and(|(rider, headlamp)| {
+            rider.signals().light && flashes(headlamp.0, time.elapsed_secs())
+        });
+        look.set_if_neq(if shines { Visibility::Inherited } else { Visibility::Hidden });
+    }
+}
+
+#[cfg(test)]
+mod tests {
+    use super::*;
+
+    #[test]
+    fn neighbours_differ_in_their_look() {
+        for number in 0..16 {
+            assert_ne!(RiderKind::of(number), RiderKind::of(number + 1));
+        }
+    }
+
+    #[test]
+    fn a_rider_with_the_same_colour_of_bike_is_someone_else() {
+        for number in 0..4 {
+            assert_ne!(RiderKind::of(number), RiderKind::of(number + 4));
+        }
+    }
+}

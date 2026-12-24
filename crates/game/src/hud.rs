@@ -8,17 +8,23 @@ use std::f32::consts::TAU;
 
 use avian3d::prelude::LinearVelocity;
 use bevy::{
-    app::RunFixedMainLoopSystems, camera::CameraUpdateSystems, input::touch::Touches, prelude::*,
-    transform::TransformSystems, window::PrimaryWindow,
+    app::RunFixedMainLoopSystems,
+    camera::CameraUpdateSystems,
+    input::touch::{Touch, Touches},
+    prelude::*,
+    transform::TransformSystems,
+    window::PrimaryWindow,
 };
 
 use crate::{
     bike::{Bike, Controls},
     dashboard::Dashboard,
     look::Device,
+    mirror::{Eye, not_mirrored},
+    on_foot::{OnFoot, on_the_bike},
     settings_page::riding,
     sign::SignPlugin,
-    touch::Halves,
+    touch::{Halves, OnButtons},
     view::CREAM,
 };
 
@@ -123,7 +129,7 @@ pub struct HudPlugin;
 
 impl Plugin for HudPlugin {
     fn build(&self, app: &mut App) {
-        let config = GizmoConfig { depth_bias: -1.0, ..default() };
+        let config = GizmoConfig { depth_bias: -1.0, render_layers: not_mirrored(), ..default() };
         app.add_plugins(SignPlugin)
             .insert_gizmo_config(Overlay, config)
             .init_resource::<Halves>()
@@ -134,11 +140,18 @@ impl Plugin for HudPlugin {
             // After the input is read, and before the bike moves.
             .add_systems(
                 RunFixedMainLoop,
-                pinch.in_set(RunFixedMainLoopSystems::BeforeFixedMainLoop).run_if(riding),
+                pinch
+                    .in_set(RunFixedMainLoopSystems::BeforeFixedMainLoop)
+                    .run_if(riding)
+                    .run_if(on_the_bike),
             )
             .add_systems(
                 Update,
-                (swap_halves, (learn, time_swap_hint).chain().run_if(riding), fit_lines_to_screen),
+                (
+                    swap_halves,
+                    (learn, time_swap_hint).chain().run_if(riding).run_if(on_the_bike),
+                    fit_lines_to_screen,
+                ),
             )
             .add_systems(
                 PostUpdate,
@@ -189,14 +202,16 @@ impl Thumbs {
 /// Two thumbs that slide together swap the halves.
 fn pinch(
     time: Res<Time>,
-    touches: Res<Touches>,
+    (touches, on_buttons): (Res<Touches>, Option<Res<OnButtons>>),
     window: Single<&Window, With<PrimaryWindow>>,
     bike: Single<&LinearVelocity, With<Bike>>,
     mut thumbs: Local<Thumbs>,
     (mut controls, mut halves): (ResMut<Controls>, ResMut<Halves>),
     (mut learned, mut hint): (ResMut<Learned>, ResMut<SwapHint>),
 ) {
-    let fingers = fingers(&touches);
+    let on_buttons = on_buttons.as_ref().map_or(&[][..], |on_buttons| &on_buttons.fingers);
+    let riding = touches.iter().filter(|touch| !on_buttons.contains(&touch.id()));
+    let fingers: Vec<Finger> = riding.map(Finger::of).collect();
     if fingers.is_empty() {
         *thumbs = Thumbs::Lifted;
         return;
@@ -274,24 +289,31 @@ struct Finger {
     position: Vec2,
 }
 
+impl Finger {
+    fn of(touch: &Touch) -> Self {
+        Self { start: touch.start_position(), position: touch.position() }
+    }
+}
+
 fn fingers(touches: &Touches) -> Vec<Finger> {
-    touches
-        .iter()
-        .map(|touch| Finger { start: touch.start_position(), position: touch.position() })
-        .collect()
+    touches.iter().map(Finger::of).collect()
 }
 
 /// A line through these points of the screen.
 type Stroke = Vec<Vec2>;
+
+/// How fast the bike goes, and whether the driver is off it.
+type Ride<'w, 's> =
+    (Single<'w, 's, &'static LinearVelocity, With<Bike>>, Query<'w, 's, (), With<OnFoot>>);
 
 fn draw(
     mut gizmos: Gizmos<Overlay>,
     (touches, halves): (Res<Touches>, Res<Halves>),
     (device, learned, hint): (Res<Device>, Res<Learned>, Res<SwapHint>),
     dashboard: Res<Dashboard>,
-    bike: Single<&LinearVelocity, With<Bike>>,
+    (bike, walkers): Ride,
     window: Single<&Window, With<PrimaryWindow>>,
-    camera: Single<(&Camera, &GlobalTransform), With<Camera3d>>,
+    camera: Single<(&Camera, &GlobalTransform), Eye>,
 ) {
     let fingers = fingers(&touches);
     let (camera, place) = *camera;
@@ -300,12 +322,15 @@ fn draw(
     let in_front = |at: Vec2| Some(camera.viewport_to_world(place, at).ok()?.get_point(1.0));
     let marks = fingers.iter().map(|finger| ring(finger.position, MARK_RADIUS));
     let under_thumbs = if *device == Device::Touch { &fingers[..] } else { &[][..] };
-    let mut hints = if dashboard.hints && device.shows_hints() {
+    // The hints are about the bike.
+    let rides = walkers.is_empty();
+    let mut hints = if rides && dashboard.hints && device.shows_hints() {
         hints(*learned, *halves, under_thumbs, window.size())
     } else {
         Vec::new()
     };
-    if dashboard.hints && *device == Device::Touch && hint.shows(*learned, bike.length()) {
+    let teaches = rides && dashboard.hints && *device == Device::Touch;
+    if teaches && hint.shows(*learned, bike.length()) {
         hints.extend(swap_hint(window.size()));
     }
     for stroke in marks.chain(hints) {

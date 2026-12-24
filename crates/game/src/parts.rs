@@ -15,12 +15,13 @@ use crate::{
     bike::{self, Bike, Driven},
     client::Client,
     ground::{Ground, Shape},
-    purse::{self, Purse, Stop},
-    runaway::Prices,
+    purse,
 };
 
 /// Size of the workshop, in metres.
-pub const WORKSHOP_SIZE: Vec3 = Vec3::new(3.0, 2.6, 3.0);
+pub const WORKSHOP_SIZE: Vec3 = Vec3::new(4.28, 3.74, 5.8);
+/// How far its middle is behind the place where the driver stops, in metres.
+pub(crate) const WORKSHOP_BEHIND: f32 = 0.64;
 /// Where the workshop is on the ground, in metres.
 pub const WORKSHOP: Vec2 = Vec2::new(map::WORKSHOP.0, map::WORKSHOP.1);
 
@@ -44,7 +45,7 @@ pub struct Obstructs(pub Obstacle);
 
 /// The player's bike crashed hard enough to break something.
 #[derive(Message, Debug, Clone, Copy, PartialEq)]
-struct Crashed(Crash);
+pub(crate) struct Crashed(Crash);
 
 /// The player's bike hit something that is gone before [`crash`] looks for it.
 #[derive(Message, Debug, Clone, Copy, PartialEq)]
@@ -60,9 +61,9 @@ pub struct PartBroke(pub Part);
 
 /// Decides which hits break something.
 #[derive(Resource)]
-struct Luck(Rng);
+pub(crate) struct Luck(Rng);
 
-/// Breaks parts, and lets the player repair them.
+/// Breaks parts. `counter.rs` repairs them.
 pub struct PartsPlugin;
 
 impl Plugin for PartsPlugin {
@@ -71,20 +72,21 @@ impl Plugin for PartsPlugin {
             .add_message::<PartBroke>()
             .add_message::<Smashed>()
             .add_message::<Crashed>()
-            .add_systems(Startup, build_the_workshop)
+            .add_systems(Startup, build_the_workshop.in_set(crate::Builds::Workshop))
             // `drive` forgets how fast the bike came at an obstacle.
             .add_systems(FixedUpdate, crash.before(bike::drive))
-            .add_systems(FixedUpdate, (take_hits, repair).chain().after(purse::end_the_day));
+            .add_systems(FixedUpdate, take_hits.after(purse::end_the_day));
     }
 }
 
 fn build_the_workshop(mut commands: Commands, shape: Res<Shape>) {
     let Vec2 { x, y: z } = WORKSHOP;
+    let solid = Collider::cuboid(WORKSHOP_SIZE.x, WORKSHOP_SIZE.y, WORKSHOP_SIZE.z);
     commands.spawn((
         Name::new("Workshop"),
         Workshop,
         RigidBody::Static,
-        Collider::cuboid(WORKSHOP_SIZE.x, WORKSHOP_SIZE.y, WORKSHOP_SIZE.z),
+        Collider::compound(vec![(Vec3::NEG_X * WORKSHOP_BEHIND, Quat::IDENTITY, solid)]),
         Transform::from_xyz(x, shape.0.height(x, z) + WORKSHOP_SIZE.y / 2.0 - 0.1, z),
         Visibility::default(),
     ));
@@ -144,7 +146,8 @@ fn crash(
     }
 }
 
-fn take_hits(
+/// The bike feels the same jolts as the client.
+pub(crate) fn take_hits(
     time: Res<Time>,
     mut damage: Single<&mut Damage, With<Bike>>,
     mut crashed: MessageReader<Crashed>,
@@ -166,26 +169,5 @@ fn take_hits(
                 info!("{crash:?} broke a part: {part:?}");
             }
         }
-    }
-}
-
-/// A client on board waits, as at the kiosk.
-pub(crate) fn repair(
-    time: Res<Time>,
-    prices: Res<Prices>,
-    bike: Single<(&Transform, &LinearVelocity, &mut Damage), With<Bike>>,
-    mut purse: ResMut<Purse>,
-    mut clients: Query<&mut Client>,
-    mut stop: Local<Stop>,
-) {
-    let (place, velocity, mut damage) = bike.into_inner();
-    if !stop.is_served((place, velocity), WORKSHOP, time.delta_secs()) {
-        return;
-    }
-    let mut visit = None;
-    purse.update(|wallet| visit = damage.0.repair(wallet, &prices.0));
-    if let Some(visit) = visit {
-        clients.iter_mut().for_each(|mut client| client.comfort_mut().wait(visit.delay));
-        info!("the workshop repaired the bike for {} FCFA", visit.repair);
     }
 }

@@ -2,6 +2,17 @@
 
 use crate::{Outcome, tariffs::Tariffs};
 
+/// What the rider pays with.
+#[derive(Debug, Clone, Copy, PartialEq, Eq)]
+pub enum Pays {
+    /// Only the cash.
+    Cash,
+    /// Only the mobile money.
+    Phone,
+    /// The cash first, then the mobile money.
+    Both,
+}
+
 /// The rider's money, in FCFA.
 #[derive(Debug, Clone, Copy, Default, PartialEq, Eq)]
 pub struct Wallet {
@@ -16,6 +27,30 @@ impl Wallet {
     #[must_use]
     pub fn total(self) -> i64 {
         self.cash + self.mobile
+    }
+
+    /// What the rider can spend this way. A debt comes first, so nobody spends more than they own.
+    #[must_use]
+    pub fn holds(self, pays: Pays) -> i64 {
+        let there = match pays {
+            Pays::Cash => self.cash,
+            Pays::Phone => self.mobile,
+            Pays::Both => self.total(),
+        };
+        there.min(self.total()).max(0)
+    }
+
+    /// Buys something at this price. Returns whether there was enough: if not, nothing changes.
+    pub fn spend(&mut self, price: i64, pays: Pays) -> bool {
+        if self.holds(pays) < price {
+            return false;
+        }
+        match pays {
+            Pays::Cash => self.cash -= price,
+            Pays::Phone => self.mobile -= price,
+            Pays::Both => self.pay(price),
+        }
+        true
     }
 
     /// Pays from cash first, then from mobile money. The balance may become a debt.
@@ -155,6 +190,29 @@ mod tests {
         let mut wallet = Wallet { cash: 300, mobile: 1_000 };
         wallet.pay(500);
         assert_eq!(wallet, Wallet { cash: 0, mobile: 800 });
+    }
+
+    #[test]
+    fn each_way_to_pay_touches_only_its_own_money() {
+        let wallet = Wallet { cash: 300, mobile: 1_000 };
+        let after = |price, pays| {
+            let mut wallet = wallet;
+            wallet.spend(price, pays).then_some(wallet)
+        };
+        assert_eq!(after(300, Pays::Cash), Some(Wallet { cash: 0, mobile: 1_000 }));
+        assert_eq!(after(301, Pays::Cash), None);
+        assert_eq!(after(1_000, Pays::Phone), Some(Wallet { cash: 300, mobile: 0 }));
+        assert_eq!(after(1_001, Pays::Phone), None);
+        assert_eq!(after(1_300, Pays::Both), Some(Wallet::default()));
+        assert_eq!(after(1_301, Pays::Both), None);
+    }
+
+    #[test]
+    fn a_debt_comes_before_a_purchase() {
+        let wallet = Wallet { cash: 900, mobile: -600 };
+        assert_eq!([Pays::Cash, Pays::Phone, Pays::Both].map(|it| wallet.holds(it)), [300, 0, 300]);
+        let ruined = Wallet { cash: 100, mobile: -600 };
+        assert_eq!(ruined.holds(Pays::Cash), 0);
     }
 
     #[test]

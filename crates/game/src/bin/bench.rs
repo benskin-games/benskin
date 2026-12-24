@@ -7,9 +7,12 @@ use benskin::{
     SimulationPlugin,
     bench::RidePlugin,
     bike::{Bike, Fitted},
+    bike_joined::BikeJoinedPlugin,
     bike_motion::BikeMotionPlugin,
     bike_view::BikeViewPlugin,
     breakage::BreakageViewPlugin,
+    cars::CarsPlugin,
+    cars_view::CarsViewPlugin,
     chase::ChasePlugin,
     chase_view::ChaseViewPlugin,
     clouds::CloudsViewPlugin,
@@ -18,6 +21,7 @@ use benskin::{
     daylight,
     driver_view::DriverViewPlugin,
     kit_view::KitViewPlugin,
+    on_foot_view::OnFootViewPlugin,
     parts_view::PartsViewPlugin,
     passenger_view::PassengerViewPlugin,
     police::PolicePlugin,
@@ -26,12 +30,15 @@ use benskin::{
     puffs::PuffsViewPlugin,
     purse_view::PurseViewPlugin,
     quality::{MemoryQualityStore, QualityPlugin, QualityStore},
+    rider_models::RiderModelsPlugin,
     riders::{RidersPlugin, Traffic},
     riders_view::RidersViewPlugin,
     runaway_view::RunawayViewPlugin,
     town_view::TownViewPlugin,
     view::ViewPlugin,
     walking::WalkingPlugin,
+    watering::WateringPlugin,
+    watering_view::WateringViewPlugin,
     weather::FirstHour,
     weeds::WeedsPlugin,
 };
@@ -78,7 +85,7 @@ fn bench() -> Result<AppExit, Box<dyn std::error::Error>> {
         .add_plugins((
             ViewPlugin,
             BikeViewPlugin,
-            BikeMotionPlugin,
+            (BikeMotionPlugin, BikeJoinedPlugin),
             BreakageViewPlugin,
             // One call takes 15 plugins at most.
             (TownViewPlugin, WeedsPlugin),
@@ -93,7 +100,7 @@ fn bench() -> Result<AppExit, Box<dyn std::error::Error>> {
             DriverViewPlugin,
             PassengerViewPlugin,
         ))
-        .add_plugins(KitViewPlugin);
+        .add_plugins((KitViewPlugin, OnFootViewPlugin));
     } else {
         app.add_plugins((MinimalPlugins, LogPlugin::default(), TransformPlugin));
     }
@@ -105,25 +112,29 @@ fn bench() -> Result<AppExit, Box<dyn std::error::Error>> {
     // With no picture too, so that the path of the ride stays the same.
     .add_observer(fit_everything);
     if riders > 0 {
-        app.add_plugins((RidersPlugin, PolicePlugin)).insert_resource(Traffic {
+        app.add_plugins((RidersPlugin, PolicePlugin, CarsPlugin)).insert_resource(Traffic {
             from_the_front: riders.div_ceil(2),
             same_way: riders / 2,
             ..default()
         });
         if has_picture {
-            app.add_plugins(RidersViewPlugin);
+            app.add_plugins((RidersViewPlugin, RiderModelsPlugin, CarsViewPlugin));
         }
     }
     if parties > 0 {
-        app.add_plugins((CrossingPlugin, ChasePlugin))
+        app.add_plugins((CrossingPlugin, ChasePlugin, WateringPlugin))
             .insert_resource(Crossings { parties, ..default() });
         if has_picture {
-            app.add_plugins((CrossingViewPlugin, ChaseViewPlugin));
+            app.add_plugins((CrossingViewPlugin, ChaseViewPlugin, WateringViewPlugin));
         }
     }
     if riders > 0 || parties > 0 {
         let mut scene = app.world_mut().resource_mut::<Scene>();
-        let police = if riders > 0 { ", and police checks on the street" } else { "" };
+        let police = if riders > 0 {
+            ", with police checks on the street and cars on the main roads"
+        } else {
+            ""
+        };
         let others = format!("{riders} other riders, {parties} parties who cross{police}");
         scene.notes = vec![format!("no chase, {others}")];
     }

@@ -12,6 +12,9 @@ use crate::{
     bike::Bike,
     client::{self, Client, RideLost},
     dashboard::Dashboard,
+    mirror::Eye,
+    photo::takes_pictures,
+    settings_page::Page,
     view::{BIKE_RED, CHARCOAL, CREAM, RIPE_PLANTAIN},
 };
 
@@ -99,11 +102,14 @@ fn give_signs(mut commands: Commands, faces: Res<Faces>, clients: Query<Entity, 
 
 fn show_moods(
     dashboard: Res<Dashboard>,
+    page: Option<Res<Page>>,
     clients: Query<(&Client, &Children)>,
     mut signs: Query<&mut Visibility, With<MoodSign>>,
 ) {
+    let hidden = takes_pictures(page);
     for (client, children) in &clients {
         let wanted = match client.mood() {
+            _ if hidden => Visibility::Hidden,
             Mood::Calm => Visibility::Hidden,
             Mood::Worried | Mood::WantsOff if dashboard.faces => Visibility::Inherited,
             Mood::Worried | Mood::WantsOff => Visibility::Hidden,
@@ -131,6 +137,7 @@ fn show_angry_faces(
         Name::new("Angry face"),
         AngryFace { seconds_left: ANGRY_SECONDS },
         FacesCamera,
+        Visibility::default(),
         Mesh3d(faces.angry.clone()),
         MeshMaterial3d(faces.material.clone()),
         Transform::from_translation(client::seat() + Vec3::Y * ABOVE),
@@ -140,9 +147,12 @@ fn show_angry_faces(
 fn take_angry_faces(
     mut commands: Commands,
     time: Res<Time>,
-    mut faces: Query<(Entity, &mut AngryFace)>,
+    page: Option<Res<Page>>,
+    mut faces: Query<(Entity, &mut AngryFace, &mut Visibility)>,
 ) {
-    for (entity, mut face) in &mut faces {
+    let shown = if takes_pictures(page) { Visibility::Hidden } else { Visibility::Inherited };
+    for (entity, mut face, mut visibility) in &mut faces {
+        visibility.set_if_neq(shown);
         face.seconds_left -= time.delta_secs();
         if face.seconds_left <= 0.0 {
             commands.entity(entity).despawn();
@@ -152,7 +162,7 @@ fn take_angry_faces(
 
 /// The faces are flat. The bike leans and turns under them.
 fn face_the_camera(
-    camera: Query<&Transform, (With<Camera3d>, Without<FacesCamera>)>,
+    camera: Query<&Transform, (Eye, Without<FacesCamera>)>,
     parents: Query<&GlobalTransform>,
     mut signs: Query<(&mut Transform, &ChildOf), With<FacesCamera>>,
 ) {

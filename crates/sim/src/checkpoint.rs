@@ -63,7 +63,7 @@ pub fn second_waits(roll: f32) -> bool {
 }
 
 /// Who is really standing at the checkpoint.
-#[derive(Debug, Clone, Copy, PartialEq, Eq)]
+#[derive(Debug, Clone, Copy, PartialEq, Eq, Hash)]
 pub enum Officer {
     /// Checks papers and lets the rider go.
     Honest,
@@ -105,6 +105,12 @@ pub struct Approach {
 }
 
 impl Approach {
+    /// Whether the officers watch the driver.
+    #[must_use]
+    pub fn is_watched(&self) -> bool {
+        self.watched
+    }
+
     /// The driver rides on for some seconds, `before` metres before the line and `aside` metres
     /// from the middle of the road towards the officer. Returns their answer once it is clear.
     pub fn ride(&mut self, before: f32, aside: f32, speed: f32, seconds: f32) -> Option<Response> {

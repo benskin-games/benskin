@@ -93,6 +93,11 @@ the server for a `.meta` file beside each texture.
 | `file_cache_bytes` | Bytes of dropped files kept for the next ask | 8 MB |
 | `root` | The folder of the files, under Bevy's asset folder | `textures` |
 
+When the player picks another quality, call `TextureStreams::set_limits` with the limits of the
+new tier. Textures grow or shrink to them from the next frame on. A size that is already on its
+way to the chip still arrives, so memory can stay over a smaller budget for a few frames. The
+smallest size, the folder and the format stay as they were at the start.
+
 ## How it is built
 
 The crate has ports and adapters. Each ring knows only the rings before it.
