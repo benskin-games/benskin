@@ -4,7 +4,10 @@
 use std::f32::consts::FRAC_PI_2;
 
 use avian3d::prelude::*;
-use benskin_sim::map::{BumpKind, SpeedBump};
+use benskin_sim::{
+    crash::Obstacle,
+    map::{BumpKind, SpeedBump},
+};
 use bevy::{
     asset::RenderAssetUsages,
     light::NotShadowCaster,
@@ -15,6 +18,7 @@ use bevy::{
 use crate::{
     ground::{Shape, Town},
     ground_look::PAINTED,
+    parts::Obstructs,
     view::{Earth, matte, show_slope},
 };
 
@@ -52,6 +56,7 @@ const BOLT: Color = Color::srgb_u8(0x77, 0x74, 0x72);
 
 /// A bump that shakes the passenger.
 #[derive(Component, Debug, Clone, Copy, PartialEq)]
+#[require(Obstructs(Obstacle::Road))]
 pub struct Bump(pub BumpKind);
 
 /// Puts the speed bumps of the map on the streets.
