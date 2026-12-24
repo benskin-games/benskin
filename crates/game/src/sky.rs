@@ -18,14 +18,13 @@ use crate::{
     lamps::LampsViewPlugin,
     quality::{self, QualityChoice},
     showers::Shower,
-    view::{self, CREAM, DRY_ROUGHNESS, Earth, Pools},
+    view::{self, CREAM, DRY_ROUGHNESS, Earth, Pools, SHEET_METAL},
     water::{Pool, Surface},
     weather::{Day, Wetness},
     wet::{FadesNear, InTheAir, Sheet, Wet},
 };
 
 // The approved colours, from `style/palette.toml` in the `benskin-assets` repository.
-const SHEET_METAL: Color = Color::srgb_u8(0x9f, 0xa8, 0xab);
 const ASPHALT: Color = Color::srgb_u8(0x4a, 0x4a, 0x4f);
 pub(crate) const LATERITE_DUST: Color = Color::srgb_u8(0xc9, 0x8b, 0x5e);
 
