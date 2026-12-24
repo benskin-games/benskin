@@ -214,6 +214,34 @@ fn the_lowest_tier_draws_lighter_zebus_and_a_lighter_pusher() {
     assert!(moves(&mut app, Who::Handcart, "mixamorig:LeftUpLeg"));
 }
 
+/// Asks again for the scene of each thing that hangs on a part of a model, as while its file loads.
+fn ask_again_for_what_they_hold(
+    parents: Query<&ChildOf>,
+    models: Query<(), With<Model>>,
+    mut held: Query<(Entity, &mut WorldAssetRoot), Without<Model>>,
+) {
+    for (thing, mut scene) in &mut held {
+        if parents.iter_ancestors(thing).any(|it| models.contains(it)) {
+            scene.set_changed();
+        }
+    }
+}
+
+/// The scene of the thing used to spawn on a hand that was gone, which stopped the game.
+#[test]
+fn a_new_quality_while_the_things_they_hold_still_load_keeps_the_game_running() {
+    let mut app = loaded();
+    app.add_systems(PreUpdate, ask_again_for_what_they_hold);
+    app.insert_resource(on_a_phone(Quality::Low));
+    let start = Instant::now();
+    while triangles(&mut app, Who::Zebu).iter().any(|&it| it == 0 || it > 1_500) {
+        assert!(start.elapsed() < LONGEST_LOAD, "a light model never came");
+        app.update();
+    }
+    (0..60).for_each(|_| app.update());
+    assert_eq!(count::<With<Shown>>(&mut app), 14);
+}
+
 #[test]
 fn the_legs_move_and_the_wheels_turn_when_they_cross() {
     let mut app = loaded();
