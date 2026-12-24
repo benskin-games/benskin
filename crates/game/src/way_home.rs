@@ -91,8 +91,7 @@ impl Plugin for WayHomePlugin {
 
 pub(crate) fn find_the_doors(mut commands: Commands, town: Res<Town>) {
     let doors = town.0.buildings().into_iter().filter_map(|building| {
-        let (aside, deep) = Look::of(building.kind, building.variant).door()?;
-        Some(Door::of(&building, aside, deep))
+        Door::of(&building, Look::of(building.kind, building.variant).door())
     });
     let around = |at: Vec2, size: Vec3| Area::around(at.into(), (size.x / 2.0, size.z / 2.0));
     let others =
