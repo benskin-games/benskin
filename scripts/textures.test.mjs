@@ -1,5 +1,6 @@
 import assert from "node:assert/strict";
 import { spawnSync } from "node:child_process";
+import { randomBytes } from "node:crypto";
 import { existsSync, mkdirSync, mkdtempSync, readFileSync, rmSync, writeFileSync } from "node:fs";
 import { tmpdir } from "node:os";
 import { dirname, join } from "node:path";
@@ -61,4 +62,20 @@ test("the browser size counts the 64 px textures as first load, and the bigger o
   assert.match(stdout, /bike\/64\.ktx2/);
   assert.doesNotMatch(stdout, /bike\/1024\.ktx2/);
   assert.match(stdout, /Loaded later.*1 textures, 5\.0 KB raw/);
+});
+
+test("the browser build fails over the limit for the first load, and over the limit in all", (t) => {
+  // Random bytes: they do not compress.
+  const noise = (megabytes) => randomBytes(megabytes * 1_000_000);
+  const heavyStart = run("web-size.mjs", folder(t, { "game.wasm": noise(51) }));
+  assert.equal(heavyStart.status, 1);
+  assert.match(heavyStart.stderr, /first load.*over the limit of 50\.0 MB/);
+  const texture = noise(126);
+  // Two textures in one format, and the first of them again in the other one, which adds nothing.
+  const heavyRide = run("web-size.mjs", folder(t, {
+    "assets/textures/bc7/a/1024.ktx2": texture, "assets/textures/bc7/b/1024.ktx2": texture, "assets/textures/etc2/a/1024.ktx2": texture,
+  }));
+  assert.equal(heavyRide.status, 1);
+  assert.match(heavyRide.stderr, /in all is 252\.\d MB, over the limit of 250\.0 MB/);
+  assert.doesNotMatch(heavyRide.stderr, /first load/);
 });
