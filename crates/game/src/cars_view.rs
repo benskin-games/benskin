@@ -3,6 +3,7 @@
 
 use std::f32::consts::TAU;
 
+use avian3d::prelude::TransformInterpolation;
 use bevy::{camera::visibility::VisibilityRange, light::NotShadowCaster, prelude::*};
 
 use crate::{cars::Car, sky::StreetLight, soup::Soup};
@@ -31,6 +32,8 @@ pub struct CarsViewPlugin;
 impl Plugin for CarsViewPlugin {
     fn build(&self, app: &mut App) {
         app.add_systems(Update, (give_lamps, light_the_lamps, roll).chain());
+        // The rule moves them 64 times a second. This shows them moving smoothly on a fast screen.
+        app.register_required_components::<Car, TransformInterpolation>();
     }
 }
 
