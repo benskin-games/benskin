@@ -669,7 +669,7 @@ mod tests {
     }
 
     fn triangles(mesh: &Mesh) -> usize {
-        mesh.indices().map_or(0, |order| order.len() / 3)
+        mesh.triangles().map_or(0, Iterator::count)
     }
 
     fn bounds(mesh: &Mesh) -> (Vec3, Vec3) {
