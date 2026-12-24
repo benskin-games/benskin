@@ -1,0 +1,133 @@
+//! Better copies of what people built, for the tiers that show them: the same shape in smaller
+//! triangles, which hold a softer shade, and then with more triangles where it is round.
+//!
+//! The game starts with the plain copies. The better ones come one by one while it runs, so nobody
+//! waits for them, and a tier that never shows them never makes them.
+
+use std::{collections::HashMap, sync::Arc};
+
+use benskin_sim::quality::Level;
+use bevy::prelude::*;
+
+use crate::{
+    finish::ModelDetail,
+    quality::{self, QualityChoice},
+    soup::Soup,
+    town_look::Look,
+    town_view::Detail,
+    work::Work,
+};
+
+/// Copies that other threads make at the same time. More would hold back the ground.
+const AT_ONCE: usize = 2;
+
+/// Which copy of a whole model shows.
+#[derive(Debug, Clone, Copy, PartialEq, Eq, Hash)]
+pub(crate) enum Grade {
+    Plain,
+    Fine,
+    Round,
+}
+
+impl Grade {
+    pub(crate) fn of(level: Level, asked: ModelDetail) -> Self {
+        if asked.is_round(level) {
+            Self::Round
+        } else if level.is_light() {
+            Self::Plain
+        } else {
+            Self::Fine
+        }
+    }
+}
+
+/// The better copies that are there, and what makes the others.
+#[derive(Resource)]
+pub(crate) struct Better {
+    plain: Vec<(Look, Arc<Soup>)>,
+    copies: HashMap<(Look, Grade), Handle<Mesh>>,
+    making: Vec<(Look, Grade, Work<Mesh>)>,
+}
+
+impl Better {
+    pub(crate) fn new(plain: impl IntoIterator<Item = (Look, Soup)>) -> Self {
+        let plain = plain.into_iter().map(|(look, soup)| (look, Arc::new(soup))).collect();
+        Self { plain, copies: HashMap::new(), making: Vec::new() }
+    }
+
+    /// The copy of this grade, when it is there.
+    pub(crate) fn copy(&self, look: Look, grade: Grade) -> Option<&Handle<Mesh>> {
+        self.copies.get(&(look, grade))
+    }
+
+    /// Starts on the next copies of this grade.
+    fn start(&mut self, grade: Grade) {
+        for (look, plain) in &self.plain {
+            if self.making.len() >= AT_ONCE {
+                return;
+            }
+            let is_new = !self.copies.contains_key(&(*look, grade))
+                && !self.making.iter().any(|it| (it.0, it.1) == (*look, grade));
+            if is_new {
+                let plain = plain.clone();
+                let work = Work::start(move || copy_of(&plain, grade).mesh());
+                self.making.push((*look, grade, work));
+            }
+        }
+    }
+}
+
+fn copy_of(plain: &Soup, grade: Grade) -> Soup {
+    match grade {
+        Grade::Plain => plain.clone(),
+        Grade::Fine => plain.finer(),
+        Grade::Round => plain.finer().rounder().rounder(),
+    }
+}
+
+/// Makes the copies that the tier shows, and shows each one as soon as it is there.
+pub(crate) fn improve(
+    choice: Option<Res<QualityChoice>>,
+    asked: Res<ModelDetail>,
+    mut better: ResMut<Better>,
+    mut meshes: ResMut<Assets<Mesh>>,
+    looks: Query<&Look>,
+    mut details: Query<(&Detail, &ChildOf, &mut Mesh3d)>,
+) {
+    let grade = Grade::of(quality::now(choice), *asked);
+    // One in each frame: a browser makes it right here.
+    if let Some(at) = better.making.iter().position(|(.., work)| work.is_ready()) {
+        let (look, made, work) = better.making.swap_remove(at);
+        let copy = meshes.add(work.finish());
+        better.copies.insert((look, made), copy.clone());
+        if made == grade {
+            for (_, _, mut mesh) in details.iter_mut().filter(|(detail, thing, _)| {
+                detail.0 == 0 && looks.get(thing.parent()) == Ok(&look)
+            }) {
+                mesh.0 = copy.clone();
+            }
+        }
+    }
+    if grade != Grade::Plain {
+        better.start(grade);
+    }
+}
+
+#[cfg(test)]
+mod tests {
+    use super::*;
+
+    #[test]
+    fn the_player_can_ask_for_more_or_less_than_the_level_gives() {
+        let round = |round| ModelDetail { round: Some(round), ..default() };
+        assert_eq!(Grade::of(Level::Light, ModelDetail::default()), Grade::Plain);
+        assert_eq!(Grade::of(Level::Light, round(true)), Grade::Round);
+        assert_eq!(Grade::of(Level::Full, round(false)), Grade::Fine);
+    }
+
+    #[test]
+    fn a_better_copy_has_more_triangles() {
+        let plain = Soup::boxed(Vec3::ZERO, Vec3::splat(4.0), [1.0; 4]);
+        assert!(copy_of(&plain, Grade::Fine).len() > plain.len());
+    }
+}

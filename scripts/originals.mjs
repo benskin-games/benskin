@@ -9,7 +9,7 @@ import { join } from "node:path";
 import { fileURLToPath } from "node:url";
 
 /** The models that stream their texture. The clouds are drawn without one. */
-export const STREAMED = ["bike", "prop-bench"];
+export const STREAMED = ["bike", "driver", "prop-bench"];
 
 const sources = join(import.meta.dirname, "../crates/game/assets/models/SOURCES.txt");
 
@@ -24,7 +24,7 @@ export function commitOf(text) {
   const commits = new Set(STREAMED.map((name) => found.get(`${name}.glb`)?.commit));
   const [commit] = commits;
   if (commits.size !== 1 || !commit) {
-    throw new Error(`SOURCES.txt must name one commit for ${STREAMED.join(" and ")}, not ${[...commits].join(", ")}`);
+    throw new Error(`SOURCES.txt must name one commit for ${STREAMED.join(", ")}, not ${[...commits].join(", ")}`);
   }
   return commit;
 }

@@ -1,0 +1,281 @@
+//! What makes the triangles look good up close: what each one is made of, the light that flows over
+//! round things, the shade in the corners, and more triangles where a tier has room for them.
+
+use std::collections::HashMap;
+
+use bevy::prelude::*;
+
+use super::{Part, SAME, Soup, Triangle};
+use crate::{
+    finish::{ROUND, Stuff},
+    patch, round,
+    shade::Tree,
+    smooth,
+};
+
+/// A smaller triangle than this may belong to something round, in square metres.
+const ROUND_FACE: f32 = 0.12;
+/// A crown has so few triangles that even its neighbours turn far away from each other, in radians.
+/// The two sides of one leaf turn further.
+const ROUND_LEAVES: f32 = 1.9;
+/// How far from its edge the light of a corner is measured, in metres.
+const INSIDE_THE_FACE: f32 = 0.03;
+/// Triangles are cut until no side is longer than this, in metres, unless they are narrow.
+const LONGEST_SIDE: f32 = 1.3;
+const WIDE_ENOUGH: f32 = 0.3;
+/// A long part is this many times longer than wide.
+const LONG: f32 = 1.5;
+/// A brown part narrower than this is a board or a post, in metres.
+const BOARD: f32 = 0.6;
+/// A painted part at least this wide is a wall, in metres.
+const WALL_WIDTH: f32 = 0.9;
+
+impl Part {
+    /// The direction in which it is longest.
+    fn longest_way(&self) -> Vec3 {
+        let middle = self.middle();
+        // Each step turns the guess towards the way in which the corners lie furthest apart.
+        let mut way = self.size().normalize_or(Vec3::Y);
+        for _ in 0..12 {
+            let corners = self.triangles.iter().flat_map(|it| it.corners);
+            let pull: Vec3 = corners.map(|it| (it - middle) * (it - middle).dot(way)).sum();
+            way = pull.normalize_or(way);
+        }
+        way
+    }
+
+    /// Its length along a direction.
+    fn length_along(&self, way: Vec3) -> f32 {
+        let along = || self.triangles.iter().flat_map(|it| it.corners).map(|it| it.dot(way));
+        along().fold(f32::MIN, f32::max) - along().fold(f32::MAX, f32::min)
+    }
+
+    /// The larger of its two other sides, once `way` is its length.
+    fn width_across(&self, way: Vec3) -> f32 {
+        let sides = way.any_orthonormal_pair();
+        self.length_along(sides.0).max(self.length_along(sides.1))
+    }
+
+    fn is_long(&self, way: Vec3) -> bool {
+        self.length_along(way) > LONG * self.width_across(way)
+    }
+}
+
+impl Soup {
+    /// Finds out what each part is made of, by its colour and its shape, lets the light flow over
+    /// the round ones, and darkens the corners that see little of the sky.
+    pub(crate) fn finished(&self, is_plant: bool) -> Self {
+        let mut all: Vec<Triangle> = Vec::with_capacity(self.len());
+        // For each triangle, whether it belongs to the crown of a plant and not to its trunk.
+        let mut in_a_crown: Vec<bool> = Vec::with_capacity(self.len());
+        for part in self.parts() {
+            let along = part.longest_way();
+            in_a_crown.resize(all.len() + part.triangles.len(), is_plant && !part.is_long(along));
+            all.extend(part.triangles.iter().map(|it| {
+                let normal = it.cross().normalize_or_zero();
+                let stuff = stuff_of(it.color, part.width_across(along));
+                // A sheet or a board says its own way. On all others, up is up.
+                let is_long = part.is_long(along) && matches!(stuff, Stuff::Sheet | Stuff::Wood);
+                let way = if is_long { along } else { Vec3::Y };
+                let on_the_face = way - normal * way.dot(normal);
+                let along = on_the_face.try_normalize().unwrap_or(normal.any_orthonormal_vector());
+                Triangle { stuff, along, ..*it }
+            }));
+        }
+        let corners: Vec<_> = all.iter().map(|it| it.corners).collect();
+        // The two slopes of a roof also turn little from one to the other, but they are large.
+        let most = |at: usize| match all[at].stuff {
+            Stuff::Leaves if in_a_crown[at] => ROUND_LEAVES,
+            _ if is_plant || all[at].cross().length() < ROUND_FACE => ROUND,
+            _ => 0.0,
+        };
+        let normals = smooth::normals(&corners, most);
+        for (triangle, normals) in all.iter_mut().zip(normals) {
+            triangle.normals = normals;
+        }
+        Self(all).lit()
+    }
+
+    /// The dark patch that it leaves on the ground.
+    pub(crate) fn patch(&self) -> Option<Mesh> {
+        patch::patch_under(&Tree::new(self.0.iter().map(|it| it.corners).collect()))
+    }
+
+    /// Darkens the corners that see little of the sky.
+    fn lit(mut self) -> Self {
+        let tree = Tree::new(self.0.iter().map(|it| it.corners).collect());
+        let mut known: HashMap<([u32; 3], [u32; 3]), f32> = HashMap::new();
+        for triangle in &mut self.0 {
+            let middle = triangle.corners.iter().sum::<Vec3>() / 3.0;
+            triangle.light = [0, 1, 2].map(|at| {
+                // Of a round thing, neighbours share the normal, and so the shade.
+                let (corner, normal) = (triangle.corners[at], triangle.normals[at]);
+                let key = [corner, normal].map(|it| it.to_array().map(f32::to_bits));
+                // Right on an edge, half of the rays would start inside the next wall.
+                let inside = corner + (middle - corner).clamp_length_max(INSIDE_THE_FACE);
+                *known.entry(key.into()).or_insert_with(|| tree.light_at(inside, normal))
+            });
+        }
+        self.blend_the_leaves();
+        self
+    }
+
+    /// A crown is painted light above and dark below, triangle by triangle. This turns the step
+    /// between two of them into a slow change.
+    fn blend_the_leaves(&mut self) {
+        let name = |corner: Vec3| (corner / SAME).round().as_ivec3();
+        let bright = |it: &Triangle| it.color[1].max(1e-3);
+        let is_round = |it: &&mut Triangle| {
+            it.stuff == Stuff::Leaves && it.normals[0].dot(it.cross().normalize_or_zero()) < 0.9999
+        };
+        let mut around: HashMap<IVec3, (f32, f32)> = HashMap::new();
+        for triangle in self.0.iter_mut().filter(is_round) {
+            for corner in triangle.corners {
+                let (sum, count) = around.entry(name(corner)).or_default();
+                *sum += bright(triangle);
+                *count += 1.0;
+            }
+        }
+        for triangle in self.0.iter_mut().filter(is_round) {
+            let own = bright(triangle);
+            for (light, corner) in triangle.light.iter_mut().zip(triangle.corners) {
+                let (sum, count) = around[&name(corner)];
+                *light *= sum / count / own;
+            }
+        }
+    }
+
+    /// The same shape with its round parts rounder: more triangles than the file has.
+    pub(crate) fn rounder(&self) -> Self {
+        let corners: Vec<_> = self.0.iter().map(|it| it.corners).collect();
+        let normals: Vec<_> = self.0.iter().map(|it| it.normals).collect();
+        let new = round::new_corners(&corners, &normals);
+        let pieces = self.0.iter().zip(&new).flat_map(|(old, new)| {
+            let place = |at: usize| {
+                let side = at.wrapping_sub(3);
+                let next = (side.wrapping_add(1)) % 3;
+                match new.get(side).copied().flatten() {
+                    Some(corner) => {
+                        let normal = old.normals[side] + old.normals[next];
+                        let light = old.light[side].midpoint(old.light[next]);
+                        (corner, normal.normalize_or(old.normals[side]), light)
+                    }
+                    None => (old.corners[at % 3], old.normals[at % 3], old.light[at % 3]),
+                }
+            };
+            round::pieces(new).into_iter().map(move |piece| {
+                let [a, b, c] = piece.map(place);
+                Triangle {
+                    corners: [a.0, b.0, c.0],
+                    normals: [a.1, b.1, c.1],
+                    light: [a.2, b.2, c.2],
+                    ..*old
+                }
+            })
+        });
+        Self(pieces.collect())
+    }
+
+    /// The same shape in smaller triangles, so that the shade at the foot of a wall stays there.
+    pub(crate) fn finer(&self) -> Self {
+        let mut fine = Vec::with_capacity(self.len() * 2);
+        let mut waiting: Vec<Triangle> = self.0.iter().rev().copied().collect();
+        while let Some(triangle) = waiting.pop() {
+            let [a, b, c] = triangle.corners;
+            let sides = [a.distance(b), b.distance(c), c.distance(a)];
+            let longest = (0..3).max_by(|&one, &other| sides[one].total_cmp(&sides[other]));
+            let first = longest.unwrap_or(0);
+            // Only its longest side: the triangle beyond it cuts the same one at the same place.
+            if sides[first] < LONGEST_SIDE || triangle.width() < WIDE_ENOUGH {
+                fine.push(triangle);
+                continue;
+            }
+            let [from, to, apex] = [0, 1, 2].map(|step| (first + step) % 3);
+            let halves = |keeps: usize, moves: usize| {
+                let mut half = triangle;
+                half.corners[moves] = triangle.corners[moves].midpoint(triangle.corners[keeps]);
+                half.normals[moves] = (triangle.normals[moves] + triangle.normals[keeps])
+                    .normalize_or(triangle.normals[moves]);
+                half
+            };
+            debug_assert!(apex != from && apex != to);
+            waiting.push(halves(from, to));
+            waiting.push(halves(to, from));
+        }
+        Self(fine).lit()
+    }
+}
+
+/// What a part of this colour is made of. `across` is the width of the part, in metres.
+fn stuff_of(color: [f32; 4], across: f32) -> Stuff {
+    let color = Srgba::from(LinearRgba::from_f32_array(color));
+    let Srgba { red, green, blue, .. } = color;
+    let most = red.max(green).max(blue);
+    let grey = 1.0 - red.min(green).min(blue) / most.max(1e-3);
+    if grey < 0.16 && blue >= red && (0.45..0.95).contains(&most) {
+        Stuff::Sheet
+    } else if grey < 0.28 && most < 0.78 && most > 0.3 {
+        Stuff::Concrete
+    } else if green > 1.15 * red && green > 1.15 * blue {
+        Stuff::Leaves
+    } else if across < BOARD
+        && red > green
+        && green > 0.4 * red
+        && green > blue
+        && grey > 0.08
+        && red < 0.95
+    {
+        Stuff::Wood
+    } else if across > WALL_WIDTH {
+        Stuff::Wall
+    } else {
+        Stuff::Plain
+    }
+}
+
+#[cfg(test)]
+mod tests {
+    use super::*;
+
+    const WHITE: [f32; 4] = [1.0; 4];
+
+    fn wall() -> Soup {
+        Soup::boxed(Vec3::Y * 2.0, Vec3::new(8.0, 4.0, 0.2), WHITE)
+    }
+
+    #[test]
+    fn a_wall_is_darker_at_its_foot_than_at_its_top() {
+        let fine = wall().finished(false).finer();
+        let light = |up: f32| {
+            let corners = fine.0.iter().flat_map(|it| it.corners.into_iter().zip(it.light));
+            let there = corners.filter(|(at, _)| (at.y - up).abs() < 0.01).map(|(_, light)| light);
+            there.fold(0.0, f32::max)
+        };
+        assert!(light(0.0) < 0.8 && light(4.0) > 0.95, "{} {}", light(0.0), light(4.0));
+    }
+
+    #[test]
+    fn a_finer_wall_stands_where_the_plain_one_does() {
+        let (plain, fine) = (wall(), wall().finer());
+        let area = |soup: &Soup| soup.0.iter().map(|it| it.cross().length()).sum::<f32>();
+        assert!(fine.len() > plain.len());
+        assert!((area(&plain) - area(&fine)).abs() < 0.01);
+    }
+
+    #[test]
+    fn a_flat_wall_gets_no_rounder() {
+        let plain = wall().finished(false);
+        assert_eq!(plain.rounder().len(), plain.len());
+    }
+
+    #[test]
+    fn colour_and_width_tell_what_a_part_is_made_of() {
+        let stuff =
+            |r, g, b, across| stuff_of(Color::srgb_u8(r, g, b).to_linear().to_f32_array(), across);
+        assert_eq!(stuff(0xa9, 0xb4, 0xb8, 1.0), Stuff::Sheet);
+        assert_eq!(stuff(0x8a, 0x62, 0x3c, 0.2), Stuff::Wood);
+        assert_eq!(stuff(0xe0, 0xb0, 0x30, 4.0), Stuff::Wall);
+        assert_eq!(stuff(0x4a, 0x86, 0x32, 1.0), Stuff::Leaves);
+        assert_eq!(stuff(0xc8, 0x36, 0x2b, 0.3), Stuff::Plain);
+    }
+}

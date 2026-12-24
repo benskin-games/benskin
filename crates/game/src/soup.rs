@@ -9,6 +9,10 @@ use bevy::{
     prelude::*,
 };
 
+use crate::finish::{PLACE, Stuff};
+
+mod finish;
+
 /// Corners closer than this are the same one, in metres.
 const SAME: f32 = 0.0005;
 /// Boxes closer than this touch each other, in metres.
@@ -31,6 +35,8 @@ const DOWN: f32 = 0.9;
 /// The narrow sides of a part have less than this share of its largest face.
 const NARROW: f32 = 0.25;
 
+/// How much of its light a corner loses that sees nothing of the sky.
+const DARKEST: f32 = 0.7;
 /// What nobody misses in a simpler look.
 #[derive(Debug, Clone, Copy, PartialEq)]
 pub(crate) enum Spare {
@@ -51,9 +57,18 @@ struct Triangle {
     normals: [Vec3; 3],
     /// Linear red, green, blue and opacity.
     color: [f32; 4],
+    /// The share of the light around that reaches each corner, from 0 to 1.
+    light: [f32; 3],
+    /// What it is made of, and which way its ribs or its grain run.
+    stuff: Stuff,
+    along: Vec3,
 }
 
 impl Triangle {
+    fn new(corners: [Vec3; 3], normals: [Vec3; 3], color: [f32; 4]) -> Self {
+        Self { corners, normals, color, light: [1.0; 3], stuff: Stuff::Plain, along: Vec3::Y }
+    }
+
     fn cross(&self) -> Vec3 {
         let [a, b, c] = self.corners;
         (b - a).cross(c - a) / 2.0
@@ -196,11 +211,11 @@ impl Soup {
         let (corners_of_all, _) = order.as_chunks::<3>();
         let triangles = corners_of_all.iter().map(|at| {
             let middle = at.iter().map(|&at| Vec2::from(places[at])).sum::<Vec2>() / 3.0;
-            Triangle {
-                corners: at.map(|at| Vec3::from(corners[at])),
-                normals: at.map(|at| Vec3::from(normals[at])),
-                color: color_at(middle),
-            }
+            Triangle::new(
+                at.map(|at| Vec3::from(corners[at])),
+                at.map(|at| Vec3::from(normals[at])),
+                color_at(middle),
+            )
         });
         Some(Self(triangles.collect()))
     }
@@ -214,11 +229,8 @@ impl Soup {
             let corner = |x: f32, y: f32| middle + (normal + x * side + y * up) * size / 2.0;
             let (a, b, c, d) =
                 (corner(-1.0, -1.0), corner(1.0, -1.0), corner(1.0, 1.0), corner(-1.0, 1.0));
-            triangles.extend([[a, b, c], [a, c, d]].map(|corners| Triangle {
-                corners,
-                normals: [normal; 3],
-                color,
-            }));
+            let two = [[a, b, c], [a, c, d]];
+            triangles.extend(two.map(|corners| Triangle::new(corners, [normal; 3], color)));
         }
         Self(triangles)
     }
@@ -228,7 +240,8 @@ impl Soup {
         self.0.extend(other.0.iter().map(|it| Triangle {
             corners: it.corners.map(|corner| place.transform_point(corner)),
             normals: it.normals.map(|normal| place.rotation * normal),
-            color: it.color,
+            along: place.rotation * it.along,
+            ..*it
         }));
     }
 
@@ -308,22 +321,62 @@ impl Soup {
         parts.into_iter().map(Part::new).collect()
     }
 
-    /// The mesh, with its colours in its corners.
+    /// The light that comes through cloth from a bulb under it: every part above `lowest`, a hair
+    /// outside its place, in its own colour and brighter close to the bulb.
+    pub(crate) fn shining(&self, bulb: Vec3, lowest: f32) -> Mesh {
+        /// At this distance from the bulb, the cloth gets half of the light, in metres.
+        const HALF_THE_LIGHT: f32 = 0.55;
+        const OUTSIDE: f32 = 0.008;
+        let cloth = self.0.iter().filter(|it| it.corners.iter().all(|corner| corner.y > lowest));
+        let (mut corners, mut normals, mut colors) = (Vec::new(), Vec::new(), Vec::new());
+        for triangle in cloth {
+            let [red, green, blue, _] = triangle.color;
+            for (&corner, &normal) in triangle.corners.iter().zip(&triangle.normals) {
+                let light = 1.0 / (1.0 + (corner.distance(bulb) / HALF_THE_LIGHT).powi(2));
+                // Away from the bulb, or towards it on the side of the cloth that faces it. Two
+                // panels then still meet at their seam.
+                let away = (corner - bulb).normalize_or_zero();
+                corners.push(corner + away * OUTSIDE.copysign(normal.dot(away)));
+                normals.push(normal);
+                colors.push([red * light, green * light, blue * light, 1.0]);
+            }
+        }
+        let order = (0..corners.len() as u32).collect();
+        Mesh::new(PrimitiveTopology::TriangleList, RenderAssetUsages::default())
+            .with_inserted_attribute(Mesh::ATTRIBUTE_POSITION, corners)
+            .with_inserted_attribute(Mesh::ATTRIBUTE_NORMAL, normals)
+            .with_inserted_attribute(Mesh::ATTRIBUTE_COLOR, colors)
+            .with_inserted_indices(Indices::U32(order))
+    }
+
+    /// The mesh. The colours are in its corners. Their opacity says what each triangle is made of,
+    /// and the texture coordinates are its place on the surface: `finish.wesl` reads both.
     pub(crate) fn mesh(&self) -> Mesh {
-        type Corner = ([u32; 3], [u32; 3], [u32; 4]);
+        type Corner = ([u32; 3], [u32; 3], [u32; 4], [u32; 2]);
         let mut known: HashMap<Corner, u32> = HashMap::new();
-        let (mut corners, mut normals, mut colors, mut order) =
-            (Vec::new(), Vec::new(), Vec::new(), Vec::new());
+        let (mut corners, mut normals, mut colors, mut places, mut order) =
+            (Vec::new(), Vec::new(), Vec::new(), Vec::new(), Vec::new());
         for triangle in &self.0 {
-            for (corner, normal) in triangle.corners.iter().zip(&triangle.normals) {
-                let (corner, normal, color) =
-                    (corner.to_array(), normal.to_array(), triangle.color);
-                let key =
-                    (corner.map(f32::to_bits), normal.map(f32::to_bits), color.map(f32::to_bits));
+            let across = triangle.along.cross(triangle.cross().normalize_or_zero());
+            for ((corner, normal), light) in
+                triangle.corners.iter().zip(&triangle.normals).zip(triangle.light)
+            {
+                let place = Vec2::new(corner.dot(across), corner.dot(triangle.along)).to_array();
+                let shade = 1.0 - DARKEST * (1.0 - light);
+                let [red, green, blue, _] = triangle.color.map(|it| it * shade);
+                let color = [red, green, blue, f32::from(triangle.stuff as u8)];
+                let (corner, normal) = (corner.to_array(), normal.to_array());
+                let key = (
+                    corner.map(f32::to_bits),
+                    normal.map(f32::to_bits),
+                    color.map(f32::to_bits),
+                    place.map(f32::to_bits),
+                );
                 order.push(*known.entry(key).or_insert_with(|| {
                     corners.push(corner);
                     normals.push(normal);
                     colors.push(color);
+                    places.push(place);
                     corners.len() as u32 - 1
                 }));
             }
@@ -333,6 +386,7 @@ impl Soup {
             .with_inserted_attribute(Mesh::ATTRIBUTE_POSITION, corners)
             .with_inserted_attribute(Mesh::ATTRIBUTE_NORMAL, normals)
             .with_inserted_attribute(Mesh::ATTRIBUTE_COLOR, colors)
+            .with_inserted_attribute(PLACE, places)
     }
 }
 
@@ -479,5 +533,29 @@ mod tests {
         let mesh = wall_with_a_roof_of_sheets().mesh();
         assert_eq!(mesh.indices().map(Indices::len), Some(9 * 36));
         assert_eq!(mesh.count_vertices(), 9 * 24);
+    }
+
+    #[test]
+    fn cloth_shines_most_right_above_its_bulb() {
+        let green = [0.1, 0.5, 0.1, 1.0];
+        let mut parasol = Soup::boxed(Vec3::Y * 2.2, Vec3::new(2.4, 0.1, 2.4), green);
+        parasol.add(
+            &Soup::boxed(Vec3::Y * 0.85, Vec3::new(0.1, 1.7, 0.1), green),
+            Transform::IDENTITY,
+        );
+        let bulb = Vec3::new(0.9, 1.7, 0.9);
+        let mesh = parasol.shining(bulb, 1.8);
+        assert_eq!(mesh.indices().unwrap().len(), 36, "the pole shines too");
+        let Some(VertexAttributeValues::Float32x4(colors)) = mesh.attribute(Mesh::ATTRIBUTE_COLOR)
+        else {
+            unreachable!()
+        };
+        let corners = mesh.attribute(Mesh::ATTRIBUTE_POSITION).unwrap().as_float3().unwrap();
+        let mut seen: Vec<_> =
+            corners.iter().map(|&at| Vec3::from(at).distance(bulb)).zip(colors).collect();
+        seen.sort_by(|one, other| one.0.total_cmp(&other.0));
+        let (nearest, farthest) = (seen[0].1, seen[seen.len() - 1].1);
+        assert!(nearest[1] > 3.0 * farthest[1], "{nearest:?} and {farthest:?}");
+        assert!(nearest[1] > nearest[0], "it keeps its colour");
     }
 }

@@ -130,6 +130,11 @@ impl QualityChoice {
     }
 }
 
+/// What the game draws now, or the usual level when nobody has picked a tier.
+pub(crate) fn now(choice: Option<Res<QualityChoice>>) -> Level {
+    choice.map_or(Level::Medium, |choice| choice.level())
+}
+
 /// True until the player picks a tier for the first time.
 #[derive(Resource, Debug, Clone, Copy, PartialEq, Eq)]
 pub struct AwaitingFirstChoice(pub bool);

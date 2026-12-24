@@ -122,6 +122,22 @@ impl Look {
         }
     }
 
+    /// The size of the box that it fills on a stage: a tree is much wider than its trunk.
+    #[must_use]
+    pub fn stands_on(self) -> Vec3 {
+        let size = self.size();
+        if self.is_plant() { size.max(Vec3::new(size.y * 0.7, 1.2, size.y * 0.7)) } else { size }
+    }
+
+    /// Where the middle of its ground is, seen from its origin.
+    #[must_use]
+    pub fn middle_of_its_box(self) -> Vec3 {
+        match self {
+            Self::Kiosk | Self::Workshop => Vec3::NEG_Y * self.size().y / 2.0,
+            _ => Vec3::ZERO,
+        }
+    }
+
     /// Whether it is goods, a tree, a pole or a sign: `town.rs` lets them appear later.
     pub(crate) fn is_small(self) -> bool {
         self.size().y < 2.0 || matches!(self, Self::Object(_))
@@ -129,7 +145,7 @@ impl Look {
 
     /// Whether it grows. From far, plants show one by one: they have too many triangles to be seen
     /// together with the houses behind the player.
-    pub(crate) fn is_plant(self) -> bool {
+    pub fn is_plant(self) -> bool {
         use ObjectKind::{BananaPlant, Bush, LargeTree, Palm, SmallTree};
         matches!(self, Self::Object(LargeTree | SmallTree | Palm | BananaPlant | Bush))
     }
@@ -197,6 +213,40 @@ impl Look {
             (Level::Full, true) => Reach { whole: 160.0, middle: 500.0 },
             (Level::Full, false) => Reach { whole: 280.0, middle: 880.0 },
         }
+    }
+
+    /// The middle of each bulb that lights what it sells, in the space of its `parts`, in metres:
+    /// up from the ground, and in front of the wall. `lamps.rs` makes the light.
+    pub(crate) fn bulbs(self) -> &'static [Vec3] {
+        const KIOSK: &[Vec3] = &[Vec3::new(0.0, 1.95, 1.4)];
+        const KITCHEN: &[Vec3] = &[Vec3::new(0.0, 2.3, 1.4)];
+        const SHOP: &[Vec3] = &[Vec3::new(0.0, 2.15, 3.1)];
+        const BAR: &[Vec3] = &[Vec3::new(-1.6, 2.15, 3.1), Vec3::new(1.6, 2.15, 3.1)];
+        /// On the pole of each parasol.
+        const STALLS: [&[Vec3]; 4] = [
+            &[Vec3::new(-1.8, 1.7, 0.3)],
+            &[Vec3::new(-0.7, 1.7, 0.2)],
+            &[Vec3::new(-1.7, 1.7, 0.1)],
+            &[Vec3::new(-0.6, 1.7, 0.2)],
+        ];
+        match self {
+            Self::Building(BuildingKind::Shop, _) => SHOP,
+            Self::Building(BuildingKind::Bar, _) => BAR,
+            Self::Building(BuildingKind::Kitchen, _) | Self::Workshop => KITCHEN,
+            Self::Building(BuildingKind::PoliceHut, _) | Self::Kiosk => KIOSK,
+            Self::Building(BuildingKind::Goods, edition) => {
+                STALLS[usize::from(edition) % STALLS.len()]
+            }
+            _ => &[],
+        }
+    }
+
+    /// The parasol that a bulb hangs under. Its cloth lets the light through.
+    pub(crate) fn lit_cloth(self) -> Option<(Vec3, Part)> {
+        let &bulb = self.bulbs().first()?;
+        let is_parasol =
+            |part: &Part| matches!(part, Part::Model(name, _) if name.starts_with("prop-parasol"));
+        Some((bulb, self.parts().into_iter().find(is_parasol)?))
     }
 
     /// What it is made of. Its front looks towards `+z`.

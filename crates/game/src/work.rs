@@ -1,7 +1,14 @@
 //! Long work that must not hold a frame back.
 
 #[cfg(not(target_arch = "wasm32"))]
+use std::sync::atomic::{AtomicUsize, Ordering};
+
+#[cfg(not(target_arch = "wasm32"))]
 use bevy::tasks::{AsyncComputeTaskPool, Task, block_on};
+
+/// Phones get hot, and slow, when all their cores work.
+#[cfg(not(target_arch = "wasm32"))]
+const MOST_WORKERS: usize = 6;
 
 /// A value that takes some milliseconds to make. Another thread makes it, except in a browser,
 /// which has only one: there, `finish` makes it.
@@ -34,5 +41,50 @@ impl<T: Send + 'static> Work<T> {
         return block_on(self.task);
         #[cfg(target_arch = "wasm32")]
         return (self.make)();
+    }
+}
+
+/// Makes one value of each item, on several cores, and keeps the order. In a browser, on its only
+/// thread. It uses threads of its own: a pool of Bevy, asked from another one, can wait forever.
+pub(crate) fn on_all_cores<I: Send + Sync, T: Send>(
+    items: &[I],
+    make: impl Fn(&I) -> T + Sync,
+) -> Vec<T> {
+    #[cfg(target_arch = "wasm32")]
+    return items.iter().map(make).collect();
+    #[cfg(not(target_arch = "wasm32"))]
+    {
+        let next = AtomicUsize::new(0);
+        let worker = || {
+            let mut done = Vec::new();
+            loop {
+                let at = next.fetch_add(1, Ordering::Relaxed);
+                let Some(item) = items.get(at) else { return done };
+                done.push((at, make(item)));
+            }
+        };
+        let cores = std::thread::available_parallelism().map_or(1, usize::from);
+        // One core stays free for the frames.
+        let workers = cores.saturating_sub(1).clamp(1, MOST_WORKERS);
+        let mut made = std::thread::scope(|scope| {
+            let others: Vec<_> = (0..workers).map(|_| scope.spawn(worker)).collect();
+            let joined = others.into_iter().map(|it| it.join());
+            let made = joined.map(|it| it.unwrap_or_else(|panic| std::panic::resume_unwind(panic)));
+            made.flatten().collect::<Vec<_>>()
+        });
+        made.sort_by_key(|(at, _)| *at);
+        made.into_iter().map(|(_, value)| value).collect()
+    }
+}
+
+#[cfg(test)]
+mod tests {
+    use super::*;
+
+    #[test]
+    fn values_come_back_in_the_order_of_their_items() {
+        let items: Vec<u32> = (0..100).collect();
+        let twice: Vec<u32> = items.iter().map(|it| it * 2).collect();
+        assert_eq!(on_all_cores(&items, |it| it * 2), twice);
     }
 }

@@ -10,8 +10,11 @@ use bevy::{
 };
 
 use crate::{
+    bounce,
     clouds::{FAIR, STORM},
     daylight::{Daylight, MORNING, SKY_DAY},
+    dome,
+    glow::GlowPlugin,
     lamps::LampsViewPlugin,
     quality::{self, QualityChoice},
     showers::Shower,
@@ -46,6 +49,10 @@ const DUSTY_SKY: f32 = 0.3;
 
 /// Share of its colour by day that the sky keeps under the clouds of the rain.
 const UNDER_THE_CLOUDS: f32 = 0.6;
+
+/// How far the colour of the sky at the horizon goes to the colour of the sun, on a dry day. Damp and
+/// dust in the air scatter its light.
+const PALE_HORIZON: f32 = 0.62;
 
 /// How far the hard shadows of a strong sun or of the evening reach, in metres.
 pub(crate) const SHADOW_DISTANCE: f32 = 25.0;
@@ -109,7 +116,7 @@ impl Air {
             sunlight: 1.0,
             sky_light: 1.0,
             shadows: 0.0,
-            haze: 0.0,
+            haze: 0.0022,
             fair: 1.0,
             storm: 0.0,
             rain: 0.0,
@@ -133,6 +140,8 @@ impl Air {
             Weather::Dry => Self::dry(),
             Weather::StrongSun => Self {
                 sunlight: 1.25,
+                // Its dust scatters the light, so a shadow is not black.
+                sky_light: 1.5,
                 shadows: 1.0,
                 haze: 0.0035,
                 fair: 0.0,
@@ -173,6 +182,14 @@ impl Air {
             .with_alpha(1.0)
     }
 
+    /// The colour of the sky just above the ground, and of all that fades into the distance. Under
+    /// the clouds of the rain and at night, it is the colour of the whole sky.
+    fn horizon(&self, light: &Daylight) -> LinearRgba {
+        let pale = light.sun.to_vec3() * light.level().powi(2);
+        let share = PALE_HORIZON * light.sun_is_up * (1.0 - self.storm);
+        self.sky(light).mix(&LinearRgba::from_vec3(pale), share).with_alpha(1.0)
+    }
+
     /// How far the shadows of the sun reach at this hour, from 0 to 1 for as far as the level
     /// draws them. They grow out of nothing, so that none of them appears at once.
     fn shadow_reach(&self, light: &Daylight) -> f32 {
@@ -181,9 +198,9 @@ impl Air {
         (1.25 * hardest).min(1.0)
     }
 
-    fn fog(&self, sky: LinearRgba) -> DistanceFog {
+    fn fog(&self, horizon: LinearRgba) -> DistanceFog {
         DistanceFog {
-            color: sky.into(),
+            color: horizon.into(),
             falloff: FogFalloff::ExponentialSquared { density: self.haze },
             ..default()
         }
@@ -224,8 +241,10 @@ impl Air {
 /// What the hour and the weather give together.
 #[derive(Resource, Debug, Clone, Copy, PartialEq)]
 pub(crate) struct StreetLight {
-    /// The colour of the sky.
-    sky: LinearRgba,
+    /// The colour of the sky overhead.
+    pub(crate) sky: LinearRgba,
+    /// The colour of the sky just above the ground.
+    pub(crate) horizon: LinearRgba,
     /// The colour that a white thing on level ground has, without any lamp.
     level: LinearRgba,
     /// How far the lamps are turned up, from 0 by day to 1 at night.
@@ -236,7 +255,17 @@ impl StreetLight {
     fn of(light: &Daylight, air: &Air) -> Self {
         let sun = light.sun * (light.sunlight * air.through(light));
         let glow = light.glow * (light.skylight * air.sky_light);
-        Self { sky: air.sky(light), level: (sun + glow).with_alpha(1.0), lamps: light.lamps }
+        Self {
+            sky: air.sky(light),
+            horizon: air.horizon(light),
+            level: (sun + glow).with_alpha(1.0),
+            lamps: light.lamps,
+        }
+    }
+
+    /// How bright level ground is, without any lamp.
+    pub(crate) fn brightness(&self) -> f32 {
+        self.level.luminance()
     }
 
     /// The colour that a white thing on level ground has, without any lamp.
@@ -271,11 +300,14 @@ impl Plugin for SkyPlugin {
     fn build(&self, app: &mut App) {
         app.insert_resource(Air::dry())
             .insert_resource(StreetLight::of(&Daylight::at(MORNING), &Air::dry()))
-            .add_plugins(LampsViewPlugin)
+            .add_plugins((LampsViewPlugin, GlowPlugin))
             .insert_resource(ClearColor(SKY_DAY))
             .init_resource::<GlobalAmbientLight>()
             .insert_resource(DirectionalLightShadowMap { size: SHADOW_MAP })
-            .add_systems(Startup, (spawn_the_sun, spawn_showers, spawn_clouds))
+            .add_systems(
+                Startup,
+                (spawn_the_sun, spawn_showers, spawn_clouds, bounce::make, dome::spawn),
+            )
             .add_systems(
                 Update,
                 (
@@ -283,6 +315,8 @@ impl Plugin for SkyPlugin {
                     light_the_street,
                     (
                         haze,
+                        dome::color,
+                        bounce::light_from_below,
                         wet_the_ground,
                         wet_the_puddles,
                         thicken_the_rain,
@@ -423,7 +457,7 @@ pub(crate) fn near_shadows(cascades: usize, reach: f32) -> CascadeShadowConfig {
 
 fn haze(air: Res<Air>, light: Res<StreetLight>, mut views: Query<&mut DistanceFog>) {
     for mut view in &mut views {
-        *view = air.fog(light.sky);
+        *view = air.fog(light.horizon);
     }
 }
 
