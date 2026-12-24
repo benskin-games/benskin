@@ -79,7 +79,7 @@ web: font
     trunk build --release
     node scripts/add-textures.mjs target/textures target/web/assets/textures bc7 etc2
 
-# Report the browser build size and fail over its 25 MB compressed budget
+# Report the browser build size and fail over its limits for the first load and in all
 size json="":
     node scripts/web-size.mjs target/web {{ json }}
 
@@ -103,6 +103,7 @@ package version out="target/releases": font
     cp -r crates/game/assets target/package/
     node scripts/add-textures.mjs target/textures target/package/assets/textures bc7
     vpk pack --packId BenskinGames.Benskin --packVersion "{{ version }}" --packTitle Benskin --packAuthors "Benskin Games" --mainExe "benskin{{ exe }}" --packDir target/package --outputDir "{{ out }}"
+    node scripts/package-size.mjs computer "{{ out }}"
 
 # Install one version, publish the next one on this computer, and check that the second start runs it
 update-test:
