@@ -63,8 +63,10 @@ pub fn main() -> AppExit {
         SpeechPlugin,
         SpeechBubblePlugin,
         MiniMapPlugin::new(mini_map::platform_store()),
-        PhotoPlugin::new(photo::platform_album()),
     ));
+    if photo::platform_offers() {
+        app.add_plugins(PhotoPlugin::new(photo::platform_folder()));
+    }
     if fullscreen::platform_offers() {
         app.add_plugins(FullscreenPlugin);
     }

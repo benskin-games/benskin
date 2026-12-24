@@ -15,7 +15,7 @@ use benskin::{
     look::{Captured, LookPlugin, LookSettings, MemoryLookStore},
     mini_map::{Found, MiniMapPlugin},
     money_plate::MoneyPlatePlugin,
-    photo::{Album, PhotoPlugin},
+    photo::PhotoPlugin,
     police::Check,
     purse::Purse,
     quality::{MemoryQualityStore, QualityChoice, QualityPlugin, QualityStore},
@@ -35,7 +35,7 @@ use bevy::{
     input::{
         ButtonState, InputPlugin,
         keyboard::{Key, KeyboardInput, NativeKey},
-        mouse::MouseButtonInput,
+        mouse::{MouseButtonInput, MouseMotion},
         touch::{TouchInput, TouchPhase},
     },
     mesh::MeshPlugin,
@@ -54,10 +54,10 @@ fn new_app() -> App {
     app_with(MemoryQualityStore::default(), MemoryStore::default(), false)
 }
 
-/// The same, on a device that has both a window and a full screen.
+/// The same, on a computer: it has both a window and a full screen, and the picture mode.
 fn new_computer() -> App {
     let mut app = App::new();
-    app.add_plugins(FullscreenPlugin);
+    app.add_plugins((FullscreenPlugin, PhotoPlugin::new(std::env::temp_dir())));
     fill(app, MemoryQualityStore::default(), MemoryStore::default(), false)
 }
 
@@ -90,7 +90,6 @@ fn fill(mut app: App, tier: MemoryQualityStore, map: MemoryStore, asks: bool) ->
             HintWordsPlugin,
             MiniMapPlugin::new(map),
             MoneyPlatePlugin,
-            PhotoPlugin::new(Album::Browser),
         ))
         .insert_resource(TimeUpdateStrategy::ManualDuration(Duration::from_millis(16)))
         .insert_resource(Shape(Relief::flat()))
@@ -596,9 +595,28 @@ fn hold(app: &mut App, key: KeyCode, count: u32) {
     app.update();
 }
 
+/// Moves the mouse sideways while its left button is down.
+fn drag(app: &mut App, from: Vec2, by: f32) {
+    let window = window(app);
+    if let Some(mut window) = app.world_mut().get_mut::<Window>(window) {
+        window.set_cursor_position(Some(from));
+    }
+    let button = MouseButton::Left;
+    app.world_mut().write_message(MouseButtonInput { button, state: ButtonState::Pressed, window });
+    app.update();
+    app.world_mut().write_message(MouseMotion { delta: Vec2::X * by });
+    app.update();
+    app.world_mut().write_message(MouseButtonInput {
+        button,
+        state: ButtonState::Released,
+        window,
+    });
+    app.update();
+}
+
 #[test]
 fn the_picture_mode_stops_the_ride_and_leaves_only_its_own_buttons() {
-    let mut app = new_app();
+    let mut app = new_computer();
     press(&mut app, Press::OpenPhoto);
     let before = ride_time(&app);
     frames(&mut app, 30);
@@ -615,17 +633,15 @@ fn the_picture_mode_stops_the_ride_and_leaves_only_its_own_buttons() {
 
 #[test]
 fn the_player_flies_the_camera_and_the_ride_takes_it_back() {
-    let mut app = new_app();
+    let mut app = new_computer();
     frames(&mut app, 120);
     tap(&mut app, KeyCode::KeyF);
     let (start, bike) = (camera(&mut app), camera_from_bike(&mut app));
     hold(&mut app, KeyCode::ArrowRight, 60);
     let side = camera(&mut app).translation - start.translation;
     assert!(side.dot(*start.right()) > 1.0, "it went {side}");
-    // One finger turns it, and the street follows the finger.
-    touch(&mut app, TouchPhase::Started, SCREEN / 2.0);
-    touch(&mut app, TouchPhase::Moved, SCREEN / 2.0 + Vec2::X * 100.0);
-    touch(&mut app, TouchPhase::Ended, SCREEN / 2.0 + Vec2::X * 100.0);
+    // The mouse turns it, and the street follows the cursor.
+    drag(&mut app, SCREEN / 4.0, 100.0);
     assert!(camera(&mut app).forward().dot(*start.right()) < -0.1);
     tap(&mut app, KeyCode::Escape);
     frames(&mut app, 2);
@@ -635,7 +651,7 @@ fn the_player_flies_the_camera_and_the_ride_takes_it_back() {
 
 #[test]
 fn the_camera_does_not_fly_through_the_ground_or_a_wall() {
-    let mut app = new_app();
+    let mut app = new_computer();
     frames(&mut app, 60);
     tap(&mut app, KeyCode::KeyF);
     let start = camera(&mut app).translation;
@@ -660,7 +676,7 @@ fn the_camera_does_not_fly_through_the_ground_or_a_wall() {
 
 #[test]
 fn nothing_lies_over_the_picture() {
-    let mut app = new_app();
+    let mut app = new_computer();
     tap(&mut app, KeyCode::KeyF);
     frames(&mut app, 2);
     assert!(!words(&mut app).is_empty());
@@ -674,21 +690,26 @@ fn nothing_lies_over_the_picture() {
 }
 
 #[test]
-fn a_tap_brings_the_hidden_buttons_back_and_a_drag_does_not() {
-    let mut app = new_app();
+fn a_click_brings_the_hidden_buttons_back_and_a_drag_does_not() {
+    let mut app = new_computer();
     tap(&mut app, KeyCode::KeyF);
     frames(&mut app, 2);
     press(&mut app, Press::HideButtons);
     frames(&mut app, 2);
     assert_eq!(words(&mut app), [""; 0]);
-    let middle = SCREEN / 2.0;
-    touch(&mut app, TouchPhase::Started, middle);
-    touch(&mut app, TouchPhase::Moved, middle + Vec2::X * 60.0);
-    touch(&mut app, TouchPhase::Ended, middle + Vec2::X * 60.0);
+    drag(&mut app, SCREEN / 4.0, 60.0);
+    frames(&mut app, 2);
     assert_eq!(words(&mut app), [""; 0]);
-    app.update();
-    touch(&mut app, TouchPhase::Started, middle);
-    touch(&mut app, TouchPhase::Ended, middle);
+    drag(&mut app, SCREEN / 4.0, 0.0);
     frames(&mut app, 2);
     assert!(button(&mut app, Press::Shoot).1);
+}
+
+/// The browser version and the Android app do not add the mode.
+#[test]
+fn a_phone_or_a_browser_has_no_picture_mode() {
+    let mut app = new_app();
+    assert!(!button(&mut app, Press::OpenPhoto).1);
+    tap(&mut app, KeyCode::KeyF);
+    assert!(!takes_pictures(&app) && !app.world().resource::<Time<Virtual>>().is_paused());
 }

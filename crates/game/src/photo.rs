@@ -3,6 +3,8 @@
 //! Everything that moves in the street follows the clock of the ride, so it all stands still. The
 //! camera moves with the real time. It goes neither through a wall nor far from the ride, because
 //! the street is only built around the bike.
+//!
+//! Only the desktop game has this mode: neither the browser version nor the Android app adds it.
 
 use std::{io, path::PathBuf};
 
@@ -11,10 +13,7 @@ use avian3d::prelude::{
 };
 use benskin_sim::story::Language;
 use bevy::{
-    input::{
-        mouse::{AccumulatedMouseMotion, AccumulatedMouseScroll, MouseScrollUnit},
-        touch::Touches,
-    },
+    input::mouse::{AccumulatedMouseMotion, AccumulatedMouseScroll, MouseScrollUnit},
     prelude::*,
     render::view::screenshot::{Screenshot, ScreenshotCaptured},
     window::PrimaryWindow,
@@ -36,8 +35,6 @@ const FLIES: f32 = 5.0;
 const FLIES_SLOWLY: f32 = 1.0;
 /// How fast the camera reaches that speed and stops again, per second.
 const FLIGHT_STIFFNESS: f32 = 8.0;
-/// Two fingers that cross the height of the screen move the camera this far, in metres.
-const FINGERS_MOVE: f32 = 10.0;
 /// How far the camera goes from where it was, in metres.
 const FARTHEST: f32 = 25.0;
 /// Room between the camera and the ground or a wall, in metres.
@@ -52,8 +49,8 @@ const NOTCH_ZOOMS: f32 = 0.1;
 const BUTTON_ZOOMS: f32 = 1.0;
 /// How far a wheel without notches scrolls for one of them, in pixels.
 const NOTCH_PIXELS: f32 = 100.0;
-/// A finger that moves less than this is a tap, in logical pixels.
-const TAP: f32 = 8.0;
+/// A mouse that moves less than this while its button is down only clicks, in pixels.
+const CLICK: f32 = 8.0;
 /// How long the game says where the picture is, in seconds.
 const TOLD_SECONDS: f32 = 5.0;
 /// A frame that took longer than this does not throw the camera away, in seconds.
@@ -72,28 +69,20 @@ pub(crate) enum PhotoAsk {
     HideButtons,
 }
 
-/// Where the pictures go.
+/// The folder of the pictures. The picture mode only opens where the game has one.
 #[derive(Resource, Debug, Clone, PartialEq, Eq)]
-pub enum Album {
-    /// A folder on the computer.
-    Folder(PathBuf),
-    /// The browser downloads each picture.
-    Browser,
-    /// The game cannot save here: the player hides the buttons and uses the keys of the phone.
-    Nowhere,
+pub(crate) struct Album(PathBuf);
+
+/// Whether this build has the picture mode: only the desktop game does.
+#[must_use]
+pub fn platform_offers() -> bool {
+    cfg!(any(windows, target_os = "linux", target_os = "macos"))
 }
 
-/// The album of this build.
+/// Where this computer keeps the pictures of the game.
 #[must_use]
-pub fn platform_album() -> Album {
-    if cfg!(target_arch = "wasm32") {
-        Album::Browser
-    } else if cfg!(target_os = "android") {
-        // The gallery only takes a picture through Java, which this app has none of.
-        Album::Nowhere
-    } else {
-        pictures_folder().map_or(Album::Nowhere, |folder| Album::Folder(folder.join("Benskin")))
-    }
+pub fn platform_folder() -> PathBuf {
+    pictures_folder().unwrap_or_else(|| PathBuf::from(".")).join("Benskin")
 }
 
 /// The folder where the player's system keeps pictures.
@@ -155,7 +144,7 @@ impl Flight {
         let level = Vec3::new(wish.fly.x, 0.0, wish.fly.z);
         let speed = (ahead * level + Vec3::Y * wish.fly.y).clamp_length_max(1.0) * wish.speed;
         self.speed += (speed - self.speed) * (1.0 - (-FLIGHT_STIFFNESS * seconds).exp());
-        self.speed * seconds + ahead * wish.drag
+        self.speed * seconds
     }
 
     /// Goes there, but neither far away nor into the ground.
@@ -174,18 +163,15 @@ struct Wish {
     fly: Vec3,
     /// How fast, in metres per second.
     speed: f32,
-    /// What two fingers pull, seen from the camera, in metres.
-    drag: Vec3,
     /// More than 0 comes closer.
     zoom: f32,
 }
 
-/// The fingers and the mouse button that landed on the street, and not on a button.
+/// The left button of the mouse, when it went down on the street and not on a button of the screen.
 #[derive(Resource, Debug, Default)]
-struct Hands {
-    fingers: Vec<u64>,
-    mouse: bool,
-    /// How far they moved since the first one landed, in logical pixels.
+struct Drag {
+    held: bool,
+    /// How far the mouse moved since then, in pixels.
     moved: f32,
 }
 
@@ -213,7 +199,6 @@ impl Studio {
 #[derive(Debug, Clone, PartialEq, Eq)]
 enum News {
     Saved(PathBuf),
-    Downloaded,
     Failed,
 }
 
@@ -224,7 +209,6 @@ impl News {
                 let start = in_language(language, "Photo enregistrée", "Picture saved");
                 return format!("{start}\u{a0}: {}", path.display());
             }
-            Self::Downloaded => ("Photo téléchargée", "Picture downloaded"),
             Self::Failed => {
                 ("La photo n’a pas pu être enregistrée", "The picture could not be saved")
             }
@@ -236,11 +220,7 @@ impl News {
 /// How to move the camera with this device.
 fn help(device: Device, language: Language) -> &'static str {
     let (french, english) = match device {
-        Device::Touch => (
-            "Un doigt\u{a0}: tourner. Deux doigts\u{a0}: bouger, approcher",
-            "One finger: turn. Two fingers: move, come closer",
-        ),
-        Device::Keys => (
+        Device::Keys | Device::Touch => (
             "Glisser\u{a0}: tourner. Flèches\u{a0}: bouger. Espace, C\u{a0}: monter, descendre. Molette\u{a0}: zoom",
             "Drag: turn. Arrows: move. Space, C: up, down. Wheel: zoom",
         ),
@@ -270,21 +250,21 @@ enum Words {
 /// Lets the player stop the ride and take pictures. It needs `SettingsPagePlugin`, which reads the
 /// presses.
 pub struct PhotoPlugin {
-    album: Album,
+    folder: PathBuf,
 }
 
 impl PhotoPlugin {
-    /// The plugin that saves the pictures in `album`.
+    /// The plugin that saves the pictures in `folder`.
     #[must_use]
-    pub fn new(album: Album) -> Self {
-        Self { album }
+    pub fn new(folder: PathBuf) -> Self {
+        Self { folder }
     }
 }
 
 impl Plugin for PhotoPlugin {
     fn build(&self, app: &mut App) {
-        app.insert_resource(self.album.clone())
-            .init_resource::<Hands>()
+        app.insert_resource(Album(self.folder.clone()))
+            .init_resource::<Drag>()
             .init_resource::<Studio>()
             .add_systems(Startup, build)
             .add_systems(
@@ -295,7 +275,7 @@ impl Plugin for PhotoPlugin {
     }
 }
 
-fn build(mut commands: Commands, assets: Res<AssetServer>, album: Res<Album>) {
+fn build(mut commands: Commands, assets: Res<AssetServer>) {
     let text = |words, color| {
         let font = TextFont {
             font: assets.load(TEXT_FONT).into(),
@@ -385,74 +365,48 @@ fn build(mut commands: Commands, assets: Res<AssetServer>, album: Res<Album>) {
                 ..default()
             })
             .with_children(|row| {
-                if *album != Album::Nowhere {
-                    row.spawn(button(Press::Shoot, Words::Shoot, RIPE_PLANTAIN, CHARCOAL));
-                }
+                row.spawn(button(Press::Shoot, Words::Shoot, RIPE_PLANTAIN, CHARCOAL));
                 row.spawn(button(Press::HideButtons, Words::Hide, plate, CREAM));
                 row.spawn(button(Press::Close, Words::Back, plate, CREAM));
             });
         });
 }
 
-/// Starts each visit with its buttons, and with no finger from the ride.
+/// Starts each visit with its buttons, and without the mouse button of the ride.
 fn open_or_leave(
     page: Res<Page>,
     mut was: Local<bool>,
-    mut hands: ResMut<Hands>,
+    mut drag: ResMut<Drag>,
     mut studio: ResMut<Studio>,
 ) {
     if *was != page.takes_pictures() {
         *was = page.takes_pictures();
-        *hands = Hands::default();
+        *drag = Drag::default();
         *studio = Studio::default();
     }
 }
 
-/// Follows the fingers and the mouse button that landed on the street. When the buttons are
-/// hidden, a tap shows them again.
+/// Follows the mouse while its button is down on the street. When the buttons of the screen are
+/// hidden, a click shows them again.
 fn hold(
-    touches: Res<Touches>,
     (buttons, motion): (Res<ButtonInput<MouseButton>>, Res<AccumulatedMouseMotion>),
     window: Single<&Window, With<PrimaryWindow>>,
     parts: Query<Pressable>,
-    mut hands: ResMut<Hands>,
+    mut drag: ResMut<Drag>,
     mut studio: ResMut<Studio>,
 ) {
-    let hands = &mut *hands;
-    let free = |at| pressed_at(&parts, &window, at).is_none();
-    let held = hands.mouse || !hands.fingers.is_empty();
-    if !held {
-        hands.moved = 0.0;
-    }
-    let landed = touches.iter_just_pressed().filter(|touch| free(touch.position()));
-    hands.fingers.extend(landed.map(|touch| touch.id()));
-    hands.fingers.retain(|id| touches.get_pressed(*id).is_some());
     if buttons.just_pressed(MouseButton::Left) {
-        hands.mouse = window.cursor_position().is_some_and(free);
+        let free = |at| pressed_at(&parts, &window, at).is_none();
+        *drag = Drag { held: window.cursor_position().is_some_and(free), moved: 0.0 };
     }
-    hands.mouse &= buttons.pressed(MouseButton::Left);
-    let fingers = hands.fingers.iter().filter_map(|id| touches.get_pressed(*id));
-    hands.moved += fingers.map(|touch| touch.delta().length()).sum::<f32>();
-    if hands.mouse {
-        hands.moved += motion.delta.length();
+    if !drag.held {
+        return;
     }
-    let holds = hands.mouse || !hands.fingers.is_empty();
-    if held && !holds && hands.moved < TAP {
-        studio.hides_buttons = false;
-    }
-}
-
-/// What the fingers on the street ask: one turns the camera, and two move it.
-fn wish_of_fingers(fingers: &[(Vec2, Vec2)], height: f32, field: f32) -> Wish {
-    match fingers {
-        [] => Wish::default(),
-        // The street stays under the finger.
-        [(before, now)] => Wish { turn: (*now - *before) * field / height, ..default() },
-        [(before_a, a), (before_b, b), ..] => {
-            let moved = ((*a - *before_a) + (*b - *before_b)) / 2.0;
-            let apart = a.distance(*b) - before_a.distance(*before_b);
-            let drag = Vec3::new(-moved.x, moved.y, -apart) * FINGERS_MOVE / height;
-            Wish { drag, ..default() }
+    drag.moved += motion.delta.length();
+    if !buttons.pressed(MouseButton::Left) {
+        drag.held = false;
+        if drag.moved < CLICK {
+            studio.hides_buttons = false;
         }
     }
 }
@@ -493,13 +447,11 @@ fn wish_of_pad(gamepad: &Gamepad, look: LookSettings, seconds: f32) -> Wish {
         zoom: (held(GamepadButton::RightTrigger) - held(GamepadButton::LeftTrigger))
             * BUTTON_ZOOMS
             * seconds,
-        ..default()
     }
 }
 
 /// The devices that move the camera.
 type Hardware<'w> = (
-    Res<'w, Touches>,
     Res<'w, ButtonInput<KeyCode>>,
     Res<'w, AccumulatedMouseMotion>,
     Res<'w, AccumulatedMouseScroll>,
@@ -510,9 +462,9 @@ type Walls<'w, 's> = Query<'w, 's, &'static RigidBody, Without<Sensor>>;
 
 /// Moves the camera with the player's hands.
 fn fly(
-    (touches, keys, motion, scroll): Hardware,
+    (keys, motion, scroll): Hardware,
     gamepads: Query<&Gamepad>,
-    (hands, look, time): (Res<Hands>, Res<LookSettings>, Res<Time<Real>>),
+    (drag, look, time): (Res<Drag>, Res<LookSettings>, Res<Time<Real>>),
     window: Single<&Window, With<PrimaryWindow>>,
     camera: Single<(&mut Transform, &mut Projection), With<Camera3d>>,
     (spatial, walls, ground): (SpatialQuery, Walls, Res<Shape>),
@@ -525,14 +477,9 @@ fn fly(
     let seconds = time.delta_secs().min(LONGEST_FRAME);
     let height = window.height().max(1.0);
 
-    let fingers: Vec<_> = hands
-        .fingers
-        .iter()
-        .filter_map(|id| touches.get_pressed(*id))
-        .map(|touch| (touch.previous_position(), touch.position()))
-        .collect();
     let mut by_hand = wish_of_keys(&keys, seconds);
-    if hands.mouse {
+    if drag.held {
+        // The street stays under the cursor.
         by_hand.turn = motion.delta * flight.field / height;
     }
     by_hand.zoom += NOTCH_ZOOMS
@@ -545,9 +492,7 @@ fn fly(
         .iter()
         .map(|gamepad| wish_of_pad(gamepad, *look, seconds))
         .find(|wish| *wish != Wish { speed: FLIES, ..default() });
-    let (wish, used) = if !fingers.is_empty() {
-        (wish_of_fingers(&fingers, height, flight.field), Device::Touch)
-    } else if by_hand != idle || hands.mouse {
+    let (wish, used) = if by_hand != idle || drag.held {
         (by_hand, Device::Keys)
     } else if let Some(wish) = pad {
         (wish, Device::Gamepad)
@@ -601,7 +546,6 @@ fn past_the_walls(spatial: &SpatialQuery, walls: &Walls, from: Vec3, way: Vec3) 
 fn answer(
     mut commands: Commands,
     mut asks: MessageReader<PhotoAsk>,
-    album: Res<Album>,
     time: Res<Time<Real>>,
     mut studio: ResMut<Studio>,
 ) {
@@ -613,7 +557,6 @@ fn answer(
     for ask in asks.read() {
         match ask {
             PhotoAsk::HideButtons => studio.hides_buttons = !studio.hides_buttons,
-            PhotoAsk::Shoot if *album == Album::Nowhere => {}
             PhotoAsk::Shoot => studio.shoots = true,
         }
     }
@@ -624,19 +567,12 @@ fn answer(
 
 /// Puts the picture in the album.
 fn keep(shot: On<ScreenshotCaptured>, album: Res<Album>, mut studio: ResMut<Studio>) {
-    let news = match &*album {
-        Album::Folder(folder) => match save(folder, &shot.image) {
-            Ok(path) => News::Saved(path),
-            Err(error) => {
-                warn!("the picture is not saved: {error}");
-                News::Failed
-            }
-        },
-        Album::Browser => {
-            bevy::render::view::screenshot::save_to_disk("benskin.png")(shot);
-            News::Downloaded
+    let news = match save(&album.0, &shot.image) {
+        Ok(path) => News::Saved(path),
+        Err(error) => {
+            warn!("the picture is not saved: {error}");
+            News::Failed
         }
-        Album::Nowhere => return,
     };
     studio.tell(news);
 }
@@ -685,7 +621,7 @@ fn show(
 }
 
 fn write(
-    (studio, device, spoken, album): (Res<Studio>, Res<Device>, Res<Spoken>, Res<Album>),
+    (studio, device, spoken): (Res<Studio>, Res<Device>, Res<Spoken>),
     mut texts: Query<(&Words, &mut Text)>,
 ) {
     let language = spoken.0;
@@ -694,10 +630,6 @@ fn write(
             (Words::Line, Some(news)) => news.words(language),
             (Words::Line, None) => help(*device, language).into(),
             (Words::Shoot, _) => in_language(language, "Prendre la photo", "Take picture").into(),
-            (Words::Hide, _) if *album == Album::Nowhere => {
-                in_language(language, "Cacher pour capturer l’écran", "Hide for a screenshot")
-                    .into()
-            }
             (Words::Hide, _) => in_language(language, "Cacher", "Hide").into(),
             (Words::Back, _) => in_language(language, "Jouer", "Play").into(),
         };
@@ -752,18 +684,6 @@ mod tests {
     }
 
     #[test]
-    fn the_street_follows_the_fingers() {
-        let at = Vec2::new(100.0, 100.0);
-        let right = at + Vec2::X * 20.0;
-        let one = wish_of_fingers(&[(at, right)], 400.0, 0.8);
-        assert!(one.turn.x > 0.0 && one.drag == Vec3::ZERO, "{one:?}");
-        let two = wish_of_fingers(&[(at, right), (right, right + Vec2::X * 20.0)], 400.0, 0.8);
-        assert!(two.drag.x < 0.0 && two.drag.z == 0.0 && two.turn == Vec2::ZERO, "{two:?}");
-        let apart = wish_of_fingers(&[(at, at), (right, right + Vec2::X * 20.0)], 400.0, 0.8);
-        assert!(apart.drag.z < 0.0, "fingers that part come closer: {apart:?}");
-    }
-
-    #[test]
     fn linux_names_the_folder_of_the_pictures() {
         let home = std::path::Path::new("/home/awa");
         let named = |text| named_folder(text, home);
@@ -788,7 +708,7 @@ mod tests {
 
     #[test]
     fn each_language_has_its_own_help_for_each_device() {
-        for device in [Device::Touch, Device::Keys, Device::Gamepad] {
+        for device in [Device::Keys, Device::Gamepad] {
             assert_ne!(help(device, Language::Fr), help(device, Language::En));
         }
     }

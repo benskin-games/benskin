@@ -66,7 +66,7 @@ number from 7 to 22:
 | H, not in release builds | Skip one hour, and go from the night back to the morning |
 | Escape or P, or Start on a gamepad | Open or close [the settings page](#the-settings-page). On the large map, Escape closes the map. On the first start, Select on a gamepad opens the page |
 | M, or up on the cross of a gamepad | Open or close [the large map](#the-map) |
-| F, or down on the cross of a gamepad | Stop the ride for [the picture mode](#the-picture-mode), or go back to it |
+| F, or down on the cross of a gamepad | Only in the desktop game: stop the ride for [the picture mode](#the-picture-mode), or go back to it |
 | V, or Select on a gamepad | Go to the next [camera](#cameras). The game saves it |
 | F2 | Swap what the left and right thumbs do. The game saves it |
 | F3 | Change the look speed. The game saves it |
@@ -94,29 +94,26 @@ the way brings the camera closer instead.
 
 ## The picture mode
 
-It stops the ride, and the player flies the camera around it. The button with a camera, under the
-one of the settings, opens it. The map, the money, the hints and the faces above clients go away. When the
-player leaves, the ride goes on and the camera goes back to it.
+Only the desktop game has it: neither the browser version nor the Android app does. It stops the ride, and the
+player flies the camera around it. The button with a camera, under the one of the settings, opens it. The map, the
+money, the hints, the text bubbles and the faces above clients go away. When the player leaves, the ride goes on
+and the camera goes back to it.
 
-| Action | Keyboard and mouse | Touch | Gamepad |
-|---|---|---|---|
-| Turn | Drag with the left button | One finger | Right stick |
-| Move | Arrows, or W, A, S and D. With Left Shift, slowly | Two fingers, slid together | Left stick |
-| Come closer or go back | The same keys | Two fingers, apart or together | Left stick |
-| Go up or down | Space or C | Two fingers, slid up or down | Right or left trigger |
-| Zoom | Wheel, or + and - | None | Right or left bumper |
-| Take the picture | Enter | Button | Lower button |
-| Hide the buttons, or show them again | B | Button, then a tap | Left button |
-| Go back to the ride | F or Escape | Button | Right button, or Start |
+| Action | Keyboard and mouse | Gamepad |
+|---|---|---|
+| Turn | Drag with the left button | Right stick |
+| Move | Arrows, or W, A, S and D. With Left Shift, slowly | Left stick |
+| Go up or down | Space or C | Right or left trigger |
+| Zoom | Wheel, or + and - | Right or left bumper |
+| Take the picture | Enter | Lower button |
+| Hide the buttons, or show them again | B. A click also shows them | Left button |
+| Go back to the ride | F or Escape | Right button, or Start |
 
 The camera stays within 25 m of where it was, above the ground and in front of the walls. It passes through
 whatever moves, such as a rider.
 
-| Where | What happens to the picture |
-|---|---|
-| Computer | A PNG in the folder `Benskin`, inside the folder of the system for pictures. No picture replaces another |
-| Browser | The browser downloads a PNG |
-| Android app | The game cannot save it yet. The player hides the buttons and takes a screenshot with the phone |
+The picture is a PNG in the folder `Benskin`, inside the folder of the system for pictures. No picture replaces
+another.
 
 ## The settings page
 

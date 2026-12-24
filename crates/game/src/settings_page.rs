@@ -19,7 +19,7 @@ use crate::{
     camera::{CAMERA_KEY, CameraMode},
     fullscreen::Fullscreen,
     look::{Captured, LookChoice, LookInput, LookSettings},
-    photo::PhotoAsk,
+    photo::{Album, PhotoAsk},
     quality::QualityPicker,
     settings::{Spoken, beside},
     touch::Halves,
@@ -612,7 +612,7 @@ fn drive(
     mut page: ResMut<Page>,
     mut choices: Choices,
     mut clock: ResMut<Time<Virtual>>,
-    mut photo: MessageWriter<PhotoAsk>,
+    (album, mut photo): (Option<Res<Album>>, MessageWriter<PhotoAsk>),
     (mut controls, mut look, mut captured): (ResMut<Controls>, ResMut<LookInput>, ResMut<Captured>),
 ) {
     let (window, mut cursor) = window.into_inner();
@@ -627,7 +627,9 @@ fn drive(
     let pressed = pointers
         .chain(clicked.flatten())
         .filter_map(|at| pressed_at(&parts, window, at).map(Ask::Press));
-    let asks: Vec<_> = pressed.chain(ask_of_buttons(&page, &keys, &pads)).collect();
+    // Only the desktop game has an album, and so the picture mode.
+    let offers = |ask: &Ask| album.is_some() || *ask != Ask::Press(Press::OpenPhoto);
+    let asks: Vec<_> = pressed.chain(ask_of_buttons(&page, &keys, &pads)).filter(offers).collect();
     for ask in asks {
         match ask {
             Ask::Press(press @ (Press::Open | Press::OpenMap | Press::OpenPhoto))
