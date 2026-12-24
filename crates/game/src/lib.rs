@@ -10,6 +10,7 @@ pub mod bike;
 pub mod bike_motion;
 pub mod bike_view;
 pub mod breakage;
+pub mod camera;
 pub mod client;
 pub mod clouds;
 pub mod crossing;
@@ -17,6 +18,7 @@ pub mod crossing_view;
 pub mod daylight;
 pub mod driver_view;
 pub mod edge;
+pub mod first_start;
 pub mod frame_log;
 pub mod graphics;
 pub mod ground;
@@ -24,11 +26,15 @@ pub mod hazard;
 pub mod hud;
 pub mod lamps;
 pub mod look;
+pub mod mini_map;
+pub mod money_plate;
 pub mod parts;
 pub mod parts_view;
+pub mod passenger_view;
 pub mod police;
 pub mod police_view;
 pub mod props;
+pub mod puffs;
 pub mod purse;
 pub mod purse_view;
 pub mod quality;
@@ -37,17 +43,25 @@ pub mod riders_view;
 pub mod rides;
 pub mod runaway;
 pub mod runaway_view;
+pub mod settings;
+pub mod settings_page;
 pub mod showers;
 pub mod sign;
 pub mod sky;
 pub mod soak;
+mod soup;
+pub mod store;
 pub mod street;
 pub mod textures;
 pub mod touch;
 pub mod town;
+pub mod town_look;
+pub mod town_view;
+mod ui;
 pub mod view;
 pub mod walking;
 pub mod weather;
+mod wet;
 mod work;
 
 /// Everything that moves, without anything that draws.
@@ -99,7 +113,10 @@ pub fn add_game_plugins(app: &mut App, store: impl quality::QualityStore) {
             crossing::CrossingPlugin,
             crossing_view::CrossingViewPlugin,
             walking::WalkingPlugin,
+            puffs::PuffsViewPlugin,
             driver_view::DriverViewPlugin,
+            town_view::TownViewPlugin,
+            passenger_view::PassengerViewPlugin,
         ),
         quality::QualityPlugin::new(store),
     ));

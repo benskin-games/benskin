@@ -11,8 +11,14 @@ use bevy::{
 
 use crate::{
     add_game_plugins, daylight,
+    first_start::FirstStartPlugin,
+    hud::HintWordsPlugin,
     look::{self, LookPlugin},
+    mini_map::{self, MiniMapPlugin},
+    money_plate::MoneyPlatePlugin,
     quality,
+    settings::{self, SettingsPlugin},
+    settings_page::SettingsPagePlugin,
     weather::FirstHour,
 };
 
@@ -43,7 +49,15 @@ pub fn main() -> AppExit {
     #[cfg(target_arch = "wasm32")]
     app.insert_resource(bevy::render::error_handler::RenderErrorHandler(tell_the_page));
     add_game_plugins(&mut app, quality::platform_store());
-    app.add_plugins(LookPlugin::new(look::platform_store()));
+    app.add_plugins((
+        LookPlugin::new(look::platform_store()),
+        SettingsPlugin::new(settings::platform_store()),
+        SettingsPagePlugin,
+        HintWordsPlugin,
+        FirstStartPlugin,
+        MoneyPlatePlugin,
+        MiniMapPlugin::new(mini_map::platform_store()),
+    ));
     if let Some(hour) = daylight::asked_hour() {
         app.insert_resource(FirstHour(hour));
     }

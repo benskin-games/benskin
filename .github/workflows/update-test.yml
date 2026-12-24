@@ -43,9 +43,9 @@ jobs:
       - uses: Swatinem/rust-cache@v2
         with:
           save-if: ${{ github.event_name != 'pull_request' }}
-      # Gamepads need the first one. The others draw without a graphics chip or a screen.
+      # Sounds and gamepads need the first two. The others draw without a graphics chip or a screen.
       - if: runner.os == 'Linux'
-        run: sudo apt-get update && sudo apt-get install -y libudev-dev mesa-vulkan-drivers libxkbcommon-x11-0 libxcursor1 libxi6 xvfb
+        run: sudo apt-get update && sudo apt-get install -y libasound2-dev libudev-dev mesa-vulkan-drivers libxkbcommon-x11-0 libxcursor1 libxi6 xvfb
       - run: just setup-vpk
       - if: runner.os == 'Linux'
         run: xvfb-run --auto-servernum just update-test

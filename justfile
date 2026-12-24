@@ -11,8 +11,12 @@ default:
 setup:
     npx --yes "{{ skills }}"
 
+# Bring the font of the interface, which is not in git
+font:
+    node scripts/font.mjs
+
 # Play on this computer
-play:
+play: font
     cargo run --profile play -p benskin
 
 # Simulate working days without a screen
@@ -69,7 +73,7 @@ originals assets="../benskin-assets":
     node scripts/originals.mjs copy {{ assets }} target/originals
 
 # Build the browser version in target/web, with the textures of `just textures` when there are some
-web:
+web: font
     trunk build --release
     node scripts/add-textures.mjs target/textures target/web/assets/textures bc7 etc2
 
@@ -78,19 +82,19 @@ size json="":
     node scripts/web-size.mjs target/web {{ json }}
 
 # Build an arm64-v8a debug APK: just android [auto|vulkan|gl]
-android backend="auto":
+android backend="auto": font
     ./scripts/android.sh debug {{ backend }}
 
 # Build an optimised debug-signed test APK with frame logging: just android-test [auto|vulkan|gl]
-android-test backend="auto":
+android-test backend="auto": font
     ./scripts/android.sh test {{ backend }}
 
 # Build an unsigned release APK to check its size
-android-release:
+android-release: font
     ./scripts/android.sh release auto
 
 # Build the desktop installer for this system
-package version out="target/releases":
+package version out="target/releases": font
     cargo build --release -p benskin --features self-update
     mkdir -p target/package
     cp "target/release/benskin{{ exe }}" target/package/

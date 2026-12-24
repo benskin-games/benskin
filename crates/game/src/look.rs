@@ -7,11 +7,12 @@ use std::{
 };
 
 use bevy::{
+    ecs::system::SystemParam,
     input::gamepad::{GamepadAxis, GamepadButton},
     prelude::*,
 };
 
-use crate::bike::Controls;
+use crate::{bike::Controls, settings::beside, store};
 
 /// Radians the camera turns per mouse pixel at normal speed.
 pub const MOUSE_TURN: f32 = 0.0016;
@@ -266,6 +267,11 @@ impl LookSettings {
         self.with_speed(next)
     }
 
+    /// The next speed on the settings page, or the one before it.
+    pub(crate) fn beside(self, forward: bool) -> Self {
+        self.with_speed(beside(&SPEED_STEPS, self.valid_speed(), forward))
+    }
+
     /// The settings as one line of text.
     #[must_use]
     pub fn to_text(self) -> String {
@@ -313,7 +319,7 @@ impl FileLookStore {
     /// The store in the user's config folder, shared by every start of the game.
     #[must_use]
     pub fn in_settings_folder() -> Self {
-        Self::new(settings_folder().join("look.txt"))
+        Self::new(store::settings_folder().join("look.txt"))
     }
 }
 
@@ -328,20 +334,6 @@ impl LookSettingsStore for FileLookStore {
         }
         std::fs::write(&self.path, settings.to_text())
     }
-}
-
-/// The folder where the game keeps its settings, following each system's habit.
-fn settings_folder() -> PathBuf {
-    if let Some(app_data) = std::env::var_os("APPDATA") {
-        return PathBuf::from(app_data).join("Benskin");
-    }
-    if let Some(config) = std::env::var_os("XDG_CONFIG_HOME") {
-        return PathBuf::from(config).join("benskin");
-    }
-    if let Some(home) = std::env::var_os("HOME") {
-        return PathBuf::from(home).join(".config").join("benskin");
-    }
-    PathBuf::from(".")
 }
 
 /// Keeps the look settings for this run and for tests that share them.
@@ -361,32 +353,18 @@ impl LookSettingsStore for MemoryLookStore {
     }
 }
 
-/// The browser's own storage key for the look settings.
-#[cfg(target_arch = "wasm32")]
-const BROWSER_KEY: &str = "benskin.look";
-
 /// Keeps the look settings in the browser's storage.
 #[cfg(target_arch = "wasm32")]
-#[derive(Debug, Clone, Copy, Default)]
-struct WebLookStore;
+struct WebLookStore(store::WebStore);
 
 #[cfg(target_arch = "wasm32")]
 impl LookSettingsStore for WebLookStore {
     fn load(&self) -> Option<LookSettings> {
-        let storage = web_sys::window()?.local_storage().ok()??;
-        let text = storage.get_item(BROWSER_KEY).ok()??;
-        LookSettings::from_text(&text)
+        LookSettings::from_text(&store::TextStore::load(&self.0)?)
     }
 
     fn save(&self, settings: LookSettings) -> std::io::Result<()> {
-        let storage = web_sys::window()
-            .ok_or_else(|| std::io::Error::other("no window"))?
-            .local_storage()
-            .map_err(|_| std::io::Error::other("browser storage unavailable"))?
-            .ok_or_else(|| std::io::Error::other("browser storage unavailable"))?;
-        storage
-            .set_item(BROWSER_KEY, &settings.to_text())
-            .map_err(|_| std::io::Error::other("browser storage refused the settings"))
+        store::TextStore::save(&self.0, &settings.to_text())
     }
 }
 
@@ -395,7 +373,7 @@ impl LookSettingsStore for WebLookStore {
 pub fn platform_store() -> impl LookSettingsStore {
     #[cfg(target_arch = "wasm32")]
     {
-        WebLookStore
+        WebLookStore(store::WebStore("benskin.look"))
     }
     #[cfg(not(target_arch = "wasm32"))]
     {
@@ -429,26 +407,37 @@ impl Plugin for LookPlugin {
     }
 }
 
+/// Changes the look settings and saves them.
+#[derive(SystemParam)]
+pub(crate) struct LookChoice<'w> {
+    settings: ResMut<'w, LookSettings>,
+    store: Res<'w, Store>,
+}
+
+impl LookChoice<'_> {
+    pub(crate) fn now(&self) -> LookSettings {
+        *self.settings
+    }
+
+    pub(crate) fn choose(&mut self, next: LookSettings) {
+        *self.settings = next;
+        let said =
+            format!("speed {} and inverted vertical {}", next.valid_speed(), next.invert_vertical);
+        match self.store.0.save(next) {
+            Ok(()) => info!("look set to {said}"),
+            Err(error) => warn!("look set to {said} but not saved: {error}"),
+        }
+    }
+}
+
 /// F3 cycles the look speed and F4 turns vertical look upside down; both are saved at once.
-fn read_keys(
-    keys: Res<ButtonInput<KeyCode>>,
-    mut settings: ResMut<LookSettings>,
-    store: Res<Store>,
-) {
-    let next = if keys.just_pressed(SPEED_KEY) {
-        Some(settings.faster())
+fn read_keys(keys: Res<ButtonInput<KeyCode>>, mut look: LookChoice) {
+    if keys.just_pressed(SPEED_KEY) {
+        let next = look.now().faster();
+        look.choose(next);
     } else if keys.just_pressed(INVERT_KEY) {
-        Some(LookSettings { invert_vertical: !settings.invert_vertical, ..*settings })
-    } else {
-        None
-    };
-    let Some(next) = next else { return };
-    *settings = next;
-    let said =
-        format!("speed {} and inverted vertical {}", next.valid_speed(), next.invert_vertical);
-    match store.0.save(next) {
-        Ok(()) => info!("look set to {said}"),
-        Err(error) => warn!("look set to {said} but not saved: {error}"),
+        let now = look.now();
+        look.choose(LookSettings { invert_vertical: !now.invert_vertical, ..now });
     }
 }
 

@@ -12,8 +12,9 @@ use bevy::prelude::*;
 
 use crate::{
     bike::{self, Bike},
-    client::{self, Client},
+    client::{self, Client, Passenger},
     ground::{Shape, Town},
+    rides::GoesTo,
 };
 
 /// The runner starts this far to the side for each metre ahead, so the player sees them go.
@@ -111,16 +112,19 @@ fn read_prices(mut commands: Commands) -> Result {
 
 type Ridden = (&'static Transform, &'static LinearVelocity);
 
+type Nervous =
+    (Entity, &'static Transform, &'static mut Flees, &'static GoesTo, Option<&'static Passenger>);
+
 pub(crate) fn jump_off(
     mut commands: Commands,
     time: Res<Time>,
     bike: Single<Ridden, With<Bike>>,
-    mut clients: Query<(Entity, &Transform, &mut Flees), Without<Bike>>,
+    mut clients: Query<Nervous, Without<Bike>>,
 ) {
     let (bike, velocity) = *bike;
     let ahead = bike::heading(bike);
-    for (client, seat, mut flees) in &mut clients {
-        let nerves = flees.plan.ride(velocity.dot(ahead), time.delta_secs());
+    for (client, seat, mut flees, goes_to, who) in &mut clients {
+        let nerves = flees.plan.ride(goes_to.away(bike), velocity.dot(ahead), time.delta_secs());
         let side = flees.clue.unwrap_or_else(|| Side::with_more_room(bike));
         flees.clue = (nerves != Nerves::Quiet).then_some(side);
         if nerves == Nerves::Jumps {
@@ -128,12 +132,15 @@ pub(crate) fn jump_off(
             let direction = ahead + bike.right() * side.sign() * ASIDE;
             let rule = Runaway::from((place.x, place.z), (direction.x, direction.z));
             commands.entity(client).despawn();
-            commands.spawn((
+            let mut runner = commands.spawn((
                 Name::new("Runner"),
                 Runner { rule, end: None, since: 0.0 },
                 Transform::from_translation(place),
                 Visibility::default(),
             ));
+            if let Some(&who) = who {
+                runner.insert(who);
+            }
             info!("a client jumped off without paying");
         }
     }
