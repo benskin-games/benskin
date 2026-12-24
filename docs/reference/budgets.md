@@ -15,7 +15,7 @@ a budget does not merge.
 of each frame. Triangles and draw calls are for the lowest [quality tier](quality.md) of the platform.
 
 The `bench` workflow checks physics, triangles, draw calls and the browser size every night and on
-pull requests. [Frame time and memory need a real graphics chip](bench.md#every-night).
+pull requests that are ready for review. [Frame time and memory need a real graphics chip](bench.md#every-night).
 
 ## Sizes
 

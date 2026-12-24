@@ -10,15 +10,23 @@ permissions:
 
 concurrency:
   group: check-${{ github.ref }}
-  cancel-in-progress: true
+  # On main, a run always ends, so that merges in a row do not leave main unchecked and without a cache.
+  # GitHub keeps only the newest run in waiting.
+  cancel-in-progress: ${{ github.event_name == 'pull_request' }}
 
 jobs:
   check:
     runs-on: ubuntu-latest
+    timeout-minutes: 60
     steps:
       - uses: actions/checkout@v7
       - uses: jdx/mise-action@v5
+      # Only main saves its build. GitHub keeps 10 GB, and each pull request pushed the others out.
+      # The key needs the root Cargo.toml: the action reads only those of the crates.
       - uses: Swatinem/rust-cache@v2
+        with:
+          key: ${{ hashFiles('Cargo.toml') }}
+          save-if: ${{ github.ref == 'refs/heads/main' }}
       # Sounds and gamepads need them on Linux.
       - run: sudo apt-get update && sudo apt-get install -y libasound2-dev libudev-dev
       - run: just setup

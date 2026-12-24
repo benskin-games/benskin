@@ -60,6 +60,9 @@ jobs:
           persist-credentials: false
       - uses: jdx/mise-action@v5
       - uses: Swatinem/rust-cache@v2
+        with:
+          key: ${{ hashFiles('Cargo.toml') }}
+          save-if: ${{ github.ref == 'refs/heads/main' }}
       - run: sudo apt-get update && sudo apt-get install -y libasound2-dev libudev-dev
       - id: models
         run: echo "commit=$(node scripts/originals.mjs commit)" >> "$GITHUB_OUTPUT"
@@ -126,6 +129,9 @@ jobs:
           persist-credentials: false
       - uses: jdx/mise-action@v5
       - uses: Swatinem/rust-cache@v2
+        with:
+          key: ${{ hashFiles('Cargo.toml') }}
+          save-if: ${{ github.ref == 'refs/heads/main' }}
       # Sounds and gamepads need them on Linux.
       - if: runner.os == 'Linux'
         run: sudo apt-get update && sudo apt-get install -y libasound2-dev libudev-dev
@@ -155,6 +161,9 @@ jobs:
           persist-credentials: false
       - uses: jdx/mise-action@v5
       - uses: Swatinem/rust-cache@v2
+        with:
+          key: ${{ hashFiles('Cargo.toml') }}
+          save-if: ${{ github.ref == 'refs/heads/main' }}
       - uses: actions/download-artifact@v4
         with:
           name: textures
