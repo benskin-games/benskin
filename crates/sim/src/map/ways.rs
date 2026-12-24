@@ -7,7 +7,17 @@ impl Map {
     /// has nothing to choose.
     #[must_use]
     pub fn crossings(&self) -> Vec<(f32, f32)> {
-        crossings(&self.streets)
+        let mut crossings: Vec<(f32, f32)> = Vec::new();
+        for (at, street) in self.streets.iter().enumerate() {
+            for other in &self.streets[at + 1..] {
+                let Some(place) = street.meets(other) else { continue };
+                let is_new = crossings.iter().all(|it| apart(*it, place) > 1.0);
+                if is_new && self.streets.iter().map(|it| it.arms(place)).sum::<u8>() > 2 {
+                    crossings.push(place);
+                }
+            }
+        }
+        crossings
     }
 
     /// The map without the streets that came after the first three neighbourhoods.
@@ -55,19 +65,4 @@ impl Map {
         }
         next
     }
-}
-
-/// Every place where these streets cross or one leaves another, once.
-fn crossings(streets: &[Street]) -> Vec<(f32, f32)> {
-    let mut crossings: Vec<(f32, f32)> = Vec::new();
-    for (at, street) in streets.iter().enumerate() {
-        for other in &streets[at + 1..] {
-            let Some(place) = street.meets(other) else { continue };
-            let is_new = crossings.iter().all(|it| apart(*it, place) > 1.0);
-            if is_new && streets.iter().map(|it| it.arms(place)).sum::<u8>() > 2 {
-                crossings.push(place);
-            }
-        }
-    }
-    crossings
 }
