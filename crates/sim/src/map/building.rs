@@ -1,0 +1,128 @@
+//! The buildings.
+
+use super::Lot;
+
+/// Size along the street and across it of what traders put on the road.
+pub(super) const GOODS_SIZE: (f32, f32) = (6.0, 1.6);
+
+/// What a building is.
+#[derive(Debug, Clone, Copy, PartialEq, Eq, Hash)]
+pub enum BuildingKind {
+    /// A small house with a roof of metal sheets.
+    House,
+    /// A large house behind a wall with a gate.
+    Villa,
+    /// A small kitchen of planks.
+    Kitchen,
+    /// A small shop beside the road.
+    Shop,
+    /// A bar: quiet by day.
+    Bar,
+    /// A metal booth where people buy phone credit.
+    Callbox,
+    /// A market stand: a table under a roof on four posts.
+    Stall,
+    /// A bank.
+    Bank,
+    /// A house with one floor above the other.
+    TwoStorey,
+    /// Several floors of flats.
+    TallBuilding,
+    /// Several floors that nobody finished.
+    Unfinished,
+    /// A long low house: a row of rooms to rent, each with its door.
+    Rooms,
+    /// A large old trading house with a store under its flats.
+    TradingHouse,
+    /// A high office building of glass.
+    GlassOffice,
+    /// A yard of old cars and metal.
+    Scrapyard,
+    /// What traders put on the road to sell.
+    Goods,
+    /// The tables and chairs in front of a bar.
+    Terrace,
+    /// The goods in front of a shop.
+    Display,
+    /// The hut of a police check.
+    PoliceHut,
+    /// The monument beside the crossroads. Everybody finds their way by it.
+    Monument,
+}
+
+impl BuildingKind {
+    /// Every kind.
+    pub const ALL: [Self; 20] = [
+        Self::House,
+        Self::Villa,
+        Self::Kitchen,
+        Self::Shop,
+        Self::Bar,
+        Self::Callbox,
+        Self::Stall,
+        Self::Bank,
+        Self::TwoStorey,
+        Self::TallBuilding,
+        Self::Unfinished,
+        Self::Rooms,
+        Self::TradingHouse,
+        Self::GlassOffice,
+        Self::Scrapyard,
+        Self::Goods,
+        Self::Terrace,
+        Self::Display,
+        Self::PoliceHut,
+        Self::Monument,
+    ];
+
+    /// Its size along the street, across it, and its height, in metres: that of its model.
+    #[must_use]
+    pub fn size(self) -> (f32, f32, f32) {
+        match self {
+            Self::House => (7.8, 7.6, 4.2),
+            Self::Villa => (12.7, 12.4, 8.3),
+            Self::Kitchen => (4.1, 3.7, 2.8),
+            Self::Shop => (6.0, 5.7, 3.6),
+            Self::Bar => (6.5, 6.4, 3.9),
+            Self::Callbox => (2.1, 2.0, 2.7),
+            Self::Stall => (3.3, 2.3, 2.4),
+            Self::Bank => (9.4, 9.0, 8.6),
+            Self::TwoStorey => (9.2, 8.7, 7.7),
+            Self::TallBuilding => (12.3, 10.2, 17.7),
+            Self::Unfinished => (11.0, 8.9, 12.3),
+            Self::Rooms => (17.8, 6.6, 3.7),
+            Self::TradingHouse => (16.0, 11.0, 10.5),
+            Self::GlassOffice => (13.8, 11.8, 31.8),
+            Self::Scrapyard => (9.4, 9.4, 3.3),
+            Self::Goods => (GOODS_SIZE.0, GOODS_SIZE.1, 1.0),
+            Self::Terrace => (5.6, 1.7, 0.9),
+            Self::Display => (4.0, 0.9, 0.9),
+            Self::PoliceHut => (2.9, 3.2, 2.5),
+            Self::Monument => (9.52, 9.52, 14.6),
+        }
+    }
+
+    /// What stands in front of it, on its own ground.
+    pub(super) fn front(self) -> Option<Self> {
+        match self {
+            Self::Bar => Some(Self::Terrace),
+            Self::Shop => Some(Self::Display),
+            _ => None,
+        }
+    }
+}
+
+/// A building, or goods as large as a box.
+#[derive(Debug, Clone, Copy, PartialEq)]
+pub struct Building {
+    /// What it is.
+    pub kind: BuildingKind,
+    /// The ground it takes. Its first side follows the street.
+    pub area: Lot,
+    /// Its height.
+    pub height: f32,
+    /// Which way its front looks: towards its street.
+    pub towards: (f32, f32),
+    /// Tells it apart from the others of its kind, so that they need not all look the same.
+    pub variant: u8,
+}

@@ -1,0 +1,205 @@
+//! What stands beside a road: objects and parked vehicles.
+
+use super::Lot;
+
+/// Something along the streets that is not a building.
+#[derive(Debug, Clone, Copy, PartialEq, Eq, Hash)]
+pub enum ObjectKind {
+    /// A tree that gives shade.
+    LargeTree,
+    /// A young tree.
+    SmallTree,
+    /// A palm tree.
+    Palm,
+    /// Banana plants.
+    BananaPlant,
+    /// A bush.
+    Bush,
+    /// A pole of the power lines.
+    PowerPole,
+    /// A street lamp that has not worked for long.
+    BrokenLamp,
+    /// A large sign on two posts.
+    Billboard,
+    /// Clothes that dry on a line beside a house.
+    WashingLine,
+    /// A pot on a wood fire in front of a kitchen.
+    CookingPot,
+    /// A sign that warns of the road ahead.
+    RoadSign,
+    /// A cone in red and white.
+    TrafficCone,
+    /// A low concrete wall that closes a part of a road.
+    RoadDivider,
+    /// A branch that a driver lays behind a broken vehicle, to warn the others.
+    Branch,
+}
+
+impl ObjectKind {
+    /// Every kind.
+    pub const ALL: [Self; 14] = [
+        Self::LargeTree,
+        Self::SmallTree,
+        Self::Palm,
+        Self::BananaPlant,
+        Self::Bush,
+        Self::PowerPole,
+        Self::BrokenLamp,
+        Self::Billboard,
+        Self::WashingLine,
+        Self::CookingPot,
+        Self::RoadSign,
+        Self::TrafficCone,
+        Self::RoadDivider,
+        Self::Branch,
+    ];
+
+    /// Half the width and half the depth of what stops a bike, and its height. A bike goes through
+    /// leaves and clothes. Nothing makes a cone fall yet, so a bike goes through it.
+    #[must_use]
+    pub fn trunk(self) -> Option<(f32, f32, f32)> {
+        match self {
+            Self::LargeTree => Some((0.25, 0.25, 3.4)),
+            Self::SmallTree | Self::Palm => Some((0.15, 0.15, 2.0)),
+            Self::BananaPlant
+            | Self::Bush
+            | Self::WashingLine
+            | Self::TrafficCone
+            | Self::Branch => None,
+            Self::CookingPot => Some((0.25, 0.25, 0.5)),
+            Self::PowerPole => Some((0.13, 0.13, 7.6)),
+            Self::BrokenLamp => Some((0.1, 0.1, 4.8)),
+            Self::Billboard => Some((1.6, 1.6, 5.1)),
+            Self::RoadSign => Some((0.05, 0.05, 2.9)),
+            Self::RoadDivider => Some((1.25, 0.3, 0.8)),
+        }
+    }
+
+    /// Whether it stands close to the road. All others keep behind the fronts of the houses.
+    pub(super) fn is_close(self) -> bool {
+        matches!(
+            self,
+            Self::PowerPole
+                | Self::BrokenLamp
+                | Self::RoadSign
+                | Self::TrafficCone
+                | Self::RoadDivider
+                | Self::Branch
+        )
+    }
+
+    /// How much free ground it needs around its middle.
+    pub(crate) fn room(self) -> f32 {
+        match self {
+            Self::LargeTree => 2.8,
+            Self::Palm | Self::Billboard => 2.3,
+            Self::BananaPlant => 1.7,
+            Self::WashingLine => 2.2,
+            Self::CookingPot => 0.5,
+            Self::SmallTree => 1.5,
+            Self::Bush => 0.9,
+            Self::PowerPole | Self::BrokenLamp | Self::RoadSign | Self::TrafficCone => 0.3,
+            Self::RoadDivider => 1.3,
+            Self::Branch => 1.4,
+        }
+    }
+}
+
+/// Something along the streets that is not a building.
+#[derive(Debug, Clone, Copy, PartialEq)]
+pub struct Object {
+    /// What it is.
+    pub kind: ObjectKind,
+    /// Its foot.
+    pub at: (f32, f32),
+    /// Which way it looks.
+    pub towards: (f32, f32),
+}
+
+impl Object {
+    /// The ground that a bike or a person cannot take, if any.
+    #[must_use]
+    pub fn solid(&self) -> Option<Lot> {
+        let (half, deep, _) = self.kind.trunk()?;
+        Some(Lot::around(self.at, (deep, half), self.towards))
+    }
+}
+
+/// A vehicle that stands beside a road.
+#[derive(Debug, Clone, Copy, PartialEq, Eq, Hash)]
+pub enum VehicleKind {
+    /// A yellow taxi.
+    Taxi,
+    /// An old car.
+    Car,
+    /// A large car of someone who earns well.
+    Suv,
+    /// A minibus with luggage on its roof.
+    Minibus,
+    /// A truck with a cover over its load.
+    Truck,
+    /// A large bus that goes from town to town.
+    Bus,
+    /// A small car with a large door at its rear.
+    Hatchback,
+    /// A pickup.
+    Pickup,
+    /// A long car with a rack on its roof, which takes people from town to town.
+    StationWagon,
+    /// Half a motorbike with a box on two wheels behind it.
+    Tricycle,
+    /// A truck that brings sand.
+    DumpTruck,
+    /// A truck that brings fuel.
+    Tanker,
+}
+
+impl VehicleKind {
+    /// Every kind.
+    pub const ALL: [Self; 12] = [
+        Self::Taxi,
+        Self::Car,
+        Self::Suv,
+        Self::Minibus,
+        Self::Truck,
+        Self::Bus,
+        Self::Hatchback,
+        Self::Pickup,
+        Self::StationWagon,
+        Self::Tricycle,
+        Self::DumpTruck,
+        Self::Tanker,
+    ];
+
+    /// Its length, its width and its height, in metres: those of its model.
+    #[must_use]
+    pub fn size(self) -> (f32, f32, f32) {
+        match self {
+            Self::Taxi => (4.4, 1.74, 1.4),
+            Self::Car => (4.4, 1.85, 1.4),
+            Self::Suv => (4.8, 2.08, 1.84),
+            Self::Minibus => (4.7, 2.25, 2.26),
+            Self::Truck => (7.0, 2.44, 3.01),
+            Self::Bus => (10.8, 3.35, 3.76),
+            Self::Hatchback => (3.7, 1.84, 1.5),
+            Self::Pickup => (5.0, 2.14, 1.99),
+            Self::StationWagon => (4.84, 1.94, 1.77),
+            Self::Tricycle => (3.3, 1.24, 1.29),
+            Self::DumpTruck => (7.0, 3.12, 3.58),
+            Self::Tanker => (8.2, 3.04, 3.16),
+        }
+    }
+}
+
+/// A vehicle that stands beside a road.
+#[derive(Debug, Clone, Copy, PartialEq)]
+pub struct Vehicle {
+    /// What it is.
+    pub kind: VehicleKind,
+    /// The ground it takes.
+    pub area: Lot,
+    /// Which way its front looks: along its street.
+    pub towards: (f32, f32),
+    /// Any number: it picks the colour of its paint.
+    pub variant: u8,
+}

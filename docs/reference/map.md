@@ -65,7 +65,7 @@ lanes, the next one waits beside a lane, 60 to 150 metres away.
 
 ## What the streets are made of
 
-`BuildingKind` and `ObjectKind` in `crates/sim/src/map.rs` list what may stand there. `size` gives
+`BuildingKind` and `ObjectKind`, in `crates/sim/src/map/`, list what may stand there. `size` gives
 the ground of each building: that of its model. A lot is as wide as its building, so small shops
 stand close and a villa takes more room. Every building looks at its street.
 
