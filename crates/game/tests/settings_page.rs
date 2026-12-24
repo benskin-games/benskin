@@ -2,6 +2,7 @@
 
 use std::time::Duration;
 
+use avian3d::prelude::TransformInterpolation;
 use benskin::{
     SimulationPlugin,
     bike::{Bike, Controls},
@@ -472,8 +473,11 @@ fn a_shortcut_stays_on_the_map_at_the_next_start() {
     let mut app = app_with_map(store.clone());
     assert_eq!((shortcuts(&app), store.load()), (0, None));
     let world = app.world_mut();
-    let mut bike = world.query_filtered::<&mut Transform, With<Bike>>();
-    bike.single_mut(world).unwrap().translation = Vec3::new(-120.0, 1.0, 30.0);
+    let bike = world.query_filtered::<Entity, With<Bike>>().single(world).unwrap();
+    // The smoothing may take it back to where the physics left it.
+    let mut bike = world.entity_mut(bike);
+    bike.remove_with_requires::<TransformInterpolation>();
+    bike.get_mut::<Transform>().unwrap().translation = Vec3::new(-120.0, 1.0, 30.0);
     frames(&mut app, 2);
     assert_eq!(shortcuts(&app), 1);
     assert_eq!(shortcuts(&app_with_map(store)), 1);

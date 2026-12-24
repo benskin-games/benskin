@@ -2,6 +2,7 @@
 
 use std::time::{Duration, Instant};
 
+use avian3d::prelude::TransformInterpolation;
 use benskin::{
     SimulationPlugin,
     bike::{Bike, Controls},
@@ -268,7 +269,10 @@ fn whoever_gets_on_is_the_one_who_waited() {
     let waving = one::<With<Waving>>(&mut app).unwrap();
     let who = *app.world().get::<Passenger>(waving).unwrap();
     let there = app.world().get::<Transform>(waving).unwrap().translation;
-    let mut place = app.world_mut().get_mut::<Transform>(bike).unwrap();
+    // The smoothing may take it back to where the physics left it.
+    let mut bike = app.world_mut().entity_mut(bike);
+    bike.remove_with_requires::<TransformInterpolation>();
+    let mut place = bike.get_mut::<Transform>().unwrap();
     place.translation.x = there.x + 1.0;
     place.translation.z = there.z;
     hold(&mut app, STAY, 10);
