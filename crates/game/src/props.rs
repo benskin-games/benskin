@@ -3,9 +3,10 @@
 use std::f32::consts::FRAC_PI_2;
 
 use avian3d::prelude::*;
+use benskin_sim::crash::Obstacle;
 use bevy::{asset::AssetLoadFailedEvent, prelude::*};
 
-use crate::{breakage::Condition, ground::Ground, textures::ModelTexture};
+use crate::{breakage::Condition, ground::Ground, parts::Obstructs, textures::ModelTexture};
 
 /// Size of the bench, in metres: length, height and depth.
 pub const BENCH_SIZE: Vec3 = Vec3::new(1.5, 0.49, 0.34);
@@ -20,7 +21,7 @@ const ABOVE_THE_GROUND: f32 = 5.0;
 
 /// A wooden bench where people wait for a ride.
 #[derive(Component)]
-#[require(Condition)]
+#[require(Condition, Obstructs(Obstacle::Wood))]
 pub struct Bench;
 
 /// Spawns the props.

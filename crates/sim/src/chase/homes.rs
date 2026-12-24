@@ -1,0 +1,124 @@
+//! Where the animals live.
+
+use fastrand::Rng;
+
+use super::{
+    Beast,
+    plane::{Place, distance, length, minus, plus, right_of, side, times},
+};
+use crate::{
+    crossing::{self, taken},
+    map::{Area, HALF_WIDTH, Life, Map},
+};
+
+/// Between two animals along a street, about.
+const SPACING: f32 = 110.0;
+/// From the edge of the road to the place where an animal rests.
+const BESIDE_THE_ROAD: f32 = 1.6;
+/// Between two dogs who live together.
+const PAIR: f32 = 1.8;
+/// Half the free ground around an animal at rest.
+const ROOM: f32 = 1.4;
+/// No animal lives this close to where the player starts.
+const CLEAR: f32 = 45.0;
+/// From the place where people cross to the hen beside them.
+const NEXT_TO: f32 = 4.0;
+/// How many places are tried for one animal.
+const TRIES: u8 = 12;
+
+/// Where an animal lives.
+#[derive(Debug, Clone, Copy, PartialEq)]
+pub struct Home {
+    /// Which animal.
+    pub beast: Beast,
+    /// Its place beside the road.
+    pub at: Place,
+    /// Where it looks: towards the road.
+    pub towards: Place,
+}
+
+/// Where the animals of a map live: beside the road, where nothing else is. `parties` are those who
+/// cross the main street, and the place along it where they do. A hen lives beside every other party
+/// with people. No animal lives on the open road, where the police check.
+#[must_use]
+pub fn homes(map: &Map, seed: u64, parties: &[(crossing::Kind, f32)]) -> Vec<Home> {
+    let mut rng = Rng::with_seed(seed);
+    let mut taken = taken(map);
+    taken.extend(parties.iter().map(|&(kind, along)| kind.ground(along)));
+    let is_free = |at: Place| {
+        let ground = Area::around(at, (ROOM, ROOM));
+        length(at) > CLEAR
+            && map.has_ground(at.0, at.1)
+            && !taken.iter().any(|area| area.overlaps(&ground))
+    };
+    let mut homes: Vec<Home> = Vec::new();
+    for &(_, along) in parties.iter().filter(|(kind, _)| kind.has_people()).step_by(2) {
+        let sides = [(1.0, 1.0), (1.0, -1.0), (-1.0, 1.0), (-1.0, -1.0)];
+        let mut places = sides
+            .map(|(x, z)| (x * (HALF_WIDTH + BESIDE_THE_ROAD), along + z * NEXT_TO))
+            .into_iter();
+        if let Some(at) = places.find(|&at| is_free(at)) {
+            homes.push(Home { beast: Beast::Hen, at, towards: (-side(at.0), 0.0) });
+        }
+    }
+    let mut kinds = [Beast::Dog, Beast::Goat, Beast::Dog, Beast::Hen].into_iter().cycle();
+    for street in map.streets.iter().filter(|street| street.life != Life::OpenRoad) {
+        let count = (street.length() / SPACING) as u16;
+        for number in 0..count {
+            let Some(beast) = kinds.next() else { break };
+            let with_a_friend = beast == Beast::Dog && number % 2 == 0;
+            let place = (0..TRIES).find_map(|_| {
+                let side = if rng.bool() { 1.0 } else { -1.0 };
+                let along = (f32::from(number) + rng.f32()) * SPACING;
+                let at = street.place(side, along, HALF_WIDTH + BESIDE_THE_ROAD);
+                let is_alone = |home: &Home| distance(home.at, at) > SPACING / 4.0;
+                (is_free(at) && homes.iter().all(is_alone)).then(|| (at, street.towards(side)))
+            });
+            let Some((at, towards)) = place else { continue };
+            // Two dogs lie side by side along the road.
+            let aside = times(right_of(towards), PAIR / 2.0);
+            if with_a_friend {
+                let both = [plus(at, aside), minus(at, aside)];
+                homes.extend(both.map(|at| Home { beast, at, towards }));
+            } else {
+                homes.push(Home { beast, at, towards });
+            }
+        }
+    }
+    homes
+}
+
+/// What stops an animal that runs: houses, trunks and goods.
+#[must_use]
+pub fn walls(map: &Map) -> Vec<Area> {
+    let buildings = map.buildings().into_iter().map(|building| building.area);
+    buildings.chain(map.objects().iter().filter_map(|object| object.solid())).collect()
+}
+
+#[cfg(test)]
+mod tests {
+    use super::*;
+
+    #[test]
+    fn homes_are_beside_the_road_with_every_animal_and_room_for_the_others() {
+        let map = Map::first(56);
+        let crossings = crossing::places(&map, 118, 12, 290.0, 30.0);
+        let homes = homes(&map, 11, &crossings);
+        assert!((12..=30).contains(&homes.len()), "{}", homes.len());
+        for beast in Beast::ALL {
+            assert!(homes.iter().any(|home| home.beast == beast), "no {beast:?}");
+        }
+        let beside_people = |home: &&Home| home.beast == Beast::Hen && home.at.0.abs() < 6.0;
+        assert!(homes.iter().filter(beside_people).count() >= 2);
+        let walls = walls(&map);
+        for home in &homes {
+            let (x, z) = home.at;
+            assert!(walls.iter().all(|area| !area.contains(x, z)), "{home:?}");
+            let on_a_road = |street: &crate::map::Street| {
+                let place = street.locate(x, z);
+                place.beyond == 0.0 && place.across.abs() < HALF_WIDTH
+            };
+            assert!(!map.streets.iter().any(on_a_road), "{home:?} is on the road");
+        }
+    }
+}

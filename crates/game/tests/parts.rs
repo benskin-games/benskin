@@ -5,16 +5,18 @@ use std::time::Duration;
 use avian3d::prelude::*;
 use benskin::{
     SimulationPlugin,
-    bike::{Bike, Controls, Feel},
+    bike::{Bike, Controls, Feel, Motorbike},
     client::Client,
     ground::Shape,
-    hazard::pothole,
-    parts::{Damage, WORKSHOP},
+    hazard::{goat, pothole},
+    parts::{Damage, Obstructs, WORKSHOP},
+    props::bench,
     purse::Purse,
     runaway::Prices,
     street,
 };
 use benskin_sim::{
+    crash::Obstacle,
     map::Area,
     parts::{Broken, Part},
     relief::Relief,
@@ -97,7 +99,7 @@ fn clear_line() -> Option<f32> {
     })
 }
 
-/// Rides over this many potholes, and stops gently after each one.
+/// Rides over this many potholes with a client who never gets off, and stops gently after each.
 fn over_potholes(controls: Controls, count: u16, tariffs: Tariffs) -> Broken {
     let mut app = new_app(Broken::default(), tariffs);
     let line = clear_line();
@@ -105,6 +107,8 @@ fn over_potholes(controls: Controls, count: u16, tariffs: Tariffs) -> Broken {
     let x = line.unwrap_or_default();
     app.world_mut().spawn(pothole(x, -14.0));
     for _ in 0..count {
+        let world = app.world_mut();
+        world.query::<&mut Client>().iter_mut(world).for_each(|mut it| *it = Client::default());
         put_the_bike(&mut app, x, 0.0);
         while place(&mut app).z > -20.0 {
             hold(&mut app, controls, 1);
@@ -171,4 +175,59 @@ fn the_night_repairs_the_bike_and_the_driver_pays() {
     hold(&mut app, STAY, 150);
     assert!(damage(&mut app).is_empty());
     assert_eq!(app.world().resource::<Purse>().wallet().total(), 5_000 - price);
+}
+
+/// Something solid across the street, 16 m ahead. Without more, it is a wall.
+fn block() -> impl Bundle {
+    let place = Transform::from_xyz(20.0, 1.0, -16.0);
+    (RigidBody::Static, Collider::cuboid(8.0, 4.0, 1.0), place)
+}
+
+/// How many parts break at this throttle in a crash into this obstacle.
+fn crash(
+    controls: Controls,
+    obstacle: impl Bundle,
+    with_a_client: bool,
+    tariffs: &Tariffs,
+) -> usize {
+    let mut app = new_app(Broken::default(), tariffs.clone());
+    let world = app.world_mut();
+    if !with_a_client {
+        let clients: Vec<_> = world.query_filtered::<Entity, With<Client>>().iter(world).collect();
+        clients.into_iter().for_each(|client| world.entity_mut(client).despawn());
+    }
+    world.spawn(obstacle);
+    put_the_bike(&mut app, 20.0, 0.0);
+    for _ in 0..300 {
+        // Farther on, a bike that rides through would meet a building.
+        if place(&mut app).z > -19.0 {
+            hold(&mut app, controls, 1);
+        }
+    }
+    damage(&mut app).parts().count()
+}
+
+#[test]
+fn speed_people_and_the_obstacle_make_a_crash_worse() {
+    let tariffs = &Tariffs::shipped().unwrap();
+    let wall = crash(FULL, block(), false, tariffs);
+    assert!((2..=3).contains(&wall), "{wall} parts at a wall");
+    let loaded = crash(FULL, block(), true, tariffs);
+    assert!((3..=4).contains(&loaded), "{loaded} parts at a wall with a client");
+    let vehicle = crash(FULL, (block(), Obstructs(Obstacle::Vehicle)), true, tariffs);
+    assert!((1..=3).contains(&vehicle), "{vehicle} parts at a vehicle with a client");
+    let slow = crash(GENTLE, block(), false, tariffs);
+    assert!(slow <= 1, "{slow} parts at a wall for a slow driver");
+    assert_eq!(crash(GENTLE, (block(), Obstructs(Obstacle::Cart)), true, tariffs), 0);
+}
+
+#[test]
+fn what_gives_way_is_never_a_wall() {
+    let tariffs = &Tariffs::shipped().unwrap();
+    let broken = [
+        crash(FULL, goat(20.0, -16.0), true, tariffs),
+        crash(FULL, bench(20.0, -16.0), true, tariffs),
+        crash(FULL, (block(), Motorbike), true, tariffs),
+    ];
+    assert!(broken.iter().all(|&parts| parts <= 1), "{broken:?} parts");
 }

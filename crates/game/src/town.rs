@@ -2,8 +2,11 @@
 //! power poles and the holes of the roads. Only what is around the driver exists. `town_view.rs` shows it.
 
 use avian3d::prelude::*;
-use benskin_sim::map::{
-    Area, Building, BuildingKind, Object, ObjectKind, Pit, StreetLamp, Vehicle, VehicleKind,
+use benskin_sim::{
+    crash::Obstacle,
+    map::{
+        Area, Building, BuildingKind, Object, ObjectKind, Pit, StreetLamp, Vehicle, VehicleKind,
+    },
 };
 use benskin_streaming::domain::near::Band;
 use bevy::prelude::*;
@@ -12,7 +15,9 @@ use crate::{
     bike::Bike,
     ground::{Shape, Streamed, Town},
     hazard::{pothole, puddle},
-    lamps, street,
+    lamps,
+    parts::Obstructs,
+    street,
     weather::{self, Water, Wetness},
 };
 
@@ -139,10 +144,19 @@ fn spawn(commands: &mut Commands, at: Vec2, thing: &Thing, shape: &Shape, wet: f
             let (width, depth, _) = kind.size();
             let solid = Collider::cuboid(width, height + FOOT, depth);
             let middle = Vec3::Y * (height - FOOT) / 2.0;
+            // The stalls, tables and goods of the traders give way. A shop does not.
+            let obstacle = match kind {
+                BuildingKind::Stall
+                | BuildingKind::Goods
+                | BuildingKind::Terrace
+                | BuildingKind::Display => Obstacle::Wood,
+                _ => Obstacle::Wall,
+            };
             commands
                 .spawn((
                     Name::new("Building"),
                     Built(*kind),
+                    Obstructs(obstacle),
                     Edition(*variant),
                     Streamed,
                     RigidBody::Static,
@@ -173,6 +187,7 @@ fn spawn(commands: &mut Commands, at: Vec2, thing: &Thing, shape: &Shape, wet: f
                 .spawn((
                     Name::new("Vehicle"),
                     Parked(*kind),
+                    Obstructs(Obstacle::Vehicle),
                     Streamed,
                     RigidBody::Static,
                     Collider::compound(vec![(middle, Quat::IDENTITY, solid)]),

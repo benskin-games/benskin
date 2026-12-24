@@ -26,8 +26,9 @@ anti-aliasing off.
 The evening casts shadows from 16:00 until the sun sets at 18:30.
 The moon and the lamps cast none. The browser draws one cascade at most.
 
-Every level shows the wet street, the rings on the puddles and the dust. The rules of the weather are
-the same on all of them.
+Every level shows the wet street, the dust, and puddles with waves, mud and rings. From Medium up,
+the water has finer waves, and mirrors clouds and a row of houses. The rules of the weather are the
+same on all of them.
 
 On Least and Light, the people, the animals and the handcart that cross the street are plain shapes
 beyond 40 metres. Nearer, light copies with about half the triangles show everyone but the goats and
@@ -43,6 +44,17 @@ The level says from how far each one shows:
 | Medium | up to 60 m | up to 180 m | up to 40 m | up to 110 m |
 | Strong | up to 140 m | up to 440 m | up to 80 m | up to 250 m |
 | Full | up to 280 m | up to 880 m | up to 160 m | up to 500 m |
+
+Tufts of grass stand around the camera, closer to each other on the higher levels. Least and Light
+show no stones beside the roads.
+
+| Level | Tufts up to |
+|---|---|
+| Least | 18 m |
+| Light | 22 m |
+| Medium | 50 m |
+| Strong | 70 m |
+| Full | 90 m |
 
 On Least and Light, the parts of the map more than 270 m away show no buildings. Bushes
 show up to 90 m on Least and up to 110 m on Light. A vehicle shows a light copy up to 30 m on Least
