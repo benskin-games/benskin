@@ -18,14 +18,12 @@ use crate::{
     purse::Purse,
     runaway::Prices,
     settings::{Spoken, beside},
-    settings_page::{
-        Page, Press, SMALL, TEXT_FONT, TITLE, TITLE_FONT, button_node, in_language, side,
-    },
+    settings_page::{Page, Press, TEXT_FONT, TITLE_FONT, button_node, in_language, side},
+    ui::{BODY, SMALL, TITLE},
     view::{CHARCOAL, CREAM, RIPE_PLANTAIN},
 };
 
 // Sizes are in logical pixels.
-const BODY: f32 = 24.0;
 /// From one card to the next, and from one line to the next.
 const APART: f32 = 8.0;
 const EDGE: f32 = 3.0;

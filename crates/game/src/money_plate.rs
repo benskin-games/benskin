@@ -9,7 +9,8 @@ use bevy::{prelude::*, window::PrimaryWindow};
 use crate::{
     bike::Bike,
     purse::Purse,
-    settings_page::{Page, SMALL, TITLE_FONT, riding},
+    settings_page::{Page, TITLE_FONT, riding},
+    ui::{BODY, PLATE, SMALL},
     view::{CHARCOAL, CREAM, RIPE_PLANTAIN},
 };
 
@@ -19,13 +20,10 @@ const SHOWN_SECONDS: f32 = 2.0;
 const STOPPED: f32 = 0.1;
 
 // Sizes are in logical pixels.
-const CHANGE: f32 = 24.0;
 const TOP: f32 = 16.0;
 /// Under the small map, on a screen that has no room beside it.
 const UNDER_THE_MAP: f32 = 124.0;
 const NARROW: f32 = 500.0;
-/// Dark enough to read the amounts in the sun, over any street.
-const PLATE: f32 = 0.9;
 
 /// Both plates.
 #[derive(Component)]
@@ -101,7 +99,7 @@ fn build(mut commands: Commands, assets: Res<AssetServer>) {
                     text(Amount::Mobile, SMALL, CREAM),
                 ],
             ),
-            (Change, plate(), children![text(Amount::LastChange, CHANGE, RIPE_PLANTAIN)]),
+            (Change, plate(), children![text(Amount::LastChange, BODY, RIPE_PLANTAIN)]),
         ],
     ));
 }
