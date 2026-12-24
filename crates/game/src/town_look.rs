@@ -203,9 +203,9 @@ impl Look {
 
     /// From where nobody sees it any more, in metres, when that is nearer than where it goes away.
     pub(crate) fn last_seen(self, tier: Quality) -> Option<f32> {
-        // From here, a bush is about 4 pixels high.
+        // From here, a bush is about 5 pixels high.
         let is_bush = matches!(self, Self::Object(ObjectKind::Bush));
-        (is_bush && tier == Quality::Low).then_some(130.0)
+        (is_bush && tier == Quality::Low).then_some(110.0)
     }
 
     pub(crate) fn reach(self, tier: Quality) -> Reach {
@@ -219,7 +219,7 @@ impl Look {
         }
         match (tier, self.is_small()) {
             (Quality::Low, true) => Reach { whole: 5.0, middle: 35.0 },
-            (Quality::Low, false) => Reach { whole: 20.0, middle: 90.0 },
+            (Quality::Low, false) => Reach { whole: 16.0, middle: 78.0 },
             (Quality::Medium, true) => Reach { whole: 40.0, middle: 110.0 },
             (Quality::Medium, false) => Reach { whole: 60.0, middle: 180.0 },
             (Quality::High, true) => Reach { whole: 80.0, middle: 250.0 },

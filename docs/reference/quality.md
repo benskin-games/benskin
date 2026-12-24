@@ -26,7 +26,7 @@ The tier says from how far each one shows:
 
 | Tier | Whole building | Main parts of a building | Whole goods, tree or pole | Main parts of them |
 |---|---|---|---|---|
-| `low` | up to 20 m | up to 90 m | up to 5 m | up to 35 m |
+| `low` | up to 16 m | up to 78 m | up to 5 m | up to 35 m |
 | `medium` | up to 60 m | up to 180 m | up to 40 m | up to 110 m |
 | `high` | up to 140 m | up to 440 m | up to 80 m | up to 250 m |
 

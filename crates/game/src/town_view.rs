@@ -42,7 +42,7 @@ const OUT_OF_SIGHT: f32 = 2_000.0;
 /// What the main parts of a house do without: undersides below the eyes of a rider, and edges that
 /// are thinner than a pixel.
 const NEARER: Spare = Spare::Edges { thin: 0.04, under: 1.5 };
-/// What the largest parts do without, 90 metres away or more: every underside, and the edges of
+/// What the largest parts do without, 78 metres away or more: every underside, and the edges of
 /// every board.
 const FAR: Spare = Spare::Edges { thin: 0.25, under: f32::MAX };
 /// What stands in for a missing model.
