@@ -304,7 +304,7 @@ fn build(
             let whole = Node { width: percent(100), height: percent(100), ..default() };
             plate.spawn((MaterialNode(paper), whole));
             for (number, street) in town.0.streets.iter().enumerate() {
-                let text = (Text::new(street.name), font(&assets, false), TextColor(CHARCOAL));
+                let text = (Text::new(street.name), font(&assets, false), TextColor(CREAM));
                 let around = Node {
                     padding: UiRect::axes(px(5), px(0)),
                     border_radius: BorderRadius::all(px(4)),
@@ -316,7 +316,7 @@ fn build(
                     Visibility::Hidden,
                     children![(
                         around,
-                        BackgroundColor(Color::WHITE.with_alpha(0.75)),
+                        BackgroundColor(CHARCOAL.with_alpha(0.8)),
                         children![(text, TextLayout::no_wrap())]
                     )],
                 ));
@@ -452,7 +452,7 @@ fn build_over(mut commands: Commands, assets: Res<AssetServer>) {
             ));
         });
         for size in [Vec2::new(26.0, 3.0), Vec2::new(3.0, 26.0)] {
-            over.spawn((Aim, in_the_middle(size), BackgroundColor(CHARCOAL), Visibility::Hidden));
+            over.spawn((Aim, in_the_middle(size), BackgroundColor(CREAM), Visibility::Hidden));
         }
     });
 }

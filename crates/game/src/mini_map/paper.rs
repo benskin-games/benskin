@@ -31,23 +31,24 @@ const DASH: f32 = 6.0;
 const EARTH: f32 = 0.35;
 
 type Paint = [u8; 3];
-// Mixes of the colours in the palette: light ones, so that the signs stand out.
-/// `foliage` in `wall_cream`: bush, where nobody rides.
-const BUSH: Paint = [0xc6, 0xca, 0xa5];
-/// `wall_cream`, lighter.
-const GROUND: Paint = [0xf4, 0xee, 0xe1];
-/// `laterite_dust` in `wall_cream`.
-const HOUSE: Paint = [0xdb, 0xbb, 0x9a];
-const HOUSE_EDGE: Paint = [0xa8, 0x7b, 0x5c];
-/// `ripe_plantain` in `wall_cream`: what traders put outside.
-const GOODS: Paint = [0xea, 0xd2, 0x93];
-/// `foliage`, lighter.
-const TREE: Paint = [0x8f, 0xb0, 0x7c];
-const AXIS: Paint = [0xf0, 0xb4, 0x4e];
-const MAIN: Paint = [0xf8, 0xe0, 0x90];
-const LANE: Paint = [0xff, 0xff, 0xff];
-const TRACK: Paint = [0xa8, 0x53, 0x2b];
-const ROAD_EDGE: Paint = [0x8c, 0x74, 0x5c];
+// Mixes of the colours in the palette with `charcoal`: dark ones, so that the roads and the signs
+// stand out, and the map never dazzles at night.
+/// `foliage`: bush, where nobody rides.
+const BUSH: Paint = [0x22, 0x2a, 0x20];
+/// `charcoal`, a little lighter.
+const GROUND: Paint = [0x33, 0x2f, 0x2c];
+/// `laterite_dust`.
+const HOUSE: Paint = [0x5a, 0x4c, 0x40];
+const HOUSE_EDGE: Paint = [0x7d, 0x67, 0x54];
+/// `ripe_plantain`: what traders put outside.
+const GOODS: Paint = [0x74, 0x62, 0x34];
+/// `foliage`.
+const TREE: Paint = [0x3a, 0x60, 0x38];
+const AXIS: Paint = [0xd9, 0x8a, 0x2b];
+const MAIN: Paint = [0xc9, 0xb0, 0x70];
+const LANE: Paint = [0x9a, 0x94, 0x8a];
+const TRACK: Paint = [0xb8, 0x6b, 0x42];
+const ROAD_EDGE: Paint = [0x17, 0x15, 0x14];
 
 /// The drawing, and the roads that the driver rode on top of it.
 #[derive(Asset, AsBindGroup, TypePath, Debug, Clone)]
