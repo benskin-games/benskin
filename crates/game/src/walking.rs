@@ -421,15 +421,24 @@ fn show_goats(
 }
 
 /// Gives each model its scene, and another one when the tier changes its file.
+///
+/// What hangs on a part of the old scene goes first: [`hand_over`] brings it back. Bevy only looks for
+/// the parent of a new scene before it takes the old scenes away, so the scene of a thing on a hand
+/// that goes in the same frame would stop the game.
 fn show(
     mut commands: Commands,
     models: Res<Models>,
     all: Query<(Entity, &Model, Option<&WorldAssetRoot>)>,
+    children: Query<&Children>,
+    scenes: Query<(), With<WorldAssetRoot>>,
 ) {
     for (entity, model, scene) in &all {
         let Some(ready) = models.ready.get(model) else { continue };
         if scene.is_some_and(|scene| scene.0 == ready.scene) {
             continue;
+        }
+        for held in children.iter_descendants(entity).filter(|&it| scenes.contains(it)) {
+            commands.entity(held).try_despawn();
         }
         let mut shown = commands.entity(entity);
         shown.remove::<Shown>().insert(WorldAssetRoot(ready.scene.clone()));
