@@ -24,6 +24,8 @@ impl Look {
                         | ObjectKind::RoadSign
                         | ObjectKind::Sign(_)
                         | ObjectKind::TrafficCone
+                        | ObjectKind::Barrier
+                        | ObjectKind::Drum
                         | ObjectKind::Branch
                 )
         )
