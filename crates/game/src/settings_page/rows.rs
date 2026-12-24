@@ -29,10 +29,12 @@ pub(super) enum Row {
     Volume(Group),
     Relief,
     Round,
+    /// Opens [the overview of the controls](super::overview).
+    Controls,
 }
 
 impl Row {
-    pub(super) const ALL: [Self; 19] = [
+    pub(super) const ALL: [Self; 20] = [
         Self::Camera,
         Self::Picture,
         Self::Fullscreen,
@@ -52,6 +54,7 @@ impl Row {
         Self::Volume(Group::Radio),
         Self::Relief,
         Self::Round,
+        Self::Controls,
     ];
 
     pub(super) fn label(self, language: Language) -> &'static str {
@@ -65,6 +68,7 @@ impl Row {
             Self::Language => ("Langue", "Language"),
             Self::Relief => ("Relief", "Relief"),
             Self::Round => ("Formes arrondies", "Rounder shapes"),
+            Self::Controls => ("Commandes", "Controls"),
             Self::Dashboard(item) => return item.label(language),
             Self::Volume(group) => return group.label(language),
         };
@@ -156,6 +160,7 @@ impl Choices<'_> {
             Row::Thumbs if self.halves.swapped => name("Échangés", "Swapped"),
             Row::Thumbs => name("Normaux", "Normal"),
             Row::Language => name("Français", "English"),
+            Row::Controls => name("Voir", "See"),
             Row::Dashboard(item) => self.dashboard.value(item, language),
             Row::Volume(group) => percent_of(self.volumes.of(group)),
             Row::Relief => {
@@ -197,6 +202,8 @@ impl Choices<'_> {
             Row::Volume(group) => self.volumes.turn(group, forward),
             Row::Relief => self.detail.relief = beside(&ASKED, self.detail.relief, forward),
             Row::Round => self.detail.round = beside(&ASKED, self.detail.round, forward),
+            // `drive` opens its page.
+            Row::Controls => {}
         }
     }
 }

@@ -11,6 +11,7 @@ pub mod bike;
 pub mod bike_joined;
 pub mod bike_motion;
 pub mod bike_view;
+pub mod bindings;
 mod bounce;
 pub mod breakage;
 pub mod bumps;

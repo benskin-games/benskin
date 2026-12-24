@@ -11,6 +11,7 @@ use super::{
     flight::{Flight, Walls, Wish, past_the_walls},
 };
 use crate::{
+    bindings::Bindings,
     ground::Shape,
     look::{Device, LookSettings, Pad, STICK_TURN, deadzone},
     settings_page::{Page, Pressable, pressed_at},
@@ -88,9 +89,10 @@ fn wish_of_keys(keys: &ButtonInput<KeyCode>, seconds: f32) -> Wish {
 
 /// What a gamepad asks.
 fn wish_of_pad(gamepad: &Gamepad, look: LookSettings, seconds: f32) -> Wish {
-    let pad = Pad::read(gamepad);
+    // The picture mode keeps its own controls, which are the first ones of the ride.
+    let pad = Pad::read(gamepad, &Bindings::default());
     let held = |button| f32::from(i8::from(gamepad.pressed(button)));
-    let (left, right) = (deadzone(pad.left_stick), deadzone(pad.right_stick));
+    let (left, right) = (deadzone(pad.walk), deadzone(pad.look));
     let up = if look.invert_vertical { -1.0 } else { 1.0 };
     // `Pad::controls` gives the triggers without their rest: the right one goes up.
     Wish {

@@ -11,11 +11,13 @@ mod settings;
 
 pub(crate) use camera::wrap_half_turn;
 pub use camera::{Look, LookInput, step};
+pub(crate) use pad::trigger;
 pub use pad::{Pad, deadzone};
 pub(crate) use settings::LookChoice;
 use settings::Store;
 pub use settings::{LookSettings, platform_store};
 
+pub use crate::bindings::fixed::{LOOK_SPEED as SPEED_KEY, LOOK_UPSIDE_DOWN as INVERT_KEY};
 use crate::ports::TextStore;
 
 /// Radians the camera turns per mouse pixel at normal speed.
@@ -32,10 +34,6 @@ pub const PITCH_UP: f32 = 0.6;
 pub const PITCH_DOWN: f32 = 0.9;
 /// Stick travel that does nothing, out of 1: a stick at rest trembles a little.
 pub const STICK_DEADZONE: f32 = 0.15;
-/// Key that cycles the look speed.
-pub const SPEED_KEY: KeyCode = KeyCode::F3;
-/// Key that turns vertical look upside down.
-pub const INVERT_KEY: KeyCode = KeyCode::F4;
 
 /// Loads the saved look settings, and changes and saves them with F3 and F4.
 pub struct LookPlugin {

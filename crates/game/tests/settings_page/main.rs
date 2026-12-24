@@ -28,7 +28,7 @@ use benskin::{
     purse::Purse,
     quality::{QualityChoice, QualityPlugin},
     settings::{SettingsPlugin, Spoken},
-    settings_page::{Page, Press, SettingsPagePlugin, Tab},
+    settings_page::{Page, Press, SettingsPagePlugin, Sheet, Tab},
     sound::Volumes,
     touch::Halves,
     view::ViewPlugin,
@@ -55,6 +55,7 @@ use bevy::{
     window::{CursorOptions, PrimaryWindow, WindowMode, WindowResolution},
 };
 
+mod controls;
 mod dashboard;
 mod first_start;
 mod lamp_and_seat;

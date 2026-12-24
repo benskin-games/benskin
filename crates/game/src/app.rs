@@ -11,6 +11,7 @@ use bevy::{
 
 use crate::{
     add_game_plugins,
+    bindings::{self, BindingsPlugin},
     counter_page::CounterPagePlugin,
     daylight,
     first_start::FirstStartPlugin,
@@ -61,7 +62,8 @@ pub fn main() -> AppExit {
     app.insert_resource(bevy::render::error_handler::RenderErrorHandler(tell_the_page));
     add_game_plugins(&mut app, quality::platform_store());
     app.add_plugins((
-        LookPlugin::new(look::platform_store()),
+        // One call takes 15 plugins at most.
+        (LookPlugin::new(look::platform_store()), BindingsPlugin::new(bindings::platform_store())),
         SettingsPlugin::new(settings::platform_store()),
         SettingsPagePlugin,
         LampButtonPlugin,
