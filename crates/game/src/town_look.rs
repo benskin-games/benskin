@@ -56,6 +56,16 @@ fn table(x: f32, chair: &'static str) -> [Part; 3] {
     ]
 }
 
+/// A house behind a wall with a gate.
+fn behind_a_wall(house: &'static str) -> Vec<Part> {
+    vec![
+        at(house, 0.0, -1.1, 0.0),
+        at("building-wall", -4.3, 5.9, 0.0),
+        at("building-gate", 0.0, 5.9, 0.0),
+        at("building-wall", 4.3, 5.9, 0.0),
+    ]
+}
+
 /// From how far each look shows, in metres.
 #[derive(Debug, Clone, Copy, PartialEq)]
 pub(crate) struct Reach {
@@ -69,7 +79,9 @@ impl Look {
     /// How many looks each kind of building has.
     fn editions(kind: BuildingKind) -> u8 {
         match kind {
+            BuildingKind::House => 5,
             BuildingKind::Goods => 4,
+            BuildingKind::Villa | BuildingKind::TwoStorey | BuildingKind::Unfinished => 3,
             BuildingKind::Terrace | BuildingKind::Display => 2,
             _ => 1,
         }
@@ -125,7 +137,7 @@ impl Look {
     /// The boxes that stand in for its largest parts from far: their middles and their sizes. Only
     /// a frame that a rider sees through needs them, for its floors would float without posts.
     pub(crate) fn frame(self) -> Vec<(Vec3, Vec3)> {
-        if !matches!(self, Self::Building(BuildingKind::Unfinished, _)) {
+        if !matches!(self, Self::Building(BuildingKind::Unfinished, 0)) {
             return Vec::new();
         }
         // They lie inside the parts of the model, at the same places.
@@ -161,7 +173,10 @@ impl Look {
             Self::Building(BuildingKind::Villa, _) => [240, 30],
             // A wall without windows does not look like flats.
             Self::Building(BuildingKind::TallBuilding, _) => [360, 20],
-            Self::Building(BuildingKind::Unfinished, _) => [300, 108],
+            Self::Building(BuildingKind::Unfinished, 0) => [300, 108],
+            Self::Building(BuildingKind::Unfinished, _) => [250, 30],
+            // Without its balcony and its doors, it is a plain block.
+            Self::Building(BuildingKind::TwoStorey, 1..) => [200, 30],
             Self::Building(BuildingKind::Goods, _) => [300, 16],
             Self::Building(..) if self.is_small() => [220, 16],
             Self::Object(_) => [120, 16],
@@ -203,13 +218,14 @@ impl Look {
 
 fn building(kind: BuildingKind, edition: u8) -> Vec<Part> {
     match (kind, edition) {
-        (BuildingKind::House, _) => vec![model("building-tin-house")],
-        (BuildingKind::Villa, _) => vec![
-            at("building-villa", 0.0, -1.1, 0.0),
-            at("building-wall", -4.3, 5.9, 0.0),
-            at("building-gate", 0.0, 5.9, 0.0),
-            at("building-wall", 4.3, 5.9, 0.0),
-        ],
+        (BuildingKind::House, 0) => vec![model("building-tin-house")],
+        (BuildingKind::House, 1) => vec![model("building-plank-house")],
+        (BuildingKind::House, 2) => vec![model("building-plank-house-2")],
+        (BuildingKind::House, 3) => vec![model("building-earth-brick-house")],
+        (BuildingKind::House, _) => vec![model("building-earth-brick-house-2")],
+        (BuildingKind::Villa, 0) => behind_a_wall("building-villa"),
+        (BuildingKind::Villa, 1) => behind_a_wall("building-brick-hipped-house"),
+        (BuildingKind::Villa, _) => behind_a_wall("building-brick-hipped-house-2"),
         (BuildingKind::Kitchen, _) => vec![model("building-kitchen")],
         (BuildingKind::Shop, _) => vec![model("building-shop")],
         (BuildingKind::Bar, _) => vec![model("building-bar")],
@@ -219,9 +235,14 @@ fn building(kind: BuildingKind, edition: u8) -> Vec<Part> {
             Part::Plain(Vec3::new(0.0, 5.75, 3.35), Vec3::new(7.4, 0.8, 0.2), CHARCOAL),
             Part::Plain(Vec3::new(0.0, 5.75, 3.42), Vec3::new(7.0, 0.5, 0.2), CREAM),
         ],
-        (BuildingKind::TwoStorey, _) => vec![model("building-two-storey")],
+        (BuildingKind::TwoStorey, 0) => vec![model("building-two-storey")],
+        (BuildingKind::TwoStorey, 1) => vec![model("building-balcony-house")],
+        (BuildingKind::TwoStorey, _) => vec![model("building-balcony-house-2")],
         (BuildingKind::TallBuilding, _) => vec![model("building-flats")],
-        (BuildingKind::Unfinished, _) => vec![model("building-unfinished")],
+        (BuildingKind::Unfinished, 0) => vec![model("building-unfinished")],
+        // People live on its ground floor.
+        (BuildingKind::Unfinished, 1) => vec![model("building-half-finished-home")],
+        (BuildingKind::Unfinished, _) => vec![model("building-half-finished-home-2")],
         (BuildingKind::PoliceHut, _) => vec![
             model("building-kiosk"),
             Part::Plain(Vec3::new(0.0, 2.72, 0.9), Vec3::new(2.5, 0.5, 0.1), POLICE_BLUE),

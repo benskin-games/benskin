@@ -4,11 +4,21 @@
 #
 # file                             commit of benskin-assets                  licence    SHA-256
 bike.glb                           70724ec872108b438980c4aa31dd077aef0acd15  CC-BY-4.0  5bb6dc05c754ecd733336b6b207faed86d33ef7799a624fa1223a18acdaeb787
+building-balcony-house-2.glb       e91d5320deab5dc0e6f78f62cd21daf1ae88488b  CC-BY-4.0  f808f701a4b80677f79930fc03ccf1650ac2baefdf34e894225d1234846dcc91
+building-balcony-house.glb         e91d5320deab5dc0e6f78f62cd21daf1ae88488b  CC-BY-4.0  1bfff7a5487990f43a48df9337911d83c182cead7b83975a85973011857f67e1
 building-bar.glb                   253200bc282a95a9c2d6e2fa94ac5508eccce33a  CC-BY-4.0  72e0b5a20cabbbaa5696df87ec8c6973099b96dd2943646ae977702f93de0ba1
+building-brick-hipped-house-2.glb  e91d5320deab5dc0e6f78f62cd21daf1ae88488b  CC-BY-4.0  004c7dfdffa7af1900082fdea3818907055bd71b569b7249ff437138b181d724
+building-brick-hipped-house.glb    e91d5320deab5dc0e6f78f62cd21daf1ae88488b  CC-BY-4.0  8fedbdb3cfa08fe57720d3fe0823adef0aad1cd3e900803d60ecc0eb5727266c
+building-earth-brick-house-2.glb   e91d5320deab5dc0e6f78f62cd21daf1ae88488b  CC-BY-4.0  13d4d2e20657e3e778ac0a6da11c9dbcc2eb565105281bb14329442fd8396d7b
+building-earth-brick-house.glb     e91d5320deab5dc0e6f78f62cd21daf1ae88488b  CC-BY-4.0  44d317850f9b36eb0cd885efed81927cbb70817830e0396e6ba809be678b605a
 building-flats.glb                 253200bc282a95a9c2d6e2fa94ac5508eccce33a  CC-BY-4.0  0f95ef5719398f417c1a701ef46ddc67750f752eb8750afcbe3408e670a8874e
 building-gate.glb                  253200bc282a95a9c2d6e2fa94ac5508eccce33a  CC-BY-4.0  d6764a807f40faccd8f6c185d02d1de3e859bd91d0fc55e2d716a78a857ad4aa
+building-half-finished-home-2.glb  e91d5320deab5dc0e6f78f62cd21daf1ae88488b  CC-BY-4.0  daab85bb05dea870f634dee8f7fa9f6a04207ef29112e01b912e2644de62efcb
+building-half-finished-home.glb    e91d5320deab5dc0e6f78f62cd21daf1ae88488b  CC-BY-4.0  2cc896c0a1f46a050843d61f9136e0ace178df398898562b65c52f2f59164ba2
 building-kiosk.glb                 253200bc282a95a9c2d6e2fa94ac5508eccce33a  CC-BY-4.0  cec35023a05a53c7b1fee6b3a3c2e79fc7b8390552e21f289edb5458115b7888
 building-kitchen.glb               253200bc282a95a9c2d6e2fa94ac5508eccce33a  CC-BY-4.0  d99e947759ee0420f8e7ea736c53769eb784ce92b55aadf2a560db21f071057d
+building-plank-house-2.glb         e91d5320deab5dc0e6f78f62cd21daf1ae88488b  CC-BY-4.0  89ad200defa55c8032e2b40b24fcab8f67c8daf6d78acb73eb18b88efc6f12e0
+building-plank-house.glb           e91d5320deab5dc0e6f78f62cd21daf1ae88488b  CC-BY-4.0  5753e24aaa18f16306af4d0e02edb513549c3bc24e573147e4829b4e7abf2efd
 building-shop.glb                  253200bc282a95a9c2d6e2fa94ac5508eccce33a  CC-BY-4.0  435f85f91065d617dc56c9a490de67ff8fa963e9cf70ec78b4f56650db159ea5
 building-tin-house.glb             253200bc282a95a9c2d6e2fa94ac5508eccce33a  CC-BY-4.0  700bc6851bce80a82d286a7acff0e357340fd3701a4fd03502ba713567df2547
 building-two-storey.glb            253200bc282a95a9c2d6e2fa94ac5508eccce33a  CC-BY-4.0  836fa6149df632790599f6472dc224e90864e20668df13f02d36ab300c380df9
