@@ -57,6 +57,7 @@ pub mod touch;
 pub mod town;
 pub mod town_look;
 pub mod town_view;
+mod ui;
 pub mod view;
 pub mod walking;
 pub mod weather;
