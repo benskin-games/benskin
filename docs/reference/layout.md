@@ -3,7 +3,7 @@
 | Path | Holds | Depends on |
 |---|---|---|
 | `crates/sim` | Rules of encounters, the map with its streets and buildings, the shape of the ground, how a bike rides, other moto-taxis, cars on the main roads, a touch between two bikes, what a hit does to a bench, people and animals who cross, potholes, puddles, goats, weather, client comfort, money, clients who flee, purchases, simulated days, the lines of the passengers, officers, bandits and runaway clients | No engine |
-| `crates/game` | App, bike, clients who get on, pay or flee, the purse and the kiosk, broken parts and the workshop, police checks, other moto-taxis, cars that drive, people and animals who cross, models of animals, passengers and pedestrians that walk, wait, wave, ride and run, with the things they hold, models of the houses, stalls and trees, uneven ground, the asphalt, earth, cracks and paint that it shows, tufts of grass and stones beside the roads, the ground and the town around the bike, speed bumps of asphalt and of rubber, street with potholes, puddles and goats, the bank at the edge of the ground, wooden bench that breaks, street lamps, model of the bike and how it moves, model of the driver on it, light of each hour, sky, rain, splashes, spray and dust, the water that shines on a wet street and on puddles, cameras, input, settings and their page, marks and hints for the thumbs, signs above the clients, texture limits of each tier, frame log | Bevy, Avian, `crates/sim`, `crates/streaming` |
+| `crates/game` | App, bike, clients who get on, pay or flee, the purse and the kiosk, broken parts and the workshop, police checks, other moto-taxis, cars that drive, people and animals who cross, models of animals, passengers and pedestrians that walk, wait, wave, ride and run, with the things they hold, models of the houses, stalls and trees, uneven ground, the asphalt, earth, cracks and paint that it shows, tufts of grass and stones beside the roads, the ground and the town around the bike, speed bumps of asphalt and of rubber, street with potholes, puddles and goats, the bank at the edge of the ground, wooden bench that breaks, street lamps, bulbs of shops and stalls, the glow around them, model of the bike and how it moves, model of the driver on it, light of each hour, light that the ground sends back, sky with a pale horizon, rain, splashes, spray and dust, the water that shines on a wet street and on puddles, cameras, input, settings and their page, marks and hints for the thumbs, signs above the clients, texture limits of each tier, frame log | Bevy, Avian, `crates/sim`, `crates/streaming` |
 | `crates/game/assets` | The clean models with the other coats of the zebu, and `SOURCES.txt`: where each one comes from. `just` adds [the font](#the-settings-page) | `benskin-assets` |
 | `crates/streaming` | [Texture streaming](texture-streaming.md), and what is near the viewer. Knows nothing about Benskin | Bevy |
 | `crates/bake` | The tool that turns each texture into every size, with BC7 and ETC2 encoders | Bevy, for PNG and KTX2 |
@@ -132,6 +132,15 @@ neighbourhood, never on the open road.
 | From above | 16 m above |
 | Driver's eyes | Above the handlebar, with a wider picture. It leans a little with the bike |
 
+## What the bike can carry
+
+| Thing | What the player sees | What it does |
+|---|---|---|
+| Umbrella | It opens by itself in the rain and in a strong sun, and closes after them | The client keeps the patience of a dry day. While it is open, a fast bike turns wider |
+| Luxurious finish | A red seat with a backrest, lamps that shine, and caps on the wheels | Nothing more yet |
+
+The game loads the model of a thing only when the bike has it.
+
 ## The settings page
 
 It opens at any time, also on the first start, over the map and during a ride. Once a ride has started,
@@ -219,6 +228,31 @@ The game draws one button, and the map.
 | A yellow coin | Beside a client who is there and pays at the next stop. Above a client who fled, while the player can still catch them |
 | Cash in yellow, which a thief could take, and mobile money in cream | At the top, for two seconds when the money changes, and while the bike has stopped |
 | The last change of the money, in FCFA | Under both amounts, for two seconds |
+
+## What the player hears
+
+Any part of the game asks for a short sound with the message `Heard`. A sound with a place is softer
+when it is far. Everything goes silent while the ride is stopped or the game is in the background.
+The files are in `crates/game/assets/sounds`, where `SOURCES.txt` says where each one comes from.
+
+| Sound | When |
+|---|---|
+| Engine | Always. Its pitch follows the speed and the throttle |
+| Street by day, market, street at night | By the hour, and near a street of traders |
+| Rain | While it rains |
+| Wind | With the speed, and before the rain |
+| Radio | Near a bar. The tunes follow each other |
+| Skid | The player brakes above 22 km/h |
+| Splash | The bike enters a puddle |
+| Light hit, hard hit | A jolt from the road, or from something in the way |
+| A part that breaks | The headlamp, the mirror, the mudguard or the seat breaks |
+| Theft warning | A client jumps off with the fare |
+| Man or woman who shouts | A client starts to complain. Also the man, when two bikes touch |
+| Cry of fright | The bike scares someone who crosses |
+| "Hey" | Someone who waits sees the bike with a free seat |
+| Dog | It barks at night and when it chases someone. It growls as it bites, and at a driver who stays in the dark |
+
+`horn-short.ogg` and `horn-long.ogg` wait for a horn button.
 
 ## Who speaks
 
