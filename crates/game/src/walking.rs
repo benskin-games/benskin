@@ -1,4 +1,4 @@
-//! Models that walk: animals, and the man who pushes a handcart. Their feet and their wheels follow
+//! Models that walk: animals, the passengers, and the man who pushes a handcart. Their feet and their wheels follow
 //! the way they really go. `assets/models/SOURCES.txt` says where the models come from.
 //!
 //! Until a model is loaded, when it is missing, and far away on the lowest tier, a plain shape stands
@@ -14,9 +14,11 @@ use bevy::{
 };
 
 use crate::{
+    client::Passenger,
     crossing,
     hazard::{GOAT_SIZE, Goat, stay_on_the_ground},
     quality::QualityChoice,
+    runaway,
     view::CREAM,
 };
 
@@ -37,6 +39,12 @@ const WHEEL_RADIUS: f32 = 0.33;
 const NEAR_ON_LOW: f32 = 40.0;
 /// A model stays until it is this much farther, so it does not flicker, in metres.
 const STAYS_FOR: f32 = 5.0;
+/// A passenger calls a moto-taxi.
+const WAVE: &str = "wave";
+/// A passenger sits behind the driver. The time of this clip is how far the brakes throw them.
+pub(crate) const RIDE: &str = "ride";
+/// A passenger who ran bends down and breathes. Then they stay so.
+pub(crate) const CATCH_BREATH: &str = "catch_breath";
 /// How much later in their steps each one is than the one before, in seconds.
 const OUT_OF_STEP: f32 = 0.37;
 
@@ -53,6 +61,8 @@ pub enum Model {
     Handcart,
     /// The man who pushes the cart.
     Pusher,
+    /// Someone who waits at the side of the street, rides or runs away.
+    Passenger(Passenger),
 }
 
 /// A movement, by its name in the file, and the speed at which its feet do not slide, in metres per
@@ -61,7 +71,11 @@ type Movement = (&'static str, f32);
 
 impl Model {
     /// Every model.
-    pub const ALL: [Self; 5] = [Self::Zebu, Self::Goat, Self::Hen, Self::Handcart, Self::Pusher];
+    pub fn all() -> impl Iterator<Item = Self> {
+        [Self::Zebu, Self::Goat, Self::Hen, Self::Handcart, Self::Pusher]
+            .into_iter()
+            .chain(Passenger::ALL.map(Self::Passenger))
+    }
 
     /// Its file, among the assets of the game.
     #[must_use]
@@ -72,6 +86,14 @@ impl Model {
             Self::Hen => "models/hen.glb",
             Self::Handcart => "models/handcart.glb",
             Self::Pusher => "models/handcart-pusher.glb",
+            Self::Passenger(who) => match who {
+                Passenger::LateStudent => "models/passenger-late-student.glb",
+                Passenger::MarketTrader => "models/passenger-market-trader.glb",
+                Passenger::Grandfather => "models/passenger-grandfather.glb",
+                Passenger::Businesswoman => "models/passenger-businesswoman.glb",
+                Passenger::Groom => "models/passenger-groom.glb",
+                Passenger::GoatOwner => "models/passenger-goat-owner.glb",
+            },
         }
     }
 
@@ -88,6 +110,7 @@ impl Model {
         match self {
             Self::Zebu | Self::Goat => Some("idle"),
             Self::Hen => Some("peck"),
+            Self::Passenger(_) => Some(WAVE),
             Self::Handcart | Self::Pusher => None,
         }
     }
@@ -98,6 +121,7 @@ impl Model {
             Self::Goat => Some(("walk", 0.5)),
             Self::Hen => Some(("walk", 0.2)),
             Self::Pusher => Some(("push", 1.42)),
+            Self::Passenger(who) => Some(("walk", steps(who).0)),
             Self::Handcart => None,
         }
     }
@@ -107,7 +131,16 @@ impl Model {
             Self::Zebu => Some(("run", 6.8)),
             Self::Goat => Some(("run", 2.8)),
             Self::Hen => Some(("run", 0.89)),
+            Self::Passenger(who) => Some(("run", steps(who).1)),
             Self::Handcart | Self::Pusher => None,
+        }
+    }
+
+    /// What only some of them do: see [`Standing`] and `passenger_view`.
+    fn others(self) -> &'static [&'static str] {
+        match self {
+            Self::Passenger(_) => &[RIDE, CATCH_BREATH],
+            _ => &[],
         }
     }
 
@@ -135,6 +168,27 @@ impl Model {
     }
 }
 
+/// How fast a passenger walks and runs without sliding, in metres per second. The strides are the
+/// same, and the legs are not.
+fn steps(who: Passenger) -> (f32, f32) {
+    match who {
+        Passenger::LateStudent => (1.44, 5.02),
+        Passenger::MarketTrader => (1.42, 5.02),
+        Passenger::Grandfather => (1.23, 4.27),
+        Passenger::Businesswoman => (1.29, 4.55),
+        Passenger::Groom => (1.51, 5.29),
+        Passenger::GoatOwner => (1.37, 4.85),
+    }
+}
+
+/// What this one does while they stand, in place of what their model does.
+#[derive(Component, Debug, Clone, Copy)]
+pub(crate) struct Standing(pub(crate) &'static str);
+
+/// On the lowest tier, the models of this body are only drawn nearer than this, in metres.
+#[derive(Component, Debug, Clone, Copy)]
+pub(crate) struct DrawnNear(pub(crate) f32);
+
 /// Which texture and which moment of its steps a [`Model`] has.
 #[derive(Component, Debug, Default, Clone, Copy, PartialEq, Eq)]
 pub struct Variant {
@@ -152,6 +206,20 @@ pub struct Going {
     /// In metres, since the start.
     way: f32,
     last: Option<Vec3>,
+    /// Where they went last, seen from above.
+    towards: Vec2,
+}
+
+impl Going {
+    /// Turns something that looks towards `-z` to where this body goes.
+    pub(crate) fn heading(&self) -> Option<Quat> {
+        (self.towards != Vec2::ZERO).then(|| looking(self.towards))
+    }
+}
+
+/// Turns something that looks towards `-z` to this direction, seen from above.
+pub(crate) fn looking(towards: Vec2) -> Quat {
+    Quat::from_rotation_y((-towards.x).atan2(-towards.y))
 }
 
 /// The plain shape that stands in for the models of its parent.
@@ -161,7 +229,7 @@ pub struct StandIn;
 /// A model that is there, with what moves in it.
 #[derive(Component, Default)]
 pub struct Shown {
-    player: Option<Entity>,
+    pub(crate) player: Option<Entity>,
     wheels: Vec<Entity>,
     plays: Option<&'static str>,
 }
@@ -175,10 +243,22 @@ struct Ready {
 
 /// The files, and what is made of them once.
 #[derive(Resource, Default)]
-struct Models {
+pub(crate) struct Models {
     files: HashMap<Model, Handle<Gltf>>,
     ready: HashMap<Model, Ready>,
     coats: HashMap<(Model, usize), Handle<StandardMaterial>>,
+}
+
+impl Models {
+    /// Whether the file of this model is loaded.
+    pub(crate) fn is_ready(&self, model: Model) -> bool {
+        self.ready.contains_key(&model)
+    }
+
+    /// The place of a movement in the graph of a model.
+    pub(crate) fn movement(&self, model: Model, name: &str) -> Option<AnimationNodeIndex> {
+        self.ready.get(&model)?.movements.get(name).copied()
+    }
 }
 
 /// Shows every [`Model`], and the goats.
@@ -188,7 +268,10 @@ impl Plugin for WalkingPlugin {
     fn build(&self, app: &mut App) {
         app.init_resource::<Models>()
             .add_systems(Startup, load)
-            .add_systems(FixedUpdate, measure.after(crossing::cross).after(stay_on_the_ground))
+            .add_systems(
+                FixedUpdate,
+                measure.after(crossing::cross).after(stay_on_the_ground).after(runaway::run),
+            )
             .add_systems(
                 Update,
                 (
@@ -208,7 +291,7 @@ impl Plugin for WalkingPlugin {
 }
 
 fn load(assets: Res<AssetServer>, mut models: ResMut<Models>) {
-    models.files = Model::ALL.map(|model| (model, assets.load(model.file()))).into();
+    models.files = Model::all().map(|model| (model, assets.load(model.file()))).collect();
 }
 
 fn tell_what_is_missing(mut failures: MessageReader<AssetLoadFailedEvent<Gltf>>) {
@@ -243,6 +326,7 @@ fn prepare(
         let names = [model.walking(), model.running()].into_iter().flatten().map(|it| it.0);
         let movements = names
             .chain(model.standing())
+            .chain(model.others().iter().copied())
             .filter_map(|name| {
                 let clip = file.named_animations.get(name)?.clone();
                 Some((name, graph.add_clip(clip, 1.0, graph.root)))
@@ -318,12 +402,12 @@ type EitherLook = Or<(With<Model>, With<StandIn>)>;
 fn choose_the_look(
     tier: Option<Res<QualityChoice>>,
     eyes: Query<&GlobalTransform, With<Camera3d>>,
-    bodies: Query<(&GlobalTransform, &Children), With<Going>>,
+    bodies: Query<(&GlobalTransform, &Children, Option<&DrawnNear>), With<Going>>,
     models: Query<Has<Shown>, With<Model>>,
     mut looks: Query<(&mut Visibility, Has<Model>), EitherLook>,
 ) {
     let everywhere = tier.is_none_or(|tier| tier.0 != Quality::Low);
-    for (place, children) in &bodies {
+    for (place, children, near) in &bodies {
         let mut mine = children.iter().filter_map(|child| models.get(child).ok()).peekable();
         // The plain shape of a cart stands in for the man too, so it waits for both.
         if mine.peek().is_none() || !mine.all(|is_there| is_there) {
@@ -332,7 +416,8 @@ fn choose_the_look(
         let is_drawn = children.iter().any(|child| {
             looks.get(child).is_ok_and(|(look, is_model)| is_model && *look != Visibility::Hidden)
         });
-        let until = if is_drawn { NEAR_ON_LOW + STAYS_FOR } else { NEAR_ON_LOW };
+        let near = near.map_or(NEAR_ON_LOW, |near| near.0);
+        let until = if is_drawn { near + STAYS_FOR } else { near };
         let is_near = everywhere
             || eyes.iter().any(|eye| eye.translation().distance(place.translation()) < until);
         for child in children {
@@ -381,7 +466,11 @@ fn measure(time: Res<Time>, mut bodies: Query<(&Transform, &mut Going)>) {
     }
     let blend = 1.0 - (-FOLLOWS * seconds).exp();
     for (place, mut going) in &mut bodies {
-        let step = going.last.map_or(0.0, |last| last.xz().distance(place.translation.xz()));
+        let step = going.last.map_or(Vec2::ZERO, |last| place.translation.xz() - last.xz());
+        if step != Vec2::ZERO {
+            going.towards = step;
+        }
+        let step = step.length();
         going.way += step;
         going.speed += (step / seconds - going.speed) * blend;
         going.last = Some(place.translation);
@@ -405,14 +494,23 @@ fn face_ahead(
     }
 }
 
+type WhoSteps = (
+    &'static Model,
+    Option<&'static Variant>,
+    Option<&'static Standing>,
+    &'static ChildOf,
+    &'static InheritedVisibility,
+    &'static mut Shown,
+);
+
 /// Plays the movement that fits the speed. Those whom nobody sees stand still.
 fn step(
     models: Res<Models>,
     bodies: Query<&Going>,
-    mut shown: Query<(&Model, Option<&Variant>, &ChildOf, &InheritedVisibility, &mut Shown)>,
+    mut shown: Query<WhoSteps>,
     mut players: Query<(&mut AnimationPlayer, &mut AnimationTransitions)>,
 ) {
-    for (model, variant, body, visible, mut shown) in &mut shown {
+    for (model, variant, standing, body, visible, mut shown) in &mut shown {
         let Some((mut player, mut transitions)) =
             shown.player.and_then(|player| players.get_mut(player).ok())
         else {
@@ -425,7 +523,8 @@ fn step(
             }
             continue;
         }
-        let Some((name, pace)) = model.movement(going.speed) else { continue };
+        let stands = standing.filter(|_| going.speed < STANDS).map(|it| (it.0, 1.0));
+        let Some((name, pace)) = stands.or_else(|| model.movement(going.speed)) else { continue };
         let Some(&movement) = models.ready.get(model).and_then(|it| it.movements.get(name)) else {
             continue;
         };
@@ -437,7 +536,11 @@ fn step(
             shown.plays = Some(name);
             let melts = if first { Duration::ZERO } else { MELTS };
             let active = transitions.play(&mut player, movement, melts);
-            active.set_repeat(RepeatAnimation::Forever);
+            active.set_repeat(if name == CATCH_BREATH {
+                RepeatAnimation::Never
+            } else {
+                RepeatAnimation::Forever
+            });
             if first {
                 let number = variant.map_or(0, |variant| variant.number);
                 active.seek_to(f32::from(number) * OUT_OF_STEP % 1.0);
