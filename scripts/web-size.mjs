@@ -9,7 +9,7 @@ import { gzipSync } from "node:zlib";
 import { format, sizeLimit } from "./size-budget.mjs";
 
 // The game loads the files of these models on demand. Goats stand in the street from the start.
-const CODE = ["walking.rs", "pedestrians.rs"].map((file) => readFileSync(join(import.meta.dirname, "../crates/game/src", file), "utf8")).join("");
+const CODE = ["walking/model.rs", "pedestrians.rs"].map((file) => readFileSync(join(import.meta.dirname, "../crates/game/src", file), "utf8")).join("");
 const MET_LATER = new Set([...CODE.matchAll(/=> "([\w-]+)"/g)].map(([, name]) => name));
 MET_LATER.delete("goat");
 const FIRST = sizeLimit("Browser, first load");

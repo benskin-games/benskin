@@ -13,7 +13,7 @@ repository and its tools, which include Blender.
    the licence and the SHA-256.
    The bike, the driver and the bench stream their texture, so all three must name the same commit:
    copy all three.
-5. When the walk or the run of an animal or a passenger changed, write its new speed in `crates/game/src/walking.rs`.
+5. When the walk or the run of an animal or a passenger changed, write its new speed in `crates/game/src/walking/model.rs`.
    At that speed, its feet do not slide.
 6. Run `just test`. It fails when a file and its line do not match.
 7. Run `just showroom --only <name>` and look at the pictures in `target/showroom`: see

@@ -14,6 +14,8 @@ deposit_fee = 50
 
 [checkpoint]
 fine = 1500
+# Riding in the rain without a light.
+light_fine = 300
 gombo = 500
 
 [repairs]

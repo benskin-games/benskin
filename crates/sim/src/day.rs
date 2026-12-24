@@ -4,10 +4,10 @@ use fastrand::Rng;
 
 use crate::{
     Outcome,
-    checkpoint::{self, Officer, Response},
+    checkpoint::{self, Fault, Officer, Response},
     comfort::{Comfort, Mood},
     crash::{Crash, Obstacle},
-    parts::Broken,
+    parts::{Broken, Part},
     passenger::{self, BanditResponse, RunawayResponse},
     riding::TOP_SPEED,
     shop::{self, Item, Kit},
@@ -104,6 +104,8 @@ pub struct Driver {
     /// Whether they repair the bike as soon as they have the money. The others wait for the
     /// evening.
     pub repairs_at_once: bool,
+    /// Whether they ride in the rain without switching the headlamp on.
+    pub forgets_the_light: bool,
 }
 
 impl From<Rider> for Driver {
@@ -116,6 +118,7 @@ impl From<Rider> for Driver {
             buys: None,
             broken: Broken::default(),
             repairs_at_once: false,
+            forgets_the_light: false,
         }
     }
 }
@@ -176,7 +179,8 @@ pub fn play(driver: impl Into<Driver>, tariffs: &Tariffs, seed: u64) -> DayRepor
 /// Plays one day under a chosen sky.
 #[must_use]
 pub fn play_under(sky: &Sky, driver: impl Into<Driver>, tariffs: &Tariffs, seed: u64) -> DayReport {
-    let Driver { rider, mut kit, mut wallet, buys, mut broken, repairs_at_once } = driver.into();
+    let driver = driver.into();
+    let Driver { rider, mut kit, mut wallet, buys, mut broken, repairs_at_once, .. } = driver;
     let morning = wallet.total();
     let mut rng = Rng::with_seed(seed);
     let mut refusals = Rng::with_seed(seed ^ REFUSAL_SEED);
@@ -201,7 +205,10 @@ pub fn play_under(sky: &Sky, driver: impl Into<Driver>, tariffs: &Tariffs, seed:
         wallet.pay(tariffs.costs.fuel_per_ride);
 
         let mut turned_off = false;
-        if rng.f32() < broken.checkpoint_chance(checkpoint::chance_on(USUAL_ROAD)) {
+        let has_light = !driver.forgets_the_light && !broken.has(Part::Headlamp);
+        let lacks_light = checkpoint::lacks_light(weather, has_light);
+        let chance = broken.checkpoint_chance(checkpoint::chance_on(USUAL_ROAD));
+        if rng.f32() < checkpoint::chance_for(chance, lacks_light) {
             if rider.turns_off() {
                 turned_off = true;
                 apply(checkpoint::go_around(&tariffs.time), &mut wallet, &mut elapsed);
@@ -210,10 +217,10 @@ pub fn play_under(sky: &Sky, driver: impl Into<Driver>, tariffs: &Tariffs, seed:
                 let officer = random_officer(&mut rng);
                 let response = rider.at_checkpoint(officer, &mut rng);
                 let papers_valid = checkpoint::papers_are_valid(rng.f32());
+                let fault = Fault::found(papers_valid, lacks_light);
                 let escaped = checkpoint::gets_away(rng.f32());
                 let tariffs = &tariffs.checkpoint;
-                let outcome =
-                    checkpoint::resolve(officer, response, papers_valid, escaped, tariffs);
+                let outcome = checkpoint::resolve(officer, response, fault, escaped, tariffs);
                 apply(outcome, &mut wallet, &mut elapsed);
             }
         }
@@ -320,7 +327,6 @@ fn average(days: u32, play: impl Fn(u64) -> DayReport) -> i64 {
 #[cfg(test)]
 mod tests {
     use super::*;
-    use crate::parts::Part;
 
     /// Everyone who does the same at each check.
     const REFLEXES: [Rider; 4] =
@@ -442,6 +448,19 @@ mod tests {
             let price = part.price(&tariffs.repairs);
             assert!(net + price < whole, "{part:?}: {net} and {price}, {whole} on a whole bike");
         }
+    }
+
+    #[test]
+    fn riding_without_a_light_costs_money_in_the_rain_and_never_ruins_the_day() {
+        let tariffs = Tariffs::shipped().unwrap();
+        let careful = Driver::from(Rider::ReadsClues);
+        let careless = Driver { forgets_the_light: true, ..careful };
+        let nets =
+            |weather| [careful, careless].map(|it| average_net_in(weather, it, &tariffs, DAYS));
+        let [lit, unlit] = nets(Weather::Rain);
+        assert!(0 < unlit && unlit * 10 < lit * 9, "{lit} with a light, {unlit} without");
+        let [lit, unlit] = nets(Weather::Dry);
+        assert_eq!(lit, unlit);
     }
 
     /// Only the last rides of the day are dark, so it costs little, and less than the repair.
