@@ -28,6 +28,8 @@ The moon and the lamps cast none. The browser draws one cascade at most.
 
 Every level shows the light that the ground sends back to walls, and the pale horizon.
 
+Each level also decides how much [detail the models show](model-look.md).
+
 Every level shows a soft glow around each lamp and each bulb, also around those that light nothing.
 
 Every level shows the wet street, the dust, and puddles with waves, mud and rings. From Medium up,

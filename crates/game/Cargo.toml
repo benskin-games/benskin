@@ -33,6 +33,11 @@ name = "bench"
 path = "src/bin/bench.rs"
 required-features = ["bench"]
 
+[[bin]]
+name = "showroom"
+path = "src/bin/showroom.rs"
+required-features = ["bench"]
+
 [[test]]
 name = "bench"
 required-features = ["bench"]

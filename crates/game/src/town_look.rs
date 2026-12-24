@@ -127,6 +127,22 @@ impl Look {
         }
     }
 
+    /// The size of the box that it fills on a stage: a tree is much wider than its trunk.
+    #[must_use]
+    pub fn stands_on(self) -> Vec3 {
+        let size = self.size();
+        if self.is_plant() { size.max(Vec3::new(size.y * 0.7, 1.2, size.y * 0.7)) } else { size }
+    }
+
+    /// Where the middle of its ground is, seen from its origin.
+    #[must_use]
+    pub fn middle_of_its_box(self) -> Vec3 {
+        match self {
+            Self::Kiosk | Self::Workshop => Vec3::NEG_Y * self.size().y / 2.0,
+            _ => Vec3::ZERO,
+        }
+    }
+
     /// Whether it is goods, a tree, a pole or a sign: `town.rs` lets them appear later.
     pub(crate) fn is_small(self) -> bool {
         self.size().y < 2.0 || matches!(self, Self::Object(_))
@@ -134,7 +150,7 @@ impl Look {
 
     /// Whether it grows. From far, plants show one by one: they have too many triangles to be seen
     /// together with the houses behind the player.
-    pub(crate) fn is_plant(self) -> bool {
+    pub fn is_plant(self) -> bool {
         use ObjectKind::{BananaPlant, Bush, LargeTree, Palm, SmallTree};
         matches!(self, Self::Object(LargeTree | SmallTree | Palm | BananaPlant | Bush))
     }

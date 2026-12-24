@@ -70,6 +70,7 @@ opt-level = 1
 # `just play`: slow to build once, smooth to play.
 [profile.play]
 inherits = "dev"
+opt-level = 1
 
 [profile.play.package."*"]
 opt-level = 3

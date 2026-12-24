@@ -1,4 +1,4 @@
-//! Low-poly clouds in a ring around the player, far beyond the street.
+//! Soft clouds in a ring around the player, far beyond the street.
 //! `assets/models/SOURCES.txt` says where their models come from.
 
 use std::{
@@ -13,6 +13,8 @@ use bevy::{
 };
 use fastrand::Rng;
 
+use crate::smooth;
+
 /// From the player to the nearest and to the furthest cloud, in metres.
 const DISTANCE: Range<f32> = 380.0..600.0;
 
@@ -25,6 +27,10 @@ const HALF_LENGTH: f32 = 60.0;
 
 /// How far a cloud turns away from the player, in radians. From its end, a long cloud looks small.
 const TURN: f32 = 0.4;
+
+/// The light flows over an edge that bends less than this, in radians. Their flat bottom keeps its
+/// own.
+const SOFT: f32 = 1.2;
 
 /// The triangles of one model, with its flat bottom at a height of 0.
 type Shape = Vec<[Vec3; 3]>;
@@ -103,10 +109,7 @@ impl Clouds {
     /// All the clouds as one mesh, around the eye of the player.
     fn mesh(&self, shapes: &[Shape]) -> Mesh {
         let faces: Vec<_> = self.each(shapes).into_iter().flatten().collect();
-        let normals: Vec<_> = faces
-            .iter()
-            .flat_map(|[a, b, c]| [(b - a).cross(c - a).normalize_or(Vec3::Y); 3])
-            .collect();
+        let normals = smooth::normals(&faces, |_| SOFT).into_flattened();
         let corners = Indices::U32((0..normals.len() as u32).collect());
         Mesh::new(PrimitiveTopology::TriangleList, RenderAssetUsages::default())
             .with_inserted_indices(corners)

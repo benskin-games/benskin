@@ -27,6 +27,10 @@ ride days="500":
 bench *options:
     BENSKIN_COMMIT="$(git describe --always --dirty --abbrev=40 --exclude '*')" cargo run --release -p benskin --features bench --bin bench -- {{ options }}
 
+# Photograph every model on the same stage, by day and at night, into target/showroom: --only Bike,Shop --tier low
+showroom *options:
+    cargo run --profile play -p benskin --features bench --bin showroom -- {{ options }}
+
 # Show what changed between two reports of `just bench`
 bench-compare before after:
     node scripts/bench-compare.mjs "{{ before }}" "{{ after }}"

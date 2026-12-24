@@ -11,7 +11,7 @@ is large on screen, and frees it when the object is small again. The code is in
 | `just textures` | Turns each original into every size, in `target/textures` |
 | `just textures <originals> <out> <recipes>` | The same, with the three folders named |
 | `just textures <originals> <out> <recipes> 512` | The same for a phone package: no model goes over 512 px |
-| `just originals` | Copies the originals of the bike and the bench out of a checkout of `benskin-assets`, to `target/originals` |
+| `just originals` | Copies the originals of the bike, the driver and the bench out of a checkout of `benskin-assets`, to `target/originals` |
 | `scripts/texture-proof.sh` | Bakes 67 test textures and crosses the test street, with streaming and without |
 
 ## Originals
@@ -44,12 +44,12 @@ empties the folder of a format before it writes there.
 
 ## In the game and its builds
 
-The bike and the bench stream their texture. The clouds have none. The game reads
+The bike, the driver and the bench stream their texture. The clouds have none. The game reads
 `assets/textures/manifest.toml` at the start. In a build without that file, such as `just play`,
 the models keep the small texture that they hold themselves.
 
 The `daily` workflow makes the originals from `benskin-assets`, at the commit that `SOURCES.txt`
-names for the bike and the bench. A model and its original must come from the same commit: another
+names for the bike, the driver and the bench. A model and its original must come from the same commit: another
 one can have another layout, and the model would show wrong colours.
 
 | Build | Formats | Largest size |
