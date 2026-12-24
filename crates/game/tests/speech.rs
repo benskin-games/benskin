@@ -128,7 +128,7 @@ fn an_officer_hails_the_driver_then_speaks_about_what_the_driver_did() {
     ] {
         let mut app = new_app();
         app.update();
-        app.world_mut().spawn((Check::new(officer, 1.0, 1.0), Transform::default()));
+        app.world_mut().spawn((Check::new(officer, 1.0), Transform::default()));
         put_the_bike(&mut app, aside, 30.0);
         assert_eq!(moments(&mut app, STAY, 5), [Moment::Hail], "{officer:?}");
         put_the_bike(&mut app, aside, 8.0);
