@@ -11,6 +11,7 @@ pub mod client;
 pub mod crossing;
 pub mod daylight;
 pub mod edge;
+pub(crate) mod footing;
 pub mod games;
 pub mod ground;
 pub mod hazard;
