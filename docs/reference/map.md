@@ -15,7 +15,7 @@ others stand around them, and `crates/sim/src/layout/outskirts.rs` draws those.
 | Old quarter | `x` from -510 to -190, `z` from -200 to 200 | Grey valley clay | Winding. The seed bends the lanes, takes some away and leaves dead ends |
 | Centre | `x` from -190 to 190, `z` from -200 to 200 | Gravelly red laterite | Mixed. Large streets are straight, and crooked lanes lie between them |
 | New quarter | `x` from 190 to 510, `z` from -200 to 200 | Red clay, freshly cut | A grid. Straight streets, well laid out and still of earth |
-| Market | `x` from -190 to 190, `z` from 300 to 620 | Gravelly red laterite | Mixed. Traders on the main street and west of the hall, houses behind |
+| Market | `x` from -190 to 190, `z` from 300 to 620 | Gravelly red laterite | Mixed. Traders north and west of the hall, houses behind |
 | Bus station | `x` from -190 to 190, `z` from -1160 to -860 | Gravelly red laterite | Mixed. Broken asphalt, with many minibuses and taxis |
 | Housing estate | `x` from 550 to 970, `z` from -680 to -340 | Red clay, freshly cut | A grid of good asphalt with lamps, between villas |
 | Lowland | `x` from -770 to -450, `z` from 300 to 700 | Grey valley clay | Winding. Houses on stilts |
