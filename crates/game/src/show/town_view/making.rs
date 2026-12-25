@@ -1,19 +1,18 @@
 //! Turns the files of the models into meshes.
 
-use std::{collections::HashMap, f32::consts::FRAC_PI_2};
+use std::{collections::HashMap, f32::consts::FRAC_PI_2, sync::Arc};
 
 use bevy::{
     asset::RenderAssetUsages,
     gltf::{Gltf, GltfLoaderSettings, GltfMaterial, GltfMesh, GltfNode},
-    light::NotShadowCaster,
     prelude::*,
 };
 
 use super::{
-    FarTown, Rolling,
+    Rolling,
     built::{BuiltThing, boxed, built_things},
     copies::{Copy, soup_of, stand_ins_of},
-    far::{Region, far_range, middle_of, regions},
+    far::{FromAfar, NextFar, Region, join, spawn},
     food::{self, Foods},
     light_copies::{is_food, is_only_food, light_copy},
     mipmaps::Shrinking,
@@ -73,6 +72,8 @@ pub(super) struct Made {
     pub(super) far: Vec<(Region, Mesh)>,
     /// The food of each stall, whole and light. The nearest of `looks` is without it.
     pub(super) food: HashMap<Look, [Mesh; 2]>,
+    /// The far look of each thing, for the next map.
+    pub(super) from_afar: FromAfar,
     /// The textures of the looks that have one.
     pub(super) textures: HashMap<Look, Handle<Image>>,
     pub(super) rolling: HashMap<Look, Rolling<Mesh>>,
@@ -246,7 +247,7 @@ fn make_looks(
         let mut far = boxed(&look.frame(), whole.color());
         if look.textured().is_some() {
             // Until its textured meshes take the place of the first two, or when they are missing.
-            let far = far.simpler(most_far, FAR);
+            let far = far.simpler_inside(most_far, FAR);
             return (look, [far.clone(), far.clone(), far], patch, None);
         }
         let middle = if let Some(stand_ins) = stand_ins_of(look) {
@@ -258,7 +259,7 @@ fn make_looks(
             whole.simpler(most, NEARER)
         };
         if far.len() == 0 {
-            far = whole.simpler(most_far, FAR);
+            far = whole.simpler_inside(most_far, FAR);
         }
         let near = if food.contains_key(&look) { finished(Copy::LightWithoutFood) } else { whole };
         // Only food shows there from near. This copy never does.
@@ -278,6 +279,9 @@ fn make_looks(
         full_ones.extend(full.map(|full| (look, full)));
         soups.insert(look, details);
     }
+    let from_afar = soups.iter().filter(|(look, _)| look.shows_from_afar());
+    let from_afar = from_afar.map(|(&look, [_, _, far])| (look, far.clone())).collect();
+    let far = join(built, &from_afar);
     let cloth = Look::all().filter_map(|look| {
         let (bulb, Part::Model(name, place)) = look.lit_cloth()? else { return None };
         let mut parasol = Soup::default();
@@ -294,7 +298,6 @@ fn make_looks(
         patches.extend(patch.map(|patch| (look, patch)));
         looks.insert(look, [some.clone(), some, far]);
     }
-    let far = regions(built, &soups);
     let (mut textures, mut wheels) = (HashMap::new(), HashMap::new());
     for (look, Textured { meshes: [mut near, mut light], texture, rolling }) in textured {
         if let Ok(triangles) = near.triangles() {
@@ -324,7 +327,8 @@ fn make_looks(
         .collect::<Vec<_>>();
     // Plants first: they are quick to make, and stand everywhere.
     let whole = plain.into_iter().chain(whole).collect();
-    Made { looks, whole, patches, cloth: cloth.collect(), far, food, textures, rolling: wheels }
+    let (cloth, from_afar) = (cloth.collect(), Arc::new(from_afar));
+    Made { looks, whole, patches, cloth, far, from_afar, food, textures, rolling: wheels }
 }
 
 pub(super) fn make(
@@ -340,23 +344,12 @@ pub(super) fn make(
         return;
     }
     let Some(work) = making.0.take() else { return };
-    let Made { looks, whole, patches, cloth, far, food, textures, rolling } = work.finish();
+    let Made { looks, whole, patches, cloth, far, from_afar, food, textures, rolling } =
+        work.finish();
     commands.insert_resource(Foods::new(food, &pictures, &mut meshes, &mut materials));
     let paint = paint.0.clone();
-    let level = quality::now(choice);
-    for (region, mesh) in far {
-        let far = FarTown(region);
-        commands.spawn((
-            Name::new("Far town"),
-            far_range(&far, level),
-            far,
-            Transform::from_translation(middle_of(region)),
-            Mesh3d(meshes.add(mesh)),
-            MeshMaterial3d(paint.clone()),
-            // Shadows only reach things that show a nearer look.
-            NotShadowCaster,
-        ));
-    }
+    spawn(&mut commands, &mut meshes, (far, &paint), quality::now(choice));
+    commands.insert_resource(NextFar::new(from_afar));
     let looks = looks.into_iter();
     // Looks that wear the same picture share one material.
     let mut papers: HashMap<Handle<Image>, Handle<StandardMaterial>> = HashMap::new();

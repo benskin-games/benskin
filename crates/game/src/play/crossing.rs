@@ -17,11 +17,15 @@ use crate::{
     cars::{self, Car},
     client::Client,
     footing::Footing,
+    games::OpenGame,
     ground::{Shape, Town},
+    noise::{self, Hears},
     on_foot::OnFoot,
     parts::Obstructs,
+    seeds::{Behaviour, Seeds},
     stir::Wades,
     street,
+    travel::{GoThere, MapStage, OnEachMap},
 };
 
 /// Distance to the player under which a party is there and acts, and distance over which nobody
@@ -81,8 +85,9 @@ impl Crossing {
         self.party.kind()
     }
 
-    /// Where along the main street they cross.
-    pub(crate) fn along(&self) -> f32 {
+    /// Where along the main street they cross, in metres.
+    #[must_use]
+    pub fn along(&self) -> f32 {
         self.z
     }
 
@@ -118,19 +123,33 @@ impl Plugin for CrossingPlugin {
     fn build(&self, app: &mut App) {
         app.init_resource::<Crossings>()
             .add_message::<Scared>()
-            .add_systems(PostStartup, spawn)
+            .init_resource::<Seeds>()
+            .on_each_map(MapStage::After, || spawn)
+            .add_systems(OpenGame, (clear, spawn).chain().after(GoThere))
             .add_systems(FixedUpdate, cross.before(bike::drive));
     }
 }
 
+type WhoCrosses = Or<(With<Crossing>, With<Crosser>)>;
+
+/// In another game, others cross at other places.
+fn clear(mut commands: Commands, all: Query<Entity, WhoCrosses>) {
+    all.iter().for_each(|it| commands.entity(it).despawn());
+}
+
 pub(crate) fn spawn(
     mut commands: Commands,
-    crossings: Res<Crossings>,
+    (crossings, seeds): (Res<Crossings>, Res<Seeds>),
     town: Res<Town>,
     shape: Res<Shape>,
 ) {
     let Crossings { seed, parties } = *crossings;
-    let places = rule::places(&town.0, seed, parties, street::HALF_LENGTH - END, CLEAR);
+    // They cross the main street, as far from both of its ends.
+    let Some((far, near)) = town.0.main_street() else { return };
+    let half = street::HALF_LENGTH.min(near).min(-far) - END;
+    let homes = seeds.with(Behaviour::PlacesOfCrossings, seed);
+    let seed = seeds.with(Behaviour::Crossings, seed);
+    let places = rule::places(&town.0, homes, parties, half, CLEAR);
     for (number, (kind, z)) in places.into_iter().enumerate() {
         add_party(&mut commands, &shape, kind, seed ^ (number as u64 + 1), z);
     }
@@ -162,7 +181,8 @@ pub fn add_party(commands: &mut Commands, shape: &Shape, kind: Kind, seed: u64, 
         }
         bodies.push(body.id());
     }
-    commands.spawn((Name::new("Crossing"), Crossing { party, z, bodies, near: false })).id()
+    let place = Transform::from_xyz(0.0, 0.0, z);
+    commands.spawn((Name::new("Crossing"), Crossing { party, z, bodies, near: false }, place)).id()
 }
 
 /// How they stir the water that they cross. A wheel and a ball never leave the water.
@@ -219,7 +239,7 @@ pub(crate) fn cross(
     (bikes, cars): (Query<Seen, RealBike>, DrivingCars),
     walker: Option<Single<&Transform, Walker>>,
     mut crossings: Query<&mut Crossing>,
-    mut bodies: Query<Body>,
+    (mut bodies, ears): (Query<Body>, Query<&Hears>),
     mut clients: Query<&mut Client>,
     mut scared: MessageWriter<Scared>,
 ) {
@@ -239,6 +259,10 @@ pub(crate) fn cross(
         }
         let here = ground.grip(Vec3::Z * *z);
         party.walks_on(here);
+        if let Some(alert) = noise::begins(ids.iter().filter_map(|&id| ears.get(id).ok()), seconds)
+        {
+            party.hears(alert.reaction, alert.at.0, alert.left);
+        }
         // Asphalt may end between a bike and the party: the worst of both counts.
         let grip = |place: &Transform| ground.grip(place.translation).min(here);
         let near_bikes = || bikes.iter().filter(|bike| bike.0.translation.x.abs() < ON_THE_STREET);

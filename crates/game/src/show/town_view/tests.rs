@@ -21,6 +21,7 @@ use crate::{
     street,
 };
 
+mod far_inside;
 mod standing;
 
 /// The most triangles of the town that a rider sees at once on the lowest tier. The ground takes
@@ -78,6 +79,7 @@ fn made() -> Made {
         cloth: cloth.collect(),
         far,
         food,
+        from_afar: far::FromAfar::default(),
         textures: HashMap::new(),
         rolling: HashMap::new(),
     }

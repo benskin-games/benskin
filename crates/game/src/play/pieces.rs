@@ -10,7 +10,12 @@ use bevy::{
 };
 use fastrand::Rng;
 
-use crate::{bike::Bike, ground::Shape, knock::Knocked};
+use crate::{
+    bike::Bike,
+    ground::Shape,
+    knock::Knocked,
+    seeds::{Behaviour, Dice, Seeds},
+};
 
 /// Fragments are a little larger than the part, so the player sees them behind a moving bike.
 const FRAGMENT_SCALE: f32 = 1.3;
@@ -30,8 +35,6 @@ const BOUNCES: f32 = 0.4;
 const RUBS: f32 = 0.6;
 /// A slower bounce ends, in metres per second.
 const RESTS: f32 = 0.5;
-/// The same seed always gives the same fragments.
-const SEED: u64 = 69;
 
 /// A part broke, and this flies off.
 #[derive(Message)]
@@ -160,13 +163,13 @@ pub(crate) fn spawn(
     mut commands: Commands,
     mut thrown: MessageReader<Thrown>,
     mut meshes: ResMut<Assets<Mesh>>,
-    mut dice: Local<Option<Rng>>,
+    (seeds, mut dice): (Res<Seeds>, Local<Dice>),
     bike: Single<(&Transform, &LinearVelocity, Option<&Knocked>), With<Bike>>,
 ) {
     let (place, velocity, knocked) = *bike;
     // The bike has stopped, and what came off it goes on.
     let ridden = velocity.0 + knocked.map_or(Vec3::ZERO, |it| it.came * FLIES_ON);
-    let dice = dice.get_or_insert_with(|| Rng::with_seed(SEED));
+    let dice = dice.of(seeds.of(Behaviour::Pieces));
     for Thrown { part, smashed, whole } in thrown.read() {
         let at = place.transform_point(origin(*part));
         let (count, flying) = fragments_of(*part);
@@ -245,7 +248,7 @@ mod tests {
         let whole = Mesh::from(Sphere::new(0.3));
         let triangles = whole.triangles().map_or(0, Iterator::count);
         let corners = |fragment: &Mesh| fragment.count_vertices();
-        let fragments = shatter(&whole, 8, &mut Rng::with_seed(SEED));
+        let fragments = shatter(&whole, 8, &mut Rng::with_seed(69));
         assert_eq!(fragments.len(), 8);
         assert!(triangles > 0);
         assert_eq!(fragments.iter().map(corners).sum::<usize>(), triangles * 3);
@@ -260,7 +263,7 @@ mod tests {
         let whole = Mesh::from(Sphere::new(0.3));
         let layout = |mesh: &Mesh| Corners::of(mesh).map(|it| it.uvs).unwrap_or_default();
         let known = layout(&whole);
-        for fragment in shatter(&whole, 5, &mut Rng::with_seed(SEED)) {
+        for fragment in shatter(&whole, 5, &mut Rng::with_seed(69)) {
             assert!(layout(&fragment).iter().all(|uv| known.contains(uv)));
         }
     }

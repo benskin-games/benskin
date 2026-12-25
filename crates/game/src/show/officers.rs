@@ -7,12 +7,16 @@
 
 use std::f32::consts::PI;
 
-use benskin_sim::checkpoint::{Officer, Response, WATCHED};
+use benskin_sim::{
+    checkpoint::{Officer, Response, WATCHED},
+    noise::Hearer,
+};
 use bevy::prelude::*;
 
 use crate::{
     ground::Shape,
-    police::{BESIDE, Check},
+    noise::Hears,
+    police::{BESIDE, CAR, Check},
     view::{CHARCOAL, CREAM, SKIN, UNIFORM, painted},
     walking::{DrawnNear, Going, Model, SIT_ORDER, STOP_ORDER, StandIn, Standing, Variant},
 };
@@ -22,8 +26,6 @@ pub(crate) const BEFORE: f32 = 1.0;
 /// Where the accomplice stands, on the road side of his bike: from the middle of the road, and
 /// before the line, in metres.
 const ACCOMPLICE: (f32, f32) = (BESIDE - 0.9, -3.0);
-/// Where the middle of the car is, in the same way.
-const CAR: (f32, f32) = (BESIDE, -2.1);
 /// On the lowest tier they are models from this far, in metres: a little before the hand goes up,
 /// for the camera is behind the bike.
 const DRAWN: f32 = WATCHED + 10.0;
@@ -68,6 +70,7 @@ fn arrive(
                 DrawnNear(DRAWN),
             )
         };
+        let hears = |number| Hears::new(Hearer::Person, entity.to_bits() + number);
         let paint = MeshMaterial3d(materials.add(Color::WHITE));
         let mut plain =
             |up: f32, color| (StandIn, Mesh3d(meshes.add(someone(up, color))), paint.clone());
@@ -76,7 +79,7 @@ fn arrive(
         let officer = (Model::Officer(who), Variant { coat: *force, number: 0 }, OnDuty(entity));
         *force = force.wrapping_add(1);
         commands
-            .spawn((Name::new("Officer"), ChildOf(entity), body(BESIDE, BEFORE)))
+            .spawn((Name::new("Officer"), hears(0), ChildOf(entity), body(BESIDE, BEFORE)))
             .with_child(plain(up, UNIFORM))
             .with_child(officer);
         if who == Officer::Honest {
@@ -91,7 +94,12 @@ fn arrive(
         } else if who == Officer::Impostor {
             let accomplice = (Model::Accomplice, Variant::default(), WaitsAt(entity));
             commands
-                .spawn((Name::new("Accomplice"), ChildOf(entity), body(ACCOMPLICE.0, ACCOMPLICE.1)))
+                .spawn((
+                    Name::new("Accomplice"),
+                    hears(1),
+                    ChildOf(entity),
+                    body(ACCOMPLICE.0, ACCOMPLICE.1),
+                ))
                 .with_child(plain(0.0, CREAM))
                 .with_child(accomplice);
         }
