@@ -121,7 +121,7 @@ fn put_down(
         let turned = leg.stepped(&Step { share: stands.foot, ground: &ground });
         for (bone, turned) in stands.bones.into_iter().zip(turned) {
             if let Ok(mut bone) = bones.get_mut(bone) {
-                bone.rotation = turned;
+                *bone = turned;
             }
         }
     }

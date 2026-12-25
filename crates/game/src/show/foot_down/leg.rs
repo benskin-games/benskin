@@ -17,6 +17,8 @@ const HEEL_UP: f32 = 0.2;
 const AROUND: f32 = 0.08;
 /// Share of its length that a leg never passes, so its knee never snaps.
 const LONGEST: f32 = 0.995;
+/// How far the hip comes down for ground that the leg does not reach, in metres.
+const HIP_DROPS: f32 = 0.05;
 /// Where the knee of a leg that stands points: ahead, and a little out.
 const KNEE: Vec3 = Vec3::new(-0.3, 0.0, -1.0);
 
@@ -51,8 +53,8 @@ impl Leg {
         })
     }
 
-    /// The turn of the thigh, the shin and the foot, each inside what holds it, during this step.
-    pub(super) fn stepped(&self, step: &Step) -> [Quat; 3] {
+    /// The thigh, the shin and the foot, each inside what holds it, during this step.
+    pub(super) fn stepped(&self, step: &Step) -> [Transform; 3] {
         let [thigh, shin, foot, toes] = self.seen();
         let [hip, knee, ankle] = [thigh, shin, foot].map(|it| it.translation);
         let share = step.share.clamp(0.0, 1.0);
@@ -66,7 +68,10 @@ impl Leg {
         let goal = ankle.lerp(stands, smooth) + around;
 
         let (upper, lower) = (hip.distance(knee), knee.distance(ankle));
-        let reach = (goal - hip).clamp_length_max((upper + lower) * LONGEST);
+        let longest = (upper + lower) * LONGEST;
+        let misses = (goal - hip).length() - longest;
+        let new_hip = hip + (goal - hip).normalize_or_zero() * misses.clamp(0.0, HIP_DROPS);
+        let reach = (goal - new_hip).clamp_length_max(longest);
         let bends =
             |towards: Vec3, along: Vec3| towards.reject_from(along).normalize_or(Vec3::NEG_Z);
         let bent = bends(knee - hip, ankle - hip);
@@ -75,18 +80,26 @@ impl Leg {
         let far = reach.length();
         let along = (far * far + upper * upper - lower * lower) / (2.0 * far);
         let out = (upper * upper - along * along).max(0.0).sqrt();
-        let new_knee = hip + reach / far * along + points * out;
-        let new_ankle = hip + reach;
+        let new_knee = new_hip + reach / far * along + points * out;
+        let new_ankle = new_hip + reach;
 
         // The knee is a hinge: both bones turn with it, or the cloth around it would wring.
         let (hinge, new_hinge) = ((ankle - hip).cross(bent), reach.cross(points));
         let turned = |from: Vec3, to: Vec3, rotation: Quat| {
             facing(to, new_hinge) * facing(from, hinge).inverse() * rotation
         };
-        let thigh = turned(knee - hip, new_knee - hip, thigh.rotation);
+        let thigh = turned(knee - hip, new_knee - new_hip, thigh.rotation);
         let shin = turned(ankle - knee, new_ankle - new_knee, shin.rotation);
-        [self.hips.rotation.inverse() * thigh, thigh.inverse() * shin, shin.inverse() * level]
-            .map(Quat::normalize)
+        let turns =
+            [self.hips.rotation.inverse() * thigh, thigh.inverse() * shin, shin.inverse() * level];
+        let [thigh, shin, foot, _] = self.bones;
+        let hip = self.hips.compute_affine().inverse().transform_point3(new_hip);
+        let [thigh_turn, shin_turn, foot_turn] = turns.map(Quat::normalize);
+        [
+            thigh.with_translation(hip).with_rotation(thigh_turn),
+            shin.with_rotation(shin_turn),
+            foot.with_rotation(foot_turn),
+        ]
     }
 }
 
@@ -135,9 +148,7 @@ mod tests {
     fn at(leg: Leg, share: f32, ground: f32) -> [Vec3; 4] {
         let turned = leg.stepped(&Step { share, ground: &|_| ground });
         let mut bones = leg.bones;
-        for (bone, turned) in bones.iter_mut().zip(turned) {
-            bone.rotation = turned;
-        }
+        bones[..3].copy_from_slice(&turned);
         Leg { bones, ..leg }.seen().map(|it| it.translation)
     }
 
@@ -151,7 +162,7 @@ mod tests {
 
     #[test]
     fn the_front_of_the_foot_stands_on_the_ground_beside_the_bike() {
-        for ground in [GROUND - 0.03, GROUND, GROUND + 0.1] {
+        for ground in [GROUND - 0.04, GROUND, GROUND + 0.1] {
             let [.., toes] = at(on_the_peg(0.08), 1.0, ground);
             assert!(
                 (toes.y - ground - SOLE).abs() < 0.005,
