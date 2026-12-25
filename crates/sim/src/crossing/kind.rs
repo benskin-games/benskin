@@ -53,7 +53,7 @@ impl Kind {
                 (Who::Zebu, 0.7, 0.9, 0.0),
                 (Who::Zebu, 2.5, -0.8, 0.0),
                 (Who::Zebu, 3.2, 1.0, 0.0),
-                (Who::Herder, 4.8, 0.0, 0.0),
+                (Who::Herder, 4.35, 0.0, 0.0),
             ],
             Self::Hens => &[
                 (Who::Hen, 0.0, 0.0, 0.0),
