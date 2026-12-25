@@ -36,6 +36,14 @@ const MOST_TURNED: f32 = 0.6;
 /// How long it then lies still, in seconds.
 const STILL: f32 = 0.2;
 
+/// Something of this weight flies half as wildly as a feather, in kilograms.
+const FLIES_HALF: f32 = 12.0;
+/// What the heaviest and the lightest loose thing take from a bike: a share of its speed, a speed
+/// upwards in metres per second, and a turn in radians per second.
+const TAKES: (f32, f32) = (0.25, 0.65);
+const GOES_UP: (f32, f32) = (0.5, 3.0);
+const TUMBLES: (f32, f32) = (0.8, 6.0);
+
 /// Weight of what a bike runs into, in kilograms. The ground and a wall never move.
 #[must_use]
 pub fn weight(obstacle: Obstacle) -> f32 {
@@ -143,6 +151,26 @@ pub fn spin_after(spin: f32, seconds: f32) -> f32 {
 pub fn scrapes(speed: f32) -> f32 {
     let [(_, from), (_, until), ..] = Moment::FALL;
     speed / (until - from - STILL)
+}
+
+/// How something loose flies off when a bike hits it.
+#[derive(Debug, Clone, Copy, PartialEq)]
+pub struct Flight {
+    /// Share of the speed of the bike that it takes.
+    pub share: f32,
+    /// How fast it goes up, in metres per second.
+    pub up: f32,
+    /// How fast it tumbles, in radians per second.
+    pub spin: f32,
+}
+
+/// The flight of something that weighs this many kilograms. A chair flies high and turns over. A full
+/// sack hardly leaves the ground.
+#[must_use]
+pub fn flies(mass: f32) -> Flight {
+    let light = FLIES_HALF / (FLIES_HALF + mass);
+    let between = |(heavy, flying): (f32, f32)| heavy + (flying - heavy) * light;
+    Flight { share: between(TAKES), up: between(GOES_UP), spin: between(TUMBLES) }
 }
 
 /// What happens after a hit, step by step.
@@ -337,5 +365,12 @@ mod tests {
     fn the_share_of_a_moment_goes_from_nothing_to_all() {
         assert_eq!(Moment::Rises.share(1.5), 0.0);
         assert_eq!(Moment::Rises.share(5.0), 1.0);
+    }
+
+    #[test]
+    fn a_chair_flies_further_higher_and_faster_around_than_a_sack() {
+        let (chair, sack) = (flies(2.5), flies(50.0));
+        assert!(chair.share > sack.share && sack.share > 0.2);
+        assert!(chair.up > 2.0 * sack.up && chair.spin > 2.0 * sack.spin);
     }
 }
