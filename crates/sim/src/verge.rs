@@ -16,17 +16,17 @@ const SWEPT: (f32, f32) = (0.6, 2.4);
 /// The same around the kiosk and the workshop, from their middle.
 const VISITED: (f32, f32) = (6.0, 9.0);
 /// How far from its middle a street changes what grows.
-const STREET_REACHES: (f32, f32) = (9.0, 26.0);
+const STREET_REACHES: (f32, f32) = (8.0, 15.0);
 /// Gardeners keep the lawns beside a street of ministries: from the edge of its road, and up to
 /// these distances from its middle.
-const LAWN: (f32, f32) = (23.0, 26.0);
+pub(crate) const LAWN: (f32, f32) = (23.0, 26.0);
 const LAWN_STARTS: (f32, f32) = (4.9, 5.5);
 /// A lawn comes this close to a wall.
 const LAWN_ENDS: (f32, f32) = (0.3, 0.9);
 /// Size of the patches of grass, and of the smaller ones in them.
 const PATCHES: [(f32, f32); 2] = [(9.0, 0.7), (3.1, 0.3)];
 /// How often grass grows behind the houses, from 0 to 1.
-const YARDS: f32 = 0.6;
+const YARDS: f32 = 0.9;
 /// From bare ground to the thickest grass, on the scale of the patches.
 const THICKENS_OVER: f32 = 0.45;
 
@@ -75,7 +75,8 @@ impl Verge {
             seed: self.seed,
             streets: streets
                 .filter(|street| {
-                    street.area(STREET_REACHES.1).grown(STREET_REACHES.1).overlaps(area)
+                    let reach = STREET_REACHES.1.max(LAWN.1);
+                    street.area(reach).grown(reach).overlaps(area)
                 })
                 .collect(),
             built: built.filter(|it| it.grown(SWEPT.1).overlaps(area)).collect(),

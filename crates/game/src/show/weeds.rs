@@ -86,11 +86,11 @@ fn layers(level: Level) -> Vec<Growth> {
         ]
     };
     match level {
-        Level::Least => plain(20.0, 2.0),
-        Level::Light => plain(24.0, 1.8),
-        Level::Medium => rich((50.0, 0.9), (18.0, 0.3)),
-        Level::Strong => rich((70.0, 0.8), (27.0, 0.28)),
-        Level::Full => rich((90.0, 0.7), (35.0, 0.25)),
+        Level::Least => plain(18.0, 2.3),
+        Level::Light => plain(22.0, 2.1),
+        Level::Medium => rich((32.0, 1.05), (16.0, 0.32)),
+        Level::Strong => rich((48.0, 0.95), (25.0, 0.3)),
+        Level::Full => rich((65.0, 0.8), (33.0, 0.27)),
     }
 }
 
