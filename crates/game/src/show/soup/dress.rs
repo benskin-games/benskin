@@ -10,7 +10,7 @@ use crate::finish::Stuff;
 
 mod pieces;
 mod roof;
-mod slab;
+pub(super) mod slab;
 mod things;
 mod windows;
 
@@ -71,26 +71,52 @@ impl Soup {
         let middle = self.middle();
         let mut new = Pieces::default();
         let mut kept: Vec<Triangle> = Vec::with_capacity(self.len());
-        let sheets: Vec<Slab> = slabs.iter().flatten().copied().filter(roof::is_a_sheet).collect();
+        let boxes: Vec<Slab> = slabs.iter().flatten().copied().collect();
+        let sheets: Vec<Slab> = boxes.iter().copied().filter(roof::is_a_sheet).collect();
+        let mut folded: Vec<Slab> = Vec::new();
         for (part, slab) in parts.iter().zip(&slabs) {
             match slab {
-                Some(slab) if roof::is_a_sheet(slab) => roof::add_ribs(&mut new, slab),
+                Some(slab) if roof::is_a_sheet(slab) => roof::add_ribs(&mut new, slab, &sheets),
+                Some(slab)
+                    if dress.panes.is_some()
+                        && (windows::is_an_old_bar(slab, &boxes, middle)
+                            || windows::is_in_the_way(slab, &boxes, middle)) => {}
+                _ if is_a_streak(part) => {}
+                _ if let Some(sheet) = roof::unfolded(part) => folded.push(sheet),
                 Some(slab) => kept.extend(with_its_stuff(part, slab, &slabs, dress)),
                 None => {
-                    roof::add_ridges(&mut new, part);
+                    roof::add_edges(&mut new, part);
                     kept.extend(&part.triangles);
                 }
             }
         }
+        roof::lift_patches(&mut folded);
+        for sheet in &folded {
+            roof::add_ribs(&mut new, sheet, &folded);
+        }
         roof::add_eaves(&mut new, &sheets);
         if let Some(panes) = dress.panes {
-            let slabs: Vec<Slab> = slabs.into_iter().flatten().collect();
-            let openings = windows::add(&mut new, &slabs, middle, panes, dress);
-            things::add(&mut new, &slabs, &openings, dress);
+            let boxes: Vec<Slab> = boxes
+                .iter()
+                .filter(|it| !windows::is_in_the_way(it, &boxes, middle))
+                .copied()
+                .collect();
+            let openings = windows::add(&mut new, &boxes, middle, panes, dress);
+            things::add(&mut new, &boxes, &openings, dress);
         }
         kept.extend(new.0);
         Self(kept)
     }
+}
+
+/// Whether this part is a long pointed stain on a wall. The surface of the wall has softer ones.
+fn is_a_streak(part: &Part) -> bool {
+    let size = part.size();
+    let looks_down = |it: &Triangle| it.cross().normalize_or_zero().y < -0.9;
+    part.triangles.len() == 8
+        && size.y > 0.5
+        && size.xz().max_element() < 0.25
+        && !part.triangles.iter().any(looks_down)
 }
 
 /// The triangles of a part, which now know what they are made of where its colour alone cannot tell:
