@@ -11,8 +11,10 @@ use crate::{
     spots::careful_speed,
 };
 
+mod cores;
 mod roads;
 
+use cores::of_each_street;
 use roads::Roads;
 
 type Place = (f32, f32);
@@ -195,16 +197,13 @@ fn walls(way: &Street, opening: &Opening) -> Vec<Building> {
 
 /// Every shortcut of a map that has none yet. The same map always gives the same ones.
 pub(crate) fn find(map: &Map) -> Vec<Shortcut> {
-    let mut buildings: Vec<Lot> = map.buildings().into_iter().map(|it| it.area).collect();
+    let mut buildings: Vec<Lot> = map.houses().into_iter().map(|it| it.area).collect();
     // No lamp stands in the way either.
     buildings.extend(map.lamps().into_iter().map(|it| Lot::around(it.at, (0.5, 0.5), (0.0, 1.0))));
     let roads = Roads::of(map);
-    let mut tries: Vec<Shortcut> = map
-        .streets
-        .iter()
-        .enumerate()
-        .flat_map(|(number, street)| tries_from(map, number, street, &buildings, &roads))
-        .collect();
+    let mut tries = of_each_street(map, |number, street| {
+        tries_from(map, number, street, &buildings, &roads).collect()
+    });
     tries.sort_by(|one, other| other.saves.total_cmp(&one.saves));
     let mut found: Vec<Shortcut> = Vec::new();
     for kind in WANTED {
