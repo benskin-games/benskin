@@ -16,6 +16,7 @@ use bevy::{
 use crate::{
     quality::{self, QualityChoice},
     round, smooth,
+    wall_photos::{self, WallPhotos},
 };
 
 /// Two faces of a round thing turn less than this from one to the next, in radians: 50 degrees.
@@ -85,6 +86,10 @@ pub(crate) type Finished = ExtendedMaterial<StandardMaterial, Finish>;
 pub(crate) struct Finish {
     #[uniform(100)]
     show: Show,
+    /// Photos of real walls, roofs and boards, one on each layer: `wall_photos.rs`.
+    #[texture(101, dimension = "2d_array")]
+    #[sampler(102)]
+    pub(crate) photos: Option<Handle<Image>>,
 }
 
 /// The browser needs the size of a uniform to be a multiple of 16 bytes: here, four numbers.
@@ -129,12 +134,16 @@ impl Plugin for FinishPlugin {
         app.init_resource::<TownPaint>()
             .init_resource::<Drawn>()
             .init_resource::<ModelDetail>()
+            .init_resource::<WallPhotos>()
             .add_systems(
                 Update,
                 (
                     (round_off_the_models, add_triangles)
                         .chain()
                         .run_if(resource_exists::<AssetServer>),
+                    wall_photos::show.run_if(
+                        resource_exists::<AssetServer>.and_then(resource_exists::<Assets<Image>>),
+                    ),
                     show_the_detail.run_if(
                         resource_exists_and_changed::<QualityChoice>
                             .or_else(resource_changed::<ModelDetail>),

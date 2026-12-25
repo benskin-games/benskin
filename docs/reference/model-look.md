@@ -20,7 +20,7 @@ The [level](quality.md) decides which details show.
 | Rounder shapes: more triangles, on round parts only | Strong and up | All |
 
 The resource `ModelDetail` turns the relief and the rounder shapes on or off, whatever the level. The game draws the
-relief with numbers, not with pictures: it takes no download and no memory.
+relief with numbers. Only the houses also use photos: see [Photos of real walls](#photos-of-real-walls).
 
 ## Houses up close
 
@@ -34,10 +34,32 @@ detail when it loads a house. It finds the places by the shape and the colour of
 | A dark upright box as large as a door | A frame, a step, and for some houses a curtain or sliding glass |
 | A painted upright box as large as a door | A frame, a handle and hinges |
 | A narrow painted upright box | The slats of a shutter |
-| Two long slopes of a closed roof | A cap over their edge |
+| Two long slopes of a closed roof | Round caps over their edge, and a round lip along the lower edges |
+| A sheet folded into sharp waves | A sheet with soft waves, as wide and as long |
+| A long pointed stain on a wall | Nothing: the game leaves it out, because the photo has softer stains |
+
+From Strong up, `Soup::softer` also turns the sharp edges of each box into curves. The curve is
+4.5 cm wide at most. A post becomes nearly round and keeps its flat ends.
 
 `dress_of` in `town_look/dress.rs` says what each house gets: the kind of glass, bars, a curtain, a
 meter, pipes, coolers, a dish. A house that it does not name gets only the detail of its roof.
+
+## Photos of real walls
+
+The colours are those of the model. The photo gives the grain: the light, the height and the lean of
+the surface. All photos are CC0, from ambientCG.
+
+| Photo | Where it shows |
+|---|---|
+| `plaster` | Painted walls |
+| `concrete` | Slabs, posts and blocks |
+| `bricks` | Walls of burnt earth |
+| `tiles` | Red roofs |
+| `wood` | Boards, doors, shutters and posts |
+| `metal` | Sheets, with their rust |
+
+The computer version loads 1,024 pixels for each side, phones and browsers 512. The light
+levels load none.
 
 ## What a model file needs
 
