@@ -17,7 +17,7 @@ use crate::{
     soup::Soup,
     town_look::Look,
     town_view::Detail,
-    work::Steps,
+    work::{self, Steps},
 };
 
 /// Copies in the making at the same time. More would hold back the ground, and a browser has only one
@@ -60,7 +60,18 @@ impl Source {
     async fn copy(&self, look: Look, grade: Grade) -> Soup {
         match self {
             Self::Finished(plain) => copy_of(plain, grade).await,
-            Self::Raw(soup) => copy_of(&soup.finishing(look.is_plant()).await, grade).await,
+            Self::Raw(soup) => {
+                let is_plant = look.is_plant();
+                match grade {
+                    Grade::Plain => soup.finished(is_plant),
+                    // The better copies find the shade of their own corners.
+                    Grade::Fine | Grade::Round => {
+                        let unlit = soup.unlit(is_plant);
+                        work::pause().await;
+                        copy_of(&unlit, grade).await
+                    }
+                }
+            }
         }
     }
 }
@@ -119,8 +130,26 @@ impl Better {
 pub(crate) async fn copy_of(plain: &Soup, grade: Grade) -> Soup {
     match grade {
         Grade::Plain => plain.clone(),
-        Grade::Fine => plain.finer_within(MOST_WHEN_FINE).await,
-        Grade::Round => plain.finer().await.rounder().rounder(),
+        Grade::Fine => {
+            // Round edges come first, where there is room for them.
+            let soft = plain.softer();
+            work::pause().await;
+            let soft = soft.finer_within(MOST_WHEN_FINE).await;
+            if soft.len() > MOST_WHEN_FINE {
+                plain.finer_within(MOST_WHEN_FINE).await
+            } else {
+                soft
+            }
+        }
+        Grade::Round => {
+            let soft = plain.softer();
+            work::pause().await;
+            let finer = soft.finer().await;
+            work::pause().await;
+            let round = finer.rounder();
+            work::pause().await;
+            round.rounder()
+        }
     }
 }
 
@@ -164,7 +193,6 @@ pub(crate) fn improve(
 #[cfg(test)]
 mod tests {
     use super::*;
-    use crate::work;
 
     #[test]
     fn the_player_can_ask_for_more_or_less_than_the_level_gives() {

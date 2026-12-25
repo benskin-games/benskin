@@ -23,9 +23,13 @@ large-textures:
 desktop-textures out="target/textures":
     node scripts/large-textures.mjs target/originals {{ out }}
 
-# Play on this computer
+# Play on this computer, as a player does
 play: font large-textures
     cargo run --profile play -p benskin
+
+# Start the game at one thing to try: just demo police corrupt --hour 20 --branch 304. Alone, it lists everything
+demo *words:
+    node scripts/demo.mjs {{ words }}
 
 # Simulate working days without a screen
 ride days="500":
@@ -101,6 +105,7 @@ originals assets="../benskin-assets":
 web: font
     trunk build --release
     rm -f target/web/assets/ground/*-1024.png
+    rm -f target/web/assets/walls/*-1024.png
     node scripts/add-textures.mjs target/textures target/web/assets/textures bc7 etc2
 
 # Report the browser build size and fail over its limits for the first load and in all
