@@ -4,11 +4,12 @@
 buildings, the holes and the edge of the world all come from this list and one seed. The same
 seed always gives the same map. `x` goes to the right and `z` goes back. The bike starts at 0, 0.
 
-## Seven quarters
+## The quarters
 
 The town is one map without any loading screen. Each quarter has its own kind of streets, as in a
 real town. The first three lie side by side, and `crates/sim/src/layout.rs` draws them. The four
-others stand around them, and `crates/sim/src/layout/outskirts.rs` draws those.
+others stand around them, and `crates/sim/src/layout/outskirts.rs` draws those. Seven newer ones fill the
+land between, each in its own file: see [the town plan](town-plan.md).
 
 | Quarter | Where | Its [ground](soils.md) | Its streets |
 |---|---|---|---|
@@ -238,7 +239,7 @@ with the same number. A `Lot` is the ground of a building, turned like its stree
 `x` or `z` with a street: ask `Street::locate`.
 
 - For the centre or the grid, add a line to `layout.rs`. For an outer quarter or the ring, add it to
-  `layout/outskirts.rs`.
+  `layout/outskirts.rs`. For one of the newer quarters, use its own file in `layout/quarters/`.
 - Give a street a made-up `name` once the team has chosen one: the large map writes it.
 - For another quarter, add a `Zone` with its `Layout`, its streets, its place and its landmark in
   `layout/outskirts.rs`. Two areas of open land must not overlap, or the edge between them is drawn
