@@ -16,14 +16,14 @@ fn plate(app: &mut App) -> (Vec2, Vec2, bool) {
     let world = app.world_mut();
     let mut plates = world
         .query_filtered::<(&UiGlobalTransform, &ComputedNode, &InheritedVisibility), With<BikePlate>>();
-    let (at, node, seen) = plates.single(world).unwrap();
+    let (at, node, seen) = plates.single(world).expect("a plate");
     (at.translation, node.size(), seen.get())
 }
 
 fn damage(app: &mut App, change: impl FnOnce(&mut Damage)) {
     let world = app.world_mut();
     let mut bikes = world.query_filtered::<&mut Damage, With<Bike>>();
-    change(&mut bikes.single_mut(world).unwrap());
+    change(&mut bikes.single_mut(world).expect("a bike"));
     frames(app, 2);
 }
 
