@@ -10,6 +10,7 @@ use crate::{
     hazard::Source,
     layout,
     runaway::Bounds,
+    shortcut::{self, Shortcut},
     soil::{Soil, Soils},
 };
 
@@ -125,6 +126,8 @@ pub struct Map {
     pub lit: Vec<(f32, f32)>,
     /// The speed bumps: before crossings, beside homes, and where a fast road meets a place.
     pub bumps: Vec<SpeedBump>,
+    /// The ways between two streets that are not streets, through yards and a veranda.
+    pub shortcuts: Vec<Shortcut>,
 }
 
 /// Half the width of the ground on the two sides of the main street and of the road out.
@@ -145,7 +148,7 @@ impl Map {
             Place { kind: PlaceKind::PoliceCheck, at: (0.0, -470.0) },
         ];
         places.extend(layout::places());
-        Self {
+        let mut map = Self {
             seed,
             zones,
             ground,
@@ -180,7 +183,11 @@ impl Map {
                 laid(760.0, -430.0, false),
                 laid(760.0, -590.0, false),
             ],
-        }
+            shortcuts: Vec::new(),
+        };
+        // They go where the houses leave room.
+        map.shortcuts = shortcut::places::find(&map);
+        map
     }
 
     /// Where each kind of earth lies. Outside the neighbourhoods, the nearest one goes on.

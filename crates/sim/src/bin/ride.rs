@@ -4,7 +4,8 @@ use std::process::ExitCode;
 
 use benskin_sim::{
     day::{
-        Driver, Habit, Parks, Rider, SecondClient, average_net, average_net_in, play, play_in_a_row,
+        Driver, Habit, Parks, Rider, SecondClient, Shortcuts, average_net, average_net_in, play,
+        play_in_a_row,
     },
     shop::{Item, Kit},
     tariffs::Tariffs,
@@ -47,6 +48,14 @@ fn main() -> ExitCode {
     }
     let [without, with] = [bare, sheltered].map(|driver| average_net(driver, &tariffs, days));
     println!("{:<18}{without:>12}{with:>16}", "Any day");
+
+    println!("\n{:<18}{:>12}", "Shortcuts", "Net (FCFA)");
+    for shortcuts in [Shortcuts::Never, Shortcuts::Always, Shortcuts::HeedsTheWarning] {
+        // The owners remember the driver, so these days follow each other.
+        let reports = play_in_a_row(Driver { shortcuts, ..bare }, &tariffs, 0, days);
+        let net = reports.iter().map(|day| day.net).sum::<i64>() / i64::from(days);
+        println!("{:<18}{net:>12}", format!("{shortcuts:?}"));
+    }
 
     println!("\n{:<18}{:>12}", "Second client", "Net (FCFA)");
     for second in [SecondClient::Never, SecondClient::Always, SecondClient::WhenItFits] {

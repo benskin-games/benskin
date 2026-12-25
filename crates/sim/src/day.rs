@@ -9,7 +9,7 @@ pub use parking::{Habit, Parks};
 
 use crate::{
     Outcome,
-    checkpoint::{self, Fault, Officer, Response},
+    checkpoint::{self, Fault, Officer},
     comfort::Comfort,
     crash::{Crash, Obstacle},
     pair,
@@ -17,15 +17,20 @@ use crate::{
     passenger::{self, BanditResponse, RunawayResponse},
     riding::TOP_SPEED,
     shop::{self, Item, Kit},
+    shortcut::Temper,
     tariffs::Tariffs,
     theft::loan::Loan,
     wallet::{Pays, Wallet},
     weather::{Sky, Weather},
 };
 
+mod rider;
 mod second;
+mod shortcuts;
 
+pub use rider::Rider;
 pub use second::SecondClient;
+pub use shortcuts::Shortcuts;
 
 /// Quality of the average road, from bad to good.
 const USUAL_ROAD: f32 = 0.5;
@@ -44,62 +49,14 @@ const SKY_SEED: u64 = 0x5EED_0F5C_1E5A_11AD;
 const REFUSAL_SEED: u64 = 0x0DD5_EED0_FC11_E575;
 /// Keeps broken parts apart as well.
 const PARTS_SEED: u64 = 0xB0C4_E17A_5EED_0069;
+/// And the yards of strangers.
+const YARDS_SEED: u64 = 0x5AFE_C0DE_4A2D_0199;
 /// Keeps second clients apart as well.
 const PAIR_SEED: u64 = 0x2C11_E475_5EED_0198;
 /// Chance that the driver crashes on a ride, into any obstacle, at half of the top speed or more.
 const CRASH_CHANCE: f32 = 0.02;
 /// Share of the day after which it is dark: about 18:30, on a day from 7:00 to 22:00.
 const NIGHTFALL: f32 = 0.77;
-
-/// How a simulated rider decides.
-#[derive(Debug, Clone, Copy, PartialEq, Eq)]
-pub enum Rider {
-    /// Stops at every checkpoint.
-    AlwaysStops,
-    /// Bargains at every checkpoint.
-    AlwaysNegotiates,
-    /// Flees every checkpoint.
-    AlwaysFlees,
-    /// Reads the clues, and is wrong one time in five.
-    ReadsClues,
-    /// Turns off before every checkpoint, onto a bad road around it. Stops for a second officer.
-    AlwaysTurnsOff,
-    /// Turns off as well, and reads the clues of a second officer.
-    TurnsOffThenReads,
-}
-
-impl Rider {
-    /// Every way of deciding.
-    pub const ALL: [Self; 6] = [
-        Self::AlwaysStops,
-        Self::AlwaysNegotiates,
-        Self::AlwaysFlees,
-        Self::ReadsClues,
-        Self::AlwaysTurnsOff,
-        Self::TurnsOffThenReads,
-    ];
-
-    fn turns_off(self) -> bool {
-        matches!(self, Self::AlwaysTurnsOff | Self::TurnsOffThenReads)
-    }
-
-    /// The answer to an officer whom they meet.
-    fn at_checkpoint(self, officer: Officer, rng: &mut Rng) -> Response {
-        match self {
-            Self::AlwaysStops | Self::AlwaysTurnsOff => Response::Stop,
-            Self::AlwaysNegotiates => Response::Negotiate,
-            Self::AlwaysFlees => Response::Flee,
-            Self::ReadsClues | Self::TurnsOffThenReads if rng.f32() >= CLUE_READING_CHANCE => {
-                Response::Stop
-            }
-            Self::ReadsClues | Self::TurnsOffThenReads => match officer {
-                Officer::Honest => Response::Stop,
-                Officer::Corrupt => Response::Negotiate,
-                Officer::Impostor => Response::Flee,
-            },
-        }
-    }
-}
 
 /// A simulated rider, with the bike, the money and the plans they start the day with.
 #[derive(Debug, Clone, Copy, PartialEq, Eq)]
@@ -123,6 +80,10 @@ pub struct Driver {
     pub loan: Loan,
     /// Whether they ride in the rain without switching the headlamp on.
     pub forgets_the_light: bool,
+    /// When they ride through a stranger's yard.
+    pub shortcuts: Shortcuts,
+    /// How the owners of those yards feel about them.
+    pub owners: [Temper; shortcuts::OWNERS],
     /// Whether they take a second client along.
     pub second: SecondClient,
 }
@@ -140,6 +101,8 @@ impl From<Rider> for Driver {
             habit: Habit::default(),
             loan: Loan::default(),
             forgets_the_light: false,
+            shortcuts: Shortcuts::Never,
+            owners: Default::default(),
             second: SecondClient::Never,
         }
     }
@@ -161,6 +124,8 @@ pub struct DayReport {
     pub loan: Loan,
     /// How many bikes were stolen from the driver.
     pub stolen: u32,
+    /// How the owners of the yards feel the next morning.
+    pub owners: [Temper; shortcuts::OWNERS],
 }
 
 fn random_officer(rng: &mut Rng) -> Officer {
@@ -210,12 +175,15 @@ pub fn play(driver: impl Into<Driver>, tariffs: &Tariffs, seed: u64) -> DayRepor
 #[must_use]
 pub fn play_under(sky: &Sky, driver: impl Into<Driver>, tariffs: &Tariffs, seed: u64) -> DayReport {
     let driver = driver.into();
-    let Driver { rider, mut kit, mut wallet, buys, mut broken, repairs_at_once, .. } = driver;
+    let Driver {
+        rider, mut kit, mut wallet, buys, mut broken, repairs_at_once, mut owners, ..
+    } = driver;
     let morning = wallet.total();
     let mut rng = Rng::with_seed(seed);
     let mut refusals = Rng::with_seed(seed ^ REFUSAL_SEED);
     let mut parts = Rng::with_seed(seed ^ PARTS_SEED);
     let mut parking = Parking::new(driver.habit, driver.loan, seed);
+    let mut yards = Rng::with_seed(seed ^ YARDS_SEED);
     let mut waves = Rng::with_seed(seed ^ PAIR_SEED);
     let mut elapsed = 0;
     let mut rides = 0;
@@ -237,13 +205,17 @@ pub fn play_under(sky: &Sky, driver: impl Into<Driver>, tariffs: &Tariffs, seed:
         rides += 1;
         wallet.pay(tariffs.costs.fuel_per_ride);
 
+        let way = &driver.shortcuts;
+        let ridden = way.ride(&mut owners, &mut yards, tariffs, &mut wallet, &mut elapsed);
+        elapsed -= ridden.saved;
+
         let pair = driver.second.next(&mut waves, tariffs.time.board);
         let clients = 1 + usize::from(pair.is_some());
         let mut turned_off = false;
         let has_light = !driver.forgets_the_light && !broken.has(Part::Headlamp);
         let lacks_light = checkpoint::lacks_light(weather, has_light);
         let chance = broken.checkpoint_chance(checkpoint::chance_on(USUAL_ROAD));
-        if rng.f32() < checkpoint::chance_for(chance, lacks_light) {
+        if rng.f32() < checkpoint::chance_for(chance, lacks_light) && !ridden.avoids_check {
             if rider.turns_off() {
                 turned_off = true;
                 apply(checkpoint::go_around(&tariffs.time), &mut wallet, &mut elapsed);
@@ -261,7 +233,8 @@ pub fn play_under(sky: &Sky, driver: impl Into<Driver>, tariffs: &Tariffs, seed:
         }
 
         let sits = |rng: &mut Rng| {
-            on_arrival(rng, weather, sheltered, broken, turned_off, is_dark, clients)
+            let rough = turned_off || ridden.shaken;
+            on_arrival(rng, weather, sheltered, broken, rough, is_dark, clients)
         };
         let mut second = pair.map(|pair| (pair, sits(&mut waves)));
         if rng.f32() < BANDIT_CHANCE {
@@ -322,7 +295,8 @@ pub fn play_under(sky: &Sky, driver: impl Into<Driver>, tariffs: &Tariffs, seed:
     wallet.end_the_day(tariffs);
     parking.buy_back_in_the_evening(&mut kit, &mut wallet, tariffs);
     let Parking { loan, stolen, .. } = parking;
-    DayReport { rides, net: wallet.total() - morning, kit, wallet, loan, stolen }
+    owners.iter_mut().for_each(Temper::sleep);
+    DayReport { rides, net: wallet.total() - morning, kit, wallet, loan, stolen, owners }
 }
 
 /// What a crash with this many clients on board breaks.
@@ -349,6 +323,7 @@ pub fn play_in_a_row(
             driver.kit = report.kit;
             driver.wallet = report.wallet;
             driver.loan = report.loan;
+            driver.owners = report.owners;
             report
         })
         .collect()

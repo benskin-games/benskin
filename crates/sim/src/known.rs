@@ -6,7 +6,10 @@
 
 use std::collections::BTreeSet;
 
-use crate::map::{HALF_WIDTH, Life, Map, Street};
+use crate::{
+    map::{HALF_WIDTH, Life, Map, Street},
+    shortcut::Shortcut,
+};
 
 /// How far from every crossing a driver must be on a shortcut to have found it, in metres. Closer
 /// than this, he may only be crossing it.
@@ -15,6 +18,9 @@ const FOUND_AFTER: f32 = 15.0;
 pub const RIDDEN_EVERY: f32 = 10.0;
 /// The driver has reached the point that he picked within this distance, in metres.
 const REACHED: f32 = 12.0;
+
+/// Whoever is this close to the middle of a yard has found the way through it, in metres.
+const IN_THE_YARD: f32 = 4.0;
 
 /// What a street is on the small map.
 #[derive(Debug, Clone, Copy, PartialEq, Eq)]
@@ -33,6 +39,8 @@ type Point = (i32, i32);
 #[derive(Debug, Clone, Default, PartialEq)]
 pub struct Known {
     found: Vec<Ends>,
+    /// The middles of the yards that he rode through.
+    yards: BTreeSet<Point>,
     ridden: BTreeSet<Point>,
     visited: BTreeSet<Point>,
     picked: Option<Point>,
@@ -48,6 +56,10 @@ fn place((x, z): Point) -> (f32, f32) {
 
 type Ends = ((f32, f32), (f32, f32));
 
+fn middle(yard: &Shortcut) -> Point {
+    point(yard.way().point(yard.middle(), 0.0))
+}
+
 fn is_main(street: &Street) -> bool {
     street.main || street.life == Life::Axis
 }
@@ -55,7 +67,7 @@ fn is_main(street: &Street) -> bool {
 impl Known {
     /// The driver is at `x`, `z`. Returns whether the map changed.
     pub fn ride(&mut self, map: &Map, x: f32, z: f32) -> bool {
-        let before = (self.found.len(), self.ridden.len(), self.picked);
+        let before = (self.shortcuts(), self.ridden.len(), self.picked);
         for street in &map.streets {
             let place = street.locate(x, z);
             if place.beyond > 0.0 || place.across.abs() > HALF_WIDTH {
@@ -75,10 +87,16 @@ impl Known {
                 self.found.extend(lane.map(|part| (part.from, part.to)));
             }
         }
+        for yard in &map.shortcuts {
+            let place = yard.way().locate(x, z);
+            if (place.along - yard.middle()).hypot(place.across) < IN_THE_YARD {
+                self.yards.insert(middle(yard));
+            }
+        }
         if self.picked().is_some_and(|(to_x, to_z)| (to_x - x).hypot(to_z - z) < REACHED) {
             self.picked = None;
         }
-        (self.found.len(), self.ridden.len(), self.picked) != before
+        (self.shortcuts(), self.ridden.len(), self.picked) != before
     }
 
     /// The driver stopped at this place. Returns whether it is new to him.
@@ -107,10 +125,16 @@ impl Known {
         self.visited.iter().copied().map(place)
     }
 
-    /// How many shortcuts he found.
+    /// How many shortcuts he found, those through yards included.
     #[must_use]
     pub fn shortcuts(&self) -> usize {
-        self.found.len()
+        self.found.len() + self.yards.len()
+    }
+
+    /// Whether he found the way through this yard.
+    #[must_use]
+    pub fn has_found(&self, yard: &Shortcut) -> bool {
+        self.yards.contains(&middle(yard))
     }
 
     fn has(&self, street: &Street) -> bool {
@@ -131,6 +155,7 @@ impl Known {
             points.into_iter().map(|(x, z)| format!("{name} {x} {z}\n")).collect::<String>()
         };
         self.found.iter().map(shortcut).collect::<String>()
+            + &points("yard", self.yards.iter().collect())
             + &points("ridden", self.ridden.iter().collect())
             + &points("visited", self.visited.iter().collect())
             + &points("picked", self.picked.iter().collect())
@@ -150,6 +175,7 @@ impl Known {
                 "shortcut" => known
                     .found
                     .extend(numbers(words).map(|[x, z, to_x, to_z]| ((x, z), (to_x, to_z)))),
+                "yard" => known.yards.extend(point()),
                 "ridden" => known.ridden.extend(point()),
                 "visited" => known.visited.extend(point()),
                 "picked" => known.picked = point(),
@@ -187,6 +213,21 @@ mod tests {
         let lane = map.streets.iter().find(|street| street.passes(QUIET)).unwrap().lane;
         let parts = map.streets.iter().filter(|street| street.lane == lane).count();
         assert_eq!((roads(&map, &known), known.shortcuts()), ((4, parts), parts));
+    }
+
+    #[test]
+    fn a_yard_is_found_in_its_middle_and_not_at_its_opening() {
+        let (map, mut known) = (Map::first(21), Known::default());
+        let yard = &map.shortcuts[0];
+        let mut ride = |along| {
+            let (x, z) = yard.way().point(along, 0.5);
+            known.ride(&map, x, z);
+            known.has_found(yard)
+        };
+        assert!(!ride(yard.openings[0].along));
+        assert!(ride(yard.middle()));
+        assert_eq!(map.shortcuts.iter().filter(|it| known.has_found(it)).count(), 1);
+        assert_eq!(Known::from_text(&known.to_text()), known);
     }
 
     #[test]

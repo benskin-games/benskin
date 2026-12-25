@@ -34,6 +34,7 @@ use crate::{
     speech_bubble::SpeechBubblePlugin,
     theft_view::TheftButtonsPlugin,
     weather::FirstHour,
+    yards::YardsMemoryPlugin,
 };
 
 #[cfg(any(debug_assertions, feature = "android-test"))]
@@ -77,8 +78,8 @@ pub fn main() -> AppExit {
         (SeatButtonPlugin, TheftButtonsPlugin),
         SavingsPlugin::new(savings::platform_store()),
         CounterPagePlugin,
-        SpeechPlugin,
-        SpeechBubblePlugin,
+        YardsMemoryPlugin::new(platform_store("yards")),
+        (SpeechPlugin, SpeechBubblePlugin),
         MiniMapPlugin::new(platform_store("map")),
     ));
     if photo::platform_offers() {

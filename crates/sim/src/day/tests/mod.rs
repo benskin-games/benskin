@@ -1,8 +1,9 @@
 use super::*;
-use crate::comfort::Mood;
+use crate::{checkpoint::Response, comfort::Mood};
 
 mod money;
 mod second;
+mod shortcuts;
 mod theft;
 mod weather;
 

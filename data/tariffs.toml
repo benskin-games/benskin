@@ -40,6 +40,11 @@ lent_bike = 2500
 # The driver buys his own bike back at the scrapyard.
 buy_back = 4000
 
+[yards]
+# What the driver knocks over on a shortcut through a yard or a veranda.
+pot = 150
+bench = 300
+
 [time]
 # Seconds.
 day = 1800
@@ -67,3 +72,7 @@ detour = 40
 park = 12
 # The wait for the old bike of the owner, after a theft.
 new_bike = 60
+# What a shortcut through a yard saves. The map gives about this much: see `shortcut/places.rs`.
+shortcut = 10
+# A closed shortcut: the driver stops, turns and takes the road.
+turn_back = 15

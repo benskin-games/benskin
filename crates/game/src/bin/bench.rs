@@ -47,6 +47,8 @@ use benskin::{
     watering_view::WateringViewPlugin,
     weather::FirstHour,
     weeds::WeedsPlugin,
+    yards::YardsPlugin,
+    yards_view::YardsViewPlugin,
 };
 use benskin_bench::{BenchOptions, BenchPlugin, QualityTier, Scene};
 use benskin_sim::{
@@ -106,12 +108,12 @@ fn bench() -> Result<AppExit, Box<dyn std::error::Error>> {
             DriverViewPlugin,
             PassengerViewPlugin,
         ))
-        .add_plugins((KitViewPlugin, OnFootViewPlugin));
+        .add_plugins((KitViewPlugin, OnFootViewPlugin, YardsViewPlugin));
     } else {
         app.add_plugins((MinimalPlugins, LogPlugin::default(), TransformPlugin));
     }
     app.add_plugins((
-        SimulationPlugin,
+        (SimulationPlugin, YardsPlugin),
         RidePlugin::default(),
         BenchPlugin::for_platform(options, platform.name())?,
     ))

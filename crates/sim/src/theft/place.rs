@@ -4,8 +4,9 @@
 //! Places are in metres, as `(x, z)` on the ground.
 
 use super::{Company, Spot};
-use crate::map::{
-    AROUND_A_STOP, Area, BuildingKind, HALF_WIDTH, KIOSK, Lot, Map, Street, WORKSHOP,
+use crate::{
+    map::{AROUND_A_STOP, Area, BuildingKind, HALF_WIDTH, KIOSK, Lot, Map, Street, WORKSHOP},
+    shortcut::Shortcut,
 };
 
 /// Someone who works this near sees the bike.
@@ -102,8 +103,9 @@ fn taken(map: &Map) -> Vec<Lot> {
     let vehicles = map.vehicles().into_iter().map(|it| it.area);
     let objects = map.objects().into_iter().map(|it| around(it.at, it.kind.room()));
     let lamps = map.lamps().into_iter().map(|it| around(it.at, 0.5));
+    let ways = map.shortcuts.iter().map(Shortcut::free);
     let stops = [KIOSK, WORKSHOP].map(|it| Lot::from(Area::around(it, AROUND_A_STOP)));
-    buildings.chain(vehicles).chain(objects).chain(lamps).chain(stops).collect()
+    buildings.chain(vehicles).chain(objects).chain(lamps).chain(ways).chain(stops).collect()
 }
 
 fn stand_near(map: &Map, (x, z): (f32, f32), taken: &[Lot]) -> Option<Stand> {

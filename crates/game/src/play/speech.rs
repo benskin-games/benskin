@@ -24,6 +24,7 @@ use crate::{
     runaway::{ChaseOver, Flees, Runner},
     way_home::WalksHome,
     weather::Day,
+    yards::OwnerSays,
 };
 
 /// The language of the menus.
@@ -166,9 +167,9 @@ pub struct SpeechPlugin;
 
 impl Plugin for SpeechPlugin {
     fn build(&self, app: &mut App) {
-        app.init_resource::<Speech>().add_systems(
+        app.init_resource::<Speech>().add_message::<OwnerSays>().add_systems(
             Update,
-            (pass, clients_talk, runaways_talk, officers_talk)
+            (pass, clients_talk, runaways_talk, officers_talk, owners_talk)
                 .chain()
                 .run_if(resource_exists::<Spoken>),
         );
@@ -328,6 +329,17 @@ fn officers_talk(
         let mouth = Vec3::new(BESIDE * check.side(), OFFICER_MOUTH, 0.0);
         let voice = Voice::Place(line.transform_point(mouth));
         speech.say(Speaker::Officer(check.officer()).jokes(), moment, voice, *spoken);
+    }
+}
+
+/// The owner of a yard shouts after the driver.
+fn owners_talk(
+    spoken: Res<Spoken>,
+    mut says: MessageReader<OwnerSays>,
+    mut speech: ResMut<Speech>,
+) {
+    for OwnerSays { owner, about } in says.read() {
+        speech.say(Speaker::Owner.jokes(), *about, Voice::Person(*owner), *spoken);
     }
 }
 

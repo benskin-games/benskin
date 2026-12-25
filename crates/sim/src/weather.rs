@@ -342,6 +342,8 @@ mod tests {
             detour: 40,
             park: 0,
             new_bike: 0,
+            shortcut: 10,
+            turn_back: 15,
         };
         assert_eq!(Weather::Rain.ride_time(&time), 70);
         assert_eq!(Weather::StrongSun.ride_time(&time), 80);

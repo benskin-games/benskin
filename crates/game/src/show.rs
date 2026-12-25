@@ -71,3 +71,4 @@ pub mod watering_view;
 pub(crate) mod waves;
 pub mod weeds;
 pub(crate) mod wet;
+pub mod yards_view;

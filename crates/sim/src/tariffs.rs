@@ -25,6 +25,9 @@ pub enum TariffError {
     /// A repair must cost something, or the driver would never see that it happened.
     #[error("each price in repairs must be greater than zero")]
     FreeRepair,
+    /// What a driver knocks over must be paid for.
+    #[error("each price in yards must be greater than zero")]
+    FreeBelonging,
 }
 
 /// Every number the game balance depends on.
@@ -45,6 +48,8 @@ pub struct Tariffs {
     pub shop: ShopTariffs,
     /// Money around a stolen bike.
     pub theft: TheftTariffs,
+    /// What a driver pays for the things that he knocks over in a yard.
+    pub yards: YardTariffs,
     /// Durations in seconds.
     pub time: Durations,
 }
@@ -127,6 +132,16 @@ pub struct TheftTariffs {
     pub buy_back: i64,
 }
 
+/// What a driver pays for the things that he knocks over in a yard.
+#[derive(Debug, Clone, Deserialize)]
+#[serde(deny_unknown_fields)]
+pub struct YardTariffs {
+    /// A pot, with what was in it.
+    pub pot: i64,
+    /// A wooden bench.
+    pub bench: i64,
+}
+
 /// Durations in seconds.
 #[derive(Debug, Clone, Deserialize)]
 #[serde(deny_unknown_fields)]
@@ -159,6 +174,10 @@ pub struct Durations {
     pub park: u32,
     /// The wait for the old bike of the owner, after a theft.
     pub new_bike: u32,
+    /// What a shortcut through a yard saves.
+    pub shortcut: u32,
+    /// Lost when a shortcut is closed, and the driver has to turn back.
+    pub turn_back: u32,
 }
 
 impl Tariffs {
@@ -186,6 +205,9 @@ impl Tariffs {
         let TheftTariffs { guard, lent_bike, buy_back } = tariffs.theft;
         if [guard, lent_bike, buy_back].iter().any(|&price| price <= 0) {
             return Err(TariffError::FreeTheft);
+        }
+        if tariffs.yards.pot <= 0 || tariffs.yards.bench <= 0 {
+            return Err(TariffError::FreeBelonging);
         }
         Ok(tariffs)
     }
@@ -235,6 +257,12 @@ mod tests {
                 include_str!("../../../data/tariffs.toml").replace(price, &format!("{price}-"));
             assert!(matches!(Tariffs::from_toml(&text), Err(TariffError::FreeTheft)));
         }
+    }
+
+    #[test]
+    fn refuses_a_pot_that_costs_nothing() {
+        let text = include_str!("../../../data/tariffs.toml").replace("pot = 150", "pot = 0");
+        assert!(matches!(Tariffs::from_toml(&text), Err(TariffError::FreeBelonging)));
     }
 
     #[test]
