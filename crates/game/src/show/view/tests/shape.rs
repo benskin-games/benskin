@@ -1,6 +1,8 @@
 //! The shape and the triangles of the ground.
 
-use super::*;
+use bevy::ecs::system::RunSystemOnce;
+
+use super::{super::joined::Outlines, *};
 
 #[test]
 fn the_player_sees_the_ground_that_the_bike_rides_on() {
@@ -205,6 +207,7 @@ fn the_ground_around_the_bike_looks_as_high_as_it_is() {
     let mut widest: f32 = 0.0;
     for (x, z) in PLACES {
         go_to(&mut app, x, z);
+        app.world_mut().run_system_once(take_the_outlines_apart).unwrap();
         let ground = drawn_ground(&mut app);
         let world = app.world_mut();
         let mut pieces =
@@ -256,6 +259,16 @@ fn the_ground_around_the_bike_looks_as_high_as_it_is() {
         }
     }
     println!("around the bike, the drawn ground is off by up to {widest} m");
+}
+
+/// This test looks from other places than the camera, and there other pieces are far away.
+fn take_the_outlines_apart(
+    mut commands: Commands,
+    joined: Query<Entity, With<Outlines>>,
+    mut pieces: Query<&mut Visibility, With<Ground>>,
+) {
+    joined.iter().for_each(|it| commands.entity(it).despawn());
+    pieces.iter_mut().for_each(|mut it| *it = Visibility::Inherited);
 }
 
 /// Height of this triangle at `at`, if it lies above or below it.
