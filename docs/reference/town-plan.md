@@ -14,7 +14,8 @@ This page says how the large town is divided, so that several people can build a
 | Time lost on the way around a police check | 32 to 48 seconds on average | `spots/tests.rs` |
 | Crossings, bends and ends of streets | About 500, or the start of the game gets slow | Nothing yet |
 
-The map is full: a new place takes the room of another one, or goes to another town.
+The map is full, from one side to the other: a new place takes the room of another one, or goes to
+another town.
 
 ## Who builds what
 
@@ -30,6 +31,11 @@ streets that are there now are the least that a quarter needs to join the town.
 | Stadium | `stadium.rs`, and `arena.rs` for the stadium itself | `x` 350 to 730, `z` 200 to 560 | The stadium, bars, a small market |
 | Plantations | `plantation.rs` | `x` -450 to -190, `z` 200 to 400 | Bananas, cocoa, the cattle market |
 | Fishermen | `fishers.rs` | `x` 350 to 730, `z` 560 to 800 | A village, boats, the beach |
+| Hospital | `hospital.rs` | `x` 790 to 1190, `z` -340 to 0 | A large hospital, schools, people in a hurry |
+| Mosque | `mosque.rs` | `x` 790 to 1190, `z` 0 to 380 | Tailors, grilled meat, narrow lanes |
+| Port | `port.rs` | `x` 790 to 1190, `z` 380 to 760 | Containers, trucks, customs, a bit of beach |
+| Quarry | `quarry.rs` | `x` 970 to 1190, `z` -680 to -340 | A hill that people cut away, dust |
+| Scrapyards | `scrapyards.rs` | `x` 790 to 1130, `z` -980 to -860 | Wrecks, mechanics, cheap parts |
 
 `trunk.rs` holds the large roads between them. Nobody changes it alone: every quarter depends on it.
 `shortcuts.rs` holds four dark lanes in a bad state between quarters. Two leave the track in the west, for
@@ -55,6 +61,8 @@ the old quarter and for the hill. The others go behind the market and into the b
   none carries a real name or sign.
 - Houses of a town stand close together along its streets. Leave a gap only for a yard, a passage, a
   field or a view that you want. The roads in the open country and the forest village stay loose.
+- Fill every other gap between two buildings with a stall, a callbox or a shop, and the rest with
+  tall grass. Short grass counts as empty. Only the lawns of the ministries stay short.
 - Fill the streets: people who walk, sell and wait, and vehicles that drive and park. The budgets in
   [Limits](#limits) still hold, so put the crowd where the player rides most.
 
