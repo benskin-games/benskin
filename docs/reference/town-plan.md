@@ -43,6 +43,7 @@ streets that are there now are the least that a quarter needs to join the town.
 - To put a building at one spot, or plants in rows, write a list of `Standing` or of `Field` in the file
   of the quarter. Then name the list in `standing()` or `plants()` of `layout/quarters.rs`. The front of
   each building looks at a street less than 20 m away. Plants without room do not grow.
+  A new plant for fields is a `Crop`.
 - Buildings that no quarter has yet need a `BuildingKind`. Send the model first, in its own pull
   request, so that the quarters only meet for a short time.
 

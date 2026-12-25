@@ -122,7 +122,10 @@ fn every_model_fits_its_ground_and_the_town_fits_the_lowest_tier() {
     let buildings = map.buildings().into_iter();
     let buildings =
         buildings.map(|it| (Vec2::from(it.area.middle()), Look::of(it.kind, it.variant)));
-    let objects = map.objects().into_iter().map(|it| (Vec2::from(it.at), Look::Object(it.kind)));
+    let objects = map.objects().into_iter().map(|it| {
+        let at = Vec2::from(it.at);
+        (at, Look::of_object(it.kind, at).on(Level::Light))
+    });
     let lamps = map.lamps().into_iter().map(|it| (Vec2::from(it.at), Look::Lamp));
     let vehicles = map.vehicles().into_iter();
     let vehicles = vehicles.map(|it| {

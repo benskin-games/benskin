@@ -273,7 +273,8 @@ fn object(kind: ObjectKind) -> Vec<Part> {
     }
     vec![model(match kind {
         // `flora.rs` grows them.
-        ObjectKind::LargeTree
+        ObjectKind::Crop(_)
+        | ObjectKind::LargeTree
         | ObjectKind::SmallTree
         | ObjectKind::Palm
         | ObjectKind::BananaPlant

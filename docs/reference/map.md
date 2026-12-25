@@ -35,6 +35,7 @@ leave it. In the east the ring is good asphalt. In the west it is a track of ear
 | Bus station | The painted gate. A bike can ride through it |
 | Housing estate | The water tower |
 | Lowland | The hall of the chief, where the track from the north arrives |
+| Plantations | The statue of a zebu, at the cattle market |
 
 `Map::first_streets` counts the streets of the first three quarters. Their houses are placed first,
 as if the rest did not exist. So a new street outside never moves a house that players know. It only
@@ -57,6 +58,15 @@ removes the ones in its way.
 The kiosk stands beside the crossroads, across from a monument that shows from far away: the
 landmark of the centre. The workshop stands beside the main street at `z` = -240. Both
 are off the road. A client who runs away stays in the street where they jumped off.
+
+## The plantations
+
+| Street | Quality | What stands there |
+|---|---|---|
+| Old lane, straight through | 0.1 | The cattle market, dryers for cocoa, bananas |
+| Good road of earth, around the fields | 0.5 | The shed where trucks load bananas |
+| Link in the west, `z` = 330 | 0.3 | Pens and the ramp for cattle |
+| Track, about `x` = -250 | 0.05 | Bananas on one side, cocoa on the other |
 
 ## Where police checks stand
 

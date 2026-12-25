@@ -5,7 +5,7 @@
 
 use super::{Area, Field, Quarter, Standing, Zone, lane};
 use crate::{
-    map::{BuildingKind, Layout, Life, ObjectKind, Place, PlaceKind},
+    map::{BuildingKind, Crop, Layout, Life, Place, PlaceKind},
     soil::Soil,
 };
 
@@ -32,18 +32,17 @@ pub(super) const STANDING: [Standing; 10] = {
 /// Bananas, and cocoa.
 pub(super) const FIELDS: [Field; 3] = [
     Field {
-        plant: ObjectKind::BananaPlant,
+        plant: Crop::Banana,
         area: Area { low: (-246.0, 234.0), high: (-216.0, 308.0) },
         apart: 9.0,
     },
     Field {
-        plant: ObjectKind::BananaPlant,
+        plant: Crop::Banana,
         area: Area { low: (-302.0, 334.0), high: (-212.0, 394.0) },
         apart: 9.0,
     },
-    // Cocoa grows in the shade, as low trees.
     Field {
-        plant: ObjectKind::SmallTree,
+        plant: Crop::Cocoa,
         area: Area { low: (-352.0, 244.0), high: (-264.0, 304.0) },
         apart: 12.0,
     },
