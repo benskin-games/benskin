@@ -66,7 +66,7 @@ impl Region {
         match self {
             Self::MountainTown => Some("Nkongsamba"),
             Self::MarketTown => Some("Mbouda"),
-            Self::SlopeTown => Some("Buea"),
+            Self::SlopeTown => Some("Black Ground"),
             Self::LargeTown | Self::FirstRoad | Self::SecondRoad => None,
         }
     }

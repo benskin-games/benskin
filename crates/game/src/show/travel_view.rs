@@ -101,7 +101,7 @@ mod tests {
         assert_eq!(french(LargeTown, FirstRoad), "Direction Nkongsamba");
         assert_eq!(french(FirstRoad, MountainTown), "Direction Nkongsamba");
         assert_eq!(french(MountainTown, FirstRoad), "Retour en ville");
-        assert_eq!(french(FirstRoad, SlopeTown), "Direction Buea");
+        assert_eq!(french(FirstRoad, SlopeTown), "Direction Black Ground");
         assert_eq!(french(SlopeTown, FirstRoad), "Vers la route nationale");
     }
 }

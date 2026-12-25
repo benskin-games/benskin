@@ -86,7 +86,7 @@ One map has four kinds at most. Outside the zones, the ground of the nearest zon
 | Douala | `CoastSand` |
 | Nkongsamba | `Volcanic`, and `RedClay` on the old lava |
 | Mbouda | `RedClay` |
-| Buea | `BlackEarth`, and `Volcanic` in the east |
+| Buea | `BlackEarth` |
 | Maroua | `PaleSand` near the rivers, `CrackedClay` on the plains |
 
 The town of the game uses the grounds of Yaoundé.

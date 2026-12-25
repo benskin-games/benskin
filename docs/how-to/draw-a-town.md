@@ -4,7 +4,8 @@ A town of the game is drawn, not typed. You draw the rivers and the large roads 
 the small streets from them, and another one writes the file that the game reads. You need Python 3, and
 Pillow for the picture.
 
-The large town is the example: `scripts/town/large_town.py`.
+The large town is the example: `scripts/town/large_town.py`. For a town on a mountain, look at `scripts/town/buea.py`:
+`SLOPE` makes the small streets follow the slope.
 
 ## Draw it
 
@@ -31,7 +32,8 @@ The large town is the example: `scripts/town/large_town.py`.
 
 1. Say in your file who lives where: `LIFE` for the small streets of each quarter and `BIGLIFE` for its large
    roads. The names are those of `Life` in the game, such as `old-homes`. `PAVED` and `QUALITY` are for paving
-   stones and for the state of a road.
+   stones and for the state of a road. A name in `BIGLIFE` can also be that of one large road. `MAIN` names the
+   main street, if `STRAIGHT` has other roads too.
 2. Write what only your town needs, such as a roundabout, in the function `edit`. Leave it out if there is
    nothing.
 3. Write the file of the streets and look for faults:

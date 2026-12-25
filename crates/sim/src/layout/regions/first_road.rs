@@ -37,8 +37,8 @@ const ROAD: [Point; 24] = [
     (600.0, -390.0),
 ];
 
-/// The way to the slope of the great mountain. It leaves the road soon after the large town.
-const TO_THE_SLOPE: [Point; 4] = [ROAD[1], (-790.0, 700.0), (-780.0, 590.0), (-850.0, 480.0)];
+/// The way to the slope of the great mountain. It leaves the road after the first village.
+const TO_THE_SLOPE: [Point; 3] = [ROAD[4], (-205.0, 690.0), (-250.0, 625.0)];
 
 /// How much is left of the asphalt of the road.
 const QUALITY: f32 = 0.8;
@@ -132,7 +132,7 @@ pub(super) fn plan() -> Plan {
         gates: vec![
             Gate::new(first, second, Region::LargeTown),
             Gate::new(last, before, Region::MountainTown),
-            Gate::new(TO_THE_SLOPE[3], TO_THE_SLOPE[2], Region::SlopeTown),
+            Gate::new(TO_THE_SLOPE[2], TO_THE_SLOPE[1], Region::SlopeTown),
         ],
         kiosk: None,
         workshop: None,

@@ -26,7 +26,7 @@ const SHELL: (f32, f32) = (840.0, 885.0);
 /// Corners around the eye, and from the first row to the last one.
 const CORNERS: (usize, usize) = (900, 56);
 /// The same on a light level.
-const FEW_CORNERS: (usize, usize) = (240, 18);
+const FEW_CORNERS: (usize, usize) = (240, 16);
 /// How deep the first row lies, in metres: under the edge of every map.
 const DEEP: f32 = 90.0;
 /// The height of the wooded hills between the mountains, in metres.

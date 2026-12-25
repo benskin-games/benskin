@@ -148,6 +148,12 @@ def field(p, wob):
             an = 2 * math.atan2(b[1] - a[1], b[0] - a[0])
             sx += w * math.cos(an)
             sy += w * math.sin(an)
+    if "SLOPE" in C:
+        # on a mountain, some streets stay level and the others climb
+        (mx, mz), w = C["SLOPE"]
+        an = 2 * (math.atan2(p[1] - mz, p[0] - mx) + math.pi / 2)
+        sx += w * math.cos(an)
+        sy += w * math.sin(an)
     an = math.atan2(sy, sx) / 2
     f = lambda x, z: math.sin(x / 71 + z / 53) + math.sin(x / 37 - z / 83 + 2) + math.sin(z / 41 + 1)
     return an + wob * 0.55 * f(*p)
@@ -259,6 +265,9 @@ KIND = dict(
     farm=((7, 10), (6, 8), 34, (158, 126, 96)),
     none=((8, 10), (7, 8), 70, (158, 126, 96)),
 )
+
+if "WALLS" in C:
+    KIND = {k: v[:3] + (C["WALLS"].get(k, C["WALLS"][""]),) for k, v in KIND.items()}
 
 
 def corners(c, h, w, d):
