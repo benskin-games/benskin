@@ -2,8 +2,8 @@
 
 | Path | Holds | Depends on |
 |---|---|---|
-| `crates/sim` | Rules of encounters, the map with its streets, buildings and [kinds of earth](soils.md), the shape of the ground, how a bike rides, other moto-taxis and what their riders think of the driver, how fast the driver walks and runs, cars on the main roads, a touch between two bikes, what a hit does to a bench, people and animals who cross, animals at the puddles, potholes, puddles, goats, weather, client comfort, money, clients who flee, purchases, simulated days, the lines of the passengers, officers, bandits, runaway clients and other riders | No engine |
-| `crates/game` | App, bike, clients who get on, pay or flee, the purse and the kiosk, broken parts, the counter of the repair shop, what the game keeps between two starts, police checks, other moto-taxis, cars that drive, people who work beside the street, people and animals who cross, models of animals, passengers and pedestrians that walk, wait, wave, ride and run, with the things they hold, models of the houses, stalls and trees, uneven ground, the asphalt, earth, cracks and paint that it shows, tufts of grass and stones beside the roads, the ground and the town around the bike, speed bumps of asphalt and of rubber, street with potholes, puddles and goats, the bank at the edge of the ground, wooden bench that breaks, stalls, tables and goods that fly apart, street lamps, switch of the headlamp, bulbs of shops and stalls, the glow around them, model of the bike and how it moves, model of the driver on it, the driver who gets off and walks, light of each hour, light that the ground sends back, sky with a pale horizon, rain, splashes, spray and dust, the water that shines on a wet street and on puddles, cameras, picture mode, input, settings and their page, marks and hints for the thumbs, signs above the clients, texture limits of each tier, frame log | Bevy, Avian, `crates/sim`, `crates/streaming` |
+| `crates/sim` | Rules of encounters, the map with its streets, buildings and [kinds of earth](soils.md), the shape of the ground, how a bike rides, other moto-taxis and what their riders think of the driver, how fast the driver walks and runs, cars on the main roads, a touch between two bikes, what a hit does to a bench, people and animals who cross, animals at the puddles, potholes, puddles, goats, weather, client comfort, money, clients who flee, thieves who steal a parked bike, purchases, simulated days, the lines of the passengers, officers, bandits, runaway clients and other riders | No engine |
+| `crates/game` | App, bike, clients who get on, pay or flee, the purse and the kiosk, broken parts, thieves who steal a parked bike and the chase after them, the counter of the repair shop, what the game keeps between two starts, police checks, other moto-taxis, cars that drive, people who work beside the street, people and animals who cross, models of animals, passengers and pedestrians that walk, wait, wave, ride and run, with the things they hold, models of the houses, stalls and trees, uneven ground, the asphalt, earth, cracks and paint that it shows, tufts of grass and stones beside the roads, the ground and the town around the bike, speed bumps of asphalt and of rubber, street with potholes, puddles and goats, the bank at the edge of the ground, wooden bench that breaks, stalls, tables and goods that fly apart, street lamps, switch of the headlamp, bulbs of shops and stalls, the glow around them, model of the bike and how it moves, model of the driver on it, the driver who gets off and walks, light of each hour, light that the ground sends back, sky with a pale horizon, rain, splashes, spray and dust, the water that shines on a wet street and on puddles, cameras, picture mode, input, settings and their page, marks and hints for the thumbs, signs above the clients, texture limits of each tier, frame log | Bevy, Avian, `crates/sim`, `crates/streaming` |
 | `crates/game/assets` | The clean models with the other coats of the zebu, and `SOURCES.txt`: where each one comes from. `just` adds [the font](#the-settings-page) | `benskin-assets` |
 | `crates/streaming` | [Texture streaming](texture-streaming.md), and what is near the viewer. Knows nothing about Benskin | Bevy |
 | `crates/bake` | The tool that turns each texture into every size, with BC7 and ETC2 encoders | Bevy, for PNG and KTX2 |
@@ -104,6 +104,7 @@ table that says which key or button does what is `crates/game/src/play/bindings.
 | Gamepad right stick, pressed | Look back behind the bike |
 | E, or the upper button of a gamepad | Get off the bike once it has stopped, and get back on beside it |
 | R, or the left button of a gamepad | On foot beside the bike, [mend a small part](#repairs-at-the-roadside) |
+| G, or the right button of a gamepad | On foot beside the bike, [pay someone to look after it](#a-parked-bike-can-be-stolen) |
 | N, not in release builds | Skip to the next change of weather |
 | H, not in release builds | Skip one hour, and go from the night back to the morning |
 | C, or right on the cross of a gamepad, or the button with a question mark | Open or close [the overview of the controls](#the-overview-of-the-controls) |
@@ -272,6 +273,38 @@ Beside the bike, the driver mends a small part himself: the mudguard, the seat o
 takes a few seconds for each part, and a client on board waits. A bent wheel and a broken headlamp need
 [the repair shop](#the-counter-of-the-repair-shop).
 
+## A parked bike can be stolen
+
+A thief can come while the driver is off the bike. The player always sees or hears him first:
+
+| Step | What the player sees or hears | How long |
+|---|---|---|
+| He hangs around | A man comes and stands beside the bike | 7 seconds |
+| He works on it | A noise, wherever the driver is, and a red sign with a padlock | 5 seconds, or 20 with a padlock |
+| He rides off | He is on the bike, with his face covered | A chase of 20 seconds at most |
+
+A thief leaves as soon as the driver is within 4 m, unless the driver counts money. He never comes while a
+client sits on the bike, and two clients guard it until the second one leaves too. Nobody new gets on during
+the chase. These places and things keep the bike:
+
+| Protection | Price | What it does |
+|---|---|---|
+| Colleagues at a stand of moto-taxis, beside a lit crossroads | Free, but often a walk away | A thief never touches the bike |
+| Someone who works there, such as at the kiosk, a shop or a stall | A small sum each time | Nobody comes for 45 seconds |
+| Padlock | Bought once | A thief gives up, unless it is dark and nobody is there |
+
+Thieves come four times as often in the dark as under a lamp or by day. Bars see the street at night, and
+shops by day.
+
+If the thief rides off, a colleague may come by. At a stand, one always does. The player then rides the
+colleague's bike, and has their own back once they are close to the thief. Without a colleague, or after a
+lost chase, the owner lends an old bike, and its price is a debt. It reaches 80% of the top speed. The
+player's own bike waits at [the repair shop](#the-counter-of-the-repair-shop) until they buy it back.
+Nobody is hurt.
+
+The rule is in `crates/sim/src/theft.rs`, and the prices are in `data/tariffs.toml`. `just ride` shows what
+each habit costs.
+
 ## What the bike can carry
 
 | Thing | What the player sees | What it does |
@@ -291,7 +324,8 @@ After he pays, he counts the money for a few seconds before he can walk again. W
 |---|---|
 | Repair | Shows only when a part is broken. It repairs every part that the money can pay |
 | Umbrella, luxurious finish | Bought once, and [they stay on the bike](#what-the-bike-can-carry) |
-| Padlock | Not for sale until someone can steal a parked bike |
+| Padlock | Bought once. It [holds up a thief](#a-parked-bike-can-be-stolen) |
+| Own bike | Shows only while the player rides the old bike of the owner. It comes back from the scrapyard with everything that was on it |
 | Pay in cash, pay by phone | Each one uses only its own money. A debt comes first |
 
 A finger or the mouse presses a card, then a way to pay. On a keyboard or a gamepad, left and right choose
@@ -308,7 +342,7 @@ The player can keep three games. [The settings](#the-settings-page), the control
 
 | What belongs to one game | Name of the text |
 |---|---|
-| The money, a debt included, the things on the bike, its broken parts, the number of the day and its hour | `savings` |
+| The money, a debt included, the things on the bike, its broken parts, whether it is the old bike of the owner, the number of the day and its hour | `savings` |
 | How the owners of the yards feel about the driver | `yards` |
 | The ridden roads, the places and the point on the map | `map` |
 | What [the other riders](#rivals-and-colleagues) think of the driver | `riders` |
@@ -316,7 +350,7 @@ The player can keep three games. [The settings](#the-settings-page), the control
 The first game uses these names, and the others add their number: `savings-2`, `map-3`. The text `games` says
 which game the player played last. All of them lie in the same place as [the quality tier](quality.md).
 
-The game saves the money, the things, the parts and the day when one of them changes. The hour is there so
+The game saves the `savings` when anything but the hour changes. The hour is there so
 that a new start does not skip the fee of the evening.
 
 `crates/game/src/play/games.rs` has the games. What belongs to one game takes its store from `Games::store`, and

@@ -2,7 +2,7 @@
 
 use std::mem::take;
 
-use benskin_sim::{on_foot::Push, quality::Quality, wallet::Pays};
+use benskin_sim::{quality::Quality, wallet::Pays};
 use bevy::{
     input::touch::Touches,
     prelude::*,
@@ -12,6 +12,7 @@ use bevy::{
 
 use super::{
     Page, Sheet, Tab,
+    beside_the_bike::BesideTheBike,
     controls::OnControls,
     page::Shows,
     rows::{Choices, Row},
@@ -20,12 +21,10 @@ use super::{
 use crate::{
     bike::Controls,
     bindings::{Action, Bindings, Column},
-    busy::Mend,
     counter::{AtTheCounter, Goods},
     counter_page::Till,
     headlamp::Flip,
     look::{Captured, Device, LookInput},
-    on_foot::{ChangeSeat, Steps},
     photo::{Album, PhotoAsk},
     settings::beside,
     touch::OnButtons,
@@ -52,6 +51,8 @@ pub enum Press {
     ChangeSeat,
     /// Mends a small part of the bike.
     Mend,
+    /// Pays someone to look after the parked bike.
+    Guard,
     /// Goes back to the ride.
     Close,
     /// Goes to the next value of a row, or to the one before it.
@@ -195,12 +196,13 @@ fn ask_of_buttons(
 }
 
 /// What the actions of the ride press.
-const RIDING: [(Action, Press); 7] = [
+const RIDING: [(Action, Press); 8] = [
     (Action::Map, Press::OpenMap),
     (Action::Photo, Press::OpenPhoto),
     (Action::Lamp, Press::Lamp),
     (Action::ChangeSeat, Press::ChangeSeat),
     (Action::Mend, Press::Mend),
+    (Action::Guard, Press::Guard),
     (Action::Settings, Press::Open),
     (Action::Overview, Press::OpenOverview),
 ];
@@ -245,11 +247,7 @@ pub(super) fn drive(
         ResMut<OnButtons>,
     ),
     (album, mut photo): (Option<Res<Album>>, MessageWriter<PhotoAsk>),
-    (mut seats, mut mends, mut steps): (
-        MessageWriter<ChangeSeat>,
-        MessageWriter<Mend>,
-        ResMut<Steps>,
-    ),
+    mut beside_the_bike: BesideTheBike,
     (mut stops, mut till): (MessageReader<AtTheCounter>, Till),
     (mut controls, mut look, mut captured): (ResMut<Controls>, ResMut<LookInput>, ResMut<Captured>),
 ) {
@@ -301,7 +299,7 @@ pub(super) fn drive(
                 }
                 // The page takes the hands off the bike and frees the mouse.
                 *controls = Controls::default();
-                steps.0 = Push::default();
+                beside_the_bike.stand_still();
                 *look = LookInput::default();
                 captured.0 = false;
                 cursor.grab_mode = CursorGrabMode::None;
@@ -310,16 +308,14 @@ pub(super) fn drive(
             Ask::Press(Press::Lamp) if !page.covers_the_ride() => {
                 flips.write(Flip);
             }
-            Ask::Press(press @ (Press::ChangeSeat | Press::Mend)) if !page.covers_the_ride() => {
-                if press == Press::Mend {
-                    mends.write(Mend);
-                } else {
-                    seats.write(ChangeSeat);
-                }
+            Ask::Press(press @ (Press::ChangeSeat | Press::Mend | Press::Guard))
+                if !page.covers_the_ride() =>
+            {
+                beside_the_bike.ask(press);
                 // The finger on the button neither rides nor walks.
                 page.held = !resting;
                 *controls = Controls::default();
-                steps.0 = Push::default();
+                beside_the_bike.stand_still();
             }
             Ask::Press(Press::Close) if page.covers_the_ride() => {
                 if page.shows_first_start() {

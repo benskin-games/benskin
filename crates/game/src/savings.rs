@@ -8,6 +8,7 @@ use std::sync::Arc;
 use benskin_sim::{
     parts::{Broken, Part},
     shop::{Item, Kit},
+    theft::loan::Loan,
     wallet::Wallet,
 };
 use bevy::prelude::*;
@@ -19,6 +20,7 @@ use crate::{
     ports::TextStore,
     purse::Purse,
     runaway::Prices,
+    theft::{Lent, StolenBike},
     weather::{self, Day, DaysBefore, FirstHour},
 };
 
@@ -31,6 +33,8 @@ pub(crate) struct Savings {
     wallet: Wallet,
     kit: Kit,
     broken: Broken,
+    /// Whether the bike is the old one of the owner.
+    loan: Loan,
     /// How many days ended before this one.
     days: u32,
     /// How long this day has lasted, in seconds.
@@ -67,6 +71,12 @@ impl Savings {
         for part in self.broken.parts() {
             text += &format!("broken {}\n", part_name(part));
         }
+        if let Loan::OldBike { waits } = self.loan {
+            text += "lent bike\n";
+            for item in Item::ALL.into_iter().filter(|&item| waits.has(item)) {
+                text += &format!("waits {}\n", item_name(item));
+            }
+        }
         text
     }
 
@@ -76,23 +86,26 @@ impl Savings {
         let money = |value: &str| {
             value.parse::<i64>().map_or(0, |amount| amount.clamp(-MOST_MONEY, MOST_MONEY))
         };
-        let mut saved = Self::default();
+        let item = |value: &str| Item::ALL.into_iter().find(|&item| item_name(item) == value);
+        let (mut saved, mut waits, mut is_old) = (Self::default(), Kit::default(), false);
         for (what, value) in text.lines().filter_map(|line| line.trim().split_once(' ')) {
             match what {
                 "cash" => saved.wallet.cash = money(value),
                 "mobile" => saved.wallet.mobile = money(value),
                 "days" => saved.days = value.parse().unwrap_or_default(),
                 "second" => saved.second = value.parse().unwrap_or_default(),
-                "has" => {
-                    let item = Item::ALL.into_iter().find(|&item| item_name(item) == value);
-                    saved.kit = item.map_or(saved.kit, |item| saved.kit.with(item));
-                }
+                "has" => saved.kit = item(value).map_or(saved.kit, |item| saved.kit.with(item)),
+                "lent" => is_old = value == "bike",
+                "waits" => waits = item(value).map_or(waits, |item| waits.with(item)),
                 "broken" => {
                     let part = Part::ALL.into_iter().find(|&part| part_name(part) == value);
                     saved.broken = part.map_or(saved.broken, |part| saved.broken.with(part));
                 }
                 _ => {}
             }
+        }
+        if is_old {
+            saved.loan = Loan::OldBike { waits };
         }
         saved
     }
@@ -171,28 +184,36 @@ fn bring_back(
     prices: Res<Prices>,
     asked_hour: Option<Res<FirstHour>>,
     mut day: ResMut<Day>,
-    bike: Single<(&mut Fitted, &mut Damage), With<Bike>>,
+    bike: Single<(&mut Fitted, &mut Damage, &mut Lent), With<Bike>>,
 ) {
-    let (mut fitted, mut damage) = bike.into_inner();
+    let (mut fitted, mut damage, mut lent) = bike.into_inner();
     fitted.0 = saved.kit;
     damage.0 = saved.broken;
+    lent.0 = saved.loan;
     if asked_hour.is_none() {
         *day = weather::morning_after(saved.days, &prices.0);
         day.lose(saved.second.min(prices.0.time.day));
     }
 }
 
+/// During a chase the player rides the bike of a colleague. The game saves nothing until it is clear
+/// which bike the player has.
 fn save(
     (purse, days, day): (Res<Purse>, Res<DaysBefore>, Res<Day>),
-    bike: Single<(&Fitted, &Damage), With<Bike>>,
+    bike: Single<(&Fitted, &Damage, &Lent), With<Bike>>,
+    stolen: Query<&StolenBike>,
     store: Res<Store>,
     mut known: ResMut<Savings>,
 ) {
-    let (fitted, damage) = *bike;
+    if stolen.iter().any(StolenBike::is_chased) {
+        return;
+    }
+    let (fitted, damage, lent) = *bike;
     let now = Savings {
         wallet: purse.wallet(),
         kit: fitted.0,
         broken: damage.0,
+        loan: lent.0,
         days: days.0,
         second: day.second(),
     };
@@ -215,6 +236,7 @@ mod tests {
             wallet: Wallet { cash: 8_250, mobile: -1_200 },
             kit: Kit::default().with(Item::Umbrella).with(Item::Finish),
             broken: Broken::default().with(Part::Seat).with(Part::Mirror),
+            loan: Loan::None,
             days: 12,
             second: 940,
         };
@@ -222,6 +244,7 @@ mod tests {
         let full = Savings {
             kit: Item::ALL.into_iter().fold(Kit::default(), Kit::with),
             broken: Broken::ALL,
+            loan: Loan::OldBike { waits: Kit::default().with(Item::Padlock) },
             ..saved
         };
         assert_eq!(Savings::from_text(&full.to_text()), full);
@@ -229,7 +252,7 @@ mod tests {
 
     #[test]
     fn a_damaged_text_keeps_the_lines_that_it_can_read() {
-        let text = "cash 300\nmobile lots\nhas rocket\nhas umbrella\n\nbroken\ndays -4\nnoise 7\n";
+        let text = "cash 300\nmobile lots\nhas rocket\nhas umbrella\n\nbroken\nlent horse\nwaits finish\ndays -4\nnoise 7\n";
         let expected = Savings {
             wallet: Wallet { cash: 300, mobile: 0 },
             kit: Kit::default().with(Item::Umbrella),

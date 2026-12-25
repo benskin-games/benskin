@@ -23,6 +23,7 @@ use benskin::{
     savings::SavingsPlugin,
     settings::SettingsPlugin,
     settings_page::{GameAsk, Page, Press, SettingsPagePlugin, TitlePlugin},
+    theft::Lent,
     view::ViewPlugin,
     weather::{Day, DaysBefore},
     yards::{Yards, YardsMemoryPlugin, YardsPlugin},
@@ -32,6 +33,7 @@ use benskin_sim::{
     parts::{Broken, Part},
     relief::Relief,
     shop::{Item, Kit},
+    theft::loan::Loan,
 };
 use bevy::{
     a11y::AccessibilityPlugin,
@@ -51,7 +53,7 @@ use bevy::{
 };
 
 /// The savings of a player whose wheel is bent.
-const BENT: &str = "cash 8250\nmobile 300\ndays 12\nsecond 940\nhas umbrella\nbroken wheel\n";
+const BENT: &str = "cash 8250\nmobile 300\ndays 12\nsecond 940\nhas umbrella\nbroken wheel\nlent bike\nwaits padlock\n";
 
 /// A device that keeps its texts between two starts.
 #[derive(Clone, Default)]
@@ -181,6 +183,13 @@ fn bike(app: &mut App) -> (Kit, Broken) {
     bikes.single(world).map(|(fitted, damage)| (fitted.0, damage.0)).unwrap_or_default()
 }
 
+/// Whether the player rides the old bike of the owner.
+fn is_lent(app: &mut App) -> bool {
+    let world = app.world_mut();
+    let mut bikes = world.query_filtered::<&Lent, With<Bike>>();
+    bikes.single(world).is_ok_and(|lent| lent.0 != Loan::default())
+}
+
 fn cash(app: &App) -> i64 {
     app.world().resource::<Purse>().wallet().cash
 }
@@ -224,6 +233,7 @@ fn a_new_game_has_a_whole_bike_and_leaves_the_other_game_alone() {
     press(&mut app, Press::Game(GameAsk::New));
     assert!(!asks(&app));
     assert_eq!(bike(&mut app), (Kit::default(), Broken::default()));
+    assert!(!is_lent(&mut app));
     assert_eq!((cash(&app), app.world().resource::<DaysBefore>().0), (0, 0));
     assert!(app.world().resource::<Day>().second() < 5, "the new game starts in the morning");
 
@@ -244,6 +254,7 @@ fn a_new_game_has_a_whole_bike_and_leaves_the_other_game_alone() {
     tap(&mut app, KeyCode::Enter);
     assert_eq!(cash(&app), 8_250);
     assert!(bike(&mut app).0.has(Item::Umbrella) && bike(&mut app).1.has(Part::Wheel));
+    assert!(is_lent(&mut app));
     let day = app.world().resource::<Day>().second();
     assert!((940..950).contains(&day), "{day}");
 }
