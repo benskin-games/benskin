@@ -16,9 +16,11 @@ use crate::{
     busy::Busy,
     crossing::{self, Crosser, Crossing, RealBike},
     footing::Footing,
+    games::OpenGame,
     ground::{Shape, Town},
     noise::{self, Hears},
     on_foot::{self, OnFoot, Player},
+    seeds::{Behaviour, ReadSeeds, Seeds},
     stir::Wades,
 };
 
@@ -125,7 +127,9 @@ impl Plugin for ChasePlugin {
             .add_message::<Chased>()
             .add_message::<Bitten>()
             .add_message::<Befriended>()
+            .init_resource::<Seeds>()
             .add_systems(PostStartup, spawn.after(crossing::spawn))
+            .add_systems(OpenGame, (clear, spawn.after(crossing::spawn)).chain().after(ReadSeeds))
             .add_systems(
                 FixedUpdate,
                 (hunt, flee, wobble)
@@ -137,18 +141,25 @@ impl Plugin for ChasePlugin {
     }
 }
 
+/// In another game, other animals have a temper.
+fn clear(mut commands: Commands, all: Query<Entity, With<Chaser>>) {
+    all.iter().for_each(|it| commands.entity(it).despawn());
+}
+
 pub(crate) fn spawn(
     mut commands: Commands,
-    beasts: Res<Beasts>,
+    (beasts, seeds): (Res<Beasts>, Res<Seeds>),
     town: Res<Town>,
     shape: Res<Shape>,
     crossings: Query<&Crossing>,
 ) {
     let Some(seed) = beasts.seed else { return };
+    let homes = seeds.with(Behaviour::HomesOfBeasts, seed);
+    let seed = seeds.with(Behaviour::Beasts, seed);
     let mut parties: Vec<_> = crossings.iter().map(|it| (it.kind(), it.along())).collect();
     parties.sort_by(|one, other| one.1.total_cmp(&other.1));
     let walls = rule::walls(&town.0);
-    for (number, home) in (1..).zip(rule::homes(&town.0, seed, &parties)) {
+    for (number, home) in (1..).zip(rule::homes(&town.0, homes, &parties)) {
         commands.spawn(chaser(&shape, home, seed ^ number, &walls));
     }
 }

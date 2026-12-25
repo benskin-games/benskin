@@ -429,6 +429,7 @@ The player can keep three games. [The settings](#the-settings-page), the control
 | How the owners of the yards feel about the driver | `yards` |
 | The ridden roads, the places and the point on the map | `map` |
 | What [the other riders](#rivals-and-colleagues) think of the driver | `riders` |
+| [The seed](#the-seed-of-a-game), and how often the player started the game | `seed` |
 
 The first game uses these names, and the others add their number: `savings-2`, `map-3`. The text `games` says
 which game the player played last. All of them lie in the same place as [the quality tier](quality.md).
@@ -438,6 +439,30 @@ that a new start does not skip the fee of the evening.
 
 `crates/game/src/play/games.rs` has the games. What belongs to one game takes its store from `Games::store`, and
 reads it again in the schedule `OpenGame`.
+
+## The seed of a game
+
+Each new game draws one seed. From it, each behaviour that is left to chance gets a seed of its own, so two
+games never look alike. `crates/sim/src/seeds.rs` lists the behaviours.
+
+| Kind | Behaviours | When the player comes back to the game |
+|---|---|---|
+| Lasting | The weather of each day, who crosses the main street and where, the homes of the animals, the animals of each puddle, the looks of the riders, when a thief comes | The same |
+| Passing | The clients, where they go and who flees, the bandits, how riders and cars drive, the police, which parts break, what each animal does, dust and sounds | Drawn again |
+
+The map is the same in every game, so that players learn the town.
+
+The seed 0 is the standard game, where each behaviour uses its own number as it is. Tests and `just bench` play
+it, as nothing draws a seed without `SeedsPlugin`. To play a game again from its first start, give its seed.
+The log names it at each start.
+
+| Where | Example |
+|---|---|
+| Computer | `BENSKIN_SEED=7 just play` |
+| Browser | `?seed=7` at the end of the address |
+
+A new behaviour adds its name to `Behaviour`, and never keeps a number of its own. In the game, it asks
+`Seeds::of`. What it puts in the street at the start must come again in `OpenGame`, after `ReadSeeds`.
 
 ## The choice of a game
 
