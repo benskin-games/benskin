@@ -155,6 +155,15 @@ fn plain_shapes(app: &mut App) -> usize {
         .count()
 }
 
+/// Another level loads other files. While a model changes to its new file, its look stays as it was.
+fn wait_for_boxes(app: &mut App, expected: usize) {
+    let start = Instant::now();
+    while plain_shapes(app) != expected {
+        assert!(start.elapsed() < LONGEST_LOAD, "{} boxes show", plain_shapes(app));
+        app.update();
+    }
+}
+
 fn on_a_phone(tier: Quality) -> QualityChoice {
     QualityChoice { tier, platform: Platform::Phone }
 }
@@ -295,12 +304,9 @@ fn whoever_gets_on_is_the_one_who_waited() {
 fn the_lowest_tier_draws_whoever_waits_far_away_as_a_box() {
     let mut app = loaded();
     app.insert_resource(on_a_phone(Quality::Low));
-    // Their light copies are loaded already, so their models change first.
-    hold(&mut app, STAY, 3);
-    assert_eq!(plain_shapes(&mut app), 2);
+    wait_for_boxes(&mut app, 2);
     app.insert_resource(on_a_phone(Quality::Medium));
-    hold(&mut app, STAY, 3);
-    assert_eq!(plain_shapes(&mut app), 0);
+    wait_for_boxes(&mut app, 0);
 }
 
 #[test]
