@@ -179,7 +179,7 @@ pub(crate) fn hand_over(
         };
         let file = format!("models/{}{light}.glb", held.model);
         commands.entity(hand).with_child((
-            Name::new(held.model),
+            Name::new(file.clone()),
             WorldAssetRoot(assets.load(GltfAssetLabel::Scene(0).from_asset(file))),
             Transform::from_translation(held.place).with_rotation(held.turn.normalize()),
         ));
