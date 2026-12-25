@@ -15,8 +15,9 @@ const SHORTEST: u32 = RAIN_SPELL.0;
 /// How often rain follows a spell without rain, at each share of the day: it rains most in the middle
 /// of the afternoon, and seldom in the evening.
 const RAIN_CHANCE: [(f32, f32); 4] = [(0.0, 0.3), (0.3, 0.45), (0.55, 0.75), (1.0, 0.25)];
-/// How often a spell without rain has a strong sun.
-const SUN_CHANCE: f32 = 0.4;
+/// How often a day starts with a strong sun, and how often one follows a rain. Mornings are mostly grey.
+const SUN_AT_THE_START: f32 = 0.4;
+const SUN_AFTER_RAIN: f32 = 0.75;
 /// Share of the day after which no sun is strong: 18:15, on a day from 7:00 to 22:00.
 const SUNSET: f32 = 0.75;
 /// How long the first gusts of a rain last, in seconds. Before it, the wind blows during the warning.
@@ -115,7 +116,9 @@ fn rain_chance(share: f32) -> f32 {
 
 /// The weather that follows `previous` at this share of the day.
 fn draw_weather(rng: &mut Rng, previous: Option<Weather>, share: f32) -> Weather {
-    let [rains, shines] = [rng.f32() < rain_chance(share), rng.f32() < SUN_CHANCE];
+    let rains = rng.f32() < rain_chance(share);
+    let sun = if previous.is_none() { SUN_AT_THE_START } else { SUN_AFTER_RAIN };
+    let shines = rng.f32() < sun;
     match previous {
         // No day starts in the rain.
         None if shines => Weather::StrongSun,

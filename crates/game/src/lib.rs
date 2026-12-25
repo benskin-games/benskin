@@ -30,7 +30,7 @@ pub mod yards;
 pub use play::{
     bike, bindings, bumps, busy, cars, chase, client, crossing, daylight, edge, ground, hazard,
     headlamp, look, on_foot, parts, pieces, police, rides, rivals, runaway, second_client, soak,
-    speech, stir, strangers, street, touch, watering, weather,
+    speech, stir, strangers, street, theft, touch, watering, weather,
 };
 pub(crate) use play::{footing, work};
 pub use show::{
@@ -39,8 +39,8 @@ pub use show::{
     lamps, mini_map, money_plate, officers, on_foot_view, parts_view, passenger_view, pedestrians,
     photo, police_view, props, puffs, purse_view, quality, rider_models, riders_view, runaway_view,
     settings, settings_page, shake, showers, sign, sky, sound, speech_bubble, strays,
-    street_people, textures, town_detail, town_look, town_view, view, walking, watering_view,
-    weeds, yards_view,
+    street_people, textures, theft_view, town_detail, town_look, town_view, view, walking,
+    watering_view, weeds, yards_view,
 };
 pub(crate) use show::{
     bounce, dome, glow, ground_look, mirror, mirror_copies, patch, round, shade, shore, smooth,
@@ -128,8 +128,8 @@ pub fn add_game_plugins(app: &mut App, store: impl ports::TextStore) {
             (chase::ChasePlugin, chase_view::ChaseViewPlugin),
         ),
         (
-            watering::WateringPlugin,
-            watering_view::WateringViewPlugin,
+            (watering::WateringPlugin, watering_view::WateringViewPlugin),
+            (theft::TheftPlugin, theft_view::TheftViewPlugin),
             street_people::StreetPeoplePlugin,
             (yards::YardsPlugin, yards_view::YardsViewPlugin),
             strays::StraysPlugin,

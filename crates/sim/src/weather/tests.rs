@@ -58,7 +58,7 @@ fn a_day_changes_its_weather_often_and_has_rain_for_a_quarter_of_it() {
         seconds as f32 / (SEEDS as f32 * DAY as f32)
     };
     let [dry, sun, rain] = [Weather::Dry, Weather::StrongSun, Weather::Rain].map(share);
-    assert!((rain - 0.25).abs() < 0.03 && (sun - 0.3).abs() < 0.05, "{dry} {sun} {rain}");
+    assert!((rain - 0.25).abs() < 0.03 && (sun - 0.35).abs() < 0.04, "{dry} {sun} {rain}");
 }
 
 #[test]
@@ -228,6 +228,8 @@ fn only_rain_brings_the_next_client_sooner() {
         pay: 5,
         mend: 6,
         detour: 40,
+        park: 0,
+        new_bike: 0,
         saved_by_a_crowd: 30,
         next_client: 15,
         help: 20,
