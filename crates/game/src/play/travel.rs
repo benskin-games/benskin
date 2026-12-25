@@ -117,12 +117,15 @@ type Land = (Map, Relief);
 #[derive(Resource, Default)]
 struct Next(Option<(Region, Work<Land>)>);
 
-/// The maps that the game has made. A large one takes longer than a frame.
+/// The smaller maps that the game has made.
 static LANDS: Mutex<Vec<(Region, Land)>> = Mutex::new(Vec::new());
 
 /// The map of this region, with the holes of its roads. It is made once.
 #[must_use]
 pub fn land(region: Region) -> Land {
+    if region == Region::LargeTown {
+        return (street::map(), street::relief());
+    }
     let known = || LANDS.lock().unwrap_or_else(PoisonError::into_inner);
     if let Some((_, land)) = known().iter().find(|(it, _)| *it == region) {
         return land.clone();

@@ -1,17 +1,16 @@
 # Quality
 
-The player picks one of three quality tiers. What a tier draws depends on the platform.
-On `low`, a computer draws more than a phone does, and a browser on a phone draws the least.
+The player picks one of three quality tiers. What a tier draws depends on the platform:
+a computer draws more on `low` than a phone does, and a browser draws the least.
+[Nobody publishes the browser version](budgets.md#no-browser-version) any more.
 
-| Tier | Browser on a phone or a tablet | Phone app | Computer, also in a browser |
+| Tier | Browser | Phone | Computer |
 |---|---|---|---|
 | `low` | Least | Light | Medium |
 | `medium` | Medium | Medium | Strong |
 | `high` | Strong | Strong | Full |
 
-A browser counts as a computer when its main way to point is a mouse or a touchpad:
-`this_platform` in `crates/game/src/adapters/device.rs`. The bench calls the first column `browser`.
-The code asks for the level, never for the tier:
+A browser on a computer counts as a browser. The code asks for the level, never for the tier:
 `QualityChoice::level` in `crates/game/src/show/quality.rs`.
 
 | Level | Anti-aliasing | Shadows | Shadow map | Cascades | Shadows reach | Street lamps lit at once | Bulbs of shops and stalls lit at once | Lamps of vehicles that light the road at once | Drops in each block of rain | Splashes and puffs of dust at once | Steps through the clouds |
@@ -74,9 +73,8 @@ To make something stir the water, send `Stirs`, or give it `Wades` when it walks
 The bike of the player has 40 parts and about 40,000 triangles. Least and Light show a copy with the same
 parts and about 6,000 triangles. The game loads only the one that it shows.
 
-On Least and Light, another rider is a plain shape beyond 28 metres, or 18 with a goat.
-
-The people, the animals and the handcart that cross the street are plain shapes beyond 40 metres. Nearer, light copies with about half the triangles show everyone but the goats and
+On Least and Light, the people, the animals and the handcart that cross the street are plain shapes
+beyond 40 metres. Nearer, light copies with about half the triangles show everyone but the goats and
 the cart. The officers and the bandit are models from 50 metres, before they ask the player to stop.
 The other levels always draw the whole models.
 
@@ -95,14 +93,14 @@ The level says from how far each one shows:
 
 | Level | Whole building | Main parts of a building | Whole goods, tree or pole | Main parts of them |
 |---|---|---|---|---|
-| Least | up to 20 m | up to 65 m | up to 8 m | up to 25 m |
-| Light | up to 22 m | up to 78 m | up to 10 m | up to 35 m |
+| Least | up to 14 m | up to 65 m | up to 4 m | up to 25 m |
+| Light | up to 15 m | up to 78 m | up to 5 m | up to 35 m |
 | Medium | up to 50 m | up to 180 m | up to 40 m | up to 110 m |
 | Strong | up to 140 m | up to 440 m | up to 80 m | up to 250 m |
 | Full | up to 280 m | up to 880 m | up to 160 m | up to 500 m |
 
-A house with two floors shows its whole model up to 16 m on Least and 18 m on Light. A shop or a bar
-does so up to 13 m and 15 m. The main parts keep the doors and the windows.
+A house with two floors shows its whole model up to 11 m on Least and 12 m on Light. A shop or a bar
+does so up to 9 m and 11 m.
 
 Crates and baskets of fruit have many triangles. Least and Light show a light copy as their whole
 model. The goods that hold them show the whole model up to 12 m on Medium, 20 m on Strong and 30 m
@@ -122,7 +120,7 @@ show no stones beside the roads.
 | Strong | 70 m |
 | Full | 90 m |
 
-On Least and Light, houses show [up to 220 m](loading.md#when-a-model-comes-and-goes). Bushes
+On Least and Light, the parts of the map more than 250 m away show no buildings. Bushes
 show up to 90 m on Least and up to 110 m on Light. A vehicle shows a light copy up to 30 m on Least
 and up to 40 m on Light, and plain boxes farther away.
 

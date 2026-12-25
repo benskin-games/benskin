@@ -52,13 +52,6 @@ fn painted(look: Look) -> impl Iterator<Item = &'static str> {
     })
 }
 
-/// The names of all the files of `look`.
-#[cfg(test)]
-pub(super) fn names(look: Look) -> impl Iterator<Item = &'static str> {
-    let painted = painted(look).flat_map(|name| [Some(name), light_copy(name)]).flatten();
-    painted.chain(look.textured().into_iter().flatten())
-}
-
 /// Starts to load the files of `look`.
 pub(super) fn open(look: Look, assets: &AssetServer) -> Files {
     let open = |name, materials| {

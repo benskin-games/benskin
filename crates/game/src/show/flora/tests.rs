@@ -62,3 +62,17 @@ fn no_branch_goes_through_a_wall() {
     }
     assert!(through.is_empty(), "{through:?}");
 }
+
+#[test]
+fn a_tree_on_a_hill_keeps_out_of_a_wall_as_on_level_ground() {
+    let solid = Solid::of(&street::map());
+    let look = Look::Object(ObjectKind::LargeTree);
+    let mut shapes = Shapes::default();
+    for building in street::map().buildings().iter().step_by(23) {
+        // The first corner of its ground: branches reach over the wall.
+        let (x, z) = building.area.corners()[0];
+        let foot = Vec3::new(x, 0.0, z);
+        let place = as_it_grew(look, foot, &solid, &mut shapes);
+        assert_eq!(place, as_it_grew(look, foot + Vec3::Y * 9.0, &solid, &mut shapes));
+    }
+}

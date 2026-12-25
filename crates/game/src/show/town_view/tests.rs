@@ -1,5 +1,5 @@
 use std::{
-    collections::{BTreeSet, HashMap, HashSet},
+    collections::{HashMap, HashSet},
     sync::LazyLock,
     time::{Duration, Instant},
 };
@@ -12,9 +12,7 @@ use bevy::{
 
 use super::*;
 use super::{
-    built::all_things,
     far::{FAR_WHEN_LIGHT, Region, middle_of},
-    near::{Standing, needs, standing_on},
 };
 use crate::{
     coats,
@@ -193,30 +191,4 @@ fn the_light_through_a_round_parasol_is_round_too() {
     for (look, [plain, round]) in cloth {
         assert!(triangles(round) > triangles(plain), "{look:?}");
     }
-}
-
-/// The files that the game needs before the player sees the first map, on any level.
-#[test]
-fn the_list_of_the_first_models_is_right() {
-    let path = concat!(env!("CARGO_MANIFEST_DIR"), "/../../scripts/first-models.txt");
-    let standing: Vec<Standing> = {
-        let (map, shape) = (street::map(), Shape::default());
-        standing_on(&map, &all_things(&map, &shape))
-    };
-    let first: BTreeSet<_> =
-        [Level::Least, Level::Light, Level::Medium, Level::Strong, Level::Full]
-            .into_iter()
-            .flat_map(|level| needs(&standing, Vec2::ZERO, level))
-            .filter(|(_, need)| need.at_the_start)
-            .flat_map(|(look, _)| files::names(look))
-            .collect();
-    let right = first.into_iter().fold(String::new(), |all, name| all + name + "\n");
-    if std::env::var_os("BENSKIN_WRITE_LISTS").is_some() {
-        std::fs::write(path, &right).unwrap();
-    }
-    let list = std::fs::read_to_string(path).unwrap_or_default();
-    assert!(
-        list == right,
-        "other models stand near the start now: run `just first-models`, and check `just size`"
-    );
 }

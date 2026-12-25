@@ -3,6 +3,7 @@
 use std::sync::{Arc, Mutex, OnceLock, PoisonError};
 
 use super::{Building, Map, Object, Vehicle};
+use crate::clutter::Kept;
 
 /// So many maps are known at once: the one of the ride and those that it was made from.
 const MAPS: usize = 4;
@@ -13,6 +14,7 @@ pub(super) struct Known {
     buildings: OnceLock<Vec<Building>>,
     objects: OnceLock<Vec<Object>>,
     vehicles: OnceLock<Vec<Vehicle>>,
+    clutter: OnceLock<Vec<Kept>>,
 }
 
 /// The last one asked for comes last.
@@ -48,6 +50,11 @@ impl Map {
     #[must_use]
     pub fn vehicles(&self) -> Vec<Vehicle> {
         known(self).vehicles.get_or_init(|| self.place_vehicles()).clone()
+    }
+
+    /// What people keep beside the buildings, which `place` finds.
+    pub(crate) fn clutter(&self, place: impl FnOnce(&Self) -> Vec<Kept>) -> Vec<Kept> {
+        known(self).clutter.get_or_init(|| place(self)).clone()
     }
 }
 
