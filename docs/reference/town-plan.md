@@ -54,6 +54,15 @@ the old quarter and for the hill. The others go behind the market and into the b
 - Buildings that no quarter has yet need a `BuildingKind`. Send the model first, in its own pull
   request, so that the quarters only meet for a short time.
 
+## Rules for every town and zone
+
+- Take the mood of real places, never a copy of one. No monument or building repeats a real one, and
+  none carries a real name or sign.
+- Houses of a town stand close together along its streets. Leave a gap only for a yard, a passage, a
+  field or a view that you want. The roads in the open country and the forest village stay loose.
+- Fill the streets: people who walk, sell and wait, and vehicles that drive and park. The budgets in
+  [Limits](#limits) still hold, so put the crowd where the player rides most.
+
 ## Large power lines
 
 The power comes from the factories, at 400, -830. `Map::power_lines` has the lines, and
