@@ -15,9 +15,18 @@ struct Beam {
     color: vec4<f32>,
 };
 
+// A lamp that shows on wet ground, whether it lights the road or not.
+struct Gleam {
+    // The middle of the lamp, then how bright it is.
+    at: vec4<f32>,
+    // Its colour, then nothing.
+    color: vec4<f32>,
+};
+
 struct Beams {
     all: array<Beam, 8>,
-    // How many of them shine, then nothing.
+    gleams: array<Gleam, 8>,
+    // How many beams shine, then how many gleams, then nothing.
     used: vec4<f32>,
 };
 
@@ -56,9 +65,22 @@ fn streak(beam: Beam, place: vec3<f32>, ray: vec3<f32>) -> f32 {
         return 0.0;
     }
     let far = length(way);
-    let turned = dot(normalize(ray.xz), normalize(way.xz));
-    let height = abs(ray.y - way.y / far);
     let towards = dot(beam.ahead.xyz, -way / far);
-    return beam.at.w * smoothstep(0.98, 1.0, turned) * exp(-7.0 * height) * towards
+    return beam.at.w * drawn_out(way, far, ray) * towards
         * (1.0 - smoothstep(0.4, 1.0, far / beam.ahead.w));
+}
+
+// The same for a street lamp, a bulb, a fire or a tail lamp.
+fn gleaming(gleam: Gleam, place: vec3<f32>, ray: vec3<f32>) -> f32 {
+    let way = gleam.at.xyz - place;
+    if dot(ray.xz, way.xz) <= 0.0 {
+        return 0.0;
+    }
+    return gleam.at.w * drawn_out(way, length(way), ray);
+}
+
+// Small waves draw the picture of a lamp out towards the eye, and hardly to its sides.
+fn drawn_out(way: vec3<f32>, far: f32, ray: vec3<f32>) -> f32 {
+    let turned = dot(normalize(ray.xz), normalize(way.xz));
+    return smoothstep(0.98, 1.0, turned) * exp(-7.0 * abs(ray.y - way.y / far));
 }

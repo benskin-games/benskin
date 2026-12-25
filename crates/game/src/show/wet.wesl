@@ -3,7 +3,7 @@
 // of the wheels and in small hollows, and mirrors the sky. Everything else is the standard
 // material. `water.wesl` draws the puddles.
 
-import benskin::show::beams::{Beams, streak, thrown};
+import benskin::show::beams::{Beams, gleaming, streak, thrown};
 import benskin::show::street_water::{
     glitter, mirror_fits, mirror_place, mirrors, noise, overcast, ring, sky_in, stirred, waves_reach,
 };
@@ -50,7 +50,7 @@ struct Water {
     mirrors: f32,
     level: f32,
     unused_too: f32,
-    // The lamps of bikes and cars.
+    // The lamps that light the road or show on it.
     beams: Beams,
 };
 
@@ -332,6 +332,12 @@ fn fragment(in: VertexOutput, @builtin(front_facing) is_front: bool) -> Fragment
         lamps += beam.color.rgb * thrown(beam, in.world_position.xyz, pbr_input.N);
         if damp > 0.0 {
             streaks += beam.color.rgb * streak(beam, in.world_position.xyz, ray);
+        }
+    }
+    if damp > 0.0 {
+        for (var number = 0; number < i32(water.beams.used.y); number++) {
+            let gleam = water.beams.gleams[number];
+            streaks += gleam.color.rgb * gleaming(gleam, in.world_position.xyz, ray);
         }
     }
     // Where the light of several lamps meets, the road never turns white.

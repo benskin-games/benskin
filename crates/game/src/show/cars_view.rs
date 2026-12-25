@@ -7,10 +7,11 @@ use avian3d::prelude::TransformInterpolation;
 use bevy::{camera::visibility::VisibilityRange, light::NotShadowCaster, prelude::*};
 
 use crate::{
+    beams::Throws,
     cars::Car,
-    glow::Glow,
+    glow::{Glow, Surface},
     headlamp::HeadlampSwitch,
-    lamps::{CAR_BEAM, FRONT_GLOW, TAIL_GLOW, VehicleLamp, facing_back},
+    lamps::{CAR_BEAM, FRONT_GLOW, TAIL_BEAM, TAIL_GLOW, VehicleLamp, facing_back},
     soup::Soup,
 };
 
@@ -47,7 +48,7 @@ impl Plugin for CarsViewPlugin {
 }
 
 fn narrower(glow: Glow) -> Glow {
-    Glow { radius: glow.radius * GLOW, ..glow }
+    Glow { radius: glow.radius * GLOW, surface: Surface::Itself, ..glow }
 }
 
 fn give_lamps(
@@ -81,10 +82,14 @@ fn give_lamps(
             for glow in glows {
                 car.spawn(glow);
             }
-            // One beam for both lamps. Its own glow is too small to see.
+            // One beam for both lamps at each end. Its own glow is too small to see.
             let middle = facing_back(Vec3::new(0.0, LAMPS_AT, half.y - 0.13));
             let unseen = Glow { radius: 0.0, ..FRONT_GLOW };
             car.spawn((VehicleLamp, unseen, CAR_BEAM, middle, Visibility::default()));
+            let behind = Transform::from_xyz(0.0, LAMPS_AT, 0.13 - half.y);
+            let unseen = Glow { radius: 0.0, ..TAIL_GLOW };
+            let wide = Throws { reach: 4.5, spread: 1.6, ..TAIL_BEAM };
+            car.spawn((VehicleLamp, unseen, wide, behind, Visibility::default()));
         });
         commands.entity(entity).with_child((
             Lamps,
