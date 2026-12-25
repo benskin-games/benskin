@@ -23,6 +23,7 @@ pub(crate) mod flora;
 pub(crate) mod glow;
 pub(crate) mod ground_look;
 pub(crate) mod ground_photos;
+pub(crate) mod horizon;
 pub mod hud;
 pub mod kit_view;
 pub mod lamp_button;

@@ -33,7 +33,7 @@ pub(crate) struct Air {
     /// Share of the sunlight, or of the moonlight, that comes through.
     pub(super) sunlight: f32,
     /// Share of the light from the sky.
-    pub(super) sky_light: f32,
+    pub(crate) sky_light: f32,
     /// How hard the shadows of the sun are, from 0 for none to 1.
     shadows: f32,
     /// Share of the view that a haze takes away. It grows with the square of the distance.
@@ -111,7 +111,7 @@ impl Air {
     }
 
     /// Share of the light of the sun or the moon that comes through at this hour.
-    pub(super) fn through(&self, light: &Daylight) -> f32 {
+    pub(crate) fn through(&self, light: &Daylight) -> f32 {
         let moon = 1.0 + (self.sunlight - 1.0) * DONE_TO_THE_MOON;
         // White clouds take a little of the light too. What the dark ones take is known already.
         let share = ((self.low_clouds - OPEN_SKY) / (1.0 - OPEN_SKY)).max(0.0);

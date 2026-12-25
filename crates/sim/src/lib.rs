@@ -12,6 +12,7 @@ pub mod clutter;
 pub mod colleagues;
 pub mod comfort;
 pub mod contact;
+pub mod country;
 pub mod crash;
 pub mod crossing;
 pub mod day;
