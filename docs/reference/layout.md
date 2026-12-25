@@ -36,6 +36,12 @@ other modules are still in `crates/game/src`, and move one area at a time. `lib.
 `just parts` fails when a file uses a part that it may not know: `play` never uses `show`, and only the
 root picks an adapter. It does not check the modules that are still outside the folders, nor the tests.
 
+The fixed step, which holds the physics and the rules, runs on one thread. `play/one_thread.rs` says why.
+
+Inside that step, only solid things have a fresh `GlobalTransform`: those with a body or a collider. The
+others keep the one of the last frame. To know where such a thing is, read its `Transform`, or ask
+`TransformHelper`. `play/places.rs` says why.
+
 A file of code has 400 lines at most. `just lengths` fails on a longer one. The files that are still
 longer are in `scripts/long-files.txt`, and none may join them. To split a file:
 
@@ -156,6 +162,23 @@ does not disturb it. Nobody rides over an animal, so these animals cost no money
 They stay beside the road when their puddle is dry.
 
 The rule and its numbers are in `crates/sim/src/watering.rs`.
+
+## Animals beside the streets
+
+| Animal | Where it lives |
+|---|---|
+| Cat | In front of kitchens, stalls and bars |
+| Two ducks | In front of houses and rooms to rent |
+| Two egrets | In the grass beside streets of houses, new quarters and quiet streets |
+| Donkey | In the grass beside quiet streets and in the old quarter |
+| Camel | In the grass beside the road out, 100 m from a police check. There is only one |
+
+An animal stands, then strolls to another place of its own ground. It runs there when a bike comes
+closer than 7 m. It never goes on a road, and nobody rides over it. So these animals change nothing in
+a ride, and only show from the Medium level up. The player sees a small one from 45 m and a large one
+from 90 m.
+
+The rule and its numbers are in `crates/sim/src/strays.rs` and its folder.
 
 ## Cameras
 

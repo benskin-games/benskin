@@ -2,7 +2,10 @@
 
 use std::f32::consts::{FRAC_PI_2, PI};
 
-use benskin_sim::map::{BuildingKind, ObjectKind};
+use benskin_sim::{
+    map::{BuildingKind, ObjectKind},
+    signs::Sign,
+};
 use bevy::prelude::*;
 
 use super::{Look, Part};
@@ -63,6 +66,7 @@ impl Look {
         match self {
             Self::Building(kind, edition) => building(kind, edition),
             Self::Object(kind) => object(kind),
+            Self::Tree(tree) => vec![tree.part()],
             // `textured` names its model.
             Self::Vehicle(_) => Vec::new(),
             Self::Ware(part) => vec![model(part)],
@@ -126,6 +130,12 @@ fn building(kind: BuildingKind, edition: u8) -> Vec<Part> {
         (BuildingKind::GlassOffice, _) => vec![model("building-glass-office")],
         (BuildingKind::Scrapyard, _) => vec![model("building-scrapyard")],
         (BuildingKind::Monument, _) => vec![model("building-monument")],
+        (BuildingKind::StiltHouse, 0) => vec![model("building-stilt-house")],
+        (BuildingKind::StiltHouse, _) => vec![model("building-stilt-house-2")],
+        (BuildingKind::MarketHall, _) => vec![model("building-market-hall")],
+        (BuildingKind::StationGate, _) => vec![model("building-station-gate")],
+        (BuildingKind::WaterTower, _) => vec![model("building-water-tower")],
+        (BuildingKind::ChiefHall, _) => vec![model("building-chief-hall")],
         (BuildingKind::PoliceHut, _) => vec![model("building-police-hut")],
         (BuildingKind::Terrace, 0) => {
             let mut parts = vec![
@@ -228,6 +238,19 @@ fn building(kind: BuildingKind, edition: u8) -> Vec<Part> {
     }
 }
 
+fn painted(sign: Sign) -> &'static str {
+    match sign {
+        Sign::Hair => "prop-sign-coiffure",
+        Sign::Tailor => "prop-sign-couture",
+        Sign::Photos => "prop-sign-photo",
+        Sign::Tyres => "prop-sign-pneus",
+        Sign::Menu => "prop-sign-menu",
+        Sign::ForSale => "prop-sign-a-vendre",
+        Sign::Market => "prop-sign-marche",
+        Sign::Milestone => "prop-sign-milestone",
+    }
+}
+
 fn object(kind: ObjectKind) -> Vec<Part> {
     if kind == ObjectKind::CookingPot {
         // The pot stands on the stones of the fire.
@@ -245,6 +268,7 @@ fn object(kind: ObjectKind) -> Vec<Part> {
         ObjectKind::Billboard => "prop-billboard",
         ObjectKind::WashingLine => "prop-washing-line",
         ObjectKind::CookingPot => "prop-cooking-pot",
+        ObjectKind::Sign(sign) => painted(sign),
         ObjectKind::RoadSign => "prop-road-sign",
         ObjectKind::TrafficCone => "prop-traffic-cone",
         ObjectKind::RoadDivider => "prop-road-divider",

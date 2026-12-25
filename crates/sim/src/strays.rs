@@ -1,0 +1,19 @@
+//! Animals who live beside the streets and never go on a road: cats, ducks, egrets, donkeys and a
+//! camel. Free of any engine.
+//!
+//! Places are `x`, `z` on the ground, in metres. Times are in seconds and speeds in metres per
+//! second.
+//!
+//! An animal stands, strolls to another place of its own ground, and runs there when a bike comes.
+//! Nobody ever rides over it. So nothing here costs money, slows a bike or hurts anyone, and a slow
+//! device can leave them all out.
+
+mod animal;
+mod home;
+mod kind;
+#[cfg(test)]
+mod tests;
+
+pub use animal::Animal;
+pub use home::{Home, homes};
+pub use kind::Kind;

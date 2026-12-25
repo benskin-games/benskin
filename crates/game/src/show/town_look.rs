@@ -8,8 +8,10 @@ use crate::{lamps, parts, vehicle_look, wares};
 
 mod light;
 mod models;
+mod trees;
 
 use models::unfinished;
+pub use trees::Tree;
 
 /// Everything that may stand in the town. The number tells apart those of one kind.
 #[derive(Component, Debug, Clone, Copy, PartialEq, Eq, Hash)]
@@ -18,6 +20,8 @@ pub enum Look {
     Building(BuildingKind, u8),
     /// A tree, a pole or a sign.
     Object(ObjectKind),
+    /// One of the kinds of trees.
+    Tree(Tree),
     /// A vehicle that stands beside the road.
     Vehicle(VehicleKind),
     /// A part of a stall or of goods that a bike hit, by the name of its model.
@@ -89,7 +93,12 @@ impl Look {
                 | BuildingKind::Terrace
                 | BuildingKind::Display
                 | BuildingKind::PoliceHut
-                | BuildingKind::Monument,
+                | BuildingKind::Monument
+                | BuildingKind::StiltHouse
+                | BuildingKind::MarketHall
+                | BuildingKind::StationGate
+                | BuildingKind::WaterTower
+                | BuildingKind::ChiefHall,
                 _,
             ) => &[],
         }
@@ -102,7 +111,7 @@ impl Look {
             BuildingKind::Goods => 7,
             BuildingKind::Villa | BuildingKind::Shop | BuildingKind::Display => 4,
             BuildingKind::TwoStorey | BuildingKind::Unfinished => 3,
-            BuildingKind::Rooms | BuildingKind::TradingHouse => 2,
+            BuildingKind::Rooms | BuildingKind::TradingHouse | BuildingKind::StiltHouse => 2,
             BuildingKind::Terrace | BuildingKind::Stall => 2,
             _ => 1,
         }
@@ -121,6 +130,7 @@ impl Look {
             .flat_map(|kind| (0..Self::editions(kind)).map(move |it| Self::Building(kind, it)));
         buildings
             .chain(ObjectKind::ALL.map(Self::Object))
+            .chain(Tree::ALL.map(Self::Tree))
             .chain(VehicleKind::ALL.map(Self::Vehicle))
             .chain(wares::PARTS.map(Self::Ware))
             .chain([Self::Lamp, Self::Kiosk, Self::Workshop])
@@ -137,6 +147,7 @@ impl Look {
             Self::Object(kind) => kind
                 .trunk()
                 .map_or(Vec3::ONE, |(half, _, height)| Vec3::new(2.0 * half, height, 0.3)),
+            Self::Tree(tree) => Self::Object(tree.kind()).size(),
             Self::Vehicle(kind) => {
                 let (length, width, height) = kind.size();
                 Vec3::new(width, height, length)
@@ -166,7 +177,7 @@ impl Look {
 
     /// Whether it is goods, a tree, a pole or a sign: `town.rs` lets them appear later.
     pub(crate) fn is_small(self) -> bool {
-        self.size().y < 2.0 || matches!(self, Self::Object(_))
+        self.size().y < 2.0 || matches!(self, Self::Object(_) | Self::Tree(_))
     }
 
     /// Whether it is a place where people buy, with its goods.
@@ -179,7 +190,10 @@ impl Look {
     /// together with the houses behind the player.
     pub fn is_plant(self) -> bool {
         use ObjectKind::{BananaPlant, Bush, LargeTree, Palm, SmallTree};
-        matches!(self, Self::Object(LargeTree | SmallTree | Palm | BananaPlant | Bush))
+        matches!(
+            self,
+            Self::Tree(_) | Self::Object(LargeTree | SmallTree | Palm | BananaPlant | Bush)
+        )
     }
 
     /// The files of its model when a texture gives its colours, as for a vehicle: the whole one, and

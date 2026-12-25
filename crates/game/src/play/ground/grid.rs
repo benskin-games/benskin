@@ -121,13 +121,11 @@ impl Grid {
 /// Every stretch of road of a map.
 #[must_use]
 pub fn stretches(map: &Map) -> Vec<Stretch> {
-    let (main, others): (Vec<&Street>, Vec<&Street>) =
-        map.streets.iter().partition(|street| street.main);
+    let others: Vec<&Street> = map.streets.iter().filter(|street| !street.main).collect();
     // The ground of a street is uneven up to there.
     let sides: Vec<Lot> = others.iter().map(|street| street.area(0.0).grown(SIDE_STREET)).collect();
 
-    let ends = main.iter().flat_map(|street| [street.from.1, street.to.1]);
-    let (far, near) = ends.fold((0.0f32, 0.0f32), |(far, near), z| (far.min(z), near.max(z)));
+    let (far, near) = ends_of_the_strip(map);
     let pieces: Vec<_> = middles(far, near)
         .map(|z| {
             let leaves = |side: f32| {
@@ -173,6 +171,13 @@ pub fn stretches(map: &Map) -> Vec<Stretch> {
     stretches
 }
 
+/// Where the ground of the main street starts and ends along `z`: the lowest place first.
+fn ends_of_the_strip(map: &Map) -> (f32, f32) {
+    let main = map.streets.iter().filter(|street| street.main);
+    let ends = main.flat_map(|street| [street.from.1, street.to.1]);
+    ends.fold((0.0f32, 0.0f32), |(far, near), z| (far.min(z), near.max(z)))
+}
+
 /// The squares beside the strip of the main street, by their middle, row by row: `z` changes last.
 pub(super) fn squares(map: &Map) -> Vec<(f32, f32)> {
     let mut squares = Vec::new();
@@ -181,7 +186,8 @@ pub(super) fn squares(map: &Map) -> Vec<(f32, f32)> {
             squares.extend(middles(area.low.0, area.high.0).map(|x| (x, z)));
         }
     }
-    squares.retain(|(x, _)| x.abs() > STRIP);
+    let (far, near) = ends_of_the_strip(map);
+    squares.retain(|&(x, z)| x.abs() > STRIP || !(far..near).contains(&z));
     squares.sort_by(|one, other| one.1.total_cmp(&other.1).then(one.0.total_cmp(&other.0)));
     // Two areas of the ground may have the same square.
     squares.dedup();
@@ -208,26 +214,43 @@ pub fn yards(map: &Map) -> Vec<(f32, f32)> {
     yards
 }
 
-/// Two triangles for each row of yards along `x`, as corners around the origin of the map. The
-/// yards are level, so one large triangle looks the same as many small ones.
+/// Two triangles for each block of yards, as corners around the origin of the map. The yards are
+/// level, so one large triangle looks the same as many small ones.
 #[must_use]
 pub fn yards_grid(map: &Map) -> (Vec<Vec3>, Vec<[u32; 3]>) {
-    let yards = yards(map);
     let (mut corners, mut triangles) = (Vec::new(), Vec::new());
-    let next = |one: &(f32, f32), other: &(f32, f32)| {
-        one.1 == other.1 && other.0 - one.0 < PIECE_LENGTH * 1.5
-    };
-    for row in yards.chunk_by(next) {
-        let (Some(&(left, z)), Some(&(right, _))) = (row.first(), row.last()) else { continue };
+    for block in blocks(&yards(map)) {
         let first = corners.len() as u32;
-        let half = PIECE_LENGTH / 2.0;
-        let (left, right) = (left - half, right + half);
+        let (low, high) = (block.low, block.high);
         corners.extend(
-            [(left, z - half), (right, z - half), (left, z + half), (right, z + half)]
+            [(low.0, low.1), (high.0, low.1), (low.0, high.1), (high.0, high.1)]
                 .map(|(x, z)| Vec3::new(x, 0.0, z)),
         );
         triangles.push([first, first + 2, first + 1]);
         triangles.push([first + 1, first + 2, first + 3]);
     }
     (corners, triangles)
+}
+
+/// The rows of these squares, and rows with the same two ends as one block.
+fn blocks(yards: &[(f32, f32)]) -> Vec<Area> {
+    let half = PIECE_LENGTH / 2.0;
+    let next = |one: &(f32, f32), other: &(f32, f32)| {
+        one.1 == other.1 && other.0 - one.0 < PIECE_LENGTH * 1.5
+    };
+    let mut blocks: Vec<Area> = Vec::new();
+    for row in yards.chunk_by(next) {
+        let (Some(&(left, z)), Some(&(right, _))) = (row.first(), row.last()) else { continue };
+        let (left, right) = (left - half, right + half);
+        let above = blocks
+            .iter_mut()
+            .find(|above| above.high.1 == z - half && above.low.0 == left && above.high.0 == right);
+        match above {
+            Some(above) => above.high.1 = z + half,
+            None => {
+                blocks.push(Area { low: (left, z - half), high: (right, z + half) });
+            }
+        }
+    }
+    blocks
 }
