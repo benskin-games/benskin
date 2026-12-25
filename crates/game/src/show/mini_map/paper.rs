@@ -36,7 +36,7 @@ type Paint = [u8; 3];
 // Mixes of the colours in the palette with `charcoal`: dark ones, so that the roads and the signs
 // stand out, and the map never dazzles at night.
 /// `foliage`: bush, where nobody rides.
-const BUSH: Paint = [0x22, 0x2a, 0x20];
+pub(super) const BUSH: Paint = [0x22, 0x2a, 0x20];
 /// `charcoal`, a little lighter.
 const GROUND: Paint = [0x33, 0x2f, 0x2c];
 /// `laterite_dust`.
@@ -185,12 +185,6 @@ fn class(street: &Street, known: &Known) -> Option<Class> {
 fn joined(street: &Street, half: f32) -> Lot {
     let middle = street.point(street.length() / 2.0, 0.0);
     Lot::around(middle, (street.length() / 2.0 + half / 2.0, half), street.ahead())
-}
-
-/// Bush everywhere, until [`draw`] is done.
-pub(super) fn empty() -> Image {
-    let place = Area::around((0.0, 0.0), (0.5, 0.5));
-    image(Sheet::new(&place, 1.0, [BUSH[0], BUSH[1], BUSH[2], 0]), TextureFormat::Rgba8UnormSrgb)
 }
 
 /// Draws the map for a driver who knows these roads.

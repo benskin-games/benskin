@@ -1,7 +1,12 @@
 //! The plates that hold the small map and the large one.
 
 use benskin_sim::pair::SEATS;
-use bevy::{prelude::*, window::PrimaryWindow};
+use bevy::{
+    asset::RenderAssetUsages,
+    prelude::*,
+    render::render_resource::{TextureDimension, TextureFormat},
+    window::PrimaryWindow,
+};
 
 use super::{
     Aim, Found, OnTop, Over, Plate, Says, SmallMapArea, StreetName,
@@ -54,6 +59,14 @@ fn font(assets: &AssetServer, title: bool) -> TextFont {
     TextFont { font: assets.load(file).into(), font_size: FontSize::Px(size), ..default() }
 }
 
+/// One pixel of bush.
+fn bush() -> Image {
+    let [red, green, blue] = paper::BUSH;
+    let format = TextureFormat::Rgba8UnormSrgb;
+    let usage = RenderAssetUsages::RENDER_WORLD;
+    Image::new_fill(default(), TextureDimension::D2, &[red, green, blue, 0], format, usage)
+}
+
 pub(super) fn build(
     mut commands: Commands,
     assets: Res<AssetServer>,
@@ -65,7 +78,8 @@ pub(super) fn build(
     let look = Look { low: area.low.into(), size: area.size().into(), ..default() };
     let paper = papers.add(Paper {
         look,
-        sheet: images.add(paper::empty()),
+        // Until the drawing is done, there is nothing but bush.
+        sheet: images.add(bush()),
         ridden: images.add(paper::ridden(&town.0, &found.0)),
     });
     commands
