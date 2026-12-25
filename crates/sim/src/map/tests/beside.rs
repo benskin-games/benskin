@@ -72,7 +72,15 @@ fn houses_fill_most_of_the_two_sides_of_a_lived_in_street() {
                         let at = |across| street.place(side, f32::from(step), across);
                         let (x, z) = at(street.setback() + 1.5);
                         let others = map.streets.iter().filter(|it| *it != street);
+                        // What a builder put at one spot, such as the roof of a market, keeps
+                        // houses away.
+                        let keeps_away = |it: &&Building| {
+                            !it.kind.has_neighbours()
+                                && it.kind != BuildingKind::Goods
+                                && it.area.distance(x, z) < 8.0
+                        };
                         let is_a_lot = map.is_in_a_zone(x, z)
+                            && !near.iter().any(keeps_away)
                             && !others.map(|it| it.area(it.setback())).any(|it| it.contains(x, z));
                         if is_a_lot && near.iter().any(|it| it.area.contains(x, z)) {
                             built += 1;
