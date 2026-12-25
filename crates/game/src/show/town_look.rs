@@ -11,6 +11,7 @@ use bevy::prelude::*;
 
 use crate::{lamps, parts, vehicle_look, wares};
 
+mod campus;
 mod clutter;
 mod dress;
 mod light;
@@ -248,6 +249,8 @@ impl Look {
             Self::Building(BuildingKind::Unfinished, 0) => {
                 unfinished().into_iter().map(|(at, size)| (at, size, None)).collect()
             }
+            Self::Building(BuildingKind::Faculty, _) => campus::faculty(),
+            Self::Building(BuildingKind::CampusGate, _) => campus::gate(),
             Self::Vehicle(kind) => vehicle_look::frame(kind),
             _ => Vec::new(),
         }
