@@ -26,6 +26,7 @@ use crate::{
     town::{Beside, Built, Edition, Parked, Placed},
     town_detail::{Better, Grade, improve},
     town_look::{Look, Reach},
+    travel::MapStage,
 };
 
 mod built;
@@ -64,11 +65,13 @@ impl Plugin for TownViewPlugin {
         app.init_resource::<mipmaps::Shrinking>()
             .add_plugins((FinishPlugin, PatchPlugin))
             .add_systems(Startup, load)
+            .add_systems(MapStage::Now, far::join_the_next)
             .add_systems(
                 Update,
                 (
                     read.run_if(resource_exists::<Files>),
                     make.run_if(resource_exists::<Making>),
+                    far::show_the_next.run_if(resource_exists::<far::NextFar>),
                     (mipmaps::shrink, mipmaps::show).run_if(resource_exists::<Assets<Image>>),
                     name_the_looks,
                     dress.run_if(resource_exists::<Looks>),

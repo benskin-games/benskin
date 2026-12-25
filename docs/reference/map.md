@@ -162,6 +162,17 @@ pole that fell comes down too.
 the player's bike meets. `crates/game/src/show/cables.rs` draws all cables as one mesh, so they cost one
 draw call. It follows the poles when they move, and hangs red and white rags on the low wires.
 
+### High voltage
+
+A line of lattice pylons, 32 m high, brings the power from far away to the large town. It comes in beside the
+road to the other towns, passes the factories, follows the boulevard and leaves in the west. `WAY` in
+`crates/sim/src/power/high.rs` has its bends.
+
+Each pylon looks for the nearest free place by itself, 135 m from the last one at most. It keeps off
+roads, houses, trees, shortcuts and parked vehicles. The lowest wire hangs over every roof and tree. A
+test checks this, so a tall new building under the line makes it fail. `crates/game/src/show/pylons.rs`
+draws them.
+
 ## Shortcuts
 
 `Map::first` ends with a search for ways between two streets that go straight between the houses. No

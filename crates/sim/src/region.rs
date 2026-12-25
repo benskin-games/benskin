@@ -6,6 +6,10 @@
 
 use crate::map::Map;
 
+mod texts;
+
+pub use texts::Texts;
+
 /// One map of the game.
 #[derive(Debug, Clone, Copy, Default, PartialEq, Eq, Hash)]
 pub enum Region {
