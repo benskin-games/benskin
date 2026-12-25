@@ -360,9 +360,10 @@ fn nobody_else_stands_where_guests_get_up() {
 
 #[test]
 fn the_street_of_the_lycee_is_full_of_pupils_when_school_is_out() {
-    let haunts = Haunts::of(&Map::of(Region::LargeTown, 1));
-    // In front of the gate of the lycée.
-    let gate = (868.5, -226.0);
+    let map = Map::of(Region::LargeTown, 1);
+    let haunts = Haunts::of(&map);
+    let gate = map.buildings().into_iter().find(|it| it.kind == BuildingKind::LyceeGate).unwrap();
+    let gate = gate.area.middle();
     let mut dice = fastrand::Rng::with_seed(4);
     let mut pupils = |hour| {
         let share = |it: &Haunt| it.share(hour, false);
