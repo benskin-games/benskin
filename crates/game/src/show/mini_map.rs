@@ -12,8 +12,8 @@ use benskin_sim::known::Known;
 use bevy::{asset::embedded_asset, prelude::*};
 
 use crate::{
-    bike::Bike, ground::Town, on_foot::Player, ports::TextStore, rides::GoesTo, settings::Spoken,
-    settings_page::in_language,
+    bike::Bike, games::OpenGame, ground::Town, on_foot::Player, ports::TextStore, rides::GoesTo,
+    settings::Spoken, settings_page::in_language,
 };
 
 mod drawing;
@@ -139,6 +139,7 @@ impl Plugin for MiniMapPlugin {
             .init_resource::<usual::Shown>()
             .insert_resource(Store(Arc::clone(&self.store)))
             .add_systems(Startup, (build, build_over))
+            .add_systems(OpenGame, read_again)
             .add_systems(
                 Update,
                 (
@@ -149,6 +150,11 @@ impl Plugin for MiniMapPlugin {
                 ),
             );
     }
+}
+
+/// Brings back what the driver found in the game that opens.
+fn read_again(store: Res<Store>, mut found: ResMut<Found>) {
+    found.0 = store.0.load().map(|text| Known::from_text(&text)).unwrap_or_default();
 }
 
 /// Learns where the driver is, and where he stops.
