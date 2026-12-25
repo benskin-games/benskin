@@ -1,7 +1,7 @@
-use benskin_sim::weather::Weather;
+use benskin_sim::{crossing::Kind, weather::Weather};
 use bevy::prelude::*;
 
-use super::{AfterTheScene, Stage, Unit, place::Start, ready::is_ready, unit};
+use super::{AfterTheScene, Stage, Unit, place::Start, ready::is_ready, street::crosses_at, unit};
 use crate::weather::{Day, Wetness};
 
 /// 45 seconds before the first rain of the first day.
@@ -16,6 +16,10 @@ pub(super) const UNITS: &[Unit] = &[
         scene.weather = None;
         let soon = |mut day: ResMut<Day>| day.skip_to_the_next_warning();
         app.add_systems(Stage, soon.in_set(AfterTheScene));
+    }),
+    unit("feet", "Pupils walk through a puddle", |app, scene| {
+        scene.start = Start::PUDDLE;
+        crosses_at(app, Kind::Pupils, -48.0);
     }),
     unit("wind", "Wind on the puddles before the rain", |app, scene| {
         scene.weather = None;
