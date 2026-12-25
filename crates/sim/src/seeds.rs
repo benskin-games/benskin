@@ -26,7 +26,7 @@ pub enum Behaviour {
     Strangers = 33,
     /// How high or low each sound is.
     Sounds = 37,
-    /// When a thief comes to a parked bike.
+    /// When a thief comes to a parked bike, by day and at night.
     Thefts = 58,
     /// Which parts a crash breaks.
     Parts = 69,

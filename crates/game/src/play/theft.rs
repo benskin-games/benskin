@@ -6,6 +6,7 @@
 //! It is not in `SimulationPlugin`: without this plugin, nobody steals anything.
 
 mod getaway;
+pub mod night;
 mod stand;
 mod thief;
 

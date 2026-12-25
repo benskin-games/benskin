@@ -1,5 +1,7 @@
 //! Rules of Benskin, free of any engine so thousands of days can run in a second.
 
+pub mod night;
+
 pub mod bandit;
 pub mod breakage;
 pub mod cars;
