@@ -143,6 +143,20 @@ fn people_jump_on_a_bump_and_land_on_their_seat() {
     assert_eq!(jump.last().map(|pose| pose.hop), Some(0.0));
 }
 
+/// On a road that never stops shaking, nobody rises higher with each jolt.
+#[test]
+fn people_in_the_air_are_not_thrown_up_again() {
+    let mut motion = riding();
+    let mut back_on_the_seat = 0;
+    for step in 0..600 {
+        let climb = if step % 2 == 0 { 2.0 } else { -2.0 };
+        motion = motion.later(&Ride { climb, ..FAST }, STEP);
+        assert!(motion.pose().hop < 0.12, "{} m after {step} steps", motion.pose().hop);
+        back_on_the_seat += u32::from(motion.pose().hop == 0.0);
+    }
+    assert!(back_on_the_seat > 10, "{back_on_the_seat} times");
+}
+
 #[test]
 fn nobody_jumps_on_a_small_bump() {
     let ride = poses(Ride { climb: 0.6, ..FAST }, 1.0);
