@@ -121,15 +121,15 @@ The level says from how far each one shows:
 | Full | up to 280 m | up to 880 m | up to 160 m | up to 500 m |
 
 A house with two floors shows its whole model up to 16 m on Least and 18 m on Light. A shop or a bar
-does so up to 13 m and 15 m. The main parts keep the doors and the windows.
+does so up to 13 m and 14 m. The main parts keep the doors and the windows.
 
 Food at the stalls has many triangles. It wears a picture of real skins as long as the goods show their
 whole model:
 
 | Level | Whole food | Light copy of the food | A plain body with a heap |
 |---|---|---|---|
-| Least | Never | up to 11 m | farther |
-| Light | Never | up to 12 m | farther |
+| Least | Never | up to 9 m | farther |
+| Light | Never | up to 10 m | farther |
 | Medium | up to 12 m | up to 25 m | farther |
 | Strong | up to 20 m | up to 40 m | farther |
 | Full | up to 30 m | up to 60 m | farther |
