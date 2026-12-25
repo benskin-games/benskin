@@ -9,7 +9,7 @@ import { setTimeout as sleep } from "node:timers/promises";
 import { fileURLToPath } from "node:url";
 import { parseArgs } from "node:util";
 
-import { asker, growing, lines, PARTS, partsOf } from "./memory-parts.mjs";
+import { asker, growing, lines, PARTS, partsOf, windowOf } from "./memory-parts.mjs";
 import { phoneRam, readerFor } from "./memory-readers.mjs";
 
 const ROOT = join(import.meta.dirname, "..");
@@ -73,14 +73,15 @@ export function growth(samples) {
   return (shared / mean(later.map(({ seconds }) => (seconds - time) ** 2))) * 60;
 }
 
-/** One line: the time, the memory, how full the limit is, and the graphics card. */
-export function line({ seconds, ram, graphics, limit, of }, peak) {
+/** One line: the time, the memory, how full the limit is, the graphics card, and the size of the window. */
+export function line({ seconds, ram, graphics, window, limit, of }, peak) {
   const clock = `${Math.floor(seconds / 60)}:${String(Math.floor(seconds % 60)).padStart(2, "0")}`;
   const filled = Math.min(20, Math.round((ram / limit) * 20));
   const bar = "#".repeat(filled) + "-".repeat(20 - filled);
   const over = ram > limit ? "  OVER THE LIMIT" : "";
   const card = graphics === null ? "" : `  graphics ${mb(graphics)}`;
-  return `${clock.padStart(6)}  ${mb(ram).padStart(9)}  [${bar}] ${Math.round((ram / limit) * 100)}% of ${mb(limit)} (${of})  peak ${mb(peak)}${card}${over}`;
+  const size = window ? `  window ${window}` : "";
+  return `${clock.padStart(6)}  ${mb(ram).padStart(9)}  [${bar}] ${Math.round((ram / limit) * 100)}% of ${mb(limit)} (${of})  peak ${mb(peak)}${card}${size}${over}`;
 }
 
 /** What the player reads at the end. */
@@ -158,15 +159,15 @@ async function main() {
         ({ pid } = now);
         start = asked;
         mkdirSync(dirname(out), { recursive: true });
-        writeFileSync(out, `seconds,memory_mb,graphics_mb,limit_mb,${PARTS.join(",")}\n`);
+        writeFileSync(out, `seconds,memory_mb,graphics_mb,limit_mb,window,${PARTS.join(",")}\n`);
       }
       const graphics = now.graphics === null ? null : now.graphics / MB;
       const bytes = game?.ask();
       const parts = bytes && partsOf(bytes, now.ram / MB);
-      const sample = { seconds: (asked - start) / 1_000, ram: now.ram / MB, graphics, parts, ...limitNow() };
+      const sample = { seconds: (asked - start) / 1_000, ram: now.ram / MB, graphics, parts, window: windowOf(bytes), ...limitNow() };
       samples.push(sample);
       peak = Math.max(peak, sample.ram);
-      appendFileSync(out, `${sample.seconds.toFixed(1)},${sample.ram.toFixed(1)},${graphics?.toFixed(1) ?? ""},${sample.limit},${PARTS.map((part) => parts?.[part]?.toFixed(1) ?? "").join(",")}\n`);
+      appendFileSync(out, `${sample.seconds.toFixed(1)},${sample.ram.toFixed(1)},${graphics?.toFixed(1) ?? ""},${sample.limit},${sample.window ?? ""},${PARTS.map((part) => parts?.[part]?.toFixed(1) ?? "").join(",")}\n`);
       show([line(sample, peak), ...(parts ? lines(parts).map((text) => `        ${text}`) : [])]);
     } else if (start === undefined) {
       console.log(`Waiting for ${program} to start. Ctrl+C stops.`);

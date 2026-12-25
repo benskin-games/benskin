@@ -73,11 +73,25 @@ fn each_question_gets_one_answer() {
 }
 
 #[test]
+fn the_answer_has_the_size_of_the_window_in_real_pixels() {
+    let (mut app, asked, answer) = game();
+    let mut window = Window::default();
+    window.resolution.set_scale_factor(2.0);
+    window.resolution.set_physical_resolution(1_736, 1_205);
+    app.world_mut().spawn((window, PrimaryWindow));
+    asked.save("4").unwrap();
+    wait(&mut app, 0);
+    wait(&mut app, 0);
+    let text = answer.load().unwrap();
+    assert!(text.ends_with("window-width 1736\nwindow-height 1205\nend\n"), "{text}");
+}
+
+#[test]
 fn what_the_chip_holds_comes_after_what_is_in_ram() {
     let mut app = App::new();
     app.add_systems(Update, |ram: Ram| {
         let whole = Some(drawing::Whole { used: 9, reserved: 10 });
-        let text = written("3", &ram, Some(Drawing { textures: 4, models: 3, whole }));
+        let text = written("3", &ram, Some(Drawing { textures: 4, models: 3, whole }), None);
         let end =
             "graphics-textures 4\ngraphics-models 3\ngraphics-used 9\ngraphics-reserved 10\nend\n";
         assert!(text.ends_with(end), "{text}");

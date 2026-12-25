@@ -4,7 +4,7 @@ import { tmpdir } from "node:os";
 import { join } from "node:path";
 import { test } from "node:test";
 
-import { asker, growing, lines, parse, partsOf } from "./memory-parts.mjs";
+import { asker, growing, lines, parse, partsOf, windowOf } from "./memory-parts.mjs";
 import { growth } from "./memory.mjs";
 
 const ANSWER = "asked 7\nram-textures 2000000\nram-models 3000000\nram-sounds 5000000\n";
@@ -22,6 +22,13 @@ test("what the game cannot count is the rest of its memory", () => {
     "RAM: textures 2 MB, models 3 MB, sounds 5 MB, other 1,000 MB",
     "Graphics: textures 20 MB, models 30 MB, screen, shadows and other 40 MB, reserved but empty 10 MB",
   ]);
+});
+
+test("the size of the window comes with the answer, and an older game leaves it out", () => {
+  const { bytes } = parse(`${ANSWER}window-width 1736\nwindow-height 1205\nend\n`);
+  assert.equal(windowOf(bytes), "1736x1205");
+  assert.equal(windowOf(parse(`${ANSWER}end\n`).bytes), undefined);
+  assert.equal(windowOf(undefined), undefined);
 });
 
 test("a driver that counts nothing leaves only textures and models, and no screen leaves neither", () => {

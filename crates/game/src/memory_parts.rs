@@ -1,4 +1,5 @@
-//! Says how much memory the textures, the models and the sounds take, when `just memory` asks.
+//! Says how much memory the textures, the models and the sounds take, and how large the window is, when
+//! `just memory` asks.
 //!
 //! The command runs beside the game, so the two talk through two small texts in the settings folder.
 //! The command writes a new number in one, and the game answers in the other. Without a question, the
@@ -6,7 +7,7 @@
 
 use std::{fmt::Write, sync::Arc, time::Duration};
 
-use bevy::{prelude::*, time::Real};
+use bevy::{prelude::*, time::Real, window::PrimaryWindow};
 
 use crate::ports::TextStore;
 
@@ -59,6 +60,7 @@ fn answer(
     texts: Res<Texts>,
     counter: Res<Counter>,
     ram: Ram,
+    window: Option<Single<&Window, With<PrimaryWindow>>>,
     time: Res<Time<Real>>,
     mut wait: Local<Duration>,
     mut questions: Local<Questions>,
@@ -68,7 +70,8 @@ fn answer(
         let Some(drawing) = counter.answer() else { return };
         questions.counting = false;
         let question = questions.last.as_deref().unwrap_or_default();
-        if let Err(error) = texts.answer.save(&written(question, &ram, drawing)) {
+        let window = window.map(|window| window.physical_size());
+        if let Err(error) = texts.answer.save(&written(question, &ram, drawing, window)) {
             warn!("cannot say what takes the memory: {error}");
         }
     }
@@ -86,13 +89,14 @@ fn answer(
     }
 }
 
-/// The answer: the question, then a name and a number of bytes on each line. The last line says that
-/// the text is whole, because the command may read it while the game writes.
-fn written(question: &str, ram: &Ram, drawing: Option<Drawing>) -> String {
+/// The answer: the question, then a name and a number on each line, in bytes for memory and in pixels for
+/// the window. The last line says that the text is whole, because the command may read it while the game
+/// writes.
+fn written(question: &str, ram: &Ram, drawing: Option<Drawing>, window: Option<UVec2>) -> String {
     let mut text = format!("asked {question}\n");
-    let mut line = |name: &str, bytes: u64| {
+    let mut line = |name: &str, number: u64| {
         // Nothing can go wrong in a text.
-        let _ = writeln!(text, "{name} {bytes}");
+        let _ = writeln!(text, "{name} {number}");
     };
     line("ram-textures", ram.textures());
     line("ram-models", ram.models());
@@ -104,6 +108,10 @@ fn written(question: &str, ram: &Ram, drawing: Option<Drawing>) -> String {
             line("graphics-used", whole.used);
             line("graphics-reserved", whole.reserved);
         }
+    }
+    if let Some(window) = window {
+        line("window-width", window.x.into());
+        line("window-height", window.y.into());
     }
     text.push_str("end\n");
     text

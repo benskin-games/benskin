@@ -63,6 +63,12 @@ export function partsOf(bytes, ram) {
   return parts;
 }
 
+/** The size of the window in pixels as "1736x1205", or nothing when the game did not say it. */
+export function windowOf(bytes) {
+  const [width, height] = ["width", "height"].map((side) => bytes?.[`window-${side}`]);
+  return width === undefined || height === undefined ? undefined : `${width}x${height}`;
+}
+
 const mb = (number) => `${Math.round(number).toLocaleString("en-US")} MB`;
 
 /** One line for the RAM and one for the graphics chip. */
