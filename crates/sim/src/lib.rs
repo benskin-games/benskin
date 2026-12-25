@@ -21,6 +21,7 @@ pub mod crossing;
 pub mod day;
 pub mod destination;
 pub mod fallen_pole;
+pub mod floors;
 pub mod grass;
 pub mod grove;
 pub mod hazard;
