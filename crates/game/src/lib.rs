@@ -40,6 +40,7 @@ pub use play::{
     touch, travel, watering, weather,
 };
 pub(crate) use play::{footing, standing, work};
+pub(crate) use show::bike_in_water;
 pub use show::floored_view;
 pub use show::{
     air_wave, bike_joined, bike_view, bumps_view, cables, camera, cars_view, chase_view, coats,
