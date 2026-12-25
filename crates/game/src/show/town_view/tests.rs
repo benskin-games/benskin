@@ -1,9 +1,10 @@
 use std::{
     collections::{HashMap, HashSet},
-    sync::LazyLock,
+    sync::{Arc, LazyLock},
     time::{Duration, Instant},
 };
 
+use benskin_sim::{map::Map, region::Region, relief::Relief};
 use bevy::{
     log::LogPlugin,
     render::{RenderPlugin, settings::WgpuSettings},
@@ -66,7 +67,7 @@ fn made() -> Made {
         patches: HashMap::new(),
         cloth: cloth.collect(),
         far,
-        from_afar: far::FromAfar::default(),
+        from_afar: Arc::clone(&world.resource::<far::NextFar>().from_afar),
         textures: HashMap::new(),
         rolling: HashMap::new(),
     }
@@ -85,14 +86,6 @@ fn bounds(mesh: &Mesh) -> (Vec3, Vec3) {
 #[test]
 fn every_model_fits_its_ground_and_the_town_fits_the_lowest_tier() {
     let Made { looks, far, .. } = &*MADE;
-    let far: Vec<_> = far
-        .iter()
-        .map(|(region, mesh)| {
-            let (low, high) = bounds(mesh);
-            let middle = middle_of(*region);
-            (*region, triangles(mesh), (low + middle, high + middle))
-        })
-        .collect();
     for look in Look::all() {
         let details = &looks[&look];
         let [_, middle, far] = details.each_ref().map(triangles);
@@ -119,7 +112,31 @@ fn every_model_fits_its_ground_and_the_town_fits_the_lowest_tier() {
         }
     }
 
-    let map = street::map();
+    fits_the_lowest_tier(&street::map(), far);
+}
+
+#[test]
+fn the_other_maps_fit_the_lowest_tier() {
+    for region in Region::ALL.into_iter().filter(|&region| region != Region::LargeTown) {
+        let map = Map::of(region, street::SEED);
+        let shape = Shape(Relief::of(&map));
+        let far = far::join(&built::built_things(&map, &shape), &MADE.from_afar);
+        println!("{region:?}:");
+        fits_the_lowest_tier(&map, &far);
+    }
+}
+
+/// Looks along every street of a map, both ways. `far` is what stands in for its houses from far.
+fn fits_the_lowest_tier(map: &Map, far: &[(far::Region, Mesh)]) {
+    let Made { looks, .. } = &*MADE;
+    let far: Vec<_> = far
+        .iter()
+        .map(|(region, mesh)| {
+            let (low, high) = bounds(mesh);
+            let middle = middle_of(*region);
+            (*region, triangles(mesh), (low + middle, high + middle))
+        })
+        .collect();
     let buildings = map.buildings().into_iter();
     let buildings =
         buildings.map(|it| (Vec2::from(it.area.middle()), Look::of(it.kind, it.variant)));

@@ -39,13 +39,14 @@ pub use play::{
 pub(crate) use play::{footing, standing, work};
 pub use show::bike_plate;
 pub use show::{
-    bike_joined, bike_view, bumps_view, cables, camera, cars_view, chase_view, coats, counter_page,
-    crossing_view, cut, dashboard, driver_view, finish, first_start, hud, kit_view, lamp_button,
-    lamps, mini_map, money_plate, officers, on_foot_view, parts_view, passenger_view, pedestrians,
-    photo, pitch_view, poles_view, police_view, props, puffs, purse_view, quality, rider_models,
-    riders_fall, riders_view, rocks, runaway_view, settings, settings_page, shake, showers, sign,
-    sky, sound, speech_bubble, strays, street_people, textures, theft_view, thrown, town_detail,
-    town_look, town_view, travel_view, view, walking, watering_view, weeds, yards_view,
+    beyond, bike_joined, bike_view, bumps_view, cables, camera, cars_view, chase_view, coats,
+    counter_page, crossing_view, cut, dashboard, driver_view, finish, first_start, hud, kit_view,
+    lamp_button, lamps, mini_map, money_plate, officers, on_foot_view, parts_view, passenger_view,
+    pedestrians, photo, pitch_view, poles_view, police_view, props, puffs, purse_view, quality,
+    rider_models, riders_fall, riders_view, rocks, runaway_view, settings, settings_page, shake,
+    showers, sign, sky, sound, speech_bubble, strays, street_people, textures, theft_view, thrown,
+    town_detail, town_look, town_view, travel_view, view, walking, watering_view, weeds,
+    yards_view,
 };
 pub(crate) use show::{
     bounce, dome, flora, glow, ground_look, ground_photos, mirror, mirror_copies, patch, photos,
@@ -152,6 +153,7 @@ pub fn add_game_plugins(app: &mut App, store: impl ports::TextStore) {
             (theft::TheftPlugin, theft_view::TheftViewPlugin),
             street_people::StreetPeoplePlugin,
             (yards::YardsPlugin, yards_view::YardsViewPlugin, poles_view::PolesViewPlugin),
+            beyond::BeyondPlugin,
             strays::StraysPlugin,
         ),
         quality::QualityPlugin::new(store),

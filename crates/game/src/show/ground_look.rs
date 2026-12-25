@@ -20,6 +20,10 @@ use crate::{
     wet::{Land, Wet},
 };
 
+mod meadow;
+
+use meadow::{Banks, WILD};
+
 /// The cover is made in squares of this many metres, because a small part of the map answers
 /// faster than all of it.
 const SQUARE: usize = 24;
@@ -138,28 +142,34 @@ pub(crate) fn image(
 fn cover(relief: &Relief, map: &Map) -> (Image, Vec2, Vec2) {
     let low = map.ground.iter().map(|area| Vec2::from(area.low)).reduce(Vec2::min);
     let high = map.ground.iter().map(|area| Vec2::from(area.high)).reduce(Vec2::max);
-    let from = low.unwrap_or_default().floor();
-    let size = high.unwrap_or_default().ceil() - from + 1.0;
+    let from = low.unwrap_or_default().floor() - 1.0;
+    let size = high.unwrap_or_default().ceil() - from + 2.0;
     let (width, height) = (size.x as usize, size.y as usize);
-    let verge = Verge::of(map);
-    let (mut data, mut lanes) = (vec![0; width * height * 4], vec![0; width * height * 4]);
+    let (verge, banks) = (Verge::of(map), Banks::of(map));
+    // Beyond the ground is a meadow, up to the horizon: the last texels go on there.
+    let mut data = texel(WILD).repeat(width * height);
+    let mut lanes = lane(WILD, meadow::THICK).repeat(width * height);
     for top in (0..height).step_by(SQUARE) {
         for left in (0..width).step_by(SQUARE) {
             let (right, bottom) = ((left + SQUARE).min(width), (top + SQUARE).min(height));
             let place = |x: usize, z: usize| (from.x + x as f32, from.y + z as f32);
             let area = Area { low: place(left, top), high: place(right, bottom) };
-            // Nobody sees the picture where the map has no ground.
             if !map.ground.iter().any(|ground| ground.grown(1.0).overlaps(&area)) {
                 continue;
             }
-            let (near, verge) = (relief.within(&area), verge.within(&area));
+            let (near, verge, banks) =
+                (relief.within(&area), verge.within(&area), banks.near(&area));
             for row in top..bottom {
                 for column in left..right {
                     let (x, z) = place(column, row);
+                    if !map.ground.iter().any(|ground| ground.contains(x, z)) {
+                        continue;
+                    }
                     let at = (row * width + column) * 4;
+                    let grass = banks.grass(Vec2::new(x, z), verge.grass(x, z));
                     let cover = near.cover(x, z);
                     data[at..at + 4].copy_from_slice(&texel(cover));
-                    lanes[at..at + 4].copy_from_slice(&lane(cover, verge.grass(x, z)));
+                    lanes[at..at + 4].copy_from_slice(&lane(cover, grass));
                 }
             }
         }
@@ -324,7 +334,7 @@ mod tests {
         let (image, from, size) = cover(&shape, &town);
         let lanes = (size.x * size.y) as usize * 4;
         println!("made in {:?}", start.elapsed());
-        assert_eq!((from, size), (Vec2::new(-770.0, -1_160.0), Vec2::new(1_961.0, 1_961.0)));
+        assert_eq!((from, size), (Vec2::new(-771.0, -1_161.0), Vec2::new(1_963.0, 1_963.0)));
         for (x, z) in [(0.0, 0.0), (60.0, -150.0), (0.0, -450.0), (120.0, 20.0), (-190.0, 300.0)] {
             let at = (((z - from.y) * size.x + (x - from.x)) * 4.0) as usize;
             let cover = shape.cover(x, z);

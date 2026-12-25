@@ -25,6 +25,8 @@ const BESIDE: [f32; 4] = [8.0, 11.5, 19.0, STRIP];
 /// The same where another street leaves: closer to each other, because the bike rides there. They
 /// hold the usual ones, so that two pieces meet.
 pub const WITH_A_STREET: [f32; 8] = [7.0, 8.0, 10.0, 11.5, 15.0, 19.0, 24.0, STRIP];
+/// Cells on each side of a square of smooth ground on a hill.
+pub(crate) const YARD_CELLS: u16 = 2;
 /// Cells on each side of a piece of another street: 50 cm each.
 pub const SIDE_CELLS: u16 = 40;
 
@@ -179,7 +181,7 @@ fn ends_of_the_strip(map: &Map) -> (f32, f32) {
 }
 
 /// The squares beside the strip of the main street, by their middle, row by row: `z` changes last.
-pub(super) fn squares(map: &Map) -> Vec<(f32, f32)> {
+pub(crate) fn squares(map: &Map) -> Vec<(f32, f32)> {
     let mut squares = Vec::new();
     for area in &map.ground {
         for z in middles(area.low.1, area.high.1) {
@@ -217,7 +219,7 @@ pub fn yards(map: &Map) -> Vec<(f32, f32)> {
 /// The yards of the map, as corners around the origin of the map.
 #[must_use]
 pub fn yards_grid(relief: &Relief, map: &Map) -> (Vec<Vec3>, Vec<[u32; 3]>) {
-    smooth_grid(relief, &yards(map), 2)
+    smooth_grid(relief, &yards(map), YARD_CELLS)
 }
 
 /// The smooth ground of these squares, as corners around the origin of the map. Level ground has two

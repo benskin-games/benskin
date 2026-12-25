@@ -27,52 +27,63 @@ const LANES: [f32; 2] = [55.0, 105.0];
 /// Where the market starts and where it ends, along both of them.
 const MARKET: (f32, f32) = (90.0, -230.0);
 
-/// The roofs of the market, then the animals, then the high houses of the centre.
-pub(super) const STANDING: [Standing; 42] = {
+const LEFT: (f32, f32) = (-1.0, 0.0);
+const RIGHT: (f32, f32) = (1.0, 0.0);
+/// Where the roofs of the market stand along its lanes: five before the street across, five after it.
+const ROOFS: [f32; 10] = [74.2, 43.1, 12.0, -19.1, -50.2, -89.9, -121.0, -152.1, -183.2, -214.3];
+/// Two small stands fill the ground after a roof. A bike slips through beside each of them.
+const AFTER_A_ROOF: [f32; 2] = [12.45, 18.65];
+
+const fn at(kind: BuildingKind, x: f32, z: f32, towards: (f32, f32)) -> Standing {
+    Standing { kind, at: (x, z), towards }
+}
+
+/// The roofs and the stands of the market, then the animals, then the high houses of the centre.
+pub(super) const STANDING: [Standing; 113] = {
     use BuildingKind::{
-        Bank, CattlePen, CattleRamp, CattleShed, Jubilee, MarketShed, TallBuilding,
+        Bank, CattlePen, CattleRamp, CattleShed, Jubilee, MarketShed, Stall, TallBuilding,
     };
-    const LEFT: (f32, f32) = (-1.0, 0.0);
-    const RIGHT: (f32, f32) = (1.0, 0.0);
-    const fn at(kind: BuildingKind, x: f32, z: f32, towards: (f32, f32)) -> Standing {
-        Standing { kind, at: (x, z), towards }
-    }
-    // Two rows of roofs at each lane, one on each side. The front of a roof is 8 m from its lane.
-    const fn row(z: f32) -> [Standing; 4] {
-        [
-            at(MarketShed, LANES[0] - 12.2, z, RIGHT),
-            at(MarketShed, LANES[0] + 12.2, z, LEFT),
-            at(MarketShed, LANES[1] - 12.2, z, RIGHT),
-            at(MarketShed, LANES[1] + 12.2, z, LEFT),
-        ]
-    }
-    const ROWS: [[Standing; 4]; 8] = [
-        row(66.0),
-        row(38.0),
-        row(6.0),
-        row(-26.0),
-        row(-101.0),
-        row(-133.0),
-        row(-165.0),
-        row(-201.0),
-    ];
-    let mut all = [at(Bank, 16.4, 116.0, LEFT); 42];
+    // One row on each side of each lane: the front of a roof is 8 m from it, and of a stand 7 m.
+    const SIDES: [(f32, (f32, f32)); 4] =
+        [(LANES[0], RIGHT), (LANES[0], LEFT), (LANES[1], RIGHT), (LANES[1], LEFT)];
+    let mut all = [at(Bank, 16.4, 116.0, LEFT); 113];
     let mut number = 0;
-    while number < 32 {
-        all[number] = ROWS[number / 4][number % 4];
+    while number < 4 * ROOFS.len() {
+        let (lane, towards) = SIDES[number % 4];
+        all[number] = at(MarketShed, lane - 12.2 * towards.0, ROOFS[number / 4], towards);
         number += 1;
     }
-    all[32] = at(CattleShed, 67.5, -262.0, LEFT);
-    all[33] = at(CattlePen, 67.0, -290.0, LEFT);
-    all[34] = at(CattlePen, 67.0, -302.0, LEFT);
-    all[35] = at(CattlePen, 43.0, -290.0, RIGHT);
-    all[36] = at(CattleRamp, 41.5, -274.0, RIGHT);
-    // They show from the valley.
-    all[37] = at(TallBuilding, -17.0, 62.0, RIGHT);
-    all[38] = at(TallBuilding, -17.0, 118.0, RIGHT);
-    all[39] = at(TallBuilding, 17.0, 220.0, LEFT);
-    // The landmark, on a corner of the crossroads with the road to the north.
-    all[40] = at(Jubilee, 17.2, 543.5, LEFT);
+    let mut roof = 0;
+    while roof < ROOFS.len() {
+        let mut stand = 0;
+        // No stand is on the street after the last roof of each half.
+        while stand < 8 && roof % 5 != 4 {
+            let (lane, towards) = SIDES[stand % 4];
+            let z = ROOFS[roof] - AFTER_A_ROOF[stand / 4];
+            all[number] = at(Stall, lane - 8.3 * towards.0, z, towards);
+            number += 1;
+            stand += 1;
+        }
+        roof += 1;
+    }
+    let rest = [
+        at(CattleShed, 67.5, -262.0, LEFT),
+        at(CattlePen, 67.0, -290.0, LEFT),
+        at(CattlePen, 67.0, -302.0, LEFT),
+        at(CattlePen, 43.0, -290.0, RIGHT),
+        at(CattleRamp, 41.5, -274.0, RIGHT),
+        // They show from the valley.
+        at(TallBuilding, -17.0, 62.0, RIGHT),
+        at(TallBuilding, -17.0, 118.0, RIGHT),
+        at(TallBuilding, 17.0, 220.0, LEFT),
+        // The landmark, on a corner of the crossroads with the road to the north.
+        at(Jubilee, 17.2, 543.5, LEFT),
+    ];
+    let mut other = 0;
+    while other < rest.len() {
+        all[number + other] = rest[other];
+        other += 1;
+    }
     all
 };
 
@@ -97,8 +108,8 @@ pub(super) const FIELDS: [Field; 3] = [
 
 pub(super) fn plan() -> Plan {
     let mut lanes = vec![vec![
-        Street::new((0.0, 600.0), (0.0, 300.0), 0.8, Life::Avenue).main(),
-        Street::new((0.0, 300.0), (0.0, -560.0), 0.85, Life::Avenue).main(),
+        Street::new((0.0, 600.0), (0.0, 300.0), 0.88, Life::Avenue).main(),
+        Street::new((0.0, 300.0), (0.0, -560.0), 0.9, Life::Avenue).main(),
     ]];
     lanes.extend(market());
     lanes.extend(behind_the_market());
@@ -106,7 +117,7 @@ pub(super) fn plan() -> Plan {
     // Down into the valley, and up to the gate.
     lanes.push(lane(
         &[(0.0, -560.0), (26.0, -650.0), (110.0, -730.0), GATE[1], GATE[0]],
-        0.8,
+        0.88,
         Life::OpenRoad,
     ));
     let zone = |area, layout, soil| Zone { area, layout, soil };

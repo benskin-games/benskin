@@ -108,7 +108,7 @@ pub(super) fn spawn(
 /// ones of the first map come with the models.
 #[derive(Resource)]
 pub(super) struct NextFar {
-    from_afar: FromAfar,
+    pub(super) from_afar: FromAfar,
     joining: Option<Work<Vec<(Region, Mesh)>>>,
 }
 

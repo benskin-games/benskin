@@ -95,7 +95,7 @@ pub(super) fn plan() -> Plan {
         (&THIRD, Life::OpenRoad),
     ];
     let road: Vec<Street> =
-        parts.into_iter().flat_map(|(points, life)| lane(points, 0.7, life)).collect();
+        parts.into_iter().flat_map(|(points, life)| lane(points, 0.86, life)).collect();
     let lanes = vec![
         road,
         // Behind the first village, past its market.
