@@ -22,7 +22,6 @@ use crate::{
     parts::Damage,
     purse::Purse,
     riders::Traffic,
-    travel,
     watering::Watering,
     weather::{Day, Wetness},
 };
@@ -90,7 +89,7 @@ pub(super) fn empty_the_street(app: &mut App) {
 
 pub(super) fn add(app: &mut App, scene: Scene) {
     if scene.region != Region::default() {
-        travel::start_on(app, scene.region);
+        crate::travel::start_on(app, scene.region);
     }
     if scene.busy {
         app.insert_resource(Crossings::default())
