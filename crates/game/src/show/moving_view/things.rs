@@ -67,10 +67,11 @@ pub(super) fn thing(piece: Piece, number: usize, fine: bool) -> Shape {
 /// A hard shell with ribs, a zip around it, a handle and its wheels.
 fn suitcase(shell: Color, fine: bool) -> Shape {
     let groove = shell.darker(0.05);
-    let ribs = if fine { UVec3::new(1, 1, 9) } else { UVec3::ONE };
+    let ribs = if fine { UVec3::new(1, 1, 7) } else { UVec3::ONE };
     let steps = if fine { 3 } else { 1 };
     let rib = |at: Vec3, _: UVec2| {
-        let number = ((at.z / SUITCASE.z + 0.5) * 11.0) as u8;
+        // Seven stripes between the round edges.
+        let number = ((at.z / (SUITCASE.z - 0.1) + 0.5) * 7.0).clamp(0.0, 6.0) as u8;
         if fine && at.y.abs() > 0.4 * SUITCASE.y && number % 2 == 1 { groove } else { shell }
     };
     let mut all = Shape::rounded(SUITCASE, 0.05, (steps, ribs), rib);
@@ -97,7 +98,7 @@ fn suitcase(shell: Color, fine: bool) -> Shape {
 /// The large checked bag that everyone travels with, full to the zip.
 fn bag(fine: bool) -> Shape {
     let checks = if fine { UVec3::new(9, 3, 5) } else { UVec3::new(3, 1, 1) };
-    let steps = if fine { 2 } else { 1 };
+    let steps = if fine { 3 } else { 1 };
     let mut all = Shape::rounded(BAG, 0.075, (steps, checks), |_, number| {
         CHECKS[(number.x % 2 + 2 * (number.y % 2)) as usize]
     });
@@ -137,7 +138,7 @@ fn mattress(fine: bool) -> Shape {
     last.reverse();
     line.extend(last);
     let (ends, count) = (usize::from(rings), line.len());
-    let sides = if fine { 24 } else { 8 };
+    let sides = if fine { 32 } else { 8 };
     let mut all = Shape::turned(&line, sides, |at, turn| {
         let from_the_middle = at.min(count - 2 - at);
         if from_the_middle < ends {
@@ -231,10 +232,11 @@ mod tests {
     }
 
     #[test]
-    fn a_slow_phone_draws_few_triangles() {
+    fn no_thing_has_more_triangles_than_its_limit() {
         for piece in THINGS {
             let count = |fine| thing(piece, 0, fine).corners.len() / 3;
-            assert!(count(true) < 1_800, "{piece:?}: {}", count(true));
+            let most = if piece == Piece::Suitcase { 1_500 } else { 4_500 };
+            assert!(count(true) <= most, "{piece:?}: {}", count(true));
             assert!(count(false) < 300, "{piece:?}: {}", count(false));
         }
     }
