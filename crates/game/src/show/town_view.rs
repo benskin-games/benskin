@@ -6,7 +6,7 @@
 //! for each kind of house would be too many. The parts of a far look are also in the nearer looks,
 //! at the same place and of the same colour, so nobody sees both.
 
-use std::f32::consts::{FRAC_PI_2, PI};
+use std::f32::consts::{FRAC_PI_2, PI, TAU};
 
 use benskin_sim::quality::Level;
 use bevy::{camera::visibility::VisibilityRange, light::NotShadowCaster, prelude::*};
@@ -15,6 +15,7 @@ use crate::{
     cars::Car,
     cars_view::Wheel,
     finish::{FinishPlugin, ModelDetail},
+    flora::FloraPlugin,
     ground::Streamed,
     lamps::{self, StreetLamp},
     parts::Workshop,
@@ -54,6 +55,9 @@ pub struct TownViewPlugin;
 
 impl Plugin for TownViewPlugin {
     fn build(&self, app: &mut App) {
+        if !app.is_plugin_added::<FloraPlugin>() {
+            app.add_plugins(FloraPlugin);
+        }
         app.add_plugins((FinishPlugin, PatchPlugin)).add_systems(Startup, load).add_systems(
             Update,
             (
@@ -134,6 +138,16 @@ pub(crate) fn place_of(look: Look) -> Transform {
     Transform::from_xyz(0.0, -down, 0.0).with_rotation(Quat::from_rotation_y(turn))
 }
 
+/// Two trees of one kind differ: each has its own size, and turns another side to the street.
+fn as_it_grew(look: Look, foot: Vec3) -> Transform {
+    if !look.is_plant() || matches!(look, Look::Beside(_)) {
+        return Transform::IDENTITY;
+    }
+    let own = |by: Vec2| (foot.xz().dot(by).sin() * 437.5).rem_euclid(1.0);
+    let turn = Quat::from_rotation_y(own(Vec2::new(1.3, 7.7)) * TAU);
+    Transform::from_rotation(turn).with_scale(Vec3::splat(0.86 + 0.3 * own(Vec2::new(5.1, 2.9))))
+}
+
 /// From how far one of the three looks shows, and up to how far.
 fn range(look: Look, detail: u8, level: Level, drives: bool) -> VisibilityRange {
     let Reach { mut whole, middle } = look.reach(level);
@@ -158,12 +172,13 @@ fn dress(
     (looks, better): (Res<Looks>, Res<Better>),
     asked: Res<ModelDetail>,
     choice: Option<Res<QualityChoice>>,
-    waiting: Query<(Entity, &Look, Has<Car>), Without<Dressed>>,
+    waiting: Query<(Entity, &Look, &Transform, Has<Car>), Without<Dressed>>,
 ) {
     let level = quality::now(choice);
     let grade = Grade::of(level, *asked);
-    for (entity, look, drives) in &waiting {
+    for (entity, look, foot, drives) in &waiting {
         let look = look.on(level);
+        let place = place_of(look) * as_it_grew(look, foot.translation);
         let Some(meshes) = looks.meshes.get(&look) else { continue };
         // The kiosk and the workshop are not on the list of what stands on the map.
         let is_joined =
@@ -180,11 +195,12 @@ fn dress(
                     Streamed,
                     Mesh3d(better.unwrap_or(mesh).clone()),
                     range(look, detail, level, drives),
-                    place_of(look),
+                    place,
                 ));
                 // The far look has plain colours in its corners.
                 match textured.filter(|_| detail < 2) {
                     Some(paint) => thing.insert(MeshMaterial3d(paint.clone())),
+                    None if look.is_plant() => thing.insert(MeshMaterial3d(looks.leaves.clone())),
                     None => thing.insert(MeshMaterial3d(looks.paint.clone())),
                 };
             }
@@ -192,7 +208,7 @@ fn dress(
                 thing.spawn((
                     Lying { mesh: mesh.clone(), reach: patch_reach(look, level), moves: false },
                     Streamed,
-                    place_of(look) * patch::raised(),
+                    place * patch::raised(),
                 ));
             }
             let wheels = rolling.zip(textured).into_iter();

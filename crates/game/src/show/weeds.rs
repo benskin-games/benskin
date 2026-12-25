@@ -1,7 +1,7 @@
 //! Tufts of grass, weeds and small stones beside the roads. They grow where the ground shows grass,
 //! and only around the camera. A better quality grows more of them, and further away.
 
-use std::collections::BTreeMap;
+use std::{collections::BTreeMap, f32::consts::PI};
 
 use benskin_sim::{map::Area, quality::Level, relief::Relief, verge::Verge};
 use bevy::{
@@ -12,6 +12,7 @@ use bevy::{
 };
 
 use crate::{
+    flora::{Cell, FloraPlugin, Leafy, PlantPaint},
     ground::{Shape, Town},
     ground_look::{GRASS, surface_color},
     mirror::{Eye, not_mirrored},
@@ -28,8 +29,9 @@ const LINGERS: f32 = 12.0;
 const GROWS_FROM: f32 = 0.25;
 /// How many of the places without grass have a stone: one in this many.
 const STONES: f32 = 14.0;
-/// Where the leaves are dry, their colour goes this much towards that of dust.
-const DRIEST: f32 = 0.7;
+/// Where the leaves are dry, their colour goes this much towards that of straw.
+const DRIEST: f32 = 0.75;
+const STRAW: Color = Color::srgb_u8(0x9c, 0x98, 0x4e);
 
 /// How many plants a level can pay for.
 #[derive(Debug, Clone, Copy, PartialEq)]
@@ -38,20 +40,21 @@ struct Growth {
     reach: f32,
     /// From one place for a plant to the next, in metres.
     apart: f32,
-    /// Blades of a tuft. Each is one triangle.
-    blades: u8,
-    has_stones: bool,
+    /// Flat pictures of a tuft, which cross each other. Each has two triangles.
+    pictures: u8,
+    /// Also stones, broad weeds and flowers.
+    is_rich: bool,
 }
 
 fn growth(level: Level) -> Growth {
-    let (reach, apart, blades, has_stones) = match level {
-        Level::Least => (18.0, 2.8, 3, false),
-        Level::Light => (22.0, 2.6, 3, false),
-        Level::Medium => (50.0, 1.5, 5, true),
-        Level::Strong => (70.0, 1.3, 6, true),
-        Level::Full => (90.0, 1.1, 7, true),
+    let (reach, apart, pictures, is_rich) = match level {
+        Level::Least => (18.0, 2.3, 1, false),
+        Level::Light => (22.0, 2.1, 1, false),
+        Level::Medium => (50.0, 0.9, 2, true),
+        Level::Strong => (70.0, 0.8, 2, true),
+        Level::Full => (90.0, 0.7, 2, true),
     };
-    Growth { reach, apart, blades, has_stones }
+    Growth { reach, apart, pictures, is_rich }
 }
 
 /// Shows the plants beside the roads.
@@ -59,6 +62,9 @@ pub struct WeedsPlugin;
 
 impl Plugin for WeedsPlugin {
     fn build(&self, app: &mut App) {
+        if !app.is_plugin_added::<FloraPlugin>() {
+            app.add_plugins(FloraPlugin);
+        }
         app.init_resource::<Squares>()
             .add_systems(PostStartup, prepare)
             .add_systems(Update, (grow_and_go, show).chain().run_if(resource_exists::<Field>));
@@ -69,7 +75,7 @@ impl Plugin for WeedsPlugin {
 #[derive(Resource)]
 struct Field {
     verge: Verge,
-    material: Handle<StandardMaterial>,
+    material: Handle<Leafy>,
 }
 
 /// The squares around the camera, by their place on the map.
@@ -87,20 +93,8 @@ pub struct Weeds;
 #[derive(Component)]
 struct Growing(Option<Work<Option<Mesh>>>);
 
-fn prepare(
-    mut commands: Commands,
-    town: Res<Town>,
-    mut materials: ResMut<Assets<StandardMaterial>>,
-) {
-    // Both sides of a blade look like the ground below it: the light never turns one black.
-    let material = StandardMaterial {
-        perceptual_roughness: 1.0,
-        reflectance: 0.0,
-        cull_mode: None,
-        ..default()
-    };
-    commands
-        .insert_resource(Field { verge: Verge::of(&town.0), material: materials.add(material) });
+fn prepare(mut commands: Commands, town: Res<Town>, paint: Res<PlantPaint>) {
+    commands.insert_resource(Field { verge: Verge::of(&town.0), material: paint.0.clone() });
 }
 
 fn area_of((column, row): (i32, i32)) -> Area {
@@ -183,6 +177,9 @@ fn show(
 struct Plants {
     corners: Vec<Vec3>,
     colors: Vec<[f32; 4]>,
+    places: Vec<[f32; 2]>,
+    /// How far the wind moves each corner, in metres, and when.
+    sway: Vec<[f32; 2]>,
     triangles: Vec<[u32; 3]>,
 }
 
@@ -210,45 +207,56 @@ impl Plants {
             let thick = verge.grass(x, z);
             let foot = || Vec3::new(x - middle_x, relief.height(x, z), z - middle_z);
             if thick < GROWS_FROM {
-                if growth.has_stones && rng.f32() * STONES < 1.0 && is_beside_a_road(relief, x, z) {
+                if growth.is_rich && rng.f32() * STONES < 1.0 && is_beside_a_road(relief, x, z) {
                     self.stone(foot(), &mut rng);
                 }
             } else if rng.f32() < 0.35 + 0.65 * thick {
-                self.tuft(foot(), thick, growth.blades, &mut rng);
+                self.tuft(foot(), thick, growth, &mut rng);
             }
         }
     }
 
-    fn corner(&mut self, at: Vec3, color: LinearRgba) -> u32 {
+    fn corner(&mut self, at: Vec3, color: LinearRgba, place: [f32; 2], sway: [f32; 2]) -> u32 {
         self.corners.push(at);
-        self.colors.push(color.to_f32_array());
+        self.colors.push(color.with_alpha(1.0).to_f32_array());
+        self.places.push(place);
+        self.sway.push(sway);
         self.corners.len() as u32 - 1
     }
 
-    /// Blades that lean away from one foot. The thicker the grass, the higher.
-    fn tuft(&mut self, foot: Vec3, thick: f32, blades: u8, rng: &mut fastrand::Rng) {
-        let is_tall = rng.f32() < 0.12 * thick;
-        let high = if is_tall { 0.7 } else { 0.18 + 0.24 * thick } * (0.7 + 0.6 * rng.f32());
-        let dust = surface_color(Surface::Dust).to_linear();
-        let green = GRASS.to_linear().mix(&dust, DRIEST * rng.f32() * rng.f32());
-        // Few blades are wide, so that a tuft hides as much ground with any number.
-        let half_width = high * 0.42 / f32::from(blades).sqrt();
-        let first = rng.f32();
-        for blade in 0..blades {
-            let turn = (f32::from(blade) / f32::from(blades) + first + 0.1 * rng.f32())
-                * std::f32::consts::TAU;
-            let out = Vec3::new(turn.cos(), 0.0, turn.sin());
-            let aside = Vec3::new(-out.z, 0.0, out.x) * half_width;
-            let lean = high * (0.25 + 0.5 * rng.f32());
-            let top = Vec3::Y * high * (0.75 + 0.35 * rng.f32());
-            let foot = foot + out * 0.04 - Vec3::Y * 0.02;
-            let (dark, light) = (green * 0.62, green * (1.0 + 0.35 * rng.f32()));
-            let corners = [
-                self.corner(foot - aside, dark),
-                self.corner(foot + aside, dark),
-                self.corner(foot + out * lean + top, light),
-            ];
-            self.triangles.push(corners);
+    /// Pictures of grass that cross each other. The thicker the grass around it, the higher.
+    fn tuft(&mut self, foot: Vec3, thick: f32, growth: Growth, rng: &mut fastrand::Rng) {
+        let kind = rng.f32();
+        // Its height and its width, in metres.
+        let (cell, high, wide) = if kind < 0.07 * thick {
+            (Cell::Ears, 0.95, 0.85)
+        } else if growth.is_rich && kind > 0.94 {
+            (Cell::Flowers, 0.38, 0.5)
+        } else if growth.is_rich && kind > 0.86 {
+            (Cell::Weed, 0.3, 0.55)
+        } else {
+            (Cell::Grass, 0.2 + 0.24 * thick, 0.6 + 0.25 * thick)
+        };
+        let size = 0.75 + 0.5 * rng.f32();
+        // A light level has few tufts, so each one hides more ground.
+        let size = Vec2::new(if growth.is_rich { wide } else { wide * 1.35 }, high) * size;
+        // The picture of ears and that of flowers have colours of their own.
+        let dries = if matches!(cell, Cell::Grass) { DRIEST } else { 0.0 };
+        let dry = dries * rng.f32() * rng.f32();
+        let color = LinearRgba::WHITE.mix(&dried(), dry) * (0.85 + 0.35 * rng.f32());
+        let (first, when) = (rng.f32() * PI, rng.f32());
+        for picture in 0..growth.pictures {
+            let turn = first + PI * f32::from(picture) / f32::from(growth.pictures);
+            let aside = Vec3::new(turn.cos(), 0.0, turn.sin()) * size.x / 2.0;
+            let over = Vec3::new(-aside.z, 0.0, aside.x) * 0.3 * (rng.f32() - 0.5);
+            let (low, top) = (foot - Vec3::Y * 0.03, foot + Vec3::Y * size.y + over);
+            let mut corner = |at: Vec3, across: f32, up: f32| {
+                let sway = [0.16 * size.y * up, when];
+                self.corner(at, color * (0.68 + 0.42 * up), cell.place(across, up), sway)
+            };
+            let [a, b] = [corner(low - aside, 0.0, 0.0), corner(low + aside, 1.0, 0.0)];
+            let [c, d] = [corner(top + aside, 1.0, 1.0), corner(top - aside, 0.0, 1.0)];
+            self.triangles.extend([[a, b, c], [a, c, d]]);
         }
     }
 
@@ -263,12 +271,13 @@ impl Plants {
         let base = [(1.0, 0.0), (0.0, 0.8), (-1.1, 0.0), (0.0, -0.9)]
             .map(|(x, z)| foot + turn * Vec3::new(x, -0.1, z) * size);
         for (side, shade) in [(0, 1.05), (1, 0.8), (2, 0.6), (3, 0.9)] {
-            let color = color * shade;
-            let corners = [
-                self.corner(base[side], color),
-                self.corner(base[(side + 1) % 4], color),
-                self.corner(top, color),
-            ];
+            // The picture of pale bark is not white.
+            let color = color * shade * 1.7;
+            let corners =
+                [(base[side], 0.0, 0.0), (base[(side + 1) % 4], 1.0, 0.0), (top, 0.5, 1.0)];
+            let corners = corners.map(|(at, across, up)| {
+                self.corner(at, color, Cell::PaleBark.place(across, up), [0.0; 2])
+            });
             self.triangles.push(corners);
         }
     }
@@ -281,9 +290,17 @@ impl Plants {
             .with_inserted_attribute(Mesh::ATTRIBUTE_NORMAL, vec![Vec3::Y; self.corners.len()])
             .with_inserted_attribute(Mesh::ATTRIBUTE_POSITION, self.corners)
             .with_inserted_attribute(Mesh::ATTRIBUTE_COLOR, self.colors)
+            .with_inserted_attribute(Mesh::ATTRIBUTE_UV_0, self.places)
+            .with_inserted_attribute(Mesh::ATTRIBUTE_UV_1, self.sway)
             .with_inserted_indices(Indices::U32(self.triangles.into_flattened()));
         Some(mesh)
     }
+}
+
+/// What turns the picture of green grass into dry grass, when it is multiplied with it.
+fn dried() -> LinearRgba {
+    let (straw, green) = (STRAW.to_linear(), GRASS.to_linear());
+    LinearRgba::rgb(straw.red / green.red, straw.green / green.green, straw.blue / green.blue)
 }
 
 /// Whether stones that wheels threw aside lie here.
@@ -294,38 +311,35 @@ fn is_beside_a_road(relief: &Relief, x: f32, z: f32) -> bool {
 
 #[cfg(test)]
 mod tests {
-    use super::*;
-    use crate::street;
+    use std::collections::BTreeSet;
 
-    fn triangles(square: (i32, i32), level: Level) -> usize {
-        let map = street::map();
-        let mut plants = Plants::default();
-        let verge = Verge::of(&map);
-        plants.grow(&street::relief(), &verge, &map.ground, square, growth(level));
-        plants.triangles.len()
-    }
+    use super::*;
+    use crate::{street, work};
 
     /// The most triangles of plants that a camera has around it.
     fn most(level: Level) -> usize {
         let growth = growth(level);
         let around = (growth.reach / SQUARE).ceil() as i32 + 1;
-        let mut squares = BTreeMap::new();
         // The greenest places: the road out, the quiet street and the yards.
         let cameras = [(3.0, -400.0), (0.0, -700.0), (-120.0, 0.0), (-119.0, 60.0), (60.0, 10.0)];
-        let near = cameras.map(|(x, z)| {
+        let near = cameras.map(|(x, z): (f32, f32)| {
             let (column, row) = ((x / SQUARE).round() as i32, (z / SQUARE).round() as i32);
-            let mut all = 0;
-            for dx in -around..=around {
-                for dz in -around..=around {
-                    let square = (column + dx, row + dz);
-                    if area_of(square).distance(x, z) < growth.reach + LINGERS {
-                        all += *squares.entry(square).or_insert_with(|| triangles(square, level));
-                    }
-                }
-            }
-            all
+            let all = (-around..=around)
+                .flat_map(|dx| (-around..=around).map(move |dz| (column + dx, row + dz)));
+            all.filter(|&it| area_of(it).distance(x, z) < growth.reach + LINGERS).collect()
         });
-        near.into_iter().max().unwrap()
+        let squares: BTreeSet<(i32, i32)> =
+            near.iter().flat_map(|it: &Vec<_>| it).copied().collect();
+        let squares: Vec<_> = squares.into_iter().collect();
+        let (map, relief) = (street::map(), street::relief());
+        let verge = Verge::of(&map);
+        let counts = work::on_all_cores(&squares, |&square| {
+            let mut plants = Plants::default();
+            plants.grow(&relief, &verge, &map.ground, square, growth);
+            plants.triangles.len()
+        });
+        let counts: BTreeMap<_, _> = squares.into_iter().zip(counts).collect();
+        near.iter().map(|it| it.iter().map(|square| counts[square]).sum()).max().unwrap()
     }
 
     #[test]
@@ -333,9 +347,9 @@ mod tests {
         for (level, limit) in [
             (Level::Least, 2_000),
             (Level::Light, 2_500),
-            (Level::Medium, 25_000),
-            (Level::Strong, 50_000),
-            (Level::Full, 90_000),
+            (Level::Medium, 35_000),
+            (Level::Strong, 80_000),
+            (Level::Full, 180_000),
         ] {
             let most = most(level);
             println!("{level:?}: {most} triangles of plants all around");

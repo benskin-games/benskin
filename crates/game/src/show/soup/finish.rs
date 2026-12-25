@@ -15,9 +15,6 @@ use crate::{
 
 /// A smaller triangle than this may belong to something round, in square metres.
 const ROUND_FACE: f32 = 0.12;
-/// A crown has so few triangles that even its neighbours turn far away from each other, in radians.
-/// The two sides of one leaf turn further.
-const ROUND_LEAVES: f32 = 1.9;
 /// How far from its edge the light of a corner is measured, in metres.
 const INSIDE_THE_FACE: f32 = 0.03;
 /// Triangles are cut until no side is longer than this, in metres, unless they are narrow.
@@ -85,13 +82,10 @@ impl Part {
 impl Soup {
     /// Finds out what each part is made of, by its colour and its shape, lets the light flow over
     /// the round ones, and darkens the corners that see little of the sky.
-    pub(crate) fn finished(&self, is_plant: bool) -> Self {
+    pub(crate) fn finished(&self) -> Self {
         let mut all: Vec<Triangle> = Vec::with_capacity(self.len());
-        // For each triangle, whether it belongs to the crown of a plant and not to its trunk.
-        let mut in_a_crown: Vec<bool> = Vec::with_capacity(self.len());
         for part in self.parts() {
             let along = part.longest_way();
-            in_a_crown.resize(all.len() + part.triangles.len(), is_plant && !part.is_long(along));
             let has_ribs = part.has_ribs();
             all.extend(part.triangles.iter().map(|it| {
                 let normal = it.cross().normalize_or_zero();
@@ -111,8 +105,7 @@ impl Soup {
         let corners: Vec<_> = all.iter().map(|it| it.corners).collect();
         // The two slopes of a roof also turn little from one to the other, but they are large.
         let most = |at: usize| match all[at].stuff {
-            Stuff::Leaves if in_a_crown[at] => ROUND_LEAVES,
-            _ if is_plant || all[at].cross().length() < ROUND_FACE => ROUND,
+            _ if all[at].cross().length() < ROUND_FACE => ROUND,
             _ => 0.0,
         };
         let normals = smooth::normals(&corners, most);
@@ -289,7 +282,7 @@ mod tests {
 
     #[test]
     fn a_copy_that_would_be_too_large_gets_larger_triangles() {
-        let wall = wall().finished(false);
+        let wall = wall().finished();
         let most = wall.finer().len() / 2;
         let (small, enough) = (wall.finer_within(most), wall.finer_within(usize::MAX));
         assert!((wall.len()..=most).contains(&small.len()), "{} of {most}", small.len());
@@ -299,7 +292,7 @@ mod tests {
 
     #[test]
     fn a_wall_is_darker_at_its_foot_than_at_its_top() {
-        let fine = wall().finished(false).finer();
+        let fine = wall().finished().finer();
         let light = |up: f32| {
             let corners = fine.0.iter().flat_map(|it| it.corners.into_iter().zip(it.light));
             let there = corners.filter(|(at, _)| (at.y - up).abs() < 0.01).map(|(_, light)| light);
@@ -318,7 +311,7 @@ mod tests {
 
     #[test]
     fn a_flat_wall_gets_no_rounder() {
-        let plain = wall().finished(false);
+        let plain = wall().finished();
         assert_eq!(plain.rounder().len(), plain.len());
     }
 
@@ -328,7 +321,7 @@ mod tests {
         for triangle in &mut fruit.0 {
             triangle.normals = triangle.corners.map(|corner| (corner - Vec3::Y).normalize());
         }
-        let finished = fruit.finished(false);
+        let finished = fruit.finished();
         for triangle in &finished.0 {
             for (corner, normal) in triangle.corners.iter().zip(triangle.normals) {
                 assert!((corner - Vec3::Y).normalize().dot(normal) > 0.999);
@@ -340,7 +333,7 @@ mod tests {
     fn a_sheet_with_ribs_in_its_file_gets_no_second_set() {
         let grey = Color::srgb_u8(0xa9, 0xb4, 0xb8).to_linear().to_f32_array();
         let flat = Soup::boxed(Vec3::Y, Vec3::new(0.8, 0.02, 3.0), grey);
-        assert!(flat.finished(false).0.iter().all(|it| it.stuff == Stuff::Sheet));
+        assert!(flat.finished().0.iter().all(|it| it.stuff == Stuff::Sheet));
         // The two slopes of one rib have another angle than those of the next.
         let mut ribbed = flat;
         for rib in 0..4u8 {

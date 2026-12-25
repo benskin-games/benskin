@@ -205,7 +205,9 @@ impl Look {
         use ObjectKind::{BananaPlant, Bush, LargeTree, Palm, SmallTree};
         matches!(
             self,
-            Self::Tree(_) | Self::Object(LargeTree | SmallTree | Palm | BananaPlant | Bush)
+            Self::Tree(_)
+                | Self::Object(LargeTree | SmallTree | Palm | BananaPlant | Bush)
+                | Self::Beside(Clutter::Bougainvillea)
         )
     }
 
