@@ -11,6 +11,7 @@ use bevy::prelude::*;
 
 use crate::{
     finish::ModelDetail,
+    flora,
     quality::{self, QualityChoice},
     soup::Soup,
     town_look::Look,
@@ -54,20 +55,20 @@ pub(crate) enum Source {
     /// A model with more parts than its light copy. Its finish takes long, so it waits until a level
     /// needs it.
     Raw(Soup),
+    /// A plant, which grows with as many leaves as the grade asks for.
+    Grown,
 }
 
 impl Source {
-    fn copy(&self, look: Look, grade: Grade) -> Soup {
+    fn copy(&self, look: Look, grade: Grade) -> Mesh {
         match self {
-            Self::Finished(plain) => copy_of(plain, grade),
-            Self::Raw(soup) => {
-                let is_plant = look.is_plant();
-                match grade {
-                    Grade::Plain => soup.finished(is_plant),
-                    // The better copies find the shade of their own corners.
-                    Grade::Fine | Grade::Round => copy_of(&soup.unlit(is_plant), grade),
-                }
-            }
+            Self::Finished(plain) => copy_of(plain, grade).mesh(),
+            Self::Raw(soup) => match grade {
+                Grade::Plain => soup.finished().mesh(),
+                // The better copies find the shade of their own corners.
+                Grade::Fine | Grade::Round => copy_of(&soup.unlit(), grade).mesh(),
+            },
+            Self::Grown => flora::mesh(look, detail_of(grade)),
         }
     }
 }
@@ -107,10 +108,19 @@ impl Better {
                 && !self.making.iter().any(|it| (it.0, it.1) == (*look, grade));
             if is_new {
                 let (look, plain) = (*look, plain.clone());
-                let work = Work::start(move || plain.copy(look, grade).mesh());
+                let work = Work::start(move || plain.copy(look, grade));
                 self.making.push((look, grade, work));
             }
         }
+    }
+}
+
+/// How many leaves a plant of this grade has.
+fn detail_of(grade: Grade) -> flora::Detail {
+    match grade {
+        Grade::Plain => flora::Detail::Some,
+        Grade::Fine => flora::Detail::Good,
+        Grade::Round => flora::Detail::Best,
     }
 }
 
