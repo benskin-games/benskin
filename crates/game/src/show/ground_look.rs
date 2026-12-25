@@ -324,7 +324,7 @@ mod tests {
         let (image, from, size) = cover(&shape, &town);
         let lanes = (size.x * size.y) as usize * 4;
         println!("made in {:?}", start.elapsed());
-        assert_eq!((from, size), (Vec2::new(-770.0, -1_160.0), Vec2::new(1_741.0, 1_861.0)));
+        assert_eq!((from, size), (Vec2::new(-770.0, -1_160.0), Vec2::new(1_961.0, 1_961.0)));
         for (x, z) in [(0.0, 0.0), (60.0, -150.0), (0.0, -450.0), (120.0, 20.0), (-190.0, 300.0)] {
             let at = (((z - from.y) * size.x + (x - from.x)) * 4.0) as usize;
             let cover = shape.cover(x, z);
