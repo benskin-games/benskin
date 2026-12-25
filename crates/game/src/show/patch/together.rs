@@ -36,7 +36,8 @@ pub(super) fn plugin(app: &mut App) {
 #[derive(Component, Default)]
 struct Together {
     moves: bool,
-    shown: Vec<(Entity, GlobalTransform)>,
+    /// With how far each one shows.
+    shown: Vec<(Entity, GlobalTransform, f32)>,
 }
 
 fn prepare(mut commands: Commands, mut meshes: ResMut<Assets<Mesh>>, patches: Res<Patches>) {
@@ -72,14 +73,23 @@ fn draw(
                     && visibility.get()
                     && is_seen(place.translation(), patch.reach, &camera)
             })
-            .map(|(entity, _, place, _)| (entity, *place))
+            .map(|(entity, patch, place, _)| (entity, *place, patch.reach))
             .collect();
         if seen == together.shown {
             continue;
         }
-        let shapes = seen.iter().filter_map(|&(entity, place)| {
+        let shapes = seen.iter().filter_map(|&(entity, place, reach)| {
             let (_, patch, ..) = lying.get(entity).ok()?;
-            Some(meshes.get(&patch.mesh)?.clone().transformed_by(place.compute_transform()))
+            let shape = meshes.get(&patch.mesh)?.clone();
+            let count = shape.count_vertices();
+            // `patch.wesl` lets it fade out before it goes.
+            let shape = shape
+                .with_inserted_attribute(
+                    Mesh::ATTRIBUTE_UV_0,
+                    vec![place.translation().xz().to_array(); count],
+                )
+                .with_inserted_attribute(Mesh::ATTRIBUTE_UV_1, vec![[reach, 0.0]; count]);
+            Some(shape.transformed_by(place.compute_transform()))
         });
         let mesh = shapes.reduce(|mut all, patch| {
             // Every patch has the same kinds of corners.
@@ -120,7 +130,7 @@ mod tests {
     fn many_patches_make_two_meshes_that_hide_when_nobody_sees_them() {
         let mut app = App::new();
         app.add_plugins(TransformPlugin);
-        app.init_resource::<Assets<Mesh>>().init_resource::<Assets<StandardMaterial>>();
+        app.init_resource::<Assets<Mesh>>().init_resource::<Assets<super::super::Paint>>();
         app.add_systems(Startup, super::super::prepare).add_plugins(plugin);
         let camera = app.world_mut().spawn((Camera3d::default(), Transform::default())).id();
         let shape = super::super::round_patch();

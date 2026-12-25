@@ -4,7 +4,7 @@ use avian3d::prelude::Collider;
 use benskin_sim::map::BuildingKind;
 use bevy::prelude::*;
 
-use super::FOOT;
+use super::{FOOT, arena};
 
 type Solid = (Vec3, Quat, Collider);
 
@@ -38,6 +38,9 @@ pub(super) fn of(kind: BuildingKind, variant: u8, height: f32) -> Vec<Solid> {
     };
     match kind {
         BuildingKind::Veranda => veranda(),
+        BuildingKind::StadiumGate => arena::gate(),
+        BuildingKind::Goal => arena::goal(),
+        BuildingKind::Floodlight => arena::mast(),
         // The way through the gate stays free.
         BuildingKind::StationGate => {
             GATE.map(|(x, width)| wall(x, width / 2.0, (-half.y, half.y))).to_vec()

@@ -112,3 +112,13 @@ fn a_loaded_bike_is_slower_and_a_hurried_one_never_beats_the_player() {
     assert!(Manner::Ordinary.pace() < Manner::Hurried.pace());
     assert!(Manner::Hurried.pace() <= TOP_SPEED);
 }
+
+#[test]
+fn a_rider_who_hears_a_crash_slows_down_for_a_while() {
+    let mut rider = Rider::new(Manner::Ordinary, 1);
+    let calm = ride(&mut rider, &Scene::default(), 5.0).last().unwrap().speed;
+    rider.hears(4.0);
+    let careful = ride(&mut rider, &Scene::default(), 3.5).last().unwrap().speed;
+    let after = ride(&mut rider, &Scene::default(), 8.0).last().unwrap().speed;
+    assert!(careful < 0.7 * calm && after > 0.9 * calm, "{calm}, {careful}, {after}");
+}

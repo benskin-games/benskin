@@ -8,15 +8,6 @@ on:
   pull_request:
     # A draft waits, as in the bench workflow.
     types: [opened, synchronize, reopened, ready_for_review]
-    paths:
-      - "crates/updater/**"
-      - "crates/game/src/app.rs"
-      - "crates/game/src/main.rs"
-      - "Cargo.toml"
-      - "justfile"
-      - "scripts/update-test.mjs"
-      - ".github/workflows/update-test.yml"
-      - ".github/workflows/daily.yml"
 
 permissions:
   contents: read
@@ -26,8 +17,25 @@ concurrency:
   cancel-in-progress: true
 
 jobs:
+  # When this job fails, it says nothing, and the check runs.
+  update-needed:
+    if: ${{ github.event_name == 'pull_request' && !github.event.pull_request.draft }}
+    runs-on: ubuntu-latest
+    timeout-minutes: 5
+    outputs:
+      runs: ${{ steps.changed.outputs.runs }}
+    steps:
+      - uses: actions/checkout@v7
+        with:
+          # A pull request is checked out as its merge into main, so the parent is main without it.
+          fetch-depth: 2
+          persist-credentials: false
+      - id: changed
+        run: node scripts/changed.mjs update
+
   update:
-    if: ${{ !github.event.pull_request.draft }}
+    needs: update-needed
+    if: ${{ !cancelled() && !github.event.pull_request.draft && needs.update-needed.outputs.runs != 'false' }}
     strategy:
       # One system says nothing about the other.
       fail-fast: false

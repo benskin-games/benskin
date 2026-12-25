@@ -4,7 +4,7 @@
 //!
 //! The far looks of what people built are always there, joined into a few large meshes: a draw call
 //! for each kind of house would be too many. The parts of a far look are also in the nearer looks,
-//! at the same place and of the same colour, so nobody sees both.
+//! a little further out, so nobody sees both. At the same place, the two would flicker.
 
 use std::f32::consts::{FRAC_PI_2, PI};
 
@@ -44,8 +44,10 @@ use making::{Looks, load, make, read};
 const ROLLS_WITHIN: f32 = 18.0;
 /// Farther than the camera sees, in metres.
 const OUT_OF_SIGHT: f32 = 2_000.0;
-/// The patches on the ground show at least and at most this far, in metres.
+/// The patches on the ground show at least and at most this far, in metres. They fade out on the way.
 const PATCHES_SHOW: (f32, f32) = (12.0, 70.0);
+/// So much further on the levels from Strong up.
+const PATCHES_SHOW_FURTHER: f32 = 2.0;
 /// How much light comes through the cloth of a parasol, right above its bulb.
 const THROUGH_THE_CLOTH: f32 = 2.6;
 /// Farther than this, only the glow of its bulb shows, in metres. Each cloth is a draw call.
@@ -157,9 +159,10 @@ fn range(look: Look, detail: u8, level: Level, drives: bool) -> VisibilityRange 
     }
 }
 
-/// A patch shows under the whole model only. Farther away it is a thin line.
+/// How far away the patch of a look is gone. There it is a thin line.
 fn patch_reach(look: Look, level: Level) -> f32 {
-    look.reach(level).whole.clamp(PATCHES_SHOW.0, PATCHES_SHOW.1)
+    let further = if level >= Level::Strong { PATCHES_SHOW_FURTHER } else { 1.0 };
+    further * look.reach(level).whole.clamp(PATCHES_SHOW.0, PATCHES_SHOW.1)
 }
 
 fn dress(

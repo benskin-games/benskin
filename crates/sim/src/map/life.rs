@@ -44,8 +44,8 @@ impl Life {
     /// Share of the lots that have a building.
     pub(super) fn density(self) -> f32 {
         match self {
-            Self::Axis | Self::Trade => 0.95,
-            Self::Station | Self::Estate | Self::Ministries => 0.85,
+            Self::Axis | Self::Trade | Self::Ministries => 0.95,
+            Self::Station | Self::Estate => 0.85,
             Self::Lowland => 0.6,
             Self::OldHomes | Self::Homes => 0.8,
             Self::Avenue => 0.7,
@@ -60,7 +60,7 @@ impl Life {
         match self {
             Self::Axis | Self::Trade => (PASSAGE, 4.5),
             Self::Station | Self::Estate => (3.0, 7.0),
-            Self::Ministries => (8.0, 16.0),
+            Self::Ministries => (6.0, 12.0),
             Self::Lowland => (4.0, 11.0),
             Self::OldHomes => (PASSAGE, 7.0),
             Self::Homes | Self::Avenue => (3.0, 8.0),

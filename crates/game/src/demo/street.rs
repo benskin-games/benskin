@@ -1,27 +1,58 @@
 //! Others on the main street: animals, those who cross, riders and cars.
 
 use benskin_sim::{
-    chase::{Beast, Home},
+    chase::{self, Beast, Home, Nature},
     crossing::Kind,
 };
 use bevy::prelude::*;
 
-use super::{AfterTheScene, Stage, Unit, unit};
-use crate::{cars::Cars, chase::chaser, crossing::add_party, ground::Shape, riders::Traffic};
+use super::{
+    AfterTheScene, Stage, Unit,
+    place::{Start, on_the_street},
+    ready::is_ready,
+    unit,
+};
+use crate::{
+    bike,
+    cars::Cars,
+    chase::{Beasts, chaser},
+    crossing::add_party,
+    ground::Shape,
+    on_foot::ChangeSeat,
+    riders::Traffic,
+    street,
+};
 
 /// Where they are on the main street, along `z`, in metres.
 const AHEAD: f32 = -30.0;
 /// Beside the road, in metres.
 const BESIDE: f32 = 5.6;
+/// How much nearer to a stall the bike starts, in metres.
+const NEARER: f32 = 3.0;
 /// The same seed always gives the same party.
 const SEED: u64 = 3;
 
 pub(super) const ANIMALS: &[Unit] = &[
-    unit("dog", "A dog runs after the bike", |app, _| animal(app, Beast::Dog)),
-    unit("goat", "A goat runs after the bike", |app, _| animal(app, Beast::Goat)),
+    unit("dog", "A dog runs after the bike", |app, _| animal(app, Beast::Dog, Nature::Cross)),
+    unit("goat", "A goat runs after the bike", |app, _| animal(app, Beast::Goat, Nature::Cross)),
     unit("hen", "A hen goes for children", |app, _| {
         crosses(app, Kind::ChildrenAtPlay);
-        animal(app, Beast::Hen);
+        animal(app, Beast::Hen, Nature::Cross);
+    }),
+    unit("shy", "Animals who run away: walk to them", |app, scene| {
+        scene.client = None;
+        all(app, Nature::Shy);
+    }),
+    unit("friend", "Animals who make friends: wait, then walk or ride", |app, scene| {
+        scene.client = None;
+        all(app, Nature::Friendly);
+    }),
+    unit("owned", "Animals beside their owner at a stall", |app, scene| {
+        scene.client = None;
+        if let Some(start) = beside_an_owner() {
+            scene.start = start;
+        }
+        app.insert_resource(Beasts::default());
     }),
 ];
 
@@ -49,12 +80,38 @@ pub(super) const TRAFFIC: &[Unit] = &[
     }),
 ];
 
-fn animal(app: &mut App, beast: Beast) {
+fn animal(app: &mut App, beast: Beast, nature: Nature) {
+    lives(app, Home { beast, at: (BESIDE, AHEAD), towards: (-1.0, 0.0), nature });
+}
+
+/// One of each around the driver, who gets off the bike.
+fn all(app: &mut App, nature: Nature) {
+    for (beast, at) in Beast::ALL.into_iter().zip([(-3.5, -2.5), (0.5, -4.0), (-3.0, 1.5)]) {
+        lives(app, Home { beast, at, towards: (0.0, 1.0), nature });
+    }
+    let get_off = |mut seat: MessageWriter<ChangeSeat>, mut is_off: Local<bool>| {
+        if !*is_off {
+            seat.write(ChangeSeat);
+            *is_off = true;
+        }
+    };
+    app.add_systems(FixedUpdate, get_off.run_if(is_ready).before(bike::drive));
+}
+
+fn lives(app: &mut App, home: Home) {
     let lives = move |mut commands: Commands, shape: Res<Shape>| {
-        let home = Home { beast, at: (BESIDE, AHEAD), towards: (-1.0, 0.0) };
         commands.spawn(chaser(&shape, home, SEED, &[]));
     };
     app.add_systems(Stage, lives.in_set(AfterTheScene));
+}
+
+/// On the road, before the first stall with an animal.
+fn beside_an_owner() -> Option<Start> {
+    let map = street::map();
+    let homes = Beasts::default().seed.map(|seed| chase::homes(&map, seed, &[]))?;
+    let home = homes.into_iter().find(|home| home.nature == Nature::Owned)?;
+    let start = on_the_street(&map, home.at.into());
+    Some(Start { at: start.at + start.towards * NEARER, ..start })
 }
 
 fn crosses(app: &mut App, kind: Kind) {

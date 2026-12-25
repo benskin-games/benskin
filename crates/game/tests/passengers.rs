@@ -83,11 +83,17 @@ fn count<F: QueryFilter>(app: &mut App) -> usize {
     app.world_mut().query_filtered::<(), F>().iter(app.world()).count()
 }
 
+/// The street also has three goats, whose models may come first.
+fn passengers_shown(app: &mut App) -> usize {
+    let mut shown = app.world_mut().query_filtered::<&Model, With<Shown>>();
+    shown.iter(app.world()).filter(|model| matches!(model, Model::Passenger(_))).count()
+}
+
 /// The game once the client and the two people who wait have their model.
 fn loaded() -> App {
     let mut app = game("assets");
     let start = Instant::now();
-    while count::<(With<Model>, With<Shown>)>(&mut app) < 3 {
+    while passengers_shown(&mut app) < 3 {
         assert!(start.elapsed() < LONGEST_LOAD, "a model never came");
         app.update();
     }

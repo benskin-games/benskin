@@ -3,6 +3,7 @@
 //! Lengths are in metres. The same seed always gives the same grass.
 
 use crate::{
+    arena::Arena,
     map::{Area, Life, Lot, Map, Street, smooth},
     relief::noise,
 };
@@ -49,6 +50,7 @@ pub struct Verge {
     streets: Vec<Street>,
     built: Vec<Lot>,
     visited: Vec<(f32, f32)>,
+    arena: Option<Arena>,
 }
 
 impl Verge {
@@ -60,6 +62,7 @@ impl Verge {
             streets: map.streets.clone(),
             built: map.buildings().into_iter().map(|it| it.area).collect(),
             visited: map.counters().collect(),
+            arena: Arena::of(&map.places),
         }
     }
 
@@ -77,6 +80,7 @@ impl Verge {
                 .collect(),
             built: built.filter(|it| it.grown(SWEPT.1).overlaps(area)).collect(),
             visited: self.visited.clone(),
+            arena: self.arena,
         }
     }
 
@@ -97,9 +101,18 @@ impl Verge {
         tended * free
     }
 
+    /// Whether someone keeps the grass short here, so that no high blades stand in it.
+    #[must_use]
+    pub fn is_mown(&self, x: f32, z: f32) -> bool {
+        self.arena.is_some_and(|it| it.grass(x, z).is_some())
+    }
+
     /// How thick the grass is, from 0 for bare ground to 1.
     #[must_use]
     pub fn grass(&self, x: f32, z: f32) -> f32 {
+        if let Some(mown) = self.arena.and_then(|it| it.grass(x, z)) {
+            return mown;
+        }
         let roads = self.streets.iter().map(|street| {
             let place = street.locate(x, z);
             smooth(LAWN_STARTS.0, LAWN_STARTS.1, place.across.abs().max(place.beyond))
