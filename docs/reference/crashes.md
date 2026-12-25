@@ -39,6 +39,11 @@ A bump, a pothole, a bench and a goat do not knock the bike: they have their own
 | Tree, pole, lamp | It trembles |
 | Stall, table, goods | Each part flies off by its own weight: a chair high and far, a full sack low |
 
+## The shock wave
+
+A hit that makes the bike fall sends a low ridge of dust over the ground, away from the hit, for 0.5 s. It runs 2.2 m
+after the softest fall and 5.5 m after a hit that takes 14 m/s. Wet ground gives a fainter one. It pushes nothing.
+
 ## After a fall
 
 | Seconds after the hit | What happens |
@@ -65,4 +70,5 @@ He is never hurt. During this time nobody gets on the bike, and the driver canno
 | `show/rocks.rs` | Rocks cars and trees |
 | `wares.rs` | Says how heavy each part of a stall is |
 | `show/tumble.rs` | Bends the bones of whoever falls |
+| `show/puffs/wave.rs` | Shows the shock wave |
 | `show/view/jolt.rs` | Shakes the camera |

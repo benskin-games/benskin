@@ -25,6 +25,7 @@ use crate::{
 
 mod drawing;
 mod pool;
+mod wave;
 
 use drawing::{draw, prepare};
 use pool::{Puffs, dust_of, smoke_of, thrown_at};
@@ -159,6 +160,7 @@ fn burst(
     bikes: Query<(&Transform, &Knocked), Added<Knocked>>,
     mut puffs: ResMut<Puffs>,
 ) {
+    let puffs = &mut *puffs;
     for (bike, knocked) in &bikes {
         let at = bike.translation - knocked.away * bike::WHEELBASE / 2.0;
         let earth = soil_look::dust(&town.0.soils(), at.xz());
@@ -167,6 +169,11 @@ fn burst(
         let ground = at.with_y(shape.0.height(at.x, at.z) + 0.2);
         for _ in 0..count.min(MOST_AT_A_HIT) {
             puffs.dust(ground, knocked.away * knocked.shock.lost(), HIT_DUST * dry, earth);
+        }
+        if knocked.shock.falls() {
+            let muddy = soil_look::muddy_water(&town.0.soils(), at.xz());
+            let color = earth.mix(&muddy, 1.0 - dry);
+            puffs.wave(ground, wave::strength(knocked.shock.lost()), dry, color);
         }
     }
 }
