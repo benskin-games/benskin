@@ -90,7 +90,8 @@ fn prepare(
     commands.spawn((
         Name::new("Glows"),
         Drawn,
-        Mesh3d(meshes.add(mesh_of(&[], &Transform::IDENTITY))),
+        // A mesh with nothing in it makes the engine warn, so a hidden square waits for the first glow.
+        Mesh3d(meshes.add(Rectangle::default())),
         MeshMaterial3d(materials.add(material)),
         NotShadowCaster,
         NoFrustumCulling,

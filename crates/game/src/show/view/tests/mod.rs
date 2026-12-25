@@ -26,10 +26,11 @@ use super::{
     ground_mesh::{
         MIDDLE, NEAR, NEAR_REACH, NEAR_ROAD, OUT_OF_SIGHT, SKIRT, STEEPEST_SHOWN, shown_normal,
     },
-    input::{SLOW_KEY, SLOW_THROTTLE, keyboard_controls},
+    input::keyboard_controls,
 };
 use crate::{
     bike::{self, Bike, Controls},
+    bindings::{Bindings, SLOW_THROTTLE},
     bounce,
     bumps::Bump,
     daylight::{MORNING, NIGHT},

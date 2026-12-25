@@ -367,8 +367,10 @@ fn run_one_frame<M: TextureSlot>(
         let Some(image) = running.chip.image(streamed.texture) else {
             continue;
         };
-        let behind =
-            materials.get(&material.0).is_some_and(|material| material.streamed() != Some(&image));
+        let behind = materials.get(&material.0).is_some_and(|material| {
+            let has = material.streamed();
+            has != Some(&image) && !running.chip.keeps_its_own(streamed.texture, has)
+        });
         if behind && let Some(mut material) = materials.get_mut(&material.0) {
             material.set_streamed(image);
         }
