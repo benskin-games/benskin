@@ -22,6 +22,8 @@ pub(super) struct Looks {
     pub(super) cloth: HashMap<Look, [Handle<Mesh>; 2]>,
     /// Adds light to what is behind it.
     pub(super) shine: Handle<StandardMaterial>,
+    /// The glass of a lamp that is on, in the colours of its corners.
+    pub(super) lit: Handle<StandardMaterial>,
     /// The materials of the looks that have a texture. Those that wear the same picture share one.
     pub(super) textured: HashMap<Look, Handle<StandardMaterial>>,
     pub(super) rolling: HashMap<Look, Rolling<Handle<Mesh>>>,
@@ -40,6 +42,9 @@ impl FromWorld for Looks {
             leaves,
             cloth: HashMap::new(),
             shine: world.resource_mut::<Assets<StandardMaterial>>().add(shine),
+            lit: world
+                .resource_mut::<Assets<StandardMaterial>>()
+                .add(StandardMaterial { unlit: true, ..default() }),
             textured: HashMap::new(),
             rolling: HashMap::new(),
             papers: HashMap::new(),
@@ -56,21 +61,17 @@ impl Looks {
         (meshes, materials): (&mut Assets<Mesh>, &mut Assets<StandardMaterial>),
         shrinking: &mut Shrinking,
     ) {
-        let Made { meshes: details, patch, cloth, texture, rolling, .. } = made;
+        let Made { meshes: details, patch, cloth, paint, rolling, .. } = made;
         self.meshes.insert(look, details.map(|mesh| meshes.add(mesh)));
         self.patches.extend(patch.map(|mesh| (look, meshes.add(mesh))));
         self.cloth.extend(cloth.map(|copies| (look, copies.map(|mesh| meshes.add(mesh)))));
-        self.rolling.extend(rolling.map(|Rolling { frame, wheel, at }| {
-            (look, Rolling { frame: meshes.add(frame), wheel: meshes.add(wheel), at })
-        }));
-        if let Some(texture) = texture {
-            let paper = self.papers.entry(texture).or_insert_with_key(|texture| {
-                shrinking.add(texture.clone());
-                materials.add(StandardMaterial {
-                    base_color_texture: Some(texture.clone()),
-                    perceptual_roughness: 1.0,
-                    ..default()
-                })
+        self.rolling.extend(rolling.map(|rolling| (look, rolling.kept(|part| meshes.add(part)))));
+        if let Some(paint) = paint
+            && let Some(picture) = paint.base_color_texture.clone()
+        {
+            let paper = self.papers.entry(picture).or_insert_with_key(|picture| {
+                shrinking.add(picture.clone());
+                materials.add(paint)
             });
             self.textured.insert(look, paper.clone());
         }

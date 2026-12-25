@@ -7,8 +7,8 @@
 //! a little further out, so nobody sees both. At the same place, the two would flicker.
 
 use std::{
+    collections::HashMap,
     f32::consts::{FRAC_PI_2, PI},
-    ops::Range,
 };
 
 use benskin_sim::quality::Level;
@@ -16,7 +16,7 @@ use bevy::{camera::visibility::VisibilityRange, light::NotShadowCaster, prelude:
 
 use crate::{
     cars::Car,
-    cars_view::Wheel,
+    cars_view::{LAMPS_SHOW, LampsAt, LitGlass, Wheel},
     finish::{FinishPlugin, ModelDetail},
     flora::{FloraPlugin, Shapes, Solid, as_it_grew},
     ground::{Streamed, Town},
@@ -28,7 +28,7 @@ use crate::{
     sky::{self, StreetLight},
     town::{Beside, Built, Edition, Parked, Placed},
     town_detail::{Better, Grade, improve},
-    town_look::{Look, Reach},
+    town_look::Look,
     travel::{MapStage, OnEachMap},
 };
 
@@ -37,6 +37,7 @@ mod built;
 mod copies;
 mod far;
 mod files;
+mod fine;
 mod gone;
 mod loading;
 mod looks;
@@ -44,6 +45,8 @@ mod making;
 mod memory;
 mod mipmaps;
 mod near;
+mod parts;
+mod ranges;
 mod veil;
 
 pub use far::FarTown;
@@ -51,19 +54,12 @@ use far::{FarTowns, far_range, region};
 pub use loading::Loading;
 use looks::Looks;
 pub(crate) use making::texel;
+pub(crate) use ranges::fade;
+use ranges::{looks_of, patch_reach, range};
 pub use veil::Veil;
 
-/// A rider sees wheels turn up to here at least, in metres.
-const ROLLS_WITHIN: f32 = 18.0;
-/// A look goes and the next one comes little by little, from this share of the distance on. Anything that
-/// is there at once catches the eye.
-const FADES: f32 = 0.85;
 /// Farther than the camera sees, in metres.
 const OUT_OF_SIGHT: f32 = 2_000.0;
-/// The patches on the ground show at least and at most this far, in metres. They fade out on the way.
-const PATCHES_SHOW: (f32, f32) = (12.0, 70.0);
-/// So much further on the levels from Strong up.
-const PATCHES_SHOW_FURTHER: f32 = 2.0;
 /// How much light comes through the cloth of a parasol, right above its bulb.
 const THROUGH_THE_CLOTH: f32 = 2.6;
 /// Farther than this, only the glow of its bulb shows, in metres. Each cloth is a draw call.
@@ -101,6 +97,12 @@ impl Plugin for TownViewPlugin {
                         .run_if(quality_changed.or_else(resource_changed::<ModelDetail>))
                         .after(dress),
                     improve,
+                    (
+                        fine::open.run_if(not(resource_exists::<fine::FineVehicles>)),
+                        fine::read.run_if(resource_exists::<fine::FineVehicles>),
+                        fine::choose.run_if(resource_exists::<fine::FineVehicles>),
+                    )
+                        .chain(),
                 )
                     .chain(),
             );
@@ -124,6 +126,17 @@ struct Rolling<Part> {
     wheel: Part,
     /// The middle of each wheel.
     at: Vec<Vec3>,
+    /// The glass of its lamps while they shine.
+    glass: Part,
+    lamps: LampsAt,
+}
+
+impl Rolling<Mesh> {
+    /// The same with a handle in place of each mesh.
+    fn kept(self, mut keep: impl FnMut(Mesh) -> Handle<Mesh>) -> Rolling<Handle<Mesh>> {
+        let Self { frame, wheel, at, glass, lamps } = self;
+        Rolling { frame: keep(frame), wheel: keep(wheel), at, glass: keep(glass), lamps }
+    }
 }
 
 /// The light that comes through a parasol at night.
@@ -174,39 +187,6 @@ pub(crate) fn place_of(look: Look) -> Transform {
     Transform::from_xyz(0.0, -down, 0.0).with_rotation(Quat::from_rotation_y(turn))
 }
 
-/// From how far one of the three looks shows, and up to how far.
-fn range(look: Look, detail: u8, level: Level, drives: bool) -> VisibilityRange {
-    let Reach { mut whole, middle } = look.reach(level);
-    if drives {
-        // Only the whole model has wheels that turn.
-        whole = whole.max(ROLLS_WITHIN);
-    }
-    let (start_margin, end_margin) = match detail {
-        0 => (0.0..0.0, fade(whole)),
-        1 => (fade(whole), fade(middle)),
-        _ => (fade(middle), look.last_seen(level).map_or(OUT_OF_SIGHT..OUT_OF_SIGHT, fade)),
-    };
-    VisibilityRange { start_margin, end_margin, use_aabb: false }
-}
-
-/// How many looks something has of its own.
-fn looks_of(look: Look, drives: bool) -> usize {
-    // The kiosk and the workshop are not on the list of what stands on the map.
-    let is_joined = !drives && !look.is_plant() && !matches!(look, Look::Kiosk | Look::Workshop);
-    if is_joined { 2 } else { 3 }
-}
-
-/// Where something goes little by little that nobody sees from `end` on.
-pub(crate) fn fade(end: f32) -> Range<f32> {
-    end * FADES..end
-}
-
-/// How far away the patch of a look is gone. There it is a thin line.
-fn patch_reach(look: Look, level: Level) -> f32 {
-    let further = if level >= Level::Strong { PATCHES_SHOW_FURTHER } else { 1.0 };
-    further * look.reach(level).whole.clamp(PATCHES_SHOW.0, PATCHES_SHOW.1)
-}
-
 type Naked = (With<Look>, Without<Dressed>);
 
 fn dress(
@@ -229,6 +209,9 @@ fn dress(
         let place = place_of(look) * as_it_grew(look, foot.translation, &solid, &mut shapes);
         let textured = looks.textured.get(&look);
         let rolling = looks.rolling.get(&look).filter(|_| drives);
+        if let Some(rolling) = rolling {
+            commands.entity(entity).insert(rolling.lamps);
+        }
         commands.entity(entity).insert((Dressed, Wears(look))).with_children(|thing| {
             for (detail, mesh) in (0..).zip(meshes).take(looks_of(look, drives)) {
                 let mesh = rolling.filter(|_| detail == 0).map_or(mesh, |it| &it.frame);
@@ -267,6 +250,21 @@ fn dress(
                     MeshMaterial3d(paint.clone()),
                     range(look, 0, level, drives),
                     Transform::from_translation(at).with_rotation(around),
+                ));
+            }
+            if let Some(rolling) = rolling {
+                thing.spawn((
+                    LitGlass,
+                    Streamed,
+                    VisibilityRange {
+                        start_margin: 0.0..0.0,
+                        end_margin: fade(LAMPS_SHOW),
+                        use_aabb: false,
+                    },
+                    Mesh3d(rolling.glass.clone()),
+                    MeshMaterial3d(looks.lit.clone()),
+                    NotShadowCaster,
+                    Visibility::Hidden,
                 ));
             }
             // `light_the_cloth` gives it the shape of the copy that shows.

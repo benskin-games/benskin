@@ -2,13 +2,13 @@
 
 use std::collections::HashMap;
 
-use bevy::{asset::RenderAssetUsages, prelude::*};
+use bevy::prelude::*;
 
 use super::{
     Rolling,
     built::boxed,
     copies::{Copy, has_more, soup_of, stand_ins_of},
-    files::{Pieces, Raw, RawTextured, turned},
+    files::{Raw, RawTextured},
 };
 use crate::{
     finish::ROUND,
@@ -44,7 +44,8 @@ pub(super) struct Made {
     pub(super) patch: Option<Mesh>,
     /// The light that comes through its parasol: for the plain copy, and for the round one.
     pub(super) cloth: Option<[Mesh; 2]>,
-    pub(super) texture: Option<Handle<Image>>,
+    /// The material of a look with a texture.
+    pub(super) paint: Option<StandardMaterial>,
     pub(super) rolling: Option<Rolling<Mesh>>,
 }
 
@@ -54,9 +55,9 @@ pub(super) async fn make(look: Look, raw: Raw) -> Made {
         return grown(look).await;
     }
     let mut models: HashMap<&'static str, Soup> = HashMap::new();
-    for (name, (pieces, image)) in raw.models {
+    for (name, (mesh, image)) in raw.models {
         work::pause().await;
-        let soup = join(pieces).and_then(|mesh| Soup::read(&mesh, |at| texel(&image, at)));
+        let soup = Soup::read(&mesh, |at| texel(&image, at));
         models.extend(soup.map(|soup| (name, soup)));
     }
     let whole = soup_of(look, &models, Copy::Light).unlit().await;
@@ -94,7 +95,7 @@ pub(super) async fn make(look: Look, raw: Raw) -> Made {
         source: Some(full.unwrap_or(Source::Finished(whole))),
         patch,
         cloth,
-        texture: None,
+        paint: None,
         rolling: None,
     }
 }
@@ -111,7 +112,7 @@ async fn grown(look: Look) -> Made {
         source: Some(Source::Grown),
         patch: flora::patch(look).await,
         cloth: None,
-        texture: None,
+        paint: None,
         rolling: None,
     }
 }
@@ -134,13 +135,12 @@ async fn with_its_texture(look: Look, raw: Option<RawTextured>, far: Soup) -> Ma
         source: None,
         patch: None,
         cloth: None,
-        texture: None,
+        paint: None,
         rolling: None,
     };
-    let Some(RawTextured { whole, light, texture, rolling }) = raw else { return made };
-    let Some((near, light)) = join(whole).zip(join(light)) else { return made };
+    let Some(RawTextured { whole, light, paint, rolling }) = raw else { return made };
     work::pause().await;
-    let [mut near, mut light] = [near, light].map(|mesh| mesh.transformed_by(look.turned()));
+    let [mut near, mut light] = [whole, light].map(|mesh| mesh.transformed_by(look.turned()));
     if let Ok(triangles) = near.triangles() {
         let tree = Tree::grow(triangles.map(|it| it.vertices).collect()).await;
         made.patch = patch::patch_under(&tree);
@@ -150,30 +150,15 @@ async fn with_its_texture(look: Look, raw: Option<RawTextured>, far: Soup) -> Ma
         smooth::round_off(mesh, ROUND);
     }
     [made.meshes[0], made.meshes[1]] = [near, light];
-    made.texture = Some(texture);
-    if let Some(rolling) = rolling
-        && let Some(frame) = join(rolling.frame)
-    {
+    made.paint = Some(paint);
+    if let Some(mut rolling) = rolling {
         work::pause().await;
-        let [mut frame, mut wheel] = [frame, rolling.wheel].map(|it| it.rotated_by(turned()));
-        wheel.asset_usage = RenderAssetUsages::default();
-        smooth::round_off(&mut frame, ROUND);
+        smooth::round_off(&mut rolling.frame, ROUND);
         work::pause().await;
-        smooth::round_off(&mut wheel, ROUND);
-        made.rolling = Some(Rolling { frame, wheel, at: rolling.at });
+        smooth::round_off(&mut rolling.wheel, ROUND);
+        made.rolling = Some(rolling);
     }
     made
-}
-
-/// All these pieces in one mesh.
-fn join(pieces: Pieces) -> Option<Mesh> {
-    let pieces = pieces.into_iter().map(|(mesh, place)| mesh.transformed_by(place));
-    let mut whole = pieces.reduce(|mut whole, piece| {
-        whole.merge(&piece).ok();
-        whole
-    })?;
-    whole.asset_usage = RenderAssetUsages::default();
-    Some(whole)
 }
 
 /// The colour of the texture there, linear.
