@@ -5,6 +5,7 @@ pub mod bike;
 pub mod bindings;
 pub mod bumps;
 pub mod busy;
+pub mod bystanders;
 pub mod cars;
 pub mod chase;
 pub mod client;
