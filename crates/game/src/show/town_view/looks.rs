@@ -1,0 +1,86 @@
+//! What the game knows of each look that is there: its meshes, its picture and its wheels.
+
+use std::collections::HashMap;
+
+use bevy::prelude::*;
+
+use super::{Rolling, making::Made, mipmaps::Shrinking};
+use crate::{
+    finish::{Finished, TownPaint},
+    town_look::Look,
+};
+
+/// The meshes of each look, from near to far, and the material that they share.
+#[derive(Resource)]
+pub(super) struct Looks {
+    pub(super) meshes: HashMap<Look, [Handle<Mesh>; 3]>,
+    pub(super) patches: HashMap<Look, Handle<Mesh>>,
+    pub(super) paint: Handle<Finished>,
+    /// For the plain copy of a parasol, and for the round one, which is larger.
+    pub(super) cloth: HashMap<Look, [Handle<Mesh>; 2]>,
+    /// Adds light to what is behind it.
+    pub(super) shine: Handle<StandardMaterial>,
+    /// The materials of the looks that have a texture. Those that wear the same picture share one.
+    pub(super) textured: HashMap<Look, Handle<StandardMaterial>>,
+    pub(super) rolling: HashMap<Look, Rolling<Handle<Mesh>>>,
+    papers: HashMap<Handle<Image>, Handle<StandardMaterial>>,
+}
+
+impl FromWorld for Looks {
+    fn from_world(world: &mut World) -> Self {
+        let paint = world.resource::<TownPaint>().0.clone();
+        let shine = StandardMaterial { alpha_mode: AlphaMode::Add, unlit: true, ..default() };
+        Self {
+            meshes: HashMap::new(),
+            patches: HashMap::new(),
+            paint,
+            cloth: HashMap::new(),
+            shine: world.resource_mut::<Assets<StandardMaterial>>().add(shine),
+            textured: HashMap::new(),
+            rolling: HashMap::new(),
+            papers: HashMap::new(),
+        }
+    }
+}
+
+impl Looks {
+    /// Takes in what shows this look.
+    pub(super) fn know(
+        &mut self,
+        look: Look,
+        made: Made,
+        (meshes, materials): (&mut Assets<Mesh>, &mut Assets<StandardMaterial>),
+        shrinking: &mut Shrinking,
+    ) {
+        let Made { meshes: details, patch, cloth, texture, rolling, .. } = made;
+        self.meshes.insert(look, details.map(|mesh| meshes.add(mesh)));
+        self.patches.extend(patch.map(|mesh| (look, meshes.add(mesh))));
+        self.cloth.extend(cloth.map(|copies| (look, copies.map(|mesh| meshes.add(mesh)))));
+        self.rolling.extend(rolling.map(|Rolling { frame, wheel, at }| {
+            (look, Rolling { frame: meshes.add(frame), wheel: meshes.add(wheel), at })
+        }));
+        if let Some(texture) = texture {
+            let paper = self.papers.entry(texture).or_insert_with_key(|texture| {
+                shrinking.add(texture.clone());
+                materials.add(StandardMaterial {
+                    base_color_texture: Some(texture.clone()),
+                    perceptual_roughness: 1.0,
+                    ..default()
+                })
+            });
+            self.textured.insert(look, paper.clone());
+        }
+    }
+
+    /// Lets go of this look. What still shows it keeps its meshes until it goes away too.
+    pub(super) fn forget(&mut self, look: Look) {
+        self.meshes.remove(&look);
+        self.patches.remove(&look);
+        self.cloth.remove(&look);
+        self.rolling.remove(&look);
+        if self.textured.remove(&look).is_some() {
+            let Self { papers, textured, .. } = self;
+            papers.retain(|_, paper| textured.values().any(|worn| worn == paper));
+        }
+    }
+}

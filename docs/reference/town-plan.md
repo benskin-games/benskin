@@ -40,6 +40,7 @@ streets that are there now are the least that a quarter needs to join the town.
   road of a client takes the good one, so a driver who knows the lane earns more.
 - Every place needs two ways to it. A cable or a crash may close one.
 - Give the quarter one landmark that shows from far away: a line in `map/landmark.rs`.
+- Your models [load by themselves](loading.md) when the player comes near. That page says what a new one needs.
 - Buildings that no quarter has yet need a `BuildingKind`. Send the model first, in its own pull
   request, so that the quarters only meet for a short time.
 

@@ -102,3 +102,15 @@ test("a tune of the radio loads when a bar is close, and counts in all", (t) => 
   assert.match(stdout, /when a bar is close: 1 tunes, 5\.0 KB/);
   assert.match(stdout, /In all[^\n]*5\.\d KB/);
 });
+
+test("a model of the town loads at the start only when it stands near it", (t) => {
+  const { status, stdout } = run("web-size.mjs", folder(t, {
+    "assets/models/building-shop.glb": "near", "assets/models/building-water-tower.glb": randomBytes(5000), "assets/models/building-new.glb": "unknown",
+  }));
+  assert.equal(status, 0);
+  assert.match(stdout, /models\/building-shop\.glb/);
+  assert.match(stdout, /models\/building-new\.glb/);
+  assert.doesNotMatch(stdout, /building-water-tower/);
+  assert.match(stdout, /comes near: 1 models of the town, 5\.0 KB/);
+  assert.match(stdout, /In all[^\n]*5\.\d KB/);
+});

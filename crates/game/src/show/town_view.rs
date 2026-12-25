@@ -15,7 +15,7 @@ use crate::{
     cars::Car,
     cars_view::Wheel,
     finish::{FinishPlugin, ModelDetail},
-    ground::Streamed,
+    ground::{Streamed, Town},
     lamps::{self, StreetLamp},
     parts::Workshop,
     patch::{self, Lying, PatchPlugin},
@@ -25,20 +25,27 @@ use crate::{
     town::{Beside, Built, Edition, Parked, Placed},
     town_detail::{Better, Grade, improve},
     town_look::{Look, Reach},
-    travel::MapStage,
+    travel::{MapStage, OnEachMap},
 };
 
 mod built;
 mod copies;
 mod far;
+mod files;
 mod gone;
+mod loading;
+mod looks;
 mod making;
 mod mipmaps;
+mod near;
+mod veil;
 
 pub use far::FarTown;
-use far::far_range;
-pub(crate) use making::{Files, Making, texel};
-use making::{Looks, load, make, read};
+use far::{FarTowns, far_range, region};
+pub use loading::Loading;
+use looks::Looks;
+pub(crate) use making::texel;
+pub use veil::Veil;
 
 /// A rider sees wheels turn up to here at least, in metres.
 const ROLLS_WITHIN: f32 = 18.0;
@@ -57,31 +64,42 @@ pub struct TownViewPlugin;
 impl Plugin for TownViewPlugin {
     fn build(&self, app: &mut App) {
         app.init_resource::<mipmaps::Shrinking>()
+            .init_resource::<Loading>()
+            .init_resource::<FarTowns>()
+            .init_resource::<Better>()
+            .init_resource::<Veil>()
             .add_plugins((FinishPlugin, PatchPlugin))
-            .add_systems(Startup, load)
-            .add_systems(MapStage::Now, far::join_the_next)
+            .on_each_map(MapStage::Now, || (loading::list, veil::close))
             .add_systems(
                 Update,
                 (
-                    read.run_if(resource_exists::<Files>),
-                    make.run_if(resource_exists::<Making>),
-                    far::show_the_next.run_if(resource_exists::<far::NextFar>),
+                    (veil::share_the_frame, loading::ask, loading::read).chain(),
+                    // The far town comes first: the models near the player wait for it.
+                    (far::join, loading::take).chain(),
                     (mipmaps::shrink, mipmaps::show).run_if(resource_exists::<Assets<Image>>),
                     name_the_looks,
-                    dress.run_if(resource_exists::<Looks>),
+                    undress.run_if(resource_changed::<Looks>.or_else(quality_changed)),
+                    dress,
+                    veil::open,
                     gone::hide_the_broken,
                     light_the_cloth.after(sky::light_the_street),
                     follow_the_tier
-                        .run_if(
-                            resource_exists_and_changed::<QualityChoice>
-                                .or_else(resource_changed::<ModelDetail>),
-                        )
+                        .run_if(quality_changed.or_else(resource_changed::<ModelDetail>))
                         .after(dress),
-                    improve.run_if(resource_exists::<Better>),
+                    improve,
                 )
                     .chain(),
             );
     }
+
+    fn finish(&self, app: &mut App) {
+        // It needs the materials, which other plugins bring.
+        app.init_resource::<Looks>();
+    }
+}
+
+fn quality_changed(choice: Option<Res<QualityChoice>>) -> bool {
+    choice.is_some_and(|choice| choice.is_changed())
 }
 
 /// The parts of a vehicle whose wheels turn.
@@ -161,25 +179,31 @@ fn patch_reach(look: Look, level: Level) -> f32 {
     look.reach(level).whole.clamp(PATCHES_SHOW.0, PATCHES_SHOW.1)
 }
 
+type Naked = (With<Look>, Without<Dressed>);
+
 fn dress(
     mut commands: Commands,
     (looks, better): (Res<Looks>, Res<Better>),
+    (town, far): (Res<Town>, Res<FarTowns>),
     asked: Res<ModelDetail>,
     choice: Option<Res<QualityChoice>>,
-    waiting: Query<(Entity, &Look, Has<Car>), Without<Dressed>>,
+    waiting: Query<(Entity, &Look, &Transform, Has<Car>), Naked>,
 ) {
     let level = quality::now(choice);
     let grade = Grade::of(level, *asked);
-    for (entity, look, drives) in &waiting {
+    for (entity, look, at, drives) in &waiting {
         let look = look.on(level);
         let Some(meshes) = looks.meshes.get(&look) else { continue };
+        if !drives && !far.makes_room(look, region(&town.0, at.translation)) {
+            continue;
+        }
         // The kiosk and the workshop are not on the list of what stands on the map.
         let is_joined =
             !drives && !look.is_plant() && !matches!(look, Look::Kiosk | Look::Workshop);
         let details = if is_joined { 2 } else { 3 };
         let textured = looks.textured.get(&look);
         let rolling = looks.rolling.get(&look).filter(|_| drives);
-        commands.entity(entity).insert(Dressed).with_children(|thing| {
+        commands.entity(entity).insert((Dressed, Wears(look))).with_children(|thing| {
             for (detail, mesh) in (0..).zip(meshes).take(details) {
                 let mesh = rolling.filter(|_| detail == 0).map_or(mesh, |it| &it.frame);
                 let better = better.copy(look, grade).filter(|_| detail == 0);
@@ -267,6 +291,26 @@ fn light_the_cloth(
 #[derive(Component)]
 pub struct Dressed;
 
+/// The look whose models something shows: on a light level, a plain tree stands for each other one.
+#[derive(Component)]
+struct Wears(Look);
+
+/// Another level may show another tree. The old one stays until the models of the new one are there.
+fn undress(
+    mut commands: Commands,
+    looks: Res<Looks>,
+    choice: Option<Res<QualityChoice>>,
+    dressed: Query<(Entity, &Look, &Wears)>,
+) {
+    let level = quality::now(choice);
+    for (entity, look, worn) in &dressed {
+        let right = look.on(level);
+        if right != worn.0 && looks.meshes.contains_key(&right) {
+            commands.entity(entity).despawn_children().remove::<(Dressed, Wears)>();
+        }
+    }
+}
+
 fn follow_the_tier(
     choice: Option<Res<QualityChoice>>,
     asked: Res<ModelDetail>,
@@ -287,17 +331,8 @@ fn follow_the_tier(
     }
     for (detail, thing, mut shown, mut mesh) in &mut details {
         if let Ok((&look, drives)) = looks.get(thing.parent()) {
-            let is_tree = matches!(look, Look::Tree(_));
             let look = look.on(level);
             *shown = range(look, detail.0, level, drives);
-            if is_tree
-                && let Some((plain, _)) = &made
-                && let Some(right) =
-                    plain.meshes.get(&look).and_then(|it| it.get(usize::from(detail.0)))
-            {
-                // Another level may show another tree.
-                mesh.set_if_neq(Mesh3d(right.clone()));
-            }
             // A car that drives has wheels of its own, and no better copy.
             if detail.0 == 0
                 && !drives

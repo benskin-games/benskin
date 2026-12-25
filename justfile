@@ -103,6 +103,10 @@ web: font
     rm -f target/web/assets/ground/*-1024.png
     node scripts/add-textures.mjs target/textures target/web/assets/textures bc7 etc2
 
+# List the models near the start, which the browser loads first, in scripts/first-models.txt
+first-models:
+    BENSKIN_WRITE_LISTS=1 cargo test -p benskin --lib the_list_of_the_first_models_is_right
+
 # Report the browser build size and fail over its limits for the first load and in all
 size json="":
     node scripts/web-size.mjs target/web {{ json }}

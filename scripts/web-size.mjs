@@ -1,7 +1,8 @@
 #!/usr/bin/env node
 // Reports the raw and gzip-compressed size of the browser build and enforces its budgets.
 // What loads during a ride is reported apart: a texture over 64 px, when its object is close,
-// someone who walks, when they first appear, and a tune of the radio, when a bar is close.
+// someone who walks, when they first appear, a tune of the radio, when a bar is close, and a model of
+// the town that does not stand near the start, when the player comes near it.
 
 import { appendFileSync, readdirSync, readFileSync, writeFileSync } from "node:fs";
 import { join, relative, sep } from "node:path";
@@ -9,9 +10,18 @@ import { gzipSync } from "node:zlib";
 import { format, sizeLimit } from "./size-budget.mjs";
 
 // The game loads the files of these models on demand. Goats stand in the street from the start.
-const CODE = ["walking/model.rs", "pedestrians.rs"].map((file) => readFileSync(join(import.meta.dirname, "../crates/game/src/show", file), "utf8")).join("");
+const GAME = join(import.meta.dirname, "../crates/game/src");
+const read = (path) => readFileSync(path, "utf8");
+const CODE = ["walking/model.rs", "pedestrians.rs"].map((file) => read(join(GAME, "show", file))).join("");
 const MET_LATER = new Set([...CODE.matchAll(/=> "([\w-]+)"/g)].map(([, name]) => name));
 MET_LATER.delete("goat");
+// `town_view/loading.rs` loads the models that these files name. `just first-models` lists those near the start.
+const TOWN_CODE = [
+  ...readdirSync(join(GAME, "show/town_look")).map((file) => join("show/town_look", file)),
+  "show/town_look.rs", "show/town_view/copies.rs", "show/vehicle_look.rs", "wares.rs",
+].map((file) => read(join(GAME, file))).join("");
+const TOWN = new Set([...TOWN_CODE.matchAll(/"((?:building|prop)-[\w-]+)"/g)].map(([, name]) => name));
+const NEAR_THE_START = new Set(read(join(import.meta.dirname, "first-models.txt")).trim().split("\n"));
 const FIRST = sizeLimit("Browser, first load");
 const ALL = sizeLimit("Browser, in all");
 const directory = process.argv[2] ?? "target/web";
@@ -62,7 +72,12 @@ function isMetLater({ name }) {
   return [file, file.replace(/-(light|small)$/, ""), file.replace(/-\w+-small$/, "")].some((model) => MET_LATER.has(model));
 }
 const isTune = ({ name }) => /(^|\/)sounds\/radio-[\w-]+\.ogg$/.test(name);
-const isLater = (file) => isTexture(file) || isMetLater(file) || isTune(file);
+/** A model of the town that stands farther away than the first ones. A name that the game does not have counts as first load. */
+function isFarTown({ name }) {
+  const file = name.match(/(?:^|\/)models\/([^/]+)\.glb$/)?.[1];
+  return TOWN.has(file) && !NEAR_THE_START.has(file);
+}
+const isLater = (file) => isTexture(file) || isMetLater(file) || isTune(file) || isFarTown(file);
 /** What a browser may load during a ride. It reads one of the formats, so the largest one counts. */
 function mostRead(textures) {
   const formats = Object.values(Object.groupBy(textures, ({ name }) => name.match(/textures\/([^/]+)\//)[1]));
@@ -74,8 +89,9 @@ const raw = sum(files, "raw");
 const compressed = sum(files, "gzip");
 const textures = later.filter(isTexture);
 const met = later.filter(isMetLater);
+const town = later.filter((file) => isFarTown(file) && !isMetLater(file));
 const tunes = later.filter(isTune);
-const inAll = compressed + mostRead(textures) + sum(met, "gzip") + sum(tunes, "gzip");
+const inAll = compressed + mostRead(textures) + sum(met, "gzip") + sum(tunes, "gzip") + sum(town, "gzip");
 const verdict = (bytes, limit) => (bytes <= limit ? "Pass" : "FAIL");
 const report = [
   "### Browser first load",
@@ -94,6 +110,7 @@ const report = [
         `Loaded later, when an object is close: ${textures.length} textures, ${format(sum(textures, "raw"))} raw. A browser reads one of the formats.`,
         `Loaded later, when someone first appears: ${met.length} files, ${format(sum(met, "gzip"))} compressed.`,
         `Loaded later, when a bar is close: ${tunes.length} tunes, ${format(sum(tunes, "gzip"))} compressed.`,
+        `Loaded later, when the player comes near: ${town.length} models of the town, ${format(sum(town, "gzip"))} compressed.`,
       ]),
 ].join("\n");
 

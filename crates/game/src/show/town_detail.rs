@@ -16,7 +16,7 @@ use crate::{
     quality::{self, QualityChoice},
     soup::Soup,
     town_look::Look,
-    town_view::Detail,
+    town_view::{Detail, Veil},
     work::Steps,
 };
 
@@ -66,7 +66,7 @@ impl Source {
 }
 
 /// The better copies that are there, and what makes the others.
-#[derive(Resource)]
+#[derive(Resource, Default)]
 pub struct Better {
     plain: HashMap<Look, Arc<Source>>,
     copies: HashMap<(Look, Grade), Handle<Mesh>>,
@@ -74,9 +74,16 @@ pub struct Better {
 }
 
 impl Better {
-    pub(crate) fn new(plain: impl IntoIterator<Item = (Look, Source)>) -> Self {
-        let plain = plain.into_iter().map(|(look, source)| (look, Arc::new(source))).collect();
-        Self { plain, copies: HashMap::new(), making: Vec::new() }
+    /// Takes in what the better copies of this look come from.
+    pub(crate) fn know(&mut self, look: Look, source: Source) {
+        self.plain.insert(look, Arc::new(source));
+    }
+
+    /// Lets go of this look and its copies.
+    pub(crate) fn forget(&mut self, look: Look) {
+        self.plain.remove(&look);
+        self.copies.retain(|(known, _), _| *known != look);
+        self.making.retain(|(known, ..)| *known != look);
     }
 
     /// Whether no copy is on its way.
@@ -128,7 +135,7 @@ pub(crate) async fn copy_of(plain: &Soup, grade: Grade) -> Soup {
 pub(crate) fn improve(
     choice: Option<Res<QualityChoice>>,
     asked: Res<ModelDetail>,
-    mut better: ResMut<Better>,
+    (mut better, mut veil): (ResMut<Better>, ResMut<Veil>),
     mut meshes: ResMut<Assets<Mesh>>,
     looks: Query<(&Look, &GlobalTransform)>,
     camera: Query<&GlobalTransform, Eye>,
@@ -138,7 +145,7 @@ pub(crate) fn improve(
     let grade = Grade::of(level, *asked);
     // One in each frame, because the graphics chip has to take it.
     let mut making = better.making.iter_mut().enumerate();
-    let done = making.find_map(|(at, (.., work))| Some((at, work.go_on()?)));
+    let done = making.find_map(|(at, (.., work))| Some((at, veil.go_on(work)?)));
     if let Some((at, mesh)) = done {
         let (look, made, _) = better.making.swap_remove(at);
         let copy = meshes.add(mesh);

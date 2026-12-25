@@ -1,0 +1,171 @@
+//! Which looks the player needs, by how close the nearest thing of each one is. A quarter needs no
+//! list of its own: whatever stands on the map says when its files must be there.
+
+use std::collections::HashMap;
+
+use benskin_sim::{cars::DRIVES, map::Map, quality::Level};
+use bevy::prelude::*;
+
+use super::far::FAR_WHEN_LIGHT;
+use crate::{town_look::Look, wares};
+
+/// What shows at most this far from the player is there before they see the map, in metres.
+pub(super) const AT_THE_START: f32 = 220.0;
+/// The files of a look come this long before anybody sees it, in metres: 8 seconds on a full turbo.
+pub(super) const AHEAD: f32 = 150.0;
+/// A look goes this much later than it came, in metres, so that nobody loads it twice in a row.
+const LATER: f32 = 100.0;
+/// How far from its middle a part of the map reaches, in metres.
+const HALF_A_REGION: f32 = 92.0;
+/// `town.rs` keeps small things and what people keep beside their houses up to here, in metres.
+const SMALL_UNTIL: f32 = 250.0;
+const KEPT_UNTIL: f32 = 100.0;
+
+/// Something that stands on the map.
+#[derive(Debug, Clone, Copy)]
+pub(super) struct Standing {
+    pub(super) at: Vec2,
+    pub(super) look: Look,
+}
+
+/// Everything on this map that has a look.
+pub(super) fn standing_on(map: &Map) -> Vec<Standing> {
+    let buildings = map.buildings().into_iter();
+    let buildings = buildings.map(|it| (it.area.middle(), Look::of(it.kind, it.variant)));
+    let objects =
+        map.objects().into_iter().map(|it| (it.at, Look::of_object(it.kind, it.at.into())));
+    let vehicles = map.vehicles().into_iter().map(|it| (it.area.middle(), Look::Vehicle(it.kind)));
+    let kept = benskin_sim::clutter::clutter(map).into_iter();
+    let kept = kept.map(|it| (it.area.middle(), Look::Beside(it.kind)));
+    let all = buildings
+        .chain(objects)
+        .chain(vehicles)
+        .chain(kept)
+        .chain(map.lamps().into_iter().map(|it| (it.at, Look::Lamp)))
+        .chain(map.kiosk.map(|at| (at, Look::Kiosk)))
+        .chain(map.workshop.map(|at| (at, Look::Workshop)));
+    all.map(|(at, look)| Standing { at: at.into(), look }).collect()
+}
+
+/// How far something with this look shows on this level, in metres. Nothing when the level leaves it
+/// out, and without an end when the whole map shows it.
+fn seen(look: Look, level: Level) -> Option<f32> {
+    let is_light = level.is_light();
+    Some(match look {
+        Look::Beside(_) if is_light => return None,
+        Look::Beside(_) => KEPT_UNTIL,
+        _ if look.is_plant() => look.last_seen(level).unwrap_or(SMALL_UNTIL).min(SMALL_UNTIL),
+        _ if !look.shows_from_afar() => look.reach(level).middle.min(SMALL_UNTIL),
+        _ if is_light => FAR_WHEN_LIGHT + HALF_A_REGION,
+        _ => f32::INFINITY,
+    })
+}
+
+/// When the player needs a look.
+#[derive(Debug, Clone, Copy, PartialEq)]
+pub(super) struct Need {
+    /// How far the player still rides until something with this look must be there, in metres.
+    pub(super) ahead: f32,
+    /// Whether it must be there before the player sees the map.
+    pub(super) at_the_start: bool,
+    /// Whether it shows from everywhere on the map.
+    everywhere: bool,
+}
+
+impl Need {
+    /// Something asks for it now, wherever that is on the map.
+    pub(super) const NOW: Self = Self { ahead: 0.0, at_the_start: false, everywhere: true };
+    /// A test asks for it.
+    pub(super) const FIRST: Self = Self { ahead: 0.0, at_the_start: true, everywhere: true };
+    /// Something may ask for it at any time.
+    const ANY_TIME: Self = Self { ahead: AHEAD, at_the_start: false, everywhere: true };
+
+    pub(super) fn loads(&self) -> bool {
+        self.everywhere || self.ahead < AHEAD
+    }
+
+    pub(super) fn stays(&self) -> bool {
+        self.everywhere || self.ahead < AHEAD + LATER
+    }
+}
+
+/// Which looks a player at this place needs, and when.
+pub(super) fn needs(standing: &[Standing], player: Vec2, level: Level) -> HashMap<Look, Need> {
+    // What flies apart in a crash, and the cars that drive, can be anywhere.
+    let anywhere = wares::PARTS.map(Look::Ware).into_iter().chain(DRIVES.map(Look::Vehicle));
+    let mut needs: HashMap<Look, Need> = anywhere.map(|look| (look, Need::ANY_TIME)).collect();
+    for thing in standing {
+        let look = thing.look.on(level);
+        let Some(seen) = seen(look, level) else { continue };
+        let away = thing.at.distance(player);
+        let need = Need {
+            ahead: away - seen.min(FAR_WHEN_LIGHT + HALF_A_REGION),
+            at_the_start: away <= seen.min(AT_THE_START),
+            everywhere: seen.is_infinite(),
+        };
+        let known = needs.entry(look).or_insert(need);
+        known.ahead = known.ahead.min(need.ahead);
+        known.at_the_start |= need.at_the_start;
+        known.everywhere |= need.everywhere;
+    }
+    needs
+}
+
+#[cfg(test)]
+mod tests {
+    use benskin_sim::map::{BuildingKind, ObjectKind};
+
+    use super::*;
+
+    const HOUSE: Look = Look::Building(BuildingKind::House, 0);
+    const LAMP: Look = Look::Lamp;
+
+    fn need(look: Look, away: f32, level: Level) -> Option<Need> {
+        let standing = [Standing { at: Vec2::new(away, 0.0), look }];
+        needs(&standing, Vec2::ZERO, level).get(&look).copied()
+    }
+
+    #[test]
+    fn a_phone_loads_a_house_before_it_shows_and_lets_it_go_later() {
+        let at = |away| need(HOUSE, away, Level::Light).unwrap();
+        assert!(at(100.0).at_the_start && at(100.0).loads());
+        assert!(!at(300.0).at_the_start && at(300.0).loads());
+        assert!(!at(500.0).loads() && at(500.0).stays());
+        assert!(!at(600.0).stays());
+    }
+
+    #[test]
+    fn a_computer_loads_every_house_of_the_map_but_the_near_ones_first() {
+        let at = |away| need(HOUSE, away, Level::Strong).unwrap();
+        assert!(at(1_500.0).loads() && !at(1_500.0).at_the_start);
+        assert!(at(200.0).ahead < at(1_500.0).ahead);
+    }
+
+    #[test]
+    fn a_thing_that_only_shows_close_by_loads_late() {
+        assert!(!need(LAMP, 500.0, Level::Strong).unwrap().loads());
+        assert!(need(LAMP, 100.0, Level::Strong).unwrap().at_the_start);
+        let kept = Look::Beside(benskin_sim::clutter::Clutter::ALL[0]);
+        assert_eq!(need(kept, 10.0, Level::Light), None);
+    }
+
+    #[test]
+    fn a_light_level_asks_for_the_plain_tree() {
+        let map = Map::first(21);
+        let trees = |level| {
+            needs(&standing_on(&map), Vec2::ZERO, level)
+                .into_keys()
+                .filter(|look| matches!(look, Look::Tree(_)))
+                .count()
+        };
+        assert_eq!(trees(Level::Light), 0);
+        assert!(trees(Level::Strong) > 0);
+        assert!(need(Look::Object(ObjectKind::LargeTree), 50.0, Level::Light).is_some());
+    }
+
+    #[test]
+    fn what_a_crash_throws_is_always_there() {
+        let needs = needs(&[], Vec2::ZERO, Level::Light);
+        assert!(needs[&Look::Ware(wares::CONE)].loads());
+    }
+}

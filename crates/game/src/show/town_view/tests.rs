@@ -1,5 +1,5 @@
 use std::{
-    collections::{HashMap, HashSet},
+    collections::{BTreeSet, HashMap, HashSet},
     sync::LazyLock,
     time::{Duration, Instant},
 };
@@ -12,8 +12,8 @@ use bevy::{
 
 use super::*;
 use super::{
-    far::{FAR_WHEN_LIGHT, middle_of},
-    making::Made,
+    far::{FAR_WHEN_LIGHT, Region, middle_of},
+    near::{Standing, needs, standing_on},
 };
 use crate::{
     coats,
@@ -26,6 +26,13 @@ use crate::{
 const MOST_TRIANGLES: usize = 21_000;
 /// The most meshes of the town at once: each one is a draw call.
 const MOST_MESHES: usize = 40;
+
+/// What the real models give.
+struct Made {
+    looks: HashMap<Look, [Mesh; 3]>,
+    cloth: HashMap<Look, [Mesh; 2]>,
+    far: Vec<(Region, Mesh)>,
+}
 
 /// The meshes of every look, from the real models. They load once for all tests: twice at the same
 /// time took over a minute on a busy machine.
@@ -43,10 +50,11 @@ fn made() -> Made {
     ))
     .init_resource::<Town>()
     .init_resource::<Shape>();
+    app.world_mut().resource_mut::<Loading>().everything = true;
     app.finish();
     app.cleanup();
     let start = Instant::now();
-    while !app.world().contains_resource::<Looks>() {
+    while !app.world().resource::<Loading>().is_done() {
         app.update();
         assert!(start.elapsed() < Duration::from_secs(60), "the models never load");
     }
@@ -58,16 +66,7 @@ fn made() -> Made {
     let far = far.iter(world).map(|(far, mesh)| (far.0, get(&mesh.0))).collect();
     let looks = looks.iter().map(|(&look, details)| (look, details.each_ref().map(get)));
     let cloth = cloth.iter().map(|(&look, copies)| (look, copies.each_ref().map(get)));
-    Made {
-        looks: looks.collect(),
-        whole: Vec::new(),
-        patches: HashMap::new(),
-        cloth: cloth.collect(),
-        far,
-        from_afar: far::FromAfar::default(),
-        textures: HashMap::new(),
-        rolling: HashMap::new(),
-    }
+    Made { looks: looks.collect(), cloth: cloth.collect(), far }
 }
 
 fn triangles(mesh: &Mesh) -> usize {
@@ -191,4 +190,27 @@ fn the_light_through_a_round_parasol_is_round_too() {
     for (look, [plain, round]) in cloth {
         assert!(triangles(round) > triangles(plain), "{look:?}");
     }
+}
+
+/// The files that the game needs before the player sees the first map, on any level.
+#[test]
+fn the_list_of_the_first_models_is_right() {
+    let path = concat!(env!("CARGO_MANIFEST_DIR"), "/../../scripts/first-models.txt");
+    let standing: Vec<Standing> = standing_on(&street::map());
+    let first: BTreeSet<_> =
+        [Level::Least, Level::Light, Level::Medium, Level::Strong, Level::Full]
+            .into_iter()
+            .flat_map(|level| needs(&standing, Vec2::ZERO, level))
+            .filter(|(_, need)| need.at_the_start)
+            .flat_map(|(look, _)| files::names(look))
+            .collect();
+    let right = first.into_iter().fold(String::new(), |all, name| all + name + "\n");
+    if std::env::var_os("BENSKIN_WRITE_LISTS").is_some() {
+        std::fs::write(path, &right).unwrap();
+    }
+    let list = std::fs::read_to_string(path).unwrap_or_default();
+    assert!(
+        list == right,
+        "other models stand near the start now: run `just first-models`, and check `just size`"
+    );
 }

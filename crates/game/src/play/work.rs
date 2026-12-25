@@ -4,10 +4,11 @@
 use std::sync::atomic::{AtomicUsize, Ordering};
 
 #[cfg(target_arch = "wasm32")]
-use std::{pin::Pin, time::Duration};
+use std::pin::Pin;
 use std::{
     pin::pin,
     task::{Context, Poll, Waker},
+    time::Duration,
 };
 
 #[cfg(target_arch = "wasm32")]
@@ -53,10 +54,6 @@ impl<T: Send + 'static> Work<T> {
     }
 }
 
-/// How long a browser works on [`Steps`] in one frame. A frame has 16.7 ms for everything.
-#[cfg(target_arch = "wasm32")]
-const SLICE: Duration = Duration::from_millis(3);
-
 /// Work that takes longer than a frame. Another thread does it. A browser does a little in each
 /// frame, up to the next [`pause`].
 pub(crate) struct Steps<T> {
@@ -74,15 +71,19 @@ impl<T: Send + 'static> Steps<T> {
         return Self { work: SyncCell::new(Box::pin(work)) };
     }
 
-    /// The value, once it is there. Ask once in each frame, and never again after the value came.
-    pub(crate) fn go_on(&mut self) -> Option<T> {
+    /// The value, once it is there. Ask once in each frame, and never again after the value came. A
+    /// browser works on it for `slice` first: a frame has 16.7 ms for everything.
+    pub(crate) fn go_on(&mut self, slice: Duration) -> Option<T> {
         #[cfg(not(target_arch = "wasm32"))]
-        return check_ready(&mut self.task);
+        {
+            let _ = slice;
+            return check_ready(&mut self.task);
+        }
         #[cfg(target_arch = "wasm32")]
         {
             let start = Instant::now();
             let mut context = Context::from_waker(Waker::noop());
-            while start.elapsed() < SLICE {
+            while start.elapsed() < slice {
                 if let Poll::Ready(value) = self.work.get().as_mut().poll(&mut context) {
                     return Some(value);
                 }
