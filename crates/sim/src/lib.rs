@@ -2,6 +2,7 @@
 
 pub mod night;
 
+pub mod arena;
 pub mod bandit;
 pub mod breakage;
 pub mod cars;
