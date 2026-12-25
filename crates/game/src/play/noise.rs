@@ -152,10 +152,12 @@ fn give_ears(mut commands: Commands, new: Query<New, JustCame>) {
     }
 }
 
+type Rider = (Entity, &'static Transform, &'static Driven);
+
 /// The player's bike hits something else than a bike. Only the loudest hit of one moment sounds.
 fn hit(
     time: Res<Time>,
-    bike: Option<Single<(Entity, &Transform, &Driven), With<Bike>>>,
+    bike: Option<Single<Rider, With<Bike>>>,
     touches: Touches,
     mut smashed: MessageReader<Smashed>,
     mut quiet: Local<f32>,
