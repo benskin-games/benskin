@@ -33,6 +33,7 @@ pub use play::games;
 pub use play::seeds;
 
 // The modules that moved keep their names here.
+pub use play::bystanders;
 pub use play::floored;
 pub use play::kick;
 pub use play::{
@@ -62,8 +63,10 @@ pub(crate) use show::{
 };
 
 pub use show::climbing_view;
-pub(crate) use show::lamp_post;
 pub(crate) use show::limb;
+
+pub(crate) use show::lamp_post;
+pub(crate) use show::ministry_look;
 
 pub use play::turbo;
 pub use show::groves_view;

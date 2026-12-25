@@ -38,6 +38,7 @@ pub(crate) mod lamp_post;
 pub mod lamps;
 pub(crate) mod limb;
 pub mod mini_map;
+pub(crate) mod ministry_look;
 pub(crate) mod mirror;
 pub(crate) mod mirror_copies;
 pub mod money_plate;
