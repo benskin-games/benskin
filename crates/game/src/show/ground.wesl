@@ -136,6 +136,14 @@ fn photo(layer: i32, wide: f32, place: vec2<f32>, right: vec2<f32>, down: vec2<f
     return vec4(texel.r * texel.r * 4.0, texel.g, (texel.ba - 0.5) * 2.0);
 }
 
+// `smoothstep`, but never sharper than one pixel. A stone with a sharper edge is there in one frame and
+// gone in the next one while the camera moves, and the whole ground flickers.
+fn edge_of(low: f32, high: f32, value: f32) -> f32 {
+    let middle = (low + high) / 2.0;
+    let half = max((high - low) / 2.0, 0.75 * fwidth(value));
+    return smoothstep(middle - half, middle + half, value);
+}
+
 // Three numbers from 0 to 1 for a square of the ground.
 fn dice(square: vec2<f32>) -> vec3<f32> {
     var it = fract(vec3(square.xyx) * vec3(0.1031, 0.1030, 0.0973));
@@ -233,14 +241,16 @@ fn ground(place: vec2<f32>, wet: f32, worn: f32) -> vec4<f32> {
 
     // Pebbles roll out of the tracks and lie together. Stones as large as a fist stick out.
     let gather = smoothstep(0.35, 0.65, wide.r * 0.55 + broad.r * 0.45) * (1.0 - 0.85 * packed);
-    let round = max(smoothstep(0.12, 0.22, fine.g), smoothstep(0.55, 0.75, coarse.y));
+    // Where a pixel holds several pebbles, it shows their usual share.
+    let apart = 1.0 - smoothstep(0.02, 0.1, max(length(step_right), length(step_down)));
+    let round = mix(0.2, max(edge_of(0.12, 0.22, fine.g), edge_of(0.55, 0.75, coarse.y)), apart);
     // Crumbs of asphalt and gravel lie beside its broken edge.
     let crumbs = smoothstep(-1.1, 0.1, inside) * smoothstep(0.35, 0.6, wide.r + 0.15 * (1.0 - kept));
     let pebbles = round * max(loose.a * (0.1 + 0.9 * gather), 0.8 * crumbs);
-    let rocks = smoothstep(0.1, 0.16, wide.g) * firm.a * (1.0 - packed) * step(0.45, broad.r + firm.a * 0.2);
+    let rocks = edge_of(0.1, 0.16, wide.g) * firm.a * (1.0 - packed) * step(0.45, broad.r + firm.a * 0.2);
     let shown = max(pebbles, rocks);
     color = mix(color, stone.rgb * (0.65 + 0.7 * fine.r + 0.3 * (fine.a - 0.5)), shown * 0.8);
-    height += pebbles * fine.g * 0.02 + rocks * sqrt(wide.g) * 0.05;
+    height += pebbles * fine.g * 0.02 * apart + rocks * sqrt(wide.g) * 0.05;
 
     // Clay splits when it dries: into slabs, and each slab into smaller ones. The first rain runs
     // into the splits, and then the clay swells and closes them.

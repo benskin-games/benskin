@@ -13,7 +13,7 @@
 | `data/tariffs.toml` | Every price and duration | Nothing |
 | `site` | The public page with the downloads, and the privacy page | Nothing |
 | `web`, `Trunk.toml` | The page of [the browser version, which nobody publishes](budgets.md#no-browser-version), its loading bar and messages, and how it is built | Trunk |
-| `scripts` | The checks of the size of each build and of the models' source file, the message when the browser game stops, the comparison of two bench reports, [the memory of a running game](../how-to/track-memory.md), the budget check and the history of the nightly bench, the version, date and commit on its page, the length of the store texts, the test of a desktop update, the download of the font, the download of Blender for the daily build, and the Android build | Node, cargo-ndk, Gradle |
+| `scripts` | The checks of the size of each build and of the models' source file, the message when the browser game stops, the comparison of two bench reports, [the memory of a running game](../how-to/track-memory.md), the budget check and the history of the nightly bench, the version, date and commit on its page, the length of the store texts, the test of a desktop update, the oldest Linux that the game starts on, the download of the font, the download of Blender for the daily build, and the Android build | Node, cargo-ndk, Gradle |
 | `docs/stores` | Drafts of the store texts, forms and image lists | Nothing |
 | `docs/decisions` | Architecture decisions | Nothing |
 
@@ -409,7 +409,7 @@ After he pays, he counts the money for a few seconds before he can walk again. W
 | Umbrella, luxurious finish | Bought once, and [they stay on the bike](#what-the-bike-can-carry) |
 | Padlock | Bought once. It [holds up a thief](#a-parked-bike-can-be-stolen) |
 | Own bike | Shows only while the player rides the old bike of the owner. It comes back from the scrapyard with everything that was on it |
-| Pay in cash, pay by phone | Each one uses only its own money. A debt comes first |
+| Pay in cash, pay by phone | Each one uses only its own money. A debt on the phone does not stop a payment in cash |
 
 A finger or the mouse presses a card, then a way to pay. On a keyboard or a gamepad, left and right choose
 a card, and up and down a way to pay. Enter or the lower button pays, and Escape leaves. A client on
