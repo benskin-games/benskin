@@ -83,7 +83,10 @@ pub(super) fn dress_the_map(
         let (x, z) = stretch.area().middle();
         let look = FarLook {
             hanging: far_mesh(&shape.0, stretch).translated_by(Vec3::new(x, 0.0, z)),
-            level: (!stretch.is_main()).then(|| level_mesh(&shape.0, &stretch.area())),
+            level: (!stretch.is_main()).then(|| {
+                let squares: Vec<_> = stretch.pieces.iter().map(|piece| piece.middle).collect();
+                level_mesh(&shape.0, &squares)
+            }),
             part: (Vec2::new(x, z) / FAR_PART).round().as_ivec2().into(),
         };
         commands.entity(entity).insert(look);

@@ -20,7 +20,7 @@ mod grid;
 
 use grid::main_columns;
 pub use grid::{
-    Grid, ROWS, SIDE_CELLS, WITH_A_STREET, columns, even, stretches, yards, yards_grid,
+    Grid, ROWS, SIDE_CELLS, WITH_A_STREET, columns, even, smooth_grid, stretches, yards, yards_grid,
 };
 
 /// Length of a piece along its street, in metres.
@@ -60,7 +60,7 @@ impl Default for Town {
 #[derive(Component, Debug, Clone, Copy, PartialEq)]
 pub struct Ground(pub Piece);
 
-/// The level ground behind the houses. It is always there.
+/// The smooth ground behind the houses. It is always there.
 #[derive(Component)]
 pub struct Yards;
 
@@ -192,13 +192,13 @@ impl Plugin for GroundPlugin {
     }
 }
 
-fn spawn(mut commands: Commands, town: Res<Town>) -> Result {
+fn spawn(mut commands: Commands, (town, shape): (Res<Town>, Res<Shape>)) -> Result {
     for stretch in stretches(&town.0) {
         let (x, z) = stretch.area.middle();
         let place = Transform::from_xyz(x, 0.0, z);
         commands.spawn((Name::new("Stretch"), stretch, place, Visibility::default()));
     }
-    let (corners, triangles) = yards_grid(&town.0);
+    let (corners, triangles) = yards_grid(&shape.0, &town.0);
     let flags = TrimeshFlags::FIX_INTERNAL_EDGES;
     commands.spawn((
         Name::new("Yards"),

@@ -228,6 +228,32 @@ fn a_part_of_the_ground_is_like_the_whole() {
     }
 }
 
+const HILL: Hill = Hill { middle: (60.0, -60.0), radius: 165.0, height: 12.0 };
+
+#[test]
+fn a_hill_lifts_the_street_with_its_bumps_and_holes() {
+    let level = Relief::of(&map()).with_holes(vec![POTHOLE]);
+    let hilly = level.clone().on_hills(vec![HILL]);
+    let part = hilly.within(&Area::around((0.0, -50.0), (30.0, 10.0)));
+    for step in 0..600i16 {
+        let (x, z) = (f32::from(step % 25) * 2.4 - 30.0, f32::from(step / 25) * 0.8 - 60.0);
+        let lifted = hilly.height(x, z) - level.height(x, z);
+        assert!((lifted - HILL.lifts(x, z)).abs() < 1e-4 && lifted > 4.0, "{lifted} m at {x}, {z}");
+        assert_eq!(part.height(x, z), hilly.height(x, z), "at {x}, {z}");
+        assert_eq!(hilly.surface(x, z), level.surface(x, z), "at {x}, {z}");
+    }
+}
+
+#[test]
+fn a_hill_climbs_towards_its_top_and_falls_on_the_way_back() {
+    let relief = Relief::flat().on_hills(vec![HILL]);
+    let half_way = HILL.middle.0 - HILL.radius / 2.0;
+    let steep = |towards| relief.steep(half_way, HILL.middle.1, (towards, 0.0));
+    assert!((steep(1.0) - HILL.steepest()).abs() < 1e-3, "{}", steep(1.0));
+    assert!((steep(1.0) + steep(-1.0)).abs() < 1e-6);
+    assert!(HILL.steepest() < Hill::STEEPEST);
+}
+
 /// How far a wheel goes up and down along a road at `z`, for each metre.
 fn shakes(relief: &Relief, z: f32) -> f32 {
     let height = |step: i16| relief.height(20.0 + f32::from(step) * 0.5, z + 1.0);

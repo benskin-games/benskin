@@ -1,9 +1,6 @@
 //! The meshes of the ground, with less detail further away.
 
-use benskin_sim::{
-    map::{Area, Map},
-    relief::Relief,
-};
+use benskin_sim::{map::Map, relief::Relief};
 use bevy::{
     asset::RenderAssetUsages,
     camera::visibility::VisibilityRange,
@@ -56,6 +53,8 @@ const FAR_ROWS: u16 = 2;
 /// Cells on each side of a block that needs only two triangles where the ground is level. The last
 /// one is a cell.
 const LEVEL_BLOCKS: [u32; 3] = [4, 2, 1];
+/// The same on a hill, beside the main street.
+const HILL_STEP: f32 = 10.0;
 /// Length of a cell of a stretch seen from far, in metres.
 const FAR_STEP: f32 = 20.0;
 // How far around a corner the light looks for the slope there: half a cell, in metres.
@@ -82,7 +81,7 @@ struct Detail {
 fn ground_mesh(relief: &Relief, middle: (f32, f32), detail: &Detail) -> Mesh {
     let &Detail { ref columns, ref rows, reach, .. } = detail;
     let Grid { mut corners, triangles, columns } = Grid::over(relief, middle, columns, rows);
-    let mut triangles = without_level_cells(&corners, triangles, columns);
+    let mut triangles = without_smooth_cells(relief, middle, &corners, triangles, columns);
     let last_row = corners.len() as u32 - columns;
     let last_column = columns - 1;
     // Counter-clockwise from above.
@@ -118,17 +117,26 @@ fn ground_mesh(relief: &Relief, middle: (f32, f32), detail: &Detail) -> Mesh {
         .with_inserted_indices(Indices::U32(triangles.into_flattened()))
 }
 
-/// The same triangles, but two for each block of cells that is level, the largest blocks first.
-/// The corners between them stay on straight lines, so no gap opens.
-fn without_level_cells(corners: &[Vec3], triangles: Vec<[u32; 3]>, columns: u32) -> Vec<[u32; 3]> {
+/// The same triangles, but two for each block of cells without any bump, the largest blocks first.
+/// The corners between them stay on straight lines, so no gap opens. On a hill, they are less than a
+/// centimetre from it.
+fn without_smooth_cells(
+    relief: &Relief,
+    middle: (f32, f32),
+    corners: &[Vec3],
+    triangles: Vec<[u32; 3]>,
+    columns: u32,
+) -> Vec<[u32; 3]> {
     let cells = (columns - 1, corners.len() as u32 / columns - 1);
     let fits = |cells: u32| cells.is_multiple_of(LEVEL_BLOCKS[0]);
     if !fits(cells.0) || !fits(cells.1) {
         return triangles;
     }
-    let is_level = |first: u32, side: u32| {
+    let smooth: Vec<bool> =
+        corners.iter().map(|at| at.y == relief.lifted(middle.0 + at.x, middle.1 + at.z)).collect();
+    let is_smooth = |first: u32, side: u32| {
         let mut rows = (0..=side).map(|row| (first + row * columns) as usize);
-        rows.all(|at| corners[at..=at + side as usize].iter().all(|it| it.y == 0.0))
+        rows.all(|at| smooth[at..=at + side as usize].iter().all(|smooth| *smooth))
     };
     let mut left = Vec::with_capacity(triangles.len());
     let mut done = vec![false; corners.len()];
@@ -136,7 +144,7 @@ fn without_level_cells(corners: &[Vec3], triangles: Vec<[u32; 3]>, columns: u32)
         for row in (0..cells.1).step_by(side as usize) {
             for column in (0..cells.0).step_by(side as usize) {
                 let corner = row * columns + column;
-                if done[corner as usize] || !(side == 1 || is_level(corner, side)) {
+                if done[corner as usize] || !(side == 1 || is_smooth(corner, side)) {
                     continue;
                 }
                 for row in 0..side {
@@ -153,11 +161,19 @@ fn without_level_cells(corners: &[Vec3], triangles: Vec<[u32; 3]>, columns: u32)
 
 /// Which way the ground seems to face, from its heights at `reach` metres on each side. It comes
 /// from the shape and not from the triangles, so two meshes with the same reach meet without a
-/// visible line.
+/// visible line. A hill is as steep as it is: only the bumps look steeper.
 pub(super) fn shown_normal(relief: &Relief, x: f32, z: f32, reach: f32) -> Vec3 {
-    let across = relief.height(x - reach, z) - relief.height(x + reach, z);
-    let along = relief.height(x, z - reach) - relief.height(x, z + reach);
-    show_slope(Vec2::new(across, along) / (2.0 * reach))
+    let bump = |x: f32, z: f32| relief.height(x, z) - relief.lifted(x, z);
+    let across = bump(x - reach, z) - bump(x + reach, z);
+    let along = bump(x, z - reach) - bump(x, z + reach);
+    let bumps = show_slope(Vec2::new(across, along) / (2.0 * reach));
+    (bumps + bumps.y * hill_slope(relief, x, z)).normalize()
+}
+
+/// How the hills fall here towards `+x` and `+z` for each metre, along the ground.
+fn hill_slope(relief: &Relief, x: f32, z: f32) -> Vec3 {
+    let falls = |towards| -relief.steep(x, z, towards);
+    Vec3::new(falls((1.0, 0.0)), 0.0, falls((0.0, 1.0)))
 }
 
 /// Which way ground seems to face, when it falls by `slope` towards `+x` and `+z` for each metre.
@@ -264,8 +280,12 @@ pub(super) fn far_mesh(relief: &Relief, stretch: &Stretch) -> Mesh {
     let area = stretch.area();
     let (width, length) = area.size();
     let middle = area.middle();
-    let ends = |length: f32| vec![-length / 2.0, length / 2.0];
     if !stretch.is_main() {
+        // Two triangles are enough on level ground, and a hill needs its shape.
+        let ends = |length: f32| {
+            let cells = if relief.is_hilly(&area) { (length / HILL_STEP).ceil() as u16 } else { 1 };
+            even_over(length, cells)
+        };
         // The other streets are never shown like this near the bike, and houses hide most of
         // them: from there, nobody sees that they are not level.
         let detail = Detail {
@@ -274,33 +294,38 @@ pub(super) fn far_mesh(relief: &Relief, stretch: &Stretch) -> Mesh {
             reach: FAR_REACH,
             seen: (0.0, OUT_OF_SIGHT),
         };
-        return ground_mesh(&Relief::flat(), middle, &detail);
+        return ground_mesh(&relief.smooth(), middle, &detail);
     }
     let cells = (length / FAR_STEP).round().max(1.0) as u16;
-    let rows =
-        (0..=cells).map(|cell| length * (f32::from(cell) / f32::from(cells) - 0.5)).collect();
+    let rows = even_over(length, cells);
     let columns = on_both_sides(&FAR_COLUMNS, &FAR_COLUMNS);
     let detail = Detail { columns, rows, reach: FAR_REACH, seen: (0.0, OUT_OF_SIGHT) };
     ground_mesh(&relief.within(&area), middle, &detail)
 }
 
+/// The borders of this many cells of the same length, around their middle.
+fn even_over(length: f32, cells: u16) -> Vec<f32> {
+    (0..=cells).map(|cell| length * (f32::from(cell) / f32::from(cells) - 0.5)).collect()
+}
+
 pub(super) fn yards_mesh(relief: &Relief, map: &Map) -> Mesh {
-    let (corners, triangles) = ground::yards_grid(map);
+    let (corners, triangles) = ground::yards_grid(relief, map);
     level(relief, corners, triangles)
 }
 
-/// Two triangles, without a hanging edge.
-pub(super) fn level_mesh(relief: &Relief, area: &Area) -> Mesh {
-    let (low, high) = (area.low, area.high);
-    let corners = [(low.0, low.1), (high.0, low.1), (low.0, high.1), (high.0, high.1)];
-    let corners = corners.map(|(x, z)| Vec3::new(x, 0.0, z)).to_vec();
-    level(relief, corners, vec![[0, 2, 1], [1, 2, 3]])
+/// Pieces of streets without a hanging edge and without their bumps, by their middle, row by row.
+/// Nobody sees them from near, so a hill has few triangles there.
+pub(super) fn level_mesh(relief: &Relief, squares: &[(f32, f32)]) -> Mesh {
+    let (corners, triangles) = ground::smooth_grid(relief, squares, 1);
+    level(relief, corners, triangles)
 }
 
 pub(super) fn level(relief: &Relief, corners: Vec<Vec3>, triangles: Vec<[u32; 3]>) -> Mesh {
     let marks: Vec<_> = corners.iter().map(|at| ground_look::marks(relief, at.x, at.z)).collect();
+    let up = |at: &Vec3| (Vec3::Y + hill_slope(relief, at.x, at.z)).normalize();
+    let normals: Vec<_> = corners.iter().map(up).collect();
     Mesh::new(PrimitiveTopology::TriangleList, RenderAssetUsages::RENDER_WORLD)
-        .with_inserted_attribute(Mesh::ATTRIBUTE_NORMAL, vec![Vec3::Y; corners.len()])
+        .with_inserted_attribute(Mesh::ATTRIBUTE_NORMAL, normals)
         .with_inserted_attribute(Mesh::ATTRIBUTE_POSITION, corners)
         .with_inserted_attribute(Mesh::ATTRIBUTE_UV_0, marks)
         .with_inserted_indices(Indices::U32(triangles.into_flattened()))
