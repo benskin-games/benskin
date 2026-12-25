@@ -3,11 +3,6 @@
 
 import bevy_pbr::render::mesh_view_bindings::{fog, view};
 
-// Width of the square that one drop at a time falls in, in metres.
-const DROPS_APART: f32 = 0.42;
-// Drops in one square, each second.
-const DROPS: f32 = 1.7;
-
 fn hash(at: vec2<f32>) -> vec3<f32> {
     // Small numbers only: the chips of weak phones lose the rest.
     var p = fract(vec3<f32>(at.xyx) * vec3<f32>(0.1031, 0.1030, 0.0973));
@@ -32,20 +27,40 @@ fn noise(at: vec2<f32>) -> vec3<f32> {
     );
 }
 
-// How far the ring of the drop in this square tips the water, along x and z. A ring is thin, runs
-// out, and has a smaller one behind it.
-fn ring(at: vec2<f32>, seconds: f32) -> vec2<f32> {
-    let cell = floor(at / DROPS_APART);
+// One drop at a time hits each square of the water, which is `apart` metres wide. How far its ring
+// tips the water along x and z, then how white the water is where it hit. A ring is thin, runs out,
+// and has a smaller one behind it.
+fn drop(at: vec2<f32>, seconds: f32, apart: f32, each_second: f32) -> vec3<f32> {
+    let cell = floor(at / apart);
     let own = hash(cell);
-    let turns = seconds * DROPS + own.z * 7.0;
+    let turns = seconds * each_second * (0.8 + 0.4 * own.x) + own.z * 7.0;
     let age = fract(turns);
     // Another place for each drop.
     let place = hash(cell + floor(turns) % 61.0).xy;
-    let away = at - (cell + 0.3 + 0.4 * place) * DROPS_APART;
+    let away = (at - (cell + 0.3 + 0.4 * place) * apart) / apart;
     let distance = length(away);
-    let wave = distance - age * 0.13;
-    let height = sin(wave * 130.0) * exp(-wave * wave * 2600.0) * (1.0 - age) * (1.0 - age);
-    return away / max(distance, 0.01) * height;
+    let wave = distance - age * 0.3;
+    let height = sin(wave * 48.0) * exp(-wave * wave * 420.0) * (1.0 - age) * (1.0 - age);
+    // The water jumps up in a small crown, and falls back at once.
+    let crown = exp(-distance * distance * 110.0) * (1.0 - smoothstep(0.05, 0.3, age));
+    return vec3(away / max(distance, 0.02) * height, crown);
+}
+
+// How the rain beats the water: how it tips along x and z, then how white it is, from 0 to 1. The
+// first drops leave single rings. In a downpour there is no still spot between them, and the water
+// boils. A weak chip leaves the largest and the smallest drops out.
+fn beaten(at: vec2<f32>, seconds: f32, rain: f32, fine: f32) -> vec3<f32> {
+    let pours = smoothstep(0.3, 1.0, rain);
+    let first = drop(at, seconds, 0.3, 2.6);
+    let second = drop(at.yx + 17.3, seconds, 0.18, 3.4).yxz;
+    var hits = first * vec3(0.62, 0.62, 0.9) * rain + second * vec3(0.62, 0.62, 0.9) * pours;
+    if fine > 0.5 {
+        hits += drop(at * mat2x2(0.8, 0.6, -0.6, 0.8) + 5.1, seconds, 0.53, 1.7) * vec3(0.6, 0.6, 1.0) * pours;
+        hits += drop(at * mat2x2(0.6, -0.8, 0.8, 0.6) + 31.7, seconds, 0.16, 3.7) * vec3(0.5, 0.5, 0.8) * pours;
+    }
+    // Between the rings, short waves run against each other.
+    let boils = noise(at * 10.0 + vec2(3.1, 1.7) * seconds).yz + noise(at.yx * 13.0 - vec2(2.3, 3.9) * seconds).zy;
+    return vec3(hits.xy + boils * 0.05 * pours, min(hits.z, 1.0));
 }
 
 // Where the wind blows, along x and z: the way of the dust in `sky/moving.rs`.
@@ -91,6 +106,16 @@ fn overcast(ray: vec3<f32>, far: f32) -> f32 {
     let at = ray.xz / (max(ray.y, 0.0) + 0.3);
     let clouds = noise(at * 1.6 + 40.0).x * 0.6 + noise(at * 4.3 + 11.0).x * 0.4;
     return mix(1.0, 0.72 + 0.62 * smoothstep(0.25, 0.75, clouds), 1.0 - smoothstep(18.0, 40.0, far));
+}
+
+// The same light above water that a downpour beats: too rough to show more than the grey of the sky.
+fn blurred(above: vec3<f32>, rain: f32, far: f32) -> vec3<f32> {
+    return mix(above, sky_in(vec3(0.0, 0.3, 0.0)), smoothstep(0.3, 1.0, rain) * mix(0.25, 0.6, smoothstep(6.0, 30.0, far)));
+}
+
+// The colour of the drops that jump up from the water, in the light of the sky.
+fn spatter() -> vec3<f32> {
+    return sky_in(vec3(0.0)) * 1.25;
 }
 
 // The share of the light that the water mirrors. The flatter the look on it, the more.

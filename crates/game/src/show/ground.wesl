@@ -384,7 +384,8 @@ fn ground(place: vec2<f32>, wet: f32, worn: f32) -> vec4<f32> {
         color = mix(color, tar * shade, paved);
         leans = mix(leans, lies, paved);
         rough = mix(1.0, rough, paved);
-        drinks = mix(drinks, TAR_DRINKS, paved);
+        // Water runs over the edge, so it never ends there in a line.
+        drinks = mix(drinks, TAR_DRINKS, smoothstep(0.0, 1.6, edge + (broad.r - 0.5)));
         sticks *= 1.0 - paved;
         // Its edge stands above the earth.
         height = mix(height, 0.03, paved);

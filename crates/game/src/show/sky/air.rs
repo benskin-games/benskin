@@ -99,7 +99,7 @@ impl Air {
                 sunlight: 0.4,
                 sky_light: 1.6,
                 shadows: 0.0,
-                haze: 0.009,
+                haze: 0.0103,
                 low_clouds: 1.0,
                 high_clouds: 1.0,
                 storm: 1.0,

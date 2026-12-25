@@ -4,7 +4,6 @@ use bevy::{light::NotShadowCaster, prelude::*};
 
 use super::{Air, LATERITE_DUST, StreetLight};
 use crate::{
-    daylight::SKY_DAY,
     mirror::{Eye, not_mirrored},
     quality::QualityChoice,
     showers::Shower,
@@ -19,9 +18,9 @@ const RAIN: Shower = Shower {
     count: 50,
     tile: Vec3::new(8.0, 5.0, 8.0),
     layers: 2,
-    length: 0.7,
+    length: 0.95,
     width: 0.02,
-    velocity: Vec3::new(1.5, -13.0, 0.0),
+    velocity: Vec3::new(2.2, -14.0, 0.0),
 };
 /// Dust that the wind blows low across the street before the rain.
 const DUST: Shower = Shower {
@@ -32,6 +31,8 @@ const DUST: Shower = Shower {
     width: 0.03,
     velocity: Vec3::new(8.0, 0.0, 1.0),
 };
+/// Heavy rain is grey and almost white, not blue.
+const DROPS: Color = Color::srgb_u8(0xc3, 0xce, 0xd4);
 /// How far the strongest wind leans the rain over, in radians.
 const MOST_LEAN: f32 = 0.35;
 /// Nobody sees anything weaker than this, so it is not drawn.
@@ -55,7 +56,7 @@ pub(super) fn spawn_showers(
     mut meshes: ResMut<Assets<Mesh>>,
     mut materials: ResMut<Assets<InTheAir>>,
 ) {
-    let rain = Falling { shower: &RAIN, color: SKY_DAY, strength: |air| 0.45 * air.rain };
+    let rain = Falling { shower: &RAIN, color: DROPS, strength: |air| 0.42 * air.rain };
     let dust = Falling {
         shower: &DUST,
         color: LATERITE_DUST,
