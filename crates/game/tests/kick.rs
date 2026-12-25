@@ -16,7 +16,7 @@ use benskin::{
     purse::Purse,
 };
 use benskin_sim::{
-    chase::{Beast, Home, Phase},
+    chase::{Beast, Home, Nature, Phase},
     crossing::{self, Who},
     relief::Relief,
     riding::Handling,
@@ -75,7 +75,7 @@ fn place_of<Who: Component>(app: &mut App) -> Option<Vec3> {
 
 fn put(app: &mut App, beast: Beast, at: Vec3) {
     let shape = app.world().resource::<Shape>().clone();
-    let home = Home { beast, at: (at.x, at.z), towards: (0.0, 1.0) };
+    let home = Home { beast, at: (at.x, at.z), towards: (0.0, 1.0), nature: Nature::Cross };
     app.world_mut().spawn(chaser(&shape, home, 1, &[]));
 }
 
