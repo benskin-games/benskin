@@ -135,6 +135,7 @@ pub(super) fn plan(seed: u32) -> Plan {
         gates: vec![Gate::new(end, out[1], Region::FirstRoad)],
         kiosk: None,
         workshop: None,
+        hills: Vec::new(),
     }
 }
 
