@@ -4,7 +4,7 @@
 //! and loses patience.
 
 use avian3d::prelude::*;
-use benskin_sim::on_foot::{Push, next_velocity};
+use benskin_sim::on_foot::{Push, WALKING_SPEED, next_velocity};
 use bevy::{
     ecs::{query::QueryFilter, system::SystemParam},
     prelude::*,
@@ -15,6 +15,7 @@ use crate::{
     bike_motion::OnStand,
     busy::Busy,
     client::{self, Client},
+    climbing::{Climbs, hands_full},
     footing::Footing,
     ground::Shape,
     knock::Knocked,
@@ -40,6 +41,10 @@ const OVER_THE_GROUND: f32 = 0.35;
 const TURNING: f32 = 12.0;
 /// Slower than this, he keeps looking where he looked, in metres per second.
 const TURNS_FROM: f32 = 0.2;
+/// How fast he walks to his bike, for each metre that is left, per second.
+const COMES: f32 = 6.0;
+/// This near to the place where he gets on, he turns to the front of his bike, in metres.
+const TURNS_AT: f32 = 0.5;
 /// He is this far under the ground when he fell through it, in metres.
 const FELL_THROUGH: f32 = 0.6;
 
@@ -175,6 +180,7 @@ fn change_seat(
             let view = (-ahead.x).atan2(-ahead.z);
             commands.entity(bike).insert((OnStand, RigidBody::Static, LinearVelocity::ZERO));
             commands.spawn((
+                (Climbs::driver((bike, place), at, true), hands_full()),
                 Name::new("Driver on foot"),
                 OnFoot { view },
                 RigidBody::Dynamic,
@@ -184,29 +190,36 @@ fn change_seat(
                 LockedAxes::ROTATION_LOCKED,
                 Friction::ZERO.with_combine_rule(CoefficientCombine::Min),
                 Transform::from_translation(at).with_rotation(Quat::from_rotation_y(view)),
-                Visibility::default(),
+                Visibility::Hidden,
             ));
         }
         Some(Seat::GetOn) => {
-            if let Some((walker, ..)) = walker {
-                commands.entity(walker).despawn();
+            if let Some((walker, at, _)) = walker {
+                let climbs = Climbs::driver((bike, place), at.translation, false);
+                commands.entity(walker).insert((climbs, hands_full()));
             }
-            commands.entity(bike).remove::<OnStand>().insert(RigidBody::Dynamic);
         }
         None => {}
     }
 }
 
-type Walks = (&'static mut OnFoot, &'static mut Transform, &'static mut LinearVelocity, Has<Busy>);
+type Walks = (
+    &'static mut OnFoot,
+    &'static mut Transform,
+    &'static mut LinearVelocity,
+    Has<Busy>,
+    Option<&'static Climbs>,
+);
 
 pub(crate) fn walk(
     (time, shape, footing): (Res<Time>, Res<Shape>, Footing),
     steps: Res<Steps>,
     look: Option<Res<Look>>,
-    walker: Option<Single<Walks>>,
+    walker: Option<Single<Walks, Without<Bike>>>,
+    bike: Query<&Transform, With<Bike>>,
 ) {
     let Some(walker) = walker else { return };
-    let (mut driver, mut place, mut velocity, busy) = walker.into_inner();
+    let (mut driver, mut place, mut velocity, busy, climbs) = walker.into_inner();
     let push = if busy { Push::default() } else { steps.0 };
     let seconds = time.delta_secs();
     let view = push.turns(driver.view, seconds);
@@ -216,10 +229,23 @@ pub(crate) fn walk(
     // Looking around with the mouse also turns what is ahead.
     let looks = view - look.map_or(0.0, |look| look.aside());
     let grip = footing.now().grip(place.translation);
-    let (x, z) = next_velocity((velocity.x, velocity.z), push.velocity(looks), grip, seconds);
+    // He walks to the side of the bike by himself.
+    let to_the_bike = climbs.zip(bike.iter().next());
+    let way = to_the_bike.and_then(|(climbs, bike)| climbs.way(bike, place.translation));
+    let asked = match way {
+        Some(way) => (way * COMES).clamp_length_max(WALKING_SPEED).into(),
+        None => push.velocity(looks),
+    };
+    let (x, z) = next_velocity((velocity.x, velocity.z), asked, grip, seconds);
     velocity.0 = Vec3::new(x, velocity.y, z);
-    if x.hypot(z) > TURNS_FROM {
-        let ahead = Quat::from_rotation_y((-x).atan2(-z));
+    // Beside his bike, he already looks where it points.
+    let beside = to_the_bike.filter(|_| way.is_none_or(|way| way.length() < TURNS_AT));
+    let ahead = match beside {
+        Some((_, bike)) => Some(bike::heading(bike).xz()),
+        None => (x.hypot(z) > TURNS_FROM).then_some(Vec2::new(x, z)),
+    };
+    if let Some(ahead) = ahead {
+        let ahead = bike::looking(ahead);
         place.rotation = place.rotation.slerp(ahead, 1.0 - (-TURNING * seconds).exp());
     }
     let stands = standing(&shape, place.translation.x, place.translation.z);

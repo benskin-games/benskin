@@ -119,7 +119,7 @@ fn the_driver_on_foot_is_slower_on_wet_earth_and_slides_before_he_stops() {
         let mut app = street(is_wet);
         (0..32).for_each(|_| app.update());
         app.world_mut().write_message(ChangeSeat);
-        (0..2).for_each(|_| app.update());
+        (0..90).for_each(|_| app.update());
         app.insert_resource(Steps(Push { right: 0.0, ahead: 1.0 }));
         (0..96).for_each(|_| app.update());
         let (from, velocity) = moving::<With<OnFoot>>(&mut app);

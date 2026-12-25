@@ -11,6 +11,7 @@ use bevy::{ecs::system::SystemParam, mesh::skinning::SkinnedMesh, prelude::*};
 use crate::{
     bike::Bike,
     bike_view::Driver,
+    climbing::Climbs,
     ground::Shape,
     knock::Knocked,
     on_foot::{self, OnFoot},
@@ -272,14 +273,16 @@ fn smooth(share: f32) -> f32 {
 
 /// There is only one driver: on the bike, on foot, or in the air.
 pub(crate) fn hide_the_other(
-    walkers: Query<(), With<OnFoot>>,
+    walkers: Query<Option<&Climbs>, With<OnFoot>>,
     thrown: Query<(&Thrown, &Visibility), Without<Driver>>,
     mut drivers: Query<(Entity, &mut Visibility), With<Driver>>,
 ) {
     for (driver, mut look) in &mut drivers {
         let flies =
             thrown.iter().any(|(it, look)| it.seat == driver && *look != Visibility::Hidden);
-        let is_off = !walkers.is_empty() || flies;
+        // While he gets on or off, the one on the bike shows it.
+        let walks = |climbs: Option<&Climbs>| climbs.and_then(Climbs::share).is_none();
+        let is_off = walkers.iter().any(walks) || flies;
         look.set_if_neq(if is_off { Visibility::Hidden } else { Visibility::Inherited });
     }
 }
