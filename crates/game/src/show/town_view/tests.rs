@@ -10,10 +10,8 @@ use bevy::{
     winit::WinitPlugin,
 };
 
+use super::far::{FAR_WHEN_LIGHT, Region, middle_of};
 use super::*;
-use super::{
-    far::{FAR_WHEN_LIGHT, Region, middle_of},
-};
 use crate::{
     coats,
     ground::{Shape, Town},

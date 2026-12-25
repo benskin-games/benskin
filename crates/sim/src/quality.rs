@@ -16,11 +16,11 @@ pub enum Quality {
 /// Where the game runs, from the one that can draw the least.
 #[derive(Debug, Clone, Copy, PartialEq, Eq, PartialOrd, Ord)]
 pub enum Platform {
-    /// A browser on a phone or a tablet.
+    /// A browser, on a phone or on a computer.
     Browser,
     /// The Android or iPhone app.
     Phone,
-    /// A computer: the installed game, or a browser with a mouse.
+    /// The game installed on a computer.
     Computer,
 }
 
