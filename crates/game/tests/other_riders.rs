@@ -223,8 +223,10 @@ fn frames_stretched_out(levels: [QualityChoice; 2], new_level: u32) -> u32 {
         let is_there = models(&app, rider).iter().any(|it| it.1);
         after += u32::from(is_there && frame > new_level);
         if after == 10 {
-            let mut place = app.world_mut().get_mut::<Transform>(rider).unwrap();
-            place.translation = Vec3::new(1.5, place.translation.y, 2.0);
+            let place = app.world().get::<Transform>(rider).copied().unwrap_or_default();
+            let next_to_the_player =
+                place.with_translation(Vec3::new(1.5, place.translation.y, 2.0));
+            app.world_mut().entity_mut(rider).insert(next_to_the_player);
         }
         if after == 60 {
             break;
