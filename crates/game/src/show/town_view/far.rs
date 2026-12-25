@@ -27,7 +27,7 @@ use crate::{
 
 /// How far away the middle of such a part shows on the light levels, in metres. `town.rs` lets things
 /// go at about the same distance.
-pub(super) const FAR_WHEN_LIGHT: f32 = 185.0;
+pub(super) const FAR_WHEN_LIGHT: f32 = 170.0;
 /// The same on the lowest level of a computer, in metres. From here, the haze of a dry day takes nine
 /// tenths of what one sees, and each part costs a draw call.
 const FAR_IN_THE_HAZE: f32 = 700.0;
