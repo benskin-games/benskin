@@ -16,6 +16,9 @@ const HIGHEST_SUN: f32 = 40.5;
 /// The hour when the sun is gone and the moon takes its place in the sky.
 const SUN_TO_MOON: f32 = 18.5;
 
+/// From this hour, the sun that the player sees goes down faster than its light.
+const SINKS_FROM: f32 = 15.0;
+
 // The approved colours, from `style/palette.toml` in the `benskin-assets` repository.
 pub(crate) const SKY_DAY: Color = Color::srgb_u8(0x9e, 0xc7, 0xe0);
 const SKY_NIGHT: Color = Color::srgb_u8(0x1b, 0x23, 0x40);
@@ -30,6 +33,8 @@ pub struct Daylight {
     pub sky: LinearRgba,
     /// From the ground to the sun, or to the moon at night. Its length is 1.
     pub to_the_sun: Vec3,
+    /// From the player to where they see the sun or the moon. Its length is 1.
+    pub to_its_disc: Vec3,
     /// The colour of the sun or the moon.
     pub sun: LinearRgba,
     /// How bright the sun or the moon makes level ground.
@@ -161,6 +166,7 @@ impl Daylight {
         Self {
             sky: blend(from.sky, to.sky),
             to_the_sun: to_the_sun(hour),
+            to_its_disc: to_its_disc(hour),
             sun: blend(from.sun, to.sun),
             sunlight: mix(from.sunlight, to.sunlight),
             glow: blend(from.glow, to.glow),
@@ -208,6 +214,19 @@ fn to_the_sun(hour: f32) -> Vec3 {
     };
     let (aside, up) = (aside.to_radians(), up.to_radians());
     Vec3::new(aside.sin() * up.cos(), up.sin(), aside.cos() * up.cos())
+}
+
+/// Where the player sees the sun or the moon. In the evening the sun goes down behind the horizon,
+/// but its light stays a little higher: with light along the ground, all of the street would be in
+/// the shade.
+fn to_its_disc(hour: f32) -> Vec3 {
+    let light = to_the_sun(hour);
+    if !(SINKS_FROM..SUN_TO_MOON).contains(&hour) {
+        return light;
+    }
+    let share = (hour - SINKS_FROM) / (SUN_TO_MOON - SINKS_FROM);
+    let up = light.y.asin() + (-0.06 - light.y.asin()) * share * share;
+    (light.xz().normalize() * up.cos()).extend(up.sin()).xzy()
 }
 
 /// The hour that the player asked to start at, if any: `BENSKIN_HOUR=20` on a computer, or
@@ -277,6 +296,19 @@ mod tests {
     #[test]
     fn nothing_shines_when_the_moon_takes_the_place_of_the_sun() {
         assert_eq!(Daylight::at(SUN_TO_MOON).sunlight, 0.0);
+    }
+
+    #[test]
+    fn the_sun_goes_down_behind_the_horizon_without_a_jump() {
+        let evening: Vec<_> = hours()
+            .filter(|hour| (14.0..SUN_TO_MOON).contains(hour))
+            .map(|hour| Daylight::at(hour).to_its_disc)
+            .collect();
+        assert!(evening.iter().all(|way| (way.length() - 1.0).abs() < 1e-4));
+        assert!(evening.windows(2).all(|pair| pair[0].angle_between(pair[1]) < 0.01));
+        assert!(evening.last().unwrap().y < 0.0);
+        let at_eighteen = Daylight::at(18.0).to_its_disc.y;
+        assert!((0.02..0.2).contains(&at_eighteen), "{at_eighteen}");
     }
 
     #[test]

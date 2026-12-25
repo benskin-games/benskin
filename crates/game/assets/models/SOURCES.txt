@@ -66,9 +66,6 @@ building-veranda.glb                91315c775c63570b19370fce6be5e3f692ead085  CC
 building-villa.glb                  253200bc282a95a9c2d6e2fa94ac5508eccce33a  CC-BY-4.0  842681e3ce99411937b97fe3ce479ead7828913fb773de0d0f6660402296d074
 building-wall.glb                   91315c775c63570b19370fce6be5e3f692ead085  CC-BY-4.0  060710d7a44bb6ec0b9bea51dea8a66431c5937450fff50cbb6b725f4e303238
 building-water-tower.glb          95198048b0aae45d772115ff8114a6dff43ad2b6  CC-BY-4.0  7219f3fdc9edf5db3029d12fbfbe24fca831545bc070ae7137b2730db54f63df
-cloud-long.glb                      deae2dc358c4e4dcdf5f0f9cd8e4b8007f8fe22b  CC-BY-4.0  e6a39004b88a51ff651150eb61e8de3e663c5dd64d2307069e2a8d3ad15a03cb
-cloud-small.glb                     deae2dc358c4e4dcdf5f0f9cd8e4b8007f8fe22b  CC-BY-4.0  2648feda735364eaf690bfb6723dad48f96ad3373cf9eb37eda26ce9c5aa5866
-cloud-tall.glb                      deae2dc358c4e4dcdf5f0f9cd8e4b8007f8fe22b  CC-BY-4.0  36632a495d72a9637605f568341b2d591e2a5b270a0a715a7a1d36696ca42fd1
 crossing-camel-small.png          e957f2dbb88519d7814d8129c716b0f2c15affdd  CC-BY-4.0  da986d7cd8281875c83d6ba13f9edd3ead06394107313346cd338c33babe003e
 crossing-camel.glb                e957f2dbb88519d7814d8129c716b0f2c15affdd  CC-BY-4.0  29377952a6ab97244638872bb54bf380970fb4f1c15ee03186812c6169a40adf
 crossing-cat-small.png            e957f2dbb88519d7814d8129c716b0f2c15affdd  CC-BY-4.0  b0b9e3b226b896c0d23f6240601d8cbe8ca154b06610e04679e1d3902217b9df
@@ -158,6 +155,8 @@ passenger-late-student.glb          91315c775c63570b19370fce6be5e3f692ead085  CC
 passenger-market-trader-light.glb   91315c775c63570b19370fce6be5e3f692ead085  CC-BY-4.0  9629e8029ee1ac5b41be19c96d839dc382c1a0df1d932bb2e533f2498d7ebe0e
 passenger-market-trader-small.png   8bd2155094002628902d2b094d4a20865ab7fa44  CC-BY-4.0  a9b8ab4f480e3d25579c2435fde83f03f75b9510383570a0b10d2be64462c751
 passenger-market-trader.glb         91315c775c63570b19370fce6be5e3f692ead085  CC-BY-4.0  21652b80a5fb47a6950669ca46cde1909480ef55998b87803bc8495257baeaa5
+player-bike-light.glb             83f18719921fee03d460401e2e72ae48f6b1a033  CC-BY-4.0  5f921c2e769e025ac73e0f04c8f8eef489362da12ef586a470e9cc3c27769895
+player-bike.glb                   83f18719921fee03d460401e2e72ae48f6b1a033  CC-BY-4.0  3b50baf84bf0a3247f68278b3abbf9b9457d2221b6cbce0ee140ba4906e4e314
 prop-banana-plant.glb               253200bc282a95a9c2d6e2fa94ac5508eccce33a  CC-BY-4.0  8ff2a6728de2041cad4559690fbfea535af02055d19cfbc9e93537612382be35
 prop-barrier.glb                    7241a934e59ba2d324aed3f5b8ab702323e3f65f  CC-BY-4.0  b63bf69c45469200b03ec18d43934ac669987b3dca3c84bd3e76213044c08091
 prop-basket-peppers-light.glb       7241a934e59ba2d324aed3f5b8ab702323e3f65f  CC-BY-4.0  cb9dc04219ca9f1e08986f962402c8b57dc2e79e07f5caf35225e954ca80f0fe

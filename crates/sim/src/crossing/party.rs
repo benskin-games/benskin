@@ -6,7 +6,7 @@ use super::{
     Bike, Kind, NOTICE, Who,
     bike::{Path, STANDS},
 };
-use crate::traffic::ROAD_HALF_WIDTH;
+use crate::{slip, traffic::ROAD_HALF_WIDTH};
 
 /// How long before the next scare. One party is one scare, even with three pupils.
 const CALMS_DOWN: f32 = 3.0;
@@ -73,6 +73,8 @@ pub struct Party {
     pub(super) members: Vec<Member>,
     since_scare: f32,
     since_thought: f32,
+    /// Share of their pace at which they walk on this ground.
+    footing: f32,
 }
 
 impl Party {
@@ -100,6 +102,7 @@ impl Party {
             members: members.collect(),
             since_scare: CALMS_DOWN,
             since_thought: 0.0,
+            footing: 1.0,
         };
         let front = kind.front();
         for member in &mut party.members {
@@ -124,6 +127,12 @@ impl Party {
     #[must_use]
     pub fn faces(&self) -> Option<f32> {
         (!matches!(self.phase, Phase::Rests(_))).then_some(-self.side)
+    }
+
+    /// Tells them how much of the dry grip is left. With less, they walk more slowly. They still
+    /// jump aside as fast: nobody is ever hurt.
+    pub fn walks_on(&mut self, grip: f32) {
+        self.footing = slip::on_foot(grip);
     }
 
     /// An angry hen is after one of them: they all run to the other side. They still look before
@@ -201,7 +210,7 @@ impl Party {
         paths: &[Path],
         seconds: f32,
     ) {
-        let pace = member.who.pace() * member.hurry;
+        let pace = member.who.pace() * member.hurry * self.footing;
         let step = pace * seconds;
         let direction = -self.side;
         let Phase::Crosses(since) = self.phase else {

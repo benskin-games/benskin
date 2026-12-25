@@ -1,6 +1,5 @@
 //! What the player sees, hears and touches. It reads what moves in `play`, and never the other way around.
 
-pub mod bent_wheel;
 pub mod bike_joined;
 pub mod bike_view;
 pub(crate) mod bounce;
@@ -8,7 +7,6 @@ pub mod bumps_view;
 pub mod camera;
 pub mod cars_view;
 pub mod chase_view;
-pub mod clouds;
 pub mod coats;
 pub mod counter_page;
 pub mod crossing_view;

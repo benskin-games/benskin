@@ -6,7 +6,6 @@ use avian3d::prelude::{Collider, LinearVelocity, Position, RigidBody, TransformI
 use benskin::{
     SimulationPlugin,
     adapters::MemoryStore,
-    bent_wheel::BentWheelPlugin,
     bike::{Bike, Controls},
     camera::CameraMode,
     client::Client,
@@ -16,7 +15,7 @@ use benskin::{
     fullscreen::{Fullscreen, FullscreenPlugin},
     ground::Shape,
     headlamp::HeadlampSwitch,
-    hud::{HintWordsPlugin, HudPlugin},
+    hud::{BentWheelPlugin, HintWordsPlugin, HudPlugin},
     lamp_button::LampButtonPlugin,
     look::{Captured, LookPlugin, LookSettings},
     mini_map::{Found, MiniMapPlugin, Tool},
