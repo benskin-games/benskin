@@ -5,6 +5,10 @@ use std::{f32::consts::FRAC_PI_2, time::Duration};
 use benskin_sim::{checkpoint::Officer, quality::Level};
 use bevy::prelude::*;
 
+use super::clips::{
+    ANGER, CARRIED, CATCH_BREATH, DRINK, KNEEL, MEND, PAY, RIDE, SIT, SIT_ORDER, STEER, STOP_ORDER,
+    WAIT, WALLOW, WAVE,
+};
 use crate::{
     client::Passenger,
     neighbours::Neighbour,
@@ -20,37 +24,8 @@ const RUNS_FROM: f32 = 2.5;
 /// How large a zebu is, as a share of its file. The file is 1.18 m high at the shoulder, and the
 /// zebus of Cameroon are 1.3 to 1.5 m.
 pub(crate) const ZEBU: f32 = 1.15;
-/// A passenger calls a moto-taxi.
-const WAVE: &str = "wave";
-/// A passenger sits behind the driver. The time of this clip is how far the brakes throw them.
-pub(crate) const RIDE: &str = "ride";
-/// A passenger who ran bends down and breathes. Then they stay so.
-pub(crate) const CATCH_BREATH: &str = "catch_breath";
-/// An animal has its muzzle in the water.
-pub(crate) const DRINK: &str = "drink";
-/// The pig rolls in the mud. The clip starts and ends on its feet.
-pub(crate) const WALLOW: &str = "wallow";
 /// How long a head takes to go down to the water, or up again.
 pub(super) const HEAD_GOES_DOWN: Duration = Duration::from_millis(800);
-/// An officer stands, or sits, and holds a hand up for some seconds.
-pub(crate) const STOP_ORDER: &str = "stop_order";
-pub(crate) const SIT_ORDER: &str = "sit_order";
-/// Someone else holds the handlebar of a moto-taxi. The time of this clip is how far it turns.
-pub(crate) const STEER: &str = "steer";
-/// A goat lies on a lap.
-pub(crate) const CARRIED: &str = "carried";
-/// The driver counts the money and hands it over.
-pub(crate) const PAY: &str = "pay";
-/// The driver goes down on one knee.
-pub(crate) const KNEEL: &str = "repair_kneel";
-/// The driver mends the bike, on one knee.
-pub(crate) const MEND: &str = "repair";
-/// Someone sits on a chair.
-pub(crate) const SIT: &str = "sit";
-/// A seller throws her arms up.
-pub(crate) const ANGER: &str = "anger";
-/// Some passengers wait with their hands in front of them.
-pub(crate) const WAIT: &str = "wait_carry";
 
 /// A model that moves.
 #[derive(Component, Debug, Clone, Copy, PartialEq, Eq, Hash)]
@@ -187,18 +162,21 @@ impl Model {
         }
     }
 
-    /// Whether it has a light copy, with fewer triangles. The cart and the small things have
-    /// none, and the light levels never show the animals of [`strays`](crate::strays).
+    /// Whether it has a light copy, with fewer triangles. The driver and the small things
+    /// have none, and the light levels never show the animals of [`strays`](crate::strays).
     pub(super) fn has_a_light_copy(self) -> bool {
-        !matches!(self, Self::Handcart | Self::Driver | Self::Football | Self::Tyre)
+        !matches!(self, Self::Driver | Self::Football | Self::Tyre)
             && !matches!(self, Self::Cat | Self::Duck | Self::Egret | Self::Donkey | Self::Camel)
     }
 
     /// Its file on this level, among the assets of the game. The light levels show the light copies, and
-    /// the strong ones every small part of the police car.
+    /// the strong ones every small part of the police car and of the
+    /// handcart.
     #[must_use]
     pub fn file_on(self, level: Option<Level>) -> String {
-        if self == Self::PoliceCar && level.is_some_and(|it| it >= Level::Strong) {
+        if matches!(self, Self::PoliceCar | Self::Handcart)
+            && level.is_some_and(|it| it >= Level::Strong)
+        {
             return format!("models/{}-fine.glb", self.name());
         }
         let is_light = level.is_some_and(Level::is_light) && self.has_a_light_copy();
@@ -209,8 +187,9 @@ impl Model {
     pub(super) fn coats(self) -> &'static [&'static str] {
         match self {
             Self::Zebu => &["models/zebu-brown-small.png", "models/zebu-black-small.png"],
-            // Its light copy has no texture of its own.
+            // Only the middle one of their three files has a texture.
             Self::PoliceCar => &["models/prop-police-car.glb#Texture0"],
+            Self::Handcart => &["models/handcart.glb#Texture0"],
             Self::Officer(who) => match who {
                 Officer::Honest => &[
                     "models/uniform-honest-gendarme-small.png",
@@ -230,6 +209,15 @@ impl Model {
             },
             Self::Worker(who) => who.coats(),
             _ => &[],
+        }
+    }
+
+    /// The picture that says how smooth each place is and whether it is a metal, when its other files have none.
+    pub(super) fn shine(self) -> Option<&'static str> {
+        match self {
+            Self::PoliceCar => Some("models/prop-police-car.glb#Texture1"),
+            Self::Handcart => Some("models/handcart.glb#Texture1"),
+            _ => None,
         }
     }
 
