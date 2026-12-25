@@ -2,7 +2,8 @@
 
 The game gives every model the same light and the same finish. A new model gets them without any
 work, as long as its file follows the rules below. The code is in `finish.rs`, `soup/finish.rs`,
-`smooth.rs`, `round.rs`, `shade.rs` and `patch.rs`, in `crates/game/src/show`.
+`smooth.rs`, `round.rs`, `shade.rs` and `patch.rs`, in `crates/game/src/show`. The detail of the
+houses is in `soup/dress` and `town_look/dress.rs`.
 
 ## What the game adds
 
@@ -13,11 +14,30 @@ The [level](quality.md) decides which details show.
 | Soft light over round shapes, and sharp edges on boxes | Every level | All |
 | Shade in corners, under roofs and at the foot of walls | Every level. Finer from Medium up | Buildings, stalls, poles |
 | A dark patch on the ground under it | Every level | All that stand on the street |
-| Relief: ribs and rust on sheets, grain in wood, stains on walls and concrete | Medium and up | Buildings, stalls, poles |
+| Relief: rust on sheets, grain in wood, joints between bricks, blocks and tiles, stains and lost plaster on walls | Medium and up | Buildings, stalls, poles |
+| Glass that shows the sky or the street | Every level | Buildings |
+| Houses up close: see below | Medium and up | Buildings |
 | Rounder shapes: more triangles, on round parts only | Strong and up | All |
 
-The resource `ModelDetail` turns the last two on or off, whatever the level. The game draws the
+The resource `ModelDetail` turns the relief and the rounder shapes on or off, whatever the level. The game draws the
 relief with numbers, not with pictures: it takes no download and no memory.
+
+## Houses up close
+
+The files of the houses are simple, so that phones can draw them. From Medium up, the game adds the
+detail when it loads a house. It finds the places by the shape and the colour of the boxes.
+
+| The file has | The game adds |
+|---|---|
+| Thin grey or rusty boxes that slope | Ribs, a board and the ends of the beams under the edge, a board at each end |
+| A dark upright box as large as a window | A frame, a sill, glass, and for some houses bars and a small concrete roof |
+| A dark upright box as large as a door | A frame, a step, and for some houses a curtain or sliding glass |
+| A painted upright box as large as a door | A frame, a handle and hinges |
+| A narrow painted upright box | The slats of a shutter |
+| Two long slopes of a closed roof | A cap over their edge |
+
+`dress_of` in `town_look/dress.rs` says what each house gets: the kind of glass, bars, a curtain, a
+meter, pipes, coolers, a dish. A house that it does not name gets only the detail of its roof.
 
 ## What a model file needs
 
@@ -27,7 +47,9 @@ relief with numbers, not with pictures: it takes no download and no memory.
 | No side of a round part turns more than 50 degrees from the next one | A sharper turn stays an edge |
 | A part with smooth normals in its file keeps them | The file may round what turns further, such as a fruit |
 | Each part of a building is a closed shape of its own | The game finds out what each part is made of |
-| Sheets are grey, or grey with some blue. Boards are brown and narrower than 60 cm.  A sheet whose file has ribs gets rust, but no second set of ribs | The colour picks the relief |
+| Sheets are grey, or grey with some blue. Boards are brown and narrower than 60 cm. Narrow green parts are leaves. Bricks and tiles are the red of burnt earth. Glass is the blue grey of `#7796a8` | The colour picks the relief |
+| A sheet whose file has ribs gets rust, but no second set of ribs | The game counts its narrow sides |
+| A window or a door is one box, not more than 15 cm thick, that stands out of the wall | The game finds it by its size |
 | No light and no shade in the texture | The game adds both, and they move with the sun |
 
 ## Plants
@@ -56,7 +78,7 @@ stands on the ground, and its triangles at each step.
 
 `weeds.rs` puts the tufts of grass, the weeds and the flowers beside the roads. They use the same
 picture and the same material. From the Medium level up, a second layer of thick short grass stands
-around the camera. It reaches 18 m on Medium, 26 m on Strong and 34 m on Full.
+around the camera. It reaches 18 m on Medium, 27 m on Strong and 35 m on Full.
 
 `room.rs` keeps plants out of other things. A tree turns, or stays smaller, where a branch would go
 through a wall. Grass leaves out the ground of buildings, vehicles and other solid things.

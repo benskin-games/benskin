@@ -37,11 +37,11 @@ fn most(level: Level) -> usize {
 #[test]
 fn the_plants_stay_inside_the_budget_of_each_level() {
     for (level, limit) in [
-        (Level::Least, 2_000),
-        (Level::Light, 2_500),
-        (Level::Medium, 60_000),
-        (Level::Strong, 160_000),
-        (Level::Full, 240_000),
+        (Level::Least, 3_000),
+        (Level::Light, 3_750),
+        (Level::Medium, 90_000),
+        (Level::Strong, 195_000),
+        (Level::Full, 360_000),
     ] {
         let most = most(level);
         println!("{level:?}: {most} triangles of plants all around");

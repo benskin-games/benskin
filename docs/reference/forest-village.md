@@ -31,8 +31,8 @@ in place of two ruts, and never any asphalt. Its two kinds of `Life` are new:
 | `Forest` | No house. Trees and bushes stand close to the path |
 
 A bridge comes by itself where a path crosses a river, and it is only 1.6 metres wide between its
-rails. A path goes straight on for 19 metres on both sides of the middle of a river, so that nobody
-has to turn on the planks.
+rails. A path goes straight on for 19 metres on both sides of a river, so nobody turns on the
+planks.
 
 ## The forest
 

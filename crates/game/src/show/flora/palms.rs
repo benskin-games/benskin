@@ -28,9 +28,9 @@ pub(super) fn paint(cell: Cell, red: f32, green: f32, blue: f32) -> Paint {
 /// How many pieces a leaf has, and whether it is folded along its middle.
 fn pieces(detail: Detail) -> (u8, bool) {
     match detail {
-        Detail::Best => (7, true),
-        Detail::Good => (5, true),
-        Detail::Some => (3, false),
+        Detail::Best => (10, true),
+        Detail::Good => (8, true),
+        Detail::Some => (4, false),
         Detail::Far => (2, false),
     }
 }
@@ -38,9 +38,9 @@ fn pieces(detail: Detail) -> (u8, bool) {
 /// How many sides a stem has.
 pub(super) fn sides(detail: Detail) -> u8 {
     match detail {
-        Detail::Best => 10,
-        Detail::Good => 7,
-        Detail::Some => 4,
+        Detail::Best => 14,
+        Detail::Good => 10,
+        Detail::Some => 6,
         Detail::Far => 3,
     }
 }
@@ -129,9 +129,9 @@ fn bent_trunk(high: f32, leans: f32, radius: f32, steps: u8) -> Vec<(Vec3, f32)>
 
 pub(super) fn trunk_steps(detail: Detail) -> u8 {
     match detail {
-        Detail::Best => 7,
-        Detail::Good => 5,
-        Detail::Some => 2,
+        Detail::Best => 10,
+        Detail::Good => 8,
+        Detail::Some => 3,
         Detail::Far => 1,
     }
 }
@@ -176,7 +176,7 @@ pub(super) fn coconut(plant: &mut Plant, detail: Detail, rng: &mut Rng) {
                 top + Vec3::new(turn.x * 0.2, -0.16 - 0.07 * f32::from(number % 3), turn.y * 0.2);
             let husk = if number % 3 == 0 { [1.3, 1.0, 0.7] } else { [0.95, 1.05, 0.7] };
             let husk = Paint { cell: Cell::Stem, color: husk.into() };
-            plant.ball(at, Vec3::new(0.1, 0.125, 0.1), 7, husk, [0.6, 0.95]);
+            plant.ball(at, Vec3::new(0.1, 0.125, 0.1), 9, husk, [0.6, 0.95]);
         }
     }
 }
@@ -206,7 +206,7 @@ pub(super) fn banana(plant: &mut Plant, detail: Detail, rng: &mut Rng) {
             (foot + Vec3::Y * high * 0.5, 0.11 * size),
             (foot + Vec3::Y * high, 0.075 * size),
         ];
-        plant.stem(&path, sides(detail).min(8), paint(Cell::Stem, 1.0, 0.95, 0.85));
+        plant.stem(&path, sides(detail).min(12), paint(Cell::Stem, 1.0, 0.95, 0.85));
         let leaves = Rosette {
             count: 8,
             long: 1.75 * size,
@@ -223,7 +223,7 @@ pub(super) fn banana(plant: &mut Plant, detail: Detail, rng: &mut Rng) {
 /// Leaves that stand side by side, like a fan.
 pub(super) fn traveller(plant: &mut Plant, detail: Detail, rng: &mut Rng) {
     let path = [(Vec3::NEG_Y * 0.1, 0.19), (Vec3::Y * 0.45, 0.15), (Vec3::Y * 0.95, 0.13)];
-    plant.stem(&path, sides(detail).min(8), paint(Cell::PalmBark, 0.95, 0.9, 0.82));
+    plant.stem(&path, sides(detail).min(12), paint(Cell::PalmBark, 0.95, 0.9, 0.82));
     let count = if detail == Detail::Far { 9 } else { 15u8 };
     for number in 0..count {
         let share = f32::from(number) / f32::from(count - 1) * 2.0 - 1.0;
@@ -237,7 +237,7 @@ pub(super) fn traveller(plant: &mut Plant, detail: Detail, rng: &mut Rng) {
         let blade =
             Strip { paint: Paint { cell: Cell::Banana, color }, wide: 0.46, fold: Some(0.35) };
         // It turns its upper side to the middle of the fan, and hangs a little outwards.
-        let steps = pieces(detail).0.min(5);
+        let steps = pieces(detail).0.min(8);
         let mut at = end;
         let mut places = vec![at];
         for step in 0..steps {
@@ -254,7 +254,7 @@ pub(super) fn traveller(plant: &mut Plant, detail: Detail, rng: &mut Rng) {
 /// A bare stem, with leaves like hands at its top and fruit under them.
 pub(super) fn papaya(plant: &mut Plant, detail: Detail, rng: &mut Rng) {
     let trunk = bent_trunk(3.0, 0.06, 0.09, trunk_steps(detail));
-    plant.stem(&trunk, sides(detail).min(8), paint(Cell::PalmBark, 1.08, 1.12, 0.95));
+    plant.stem(&trunk, sides(detail).min(12), paint(Cell::PalmBark, 1.08, 1.12, 0.95));
     let top = Vec3::new(0.06, 3.0, 0.0);
     let count = if detail == Detail::Far { 9 } else { 18u8 };
     for number in 0..count {
@@ -288,7 +288,7 @@ pub(super) fn papaya(plant: &mut Plant, detail: Detail, rng: &mut Rng) {
             let at = top + Vec3::new(turn.x * 0.13, -low, turn.y * 0.13);
             let color = if number > 6 { [1.7, 1.15, 0.5] } else { [0.95, 1.05, 0.75] };
             let skin = Paint { cell: Cell::Stem, color: color.into() };
-            plant.ball(at, Vec3::new(0.075, 0.125, 0.075), 6, skin, [0.75, 1.0]);
+            plant.ball(at, Vec3::new(0.075, 0.125, 0.075), 9, skin, [0.75, 1.0]);
         }
     }
 }

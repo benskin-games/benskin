@@ -65,7 +65,7 @@ struct Scene {
     night: f32,
     market: f32,
     rain: f32,
-    /// Rain that the player can see coming.
+    /// The wind before a rain and in its first minute.
     gusts: f32,
 }
 
@@ -74,17 +74,19 @@ type Tone = (f32, f32);
 
 impl Scene {
     fn of(speed: f32, throttle: f32, hour: f32, day: &Day, market: f32) -> Self {
-        let speed = (speed.abs() / TOP_SPEED).min(1.0);
+        // Faster than the usual top speed, with the turbo, only the engine is heard to turn faster.
+        let share = speed.abs() / TOP_SPEED;
+        let speed = share.min(1.0);
         let throttle = throttle.max(0.0);
         let is_rain = |weather| f32::from(u8::from(weather == Some(Weather::Rain)));
         Self {
-            revs: speed * FROM_SPEED + throttle * (1.0 - FROM_SPEED),
+            revs: share * FROM_SPEED + throttle * (1.0 - FROM_SPEED),
             throttle,
             speed,
             night: ((hour - EVENING.0) / (EVENING.1 - EVENING.0)).clamp(0.0, 1.0),
             market,
             rain: is_rain(Some(day.weather())),
-            gusts: is_rain(day.coming()),
+            gusts: day.wind(),
         }
     }
 
@@ -252,7 +254,7 @@ fn listen(
 
 #[cfg(test)]
 mod tests {
-    use benskin_sim::weather::Sky;
+    use benskin_sim::{turbo, weather::Sky};
 
     use super::*;
 
@@ -268,6 +270,7 @@ mod tests {
         };
         assert!((turns(0.0, 0.0) - IDLE).abs() < 1.0);
         assert!((turns(TOP_SPEED, 1.0) - FASTEST).abs() < 1.0);
+        assert!(turns(turbo::TOP_SPEED, 1.0) > 1.1 * FASTEST, "the turbo is heard");
         assert!(turns(0.0, 1.0) > turns(0.0, 0.0), "the throttle alone is heard");
         assert!(turns(7.0, 1.0) < turns(12.0, 1.0));
     }

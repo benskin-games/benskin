@@ -12,7 +12,7 @@ use crate::vehicle_look;
 
 impl Look {
     /// Whether anybody would miss it from far. The goods in front of a shop are too small, and the
-    /// bent post of a lamp is too thin.
+    /// posts of lamps and wires are too thin. A pole can fall too, so it is in no mesh of the far town.
     pub(crate) fn shows_from_afar(self) -> bool {
         !matches!(
             self,
@@ -21,6 +21,7 @@ impl Look {
                 | Self::Beside(_)
                 | Self::Object(
                     ObjectKind::BrokenLamp
+                        | ObjectKind::PowerPole
                         | ObjectKind::WashingLine
                         | ObjectKind::CookingPot
                         | ObjectKind::RoadSign
@@ -37,15 +38,15 @@ impl Look {
     pub(crate) fn most_from_afar(self) -> [usize; 2] {
         match self {
             // No light level shows it.
-            Self::Tree(_) => [600, 160],
-            Self::Beside(Clutter::Bougainvillea) => [140, 32],
+            Self::Tree(_) => [900, 240],
+            Self::Beside(Clutter::Bougainvillea) => [210, 48],
             Self::Beside(_) => [400, 16],
             // Without most of its leaves, a palm is a post.
-            Self::Object(ObjectKind::Palm) => [320, 100],
-            Self::Object(ObjectKind::BananaPlant) => [284, 84],
-            Self::Object(ObjectKind::LargeTree) => [222, 72],
-            Self::Object(ObjectKind::SmallTree) => [86, 48],
-            Self::Object(ObjectKind::Bush) => [60, 24],
+            Self::Object(ObjectKind::Palm) => [480, 150],
+            Self::Object(ObjectKind::BananaPlant) => [426, 126],
+            Self::Object(ObjectKind::LargeTree) => [333, 108],
+            Self::Object(ObjectKind::SmallTree) => [130, 72],
+            Self::Object(ObjectKind::Bush) => [100, 36],
             // This look replaces the whole one on the light levels: see `reach`.
             Self::Building(BuildingKind::Villa, 2..) => [560, 30],
             // The leaves of its gate are small parts.
@@ -187,6 +188,23 @@ impl Look {
             (BuildingKind::Goods, _) => const { &[Vec3::new(1.1, 1.7, 0.2)] },
             _ => &[],
         }
+    }
+
+    /// The middle of each fire that this place cooks on after dark, in the space of its `parts`.
+    pub(crate) fn fires(self) -> Vec<Vec3> {
+        let flame = |part: Part| {
+            let Part::Model(name, place) = part else { return None };
+            // The height of its coals or of its flames, in metres.
+            let height = match name {
+                "prop-grill" => 0.86,
+                "prop-food-soya" => 0.64,
+                "prop-food-braise" => 0.32,
+                "prop-food-beignet-fire" | "prop-cooking-fire" => 0.12,
+                _ => return None,
+            };
+            Some(place * (Vec3::Y * height))
+        };
+        self.parts().into_iter().filter_map(flame).collect()
     }
 
     /// The parasol that a bulb hangs under. Its cloth lets the light through.

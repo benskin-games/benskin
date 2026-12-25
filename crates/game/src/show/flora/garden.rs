@@ -15,12 +15,12 @@ use super::{
 /// High canes that bend outwards, with leaves on their upper half.
 pub(super) fn bamboo(plant: &mut Plant, detail: Detail, rng: &mut Rng) {
     let (canes, twigs, larger) = match detail {
-        Detail::Best => (20u8, 16u8, 1.0),
-        Detail::Good => (16, 9, 1.3),
-        Detail::Some => (9, 5, 2.0),
+        Detail::Best => (24u8, 20u8, 0.95),
+        Detail::Good => (20, 11, 1.2),
+        Detail::Some => (11, 6, 1.75),
         Detail::Far => (5, 3, 3.0),
     };
-    let steps = trunk_steps(detail).min(5);
+    let steps = trunk_steps(detail).min(8);
     for number in 0..canes {
         let turn = Vec2::from_angle(f32::from(number) * 2.4);
         let share = ((f32::from(number) + 0.5) / f32::from(canes)).sqrt();
@@ -42,7 +42,7 @@ pub(super) fn bamboo(plant: &mut Plant, detail: Detail, rng: &mut Rng) {
         let old = Vec3::new(1.25, 1.05, 0.8).lerp(Vec3::new(0.9, 1.05, 0.8), rng.f32());
         plant.stem(
             &path,
-            if detail == Detail::Best { 5 } else { 3 },
+            if detail == Detail::Best { 7 } else { 3 },
             Paint { cell: Cell::Stem, color: old },
         );
         for twig in 0..twigs {
@@ -72,8 +72,8 @@ pub(super) fn bamboo(plant: &mut Plant, detail: Detail, rng: &mut Rng) {
 pub(super) fn maize(plant: &mut Plant, detail: Detail, rng: &mut Rng) {
     let (rows, blades) = match detail {
         Detail::Best => (4u8, 8u8),
-        Detail::Good => (4, 6),
-        Detail::Some => (3, 4),
+        Detail::Good => (4, 7),
+        Detail::Some => (4, 4),
         Detail::Far => (2, 3),
     };
     let apart = 1.9 / f32::from(rows);
@@ -116,10 +116,10 @@ pub(super) fn maize(plant: &mut Plant, detail: Detail, rng: &mut Rng) {
 /// Large leaves like hearts, each on its own stalk.
 pub(super) fn cocoyam(plant: &mut Plant, detail: Detail, rng: &mut Rng) {
     let count = match detail {
-        Detail::Best => 26u8,
-        Detail::Good => 20,
-        Detail::Some => 13,
-        Detail::Far => 7,
+        Detail::Best => 38u8,
+        Detail::Good => 30,
+        Detail::Some => 19,
+        Detail::Far => 10,
     };
     for number in 0..count {
         let share = ((f32::from(number) + 0.5) / f32::from(count)).sqrt();

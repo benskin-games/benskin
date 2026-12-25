@@ -8,7 +8,7 @@ use super::{
 use crate::warnings;
 
 /// From the middle of a street to a power pole.
-const POLE_ASIDE: f32 = 6.6;
+pub(crate) const POLE_ASIDE: f32 = 6.6;
 /// From one power pole to the next.
 const POLE_SPACING: f32 = 38.0;
 /// How far from a street plants grow.
@@ -238,15 +238,22 @@ impl Street {
         Vehicle { kind, area, towards, variant: 0 }
     }
 
-    /// Power poles on one side of a street without lamps. In a street of traders, some lamps are
-    /// left on the other side, broken. A large sign stands where a good road begins.
+    /// Whether power poles stand along it, on its right side. The cables of the heavy axis and of the
+    /// housing estate are under the ground, and no cable reaches a village with only paths.
+    #[must_use]
+    pub fn has_poles(&self) -> bool {
+        !matches!(self.life, Life::Axis | Life::Estate) && !self.is_path()
+    }
+
+    /// Power poles on one side of most streets. In a street of traders, some lamps are left on the
+    /// other side, broken. A large sign stands where a good road begins.
     pub(super) fn poles_and_signs(&self) -> Vec<Object> {
         let mut objects = Vec::new();
         let mut add = |kind, side: f32, along: f32, across: f32| {
             let at = self.place(side, along, across);
             objects.push(Object { kind, at, towards: self.towards(side) });
         };
-        if !self.has_lamps() && !self.is_path() {
+        if self.has_poles() {
             let count = (self.length() / POLE_SPACING) as u16;
             for number in 0..count {
                 let along = (f32::from(number) + 0.5) * POLE_SPACING;

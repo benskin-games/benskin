@@ -10,10 +10,12 @@ use bevy::prelude::*;
 use crate::{lamps, parts, vehicle_look, wares};
 
 mod clutter;
+mod dress;
 mod light;
 mod models;
 mod trees;
 
+pub(crate) use dress::dress_of;
 use models::unfinished;
 pub use trees::Tree;
 
