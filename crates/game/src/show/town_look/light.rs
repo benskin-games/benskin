@@ -11,7 +11,7 @@ use crate::vehicle_look;
 
 impl Look {
     /// Whether anybody would miss it from far. The goods in front of a shop are too small, and the
-    /// bent post of a lamp is too thin.
+    /// posts of lamps and wires are too thin. A pole can fall too, so it is in no mesh of the far town.
     pub(crate) fn shows_from_afar(self) -> bool {
         !matches!(
             self,
@@ -20,6 +20,7 @@ impl Look {
                 | Self::Beside(_)
                 | Self::Object(
                     ObjectKind::BrokenLamp
+                        | ObjectKind::PowerPole
                         | ObjectKind::WashingLine
                         | ObjectKind::CookingPot
                         | ObjectKind::RoadSign

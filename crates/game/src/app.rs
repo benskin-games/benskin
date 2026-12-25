@@ -12,6 +12,7 @@ use bevy::{
 use crate::{
     adapters::platform_store,
     add_game_plugins,
+    bike_plate::BikePlatePlugin,
     bindings::BindingsPlugin,
     counter_page::CounterPagePlugin,
     daylight,
@@ -99,6 +100,7 @@ pub fn main() -> AppExit {
     if let Some(hour) = daylight::asked_hour() {
         app.insert_resource(FirstHour(hour));
     }
+    app.add_plugins(BikePlatePlugin);
     app.run()
 }
 
