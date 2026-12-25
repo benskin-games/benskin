@@ -19,9 +19,9 @@ pub const SWAP_THUMBS: KeyCode = KeyCode::F2;
 pub const LOOK_SPEED: KeyCode = KeyCode::F3;
 /// Turns looking up and down upside down.
 pub const LOOK_UPSIDE_DOWN: KeyCode = KeyCode::F4;
-/// Skips to the next change of weather, in a build for the team.
+/// Skips to the next change of weather, in `just demo`.
 pub const NEXT_WEATHER: KeyCode = KeyCode::KeyN;
-/// Skips one hour, in a build for the team.
+/// Skips one hour, in `just demo`.
 pub const NEXT_HOUR: KeyCode = KeyCode::KeyH;
 
 /// What this key always does.
@@ -31,8 +31,8 @@ pub(crate) fn job(key: KeyCode, language: Language) -> Option<&'static str> {
         SWAP_THUMBS => ("Pouces", "Thumbs"),
         LOOK_SPEED => ("Vitesse du regard", "Look speed"),
         LOOK_UPSIDE_DOWN => ("Haut et bas", "Up and down"),
-        NEXT_WEATHER if cfg!(debug_assertions) => ("Météo", "Weather"),
-        NEXT_HOUR if cfg!(debug_assertions) => ("Heure", "Hour"),
+        NEXT_WEATHER if cfg!(feature = "demo") => ("Météo", "Weather"),
+        NEXT_HOUR if cfg!(feature = "demo") => ("Heure", "Hour"),
         _ => return None,
     };
     Some(in_language(language, french, english))

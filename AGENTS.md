@@ -28,5 +28,6 @@ Rules of this repository that override the skills:
 
 - `just check`: what CI runs.
 - `just play`: play on this computer.
+- `just demo`: [start at one thing to try](docs/how-to/try-one-thing.md).
 - `just ride 5000`: compare how simulated riders earn.
 - [Layout](docs/reference/layout.md)
