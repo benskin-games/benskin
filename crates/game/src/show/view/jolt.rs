@@ -1,5 +1,7 @@
-//! What a crash does to the picture: it stands still for a blink, and the camera shakes. The shake
-//! grows with the square of the hit, so a small touch hardly moves it.
+//! What a crash does to the picture: the camera shakes. The shake grows with the square of the hit, so
+//! a small touch hardly moves it.
+//!
+//! The game never slows down or stops for a hit: everyone would seem to react too late.
 
 use bevy::prelude::*;
 
@@ -13,17 +15,12 @@ const CALMS: f32 = 1.9;
 const TURNS: Vec3 = Vec3::new(0.035, 0.03, 0.045);
 /// How fast it shakes, in radians per second. The three never swing together.
 const SWINGS: Vec3 = Vec3::new(61.0, 47.0, 53.0);
-/// How long the picture stands still after a fall, in real seconds.
-const BLINK: f32 = 0.07;
-/// How slow the game then is: not 0, which means a pause.
-const SLOW: f32 = 0.06;
 
 /// How much the camera shakes, from 0 to 1.
 #[derive(Resource, Debug, Clone, Copy, Default, PartialEq)]
 pub(crate) struct Jolt {
     shakes: f32,
     seconds: f32,
-    blink: f32,
 }
 
 impl Jolt {
@@ -46,7 +43,7 @@ impl Jolt {
 
 /// Before the camera moves.
 pub(super) fn feel(
-    (real, mut ride): (Res<Time<Real>>, ResMut<Time<Virtual>>),
+    (real, ride): (Res<Time<Real>>, Res<Time<Virtual>>),
     knocked: Query<&Knocked, (With<Bike>, Added<Knocked>)>,
     mut jolt: ResMut<Jolt>,
 ) {
@@ -54,8 +51,6 @@ pub(super) fn feel(
         return;
     }
     let seconds = real.delta_secs().min(ride.max_delta().as_secs_f32());
-    let before = jolt.blink;
-    jolt.blink = (jolt.blink - seconds).max(0.0);
     if !jolt.is_over() {
         jolt.shakes = (jolt.shakes - CALMS * seconds).max(0.0);
         jolt.seconds += seconds;
@@ -63,12 +58,6 @@ pub(super) fn feel(
     for knocked in &knocked {
         jolt.shakes = jolt.shakes.max(Jolt::after(knocked.shock.lost()));
         jolt.seconds = 0.0;
-        if knocked.shock.falls() {
-            jolt.blink = BLINK;
-        }
-    }
-    if (before > 0.0) != (jolt.blink > 0.0) {
-        ride.set_relative_speed(if jolt.blink > 0.0 { SLOW } else { 1.0 });
     }
 }
 
@@ -78,8 +67,7 @@ mod tests {
 
     fn widest(lost: f32) -> f32 {
         let turned = |step: u8| {
-            let jolt =
-                Jolt { shakes: Jolt::after(lost), seconds: f32::from(step) / 60.0, blink: 0.0 };
+            let jolt = Jolt { shakes: Jolt::after(lost), seconds: f32::from(step) / 60.0 };
             jolt.turn().angle_between(Quat::IDENTITY)
         };
         (0..60).map(turned).fold(0.0, f32::max)
