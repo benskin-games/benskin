@@ -76,6 +76,15 @@ test("one triangle or draw call too many fails, even without a graphics chip", (
   assert.equal(gate({ ...drawn, draw_calls: { worst: 101 } }, quiet).status, 1);
 });
 
+test("a count must hold in the busiest ride, and not only in the best one", () => {
+  const busy = { ...drawn, triangles: { worst: 60001 } };
+  for (const runs of [[drawn, busy], [busy, drawn]]) {
+    const { status, row } = gate(...runs, quiet);
+    assert.equal(status, 1);
+    assert.match(row("Triangles, most, phone"), /60001.*OVER/);
+  }
+});
+
 test("each platform has its own limit, and none may be missing", () => {
   const [browser, computer] = others;
   const over = gateOnly(drawn, quiet, { ...browser, triangles: { worst: 50001 } }, computer);

@@ -6,7 +6,7 @@
 use benskin_sim::weather::Weather;
 use bevy::prelude::*;
 
-use crate::{bike::Bike, cars::Car, daylight::Daylight, riders::OtherRider, weather::Day};
+use crate::{bike::Bike, cars::Car, daylight::Daylight, riders::TaxiLook, weather::Day};
 
 /// How far the street lamps are turned up when night falls for a driver, from 0 to 1.
 const NIGHT_FALLS: f32 = 0.3;
@@ -67,10 +67,10 @@ fn flip(mut flips: MessageReader<Flip>, mut bikes: Query<&mut HeadlampSwitch, Wi
     }
 }
 
-fn others_switch(day: Res<Day>, mut riders: Query<(&OtherRider, &mut HeadlampSwitch)>) {
+fn others_switch(day: Res<Day>, mut riders: Query<(&TaxiLook, &mut HeadlampSwitch)>) {
     let needed = is_needed(&day);
     for (rider, mut switch) in &mut riders {
-        switch.set_if_neq(HeadlampSwitch(needed && has_a_lamp(rider.number())));
+        switch.set_if_neq(HeadlampSwitch(needed && has_a_lamp(rider.number)));
     }
 }
 

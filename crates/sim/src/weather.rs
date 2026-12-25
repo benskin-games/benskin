@@ -342,6 +342,10 @@ mod tests {
             detour: 40,
             park: 0,
             new_bike: 0,
+            search: 50,
+            lights_near: 20,
+            lights_far: 75,
+            robbery: 60,
             shortcut: 10,
             turn_back: 15,
         };

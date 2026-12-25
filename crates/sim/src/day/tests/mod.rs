@@ -4,6 +4,7 @@ use crate::{checkpoint::Response, comfort::Mood};
 mod money;
 mod second;
 mod shortcuts;
+mod strangers;
 mod theft;
 mod weather;
 

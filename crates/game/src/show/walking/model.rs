@@ -161,6 +161,8 @@ impl Model {
                 Passenger::Businesswoman => "passenger-businesswoman",
                 Passenger::Groom => "passenger-groom",
                 Passenger::GoatOwner => "passenger-goat-owner",
+                Passenger::ManInCap => "bandit-cap-disguised",
+                Passenger::ManInOpenShirt => "bandit-shirt-disguised",
             },
             Self::Pedestrian(who) => who.name(),
             Self::Officer(who) => match who {
@@ -180,7 +182,7 @@ impl Model {
 
     /// Whether it has a light copy, with fewer triangles. The cart and the small things have
     /// none, and the light levels never show the animals of [`strays`](crate::strays).
-    fn has_a_light_copy(self) -> bool {
+    pub(super) fn has_a_light_copy(self) -> bool {
         !matches!(self, Self::Handcart | Self::Driver | Self::Football | Self::Tyre)
             && !matches!(self, Self::Cat | Self::Duck | Self::Egret | Self::Donkey | Self::Camel)
     }
@@ -349,5 +351,7 @@ fn steps(who: Passenger) -> (f32, f32) {
         Passenger::Businesswoman => (1.29, 4.55),
         Passenger::Groom => (1.51, 5.29),
         Passenger::GoatOwner => (1.37, 4.85),
+        Passenger::ManInCap => (1.42, 4.95),
+        Passenger::ManInOpenShirt => (1.49, 5.2),
     }
 }

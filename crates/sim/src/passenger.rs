@@ -1,29 +1,6 @@
-//! Bandits who climb on as clients, and clients who jump off without paying.
+//! Clients on their way, and those who jump off without paying.
 
-use crate::{Outcome, comfort::Comfort, tariffs::Tariffs};
-
-/// Answer to a client whose directions feel wrong.
-#[derive(Debug, Clone, Copy, PartialEq, Eq)]
-pub enum BanditResponse {
-    /// Refuse the ride.
-    Refuse,
-    /// Turn towards a lit crossroads.
-    Reroute,
-    /// Follow the directions.
-    Continue,
-}
-
-/// Resolves a ride with a disguised bandit.
-#[must_use]
-pub fn resolve_bandit(response: BanditResponse, tariffs: &Tariffs) -> Outcome {
-    match response {
-        BanditResponse::Refuse => Outcome { delay: 5, ..Outcome::default() },
-        BanditResponse::Reroute => Outcome { delay: 60, ..Outcome::default() },
-        BanditResponse::Continue => {
-            Outcome { repair: tariffs.costs.repair, delay: 60, robbed: true, ..Outcome::default() }
-        }
-    }
-}
+use crate::{comfort::Comfort, tariffs::Tariffs};
 
 const RUNAWAY_CHANCE: f32 = 0.10;
 
@@ -124,12 +101,6 @@ impl Trip {
 #[cfg(test)]
 mod tests {
     use super::*;
-
-    #[test]
-    fn following_a_bandit_ends_in_robbery() {
-        let tariffs = Tariffs::shipped().unwrap();
-        assert!(resolve_bandit(BanditResponse::Continue, &tariffs).robbed);
-    }
 
     #[test]
     fn a_client_pays_at_the_first_stop_near_their_place_and_never_before() {

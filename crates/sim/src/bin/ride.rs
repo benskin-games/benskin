@@ -4,8 +4,8 @@ use std::process::ExitCode;
 
 use benskin_sim::{
     day::{
-        Driver, Habit, Parks, Rider, SecondClient, Shortcuts, average_net, average_net_in, play,
-        play_in_a_row,
+        Driver, Habit, Parks, Rider, SecondClient, Shortcuts, Trust, average_net, average_net_in,
+        play, play_in_a_row,
     },
     shop::{Item, Kit},
     tariffs::Tariffs,
@@ -38,6 +38,12 @@ fn main() -> ExitCode {
     }
 
     let bare = Driver::from(Rider::ReadsClues);
+    println!("\n{:<18}{:>12}", "With strangers", "Net (FCFA)");
+    for trust in Trust::ALL {
+        let name = format!("{trust:?}");
+        println!("{name:<18}{:>12}", average_net(Driver { trust, ..bare }, &tariffs, days));
+    }
+
     let sheltered = Driver { kit: Kit::default().with(Item::Umbrella), ..bare };
     println!("\n{:<18}{:>12}{:>16}", "ReadsClues", "Bare bike", "With umbrella");
     for weather in [Weather::Dry, Weather::StrongSun, Weather::Rain] {
@@ -51,8 +57,11 @@ fn main() -> ExitCode {
 
     println!("\n{:<18}{:>12}", "Shortcuts", "Net (FCFA)");
     for shortcuts in [Shortcuts::Never, Shortcuts::Always, Shortcuts::HeedsTheWarning] {
-        // The owners remember the driver, so these days follow each other.
-        let reports = play_in_a_row(Driver { shortcuts, ..bare }, &tariffs, 0, days);
+        // The owners remember the driver, so these days follow each other. A driver who never buys a
+        // stolen bike back would ride a slow one for all the rest of them.
+        let habit = Habit { buys_back: true, ..Habit::default() };
+        let driver = Driver { shortcuts, habit, ..bare };
+        let reports = play_in_a_row(driver, &tariffs, 0, days);
         let net = reports.iter().map(|day| day.net).sum::<i64>() / i64::from(days);
         println!("{:<18}{net:>12}", format!("{shortcuts:?}"));
     }

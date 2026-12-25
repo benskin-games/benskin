@@ -72,6 +72,13 @@ detour = 40
 park = 12
 # The wait for the old bike of the owner, after a theft.
 new_bike = 60
+# The driver looks for another client, after he refused a stranger.
+search = 50
+# The detour to a lit crossroads that is near, and to one that is far.
+lights_near = 20
+lights_far = 75
+# A bandit takes the cash.
+robbery = 60
 # What a shortcut through a yard saves. The map gives about this much: see `shortcut/places.rs`.
 shortcut = 10
 # A closed shortcut: the driver stops, turns and takes the road.

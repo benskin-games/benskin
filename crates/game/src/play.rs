@@ -27,6 +27,7 @@ pub mod second_client;
 pub mod soak;
 pub mod speech;
 pub mod stir;
+pub mod strangers;
 pub mod street;
 pub mod theft;
 pub mod touch;

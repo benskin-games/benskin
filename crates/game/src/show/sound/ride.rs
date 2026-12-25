@@ -23,6 +23,7 @@ use crate::{
     parts::PartBroke,
     riders::{Touched, Waving},
     runaway::Runner,
+    strangers::Robbed,
     theft::{News, What},
     weather::Day,
 };
@@ -62,6 +63,7 @@ impl Plugin for RideSoundsPlugin {
             .add_message::<Scared>()
             .add_message::<Chased>()
             .add_message::<Bitten>()
+            .add_message::<Robbed>()
             .add_message::<News>()
             .add_systems(FixedUpdate, (hits, splash).after(bike::drive))
             .add_systems(
@@ -197,16 +199,18 @@ fn calls(
     }
 }
 
-/// A client who jumps off with the fare is a thief. So is someone who works on the parked bike, and
+/// A client who jumps off with the fare is a thief, and so is a bandit who takes the cash. So is someone who works on the parked bike, and
 /// the driver hears that from anywhere: it is the warning.
 fn thief(
     runners: Query<(), Added<Runner>>,
     mut news: MessageReader<News>,
+    mut robbed: MessageReader<Robbed>,
     mut heard: MessageWriter<Heard>,
 ) {
     let is_warned =
         news.read().filter(|it| matches!(it.what, What::Noise | What::RodeOff)).count() > 0;
-    if is_warned || !runners.is_empty() {
+    let is_robbed = robbed.read().count() > 0;
+    if is_warned || is_robbed || !runners.is_empty() {
         heard.write(Heard::here(Sound::WarningTheft));
     }
 }
