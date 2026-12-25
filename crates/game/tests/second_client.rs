@@ -144,6 +144,10 @@ fn an_empty_bike_hears_the_price_which_follows_the_weather_until_they_sit() {
     for (client, ..) in on_board(&mut app) {
         app.world_mut().entity_mut(client).despawn();
     }
+    // Someone who has time, so that the price has room to rise.
+    let world = app.world_mut();
+    let mut waving = world.query_filtered::<&mut Passenger, With<Waving>>();
+    waving.iter_mut(world).for_each(|mut who| *who = Passenger::Grandfather);
     app.insert_resource(Day::under(Sky::always(Weather::Dry)));
     put_the_bike(&mut app, there + Vec2::Y * 30.0);
     hold(&mut app, STAY, 2);

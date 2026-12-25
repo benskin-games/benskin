@@ -171,11 +171,27 @@ impl Destinations {
     /// The places where the normal way turns, with both ends: a line to draw on a map.
     #[must_use]
     pub fn normal_line(&self, from: (f32, f32), to: (f32, f32)) -> Vec<(f32, f32)> {
+        let (starts, ends) = (self.beside(from), self.beside(to));
+        let stops = match self.fastest(&starts, &ends) {
+            Some((_, Some((first, last)))) => self.normal.stops(first, last),
+            _ => Vec::new(),
+        };
+        let stops: Vec<_> = stops.into_iter().map(|stop| self.stops[stop]).collect();
+        // The line lies on the road, and only its ends beside it.
+        let on_the_road = |place: &Beside, other: &Beside, stop: Option<&(f32, f32)>| {
+            let leads_there = |street: &usize| match stop {
+                Some(&stop) => self.streets[*street].passes(stop),
+                None => other.streets.contains(street),
+            };
+            let street = &self.streets[place.streets.iter().copied().find(leads_there)?];
+            Some(street.point(street.locate(place.at.0, place.at.1).along, 0.0))
+        };
         let mut line = vec![from];
-        if let Some((_, Some((first, last)))) = self.fastest(&self.beside(from), &self.beside(to)) {
-            line.extend(self.normal.stops(first, last).into_iter().map(|stop| self.stops[stop]));
-        }
+        line.extend(on_the_road(&starts, &ends, stops.first()));
+        line.extend(&stops);
+        line.extend(on_the_road(&ends, &starts, stops.last()));
         line.push(to);
+        line.dedup();
         line
     }
 

@@ -15,12 +15,12 @@ use crate::{
     on_foot::Player,
     second_client::{Asks, Seat},
     ui::PLATE,
-    view::{CHARCOAL, CREAM, RIPE_PLANTAIN},
+    view::{BIKE_RED, CHARCOAL, CREAM},
 };
 
 // Sizes are in logical pixels.
 /// How wide the line is on the small map and on the large one.
-const WIDE: [f32; 2] = [2.5, 5.0];
+const WIDE: [f32; 2] = [3.0, 5.0];
 /// Between the middle of a sign and the price under it.
 const UNDER: f32 = 32.0;
 const PRICE: Vec2 = Vec2::new(120.0, 24.0);
@@ -117,7 +117,7 @@ pub(super) fn draw_line(
         }
     }
     for place in stretched {
-        let node = (Piece, in_the_middle(Vec2::ONE), BackgroundColor(RIPE_PLANTAIN));
+        let node = (Piece, in_the_middle(Vec2::ONE), BackgroundColor(BIKE_RED));
         commands.entity(*line).with_child((node, place, Visibility::Inherited));
     }
 }

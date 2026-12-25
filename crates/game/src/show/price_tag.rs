@@ -18,7 +18,7 @@ use crate::{
 const WIDTH: f32 = 200.0;
 const HEIGHT: f32 = 30.0;
 /// Between the head and the tag, in metres.
-const ABOVE: f32 = 0.35;
+const ABOVE: f32 = 0.55;
 
 /// The tag of this person.
 #[derive(Component)]

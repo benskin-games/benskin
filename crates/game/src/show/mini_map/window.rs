@@ -17,7 +17,7 @@ use crate::{
     look::Device,
     settings_page::{Page, Press, TEXT_FONT, TITLE_FONT, button_node, side},
     ui::{BODY, PLATE, SMALL},
-    view::{CHARCOAL, CREAM, RIPE_PLANTAIN},
+    view::{BIKE_RED, CHARCOAL, CREAM, RIPE_PLANTAIN},
 };
 
 // Sizes are in logical pixels.
@@ -233,7 +233,7 @@ pub(super) fn build_over(mut commands: Commands, assets: Res<AssetServer>) {
                 ));
             }
             let line = Node { width: px(26), height: px(8), ..default() };
-            for (says, color) in [(Says::Ridden, BLUE), (Says::Usual, RIPE_PLANTAIN)] {
+            for (says, color) in [(Says::Ridden, BLUE), (Says::Usual, BIKE_RED)] {
                 legend.spawn((
                     Node { align_items: AlignItems::Center, column_gap: px(6), ..default() },
                     children![
