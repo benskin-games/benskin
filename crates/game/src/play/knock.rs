@@ -1,4 +1,4 @@
-//! What a hit does to the way the player's bike goes: it stops while the metal gives way, bounces
+//! What a hit does to the way a bike goes: it stops while the metal gives way, bounces
 //! back, turns along the obstacle, and falls on its side when the hit is hard. The rule is in
 //! `benskin_sim::shock`, and what breaks is in [`parts`](crate::parts).
 
@@ -15,6 +15,7 @@ use crate::{
     bike_motion::OnStand,
     client::Client,
     parts::{self, Touches},
+    riders::{Far, OtherRider},
 };
 
 /// A bike that loses more speed in one step ran into something else, in metres per second.
@@ -68,47 +69,73 @@ impl Knocked {
     }
 }
 
-/// Knocks the player's bike about.
+/// The player's bike ran into this.
+#[derive(Message, Debug, Clone, Copy, PartialEq)]
+pub struct Struck {
+    /// What the bike hit.
+    pub entity: Entity,
+    /// The hit, as the bike feels it.
+    pub shock: Shock,
+    /// Which way the bike pushes it, along the ground.
+    pub away: Vec3,
+}
+
+/// Knocks bikes about.
 pub struct KnockPlugin;
 
 impl Plugin for KnockPlugin {
     fn build(&self, app: &mut App) {
-        app.add_systems(
+        app.add_message::<Struck>().add_systems(
             FixedUpdate,
             // `drive` forgets how fast the bike came at an obstacle.
-            (hit, carry).chain().after(parts::crash).before(bike::drive),
+            (forget_the_far, hit, carry).chain().after(parts::crash).before(bike::drive),
         );
     }
 }
 
 type Rides = (With<Bike>, Without<Knocked>, Without<OnStand>);
+type OnTheWay = (With<OtherRider>, Without<Bike>, Without<Knocked>);
 
-/// The worst of what the bike hits at one moment knocks it. Things that give way have their own
-/// rules: other bikes, benches, and animals that jump aside. The bike rides over a bump.
+/// The worst of what the bike hits at one moment knocks it. Benches, and animals that jump aside,
+/// have their own rules. The bike rides over a bump. Two bikes that only touch wobble, in
+/// [`riders`](crate::riders): a hard hit throws both riders off.
 fn hit(
     mut commands: Commands,
     bike: Option<Single<(Entity, &Transform, &Driven), Rides>>,
+    others: Query<(&Transform, &Driven), OnTheWay>,
     clients: Query<(), With<Client>>,
     touches: Touches,
+    mut struck: MessageWriter<Struck>,
 ) {
     let Some(bike) = bike else { return };
     let (bike, place, came) = *bike;
     let clients = clients.iter().count() as u8;
     let worst = touches
         .of(bike, came.0)
-        .filter(|it| {
-            !matches!(
-                it.obstacle,
-                Obstacle::Bike | Obstacle::Wood | Obstacle::Animal | Obstacle::Road
-            )
+        .filter_map(|it| {
+            let shock = Shock { obstacle: it.obstacle, closing: it.comes, clients };
+            Some((it.other, it.away?, shock))
         })
-        .filter_map(|it| Some((it.away?, it.obstacle, it.comes)))
-        .map(|(away, obstacle, closing)| (away, Shock { obstacle, closing, clients }))
-        .filter(|(_, shock)| shock.is_felt())
-        .max_by(|(_, one), (_, other)| one.lost().total_cmp(&other.lost()));
-    if let Some((away, shock)) = worst {
-        commands.entity(bike).insert(Knocked::new(shock, away, came.0, bike::heading(place)));
-        info!("{shock:?} knocks the bike");
+        .filter(|(other, _, shock)| match shock.obstacle {
+            Obstacle::Bike => shock.falls() && others.contains(*other),
+            Obstacle::Wood | Obstacle::Animal | Obstacle::Road => false,
+            _ => shock.is_felt(),
+        })
+        .max_by(|(.., one), (.., other)| one.lost().total_cmp(&other.lost()));
+    let Some((other, away, shock)) = worst else { return };
+    commands.entity(bike).insert(Knocked::new(shock, away, came.0, bike::heading(place)));
+    if let Ok((place, came)) = others.get(other) {
+        let shock = Shock { clients: 0, ..shock };
+        commands.entity(other).insert(Knocked::new(shock, -away, came.0, bike::heading(place)));
+    }
+    struck.write(Struck { entity: other, shock, away: -away });
+    info!("{shock:?} knocks the bike");
+}
+
+/// A rider who is far from the player rides on: nobody sees them.
+fn forget_the_far(mut commands: Commands, far: Query<Entity, (With<Knocked>, Added<Far>)>) {
+    for bike in &far {
+        commands.entity(bike).remove::<Knocked>();
     }
 }
 
@@ -119,7 +146,7 @@ type Carried = (
     &'static mut AngularVelocity,
     &'static mut Driven,
     &'static mut Wobbling,
-    &'static mut Hands,
+    Option<&'static mut Hands>,
 );
 
 /// Moves the bike while nobody steers it.
@@ -129,9 +156,7 @@ fn carry(
     mut bikes: Query<Carried, (With<Motorbike>, Without<RigidBodyDisabled>)>,
 ) {
     let seconds = time.delta_secs();
-    for (bike, mut knocked, mut velocity, mut spin, mut driven, mut wobbling, mut hands) in
-        &mut bikes
-    {
+    for (bike, mut knocked, mut velocity, mut spin, mut driven, mut wobbling, hands) in &mut bikes {
         let (before, away) = (knocked.moment(), knocked.away);
         knocked.seconds += seconds;
         let mut flat = velocity.0.with_y(0.0);
@@ -165,6 +190,8 @@ fn carry(
         velocity.0 = flat.with_y(velocity.y);
         spin.0 = Vec3::Y * spin_after(knocked.spin, knocked.seconds);
         driven.0 = velocity.0;
-        hands.0 = 0.0;
+        if let Some(mut hands) = hands {
+            hands.0 = 0.0;
+        }
     }
 }

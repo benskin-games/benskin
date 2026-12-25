@@ -1,9 +1,11 @@
-//! The driver whom a hard crash throws off the bike: he flies on, rolls, gets up, walks back and
-//! lifts the bike. When he does what is in `benskin_sim::shock`. It is for the eyes only: the
-//! player's bike waits by itself, in [`knock`](crate::knock).
+//! Those whom a hard crash throws off a bike: they fly on, roll, get up and walk back, and the one who
+//! drives lifts the bike. When they do what is in `benskin_sim::shock`. It is for the eyes only: a
+//! bike waits by itself, in [`knock`](crate::knock).
+//!
+//! A client of the player gets off for good, in [`way_home`](crate::way_home).
 
 use benskin_sim::shock::Moment;
-use bevy::prelude::*;
+use bevy::{ecs::system::SystemParam, mesh::skinning::SkinnedMesh, prelude::*};
 
 use crate::{
     bike::Bike,
@@ -11,6 +13,7 @@ use crate::{
     ground::Shape,
     knock::Knocked,
     on_foot::{self, OnFoot},
+    riders::OtherRider,
     tumble::{Body, Skeleton, Tumble, TumblePlugin, Walls},
     walking::{Going, Keeps, MEND, Model, Models, Shown, looking},
 };
@@ -28,84 +31,145 @@ const BESIDE: f32 = 0.75;
 /// How much of the time to get up he needs until he kneels, from 0 to 1.
 const KNEELS: f32 = 0.6;
 
-/// The driver on his way through the air and back.
+/// How far behind each other those who come back stand, in metres.
+const APART: f32 = 0.55;
+
+/// Someone on the way through the air and back.
 #[derive(Component, Debug, Clone, Copy)]
 pub struct Thrown {
     bike: Entity,
     model: Entity,
+    /// Who sat on the bike: the same person, out of sight meanwhile.
+    seat: Entity,
+    /// The place on the bike: 0 for the one who drives.
+    number: u8,
     /// Where he got up.
     up: Option<Vec3>,
 }
 
-/// Shows the driver whom a crash throws off.
+/// Shows those whom a crash throws off.
 pub struct ThrownPlugin;
 
 impl Plugin for ThrownPlugin {
     fn build(&self, app: &mut App) {
-        app.add_plugins(TumblePlugin).add_systems(
+        app.add_plugins(TumblePlugin).add_observer(sit_down).add_systems(
             Update,
             (throw.run_if(resource_exists::<Models>), let_go, come_back, hide_the_other).chain(),
         );
     }
 }
 
-/// How he leaves the bike: all of him, and what his head gets on top.
+/// How someone leaves the bike: all of them, and what their head gets on top.
 fn leaves(came: Vec3) -> (Vec3, Vec3) {
     let flat = came.with_y(0.0).clamp_length_max(FASTEST) * FLIES_ON;
     (flat + Vec3::Y * flat.length() * UP, flat * TIPS)
 }
 
+type AnyBike = Or<(With<Bike>, With<OtherRider>)>;
 type JustHit = (Entity, &'static Transform, &'static Knocked);
 
-/// His model comes with the crash, and takes over from the one that sits on the bike.
-fn throw(
-    mut commands: Commands,
-    models: Res<Models>,
-    bikes: Query<JustHit, (With<Bike>, Added<Knocked>)>,
-    old: Query<Entity, With<Thrown>>,
-) {
-    // Asked for before the first crash, so that nobody waits for it then.
-    let ready = models.ask_for(Model::Driver);
-    for (bike, place, knocked) in &bikes {
-        old.iter().for_each(|old| commands.entity(old).despawn());
-        if !ready || !knocked.shock.falls() {
-            continue;
-        }
-        let turned = Transform::from_rotation(Model::Driver.ahead());
-        let model = commands.spawn((Model::Driver, turned)).id();
-        commands
-            .spawn((
-                Name::new("Driver in the air"),
-                Thrown { bike, model, up: None },
-                Going::default(),
-                *place,
-                Visibility::Hidden,
-            ))
-            .add_child(model);
+/// Who sits on a bike.
+#[derive(SystemParam)]
+struct Seats<'w, 's> {
+    parents: Query<'w, 's, &'static ChildOf>,
+    drivers: Query<'w, 's, Entity, With<Driver>>,
+    others: Query<'w, 's, (Entity, &'static Model, &'static InheritedVisibility), With<Shown>>,
+}
+
+impl Seats<'_, '_> {
+    /// Their model, and where it is. The one who drives is first.
+    fn on(&self, bike: Entity) -> Vec<(Entity, Model)> {
+        let is_on = |it: &Entity| self.parents.get(*it).is_ok_and(|it| it.parent() == bike);
+        let driver = self.drivers.iter().filter(is_on).map(|it| (it, Model::Driver));
+        // A client of the player is not a child of the bike: the client is, and holds the model.
+        let others = self.others.iter().filter(|(it, _, look)| look.get() && is_on(it));
+        let others = others.map(|(it, model, _)| (it, *model));
+        let mut all: Vec<_> = driver
+            .chain(others.filter(|it| matches!(it.1, Model::Rider(_) | Model::Passenger(_))))
+            .collect();
+        all.sort_by_key(|it| matches!(it.1, Model::Passenger(_)));
+        all
     }
 }
 
-/// Once his model is there, it starts where he sat.
+/// Their model comes with the crash, and takes over from the one that sits on the bike.
+fn throw(
+    mut commands: Commands,
+    models: Res<Models>,
+    bikes: Query<JustHit, (AnyBike, Added<Knocked>)>,
+    seats: Seats,
+    old: Query<(Entity, &Thrown)>,
+) {
+    // Asked for before the first crash, so that nobody waits for it then.
+    models.ask_for(Model::Driver);
+    for (bike, place, knocked) in &bikes {
+        old.iter().filter(|it| it.1.bike == bike).for_each(|it| commands.entity(it.0).despawn());
+        if !knocked.shock.falls() {
+            continue;
+        }
+        for (number, (seat, who)) in (0..).zip(seats.on(bike)) {
+            if !models.ask_for(who) {
+                continue;
+            }
+            let model = commands.spawn((who, Transform::from_rotation(who.ahead()))).id();
+            commands
+                .spawn((
+                    Name::new("Someone in the air"),
+                    Thrown { bike, model, seat, number, up: None },
+                    Going::default(),
+                    *place,
+                    Visibility::Hidden,
+                ))
+                .add_child(model);
+        }
+    }
+}
+
+/// The skin of someone who sits on a bike. What they sit on stays in sight.
+#[derive(SystemParam)]
+struct Skins<'w, 's> {
+    children: Query<'w, 's, &'static Children>,
+    looks: Query<'w, 's, &'static mut Visibility, (With<SkinnedMesh>, Without<Thrown>)>,
+}
+
+impl Skins<'_, '_> {
+    fn show(&mut self, seat: Entity, look: Visibility) {
+        for part in self.children.iter_descendants(seat) {
+            if let Ok(mut skin) = self.looks.get_mut(part) {
+                skin.set_if_neq(look);
+            }
+        }
+    }
+}
+
+/// Once their model is there, it starts where they sat.
 fn let_go(
     mut commands: Commands,
     skeleton: Skeleton,
-    drivers: Query<(Entity, &ChildOf), With<Driver>>,
     bikes: Query<&Knocked>,
     mut thrown: Query<(&Thrown, &mut Visibility)>,
     shown: Query<(), (With<Shown>, Without<Tumble>)>,
+    mut skins: Skins,
 ) {
     for (thrown, mut visibility) in &mut thrown {
         if !shown.contains(thrown.model) {
             continue;
         }
         let Ok(knocked) = bikes.get(thrown.bike) else { continue };
-        let sat = drivers.iter().find(|(_, bike)| bike.parent() == thrown.bike);
-        let Some(points) = sat.and_then(|(driver, _)| skeleton.points(driver)) else { continue };
+        let Some(points) = skeleton.points(thrown.seat) else { continue };
         let (velocity, tips) = leaves(knocked.came);
         commands
             .entity(thrown.model)
             .insert((skeleton.of(thrown.model), Tumble::new(Body::new(points, velocity, tips))));
         *visibility = Visibility::Inherited;
+        skins.show(thrown.seat, Visibility::Hidden);
+    }
+}
+
+/// Whoever came back sits on the bike again.
+fn sit_down(gone: On<Remove<Thrown>>, thrown: Query<&Thrown>, mut skins: Skins) {
+    if let Ok(thrown) = thrown.get(gone.entity) {
+        skins.show(thrown.seat, Visibility::Inherited);
     }
 }
 
@@ -118,7 +182,7 @@ fn come_back(
     walls: Walls,
     shape: Res<Shape>,
     mut thrown: Query<Back>,
-    mut tumbles: Query<&mut Tumble>,
+    mut tumbles: Query<(&mut Tumble, &Model)>,
 ) {
     for (entity, mut thrown, mut place, mut going, visibility) in &mut thrown {
         let Ok((bike, knocked)) = bikes.get(thrown.bike) else {
@@ -130,10 +194,13 @@ fn come_back(
         }
         let on_the_ground = |at: Vec3| at.with_y(shape.0.height(at.x, at.z));
         // The bike lies on the other side of its wheels.
-        let beside = bike.translation + *bike.right() * knocked.side * BESIDE;
+        let behind = *bike.back() * APART * f32::from(thrown.number);
+        let beside = bike.translation + *bike.right() * knocked.side * BESIDE + behind;
         let stands = on_the_ground(beside + walls.push(beside, on_foot::RADIUS));
         let to_the_bike = looking((bike.translation - stands).xz());
-        let Ok(mut tumble) = tumbles.get_mut(thrown.model) else { continue };
+        let Ok((mut tumble, who)) = tumbles.get_mut(thrown.model) else { continue };
+        // Only he has a clip for it.
+        let can_kneel = *who == Model::Driver;
         let hips = tumble.body.points()[0];
         let moment = knocked.moment();
         let share = smooth(moment.share(knocked.seconds));
@@ -147,7 +214,7 @@ fn come_back(
                 });
                 *place = Transform::from_translation(up).with_rotation(looking((stands - up).xz()));
                 tumble.weight = 1.0 - smooth((share / KNEELS).min(1.0));
-                kneel(&mut commands, thrown.model, share < KNEELS);
+                kneel(&mut commands, thrown.model, can_kneel && share < KNEELS);
             }
             Moment::Returns => {
                 let up = thrown.up.unwrap_or(stands);
@@ -161,7 +228,7 @@ fn come_back(
             }
             Moment::Lifts | Moment::Rides => {
                 *place = Transform::from_translation(stands).with_rotation(to_the_bike);
-                kneel(&mut commands, thrown.model, share < 0.5);
+                kneel(&mut commands, thrown.model, can_kneel && share < 0.5);
             }
         }
     }
@@ -184,13 +251,14 @@ fn smooth(share: f32) -> f32 {
 /// There is only one driver: on the bike, on foot, or in the air.
 pub(crate) fn hide_the_other(
     walkers: Query<(), With<OnFoot>>,
-    thrown: Query<&Visibility, (With<Thrown>, Without<Driver>)>,
-    mut drivers: Query<&mut Visibility, With<Driver>>,
+    thrown: Query<(&Thrown, &Visibility), Without<Driver>>,
+    mut drivers: Query<(Entity, &mut Visibility), With<Driver>>,
 ) {
-    let is_off = !walkers.is_empty() || thrown.iter().any(|it| *it != Visibility::Hidden);
-    let look = if is_off { Visibility::Hidden } else { Visibility::Inherited };
-    for mut driver in &mut drivers {
-        driver.set_if_neq(look);
+    for (driver, mut look) in &mut drivers {
+        let flies =
+            thrown.iter().any(|(it, look)| it.seat == driver && *look != Visibility::Hidden);
+        let is_off = !walkers.is_empty() || flies;
+        look.set_if_neq(if is_off { Visibility::Hidden } else { Visibility::Inherited });
     }
 }
 
@@ -199,7 +267,7 @@ mod tests {
     use super::*;
 
     #[test]
-    fn he_flies_on_the_way_the_bike_went_and_never_too_fast() {
+    fn they_fly_on_the_way_the_bike_went_and_never_too_fast() {
         let (slow, _) = leaves(Vec3::NEG_Z * 6.0);
         let (fast, tips) = leaves(Vec3::NEG_Z * 40.0);
         assert!(slow.z < 0.0 && slow.y > 0.0 && fast.z < slow.z);

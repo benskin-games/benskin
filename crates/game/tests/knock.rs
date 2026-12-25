@@ -11,6 +11,7 @@ use benskin::{
     knock::Knocked,
     on_foot::{ChangeSeat, OnFoot},
     parts::Obstructs,
+    riders::{self, OtherRider, RidersPlugin, Traffic},
 };
 use benskin_sim::{
     crash::Obstacle,
@@ -116,4 +117,39 @@ fn nobody_gets_off_a_bike_that_lies_on_the_street() {
     ride(&mut app, 0.2);
     let world = app.world_mut();
     assert_eq!(world.query::<&OnFoot>().iter(world).count(), 0);
+}
+
+#[test]
+fn two_bikes_that_meet_head_on_both_fall_and_both_ride_on() {
+    let mut app = App::new();
+    app.add_plugins((MinimalPlugins, TransformPlugin, SimulationPlugin, RidersPlugin))
+        .insert_resource(Traffic::EMPTY)
+        .insert_resource(Feel(Handling::OTHERS))
+        .insert_resource(Controls { throttle: 1.0, steer: 0.0 })
+        .insert_resource(TimeUpdateStrategy::ManualDuration(FRAME))
+        .insert_resource(Shape(Relief::flat()));
+    app.finish();
+    app.cleanup();
+    app.update();
+    let world = app.world_mut();
+    let rider = riders::from_the_front(&Shape(Relief::flat()), 1, 0, 0.0);
+    let turned = Quat::from_rotation_y(std::f32::consts::PI);
+    let place = Transform::from_xyz(EMPTY, 0.55, -6.0).with_rotation(turned);
+    let rider = world.spawn(rider).insert((place, LinearVelocity(Vec3::Z * 9.0))).id();
+    let mut bikes = world.query_filtered::<(&mut Transform, &mut LinearVelocity), With<Bike>>();
+    for (mut place, mut velocity) in bikes.iter_mut(world) {
+        place.translation = Vec3::new(EMPTY, 0.55, 0.0);
+        velocity.0 = Vec3::NEG_Z * 12.0;
+    }
+    let way = ride(&mut app, 1.0);
+    assert!(way.last().unwrap().2.is_some_and(|it| it.lies()), "the player does not lie");
+    let other = app.world().get::<Knocked>(rider);
+    assert!(other.is_some_and(Knocked::lies), "the other one does not lie: {other:?}");
+    let way = ride(&mut app, 5.0);
+    assert!(way.last().unwrap().2.is_none());
+    let world = app.world_mut();
+    let mut riders =
+        world.query_filtered::<(&LinearVelocity, Option<&Knocked>), With<OtherRider>>();
+    let (velocity, knocked) = riders.get(world, rider).unwrap();
+    assert!(knocked.is_none() && velocity.length() > 1.0, "{velocity:?}, {knocked:?}");
 }
