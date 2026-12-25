@@ -8,7 +8,7 @@ use super::{AtWork, Worker};
 use crate::{
     bike::{Bike, Driven},
     noise::{self, Hears},
-    town::Built,
+    town::{Beside, Built},
     walking::{ANGER, Model, Standing},
 };
 
@@ -46,10 +46,11 @@ pub(super) fn shout(
 pub(super) fn shout_at_the_pieces(
     mut commands: Commands,
     mut gone: RemovedComponents<Built>,
+    mut goods: RemovedComponents<Beside>,
     sellers: Sellers,
     models: Calm,
 ) {
-    for stall in gone.read() {
+    for stall in gone.read().chain(goods.read()) {
         anger(&mut commands, stall, &sellers, &models);
     }
 }

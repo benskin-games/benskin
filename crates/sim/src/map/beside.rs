@@ -20,12 +20,12 @@ const DOORSTEP: f32 = 0.15;
 /// How far past the end of a street the middle of its last building may be, in metres.
 const PAST_THE_END: f32 = 6.5;
 /// From the middle of a street to the middle of the goods that traders put on it.
-const GOODS: f32 = 3.6;
+pub(crate) const GOODS: f32 = 3.6;
 /// Where else along the street a pole may stand when its own place is taken, in metres.
 const POLE_TRIES: [f32; 5] = [0.0, 5.0, -5.0, 10.0, -10.0];
 /// The way that stays free between the goods of a trader and a pole or a tree, in metres. A bike
 /// that slips behind the goods must be able to come out again.
-const BEHIND_GOODS: f32 = 3.0;
+pub(crate) const BEHIND_GOODS: f32 = 3.0;
 /// No pole of a street stands closer than this to a crossing.
 const POLE_FREE: f32 = 14.0;
 /// Nor does a painted sign stand closer than this to one.
@@ -370,7 +370,7 @@ impl Map {
     }
 
     /// Whether goods on the road leave the crossings and the main road free.
-    fn is_open(&self, goods: &Lot, crossings: &[(f32, f32)]) -> bool {
+    pub(crate) fn is_open(&self, goods: &Lot, crossings: &[(f32, f32)]) -> bool {
         let near = goods.grown(8.0);
         crossings.iter().all(|at| !near.contains(at.0, at.1))
             && self.streets.iter().all(|street| {

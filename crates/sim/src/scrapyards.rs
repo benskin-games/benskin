@@ -127,7 +127,7 @@ impl Yard {
     }
 
     /// Where nothing else may stand: the yard, and the ways to its two openings.
-    fn free(&self) -> [Lot; 3] {
+    pub(crate) fn free(&self) -> [Lot; 3] {
         let ((half, _), (from, to)) = (Self::size(), Self::hole());
         let gate = BuildingKind::ScrapGate.size().0 / 2.0;
         [
@@ -194,7 +194,7 @@ impl Yard {
 #[cfg(test)]
 mod tests {
     use super::*;
-    use crate::map::Map;
+    use crate::{clutter::clutter, map::Map};
 
     #[test]
     fn a_rider_goes_in_at_the_gate_and_out_at_the_missing_piece() {
@@ -202,6 +202,7 @@ mod tests {
         let (yards, buildings) = (yards(&map.places), map.buildings());
         assert_eq!(yards.len(), 2);
         let (objects, vehicles) = (map.objects(), map.vehicles());
+        let clutter = clutter(&map);
         for way in yards.iter().map(Yard::way) {
             for ends in way.windows(2) {
                 for step in 0..=60u8 {
@@ -215,6 +216,7 @@ mod tests {
                     assert_eq!(house, None, "at {x}, {z}");
                     let near = |lot: Lot| lot.distance(x, z) < 1.0;
                     assert!(!objects.iter().filter_map(|it| it.solid()).any(near));
+                    assert!(!clutter.iter().any(|it| near(it.area)), "goods at {x}, {z}");
                     assert!(!vehicles.iter().any(|it| near(it.area)));
                 }
             }

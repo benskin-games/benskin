@@ -8,6 +8,7 @@ use crate::{
     bike::{self, Bike},
     ground::Shape,
     on_foot::{HEIGHT, OnFoot},
+    stir::Wades,
 };
 
 /// He comes from this far, in metres: he is beside the bike before he touches it.
@@ -24,6 +25,7 @@ const WAYS: u16 = 12;
 
 /// Someone who wants the bike of the player.
 #[derive(Component, Debug, Clone, Copy, PartialEq)]
+#[require(Wades = Wades::RUNNER)]
 pub struct Thief {
     /// Where he goes, on the ground.
     to: Vec2,
