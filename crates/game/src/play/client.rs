@@ -169,6 +169,7 @@ pub(crate) fn feel_the_road(
     }
 }
 
+/// Whoever falls with the bike keeps their body until [`way_home`](crate::way_home) lets them walk.
 pub(crate) fn get_off(
     mut commands: Commands,
     clients: Query<(Entity, &Client, Option<&Passenger>)>,

@@ -4,6 +4,7 @@
 use avian3d::prelude::LinearVelocity;
 use benskin_sim::{
     climb::{AROUND, BESIDE, Side},
+    lying::Lying,
     map::Area,
     slip,
     way_home::{Door, Walk, Ways},
@@ -14,8 +15,10 @@ use crate::{
     bike::Bike,
     client::{self, Passenger},
     climbing::Climbs,
+    floored::Floored,
     footing::Footing,
     ground::{Shape, Town},
+    knock::Knocked,
     noise::Hears,
     parts, purse, rides,
     runaway::{self, Runner},
@@ -32,6 +35,12 @@ const STANDS: f32 = 0.6;
 pub(crate) const WALKING: f32 = 1.4;
 /// Someone behind the camera is gone once they are this far from the bike, in metres.
 const OUT_OF_MIND: f32 = 45.0;
+/// Share of the speed of the bike that a client keeps who falls off it, and the most, in metres per
+/// second: the back of the driver holds them.
+const FLIES_ON: f32 = 0.4;
+const FASTEST: f32 = 3.5;
+/// How fast they fall to the side where they will stand, in metres per second.
+const ASIDE: f32 = 1.4;
 
 /// A client got off the bike, after they paid or because of the ride.
 #[derive(Message, Debug, Clone, Copy)]
@@ -134,11 +143,13 @@ pub(crate) fn set_down(
     mut commands: Commands,
     ways: Res<WaysHome>,
     shape: Res<Shape>,
-    bike: Single<(&Transform, &LinearVelocity), With<Bike>>,
-    seats: Query<&Seat>,
+    bike: Single<(&Transform, &LinearVelocity, Option<&Knocked>), With<Bike>>,
+    (seats, bodies): (Query<&Seat>, Query<&Children>),
+    models: Query<(), With<Model>>,
     mut got_off: MessageReader<GotOff>,
 ) {
-    let (bike, velocity) = *bike;
+    let (bike, velocity, knocked) = *bike;
+    let falls = knocked.filter(|it| it.throws());
     for &GotOff { client, who, to } in got_off.read() {
         let behind = seats.get(client).map_or(0.0, |seat| seat.behind());
         let seat = client::seat() + Vec3::Z * behind;
@@ -146,7 +157,10 @@ pub(crate) fn set_down(
         let sides = [Side::Left, Side::Right].map(|side| side.sign() * BESIDE);
         let sides = sides.map(|x| beside(x, seat.z));
         let near = to.unwrap_or(bike.translation.xz());
-        let Some(mut home) = ways.walk(&sides, near, who, client) else { continue };
+        let Some(mut home) = ways.walk(&sides, near, who, client) else {
+            commands.entity(client).try_despawn();
+            continue;
+        };
         // Whoever has to get off on the other side walks around the back of the bike.
         if let Some(only) = who.and_then(Passenger::only_side) {
             let x = only.sign() * BESIDE;
@@ -163,11 +177,23 @@ pub(crate) fn set_down(
         if let Some(who) = who {
             person.insert(who);
         }
-        // Nobody takes their time on a bike that rides.
-        if velocity.length() < STANDS && seats.contains(client) {
+        if let Some(knocked) = falls {
+            let aside = (place.translation - bike.translation).with_y(0.0).normalize_or_zero();
+            let came = knocked.came.with_y(0.0) * FLIES_ON;
+            let thrown = came.clamp_length_max(FASTEST) + aside * ASIDE;
+            let lying = Lying::person((7.0 * came.length()).fract());
+            person.insert(Floored { seconds: knocked.seconds, thrown, lying });
+            // The same model falls, so nobody sees it change.
+            let body = bodies.get(client).into_iter().flatten().copied();
+            person.add_children(&body.filter(|it| models.contains(*it)).collect::<Vec<_>>());
+        } else if velocity.length() < STANDS && seats.contains(client) {
             let climbs = Climbs::client((client, who), behind, bike, place.translation, true);
             person.insert((climbs, Visibility::Hidden));
+            // They sit there until they are off.
+            continue;
         }
+        // Nobody takes their time on a bike that rides or falls.
+        commands.entity(client).try_despawn();
     }
 }
 
@@ -178,16 +204,30 @@ fn standing(walk: &Walk, shape: &Shape) -> Transform {
 }
 
 type NotTheBike = (Without<Bike>, Without<Runner>, Without<Climbs>);
+type Walker = (
+    Entity,
+    &'static mut WalksHome,
+    &'static mut Transform,
+    Option<&'static mut Floored>,
+    Option<&'static Hears>,
+);
 
 pub(crate) fn go_home(
     mut commands: Commands,
     (time, shape, footing): (Res<Time>, Res<Shape>, Footing),
     bike: Single<&Transform, With<Bike>>,
     eyes: Query<&GlobalTransform, crate::mirror::Eye>,
-    mut people: Query<(Entity, &mut WalksHome, &mut Transform, Option<&Hears>), NotTheBike>,
+    mut people: Query<Walker, NotTheBike>,
 ) {
     let ground = footing.now();
-    for (entity, mut home, mut place, hears) in &mut people {
+    for (entity, mut home, mut place, floored, hears) in &mut people {
+        if let Some(mut floored) = floored {
+            floored.seconds += time.delta_secs();
+            if !floored.is_over() {
+                continue;
+            }
+            commands.entity(entity).remove::<Floored>();
+        }
         // A noise makes them stop, or run.
         let pace = hears.map_or(1.0, |hears| hears.0.pace());
         let careful = slip::on_foot(ground.grip(place.translation));

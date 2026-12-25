@@ -80,17 +80,33 @@ type OnFoot = Or<(With<Waving>, With<Runner>, With<WalksHome>)>;
 type WhoIsThere =
     (Entity, &'static Passenger, Option<&'static Dressed>, Has<Runner>, &'static Children);
 
+type AModel = (With<Model>, Without<Passenger>);
+
 /// Whoever waits, runs or walks home, and also whoever waits there next.
 fn dress_those_on_foot(
     mut commands: Commands,
     models: Res<Models>,
     people: Query<WhoIsThere, OnFoot>,
     old: Query<(), With<Model>>,
+    mut fallen: Query<(&Shown, &mut Transform), AModel>,
+    mut players: Query<&mut AnimationPlayer>,
     mut boxes: Query<&mut Visibility, With<StandIn>>,
 ) {
     for (entity, &who, dressed, runs, children) in &people {
         let model = Model::Passenger(who);
         if dressed == Some(&Dressed(who)) || !models.ask_for(model) {
+            continue;
+        }
+        let on_the_ground = Transform::from_xyz(0.0, -client::SIZE.y / 2.0, 0.0);
+        let on_the_ground = on_the_ground.with_rotation(model.ahead());
+        // Whoever fell off the bike has the model that sat on it.
+        let sat = children.iter().find(|_| dressed.is_none());
+        if let Some((shown, mut place)) = sat.and_then(|it| fallen.get_mut(it).ok()) {
+            *place = on_the_ground;
+            if let Some(mut player) = shown.player.and_then(|it| players.get_mut(it).ok()) {
+                player.stop_all();
+            }
+            commands.entity(entity).insert((Dressed(who), Going::default(), DrawnNear(WAITS_NEAR)));
             continue;
         }
         for &child in children {
@@ -100,8 +116,7 @@ fn dress_those_on_foot(
                 look.set_if_neq(Visibility::Hidden);
             }
         }
-        let on_the_ground = Transform::from_xyz(0.0, -client::SIZE.y / 2.0, 0.0);
-        let shown = (model, on_the_ground.with_rotation(model.ahead()));
+        let shown = (model, on_the_ground);
         let mut body = commands.entity(entity);
         body.insert((Dressed(who), Going::default()));
         if runs {

@@ -184,7 +184,7 @@ fn clear_the_seat(
 ) {
     for seat in &left {
         if !climbers.iter().any(|climbs| climbs.seat == seat) {
-            commands.entity(seat).despawn();
+            commands.entity(seat).try_despawn();
         }
     }
 }
