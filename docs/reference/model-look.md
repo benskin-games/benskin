@@ -46,9 +46,9 @@ level gets the number of sides that it has room for.
 
 | Copy | Shows | Triangles, at most |
 |---|---|---|
-| With bolts, door and collar | From Medium up, near the player | 2,000 before the rounder shapes |
-| Light | On the two lowest levels, near the player | 200 |
-| Far | On every level, from some way off | 110 |
+| With bolts, door and collar | From Medium up, near the player | 1,500 before the rounder shapes |
+| Light | On the two lowest levels, near the player | 300 |
+| Far | On every level, from some way off | 170 |
 
 The glass is a mesh of its own, so that it can shine. Its middle is `GLASS` in `lamp_post.rs`, and
 `lamps.rs` starts the light there.

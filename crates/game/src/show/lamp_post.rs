@@ -79,12 +79,12 @@ impl Shape {
             Look::Object(ObjectKind::BrokenLamp) => true,
             _ => return None,
         };
-        let steps: u8 = match detail {
-            Detail::Whole => 9,
-            Detail::Light => 4,
-            // The dent has rings of its own.
-            Detail::Far if is_broken => 2,
-            Detail::Far => 4,
+        // The dent has rings of its own.
+        let steps: u8 = match (detail, is_broken) {
+            (Detail::Whole, _) => 12,
+            (Detail::Light, false) => 6,
+            (Detail::Far, false) => 5,
+            (_, true) => 4,
         };
         let at = |x: f32, y: f32| Vec3::new(x, y, 0.0);
         let rise = if is_broken { -0.38 } else { RISE };
@@ -231,22 +231,17 @@ pub(crate) fn is_one(look: Look) -> bool {
 /// The lamp of this look, or nothing when it is something else.
 pub(crate) fn soup(look: Look, detail: Detail) -> Option<Soup> {
     let shape = Shape::of(look, detail)?;
-    let (around, sections, footing): (u8, &[usize], &[(f32, f32)]) = match detail {
-        Detail::Whole => {
-            (12, &[0, 1, 2, 3, 4, 5, 6, 7, 8], &[(-0.3, 0.22), (0.10, 0.22), (0.13, 0.19)])
-        }
-        Detail::Light => (6, &[0, 2, 4, 6, 7], &[(-0.3, 0.22), (0.13, 0.19)]),
-        Detail::Far => (5, &[0, 3, 6], &[(-0.2, 0.20), (0.13, 0.18)]),
+    let edge = [(-0.3, 0.22), (0.10, 0.22), (0.13, 0.19)];
+    // How many sides the pole, the head and the footing have.
+    let (sides, sections, footing): ([u8; 3], &[usize], &[(f32, f32)]) = match detail {
+        Detail::Whole => ([12, 16, 16], &[0, 1, 2, 3, 4, 5, 6, 7, 8], &edge),
+        Detail::Light => ([7, 9, 12], &[0, 1, 2, 3, 4, 6, 7], &edge),
+        Detail::Far => ([6, 7, 8], &[0, 2, 4, 7], &[(-0.2, 0.20), (0.13, 0.18)]),
     };
-    let mut lamp = Soup::tube(&shape.path, around, shape.skins()[0]);
-    lamp.join(shape.shell(sections, if detail == Detail::Whole { 16 } else { around + 1 }));
+    let mut lamp = Soup::tube(&shape.path, sides[0], shape.skins()[0]);
+    lamp.join(shape.shell(sections, sides[1]));
     let footing: Vec<_> = footing.iter().map(|&(y, radius)| (Vec3::Y * y, radius)).collect();
-    let sides = match detail {
-        Detail::Whole => 16,
-        Detail::Light => 10,
-        Detail::Far => 6,
-    };
-    lamp.join(Soup::tube(&footing, sides, FOOTING));
+    lamp.join(Soup::tube(&footing, sides[2], FOOTING));
     if detail == Detail::Whole {
         lamp.join(shape.trimmings());
     }
@@ -257,10 +252,10 @@ pub(crate) fn soup(look: Look, detail: Detail) -> Option<Soup> {
 pub(crate) fn glass() -> Mesh {
     let ring = |down: f32, wide: f32| {
         let half = Vec2::new(BOWL.z, BOWL.x) * wide;
-        ring(Vec3::NEG_Y * down, Vec3::NEG_Y, half, 2.2, 10)
+        ring(Vec3::NEG_Y * down, Vec3::NEG_Y, half, 2.2, 14)
     };
     // It starts inside the head.
-    let bowl = [ring(-0.02, 1.0), ring(0.012, 0.98), ring(0.034, 0.75), ring(0.042, 0.35)];
+    let bowl = [ring(0.0, 1.0), ring(0.022, 0.97), ring(0.036, 0.78), ring(0.043, 0.4)];
     let turn = Transform::from_rotation(Quat::from_rotation_z(RISE));
     let mut all = Soup::default();
     all.add(&Soup::over(&bowl, Skin(Color::WHITE, Stuff::Plain)), turn);
@@ -282,9 +277,8 @@ mod tests {
         for look in BOTH {
             let [whole, light, far] =
                 [Detail::Whole, Detail::Light, Detail::Far].map(|it| count(look, it));
-            // The model from a file had 100, near and far.
             assert!(
-                far <= 110 && light <= 200 && whole <= 2_000,
+                far <= 170 && light <= 300 && whole <= 1_500,
                 "{look:?}: {whole} {light} {far}"
             );
         }

@@ -71,8 +71,11 @@ impl Look {
             Self::Building(..) if self.is_small() => [220, 16],
             // The letters are the smallest parts, and a sign without them says nothing.
             Self::Object(ObjectKind::Sign(_)) => [340, 16],
+            Self::Object(ObjectKind::BrokenLamp) => [170, 18],
             Self::Object(_) => [120, 16],
             Self::Vehicle(kind) => vehicle_look::most_from_afar(kind),
+            // `lamp_post.rs` makes what shows from some way off.
+            Self::Lamp => [160, 18],
             _ => [120, 18],
         }
     }
