@@ -16,6 +16,7 @@ use crate::{
     bike::{self, Bike, Motorbike},
     cars::{self, Car},
     client::Client,
+    floored::{Floored, FlooredPlugin, KnockedOver},
     footing::Footing,
     ground::{Shape, Town},
     on_foot::OnFoot,
@@ -116,7 +117,8 @@ pub struct CrossingPlugin;
 
 impl Plugin for CrossingPlugin {
     fn build(&self, app: &mut App) {
-        app.init_resource::<Crossings>()
+        app.add_plugins(FlooredPlugin)
+            .init_resource::<Crossings>()
             .add_message::<Scared>()
             .add_systems(PostStartup, spawn)
             .add_systems(FixedUpdate, cross.before(bike::drive));
@@ -138,12 +140,17 @@ pub(crate) fn spawn(
 
 /// Puts a party beside the street at `z`.
 pub fn add_party(commands: &mut Commands, shape: &Shape, kind: Kind, seed: u64, z: f32) -> Entity {
-    let party = Party::new(kind, seed);
+    let mut party = Party::new(kind, seed);
+    // Each party of one kind looks a little different.
+    let first = (seed % 7) as u8;
+    // Nobody with a baby on her back falls.
+    if (first..).zip(party.members()).any(|(number, it)| it.who.has_a_baby(number)) {
+        party.takes_care();
+    }
     let mut bodies = Vec::new();
-    for (number, member) in (0..).zip(party.members()) {
+    for (number, member) in (first..).zip(party.members()) {
         let who = member.who;
-        // Each party of one kind looks a little different.
-        let crosser = Crosser { who, number: number + (seed % 7) as u8, moves: false };
+        let crosser = Crosser { who, number, moves: false };
         let mut body = commands.spawn((
             Name::new(format!("{who:?}")),
             crosser,
@@ -202,28 +209,29 @@ fn seen(place: &Transform, velocity: Vec3, along: f32, grip: f32) -> rule::Bike 
 
 /// A bike far from the player has no physics, and nobody near the player sees it.
 pub(crate) type RealBike = (With<Motorbike>, Without<RigidBodyDisabled>, Without<Crosser>);
-type Seen = (&'static Transform, &'static LinearVelocity, Has<Bike>);
+type Seen = (Entity, &'static Transform, &'static LinearVelocity, Has<Bike>);
 type DrivingCars<'w, 's> = Query<'w, 's, (&'static Car, &'static Transform), Without<Crosser>>;
 type Body = (
     &'static mut Crosser,
     &'static mut Transform,
     &'static mut Visibility,
     Option<&'static mut LinearVelocity>,
+    Option<&'static mut Floored>,
 );
 
 type Walker = (With<OnFoot>, Without<Crosser>);
 
 /// Lets every party near the player act, and shows where everyone is.
 pub(crate) fn cross(
+    mut commands: Commands,
     (time, shape, footing): (Res<Time>, Res<Shape>, Footing),
     (bikes, cars): (Query<Seen, RealBike>, DrivingCars),
     walker: Option<Single<&Transform, Walker>>,
-    mut crossings: Query<&mut Crossing>,
-    mut bodies: Query<Body>,
+    (mut crossings, mut bodies): (Query<&mut Crossing>, Query<Body>),
     mut clients: Query<&mut Client>,
-    mut scared: MessageWriter<Scared>,
+    (mut scared, mut falls): (MessageWriter<Scared>, MessageWriter<KnockedOver>),
 ) {
-    let bike = || bikes.iter().find(|bike| bike.2).map(|bike| bike.0.translation);
+    let bike = || bikes.iter().find(|bike| bike.3).map(|bike| bike.1.translation);
     let Some(player) = walker.map(|walker| walker.translation).or_else(bike) else { return };
     let seconds = time.delta_secs();
     let ground = footing.now();
@@ -241,14 +249,14 @@ pub(crate) fn cross(
         party.walks_on(here);
         // Asphalt may end between a bike and the party: the worst of both counts.
         let grip = |place: &Transform| ground.grip(place.translation).min(here);
-        let near_bikes = || bikes.iter().filter(|bike| bike.0.translation.x.abs() < ON_THE_STREET);
+        let near_bikes = || bikes.iter().filter(|bike| bike.1.translation.x.abs() < ON_THE_STREET);
         // The cars come last, so that the number of a bike stays the same.
         let seen: Vec<_> = near_bikes()
-            .map(|(place, velocity, _)| seen(place, velocity.0, *z, grip(place)))
+            .map(|(_, place, velocity, _)| seen(place, velocity.0, *z, grip(place)))
             .chain(cars.iter().filter_map(|(car, place)| cars::seen(car, place, *z, grip(place))))
             .collect();
         if let Some(by) = party.step(&seen, seconds)
-            && let Some((_, velocity, true)) = near_bikes().nth(by)
+            && let Some((.., velocity, true)) = near_bikes().nth(by)
         {
             let speed = velocity.0.with_y(0.0).length();
             scared.write(Scared { speed });
@@ -256,9 +264,24 @@ pub(crate) fn cross(
         }
         let faces = party.faces();
         for (member, &id) in party.members().iter().zip(ids.iter()) {
-            let Ok((mut crosser, mut body, mut visibility, velocity)) = bodies.get_mut(id) else {
+            let Ok((mut crosser, mut body, mut visibility, velocity, floored)) = bodies.get_mut(id)
+            else {
                 continue;
             };
+            match (member.down, floored) {
+                (Some(down), Some(mut floored)) => floored.seconds = down.seconds,
+                (Some(down), None) => {
+                    let thrown = Vec3::new(down.aside, 0.0, down.thrown);
+                    commands.entity(id).insert(Floored { seconds: down.seconds, thrown });
+                    if let Some((bike, _, velocity, _)) = near_bikes().nth(down.by) {
+                        falls.write(KnockedOver { who: id, bike, speed: velocity.length() });
+                    }
+                }
+                (None, Some(_)) => {
+                    commands.entity(id).remove::<Floored>();
+                }
+                (None, None) => {}
+            }
             visibility.set_if_neq(Visibility::Inherited);
             if crosser.moves != member.moves {
                 crosser.moves = member.moves;
@@ -282,7 +305,7 @@ pub(crate) fn cross(
 /// Without this, the physics would carry a body on after its party stopped.
 fn leave(ids: &[Entity], bodies: &mut Query<Body>) {
     for &id in ids {
-        let Ok((.., mut visibility, velocity)) = bodies.get_mut(id) else { continue };
+        let Ok((.., mut visibility, velocity, _)) = bodies.get_mut(id) else { continue };
         visibility.set_if_neq(Visibility::Hidden);
         if let Some(mut velocity) = velocity {
             velocity.0 = Vec3::ZERO;

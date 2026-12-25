@@ -147,6 +147,11 @@ impl Body {
         &self.now
     }
 
+    /// Moves all of it, without a change of speed.
+    pub(crate) fn shift(&mut self, way: Vec3) {
+        self.now.iter_mut().chain(&mut self.before).for_each(|it| *it += way);
+    }
+
     /// How the trunk is turned: its `x` goes to the left arm, its `y` to the neck, and its `z`
     /// ahead.
     pub(super) fn trunk(&self) -> Quat {

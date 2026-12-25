@@ -34,7 +34,7 @@ const UP: f32 = 0.35;
 /// How far beside the bike he stands to lift it, in metres.
 const BESIDE: f32 = 0.75;
 /// How much of the time to get up he needs until he kneels, from 0 to 1.
-const KNEELS: f32 = 0.6;
+pub(crate) const KNEELS: f32 = 0.6;
 
 /// How much later than the one before each one gets up, in seconds.
 const LATER: f32 = 0.2;
@@ -266,7 +266,7 @@ fn kneel(commands: &mut Commands, model: Entity, kneels: bool) {
 }
 
 /// Slow at both ends.
-fn smooth(share: f32) -> f32 {
+pub(crate) fn smooth(share: f32) -> f32 {
     share * share * (3.0 - 2.0 * share)
 }
 

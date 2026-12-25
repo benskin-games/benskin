@@ -182,7 +182,7 @@ impl Party {
                 .filter(|_| !member.who.is_solid());
             let before = (member.across, member.along);
             let hit = bikes.iter().enumerate().find_map(|(at, bike)| {
-                Some((at, down::hit(&member, bike)?)).filter(|_| member.down.is_none())
+                Some((at, down::hit(&member, at, bike)?)).filter(|_| member.down.is_none())
             });
             if let Some((by, fall)) = hit {
                 member.down = Some(fall);
@@ -311,7 +311,9 @@ impl Party {
 /// Someone on the ground slides on, rolls out of the way of a bike, and gets up after a while.
 fn lie(member: &mut Member, paths: &[Path], is_in_the_way: bool, seconds: f32) {
     let Some(mut fall) = member.down else { return };
-    member.along += fall.slides(seconds);
+    let (across, along) = fall.slides(seconds);
+    member.across += across;
+    member.along += along;
     if is_in_the_way {
         member.across = jump(member, paths, seconds);
     }

@@ -38,7 +38,10 @@ pub struct Goat;
 
 /// A bumped goat. It runs until it leaves the street, and nobody bumps it twice.
 #[derive(Component)]
-pub(crate) struct Running;
+pub(crate) struct Running {
+    /// Which way the bike pushed it, with what the bike lost, in metres per second.
+    pub(crate) hit: Vec3,
+}
 
 /// In metres per second.
 const WALKING_SPEED: f32 = 1.2;
@@ -128,7 +131,7 @@ fn bump_goat(
     let shock = goat_shock(velocity.dot(forward));
     velocity.0 -= forward * shock;
     escape.x = RUNNING_SPEED.copysign(goat.translation.x - bike.translation.x);
-    commands.entity(hit.collider1).insert(Running);
+    commands.entity(hit.collider1).insert(Running { hit: forward * shock });
 }
 
 type AnyGoat = (&'static Transform, &'static mut LinearVelocity, Has<Running>);

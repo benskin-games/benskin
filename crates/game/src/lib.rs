@@ -29,19 +29,19 @@ pub use play::games;
 
 // The modules that moved keep their names here.
 pub use play::{
-    bike, bindings, bumps, busy, cars, chase, client, crossing, daylight, edge, ground, hazard,
-    headlamp, knock, look, on_foot, parts, pieces, police, rides, rivals, runaway, second_client,
-    soak, speech, stir, strangers, street, theft, touch, watering, weather,
+    bike, bindings, bumps, busy, cars, chase, client, crossing, daylight, edge, floored, ground,
+    hazard, headlamp, knock, look, on_foot, parts, pieces, police, rides, rivals, runaway,
+    second_client, soak, speech, stir, strangers, street, theft, touch, watering, weather,
 };
 pub(crate) use play::{footing, work};
 pub use show::{
     bike_joined, bike_view, bumps_view, camera, cars_view, chase_view, coats, counter_page,
-    crossing_view, cut, dashboard, driver_view, finish, first_start, hud, kit_view, lamp_button,
-    lamps, mini_map, money_plate, officers, on_foot_view, parts_view, passenger_view, pedestrians,
-    photo, police_view, props, puffs, purse_view, quality, rider_models, riders_fall, riders_view,
-    rocks, runaway_view, settings, settings_page, shake, showers, sign, sky, sound, speech_bubble,
-    strays, street_people, textures, theft_view, thrown, town_detail, town_look, town_view, view,
-    walking, watering_view, weeds, yards_view,
+    crossing_view, cut, dashboard, driver_view, finish, first_start, floored_view, hud, kit_view,
+    lamp_button, lamps, mini_map, money_plate, officers, on_foot_view, parts_view, passenger_view,
+    pedestrians, photo, police_view, props, puffs, purse_view, quality, rider_models, riders_fall,
+    riders_view, rocks, runaway_view, settings, settings_page, shake, showers, sign, sky, sound,
+    speech_bubble, strays, street_people, textures, theft_view, thrown, town_detail, town_look,
+    town_view, view, walking, watering_view, weeds, yards_view,
 };
 pub(crate) use show::{
     bounce, dome, glow, ground_look, ground_photos, mirror, mirror_copies, patch, round, shade,
@@ -118,7 +118,7 @@ pub fn add_game_plugins(app: &mut App, store: impl ports::TextStore) {
             rocks::RocksPlugin,
         ),
         textures::ModelTexturesPlugin,
-        (on_foot_view::OnFootViewPlugin, thrown::ThrownPlugin),
+        (on_foot_view::OnFootViewPlugin, thrown::ThrownPlugin, floored_view::FlooredViewPlugin),
         // One call takes 15 plugins at most.
         (
             (runaway_view::RunawayViewPlugin, cut::CutPlugin),
