@@ -201,6 +201,17 @@ fn the_stand_goes_down_when_the_driver_gets_off_and_up_again() {
 }
 
 #[test]
+fn a_bike_that_stops_leans_on_the_left_foot_of_its_driver() {
+    let stopped = Ride { speed: 0.0, throttle: 0.0, ..FAST };
+    let stands = after(riding(), stopped, 2.0);
+    assert_eq!((riding().pose().foot, stands.pose().foot), (0.0, 1.0));
+    assert!(stands.pose().lean > 0.05, "it leans by {}", stands.pose().lean);
+    let parked = after(stands, Ride { on_stand: true, ..stopped }, 2.0).pose();
+    assert_eq!(parked.foot, 0.0);
+    assert!(parked.lean.abs() < 0.01, "a bike on its stand leans by {}", parked.lean);
+}
+
+#[test]
 fn a_wheel_never_rolls_back_between_two_steps() {
     let last = Pose { roll: TAU - 0.1, ..Pose::default() };
     let next = Pose { roll: 0.3, ..Pose::default() };

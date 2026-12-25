@@ -15,6 +15,8 @@ mod part;
 
 use part::{Part, Triangle, rows};
 
+use inner::{DEPTH, Place, go_in, steps_in};
+
 mod dress;
 mod finish;
 mod inner;
@@ -22,6 +24,9 @@ mod soft;
 mod stuff;
 
 pub(crate) use dress::{Dress, Panes};
+
+mod lathe;
+pub(crate) use lathe::{Ring, Skin, ring};
 
 /// Corners closer than this are the same one, in metres.
 const SAME: f32 = 0.0005;
@@ -128,6 +133,10 @@ impl Soup {
     /// How it looks from far: its largest parts, up to this many triangles, without what nobody
     /// misses.
     pub(crate) fn simpler(&self, most: usize, spare: Spare) -> Self {
+        self.simpler_at(most, spare, Place::Same)
+    }
+
+    fn simpler_at(&self, most: usize, spare: Spare, place: Place) -> Self {
         let mut parts = self.parts();
         if matches!(spare, Spare::Edges { .. }) && self.len() > most {
             parts = rows(parts);
@@ -135,10 +144,20 @@ impl Soup {
         for part in &mut parts {
             // A round post becomes a square one: without it, what it carries would float.
             let is_built = matches!(spare, Spare::Edges { .. });
-            if is_built && part.triangles.len() > most && part.is_boxy() {
+            let becomes_a_box = is_built && part.triangles.len() > most && part.is_boxy();
+            if becomes_a_box {
                 part.spare(Spare::Curves);
             }
+            // Only a whole part shows how thick it is. What it weighs stays the same, so the far look
+            // keeps the same parts wherever it stands.
+            let steps = match place {
+                Place::Same => HashMap::new(),
+                // A box around something round sticks out of it.
+                Place::Inside if becomes_a_box => steps_in(part, 2.0 * DEPTH),
+                Place::Inside => steps_in(part, DEPTH),
+            };
             part.spare(spare);
+            go_in(&mut part.triangles, &steps);
         }
         parts.sort_by(|one, other| other.weight().total_cmp(&one.weight()));
         let mut left = most;

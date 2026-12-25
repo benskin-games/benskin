@@ -10,7 +10,7 @@ use bevy::{
 };
 
 use crate::{
-    adapters::platform_store,
+    adapters::{platform_store, unforeseen},
     add_game_plugins,
     bike_plate::BikePlatePlugin,
     bindings::BindingsPlugin,
@@ -30,6 +30,7 @@ use crate::{
     ports::TextStore,
     rivals::KeepRespectPlugin,
     savings::SavingsPlugin,
+    seeds::{SeedsPlugin, asked_seed},
     settings::SettingsPlugin,
     settings_page::{NightPagePlugin, SettingsPagePlugin, TitlePlugin},
     shake::ShakePlugin,
@@ -39,6 +40,8 @@ use crate::{
     strangers::StrangersTalkPlugin,
     theft::night::NightPlugin,
     theft_view::TheftButtonsPlugin,
+    travel,
+    travel_view::TravelViewPlugin,
     turbo_button::TurboButtonPlugin,
     weather::FirstHour,
     yards::YardsMemoryPlugin,
@@ -60,6 +63,9 @@ pub fn main() -> AppExit {
     benskin_updater::start();
 
     let mut app = build(platform_store);
+    if let Some(region) = travel::asked_region() {
+        travel::start_on(&mut app, region);
+    }
     if let Some(hour) = daylight::asked_hour() {
         app.insert_resource(FirstHour(hour));
     }
@@ -104,6 +110,7 @@ pub(crate) fn build<Store: TextStore>(store: impl Fn(&str) -> Store) -> App {
         (
             SavingsPlugin::new(games.store(Kept::Savings)),
             KeepRespectPlugin::new(games.store(Kept::Riders)),
+            SeedsPlugin::new(games.store(Kept::Seed), unforeseen).asked(asked_seed()),
         ),
         CounterPagePlugin,
         YardsMemoryPlugin::new(games.store(Kept::Yards)),
@@ -116,6 +123,7 @@ pub(crate) fn build<Store: TextStore>(store: impl Fn(&str) -> Store) -> App {
     if fullscreen::platform_offers() {
         app.add_plugins(FullscreenPlugin);
     }
+    app.add_plugins(TravelViewPlugin);
     app.add_plugins(BikePlatePlugin);
     app
 }

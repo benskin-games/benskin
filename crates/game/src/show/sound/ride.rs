@@ -11,12 +11,11 @@ use benskin_sim::{
     riding::TOP_SPEED,
 };
 use bevy::prelude::*;
-use fastrand::Rng;
 
 use super::{Heard, Sound};
 use crate::{
     bike::{self, Bike},
-    chase::Bitten,
+    chase::{Befriended, Bitten},
     client::{Client, Passenger},
     crossing::Scared,
     ground::Town,
@@ -25,6 +24,7 @@ use crate::{
     parts::PartBroke,
     riders::{Touched, Waving},
     runaway::Runner,
+    seeds::{Behaviour, Dice, Seeds},
     strangers::Robbed,
     theft::{News, What},
     weather::Day,
@@ -59,18 +59,20 @@ pub(super) struct RideSoundsPlugin;
 
 impl Plugin for RideSoundsPlugin {
     fn build(&self, app: &mut App) {
-        app.add_message::<PartBroke>()
+        app.init_resource::<Seeds>()
+            .add_message::<PartBroke>()
             .add_message::<Touched>()
             .add_message::<Scared>()
             .add_message::<Noise>()
             .add_message::<Clash>()
             .add_message::<Bitten>()
+            .add_message::<Befriended>()
             .add_message::<Robbed>()
             .add_message::<News>()
             .add_systems(FixedUpdate, (hits, splash).after(bike::drive))
             .add_systems(
                 Update,
-                (breaks, voices, calls, thief, dogs, (noises, clashes).after(dogs), growl)
+                (breaks, voices, calls, thief, dogs, (noises, clashes).after(dogs), growl, greet)
                     .before(super::play),
             );
     }
@@ -274,7 +276,7 @@ fn dogs(
     time: Res<Time>,
     (day, town): (Res<Day>, Res<Town>),
     bike: Single<(&Transform, &LinearVelocity), With<Bike>>,
-    mut dice: Local<Option<Rng>>,
+    (seeds, mut dice): (Res<Seeds>, Local<Dice>),
     (mut next, mut still): (Local<f32>, Local<f32>),
     (mut heard, mut noises): (MessageWriter<Heard>, MessageWriter<Noise>),
 ) {
@@ -284,7 +286,7 @@ fn dogs(
     }
     let (place, velocity) = *bike;
     let seconds = time.delta_secs();
-    let dice = dice.get_or_insert_with(|| Rng::with_seed(24));
+    let dice = dice.of(seeds.of(Behaviour::Barks));
     *next -= seconds;
     if *next <= 0.0 {
         *next = BARKS_EVERY.0 + (BARKS_EVERY.1 - BARKS_EVERY.0) * dice.f32();
@@ -306,6 +308,13 @@ fn dogs(
 fn growl(mut bitten: MessageReader<Bitten>, mut heard: MessageWriter<Heard>) {
     for bite in bitten.read().filter(|bite| bite.by == Beast::Dog) {
         heard.write(Heard::from(Sound::DogGrowl, bite.at));
+    }
+}
+
+/// A dog greets its new friend with a small bark, which frightens nobody.
+fn greet(mut befriended: MessageReader<Befriended>, mut heard: MessageWriter<Heard>) {
+    for friend in befriended.read().filter(|friend| friend.by == Beast::Dog) {
+        heard.write(Heard::from(Sound::DogBark, friend.at).with_strength(0.4));
     }
 }
 
