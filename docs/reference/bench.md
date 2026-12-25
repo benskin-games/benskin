@@ -15,6 +15,7 @@ the street.
 | `--crossings N` | Lets N parties of people and animals cross the street of `just bench` | 0 |
 | `--tier NAME` | Applies the [quality tier](quality.md) `low`, `medium` or `high` | None. The table then does not judge triangles and draw calls |
 | `--platform NAME` | Draws what the tier draws on a `browser`, a `phone` or a `computer`, and judges by its budgets. Needs `--tier` | The platform it runs on |
+| `--camera NAME` | Rides with this camera: `behind`, `close-up`, `far`, `three-quarter`, `above` or `driver`. From `driver`, the mirrors of the bike draw the street a second time | `behind` |
 | `--no-picture` | Opens no window. Only the physics and the rules run | Off |
 | `--out FILE` | Writes the JSON there | A new file in `target/bench` |
 

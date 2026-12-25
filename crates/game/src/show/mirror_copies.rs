@@ -5,13 +5,16 @@
 //! so the water needs a copy with another range.
 
 use bevy::{
-    camera::{primitives::Aabb, visibility::VisibilityRange},
+    camera::{
+        primitives::Aabb,
+        visibility::{RenderLayers, VisibilityRange},
+    },
     prelude::*,
 };
 
 use crate::{
     finish::Finished,
-    mirror::{Mirror, only_mirrored},
+    mirror::{Mirror, not_mirrored, only_mirrored},
 };
 
 /// From this size, from its middle to a corner, a thing has a copy, in metres.
@@ -31,23 +34,34 @@ fn follows(nearer: &VisibilityRange, farther: &VisibilityRange) -> bool {
         && farther.start_margin.start == nearer.end_margin.end
 }
 
+/// What decides whether a model has a copy.
+type Model = (
+    Entity,
+    &'static VisibilityRange,
+    &'static Aabb,
+    &'static GlobalTransform,
+    &'static ChildOf,
+    Option<&'static RenderLayers>,
+);
 type Unknown = (Without<Mirrored>, Without<WaterCopy>);
 
 /// Gives each large thing its copy, once the water mirrors the street.
 pub(crate) fn make(
     mut commands: Commands,
     mirror: Res<Mirror>,
-    fresh: Query<(Entity, &VisibilityRange, &Aabb, &GlobalTransform, &ChildOf), Unknown>,
+    fresh: Query<Model, Unknown>,
     models: Query<&Children>,
     ranges: Query<&VisibilityRange, Without<WaterCopy>>,
 ) {
     if !(mirror.is_on && mirror.shows_copies) {
         return;
     }
-    for (thing, range, bounds, place, parent) in &fresh {
+    for (thing, range, bounds, place, parent, layers) in &fresh {
         let is_simpler = |model: &Entity| ranges.get(*model).is_ok_and(|its| follows(range, its));
         let is_large = place.radius_vec3a(bounds.half_extents) > LARGE;
-        let simpler = models.get(parent.parent()).ok().filter(|_| is_large);
+        // The water never shows the ground, but the mirrors of the bike do, and they need the real one.
+        let is_mirrored = layers != Some(&not_mirrored());
+        let simpler = models.get(parent.parent()).ok().filter(|_| is_large && is_mirrored);
         let copy = simpler.and_then(|models| models.iter().find(is_simpler)).map(|simpler| {
             let mut simpler = commands.entity(simpler);
             let mut copy = simpler.clone_and_spawn_with_opt_in(|cloner| {
@@ -83,12 +97,12 @@ pub(crate) fn follow(
 
 #[cfg(test)]
 mod tests {
-    use bevy::{camera::visibility::RenderLayers, ecs::system::RunSystemOnce};
+    use bevy::ecs::system::RunSystemOnce;
 
     use super::*;
 
     #[test]
-    fn a_house_has_a_simple_copy_that_only_the_water_shows_and_a_hen_has_none() {
+    fn a_house_has_a_simple_copy_that_only_the_water_shows_and_a_hen_and_the_ground_have_none() {
         let mut world = World::new();
         world.insert_resource(Mirror { is_on: true, shows_copies: true, ..default() });
         let mut meshes = Assets::<Mesh>::default();
@@ -103,9 +117,11 @@ mod tests {
             world.spawn((model(&simple, size, 50.0, 150.0), ChildOf(thing)));
             near
         };
-        let (house, hen) = (spawn(4.0), spawn(0.2));
+        let (house, hen, ground) = (spawn(4.0), spawn(0.2), spawn(30.0));
+        world.entity_mut(ground).insert(not_mirrored());
         world.run_system_once(make).unwrap();
         assert_eq!(world.get::<Mirrored>(hen), Some(&Mirrored(None)));
+        assert_eq!(world.get::<Mirrored>(ground), Some(&Mirrored(None)));
         let copy = world.get::<Mirrored>(house).unwrap().0.unwrap();
         assert_eq!(world.get::<Mesh3d>(copy).unwrap().0, simple);
         assert_eq!(world.get::<RenderLayers>(copy), Some(&only_mirrored()));
