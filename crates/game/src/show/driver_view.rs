@@ -122,7 +122,7 @@ fn seat(pose: &Pose) -> (Transform, f32, f32) {
     (pose.look() * place, (steered + 1.0) / 2.0, (pose.sway / BENT).clamp(0.0, 1.0))
 }
 
-fn ride(
+pub(crate) fn ride(
     time: Res<Time<Fixed>>,
     bikes: Query<&Moving>,
     mut drivers: Query<(&Astride, &ChildOf, &mut Transform)>,

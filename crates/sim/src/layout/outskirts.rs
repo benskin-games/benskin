@@ -179,7 +179,7 @@ fn roads(old: &[Vec<Street>]) -> Vec<Vec<Street>> {
 }
 
 /// The nearest crossing, bend or end of these lanes.
-fn nearest_stop(lanes: &[Vec<Street>], to: Point) -> Option<Point> {
+pub(super) fn nearest_stop(lanes: &[Vec<Street>], to: Point) -> Option<Point> {
     let away = |at: &Point| super::length(minus(*at, to));
     let ends = lanes.iter().flatten().flat_map(|street| [street.from, street.to]);
     ends.min_by(|one, other| away(one).total_cmp(&away(other)))
