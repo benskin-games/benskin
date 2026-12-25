@@ -240,26 +240,20 @@ fn is_worth_it(size: f32, distance: f32) -> bool {
     size > SMALLEST * distance
 }
 
-/// Where a thing is, how large, and which copies of it there are.
-type Thing = (
-    &'static GlobalTransform,
-    &'static Aabb,
-    Option<&'static Mirrored>,
-    Has<WaterCopy>,
-    Has<FarTown>,
-);
+/// Whether it is a copy for the water, and whether it is a part of the town seen from far.
+type Kinds = (Has<WaterCopy>, Has<FarTown>);
 
 /// Each thing in the water costs its triangles a second time, so small things stay out of it, and
 /// things that have a simple copy too.
 fn save_triangles(
     mut under: Query<(&GlobalTransform, &mut VisibleEntities), With<UnderWater>>,
-    things: Query<Thing>,
+    things: Query<(&GlobalTransform, &Aabb, Option<&Mirrored>, Kinds)>,
     mirror: Res<Mirror>,
 ) {
     for (camera, mut seen) in &mut under {
         seen.get_mut(TypeId::of::<Mesh3d>()).retain(|thing| {
             // What has no known size, such as the glow of the lamps, stays.
-            things.get(*thing).map_or(true, |(place, bounds, mirrored, is_copy, is_far)| {
+            things.get(*thing).map_or(true, |(place, bounds, mirrored, (is_copy, is_far))| {
                 let has_a_copy = mirrored.is_some_and(|mirrored| mirrored.0.is_some());
                 let middle = place.transform_point(bounds.center.into());
                 let size = place.radius_vec3a(bounds.half_extents);
