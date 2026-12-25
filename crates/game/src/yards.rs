@@ -9,6 +9,7 @@ mod memory;
 
 use avian3d::prelude::*;
 use benskin_sim::{
+    comfort, pair,
     shortcut::{Barrier, Belonging, Reaction, SHAKES_EVERY, Shortcut, Temper, shake},
     story::Moment,
 };
@@ -336,7 +337,7 @@ fn step_aside(
     }
 }
 
-/// The ground of a yard is no road: it shakes the client of a driver who does not slow down.
+/// The ground of a yard is no road: it shakes the clients of a driver who does not slow down.
 fn shake_the_client(
     yards: Res<Yards>,
     bike: Single<(&Transform, &LinearVelocity), With<Bike>>,
@@ -360,9 +361,10 @@ fn shake_the_client(
         return;
     }
     *ridden -= SHAKES_EVERY;
+    let jolt = pair::felt(shake(speed), clients.iter().count());
     for mut client in &mut clients {
-        client.comfort_mut().jolt(shake(speed));
-        if benskin_sim::comfort::is_felt(shake(speed)) {
+        client.comfort_mut().jolt(jolt);
+        if comfort::is_felt(jolt) {
             bumped.write(Bumped);
         }
     }

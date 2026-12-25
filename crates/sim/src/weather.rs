@@ -331,6 +331,7 @@ mod tests {
             day: DAY,
             ride: 80,
             saved_by_rain: 10,
+            board: 10,
             refusal: 15,
             shop_visit: 60,
             chase: 20,

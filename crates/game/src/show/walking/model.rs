@@ -62,6 +62,16 @@ pub enum Model {
     Pig,
     /// A hen. Her chicks are the same model, smaller.
     Hen,
+    /// A cat beside a kitchen.
+    Cat,
+    /// A black duck with a red face.
+    Duck,
+    /// A white bird on long legs.
+    Egret,
+    /// A donkey.
+    Donkey,
+    /// A camel with one hump.
+    Camel,
     /// The cart alone, with its load. Its wheels turn.
     Handcart,
     /// The man who pushes the cart.
@@ -103,6 +113,11 @@ impl Model {
             Self::Dog,
             Self::Pig,
             Self::Hen,
+            Self::Cat,
+            Self::Duck,
+            Self::Egret,
+            Self::Donkey,
+            Self::Camel,
             Self::Handcart,
             Self::Pusher,
             Self::Officer(Officer::Honest),
@@ -131,6 +146,11 @@ impl Model {
             Self::Dog => "crossing-dog",
             Self::Pig => "crossing-pig",
             Self::Hen => "hen",
+            Self::Cat => "crossing-cat",
+            Self::Duck => "crossing-duck",
+            Self::Egret => "crossing-egret",
+            Self::Donkey => "crossing-donkey",
+            Self::Camel => "crossing-camel",
             Self::Handcart => "handcart",
             Self::Pusher => "handcart-pusher",
             Self::Driver => "driver",
@@ -159,9 +179,10 @@ impl Model {
     }
 
     /// Whether it has a light copy, with fewer triangles. The cart and the small things have
-    /// none.
+    /// none, and the light levels never show the animals of [`strays`](crate::strays).
     fn has_a_light_copy(self) -> bool {
         !matches!(self, Self::Handcart | Self::Driver | Self::Football | Self::Tyre)
+            && !matches!(self, Self::Cat | Self::Duck | Self::Egret | Self::Donkey | Self::Camel)
     }
 
     /// Its file on this level, among the assets of the game. The light levels show the light copies.
@@ -203,7 +224,8 @@ impl Model {
     pub(super) fn standing(self) -> Option<&'static str> {
         match self {
             Self::Zebu | Self::Goat | Self::Dog | Self::Pig => Some("idle"),
-            Self::Hen => Some("peck"),
+            Self::Cat | Self::Donkey | Self::Camel => Some("idle"),
+            Self::Hen | Self::Duck | Self::Egret => Some("peck"),
             Self::Driver => Some("wait"),
             Self::Passenger(_) => Some(WAVE),
             Self::Pedestrian(who) => Some(who.standing()),
@@ -221,6 +243,11 @@ impl Model {
             Self::Dog => Some(("walk", 0.32)),
             Self::Pig => Some(("walk", 0.37)),
             Self::Hen => Some(("walk", 0.2)),
+            Self::Cat => Some(("walk", 0.24)),
+            Self::Duck => Some(("walk", 0.1)),
+            Self::Egret => Some(("walk", 0.36)),
+            Self::Donkey => Some(("walk", 0.95)),
+            Self::Camel => Some(("walk", 1.5)),
             Self::Pusher => Some(("push", 1.42)),
             Self::Driver => Some(("walk", 1.44)),
             Self::Passenger(who) => Some(("walk", steps(who).0)),
@@ -245,6 +272,11 @@ impl Model {
             Self::Dog => Some(("run", 3.3)),
             Self::Pig => Some(("run", 2.7)),
             Self::Hen => Some(("run", 0.89)),
+            Self::Cat => Some(("run", 1.4)),
+            Self::Duck => Some(("run", 0.45)),
+            Self::Egret => Some(("run", 1.65)),
+            Self::Donkey => Some(("run", 4.8)),
+            Self::Camel => Some(("run", 8.0)),
             Self::Driver => Some(("run", 5.09)),
             Self::Passenger(who) => Some(("run", steps(who).1)),
             Self::Pedestrian(who) => who.running(),

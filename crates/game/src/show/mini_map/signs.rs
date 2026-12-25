@@ -17,8 +17,10 @@ pub(super) enum Sign {
     Counter,
     /// Where he repairs the bike.
     RepairShop,
-    /// Where the client on the bike goes.
-    Destination,
+    /// Where someone who waves wants to go, while a client is on the bike.
+    Asked,
+    /// Where the client with this number on the bike goes.
+    Destination(usize),
     /// The point that the player picked.
     Picked,
     /// The driver himself.
@@ -53,10 +55,15 @@ impl Sign {
             Self::Visited(_) => "icons/map-visited.png",
             Self::Counter => "icons/map-counter.png",
             Self::RepairShop => "icons/map-repair-shop.png",
-            Self::Destination => "icons/map-destination.png",
+            Self::Asked | Self::Destination(_) => "icons/map-destination.png",
             Self::Picked => "icons/map-picked.png",
             Self::Driver => "icons/map-driver.png",
         }
+    }
+
+    /// Its colour on top of the icon. Someone who only asks is fainter than a client.
+    pub(super) fn tint(self) -> Color {
+        if self == Self::Asked { Color::WHITE.with_alpha(0.55) } else { Color::WHITE }
     }
 
     /// Its size beside the sign of the driver.
@@ -70,7 +77,7 @@ impl Sign {
 
     /// Whether it waits at the edge of the map when its place is farther away.
     pub(super) fn waits_at_the_edge(self) -> bool {
-        matches!(self, Self::RepairShop | Self::Destination | Self::Picked)
+        matches!(self, Self::RepairShop | Self::Asked | Self::Destination(_) | Self::Picked)
     }
 }
 

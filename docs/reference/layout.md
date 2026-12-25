@@ -38,6 +38,10 @@ root picks an adapter. It does not check the modules that are still outside the 
 
 The fixed step, which holds the physics and the rules, runs on one thread. `play/one_thread.rs` says why.
 
+Inside that step, only solid things have a fresh `GlobalTransform`: those with a body or a collider. The
+others keep the one of the last frame. To know where such a thing is, read its `Transform`, or ask
+`TransformHelper`. `play/places.rs` says why.
+
 A file of code has 400 lines at most. `just lengths` fails on a longer one. The files that are still
 longer are in `scripts/long-files.txt`, and none may join them. To split a file:
 
@@ -175,6 +179,23 @@ does not disturb it. Nobody rides over an animal, so these animals cost no money
 They stay beside the road when their puddle is dry.
 
 The rule and its numbers are in `crates/sim/src/watering.rs`.
+
+## Animals beside the streets
+
+| Animal | Where it lives |
+|---|---|
+| Cat | In front of kitchens, stalls and bars |
+| Two ducks | In front of houses and rooms to rent |
+| Two egrets | In the grass beside streets of houses, new quarters and quiet streets |
+| Donkey | In the grass beside quiet streets and in the old quarter |
+| Camel | In the grass beside the road out, 100 m from a police check. There is only one |
+
+An animal stands, then strolls to another place of its own ground. It runs there when a bike comes
+closer than 7 m. It never goes on a road, and nobody rides over it. So these animals change nothing in
+a ride, and only show from the Medium level up. The player sees a small one from 45 m and a large one
+from 90 m.
+
+The rule and its numbers are in `crates/sim/src/strays.rs` and its folder.
 
 ## Cameras
 
@@ -386,7 +407,8 @@ click, a touch or M opens it over the whole screen and stops the ride. There, no
 | Shops, bars and banks | Always, as many as have room. A larger map shows more |
 | The kiosk | Always |
 | The repair shop | Always. When it is far, its sign waits at the edge |
-| Where the client on the bike goes | While a client sits there. When it is far, its sign waits at the edge |
+| Where each client on the bike goes | While they sit there. When it is far, its sign waits at the edge |
+| The same sign, fainter: where someone who waves wants to go | While one client is on the bike, from 45 m before the person who waves |
 | The point that the player picked, a red flag | Until the driver is 12 m from it. When it is far, its sign waits at the edge |
 | The names of the streets | On the large map, when there is room. The team has not chosen them yet |
 
@@ -428,6 +450,23 @@ by 96 pixels.
 `get-off.png` and `get-on.png` are the icons of the same names, at the same size.
 `money.png` is `icons/money.svg`, drawn at 64 by 64 pixels.
 The three `picture-*.png` beside them are drawings for [the first start](quality.md#pick-a-tier).
+
+## Two clients at once
+
+The bike has two seats. The rule is in `crates/sim/src/pair.rs`.
+
+| What | With two clients |
+|---|---|
+| How the second one gets on | The bike stands still next to someone who waves for one second. Riding on refuses them |
+| Place, fare and patience | Each client has their own. The player chooses the order of the two stops |
+| The first client | Waits 10 seconds more while the second one gets on |
+| Patience of each client | 60% of the usual one, until one of them gets off |
+| Brakes | 80% of their strength |
+| Bumps | Each client feels them 15% harder |
+| A crash | Breaks more parts |
+| An honest officer | Fines the driver, even with valid papers. The amount is `crowd_fine` in `data/tariffs.toml` |
+
+`just ride` compares a driver who takes everyone along, one who takes nobody and one who chooses.
 
 ## When a client gets off
 
@@ -483,7 +522,7 @@ The files are in `crates/game/assets/sounds`, where `SOURCES.txt` says where eac
 | Theft warning | A client jumps off with the fare |
 | Man or woman who shouts | A client starts to complain. Also the man, when two bikes touch |
 | Cry of fright | The bike scares someone who crosses |
-| "Hey" | Someone who waits sees the bike with a free seat |
+| "Hey" | Someone who waits sees the bike with a free seat, also behind one client |
 | Dog | It barks at night and when it chases someone. It growls as it bites, and at a driver who stays in the dark |
 
 ## A gamepad that shakes
