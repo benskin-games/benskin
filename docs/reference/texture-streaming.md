@@ -66,7 +66,7 @@ one can have another layout, and the model would show wrong colours.
 | Build | Formats | Largest size |
 |---|---|---:|
 | `just package`, after `just desktop-textures` | `bc7` | 2048 px |
-| `just web` | `bc7` and `etc2`. A browser loads one of them | 1024 px |
+| `just web`, which nobody publishes | `bc7` and `etc2`. A browser loads one of them | 1024 px |
 | `just android`, from `target/phone-textures` | `etc2` | 512 px |
 
 Each takes the baked files that exist, and says so when there are none. For the phone, first run

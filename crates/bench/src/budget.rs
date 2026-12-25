@@ -183,7 +183,7 @@ mod tests {
 
     #[test]
     fn the_real_page_can_be_read_for_every_platform() {
-        for platform in ["computer", "phone", "browser", this_platform()] {
+        for platform in ["computer", "phone", this_platform()] {
             assert!(Budgets::read(platform).is_ok(), "{:?}", Budgets::read(platform));
         }
     }
