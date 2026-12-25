@@ -3,7 +3,8 @@
 //! there, the one that sits on the bike flies. When they do what is in `benskin_sim::shock`. It is for the eyes only: a
 //! bike waits by itself, in [`knock`](crate::knock).
 //!
-//! A client of the player gets off for good, in [`way_home`](crate::way_home).
+//! A client of the player who has had enough gets off for good, in [`way_home`](crate::way_home), and
+//! [`floored_view`](crate::floored_view) shows the fall.
 
 use benskin_sim::shock::Moment;
 use bevy::{ecs::system::SystemParam, mesh::skinning::SkinnedMesh, prelude::*};
@@ -90,9 +91,9 @@ struct Seats<'w, 's> {
 impl Seats<'_, '_> {
     /// Their model, and where it is. The one who drives is first.
     fn on(&self, bike: Entity) -> Vec<(Entity, Model)> {
-        let is_on = |it: &Entity| self.parents.get(*it).is_ok_and(|it| it.parent() == bike);
+        // The model of a client of the player sits on the client, and the client on the bike.
+        let is_on = |it: &Entity| self.parents.iter_ancestors(*it).take(2).any(|it| it == bike);
         let driver = self.drivers.iter().filter(is_on).map(|it| (it, Model::Driver));
-        // A client of the player is not a child of the bike: the client is, and holds the model.
         let others = self.others.iter().filter(|(it, _, look)| look.get() && is_on(it));
         let others = others.map(|(it, model, _)| (it, *model));
         let mut all: Vec<_> = driver

@@ -7,11 +7,14 @@ use avian3d::prelude::*;
 use benskin::{
     SimulationPlugin,
     bike::{Bike, Controls, Feel, heading},
+    client::Client,
+    floored::Floored,
     ground::Shape,
     knock::Knocked,
     on_foot::{ChangeSeat, OnFoot},
     parts::Obstructs,
     riders::{self, OtherRider, RidersPlugin, Traffic},
+    way_home::WalksHome,
 };
 use benskin_sim::{
     crash::Obstacle,
@@ -117,6 +120,28 @@ fn nobody_gets_off_a_bike_that_lies_on_the_street() {
     ride(&mut app, 0.2);
     let world = app.world_mut();
     assert_eq!(world.query::<&OnFoot>().iter(world).count(), 0);
+}
+
+#[test]
+fn a_client_falls_with_the_bike_and_walks_away_once_they_are_up() {
+    let mut app = before_a_wall(12.0, 0.0, Obstacle::Wall);
+    let mut walker = |app: &mut App| {
+        let world = app.world_mut();
+        let mut walkers = world.query_filtered::<(&Transform, Option<&Floored>), With<WalksHome>>();
+        walkers.iter(world).next().map(|(place, floored)| (place.translation, floored.copied()))
+    };
+    while walker(&mut app).is_none() {
+        ride(&mut app, 0.02);
+    }
+    assert_eq!(app.world_mut().query::<&Client>().iter(app.world()).count(), 0);
+    let (start, floored) = walker(&mut app).unwrap();
+    assert!(floored.is_some_and(|it| it.thrown.length() > 1.0), "{floored:?}");
+    ride(&mut app, Moment::back_on_the_feet() - 0.3);
+    let (lies, floored) = walker(&mut app).unwrap();
+    assert!(lies == start && floored.is_some(), "from {start} to {lies}");
+    ride(&mut app, 2.0);
+    let (walks, floored) = walker(&mut app).unwrap();
+    assert!(walks.distance(start) > 0.5 && floored.is_none(), "from {start} to {walks}");
 }
 
 #[test]

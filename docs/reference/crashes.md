@@ -1,6 +1,7 @@
 # Crashes
 
-What a hit does to the player's bike, and to what it hits. The rule is in `crates/sim/src/shock.rs`. How many parts break
+What a hit does to the player's bike, and to what it hits. The rule is in `crates/sim/src/shock.rs`, and that for
+people and animals who cross in `crates/sim/src/crossing/down.rs`. How many parts break
 is another rule, in `crates/sim/src/crash.rs`, and neither changes the other.
 
 ## Weights
@@ -39,6 +40,21 @@ A bump, a pothole, a bench and a goat do not knock the bike: they have their own
 | Tree, pole, lamp | It trembles |
 | Stall, table, goods | Each part flies off by its own weight: a chair high and far, a full sack low |
 
+## People and animals
+
+Nobody falls under a bike slower than 8 m/s (29 km/h): everyone steps aside in time. Above that, each one jumps later.
+
+| Hit by the bike | Effect |
+|---|---|
+| Adult on foot | Is thrown aside, rolls, gets up after 2.3 s, complains and walks on |
+| Pupil, mother with a baby | Never hit: they always get away |
+| Hen | Rolls over and runs off after 0.9 s |
+| Goat | Rolls over its side once and runs on |
+| Zebu | Stops the bike, sways and stays on its feet. The herd hurries away |
+| Handcart | Stops the bike and sways |
+
+Someone who falls takes 0.8 m/s from the bike, and its handlebars shake. It costs no money.
+
 ## After a fall
 
 | Seconds after the hit | What happens |
@@ -52,7 +68,8 @@ A bump, a pothole, a bench and a goat do not knock the bike: they have their own
 Time never stops or slows down for a hit. Whoever falls stretches out: from 0.4 s on, hips and knees no longer fold.
 Other people who fall get up 0.2 s one after the other.
 
-He is never hurt. During this time nobody gets on the bike, and the driver cannot get off.
+A client who has had enough falls with the bike, gets up after 2.3 s and walks home. One who stays comes back to the
+seat. Nobody bleeds or has a wound. During this time nobody gets on the bike, and the driver cannot get off.
 
 ## Where the code is
 
@@ -60,9 +77,11 @@ He is never hurt. During this time nobody gets on the bike, and the driver canno
 |---|---|
 | `play/knock.rs` | Moves the bike |
 | `bike_motion/hit.rs` | Shows the crushed front, the back that goes up, and the fall |
+| `play/floored.rs` | Says who is not on their feet after a hit |
+| `show/floored_view.rs` | Shows people and animals who fall, and clients who fall off for good |
 | `show/thrown.rs` | Shows those who are thrown off, on their way |
 | `show/riders_fall.rs` | Lays down the bike of another rider |
-| `show/rocks.rs` | Rocks cars and trees |
+| `show/rocks.rs` | Rocks cars, trees, zebus and handcarts |
 | `wares.rs` | Says how heavy each part of a stall is |
 | `show/tumble.rs` | Bends the bones of whoever falls |
 | `show/view/jolt.rs` | Shakes the camera |
