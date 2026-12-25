@@ -30,10 +30,10 @@ const BROOK: [Point; 14] = [
     (-235.0, -860.0),
     (-170.0, -800.0),
     (-95.0, -770.0),
-    (-78.0, -650.0),
-    (-84.0, -500.0),
-    (-74.0, -380.0),
-    (-85.0, -270.0),
+    (-84.0, -650.0),
+    (-96.0, -500.0),
+    (-86.0, -380.0),
+    (-96.0, -270.0),
     (-150.0, -209.0),
     (-260.0, -207.0),
     (-380.0, -211.0),
@@ -79,7 +79,7 @@ const PAVED: [Point; 1] = [(-402.0, 425.0)];
 
 /// The ground that the rivers and the beach need beside the quarters and the roads. No two areas of
 /// the map overlap.
-pub(super) const OPEN: [Area; 13] = [
+pub(super) const OPEN: [Area; 14] = [
     // Along the large river, between the track in the bush and the quarters.
     Area { low: (-550.0, -960.0), high: (-510.0, -780.0) },
     Area { low: (-550.0, -720.0), high: (-510.0, -680.0) },
@@ -88,6 +88,8 @@ pub(super) const OPEN: [Area; 13] = [
     Area { low: (-550.0, 200.0), high: (-450.0, 300.0) },
     // The brook, between the bus station and the boulevard.
     Area { low: (-190.0, -860.0), high: (-30.0, -780.0) },
+    // The same brook, between the hill and the boulevard.
+    Area { low: (-110.0, -620.0), high: (-70.0, -200.0) },
     // The narrow river, down to the road in the east.
     Area { low: (610.0, -980.0), high: (730.0, -860.0) },
     Area { low: (610.0, -800.0), high: (730.0, -680.0) },
