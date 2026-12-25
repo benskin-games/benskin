@@ -75,8 +75,7 @@ fn wildness(life: Life) -> f32 {
 /// How far its leaves reach from its middle, at its usual size.
 fn spread(kind: ObjectKind) -> f32 {
     match kind {
-        ObjectKind::LargeTree => 3.9,
-        ObjectKind::Palm => 3.7,
+        ObjectKind::LargeTree | ObjectKind::Palm => 3.9,
         ObjectKind::BananaPlant => 2.8,
         ObjectKind::SmallTree => 2.3,
         _ => 1.2,
