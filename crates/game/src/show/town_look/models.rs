@@ -72,6 +72,7 @@ impl Look {
             // `textured` names its model.
             Self::Vehicle(_) => Vec::new(),
             Self::Ware(part) => vec![model(part)],
+            Self::Bridge(bridge) => vec![bridge.part()],
             // `lamp_post.rs` makes it.
             Self::Lamp => Vec::new(),
             Self::Kiosk => vec![
@@ -171,6 +172,15 @@ fn building(kind: BuildingKind, edition: u8) -> Vec<Part> {
         (BuildingKind::StationGate, _) => vec![model("building-station-gate")],
         (BuildingKind::WaterTower, _) => vec![model("building-water-tower")],
         (BuildingKind::ChiefHall, _) => vec![model("building-chief-hall")],
+        // `textured` names their models.
+        (
+            BuildingKind::MinistryTower
+            | BuildingKind::MinistrySlab
+            | BuildingKind::MinistryOffice
+            | BuildingKind::CouncilHall
+            | BuildingKind::CarvedPoles,
+            _,
+        ) => Vec::new(),
         (BuildingKind::RailwayStation, _) => vec![model("building-station")],
         (BuildingKind::GoodsShed, _) => vec![model("building-goods-shed")],
         (BuildingKind::MarketGate, _) => vec![model("building-market-gate")],

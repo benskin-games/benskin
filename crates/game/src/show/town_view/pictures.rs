@@ -1,7 +1,7 @@
 //! The pictures that several models share. Their files stand beside the models, in more than one size.
 //! A model without a picture of its own wears the one that its material is named after.
 
-use std::collections::HashMap;
+use std::{collections::HashMap, sync::Arc};
 
 use bevy::{
     image::{ImageAddressMode, ImageLoaderSettings, ImageSampler, ImageSamplerDescriptor},
@@ -45,7 +45,8 @@ impl Pictures {
     }
 }
 
-/// Loads each picture in the size of the level, and again when the player picks another one.
+/// Loads each picture in the size of the level, and again when the player picks another one. Lets go of
+/// one that no model wears any more.
 pub(super) fn load(
     mut pictures: ResMut<Pictures>,
     mut shrinking: ResMut<Shrinking>,
@@ -53,6 +54,12 @@ pub(super) fn load(
     assets: Res<AssetServer>,
     choice: Option<Res<QualityChoice>>,
 ) {
+    let is_unworn =
+        |it: &Shared| matches!(&it.shown, Handle::Strong(shown) if Arc::strong_count(shown) == 1);
+    if pictures.0.values().any(is_unworn) {
+        // The player is far from the last model with it.
+        pictures.0.retain(|_, it| !is_unworn(it));
+    }
     let side = SIDES[usize::from(!quality::now(choice).is_light())];
     if pictures.0.values().all(|it| it.side == Some(side)) {
         return;
@@ -130,5 +137,8 @@ mod tests {
         wait_for(&mut app, &shown, 1024);
         app.insert_resource(on_a_phone(Quality::Low));
         wait_for(&mut app, &shown, 256);
+        drop(shown);
+        app.update();
+        assert!(app.world().resource::<Pictures>().0.is_empty(), "nobody wears it any more");
     }
 }

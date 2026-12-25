@@ -12,6 +12,7 @@ use crate::{
     daylight::{Daylight, MORNING, SKY_DAY},
     dome::{self, DomePlugin},
     glow::GlowPlugin,
+    horizon::{self, HorizonPlugin},
     lamps::LampsViewPlugin,
     quality::{self, QualityChoice},
     show::beams::BeamsPlugin,
@@ -97,6 +98,7 @@ impl Plugin for SkyPlugin {
                 GlowPlugin,
                 BeamsPlugin,
                 DomePlugin,
+                HorizonPlugin,
                 bounce::MirrorsTheStreet,
             ))
             .insert_resource(ClearColor(SKY_DAY))
@@ -111,6 +113,7 @@ impl Plugin for SkyPlugin {
                     (
                         haze,
                         dome::color,
+                        horizon::color,
                         bounce::light_from_below,
                         wet_the_ground,
                         thicken_the_rain,

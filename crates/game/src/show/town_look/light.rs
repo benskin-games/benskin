@@ -9,7 +9,7 @@ use benskin_sim::{
 use bevy::prelude::*;
 
 use super::{Look, Part, Reach};
-use crate::vehicle_look;
+use crate::{ministry_look, vehicle_look};
 
 /// The goods of a market show up to here, in metres.
 const MARKET_SEEN: f32 = 200.0;
@@ -41,6 +41,9 @@ impl Look {
     /// The most triangles that it takes from some way off, and from far.
     pub(crate) fn most_from_afar(self) -> [usize; 2] {
         match self {
+            // Its light copy is a file. From far, its fence, its hut, its gate and its sign are boxes.
+            Self::Building(BuildingKind::Scrapyard, _) => [2_950, 132],
+            Self::Building(..) if self.textured().is_some() => ministry_look::MOST_FROM_AFAR,
             // No light level shows it.
             Self::Tree(_) => [900, 240],
             Self::Beside(Clutter::Bougainvillea) => [210, 48],
@@ -62,8 +65,6 @@ impl Look {
             // Many pieces stand side by side, and each one is a plain slab.
             Self::Building(BuildingKind::YardWall, _) => [60, 12],
             Self::Building(BuildingKind::StadiumWall, 0..2) => [60, 12],
-            // Its light copy is a file. From far, its fence, its hut, its gate and its sign are boxes.
-            Self::Building(BuildingKind::Scrapyard, _) => [2_950, 132],
             // The words on its boards tell whose stadium it is.
             Self::Building(BuildingKind::StadiumWall, _) => [150, 12],
             // Only the seats and the roof tell a stand from a wall.
@@ -107,6 +108,8 @@ impl Look {
             Self::Vehicle(kind) => vehicle_look::most_from_afar(kind),
             // `lamp_post.rs` makes what shows from some way off.
             Self::Lamp => [160, 18],
+            // Its rails tell it from the road.
+            Self::Bridge(_) => [500, 60],
             // With fewer, a house loses its doors and its windows.
             _ => [220, 18],
         }
@@ -127,19 +130,22 @@ impl Look {
     }
 
     pub(crate) fn reach(self, level: Level) -> Reach {
-        let is_vehicle = matches!(self, Self::Vehicle(_));
-        if is_vehicle || self.textured().is_some() {
+        let is_yard = matches!(self, Self::Building(BuildingKind::Scrapyard, _));
+        if is_yard || matches!(self, Self::Vehicle(_)) {
             return match level {
                 // The light copy keeps the texture. Only the corners of a vehicle beside the
                 // player show in a small picture.
-                Level::Least if !is_vehicle => Reach { whole: 0.1, middle: 26.0 },
-                Level::Light if !is_vehicle => Reach { whole: 0.2, middle: 30.0 },
+                Level::Least if is_yard => Reach { whole: 0.1, middle: 26.0 },
+                Level::Light if is_yard => Reach { whole: 0.2, middle: 30.0 },
                 Level::Least => Reach { whole: 8.0, middle: 30.0 },
                 Level::Light => Reach { whole: 10.0, middle: 40.0 },
                 Level::Medium => Reach { whole: 25.0, middle: 110.0 },
                 Level::Strong => Reach { whole: 60.0, middle: 250.0 },
                 Level::Full => Reach { whole: 120.0, middle: 500.0 },
             };
+        }
+        if matches!(self, Self::Building(..)) && self.textured().is_some() {
+            return ministry_look::reach(level);
         }
         if matches!(self, Self::Building(BuildingKind::Villa, 2..)) {
             // Its barbed wire alone has 1,800 triangles: too many beside the road for a light level.

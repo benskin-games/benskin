@@ -86,10 +86,10 @@ fn the_lowest_tier_draws_lighter_zebus_and_a_lighter_pusher() {
 #[test]
 fn the_middle_tier_draws_whoever_is_far_away_with_fewer_triangles() {
     let mut app = loaded_on_a_phone(Quality::High);
-    let full = triangles(&mut app, Who::Handcart)[0];
     app.insert_resource(on_a_phone(Quality::Medium));
     let start = Instant::now();
-    while triangles(&mut app, Who::Handcart)[0] >= full {
+    // The light copies of the cart and of the man who pushes it.
+    while triangles(&mut app, Who::Handcart)[0] > 1_600 + 2_800 {
         assert!(start.elapsed() < LONGEST_LOAD, "the light copy never came");
         app.update();
     }
