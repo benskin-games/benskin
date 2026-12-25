@@ -6,8 +6,8 @@ use crate::{parts::WORKSHOP, purse::KIOSK, street};
 
 /// The bike starts this far before a place, in metres.
 const BEFORE: f32 = 15.0;
-/// How far from the tables of a bar the bike stands, in metres.
-const BEFORE_A_BAR: f32 = 4.5;
+/// How far in front of the tables of a bar the bike stands, and how far aside, in metres.
+const BEFORE_A_BAR: (f32, f32) = (3.0, 4.0);
 /// How far from the middle of the road a rider keeps to the right, in metres.
 const KEEPS_RIGHT: f32 = 1.6;
 
@@ -60,14 +60,15 @@ fn named(kind: PlaceKind) -> Start {
     place.map_or_else(Start::default, |place| on_the_street(&map, place.at.into()))
 }
 
-/// On the way to the tables of the bar that is nearest to the middle of the map.
+/// Beside the tables of the bar that is nearest to the middle of the map.
 fn before_a_bar() -> Start {
     let bars = street::map().buildings().into_iter().filter(|it| it.kind == BuildingKind::Terrace);
     let away = |bar: &Building| Vec2::from(bar.area.middle()).length();
     let nearest = bars.min_by(|one, other| away(one).total_cmp(&away(other)));
     nearest.map_or_else(Start::default, |bar| {
         let front = Vec2::from(bar.towards);
-        Start { at: Vec2::from(bar.area.middle()) + front * BEFORE_A_BAR, towards: -front }
+        let from = front * BEFORE_A_BAR.0 + front.perp() * BEFORE_A_BAR.1;
+        Start { at: Vec2::from(bar.area.middle()) + from, towards: -from.normalize() }
     })
 }
 

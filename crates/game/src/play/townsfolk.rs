@@ -6,7 +6,6 @@
 use std::time::Duration;
 
 use benskin_sim::{
-    noise::Hearer,
     slip,
     townsfolk::{
         Company, Does, Haunt, HauntKind, Haunts, Seen, Vehicle, Walker, share_outside, wanted,
@@ -18,7 +17,6 @@ use bevy::{platform::collections::HashMap, prelude::*};
 use crate::{
     bike,
     cars::Car,
-    client,
     crossing::RealBike,
     footing::Footing,
     games::OpenGame,
@@ -26,8 +24,8 @@ use crate::{
     noise::{self, Hears},
     on_foot::{OnFoot, Player},
     seeds::{Behaviour, ReadSeeds, Seeds},
-    stir::Wades,
     town::Things,
+    travel::{MapStage, OnEachMap},
     way_home::{self, WaysHome},
     weather::Day,
 };
@@ -52,6 +50,10 @@ const SEES_FEET: f32 = 25.0;
 const FEELS_EVERY: u32 = 8;
 /// A bike slower than this is a thing to walk around, in metres per second.
 const STANDS: f32 = 1.2;
+
+mod bodies;
+
+use bodies::{bodies, standing};
 
 /// Who strolls through the town.
 #[derive(Resource, Debug, Clone, Copy, PartialEq)]
@@ -144,7 +146,7 @@ impl Plugin for TownsfolkPlugin {
         app.init_resource::<Townsfolk>()
             .init_resource::<Seeds>()
             .init_resource::<Life>()
-            .add_systems(Startup, find_the_haunts)
+            .on_each_map(MapStage::Now, || find_the_haunts)
             .add_systems(OpenGame, begin_again.after(ReadSeeds))
             .add_systems(
                 FixedUpdate,
@@ -153,8 +155,15 @@ impl Plugin for TownsfolkPlugin {
     }
 }
 
-fn find_the_haunts(town: Res<Town>, mut life: ResMut<Life>) {
-    life.haunts = Haunts::of(&town.0);
+/// Each map has other people. Those of the last one stay behind.
+fn find_the_haunts(
+    mut commands: Commands,
+    town: Res<Town>,
+    mut life: ResMut<Life>,
+    there: Query<(Entity, &Together)>,
+) {
+    there.iter().for_each(|(entity, company)| leave(&mut commands, entity, company));
+    *life = Life { haunts: Haunts::of(&town.0), ..default() };
 }
 
 /// Another game has other people.
@@ -278,37 +287,6 @@ fn come(
             break;
         }
     }
-}
-
-fn bodies(commands: &mut Commands, company: &Company, shape: &Shape) -> Vec<Entity> {
-    let members = company.members();
-    let body = |(at, member): (usize, &benskin_sim::townsfolk::Member)| {
-        let hearer = if member.who.is_young() { Hearer::Child } else { Hearer::Person };
-        let person = Townsperson {
-            who: member.who,
-            number: member.number,
-            towards: member.towards.into(),
-            does: company.does(),
-            has_company: members.len() > 1,
-        };
-        let ears = Hears::new(hearer, u64::from(member.number) << 2 | at as u64);
-        commands
-            .spawn((
-                Name::new("Townsperson"),
-                person,
-                ears,
-                Wades { strength: 0.35, stride: 0.5 },
-                standing(member.at, shape),
-                Visibility::default(),
-            ))
-            .id()
-    };
-    members.iter().enumerate().map(body).collect()
-}
-
-/// The middle of the body of someone who stands here.
-fn standing((x, z): (f32, f32), shape: &Shape) -> Transform {
-    Transform::from_xyz(x, shape.0.height(x, z) + client::SIZE.y / 2.0, z)
 }
 
 /// The first one who wants to go on finds out where.

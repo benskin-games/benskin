@@ -86,3 +86,11 @@ fn a_smashed_mirror_has_no_glass() {
     let smashed = Broken::default().with(Part::Mirror);
     assert_eq!(shown(Quality::Medium, 0.5, smashed).0, [false, true]);
 }
+
+#[test]
+fn the_mirrors_still_show_the_street_on_the_next_map() {
+    // Nobody makes the camera again while its picture is there.
+    let mut world = World::new();
+    let camera = world.spawn(LooksBack).id();
+    assert!(world.entity(camera).contains::<Stays>());
+}
