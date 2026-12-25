@@ -13,6 +13,7 @@ use bevy::prelude::*;
 
 use crate::{
     bike::{self, Motorbike},
+    games::OpenGame,
     ground::{Shape, Town},
     knock::{self, Struck},
     on_foot::OnFoot,
@@ -92,15 +93,20 @@ impl FallenPoles {
     }
 }
 
+/// How many days had ended when the poles last had a night, since the player opened this game.
+#[derive(Resource, Default)]
+struct Today(Option<u32>);
+
 /// Lets a bike knock over a pole.
 pub struct FallenPolesPlugin;
 
 impl Plugin for FallenPolesPlugin {
     fn build(&self, app: &mut App) {
-        app.init_resource::<FallenPoles>().add_systems(
+        app.init_resource::<FallenPoles>().init_resource::<Today>();
+        app.add_systems(OpenGame, open_another_game).add_systems(
             FixedUpdate,
             (
-                a_new_day.run_if(resource_exists_and_changed::<DaysBefore>),
+                a_new_day.run_if(resource_exists::<DaysBefore>),
                 forget_the_far,
                 knock_over,
                 find_again,
@@ -115,14 +121,31 @@ impl Plugin for FallenPolesPlugin {
     }
 }
 
+/// Another game of the player has its own poles.
+fn open_another_game(
+    mut commands: Commands,
+    mut poles: ResMut<FallenPoles>,
+    mut today: ResMut<Today>,
+) {
+    poles.0.iter_mut().for_each(|fallen| put_up(&mut commands, fallen));
+    poles.0.clear();
+    today.0 = None;
+}
+
 /// The company puts up a pole that has lain long enough.
-fn a_new_day(mut commands: Commands, mut poles: ResMut<FallenPoles>, mut started: Local<bool>) {
+fn a_new_day(
+    mut commands: Commands,
+    days: Res<DaysBefore>,
+    mut today: ResMut<Today>,
+    mut poles: ResMut<FallenPoles>,
+) {
     // The first day has no night before it.
-    if !std::mem::replace(&mut *started, true) {
+    let nights = days.0.saturating_sub(today.0.replace(days.0).unwrap_or(days.0));
+    if nights == 0 {
         return;
     }
     poles.0.retain_mut(|fallen| {
-        let left = fallen.down.sleep();
+        let left = (0..nights).try_fold(fallen.down, |down, _| down.sleep());
         match left {
             Some(left) => fallen.down = left,
             None => put_up(&mut commands, fallen),

@@ -8,6 +8,7 @@ use benskin::{
     bike::{Bike, Controls},
     client::Client,
     fallen_poles::{FallenPoles, Stump, TornCable},
+    games::OpenGame,
     ground::Shape,
     knock::Knocked,
     riders::{OtherRider, RidersPlugin, Traffic},
@@ -201,6 +202,18 @@ fn it_still_lies_when_the_player_comes_back() {
     (0..60).for_each(|_| put(&mut app, pole - ahead * 30.0, ahead, 0.0));
     assert!((leans(&mut app) - 90.0).abs() < 1.0);
     assert_eq!(count::<TornCable>(&mut app), 2);
+}
+
+#[test]
+fn another_game_has_its_own_poles() {
+    let mut app = simulation();
+    ride_into(&mut app, FAST, 150);
+    // Its days are its own, and are no nights of this one.
+    app.world_mut().resource_mut::<DaysBefore>().0 += 9;
+    app.world_mut().run_schedule(OpenGame);
+    (0..3).for_each(|_| app.update());
+    assert!(leans(&mut app) < 0.1);
+    assert_eq!((count::<TornCable>(&mut app), count::<Stump>(&mut app)), (0, 0));
 }
 
 #[test]
