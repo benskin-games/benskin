@@ -1,6 +1,6 @@
-//! Draws the groves and the high grass around the camera. Each draw costs a phone much more than the triangles in it, so
-//! all trees around are a few large meshes, and each tree in them has the detail that its distance
-//! needs. Another thread makes the next ones while the camera moves.
+//! Draws the groves and the high grass around the camera. Each draw costs a phone much more than the
+//! triangles in it, so all trees around are a few large meshes, and each tree in them has the detail
+//! that its distance needs. Another thread makes the next ones while the camera moves.
 
 use std::{f32::consts::TAU, sync::Arc};
 
@@ -8,7 +8,7 @@ use benskin_sim::{grove, map::Area, quality::Level, relief::Relief};
 use bevy::{light::NotShadowCaster, prelude::*};
 
 use crate::{
-    flora::{Copse, Detail, FloraPlugin, Leafy, Nursery, PlantPaint, Seen},
+    flora::{Copse, FloraPlugin, Leafy, Nursery, PlantPaint, Seen},
     ground::{self, Piece, Shape, Town},
     mirror::{Eye, not_mirrored},
     play::groves::Groves,
@@ -18,6 +18,10 @@ use crate::{
     work::Work,
 };
 
+mod reach;
+
+use reach::{Blades, Reach, end, reach, seen_at};
+
 /// The camera moves this far before the next trees come, in metres.
 const STEP: f32 = 14.0;
 /// Up to here, a tree stands on the ground as the camera sees it. Further away, nobody sees the
@@ -26,25 +30,6 @@ const EXACT_GROUND: f32 = 45.0;
 /// Side of a square of ground whose trees are asked for together, in metres.
 const SQUARE: f32 = 50.0;
 
-/// What a level can pay for.
-#[derive(Debug, Clone)]
-struct Reach {
-    /// How far from the camera the trees have this much detail, in metres, from near to far.
-    trees: &'static [(f32, Seen)],
-    /// The same for the bushes below them.
-    bushes: &'static [(f32, Seen)],
-    /// The same for the high grass between the houses.
-    grass: &'static [Blades],
-    /// Up to here, the plants throw a shadow.
-    shadows: f32,
-    /// How many meshes share the plants further away. The ones behind the camera cost nothing.
-    parts: u8,
-}
-
-/// How far from the camera the high grass is this thick, in metres, how many places of the net lie
-/// from one tuft to the next, and how many flat pictures each tuft has.
-type Blades = (f32, i32, u8);
-
 /// From one place of the net of high grass to the next, in metres.
 const TUFT_EVERY: f32 = 0.7;
 /// The highest grass, in metres: a rider sees over it, and a child does not.
@@ -52,59 +37,10 @@ const HIGHEST_GRASS: f32 = 1.5;
 /// Lower than this share of it, it does not show.
 const LOWEST_GRASS: f32 = 0.15;
 
-const BEST: Seen = Some(Detail::Best);
-const GOOD: Seen = Some(Detail::Good);
-const SOME: Seen = Some(Detail::Some);
-const FAR: Seen = Some(Detail::Far);
-
-fn reach(level: Level) -> Reach {
-    match level {
-        Level::Least => Reach {
-            trees: &[(12.0, SOME), (32.0, FAR), (150.0, None)],
-            bushes: &[(12.0, FAR), (40.0, None)],
-            grass: &[(18.0, 2, 1), (45.0, 4, 1)],
-            shadows: 0.0,
-            parts: 1,
-        },
-        Level::Light => Reach {
-            trees: &[(13.0, SOME), (35.0, FAR), (175.0, None)],
-            bushes: &[(14.0, FAR), (45.0, None)],
-            grass: &[(20.0, 2, 1), (55.0, 4, 1)],
-            shadows: 0.0,
-            parts: 1,
-        },
-        Level::Medium => Reach {
-            trees: &[(11.0, GOOD), (32.0, SOME), (75.0, FAR), (320.0, None)],
-            bushes: &[(10.0, GOOD), (24.0, SOME), (45.0, FAR), (90.0, None)],
-            grass: &[(22.0, 1, 2), (50.0, 2, 1), (110.0, 4, 1)],
-            shadows: 40.0,
-            parts: 6,
-        },
-        Level::Strong => Reach {
-            trees: &[(20.0, GOOD), (55.0, SOME), (130.0, FAR), (450.0, None)],
-            bushes: &[(18.0, GOOD), (45.0, SOME), (90.0, FAR), (180.0, None)],
-            grass: &[(35.0, 1, 2), (80.0, 2, 1), (180.0, 4, 1)],
-            shadows: 70.0,
-            parts: 6,
-        },
-        Level::Full => Reach {
-            trees: &[(12.0, BEST), (36.0, GOOD), (90.0, SOME), (220.0, FAR), (800.0, None)],
-            bushes: &[(10.0, BEST), (28.0, GOOD), (70.0, SOME), (140.0, FAR), (280.0, None)],
-            grass: &[(45.0, 1, 2), (100.0, 2, 1), (280.0, 4, 1)],
-            shadows: 160.0,
-            parts: 8,
-        },
-    }
-}
-
-/// How much of a plant shows at this distance, if anything does.
-fn seen_at(steps: &[(f32, Seen)], distance: f32) -> Option<Seen> {
-    steps.iter().find(|(until, _)| distance < *until).map(|it| it.1)
-}
-
-fn end(steps: &[(f32, Seen)]) -> f32 {
-    steps.last().map_or(0.0, |it| it.0)
-}
+/// Where too much grows, every distance is this many times as long as before, until it fits. It never
+/// falls below the least one.
+const CLOSER: f32 = 0.92;
+const CLOSEST: f32 = 0.5;
 
 /// Draws the groves.
 pub struct GrovesViewPlugin;
@@ -216,14 +152,18 @@ struct Tuft {
 
 /// The places for high grass in this part of the map. Further away there are fewer, and each of them
 /// is also a place up close.
-fn tufts(area: &Area, at: Vec2, steps: &'static [Blades]) -> impl Iterator<Item = Tuft> {
+fn tufts(
+    area: &Area,
+    at: Vec2,
+    (steps, share): (&'static [Blades], f32),
+) -> impl Iterator<Item = Tuft> {
     let places =
         |low: f32, high: f32| (low / TUFT_EVERY).ceil() as i32..(high / TUFT_EVERY).ceil() as i32;
     let (columns, rows) = (places(area.low.0, area.high.0), places(area.low.1, area.high.1));
     rows.flat_map(move |row| columns.clone().map(move |column| (column, row))).filter_map(
         move |(column, row)| {
             let place = Vec2::new(column as f32, row as f32) * TUFT_EVERY;
-            let away = place.distance(at);
+            let away = place.distance(at) / share;
             let &(_, stride, pictures) = steps.iter().find(|it| away < it.0)?;
             if column % stride != 0 || row % stride != 0 {
                 return None;
@@ -250,14 +190,46 @@ fn grown(
     at: Vec2,
     (level, nursery): (Level, &Nursery),
 ) -> Vec<Part> {
-    copses(groves, relief, pieces, at, (level, nursery))
+    let (copses, _) = copses(groves, relief, pieces, at, (level, nursery));
+    copses
         .into_iter()
         .enumerate()
         .filter_map(|(number, copse)| Some(Part { mesh: copse.mesh()?, has_shadow: number == 0 }))
         .collect()
 }
 
+/// All plants around a place that the level can pay for, and the share of its distances that they
+/// reach.
 fn copses(
+    groves: &grove::Groves,
+    relief: &Relief,
+    pieces: &[Piece],
+    at: Vec2,
+    from: (Level, &Nursery),
+) -> (Vec<Copse>, f32) {
+    let most = reach(from.0).most;
+    let mut share = 1.0;
+    loop {
+        let copses = up_to(share, groves, relief, pieces, at, from);
+        if in_view(&copses) <= most || share * CLOSER < CLOSEST {
+            return (copses, share);
+        }
+        share *= CLOSER;
+    }
+}
+
+/// The triangles that a camera sees in the direction with most of them: the part with a shadow, and
+/// half of the others at most, with the parts that the edge of the picture cuts.
+fn in_view(copses: &[Copse]) -> usize {
+    let each: Vec<usize> = copses.iter().map(Copse::triangles).collect();
+    let Some((near, far)) = each.split_first() else { return 0 };
+    let half = (far.len().div_ceil(2) + 1).min(far.len());
+    let seen = |first| (0..half).map(|it| far[(first + it) % far.len()]).sum();
+    near + (0..far.len()).map(seen).fold(0, usize::max)
+}
+
+fn up_to(
+    share: f32,
     groves: &grove::Groves,
     relief: &Relief,
     pieces: &[Piece],
@@ -267,7 +239,7 @@ fn copses(
     let reach = reach(level);
     let mut copses: Vec<Copse> = Vec::new();
     copses.resize_with(1 + usize::from(reach.parts), Copse::default);
-    for area in squares(at, end(reach.trees)) {
+    for area in squares(at, end(reach.trees) * share) {
         let away = area.distance(at.x, at.y);
         let exact = (away < EXACT_GROUND).then(|| {
             let near: Vec<Piece> =
@@ -290,7 +262,7 @@ fn copses(
         };
         if away < reach.grass.last().map_or(0.0, |it| it.0) {
             let part = groves.within(&area);
-            for tuft in tufts(&area, at, reach.grass) {
+            for tuft in tufts(&area, at, (reach.grass, share)) {
                 let share = part.high_grass(tuft.at.x, tuft.at.y);
                 if share > LOWEST_GRASS {
                     let away = tuft.at - at;
@@ -307,7 +279,7 @@ fn copses(
         let mut plant = |plants: Vec<grove::Plant>, steps: &[(f32, Seen)]| {
             for plant in plants {
                 let away = Vec2::from(plant.at) - at;
-                let Some(seen) = seen_at(steps, away.length()) else { continue };
+                let Some(seen) = seen_at(steps, away.length() / share) else { continue };
                 copses[part_of(away)].add(&plant, foot(away), seen, nursery);
             }
         };

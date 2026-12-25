@@ -135,6 +135,9 @@ plants into them, and a tree far away is only a few flat pictures.
 | Strong | 450 m | 180 m | 180 m | 240,000 |
 | Full | 800 m | 280 m | 280 m | 600,000 |
 
+Where more grows than that, the game shortens all three distances until it fits. A test keeps them above
+70 percent.
+
 `room.rs` keeps plants out of other things. A tree turns, or stays smaller, where a branch would go
 through a wall. Grass leaves out the ground of buildings, vehicles and other solid things.
 `view/seen_ground.rs` gives the height of the ground that the camera sees. Use it for anything that

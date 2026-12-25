@@ -1,48 +1,33 @@
 use benskin_sim::map::Map;
 
-use super::*;
+use super::{reach::SOME, *};
 
-/// The triangles around a place, and the ones that a camera sees in the direction with most of them.
-fn count(level: Level) -> (usize, usize) {
+/// The most triangles that a camera sees anywhere, and the smallest share of its distances that a
+/// level has to make do with.
+fn count(level: Level) -> (usize, f32) {
     let map = Map::first(21);
     let groves = grove::Groves::of(&map);
     let relief = Relief::of(&map);
-    let Reach { trees, bushes, parts, .. } = reach(level);
+    let Reach { trees, bushes, .. } = reach(level);
     let nursery = Nursery::of(level, trees.iter().chain(bushes).map(|it| it.1));
     let places =
         map.streets.iter().step_by(14).map(|it| Vec2::from(it.point(it.length() / 2.0, 0.0)));
     let all = places.map(|at| {
-        let copses = copses(&groves, &relief, &[], at, (level, &nursery));
-        let each: Vec<usize> = copses.iter().map(Copse::triangles).collect();
-        // Half of the parts are in view at most: a third of a turn, and the parts that it cuts.
-        let half = usize::from(parts).div_ceil(2) + 1;
-        let far = &each[1..];
-        let seen = (0..far.len())
-            .map(|first| (0..half.min(far.len())).map(|it| far[(first + it) % far.len()]).sum())
-            .fold(0, usize::max);
-        (each.iter().sum(), each[0] + seen)
+        let (copses, share) = copses(&groves, &relief, &[], at, (level, &nursery));
+        (in_view(&copses), share)
     });
-    all.fold((0, 0), |most, it| (most.0.max(it.0), most.1.max(it.1)))
+    all.fold((0, 1.0), |most, it| (most.0.max(it.0), most.1.min(it.1)))
 }
 
 #[test]
-fn a_level_can_pay_for_its_groves() {
-    let mut over = Vec::new();
-    for (level, limit) in [
-        (Level::Least, 17_000),
-        (Level::Light, 22_000),
-        (Level::Medium, 75_000),
-        (Level::Strong, 240_000),
-        (Level::Full, 600_000),
-    ] {
+fn a_level_can_pay_for_its_groves_and_they_still_reach_far() {
+    for level in [Level::Least, Level::Light, Level::Medium, Level::Strong, Level::Full] {
         let start = std::time::Instant::now();
-        let (all, seen) = count(level);
-        println!("{level:?}: {all} around, {seen} in view, {:?}", start.elapsed());
-        if seen >= limit {
-            over.push((level, seen, limit));
-        }
+        let (seen, share) = count(level);
+        println!("{level:?}: {seen} in view, share {share}, {:?}", start.elapsed());
+        assert!(seen > 10_000 && seen <= reach(level).most, "{level:?}: {seen}");
+        assert!(share > 0.7, "{level:?} shows only {share} of its distances");
     }
-    assert!(over.is_empty(), "{over:?}");
 }
 
 #[test]

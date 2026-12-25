@@ -91,7 +91,6 @@ impl Copse {
         self.0.copy(grown, foot + Vec3::Y * FOOT, turn, plant.size);
     }
 
-    #[cfg(test)]
     pub(crate) fn triangles(&self) -> usize {
         self.0.triangles()
     }
