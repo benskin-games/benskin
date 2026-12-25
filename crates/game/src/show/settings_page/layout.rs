@@ -215,7 +215,7 @@ pub(super) fn page_width_of(rail: f32, screen: f32, whole: bool) -> (f32, f32, f
     }
 }
 
-/// How many rows the dashboard of a computer has, the longest part of the settings.
+/// How many rows the dashboard of a high screen has, the longest part of the settings.
 const MOST_ROWS: f32 = 7.0;
 
 /// Whether a screen this high has room for every row.
@@ -241,6 +241,7 @@ pub(super) fn fit(
     let whole = fullscreen.as_ref().is_some_and(|wanted| wanted.0);
     let every_row = fits_every_row(window.height());
     let mut next = *page;
+    next.high = every_row;
     next.fullscreen = fullscreen.is_some() && every_row;
     next.places_the_map = every_row
         && !matches!(hands, (Some(device), Some(learned)) if thumbs_need_the_corners(*device, *learned));
