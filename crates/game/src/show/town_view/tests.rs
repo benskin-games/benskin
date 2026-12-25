@@ -21,6 +21,8 @@ use crate::{
     street,
 };
 
+mod standing;
+
 /// The most triangles of the town that a rider sees at once on the lowest tier. The ground takes
 /// up to 20,000 of its 60,000, and people, animals and bikes need the rest.
 const MOST_TRIANGLES: usize = 14_000;

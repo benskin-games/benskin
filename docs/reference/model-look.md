@@ -52,6 +52,21 @@ meter, pipes, coolers, a dish. A house that it does not name gets only the detai
 | A window or a door is one box, not more than 15 cm thick, that stands out of the wall | The game finds it by its size |
 | No light and no shade in the texture | The game adds both, and they move with the sun |
 
+## How things stand
+
+Nothing sinks into the ground, hangs in the air or goes through something else. `standing.rs` in
+`crates/game/src/play` decides where each thing stands, and a test of the town measures all of them.
+
+| What | How it stands |
+|---|---|
+| Parked and driving vehicles | On their four tyres, also on a speed bump. `VehicleKind::tyres` says where the tyres are. When you move an axle of a model, change it there too |
+| Tables, goods, barriers, and what people keep beside a house | They lean with the ground |
+| Houses, poles and signs | Upright. The ground is level where houses stand |
+| Parts of one stall | Next to each other. Only the pole of a parasol may go through the middle of a table |
+
+The test allows 10 cm between a foot and the ground, because the ground has bumps that a table cannot
+follow. Plants are free: roots go into the earth, and leaves reach over fences.
+
 ## The test scene
 
 `just showroom` photographs every model on one stage, and writes the pictures to `target/showroom`.
