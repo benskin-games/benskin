@@ -62,9 +62,8 @@ fn keys(bindings: &Bindings, has_photo: bool, language: Language) -> Vec<Line> {
             say("Qualité de l’image", "Picture quality"),
             vec![key(fixed::LOW_TIER), key(fixed::MEDIUM_TIER), key(fixed::HIGH_TIER), "F1".into()],
         ),
-        (say("Échanger les pouces", "Swap the thumbs"), vec!["F2".into()]),
-        // One line for two keys: the lowest phone has room for 20 lines.
-        (say("Regard : vitesse, sens", "Look speed, invert"), vec!["F3".into(), "F4".into()]),
+        // One line for three keys: the lowest phone has room for 20 lines.
+        (say("Pouces, regard", "Thumbs, look"), ["F2", "F3", "F4"].map(String::from).into()),
     ]);
     lines
 }
@@ -97,7 +96,7 @@ fn thumbs(halves: Halves, language: Language) -> Vec<Line> {
         let [french, english] = if halves.swapped { of_right } else { of_left };
         vec![say(french, english).to_string()]
     };
-    let on_screen = || vec![say("Bouton à l’écran", "Button on the screen").to_string()];
+    let on_screen = || vec![say("À l’écran", "On the screen").to_string()];
     vec![
         (
             say("Tourner, marcher", "Steer, walk"),
@@ -130,6 +129,7 @@ fn thumbs(halves: Halves, language: Language) -> Vec<Line> {
         (Action::Lamp.name(language), on_screen()),
         (Action::ChangeSeat.name(language), on_screen()),
         (Action::Mend.name(language), on_screen()),
+        (Action::Guard.name(language), on_screen()),
         (Action::Settings.name(language), on_screen()),
     ]
 }

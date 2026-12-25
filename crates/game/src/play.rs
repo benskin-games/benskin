@@ -31,6 +31,7 @@ pub mod speech;
 pub mod stir;
 pub mod strangers;
 pub mod street;
+pub mod theft;
 pub mod touch;
 pub mod turbo;
 pub mod watering;

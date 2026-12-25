@@ -35,6 +35,7 @@ pub mod spots;
 pub mod story;
 pub mod strays;
 pub mod tariffs;
+pub mod theft;
 pub mod traffic;
 pub mod turbo;
 pub mod verge;

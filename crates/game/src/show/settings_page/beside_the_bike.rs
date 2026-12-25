@@ -1,0 +1,43 @@
+//! What the player asks for with the buttons of the driver on foot.
+
+use benskin_sim::on_foot::Push;
+use bevy::{ecs::system::SystemParam, prelude::*};
+
+use super::Press;
+use crate::{
+    busy::Mend,
+    on_foot::{ChangeSeat, Steps},
+    theft::Guard,
+};
+
+/// Everything that a press on one of these buttons can change.
+#[derive(SystemParam)]
+pub(super) struct BesideTheBike<'w> {
+    seats: MessageWriter<'w, ChangeSeat>,
+    mends: MessageWriter<'w, Mend>,
+    guards: MessageWriter<'w, Guard>,
+    steps: ResMut<'w, Steps>,
+}
+
+impl BesideTheBike<'_> {
+    /// Asks for what the button does. Any other press asks for nothing.
+    pub(super) fn ask(&mut self, press: Press) {
+        match press {
+            Press::ChangeSeat => {
+                self.seats.write(ChangeSeat);
+            }
+            Press::Mend => {
+                self.mends.write(Mend);
+            }
+            Press::Guard => {
+                self.guards.write(Guard);
+            }
+            _ => {}
+        }
+    }
+
+    /// The driver stops walking.
+    pub(super) fn stand_still(&mut self) {
+        self.steps.0 = Push::default();
+    }
+}
