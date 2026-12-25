@@ -7,11 +7,11 @@ use avian3d::prelude::TransformInterpolation;
 use bevy::{camera::visibility::VisibilityRange, light::NotShadowCaster, prelude::*};
 
 use crate::{
-    beams::Throws,
     cars::Car,
     glow::{Glow, Surface},
     headlamp::HeadlampSwitch,
     lamps::{CAR_BEAM, FRONT_GLOW, TAIL_BEAM, TAIL_GLOW, VehicleLamp, facing_back},
+    show::beams::Throws,
     soup::Soup,
 };
 

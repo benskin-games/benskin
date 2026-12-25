@@ -7,13 +7,13 @@ use bevy::{camera::primitives::MeshAabb, prelude::*};
 
 use super::{beam, shine};
 use crate::{
-    beams::{Throws, Whose},
     bike::{self, Bike, Controls},
     bike_view::{BikeLook, HasParts},
     daylight::STREET_LAMP,
     glow::{Glass, Glow, Hue, Surface},
     headlamp::HeadlampSwitch,
     parts::Damage,
+    show::beams::{Throws, Whose},
     sky::StreetLight,
 };
 
