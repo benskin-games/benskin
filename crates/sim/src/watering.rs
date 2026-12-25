@@ -16,4 +16,5 @@ mod visitor;
 
 pub use bank::{Bank, Grounds};
 pub use guest::Guest;
+pub(crate) use visitor::beside;
 pub use visitor::{PLAY, Passing, Phase, Visitor};

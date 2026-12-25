@@ -76,6 +76,8 @@ pub struct CheckpointTariffs {
     pub fine: i64,
     /// Fine for riding in the rain without a light.
     pub light_fine: i64,
+    /// Fine for two clients on one bike.
+    pub crowd_fine: i64,
     /// Bribe after bargaining.
     pub gombo: i64,
 }
@@ -120,6 +122,8 @@ pub struct Durations {
     pub saved_by_rain: u32,
     /// Lost each time a client refuses the bike.
     pub refusal: u32,
+    /// How long the client on board waits while a second one gets on.
+    pub board: u32,
     /// One purchase at the counter.
     pub shop_visit: u32,
     /// The longest chase after a client who fled.

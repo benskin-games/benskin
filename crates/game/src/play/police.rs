@@ -245,7 +245,7 @@ fn answer(
         let officer = check.officer;
         let papers_valid = checkpoint::papers_are_valid(luck.0.f32());
         let lacks_light = check.lacks_light;
-        let fault = Fault::found(papers_valid, lacks_light);
+        let fault = Fault::found(papers_valid, clients.iter().count(), lacks_light);
         let escaped = checkpoint::gets_away(luck.0.f32());
         let tariffs = &prices.0.checkpoint;
         let outcome = checkpoint::resolve(officer, response, fault, escaped, tariffs);

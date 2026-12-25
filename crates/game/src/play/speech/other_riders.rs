@@ -3,6 +3,7 @@
 use benskin_sim::{
     checkpoint::WARNED,
     colleagues::{Deed, Opinion},
+    pair::has_a_free_seat,
     spots::{COLLEAGUE_BESIDE, SEEN_FROM},
     story::{Moment, strangers::Speaker},
 };
@@ -61,8 +62,8 @@ pub(super) fn bargains(
         return;
     };
     let is_new = last.replace(rider) != Some(rider);
-    let wants_them_too =
-        seated.is_empty() && clients.iter().any(|(client, place)| client.waits() && near(place));
+    let wants_them_too = has_a_free_seat(seated.iter().count())
+        && clients.iter().any(|(client, place)| client.waits() && near(place));
     if !is_new || !wants_them_too {
         return;
     }

@@ -6,8 +6,9 @@ use crate::{
     Outcome,
     checkpoint::{self, Fault, Officer, Response},
     colleagues::Respect,
-    comfort::{Comfort, Mood},
+    comfort::Comfort,
     crash::{Crash, Obstacle},
+    pair,
     parts::{Broken, Part},
     passenger::{self, BanditResponse, RunawayResponse},
     riding::TOP_SPEED,
@@ -17,10 +18,14 @@ use crate::{
     weather::{Sky, Weather},
 };
 
+mod average;
 mod others;
+mod second;
 
+pub use average::{average_net, average_net_in, average_net_in_a_row};
 pub use others::Manners;
 use others::{Others, Search};
+pub use second::SecondClient;
 
 /// Quality of the average road, from bad to good.
 const USUAL_ROAD: f32 = 0.5;
@@ -43,6 +48,8 @@ const SKY_SEED: u64 = 0x5EED_0F5C_1E5A_11AD;
 const REFUSAL_SEED: u64 = 0x0DD5_EED0_FC11_E575;
 /// Keeps broken parts apart as well.
 const PARTS_SEED: u64 = 0xB0C4_E17A_5EED_0069;
+/// Keeps second clients apart as well.
+const PAIR_SEED: u64 = 0x2C11_E475_5EED_0198;
 /// Chance that the driver crashes on a ride, into any obstacle, at half of the top speed or more.
 const CRASH_CHANCE: f32 = 0.02;
 /// Share of the day after which it is dark: about 18:30, on a day from 7:00 to 22:00.
@@ -119,6 +126,8 @@ pub struct Driver {
     pub manners: Manners,
     /// What the other riders think of them in the morning.
     pub respect: Respect,
+    /// Whether they take a second client along.
+    pub second: SecondClient,
 }
 
 impl From<Rider> for Driver {
@@ -134,6 +143,7 @@ impl From<Rider> for Driver {
             forgets_the_light: false,
             manners: Manners::default(),
             respect: Respect::default(),
+            second: SecondClient::Never,
         }
     }
 }
@@ -158,15 +168,17 @@ fn random_officer(rng: &mut Rng) -> Officer {
     Officer::picked(f32::from(rng.u8(0..10)) / 10.0)
 }
 
-/// Mood on arrival. Drivers here differ by how they decide, not by how they ride.
-fn mood_on_arrival(
+/// A client on arrival, on a bike with this many clients. Drivers here differ by how they decide,
+/// not by how they ride.
+fn on_arrival(
     rng: &mut Rng,
     weather: Weather,
     sheltered: bool,
     broken: Broken,
     turned_off: bool,
     is_dark: bool,
-) -> Mood {
+    clients: usize,
+) -> Comfort {
     let chance = match weather {
         _ if turned_off => 1.0,
         Weather::Rain => ROUGH_ROAD_CHANCE_IN_THE_RAIN,
@@ -174,12 +186,14 @@ fn mood_on_arrival(
     };
     let rough = rng.f32() < chance * broken.holes_hit(is_dark);
     let careless = rng.f32() < CARELESS_CHANCE;
-    let mut client = Comfort::with_patience(weather.patience(sheltered) * broken.patience());
+    let mut client = Comfort::with_patience(
+        weather.patience(sheltered) * broken.patience() * pair::patience(clients),
+    );
     for _ in 0..BUMPS_ON_A_ROUGH_ROAD {
         let hardest = if rough && careless { 4.0 } else { 1.5 };
-        client.jolt(rng.f32() * hardest);
+        client.jolt(pair::felt(rng.f32() * hardest, clients));
     }
-    client.mood()
+    client
 }
 
 fn apply(outcome: Outcome, wallet: &mut Wallet, elapsed: &mut u32) {
@@ -203,6 +217,7 @@ pub fn play_under(sky: &Sky, driver: impl Into<Driver>, tariffs: &Tariffs, seed:
     let mut refusals = Rng::with_seed(seed ^ REFUSAL_SEED);
     let mut parts = Rng::with_seed(seed ^ PARTS_SEED);
     let mut others = Others::new(driver.manners, driver.respect, seed);
+    let mut waves = Rng::with_seed(seed ^ PAIR_SEED);
     let mut elapsed = 0;
     let mut rides = 0;
 
@@ -230,6 +245,8 @@ pub fn play_under(sky: &Sky, driver: impl Into<Driver>, tariffs: &Tariffs, seed:
         rides += 1;
         wallet.pay(tariffs.costs.fuel_per_ride);
 
+        let pair = driver.second.next(&mut waves, tariffs.time.board);
+        let clients = 1 + usize::from(pair.is_some());
         let mut turned_off = false;
         let has_light = !driver.forgets_the_light && !broken.has(Part::Headlamp);
         let lacks_light = checkpoint::lacks_light(weather, has_light);
@@ -245,7 +262,7 @@ pub fn play_under(sky: &Sky, driver: impl Into<Driver>, tariffs: &Tariffs, seed:
                 let officer = random_officer(&mut rng);
                 let response = rider.at_checkpoint(officer, warned && !turned_off, &mut rng);
                 let papers_valid = checkpoint::papers_are_valid(rng.f32());
-                let fault = Fault::found(papers_valid, lacks_light);
+                let fault = Fault::found(papers_valid, clients, lacks_light);
                 let escaped = checkpoint::gets_away(rng.f32());
                 let tariffs = &tariffs.checkpoint;
                 let outcome = checkpoint::resolve(officer, response, fault, escaped, tariffs);
@@ -253,13 +270,17 @@ pub fn play_under(sky: &Sky, driver: impl Into<Driver>, tariffs: &Tariffs, seed:
             }
         }
 
+        let sits = |rng: &mut Rng| {
+            on_arrival(rng, weather, sheltered, broken, turned_off, is_dark, clients)
+        };
+        let mut second = pair.map(|pair| (pair, sits(&mut waves)));
         if rng.f32() < BANDIT_CHANCE {
             let suspicious = rng.f32() < CLUE_READING_CHANCE;
             let response =
                 if suspicious { BanditResponse::Refuse } else { BanditResponse::Continue };
             apply(passenger::resolve_bandit(response, tariffs), &mut wallet, &mut elapsed);
         } else if passenger::plans_to_flee(rng.f32()) {
-            let other_client = rng.f32() < SECOND_CLIENT_CHANCE;
+            let other_client = rng.f32() < SECOND_CLIENT_CHANCE || pair.is_some();
             let response =
                 if other_client { RunawayResponse::LetGo } else { RunawayResponse::Chase };
             let catches = if others.help() { CATCH_CHANCE_TOGETHER } else { CATCH_CHANCE };
@@ -268,13 +289,22 @@ pub fn play_under(sky: &Sky, driver: impl Into<Driver>, tariffs: &Tariffs, seed:
             wallet.cash += outcome.recovered - outcome.tip_lost;
             elapsed += outcome.delay;
         } else {
-            wallet.cash +=
-                mood_on_arrival(&mut rng, weather, sheltered, broken, turned_off, is_dark)
-                    .payment(&tariffs.income);
+            let mut first = sits(&mut rng);
+            if let Some((pair, second)) = &mut second {
+                pair.ride(&mut first, second);
+            }
+            wallet.cash += first.mood().payment(&tariffs.income);
+        }
+        if let Some((pair, second)) = second {
+            elapsed += pair.delay();
+            wallet.pay(tariffs.costs.fuel_per_ride);
+            if !passenger::plans_to_flee(waves.f32()) {
+                wallet.cash += second.mood().payment(&tariffs.income);
+            }
         }
 
         if parts.f32() < CRASH_CHANCE * broken.holes_hit(is_dark) {
-            broken = broken.and(crash(&mut parts));
+            broken = broken.and(crash(&mut parts, clients));
         }
         if repairs_at_once && let Some(visit) = broken.repair(Pays::Both, &mut wallet, tariffs) {
             elapsed += visit.delay;
@@ -298,11 +328,11 @@ pub fn play_under(sky: &Sky, driver: impl Into<Driver>, tariffs: &Tariffs, seed:
     DayReport { rides, net: wallet.total() - morning, kit, wallet, respect: others.respect }
 }
 
-/// What a crash with a client on board breaks.
-fn crash(rng: &mut Rng) -> Broken {
+/// What a crash with this many clients on board breaks.
+fn crash(rng: &mut Rng, clients: usize) -> Broken {
     let obstacle = Obstacle::ALL[rng.usize(..Obstacle::ALL.len())];
     let closing = TOP_SPEED * (0.5 + 0.5 * rng.f32());
-    let crash = Crash { obstacle, closing, clients: 1 };
+    let crash = Crash { obstacle, closing, clients: clients as u8 };
     crash.breaks(rng.f32(), std::array::from_fn(|_| rng.f32()))
 }
 
@@ -326,48 +356,6 @@ pub fn play_in_a_row(
             report
         })
         .collect()
-}
-
-/// Average net result over many days, in FCFA.
-#[must_use]
-pub fn average_net(driver: impl Into<Driver>, tariffs: &Tariffs, days: u32) -> i64 {
-    let driver = driver.into();
-    average(days, |seed| play(driver, tariffs, seed))
-}
-
-/// Average net result of one day over many runs of `days` days in a row, in FCFA. What the other
-/// riders think has time to grow.
-#[must_use]
-pub fn average_net_in_a_row(
-    driver: impl Into<Driver>,
-    tariffs: &Tariffs,
-    runs: u32,
-    days: u32,
-) -> i64 {
-    let driver = driver.into();
-    let run = |run| play_in_a_row(driver, tariffs, u64::from(run * days), days);
-    let total: i64 = (0..runs).flat_map(run).map(|day| day.net).sum();
-    total / i64::from(runs * days).max(1)
-}
-
-/// Average net result over many days of the same weather, in FCFA.
-#[must_use]
-pub fn average_net_in(
-    weather: Weather,
-    driver: impl Into<Driver>,
-    tariffs: &Tariffs,
-    days: u32,
-) -> i64 {
-    let (sky, driver) = (Sky::always(weather), driver.into());
-    average(days, |seed| play_under(&sky, driver, tariffs, seed))
-}
-
-fn average(days: u32, play: impl Fn(u64) -> DayReport) -> i64 {
-    if days == 0 {
-        return 0;
-    }
-    let total: i64 = (0..days).map(|day| play(u64::from(day)).net).sum();
-    total / i64::from(days)
 }
 
 #[cfg(test)]

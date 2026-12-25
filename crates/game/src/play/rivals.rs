@@ -6,7 +6,10 @@
 
 use std::sync::Arc;
 
-use benskin_sim::colleagues::{Deed, Opinion, Respect};
+use benskin_sim::{
+    colleagues::{Deed, Opinion, Respect},
+    pair::has_a_free_seat,
+};
 use bevy::prelude::*;
 use fastrand::Rng;
 
@@ -109,7 +112,7 @@ fn judge(
             let Some(&(rider, _)) = nearest else { continue };
             (rider, Deed::Stole)
         } else {
-            let could_have = seated.is_empty()
+            let could_have = has_a_free_seat(seated.iter().count())
                 && on_foot.is_empty()
                 && place.translation.distance(taken.at) < COULD_HAVE;
             if !could_have {

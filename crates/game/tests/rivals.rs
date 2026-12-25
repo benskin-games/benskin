@@ -14,6 +14,7 @@ use benskin::{
     ports::TextStore,
     riders::{OtherRider, RidersPlugin, RidersRoad, Traffic, Waving, from_the_front},
     rivals::{KeepRespectPlugin, Respected, RivalsPlugin},
+    second_client::Seat,
     settings::Spoken,
     speech::{Speech, SpeechPlugin},
 };
@@ -31,7 +32,7 @@ fn known_for(deed: Deed) -> Respect {
     [deed; 10].into_iter().fold(Respect::default(), Respect::after)
 }
 
-/// One client who waves, a free seat behind the player, and a rider who comes for the client.
+/// One client who waves, the clients behind the player, and a rider who comes for the client.
 struct Street {
     app: App,
     client: Entity,
@@ -39,7 +40,12 @@ struct Street {
     rider: Entity,
 }
 
+/// The player rides alone.
 fn street(store: &MemoryStore) -> Street {
+    street_with(0, store)
+}
+
+fn street_with(on_board: usize, store: &MemoryStore) -> Street {
     let mut app = App::new();
     app.add_plugins((
         (MinimalPlugins, TransformPlugin, SimulationPlugin),
@@ -57,6 +63,12 @@ fn street(store: &MemoryStore) -> Street {
     let world = app.world_mut();
     let seated: Vec<_> = world.query_filtered::<Entity, With<Client>>().iter(world).collect();
     seated.into_iter().for_each(|client| world.entity_mut(client).despawn());
+    let bikes: Vec<_> = world.query_filtered::<Entity, With<Bike>>().iter(world).collect();
+    for bike in bikes {
+        (0..on_board).for_each(|_| {
+            world.spawn((Client::default(), Seat::default(), Transform::default(), ChildOf(bike)));
+        });
+    }
     let mut waving = world.query_filtered::<(Entity, &Transform), With<Waving>>();
     let (client, at) = waving
         .single(world)
@@ -93,6 +105,11 @@ impl Street {
         }
         assert!(done(self.app.world(), self), "it never happens, but {said:?}");
         said
+    }
+
+    fn on_board(&mut self) -> usize {
+        let world = self.app.world_mut();
+        world.query::<&Client>().iter(world).count()
     }
 
     fn opinion(&self) -> Opinion {
@@ -132,8 +149,7 @@ fn a_player_who_takes_a_client_from_a_rider_who_bargains_is_a_thief() {
     street.app.update();
     street.app.update();
     assert_eq!(saved(&store), Some(Respect::default().after(Deed::Stole)), "{said:?}");
-    let seated = street.app.world_mut().query::<&Client>().iter(street.app.world()).count();
-    assert_eq!(seated, 1);
+    assert_eq!(street.on_board(), 1);
 }
 
 #[test]
@@ -148,6 +164,31 @@ fn a_player_who_leaves_the_client_to_the_rider_is_fair() {
     }));
     assert!(said.contains(&Moment::Undercuts), "{said:?}");
     assert_eq!(saved(&store), Some(Respect::default().after(Deed::GaveWay)));
+}
+
+#[test]
+fn one_client_on_board_leaves_a_seat_that_a_rider_can_be_robbed_for() {
+    let store = MemoryStore::default();
+    let mut street = street_with(1, &store);
+    street.put_the_player(away_from(street.at));
+    street.until(bargains);
+    street.put_the_player(next_to(street.at));
+    street.until(client_is_gone);
+    street.app.update();
+    street.app.update();
+    assert_eq!(saved(&store), Some(Respect::default().after(Deed::Stole)));
+    assert_eq!(street.on_board(), 2);
+}
+
+#[test]
+fn a_player_with_two_clients_neither_steals_nor_gives_way() {
+    let store = MemoryStore::default();
+    let mut street = street_with(2, &store);
+    street.put_the_player(next_to(street.at));
+    let said = street.until(client_is_gone);
+    street.app.update();
+    assert_eq!((saved(&store), street.on_board()), (None, 2));
+    assert!(!said.contains(&Moment::Undercuts), "{said:?}");
 }
 
 #[test]
