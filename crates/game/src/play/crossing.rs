@@ -17,9 +17,11 @@ use crate::{
     cars::{self, Car},
     client::Client,
     footing::Footing,
+    games::OpenGame,
     ground::{Shape, Town},
     on_foot::OnFoot,
     parts::Obstructs,
+    seeds::{Behaviour, ReadSeeds, Seeds},
     stir::Wades,
     street,
 };
@@ -81,8 +83,9 @@ impl Crossing {
         self.party.kind()
     }
 
-    /// Where along the main street they cross.
-    pub(crate) fn along(&self) -> f32 {
+    /// Where along the main street they cross, in metres.
+    #[must_use]
+    pub fn along(&self) -> f32 {
         self.z
     }
 
@@ -118,19 +121,30 @@ impl Plugin for CrossingPlugin {
     fn build(&self, app: &mut App) {
         app.init_resource::<Crossings>()
             .add_message::<Scared>()
+            .init_resource::<Seeds>()
             .add_systems(PostStartup, spawn)
+            .add_systems(OpenGame, (clear, spawn).chain().after(ReadSeeds))
             .add_systems(FixedUpdate, cross.before(bike::drive));
     }
 }
 
+type WhoCrosses = Or<(With<Crossing>, With<Crosser>)>;
+
+/// In another game, others cross at other places.
+fn clear(mut commands: Commands, all: Query<Entity, WhoCrosses>) {
+    all.iter().for_each(|it| commands.entity(it).despawn());
+}
+
 pub(crate) fn spawn(
     mut commands: Commands,
-    crossings: Res<Crossings>,
+    (crossings, seeds): (Res<Crossings>, Res<Seeds>),
     town: Res<Town>,
     shape: Res<Shape>,
 ) {
     let Crossings { seed, parties } = *crossings;
-    let places = rule::places(&town.0, seed, parties, street::HALF_LENGTH - END, CLEAR);
+    let homes = seeds.with(Behaviour::PlacesOfCrossings, seed);
+    let seed = seeds.with(Behaviour::Crossings, seed);
+    let places = rule::places(&town.0, homes, parties, street::HALF_LENGTH - END, CLEAR);
     for (number, (kind, z)) in places.into_iter().enumerate() {
         add_party(&mut commands, &shape, kind, seed ^ (number as u64 + 1), z);
     }

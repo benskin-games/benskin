@@ -28,6 +28,7 @@ pub mod way_home;
 pub mod yards;
 
 pub use play::games;
+pub use play::seeds;
 
 // The modules that moved keep their names here.
 pub use play::{

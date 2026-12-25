@@ -31,6 +31,7 @@ pub mod rides;
 pub mod rivals;
 pub mod runaway;
 pub mod second_client;
+pub mod seeds;
 pub mod soak;
 pub mod speech;
 pub(crate) mod standing;

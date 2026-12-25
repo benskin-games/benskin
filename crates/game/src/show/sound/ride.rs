@@ -10,7 +10,6 @@ use benskin_sim::{
     riding::TOP_SPEED,
 };
 use bevy::prelude::*;
-use fastrand::Rng;
 
 use super::{Heard, Sound};
 use crate::{
@@ -23,6 +22,7 @@ use crate::{
     parts::PartBroke,
     riders::{Touched, Waving},
     runaway::Runner,
+    seeds::{Behaviour, Dice, Seeds},
     strangers::Robbed,
     theft::{News, What},
     weather::Day,
@@ -58,7 +58,8 @@ pub(super) struct RideSoundsPlugin;
 
 impl Plugin for RideSoundsPlugin {
     fn build(&self, app: &mut App) {
-        app.add_message::<PartBroke>()
+        app.init_resource::<Seeds>()
+            .add_message::<PartBroke>()
             .add_message::<Touched>()
             .add_message::<Scared>()
             .add_message::<Chased>()
@@ -229,7 +230,7 @@ fn dogs(
     time: Res<Time>,
     (day, town): (Res<Day>, Res<Town>),
     bike: Single<(&Transform, &LinearVelocity), With<Bike>>,
-    mut dice: Local<Option<Rng>>,
+    (seeds, mut dice): (Res<Seeds>, Local<Dice>),
     (mut next, mut still): (Local<f32>, Local<f32>),
     mut heard: MessageWriter<Heard>,
 ) {
@@ -239,7 +240,7 @@ fn dogs(
     }
     let (place, velocity) = *bike;
     let seconds = time.delta_secs();
-    let dice = dice.get_or_insert_with(|| Rng::with_seed(24));
+    let dice = dice.of(seeds.of(Behaviour::Barks));
     *next -= seconds;
     if *next <= 0.0 {
         *next = BARKS_EVERY.0 + (BARKS_EVERY.1 - BARKS_EVERY.0) * dice.f32();

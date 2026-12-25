@@ -32,6 +32,7 @@ pub mod quality;
 pub mod relief;
 pub mod riding;
 pub mod runaway;
+pub mod seeds;
 pub mod shock;
 pub mod shop;
 pub mod shortcut;

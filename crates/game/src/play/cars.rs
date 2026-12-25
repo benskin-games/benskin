@@ -13,7 +13,6 @@ use benskin_sim::{
     map::VehicleKind,
 };
 use bevy::prelude::*;
-use fastrand::Rng;
 
 use crate::{
     bike::{self, Bike, Motorbike},
@@ -24,6 +23,7 @@ use crate::{
     hazard::Goat,
     headlamp::HeadlampSwitch,
     parts::Obstructs,
+    seeds::{Behaviour, Dice, Seeds},
     standing,
 };
 
@@ -97,10 +97,13 @@ pub struct CarsPlugin;
 
 impl Plugin for CarsPlugin {
     fn build(&self, app: &mut App) {
-        app.init_resource::<Cars>().add_systems(PostStartup, spawn).add_systems(
-            FixedUpdate,
-            (come_and_go, drive).chain().after(crossing::cross).before(bike::drive),
-        );
+        app.init_resource::<Cars>()
+            .init_resource::<Seeds>()
+            .add_systems(PostStartup, spawn)
+            .add_systems(
+                FixedUpdate,
+                (come_and_go, drive).chain().after(crossing::cross).before(bike::drive),
+            );
     }
 }
 
@@ -111,14 +114,14 @@ struct Lanes {
     /// Where another road crosses the main street.
     crossings: Vec<(f32, f32)>,
     /// The dice that choose a lane.
-    rng: Rng,
+    dice: Dice,
 }
 
 fn spawn(mut commands: Commands, cars: Res<Cars>, town: Res<Town>) {
     commands.insert_resource(Lanes {
         all: rule::lanes(&town.0),
         crossings: town.0.crossings().into_iter().filter(|it| it.0 == 0.0).collect(),
-        rng: Rng::with_seed(cars.seed),
+        dice: Dice::default(),
     });
     for kind in DRIVES.into_iter().take(cars.count.into()) {
         let (length, width, height) = kind.size();
@@ -156,6 +159,7 @@ pub fn put(car: &mut EntityWorldMut, lane: Lane, along: f32) {
 /// A car that the player left behind goes away, and comes back somewhere else out of sight.
 fn come_and_go(
     mut commands: Commands,
+    (cars_of_the_game, seeds): (Res<Cars>, Res<Seeds>),
     mut lanes: ResMut<Lanes>,
     player: Single<&Transform, (With<Bike>, Without<Car>)>,
     mut cars: Query<(Entity, &mut Car, &Transform, &mut LinearVelocity)>,
@@ -176,7 +180,8 @@ fn come_and_go(
                 commands.entity(entity).insert((ColliderDisabled, Visibility::Hidden));
             }
         } else if !is_taken {
-            let Lanes { all, rng, .. } = &mut *lanes;
+            let Lanes { all, dice, .. } = &mut *lanes;
+            let rng = dice.of(seeds.with(Behaviour::Cars, cars_of_the_game.seed));
             // One at a time: the next one must see where this one is.
             if let Some((lane, along)) = rule::appears(all, player.into(), &here, rng) {
                 let lane = all[lane];

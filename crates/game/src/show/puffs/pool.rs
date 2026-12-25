@@ -7,10 +7,10 @@ use benskin_sim::{
     relief::Surface,
 };
 use bevy::prelude::*;
-use fastrand::Rng;
 
 use super::PUFFS;
 use crate::{
+    seeds::{Behaviour, Dice},
     sky::SKY_WATER,
     view::{CHARCOAL, CREAM, SHEET_METAL},
 };
@@ -90,7 +90,9 @@ pub(super) struct Puffs {
     pub(super) alive: Vec<Puff>,
     /// How many may live at once.
     pub(super) most: u16,
-    pub(super) dice: Rng,
+    /// `blow` gives it the seed of the game.
+    pub(super) dice: Dice,
+    pub(super) seed: u64,
     pub(super) splashes: Due,
     pub(super) gusts: Due,
     /// Of all wheels together.
@@ -103,7 +105,8 @@ impl Default for Puffs {
         Self {
             alive: Vec::new(),
             most: PUFFS,
-            dice: Rng::with_seed(72),
+            dice: Dice::default(),
+            seed: Behaviour::Puffs as u64,
             splashes: Due::default(),
             gusts: Due::default(),
             thrown: Due::default(),
@@ -128,7 +131,7 @@ impl Puffs {
     }
 
     fn between(&mut self, range: Range<f32>) -> f32 {
-        range.start + (range.end - range.start) * self.dice.f32()
+        range.start + (range.end - range.start) * self.dice.of(self.seed).f32()
     }
 
     /// A place on the map that the camera looks towards.
@@ -168,7 +171,7 @@ impl Puffs {
         let up = self.between(0.8..2.2);
         let back = self.behind(ridden);
         let life = self.between(0.25..0.5);
-        let is_mist = self.dice.f32() < 0.3;
+        let is_mist = self.dice.of(self.seed).f32() < 0.3;
         self.add(Puff {
             at: wheel + back,
             velocity: ridden * 0.45 + Vec3::new(side.x, up, side.y),
@@ -185,13 +188,13 @@ impl Puffs {
     /// Water that a wheel pushes out of a puddle, to its left or its right: large drops that fall
     /// back, and some mist.
     pub(super) fn sheet(&mut self, wheel: Vec3, ridden: Vec3, share: f32, muddy: Color) {
-        let side = if self.dice.bool() { 1.0 } else { -1.0 };
+        let side = if self.dice.of(self.seed).bool() { 1.0 } else { -1.0 };
         let across = ridden.cross(Vec3::Y).normalize_or_zero() * side;
         let force = 0.45 + 0.55 * share;
         let out = self.between(0.9..3.4) * force;
         let up = self.between(1.6..4.2) * force;
         let back = self.behind(ridden);
-        let is_mist = self.dice.f32() < 0.2;
+        let is_mist = self.dice.of(self.seed).f32() < 0.2;
         let thick = self.between(0.03..0.075);
         let (width, alpha) = if is_mist { ((0.2, 0.9), 0.16) } else { ((thick, thick), 0.85) };
         self.add(Puff {

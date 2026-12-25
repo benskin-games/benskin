@@ -6,7 +6,6 @@
 
 use benskin_sim::pair::has_a_free_seat;
 use bevy::prelude::*;
-use fastrand::Rng;
 
 use crate::{
     bargain::{Agreed, Bargain},
@@ -15,12 +14,11 @@ use crate::{
     riders::Waving,
     rides::{self, Places},
     runaway,
+    seeds::{Behaviour, Seeds, dice_at},
     strangers::OnBoard,
     weather::Day,
 };
 
-/// The same seed always sends the same people to the same places.
-const SEED: u64 = 198;
 /// Someone who waves shows where they go once the bike is this near, in metres.
 const ASKS_FROM: f32 = 45.0;
 /// They stop asking once it is this far, in metres.
@@ -69,7 +67,7 @@ pub struct SecondClientPlugin;
 
 impl Plugin for SecondClientPlugin {
     fn build(&self, app: &mut App) {
-        app.add_systems(
+        app.init_resource::<Seeds>().add_systems(
             FixedUpdate,
             (share_the_seat, ask).chain().after(rides::get_on).after(runaway::jump_off),
         );
@@ -115,9 +113,9 @@ type WhoAsks = (
 fn ask(
     mut commands: Commands,
     (places, bargain, day): (Res<Places>, Bargain, Res<Day>),
+    seeds: Res<Seeds>,
     bike: Single<&Transform, With<Bike>>,
-    seated: Query<(), With<Client>>,
-    strangers: Query<(), With<OnBoard>>,
+    (seated, strangers): (Query<(), With<Client>>, Query<(), With<OnBoard>>),
     mut waving: Query<WhoAsks, Without<Bike>>,
     mut asked: Local<u64>,
 ) {
@@ -134,7 +132,7 @@ fn ask(
             }
         } else if listens && waving.waits() && away < ASKS_FROM {
             *asked += 1;
-            let mut rng = Rng::with_seed(SEED ^ asked.wrapping_mul(0x9E37_79B9_7F4A_7C15));
+            let mut rng = dice_at(seeds.of(Behaviour::SecondClients), *asked);
             let (rolls, gives_in) = ([rng.f32(), rng.f32()], rng.f32());
             let from = place.translation.xz();
             if let Some(to) = places.0.choose(from.into(), rolls).map(Vec2::from) {

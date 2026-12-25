@@ -123,6 +123,7 @@ fn price(app: &mut App) -> Option<i64> {
 #[test]
 fn whoever_waves_shows_their_place_first_and_then_goes_there() {
     let mut app = new_app();
+    let first = on_board(&mut app)[0].0;
     let there = next_to_the_one_who_waves(&mut app).unwrap();
     put_the_bike(&mut app, there + Vec2::Y * 100.0);
     hold(&mut app, STAY, 2);
@@ -132,7 +133,9 @@ fn whoever_waves_shows_their_place_first_and_then_goes_there() {
     let wanted = asked(&mut app).unwrap();
     put_the_bike(&mut app, there);
     hold(&mut app, STAY, LONG_STOP);
-    let second = on_board(&mut app)[1].0;
+    // Who has a full bag sits at the back, so the place on the seat does not tell who came last.
+    let clients = on_board(&mut app);
+    let second = clients.iter().map(|client| client.0).find(|client| *client != first).unwrap();
     assert_eq!(app.world().get::<GoesTo>(second), Some(&GoesTo(wanted)));
     assert_eq!(asked(&mut app), None);
 }

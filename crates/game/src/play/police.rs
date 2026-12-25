@@ -12,7 +12,6 @@ use benskin_sim::{
     spots::{Places, Spot},
 };
 use bevy::prelude::*;
-use fastrand::Rng;
 
 use crate::{
     bike::{self, Bike},
@@ -23,6 +22,7 @@ use crate::{
     purse::Purse,
     rivals::Respected,
     runaway::Prices,
+    seeds::{Behaviour, Dice, Seeds},
     weather::Day,
 };
 
@@ -35,8 +35,6 @@ const GONE: f32 = 230.0;
 /// A second officer on the way around appears at least this far from the player, in metres: behind
 /// a corner, among the houses.
 const AROUND_THE_CORNER: f32 = 80.0;
-/// The same seed always gives the same checks.
-const SEED: u64 = 27;
 
 /// A police check. Its origin is the middle of its line, and its `+z` points to where the player
 /// comes from.
@@ -135,8 +133,8 @@ pub struct Checked {
 }
 
 /// Decides where checks are, and who does them.
-#[derive(Resource)]
-struct Luck(Rng);
+#[derive(Resource, Default)]
+struct Luck(Dice);
 
 /// Every place of the map where a check can stand.
 #[derive(Resource, Default)]
@@ -147,7 +145,8 @@ pub struct PolicePlugin;
 
 impl Plugin for PolicePlugin {
     fn build(&self, app: &mut App) {
-        app.insert_resource(Luck(Rng::with_seed(SEED)))
+        app.init_resource::<Luck>()
+            .init_resource::<Seeds>()
             .init_resource::<Spots>()
             .init_resource::<Respected>()
             .add_message::<Checked>()
@@ -174,7 +173,7 @@ fn set_up(
     (shape, spots, day): (Res<Shape>, Res<Spots>, Res<Day>),
     bike: Single<(&Transform, &LinearVelocity, &Damage, &HeadlampSwitch), With<Bike>>,
     checks: Query<(), With<Check>>,
-    (mut luck, mut respected): (ResMut<Luck>, ResMut<Respected>),
+    (seeds, mut luck, mut respected): (Res<Seeds>, ResMut<Luck>, ResMut<Respected>),
     mut ridden: Local<f32>,
 ) {
     let (place, velocity, damage, switch) = *bike;
@@ -186,23 +185,24 @@ fn set_up(
     let is_ahead = |spot: &&Spot| spot.is_ahead_of(at.into(), way.into());
     let ahead: Vec<_> = spots.0.spots.iter().filter(is_ahead).collect();
     // Where no check can stand, the next street decides.
-    let Some(spot) = luck.0.choice(ahead) else { return };
+    let luck = luck.0.of(seeds.of(Behaviour::Police));
+    let Some(spot) = luck.choice(ahead) else { return };
     *ridden = 0.0;
     let chance =
         damage.0.checkpoint_chance(checkpoint::chance_on(spot.road), headlamp::is_dark(&day));
-    if luck.0.f32() >= checkpoint::chance_for(chance, lacks_light(&day, *switch, damage.0)) {
+    if luck.f32() >= checkpoint::chance_for(chance, lacks_light(&day, *switch, damage.0)) {
         return;
     }
-    let check = Check::new(Officer::picked(luck.0.f32()), spot.side).warned(respected.helps());
+    let check = Check::new(Officer::picked(luck.f32()), spot.side).warned(respected.helps(&seeds));
     commands.spawn(check_at(spot, check, &shape));
-    if !checkpoint::second_waits(luck.0.f32()) {
+    if !checkpoint::second_waits(luck.f32()) {
         return;
     }
     let is_hidden =
         |second: &&Spot| (AROUND_THE_CORNER..GONE).contains(&at.distance(second.at.into()));
     let hidden: Vec<_> = spots.0.around(spot).iter().filter(is_hidden).collect();
-    if let Some(second) = luck.0.choice(hidden) {
-        let check = Check::new(Officer::picked(luck.0.f32()), second.side).on_the_way_around();
+    if let Some(second) = luck.choice(hidden) {
+        let check = Check::new(Officer::picked(luck.f32()), second.side).on_the_way_around();
         commands.spawn(check_at(second, check, &shape));
     }
 }
@@ -220,13 +220,14 @@ fn check_at(spot: &Spot, check: Check, shape: &Shape) -> impl Bundle + use<> {
 
 fn answer(
     time: Res<Time>,
-    prices: Res<Prices>,
+    (prices, seeds): (Res<Prices>, Res<Seeds>),
     bike: Single<(&Transform, &LinearVelocity, &Damage, &HeadlampSwitch), With<Bike>>,
     mut checks: Query<(&mut Check, &Transform)>,
     mut clients: Query<&mut Client>,
     (mut purse, mut day, mut luck): (ResMut<Purse>, ResMut<Day>, ResMut<Luck>),
     mut checked: MessageWriter<Checked>,
 ) {
+    let luck = luck.0.of(seeds.of(Behaviour::Police));
     let (place, velocity, damage, switch) = *bike;
     for (mut check, line) in &mut checks {
         if check.answer.is_some() {
@@ -244,10 +245,10 @@ fn answer(
         let Some(response) = answer else { continue };
         check.answer = Some(response);
         let officer = check.officer;
-        let papers_valid = checkpoint::papers_are_valid(luck.0.f32());
+        let papers_valid = checkpoint::papers_are_valid(luck.f32());
         let lacks_light = check.lacks_light;
         let fault = Fault::found(papers_valid, clients.iter().count(), lacks_light);
-        let escaped = checkpoint::gets_away(luck.0.f32());
+        let escaped = checkpoint::gets_away(luck.f32());
         let tariffs = &prices.0.checkpoint;
         let outcome = checkpoint::resolve(officer, response, fault, escaped, tariffs);
         purse.update(|wallet| wallet.settle(outcome));
@@ -302,7 +303,8 @@ mod tests {
         app.add_plugins(MinimalPlugins)
             .insert_resource(TimeUpdateStrategy::ManualDuration(Duration::from_millis(200)))
             .insert_resource(Shape(Relief::flat()))
-            .insert_resource(Luck(Rng::with_seed(SEED)))
+            .init_resource::<Luck>()
+            .init_resource::<Seeds>()
             .insert_resource(Day::under(Sky::always(Weather::Dry)))
             .init_resource::<Town>()
             .init_resource::<Spots>()
