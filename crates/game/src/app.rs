@@ -72,7 +72,7 @@ pub fn main() -> AppExit {
         (LookPlugin::new(platform_store("look")), BindingsPlugin::new(platform_store("controls"))),
         SettingsPlugin::new(platform_store("settings")),
         SettingsPagePlugin,
-        (LampButtonPlugin, BikePlatePlugin),
+        LampButtonPlugin,
         (SoundPlugin, ShakePlugin),
         HornPlugin,
         HintWordsPlugin,
@@ -97,6 +97,7 @@ pub fn main() -> AppExit {
     if let Some(hour) = daylight::asked_hour() {
         app.insert_resource(FirstHour(hour));
     }
+    app.add_plugins(BikePlatePlugin);
     app.run()
 }
 
