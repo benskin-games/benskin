@@ -56,9 +56,9 @@ fn a_lamp_lights_up_slowly_as_the_player_comes_closer() {
 
 #[test]
 fn the_arm_reaches_over_the_road() {
+    let shape = Shape::default();
     for lamp in street::map().lamps() {
         let mut world = World::new();
-        let shape = Shape::default();
         let entity = world.spawn(street_lamp(&lamp, &shape)).id();
         let place = world.get::<Transform>(entity).copied().unwrap_or_default();
         let arm = place.right().xz();
