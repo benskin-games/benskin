@@ -33,6 +33,7 @@ use crate::{
     sound::SoundPlugin,
     speech::SpeechPlugin,
     speech_bubble::SpeechBubblePlugin,
+    strangers::StrangersTalkPlugin,
     weather::FirstHour,
     yards::YardsMemoryPlugin,
 };
@@ -80,7 +81,7 @@ pub fn main() -> AppExit {
         SavingsPlugin::new(games.store(Kept::Savings)),
         CounterPagePlugin,
         YardsMemoryPlugin::new(games.store(Kept::Yards)),
-        (SpeechPlugin, SpeechBubblePlugin),
+        (SpeechPlugin, StrangersTalkPlugin, SpeechBubblePlugin),
         MiniMapPlugin::new(games.store(Kept::Map)),
     ));
     if photo::platform_offers() {
