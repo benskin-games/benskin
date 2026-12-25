@@ -65,7 +65,7 @@ pub(super) fn build(
     let look = Look { low: area.low.into(), size: area.size().into(), ..default() };
     let paper = papers.add(Paper {
         look,
-        sheet: images.add(paper::draw(&town.0, &found.0)),
+        sheet: images.add(paper::empty()),
         ridden: images.add(paper::ridden(&town.0, &found.0)),
     });
     commands

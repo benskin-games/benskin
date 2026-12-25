@@ -187,6 +187,12 @@ fn joined(street: &Street, half: f32) -> Lot {
     Lot::around(middle, (street.length() / 2.0 + half / 2.0, half), street.ahead())
 }
 
+/// Bush everywhere, until [`draw`] is done.
+pub(super) fn empty() -> Image {
+    let place = Area::around((0.0, 0.0), (0.5, 0.5));
+    image(Sheet::new(&place, 1.0, [BUSH[0], BUSH[1], BUSH[2], 0]), TextureFormat::Rgba8UnormSrgb)
+}
+
 /// Draws the map for a driver who knows these roads.
 pub(super) fn draw(map: &Map, known: &Known) -> Image {
     // The last number says where the roads are.
