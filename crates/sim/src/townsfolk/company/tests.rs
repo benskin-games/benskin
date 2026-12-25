@@ -225,3 +225,53 @@ fn whoever_is_out_stays_when_the_player_moves_a_little() {
     let stays = next.iter().filter(|it| out.contains(it)).count();
     assert!(stays >= 17, "{stays} of 20");
 }
+
+/// People at the tables around a place.
+fn guests_near(town: &Town, at: Place) -> Vec<(Haunt, Company)> {
+    let tables =
+        town.haunts.around(at, 0.0, 400.0).map(|number| (number, town.haunts.all()[number]));
+    let tables = tables.filter(|it| it.1.kind == HauntKind::Table);
+    let sit = |(number, haunt): (usize, Haunt)| {
+        let id = (number as u32, number as u64);
+        Company::at(id, &haunt, 20.0, &town.ways, &[]).map(|it| (haunt, it))
+    };
+    tables.filter_map(sit).collect()
+}
+
+#[test]
+fn guests_sit_on_the_chairs_of_a_bar_and_look_at_the_table() {
+    let (town, map) = (town(), Map::first(21));
+    let guests = guests_near(&town, TRADE);
+    assert!(guests.len() >= 6, "{}", guests.len());
+    let terraces = map.buildings().into_iter().filter(|it| it.kind == BuildingKind::Terrace);
+    let terraces: Vec<_> = terraces.map(|it| it.area).collect();
+    for (table, mut company) in guests {
+        assert_eq!(company.does(), Does::Sits);
+        assert!(company.members.iter().all(|it| !it.who.is_young()));
+        for _ in 0..640 {
+            company.step(STEP, 1.0, Seen::default());
+        }
+        for member in &company.members {
+            let to = minus(table.at, member.at);
+            assert!(terraces.iter().any(|it| it.contains(member.at.0, member.at.1)));
+            assert!((0.6..0.8).contains(&length(to)));
+            assert!(to.0 * member.towards.0 + to.1 * member.towards.1 > 0.6, "{member:?}");
+        }
+    }
+}
+
+#[test]
+fn guests_jump_up_from_a_bike_and_then_walk_away() {
+    let town = town();
+    let (table, mut company) = guests_near(&town, TRADE).remove(0);
+    let front = (-table.towards.1, table.towards.0);
+    let at = (table.at.0 + front.0 * 8.0, table.at.1 + front.1 * 8.0);
+    let velocity = (front.0 * -9.0, front.1 * -9.0);
+    let bike = Vehicle { at, velocity, half_width: 0.4 };
+    company.step(STEP, 1.0, Seen { vehicles: &[bike], others: &[] });
+    assert!(matches!(company.does(), Does::Stands(HauntKind::Roadside, _)), "{:?}", company.does());
+    let mut people = vec![company];
+    town.live(&mut people, 60, &[], |_| {});
+    let gone = people.iter().all(|it| length(minus(it.members[0].at, table.at)) > 3.0);
+    assert!(gone, "{people:?}");
+}

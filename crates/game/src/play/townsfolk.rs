@@ -8,7 +8,9 @@ use std::time::Duration;
 use benskin_sim::{
     noise::Hearer,
     slip,
-    townsfolk::{Company, Does, Haunt, Haunts, Seen, Vehicle, Walker, share_outside, wanted},
+    townsfolk::{
+        Company, Does, Haunt, HauntKind, Haunts, Seen, Vehicle, Walker, share_outside, wanted,
+    },
     weather::Weather,
 };
 use bevy::{platform::collections::HashMap, prelude::*};
@@ -25,6 +27,7 @@ use crate::{
     on_foot::{OnFoot, Player},
     seeds::{Behaviour, ReadSeeds, Seeds},
     stir::Wades,
+    town::Things,
     way_home::{self, WaysHome},
     weather::Day,
 };
@@ -169,6 +172,7 @@ fn choose(
     day: Option<Res<Day>>,
     player: Player,
     mut life: ResMut<Life>,
+    things: Option<Res<Things>>,
     mut there: Everyone,
 ) {
     life.until_next_look -= time.delta_secs();
@@ -186,6 +190,9 @@ fn choose(
     for (entity, mut company) in &mut there {
         let at = Vec2::from(company.rule.members()[0].at);
         let away = at.distance(here);
+        if is_broken(things.as_deref(), &life.haunts.all()[company.haunt]) {
+            company.rule.get_up();
+        }
         let shall_stay = wanted.contains(&company.haunt);
         if away > folk.reach * LEAVES || (!shall_stay && is_behind(&player, at)) {
             leave(&mut commands, entity, &company);
@@ -193,9 +200,20 @@ fn choose(
             company.rule.go_home();
         }
     }
-    let is_new = |number: &usize| there.iter().all(|it| it.1.haunt != *number);
+    let is_new = |number: &usize| {
+        let haunt = &life.haunts.all()[*number];
+        there.iter().all(|it| it.1.haunt != *number) && !is_broken(things.as_deref(), haunt)
+    };
     // The first of them is the last in the queue, because it comes next.
-    life.queue = wanted.into_iter().rev().filter(is_new).collect();
+    let queue = wanted.into_iter().rev().filter(is_new).collect();
+    life.queue = queue;
+}
+
+/// Whether a bike rode into this table today. The trader puts it back overnight.
+fn is_broken(things: Option<&Things>, haunt: &Haunt) -> bool {
+    let (x, z) = haunt.at;
+    haunt.kind == HauntKind::Table
+        && things.is_some_and(|things| things.broken().any(|it| it.contains(x, z)))
 }
 
 fn leave(commands: &mut Commands, entity: Entity, company: &Together) {
@@ -238,6 +256,10 @@ fn come(
         life.number = life.number.wrapping_add(1);
         let place = number as u64 ^ u64::from(count) << 32;
         let id = (life.number, seed ^ place.wrapping_mul(0x9E37_79B9_7F4A_7C15));
+        // Nobody walks to a table: its guests come when nobody looks.
+        if haunt.kind == HauntKind::Table && !jumped && !is_unseen {
+            continue;
+        }
         let company = if jumped || is_unseen {
             Company::at(id, &haunt, hour, ways.ways(), &taken)
         } else {

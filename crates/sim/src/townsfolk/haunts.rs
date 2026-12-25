@@ -1,7 +1,7 @@
 //! Where people stand in the streets: beside a road, or at the counter of a shop.
 
 use crate::{
-    map::{Building, BuildingKind, HALF_WIDTH, Life, Map, PlaceKind, Street},
+    map::{Building, BuildingKind, CHAIR, HALF_WIDTH, Life, Map, PlaceKind, Street},
     way_home::Ways,
 };
 
@@ -15,6 +15,8 @@ const BESIDE: (f32, f32) = (1.2, 2.8);
 const ROOM: f32 = 0.55;
 /// From the front of a shop to whoever buys there: the first of these with room, in metres.
 const BEFORE_THE_FRONT: [f32; 9] = [0.8, 1.1, 1.4, 1.7, 2.0, 2.3, 2.6, 2.9, 3.2];
+/// How many of the tables of a bar have guests, at least, from 0 to 1.
+const AT_A_BAR: f32 = 0.8;
 /// Nobody lingers this near to a police check, in metres.
 const FREE_CHECK: f32 = 25.0;
 
@@ -25,6 +27,8 @@ pub enum HauntKind {
     Roadside,
     /// They buy something.
     Counter,
+    /// They sit at a table in front of a bar.
+    Table,
 }
 
 /// A place where people stand.
@@ -34,7 +38,7 @@ pub struct Haunt {
     pub kind: HauntKind,
     /// Its middle.
     pub at: Place,
-    /// Which way someone alone looks there.
+    /// Which way someone alone looks there. At a table, that is from the left chair to the right one.
     pub towards: Place,
     /// How many people its street has, from 0 to 1.
     pub crowd: f32,
@@ -57,9 +61,10 @@ impl Haunts {
         let checks: Vec<Place> = checks.map(|it| it.at).collect();
         let is_free = |at: Place| checks.iter().all(|it| length(minus(at, *it)) > FREE_CHECK);
         let beside = map.streets.iter().flat_map(beside);
-        let counters = map.buildings();
-        let counters = counters.iter().filter_map(|it| counter(it, &map.streets));
-        Self(beside.chain(counters).filter(|it| is_free(it.at)).collect())
+        let buildings = map.buildings();
+        let counters = buildings.iter().filter_map(|it| counter(it, &map.streets));
+        let tables = buildings.iter().flat_map(|it| tables(it, &map.streets));
+        Self(beside.chain(counters).chain(tables).filter(|it| is_free(it.at)).collect())
     }
 
     /// All of them. The number of a place is its number in this list.
@@ -121,12 +126,39 @@ fn counter(building: &Building, streets: &[Street]) -> Option<Haunt> {
         return None;
     }
     let (at, (x, z)) = (building.area.middle(), building.towards);
-    let away = |street: &&Street| length(minus(street.nearest(at.0, at.1), at));
-    let street = streets.iter().min_by(|one, other| away(one).total_cmp(&away(other)))?;
+    let life = life_at(at, streets)?;
     // The place is found where someone goes there: here it is right before the front.
     let depth = building.kind.size().1 / 2.0;
     let place = (at.0 + x * depth, at.1 + z * depth);
-    Some(Haunt::new(HauntKind::Counter, place, (-x, -z), street.life))
+    Some(Haunt::new(HauntKind::Counter, place, (-x, -z), life))
+}
+
+/// The life of the nearest street.
+fn life_at(at: Place, streets: &[Street]) -> Option<Life> {
+    let away = |street: &&Street| length(minus(street.nearest(at.0, at.1), at));
+    let nearest = streets.iter().min_by(|one, other| away(one).total_cmp(&away(other)));
+    nearest.map(|it| it.life)
+}
+
+/// The tables in front of a bar. They have people until late, whatever the street is.
+fn tables(building: &Building, streets: &[Street]) -> impl Iterator<Item = Haunt> {
+    let (at, (x, z)) = (building.area.middle(), building.towards);
+    let along = building.kind.tables(building.variant).iter();
+    let life = if along.len() == 0 { None } else { life_at(at, streets) };
+    along.zip(life.into_iter().cycle()).map(move |(metres, life)| {
+        let place = (at.0 + z * metres, at.1 - x * metres);
+        let haunt = Haunt::new(HauntKind::Table, place, (z, -x), life);
+        Haunt { crowd: haunt.crowd.max(AT_A_BAR), is_late: true, ..haunt }
+    })
+}
+
+/// The place and the look of a guest at a table: the first one sits on the left chair.
+pub(super) fn chair(table: Place, (x, z): Place, guest: usize) -> (Place, Place) {
+    let side = if guest == 0 { -1.0 } else { 1.0 };
+    let (right, back) = (side * CHAIR.0, -side * CHAIR.1);
+    // The front of the bar looks towards (-z, x).
+    let place = (table.0 + x * right - z * back, table.1 + z * right + x * back);
+    (place, (-x * side, -z * side))
 }
 
 /// Where someone really stands at this place, away from those who are `taken` already.
@@ -134,6 +166,7 @@ pub(super) fn stand_at(haunt: &Haunt, ways: &Ways, taken: &[Place]) -> Option<Pl
     let is_alone = |at: Place| taken.iter().all(|it| length(minus(*it, at)) > 1.6);
     match haunt.kind {
         HauntKind::Roadside => Some(haunt.at).filter(|&at| is_alone(at) && ways.has_room(at, ROOM)),
+        HauntKind::Table => Some(haunt.at).filter(|&at| is_alone(at)),
         HauntKind::Counter => BEFORE_THE_FRONT
             .iter()
             .map(|out| (haunt.at.0 - haunt.towards.0 * out, haunt.at.1 - haunt.towards.1 * out))

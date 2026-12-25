@@ -28,7 +28,7 @@ mod street;
 mod ways;
 
 pub use area::{Area, Lot};
-pub use building::{Building, BuildingKind};
+pub use building::{Building, BuildingKind, CHAIR};
 pub use bump::{BumpKind, Pit, SpeedBump};
 pub use hill::Hill;
 pub use lamp::{LAMP_SPACING, StreetLamp};

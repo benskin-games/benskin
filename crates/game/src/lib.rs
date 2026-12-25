@@ -44,9 +44,9 @@ pub use show::{
     lamps, mini_map, money_plate, neighbours, officers, on_foot_view, onlookers_view, parts_view,
     passenger_view, pedestrians, photo, poles_view, police_view, props, puffs, purse_view, quality,
     rider_models, riders_fall, riders_view, rocks, runaway_view, settings, settings_page, shake,
-    showers, sign, sky, sound, speech_bubble, startle, strays, street_people, textures, theft_view,
-    thrown, town_detail, town_look, town_view, townsfolk_view, view, walking, watering_view, weeds,
-    yards_view,
+    showers, sign, sitting, sky, sound, speech_bubble, startle, strays, street_people, textures,
+    theft_view, thrown, town_detail, town_look, town_view, townsfolk_view, view, walking,
+    watering_view, weeds, yards_view,
 };
 pub use show::{bike_mirrors, bike_plate, pitch_view};
 pub(crate) use show::{
