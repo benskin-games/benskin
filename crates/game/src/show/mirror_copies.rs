@@ -31,7 +31,8 @@ pub(crate) struct WaterCopy;
 
 /// Whether a model shows from where another one stops.
 fn follows(nearer: &VisibilityRange, farther: &VisibilityRange) -> bool {
-    nearer.end_margin.end > nearer.start_margin.start && farther.start_margin == nearer.end_margin
+    nearer.end_margin.end > nearer.start_margin.start
+        && farther.start_margin.start == nearer.end_margin.end
 }
 
 /// What decides whether a model has a copy.

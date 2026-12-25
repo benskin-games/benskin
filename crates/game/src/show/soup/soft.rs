@@ -4,7 +4,7 @@
 use bevy::prelude::*;
 
 use super::{Part, Soup, Triangle, dress::slab::Slab};
-use crate::{finish::Stuff, work};
+use crate::finish::Stuff;
 
 /// The widest curve of an edge, in metres. A thinner thing has a share of half its thickness.
 const WIDEST: f32 = 0.045;
@@ -25,14 +25,8 @@ type Corner = (Vec3, Vec3);
 
 impl Soup {
     /// The same shape, with each edge of its boxes turned into a curve.
-    pub(crate) async fn softer(&self) -> Self {
-        work::pause().await;
-        let mut soft = Vec::with_capacity(self.len() * 2);
-        for part in self.parts() {
-            work::pause().await;
-            soft.extend(softened(&part));
-        }
-        Self(soft)
+    pub(crate) fn softer(&self) -> Self {
+        Self(self.parts().iter().flat_map(softened).collect())
     }
 }
 
@@ -263,7 +257,7 @@ mod tests {
     fn a_soft_box_is_closed_and_no_larger() {
         for size in [Vec3::new(4.0, 3.0, 5.0), Vec3::new(0.2, 2.5, 0.2), Vec3::new(1.0, 0.03, 2.0)]
         {
-            let soft = work::now(Soup::boxed(Vec3::Y, size, WHITE).softer());
+            let soft = Soup::boxed(Vec3::Y, size, WHITE).softer();
             assert!(soft.len() > 12 && is_closed(&soft), "{size}");
             for it in &soft.0 {
                 let face = it.cross().normalize();
@@ -279,7 +273,7 @@ mod tests {
     fn the_back_of_a_thing_on_a_wall_stays_open_and_flat() {
         let mut open = Soup::boxed(Vec3::ZERO, Vec3::new(1.0, 1.0, 0.2), WHITE);
         open.0.retain(|it| it.normals[0].z > -0.5);
-        let soft = work::now(open.softer());
+        let soft = open.softer();
         assert!(soft.len() > open.len());
         let corners = || soft.0.iter().flat_map(|it| it.corners);
         let lowest = corners().map(|it| it.z).fold(f32::MAX, f32::min);
@@ -291,15 +285,15 @@ mod tests {
     fn a_ball_and_a_thin_wire_stay_as_they_are() {
         let ball = Sphere::new(1.0).mesh().ico(2).unwrap();
         let ball = Soup::read(&ball, |_| WHITE).unwrap();
-        assert_eq!(work::now(ball.softer()).len(), ball.len());
+        assert_eq!(ball.softer().len(), ball.len());
         let wire = Soup::boxed(Vec3::ZERO, Vec3::new(0.008, 1.0, 0.008), WHITE);
-        assert_eq!(work::now(wire.softer()).len(), 12);
+        assert_eq!(wire.softer().len(), 12);
     }
 
     #[test]
     fn a_post_is_round_and_a_row_of_blocks_is_not() {
         let turned = |size: Vec3| {
-            let soft = work::now(Soup::boxed(Vec3::ZERO, size, WHITE).softer());
+            let soft = Soup::boxed(Vec3::ZERO, size, WHITE).softer();
             let long = size.max_position();
             let ends: f32 = soft
                 .0
@@ -311,7 +305,7 @@ mod tests {
         };
         assert!(turned(Vec3::new(0.2, 2.5, 0.2)) < 0.9, "its flat end has round corners");
         let height = |size: Vec3| {
-            let soft = work::now(Soup::boxed(Vec3::ZERO, size, WHITE).softer());
+            let soft = Soup::boxed(Vec3::ZERO, size, WHITE).softer();
             let flat = soft.0.iter().filter(|it| it.cross().normalize().y > 0.999);
             flat.map(|it| it.cross().length()).sum::<f32>() / (size.x * size.z)
         };

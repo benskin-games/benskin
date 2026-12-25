@@ -29,17 +29,15 @@ pub(super) fn hide_the_broken(
     far: Query<(&Mesh3d, &Transform), With<FarTown>>,
     mut meshes: ResMut<Assets<Mesh>>,
     mut before: Local<Before>,
-    new: Query<(), Added<FarTown>>,
-    mut known: Local<usize>,
+    mut known: Local<(usize, usize)>,
 ) {
     let Some(things) = things else { return };
     let down = || poles.iter().flat_map(|poles| &poles.0).map(|it| stood(&it.fall));
-    let now = things.broken().count() + down().count();
-    if *known == now && new.is_empty() {
+    let now = (things.broken().count() + down().count(), far.iter().count());
+    if *known == now {
         return;
     }
     *known = now;
-    before.0.retain(|id, _| meshes.contains(*id));
     let lots: Vec<Lot> =
         things.broken().map(|lot| lot.grown(OVER_THE_EDGE)).chain(down()).collect();
     for (mesh, place) in &far {

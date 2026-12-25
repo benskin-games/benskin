@@ -11,7 +11,7 @@ use bevy::{
     render::{Render, RenderApp, render_resource::PipelineCache},
 };
 
-use crate::town_view::Veil;
+use crate::town_view::{Files, Making};
 
 /// So many frames in a row with nothing left to prepare, because each new model may need more.
 const CALM_FRAMES: u32 = 10;
@@ -43,8 +43,11 @@ fn look_at_the_chip(cache: Res<PipelineCache>, prepares: Res<Prepares>) {
     prepares.0.store(cache.waiting_pipelines().next().is_some(), Ordering::Relaxed);
 }
 
-fn count(prepares: Res<Prepares>, veil: Option<Res<Veil>>, mut calm: ResMut<Calm>) {
-    let is_hidden = veil.is_some_and(|veil| veil.darkness() > 0.0);
-    let waits = is_hidden || prepares.0.load(Ordering::Relaxed);
+fn count(
+    prepares: Res<Prepares>,
+    (files, looks): (Option<Res<Files>>, Option<Res<Making>>),
+    mut calm: ResMut<Calm>,
+) {
+    let waits = files.is_some() || looks.is_some() || prepares.0.load(Ordering::Relaxed);
     calm.0 = if waits { 0 } else { calm.0 + 1 };
 }

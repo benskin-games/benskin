@@ -83,8 +83,6 @@ levels load none.
 
 ## What a model file needs
 
-[How the town loads](loading.md) says when the game loads it, and what a large one needs.
-
 | Rule | Why |
 |---|---|
 | Neighbours share the place of their corners | The game finds round shapes there. A gap stays a sharp edge |

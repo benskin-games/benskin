@@ -87,8 +87,8 @@ pub(crate) fn mesh(look: Look, detail: Detail) -> Mesh {
 }
 
 /// The dark patch that this plant leaves on the ground.
-pub(crate) async fn patch(look: Look) -> Option<Mesh> {
-    patch::patch_under(&Shade::grow(grown(look, Detail::Some)?.faces()).await)
+pub(crate) fn patch(look: Look) -> Option<Mesh> {
+    patch::patch_under(&Shade::new(grown(look, Detail::Some)?.faces()))
 }
 
 #[cfg(test)]

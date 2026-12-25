@@ -7,7 +7,7 @@ use bevy::prelude::*;
 use crate::{
     bike::{Bike, Controls},
     ground,
-    town_view::{Loading, Veil},
+    town_view::{Files, Making},
 };
 
 /// The seed of the ride. Another seed gives another path, so runs would not compare.
@@ -136,15 +136,14 @@ fn wait_for_models(
     mut commands: Commands,
     assets: Option<Res<AssetServer>>,
     models: Query<&WorldAssetRoot>,
-    (town, veil): (Option<Res<Loading>>, Option<Res<Veil>>),
+    (town, looks): (Option<Res<Files>>, Option<Res<Making>>),
 ) {
     let Some(assets) = assets else { return };
     let settled = |model: &WorldAssetRoot| {
         let state = assets.recursive_dependency_load_state(model.id());
         state.is_loaded() || state.is_failed()
     };
-    let town_settled =
-        town.is_none_or(|town| town.is_done()) && veil.is_none_or(|veil| veil.darkness() == 0.0);
+    let town_settled = town.is_none() && looks.is_none();
     if town_settled && models.iter().all(settled) {
         commands.remove_resource::<StillLoading>();
     } else {

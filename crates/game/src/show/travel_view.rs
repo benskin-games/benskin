@@ -1,5 +1,4 @@
-//! The picture between two maps: it goes dark, says where the road leads, and comes back. At the start
-//! it is dark too, until the town around the player is there.
+//! The picture between two maps: it goes dark, says where the road leads, and comes back.
 
 use benskin_sim::{region::Region, story::Language};
 use bevy::prelude::*;
@@ -8,14 +7,12 @@ use crate::{
     ground::Town,
     settings::Spoken,
     settings_page::{TITLE_FONT, in_language},
-    town_view::Veil,
     travel::Journey,
     ui::TITLE,
     view::{CHARCOAL, CREAM},
 };
 
-/// The dark sheet over everything but the settings and the pages that open the game. Those have the
-/// same global layer, and a higher `ZIndex`.
+/// The dark sheet over everything but the pages of the settings.
 #[derive(Component)]
 struct Curtain;
 
@@ -28,7 +25,8 @@ pub struct TravelViewPlugin;
 
 impl Plugin for TravelViewPlugin {
     fn build(&self, app: &mut App) {
-        app.add_systems(Startup, hang).add_systems(Update, draw);
+        app.add_systems(Startup, hang)
+            .add_systems(Update, draw.run_if(resource_exists_and_changed::<Journey>));
     }
 }
 
@@ -42,7 +40,6 @@ fn hang(mut commands: Commands, assets: Res<AssetServer>) {
         Name::new("Curtain"),
         Curtain,
         GlobalZIndex(3),
-        ZIndex(-2),
         Node {
             position_type: PositionType::Absolute,
             width: percent(100),
@@ -71,30 +68,24 @@ fn words(from: Region, to: Region, language: Language) -> String {
 }
 
 fn draw(
-    (journey, veil): (Option<Res<Journey>>, Option<Res<Veil>>),
+    journey: Res<Journey>,
     (town, language): (Res<Town>, Option<Res<Spoken>>),
     curtain: Single<(&mut BackgroundColor, &mut Visibility), With<Curtain>>,
     ahead: Single<(&mut Text, &mut TextColor), With<Ahead>>,
 ) {
-    let journey = journey.map_or(Journey::Rides, |journey| *journey);
-    let darkness = journey.darkness().max(veil.map_or(0.0, |veil| veil.darkness()));
+    let darkness = journey.darkness();
     let (mut color, mut visibility) = curtain.into_inner();
     let shown = if darkness > 0.0 { Visibility::Inherited } else { Visibility::Hidden };
     visibility.set_if_neq(shown);
-    if color.0.alpha() == darkness {
-        return;
-    }
     color.0.set_alpha(darkness);
     let (mut text, mut ink) = ahead.into_inner();
     ink.0.set_alpha(darkness);
-    let language = language.map_or(Language::Fr, |spoken| spoken.0);
-    if let Journey::Leaves(gate, _) = journey {
+    if let Journey::Leaves(gate, _) = *journey {
+        let language = language.map_or(Language::Fr, |spoken| spoken.0);
         let words = words(town.0.region, gate.to, language);
         if text.0 != words {
             text.0 = words;
         }
-    } else if text.0.is_empty() {
-        text.0 = in_language(language, "La ville se charge", "Loading the town").into();
     }
 }
 

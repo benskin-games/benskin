@@ -94,10 +94,7 @@ mod tests {
     use benskin_sim::quality::{Platform, Quality};
     use bevy::image::{CompressedImageFormats, ImageLoader, ImagePlugin};
 
-    use super::{
-        super::{Veil, mipmaps},
-        *,
-    };
+    use super::{super::mipmaps, *};
 
     fn on_a_phone(tier: Quality) -> QualityChoice {
         QualityChoice { tier, platform: Platform::Phone }
@@ -128,7 +125,6 @@ mod tests {
             .register_asset_loader(ImageLoader::new(CompressedImageFormats::NONE))
             .init_resource::<Pictures>()
             .init_resource::<Shrinking>()
-            .init_resource::<Veil>()
             .insert_resource(on_a_phone(Quality::High))
             .add_systems(Update, (load, mipmaps::shrink, mipmaps::show).chain());
         let wear = |app: &mut App| {
