@@ -1,6 +1,7 @@
 use super::*;
 use crate::{
     map::{BuildingKind, Map},
+    region::Region,
     townsfolk::{Walker, people, share_outside, wanted},
     way_home::Door,
 };
@@ -255,7 +256,10 @@ fn few_people_are_out_at_night_and_in_the_rain() {
 fn children_sleep_at_night() {
     let mut dice = fastrand::Rng::with_seed(4);
     let mut young = |hour| {
-        (0..300).flat_map(|_| people::together(&mut dice, hour)).filter(|it| it.is_young()).count()
+        (0..300)
+            .flat_map(|_| people::together(&mut dice, hour, false))
+            .filter(|it| it.is_young())
+            .count()
     };
     assert_eq!(young(21.0), 0);
     assert!(young(7.0) > 50);
@@ -352,4 +356,24 @@ fn nobody_else_stands_where_guests_get_up() {
         let near = of(false).find(|it| length(minus(it.at, front)) < 1.6);
         assert_eq!(near, None, "in front of the table at {:?}", table.at);
     }
+}
+
+#[test]
+fn the_street_of_the_lycee_is_full_of_pupils_when_school_is_out() {
+    let haunts = Haunts::of(&Map::of(Region::LargeTown, 1));
+    // In front of the gate of the lycée.
+    let gate = (868.5, -226.0);
+    let mut dice = fastrand::Rng::with_seed(4);
+    let mut pupils = |hour| {
+        let share = |it: &Haunt| it.share(hour, false);
+        let numbers = wanted(&haunts, (gate, 40.0), 24, share, |_| false);
+        let companies = numbers.into_iter().map(|it| {
+            let by_a_school = haunts.all()[it].is_by_a_school;
+            people::together(&mut dice, hour, by_a_school)
+        });
+        companies.flatten().filter(|it| *it == Walker::Pupil).count()
+    };
+    let (noon, morning) = (pupils(12.5), pupils(10.0));
+    assert!(noon >= 30, "{noon} at noon");
+    assert_eq!(morning, 0, "they are in class");
 }

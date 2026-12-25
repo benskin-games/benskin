@@ -46,6 +46,10 @@ change the number:
 | 21:00 | 35%, and at least 45% on streets that stay open late |
 | Rain | 40% of the others |
 
+In front of a school, pupils meet in twos and threes from 6:30 to 8:00, from 12:00 to 13:30 and from
+15:00 to 17:30. Within 32 m of the gate, every place has people then, and most of them are pupils. These
+places fill before all others.
+
 The [level](quality.md) sets the limit. A group has one to three people.
 
 | Level | Groups at most | Up to | Kinds of people |
