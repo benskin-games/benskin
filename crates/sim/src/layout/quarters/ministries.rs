@@ -1,8 +1,8 @@
 //! The ministries, north of the new quarter: broad avenues between large buildings.
 
-use super::{Area, Point, Quarter, Zone, lane};
+use super::{Area, Point, Quarter, Standing, Zone, lane};
 use crate::{
-    map::{Layout, Life, Place, PlaceKind},
+    map::{BuildingKind, Layout, Life, Place, PlaceKind},
     soil::Soil,
 };
 
@@ -20,6 +20,15 @@ const RING: [Point; 8] = [
     (385.86, -484.14),
     (400.0, -490.0),
     (414.14, -484.14),
+];
+
+/// What stands at one spot. The tower is the landmark, in `map/landmark.rs`.
+pub(super) const STANDING: [Standing; 3] = [
+    // The middle of the roundabout.
+    Standing { kind: BuildingKind::CarvedPoles, at: (400.0, -470.0), towards: (0.0, 1.0) },
+    Standing { kind: BuildingKind::CouncilHall, at: (400.0, -430.0), towards: (0.0, -1.0) },
+    // A ministry that stands alone, among the houses in the west. Nobody cleans around it.
+    Standing { kind: BuildingKind::MinistryOffice, at: (139.0, -560.0), towards: (-1.0, 0.0) },
 ];
 
 pub(super) fn quarter() -> Quarter {
