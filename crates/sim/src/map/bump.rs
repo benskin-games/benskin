@@ -7,6 +7,8 @@ use crate::hazard::Source;
 
 /// No hole has its middle closer to the goods of a trader, in metres.
 const BESIDE_GOODS: f32 = 1.2;
+/// The same for a hole with water: the dip around a puddle reaches this far, and goods would lean.
+const PUDDLE_BESIDE_GOODS: f32 = 3.0;
 /// No hole of a street is closer than this to a river or its bridge, in metres.
 const NO_HOLE: f32 = 12.0;
 
@@ -92,9 +94,11 @@ impl Map {
         let crossings = self.crossings();
         // Traders fill the holes under their goods.
         let goods = self.buildings().into_iter().filter(|it| it.kind == BuildingKind::Goods);
-        let goods: Vec<_> = goods.map(|it| it.area.grown(BESIDE_GOODS)).collect();
+        let goods: Vec<_> = goods.map(|it| it.area).collect();
         let mut pits = Vec::new();
-        for street in &self.streets {
+        for (number, street) in self.streets.iter().enumerate() {
+            let mut own = self.numbers_of(street.from, 0x9175);
+            let rng = if number < self.older_streets { &mut rng } else { &mut own };
             let steps = (street.length() / 12.0) as u16;
             // A rare hole even on the best road.
             let chance = 0.03 + 0.5 * (1.0 - street.quality).powi(2);
@@ -109,13 +113,14 @@ impl Map {
                 };
                 let across = 1.8 * (2.0 * rng.f32() - 1.0);
                 let at = street.point(along, across);
+                let free_of_goods = water.map_or(BESIDE_GOODS, |_| PUDDLE_BESIDE_GOODS);
                 let near = |other: &(f32, f32)| (other.0 - at.0).hypot(other.1 - at.1) < 12.0;
                 let free = !crossings.iter().any(near)
                     && !self.waters.is_near(at.0, at.1, NO_HOLE)
                     // The banks have no holes, and a hole beside them would end in a step.
                     && self.waters.unevenness(at.0, at.1) >= 1.0
                     && skipped.iter().all(|area| !area.contains(at.0, at.1))
-                    && goods.iter().all(|area| !area.contains(at.0, at.1));
+                    && goods.iter().all(|it| !it.grown(free_of_goods).contains(at.0, at.1));
                 if dug && free {
                     pits.push(Pit { at, water });
                 }

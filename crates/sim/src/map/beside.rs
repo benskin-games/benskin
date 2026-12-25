@@ -104,7 +104,7 @@ impl Map {
     }
 
     /// Random numbers that belong to one place, for what this salt says.
-    fn numbers_of(&self, place: (f32, f32), salt: u64) -> Rng {
+    pub(super) fn numbers_of(&self, place: (f32, f32), salt: u64) -> Rng {
         let own = u64::from(place.0.to_bits()) << 32 | u64::from(place.1.to_bits());
         Rng::with_seed(own ^ u64::from(self.seed) ^ salt)
     }
