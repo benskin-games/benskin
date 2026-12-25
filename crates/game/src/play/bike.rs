@@ -22,6 +22,7 @@ use crate::{
     knock::Knocked,
     parts::{Damage, Obstructs},
     power::PLAYER_LAYER,
+    reaction::{self, Reactions},
     theft::Lent,
     travel,
     travel::Stays,
@@ -123,6 +124,7 @@ impl Plugin for BikePlugin {
             .init_resource::<Turbo>()
             .add_systems(Startup, spawn.in_set(crate::Builds::Bike))
             .add_systems(FixedUpdate, (climb_back, drive, pitch).chain());
+        reaction::add(app);
     }
 }
 
@@ -228,6 +230,7 @@ fn climb_back(
 
 pub(crate) fn drive(
     (controls, feel, turbo, day): (Res<Controls>, Res<Feel>, Res<Turbo>, Res<Day>),
+    mut reactions: ResMut<Reactions>,
     (time, shape): (Res<Time>, Res<Shape>),
     // Nobody drives a bike that was just hit.
     mut bikes: Query<Ridden, (WithPhysics, Without<Knocked>)>,
@@ -237,6 +240,9 @@ pub(crate) fn drive(
 ) {
     let load = pair::braking(clients.iter().count());
     let seconds = time.delta_secs();
+    // What the player asked a moment ago, when the driver is tired or drunk.
+    let controls = reactions.pass(*controls, seconds);
+    let hands_of_the_driver = reactions.now().hands();
     let ground = footing.now();
     for (
         bike,
@@ -268,6 +274,7 @@ pub(crate) fn drive(
             None => turbo
                 .push(feel.with(fitted.copied().unwrap_or_default(), day.weather()))
                 .with_braking(load * broken.braking())
+                .with_hands(hands_of_the_driver)
                 .with_pickup(broken.pickup()),
         }
         .uphill(shape.0.steep(x, z, (forward.x, forward.z)))

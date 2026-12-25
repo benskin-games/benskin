@@ -33,7 +33,7 @@ pub(crate) use files::Models;
 pub use model::Model;
 pub(crate) use model::{
     ANGER, CARRIED, CATCH_BREATH, DRINK, KNEEL, MEND, Movement, PAY, RIDE, SIT, SIT_ORDER, STEER,
-    STOP_ORDER, WALLOW, ZEBU,
+    STOP_ORDER, WAIT, WALLOW, ZEBU,
 };
 pub use stepping::Going;
 pub(crate) use stepping::{Rolls, looking};
@@ -339,13 +339,18 @@ fn wear_coats(
     mut models: ResMut<Models>,
     assets: Res<AssetServer>,
     mut materials: ResMut<Assets<StandardMaterial>>,
-    shown: Query<(Entity, &Model, &Variant), Added<Shown>>,
+    shown: Query<(Entity, &Model, Option<&Variant>), Added<Shown>>,
     children: Query<&Children>,
     painted: Query<&MeshMaterial3d<StandardMaterial>>,
 ) {
     for (entity, &model, variant) in &shown {
         let coats = model.coats();
-        let coat = usize::from(variant.coat) % (coats.len() + 1);
+        // This model has one coat, and only one of its three files holds it.
+        let coat = if model.shine().is_some() {
+            1
+        } else {
+            usize::from(variant.map_or(0, |it| it.coat)) % (coats.len() + 1)
+        };
         let Some(texture) = coat.checked_sub(1).and_then(|at| coats.get(at)) else { continue };
         for part in children.iter_descendants(entity) {
             let Ok(paint) = painted.get(part) else { continue };
@@ -354,6 +359,10 @@ fn wear_coats(
                 let mut material = materials.get(&paint.0).cloned().unwrap_or_default();
                 material.base_color = Color::WHITE;
                 material.base_color_texture = Some(assets.load(*texture));
+                if let Some(shine) = model.shine() {
+                    material.metallic_roughness_texture = Some(assets.load(shine));
+                    (material.perceptual_roughness, material.metallic) = (1.0, 1.0);
+                }
                 materials.add(material)
             });
             commands.entity(part).insert(MeshMaterial3d(made.clone()));

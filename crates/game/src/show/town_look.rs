@@ -222,6 +222,11 @@ impl Look {
         self.size().y < 2.0 || matches!(self, Self::Object(_) | Self::Tree(_) | Self::Beside(_))
     }
 
+    /// Whether it is what a trader spreads out under a parasol.
+    pub(crate) fn is_goods(self) -> bool {
+        matches!(self, Self::Building(BuildingKind::Goods, _) | Self::Beside(Clutter::Market(_)))
+    }
+
     /// Whether it is a place where people buy, with its goods.
     fn sells(self) -> bool {
         use BuildingKind::{Bar, Callbox, Kitchen, Shop, Stall};

@@ -1,5 +1,5 @@
 use benskin_sim::{
-    map::{Map, PlaceKind, Street},
+    map::{BuildingKind, Map, PlaceKind, Street},
     region::Region,
 };
 use bevy::prelude::*;
@@ -15,15 +15,18 @@ const KEEPS_RIGHT: f32 = 1.6;
 pub(super) const UNITS: &[Unit] = &[
     unit("start", "Where a normal game starts", |_, _| {}),
     unit("kiosk", "The counter for mobile money", |_, scene| {
-        scene.start = before(scene.region, |map| map.kiosk)
+        scene.start = before(scene.region, |map| map.kiosk);
     }),
     unit("workshop", "The repair shop", |_, scene| {
-        scene.start = before(scene.region, |map| map.workshop)
+        scene.start = before(scene.region, |map| map.workshop);
     }),
     unit("crossroads", "The middle of the map", |_, scene| {
         scene.start = named(scene.region, PlaceKind::Crossroads);
     }),
     unit("market", "The market", |_, scene| scene.start = named(scene.region, PlaceKind::Market)),
+    unit("traders", "The street of the traders", |_, scene| {
+        scene.start = before(scene.region, |_| Some((-60.0, 90.0)));
+    }),
     unit("bus-station", "The buses from other towns", |_, scene| {
         scene.start = named(scene.region, PlaceKind::BusStation);
     }),
@@ -33,8 +36,14 @@ pub(super) const UNITS: &[Unit] = &[
     unit("estate", "Villas along smooth streets", |_, scene| {
         scene.start = named(scene.region, PlaceKind::HousingEstate);
     }),
+    unit("scrapyard", "A yard with an open gate, to ride into", |_, scene| {
+        scene.start = at_the_gate(scene.region, BuildingKind::Scrapyard);
+    }),
+    unit("building-site", "A house without a front, to ride into", |_, scene| {
+        scene.start = at_the_gate(scene.region, BuildingKind::Unfinished);
+    }),
     unit("lowland", "Houses on posts", |_, scene| {
-        scene.start = named(scene.region, PlaceKind::Lowland)
+        scene.start = named(scene.region, PlaceKind::Lowland);
     }),
 ];
 
@@ -75,6 +84,19 @@ fn named(region: Region, kind: PlaceKind) -> Start {
     let map = Map::of(region, street::SEED);
     let place = map.places.iter().find(|place| place.kind == kind);
     place.map_or_else(Start::default, |place| on_the_street(&map, place.at.into()))
+}
+
+/// In front of the first building of this kind with the first look, with its door ahead.
+fn at_the_gate(region: Region, kind: BuildingKind) -> Start {
+    /// How far from its front, in metres.
+    const AWAY: f32 = 4.0;
+    let buildings = Map::of(region, street::SEED).buildings();
+    let building = buildings.iter().find(|it| it.kind == kind && it.variant.is_multiple_of(3));
+    building.map_or_else(Start::default, |it| {
+        let front = Vec2::from(it.towards).normalize_or(Vec2::Y);
+        let at = Vec2::from(it.area.middle()) + front * (kind.size().1 / 2.0 + AWAY);
+        Start { at, towards: -front }
+    })
 }
 
 fn before(region: Region, place: fn(&Map) -> Option<(f32, f32)>) -> Start {
