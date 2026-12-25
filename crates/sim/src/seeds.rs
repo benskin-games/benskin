@@ -50,6 +50,8 @@ pub enum Behaviour {
     Luggage = 225,
     /// Where the cars drive.
     Cars = 237,
+    /// Who shops at which stall of a market.
+    Shoppers = 370,
     /// When and where lightning comes.
     Lightning = 292,
     /// Who comes out to see a crash, and for how long.
@@ -93,6 +95,7 @@ impl Behaviour {
             | Self::SecondClients
             | Self::Luggage
             | Self::Cars
+            | Self::Shoppers
             | Self::Lightning
             | Self::Onlookers
             | Self::Beasts => false,
