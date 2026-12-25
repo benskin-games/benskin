@@ -23,6 +23,8 @@ android-gl = []
 android-test = []
 # Off for every store build: measures frame times instead of letting a person play.
 bench = ["dep:benskin-bench"]
+# Off for every store build: `just demo` starts the game at one thing to try.
+demo = []
 
 [[bin]]
 name = "benskin"
@@ -32,6 +34,11 @@ path = "src/main.rs"
 name = "bench"
 path = "src/bin/bench.rs"
 required-features = ["bench"]
+
+[[bin]]
+name = "demo"
+path = "src/bin/demo.rs"
+required-features = ["demo"]
 
 [[bin]]
 name = "showroom"
