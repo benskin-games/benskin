@@ -22,6 +22,8 @@ use bevy::{
 };
 
 const LONGEST_LOAD: Duration = Duration::from_secs(60);
+/// The bike drops onto its wheels at the start, and its suspension needs this long to rest.
+const SETTLING: Duration = Duration::from_secs(2);
 
 /// The game once the model of its bike is there, but with no window and no graphics card.
 fn game() -> App {
@@ -48,8 +50,12 @@ fn game() -> App {
         app.update();
         std::thread::sleep(Duration::from_millis(5));
     }
-    // One more frame, to find the parts and to place the wheels.
-    app.update();
+    // These frames also find the parts and place the wheels.
+    let loaded = Instant::now();
+    while loaded.elapsed() < SETTLING {
+        app.update();
+        std::thread::sleep(Duration::from_millis(5));
+    }
     app
 }
 
