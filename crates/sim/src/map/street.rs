@@ -9,8 +9,6 @@ use crate::warnings;
 pub(crate) const POLE_ASIDE: f32 = 6.6;
 /// From one power pole to the next.
 const POLE_SPACING: f32 = 38.0;
-/// From a line of poles to the trunk of a tall tree beside it.
-const LEAVES: f32 = 3.4;
 /// How far from a street plants grow.
 const PLANTS_UP_TO: f32 = 26.0;
 /// Half the width of the lots on the two sides of the main street, from its middle.
@@ -246,9 +244,6 @@ impl Street {
                 let across = near + (PLANTS_UP_TO - near) * rng.f32();
                 let turn = std::f32::consts::TAU * rng.f32();
                 let kind = self.life.plant(rng);
-                // Tall leaves stay out of the lines of the poles.
-                let is_tall = matches!(kind, ObjectKind::LargeTree | ObjectKind::Palm);
-                let across = if is_tall { across.max(POLE_ASIDE + LEAVES) } else { across };
                 let at = self.place(side, along, across);
                 if rng.f32() < self.life.greenery() {
                     plants.push(Object { kind, at, towards: (turn.cos(), turn.sin()) });
