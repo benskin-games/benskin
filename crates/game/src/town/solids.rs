@@ -7,7 +7,7 @@ use avian3d::prelude::Collider;
 use benskin_sim::map::BuildingKind;
 use bevy::prelude::*;
 
-use super::FOOT;
+use super::{FOOT, arena};
 use crate::parts::{WORKSHOP_BEHIND, WORKSHOP_SIZE};
 
 mod plans;
@@ -41,6 +41,9 @@ struct Plan {
 pub(crate) fn of(kind: BuildingKind, variant: u8, height: f32) -> Vec<Solid> {
     match kind {
         BuildingKind::Veranda => veranda(),
+        BuildingKind::StadiumGate => arena::gate(),
+        BuildingKind::Goal => arena::goal(),
+        BuildingKind::Floodlight => arena::mast(),
         BuildingKind::MarketHall => market_hall(height),
         BuildingKind::Monument => monument(height),
         BuildingKind::Scrapyard => {

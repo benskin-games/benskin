@@ -7,7 +7,10 @@
 use avian3d::prelude::*;
 use benskin_sim::{
     crash::Obstacle,
-    power::{Cable, CableKind, End, IN_THE_WAY, Network, POINTS, hang},
+    power::{
+        Cable, CableKind, End, IN_THE_WAY, Network, POINTS, hang,
+        high::{FEET, HighVoltage, WIRES},
+    },
 };
 use bevy::prelude::*;
 
@@ -28,6 +31,16 @@ const DOWN_TO: f32 = 0.4;
 const THICK: f32 = 0.06;
 /// Radius of a pole, in metres: a cable starts at its side.
 const POLE_RADIUS: f32 = 0.1;
+
+/// How deep the feet of a pylon go into the ground, so that none floats on a slope, in metres.
+const SUNK: f32 = 0.12;
+/// What stops a bike at each foot of a pylon: half its width, and its height.
+const FOOT: (f32, f32) = (0.4, 3.0);
+
+/// A pylon of the high voltage. Its origin is on the ground, between its feet, and the line goes
+/// along its `x`.
+#[derive(Component, Debug, Clone, Copy, PartialEq, Eq)]
+pub struct Pylon;
 
 /// The number of a pole in the [`Power`] of the town. Its origin is its foot.
 #[derive(Component, Debug, Clone, Copy, PartialEq, Eq, Hash)]
@@ -101,6 +114,19 @@ impl Power {
     }
 }
 
+/// The points of each wire of the high voltage, for the spans that start or end this close to a place.
+pub(crate) fn high_wires(
+    high: &HighVoltage,
+    at: Vec2,
+    reach: f32,
+) -> impl Iterator<Item = [Vec3; POINTS]> {
+    let is_near = move |it: (f32, f32)| Vec2::from(it).distance(at) < reach;
+    high.spans
+        .iter()
+        .filter(move |span| span.iter().any(|it| is_near(it.at)))
+        .flat_map(|span| WIRES.map(|wire| HighVoltage::wire(span, wire).map(Vec3::from)))
+}
+
 /// Hangs the cables of the town.
 pub(crate) struct PowerPlugin;
 
@@ -135,6 +161,30 @@ fn build(mut commands: Commands, town: Res<Town>, shape: Res<Shape>) {
             Collider::compound(solids),
             CollisionLayers::new(WIRE_LAYER, PLAYER_LAYER),
             Transform::from_translation(middle),
+        ));
+    }
+    for pylon in &power.network.high.pylons {
+        let along = Vec3::new(pylon.towards.0, 0.0, pylon.towards.1);
+        let turn = Quat::from_rotation_arc(Vec3::X, along);
+        let place = Transform::from_xyz(pylon.at.0, 0.0, pylon.at.1).with_rotation(turn);
+        let feet = [(1.0, 1.0), (-1.0, 1.0), (-1.0, -1.0), (1.0, -1.0)]
+            .map(|(x, z)| Vec3::new(x * FEET, 0.0, z * FEET));
+        let ground = feet.map(|foot| {
+            let foot = place.transform_point(foot);
+            shape.0.height(foot.x, foot.z)
+        });
+        let lowest = ground.into_iter().fold(f32::MAX, f32::min);
+        let solid = feet.map(|foot| {
+            let post = Collider::cuboid(2.0 * FOOT.0, FOOT.1, 2.0 * FOOT.0);
+            (foot + Vec3::Y * FOOT.1 / 2.0, Quat::IDENTITY, post)
+        });
+        commands.spawn((
+            Name::new("Pylon"),
+            Pylon,
+            Obstructs(Obstacle::Wall),
+            RigidBody::Static,
+            Collider::compound(solid.to_vec()),
+            place.with_translation(place.translation.with_y(lowest - SUNK)),
         ));
     }
     commands.insert_resource(power);
