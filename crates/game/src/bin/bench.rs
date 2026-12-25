@@ -46,6 +46,7 @@ use benskin::{
     tired::TiredPlugin,
     tired_view::TiredViewPlugin,
     town_view::TownViewPlugin,
+    travel_view::TravelViewPlugin,
     view::ViewPlugin,
     walking::WalkingPlugin,
     wares::WaresViewPlugin,
@@ -115,7 +116,8 @@ fn bench() -> Result<AppExit, Box<dyn std::error::Error>> {
             PassengerViewPlugin,
         ))
         .add_plugins((TiredPlugin, TiredViewPlugin))
-        .add_plugins((KitViewPlugin, OnFootViewPlugin, PolesViewPlugin, YardsViewPlugin))
+        .add_plugins((KitViewPlugin, OnFootViewPlugin, PolesViewPlugin, TravelViewPlugin))
+        .add_plugins(YardsViewPlugin)
         .insert_resource(camera.unwrap_or_default());
     } else {
         app.add_plugins((MinimalPlugins, LogPlugin::default(), TransformPlugin));

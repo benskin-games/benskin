@@ -7,7 +7,7 @@ use benskin::{
     SimulationPlugin,
     adapters::MemoryStore,
     bike::{Bike, Fitted},
-    ground::Shape,
+    ground::{Shape, Town},
     parts::Damage,
     ports::TextStore,
     purse::Purse,
@@ -23,6 +23,7 @@ use benskin_sim::{
     fatigue::{Fatigue, Feels},
     night::Bill,
     parts::{Broken, Part},
+    region::Region,
     relief::Relief,
     tariffs::Tariffs,
 };
@@ -86,7 +87,7 @@ impl Game {
 
     /// Beside the road, in front of the house of the driver.
     fn home(&mut self) -> Vec2 {
-        let map = &self.app.world().resource::<benskin::ground::Town>().0;
+        let map = &self.app.world().resource::<Town>().0;
         let home = self.app.world().resource::<KnownPlaces>().0.home();
         let (x, z) = home.map(|home| home.middle()).unwrap_or_default();
         let near = |street: &benskin_sim::map::Street| Vec2::from(street.nearest(x, z));
@@ -151,6 +152,28 @@ fn the_next_start_begins_where_the_bike_slept() {
     let mut next = Game::start(game.store.clone());
     assert!(next.bike().distance(home) < 0.3, "{} is far from {home}", next.bike());
     assert_eq!(next.days(), 1);
+}
+
+#[test]
+fn a_bike_that_slept_in_another_town_is_still_there() {
+    let mut game = Game::new("cash 50000\nslept 0 0 0 mountain-town\n");
+    let region = |game: &Game| game.app.world().resource::<Town>().0.region;
+    assert_eq!(region(&game), Region::MountainTown);
+    let place = Vec2::new(2.0, -60.0);
+    game.put(place);
+    game.sleep(true);
+    assert_eq!(game.days(), 1);
+
+    let mut next = Game::start(game.store.clone());
+    assert_eq!(region(&next), Region::MountainTown);
+    assert!(next.bike().distance(place) < 0.3, "{} is far from {place}", next.bike());
+}
+
+#[test]
+fn a_player_who_stops_on_the_way_wakes_up_in_the_town_where_the_bike_slept() {
+    let mut game = Game::new("cash 50000\nmap mountain-town\nslept 0 -6000 0\n");
+    assert_eq!(game.app.world().resource::<Town>().0.region, Region::LargeTown);
+    assert!(game.bike().distance(Vec2::new(0.0, -60.0)) < 0.3, "it is at {}", game.bike());
 }
 
 #[test]

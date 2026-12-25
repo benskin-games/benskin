@@ -118,6 +118,9 @@ pub(super) fn draw(
     mut aim: Query<&mut Visibility, (With<Aim>, Without<Sign>)>,
 ) {
     let whole = page.shows_map();
+    if town.is_changed() {
+        *crossings = None;
+    }
     if page.is_open() && !page.previews()
         || page.asks_first()
         || page.shows_counter()
@@ -157,12 +160,12 @@ pub(super) fn draw(
             Sign::Trade { at, free, .. } => (free * view.scale > size * APART).then_some(at),
             Sign::Visited(number) => nearest.get(number).copied(),
             Sign::Room(number) => rooms.get(number).map(|room| room.middle().into()),
-            Sign::Counter => Some(crate::purse::KIOSK),
+            Sign::Counter => town.0.kiosk.map(Vec2::from),
             Sign::Home => {
                 let home = places.as_ref().and_then(|places| places.0.home());
                 home.map(|home| Vec2::from(home.middle()))
             }
-            Sign::RepairShop => Some(crate::parts::WORKSHOP),
+            Sign::RepairShop => town.0.workshop.map(Vec2::from),
             Sign::Destination(turn) => {
                 clients.iter().find(|(_, seat)| seat.turn() == turn).map(|(to, _)| to.0)
             }

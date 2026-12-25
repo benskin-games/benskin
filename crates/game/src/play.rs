@@ -43,6 +43,7 @@ pub mod street;
 pub mod theft;
 pub mod tired;
 pub mod touch;
+pub mod travel;
 pub mod turbo;
 pub mod watering;
 pub mod weather;

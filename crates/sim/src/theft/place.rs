@@ -7,6 +7,7 @@ use super::{Company, Spot};
 use crate::{
     map::{AROUND_A_STOP, Area, Building, BuildingKind, HALF_WIDTH, Lot, Map, Street},
     night::Bed,
+    region::Region,
     shortcut::Shortcut,
 };
 
@@ -64,7 +65,8 @@ impl Places {
             let wanted = buildings.iter().filter(|it| kinds.contains(&it.kind));
             wanted.map(|it| it.area).collect()
         };
-        let home = home(&buildings);
+        // The driver has one room, and the other towns are far from it.
+        let home = home(&buildings).filter(|_| map.region == Region::LargeTown);
         let rooms = rooms(&open(&[BuildingKind::Rooms]), home);
         Self {
             stands: stands(map),
@@ -283,5 +285,24 @@ mod tests {
             .count();
         assert!(dangerous > 0);
         assert!(spots(true).all(|(at, by_day)| places.spot(&map, at, by_day).lit));
+    }
+
+    #[test]
+    fn the_driver_has_a_room_in_the_large_town_only() {
+        let has_a_home = |region| Places::of(&Map::of(region, 21)).home().is_some();
+        let homes: Vec<_> = Region::ALL.into_iter().filter(|&it| has_a_home(it)).collect();
+        assert_eq!(homes, [Region::LargeTown]);
+    }
+
+    /// He may stop for the night in the other towns too, though nobody waits for him there.
+    #[test]
+    fn a_room_is_for_rent_wherever_someone_rents_rooms() {
+        for region in Region::ALL {
+            let map = Map::of(region, 21);
+            let rents = map.buildings().iter().any(|it| it.kind == BuildingKind::Rooms);
+            let rooms = Places::of(&map).rooms().len();
+            println!("{region:?}: {rooms}");
+            assert_eq!(rooms > 0, rents, "{region:?}");
+        }
     }
 }
