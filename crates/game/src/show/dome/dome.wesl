@@ -20,6 +20,8 @@ struct Heaven {
     shade: vec4<f32>,
     // How far the wind took the low clouds, then the high ones.
     drift: vec4<f32>,
+    // How far the bends of the low clouds went, then their torn edges.
+    living: vec4<f32>,
     // Steps through the low clouds, how strong a flash of lightning is, and where.
     steps: f32,
     flash: f32,
@@ -36,6 +38,8 @@ struct Heaven {
 const EARTH: f32 = 45.0;
 const THICK: f32 = 0.85;
 const HIGH: f32 = 3.2;
+// How far a bend pushes a low cloud aside.
+const BEND: f32 = 2.2;
 // The picture of the noise repeats after this distance.
 const TILE: f32 = 9.0;
 // The storm comes from here: ahead of a rider who leaves the start.
@@ -74,7 +78,7 @@ fn thickness(place: vec2<f32>, up: f32, cut: f32, lod: f32) -> vec2<f32> {
     }
     let top = sqrt(min(filled * 2.6, 1.0));
     var torn = textureSampleLevel(
-        noise, noise_sampler, turned(place) / (TILE * 0.36) + up * vec2(0.31, -0.23), lod + 1.4,
+        noise, noise_sampler, turned(place) / (TILE * 0.36) + up * vec2(0.31, -0.23) + heaven.living.zw, lod + 1.4,
     ).g;
     // A strong chip also shows the small curls of a cloud nearby.
     if heaven.steps > 10.0 && lod < 1.5 {
@@ -84,6 +88,13 @@ fn thickness(place: vec2<f32>, up: f32, cut: f32, lod: f32) -> vec2<f32> {
     }
     let inside = (top - up - torn * 0.42 * (0.35 + up)) * sharpness();
     return vec2(clamp(inside, 0.0, 1.0) * smoothstep(0.0, 0.06, up + 0.02), round);
+}
+
+// How far the clouds here are pushed aside. The push moves on its own, so heaps grow, lean and melt while
+// they pass, and the repeats of the picture never look alike.
+fn bend(place: vec2<f32>) -> vec2<f32> {
+    let slow = textureSampleLevel(noise, noise_sampler, (place + heaven.living.xy).yx / (TILE * 3.7), 5.0);
+    return (slow.ra - 0.5) * BEND;
 }
 
 // The colour of the low clouds along this ray, and how much of the sky they hide.
@@ -99,6 +110,7 @@ fn low_clouds(ray: vec3<f32>, air: vec3<f32>, storm: f32, jitter: f32) -> vec4<f
     let middle = turned(ray.xz * mix(near, far, 0.35) + heaven.drift.xy) / (TILE * 2.7);
     let patches = textureSampleLevel(noise, noise_sampler, middle, 0.0).a * 0.4;
     let cut = mix(heaven.lit.a, -0.35, storm) - patches;
+    let moved = heaven.drift.xy + bend(ray.xz * mix(near, far, 0.35) + heaven.drift.xy);
     let sunward = normalize(heaven.to_the_sun.xz) * 0.24;
     // The light goes around the edge of a cloud in front of the sun.
     let towards = max(dot(ray, heaven.to_the_sun.xyz), 0.0);
@@ -111,7 +123,7 @@ fn low_clouds(ray: vec3<f32>, air: vec3<f32>, storm: f32, jitter: f32) -> vec4<f
         let along = near + (i + start) * step_size;
         let above = sqrt(along * along + 2.0 * along * EARTH * ray.y + EARTH * EARTH) - EARTH;
         let up = clamp((above - 1.0) / THICK, 0.0, 1.0);
-        let place = ray.xz * along + heaven.drift.xy;
+        let place = ray.xz * along + moved;
         let cloud = thickness(place, up, cut, lod);
         let here = cloud.x;
         if here > 0.01 {
