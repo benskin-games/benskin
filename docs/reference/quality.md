@@ -138,8 +138,18 @@ whole model:
 People, animals and the bikes of other riders also have a light copy. Least and Light always show it.
 Medium shows it more than 20 m from the camera, and Strong and Full never do.
 
+The road looks the same from far as from near, up to this distance. Farther away, it has its colours and its
+paint, but no ruts and no holes.
+
+| Level | Ruts and holes of a road up to |
+|---|---|
+| Least and Light | 40 m |
+| Medium | 80 m |
+| Strong | 140 m |
+| Full | 200 m |
+
 Tufts of grass stand around the camera, closer to each other on the higher levels. Least and Light
-show no stones beside the roads.
+show no stones beside the roads. They come and go little by little.
 
 | Level | Tufts up to |
 |---|---|
