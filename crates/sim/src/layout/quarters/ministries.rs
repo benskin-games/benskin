@@ -7,7 +7,7 @@ use crate::{
 };
 
 /// Its ground.
-const AREA: Area = Area { low: (30.0, -620.0), high: (550.0, -200.0) };
+const AREA: Area = Area { low: (90.0, -620.0), high: (550.0, -200.0) };
 
 pub(super) fn quarter() -> Quarter {
     let lanes = vec![
