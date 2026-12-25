@@ -25,6 +25,7 @@ use crate::{
     mirror::Eye,
     power::{PoleNumber, Power, high_wires},
     quality::{self, QualityChoice},
+    travel::Stays,
     wet::embedded,
 };
 
@@ -118,6 +119,7 @@ impl Plugin for CablesPlugin {
 
 /// The one mesh that shows every cable.
 #[derive(Component)]
+#[require(Stays)]
 struct Drawn;
 
 fn prepare(
@@ -155,7 +157,7 @@ fn draw(
     let level = quality::now(choice);
     let eye = camera.translation;
     let is_fresh = last.is_some_and(|(at, of)| of == level && at.distance(eye) < MOVES_ON);
-    if is_fresh && !poles.iter().any(|(_, place)| place.is_changed()) {
+    if is_fresh && !power.is_changed() && !poles.iter().any(|(_, place)| place.is_changed()) {
         return;
     }
     *last = Some((eye, level));
