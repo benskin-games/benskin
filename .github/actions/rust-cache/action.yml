@@ -18,7 +18,7 @@ runs:
     - uses: Swatinem/rust-cache@v2
       with:
         key: ${{ hashFiles('Cargo.toml', 'vendor/**') }}-${{ steps.week.outputs.week }}
-        cache-directories: ~/kept-build
+        cache-directories: ~/kept
         save-if: ${{ inputs.save }}
     - shell: bash
       run: scripts/kept-build.sh restore

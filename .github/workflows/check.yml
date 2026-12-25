@@ -82,6 +82,8 @@ jobs:
           CARGO_LOG: cargo::core::compiler::fingerprint=info
       - if: ${{ !cancelled() }}
         run: just test-part ${{ matrix.part }} 4
+        env:
+          CARGO_LOG: cargo::core::compiler::fingerprint=info
       - if: matrix.part == 1
         run: just ride 5000
       - if: matrix.part == 1

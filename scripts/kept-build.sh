@@ -2,16 +2,17 @@
 # Keeps two things that the cache of CI leaves out, and without which Cargo builds all of Bevy again:
 # - Cargo.lock, which is not in git. A new version of one small crate would reach everything that uses it.
 # - The build of vendor/wgpu-hal. The cache leaves out what lies in this folder, and Bevy depends on it.
-# Usage: kept-build.sh save|restore. The folder ~/kept-build is in the cache.
+# Usage: kept-build.sh save|restore. The folder ~/kept is in the cache.
 set -euo pipefail
 
 cd "$(dirname "$0")/.."
-kept=~/kept-build/build.tar
+kept=~/kept/build.tar
 case ${1:-} in
 save)
     mkdir -p "$(dirname "$kept")"
     shopt -s nullglob
-    tar -cf "$kept" Cargo.lock target/*/deps/*wgpu_hal-* target/*/{.fingerprint,build}/wgpu-hal-*
+    # This format keeps the parts of a second. Without them, Cargo finds a build older than what it used.
+    tar --format=posix -cf "$kept" Cargo.lock target/*/deps/*wgpu_hal-* target/*/{.fingerprint,build}/wgpu-hal-*
     ;;
 restore)
     # Cargo compares dates, and a checkout gives every file the date of today. The key of the cache holds
