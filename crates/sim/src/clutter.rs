@@ -3,7 +3,7 @@
 
 use crate::{
     crossing::taken,
-    map::{Building, BuildingKind, Lot, Map, PASSAGE},
+    map::{Building, BuildingKind, Lot, Map, ObjectKind, PASSAGE},
     spots::ROOM,
 };
 
@@ -110,6 +110,9 @@ impl Clutter {
     }
 }
 
+/// Half the depth and half the length of a line with clothes, with a step around it, in metres.
+const WASHING_LINE: (f32, f32) = (0.4, 2.4);
+
 /// Clutter, and where it stands.
 #[derive(Debug, Clone, Copy, PartialEq)]
 pub struct Kept {
@@ -126,6 +129,9 @@ pub struct Kept {
 #[must_use]
 pub fn clutter(map: &Map) -> Vec<Kept> {
     let (mut taken, buildings) = (taken(map), map.buildings());
+    // A bike rides through clothes that dry, but nothing stands in them.
+    let lines = map.objects().into_iter().filter(|it| it.kind == ObjectKind::WashingLine);
+    taken.extend(lines.map(|it| Lot::around(it.at, WASHING_LINE, it.towards)));
     let mut kept = Vec::new();
     for (building, kind) in wanted(&buildings) {
         let places = [1.0, -1.0].into_iter().flat_map(|side| BACK.map(|back| (side, back)));

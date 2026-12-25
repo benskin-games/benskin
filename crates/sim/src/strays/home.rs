@@ -69,6 +69,10 @@ pub fn homes(map: &Map, seed: u64, others: impl IntoIterator<Item = Area>) -> Ve
             if !both.is_empty() {
                 middles.push(near);
                 homes.extend(both);
+                if kind == Kind::Camel {
+                    // One came a long way, and no other.
+                    break;
+                }
             }
         }
     }
@@ -96,7 +100,7 @@ fn wanted(
         Kind::Duck => fronts(&[BuildingKind::House, BuildingKind::Rooms]),
         Kind::Egret => in_the_grass(&[Life::Homes, Life::NewHomes, Life::Quiet]),
         Kind::Donkey => in_the_grass(&[Life::Quiet, Life::OldHomes]),
-        Kind::Camel => in_the_grass(&[Life::OpenRoad]).into_iter().take(1).collect(),
+        Kind::Camel => in_the_grass(&[Life::OpenRoad]),
     }
 }
 

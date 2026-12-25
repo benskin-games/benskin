@@ -17,6 +17,7 @@ use part::{Part, Triangle, rows};
 
 mod dress;
 mod finish;
+mod soft;
 mod stuff;
 
 pub(crate) use dress::{Dress, Panes};
