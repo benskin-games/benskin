@@ -25,6 +25,7 @@ use crate::{
     on_foot::Player,
     quality::{self, QualityChoice},
     sky::StreetLight,
+    travel::Stays,
 };
 
 /// How high above the player's middle the camera is, in metres: about where the tank and the glass
@@ -47,6 +48,7 @@ const SIDES: [(u32, Vec3, Vec3); 6] = [
 
 /// The small camera that looks around for smooth things.
 #[derive(Component)]
+#[require(Stays)]
 pub(crate) struct LooksAround;
 
 /// Lets smooth things mirror the real street.

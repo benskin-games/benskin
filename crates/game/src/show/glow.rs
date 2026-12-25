@@ -14,6 +14,7 @@ use crate::{
     bike_mirrors::LooksBack,
     daylight::STREET_LAMP,
     mirror::{Eye, only_behind},
+    travel::Stays,
 };
 
 mod shapes;
@@ -27,6 +28,9 @@ const WIDER_FROM: f32 = 70.0;
 /// How far in front of the glass a glow is drawn, in metres. Any further, and it would show in front
 /// of the roof or the parasol that hides its lamp.
 const BEFORE_THE_GLASS: f32 = 0.12;
+/// The same for a street lamp, in metres: in front of its whole head, or half of the head would lie in
+/// the glow and the other half would look dark. No roof hides a street lamp.
+const BEFORE_THE_HEAD: f32 = 0.45;
 /// Fainter than this, a glow is not drawn.
 const TOO_FAINT: f32 = 0.01;
 /// Up to the first distance the glass of a lamp shows as a surface, and from the second one on as a
@@ -111,10 +115,12 @@ impl Plugin for GlowPlugin {
 
 /// The one mesh that shows every glow.
 #[derive(Component)]
+#[require(Stays)]
 struct Drawn;
 
 /// The same for the mirrors of the bike: a glow faces the camera that sees it.
 #[derive(Component)]
+#[require(Stays)]
 struct DrawnBehind;
 
 fn prepare(
@@ -182,7 +188,11 @@ fn seen(glow: &Glow, place: &GlobalTransform, camera: &Transform) -> Option<Spot
         return None;
     }
     let half = glow.radius * (1.0 + away / WIDER_FROM);
-    let forward = BEFORE_THE_GLASS.min(away / 2.0);
+    let before = match glow.surface {
+        Surface::Itself => BEFORE_THE_HEAD,
+        _ => BEFORE_THE_GLASS,
+    };
+    let forward = before.min(away / 2.0);
     let at = place.translation() + to_camera / away * forward;
     let (point, halo) = (strength * turned * (1.0 - near), strength * turned * near);
     Some(Spot { at, half, point, halo, glass })

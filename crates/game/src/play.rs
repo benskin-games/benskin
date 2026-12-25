@@ -42,6 +42,7 @@ pub mod street;
 pub mod theft;
 pub mod touch;
 pub mod townsfolk;
+pub mod travel;
 pub mod turbo;
 pub mod watering;
 pub mod weather;

@@ -26,6 +26,7 @@ use crate::{
     parts::Obstructs,
     seeds::{Behaviour, Dice, Seeds},
     standing,
+    travel::{MapStage, OnEachMap},
 };
 
 /// The feeler in front of a car: how high above the road it starts, how high it is and how long, in
@@ -105,7 +106,7 @@ impl Plugin for CarsPlugin {
     fn build(&self, app: &mut App) {
         app.init_resource::<Cars>()
             .init_resource::<Seeds>()
-            .add_systems(PostStartup, spawn)
+            .on_each_map(MapStage::After, || spawn)
             .add_systems(
                 FixedUpdate,
                 (count_again.run_if(resource_changed::<Cars>), come_and_go, drive)

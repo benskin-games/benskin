@@ -15,6 +15,7 @@ use benskin::{
 };
 use benskin_sim::{
     clutter::clutter,
+    power::high::HighVoltage,
     riding::Handling,
     weather::{Sky, Weather},
 };
@@ -64,6 +65,7 @@ fn ways(slant: f32) -> Vec<Way> {
     let map = street::map();
     let (buildings, objects) = (map.buildings(), map.objects());
     let (vehicles, kept) = (map.vehicles(), clutter(&map));
+    let pylons = HighVoltage::of(&map).pylons;
     let mut ways = Vec::new();
     for (from, to) in map.outline() {
         let (from, to) = (Vec2::from(from), Vec2::from(to));
@@ -84,6 +86,7 @@ fn ways(slant: f32) -> Vec<Way> {
                         && kept.iter().all(|it| it.area.distance(at.x, at.y) > 1.5)
                         && vehicles.iter().all(|it| it.area.distance(at.x, at.y) > 1.5)
                         && objects.iter().all(|it| at.distance(it.at.into()) > 1.5)
+                        && pylons.iter().all(|it| it.area().distance(at.x, at.y) > 1.5)
                 });
             is_free.then_some(edge + way * RUN_UP)
         });

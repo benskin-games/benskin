@@ -22,6 +22,7 @@ use benskin::{
     crossing_view::CrossingViewPlugin,
     daylight,
     driver_view::DriverViewPlugin,
+    foot_down::FootDownViewPlugin,
     kit_view::KitViewPlugin,
     on_foot_view::OnFootViewPlugin,
     onlookers::OnlookersPlugin,
@@ -46,6 +47,7 @@ use benskin::{
     town_view::TownViewPlugin,
     townsfolk::TownsfolkPlugin,
     townsfolk_view::TownsfolkViewPlugin,
+    travel_view::TravelViewPlugin,
     view::ViewPlugin,
     walking::WalkingPlugin,
     wares::WaresViewPlugin,
@@ -111,10 +113,11 @@ fn bench() -> Result<AppExit, Box<dyn std::error::Error>> {
             PoliceViewPlugin,
             WalkingPlugin,
             PuffsViewPlugin,
-            DriverViewPlugin,
+            (DriverViewPlugin, FootDownViewPlugin),
             PassengerViewPlugin,
         ))
-        .add_plugins((KitViewPlugin, OnFootViewPlugin, PolesViewPlugin, YardsViewPlugin))
+        .add_plugins((KitViewPlugin, OnFootViewPlugin, PolesViewPlugin, TravelViewPlugin))
+        .add_plugins(YardsViewPlugin)
         .insert_resource(camera.unwrap_or_default());
     } else {
         app.add_plugins((MinimalPlugins, LogPlugin::default(), TransformPlugin));

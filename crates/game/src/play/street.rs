@@ -4,6 +4,7 @@
 use benskin_sim::{
     hazard::Source,
     map::{Area, Map, Pit, STRIP},
+    region::Region,
     relief::{Hole, Relief},
 };
 use bevy::prelude::*;
@@ -12,6 +13,7 @@ use crate::{
     bumps,
     ground::{Shape, Town},
     hazard::{POTHOLE_SIZE, PUDDLE_SIZE, goat, pothole, puddle},
+    travel::{MapStage, OnEachMap},
     weather::Water,
 };
 
@@ -57,7 +59,9 @@ pub struct StreetPlugin;
 
 impl Plugin for StreetPlugin {
     fn build(&self, app: &mut App) {
-        app.add_systems(Startup, (spawn, bumps::spawn).chain().in_set(crate::Builds::Street));
+        app.on_each_map(MapStage::Now, || {
+            (spawn, bumps::spawn).chain().in_set(crate::Builds::Street)
+        });
     }
 }
 
@@ -107,27 +111,42 @@ pub fn map() -> Map {
 #[must_use]
 pub fn pits(map: &Map) -> Vec<Pit> {
     // Beside the main road, the ground has too few corners to show a hole of another street.
-    let mut taken = vec![Area::around((0.0, 0.0), (STRIP, HALF_LENGTH))];
+    let strip = is_dug_by_hand(map).then(|| Area::around((0.0, 0.0), (STRIP, HALF_LENGTH)));
+    let mut taken: Vec<_> = strip.into_iter().collect();
     // Nobody digs into a speed bump.
     taken.extend(map.bumps.iter().map(|bump| bump.area(FREE_AROUND_A_BUMP)));
     map.pits(&taken)
 }
 
-/// The uneven ground of the map, with a hole under each pothole and each puddle.
+/// The uneven ground of the large town.
 #[must_use]
 pub fn relief() -> Relief {
-    let map = map();
-    let pits = pits(&map).into_iter().map(
+    relief_of(&map())
+}
+
+/// Whether a person placed the holes, the puddles and the goats of its main street.
+fn is_dug_by_hand(map: &Map) -> bool {
+    map.region == Region::LargeTown
+}
+
+/// The uneven ground of a map, with a hole under each pothole and each puddle.
+#[must_use]
+pub fn relief_of(map: &Map) -> Relief {
+    let pits = pits(map).into_iter().map(
         |Pit { at: (x, z), water }| {
             if water.is_some() { dip(x, z) } else { hole(x, z) }
         },
     );
-    let holes = POTHOLES.into_iter().map(|(x, z)| hole(x, z));
-    let dips = puddles().map(|(x, z, _)| dip(x, z));
-    Relief::of(&map).with_holes(holes.chain(dips).chain(pits).collect())
+    let by_hand = is_dug_by_hand(map);
+    let holes = POTHOLES.into_iter().filter(|_| by_hand).map(|(x, z)| hole(x, z));
+    let dips = puddles().filter(|_| by_hand).map(|(x, z, _)| dip(x, z));
+    Relief::of(map).with_holes(holes.chain(dips).chain(pits).collect())
 }
 
 fn spawn(mut commands: Commands, shape: Res<Shape>, town: Res<Town>) {
+    if !is_dug_by_hand(&town.0) {
+        return;
+    }
     let soils = town.0.soils();
     let rim = |x, z| shape.0.rim(x, z);
     for (x, z) in POTHOLES {
