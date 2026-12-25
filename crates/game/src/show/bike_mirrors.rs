@@ -20,6 +20,7 @@ use crate::{
     mirror::{Eye, behind_the_bike},
     parts::Damage,
     quality::{self, QualityChoice},
+    travel::Stays,
 };
 
 mod glass;
@@ -39,6 +40,7 @@ const SMOOTH: f32 = 0.08;
 
 /// The camera that looks back over the bike.
 #[derive(Component)]
+#[require(Stays)]
 pub(crate) struct LooksBack;
 
 /// The glass of a mirror.

@@ -31,6 +31,8 @@ streets that are there now are the least that a quarter needs to join the town.
 | Fishermen | `fishers.rs` | `x` 350 to 730, `z` 560 to 800 | A village, boats, the edge of a lake |
 
 `trunk.rs` holds the large roads between them. Nobody changes it alone: every quarter depends on it.
+`shortcuts.rs` holds four dark lanes in a bad state between quarters. Two leave the track in the west, for
+the old quarter and for the hill. The others go behind the market and into the back of the bus station.
 
 ## Rules for a quarter
 
@@ -110,6 +112,20 @@ there from 1911 to 1991. These parts of it are on the map:
 | Quarters with numbers | `x` 190 to 510, `z` 60 to 480 | Planned streets that nobody finished |
 | Low ground | `x` -190 to 190, `z` 300 to 480 | Crooked lanes on wet clay |
 
+### The first road
+
+It climbs from the warm low ground to the mountains, like the real road from the coast. In
+`first_road.rs`, a `Village` is a group of houses with its own lanes. The ground is wider around each hill,
+because it is level again before the edge of the map.
+
+| Part | Where | What is there |
+|---|---|---|
+| First village | -470, 770 | Traders on both sides of the road, on black earth |
+| First pass | 210, 740 | A hill of 9 m, with nobody on it |
+| Second village | 690, 560 | The largest one, where the road turns back |
+| Third village | -430, 30 | The last one before the mountains |
+| Second pass | 270, -340 | A hill of 9 m, and Nkongsamba behind it |
+
 ### How two maps join
 
 `crates/sim/src/region.rs` holds the rule. A `Region` is one map, and `Map::of` lays it. `Map::first`
@@ -118,6 +134,16 @@ is the large town.
 A `Gate` is the end of a road, with the map behind it. A rider who comes closer than 5 metres to it
 leaves. They come in at the gate of the other map that leads back, 25 metres inside and looking into
 the map.
+
+`crates/game/src/play/travel.rs` changes the map while the picture is dark. Everything with a
+`Transform` leaves with the old map, unless it has the component `Stays`. Then the systems that build a
+map run again. So add such a system with `on_each_map`, and never only to `Startup`. A gate does not
+take a player who has a client on the bike, runs after someone, or stands at a police check.
+
+A saved game goes on in the town where the bike slept. The driver's room, where the bike is safe for
+free, is in the large town only.
+
+To look at a map, start the game on it with its key: `BENSKIN_MAP=mountain-town just play`.
 
 ### Rules for a map
 
