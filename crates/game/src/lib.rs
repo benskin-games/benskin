@@ -1,7 +1,7 @@
 //! The playable part of Benskin: a bike, a street and a camera.
 
 use avian3d::prelude::*;
-use bevy::prelude::*;
+use bevy::{ecs::schedule::ScheduleLabel, prelude::*};
 
 pub mod adapters;
 pub mod app;
@@ -35,7 +35,7 @@ pub use play::{
     bike, bindings, bumps, busy, cars, chase, client, crossing, daylight, edge, fallen_poles,
     ground, hazard, headlamp, knock, look, noise, on_foot, onlookers, parts, pieces, police, power,
     reaction, rides, rivals, runaway, second_client, soak, speech, stir, strangers, street, theft,
-    touch, watering, weather,
+    touch, travel, watering, weather,
 };
 pub(crate) use play::{footing, standing, work};
 pub use show::{
@@ -45,7 +45,8 @@ pub use show::{
     passenger_view, pedestrians, photo, poles_view, police_view, props, puffs, purse_view, quality,
     rider_models, riders_fall, riders_view, rocks, runaway_view, settings, settings_page, shake,
     showers, sign, sky, sound, speech_bubble, startle, strays, street_people, textures, theft_view,
-    thrown, town_detail, town_look, town_view, view, walking, watering_view, weeds, yards_view,
+    thrown, town_detail, town_look, town_view, travel_view, view, walking, watering_view, weeds,
+    yards_view,
 };
 pub use show::{bike_mirrors, bike_plate, pitch_view};
 pub(crate) use show::{
@@ -54,7 +55,10 @@ pub(crate) use show::{
     waves, wet,
 };
 
+pub(crate) use show::lamp_post;
+
 pub use play::turbo;
+pub use show::pylons;
 pub use show::turbo_button;
 
 /// What gives the world its solid things at the start, in this order. The physics adds up its forces
@@ -78,8 +82,10 @@ pub struct SimulationPlugin;
 impl Plugin for SimulationPlugin {
     fn build(&self, app: &mut App) {
         use Builds::{Bench, Bike, Edge, Ground, Kiosk, Power, Street, Workshop};
-        let order = (Ground, Edge, Street, Power, Kiosk, Workshop, Bench, Bike);
-        app.configure_sets(Startup, order.chain());
+        for schedule in [Startup.intern(), travel::MapStage::Now.intern()] {
+            let order = (Ground, Edge, Street, Power, Kiosk, Workshop, Bench, Bike).chain();
+            app.configure_sets(schedule, order);
+        }
         app.add_plugins((
             // One call takes 15 plugins at most.
             (PhysicsPlugins::default(), play::places::PlacesPlugin, bike::BikePlugin),
@@ -96,7 +102,7 @@ impl Plugin for SimulationPlugin {
             (street::StreetPlugin, power::PowerPlugin),
             town::TownPlugin,
             way_home::WayHomePlugin,
-            weather::WeatherPlugin,
+            (weather::WeatherPlugin, travel::TravelPlugin),
         ))
         .add_plugins((
             on_foot::OnFootPlugin,

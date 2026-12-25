@@ -16,6 +16,7 @@ use crate::{
     client::Client,
     footing::Footing,
     ground::Shape,
+    ground::Town,
     hazard::Puddle,
     headlamp::HeadlampSwitch,
     knock::Knocked,
@@ -23,6 +24,8 @@ use crate::{
     power::PLAYER_LAYER,
     reaction::{self, Reactions},
     theft::Lent,
+    travel,
+    travel::Stays,
     turbo::Turbo,
     weather::Day,
 };
@@ -51,7 +54,7 @@ pub struct Motorbike;
 
 /// The player's bike.
 #[derive(Component)]
-#[require(Motorbike, Damage, Fitted, Lent, Hands, HeadlampSwitch)]
+#[require(Motorbike, Damage, Fitted, Lent, Hands, HeadlampSwitch, Stays)]
 pub struct Bike;
 
 /// What the player fitted to the bike.
@@ -155,11 +158,14 @@ pub(crate) fn motorbike(place: Transform, collider: Collider) -> impl Bundle {
     )
 }
 
-fn spawn(mut commands: Commands, shape: Res<Shape>) {
+fn spawn(mut commands: Commands, shape: Res<Shape>, town: Option<Res<Town>>) {
+    let first = town.map_or_else(
+        || standing(&shape, 0.0, 0.0),
+        |town| travel::first_place(&town.0, &shape, None),
+    );
     // Beside the usual layer, the one that the low wires of the lanes are in the way of.
     let layers = CollisionLayers::new(LayerMask::DEFAULT | PLAYER_LAYER, LayerMask::ALL);
-    let bike = motorbike(standing(&shape, 0.0, 0.0), collider());
-    commands.spawn((Name::new("Bike"), Bike, bike, layers));
+    commands.spawn((Name::new("Bike"), Bike, motorbike(first, collider()), layers));
 }
 
 /// Turns something that looks towards `-z` to this direction, seen from above.
