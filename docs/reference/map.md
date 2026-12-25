@@ -274,7 +274,8 @@ their bumps and holes, the land between them, and whoever stands or rides there.
 building, or where people sweep the ground around their walls. The rest depends on who comes by:
 little beside shops, more beside houses, most on the quiet street and on the road out.
 
-The ground shows it as green patches, up to the horizon. `crates/game/src/show/weeds.rs` grows tufts on
+The ground shows it as green patches, up to the horizon. It does the same under the high grass of the
+groves. `crates/game/src/show/weeds.rs` grows tufts on
 them and small stones beside the roads, around the camera only. [Quality](quality.md) says how far.
 
 ## Groves

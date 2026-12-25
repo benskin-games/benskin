@@ -160,7 +160,7 @@ fn cover(relief: &Relief, map: &Map, groves: &grove::Groves) -> (Image, Vec2, Ve
                 continue;
             }
             let (near, verge) = (relief.within(&area), verge.within(&area));
-            let groves = groves.within(&area);
+            let groves = groves.grass_within(&area);
             for row in top..bottom {
                 for column in left..right {
                     let (x, z) = place(column, row);

@@ -156,15 +156,17 @@ impl Copse {
                 let (sin, cos) = turn.sin_cos();
                 let (out, aside) = (Vec3::new(cos, 0.0, sin), Vec3::new(-sin, 0.0, cos));
                 // Every third one stands nearly upright and fills the middle.
-                let leans = if picture % 3 == 2 { 0.2 } else { 0.55 + 0.35 * rng.f32() };
+                let leans = if picture % 3 == 2 { 0.15 } else { 0.4 + 0.35 * rng.f32() };
+                // Ears hang over less, or they would lie in the grass.
+                let leans = if cell == Cell::Ears { leans * 0.6 } else { leans };
                 let long = high * (0.85 + 0.3 * rng.f32());
                 let place = |up: f32, away: f32| foot + (Vec3::Y * up + out * away * leans) * long;
                 let foot = foot - Vec3::Y * SINKS + out * 0.04;
-                let tip = place(1.0 - 0.45 * leans, 1.0);
+                let tip = place(1.0 - 0.25 * leans, 1.0);
                 if pictures < BENDS_FROM {
                     self.0.fan(&[foot, tip], aside * wide, paint, &mut rng);
                 } else {
-                    self.0.fan(&[foot, place(0.55, 0.35), tip], aside * wide, paint, &mut rng);
+                    self.0.fan(&[foot, place(0.53, 0.4), tip], aside * wide, paint, &mut rng);
                 }
             }
         }
