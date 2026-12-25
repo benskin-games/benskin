@@ -220,7 +220,8 @@ pub(crate) fn find(map: &Map) -> Vec<Shortcut> {
                 let open = |it: &Shortcut| {
                     let sides =
                         it.openings.map(|it| it.walls.0 + it.walls.1 + it.open.0 + it.open.1);
-                    sides[0].min(sides[1])
+                    // Houses stand on both sides at both ends.
+                    sides[0].max(sides[1])
                 };
                 open(one).total_cmp(&open(other))
             }),
