@@ -4,6 +4,7 @@ pub mod breakage;
 pub mod cars;
 pub mod chase;
 pub mod checkpoint;
+pub mod clouds;
 pub mod comfort;
 pub mod contact;
 pub mod crash;

@@ -1,6 +1,6 @@
 //! The light, the wind and the rain at one moment.
 
-use benskin_sim::weather::Weather;
+use benskin_sim::{clouds::Clouds, weather::Weather};
 use bevy::prelude::*;
 
 use super::LATERITE_DUST;
@@ -33,10 +33,12 @@ pub(crate) struct Air {
     shadows: f32,
     /// Share of the view that a haze takes away. It grows with the square of the distance.
     pub(super) haze: f32,
-    /// How well the clouds of an ordinary day show, from 0 for a clear sky to 1.
-    pub(super) fair: f32,
-    /// How well the dark clouds show, from 0 for none to 1.
-    pub(super) storm: f32,
+    /// Share of the sky that low, round clouds cover.
+    pub(crate) low_clouds: f32,
+    /// Share of the sky that high, thin clouds cover.
+    pub(crate) high_clouds: f32,
+    /// How far the dark clouds came, from 0 for not at all to 1 for the whole sky.
+    pub(crate) storm: f32,
     /// From 0 for none to 1 for the heaviest.
     pub(super) rain: f32,
     /// From 0 for none to 1 for the strongest.
@@ -52,7 +54,8 @@ impl Air {
             sky_light: 1.0,
             shadows: 0.0,
             haze: 0.0022,
-            fair: 1.0,
+            low_clouds: 0.3,
+            high_clouds: 0.5,
             storm: 0.0,
             rain: 0.0,
             wind: 0.0,
@@ -84,7 +87,6 @@ impl Air {
                 sky_light: 1.5,
                 shadows: 1.0,
                 haze: 0.0035,
-                fair: 0.0,
                 dust: 1.0,
                 ..Self::dry()
             },
@@ -93,7 +95,8 @@ impl Air {
                 sky_light: 1.6,
                 shadows: 0.0,
                 haze: 0.009,
-                fair: 0.0,
+                low_clouds: 1.0,
+                high_clouds: 1.0,
                 storm: 1.0,
                 rain: 1.0,
                 wind: 0.0,
@@ -111,15 +114,19 @@ impl Air {
     /// The colour of the sky at this hour. Clouds of the rain hide the colours of the evening, and
     /// dust in a strong sun makes it paler.
     pub(super) fn sky(&self, light: &Daylight) -> LinearRgba {
-        // Squared: seen from the lit street, the sky darkens sooner than the ground.
-        let level = UNDER_THE_CLOUDS * light.level().powi(2);
-        let clouds = SHEET_METAL.to_linear().to_vec3() * light.glow.to_vec3() * level;
         let dust = LATERITE_DUST.mix(&CREAM, 0.8).to_linear().to_vec3() * light.level().powi(2);
         light
             .sky
             .mix(&LinearRgba::from_vec3(dust), DUSTY_SKY * self.dust)
-            .mix(&LinearRgba::from_vec3(clouds), self.storm)
+            .mix(&Self::under_the_storm(light), self.storm)
             .with_alpha(1.0)
+    }
+
+    /// The colour of the clouds of the rain, seen from below.
+    pub(super) fn under_the_storm(light: &Daylight) -> LinearRgba {
+        // Squared: seen from the lit street, the sky darkens sooner than the ground.
+        let level = UNDER_THE_CLOUDS * light.level().powi(2);
+        LinearRgba::from_vec3(SHEET_METAL.to_linear().to_vec3() * light.glow.to_vec3() * level)
     }
 
     /// The colour of the sky just above the ground, and of all that fades into the distance. Under
@@ -157,6 +164,16 @@ impl Air {
         }
     }
 
+    /// The same air under these clouds.
+    pub(super) fn under(self, clouds: Clouds) -> Self {
+        Self { low_clouds: clouds.low, high_clouds: clouds.high, ..self }
+    }
+
+    /// The same air before the dark clouds came.
+    pub(super) fn without_the_storm(self) -> Self {
+        Self { storm: 0.0, ..self }
+    }
+
     /// The air a moment later, on its way to `target`.
     pub(super) fn next(self, target: Self, seconds: f32) -> Self {
         self.mix(target, 1.0 - (-seconds / CHANGE).exp())
@@ -169,7 +186,8 @@ impl Air {
             sky_light: mix(self.sky_light, other.sky_light),
             shadows: mix(self.shadows, other.shadows),
             haze: mix(self.haze, other.haze),
-            fair: mix(self.fair, other.fair),
+            low_clouds: mix(self.low_clouds, other.low_clouds),
+            high_clouds: mix(self.high_clouds, other.high_clouds),
             storm: mix(self.storm, other.storm),
             rain: mix(self.rain, other.rain),
             wind: mix(self.wind, other.wind),

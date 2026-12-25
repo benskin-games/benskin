@@ -1,78 +1,216 @@
-//! The sky behind everything: pale at the horizon and deeper overhead.
+//! The sky behind everything: its colours, the sun, the moon, the stars and the clouds.
 //!
 //! Over Yaoundé or Douala the air is damp and full of dust, so the sky just above the roofs is
-//! nearly white, and what stands far away fades into it.
+//! nearly white, and what stands far away fades into it. One shader draws it all, `dome.wesl`,
+//! after the street, so that it only costs the pixels where the player sees the sky.
 
 use std::f32::consts::TAU;
 
 use bevy::{
-    asset::RenderAssetUsages,
+    asset::{RenderAssetUsages, embedded_asset, embedded_path},
+    camera::visibility::NoFrustumCulling,
     light::{NotShadowCaster, NotShadowReceiver},
     mesh::{Indices, PrimitiveTopology},
     prelude::*,
+    render::render_resource::{AsBindGroup, ShaderType},
+    shader::ShaderRef,
 };
 
 use crate::{
-    mirror::{Eye, not_mirrored},
-    sky::StreetLight,
+    daylight::Daylight,
+    mirror::Eye,
+    quality::{self, QualityChoice},
+    sky::{Air, StreetLight},
+    view::CREAM,
+    weather::Day,
+    wet::embedded,
 };
 
-/// From the player to the dome, in metres: beyond every cloud, and nearer than the camera's limit.
-const RADIUS: f32 = 900.0;
+mod lightning;
+mod noise;
 
-/// How high each ring of corners stands, in degrees, and how much of the colour of the horizon it
-/// has. The lowest ring is under the edge of the ground.
-const RINGS: [(f32, f32); 7] =
-    [(-12.0, 1.0), (0.0, 1.0), (4.0, 0.82), (10.0, 0.5), (20.0, 0.2), (35.0, 0.0), (90.0, 0.0)];
+/// From the player to the dome, in metres: nearer than the camera's limit.
+const RADIUS: f32 = 900.0;
+/// How high each ring of corners stands, in degrees. The lowest is under the edge of the ground.
+const RINGS: [f32; 5] = [-12.0, 0.0, 20.0, 45.0, 90.0];
 const AROUND: u32 = 24;
+/// The dome is drawn before all else that one can see through, and even before the water.
+const DRAWN_FIRST: f32 = -20_000.0;
+
+/// How fast the wind takes the low clouds and the high ones, in heights of the low clouds each second,
+/// and how much faster the low ones go in the strongest wind.
+const LOW_WIND: Vec2 = Vec2::new(0.022, 0.012);
+const HIGH_WIND: Vec2 = Vec2::new(0.012, -0.004);
+const GUST: f32 = 5.0;
+/// How much of the clouds the damp air hides, for each height of the low clouds.
+const DAMP: f32 = 0.035;
+/// The shade of a cloud by day, as a share of its light side.
+const SHADE: Vec3 = Vec3::new(0.52, 0.58, 0.67);
+/// The bottom of a cloud at sunset, between the grey of the shade and the red of the sun.
+const EVENING_SHADE: Vec3 = Vec3::new(0.62, 0.3, 0.27);
+/// The sky overhead at sunset.
+const DUSK: Vec3 = Vec3::new(0.42, 0.5, 0.78);
 
 #[derive(Component)]
 pub(crate) struct Dome;
 
-pub(crate) fn spawn(
+/// How the sky looks now. `dome.wesl` says what each number is.
+#[derive(Asset, AsBindGroup, TypePath, Debug, Clone, Default)]
+pub(crate) struct Heaven {
+    #[uniform(0)]
+    look: Look,
+    #[texture(1)]
+    #[sampler(2)]
+    noise: Option<Handle<Image>>,
+}
+
+#[derive(ShaderType, Debug, Clone, Copy, Default, PartialEq)]
+struct Look {
+    zenith: Vec4,
+    horizon: Vec4,
+    storm: Vec4,
+    sun: Vec4,
+    to_the_sun: Vec4,
+    lit: Vec4,
+    shade: Vec4,
+    drift: Vec4,
+    steps: f32,
+    flash: f32,
+    flash_at: Vec2,
+}
+
+impl Material for Heaven {
+    fn fragment_shader() -> ShaderRef {
+        embedded(embedded_path!("dome/dome.wesl"))
+    }
+
+    // Everything solid is drawn before what one can see through, and hides the sky behind it.
+    fn alpha_mode(&self) -> AlphaMode {
+        AlphaMode::Blend
+    }
+
+    fn depth_bias(&self) -> f32 {
+        DRAWN_FIRST
+    }
+
+    fn enable_prepass() -> bool {
+        false
+    }
+
+    fn enable_shadows() -> bool {
+        false
+    }
+}
+
+/// Draws the sky. `SkyPlugin` calls `color` once the light of the frame is known.
+pub(crate) struct DomePlugin;
+
+impl Plugin for DomePlugin {
+    fn build(&self, app: &mut App) {
+        // A test has nothing to draw with.
+        if app.world().contains_resource::<AssetServer>() {
+            embedded_asset!(app, "dome/dome.wesl");
+            app.add_plugins(MaterialPlugin::<Heaven>::default());
+        } else {
+            app.init_resource::<Assets<Heaven>>();
+        }
+        app.add_systems(Startup, spawn);
+    }
+}
+
+fn spawn(
     mut commands: Commands,
     mut meshes: ResMut<Assets<Mesh>>,
-    mut materials: ResMut<Assets<StandardMaterial>>,
+    mut heavens: ResMut<Assets<Heaven>>,
+    images: Option<ResMut<Assets<Image>>>,
 ) {
-    let material = StandardMaterial { unlit: true, fog_enabled: false, ..default() };
+    let noise = images.map(|mut images| images.add(noise::picture()));
     commands.spawn((
         Name::new("Sky"),
         Dome,
         Mesh3d(meshes.add(shape())),
-        MeshMaterial3d(materials.add(material)),
+        MeshMaterial3d(heavens.add(Heaven { look: Look::default(), noise })),
         NotShadowCaster,
         NotShadowReceiver,
-        // The water has a sky of its own, see `street_water.wesl`.
-        not_mirrored(),
+        NoFrustumCulling,
     ));
 }
 
-/// The dome follows the player, and takes the colours of the hour and the weather.
+/// The dome follows the player, and shows the hour and the weather.
 pub(crate) fn color(
-    light: Res<StreetLight>,
+    time: Res<Time>,
+    (light, air, day): (Res<StreetLight>, Res<Air>, Res<Day>),
+    tier: Option<Res<QualityChoice>>,
     camera: Single<&Transform, (Eye, Without<Dome>)>,
-    mut meshes: ResMut<Assets<Mesh>>,
-    mut domes: Query<(&Mesh3d, &mut Transform), With<Dome>>,
+    mut heavens: ResMut<Assets<Heaven>>,
+    mut domes: Query<(&MeshMaterial3d<Heaven>, &mut Transform), With<Dome>>,
 ) {
-    for (mesh, mut place) in &mut domes {
+    let steps = quality::now(tier).settings().cloud_steps;
+    for (material, mut place) in &mut domes {
         place.translation = camera.translation;
-        if light.is_changed()
-            && let Some(mut mesh) = meshes.get_mut(&mesh.0)
-        {
-            mesh.insert_attribute(Mesh::ATTRIBUTE_COLOR, colors(&light));
+        let Some(mut heaven) = heavens.get_mut(&material.0) else { continue };
+        let drift = drifted(heaven.look.drift, air.wind(), time.delta_secs());
+        let hour = Daylight::at(day.hour());
+        heaven.look = Look { drift, ..Look::of(&hour, &light, &air) };
+        heaven.look.steps = f32::from(steps);
+        (heaven.look.flash, heaven.look.flash_at) = lightning::at(time.elapsed_secs(), air.rain());
+    }
+}
+
+/// Where the clouds are a moment later.
+fn drifted(drift: Vec4, wind: f32, seconds: f32) -> Vec4 {
+    let low = LOW_WIND * (1.0 + (GUST - 1.0) * wind);
+    // Clouds that go to one side come from the other side of the picture.
+    drift - Vec4::new(low.x, low.y, HIGH_WIND.x, HIGH_WIND.y) * seconds
+}
+
+impl Look {
+    fn of(hour: &Daylight, light: &StreetLight, air: &Air) -> Self {
+        let [zenith, horizon] = light.before_the_storm.map(|color| color.to_vec3());
+        // Squared, as the sky is: seen from the lit street, it darkens sooner than the ground.
+        let bright = hour.level().powi(2);
+        let evening = hour.evening * hour.sun_is_up;
+        // The red of the evening stays low, and overhead the sky is already blue.
+        let zenith = zenith.lerp(DUSK * bright, 0.55 * evening);
+        let white = CREAM.mix(&Color::WHITE, 0.6).to_linear().to_vec3();
+        // The low sun colours the clouds, and shines on their bottom too.
+        let lit = white * hour.sun.to_vec3() * bright * (1.0 + 0.7 * evening);
+        let shade = (SHADE * bright).lerp(zenith, 0.45);
+        let shade = shade.lerp(EVENING_SHADE * bright, 0.6 * evening);
+        let shines = (hour.sunlight / 0.2).min(1.0) * (1.0 - air.storm);
+        Self {
+            zenith: zenith.extend(hour.lamps * (1.0 - hour.sun_is_up)),
+            horizon: horizon.extend(DAMP),
+            storm: light.storm.to_vec3().extend(air.storm),
+            sun: hour.sun.to_vec3().extend(shines),
+            to_the_sun: hour.to_its_disc.extend(hour.sun_is_up.round()),
+            lit: lit.extend(cut(air.low_clouds)),
+            shade: shade.extend(air.high_clouds),
+            ..default()
         }
     }
 }
 
-fn colors(light: &StreetLight) -> Vec<[f32; 4]> {
-    let ring = |(_, share): (f32, f32)| light.sky.mix(&light.horizon, share).to_f32_array();
-    RINGS.into_iter().flat_map(|at| [ring(at); AROUND as usize]).collect()
+/// The noise that covers this share of the sky lies above this value. The shader adds 0.6 of one even
+/// noise to 0.4 of another, and this is the spread of such a sum.
+fn cut(share: f32) -> f32 {
+    let tail = |share: f32| (2.0 * 0.6 * 0.4 * share).sqrt();
+    let share = share.clamp(0.0, 1.0);
+    // Between the two tails, the sum is as even as the noise itself.
+    let edge = 0.4 / 0.6 / 2.0;
+    if share < edge {
+        1.0 - tail(share)
+    } else if share > 1.0 - edge {
+        tail(1.0 - share)
+    } else {
+        1.0 - 0.4 - (share - edge) * 0.6
+    }
 }
 
 fn shape() -> Mesh {
     let corners: Vec<Vec3> = RINGS
         .iter()
-        .flat_map(|(up, _)| {
+        .flat_map(|up| {
             (0..AROUND).map(move |step| {
                 let turn = Quat::from_rotation_y(TAU * step as f32 / AROUND as f32);
                 turn * Quat::from_rotation_x(up.to_radians()) * Vec3::NEG_Z * RADIUS
@@ -111,5 +249,31 @@ mod tests {
     #[test]
     fn the_camera_sees_as_far_as_the_dome() {
         assert!(RADIUS < 0.95 * PerspectiveProjection::default().far);
+    }
+
+    #[test]
+    fn the_sky_is_drawn_before_all_that_one_can_see_through() {
+        let farthest = -PerspectiveProjection::default().far;
+        // The engine sorts by the distance plus the bias, and the water has a bias of its own.
+        assert!(Heaven::default().depth_bias() < farthest - 500.0);
+    }
+
+    #[test]
+    fn the_cut_leaves_the_share_of_the_noise_that_it_should() {
+        for share in [0.0, 0.1, 0.3, 0.42, 0.7, 0.9, 1.0] {
+            let cut = cut(share);
+            let sums = (0..100u8).flat_map(|a| (0..100u8).map(move |b| (a, b)));
+            let above = sums
+                .filter(|&(a, b)| (0.6 * f32::from(a) + 0.4 * f32::from(b) + 0.5) / 100.0 > cut)
+                .count();
+            assert!((above as f32 / 10_000.0 - share).abs() < 0.015, "{share}: {above}");
+        }
+    }
+
+    #[test]
+    fn strong_wind_takes_the_low_clouds_faster_and_the_high_ones_do_not_care() {
+        let [calm, windy] = [0.0, 1.0].map(|wind| drifted(Vec4::ZERO, wind, 10.0));
+        assert!(windy.xy().length() > 3.0 * calm.xy().length());
+        assert_eq!(windy.zw(), calm.zw());
     }
 }

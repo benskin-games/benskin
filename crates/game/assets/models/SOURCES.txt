@@ -63,9 +63,6 @@ building-veranda.glb                91315c775c63570b19370fce6be5e3f692ead085  CC
 building-villa.glb                  253200bc282a95a9c2d6e2fa94ac5508eccce33a  CC-BY-4.0  842681e3ce99411937b97fe3ce479ead7828913fb773de0d0f6660402296d074
 building-wall.glb                   91315c775c63570b19370fce6be5e3f692ead085  CC-BY-4.0  060710d7a44bb6ec0b9bea51dea8a66431c5937450fff50cbb6b725f4e303238
 building-water-tower.glb          95198048b0aae45d772115ff8114a6dff43ad2b6  CC-BY-4.0  7219f3fdc9edf5db3029d12fbfbe24fca831545bc070ae7137b2730db54f63df
-cloud-long.glb                      deae2dc358c4e4dcdf5f0f9cd8e4b8007f8fe22b  CC-BY-4.0  e6a39004b88a51ff651150eb61e8de3e663c5dd64d2307069e2a8d3ad15a03cb
-cloud-small.glb                     deae2dc358c4e4dcdf5f0f9cd8e4b8007f8fe22b  CC-BY-4.0  2648feda735364eaf690bfb6723dad48f96ad3373cf9eb37eda26ce9c5aa5866
-cloud-tall.glb                      deae2dc358c4e4dcdf5f0f9cd8e4b8007f8fe22b  CC-BY-4.0  36632a495d72a9637605f568341b2d591e2a5b270a0a715a7a1d36696ca42fd1
 crossing-camel-small.png          e957f2dbb88519d7814d8129c716b0f2c15affdd  CC-BY-4.0  da986d7cd8281875c83d6ba13f9edd3ead06394107313346cd338c33babe003e
 crossing-camel.glb                e957f2dbb88519d7814d8129c716b0f2c15affdd  CC-BY-4.0  29377952a6ab97244638872bb54bf380970fb4f1c15ee03186812c6169a40adf
 crossing-cat-small.png            e957f2dbb88519d7814d8129c716b0f2c15affdd  CC-BY-4.0  b0b9e3b226b896c0d23f6240601d8cbe8ca154b06610e04679e1d3902217b9df
