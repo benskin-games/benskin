@@ -76,7 +76,7 @@ mod tests {
 
     #[test]
     fn a_welded_body_keeps_its_size_and_loses_most_triangles() {
-        let ball = Sphere::new(1.0).mesh().uv(60, 60);
+        let ball = Sphere::new(1.0).mesh().uv(120, 120);
         let far = welded(&ball).unwrap();
         let count = |mesh: &Mesh| mesh.indices().map_or(0, Indices::len) / 3;
         assert!(count(&far) * 2 < count(&ball), "{} of {}", count(&far), count(&ball));
