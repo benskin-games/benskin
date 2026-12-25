@@ -9,13 +9,39 @@ a budget does not merge.
 | Physics and rules | 3 ms | 3 ms | 3 ms | `just bench` |
 | Triangles on screen | 375,000 | 90,000 | 90,000 | `just bench` |
 | Draw calls | 250 | 100 | 100 | `just bench` |
-| Memory | 1,000 MB | 400 MB | 400 MB | `just bench` |
+| Memory | 4,000 MB | 800 MB | 400 MB | `just bench` |
+| Memory on `medium` | 6,000 MB | - | - | `just bench` |
+| Memory on `high` | 8,000 MB | - | - | `just bench` |
+| Memory with 6 GB of RAM | - | 1,500 MB | - | `just bench` |
+| Memory with 12 GB of RAM | - | 3,000 MB | - | `just bench` |
 
 99% of the frames of a two-minute ride with a chase hold the frame time. Physics and rules are part
 of each frame. Triangles and draw calls are for the lowest [quality tier](quality.md) of the platform.
 
 The `bench` workflow checks physics, triangles, draw calls and the browser size every night and on
 pull requests that are ready for review. [Frame time and memory need a real graphics chip](bench.md#every-night).
+
+## Memory
+
+The maintainer set these limits on 2026-12-25. Only the 6 GB for `medium` is still proposed. No real
+device has measured them yet. The first row counts where no other row fits.
+
+- **On a computer, the tier decides.** The limits say what the game holds, so a computer needs more RAM than that.
+- **On a phone, its RAM decides.** 800 MB is for the weakest phones, with 3 to 4 GB. A phone of 8 GB counts as one of 6.
+
+A phone reports less RAM than its box says. The bench takes the borders that Android takes: 4,800 MiB
+for a phone of 6 GB, and 9,216 MiB for one of 12 GB.
+
+Android 17 stops an app that takes too much. Phone makers may change
+[Android's own limits](https://source.android.com/docs/core/perf/memory-limiter), read on 2026-12-25:
+
+| RAM of the phone | Limit of the game | Android's limit on screen | Android's limit in the background |
+|---|---|---|---|
+| 4 GB | 800 MB | 2,048 MiB | 1,024 MiB |
+| 6 GB | 1,500 MB | 4,096 MiB | 2,048 MiB |
+| 8 GB | 1,500 MB | 5,120 MiB | 3,072 MiB |
+| 12 GB | 3,000 MB | 8,192 MiB | 4,096 MiB |
+| 16 GB | 3,000 MB | 10,240 MiB | 5,120 MiB |
 
 ## Sizes
 

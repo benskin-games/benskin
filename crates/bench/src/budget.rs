@@ -3,6 +3,10 @@
 /// The one place that holds the budgets.
 const PAGE: &str = include_str!("../../../docs/reference/budgets.md");
 
+/// The RAM a phone is sold with in gigabytes, and the least it then reports in mebibytes, the
+/// largest first. The borders are those of Android's own memory limiter.
+const RAM_OF_PHONES: [(u32, u64); 2] = [(12, 9_216), (6, 4_800)];
+
 /// Why the budgets page was refused.
 #[derive(Debug, thiserror::Error, PartialEq, Eq)]
 #[error(
@@ -10,7 +14,7 @@ const PAGE: &str = include_str!("../../../docs/reference/budgets.md");
 )]
 pub struct BudgetError {
     platform: String,
-    row: &'static str,
+    row: String,
     unit: &'static str,
 }
 
@@ -37,7 +41,7 @@ pub struct Budgets {
     pub triangles: f64,
     /// Draw calls in a frame, on the lowest tier.
     pub draw_calls: f64,
-    /// Memory of the game, in megabytes.
+    /// Memory of the game, in megabytes. [`Budgets::for_run`] finds the one of a run.
     pub memory_mb: f64,
 }
 
@@ -49,6 +53,30 @@ impl Budgets {
     /// When the page has no such column, or no longer holds a limit in the form this module reads.
     pub fn read(platform: &str) -> Result<Self, BudgetError> {
         Self::from_page(PAGE, platform)
+    }
+
+    /// The same budgets for one run, with the limit for memory that fits its quality tier and the
+    /// RAM of the device, in mebibytes. Where the page has no such limit, the general one stays.
+    #[must_use]
+    pub fn for_run(self, platform: &str, tier: Option<&str>, ram_mib: Option<u64>) -> Self {
+        self.for_run_of_page(PAGE, platform, tier, ram_mib)
+    }
+
+    fn for_run_of_page(
+        self,
+        page: &str,
+        platform: &str,
+        tier: Option<&str>,
+        ram_mib: Option<u64>,
+    ) -> Self {
+        let with_ram = RAM_OF_PHONES
+            .iter()
+            .filter(|(_, least)| ram_mib.is_some_and(|ram| ram >= *least))
+            .map(|(sold_as, _)| format!("Memory with {sold_as} GB of RAM"));
+        let on_tier = tier.map(|tier| format!("Memory on `{tier}`"));
+        let own =
+            with_ram.chain(on_tier).find_map(|row| limit(page, platform, &row, " of MB").ok());
+        Self { memory_mb: own.unwrap_or(self.memory_mb), ..self }
     }
 
     fn from_page(page: &str, platform: &str) -> Result<Self, BudgetError> {
@@ -64,12 +92,7 @@ impl Budgets {
 }
 
 /// The number that starts the cell of `row` under `platform`, when the right unit follows it.
-fn limit(
-    page: &str,
-    platform: &str,
-    row: &'static str,
-    unit: &'static str,
-) -> Result<f64, BudgetError> {
+fn limit(page: &str, platform: &str, row: &str, unit: &'static str) -> Result<f64, BudgetError> {
     let mut lines = page.lines().map(|line| line.split('|').map(str::trim).collect::<Vec<_>>());
     let column = lines
         .find(|cells| cells.get(1) == Some(&"Budget"))
@@ -82,7 +105,7 @@ fn limit(
     let wanted = unit.trim_start_matches(" of ");
     match number {
         Some(number) if wanted.is_empty() || words.next() == Some(wanted) => Ok(number),
-        _ => Err(BudgetError { platform: platform.to_owned(), row, unit }),
+        _ => Err(BudgetError { platform: platform.to_owned(), row: row.to_owned(), unit }),
     }
 }
 
@@ -102,6 +125,9 @@ mod tests {
 | Triangles on screen | 70,000 | 7,000 | a |
 | Draw calls | 120 | 12 | a |
 | Memory | 500 MB | 50 MB | a |
+| Memory on `high` | 900 MB | - | a |
+| Memory with 6 GB of RAM | - | 60 MB | a |
+| Memory with 12 GB of RAM | - | 120 MB | a |
 ";
 
     #[test]
@@ -124,6 +150,37 @@ mod tests {
         assert_eq!(Budgets::from_page(EXAMPLE, "phone"), Ok(phone));
     }
 
+    /// The limit for memory of a run, by the rows of `page`. No other limit may change.
+    fn memory(page: &str, platform: &str, tier: Option<&str>, ram_mib: Option<u64>) -> f64 {
+        let general = Budgets::from_page(page, platform).unwrap();
+        let run = general.for_run_of_page(page, platform, tier, ram_mib);
+        assert_eq!(Budgets { memory_mb: general.memory_mb, ..run }, general);
+        run.memory_mb
+    }
+
+    #[test]
+    fn the_tier_decides_the_memory_of_a_computer() {
+        let limits = [None, Some("low"), Some("high")]
+            .map(|tier| memory(EXAMPLE, "computer", tier, Some(64_000)));
+        assert_eq!(limits, [500.0, 500.0, 900.0]);
+    }
+
+    #[test]
+    fn the_ram_decides_the_memory_of_a_phone() {
+        let limits = [None, Some(4_799), Some(4_800), Some(9_215), Some(9_216)]
+            .map(|ram| memory(EXAMPLE, "phone", Some("high"), ram));
+        assert_eq!(limits, [50.0, 50.0, 60.0, 60.0, 120.0]);
+    }
+
+    #[test]
+    fn the_real_page_has_each_limit_for_memory() {
+        let computer =
+            ["low", "medium", "high"].map(|tier| memory(PAGE, "computer", Some(tier), None));
+        assert!(computer.is_sorted_by(|less, more| less < more), "{computer:?}");
+        let phone = [3_200, 4_800, 9_216].map(|ram| memory(PAGE, "phone", Some("low"), Some(ram)));
+        assert!(phone.is_sorted_by(|less, more| less < more), "{phone:?}");
+    }
+
     #[test]
     fn the_real_page_can_be_read_for_every_platform() {
         for platform in ["computer", "phone", "browser", this_platform()] {
@@ -131,8 +188,8 @@ mod tests {
         }
     }
 
-    fn refusal(row: &'static str, unit: &'static str) -> Result<Budgets, BudgetError> {
-        Err(BudgetError { platform: "computer".into(), row, unit })
+    fn refusal(row: &str, unit: &'static str) -> Result<Budgets, BudgetError> {
+        Err(BudgetError { platform: "computer".into(), row: row.into(), unit })
     }
 
     #[test]

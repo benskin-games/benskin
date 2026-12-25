@@ -94,7 +94,7 @@ the next frame, during a ride too.
 | Medium | Medium | Medium | Medium |
 | High | Medium | Medium | High |
 
-The memory for textures is part of the 400 MB of [the budgets](budgets.md).
+The memory for textures is part of the limit for memory in [the budgets](budgets.md#memory).
 
 ## What is not built yet
 
