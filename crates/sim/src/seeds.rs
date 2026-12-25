@@ -52,7 +52,7 @@ pub enum Behaviour {
     HomesOfBeasts = 2412,
     /// What the animals with a temper do.
     Beasts = 2413,
-    /// The weather of each day.
+    /// The weather and the clouds of each day.
     Weather = 5463,
 }
 

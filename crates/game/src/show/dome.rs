@@ -16,13 +16,16 @@ use bevy::{
     shader::ShaderRef,
 };
 
+use fastrand::Rng;
+
 use crate::{
     daylight::Daylight,
     mirror::Eye,
     quality::{self, QualityChoice},
+    seeds::Seeds,
     sky::{Air, StreetLight},
     view::CREAM,
-    weather::Day,
+    weather::{self, Day, DaysBefore},
     wet::embedded,
 };
 
@@ -42,6 +45,13 @@ const DRAWN_FIRST: f32 = -20_000.0;
 const LOW_WIND: Vec2 = Vec2::new(0.022, 0.012);
 const HIGH_WIND: Vec2 = Vec2::new(0.012, -0.004);
 const GUST: f32 = 5.0;
+/// Each day starts somewhere in a square of clouds of this size, in heights of the low clouds. The layers
+/// of noise have sizes that do not divide each other, so no place looks like another.
+const ANYWHERE: f32 = 600.0;
+/// How fast the low clouds change their shape, in heights of the low clouds each second: first the
+/// bends of the large heaps, then the torn edges.
+const BENDS: Vec2 = Vec2::new(-0.045, 0.06);
+const EDGES: Vec2 = Vec2::new(0.013, 0.009);
 /// How much of the clouds the damp air hides, for each height of the low clouds.
 const DAMP: f32 = 0.035;
 /// The shade of a cloud by day, as a share of its light side.
@@ -74,6 +84,7 @@ struct Look {
     lit: Vec4,
     shade: Vec4,
     drift: Vec4,
+    living: Vec4,
     steps: f32,
     flash: f32,
     flash_at: Vec2,
@@ -140,21 +151,37 @@ fn spawn(
 pub(crate) fn color(
     time: Res<Time>,
     (light, air, day): (Res<StreetLight>, Res<Air>, Res<Day>),
+    (days, seeds): (Option<Res<DaysBefore>>, Option<Res<Seeds>>),
     tier: Option<Res<QualityChoice>>,
     camera: Single<&Transform, (Eye, Without<Dome>)>,
-    mut heavens: ResMut<Assets<Heaven>>,
+    (mut heavens, mut clouds_of): (ResMut<Assets<Heaven>>, Local<Option<u64>>),
     mut domes: Query<(&MeshMaterial3d<Heaven>, &mut Transform), With<Dome>>,
 ) {
+    let days = days.map(|days| *days).unwrap_or_default();
+    let today = weather::seed_of(days.0, &seeds.map(|seeds| *seeds).unwrap_or_default());
+    // Another day has other clouds, and so has another game.
+    let fresh = (*clouds_of != Some(today)).then(|| {
+        *clouds_of = Some(today);
+        anywhere(today)
+    });
     let steps = quality::now(tier).settings().cloud_steps;
     for (material, mut place) in &mut domes {
         place.translation = camera.translation;
         let Some(mut heaven) = heavens.get_mut(&material.0) else { continue };
-        let drift = drifted(heaven.look.drift, air.wind(), time.delta_secs());
+        let [drift, living] = fresh.unwrap_or([heaven.look.drift, heaven.look.living]);
+        let drift = drifted(drift, air.wind(), time.delta_secs());
+        let living = living + Vec4::from((BENDS, EDGES)) * time.delta_secs();
         let hour = Daylight::at(day.hour());
-        heaven.look = Look { drift, ..Look::of(&hour, &light, &air) };
+        heaven.look = Look { drift, living, ..Look::of(&hour, &light, &air) };
         heaven.look.steps = f32::from(steps);
         (heaven.look.flash, heaven.look.flash_at) = lightning::at(time.elapsed_secs(), air.rain());
     }
+}
+
+/// Where the day of this seed finds its clouds, and how they bend.
+fn anywhere(seed: u64) -> [Vec4; 2] {
+    let mut rng = Rng::with_seed(seed);
+    std::array::from_fn(|_| Vec4::from_array(std::array::from_fn(|_| rng.f32() * ANYWHERE)))
 }
 
 /// Where the clouds are a moment later.
@@ -268,6 +295,25 @@ mod tests {
                 .count();
             assert!((above as f32 / 10_000.0 - share).abs() < 0.015, "{share}: {above}");
         }
+    }
+
+    #[test]
+    fn no_two_days_have_the_same_clouds() {
+        let seeds = Seeds::default();
+        let places: Vec<_> =
+            (0..200).map(|days| anywhere(weather::seed_of(days, &seeds))[0]).collect();
+        for (at, one) in places.iter().enumerate() {
+            // Less than this apart, the second sky would show the clouds of the first one.
+            let near = places[..at].iter().filter(|it| it.xy().distance(one.xy()) < 1.0);
+            assert!(near.count() == 0, "day {at}");
+        }
+    }
+
+    #[test]
+    fn another_game_has_other_clouds_on_the_same_day() {
+        let [one, other] = [1, 2].map(|game| Seeds(benskin_sim::seeds::Seeds::of_game(game)));
+        let places = [one, other].map(|seeds| anywhere(weather::seed_of(0, &seeds)));
+        assert_ne!(places[0], places[1]);
     }
 
     #[test]

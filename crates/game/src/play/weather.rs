@@ -182,10 +182,12 @@ fn start_the_day(
 
 /// The next morning, once this many days have ended. Each day has its own weather.
 pub(crate) fn morning_after(days: u32, seeds: &Seeds, tariffs: &Tariffs) -> Day {
-    Day::under(Sky::of_day(
-        seeds.of(Behaviour::Weather).wrapping_add(days.into()),
-        tariffs.time.day,
-    ))
+    Day::under(Sky::of_day(seed_of(days, seeds), tariffs.time.day))
+}
+
+/// The seed of the weather and the clouds of this game, once this many days have ended.
+pub(crate) fn seed_of(days: u32, seeds: &Seeds) -> u64 {
+    seeds.of(Behaviour::Weather).wrapping_add(days.into())
 }
 
 fn pass_time(time: Res<Time>, mut day: ResMut<Day>) {
