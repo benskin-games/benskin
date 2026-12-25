@@ -3,7 +3,7 @@
 
 use benskin_sim::{
     map::{Area, Map},
-    relief::{Cover, Relief, Surface},
+    relief::{Relief, Surface},
 };
 use bevy::{
     asset::RenderAssetUsages,
@@ -331,7 +331,7 @@ mod tests {
     fn paving_stones_and_kept_asphalt_share_a_number() {
         let bare = Shape::default().0.cover(0.0, 40.0);
         let road = |paving: f32, kept: f32| {
-            f32::from(texels::road(Cover { paving, kept, ..bare })) / 255.0
+            f32::from(texels::road(benskin_sim::relief::Cover { paving, kept, ..bare })) / 255.0
         };
         assert!((road(-1.0, 1.0) - 0.5).abs() < 0.01);
         assert_eq!(road(-1.0, 0.0), 0.0);

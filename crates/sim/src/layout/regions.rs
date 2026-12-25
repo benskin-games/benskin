@@ -140,30 +140,5 @@ fn ground_beside(lanes: &[Vec<Street>], reach: f32, taken: &[Area]) -> Vec<Area>
     areas
 }
 
-/// A road between two towns: a gate at each end of these points.
-fn road_plan(points: &[Point], quality: f32, zone: Zone, ends: (Region, Region)) -> Plan {
-    let road = lane(points, quality, Life::OpenRoad);
-    let gates = match points {
-        [first, second, .., before, last] => {
-            vec![Gate::new(*first, *second, ends.0), Gate::new(*last, *before, ends.1)]
-        }
-        _ => Vec::new(),
-    };
-    let lanes = vec![road];
-    let open = ground_beside(&lanes, BESIDE_A_ROAD, &[zone.area]);
-    Plan {
-        zones: vec![zone],
-        open,
-        places: Vec::new(),
-        lanes,
-        lit: Vec::new(),
-        bumps: Vec::new(),
-        gates,
-        kiosk: None,
-        workshop: None,
-        hills: Vec::new(),
-    }
-}
-
 /// How far the ground goes on both sides of a road between two towns, in metres.
 const BESIDE_A_ROAD: f32 = 40.0;

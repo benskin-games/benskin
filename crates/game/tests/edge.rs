@@ -60,7 +60,8 @@ fn start(app: &mut App, x: f32, z: f32, turn: f32) {
 /// A place with a free way to an edge of the map, and the turn that faces the edge.
 type Way = (Vec2, f32);
 
-/// A way to each side of the border of the map, at this angle. Nothing stands there.
+/// A way to each side of the border of the map, at this angle to the one or the other hand. Nothing
+/// stands there.
 fn ways(slant: f32) -> Vec<Way> {
     let map = street::map();
     let (buildings, objects) = (map.buildings(), map.objects());
@@ -73,8 +74,9 @@ fn ways(slant: f32) -> Vec<Way> {
         let middle = from.midpoint(to);
         let inside =
             if map.has_ground(middle.x + side.x, middle.y + side.y) { side } else { -side };
-        let way = inside + slant * inside.perp();
-        let free = (2..18u8).find_map(|step| {
+        let hands = [slant, -slant].map(|slant| inside + slant * inside.perp());
+        let mut steps = hands.into_iter().flat_map(|way| (2..18u8).map(move |step| (way, step)));
+        let free = steps.find_map(|(way, step)| {
             let edge = from.lerp(to, f32::from(step) / 20.0);
             let to_a_corner = edge.distance(from).min(edge.distance(to));
             let is_free = to_a_corner >= FROM_A_CORNER
@@ -88,10 +90,9 @@ fn ways(slant: f32) -> Vec<Way> {
                         && objects.iter().all(|it| at.distance(it.at.into()) > 1.5)
                         && pylons.iter().all(|it| it.area().distance(at.x, at.y) > 1.5)
                 });
-            is_free.then_some(edge + way * RUN_UP)
+            is_free.then_some((edge + way * RUN_UP, f32::atan2(way.x, way.y)))
         });
-        let turn = f32::atan2(way.x, way.y);
-        ways.extend(free.map(|start| (start, turn)));
+        ways.extend(free);
     }
     ways
 }
