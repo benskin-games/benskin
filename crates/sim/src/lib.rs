@@ -27,6 +27,7 @@ pub mod signs;
 pub mod soil;
 pub mod spots;
 pub mod story;
+pub mod strays;
 pub mod tariffs;
 pub mod theft;
 pub mod traffic;

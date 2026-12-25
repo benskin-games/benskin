@@ -19,6 +19,7 @@ pub mod on_foot;
 pub(crate) mod one_thread;
 pub mod parts;
 pub mod pieces;
+pub(crate) mod places;
 pub mod police;
 pub mod rides;
 pub mod runaway;

@@ -36,6 +36,7 @@ use benskin::{
     riders::{RidersPlugin, Traffic},
     riders_view::RidersViewPlugin,
     runaway_view::RunawayViewPlugin,
+    strays::StraysPlugin,
     theft::TheftPlugin,
     theft_view::TheftViewPlugin,
     town_view::TownViewPlugin,
@@ -128,7 +129,12 @@ fn bench() -> Result<AppExit, Box<dyn std::error::Error>> {
         app.add_plugins((CrossingPlugin, ChasePlugin, WateringPlugin))
             .insert_resource(Crossings { parties, ..default() });
         if has_picture {
-            app.add_plugins((CrossingViewPlugin, ChaseViewPlugin, WateringViewPlugin));
+            app.add_plugins((
+                CrossingViewPlugin,
+                ChaseViewPlugin,
+                WateringViewPlugin,
+                StraysPlugin,
+            ));
         }
     }
     if riders > 0 || parties > 0 {
