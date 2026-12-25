@@ -151,11 +151,14 @@ fn grow_and_go(
     let reach = details(level).last().map_or(0.0, |it| it.0);
     let around = (reach / SQUARE).ceil() as i32 + 1;
     let (column, row) = ((x / SQUARE).round() as i32, (z / SQUARE).round() as i32);
-    for square in
-        (-around..=around).flat_map(|dx| (-around..=around).map(move |dz| (column + dx, row + dz)))
-    {
+    let near = (-around..=around)
+        .flat_map(|dx| (-around..=around).map(move |dz| (column + dx, row + dz)))
+        .map(|square| (area_of(square).distance(x, z), square));
+    // The nearest ones grow first.
+    let mut near: Vec<_> = near.collect();
+    near.sort_by(|one, other| one.0.total_cmp(&other.0));
+    for (distance, square) in near {
         let (area, old) = (area_of(square), squares.here.get(&square).copied());
-        let distance = area.distance(x, z);
         let Some(detail) = detail_at(level, distance, old.map(|it| it.1)) else { continue };
         if old.is_some_and(|it| it.1 == detail) {
             continue;
