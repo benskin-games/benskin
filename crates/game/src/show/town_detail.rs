@@ -23,7 +23,7 @@ use crate::{
 const AT_ONCE: usize = 2;
 /// The most triangles of a fine copy. Only the tall glass office would take more: 44,000, and a street
 /// of the town centre shows several of them.
-const MOST_WHEN_FINE: usize = 9_000;
+const MOST_WHEN_FINE: usize = 13_500;
 
 /// Which copy of a whole model shows.
 #[derive(Debug, Clone, Copy, PartialEq, Eq, Hash)]
@@ -60,7 +60,11 @@ impl Source {
     fn copy(&self, look: Look, grade: Grade) -> Mesh {
         match self {
             Self::Finished(plain) => copy_of(plain, grade).mesh(),
-            Self::Raw(soup) => copy_of(&soup.finished(), grade).mesh(),
+            Self::Raw(soup) => match grade {
+                Grade::Plain => soup.finished().mesh(),
+                // The better copies find the shade of their own corners.
+                Grade::Fine | Grade::Round => copy_of(&soup.unlit(), grade).mesh(),
+            },
             Self::Grown => flora::mesh(look, detail_of(grade)),
         }
     }
@@ -121,8 +125,12 @@ fn detail_of(grade: Grade) -> flora::Detail {
 pub(crate) fn copy_of(plain: &Soup, grade: Grade) -> Soup {
     match grade {
         Grade::Plain => plain.clone(),
-        Grade::Fine => plain.finer_within(MOST_WHEN_FINE),
-        Grade::Round => plain.finer().rounder().rounder(),
+        Grade::Fine => {
+            // Round edges come first, where there is room for them.
+            let soft = plain.softer().finer_within(MOST_WHEN_FINE);
+            if soft.len() > MOST_WHEN_FINE { plain.finer_within(MOST_WHEN_FINE) } else { soft }
+        }
+        Grade::Round => plain.softer().finer().rounder().rounder(),
     }
 }
 

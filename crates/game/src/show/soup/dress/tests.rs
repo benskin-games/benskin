@@ -99,3 +99,43 @@ fn boards_that_lie_on_each_other_make_a_wall_of_boards() {
     assert_eq!(boards(wall), 5 * 12);
     assert_eq!(boards(house()), 0);
 }
+
+#[test]
+fn a_sheet_folded_into_sharp_waves_becomes_one_with_soft_waves() {
+    let mut folded = Soup::default();
+    let turn = Quat::from_rotation_x(0.3);
+    // Four sharp folds, open at both ends, as wide as one sheet.
+    let corner = |fold: u8, end: f32| {
+        let up = if fold.is_multiple_of(2) { 0.0 } else { 0.05 };
+        turn * Vec3::new(f32::from(fold) * 0.1, up, end) + Vec3::Y * 3.0
+    };
+    for fold in 0..8 {
+        let [a, b] = [corner(fold, 1.0), corner(fold + 1, 1.0)];
+        let [c, d] = [corner(fold + 1, -1.0), corner(fold, -1.0)];
+        for corners in [[a, b, c], [a, c, d]] {
+            folded.0.push(Triangle::new(corners, [Vec3::Y; 3], paint(174, 184, 187)));
+        }
+    }
+    let soft = folded.dressed(Dress::ROOF);
+    assert!(soft.len() > folded.len());
+    assert!(soft.0.iter().all(|it| it.stuff == Stuff::RibbedSheet));
+    let wide = |soup: &Soup| {
+        let along = || soup.0.iter().flat_map(|it| it.corners).map(|it| it.x);
+        (along().fold(f32::MAX, f32::min), along().fold(f32::MIN, f32::max))
+    };
+    let ((left, right), (old_left, old_right)) = (wide(&soft), wide(&folded));
+    assert!((left - old_left).abs() < 0.01 && (right - old_right).abs() < 0.01);
+}
+
+#[test]
+fn a_cloth_on_a_line_is_no_shutter() {
+    let mut home = house();
+    let cloth = Soup::boxed(Vec3::ZERO, Vec3::new(0.5, 0.9, 0.04), paint(230, 180, 40));
+    let hung = |home: &Soup| made_of(&home.dressed(HOME), Stuff::Wood).count();
+    let plain = hung(&home);
+    home.add(&cloth, Transform::from_xyz(0.0, 1.4, 5.0));
+    assert!(hung(&home) > plain, "without a line, it is the leaf of a shutter");
+    let line = Soup::boxed(Vec3::ZERO, Vec3::new(3.0, 0.03, 0.03), paint(44, 40, 39));
+    home.add(&line, Transform::from_xyz(0.3, 1.88, 5.0));
+    assert_eq!(hung(&home), plain);
+}

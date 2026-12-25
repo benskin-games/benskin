@@ -8,11 +8,15 @@ use crate::finish::Stuff;
 const BOARD: f32 = 0.6;
 /// A grey part narrower than this is the frame of a window or a pole, not a sheet, in metres.
 const SHEET: f32 = 0.2;
+/// A grey thing smaller than this is a pot or a lamp, in metres.
+const POT: f32 = 0.6;
 /// A painted part at least this wide is a wall, in metres.
 const WALL_WIDTH: f32 = 0.9;
 /// The shortest and the middle side of a wall of blocks or of bricks, and its longest one, in metres:
 /// a step, a post and the edge of a window show none.
 const WALL: [f32; 3] = [0.12, 0.7, 1.3];
+/// Of the pale colours, wood has more hue than this, and the plaster of a post has less.
+const PALE: f32 = 0.2;
 /// A face that looks up or down more than this is no wall: 1 is straight up.
 const UPRIGHT: f32 = 0.35;
 
@@ -22,6 +26,8 @@ pub(super) struct Of {
     /// Its width and the size of its box, in metres.
     pub(super) across: f32,
     pub(super) size: Vec3,
+    /// Whether it is a box, as a sign or a folded cloth is, and no leaf.
+    pub(super) is_a_box: bool,
     /// Whether some of its large faces slope.
     pub(super) is_a_roof: bool,
 }
@@ -46,10 +52,12 @@ pub(super) fn stuff_of(color: [f32; 4], normal: Vec3, of: Of) -> Stuff {
     if is_glass {
         Stuff::Glass
     } else if grey < 0.16 && blue >= red && (0.45..0.95).contains(&most) {
-        if of.across > SHEET { Stuff::Sheet } else { Stuff::Plain }
+        // The upright edge of a roof is a board or a gutter.
+        let is_a_sheet = of.across > SHEET && sides[2] > POT && !(of.is_a_roof && is_upright);
+        if is_a_sheet { Stuff::Sheet } else { Stuff::Plain }
     } else if grey < 0.28 && most < 0.78 && most > 0.3 {
         if is_a_wall && of.size.y > WALL[1] { Stuff::Blocks } else { Stuff::Concrete }
-    } else if green > 1.15 * red && green > 1.15 * blue && !is_wide {
+    } else if green > 1.15 * red && green > 1.15 * blue && !(is_wide || of.is_a_box) {
         Stuff::Leaves
     } else if is_earth && is_a_wall && !of.is_a_roof {
         Stuff::Bricks
@@ -59,11 +67,11 @@ pub(super) fn stuff_of(color: [f32; 4], normal: Vec3, of: Of) -> Stuff {
         && red > green
         && green > 0.4 * red
         && green > blue
-        && grey > 0.08
+        && grey > PALE
         && red < 0.95
     {
         Stuff::Wood
-    } else if is_wide {
+    } else if is_wide || (grey < PALE && most > 0.6 && of.across > SHEET / 2.0) {
         Stuff::Wall
     } else {
         Stuff::Plain
@@ -80,7 +88,12 @@ mod tests {
         stuff_of(
             color,
             normal,
-            Of { across, size: Vec3::new(across, 3.0, across), is_a_roof: normal.y > 0.4 },
+            Of {
+                across,
+                size: Vec3::new(across, 3.0, across),
+                is_a_box: false,
+                is_a_roof: normal.y > 0.4,
+            },
         )
     }
 
