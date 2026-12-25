@@ -106,8 +106,7 @@ pub(super) fn build(
                 .chain((0..MOST_VISITED).map(Sign::Visited))
                 .chain([Sign::Counter, Sign::Home, Sign::RepairShop, Sign::Asked])
                 .chain((0..SEATS).map(Sign::Destination))
-                .chain([Sign::Picked])
-                .chain([Sign::Driver]);
+                .chain([Sign::Picked, Sign::Bike, Sign::Driver]);
             for sign in signs {
                 let icon = ImageNode::new(assets.load(sign.icon())).with_color(sign.tint());
                 plate.spawn((
@@ -213,6 +212,7 @@ pub(super) fn build_over(mut commands: Commands, assets: Res<AssetServer>) {
             let trade = |kind| Sign::Trade { kind, at: Vec2::ZERO, free: 0.0 };
             for (says, sign) in [
                 (Says::Me, Sign::Driver),
+                (Says::Bike, Sign::Bike),
                 (Says::Client, Sign::Destination(0)),
                 (Says::Asked, Sign::Asked),
                 (Says::Picked, Sign::Picked),

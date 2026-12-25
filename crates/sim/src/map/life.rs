@@ -25,7 +25,8 @@ pub enum Life {
     Estate,
     /// Low wet ground: houses on posts, among banana plants.
     Lowland,
-    /// Factories and stores, with a kitchen for those who work there.
+    /// Stores for goods, with a kitchen for those who work there. The factories between them have
+    /// their own places, because their chimneys must not touch the high voltage.
     Works,
     /// Almost nobody.
     Quiet,
@@ -76,9 +77,8 @@ impl Life {
 
     pub(super) fn build(self, rng: &mut Rng) -> BuildingKind {
         use BuildingKind::{
-            Bank, Bar, Callbox, Depot, Factory, GlassOffice, House, Kitchen, Rooms, Scrapyard,
-            Shop, Stall, StiltHouse, TallBuilding, TradingHouse, TwoStorey, Unfinished, Villa,
-            Warehouse,
+            Bank, Bar, Callbox, Depot, GlassOffice, House, Kitchen, Rooms, Scrapyard, Shop, Stall,
+            StiltHouse, TallBuilding, TradingHouse, TwoStorey, Unfinished, Villa, Warehouse,
         };
         // Out of 20 lots, how many have each kind.
         let shares: &[(BuildingKind, u8)] = match self {
@@ -147,9 +147,8 @@ impl Life {
                 &[(StiltHouse, 11), (House, 4), (Kitchen, 2), (Shop, 1), (Bar, 1), (Rooms, 1)]
             }
             Self::Works => &[
-                (Warehouse, 5),
-                (Depot, 5),
-                (Factory, 2),
+                (Warehouse, 6),
+                (Depot, 6),
                 (Kitchen, 3),
                 (Shop, 2),
                 (Bar, 1),

@@ -1,14 +1,28 @@
 //! The factories, in the north: the power station, a bottling works, stores, and trucks that wait at
 //! the gates.
 
-use super::{Area, Quarter, Zone, lane};
+use super::{Area, Quarter, Standing, Zone, lane};
 use crate::{
-    map::{Layout, Life, Place, PlaceKind},
+    map::{BuildingKind, Layout, Life, Place, PlaceKind},
     soil::Soil,
 };
 
 /// Its ground.
 const AREA: Area = Area { low: (190.0, -980.0), high: (610.0, -680.0) };
+
+/// The factories. Their chimneys are higher than the wires of the high voltage, so none of them is
+/// below that line, which passes in the west and in the north of the quarter.
+pub(super) const STANDING: [Standing; 5] = [
+    factory((340.0, -814.4), (0.0, -1.0)),
+    factory((384.4, -715.0), (1.0, 0.0)),
+    factory((415.6, -760.0), (-1.0, 0.0)),
+    factory((470.0, -845.6), (0.0, 1.0)),
+    factory((535.6, -890.0), (-1.0, 0.0)),
+];
+
+const fn factory(at: (f32, f32), towards: (f32, f32)) -> Standing {
+    Standing { kind: BuildingKind::Factory, at, towards }
+}
 
 pub(super) fn quarter() -> Quarter {
     let lanes = vec![
