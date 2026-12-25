@@ -30,7 +30,7 @@ pub mod yards;
 pub use play::{
     bike, bindings, bumps, busy, cars, chase, client, crossing, daylight, edge, ground, hazard,
     headlamp, look, on_foot, parts, pieces, police, rides, rivals, runaway, second_client, soak,
-    speech, stir, strangers, street, touch, turbo, watering, weather,
+    speech, stir, strangers, street, touch, watering, weather,
 };
 pub(crate) use play::{footing, work};
 pub use show::{
@@ -46,6 +46,8 @@ pub(crate) use show::{
     bounce, dome, glow, ground_look, mirror, mirror_copies, patch, round, shade, shore, smooth,
     soil_look, soup, ui, vehicle_look, water, waves, wet,
 };
+
+pub use play::turbo;
 
 /// What gives the world its solid things at the start, in this order. The physics adds up its forces
 /// in the order in which they came, and the last digit of a sum depends on that. Without an order, a
