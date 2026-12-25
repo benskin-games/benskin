@@ -4,7 +4,7 @@
 use bevy::prelude::*;
 
 use crate::{
-    glow::{Glow, Hue},
+    glow::{Glow, Hue, Surface},
     sky::StreetLight,
     town_look::Look,
 };
@@ -23,7 +23,13 @@ pub(crate) struct Flame {
 
 /// A fire at this place.
 pub(crate) fn fire(at: Vec3, all_day: bool) -> impl Bundle {
-    let glow = Glow { radius: 0.75, strength: 0.0, is_beam: false, hue: Hue::Fire };
+    let glow = Glow {
+        radius: 0.75,
+        strength: 0.0,
+        is_beam: false,
+        hue: Hue::Fire,
+        surface: Surface::Point,
+    };
     (Flame { all_day }, glow, Transform::from_translation(at), Visibility::default())
 }
 

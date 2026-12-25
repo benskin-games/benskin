@@ -7,7 +7,6 @@ use bevy::{
 };
 
 use crate::{
-    beams::BeamsPlugin,
     bindings::fixed,
     bounce,
     daylight::{Daylight, MORNING, SKY_DAY},
@@ -15,6 +14,7 @@ use crate::{
     glow::GlowPlugin,
     lamps::LampsViewPlugin,
     quality::{self, QualityChoice},
+    show::beams::BeamsPlugin,
     view::{self, DRY_ROUGHNESS, Earth},
     weather::{Day, Wetness},
     wet::{Sheet, Wet},

@@ -29,7 +29,6 @@ use super::{
     input::keyboard_controls,
 };
 use crate::{
-    beams::Beam,
     bike::{self, Bike, Controls},
     bindings::{Bindings, SLOW_THROTTLE},
     bounce,
@@ -38,6 +37,7 @@ use crate::{
     glow::Hue,
     ground::{Ground, Road, Shape, Town, Yards},
     lamps::{self, HEADLAMP_POWER},
+    show::beams::Beam,
     street,
     touch::Halves,
     weather::Day,

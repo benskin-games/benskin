@@ -18,6 +18,10 @@ use crate::{
     wet::Wet,
 };
 
+mod gleams;
+
+use gleams::{Gleam, gleams};
+
 /// Room for this many. `beams.wesl` has it too.
 pub(crate) const MOST: usize = 8;
 /// How much of its light a lamp shows on the ground by day, beside its light at night.
@@ -48,7 +52,7 @@ pub(crate) enum Whose {
     Player,
     /// The headlamp of somebody else.
     Other,
-    /// The lamp behind the player's bike: it lights the least.
+    /// The red lamp behind a vehicle: it lights the least.
     Behind,
 }
 
@@ -105,7 +109,7 @@ impl Beam {
 /// Whiter than the glass: the red earth would turn a yellow light into a bright orange.
 fn color(hue: Hue) -> LinearRgba {
     match hue {
-        Hue::Warm | Hue::Glass => STREET_LAMP.mix(&Color::WHITE, 0.75).to_linear(),
+        Hue::Warm => STREET_LAMP.mix(&Color::WHITE, 0.75).to_linear(),
         Hue::Fire => LinearRgba::rgb(1.0, 0.4, 0.12),
         Hue::Red => LinearRgba::rgb(1.0, 0.06, 0.03),
     }
@@ -115,7 +119,9 @@ fn color(hue: Hue) -> LinearRgba {
 #[derive(ShaderType, Debug, Clone, Copy, Default, PartialEq)]
 pub(crate) struct Beams {
     all: [Beam; MOST],
-    /// How many of them shine.
+    /// The lamps that only show on wet ground.
+    gleams: [Gleam; MOST],
+    /// How many of the first shine, then how many of the second.
     used: Vec4,
 }
 
@@ -146,11 +152,13 @@ impl Plugin for BeamsPlugin {
 type Lamp =
     (&'static Throws, &'static Glow, &'static GlobalTransform, &'static InheritedVisibility);
 
+type Shown = (&'static Glow, &'static GlobalTransform, &'static InheritedVisibility);
+
 fn throw(
     light: Res<StreetLight>,
     tier: Option<Res<QualityChoice>>,
     camera: Single<&GlobalTransform, Eye>,
-    lamps: Query<Lamp>,
+    (lamps, glows): (Query<Lamp>, Query<Shown>),
     earth: Res<Earth>,
     mut grounds: ResMut<Assets<Wet>>,
 ) {
@@ -164,28 +172,31 @@ fn throw(
     lit.sort_by(|(one, _, here, _), (other, _, there, _)| {
         one.whose.cmp(&other.whose).then(away(here).total_cmp(&away(there)))
     });
-    let own = lit.iter().filter(|(throws, ..)| throws.whose == Whose::Player).count();
-    let others = usize::from(at_once).saturating_sub(own) as u8;
-    let ends = reach(
-        lit.iter()
-            .skip(own)
-            .filter(|it| it.0.whose == Whose::Other)
-            .map(|(.., place, _)| away(place)),
-        others,
-        SEEN,
-    );
-    let beams: Beams = lit
+    // Those of the driver come first, then the headlamps of others, then the tail lamps. Each kind
+    // fades out where the room for it ends.
+    let ends = |whose: Whose| {
+        let before = lit.iter().filter(|(throws, ..)| throws.whose < whose).count();
+        let room = usize::from(at_once).saturating_sub(before) as u8;
+        let these = lit.iter().filter(|(throws, ..)| throws.whose == whose);
+        reach(these.map(|(.., place, _)| away(place)), room, SEEN)
+    };
+    let (others_end, tails_end) = (ends(Whose::Other), ends(Whose::Behind));
+    let mut beams: Beams = lit
         .into_iter()
         .take(usize::from(at_once))
         .filter_map(|(throws, glow, place, _)| {
             let near = match throws.whose {
-                Whose::Player | Whose::Behind => 1.0,
-                Whose::Other => share_at(away(place), ends, LIGHTS_UP_OVER),
+                Whose::Player => 1.0,
+                Whose::Other => share_at(away(place), others_end, LIGHTS_UP_OVER),
+                Whose::Behind => share_at(away(place), tails_end, LIGHTS_UP_OVER),
             };
             let share = near * glow.strength * dark;
             (share > 0.0).then(|| Beam::new(throws, place, glow.hue, share))
         })
         .collect();
+    let shown = glows.iter().filter(|(.., seen)| seen.get()).map(|(glow, place, _)| (glow, place));
+    let (all, used) = gleams(shown, &camera, at_once);
+    (beams.gleams, beams.used.y) = (all, f32::from(used));
     if grounds.get(&earth.0).is_some_and(|ground| ground.extension.beams != beams)
         && let Some(mut ground) = grounds.get_mut(&earth.0)
     {

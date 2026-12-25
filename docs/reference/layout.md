@@ -256,9 +256,14 @@ down when the lamp is broken. The lamp behind the bike shines brighter while the
 | Light of all these on the road, and its streaks on a wet one | The same glass | `beams.rs` and `beams.wesl` |
 | Bulbs of shops, and fires of cooks | `Look::bulbs` and `Look::fires` | `lamps.rs` and `lamps/fires.rs` |
 | Street lamps | `GLASS` in `lamp_post.rs`, which makes the pole, the arm and the glass | `lamps.rs` |
-| Glow around each of them | The same place | `glow.rs` |
+| Glow around each of them, and the lit glass of headlamps and tail lamps | The same place | `glow.rs` |
+| Streak of street lamps, bulbs, fires and tail lamps on a wet road | The same place | `beams/gleams.rs` |
 
 These files are in `crates/game/src/show`. A new lamp of a vehicle needs a `Glow`, and `Throws` to light the road.
+
+Every light has three parts: what shines, the area it lights, and its reflection on wet ground. The field
+`surface` of a `Glow` says what shines: a point, a glass, or a mesh that shines by itself. Close by, a glass
+or a mesh shows as a surface with a halo. Far away, it shows as a point.
 
 ## Rivals and colleagues
 

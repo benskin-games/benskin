@@ -7,8 +7,7 @@ use bevy::ecs::system::RunSystemOnce;
 
 use super::{
     vehicles::{
-        HeadlampGlass, LitGlass, PlayerTail, give_the_bike_a_headlamp, light_the_headlamp,
-        mount_the_lamps,
+        HeadlampGlass, PlayerTail, give_the_bike_a_headlamp, light_the_headlamp, mount_the_lamps,
     },
     *,
 };
@@ -158,7 +157,8 @@ fn lit(is_on: bool, broken: Broken) -> (f32, f32) {
     world.spawn(BikeLook);
     world.run_system_once(give_the_bike_a_headlamp).unwrap();
     world.run_system_once(light_the_headlamp).unwrap();
-    let glass = world.query_filtered::<&Glow, With<LitGlass>>().single(&world).unwrap().strength;
+    let glass =
+        world.query_filtered::<&Glow, With<HeadlampGlass>>().single(&world).unwrap().strength;
     let tail = world.query_filtered::<&Glow, With<PlayerTail>>().single(&world).unwrap().strength;
     (glass, tail)
 }

@@ -11,7 +11,7 @@ use bevy::{camera::visibility::VisibilityRange, light::NotShadowCaster, prelude:
 
 use crate::{
     daylight::STREET_LAMP,
-    glow::{Glow, Hue},
+    glow::{Glow, Hue, Surface},
     ground::Shape,
     lamp_post,
     mirror::Eye,
@@ -27,7 +27,9 @@ mod vehicles;
 pub(crate) use fires::fire;
 use fires::{burn, light_the_fires};
 pub use vehicles::Headlamp;
-pub(crate) use vehicles::{BIKE_LAMPS, CAR_BEAM, FRONT_GLOW, TAIL_GLOW, VehicleLamp, facing_back};
+pub(crate) use vehicles::{
+    BIKE_LAMPS, CAR_BEAM, FRONT_GLOW, TAIL_BEAM, TAIL_GLOW, VehicleLamp, facing_back,
+};
 #[cfg(test)]
 pub(crate) use vehicles::{HEADLAMP_BEAM, HEADLAMP_GLASS, HEADLAMP_POWER, headlamp, power};
 use vehicles::{
@@ -52,7 +54,10 @@ const LAMP_ABOVE: f32 = 1.2;
 /// Half the angle of the brightest part and of the whole light, in degrees. The head of the lamp
 /// covers the rest: a bright pool on the ground fades slowly, and no wall above the lamp is lit.
 const LAMP_BEAM: (f32, f32) = (35.0, 75.0);
-const LAMP_GLOW: Glow = Glow { radius: 1.7, strength: 0.0, is_beam: false, hue: Hue::Warm };
+const LAMP_GLOW: Glow =
+    Glow { radius: 1.7, strength: 0.0, is_beam: false, hue: Hue::Warm, surface: Surface::Itself };
+/// How much brighter than its colour the glass of a street lamp shines: it is white at night.
+const GLASS_SHINES: f32 = 5.0;
 /// A lamp lights up over this distance as the player comes closer, in metres.
 const LIGHTS_UP_OVER: f32 = 12.0;
 /// How many street lamps light at once when no tier says it.
@@ -74,7 +79,8 @@ const BULB_REACH: f32 = 40.0;
 const BULBS_AT_ONCE: u8 = 6;
 /// The player looks at what is this far ahead of the camera, in metres: those bulbs light first.
 const LOOKS_AHEAD: f32 = 16.0;
-const BULB_GLOW: Glow = Glow { radius: 1.0, strength: 0.0, is_beam: false, hue: Hue::Warm };
+const BULB_GLOW: Glow =
+    Glow { radius: 1.0, strength: 0.0, is_beam: false, hue: Hue::Warm, surface: Surface::Point };
 /// How much of its light the headlamp shows by day, beside its light at night.
 const BY_DAY: f32 = 0.45;
 
@@ -271,7 +277,7 @@ fn light_the_glass(
     if light.is_changed()
         && let Some(mut glass) = materials.get_mut(&looks.glass)
     {
-        glass.emissive = STREET_LAMP.to_linear() * light.lamps;
+        glass.emissive = STREET_LAMP.to_linear() * (GLASS_SHINES * light.lamps);
     }
     for mut glow in &mut glasses {
         glow.strength = light.lamps;

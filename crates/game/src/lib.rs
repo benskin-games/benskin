@@ -33,10 +33,6 @@ pub use play::{
     soak, speech, stir, strangers, street, theft, touch, watering, weather,
 };
 pub(crate) use play::{footing, work};
-pub(crate) use show::{
-    beams, bounce, dome, glow, ground_look, lamp_post, mirror, mirror_copies, patch, round, shade,
-    shore, smooth, soil_look, soup, tumble, ui, vehicle_look, water, waves, wet,
-};
 pub use show::{
     bike_joined, bike_view, bumps_view, camera, cars_view, chase_view, coats, counter_page,
     crossing_view, cut, dashboard, driver_view, finish, first_start, hud, kit_view, lamp_button,
@@ -45,6 +41,10 @@ pub use show::{
     settings, settings_page, shake, showers, sign, sky, sound, speech_bubble, strays,
     street_people, textures, theft_view, thrown, town_detail, town_look, town_view, view, walking,
     watering_view, weeds, yards_view,
+};
+pub(crate) use show::{
+    bounce, dome, glow, ground_look, ground_photos, lamp_post, mirror, mirror_copies, patch, round,
+    shade, shore, smooth, soil_look, soup, tumble, ui, vehicle_look, water, waves, wet,
 };
 
 /// What gives the world its solid things at the start, in this order. The physics adds up its forces

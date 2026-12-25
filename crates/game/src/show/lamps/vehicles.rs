@@ -7,13 +7,13 @@ use bevy::{camera::primitives::MeshAabb, prelude::*};
 
 use super::{beam, shine};
 use crate::{
-    beams::{Throws, Whose},
     bike::{self, Bike, Controls},
     bike_view::{BikeLook, HasParts},
     daylight::STREET_LAMP,
-    glow::{Glow, Hue},
+    glow::{Glass, Glow, Hue, Surface},
     headlamp::HeadlampSwitch,
     parts::Damage,
+    show::beams::{Throws, Whose},
     sky::StreetLight,
 };
 
@@ -31,8 +31,9 @@ const RIDER_BEAM: Throws = Throws { strength: 0.8, reach: 26.0, spread: 0.5, who
 /// Both lamps of a car, from the middle between them.
 pub(crate) const CAR_BEAM: Throws =
     Throws { strength: 0.8, reach: 32.0, spread: 0.75, whose: Whose::Other };
-/// The red light behind a bike reaches just the road next to it.
-const TAIL_BEAM: Throws = Throws { strength: 0.35, reach: 3.0, spread: 1.0, whose: Whose::Behind };
+/// The red light behind a vehicle reaches just the road next to it.
+pub(crate) const TAIL_BEAM: Throws =
+    Throws { strength: 0.35, reach: 3.0, spread: 1.0, whose: Whose::Behind };
 
 /// What stands in the beam gets its light from this far above the glass, in metres. From the glass
 /// itself, the light would turn everyone close to the bike white, and leave who is further dark.
@@ -41,9 +42,7 @@ const ABOVE_THE_GLASS: f32 = 2.9;
 const HEADLAMP_RANGE: f32 = 60.0;
 /// Half its whole angle, in degrees. It fades all the way from its middle.
 const HEADLAMP_ANGLE: f32 = 50.0;
-const HEADLAMP_GLOW: Glow = Glow { radius: 0.9, strength: 0.0, is_beam: true, hue: Hue::Warm };
-/// The glass itself, inside that soft light.
-const LIT_GLASS: Glow = Glow { radius: 0.32, strength: 0.0, is_beam: true, hue: Hue::Glass };
+const HEADLAMP_GLOW: Glow = Glow { radius: 0.9, ..FRONT_GLOW };
 /// The red lamp behind the player's bike, seen from the ground under its middle.
 const PLAYER_TAIL: Vec3 = Vec3::new(0.0, 0.7, 0.99);
 /// How bright that lamp is, and while the driver brakes.
@@ -53,10 +52,20 @@ pub(crate) const HEADLAMP_POWER: f32 = 2_500_000.0;
 /// The lamps of the bike of another rider, in front and behind, seen from its middle.
 pub(crate) const BIKE_LAMPS: LampPlaces =
     LampPlaces { front: &[from_the_middle(HEADLAMP_GLASS)], back: &[from_the_middle(PLAYER_TAIL)] };
-pub(crate) const FRONT_GLOW: Glow =
-    Glow { radius: 1.3, strength: 0.0, is_beam: true, hue: Hue::Warm };
-pub(crate) const TAIL_GLOW: Glow =
-    Glow { radius: 0.8, strength: 0.0, is_beam: true, hue: Hue::Red };
+pub(crate) const FRONT_GLOW: Glow = Glow {
+    radius: 1.3,
+    strength: 0.0,
+    is_beam: true,
+    hue: Hue::Warm,
+    surface: Surface::Glass(Glass { half: Vec2::splat(0.085), bulge: 0.0, has_corners: false }),
+};
+pub(crate) const TAIL_GLOW: Glow = Glow {
+    radius: 0.8,
+    strength: 0.0,
+    is_beam: true,
+    hue: Hue::Red,
+    surface: Surface::Glass(Glass { half: Vec2::new(0.05, 0.035), bulge: 0.0, has_corners: true }),
+};
 
 /// Where the lamps of a vehicle are, seen from its origin. It points towards `-z`. They shine while
 /// its [`HeadlampSwitch`] is on.
@@ -82,10 +91,6 @@ pub struct Headlamp;
 #[derive(Component)]
 pub(super) struct HeadlampGlass;
 
-/// What makes that glass shine.
-#[derive(Component)]
-pub(super) struct LitGlass;
-
 pub(super) fn give_the_bike_a_headlamp(
     mut commands: Commands,
     bikes: Query<Entity, Added<BikeLook>>,
@@ -94,16 +99,16 @@ pub(super) fn give_the_bike_a_headlamp(
         commands.entity(bike).with_children(|bike| {
             let glass = Transform::from_translation(HEADLAMP_GLASS);
             bike.spawn((HeadlampGlass, HEADLAMP_GLOW, HEADLAMP_BEAM, glass, Visibility::default()))
-                .with_child((Name::new("Headlamp"), Headlamp, headlamp(), Visibility::Hidden))
-                .with_child((LitGlass, LIT_GLASS, Transform::default(), Visibility::default()));
+                .with_child((Name::new("Headlamp"), Headlamp, headlamp(), Visibility::Hidden));
             let tail = (Glow { radius: 0.5, ..TAIL_GLOW }, TAIL_BEAM);
             bike.spawn((PlayerTail, tail, facing_back(PLAYER_TAIL), Visibility::default()));
         });
     }
 }
 
+/// A lamp, and what holds it.
+type Held = (Entity, &'static ChildOf);
 type AtTheFront = (With<HeadlampGlass>, Without<PlayerTail>);
-type Shining = (Or<(With<HeadlampGlass>, With<LitGlass>)>, Without<PlayerTail>);
 
 /// Once the model is there, its own lamps hold the light: the headlamp turns with the handlebar, and
 /// hangs when it is broken. A model without such a part keeps the usual place.
@@ -113,8 +118,8 @@ pub(super) fn mount_the_lamps(
     models: Query<(Entity, &ChildOf), Added<HasParts>>,
     children: Query<&Children>,
     (names, parts, drawn): (Query<&Name>, Query<(&Transform, &ChildOf)>, Query<&Mesh3d>),
-    fronts: Query<(Entity, &ChildOf), AtTheFront>,
-    tails: Query<(Entity, &ChildOf), With<PlayerTail>>,
+    mut glows: Query<&mut Glow>,
+    (fronts, tails): (Query<Held, AtTheFront>, Query<Held, With<PlayerTail>>),
 ) {
     // The outer face of the part, seen from what holds it, on the side where `towards` points.
     let face = |model, wanted: &str, towards: Vec3| {
@@ -126,22 +131,33 @@ pub(super) fn mount_the_lamps(
             .chain(children.iter_descendants(part))
             .find_map(|it| drawn.get(it).ok())?;
         let bounds = meshes.get(&mesh.0)?.get_aabb()?;
-        let outer = Vec3::from(bounds.center) + Vec3::from(bounds.half_extents) * towards;
-        Some((holder.parent(), place * outer))
+        let half = Vec3::from(bounds.half_extents);
+        // What is as wide as it is high is round.
+        let has_corners = (half.y / half.z - 1.0).abs() > 0.1;
+        // A glass with corners is a box: only a round one bulges.
+        let bulge = if has_corners { 0.0 } else { half.x };
+        let glass = Surface::Glass(Glass { half: Vec2::new(half.z, half.y), bulge, has_corners });
+        Some((holder.parent(), place * (Vec3::from(bounds.center) + half * towards), glass))
     };
     // A lamp shines towards its own `-z`, and the model looks towards `-x`.
     for (model, look) in &models {
         let on_this_bike = |held: &ChildOf| held.parent() == look.parent();
-        if let Some((holder, at)) = face(model, HEADLAMP_PART, Vec3::NEG_X) {
+        if let Some((holder, at, glass)) = face(model, HEADLAMP_PART, Vec3::NEG_X) {
             let place = Transform::from_translation(at).looking_to(Vec3::NEG_X, Vec3::Y);
             for (lamp, _) in fronts.iter().filter(|it| on_this_bike(it.1)) {
                 commands.entity(lamp).insert((ChildOf(holder), place));
+                if let Ok(mut glow) = glows.get_mut(lamp) {
+                    glow.surface = glass;
+                }
             }
         }
-        if let Some((holder, at)) = face(model, TAIL_PART, Vec3::X) {
+        if let Some((holder, at, glass)) = face(model, TAIL_PART, Vec3::X) {
             let place = Transform::from_translation(at).looking_to(Vec3::X, Vec3::Y);
             for (lamp, _) in tails.iter().filter(|it| on_this_bike(it.1)) {
                 commands.entity(lamp).insert((ChildOf(holder), place));
+                if let Ok(mut glow) = glows.get_mut(lamp) {
+                    glow.surface = glass;
+                }
             }
         }
     }
@@ -168,7 +184,13 @@ pub(super) fn fit_the_lamps(
                 vehicle.spawn((VehicleLamp, FRONT_GLOW, RIDER_BEAM, place, Visibility::default()));
             }
             for &at in places.back {
-                vehicle.spawn((VehicleLamp, TAIL_GLOW, facing_back(at), Visibility::default()));
+                vehicle.spawn((
+                    VehicleLamp,
+                    TAIL_GLOW,
+                    TAIL_BEAM,
+                    facing_back(at),
+                    Visibility::default(),
+                ));
             }
         });
     }
@@ -208,7 +230,7 @@ pub(super) fn light_the_headlamp(
     controls: Option<Res<Controls>>,
     bike: Option<Single<(&Damage, &HeadlampSwitch), With<Bike>>>,
     mut headlamps: Query<(&mut SpotLight, &mut Visibility), With<Headlamp>>,
-    mut glasses: Query<&mut Glow, Shining>,
+    mut glasses: Query<&mut Glow, AtTheFront>,
     mut tails: Query<&mut Glow, With<PlayerTail>>,
 ) {
     let has_tail = bike.as_ref().is_none_or(|bike| !bike.0.0.has(Part::TailLamp));
