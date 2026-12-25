@@ -323,3 +323,22 @@ fn a_newer_street_moves_no_house_of_the_first_neighbourhoods() {
     let share = gone.len() as f32 / before.len() as f32;
     assert!(share < 0.015, "{} of {} houses are gone", gone.len(), before.len());
 }
+
+#[test]
+fn the_covered_way_of_the_hospital_joins_its_wards_and_the_yard_behind_the_gate_is_free() {
+    let buildings = map().buildings();
+    let of = |kind| buildings.iter().filter(move |it| it.kind == kind);
+    let way = of(BuildingKind::Walkway).next().unwrap().area.grown(0.3);
+    assert_eq!(of(BuildingKind::Ward).filter(|it| it.area.overlaps(way)).count(), 2);
+    let (x, z) = of(BuildingKind::HospitalGate).next().unwrap().area.middle();
+    let yard = Lot::around((x, z + 11.0), (9.0, 8.0), (1.0, 0.0));
+    assert!(buildings.iter().all(|it| !it.area.overlaps(yard)));
+}
+
+#[test]
+fn nobody_parks_in_the_way_of_the_ambulance() {
+    let map = map();
+    let gate = map.buildings().into_iter().find(|it| it.kind == BuildingKind::HospitalGate);
+    let front = gate.unwrap().area.grown(10.0);
+    assert!(map.vehicles().iter().all(|it| !it.area.overlaps(front)));
+}

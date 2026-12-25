@@ -14,6 +14,7 @@ use crate::{lamps, ministry_look, parts, vehicle_look, wares};
 mod bridges;
 mod clutter;
 mod dress;
+mod hospital;
 mod light;
 mod models;
 mod quarry;
@@ -102,6 +103,9 @@ impl Look {
             (BuildingKind::CouncilHall, _) => &[(0.0, 6.8)],
             // Under the arches.
             (BuildingKind::TradingHouse, _) => &[(0.0, 3.8)],
+            // Under the canopy, and through the wide doors that stand open.
+            (BuildingKind::Hospital, _) => &[(0.0, 9.0)],
+            (BuildingKind::Emergency, _) => &[(-0.55, 10.0)],
             // Through the open gate, past the heap of scrap, into the hut at the back.
             (BuildingKind::Scrapyard, _) => &[(-0.9, 4.7), (-3.3, 5.3), (-3.3, 6.8)],
             (BuildingKind::TownHall, _) => &[(0.0, 4.2)],
@@ -151,7 +155,17 @@ impl Look {
                 | BuildingKind::SandHeap
                 | BuildingKind::Boulders
                 | BuildingKind::Digger
-                | BuildingKind::WheelLoader,
+                | BuildingKind::WheelLoader
+                | BuildingKind::Ward
+                | BuildingKind::Walkway
+                | BuildingKind::HospitalGate
+                | BuildingKind::Pharmacy
+                | BuildingKind::Lycee
+                | BuildingKind::Classrooms
+                | BuildingKind::LyceeGate
+                | BuildingKind::FlagMast
+                | BuildingKind::SchoolBell
+                | BuildingKind::Stretcher,
                 _,
             ) => &[],
         }
@@ -270,9 +284,9 @@ impl Look {
     pub(crate) fn textured(self) -> Option<[&'static str; 2]> {
         match self {
             Self::Vehicle(kind) => Some(vehicle_look::models(kind)),
-            Self::Building(kind, edition) => {
-                quarry::models(kind).or_else(|| ministry_look::models(kind, edition))
-            }
+            Self::Building(kind, edition) => quarry::models(kind)
+                .or_else(|| hospital::models(kind))
+                .or_else(|| ministry_look::models(kind, edition)),
             _ => None,
         }
     }
@@ -299,6 +313,7 @@ impl Look {
             }
             Self::Vehicle(kind) => vehicle_look::frame(kind),
             Self::Building(kind, _) if kind.is_of_a_quarry() => quarry::frame(kind),
+            Self::Building(kind, _) if hospital::models(kind).is_some() => hospital::frame(kind),
             Self::Building(kind, edition) => ministry_look::frame(kind, edition),
             _ => Vec::new(),
         }

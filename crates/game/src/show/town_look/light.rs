@@ -8,7 +8,7 @@ use benskin_sim::{
 };
 use bevy::prelude::*;
 
-use super::{Look, Part, Reach, quarry};
+use super::{Look, Part, Reach, hospital, quarry};
 use crate::{ministry_look, vehicle_look};
 
 /// The goods of a market show up to here, in metres.
@@ -20,8 +20,10 @@ impl Look {
     pub(crate) fn shows_from_afar(self) -> bool {
         !matches!(
             self,
-            Self::Building(BuildingKind::Display, _)
-                | Self::Lamp
+            Self::Building(
+                BuildingKind::Display | BuildingKind::SchoolBell | BuildingKind::Stretcher,
+                _,
+            ) | Self::Lamp
                 | Self::Beside(_)
                 | Self::Object(
                     ObjectKind::BrokenLamp
@@ -52,6 +54,7 @@ impl Look {
             Self::Object(ObjectKind::LargeTree) => [333, 108],
             Self::Object(ObjectKind::SmallTree) => [130, 72],
             Self::Object(ObjectKind::Bush) => [100, 36],
+            Self::Building(kind, _) if hospital::models(kind).is_some() => hospital::MOST,
             // This look replaces the whole one on the light levels: see `reach`.
             Self::Building(BuildingKind::Villa, 2..) => [560, 30],
             // The leaves of its gate are small parts.
@@ -149,6 +152,11 @@ impl Look {
                 Level::Strong => Reach { whole: 60.0, middle: 250.0 },
                 Level::Full => Reach { whole: 120.0, middle: 500.0 },
             };
+        }
+        if let Self::Building(kind, _) = self
+            && hospital::models(kind).is_some()
+        {
+            return hospital::reach(kind, level);
         }
         if matches!(self, Self::Building(..)) && self.textured().is_some() {
             return ministry_look::reach(level);

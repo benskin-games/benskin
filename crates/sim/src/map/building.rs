@@ -127,11 +127,35 @@ pub enum BuildingKind {
     Digger,
     /// An old wheel loader with gravel in its bucket.
     WheelLoader,
+    /// The main block of the hospital: four floors with galleries, and a tower with a green cross.
+    Hospital,
+    /// The way in for emergencies, under a wide roof where bikes and the ambulance stop.
+    Emergency,
+    /// A long low house of the hospital, with beds.
+    Ward,
+    /// Six metres of the covered way from one house of the hospital to the next.
+    Walkway,
+    /// The gate of the hospital, with the house of its guard.
+    HospitalGate,
+    /// A pharmacy with its green cross.
+    Pharmacy,
+    /// The lycée: two floors of classrooms behind galleries.
+    Lycee,
+    /// A row of three classrooms.
+    Classrooms,
+    /// The gate of the lycée, between two giant pencils.
+    LyceeGate,
+    /// The flag in the yard of a school.
+    FlagMast,
+    /// An old wheel rim that a pupil strikes for the break.
+    SchoolBell,
+    /// A bed on wheels that waits in front of the hospital.
+    Stretcher,
 }
 
 impl BuildingKind {
     /// Every kind.
-    pub const ALL: [Self; 59] = [
+    pub const ALL: [Self; 71] = [
         Self::House,
         Self::Villa,
         Self::Kitchen,
@@ -191,6 +215,18 @@ impl BuildingKind {
         Self::Boulders,
         Self::Digger,
         Self::WheelLoader,
+        Self::Hospital,
+        Self::Emergency,
+        Self::Ward,
+        Self::Walkway,
+        Self::HospitalGate,
+        Self::Pharmacy,
+        Self::Lycee,
+        Self::Classrooms,
+        Self::LyceeGate,
+        Self::FlagMast,
+        Self::SchoolBell,
+        Self::Stretcher,
     ];
 
     /// Its size along the street, across it, and its height, in metres: that of its model.
@@ -256,6 +292,28 @@ impl BuildingKind {
             Self::Boulders => (7.6, 4.8, 2.3),
             Self::Digger => (9.7, 2.9, 4.2),
             Self::WheelLoader => (8.1, 2.8, 3.4),
+            Self::Hospital => (39.2, 21.8, 22.4),
+            Self::Emergency => (19.0, 16.6, 6.6),
+            Self::Ward => (23.6, 12.2, 6.5),
+            Self::Walkway => (6.04, 3.04, 3.24),
+            Self::HospitalGate => (29.12, 3.8, 6.7),
+            Self::Pharmacy => (9.9, 10.2, 5.23),
+            Self::Lycee => (40.86, 12.68, 9.74),
+            Self::Classrooms => (26.66, 10.25, 4.64),
+            Self::LyceeGate => (22.58, 3.02, 6.56),
+            Self::FlagMast => (4.0, 4.04, 7.61),
+            Self::SchoolBell => (1.7, 0.34, 2.31),
+            Self::Stretcher => (2.01, 0.7, 1.8),
+        }
+    }
+
+    /// How far from it nobody parks, in metres. An ambulance or a crowd of pupils needs the room, on its
+    /// side of the street.
+    pub(super) fn free_around(self) -> f32 {
+        use BuildingKind::{Classrooms, Emergency, Hospital, HospitalGate, Lycee, LyceeGate};
+        match self {
+            Hospital | HospitalGate | Emergency | Lycee | LyceeGate | Classrooms => 12.0,
+            _ => 0.0,
         }
     }
 

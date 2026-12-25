@@ -300,6 +300,7 @@ impl Map {
         let leaves_a_way = |it: &Building| {
             // A bike that slips behind the goods must be able to come out again.
             let way = if it.kind == BuildingKind::Goods { BEHIND_GOODS } else { from_a_house };
+            let way = way.max(it.kind.free_around());
             !it.area.overlaps(area.grown(way))
         };
         let clear = area.grown(from_a_pole);

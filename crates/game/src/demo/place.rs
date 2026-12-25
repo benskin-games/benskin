@@ -38,6 +38,12 @@ pub(super) const UNITS: &[Unit] = &[
     unit("estate", "Villas along smooth streets", |_, scene| {
         scene.start = named(scene.region, PlaceKind::HousingEstate);
     }),
+    unit("hospital", "The large hospital, its gate and its pharmacies", |_, scene| {
+        scene.start = before(scene.region, |_| Some((1035.0, -280.0)));
+    }),
+    unit("lycee", "The lycée and its yard", |_, scene| {
+        scene.start = before(scene.region, |_| Some((905.0, -226.0)));
+    }),
     unit("scrapyard", "A yard with an open gate, to ride into", |_, scene| {
         scene.start = at_the_gate(scene.region, BuildingKind::Scrapyard);
     }),

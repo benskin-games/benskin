@@ -50,32 +50,22 @@ pub(super) fn raise(region: Region, places: &[Place], buildings: &mut Vec<Buildi
     }
 }
 
-/// Puts what the quarters have at one spot each.
+/// Puts what the quarters have at one spot each. These may stand wall to wall, as a covered way does
+/// between two houses.
 pub(super) fn raise_the_standing(region: Region, buildings: &mut Vec<Building>) {
-    // They may stand closer to each other than houses do, so none takes the place of another one.
-    let own: Vec<_> = layout::standing(region)
-        .map(|Standing { kind, at, towards }| {
-            clear(kind, at, towards, buildings);
-            building(kind, at, towards)
-        })
+    let standing: Vec<_> = layout::standing(region)
+        .map(|Standing { kind, at, towards }| building(kind, at, towards))
         .collect();
-    buildings.extend(own);
+    let around: Vec<_> = standing.iter().map(|it| it.area.grown(PASSAGE)).collect();
+    buildings.retain(|it| !around.iter().any(|&area| it.area.overlaps(area)));
+    buildings.extend(standing);
 }
 
 fn put(kind: BuildingKind, middle: (f32, f32), towards: (f32, f32), buildings: &mut Vec<Building>) {
-    clear(kind, middle, towards, buildings);
-    buildings.push(building(kind, middle, towards));
-}
-
-/// Takes away the houses where this will stand, and those less than a passage from it.
-fn clear(
-    kind: BuildingKind,
-    middle: (f32, f32),
-    towards: (f32, f32),
-    buildings: &mut Vec<Building>,
-) {
-    let around = building(kind, middle, towards).area.grown(PASSAGE);
+    let new = building(kind, middle, towards);
+    let around = new.area.grown(PASSAGE);
     buildings.retain(|it| !it.area.overlaps(around));
+    buildings.push(new);
 }
 
 fn building(kind: BuildingKind, middle: (f32, f32), towards: (f32, f32)) -> Building {

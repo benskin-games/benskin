@@ -12,6 +12,8 @@ bandit-shirt-disguised.glb           507f6dea86fd6a1aae857f26f735a875ee32c892  e
 bike-owner.glb                       507f6dea86fd6a1aae857f26f735a875ee32c892  a855338c536fde8245872b1d6846db567607e3189ca637e15755b2217145227d
 building-carved-poles.glb            bd6359477ff56a8d344b66485dc17d3d0dcec890  d5d958b82524feab7d95782bc10717b8a9d21600be2de245a1be2d091742873c
 building-council-hall.glb            bd6359477ff56a8d344b66485dc17d3d0dcec890  e5674c14a48191a98b9fcbbab31dd00f4023d459e5648b57aa8218a9d13ed0eb
+building-hospital.glb                d7e1ef01144adf17c3431e279fbbd4da99d1a7b5  c0b95556dc14edd72773c64ddb77d4987cc32e6a8e7f90e927ed189efeff8971
+building-lycee.glb                   d7e1ef01144adf17c3431e279fbbd4da99d1a7b5  98daeb2056b8febbe530eb8060154d407267c343bca37c6a642c7b24cd7bc856
 building-ministry-office-2.glb       bd6359477ff56a8d344b66485dc17d3d0dcec890  be561360cf3302ebd31fc91cf0db83d199318fab25df59e78f8c6fe06063ae90
 building-ministry-office.glb         bd6359477ff56a8d344b66485dc17d3d0dcec890  df86c4e551b4063aa00905ece54b5d0aefcfb49cd427510afac30ae4797837ce
 building-ministry-slab-2.glb         bd6359477ff56a8d344b66485dc17d3d0dcec890  8ebd9aef8a0f5b41bec0021b465019621b19d5fef5ddf50eb7ecfb0b0d6dd7fd

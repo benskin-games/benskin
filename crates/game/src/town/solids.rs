@@ -56,6 +56,15 @@ pub(crate) fn of(kind: BuildingKind, variant: u8, height: f32) -> Vec<Solid> {
             parts.extend(plans::OLD_BIKES.map(|(from, to)| old_bike(from.into(), to.into())));
             parts
         }
+        BuildingKind::LyceeGate => {
+            let leaf = open_leaf(Vec2::new(-2.68, -1.0), 2.6, 1.25);
+            let gate = plans::of(kind, variant).map(|plan| built(plan, height));
+            gate.into_iter().flatten().chain([leaf]).collect()
+        }
+        BuildingKind::Hospital => {
+            let house = plans::of(kind, variant).map(|plan| built(plan, height));
+            house.into_iter().flatten().chain(plans::RAMPS.into_iter().filter_map(ramp)).collect()
+        }
         BuildingKind::WaterTower => {
             const FLOOR: (Vec2, f32, f32) = (Vec2::new(-0.06, 0.0), 3.4, 0.35);
             let (middle, radius, top) = FLOOR;
@@ -114,6 +123,15 @@ fn floor([left, right, back, front, top]: Block) -> Option<Solid> {
     slab(&corners.map(|it| (it - aside(it), it + aside(it))), 0.0, top)
 }
 
+/// A ramp that goes down towards the front, from its top at the back.
+fn ramp([left, right, back, front, top]: Block) -> Option<Solid> {
+    let sides = [left, right].into_iter().flat_map(|x| {
+        [(back, top), (back, -FOOT), (front, 0.0), (front, -FOOT)].map(|(z, y)| Vec3::new(x, y, z))
+    });
+    let hull = Collider::convex_hull(&sides.collect::<Vec<_>>())?;
+    Some((Vec3::ZERO, Quat::IDENTITY, hull))
+}
+
 /// A flat top over these corners, with sides that go down to the second ones at this height, and from
 /// there straight into the earth.
 fn slab(corners: &[(Vec2, Vec2)], low: f32, top: f32) -> Option<Solid> {
@@ -144,6 +162,15 @@ fn old_bike(from: Vec2, to: Vec2) -> Solid {
     let (middle, along) = (from.midpoint(to), to - from);
     let shape = Collider::cuboid(along.length(), HIGH, THICK);
     (middle.extend(HIGH / 2.0).xzy(), Quat::from_rotation_y((-along.y).atan2(along.x)), shape)
+}
+
+/// A leaf of a gate that is open by this angle, as wide as this, from its hinge towards the front.
+fn open_leaf(hinge: Vec2, width: f32, angle: f32) -> Solid {
+    const THICK: f32 = 0.1;
+    const HIGH: f32 = 2.5;
+    let turn = Quat::from_rotation_y(-angle);
+    let middle = hinge.extend((HIGH - FOOT) / 2.0).xzy() + turn * Vec3::X * width / 2.0;
+    (middle, turn, Collider::cuboid(width, HIGH + FOOT, THICK))
 }
 
 /// The half-round hall, and the way under its arches: between its wall and its pillars.
