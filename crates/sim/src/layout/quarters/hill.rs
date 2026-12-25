@@ -1,9 +1,9 @@
 //! The hill, north of the old quarter: small houses on bases of stones, close to each other. One lane
 //! goes round half way up, others climb straight over the top, and the market is at the foot.
 
-use super::{Area, Point, Quarter, Rng, Zone, lane};
+use super::{Area, Point, Quarter, Rng, Standing, Zone, lane};
 use crate::{
-    map::{Hill, Layout, Life, Place, PlaceKind},
+    map::{BuildingKind, Hill, Layout, Life, Place, PlaceKind},
     soil::Soil,
 };
 
@@ -15,8 +15,10 @@ pub(crate) const HILLS: [Hill; 1] =
 /// Where the lanes meet on the top.
 const TOP: Point = (-268.0, -392.0);
 /// The two roofs of the market, on both sides of its street.
-pub(crate) const SHEDS: [(Point, Point); 2] =
-    [((-292.0, -582.0), (0.0, -1.0)), ((-250.0, -605.0), (0.0, 1.0))];
+pub(super) const STANDING: [Standing; 2] = [
+    Standing { kind: BuildingKind::MarketShed, at: (-292.0, -582.0), towards: (0.0, -1.0) },
+    Standing { kind: BuildingKind::MarketShed, at: (-250.0, -605.0), towards: (0.0, 1.0) },
+];
 
 /// The lanes on the slopes: narrow, dark and in a bad state.
 const CLIMBS: [&[Point]; 7] = [

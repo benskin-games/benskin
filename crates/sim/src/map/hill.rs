@@ -1,6 +1,6 @@
 //! The hills: the ground rises on them, and the streets climb with it.
 
-use super::{Area, Lot, Map};
+use super::{Area, BuildingKind, Lot, Map, Street};
 
 /// Where the ground under a house falls more than this, in metres, it needs a base of stones. The
 /// door of any other house would be under the ground.
@@ -49,8 +49,22 @@ impl Hill {
 }
 
 impl Map {
+    /// What stands beside the street from here on, in place of this kind: a house on a base of
+    /// stones where the hill is steep.
+    pub(super) fn kind_on_a_slope(
+        &self,
+        kind: BuildingKind,
+        street: &Street,
+        side: f32,
+        from: f32,
+    ) -> BuildingKind {
+        let (width, depth, _) = kind.size();
+        let lot = street.lot(side, from + width / 2.0, street.setback(), (width, depth));
+        if self.is_steep(&lot) { BuildingKind::HillHouse } else { kind }
+    }
+
     /// Whether a hill is too steep here for a house without a base of stones.
-    pub(super) fn is_steep(&self, lot: &Lot) -> bool {
+    fn is_steep(&self, lot: &Lot) -> bool {
         if self.hills.is_empty() {
             return false;
         }

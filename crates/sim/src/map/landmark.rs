@@ -1,8 +1,9 @@
 //! The landmarks of the neighbourhoods around the centre: each one shows from far away, so that a
 //! rider finds the way without the map.
 
+use crate::layout::{self, Standing};
+
 use super::{Building, BuildingKind, Lot, PASSAGE, Place, PlaceKind};
-use crate::layout;
 
 /// What stands at a place.
 struct Landmark {
@@ -29,16 +30,24 @@ fn landmark(place: PlaceKind) -> Option<Landmark> {
 /// Puts each landmark at its place. It takes the place of the houses there, so that all others stay
 /// where they are.
 pub(super) fn raise(places: &[Place], buildings: &mut Vec<Building>) {
-    let landmarks = places.iter().filter_map(|place| {
-        let Landmark { kind, beside, towards } = landmark(place.kind)?;
-        Some((kind, (place.at.0 + beside.0, place.at.1 + beside.1), towards))
-    });
-    let sheds = layout::SHEDS.map(|(middle, towards)| (BuildingKind::MarketShed, middle, towards));
-    for (kind, middle, towards) in landmarks.chain(sheds) {
-        let (width, depth, height) = kind.size();
-        let area = Lot::around(middle, (width / 2.0, depth / 2.0), (towards.1, -towards.0));
-        let around = area.grown(PASSAGE);
-        buildings.retain(|it| !it.area.overlaps(around));
-        buildings.push(Building { kind, area, height, towards, variant: 0 });
+    for place in places {
+        let Some(Landmark { kind, beside, towards }) = landmark(place.kind) else { continue };
+        let middle = (place.at.0 + beside.0, place.at.1 + beside.1);
+        put(kind, middle, towards, buildings);
     }
+}
+
+/// Puts what the quarters have at one spot each.
+pub(super) fn raise_the_standing(buildings: &mut Vec<Building>) {
+    for Standing { kind, at, towards } in layout::standing() {
+        put(kind, at, towards, buildings);
+    }
+}
+
+fn put(kind: BuildingKind, middle: (f32, f32), towards: (f32, f32), buildings: &mut Vec<Building>) {
+    let (width, depth, height) = kind.size();
+    let area = Lot::around(middle, (width / 2.0, depth / 2.0), (towards.1, -towards.0));
+    let around = area.grown(PASSAGE);
+    buildings.retain(|it| !it.area.overlaps(around));
+    buildings.push(Building { kind, area, height, towards, variant: 0 });
 }

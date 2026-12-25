@@ -1,6 +1,7 @@
 //! What stands beside the streets.
 
 use super::*;
+use crate::layout::{self, Standing};
 
 #[test]
 fn buildings_leave_the_streets_and_each_other_free() {
@@ -267,6 +268,21 @@ fn the_market_of_the_hill_has_its_two_roofs_beside_its_street() {
         place.kind == PlaceKind::SmallMarket && middles.iter().all(|&at| apart(at, place.at) < 30.0)
     };
     assert!(map.places.iter().any(is_near));
+}
+
+#[test]
+fn a_quarter_puts_its_own_buildings_and_fields_where_it_wants() {
+    let map = map();
+    let buildings = map.buildings();
+    for Standing { kind, at, .. } in layout::standing() {
+        assert!(buildings.iter().any(|it| it.kind == kind && it.area.middle() == at), "{kind:?}");
+    }
+    let objects = map.objects();
+    let (grown, planted) = (
+        layout::plants().filter(|plant| objects.contains(plant)).count(),
+        layout::plants().count(),
+    );
+    assert!(planted > 0 && grown * 2 > planted, "{grown} of {planted} plants have room");
 }
 
 #[test]
