@@ -73,7 +73,7 @@ for the dockers and heaps of goods between them.
 |---|---|---|
 | Road of the trucks, `z` = 440, then `x` = 1130 | 0.6 and 0.5 | The queue of trucks, the gate and the customs house |
 | Along the quay, `z` = 640 | 0.5 | Containers, and the high crane behind them |
-| Street of the dockers, `x` = 860 | 0.6 | Bars, shops and goods on the road |
+| Street of the dockers, `x` = 860 | 0.45 | Bars and food stands between the containers |
 | Between the containers, from 860, 440 to 1130, 640 | 0.05 | Shorter, dark, and full of holes |
 
 A bike rides through the open lane of the gate, into the yard. It also gets under both cranes. The list

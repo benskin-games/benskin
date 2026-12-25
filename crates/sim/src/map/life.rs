@@ -168,14 +168,14 @@ impl Life {
                 &[(StiltHouse, 11), (House, 4), (Kitchen, 2), (Shop, 1), (Bar, 1), (Rooms, 1)]
             }
             Self::Port => &[
-                (Containers, 9),
+                (Containers, 7),
                 (PortTruck, 3),
-                (DockerBar, 2),
+                (DockerBar, 3),
                 (PortGoods, 2),
                 (OpenContainer, 1),
                 (Logs, 1),
                 (ContainerLifter, 1),
-                (Kitchen, 1),
+                (Kitchen, 2),
             ],
             Self::Quiet | Self::OpenRoad => &[
                 (House, 10),
