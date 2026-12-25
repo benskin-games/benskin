@@ -145,9 +145,10 @@ fn two_bikes_that_meet_head_on_both_fall_and_both_ride_on() {
         app.update();
     }
     (0..2).for_each(|_| app.update());
-    // Both go on at once, and neither waits: they weigh the same, so they share their speed.
-    let speed = app.world().get::<LinearVelocity>(rider).unwrap().z;
-    assert!(speed < 0.0, "nothing pushes the other one: {speed} m/s");
+    // The hit turns the other one back at once. They may have swerved, so the push can go aside.
+    let away = app.world().get::<Knocked>(rider).unwrap().away;
+    let speed = app.world().get::<LinearVelocity>(rider).unwrap().dot(away);
+    assert!(speed > 1.0, "nothing pushes the other one: {speed} m/s");
     let way = ride(&mut app, 1.0);
     assert!(way.last().unwrap().2.is_some_and(|it| it.lies()), "the player does not lie");
     let other = app.world().get::<Knocked>(rider);
