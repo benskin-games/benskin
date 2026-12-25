@@ -39,6 +39,7 @@ use benskin::{
     theft::TheftPlugin,
     theft_view::TheftViewPlugin,
     town_view::TownViewPlugin,
+    travel_view::TravelViewPlugin,
     view::ViewPlugin,
     walking::WalkingPlugin,
     wares::WaresViewPlugin,
@@ -106,7 +107,7 @@ fn bench() -> Result<AppExit, Box<dyn std::error::Error>> {
             DriverViewPlugin,
             PassengerViewPlugin,
         ))
-        .add_plugins((KitViewPlugin, OnFootViewPlugin, YardsViewPlugin));
+        .add_plugins((KitViewPlugin, OnFootViewPlugin, TravelViewPlugin, YardsViewPlugin));
     } else {
         app.add_plugins((MinimalPlugins, LogPlugin::default(), TransformPlugin));
     }
