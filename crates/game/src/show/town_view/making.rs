@@ -14,6 +14,7 @@ use super::{
     copies::{Copy, light_copy, soup_of, stand_ins_of},
     far::{FromAfar, NextFar, Region, join, spawn},
     mipmaps::Shrinking,
+    pictures::Pictures,
 };
 use crate::{
     finish::{Finished, ROUND, TownPaint},
@@ -124,7 +125,7 @@ pub(super) fn read(
     files: Res<Files>,
     (scenes, nodes, shapes): Models,
     (meshes, materials): (Res<Assets<Mesh>>, Res<Assets<GltfMaterial>>),
-    images: Res<Assets<Image>>,
+    (images, mut pictures): (Res<Assets<Image>>, ResMut<Pictures>),
     (town, shape): (Res<Town>, Res<Shape>),
 ) {
     let is_settled = |file: &Handle<Gltf>| {
@@ -176,13 +177,17 @@ pub(super) fn read(
         let shape = shapes.get(scenes.get(file)?.meshes.first()?)?.primitives.first()?;
         materials.get(shape.material.as_ref()?)?.base_color_texture.clone()
     };
+    let mut shared_by = |file: &Handle<Gltf>| {
+        let name = scenes.get(file)?.named_materials.keys().next()?;
+        Some(pictures.wear(name, &images))
+    };
     let mut textured = HashMap::new();
     for look in Look::all() {
         let Some([whole, light]) = look.textured() else { continue };
         let (file, all) = (&files.0[whole], |_: &str| true);
         let open = |file| Some(join(file, &all)?.transformed_by(look.turned()));
         let opened = open(file).zip(open(&files.0[light]));
-        if let Some((meshes, texture)) = opened.zip(texture_of(file)) {
+        if let Some((meshes, texture)) = opened.zip(texture_of(file).or_else(|| shared_by(file))) {
             let rolling = rolling(file);
             textured.insert(look, Textured { meshes: meshes.into(), texture, rolling });
         } else {

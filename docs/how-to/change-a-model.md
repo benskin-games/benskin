@@ -17,3 +17,16 @@ repository and its tools, which include Blender.
 6. Run `just test`. It fails when a file and its line do not match.
 7. Run `just showroom --only <name>` and look at the pictures in `target/showroom`: see
    [the look of a model](../reference/model-look.md).
+
+## Let several models share one picture
+
+One picture for a whole quarter costs less memory than one in each model.
+
+1. In `benskin-assets`, name the picture in the field `material` of the recipe of each mesh. The model
+   then holds no picture, and its material has that name.
+2. Copy `NAME-1024.png` and `NAME-256.png` from `materials/` to `crates/game/assets/materials/`. The light
+   levels show the smaller one.
+3. Write a line for each in `SOURCES.txt` there, as for a model.
+4. Name the model and its light copy in `Look::textured`, in `crates/game/src/show/town_look.rs`.
+
+The game finds the picture by the name of the material and loads it once.
