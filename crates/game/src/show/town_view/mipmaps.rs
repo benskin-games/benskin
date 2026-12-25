@@ -27,9 +27,20 @@ pub(super) struct Shrinking {
 }
 
 impl Shrinking {
-    /// Once this picture is loaded, it gets its smaller copies.
+    /// Once this picture is loaded, it gets its smaller copies. One without a file is shared, and
+    /// `pictures.rs` fills it.
     pub(super) fn add(&mut self, picture: Handle<Image>) {
-        self.waiting.push((picture.clone(), picture));
+        if picture.path().is_some() {
+            self.waiting.push((picture.clone(), picture));
+        }
+    }
+
+    /// Once `loaded` is there, it takes the place of `shown`, with its smaller copies. An older one that
+    /// is still on its way does not.
+    pub(super) fn replace(&mut self, shown: Handle<Image>, loaded: Handle<Image>) {
+        self.waiting.retain(|it| it.1 != shown);
+        self.working.retain(|it| it.0 != shown);
+        self.waiting.push((loaded, shown));
     }
 }
 

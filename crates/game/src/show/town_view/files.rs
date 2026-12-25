@@ -13,6 +13,7 @@ use super::{
     Rolling,
     copies::light_copy,
     parts::{BEFORE, Models},
+    pictures::Pictures,
 };
 use crate::town_look::{Look, Part};
 
@@ -80,11 +81,12 @@ pub(super) fn are_settled(files: &Files, assets: &AssetServer) -> bool {
 pub(super) struct Shelf<'w> {
     models: Models<'w>,
     images: Res<'w, Assets<Image>>,
+    pictures: ResMut<'w, Pictures>,
 }
 
 impl Shelf<'_> {
     /// Takes what `look` needs out of its files. What is missing is left out, and the log says so.
-    pub(super) fn read(&self, look: Look, files: &Files) -> Raw {
+    pub(super) fn read(&mut self, look: Look, files: &Files) -> Raw {
         let file = |name: &str| files.iter().find(|it| it.0 == name).map(|it| &it.1);
         let mut raw = Raw::default();
         if let Some([whole, light]) = look.textured() {
@@ -119,11 +121,14 @@ impl Shelf<'_> {
         Some((mesh.clone(), self.images.get(material.base_color_texture.as_ref()?)?.clone()))
     }
 
-    fn textured(&self, whole: &Handle<Gltf>, light: &Handle<Gltf>) -> Option<RawTextured> {
+    /// A model without a picture of its own wears the one that its material is named after.
+    fn textured(&mut self, whole: &Handle<Gltf>, light: &Handle<Gltf>) -> Option<RawTextured> {
+        let own = self.models.paint_of(whole);
+        let shared = || Some(self.pictures.paint(self.models.named(whole)?, &self.images));
         Some(RawTextured {
             whole: self.models.join(whole, |_| true)?,
             light: self.models.join(light, |_| true)?,
-            paint: self.models.paint_of(whole)?,
+            paint: own.or_else(shared)?,
             rolling: self.models.rolling(whole, BEFORE[0]),
         })
     }
