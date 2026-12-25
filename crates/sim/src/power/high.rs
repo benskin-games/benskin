@@ -175,6 +175,8 @@ impl Around<'_> {
             && self.buildings.iter().all(|it| !it.area.overlaps(area))
             && self.vehicles.iter().all(|it| !it.area.overlaps(area))
             && self.objects.iter().all(|it| !post(it.at, it.kind.room()).overlaps(area))
+            // The slowest question comes last.
+            && self.map.waters.leaves(&area)
     }
 }
 
@@ -225,6 +227,14 @@ mod tests {
             let far = (other.at.0 - one.at.0).hypot(other.at.1 - one.at.1);
             assert!((SHORTEST..LONGEST + 45.0).contains(&far), "{far} m from {one:?} to {other:?}");
         }
+    }
+
+    #[test]
+    fn no_pylon_stands_in_a_river_or_on_its_bank() {
+        let map = Map::first(21);
+        let wet = |it: &&Pylon| !map.waters.leaves(&it.area());
+        let high = HighVoltage::of(&map);
+        assert_eq!(high.pylons.iter().find(wet), None);
     }
 
     #[test]

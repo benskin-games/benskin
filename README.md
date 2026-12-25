@@ -25,6 +25,7 @@ just play
 - [People of the town: what they do, and how many are out](docs/reference/townsfolk.md) (reference)
 - [The map: streets, their quality, and what exists around the bike](docs/reference/map.md) (reference)
 - [The town plan: the quarters, who builds which, and the other towns](docs/reference/town-plan.md) (reference)
+- [Rivers, the sea and bridges](docs/reference/water.md) (reference)
 - Drafts for the stores: [texts](docs/stores/texts.md), [Steam page](docs/stores/steam.md),
   [forms](docs/stores/forms.md) and [images](docs/stores/art.md) (reference)
 - [Decisions](docs/decisions/README.md) (explanation)

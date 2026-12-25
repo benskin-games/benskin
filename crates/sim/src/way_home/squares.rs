@@ -3,10 +3,15 @@
 use std::{cmp::Reverse, collections::BinaryHeap, ops::Range};
 
 use super::{BETWEEN_GOODS, FREE, ON_THE_ROAD, Place, THROUGH_A_WALL, Ways, length, minus};
-use crate::map::{Area, Lot};
+use crate::{
+    map::{Area, Lot},
+    water::Waters,
+};
 
 /// Side of a square of the ground, in metres. Someone goes from the middle of one to the next.
 pub(super) const SQUARE: f32 = 0.5;
+/// Further down than this, someone would slide into the water, in metres.
+const DOWN_THE_BANK: f32 = -0.15;
 
 /// A part of the ground, cut into squares, and what a metre of each one costs.
 pub(super) struct Squares {
@@ -32,7 +37,23 @@ impl Squares {
         for (lots, cost) in layers {
             lots.iter().for_each(|lot| squares.cover(lot, cost));
         }
+        squares.cover_the_water(&ways.waters, part);
         squares
+    }
+
+    /// Nobody walks down a steep bank or through a river: people take the bridge.
+    fn cover_the_water(&mut self, waters: &Waters, part: &Area) {
+        let ((x, z), (across, along)) = (part.middle(), part.size());
+        if !waters.is_near(x, z, across.hypot(along) / 2.0) {
+            return;
+        }
+        let waters = waters.within(part);
+        for square in 0..self.costs.len() {
+            let (x, z) = self.middle(square);
+            if waters.bed(x, z) < DOWN_THE_BANK && waters.bridge_at(x, z).is_none() {
+                self.costs[square] = THROUGH_A_WALL;
+            }
+        }
     }
 
     /// Gives this cost to every square whose middle is in the lot.

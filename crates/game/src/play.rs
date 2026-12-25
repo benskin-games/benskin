@@ -11,6 +11,7 @@ pub mod chase;
 pub mod client;
 pub mod crossing;
 pub mod daylight;
+pub mod deep_water;
 pub mod edge;
 pub mod fallen_poles;
 pub mod floored;

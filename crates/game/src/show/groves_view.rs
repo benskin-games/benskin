@@ -211,21 +211,24 @@ fn copses(
     let mut share = 1.0;
     loop {
         let copses = up_to(share, groves, relief, pieces, at, from);
-        if in_view(&copses) <= most || share * CLOSER < CLOSEST {
+        if in_view(from.0, &copses) <= most || share * CLOSER < CLOSEST {
             return (copses, share);
         }
         share *= CLOSER;
     }
 }
 
-/// The triangles that a camera sees in the direction with most of them: the part with a shadow, and
-/// half of the others at most, with the parts that the edge of the picture cuts.
-fn in_view(copses: &[Copse]) -> usize {
+/// The triangles to draw for a camera that looks in the direction with most of them: the part with a
+/// shadow, once more for each step of the shadows, and half of the others at most, with the parts that
+/// the edge of the picture cuts.
+fn in_view(level: Level, copses: &[Copse]) -> usize {
     let each: Vec<usize> = copses.iter().map(Copse::triangles).collect();
     let Some((near, far)) = each.split_first() else { return 0 };
     let half = (far.len().div_ceil(2) + 1).min(far.len());
     let seen = |first| (0..half).map(|it| far[(first + it) % far.len()]).sum();
-    near + (0..far.len()).map(seen).fold(0, usize::max)
+    let settings = level.settings();
+    let shadows = if settings.shadows { settings.cascades } else { 0 };
+    near * (1 + shadows) + (0..far.len()).map(seen).fold(0, usize::max)
 }
 
 fn up_to(
@@ -254,9 +257,6 @@ fn up_to(
             Vec3::new(away.x, height, away.y)
         };
         let part_of = |away: Vec2| {
-            if away.length() < reach.shadows {
-                return 0;
-            }
             let turn = away.to_angle() / TAU + 0.5;
             1 + (turn * f32::from(reach.parts)) as usize % usize::from(reach.parts)
         };
@@ -276,16 +276,18 @@ fn up_to(
                 }
             }
         }
-        let mut plant = |plants: Vec<grove::Plant>, steps: &[(f32, Seen)]| {
+        // Only trees throw a shadow: each one draws its plant again.
+        let mut plant = |plants: Vec<grove::Plant>, steps: &[(f32, Seen)], shadows: f32| {
             for plant in plants {
                 let away = Vec2::from(plant.at) - at;
                 let Some(seen) = seen_at(steps, away.length() / share) else { continue };
-                copses[part_of(away)].add(&plant, foot(away), seen, nursery);
+                let part = if away.length() < shadows { 0 } else { part_of(away) };
+                copses[part].add(&plant, foot(away), seen, nursery);
             }
         };
-        plant(groves.trees(&area), reach.trees);
+        plant(groves.trees(&area), reach.trees, reach.shadows);
         if away < end(reach.bushes) {
-            plant(groves.low_plants(&area), reach.bushes);
+            plant(groves.low_plants(&area), reach.bushes, 0.0);
         }
     }
     copses

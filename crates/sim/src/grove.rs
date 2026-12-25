@@ -16,7 +16,8 @@ use crate::{
     power::{Network, high::Pylon},
     region::RegionKind,
     relief::noise,
-    verge::LAWN,
+    verge::{BEACH, LAWN},
+    water::Waters,
 };
 
 /// Side of a square that has one tree or none, and of one that has one low plant or none.
@@ -33,6 +34,8 @@ const FROM_THE_BORDER: f32 = 2.2;
 const BELT: (f32, f32) = (13.0, 24.0);
 /// Free ground around a trunk that stands there already.
 const BESIDE_A_TRUNK: f32 = 2.2;
+/// From the top of a bank to a trunk or to high grass.
+const BESIDE_A_BANK: f32 = 0.8;
 /// Free ground around the way of a shortcut, and around the middle of a market.
 const BESIDE_A_WAY: f32 = 1.2;
 const AROUND_A_MARKET: f32 = 22.0;
@@ -129,6 +132,8 @@ pub struct Groves {
     planted: Vec<(f32, f32)>,
     /// Ground that stays free.
     free: Vec<Lot>,
+    /// Nothing grows in them or on a beach.
+    waters: Waters,
 }
 
 impl Groves {
@@ -176,6 +181,7 @@ impl Groves {
                 .chain(doors)
                 .chain(stadium)
                 .collect(),
+            waters: map.waters.clone(),
         }
     }
 
@@ -200,6 +206,7 @@ impl Groves {
             houses: some(&self.houses),
             planted: self.planted.iter().filter(|it| near.contains(it.0, it.1)).copied().collect(),
             free: some(&self.free),
+            waters: self.waters.within(&near),
         }
     }
 
@@ -238,6 +245,13 @@ impl Groves {
         }
         for border in &self.border {
             high = high.min(beside(GRASS_BESIDE_THE_BORDER, border.distance(x, z)));
+        }
+        // The question about the water is slow.
+        if high > 0.0 && self.waters.is_near(x, z, BEACH.1) {
+            high = high.min(beside(BEACH, -self.waters.out_at_sea(x, z)));
+            if self.waters.is_near(x, z, BESIDE_A_BANK) {
+                high = 0.0;
+            }
         }
         if high == 0.0 {
             return 0.0;
@@ -343,6 +357,7 @@ impl Groves {
             && self.solid.iter().chain(&self.cables).all(|it| it.distance(x, z) > spread)
             && self.free.iter().all(|it| it.distance(x, z) > 0.4)
             && self.planted.iter().all(|at| (at.0 - x).hypot(at.1 - z) > BESIDE_A_TRUNK)
+            && !self.waters.is_near(x, z, BESIDE_A_BANK)
     }
 }
 
