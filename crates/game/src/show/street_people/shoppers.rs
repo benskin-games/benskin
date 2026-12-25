@@ -215,10 +215,12 @@ fn facing(looks: Vec2) -> Quat {
     Quat::from_rotation_y(f32::atan2(looks.x, looks.y))
 }
 
+type OnlyTheBike = (With<Bike>, Without<Shops>);
+
 /// They go from heap to heap. When a bike comes, they stop and step closer to the goods.
 fn stroll(
     (time, shape, footing): (Res<Time>, Res<Shape>, Footing),
-    bike: Single<(&Transform, &Driven), (With<Bike>, Without<Shops>)>,
+    bike: Single<(&Transform, &Driven), OnlyTheBike>,
     mut people: Query<(&mut Shops, &mut Transform)>,
 ) {
     let seconds = time.delta_secs();
