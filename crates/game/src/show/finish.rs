@@ -58,6 +58,8 @@ pub(crate) enum Stuff {
     Boards = 10,
     /// A pane of glass.
     Glass = 11,
+    /// The galvanised steel of a pole.
+    Steel = 12,
 }
 
 /// What the player chose of the detail of the models. The level of the picture decides what is `None`.
