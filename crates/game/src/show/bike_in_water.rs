@@ -33,11 +33,9 @@ type WithoutACopy = (With<Joined>, Without<Mirrored>, Without<WaterCopy>);
 pub(crate) fn show(
     mut commands: Commands,
     (mirror, groups): (Option<Res<Mirror>>, Res<Groups>),
-    mut light: Local<Option<Handle<Gltf>>>,
-    assets: Res<AssetServer>,
+    (mut light, assets): (Local<Option<Handle<Gltf>>>, Res<AssetServer>),
     (files, nodes, shapes): Files,
-    mut meshes: ResMut<Assets<Mesh>>,
-    mut poses: ResMut<Assets<SkinnedMeshInverseBindposes>>,
+    (mut meshes, mut poses): (ResMut<Assets<Mesh>>, ResMut<Assets<SkinnedMeshInverseBindposes>>),
     (names, parents): (Query<&Name>, Query<&ChildOf>),
     whole: Query<Entity, WithoutACopy>,
 ) {
