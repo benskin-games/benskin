@@ -7,7 +7,7 @@ use crate::{
 };
 
 /// Its ground.
-const AREA: Area = Area { low: (-510.0, -620.0), high: (-30.0, -200.0) };
+const AREA: Area = Area { low: (-510.0, -620.0), high: (-110.0, -200.0) };
 /// The part where nobody planned the lanes.
 const LANES: Area = Area { low: (-510.0, -620.0), high: (-190.0, -200.0) };
 /// Where these lanes start: on the road over the hill, and on the boulevard.

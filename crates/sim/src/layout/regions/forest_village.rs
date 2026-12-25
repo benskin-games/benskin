@@ -9,8 +9,8 @@ use crate::{
     layout::{aside, dot, length, minus},
     map::Layout,
     region::Gate,
-    river::{Bridge, River, Rivers},
     soil::Soil,
+    water::{River, Waters},
 };
 
 /// The whole forest.
@@ -95,8 +95,11 @@ const RIVER: [Point; 18] = [
 /// A smaller one that flows into it from the east.
 const STREAM: [Point; 5] =
     [(985.0, 250.0), (780.0, 235.0), (600.0, 270.0), (480.0, 250.0), (380.0, 250.0)];
-/// Half the width of the beds of the two.
-const BEDS: (f32, f32) = (5.0, 2.5);
+/// Half the width of the water, its depth, and the width of each bank. Nobody can ride through the
+/// river.
+const RIVER_IS: (f32, f32, f32) = (5.0, 2.4, 3.2);
+/// The same for the stream. A bike can.
+const STREAM_IS: (f32, f32, f32) = (1.5, 0.4, 2.6);
 
 /// The group where the path to the other towns starts, and the end of that path.
 const WAY_OUT: (usize, Point) = (18, (-60.0, 965.0));
@@ -107,8 +110,8 @@ const YARD: f32 = 44.0;
 const BENDS_EVERY: f32 = 52.0;
 /// How far a bend lies beside the straight way, at most.
 const BENDS_BY: f32 = 22.0;
-/// How far a path goes straight on, before a bridge and after it.
-const BEFORE_A_BRIDGE: f32 = 10.0;
+/// How far a path goes straight on, on both sides of the middle of a river.
+const BESIDE_A_RIVER: f32 = 19.2;
 /// The state of the paths: nobody repairs them, but nothing heavy uses them.
 const QUALITY: f32 = 0.35;
 
@@ -117,7 +120,7 @@ pub(super) fn plan(seed: u32) -> Plan {
     let rivers = rivers();
     let mut lanes = Vec::new();
     for ends in PATHS.map(|(from, to)| (HAMLETS[from], HAMLETS[to])) {
-        lanes.push(path(ends, &rivers.rivers, &mut rng));
+        lanes.push(path(ends, &rivers, &mut rng));
     }
     let (from, end) = WAY_OUT;
     let out = [HAMLETS[from], towards(HAMLETS[from], end, YARD), end];
@@ -135,21 +138,31 @@ pub(super) fn plan(seed: u32) -> Plan {
     }
 }
 
-/// The rivers, and a bridge wherever a path needs one.
-pub(super) fn rivers() -> Rivers {
-    let (wide, narrow) = BEDS;
-    let rivers = vec![
-        River { points: RIVER.to_vec(), half_width: wide },
-        River { points: STREAM.to_vec(), half_width: narrow },
-    ];
-    let bridges = PATHS.iter().filter_map(|&(from, to)| over(&rivers, HAMLETS[from], HAMLETS[to]));
-    let bridges = bridges.collect();
-    Rivers { rivers, bridges }
+fn rivers() -> [River; 2] {
+    [(&RIVER[..], RIVER_IS), (&STREAM[..], STREAM_IS)]
+        .map(|(points, (half_width, depth, bank))| River::through(points, half_width, depth, bank))
 }
 
-/// The bridge on the way between two groups. No way crosses more than one river.
-fn over(rivers: &[River], from: Point, to: Point) -> Option<Bridge> {
-    rivers.iter().find_map(|river| river.crossed_by(from, to))
+/// The rivers, and a bridge wherever one of these paths crosses them.
+pub(super) fn waters(streets: &[Street]) -> Waters {
+    Waters::new(rivers().to_vec(), &[]).with_bridges(streets, &[])
+}
+
+/// Where the straight way between two groups crosses a river first, and the direction straight
+/// across the river there. No way crosses more than one river.
+fn over(rivers: &[River], from: Point, to: Point) -> Option<(Point, Point)> {
+    let way = minus(to, from);
+    let mut parts = rivers.iter().flat_map(|river| river.points().windows(2));
+    parts.find_map(|ends| {
+        let (gap, flow) = (minus(ends[0], from), minus(ends[1], ends[0]));
+        let turn = way.0 * flow.1 - way.1 * flow.0;
+        let on_the_way = (gap.0 * flow.1 - gap.1 * flow.0) / turn;
+        let on_the_river = (gap.0 * way.1 - gap.1 * way.0) / turn;
+        let both = (0.0..1.0).contains(&on_the_way) && (0.0..1.0).contains(&on_the_river);
+        let long = length(flow).copysign(turn);
+        let at = (from.0 + way.0 * on_the_way, from.1 + way.1 * on_the_way);
+        both.then_some((at, (flow.1 / long, -flow.0 / long)))
+    })
 }
 
 fn piece(from: Point, to: Point, life: Life) -> Street {
@@ -167,12 +180,11 @@ fn towards(from: Point, to: Point, metres: f32) -> Point {
 fn path((from, to): (Point, Point), rivers: &[River], rng: &mut Rng) -> Vec<Street> {
     let (leaves, comes) = (towards(from, to, YARD), towards(to, from, YARD));
     let mut points = vec![leaves];
-    if let Some(bridge) = over(rivers, from, to) {
-        let [near, far] = bridge.ends();
-        let straight = bridge.half_length + BEFORE_A_BRIDGE;
-        let (before, after) = (bridge.point(-straight), bridge.point(straight));
+    if let Some(((x, z), ahead)) = over(rivers, from, to) {
+        let place = |along: f32| (x + ahead.0 * along, z + ahead.1 * along);
+        let (before, after) = (place(-BESIDE_A_RIVER), place(BESIDE_A_RIVER));
         points.extend(winding(leaves, before, rng));
-        points.extend([before, near, far, after]);
+        points.extend([before, after]);
         points.extend(winding(after, comes, rng));
     } else {
         points.extend(winding(leaves, comes, rng));

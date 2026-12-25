@@ -7,10 +7,10 @@
 use crate::{
     layout,
     region::{Gate, Region},
-    river::Rivers,
     runaway::Bounds,
     shortcut::{self, Shortcut},
     soil::{Soil, Soils},
+    water::Waters,
 };
 
 mod area;
@@ -152,14 +152,14 @@ pub struct Map {
     pub bumps: Vec<SpeedBump>,
     /// The ways between two streets that are not streets, through yards and a veranda.
     pub shortcuts: Vec<Shortcut>,
-    /// The rivers, and the bridges over them.
-    pub rivers: Rivers,
     /// Where a road goes on to another map.
     pub gates: Vec<Gate>,
     /// Where a driver deposits money, if anywhere. It looks towards the lowest `x`.
     pub kiosk: Option<(f32, f32)>,
     /// Where a driver repairs the bike, if anywhere. It looks towards the highest `x`.
     pub workshop: Option<(f32, f32)>,
+    /// The rivers, the sea and the bridges.
+    pub waters: Waters,
 }
 
 /// Half the width of the ground on the two sides of the main street and of the road out.
@@ -192,6 +192,7 @@ impl Map {
             Place { kind: PlaceKind::PoliceCheck, at: (0.0, -470.0) },
         ];
         places.extend(layout::places(seed));
+        let waters = layout::waters(&streets).on(ground.iter().flat_map(Area::squares));
         let mut map = Self {
             region: Region::LargeTown,
             seed,
@@ -230,10 +231,10 @@ impl Map {
                 laid(760.0, -590.0, false),
             ],
             shortcuts: Vec::new(),
-            rivers: Rivers::default(),
             gates: vec![layout::gate()],
             kiosk: Some(KIOSK),
             workshop: Some(WORKSHOP),
+            waters,
         };
         // They go where the houses leave room.
         map.shortcuts = shortcut::places::find(&map);
@@ -243,7 +244,9 @@ impl Map {
     /// Where each kind of earth lies. Outside the neighbourhoods, the nearest one goes on.
     #[must_use]
     pub fn soils(&self) -> Soils {
-        Soils::new(self.zones.iter().map(|zone| (zone.area, zone.soil)))
+        let zones = self.zones.iter().map(|zone| (zone.area, zone.soil));
+        let has_a_beach = !self.waters.shore().is_empty();
+        Soils::new(zones.chain(has_a_beach.then_some((layout::BEACH, Soil::CoastSand))))
     }
 
     /// The large power lines, each from its source to its end. The first ones start at the power

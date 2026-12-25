@@ -5,7 +5,7 @@
 
 use crate::{
     map::{Area, BumpKind, Map, STRIP, SpeedBump, Street, WORN, quality, smooth},
-    river::Rivers,
+    water::{Bridge, Waters},
 };
 
 mod hole;
@@ -124,7 +124,7 @@ pub struct Relief {
     streets: Vec<Street>,
     /// Whether this is a part of a map, where a place far from every street is a level yard.
     has_streets: bool,
-    rivers: Rivers,
+    waters: Waters,
 }
 
 impl Relief {
@@ -145,7 +145,7 @@ impl Relief {
     pub fn of(map: &Map) -> Self {
         Self {
             streets: map.streets.clone(),
-            rivers: map.rivers.clone(),
+            waters: map.waters.clone(),
             ..Self::uneven(map.seed, map.bumps.clone())
         }
     }
@@ -167,6 +167,7 @@ impl Relief {
             holes,
             streets: self.streets.iter().filter(near).copied().collect(),
             has_streets: self.has_streets || !self.streets.is_empty(),
+            waters: self.waters.within(&asked),
             ..self.clone()
         }
     }
@@ -177,11 +178,14 @@ impl Relief {
         Self { holes, ..self }
     }
 
-    /// Height of the ground.
+    /// Height of what one stands on: the ground, or a bridge over it.
     #[must_use]
     pub fn height(&self, x: f32, z: f32) -> f32 {
-        let holes = self.holes.iter().map(|hole| hole.drop(x, z)).sum::<f32>();
-        self.rim(x, z) - holes - self.rivers.drop(x, z)
+        if self.waters.bridge_at(x, z).is_some() {
+            return Bridge::HEIGHT;
+        }
+        self.waters.bed(x, z) + self.rim(x, z)
+            - self.holes.iter().map(|hole| hole.drop(x, z)).sum::<f32>()
     }
 
     /// Height the ground would have without its holes: at the centre of a hole, that of its rim.
@@ -306,9 +310,8 @@ impl Relief {
             let (across, along) = bump.locate(x, z);
             smooth(level, rough, along.max(across - LEVEL_BESIDE_A_BUMP))
         });
-        let to_a_bridge = self.rivers.to_a_bridge(x, z);
-        let share = share.fold(smooth(level, rough, to_a_bridge), f32::min);
-        let share = share.min(self.flatter_at_the_ends(x, z));
+        let share = share.fold(self.flatter_at_the_ends(x, z), f32::min);
+        let share = share * self.waters.unevenness(x, z);
         let swell = SWELL_HEIGHT * noise(seed, x / SWELL_LENGTH, z / SWELL_LENGTH);
         let bumps = ROUGH_HEIGHT * noise(seed ^ 0x17, x / ROUGH_LENGTH, z / ROUGH_LENGTH);
         let quality = self.quality(x, z);

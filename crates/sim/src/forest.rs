@@ -7,7 +7,7 @@ use fastrand::Rng;
 use crate::{
     map::{Area, Life, Lot, Map, Street, smooth},
     region::RegionKind,
-    river::Rivers,
+    water::Waters,
 };
 
 /// Side of a square that has one tree or none.
@@ -88,7 +88,7 @@ pub struct Forest {
     streets: Vec<Street>,
     built: Vec<Lot>,
     plants: Vec<(f32, f32)>,
-    rivers: Rivers,
+    waters: Waters,
 }
 
 impl Forest {
@@ -102,7 +102,7 @@ impl Forest {
             streets: map.streets.clone(),
             built: map.buildings().into_iter().map(|it| it.area).collect(),
             plants: map.objects().into_iter().map(|it| it.at).collect(),
-            rivers: map.rivers.clone(),
+            waters: map.waters.clone(),
         })
     }
 
@@ -117,7 +117,7 @@ impl Forest {
             streets: streets.copied().collect(),
             built: self.built.iter().filter(|it| it.overlaps(near)).copied().collect(),
             plants: self.plants.iter().filter(|it| near.contains(it.0, it.1)).copied().collect(),
-            rivers: self.rivers.clone(),
+            waters: self.waters.within(&near),
         }
     }
 
@@ -148,17 +148,18 @@ impl Forest {
             })
             && self.built.iter().all(|it| it.distance(x, z) - trunk > BESIDE_A_HOUSE)
             && self.plants.iter().all(|at| (at.0 - x).hypot(at.1 - z) - trunk > BESIDE_A_PLANT)
-            && !self.rivers.is_near(x, z, trunk)
+            && !self.waters.is_near(x, z, trunk)
     }
 
     /// How thick and high the grass and the bushes are, from 0 for free ground to 1.
     #[must_use]
     pub fn undergrowth(&self, x: f32, z: f32) -> f32 {
-        if !self.area.contains(x, z) || self.rivers.depth(x, z) > 0.0 {
+        if !self.area.contains(x, z) || self.waters.depth(x, z) > 0.0 {
             return 0.0;
         }
         let beside = |(from, to): (f32, f32), away: f32| smooth(from, to, away);
-        let mut thick = beside((0.3, 1.5), self.rivers.to_a_bridge(x, z));
+        let bridges = self.waters.bridges.iter().map(|it| it.area().distance(x, z));
+        let mut thick = beside((0.2, 1.2), bridges.fold(f32::MAX, f32::min));
         for street in &self.streets {
             let place = street.locate(x, z);
             let away = place.across.abs().max(place.beyond);
@@ -180,12 +181,8 @@ impl Forest {
             let wide = if is_yard(street) { BESIDE_A_YARD } else { 0.0 };
             1.0 - smooth(from + wide, to + wide, place.across.abs().max(place.beyond))
         });
-        let banks = self
-            .rivers
-            .rivers
-            .iter()
-            .map(|river| 1.0 - smooth(river.reach(), river.reach() + to, river.distance(x, z)));
-        ways.chain(banks).fold(0.0, f32::max)
+        let is_on_a_bank = self.waters.is_near(x, z, from);
+        ways.fold(if is_on_a_bank { 1.0 } else { 0.0 }, f32::max)
     }
 }
 
@@ -247,7 +244,7 @@ mod tests {
                 assert!(place.across.abs().max(place.beyond) > 2.0, "{tree:?}");
             }
         }
-        assert!(trees.iter().all(|it| map.rivers.drop(it.at.0, it.at.1) == 0.0));
+        assert!(trees.iter().all(|it| map.waters.bed(it.at.0, it.at.1) == 0.0));
     }
 
     #[test]
@@ -272,8 +269,8 @@ mod tests {
                 forest.undergrowth(x, z)
             };
             assert_eq!((grass(0.0), grass(0.5), grass(-0.5)), (0.0, 0.0, 0.0));
-            let is_wet =
-                map.rivers.is_near(path.point(middle, 0.0).0, path.point(middle, 0.0).1, 3.0);
+            let (x, z) = path.point(middle, 0.0);
+            let is_wet = map.waters.is_near(x, z, 3.0);
             assert!(is_wet || (grass(2.0) > 0.9 && grass(-2.0) > 0.9));
         }
     }

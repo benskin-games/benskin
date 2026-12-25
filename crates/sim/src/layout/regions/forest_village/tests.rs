@@ -3,6 +3,7 @@ use crate::{
     map::{HALF_PATH, Map},
     relief::Relief,
     spots::Places,
+    water::{Bridge, BridgeKind},
 };
 
 /// How fast a careful driver rides on a path, in metres per second.
@@ -49,12 +50,17 @@ fn no_car_and_no_officer_comes_there() {
 #[test]
 fn a_path_meets_a_river_only_at_its_bridge() {
     let map = village();
-    assert_eq!(map.rivers.bridges.len(), 7);
+    assert_eq!(map.waters.bridges.len(), 7);
+    for bridge in &map.waters.bridges {
+        assert_eq!(bridge.kind, BridgeKind::Wood);
+        assert!(bridge.half_width < 1.0, "{bridge:?}");
+        assert!(Bridge::HALF_LENGTHS.contains(&bridge.half_length), "{bridge:?}");
+    }
     for street in &map.streets {
         for step in 0..=20u8 {
             let (x, z) = street.point(street.length() * f32::from(step) / 20.0, 0.0);
-            let is_dry = map.rivers.drop(x, z) == 0.0;
-            assert!(is_dry || map.rivers.to_a_bridge(x, z) < 0.01, "a ford at {x}, {z}");
+            let is_dry = map.waters.bed(x, z) == 0.0;
+            assert!(is_dry || map.waters.bridge_at(x, z).is_some(), "a ford at {x}, {z}");
         }
     }
 }

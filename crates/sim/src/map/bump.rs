@@ -5,6 +5,8 @@ use fastrand::Rng;
 use super::{Area, Map};
 use crate::hazard::Source;
 
+/// No hole of a street is closer than this to a river or its bridge, in metres.
+const NO_HOLE: f32 = 12.0;
 /// How far beside the middle of a road its holes lie, at most, as a share of half its width.
 const PITS: f32 = 0.45;
 
@@ -106,7 +108,7 @@ impl Map {
                 let at = street.point(along, across);
                 let near = |other: &(f32, f32)| (other.0 - at.0).hypot(other.1 - at.1) < 12.0;
                 let free = !crossings.iter().any(near)
-                    && !self.rivers.is_near(at.0, at.1, 3.0)
+                    && !self.waters.is_near(at.0, at.1, NO_HOLE)
                     && skipped.iter().all(|area| !area.contains(at.0, at.1));
                 if dug && free {
                     pits.push(Pit { at, water });
