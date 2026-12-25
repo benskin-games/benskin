@@ -33,7 +33,7 @@ pub(crate) use files::Models;
 pub use model::Model;
 pub(crate) use model::{
     ANGER, CARRIED, CATCH_BREATH, DRINK, KNEEL, MEND, Movement, PAY, RIDE, SIT, SIT_ORDER, STEER,
-    STOP_ORDER, WALLOW, ZEBU,
+    STOP_ORDER, WAIT, WALLOW, ZEBU,
 };
 pub use stepping::Going;
 pub(crate) use stepping::{Rolls, looking};

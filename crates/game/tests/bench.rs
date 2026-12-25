@@ -32,9 +32,14 @@ fn ride(seed: u64, seconds: u64, frame_ms: u64) -> Result<Ride> {
         ..default()
     };
     let mut app = App::new();
-    app.add_plugins((MinimalPlugins, TransformPlugin, SimulationPlugin, RidePlugin { seed }))
-        .add_plugins(BenchPlugin::new(options)?)
-        .insert_resource(TimeUpdateStrategy::ManualDuration(Duration::from_millis(frame_ms)));
+    app.add_plugins((
+        MinimalPlugins,
+        TransformPlugin,
+        SimulationPlugin,
+        RidePlugin { seed, ..default() },
+    ))
+    .add_plugins(BenchPlugin::new(options)?)
+    .insert_resource(TimeUpdateStrategy::ManualDuration(Duration::from_millis(frame_ms)));
     app.finish();
     app.cleanup();
 
