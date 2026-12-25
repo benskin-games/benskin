@@ -20,6 +20,7 @@ use crate::{
     crossing::Scared,
     ground::Town,
     hazard::Puddle,
+    kick::KickLanded,
     noise::{Clash, Noise},
     parts::PartBroke,
     riders::{Touched, Waving},
@@ -66,12 +67,13 @@ impl Plugin for RideSoundsPlugin {
             .add_message::<Noise>()
             .add_message::<Clash>()
             .add_message::<Bitten>()
+            .add_message::<KickLanded>()
             .add_message::<Robbed>()
             .add_message::<News>()
             .add_systems(FixedUpdate, (hits, splash).after(bike::drive))
             .add_systems(
                 Update,
-                (breaks, voices, calls, thief, dogs, (noises, clashes).after(dogs), growl)
+                (breaks, voices, calls, thief, dogs, (noises, clashes).after(dogs), growl, kicks)
                     .before(super::play),
             );
     }
@@ -174,6 +176,15 @@ fn clashes(mut clashes: MessageReader<Clash>, mut heard: MessageWriter<Heard>) {
             );
         }
     }
+}
+
+/// A shoe on fur: soft and deep.
+fn kicks(mut landed: MessageReader<KickLanded>, mut heard: MessageWriter<Heard>) {
+    heard.write_batch(
+        landed
+            .read()
+            .map(|kick| Heard::from(Sound::HitLight, kick.at).with_strength(0.45).with_pitch(0.7)),
+    );
 }
 
 /// The files that play together for a crash: how strong and how high each one is.

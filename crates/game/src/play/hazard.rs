@@ -157,6 +157,11 @@ fn bump_goat(
     }
 }
 
+/// What a goat gets that is thrown this way: it lies there, and then runs until it is off the street.
+pub(crate) fn knocked_over(thrown: Vec3, lying: Lying) -> impl Bundle {
+    (Running { away: 1.0_f32.copysign(thrown.x) }, Floored { seconds: 0.0, thrown, lying })
+}
+
 type Fallen = (
     Entity,
     &'static Transform,

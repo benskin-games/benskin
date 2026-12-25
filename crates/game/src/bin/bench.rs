@@ -24,6 +24,7 @@ use benskin::{
     daylight,
     driver_view::DriverViewPlugin,
     floored_view::FlooredViewPlugin,
+    kick_view::KickViewPlugin,
     kit_view::KitViewPlugin,
     on_foot_view::OnFootViewPlugin,
     onlookers::OnlookersPlugin,
@@ -114,7 +115,13 @@ fn bench() -> Result<AppExit, Box<dyn std::error::Error>> {
             DriverViewPlugin,
             PassengerViewPlugin,
         ))
-        .add_plugins((KitViewPlugin, OnFootViewPlugin, PolesViewPlugin, YardsViewPlugin))
+        .add_plugins((
+            KitViewPlugin,
+            KickViewPlugin,
+            OnFootViewPlugin,
+            PolesViewPlugin,
+            YardsViewPlugin,
+        ))
         .insert_resource(camera.unwrap_or_default());
     } else {
         app.add_plugins((MinimalPlugins, LogPlugin::default(), TransformPlugin));

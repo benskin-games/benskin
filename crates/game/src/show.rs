@@ -27,6 +27,7 @@ pub(crate) mod glow;
 pub(crate) mod ground_look;
 pub(crate) mod ground_photos;
 pub mod hud;
+pub mod kick_view;
 pub mod kit_view;
 pub mod lamp_button;
 pub mod lamps;

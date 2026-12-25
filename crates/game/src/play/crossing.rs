@@ -8,6 +8,7 @@ use avian3d::prelude::*;
 use benskin_sim::{
     crash::Obstacle,
     crossing::{self as rule, Kind, Member, Party, Who, scare},
+    lying::Lying,
 };
 use benskin_streaming::domain::near::Band;
 use bevy::prelude::*;
@@ -95,6 +96,13 @@ impl Crossing {
     pub(crate) fn flee(&mut self, from: Entity) {
         if self.bodies.contains(&from) {
             self.party.flee();
+        }
+    }
+
+    /// The driver kicks this body over, when it is one of them.
+    pub(crate) fn knock_over(&mut self, who: Entity, thrown: Vec3, lying: Lying) {
+        if let Some(index) = self.bodies.iter().position(|&body| body == who) {
+            self.party.knock_over(index, (thrown.x, thrown.z), lying);
         }
     }
 
@@ -296,7 +304,9 @@ pub(crate) fn cross(
                         thrown,
                         lying: down.lying,
                     });
-                    if let Some((bike, _, velocity, _)) = near_bikes().nth(down.by) {
+                    if let Some((bike, _, velocity, _)) =
+                        down.by.and_then(|by| near_bikes().nth(by))
+                    {
                         falls.write(KnockedOver { who: id, bike, speed: velocity.length() });
                     }
                 }

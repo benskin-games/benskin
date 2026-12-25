@@ -18,6 +18,7 @@ pub mod games;
 pub mod ground;
 pub mod hazard;
 pub mod headlamp;
+pub mod kick;
 pub mod knock;
 pub mod look;
 pub mod noise;

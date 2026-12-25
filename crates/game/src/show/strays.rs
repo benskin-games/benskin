@@ -15,6 +15,7 @@ use crate::{
     bike::{self, Bike},
     chase::{self, Chaser},
     crossing::{Crossing, RealBike},
+    floored::Floored,
     footing::Footing,
     games::OpenGame,
     ground::{Shape, Town},
@@ -146,10 +147,9 @@ fn live(
     (time, shape, footing): (Res<Time>, Res<Shape>, Footing),
     player: Single<&Transform, (With<Bike>, Without<Stray>)>,
     bikes: Query<(&Transform, &LinearVelocity), (RealBike, Without<Stray>)>,
-    mut strays: Query<(&mut Stray, &mut Transform, &mut Visibility, &Hears)>,
+    mut strays: Query<(&mut Stray, &mut Transform, &mut Visibility, &Hears, Option<&Floored>)>,
 ) {
     let seconds = time.delta_secs();
-    let blend = 1.0 - (-TURNING * seconds).exp();
     let flat = |way: Vec3| (way.x, way.z);
     let bikes: Vec<_> = bikes
         .iter()
@@ -160,7 +160,7 @@ fn live(
         })
         .collect();
     let ground = footing.now();
-    for (mut stray, mut body, mut visibility, hears) in &mut strays {
+    for (mut stray, mut body, mut visibility, hears, floored) in &mut strays {
         let far = player.translation.xz().distance(body.translation.xz());
         let near = band(stray.kind()).is_near(stray.near, far);
         if near != stray.near {
@@ -172,6 +172,8 @@ fn live(
             if let Some(alert) = noise::begins([hears], seconds) {
                 stray.animal.hears(alert.reaction, alert.at, alert.left);
             }
+            let seconds = seconds * Floored::pace(floored);
+            let blend = 1.0 - (-TURNING * seconds).exp();
             stray.animal.step(&bikes, seconds);
             let next = place(&shape, &stray.animal);
             *body = next.with_rotation(body.rotation.slerp(next.rotation, blend));

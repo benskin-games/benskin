@@ -20,6 +20,7 @@ pub mod destination;
 pub mod fallen_pole;
 pub mod hazard;
 pub mod hurry;
+pub mod kick;
 pub mod known;
 mod layout;
 pub mod lying;
