@@ -53,8 +53,9 @@ impl Look {
             Self::Building(BuildingKind::Monument, _) => [240, 60],
             // With fewer, its ribs close to a block around the foot.
             Self::Building(BuildingKind::MushroomRoofs, _) => [500, 60],
-            // The last number is that of their boxes: see `frame`.
-            Self::Building(BuildingKind::Faculty, _) => [400, 108],
+            // The last number is that of their boxes: see `frame`. With fewer than the first, the
+            // faculty loses the sheets of its roof.
+            Self::Building(BuildingKind::Faculty, _) => [1500, 108],
             Self::Building(BuildingKind::CampusGate, _) => [400, 84],
             // Its rows of doors show from far.
             Self::Building(BuildingKind::StudentRooms, _) => [400, 40],
