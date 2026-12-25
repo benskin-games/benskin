@@ -1,17 +1,16 @@
 # Quality
 
-The player picks one of three quality tiers. What a tier draws depends on the platform.
-On `low`, a computer draws more than a phone does, and a browser on a phone draws the least.
+The player picks one of three quality tiers. What a tier draws depends on the platform:
+a computer draws more on `low` than a phone does, and a browser draws the least.
+[Nobody publishes the browser version](budgets.md#no-browser-version) any more.
 
-| Tier | Browser on a phone or a tablet | Phone app | Computer, also in a browser |
+| Tier | Browser | Phone | Computer |
 |---|---|---|---|
 | `low` | Least | Light | Medium |
 | `medium` | Medium | Medium | Strong |
 | `high` | Strong | Strong | Full |
 
-A browser counts as a computer when its main way to point is a mouse or a touchpad:
-`this_platform` in `crates/game/src/adapters/device.rs`. The bench calls the first column `browser`.
-The code asks for the level, never for the tier:
+A browser on a computer counts as a browser. The code asks for the level, never for the tier:
 `QualityChoice::level` in `crates/game/src/show/quality.rs`.
 
 | Level | Anti-aliasing | Shadows | Shadow map | Cascades | Shadows reach | Street lamps lit at once | Bulbs of shops and stalls lit at once | Lamps of vehicles that light the road at once | Drops in each block of rain | Splashes and puffs of dust at once | Steps through the clouds |
@@ -76,7 +75,8 @@ parts and about 6,000 triangles. The game loads only the one that it shows.
 
 On Least and Light, another rider is a plain shape beyond 28 metres, or 18 with a goat.
 
-The people, the animals and the handcart that cross the street are plain shapes beyond 40 metres. Nearer, light copies with about half the triangles show everyone but the goats and
+The people, the animals and the handcart that cross the street are plain shapes
+beyond 40 metres. Nearer, light copies with about half the triangles show everyone but the goats and
 the cart. The officers and the bandit are models from 50 metres, before they ask the player to stop.
 The other levels always draw the whole models.
 

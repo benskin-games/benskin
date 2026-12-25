@@ -14,7 +14,7 @@ use crate::{
     finish::{ROUND, Stuff},
     patch, round,
     shade::Tree,
-    smooth, work,
+    smooth,
 };
 
 /// A smaller triangle than this may belong to something round, in square metres.
@@ -111,7 +111,7 @@ impl Soup {
     /// Finds out what each part is made of, by its colour and its shape, lets the light flow over
     /// the round ones, and darkens the corners that see little of the sky.
     pub(crate) fn finished(&self) -> Self {
-        work::now(self.unlit().lit())
+        self.unlit().lit()
     }
 
     /// The same without the shade in the corners, for a copy that soon gets other corners.
@@ -181,12 +181,11 @@ impl Soup {
         patch::patch_under(&Tree::new(self.0.iter().map(|it| it.corners).collect()))
     }
 
-    /// Darkens the corners that see little of the sky. This takes the longest of all.
-    async fn lit(mut self) -> Self {
+    /// Darkens the corners that see little of the sky.
+    fn lit(mut self) -> Self {
         let tree = Tree::new(self.0.iter().map(|it| it.corners).collect());
         let mut known: HashMap<([i32; 3], [i32; 3]), f32> = HashMap::new();
         for triangle in &mut self.0 {
-            work::pause().await;
             let middle = triangle.corners.iter().sum::<Vec3>() / 3.0;
             let is_flat = triangle.is_flat();
             triangle.light = [0, 1, 2].map(|at| {
@@ -269,21 +268,20 @@ impl Soup {
     }
 
     /// The same shape in smaller triangles, so that the shade at the foot of a wall stays there.
-    pub(crate) async fn finer(&self) -> Self {
-        self.cut(LONGEST_SIDE).lit().await
+    pub(crate) fn finer(&self) -> Self {
+        self.cut(LONGEST_SIDE).lit()
     }
 
     /// The same as [`Soup::finer`], in larger triangles when it would take more than `most`: the
     /// walls of a tall office hold thousands of small ones, and their shade is only at their foot.
-    pub(crate) async fn finer_within(&self, most: usize) -> Self {
+    pub(crate) fn finer_within(&self, most: usize) -> Self {
         let mut longest = LONGEST_SIDE;
         let mut fine = self.cut(longest);
         while fine.len() > most.max(self.len()) {
             longest *= 1.25;
-            work::pause().await;
             fine = self.cut(longest);
         }
-        fine.lit().await
+        fine.lit()
     }
 
     /// The same shape in triangles whose sides are no longer than this, unless they are narrow.
@@ -329,18 +327,16 @@ mod tests {
     #[test]
     fn a_copy_that_would_be_too_large_gets_larger_triangles() {
         let wall = wall().finished();
-        let whole = work::now(wall.finer()).len();
-        let most = whole / 2;
-        let (small, enough) =
-            (work::now(wall.finer_within(most)), work::now(wall.finer_within(usize::MAX)));
+        let most = wall.finer().len() / 2;
+        let (small, enough) = (wall.finer_within(most), wall.finer_within(usize::MAX));
         assert!((wall.len()..=most).contains(&small.len()), "{} of {most}", small.len());
-        assert_eq!(enough.len(), whole);
-        assert_eq!(work::now(wall.finer_within(0)).len(), wall.len());
+        assert_eq!(enough.len(), wall.finer().len());
+        assert_eq!(wall.finer_within(0).len(), wall.len());
     }
 
     #[test]
     fn a_wall_is_darker_at_its_foot_than_at_its_top() {
-        let fine = work::now(wall().finished().finer());
+        let fine = wall().finished().finer();
         let light = |up: f32| {
             let corners = fine.0.iter().flat_map(|it| it.corners.into_iter().zip(it.light));
             let there = corners.filter(|(at, _)| (at.y - up).abs() < 0.01).map(|(_, light)| light);
@@ -351,7 +347,7 @@ mod tests {
 
     #[test]
     fn a_finer_wall_stands_where_the_plain_one_does() {
-        let (plain, fine) = (wall(), work::now(wall().finer()));
+        let (plain, fine) = (wall(), wall().finer());
         let area = |soup: &Soup| soup.0.iter().map(|it| it.cross().length()).sum::<f32>();
         assert!(fine.len() > plain.len());
         assert!((area(&plain) - area(&fine)).abs() < 0.01);

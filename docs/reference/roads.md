@@ -43,7 +43,7 @@ All five are free for any use (CC0). `scripts/pack_grounds.py` in `benskin-asset
 
 | Platform | Files | Memory |
 |---|---|---:|
-| Phone, and every browser | `*-512.png`, 4 MB in all | 7 MB |
-| Computer, installed game | `*-1024.png`, 17 MB in all | 28 MB |
+| Phone and browser | `*-512.png`, 4 MB in all | 7 MB |
+| Computer | `*-1024.png`, 17 MB in all | 28 MB |
 
 Until the photos are there, the ground shows its plain colours.

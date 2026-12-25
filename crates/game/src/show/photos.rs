@@ -20,9 +20,9 @@ const TEXEL: usize = 4;
 /// download.
 fn side(platform: Platform) -> u32 {
     match platform {
-        // `just web` leaves the large ones out, so a browser never asks for them, not even on a computer.
-        Platform::Computer if cfg!(not(target_arch = "wasm32")) => 1024,
-        Platform::Computer | Platform::Phone | Platform::Browser => 512,
+        Platform::Computer => 1024,
+        // `just web` leaves the large ones out.
+        Platform::Phone | Platform::Browser => 512,
     }
 }
 
@@ -73,24 +73,15 @@ impl Album {
             }));
         }
         let work = self.shrinking.take_if(|work| work.is_ready())?;
-        let depth_or_array_layers = layers_for(self.names.len()) as u32;
+        let depth_or_array_layers = self.names.len() as u32;
         let layers = Extent3d { width: side, height: side, depth_or_array_layers };
         let format = TextureFormat::Rgba8Unorm;
         let usage = RenderAssetUsages::RENDER_WORLD;
         let mut image = Image::new_uninit(layers, TextureDimension::D2, format, usage);
         image.texture_descriptor.mip_level_count = side.ilog2() + 1;
-        let mut data = work.finish();
-        // The layers beyond the photos stay empty, and no shader reads them.
-        data.resize(data.len() / self.names.len() * depth_or_array_layers as usize, 0);
-        image.data = Some(data);
+        image.data = Some(work.finish());
         Some(image)
     }
-}
-
-/// How many layers a picture takes for this many photos. In a browser, wgpu makes a flat picture of
-/// one layer and a cube of six, and then a shader that asks for layers reads only black.
-fn layers_for(photos: usize) -> usize {
-    if photos == 1 || photos.is_multiple_of(6) { photos + 1 } else { photos }
 }
 
 /// Square photos of `side` texels, each followed by all its smaller copies.
@@ -127,11 +118,6 @@ fn half(photo: &[u8], side: usize) -> Vec<u8> {
 #[cfg(test)]
 mod tests {
     use super::*;
-
-    #[test]
-    fn a_browser_never_takes_the_photos_for_a_flat_picture_or_a_cube() {
-        assert_eq!([1, 2, 5, 6, 7, 12].map(layers_for), [2, 2, 5, 7, 7, 13]);
-    }
 
     #[test]
     fn each_photo_is_followed_by_its_smaller_copies() {
