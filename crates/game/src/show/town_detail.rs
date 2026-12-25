@@ -194,7 +194,6 @@ pub(crate) fn improve(
 #[cfg(test)]
 mod tests {
     use super::*;
-    use crate::work;
 
     #[test]
     fn the_player_can_ask_for_more_or_less_than_the_level_gives() {
