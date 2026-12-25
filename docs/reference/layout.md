@@ -409,7 +409,7 @@ After he pays, he counts the money for a few seconds before he can walk again. W
 | Umbrella, luxurious finish | Bought once, and [they stay on the bike](#what-the-bike-can-carry) |
 | Padlock | Bought once. It [holds up a thief](#a-parked-bike-can-be-stolen) |
 | Own bike | Shows only while the player rides the old bike of the owner. It comes back from the scrapyard with everything that was on it |
-| Pay in cash, pay by phone | Each one uses only its own money. A debt comes first |
+| Pay in cash, pay by phone | Each one uses only its own money. A debt on the phone does not stop a payment in cash |
 
 A finger or the mouse presses a card, then a way to pay. On a keyboard or a gamepad, left and right choose
 a card, and up and down a way to pay. Enter or the lower button pays, and Escape leaves. A client on
@@ -603,6 +603,7 @@ click, a touch or M opens it over the whole screen and stops the ride. There, no
 | Where each client on the bike goes | While they sit there. When it is far, its sign waits at the edge |
 | The same sign, fainter: where someone who waves wants to go | While one client is on the bike, from 45 m before the person who waves |
 | The point that the player picked, a red flag | Until the driver is 12 m from it. When it is far, its sign waits at the edge |
+| The bike | While the driver is on foot. When it is far, its sign waits at the edge. It goes away when a thief rides off on it |
 | The names of the streets | On the large map, when there is room. The team has not chosen them yet |
 
 The game keeps the shortcuts, the ridden roads, the visited places and the picked point in the same
@@ -638,7 +639,7 @@ on. Every client pays the same fare.
 The client is there within 15 m, and pays when the bike stops. A driver who rides more than 40 m
 past has to come back.
 
-The ten signs in `crates/game/assets/icons` are `icons/map-*.svg` of `benskin-assets`, drawn at 96
+The signs `map-*.png` in `crates/game/assets/icons` are `icons/map-*.svg` of `benskin-assets`, drawn at 96
 by 96 pixels.
 `get-off.png` and `get-on.png` are the icons of the same names, at the same size.
 `money.png` is `icons/money.svg`, drawn at 64 by 64 pixels.
