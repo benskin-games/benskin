@@ -42,6 +42,8 @@ pub(crate) struct Air {
     shadows: f32,
     /// Share of the view that a haze takes away. It grows with the square of the distance.
     pub(super) haze: f32,
+    /// How thick the fog of the morning is, from 0 for none to 1. The haze holds it too.
+    pub(crate) fog: f32,
     /// Share of the sky that low, round clouds cover.
     pub(crate) low_clouds: f32,
     /// Share of the sky that high, thin clouds cover.
@@ -63,6 +65,7 @@ impl Air {
             sky_light: 1.0,
             shadows: 0.0,
             haze: 0.0022,
+            fog: 0.0,
             low_clouds: 0.3,
             high_clouds: 0.5,
             storm: 0.0,
@@ -104,6 +107,7 @@ impl Air {
                 sky_light: 1.6,
                 shadows: 0.0,
                 haze: 0.009,
+                fog: 0.0,
                 low_clouds: 1.0,
                 high_clouds: 1.0,
                 storm: 1.0,
@@ -184,7 +188,7 @@ impl Air {
     /// The same air in a fog this thick, from 0 to 1. A rain that hides more stays as it is.
     pub(super) fn in_the_fog(self, thickness: f32) -> Self {
         let haze = self.haze + (THICKEST_FOG - self.haze).max(0.0) * thickness;
-        Self { haze, ..self }
+        Self { haze, fog: thickness, ..self }
     }
 
     /// The same air with this wind.
@@ -209,6 +213,7 @@ impl Air {
             sky_light: mix(self.sky_light, other.sky_light),
             shadows: mix(self.shadows, other.shadows),
             haze: mix(self.haze, other.haze),
+            fog: mix(self.fog, other.fog),
             low_clouds: mix(self.low_clouds, other.low_clouds),
             high_clouds: mix(self.high_clouds, other.high_clouds),
             storm: mix(self.storm, other.storm),

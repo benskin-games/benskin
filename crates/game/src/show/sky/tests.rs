@@ -60,7 +60,7 @@ fn the_thickest_fog_never_hides_the_road_and_adds_nothing_to_the_rain() {
     assert!((-(56.0 * dry.haze).powi(2)).exp() > 0.7, "{dry:?}");
     assert!(dry.haze > 2.0 * Air::dry().haze, "{dry:?}");
     let rain = Air::of(Weather::Rain);
-    assert_eq!(rain.in_the_fog(1.0), rain);
+    assert_eq!(rain.in_the_fog(1.0).haze, rain.haze);
 }
 
 #[test]

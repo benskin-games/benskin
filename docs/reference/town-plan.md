@@ -80,8 +80,8 @@ larger one. So each town is a map of its own. The road to the others leaves at t
 | Large town | None: `layout.rs`, `outskirts.rs` and `quarters/` | This page | Up to 7 minutes from end to end |
 | First road | `first_road.rs` | Hills, coffee, villages beside the road, trucks | 4 km of bends |
 | Mountain town, Nkongsamba | `mountain_town.rs` | Cooler and greener, below a mountain, with a railway station | 1 km wide |
-| Second road | `second_road.rs` | High grassland, fog in the morning | 4 km of bends |
-| Market town, Mbouda | `market_town.rs` | A large weekly market, with cattle | 1 km wide |
+| Second road | `second_road.rs` | High grassland with hills and two villages, fog in the morning | 4 km of bends |
+| Market town, Mbouda | `market_town.rs` | A large market beside the national road, with cattle, below the Bamboutos | 1 km wide |
 | Forest village | None yet | Groups of houses a short walk apart, in thick forest. Its paths are 1 m wide at most, with grass on both sides, so only bikes and people get through | Its own road leaves the first road |
 
 The two roads and the two towns are there with the least that a rider needs to go through them. Only the builder of a
@@ -101,6 +101,42 @@ there from 1911 to 1991. These parts of it are on the map:
 | Mission | A hill of 9 m around 361, -302 | The cathedral |
 | Quarters with numbers | `x` 190 to 510, `z` 60 to 480 | Planned streets that nobody finished |
 | Low ground | `x` -190 to 190, `z` 300 to 480 | Crooked lanes on wet clay |
+
+### Mbouda
+
+The real town lies on a high plateau of red earth, along the national road N6. Its market is one of the
+largest of the highlands, right beside that road. The map turns the real streets by a quarter: the east
+of the town is at the far end of `z`. These parts of it are on the map:
+
+| Part | Where | What is there |
+|---|---|---|
+| Main street | `x` = 0, `z` from 600 to -560 | The N6, good asphalt, with the high houses of the centre |
+| Large market | `x` 40 to 120, `z` 90 to -230 | 40 roofs and 64 small stands on two lanes |
+| Cattle market | 55, -300 | A shed, three pens and a ramp for the trucks |
+| Bus station | 0, 410 | Where the roads to the other towns start |
+| Jubilee monument | 17, 543 | The landmark: a bell between four curved legs |
+| Old lanes | `x` below -110 | Crooked lanes of red clay |
+| New houses | `x` over 250 | Straight streets behind the market |
+| Valley | Around 62, -700 | The road goes 9 m down between bananas, and the whole town shows |
+
+The Bamboutos stand behind the town, on the side of the old lanes. `crates/sim/src/country.rs` places
+them.
+
+### The road to Mbouda
+
+Eight hills, none steeper than 12%, and two villages, one in each large bend. The first village has a
+small market with cattle. Between the bends, an earth track goes straight over the back of a hill:
+shorter, but slower for a careful rider.
+
+Fog lies on this road in the morning, and a little of it in Mbouda. It lifts from 7:30 to 9:30:
+`crates/sim/src/fog.rs`.
+
+### The land beyond the ground
+
+A rider reaches the ground of a map, up to a bank of grass around it. Beyond it, 520 metres of
+grassland go on with the hills of the map: `crates/game/src/show/beyond.rs` draws them for every map
+but the large town. So a hill may cross the edge of the ground. The bank follows the hills and goes
+round the corners of the ground in a bend: `crates/game/src/play/edge/line.rs`.
 
 ### How two maps join
 

@@ -42,7 +42,7 @@ const CRACK: f32 = 0.035;
 const ANISOTROPY: u16 = 8;
 
 /// The old paint of a road.
-const PAINT: Color = Color::srgb_u8(0xe6, 0xdc, 0xc3);
+pub(crate) const PAINT: Color = Color::srgb_u8(0xe6, 0xdc, 0xc3);
 
 /// Pale sand that rain washed to the edge of the asphalt.
 const SAND: Color = Color::srgb_u8(0xda, 0xb6, 0x8a);

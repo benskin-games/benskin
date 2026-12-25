@@ -10,6 +10,10 @@ use std::collections::{BTreeMap, HashSet};
 use benskin_sim::{map::Map, relief::Relief};
 use bevy::{light::NotShadowCaster, prelude::*};
 
+mod road;
+
+use road::Road;
+
 use crate::{
     edge::{
         HEIGHT, goes_on,
@@ -58,11 +62,23 @@ fn spawn(
     mut commands: Commands,
     (shape, town, earth): (Res<Shape>, Res<Town>, Res<Earth>),
     mut meshes: ResMut<Assets<Mesh>>,
+    mut materials: ResMut<Assets<StandardMaterial>>,
 ) {
     if !goes_on(&town.0) {
         return;
     }
-    for land in Beyond::of(&town.0, &shape.0).parts(&town.0) {
+    let beyond = Beyond::of(&town.0, &shape.0);
+    let paint = materials.add(StandardMaterial { reflectance: 0.0, ..default() });
+    for road in &beyond.roads {
+        commands.spawn((
+            Name::new("Road beyond"),
+            Mesh3d(meshes.add(road.mesh(&beyond))),
+            MeshMaterial3d(paint.clone()),
+            NotShadowCaster,
+            not_mirrored(),
+        ));
+    }
+    for land in beyond.parts(&town.0) {
         let dry = vec![[0.0; 2]; land.corners.len()];
         let mesh = earth_mesh(land.corners, land.normals, dry, land.triangles);
         commands.spawn((
@@ -94,6 +110,8 @@ struct Beyond<'a> {
     away: Vec<f32>,
     /// The squares of the ground.
     ground: HashSet<Corner>,
+    /// The roads that go on to the next map.
+    roads: Vec<Road>,
 }
 
 impl<'a> Beyond<'a> {
@@ -119,7 +137,8 @@ impl<'a> Beyond<'a> {
             ground.extend((first.1..=last.1).flat_map(|z| (first.0..=last.0).map(move |x| (x, z))));
         }
         let away = distances(size, &ground);
-        Self { relief, from, size, away, ground }
+        let roads = map.gates.iter().map(Road::from).collect();
+        Self { relief, from, size, away, ground, roads }
     }
 
     fn away(&self, (x, z): Corner) -> f32 {
@@ -129,10 +148,25 @@ impl<'a> Beyond<'a> {
 
     fn place(&self, corner: Corner) -> Vec3 {
         let at = self.from + IVec2::from(corner).as_vec2() * PIECE_LENGTH;
-        let share = (self.away(corner) / RISES_OVER).min(1.0);
-        let height =
-            self.relief.lifted(at.x, at.y) + share * share * (3.0 - 2.0 * share) * swell(at);
+        let away = self.away(corner);
+        let mut height = self.height(at, away);
+        // A road lies level across, in a cutting or on a bank of its own.
+        if away > 0.0 {
+            for road in &self.roads {
+                let (along, across) = road.locate(at);
+                let share = ((road::CUTTING.1 - across) / (road::CUTTING.1 - road::CUTTING.0))
+                    .clamp(0.0, 1.0);
+                let level = self.height(road.point(along), along) - road::UNDER;
+                height += (level - height) * share * (3.0 - 2.0 * share);
+            }
+        }
         Vec3::new(at.x, height, at.y)
+    }
+
+    /// The height of the land without its roads, this far from the ground.
+    fn height(&self, at: Vec2, away: f32) -> f32 {
+        let share = (away / RISES_OVER).min(1.0);
+        self.relief.lifted(at.x, at.y) + share * share * (3.0 - 2.0 * share) * swell(at)
     }
 
     fn normal(&self, (x, z): Corner) -> Vec3 {
@@ -154,14 +188,20 @@ impl<'a> Beyond<'a> {
         while let Some(((x, z), side)) = open.pop() {
             let corners =
                 (0..=side).flat_map(|down| (0..=side).map(move |over| (x + over, z + down)));
-            let nearest = corners.map(|corner| self.away(corner)).fold(f32::MAX, f32::min);
+            let fine = |corner| {
+                let at = self.from + IVec2::from(corner).as_vec2() * PIECE_LENGTH;
+                let roads = self.roads.iter().map(|road| road.locate(at).1);
+                roads.fold(self.away(corner), f32::min)
+            };
+            let nearest = corners.clone().map(fine).fold(f32::MAX, f32::min);
+            let from_ground = corners.map(|corner| self.away(corner)).fold(f32::MAX, f32::min);
             if side > 1 && nearest < side as f32 * PIECE_LENGTH * 0.4 {
                 let half = side / 2;
                 open.extend(
                     [(0, 0), (half, 0), (0, half), (half, half)]
                         .map(|(over, down)| ((x + over, z + down), half)),
                 );
-            } else if nearest < (REACH * 20) as f32 && !self.ground.contains(&(x, z)) {
+            } else if from_ground < (REACH * 20) as f32 && !self.ground.contains(&(x, z)) {
                 blocks.push(((x, z), side));
             }
         }
