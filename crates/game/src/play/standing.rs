@@ -18,6 +18,10 @@ pub(crate) fn building(it: &Building, shape: &Shape) -> Transform {
         return low(&it.area, it.towards, shape);
     }
     let (x, z) = it.area.middle();
+    // The arm of this one is over the sea, and its legs are near its middle.
+    if it.kind == BuildingKind::QuayCrane {
+        return upright((x, z), it.towards, shape);
+    }
     let corners = it.area.corners().into_iter().map(|(x, z)| shape.0.height(x, z));
     let height = corners.fold(shape.0.height(x, z), f32::min);
     Transform::from_xyz(x, height, z).with_rotation(facing(it.towards))
@@ -114,6 +118,6 @@ fn leaning(
 }
 
 /// The turn after which the front, at `+z`, looks this way.
-fn facing((x, z): (f32, f32)) -> Quat {
+pub(crate) fn facing((x, z): (f32, f32)) -> Quat {
     Quat::from_rotation_y(f32::atan2(x, z))
 }

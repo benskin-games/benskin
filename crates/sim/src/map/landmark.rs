@@ -28,7 +28,7 @@ fn landmark(region: Region, place: PlaceKind) -> Option<Landmark> {
         PlaceKind::HousingEstate => (BuildingKind::WaterTower, (16.0, 16.0), (0.0, -1.0)),
         PlaceKind::Lowland => (BuildingKind::ChiefHall, (20.0, -22.0), (-1.0, 0.0)),
         // Its arm reaches over the ships. It stands on the quay, away from the gate.
-        PlaceKind::Port => (BuildingKind::QuayCrane, (-180.0, 250.0), (0.0, 1.0)),
+        PlaceKind::Port => (BuildingKind::QuayCrane, (-180.0, 299.0), (0.0, 1.0)),
         PlaceKind::Ministries => (BuildingKind::MinistryTower, (19.0, 0.0), (-1.0, 0.0)),
         // A place without a landmark yet.
         _ => return None,

@@ -4,7 +4,7 @@ use std::collections::BTreeSet;
 
 use benskin_sim::{
     map::{Area, Map},
-    water::{Bridge, BridgeKind, Cell, LEVEL, Waters},
+    water::{Bridge, BridgeKind, Cell, LEVEL, Quay, Waters},
 };
 use bevy::{
     asset::RenderAssetUsages,
@@ -145,6 +145,28 @@ fn roads(waters: &Waters, squares: &[Area], ground: &mut Sheet) {
     }
 }
 
+/// The stones on the quays, between their walls. A quay belongs to the square of its middle.
+fn quays(waters: &Waters, squares: &[Area], ground: &mut Sheet) {
+    let is_here = |quay: &&Quay| {
+        let (x, z) = quay.area.middle();
+        squares.iter().any(|it| it.contains(x, z))
+    };
+    for quay in waters.quays.iter().filter(is_here) {
+        let Area { low: (west, back), high: (east, front) } = quay.deck();
+        let slope = 0.6;
+        let rows = [(back - slope, 0.002), (back, Quay::HEIGHT), (front, Quay::HEIGHT)];
+        for ends in rows.windows(2) {
+            let corner = |x: f32, (z, height)| earth(Vec3::new(x, height, z), Vec3::Y);
+            ground.add([
+                corner(west, ends[0]),
+                corner(west, ends[1]),
+                corner(east, ends[1]),
+                corner(east, ends[0]),
+            ]);
+        }
+    }
+}
+
 fn cut(waters: &Waters, cells: impl Iterator<Item = Cell>, sheets: &mut (Sheet, Sheet)) {
     for cell in cells {
         let corners = cell.corners.iter().map(|&corner| Vec3::from(corner));
@@ -162,6 +184,7 @@ pub(super) fn near(waters: &Waters, squares: &[Area]) -> (Sheet, Sheet) {
     let mut sheets = default();
     cut(waters, squares.iter().flat_map(|square| waters.cells(square)), &mut sheets);
     roads(waters, squares, &mut sheets.0);
+    quays(waters, squares, &mut sheets.0);
     sheets
 }
 
@@ -237,6 +260,7 @@ pub(super) fn far(waters: &Waters, squares: &[Area]) -> (Sheet, Sheet) {
         let level = |(x, z): (f32, f32)| earth(Vec3::new(x, 0.0, z), Vec3::Y);
         sheets.0.add(corners.map(level));
     }
+    quays(waters, squares, &mut sheets.0);
     let is_here = |at: Vec2| squares.iter().any(|it| it.contains(at.x, at.y));
     for river in &waters.rivers {
         for ends in river.points().windows(2) {

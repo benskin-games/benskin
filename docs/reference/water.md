@@ -1,4 +1,4 @@
-# Rivers, the sea and bridges
+# Rivers, the sea, bridges and the quay
 
 This page says where water lies in the large town, what it does to the player, and how to add more.
 The rules are in `crates/sim/src/water.rs`, and the places in `crates/sim/src/layout/waters.rs`.
@@ -34,6 +34,15 @@ hand. The street decides what it is made of:
 bike. A narrow bridge of planks for a path of 1 m has its own models, `building-bridge-path` and
 `building-bridge-path-long`, which the large town does not use.
 
+## The quay
+
+The port has a quay of 100 by 27 m: `QUAYS` in `layout/waters.rs`. It is level ground over the beach and
+the sea, with a wall at three sides. An edge on the wall stops a bike. Its back must lie on dry land,
+and at least 0.5 m of water must be in front of it.
+
+A ship of 77 m lies beside it. The bike cannot get on board. Only something whose middle is on the
+quay may stand there, such as the large crane, whose arm reaches over the ship.
+
 ## What water does to the player
 
 - **Water up to 0.6 m** slows a fast bike down to about 4 metres per second. It splashes.
@@ -48,6 +57,8 @@ Thieves and clients who flee do not look at the water yet: they may walk through
 | File in `crates/game/src/` | What it does |
 |---|---|
 | `play/ground/banks.rs` | What the bike touches: the banks, the beds, the roads and rails of bridges |
+| `play/ground/quays.rs` | The quay, its edge and the ship: what the bike touches |
+| `show/town_view/quays.rs` | The pieces of the wall, and the model of the ship |
 | `show/banks_view.rs` | The banks and the water in parts of 120 m, with a simple copy from far |
 | `show/open_water.wesl` | The brown river that flows, the sea, its foam, the wet sand |
 | `show/town_look/bridges.rs` | Which model a bridge has |

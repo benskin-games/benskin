@@ -121,6 +121,8 @@ pub enum BuildingKind {
     PortGoods,
     /// A container that became a bar for the dockers.
     DockerBar,
+    /// A bar on the beach: a roof of palm leaves, and tables in the sand.
+    BeachBar,
     /// A long truck with containers. It stands along the street and looks to its right.
     PortTruck,
     /// The machine that carries a container in front of it.
@@ -131,7 +133,7 @@ pub enum BuildingKind {
 
 impl BuildingKind {
     /// Every kind.
-    pub const ALL: [Self; 59] = [
+    pub const ALL: [Self; 60] = [
         Self::House,
         Self::Villa,
         Self::Kitchen,
@@ -188,6 +190,7 @@ impl BuildingKind {
         Self::PortGate,
         Self::PortGoods,
         Self::DockerBar,
+        Self::BeachBar,
         Self::PortTruck,
         Self::ContainerLifter,
         Self::Forklift,
@@ -253,6 +256,7 @@ impl BuildingKind {
             Self::PortGate => (26.4, 11.5, 8.1),
             Self::PortGoods => (5.9, 3.2, 1.7),
             Self::DockerBar => (7.2, 5.5, 3.1),
+            Self::BeachBar => (10.1, 10.8, 3.6),
             Self::PortTruck => (14.2, 2.9, 3.9),
             Self::ContainerLifter => (10.8, 6.1, 7.3),
             Self::Forklift => (3.6, 1.4, 2.3),

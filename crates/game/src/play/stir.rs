@@ -97,7 +97,7 @@ impl Waters<'_, '_> {
     pub fn level(&self, point: Vec2) -> Option<f32> {
         let is_open = |town: &Res<Town>| {
             let waters = &town.0.waters;
-            waters.depth(point.x, point.y) > 0.0 && waters.bridge_at(point.x, point.y).is_none()
+            waters.depth(point.x, point.y) > 0.0 && !waters.is_built_over(point.x, point.y)
         };
         let puddle = self.at(point).map(|puddle| puddle.translation.y);
         puddle.or_else(|| self.town.as_ref().is_some_and(is_open).then_some(LEVEL))

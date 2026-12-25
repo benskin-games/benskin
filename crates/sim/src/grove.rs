@@ -226,7 +226,8 @@ impl Groves {
     /// and more the further away it is. Nobody cuts it, so it fills every gap between two houses.
     #[must_use]
     pub fn high_grass(&self, x: f32, z: f32) -> f32 {
-        if !self.ground.iter().any(|it| it.contains(x, z)) {
+        let has_ground = self.ground.iter().any(|it| it.contains(x, z));
+        if !has_ground || self.waters.is_worked_on(x, z) {
             return 0.0;
         }
         let beside = |(from, to): (f32, f32), away: f32| smooth(from, to, away);
@@ -358,6 +359,7 @@ impl Groves {
             && self.free.iter().all(|it| it.distance(x, z) > 0.4)
             && self.planted.iter().all(|at| (at.0 - x).hypot(at.1 - z) > BESIDE_A_TRUNK)
             && !self.waters.is_near(x, z, BESIDE_A_BANK)
+            && !self.waters.is_worked_on(x, z)
     }
 }
 

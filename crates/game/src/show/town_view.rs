@@ -42,6 +42,7 @@ mod making;
 mod mipmaps;
 mod parts;
 mod pictures;
+mod quays;
 
 pub use far::FarTown;
 use far::far_range;
@@ -82,7 +83,7 @@ impl Plugin for TownViewPlugin {
                     far::show_the_next.run_if(resource_exists::<far::NextFar>),
                     (pictures::load, mipmaps::shrink, mipmaps::show)
                         .run_if(resource_exists::<Assets<Image>>),
-                    (name_the_looks, build_the_bridges),
+                    (name_the_looks, build_the_bridges, quays::build),
                     dress.run_if(resource_exists::<Looks>),
                     gone::hide_the_broken,
                     light_the_cloth.after(sky::light_the_street),

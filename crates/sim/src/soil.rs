@@ -131,9 +131,15 @@ impl Map {
     /// Where each kind of earth lies. Outside the neighbourhoods, the nearest one goes on.
     #[must_use]
     pub fn soils(&self) -> Soils {
-        let zones = self.zones.iter().map(|zone| (zone.area, zone.soil));
         let has_a_beach = !self.waters.shore().is_empty();
-        Soils::new(zones.chain(has_a_beach.then_some((layout::BEACH, Soil::PaleSand))))
+        let beach = layout::BEACH;
+        // The sand of the beach covers the soil of a neighbourhood beside the sea.
+        let dry = |area: Area| {
+            let ends = if has_a_beach && area.overlaps(&beach) { beach.low.1 } else { area.high.1 };
+            Area { high: (area.high.0, ends.max(area.low.1)), ..area }
+        };
+        let zones = self.zones.iter().map(|zone| (dry(zone.area), zone.soil));
+        Soils::new(zones.chain(has_a_beach.then_some((beach, Soil::PaleSand))))
     }
 }
 

@@ -79,7 +79,8 @@ for the dockers and heaps of goods between them.
 A bike rides through the open lane of the gate, into the yard. It also gets under both cranes. The list
 `STANDING` in `crates/sim/src/layout/quarters/port.rs` says what stands in the yard and on the quay.
 
-The ship, the quay wall and the bar on the beach have models, but do not stand in the game yet.
+The high crane stands on [the quay](water.md#the-quay), at 950, 739. Its arm reaches over the ship. Two bars stand on
+the beach beside it, at 1058 and 1090, 714. No client asks for a ride to them.
 
 ## The ministries
 

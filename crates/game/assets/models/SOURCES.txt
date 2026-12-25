@@ -23,6 +23,8 @@ building-balcony-house.glb          e91d5320deab5dc0e6f78f62cd21daf1ae88488b  CC
 building-bank.glb                 877d26abbda7f30a825ffa502d624c2f44f961e5  CC-BY-4.0  aaff227291a9ec0f92992899d615505355a9847563e05394f7a46144a5af3cca
 building-bar.glb                  628ae19198f1a9992a381cfb6fbf29553c221ffc  CC-BY-4.0  be9133ef9da8bec143d554f7284bb12db65b6951efd94320489237589dd4322e
 building-barbed-wall.glb          877d26abbda7f30a825ffa502d624c2f44f961e5  CC-BY-4.0  9914f425289491ed0beeb96fc11652a94e847125589a4b38a41265668074efd9
+building-beach-terrace-simple.glb 5004ceffc131afdcf68baeff36658017a2ee47b3  CC-BY-4.0  258b57c98fdcc5b9f22faecb054de3810ae33e2bb61b37f1bc2028d2fd38bff4
+building-beach-terrace.glb        5004ceffc131afdcf68baeff36658017a2ee47b3  CC-BY-4.0  37a079a4650e45bb8f4e9e352eaed9e87a44d7180703d94972e1589885f4fc46
 building-brick-hipped-house-2.glb   e91d5320deab5dc0e6f78f62cd21daf1ae88488b  CC-BY-4.0  004c7dfdffa7af1900082fdea3818907055bd71b569b7249ff437138b181d724
 building-brick-hipped-house.glb     e91d5320deab5dc0e6f78f62cd21daf1ae88488b  CC-BY-4.0  8fedbdb3cfa08fe57720d3fe0823adef0aad1cd3e900803d60ecc0eb5727266c
 building-bridge-path-light.glb      cf989069803f98f25fa7a5a362050fdf94729685  CC-BY-4.0  5047035d1b1e23053613817660cc41fa9cdce481bcfd44d5585ec640f4579b23
@@ -42,6 +44,8 @@ building-bridge-wood-short-light.glb cf989069803f98f25fa7a5a362050fdf94729685  C
 building-bridge-wood-short.glb      869888b80faec229b3fd11065d58d32ec6fd6fbd  CC-BY-4.0  31df854cf79826a017e6f5888c32837e4bd4cde1f13de038b995af0946b3e2c0
 building-bridge-wood.glb            869888b80faec229b3fd11065d58d32ec6fd6fbd  CC-BY-4.0  6817552270a382f6407a5736c17e491d126bb5da9c4586f72cdc5cb78f77918c
 building-callbox.glb              628ae19198f1a9992a381cfb6fbf29553c221ffc  CC-BY-4.0  242db00c2a7bfbc11840b7a37000d967833eda831ee122122fc8ad69e3aab606
+building-cargo-ship-simple.glb    5004ceffc131afdcf68baeff36658017a2ee47b3  CC-BY-4.0  e32940d96cb019d0821303defbec06c625e9f36361b5e0a38a43fa22f61e7be7
+building-cargo-ship.glb           5004ceffc131afdcf68baeff36658017a2ee47b3  CC-BY-4.0  4f505ad22216e7398f5128eb7a9f43546596f040db5fc1868b45f48723720857
 building-carved-poles-light.glb     bd6359477ff56a8d344b66485dc17d3d0dcec890  CC-BY-4.0  45212c5ecf592c559a97f1e7f2fbd426a2f1d4bcda95eed883cada55b25a9c2b
 building-carved-poles.glb           bd6359477ff56a8d344b66485dc17d3d0dcec890  CC-BY-4.0  eb091a73ed4becf37b154cd40b34dbcdd1eaf713c26d053d3cfaf887ae47c8f4
 building-chief-hall.glb           2593771a9701a756c25830a7cece0fa2779552d4  CC-BY-4.0  bd7150844f5853dbde9e9983d18d93e82e2743a86783b01d56a9fc97c719879e
@@ -107,6 +111,8 @@ building-port-goods-simple.glb    5004ceffc131afdcf68baeff36658017a2ee47b3  CC-B
 building-port-goods.glb           5004ceffc131afdcf68baeff36658017a2ee47b3  CC-BY-4.0  ce2ad7acf4f6faa9a2263b7cefd137e6b9c0fc7e87bd02d80e22307d778115b1
 building-quay-crane-simple.glb    5004ceffc131afdcf68baeff36658017a2ee47b3  CC-BY-4.0  8c3930b4bbb2b57d8a7456a4d6cae89d807ef84374fa5efd6bbe4d146e72a7d9
 building-quay-crane.glb           5004ceffc131afdcf68baeff36658017a2ee47b3  CC-BY-4.0  86afa3d1f5af8d500c6a98ed45b5de3d68725ce2e61760bb053666c2d9917009
+building-quay-wall-simple.glb     5004ceffc131afdcf68baeff36658017a2ee47b3  CC-BY-4.0  256b446c2f9a44ffaf0683a396a20461311af0c2ac94f95c745e77bcc8d5dedb
+building-quay-wall.glb            5004ceffc131afdcf68baeff36658017a2ee47b3  CC-BY-4.0  ea126f85bfc49f581e53eb39fc2385549b4c8618e221f1c32f3d8c108b8d9850
 building-repair-shop.glb            91315c775c63570b19370fce6be5e3f692ead085  CC-BY-4.0  73440b60c8845a1f70d4fc06f23a434c515c2c05d27d9f0248cedce536fc277c
 building-room-row-2.glb           e91d5320deab5dc0e6f78f62cd21daf1ae88488b  CC-BY-4.0  a48d3c1f80f38b59433651017776eb9f7b06f6e91f0aa09211b539ff609a7d96
 building-room-row.glb             e91d5320deab5dc0e6f78f62cd21daf1ae88488b  CC-BY-4.0  f13c2f376ada77824fcdc1a0f41dbb5e35824e79fda369c2d8e7110eef7936b0

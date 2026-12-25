@@ -17,11 +17,13 @@ mod dress;
 mod light;
 mod models;
 mod port;
+mod quays;
 mod trees;
 
 pub use bridges::BridgeLook;
 pub(crate) use dress::dress_of;
 use models::unfinished;
+pub use quays::QuayLook;
 pub use trees::Tree;
 
 /// Everything that may stand in the town. The number tells apart those of one kind.
@@ -43,6 +45,8 @@ pub enum Look {
     Lamp,
     /// A bridge.
     Bridge(BridgeLook),
+    /// A part of a quay.
+    Quay(QuayLook),
     /// Where the driver deposits money.
     Kiosk,
     /// Where the driver repairs the bike.
@@ -151,6 +155,7 @@ impl Look {
                 | BuildingKind::Logs
                 | BuildingKind::PortGate
                 | BuildingKind::PortGoods
+                | BuildingKind::BeachBar
                 | BuildingKind::PortTruck
                 | BuildingKind::ContainerLifter
                 | BuildingKind::Forklift,
@@ -192,6 +197,7 @@ impl Look {
             .chain(VehicleKind::ALL.map(Self::Vehicle))
             .chain(wares::PARTS.map(Self::Ware))
             .chain(BridgeLook::ALL.map(Self::Bridge))
+            .chain(QuayLook::ALL.map(Self::Quay))
             .chain([Self::Lamp, Self::Kiosk, Self::Workshop])
     }
 
@@ -218,6 +224,7 @@ impl Look {
             Self::Ware(part) => wares::size_of(part),
             Self::Lamp => lamps::POLE,
             Self::Bridge(bridge) => bridge.size(),
+            Self::Quay(part) => part.size(),
             Self::Kiosk => crate::purse::KIOSK_SIZE,
             Self::Workshop => parts::WORKSHOP_SIZE.zyx(),
         }
@@ -278,6 +285,7 @@ impl Look {
     pub(crate) fn textured(self) -> Option<[&'static str; 2]> {
         match self {
             Self::Vehicle(kind) => Some(vehicle_look::models(kind)),
+            Self::Quay(_) => port::models(self),
             Self::Building(kind, edition) => {
                 port::models(self).or_else(|| ministry_look::models(kind, edition))
             }
@@ -306,7 +314,7 @@ impl Look {
                 unfinished().into_iter().map(|(at, size)| (at, size, None)).collect()
             }
             Self::Vehicle(kind) => vehicle_look::frame(kind),
-            Self::Building(..) if port::models(self).is_some() => port::frame(self),
+            Self::Building(..) | Self::Quay(_) if port::models(self).is_some() => port::frame(self),
             Self::Building(kind, edition) => ministry_look::frame(kind, edition),
             _ => Vec::new(),
         }

@@ -13,6 +13,7 @@ pub(super) fn of(kind: BuildingKind) -> Option<&'static Plan> {
         BuildingKind::YardCrane => Some(&YARD_CRANE),
         BuildingKind::CustomsHouse => Some(&CUSTOMS),
         BuildingKind::DockerBar => Some(&DOCKER_BAR),
+        BuildingKind::BeachBar => Some(&BEACH_BAR),
         BuildingKind::OpenContainer => Some(&OPEN_CONTAINER),
         BuildingKind::PortGoods => Some(&GOODS),
         BuildingKind::ContainerLifter => Some(&LIFTER),
@@ -115,6 +116,52 @@ const DOCKER_BAR: Plan = Plan {
         [-1.3, 0.7, 0.1, 0.55, 0.8],
     ],
     posts: (&[(-2.35, 2.5), (0.55, 2.5), (3.45, 2.5)], 0.08),
+    ..NONE
+};
+
+/// The wall behind the counter, the counter, the ice box, the loudspeakers and five tables with their chairs. The sand is
+/// its floor, so a bike gets in under the roof.
+const BEACH_BAR: Plan = Plan {
+    blocks: &[
+        [-4.75, 4.75, -5.3, -5.0, 2.3],
+        [-3.35, 2.35, -4.05, -3.4, 1.1],
+        [-2.58, 1.38, -3.2, -2.82, 0.72],
+        [2.66, 3.45, -4.9, -3.9, 1.75],
+        [-4.52, -3.88, -4.5, -3.65, 1.55],
+        [-3.45, -2.55, -1.6, -0.7, 0.75],
+        [-0.35, 0.55, -1.5, -0.6, 0.75],
+        [2.75, 3.65, -1.7, -0.8, 0.75],
+        [-4.05, -3.15, 2.4, 3.3, 0.75],
+        [2.15, 3.05, 2.7, 3.6, 0.75],
+        // The chairs around them.
+        [-3.35, -2.85, -2.35, -1.85, 0.9],
+        [-0.35, 0.15, -2.25, -1.75, 0.9],
+        [-4.45, -3.95, -1.20, -0.70, 0.9],
+        [-3.15, -2.65, -0.35, 0.15, 0.9],
+        [-0.25, 0.25, -0.25, 0.25, 0.9],
+        [0.75, 1.25, -1.20, -0.70, 0.9],
+        [1.65, 2.15, -1.35, -0.85, 0.9],
+        [3.15, 3.65, -0.40, 0.10, 0.9],
+        [-4.95, -4.45, 2.75, 3.25, 0.9],
+        [-3.75, -3.25, 3.50, 4.00, 0.9],
+        [-3.05, -2.65, 3.20, 3.75, 0.9],
+        [2.35, 2.75, -1.35, -0.6, 0.9],
+        [1.25, 1.75, 2.75, 3.25, 0.9],
+        [2.25, 2.75, 3.75, 4.25, 0.9],
+    ],
+    posts: (
+        &[
+            (-4.6, 0.29),
+            (-1.55, 0.29),
+            (1.55, 0.29),
+            (4.6, 0.29),
+            (-4.6, -5.0),
+            (4.6, -5.0),
+            (-3.6, 3.79),
+            (2.6, 4.04),
+        ],
+        0.07,
+    ),
     ..NONE
 };
 

@@ -4,8 +4,8 @@ use super::{Area, Quarter, Standing, Zone, lane};
 use crate::{
     map::{
         BuildingKind::{
-            self, ContainerLifter, Containers, CustomsHouse, Forklift, Logs, OpenContainer,
-            PortGate, PortGoods, PortTruck, YardCrane,
+            self, BeachBar, ContainerLifter, Containers, CustomsHouse, Forklift, Logs,
+            OpenContainer, PortGate, PortGoods, PortTruck, YardCrane,
         },
         Layout, Life, Place, PlaceKind,
     },
@@ -18,7 +18,7 @@ const AREA: Area = Area { low: (790.0, 380.0), high: (1190.0, 760.0) };
 #[cfg(test)]
 pub(crate) const INSIDE: [Area; 2] = [
     Area { low: (1025.0, 462.0), high: (1112.0, 545.0) },
-    Area { low: (900.0, 660.0), high: (1110.0, 720.0) },
+    Area { low: (884.0, 660.0), high: (1110.0, 766.0) },
 ];
 
 /// Which way something looks.
@@ -29,7 +29,7 @@ const WEST: (f32, f32) = (-1.0, 0.0);
 
 /// The trucks that wait at the gate, the customs, the yard behind them, and the quay. Between the
 /// rows, a truck gets through, and so does a bike.
-pub(super) const STANDING: [Standing; 42] = [
+pub(super) const STANDING: [Standing; 60] = [
     // The trucks wait on the right of the road. They have come from the crossroads.
     it(PortTruck, (1106.0, 430.4), SOUTH),
     it(PortTruck, (1089.0, 430.4), SOUTH),
@@ -61,20 +61,40 @@ pub(super) const STANDING: [Standing; 42] = [
     it(Containers, (1103.2, 509.0), NORTH),
     it(OpenContainer, (1087.0, 522.0), WEST),
     it(Logs, (1100.0, 523.0), NORTH),
-    // The quay, on both sides of the crane.
+    // Behind the quay. The way to the crane stays free.
+    it(Containers, (892.8, 670.0), SOUTH),
     it(Containers, (908.0, 670.0), SOUTH),
     it(Containers, (923.2, 670.0), NORTH),
+    it(Containers, (892.8, 685.0), NORTH),
     it(Containers, (908.0, 685.0), NORTH),
     it(Containers, (923.2, 685.0), SOUTH),
+    it(Containers, (892.8, 700.0), SOUTH),
+    it(Containers, (908.0, 700.0), SOUTH),
+    it(ContainerLifter, (924.0, 699.0), WEST),
     it(Containers, (977.0, 670.0), NORTH),
     it(Containers, (992.2, 670.0), SOUTH),
+    it(Containers, (1007.4, 670.0), SOUTH),
     it(Containers, (977.0, 685.0), SOUTH),
     it(Containers, (992.2, 685.0), NORTH),
-    it(PortTruck, (984.0, 700.0), SOUTH),
-    it(ContainerLifter, (1012.0, 678.0), SOUTH),
+    it(ContainerLifter, (1012.0, 686.0), SOUTH),
+    it(Containers, (977.0, 700.0), NORTH),
+    it(PortTruck, (994.0, 698.5), SOUTH),
+    it(PortGoods, (1010.0, 701.0), SOUTH),
     it(Logs, (1030.0, 672.0), SOUTH),
     it(Logs, (1030.0, 682.0), SOUTH),
-    it(PortGoods, (1018.0, 696.0), SOUTH),
+    it(Logs, (1030.0, 692.0), NORTH),
+    // On the quay, on both sides of the crane.
+    it(Containers, (911.0, 721.0), SOUTH),
+    it(Logs, (909.0, 733.0), SOUTH),
+    it(PortTruck, (927.0, 732.0), SOUTH),
+    it(PortGoods, (930.0, 720.0), SOUTH),
+    it(PortTruck, (971.0, 731.0), SOUTH),
+    it(Forklift, (972.0, 720.5), EAST),
+    it(PortGoods, (980.0, 720.0), SOUTH),
+    it(Containers, (990.0, 731.0), NORTH),
+    // The beach beside it.
+    it(BeachBar, (1058.0, 713.5), SOUTH),
+    it(BeachBar, (1090.0, 714.5), SOUTH),
 ];
 
 const fn it(kind: BuildingKind, at: (f32, f32), towards: (f32, f32)) -> Standing {

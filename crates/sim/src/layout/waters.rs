@@ -4,7 +4,7 @@
 use super::Point;
 use crate::{
     map::{Area, Street},
-    water::{River, Waters},
+    water::{Quay, River, Waters},
 };
 
 /// The large river, in the west: too deep for anyone.
@@ -83,6 +83,9 @@ const SHORE: [Point; 16] = [
 /// before all the others.
 const PAVED: [Point; 1] = [(-402.0, 425.0)];
 
+/// The quay of the port. Its back lies where the beach starts.
+const QUAYS: [Quay; 1] = [Quay { area: Area { low: (900.0, 714.6), high: (1000.0, 742.0) } }];
+
 /// The ground that the rivers and the beach need beside the quarters and the roads. No two areas of
 /// the map overlap.
 pub(super) const OPEN: [Area; 17] = [
@@ -114,12 +117,12 @@ pub(super) const OPEN: [Area; 17] = [
 /// The beach: sand up to here.
 pub(crate) const BEACH: Area = Area { low: (-770.0, 690.0), high: (1190.0, 800.0) };
 
-/// The rivers, the sea, and a bridge for each of these streets that crosses a river.
+/// The rivers, the sea, the quay, and a bridge for each of these streets that crosses a river.
 pub(crate) fn waters(streets: &[Street]) -> Waters {
     let rivers = vec![
         River::through(&LARGE, 5.0, 3.2, 3.2),
         River::through(&BROOK, 1.0, 0.35, 3.7),
         River::through(&NARROW, 1.0, 2.2, 1.6),
     ];
-    Waters::new(rivers, &SHORE).with_bridges(streets, &PAVED)
+    Waters::new(rivers, &SHORE).with_bridges(streets, &PAVED).with_quays(&QUAYS)
 }

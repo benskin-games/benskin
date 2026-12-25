@@ -10,7 +10,7 @@ use benskin::{
     ground::Shape,
     street,
 };
-use benskin_sim::water::{Bridge, BridgeKind, LEVEL, Waters};
+use benskin_sim::water::{Bridge, BridgeKind, LEVEL, Quay, Waters};
 use bevy::{prelude::*, time::TimeUpdateStrategy};
 
 fn waters() -> Waters {
@@ -120,4 +120,20 @@ fn a_bike_rides_slowly_through_the_brook() {
     assert!(!places.iter().any(|it| it.2), "the brook is no deep water");
     let far = places.iter().map(|it| (it.0.xz() - at).dot(across)).fold(f32::MIN, f32::max);
     assert!(far > 5.0, "the bike only comes {far} m past the middle");
+}
+
+#[test]
+fn a_bike_rides_onto_the_quay_and_its_edge_stops_it() {
+    let quay = waters().quays[0];
+    // Between a truck and the crane.
+    let x = quay.area.low.0 + 37.0;
+    let mut app = riding(Vec2::new(x, quay.area.low.1 - 12.0), Vec2::Y);
+    let places = ride(&mut app, 600);
+    assert!(!places.iter().any(|it| it.2), "the bike falls into the sea");
+    let far = places.iter().map(|it| it.0.z).fold(f32::MIN, f32::max);
+    assert!(far > quay.deck().high.1 - 2.0, "the bike only comes to {far}");
+    for (at, ..) in places.iter().filter(|it| it.0.z > quay.area.low.1 + 2.0) {
+        let above = at.y - bike::SIZE.y / 2.0 - Quay::HEIGHT;
+        assert!(above.abs() < 0.3, "{above} m above the quay at {at}");
+    }
 }
