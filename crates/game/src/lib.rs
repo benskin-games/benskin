@@ -31,9 +31,10 @@ pub use play::games;
 
 // The modules that moved keep their names here.
 pub use play::{
-    bike, bindings, bumps, busy, cars, chase, client, crossing, daylight, edge, floored, ground,
-    hazard, headlamp, knock, look, on_foot, parts, pieces, police, power, rides, rivals, runaway,
-    second_client, soak, speech, stir, strangers, street, theft, touch, watering, weather,
+    bike, bindings, bumps, busy, cars, chase, client, crossing, daylight, edge, fallen_poles,
+    floored, ground, hazard, headlamp, knock, look, on_foot, parts, pieces, police, power, rides,
+    rivals, runaway, second_client, soak, speech, stir, strangers, street, theft, touch, watering,
+    weather,
 };
 pub(crate) use play::{footing, standing, work};
 pub use show::bike_plate;
@@ -41,15 +42,15 @@ pub use show::{
     air_wave, bike_joined, bike_view, bumps_view, cables, camera, cars_view, chase_view, coats,
     counter_page, crossing_view, cut, dashboard, driver_view, finish, first_start, floored_view,
     hud, kit_view, lamp_button, lamps, mini_map, money_plate, officers, on_foot_view, parts_view,
-    passenger_view, pedestrians, photo, police_view, props, puffs, purse_view, quality,
+    passenger_view, pedestrians, photo, poles_view, police_view, props, puffs, purse_view, quality,
     rider_models, riders_fall, riders_view, rocks, runaway_view, settings, settings_page, shake,
     showers, sign, sky, sound, speech_bubble, strays, street_people, textures, theft_view, thrown,
     town_detail, town_look, town_view, view, walking, watering_view, weeds, yards_view,
 };
 pub(crate) use show::{
-    bounce, dome, glow, ground_look, ground_photos, mirror, mirror_copies, patch, photos, round,
-    shade, shore, smooth, soil_look, soup, tumble, ui, vehicle_look, wall_photos, water, waves,
-    wet,
+    bounce, dome, flora, glow, ground_look, ground_photos, mirror, mirror_copies, patch, photos,
+    round, shade, shore, smooth, soil_look, soup, tumble, ui, vehicle_look, wall_photos, water,
+    waves, wet,
 };
 
 pub use play::turbo;
@@ -100,6 +101,7 @@ impl Plugin for SimulationPlugin {
             on_foot::OnFootPlugin,
             busy::BusyPlugin,
             strangers::StrangersPlugin,
+            fallen_poles::FallenPolesPlugin,
             turbo::TurboPlugin,
         ));
         play::one_thread::run_fixed_step_on_one_thread(app);
@@ -147,7 +149,7 @@ pub fn add_game_plugins(app: &mut App, store: impl ports::TextStore) {
             (watering::WateringPlugin, watering_view::WateringViewPlugin),
             (theft::TheftPlugin, theft_view::TheftViewPlugin),
             street_people::StreetPeoplePlugin,
-            (yards::YardsPlugin, yards_view::YardsViewPlugin),
+            (yards::YardsPlugin, yards_view::YardsViewPlugin, poles_view::PolesViewPlugin),
             strays::StraysPlugin,
         ),
         quality::QualityPlugin::new(store),

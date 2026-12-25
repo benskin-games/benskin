@@ -84,7 +84,9 @@ pub struct Shock {
 }
 
 impl Shock {
-    fn bike(&self) -> f32 {
+    /// Weight of the bike with everyone on it, in kilograms.
+    #[must_use]
+    pub fn bike(&self) -> f32 {
         BIKE + CLIENT * f32::from(self.clients)
     }
 
