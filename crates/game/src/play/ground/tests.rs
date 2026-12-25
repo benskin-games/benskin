@@ -30,7 +30,10 @@ fn the_whole_map_has_ground_exactly_once() {
         assert!(squares[at + 1..].iter().all(|other| !one.overlaps(other)), "{one:?} twice");
     }
     let covered: f32 = squares.iter().map(|it| it.size().0 * it.size().1).sum();
-    assert_eq!(covered, 1020.0 * 400.0 + 60.0 * (100.0 + 660.0));
+    let map = street::map();
+    let ground: f32 = map.ground.iter().map(|it| it.size().0 * it.size().1).sum();
+    // The main street is also in the area of the centre.
+    assert_eq!(covered, ground - 60.0 * 400.0);
 }
 
 #[test]

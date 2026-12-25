@@ -6,7 +6,7 @@ use super::{
     AROUND_A_STOP, Area, Building, BuildingKind, HALF_WIDTH, KIOSK, Life, Lot, Map, Object,
     PASSAGE, PlaceKind, Street, StreetLamp, Vehicle, WORKSHOP,
     building::GOODS_SIZE,
-    holds,
+    holds, landmark,
     street::{MAIN_SETBACK, apart},
 };
 use crate::{shortcut::Shortcut, signs, spots::ROOM, warnings, yards};
@@ -31,6 +31,9 @@ const POLE_FREE: f32 = 14.0;
 const SIGN_FREE: f32 = 8.0;
 /// The way that stays free between a vehicle and a house, and between it and a pole, in metres.
 const BESIDE_A_VEHICLE: (f32, f32) = (1.2, 0.3);
+/// Whatever stands beside a street is closer to it than this, in metres, with all that could be in
+/// its way.
+const NEAR_A_STREET: f32 = 60.0;
 /// Free ground between two vehicles, at least and at most, in metres.
 const VEHICLES_APART: (f32, f32) = (25.0, 60.0);
 /// The share of the drivers who park against the traffic.
@@ -55,20 +58,48 @@ impl Map {
         parts
     }
 
+    /// The part of the map around a street, faster to ask for a place beside it.
+    pub(crate) fn around(&self, street: &Street) -> Self {
+        let near = street.area(0.0).grown(NEAR_A_STREET);
+        let streets = self.streets.iter().filter(|it| it.area(0.0).overlaps(near) || *it == street);
+        Self { streets: streets.copied().collect(), ..self.clone() }
+    }
+
     /// The buildings: along each street with passages to the yards behind, few on the road out.
     #[must_use]
     pub fn buildings(&self) -> Vec<Building> {
         let mut rng = Rng::with_seed(u64::from(self.seed) ^ 0x56);
         let mut buildings = self.landmarks();
+        // What a newer street needs goes away, and all others stay where they are.
+        let before = self.before_it_grew();
+        before.build(&before.streets, &mut rng, &mut buildings);
         let crossings = self.crossings();
-        for street in &self.streets {
-            for side in [-1.0, 1.0] {
-                self.build_a_side(street, side, &crossings, &mut rng, &mut buildings);
-            }
-        }
+        let newer = &self.streets[self.first_streets..];
+        buildings.retain(|it| {
+            let goods = it.kind == BuildingKind::Goods;
+            newer.iter().all(|street| !street.area(street.setback() - 0.1).overlaps(it.area))
+                && (!goods || self.is_open(&it.area, &crossings))
+        });
+        self.build(newer, &mut rng, &mut buildings);
         yards::raise_the_monuments(&self.places, &mut buildings);
+        landmark::raise(&self.places, &mut buildings);
         buildings.extend(self.shortcuts.iter().flat_map(Shortcut::buildings));
         buildings
+    }
+
+    /// The buildings along these streets, side by side.
+    fn build(&self, streets: &[Street], rng: &mut Rng, buildings: &mut Vec<Building>) {
+        let crossings = self.crossings();
+        for street in streets {
+            let ground = street.area(0.0).grown(NEAR_A_STREET);
+            let mut near: Vec<_> =
+                buildings.iter().filter(|it| it.area.overlaps(ground)).copied().collect();
+            let known = near.len();
+            for side in [-1.0, 1.0] {
+                self.around(street).build_a_side(street, side, &crossings, rng, &mut near);
+            }
+            buildings.extend(near.drain(known..));
+        }
     }
 
     /// The buildings on one side of a street, and the goods on the road in front of them.
@@ -135,17 +166,26 @@ impl Map {
         let (lamps, crossings) = (self.lamps(), self.crossings());
         let mut objects: Vec<Object> = Vec::new();
         for street in &self.streets {
+            let ground = street.area(0.0).grown(NEAR_A_STREET);
+            let is_near = |(x, z): (f32, f32)| ground.contains(x, z);
+            let map = self.around(street);
+            let buildings: Vec<_> =
+                buildings.iter().filter(|it| it.area.overlaps(ground)).copied().collect();
+            let lamps: Vec<_> = lamps.iter().filter(|it| is_near(it.at)).copied().collect();
+            let mut near: Vec<_> = objects.iter().filter(|it| is_near(it.at)).copied().collect();
+            let known = near.len();
             for object in street.poles_and_signs().into_iter().chain(street.plants(&mut rng)) {
                 let tries: &[f32] = if object.kind.is_close() { &POLE_TRIES } else { &[0.0] };
                 let places = tries.iter().map(|&along| street.moved(&object, along));
                 let has_room = |it: &Object| {
                     crossings.iter().all(|at| apart(*at, it.at) >= POLE_FREE)
-                        && self.has_room(it, &buildings, &lamps, &objects)
+                        && map.has_room(it, &buildings, &lamps, &near)
                 };
                 if let Some(object) = places.into_iter().find(has_room) {
-                    objects.push(object);
+                    near.push(object);
                 }
             }
+            objects.extend(near.drain(known..));
         }
         let washing: Vec<Object> = self.shortcuts.iter().filter_map(Shortcut::washing).collect();
         for object in yards::chores(&buildings) {
@@ -188,6 +228,12 @@ impl Map {
         let mut vehicles: Vec<Vehicle> = Vec::new();
         vehicles.extend(self.streets.iter().filter_map(warnings::broken_bus));
         for street in &self.streets {
+            let ground = street.area(0.0).grown(NEAR_A_STREET);
+            let map = self.around(street);
+            let buildings: Vec<_> =
+                buildings.iter().filter(|it| it.area.overlaps(ground)).copied().collect();
+            let objects: Vec<_> =
+                objects.iter().filter(|it| ground.contains(it.at.0, it.at.1)).copied().collect();
             for side in [-1.0, 1.0] {
                 let (least, most) = VEHICLES_APART;
                 let mut along = most * rng.f32();
@@ -197,7 +243,7 @@ impl Map {
                     let gap = least + (most - least) * rng.f32();
                     let vehicle = kind.map(|kind| street.vehicle(kind, side, along, keeps_right));
                     vehicles.extend(vehicle.filter(|it| {
-                        self.can_park(&it.area, (&buildings, &lamps, &objects), &crossings)
+                        map.can_park(&it.area, (&buildings, &lamps, &objects), &crossings)
                             && vehicles.iter().all(|other| !other.area.overlaps(it.area.grown(3.0)))
                     }));
                     along += gap;

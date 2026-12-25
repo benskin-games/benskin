@@ -30,6 +30,9 @@ const SMALL_HERE: Band = Band { enter: 220.0, leave: 250.0 };
 /// How deep the solid part of a building goes into the ground, which goes up and down by less than
 /// that.
 const FOOT: f32 = 0.5;
+/// What is solid at the gate of the bus station: the middle and the width of its left pillar, and of
+/// its right one together with the booth and the mast.
+const GATE: [(f32, f32); 2] = [(-7.1, 1.4), (4.2, 5.6)];
 /// The most things that appear in one step, so that no frame is late.
 const AT_ONCE: usize = 8;
 
@@ -184,12 +187,15 @@ fn spawn(
     match thing {
         Thing::Building(Building { kind, area, height, towards, variant }) => {
             let (width, depth, _) = kind.size();
-            let middle = Vec3::Y * (height - FOOT) / 2.0;
-            let solid = if *kind == BuildingKind::Veranda {
-                veranda()
-            } else {
-                let whole = Collider::cuboid(width, height + FOOT, depth);
-                Collider::compound(vec![(middle, Quat::IDENTITY, whole)])
+            let solid = |x: f32, width: f32| {
+                let middle = Vec3::new(x, (height - FOOT) / 2.0, 0.0);
+                (middle, Quat::IDENTITY, Collider::cuboid(width, height + FOOT, depth))
+            };
+            // The way through the gate stays free.
+            let solids = match kind {
+                BuildingKind::Veranda => veranda(),
+                BuildingKind::StationGate => GATE.map(|(x, width)| solid(x, width)).to_vec(),
+                _ => vec![solid(0.0, width)],
             };
             // The stalls, tables and goods of the traders give way. A shop does not.
             let is_wood = gives_way(*kind);
@@ -205,7 +211,7 @@ fn spawn(
                 Edition(*variant),
                 Streamed,
                 RigidBody::Static,
-                solid,
+                Collider::compound(solids),
                 place_of(area, *towards, shape),
             ));
             building.id()
@@ -278,7 +284,7 @@ fn spawn(
 
 /// The walls, the floor, the ramps and the posts of the house with a veranda, where the model has
 /// them. A bike goes up one ramp, along the wall behind the posts, and down the other ramp.
-fn veranda() -> Collider {
+fn veranda() -> Vec<(Vec3, Quat, Collider)> {
     /// Half the length of the house, and where its front wall and the edge of its floor are.
     const HOUSE: (f32, f32, f32) = (5.0, 1.3, 3.87);
     const FLOOR: f32 = 0.16;
@@ -306,7 +312,7 @@ fn veranda() -> Collider {
         let ramp = Collider::convex_hull(&corners.collect::<Vec<_>>());
         parts.extend(ramp.map(|ramp| (Vec3::ZERO, Quat::IDENTITY, ramp)));
     }
-    Collider::compound(parts)
+    parts
 }
 
 /// Where a building stands: no corner of it hangs in the air.

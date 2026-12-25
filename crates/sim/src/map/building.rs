@@ -53,11 +53,21 @@ pub enum BuildingKind {
     Veranda,
     /// A piece of the wall around the yard of a shortcut.
     YardWall,
+    /// A house of planks on posts, above the wet ground.
+    StiltHouse,
+    /// The round hall of the market, four floors high.
+    MarketHall,
+    /// The gate of the bus station, with its booth and its high mast of lamps.
+    StationGate,
+    /// The water tower of the housing estate.
+    WaterTower,
+    /// The hall of a chief, under a high roof of straw.
+    ChiefHall,
 }
 
 impl BuildingKind {
     /// Every kind.
-    pub const ALL: [Self; 22] = [
+    pub const ALL: [Self; 27] = [
         Self::House,
         Self::Villa,
         Self::Kitchen,
@@ -80,6 +90,11 @@ impl BuildingKind {
         Self::Monument,
         Self::Veranda,
         Self::YardWall,
+        Self::StiltHouse,
+        Self::MarketHall,
+        Self::StationGate,
+        Self::WaterTower,
+        Self::ChiefHall,
     ];
 
     /// Its size along the street, across it, and its height, in metres: that of its model.
@@ -108,6 +123,11 @@ impl BuildingKind {
             Self::Monument => (9.52, 9.52, 14.6),
             Self::Veranda => (12.2, 8.48, 4.15),
             Self::YardWall => (2.04, 0.46, 2.67),
+            Self::StiltHouse => (6.9, 7.0, 6.0),
+            Self::MarketHall => (28.7, 14.9, 17.7),
+            Self::StationGate => (15.6, 2.9, 18.4),
+            Self::WaterTower => (10.6, 10.5, 25.2),
+            Self::ChiefHall => (13.0, 13.0, 15.0),
         }
     }
 

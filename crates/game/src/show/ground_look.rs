@@ -147,6 +147,10 @@ fn cover(relief: &Relief, map: &Map) -> ([Image; 2], Vec2, Vec2) {
             let (right, bottom) = ((left + SQUARE).min(width), (top + SQUARE).min(height));
             let place = |x: usize, z: usize| (from.x + x as f32, from.y + z as f32);
             let area = Area { low: place(left, top), high: place(right, bottom) };
+            // Nobody sees the picture where the map has no ground.
+            if !map.ground.iter().any(|ground| ground.grown(1.0).overlaps(&area)) {
+                continue;
+            }
             let (near, verge) = (relief.within(&area), verge.within(&area));
             for row in top..bottom {
                 for column in left..right {
@@ -310,7 +314,7 @@ mod tests {
         let start = std::time::Instant::now();
         let ([image, lanes], from, size) = cover(&shape, &town);
         println!("made in {:?}", start.elapsed());
-        assert_eq!((from, size), (Vec2::new(-510.0, -860.0), Vec2::new(1_021.0, 1_161.0)));
+        assert_eq!((from, size), (Vec2::new(-770.0, -1_160.0), Vec2::new(1_741.0, 1_861.0)));
         for (x, z) in [(0.0, 0.0), (60.0, -150.0), (0.0, -450.0), (120.0, 20.0), (-190.0, 300.0)] {
             let at = (((z - from.y) * size.x + (x - from.x)) * 4.0) as usize;
             let cover = shape.cover(x, z);

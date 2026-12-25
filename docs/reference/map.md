@@ -4,18 +4,40 @@
 buildings, the holes and the edge of the world all come from this list and one seed. The same
 seed always gives the same map. `x` goes to the right and `z` goes back. The bike starts at 0, 0.
 
-## Three quarters
+## Seven quarters
 
-The town is one map without any loading. Each quarter has its own kind of streets, as in a real
-town: only the new one looks like a grid. `crates/sim/src/layout.rs` draws them.
+The town is one map without any loading screen. Each quarter has its own kind of streets, as in a
+real town. The first three lie side by side, and `crates/sim/src/layout.rs` draws them. The four
+others stand around them, and `crates/sim/src/layout/outskirts.rs` draws those.
 
 | Quarter | Where | Its [ground](soils.md) | Its streets |
 |---|---|---|---|
-| Old quarter | `x` from -510 to -190 | Grey valley clay | Winding. The seed bends the lanes, takes some away and leaves dead ends |
-| Centre | `x` from -190 to 190 | Gravelly red laterite | Mixed. Large streets are straight, and crooked lanes lie between them |
-| New quarter | `x` from 190 to 510 | Red clay, freshly cut | A grid. Straight streets, well laid out and still of earth |
+| Old quarter | `x` from -510 to -190, `z` from -200 to 200 | Grey valley clay | Winding. The seed bends the lanes, takes some away and leaves dead ends |
+| Centre | `x` from -190 to 190, `z` from -200 to 200 | Gravelly red laterite | Mixed. Large streets are straight, and crooked lanes lie between them |
+| New quarter | `x` from 190 to 510, `z` from -200 to 200 | Red clay, freshly cut | A grid. Straight streets, well laid out and still of earth |
+| Market | `x` from -190 to 190, `z` from 300 to 620 | Gravelly red laterite | Mixed. Traders north and west of the hall, houses behind |
+| Bus station | `x` from -190 to 190, `z` from -1160 to -860 | Gravelly red laterite | Mixed. Broken asphalt, with many minibuses and taxis |
+| Housing estate | `x` from 550 to 970, `z` from -680 to -340 | Red clay, freshly cut | A grid of good asphalt with lamps, between villas |
+| Lowland | `x` from -770 to -450, `z` from 300 to 700 | Grey valley clay | Winding. Houses on stilts |
 
-All three go from `z` = -200 to 200. The heavy axis goes on through the new quarter.
+The heavy axis goes on through the new quarter.
+
+## Around the town
+
+Roads through open land join the outer quarters in a ring, so each of them has two ways or more to
+leave it. In the east the ring is good asphalt. In the west it is a track of earth through the bush.
+
+| Quarter | Its landmark |
+|---|---|
+| Centre | The monument |
+| Market | The round market hall, east of the crossroads |
+| Bus station | The painted gate. A bike can ride through it |
+| Housing estate | The water tower |
+| Lowland | The hall of the chief, where the track from the north arrives |
+
+`Map::first_streets` counts the streets of the first three quarters. Their houses are placed first,
+as if the rest did not exist. So a new street outside never moves a house that players know. It only
+removes the ones in its way.
 
 ## The centre
 
@@ -29,10 +51,10 @@ All three go from `z` = -200 to 200. The heavy axis goes on through the new quar
 | Lane, from `z` = -30 | 0.1 | Houses |
 | Traders' lane, from `z` = -70 | 0.25 | Shops, bars and goods |
 | Road out, `z` from -320 to -620 | 0.95 | Open land, and the hut of the police |
-| End of the road, `z` from -620 to -860 | 0.1 | Open land, where the next neighbourhood will start |
+| End of the road, `z` from -620 to -860 | 0.1 | Open land, up to the bus station |
 
 The kiosk stands beside the crossroads, across from a monument that shows from far away: the
-landmark of this neighbourhood. The workshop stands beside the main street at `z` = -240. Both
+landmark of the centre. The workshop stands beside the main street at `z` = -240. Both
 are off the road. A client who runs away stays in the street where they jumped off.
 
 ## Where police checks stand
@@ -84,6 +106,7 @@ stand close and a villa takes more room. Every building looks at its street.
 | Trees, palms, banana plants, bushes | Behind and between the houses, most of them on the quiet street. From the medium level up, seven kinds of trees stand among the plain ones: mango, almond, flamboyant, ashoka, papaya, eucalyptus and coconut |
 | Rows of rooms to rent | Among the houses, most of them in the old quarter |
 | Scrapyards | On the quiet streets and beside the road out |
+| Houses on stilts | In the lowland |
 | Washing on a line, pots on a fire | Beside one house in three, and in front of one kitchen in two |
 | Painted signs | Beside the front of what they speak of: the rows of rooms to rent, the scrapyards, one kitchen in two, and one unfinished house in two. An arrow shows where each street of the traders begins. None takes the ground of a police check |
 | Stones that count the way | Beside the road out, every 60 metres |
@@ -103,6 +126,7 @@ Some kinds have several looks on the same ground. The `variant` of the building 
 | `Villa` | Villa, or one of two brick houses with a veranda, always behind a wall with a gate. Two of the four looks have barbed wire, and one has a guard booth |
 | `TwoStorey` | House of two floors, or one of two wooden houses with a balcony |
 | `Rooms` | Two rows of rooms |
+| `StiltHouse` | Two wooden houses on stilts |
 | `TradingHouse` | Two old trading houses |
 | `Unfinished` | Empty frame, or one of two unfinished houses where people live on the ground floor |
 
@@ -188,9 +212,14 @@ A `Street` is a straight line that can lie in any direction. A lane that bends i
 with the same number. A `Lot` is the ground of a building, turned like its street. Never compare
 `x` or `z` with a street: ask `Street::locate`.
 
-- For the centre or the grid, add a line to `layout.rs`.
+- For the centre or the grid, add a line to `layout.rs`. For an outer quarter or the ring, add it to
+  `layout/outskirts.rs`.
 - Give a street a made-up `name` once the team has chosen one: the large map writes it.
-- For another quarter, add a `Zone` with its `Layout`, and its ground in `Map::first`.
+- For another quarter, add a `Zone` with its `Layout`, its streets, its place and its landmark in
+  `layout/outskirts.rs`. Two areas of open land must not overlap, or the edge between them is drawn
+  twice.
+- The map stays under 2,000 metres on each side. The picture of the ground has one texel for each
+  metre, and some phones take no picture over 2,048 texels.
 
 The tests of `map.rs` check that every street can be reached and that the crossroads have two ways
 to them. The tests of `view.rs` check the triangles at each place in their list `PLACES`: add the

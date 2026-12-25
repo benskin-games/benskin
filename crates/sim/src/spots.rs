@@ -116,8 +116,15 @@ impl Places {
         let mut places = Self::default();
         // For each two crossings, which list of `around` belongs to them. Some have no check.
         let mut known: Vec<(Turns, Option<usize>)> = Vec::new();
+        // What stands beside the street that the loop is at: the rest is too far away to ask it.
+        let mut beside: (Option<&Street>, Vec<Lot>) = (None, Vec::new());
         for (street, stand) in &stands {
-            if !has_room_for_the_colleague(stand, &solid) {
+            if beside.0 != Some(*street) {
+                let ground = street.area(ROOM).grown(WARNED + COLLEAGUE_ROOM.1);
+                let near = solid.iter().filter(|it| ground.overlaps(**it)).copied();
+                beside = (Some(*street), near.collect());
+            }
+            if !has_room_for_the_colleague(stand, &beside.1) {
                 continue;
             }
             let around = match ways.choice(street, stand) {
@@ -162,11 +169,12 @@ fn stands<'a>(map: &'a Map, solid: &[Lot]) -> Vec<(&'a Street, Spot)> {
         let beside = street.area(ROOM).grown(LENGTH.0);
         let solid: Vec<_> = solid.iter().filter(|it| beside.overlaps(*it)).collect();
         let turns: Vec<_> = crossings.iter().filter(|turn| street.passes(**turn)).collect();
+        let near = map.around(street);
         let (x, z) = street.ahead();
         let steps = (street.length() / STEP) as u16;
         for step in 0..=steps {
             let at = street.point(f32::from(step) * STEP, 0.0);
-            let road = map.quality(at.0, at.1);
+            let road = near.quality(at.0, at.1);
             for from in [(x, z), (-x, -z)] {
                 let sides = [1.0, -1.0].map(|side| Spot { at, from, side, road, around: None });
                 let is_free = |spot: &Spot| {
@@ -216,7 +224,7 @@ pub(crate) fn careful_speed(road: f32) -> f32 {
 pub(crate) fn legs(map: &Map, stops: &[(f32, f32)]) -> Vec<(usize, usize, f32)> {
     let mut legs = Vec::new();
     for (from, &(x, z)) in stops.iter().enumerate() {
-        for next in map.next_stops((x, z)) {
+        for next in map.next_of(stops, (x, z)) {
             let Some(to) = stops.iter().position(|stop| *stop == next) else { continue };
             let road = map.quality(f32::midpoint(x, next.0), f32::midpoint(z, next.1));
             legs.push((from, to, (x - next.0).hypot(z - next.1) / careful_speed(road)));
@@ -270,11 +278,16 @@ impl Ways {
         let mut best = vec![(f32::MAX, start); self.stops.len()];
         best[start].0 = 0.0;
         for _ in 0..self.stops.len() {
+            let mut is_shorter = false;
             for &(here, there, seconds) in &self.legs {
                 let seconds = best[here].0 + seconds;
                 if (here, there) != (start, end) && seconds < best[there].0 {
                     best[there] = (seconds, here);
+                    is_shorter = true;
                 }
+            }
+            if !is_shorter {
+                break;
             }
         }
         if best[end].0 == f32::MAX {

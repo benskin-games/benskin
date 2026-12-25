@@ -136,6 +136,12 @@ fn building(kind: BuildingKind, edition: u8) -> Vec<Part> {
             let half = Transform::from_scale(Vec3::new(0.5, 1.0, 1.0));
             vec![Part::Model("building-wall", half)]
         }
+        (BuildingKind::StiltHouse, 0) => vec![model("building-stilt-house")],
+        (BuildingKind::StiltHouse, _) => vec![model("building-stilt-house-2")],
+        (BuildingKind::MarketHall, _) => vec![model("building-market-hall")],
+        (BuildingKind::StationGate, _) => vec![model("building-station-gate")],
+        (BuildingKind::WaterTower, _) => vec![model("building-water-tower")],
+        (BuildingKind::ChiefHall, _) => vec![model("building-chief-hall")],
         (BuildingKind::PoliceHut, _) => vec![model("building-police-hut")],
         (BuildingKind::Terrace, 0) => {
             let mut parts = vec![

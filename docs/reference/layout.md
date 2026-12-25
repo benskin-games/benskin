@@ -36,6 +36,8 @@ other modules are still in `crates/game/src`, and move one area at a time. `lib.
 `just parts` fails when a file uses a part that it may not know: `play` never uses `show`, and only the
 root picks an adapter. It does not check the modules that are still outside the folders, nor the tests.
 
+The fixed step, which holds the physics and the rules, runs on one thread. `play/one_thread.rs` says why.
+
 A file of code has 400 lines at most. `just lengths` fails on a longer one. The files that are still
 longer are in `scripts/long-files.txt`, and none may join them. To split a file:
 
