@@ -37,7 +37,6 @@ pub use play::{
     weather,
 };
 pub(crate) use play::{footing, standing, work};
-pub use show::bike_plate;
 pub use show::{
     bike_joined, bike_view, bumps_view, cables, camera, cars_view, chase_view, coats, counter_page,
     crossing_view, cut, dashboard, driver_view, finish, first_start, hud, kit_view, lamp_button,
@@ -47,6 +46,7 @@ pub use show::{
     speech_bubble, strays, street_people, textures, theft_view, thrown, town_detail, town_look,
     town_view, travel_view, view, walking, watering_view, weeds, yards_view,
 };
+pub use show::{bike_mirrors, bike_plate};
 pub(crate) use show::{
     bounce, dome, flora, glow, ground_look, ground_photos, mirror, mirror_copies, patch, photos,
     round, shade, shore, smooth, soil_look, soup, tumble, ui, vehicle_look, wall_photos, water,
@@ -115,7 +115,7 @@ pub fn add_game_plugins(app: &mut App, store: impl ports::TextStore) {
     app.add_plugins((
         SimulationPlugin,
         view::ViewPlugin,
-        (bike_view::BikeViewPlugin, kit_view::KitViewPlugin),
+        (bike_view::BikeViewPlugin, kit_view::KitViewPlugin, bike_mirrors::BikeMirrorsPlugin),
         (bike_motion::BikeMotionPlugin, bike_joined::BikeJoinedPlugin),
         (breakage::BreakageViewPlugin, wares::WaresViewPlugin),
         props::PropsViewPlugin,
