@@ -1,7 +1,10 @@
 //! How people keep out of the way: they pass others, wait at the kerb, and jump away from vehicles.
 
 use super::{Place, Walker, length, minus};
-use crate::way_home::Stroll;
+use crate::{
+    crossing::{JUMPS_WITHIN, KNOCKS, too_late},
+    way_home::Stroll,
+};
 
 /// Nearer than this to a door, they walk one after the other, in metres.
 pub(super) const ONE_BY_ONE: f32 = 2.0;
@@ -58,6 +61,8 @@ pub struct Member {
     pub towards: Place,
     /// A vehicle frightened them, and they stay at this place for so long still.
     pub(super) refuge: Option<(Place, f32)>,
+    /// A bike knocked them over, or they walk back after it. Someone else moves them.
+    pub(super) is_astray: bool,
 }
 
 /// How far to the right of the way they pass whoever is ahead.
@@ -143,6 +148,23 @@ impl Vehicle {
 }
 
 impl Member {
+    /// Whether a fast bike can knock them over.
+    #[must_use]
+    pub fn can_fall(&self) -> bool {
+        self.who.can_fall(self.number)
+    }
+
+    /// How long before a vehicle arrives they jump, in seconds. Grown-ups see a fast bike late, as
+    /// everyone does who [crosses the road](crate::crossing).
+    fn jumps_before(&self, vehicle: &Vehicle) -> f32 {
+        let speed = vehicle.speed();
+        if self.can_fall() && vehicle.is_a_bike() && speed > KNOCKS {
+            JUMPS_WITHIN - too_late(speed)
+        } else {
+            JUMPS
+        }
+    }
+
     /// Whoever is in the way of a vehicle jumps to the nearer side of it.
     pub(super) fn watch_out(
         &mut self,
@@ -151,7 +173,7 @@ impl Member {
         way: Option<&Stroll>,
         stands: bool,
     ) {
-        let near = |it: &&Vehicle| it.reaches(self.at, JUMPS, CLEAR);
+        let near = |it: &&Vehicle| it.reaches(self.at, self.jumps_before(it), CLEAR);
         let Some(comes) = vehicles.iter().find(near) else {
             // Whoever stands stays aside until the bike is gone.
             let room = if self.refuge.is_some() && stands { PUSHES + COMES_BACK } else { PUSHES };
