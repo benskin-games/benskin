@@ -120,7 +120,7 @@ fn pick(app: &mut App, tier: Quality) -> usize {
         }
         std::thread::sleep(Duration::from_millis(5));
     }
-    panic!("the bike for {tier:?} never shows");
+    unreachable!("the bike for {tier:?} never shows");
 }
 
 #[test]

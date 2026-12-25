@@ -196,12 +196,15 @@ fn wheel_mesh() -> Mesh {
 
 type IsABox = (With<Driver>, Without<Astride>);
 
+/// What the new model takes the place of: the boxes, or the model of another quality.
+type Replaced = Or<(With<BikeBoxes>, With<BikeModel>)>;
+
 /// Once the model shows, only the driver can still be a box. A model before this one leaves too.
 fn leave_only_the_driver(
     ready: On<WorldInstanceReady>,
     mut commands: Commands,
     parents: Query<&ChildOf>,
-    boxes: Query<(Entity, &ChildOf), Or<(With<BikeBoxes>, With<BikeModel>)>>,
+    boxes: Query<(Entity, &ChildOf), Replaced>,
     drivers: Query<(Entity, &ChildOf), IsABox>,
 ) {
     commands.entity(ready.entity).insert(HasParts);
