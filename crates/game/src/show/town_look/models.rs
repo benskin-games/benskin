@@ -10,7 +10,7 @@ use bevy::prelude::*;
 
 use super::{Look, Part, clutter};
 use crate::{
-    lamps, parts,
+    parts,
     view::{CHARCOAL, RIPE_PLANTAIN},
 };
 
@@ -74,7 +74,8 @@ impl Look {
             // `textured` names its model.
             Self::Vehicle(_) => Vec::new(),
             Self::Ware(part) => vec![model(part)],
-            Self::Lamp => vec![Part::Model("prop-street-lamp", lamps::MODEL_PLACE)],
+            // `lamp_post.rs` makes it.
+            Self::Lamp => Vec::new(),
             Self::Kiosk => vec![
                 model("building-kiosk"),
                 Part::Plain(Vec3::new(0.0, 2.72, 0.9), Vec3::new(2.5, 0.62, 0.1), CHARCOAL),
@@ -173,7 +174,19 @@ fn building(kind: BuildingKind, edition: u8) -> Vec<Part> {
         (BuildingKind::HillHouse, 1) => on_blocks("building-hill-house-2", 0.0),
         (BuildingKind::HillHouse, _) => on_blocks("building-hill-house-3", 0.25),
         (BuildingKind::HillMast, _) => vec![model("building-hill-mast")],
-        (BuildingKind::MarketShed, _) => market_shed(),
+        (BuildingKind::HillShed, _) => market_shed(),
+        (BuildingKind::StadiumStand, _) => {
+            // Its roof stands on posts behind the seats.
+            let roof = Transform::from_xyz(0.0084, 0.0, 0.3593);
+            vec![model("building-stadium-stand"), Part::Model("building-stadium-roof", roof)]
+        }
+        (BuildingKind::StadiumTerrace, _) => vec![model("building-stadium-terrace")],
+        (BuildingKind::StadiumGate, _) => vec![model("building-stadium-gate")],
+        (BuildingKind::StadiumWall, 0..2) => vec![model("building-stadium-wall")],
+        (BuildingKind::StadiumWall, _) => vec![model("building-stadium-wall-2")],
+        (BuildingKind::Floodlight, _) => vec![model("prop-floodlight")],
+        (BuildingKind::Goal, _) => vec![model("prop-goal")],
+        (BuildingKind::MarketShed, _) => vec![model("building-market-shed-2")],
         (BuildingKind::PoliceHut, _) => vec![model("building-police-hut")],
         (BuildingKind::Terrace, 0) => {
             let mut parts = vec![
@@ -303,7 +316,8 @@ fn object(kind: ObjectKind) -> Vec<Part> {
         | ObjectKind::BananaPlant
         | ObjectKind::Bush => return Vec::new(),
         ObjectKind::PowerPole => "prop-power-pole",
-        ObjectKind::BrokenLamp => "prop-street-lamp-broken",
+        // `lamp_post.rs` makes it.
+        ObjectKind::BrokenLamp => return Vec::new(),
         ObjectKind::Billboard => "prop-billboard",
         ObjectKind::WashingLine => "prop-washing-line",
         ObjectKind::CookingPot => "prop-cooking-pot",

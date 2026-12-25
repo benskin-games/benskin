@@ -114,6 +114,13 @@ impl Look {
                 | BuildingKind::WaterTower
                 | BuildingKind::ChiefHall
                 | BuildingKind::HillMast
+                | BuildingKind::HillShed
+                | BuildingKind::StadiumStand
+                | BuildingKind::StadiumTerrace
+                | BuildingKind::StadiumGate
+                | BuildingKind::StadiumWall
+                | BuildingKind::Floodlight
+                | BuildingKind::Goal
                 | BuildingKind::MarketShed,
                 _,
             ) => &[],
@@ -135,7 +142,8 @@ impl Look {
             BuildingKind::House => 5,
             BuildingKind::Goods => 7,
             BuildingKind::Villa | BuildingKind::Shop | BuildingKind::Display => 4,
-            BuildingKind::TwoStorey | BuildingKind::Unfinished | BuildingKind::HillHouse => 3,
+            BuildingKind::TwoStorey | BuildingKind::Unfinished => 3,
+            BuildingKind::HillHouse | BuildingKind::StadiumWall => 3,
             BuildingKind::Rooms | BuildingKind::TradingHouse | BuildingKind::StiltHouse => 2,
             BuildingKind::Terrace | BuildingKind::Stall => 2,
             _ => 1,
@@ -256,7 +264,7 @@ impl Look {
             }
             Self::Building(BuildingKind::HillHouse, edition) => hill::house(edition),
             Self::Building(BuildingKind::HillMast, _) => hill::mast(),
-            Self::Building(BuildingKind::MarketShed, _) => hill::market_shed(),
+            Self::Building(BuildingKind::HillShed, _) => hill::market_shed(),
             Self::Vehicle(kind) => vehicle_look::frame(kind),
             _ => Vec::new(),
         }

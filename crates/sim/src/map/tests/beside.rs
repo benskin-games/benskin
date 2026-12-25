@@ -1,6 +1,7 @@
 //! What stands beside the streets.
 
 use super::*;
+use crate::arena::Arena;
 use crate::layout::{self, Standing};
 
 #[test]
@@ -98,6 +99,7 @@ fn packed_streets_are_next_to_almost_empty_ones() {
 #[test]
 fn every_building_looks_at_its_street() {
     let map = map();
+    let arena = Arena::of(&map.places).unwrap().ground();
     for Building { kind, area, towards, .. } in map.buildings() {
         let (x, z) = area.middle();
         let (width, depth, _) = kind.size();
@@ -113,6 +115,10 @@ fn every_building_looks_at_its_street() {
                 place.across.abs() < 1.0 && place.beyond < 7.0
             })
         });
+        // What stands inside the stadium looks at the pitch, and its wall looks out.
+        if arena.grown(1.0).contains(x, z) && kind != BuildingKind::StadiumGate {
+            continue;
+        }
         // A house with a veranda looks at the shortcut that goes through it.
         let looks_at_a_shortcut = kind == BuildingKind::Veranda
             && map.shortcuts.iter().any(|it| it.yard().contains(x, z) || it.yard().overlaps(area));
@@ -261,7 +267,7 @@ fn only_houses_on_a_base_of_stones_stand_on_the_slopes_of_a_hill() {
 #[test]
 fn the_market_of_the_hill_has_its_two_roofs_beside_its_street() {
     let map = map();
-    let sheds = map.buildings().into_iter().filter(|it| it.kind == BuildingKind::MarketShed);
+    let sheds = map.buildings().into_iter().filter(|it| it.kind == BuildingKind::HillShed);
     let middles: Vec<_> = sheds.map(|it| it.area.middle()).collect();
     assert_eq!(middles.len(), 2);
     let is_near = |place: &crate::map::Place| {
@@ -286,11 +292,18 @@ fn a_quarter_puts_its_own_buildings_and_fields_where_it_wants() {
 }
 
 #[test]
-fn the_quarters_of_the_large_town_stay_in_the_large_town() {
+fn each_map_has_its_own_buildings_and_no_quarter_of_the_large_town() {
+    let quarters: Vec<_> = layout::standing(Region::LargeTown).map(|it| (it.kind, it.at)).collect();
     for region in Region::ALL.into_iter().filter(|it| *it != Region::LargeTown) {
         let map = Map::of(region, 21);
-        assert_eq!(layout::standing(map.region).count(), 0, "{region:?}");
-        assert_eq!(layout::plants(map.region).count(), 0, "{region:?}");
+        let buildings = map.buildings();
+        for Standing { kind, at, .. } in layout::standing(region) {
+            let stands = |it: &Building| it.kind == kind && it.area.middle() == at;
+            assert!(buildings.iter().any(stands), "{region:?}: {kind:?}");
+            assert!(!quarters.contains(&(kind, at)), "{region:?}: {kind:?}");
+        }
+        // The round hall belongs to the market of the large town.
+        assert!(buildings.iter().all(|it| it.kind != BuildingKind::MarketHall), "{region:?}");
     }
 }
 

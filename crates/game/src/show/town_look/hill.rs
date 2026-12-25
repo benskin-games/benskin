@@ -9,6 +9,9 @@ const CONCRETE: Color = Color::srgb_u8(0x8c, 0x86, 0x7a);
 const POST: Color = Color::srgb_u8(0x7a, 0x55, 0x3a);
 const RED: Color = Color::srgb_u8(0xb5, 0x32, 0x2a);
 const WHITE: Color = Color::srgb_u8(0xe4, 0xde, 0xd0);
+/// A box that stands on the ground starts this much above it, or its underside flickers with that of
+/// the model, in metres.
+const UNDER: f32 = 0.03;
 
 /// The middle and the size of a box, and its colour.
 type Filled = (Vec3, Vec3, Option<Color>);
@@ -66,7 +69,7 @@ pub(super) fn house(edition: u8) -> Vec<Filled> {
 pub(super) fn mast() -> Vec<Filled> {
     let duct = |from, to, color| filled(0.13, (from, to), (-0.53, -0.27), color);
     vec![
-        filled(4.4, (0.0, 2.4), (-4.1, 3.3), CONCRETE),
+        filled(4.4, (UNDER, 2.4), (-4.1, 3.3), CONCRETE),
         duct(2.4, 8.0, RED),
         duct(8.0, 13.5, WHITE),
         duct(13.5, 19.0, RED),
@@ -84,7 +87,7 @@ pub(super) fn market_shed() -> Vec<Filled> {
         post(4.2, -2.42),
         post(-4.2, 2.42),
         post(4.2, 2.42),
-        filled(4.7, (0.0, 0.15), (-2.9, 2.9), CONCRETE),
+        filled(4.7, (UNDER, 0.15), (-2.9, 2.9), CONCRETE),
         filled(4.7, (2.82, 3.05), (-2.0, 2.0), RUST),
         filled(4.7, (3.05, 3.42), (-0.9, 0.9), RUST),
     ]

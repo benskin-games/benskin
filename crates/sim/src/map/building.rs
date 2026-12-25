@@ -67,13 +67,27 @@ pub enum BuildingKind {
     HillHouse,
     /// The mast of the telephone networks, in its yard, on top of a hill.
     HillMast,
-    /// The roof on posts of a small market, over tables of concrete.
+    /// The smaller roof of a market, on posts, over its tables.
+    HillShed,
+    /// The covered stand of the stadium.
+    StadiumStand,
+    /// Steps of concrete where people sit in the sun.
+    StadiumTerrace,
+    /// The arch where people pay to come in, between two booths.
+    StadiumGate,
+    /// A piece of the wall around the stadium.
+    StadiumWall,
+    /// One of the high masts with lamps, beside the pitch.
+    Floodlight,
+    /// A goal, with its net.
+    Goal,
+    /// The roof of a small market, over tables of concrete.
     MarketShed,
 }
 
 impl BuildingKind {
     /// Every kind.
-    pub const ALL: [Self; 30] = [
+    pub const ALL: [Self; 37] = [
         Self::House,
         Self::Villa,
         Self::Kitchen,
@@ -103,6 +117,13 @@ impl BuildingKind {
         Self::ChiefHall,
         Self::HillHouse,
         Self::HillMast,
+        Self::HillShed,
+        Self::StadiumStand,
+        Self::StadiumTerrace,
+        Self::StadiumGate,
+        Self::StadiumWall,
+        Self::Floodlight,
+        Self::Goal,
         Self::MarketShed,
     ];
 
@@ -139,7 +160,14 @@ impl BuildingKind {
             Self::ChiefHall => (13.0, 13.0, 15.0),
             Self::HillHouse => (8.0, 7.3, 5.7),
             Self::HillMast => (9.4, 9.2, 38.1),
-            Self::MarketShed => (9.8, 6.6, 3.9),
+            Self::HillShed => (9.8, 6.6, 3.9),
+            Self::StadiumStand => (46.4, 13.1, 9.9),
+            Self::StadiumTerrace => (32.2, 6.9, 4.5),
+            Self::StadiumGate => (14.4, 6.2, 8.2),
+            Self::StadiumWall => (8.0, 0.43, 2.86),
+            Self::Floodlight => (4.1, 1.8, 22.2),
+            Self::Goal => (7.6, 2.0, 2.6),
+            Self::MarketShed => (15.4, 8.0, 4.6),
         }
     }
 

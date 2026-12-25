@@ -228,6 +228,18 @@ fn a_finger_repairs_the_bike_in_cash_and_the_client_stays() {
 }
 
 #[test]
+fn cash_repairs_the_bike_of_a_driver_who_owes_money_on_the_phone() {
+    let broken = Broken::default().with(Part::Wheel).with(Part::Engine);
+    let price = broken.price(&tariffs().repairs);
+    let mut app = at_the_counter(Wallet { cash: price + 250, mobile: -7_650 }, broken);
+    press(&mut app, Press::Pay(Pays::Phone));
+    assert_eq!(bike(&mut app).0, broken, "a debt paid for the repair");
+    press(&mut app, Press::Pay(Pays::Cash));
+    assert!(bike(&mut app).0.is_empty());
+    assert_eq!(wallet(&app), Wallet { cash: 250, mobile: -7_650 });
+}
+
+#[test]
 fn a_finger_buys_an_umbrella_by_phone_and_only_once() {
     let price = Item::Umbrella.price(&tariffs().shop);
     let mut app =

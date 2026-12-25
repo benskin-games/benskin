@@ -16,8 +16,8 @@ pub(crate) const HILLS: [Hill; 1] =
 const TOP: Point = (-268.0, -392.0);
 /// The two roofs of the market, on both sides of its street.
 pub(super) const STANDING: [Standing; 2] = [
-    Standing { kind: BuildingKind::MarketShed, at: (-292.0, -582.0), towards: (0.0, -1.0) },
-    Standing { kind: BuildingKind::MarketShed, at: (-250.0, -605.0), towards: (0.0, 1.0) },
+    Standing { kind: BuildingKind::HillShed, at: (-292.0, -582.0), towards: (0.0, -1.0) },
+    Standing { kind: BuildingKind::HillShed, at: (-250.0, -605.0), towards: (0.0, 1.0) },
 ];
 
 /// The lanes on the slopes: narrow, dark and in a bad state.

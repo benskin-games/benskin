@@ -22,6 +22,12 @@ The [level](quality.md) decides which details show.
 The resource `ModelDetail` turns the relief and the rounder shapes on or off, whatever the level. The game draws the
 relief with numbers. Only the houses also use photos: see [Photos of real walls](#photos-of-real-walls).
 
+## From far
+
+The simple copy of a building is always drawn, also behind the full one. `soup/inner.rs` moves its
+sides up to 2 cm inside, because two faces at the same place flicker. A round part becomes a box, which
+goes in up to 4 cm. The choice of what shows from far comes first, so moving a part never drops one.
+
 ## Houses up close
 
 The files of the houses are simple, so that phones can draw them. From Medium up, the game adds the
@@ -43,6 +49,20 @@ From Strong up, `Soup::softer` also turns the sharp edges of each box into curve
 
 `dress_of` in `town_look/dress.rs` says what each house gets: the kind of glass, bars, a curtain, a
 meter, pipes, coolers, a dish. A house that it does not name gets only the detail of its roof.
+
+## Street lamps
+
+The game makes the street lamps itself, whole and broken, in `lamp_post.rs`. They have no file, so each
+level gets the number of sides that it has room for.
+
+| Copy | Shows | Triangles, at most |
+|---|---|---|
+| With bolts, door and collar | From Medium up, near the player | 1,500 before the rounder shapes |
+| Light | On the two lowest levels, near the player | 300 |
+| Far | On every level, from some way off | 170 |
+
+The glass is a mesh of its own, so that it can shine. Its middle is `GLASS` in `lamp_post.rs`, and
+`lamps.rs` starts the light there.
 
 ## Photos of real walls
 
