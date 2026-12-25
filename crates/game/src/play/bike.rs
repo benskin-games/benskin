@@ -1,13 +1,14 @@
-//! Arcade handling: grip is forced, so the bike goes where it points.
+//! Arcade handling: on dry ground the bike goes where it points. On wet ground it also slides.
 
 use avian3d::prelude::*;
 use benskin_sim::{
-    contact::Wobble, crash::Obstacle, hazard, pair, riding::Handling, shop::Kit, weather::Weather,
+    contact::Wobble, crash::Obstacle, pair, riding::Handling, shop::Kit, slip, weather::Weather,
 };
 use bevy::prelude::*;
 
 use crate::{
     client::Client,
+    footing::Footing,
     ground::Shape,
     hazard::Puddle,
     headlamp::HeadlampSwitch,
@@ -29,6 +30,9 @@ const MAX_PITCH: f32 = 0.35;
 /// A bike this far under the ground fell through it, in metres. Beside the road, the triangles of
 /// the ground are up to half as far from its rule.
 const FELL_THROUGH: f32 = 0.6;
+
+/// How hard dry ground rubs on a bike: as hard as on anything else.
+const RUBS: f32 = 0.5;
 
 /// Size of the grey-box bike, in metres.
 pub const SIZE: Vec3 = Vec3::new(0.6, 1.0, 1.9);
@@ -124,11 +128,17 @@ pub(crate) fn standing(shape: &Shape, x: f32, z: f32) -> Transform {
     Transform::from_xyz(x, shape.0.height(x, z) + SIZE.y / 2.0 + 0.05, z)
 }
 
+/// How the ground rubs on a bike that has this share of its dry grip.
+fn rubbing(grip: f32) -> Friction {
+    Friction::new(RUBS * grip).with_combine_rule(CoefficientCombine::Min)
+}
+
 pub(crate) fn motorbike(place: Transform, collider: Collider) -> impl Bundle {
     (
         Motorbike,
         RigidBody::Dynamic,
         collider,
+        rubbing(slip::DRY),
         // Only `drive` and `pitch` turn the bike: a slope under one wheel never steers it.
         LockedAxes::ROTATION_LOCKED,
         place,
@@ -154,6 +164,7 @@ type Ridden = (
     Option<&'static Fitted>,
     &'static mut LinearVelocity,
     &'static mut AngularVelocity,
+    &'static mut Friction,
     &'static mut Wobbling,
     &'static mut Driven,
     &'static mut HeldStill,
@@ -199,10 +210,12 @@ pub(crate) fn drive(
     // Nobody drives a bike that was just hit.
     mut bikes: Query<Ridden, (WithPhysics, Without<Knocked>)>,
     puddles: Query<&CollidingEntities, With<Puddle>>,
+    footing: Footing,
     clients: Query<(), With<Client>>,
 ) {
     let load = pair::braking(clients.iter().count());
     let seconds = time.delta_secs();
+    let ground = footing.now();
     for (
         bike,
         transform,
@@ -211,6 +224,7 @@ pub(crate) fn drive(
         fitted,
         mut velocity,
         mut spin,
+        mut friction,
         mut wobbling,
         mut driven,
         mut still,
@@ -221,12 +235,15 @@ pub(crate) fn drive(
         let forward = heading(transform);
         let right = *transform.right();
         let current = velocity.dot(forward);
+        let grip = ground.grip(transform.translation);
+        friction.set_if_neq(rubbing(grip));
         let ride = match asked {
             Some(_) => Handling::OTHERS,
             None => {
                 feel.with(fitted.copied().unwrap_or_default(), day.weather()).with_braking(load)
             }
-        };
+        }
+        .on_ground(grip);
         let speed = match asked {
             Some(asked) => ride.speed_towards(current, asked.speed, asked.brakes, seconds),
             None if controls.throttle < 0.0 => {
@@ -246,8 +263,8 @@ pub(crate) fn drive(
             (None, None) => controls.steer,
         };
         let fall = velocity.y;
-        let wet = puddles.iter().any(|touching| touching.contains(&bike));
-        let sideways = if wet { hazard::slide(velocity.dot(right), seconds) } else { 0.0 };
+        let in_a_puddle = puddles.iter().any(|touching| touching.contains(&bike));
+        let sideways = slip::sideways(velocity.dot(right), grip, in_a_puddle, seconds);
         velocity.0 = forward * speed + right * sideways;
         velocity.y = fall;
         let turn = steer + wobbling.0.turn() + broken.pull(speed);

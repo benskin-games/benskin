@@ -3,6 +3,7 @@
 use fastrand::Rng;
 
 use super::{Choice, Manner, NOTICE, OtherBike, Plea, READABLE, Side, Sight, Signals, gives_way};
+use crate::slip;
 
 mod line;
 mod speed;
@@ -76,6 +77,8 @@ pub struct Rider {
     meeting: Option<Meeting>,
     backs_away: bool,
     boarding: Boarding,
+    /// The share of the dry grip that is left on the ground.
+    grip: f32,
     /// How easily the rider cuts in: from 0, at once, to 1.
     temper: f32,
     cuts_in: bool,
@@ -99,6 +102,7 @@ impl Rider {
             meeting: None,
             backs_away: false,
             boarding: Boarding::Riding,
+            grip: slip::DRY,
             // A source of its own, so that the rider rides as before.
             temper: Rng::with_seed(!seed).f32(),
             cuts_in: false,
@@ -115,6 +119,12 @@ impl Rider {
     #[must_use]
     pub fn manner(&self) -> Manner {
         self.manner
+    }
+
+    /// Tells the rider how much of the dry grip is left. With less, they go slower and brake
+    /// sooner.
+    pub fn rides_on(&mut self, grip: f32) {
+        self.grip = grip;
     }
 
     /// Chooses what to do next. `seconds` is the time since the last choice.

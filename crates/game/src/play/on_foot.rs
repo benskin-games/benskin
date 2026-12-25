@@ -15,6 +15,7 @@ use crate::{
     bike_motion::OnStand,
     busy::Busy,
     client::{self, Client},
+    footing::Footing,
     ground::Shape,
     knock::Knocked,
     look::Look,
@@ -199,8 +200,7 @@ fn change_seat(
 type Walks = (&'static mut OnFoot, &'static mut Transform, &'static mut LinearVelocity, Has<Busy>);
 
 pub(crate) fn walk(
-    time: Res<Time>,
-    shape: Res<Shape>,
+    (time, shape, footing): (Res<Time>, Res<Shape>, Footing),
     steps: Res<Steps>,
     look: Option<Res<Look>>,
     walker: Option<Single<Walks>>,
@@ -215,7 +215,8 @@ pub(crate) fn walk(
     }
     // Looking around with the mouse also turns what is ahead.
     let looks = view - look.map_or(0.0, |look| look.aside());
-    let (x, z) = next_velocity((velocity.x, velocity.z), push.velocity(looks), seconds);
+    let grip = footing.now().grip(place.translation);
+    let (x, z) = next_velocity((velocity.x, velocity.z), push.velocity(looks), grip, seconds);
     velocity.0 = Vec3::new(x, velocity.y, z);
     if x.hypot(z) > TURNS_FROM {
         let ahead = Quat::from_rotation_y((-x).atan2(-z));
