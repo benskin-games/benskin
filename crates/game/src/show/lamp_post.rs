@@ -232,12 +232,13 @@ pub(crate) fn is_one(look: Look) -> bool {
 /// The lamp of this look, or nothing when it is something else.
 pub(crate) fn soup(look: Look, detail: Detail) -> Option<Soup> {
     let shape = Shape::of(look, detail)?;
-    let edge = [(-0.3, 0.22), (0.10, 0.22), (0.13, 0.19)];
+    // It starts just under the ground, which leans a little.
+    let edge = [(-0.06, 0.22), (0.10, 0.22), (0.13, 0.19)];
     // How many sides the pole, the head and the footing have.
     let (sides, sections, footing): ([u8; 3], &[usize], &[(f32, f32)]) = match detail {
         Detail::Whole => ([12, 16, 24], &[0, 1, 2, 3, 4, 5, 6, 7, 8], &edge),
         Detail::Light => ([7, 9, 12], &[0, 1, 2, 3, 4, 6, 7], &edge),
-        Detail::Far => ([6, 7, 8], &[0, 2, 4, 7], &[(-0.2, 0.20), (0.13, 0.18)]),
+        Detail::Far => ([6, 7, 8], &[0, 2, 4, 7], &[(-0.06, 0.20), (0.13, 0.18)]),
     };
     let mut lamp = Soup::tube(&shape.path, sides[0], shape.skins()[0]);
     lamp.join(shape.shell(sections, sides[1]));
