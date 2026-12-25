@@ -97,7 +97,7 @@ impl Map {
         let goods: Vec<_> = goods.map(|it| it.area).collect();
         let mut pits = Vec::new();
         for (number, street) in self.streets.iter().enumerate() {
-            let mut own = self.own_numbers(street, 0x9175);
+            let mut own = self.numbers_of(street.from, 0x9175);
             let rng = if number < self.older_streets { &mut rng } else { &mut own };
             let steps = (street.length() / 12.0) as u16;
             // A rare hole even on the best road.

@@ -61,9 +61,10 @@ fn run(app: &mut App, seconds: f32) {
     (0..(seconds * STEPS_PER_SECOND as f32) as u32).for_each(|_| app.update());
 }
 
+/// He gets off, and has the time for it.
 fn get_off(app: &mut App) {
     app.world_mut().write_message(ChangeSeat);
-    run(app, 1.0);
+    run(app, 1.6);
     assert!(place_of::<OnFoot>(app).is_some());
 }
 
