@@ -23,9 +23,13 @@ large-textures:
 desktop-textures out="target/textures":
     node scripts/large-textures.mjs target/originals {{ out }}
 
-# Play on this computer
+# Play on this computer, as a player does
 play: font large-textures
     cargo run --profile play -p benskin
+
+# Start the game at one thing to try: just demo police corrupt --hour 20 --branch 304. Alone, it lists everything
+demo *words:
+    node scripts/demo.mjs {{ words }}
 
 # Simulate working days without a screen
 ride days="500":
