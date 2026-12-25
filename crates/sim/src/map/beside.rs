@@ -94,7 +94,7 @@ impl Map {
             self.build(std::slice::from_ref(street), &crossings, &mut rng, &mut buildings);
         }
         yards::raise_the_monuments(&self.places, &mut buildings);
-        landmark::raise(&self.places, &mut buildings);
+        landmark::raise(self.region, &self.places, &mut buildings);
         landmark::raise_the_standing(self.region, &mut buildings);
         buildings.extend(self.shortcuts.iter().flat_map(Shortcut::buildings));
         buildings
