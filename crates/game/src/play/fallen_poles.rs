@@ -3,6 +3,7 @@
 //!
 //! A pole that falls touches nobody: it and its cables turn solid once nobody is under them.
 
+mod elsewhere;
 mod memory;
 mod repair;
 
@@ -12,9 +13,11 @@ use benskin_sim::{
     fallen_pole::{Down, Fall, breaks, tilt},
     map::{Lot, ObjectKind},
     power::End,
+    region::Texts,
 };
 use bevy::prelude::*;
 
+use self::elsewhere::{Elsewhere, change_the_map};
 pub(crate) use self::repair::Hands;
 pub use self::{memory::FallenPolesMemoryPlugin, repair::RaisePole};
 use crate::{
@@ -26,6 +29,7 @@ use crate::{
     parts::Obstructs,
     power::{LowWire, Power},
     town::{Placed, Things},
+    travel::{MapStage, OnEachMap},
     weather::DaysBefore,
 };
 
@@ -117,8 +121,11 @@ pub struct FallenPolesPlugin;
 
 impl Plugin for FallenPolesPlugin {
     fn build(&self, app: &mut App) {
-        app.init_resource::<FallenPoles>().init_resource::<Today>();
         app.add_message::<RaisePole>();
+        app.init_resource::<FallenPoles>()
+            .init_resource::<Elsewhere>()
+            .init_resource::<Today>()
+            .on_each_map(MapStage::Before, || change_the_map);
         app.add_systems(OpenGame, open_another_game).add_systems(
             FixedUpdate,
             (
@@ -143,11 +150,12 @@ impl Plugin for FallenPolesPlugin {
 /// Another game of the player has its own poles.
 fn open_another_game(
     mut commands: Commands,
-    mut poles: ResMut<FallenPoles>,
+    (mut poles, mut elsewhere): (ResMut<FallenPoles>, ResMut<Elsewhere>),
     mut today: ResMut<Today>,
 ) {
     poles.0.iter_mut().for_each(|fallen| put_up(&mut commands, fallen));
     poles.0.clear();
+    elsewhere.texts = Texts::default();
     today.0 = None;
 }
 
@@ -156,7 +164,7 @@ fn a_new_day(
     mut commands: Commands,
     days: Res<DaysBefore>,
     mut today: ResMut<Today>,
-    mut poles: ResMut<FallenPoles>,
+    (mut poles, mut elsewhere): (ResMut<FallenPoles>, ResMut<Elsewhere>),
 ) {
     // The first day has no night before it.
     let nights = days.0.saturating_sub(today.0.replace(days.0).unwrap_or(days.0));
@@ -171,6 +179,7 @@ fn a_new_day(
         }
         left.is_some()
     });
+    elsewhere.sleep(nights);
 }
 
 /// The pole stands as before, and its cables hang again.

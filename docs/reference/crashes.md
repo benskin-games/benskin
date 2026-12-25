@@ -84,6 +84,7 @@ bike first. The crew takes 12 seconds, and the street opens once the pole stands
 
 Each saved game keeps the poles that lie in the text `poles`: where each one stood, where it points, its
 height and the nights left. A pole that is paid for stands at the next start.
+Each map has its own part of that text. The nights pass on every map, also where the player is not.
 
 ## Where the code is
 
@@ -97,6 +98,7 @@ height and the nights left. A pole that is paid for stands at the next start.
 | `play/fallen_poles.rs` | Lets a pole fall, and closes the street |
 | `play/fallen_poles/repair.rs` | Takes the money, and puts the pole up |
 | `play/fallen_poles/memory.rs` | Keeps the poles between two starts |
+| `play/fallen_poles/elsewhere.rs` | Keeps the poles of the other maps |
 | `show/poles_view.rs` | Shows the torn cables |
 | `show/poles_view/button.rs` | Shows the button with the price |
 | `wares.rs` | Says how heavy each part of a stall is |

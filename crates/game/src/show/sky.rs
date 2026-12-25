@@ -15,6 +15,7 @@ use crate::{
     lamps::LampsViewPlugin,
     quality::{self, QualityChoice},
     show::beams::BeamsPlugin,
+    travel::Stays,
     view::{self, DRY_ROUGHNESS, Earth},
     weather::{Day, Wetness},
     wet::{Sheet, Wet},
@@ -128,7 +129,7 @@ impl Plugin for SkyPlugin {
 
 /// It is the moon too: the two never shine together. `light_the_street` places it.
 fn spawn_the_sun(mut commands: Commands) {
-    commands.spawn((Name::new("Sun"), DirectionalLight::default(), Transform::default()));
+    commands.spawn((Name::new("Sun"), Stays, DirectionalLight::default(), Transform::default()));
 }
 
 fn skip_ahead(keys: Res<ButtonInput<KeyCode>>, mut day: ResMut<Day>) {
