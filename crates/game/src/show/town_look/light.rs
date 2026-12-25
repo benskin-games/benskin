@@ -8,7 +8,7 @@ use benskin_sim::{
 };
 use bevy::prelude::*;
 
-use super::{Look, Part, Reach, hospital, quarry};
+use super::{Look, Part, Reach, hospital, quarry, scrap};
 use crate::{ministry_look, vehicle_look};
 
 /// The goods of a market show up to here, in metres.
@@ -42,6 +42,9 @@ impl Look {
 
     /// The most triangles that it takes from some way off, and from far.
     pub(crate) fn most_from_afar(self) -> [usize; 2] {
+        if let Some(most) = scrap::most_from_afar(self) {
+            return most;
+        }
         match self {
             Self::Building(..) if self.textured().is_some() => ministry_look::MOST_FROM_AFAR,
             // No light level shows it.
@@ -142,6 +145,9 @@ impl Look {
             // of the triangles there.
             let whole = if level == Level::Least { 5.0 } else { 6.0 };
             return Reach { whole, ..Self::Vehicle(VehicleKind::Truck).reach(level) };
+        }
+        if let Some(reach) = scrap::reach(self, level) {
+            return reach;
         }
         if matches!(self, Self::Vehicle(_)) {
             // Beside the player, the corners of the light copy show even in a small picture.

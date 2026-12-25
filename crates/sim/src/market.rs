@@ -13,6 +13,7 @@ use crate::{
         Building, BuildingKind, Life, Lot, Map, Object, PASSAGE, Street,
         beside::{BEHIND_GOODS, GOODS},
     },
+    scrapyards::{self, Yard},
     spots::ROOM,
 };
 
@@ -94,6 +95,7 @@ pub(crate) fn pitches(
 ) -> Vec<Kept> {
     let crossings = map.crossings();
     let vehicles = map.vehicles();
+    let yards = scrapyards::yards(&map.places);
     let mut pitches = Vec::new();
     for street in map.streets.iter().filter(|it| it.life == Life::Trade) {
         let ground = street.area(ROOM + DEPTH).grown(PASSAGE);
@@ -105,6 +107,7 @@ pub(crate) fn pitches(
         let taken = taken
             .chain(poles.map(|it| it.grown(BESIDE_A_POLE)))
             .chain(beside.iter().map(|it| it.area.grown(APART)))
+            .chain(yards.iter().flat_map(Yard::free))
             .chain(plants_and_washing.iter().map(|it| it.grown(APART)))
             .chain(shortcuts);
         let taken: Vec<Lot> = taken.filter(|it| it.overlaps(ground)).collect();

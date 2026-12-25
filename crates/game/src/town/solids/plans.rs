@@ -10,6 +10,7 @@ mod hospital;
 mod landmarks;
 mod ministries;
 mod quarry;
+mod scrapyards;
 
 pub(super) use hospital::RAMPS;
 
@@ -41,7 +42,8 @@ pub(super) fn of(kind: BuildingKind, variant: u8) -> Option<&'static Plan> {
         _ => landmarks::of(kind)
             .or_else(|| hospital::of(kind))
             .or_else(|| ministries::of(kind, variant))
-            .or_else(|| quarry::of(kind)),
+            .or_else(|| quarry::of(kind))
+            .or_else(|| scrapyards::of(kind)),
     }
 }
 

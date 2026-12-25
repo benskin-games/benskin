@@ -200,7 +200,18 @@ fn building(kind: BuildingKind, edition: u8) -> Vec<Part> {
             | BuildingKind::LyceeGate
             | BuildingKind::FlagMast
             | BuildingKind::SchoolBell
-            | BuildingKind::Stretcher,
+            | BuildingKind::Stretcher
+            | BuildingKind::WreckCar
+            | BuildingKind::WreckHatchback
+            | BuildingKind::WreckMinibus
+            | BuildingKind::WreckStack
+            | BuildingKind::EngineRow
+            | BuildingKind::PanelRack
+            | BuildingKind::ScrapHeap
+            | BuildingKind::ScrapFence
+            | BuildingKind::ScrapGate
+            | BuildingKind::PartsShop
+            | BuildingKind::MechanicShed,
             _,
         ) => Vec::new(),
         (BuildingKind::PoliceHut, _) => vec![model("building-police-hut")],

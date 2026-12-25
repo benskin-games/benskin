@@ -161,9 +161,10 @@ fn apart(street: &Street, one: (f32, f32), other: (f32, f32)) -> f32 {
 /// Whether someone can live, work or shop there.
 fn has_a_door(kind: BuildingKind) -> bool {
     use BuildingKind::{
-        CarvedPoles, Display, FlagMast, Floodlight, Goal, Goods, PoliceHut, SchoolBell,
+        CarvedPoles, Display, EngineRow, FlagMast, Floodlight, Goal, Goods, MechanicShed,
+        PanelRack, PartsShop, PoliceHut, SchoolBell, ScrapFence, ScrapGate, ScrapHeap,
         StadiumStand, StadiumTerrace, StadiumWall, Stretcher, Terrace, Unfinished, Walkway,
-        WaterTower,
+        WaterTower, WreckCar, WreckHatchback, WreckMinibus, WreckStack,
     };
     let is_a_part = matches!(
         kind,
@@ -178,7 +179,23 @@ fn has_a_door(kind: BuildingKind) -> bool {
             | SchoolBell
             | Stretcher
     );
+    // No client walks through a fence to the shop behind it.
+    let is_scrap = matches!(
+        kind,
+        ScrapFence
+            | ScrapGate
+            | ScrapHeap
+            | PartsShop
+            | MechanicShed
+            | EngineRow
+            | PanelRack
+            | WreckCar
+            | WreckHatchback
+            | WreckMinibus
+            | WreckStack
+    );
     !is_a_part
+        && !is_scrap
         && !kind.is_of_a_quarry()
         && !matches!(kind, Goods | Terrace | Display | PoliceHut | Unfinished | WaterTower)
 }

@@ -6,6 +6,7 @@ use crate::{
     arena::Arena,
     map::{Area, Life, Lot, Map, Street, smooth},
     relief::noise,
+    scrapyards,
     water::Waters,
 };
 
@@ -70,7 +71,13 @@ impl Verge {
         Self {
             seed: map.seed,
             streets: map.streets.clone(),
-            built: map.buildings().into_iter().map(|it| it.area).collect(),
+            // Wheels and scrap keep the whole ground of a scrapyard bare.
+            built: map
+                .buildings()
+                .into_iter()
+                .map(|it| it.area)
+                .chain(scrapyards::yards(&map.places).iter().map(|it| it.ground()))
+                .collect(),
             visited: map.counters().collect(),
             waters: map.waters.clone(),
             arena: Arena::of(&map.places),

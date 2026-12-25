@@ -85,6 +85,8 @@ building-market-gate.glb            2212aeaaec7e52c6b4ef030c992bcf942ef64fd5  CC
 building-market-hall.glb          91315c775c63570b19370fce6be5e3f692ead085  CC-BY-4.0  90f6c1f6fd9f084d86e4f9dbb9f2e6c66bc94d3a0ac9bcca3579ba55ab4dfb38
 building-market-shed-2-light.glb    222cfee8e3645f48d5c75a558f46d0ba5690b27f  CC-BY-4.0  cd722b9b51e6e421bf8d6a92b9e6447c4875a13ef36412eb9e4f2cfaf742ab24
 building-market-shed-2.glb          222cfee8e3645f48d5c75a558f46d0ba5690b27f  CC-BY-4.0  f00121f2147ee790624a3f4e84cd178531f1009f476e3736bc9e9c0a762176ec
+building-mechanic-shed-simple.glb   29d86b90a71d8e64a5ff997009026da440717e2a  CC-BY-4.0  0b67ef6aca8fded6c79920bf1e6d334a8c7cca3c5ba1b3ab334162e2484600e6
+building-mechanic-shed.glb          29d86b90a71d8e64a5ff997009026da440717e2a  CC-BY-4.0  3fe0b025ff5fb700eed005e931ea70bbc652e55bbc2d150b5f97fa76f778a5ec
 building-merchant-house-2.glb     e91d5320deab5dc0e6f78f62cd21daf1ae88488b  CC-BY-4.0  cf575e2549c255efd88fa6dd811563f9eb43d011ea2d672dc6b98e48671c2980
 building-merchant-house.glb       e91d5320deab5dc0e6f78f62cd21daf1ae88488b  CC-BY-4.0  80db82f1db43469809c96ecd17612fe1bd59308eb94bcdeb9e21ae6e693515b0
 building-ministry-office-2-light.glb bd6359477ff56a8d344b66485dc17d3d0dcec890  CC-BY-4.0  7128927ea410c96060a14f9d9cff5f2cb080d444412ee9a7927391b8422cfa06
@@ -102,6 +104,8 @@ building-old-wagon-light.glb        2212aeaaec7e52c6b4ef030c992bcf942ef64fd5  CC
 building-old-wagon.glb              2212aeaaec7e52c6b4ef030c992bcf942ef64fd5  CC-BY-4.0  e5f3ca9f1cb93eac1ba02291a06fe6cefefb74fa46f17c10630355ce0112158d
 building-parade-stand-light.glb     2212aeaaec7e52c6b4ef030c992bcf942ef64fd5  CC-BY-4.0  cc425445b044519e65f55d93140d6c61c72a1d370ebb8934ac29dbad00b7379f
 building-parade-stand.glb           2212aeaaec7e52c6b4ef030c992bcf942ef64fd5  CC-BY-4.0  1434c8ecadbaf0a492ce4e79a0755745b6613da0de82157615eaef654a2eebc7
+building-parts-shop-simple.glb      29d86b90a71d8e64a5ff997009026da440717e2a  CC-BY-4.0  b022e18c165787f14502c01d1f53a4fe933fe20f2841022e0cc02ae6db8ea96f
+building-parts-shop.glb             29d86b90a71d8e64a5ff997009026da440717e2a  CC-BY-4.0  281aeffb4f3f38de2a2c3b23ea73b0d5cb33b1c3beb5b5e562c13d7e273a4a55
 building-pharmacy-simple.glb      d7e1ef01144adf17c3431e279fbbd4da99d1a7b5  CC-BY-4.0  448323192f15d1b1373371c93fae5d7dd563bda27b3c4e7938d63aa6ff174d73
 building-pharmacy.glb             d7e1ef01144adf17c3431e279fbbd4da99d1a7b5  CC-BY-4.0  701bb1597a79dafb8973d3c9b807b516e782e784d516cd28d1b9f11dd7dce4ef
 building-plank-house-2.glb          e91d5320deab5dc0e6f78f62cd21daf1ae88488b  CC-BY-4.0  89ad200defa55c8032e2b40b24fcab8f67c8daf6d78acb73eb18b88efc6f12e0
@@ -124,6 +128,10 @@ building-quarry-weighbridge.glb     11ded30cf911fbd20bb5da166d81fb47d16bc148  CC
 building-repair-shop.glb            91315c775c63570b19370fce6be5e3f692ead085  CC-BY-4.0  73440b60c8845a1f70d4fc06f23a434c515c2c05d27d9f0248cedce536fc277c
 building-room-row-2.glb           e91d5320deab5dc0e6f78f62cd21daf1ae88488b  CC-BY-4.0  a48d3c1f80f38b59433651017776eb9f7b06f6e91f0aa09211b539ff609a7d96
 building-room-row.glb             e91d5320deab5dc0e6f78f62cd21daf1ae88488b  CC-BY-4.0  f13c2f376ada77824fcdc1a0f41dbb5e35824e79fda369c2d8e7110eef7936b0
+building-scrap-fence-simple.glb     29d86b90a71d8e64a5ff997009026da440717e2a  CC-BY-4.0  c89903c66501386b001056099888e436854acf931de64ec896c53446048764e6
+building-scrap-fence.glb            29d86b90a71d8e64a5ff997009026da440717e2a  CC-BY-4.0  369e6398fa984bbff3cb0079ef324a733c7c6763f55dbdb6aaeb62941e8671af
+building-scrap-gate-simple.glb      29d86b90a71d8e64a5ff997009026da440717e2a  CC-BY-4.0  b3ce44c36e914598f76d08b2433237dd409ba1a080e2e974879b5c5144de337a
+building-scrap-gate.glb             29d86b90a71d8e64a5ff997009026da440717e2a  CC-BY-4.0  b51de286d79ca770e5d2f00d00b329a51047e7f18daeeb011059b4b8552cd7de
 building-scrapyard.glb            877d26abbda7f30a825ffa502d624c2f44f961e5  CC-BY-4.0  b0b3b8f3218901d43eb5a7410ea58d908944a492863556612fdea7ebbb1ff61e
 building-shop-container.glb       628ae19198f1a9992a381cfb6fbf29553c221ffc  CC-BY-4.0  ba5cbc74bf88a38622d3e9f94d793f0029351302b0591777115854d4f3a90032
 building-shop-planks.glb          628ae19198f1a9992a381cfb6fbf29553c221ffc  CC-BY-4.0  b1d88db6298d6f7bdf867aaec7fbfef0b0a986a90d035b82e591e3452e415d14
@@ -157,6 +165,8 @@ building-veranda.glb                91315c775c63570b19370fce6be5e3f692ead085  CC
 building-villa.glb                  253200bc282a95a9c2d6e2fa94ac5508eccce33a  CC-BY-4.0  842681e3ce99411937b97fe3ce479ead7828913fb773de0d0f6660402296d074
 building-wall.glb                   91315c775c63570b19370fce6be5e3f692ead085  CC-BY-4.0  060710d7a44bb6ec0b9bea51dea8a66431c5937450fff50cbb6b725f4e303238
 building-water-tower.glb          95198048b0aae45d772115ff8114a6dff43ad2b6  CC-BY-4.0  7219f3fdc9edf5db3029d12fbfbe24fca831545bc070ae7137b2730db54f63df
+building-wreck-stack-simple.glb     29d86b90a71d8e64a5ff997009026da440717e2a  CC-BY-4.0  291f787876a55e1c0d369e7131a34961dd5968da0a73aed280799e6455864c80
+building-wreck-stack.glb            29d86b90a71d8e64a5ff997009026da440717e2a  CC-BY-4.0  c218afba9dc6773b8797732b1b4f423ca212a73519d0914a918a0ed02c9ace3b
 crossing-camel-small.png          e957f2dbb88519d7814d8129c716b0f2c15affdd  CC-BY-4.0  da986d7cd8281875c83d6ba13f9edd3ead06394107313346cd338c33babe003e
 crossing-camel.glb                e957f2dbb88519d7814d8129c716b0f2c15affdd  CC-BY-4.0  29377952a6ab97244638872bb54bf380970fb4f1c15ee03186812c6169a40adf
 crossing-cat-small.png            e957f2dbb88519d7814d8129c716b0f2c15affdd  CC-BY-4.0  b0b9e3b226b896c0d23f6240601d8cbe8ca154b06610e04679e1d3902217b9df
@@ -300,6 +310,8 @@ prop-dump-truck-fine.glb            8ab1239f24702be9b88f399994e0dce4a5e640f9  CC
 prop-dump-truck-light.glb           8ab1239f24702be9b88f399994e0dce4a5e640f9  CC-BY-4.0  9c69b066dd22547b81aea5def1ace356936ee5cd15a1fb50ffaa15921186ee76
 prop-dump-truck-sand-small.png      98d4073024e9aedff8e33b7525b10a3a8d61214b  CC-BY-4.0  e3cc2db72ab5d43d19261fa3c443259066e49dd83f31e5a79e254eedbc41991b
 prop-dump-truck.glb                 8ab1239f24702be9b88f399994e0dce4a5e640f9  CC-BY-4.0  eb2db776e00a52911f2e56149ecbaecd8e77eaaf2873cdcd1f9f26a7ee1bc769
+prop-engine-row-simple.glb          29d86b90a71d8e64a5ff997009026da440717e2a  CC-BY-4.0  2e3bef74abdae1de6c4f4f0e58098b73bd3d281491483b05f2b4dd7a86e14a43
+prop-engine-row.glb                 29d86b90a71d8e64a5ff997009026da440717e2a  CC-BY-4.0  bba67bb7dc9dc8d0d0ab4dacdecf18776509a36d9481333246b36723d89f7465
 prop-flag-mast-simple.glb         d7e1ef01144adf17c3431e279fbbd4da99d1a7b5  CC-BY-4.0  d37f044ea1dd23231a557650fdcb5c558abb990b92d392498c4ccbf743bddd0b
 prop-flag-mast.glb                d7e1ef01144adf17c3431e279fbbd4da99d1a7b5  CC-BY-4.0  15b28474370f4d733be37a8756c7c74bebc970704a2c9246303a2e1a358a68e7
 prop-floodlight-light.glb           222cfee8e3645f48d5c75a558f46d0ba5690b27f  CC-BY-4.0  1c60a916d14f105befbeaaba9c17c0f7b79825560a1d38ced89546d1e9227c5d
@@ -370,6 +382,8 @@ prop-minibus-worn-small.png         8ab1239f24702be9b88f399994e0dce4a5e640f9  CC
 prop-minibus-yellow-small.png       8ab1239f24702be9b88f399994e0dce4a5e640f9  CC-BY-4.0  9773cd315e31af0b71aecaeaf3c22e3aa854b6c5c5170aa48150e1053bd3d00d
 prop-minibus.glb                    8ab1239f24702be9b88f399994e0dce4a5e640f9  CC-BY-4.0  65fa1fff0b1eb189563f53baa8bae043e32899c1d2ab1877901164ef6d1679e8
 prop-packet-box.glb                 8bd2155094002628902d2b094d4a20865ab7fa44  CC-BY-4.0  e575bd8506129bdd89aa071227c0355b59bc41eea6edc863c15e7f865abf698d
+prop-panel-rack-simple.glb          29d86b90a71d8e64a5ff997009026da440717e2a  CC-BY-4.0  48ad58fc9c448b9d1e49ce7ec8d9615ef6da6d15c33ad49a4688693da0703dcb
+prop-panel-rack.glb                 29d86b90a71d8e64a5ff997009026da440717e2a  CC-BY-4.0  4b2b294c9d18354f5507b5eff613a6674a90f55162de3daef6dd4fe410f9f126
 prop-parasol-blue.glb               253200bc282a95a9c2d6e2fa94ac5508eccce33a  CC-BY-4.0  46368500b008c96548813afa2182609569c6864774ee353565bbe4b6303239d7
 prop-parasol-green.glb              253200bc282a95a9c2d6e2fa94ac5508eccce33a  CC-BY-4.0  1eeb22e10a33bb8b430ab2c646f482d4420cecedd84e48aca3f5ccd2d30f3853
 prop-parasol-red.glb                253200bc282a95a9c2d6e2fa94ac5508eccce33a  CC-BY-4.0  ab657f49acf586524af946323054fe505c1b11f5a42a8574946977fb0b7a574c
@@ -408,6 +422,8 @@ prop-rubbish-rubble.glb             798055583731563b9bffb2ab20f6e6160bd97efa  CC
 prop-rubbish-tv.glb                 798055583731563b9bffb2ab20f6e6160bd97efa  CC-BY-4.0  e31589e63bf5397519875c8ec0b05734ccce8ceb3c7d4650234295f9af670036
 prop-school-bell-simple.glb       d7e1ef01144adf17c3431e279fbbd4da99d1a7b5  CC-BY-4.0  1f0075210fa5acda49ab497167d9ecf359552f50a2c7d507a995d9ab999c3d15
 prop-school-bell.glb              d7e1ef01144adf17c3431e279fbbd4da99d1a7b5  CC-BY-4.0  4518d601b5c91bc38b2294b369e752d4817c0a786a98a43f5773d50979515831
+prop-scrap-heap-simple.glb          29d86b90a71d8e64a5ff997009026da440717e2a  CC-BY-4.0  a36b0783b1568decded2da0b64f8ae1e33df1e17067c3fcfd03050d3074b088e
+prop-scrap-heap.glb                 29d86b90a71d8e64a5ff997009026da440717e2a  CC-BY-4.0  58a23c4ad4e099185d3886fd4fb8bf3b1d5bfc2af06d0bfe8b784560e8ce44f0
 prop-shopping-bag.glb               8bd2155094002628902d2b094d4a20865ab7fa44  CC-BY-4.0  8d9bc969101c1f1b5304687566dbd6e40e75e45ff74d992d9d91b0e91af90bca
 prop-sign-a-vendre-light.glb        b5f20779446f7f216ab7ff151dcd4ece756b38cc  CC-BY-4.0  d1e30004047e0e402f1ee3968cb655ca6c14d3a63723b889c166f8c9043525c6
 prop-sign-a-vendre.glb              b5f20779446f7f216ab7ff151dcd4ece756b38cc  CC-BY-4.0  465ab2bc5331ccc3ce9b4a69d2f2139aef45e7d0275c19ca63192e724cb3bdf7
@@ -475,6 +491,12 @@ prop-tyre-pile.glb                  253200bc282a95a9c2d6e2fa94ac5508eccce33a  CC
 prop-washing-line.glb               b3c83dc26e312979e00387294f0dffb6228f9af2  CC-BY-4.0  4f70f8efafdd8b15330183528f76eb188dbfa1d00abaf5dd100259105148e648
 prop-wheel-loader-simple.glb        11ded30cf911fbd20bb5da166d81fb47d16bc148  CC-BY-4.0  10166af340e530fd8c50015faddd0e4a0c4ffd8d4bc9d2d899226f550114b876
 prop-wheel-loader.glb               11ded30cf911fbd20bb5da166d81fb47d16bc148  CC-BY-4.0  73f80f5af214e3a2541ea9c3d49282894f5240547f047f3209f655dcbc86aa66
+prop-wreck-car-simple.glb           29d86b90a71d8e64a5ff997009026da440717e2a  CC-BY-4.0  266a696ff928cf46e62290c51f1d7810f5217d9ffd8a3168c21fecdb240e7b61
+prop-wreck-car.glb                  29d86b90a71d8e64a5ff997009026da440717e2a  CC-BY-4.0  1ee3bb42fd18bc053ade2e982e57b7a0b0c916d937e104bc63edb86939e84f22
+prop-wreck-hatchback-simple.glb     29d86b90a71d8e64a5ff997009026da440717e2a  CC-BY-4.0  8e7f4ead81a011df5766c6fbe8a391ecfb863e43e8128bff73ef6de160e1727a
+prop-wreck-hatchback.glb            29d86b90a71d8e64a5ff997009026da440717e2a  CC-BY-4.0  f697d32038f53373b34b5f23eabd4f69ff1f3ce56dacf59ecc5b4aabf38f2287
+prop-wreck-minibus-simple.glb       29d86b90a71d8e64a5ff997009026da440717e2a  CC-BY-4.0  029e216238faa58cc29c847e932be33f55d4c7f3b8ecee5fc77b239710ff3f77
+prop-wreck-minibus.glb              29d86b90a71d8e64a5ff997009026da440717e2a  CC-BY-4.0  7e87e8bb9af83adbea9b0ad62dcc3d3553d10b47c16c99fc6b9f0e6fe27f30be
 rider-elder-light.glb               507f6dea86fd6a1aae857f26f735a875ee32c892  CC-BY-4.0  4f86776b68687bc5025b13ca3ef716bccd8e32b94e2330dcc2d77720a83dd262
 rider-elder-small.png               507f6dea86fd6a1aae857f26f735a875ee32c892  CC-BY-4.0  f5dd9993b535be25a49f82b50eb6c8ad897c82a630c7ba85a1826c96096ecf71
 rider-elder.glb                     507f6dea86fd6a1aae857f26f735a875ee32c892  CC-BY-4.0  e9a0233b86586a4eb5f85b0a54bec78309dea212a4cb963199a7b42ae7c70d4a

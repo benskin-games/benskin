@@ -1,4 +1,5 @@
 //! The scrapyards, between the two roads to the toll: wrecks, mechanics and cheap parts.
+//! `crate::scrapyards` builds the yards beside the crossing in the middle.
 
 use super::{Area, Quarter, Zone, lane};
 use crate::{

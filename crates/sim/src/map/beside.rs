@@ -8,7 +8,7 @@ use super::{
     street::apart,
 };
 use crate::{
-    arena::Arena, clutter::WASHING_LINE, layout, relief::Relief, shortcut::Shortcut, signs,
+    clutter::WASHING_LINE, layout, relief::Relief, scrapyards, shortcut::Shortcut, signs,
     spots::ROOM, warnings, yards,
 };
 
@@ -315,6 +315,7 @@ impl Map {
             && self.counters().all(|it| !area.overlaps(Area::around(it, AROUND_A_STOP)))
             && buildings.iter().all(leaves_a_way)
             && self.shortcuts.iter().all(|it| !it.free().overlaps(area))
+            && scrapyards::yards(&self.places).iter().all(|it| it.is_clear_of(area))
             && lamps.iter().all(|it| !clear.contains(it.at.0, it.at.1))
             && objects.iter().filter_map(Object::solid).all(|it| !clear.overlaps(it))
     }
@@ -346,7 +347,7 @@ impl Map {
             && leaves_the_stops
             && !self.waters.is_near(x, z, room + 1.0)
             && self.leaves_the_shortcuts((x, z), room)
-            && Arena::of(&self.places).is_none_or(|it| it.leaves_a_way((x, z), room))
+            && landmark::leaves_a_way(&self.places, (x, z), room)
             && buildings.iter().all(|it| it.area.distance(x, z) >= room && leaves_a_way(it))
             && lamps.iter().all(|it| far(it.at, room + 0.5))
             && objects.iter().all(|it| far(it.at, room + it.kind.room()))

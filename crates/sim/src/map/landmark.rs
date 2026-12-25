@@ -5,6 +5,7 @@ use crate::{
     arena::Arena,
     layout::{self, Standing},
     region::Region,
+    scrapyards,
 };
 
 use super::{Building, BuildingKind, Lot, Map, PASSAGE, Place, PlaceKind};
@@ -48,6 +49,16 @@ pub(super) fn raise(region: Region, places: &[Place], buildings: &mut Vec<Buildi
     if let Some(arena) = Arena::of(places) {
         arena.raise(buildings);
     }
+    for yard in scrapyards::yards(places) {
+        yard.raise(buildings);
+    }
+}
+
+/// Whether something here that needs this much room leaves the stadium, the scrapyards and the ways to
+/// them free.
+pub(super) fn leaves_a_way(places: &[Place], at: (f32, f32), room: f32) -> bool {
+    Arena::of(places).is_none_or(|it| it.leaves_a_way(at, room))
+        && scrapyards::yards(places).iter().all(|it| it.leaves_a_way(at, room))
 }
 
 /// Puts what the quarters have at one spot each. These may stand wall to wall, as a covered way does

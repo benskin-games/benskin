@@ -18,6 +18,7 @@ mod hospital;
 mod light;
 mod models;
 mod quarry;
+mod scrap;
 mod trees;
 
 pub use bridges::BridgeLook;
@@ -165,7 +166,18 @@ impl Look {
                 | BuildingKind::LyceeGate
                 | BuildingKind::FlagMast
                 | BuildingKind::SchoolBell
-                | BuildingKind::Stretcher,
+                | BuildingKind::Stretcher
+                | BuildingKind::WreckCar
+                | BuildingKind::WreckHatchback
+                | BuildingKind::WreckMinibus
+                | BuildingKind::WreckStack
+                | BuildingKind::EngineRow
+                | BuildingKind::PanelRack
+                | BuildingKind::ScrapHeap
+                | BuildingKind::ScrapFence
+                | BuildingKind::ScrapGate
+                | BuildingKind::PartsShop
+                | BuildingKind::MechanicShed,
                 _,
             ) => &[],
         }
@@ -279,6 +291,12 @@ impl Look {
         )
     }
 
+    /// Whether its far look shows by itself, and not in the mesh of its part of the map. That mesh is
+    /// always there, and a rider would see it in something open.
+    pub(crate) fn stands_alone(self) -> bool {
+        self.is_plant() || scrap::models(self).is_some()
+    }
+
     /// The files of its model when a texture gives its colours, as for a vehicle or a ministry: the whole one, and
     /// a light copy that shows the same texture.
     pub(crate) fn textured(self) -> Option<[&'static str; 2]> {
@@ -286,6 +304,7 @@ impl Look {
             Self::Vehicle(kind) => Some(vehicle_look::models(kind)),
             Self::Building(kind, edition) => quarry::models(kind)
                 .or_else(|| hospital::models(kind))
+                .or_else(|| scrap::models(self))
                 .or_else(|| ministry_look::models(kind, edition)),
             _ => None,
         }
@@ -314,6 +333,7 @@ impl Look {
             Self::Vehicle(kind) => vehicle_look::frame(kind),
             Self::Building(kind, _) if kind.is_of_a_quarry() => quarry::frame(kind),
             Self::Building(kind, _) if hospital::models(kind).is_some() => hospital::frame(kind),
+            Self::Building(..) if scrap::models(self).is_some() => scrap::frame(self),
             Self::Building(kind, edition) => ministry_look::frame(kind, edition),
             _ => Vec::new(),
         }

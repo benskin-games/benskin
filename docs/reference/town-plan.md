@@ -35,7 +35,7 @@ streets that are there now are the least that a quarter needs to join the town.
 | Mosque | `mosque.rs` | `x` 790 to 1190, `z` 0 to 380 | Tailors, grilled meat, narrow lanes |
 | Port | `port.rs` | `x` 790 to 1190, `z` 380 to 760 | Containers, trucks, customs, a bit of beach |
 | Quarry | `quarry.rs` | `x` 970 to 1190, `z` -680 to -340 | A hill that people cut away, dust |
-| Scrapyards | `scrapyards.rs` | `x` 790 to 1130, `z` -980 to -860 | Wrecks, mechanics, cheap parts |
+| Scrapyards | `scrapyards.rs`, and `crates/sim/src/scrapyards.rs` for the yards | `x` 790 to 1130, `z` -980 to -860 | Wrecks, mechanics, cheap parts |
 
 `trunk.rs` holds the large roads between them. Nobody changes it alone: every quarter depends on it.
 `shortcuts.rs` holds four dark lanes in a bad state between quarters. Two leave the track in the west, for
