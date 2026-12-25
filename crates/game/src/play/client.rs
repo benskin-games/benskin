@@ -5,6 +5,7 @@ use benskin_sim::{
     comfort::{self, Comfort, Mood},
     hurry::Hurry,
     pair,
+    seeds::kind_at_turn,
 };
 use bevy::prelude::*;
 
@@ -76,10 +77,10 @@ impl Passenger {
         }
     }
 
-    /// The one who waits at this turn. Those who wait at the same time differ.
+    /// The one who waits at this turn. Everyone comes equally often, in an order that nobody can
+    /// learn, and never twice in a row.
     pub(crate) fn at_turn(seed: u64, turn: u32) -> Self {
-        let count = Self::ALL.len() as u64;
-        Self::ALL[((seed % count + u64::from(turn)) % count) as usize]
+        Self::ALL[usize::from(kind_at_turn(seed, turn, Self::ALL.len() as u8))]
     }
 }
 

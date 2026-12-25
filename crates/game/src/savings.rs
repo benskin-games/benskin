@@ -23,6 +23,7 @@ use crate::{
     purse::Purse,
     rides,
     runaway::Prices,
+    seeds::{ReadSeeds, Seeds},
     theft::{
         Lent, StolenBike,
         night::{Place, Slept},
@@ -191,7 +192,8 @@ impl Plugin for SavingsPlugin {
                         .chain()
                         .run_if(is_first_ride),
                 )
-                    .chain(),
+                    .chain()
+                    .after(ReadSeeds),
             )
             .add_systems(Last, save);
     }
@@ -218,7 +220,7 @@ fn read_again(
 
 fn bring_back(
     saved: Res<Savings>,
-    prices: Res<Prices>,
+    (prices, seeds): (Res<Prices>, Res<Seeds>),
     asked_hour: Option<Res<FirstHour>>,
     mut day: ResMut<Day>,
     bike: Single<(&mut Fitted, &mut Damage, &mut Lent), With<Bike>>,
@@ -228,7 +230,7 @@ fn bring_back(
     damage.0 = saved.broken;
     lent.0 = saved.loan;
     if asked_hour.is_none() {
-        *day = weather::morning_after(saved.days, &prices.0);
+        *day = weather::morning_after(saved.days, &seeds, &prices.0);
         day.lose(saved.second.min(prices.0.time.day));
     }
 }
