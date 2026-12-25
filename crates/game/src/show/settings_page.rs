@@ -27,6 +27,7 @@ mod layout;
 mod overview;
 mod page;
 mod rows;
+mod title;
 
 pub(crate) use crate::speech::in_language;
 pub use input::Press;
@@ -38,6 +39,7 @@ pub(crate) use overview::KeyLetter;
 pub use page::{Page, Sheet, Tab};
 use rows::Choices;
 pub(crate) use rows::quality_name;
+pub use title::{GameAsk, TitlePlugin};
 
 pub(crate) const TEXT_FONT: &str = "fonts/Baloo2-Medium.ttf";
 pub(crate) const TITLE_FONT: &str = "fonts/Baloo2-Bold.ttf";
@@ -84,7 +86,7 @@ fn page_shown(page: Res<Page>) -> bool {
     page.is_open() || page.is_changed()
 }
 
-/// Shows the page, or the button that opens it. The first start has its own.
+/// Shows the page, or the button that opens it. The start of the game has its own.
 fn show(
     page: Res<Page>,
     mut panel: Single<&mut Visibility, With<Panel>>,

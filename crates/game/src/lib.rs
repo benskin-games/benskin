@@ -20,11 +20,12 @@ pub mod purse;
 pub mod riders;
 pub mod savings;
 pub mod show;
-pub mod store;
 pub mod town;
 pub mod wares;
 pub mod way_home;
 pub mod yards;
+
+pub use play::games;
 
 // The modules that moved keep their names here.
 pub use play::{
