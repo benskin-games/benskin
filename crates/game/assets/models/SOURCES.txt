@@ -329,6 +329,9 @@ prop-plastic-table.glb                   9a1c1a65832b52e3a13c19c4aefa087bc1cecf1
 prop-police-car-light.glb                877d26abbda7f30a825ffa502d624c2f44f961e5  CC-BY-4.0  ecfc7b2bd5b7c03fbc1b1a9b3427c57389e0be2de2be1481bedc2b7193a3b193
 prop-police-car.glb                      877d26abbda7f30a825ffa502d624c2f44f961e5  CC-BY-4.0  8729114a1a7f64234989803a6e3077d491e68f3aad44ce6942b97b2d7e5bc8bd
 prop-power-pole.glb                      96bb27c7af3734c7268c10788a8346f126deb665  CC-BY-4.0  9149a4d065d378bee7bfddca819ef160df35dd3eaf7247ba6fa652a606f81d36
+prop-pylon-far.glb                       6a89a1c273d5cc3fe5789d12db9c2c576e5792cc  CC-BY-4.0  71fce189683e86dd64dcc57f9dc1e57d0d771de3bfa849ba0001f38e79e2dbd3
+prop-pylon-simple.glb                    6a89a1c273d5cc3fe5789d12db9c2c576e5792cc  CC-BY-4.0  b3c6fd327b6d207e659ba807742aa9687d3df883c66815d0cbb6746fec7c5ae9
+prop-pylon.glb                           6a89a1c273d5cc3fe5789d12db9c2c576e5792cc  CC-BY-4.0  63b96d471b00a04712ed040dec1a62a8e01fab55d85af7b4aee06a092e60aa7e
 prop-road-divider-light.glb              9a1c1a65832b52e3a13c19c4aefa087bc1cecf11  CC-BY-4.0  baa518e9d3e41b5407daf64718819c16c505dfc94558b5d4e60c7a93f0ead6a1
 prop-road-divider.glb                    9a1c1a65832b52e3a13c19c4aefa087bc1cecf11  CC-BY-4.0  ed89c3e9c1f58b9016a415885e2dec8b02ed3c85c0b00168d200b761f17357de
 prop-road-sign-light.glb                 9a1c1a65832b52e3a13c19c4aefa087bc1cecf11  CC-BY-4.0  5de3598bdc6a6b51cbd89d73de7f0489a51b1c10d980b8bd4b8c750521a0383c
