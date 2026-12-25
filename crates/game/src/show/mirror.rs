@@ -21,6 +21,7 @@ use crate::{
     hazard::Puddle,
     mirror_copies::{self, Mirrored, WaterCopy},
     stir::FLOODED_FROM,
+    town_view::FarTown,
     view,
     weather::Wetness,
 };
@@ -243,18 +244,26 @@ fn is_worth_it(size: f32, distance: f32) -> bool {
 /// things that have a simple copy too.
 fn save_triangles(
     mut under: Query<(&GlobalTransform, &mut VisibleEntities), With<UnderWater>>,
-    things: Query<(&GlobalTransform, &Aabb, Option<&Mirrored>, Has<WaterCopy>)>,
+    things: Query<(&GlobalTransform, &Aabb, Option<&Mirrored>, Has<WaterCopy>, Has<FarTown>)>,
     mirror: Res<Mirror>,
 ) {
     for (camera, mut seen) in &mut under {
         seen.get_mut(TypeId::of::<Mesh3d>()).retain(|thing| {
             // What has no known size, such as the glow of the lamps, stays.
-            things.get(*thing).map_or(true, |(place, bounds, mirrored, is_copy)| {
+            things.get(*thing).map_or(true, |(place, bounds, mirrored, is_copy, is_far)| {
                 let has_a_copy = mirrored.is_some_and(|mirrored| mirrored.0.is_some());
                 let middle = place.transform_point(bounds.center.into());
                 let size = place.radius_vec3a(bounds.half_extents);
+                let distance = middle.distance(camera.translation());
+                // A part of the town is wide, but its houses are not: their height counts, from
+                // the nearest one.
+                let (size, distance) = if is_far {
+                    (2.0 * bounds.half_extents.y, distance - size)
+                } else {
+                    (size, distance)
+                };
                 let has_another = if mirror.shows_copies { has_a_copy } else { is_copy };
-                !has_another && is_worth_it(size, middle.distance(camera.translation()))
+                !has_another && is_worth_it(size, distance)
             })
         });
     }
@@ -339,6 +348,24 @@ mod tests {
             let seen = world.get::<VisibleEntities>(camera).unwrap();
             assert_eq!(seen.get(TypeId::of::<Mesh3d>()), [shown]);
         }
+    }
+
+    #[test]
+    fn the_water_shows_a_part_of_the_town_only_when_it_is_near_or_has_a_tower() {
+        let mut world = World::new();
+        world.init_resource::<Mirror>();
+        let mut part = |height: f32, away: f32| {
+            let half = Vec3::new(65.0, height / 2.0, 65.0);
+            let place = GlobalTransform::from_xyz(0.0, 0.0, -away);
+            world.spawn((FarTown(None), Aabb::from_min_max(-half, half), place)).id()
+        };
+        let (near, far, tower) = (part(6.0, 150.0), part(6.0, 400.0), part(58.0, 400.0));
+        let mut seen = VisibleEntities::default();
+        seen.get_mut(TypeId::of::<Mesh3d>()).extend([near, far, tower]);
+        let camera = world.spawn((GlobalTransform::IDENTITY, seen, UnderWater)).id();
+        world.run_system_once(save_triangles).unwrap();
+        let seen = world.get::<VisibleEntities>(camera).unwrap();
+        assert_eq!(seen.get(TypeId::of::<Mesh3d>()), [near, tower]);
     }
 
     #[test]

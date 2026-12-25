@@ -1,7 +1,7 @@
 //! Where the poles stand, and which cables hang between them. All of it follows the streets of the
 //! map, so a new street brings its own poles and cables.
 
-use super::{Cable, CableKind, End, Network, POINTS, Pole, apart, hang, length};
+use super::{Cable, CableKind, End, IN_THE_WAY, Network, POINTS, Pole, apart, hang, length};
 use crate::map::{
     Building, BuildingKind, HALF_WIDTH, Life, Lot, Map, Object, ObjectKind, POLE_ASIDE, Street,
     StreetLamp, Vehicle,
@@ -36,6 +36,9 @@ const STRAIGHT_OVER: f32 = 0.85;
 const LOW_FREE: (f32, f32) = (18.0, 130.0);
 /// Nor to the goods of a trader, which already make the road narrow.
 const LOW_FROM_GOODS: f32 = 9.0;
+/// How far from the middle of the road a low wire is in the way, and where it is not: a bike needs two
+/// metres beside it.
+const CLOSED_AND_FREE: [f32; 2] = [-1.5, HALF_WIDTH - 1.0];
 /// The kinds of streets where people pull a wire over the road. No car drives there.
 const PULL_THEIR_OWN: [Life; 7] = [
     Life::OldHomes,
@@ -219,7 +222,9 @@ impl<'a> Around<'a> {
                     && street.locate(at.0, at.1).across < -HALF_WIDTH;
                 let ends = [up(pole.at, LOW_UP), up(at, height)];
                 let length = is_opposite.then(|| down_to(LOWEST, ends))?;
-                let is_clear = self.is_clear(&hang(ends[0], ends[1], length), Some(building));
+                let points = hang(ends[0], ends[1], length);
+                let is_clear =
+                    closes_one_side(street, &points) && self.is_clear(&points, Some(building));
                 let no_goods = self.buildings.iter().all(|it| {
                     it.kind != BuildingKind::Goods
                         || it.area.distance(middle.0, middle.1) >= LOW_FROM_GOODS
@@ -339,4 +344,19 @@ fn up((x, z): Point, height: f32) -> [f32; 3] {
 
 fn between(one: Point, other: Point) -> f32 {
     (one.0 - other.0).hypot(one.1 - other.1)
+}
+
+/// Whether a wire stops a driver on the far side of the road, and nobody on the side of its pole.
+/// The wire to a house far behind the road hangs lowest where nobody rides.
+fn closes_one_side(street: &Street, points: &[[f32; 3]; POINTS]) -> bool {
+    let height = |across: f32| {
+        points.windows(2).find_map(|two| {
+            let [one, other] = [two[0], two[1]].map(|it| street.locate(it[0], it[2]).across);
+            let share = (one - across) / (one - other);
+            let is_here = (0.0..=1.0).contains(&share);
+            is_here.then(|| two[0][1] + (two[1][1] - two[0][1]) * share)
+        })
+    };
+    let [closed, free] = CLOSED_AND_FREE.map(height);
+    closed.is_some_and(|it| it < IN_THE_WAY) && free.is_some_and(|it| it > IN_THE_WAY + 0.2)
 }
