@@ -275,6 +275,9 @@ the tail lamp. It is free, takes a few seconds for each part, and a client on bo
 headlamp, the engine, the brakes and the springs need
 [the repair shop](#the-counter-of-the-repair-shop).
 
+A bent wheel pulls the bike to the right. A plate says so for eight seconds when the wheel bends, and
+again at the next start when it is still bent. A whole bike goes straight.
+
 ## A parked bike can be stolen
 
 A thief can come while the driver is off the bike. The player always sees or hears him first:

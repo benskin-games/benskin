@@ -62,6 +62,7 @@ mod lamp_and_seat;
 mod map;
 mod page;
 mod picture_mode;
+mod pull;
 mod screen;
 
 const SCREEN: Vec2 = Vec2::new(844.0, 390.0);
