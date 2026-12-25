@@ -3,8 +3,9 @@
 use fastrand::Rng;
 
 use super::{
-    Bike, Kind, NOTICE, Who,
+    Bike, Down, Kind, NOTICE, Who,
     bike::{Path, STANDS},
+    down,
 };
 use crate::{noise::Reaction, slip, traffic::ROAD_HALF_WIDTH};
 
@@ -36,6 +37,10 @@ pub struct Member {
     pub along: f32,
     /// Whether they moved in the last step.
     pub moves: bool,
+    /// Whether a bike knocked them over.
+    pub down: Option<Down>,
+    /// Whether they always jump in time.
+    is_careful: bool,
     /// How far behind the first of the party.
     behind: f32,
     /// How far aside of the first of the party.
@@ -51,6 +56,10 @@ impl Member {
     #[must_use]
     pub fn is_on_the_road(&self) -> bool {
         self.across.abs() - self.who.half_length() < ROAD_HALF_WIDTH
+    }
+
+    pub(super) fn can_fall(&self) -> bool {
+        self.who.may_fall() && !self.is_careful
     }
 }
 
@@ -93,6 +102,8 @@ impl Party {
             across: 0.0,
             along: aside,
             moves: false,
+            down: None,
+            is_careful: false,
             behind,
             aside,
             later,
@@ -134,8 +145,13 @@ impl Party {
         (!matches!(self.phase, Phase::Rests(_))).then_some(-self.side)
     }
 
+    /// From now on, everyone jumps away in time from any bike.
+    pub fn takes_care(&mut self) {
+        self.members.iter_mut().for_each(|member| member.is_careful = true);
+    }
+
     /// Tells them how much of the dry grip is left. With less, they walk more slowly. They still
-    /// jump aside as fast: nobody is ever hurt.
+    /// jump aside as fast.
     pub fn walks_on(&mut self, grip: f32) {
         self.footing = slip::on_foot(grip);
     }
@@ -205,12 +221,27 @@ impl Party {
                 .find(|path| path.arrives < JUMPS_WITHIN && path.holds(member.across))
                 .filter(|_| !member.who.is_solid());
             let before = (member.across, member.along);
-            if let Some(path) = imminent {
-                let step = JUMPING * seconds;
-                member.across += (free_place(&member, &paths) - member.across).clamp(-step, step);
+            // The same for every bike, and another one for each member.
+            let chance = (self.since_thought + 0.37 * index as f32).fract();
+            let hit = bikes.iter().enumerate().find_map(|(at, bike)| {
+                member.down.is_none().then_some((at, down::hit(&member, at, bike, chance)?))
+            });
+            if let Some((by, fall)) = hit {
+                member.down = Some(fall);
                 if member.who.is_person() && self.since_scare >= CALMS_DOWN {
                     self.since_scare = 0.0;
-                    scared_by = Some(path.bike);
+                    scared_by = Some(by);
+                }
+            } else if member.down.is_some() {
+                lie(&mut member, &paths, imminent.is_some(), seconds);
+            } else if let Some(path) = imminent {
+                // Whoever is late stands still with fright before they jump.
+                if path.arrives < JUMPS_WITHIN - down::is_late(&member, path.speed) {
+                    member.across = jump(&member, &paths, seconds);
+                    if member.who.is_person() && self.since_scare >= CALMS_DOWN {
+                        self.since_scare = 0.0;
+                        scared_by = Some(path.bike);
+                    }
                 }
             } else {
                 self.walk(&mut member, index, bikes, &paths, seconds);
@@ -323,6 +354,28 @@ impl Party {
         let depth = self.kind.depth();
         self.members.iter_mut().for_each(|member| member.behind = depth - member.behind);
     }
+}
+
+/// Someone on the ground slides on, rolls out of the way of a bike, and gets up after a while.
+fn lie(member: &mut Member, paths: &[Path], is_in_the_way: bool, seconds: f32) {
+    let Some(mut fall) = member.down else { return };
+    let (across, along) = fall.slides(seconds);
+    member.across += across;
+    member.along += along;
+    if is_in_the_way {
+        member.across = jump(member, paths, seconds);
+    }
+    let is_over = fall.is_over();
+    member.down = (!is_over).then_some(fall);
+    if is_over && member.who == Who::Hen {
+        member.hurry = FLEES;
+    }
+}
+
+/// Where someone is after they jump aside for some `seconds`.
+fn jump(member: &Member, paths: &[Path], seconds: f32) -> f32 {
+    let step = JUMPING * seconds;
+    member.across + (free_place(member, paths) - member.across).clamp(-step, step)
 }
 
 /// The nearest place across the road that no bike is about to take.
