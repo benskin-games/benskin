@@ -46,14 +46,14 @@ pub(crate) fn most_from_afar(kind: VehicleKind) -> [usize; 2] {
         VehicleKind::Truck => [960, 30],
         VehicleKind::Tanker | VehicleKind::DumpTruck => [710, 30],
         VehicleKind::Tricycle => [400, 30],
-        VehicleKind::Bus => [560, 20],
+        VehicleKind::Bus => [600, 20],
         VehicleKind::StationWagon => [790, 20],
-        VehicleKind::Minibus => [540, 20],
+        VehicleKind::Minibus => [600, 20],
         VehicleKind::Taxi
         | VehicleKind::Car
         | VehicleKind::Suv
         | VehicleKind::Hatchback
-        | VehicleKind::Pickup => [690, 20],
+        | VehicleKind::Pickup => [700, 20],
     }
 }
 

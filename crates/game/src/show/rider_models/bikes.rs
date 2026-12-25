@@ -38,24 +38,24 @@ const GLASS: Vec2 = Vec2::new(0.11, 0.03);
 /// What the bike keeps at the lightest level: at most this many triangles of each part, and whether the
 /// part keeps its curves. The other parts are small.
 const ON_LOW: [(&str, usize, Spare); 11] = [
-    ("frame", 190, Spare::Curves),
-    ("engine", 120, Spare::Small),
-    ("exhaust", 36, Spare::Curves),
-    ("tank", 144, Spare::Small),
-    ("seat", 116, Spare::Small),
-    ("handlebar", 120, Spare::Curves),
-    ("fork_lower", 24, Spare::Curves),
-    ("mudguard_front", 24, Spare::Curves),
-    ("mudguard_rear", 24, Spare::Curves),
-    ("headlamp", 20, Spare::Curves),
-    ("rack", 24, Spare::Curves),
+    ("frame", 285, Spare::Curves),
+    ("engine", 180, Spare::Small),
+    ("exhaust", 54, Spare::Curves),
+    ("tank", 216, Spare::Small),
+    ("seat", 174, Spare::Small),
+    ("handlebar", 180, Spare::Curves),
+    ("fork_lower", 36, Spare::Curves),
+    ("mudguard_front", 36, Spare::Curves),
+    ("mudguard_rear", 36, Spare::Curves),
+    ("headlamp", 30, Spare::Curves),
+    ("rack", 36, Spare::Curves),
 ];
 /// The tyre and the rim of a wheel there: their radius and their width, in metres.
 const TYRE: Vec2 = Vec2::new(WHEEL_RADIUS, 0.09);
 const RIM: Vec2 = Vec2::new(0.24, 0.1);
 const RIM_COLOR: Color = Color::srgb_u8(0x9f, 0xa8, 0xab);
 /// How many sides such a wheel has.
-const SIDES: u32 = 12;
+const SIDES: u32 = 16;
 /// Where a mattress lies: its lowest side, above the ground, in metres.
 const RACK: f32 = 0.8;
 /// Width and height of the mattress in its file, in metres.

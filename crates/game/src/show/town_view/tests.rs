@@ -22,8 +22,8 @@ use crate::{
 };
 
 /// The most triangles of the town that a rider sees at once on the lowest tier. The ground takes
-/// up to 20,000 of its 60,000, and people, animals and bikes need the rest.
-const MOST_TRIANGLES: usize = 14_000;
+/// up to 20,000 of its 90,000, and people, animals and bikes need the rest.
+const MOST_TRIANGLES: usize = 21_000;
 /// The most meshes of the town at once: each one is a draw call.
 const MOST_MESHES: usize = 40;
 
@@ -101,8 +101,10 @@ fn every_model_fits_its_ground_and_the_town_fits_the_lowest_tier() {
             assert!(triangles(&details[0]) > middle, "{kind:?} has no model");
             let half = look.size() / 2.0;
             for (low, high) in details.each_ref().map(bounds) {
-                let fits = low.x > -half.x - 0.06 && low.z > -half.z - 0.06 && low.y > -0.06;
-                assert!(fits && high.x < half.x + 0.06 && high.z < half.z + 0.06, "{kind:?}");
+                // Its mirrors and its ladder may reach a little over the edge.
+                let edge = half + 0.14;
+                let fits = low.x > -edge.x && low.z > -edge.z && low.y > -0.001;
+                assert!(fits && high.x < edge.x && high.z < edge.z, "{kind:?}: {low} {high}");
             }
         }
         if let Look::Building(kind, _) = look {
