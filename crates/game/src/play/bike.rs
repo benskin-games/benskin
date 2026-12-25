@@ -228,7 +228,7 @@ fn climb_back(
 
 pub(crate) fn drive(
     (controls, feel, turbo, day): (Res<Controls>, Res<Feel>, Res<Turbo>, Res<Day>),
-    time: Res<Time>,
+    (time, shape): (Res<Time>, Res<Shape>),
     // Nobody drives a bike that was just hit.
     mut bikes: Query<Ridden, (WithPhysics, Without<Knocked>)>,
     puddles: Query<&CollidingEntities, With<Puddle>>,
@@ -259,6 +259,7 @@ pub(crate) fn drive(
         let forward = heading(transform);
         let right = *transform.right();
         let current = velocity.dot(forward);
+        let Vec3 { x, z, .. } = transform.translation;
         let grip = ground.grip(transform.translation);
         friction.set_if_neq(rubbing(grip));
         let ride = match asked {
@@ -269,6 +270,7 @@ pub(crate) fn drive(
                 .with_braking(load * broken.braking())
                 .with_pickup(broken.pickup()),
         }
+        .uphill(shape.0.steep(x, z, (forward.x, forward.z)))
         .on_ground(grip);
         let speed = match asked {
             Some(asked) => ride.speed_towards(current, asked.speed, asked.brakes, seconds),

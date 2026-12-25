@@ -44,7 +44,9 @@ pub(super) struct RawRolling {
 
 /// The files of the models that `look` is made of, without a texture of its own.
 fn painted(look: Look) -> impl Iterator<Item = &'static str> {
-    look.parts().into_iter().filter_map(|part| match part {
+    // The game grows a plant by itself.
+    let parts = if look.is_plant() { Vec::new() } else { look.parts() };
+    parts.into_iter().filter_map(|part| match part {
         Part::Model(name, _) => Some(name),
         Part::Plain(..) => None,
     })

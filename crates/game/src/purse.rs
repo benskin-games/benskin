@@ -1,6 +1,8 @@
 //! The money of the player: cash that a thief could take, and mobile money that is safe. Their
 //! rule is in `benskin_sim::wallet`.
 
+use std::mem::take;
+
 use avian3d::prelude::*;
 use benskin_sim::{map, tariffs::Tariffs, wallet::Wallet};
 use bevy::prelude::*;
@@ -14,6 +16,7 @@ use crate::{
     on_foot::OnFoot,
     parts::Damage,
     runaway::{self, ChaseOver, Prices},
+    theft::night::Night,
     travel::{MapStage, OnEachMap},
     weather::{self, Day, DaysBefore},
 };
@@ -189,9 +192,10 @@ fn deposit(
 }
 
 /// The bike is repaired overnight, even on credit. The next morning comes at once, with its own
-/// weather.
+/// weather. The day ends when its time is over, or when the driver [sleeps](Night), if they can.
 pub(crate) fn end_the_day(
     prices: Res<Prices>,
+    night: Option<ResMut<Night>>,
     mut day: ResMut<Day>,
     mut bike: Single<&mut Damage, With<Bike>>,
     mut purse: ResMut<Purse>,
@@ -199,7 +203,11 @@ pub(crate) fn end_the_day(
     mut days: ResMut<DaysBefore>,
 ) {
     let tariffs: &Tariffs = &prices.0;
-    if day.second() < tariffs.time.day {
+    let is_over = match night {
+        Some(mut night) => take(&mut night.sleeps),
+        None => day.second() >= tariffs.time.day,
+    };
+    if !is_over {
         return;
     }
     let mut fee = 0;

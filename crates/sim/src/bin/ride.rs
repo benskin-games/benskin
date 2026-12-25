@@ -2,6 +2,7 @@
 
 use std::process::ExitCode;
 
+use benskin_sim::day::Sleeps;
 use benskin_sim::{
     colleagues::Opinion,
     day::{
@@ -89,6 +90,7 @@ fn main() -> ExitCode {
         println!("{name:<18}{:>12}", average_net(Driver { second, ..bare }, &tariffs, days));
     }
     parked_bikes(&tariffs, days);
+    nights(&tariffs, days);
     ExitCode::SUCCESS
 }
 
@@ -116,5 +118,19 @@ fn parked_bikes(tariffs: &Tariffs, days: u32) {
             let often = stolen as f64 * 1_000.0 / f64::from(count);
             println!("  {name:<16}{:>12}{often:>16.1}", net / i64::from(count));
         }
+    }
+}
+
+/// What each place for the night earns, in months of 30 days.
+fn nights(tariffs: &Tariffs, days: u32) {
+    let months = days.div_ceil(MONTH);
+    println!("\n{:<18}{:>12}{:>16}", "The night", "Bare bike", "With a padlock");
+    for sleeps in Sleeps::ALL {
+        let [bare, locked] = [None, Some(Item::Padlock)].map(|buys| {
+            let habit = Habit { buys_back: true, ..Habit::default() };
+            let driver = Driver { habit, buys, sleeps: Some(sleeps), ..Rider::ReadsClues.into() };
+            average_net_in_a_row(driver, tariffs, months, MONTH)
+        });
+        println!("{:<18}{bare:>12}{locked:>16}", format!("{sleeps:?}"));
     }
 }

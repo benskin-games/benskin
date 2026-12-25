@@ -107,7 +107,7 @@ pub(super) fn build(
             let signs = signs::trades(&town.0)
                 .into_iter()
                 .chain((0..MOST_VISITED).map(Sign::Visited))
-                .chain([Sign::Counter, Sign::RepairShop, Sign::Asked])
+                .chain([Sign::Counter, Sign::Home, Sign::RepairShop, Sign::Asked])
                 .chain((0..SEATS).map(Sign::Destination))
                 .chain([Sign::Picked])
                 .chain([Sign::Driver]);
@@ -222,6 +222,7 @@ pub(super) fn build_over(mut commands: Commands, assets: Res<AssetServer>) {
                 (Says::Visited, Sign::Visited(0)),
                 (Says::RepairShop, Sign::RepairShop),
                 (Says::Counter, Sign::Counter),
+                (Says::Home, Sign::Home),
                 (Says::Shop, trade(Shop)),
                 (Says::Bar, trade(Bar)),
                 (Says::Bank, trade(Bank)),

@@ -112,7 +112,7 @@ fn find_the_places(mut commands: Commands, town: Res<Town>) {
 }
 
 /// The first client sits there from the start, and goes straight on.
-fn send_the_first_client(
+pub(crate) fn send_the_first_client(
     mut commands: Commands,
     places: Res<Places>,
     bike: Single<&Transform, With<Bike>>,

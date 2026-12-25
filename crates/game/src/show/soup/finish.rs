@@ -19,9 +19,8 @@ use crate::{
 
 /// A smaller triangle than this may belong to something round, in square metres.
 const ROUND_FACE: f32 = 0.12;
-/// A crown has so few triangles that even its neighbours turn far away from each other, in radians.
-/// The two sides of one leaf turn further.
-const ROUND_LEAVES: f32 = 1.9;
+/// A stone has so few triangles that even its neighbours turn far away from each other, in radians.
+const ROUND_STONE: f32 = 1.9;
 /// How far from its edge the light of a corner is measured, in metres.
 const INSIDE_THE_FACE: f32 = 0.03;
 /// Triangles are cut until no side is longer than this, in metres, unless they are narrow.
@@ -112,30 +111,29 @@ impl Soup {
     /// Finds out what each part is made of, by its colour and its shape, lets the light flow over
     /// the round ones, and darkens the corners that see little of the sky.
     #[cfg(test)]
-    pub(crate) fn finished(&self, is_plant: bool) -> Self {
-        work::now(self.finishing(is_plant))
+    pub(crate) fn finished(&self) -> Self {
+        work::now(self.finishing())
     }
 
     /// The same as [`Soup::finished`], with pauses.
-    pub(crate) async fn finishing(&self, is_plant: bool) -> Self {
-        self.unlit(is_plant).await.lit().await.0
+    pub(crate) async fn finishing(&self) -> Self {
+        self.unlit().await.lit().await.0
     }
 
     /// The same without the shade in the corners, for a copy that soon gets other corners.
-    pub(crate) async fn unlit(&self, is_plant: bool) -> Self {
+    pub(crate) async fn unlit(&self) -> Self {
         let mut all: Vec<Triangle> = Vec::with_capacity(self.len());
-        // For each triangle, whether it belongs to a stone, or to the crown of a plant.
+        // For each triangle, whether it belongs to a stone.
         let mut is_a_lump: Vec<bool> = Vec::with_capacity(self.len());
         for part in self.parts() {
             work::pause().await;
             let along = part.longest_way();
-            let is_round = if is_plant { !part.is_long(along) } else { part.is_a_stone() };
+            let is_round = part.is_a_stone();
             is_a_lump.resize(all.len() + part.triangles.len(), is_round);
             let has_ribs = part.has_ribs();
             let of = Of {
                 across: part.width_across(along),
                 size: part.size(),
-                is_plant,
                 is_a_box: Slab::around(&part).is_some(),
                 is_a_roof: part.is_a_roof(),
             };
@@ -169,10 +167,10 @@ impl Soup {
         let corners: Vec<_> = all.iter().map(|it| it.corners).collect();
         // The two slopes of a roof also turn little from one to the other, but they are large.
         let most = |at: usize| match all[at].stuff {
-            Stuff::Leaves | Stuff::Concrete if is_a_lump[at] => ROUND_LEAVES,
+            Stuff::Leaves | Stuff::Concrete if is_a_lump[at] => ROUND_STONE,
             // The game made its ribs, with the light that they need.
             Stuff::RibbedSheet if all[at].is_known => 0.0,
-            _ if is_plant || all[at].cross().length() < ROUND_FACE => ROUND,
+            _ if all[at].cross().length() < ROUND_FACE => ROUND,
             _ => 0.0,
         };
         let normals = smooth::normals(&corners, most);

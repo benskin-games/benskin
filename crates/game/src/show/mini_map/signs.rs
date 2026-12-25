@@ -13,6 +13,8 @@ pub(super) enum Sign {
     Visited(usize),
     /// Where he deposits money.
     Counter,
+    /// Where he lives.
+    Home,
     /// Where he repairs the bike.
     RepairShop,
     /// Where someone who waves wants to go, while a client is on the bike.
@@ -52,6 +54,7 @@ impl Sign {
             Self::Trade { kind: Trade::Bank, .. } => "icons/map-bank.png",
             Self::Visited(_) => "icons/map-visited.png",
             Self::Counter => "icons/map-counter.png",
+            Self::Home => "icons/map-home.png",
             Self::RepairShop => "icons/map-repair-shop.png",
             Self::Asked | Self::Destination(_) => "icons/map-destination.png",
             Self::Picked => "icons/map-picked.png",

@@ -15,6 +15,7 @@ use crate::{
     cars::Car,
     cars_view::Wheel,
     finish::{FinishPlugin, ModelDetail},
+    flora::{FloraPlugin, Shapes, Solid, as_it_grew},
     ground::{Streamed, Town},
     lamps::{self, StreetLamp},
     parts::Workshop,
@@ -64,6 +65,9 @@ pub struct TownViewPlugin;
 
 impl Plugin for TownViewPlugin {
     fn build(&self, app: &mut App) {
+        if !app.is_plugin_added::<FloraPlugin>() {
+            app.add_plugins(FloraPlugin);
+        }
         app.init_resource::<mipmaps::Shrinking>()
             .init_resource::<Loading>()
             .init_resource::<FarTowns>()
@@ -186,18 +190,20 @@ fn dress(
     mut commands: Commands,
     (looks, better): (Res<Looks>, Res<Better>),
     (town, far): (Res<Town>, Res<FarTowns>),
+    (solid, mut shapes): (Res<Solid>, ResMut<Shapes>),
     asked: Res<ModelDetail>,
     choice: Option<Res<QualityChoice>>,
     waiting: Query<(Entity, &Look, &Transform, Has<Car>), Naked>,
 ) {
     let level = quality::now(choice);
     let grade = Grade::of(level, *asked);
-    for (entity, look, at, drives) in &waiting {
+    for (entity, look, foot, drives) in &waiting {
         let look = look.on(level);
         let Some(meshes) = looks.meshes.get(&look) else { continue };
-        if !drives && !far.makes_room(look, region(&town.0, at.translation)) {
+        if !drives && !far.makes_room(look, region(&town.0, foot.translation)) {
             continue;
         }
+        let place = place_of(look) * as_it_grew(look, foot.translation, &solid, &mut shapes);
         // The kiosk and the workshop are not on the list of what stands on the map.
         let is_joined =
             !drives && !look.is_plant() && !matches!(look, Look::Kiosk | Look::Workshop);
@@ -213,11 +219,12 @@ fn dress(
                     Streamed,
                     Mesh3d(better.unwrap_or(mesh).clone()),
                     range(look, detail, level, drives),
-                    place_of(look),
+                    place,
                 ));
                 // The far look has plain colours in its corners.
                 match textured.filter(|_| detail < 2) {
                     Some(paint) => thing.insert(MeshMaterial3d(paint.clone())),
+                    None if look.is_plant() => thing.insert(MeshMaterial3d(looks.leaves.clone())),
                     None => thing.insert(MeshMaterial3d(looks.paint.clone())),
                 };
             }
@@ -225,7 +232,7 @@ fn dress(
                 thing.spawn((
                     Lying { mesh: mesh.clone(), reach: patch_reach(look, level), moves: false },
                     Streamed,
-                    place_of(look) * patch::raised(),
+                    place * patch::raised(),
                 ));
             }
             let wheels = rolling.zip(textured).into_iter();

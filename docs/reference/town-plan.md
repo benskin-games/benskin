@@ -40,6 +40,9 @@ streets that are there now are the least that a quarter needs to join the town.
   road of a client takes the good one, so a driver who knows the lane earns more.
 - Every place needs two ways to it. A cable or a crash may close one.
 - Give the quarter one landmark that shows from far away: a line in `map/landmark.rs`.
+- To put a building at one spot, or plants in rows, write a list of `Standing` or of `Field` in the file
+  of the quarter. Then name the list in `standing()` or `plants()` of `layout/quarters.rs`. The front of
+  each building looks at a street less than 20 m away. Plants without room do not grow.
 - Your models [load by themselves](loading.md) when the player comes near. That page says what a new one needs.
 - Buildings that no quarter has yet need a `BuildingKind`. Send the model first, in its own pull
   request, so that the quarters only meet for a short time.
@@ -98,6 +101,9 @@ the map.
 map run again. So add such a system with `on_each_map`, and never only to `Startup`. A gate does not
 take a player who has a client on the bike, runs after someone, or stands at a police check.
 
+A saved game goes on in the town where the bike slept. The driver's room, where the bike is safe for
+free, is in the large town only.
+
 To look at a map, start the game on it with its key: `BENSKIN_MAP=mountain-town just play`.
 
 ### Rules for a map
@@ -115,6 +121,7 @@ The tests of `region.rs` check each of these for every map:
 - A town has a kiosk, a workshop, a market and one main street, at `x` = 0 along `z`. The other riders
   and those who cross look for it there. A road has no main street, so nobody else rides on it yet.
 - The kiosk stands 16 metres east of a street along `z`, and the workshop 16 metres west of one.
+- A map may have `hills`. None is steeper than a tired engine climbs.
 - A village promises none of these: no main street, no counter, no car and no police check.
 
 To add a map, add a value to `Region` with its key, name and kind, a file in `layout/regions/`, and a

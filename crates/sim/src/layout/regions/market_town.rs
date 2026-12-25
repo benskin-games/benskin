@@ -33,5 +33,6 @@ pub(super) fn plan() -> Plan {
         lanes,
         kiosk: Some((16.0, 60.0)),
         workshop: Some((-16.0, -60.0)),
+        hills: Vec::new(),
     }
 }

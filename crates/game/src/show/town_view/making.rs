@@ -12,7 +12,7 @@ use super::{
 };
 use crate::{
     finish::ROUND,
-    patch,
+    flora, patch,
     shade::Tree,
     smooth,
     soup::{Soup, Spare},
@@ -50,36 +50,37 @@ pub(super) struct Made {
 
 /// Makes the meshes of `look`, with pauses.
 pub(super) async fn make(look: Look, raw: Raw) -> Made {
+    if look.is_plant() {
+        return grown(look).await;
+    }
     let mut models: HashMap<&'static str, Soup> = HashMap::new();
     for (name, (pieces, image)) in raw.models {
         work::pause().await;
         let soup = join(pieces).and_then(|mesh| Soup::read(&mesh, |at| texel(&image, at)));
         models.extend(soup.map(|soup| (name, soup)));
     }
-    let whole = soup_of(look, &models, Copy::Light).unlit(look.is_plant()).await;
+    let whole = soup_of(look, &models, Copy::Light).unlit().await;
     let (whole, tree) = whole.lit().await;
     work::pause().await;
     let [most, most_far] = look.most_from_afar();
-    let (spare, spare_far) =
-        if look.is_plant() { (Spare::Small, Spare::Curves) } else { (NEARER, FAR) };
     let mut far = boxed(&look.frame(), whole.color());
     if look.textured().is_some() {
-        return with_its_texture(look, raw.textured, far.simpler(most_far, spare_far)).await;
+        return with_its_texture(look, raw.textured, far.simpler(most_far, FAR)).await;
     }
     let patch = patch::patch_under(&tree);
     work::pause().await;
     let middle = if let Some(stand_ins) = stand_ins_of(look) {
         let left = most.saturating_sub(stand_ins.len());
         let plain = soup_of(look, &models, Copy::WithoutStandIns);
-        let mut middle = plain.finishing(look.is_plant()).await.simpler(left, spare);
+        let mut middle = plain.finishing().await.simpler(left, NEARER);
         middle.add(&stand_ins, Transform::IDENTITY);
         middle
     } else {
-        whole.simpler(most, spare)
+        whole.simpler(most, NEARER)
     };
     work::pause().await;
     if far.len() == 0 {
-        far = whole.simpler(most_far, spare_far);
+        far = whole.simpler(most_far, FAR);
     }
     work::pause().await;
     let has_more = |part| matches!(part, Part::Model(name, _) if light_copy(name).is_some() || dress_of(name).is_some());
@@ -97,12 +98,29 @@ pub(super) async fn make(look: Look, raw: Raw) -> Made {
     }
 }
 
+/// A plant comes from no file: the game grows it.
+async fn grown(look: Look) -> Made {
+    let near = flora::mesh(look, flora::Detail::Some);
+    work::pause().await;
+    let far = flora::mesh(look, flora::Detail::Far);
+    work::pause().await;
+    Made {
+        meshes: [near.clone(), near, far],
+        far: Soup::default(),
+        source: Some(Source::Grown),
+        patch: flora::patch(look).await,
+        cloth: None,
+        texture: None,
+        rolling: None,
+    }
+}
+
 async fn cloth_of(look: Look, models: &HashMap<&'static str, Soup>) -> Option<[Mesh; 2]> {
     let (bulb, Part::Model(name, place)) = look.lit_cloth()? else { return None };
     let mut parasol = Soup::default();
     parasol.add(models.get(name)?, place);
     // A copy gets round where the finish lets the light flow over it.
-    let round = copy_of(&parasol.finishing(look.is_plant()).await, Grade::Round).await;
+    let round = copy_of(&parasol.finishing().await, Grade::Round).await;
     Some([parasol, round].map(|copy| copy.shining(bulb, CLOTH)))
 }
 

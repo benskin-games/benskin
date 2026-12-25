@@ -3,17 +3,19 @@
 
 use std::collections::HashMap;
 
-use benskin_sim::map::Lot;
+use benskin_sim::{fallen_pole::Fall, map::Lot};
 use bevy::{
     mesh::{Indices, VertexAttributeValues},
     prelude::*,
 };
 
 use super::FarTown;
-use crate::town::Things;
+use crate::{fallen_poles::FallenPoles, town::Things};
 
 /// How far a parasol reaches over the edge of its lot, in metres.
 const OVER_THE_EDGE: f32 = 0.4;
+/// Half the length of the beam of a pole, in metres, and a little more.
+const HALF_BEAM: f32 = 0.95;
 
 /// The corners of each far mesh as they were before anything broke.
 #[derive(Default)]
@@ -23,6 +25,7 @@ pub(super) struct Before(HashMap<AssetId<Mesh>, Vec<u32>>);
 /// new.
 pub(super) fn hide_the_broken(
     things: Option<Res<Things>>,
+    poles: Option<Res<FallenPoles>>,
     far: Query<(&Mesh3d, &Transform), With<FarTown>>,
     mut meshes: ResMut<Assets<Mesh>>,
     mut before: Local<Before>,
@@ -30,13 +33,15 @@ pub(super) fn hide_the_broken(
     mut known: Local<usize>,
 ) {
     let Some(things) = things else { return };
-    let now = things.broken().count();
+    let down = || poles.iter().flat_map(|poles| &poles.0).map(|it| stood(&it.fall));
+    let now = things.broken().count() + down().count();
     if *known == now && new.is_empty() {
         return;
     }
     *known = now;
     before.0.retain(|id, _| meshes.contains(*id));
-    let lots: Vec<Lot> = things.broken().map(|lot| lot.grown(OVER_THE_EDGE)).collect();
+    let lots: Vec<Lot> =
+        things.broken().map(|lot| lot.grown(OVER_THE_EDGE)).chain(down()).collect();
     for (mesh, place) in &far {
         let Some(old) = meshes.get(&mesh.0) else { continue };
         let Some(order) = order_of(old) else { continue };
@@ -49,6 +54,11 @@ pub(super) fn hide_the_broken(
             mesh.insert_indices(Indices::U32(left));
         }
     }
+}
+
+/// The ground under the whole pole as it stood, with the beam that carries its cables.
+fn stood(fall: &Fall) -> Lot {
+    Lot::around(fall.foot, (HALF_BEAM, HALF_BEAM), (1.0, 0.0))
 }
 
 fn order_of(mesh: &Mesh) -> Option<Vec<u32>> {
