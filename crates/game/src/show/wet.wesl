@@ -338,14 +338,15 @@ fn fragment(in: VertexOutput, @builtin(front_facing) is_front: bool) -> Fragment
     lamps /= 1.0 + 0.25 * lamps;
     out.color += vec4(pbr_input.material.base_color.rgb * lamps, 0.0);
     var above = sky_in(ray);
+    if stands > 0.0 {
+        above *= overcast(ray, far);
+    }
+    // The picture has the clouds of the sky, so only the water beside it needs others.
     if water.mirrors > 0.5 && stands > 0.0 {
         let picture = textureSampleLevel(
             mirror_picture, mirror_sampler, mirror_place(in.position.xy, tip, far), 0.0,
         ).rgb;
         above = mix(above, picture, mirror_fits(in.world_position.y, water.level, far));
-    }
-    if stands > 0.0 {
-        above *= overcast(ray, far);
     }
     out.color = vec4(mix(out.color.rgb, above * glitter(eye, pbr_input.N, ray), mirror), out.color.a);
     out.color += vec4(streaks * max(stands, 0.4 * damp), 0.0);

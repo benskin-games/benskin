@@ -1,5 +1,6 @@
 //! What the player sees of the weather: light, clouds, wind, rain and the wet ground.
 
+use benskin_sim::clouds::Clouds;
 use bevy::{
     light::{CascadeShadowConfig, CascadeShadowConfigBuilder, DirectionalLightShadowMap},
     prelude::*,
@@ -10,7 +11,7 @@ use crate::{
     bindings::fixed,
     bounce,
     daylight::{Daylight, MORNING, SKY_DAY},
-    dome,
+    dome::{self, DomePlugin},
     glow::GlowPlugin,
     lamps::LampsViewPlugin,
     quality::{self, QualityChoice},
@@ -23,7 +24,7 @@ mod air;
 mod moving;
 
 pub(crate) use air::Air;
-use moving::{is_seen, move_clouds, move_showers, spawn_clouds, spawn_showers, thicken_the_rain};
+use moving::{is_seen, move_showers, spawn_showers, thicken_the_rain};
 
 pub(crate) const LATERITE_DUST: Color = Color::srgb_u8(0xc9, 0x8b, 0x5e);
 /// Drops in the air and on the ground, under the clouds: lighter than the sheet metal of the roofs.
@@ -46,6 +47,9 @@ pub(crate) struct StreetLight {
     pub(crate) sky: LinearRgba,
     /// The colour of the sky just above the ground.
     pub(crate) horizon: LinearRgba,
+    /// The same two before the clouds of the rain came, and the colour of those clouds.
+    pub(crate) before_the_storm: [LinearRgba; 2],
+    pub(crate) storm: LinearRgba,
     /// The colour that a white thing on level ground has, without any lamp.
     level: LinearRgba,
     /// How far the lamps are turned up, from 0 by day to 1 at night.
@@ -54,11 +58,14 @@ pub(crate) struct StreetLight {
 
 impl StreetLight {
     fn of(light: &Daylight, air: &Air) -> Self {
+        let clear = air.without_the_storm();
         let sun = light.sun * (light.sunlight * air.through(light));
         let glow = light.glow * (light.skylight * air.sky_light);
         Self {
             sky: air.sky(light),
             horizon: air.horizon(light),
+            before_the_storm: [clear.sky(light), clear.horizon(light)],
+            storm: Air::under_the_storm(light),
             level: (sun + glow).with_alpha(1.0),
             lamps: light.lamps,
         }
@@ -82,14 +89,11 @@ impl Plugin for SkyPlugin {
     fn build(&self, app: &mut App) {
         app.insert_resource(Air::dry())
             .insert_resource(StreetLight::of(&Daylight::at(MORNING), &Air::dry()))
-            .add_plugins((LampsViewPlugin, GlowPlugin, BeamsPlugin))
+            .add_plugins((LampsViewPlugin, GlowPlugin, BeamsPlugin, DomePlugin))
             .insert_resource(ClearColor(SKY_DAY))
             .init_resource::<GlobalAmbientLight>()
             .insert_resource(DirectionalLightShadowMap { size: SHADOW_MAP })
-            .add_systems(
-                Startup,
-                (spawn_the_sun, spawn_showers, spawn_clouds, bounce::make, dome::spawn),
-            )
+            .add_systems(Startup, (spawn_the_sun, spawn_showers, bounce::make))
             .add_systems(
                 Update,
                 (
@@ -102,7 +106,6 @@ impl Plugin for SkyPlugin {
                         wet_the_ground,
                         thicken_the_rain,
                         move_showers,
-                        move_clouds,
                     ),
                 )
                     .chain()
@@ -132,7 +135,9 @@ fn skip_ahead(keys: Res<ButtonInput<KeyCode>>, mut day: ResMut<Day>) {
 }
 
 fn change_the_air(time: Res<Time>, day: Res<Day>, mut air: ResMut<Air>) {
-    *air = air.next(Air::towards(day.weather(), day.coming()), time.delta_secs());
+    let clouds = Clouds::at(day.weather(), day.hour(), day.second() as f32);
+    let target = Air::towards(day.weather(), day.coming()).under(clouds);
+    *air = air.next(target, time.delta_secs());
 }
 
 pub(crate) fn light_the_street(

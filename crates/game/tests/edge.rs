@@ -10,8 +10,12 @@ use benskin::{
     ground::Shape,
     parts::Damage,
     street,
+    weather::{Day, Wetness},
 };
-use benskin_sim::riding::Handling;
+use benskin_sim::{
+    riding::Handling,
+    weather::{Sky, Weather},
+};
 use bevy::{prelude::*, time::TimeUpdateStrategy};
 
 /// How far from the edge the bike starts, in metres: enough to reach its top speed.
@@ -121,27 +125,37 @@ fn a_bike_at_top_speed_never_leaves_the_ground_when_it_meets_an_edge_at_an_angle
     never_leaves_the_ground(0.5);
 }
 
-fn can_ride_away(slant: f32) {
+/// On wet ground a bike needs longer to stop and to start again.
+fn can_ride_away(slant: f32, weather: Weather) {
     let mut app = new_app();
+    app.insert_resource(Day::under(Sky::always(weather)));
+    let is_wet = weather == Weather::Rain;
+    app.insert_resource(Wetness(if is_wet { 1.0 } else { 0.0 }));
+    let (comes, goes) = if is_wet { (450, 450) } else { (250, 300) };
     for (from, turn) in ways(slant) {
         start(&mut app, from.x, from.y, turn);
-        ride(&mut app, 250);
+        ride(&mut app, comes);
         // Back, then away while turning.
         app.insert_resource(Controls { throttle: -1.0, steer: 0.5 });
         let stopped = ride(&mut app, 1)[0].0;
-        let away = ride(&mut app, 300).last().map_or(stopped, |last| last.0);
+        let away = ride(&mut app, goes).last().map_or(stopped, |last| last.0);
         assert!(away.distance(stopped) > 4.0, "from {stopped} to {away}");
     }
 }
 
 #[test]
 fn a_bike_stopped_by_an_edge_can_ride_away() {
-    can_ride_away(0.0);
+    can_ride_away(0.0, Weather::Dry);
 }
 
 #[test]
 fn a_bike_stopped_by_an_edge_at_an_angle_can_ride_away() {
-    can_ride_away(0.5);
+    can_ride_away(0.5, Weather::Dry);
+}
+
+#[test]
+fn a_bike_stopped_by_an_edge_can_ride_away_in_the_rain() {
+    can_ride_away(0.0, Weather::Rain);
 }
 
 /// Two pieces of ground meet at 0. A bike that crossed the street there fell between them for ever.
