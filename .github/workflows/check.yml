@@ -1,6 +1,7 @@
 name: check
 
 on:
+  pull_request:
   push:
     branches: [main]
 
@@ -66,6 +67,8 @@ jobs:
           persist-credentials: false
       - uses: jdx/mise-action@v5
       - uses: ./.github/actions/rust-cache
+        with:
+          day: next week
       # Sounds and gamepads need them on Linux.
       - run: sudo apt-get update && sudo apt-get install -y libasound2-dev libudev-dev
       - if: matrix.part == 1
