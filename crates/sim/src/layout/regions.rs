@@ -3,7 +3,7 @@
 
 use super::{Point, lane};
 use crate::{
-    map::{Area, Life, Lot, Map, Place, SpeedBump, Street, Zone},
+    map::{Area, Hill, Life, Lot, Map, Place, SpeedBump, Street, Zone},
     region::{Gate, Region, RegionKind},
     shortcut,
 };
@@ -30,6 +30,7 @@ struct Plan {
     kiosk: Option<Point>,
     /// Where they repair the bike: 16 m west of such a street.
     workshop: Option<Point>,
+    hills: Vec<Hill>,
 }
 
 /// The map of this region, or `None` for the large town, which [`Map::first`] lays.
@@ -60,6 +61,7 @@ pub(crate) fn map(region: Region, seed: u32) -> Option<Map> {
         gates: plan.gates,
         kiosk: plan.kiosk,
         workshop: plan.workshop,
+        hills: plan.hills,
     };
     // They go where the houses leave room. Nobody lives in rows along the open road.
     if region.kind() != RegionKind::Road {
@@ -137,6 +139,7 @@ fn road_plan(points: &[Point], quality: f32, zone: Zone, ends: (Region, Region))
         gates,
         kiosk: None,
         workshop: None,
+        hills: Vec::new(),
     }
 }
 

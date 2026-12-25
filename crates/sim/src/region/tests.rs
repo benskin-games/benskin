@@ -1,7 +1,7 @@
 use super::*;
 use crate::{
     destination::Destinations,
-    map::{Place, PlaceKind},
+    map::{Hill, Place, PlaceKind},
     waiting::WaitingPlaces,
 };
 
@@ -133,6 +133,13 @@ fn the_ground_lies_on_whole_squares_without_overlap_and_fits_into_one_picture() 
             map.ground.iter().map(|it| along(it.high)).fold(f32::MIN, f32::max) - low
         };
         assert!(ends(|it| it.0) < 2_000.0 && ends(|it| it.1) < 2_000.0, "{region:?}");
+    }
+}
+
+#[test]
+fn a_tired_engine_climbs_every_hill() {
+    for (region, map) in others() {
+        assert!(map.hills.iter().all(|it| it.steepest() <= Hill::STEEPEST), "{region:?}");
     }
 }
 
