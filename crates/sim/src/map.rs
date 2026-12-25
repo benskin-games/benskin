@@ -20,6 +20,7 @@ mod building;
 mod bump;
 mod filling;
 mod hill;
+mod known;
 mod lamp;
 mod landmark;
 mod life;
