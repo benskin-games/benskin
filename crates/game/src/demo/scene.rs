@@ -22,6 +22,7 @@ use crate::{
     parts::Damage,
     purse::Purse,
     riders::Traffic,
+    townsfolk::Townsfolk,
     watering::Watering,
     weather::{Day, Wetness},
 };
@@ -84,7 +85,8 @@ pub(super) fn empty_the_street(app: &mut App) {
         .insert_resource(Traffic::EMPTY)
         .insert_resource(Beasts::EMPTY)
         .insert_resource(Cars { count: 0, ..default() })
-        .insert_resource(Watering { seed: None });
+        .insert_resource(Watering { seed: None })
+        .insert_resource(Townsfolk::EMPTY);
 }
 
 pub(super) fn add(app: &mut App, scene: Scene) {
@@ -96,7 +98,8 @@ pub(super) fn add(app: &mut App, scene: Scene) {
             .insert_resource(Traffic::default())
             .insert_resource(Beasts::default())
             .insert_resource(Cars::default())
-            .insert_resource(Watering::default());
+            .insert_resource(Watering::default())
+            .insert_resource(Townsfolk::default());
     }
     if let Some(speed) = scene.speed {
         app.insert_resource(RidesOff { speed, since: 0.0, now: 0.0 }).add_systems(

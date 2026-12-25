@@ -3,10 +3,15 @@
 use std::{cmp::Reverse, collections::BinaryHeap, ops::Range};
 
 use super::{BETWEEN_GOODS, FREE, ON_THE_ROAD, Place, THROUGH_A_WALL, Ways, length, minus};
-use crate::map::{Area, Lot};
+use crate::{
+    map::{Area, Lot},
+    water::Waters,
+};
 
 /// Side of a square of the ground, in metres. Someone goes from the middle of one to the next.
 pub(super) const SQUARE: f32 = 0.5;
+/// Further down than this, someone would slide into the water, in metres.
+const DOWN_THE_BANK: f32 = -0.15;
 
 /// A part of the ground, cut into squares, and what a metre of each one costs.
 pub(super) struct Squares {
@@ -32,7 +37,23 @@ impl Squares {
         for (lots, cost) in layers {
             lots.iter().for_each(|lot| squares.cover(lot, cost));
         }
+        squares.cover_the_water(&ways.waters, part);
         squares
+    }
+
+    /// Nobody walks down a steep bank or through a river: people take the bridge.
+    fn cover_the_water(&mut self, waters: &Waters, part: &Area) {
+        let ((x, z), (across, along)) = (part.middle(), part.size());
+        if !waters.is_near(x, z, across.hypot(along) / 2.0) {
+            return;
+        }
+        let waters = waters.within(part);
+        for square in 0..self.costs.len() {
+            let (x, z) = self.middle(square);
+            if waters.bed(x, z) < DOWN_THE_BANK && waters.bridge_at(x, z).is_none() {
+                self.costs[square] = THROUGH_A_WALL;
+            }
+        }
     }
 
     /// Gives this cost to every square whose middle is in the lot.
@@ -84,6 +105,22 @@ impl Squares {
                 let metres = if is_corner { SQUARE * std::f32::consts::SQRT_2 } else { SQUARE };
                 (r * across + c, metres)
             })
+    }
+
+    /// Whether a way goes through a wall or over the end of the ground, further than `near` from its
+    /// two ends, in metres.
+    pub(super) fn meets_a_wall(&self, places: &[Place], near: f32) -> bool {
+        let (Some(&first), Some(&last)) = (places.first(), places.last()) else { return false };
+        let is_between = |at: Place| [first, last].iter().all(|it| length(minus(at, *it)) > near);
+        places.windows(2).any(|leg| {
+            let way = minus(leg[1], leg[0]);
+            let steps = (length(way) / (SQUARE / 2.0)).ceil().max(1.0) as u16;
+            // The same places as in `line`, or a way that only passes a corner would be refused.
+            (0..steps)
+                .map(|step| (f32::from(step) + 0.5) / f32::from(steps))
+                .map(|share| (leg[0].0 + way.0 * share, leg[0].1 + way.1 * share))
+                .any(|at| is_between(at) && self.costs[self.at(at)] >= THROUGH_A_WALL)
+        })
     }
 
     /// What a straight line costs.
