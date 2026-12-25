@@ -10,7 +10,7 @@ use crate::{
     cars::Car,
     glow::Glow,
     headlamp::HeadlampSwitch,
-    lamps::{FRONT_GLOW, TAIL_GLOW, VehicleLamp, facing_back},
+    lamps::{CAR_BEAM, FRONT_GLOW, TAIL_GLOW, VehicleLamp, facing_back},
     soup::Soup,
 };
 
@@ -81,6 +81,10 @@ fn give_lamps(
             for glow in glows {
                 car.spawn(glow);
             }
+            // One beam for both lamps. Its own glow is too small to see.
+            let middle = facing_back(Vec3::new(0.0, LAMPS_AT, half.y - 0.13));
+            let unseen = Glow { radius: 0.0, ..FRONT_GLOW };
+            car.spawn((VehicleLamp, unseen, CAR_BEAM, middle, Visibility::default()));
         });
         commands.entity(entity).with_child((
             Lamps,

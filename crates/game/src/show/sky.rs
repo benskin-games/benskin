@@ -7,6 +7,7 @@ use bevy::{
 };
 
 use crate::{
+    beams::BeamsPlugin,
     bindings::fixed,
     bounce,
     daylight::{Daylight, MORNING, SKY_DAY},
@@ -56,7 +57,7 @@ pub(crate) struct StreetLight {
 }
 
 impl StreetLight {
-    fn of(light: &Daylight, air: &Air) -> Self {
+    pub(super) fn of(light: &Daylight, air: &Air) -> Self {
         let clear = air.without_the_storm();
         let sun = light.sun * (light.sunlight * air.through(light));
         let glow = light.glow * (light.skylight * air.sky_light);
@@ -88,7 +89,7 @@ impl Plugin for SkyPlugin {
     fn build(&self, app: &mut App) {
         app.insert_resource(Air::dry())
             .insert_resource(StreetLight::of(&Daylight::at(MORNING), &Air::dry()))
-            .add_plugins((LampsViewPlugin, GlowPlugin, DomePlugin))
+            .add_plugins((LampsViewPlugin, GlowPlugin, BeamsPlugin, DomePlugin))
             .insert_resource(ClearColor(SKY_DAY))
             .init_resource::<GlobalAmbientLight>()
             .insert_resource(DirectionalLightShadowMap { size: SHADOW_MAP })

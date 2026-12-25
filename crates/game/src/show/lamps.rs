@@ -20,13 +20,19 @@ use crate::{
     town_view,
 };
 
+mod fires;
 mod vehicles;
 
+pub(crate) use fires::fire;
+use fires::{burn, light_the_fires};
 pub use vehicles::Headlamp;
-pub(crate) use vehicles::{BIKE_LAMPS, FRONT_GLOW, TAIL_GLOW, VehicleLamp, facing_back};
+pub(crate) use vehicles::{BIKE_LAMPS, CAR_BEAM, FRONT_GLOW, TAIL_GLOW, VehicleLamp, facing_back};
 #[cfg(test)]
-pub(crate) use vehicles::{HEADLAMP_POWER, headlamp, power};
-use vehicles::{fit_the_lamps, give_the_bike_a_headlamp, light_the_headlamp, light_the_vehicles};
+pub(crate) use vehicles::{HEADLAMP_BEAM, HEADLAMP_GLASS, HEADLAMP_POWER, headlamp, power};
+use vehicles::{
+    fit_the_lamps, give_the_bike_a_headlamp, light_the_headlamp, light_the_vehicles,
+    mount_the_lamps,
+};
 
 pub(crate) const POLE: Vec3 = Vec3::new(0.14, 5.4, 0.14);
 /// The model is a lamp of a large road, 7.2 metres high. Here it is as high as the pole.
@@ -59,14 +65,14 @@ const LIGHTS_UP_OVER: f32 = 12.0;
 /// How many street lamps light at once when no tier says it.
 const LAMPS_AT_ONCE: u8 = 4;
 /// The light of one bulb of a shop or a stall, in lumens.
-const BULB_POWER: f32 = 90_000.0;
+const BULB_POWER: f32 = 70_000.0;
 /// How far such a bulb lights, in metres.
 const BULB_RANGE: f32 = 11.0;
-/// Where the light of a bulb starts, seen from the bulb, in metres: in front of the wall, and low
-/// enough to leave the top of the roof dark.
-const FROM_THE_BULB: Vec3 = Vec3::new(0.0, -0.5, 1.3);
+/// Where the light of a bulb starts, seen from the bulb, in metres: far enough from the wall behind
+/// it, and low enough to leave the top of the roof dark. The brightest ground is under the bulb.
+const FROM_THE_BULB: Vec3 = Vec3::new(0.0, -0.25, 0.6);
 /// The same for a bulb under a parasol: its light starts under the canopy too.
-const UNDER_THE_PARASOL: Vec3 = Vec3::new(0.0, -0.1, 0.6);
+const UNDER_THE_PARASOL: Vec3 = Vec3::new(0.0, -0.1, 0.35);
 /// A bulb lights up over this distance as the player comes closer, in metres.
 const BULB_LIGHTS_UP_OVER: f32 = 6.0;
 /// No bulb lights anything farther away than this, in metres. Its glow still shows.
@@ -107,11 +113,18 @@ impl Plugin for LampsViewPlugin {
         app.add_systems(Startup, prepare).add_systems(
             Update,
             (
-                (dress, hang_the_bulbs, give_the_bike_a_headlamp, fit_the_lamps),
+                (
+                    dress,
+                    hang_the_bulbs,
+                    light_the_fires,
+                    (give_the_bike_a_headlamp, mount_the_lamps).chain(),
+                    fit_the_lamps,
+                ),
                 (
                     light_the_glass,
                     light_the_lamps,
                     light_the_bulbs,
+                    burn,
                     light_the_headlamp,
                     light_the_vehicles,
                 ),
@@ -234,7 +247,7 @@ fn hang_the_bulbs(mut commands: Commands, looks: Query<(Entity, &Look), Without<
 
 /// How far away a light goes out, so that at most `at_once` of them light: at the one after them,
 /// or sooner, at `most`.
-fn reach(distances: impl Iterator<Item = f32>, at_once: u8, most: f32) -> f32 {
+pub(crate) fn reach(distances: impl Iterator<Item = f32>, at_once: u8, most: f32) -> f32 {
     let mut distances: Vec<f32> = distances.collect();
     distances.sort_by(f32::total_cmp);
     let next = distances.get(usize::from(at_once)).copied();
@@ -247,7 +260,7 @@ fn reach_of_lamps(distances: impl Iterator<Item = f32>, at_once: u8) -> f32 {
 }
 
 /// How bright a light is at this distance, from 0 to 1. None lights up at once.
-fn share_at(distance: f32, reach: f32, over: f32) -> f32 {
+pub(crate) fn share_at(distance: f32, reach: f32, over: f32) -> f32 {
     ((reach - distance) / over).clamp(0.0, 1.0)
 }
 

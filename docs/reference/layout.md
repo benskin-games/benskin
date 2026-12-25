@@ -246,6 +246,20 @@ Other riders and the cars that drive turn theirs on in the rain and in the dark.
 lamp that does not work. A
 rider who keeps their line flashes the lamp when it is already on.
 
+The light starts at the glass of the model. It turns with the handlebar, leans with the bike, and hangs
+down when the lamp is broken. The lamp behind the bike shines brighter while the driver brakes.
+
+| Light | Where its place comes from | What draws it |
+|---|---|---|
+| Lamps of the player's bike | The parts `headlamp_glass` and `tail_lamp` of the model, or a usual place without them | `lamps/vehicles.rs` |
+| Lamps of other riders and cars | `BIKE_LAMPS` in `lamps/vehicles.rs`, and `cars_view.rs` | `lamps/vehicles.rs` |
+| Light of all these on the road, and its streaks on a wet one | The same glass | `beams.rs` and `beams.wesl` |
+| Bulbs of shops, and fires of cooks | `Look::bulbs` and `Look::fires` | `lamps.rs` and `lamps/fires.rs` |
+| Street lamps | The head of the pole | `lamps.rs` |
+| Glow around each of them | The same place | `glow.rs` |
+
+These files are in `crates/game/src/show`. A new lamp of a vehicle needs a `Glow`, and `Throws` to light the road.
+
 ## Rivals and colleagues
 
 The other riders want the same clients. They remember how the driver treats them, also after a new start.

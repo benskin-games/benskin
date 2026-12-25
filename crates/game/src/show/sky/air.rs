@@ -48,7 +48,7 @@ pub(crate) struct Air {
 }
 
 impl Air {
-    pub(super) fn dry() -> Self {
+    pub(crate) fn dry() -> Self {
         Self {
             sunlight: 1.0,
             sky_light: 1.0,

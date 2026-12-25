@@ -45,15 +45,21 @@ pub(crate) struct Glow {
 pub(crate) enum Hue {
     /// A bulb.
     Warm,
+    /// The lit glass of a headlamp close by: so bright that it turns white.
+    Glass,
     /// The lamp behind a vehicle.
     Red,
+    /// Coals and burning wood.
+    Fire,
 }
 
 impl Hue {
     fn color(self) -> LinearRgba {
         match self {
             Self::Warm => STREET_LAMP.mix(&Color::WHITE, 0.25).to_linear(),
+            Self::Glass => LinearRgba::rgb(5.0, 4.2, 3.0),
             Self::Red => LinearRgba::rgb(1.0, 0.05, 0.03),
+            Self::Fire => LinearRgba::rgb(1.0, 0.24, 0.04),
         }
     }
 }

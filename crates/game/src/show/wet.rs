@@ -12,7 +12,7 @@ use bevy::{
     shader::{ShaderRef, load_shader_library},
 };
 
-use crate::soil_look::Look;
+use crate::{beams::Beams, soil_look::Look};
 
 /// Any ground that can be wet.
 pub(crate) type Wet = ExtendedMaterial<StandardMaterial, Water>;
@@ -34,6 +34,9 @@ pub(crate) struct Water {
     pub(crate) grain: Option<Handle<Image>>,
     #[uniform(100)]
     pub(crate) gloss: Gloss,
+    /// The lamps that light it.
+    #[uniform(100)]
+    pub(crate) beams: Beams,
     /// The waves around the player.
     #[texture(105)]
     #[sampler(106)]
@@ -126,6 +129,7 @@ impl Plugin for WetPlugin {
             // The test of the settings page loads assets, but it has no shaders.
             if app.world().contains_resource::<Assets<Shader>>() {
                 load_shader_library!(app, "street_water.wesl");
+                load_shader_library!(app, "beams.wesl");
             }
             embedded_asset!(app, "wet.wesl");
             embedded_asset!(app, "shower.wesl");

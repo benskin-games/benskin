@@ -3,6 +3,7 @@
 // of the wheels and in small hollows, and mirrors the sky. Everything else is the standard
 // material. `water.wesl` draws the puddles.
 
+import benskin::show::beams::{Beams, streak, thrown};
 import benskin::show::street_water::{
     glitter, mirror_fits, mirror_place, mirrors, noise, overcast, ring, sky_in, stirred, waves_reach,
 };
@@ -49,6 +50,8 @@ struct Water {
     mirrors: f32,
     level: f32,
     unused_too: f32,
+    // The lamps of bikes and cars.
+    beams: Beams,
 };
 
 @group(constants::MATERIAL_BIND_GROUP) @binding(100) var<uniform> water: Water;
@@ -322,6 +325,18 @@ fn fragment(in: VertexOutput, @builtin(front_facing) is_front: bool) -> Fragment
 
     let mirror = mirrors(dot(pbr_input.N, eye)) * max(stands, 0.12 * damp);
     let ray = reflect(-eye, pbr_input.N);
+    var lamps = vec3(0.0);
+    var streaks = vec3(0.0);
+    for (var number = 0; number < i32(water.beams.used.x); number++) {
+        let beam = water.beams.all[number];
+        lamps += beam.color.rgb * thrown(beam, in.world_position.xyz, pbr_input.N);
+        if damp > 0.0 {
+            streaks += beam.color.rgb * streak(beam, in.world_position.xyz, ray);
+        }
+    }
+    // Where the light of several lamps meets, the road never turns white.
+    lamps /= 1.0 + 0.25 * lamps;
+    out.color += vec4(pbr_input.material.base_color.rgb * lamps, 0.0);
     var above = sky_in(ray);
     if stands > 0.0 {
         above *= overcast(ray, far);
@@ -334,6 +349,7 @@ fn fragment(in: VertexOutput, @builtin(front_facing) is_front: bool) -> Fragment
         above = mix(above, picture, mirror_fits(in.world_position.y, water.level, far));
     }
     out.color = vec4(mix(out.color.rgb, above * glitter(eye, pbr_input.N, ray), mirror), out.color.a);
+    out.color += vec4(streaks * max(stands, 0.4 * damp), 0.0);
     out.color = main_pass_post_lighting_processing(pbr_input, out.color);
     return out;
 }
