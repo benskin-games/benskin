@@ -7,7 +7,7 @@
 //! - A thief in uniform has a branch on the road, and an accomplice ready on a bike.
 //!
 //! Long before that, a colleague beside the road flashes their headlamp at the player. Nobody warns
-//! about a second officer on the way around.
+//! about a second officer on the way around, and nobody warns a player whom the riders call a rival.
 
 use std::f32::consts::PI;
 
@@ -81,7 +81,7 @@ fn dress(
             Visibility::Hidden,
         );
         commands.entity(entity).insert((Mesh3d(meshes.add(mesh)), paint));
-        if !check.is_second() {
+        if check.is_warned() {
             commands.entity(entity).with_children(|check| {
                 check.spawn(colleague).with_child(lamp);
             });

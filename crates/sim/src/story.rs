@@ -1,5 +1,5 @@
 //! Lines spoken by the six passengers, in French and English. Those of officers, bandits,
-//! runaway clients and the owners of yards are in [`strangers`].
+//! runaway clients, other riders and the owners of yards are in [`strangers`].
 //!
 //! Each joke comes in three versions: the team keeps one or none. French comes
 //! first; the English line is written as its own joke, not as a translation.
@@ -66,6 +66,20 @@ pub enum Moment {
     Chased,
     /// The driver catches the client, who pays.
     Caught,
+    /// Another rider has the client whom the driver wanted, and tells the driver.
+    TakesTheClient,
+    /// Another rider offers the client a lower price.
+    Undercuts,
+    /// Another rider tells the client that the driver's bike is worth nothing.
+    Slanders,
+    /// The driver takes a client whose turn it was with another rider.
+    QueueJumped,
+    /// Another rider meets a driver who is fair.
+    GreetsColleague,
+    /// Another rider meets a driver who is not.
+    InsultsRival,
+    /// Another rider warns the driver about a police check.
+    WarnsOfCheck,
     /// The driver rides into a stranger's yard, and the owner steps aside.
     Trespasses,
     /// The driver knocks over a pot or a bench of the owner, and has to pay.
@@ -81,7 +95,15 @@ impl Moment {
     /// cut this one short.
     #[must_use]
     pub fn is_small_talk(self) -> bool {
-        matches!(self, Self::Traffic | Self::Bump | Self::Rain | Self::Street)
+        matches!(
+            self,
+            Self::Traffic
+                | Self::Bump
+                | Self::Rain
+                | Self::Street
+                | Self::GreetsColleague
+                | Self::InsultsRival
+        )
     }
 }
 

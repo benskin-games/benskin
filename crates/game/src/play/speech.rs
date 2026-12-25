@@ -21,11 +21,15 @@ use crate::{
     police::{BESIDE, Check},
     riders::OtherRider,
     rides::Travels,
+    rivals::Contested,
     runaway::{ChaseOver, Flees, Runner},
     way_home::WalksHome,
     weather::Day,
     yards::OwnerSays,
 };
+
+mod other_riders;
+mod owners;
 
 /// The language of the menus.
 #[derive(Resource, Debug, Clone, Copy, PartialEq, Eq)]
@@ -173,13 +177,26 @@ pub struct SpeechPlugin;
 
 impl Plugin for SpeechPlugin {
     fn build(&self, app: &mut App) {
-        app.init_resource::<Speech>().add_message::<OwnerSays>().add_systems(
-            Update,
-            (pass, clients_talk, runaways_talk, officers_talk, owners_talk)
-                .chain()
-                .in_set(Talks)
-                .run_if(resource_exists::<Spoken>),
-        );
+        app.init_resource::<Speech>()
+            .add_message::<Contested>()
+            .add_message::<OwnerSays>()
+            .add_systems(
+                Update,
+                (
+                    pass,
+                    clients_talk,
+                    runaways_talk,
+                    other_riders::bargains,
+                    other_riders::contests,
+                    other_riders::warnings,
+                    officers_talk,
+                    owners::owners_talk,
+                    other_riders::greetings,
+                )
+                    .chain()
+                    .in_set(Talks)
+                    .run_if(resource_exists::<Spoken>),
+            );
     }
 }
 
@@ -336,17 +353,6 @@ fn officers_talk(
         let mouth = Vec3::new(BESIDE * check.side(), OFFICER_MOUTH, 0.0);
         let voice = Voice::Place(line.transform_point(mouth));
         speech.say(Speaker::Officer(check.officer()).jokes(), moment, voice, *spoken);
-    }
-}
-
-/// The owner of a yard shouts after the driver.
-fn owners_talk(
-    spoken: Res<Spoken>,
-    mut says: MessageReader<OwnerSays>,
-    mut speech: ResMut<Speech>,
-) {
-    for OwnerSays { owner, about } in says.read() {
-        speech.say(Speaker::Owner.jokes(), *about, Voice::Person(*owner), *spoken);
     }
 }
 
