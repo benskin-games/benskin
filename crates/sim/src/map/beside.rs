@@ -4,10 +4,12 @@ use fastrand::Rng;
 
 use super::{
     AROUND_A_STOP, Area, Building, BuildingKind, HALF_WIDTH, Life, Lot, MAIN_SETBACK, Map, Object,
-    PASSAGE, PlaceKind, Street, StreetLamp, Vehicle, building::GOODS_SIZE, holds, landmark,
-    street::apart,
+    ObjectKind, PASSAGE, PlaceKind, Street, StreetLamp, Vehicle, building::GOODS_SIZE, holds,
+    landmark, street::apart,
 };
-use crate::{relief::Relief, shortcut::Shortcut, signs, spots::ROOM, warnings, yards};
+use crate::{
+    clutter::WASHING_LINE, relief::Relief, shortcut::Shortcut, signs, spots::ROOM, warnings, yards,
+};
 
 /// Where nothing fits, the next lot along a street is tried this much further.
 const NEXT_TRY: f32 = 2.0;
@@ -210,7 +212,12 @@ impl Map {
                 it.kind != BuildingKind::Goods
                     || it.area.distance(object.at.0, object.at.1) >= BEHIND_GOODS
             };
-            if buildings.iter().all(leaves_a_way)
+            // No line hangs through the wall of the neighbour's yard.
+            let line = Lot::around(object.at, WASHING_LINE, object.towards);
+            let hangs_free = object.kind != ObjectKind::WashingLine
+                || buildings.iter().all(|it| !it.area.overlaps(line));
+            if hangs_free
+                && buildings.iter().all(leaves_a_way)
                 && lamps.iter().all(|it| far(it.at, object.kind.room() + 0.5))
                 && objects.iter().all(|it| far(it.at, object.kind.room() + it.kind.room()))
                 && self.leaves_the_shortcuts(object.at, object.kind.room())
