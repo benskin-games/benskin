@@ -37,8 +37,15 @@ const LOW_FREE: (f32, f32) = (18.0, 130.0);
 /// Nor to the goods of a trader, which already make the road narrow.
 const LOW_FROM_GOODS: f32 = 9.0;
 /// The kinds of streets where people pull a wire over the road. No car drives there.
-const PULL_THEIR_OWN: [Life; 6] =
-    [Life::OldHomes, Life::NewHomes, Life::Homes, Life::Lowland, Life::Trade, Life::Station];
+const PULL_THEIR_OWN: [Life; 7] = [
+    Life::OldHomes,
+    Life::NewHomes,
+    Life::Homes,
+    Life::Lowland,
+    Life::Fishers,
+    Life::Trade,
+    Life::Station,
+];
 
 /// What stands on the map, where a cable may touch it.
 pub(super) struct Around<'a> {
@@ -307,6 +314,8 @@ fn service(building: &Building) -> Option<End> {
         (BuildingKind::Rooms, it) => [(2.8, 1.3), (2.8, 1.2)][usize::from(it % 2)],
         (BuildingKind::TradingHouse, it) => [(6.0, 1.0), (4.8, 1.1)][usize::from(it % 2)],
         (BuildingKind::StiltHouse, _) => (3.6, 0.9),
+        // Under the front edge of the roof.
+        (BuildingKind::BoardHouse | BuildingKind::BlockHouse, _) => (2.2, 1.0),
         (BuildingKind::Bar, _) => (2.6, 0.6),
         (BuildingKind::Bank, _) => (5.0, 1.8),
         (BuildingKind::TallBuilding, _) => (6.0, 1.1),

@@ -1,11 +1,13 @@
 //! What people keep, sell or throw away beside their houses: the sand of a builder, the beds of a
-//! carpenter, pots of flowers, a heap of rubbish.
+//! carpenter, pots of flowers, a heap of rubbish. `shore.rs` puts the boats on the beach.
 
 use crate::{
     crossing::taken,
     map::{Building, BuildingKind, Lot, Map, PASSAGE},
     spots::ROOM,
 };
+
+mod shore;
 
 /// Things that stand together beside a wall.
 #[derive(Debug, Clone, Copy, PartialEq, Eq, Hash)]
@@ -46,6 +48,14 @@ pub enum Clutter {
     Bougainvillea,
     /// A fence of thorny plants.
     Fence,
+    /// Heaps of nets with their floats.
+    Nets,
+    /// A long fishing boat of black boards, with a red front.
+    Boat,
+    /// The same of blue boards.
+    BlueBoat,
+    /// A boat upside down, to be repaired.
+    OldBoat,
 }
 
 /// From the wall to the things, and how much ground stays free around them, in metres.
@@ -57,7 +67,7 @@ const BACK: [f32; 3] = [0.0, 1.5, 3.0];
 
 impl Clutter {
     /// All of them.
-    pub const ALL: [Self; 18] = [
+    pub const ALL: [Self; 22] = [
         Self::Sand,
         Self::Blocks,
         Self::Concrete,
@@ -76,6 +86,10 @@ impl Clutter {
         Self::Flowers,
         Self::Bougainvillea,
         Self::Fence,
+        Self::Nets,
+        Self::Boat,
+        Self::BlueBoat,
+        Self::OldBoat,
     ];
 
     /// Their width along the front of the building, their depth and their height, in metres.
@@ -100,7 +114,16 @@ impl Clutter {
             Self::Flowers => (0.7, 1.6, 0.5),
             Self::Bougainvillea => (2.2, 1.1, 1.8),
             Self::Fence => (0.3, 4.9, 1.3),
+            Self::Nets => (3.9, 2.9, 0.9),
+            Self::Boat | Self::BlueBoat => (3.0, 9.6, 1.5),
+            Self::OldBoat => (1.6, 9.6, 1.5),
         }
+    }
+
+    /// Whether it is a boat that can float. On the beach it lies along the slope.
+    #[must_use]
+    pub fn floats(self) -> bool {
+        matches!(self, Self::Boat | Self::BlueBoat)
     }
 
     /// Whether they stop a bike. It rolls through ashes.
@@ -143,17 +166,33 @@ pub fn clutter(map: &Map) -> Vec<Kept> {
             kept.push(it);
         }
     }
+    for it in shore::boats(map) {
+        if is_open(map, &it.area, &buildings)
+            && !taken.iter().any(|other| other.overlaps(it.area.grown(FREE)))
+        {
+            taken.push(it.area);
+            kept.push(it);
+        }
+    }
     kept
+}
+
+/// Whether nothing on the map needs this ground beside the water.
+fn is_open(map: &Map, area: &Lot, buildings: &[Building]) -> bool {
+    let way = area.grown(PASSAGE / 2.0);
+    area.corners().iter().all(|&(x, z)| map.has_ground(x, z))
+        && map.streets.iter().all(|street| !street.area(ROOM).overlaps(way))
+        && buildings.iter().all(|other| !other.area.overlaps(way))
 }
 
 /// Who keeps what: those who do take turns.
 fn wanted(buildings: &[Building]) -> Vec<(&Building, Clutter)> {
     use Clutter::{
         Ashes, Bin, Blocks, Bougainvillea, Carpentry, Concrete, Container, Fence, Flowers, Gate,
-        Machines, Pots, Rubbish, Rubble, Sand, Scaffold, Sewing, Sofas,
+        Machines, Nets, Pots, Rubbish, Rubble, Sand, Scaffold, Sewing, Sofas,
     };
     // A kind of building, one in how many of them, and what they keep.
-    let who: [(BuildingKind, usize, &[Clutter]); 13] = [
+    let who: [(BuildingKind, usize, &[Clutter]); 15] = [
         (BuildingKind::Unfinished, 1, &[Sand, Blocks, Concrete, Scaffold, Rubble]),
         // In the order of the painted signs of `signs`: the tailor is the second one.
         (BuildingKind::Rooms, 1, &[Flowers, Sewing, Carpentry]),
@@ -168,6 +207,8 @@ fn wanted(buildings: &[Building]) -> Vec<(&Building, Clutter)> {
         (BuildingKind::Bar, 3, &[Bin]),
         (BuildingKind::Bank, 1, &[Bin]),
         (BuildingKind::GlassOffice, 1, &[Bin]),
+        (BuildingKind::BoardHouse, 2, &[Nets]),
+        (BuildingKind::BlockHouse, 3, &[Nets, Flowers]),
     ];
     let of = |(kind, one_in, things): (BuildingKind, usize, &'static [Clutter])| {
         let here = buildings.iter().filter(move |it| it.kind == kind).step_by(one_in);

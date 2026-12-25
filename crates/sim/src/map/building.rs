@@ -63,11 +63,23 @@ pub enum BuildingKind {
     WaterTower,
     /// The hall of a chief, under a high roof of straw.
     ChiefHall,
+    /// The home of a fisherman, of old boards under rusty sheets.
+    BoardHouse,
+    /// The home of a fisherman, of old cement walls with openwork blocks.
+    BlockHouse,
+    /// The bar on the beach.
+    BeachBar,
+    /// The shelter where the boats sell their fish.
+    FishShelter,
+    /// A small shed where fish is smoked over drums.
+    Smokehouse,
+    /// The lighthouse of the fishing village.
+    Lighthouse,
 }
 
 impl BuildingKind {
     /// Every kind.
-    pub const ALL: [Self; 27] = [
+    pub const ALL: [Self; 33] = [
         Self::House,
         Self::Villa,
         Self::Kitchen,
@@ -95,6 +107,12 @@ impl BuildingKind {
         Self::StationGate,
         Self::WaterTower,
         Self::ChiefHall,
+        Self::BoardHouse,
+        Self::BlockHouse,
+        Self::BeachBar,
+        Self::FishShelter,
+        Self::Smokehouse,
+        Self::Lighthouse,
     ];
 
     /// Its size along the street, across it, and its height, in metres: that of its model.
@@ -128,6 +146,12 @@ impl BuildingKind {
             Self::StationGate => (15.6, 2.9, 18.4),
             Self::WaterTower => (10.6, 10.5, 25.2),
             Self::ChiefHall => (13.0, 13.0, 15.0),
+            Self::BoardHouse => (10.3, 6.6, 3.4),
+            Self::BlockHouse => (8.1, 5.7, 3.2),
+            Self::BeachBar => (9.1, 6.4, 3.2),
+            Self::FishShelter => (9.3, 5.5, 3.2),
+            Self::Smokehouse => (5.3, 3.6, 2.8),
+            Self::Lighthouse => (3.9, 4.5, 15.0),
         }
     }
 
