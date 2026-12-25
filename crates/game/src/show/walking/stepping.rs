@@ -28,7 +28,7 @@ const OUT_OF_STEP: f32 = 0.37;
 #[derive(Component, Debug, Default, Clone, Copy, PartialEq)]
 pub struct Going {
     /// In metres per second.
-    pub(super) speed: f32,
+    pub(crate) speed: f32,
     /// In metres, since the start.
     pub(crate) way: f32,
     pub(super) last: Option<Vec3>,

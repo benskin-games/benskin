@@ -10,7 +10,7 @@ use bevy::{
 };
 use fastrand::Rng;
 
-use crate::{bike::Bike, ground::Shape};
+use crate::{bike::Bike, ground::Shape, knock::Knocked};
 
 /// Fragments are a little larger than the part, so the player sees them behind a moving bike.
 const FRAGMENT_SCALE: f32 = 1.3;
@@ -23,6 +23,13 @@ const TUMBLE: f32 = 9.0;
 /// How long a piece stays, in seconds.
 const PIECE_SECONDS: f32 = 4.0;
 const GRAVITY: f32 = 9.81;
+/// Share of the speed of the bike that a piece keeps when the bike stops.
+const FLIES_ON: f32 = 0.4;
+/// Share of its speed that comes back when a piece hits the ground, up and along it.
+const BOUNCES: f32 = 0.4;
+const RUBS: f32 = 0.6;
+/// A slower bounce ends, in metres per second.
+const RESTS: f32 = 0.5;
 /// The same seed always gives the same fragments.
 const SEED: u64 = 69;
 
@@ -154,9 +161,11 @@ pub(crate) fn spawn(
     mut thrown: MessageReader<Thrown>,
     mut meshes: ResMut<Assets<Mesh>>,
     mut dice: Local<Option<Rng>>,
-    bike: Single<(&Transform, &LinearVelocity), With<Bike>>,
+    bike: Single<(&Transform, &LinearVelocity, Option<&Knocked>), With<Bike>>,
 ) {
-    let (place, ridden) = *bike;
+    let (place, velocity, knocked) = *bike;
+    // The bike has stopped, and what came off it goes on.
+    let ridden = velocity.0 + knocked.map_or(Vec3::ZERO, |it| it.came * FLIES_ON);
     let dice = dice.get_or_insert_with(|| Rng::with_seed(SEED));
     for Thrown { part, smashed, whole } in thrown.read() {
         let at = place.transform_point(origin(*part));
@@ -172,7 +181,7 @@ pub(crate) fn spawn(
             let turn = Quat::from_euler(EulerRot::XYZ, 3.0 * side(), 3.0 * side(), 0.0);
             commands.spawn((
                 Name::new("Fragment"),
-                Piece { velocity: ridden.0 + place.rotation * push, age: 0.0 },
+                Piece { velocity: ridden + place.rotation * push, age: 0.0 },
                 Mesh3d(meshes.add(fragment)),
                 paint,
                 Transform::from_translation(at)
@@ -184,7 +193,7 @@ pub(crate) fn spawn(
             commands
                 .spawn((
                     Name::new("Lost part"),
-                    Piece { velocity: ridden.0 + place.rotation * THROW, age: 0.0 },
+                    Piece { velocity: ridden + place.rotation * THROW, age: 0.0 },
                     Transform::from_translation(at).with_rotation(place.rotation),
                     Visibility::default(),
                 ))
@@ -206,14 +215,25 @@ pub(crate) fn fly(
             commands.entity(entity).despawn();
             continue;
         }
-        let Vec3 { x, z, .. } = place.translation;
-        if place.translation.y <= shape.0.height(x, z) + 0.05 {
+        if piece.velocity == Vec3::ZERO {
             continue;
         }
         piece.velocity.y -= GRAVITY * seconds;
         place.translation += piece.velocity * seconds;
         place.rotate_x(TUMBLE * seconds);
+        let Vec3 { x, y, z } = place.translation;
+        let ground = shape.0.height(x, z) + 0.05;
+        if y <= ground {
+            place.translation.y = ground;
+            piece.velocity = bounced(piece.velocity);
+        }
     }
+}
+
+/// How a piece leaves the ground that it hit. A slow one stays there.
+fn bounced(velocity: Vec3) -> Vec3 {
+    let up = -velocity.y * BOUNCES;
+    if up < RESTS { Vec3::ZERO } else { (velocity * RUBS).with_y(up) }
 }
 
 #[cfg(test)]
@@ -243,5 +263,12 @@ mod tests {
         for fragment in shatter(&whole, 5, &mut Rng::with_seed(SEED)) {
             assert!(layout(&fragment).iter().all(|uv| known.contains(uv)));
         }
+    }
+
+    #[test]
+    fn a_piece_bounces_lower_each_time_and_then_lies_still() {
+        let first = bounced(Vec3::new(2.0, -4.0, 0.0));
+        assert!(first.y > 0.0 && first.y < 4.0 && first.x < 2.0);
+        assert_eq!(bounced(Vec3::new(2.0, -1.0, 0.0)), Vec3::ZERO);
     }
 }
