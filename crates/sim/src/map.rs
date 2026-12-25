@@ -19,6 +19,7 @@ mod beside;
 mod building;
 mod bump;
 mod hill;
+mod known;
 mod lamp;
 mod landmark;
 mod life;
