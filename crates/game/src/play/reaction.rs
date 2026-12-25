@@ -1,7 +1,11 @@
-//! How late the bike answers the player, for each thing that slows the driver down. The rule is in
-//! `benskin_sim::reaction`.
+//! How late the bike answers the player, for each thing that slows the driver down, and what is left
+//! of his attention. The rules are in `benskin_sim::reaction` and `benskin_sim::focus`.
 
-use benskin_sim::reaction::{Delay, Reaction};
+use benskin_sim::{
+    fatigue::Fatigue,
+    focus::Mood,
+    reaction::{Delay, Reaction},
+};
 use bevy::prelude::*;
 
 use crate::{bike::Controls, games::OpenGame};
@@ -19,6 +23,8 @@ pub enum Cause {
 #[derive(Resource, Debug, Clone, Default)]
 pub struct Reactions {
     causes: [Reaction; 2],
+    fatigue: Fatigue,
+    mood: Mood,
     on_the_way: Delay<Controls>,
 }
 
@@ -28,10 +34,38 @@ impl Reactions {
         self.causes[cause as usize] = reaction;
     }
 
+    /// Some seconds pass for a driver who is this tired.
+    pub(crate) fn pass_time(&mut self, fatigue: Fatigue, seconds: f32) {
+        self.fatigue = fatigue;
+        self.mood.pass(seconds);
+        self.set(Cause::Tired, self.mood.reaction(fatigue));
+    }
+
+    /// Something shocks him this hard, from 0 to 1. Returns for how many hours it tires him.
+    pub(crate) fn shock(&mut self, hard: f32) -> f32 {
+        self.mood.shock(hard)
+    }
+
+    /// He slept, or another morning came.
+    pub(crate) fn forget(&mut self) {
+        self.mood = Mood::default();
+    }
+
     /// All the causes together.
     #[must_use]
     pub fn now(&self) -> Reaction {
         self.causes.into_iter().fold(Reaction::SHARP, Reaction::and)
+    }
+
+    /// What is left of his attention, from 0 to 1.
+    #[must_use]
+    pub fn focus(&self) -> f32 {
+        self.mood.focus(self.fatigue, self.causes[Cause::Drunk as usize])
+    }
+
+    /// How tired he feels. A shock keeps his eyes open, however tired he is.
+    pub(crate) fn feels(&self) -> Fatigue {
+        if self.mood.is_frightened() { Fatigue::default() } else { self.mood.feels(self.fatigue) }
     }
 
     /// What the bike does while the player asks this for some seconds.

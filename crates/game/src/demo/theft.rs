@@ -47,8 +47,8 @@ pub(super) const UNITS: &[Unit] = &[
     unit("tired", "The driver slept badly: the bike answers late", |app, scene| {
         wakes_up_after(app, scene, 8.0);
     }),
-    unit("exhausted", "He did not sleep for days: his eyes close", |app, scene| {
-        wakes_up_after(app, scene, 40.0);
+    unit("exhausted", "He did not sleep last night: his eyes close", |app, scene| {
+        wakes_up_after(app, scene, 14.0);
     }),
 ];
 

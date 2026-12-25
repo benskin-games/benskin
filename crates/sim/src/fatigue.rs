@@ -70,6 +70,12 @@ impl Fatigue {
         Self { minutes: (self.minutes as f32 * (1.0 - share)).round() as u32 }
     }
 
+    /// How much of a whole day of work he has behind him, from 0 to 1. Nobody feels that yet.
+    #[must_use]
+    pub fn of_a_day(self) -> f32 {
+        (self.hours() / FEELS_IT).min(1.0)
+    }
+
     /// From 0 for a rested driver to 1 at the worst.
     #[must_use]
     pub fn share(self) -> f32 {

@@ -186,16 +186,16 @@ fn rest(offer: Offer, language: Language) -> String {
     }
     match offer.sells {
         None => say(
-            "Vous dormez bien, et vous serez en forme demain.",
-            "You sleep well, and are fresh tomorrow.",
+            "Vous dormez bien\u{a0}: demain, votre concentration sera pleine.",
+            "You sleep well: tomorrow your focus is full.",
         ),
         Some(Bed::Room) => say(
-            "Dans la chambre, vous dormez bien. Dehors, vous serez fatigué demain.",
-            "In the room you sleep well. Outside, you will be tired tomorrow.",
+            "La chambre remplit votre concentration. Dehors, vous dormez mal.",
+            "The room refills your focus. Outside you sleep badly.",
         ),
         Some(_) => say(
-            "Dehors, vous dormez mal\u{a0}: demain, vous serez fatigué.",
-            "Outside you sleep badly: you will be tired tomorrow.",
+            "Dehors, vous dormez mal\u{a0}: votre concentration ne sera pas pleine.",
+            "Outside you sleep badly: your focus will not be full.",
         ),
     }
 }

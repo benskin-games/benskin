@@ -59,7 +59,7 @@ pub(crate) use show::lamp_post;
 
 pub use play::{tired, turbo};
 pub use show::pylons;
-pub use show::{tired_view, turbo_button};
+pub use show::{focus_view, turbo_button};
 
 /// What gives the world its solid things at the start, in this order. The physics adds up its forces
 /// in the order in which they came, and the last digit of a sum depends on that. Without an order, a

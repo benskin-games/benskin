@@ -72,8 +72,8 @@ fn the_morning_lists_every_cost_of_the_night() {
 #[test]
 fn the_player_reads_how_well_the_driver_sleeps() {
     let rest = |offer| Says::Rest.words(Tells::Evening(offer, true), Language::En);
-    assert!(rest(OFFER).contains("tired tomorrow"));
+    assert!(rest(OFFER).contains("focus will not be full"));
     assert!(rest(Offer { risk: Risk::None, sells: None, ..OFFER }).contains("sleep well"));
-    assert!(rest(Offer { sells: Some(Bed::Room), ..OFFER }).contains("In the room"));
+    assert!(rest(Offer { sells: Some(Bed::Room), ..OFFER }).contains("room refills"));
     assert!(rest(Offer { hours: 2, ..OFFER }).contains("2 h of sleep"));
 }

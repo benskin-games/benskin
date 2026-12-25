@@ -1,26 +1,33 @@
-//! Shows that the driver is tired: words when it starts and when it gets worse, and eyes that close by
-//! themselves once he is exhausted. Who rides through the night also reads what the owner takes.
+//! What is left of the driver's attention: a bar beside an eye that closes as it goes down. Once he is
+//! exhausted, his own eyes close by themselves too.
 
 use benskin_sim::{
     fatigue::{Fatigue, Feels},
-    story::Language,
+    reaction::Reaction,
 };
 use bevy::prelude::*;
 
 use crate::{
-    money_plate::number,
-    purse::Evening,
-    settings::Spoken,
-    settings_page::{Page, TITLE_FONT, in_language, riding},
-    theft::night::Morning,
-    tired::WokeUp,
-    ui::{PLATE, SMALL},
-    view::{CHARCOAL, CREAM},
-    weather::Day,
+    reaction::Reactions,
+    settings_page::{Page, riding},
+    ui::PLATE,
+    view::{BIKE_RED, CHARCOAL, CREAM, RIPE_PLANTAIN},
 };
 
-/// How long the words show during the ride, in seconds.
-const SHOWN_SECONDS: f32 = 9.0;
+// Sizes are in logical pixels.
+const FROM_THE_BOTTOM: f32 = 28.0;
+const BAR: Vec2 = Vec2::new(130.0, 8.0);
+/// The eye is a square with two round corners, and stands on a pointed one.
+const EYE: f32 = 20.0;
+/// How wide that is.
+const EYE_WIDTH: f32 = EYE * std::f32::consts::SQRT_2;
+/// The eye never closes further than to this share, or nobody knows it for an eye.
+const NARROWEST: f32 = 0.3;
+const PUPIL: f32 = 8.0;
+/// How much of the bar fills or empties in one second, so that the player sees a drink or a bite work.
+const RUNS: f32 = 0.4;
+/// Below this the bar is red: his eyes close soon.
+const LITTLE: f32 = 0.4;
 /// From one time that his eyes close to the next, in seconds: when it starts, and at the worst.
 const EVERY: (f32, f32) = (16.0, 7.0);
 /// How long they take to close and to open again, in seconds: when it starts, and at the worst.
@@ -33,70 +40,57 @@ const SOFT: f32 = 35.0;
 /// Under the pages and the buttons, over the street.
 const UNDER_THE_BUTTONS: GlobalZIndex = GlobalZIndex(-1);
 
-/// From the top of the screen, in percent: under the words about a bent wheel.
-const HEIGHT: f32 = 44.0;
-
-/// The plate with the words.
+/// The plate with the eye and the bar.
 #[derive(Component)]
-struct Notice;
+struct Plate;
 
-/// The words of the plate.
+/// The eye. It gets lower as it closes.
 #[derive(Component)]
-struct Says;
+struct Eye;
+
+/// The part of the bar that is full.
+#[derive(Component)]
+struct Left;
 
 /// The upper or the lower lid of the eyes.
 #[derive(Component)]
 struct Lid;
 
-/// Shows how tired the driver is. It needs `TiredPlugin`.
-pub struct TiredViewPlugin;
+/// Shows how attentive the driver is. It needs `TiredPlugin`.
+pub struct FocusViewPlugin;
 
-impl Plugin for TiredViewPlugin {
+impl Plugin for FocusViewPlugin {
     fn build(&self, app: &mut App) {
-        // The bench has no nights.
-        app.add_message::<Morning>()
-            .add_systems(Startup, build)
-            .add_systems(Update, (tell, close_the_eyes));
+        app.add_systems(Startup, build).add_systems(Update, (show, fill, close_the_eyes));
     }
 }
 
-/// The night is over, and the driver did not sleep.
-fn morning(fee: i64, language: Language) -> String {
-    let fee = number(fee);
-    match language {
-        Language::Fr => format!("Il est 7\u{a0}h. Le propriétaire a pris sa part\u{a0}: {fee}."),
-        Language::En => format!("It is 7:00. The owner has taken his share: {fee}."),
-    }
-}
-
-fn words(feels: Feels, language: Language) -> &'static str {
-    let (french, english) = match feels {
-        Feels::Fresh => ("", ""),
-        // French has a space before a colon, and it does not break.
-        Feels::Tired => (
-            "Vous êtes fatigué\u{a0}: la moto répond en retard.\nDormez à la maison ou dans une chambre.",
-            "You are tired: the bike answers late.\nSleep at home or in a room.",
-        ),
-        Feels::Exhausted => (
-            "Vous êtes épuisé\u{a0}: vos yeux se ferment.\nArrêtez-vous et dormez dans un lieu sûr.",
-            "You are exhausted: your eyes close.\nStop, and sleep in a safe place.",
-        ),
-    };
-    in_language(language, french, english)
-}
-
-fn build(mut commands: Commands, assets: Res<AssetServer>) {
-    let font = TextFont {
-        font: assets.load(TITLE_FONT).into(),
-        font_size: FontSize::Px(SMALL),
+fn build(mut commands: Commands) {
+    let round = |size: Vec2| Node {
+        width: px(size.x),
+        height: px(size.y),
+        align_items: AlignItems::Center,
+        justify_content: JustifyContent::Center,
+        border_radius: BorderRadius::MAX,
         ..default()
     };
+    let left = Node { width: percent(100), ..round(BAR) };
+    let white = Node {
+        position_type: PositionType::Absolute,
+        border_radius: BorderRadius {
+            top_left: Val::ZERO.into(),
+            bottom_right: Val::ZERO.into(),
+            ..BorderRadius::all(px(EYE))
+        },
+        ..round(Vec2::splat(EYE))
+    };
+    let turned = UiTransform::from_rotation(Rot2::degrees(-45.0));
     commands.spawn((
-        Notice,
-        Name::new("Tired"),
+        Plate,
+        Name::new("Focus"),
         Node {
             position_type: PositionType::Absolute,
-            top: percent(HEIGHT),
+            bottom: px(FROM_THE_BOTTOM),
             width: percent(100),
             justify_content: JustifyContent::Center,
             ..default()
@@ -104,13 +98,30 @@ fn build(mut commands: Commands, assets: Res<AssetServer>) {
         Visibility::Hidden,
         children![(
             Node {
-                max_width: percent(94),
-                padding: UiRect::axes(px(12), px(2)),
+                height: px(EYE + 4.0),
+                align_items: AlignItems::Center,
+                column_gap: px(8),
+                padding: UiRect::horizontal(px(10)),
                 border_radius: BorderRadius::all(px(8)),
                 ..default()
             },
             BackgroundColor(CHARCOAL.with_alpha(PLATE)),
-            children![(Says, Text::default(), font, TextColor(CREAM))],
+            children![
+                (
+                    Eye,
+                    UiTransform::default(),
+                    round(Vec2::new(EYE_WIDTH, EYE)),
+                    children![
+                        (white, turned, BackgroundColor(CREAM)),
+                        (round(Vec2::splat(PUPIL)), BackgroundColor(CHARCOAL))
+                    ]
+                ),
+                (
+                    Node { justify_content: JustifyContent::Start, ..round(BAR) },
+                    BackgroundColor(CREAM.with_alpha(0.25)),
+                    children![(Left, left, BackgroundColor(CREAM))]
+                ),
+            ],
         )],
     ));
     for is_upper in [true, false] {
@@ -143,46 +154,36 @@ fn build(mut commands: Commands, assets: Res<AssetServer>) {
     }
 }
 
-/// What the words were about a moment ago, and how long they still show.
-#[derive(Default)]
-struct Shown {
-    feels: Option<Feels>,
-    left: f32,
-    words: String,
+fn show(page: Option<Res<Page>>, mut plate: Single<&mut Visibility, With<Plate>>) {
+    plate.set_if_neq(if riding(page) { Visibility::Inherited } else { Visibility::Hidden });
 }
 
-/// The words come when it gets worse, not when he wakes up a little better.
-fn tell(
-    (time, spoken): (Res<Time>, Option<Res<Spoken>>),
-    page: Option<Res<Page>>,
-    (woke_up, day): (Res<WokeUp>, Res<Day>),
-    (mut evenings, mut mornings): (MessageReader<Evening>, MessageReader<Morning>),
-    mut shown: Local<Shown>,
-    mut notice: Single<&mut Visibility, With<Notice>>,
-    mut text: Single<&mut Text, With<Says>>,
+/// Yellow says that the bike answers late, and red that little is left.
+fn color(focus: f32, reaction: Reaction) -> Color {
+    match reaction == Reaction::SHARP {
+        true => CREAM,
+        false if focus > LITTLE => RIPE_PLANTAIN,
+        false => BIKE_RED,
+    }
+}
+
+/// The bar runs to its new length. At the start it is there at once.
+fn fill(
+    (time, reactions): (Res<Time>, Res<Reactions>),
+    mut shown: Local<Option<f32>>,
+    mut eye: Single<&mut UiTransform, With<Eye>>,
+    mut left: Single<(&mut Node, &mut BackgroundColor), With<Left>>,
 ) {
-    let language = spoken.map_or_else(|| Spoken::default().0, |spoken| spoken.0);
-    let feels = woke_up.now(&day).feels();
-    let before = shown.feels.replace(feels).unwrap_or(Feels::Fresh);
-    // After a night of sleep, the page tells the bill.
-    let slept = mornings.read().count() > 0;
-    let paid = evenings.read().last().filter(|_| !slept);
-    if let Some(Evening { fee }) = paid {
-        *shown = Shown { left: SHOWN_SECONDS, words: morning(*fee, language), ..*shown };
-    } else if feels > before {
-        shown.left = SHOWN_SECONDS;
-        shown.words = words(feels, language).into();
-    } else if feels == Feels::Fresh {
-        shown.left = 0.0;
+    let focus = reactions.focus();
+    let before = shown.unwrap_or(focus);
+    let step = RUNS * time.delta_secs();
+    let now = before + (focus - before).clamp(-step, step);
+    if *shown != Some(now) {
+        *shown = Some(now);
+        eye.scale.y = NARROWEST + (1.0 - NARROWEST) * now;
+        left.0.width = percent(100.0 * now);
     }
-    let shows = riding(page) && shown.left > 0.0;
-    if shows {
-        shown.left -= time.delta_secs();
-        if text.0 != shown.words {
-            text.0.clone_from(&shown.words);
-        }
-    }
-    notice.set_if_neq(if shows { Visibility::Inherited } else { Visibility::Hidden });
+    left.1.set_if_neq(BackgroundColor(color(focus, reactions.now())));
 }
 
 /// How far the lids have come after so many seconds of riding, from 0 to 1. `before` counts on from
@@ -201,12 +202,12 @@ fn blink(fatigue: Fatigue, before: f32, seconds: f32) -> (f32, f32) {
 fn close_the_eyes(
     time: Res<Time>,
     page: Option<Res<Page>>,
-    (woke_up, day): (Res<WokeUp>, Res<Day>),
+    reactions: Res<Reactions>,
     mut passed: Local<f32>,
     mut lids: Query<(&mut Node, &mut Visibility), With<Lid>>,
 ) {
     let seconds = if riding(page) { time.delta_secs() } else { 0.0 };
-    let (now, closed) = blink(woke_up.now(&day), *passed, seconds);
+    let (now, closed) = blink(reactions.feels(), *passed, seconds);
     *passed = now;
     let seen = if closed > 0.0 { Visibility::Inherited } else { Visibility::Hidden };
     for (mut lid, mut visibility) in &mut lids {
@@ -254,10 +255,12 @@ mod tests {
     }
 
     #[test]
-    fn both_languages_say_where_to_sleep() {
-        for feels in [Feels::Tired, Feels::Exhausted] {
-            assert!(words(feels, Language::Fr).to_lowercase().contains("dormez"));
-            assert!(words(feels, Language::En).to_lowercase().contains("sleep"));
-        }
+    fn the_color_warns_before_his_eyes_close() {
+        let of = |hours| {
+            let mut reactions = Reactions::default();
+            reactions.pass_time(Fatigue::default().after(hours), 0.0);
+            color(reactions.focus(), reactions.now())
+        };
+        assert_eq!([0.0, 14.0, 17.0, 23.0].map(of), [CREAM, CREAM, RIPE_PLANTAIN, BIKE_RED]);
     }
 }

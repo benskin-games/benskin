@@ -419,18 +419,28 @@ The rule is in `crates/sim/src/night.rs`. `play/theft/night.rs` applies it, and
 Nobody has to sleep. The driver may ride on after 22:00, for as many days as he likes. At 7:00 the owner
 takes his share, and the next day starts at once. The bike is not repaired.
 
-A driver who is awake for too long gets tired, and [reacts late](#a-slow-driver):
+### Focus
 
-| Hours awake | What the player notices |
+A bar beside an eye, at the bottom of the screen, shows how attentive the driver still is:
+
+| What happens | What it does to the bar |
 |---|---|
-| Up to 15 | Nothing: a whole day of work |
-| From 15 to 22 | The bike answers a little late, and a plate says why |
-| From 22 | The bike answers later still, and the eyes of the driver close for a moment, again and again |
-| From 36 | It gets no worse |
+| An hour awake | Lowers it. A whole day of work, 15 hours, takes 40% |
+| Alcohol | Lowers it, by as much as it slows him down |
+| Calm: four minutes without a shock | Lowers it a little, as if he had been awake for two more hours |
+| A shock: a bite, a crash, a hard brake, or a shout, a bark or a crash near him | Raises it at once by up to 35%. It wears off in 90 seconds at most, and costs him up to 40 minutes awake |
+| A night in a safe place | Fills it again, and costs nothing |
+| A night beside the bike, or of less than 7 hours | Fills only a part |
 
-A whole night in a safe place takes all the fatigue away. A night beside the bike takes only a part, and
-so does a night of less than 7 hours. The rule is in `crates/sim/src/fatigue.rs`. `play/tired.rs` applies
-it, and `show/tired_view.rs` shows it.
+| Color of the bar | What the player notices |
+|---|---|
+| Cream | The bike answers at once |
+| Yellow | The bike answers [late](#a-slow-driver) |
+| Red | It answers later still. After 22 hours awake his eyes close for a moment, again and again |
+
+After 36 hours it gets no worse. A shock keeps his eyes open, and takes up to half of a tired driver's
+delay away. It never helps a drunk one. The rules are in `crates/sim/src/focus.rs` and `fatigue.rs`.
+`play/tired.rs` applies them, and `show/focus_view.rs` shows them.
 
 ## What the bike can carry
 
