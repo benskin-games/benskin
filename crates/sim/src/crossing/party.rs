@@ -150,8 +150,9 @@ impl Party {
     }
 
     /// One of them heard a noise from this place across the road, and does this for so many
-    /// `seconds`. Nobody steps on the road then. Those who are on it stop when they start, and hurry
-    /// to the other side when they flee. A cart is too heavy to hurry.
+    /// `seconds`. Nobody steps on the road then. Those who are on it stop when they start. When
+    /// they flee, they hurry to the other side, or back when the noise is there. A cart is too heavy to
+    /// hurry.
     ///
     /// People who wait run to the other side from what is on their own.
     pub fn hears(&mut self, reaction: Reaction, across: f32, seconds: f32) {
@@ -171,6 +172,10 @@ impl Party {
                 self.frozen = FREEZES;
             }
             Phase::Crosses(_) => {
+                let is_ahead = (self.members[0].across - across) * self.side > 0.0;
+                if is_ahead && self.kind.has_people() {
+                    self.turn_around();
+                }
                 self.members.iter_mut().for_each(|member| member.hurry = FLEES);
                 // A hen thinks of nothing else until then.
                 self.since_thought = -seconds;
@@ -306,13 +311,17 @@ impl Party {
             end + member.across * self.side < 0.01
         });
         if there && matches!(self.phase, Phase::Crosses(_)) {
-            self.side = -self.side;
+            self.turn_around();
             self.phase = Phase::Rests(4.0 + self.rng.f32() * 8.0);
-            for member in &mut self.members {
-                member.behind = depth - member.behind;
-                member.hurry = 1.0;
-            }
+            self.members.iter_mut().for_each(|member| member.hurry = 1.0);
         }
+    }
+
+    /// They go the other way from here: the last one is the first.
+    fn turn_around(&mut self) {
+        self.side = -self.side;
+        let depth = self.kind.depth();
+        self.members.iter_mut().for_each(|member| member.behind = depth - member.behind);
     }
 }
 

@@ -359,3 +359,19 @@ fn people_who_wait_run_from_a_dog_on_their_side_and_let_one_on_the_other_side_be
     assert!(crosses(1.0) > 3.0, "{}", crosses(1.0));
     assert!(crosses(-1.0) < 0.1);
 }
+
+#[test]
+fn people_on_the_road_turn_around_when_a_dog_barks_ahead_of_them() {
+    for (kind, turns) in [(Kind::Walker, true), (Kind::Pupils, true), (Kind::Handcart, false)] {
+        let mut party = Party::new(kind, 5);
+        while !party.members()[0].is_on_the_road() {
+            party.step(&[], STEP);
+        }
+        let side = party.members()[0].across.signum();
+        party.hears(Reaction::Flees, -side * 6.0, 5.0);
+        (0..64 * 3).for_each(|_| _ = party.step(&[], STEP));
+        let is_back =
+            party.members().iter().all(|it| it.across * side > crate::traffic::ROAD_HALF_WIDTH);
+        assert_eq!(is_back, turns, "{kind:?}: {:?}", party.members());
+    }
+}

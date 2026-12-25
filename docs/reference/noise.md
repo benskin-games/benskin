@@ -95,7 +95,7 @@ A weaker noise only makes them look. Animals do not ask what a noise means. Only
 | Anyone on foot | Ducks | Looks back once |
 | With free hands, after a crash | Puts both hands on the head for some seconds | |
 | About to cross | Waits beside the road and looks | Runs away from the dog |
-| On the road | Stands still for 0.7 s | Hurries to the other side |
+| On the road | Stands still for 0.7 s | Hurries to the other side, or back when the dog is there |
 | With a handcart on the road | Stands still for 0.7 s | The same: it is too heavy |
 | On the way home | Stands still for 0.7 s, then walks slowly and looks | Runs to the door |
 | Stall owner, after a crash | Throws her arms up | |
