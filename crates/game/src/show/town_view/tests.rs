@@ -21,6 +21,7 @@ use crate::{
     street,
 };
 
+mod far_boxes;
 mod far_inside;
 mod standing;
 
@@ -68,7 +69,7 @@ fn made() -> Made {
         cloth: cloth.collect(),
         far,
         from_afar: far::FromAfar::default(),
-        textures: HashMap::new(),
+        paints: HashMap::new(),
         rolling: HashMap::new(),
     }
 }
@@ -105,8 +106,10 @@ fn every_model_fits_its_ground_and_the_town_fits_the_lowest_tier() {
             assert!(triangles(&details[0]) > middle, "{kind:?} has no model");
             let half = look.size() / 2.0;
             for (low, high) in details.each_ref().map(bounds) {
-                let fits = low.x > -half.x - 0.06 && low.z > -half.z - 0.06 && low.y > -0.06;
-                assert!(fits && high.x < half.x + 0.06 && high.z < half.z + 0.06, "{kind:?}");
+                // Its mirrors and its ladder may reach a little over the edge.
+                let edge = half + 0.14;
+                let fits = low.x > -edge.x && low.z > -edge.z && low.y > -0.001;
+                assert!(fits && high.x < edge.x && high.z < edge.z, "{kind:?}: {low} {high}");
             }
         }
         if let Look::Building(kind, _) = look {

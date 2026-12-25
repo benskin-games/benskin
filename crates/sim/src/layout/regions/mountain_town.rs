@@ -9,7 +9,7 @@
 
 use super::{Area, Field, Gate, Plan, Point, Region, Standing, Zone, ground_beside, lane};
 use crate::{
-    map::{BumpKind, Hill, Layout, Life, Place, PlaceKind, SpeedBump, Street},
+    map::{BuildingKind, BumpKind, Hill, Layout, Life, Place, PlaceKind, SpeedBump, Street},
     soil::Soil,
 };
 
@@ -32,7 +32,34 @@ const HILLS: [Hill; 2] = [
 ];
 
 /// What people built at one spot each.
-pub(super) const STANDING: [Standing; 0] = [];
+pub(super) const STANDING: [Standing; 10] = {
+    use BuildingKind::{
+        CoveredMarket, GoodsShed, LeleMonument, MarketGate, OldWagon, ParadeStand, RailwayStation,
+        TownHall,
+    };
+    const NORTH: Point = (0.0, -1.0);
+    const SOUTH: Point = (0.0, 1.0);
+    [
+        standing(RailwayStation, (-300.0, 364.5), NORTH),
+        // Trucks brought the coffee to this side, and trains took it on the other one.
+        standing(GoodsShed, (-271.0, 365.5), NORTH),
+        standing(GoodsShed, (-329.0, 365.5), NORTH),
+        standing(OldWagon, (-296.0, 395.0), SOUTH),
+        standing(OldWagon, (-274.0, 395.0), SOUTH),
+        // The gate, and the hall beside it.
+        standing(MarketGate, (-91.0, 135.5), SOUTH),
+        standing(CoveredMarket, (-67.5, 134.0), SOUTH),
+        // On the corner, where every rider sees it.
+        standing(LeleMonument, (-13.0, 34.0), NORTH),
+        standing(ParadeStand, (62.0, 35.0), NORTH),
+        // At the edge of the plateau, over the good road.
+        standing(TownHall, (-315.0, -208.0), (0.65, -0.76)),
+    ]
+};
+
+const fn standing(kind: BuildingKind, at: Point, towards: Point) -> Standing {
+    Standing { kind, at, towards }
+}
 /// What people planted in rows.
 pub(super) const FIELDS: [Field; 0] = [];
 
