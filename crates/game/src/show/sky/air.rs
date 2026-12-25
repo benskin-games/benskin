@@ -22,6 +22,11 @@ const UNDER_THE_CLOUDS: f32 = 0.6;
 /// dust in the air scatter its light.
 const PALE_HORIZON: f32 = 0.62;
 
+/// Below this share of low clouds, the sun shines as in a clear sky.
+const OPEN_SKY: f32 = 0.35;
+/// How much of the sunlight a sky full of white clouds takes away.
+const BEHIND_WHITE_CLOUDS: f32 = 0.3;
+
 /// What the weather does to the light of the hour. It moves slowly from one weather to the next.
 #[derive(Resource, Debug, Clone, Copy, PartialEq)]
 pub(crate) struct Air {
@@ -108,7 +113,10 @@ impl Air {
     /// Share of the light of the sun or the moon that comes through at this hour.
     pub(super) fn through(&self, light: &Daylight) -> f32 {
         let moon = 1.0 + (self.sunlight - 1.0) * DONE_TO_THE_MOON;
-        moon + (self.sunlight - moon) * light.sun_is_up
+        // White clouds take a little of the light too. What the dark ones take is known already.
+        let share = ((self.low_clouds - OPEN_SKY) / (1.0 - OPEN_SKY)).max(0.0);
+        let passes = 1.0 - BEHIND_WHITE_CLOUDS * share * (1.0 - self.storm);
+        passes * (moon + (self.sunlight - moon) * light.sun_is_up)
     }
 
     /// The colour of the sky at this hour. Clouds of the rain hide the colours of the evening, and
@@ -167,6 +175,11 @@ impl Air {
     /// The same air under these clouds.
     pub(super) fn under(self, clouds: Clouds) -> Self {
         Self { low_clouds: clouds.low, high_clouds: clouds.high, ..self }
+    }
+
+    /// The same air with this wind.
+    pub(super) fn in_the_wind(self, wind: f32) -> Self {
+        Self { wind, ..self }
     }
 
     /// The same air before the dark clouds came.

@@ -12,6 +12,7 @@ use crate::{
     settings_page::riding, sign::SignPlugin, touch::Halves,
 };
 
+mod bent_wheel;
 mod drawing;
 mod pinch;
 
