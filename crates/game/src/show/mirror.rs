@@ -266,7 +266,7 @@ fn save_triangles(
         let coarser = if looks_around { COARSER } else { 1.0 };
         seen.get_mut(TypeId::of::<Mesh3d>()).retain(|thing| {
             // What has no known size, such as the glow of the lamps, stays.
-            things.get(*thing).map_or(true, |(place, bounds, mirrored, is_copy, is_far)| {
+            things.get(*thing).map_or(true, |(place, bounds, mirrored, (is_copy, is_far))| {
                 let has_a_copy = mirrored.is_some_and(|mirrored| mirrored.0.is_some());
                 let middle = place.transform_point(bounds.center.into());
                 let size = place.radius_vec3a(bounds.half_extents);
