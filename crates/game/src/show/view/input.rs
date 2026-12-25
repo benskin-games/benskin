@@ -13,6 +13,7 @@ use crate::{
     look::{Captured, Device, LookInput, Pad},
     on_foot::{OnFoot, Steps},
     touch::{self, Halves, OnButtons},
+    turbo::TurboAsked,
 };
 
 /// Which devices were used the previous frame, so a new push or key press is seen.
@@ -33,7 +34,7 @@ pub(super) fn read_input(
     window: Single<&Window, With<PrimaryWindow>>,
     mut cursor: Query<&mut CursorOptions, With<PrimaryWindow>>,
     (halves, on_buttons): (Option<Res<Halves>>, Option<Res<OnButtons>>),
-    (bindings, mut controls): (Res<Bindings>, ResMut<Controls>),
+    (bindings, mut controls, turbo): (Res<Bindings>, ResMut<Controls>, Option<ResMut<TurboAsked>>),
     look_input: Option<ResMut<LookInput>>,
     (steps, walkers): (Option<ResMut<Steps>>, Query<(), With<OnFoot>>),
     device: Option<ResMut<Device>>,
@@ -132,6 +133,17 @@ pub(super) fn read_input(
     } else {
         keyboard
     };
+    let asks_turbo = !on_foot
+        && (on_buttons.turbo.is_some()
+            || bindings.holds_key(&keys, Action::Turbo)
+            || (next == Device::Gamepad && pad.turbo));
+    // The thumb on the button is the one that accelerates. The brake is stronger.
+    if asks_turbo && controls.throttle >= 0.0 {
+        controls.throttle = 1.0;
+    }
+    if let Some(mut turbo) = turbo {
+        turbo.set_if_neq(TurboAsked(asks_turbo));
+    }
 
     let mouse = if captured_now && motion.delta.is_finite() { motion.delta } else { Vec2::ZERO };
     let pad_looks = next == Device::Gamepad;

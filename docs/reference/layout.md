@@ -87,6 +87,7 @@ table that says which key or button does what is `crates/game/src/play/bindings.
 |---|---|
 | Up arrow or W | Accelerate |
 | Left Shift, held with the throttle | Ride slowly, at 18 km/h. A faster bike coasts down to it |
+| T, held | [The turbo](#the-turbo). It opens the throttle too |
 | Down arrow or S | Brake. Once the bike has stopped, hold to reverse slowly |
 | Left and right arrows, or A and D | Steer |
 | Move the mouse after a click | Look around. The click captures the mouse, and Escape frees it as it opens the settings |
@@ -99,6 +100,8 @@ table that says which key or button does what is `crates/game/src/play/bindings.
 | Gamepad left stick | Steer |
 | Gamepad right trigger | Accelerate |
 | Gamepad left trigger | Brake. Once the bike has stopped, hold to reverse slowly |
+| Gamepad lower button, held | The turbo |
+| The button Turbo on the screen, held | The turbo, for the thumb that accelerates |
 | Gamepad left stick, pressed | Sound the horn. Hold it for a long one |
 | Gamepad right stick | Look around |
 | Gamepad right stick, pressed | Look back behind the bike |
@@ -233,6 +236,20 @@ whatever moves, such as a rider.
 
 The picture is a PNG in the folder `Benskin`, inside the folder of the system for pictures. No picture replaces
 another.
+
+## The turbo
+
+While the player holds it, the bike speeds up to 68 km/h, not 50. The brake is stronger than the turbo.
+
+| What | Value |
+|---|---|
+| A full turbo lasts | 3 seconds |
+| An empty one is full again after | 9 seconds |
+| It starts again from | A third of its charge, once the player has let go |
+
+The bar on the button shows what is left. It is yellow when the turbo can start, and the button has a
+yellow edge while it pushes. The turbo costs no money. A faster bike turns wider, brakes longer, hits
+harder and shakes the client more. Only the player has one, and the numbers are in `crates/sim/src/turbo.rs`.
 
 ## The headlamp
 

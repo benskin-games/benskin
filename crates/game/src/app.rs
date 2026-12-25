@@ -36,6 +36,7 @@ use crate::{
     speech_bubble::SpeechBubblePlugin,
     strangers::StrangersTalkPlugin,
     theft_view::TheftButtonsPlugin,
+    turbo_button::TurboButtonPlugin,
     weather::FirstHour,
     yards::YardsMemoryPlugin,
 };
@@ -73,7 +74,7 @@ pub fn main() -> AppExit {
         (LookPlugin::new(platform_store("look")), BindingsPlugin::new(platform_store("controls"))),
         SettingsPlugin::new(platform_store("settings")),
         SettingsPagePlugin,
-        LampButtonPlugin,
+        (LampButtonPlugin, TurboButtonPlugin),
         (SoundPlugin, ShakePlugin),
         HornPlugin,
         HintWordsPlugin,

@@ -14,6 +14,7 @@ use super::{
     Page, Sheet, Tab,
     beside_the_bike::BesideTheBike,
     controls::OnControls,
+    held::hold,
     page::Shows,
     rows::{Choices, Row},
     title::{self, GameAsk},
@@ -47,6 +48,8 @@ pub enum Press {
     HideButtons,
     /// Switches the headlamp on or off.
     Lamp,
+    /// Rides faster while it is held.
+    Turbo,
     /// Gets off the bike, or back on.
     ChangeSeat,
     /// Mends a small part of the bike.
@@ -260,13 +263,7 @@ pub(super) fn drive(
     let pads: Vec<_> = gamepads.iter().collect();
     let clicked = buttons.just_pressed(MouseButton::Left).then(|| window.cursor_position());
     let part_at = |at: Vec2| pressed_at(&page, &parts, window, at);
-    on_buttons.fingers.retain(|finger| touches.get_pressed(*finger).is_some());
-    let on_the_lamp = touches
-        .iter_just_pressed()
-        .filter(|touch| part_at(touch.position()) == Some(Press::Lamp))
-        .map(|touch| touch.id());
-    on_buttons.fingers.extend(on_the_lamp);
-    on_buttons.mouse = clicked.flatten().and_then(part_at) == Some(Press::Lamp);
+    hold(&mut on_buttons, &touches, &buttons, clicked.flatten(), part_at);
     let pointers = touches.iter_just_pressed().map(|touch| touch.position());
     let pressed = pointers.chain(clicked.flatten()).filter_map(|at| part_at(at).map(Ask::Press));
     // Only the desktop game has an album, and so the picture mode.
