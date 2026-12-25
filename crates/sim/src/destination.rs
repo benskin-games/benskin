@@ -119,7 +119,7 @@ impl Destinations {
 
 /// The shortest way from each stop to each other one, in metres.
 fn ways(map: &Map, stops: &[(f32, f32)]) -> Vec<Vec<f32>> {
-    let next: Vec<_> = stops.iter().map(|&at| map.next_stops(at)).collect();
+    let next: Vec<_> = stops.iter().map(|&at| map.next_of(stops, at)).collect();
     let direct = |from: usize, to: usize| {
         if from == to {
             0.0
@@ -154,8 +154,8 @@ fn apart(street: &Street, one: (f32, f32), other: (f32, f32)) -> f32 {
 
 /// Whether someone can live, work or shop there.
 fn has_a_door(kind: BuildingKind) -> bool {
-    use BuildingKind::{Display, Goods, PoliceHut, Terrace, Unfinished};
-    !matches!(kind, Goods | Terrace | Display | PoliceHut | Unfinished)
+    use BuildingKind::{Display, Goods, PoliceHut, Terrace, Unfinished, WaterTower};
+    !matches!(kind, Goods | Terrace | Display | PoliceHut | Unfinished | WaterTower)
 }
 
 /// The side of the road in front of a building.
