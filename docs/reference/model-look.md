@@ -120,18 +120,19 @@ stands on the ground, and its triangles at each step.
 
 `weeds.rs` puts the tufts of grass, the weeds and the flowers beside the roads. They use the same
 picture and the same material. From the Medium level up, a second layer of thick short grass stands
-around the camera. It reaches 16 m on Medium, 25 m on Strong and 33 m on Full.
+around the camera. It reaches 11 m on Medium, 25 m on Strong and 33 m on Full.
 
 `groves_view.rs` draws [the groves](map.md#groves). Each draw costs a phone more than the triangles in
 it. So all trees around the camera are one mesh on a phone, and up to nine on a computer. When the
 camera has moved 14 metres, another thread makes the next ones. `flora/copse.rs` copies the same
-plants into them, and a tree far away is only a few flat pictures.
+plants into them, and a tree far away is only a few flat
+pictures, or one that looks at the camera.
 
 | Level | Trees reach | Bushes reach | High grass reaches | Triangles in view with their shadows, most |
 |---|---|---|---|---|
-| Least | 150 m | 40 m | 45 m | 17,000 |
-| Light | 175 m | 45 m | 55 m | 22,000 |
-| Medium | 280 m | 70 m | 85 m | 55,000 |
+| Least | 150 m | 40 m | 45 m | 14,000 |
+| Light | 175 m | 45 m | 55 m | 18,000 |
+| Medium | 280 m | 70 m | 85 m | 46,000 |
 | Strong | 450 m | 180 m | 180 m | 330,000 |
 | Full | 800 m | 280 m | 280 m | 1,000,000 |
 
