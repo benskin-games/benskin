@@ -16,7 +16,7 @@ use bevy::prelude::*;
 use crate::{
     ground::Shape,
     noise::Hears,
-    police::{BESIDE, Check},
+    police::{BESIDE, CAR, Check},
     view::{CHARCOAL, CREAM, SKIN, UNIFORM, painted},
     walking::{DrawnNear, Going, Model, SIT_ORDER, STOP_ORDER, StandIn, Standing, Variant},
 };
@@ -26,8 +26,6 @@ pub(crate) const BEFORE: f32 = 1.0;
 /// Where the accomplice stands, on the road side of his bike: from the middle of the road, and
 /// before the line, in metres.
 const ACCOMPLICE: (f32, f32) = (BESIDE - 0.9, -3.0);
-/// Where the middle of the car is, in the same way.
-const CAR: (f32, f32) = (BESIDE, -2.1);
 /// On the lowest tier they are models from this far, in metres: a little before the hand goes up,
 /// for the camera is behind the bike.
 const DRAWN: f32 = WATCHED + 10.0;

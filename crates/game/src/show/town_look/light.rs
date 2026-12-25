@@ -57,6 +57,17 @@ impl Look {
             Self::Building(BuildingKind::Veranda, _) => [240, 30],
             // Many pieces stand side by side, and each one is a plain slab.
             Self::Building(BuildingKind::YardWall, _) => [60, 12],
+            Self::Building(BuildingKind::StadiumWall, 0..2) => [60, 12],
+            // The words on its boards tell whose stadium it is.
+            Self::Building(BuildingKind::StadiumWall, _) => [150, 12],
+            // Only the seats and the roof tell a stand from a wall.
+            Self::Building(BuildingKind::StadiumStand, _) => [500, 60],
+            Self::Building(BuildingKind::StadiumTerrace, _) => [240, 30],
+            // Its arch, its ball and its two booths.
+            Self::Building(BuildingKind::StadiumGate, _) => [400, 60],
+            // The mast is thin, and it shows from far away.
+            Self::Building(BuildingKind::Floodlight, _) => [160, 40],
+            Self::Building(BuildingKind::MarketShed, _) => [240, 30],
             // A wall without windows does not look like flats.
             Self::Building(BuildingKind::TallBuilding, _) => [360, 20],
             Self::Building(BuildingKind::Unfinished, 0) => [300, 108],
@@ -74,8 +85,11 @@ impl Look {
             Self::Building(..) if self.is_small() => [220, 16],
             // The letters are the smallest parts, and a sign without them says nothing.
             Self::Object(ObjectKind::Sign(_)) => [340, 16],
+            Self::Object(ObjectKind::BrokenLamp) => [170, 18],
             Self::Object(_) => [120, 16],
             Self::Vehicle(kind) => vehicle_look::most_from_afar(kind),
+            // `lamp_post.rs` makes what shows from some way off.
+            Self::Lamp => [160, 18],
             // With fewer, a house loses its doors and its windows.
             _ => [220, 18],
         }
@@ -123,6 +137,14 @@ impl Look {
                 Level::Full => Reach { whole: 30.0, middle: 500.0 },
             };
         }
+        if matches!(self, Self::Lamp) && !level.is_light() {
+            // Nobody sees its bolts from further.
+            return match level {
+                Level::Full => Reach { whole: 90.0, middle: 880.0 },
+                Level::Strong => Reach { whole: 50.0, middle: 440.0 },
+                _ => Reach { whole: 28.0, middle: 180.0 },
+            };
+        }
         if matches!(self, Self::Beside(_)) {
             // Several models stand together, and the light levels leave them out. Each shows in two
             // looks only, so it goes away after the second one.
@@ -135,12 +157,14 @@ impl Look {
             };
         }
         let is_tall = matches!(self, Self::Building(BuildingKind::TwoStorey, _));
-        let is_unfinished = matches!(self, Self::Building(BuildingKind::Unfinished, _));
+        // A roof on many posts has up to 3,000 triangles, and trucks stand beside the market.
+        let is_open =
+            matches!(self, Self::Building(BuildingKind::Unfinished | BuildingKind::MarketShed, _));
         match (level, self.is_small()) {
             // Two of them can face each other across a street, with 2,000 triangles each, and two
             // cars with 6,000 each can stand in front.
-            (Level::Least, false) if is_unfinished => Reach { whole: 12.0, middle: 65.0 },
-            (Level::Light, false) if is_unfinished => Reach { whole: 13.0, middle: 78.0 },
+            (Level::Least, false) if is_open => Reach { whole: 12.0, middle: 65.0 },
+            (Level::Light, false) if is_open => Reach { whole: 13.0, middle: 78.0 },
             (Level::Least, false) if is_tall => Reach { whole: 15.0, middle: 65.0 },
             (Level::Light, false) if is_tall => Reach { whole: 16.0, middle: 78.0 },
             (Level::Least, true) => Reach { whole: 8.0, middle: 25.0 },

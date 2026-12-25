@@ -6,11 +6,11 @@
 use avian3d::prelude::{AngularVelocity, LinearVelocity};
 use benskin_sim::{
     night::{Bed, Risk},
+    region::Region,
     shop::Item,
     wallet::Pays,
 };
 use bevy::{ecs::system::SystemParam, prelude::*};
-use fastrand::Rng;
 
 use super::{KnownPlaces, News, StolenBike, getaway::Ridden};
 use crate::{
@@ -20,6 +20,7 @@ use crate::{
     on_foot::OnFoot,
     purse::{self, Purse},
     runaway::Prices,
+    seeds::{Behaviour, Seeds, dice_at},
     weather::{Day, DaysBefore},
 };
 
@@ -65,17 +66,18 @@ pub struct Place {
     pub z: i32,
     /// Around the vertical.
     pub turn: i32,
-}
-
-impl From<&Transform> for Place {
-    fn from(bike: &Transform) -> Self {
-        let Vec3 { x, z, .. } = bike.translation * 100.0;
-        let turn = bike.rotation.to_euler(EulerRot::YXZ).0.to_degrees();
-        Self { x: x.round() as i32, z: z.round() as i32, turn: turn.round() as i32 }
-    }
+    /// The map.
+    pub region: Region,
 }
 
 impl Place {
+    /// Where this bike is on the map of `region`.
+    fn of(bike: &Transform, region: Region) -> Self {
+        let Vec3 { x, z, .. } = bike.translation * 100.0;
+        let turn = bike.rotation.to_euler(EulerRot::YXZ).0.to_degrees();
+        Self { x: x.round() as i32, z: z.round() as i32, turn: turn.round() as i32, region }
+    }
+
     /// On the ground, in metres.
     pub(crate) fn at(self) -> Vec2 {
         Vec2::new(self.x as f32, self.z as f32) / 100.0
@@ -160,6 +162,7 @@ impl Plugin for NightPlugin {
     fn build(&self, app: &mut App) {
         app.init_resource::<Night>()
             .init_resource::<Slept>()
+            .init_resource::<Seeds>()
             .add_message::<EndsTheDay>()
             .add_message::<Morning>()
             .add_message::<News>()
@@ -186,7 +189,7 @@ type Resting = (&'static Transform, &'static mut LinearVelocity, &'static mut An
 fn sleep(
     mut commands: Commands,
     tonight: Option<Res<Tonight>>,
-    days: Res<DaysBefore>,
+    (days, town, seeds): (Res<DaysBefore>, Res<Town>, Res<Seeds>),
     (mut night, mut slept): (ResMut<Night>, ResMut<Slept>),
     bike: Single<Resting, (With<Bike>, Without<StolenBike>)>,
     mut ridden: Ridden,
@@ -202,12 +205,12 @@ fn sleep(
     // The driver had the money a moment ago, when they asked.
     ridden.purse.update(|wallet| _ = bed.pay(wallet, &tariffs));
     let own = ridden.own();
-    let mut luck = Rng::with_seed(SEED ^ u64::from(days.0).wrapping_mul(0x9E37_79B9_7F4A_7C15));
+    let mut luck = dice_at(seeds.with(Behaviour::Thefts, SEED), days.0.into());
     let robbed = bed.is_robbed(own.kit, luck.f32());
     if robbed {
         ridden.lose(own, place.translation);
     }
-    slept.0 = Some(place.into());
+    slept.0 = Some(Place::of(place, town.0.region));
     night.sleeps = true;
     mornings.write(Morning { robbed });
     info!("the bike sleeps here: {bed:?}, and is {}", if robbed { "gone" } else { "still there" });

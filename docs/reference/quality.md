@@ -18,14 +18,18 @@ A browser on a computer counts as a browser. The code asks for the level, never 
 | Least | off | off | 1024 | 1 | - | 1 | 1 | 1 | 30 | 48 | 4 |
 | Light | off | off | 1024 | 1 | - | 2 | 2 | 2 | 50 | 96 | 4 |
 | Medium | 2 samples | under a strong sun, and in the evening | 2048 | 2 | 25 m | 4 | 6 | 5 | 80 | 160 | 8 |
-| Strong | 4 samples | under a strong sun, and in the evening | 4096 | 4 | 25 m | 6 | 10 | 7 | 120 | 256 | 14 |
-| Full | 8 samples | under a strong sun, and in the evening | 4096 | 4 | 60 m | 10 | 16 | 8 | 180 | 384 | 24 |
+| Strong | 4 samples | under a strong sun, and in the evening | 4096 | 4 | 50 m | 6 | 10 | 7 | 120 | 256 | 14 |
+| Full | 8 samples | under a strong sun, and in the evening | 4096 | 4 | 150 m | 10 | 16 | 8 | 180 | 384 | 24 |
 
 Some graphics chips do not offer 2 samples: Medium then turns
 anti-aliasing off. Where a chip does not offer 8, Full takes 4.
 
-The evening casts shadows from 16:00 until the sun sets at 18:30.
+The evening casts shadows from 16:00 until the sun sets at 18:30. When the weather or the hour
+changes, all shadows get darker or paler together, and they always reach equally far.
 The moon and the lamps cast none. The browser draws one cascade at most.
+
+Everything also has a soft dark patch under it. It fades out with the distance: on Strong and Full
+twice as far away as on the levels below.
 
 Every level shows the light that the ground sends back to walls, and the pale horizon.
 
@@ -117,8 +121,8 @@ The level says from how far each one shows:
 | Full | up to 280 m | up to 880 m | up to 160 m | up to 500 m |
 
 A house with two floors shows its whole model up to 15 m on Least and 16 m on Light. A shop or a bar
-does so up to 13 m and 14 m, and an unfinished house up to 12 m and 13 m. The main parts keep the
-doors and the windows.
+does so up to 13 m and 14 m. An unfinished house and the open roof of a market do so up to 12 m and
+13 m. The main parts keep the doors and the windows.
 
 Crates and baskets of fruit have many triangles. Least and Light show a light copy as their whole
 model. The goods that hold them show the whole model up to 12 m on Medium, 20 m on Strong and 30 m
