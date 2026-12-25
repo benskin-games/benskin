@@ -35,8 +35,8 @@ pub use play::seeds;
 pub use play::{
     bike, bindings, bumps, busy, cars, chase, client, crossing, daylight, edge, fallen_poles,
     ground, hazard, headlamp, knock, look, noise, on_foot, onlookers, parts, pieces, police, power,
-    rides, rivals, runaway, second_client, soak, speech, stir, strangers, street, theft, touch,
-    travel, watering, weather,
+    reaction, rides, rivals, runaway, second_client, soak, speech, stir, strangers, street, theft,
+    touch, travel, watering, weather,
 };
 pub(crate) use play::{footing, standing, work};
 pub use show::{

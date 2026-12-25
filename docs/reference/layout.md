@@ -274,6 +274,15 @@ The bar on the button shows what is left. It is yellow when the turbo can start,
 yellow edge while it pushes. The turbo costs no money. A faster bike turns wider, brakes longer, hits
 harder and shakes the client more. Only the player has one, and the numbers are in `crates/sim/src/turbo.rs`.
 
+## A slow driver
+
+A tired or a drunk driver answers late. The bike then does what the player asked a moment ago: the
+handlebar, the throttle and the brake alike. His hands also turn the handlebar more slowly.
+
+Each cause sets its own `Reaction` in the resource `Reactions`, and the bike drives with all of them
+together. The delays add up to half a second at most. Nothing makes a driver faster than a rested and
+sober one. The rule is in `crates/sim/src/reaction.rs`, and `play/reaction.rs` applies it.
+
 ## The foot on the ground
 
 | Who | When the bike stands still |
