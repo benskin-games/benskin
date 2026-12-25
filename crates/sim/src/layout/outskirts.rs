@@ -87,8 +87,9 @@ pub(super) fn lanes(seed: u32, old: &[Vec<Street>]) -> Vec<Vec<Street>> {
 /// Two straight streets that traders filled, and crooked lanes between them.
 fn market() -> Vec<Vec<Street>> {
     vec![
-        lane(&[(0.0, 300.0), (0.0, 510.0)], 0.2, Life::Trade),
-        // The stalls are west of the hall. Both sides full of them are too much for a phone.
+        lane(&[(0.0, 300.0), (0.0, 430.0)], 0.2, Life::Trade),
+        lane(&[(0.0, 430.0), (0.0, 510.0)], 0.2, Life::Homes),
+        // The stalls are west and north of the hall. All four sides are too much for a phone.
         lane(&[(-190.0, 430.0), (0.0, 430.0)], 0.15, Life::Trade),
         lane(&[(0.0, 430.0), (190.0, 430.0)], 0.15, Life::OldHomes),
         lane(&[(-140.0, 350.0), (140.0, 350.0)], 0.1, Life::Homes),
