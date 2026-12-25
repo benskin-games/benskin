@@ -17,17 +17,17 @@ use fastrand::Rng;
 
 use crate::{
     bike::{self, Bike, Motorbike},
+    bumps,
     crossing::{self, Crosser, Crossing},
     footing::Footing,
     ground::{Ground, Shape, Town},
     hazard::Goat,
     headlamp::HeadlampSwitch,
     parts::Obstructs,
+    standing,
     travel::{MapStage, OnEachMap},
 };
 
-/// How far the wheels are from the middle of a car, along it, in metres.
-const WHEELS: f32 = 1.3;
 /// The feeler in front of a car: how high above the road it starts, how high it is and how long, in
 /// metres. It passes over the bumps of the road.
 const FEELER: (f32, f32, f32) = (0.45, 0.9, 0.2);
@@ -84,21 +84,13 @@ impl Car {
         let (length, width, _) = self.kind.size();
         Vec2::new(width, length) / 2.0
     }
+}
 
-    /// The car on its lane at this place along it, as steep as the road under its wheels.
-    fn place(lane: &Lane, along: f32, shape: &Shape) -> Transform {
-        let height = |along: f32| {
-            let (x, z) = lane.at(along);
-            shape.0.height(x, z)
-        };
-        let (rear, front) =
-            (height(along - lane.towards * WHEELS), height(along + lane.towards * WHEELS));
-        let (x, z) = lane.at(along);
-        let (ahead_x, ahead_z) = lane.ahead();
-        let steep = Quat::from_rotation_x(-(front - rear).atan2(2.0 * WHEELS));
-        Transform::from_xyz(x, rear.midpoint(front), z)
-            .with_rotation(Quat::from_rotation_y(ahead_x.atan2(ahead_z)) * steep)
-    }
+/// A car on its lane at this place along it, with its tyres on the road or on a speed bump.
+fn place_on(kind: VehicleKind, lane: &Lane, along: f32, shape: &Shape, town: &Town) -> Transform {
+    let height =
+        |at: (f32, f32)| shape.0.height(at.0, at.1) + bumps::above_the_road(&town.0.bumps, at);
+    standing::on_its_tyres(kind, lane.at(along), lane.ahead(), height)
 }
 
 /// Lets some cars drive on the main roads.
@@ -149,14 +141,17 @@ fn spawn(mut commands: Commands, cars: Res<Cars>, town: Res<Town>) {
 
 /// Puts a car on a lane.
 pub fn put(car: &mut EntityWorldMut, lane: Lane, along: f32) {
-    let place = car.world_scope(|world| {
+    let driver = car.world_scope(|world| {
         let quality = world.resource::<Town>().0.quality(lane.at(along).0, lane.at(along).1);
-        (Car::place(&lane, along, world.resource::<Shape>()), Driver::on_the_way(quality))
+        Driver::on_the_way(quality)
     });
-    if let Some(mut it) = car.get_mut::<Car>() {
-        (it.lane, it.driver) = (Some(lane), place.1);
-    }
-    car.insert((place.0, Visibility::Inherited)).remove::<ColliderDisabled>();
+    let Some(mut it) = car.get_mut::<Car>() else { return };
+    (it.lane, it.driver) = (Some(lane), driver);
+    let kind = it.kind;
+    let place = car.world_scope(|world| {
+        place_on(kind, &lane, along, world.resource::<Shape>(), world.resource::<Town>())
+    });
+    car.insert((place, Visibility::Inherited)).remove::<ColliderDisabled>();
 }
 
 /// A car that the player left behind goes away, and comes back somewhere else out of sight.
@@ -280,7 +275,7 @@ fn drive(
 
         let quality = town.0.quality(at.x, at.z);
         let speed = car.driver.drive(quality, ground.grip(at), in_front, seconds);
-        let next = Car::place(&lane, along + lane.towards * speed * seconds, &shape);
+        let next = place_on(car.kind, &lane, along + lane.towards * speed * seconds, &shape, &town);
         // The physics moves it there, so that a bike feels it.
         velocity.0 = (next.translation - at) / seconds;
         place.rotation = next.rotation;
