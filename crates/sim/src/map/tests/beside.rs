@@ -292,6 +292,13 @@ fn a_newer_street_moves_no_house_of_the_first_neighbourhoods() {
     // The variants differ from there on, and so do the newer landmarks.
     let stays =
         |it: &&Building| now.iter().any(|other| (it.kind, it.area) == (other.kind, other.area));
-    let gone = before.iter().filter(|it| !stays(it)).count();
-    assert!(gone <= 6, "{gone} of {} houses are gone", before.len());
+    let gone: Vec<_> = before.iter().filter(|it| !stays(it)).collect();
+    // Only what stood where a newer street is now. Goods on the road also leave its crossings free.
+    let newer = &map.streets[map.first_streets..];
+    for it in gone.iter().filter(|it| it.kind != BuildingKind::Goods) {
+        let is_in_the_way = |street: &Street| street.area(street.setback()).overlaps(it.area);
+        assert!(newer.iter().any(is_in_the_way), "{it:?} is gone");
+    }
+    let share = gone.len() as f32 / before.len() as f32;
+    assert!(share < 0.015, "{} of {} houses are gone", gone.len(), before.len());
 }
