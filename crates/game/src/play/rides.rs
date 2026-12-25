@@ -17,8 +17,10 @@ use crate::{
     ground::Town,
     purse::Purse,
     riders::Waving,
+    rivals::Taken,
     runaway::{self, Flees, Prices, Runner},
     second_client::{Asks, Seat},
+    strangers::{Meeting, OnBoard},
     way_home::GotOff,
     weather::Day,
 };
@@ -26,7 +28,7 @@ use crate::{
 /// The same seed always gives the same clients.
 const SEED: u64 = 28;
 /// A client gets on from this far, in metres.
-const NEXT_TO: f32 = 4.0;
+pub(crate) const NEXT_TO: f32 = 4.0;
 /// A bike slower than this has stopped, in metres per second.
 const STOPPED: f32 = 0.5;
 
@@ -62,6 +64,11 @@ impl Patience {
     pub fn new(who: Passenger, metres: f32) -> Self {
         Self { deadline: Deadline::new(who.hurry(), metres), runs: false }
     }
+
+    /// The same for someone who gets on during the day: their time runs at once.
+    pub(crate) fn running(who: Passenger, metres: f32) -> Self {
+        Self { runs: true, ..Self::new(who, metres) }
+    }
 }
 
 /// An honest client on their way.
@@ -84,7 +91,8 @@ pub struct RidesPlugin;
 
 impl Plugin for RidesPlugin {
     fn build(&self, app: &mut App) {
-        app.add_systems(PreStartup, find_the_places)
+        app.add_message::<Taken>()
+            .add_systems(PreStartup, find_the_places)
             .add_systems(PostStartup, send_the_first_client.after(client::seat_first_client))
             .add_systems(
                 FixedUpdate,
@@ -156,6 +164,7 @@ pub(crate) fn arrive(
 }
 
 type WhoWaves = (
+    Entity,
     &'static mut Waving,
     &'static Passenger,
     &'static Transform,
@@ -166,26 +175,30 @@ type WhoWaves = (
 type Ridden = (With<Bike>, Without<OnStand>);
 
 /// Someone who waves gets on when the bike stops next to them, and a second client once it has
-/// stood there for a moment. Nobody gets on during a chase, or without the driver.
+/// stood there for a moment. A stranger talks first, and rides alone. Nobody gets on during a chase,
+/// or without the driver.
 pub(crate) fn get_on(
-    mut commands: Commands,
-    (time, places, prices): (Res<Time>, Res<Places>, Res<Prices>),
+    (mut commands, mut taken): (Commands, MessageWriter<Taken>),
+    (time, places, prices, meeting): (Res<Time>, Res<Places>, Res<Prices>, Res<Meeting>),
     bike: Single<(Entity, &Transform, &LinearVelocity), Ridden>,
-    (mut seated, runners): (Query<&mut Client>, Query<&Runner>),
+    (mut seated, strangers): (Query<&mut Client>, Query<(), With<OnBoard>>),
+    runners: Query<&Runner>,
     mut waving: Query<WhoWaves, Without<Bike>>,
-    mut day: ResMut<Day>,
-    (mut rides, mut stood): (Local<u64>, Local<f32>),
+    (mut day, mut rides, mut stood): (ResMut<Day>, Local<u64>, Local<f32>),
 ) {
     let before = std::mem::take(&mut *stood);
     let (bike, place, velocity) = *bike;
     let chasing = runners.iter().any(|runner| runner.end().is_none());
     let on_board = seated.iter().count();
-    if velocity.length() > STOPPED || !has_a_free_seat(on_board) || chasing {
+    if velocity.length() > STOPPED || !has_a_free_seat(on_board) || chasing || !strangers.is_empty()
+    {
         return;
     }
     let near = |client: &Transform| client.translation.distance(place.translation) < NEXT_TO;
-    let next = waving.iter_mut().find(|(waving, _, client, ..)| waving.waits() && near(client));
-    let Some((mut waving, &who, _, mut visibility, asks)) = next else { return };
+    let next = waving.iter_mut().find(|(waits, waving, who, client, ..)| {
+        waving.waits() && near(client) && meeting.lets_on(*waits, **who)
+    });
+    let Some((_, mut waving, &who, waited, mut visibility, asks)) = next else { return };
     if on_board > 0 {
         *stood = before + time.delta_secs();
         if *stood < pair::STANDS {
@@ -198,6 +211,7 @@ pub(crate) fn get_on(
         day.lose(board);
         info!("a second client gets on");
     }
+    taken.write(Taken { at: waited.translation, by: bike });
     waving.leaves(&mut visibility);
     *rides += 1;
     let mut rng = Rng::with_seed(SEED ^ rides.wrapping_mul(0x9E37_79B9_7F4A_7C15));
@@ -206,8 +220,8 @@ pub(crate) fn get_on(
     let from = (place.translation.x, place.translation.z);
     let chosen = places.0.choose(from, rng.f32());
     if let Some(to) = asks.map(|asks| asks.0.into()).or(chosen) {
-        let patience = Patience::new(who, places.0.metres(from, to));
-        client.insert((GoesTo(to.into()), Patience { runs: true, ..patience }));
+        let patience = Patience::running(who, places.0.metres(from, to));
+        client.insert((GoesTo(to.into()), patience));
     }
     if plans_to_flee(roll) {
         client.insert(Flees::default());

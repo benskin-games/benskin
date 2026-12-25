@@ -25,6 +25,7 @@ use crate::{
     money_plate::MoneyPlatePlugin,
     on_foot_view::SeatButtonPlugin,
     photo::{self, PhotoPlugin},
+    rivals::KeepRespectPlugin,
     savings::{self, SavingsPlugin},
     settings::SettingsPlugin,
     settings_page::SettingsPagePlugin,
@@ -32,6 +33,7 @@ use crate::{
     sound::SoundPlugin,
     speech::SpeechPlugin,
     speech_bubble::SpeechBubblePlugin,
+    strangers::StrangersTalkPlugin,
     weather::FirstHour,
     yards::YardsMemoryPlugin,
 };
@@ -75,10 +77,13 @@ pub fn main() -> AppExit {
         FirstStartPlugin,
         MoneyPlatePlugin,
         SeatButtonPlugin,
-        SavingsPlugin::new(savings::platform_store()),
+        (
+            SavingsPlugin::new(savings::platform_store()),
+            KeepRespectPlugin::new(platform_store("riders")),
+        ),
         CounterPagePlugin,
         YardsMemoryPlugin::new(platform_store("yards")),
-        (SpeechPlugin, SpeechBubblePlugin),
+        (SpeechPlugin, StrangersTalkPlugin, SpeechBubblePlugin),
         MiniMapPlugin::new(platform_store("map")),
     ));
     if photo::platform_offers() {

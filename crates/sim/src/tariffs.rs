@@ -153,6 +153,20 @@ pub struct Durations {
     pub mend: u32,
     /// The way around a police check, over a bad road.
     pub detour: u32,
+    /// How much sooner a client comes where other riders look for one too.
+    pub saved_by_a_crowd: u32,
+    /// The wait for another client, after another rider took the first one.
+    pub next_client: u32,
+    /// How long the driver helps a rider who has broken down.
+    pub help: u32,
+    /// Looking for another client, after the driver refused a stranger.
+    pub search: u32,
+    /// The detour to a lit crossroads that is near.
+    pub lights_near: u32,
+    /// The same for one that is far.
+    pub lights_far: u32,
+    /// Lost when a bandit takes the cash.
+    pub robbery: u32,
     /// What a shortcut through a yard saves.
     pub shortcut: u32,
     /// Lost when a shortcut is closed, and the driver has to turn back.
