@@ -50,13 +50,14 @@ fn simulation_with(more: impl FnOnce(&mut App)) -> App {
 fn a_pole() -> (Vec3, Street) {
     let map = street::map();
     let street = map.streets.iter().find(|it| it.main && it.life == Life::OpenRoad).copied();
-    let street = street.unwrap();
+    let Some(street) = street else { unreachable!("the map has a road out of town") };
     let is_on_it = |at: (f32, f32)| {
         let place = street.locate(at.0, at.1);
         place.across.abs() < 8.0 && (90.0..street.length() - 90.0).contains(&place.along)
     };
     let mut poles = map.objects().into_iter().filter(|it| it.kind == ObjectKind::PowerPole);
-    let (x, z) = poles.find(|it| is_on_it(it.at)).unwrap().at;
+    let pole = poles.find(|it| is_on_it(it.at));
+    let Some((x, z)) = pole.map(|it| it.at) else { unreachable!("poles stand beside it") };
     (Vec3::new(x, 0.0, z), street)
 }
 
@@ -92,7 +93,7 @@ fn count<T: Component>(app: &mut App) -> usize {
     world.query::<&T>().iter(world).count()
 }
 
-/// How far the pole leans, in degrees.
+/// How far the pole leans, in degrees. A pole that is not there leans `NAN`, which fails every check.
 fn leans(app: &mut App) -> f32 {
     let (at, _) = a_pole();
     let world = app.world_mut();
@@ -100,7 +101,7 @@ fn leans(app: &mut App) -> f32 {
     let found = poles
         .iter(world)
         .find(|(it, place)| it.0 == ObjectKind::PowerPole && place.translation.distance(at) < 0.5);
-    found.map(|(_, place)| place.up().angle_between(Vec3::Y).to_degrees()).unwrap()
+    found.map(|(_, place)| place.up().angle_between(Vec3::Y).to_degrees()).unwrap_or(f32::NAN)
 }
 
 #[test]
