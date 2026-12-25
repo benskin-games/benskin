@@ -98,7 +98,10 @@ pub(super) fn build(mut commands: Commands, assets: Res<AssetServer>) {
         ChildOf(page),
         Node { flex_shrink: 0.0, ..row(HEADER) },
         children![
-            (Node { column_gap: px(2), ..default() }, children![part(0), part(1), part(2)]),
+            (
+                Node { column_gap: px(2), ..default() },
+                children![part(0), part(1), part(2), part(3)]
+            ),
             (
                 Press::Close,
                 button_node(px(90)),
@@ -229,8 +232,9 @@ pub(super) fn write(
     let chosen = |action, column| editor.action() == Some(action) && editor.column == column;
     for (words, mut text) in &mut texts {
         let now = match *words {
-            Words::Part(0) => name("Conduite", "Ride"),
-            Words::Part(1) => name("En route", "On the way"),
+            Words::Part(0) => name("Moto", "Ride"),
+            Words::Part(1) => name("Route", "Road"),
+            Words::Part(2) => name("À pied", "On foot"),
             Words::Part(_) => name("Écran", "Screen"),
             Words::Back => name("Retour", "Back"),
             Words::Name(action) => action.name(language).into(),

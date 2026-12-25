@@ -37,7 +37,8 @@ pub fn is_needed(day: &Day) -> bool {
     day.weather() == Weather::Rain || is_dark(day)
 }
 
-fn is_dark(day: &Day) -> bool {
+/// Whether the street lamps are lit.
+pub(crate) fn is_dark(day: &Day) -> bool {
     Daylight::at(day.hour()).lamps > NIGHT_FALLS
 }
 
