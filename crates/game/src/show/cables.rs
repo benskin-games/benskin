@@ -98,7 +98,7 @@ impl MaterialExtension for Strip {
     }
 }
 
-/// Shows the cables.
+/// Shows the cables, and the pylons that carry some of them.
 pub struct CablesPlugin;
 
 impl Plugin for CablesPlugin {
@@ -110,7 +110,8 @@ impl Plugin for CablesPlugin {
         } else {
             app.init_resource::<Assets<Paint>>();
         }
-        app.add_systems(Startup, prepare)
+        app.add_plugins(crate::pylons::PylonsPlugin)
+            .add_systems(Startup, prepare)
             .add_systems(Update, draw.run_if(resource_exists::<Power>));
     }
 }
