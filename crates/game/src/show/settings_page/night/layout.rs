@@ -11,11 +11,13 @@ use crate::{
 };
 
 // Sizes are in logical pixels.
-const WIDTH: f32 = 560.0;
+const WIDTH: f32 = 620.0;
 const APART: f32 = 12.0;
 /// The height of the plate, also before its font is there.
 const HEIGHT: f32 = 180.0;
-const BUTTON: f32 = 118.0;
+/// At least. The buttons share the rest of the line, and four of them fit on the smallest phone.
+const BUTTON: f32 = 100.0;
+const BETWEEN: f32 = 8.0;
 
 /// The whole screen, so that the plate is in its middle.
 #[derive(Component)]
@@ -26,10 +28,12 @@ pub(super) fn build(mut commands: Commands, assets: Res<AssetServer>) {
         let file = if size > SMALL { TITLE_FONT } else { TEXT_FONT };
         let font =
             TextFont { font: assets.load(file).into(), font_size: FontSize::Px(size), ..default() };
-        (says, Text::default(), font, TextColor(color))
+        let is_button = matches!(says, Says::Back | Says::Repair | Says::Guard | Says::Sleep);
+        let side = if is_button { Justify::Center } else { Justify::Left };
+        (says, Text::default(), font, TextColor(color), TextLayout::justify(side))
     };
     let button = |ask| {
-        let node = Node { border: UiRect::all(px(1)), flex_shrink: 1.0, ..button_node(px(BUTTON)) };
+        let node = Node { border: UiRect::all(px(1)), flex_grow: 1.0, ..button_node(px(BUTTON)) };
         (Press::Night(ask), node, BorderColor::all(CREAM.with_alpha(0.4)))
     };
     let screen = Node {
@@ -54,8 +58,8 @@ pub(super) fn build(mut commands: Commands, assets: Res<AssetServer>) {
     let row = Node {
         justify_content: JustifyContent::SpaceBetween,
         flex_wrap: FlexWrap::Wrap,
-        column_gap: px(APART),
-        row_gap: px(APART),
+        column_gap: px(BETWEEN),
+        row_gap: px(BETWEEN),
         margin: UiRect::top(auto()),
         ..default()
     };
