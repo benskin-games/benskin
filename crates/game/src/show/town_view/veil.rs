@@ -92,10 +92,12 @@ pub(super) fn open(
     let seconds = real.delta_secs();
     if let Some(waits) = veil.waits {
         let eye = camera.iter().next().map_or(Vec2::ZERO, |eye| eye.translation().xz());
-        let is_there = loading.has_the_first(&looks) && far.has_the_nearest(eye);
+        let is_there = loading.has_the_first(&looks)
+            && far.has_the_nearest(eye, |look| loading.is_first(*look));
         veil.waits = Some(waits + seconds);
         if is_there || waits > LONGEST {
             veil.waits = None;
+            info!("the first things of the town came after {:.1} s", waits + seconds);
             ride.set_relative_speed(1.0);
         }
     } else if veil.darkness > 0.0 {

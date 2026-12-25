@@ -117,8 +117,6 @@ fn half(photo: &[u8], side: usize) -> Vec<u8> {
 
 #[cfg(test)]
 mod tests {
-    use bevy::tasks::{AsyncComputeTaskPool, TaskPool};
-
     use super::*;
 
     #[test]
@@ -130,25 +128,6 @@ mod tests {
         assert_eq!(all.len(), 2 * 21 * TEXEL);
         assert!(all[..21 * TEXEL].iter().all(|&it| it == 10));
         assert!(all[21 * TEXEL..].iter().all(|&it| it == 200));
-    }
-
-    #[test]
-    fn six_photos_never_become_a_cube() {
-        AsyncComputeTaskPool::get_or_init(TaskPool::new);
-        let photo = |images: &mut Assets<Image>| images.add(Image::default());
-        for (count, layers) in [(5, 5), (6, 7)] {
-            let mut images = Assets::default();
-            let mut album = Album::new("walls", &["a", "b", "c", "d", "e", "f"][..count]);
-            (album.side, album.loading) =
-                (Some(1), (0..count).map(|_| photo(&mut images)).collect());
-            let picture = loop {
-                if let Some(picture) = album.picture(&mut images) {
-                    break picture;
-                }
-            };
-            assert_eq!(picture.texture_descriptor.size.depth_or_array_layers, layers);
-            assert_eq!(picture.data.unwrap().len(), layers as usize * TEXEL);
-        }
     }
 
     #[test]

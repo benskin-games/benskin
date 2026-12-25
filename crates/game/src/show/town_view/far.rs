@@ -15,7 +15,7 @@ use benskin_sim::{
 use bevy::{camera::visibility::VisibilityRange, light::NotShadowCaster, prelude::*};
 
 use super::{
-    OUT_OF_SIGHT,
+    Looks, OUT_OF_SIGHT,
     built::{BuiltThing, boxed},
     loading::Loading,
     making::{FAR, PLAIN},
@@ -41,6 +41,8 @@ const FAR_IN_THE_HAZE: f32 = 700.0;
 const REGION: f32 = 130.0;
 /// Other looks of the same part may come within this time, in seconds. Then it is joined only once.
 const MORE_MAY_COME: f32 = 2.0;
+/// So many parts are joined at the same time, while the picture is dark and after that.
+const AT_ONCE: (usize, usize) = if cfg!(target_arch = "wasm32") { (1, 1) } else { (8, 2) };
 /// The roof of what stands in for a house: its colour, and its share of the height.
 const ROOF: (Color, f32) = (Color::srgb_u8(0x9a, 0x7d, 0x6c), 0.14);
 
@@ -98,7 +100,7 @@ struct Joining {
 pub(super) struct FarTowns {
     parts: BTreeMap<Region, Part>,
     from_afar: HashMap<Look, Arc<Soup>>,
-    joining: Option<Joining>,
+    joining: Vec<Joining>,
 }
 
 impl Part {
@@ -126,7 +128,7 @@ impl FarTowns {
             latest: 0.0,
         };
         self.parts = parts.into_iter().map(|(region, things)| (region, part(things))).collect();
-        self.joining = None;
+        self.joining.clear();
     }
 
     /// Takes in the far look of something. It stays, also when the rest of the look goes.
@@ -146,23 +148,26 @@ impl FarTowns {
         })
     }
 
-    /// Whether the parts around the player show all that is there.
-    pub(super) fn has_the_nearest(&self, eye: Vec2) -> bool {
-        self.parts
-            .iter()
-            .filter(|(region, _)| away(**region, eye) < AT_THE_START)
-            .all(|(_, part)| part.shown.is_some() && part.news(&self.from_afar).0 == 0)
+    /// Whether the parts around the player show all the looks that are the first.
+    pub(super) fn has_the_nearest(&self, eye: Vec2, is_first: impl Fn(&Look) -> bool) -> bool {
+        self.parts.iter().filter(|(region, _)| away(**region, eye) < AT_THE_START).all(
+            |(_, part)| {
+                let Some((_, real)) = &part.shown else { return false };
+                part.looks.iter().all(|look| real.contains(look) || !is_first(look))
+            },
+        )
     }
 
     /// Whether every part shows all that is there.
     fn is_done(&self, level: Level, eye: Vec2) -> bool {
-        self.joining.is_none() && self.next(level, eye, f32::INFINITY).is_none()
+        self.joining.is_empty() && self.next(level, eye, f32::INFINITY).is_none()
     }
 
     /// The nearest part that has something new to show.
     fn next(&self, level: Level, eye: Vec2, now: f32) -> Option<Region> {
         let has_news = |(region, part): &(&Region, &Part)| {
-            if away(**region, eye) > far_until(level) + AHEAD {
+            let is_joined = self.joining.iter().any(|it| it.region == **region);
+            if is_joined || away(**region, eye) > far_until(level) + AHEAD {
                 return false;
             }
             let (new, more_come) = part.news(&self.from_afar);
@@ -184,7 +189,7 @@ fn away(region: Region, eye: Vec2) -> f32 {
 /// Joins the next part, and shows it in the place of its older mesh.
 pub(super) fn join(
     mut commands: Commands,
-    (mut far, mut loading): (ResMut<FarTowns>, ResMut<Loading>),
+    (mut far, mut loading, looks): (ResMut<FarTowns>, ResMut<Loading>, Res<Looks>),
     mut meshes: ResMut<Assets<Mesh>>,
     (paint, mut veil): (Res<TownPaint>, ResMut<Veil>),
     (time, choice): (Res<Time<Real>>, Option<Res<QualityChoice>>),
@@ -193,12 +198,14 @@ pub(super) fn join(
     let level = quality::now(choice);
     let eye = camera.iter().next().map_or(Vec2::ZERO, |eye| eye.translation().xz());
     let far = &mut *far;
-    if let Some(Joining { region, steps, .. }) = &mut far.joining
-        && let Some(mesh) = veil.go_on(steps)
-        && let region = *region
-        && let Some(Joining { real, .. }) = far.joining.take()
-        && let Some(part) = far.parts.get_mut(&region)
-    {
+    let mut still = Vec::new();
+    for mut joining in std::mem::take(&mut far.joining) {
+        let Some(mesh) = veil.go_on(&mut joining.steps) else {
+            still.push(joining);
+            continue;
+        };
+        let Joining { region, real, .. } = joining;
+        let Some(part) = far.parts.get_mut(&region) else { continue };
         let town = FarTown(region);
         let shown = commands.spawn((
             Name::new("Far town"),
@@ -214,7 +221,14 @@ pub(super) fn join(
             commands.entity(old).despawn();
         }
     }
-    if far.joining.is_none()
+    far.joining = still;
+    // Before the first looks are there, nobody sees what would stand in for them.
+    let room = match veil.is_closed() {
+        true if !loading.has_the_first(&looks) => 0,
+        true => AT_ONCE.0,
+        false => AT_ONCE.1,
+    };
+    while far.joining.len() < room
         && let Some(region) = far.next(level, eye, time.elapsed_secs())
         && let Some(part) = far.parts.get(&region)
     {
@@ -223,7 +237,7 @@ pub(super) fn join(
         let known: HashMap<Look, Arc<Soup>> = known.collect();
         let real = known.keys().copied().collect();
         let steps = Steps::start(joined(part.things.clone(), known));
-        far.joining = Some(Joining { region, real, steps });
+        far.joining.push(Joining { region, real, steps });
     }
     loading.far_is_done = far.is_done(level, eye);
 }

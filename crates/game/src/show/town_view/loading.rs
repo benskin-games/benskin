@@ -59,6 +59,11 @@ impl Loading {
         !self.needs.is_empty() && self.files.is_empty() && self.making.is_none() && self.far_is_done
     }
 
+    /// Whether the player sees something with this look first.
+    pub(super) fn is_first(&self, look: Look) -> bool {
+        self.needs.get(&look).is_some_and(|need| need.at_the_start)
+    }
+
     /// Whether everything that the player sees first is there.
     pub(super) fn has_the_first(&self, looks: &Looks) -> bool {
         let mut first = self.needs.iter().filter(|(_, need)| need.at_the_start);
