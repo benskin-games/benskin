@@ -158,9 +158,9 @@ show no stones beside the roads. They come and go little by little.
 |---|---|
 | Least | 18 m |
 | Light | 22 m |
-| Medium | 50 m |
-| Strong | 70 m |
-| Full | 90 m |
+| Medium | 32 m |
+| Strong | 48 m |
+| Full | 65 m |
 
 On Least and Light, a part of the map shows no buildings when its middle is more than 170 m away. The
 rows of houses hide most of it. Bushes

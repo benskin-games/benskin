@@ -270,6 +270,38 @@ little beside shops, more beside houses, most on the quiet street and on the roa
 The ground shows it as green patches, up to the horizon. `crates/game/src/show/weeds.rs` grows tufts on
 them and small stones beside the roads, around the camera only. [Quality](quality.md) says how far.
 
+## Groves
+
+`crates/sim/src/grove.rs` fills the ground that nobody uses with trees, bushes and banana plants. There
+are about 38,000 trees in the large town, so no list holds them. Each part of the map finds its own from
+the seed, in squares of 5 metres. A `Village` has none, because it can stand in a forest of its own.
+
+| Where | How many |
+|---|---|
+| Up to 13 metres from the edge of the ground | Nearly every square has a tree. They hide the edge |
+| Beside an open road, a quiet street or in the lowland | Many, with clearings between them |
+| Behind the houses | Groves, and more plants that people eat |
+| Beside shops, stations and wide avenues | Few |
+
+These places stay free:
+
+- Every street, with room for the poles and the cables beside it.
+- The way of a shortcut, and 14 metres in front of each door.
+- 22 metres around the middle of a market or a bus station, and 12 metres around the kiosk and the
+  workshop.
+- The stadium. To keep another open place free, such as a lawn, add its ground to `free` in
+  `Groves::of`.
+
+A tree keeps so far from walls, vehicles and cables that no leaf touches them. A new building or street
+needs no change here: the trees leave its ground by themselves.
+
+High grass, up to 1.5 metres, covers the rest: every gap between two houses, and the ground behind them.
+It leaves the same places free, and the first 7 metres from the middle of a street. More buildings mean
+less grass, without any change here.
+
+A trunk stops a bike. `crates/game/src/play/groves.rs` makes the trunks solid up to 25 metres from the
+player. A bush, a banana plant and grass stop nobody.
+
 ## Street lamps
 
 Lamps stand every 45 metres along the main street and the heavy axis, and on two corners of the lit

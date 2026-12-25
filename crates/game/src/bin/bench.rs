@@ -24,6 +24,7 @@ use benskin::{
     daylight,
     driver_view::DriverViewPlugin,
     foot_down::FootDownViewPlugin,
+    groves_view::GrovesViewPlugin,
     kit_view::KitViewPlugin,
     on_foot_view::OnFootViewPlugin,
     onlookers::OnlookersPlugin,
@@ -109,7 +110,7 @@ fn bench() -> Result<AppExit, Box<dyn std::error::Error>> {
             (BikeMotionPlugin, BikeJoinedPlugin),
             (BreakageViewPlugin, WaresViewPlugin),
             // One call takes 15 plugins at most.
-            (TownViewPlugin, WeedsPlugin),
+            (TownViewPlugin, WeedsPlugin, GrovesViewPlugin),
             PropsViewPlugin,
             PurseViewPlugin,
             RunawayViewPlugin,
