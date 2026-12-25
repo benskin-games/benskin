@@ -8,7 +8,8 @@ use crate::{
 };
 
 /// The large river, in the west: too deep for anyone.
-const LARGE: [Point; 13] = [
+const LARGE: [Point; 14] = [
+    (-538.0, -1400.0),
     (-533.0, -1060.0),
     (-527.0, -900.0),
     (-534.0, -750.0),
@@ -24,7 +25,8 @@ const LARGE: [Point; 13] = [
     (-400.0, 745.0),
 ];
 /// The brook that joins it between the hill and the old quarter. One can walk through it.
-const BROOK: [Point; 14] = [
+const BROOK: [Point; 15] = [
+    (-262.0, -1400.0),
     (-237.0, -1060.0),
     (-228.0, -960.0),
     (-235.0, -860.0),
@@ -41,7 +43,8 @@ const BROOK: [Point; 14] = [
     (-527.0, -205.0),
 ];
 /// The third one, in the east: as narrow as the brook, but deep.
-const NARROW: [Point; 14] = [
+const NARROW: [Point; 15] = [
+    (690.0, -1400.0),
     (672.0, -1040.0),
     (660.0, -900.0),
     (640.0, -760.0),
@@ -112,7 +115,7 @@ pub(super) const BEACH: Area = Area { low: (-770.0, 690.0), high: (730.0, 800.0)
 pub(super) fn waters(streets: &[Street]) -> Waters {
     let rivers = vec![
         River::through(&LARGE, 5.0, 3.2, 3.2),
-        River::through(&BROOK, 1.0, 0.35, 2.6),
+        River::through(&BROOK, 1.0, 0.35, 3.7),
         River::through(&NARROW, 1.0, 2.2, 1.6),
     ];
     Waters::new(rivers, &SHORE).with_bridges(streets, &PAVED)

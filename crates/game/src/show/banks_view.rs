@@ -1,0 +1,140 @@
+//! Shows the ground along the water, the water itself, the coast beyond the map, and the road on the
+//! bridges.
+//!
+//! The banks lie in square parts of the map. Near the player, each shows the very pieces that the
+//! bike rides on, and further away a level copy with few triangles.
+
+use std::collections::BTreeMap;
+
+use benskin_sim::{map::Area, quality::Level, water::Waters};
+use bevy::{camera::visibility::VisibilityRange, light::NotShadowCaster, prelude::*};
+
+use crate::{
+    ground::Town,
+    mirror::{Eye, not_mirrored},
+    open_water::Rivers,
+    quality::{self, QualityChoice},
+    view::Earth,
+};
+
+mod sheet;
+
+use sheet::Sheet;
+
+/// Side of a part, in metres.
+const PART: f32 = 120.0;
+/// Further than the camera sees, in metres.
+const OUT_OF_SIGHT: f32 = 4_000.0;
+/// The sea beyond the map shows once the camera is this near to it, in metres.
+const SEA_SEEN: f32 = 900.0;
+
+/// The ground and the water in one part of the map: near the player, or as they look from far.
+#[derive(Component, Clone, Copy, PartialEq)]
+struct Part {
+    is_far: bool,
+}
+
+impl Part {
+    /// From how far the middle of the part shows like this, and up to how far.
+    fn range(self, level: Level) -> VisibilityRange {
+        // A river is a thin line from there, and on the light levels the town ends sooner.
+        let (near, last) = if level.is_light() { (170.0, 420.0) } else { (240.0, OUT_OF_SIGHT) };
+        let (from, until) = if self.is_far { (near, last) } else { (0.0, near) };
+        VisibilityRange::abrupt(from, until)
+    }
+}
+
+/// A mesh of the ground or of the water that this module shows.
+#[derive(Component)]
+pub(crate) struct BesideWater;
+
+/// The coast and the sea where the map has no ground, and where the sea starts along `z`.
+#[derive(Component)]
+struct OpenSea(f32);
+
+/// Shows the rivers and the sea.
+pub(crate) struct BanksViewPlugin;
+
+impl Plugin for BanksViewPlugin {
+    fn build(&self, app: &mut App) {
+        app.add_systems(PostStartup, dress).add_systems(
+            Update,
+            (follow_the_level.run_if(resource_exists_and_changed::<QualityChoice>), hide_the_sea),
+        );
+    }
+}
+
+/// The squares of the water in each part of the map, and the middle of that part.
+fn parts(waters: &Waters) -> Vec<(Vec2, Vec<Area>)> {
+    let mut parts: BTreeMap<(i32, i32), Vec<Area>> = BTreeMap::new();
+    for square in waters.squares() {
+        let part = (Vec2::from(square.middle()) / PART).floor().as_ivec2();
+        parts.entry(part.into()).or_default().push(*square);
+    }
+    let middle = |(x, z): (i32, i32)| (IVec2::new(x, z).as_vec2() + 0.5) * PART;
+    parts.into_iter().map(|(part, squares)| (middle(part), squares)).collect()
+}
+
+fn dress(
+    mut commands: Commands,
+    town: Res<Town>,
+    mut meshes: ResMut<Assets<Mesh>>,
+    (earth, rivers): (Res<Earth>, Res<Rivers>),
+    choice: Option<Res<QualityChoice>>,
+) {
+    let waters = &town.0.waters;
+    let level = quality::now(choice);
+    let mut show = |ground: Sheet, water: Sheet, middle: Vec2, part: Option<Part>| {
+        let place = Transform::from_xyz(middle.x, 0.0, middle.y);
+        let mut parent = commands.spawn((Name::new("Banks"), place, Visibility::default()));
+        for (sheet, is_water) in [(ground, false), (water, true)] {
+            let Some(mesh) = sheet.mesh(middle) else { continue };
+            parent.with_children(|parent| {
+                let mesh = Mesh3d(meshes.add(mesh));
+                let mut shown = parent.spawn((BesideWater, mesh, NotShadowCaster, not_mirrored()));
+                if is_water {
+                    shown.insert(MeshMaterial3d(rivers.0.clone()));
+                } else {
+                    shown.insert(MeshMaterial3d(earth.0.clone()));
+                }
+                if let Some(part) = part {
+                    shown.insert((part, part.range(level)));
+                }
+            });
+        }
+        parent.id()
+    };
+    for (middle, squares) in parts(waters) {
+        let half = PART / 2.0 + 20.0;
+        let near = waters.within(&Area::around(middle.into(), (half, half)));
+        let (ground, water) = sheet::near(&near, &squares);
+        show(ground, water, middle, Some(Part { is_far: false }));
+        let (ground, water) = sheet::far(&near, &squares);
+        show(ground, water, middle, Some(Part { is_far: true }));
+    }
+    let (ground, water) = sheet::upstream(&town.0);
+    show(ground, water, Vec2::ZERO, None);
+    if let Some((ground, water, starts)) = sheet::beyond_the_coast(&town.0) {
+        let sea = show(ground, water, Vec2::ZERO, None);
+        commands.entity(sea).insert(OpenSea(starts));
+    }
+}
+
+fn follow_the_level(
+    choice: Option<Res<QualityChoice>>,
+    mut parts: Query<(&Part, &mut VisibilityRange)>,
+) {
+    let level = quality::now(choice);
+    for (part, mut shown) in &mut parts {
+        *shown = part.range(level);
+    }
+}
+
+/// In the north of the town, haze and houses hide the sea, so nobody pays for its pixels.
+fn hide_the_sea(eye: Query<&Transform, Eye>, mut sea: Query<(&OpenSea, &mut Visibility)>) {
+    let Ok(eye) = eye.single() else { return };
+    for (sea, mut shown) in &mut sea {
+        let is_near = sea.0 - eye.translation.z < SEA_SEEN;
+        shown.set_if_neq(if is_near { Visibility::Inherited } else { Visibility::Hidden });
+    }
+}

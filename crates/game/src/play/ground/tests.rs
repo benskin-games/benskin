@@ -1,6 +1,6 @@
 use super::*;
 
-/// Every rectangle of ground of the first map: the pieces, then the yards.
+/// Every rectangle of ground of the first map: the pieces, the yards, then what the water cuts.
 fn squares() -> Vec<Area> {
     let map = street::map();
     let half = PIECE_LENGTH / 2.0;
@@ -8,6 +8,7 @@ fn squares() -> Vec<Area> {
     pieces
         .map(|piece| piece.area())
         .chain(yards(&map).into_iter().map(|middle| Area::around(middle, (half, half))))
+        .chain(map.waters.squares().iter().copied())
         .collect()
 }
 

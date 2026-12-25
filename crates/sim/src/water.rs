@@ -19,8 +19,9 @@ pub const LEVEL: f32 = -0.8;
 pub const WADED: f32 = 0.6;
 /// The bank is steeper beside the water: this share of its width goes up to this height.
 const FOOT_OF_THE_BANK: (f32, f32) = (0.4, -0.3);
-/// The bed is level up to this share of half the width of a river.
-const LEVEL_BED: f32 = 0.45;
+/// The bed is level up to this share of half the width of a deep river, and of one that a bike can
+/// ride through: it must climb out again.
+const LEVEL_BED: (f32, f32) = (0.45, 0.1);
 /// Heights of the beach and of the ground under the sea, by how far out they are from the line where
 /// the water starts.
 const BEACH: [(f32, f32); 5] =
@@ -46,8 +47,9 @@ impl River {
     pub fn through(points: &[Point], half_width: f32, depth: f32, bank: f32) -> Self {
         let bed = LEVEL - depth;
         let (foot, foot_height) = FOOT_OF_THE_BANK;
+        let level_bed = if depth <= WADED { LEVEL_BED.1 } else { LEVEL_BED.0 };
         let side = [
-            (LEVEL_BED * half_width, bed),
+            (level_bed * half_width, bed),
             (half_width, LEVEL),
             (half_width + foot * bank, foot_height),
             (half_width + bank, 0.0),
@@ -156,6 +158,21 @@ impl Waters {
     #[must_use]
     pub fn depth(&self, x: f32, z: f32) -> f32 {
         (LEVEL - self.bed(x, z)).max(0.0)
+    }
+
+    /// How far out from the line where the sea starts a place is: less than 0 on land. Without a sea,
+    /// every place is far inland.
+    #[must_use]
+    pub fn out_at_sea(&self, x: f32, z: f32) -> f32 {
+        self.sea.as_ref().map_or(f32::MIN, |sea| sea.aside(x, z))
+    }
+
+    /// Where the nearest river flows here, with the length 1. Nowhere without a river.
+    #[must_use]
+    pub fn flow(&self, x: f32, z: f32) -> (f32, f32) {
+        let away = |river: &&River| river.course.distance(x, z);
+        let nearest = self.rivers.iter().min_by(|one, other| away(one).total_cmp(&away(other)));
+        nearest.map_or((0.0, 0.0), |river| river.course.ahead(x, z))
     }
 
     /// The bridge whose planks or stones lie over `x`, `z`.

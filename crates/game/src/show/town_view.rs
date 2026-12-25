@@ -15,7 +15,7 @@ use crate::{
     cars::Car,
     cars_view::Wheel,
     finish::{FinishPlugin, ModelDetail},
-    ground::Streamed,
+    ground::{Span, Streamed},
     lamps::{self, StreetLamp},
     parts::Workshop,
     patch::{self, Lying, PatchPlugin},
@@ -24,7 +24,7 @@ use crate::{
     sky::{self, StreetLight},
     town::{Beside, Built, Edition, Parked, Placed},
     town_detail::{Better, Grade, improve},
-    town_look::{Look, Reach},
+    town_look::{BridgeLook, Look, Reach},
 };
 
 mod built;
@@ -59,7 +59,7 @@ impl Plugin for TownViewPlugin {
             (
                 read.run_if(resource_exists::<Files>),
                 make.run_if(resource_exists::<Making>),
-                name_the_looks,
+                (name_the_looks, build_the_bridges),
                 dress.run_if(resource_exists::<Looks>),
                 gone::hide_the_broken,
                 light_the_cloth.after(sky::light_the_street),
@@ -120,6 +120,19 @@ fn name_the_looks(
         .chain(workshops.iter().map(|it| (it, Look::Workshop)));
     for (entity, look) in looks {
         commands.entity(entity).insert(look).insert_if_new(Visibility::default());
+    }
+}
+
+/// Gives each bridge its model. The bridge itself keeps its size, so its model is a child.
+fn build_the_bridges(mut commands: Commands, bridges: Query<(Entity, &Span), Added<Span>>) {
+    for (entity, Span(bridge)) in &bridges {
+        let look = BridgeLook::of(bridge);
+        let place = Transform::from_scale(look.stretched(bridge));
+        commands.entity(entity).insert_if_new(Visibility::default()).with_child((
+            Look::Bridge(look),
+            place,
+            Visibility::default(),
+        ));
     }
 }
 

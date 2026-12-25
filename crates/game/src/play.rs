@@ -10,6 +10,7 @@ pub mod chase;
 pub mod client;
 pub mod crossing;
 pub mod daylight;
+pub mod deep_water;
 pub mod edge;
 pub(crate) mod footing;
 pub mod ground;

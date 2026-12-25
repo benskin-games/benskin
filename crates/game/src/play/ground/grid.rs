@@ -66,7 +66,7 @@ impl Grid {
     /// it.
     #[must_use]
     pub fn over(relief: &Relief, middle: (f32, f32), columns: &[f32], rows: &[f32]) -> Self {
-        let exact = |x: f32, z: f32| relief.height(middle.0 + x, middle.1 + z);
+        let exact = |x: f32, z: f32| relief.ground(middle.0 + x, middle.1 + z);
         let is_main = columns.last() == Some(&STRIP);
         // Beside the main road, the ground is straight over the cells of another street, so that
         // the player sees the ground that the bike rides on.
@@ -191,6 +191,10 @@ pub(super) fn squares(map: &Map) -> Vec<(f32, f32)> {
     squares.sort_by(|one, other| one.1.total_cmp(&other.1).then(one.0.total_cmp(&other.0)));
     // Two areas of the ground may have the same square.
     squares.dedup();
+    // `banks.rs` cuts the others along the water.
+    let whole = |(x, z): (f32, f32)| (x as i32, z as i32);
+    let cut: HashSet<_> = map.waters.squares().iter().map(|cut| whole(cut.middle())).collect();
+    squares.retain(|&square| !cut.contains(&whole(square)));
     squares
 }
 

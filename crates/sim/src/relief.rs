@@ -5,7 +5,7 @@
 
 use crate::{
     map::{Area, BumpKind, Map, STRIP, SpeedBump, Street, WORN, quality, smooth},
-    water::{Bridge, Waters},
+    water::{Bridge, BridgeKind, Waters},
 };
 
 mod hole;
@@ -184,6 +184,12 @@ impl Relief {
         if self.waters.bridge_at(x, z).is_some() {
             return Bridge::HEIGHT;
         }
+        self.ground(x, z)
+    }
+
+    /// Height of the ground, also under a bridge.
+    #[must_use]
+    pub fn ground(&self, x: f32, z: f32) -> f32 {
         self.waters.bed(x, z) + self.rim(x, z)
             - self.holes.iter().map(|hole| hole.drop(x, z)).sum::<f32>()
     }
@@ -257,15 +263,21 @@ impl Relief {
             let ahead = f32::midpoint(whole, none) - along;
             asphalt = asphalt.max(ahead.min(ASPHALT_HALF_WIDTH - 0.5 - across));
         }
+        // A bridge has the same road from one rail to the other.
+        let bridge = self.waters.bridge_at(x, z).map(|bridge| bridge.kind);
         let (beside, away) = KEPT_BESIDE_A_ROAD;
         Cover {
-            asphalt: asphalt.min(EDGE_SEEN),
+            asphalt: if bridge.is_some() { EDGE_SEEN } else { asphalt.min(EDGE_SEEN) },
             dust: dust(seed, x, z),
             across: nearest,
             side,
             along,
             kept: smooth(KEPT.0, KEPT.1, quality) * smooth(beside, away, second),
-            paving: paving(&roads),
+            paving: match bridge {
+                Some(BridgeKind::Paving) => 1.0,
+                Some(_) => -1.0,
+                None => paving(&roads),
+            },
         }
     }
 
