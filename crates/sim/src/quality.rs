@@ -93,6 +93,8 @@ pub struct RenderSettings {
     pub rain: u16,
     /// How many splashes and puffs of dust live at once.
     pub puffs: u16,
+    /// In how many steps the light goes through the clouds. More steps give them more volume.
+    pub cloud_steps: u8,
 }
 
 /// The tier a start begins with: the saved one, or the first-start default.
@@ -185,6 +187,7 @@ impl Level {
                 bulbs: 1,
                 rain: 30,
                 puffs: 48,
+                cloud_steps: 4,
             },
             Self::Light => RenderSettings {
                 street_lamps: 2,
@@ -203,6 +206,7 @@ impl Level {
                 bulbs: 6,
                 rain: 80,
                 puffs: 160,
+                cloud_steps: 8,
             },
             Self::Strong => RenderSettings {
                 msaa_samples: 4,
@@ -214,6 +218,7 @@ impl Level {
                 bulbs: 10,
                 rain: 120,
                 puffs: 256,
+                cloud_steps: 14,
             },
             Self::Full => RenderSettings {
                 msaa_samples: 8,
@@ -222,6 +227,7 @@ impl Level {
                 bulbs: 16,
                 rain: 180,
                 puffs: 384,
+                cloud_steps: 24,
                 ..Self::Strong.settings()
             },
         }

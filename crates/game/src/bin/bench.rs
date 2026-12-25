@@ -16,7 +16,6 @@ use benskin::{
     cars_view::CarsViewPlugin,
     chase::ChasePlugin,
     chase_view::ChaseViewPlugin,
-    clouds::CloudsViewPlugin,
     crossing::{CrossingPlugin, Crossings},
     crossing_view::CrossingViewPlugin,
     daylight,
@@ -95,7 +94,6 @@ fn bench() -> Result<AppExit, Box<dyn std::error::Error>> {
             (BreakageViewPlugin, WaresViewPlugin),
             // One call takes 15 plugins at most.
             (TownViewPlugin, WeedsPlugin),
-            CloudsViewPlugin,
             PropsViewPlugin,
             PurseViewPlugin,
             RunawayViewPlugin,

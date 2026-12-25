@@ -7,7 +7,6 @@ pub mod bumps_view;
 pub mod camera;
 pub mod cars_view;
 pub mod chase_view;
-pub mod clouds;
 pub mod coats;
 pub mod counter_page;
 pub mod crossing_view;
