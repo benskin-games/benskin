@@ -16,9 +16,9 @@ const LOOKS_BEFORE: f32 = 0.4;
 /// How long before a bike arrives a walker cares about it.
 const LOOKS_AHEAD: f32 = 3.0;
 /// How long before a bike arrives anyone jumps aside.
-const JUMPS_WITHIN: f32 = 0.6;
+pub(crate) const JUMPS_WITHIN: f32 = 0.6;
 /// How fast someone jumps aside.
-const JUMPING: f32 = 4.5;
+pub(crate) const JUMPING: f32 = 4.5;
 /// Share of their pace at which people run away from an angry hen.
 const FLEES: f32 = 2.6;
 /// How long someone stands still who starts at a noise.

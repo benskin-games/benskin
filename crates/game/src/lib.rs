@@ -32,6 +32,7 @@ pub use play::games;
 pub use play::seeds;
 
 // The modules that moved keep their names here.
+pub use play::bystanders;
 pub use play::floored;
 pub use play::{
     bike, bindings, bumps, busy, cars, chase, client, crossing, daylight, edge, fallen_poles,

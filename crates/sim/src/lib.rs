@@ -5,6 +5,7 @@ pub mod night;
 pub mod arena;
 pub mod bandit;
 pub mod breakage;
+pub mod bystander;
 pub mod cars;
 pub mod chase;
 pub mod checkpoint;
