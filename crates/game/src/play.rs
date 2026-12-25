@@ -8,6 +8,7 @@ pub mod busy;
 pub mod cars;
 pub mod chase;
 pub mod client;
+pub mod climbing;
 pub mod crossing;
 pub mod daylight;
 pub mod edge;

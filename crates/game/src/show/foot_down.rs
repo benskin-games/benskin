@@ -26,7 +26,7 @@ const UNEVEN: f32 = 0.12;
 /// The left leg of someone on a bike, and how far its foot is on its way: from 0, on its peg, to 1, on
 /// the ground.
 #[derive(Component, Debug, Clone, Copy)]
-struct Stands {
+pub(crate) struct Stands {
     bones: [Entity; 4],
     foot: f32,
 }
@@ -80,7 +80,7 @@ type Ridden = (
     Option<&'static Knocked>,
 );
 
-fn put_down(
+pub(crate) fn put_down(
     time: Res<Time>,
     steps: Res<Time<Fixed>>,
     shape: Option<Res<Shape>>,

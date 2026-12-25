@@ -84,6 +84,8 @@ fn with_two() -> Option<(App, [Entity; 2])> {
     let there = next_to_the_one_who_waves(&mut app)?;
     put_the_bike(&mut app, there);
     hold(&mut app, STAY, LONG_STOP);
+    // The second one needs a moment to sit, and the bike waits.
+    hold(&mut app, STAY, 400);
     let [first, second] = on_board(&mut app)[..] else { return None };
     for (client, to) in [(first.0, Vec2::new(0.0, 60.0)), (second.0, Vec2::new(0.0, -200.0))] {
         app.world_mut().entity_mut(client).insert((GoesTo(to), Travels::default()));
@@ -167,6 +169,25 @@ fn a_full_bag_goes_behind_the_other_client() {
     hold(&mut app, STAY, 3);
     let clients = on_board(&mut app);
     assert_eq!([clients[0].0, clients[1].0], [second, first]);
+}
+
+#[test]
+fn the_bike_waits_until_the_second_client_sits() {
+    let mut app = new_app();
+    let there = next_to_the_one_who_waves(&mut app).unwrap();
+    put_the_bike(&mut app, there);
+    hold(&mut app, STAY, LONG_STOP);
+    assert_eq!(on_board(&mut app).len(), 2);
+    let place = |app: &mut App| {
+        let world = app.world_mut();
+        world.query_filtered::<&Transform, With<Bike>>().single(world).unwrap().translation
+    };
+    let before = place(&mut app);
+    let full = Controls { throttle: 1.0, steer: 0.0 };
+    hold(&mut app, full, 30);
+    assert!(place(&mut app).distance(before) < 0.1, "it rides while someone gets on");
+    hold(&mut app, full, 500);
+    assert!(place(&mut app).distance(before) > 5.0, "it waits for ever");
 }
 
 #[test]
