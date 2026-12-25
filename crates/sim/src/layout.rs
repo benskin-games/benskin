@@ -121,13 +121,11 @@ pub(crate) fn streets(seed: u32) -> (Vec<Street>, [usize; 2]) {
     let outskirts = count(&around);
     around.extend(quarters::trunk_lanes());
     around.extend(quarters::all(seed).into_iter().flat_map(|quarter| quarter.lanes));
-    let all = [&old[..], &around[..]].concat();
-    around.extend(quarters::shortcuts(&all));
+    around.extend(quarters::shortcuts(&[&old[..], &around[..]].concat()));
     lanes.extend(old);
     let first = count(&lanes);
     lanes.extend(around);
-    let streets = numbered(lanes);
-    (streets, [first, first + outskirts])
+    (numbered(lanes), [first, first + outskirts])
 }
 
 /// The streets of these lanes. Each one knows its lane, and how far along it is.
