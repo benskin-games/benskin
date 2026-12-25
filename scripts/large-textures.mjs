@@ -84,7 +84,8 @@ async function bake(textures, out, more) {
     names.add(basename(file, ".png"));
   }
   for (const name of names) writeFileSync(join(recipes, `${name}.toml`), "texture_px = 2048\n");
-  run("cargo", "run", "--profile", "play", "-q", "-p", "benskin-bake", "--", "bake", originals, out, "--formats", "bc7", "--recipes", recipes);
+  // Each side builds this tool with the profile that it uses anyway, or it would be built twice.
+  run("cargo", "run", "--profile", more ? "release" : "play", "-q", "-p", "benskin-bake", "--", "bake", originals, out, "--formats", "bc7", "--recipes", recipes);
 }
 
 const run = (command, ...options) => execFileSync(command, options, { cwd: ROOT, stdio: "inherit" });
