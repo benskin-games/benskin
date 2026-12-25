@@ -302,6 +302,9 @@ prop-police-car-fine.glb            e46c988f3b21415fc4f80cc35953125b09607faa  CC
 prop-police-car-light.glb           e46c988f3b21415fc4f80cc35953125b09607faa  CC-BY-4.0  cd68369ceec5a2cbe4859b2b4bcc8d9febc5ba9d9479869d836d8665616945d3
 prop-police-car.glb                 e46c988f3b21415fc4f80cc35953125b09607faa  CC-BY-4.0  e452842281f2447c8ef3b47f4219bec4f3874d518d83282de3c47150dfdee96a
 prop-power-pole.glb                 96bb27c7af3734c7268c10788a8346f126deb665  CC-BY-4.0  9149a4d065d378bee7bfddca819ef160df35dd3eaf7247ba6fa652a606f81d36
+prop-pylon-far.glb                  6a89a1c273d5cc3fe5789d12db9c2c576e5792cc  CC-BY-4.0  71fce189683e86dd64dcc57f9dc1e57d0d771de3bfa849ba0001f38e79e2dbd3
+prop-pylon-simple.glb               6a89a1c273d5cc3fe5789d12db9c2c576e5792cc  CC-BY-4.0  b3c6fd327b6d207e659ba807742aa9687d3df883c66815d0cbb6746fec7c5ae9
+prop-pylon.glb                      6a89a1c273d5cc3fe5789d12db9c2c576e5792cc  CC-BY-4.0  63b96d471b00a04712ed040dec1a62a8e01fab55d85af7b4aee06a092e60aa7e
 prop-road-divider.glb               b95d50f08d46058fa680137fbfbda8ef8bfca30e  CC-BY-4.0  9ec6568e70bec08cb4bf5ebe2bdb3ca57de121a1b4481a267061394110b12403
 prop-road-sign.glb                  b95d50f08d46058fa680137fbfbda8ef8bfca30e  CC-BY-4.0  b352ec3ed4986ca259990f4aced174244d445d3721b696d37c806ee547671bee
 prop-rubbish-ashes.glb              798055583731563b9bffb2ab20f6e6160bd97efa  CC-BY-4.0  0691ed615a377eb4253bdde33ed8f380697985c5a7136b4acdb232e9d4cfc2f6

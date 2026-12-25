@@ -3,10 +3,16 @@
 use std::f32::consts::FRAC_PI_2;
 
 use avian3d::prelude::*;
-use benskin_sim::crash::Obstacle;
+use benskin_sim::{crash::Obstacle, region::Region};
 use bevy::{asset::AssetLoadFailedEvent, prelude::*};
 
-use crate::{breakage::Condition, ground::Ground, parts::Obstructs};
+use crate::{
+    breakage::Condition,
+    ground::Ground,
+    ground::Town,
+    parts::Obstructs,
+    travel::{MapStage, OnEachMap},
+};
 
 /// Size of the bench, in metres: length, height and depth.
 pub const BENCH_SIZE: Vec3 = Vec3::new(1.5, 0.49, 0.34);
@@ -29,7 +35,7 @@ pub struct PropsPlugin;
 
 impl Plugin for PropsPlugin {
     fn build(&self, app: &mut App) {
-        app.add_systems(Startup, spawn.in_set(crate::Builds::Bench))
+        app.on_each_map(MapStage::Now, || spawn.in_set(crate::Builds::Bench))
             .add_systems(PreUpdate, stand_on_the_ground);
     }
 }
@@ -43,7 +49,11 @@ impl Plugin for PropsViewPlugin {
     }
 }
 
-fn spawn(mut commands: Commands) {
+fn spawn(mut commands: Commands, town: Option<Res<Town>>) {
+    // It stands beside the main street of the large town.
+    if town.is_some_and(|town| town.0.region != Region::LargeTown) {
+        return;
+    }
     // Goats turn back 5 m from the middle of the street.
     commands.spawn(bench(6.5, -8.0));
 }
