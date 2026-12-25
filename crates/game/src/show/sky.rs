@@ -119,8 +119,8 @@ impl Plugin for SkyPlugin {
                     .after(quality::apply_quality),
             );
         app.register_required_components_with::<Camera3d, _>(|| Air::dry().fog(SKY_DAY.into()));
-        // Rain is five minutes away, and the night twenty: whoever works on the game can wait less.
-        if cfg!(debug_assertions) {
+        // Rain is five minutes away, and the night twenty: whoever tries something can wait less.
+        if cfg!(feature = "demo") {
             app.add_systems(Update, skip_ahead.before(change_the_air));
         }
     }

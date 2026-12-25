@@ -1,0 +1,51 @@
+//! `--picture`: one picture of the demo, for whoever cannot sit in front of it.
+
+use std::path::PathBuf;
+
+use bevy::{
+    prelude::*,
+    render::view::screenshot::{Screenshot, ScreenshotCaptured, save_to_disk},
+};
+
+use crate::demo::ready::is_ready;
+
+/// How long the demo runs before the picture, when nobody says it, in seconds.
+const USUAL: f32 = 5.0;
+
+/// A picture to take.
+#[derive(Resource, Debug, Clone, PartialEq)]
+pub(crate) struct Picture {
+    path: PathBuf,
+    /// In seconds of the game, once the player sees everything.
+    left: f32,
+    /// Whether it is on its way.
+    asked: bool,
+}
+
+impl Picture {
+    pub(super) fn new(path: PathBuf, after: Option<f32>) -> Self {
+        Self { path, left: after.unwrap_or(USUAL), asked: false }
+    }
+
+    /// Takes the picture, then stops the game.
+    pub(crate) fn plan(self, app: &mut App) {
+        app.insert_resource(self).add_systems(Last, take.run_if(is_ready));
+    }
+}
+
+fn take(mut commands: Commands, time: Res<Time>, mut picture: ResMut<Picture>) {
+    if picture.asked {
+        return;
+    }
+    picture.left -= time.delta_secs();
+    if picture.left > 0.0 {
+        return;
+    }
+    picture.asked = true;
+    commands
+        .spawn(Screenshot::primary_window())
+        .observe(save_to_disk(picture.path.clone()))
+        .observe(|_: On<ScreenshotCaptured>, mut exit: MessageWriter<AppExit>| {
+            exit.write(AppExit::Success);
+        });
+}
