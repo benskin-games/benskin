@@ -2,7 +2,8 @@
 
 use avian3d::prelude::*;
 use benskin_sim::{
-    contact::Wobble, crash::Obstacle, pair, riding::Handling, shop::Kit, slip, weather::Weather,
+    contact::Wobble, crash::Obstacle, moving, pair, riding::Handling, shop::Kit, slip,
+    weather::Weather,
 };
 use bevy::prelude::*;
 
@@ -13,6 +14,7 @@ use crate::{
     hazard::Puddle,
     headlamp::HeadlampSwitch,
     knock::Knocked,
+    moving::Moves,
     parts::{Damage, Obstructs},
     theft::Lent,
     weather::Day,
@@ -37,6 +39,10 @@ const RUBS: f32 = 0.5;
 
 /// Size of the grey-box bike, in metres.
 pub const SIZE: Vec3 = Vec3::new(0.6, 1.0, 1.9);
+
+/// Height and length of what touches another bike in a load wider than the bike, in metres. It is
+/// low on purpose: a bike only touches another one at the height of its own collider.
+const LOAD: Vec3 = Vec3::new(0.0, 0.3, 0.5);
 
 /// Any moto-taxi on the street.
 #[derive(Component, Default)]
@@ -122,6 +128,16 @@ pub(crate) fn collider() -> Collider {
     let radius = SIZE.x / 2.0;
     let front = Vec3::new(0.0, radius - SIZE.y / 2.0, radius - SIZE.z / 2.0);
     Collider::capsule_endpoints(radius, front, front.with_z(-front.z))
+}
+
+/// The same with a load of this width, this far behind the middle of the bike, in metres.
+pub(crate) fn collider_with_a_load(width: f32, behind: f32) -> Collider {
+    if width <= SIZE.x {
+        return collider();
+    }
+    let load = Collider::cuboid(width, LOAD.y, LOAD.z);
+    let bike = (Vec3::ZERO, Quat::IDENTITY, collider());
+    Collider::compound(vec![bike, (Vec3::Z * behind, Quat::IDENTITY, load)])
 }
 
 /// Where a bike stands at `x`, `z` on the ground, pointing towards -z.
@@ -218,7 +234,7 @@ pub(crate) fn drive(
     mut bikes: Query<Ridden, (WithPhysics, Without<Knocked>)>,
     puddles: Query<&CollidingEntities, With<Puddle>>,
     footing: Footing,
-    clients: Query<(), With<Client>>,
+    (clients, movers): (Query<(), With<Client>>, Query<&Moves>),
 ) {
     let load = pair::braking(clients.iter().count());
     let seconds = time.delta_secs();
@@ -252,6 +268,10 @@ pub(crate) fn drive(
                 .with(fitted.copied().unwrap_or_default(), day.weather())
                 .with_braking(load * broken.braking())
                 .with_pickup(broken.pickup()),
+        };
+        let ride = match movers.iter().next().filter(|_| asked.is_none()) {
+            Some(moves) => moving::loaded(ride, moves.on_the_rack()),
+            None => ride,
         }
         .on_ground(grip);
         let speed = match asked {
@@ -278,7 +298,8 @@ pub(crate) fn drive(
         let sideways = slip::sideways(velocity.dot(right), grip, in_a_puddle, seconds);
         velocity.0 = forward * speed + right * sideways;
         velocity.y = fall;
-        let turn = steer + wobbling.0.turn() + broken.pull(speed);
+        let animal: f32 = movers.iter().filter(|_| asked.is_none()).map(Moves::pull).sum();
+        let turn = steer + wobbling.0.turn() + broken.pull(speed) + animal;
         spin.0 = Vec3::Y * ride.turn_rate(speed, turn);
         wobbling.0 = wobbling.0.later(seconds);
         driven.0 = velocity.0;

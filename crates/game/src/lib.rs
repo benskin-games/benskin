@@ -29,16 +29,16 @@ pub mod yards;
 // The modules that moved keep their names here.
 pub use play::{
     bike, bindings, bumps, busy, cars, chase, client, crossing, daylight, edge, ground, hazard,
-    headlamp, knock, look, on_foot, parts, pieces, police, rides, rivals, runaway, second_client,
-    soak, speech, stir, strangers, street, theft, touch, watering, weather,
+    headlamp, knock, look, moving, on_foot, parts, pieces, police, rides, rivals, runaway,
+    second_client, soak, speech, stir, strangers, street, theft, touch, watering, weather,
 };
 pub(crate) use play::{footing, work};
 pub use show::{
     bike_joined, bike_view, bumps_view, camera, cars_view, chase_view, coats, counter_page,
     crossing_view, cut, dashboard, driver_view, finish, first_start, hud, kit_view, lamp_button,
-    lamps, mini_map, money_plate, officers, on_foot_view, parts_view, passenger_view, pedestrians,
-    photo, police_view, props, puffs, purse_view, quality, rider_models, riders_view, runaway_view,
-    settings, settings_page, shake, showers, sign, sky, sound, speech_bubble, strays,
+    lamps, mini_map, money_plate, moving_view, officers, on_foot_view, parts_view, passenger_view,
+    pedestrians, photo, police_view, props, puffs, purse_view, quality, rider_models, riders_view,
+    runaway_view, settings, settings_page, shake, showers, sign, sky, sound, speech_bubble, strays,
     street_people, textures, theft_view, thrown, town_detail, town_look, town_view, view, walking,
     watering_view, weeds, yards_view,
 };
@@ -90,6 +90,7 @@ impl Plugin for SimulationPlugin {
             on_foot::OnFootPlugin,
             busy::BusyPlugin,
             strangers::StrangersPlugin,
+            moving::MovingPlugin,
         ));
         play::one_thread::run_fixed_step_on_one_thread(app);
     }
@@ -132,6 +133,7 @@ pub fn add_game_plugins(app: &mut App, store: impl ports::TextStore) {
             (theft::TheftPlugin, theft_view::TheftViewPlugin),
             street_people::StreetPeoplePlugin,
             (yards::YardsPlugin, yards_view::YardsViewPlugin),
+            moving_view::MovingViewPlugin,
             strays::StraysPlugin,
         ),
         quality::QualityPlugin::new(store),

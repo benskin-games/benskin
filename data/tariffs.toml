@@ -50,6 +50,15 @@ buy_back = 4000
 pot = 150
 bench = 300
 
+[moving]
+# Someone moves house: added to the fare for each thing on the rack.
+piece = 100
+# A large pig from the market.
+animal = 500
+# Kept back for a thing that fell and stayed on the road.
+lost = 800
+lost_animal = 2500
+
 [time]
 # Seconds.
 day = 1800
@@ -61,6 +70,12 @@ refusal = 15
 # The client on board waits while a second one gets on.
 board = 10
 shop_visit = 60
+# The driver ties the things of someone who moves on the rack.
+load = 20
+# He stops on the way to tie loose ropes again.
+tie = 8
+# He goes back for a thing that fell.
+fetch = 25
 # A client who fled is gone after this long.
 chase = 20
 # The detour to a mobile money kiosk, and the wait there.

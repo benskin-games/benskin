@@ -18,6 +18,7 @@ use crate::{
     bike_motion::OnStand,
     client::{Bumped, Client, Passenger},
     crossing::Crosser,
+    moving::Happened,
     police::{BESIDE, Check},
     riders::OtherRider,
     rides::Travels,
@@ -28,6 +29,7 @@ use crate::{
     yards::OwnerSays,
 };
 
+mod movers;
 mod other_riders;
 mod owners;
 
@@ -180,6 +182,7 @@ impl Plugin for SpeechPlugin {
         app.init_resource::<Speech>()
             .add_message::<Contested>()
             .add_message::<OwnerSays>()
+            .add_message::<Happened>()
             .add_systems(
                 Update,
                 (
@@ -191,6 +194,7 @@ impl Plugin for SpeechPlugin {
                     other_riders::warnings,
                     officers_talk,
                     owners::owners_talk,
+                    movers::movers_talk,
                     other_riders::greetings,
                 )
                     .chain()

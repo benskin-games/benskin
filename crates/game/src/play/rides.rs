@@ -16,6 +16,7 @@ use crate::{
     client::{self, Client, Passenger},
     ground::Town,
     knock::Knocked,
+    moving::{Brings, Moves},
     purse::Purse,
     riders::Waving,
     rivals::Taken,
@@ -144,19 +145,29 @@ pub(crate) fn arrive(
     mut commands: Commands,
     prices: Res<Prices>,
     bike: Single<(&Transform, &LinearVelocity), With<Bike>>,
-    mut clients: Query<(Entity, &Client, &GoesTo, &mut Travels, Option<&Passenger>)>,
+    mut clients: Query<(
+        Entity,
+        &Client,
+        &GoesTo,
+        &mut Travels,
+        Option<&Passenger>,
+        Option<&Moves>,
+    )>,
     mut purse: ResMut<Purse>,
     mut got_off: MessageWriter<GotOff>,
 ) {
     let speed = bike.1.dot(bike::heading(bike.0));
-    for (entity, client, goes_to, mut travels, who) in &mut clients {
+    for (entity, client, goes_to, mut travels, who, moves) in &mut clients {
         let stage = travels.trip.ride(goes_to.away(bike.0), speed);
         travels.arrived = stage != Stage::OnTheWay;
         if stage == Stage::Pays {
-            let paid = client.mood().payment(&prices.0.income);
+            let (paid, fuel) = match moves {
+                Some(moves) => moves.payment(client.mood(), &prices.0),
+                None => (client.mood().payment(&prices.0.income), prices.0.costs.fuel_per_ride),
+            };
             purse.update(|wallet| {
                 wallet.cash += paid;
-                wallet.pay(prices.0.costs.fuel_per_ride);
+                wallet.pay(fuel);
             });
             commands.entity(entity).despawn();
             got_off.write(GotOff { client: entity, who: who.copied(), to: Some(goes_to.0) });
@@ -172,18 +183,20 @@ type WhoWaves = (
     &'static Transform,
     &'static mut Visibility,
     Option<&'static Asks>,
+    Option<&'static Brings>,
 );
 
 type Ridden = (With<Bike>, Without<OnStand>, Without<Knocked>);
+type RidesAlone = Or<(With<OnBoard>, With<Moves>)>;
 
 /// Someone who waves gets on when the bike stops next to them, and a second client once it has
-/// stood there for a moment. A stranger talks first, and rides alone. Nobody gets on during a chase,
-/// or without the driver.
+/// stood there for a moment. A stranger talks first, and rides alone. So does someone who moves
+/// house. Nobody gets on during a chase, or without the driver.
 pub(crate) fn get_on(
     (mut commands, mut taken): (Commands, MessageWriter<Taken>),
     (time, places, prices, meeting): (Res<Time>, Res<Places>, Res<Prices>, Res<Meeting>),
     bike: Single<(Entity, &Transform, &LinearVelocity), Ridden>,
-    (mut seated, strangers): (Query<&mut Client>, Query<(), With<OnBoard>>),
+    (mut seated, alone): (Query<&mut Client>, Query<(), RidesAlone>),
     (runners, stolen): (Query<&Runner>, Query<&StolenBike>),
     mut waving: Query<WhoWaves, Without<Bike>>,
     (mut day, mut rides, mut stood): (ResMut<Day>, Local<u64>, Local<f32>),
@@ -193,15 +206,15 @@ pub(crate) fn get_on(
     let chasing = runners.iter().any(|runner| runner.end().is_none())
         || stolen.iter().any(StolenBike::is_chased);
     let on_board = seated.iter().count();
-    if velocity.length() > STOPPED || !has_a_free_seat(on_board) || chasing || !strangers.is_empty()
-    {
+    if velocity.length() > STOPPED || !has_a_free_seat(on_board) || chasing || !alone.is_empty() {
         return;
     }
     let near = |client: &Transform| client.translation.distance(place.translation) < NEXT_TO;
-    let next = waving.iter_mut().find(|(waits, waving, who, client, ..)| {
-        waving.waits() && near(client) && meeting.lets_on(*waits, **who)
+    let next = waving.iter_mut().find(|(waits, waving, who, client, .., brings)| {
+        let fits = on_board == 0 || !brings.is_some_and(Brings::something);
+        waving.waits() && near(client) && fits && meeting.lets_on(*waits, **who)
     });
-    let Some((_, mut waving, &who, waited, mut visibility, asks)) = next else { return };
+    let Some((_, mut waving, &who, waited, mut visibility, asks, brings)) = next else { return };
     if on_board > 0 {
         *stood = before + time.delta_secs();
         if *stood < pair::STANDS {
@@ -222,6 +235,17 @@ pub(crate) fn get_on(
     let mut client = commands.spawn((client::seated(who), Seat::after(on_board), ChildOf(bike)));
     let from = (place.translation.x, place.translation.z);
     let chosen = places.0.choose(from, rng.f32());
+    if let Some(luggage) = brings.and_then(Brings::luggage)
+        && let Some(to) = places.0.across_the_town(from, rng.f32()).or(chosen)
+    {
+        let metres = places.0.metres(from, to);
+        let patience = Patience::running(who, metres);
+        // They stay with their things, so they never flee.
+        client.insert((GoesTo(to.into()), patience, Travels::default()));
+        client.insert(Moves::new(luggage, metres));
+        day.lose(prices.0.time.load);
+        return;
+    }
     if let Some(to) = asks.map(|asks| asks.0.into()).or(chosen) {
         let patience = Patience::running(who, places.0.metres(from, to));
         client.insert((GoesTo(to.into()), patience));

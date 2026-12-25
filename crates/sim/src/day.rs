@@ -27,6 +27,7 @@ use crate::{
 };
 
 mod average;
+mod moving;
 mod others;
 mod rider;
 mod second;
@@ -34,6 +35,7 @@ mod shortcuts;
 mod strangers;
 
 pub use average::{average_net, average_net_in, average_net_in_a_row, play_in_a_row};
+pub use moving::Moves;
 pub use others::Manners;
 use others::{Others, Search};
 pub use rider::Rider;
@@ -66,6 +68,8 @@ const PARTS_SEED: u64 = 0xB0C4_E17A_5EED_0069;
 const YARDS_SEED: u64 = 0x5AFE_C0DE_4A2D_0199;
 /// Keeps second clients apart as well.
 const PAIR_SEED: u64 = 0x2C11_E475_5EED_0198;
+/// Keeps people who move house apart as well.
+const MOVING_SEED: u64 = 0x3B0F_11E5_5EED_0225;
 /// Chance that the driver crashes on a ride, into any obstacle, at half of the top speed or more.
 const CRASH_CHANCE: f32 = 0.02;
 /// Share of the day after which it is dark: about 18:30, on a day from 7:00 to 22:00.
@@ -105,6 +109,8 @@ pub struct Driver {
     pub owners: [Temper; shortcuts::OWNERS],
     /// Whether they take a second client along.
     pub second: SecondClient,
+    /// What they do with someone who moves house.
+    pub moves: Moves,
 }
 
 impl From<Rider> for Driver {
@@ -126,6 +132,7 @@ impl From<Rider> for Driver {
             shortcuts: Shortcuts::Never,
             owners: Default::default(),
             second: SecondClient::Never,
+            moves: Moves::Never,
         }
     }
 }
@@ -211,6 +218,7 @@ pub fn play_under(sky: &Sky, driver: impl Into<Driver>, tariffs: &Tariffs, seed:
     let mut strangers = Rng::with_seed(seed ^ STRANGER_SEED);
     let mut yards = Rng::with_seed(seed ^ YARDS_SEED);
     let mut waves = Rng::with_seed(seed ^ PAIR_SEED);
+    let mut movers = Rng::with_seed(seed ^ MOVING_SEED);
     let mut elapsed = 0;
     let mut rides = 0;
 
@@ -224,6 +232,12 @@ pub fn play_under(sky: &Sky, driver: impl Into<Driver>, tariffs: &Tariffs, seed:
         }
         if weather.refuses(sheltered, refusals.f32()) {
             elapsed += tariffs.time.refusal;
+            continue;
+        }
+        if let Some(moved) = driver.moves.next(&mut movers, tariffs) {
+            wallet.cash += moved.earned;
+            elapsed += moved.seconds + ride / 2;
+            rides += 1;
             continue;
         }
         let stranger = Meeting::rolled(&mut strangers);

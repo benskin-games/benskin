@@ -8,6 +8,7 @@ use crate::{
     passenger::RIDE_LENGTH,
 };
 
+mod far;
 mod strangers;
 
 /// The shortest and the longest ride that a client asks for, along the streets, in metres.

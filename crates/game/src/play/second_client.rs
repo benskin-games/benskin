@@ -10,6 +10,7 @@ use fastrand::Rng;
 use crate::{
     bike::Bike,
     client::{self, Client, Passenger},
+    moving::{Brings, Moves},
     riders::Waving,
     rides::{self, Places},
     runaway,
@@ -97,24 +98,30 @@ fn share_the_seat(mut clients: Query<WhoSits, With<Client>>) {
     }
 }
 
-type WhoAsks =
-    (Entity, &'static Waving, &'static Passenger, &'static Transform, Option<&'static Asks>);
+type WhoAsks = (
+    Entity,
+    &'static Waving,
+    &'static Passenger,
+    &'static Transform,
+    Option<&'static Asks>,
+    Option<&'static Brings>,
+);
 
 /// While a client is on board and a seat is free, whoever waves shows where they want to go.
-/// A stranger rides alone, so none asks, and nobody asks beside one.
-fn ask(
+/// A stranger rides alone, and so does someone who moves house: none asks, and nobody asks beside one.
+pub(crate) fn ask(
     mut commands: Commands,
     places: Res<Places>,
     bike: Single<&Transform, With<Bike>>,
     seated: Query<(), With<Client>>,
-    strangers: Query<(), With<OnBoard>>,
+    alone: Query<(), Or<(With<OnBoard>, With<Moves>)>>,
     waving: Query<WhoAsks, Without<Bike>>,
     mut asked: Local<u64>,
 ) {
     let clients = seated.iter().count();
-    let listens = clients > 0 && has_a_free_seat(clients) && strangers.is_empty();
-    for (entity, waving, who, place, asks) in &waving {
-        let listens = listens && !who.is_stranger();
+    let listens = clients > 0 && has_a_free_seat(clients) && alone.is_empty();
+    for (entity, waving, who, place, asks, brings) in &waving {
+        let listens = listens && !who.is_stranger() && !brings.is_some_and(Brings::something);
         let away = place.translation.distance(bike.translation);
         if asks.is_some() && (!listens || !waving.waits() || away > GIVES_UP) {
             commands.entity(entity).remove::<Asks>();

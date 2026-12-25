@@ -3,7 +3,7 @@
 use avian3d::prelude::ColliderDisabled;
 use benskin_sim::{
     hazard::{Source, water_below_rim, wetness_in_a_hole},
-    pair,
+    moving, pair,
     relief::Hole,
     tariffs::Tariffs,
     weather::{Sky, Weather},
@@ -14,6 +14,7 @@ use crate::{
     bike::{self, Bike, Fitted},
     client::Client,
     daylight::{MORNING, NIGHT},
+    moving::Moves,
     parts::Damage,
 };
 
@@ -209,15 +210,15 @@ pub(crate) fn fill_puddles(
 fn tire_clients(
     day: Res<Day>,
     bike: Single<(&Damage, &Fitted), With<Bike>>,
-    mut clients: Query<&mut Client>,
+    mut clients: Query<(&mut Client, Has<Moves>)>,
 ) {
     let (damage, fitted) = *bike;
     let weather = day.weather();
     let share = weather.patience(fitted.0.shelters_from(weather))
         * damage.0.patience()
         * pair::patience(clients.iter().count());
-    for mut client in &mut clients {
-        client.set_patience(share);
+    for (mut client, moves) in &mut clients {
+        client.set_patience(if moves { share * moving::PATIENCE } else { share });
     }
 }
 

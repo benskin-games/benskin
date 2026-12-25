@@ -26,6 +26,7 @@ pub mod mini_map;
 pub(crate) mod mirror;
 pub(crate) mod mirror_copies;
 pub mod money_plate;
+pub mod moving_view;
 pub mod officers;
 pub mod on_foot_view;
 pub mod parts_view;

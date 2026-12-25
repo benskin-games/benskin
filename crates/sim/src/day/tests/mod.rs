@@ -2,6 +2,7 @@ use super::*;
 use crate::{checkpoint::Response, comfort::Mood};
 
 mod money;
+mod moving;
 mod others;
 mod second;
 mod shortcuts;
