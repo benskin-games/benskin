@@ -73,6 +73,7 @@ pub mod thrown;
 pub mod town_detail;
 pub mod town_look;
 pub mod town_view;
+pub mod travel_view;
 pub(crate) mod tumble;
 pub mod turbo_button;
 pub(crate) mod ui;

@@ -23,6 +23,7 @@ use crate::{
     purse::Purse,
     rivals::Respected,
     runaway::Prices,
+    travel::{MapStage, OnEachMap},
     weather::Day,
 };
 
@@ -151,7 +152,7 @@ impl Plugin for PolicePlugin {
             .init_resource::<Spots>()
             .init_resource::<Respected>()
             .add_message::<Checked>()
-            .add_systems(Startup, find_the_spots)
+            .on_each_map(MapStage::Now, || find_the_spots)
             .add_systems(FixedUpdate, (set_up, answer, pack_up).chain().after(parts::take_hits));
     }
 }

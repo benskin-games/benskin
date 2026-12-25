@@ -25,6 +25,7 @@ use crate::{
     headlamp::HeadlampSwitch,
     parts::Obstructs,
     standing,
+    travel::{MapStage, OnEachMap},
 };
 
 /// The feeler in front of a car: how high above the road it starts, how high it is and how long, in
@@ -97,7 +98,7 @@ pub struct CarsPlugin;
 
 impl Plugin for CarsPlugin {
     fn build(&self, app: &mut App) {
-        app.init_resource::<Cars>().add_systems(PostStartup, spawn).add_systems(
+        app.init_resource::<Cars>().on_each_map(MapStage::After, || spawn).add_systems(
             FixedUpdate,
             (come_and_go, drive).chain().after(crossing::cross).before(bike::drive),
         );

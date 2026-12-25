@@ -1,19 +1,29 @@
 //! The parts of the map whose far looks are one mesh.
 
-use std::collections::{BTreeMap, HashMap};
+use std::{
+    collections::{BTreeMap, HashMap},
+    sync::Arc,
+};
 
 use benskin_sim::{
     map::{Map, STRIP},
     quality::Level,
 };
-use bevy::{camera::visibility::VisibilityRange, prelude::*};
+use bevy::{camera::visibility::VisibilityRange, light::NotShadowCaster, prelude::*};
 
 use super::{
     OUT_OF_SIGHT,
-    built::{BuiltThing, boxed},
+    built::{BuiltThing, boxed, built_things},
     making::{FAR, PLAIN},
 };
-use crate::{soup::Soup, town_look::Look};
+use crate::{
+    finish::{Finished, TownPaint},
+    ground::{Shape, Town},
+    quality::{self, QualityChoice},
+    soup::Soup,
+    town_look::Look,
+    work::Work,
+};
 
 /// How far away the middle of such a part shows on the light levels, in metres. `town.rs` lets things
 /// go at about the same distance.
@@ -53,25 +63,79 @@ pub(super) fn far_range(far: &FarTown, level: Level) -> VisibilityRange {
     VisibilityRange::abrupt(0.0, until)
 }
 
-/// One mesh for each region: everything in it that shows from far, as simple as that allows.
-pub(super) fn regions(
-    built: &[BuiltThing],
-    soups: &HashMap<Look, [Soup; 3]>,
-) -> Vec<(Region, Mesh)> {
+/// The far look of each thing that shows from afar.
+pub(super) type FromAfar = Arc<HashMap<Look, Soup>>;
+
+/// The far looks of all these things, one mesh for each part of the map.
+pub(super) fn join(built: &[BuiltThing], from_afar: &HashMap<Look, Soup>) -> Vec<(Region, Mesh)> {
     let mut regions: BTreeMap<Region, Soup> = BTreeMap::new();
     for BuiltThing { look, place, region, coat } in built {
-        if let Some([_, _, far]) = soups.get(look)
-            && look.shows_from_afar()
-        {
-            let place = place.with_translation(place.translation - middle_of(*region));
-            let painted = coat.map(|coat| {
-                let mut boxes = look.frame();
-                coat.paint(&mut boxes);
-                boxed(&boxes, PLAIN.to_linear().to_f32_array())
-                    .simpler(look.most_from_afar()[1], FAR)
-            });
-            regions.entry(*region).or_default().add(painted.as_ref().unwrap_or(far), place);
-        }
+        let Some(far) = from_afar.get(look) else { continue };
+        let place = place.with_translation(place.translation - middle_of(*region));
+        let painted = coat.map(|coat| {
+            let mut boxes = look.frame();
+            coat.paint(&mut boxes);
+            boxed(&boxes, PLAIN.to_linear().to_f32_array()).simpler(look.most_from_afar()[1], FAR)
+        });
+        regions.entry(*region).or_default().add(painted.as_ref().unwrap_or(far), place);
     }
     regions.iter().map(|(&region, soup)| (region, soup.mesh())).collect()
+}
+
+/// Shows the far looks of a map.
+pub(super) fn spawn(
+    commands: &mut Commands,
+    meshes: &mut Assets<Mesh>,
+    (far, paint): (Vec<(Region, Mesh)>, &Handle<Finished>),
+    level: Level,
+) {
+    for (region, mesh) in far {
+        let far = FarTown(region);
+        commands.spawn((
+            Name::new("Far town"),
+            far_range(&far, level),
+            far,
+            Transform::from_translation(middle_of(region)),
+            Mesh3d(meshes.add(mesh)),
+            MeshMaterial3d(paint.clone()),
+            // Shadows only reach things that show a nearer look.
+            NotShadowCaster,
+        ));
+    }
+}
+
+/// The far looks of the map that the player just came to, while another thread joins them. The
+/// ones of the first map come with the models.
+#[derive(Resource)]
+pub(super) struct NextFar {
+    from_afar: FromAfar,
+    joining: Option<Work<Vec<(Region, Mesh)>>>,
+}
+
+impl NextFar {
+    pub(super) fn new(from_afar: FromAfar) -> Self {
+        Self { from_afar, joining: None }
+    }
+}
+
+/// Starts to join the far looks of the map that the player came to.
+pub(super) fn join_the_next(next: Option<ResMut<NextFar>>, (town, shape): (Res<Town>, Res<Shape>)) {
+    let Some(mut next) = next else { return };
+    let from_afar = Arc::clone(&next.from_afar);
+    let built = built_things(&town.0, &shape);
+    next.joining = Some(Work::start(move || join(&built, &from_afar)));
+}
+
+pub(super) fn show_the_next(
+    mut commands: Commands,
+    mut next: ResMut<NextFar>,
+    mut meshes: ResMut<Assets<Mesh>>,
+    paint: Res<TownPaint>,
+    choice: Option<Res<QualityChoice>>,
+) {
+    if next.bypass_change_detection().joining.as_ref().is_some_and(Work::is_ready)
+        && let Some(work) = next.joining.take()
+    {
+        spawn(&mut commands, &mut meshes, (work.finish(), &paint.0), quality::now(choice));
+    }
 }
