@@ -21,6 +21,7 @@ pub(crate) mod dome;
 pub mod driver_view;
 pub mod finish;
 pub mod first_start;
+pub mod floored_view;
 pub(crate) mod flora;
 pub mod foot_down;
 pub(crate) mod glow;
