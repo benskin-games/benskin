@@ -3,5 +3,5 @@
 # name the free photos that they are made of.
 #
 # file                     commit of benskin-assets                  licence    SHA-256
-food-1024.png              af4bd067f47362f06c299f35495b43bac8e10bd8  CC0-1.0    76aafec4eba20194ffc8f79062f0da64ffc91935441f0a4a14c0bee262b675ae
-food-256.png               af4bd067f47362f06c299f35495b43bac8e10bd8  CC0-1.0    749bbebc40e98022f40403c139d67b46ec1d134cfa85e4182fe8d3e07d9ec29a
+food-1024.png              a99262da5bbaa4f669801bab369e896b20350eb4  CC0-1.0    23c68a79ba32b38879bf3e678865ed9c54b748b3c510c20b145aba09cba874e7
+food-256.png               a99262da5bbaa4f669801bab369e896b20350eb4  CC0-1.0    82fac7d1985737c00232857ac3d2db996858a08fcc18c68141d73af260932bb9

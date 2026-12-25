@@ -130,7 +130,7 @@ pub(crate) fn size_of(part: &str) -> Vec3 {
         "prop-goods-avocados" => Vec3::new(0.96, 0.26, 0.68),
         "prop-goods-charcoal" => Vec3::new(0.89, 0.76, 0.52),
         "prop-goods-fish" => Vec3::new(0.69, 0.13, 0.69),
-        "prop-goods-greens" => Vec3::new(0.92, 0.12, 0.68),
+        "prop-goods-greens" => Vec3::new(0.94, 0.13, 0.7),
         "prop-goods-onions" => Vec3::new(0.54, 0.63, 0.53),
         "prop-goods-peanuts" => Vec3::new(0.89, 0.25, 0.48),
         "prop-goods-pineapples" => Vec3::new(0.56, 0.39, 0.51),
