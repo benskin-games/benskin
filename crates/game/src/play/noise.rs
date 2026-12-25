@@ -147,7 +147,7 @@ fn give_ears(mut commands: Commands, new: Query<New, JustCame>) {
             _ => Some(Hearer::Person),
         };
         if let Some(hearer) = hearer {
-            commands.entity(body).insert(Hears::new(hearer, body.to_bits()));
+            commands.entity(body).try_insert(Hears::new(hearer, body.to_bits()));
         }
     }
 }

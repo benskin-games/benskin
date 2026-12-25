@@ -85,7 +85,7 @@ fn find_the_bones(
             Some([bone(&[&format!("{side}Arm")])?, bone(&[&format!("{side}ForeArm")])?])
         };
         let arms = kind.has_free_hands().then(|| Some([arm("Left")?, arm("Right")?])).flatten();
-        commands.entity(model).insert(Startled { bones, arms, turned: 0.0, hands: 0.0 });
+        commands.entity(model).try_insert(Startled { bones, arms, turned: 0.0, hands: 0.0 });
     }
 }
 
