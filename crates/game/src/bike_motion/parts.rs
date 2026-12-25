@@ -17,6 +17,8 @@ pub(crate) struct MovingPart {
     pub(super) rest: Transform,
     /// How far the part slides along what holds it to go up by one metre: the fork is tilted.
     pub(super) slide: f32,
+    /// The way to the back of the bike, seen from what holds the part.
+    pub(super) back: Vec3,
 }
 
 #[derive(Debug, Clone, Copy, PartialEq, Eq)]
@@ -54,13 +56,21 @@ pub(super) fn find_the_parts(
     children: Query<&Children>,
     parts: Query<(&Name, &Transform, &ChildOf)>,
     holders: Query<&Transform>,
+    parents: Query<&ChildOf>,
 ) {
     for look in &looks {
         for entity in children.iter_descendants(look) {
             let Ok((name, &rest, holder)) = parts.get(entity) else { continue };
             let Some(part) = Part::named(name) else { continue };
             let up = holders.get(holder.parent()).map_or(1.0, |holder| holder.up().y);
-            commands.entity(entity).insert(MovingPart { part, rest, slide: up.recip() });
+            // The model looks towards `-x`.
+            let turned = parents
+                .iter_ancestors(entity)
+                .take_while(|&it| it != look)
+                .filter_map(|it| parts.get(it).ok())
+                .fold(Quat::IDENTITY, |turned, (_, it, _)| it.rotation * turned);
+            let back = turned.inverse() * Vec3::X;
+            commands.entity(entity).insert(MovingPart { part, rest, slide: up.recip(), back });
         }
     }
 }

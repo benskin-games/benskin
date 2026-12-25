@@ -11,6 +11,7 @@ use crate::{
     ground::Shape,
     hazard::Puddle,
     headlamp::HeadlampSwitch,
+    knock::Knocked,
     parts::{Damage, Obstructs},
     weather::Day,
 };
@@ -140,7 +141,7 @@ fn spawn(mut commands: Commands, shape: Res<Shape>) {
 }
 
 /// Where the bike goes: its forward direction without its pitch.
-pub(crate) fn heading(bike: &Transform) -> Vec3 {
+pub fn heading(bike: &Transform) -> Vec3 {
     Vec3::Y.cross(*bike.right())
 }
 
@@ -195,7 +196,8 @@ fn climb_back(
 pub(crate) fn drive(
     (controls, feel, day): (Res<Controls>, Res<Feel>, Res<Day>),
     time: Res<Time>,
-    mut bikes: Query<Ridden, WithPhysics>,
+    // Nobody drives a bike that was just hit.
+    mut bikes: Query<Ridden, (WithPhysics, Without<Knocked>)>,
     puddles: Query<&CollidingEntities, With<Puddle>>,
     clients: Query<(), With<Client>>,
 ) {

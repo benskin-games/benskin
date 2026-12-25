@@ -23,6 +23,7 @@ pub mod quality;
 pub mod relief;
 pub mod riding;
 pub mod runaway;
+pub mod shock;
 pub mod shop;
 pub mod shortcut;
 pub mod signs;

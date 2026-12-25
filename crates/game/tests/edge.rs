@@ -8,6 +8,7 @@ use benskin::{
     SimulationPlugin,
     bike::{self, Bike, Controls, Feel},
     ground::Shape,
+    knock::Knocked,
     parts::Damage,
     street,
 };
@@ -36,13 +37,15 @@ fn new_app() -> App {
 fn start(app: &mut App, x: f32, z: f32, turn: f32) {
     let height = app.world().resource::<Shape>().0.height(x, z) + bike::SIZE.y / 2.0 + 0.05;
     let world = app.world_mut();
-    let mut bikes = world.query_filtered::<(&mut Transform, &mut Damage), With<Bike>>();
-    let Ok((mut bike, mut damage)) = bikes.single_mut(world) else {
+    let mut bikes = world.query_filtered::<(Entity, &mut Transform, &mut Damage), With<Bike>>();
+    let Ok((entity, mut bike, mut damage)) = bikes.single_mut(world) else {
         unreachable!("there is one bike")
     };
     // The hits of the last ride broke parts, and a broken bike is slower.
     *damage = Damage::default();
     *bike = Transform::from_xyz(x, height, z).with_rotation(Quat::from_rotation_y(turn));
+    // The bike may still lie on its side.
+    world.entity_mut(entity).remove::<Knocked>();
     app.insert_resource(Controls { throttle: 1.0, steer: 0.0 });
 }
 
@@ -125,7 +128,8 @@ fn can_ride_away(slant: f32) {
     let mut app = new_app();
     for (from, turn) in ways(slant) {
         start(&mut app, from.x, from.y, turn);
-        ride(&mut app, 250);
+        // The driver first lifts a bike that fell.
+        ride(&mut app, 420);
         // Back, then away while turning.
         app.insert_resource(Controls { throttle: -1.0, steer: 0.5 });
         let stopped = ride(&mut app, 1)[0].0;

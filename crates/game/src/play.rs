@@ -14,6 +14,7 @@ pub mod edge;
 pub mod ground;
 pub mod hazard;
 pub mod headlamp;
+pub mod knock;
 pub mod look;
 pub mod on_foot;
 pub(crate) mod one_thread;

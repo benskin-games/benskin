@@ -15,6 +15,7 @@ use crate::{
     bike_motion::OnStand,
     client::{self, Client, Passenger},
     ground::Town,
+    knock::Knocked,
     purse::Purse,
     riders::Waving,
     runaway::{self, Flees, Prices, Runner},
@@ -163,7 +164,7 @@ type WhoWaves = (
     Option<&'static Asks>,
 );
 
-type Ridden = (With<Bike>, Without<OnStand>);
+type Ridden = (With<Bike>, Without<OnStand>, Without<Knocked>);
 
 /// Someone who waves gets on when the bike stops next to them, and a second client once it has
 /// stood there for a moment. Nobody gets on during a chase, or without the driver.

@@ -30,8 +30,8 @@ pub mod yards;
 pub(crate) use play::work;
 pub use play::{
     bike, bindings, bumps, busy, cars, chase, client, crossing, daylight, edge, ground, hazard,
-    headlamp, look, on_foot, parts, pieces, police, rides, runaway, second_client, soak, speech,
-    stir, street, touch, watering, weather,
+    headlamp, knock, look, on_foot, parts, pieces, police, rides, runaway, second_client, soak,
+    speech, stir, street, touch, watering, weather,
 };
 pub use show::{
     bike_joined, bike_view, bumps_view, camera, cars_view, chase_view, clouds, coats, counter_page,
@@ -39,12 +39,12 @@ pub use show::{
     mini_map, money_plate, officers, on_foot_view, parts_view, passenger_view, pedestrians, photo,
     police_view, props, puffs, purse_view, quality, rider_models, riders_view, runaway_view,
     settings, settings_page, shake, showers, sign, sky, sound, speech_bubble, strays,
-    street_people, textures, town_detail, town_look, town_view, view, walking, watering_view,
-    weeds, yards_view,
+    street_people, textures, thrown, town_detail, town_look, town_view, view, walking,
+    watering_view, weeds, yards_view,
 };
 pub(crate) use show::{
     bounce, dome, glow, ground_look, mirror, mirror_copies, patch, round, shade, shore, smooth,
-    soil_look, soup, ui, vehicle_look, water, waves, wet,
+    soil_look, soup, tumble, ui, vehicle_look, water, waves, wet,
 };
 
 /// What gives the world its solid things at the start, in this order. The physics adds up its forces
@@ -76,7 +76,7 @@ impl Plugin for SimulationPlugin {
             edge::EdgePlugin,
             ground::GroundPlugin,
             (hazard::HazardPlugin, headlamp::HeadlampPlugin),
-            (parts::PartsPlugin, counter::CounterPlugin),
+            (parts::PartsPlugin, knock::KnockPlugin, counter::CounterPlugin),
             props::PropsPlugin,
             purse::PursePlugin,
             (rides::RidesPlugin, second_client::SecondClientPlugin),
@@ -105,7 +105,7 @@ pub fn add_game_plugins(app: &mut App, store: impl ports::TextStore) {
         riders::RidersPlugin,
         (riders_view::RidersViewPlugin, rider_models::RiderModelsPlugin),
         textures::ModelTexturesPlugin,
-        on_foot_view::OnFootViewPlugin,
+        (on_foot_view::OnFootViewPlugin, thrown::ThrownPlugin),
         // One call takes 15 plugins at most.
         (
             runaway_view::RunawayViewPlugin,
