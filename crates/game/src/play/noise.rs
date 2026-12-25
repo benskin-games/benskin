@@ -4,35 +4,33 @@
 //! Whatever makes a noise writes a [`Noise`], or a [`Clash`] when two things hit each other. Whoever
 //! has [`Hears`] then has an alert. What they do about it is in the module that moves them.
 
-use avian3d::prelude::LinearVelocity;
+mod bike_noises;
+
 use benskin_sim::{
     chase::Beast,
     crash::Obstacle,
-    noise::{Alert, BARK, Crash, Ears, Hearer, Reaction, SHOUT, Source, background, skid},
+    noise::{Alert, BARK, Crash, Ears, Hearer, Reaction, Source, background},
     weather::Weather,
 };
 use bevy::prelude::*;
 
 use crate::{
-    bike::{self, Bike, Controls, Driven},
+    bike,
     cars::Car,
     chase::{Chased, Chaser},
     crossing::{self, Crosser, Scared},
     hazard::Goat,
     headlamp::is_dark,
-    parts::{Smashed, Touches},
+    knock,
+    parts::PartBroke,
     riders::{OtherRider, Touched, Waving},
-    runaway::Runner,
     strangers::Robbed,
+    theft::News,
     watering::Drinker,
     way_home::WalksHome,
     weather::Day,
 };
-
-/// A slower bike stops without a skid, in metres per second.
-const SKIDS_FROM: f32 = 6.0;
-/// One hit shakes the bike several times. It makes one noise, in seconds.
-const ONE_HIT: f32 = 0.35;
+use bike_noises::{brake, call_for_help, hit, roar, shout, touch};
 
 /// Something makes a noise.
 #[derive(Message, Debug, Clone, Copy, PartialEq)]
@@ -99,17 +97,21 @@ impl Plugin for NoisePlugin {
             .add_message::<Chased>()
             .add_message::<Robbed>()
             .add_message::<Scared>()
+            .add_message::<PartBroke>()
+            .add_message::<News>()
             .add_message::<Touched>()
             .add_systems(
                 FixedUpdate,
                 (
-                    (give_ears, hit, touch, brake, shout),
+                    give_ears,
+                    (hit, touch, brake, roar, shout, call_for_help),
                     listen,
                     // Whoever reacts moves after this.
                     bark,
                 )
                     .chain()
-                    // `drive` forgets how fast the bike came at an obstacle.
+                    // Both forget how fast the bike came at an obstacle.
+                    .before(knock::hit)
                     .before(bike::drive)
                     .before(crossing::cross),
             );
@@ -149,83 +151,6 @@ fn give_ears(mut commands: Commands, new: Query<New, JustCame>) {
         if let Some(hearer) = hearer {
             commands.entity(body).try_insert(Hears::new(hearer, body.to_bits()));
         }
-    }
-}
-
-type Rider = (Entity, &'static Transform, &'static Driven);
-
-/// The player's bike hits something else than a bike. Only the loudest hit of one moment sounds.
-fn hit(
-    time: Res<Time>,
-    bike: Option<Single<Rider, With<Bike>>>,
-    touches: Touches,
-    mut smashed: MessageReader<Smashed>,
-    mut quiet: Local<f32>,
-    mut clashes: MessageWriter<Clash>,
-) {
-    let Some(bike) = bike else { return };
-    let (bike, place, came) = *bike;
-    *quiet -= time.delta_secs();
-    let clash =
-        |other, closing| Clash { at: place.translation, one: Obstacle::Bike, other, closing };
-    let gone = smashed.read().map(|it| clash(it.obstacle, it.closing));
-    let there = touches
-        .of(bike, came.0)
-        // Two bikes have their own message, and the road is no obstacle.
-        .filter(|it| !matches!(it.obstacle, Obstacle::Bike | Obstacle::Road))
-        .map(|it| clash(it.obstacle, it.comes));
-    let loudest = gone
-        .chain(there)
-        .map(|clash| (clash, clash.crash().loudness()))
-        .filter(|(_, loudness)| *loudness > 0.0)
-        .max_by(|one, other| one.1.total_cmp(&other.1));
-    if let Some((clash, _)) = loudest {
-        if *quiet <= 0.0 {
-            clashes.write(clash);
-        }
-        *quiet = ONE_HIT;
-    }
-}
-
-/// Any two bikes hit each other.
-fn touch(mut touched: MessageReader<Touched>, mut clashes: MessageWriter<Clash>) {
-    clashes.write_batch(touched.read().map(|touch| Clash {
-        at: touch.at,
-        one: Obstacle::Bike,
-        other: Obstacle::Bike,
-        closing: touch.closing,
-    }));
-}
-
-/// The tyres slide once each time the player brakes hard.
-fn brake(
-    controls: Option<Res<Controls>>,
-    bike: Option<Single<(&Transform, &LinearVelocity), With<Bike>>>,
-    mut braked: Local<bool>,
-    mut noises: MessageWriter<Noise>,
-) {
-    let (Some(controls), Some(bike)) = (controls, bike) else { return };
-    let brakes = controls.throttle < -0.5;
-    let first = brakes && !std::mem::replace(&mut *braked, brakes);
-    let (place, velocity) = *bike;
-    let speed = velocity.dot(bike::heading(place));
-    if first && speed > SKIDS_FROM {
-        noises.write(Noise { source: Source::Skid, at: place.translation, loudness: skid(speed) });
-    }
-}
-
-/// Someone shouts beside the bike: whoever jumped away from it, and the driver when a client runs
-/// away with the fare or a bandit takes the cash.
-fn shout(
-    bike: Option<Single<&Transform, With<Bike>>>,
-    runners: Query<(), Added<Runner>>,
-    mut robbed: MessageReader<Robbed>,
-    mut scared: MessageReader<Scared>,
-    mut noises: MessageWriter<Noise>,
-) {
-    let shouts = robbed.read().count() + scared.read().count() + runners.iter().count();
-    if let Some(bike) = bike.filter(|_| shouts > 0) {
-        noises.write(Noise { source: Source::Shout, at: bike.translation, loudness: SHOUT });
     }
 }
 

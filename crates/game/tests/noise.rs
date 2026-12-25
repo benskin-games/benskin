@@ -78,7 +78,7 @@ fn reactions<T: Component>(app: &mut App) -> Vec<Option<Reaction>> {
 }
 
 #[test]
-fn a_crash_frightens_those_near_it_and_only_turns_the_heads_of_those_far_away() {
+fn a_crash_draws_those_near_it_and_only_turns_the_heads_of_those_far_away() {
     let mut app = street();
     let shape = shape(&app);
     for z in [-10.0, -70.0] {
@@ -96,7 +96,7 @@ fn a_crash_frightens_those_near_it_and_only_turns_the_heads_of_those_far_away() 
         there.next().and_then(|it| it.1.0.alert()).map(|it| it.reaction)
     };
     let mut reaction = reaction;
-    assert_eq!(reaction(true), Some(Reaction::Flees));
+    assert_eq!(reaction(true), Some(Reaction::Comes));
     assert_eq!(reaction(false), Some(Reaction::Looks));
 }
 
@@ -190,4 +190,14 @@ fn a_faster_bike_makes_a_louder_and_another_noise_at_the_same_wall() {
 fn one_hit_makes_one_noise_even_when_the_driver_never_lets_go() {
     let clashes = into_a_wall(0.25);
     assert!((1..=3).contains(&clashes.len()), "{clashes:?}");
+}
+
+#[test]
+fn an_engine_that_roars_out_of_nowhere_makes_one_noise() {
+    let mut app = street();
+    run(&mut app, 3 * STEPS_PER_SECOND);
+    app.insert_resource(Controls { throttle: 1.0, steer: 0.0 });
+    run(&mut app, STEPS_PER_SECOND);
+    let noises = &app.world().resource::<Made>().noises;
+    assert_eq!(noises.iter().filter(|noise| noise.source == Source::Engine).count(), 1);
 }

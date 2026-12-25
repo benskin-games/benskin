@@ -16,6 +16,7 @@ use crate::{
     ground_look::{self, surface_color},
     hazard::{self, Goat},
     look::{Captured, Device, Look as CameraLook, LookInput, LookSettings},
+    onlookers::Watches,
     photo,
     riders::TaxiLook,
     runaway::Runner,
@@ -83,6 +84,7 @@ impl Plugin for ViewPlugin {
             .register_required_components::<Goat, TransformInterpolation>()
             .register_required_components::<HitAt, TransformInterpolation>()
             .register_required_components::<Runner, TransformInterpolation>()
+            .register_required_components::<Watches, TransformInterpolation>()
             .register_required_components::<WalksHome, TransformInterpolation>()
             .register_required_components::<TaxiLook, TransformInterpolation>();
         let world = app.world_mut();

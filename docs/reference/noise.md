@@ -7,16 +7,24 @@ doubles. Nobody further than 90 m reacts.
 
 ## What makes a noise
 
-| Noise | Loudness |
-|---|---|
-| Quick press on the horn | 104 |
-| Long press on the horn | 110 |
-| Tyres that slide | 90 at 6 m/s, 97 at 14 m/s |
-| Dog that barks | 100 |
-| Someone who shouts: they jumped away from the bike, a client ran off with the fare, or a bandit took the cash | 94 |
-| Crash | From the weight and the speed, see below |
+Each kind of noise means something else, so people answer each one in their own way. A louder noise of
+the same kind makes a stronger and longer reaction.
 
-The rain, the wind, the radio of a bar and the engine are part of the street: nobody reacts to them.
+| Noise | Loudness | People on foot |
+|---|---|---|
+| Crash | From the weight and the speed, see below | Want to see, understand and help |
+| Someone calls for help: a client ran off with the fare, a bandit took the cash, or a thief rides off on the bike | 100 | Want to see and help |
+| Dog that barks | 100 | Run away |
+| Engine that roars after a calm moment | 92 | Turn their head |
+| Someone who calls a moto-taxi | 88 | Turn their head |
+| Horn | 104 for a quick press, 110 for a long one | Are annoyed: they shake their head and throw an arm up |
+| Wheel in a puddle | 72 at 3 m/s, 85 at 14 m/s | Are annoyed when it is near |
+| Tyres that slide | 90 at 6 m/s, 97 at 14 m/s | Get a fright |
+| Glass or a part of the bike that breaks | 95 | Get a fright |
+| Someone who jumped away from the bike and shouts | 94 | Get a fright |
+
+The rain, the wind, the radio of a bar and an engine that runs evenly are part of the street: nobody
+reacts to them.
 
 ## A crash
 
@@ -52,31 +60,46 @@ A heavy crash sounds deeper than a light one.
 A noise must be 8 dB louder than the street. The street has 62 dB by day, 45 dB at night and 66 dB in
 the rain, so everyone hears further at night.
 
-| Who | Looks | Starts from | Flees from |
+| Who | Hears | Does | From |
 |---|---|---|---|
-| Grown-up on foot | Turns the head and the back | 84 dB | 104 dB |
-| Child | The same | 82 | 98 |
-| Rider, car driver | A rider turns the head | 90 | 106 |
-| Dog | Turns to it | 84 | 100 |
-| Goat | Turns to it | 80 | 92 |
-| Zebu | Turns the head | 86 | 98 |
-| Hen, chick, duck | Turns the head | 76 | 86 |
-| Cat | Turns to it | 76 | 84 |
-| Egret | Turns to it | 72 | 80 |
-| Donkey | Turns to it | 84 | 96 |
-| Camel | Turns to it | 88 | 102 |
-| Pig | Turns the head | 82 | 92 |
+| Grown-up on foot | Crash | Comes | 84 dB |
+| | Call for help | Comes | 74 |
+| | Dog | Flees | 82 |
+| | Horn | Grumbles | 84 |
+| | Puddle | Grumbles | 70 |
+| | Skid, breaking part, shout | Starts | 84 |
+| | Engine, call for a moto-taxi | Only looks | |
+| Child | Dog | Flees | 76 |
+| | Puddle | Grumbles | 70 |
+| | Horn | Starts | 88 |
+| | Engine, call for a moto-taxi | Only looks | |
+| | Anything else | Starts, and stays back | 82 |
+| Rider, car driver | Crash, skid | Starts | 90 |
 
-| Who | When they start | When they flee |
+A weaker noise only makes them look. Animals do not ask what a noise means. Only its loudness counts:
+
+| Animal | Starts from | Flees from |
+|---|---|---|
+| Dog | 84 dB | 100 dB |
+| Goat | 80 | 92 |
+| Zebu | 86 | 98 |
+| Hen, chick, duck | 76 | 86 |
+| Cat | 76 | 84 |
+| Egret | 72 | 80 |
+| Donkey | 84 | 96 |
+| Camel | 88 | 102 |
+| Pig | 82 | 92 |
+
+| Who | When they start, or come | When they flee |
 |---|---|---|
 | Anyone on foot | Ducks | Looks back once |
-| With free hands, after a crash | Puts both hands on the head | |
-| About to cross | Waits beside the road | Waits longer |
+| With free hands, after a crash | Puts both hands on the head for some seconds | |
+| About to cross | Waits beside the road and looks | Runs away from the dog |
 | On the road | Stands still for 0.7 s | Hurries to the other side |
 | With a handcart on the road | Stands still for 0.7 s | The same: it is too heavy |
-| On the way home | Stands still for 0.7 s | Runs to the door |
-| Stall owner, after a crash | Throws her arms up | The same |
-| Other rider, car driver, after a crash or a skid | Goes at half speed for some seconds | The same |
+| On the way home | Stands still for 0.7 s, then walks slowly and looks | Runs to the door |
+| Stall owner, after a crash | Throws her arms up | |
+| Other rider, car driver, after a crash or a skid | Goes at half speed for some seconds | |
 | Dog, goat or hen with a temper | A dog barks | Gives up the chase and runs away |
 | Animal that drinks | Stops and leaves | Leaves |
 | Cat, duck, egret, donkey, camel | Stops and looks | Runs to its furthest place |
@@ -84,9 +107,44 @@ the rain, so everyone hears further at night.
 
 - A louder noise makes the reaction longer. Two people never react at the same moment.
 - A stronger reaction goes on when a weaker noise comes.
-- Everyone gets used to horns and barks: each one seems 4 dB weaker, down to 16 dB. It takes 8 s to
-  forget one. Nobody gets used to a crash.
-- A horn is nothing special for a grown-up: it seems 10 dB weaker. Riders answer it in their own way.
+- A horn seems 4 dB weaker to an animal, and a voice or an engine 6 dB. A bark seems 14 dB weaker, but
+  only 6 dB to a dog.
+- Animals get used to horns, barks and engines: each one seems 4 dB weaker, down to 16 dB. It takes
+  8 s to forget one. Nobody gets used to a crash.
+- Riders answer a horn in their own way.
+
+## Who comes out to see
+
+People run out of the nearest doors, within 34 m. The rule is in `crates/sim/src/onlookers.rs`.
+
+| What happened | How many come |
+|---|---|
+| Scrape or knock | Nobody |
+| Crunch, or a call for help | Half of the most |
+| Smash | The most |
+
+| Level of quality | The most by day | At night |
+|---|---|---|
+| Least, light | 2 | 1 |
+| Medium | 3 | 2 |
+| Strong, full | 5 | 3 |
+
+- The first one comes right up to it and bends down to help. The others stand beside the road, 3 to 7 m
+  away.
+- They stay for 9 to 17 s, and go back to their own door.
+- They leave sooner when the player rides on, and at once when a dog barks near them.
+
+## Noises that the game does not have yet
+
+| Noise | Loudness | What people would do |
+|---|---|---|
+| Thunder | Up to 120 close by | Start, and look for a roof |
+| Horns of cars and other riders | 104 to 110 | Be annoyed |
+| Whistle of the police | Not measured | Look, and riders stop |
+| Megaphone, or music that starts | Not measured | Look, and some come |
+| Generator that starts | Not measured | Look once |
+| Goat, hen or zebu that cries out | Not measured | Look |
+| Burst tyre | Not measured | Start, as for a shot |
 
 ## Where the numbers come from
 
@@ -94,12 +152,16 @@ the rain, so everyone hears further at night.
 |---|---|
 | Mammals react above about 90 dB, and get used to a noise that comes back | [Penn State](https://noisequest.vmhost.psu.edu/noiseeffects-domesticanimals.html) |
 | The startle needs a sudden noise of about 80 dB or more | [Startle response](https://en.wikipedia.org/wiki/Startle_response) |
+| People turn to a noise that is new, start at one that is sudden and loud, and prepare to flee from one that means danger | [Orienting response](https://en.wikipedia.org/wiki/Orienting_response) |
+| In Cameroon, few of the injured get care where the accident happened, and those whom people there helped lived more often | [BMC Emergency Medicine, 2024](https://doaj.org/article/1f1926cd347b49558f3ac74dbe49d007) |
+| Horns add 2 to 5 dB to the noise of a city street | [Study in Nagpur](https://pmc.ncbi.nlm.nih.gov/articles/PMC4334595) |
 | The horn of a motorbike has about 90 dB, and a busy street in Dhaka 95 dB | [The Daily Star](https://www.thedailystar.net/opinion/views/news/how-quiet-dhakas-horn-habit-3927661) |
 
 These are estimates, not measures:
 
 - the loudness of a crash: we found no measure of it for each speed
-- the limits of each animal
+- the limits of each animal, and of each kind of noise for people
+- how many people come, and how long they stay
 - the loudness of a street in Douala or Yaoundé. The game takes a quieter one than Dhaka, or nobody
   would hear anything
 
@@ -107,9 +169,10 @@ These are estimates, not measures:
 
 | File in `crates/game/src` | Does |
 |---|---|
-| `play/noise.rs` | Collects the noises and lets everyone hear them |
+| `play/noise.rs`, `play/noise/bike_noises.rs` | Collect the noises and let everyone hear them |
+| `play/onlookers.rs`, `show/onlookers_view.rs` | Bring people out of the houses, and show them |
 | `play/crossing.rs`, `play/chase.rs`, `play/hazard.rs` and others | Move whoever reacts |
-| `show/startle.rs` | Turns heads, and puts hands on them |
+| `show/startle.rs` | Turns heads, puts hands on them, and throws an arm up at a horn |
 | `show/sound/ride.rs` | Plays each crash |
 
 Anything new that hits something writes a `Clash`: where, what, and how fast. The rest follows.

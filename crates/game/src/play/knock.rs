@@ -85,7 +85,7 @@ type Rides = (With<Bike>, Without<Knocked>, Without<OnStand>);
 
 /// The worst of what the bike hits at one moment knocks it. Things that give way have their own
 /// rules: other bikes, benches, and animals that jump aside. The bike rides over a bump.
-fn hit(
+pub(crate) fn hit(
     mut commands: Commands,
     bike: Option<Single<(Entity, &Transform, &Driven), Rides>>,
     clients: Query<(), With<Client>>,

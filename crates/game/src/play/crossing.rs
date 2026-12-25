@@ -242,7 +242,7 @@ pub(crate) fn cross(
         party.walks_on(here);
         if let Some(alert) = noise::begins(ids.iter().filter_map(|&id| ears.get(id).ok()), seconds)
         {
-            party.hears(alert.reaction, alert.left);
+            party.hears(alert.reaction, alert.at.0, alert.left);
         }
         // Asphalt may end between a bike and the party: the worst of both counts.
         let grip = |place: &Transform| ground.grip(place.translation).min(here);

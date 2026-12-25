@@ -325,11 +325,11 @@ fn a_noise_stops_those_on_the_road_for_a_moment_and_a_louder_one_makes_them_run(
     let kind = Kind::Walker;
     let calm = goes(&mut on_the_road(kind), 0.6);
     let mut starts = on_the_road(kind);
-    starts.hears(Reaction::Starts, 2.6);
+    starts.hears(Reaction::Starts, 0.0, 2.6);
     assert!(goes(&mut starts, 0.6) < 0.05);
     assert!(goes(&mut starts, 0.6) > 0.5 * calm, "they go on after it");
     let mut flees = on_the_road(kind);
-    flees.hears(Reaction::Flees, 5.0);
+    flees.hears(Reaction::Flees, 0.0, 5.0);
     let fled = goes(&mut flees, 0.6);
     assert!(fled > 1.5 * calm, "{fled} and not {calm}");
 }
@@ -339,10 +339,23 @@ fn nobody_steps_on_the_road_while_a_noise_keeps_them() {
     for kind in Kind::ALL {
         let mut party = Party::new(kind, 5);
         let keeps = |party: &mut Party| {
-            party.hears(Reaction::Starts, 3.0);
+            party.hears(Reaction::Starts, 0.0, 3.0);
             party.step(&[], STEP);
             party.members().iter().all(|it| !it.is_on_the_road())
         };
         assert!((0..64 * 60).all(|_| keeps(&mut party)), "{kind:?}");
     }
+}
+
+#[test]
+fn people_who_wait_run_from_a_dog_on_their_side_and_let_one_on_the_other_side_be() {
+    let crosses = |here: f32| {
+        let mut party = Party::new(Kind::Walker, 5);
+        party.step(&[], STEP);
+        let side = party.members()[0].across.signum();
+        party.hears(Reaction::Flees, here * side * 6.0, 5.0);
+        goes(&mut party, 4.0)
+    };
+    assert!(crosses(1.0) > 3.0, "{}", crosses(1.0));
+    assert!(crosses(-1.0) < 0.1);
 }

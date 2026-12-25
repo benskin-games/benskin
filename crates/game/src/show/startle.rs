@@ -29,9 +29,17 @@ const RAISES: f32 = 0.3;
 const LOOKS_BACK: f32 = 0.7;
 /// The hands go to the head after this long, in seconds.
 const UNDERSTANDS: f32 = 0.35;
+/// Then they come down again after this long.
+const CALMS_DOWN: f32 = 3.5;
+/// Someone who is annoyed throws an arm up between these moments, in seconds, and shakes their head
+/// this far to each side, in radians, this fast.
+const COMPLAINS: (f32, f32) = (0.3, 1.3);
+const SHAKES: (f32, f32) = (0.3, 11.0);
 /// Where the upper and the lower left arm point while the hand is on the head, for someone who
 /// looks towards `z`.
 const ON_THE_HEAD: [Vec3; 2] = [Vec3::new(0.75, 0.6, 0.28), Vec3::new(-0.78, 0.62, -0.05)];
+/// The same for the arm that is thrown up at a horn, with an open hand.
+const THROWN_UP: [Vec3; 2] = [Vec3::new(0.45, 0.1, 0.8), Vec3::new(0.3, 0.85, 0.45)];
 
 /// The bones that show a reaction, and how far each one is on its way.
 #[derive(Component, Debug, Clone, Copy)]
@@ -44,6 +52,8 @@ struct Startled {
     turned: f32,
     /// How far the hands are on their way to the head, from 0 to 1.
     hands: f32,
+    /// How far one arm is on its way up, from 0 to 1.
+    complains: f32,
 }
 
 /// Shows who heard a noise.
@@ -85,7 +95,13 @@ fn find_the_bones(
             Some([bone(&[&format!("{side}Arm")])?, bone(&[&format!("{side}ForeArm")])?])
         };
         let arms = kind.has_free_hands().then(|| Some([arm("Left")?, arm("Right")?])).flatten();
-        commands.entity(model).try_insert(Startled { bones, arms, turned: 0.0, hands: 0.0 });
+        commands.entity(model).try_insert(Startled {
+            bones,
+            arms,
+            turned: 0.0,
+            hands: 0.0,
+            complains: 0.0,
+        });
     }
 }
 
@@ -108,7 +124,14 @@ fn looks(alert: &Alert) -> bool {
 
 /// Whether they put their hands on their head.
 fn despairs(alert: &Alert) -> bool {
-    alert.source == Source::Crash && alert.reaction == Reaction::Starts && alert.since > UNDERSTANDS
+    alert.source == Source::Crash
+        && matches!(alert.reaction, Reaction::Starts | Reaction::Comes)
+        && (UNDERSTANDS..CALMS_DOWN).contains(&alert.since)
+}
+
+/// Whether they throw an arm up and shake their head, because a noise annoys them.
+fn complains(alert: &Alert) -> bool {
+    alert.reaction == Reaction::Grumbles && (COMPLAINS.0..COMPLAINS.1).contains(&alert.since)
 }
 
 fn react(
@@ -126,12 +149,18 @@ fn react(
         let alert = hears.0.alert().filter(|_| !is_busy);
         let wanted = alert.filter(looks).map_or(0.0, |alert| {
             let there = Vec3::new(alert.at.0, 0.0, alert.at.1) - place.translation();
-            turn_to(place.rotation().inverse() * there.with_y(0.0))
+            let shakes =
+                if complains(&alert) { SHAKES.0 * (SHAKES.1 * alert.since).sin() } else { 0.0 };
+            turn_to(place.rotation().inverse() * there.with_y(0.0)) + shakes
         });
         let hands = if alert.is_some_and(|alert| despairs(&alert)) { 1.0 } else { 0.0 };
+        let complains = if alert.is_some_and(|alert| complains(&alert)) { 1.0 } else { 0.0 };
+        startled.complains += (complains - startled.complains) * near(REACHES);
         startled.turned += (wanted - startled.turned) * near(TURNS);
         startled.hands += (hands - startled.hands) * near(REACHES);
-        let is_still = startled.turned.abs() < 0.01 && startled.hands < 0.01 && alert.is_none();
+        let is_still = startled.turned.abs() < 0.01
+            && startled.hands.max(startled.complains) < 0.01
+            && alert.is_none();
         if is_still || !visible.get() {
             continue;
         }
@@ -160,16 +189,24 @@ fn react(
             let nod = if Some(at) == first { nod } else { Quat::IDENTITY };
             turn(bone, &|now| aside * nod * now);
         }
-        let Some(arms) = startled.arms.filter(|_| startled.hands > 0.01) else { continue };
+        let Some(arms) = startled.arms else { continue };
         // The arms go with the back.
         let back = Quat::from_rotation_y(startled.turned * SHARES[0] / whole);
         for (arm, side) in arms.into_iter().zip([1.0, -1.0]) {
-            for (bone, way) in arm.into_iter().zip(ON_THE_HEAD) {
+            let (pose, share) = if side < 0.0 && startled.complains > startled.hands {
+                (THROWN_UP, startled.complains)
+            } else {
+                (ON_THE_HEAD, startled.hands)
+            };
+            if share < 0.01 {
+                continue;
+            }
+            for (bone, way) in arm.into_iter().zip(pose) {
                 let way = back * (way * Vec3::new(side, 1.0, 1.0)).normalize();
                 turn(bone, &|now| {
                     // Each bone lies along its own `y`.
                     let there = Quat::from_rotation_arc(now * Vec3::Y, way);
-                    Quat::IDENTITY.slerp(there, startled.hands) * now
+                    Quat::IDENTITY.slerp(there, share) * now
                 });
             }
         }
@@ -203,5 +240,13 @@ mod tests {
         assert!(looks(&alert(Reaction::Flees, 0.2)) && !looks(&alert(Reaction::Flees, 1.0)));
         assert!(looks(&alert(Reaction::Starts, 1.0)) && despairs(&alert(Reaction::Starts, 1.0)));
         assert!(!despairs(&alert(Reaction::Looks, 1.0)));
+    }
+
+    #[test]
+    fn a_horn_makes_people_complain_for_a_moment_and_nobody_flinches() {
+        let annoyed = |since| alert(Reaction::Grumbles, since);
+        assert!(!complains(&annoyed(0.0)) && complains(&annoyed(0.8)) && !complains(&annoyed(2.0)));
+        assert_eq!(flinch(&annoyed(FLINCH / 2.0)), 0.0);
+        assert!(!despairs(&annoyed(0.8)));
     }
 }

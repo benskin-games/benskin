@@ -1,14 +1,16 @@
 //! How loud a noise is, and who hears it. Free of any engine.
 //!
 //! Loudness is in decibels, one metre away. Twice as far, a noise is 6 decibels weaker. What someone
-//! then does is in [`ears`]. The numbers and their sources are in `docs/reference/noise.md`.
+//! then does is in [`answers`]. The numbers and their sources are in `docs/reference/noise.md`.
 
 use crate::{crash::Obstacle, shock};
 
+mod answers;
 mod ears;
 mod who;
 
-pub use ears::{Alert, Ears, Hearer, Reaction};
+pub use answers::{Hearer, Reaction};
+pub use ears::{Alert, Ears};
 
 /// Nobody further away than this reacts to any noise, in metres.
 pub const FARTHEST: f32 = 90.0;
@@ -39,21 +41,45 @@ pub enum Source {
     Skid,
     /// A dog barks.
     Bark,
-    /// Someone shouts.
+    /// Someone shouts with fright.
     Shout,
+    /// Someone calls for help against a thief.
+    Robbery,
+    /// Someone calls a moto-taxi.
+    Call,
+    /// An engine roars out of nowhere.
+    Engine,
+    /// Glass or a part of a bike breaks.
+    Breaks,
+    /// A wheel goes fast through a puddle.
+    Splash,
 }
 
 /// A quick press on a horn, and a long one.
 pub const HORN: (f32, f32) = (104.0, 110.0);
 /// A dog.
 pub const BARK: f32 = 100.0;
-/// Someone who calls for help.
+/// Someone who shouts with fright.
 pub const SHOUT: f32 = 94.0;
+/// Someone who calls for help against a thief.
+pub const ROBBERY: f32 = 100.0;
+/// Someone who calls a moto-taxi.
+pub const CALL: f32 = 88.0;
+/// An engine that roars from idle to full.
+pub const ENGINE: f32 = 92.0;
+/// Glass or a part of a bike that breaks.
+pub const BREAKS: f32 = 95.0;
 
 /// Loudness of tyres that start to slide at this speed.
 #[must_use]
 pub fn skid(speed: f32) -> f32 {
     74.0 + 20.0 * speed.abs().max(1.0).log10()
+}
+
+/// Loudness of a wheel that goes through a puddle at this speed.
+#[must_use]
+pub fn splash(speed: f32) -> f32 {
+    62.0 + 20.0 * speed.abs().max(1.0).log10()
 }
 
 /// Two things that hit each other.

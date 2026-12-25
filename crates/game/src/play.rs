@@ -20,6 +20,7 @@ pub mod look;
 pub mod noise;
 pub mod on_foot;
 pub(crate) mod one_thread;
+pub mod onlookers;
 pub mod parts;
 pub mod pieces;
 pub(crate) mod places;

@@ -28,6 +28,7 @@ pub(crate) mod mirror_copies;
 pub mod money_plate;
 pub mod officers;
 pub mod on_foot_view;
+pub mod onlookers_view;
 pub mod parts_view;
 pub mod passenger_view;
 pub(crate) mod patch;

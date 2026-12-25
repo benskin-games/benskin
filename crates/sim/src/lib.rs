@@ -21,6 +21,7 @@ mod layout;
 pub mod map;
 pub mod noise;
 pub mod on_foot;
+pub mod onlookers;
 pub mod pair;
 pub mod parts;
 pub mod passenger;

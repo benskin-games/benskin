@@ -144,7 +144,7 @@ impl Visitor {
     /// It heard a noise. One at the water stands up and leaves, and one on its way runs from the
     /// loudest noises.
     pub fn hears(&mut self, reaction: Reaction) {
-        if reaction == Reaction::Looks {
+        if reaction < Reaction::Starts {
             return;
         }
         self.phase = match self.phase {

@@ -68,7 +68,12 @@ fn the_harder_the_noise_the_stronger_the_reaction() {
         let reactions: Vec<_> = reactions.collect();
         assert!(reactions.is_sorted(), "{hearer:?}");
         assert_eq!(reactions.first(), Some(&None));
-        assert_eq!(reactions.last(), Some(&Some(Reaction::Flees)));
+        let most = match hearer {
+            Hearer::Person => Reaction::Comes,
+            Hearer::Child | Hearer::Driver => Reaction::Starts,
+            _ => Reaction::Flees,
+        };
+        assert_eq!(reactions.last(), Some(&Some(most)));
     }
 }
 
@@ -76,12 +81,13 @@ fn the_harder_the_noise_the_stronger_the_reaction() {
 fn a_harder_noise_reaches_further_and_lasts_longer() {
     let smash = |closing| {
         let noise = (Source::Crash, crash(Obstacle::Bike, Obstacle::Wall, closing).loudness());
-        [Reaction::Starts, Reaction::Flees].map(|least| reach(Hearer::Person, noise, least))
+        [(Hearer::Person, Reaction::Comes), (Hearer::Goat, Reaction::Flees)]
+            .map(|(hearer, least)| reach(hearer, noise, least))
     };
     let ([touch, _], [slow, run_slow], [fast, run_fast]) =
         (smash(1.0), smash(5.0), smash(TOP_SPEED));
     assert!(touch < 3.0 && slow > 8.0 && fast > 2.0 * slow, "{touch}, {slow}, {fast}");
-    assert!(run_slow < 3.0 && run_fast > 3.0, "{run_slow}, {run_fast}");
+    assert!(run_fast > 2.0 * run_slow, "{run_slow}, {run_fast}");
     let lasts = |loudness| {
         let mut ears = Ears::new(Hearer::Person, 1);
         ears.hear((Source::Crash, loudness), (5.0, 0.0), 5.0, CALM_DAY);
@@ -95,8 +101,8 @@ fn a_horn_frightens_a_goat_and_only_annoys_a_grown_up() {
     let (short, long) = HORN;
     assert!(reach(Hearer::Goat, (Source::Horn, long), Reaction::Flees) >= 4.0);
     assert!(reach(Hearer::Dog, (Source::Horn, long), Reaction::Flees) >= 1.0);
-    assert_eq!(reach(Hearer::Person, (Source::Horn, long), Reaction::Flees), 0.0);
-    assert!((1.0..6.0).contains(&reach(Hearer::Person, (Source::Horn, short), Reaction::Starts)));
+    assert_eq!(reaction(Hearer::Person, (Source::Horn, long), 1.0), Some(Reaction::Grumbles));
+    assert!(reach(Hearer::Person, (Source::Horn, short), Reaction::Grumbles) >= 8.0);
     assert!(reach(Hearer::Person, (Source::Horn, short), Reaction::Looks) > 12.0);
     assert_eq!(reach(Hearer::Driver, (Source::Horn, long), Reaction::Looks), 0.0);
 }
@@ -169,7 +175,7 @@ fn two_people_do_not_react_at_the_same_moment() {
 }
 
 #[test]
-fn someone_who_walks_stops_first_and_goes_on_or_runs_at_once() {
+fn someone_who_walks_stops_first_and_lingers() {
     let paces = |loudness| {
         let mut ears = Ears::new(Hearer::Person, 1);
         ears.hear((Source::Crash, loudness), (2.0, 0.0), 2.0, CALM_DAY);
@@ -179,9 +185,39 @@ fn someone_who_walks_stops_first_and_goes_on_or_runs_at_once() {
         paces
     };
     assert_eq!(paces(80.0), [1.0]);
-    assert_eq!(paces(100.0), [1.0, 0.0, 1.0]);
-    let runs = paces(125.0);
-    assert!(runs.len() == 3 && runs[1] > 1.5, "{runs:?}");
+    assert_eq!(paces(100.0), [1.0, 0.0, 0.3, 1.0], "they stop, linger and go on");
+}
+
+#[test]
+fn each_kind_of_noise_means_something_else_to_people() {
+    let near = |hearer, source, loudness| reaction(hearer, (source, loudness), 4.0);
+    let person = |source, loudness| near(Hearer::Person, source, loudness);
+    assert_eq!(person(Source::Crash, 118.0), Some(Reaction::Comes));
+    assert_eq!(person(Source::Robbery, ROBBERY), Some(Reaction::Comes));
+    assert_eq!(person(Source::Bark, BARK), Some(Reaction::Flees));
+    assert_eq!(person(Source::Engine, ENGINE), Some(Reaction::Looks));
+    assert_eq!(person(Source::Call, CALL), Some(Reaction::Looks));
+    assert_eq!(person(Source::Horn, HORN.0), Some(Reaction::Grumbles));
+    assert_eq!(person(Source::Splash, splash(TOP_SPEED)), Some(Reaction::Grumbles));
+    assert_eq!(person(Source::Skid, skid(TOP_SPEED)), Some(Reaction::Starts));
+    assert_eq!(near(Hearer::Child, Source::Crash, 118.0), Some(Reaction::Starts));
+}
+
+#[test]
+fn a_child_runs_from_a_dog_that_is_further_away() {
+    let bark = (Source::Bark, BARK);
+    let [person, child] =
+        [Hearer::Person, Hearer::Child].map(|it| reach(it, bark, Reaction::Flees));
+    assert!(person >= 5.0 && child > 1.5 * person, "{person}, {child}");
+}
+
+#[test]
+fn someone_runs_from_a_dog_even_while_they_look_at_a_crash() {
+    let mut ears = Ears::new(Hearer::Person, 1);
+    ears.hear((Source::Crash, 118.0), (4.0, 0.0), 4.0, CALM_DAY);
+    ears.hear((Source::Bark, BARK), (3.0, 0.0), 3.0, CALM_DAY);
+    (0..64).for_each(|_| ears.step(STEP));
+    assert!(ears.pace() > 1.5);
 }
 
 #[test]

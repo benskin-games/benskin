@@ -149,17 +149,25 @@ impl Party {
         self.members.iter_mut().for_each(|member| member.hurry = FLEES);
     }
 
-    /// One of them heard a noise, and does this for so many `seconds`. Nobody steps on the road
-    /// then. Those who are on it stop when they start, and hurry to the other side when they flee.
-    /// A cart is too heavy to hurry.
-    pub fn hears(&mut self, reaction: Reaction, seconds: f32) {
-        if reaction == Reaction::Looks {
+    /// One of them heard a noise from this place across the road, and does this for so many
+    /// `seconds`. Nobody steps on the road then. Those who are on it stop when they start, and hurry
+    /// to the other side when they flee. A cart is too heavy to hurry.
+    ///
+    /// People who wait run to the other side from what is on their own.
+    pub fn hears(&mut self, reaction: Reaction, across: f32, seconds: f32) {
+        if reaction < Reaction::Starts {
             return;
         }
+        let is_here = across * self.side > 0.0;
         match self.phase {
+            Phase::Rests(_) | Phase::Shows(_)
+                if reaction == Reaction::Flees && self.kind.has_people() && is_here =>
+            {
+                self.flee();
+            }
             Phase::Rests(left) => self.phase = Phase::Rests(left.max(seconds)),
             Phase::Shows(_) => self.phase = Phase::Rests(seconds),
-            Phase::Crosses(_) if reaction == Reaction::Starts || self.kind == Kind::Handcart => {
+            Phase::Crosses(_) if reaction < Reaction::Flees || self.kind == Kind::Handcart => {
                 self.frozen = FREEZES;
             }
             Phase::Crosses(_) => {

@@ -61,6 +61,11 @@ impl WalksHome {
 pub(crate) struct WaysHome(Ways);
 
 impl WaysHome {
+    /// All the ways of the town.
+    pub(crate) fn ways(&self) -> &Ways {
+        &self.0
+    }
+
     /// The way from the best of the places `from` to the door nearest to `near`.
     pub(crate) fn walk(
         &self,

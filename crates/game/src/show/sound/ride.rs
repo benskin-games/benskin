@@ -5,7 +5,7 @@ use benskin_sim::{
     chase::Beast,
     comfort::Mood,
     map::{HALF_WIDTH, Map},
-    noise::{BARK, Blow, Crash, Source},
+    noise::{self, BARK, Blow, CALL, Crash, Source},
     pair::has_a_free_seat,
     parts::Part,
     riding::TOP_SPEED,
@@ -101,16 +101,19 @@ fn hits(
 }
 
 fn splash(
-    bike: Single<(Entity, &LinearVelocity), With<Bike>>,
+    bike: Single<(Entity, &Transform, &LinearVelocity), With<Bike>>,
     puddles: Query<&CollidingEntities, With<Puddle>>,
     mut wet: Local<bool>,
     mut heard: MessageWriter<Heard>,
+    mut noises: MessageWriter<Noise>,
 ) {
-    let (bike, velocity) = *bike;
+    let (bike, place, velocity) = *bike;
     let was_wet = std::mem::replace(&mut *wet, puddles.iter().any(|puddle| puddle.contains(&bike)));
     let speed = velocity.length();
     if *wet && !was_wet && speed > SPLASHES_FROM {
         heard.write(Heard::here(Sound::Splash).with_strength(speed / TOP_SPEED));
+        let loudness = noise::splash(speed);
+        noises.write(Noise { source: Source::Splash, at: place.translation, loudness });
     }
 }
 
@@ -139,8 +142,15 @@ fn noises(mut noises: MessageReader<Noise>, mut heard: MessageWriter<Heard>) {
                     .with_strength(strength(noise.loudness, LOUDEST_SKID)),
             ),
             Source::Bark => Some(Heard::from(Sound::DogBark, noise.at)),
-            // The horn and the voices play their own files.
-            Source::Horn | Source::Crash | Source::Shout => None,
+            // The horn, the voices, the engine and the puddles play their own files.
+            Source::Horn
+            | Source::Crash
+            | Source::Shout
+            | Source::Robbery
+            | Source::Call
+            | Source::Engine
+            | Source::Breaks
+            | Source::Splash => None,
         }
     }));
 }
@@ -222,6 +232,7 @@ fn calls(
     waiting: Query<(Entity, &Waving, &Transform), Without<Bike>>,
     mut called: Local<Option<Entity>>,
     mut heard: MessageWriter<Heard>,
+    mut noises: MessageWriter<Noise>,
 ) {
     let near = |place: &Transform| place.translation.distance(bike.translation) < CALLS_FROM;
     let caller = waiting.iter().find(|(_, waving, place)| waving.waits() && near(place));
@@ -231,6 +242,7 @@ fn calls(
     };
     if has_a_free_seat(seated.iter().count()) && called.replace(who) != Some(who) {
         heard.write(Heard::from(Sound::ShoutHey, place.translation));
+        noises.write(Noise { source: Source::Call, at: place.translation, loudness: CALL });
     }
 }
 
