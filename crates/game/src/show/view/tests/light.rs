@@ -7,9 +7,11 @@ fn brightness(app: &mut App, normal: Vec3) -> f32 {
     let world = app.world_mut();
     let sky = world.resource::<GlobalAmbientLight>().brightness;
     let mut suns = world.query::<(&DirectionalLight, &Transform)>();
-    let (sun, at) = suns.single(world).unwrap();
-    let sunlight = sun.illuminance * normal.dot(-*at.forward()).max(0.0) / PI;
-    let level = (sun.illuminance * -at.forward().y / PI + sky) * Exposure::default().exposure();
+    // All parts of the sunlight come from the same side.
+    let illuminance: f32 = suns.iter(world).map(|(sun, _)| sun.illuminance).sum();
+    let (_, at) = suns.iter(world).next().unwrap();
+    let sunlight = illuminance * normal.dot(-*at.forward()).max(0.0) / PI;
+    let level = (illuminance * -at.forward().y / PI + sky) * Exposure::default().exposure();
     (sunlight + sky) * Exposure::default().exposure() + bounce::share(normal) * level
 }
 

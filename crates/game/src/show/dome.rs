@@ -22,6 +22,7 @@ use crate::{
     daylight::Daylight,
     mirror::Eye,
     quality::{self, QualityChoice},
+    seeds::Seeds,
     sky::{Air, StreetLight},
     view::CREAM,
     weather::{self, Day, DaysBefore},
@@ -150,17 +151,19 @@ fn spawn(
 pub(crate) fn color(
     time: Res<Time>,
     (light, air, day): (Res<StreetLight>, Res<Air>, Res<Day>),
-    (days, mut clouds_of): (Option<Res<DaysBefore>>, Local<Option<DaysBefore>>),
+    (days, seeds): (Option<Res<DaysBefore>>, Option<Res<Seeds>>),
     tier: Option<Res<QualityChoice>>,
     camera: Single<&Transform, (Eye, Without<Dome>)>,
-    mut heavens: ResMut<Assets<Heaven>>,
+    (mut heavens, mut clouds_of): (ResMut<Assets<Heaven>>, Local<Option<u64>>),
     mut domes: Query<(&MeshMaterial3d<Heaven>, &mut Transform), With<Dome>>,
 ) {
-    let today = days.map(|days| *days).unwrap_or_default();
-    // Another day has other clouds.
+    let days = days.map(|days| *days).unwrap_or_default();
+    let seeds = seeds.map(|seeds| *seeds).unwrap_or_default();
+    let today = weather::seed_of(days.0, &seeds);
+    // Another day has other clouds, and so has another game.
     let fresh = (*clouds_of != Some(today)).then(|| {
         *clouds_of = Some(today);
-        anywhere(weather::seed_of(today.0))
+        anywhere(today)
     });
     let steps = quality::now(tier).settings().cloud_steps;
     for (material, mut place) in &mut domes {
@@ -172,7 +175,8 @@ pub(crate) fn color(
         let hour = Daylight::at(day.hour());
         heaven.look = Look { drift, living, ..Look::of(&hour, &light, &air) };
         heaven.look.steps = f32::from(steps);
-        (heaven.look.flash, heaven.look.flash_at) = lightning::at(time.elapsed_secs(), air.rain());
+        (heaven.look.flash, heaven.look.flash_at) =
+            lightning::at(time.elapsed_secs(), air.rain(), &seeds);
     }
 }
 
@@ -297,12 +301,21 @@ mod tests {
 
     #[test]
     fn no_two_days_have_the_same_clouds() {
-        let places: Vec<_> = (0..200).map(|days| anywhere(weather::seed_of(days))[0]).collect();
+        let seeds = Seeds::default();
+        let places: Vec<_> =
+            (0..200).map(|days| anywhere(weather::seed_of(days, &seeds))[0]).collect();
         for (at, one) in places.iter().enumerate() {
             // Less than this apart, the second sky would show the clouds of the first one.
             let near = places[..at].iter().filter(|it| it.xy().distance(one.xy()) < 1.0);
             assert!(near.count() == 0, "day {at}");
         }
+    }
+
+    #[test]
+    fn another_game_has_other_clouds_on_the_same_day() {
+        let [one, other] = [1, 2].map(|game| Seeds(benskin_sim::seeds::Seeds::of_game(game)));
+        let places = [one, other].map(|seeds| anywhere(weather::seed_of(0, &seeds)));
+        assert_ne!(places[0], places[1]);
     }
 
     #[test]
