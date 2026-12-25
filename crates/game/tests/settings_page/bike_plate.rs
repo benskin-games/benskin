@@ -32,9 +32,9 @@ fn damage(app: &mut App, change: impl FnOnce(&mut Damage)) {
 }
 
 #[test]
-fn each_broken_part_lights_up_until_its_repair() {
+fn the_bike_shows_only_while_a_part_is_broken_and_each_one_lights_up() {
     let mut app = new_app();
-    assert!(plate(&mut app).2, "a whole bike shows too");
+    assert!(!plate(&mut app).2, "a whole bike shows nothing");
     assert_eq!(lit(&mut app), []);
     for part in Part::ALL {
         damage(&mut app, |damage| damage.0 = damage.0.with(part));
@@ -42,7 +42,9 @@ fn each_broken_part_lights_up_until_its_repair() {
     }
     assert_eq!(lit(&mut app), Part::ALL);
     damage(&mut app, |damage| damage.0 = damage.0.without(Part::Wheel));
-    assert!(!lit(&mut app).contains(&Part::Wheel));
+    assert!(plate(&mut app).2 && !lit(&mut app).contains(&Part::Wheel));
+    damage(&mut app, |damage| *damage = Damage::default());
+    assert!(!plate(&mut app).2, "the last repair hides it");
 }
 
 #[test]
@@ -68,9 +70,11 @@ fn a_part_that_just_broke_blinks_then_stays_lit() {
 #[test]
 fn it_lies_beside_the_small_map_and_leaves_with_the_ride() {
     let mut app = new_app();
+    damage(&mut app, |damage| damage.0 = damage.0.with(Part::Mirror));
     let (map, side) = small_map(&mut app);
     let (at, size, _) = plate(&mut app);
     assert!(at.x - size.x / 2.0 >= map.x + side / 2.0, "{at} beside {map}");
+    assert!(plate(&mut app).2);
     tap(&mut app, KeyCode::KeyM);
     frames(&mut app, 2);
     assert!(!plate(&mut app).2, "the large map covers it");
@@ -79,11 +83,24 @@ fn it_lies_beside_the_small_map_and_leaves_with_the_ride() {
 #[test]
 fn the_player_resizes_and_hides_it() {
     let mut app = new_app();
+    damage(&mut app, |damage| damage.0 = damage.0.with(Part::Mirror));
     let before = plate(&mut app).1;
     app.world_mut().resource_mut::<Dashboard>().bike_size = Size::new(150);
     frames(&mut app, 2);
     assert!((plate(&mut app).1.x / before.x - 1.5).abs() < 0.05);
+    assert!(plate(&mut app).2);
     app.world_mut().resource_mut::<Dashboard>().bike = false;
     frames(&mut app, 2);
     assert!(!plate(&mut app).2);
+}
+
+#[test]
+fn a_whole_bike_shows_beside_the_settings_so_that_the_player_sees_its_size() {
+    let mut app = new_app();
+    press(&mut app, Press::Open);
+    frames(&mut app, 2);
+    assert!(!plate(&mut app).2);
+    press(&mut app, Press::Turn(Tab::Dashboard));
+    frames(&mut app, 2);
+    assert!(plate(&mut app).2);
 }

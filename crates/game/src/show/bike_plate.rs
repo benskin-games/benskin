@@ -1,6 +1,7 @@
 //! The state of the bike at a glance, as the dashboard of a truck shows it: a small drawing of the
 //! bike beside the small map, where each broken part lights up. A yellow part is one that the
 //! driver mends himself, and a red one needs the repair shop. A part that has just broken blinks.
+//! A whole bike shows nothing.
 
 use benskin_sim::parts::{Broken, Part};
 use bevy::{prelude::*, window::PrimaryWindow};
@@ -152,22 +153,33 @@ fn fit(
     window: Single<&Window, With<PrimaryWindow>>,
     (map, dashboard): (Res<SmallMapArea>, Res<Dashboard>),
     (device, learned): (Res<Device>, Res<Learned>),
-    page: Option<Res<Page>>,
+    (page, damage): (Option<Res<Page>>, Single<&Damage, With<Bike>>),
     mut now: ResMut<BikePlateArea>,
     mut plate: Single<&mut Node, With<BikePlate>>,
 ) {
     let place = (!thumbs_need_the_corners(*device, *learned)).then_some(dashboard.map_place);
     // While the player changes the dashboard, the plate lies beside the page.
-    let covered = page.filter(|page| page.previews()).map_or(0.0, |page| page.covers());
+    let previews = page.as_ref().is_some_and(|page| page.previews());
+    let covered = page.filter(|_| previews).map_or(0.0, |page| page.covers());
     let moved = Vec2::X * covered * window.width();
     let map = Rect::from_corners(map.0.min - moved, map.0.max - moved);
     let next = area(window.size() - moved, map, place, dashboard.bike_size);
     let next = Rect::from_corners(next.min + moved, next.max + moved);
-    now.set_if_neq(BikePlateArea(if dashboard.bike { next } else { Rect::default() }));
+    now.set_if_neq(BikePlateArea(if has_a_place(&dashboard, previews, damage.0) {
+        next
+    } else {
+        Rect::default()
+    }));
     let sides = (px(next.min.x), px(next.min.y), px(next.width()), px(next.height()));
     if (plate.left, plate.top, plate.width, plate.height) != sides {
         (plate.left, plate.top, plate.width, plate.height) = sides;
     }
+}
+
+/// Whether the plate takes room on the screen: only for a broken bike, or while the player chooses
+/// its size.
+fn has_a_place(dashboard: &Dashboard, previews: bool, broken: Broken) -> bool {
+    dashboard.bike && (previews || !broken.is_empty())
 }
 
 fn seen(yes: bool) -> Visibility {
@@ -176,10 +188,12 @@ fn seen(yes: bool) -> Visibility {
 
 fn show(
     (page, dashboard): (Option<Res<Page>>, Res<Dashboard>),
+    damage: Single<&Damage, With<Bike>>,
     mut plate: Single<&mut Visibility, With<BikePlate>>,
 ) {
     let previews = page.as_ref().is_some_and(|page| page.previews());
-    plate.set_if_neq(seen(dashboard.bike && (previews || riding(page))));
+    let has_a_place = has_a_place(&dashboard, previews, damage.0);
+    plate.set_if_neq(seen(has_a_place && (previews || riding(page))));
 }
 
 /// Lights the broken parts. One that has just broken blinks.

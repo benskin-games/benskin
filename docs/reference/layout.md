@@ -479,7 +479,7 @@ The three `picture-*.png` beside them are drawings for [the first start](quality
 
 ## The state of the bike
 
-A small drawing of the bike lies beside the small map. It has no words.
+A small drawing of the bike lies beside the small map while a part is broken. A whole bike shows nothing. It has no words.
 
 | The drawing | What it means |
 |---|---|
