@@ -13,6 +13,7 @@ a budget does not merge.
 
 99% of the frames of a two-minute ride with a chase hold the frame time. Physics and rules are part
 of each frame. Triangles and draw calls are for the lowest [quality tier](quality.md) of the platform.
+A browser with a mouse has the limits of a computer. "Browser" is one on a phone or a tablet.
 
 The `bench` workflow checks physics, triangles, draw calls and the browser size every night and on
 pull requests that are ready for review. [Frame time and memory need a real graphics chip](bench.md#every-night).
@@ -76,7 +77,7 @@ grows the plants itself.
 |---|---|
 | Phone | Android 10, 64-bit ARM, 3 GB of RAM. The reference phone is not chosen yet |
 | Computer | A 64-bit processor with integrated graphics |
-| Browser | WebGL2 on either of the two devices above |
+| Browser | WebGL2 on either of the two devices above, each with the limits of its own row |
 
 A device under this line may start the game, without a promise. The game must lower its resolution
 and quality before it drops a frame. The rules run at a fixed rate, so a slow device never

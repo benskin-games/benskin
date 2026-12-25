@@ -1,8 +1,9 @@
 //! Better copies of what people built, for the tiers that show them: the same shape in smaller
 //! triangles, which hold a softer shade, and then with more triangles where it is round.
 //!
-//! The game starts with the plain copies. The better ones come one by one while it runs, so nobody
-//! waits for them, and a tier that never shows them never makes them.
+//! The game starts with the plain copies. The better ones come one by one while it runs, the nearest
+//! first, so nobody waits for them. What stands nowhere near the player gets none yet, and neither does
+//! a tier that never shows them.
 
 use std::{collections::HashMap, sync::Arc};
 
@@ -11,15 +12,17 @@ use bevy::prelude::*;
 
 use crate::{
     finish::ModelDetail,
+    mirror::Eye,
     quality::{self, QualityChoice},
     soup::Soup,
     town_look::Look,
     town_view::Detail,
-    work::Work,
+    work::Steps,
 };
 
-/// Copies that other threads make at the same time. More would hold back the ground.
-const AT_ONCE: usize = 2;
+/// Copies in the making at the same time. More would hold back the ground, and a browser has only one
+/// thread.
+const AT_ONCE: usize = if cfg!(target_arch = "wasm32") { 1 } else { 2 };
 /// The most triangles of a fine copy. Only the tall glass office would take more: 44,000, and a street
 /// of the town centre shows several of them.
 const MOST_WHEN_FINE: usize = 13_500;
@@ -54,10 +57,10 @@ pub(crate) enum Source {
 }
 
 impl Source {
-    fn copy(&self, look: Look, grade: Grade) -> Soup {
+    async fn copy(&self, look: Look, grade: Grade) -> Soup {
         match self {
-            Self::Finished(plain) => copy_of(plain, grade),
-            Self::Raw(soup) => copy_of(&soup.finished(look.is_plant()), grade),
+            Self::Finished(plain) => copy_of(plain, grade).await,
+            Self::Raw(soup) => copy_of(&soup.finishing(look.is_plant()).await, grade).await,
         }
     }
 }
@@ -65,9 +68,9 @@ impl Source {
 /// The better copies that are there, and what makes the others.
 #[derive(Resource)]
 pub struct Better {
-    plain: Vec<(Look, Arc<Source>)>,
+    plain: HashMap<Look, Arc<Source>>,
     copies: HashMap<(Look, Grade), Handle<Mesh>>,
-    making: Vec<(Look, Grade, Work<Mesh>)>,
+    making: Vec<(Look, Grade, Steps<Mesh>)>,
 }
 
 impl Better {
@@ -87,29 +90,37 @@ impl Better {
         self.copies.get(&(look, grade))
     }
 
-    /// Starts on the next copies of this grade.
-    fn start(&mut self, grade: Grade) {
-        for (look, plain) in &self.plain {
-            if self.making.len() >= AT_ONCE {
-                return;
-            }
-            let is_new = !self.copies.contains_key(&(*look, grade))
-                && !self.making.iter().any(|it| (it.0, it.1) == (*look, grade));
-            if is_new {
-                let (look, plain) = (*look, plain.clone());
-                let work = Work::start(move || plain.copy(look, grade).mesh());
-                self.making.push((look, grade, work));
-            }
+    /// Whether nobody has started on this copy yet.
+    fn lacks(&self, look: Look, grade: Grade) -> bool {
+        self.plain.contains_key(&look)
+            && !self.copies.contains_key(&(look, grade))
+            && !self.making.iter().any(|it| (it.0, it.1) == (look, grade))
+    }
+
+    /// Starts on the copy of the nearest of `things` that lacks one, when there is room for it. Each
+    /// thing comes with its distance.
+    fn start(&mut self, grade: Grade, things: impl Iterator<Item = (Look, f32)>) {
+        if self.making.len() >= AT_ONCE {
+            return;
+        }
+        let next = things
+            .filter(|(look, _)| self.lacks(*look, grade))
+            .min_by(|(_, one), (_, other)| one.total_cmp(other));
+        if let Some((look, _)) = next
+            && let Some(plain) = self.plain.get(&look).cloned()
+        {
+            let work = async move { plain.copy(look, grade).await.mesh() };
+            self.making.push((look, grade, Steps::start(work)));
         }
     }
 }
 
 /// This model with the triangles that this grade gives it.
-pub(crate) fn copy_of(plain: &Soup, grade: Grade) -> Soup {
+pub(crate) async fn copy_of(plain: &Soup, grade: Grade) -> Soup {
     match grade {
         Grade::Plain => plain.clone(),
-        Grade::Fine => plain.finer_within(MOST_WHEN_FINE),
-        Grade::Round => plain.finer().rounder().rounder(),
+        Grade::Fine => plain.finer_within(MOST_WHEN_FINE).await,
+        Grade::Round => plain.finer().await.rounder().rounder(),
     }
 }
 
@@ -119,31 +130,41 @@ pub(crate) fn improve(
     asked: Res<ModelDetail>,
     mut better: ResMut<Better>,
     mut meshes: ResMut<Assets<Mesh>>,
-    looks: Query<&Look>,
+    looks: Query<(&Look, &GlobalTransform)>,
+    camera: Query<&GlobalTransform, Eye>,
     mut details: Query<(&Detail, &ChildOf, &mut Mesh3d)>,
 ) {
-    let grade = Grade::of(quality::now(choice), *asked);
-    // One in each frame: a browser makes it right here.
-    if let Some(at) = better.making.iter().position(|(.., work)| work.is_ready()) {
-        let (look, made, work) = better.making.swap_remove(at);
-        let copy = meshes.add(work.finish());
+    let level = quality::now(choice);
+    let grade = Grade::of(level, *asked);
+    // One in each frame, because the graphics chip has to take it.
+    let mut making = better.making.iter_mut().enumerate();
+    let done = making.find_map(|(at, (.., work))| Some((at, work.go_on()?)));
+    if let Some((at, mesh)) = done {
+        let (look, made, _) = better.making.swap_remove(at);
+        let copy = meshes.add(mesh);
         better.copies.insert((look, made), copy.clone());
         if made == grade {
             for (_, _, mut mesh) in details.iter_mut().filter(|(detail, thing, _)| {
-                detail.0 == 0 && looks.get(thing.parent()) == Ok(&look)
+                detail.0 == 0 && looks.get(thing.parent()).is_ok_and(|(it, _)| it.on(level) == look)
             }) {
                 mesh.0 = copy.clone();
             }
         }
     }
     if grade != Grade::Plain {
-        better.start(grade);
+        let eye = camera.iter().next().map_or(Vec3::ZERO, GlobalTransform::translation);
+        let things = looks.iter();
+        better.start(
+            grade,
+            things.map(|(look, at)| (look.on(level), at.translation().distance_squared(eye))),
+        );
     }
 }
 
 #[cfg(test)]
 mod tests {
     use super::*;
+    use crate::work;
 
     #[test]
     fn the_player_can_ask_for_more_or_less_than_the_level_gives() {
@@ -156,6 +177,6 @@ mod tests {
     #[test]
     fn a_better_copy_has_more_triangles() {
         let plain = Soup::boxed(Vec3::ZERO, Vec3::splat(4.0), [1.0; 4]);
-        assert!(copy_of(&plain, Grade::Fine).len() > plain.len());
+        assert!(work::now(copy_of(&plain, Grade::Fine)).len() > plain.len());
     }
 }

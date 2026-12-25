@@ -293,5 +293,7 @@ fn fragment(in: VertexOutput, @builtin(front_facing) is_front: bool) -> Fragment
     var out: FragmentOutput;
     out.color = apply_pbr_lighting(pbr_input);
     out.color = main_pass_post_lighting_processing(pbr_input, out.color);
+    // Until here, the opacity said what the triangle is made of.
+    out.color.a = 1.0;
     return out;
 }
