@@ -8,8 +8,8 @@ use std::sync::PoisonError;
 
 use benskin_sim::chase::Beast;
 use bevy::{
-    asset::AssetLoadFailedEvent, gltf::Gltf, platform::collections::HashMap, prelude::*,
-    world_serialization::WorldInstanceReady,
+    asset::AssetLoadFailedEvent, gltf::Gltf, mesh::skinning::SkinnedMesh,
+    platform::collections::HashMap, prelude::*, world_serialization::WorldInstanceReady,
 };
 
 use crate::{
@@ -21,10 +21,13 @@ use crate::{
     runaway, way_home,
 };
 
+mod far;
 mod files;
 mod model;
 mod stepping;
 
+pub(crate) use far::is_far;
+use far::{Body, LightCopies, thin_out_the_far};
 pub(crate) use files::Models;
 pub use model::Model;
 pub(crate) use model::{
@@ -94,6 +97,7 @@ pub struct WalkingPlugin;
 impl Plugin for WalkingPlugin {
     fn build(&self, app: &mut App) {
         app.init_resource::<Models>()
+            .init_resource::<LightCopies>()
             .init_resource::<chase_view::Looks>()
             .init_resource::<crossing_view::Looks>()
             .add_systems(
@@ -119,6 +123,7 @@ impl Plugin for WalkingPlugin {
                     show_goats,
                     show,
                     choose_the_look,
+                    thin_out_the_far,
                     wear_coats,
                     hand_over,
                     face_ahead,
@@ -262,12 +267,12 @@ fn bring_to_life(
     models: Res<Models>,
     models_there: Query<&Model>,
     children: Query<&Children>,
-    parts: Query<(Has<AnimationPlayer>, Option<&Name>)>,
+    parts: Query<(Has<AnimationPlayer>, Option<&Name>, Option<&Mesh3d>, Has<SkinnedMesh>)>,
 ) {
     let Ok(model) = models_there.get(there.entity) else { return };
     let mut what_moves = Shown::default();
     for part in children.iter_descendants(there.entity) {
-        let Ok((plays, name)) = parts.get(part) else { continue };
+        let Ok((plays, name, mesh, has_bones)) = parts.get(part) else { continue };
         if plays && let Some(ready) = models.ready.get(model) {
             let graph = AnimationGraphHandle(ready.graph.clone());
             commands.entity(part).insert((graph, AnimationTransitions::new()));
@@ -275,6 +280,9 @@ fn bring_to_life(
         }
         if name.is_some_and(|name| name.starts_with("wheel_")) {
             what_moves.wheels.push(part);
+        }
+        if let Some(mesh) = mesh.filter(|_| has_bones) {
+            commands.entity(part).insert(Body { model: *model, whole: mesh.0.clone() });
         }
     }
     commands.entity(there.entity).insert(what_moves);
