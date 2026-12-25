@@ -32,6 +32,7 @@ mod rider;
 mod second;
 mod shortcuts;
 mod strangers;
+mod ways;
 
 pub use average::{average_net, average_net_in, average_net_in_a_row, play_in_a_row};
 pub use others::Manners;
@@ -41,6 +42,7 @@ pub use second::SecondClient;
 pub use shortcuts::Shortcuts;
 pub use strangers::Trust;
 use strangers::{Meeting, STRANGER_SEED};
+use ways::Wish;
 
 /// Quality of the average road, from bad to good.
 const USUAL_ROAD: f32 = 0.5;
@@ -66,7 +68,9 @@ const PARTS_SEED: u64 = 0xB0C4_E17A_5EED_0069;
 const YARDS_SEED: u64 = 0x5AFE_C0DE_4A2D_0199;
 /// Keeps second clients apart as well.
 const PAIR_SEED: u64 = 0x2C11_E475_5EED_0198;
-/// Chance that the driver crashes on a ride, into any obstacle, at half of the top speed or more.
+/// And where the clients go.
+const WAYS_SEED: u64 = 0xD157_A9CE_5EED_0083;
+/// Chance that the driver crashes on a usual ride, into any obstacle, at half of the top speed or more.
 const CRASH_CHANCE: f32 = 0.02;
 /// Share of the day after which it is dark: about 18:30, on a day from 7:00 to 22:00.
 const NIGHTFALL: f32 = 0.77;
@@ -211,13 +215,15 @@ pub fn play_under(sky: &Sky, driver: impl Into<Driver>, tariffs: &Tariffs, seed:
     let mut strangers = Rng::with_seed(seed ^ STRANGER_SEED);
     let mut yards = Rng::with_seed(seed ^ YARDS_SEED);
     let mut waves = Rng::with_seed(seed ^ PAIR_SEED);
+    let mut wishes = Rng::with_seed(seed ^ WAYS_SEED);
     let mut elapsed = 0;
     let mut rides = 0;
 
     loop {
         let weather = sky.at(elapsed);
         let sheltered = kit.has(Item::Umbrella);
-        let ride = (weather.ride_time(&tariffs.time) as f32
+        let wish = Wish::rolled(&mut wishes);
+        let ride = ((weather.ride_time(&tariffs.time) as f32 + wish.way.seconds)
             / (broken.pace() * parking.loan.top_speed())) as u32;
         if elapsed + ride > tariffs.time.day {
             break;
@@ -240,22 +246,27 @@ pub fn play_under(sky: &Sky, driver: impl Into<Driver>, tariffs: &Tariffs, seed:
             }
         };
         let is_dark = elapsed as f32 > NIGHTFALL * tariffs.time.day as f32;
+        let starts = elapsed;
+        let pays = |wish: &Wish| wish.fare(tariffs, weather, starts);
+        let (fare, exposure) = (pays(&wish), wish.exposure(tariffs));
         elapsed += ride + others.stop_for_one_in_trouble(&tariffs.time);
         rides += 1;
         wallet.pay(tariffs.costs.fuel_per_ride);
 
         let way = &driver.shortcuts;
-        let ridden = way.ride(&mut owners, &mut yards, tariffs, &mut wallet, &mut elapsed);
+        let ridden =
+            way.ride(&mut owners, &mut yards, exposure, tariffs, &mut wallet, &mut elapsed);
         elapsed -= ridden.saved;
 
         // A stranger rides alone.
-        let pair = driver.second.next(&mut waves, tariffs.time.board);
+        let pair = driver.second.next(&mut waves, (&wish, exposure), pays, &tariffs.time);
         let pair = pair.filter(|_| stranger.is_none());
         let clients = 1 + usize::from(pair.is_some());
         let mut turned_off = false;
         let has_light = !driver.forgets_the_light && !broken.has(Part::Headlamp);
         let lacks_light = checkpoint::lacks_light(weather, has_light);
-        let chance = broken.checkpoint_chance(checkpoint::chance_on(USUAL_ROAD), is_dark);
+        let chance =
+            broken.checkpoint_chance(checkpoint::chance_on(USUAL_ROAD) * exposure, is_dark);
         if rng.f32() < checkpoint::chance_for(chance, lacks_light) && !ridden.avoids_check {
             // Without a warning, it is too late to turn off.
             let warned = others.help();
@@ -289,14 +300,15 @@ pub fn play_under(sky: &Sky, driver: impl Into<Driver>, tariffs: &Tariffs, seed:
         if payment == Payment::Nothing {
             // A bandit, or someone who was left on the way.
         } else if payment == Payment::FareOnly {
-            wallet.cash += tariffs.income.fare;
+            wallet.cash += fare.price;
         } else if passenger::plans_to_flee(rng.f32()) {
             let other_client = rng.f32() < SECOND_CLIENT_CHANCE || pair.is_some();
             let response =
                 if other_client { RunawayResponse::LetGo } else { RunawayResponse::Chase };
             let catches = if others.help() { CATCH_CHANCE_TOGETHER } else { CATCH_CHANCE };
             let caught = rng.f32() < catches;
-            let outcome = passenger::resolve_runaway(response, caught, other_client, tariffs);
+            let outcome =
+                passenger::resolve_runaway(response, caught, other_client, fare.price, tariffs);
             wallet.cash += outcome.recovered - outcome.tip_lost;
             elapsed += outcome.delay;
         } else {
@@ -304,17 +316,17 @@ pub fn play_under(sky: &Sky, driver: impl Into<Driver>, tariffs: &Tariffs, seed:
             if let Some((pair, second)) = &mut second {
                 pair.ride(&mut first, second);
             }
-            wallet.cash += first.mood().payment(&tariffs.income);
+            wallet.cash += first.mood().payment(fare);
         }
         if let Some((pair, second)) = second {
             elapsed += pair.delay();
             wallet.pay(tariffs.costs.fuel_per_ride);
             if !passenger::plans_to_flee(waves.f32()) {
-                wallet.cash += second.mood().payment(&tariffs.income);
+                wallet.cash += second.mood().payment(pair.fare());
             }
         }
 
-        if parts.f32() < CRASH_CHANCE * broken.holes_hit(is_dark) {
+        if parts.f32() < CRASH_CHANCE * exposure * broken.holes_hit(is_dark) {
             broken = broken.and(crash(&mut parts, clients));
         }
         if repairs_at_once && let Some(visit) = broken.repair(Pays::Both, &mut wallet, tariffs) {

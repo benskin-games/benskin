@@ -1,19 +1,22 @@
 //! A second client on the bike. Their rule is in `benskin_sim::pair`.
 //!
 //! No button asks for a choice: the player stands still next to someone who waves, or rides on.
-//! The map shows where they want to go before the player gets there.
+//! The map shows where they want to go before the player gets there, and a plate what they pay. An
+//! empty bike hears the same, so the player always chooses the client.
 
 use benskin_sim::pair::has_a_free_seat;
 use bevy::prelude::*;
 use fastrand::Rng;
 
 use crate::{
+    bargain::{Agreed, Bargain},
     bike::Bike,
     client::{self, Client, Passenger},
     riders::Waving,
     rides::{self, Places},
     runaway,
     strangers::OnBoard,
+    weather::Day,
 };
 
 /// The same seed always sends the same people to the same places.
@@ -97,33 +100,46 @@ fn share_the_seat(mut clients: Query<WhoSits, With<Client>>) {
     }
 }
 
-type WhoAsks =
-    (Entity, &'static Waving, &'static Passenger, &'static Transform, Option<&'static Asks>);
+type WhoAsks = (
+    Entity,
+    &'static Waving,
+    &'static Passenger,
+    &'static Transform,
+    Has<Asks>,
+    Option<&'static mut Agreed>,
+);
 
-/// While a client is on board and a seat is free, whoever waves shows where they want to go.
+/// While a seat is free, whoever waves shows where they want to go and what they pay. The price
+/// follows the day until they sit.
 /// A stranger rides alone, so none asks, and nobody asks beside one.
 fn ask(
     mut commands: Commands,
-    places: Res<Places>,
+    (places, bargain, day): (Res<Places>, Bargain, Res<Day>),
     bike: Single<&Transform, With<Bike>>,
     seated: Query<(), With<Client>>,
     strangers: Query<(), With<OnBoard>>,
-    waving: Query<WhoAsks, Without<Bike>>,
+    mut waving: Query<WhoAsks, Without<Bike>>,
     mut asked: Local<u64>,
 ) {
-    let clients = seated.iter().count();
-    let listens = clients > 0 && has_a_free_seat(clients) && strangers.is_empty();
-    for (entity, waving, who, place, asks) in &waving {
+    let listens = has_a_free_seat(seated.iter().count()) && strangers.is_empty();
+    for (entity, waving, who, place, asks, agreed) in &mut waving {
         let listens = listens && !who.is_stranger();
         let away = place.translation.distance(bike.translation);
-        if asks.is_some() && (!listens || !waving.waits() || away > GIVES_UP) {
-            commands.entity(entity).remove::<Asks>();
-        } else if asks.is_none() && listens && waving.waits() && away < ASKS_FROM {
+        if asks && (!listens || !waving.waits() || away > GIVES_UP) {
+            commands.entity(entity).remove::<(Asks, Agreed)>();
+        } else if let Some(mut agreed) = agreed {
+            let fare = bargain.again(&agreed, *who, &day);
+            if agreed.fare() != fare {
+                agreed.costs(fare);
+            }
+        } else if listens && waving.waits() && away < ASKS_FROM {
             *asked += 1;
-            let roll = Rng::with_seed(SEED ^ asked.wrapping_mul(0x9E37_79B9_7F4A_7C15)).f32();
-            let from = (place.translation.x, place.translation.z);
-            if let Some(to) = places.0.choose(from, roll) {
-                commands.entity(entity).insert(Asks(to.into()));
+            let mut rng = Rng::with_seed(SEED ^ asked.wrapping_mul(0x9E37_79B9_7F4A_7C15));
+            let (rolls, gives_in) = ([rng.f32(), rng.f32()], rng.f32());
+            let from = place.translation.xz();
+            if let Some(to) = places.0.choose(from.into(), rolls).map(Vec2::from) {
+                let agreed = bargain.agree(*who, &[from, to], gives_in, &day);
+                commands.entity(entity).insert((Asks(to), agreed));
             }
         }
     }

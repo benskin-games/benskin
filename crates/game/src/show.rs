@@ -34,6 +34,7 @@ pub(crate) mod patch;
 pub mod pedestrians;
 pub mod photo;
 pub mod police_view;
+pub mod price_tag;
 pub mod props;
 pub mod puffs;
 pub mod purse_view;

@@ -11,6 +11,7 @@ use benskin_sim::{
 use bevy::prelude::*;
 
 use crate::{
+    bargain::Agreed,
     bike::{self, Bike},
     client::{self, Client, Passenger},
     footing::Footing,
@@ -75,6 +76,8 @@ impl Side {
 pub struct Runner {
     rule: Runaway,
     end: Option<End>,
+    /// What they agreed to pay, in FCFA.
+    price: i64,
     /// How long ago the chase ended, in seconds.
     since: f32,
 }
@@ -118,8 +121,14 @@ fn read_prices(mut commands: Commands) -> Result {
 
 type Ridden = (&'static Transform, &'static LinearVelocity);
 
-type Nervous =
-    (Entity, &'static Transform, &'static mut Flees, &'static GoesTo, Option<&'static Passenger>);
+type Nervous = (
+    Entity,
+    &'static Transform,
+    &'static mut Flees,
+    &'static GoesTo,
+    &'static Agreed,
+    Option<&'static Passenger>,
+);
 
 pub(crate) fn jump_off(
     mut commands: Commands,
@@ -129,7 +138,7 @@ pub(crate) fn jump_off(
 ) {
     let (bike, velocity) = *bike;
     let ahead = bike::heading(bike);
-    for (client, seat, mut flees, goes_to, who) in &mut clients {
+    for (client, seat, mut flees, goes_to, agreed, who) in &mut clients {
         let nerves = flees.plan.ride(goes_to.away(bike), velocity.dot(ahead), time.delta_secs());
         let side = flees.clue.unwrap_or_else(|| Side::with_more_room(bike));
         flees.clue = (nerves != Nerves::Quiet).then_some(side);
@@ -140,7 +149,7 @@ pub(crate) fn jump_off(
             commands.entity(client).despawn();
             let mut runner = commands.spawn((
                 Name::new("Runner"),
-                Runner { rule, end: None, since: 0.0 },
+                Runner { rule, end: None, price: agreed.fare().price, since: 0.0 },
                 Wades { strength: 0.45, stride: 0.8 },
                 Transform::from_translation(place),
                 Visibility::default(),
@@ -186,7 +195,7 @@ pub(crate) fn run(
                 let others = clients.iter_mut().map(|client| client.into_inner().comfort_mut());
                 let end = runner.rule.run(&driver, others, bounds, longest, seconds);
                 if let Some(end) = end {
-                    let outcome = runner.rule.outcome(end, &prices.0);
+                    let outcome = runner.rule.outcome(end, runner.price, &prices.0);
                     runner.end = Some(end);
                     over.write(ChaseOver { end, outcome });
                     info!("the chase is over: {end:?}, {} FCFA back", outcome.recovered);
@@ -236,7 +245,12 @@ mod tests {
         world.init_resource::<Messages<ChaseOver>>();
         world.spawn((Bike, Transform::default(), LinearVelocity(velocity)));
         world.spawn((
-            Runner { rule: Runaway::from((10.0, 0.0), (1.0, 0.0)), end: None, since: 0.0 },
+            Runner {
+                rule: Runaway::from((10.0, 0.0), (1.0, 0.0)),
+                end: None,
+                price: 300,
+                since: 0.0,
+            },
             Transform::default(),
         ));
         let other = world.spawn(Client::default()).id();

@@ -7,6 +7,7 @@ use super::{
     large::Large,
     paper::{Look, Paper},
     signs::Sign,
+    usual::Shown,
     window::{EDGE, LARGE_ICON, MOST_VISITED, NAME, small_map},
 };
 use crate::{
@@ -102,11 +103,16 @@ pub(super) fn draw(
     (page, town, found, dashboard): (Res<Page>, Res<Town>, Res<Found>, Res<Dashboard>),
     (large, window): (Res<Large>, Single<&Window, With<PrimaryWindow>>),
     (player, clients, asking): (Player, Query<Rides>, Query<Waits>),
-    (map, mut papers): (Single<&MaterialNode<Paper>>, ResMut<Assets<Paper>>),
+    (map, mut papers, mut shown): (
+        Single<&MaterialNode<Paper>>,
+        ResMut<Assets<Paper>>,
+        ResMut<Shown>,
+    ),
     mut signs: Query<(&Sign, OnTheMap)>,
     (mut names, mut crossings): (Query<(&StreetName, OnTheMap), OfNames>, Local<Crossings>),
     mut aim: Query<&mut Visibility, (With<Aim>, Without<Sign>)>,
 ) {
+    shown.0 = None;
     let whole = page.shows_map();
     if page.is_open() && !page.previews()
         || page.asks_first()
@@ -130,6 +136,7 @@ pub(super) fn draw(
         let scale = SMALL_SCALE * size.share();
         (View { at: driver, ahead, scale, half, round: true }, SMALL_ICON * size.share())
     };
+    shown.0 = Some(view);
     if let Some(look) = papers.get(&map.0).map(|paper| paper.look)
         && look != view.look(look)
         && let Some(mut paper) = papers.get_mut(&map.0)
