@@ -14,7 +14,8 @@ pub(super) fn quarter() -> Quarter {
     let lanes = vec![
         // Between the wrecks, from the old road to the new one.
         lane(&[(880.0, -810.0), (890.0, -900.0), (880.0, -1010.0)], 0.1, Life::OldHomes),
-        lane(&[(760.0, -920.0), (890.0, -900.0), (1020.0, -920.0)], 0.1, Life::Trade),
+        lane(&[(760.0, -920.0), (890.0, -900.0)], 0.1, Life::OldHomes),
+        lane(&[(890.0, -900.0), (1020.0, -920.0)], 0.1, Life::Trade),
         lane(&[(1000.0, -832.0), (1020.0, -920.0), (1010.0, -1010.0)], 0.15, Life::Quiet),
     ];
     let places = vec![Place { kind: PlaceKind::Scrapyards, at: (890.0, -900.0) }];
