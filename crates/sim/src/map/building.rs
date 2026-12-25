@@ -77,11 +77,23 @@ pub enum BuildingKind {
     Goal,
     /// The roof of a small market, over tables of concrete.
     MarketShed,
+    /// The statue of a zebu on its high base, in the middle of the cattle market.
+    ZebuStatue,
+    /// A pen with a fence of wooden poles, for the zebus that wait for a buyer.
+    CattlePen,
+    /// Four stalls under one roof, for the pigs and the goats.
+    CattleShed,
+    /// A ramp of earth and logs: the zebus walk up into a truck.
+    CattleRamp,
+    /// Trays of cocoa beans that roll out from under a small roof into the sun.
+    CocoaDryer,
+    /// The open shed where a plantation washes and packs its bananas.
+    BananaShed,
 }
 
 impl BuildingKind {
     /// Every kind.
-    pub const ALL: [Self; 34] = [
+    pub const ALL: [Self; 40] = [
         Self::House,
         Self::Villa,
         Self::Kitchen,
@@ -116,6 +128,12 @@ impl BuildingKind {
         Self::Floodlight,
         Self::Goal,
         Self::MarketShed,
+        Self::ZebuStatue,
+        Self::CattlePen,
+        Self::CattleShed,
+        Self::CattleRamp,
+        Self::CocoaDryer,
+        Self::BananaShed,
     ];
 
     /// Its size along the street, across it, and its height, in metres: that of its model.
@@ -156,6 +174,12 @@ impl BuildingKind {
             Self::Floodlight => (4.1, 1.8, 22.2),
             Self::Goal => (7.6, 2.0, 2.6),
             Self::MarketShed => (15.4, 8.0, 4.6),
+            Self::ZebuStatue => (6.1, 4.7, 8.1),
+            Self::CattlePen => (8.1, 6.6, 1.6),
+            Self::CattleShed => (13.3, 8.0, 4.4),
+            Self::CattleRamp => (5.9, 2.6, 2.6),
+            Self::CocoaDryer => (9.7, 3.3, 3.0),
+            Self::BananaShed => (14.2, 8.7, 5.4),
         }
     }
 

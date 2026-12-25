@@ -279,6 +279,7 @@ fn down_to(lowest: f32, ends: [[f32; 3]; 2]) -> f32 {
 /// Half the width and the height of the air that something takes, with its leaves.
 fn takes(kind: ObjectKind) -> (f32, f32) {
     match kind {
+        ObjectKind::Crop(crop) => takes(crop.plain()),
         ObjectKind::LargeTree => (2.6, 9.0),
         ObjectKind::Palm => (2.0, 9.0),
         ObjectKind::SmallTree => (1.3, 4.5),

@@ -117,7 +117,13 @@ impl Look {
                 | BuildingKind::StadiumWall
                 | BuildingKind::Floodlight
                 | BuildingKind::Goal
-                | BuildingKind::MarketShed,
+                | BuildingKind::MarketShed
+                | BuildingKind::ZebuStatue
+                | BuildingKind::CattlePen
+                | BuildingKind::CattleShed
+                | BuildingKind::CattleRamp
+                | BuildingKind::CocoaDryer
+                | BuildingKind::BananaShed,
                 _,
             ) => &[],
         }
@@ -213,11 +219,11 @@ impl Look {
     /// Whether it grows. From far, plants show one by one: they have too many triangles to be seen
     /// together with the houses behind the player.
     pub fn is_plant(self) -> bool {
-        use ObjectKind::{BananaPlant, Bush, LargeTree, Palm, SmallTree};
+        use ObjectKind::{BananaPlant, Bush, Crop, LargeTree, Palm, SmallTree};
         matches!(
             self,
             Self::Tree(_)
-                | Self::Object(LargeTree | SmallTree | Palm | BananaPlant | Bush)
+                | Self::Object(LargeTree | SmallTree | Palm | BananaPlant | Bush | Crop(_))
                 | Self::Beside(Clutter::Bougainvillea)
         )
     }

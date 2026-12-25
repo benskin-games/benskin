@@ -196,9 +196,11 @@ pub(super) fn draw(map: &Map, known: &Known) -> Image {
     for ground in &map.ground {
         sheet.fill(ground, off_road(GROUND));
     }
-    let trees =
-        [ObjectKind::LargeTree, ObjectKind::SmallTree, ObjectKind::Palm, ObjectKind::BananaPlant];
-    for tree in map.objects().iter().filter(|object| trees.contains(&object.kind)) {
+    let is_tree = |kind: ObjectKind| {
+        use ObjectKind::{BananaPlant, Crop, LargeTree, Palm, SmallTree};
+        matches!(kind, LargeTree | SmallTree | Palm | BananaPlant | Crop(_))
+    };
+    for tree in map.objects().iter().filter(|object| is_tree(object.kind)) {
         // Two boxes over each other make a round crown.
         for half in [(2.5, 1.5), (1.5, 2.5)] {
             sheet.fill(&Area::around(tree.at, half), off_road(TREE));

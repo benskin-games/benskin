@@ -156,6 +156,12 @@ fn building(kind: BuildingKind, edition: u8) -> Vec<Part> {
         (BuildingKind::Floodlight, _) => vec![model("prop-floodlight")],
         (BuildingKind::Goal, _) => vec![model("prop-goal")],
         (BuildingKind::MarketShed, _) => vec![model("building-market-shed-2")],
+        (BuildingKind::ZebuStatue, _) => vec![model("building-zebu-statue")],
+        (BuildingKind::CattlePen, _) => vec![model("building-cattle-pen")],
+        (BuildingKind::CattleShed, _) => vec![model("building-cattle-shed")],
+        (BuildingKind::CattleRamp, _) => vec![model("building-cattle-ramp")],
+        (BuildingKind::CocoaDryer, _) => vec![model("building-cocoa-dryer")],
+        (BuildingKind::BananaShed, _) => vec![model("building-banana-shed")],
         (BuildingKind::PoliceHut, _) => vec![model("building-police-hut")],
         (BuildingKind::Terrace, 0) => {
             let mut parts = vec![
@@ -279,7 +285,8 @@ fn object(kind: ObjectKind) -> Vec<Part> {
     }
     vec![model(match kind {
         // `flora.rs` grows them.
-        ObjectKind::LargeTree
+        ObjectKind::Crop(_)
+        | ObjectKind::LargeTree
         | ObjectKind::SmallTree
         | ObjectKind::Palm
         | ObjectKind::BananaPlant

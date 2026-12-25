@@ -227,6 +227,43 @@ pub(super) fn young_tree(plant: &mut Plant, detail: Detail, rng: &mut Rng) {
     crown.grow(plant, detail, rng);
 }
 
+/// Low, with large leaves that hang. Its fruit grows out of the trunk.
+pub(super) fn cocoa(plant: &mut Plant, detail: Detail, rng: &mut Rng) {
+    let trunk = trunk([
+        [-0.1, 0.0, 0.0, 0.13],
+        [0.4, 0.0, 0.0, 0.1],
+        [1.0, 0.03, 0.02, 0.09],
+        [1.5, 0.0, 0.0, 0.085],
+        [2.3, -0.03, 0.02, 0.05],
+    ]);
+    let mut clouds = ring(5, 1.0, 2.15, Vec3::new(0.85, 0.6, 0.85), 0.14, rng);
+    clouds.push((Vec3::new(0.0, 2.95, 0.0), Vec3::new(1.0, 0.55, 1.0)));
+    let crown = Crown {
+        trunk: &trunk,
+        bark: paint(Cell::Bark, [0.8, 0.72, 0.66]),
+        branches_from: 3,
+        clouds: &clouds,
+        leaves: paint(Cell::Long, [0.95, 1.0, 0.72]),
+        flowers: None,
+        twig: 0.95,
+        thick: 2.4,
+        hangs: 0.6,
+    };
+    crown.grow(plant, detail, rng);
+    if matches!(detail, Detail::Best | Detail::Good) {
+        // Green, then yellow, then dark red.
+        let ripe = [[0.95, 0.7, 0.2], [0.72, 0.3, 0.16], [0.6, 0.72, 0.28]];
+        for number in 0..11u8 {
+            let turn = Vec2::from_angle(f32::from(number) * 2.4);
+            let up = 0.45 + 0.1 * f32::from(number);
+            let at = Vec3::new(0.15 * turn.x, up, 0.15 * turn.y);
+            let color = Vec3::from(ripe[usize::from(number % 3)]) * 1.15;
+            let skin = Paint { cell: Cell::PaleBark, color };
+            plant.ball(at, Vec3::new(0.055, 0.12, 0.055), 8, skin, [0.75, 1.0]);
+        }
+    }
+}
+
 /// Pink flowers down to the ground, beside a wall.
 pub(super) fn bougainvillea(plant: &mut Plant, detail: Detail, rng: &mut Rng) {
     let trunk = trunk([[-0.1, 0.0, 0.0, 0.06], [0.35, 0.0, 0.0, 0.045], [0.8, 0.04, 0.0, 0.03]]);
