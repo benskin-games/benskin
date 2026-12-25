@@ -195,3 +195,60 @@ fn without_the_files_the_boxes_stay() {
     }
     assert_eq!(looks(&app, rider), (true, false));
 }
+
+/// Whether both arms of a rider whom the player can see point straight to the sides, as in the file
+/// before a clip moves them.
+fn is_stretched_out(app: &mut App, rider: Entity) -> bool {
+    let world = app.world();
+    let children = world.get::<Children>(rider).into_iter().flatten();
+    let is_seen = children.into_iter().any(|&it| {
+        matches!(world.get::<Model>(it), Some(Model::Rider(_)))
+            && world.get::<InheritedVisibility>(it).is_some_and(|look| look.get())
+    });
+    let hands = ["LeftHand", "RightHand"].map(|hand| bone(app, rider, hand));
+    is_seen && hands.iter().all(|hand| hand.is_some_and(|hand| hand.x.abs() > 0.5))
+}
+
+/// How many frames show this rider with their arms stretched out. They come next to the player once
+/// their model is there, and the level changes in the frame that `new_level` names.
+fn frames_stretched_out(levels: [QualityChoice; 2], new_level: u32) -> u32 {
+    let (mut app, rider) = game("assets", Manner::Ordinary);
+    let (start, mut after, mut count) = (Instant::now(), 0, 0);
+    for frame in 0.. {
+        if frame == 0 || frame == new_level {
+            app.insert_resource(levels[usize::from(frame == new_level)]);
+        }
+        app.update();
+        count += u32::from(is_stretched_out(&mut app, rider));
+        let is_there = models(&app, rider).iter().any(|it| it.1);
+        after += u32::from(is_there && frame > new_level);
+        if after == 10 {
+            let mut place = app.world_mut().get_mut::<Transform>(rider).unwrap();
+            place.translation = Vec3::new(1.5, place.translation.y, 2.0);
+        }
+        if after == 60 {
+            break;
+        }
+        assert!(start.elapsed() < LONGEST_LOAD, "a model never came");
+    }
+    assert_eq!(looks(&app, rider), (false, true), "the player sees the model");
+    count
+}
+
+#[test]
+fn nobody_ever_sees_a_rider_with_arms_stretched_out() {
+    let low = QualityChoice { tier: Quality::Low, platform: Platform::Browser };
+    let high = QualityChoice { tier: Quality::High, platform: Platform::Computer };
+    // The player may choose the level while the models load, or later.
+    for (levels, new_level) in [
+        ([high, high], 0),
+        ([low, low], 0),
+        ([high, low], 3),
+        ([high, low], 30),
+        ([low, high], 30),
+        ([high, low], 300),
+    ] {
+        let frames = frames_stretched_out(levels, new_level);
+        assert_eq!(frames, 0, "{levels:?}, after {new_level} frames");
+    }
+}
