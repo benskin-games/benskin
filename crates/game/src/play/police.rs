@@ -26,6 +26,11 @@ use crate::{
     weather::Day,
 };
 
+mod car;
+
+pub(crate) use car::PLACE as CAR;
+pub use car::ServiceCar;
+
 /// Where the officer stands, from the middle of the road, in metres.
 pub const BESIDE: f32 = 6.5;
 /// After the answer, the officers leave once the player is this far, in metres.
@@ -148,6 +153,7 @@ impl Plugin for PolicePlugin {
         app.init_resource::<Luck>()
             .init_resource::<Seeds>()
             .init_resource::<Spots>()
+            .add_observer(car::park)
             .init_resource::<Respected>()
             .add_message::<Checked>()
             .add_systems(Startup, find_the_spots)

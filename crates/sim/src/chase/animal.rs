@@ -6,7 +6,7 @@ use super::{
     Beast, Home, Kind, Prey,
     plane::{Place, distance, length, minus, plus, right_of, side, times, unit},
 };
-use crate::slip;
+use crate::{noise::Reaction, slip};
 
 /// How long an animal looks at someone before it runs after them.
 pub const WARNING: f32 = 0.6;
@@ -38,6 +38,8 @@ const JUMPING: f32 = 8.0;
 const BESIDE_A_PERSON: f32 = 0.4;
 /// Whoever comes this close to a hen attacks her, in her eyes.
 const TOO_CLOSE: f32 = 1.2;
+/// How far an animal runs from a noise, in metres.
+const FLEES_UNTIL: f32 = 14.0;
 /// How often a calm hen looks for trouble.
 const HEN_LOOKS_EVERY: f32 = 4.0;
 /// How often a look of a hen ends in an attack.
@@ -63,6 +65,8 @@ pub enum Phase {
     Chases(u64, f32),
     /// It holds on to someone, for this long.
     Bites(u64, f32),
+    /// It runs away from a noise here, for this much longer.
+    Flees(Place, f32),
     /// It goes home.
     Returns,
 }
@@ -140,6 +144,16 @@ impl Animal {
         self.footing = slip::on_foot(grip);
     }
 
+    /// It heard a noise `from` there, and reacts for so many `seconds`. One that flees forgets whom it
+    /// was after. One at home looks where the noise comes from.
+    pub fn hears(&mut self, reaction: Reaction, from: Place, seconds: f32) {
+        if reaction == Reaction::Flees {
+            self.phase = Phase::Flees(from, seconds);
+        } else if matches!(self.phase, Phase::Rests(_)) {
+            self.face(minus(from, self.at));
+        }
+    }
+
     /// Puts it back home at once. Only for an animal that nobody sees.
     pub fn go_home(&mut self) {
         *self = Self { rng: self.rng.clone(), ..Self::new(self.home, 0) };
@@ -189,6 +203,15 @@ impl Animal {
                 _ => Phase::Returns,
             },
             Phase::Bites(id, since) => self.hold(find(id), since, &is_free, seconds),
+            Phase::Flees(from, left) => {
+                let away = minus(self.at, from);
+                if left > seconds && length(away) < FLEES_UNTIL {
+                    let on = unit(away).unwrap_or(times(self.facing, -1.0));
+                    let to = plus(self.at, times(on, FLEES_UNTIL));
+                    self.go(to, self.beast.runs(), &is_free, seconds);
+                }
+                if left > seconds { Phase::Flees(from, left - seconds) } else { Phase::Returns }
+            }
             Phase::Returns => {
                 self.go(self.home.at, self.beast.trots(), &is_free, seconds);
                 if distance(self.at, self.home.at) < 0.05 {

@@ -17,6 +17,9 @@ const BENT: f32 = 0.0008;
 const BENT_SHARE: f32 = 0.012;
 /// No new corner lies further from the old edge than this share of its length.
 const MOST_BENT: f32 = 0.16;
+/// Nor further than this share of the width of the triangle. The long and narrow edge of a wall
+/// turns towards the corner at each end, and would swell like a barrel between them.
+const MOST_OF_THE_WIDTH: f32 = 0.4;
 
 /// The new corners of one triangle: on its first side, from its first corner to its second one, and
 /// so on. A side that is straight has none.
@@ -33,6 +36,7 @@ pub(crate) fn new_corners(corners: &[[Vec3; 3]], normals: &[[Vec3; 3]]) -> Vec<N
     // Both triangles of an edge must agree, or a gap opens between them: they take the mean.
     let mut bends: HashMap<_, (Vec3, f32)> = HashMap::new();
     for (at, normals) in normals.iter().enumerate() {
+        let most = MOST_OF_THE_WIDTH * width(&corners[at]);
         for side in 0..3 {
             let (edge, one, other) = side_of(at, side);
             let way = other - one;
@@ -40,7 +44,7 @@ pub(crate) fn new_corners(corners: &[[Vec3; 3]], normals: &[[Vec3; 3]]) -> Vec<N
             // The middle of the cubic curve of a curved point-normal triangle.
             let bend = (to * way.dot(to) - from * way.dot(from)) / 8.0;
             let sum = bends.entry(edge).or_default();
-            sum.0 += bend.clamp_length_max(MOST_BENT * way.length());
+            sum.0 += bend.clamp_length_max(most.min(MOST_BENT * way.length()));
             sum.1 += 1.0;
         }
     }
@@ -52,6 +56,12 @@ pub(crate) fn new_corners(corners: &[[Vec3; 3]], normals: &[[Vec3; 3]]) -> Vec<N
         is_bent.then(|| one.midpoint(other) + bend)
     };
     (0..corners.len()).map(|at| [0, 1, 2].map(|side| of_side(at, side))).collect()
+}
+
+/// How wide a triangle is, measured across its longest side.
+fn width([a, b, c]: &[Vec3; 3]) -> f32 {
+    let longest = a.distance(*b).max(b.distance(*c)).max(c.distance(*a));
+    (b - a).cross(c - a).length() / longest.max(1e-6)
 }
 
 /// The triangles that replace one with these new corners. The numbers 0 to 2 are its own corners,
@@ -222,6 +232,17 @@ mod tests {
     #[test]
     fn a_box_gets_no_more_triangles() {
         assert!(rounder(&Mesh::from(Cuboid::new(1.0, 2.0, 3.0))).is_none());
+    }
+
+    #[test]
+    fn the_soft_edge_of_a_long_wall_stays_straight() {
+        // One edge of a wall, 4 m long and 4 cm wide, whose light turns at both of its ends.
+        let [a, b] = [Vec3::ZERO, Vec3::X * 4.0];
+        let [c, d] = [Vec3::new(4.0, 0.03, 0.03), Vec3::new(0.0, 0.03, 0.03)];
+        let end = |way: f32| Vec3::new(way, 1.0, -1.0).normalize();
+        let normals = [[end(-1.0), end(1.0), end(1.0)], [end(-1.0), end(1.0), end(-1.0)]];
+        let new = new_corners(&[[a, b, c], [a, c, d]], &normals);
+        assert!(new.iter().all(|it| it.iter().all(Option::is_none)), "{new:?}");
     }
 
     #[test]

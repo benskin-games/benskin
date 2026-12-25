@@ -82,6 +82,8 @@ pub struct Rider {
     /// How easily the rider cuts in: from 0, at once, to 1.
     temper: f32,
     cuts_in: bool,
+    /// How long a crash near the road still makes the rider careful.
+    careful: f32,
 }
 
 impl Rider {
@@ -106,6 +108,7 @@ impl Rider {
             // A source of its own, so that the rider rides as before.
             temper: Rng::with_seed(!seed).f32(),
             cuts_in: false,
+            careful: 0.0,
         }
     }
 
@@ -127,8 +130,15 @@ impl Rider {
         self.grip = grip;
     }
 
+    /// Tells the rider about a crash that they heard. They go slower for so many `seconds`, to see
+    /// what happened.
+    pub fn hears(&mut self, seconds: f32) {
+        self.careful = self.careful.max(seconds);
+    }
+
     /// Chooses what to do next. `seconds` is the time since the last choice.
     pub fn choose(&mut self, sight: &Sight, seconds: f32) -> Choice {
+        self.careful = (self.careful - seconds).max(0.0);
         self.meet(sight, seconds);
         self.pick_line(sight, seconds);
         let speed = self.pick_speed(sight, seconds);

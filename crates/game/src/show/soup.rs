@@ -17,6 +17,7 @@ use part::{Part, Triangle, rows};
 
 mod dress;
 mod finish;
+mod inner;
 mod soft;
 mod stuff;
 

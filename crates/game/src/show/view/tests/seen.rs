@@ -1,3 +1,5 @@
+use benskin_sim::map::{Area, Hill};
+
 use super::*;
 use crate::ground::stretches;
 
@@ -26,4 +28,13 @@ fn plants_ask_for_the_height_that_the_camera_sees() {
         }
         assert!(asked > 0);
     }
+}
+
+#[test]
+fn plants_in_a_yard_stand_on_the_hill_under_it() {
+    let hill = Hill { middle: (-40.0, 30.0), radius: 165.0, height: 12.0 };
+    let relief = street::relief().on_hills(vec![hill]);
+    let area = Area::around((-60.0, 30.0), (5.0, 5.0));
+    let height = SeenGround::within(&relief, &[], &area).height(-60.0, 30.0);
+    assert!((height - hill.lifts(-60.0, 30.0)).abs() < 1e-4, "{height}");
 }
