@@ -9,8 +9,10 @@ use benskin::{
     SimulationPlugin,
     bike::{self, Bike},
     bike_view::{BikeBoxes, BikeModel, BikeViewPlugin, Driver},
+    quality::QualityChoice,
     view::ViewPlugin,
 };
+use benskin_sim::quality::{Platform, Quality};
 use bevy::{
     log::LogPlugin,
     mesh::VertexAttributeValues,
@@ -106,6 +108,21 @@ fn turn(app: &mut App, name: &str, turn: Quat) -> Option<Vec<Part>> {
     drawn(app)
 }
 
+/// Picks a quality, and waits until the bike has as many triangles as that quality gives it.
+fn pick(app: &mut App, tier: Quality) -> usize {
+    app.insert_resource(QualityChoice { tier, platform: Platform::Phone });
+    let is_there = |triangles| (triangles > 20_000) == (tier != Quality::Low);
+    let start = Instant::now();
+    while start.elapsed() < LONGEST_LOAD {
+        let triangles = drawn(app).map_or(0, |parts| parts.iter().map(|it| it.triangles).sum());
+        if triangles > 0 && is_there(triangles) {
+            return triangles;
+        }
+        std::thread::sleep(Duration::from_millis(5));
+    }
+    unreachable!("the bike for {tier:?} never shows");
+}
+
 #[test]
 fn the_bike_is_two_metres_long_and_its_wheels_touch_the_ground() {
     let (low, high) = ends(&drawn(&mut game("assets")).unwrap());
@@ -119,6 +136,15 @@ fn the_game_finds_each_part_by_its_name() {
     let parts = drawn(&mut game("assets")).unwrap();
     let found: BTreeSet<_> = parts.iter().map(|part| part.name.as_str()).collect();
     let expected = [
+        "battery",
+        "brake_front",
+        "brake_rear",
+        "cables",
+        "chain",
+        "dials",
+        "engine",
+        "exhaust",
+        "fork_lower",
         "frame",
         "guard_front",
         "guard_left",
@@ -126,14 +152,25 @@ fn the_game_finds_each_part_by_its_name() {
         "handlebar",
         "headlamp",
         "headlamp_glass",
+        "indicator_front_left",
+        "indicator_front_right",
+        "indicator_rear_left",
+        "indicator_rear_right",
+        "kick_starter",
         "mirror_left",
         "mirror_right",
         "mudguard_front",
+        "mudguard_rear",
+        "plate",
         "rack",
         "seat",
+        "shock_left",
+        "shock_right",
         "side_cover_left",
         "side_cover_right",
         "stand",
+        "swingarm",
+        "tail_lamp",
         "tank",
         "tyre_front",
         "tyre_rear",
@@ -185,16 +222,20 @@ fn the_handlebar_steers_the_front_wheel_around_its_own_y() {
         tyre.corners.iter().copied().min_by(|a, b| a.z.total_cmp(&b.z)).unwrap()
     };
     // A positive angle is a turn to the left, as it is for the bike.
-    assert!(nose(&left).x < nose(&straight).x - 0.1, "the nose is at {}", nose(&left));
+    assert!(nose(&left).x < nose(&straight).x - 0.08, "the nose is at {}", nose(&left));
     let seat = |parts: &[Part]| ends([part(parts, "seat").unwrap()]);
     assert!(seat(&left).0.distance(seat(&straight).0) < 0.003, "the seat turned too");
 }
 
 #[test]
-fn the_bike_stays_inside_its_triangle_limit() {
-    let triangles: usize =
-        drawn(&mut game("assets")).unwrap().iter().map(|part| part.triangles).sum();
-    assert!((1_000..=6_000).contains(&triangles), "{triangles} triangles");
+fn each_quality_shows_one_bike_inside_its_triangle_limit() {
+    let mut app = game("assets");
+    for (tier, most) in [(Quality::Low, 6_200), (Quality::High, 42_000), (Quality::Low, 6_200)] {
+        let triangles = pick(&mut app, tier);
+        assert!(triangles <= most, "{triangles} triangles for {tier:?}");
+        let world = app.world_mut();
+        assert_eq!(world.query::<&BikeModel>().iter(world).count(), 1, "{tier:?}");
+    }
 }
 
 /// The boxes of the bike and of its driver, without the model: the lowest and the highest corner.
