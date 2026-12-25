@@ -1,6 +1,6 @@
 # Crashes
 
-What a hit does to the player's bike. The rule is in `crates/sim/src/shock.rs`. How many parts break
+What a hit does to the player's bike, and to what it hits. The rule is in `crates/sim/src/shock.rs`. How many parts break
 is another rule, in `crates/sim/src/crash.rs`, and neither changes the other.
 
 ## Weights
@@ -27,17 +27,30 @@ These are estimates, not measures. The lighter of two things gets more of the sp
 | Takes 5 m/s or less from the bike | It bounces back, turns along the obstacle and wobbles for 0.4 s |
 | Takes more than 5 m/s | It falls on its side, slides, and the driver is thrown off |
 
-A bump, a pothole, a bench, a goat and another moto-taxi do not knock the bike: they have their own rules.
+A bump, a pothole, a bench and a goat do not knock the bike: they have their own rules.
+
+## What the other side does
+
+| Hit by the bike | Effect |
+|---|---|
+| Another moto-taxi, when the hit takes more than 5 m/s | Both bikes fall, and everyone on the other one is thrown off and gets on again |
+| Another moto-taxi, softer | Both bikes wobble |
+| Car, bus or lorry | It rocks on its springs, up to 6 degrees |
+| Tree, pole, lamp | It trembles |
+| Stall, table, goods | Each part flies off by its own weight: a chair high and far, a full sack low |
 
 ## After a fall
 
 | Seconds after the hit | What happens |
 |---|---|
-| 0 to 0.1 | The front gives way, and the bike stands against the obstacle |
+| 0 to 0.1 | The front gives way, and the bike stands against the obstacle. Two bikes push each other instead. The driver leaves the seat at once |
 | 0.1 to 1.5 | The bike slides on its side, and the driver rolls |
 | 1.5 to 2.3 | He gets up |
 | 2.3 to 3.2 | He goes back to the bike |
 | 3.2 to 3.9 | He lifts it |
+
+Time never stops or slows down for a hit. Whoever falls stretches out: from 0.4 s on, hips and knees no longer fold.
+Other people who fall get up 0.2 s one after the other.
 
 He is never hurt. During this time nobody gets on the bike, and the driver cannot get off.
 
@@ -47,6 +60,9 @@ He is never hurt. During this time nobody gets on the bike, and the driver canno
 |---|---|
 | `play/knock.rs` | Moves the bike |
 | `bike_motion/hit.rs` | Shows the crushed front, the back that goes up, and the fall |
-| `show/thrown.rs` | Shows the driver on his way |
+| `show/thrown.rs` | Shows those who are thrown off, on their way |
+| `show/riders_fall.rs` | Lays down the bike of another rider |
+| `show/rocks.rs` | Rocks cars and trees |
+| `wares.rs` | Says how heavy each part of a stall is |
 | `show/tumble.rs` | Bends the bones of whoever falls |
 | `show/view/jolt.rs` | Shakes the camera |
