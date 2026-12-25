@@ -106,6 +106,16 @@ pub struct RepairTariffs {
     pub seat: i64,
     /// A missing mirror.
     pub mirror: i64,
+    /// A tired engine.
+    pub engine: i64,
+    /// A worn chain.
+    pub chain: i64,
+    /// Brakes that hold badly.
+    pub brakes: i64,
+    /// Dead springs.
+    pub shocks: i64,
+    /// A broken tail lamp.
+    pub tail_lamp: i64,
 }
 
 /// Prices at the counter of the repair shop. Each object is bought once.

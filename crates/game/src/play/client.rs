@@ -10,6 +10,7 @@ use bevy::prelude::*;
 
 use crate::{
     bike::{self, Bike},
+    parts::Damage,
     rides::Travels,
     second_client::Seat,
     way_home::GotOff,
@@ -142,13 +143,14 @@ pub(crate) fn seated(who: Passenger) -> impl Bundle {
 }
 
 pub(crate) fn feel_the_road(
-    bike: Single<&LinearVelocity, With<Bike>>,
+    bike: Single<(&LinearVelocity, Option<&Damage>), With<Bike>>,
     mut clients: Query<&mut Client>,
     mut last_velocity: Local<Vec3>,
     mut bumped: MessageWriter<Bumped>,
 ) {
-    let velocity = bike.0;
-    let jolt = pair::felt(velocity.distance(*last_velocity), clients.iter().count());
+    let (&LinearVelocity(velocity), damage) = *bike;
+    let broken = damage.map(|damage| damage.0).unwrap_or_default();
+    let jolt = broken.felt(pair::felt(velocity.distance(*last_velocity), clients.iter().count()));
     *last_velocity = velocity;
     for mut client in &mut clients {
         client.comfort.jolt(jolt);

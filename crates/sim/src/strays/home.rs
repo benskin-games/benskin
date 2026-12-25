@@ -8,6 +8,7 @@ use crate::{
         Place,
         plane::{distance, length, minus, plus, times, unit},
     },
+    clutter::clutter,
     crossing::taken,
     map::{Area, Building, BuildingKind, HALF_WIDTH, Life, Lot, Map, PlaceKind, Street},
     verge::Verge,
@@ -46,6 +47,7 @@ pub struct Home {
 pub fn homes(map: &Map, seed: u64, others: impl IntoIterator<Item = Area>) -> Vec<Home> {
     let mut taken = taken(map);
     taken.extend(others.into_iter().map(Lot::from));
+    taken.extend(clutter(map).into_iter().map(|it| it.area));
     let (verge, buildings) = (Verge::of(map), map.buildings());
     let mut rng = Rng::with_seed(seed);
     let mut homes = Vec::new();

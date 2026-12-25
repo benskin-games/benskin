@@ -66,6 +66,11 @@ fn part_name(part: Part) -> &'static str {
         Part::Mudguard => "mudguard",
         Part::Seat => "seat",
         Part::Mirror => "mirror",
+        Part::Engine => "engine",
+        Part::Chain => "chain",
+        Part::Brakes => "brakes",
+        Part::Shocks => "shocks",
+        Part::TailLamp => "tail_lamp",
     }
 }
 

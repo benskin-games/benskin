@@ -13,6 +13,7 @@ use bevy::prelude::*;
 use crate::{
     bike::{self, Bike, Motorbike},
     ground::{Shape, Town},
+    knock::Knocked,
     mirror::Eye,
     parts::Damage,
     quality::QualityChoice,
@@ -53,6 +54,11 @@ const ENGINE: Vec3 = Vec3::new(0.15, -0.1, 0.1);
 /// Clouds of dust that a strong sun leaves in the wind, each second.
 const GUSTS: f32 = 1.6;
 const GUSTS_SEEN: Range<f32> = 10.0..34.0;
+/// Puffs of dust for each metre per second that a hit takes from the bike.
+const PUFFS_AT_A_HIT: f32 = 1.3;
+const MOST_AT_A_HIT: u16 = 16;
+/// How thick this dust is, from 0 to 1, on a dry street.
+const HIT_DUST: f32 = 0.5;
 
 /// Shows the puffs.
 pub struct PuffsViewPlugin;
@@ -61,7 +67,7 @@ impl Plugin for PuffsViewPlugin {
     fn build(&self, app: &mut App) {
         app.init_resource::<Puffs>()
             .add_systems(Startup, prepare)
-            .add_systems(Update, (blow, smoke, draw).chain().after(sky::light_the_street));
+            .add_systems(Update, (blow, smoke, burst, draw).chain().after(sky::light_the_street));
     }
 }
 
@@ -143,6 +149,24 @@ fn smoke(
     for (bike, velocity, damage) in &bikes {
         for _ in 0..puffs.smoke.take(SMOKE * smoke_of(damage.0), time.delta_secs()) {
             puffs.smoke(bike.transform_point(ENGINE), velocity.0);
+        }
+    }
+}
+
+/// The dust that a hard hit throws up, and what was dirt on the bike.
+fn burst(
+    (wetness, shape, town): (Res<Wetness>, Res<Shape>, Res<Town>),
+    bikes: Query<(&Transform, &Knocked), Added<Knocked>>,
+    mut puffs: ResMut<Puffs>,
+) {
+    for (bike, knocked) in &bikes {
+        let at = bike.translation - knocked.away * bike::WHEELBASE / 2.0;
+        let earth = soil_look::dust(&town.0.soils(), at.xz());
+        let dry = 1.0 - wetness.0.clamp(0.0, 0.7);
+        let count = (PUFFS_AT_A_HIT * knocked.shock.lost()) as u16;
+        let ground = at.with_y(shape.0.height(at.x, at.z) + 0.2);
+        for _ in 0..count.min(MOST_AT_A_HIT) {
+            puffs.dust(ground, knocked.away * knocked.shock.lost(), HIT_DUST * dry, earth);
         }
     }
 }
