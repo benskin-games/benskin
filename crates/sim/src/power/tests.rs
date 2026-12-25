@@ -25,7 +25,9 @@ fn a_town_has_lines_wires_to_its_houses_and_some_low_wires() {
     let count = |kind| of_kind(&network, kind).count();
     assert!(count(CableKind::Line) > 250, "{}", count(CableKind::Line));
     assert!(count(CableKind::Service) > 300, "{}", count(CableKind::Service));
-    assert!((8..=30).contains(&count(CableKind::Low)), "{}", count(CableKind::Low));
+    // A larger town has more of them, but never one at every corner.
+    let low = count(CableKind::Low);
+    assert!(low >= 8 && 12 * low < network.poles.len(), "{low} of {}", network.poles.len());
 }
 
 #[test]
