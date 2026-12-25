@@ -2,6 +2,7 @@
 
 The player picks one of three quality tiers. What a tier draws depends on the platform:
 a computer draws more on `low` than a phone does, and a browser draws the least.
+[Nobody publishes the browser version](budgets.md#no-browser-version) any more.
 
 | Tier | Browser | Phone | Computer |
 |---|---|---|---|
