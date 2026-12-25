@@ -13,7 +13,7 @@
 | `data/tariffs.toml` | Every price and duration | Nothing |
 | `site` | The public page with the downloads, and the privacy page | Nothing |
 | `web`, `Trunk.toml` | The page of [the browser version, which nobody publishes](budgets.md#no-browser-version), its loading bar and messages, and how it is built | Trunk |
-| `scripts` | The checks of the size of each build and of the models' source file, the message when the browser game stops, the comparison of two bench reports, [the memory of a running game](../how-to/track-memory.md), the budget check and the history of the nightly bench, the version, date and commit on its page, the length of the store texts, the test of a desktop update, the download of the font, the download of Blender for the daily build, and the Android build | Node, cargo-ndk, Gradle |
+| `scripts` | The checks of the size of each build and of the models' source file, the message when the browser game stops, the comparison of two bench reports, [the memory of a running game](../how-to/track-memory.md), the budget check and the history of the nightly bench, the version, date and commit on its page, the length of the store texts, the test of a desktop update, the oldest Linux that the game starts on, the download of the font, the download of Blender for the daily build, and the Android build | Node, cargo-ndk, Gradle |
 | `docs/stores` | Drafts of the store texts, forms and image lists | Nothing |
 | `docs/decisions` | Architecture decisions | Nothing |
 
@@ -139,22 +139,40 @@ distance. Two seconds after the last look input, it comes back gently behind the
 While the bike is stopped, the camera stays where the player left it. A wall or the ground in
 the way brings the camera closer instead.
 
-## Animals who chase
+## Animals who flee, attack or make friends
 
-| Animal | Chases | Top speed | How to get away |
+Each dog, goat and hen beside a street has one nature. The same game always gives the same animal the same
+nature. Two dogs who live together share it.
+
+| Nature | Of 12 homes | What it does |
+|---|---|---|
+| Shy | 6 | Runs from people on foot, and from a bike that passes close. It comes home 5 seconds after they are gone |
+| Cross | 3 | Attacks, as the next table says |
+| With an owner | 2 | Stays beside a seller at her stall, and looks at the driver. Without a free stall near it, it is shy |
+| Friendly | 1 | Lets the driver come near, then goes with him |
+
+Someone on foot frightens a dog from 5 m, a goat from 4 m and a hen from 3 m.
+
+To make a friend, the driver gets off within 5 m of the animal and stays near for 3 seconds without running.
+It hops, and a dog barks once. Then it follows him on foot and runs beside his bike. It goes home when he is
+28 m ahead, or 65 m from its home. The next time it sees him, it comes at once. A saved game does not keep
+the friend: he meets it again.
+
+| Cross animal | Attacks | Top speed | How to get away |
 |---|---|---|---|
-| Stray dog | Bikes, also those of other riders | 34 km/h | Ride faster, or stop |
+| Stray dog | Bikes, also those of other riders. People who come within 3 m | 34 km/h | On the bike: ride faster, or stop. On foot: step back when it stares |
 | Goat | The same | 27 km/h | The same |
 | Hen | People on foot, also the driver off his bike | 15 km/h | Run, or get back on the bike |
 
-A dog or a goat first looks at the bike, and runs once it has passed. A bite makes the bike wobble and
-slow down a little, and the animal takes a scrap of trousers home. It costs no money, breaks nothing,
-and the client does not mind. A hen goes for whoever comes too close, and sometimes for someone who only
-stands near. Then people run across the road. It pecks the driver only while he is off his bike, and not
+A cross dog or goat first looks at the bike, and runs once it has passed. A bite makes the bike wobble and
+slow down a little, and the animal takes a scrap of trousers home. It costs no money and breaks nothing,
+and the client does not mind. A cross dog or goat stares at someone on foot for 1.2 seconds, then bites once.
+It goes no farther than 8 m from its home for that. A cross hen goes for whoever comes too close, and
+sometimes for someone who only stands near. Then people run across the road. No animal touches the driver
 while he pays or mends.
 
-The rule and its numbers are in `crates/sim/src/chase.rs`. The animals live beside the streets of the
-neighbourhood, never on the open road.
+The rule and its numbers are in `crates/sim/src/chase.rs` and its folder. The animals live beside the streets
+of the neighbourhood, never on the open road. `just demo animal` shows each nature.
 
 ## Shortcuts through yards
 
@@ -181,7 +199,8 @@ who gets off when the driver does not slow down.
 | Goat, dog, zebu | Drinks at the edge, for 6 to 12 seconds |
 
 About three puddles in ten have nobody. An animal waits beside the road and goes to the water when no
-bike comes for 9 seconds. It runs back before a bike is there. A bike that passes 2 m away or stands
+bike comes for 9 seconds. It runs back before a bike is there, or before the driver on foot
+is. A bike that passes 2 m away or stands
 does not disturb it. Nobody rides over an animal, so these animals cost no money and break nothing.
 They stay beside the road when their puddle is dry.
 
@@ -198,7 +217,8 @@ The rule and its numbers are in `crates/sim/src/watering.rs`.
 | Camel | In the grass beside the road out, 100 m from a police check. There is only one |
 
 An animal stands, then strolls to another place of its own ground. It runs there when a bike comes
-closer than 7 m. It never goes on a road, and nobody rides over it. So these animals change nothing in
+closer than 7 m. A cat or a duck also runs from the driver on foot at 3 m, and an egret at 8 m. A donkey and
+the camel are used to people. It never goes on a road, and nobody rides over it. So these animals change nothing in
 a ride, and only show from the Medium level up. The player sees a small one from 45 m and a large one
 from 90 m.
 
@@ -389,7 +409,7 @@ After he pays, he counts the money for a few seconds before he can walk again. W
 | Umbrella, luxurious finish | Bought once, and [they stay on the bike](#what-the-bike-can-carry) |
 | Padlock | Bought once. It [holds up a thief](#a-parked-bike-can-be-stolen) |
 | Own bike | Shows only while the player rides the old bike of the owner. It comes back from the scrapyard with everything that was on it |
-| Pay in cash, pay by phone | Each one uses only its own money. A debt comes first |
+| Pay in cash, pay by phone | Each one uses only its own money. A debt on the phone does not stop a payment in cash |
 
 A finger or the mouse presses a card, then a way to pay. On a keyboard or a gamepad, left and right choose
 a card, and up and down a way to pay. Enter or the lower button pays, and Escape leaves. A client on
@@ -583,6 +603,7 @@ click, a touch or M opens it over the whole screen and stops the ride. There, no
 | Where each client on the bike goes | While they sit there. When it is far, its sign waits at the edge |
 | The same sign, fainter: where someone who waves wants to go | While one client is on the bike, from 45 m before the person who waves |
 | The point that the player picked, a red flag | Until the driver is 12 m from it. When it is far, its sign waits at the edge |
+| The bike | While the driver is on foot. When it is far, its sign waits at the edge. It goes away when a thief rides off on it |
 | The names of the streets | On the large map, when there is room. The team has not chosen them yet |
 
 The game keeps the shortcuts, the ridden roads, the visited places and the picked point in the same
@@ -618,7 +639,7 @@ on. Every client pays the same fare.
 The client is there within 15 m, and pays when the bike stops. A driver who rides more than 40 m
 past has to come back.
 
-The ten signs in `crates/game/assets/icons` are `icons/map-*.svg` of `benskin-assets`, drawn at 96
+The signs `map-*.png` in `crates/game/assets/icons` are `icons/map-*.svg` of `benskin-assets`, drawn at 96
 by 96 pixels.
 `get-off.png` and `get-on.png` are the icons of the same names, at the same size.
 `money.png` is `icons/money.svg`, drawn at 64 by 64 pixels.
@@ -740,7 +761,7 @@ The files are in `crates/game/assets/sounds`, where `SOURCES.txt` says where eac
 | Man or woman who shouts | A client starts to complain. Also the man, when two bikes touch |
 | Cry of fright | The bike scares someone who crosses |
 | "Hey" | Someone who waits sees the bike with a free seat, also behind one client |
-| Dog | It barks at night and when it chases someone. It growls as it bites, and at a driver who stays in the dark |
+| Dog | It barks at night and when it chases someone. It growls as it bites, and at a driver who stays in the dark. It greets a new friend with a small bark |
 
 ## A gamepad that shakes
 
