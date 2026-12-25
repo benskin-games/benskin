@@ -146,12 +146,14 @@ impl Look {
             };
         }
         let is_tall = matches!(self, Self::Building(BuildingKind::TwoStorey, _));
-        let is_unfinished = matches!(self, Self::Building(BuildingKind::Unfinished, _));
+        // A roof on many posts has up to 3,000 triangles, and trucks stand beside the market.
+        let is_open =
+            matches!(self, Self::Building(BuildingKind::Unfinished | BuildingKind::MarketShed, _));
         match (level, self.is_small()) {
             // Two of them can face each other across a street, with 2,000 triangles each, and two
             // cars with 6,000 each can stand in front.
-            (Level::Least, false) if is_unfinished => Reach { whole: 12.0, middle: 65.0 },
-            (Level::Light, false) if is_unfinished => Reach { whole: 13.0, middle: 78.0 },
+            (Level::Least, false) if is_open => Reach { whole: 12.0, middle: 65.0 },
+            (Level::Light, false) if is_open => Reach { whole: 13.0, middle: 78.0 },
             (Level::Least, false) if is_tall => Reach { whole: 15.0, middle: 65.0 },
             (Level::Light, false) if is_tall => Reach { whole: 16.0, middle: 78.0 },
             (Level::Least, true) => Reach { whole: 8.0, middle: 25.0 },

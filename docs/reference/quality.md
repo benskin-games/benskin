@@ -121,8 +121,8 @@ The level says from how far each one shows:
 | Full | up to 280 m | up to 880 m | up to 160 m | up to 500 m |
 
 A house with two floors shows its whole model up to 15 m on Least and 16 m on Light. A shop or a bar
-does so up to 13 m and 14 m, and an unfinished house up to 12 m and 13 m. The main parts keep the
-doors and the windows.
+does so up to 13 m and 14 m. An unfinished house and the open roof of a market do so up to 12 m and
+13 m. The main parts keep the doors and the windows.
 
 Crates and baskets of fruit have many triangles. Least and Light show a light copy as their whole
 model. The goods that hold them show the whole model up to 12 m on Medium, 20 m on Strong and 30 m
