@@ -12,6 +12,10 @@ use crate::{
     soil::Soil,
 };
 
+mod outskirts;
+
+pub(crate) use outskirts::{open_land, places};
+
 type Point = (f32, f32);
 
 /// The old quarter, in the west.
@@ -47,25 +51,36 @@ const APART: f32 = 24.0;
 /// How many nets are tried before the last one is taken.
 const TRIES: u8 = 200;
 
-/// The three neighbourhoods. The centre comes first.
+/// The neighbourhoods. The centre comes first, then the old and the new quarter.
 ///
 /// The town stands on hills of red earth. The old quarter lies in the valley, where the clay is
 /// grey, and the diggers of the new quarter have just cut into the red clay of a hill.
 pub(crate) fn zones() -> Vec<Zone> {
-    vec![
+    let mut zones = vec![
         Zone { area: CENTRE, layout: Layout::Mixed, soil: Soil::Laterite },
         Zone { area: OLD, layout: Layout::Winding, soil: Soil::ValleyClay },
         Zone { area: NEW, layout: Layout::Grid, soil: Soil::RedClay },
-    ]
+    ];
+    zones.extend(outskirts::zones());
+    zones
 }
 
-/// Every street. The main ones come first.
-pub(crate) fn streets(seed: u32) -> Vec<Street> {
+/// Every street, and how many of them belong to the first three neighbourhoods. The main ones come
+/// first.
+pub(crate) fn streets(seed: u32) -> (Vec<Street>, usize) {
     let mut lanes = centre();
     lanes.extend(grid());
-    lanes.extend(winding(&OLD, &INTO_THE_OLD, &mut Rng::with_seed(u64::from(seed) ^ 0x01d)));
-    let numbered = (0..).zip(lanes);
-    numbered
+    let mut rng = Rng::with_seed(u64::from(seed) ^ 0x01d);
+    let old = winding(&OLD, &INTO_THE_OLD, &mut rng, |rng| match rng.u8(0..10) {
+        0 => Life::Trade,
+        1 | 2 => Life::Quiet,
+        _ => Life::OldHomes,
+    });
+    let around = outskirts::lanes(seed, &old);
+    lanes.extend(old);
+    let first = lanes.iter().map(Vec::len).sum();
+    let numbered = (0..).zip(lanes.into_iter().chain(around));
+    let streets = numbered
         .flat_map(|(lane, parts)| {
             let mut before = 0.0;
             parts.into_iter().map(move |part| {
@@ -74,7 +89,8 @@ pub(crate) fn streets(seed: u32) -> Vec<Street> {
                 part
             })
         })
-        .collect()
+        .collect();
+    (streets, first)
 }
 
 /// A lane through these points, one after the other.
@@ -165,8 +181,14 @@ fn aside(rng: &mut Rng, most: f32) -> f32 {
     most * (2.0 * rng.f32() - 1.0)
 }
 
-/// Lanes that nobody planned. They reach each of the `entrances` on the edge of the `area`.
-fn winding(area: &Area, entrances: &[(Point, Life)], rng: &mut Rng) -> Vec<Vec<Street>> {
+/// Lanes that nobody planned. They reach each of the `entrances` on the edge of the `area`. `life`
+/// says who lives along the others.
+fn winding(
+    area: &Area,
+    entrances: &[(Point, Life)],
+    rng: &mut Rng,
+    life: impl Fn(&mut Rng) -> Life,
+) -> Vec<Vec<Street>> {
     let mut net = Net::loose(area, entrances, rng);
     for _ in 1..TRIES {
         if net.is_rideable() {
@@ -177,14 +199,7 @@ fn winding(area: &Area, entrances: &[(Point, Life)], rng: &mut Rng) -> Vec<Vec<S
     let mut lanes = Vec::new();
     for points in net.lanes() {
         let entrance = entrances.iter().find(|(at, _)| points.contains(at));
-        let life = entrance.map_or_else(
-            || match rng.u8(0..10) {
-                0 => Life::Trade,
-                1 | 2 => Life::Quiet,
-                _ => Life::OldHomes,
-            },
-            |(_, life)| *life,
-        );
+        let life = entrance.map_or_else(|| life(rng), |(_, life)| *life);
         let quality = if life == Life::Homes { 0.5 } else { 0.05 + 0.3 * rng.f32() };
         lanes.push(lane(&points, quality, life));
     }

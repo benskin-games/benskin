@@ -89,6 +89,7 @@ impl Plugin for SimulationPlugin {
             busy::BusyPlugin,
             strangers::StrangersPlugin,
         ));
+        play::one_thread::run_fixed_step_on_one_thread(app);
     }
 }
 
