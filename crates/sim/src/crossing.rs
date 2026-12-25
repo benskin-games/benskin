@@ -4,18 +4,23 @@
 //! crosses. Lengths are in metres, times in seconds and speeds in metres per second.
 //!
 //! Three rules hold for everyone. They show it at the edge for [`NOTICE`] before they leave it.
-//! Nobody steps on the road in front of a bike that could not stop. And nobody is ever hurt: a
-//! person or a hen steps out of the way of a bike that does not brake.
+//! Nobody steps on the road in front of a bike that could not stop. And everyone steps out of the way
+//! of a bike that does not brake.
+//!
+//! Faster than about 40 km/h, a grown-up or a hen may be too late. The bike knocks them over, they get
+//! up, and go on. A child, and a mother with her baby, are never too late. Nobody is ever hurt.
 
 use fastrand::Rng;
 
 use crate::map::{AROUND_A_STOP, Area, KIOSK, Lot, Map, Object, WORKSHOP};
 
 mod bike;
+mod down;
 mod kind;
 mod party;
 
 pub use bike::Bike;
+pub use down::{Down, graze};
 pub use kind::{Kind, Who};
 pub use party::{Member, Party};
 

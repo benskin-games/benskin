@@ -213,6 +213,13 @@ impl Moment {
         steps.copied().find(|step| seconds < step.1).map_or(Self::Rides, |step| step.0)
     }
 
+    /// How long after a hit someone on foot goes on their way, in seconds.
+    #[must_use]
+    pub fn back_on_the_feet() -> f32 {
+        let [_, _, _, (_, returns), _] = Self::FALL;
+        returns
+    }
+
     /// How long this moment of a fall lasts, in seconds.
     #[must_use]
     pub fn lasts(self) -> f32 {
