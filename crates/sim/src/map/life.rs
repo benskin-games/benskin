@@ -168,8 +168,9 @@ impl Life {
         match self {
             Self::Station | Self::Trade => 1.0,
             Self::Axis => 0.8,
-            Self::OldHomes => 0.6,
             Self::Avenue | Self::Homes | Self::NewHomes | Self::Estate => 0.5,
+            // Narrow lanes.
+            Self::OldHomes => 0.3,
             Self::Lowland | Self::Quiet | Self::OpenRoad => 0.0,
         }
     }
