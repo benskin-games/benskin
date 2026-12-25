@@ -46,6 +46,15 @@ streets that are there now are the least that a quarter needs to join the town.
 - Buildings that no quarter has yet need a `BuildingKind`. Send the model first, in its own pull
   request, so that the quarters only meet for a short time.
 
+## Rules for every town and zone
+
+- Take the mood of real places, never a copy of one. No monument or building repeats a real one, and
+  none carries a real name or sign.
+- Houses of a town stand close together along its streets. Leave a gap only for a yard, a passage, a
+  field or a view that you want. The roads in the open country and the forest village stay loose.
+- Fill the streets: people who walk, sell and wait, and vehicles that drive and park. The budgets in
+  [Limits](#limits) still hold, so put the crowd where the player rides most.
+
 ## Large power lines
 
 The power comes from the factories, at 400, -830. `Map::power_lines` has the lines, and
@@ -104,6 +113,20 @@ there from 1911 to 1991. These parts of it are on the map:
 `STANDING` in `mountain_town.rs` places these buildings. Photos of the real town inspired their models, but no
 place has to be a copy.
 
+### The first road
+
+It climbs from the warm low ground to the mountains, like the real road from the coast. In
+`first_road.rs`, a `Village` is a group of houses with its own lanes. The ground is wider around each hill,
+because it is level again before the edge of the map.
+
+| Part | Where | What is there |
+|---|---|---|
+| First village | -470, 770 | Traders on both sides of the road, on black earth |
+| First pass | 210, 740 | A hill of 9 m, with nobody on it |
+| Second village | 690, 560 | The largest one, where the road turns back |
+| Third village | -430, 30 | The last one before the mountains |
+| Second pass | 270, -340 | A hill of 9 m, and Nkongsamba behind it |
+
 ### How two maps join
 
 `crates/sim/src/region.rs` holds the rule. A `Region` is one map, and `Map::of` lays it. `Map::first`
@@ -112,6 +135,16 @@ is the large town.
 A `Gate` is the end of a road, with the map behind it. A rider who comes closer than 5 metres to it
 leaves. They come in at the gate of the other map that leads back, 25 metres inside and looking into
 the map.
+
+`crates/game/src/play/travel.rs` changes the map while the picture is dark. Everything with a
+`Transform` leaves with the old map, unless it has the component `Stays`. Then the systems that build a
+map run again. So add such a system with `on_each_map`, and never only to `Startup`. A gate does not
+take a player who has a client on the bike, runs after someone, or stands at a police check.
+
+A saved game goes on in the town where the bike slept. The driver's room, where the bike is safe for
+free, is in the large town only.
+
+To look at a map, start the game on it with its key: `BENSKIN_MAP=mountain-town just play`.
 
 ### Rules for a map
 

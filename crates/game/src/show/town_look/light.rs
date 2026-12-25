@@ -96,8 +96,11 @@ impl Look {
             Self::Building(..) if self.is_small() => [220, 16],
             // The letters are the smallest parts, and a sign without them says nothing.
             Self::Object(ObjectKind::Sign(_)) => [340, 16],
+            Self::Object(ObjectKind::BrokenLamp) => [170, 18],
             Self::Object(_) => [120, 16],
             Self::Vehicle(kind) => vehicle_look::most_from_afar(kind),
+            // `lamp_post.rs` makes what shows from some way off.
+            Self::Lamp => [160, 18],
             // With fewer, a house loses its doors and its windows.
             _ => [220, 18],
         }
@@ -143,6 +146,14 @@ impl Look {
                 Level::Medium => Reach { whole: 12.0, middle: 110.0 },
                 Level::Strong => Reach { whole: 20.0, middle: 250.0 },
                 Level::Full => Reach { whole: 30.0, middle: 500.0 },
+            };
+        }
+        if matches!(self, Self::Lamp) && !level.is_light() {
+            // Nobody sees its bolts from further.
+            return match level {
+                Level::Full => Reach { whole: 90.0, middle: 880.0 },
+                Level::Strong => Reach { whole: 50.0, middle: 440.0 },
+                _ => Reach { whole: 28.0, middle: 180.0 },
             };
         }
         if matches!(self, Self::Beside(_)) {

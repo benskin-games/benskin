@@ -19,6 +19,7 @@ use crate::{
     games::OpenGame,
     ground::{Shape, Town},
     noise::{self, Hears},
+    on_foot::OnFoot,
     quality::QualityChoice,
     seeds::{Behaviour, Seeds},
     walking::{Going, Model, Variant},
@@ -40,7 +41,11 @@ impl Plugin for StraysPlugin {
     fn build(&self, app: &mut App) {
         app.add_systems(
             Update,
-            follow_the_tier.run_if(resource_exists_and_changed::<QualityChoice>),
+            // They leave with their map, and the next one has its own.
+            follow_the_tier.run_if(
+                resource_exists_and_changed::<QualityChoice>
+                    .or_else(resource_exists::<QualityChoice>.and_then(resource_changed::<Town>)),
+            ),
         )
         .init_resource::<Seeds>()
         // The homes keep away from those who cross and from the animals with a temper.
@@ -141,10 +146,13 @@ fn place(shape: &Shape, animal: &Animal) -> Transform {
         .looking_to(Vec3::new(towards.0, 0.0, towards.1), Vec3::Y)
 }
 
+type Driver<'w, 's> = Single<'w, 's, &'static Transform, (With<OnFoot>, Without<Stray>)>;
+
 /// Lets every animal near the player act, and shows where it is.
 fn live(
     (time, shape, footing): (Res<Time>, Res<Shape>, Footing),
     player: Single<&Transform, (With<Bike>, Without<Stray>)>,
+    driver: Option<Driver>,
     bikes: Query<(&Transform, &LinearVelocity), (RealBike, Without<Stray>)>,
     mut strays: Query<(&mut Stray, &mut Transform, &mut Visibility, &Hears)>,
 ) {
@@ -159,6 +167,7 @@ fn live(
             ahead: flat(bike::heading(place)),
         })
         .collect();
+    let driver = driver.map(|driver| flat(driver.translation));
     let ground = footing.now();
     for (mut stray, mut body, mut visibility, hears) in &mut strays {
         let far = player.translation.xz().distance(body.translation.xz());
@@ -172,7 +181,7 @@ fn live(
             if let Some(alert) = noise::begins([hears], seconds) {
                 stray.animal.hears(alert.reaction, alert.at, alert.left);
             }
-            stray.animal.step(&bikes, seconds);
+            stray.animal.step(&bikes, driver, seconds);
             let next = place(&shape, &stray.animal);
             *body = next.with_rotation(body.rotation.slerp(next.rotation, blend));
         }
@@ -204,5 +213,31 @@ mod tests {
         assert_eq!(count(Quality::Low), 0);
         assert!(count(Quality::Medium) > 50);
         assert_eq!(count(Quality::Low), 0);
+    }
+
+    #[test]
+    fn each_map_that_the_player_comes_to_has_its_animals() {
+        let mut app = App::new();
+        app.add_plugins(StraysPlugin)
+            .insert_resource(Town(Map::first(21)))
+            .insert_resource(Shape(Relief::flat()))
+            .insert_resource(QualityChoice { tier: Quality::Medium, platform: Platform::Phone });
+        // The second one is for the map, which nobody asked about while the tier was new.
+        app.update();
+        app.update();
+        let world = app.world_mut();
+        let animals: Vec<_> = world.query_filtered::<Entity, With<Stray>>().iter(world).collect();
+        // They leave with their map.
+        for animal in &animals {
+            world.despawn(*animal);
+        }
+        app.update();
+        let world = app.world_mut();
+        assert_eq!(world.query::<&Stray>().iter(world).count(), 0, "nothing changed");
+        world.insert_resource(Town(Map::first(21)));
+        app.update();
+        let world = app.world_mut();
+        assert_eq!(world.query::<&Stray>().iter(world).count(), animals.len());
+        assert!(animals.len() > 50);
     }
 }

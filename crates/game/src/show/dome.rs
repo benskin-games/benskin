@@ -24,6 +24,7 @@ use crate::{
     quality::{self, QualityChoice},
     seeds::Seeds,
     sky::{Air, StreetLight},
+    travel::Stays,
     view::CREAM,
     weather::{self, Day, DaysBefore},
     wet::embedded,
@@ -62,6 +63,7 @@ const EVENING_SHADE: Vec3 = Vec3::new(0.62, 0.3, 0.27);
 const DUSK: Vec3 = Vec3::new(0.42, 0.5, 0.78);
 
 #[derive(Component)]
+#[require(Stays)]
 pub(crate) struct Dome;
 
 /// How the sky looks now. `dome.wesl` says what each number is.
@@ -158,7 +160,8 @@ pub(crate) fn color(
     mut domes: Query<(&MeshMaterial3d<Heaven>, &mut Transform), With<Dome>>,
 ) {
     let days = days.map(|days| *days).unwrap_or_default();
-    let today = weather::seed_of(days.0, &seeds.map(|seeds| *seeds).unwrap_or_default());
+    let seeds = seeds.map(|seeds| *seeds).unwrap_or_default();
+    let today = weather::seed_of(days.0, &seeds);
     // Another day has other clouds, and so has another game.
     let fresh = (*clouds_of != Some(today)).then(|| {
         *clouds_of = Some(today);
@@ -174,7 +177,8 @@ pub(crate) fn color(
         let hour = Daylight::at(day.hour());
         heaven.look = Look { drift, living, ..Look::of(&hour, &light, &air) };
         heaven.look.steps = f32::from(steps);
-        (heaven.look.flash, heaven.look.flash_at) = lightning::at(time.elapsed_secs(), air.rain());
+        (heaven.look.flash, heaven.look.flash_at) =
+            lightning::at(time.elapsed_secs(), air.rain(), &seeds);
     }
 }
 
