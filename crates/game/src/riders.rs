@@ -21,14 +21,17 @@ use crate::{
     on_foot::Player,
     rivals::{Respected, Taken},
     street,
+    travel::{MapStage, OnEachMap},
 };
 
 mod choosing;
 mod clients;
+mod start;
 
 use choosing::{BikesNearby, choose, look_around, steer};
 pub use clients::Waving;
 use clients::{board, find_the_lanes, wait_somewhere_else};
+use start::{measure_the_road, spawn};
 
 /// Distance to the player under which a rider has physics and makes choices, and distance over
 /// which they only slide along the street, in metres.
@@ -201,7 +204,7 @@ impl Plugin for RidersPlugin {
             .add_message::<Touched>()
             .add_message::<Taken>()
             .add_observer(touch)
-            .add_systems(PostStartup, (spawn, find_the_lanes))
+            .on_each_map(MapStage::After, || (measure_the_road, (spawn, find_the_lanes)).chain())
             .add_systems(
                 FixedUpdate,
                 (
@@ -261,35 +264,6 @@ fn moto_taxi(shape: &Shape, rider: OtherRider, z: f32) -> impl Bundle {
         velocity,
         CollisionEventsEnabled,
     )
-}
-
-fn spawn(mut commands: Commands, traffic: Res<Traffic>, shape: Res<Shape>) {
-    let count = u32::from(traffic.from_the_front);
-    for number in 0..count {
-        let z = -END * (number + 1) as f32 / count as f32;
-        commands.spawn((from_the_front(&shape, traffic.seed, number, z), Far));
-    }
-    for number in 0..traffic.same_way {
-        let pair = f32::from(number / 2);
-        let (manner, z) = if number.is_multiple_of(2) {
-            (load(traffic.seed, number), -45.0 - 70.0 * pair)
-        } else {
-            (Manner::Hurried, 60.0 + 70.0 * pair)
-        };
-        let number = count + u32::from(number);
-        commands.spawn((the_same_way(&shape, manner, traffic.seed, number, z.min(END)), Far));
-    }
-    for number in 0..u32::from(traffic.clients) {
-        let client = Waving { number, turn: 0, away: None };
-        let place = client.place(&traffic, &shape, (-END, END));
-        let who = client.who(&traffic);
-        commands.spawn((Name::new("Waving client"), client, who, place, Visibility::default()));
-    }
-}
-
-fn load(seed: u64, number: u8) -> Manner {
-    const LOADS: [Manner; 3] = [Manner::ThreeClients, Manner::WithMattress, Manner::WithGoat];
-    LOADS[((seed + u64::from(number / 2)) % 3) as usize]
 }
 
 /// A rider too far from the player to need physics.

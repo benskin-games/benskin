@@ -15,6 +15,7 @@ use crate::{
     mirror::{Eye, not_mirrored},
     open_water::Rivers,
     quality::{self, QualityChoice},
+    travel::{MapStage, OnEachMap},
     view::Earth,
 };
 
@@ -73,7 +74,7 @@ pub(crate) struct BanksViewPlugin;
 
 impl Plugin for BanksViewPlugin {
     fn build(&self, app: &mut App) {
-        app.add_systems(PostStartup, dress).add_systems(
+        app.on_each_map(MapStage::After, || dress).add_systems(
             Update,
             (
                 follow_the_level.run_if(resource_exists_and_changed::<QualityChoice>),

@@ -250,6 +250,14 @@ impl Map {
         if self.region == Region::LargeTown { layout::power_lines() } else { &[] }
     }
 
+    /// The two ends of the main street along `z`, the lowest one first. It always lies at `x` 0.
+    #[must_use]
+    pub fn main_street(&self) -> Option<(f32, f32)> {
+        let main = self.streets.iter().filter(|street| street.main);
+        main.map(|it| (it.from.1.min(it.to.1), it.from.1.max(it.to.1)))
+            .reduce(|one, other| (one.0.min(other.0), one.1.max(other.1)))
+    }
+
     /// Every place where people sell goods or animals. A client with a load can wait there.
     pub fn markets(&self) -> impl Iterator<Item = &Place> {
         use PlaceKind::{CattleMarket, Market, SmallMarket};

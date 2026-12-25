@@ -66,6 +66,7 @@ fn made() -> Made {
         patches: HashMap::new(),
         cloth: cloth.collect(),
         far,
+        from_afar: far::FromAfar::default(),
         textures: HashMap::new(),
         rolling: HashMap::new(),
     }

@@ -25,6 +25,7 @@ use crate::{
     mirror_copies::{self, Mirrored, WaterCopy},
     stir::FLOODED_FROM,
     town_view::FarTown,
+    travel::Stays,
     view,
     weather::Wetness,
 };
@@ -82,6 +83,7 @@ pub(crate) fn seen_by_the_player() -> RenderLayers {
 
 /// The camera under the water.
 #[derive(Component)]
+#[require(Stays)]
 pub(crate) struct UnderWater;
 
 /// The camera of the player. A query for `Camera3d` alone finds the small ones too.
