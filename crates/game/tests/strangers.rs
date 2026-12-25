@@ -5,6 +5,7 @@ use std::time::Duration;
 use avian3d::prelude::*;
 use benskin::{
     SimulationPlugin,
+    bargain::Agreed,
     bike::{Bike, Controls},
     client::{Client, Passenger, RideLost},
     ground::Shape,
@@ -179,10 +180,11 @@ fn a_stranger_without_a_clue_says_nothing_and_pays() {
     if world.query::<&Travels>().iter(world).next().is_none() {
         return;
     }
+    let fare = world.query::<&Agreed>().single(world).unwrap().fare();
     ride_to(&mut app, to);
     stay(&mut app, 10);
     let tariffs = Tariffs::shipped().unwrap();
-    let earned = tariffs.income.fare + tariffs.income.tip - tariffs.costs.fuel_per_ride;
+    let earned = fare.price + fare.tip - tariffs.costs.fuel_per_ride;
     assert_eq!((count::<Client>(&mut app), cash(&app)), (0, CASH + earned));
 }
 

@@ -14,6 +14,7 @@ use bevy::{ecs::system::SystemParam, prelude::*};
 use fastrand::Rng;
 
 use crate::{
+    bargain::Bargain,
     bike::{self, Bike},
     bike_motion::OnStand,
     client::{self, Client, Passenger, RideLost},
@@ -171,7 +172,7 @@ type JustGotOn = (Entity, &'static Passenger, Option<&'static GoesTo>);
 /// The stranger who just got on goes where strangers go, and a bandit has no fare to hold up.
 fn join(
     mut commands: Commands,
-    (places, seeds): (Res<Places>, Res<Seeds>),
+    (places, bargain, day, seeds): (Res<Places>, Bargain, Res<Day>, Res<Seeds>),
     bike: Single<&Transform, With<Bike>>,
     clients: Query<JustGotOn, Added<Client>>,
     meeting: Res<Meeting>,
@@ -190,9 +191,11 @@ fn join(
         }
         let (first, then) = where_to(&places.0, stranger, from, goes_to.map(|to| to.0), &mut rng);
         if let Some(first) = first {
-            let metres = |from: Vec2, to: Vec2| places.0.metres(from.into(), to.into());
-            let all = metres(from, first) + then.map_or(0.0, |then| metres(first, then));
-            on_board.insert((GoesTo(first), Patience::running(who, all)));
+            let through: Vec<_> = [from, first].into_iter().chain(then).collect();
+            // Someone who never bargains takes any price.
+            let gives_in = if stranger.clues.never_bargains { 1.0 } else { rng.f32() / 2.0 };
+            let agreed = bargain.agree(who, &through, gives_in, &day);
+            on_board.insert((GoesTo(first), Patience::running(who, agreed.metres()), agreed));
         }
         let stays = (!stranger.is_bandit).then(|| BY_CHANCE.0 + BY_CHANCE.1 * rng.f32());
         commands.spawn(SecondBike::behind(client, rng.u32(0..8), stays));
@@ -215,7 +218,7 @@ fn where_to(
     let vague = stranger.clues.vague;
     let mut roll = || rng.f32();
     if stranger.is_bandit {
-        let first = places.in_the_dark(from.into(), roll()).map(Vec2::from).or(usual);
+        let first = places.in_the_dark(from.into(), [roll(), roll()]).map(Vec2::from).or(usual);
         let then = first.filter(|_| vague);
         (
             first,

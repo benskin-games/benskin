@@ -10,12 +10,13 @@ use benskin_sim::{
 use bevy::prelude::*;
 
 use crate::{
+    bargain::{self, Agreed, Bargain, Wish},
     bike::{self, Bike},
     bike_motion::OnStand,
     client::{self, Client, Passenger},
     ground::Town,
     knock::Knocked,
-    moving::{Brings, Moves},
+    moving::{Beyond, Brings, Moves},
     purse::Purse,
     riders::Waving,
     rivals::Taken,
@@ -29,6 +30,8 @@ use crate::{
     weather::Day,
 };
 
+/// The first client bargains neither well nor badly.
+const USUAL_BARGAIN: f32 = 0.5;
 /// A client gets on from this far, in metres.
 pub(crate) const NEXT_TO: f32 = 4.0;
 /// A bike slower than this has stopped, in metres per second.
@@ -100,7 +103,10 @@ impl Plugin for RidesPlugin {
             .add_systems(
                 FixedUpdate,
                 (
-                    pass_time.after(client::feel_the_road).before(client::get_off),
+                    (bargain::expect_the_length, pass_time)
+                        .chain()
+                        .after(client::feel_the_road)
+                        .before(client::get_off),
                     (arrive, get_on).chain().after(client::get_off).before(runaway::jump_off),
                 ),
             );
@@ -114,15 +120,16 @@ fn find_the_places(mut commands: Commands, town: Res<Town>) {
 /// The first client sits there from the start, and goes straight on.
 pub(crate) fn send_the_first_client(
     mut commands: Commands,
-    places: Res<Places>,
+    (places, bargain, day): (Res<Places>, Bargain, Res<Day>),
     bike: Single<&Transform, With<Bike>>,
     clients: Query<(Entity, &Passenger), With<Client>>,
 ) {
     let from = (bike.translation.x, bike.translation.z);
     let Some(to) = places.0.straight_on(from) else { return };
     for (client, who) in &clients {
-        let patience = Patience::new(*who, places.0.metres(from, to));
-        commands.entity(client).insert((GoesTo(to.into()), patience));
+        let agreed = bargain.agree(*who, &[from.into(), to.into()], USUAL_BARGAIN, &day);
+        let patience = Patience::new(*who, agreed.metres());
+        commands.entity(client).insert((GoesTo(to.into()), patience, agreed));
     }
 }
 
@@ -141,10 +148,11 @@ fn pass_time(
     }
 }
 
-type WhoRides = (
+type WhoTravels = (
     Entity,
     &'static Client,
     &'static GoesTo,
+    &'static Agreed,
     &'static mut Travels,
     Option<&'static Passenger>,
     Option<&'static Moves>,
@@ -154,18 +162,19 @@ pub(crate) fn arrive(
     mut commands: Commands,
     prices: Res<Prices>,
     bike: Single<(&Transform, &LinearVelocity), With<Bike>>,
-    mut clients: Query<WhoRides>,
+    mut clients: Query<WhoTravels, Without<Beyond>>,
     mut purse: ResMut<Purse>,
     mut got_off: MessageWriter<GotOff>,
 ) {
     let speed = bike.1.dot(bike::heading(bike.0));
-    for (entity, client, goes_to, mut travels, who, moves) in &mut clients {
+    for (entity, client, goes_to, agreed, mut travels, who, moves) in &mut clients {
         let stage = travels.trip.ride(goes_to.away(bike.0), speed);
         travels.arrived = stage != Stage::OnTheWay;
         if stage == Stage::Pays {
+            let agreed = agreed.fare();
             let (paid, fuel) = match moves {
-                Some(moves) => moves.payment(client.mood(), &prices.0),
-                None => (client.mood().payment(&prices.0.income), prices.0.costs.fuel_per_ride),
+                Some(moves) => moves.payment(client.mood(), agreed, &prices.0),
+                None => (client.mood().payment(agreed), prices.0.costs.fuel_per_ride),
             };
             purse.update(|wallet| {
                 wallet.cash += paid;
@@ -184,7 +193,7 @@ type WhoWaves = (
     &'static Passenger,
     &'static Transform,
     &'static mut Visibility,
-    Option<&'static Asks>,
+    Option<(&'static Asks, &'static Agreed, Option<&'static Beyond>)>,
     Option<&'static Brings>,
 );
 
@@ -196,10 +205,10 @@ type RidesAlone = Or<(With<OnBoard>, With<Moves>)>;
 /// house. Nobody gets on during a chase, or without the driver.
 pub(crate) fn get_on(
     (mut commands, mut taken): (Commands, MessageWriter<Taken>),
-    (time, places, prices, meeting): (Res<Time>, Res<Places>, Res<Prices>, Res<Meeting>),
+    (time, prices, bargain): (Res<Time>, Res<Prices>, Bargain),
     bike: Single<(Entity, &Transform, &LinearVelocity), Ridden>,
     (mut seated, alone): (Query<&mut Client>, Query<(), RidesAlone>),
-    (runners, stolen): (Query<&Runner>, Query<&StolenBike>),
+    (meeting, runners, stolen): (Res<Meeting>, Query<&Runner>, Query<&StolenBike>),
     mut waving: Query<WhoWaves, Without<Bike>>,
     (seeds, mut day, mut rides, mut stood): (Res<Seeds>, ResMut<Day>, Local<u64>, Local<f32>),
 ) {
@@ -236,21 +245,27 @@ pub(crate) fn get_on(
     let roll = rng.f32();
     let mut client = commands.spawn((client::seated(who), Seat::after(on_board), ChildOf(bike)));
     let from = (place.translation.x, place.translation.z);
-    let chosen = places.0.choose(from, rng.f32());
-    if let Some(luggage) = brings.and_then(Brings::luggage)
-        && let Some(to) = places.0.across_the_town(from, rng.f32()).or(chosen)
-    {
-        let metres = places.0.metres(from, to);
-        let patience = Patience::running(who, metres);
-        // They stay with their things, so they never flee.
-        client.insert((GoesTo(to.into()), patience, Travels::default()));
-        client.insert(Moves::new(luggage, metres));
-        day.lose(prices.0.time.load);
-        return;
-    }
-    if let Some(to) = asks.map(|asks| asks.0.into()).or(chosen) {
-        let patience = Patience::running(who, places.0.metres(from, to));
-        client.insert((GoesTo(to.into()), patience));
+    let (rolls, gives_in) = ([rng.f32(), rng.f32()], rng.f32());
+    let luggage = brings.and_then(Brings::luggage);
+    // Whoever named a price keeps it.
+    let wish = asks.map(|(asks, agreed, beyond)| Wish {
+        to: asks.0,
+        agreed: agreed.clone(),
+        beyond: beyond.copied(),
+    });
+    let wish = wish.or_else(|| bargain.wish(who, luggage, from.into(), (rolls, gives_in), &day));
+    if let Some(Wish { to, agreed, beyond }) = wish {
+        let metres = agreed.metres();
+        client.insert((GoesTo(to), Patience::running(who, metres), agreed));
+        if let Some(beyond) = beyond {
+            client.insert(beyond);
+        }
+        if let Some(luggage) = luggage {
+            // They stay with their things, so they never flee.
+            client.insert((Moves::new(luggage, metres), Travels::default()));
+            day.lose(prices.0.time.load);
+            return;
+        }
     }
     if plans_to_flee(roll) {
         client.insert(Flees::default());
@@ -263,7 +278,12 @@ pub(crate) fn get_on(
 mod tests {
     use std::time::Duration;
 
-    use benskin_sim::{comfort::Mood, map::Map};
+    use benskin_sim::{
+        comfort::Mood,
+        map::Map,
+        tariffs::Tariffs,
+        weather::{Sky, Weather},
+    };
     use bevy::time::TimeUpdateStrategy;
 
     use super::*;
@@ -276,6 +296,9 @@ mod tests {
         app.add_plugins(MinimalPlugins)
             .insert_resource(TimeUpdateStrategy::ManualDuration(STEP))
             .insert_resource(Places(Destinations::of(&Map::first(1))))
+            .insert_resource(Town(Map::first(1)))
+            .insert_resource(Prices(Tariffs::shipped().unwrap()))
+            .insert_resource(Day::under(Sky::always(Weather::Dry)))
             .add_systems(PostStartup, send_the_first_client)
             .add_systems(Update, pass_time);
         app.world_mut()

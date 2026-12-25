@@ -1,6 +1,7 @@
 //! What moves: the bike, the people, the traffic and what they do. It calls the rules of `crates/sim`,
 //! and never what draws.
 
+pub mod bargain;
 pub mod bike;
 pub mod bindings;
 pub mod bumps;

@@ -27,6 +27,7 @@ use crate::{
     games::OpenGame,
     ground::{Shape, Town},
     knock::Knocked,
+    moving::Beyond,
     police::Check,
     runaway::Runner,
     seeds::ReadSeeds,
@@ -162,7 +163,7 @@ impl Plugin for TravelPlugin {
 
 /// Everything that keeps the player on the map.
 type Watching<'w, 's> = (
-    Query<'w, 's, (), With<Client>>,
+    Query<'w, 's, Option<&'static Beyond>, With<Client>>,
     Query<'w, 's, &'static Runner>,
     Query<'w, 's, &'static StolenBike>,
     Query<'w, 's, &'static Check>,
@@ -180,8 +181,8 @@ fn prepare(town: Res<Town>, mut next: ResMut<Next>, bike: Single<&Transform, Wit
     }
 }
 
-/// A gate takes a driver who is alone on the bike: a client goes to a place on this map. Nobody
-/// gets away from a chase or from the police through it.
+/// A gate takes a driver who is alone on the bike, or whose client goes to a town behind it: any other
+/// one goes to a place on this map. Nobody gets away from a chase or from the police through it.
 fn leave(
     town: Res<Town>,
     mut journey: ResMut<Journey>,
@@ -190,7 +191,9 @@ fn leave(
 ) {
     let Some(bike) = bike.filter(|_| *journey == Journey::Rides) else { return };
     let Some(gate) = town.0.leaves(bike.translation.x, bike.translation.z) else { return };
-    let is_free = clients.is_empty()
+    let goes_there =
+        |beyond: Option<&Beyond>| beyond.is_some_and(|it| it.leads(town.0.region, gate.to));
+    let is_free = clients.iter().all(goes_there)
         && runners.iter().all(|runner| runner.end().is_some())
         && !stolen.iter().any(StolenBike::is_chased)
         && !checks.iter().any(Check::waits_for_an_answer);
@@ -237,11 +240,14 @@ pub(crate) fn open_on(world: &mut World, region: Region) {
     }
 }
 
-/// Puts the player on this map, in the [`first_place`] there. A client who is on the bike wanted to go
-/// to a place on the old map.
+/// Puts the player on this map, in the [`first_place`] there. A client who wanted to go to a
+/// place on the old map stays there.
 fn go_to(world: &mut World, (map, relief): Land, from: Option<Region>) {
-    let mut left = world.query_filtered::<Entity, Or<(OfTheMap, With<Client>)>>();
-    for entity in left.iter(world).collect::<Vec<_>>() {
+    type Left = (Entity, Has<Client>, Has<Beyond>);
+    let mut left = world.query_filtered::<Left, Or<(OfTheMap, With<Client>)>>();
+    let goes_on = |&(_, sits, beyond): &(Entity, bool, bool)| sits && beyond && from.is_some();
+    let left: Vec<_> = left.iter(world).filter(|it| !goes_on(it)).collect();
+    for (entity, ..) in left {
         // Something that left before may have taken it along.
         if let Ok(entity) = world.get_entity_mut(entity) {
             entity.despawn();

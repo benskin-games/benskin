@@ -7,6 +7,7 @@
 use avian3d::prelude::LinearVelocity;
 use benskin_sim::{
     comfort::Mood,
+    fare::Fare,
     moving::{self, Luggage, Piece, Ropes, Struggle},
     tariffs::Tariffs,
 };
@@ -21,12 +22,15 @@ use crate::{
     runaway::Prices,
     second_client,
     seeds::{Behaviour, Seeds, dice_at},
+    travel::{MapStage, OnEachMap},
     weather::Day,
 };
 
 mod load;
+mod trip;
 
 pub use load::{Fallen, Pile};
+pub use trip::Beyond;
 
 /// Someone's things stand this far from them, along their street, in metres.
 const NEXT_TO: f32 = 1.15;
@@ -61,8 +65,7 @@ impl Brings {
 /// A client on the bike with their things on the rack.
 #[derive(Component, Debug)]
 pub struct Moves {
-    luggage: Luggage,
-    /// The length of the ride, in metres.
+    /// The length of the normal way, in metres.
     metres: f32,
     /// From the bottom to the top.
     on_the_rack: Vec<Piece>,
@@ -75,7 +78,6 @@ pub struct Moves {
 impl Moves {
     pub(crate) fn new(luggage: Luggage, metres: f32) -> Self {
         Self {
-            luggage,
             metres,
             on_the_rack: luggage.pieces().to_vec(),
             missing: Vec::new(),
@@ -118,9 +120,8 @@ impl Moves {
     }
 
     /// What the client pays at the end, and what the fuel costs, in FCFA.
-    pub(crate) fn payment(&self, mood: Mood, tariffs: &Tariffs) -> (i64, i64) {
-        let agreed = moving::price(self.luggage, self.metres, &tariffs.income, &tariffs.moving);
-        let paid = moving::paid(mood.payment(&agreed), &self.missing, &tariffs.moving);
+    pub(crate) fn payment(&self, mood: Mood, agreed: Fare, tariffs: &Tariffs) -> (i64, i64) {
+        let paid = moving::paid(mood.payment(agreed), &self.missing, &tariffs.moving);
         (paid, moving::fuel(self.metres, &tariffs.costs))
     }
 
@@ -172,6 +173,7 @@ impl Plugin for MovingPlugin {
         app.init_resource::<Everyone>()
             .init_resource::<Seeds>()
             .add_message::<Happened>()
+            .on_each_map(MapStage::After, || trip::ride_on)
             .add_observer(load::set_down)
             .add_systems(
                 FixedUpdate,
@@ -241,14 +243,16 @@ type OfABike = (&'static Transform, &'static LinearVelocity);
 /// The road shakes the load, and an animal pulls at the ropes.
 fn ride_along(
     mut commands: Commands,
-    (time, shape): (Res<Time>, Res<Shape>),
+    (time, town, shape): (Res<Time>, Res<Town>, Res<Shape>),
     bike: Single<OfABike, With<Bike>>,
     mut movers: Query<(Entity, &mut Moves), With<Client>>,
     mut last: Local<Vec3>,
     mut happened: MessageWriter<Happened>,
 ) {
     let (place, &LinearVelocity(velocity)) = *bike;
-    let jolt = velocity.distance(std::mem::replace(&mut *last, velocity));
+    let before = std::mem::replace(&mut *last, velocity);
+    // The next map turns the bike, and nobody feels that.
+    let jolt = if town.is_changed() { 0.0 } else { velocity.distance(before) };
     for (client, mut moves) in &mut movers {
         let moves = &mut *moves;
         if moves.on_the_rack.is_empty() {

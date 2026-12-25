@@ -163,3 +163,44 @@ fn a_game_that_opens_in_another_town_fills_its_street_once() {
         assert_eq!(after.get(name), before.get(name), "{name}");
     }
 }
+
+#[test]
+fn someone_who_moves_to_the_next_town_rides_along_to_their_new_home() {
+    use benskin_sim::moving::Luggage;
+
+    use crate::{
+        bargain::Agreed,
+        client::Passenger,
+        moving::Moves,
+        rides::{GoesTo, Patience, Travels},
+    };
+
+    let mut app = game();
+    let mut bikes = app.world_mut().query_filtered::<Entity, With<Bike>>();
+    let bike = bikes.single(app.world()).unwrap();
+    let who = Passenger::MarketTrader;
+    let client = app
+        .world_mut()
+        .spawn((
+            (Client::default(), who, Transform::default(), ChildOf(bike)),
+            (Beyond(Region::MountainTown), Agreed::default(), Patience::new(who, 5_000.0)),
+            (Moves::new(Luggage::Suitcases, 5_000.0), GoesTo(Vec2::ZERO), Travels::default()),
+        ))
+        .id();
+    let goes_to = |app: &App| app.world().get::<GoesTo>(client).unwrap().0;
+    let gate = |app: &App, to| Vec2::from(app.world().resource::<Town>().0.gate_to(to).unwrap().at);
+
+    ride_through_the_gate(&mut app, Region::FirstRoad);
+    assert_eq!(region(&app), Region::FirstRoad);
+    assert_eq!(goes_to(&app), gate(&app, Region::MountainTown), "along the road");
+    assert_eq!(app.world().get::<Moves>(client).unwrap().loose(), 0.0, "the gate shook the load");
+
+    ride_through_the_gate(&mut app, Region::LargeTown);
+    assert_eq!(region(&app), Region::FirstRoad, "the client does not go back");
+
+    ride_through_the_gate(&mut app, Region::MountainTown);
+    assert_eq!(region(&app), Region::MountainTown);
+    assert!(app.world().get::<Beyond>(client).is_none(), "they are in their town");
+    let away = goes_to(&app).distance(gate(&app, Region::FirstRoad));
+    assert!((60.0..800.0).contains(&away), "the new home is {away} m from the gate");
+}

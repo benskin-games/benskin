@@ -48,6 +48,7 @@ pub(crate) mod photos;
 pub mod pitch_view;
 pub mod poles_view;
 pub mod police_view;
+pub mod price_tag;
 pub mod props;
 pub mod puffs;
 pub mod purse_view;

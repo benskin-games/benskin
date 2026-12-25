@@ -40,6 +40,10 @@ mod paper;
 
 mod signs;
 
+mod usual;
+
+pub(crate) use usual::price;
+
 /// A driver who stops this near a shop, a bar or a bank was there, in metres.
 const AT_THE_DOOR: f32 = 12.0;
 /// A client who gets off within this distance is where he wanted to go, in metres.
@@ -98,6 +102,7 @@ enum Says {
     Bar,
     Bank,
     Ridden,
+    Usual,
     Resume,
 }
 
@@ -119,6 +124,7 @@ impl Says {
             Self::Bar => ("Bar", "Bar"),
             Self::Bank => ("Banque", "Bank"),
             Self::Ridden => ("Route déjà prise", "Ridden road"),
+            Self::Usual => ("Trajet normal, qui fait le prix", "Normal way, which sets the price"),
             Self::Resume => ("Reprendre", "Resume"),
         };
         in_language(page.0, french, english)
@@ -145,6 +151,7 @@ impl Plugin for MiniMapPlugin {
             .init_resource::<Journey>()
             .init_resource::<SmallMapArea>()
             .init_resource::<Large>()
+            .init_resource::<usual::Shown>()
             .insert_resource(Store(Arc::clone(&self.store)))
             .on_each_map(MapStage::Before, || remember)
             .on_each_map(MapStage::Now, || build)
@@ -152,7 +159,12 @@ impl Plugin for MiniMapPlugin {
             .add_systems(OpenGame, remember.after(GoThere))
             .add_systems(
                 Update,
-                ((learn, large::steer, draw_again, (fit, draw)).chain(), save, write),
+                (
+                    (learn, large::steer, draw_again, (fit, draw)).chain(),
+                    (usual::draw_line, usual::draw_prices).after(draw),
+                    save,
+                    write,
+                ),
             );
     }
 }
