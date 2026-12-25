@@ -10,7 +10,7 @@ use bevy::prelude::*;
 
 use super::{Look, Part, clutter};
 use crate::{
-    lamps, parts,
+    parts,
     view::{CHARCOAL, RIPE_PLANTAIN},
 };
 
@@ -72,7 +72,8 @@ impl Look {
             // `textured` names its model.
             Self::Vehicle(_) => Vec::new(),
             Self::Ware(part) => vec![model(part)],
-            Self::Lamp => vec![Part::Model("prop-street-lamp", lamps::MODEL_PLACE)],
+            // `lamp_post.rs` makes it.
+            Self::Lamp => Vec::new(),
             Self::Kiosk => vec![
                 model("building-kiosk"),
                 Part::Plain(Vec3::new(0.0, 2.72, 0.9), Vec3::new(2.5, 0.62, 0.1), CHARCOAL),
@@ -301,7 +302,8 @@ fn object(kind: ObjectKind) -> Vec<Part> {
         | ObjectKind::BananaPlant
         | ObjectKind::Bush => return Vec::new(),
         ObjectKind::PowerPole => "prop-power-pole",
-        ObjectKind::BrokenLamp => "prop-street-lamp-broken",
+        // `lamp_post.rs` makes it.
+        ObjectKind::BrokenLamp => return Vec::new(),
         ObjectKind::Billboard => "prop-billboard",
         ObjectKind::WashingLine => "prop-washing-line",
         ObjectKind::CookingPot => "prop-cooking-pot",
