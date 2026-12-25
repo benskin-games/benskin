@@ -116,4 +116,6 @@ The tests of `region.rs` check each of these for every map:
 To add a map, add a value to `Region` with its key, name and kind, a file in `layout/regions/`, and a
 gate on each side.
 
-A place, a building or a landmark works as in a quarter of the large town.
+A place works as in a quarter of the large town. A building at one spot goes into `STANDING` of the
+file of the map, and plants in rows into `FIELDS`. A `Market` brings its round hall in the large town
+only.

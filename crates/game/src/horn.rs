@@ -1,10 +1,13 @@
 //! The horn: a key, a stick or a quick tap of the thumb that steers. Riders who hear it give way
 //! more often: their rule is in `benskin_sim::traffic`.
 
+use benskin_sim::noise::{HORN, Source};
 use bevy::{input::touch::Touches, prelude::*, window::PrimaryWindow};
 
 use crate::{
+    bike::Bike,
     bindings::{Action, Bindings},
+    noise::Noise,
     settings_page::{Page, riding},
     sound::{Heard, Short, Sound},
     touch::Halves,
@@ -78,6 +81,7 @@ impl Plugin for HornPlugin {
             .init_resource::<Halves>()
             .init_resource::<Bindings>()
             .add_message::<Heard>()
+            .add_message::<Noise>()
             .add_systems(Update, sound);
     }
 }
@@ -100,7 +104,8 @@ fn sound(
     mut horn: ResMut<Horn>,
     (mut landed, mut rode): (Local<Vec<(u64, f32)>>, Local<bool>),
     playing: Query<(Entity, &Short)>,
-    mut heard: MessageWriter<Heard>,
+    bike: Option<Single<&Transform, With<Bike>>>,
+    (mut heard, mut noises): (MessageWriter<Heard>, MessageWriter<Noise>),
 ) {
     let now = time.elapsed_secs();
     let rides = riding(page);
@@ -125,9 +130,15 @@ fn sound(
     let holds = bindings.holds(Action::Horn, &keys, gamepads);
     let pressed = ready && (first || (holds && horn.held.is_some()));
     let tapped = ready && tapped(&ended, *halves, window.width());
+    let mut blow = |sound, loudness| {
+        heard.write(Heard::here(sound));
+        if let Some(bike) = &bike {
+            noises.write(Noise { source: Source::Horn, at: bike.translation, loudness });
+        }
+    };
     match horn.step(pressed, tapped, time.delta_secs()) {
-        Some(Blast::Short) => drop(heard.write(Heard::here(Sound::HornShort))),
-        Some(Blast::Long) => drop(heard.write(Heard::here(Sound::HornLong))),
+        Some(Blast::Short) => blow(Sound::HornShort, HORN.0),
+        Some(Blast::Long) => blow(Sound::HornLong, HORN.1),
         Some(Blast::Ends) => {
             for (long, _) in playing.iter().filter(|(_, short)| short.sound == Sound::HornLong) {
                 commands.entity(long).despawn();
