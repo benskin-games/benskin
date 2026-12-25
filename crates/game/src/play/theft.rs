@@ -15,7 +15,6 @@ use benskin_sim::{
     wallet::Pays,
 };
 use bevy::{ecs::system::SystemParam, prelude::*};
-use fastrand::Rng;
 
 pub(crate) use self::stand::BIKES;
 pub use self::{getaway::StolenBike, stand::BikeStand, thief::Thief};
@@ -29,11 +28,9 @@ use crate::{
     on_foot::{self, OnFoot},
     purse::Purse,
     runaway::Prices,
+    seeds::{Behaviour, Seeds, dice_at},
     weather::{Day, DaysBefore},
 };
-
-/// Tells the luck of a parked bike apart from the other luck of the day.
-const SEED: u64 = 58;
 
 /// Which bike the player rides: their own, or the old one that the owner lends.
 #[derive(Component, Debug, Clone, Copy, Default, PartialEq, Eq)]
@@ -109,6 +106,7 @@ pub struct TheftPlugin;
 impl Plugin for TheftPlugin {
     fn build(&self, app: &mut App) {
         app.init_resource::<KnownPlaces>()
+            .init_resource::<Seeds>()
             .init_resource::<Town>()
             .add_message::<Guard>()
             .add_message::<News>()
@@ -212,6 +210,7 @@ fn leave(
     (day, days): (Res<Day>, Option<Res<DaysBefore>>),
     bikes: Query<(Entity, &Fitted), JustLeft>,
     stolen: Query<&StolenBike>,
+    seeds: Res<Seeds>,
 ) {
     if stolen.iter().any(StolenBike::is_chased) {
         return;
@@ -219,7 +218,7 @@ fn leave(
     for (bike, fitted) in &bikes {
         let days = days.as_ref().map_or(0, |days| days.0);
         let moment = u64::from(days) << 32 | u64::from(day.second());
-        let mut luck = Rng::with_seed(SEED ^ moment.wrapping_mul(0x9E37_79B9_7F4A_7C15));
+        let mut luck = dice_at(seeds.of(Behaviour::Thefts), moment);
         let has_padlock = fitted.0.has(Item::Padlock);
         commands.entity(bike).insert(Waits::new(has_padlock, luck.f32(), luck.f32()));
     }

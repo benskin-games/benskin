@@ -13,6 +13,7 @@ use crate::{
     on_foot::OnFoot,
     parts::Damage,
     runaway::{self, ChaseOver, Prices},
+    seeds::Seeds,
     weather::{self, Day, DaysBefore},
 };
 
@@ -188,7 +189,7 @@ fn deposit(
 /// The bike is repaired overnight, even on credit. The next morning comes at once, with its own
 /// weather.
 pub(crate) fn end_the_day(
-    prices: Res<Prices>,
+    (prices, seeds): (Res<Prices>, Res<Seeds>),
     mut day: ResMut<Day>,
     mut bike: Single<&mut Damage, With<Bike>>,
     mut purse: ResMut<Purse>,
@@ -207,7 +208,7 @@ pub(crate) fn end_the_day(
     evening.write(Evening { fee });
     info!("the day is over, and the owner takes {fee} FCFA");
     days.0 = days.0.saturating_add(1);
-    *day = weather::morning_after(days.0, tariffs);
+    *day = weather::morning_after(days.0, &seeds, tariffs);
 }
 
 #[cfg(test)]

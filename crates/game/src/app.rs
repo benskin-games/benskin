@@ -10,7 +10,7 @@ use bevy::{
 };
 
 use crate::{
-    adapters::platform_store,
+    adapters::{platform_store, unforeseen},
     add_game_plugins,
     bindings::BindingsPlugin,
     counter_page::CounterPagePlugin,
@@ -28,6 +28,7 @@ use crate::{
     photo::{self, PhotoPlugin},
     rivals::KeepRespectPlugin,
     savings::SavingsPlugin,
+    seeds::{SeedsPlugin, asked_seed},
     settings::SettingsPlugin,
     settings_page::{SettingsPagePlugin, TitlePlugin},
     shake::ShakePlugin,
@@ -84,6 +85,7 @@ pub fn main() -> AppExit {
         (
             SavingsPlugin::new(games.store(Kept::Savings)),
             KeepRespectPlugin::new(games.store(Kept::Riders)),
+            SeedsPlugin::new(games.store(Kept::Seed), unforeseen).asked(asked_seed()),
         ),
         CounterPagePlugin,
         YardsMemoryPlugin::new(games.store(Kept::Yards)),

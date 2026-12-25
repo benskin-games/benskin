@@ -20,6 +20,7 @@ use crate::{
     ports::TextStore,
     purse::Purse,
     runaway::Prices,
+    seeds::{ReadSeeds, Seeds},
     theft::{Lent, StolenBike},
     weather::{self, Day, DaysBefore, FirstHour},
 };
@@ -160,7 +161,7 @@ impl Plugin for SavingsPlugin {
             .insert_resource(Store(Arc::clone(&self.store)))
             // The day and the bike are there by then.
             .add_systems(PostStartup, bring_back)
-            .add_systems(OpenGame, (read_again, bring_back).chain())
+            .add_systems(OpenGame, (read_again, bring_back).chain().after(ReadSeeds))
             .add_systems(Last, save);
     }
 }
@@ -186,7 +187,7 @@ fn read_again(
 
 fn bring_back(
     saved: Res<Savings>,
-    prices: Res<Prices>,
+    (prices, seeds): (Res<Prices>, Res<Seeds>),
     asked_hour: Option<Res<FirstHour>>,
     mut day: ResMut<Day>,
     bike: Single<(&mut Fitted, &mut Damage, &mut Lent), With<Bike>>,
@@ -196,7 +197,7 @@ fn bring_back(
     damage.0 = saved.broken;
     lent.0 = saved.loan;
     if asked_hour.is_none() {
-        *day = weather::morning_after(saved.days, &prices.0);
+        *day = weather::morning_after(saved.days, &seeds, &prices.0);
         day.lose(saved.second.min(prices.0.time.day));
     }
 }

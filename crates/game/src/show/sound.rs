@@ -6,9 +6,12 @@
 use std::time::Duration;
 
 use bevy::{audio::Volume, prelude::*, window::AppLifecycle};
-use fastrand::Rng;
 
-use crate::{bike::Bike, settings_page::Page};
+use crate::{
+    bike::Bike,
+    seeds::{Behaviour, Dice, Seeds},
+    settings_page::Page,
+};
 
 mod list;
 pub mod ride;
@@ -111,6 +114,7 @@ impl Plugin for SoundPlugin {
     fn build(&self, app: &mut App) {
         app.init_resource::<Volumes>()
             .init_resource::<Quiet>()
+            .init_resource::<Seeds>()
             .add_message::<Heard>()
             .add_message::<AppLifecycle>()
             .add_plugins((ride::RideSoundsPlugin, street::StreetSoundsPlugin))
@@ -131,10 +135,10 @@ fn play(
     bike: Option<Single<&Transform, With<Bike>>>,
     playing: Query<(), With<Short>>,
     mut heard: MessageReader<Heard>,
-    mut dice: Local<Option<Rng>>,
+    (seeds, mut dice): (Res<Seeds>, Local<Dice>),
 ) {
     let ear = bike.map_or(Vec3::ZERO, |bike| bike.translation);
-    let dice = dice.get_or_insert_with(|| Rng::with_seed(37));
+    let dice = dice.of(seeds.of(Behaviour::Sounds));
     let mut free = MOST_AT_ONCE.saturating_sub(playing.iter().len());
     for heard in heard.read() {
         let volume = heard.volume(ear, &volumes);
