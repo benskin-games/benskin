@@ -26,6 +26,7 @@ mod overview;
 mod page;
 mod rows;
 
+pub(crate) use crate::speech::in_language;
 pub use input::Press;
 use input::drive;
 pub(crate) use input::{Pressable, pressed_at};
@@ -34,7 +35,7 @@ pub(crate) use layout::{button_node, side};
 pub(crate) use overview::KeyLetter;
 pub use page::{Page, Sheet, Tab};
 use rows::Choices;
-pub(crate) use rows::{in_language, quality_name};
+pub(crate) use rows::quality_name;
 
 pub(crate) const TEXT_FONT: &str = "fonts/Baloo2-Medium.ttf";
 pub(crate) const TITLE_FONT: &str = "fonts/Baloo2-Bold.ttf";

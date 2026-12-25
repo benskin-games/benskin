@@ -2,7 +2,7 @@
 
 The game gives every model the same light and the same finish. A new model gets them without any
 work, as long as its file follows the rules below. The code is in `finish.rs`, `soup/finish.rs`,
-`smooth.rs`, `round.rs`, `shade.rs` and `patch.rs`, in `crates/game/src`.
+`smooth.rs`, `round.rs`, `shade.rs` and `patch.rs`, in `crates/game/src/show`.
 
 ## What the game adds
 

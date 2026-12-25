@@ -9,7 +9,7 @@ use std::collections::BTreeMap;
 use benskin_sim::story::Language;
 use bevy::prelude::*;
 
-use crate::settings_page::in_language;
+use crate::speech::in_language;
 
 pub mod fixed;
 mod keys;
@@ -18,7 +18,7 @@ mod saved;
 
 pub(crate) use keys::{choosable, key_name, typed_name};
 pub use pad::{PadPart, Side, Toward};
-pub use saved::{BindingsPlugin, platform_store};
+pub use saved::BindingsPlugin;
 
 /// How much of the throttle a bike that rides slowly gets: 18 km/h, for a bump, a crowd or a police
 /// check.

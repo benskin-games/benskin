@@ -32,7 +32,7 @@ test("two commits for the streamed models are refused", () => {
 });
 
 test("each streamed model is one that the game asks a texture for", () => {
-  const code = ["bike_view", "driver_view", "props"].map((file) => readFileSync(join(import.meta.dirname, `../crates/game/src/${file}.rs`), "utf8")).join("");
+  const code = ["bike_view", "driver_view", "props"].map((file) => readFileSync(join(import.meta.dirname, `../crates/game/src/show/${file}.rs`), "utf8")).join("");
   const asked = [...code.matchAll(/ModelTexture \{\s*name: "([^"]+)"/g)].map(([, name]) => name);
   assert.deepEqual(asked.sort(), [...STREAMED].sort());
 });
@@ -89,4 +89,15 @@ test("someone who walks loads when they first appear, and the goat with the stre
   assert.match(stdout, /models\/goat\.glb/);
   assert.doesNotMatch(stdout, /models\/zebu/);
   assert.match(stdout, /someone first appears: 2 files/);
+});
+
+test("a tune of the radio loads when a bar is close, and counts in all", (t) => {
+  const { status, stdout } = run("web-size.mjs", folder(t, {
+    "assets/sounds/horn-short.ogg": "horn", "assets/sounds/radio-makossa.ogg": randomBytes(5000),
+  }));
+  assert.equal(status, 0);
+  assert.match(stdout, /sounds\/horn-short\.ogg/);
+  assert.doesNotMatch(stdout, /radio-makossa/);
+  assert.match(stdout, /when a bar is close: 1 tunes, 5\.0 KB/);
+  assert.match(stdout, /In all[^\n]*5\.\d KB/);
 });

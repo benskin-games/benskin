@@ -15,13 +15,7 @@ use bevy::{
     },
 };
 
-use crate::{adapters, bindings::fixed, mirror::Eye, ports::TextStore, sky};
-
-/// The store that this build uses.
-#[must_use]
-pub fn platform_store() -> impl TextStore {
-    adapters::platform_store("quality")
-}
+use crate::{bindings::fixed, mirror::Eye, ports::TextStore, sky};
 
 /// The tier in use now, and the platform that says what it draws.
 #[derive(Resource, Debug, Clone, Copy, PartialEq, Eq)]

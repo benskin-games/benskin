@@ -8,7 +8,7 @@ use avian3d::prelude::LinearVelocity;
 use benskin_sim::{
     checkpoint::{Response, WATCHED},
     runaway::End,
-    story::{Joke, Line, Moment, PASSENGERS, said_at, strangers::Speaker},
+    story::{Joke, Language, Line, Moment, PASSENGERS, said_at, strangers::Speaker},
     weather::Weather,
 };
 use bevy::{ecs::system::SystemParam, platform::collections::HashMap, prelude::*};
@@ -22,10 +22,32 @@ use crate::{
     riders::OtherRider,
     rides::Travels,
     runaway::{ChaseOver, Flees, Runner},
-    settings::Spoken,
     way_home::WalksHome,
     weather::Day,
 };
+
+/// The language of the menus.
+#[derive(Resource, Debug, Clone, Copy, PartialEq, Eq)]
+pub struct Spoken(pub Language);
+
+impl Default for Spoken {
+    /// French first: most players of the first cities read it.
+    fn default() -> Self {
+        Self(Language::Fr)
+    }
+}
+
+/// The words for a player who reads `language`.
+pub(crate) fn in_language(
+    language: Language,
+    french: &'static str,
+    english: &'static str,
+) -> &'static str {
+    match language {
+        Language::Fr => french,
+        Language::En => english,
+    }
+}
 
 /// Silence before a client complains about a bump, in seconds. A complaint that comes late no
 /// longer belongs to its bump.

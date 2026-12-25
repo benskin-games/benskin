@@ -1,7 +1,6 @@
 //! What the player chose and the game keeps between starts: the camera, the language of the menus,
-//! which thumb steers, the dashboard, the volumes, the detail of the models and
-//! whether a gamepad shakes. The picture quality
-//! and the look speed have their own stores.
+//! which thumb steers, the dashboard, the volumes, the detail of the models and whether a gamepad
+//! shakes. The picture quality and the look speed have their own stores.
 
 use std::sync::Arc;
 
@@ -9,27 +8,12 @@ use benskin_sim::story::Language;
 use bevy::prelude::*;
 
 use crate::{
-    adapters, camera::CameraMode, dashboard::Dashboard, finish::ModelDetail, ports::TextStore,
-    shake::Shakes, sound::Volumes, touch::Halves,
+    camera::CameraMode, dashboard::Dashboard, finish::ModelDetail, ports::TextStore, shake::Shakes,
+    sound::Volumes, touch::Halves,
 };
 
-/// The language of the menus.
-#[derive(Resource, Debug, Clone, Copy, PartialEq, Eq)]
-pub struct Spoken(pub Language);
-
-impl Default for Spoken {
-    /// French first: most players of the first cities read it.
-    fn default() -> Self {
-        Self(Language::Fr)
-    }
-}
-
-/// The value after this one in `all`, or the one before it. Both ends meet.
-pub(crate) fn beside<T: Copy + PartialEq>(all: &[T], now: T, forward: bool) -> T {
-    let at = all.iter().position(|value| *value == now).unwrap_or(0);
-    let step = if forward { 1 } else { all.len() - 1 };
-    all.get((at + step) % all.len()).copied().unwrap_or(now)
-}
+pub(crate) use crate::look::beside;
+pub use crate::speech::Spoken;
 
 /// What the store holds.
 #[derive(Debug, Clone, Copy, Default, PartialEq)]
@@ -115,12 +99,6 @@ impl Plugin for SettingsPlugin {
             .insert_resource(Store(Arc::clone(&self.store)))
             .add_systems(Last, save);
     }
-}
-
-/// The store that this build uses.
-#[must_use]
-pub fn platform_store() -> impl TextStore {
-    adapters::platform_store("settings")
 }
 
 /// Saves when a choice changes, wherever it changed: on the settings page, by a key or a pinch.
