@@ -8,7 +8,8 @@ use super::{
     building::GOODS_SIZE, holds, landmark, street::apart,
 };
 use crate::{
-    clutter::WASHING_LINE, relief::Relief, shortcut::Shortcut, signs, spots::ROOM, warnings, yards,
+    clutter::WASHING_LINE, layout, relief::Relief, shortcut::Shortcut, signs, spots::ROOM,
+    warnings, yards,
 };
 
 /// Where nothing fits, the next lot along a street is tried this much further.
@@ -94,6 +95,7 @@ impl Map {
         }
         yards::raise_the_monuments(&self.places, &mut buildings);
         landmark::raise(&self.places, &mut buildings);
+        landmark::raise_the_standing(&mut buildings);
         buildings.extend(self.shortcuts.iter().flat_map(Shortcut::buildings));
         buildings
     }
@@ -236,6 +238,11 @@ impl Map {
                     && self.has_room(it, &buildings, &lamps, &objects)
             };
             objects.extend(places.into_iter().find(has_room));
+        }
+        for plant in layout::plants() {
+            if self.has_room(&plant, &buildings, &lamps, &objects) {
+                objects.push(plant);
+            }
         }
         objects
     }
