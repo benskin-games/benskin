@@ -11,9 +11,14 @@ use crate::map::{Area, BuildingKind, Object, ObjectKind, Place, Street, Zone};
 mod campus;
 mod fishers;
 mod hill;
+mod hospital;
 mod industry;
 mod ministries;
+mod mosque;
 mod plantation;
+mod port;
+mod quarry;
+mod scrapyards;
 mod shortcuts;
 mod stadium;
 mod trunk;
@@ -78,7 +83,7 @@ pub(super) fn plants() -> impl Iterator<Item = Object> {
 }
 
 /// The quarters, always in this order: the number of a lane depends on it.
-pub(super) fn all(seed: u32) -> [Quarter; 7] {
+pub(super) fn all(seed: u32) -> [Quarter; 12] {
     // Each has its own numbers, so a change in one quarter moves no lane of another.
     let rng = |own: u64| Rng::with_seed(u64::from(seed) ^ own);
     [
@@ -89,5 +94,10 @@ pub(super) fn all(seed: u32) -> [Quarter; 7] {
         stadium::quarter(),
         plantation::quarter(),
         fishers::quarter(),
+        hospital::quarter(),
+        mosque::quarter(&mut rng(0x202)),
+        port::quarter(),
+        quarry::quarter(),
+        scrapyards::quarter(),
     ]
 }
