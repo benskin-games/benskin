@@ -41,7 +41,7 @@ const fn at(kind: BuildingKind, x: f32, z: f32, towards: (f32, f32)) -> Standing
 /// The roofs and the stands of the market, then the animals, then the high houses of the centre.
 pub(super) const STANDING: [Standing; 113] = {
     use BuildingKind::{
-        Bank, CattlePen, CattleRamp, CattleShed, Jubilee, MarketShed, Stall, TallBuilding,
+        Bank, CattlePen, CattleRamp, CattleShed, HarvestMonument, MarketShed, Stall, TallBuilding,
     };
     // One row on each side of each lane: the front of a roof is 8 m from it, and of a stand 7 m.
     const SIDES: [(f32, (f32, f32)); 4] =
@@ -77,7 +77,7 @@ pub(super) const STANDING: [Standing; 113] = {
         at(TallBuilding, -17.0, 118.0, RIGHT),
         at(TallBuilding, 17.0, 220.0, LEFT),
         // The landmark, on a corner of the crossroads with the road to the north.
-        at(Jubilee, 17.2, 543.5, LEFT),
+        at(HarvestMonument, 17.2, 543.5, LEFT),
     ];
     let mut other = 0;
     while other < rest.len() {
@@ -108,12 +108,13 @@ pub(super) const FIELDS: [Field; 3] = [
 
 pub(super) fn plan() -> Plan {
     let mut lanes = vec![vec![
-        Street::new((0.0, 600.0), (0.0, 300.0), 0.88, Life::Avenue).main(),
-        Street::new((0.0, 300.0), (0.0, -560.0), 0.9, Life::Avenue).main(),
+        Street::new((0.0, 600.0), (0.0, 300.0), 0.88, Life::Axis).main(),
+        Street::new((0.0, 300.0), (0.0, -560.0), 0.9, Life::Axis).main(),
     ]];
     lanes.extend(market());
     lanes.extend(behind_the_market());
     lanes.extend(old());
+    lanes.extend(back_lanes());
     // Down into the valley, and up to the gate.
     lanes.push(lane(
         &[(0.0, -560.0), (26.0, -650.0), (110.0, -730.0), GATE[1], GATE[0]],
@@ -157,7 +158,7 @@ fn market() -> Vec<Vec<Street>> {
         lane(&[(0.0, near), (234.0, near)], 0.45, Life::Trade),
         lane(&[(0.0, -70.0), (184.615_38, -70.0)], 0.2, Life::Trade),
         lane(&[(0.0, far), (150.0, far)], 0.3, Life::Trade),
-        lane(&[(left, far), (left, -340.0), (0.0, -350.0)], 0.1, Life::Quiet),
+        lane(&[(left, far), (left, -340.0), (0.0, -350.0)], 0.1, Life::OldHomes),
     ]
 }
 
@@ -196,16 +197,42 @@ fn behind_the_market() -> Vec<Vec<Street>> {
                 (200.0, 10.0),
             ],
             0.2,
-            Life::NewHomes,
+            Life::OldHomes,
         ),
-        lane(&[(280.0, 200.0), (345.0, 192.0), (405.0, 180.0)], 0.15, Life::NewHomes),
+        lane(&[(280.0, 200.0), (345.0, 192.0), (405.0, 180.0)], 0.15, Life::OldHomes),
         lane(
             &[(360.0, 80.0), (362.0, -30.0), (300.0, -120.0), (228.0, -175.0), (150.0, -230.0)],
             0.15,
-            Life::NewHomes,
+            Life::OldHomes,
         ),
         lane(&[(285.0, 30.0), (274.0, -50.0), (300.0, -120.0)], 0.1, Life::OldHomes),
     ]
+}
+
+/// Narrow lanes through the middle of the blocks, so that houses stand there too and not only around
+/// them.
+fn back_lanes() -> Vec<Vec<Street>> {
+    let lanes: [&[Point]; 16] = [
+        // Behind the main street and the straight streets.
+        &[(55.0, 90.0), (55.0, 530.0)],
+        &[(152.0, 200.0), (152.0, 530.0)],
+        &[(250.0, 200.0), (250.0, 530.0)],
+        &[(234.0, 90.0), (300.0, 105.0), (345.0, 192.0)],
+        &[(300.0, 300.0), (355.0, 296.0), (412.0, 300.0)],
+        &[(55.0, -340.0), (62.0, -385.0), (105.0, -400.0)],
+        // In the old quarter.
+        &[(-305.0, -88.0), (-296.0, -5.0), (-290.0, 78.0), (-285.0, 150.0), (-300.0, 228.0)],
+        &[(-208.0, -185.0), (-265.0, -160.0), (-305.0, -88.0)],
+        &[(-92.0, -150.0), (-150.0, -160.0), (-208.0, -185.0)],
+        &[(-145.0, -88.0), (-135.0, 0.0), (-160.0, 150.0)],
+        &[(-90.0, 10.0), (-135.0, 0.0)],
+        &[(-300.0, 228.0), (-310.0, 330.0), (-350.0, 470.0)],
+        &[(-215.0, 340.0), (-310.0, 330.0), (-412.0, 280.0)],
+        &[(-92.0, 410.0), (-150.0, 400.0), (-198.0, 430.0)],
+        &[(-150.0, 290.0), (-150.0, 400.0)],
+        &[(-88.0, 200.0), (-130.0, 205.0), (-205.0, 235.0)],
+    ];
+    lanes.into_iter().map(|points| lane(points, 0.1, Life::OldHomes)).collect()
 }
 
 /// The road to the north, and the lanes on both sides of it.
@@ -221,12 +248,12 @@ fn old() -> Vec<Vec<Street>> {
                 (-392.0, 165.0),
             ],
             0.65,
-            Life::Avenue,
+            Life::Axis,
         ),
         lane(
             &[(0.0, 530.0), (-105.0, 545.0), (-240.0, 528.0), (-350.0, 470.0), (-402.0, 385.0)],
             0.7,
-            Life::Avenue,
+            Life::Homes,
         ),
         lane(&[(-402.0, 385.0), (-412.0, 280.0), (-392.0, 165.0)], 0.3, Life::Homes),
         lane(
@@ -257,7 +284,7 @@ fn old() -> Vec<Vec<Street>> {
         lane(
             &[(-205.0, 235.0), (-215.0, 340.0), (-198.0, 430.0), (-240.0, 528.0)],
             0.1,
-            Life::Quiet,
+            Life::OldHomes,
         ),
         lane(
             &[

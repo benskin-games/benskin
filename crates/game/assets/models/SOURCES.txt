@@ -47,8 +47,8 @@ building-glass-office.glb         877d26abbda7f30a825ffa502d624c2f44f961e5  CC-B
 building-guard-booth.glb          877d26abbda7f30a825ffa502d624c2f44f961e5  CC-BY-4.0  990c52efab289ca2642716d2506fac42573fca6a3fa549406173dd0ee81ec9b8
 building-half-finished-home-2.glb   e91d5320deab5dc0e6f78f62cd21daf1ae88488b  CC-BY-4.0  daab85bb05dea870f634dee8f7fa9f6a04207ef29112e01b912e2644de62efcb
 building-half-finished-home.glb     e91d5320deab5dc0e6f78f62cd21daf1ae88488b  CC-BY-4.0  2cc896c0a1f46a050843d61f9136e0ace178df398898562b65c52f2f59164ba2
-building-jubilee-light.glb          74d1d5565d9bdc203986d6e8da0487ef76fd9de2  CC-BY-4.0  53c145c4938d415126a3ad3634fae55e89a499a1cbc4898a9f20f3803e144760
-building-jubilee.glb                74d1d5565d9bdc203986d6e8da0487ef76fd9de2  CC-BY-4.0  df02ca1705aa0e60bebc73b69c3f9fa73f22e049139905df3ffe8483b9743c52
+building-harvest-light.glb          e0bfa095e7f43ddb05b2ad5e4d4d33ab079cea49  CC-BY-4.0  245a88eefb10623f3acb06fada9c9827593d21c47e0529db081e3cb9beaa328c
+building-harvest.glb                e0bfa095e7f43ddb05b2ad5e4d4d33ab079cea49  CC-BY-4.0  921b4332d00ce94175c9fe19634352942558deb66cffce360e30e0edf9c7be64
 building-kiosk.glb                  253200bc282a95a9c2d6e2fa94ac5508eccce33a  CC-BY-4.0  cec35023a05a53c7b1fee6b3a3c2e79fc7b8390552e21f289edb5458115b7888
 building-kitchen.glb                253200bc282a95a9c2d6e2fa94ac5508eccce33a  CC-BY-4.0  d99e947759ee0420f8e7ea736c53769eb784ce92b55aadf2a560db21f071057d
 building-market-hall.glb          91315c775c63570b19370fce6be5e3f692ead085  CC-BY-4.0  90f6c1f6fd9f084d86e4f9dbb9f2e6c66bc94d3a0ac9bcca3579ba55ab4dfb38

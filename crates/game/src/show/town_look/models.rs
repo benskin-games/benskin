@@ -156,7 +156,7 @@ fn building(kind: BuildingKind, edition: u8) -> Vec<Part> {
         (BuildingKind::Floodlight, _) => vec![model("prop-floodlight")],
         (BuildingKind::Goal, _) => vec![model("prop-goal")],
         (BuildingKind::MarketShed, _) => vec![model("building-market-shed-2")],
-        (BuildingKind::Jubilee, _) => vec![model("building-jubilee")],
+        (BuildingKind::HarvestMonument, _) => vec![model("building-harvest")],
         (BuildingKind::ZebuStatue, _) => vec![model("building-zebu-statue")],
         (BuildingKind::CattlePen, _) => vec![model("building-cattle-pen")],
         (BuildingKind::CattleShed, _) => vec![model("building-cattle-shed")],

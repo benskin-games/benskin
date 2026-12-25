@@ -77,9 +77,9 @@ pub enum BuildingKind {
     Goal,
     /// The roof of a small market, over tables of concrete.
     MarketShed,
-    /// The jubilee monument of the market town: a bell between four curved legs, over a map of the
-    /// country.
-    Jubilee,
+    /// The landmark of the market town: a giant basket of fruit on a carved stool, between two great
+    /// horns.
+    HarvestMonument,
     /// The statue of a zebu on its high base, in the middle of the cattle market.
     ZebuStatue,
     /// A pen with a fence of wooden poles, for the zebus that wait for a buyer.
@@ -131,7 +131,7 @@ impl BuildingKind {
         Self::Floodlight,
         Self::Goal,
         Self::MarketShed,
-        Self::Jubilee,
+        Self::HarvestMonument,
         Self::ZebuStatue,
         Self::CattlePen,
         Self::CattleShed,
@@ -178,7 +178,7 @@ impl BuildingKind {
             Self::Floodlight => (4.1, 1.8, 22.2),
             Self::Goal => (7.6, 2.0, 2.6),
             Self::MarketShed => (15.4, 8.0, 4.6),
-            Self::Jubilee => (9.2, 9.2, 8.3),
+            Self::HarvestMonument => (9.2, 9.2, 7.8),
             Self::ZebuStatue => (6.1, 4.7, 8.1),
             Self::CattlePen => (8.1, 6.6, 1.6),
             Self::CattleShed => (13.3, 8.0, 4.4),

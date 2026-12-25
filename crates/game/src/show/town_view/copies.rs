@@ -48,7 +48,7 @@ const LIGHT_COPIES: [(&str, &str); 49] = [
     ("building-cattle-ramp", "building-cattle-ramp-light"),
     ("building-cattle-shed", "building-cattle-shed-light"),
     ("building-cocoa-dryer", "building-cocoa-dryer-light"),
-    ("building-jubilee", "building-jubilee-light"),
+    ("building-harvest", "building-harvest-light"),
     ("building-zebu-statue", "building-zebu-statue-light"),
     ("prop-basket-peppers", "prop-basket-peppers-light"),
     ("prop-basket-tomatoes", "prop-basket-tomatoes-light"),

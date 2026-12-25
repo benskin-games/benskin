@@ -104,9 +104,9 @@ there from 1911 to 1991. These parts of it are on the map:
 
 ### Mbouda
 
-The real town lies on a high plateau of red earth, along the national road N6. Its market is one of the
-largest of the highlands, right beside that road. The map turns the real streets by a quarter: the east
-of the town is at the far end of `z`. These parts of it are on the map:
+The real town lies on a high plateau of red earth, along the national road N6. Its market
+is one of the largest of the highlands, right beside that road. The map takes the spirit of the town
+and is no copy of it. These are the parts of the map:
 
 | Part | Where | What is there |
 |---|---|---|
@@ -114,7 +114,7 @@ of the town is at the far end of `z`. These parts of it are on the map:
 | Large market | `x` 40 to 120, `z` 90 to -230 | 40 roofs and 64 small stands on two lanes |
 | Cattle market | 55, -300 | A shed, three pens and a ramp for the trucks |
 | Bus station | 0, 410 | Where the roads to the other towns start |
-| Jubilee monument | 17, 543 | The landmark: a bell between four curved legs |
+| Harvest monument | 17, 543 | The landmark: a giant basket of fruit between two zebu horns. The real town has another one |
 | Old lanes | `x` below -110 | Crooked lanes of red clay |
 | New houses | `x` over 250 | Straight streets behind the market |
 | Valley | Around 62, -700 | The road goes 9 m down between bananas, and the whole town shows |
