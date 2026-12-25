@@ -98,7 +98,9 @@ impl Street {
 
     fn place<Who: Component>(&mut self) -> Vec3 {
         let world = self.0.world_mut();
-        world.query_filtered::<&Transform, With<Who>>().single(world).unwrap().translation
+        let mut who = world.query_filtered::<&Transform, With<Who>>();
+        // No place is within any distance of `NAN`, so a test without this body fails.
+        who.single(world).map_or(Vec3::NAN, |it| it.translation)
     }
 
     /// Rides this way for some seconds. Says where the bike ends.
