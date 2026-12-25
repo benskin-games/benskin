@@ -21,8 +21,10 @@ use crate::{
 };
 
 mod meadow;
+mod texels;
 
 use meadow::Grass;
+use texels::{lane, texel};
 
 /// The cover is made in squares of this many metres, because a small part of the map answers
 /// faster than all of it.
@@ -38,8 +40,9 @@ const STAINS: usize = 4;
 const STAIN_LAYERS: u32 = 5;
 /// Half the width of a crack, as a share of a slab.
 const CRACK: f32 = 0.035;
-/// How sharp the grain stays on ground that the camera sees at a small angle.
-const ANISOTROPY: u16 = 8;
+/// How sharp the grain stays on ground that the camera sees at a small angle. With less, the road is
+/// a blur until the bike is close.
+const ANISOTROPY: u16 = if cfg!(target_os = "android") { 8 } else { 16 };
 
 /// The old paint of a road.
 pub(crate) const PAINT: Color = Color::srgb_u8(0xe6, 0xdc, 0xc3);
@@ -48,11 +51,6 @@ pub(crate) const PAINT: Color = Color::srgb_u8(0xe6, 0xdc, 0xc3);
 const SAND: Color = Color::srgb_u8(0xda, 0xb6, 0x8a);
 /// The approved green of all leaves.
 pub(crate) const GRASS: Color = Color::srgb_u8(0x3f, 0x7d, 0x3a);
-/// From one dash in the middle of a road to the next, in metres.
-const DASHES: f32 = 9.0;
-/// How far from the middle of a road a texel still says where that middle is, in metres. A byte has
-/// few steps: with a longer reach, the line in the middle would have stairs.
-const BESIDE_THE_MIDDLE: f32 = 2.0;
 
 /// The approved colour of a surface.
 pub(crate) fn surface_color(surface: Surface) -> Color {
@@ -180,35 +178,6 @@ fn cover(relief: &Relief, map: &Map) -> (Image, Vec2, Vec2) {
     let mut image = image((width, height), data, 1, ImageSamplerDescriptor::linear());
     image.texture_descriptor.size.depth_or_array_layers = 2;
     (image, from, size)
-}
-
-/// `ground.wesl` turns these bytes back into a cover.
-fn texel(cover: Cover) -> [u8; 4] {
-    [
-        byte(0.5 + cover.asphalt / (2.0 * Cover::FAR_INSIDE)),
-        byte(0.5 + cover.dust / 2.0),
-        byte(cover.across / Cover::FAR_ACROSS),
-        road(cover),
-    ]
-}
-
-/// How well a road of asphalt is cared for, in the lower half. Paving stones start in the middle of
-/// the upper half, so that a texel next to them still says how far they are.
-fn road(cover: Cover) -> u8 {
-    let stones = 0.75 + 0.25 * cover.paving;
-    byte(if cover.paving > -1.0 { stones } else { cover.kept / 2.0 })
-}
-
-/// The place in the lane, and the grass. The dashes are a turn of a circle, because the place along
-/// the road jumps back after each one: between two texels, a cosine and a sine do not.
-fn lane(cover: Cover, grass: f32) -> [u8; 4] {
-    let (sin, cos) = (cover.along / DASHES * std::f32::consts::TAU).sin_cos();
-    [
-        byte(0.5 + cover.side / (2.0 * BESIDE_THE_MIDDLE)),
-        byte(0.5 + cos / 2.0),
-        byte(0.5 + sin / 2.0),
-        byte(grass),
-    ]
 }
 
 /// A picture without a border: stains in red, stones in green, cracks in blue and sand in alpha.
@@ -361,7 +330,9 @@ mod tests {
     #[test]
     fn paving_stones_and_kept_asphalt_share_a_number() {
         let bare = Shape::default().0.cover(0.0, 40.0);
-        let road = |paving: f32, kept: f32| f32::from(road(Cover { paving, kept, ..bare })) / 255.0;
+        let road = |paving: f32, kept: f32| {
+            f32::from(texels::road(Cover { paving, kept, ..bare })) / 255.0
+        };
         assert!((road(-1.0, 1.0) - 0.5).abs() < 0.01);
         assert_eq!(road(-1.0, 0.0), 0.0);
         assert!(road(-0.1, 1.0) < 0.75 && road(0.1, 0.0) > 0.75);

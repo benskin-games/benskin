@@ -14,7 +14,7 @@ use crate::{
     daylight::NIGHT,
     quality::QualityPlugin,
     view::{Pools, ViewPlugin},
-    water::Pool,
+    water::{Pool, Surface},
     weather,
 };
 
@@ -78,21 +78,33 @@ fn dust_makes_the_sky_of_a_strong_sun_paler_and_not_darker() {
     assert!(dusty.luminance() > 0.97 * clear.luminance(), "{dusty:?} against {clear:?}");
 }
 
+/// The water in the ruts of the street, and that of the puddles.
+fn sheets(app: &App) -> (Sheet, Surface) {
+    let world = app.world();
+    let wet = world.resource::<Assets<Wet>>();
+    let street = wet.get(&world.resource::<Earth>().0).unwrap().extension.sheet;
+    let pools = world.resource::<Assets<Pool>>();
+    let puddle = pools.get(&world.resource::<Pools>().material).unwrap().extension.surface;
+    (street, puddle)
+}
+
 #[test]
 fn rain_covers_the_street_and_every_puddle_with_water_that_moves() {
-    let sheets = |app: &App| {
-        let world = app.world();
-        let wet = world.resource::<Assets<Wet>>();
-        let street = wet.get(&world.resource::<Earth>().0).unwrap().extension.sheet;
-        let pools = world.resource::<Assets<Pool>>();
-        let puddle = pools.get(&world.resource::<Pools>().material).unwrap().extension.surface;
-        (street, puddle)
-    };
     let (street, puddle) = sheets(&street_in(Weather::Rain, 1.0));
     assert_eq!(street.film, 1.0);
     assert!(street.rain > 0.95 && puddle.rain > 0.95, "{street:?}, {puddle:?}");
     let (street, puddle) = sheets(&street_in(Weather::Dry, 0.0));
     assert_eq!((street, puddle.rain), (Sheet::default(), 0.0));
+}
+
+#[test]
+fn the_wind_reaches_all_water_before_the_rain_starts() {
+    let mut app = street_in(Weather::Dry, 0.0);
+    app.world_mut().resource_mut::<Air>().wind = 1.0;
+    app.world_mut().run_schedule(Update);
+    let (street, puddle) = sheets(&app);
+    assert!(street.wind > 0.9 && puddle.wind > 0.9, "{street:?}, {puddle:?}");
+    assert_eq!((street.rain, puddle.rain), (0.0, 0.0));
 }
 
 #[test]

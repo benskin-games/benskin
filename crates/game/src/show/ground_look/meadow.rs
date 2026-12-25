@@ -7,7 +7,7 @@ use benskin_sim::{
 };
 use bevy::prelude::*;
 
-use super::{lane, texel};
+use super::texels::{lane, texel};
 use crate::edge::{goes_on, line};
 
 /// How thick the grass is on that land.
