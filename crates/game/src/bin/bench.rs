@@ -47,6 +47,7 @@ use benskin::{
     theft::TheftPlugin,
     theft_view::TheftViewPlugin,
     town_view::TownViewPlugin,
+    travel_view::TravelViewPlugin,
     view::ViewPlugin,
     walking::WalkingPlugin,
     wares::WaresViewPlugin,
@@ -120,6 +121,7 @@ fn bench() -> Result<AppExit, Box<dyn std::error::Error>> {
             KickViewPlugin,
             OnFootViewPlugin,
             PolesViewPlugin,
+            TravelViewPlugin,
             YardsViewPlugin,
         ))
         .insert_resource(camera.unwrap_or_default());

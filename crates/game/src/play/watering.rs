@@ -22,6 +22,7 @@ use crate::{
     on_foot::OnFoot,
     seeds::{Behaviour, Seeds},
     stir::{Stirs, Wades},
+    travel::{MapStage, OnEachMap},
     weather::Water,
 };
 
@@ -96,8 +97,10 @@ impl Plugin for WateringPlugin {
         app.init_resource::<Watering>()
             .add_message::<Stirs>()
             .init_resource::<Seeds>()
+            .on_each_map(MapStage::After, || {
+                find_free_ground.after(crossing::spawn).after(chase::spawn)
+            })
             .add_systems(OpenGame, (clear, find_free_ground).chain().after(chase::spawn))
-            .add_systems(PostStartup, find_free_ground.after(crossing::spawn).after(chase::spawn))
             .add_systems(
                 FixedUpdate,
                 (invite.run_if(resource_exists::<Free>), visit, stir)
