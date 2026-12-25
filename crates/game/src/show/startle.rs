@@ -10,6 +10,7 @@ use bevy::{app::AnimationSystems, prelude::*, transform::TransformSystems};
 use crate::{
     noise::Hears,
     riders::OtherRider,
+    tumble::Tumble,
     walking::{Model, Shown},
 };
 
@@ -137,10 +138,19 @@ fn complains(alert: &Alert) -> bool {
     alert.reaction == Reaction::Grumbles && (COMPLAINS.0..COMPLAINS.1).contains(&alert.since)
 }
 
+type WhoReacts = (
+    Entity,
+    &'static ChildOf,
+    &'static GlobalTransform,
+    &'static InheritedVisibility,
+    &'static mut Startled,
+);
+
+/// Nobody who falls or lies on the ground flinches.
 fn react(
     time: Res<Time>,
     bodies: Query<(&Hears, Option<&OtherRider>)>,
-    mut models: Query<(Entity, &ChildOf, &GlobalTransform, &InheritedVisibility, &mut Startled)>,
+    mut models: Query<WhoReacts, Without<Tumble>>,
     parents: Query<&ChildOf>,
     mut places: Query<&mut Transform>,
 ) {

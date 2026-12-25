@@ -60,6 +60,8 @@ use crate::frame_log;
 /// The `#[bevy_main]` attribute also exports the Android entry point.
 #[bevy_main]
 pub fn main() -> AppExit {
+    #[cfg(all(target_os = "linux", target_env = "gnu"))]
+    crate::adapters::give_back_freed_memory();
     #[cfg(all(feature = "self-update", any(windows, target_os = "linux", target_os = "macos")))]
     benskin_updater::start();
 
@@ -126,6 +128,9 @@ pub(crate) fn build<Store: TextStore>(store: impl Fn(&str) -> Store) -> App {
     }
     app.add_plugins(TravelViewPlugin);
     app.add_plugins(BikePlatePlugin);
+    // Not through `store`: the command looks in the folder of this device, also beside a demo.
+    #[cfg(not(target_arch = "wasm32"))]
+    app.add_plugins(crate::memory_parts::MemoryPartsPlugin::new(platform_store));
     app
 }
 

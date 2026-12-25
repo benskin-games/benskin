@@ -203,12 +203,14 @@ pub fn add_party(commands: &mut Commands, shape: &Shape, kind: Kind, seed: u64, 
 /// How they stir the water that they cross. A wheel and a ball never leave the water.
 fn wades(who: Who) -> Wades {
     let (strength, stride) = match who {
+        Who::Adult | Who::LeadingPupil | Who::Pupil | Who::Child | Who::Herder => {
+            return Wades::PERSON;
+        }
         Who::Zebu => (0.55, 0.45),
         Who::Handcart => (0.45, 0.2),
         Who::Ball => (0.3, 0.2),
         Who::Hen => (0.12, 0.15),
         Who::Chick => (0.05, 0.1),
-        Who::Adult | Who::LeadingPupil | Who::Pupil | Who::Child | Who::Herder => (0.35, 0.5),
     };
     Wades { strength, stride }
 }
