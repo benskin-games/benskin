@@ -110,7 +110,13 @@ impl Look {
                 | BuildingKind::MarketHall
                 | BuildingKind::StationGate
                 | BuildingKind::WaterTower
-                | BuildingKind::ChiefHall,
+                | BuildingKind::ChiefHall
+                | BuildingKind::ZebuStatue
+                | BuildingKind::CattlePen
+                | BuildingKind::CattleShed
+                | BuildingKind::CattleRamp
+                | BuildingKind::CocoaDryer
+                | BuildingKind::BananaShed,
                 _,
             ) => &[],
         }
