@@ -3,9 +3,9 @@
 //! The avenue comes from the boulevard to the faculty. An old tarred road goes around the lawns, and the
 //! students' own way goes straight across them. Behind the lecture halls, students rent rooms.
 
-use super::{Area, Quarter, Zone, lane};
+use super::{Area, Quarter, Standing, Zone, lane};
 use crate::{
-    map::{Layout, Life, Place, PlaceKind},
+    map::{BuildingKind, Layout, Life, Place, PlaceKind},
     soil::Soil,
 };
 
@@ -17,6 +17,10 @@ const FACULTY: (f32, f32) = (-350.0, -800.0);
 const BEHIND: (f32, f32) = (-335.0, -930.0);
 /// The corner of the ring where the track to the west starts.
 const WEST: (f32, f32) = (-455.0, -790.0);
+
+/// The gate, beside the boulevard. Behind it, a lawn leads to the faculty.
+pub(super) const STANDING: [Standing; 1] =
+    [Standing { kind: BuildingKind::CampusGate, at: (-389.0, -661.0), towards: (0.0, 1.0) }];
 
 pub(super) fn quarter() -> Quarter {
     let lanes = vec![

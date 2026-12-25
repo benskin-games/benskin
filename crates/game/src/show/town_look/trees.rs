@@ -1,10 +1,10 @@
-//! The kinds of trees and plants that take the place of the plain ones, from a level with shadows up. The light
-//! levels keep one model for each kind of object: each other model costs a draw call.
+//! The kinds of trees and plants that take the place of the plain ones, from a level with shadows up.
+//! The light levels keep one look for each kind of object: each other one costs a draw call.
 
 use benskin_sim::{map::ObjectKind, quality::Level};
 use bevy::prelude::*;
 
-use super::{Look, Part, models::at};
+use super::Look;
 
 /// A tree or a plant that people of the town know by its name.
 #[derive(Debug, Clone, Copy, PartialEq, Eq, Hash)]
@@ -60,24 +60,6 @@ impl Tree {
             Self::Coconut | Self::Traveller => ObjectKind::Palm,
             Self::Bamboo | Self::Maize | Self::Raffia => ObjectKind::BananaPlant,
             Self::Cocoyam => ObjectKind::Bush,
-        }
-    }
-
-    pub(super) fn part(self) -> Part {
-        match self {
-            Self::Mango => at("prop-tree-mango", 0.0, 0.0, 0.0),
-            Self::Almond => at("prop-tree-almond", 0.0, 0.0, 0.0),
-            Self::Flamboyant => at("prop-tree-flamboyant", 0.0, 0.0, 0.0),
-            Self::Ashoka => at("prop-tree-ashoka", 0.0, 0.0, 0.0),
-            Self::Papaya => at("prop-tree-papaya", 0.0, 0.0, 0.0),
-            Self::Eucalyptus => at("prop-tree-eucalyptus", 0.2, 0.2, 0.0),
-            // It leans, and its foot is not in the middle of the model.
-            Self::Coconut => at("prop-tree-coconut", 2.07, 0.0, 0.0),
-            Self::Traveller => at("prop-plant-traveller", 0.0, 0.0, 0.0),
-            Self::Bamboo => at("prop-plant-bamboo", 0.0, 0.0, 0.0),
-            Self::Maize => at("prop-plant-maize", 0.0, 0.0, 0.0),
-            Self::Raffia => at("prop-plant-raffia", 0.0, 0.0, 0.0),
-            Self::Cocoyam => at("prop-plant-cocoyam", 0.0, 0.0, 0.0),
         }
     }
 }

@@ -24,6 +24,7 @@ use benskin::{
     on_foot_view::OnFootViewPlugin,
     parts_view::PartsViewPlugin,
     passenger_view::PassengerViewPlugin,
+    poles_view::PolesViewPlugin,
     police::PolicePlugin,
     police_view::PoliceViewPlugin,
     ports::TextStore,
@@ -106,7 +107,7 @@ fn bench() -> Result<AppExit, Box<dyn std::error::Error>> {
             DriverViewPlugin,
             PassengerViewPlugin,
         ))
-        .add_plugins((KitViewPlugin, OnFootViewPlugin, YardsViewPlugin));
+        .add_plugins((KitViewPlugin, OnFootViewPlugin, PolesViewPlugin, YardsViewPlugin));
     } else {
         app.add_plugins((MinimalPlugins, LogPlugin::default(), TransformPlugin));
     }

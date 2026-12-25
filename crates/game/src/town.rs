@@ -109,6 +109,19 @@ impl Things {
         true
     }
 
+    /// The ground of everything solid that stands this near to a place.
+    pub(crate) fn solids_near(&self, near: Vec2, reach: f32) -> impl Iterator<Item = Lot> {
+        let here = self.all.iter().filter(move |(at, ..)| at.distance(near) < reach);
+        here.filter_map(|(at, thing, _)| match thing {
+            Thing::Building(it) => Some(it.area),
+            Thing::Object(it) | Thing::Pole(it, _) => it.solid(),
+            Thing::Vehicle(it) => Some(it.area),
+            Thing::Lamp(it) => Some(Lot::around((*at).into(), (0.2, 0.2), it.towards)),
+            Thing::Kept(it) => it.kind.is_solid().then_some(it.area),
+            Thing::Hole(_) => None,
+        })
+    }
+
     /// Where the things stood that a bike broke today.
     pub(crate) fn broken(&self) -> impl Iterator<Item = &Lot> {
         self.broken.iter().filter_map(|(_, thing)| match thing {
