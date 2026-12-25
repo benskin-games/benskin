@@ -80,7 +80,7 @@ pub(crate) fn power_lines() -> &'static [&'static [Point]] {
 
 /// The ground between the neighbourhoods.
 pub(crate) fn open_land() -> Vec<Area> {
-    [&outskirts::OPEN[..], &quarters::OPEN[..]].concat()
+    [&outskirts::OPEN[..], &quarters::OPEN[..], &quarters::SHORTCUTS[..]].concat()
 }
 
 /// Every street, how many of them belong to the first three neighbourhoods, and how many to the first
@@ -99,6 +99,8 @@ pub(crate) fn streets(seed: u32) -> (Vec<Street>, [usize; 2]) {
     let outskirts = count(&around);
     around.extend(quarters::trunk_lanes());
     around.extend(quarters::all(seed).into_iter().flat_map(|quarter| quarter.lanes));
+    let all = [&old[..], &around[..]].concat();
+    around.extend(quarters::shortcuts(&all));
     lanes.extend(old);
     let first = count(&lanes);
     let numbered = (0..).zip(lanes.into_iter().chain(around));
@@ -201,6 +203,13 @@ fn dot(one: Point, other: Point) -> f32 {
 
 fn length(of: Point) -> f32 {
     dot(of, of).sqrt()
+}
+
+/// The nearest crossing, bend or end of these lanes.
+fn nearest_stop(lanes: &[Vec<Street>], to: Point) -> Option<Point> {
+    let away = |at: &Point| length(minus(*at, to));
+    let ends = lanes.iter().flatten().flat_map(|street| [street.from, street.to]);
+    ends.min_by(|one, other| away(one).total_cmp(&away(other)))
 }
 
 /// A number between `-most` and `most`.
