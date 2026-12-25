@@ -17,7 +17,7 @@ others stand around them, and `crates/sim/src/layout/outskirts.rs` draws those.
 | New quarter | `x` from 190 to 510, `z` from -200 to 200 | Red clay, freshly cut | A grid. Straight streets, well laid out and still of earth |
 | Market | `x` from -190 to 190, `z` from 300 to 620 | Gravelly red laterite | Mixed. Traders north and west of the hall, houses behind |
 | Bus station | `x` from -190 to 190, `z` from -1160 to -860 | Gravelly red laterite | Mixed. Broken asphalt, with many minibuses and taxis |
-| Housing estate | `x` from 550 to 970, `z` from -680 to -340 | Red clay, freshly cut | A grid of good asphalt with lamps, between villas |
+| Housing estate | `x` from 550 to 970, `z` from -680 to -340 | Red clay, freshly cut | A grid of [paving stones](roads.md) with lamps, between villas |
 | Lowland | `x` from -770 to -450, `z` from 300 to 700 | Grey valley clay | Winding. Houses on stilts |
 
 The heavy axis goes on through the new quarter.
@@ -47,7 +47,7 @@ removes the ones in its way.
 | Heavy axis, `z` = -150 | 0.95 | Tall buildings, glass offices, banks and old trading houses next to small shops |
 | Market street, `z` = 90 | 0.05 | Shops, bars and market stands side by side. The goods of the traders make the road narrow |
 | Quiet lane, about `x` = -120 | 0.3 | Almost nobody. It bends three times |
-| Street of houses, `x` = 120 | 0.85 | Houses, close to each other |
+| Street of houses, `x` = 120 | 0.85 | Houses, close to each other. [Paving stones](roads.md) |
 | Lane, from `z` = -30 | 0.1 | Houses |
 | Traders' lane, from `z` = -70 | 0.25 | Shops, bars and goods |
 | Road out, `z` from -320 to -620 | 0.95 | Open land, and the hut of the police |

@@ -17,6 +17,9 @@ use crate::soil_look::Look;
 /// Any ground that can be wet.
 pub(crate) type Wet = ExtendedMaterial<StandardMaterial, Water>;
 
+/// WebGL2 allows 16 pictures in one shader. Bevy takes the others, so none is free here: a new
+/// picture must be a layer of one of these.
+///
 /// The water on top of a material, and what covers the ground below it. `wet.wesl` reads it.
 #[derive(Asset, AsBindGroup, TypePath, Debug, Clone, Default)]
 pub(crate) struct Water {
@@ -24,8 +27,8 @@ pub(crate) struct Water {
     pub(crate) sheet: Sheet,
     #[uniform(100)]
     pub(crate) land: Land,
-    /// What covers the ground at each metre of the map.
-    #[texture(101)]
+    /// What covers the ground at each metre of the map, then the paint of the roads and the grass.
+    #[texture(101, dimension = "2d_array")]
     #[sampler(102)]
     pub(crate) cover: Option<Handle<Image>>,
     /// Small stones, cracks and stains, which repeat.
@@ -42,12 +45,12 @@ pub(crate) struct Water {
     #[texture(107)]
     #[sampler(108)]
     pub(crate) mirror: Option<Handle<Image>>,
-    /// The paint of the roads and the grass, at the places of the cover.
-    #[texture(109)]
-    pub(crate) lanes: Option<Handle<Image>>,
     /// How much of each kind of earth lies where.
     #[texture(110)]
     pub(crate) soils: Option<Handle<Image>>,
+    /// Photos of real ground, one on each layer.
+    #[texture(111, dimension = "2d_array")]
+    pub(crate) photos: Option<Handle<Image>>,
 }
 
 /// The colours of the ground, and the part of the map that the cover shows.
@@ -55,6 +58,8 @@ pub(crate) struct Water {
 pub(crate) struct Land {
     pub(crate) dust: LinearRgba,
     pub(crate) asphalt: LinearRgba,
+    /// The grey of concrete. In place of its alpha: 1 once the photos are there, else 0.
+    pub(crate) paving: LinearRgba,
     pub(crate) paint: LinearRgba,
     pub(crate) sand: LinearRgba,
     pub(crate) grass: LinearRgba,
@@ -126,6 +131,7 @@ impl Plugin for WetPlugin {
             // The test of the settings page loads assets, but it has no shaders.
             if app.world().contains_resource::<Assets<Shader>>() {
                 load_shader_library!(app, "street_water.wesl");
+                load_shader_library!(app, "ground.wesl");
             }
             embedded_asset!(app, "wet.wesl");
             embedded_asset!(app, "shower.wesl");
