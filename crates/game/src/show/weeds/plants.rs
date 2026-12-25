@@ -24,8 +24,8 @@ use crate::{
 const GROWS_FROM: f32 = 0.25;
 /// How many of the places without grass have a stone: one in this many.
 const STONES: f32 = 14.0;
-/// The height of a mown lawn, in metres.
-const MOWN: f32 = 0.09;
+/// The lowest and the highest blades of a lawn, in metres.
+const MOWN: (f32, f32) = (0.12, 0.27);
 /// Where the leaves are dry, their colour goes this much towards that of straw.
 const DRIEST: f32 = 0.75;
 const STRAW: Color = Color::srgb_u8(0x9c, 0x98, 0x4e);
@@ -131,11 +131,15 @@ impl Plants {
         self.pictures(foot, (Cell::Lawn, size), color, 0.8, growth.pictures, rng);
     }
 
-    /// One place of a lawn: gardeners keep it green, and cut it to the same height everywhere.
+    /// One place of a lawn: gardeners water it and cut it, so it is green and thick. Its blades differ
+    /// in height and in shade, or it would look like a carpet.
     fn lawn(&mut self, foot: Vec3, growth: Growth, rng: &mut fastrand::Rng) {
-        let size = Vec2::new(1.5 * growth.apart, MOWN * (0.85 + 0.3 * rng.f32()));
-        let color = LinearRgba::WHITE * (0.9 + 0.2 * rng.f32());
-        self.pictures(foot, (Cell::Lawn, size), color, 0.8, growth.pictures, rng);
+        let (low, high) = MOWN;
+        let tall = rng.f32();
+        let size = Vec2::new(growth.apart * (1.1 + 0.6 * rng.f32()), low + (high - low) * tall);
+        // Little light reaches the short blades between the tall ones.
+        let color = LinearRgba::WHITE * (0.72 + 0.4 * tall + 0.16 * rng.f32());
+        self.pictures(foot, (Cell::Lawn, size), color, 0.7, growth.pictures, rng);
     }
 
     /// Flat pictures around one foot. Their upper edge leans out by up to `leans` times their height.
