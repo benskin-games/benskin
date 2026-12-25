@@ -35,6 +35,7 @@ leave it. In the east the ring is good asphalt. In the west it is a track of ear
 | Bus station | The painted gate. A bike can ride through it |
 | Housing estate | The water tower |
 | Lowland | The hall of the chief, where the track from the north arrives |
+| Fishing village | The lighthouse, above the beach |
 
 `Map::first_streets` counts the streets of the first three quarters. Their houses are placed first,
 as if the rest did not exist. So a new street outside never moves a house that players know. It only
@@ -60,6 +61,21 @@ Three rivers and the sea bound the town in the west, the east and the south: see
 The kiosk stands beside the crossroads, across from a monument that shows from far away: the
 landmark of the centre. The workshop stands beside the main street at `z` = -240. Both
 are off the road. A client who runs away stays in the street where they jumped off.
+
+## The fishing village
+
+It lies in the south-east, on pale sand, between `x` = 400 and 640. Its look comes from photos of
+Londji near Kribi, and of Limbe: long low houses of old boards, some of cement blocks, with ribbed sheets.
+
+| Way | Quality | What stands there |
+|---|---|---|
+| Around, along the shore | 0.4 to 0.55 | Homes, the lighthouse, the bar, the fish shelter and a smoking shed |
+| Straight through | 0.05 | Homes close together. Shorter, but full of holes |
+| Behind the first row | 0.1 | More homes |
+
+`crates/sim/src/clutter/shore.rs` puts the boats and the nets along the shore. A boat on the beach has
+its stern at the water, and lies along the slope. Others float in front of it. Boats are the only things
+beside the houses that the light levels show.
 
 ## Where police checks stand
 

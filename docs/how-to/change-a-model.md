@@ -17,3 +17,14 @@ repository and its tools, which include Blender.
 6. Run `just test`. It fails when a file and its line do not match.
 7. Run `just showroom --only <name>` and look at the pictures in `target/showroom`: see
    [the look of a model](../reference/model-look.md).
+
+## When several models share one picture
+
+The models of the fishing village hold no picture. Their files name one, and the game loads it once:
+
+- `assets/materials/NAME-1024.png`, and `NAME-256.png` for the light levels. `SOURCES.txt` beside them
+  has one line for each, as for the models.
+- `town_look/village.rs` names the picture, the files of each model and their light copies.
+- `town_view/pictures.rs` loads it in the size of the level.
+
+To change the picture, copy both sizes from `materials/` in benskin-assets.
