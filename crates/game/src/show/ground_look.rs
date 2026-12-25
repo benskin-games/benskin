@@ -18,6 +18,7 @@ use crate::{
     soil_look,
     view::Earth,
     wet::{Land, Wet},
+    work,
 };
 
 mod meadow;
@@ -146,10 +147,12 @@ fn cover(relief: &Relief, map: &Map) -> (Image, Vec2, Vec2) {
     let size = high.unwrap_or_default().ceil() - from + 2.0;
     let (width, height) = (size.x as usize, size.y as usize);
     let (verge, banks) = (Verge::of(map), Banks::of(map));
-    // Beyond the ground is a meadow, up to the horizon: the last texels go on there.
-    let mut data = texel(WILD).repeat(width * height);
-    let mut lanes = lane(WILD, meadow::THICK).repeat(width * height);
-    for top in (0..height).step_by(SQUARE) {
+    let tops: Vec<usize> = (0..height).step_by(SQUARE).collect();
+    let rows = work::on_all_cores(&tops, |&top| {
+        let texels = width * (height - top).min(SQUARE);
+        // Beyond the ground is a meadow, up to the horizon: the last texels go on there.
+        let mut data = texel(WILD).repeat(texels);
+        let mut lanes = lane(WILD, meadow::THICK).repeat(texels);
         for left in (0..width).step_by(SQUARE) {
             let (right, bottom) = ((left + SQUARE).min(width), (top + SQUARE).min(height));
             let place = |x: usize, z: usize| (from.x + x as f32, from.y + z as f32);
@@ -165,7 +168,7 @@ fn cover(relief: &Relief, map: &Map) -> (Image, Vec2, Vec2) {
                     if !map.ground.iter().any(|ground| ground.contains(x, z)) {
                         continue;
                     }
-                    let at = (row * width + column) * 4;
+                    let at = ((row - top) * width + column) * 4;
                     let grass = banks.grass(Vec2::new(x, z), verge.grass(x, z));
                     let cover = near.cover(x, z);
                     data[at..at + 4].copy_from_slice(&texel(cover));
@@ -173,8 +176,11 @@ fn cover(relief: &Relief, map: &Map) -> (Image, Vec2, Vec2) {
                 }
             }
         }
-    }
-    data.append(&mut lanes);
+        (data, lanes)
+    });
+    let (mut data, lanes): (Vec<_>, Vec<_>) = rows.into_iter().unzip();
+    data.extend(lanes);
+    let data = data.concat();
     let mut image = image((width, height), data, 1, ImageSamplerDescriptor::linear());
     image.texture_descriptor.size.depth_or_array_layers = 2;
     (image, from, size)

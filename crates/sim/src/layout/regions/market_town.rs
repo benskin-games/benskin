@@ -109,12 +109,6 @@ pub(super) const FIELDS: [Field; 3] = [
     },
 ];
 
-/// What people built at a spot of its own.
-pub(super) const STANDING: [Standing; 0] = [];
-
-/// Plants in rows.
-pub(super) const FIELDS: [Field; 0] = [];
-
 pub(super) fn plan() -> Plan {
     let mut lanes = vec![vec![
         Street::new((0.0, 600.0), (0.0, 300.0), 0.88, Life::Avenue).main(),
