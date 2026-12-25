@@ -54,9 +54,9 @@ fn branch(from: Vec3, to: Vec3, radius: f32, steps: u8) -> Vec<(Vec3, f32)> {
 impl Crown<'_> {
     pub(super) fn grow(&self, plant: &mut Plant, detail: Detail, rng: &mut Rng) {
         let (sides, steps) = match detail {
-            Detail::Best => (10, 4),
-            Detail::Good => (7, 3),
-            Detail::Some => (5, 1),
+            Detail::Best => (14, 6),
+            Detail::Good => (10, 5),
+            Detail::Some => (6, 2),
             Detail::Far => (3, 1),
         };
         if detail == Detail::Far {
@@ -82,10 +82,10 @@ impl Crown<'_> {
         }
         // Fewer twigs are larger, so that the crown hides as much of the sky.
         let (share, larger) = match detail {
-            Detail::Best => (1.5, 1.0),
-            Detail::Good => (1.1, 1.05),
-            Detail::Some => (0.21, 1.75),
-            Detail::Far => (0.055, 2.5),
+            Detail::Best => (2.25, 0.94),
+            Detail::Good => (1.65, 0.98),
+            Detail::Some => (0.31, 1.55),
+            Detail::Far => (0.085, 2.15),
         };
         let area = |half: Vec3| 4.0 * half.x.max(half.z) * half.y.max(half.x * 0.5) * 3.0;
         for &(cloud, size) in self.clouds {
@@ -93,7 +93,7 @@ impl Crown<'_> {
             if self.thick > 0.0 && matches!(detail, Detail::Best | Detail::Good) {
                 let inside = Paint { cell: Cell::Mass, color: self.leaves.color };
                 let middle = cloud + Vec3::Y * size.y * 0.1;
-                plant.ball(middle, size * 0.5, 6, inside, [0.3, 0.55]);
+                plant.ball(middle, size * 0.5, 8, inside, [0.3, 0.55]);
             }
             for number in 0..count {
                 self.twig(plant, (cloud, size), (middle, half), larger, number, rng);

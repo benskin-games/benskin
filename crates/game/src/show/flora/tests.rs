@@ -13,7 +13,7 @@ fn a_plant_has_fewer_triangles_from_further_away() {
         println!("{look:?}: {all:?}");
         assert!(all.is_sorted_by(|more, less| more > less), "{look:?}: {all:?}");
         let [most, most_far] = look.most_from_afar();
-        assert!(all[0] < 4_000 && all[2] <= most && all[3] <= most_far, "{look:?}: {all:?}");
+        assert!(all[0] < 6_000 && all[2] <= most && all[3] <= most_far, "{look:?}: {all:?}");
     }
 }
 

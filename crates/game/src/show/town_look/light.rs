@@ -37,15 +37,15 @@ impl Look {
     pub(crate) fn most_from_afar(self) -> [usize; 2] {
         match self {
             // No light level shows it.
-            Self::Tree(_) => [600, 160],
-            Self::Beside(Clutter::Bougainvillea) => [140, 32],
+            Self::Tree(_) => [900, 240],
+            Self::Beside(Clutter::Bougainvillea) => [210, 48],
             Self::Beside(_) => [400, 16],
             // Without most of its leaves, a palm is a post.
-            Self::Object(ObjectKind::Palm) => [320, 100],
-            Self::Object(ObjectKind::BananaPlant) => [284, 84],
-            Self::Object(ObjectKind::LargeTree) => [222, 72],
-            Self::Object(ObjectKind::SmallTree) => [86, 48],
-            Self::Object(ObjectKind::Bush) => [60, 24],
+            Self::Object(ObjectKind::Palm) => [480, 150],
+            Self::Object(ObjectKind::BananaPlant) => [426, 126],
+            Self::Object(ObjectKind::LargeTree) => [333, 108],
+            Self::Object(ObjectKind::SmallTree) => [130, 72],
+            Self::Object(ObjectKind::Bush) => [100, 36],
             // This look replaces the whole one on the light levels: see `reach`.
             Self::Building(BuildingKind::Villa, 2..) => [560, 30],
             // The leaves of its gate are small parts.

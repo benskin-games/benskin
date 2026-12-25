@@ -67,7 +67,7 @@ pub(super) fn mango(plant: &mut Plant, detail: Detail, rng: &mut Rng) {
             let at =
                 cloud + Vec3::new(0.62 * turn.x, -0.7 - 0.25 * rng.f32(), 0.62 * turn.y) * half;
             let skin = Paint { cell: Cell::PaleBark, color: Vec3::from(ripe[number % 3]) * 1.15 };
-            plant.ball(at, Vec3::new(0.06, 0.085, 0.06), 5, skin, [0.7, 1.0]);
+            plant.ball(at, Vec3::new(0.06, 0.085, 0.06), 7, skin, [0.7, 1.0]);
         }
     }
 }
