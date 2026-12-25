@@ -2,8 +2,8 @@
 
 use avian3d::prelude::*;
 use benskin_sim::traffic::{
-    Choice, Hazard, HazardKind, Manner, OtherBike, Plea, SEES, SEES_CLIENT, Sight, Signals,
-    chooses, steer_towards,
+    Choice, Hazard, HazardKind, Manner, OtherBike, Plea, ROAD_HALF_WIDTH, SEES, SEES_CLIENT, Sight,
+    Signals, chooses, steer_towards,
 };
 use bevy::prelude::*;
 
@@ -12,6 +12,7 @@ use crate::{
     bike::{self, Asked, Motorbike},
     cars::Car,
     crossing::Crossing,
+    fallen_poles::FallenPoles,
     footing::Footing,
     hazard::{GOAT_SIZE, Goat, POTHOLE_SIZE, PUDDLE_SIZE, Pothole, Puddle},
     horn::Horn,
@@ -100,6 +101,7 @@ pub(super) fn choose(
     crossings: Query<&Crossing>,
     walker: Query<Place, With<OnFoot>>,
     clients: Query<(&Waving, Place)>,
+    poles: Option<Res<FallenPoles>>,
 ) {
     *step = step.wrapping_add(1);
     let ground = footing.now();
@@ -136,6 +138,12 @@ pub(super) fn choose(
                 across: rider.across(walker.translation.x),
                 ahead: ahead(walker.translation.z),
                 half_width: on_foot::RADIUS,
+            }))
+            .chain(poles.iter().flat_map(|it| it.on_the_main_street()).map(|z| Hazard {
+                kind: HazardKind::Block,
+                across: 0.0,
+                ahead: ahead(z),
+                half_width: ROAD_HALF_WIDTH,
             }))
             .filter(|hazard| hazard.ahead.abs() < SEES)
             .collect();
