@@ -45,9 +45,8 @@ const BETWEEN_ROWS: f32 = 4.0;
 type Around<'a> = (&'a [Building], &'a [StreetLamp], &'a [Object]);
 
 impl Map {
-    /// The vehicles that stand beside the roads.
-    #[must_use]
-    pub fn vehicles(&self) -> Vec<Vehicle> {
+    /// Finds a place for each of [`Map::vehicles`].
+    pub(in crate::map) fn place_vehicles(&self) -> Vec<Vehicle> {
         let mut rng = Rng::with_seed(u64::from(self.seed) ^ 0x7a11);
         let (buildings, lamps, objects) = (self.buildings(), self.lamps(), self.objects());
         let (crossings, relief) = (self.crossings(), Relief::of(self));

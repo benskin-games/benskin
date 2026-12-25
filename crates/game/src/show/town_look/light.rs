@@ -56,7 +56,7 @@ impl Look {
             // Its posts and its rail tell it from a plain house.
             Self::Building(BuildingKind::Veranda, _) => [240, 30],
             // Many pieces stand side by side, and each one is a plain slab.
-            Self::Building(BuildingKind::YardWall, _) => [60, 12],
+            Self::Building(BuildingKind::YardWall, _) => [24, 12],
             Self::Building(BuildingKind::StadiumWall, 0..2) => [60, 12],
             // The words on its boards tell whose stadium it is.
             Self::Building(BuildingKind::StadiumWall, _) => [150, 12],
@@ -82,6 +82,19 @@ impl Look {
             // Its board, its open front and its roof tell a shop from a house.
             Self::Building(BuildingKind::Shop | BuildingKind::Bar, _) => [230, 18],
             Self::Building(BuildingKind::Callbox | BuildingKind::Stall, _) => [110, 16],
+            // Openwork, posts and rails are small parts, and they are what one knows each of them by.
+            Self::Building(
+                BuildingKind::RailwayStation
+                | BuildingKind::GoodsShed
+                | BuildingKind::CoveredMarket
+                | BuildingKind::TownHall
+                | BuildingKind::ParadeStand,
+                _,
+            ) => [400, 60],
+            Self::Building(BuildingKind::MarketGate | BuildingKind::LeleMonument, _) => [320, 60],
+            Self::Building(BuildingKind::OldWagon, _) => [260, 40],
+            // One street of trade shows many of them at once.
+            Self::Building(BuildingKind::Kitchen, _) => [160, 16],
             Self::Building(..) if self.is_small() => [220, 16],
             // The letters are the smallest parts, and a sign without them says nothing.
             Self::Object(ObjectKind::Sign(_)) => [340, 16],
@@ -111,8 +124,8 @@ impl Look {
         if matches!(self, Self::Vehicle(_)) {
             // Beside the player, the corners of the light copy show even in a small picture.
             return match level {
-                Level::Least => Reach { whole: 8.0, middle: 30.0 },
-                Level::Light => Reach { whole: 10.0, middle: 40.0 },
+                Level::Least => Reach { whole: 6.0, middle: 28.0 },
+                Level::Light => Reach { whole: 6.5, middle: 30.0 },
                 Level::Medium => Reach { whole: 25.0, middle: 110.0 },
                 Level::Strong => Reach { whole: 60.0, middle: 250.0 },
                 Level::Full => Reach { whole: 120.0, middle: 500.0 },
@@ -158,8 +171,14 @@ impl Look {
         }
         let is_tall = matches!(self, Self::Building(BuildingKind::TwoStorey, _));
         // A roof on many posts has up to 3,000 triangles, and trucks stand beside the market.
-        let is_open =
-            matches!(self, Self::Building(BuildingKind::Unfinished | BuildingKind::MarketShed, _));
+        // Rows of cars wait at the gate of the station.
+        let is_open = matches!(
+            self,
+            Self::Building(
+                BuildingKind::Unfinished | BuildingKind::MarketShed | BuildingKind::StationGate,
+                _
+            )
+        );
         match (level, self.is_small()) {
             // Two of them can face each other across a street, with 2,000 triangles each, and two
             // cars with 6,000 each can stand in front.
