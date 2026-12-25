@@ -63,6 +63,8 @@ fn the_lowest_tier_draws_lighter_zebus_and_a_lighter_pusher() {
     (0..4).for_each(|_| app.update());
     assert_eq!(count::<With<Shown>>(&mut app), 14);
     assert!(moves(&mut app, Who::Zebu, "frontUpr"));
+    // Only the plain file of the handcart holds its picture.
+    assert!(is_painted(&mut app, Model::Handcart));
 
     // The best tier brings the full models back.
     app.insert_resource(on_a_phone(Quality::High));
@@ -89,4 +91,23 @@ fn the_middle_tier_draws_whoever_is_far_away_with_fewer_triangles() {
         app.update();
     }
     assert_eq!(plain_shapes(&mut app), 0);
+}
+
+/// Whether each part of this model wears a picture, and one that says how it shines.
+fn is_painted(app: &mut App, model: Model) -> bool {
+    let world = app.world_mut();
+    let mut models = world.query::<(Entity, &Model)>();
+    let mut children = world.query::<&Children>();
+    let mut paints = world.query::<&MeshMaterial3d<StandardMaterial>>();
+    let children = children.query(world);
+    let materials = world.resource::<Assets<StandardMaterial>>();
+    let mut parts = models
+        .iter(world)
+        .filter(|(_, it)| **it == model)
+        .flat_map(|(entity, _)| children.iter_descendants(entity))
+        .filter_map(|part| materials.get(&paints.get(world, part).ok()?.0))
+        .peekable();
+    parts.peek().is_some()
+        && parts
+            .all(|it| it.base_color_texture.is_some() && it.metallic_roughness_texture.is_some())
 }
