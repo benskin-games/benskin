@@ -22,7 +22,6 @@ use crate::{
     parts::Damage,
     purse::Purse,
     riders::Traffic,
-    travel,
     watering::Watering,
     weather::{Day, Wetness},
 };
