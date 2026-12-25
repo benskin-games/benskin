@@ -256,11 +256,18 @@ fn a_quarter_puts_its_own_buildings_and_fields_where_it_wants() {
 }
 
 #[test]
-fn the_quarters_of_the_large_town_stay_in_the_large_town() {
+fn each_map_has_its_own_buildings_and_no_quarter_of_the_large_town() {
+    let quarters: Vec<_> = layout::standing(Region::LargeTown).map(|it| (it.kind, it.at)).collect();
     for region in Region::ALL.into_iter().filter(|it| *it != Region::LargeTown) {
         let map = Map::of(region, 21);
-        assert_eq!(layout::standing(map.region).count(), 0, "{region:?}");
-        assert_eq!(layout::plants(map.region).count(), 0, "{region:?}");
+        let buildings = map.buildings();
+        for Standing { kind, at, .. } in layout::standing(region) {
+            let stands = |it: &Building| it.kind == kind && it.area.middle() == at;
+            assert!(buildings.iter().any(stands), "{region:?}: {kind:?}");
+            assert!(!quarters.contains(&(kind, at)), "{region:?}: {kind:?}");
+        }
+        // The round hall belongs to the market of the large town.
+        assert!(buildings.iter().all(|it| it.kind != BuildingKind::MarketHall), "{region:?}");
     }
 }
 
