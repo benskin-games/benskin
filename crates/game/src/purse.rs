@@ -8,12 +8,10 @@ use benskin_sim::{map, tariffs::Tariffs, wallet::Wallet};
 use bevy::prelude::*;
 
 use crate::{
-    bike::Bike,
     busy::Paid,
     client::{Client, RideLost},
     ground::Shape,
     on_foot::OnFoot,
-    parts::Damage,
     runaway::{self, ChaseOver, Prices},
     theft::night::Night,
     weather::{self, Day, DaysBefore},
@@ -188,13 +186,12 @@ fn deposit(
     }
 }
 
-/// The bike is repaired overnight, even on credit. The next morning comes at once, with its own
+/// A broken bike stays broken. The next morning comes at once, with its own
 /// weather. The day ends when its time is over, or when the driver [sleeps](Night), if they can.
 pub(crate) fn end_the_day(
     prices: Res<Prices>,
     night: Option<ResMut<Night>>,
     mut day: ResMut<Day>,
-    mut bike: Single<&mut Damage, With<Bike>>,
     mut purse: ResMut<Purse>,
     mut evening: MessageWriter<Evening>,
     mut days: ResMut<DaysBefore>,
@@ -208,10 +205,7 @@ pub(crate) fn end_the_day(
         return;
     }
     let mut fee = 0;
-    purse.update(|wallet| {
-        bike.0.repair_overnight(wallet, tariffs);
-        fee = wallet.end_the_day(tariffs);
-    });
+    purse.update(|wallet| fee = wallet.end_the_day(tariffs));
     evening.write(Evening { fee });
     info!("the day is over, and the owner takes {fee} FCFA");
     days.0 = days.0.saturating_add(1);

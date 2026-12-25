@@ -365,6 +365,10 @@ sits on the bike and no chase goes on. The page says how likely a theft is befor
 A padlock divides the risk by four. There is one chance for the whole night. If the bike is gone in the
 morning, the owner lends an old one, as after [a theft by day](#a-parked-bike-can-be-stolen).
 
+A broken bike stays broken overnight. On this page, the driver can pay to repair it, with the cash first
+and then the phone. Nobody repairs on credit: the money pays as many parts as it can. In the morning, the
+page lists every cost of the night, their sum, and what the driver has or owes.
+
 The rule is in `crates/sim/src/night.rs`. `play/theft/night.rs` applies it, and
 `show/settings_page/night.rs` shows the page. The price of the guard is in `data/tariffs.toml`.
 
