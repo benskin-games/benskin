@@ -107,7 +107,7 @@ type OnTheWay = (With<OtherRider>, Without<Bike>, Without<Knocked>);
 /// The worst of what the bike hits at one moment knocks it. Benches, and animals that jump aside,
 /// have their own rules. The bike rides over a bump. Two bikes that only touch wobble, in
 /// [`riders`](crate::riders): a hard hit throws both riders off.
-fn hit(
+pub(crate) fn hit(
     mut commands: Commands,
     bike: Option<Single<(Entity, &Transform, &Driven), Rides>>,
     others: Query<(&Transform, &Driven), OnTheWay>,
