@@ -26,7 +26,7 @@ streets that are there now are the least that a quarter needs to join the town.
 | University | `campus.rs` | `x` -510 to -190, `z` -960 to -680 | Lecture halls, lawns, students in a hurry |
 | Ministries | `ministries.rs` | `x` 90 to 550, `z` -620 to -200 | Large buildings, an avenue with a roundabout, guards |
 | Factories | `industry.rs` | `x` 190 to 610, `z` -980 to -680 | Warehouses, a brewery, trucks, the power station |
-| Stadium | `stadium.rs` | `x` 350 to 730, `z` 200 to 560 | The stadium, bars, a small market |
+| Stadium | `stadium.rs`, and `arena.rs` for the stadium itself | `x` 350 to 730, `z` 200 to 560 | The stadium, bars, a small market |
 | Plantations | `plantation.rs` | `x` -450 to -190, `z` 200 to 400 | Bananas, cocoa, the cattle market |
 | Fishermen | `fishers.rs` | `x` 350 to 730, `z` 560 to 800 | A village, boats, the edge of a lake |
 
@@ -85,6 +85,21 @@ larger one. So each town is a map of its own. The road to the others leaves at t
 
 The two roads and the two towns are there with the least that a rider needs to go through them. Only the builder of a
 map edits its file.
+
+### Nkongsamba
+
+The real town lies in a basin between volcanoes, on black earth. The railway from the coast ended
+there from 1911 to 1991. These parts of it are on the map:
+
+| Part | Where | What is there |
+|---|---|---|
+| Crossroads of Lele | 0, 20 | The national road meets the main street, which leads towards the mountain |
+| Central market | -80, 150 | The street of the traders, on the way to the station |
+| Station | `x` -490 to -190, `z` 0 to 480 | The old warehouses along `z` = 350 |
+| Plateau of Poola | A hill of 12 m around -317, -206 | Houses of the old administration, gardens |
+| Mission | A hill of 9 m around 361, -302 | The cathedral |
+| Quarters with numbers | `x` 190 to 510, `z` 60 to 480 | Planned streets that nobody finished |
+| Low ground | `x` -190 to 190, `z` 300 to 480 | Crooked lanes on wet clay |
 
 ### How two maps join
 
