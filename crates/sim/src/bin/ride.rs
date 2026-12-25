@@ -5,8 +5,8 @@ use std::process::ExitCode;
 use benskin_sim::{
     colleagues::Opinion,
     day::{
-        DayReport, Driver, Manners, Rider, SecondClient, Shortcuts, Trust, average_net,
-        average_net_in, average_net_in_a_row, play, play_in_a_row,
+        DayReport, Driver, Habit, Manners, Parks, Rider, SecondClient, Shortcuts, Trust,
+        average_net, average_net_in, average_net_in_a_row, play, play_in_a_row,
     },
     shop::{Item, Kit},
     tariffs::Tariffs,
@@ -61,8 +61,11 @@ fn main() -> ExitCode {
 
     println!("\n{:<18}{:>12}{:>16}", "ReadsClues", "Net (FCFA)", "Colleague (%)");
     let runs = days.div_ceil(MONTH);
+    // When days follow each other, a driver who never buys a stolen bike back would ride a slow one
+    // for all the rest of them.
+    let keeps_a_bike = Driver { habit: Habit { buys_back: true, ..Habit::default() }, ..bare };
     for manners in Manners::ALL {
-        let driver = Driver { manners, ..bare };
+        let driver = Driver { manners, ..keeps_a_bike };
         let net = average_net_in_a_row(driver, &tariffs, runs, MONTH);
         let evenings = (0..runs)
             .flat_map(|run| play_in_a_row(driver, &tariffs, u64::from(run * MONTH), MONTH));
@@ -74,7 +77,8 @@ fn main() -> ExitCode {
     println!("\n{:<18}{:>12}", "Shortcuts", "Net (FCFA)");
     for shortcuts in [Shortcuts::Never, Shortcuts::Always, Shortcuts::HeedsTheWarning] {
         // The owners remember the driver, so these days follow each other.
-        let reports = play_in_a_row(Driver { shortcuts, ..bare }, &tariffs, 0, days);
+        let driver = Driver { shortcuts, ..keeps_a_bike };
+        let reports = play_in_a_row(driver, &tariffs, 0, days);
         let net = reports.iter().map(|day| day.net).sum::<i64>() / i64::from(days);
         println!("{:<18}{net:>12}", format!("{shortcuts:?}"));
     }
@@ -84,5 +88,33 @@ fn main() -> ExitCode {
         let name = format!("{second:?}");
         println!("{name:<18}{:>12}", average_net(Driver { second, ..bare }, &tariffs, days));
     }
+    parked_bikes(&tariffs, days);
     ExitCode::SUCCESS
+}
+
+/// What each way to look after the parked bike earns, in months of 30 days.
+fn parked_bikes(tariffs: &Tariffs, days: u32) {
+    const MONTH: u32 = 30;
+    let months = days.div_ceil(MONTH);
+    println!("\n{:<18}{:>12}{:>16}", "Stolen bikes", "Net (FCFA)", "In 1,000 days");
+    for looks_back in [true, false] {
+        println!("{}", if looks_back { "Looks back" } else { "Never looks back" });
+        let all = Parks::ALL.map(|parks| (format!("{parks:?}"), parks, None));
+        let lock = ("BuysAPadlock".to_owned(), Parks::Anywhere, Some(Item::Padlock));
+        for (name, parks, buys) in all.into_iter().chain([lock]) {
+            let habit = Habit { parks, looks_back, buys_back: true };
+            let driver = Driver { habit, buys, ..Rider::ReadsClues.into() };
+            let (mut net, mut stolen) = (0, 0);
+            for month in 0..months {
+                let first = u64::from(month * MONTH);
+                for day in play_in_a_row(driver, tariffs, first, MONTH) {
+                    net += day.net;
+                    stolen += u64::from(day.stolen);
+                }
+            }
+            let count = months * MONTH;
+            let often = stolen as f64 * 1_000.0 / f64::from(count);
+            println!("  {name:<16}{:>12}{often:>16.1}", net / i64::from(count));
+        }
+    }
 }

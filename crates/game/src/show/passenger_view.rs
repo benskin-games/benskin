@@ -24,7 +24,7 @@ use crate::{
 
 /// How far the origin of a passenger is behind that of the model of the bike, in metres:
 /// `docs/reference/recipes.md` of `benskin-assets` says so.
-const BEHIND: f32 = 0.60;
+pub(crate) const BEHIND: f32 = 0.60;
 /// How far the back is bent at the end of the clip, in radians, and how long the clip is, in seconds.
 const BENT: f32 = 0.314;
 const LASTS: f32 = 1.0 / 3.0;

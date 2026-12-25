@@ -1,15 +1,16 @@
 //! What the player chose at the counter, what it costs, and how they pay.
 
-use benskin_sim::{parts::Broken, shop::Item, wallet::Pays};
+use benskin_sim::{shop::Item, wallet::Pays};
 use bevy::{ecs::system::SystemParam, prelude::*};
 
 use crate::{
     bike::{Bike, Fitted},
-    counter::{Goods, Order},
+    counter::{Goods, OnTheBike, Order},
     parts::Damage,
     purse::Purse,
     runaway::Prices,
     settings::beside,
+    theft::Lent,
 };
 
 /// What the player chose at the counter, and which way to pay has the light edge.
@@ -27,25 +28,31 @@ impl Default for Chosen {
     }
 }
 
+type Things = (&'static Damage, &'static Fitted, &'static Lent);
+
 /// What the bike is like, the money and the prices: all that the counter needs to know.
 #[derive(SystemParam)]
 pub(super) struct Account<'w, 's> {
-    bike: Query<'w, 's, (&'static Damage, &'static Fitted), With<Bike>>,
+    bike: Query<'w, 's, Things, With<Bike>>,
     pub(super) purse: Res<'w, Purse>,
     prices: Res<'w, Prices>,
 }
 
 impl Account<'_, '_> {
-    pub(super) fn bike(&self) -> (Broken, Fitted) {
-        self.bike.single().map_or_else(|_| default(), |(damage, fitted)| (damage.0, *fitted))
+    pub(super) fn bike(&self) -> OnTheBike {
+        self.bike.single().map_or_else(
+            |_| default(),
+            |(damage, fitted, lent)| OnTheBike { broken: damage.0, kit: fitted.0, loan: lent.0 },
+        )
     }
 
     /// Whether the bike has it already, or needs no repair.
     pub(super) fn is_done(&self, goods: Goods) -> bool {
-        let (broken, fitted) = self.bike();
+        let bike = self.bike();
         match goods {
-            Goods::Repair => broken.is_empty(),
-            Goods::Object(item) => fitted.0.has(item),
+            Goods::Repair => bike.broken.is_empty(),
+            Goods::OwnBike => !bike.loan.is_old(),
+            Goods::Object(item) => bike.kit.has(item),
         }
     }
 
@@ -53,15 +60,15 @@ impl Account<'_, '_> {
     pub(super) fn price(&self, goods: Goods) -> i64 {
         let tariffs = &self.prices.0;
         match goods {
-            Goods::Repair => self.bike().0.price(&tariffs.repairs),
+            Goods::Repair => self.bike().broken.price(&tariffs.repairs),
+            Goods::OwnBike => tariffs.theft.buy_back,
             Goods::Object(item) => item.price(&tariffs.shop),
         }
     }
 
     /// What the player would pay now, or `None` when they cannot.
     pub(super) fn price_now(&self, goods: Goods, pays: Pays) -> Option<i64> {
-        let (broken, fitted) = self.bike();
-        Order { goods, pays }.price_now(broken, fitted.0, self.purse.wallet(), &self.prices.0)
+        Order { goods, pays }.price_now(self.bike(), self.purse.wallet(), &self.prices.0)
     }
 }
 
@@ -76,7 +83,7 @@ pub(crate) struct Till<'w, 's> {
 impl Till<'_, '_> {
     /// Starts with what the bike needs most.
     pub(crate) fn open(&mut self) {
-        let wanted = |goods: &Goods| goods.is_for_sale() && !self.account.is_done(*goods);
+        let wanted = |goods: &Goods| !self.account.is_done(*goods);
         let goods = Goods::ALL.into_iter().find(wanted).unwrap_or(Goods::Object(Item::Umbrella));
         self.choose(goods);
     }
@@ -90,7 +97,7 @@ impl Till<'_, '_> {
 
     /// Goes to the next card, or to the one before it.
     pub(crate) fn turn(&mut self, forward: bool) {
-        let is_shown = |goods: &Goods| *goods != Goods::Repair || !self.account.is_done(*goods);
+        let is_shown = |goods: &Goods| goods.is_a_card() || !self.account.is_done(*goods);
         let shown: Vec<_> = Goods::ALL.into_iter().filter(is_shown).collect();
         self.choose(beside(&shown, self.chosen.goods, forward));
     }
