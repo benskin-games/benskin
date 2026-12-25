@@ -10,7 +10,7 @@ use bevy::{
 };
 
 use crate::{
-    adapters::platform_store,
+    adapters::{platform_store, unforeseen},
     add_game_plugins,
     bike_plate::BikePlatePlugin,
     bindings::BindingsPlugin,
@@ -30,6 +30,7 @@ use crate::{
     ports::TextStore,
     rivals::KeepRespectPlugin,
     savings::SavingsPlugin,
+    seeds::{SeedsPlugin, asked_seed},
     settings::SettingsPlugin,
     settings_page::{NightPagePlugin, SettingsPagePlugin, TitlePlugin},
     shake::ShakePlugin,
@@ -104,6 +105,7 @@ pub(crate) fn build<Store: TextStore>(store: impl Fn(&str) -> Store) -> App {
         (
             SavingsPlugin::new(games.store(Kept::Savings)),
             KeepRespectPlugin::new(games.store(Kept::Riders)),
+            SeedsPlugin::new(games.store(Kept::Seed), unforeseen).asked(asked_seed()),
         ),
         CounterPagePlugin,
         YardsMemoryPlugin::new(games.store(Kept::Yards)),
