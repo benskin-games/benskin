@@ -2,6 +2,7 @@
 
 pub mod air_wave;
 pub(crate) mod beams;
+pub(crate) mod bike_in_water;
 pub mod bike_joined;
 pub mod bike_mirrors;
 pub mod bike_plate;

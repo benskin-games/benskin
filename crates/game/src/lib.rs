@@ -41,6 +41,7 @@ pub use play::{
     touch, travel, watering, weather,
 };
 pub(crate) use play::{footing, standing, work};
+pub(crate) use show::bike_in_water;
 pub use show::floored_view;
 pub use show::kick_view;
 pub use show::{
