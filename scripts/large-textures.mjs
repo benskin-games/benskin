@@ -3,11 +3,13 @@
 // the assets of the game, for `just play`. It does this once, and again when the list changes.
 // Without a network, the game plays with the small textures inside its models.
 // Usage: node scripts/large-textures.mjs
+//        node scripts/large-textures.mjs <originals> <out>   bakes them for the desktop package, with
+//        the textures of <originals> that need Blender. Here, a texture that is missing is an error.
 
 import { execFileSync } from "node:child_process";
 import { createHash } from "node:crypto";
-import { existsSync, mkdirSync, readFileSync, readdirSync, rmSync, writeFileSync } from "node:fs";
-import { join } from "node:path";
+import { copyFileSync, existsSync, mkdirSync, readFileSync, readdirSync, rmSync, writeFileSync } from "node:fs";
+import { basename, join, resolve } from "node:path";
 import { fileURLToPath } from "node:url";
 
 const ROOT = join(import.meta.dirname, "..");
@@ -35,26 +37,36 @@ export function textureIn(file, content) {
   return content.subarray(start, start + byteLength);
 }
 
+/** The content of an address. A server that does not answer gets two more tries. */
+async function download(address, tries = 3) {
+  try {
+    const answer = await fetch(address);
+    if (!answer.ok) throw new Error(`${address} answers ${answer.status}`);
+    return Buffer.from(await answer.arrayBuffer());
+  } catch (error) {
+    if (tries <= 1) throw error;
+    return download(address, tries - 1);
+  }
+}
+
 /** Brings one texture into `folder`, unless an earlier run did. Nothing is written before it is checked. */
 async function bring({ file, commit, hash, name }, folder) {
   const [png, note] = [join(folder, `${name}.png`), join(folder, `${name}.sha256`)];
   if (existsSync(png) && existsSync(note) && readFileSync(note, "utf8") === hash) return;
-  const answer = await fetch(`${FROM}/${commit}/models/${file}`);
-  if (!answer.ok) throw new Error(`${answer.url} answers ${answer.status}`);
-  const content = Buffer.from(await answer.arrayBuffer());
+  const content = await download(`${FROM}/${commit}/models/${file}`);
   if (sha256(content) !== hash) throw new Error(`${file} does not have its recorded SHA-256`);
   writeFileSync(png, textureIn(file, content));
   writeFileSync(note, hash);
 }
 
-async function main() {
-  const [originals, recipes, baked] = ["originals", "recipes", "baked"].map((it) => join(ROOT, "target/large-textures", it));
-  const out = join(ROOT, "crates/game/assets/textures");
-  const text = readFileSync(LIST, "utf8");
-  const [stamp, now] = [join(out, "large-textures.sha256"), sha256(text)];
-  if (existsSync(stamp) && readFileSync(stamp, "utf8") === now) return;
+/** The PNG files of a folder that the list does not already have: those that only Blender can make. */
+export function missingIn(names, folder) {
+  return readdirSync(folder).filter((file) => file.endsWith(".png") && !names.has(basename(file, ".png")));
+}
 
-  const textures = parse(text);
+/** Brings every texture of the list, adds those of the folder `more`, and bakes them for computers. */
+async function bake(textures, out, more) {
+  const [originals, recipes] = ["originals", "recipes"].map((it) => join(ROOT, "target/large-textures", it));
   console.log(`Bringing ${textures.length} large textures, about 320 MB. This happens once.`);
   for (const folder of [originals, recipes]) mkdirSync(folder, { recursive: true });
   const names = new Set(textures.map(({ name }) => name));
@@ -67,15 +79,35 @@ async function main() {
   };
   await Promise.all(Array.from({ length: AT_ONCE }, worker));
 
+  for (const file of more ? missingIn(names, more) : []) {
+    copyFileSync(join(more, file), join(originals, file));
+    names.add(basename(file, ".png"));
+  }
   for (const name of names) writeFileSync(join(recipes, `${name}.toml`), "texture_px = 2048\n");
-  const run = (command, ...options) => execFileSync(command, options, { cwd: ROOT, stdio: "inherit" });
-  run("cargo", "run", "--profile", "play", "-q", "-p", "benskin-bake", "--", "bake", originals, baked, "--formats", "bc7", "--recipes", recipes);
+  // Each side builds this tool with the profile that it uses anyway, or it would be built twice.
+  run("cargo", "run", "--profile", more ? "release" : "play", "-q", "-p", "benskin-bake", "--", "bake", originals, out, "--formats", "bc7", "--recipes", recipes);
+}
+
+const run = (command, ...options) => execFileSync(command, options, { cwd: ROOT, stdio: "inherit" });
+
+/** For `just play`: into the assets of the game, unless they are there. */
+async function play(text) {
+  const out = join(ROOT, "crates/game/assets/textures");
+  const [stamp, now] = [join(out, "large-textures.sha256"), sha256(text)];
+  if (existsSync(stamp) && readFileSync(stamp, "utf8") === now) return;
+  const baked = join(ROOT, "target/large-textures/baked");
+  await bake(parse(text), baked);
   run("node", "scripts/add-textures.mjs", baked, out, "bc7");
   writeFileSync(stamp, now);
 }
 
 if (process.argv[1] === fileURLToPath(import.meta.url)) {
-  await main().catch((error) => {
-    console.warn(`The large textures are not there: ${error.message}. The game plays with the small ones, and the next start tries again.`);
-  });
+  const [more, out] = process.argv.slice(2);
+  const text = readFileSync(LIST, "utf8");
+  if (out) await bake(parse(text), resolve(out), resolve(more));
+  else {
+    await play(text).catch((error) => {
+      console.warn(`The large textures are not there: ${error.message}. The game plays with the small ones, and the next start tries again.`);
+    });
+  }
 }

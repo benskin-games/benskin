@@ -134,6 +134,23 @@ Some kinds have several looks on the same ground. The `variant` of the building 
 A parked vehicle has the paint of its model or one of its coats: another texture for the same mesh.
 The `variant` of the vehicle picks it, from the list in `crates/game/src/show/coats.rs`. Taxis are yellow.
 
+## Shortcuts
+
+`Map::first` ends with a search for ways between two streets that go straight between the houses. No
+house moves for them. The code is in `crates/sim/src/shortcut/places.rs`.
+
+| Rule | Value |
+|---|---|
+| Length, from one road to the other | 36 to 135 m |
+| Saves, for a careful driver | 5 seconds or more |
+| Free on each side of the middle | 1.6 m |
+| Between two shortcuts | 60 m or more |
+| From a crossing | 14 m or more |
+
+An owner closes the ground beside the way with a wall up to the next house, and leaves an opening on
+each street. The first shortcut goes over the veranda of a house, between its wall and its posts. The second one is the
+narrowest: a passage with a bench. The others are yards, with a pot on its fire, a bench and the washing over the way.
+
 ## Cars that drive
 
 A taxi, a minibus and a car drive slowly on the main roads: the main street, the road out and the

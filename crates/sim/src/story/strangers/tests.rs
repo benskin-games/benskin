@@ -19,8 +19,8 @@ fn each_speaker_finds_their_own_jokes() {
 }
 
 #[test]
-fn sixty_lines_in_each_language() {
-    assert_eq!(lines().count(), 60);
+fn eighty_four_lines_in_each_language() {
+    assert_eq!(lines().count(), 84);
 }
 
 #[test]
@@ -35,10 +35,17 @@ fn each_stranger_speaks_at_each_moment_of_the_encounter() {
             [Moment::Destination, Moment::Fare, Moment::SecondBike, Moment::Rerouted],
         ),
         (Speaker::Runaway, [Moment::LooksAround, Moment::Jumps, Moment::Chased, Moment::Caught]),
+        (
+            Speaker::Owner,
+            [Moment::Trespasses, Moment::KnocksOver, Moment::LastWarning, Moment::WayClosed],
+        ),
     ];
     for (stranger, (who, moments)) in STRANGERS.iter().zip(expected) {
         assert_eq!(stranger.who, who);
-        let actual: Vec<Moment> = stranger.jokes.iter().map(|joke| joke.moment).collect();
+        let mut actual: Vec<Moment> = stranger.jokes.iter().map(|joke| joke.moment).collect();
+        // The player meets an owner more often, so an owner has two jokes for each moment.
+        assert_eq!(actual.len(), if who == Speaker::Owner { 8 } else { 4 });
+        actual.dedup();
         assert_eq!(actual, moments, "{who:?}");
     }
 }

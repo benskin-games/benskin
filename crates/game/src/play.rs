@@ -23,6 +23,7 @@ pub(crate) mod places;
 pub mod police;
 pub mod rides;
 pub mod runaway;
+pub mod second_client;
 pub mod soak;
 pub mod speech;
 pub mod stir;

@@ -331,6 +331,7 @@ mod tests {
             day: DAY,
             ride: 80,
             saved_by_rain: 10,
+            board: 10,
             refusal: 15,
             shop_visit: 60,
             chase: 20,
@@ -339,6 +340,8 @@ mod tests {
             pay: 5,
             mend: 6,
             detour: 40,
+            shortcut: 10,
+            turn_back: 15,
         };
         assert_eq!(Weather::Rain.ride_time(&time), 70);
         assert_eq!(Weather::StrongSun.ride_time(&time), 80);

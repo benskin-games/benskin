@@ -48,6 +48,11 @@ pub enum BuildingKind {
     PoliceHut,
     /// The monument beside the crossroads. Everybody finds their way by it.
     Monument,
+    /// A small house with a veranda that is wide enough for a bike: see
+    /// [`shortcut`](crate::shortcut).
+    Veranda,
+    /// A piece of the wall around the yard of a shortcut.
+    YardWall,
     /// A house of planks on posts, above the wet ground.
     StiltHouse,
     /// The round hall of the market, four floors high.
@@ -62,7 +67,7 @@ pub enum BuildingKind {
 
 impl BuildingKind {
     /// Every kind.
-    pub const ALL: [Self; 25] = [
+    pub const ALL: [Self; 27] = [
         Self::House,
         Self::Villa,
         Self::Kitchen,
@@ -83,6 +88,8 @@ impl BuildingKind {
         Self::Display,
         Self::PoliceHut,
         Self::Monument,
+        Self::Veranda,
+        Self::YardWall,
         Self::StiltHouse,
         Self::MarketHall,
         Self::StationGate,
@@ -114,6 +121,8 @@ impl BuildingKind {
             Self::Display => (4.0, 0.9, 0.9),
             Self::PoliceHut => (5.27, 4.35, 4.4),
             Self::Monument => (9.52, 9.52, 14.6),
+            Self::Veranda => (12.2, 8.48, 4.15),
+            Self::YardWall => (2.04, 0.46, 2.67),
             Self::StiltHouse => (6.9, 7.0, 6.0),
             Self::MarketHall => (28.7, 14.9, 17.7),
             Self::StationGate => (15.6, 2.9, 18.4),

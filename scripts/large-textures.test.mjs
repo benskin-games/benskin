@@ -1,8 +1,9 @@
 import assert from "node:assert/strict";
-import { existsSync, readFileSync } from "node:fs";
+import { existsSync, mkdtempSync, readFileSync, rmSync, writeFileSync } from "node:fs";
+import { tmpdir } from "node:os";
 import { join } from "node:path";
 import test from "node:test";
-import { parse, textureIn } from "./large-textures.mjs";
+import { missingIn, parse, textureIn } from "./large-textures.mjs";
 import { lines } from "./originals.mjs";
 
 const models = join(import.meta.dirname, "../crates/game/assets/models");
@@ -33,4 +34,18 @@ test("the texture inside a GLB is found", () => {
   const glb = Buffer.concat([head, json, Buffer.alloc(8), Buffer.from("..PNG..")]);
   assert.equal(textureIn("a.glb", glb).toString(), "PNG");
   assert.equal(textureIn("a.png", Buffer.from("PNG")).toString(), "PNG");
+});
+
+test("the desktop package also gets the textures that only Blender makes, and no other twice", (t) => {
+  const folder = mkdtempSync(join(tmpdir(), "originals-"));
+  t.after(() => rmSync(folder, { recursive: true }));
+  for (const file of ["bike.png", "driver.png", "notes.txt"]) writeFileSync(join(folder, file), "");
+  assert.deepEqual(missingIn(new Set(["driver"]), folder), ["bike.png"]);
+});
+
+test("only the desktop packages get the large textures: the browser must stay small", () => {
+  const daily = readFileSync(join(import.meta.dirname, "../.github/workflows/daily.yml"), "utf8");
+  const job = (name) => daily.split(new RegExp(`^  ${name}:$`, "m"))[1].split(/^  [a-z-]+:$/m)[0];
+  const taken = (name) => job(name).match(/download-artifact@v4\s+with:\s+name: (\S+)/)[1];
+  assert.deepEqual([taken("desktop"), taken("web")], ["desktop-textures", "textures"]);
 });

@@ -149,6 +149,23 @@ while he pays or mends.
 The rule and its numbers are in `crates/sim/src/chase.rs`. The animals live beside the streets of the
 neighbourhood, never on the open road.
 
+## Shortcuts through yards
+
+Four ways between two streets go through a yard, a passage or a veranda. They save time and leave
+the police checks out. `crates/sim/src/shortcut.rs` has the rule. [The map](map.md#shortcuts) says where they are.
+
+| What the driver does | What the owner does |
+|---|---|
+| Rides through | Shouts, and steps aside in time |
+| Knocks over a pot or a bench | Asks for its price at once |
+| Rides through 3 to 5 times in a short time, or fewer times when things break | Warns him, once |
+| Rides through after the warning | Closes both ends for three days: with a rope, the next time with benches, then with a rope and a dog that only barks |
+| Comes in although it is closed | Keeps it closed for three days more |
+| Stays away for some days | Forgets, one step each night |
+
+A barrier never appears within 22 m of the driver. The road around always stays open. The ground shakes a client,
+who gets off when the driver does not slow down.
+
 ## Animals at the puddles
 
 | Animal | At the water |
@@ -267,7 +284,8 @@ board waits for each repair and each purchase.
 
 The money, a debt included, the things on the bike, its broken parts, the number of the day and its hour.
 The game saves them when one of the first four changes, in the same place as
-[the quality tier](quality.md). The hour is there so that a new start does not skip the fee of the evening.
+[the quality tier](quality.md). The hour is there so that a new start does not skip the fee of the evening. How the owners of the yards feel about the
+driver is in a text of its own, `yards`.
 
 ## The settings page
 
@@ -383,12 +401,14 @@ click, a touch or M opens it over the whole screen and stops the ride. There, no
 | Houses, trees and the goods of the traders | Always |
 | The main street and the road out, in yellow, and the heavy axis, in orange | From the first day |
 | Any other street, as a shortcut: white, or brown dashes for an earth road | Once the driver was on it, 15 m from every crossing |
+| A [shortcut through a yard](#shortcuts-through-yards), in brown dashes | Once the driver was in the middle of the yard |
 | The road that the driver already rode, in blue | From then on, in steps of 10 m |
 | A blue tick | At each shop, bar, bank, kiosk or repair shop where he stopped, and where a client got off. The nearest 48 |
 | Shops, bars and banks | Always, as many as have room. A larger map shows more |
 | The kiosk | Always |
 | The repair shop | Always. When it is far, its sign waits at the edge |
-| Where the client on the bike goes | While a client sits there. When it is far, its sign waits at the edge |
+| Where each client on the bike goes | While they sit there. When it is far, its sign waits at the edge |
+| The same sign, fainter: where someone who waves wants to go | While one client is on the bike, from 45 m before the person who waves |
 | The point that the player picked, a red flag | Until the driver is 12 m from it. When it is far, its sign waits at the edge |
 | The names of the streets | On the large map, when there is room. The team has not chosen them yet |
 
@@ -430,6 +450,23 @@ by 96 pixels.
 `get-off.png` and `get-on.png` are the icons of the same names, at the same size.
 `money.png` is `icons/money.svg`, drawn at 64 by 64 pixels.
 The three `picture-*.png` beside them are drawings for [the first start](quality.md#pick-a-tier).
+
+## Two clients at once
+
+The bike has two seats. The rule is in `crates/sim/src/pair.rs`.
+
+| What | With two clients |
+|---|---|
+| How the second one gets on | The bike stands still next to someone who waves for one second. Riding on refuses them |
+| Place, fare and patience | Each client has their own. The player chooses the order of the two stops |
+| The first client | Waits 10 seconds more while the second one gets on |
+| Patience of each client | 60% of the usual one, until one of them gets off |
+| Brakes | 80% of their strength |
+| Bumps | Each client feels them 15% harder |
+| A crash | Breaks more parts |
+| An honest officer | Fines the driver, even with valid papers. The amount is `crowd_fine` in `data/tariffs.toml` |
+
+`just ride` compares a driver who takes everyone along, one who takes nobody and one who chooses.
 
 ## When a client gets off
 
@@ -485,7 +522,7 @@ The files are in `crates/game/assets/sounds`, where `SOURCES.txt` says where eac
 | Theft warning | A client jumps off with the fare |
 | Man or woman who shouts | A client starts to complain. Also the man, when two bikes touch |
 | Cry of fright | The bike scares someone who crosses |
-| "Hey" | Someone who waits sees the bike with a free seat |
+| "Hey" | Someone who waits sees the bike with a free seat, also behind one client |
 | Dog | It barks at night and when it chases someone. It growls as it bites, and at a driver who stays in the dark |
 
 ## A gamepad that shakes
@@ -508,6 +545,7 @@ follow each other. A line that waits for a local confirmation (`unsure`) is neve
 | A client, after a silence | After a bump, stuck behind someone, in the rain, or on a calm street |
 | A client who will flee | With the clue, as they jump off, during the chase and when caught |
 | An officer | 40 m before the check, then about what the driver did |
+| The owner of a yard | When the driver rides in, breaks something, gets the warning, or comes to the closed way |
 
 What happens now cuts small talk short. Someone who is out of the picture speaks from a box at the
 top right, as clients do with the driver's eyes camera. On a narrow screen, the bubble is above the head.

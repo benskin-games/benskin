@@ -100,6 +100,8 @@ impl Look {
                 | BuildingKind::Display
                 | BuildingKind::PoliceHut
                 | BuildingKind::Monument
+                | BuildingKind::Veranda
+                | BuildingKind::YardWall
                 | BuildingKind::StiltHouse
                 | BuildingKind::MarketHall
                 | BuildingKind::StationGate

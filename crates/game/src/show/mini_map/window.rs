@@ -1,5 +1,6 @@
 //! The plates that hold the small map and the large one.
 
+use benskin_sim::pair::SEATS;
 use bevy::{prelude::*, window::PrimaryWindow};
 
 use super::{
@@ -103,10 +104,12 @@ pub(super) fn build(
             let signs = signs::trades(&town.0)
                 .into_iter()
                 .chain((0..MOST_VISITED).map(Sign::Visited))
-                .chain([Sign::Counter, Sign::RepairShop, Sign::Destination, Sign::Picked])
+                .chain([Sign::Counter, Sign::RepairShop, Sign::Asked])
+                .chain((0..SEATS).map(Sign::Destination))
+                .chain([Sign::Picked])
                 .chain([Sign::Driver]);
             for sign in signs {
-                let icon = ImageNode::new(assets.load(sign.icon()));
+                let icon = ImageNode::new(assets.load(sign.icon())).with_color(sign.tint());
                 plate.spawn((
                     sign,
                     in_the_middle(Vec2::splat(LARGE_ICON)),
@@ -210,7 +213,8 @@ pub(super) fn build_over(mut commands: Commands, assets: Res<AssetServer>) {
             let trade = |kind| Sign::Trade { kind, at: Vec2::ZERO, free: 0.0 };
             for (says, sign) in [
                 (Says::Me, Sign::Driver),
-                (Says::Client, Sign::Destination),
+                (Says::Client, Sign::Destination(0)),
+                (Says::Asked, Sign::Asked),
                 (Says::Picked, Sign::Picked),
                 (Says::Visited, Sign::Visited(0)),
                 (Says::RepairShop, Sign::RepairShop),
@@ -219,7 +223,7 @@ pub(super) fn build_over(mut commands: Commands, assets: Res<AssetServer>) {
                 (Says::Bar, trade(Bar)),
                 (Says::Bank, trade(Bank)),
             ] {
-                let image = ImageNode::new(assets.load(sign.icon()));
+                let image = ImageNode::new(assets.load(sign.icon())).with_color(sign.tint());
                 legend.spawn((
                     Node { align_items: AlignItems::Center, column_gap: px(6), ..default() },
                     children![(icon(), image), (words(says, false, CREAM), TextLayout::no_wrap())],

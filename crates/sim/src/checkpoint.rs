@@ -72,6 +72,8 @@ pub fn chance_for(usual: f32, lacks_light: bool) -> f32 {
 pub enum Fault {
     /// The papers are not valid.
     Papers,
+    /// Two clients sit on the bike.
+    Crowd,
     /// The driver rides in the rain without a light.
     Light,
 }
@@ -79,11 +81,13 @@ pub enum Fault {
 impl Fault {
     /// The worst fault, if there is any. The driver pays for that one only.
     #[must_use]
-    pub fn found(papers_valid: bool, lacks_light: bool) -> Option<Self> {
-        match (papers_valid, lacks_light) {
-            (false, _) => Some(Self::Papers),
-            (true, true) => Some(Self::Light),
-            (true, false) => None,
+    pub fn found(papers_valid: bool, clients: usize, lacks_light: bool) -> Option<Self> {
+        if !papers_valid {
+            Some(Self::Papers)
+        } else if clients > 1 {
+            Some(Self::Crowd)
+        } else {
+            lacks_light.then_some(Self::Light)
         }
     }
 }
@@ -186,6 +190,7 @@ pub fn resolve(
     match (officer, response) {
         (Officer::Honest, Response::Stop) => match fault {
             None => cost(0, 5),
+            Some(Fault::Crowd) => cost(tariffs.crowd_fine, 20),
             Some(Fault::Light) => cost(tariffs.light_fine, 20),
             Some(Fault::Papers) => cost(tariffs.fine, 20),
         },
@@ -310,7 +315,7 @@ mod tests {
     #[test]
     fn an_honest_officer_fines_a_missing_light_less_than_bad_papers_and_never_both() {
         let paid = |papers_valid, lacks_light| {
-            let fault = Fault::found(papers_valid, lacks_light);
+            let fault = Fault::found(papers_valid, 1, lacks_light);
             resolve(Officer::Honest, Response::Stop, fault, false, &TARIFFS).paid
         };
         assert_eq!((paid(true, false), paid(true, true)), (0, TARIFFS.light_fine));
@@ -331,7 +336,7 @@ mod tests {
     }
 
     const TARIFFS: CheckpointTariffs =
-        CheckpointTariffs { fine: 1_000, light_fine: 200, gombo: 400 };
+        CheckpointTariffs { fine: 1_000, light_fine: 200, crowd_fine: 300, gombo: 400 };
 
     #[test]
     fn valid_papers_cost_nothing_with_an_honest_officer() {
