@@ -87,7 +87,7 @@ pub(super) fn quarter() -> Quarter {
         lane(&[(1130.0, 440.0), (860.0, 440.0), (760.0, 440.0), (760.0, 310.0)], 0.6, Life::Port),
         lane(&[(1130.0, 440.0), (1130.0, 640.0), (860.0, 640.0)], 0.5, Life::Port),
         // Where the dockers eat and drink.
-        lane(&[(860.0, 440.0), (860.0, 640.0)], 0.45, Life::Trade),
+        lane(&[(860.0, 440.0), (860.0, 640.0)], 0.6, Life::Trade),
         // Between the containers: short, dark, and only earth.
         lane(&[(860.0, 440.0), (1000.0, 530.0), (1130.0, 640.0)], 0.05, Life::Port),
     ];
