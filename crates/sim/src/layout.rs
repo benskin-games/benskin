@@ -10,10 +10,12 @@ use fastrand::Rng;
 use crate::{
     map::{Area, Layout, Life, Place, PlaceKind, Street, WORN, Zone},
     soil::Soil,
+    water::Waters,
 };
 
 mod outskirts;
 mod quarters;
+mod waters;
 
 type Point = (f32, f32);
 
@@ -80,8 +82,16 @@ pub(crate) fn power_lines() -> &'static [&'static [Point]] {
 
 /// The ground between the neighbourhoods.
 pub(crate) fn open_land() -> Vec<Area> {
-    [&outskirts::OPEN[..], &quarters::OPEN[..]].concat()
+    [&outskirts::OPEN[..], &quarters::OPEN, &waters::OPEN, &waters::BESIDE_THE_MINISTRIES].concat()
 }
+
+/// The rivers, the sea, and a bridge for each of these streets that crosses a river.
+pub(crate) fn waters(streets: &[Street]) -> Waters {
+    waters::waters(streets)
+}
+
+/// Sand where the sea reaches the land.
+pub(crate) const BEACH: Area = waters::BEACH;
 
 /// Every street, how many of them belong to the first three neighbourhoods, and how many to the first
 /// seven. The main ones come first.

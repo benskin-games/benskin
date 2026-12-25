@@ -12,6 +12,7 @@ use crate::{
     runaway::Bounds,
     shortcut::{self, Shortcut},
     soil::{Soil, Soils},
+    water::Waters,
 };
 
 mod area;
@@ -56,6 +57,9 @@ pub(crate) const AROUND_A_STOP: (f32, f32) = (8.0, 5.0);
 const RUNS_BESIDE: f32 = 12.0;
 /// How close to the end of a street a runner goes, in metres.
 const RUNS_UP_TO: f32 = 10.0;
+
+/// No hole of a street is closer than this to a river or its bridge, in metres.
+const NO_HOLE: f32 = 12.0;
 
 /// What kind of place it is.
 #[derive(Debug, Clone, Copy, PartialEq, Eq, Hash)]
@@ -151,6 +155,8 @@ pub struct Map {
     pub bumps: Vec<SpeedBump>,
     /// The ways between two streets that are not streets, through yards and a veranda.
     pub shortcuts: Vec<Shortcut>,
+    /// The rivers, the sea and the bridges.
+    pub waters: Waters,
 }
 
 /// Half the width of the ground on the two sides of the main street and of the road out.
@@ -172,6 +178,7 @@ impl Map {
             Place { kind: PlaceKind::PoliceCheck, at: (0.0, -470.0) },
         ];
         places.extend(layout::places(seed));
+        let waters = layout::waters(&streets).on(ground.iter().flat_map(Area::squares));
         let mut map = Self {
             seed,
             zones,
@@ -209,6 +216,7 @@ impl Map {
                 laid(760.0, -590.0, false),
             ],
             shortcuts: Vec::new(),
+            waters,
         };
         // They go where the houses leave room.
         map.shortcuts = shortcut::places::find(&map);
@@ -218,7 +226,9 @@ impl Map {
     /// Where each kind of earth lies. Outside the neighbourhoods, the nearest one goes on.
     #[must_use]
     pub fn soils(&self) -> Soils {
-        Soils::new(self.zones.iter().map(|zone| (zone.area, zone.soil)))
+        let zones = self.zones.iter().map(|zone| (zone.area, zone.soil));
+        let has_a_beach = !self.waters.shore().is_empty();
+        Soils::new(zones.chain(has_a_beach.then_some((layout::BEACH, Soil::CoastSand))))
     }
 
     /// The large power lines, each from its source to its end. The first ones start at the power
@@ -338,6 +348,7 @@ impl Map {
                 let at = street.point(along, across);
                 let near = |other: &(f32, f32)| (other.0 - at.0).hypot(other.1 - at.1) < 12.0;
                 let free = !crossings.iter().any(near)
+                    && !self.waters.is_near(at.0, at.1, NO_HOLE)
                     && skipped.iter().all(|area| !area.contains(at.0, at.1));
                 if dug && free {
                     pits.push(Pit { at, water });

@@ -133,6 +133,7 @@ pub fn clutter(map: &Map) -> Vec<Kept> {
             let ground = it.area.grown(FREE);
             ground.corners().iter().all(|&(x, z)| map.has_ground(x, z))
                 && map.streets.iter().all(|street| !street.area(ROOM).overlaps(ground))
+                && map.waters.leaves(&ground)
                 && !taken.iter().any(|other| other.overlaps(ground))
                 && buildings.iter().all(|other| !other.area.overlaps(past(building, &it.area)))
         };

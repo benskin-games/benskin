@@ -315,7 +315,8 @@ fn tries_from<'a>(
             let near: Vec<&Lot> = near.collect();
             let free = free(&way);
             let yard = Lot::around(middle, YARD, way.ahead());
-            if near.iter().any(|it| free.overlaps(*it) || yard.overlaps(*it)) {
+            let is_dry = [free, yard].iter().all(|lot| map.waters.leaves(lot));
+            if !is_dry || near.iter().any(|it| free.overlaps(*it) || yard.overlaps(*it)) {
                 return None;
             }
             let roads = streets.iter().map(|(_, it)| it.area(HALF_WIDTH + 3.0));

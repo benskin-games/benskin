@@ -50,6 +50,7 @@ impl WaitingPlaces {
                 let is_on =
                     |street: &Street| !street.main && street.area(HALF_WIDTH).contains(x, z);
                 map.has_ground(x, z)
+                    && !map.waters.is_near(x, z, ROOM)
                     && !crossings.iter().any(is_near)
                     && !near.streets.iter().any(is_on)
                     && taken.iter().all(|lot| lot.distance(x, z) > ROOM)

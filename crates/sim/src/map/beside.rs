@@ -62,7 +62,8 @@ impl Map {
     pub(crate) fn around(&self, street: &Street) -> Self {
         let near = street.area(0.0).grown(NEAR_A_STREET);
         let streets = self.streets.iter().filter(|it| it.area(0.0).overlaps(near) || *it == street);
-        Self { streets: streets.copied().collect(), ..self.clone() }
+        let waters = self.waters.within(&near.bounds());
+        Self { streets: streets.copied().collect(), waters, ..self.clone() }
     }
 
     /// The buildings: along each street with passages to the yards behind, few on the road out.
@@ -89,6 +90,7 @@ impl Map {
         }
         yards::raise_the_monuments(&self.places, &mut buildings);
         landmark::raise(&self.places, &mut buildings);
+        buildings.retain(|it| self.waters.leaves(&it.area));
         buildings.extend(self.shortcuts.iter().flat_map(Shortcut::buildings));
         buildings
     }
@@ -211,6 +213,7 @@ impl Map {
                 && lamps.iter().all(|it| far(it.at, object.kind.room() + 0.5))
                 && objects.iter().all(|it| far(it.at, object.kind.room() + it.kind.room()))
                 && self.leaves_the_shortcuts(object.at, object.kind.room())
+                && !self.waters.is_near(object.at.0, object.at.1, object.kind.room())
             {
                 objects.push(object);
             }
@@ -286,6 +289,7 @@ impl Map {
             let inner = ground.grown(-PASSAGE);
             area.corners().iter().all(|&(x, z)| inner.contains(x, z))
         }) && self.streets.iter().all(|street| !street.area(HALF_WIDTH).overlaps(area))
+            && self.waters.leaves(area)
             && self.bumps.iter().all(|bump| !area.overlaps(bump.area(PASSAGE)))
             && crossings.iter().all(|it| !near_a_crossing.contains(it.0, it.1))
             && [KIOSK, WORKSHOP].iter().all(|it| !area.overlaps(Area::around(*it, AROUND_A_STOP)))
@@ -321,6 +325,7 @@ impl Map {
         self.ground.iter().any(|ground| ground.grown(-room).contains(x, z))
             && off_the_streets
             && leaves_the_stops
+            && !self.waters.is_near(x, z, room + 1.0)
             && self.leaves_the_shortcuts((x, z), room)
             && buildings.iter().all(|it| it.area.distance(x, z) >= room && leaves_a_way(it))
             && lamps.iter().all(|it| far(it.at, room + 0.5))

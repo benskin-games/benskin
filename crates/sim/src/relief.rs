@@ -3,7 +3,10 @@
 //! Everything comes from a seed. The height uses no function that machines round differently, such
 //! as a sine, so the same seed gives the same street everywhere. Lengths are in metres.
 
-use crate::map::{Area, BumpKind, Map, STRIP, SpeedBump, Street, WORN, quality, smooth};
+use crate::{
+    map::{Area, BumpKind, Map, STRIP, SpeedBump, Street, WORN, quality, smooth},
+    water::{Bridge, Waters},
+};
 
 mod hole;
 mod patterns;
@@ -121,6 +124,7 @@ pub struct Relief {
     streets: Vec<Street>,
     /// Whether this is a part of a map, where a place far from every street is a level yard.
     has_streets: bool,
+    waters: Waters,
 }
 
 impl Relief {
@@ -139,7 +143,11 @@ impl Relief {
     /// The ground of every street of a map.
     #[must_use]
     pub fn of(map: &Map) -> Self {
-        Self { streets: map.streets.clone(), ..Self::uneven(map.seed, map.bumps.clone()) }
+        Self {
+            streets: map.streets.clone(),
+            waters: map.waters.clone(),
+            ..Self::uneven(map.seed, map.bumps.clone())
+        }
     }
 
     /// The same ground inside `area`, faster to ask: it forgets what is too far to matter there.
@@ -159,6 +167,7 @@ impl Relief {
             holes,
             streets: self.streets.iter().filter(near).copied().collect(),
             has_streets: self.has_streets || !self.streets.is_empty(),
+            waters: self.waters.within(&asked),
             ..self.clone()
         }
     }
@@ -169,10 +178,14 @@ impl Relief {
         Self { holes, ..self }
     }
 
-    /// Height of the ground.
+    /// Height of what one stands on: the ground, or a bridge over it.
     #[must_use]
     pub fn height(&self, x: f32, z: f32) -> f32 {
-        self.rim(x, z) - self.holes.iter().map(|hole| hole.drop(x, z)).sum::<f32>()
+        if self.waters.bridge_at(x, z).is_some() {
+            return Bridge::HEIGHT;
+        }
+        self.waters.bed(x, z) + self.rim(x, z)
+            - self.holes.iter().map(|hole| hole.drop(x, z)).sum::<f32>()
     }
 
     /// Height the ground would have without its holes: at the centre of a hole, that of its rim.
@@ -294,6 +307,7 @@ impl Relief {
             smooth(level, rough, along.max(across - LEVEL_BESIDE_A_BUMP))
         });
         let share = share.fold(self.flatter_at_the_ends(x, z), f32::min);
+        let share = share * self.waters.unevenness(x, z);
         let swell = SWELL_HEIGHT * noise(seed, x / SWELL_LENGTH, z / SWELL_LENGTH);
         let bumps = ROUGH_HEIGHT * noise(seed ^ 0x17, x / ROUGH_LENGTH, z / ROUGH_LENGTH);
         let quality = self.quality(x, z);
