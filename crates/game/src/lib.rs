@@ -53,9 +53,9 @@ pub use show::{
 };
 pub use show::{bike_mirrors, bike_plate, pitch_view};
 pub(crate) use show::{
-    bounce, dome, flora, glow, ground_look, ground_photos, ministry_look, mirror, mirror_copies,
-    patch, photos, round, shade, shore, smooth, soil_look, soup, tumble, ui, vehicle_look,
-    wall_photos, water, waves, wet,
+    bounce, dome, flora, glow, ground_look, ground_photos, horizon, ministry_look, mirror,
+    mirror_copies, patch, photos, round, shade, shore, smooth, soil_look, soup, tumble, ui,
+    vehicle_look, wall_photos, water, waves, wet,
 };
 
 pub(crate) use show::lamp_post;
