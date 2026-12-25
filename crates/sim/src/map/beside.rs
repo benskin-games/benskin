@@ -80,7 +80,12 @@ impl Map {
             newer.iter().all(|street| !street.area(street.setback() - 0.1).overlaps(it.area))
                 && (!goods || self.is_open(&it.area, &crossings))
         });
-        self.build(newer, &mut rng, &mut buildings);
+        for street in newer {
+            // Its own numbers, so that a change in one quarter moves no house of another.
+            let own = u64::from(street.from.0.to_bits()) << 32 | u64::from(street.from.1.to_bits());
+            let mut rng = Rng::with_seed(own ^ u64::from(self.seed) ^ 0x56);
+            self.build(std::slice::from_ref(street), &mut rng, &mut buildings);
+        }
         yards::raise_the_monuments(&self.places, &mut buildings);
         landmark::raise(&self.places, &mut buildings);
         buildings.extend(self.shortcuts.iter().flat_map(Shortcut::buildings));

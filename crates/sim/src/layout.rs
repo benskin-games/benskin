@@ -8,13 +8,12 @@
 use fastrand::Rng;
 
 use crate::{
-    map::{Area, Layout, Life, Street, WORN, Zone},
+    map::{Area, Layout, Life, Place, PlaceKind, Street, WORN, Zone},
     soil::Soil,
 };
 
 mod outskirts;
-
-pub(crate) use outskirts::{open_land, places};
+mod quarters;
 
 type Point = (f32, f32);
 
@@ -55,14 +54,28 @@ const TRIES: u8 = 200;
 ///
 /// The town stands on hills of red earth. The old quarter lies in the valley, where the clay is
 /// grey, and the diggers of the new quarter have just cut into the red clay of a hill.
-pub(crate) fn zones() -> Vec<Zone> {
+pub(crate) fn zones(seed: u32) -> Vec<Zone> {
     let mut zones = vec![
         Zone { area: CENTRE, layout: Layout::Mixed, soil: Soil::Laterite },
         Zone { area: OLD, layout: Layout::Winding, soil: Soil::ValleyClay },
         Zone { area: NEW, layout: Layout::Grid, soil: Soil::RedClay },
     ];
     zones.extend(outskirts::zones());
+    zones.extend(quarters::all(seed).map(|quarter| quarter.zone));
     zones
+}
+
+/// The places with a name outside the centre.
+pub(crate) fn places(seed: u32) -> Vec<Place> {
+    let mut places = outskirts::places().to_vec();
+    places.extend(quarters::all(seed).into_iter().flat_map(|quarter| quarter.places));
+    places.push(Place { kind: PlaceKind::Toll, at: quarters::TOLL });
+    places
+}
+
+/// The ground between the neighbourhoods.
+pub(crate) fn open_land() -> Vec<Area> {
+    [&outskirts::OPEN[..], &quarters::OPEN[..]].concat()
 }
 
 /// Every street, and how many of them belong to the first three neighbourhoods. The main ones come
@@ -76,7 +89,9 @@ pub(crate) fn streets(seed: u32) -> (Vec<Street>, usize) {
         1 | 2 => Life::Quiet,
         _ => Life::OldHomes,
     });
-    let around = outskirts::lanes(seed, &old);
+    let mut around = outskirts::lanes(seed, &old);
+    around.extend(quarters::trunk_lanes());
+    around.extend(quarters::all(seed).into_iter().flat_map(|quarter| quarter.lanes));
     lanes.extend(old);
     let first = lanes.iter().map(Vec::len).sum();
     let numbered = (0..).zip(lanes.into_iter().chain(around));

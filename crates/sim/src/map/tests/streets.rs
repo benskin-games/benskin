@@ -119,7 +119,7 @@ fn the_outline_goes_all_around_the_ground() {
     let length: f32 =
         outline.iter().map(|(from, to)| (to.0 - from.0).abs() + (to.1 - from.1).abs()).sum();
     // Around the whole town, and around the open country inside the ring of roads.
-    assert_eq!(length, 16_480.0);
+    assert_eq!(length, 17_440.0);
 }
 
 #[test]
@@ -190,4 +190,32 @@ fn speed_bumps_lie_across_a_street_and_away_from_its_crossings() {
     }
     let kinds: Vec<_> = map.bumps.iter().map(|bump| bump.kind).collect();
     assert!(kinds.contains(&BumpKind::Built) && kinds.contains(&BumpKind::Laid));
+}
+#[test]
+fn every_market_is_on_a_street_and_away_from_the_others() {
+    let map = map();
+    let markets: Vec<_> = map.markets().collect();
+    assert!(markets.len() >= 4, "{markets:?}");
+    for (at, market) in markets.iter().enumerate() {
+        assert!(map.streets.iter().any(|street| street.passes(market.at)), "{market:?}");
+        let far = |other: &&Place| apart(other.at, market.at) > 300.0;
+        assert!(markets[..at].iter().all(far), "{market:?} is close to another");
+    }
+}
+
+#[test]
+fn the_map_fits_into_one_picture_of_the_ground() {
+    let map = map();
+    let ends = |along: fn((f32, f32)) -> f32| {
+        let low = map.ground.iter().map(|it| along(it.low)).fold(f32::MAX, f32::min);
+        map.ground.iter().map(|it| along(it.high)).fold(f32::MIN, f32::max) - low
+    };
+    assert!(ends(|it| it.0) < 2_000.0 && ends(|it| it.1) < 2_000.0);
+}
+
+#[test]
+fn two_ways_lead_to_the_toll() {
+    let map = map();
+    let toll = map.places.iter().find(|it| it.kind == PlaceKind::Toll).unwrap();
+    assert_eq!(map.next_stops(toll.at).len(), 2);
 }

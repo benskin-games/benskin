@@ -20,7 +20,7 @@ mod grid;
 
 use grid::main_columns;
 pub use grid::{
-    Grid, ROWS, SIDE_CELLS, WITH_A_STREET, columns, even, stretches, yards, yards_grid,
+    Grid, ROWS, SIDE_CELLS, WITH_A_STREET, blocks, columns, even, stretches, yards, yards_grid,
 };
 
 /// Length of a piece along its street, in metres.
