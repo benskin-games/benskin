@@ -26,7 +26,6 @@ pub(super) struct Of {
     /// Its width and the size of its box, in metres.
     pub(super) across: f32,
     pub(super) size: Vec3,
-    pub(super) is_plant: bool,
     /// Whether it is a box, as a sign or a folded cloth is, and no leaf.
     pub(super) is_a_box: bool,
     /// Whether some of its large faces slope.
@@ -58,10 +57,7 @@ pub(super) fn stuff_of(color: [f32; 4], normal: Vec3, of: Of) -> Stuff {
         if is_a_sheet { Stuff::Sheet } else { Stuff::Plain }
     } else if grey < 0.28 && most < 0.78 && most > 0.3 {
         if is_a_wall && of.size.y > WALL[1] { Stuff::Blocks } else { Stuff::Concrete }
-    } else if green > 1.15 * red
-        && green > 1.15 * blue
-        && (of.is_plant || !(is_wide || of.is_a_box))
-    {
+    } else if green > 1.15 * red && green > 1.15 * blue && !(is_wide || of.is_a_box) {
         Stuff::Leaves
     } else if is_earth && is_a_wall && !of.is_a_roof {
         Stuff::Bricks
@@ -86,7 +82,7 @@ pub(super) fn stuff_of(color: [f32; 4], normal: Vec3, of: Of) -> Stuff {
 mod tests {
     use super::*;
 
-    fn stuff(rgb: [u8; 3], normal: Vec3, across: f32, is_plant: bool) -> Stuff {
+    fn stuff(rgb: [u8; 3], normal: Vec3, across: f32) -> Stuff {
         let [red, green, blue] = rgb;
         let color = Color::srgb_u8(red, green, blue).to_linear().to_f32_array();
         stuff_of(
@@ -95,7 +91,6 @@ mod tests {
             Of {
                 across,
                 size: Vec3::new(across, 3.0, across),
-                is_plant,
                 is_a_box: false,
                 is_a_roof: normal.y > 0.4,
             },
@@ -104,7 +99,7 @@ mod tests {
 
     #[test]
     fn colour_and_width_tell_what_a_part_is_made_of() {
-        let upright = |rgb, across| stuff(rgb, Vec3::Z, across, false);
+        let upright = |rgb, across| stuff(rgb, Vec3::Z, across);
         assert_eq!(upright([0xa9, 0xb4, 0xb8], 1.0), Stuff::Sheet);
         assert_eq!(upright([0x74, 0x93, 0xa5], 9.0), Stuff::Glass);
         assert_eq!(upright([0x68, 0x8d, 0xbc], 1.2), Stuff::Wall);
@@ -117,15 +112,14 @@ mod tests {
 
     #[test]
     fn a_green_wall_has_no_leaves() {
-        let green = |across, is_plant| stuff([0x4a, 0x86, 0x32], Vec3::Z, across, is_plant);
-        assert_eq!(green(4.0, true), Stuff::Leaves);
-        assert_eq!(green(0.4, false), Stuff::Leaves);
-        assert_eq!(green(4.0, false), Stuff::Wall);
+        let green = |across| stuff([0x4a, 0x86, 0x32], Vec3::Z, across);
+        assert_eq!(green(0.4), Stuff::Leaves);
+        assert_eq!(green(4.0), Stuff::Wall);
     }
 
     #[test]
     fn red_earth_is_a_wall_of_bricks_or_a_roof_of_tiles() {
-        let earth = |normal: Vec3| stuff([0xad, 0x56, 0x2d], normal.normalize(), 5.0, false);
+        let earth = |normal: Vec3| stuff([0xad, 0x56, 0x2d], normal.normalize(), 5.0);
         assert_eq!(earth(Vec3::X), Stuff::Bricks);
         assert_eq!(earth(Vec3::new(0.0, 1.0, 0.7)), Stuff::Tiles);
         assert_eq!(earth(Vec3::Y), Stuff::Wall);
