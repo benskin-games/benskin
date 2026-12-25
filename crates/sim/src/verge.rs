@@ -4,7 +4,7 @@
 
 use crate::{
     arena::Arena,
-    map::{Area, Life, Lot, Map, Street, smooth},
+    map::{Area, BuildingKind, Life, Lot, Map, Street, smooth},
     relief::noise,
 };
 
@@ -13,6 +13,8 @@ use crate::{
 const RIDDEN: (f32, f32) = (5.6, 8.5);
 /// People sweep the ground around a building, up to these distances from its walls.
 const SWEPT: (f32, f32) = (0.6, 2.4);
+/// Nobody sweeps along the wall of a yard: grass stands against it.
+const ALONG_A_WALL: (f32, f32) = (0.0, 0.5);
 /// The same around the kiosk and the workshop, from their middle.
 const VISITED: (f32, f32) = (6.0, 9.0);
 /// How far from its middle a street changes what grows.
@@ -29,12 +31,15 @@ fn wildness(life: Life) -> f32 {
     match life {
         Life::Trade | Life::Station => 0.15,
         Life::Axis | Life::Avenue | Life::OldHomes => 0.3,
-        Life::Homes | Life::Estate => 0.55,
-        Life::NewHomes => 0.65,
-        Life::Quiet => 0.75,
-        Life::Lowland => 0.8,
-        Life::OpenRoad => 0.8,
+        Life::Estate => 0.55,
+        Life::Homes | Life::NewHomes => 0.8,
+        Life::Quiet | Life::Lowland | Life::OpenRoad => 0.85,
     }
+}
+
+/// Up to where the ground around a building is bare, and from where on grass grows as it likes.
+fn swept(kind: BuildingKind) -> (f32, f32) {
+    if kind == BuildingKind::YardWall { ALONG_A_WALL } else { SWEPT }
 }
 
 /// Where grass grows on a map.
@@ -42,7 +47,8 @@ fn wildness(life: Life) -> f32 {
 pub struct Verge {
     seed: u32,
     streets: Vec<Street>,
-    built: Vec<Lot>,
+    /// The ground of each building, and up to where people sweep around it.
+    built: Vec<(Lot, (f32, f32))>,
     visited: Vec<(f32, f32)>,
     arena: Option<Arena>,
 }
@@ -54,7 +60,7 @@ impl Verge {
         Self {
             seed: map.seed,
             streets: map.streets.clone(),
-            built: map.buildings().into_iter().map(|it| it.area).collect(),
+            built: map.buildings().into_iter().map(|it| (it.area, swept(it.kind))).collect(),
             visited: map.counters().collect(),
             arena: Arena::of(&map.places),
         }
@@ -72,7 +78,7 @@ impl Verge {
                     street.area(STREET_REACHES.1).grown(STREET_REACHES.1).overlaps(area)
                 })
                 .collect(),
-            built: built.filter(|it| it.grown(SWEPT.1).overlaps(area)).collect(),
+            built: built.filter(|(it, _)| it.grown(SWEPT.1).overlaps(area)).collect(),
             visited: self.visited.clone(),
             arena: self.arena,
         }
@@ -101,8 +107,8 @@ impl Verge {
         for (from_x, from_z) in &self.visited {
             free = free.min(smooth(VISITED.0, VISITED.1, (x - from_x).hypot(z - from_z)));
         }
-        for area in &self.built {
-            free = free.min(smooth(SWEPT.0, SWEPT.1, area.distance(x, z)));
+        for (area, swept) in &self.built {
+            free = free.min(smooth(swept.0, swept.1, area.distance(x, z)));
         }
         if free == 0.0 {
             return 0.0;
@@ -122,7 +128,7 @@ mod tests {
     use super::*;
     use crate::map::HALF_WIDTH;
 
-    /// How much of the ground beside a street is green, from 6 to 20 metres from its middle.
+    /// How much of the free ground beside a street is green, from 6 to 20 metres from its middle.
     fn green(life: Life) -> f32 {
         let map = Map::first(21);
         let verge = Verge::of(&map);
@@ -131,6 +137,9 @@ mod tests {
             for step in 0..(street.length() / 3.0) as u16 {
                 for aside in 0..14u8 {
                     let (x, z) = street.point(f32::from(step) * 3.0, 6.0 + f32::from(aside));
+                    if verge.built.iter().any(|(it, _)| it.contains(x, z)) {
+                        continue;
+                    }
                     all += 1.0;
                     sum += verge.grass(x, z);
                 }
