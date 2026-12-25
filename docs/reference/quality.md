@@ -158,7 +158,7 @@ show no stones beside the roads. They come and go little by little.
 |---|---|
 | Least | 18 m |
 | Light | 22 m |
-| Medium | 32 m |
+| Medium | 22 m |
 | Strong | 48 m |
 | Full | 65 m |
 
