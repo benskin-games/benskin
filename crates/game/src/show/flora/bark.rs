@@ -3,7 +3,7 @@
 
 use bevy::prelude::*;
 
-use super::sheet::{Canvas, Cell};
+use super::sheet::{Canvas, Cell, MARGIN};
 
 /// A number from 0 to 1 that a place always gives. `across` repeats after `around` steps.
 fn grain(across: f32, up: f32, around: i32) -> f32 {
@@ -31,7 +31,9 @@ pub(super) fn painted(cell: Cell, square: usize) -> Canvas {
         _ => rough,
     };
     let mut canvas = Canvas::new(cell, square, Vec3::ZERO);
-    canvas.paint(Rect::new(0.0, 0.0, 1.0, 1.0), |at| Some(color(at).extend(1.0).to_array()));
+    // The bark goes on in the margin around the part that a trunk shows.
+    let shown = |at: Vec2| (at - MARGIN) / (1.0 - 2.0 * MARGIN);
+    canvas.paint(Rect::new(0.0, 0.0, 1.0, 1.0), |at| Some(color(shown(at)).extend(1.0).to_array()));
     canvas
 }
 

@@ -4,6 +4,7 @@
 //! metres, as `(x, z)` on the ground.
 
 mod squares;
+mod visits;
 
 use squares::Squares;
 

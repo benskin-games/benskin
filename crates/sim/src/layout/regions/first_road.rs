@@ -1,7 +1,7 @@
 //! The road between the large town and the mountain town: 4 km of bends between hills. The part with
 //! coffee and villages beside the road comes later.
 
-use super::{Area, Plan, Point, Region, Zone, road_plan};
+use super::{Area, Field, Plan, Point, Region, Standing, Zone, road_plan};
 use crate::{map::Layout, soil::Soil};
 
 /// From the large town, in the south-west, up to the mountain town.
@@ -34,6 +34,12 @@ const ROAD: [Point; 24] = [
 
 /// The village where the road turns back.
 const VILLAGE: Area = Area { low: (550.0, 460.0), high: (770.0, 700.0) };
+
+/// What people built at a spot of its own.
+pub(super) const STANDING: [Standing; 0] = [];
+
+/// Plants in rows.
+pub(super) const FIELDS: [Field; 0] = [];
 
 pub(super) fn plan() -> Plan {
     let zone = Zone { area: VILLAGE, layout: Layout::Winding, soil: Soil::RedClay };
