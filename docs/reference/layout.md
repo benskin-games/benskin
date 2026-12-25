@@ -157,6 +157,23 @@ They stay beside the road when their puddle is dry.
 
 The rule and its numbers are in `crates/sim/src/watering.rs`.
 
+## Animals beside the streets
+
+| Animal | Where it lives |
+|---|---|
+| Cat | In front of kitchens, stalls and bars |
+| Two ducks | In front of houses and rooms to rent |
+| Two egrets | In the grass beside streets of houses, new quarters and quiet streets |
+| Donkey | In the grass beside quiet streets and in the old quarter |
+| Camel | In the grass beside the road out, 100 m from a police check. There is only one |
+
+An animal stands, then strolls to another place of its own ground. It runs there when a bike comes
+closer than 7 m. It never goes on a road, and nobody rides over it. So these animals change nothing in
+a ride, and only show from the Medium level up. The player sees a small one from 45 m and a large one
+from 90 m.
+
+The rule and its numbers are in `crates/sim/src/strays.rs` and its folder.
+
 ## Cameras
 
 | Camera | Where it is |

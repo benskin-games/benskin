@@ -1,0 +1,101 @@
+use super::*;
+use crate::{
+    chase::{homes::is_on_a_road, plane::distance, walls},
+    map::{BuildingKind, Lot, Map},
+    watering::Passing,
+};
+
+const STEP: f32 = 1.0 / 64.0;
+
+fn town() -> (Map, Vec<Home>) {
+    let map = Map::first(21);
+    let homes = homes(&map, 5, []);
+    (map, homes)
+}
+
+fn nobody_rides() -> Vec<Passing> {
+    Vec::new()
+}
+
+#[test]
+fn every_kind_lives_in_the_town_and_there_is_one_camel() {
+    let (_, homes) = town();
+    let count = |kind| homes.iter().filter(|home| home.kind == kind).count();
+    let counts = Kind::ALL.map(count);
+    assert!(counts.iter().all(|&it| it > 0), "{counts:?}");
+    assert_eq!(count(Kind::Camel), 1);
+    assert!(homes.len() < 90, "{counts:?}");
+}
+
+#[test]
+fn the_same_seed_gives_the_same_homes() {
+    assert_eq!(town().1, town().1);
+}
+
+#[test]
+fn a_cat_lives_where_people_eat() {
+    let (map, homes) = town();
+    let eat = [BuildingKind::Kitchen, BuildingKind::Stall, BuildingKind::Bar];
+    let tables: Vec<_> = map.buildings().into_iter().filter(|it| eat.contains(&it.kind)).collect();
+    for home in homes.iter().filter(|home| home.kind == Kind::Cat) {
+        let (x, z) = home.places[0];
+        assert!(tables.iter().any(|it| it.area.distance(x, z) < 5.0), "{home:?}");
+    }
+}
+
+#[test]
+fn nobody_walks_on_a_road_or_through_a_wall() {
+    let (map, homes) = town();
+    let walls: Vec<Lot> = walls(&map);
+    for (seed, home) in (0..).zip(homes) {
+        let mut animal = Animal::new(home, seed);
+        for _ in 0..4_000 {
+            animal.step(&nobody_rides(), STEP * 4.0);
+            let at = animal.at();
+            assert!(!is_on_a_road(&map, at), "{animal:?}");
+            assert!(!walls.iter().any(|wall| wall.contains(at.0, at.1)), "{animal:?}");
+        }
+    }
+}
+
+#[test]
+fn an_animal_strolls_between_its_places() {
+    let home = Home { kind: Kind::Cat, places: vec![(0.0, 0.0), (2.0, 0.0)] };
+    let mut animal = Animal::new(home, 3);
+    let mut farthest: f32 = 0.0;
+    for _ in 0..64 * 120 {
+        animal.step(&nobody_rides(), STEP);
+        farthest = farthest.max(animal.at().0);
+    }
+    assert!((farthest - 2.0).abs() < 1e-3, "{farthest}");
+}
+
+#[test]
+fn an_animal_runs_from_a_bike_that_comes_and_not_from_one_that_stands() {
+    let home = Home { kind: Kind::Donkey, places: vec![(0.0, 0.0), (0.0, -5.0)] };
+    let bike = |speed: f32| Passing { at: (0.0, 6.0), velocity: (0.0, -speed), ahead: (0.0, -1.0) };
+    let after_a_second = |speed| {
+        let mut animal = Animal::new(home.clone(), 1);
+        (0..64).for_each(|_| animal.step(&[bike(speed)], STEP));
+        animal.at()
+    };
+    assert_eq!(after_a_second(0.0), (0.0, 0.0));
+    assert!(after_a_second(5.0).1 < -4.0);
+}
+
+#[test]
+fn nobody_rides_over_an_animal() {
+    for kind in Kind::ALL {
+        let mut animal = Animal::new(Home { kind, places: vec![(0.0, 0.0), (0.3, -4.0)] }, 2);
+        for step in 0..64 * 4 {
+            let at = (0.0, 12.0 - 8.0 * STEP * step as f32);
+            let bike = Passing { at, velocity: (0.0, -8.0), ahead: (0.0, -1.0) };
+            animal.step(&[bike], STEP);
+            assert!(
+                distance(animal.at(), at) > 0.25,
+                "{kind:?} at {:?}, bike at {at:?}",
+                animal.at()
+            );
+        }
+    }
+}

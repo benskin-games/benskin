@@ -243,16 +243,23 @@ impl Visitor {
     fn jump_aside(&mut self, bikes: &[Passing], seconds: f32) {
         let half = self.guest().size()[0] / 2.0;
         for bike in bikes {
-            let (to_it, right) = (minus(self.at, bike.at), right_of(bike.ahead));
-            let (before, beside) = (dot(to_it, bike.ahead), dot(to_it, right));
-            let wide = BIKE.1 + half;
-            if before.abs() < BIKE.0 + half && beside.abs() < wide {
-                let step = (wide - beside.abs()).min(JUMPING * seconds);
-                self.at = plus(self.at, times(right, step.copysign(beside)));
+            if let Some(at) = beside(self.at, half, bike, seconds) {
+                self.at = at;
                 if matches!(self.phase, Phase::Drinks(_) | Phase::Plays(_)) {
                     self.phase = Phase::Flees;
                 }
             }
         }
     }
+}
+
+/// Where an animal jumps to when this bike is on its ground, or nothing. `half` is half its length.
+pub(crate) fn beside(at: Place, half: f32, bike: &Passing, seconds: f32) -> Option<Place> {
+    let (to_it, right) = (minus(at, bike.at), right_of(bike.ahead));
+    let (before, beside) = (dot(to_it, bike.ahead), dot(to_it, right));
+    let wide = BIKE.1 + half;
+    (before.abs() < BIKE.0 + half && beside.abs() < wide).then(|| {
+        let step = (wide - beside.abs()).min(JUMPING * seconds);
+        plus(at, times(right, step.copysign(beside)))
+    })
 }
