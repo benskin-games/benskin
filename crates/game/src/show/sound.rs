@@ -250,6 +250,7 @@ mod tests {
             .init_asset::<AudioSource>()
             .init_resource::<Volumes>()
             .init_resource::<Quiet>()
+            .init_resource::<Seeds>()
             .add_message::<Heard>()
             .add_message::<AppLifecycle>()
             .add_systems(Startup, load)
