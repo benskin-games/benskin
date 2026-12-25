@@ -45,9 +45,14 @@ impl Waving {
         u64::from(self.number) << 32 | u64::from(self.turn)
     }
 
+    /// Comes to a bike that stopped. `climbing` hides them once they sit.
+    pub(crate) fn comes(&mut self) {
+        self.away = Some(0.0);
+    }
+
     /// Gets on a bike, and leaves the side of the street.
     pub(crate) fn leaves(&mut self, visibility: &mut Mut<Visibility>) {
-        self.away = Some(0.0);
+        self.comes();
         visibility.set_if_neq(Visibility::Hidden);
     }
 
