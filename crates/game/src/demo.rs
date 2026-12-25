@@ -8,6 +8,7 @@
 //! A demo reads the settings of the player and never writes them. It neither reads nor writes the
 //! saved money and the rest of a real game.
 
+use benskin_sim::seeds::Seeds;
 use bevy::{
     app::MainScheduleOrder, ecs::schedule::ScheduleLabel, prelude::*, window::PrimaryWindow,
 };
@@ -59,7 +60,11 @@ const fn unit(name: &'static str, what: &'static str, stage: fn(&mut App, &mut S
 
 /// Everything that `just demo` can show.
 const MODULES: &[Module] = &[
-    Module { name: "animal", what: "Animals who chase", units: street::ANIMALS },
+    Module {
+        name: "animal",
+        what: "Animals who attack, flee or make friends",
+        units: street::ANIMALS,
+    },
     Module { name: "bike", what: "Broken parts and things on the bike", units: bike::UNITS },
     Module { name: "client", what: "Who rides or waits", units: clients::UNITS },
     Module { name: "crash", what: "The bike rides into something by itself", units: crash::UNITS },
@@ -125,11 +130,16 @@ fn stage(app: &mut App, unit: &Unit, change: impl FnOnce(&mut Scene)) {
 struct AfterTheScene;
 
 /// The settings of the player, in memory. Everything else starts empty, as in a new game. Without
-/// a saved tier, the game would first ask for one.
+/// a saved tier, the game would first ask for one. The seed is the one of the standard game, so that
+/// two pictures of the same thing still compare.
 fn copy_of(name: &str, tier: Option<&str>) -> MemoryStore {
     let store = MemoryStore::default();
     let saved = SETTINGS.contains(&name).then(|| platform_store(name).load()).flatten();
-    let usual = || (name == "quality").then(|| scene::usual_tier().name().to_owned());
+    let usual = || match name {
+        "quality" => Some(scene::usual_tier().name().to_owned()),
+        "seed" => Some(Seeds::STANDARD.to_text()),
+        _ => None,
+    };
     let asked = tier.filter(|_| name == "quality").map(str::to_owned);
     if let Some(text) = asked.or(saved).or_else(usual) {
         // Nothing can go wrong in memory.

@@ -37,6 +37,7 @@ A bump, a pothole, a bench and a goat do not knock the bike: they have their own
 | Another moto-taxi, when the hit takes more than 5 m/s | Both bikes fall, and everyone on the other one is thrown off and gets on again |
 | Another moto-taxi, softer | Both bikes wobble |
 | Car, bus or lorry | It rocks on its springs, up to 6 degrees |
+| Car of the police at a check | It stands still |
 | Tree, lamp | It trembles |
 | Pole of the power lines | It trembles, or it [falls](#when-a-pole-falls) |
 | Stall, table, goods | Each part flies off by its own weight: a chair high and far, a full sack low |
