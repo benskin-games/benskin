@@ -6,6 +6,7 @@ use avian3d::prelude::{Collider, LinearVelocity, Position, RigidBody, TransformI
 use benskin::{
     SimulationPlugin,
     adapters::MemoryStore,
+    bent_wheel::BentWheelPlugin,
     bike::{Bike, Controls},
     camera::CameraMode,
     client::Client,
@@ -55,6 +56,7 @@ use bevy::{
     window::{CursorOptions, PrimaryWindow, WindowMode, WindowResolution},
 };
 
+mod bent_wheel;
 mod controls;
 mod dashboard;
 mod first_start;
@@ -105,7 +107,7 @@ fn fill(mut app: App, tier: MemoryStore, map: MemoryStore, asks: bool) -> App {
             QualityPlugin::new(tier),
             SettingsPlugin::new(MemoryStore::default()),
             (SettingsPagePlugin, LampButtonPlugin),
-            HintWordsPlugin,
+            (HintWordsPlugin, BentWheelPlugin),
             MiniMapPlugin::new(map),
             MoneyPlatePlugin,
             SeatButtonPlugin,

@@ -251,6 +251,9 @@ Beside the bike, the driver mends a small part himself: the mudguard, the seat o
 takes a few seconds for each part, and a client on board waits. A bent wheel and a broken headlamp need
 [the repair shop](#the-counter-of-the-repair-shop).
 
+A bent wheel pulls the bike to the right. A plate says so for eight seconds when the wheel bends, and
+again at the next start when it is still bent. A whole bike goes straight.
+
 ## What the bike can carry
 
 | Thing | What the player sees | What it does |

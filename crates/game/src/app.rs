@@ -12,6 +12,7 @@ use bevy::{
 use crate::{
     adapters::platform_store,
     add_game_plugins,
+    bent_wheel::BentWheelPlugin,
     bindings::BindingsPlugin,
     counter_page::CounterPagePlugin,
     daylight,
@@ -71,7 +72,7 @@ pub fn main() -> AppExit {
         LampButtonPlugin,
         (SoundPlugin, ShakePlugin),
         HornPlugin,
-        HintWordsPlugin,
+        (HintWordsPlugin, BentWheelPlugin),
         FirstStartPlugin,
         MoneyPlatePlugin,
         SeatButtonPlugin,
