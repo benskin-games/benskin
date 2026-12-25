@@ -315,8 +315,7 @@ fn tries_from<'a>(
             let near: Vec<&Lot> = near.collect();
             let free = free(&way);
             let yard = Lot::around(middle, YARD, way.ahead());
-            let is_dry = [free, yard].iter().all(|lot| map.waters.leaves(lot));
-            if !is_dry || near.iter().any(|it| free.overlaps(*it) || yard.overlaps(*it)) {
+            if near.iter().any(|it| free.overlaps(*it) || yard.overlaps(*it)) {
                 return None;
             }
             let roads = streets.iter().map(|(_, it)| it.area(HALF_WIDTH + 3.0));
@@ -324,8 +323,10 @@ fn tries_from<'a>(
             let first = opening(&way, street.setback() + WALL_BEHIND, &roads, &near)?;
             let last = way.length() - map.streets[other].setback() - WALL_BEHIND;
             let last = opening(&way, last, &roads, &near)?;
-            // The yard lies between the two walls.
-            if last.along - first.along < 2.0 * YARD.0 {
+            // The yard lies between the two walls. The question about the water takes the longest, and
+            // this search runs each time a map is built, so it comes last.
+            let has_a_yard = last.along - first.along >= 2.0 * YARD.0;
+            if !has_a_yard || ![free, yard].iter().all(|lot| map.waters.leaves(lot)) {
                 return None;
             }
             Some(Shortcut {
