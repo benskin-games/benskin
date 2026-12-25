@@ -4,7 +4,7 @@ import { readdirSync, readFileSync } from "node:fs";
 import { join } from "node:path";
 import { test } from "node:test";
 
-for (const kind of ["models", "materials", "sounds", "ground"]) {
+for (const kind of ["models", "materials", "sounds", "ground", "walls"]) {
   const folder = join(import.meta.dirname, "../crates/game/assets", kind);
   const sources = readFileSync(join(folder, "SOURCES.txt"), "utf8")
     .split("\n")

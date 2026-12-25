@@ -9,7 +9,7 @@ use crate::{
     ground::{Shape, Span},
     lamps,
     soup::Soup,
-    town,
+    standing,
     town_look::{BridgeLook, Look},
 };
 
@@ -26,14 +26,12 @@ pub(super) fn built_things(map: &Map, shape: &Shape) -> Vec<BuiltThing> {
     let buildings = map
         .buildings()
         .into_iter()
-        .map(|it| (Look::of(it.kind, it.variant), town::place_of(&it.area, it.towards, shape)));
-    let objects = map
-        .objects()
-        .into_iter()
-        .map(|it| (Look::Object(it.kind), town::foot_of(Vec2::from(it.at), it.towards, shape)));
+        .map(|it| (Look::of(it.kind, it.variant), standing::building(&it, shape)));
+    let objects =
+        map.objects().into_iter().map(|it| (Look::Object(it.kind), standing::object(&it, shape)));
     let lamps = map.lamps().into_iter().map(|it| (Look::Lamp, lamps::place_of(&it, shape)));
     let vehicles = map.vehicles().into_iter().map(|it| {
-        let place = town::place_of(&it.area, it.towards, shape);
+        let place = standing::vehicle(&it, shape);
         (Look::Vehicle(it.kind), place, coats::coat_of(it.kind, it.variant))
     });
     let bridges = map.waters.bridges.iter().map(|&it| {

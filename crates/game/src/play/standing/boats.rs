@@ -8,13 +8,15 @@ use crate::ground::Shape;
 
 /// How deep a boat goes into the water, in metres.
 const DRAUGHT: f32 = 0.22;
+/// The height of the keel of a boat that floats.
+pub(crate) const AFLOAT: f32 = LEVEL - DRAUGHT;
 
 /// Where a boat of this length lies: along the slope of the beach, or as deep in the water as it floats.
 pub(super) fn moored(area: &Lot, towards: (f32, f32), length: f32, shape: &Shape) -> Transform {
     let (middle, ahead) = (Vec2::from(area.middle()), Vec2::from(towards));
     let under = |along: f32| {
         let at = middle + ahead * along * length;
-        shape.0.height(at.x, at.y).max(LEVEL - DRAUGHT)
+        shape.0.height(at.x, at.y).max(AFLOAT)
     };
     // It rests on these two places of its keel. The ends are higher.
     let (front, back) = (under(0.3), under(-0.3));

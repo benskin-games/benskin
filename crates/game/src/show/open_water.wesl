@@ -49,6 +49,11 @@ const RIVER_DEEP: vec3<f32> = vec3<f32>(0.11, 0.076, 0.034);
 // The sea near Kribi is grey and green, and carries sand.
 const SEA_SHALLOW: vec3<f32> = vec3<f32>(0.13, 0.15, 0.12);
 const SEA_DEEP: vec3<f32> = vec3<f32>(0.03, 0.075, 0.085);
+// How quickly a river hides its bed, per metre. The bank under the water turns away from who stands
+// above it, so one would see through it in clear water.
+const MURKY: f32 = 9.0;
+// The brown water also tints the sky in it.
+const TINT: vec3<f32> = vec3<f32>(0.8, 0.68, 0.5);
 const FOAM: vec3<f32> = vec3<f32>(0.8, 0.82, 0.8);
 // From one breaking wave to the next, in metres, and how many come in each second.
 const BREAKERS: f32 = 7.5;
@@ -153,7 +158,7 @@ fn fragment(in: VertexOutput, @builtin(front_facing) is_front: bool) -> Fragment
     let sea = mix(SEA_SHALLOW, SEA_DEEP, smoothstep(0.3, 3.2, depth + (drift - 0.5) * 0.8));
     // The brown water of a river goes on into the sea.
     let own = mix(river, sea, smoothstep(0.3, 0.75, salt + (drift - 0.5) * 0.4));
-    let thick = 1.0 - exp(-way * mix(2.4, 1.1, salt));
+    let thick = 1.0 - exp(-way * mix(MURKY, 1.1, salt));
     pbr_input.material.base_color = vec4(mix(own, FOAM, foam), 1.0);
     pbr_input.material.perceptual_roughness = mix(pbr_input.material.perceptual_roughness, 0.9, foam);
     var out_color: FragmentOutput;
@@ -177,7 +182,7 @@ fn fragment(in: VertexOutput, @builtin(front_facing) is_front: bool) -> Fragment
         above *= overcast(ray, far);
     }
     // The sea lies wide open: its light changes less from one wave to the next.
-    let shine = above * mix(glitter(eye, pbr_input.N, ray), 1.0, 0.45 * salt);
+    let shine = above * mix(TINT, vec3(1.0), salt) * mix(glitter(eye, pbr_input.N, ray), 1.0, 0.45 * salt);
     // One sees the bed through what is left.
     let covers = 1.0 - (1.0 - max(thick, foam)) * (1.0 - mirror);
     let seen = out_color.color.rgb * (1.0 - mirror) + shine * mirror / max(covers, 0.05);

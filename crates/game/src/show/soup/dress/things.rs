@@ -47,7 +47,7 @@ pub(super) fn add(new: &mut Pieces, slabs: &[Slab], openings: &[Opening], dress:
         let places = [half - 0.4, -half + 0.45, half - 0.8, -half + 0.9];
         let low = body.foot().max(0.2);
         if let Some(right) = places.into_iter().find(|&at| is_free(at, 0.15, [1.2, 2.4])) {
-            add_meter(new, front, on_the_front(right, 1.55), body.top().min(4.0) - 0.05);
+            add_meter(new, front, on_the_front(right, 1.55), body.top() - 0.05);
         }
         let grey = Paint::new(GREY_PLASTIC, Stuff::Plain);
         for side in [-1.0, 1.0] {
@@ -115,7 +115,7 @@ fn add_air_holes(new: &mut Pieces, door: &Opening) {
 
 /// A box with a round fan behind a grille.
 fn add_cooler(new: &mut Pieces, wall: Wall, at: Vec3) {
-    const BLADES: u16 = 10;
+    const BLADES: u16 = 16;
     const RADIUS: f32 = 0.2;
     let (white, dark) = (Paint::new(PLASTIC, Stuff::Plain), Paint::new(SHADOW, Stuff::Plain));
     let front = at + wall.out * (COOLER.z + 0.004) - wall.right * 0.12;
@@ -139,10 +139,11 @@ fn add_cooler(new: &mut Pieces, wall: Wall, at: Vec3) {
 
 /// A dish on an arm, that looks up at a satellite.
 fn add_dish(new: &mut Pieces, wall: Wall, at: Vec3) {
-    const SIDES: u16 = 12;
+    const SIDES: u16 = 18;
     const RADIUS: f32 = 0.3;
     let (white, dark) = (Paint::new(PLASTIC, Stuff::Plain), Paint::new(GREY_PLASTIC, Stuff::Plain));
-    new.on_a_wall(wall, at, Vec3::new(0.04, 0.04, 0.34), dark);
+    new.on_a_wall(wall, at, Vec3::new(0.16, 0.2, 0.02), dark);
+    new.on_a_wall(wall, at, Vec3::new(0.04, 0.04, 0.36), dark);
     let look = (Vec3::Y + wall.out * 0.5 + Vec3::Z * 0.8).normalize();
     let (one, other) = look.any_orthonormal_pair();
     let middle = at + wall.out * 0.4;

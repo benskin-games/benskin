@@ -112,8 +112,7 @@ pub(super) fn load(mut commands: Commands, assets: Res<AssetServer>) {
     let textured = Look::all().filter_map(Look::textured).flatten();
     // `mipmaps.rs` reads these pictures.
     let textured = textured.map(|name| open(name, RenderAssetUsages::default()));
-    let files = painted.chain(textured);
-    commands.insert_resource(Files(files.collect()));
+    commands.insert_resource(Files(painted.chain(textured).collect()));
 }
 
 type Models<'w> = (Res<'w, Assets<Gltf>>, Res<'w, Assets<GltfNode>>, Res<'w, Assets<GltfMesh>>);
@@ -232,10 +231,11 @@ fn make_looks(
     let make = |&look: &Look| {
         let finished = |copy| soup_of(look, &models, copy).finished(look.is_plant());
         let whole = finished(Copy::Light);
+        // A bridge hangs over the water, and its patch would lie on its road.
+        let patch = if matches!(look, Look::Bridge(_)) { None } else { whole.patch() };
         let has_more = |part| matches!(part, Part::Model(name, _) if light_copy(name).is_some() || dress_of(name).is_some());
         let has_more = look.parts().into_iter().any(has_more);
         let full = has_more.then(|| soup_of(look, &models, Copy::Whole));
-        let patch = whole.patch();
         let [most, most_far] = look.most_from_afar();
         let (spare, spare_far) =
             if look.is_plant() { (Spare::Small, Spare::Curves) } else { (NEARER, FAR) };
