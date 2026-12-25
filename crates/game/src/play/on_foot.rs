@@ -17,6 +17,7 @@ use crate::{
     client::{self, Client},
     footing::Footing,
     ground::Shape,
+    knock::Knocked,
     look::Look,
 };
 
@@ -142,7 +143,7 @@ fn change_seat(
     mut asked: MessageReader<ChangeSeat>,
     shape: Res<Shape>,
     spatial: SpatialQuery,
-    bike: Single<Ridden, OnTheBike>,
+    bike: Single<Ridden, (OnTheBike, Without<Knocked>)>,
     walker: Option<Single<Walker, With<OnFoot>>>,
     sensors: Query<(), With<Sensor>>,
 ) {
