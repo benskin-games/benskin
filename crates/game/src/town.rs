@@ -1,6 +1,8 @@
 //! What stands along the streets: buildings, street lamps, the goods of traders, vehicles, trees,
 //! power poles and the holes of the roads. Only what is around the driver exists. `town_view.rs` shows it.
 
+mod campus;
+
 use avian3d::prelude::*;
 use benskin_sim::{
     breakage::{gives_way, is_loose},
@@ -212,6 +214,8 @@ fn spawn(
             // The way through the gate stays free.
             let solids = match kind {
                 BuildingKind::Veranda => veranda(),
+                BuildingKind::CampusGate => campus::gate(),
+                BuildingKind::MushroomRoofs => campus::benches(),
                 BuildingKind::StationGate => GATE.map(|(x, width)| solid(x, width)).to_vec(),
                 _ => vec![solid(0.0, width)],
             };

@@ -89,6 +89,8 @@ Crates and baskets of fruit have many triangles. Least and Light show a light co
 model. The goods that hold them show the whole model up to 12 m on Medium, 20 m on Strong and 30 m
 on Full. Farther away, a plain body with a heap stands in for each crate and basket.
 
+The buildings of the university also have a light copy, which Least and Light show as their whole model.
+
 People, animals and the bikes of other riders also have a light copy. Least and Light always show it.
 Medium shows it more than 20 m from the camera, and Strong and Full never do.
 

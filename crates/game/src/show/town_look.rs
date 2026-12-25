@@ -85,6 +85,11 @@ impl Look {
             // One of the two rooms in the middle: no tap and no washing in front of it.
             (BuildingKind::Rooms, 0) => &[(0.75, 2.6)],
             (BuildingKind::Rooms, _) => &[(1.21, 2.6)],
+            // Behind the galleries.
+            (BuildingKind::Faculty, _) => &[(3.92, 4.6)],
+            (BuildingKind::LectureHall, 0) => &[(-0.6, 4.2)],
+            (BuildingKind::LectureHall, _) => &[(0.0, 5.2)],
+            (BuildingKind::StudentRooms, _) => &[(-1.4, 4.2)],
             // Under the arches.
             (BuildingKind::TradingHouse, _) => &[(0.0, 3.8)],
             // Through the open gate, past the heap of scrap, into the hut at the back.
@@ -106,7 +111,11 @@ impl Look {
                 | BuildingKind::MarketHall
                 | BuildingKind::StationGate
                 | BuildingKind::WaterTower
-                | BuildingKind::ChiefHall,
+                | BuildingKind::ChiefHall
+                | BuildingKind::NoticeBoard
+                | BuildingKind::CopyShop
+                | BuildingKind::MushroomRoofs
+                | BuildingKind::CampusGate,
                 _,
             ) => &[],
         }
@@ -120,7 +129,7 @@ impl Look {
             BuildingKind::Villa | BuildingKind::Shop | BuildingKind::Display => 4,
             BuildingKind::TwoStorey | BuildingKind::Unfinished => 3,
             BuildingKind::Rooms | BuildingKind::TradingHouse | BuildingKind::StiltHouse => 2,
-            BuildingKind::Terrace | BuildingKind::Stall => 2,
+            BuildingKind::Terrace | BuildingKind::Stall | BuildingKind::LectureHall => 2,
             _ => 1,
         }
     }

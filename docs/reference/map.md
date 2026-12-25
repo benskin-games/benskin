@@ -35,10 +35,23 @@ leave it. In the east the ring is good asphalt. In the west it is a track of ear
 | Bus station | The painted gate. A bike can ride through it |
 | Housing estate | The water tower |
 | Lowland | The hall of the chief, where the track from the north arrives |
+| University | The faculty, with its arches. Its gate stands beside the boulevard, and a bike can ride through it to the lawn |
 
 `Map::first_streets` counts the streets of the first three quarters. Their houses are placed first,
 as if the rest did not exist. So a new street outside never moves a house that players know. It only
 removes the ones in its way.
+
+## The university
+
+`crates/sim/src/layout/quarters/campus.rs` draws it, on `x` from -510 to -190 and `z` from -960 to -680.
+
+| Street | Quality | What stands there |
+|---|---|---|
+| Avenue, from the boulevard to the faculty | 0.5 | Lawns, trees and a lecture hall |
+| West side of the ring | 0.5 | Lecture halls between lawns |
+| East side of the ring | 0.5 | Student rooms, copy shops, kitchens and bars, close to each other |
+| Earth lane across the lawns | 0.1 | Nobody. It is much shorter than both sides of the ring |
+| Track to the west, from the ring | 0.15 | Almost nobody |
 
 ## The centre
 
@@ -109,6 +122,8 @@ stand close and a villa takes more room. Every building looks at its street.
 | Rows of rooms to rent | Among the houses, most of them in the old quarter |
 | Scrapyards | On the quiet streets and beside the road out |
 | Houses on stilts | In the lowland |
+| Lecture halls, boards with notices, round roofs with benches | At the university, far from each other |
+| Student rooms, copy shops | In the east of the university, close to each other |
 | Washing on a line, pots on a fire | Beside one house in three, and in front of one kitchen in two |
 | Painted signs | Beside the front of what they speak of: the rows of rooms to rent, the scrapyards, one kitchen in two, and one unfinished house in two. An arrow shows where each street of the traders begins. None takes the ground of a police check |
 | Stones that count the way | Beside the road out, every 60 metres |
@@ -130,6 +145,7 @@ Some kinds have several looks on the same ground. The `variant` of the building 
 | `Rooms` | Two rows of rooms |
 | `StiltHouse` | Two wooden houses on stilts |
 | `TradingHouse` | Two old trading houses |
+| `LectureHall` | Two lecture halls with a gallery |
 | `Unfinished` | Empty frame, or one of two unfinished houses where people live on the ground floor |
 
 A parked vehicle has the paint of its model or one of its coats: another texture for the same mesh.

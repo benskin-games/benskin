@@ -23,6 +23,10 @@ pub enum Life {
     Station,
     /// A housing estate: villas side by side.
     Estate,
+    /// The university: lecture halls far from each other, between lawns and large trees.
+    Campus,
+    /// Beside the university: rooms for students, and what they eat and copy.
+    Students,
     /// Low wet ground: houses on posts, among banana plants.
     Lowland,
     /// Almost nobody.
@@ -36,8 +40,9 @@ impl Life {
     pub(super) fn density(self) -> f32 {
         match self {
             Self::Axis | Self::Trade => 0.95,
-            Self::Station | Self::Estate => 0.85,
+            Self::Station | Self::Estate | Self::Students => 0.85,
             Self::Lowland => 0.6,
+            Self::Campus => 0.7,
             Self::OldHomes | Self::Homes => 0.8,
             Self::Avenue => 0.7,
             Self::NewHomes => 0.6,
@@ -50,7 +55,8 @@ impl Life {
     pub(super) fn gap(self) -> (f32, f32) {
         match self {
             Self::Axis | Self::Trade => (PASSAGE, 4.5),
-            Self::Station | Self::Estate => (3.0, 7.0),
+            Self::Station | Self::Estate | Self::Students => (3.0, 7.0),
+            Self::Campus => (14.0, 34.0),
             Self::Lowland => (4.0, 11.0),
             Self::OldHomes => (PASSAGE, 7.0),
             Self::Homes | Self::Avenue => (3.0, 8.0),
@@ -65,6 +71,8 @@ impl Life {
             Self::Axis | Self::Avenue | Self::Trade | Self::Station => 0.25,
             Self::Estate => 0.4,
             Self::Lowland => 0.7,
+            Self::Campus => 0.8,
+            Self::Students => 0.35,
             Self::NewHomes => 0.18,
             Self::OldHomes => 0.3,
             Self::Homes | Self::OpenRoad => 0.55,
@@ -74,8 +82,9 @@ impl Life {
 
     pub(super) fn build(self, rng: &mut Rng) -> BuildingKind {
         use BuildingKind::{
-            Bank, Bar, Callbox, GlassOffice, House, Kitchen, Rooms, Scrapyard, Shop, Stall,
-            StiltHouse, TallBuilding, TradingHouse, TwoStorey, Unfinished, Villa,
+            Bank, Bar, Callbox, CopyShop, GlassOffice, House, Kitchen, LectureHall, MushroomRoofs,
+            Rooms, Scrapyard, Shop, Stall, StiltHouse, StudentRooms, TallBuilding, TradingHouse,
+            TwoStorey, Unfinished, Villa,
         };
         // Out of 20 lots, how many have each kind.
         let shares: &[(BuildingKind, u8)] = match self {
@@ -140,6 +149,16 @@ impl Life {
                 (TradingHouse, 1),
             ],
             Self::Estate => &[(Villa, 11), (TwoStorey, 5), (House, 1), (Shop, 1), (Unfinished, 2)],
+            Self::Campus => &[(LectureHall, 11), (MushroomRoofs, 5), (CopyShop, 4)],
+            Self::Students => &[
+                (StudentRooms, 5),
+                (CopyShop, 4),
+                (Kitchen, 3),
+                (Shop, 3),
+                (Bar, 2),
+                (Callbox, 1),
+                (Rooms, 2),
+            ],
             Self::Lowland => {
                 &[(StiltHouse, 11), (House, 4), (Kitchen, 2), (Shop, 1), (Bar, 1), (Rooms, 1)]
             }
@@ -179,6 +198,8 @@ impl Life {
             Self::Trade => (0.8, &[Minibus, Tricycle, Truck, Taxi, Pickup]),
             Self::Station => (0.95, &[Minibus, Bus, Minibus, StationWagon, Taxi, Minibus]),
             Self::Estate => (0.5, &[Suv, Car, Suv, Pickup]),
+            Self::Campus => (0.35, &[Car, Hatchback, Taxi, Suv, Bus]),
+            Self::Students => (0.5, &[Taxi, Hatchback, Taxi, Minibus]),
             Self::Lowland => (0.12, &[Tricycle, Car]),
             Self::Quiet => (0.2, &[Car, Truck, Pickup, DumpTruck]),
             Self::OpenRoad => (0.3, &[StationWagon, Truck, Minibus, Tanker, Taxi, DumpTruck]),
@@ -191,6 +212,8 @@ impl Life {
         use ObjectKind::{BananaPlant, Bush, LargeTree, Palm, SmallTree};
         let kinds: &[ObjectKind] = match self {
             Self::Axis | Self::Avenue | Self::Trade | Self::Station => &[SmallTree, Bush, Palm],
+            Self::Campus => &[LargeTree, SmallTree, LargeTree, Palm, Bush],
+            Self::Students => &[SmallTree, Bush, Palm, BananaPlant],
             Self::Lowland => &[BananaPlant, Palm, Bush, BananaPlant, LargeTree],
             Self::NewHomes | Self::Estate => &[SmallTree, Bush, Palm, SmallTree],
             Self::Homes | Self::OldHomes => &[BananaPlant, SmallTree, LargeTree, Bush, Palm],

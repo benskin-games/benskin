@@ -117,7 +117,7 @@ impl Ways {
 
 /// Whether people can go between what stands there.
 fn is_open(kind: BuildingKind) -> bool {
-    matches!(kind, BuildingKind::Terrace | BuildingKind::Display)
+    matches!(kind, BuildingKind::Terrace | BuildingKind::Display | BuildingKind::NoticeBoard)
 }
 
 /// Someone on their way to a door.
@@ -168,9 +168,12 @@ mod tests {
 
     /// A door in the middle of each building where people live or work.
     fn ways(map: &Map) -> (Ways, Vec<Building>) {
-        use BuildingKind::{Bank, Bar, House, Shop, TallBuilding, TwoStorey, Villa};
+        use BuildingKind::{
+            Bank, Bar, House, LectureHall, Shop, StudentRooms, TallBuilding, TwoStorey, Villa,
+        };
         let has_a_door = |it: &Building| {
             matches!(it.kind, House | Villa | Shop | Bar | Bank | TwoStorey | TallBuilding)
+                || matches!(it.kind, LectureHall | StudentRooms)
         };
         let homes: Vec<_> = map.buildings().into_iter().filter(has_a_door).collect();
         let doors = homes.iter().filter_map(|it| Door::of(it, &[(0.0, 2.5)])).collect();

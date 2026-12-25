@@ -143,6 +143,18 @@ fn building(kind: BuildingKind, edition: u8) -> Vec<Part> {
         (BuildingKind::StationGate, _) => vec![model("building-station-gate")],
         (BuildingKind::WaterTower, _) => vec![model("building-water-tower")],
         (BuildingKind::ChiefHall, _) => vec![model("building-chief-hall")],
+        (BuildingKind::Faculty, _) => vec![model("building-faculty")],
+        (BuildingKind::LectureHall, 0) => vec![model("building-lecture-hall")],
+        // A little larger, so that it fills the same ground.
+        (BuildingKind::LectureHall, _) => {
+            let larger = Transform::from_scale(Vec3::splat(1.1));
+            vec![Part::Model("building-lecture-hall-2", larger)]
+        }
+        (BuildingKind::NoticeBoard, _) => vec![model("prop-notice-board")],
+        (BuildingKind::StudentRooms, _) => vec![model("building-student-rooms")],
+        (BuildingKind::CopyShop, _) => vec![model("building-copy-shop")],
+        (BuildingKind::MushroomRoofs, _) => vec![model("building-mushroom-roofs")],
+        (BuildingKind::CampusGate, _) => vec![model("building-campus-gate")],
         (BuildingKind::PoliceHut, _) => vec![model("building-police-hut")],
         (BuildingKind::Terrace, 0) => {
             let mut parts = vec![

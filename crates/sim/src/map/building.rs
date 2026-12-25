@@ -63,11 +63,25 @@ pub enum BuildingKind {
     WaterTower,
     /// The hall of a chief, under a high roof of straw.
     ChiefHall,
+    /// The faculty of the university, with its red tower and its clock.
+    Faculty,
+    /// A lecture hall, between lawns.
+    LectureHall,
+    /// The board in front of a lecture hall, with the marks and the rooms.
+    NoticeBoard,
+    /// Rooms to rent for students, on three floors.
+    StudentRooms,
+    /// A hut where students pay for copies.
+    CopyShop,
+    /// Round concrete roofs on one foot, where students sit in the shade.
+    MushroomRoofs,
+    /// The gate of the university, wide enough for two cars.
+    CampusGate,
 }
 
 impl BuildingKind {
     /// Every kind.
-    pub const ALL: [Self; 27] = [
+    pub const ALL: [Self; 34] = [
         Self::House,
         Self::Villa,
         Self::Kitchen,
@@ -95,6 +109,13 @@ impl BuildingKind {
         Self::StationGate,
         Self::WaterTower,
         Self::ChiefHall,
+        Self::Faculty,
+        Self::LectureHall,
+        Self::NoticeBoard,
+        Self::StudentRooms,
+        Self::CopyShop,
+        Self::MushroomRoofs,
+        Self::CampusGate,
     ];
 
     /// Its size along the street, across it, and its height, in metres: that of its model.
@@ -128,6 +149,13 @@ impl BuildingKind {
             Self::StationGate => (15.6, 2.9, 18.4),
             Self::WaterTower => (10.6, 10.5, 25.2),
             Self::ChiefHall => (13.0, 13.0, 15.0),
+            Self::Faculty => (32.3, 13.0, 22.4),
+            Self::LectureHall => (26.7, 16.5, 7.8),
+            Self::NoticeBoard => (3.6, 1.2, 2.7),
+            Self::StudentRooms => (21.5, 9.4, 12.7),
+            Self::CopyShop => (4.6, 4.4, 3.6),
+            Self::MushroomRoofs => (11.2, 11.2, 4.0),
+            Self::CampusGate => (25.5, 5.8, 10.0),
         }
     }
 
@@ -136,6 +164,7 @@ impl BuildingKind {
         match self {
             Self::Bar => Some(Self::Terrace),
             Self::Shop => Some(Self::Display),
+            Self::LectureHall => Some(Self::NoticeBoard),
             _ => None,
         }
     }

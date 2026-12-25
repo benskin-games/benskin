@@ -224,12 +224,13 @@ fn traders_make_only_their_own_streets_narrow() {
 fn each_neighbourhood_around_the_centre_has_its_landmark() {
     let map = map();
     let buildings = map.buildings();
-    use BuildingKind::{ChiefHall, MarketHall, StationGate, WaterTower};
+    use BuildingKind::{ChiefHall, Faculty, MarketHall, StationGate, WaterTower};
     for (place, landmark) in [
         (PlaceKind::Market, MarketHall),
         (PlaceKind::BusStation, StationGate),
         (PlaceKind::HousingEstate, WaterTower),
         (PlaceKind::Lowland, ChiefHall),
+        (PlaceKind::University, Faculty),
     ] {
         let place = map.places.iter().find(|it| it.kind == place).unwrap();
         let mut found = buildings.iter().filter(|it| it.kind == landmark);
