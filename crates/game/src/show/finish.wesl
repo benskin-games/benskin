@@ -83,6 +83,10 @@ struct Place {
 // One photo: how light it is, around 1, its height from 0 to 1, and how much it falls to the right
 // and up.
 fn photo(layer: i32, wide: f32, it: Place) -> vec4<f32> {
+    // Until the photos are there, the surface is smooth.
+    if textureDimensions(photos).x < 2u {
+        return vec4(1.0, 0.5, 0.0, 0.0);
+    }
     let turn = vec2(1.0, -1.0) / wide;
     let texel = textureSampleGrad(photos, photo_sampler, it.at * turn, layer, it.right * turn, it.down * turn);
     let leans = (texel.ba - 0.5) * 2.0;
@@ -346,5 +350,7 @@ fn fragment(in: VertexOutput, @builtin(front_facing) is_front: bool) -> Fragment
     var out: FragmentOutput;
     out.color = apply_pbr_lighting(pbr_input);
     out.color = main_pass_post_lighting_processing(pbr_input, out.color);
+    // Until here, the opacity said what the triangle is made of.
+    out.color.a = 1.0;
     return out;
 }
