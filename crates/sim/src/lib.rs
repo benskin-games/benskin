@@ -30,6 +30,7 @@ pub mod parts;
 pub mod passenger;
 pub mod power;
 pub mod quality;
+pub mod reaction;
 pub mod region;
 pub mod relief;
 pub mod riding;
