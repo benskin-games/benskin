@@ -99,6 +99,11 @@ impl Models<'_> {
         })
     }
 
+    /// What its material is named.
+    pub(super) fn named(&self, file: &Handle<Gltf>) -> Option<&str> {
+        self.scenes.get(file)?.named_materials.keys().next().map(AsRef::as_ref)
+    }
+
     /// How its surfaces look: their colours, and which of them shine.
     pub(super) fn paint_of(&self, file: &Handle<Gltf>) -> Option<StandardMaterial> {
         let (_, own) = self.single(file)?;

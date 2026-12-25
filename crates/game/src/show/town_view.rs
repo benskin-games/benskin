@@ -1,6 +1,7 @@
 //! Shows the town with its models. Each thing has three looks, from its whole model down to its
 //! largest parts, and shows one of them by its distance. Their colours are in their corners, so
-//! they all share one material and no texture. Only a vehicle has a texture, except from far.
+//! they all share one material and no texture. Only a vehicle has a texture, except from far,
+//! and so does any look with `Look::textured`.
 //!
 //! The far looks of what people built are always there, joined into a few large meshes: a draw call
 //! for each kind of house would be too many. The parts of a far look are also in the nearer looks,
@@ -46,6 +47,7 @@ mod memory;
 mod mipmaps;
 mod near;
 mod parts;
+mod pictures;
 mod ranges;
 mod veil;
 
@@ -78,6 +80,7 @@ impl Plugin for TownViewPlugin {
             .init_resource::<FarTowns>()
             .init_resource::<Better>()
             .init_resource::<Veil>()
+            .init_resource::<pictures::Pictures>()
             .add_plugins((FinishPlugin, PatchPlugin))
             .on_each_map(MapStage::Now, || (loading::list, veil::close))
             .add_systems(
@@ -86,7 +89,8 @@ impl Plugin for TownViewPlugin {
                     (veil::share_the_frame, beyond::know, loading::ask, loading::read).chain(),
                     // The far town comes first: the models near the player wait for it.
                     (far::join, loading::take).chain(),
-                    (mipmaps::shrink, mipmaps::show).run_if(resource_exists::<Assets<Image>>),
+                    (pictures::load, mipmaps::shrink, mipmaps::show)
+                        .run_if(resource_exists::<Assets<Image>>),
                     name_the_looks,
                     undress.run_if(resource_changed::<Looks>.or_else(quality_changed)),
                     dress,
