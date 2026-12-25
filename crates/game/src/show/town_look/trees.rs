@@ -1,4 +1,4 @@
-//! The kinds of trees that take the place of the plain ones, from a level with shadows up. The light
+//! The kinds of trees and plants that take the place of the plain ones, from a level with shadows up. The light
 //! levels keep one model for each kind of object: each other model costs a draw call.
 
 use benskin_sim::{map::ObjectKind, quality::Level};
@@ -6,7 +6,7 @@ use bevy::prelude::*;
 
 use super::{Look, Part, models::at};
 
-/// A tree that people of the town know by its name.
+/// A tree or a plant that people of the town know by its name.
 #[derive(Debug, Clone, Copy, PartialEq, Eq, Hash)]
 pub enum Tree {
     /// A wide dark crown, with fruit.
@@ -23,11 +23,21 @@ pub enum Tree {
     Eucalyptus,
     /// A palm that leans.
     Coconut,
+    /// A palm whose leaves stand like a fan.
+    Traveller,
+    /// High canes.
+    Bamboo,
+    /// A small field of maize.
+    Maize,
+    /// A palm without a trunk, for wine and for roofs.
+    Raffia,
+    /// Large leaves over roots that people eat.
+    Cocoyam,
 }
 
 impl Tree {
     /// Every one of them.
-    pub(super) const ALL: [Self; 7] = [
+    pub(super) const ALL: [Self; 12] = [
         Self::Mango,
         Self::Almond,
         Self::Flamboyant,
@@ -35,14 +45,21 @@ impl Tree {
         Self::Papaya,
         Self::Eucalyptus,
         Self::Coconut,
+        Self::Traveller,
+        Self::Bamboo,
+        Self::Maize,
+        Self::Raffia,
+        Self::Cocoyam,
     ];
 
-    /// The plain tree in whose place it stands.
+    /// The plain tree or plant in whose place it stands.
     pub(super) fn kind(self) -> ObjectKind {
         match self {
             Self::Mango | Self::Almond | Self::Flamboyant => ObjectKind::LargeTree,
             Self::Ashoka | Self::Papaya | Self::Eucalyptus => ObjectKind::SmallTree,
-            Self::Coconut => ObjectKind::Palm,
+            Self::Coconut | Self::Traveller => ObjectKind::Palm,
+            Self::Bamboo | Self::Maize | Self::Raffia => ObjectKind::BananaPlant,
+            Self::Cocoyam => ObjectKind::Bush,
         }
     }
 
@@ -56,6 +73,11 @@ impl Tree {
             Self::Eucalyptus => at("prop-tree-eucalyptus", 0.2, 0.2, 0.0),
             // It leans, and its foot is not in the middle of the model.
             Self::Coconut => at("prop-tree-coconut", 2.07, 0.0, 0.0),
+            Self::Traveller => at("prop-plant-traveller", 0.0, 0.0, 0.0),
+            Self::Bamboo => at("prop-plant-bamboo", 0.0, 0.0, 0.0),
+            Self::Maize => at("prop-plant-maize", 0.0, 0.0, 0.0),
+            Self::Raffia => at("prop-plant-raffia", 0.0, 0.0, 0.0),
+            Self::Cocoyam => at("prop-plant-cocoyam", 0.0, 0.0, 0.0),
         }
     }
 }

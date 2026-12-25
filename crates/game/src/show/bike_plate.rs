@@ -73,6 +73,11 @@ fn cell(part: Part) -> u8 {
         Part::Mudguard => 3,
         Part::Seat => 4,
         Part::Mirror => 5,
+        Part::Engine => 6,
+        Part::Chain => 7,
+        Part::Brakes => 8,
+        Part::Shocks => 9,
+        Part::TailLamp => 10,
     }
 }
 
