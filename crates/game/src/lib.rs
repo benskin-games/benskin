@@ -32,7 +32,7 @@ pub use play::games;
 // The modules that moved keep their names here.
 pub use play::{
     bike, bindings, bumps, busy, cars, chase, client, crossing, daylight, deep_water, edge, ground,
-    hazard, headlamp, knock, look, on_foot, parts, pieces, police, rides, rivals, runaway,
+    hazard, headlamp, knock, look, on_foot, parts, pieces, police, power, rides, rivals, runaway,
     second_client, soak, speech, stir, strangers, street, theft, touch, trunks, watering, weather,
 };
 pub(crate) use play::{footing, standing, work};
@@ -43,7 +43,7 @@ pub(crate) use show::{
     vehicle_look, wall_photos, water, waves, wet,
 };
 pub use show::{
-    bike_joined, bike_view, bumps_view, camera, cars_view, chase_view, coats, counter_page,
+    bike_joined, bike_view, bumps_view, cables, camera, cars_view, chase_view, coats, counter_page,
     crossing_view, cut, dashboard, driver_view, finish, first_start, forest_view, hud, kit_view,
     lamp_button, lamps, mini_map, money_plate, officers, on_foot_view, parts_view, passenger_view,
     pedestrians, photo, police_view, props, puffs, purse_view, quality, rider_models, riders_fall,
@@ -63,6 +63,7 @@ pub(crate) enum Builds {
     Ground,
     Edge,
     Street,
+    Power,
     Kiosk,
     Workshop,
     Bench,
@@ -74,8 +75,9 @@ pub struct SimulationPlugin;
 
 impl Plugin for SimulationPlugin {
     fn build(&self, app: &mut App) {
-        use Builds::{Bench, Bike, Edge, Ground, Kiosk, Street, Workshop};
-        app.configure_sets(Startup, (Ground, Edge, Street, Kiosk, Workshop, Bench, Bike).chain());
+        use Builds::{Bench, Bike, Edge, Ground, Kiosk, Power, Street, Workshop};
+        let order = (Ground, Edge, Street, Power, Kiosk, Workshop, Bench, Bike);
+        app.configure_sets(Startup, order.chain());
         app.add_plugins((
             // One call takes 15 plugins at most.
             (PhysicsPlugins::default(), play::places::PlacesPlugin, bike::BikePlugin),
@@ -89,7 +91,7 @@ impl Plugin for SimulationPlugin {
             purse::PursePlugin,
             (rides::RidesPlugin, second_client::SecondClientPlugin),
             runaway::RunawayPlugin,
-            street::StreetPlugin,
+            (street::StreetPlugin, power::PowerPlugin),
             town::TownPlugin,
             way_home::WayHomePlugin,
             weather::WeatherPlugin,
@@ -138,7 +140,7 @@ pub fn add_game_plugins(app: &mut App, store: impl ports::TextStore) {
             driver_view::DriverViewPlugin,
             town_view::TownViewPlugin,
             (cars::CarsPlugin, cars_view::CarsViewPlugin, coats::CoatsPlugin),
-            (weeds::WeedsPlugin, forest_view::ForestViewPlugin),
+            (weeds::WeedsPlugin, forest_view::ForestViewPlugin, cables::CablesPlugin),
             passenger_view::PassengerViewPlugin,
             (chase::ChasePlugin, chase_view::ChaseViewPlugin),
         ),

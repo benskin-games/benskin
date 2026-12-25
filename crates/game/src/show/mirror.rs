@@ -249,7 +249,7 @@ fn is_worth_it(size: f32, distance: f32) -> bool {
 /// Whether it is a copy for the water, and whether it is a part of the town seen from far.
 type Kinds = (Has<WaterCopy>, Has<FarTown>);
 
-/// Each thing in the water costs its triangles a second time, so small things stay out of it, and
+/// Each thing in a mirror costs its triangles a second time, so small things stay out of it, and
 /// things that have a simple copy too. The camera that looks around sits inside the player.
 fn save_triangles(
     mut small: Query<(&GlobalTransform, &mut VisibleEntities, Has<LooksAround>), Small>,
