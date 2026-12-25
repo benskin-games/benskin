@@ -12,9 +12,11 @@ use benskin::{
     on_foot::{ChangeSeat, HEIGHT, OnFoot},
     parts::Damage,
     purse::{KIOSK, Purse},
+    riders::{RidersPlugin, Traffic, Waving},
     theft::{BikeStand, Guard, Lent, News, StolenBike, TheftPlugin, Thief, Waits, What},
 };
 use benskin_sim::{
+    comfort::Mood,
     parts::{Broken, Part},
     relief::Relief,
     riding::TOP_SPEED,
@@ -43,8 +45,15 @@ struct Street(App);
 
 impl Street {
     fn new() -> Self {
+        Self::with(Traffic::EMPTY)
+    }
+
+    /// With these people around.
+    fn with(traffic: Traffic) -> Self {
         let mut app = App::new();
-        app.add_plugins((MinimalPlugins, TransformPlugin, SimulationPlugin, TheftPlugin))
+        app.add_plugins((MinimalPlugins, TransformPlugin, SimulationPlugin))
+            .add_plugins((RidersPlugin, TheftPlugin))
+            .insert_resource(traffic)
             .insert_resource(TimeUpdateStrategy::ManualDuration(Duration::from_micros(15_625)))
             .insert_resource(Shape(Relief::flat()))
             .init_resource::<Heard>()
@@ -65,10 +74,13 @@ impl Street {
 
     /// The client gets off, the driver goes this far away, and a thief comes at once.
     fn left(metres: f32, colleague: f32) -> Self {
-        let mut street = Self::new();
-        street.lose_the_client();
-        street.put_the_driver(Vec3::new(4.0, HEIGHT / 2.0, metres)).comes(false, colleague);
-        street
+        Self::new().leave(metres, colleague)
+    }
+
+    fn leave(mut self, metres: f32, colleague: f32) -> Self {
+        self.lose_the_client();
+        self.put_the_driver(Vec3::new(4.0, HEIGHT / 2.0, metres)).comes(false, colleague);
+        self
     }
 
     fn lose_the_client(&mut self) -> &mut Self {
@@ -219,6 +231,57 @@ fn nobody_steals_a_bike_with_a_client_on_it() {
     let mut street = Street::new();
     street.put_the_driver(Vec3::new(4.0, HEIGHT / 2.0, 30.0)).comes(false, NO_HELP).wait(20.0);
     assert!(street.heard().is_empty());
+}
+
+/// How each client on the bike feels.
+fn moods(street: &mut Street) -> Vec<Mood> {
+    let world = street.0.world_mut();
+    world.query::<&Client>().iter(world).map(Client::mood).collect()
+}
+
+#[test]
+fn two_clients_guard_the_bike_until_the_last_one_leaves() {
+    let mut street = Street::new();
+    let world = street.0.world_mut();
+    let bike = world.query_filtered::<Entity, With<Bike>>().single(world).ok();
+    let Some(bike) = bike else { unreachable!("no bike") };
+    let second = world.spawn((Client::default(), Transform::default(), ChildOf(bike))).id();
+    street.put_the_driver(Vec3::new(4.0, HEIGHT / 2.0, 30.0)).comes(false, NO_HELP).wait(35.0);
+    assert_eq!(moods(&mut street), [Mood::Worried; 2], "both wait for the driver");
+    assert!(street.heard().is_empty());
+
+    street.0.world_mut().entity_mut(second).despawn();
+    street.wait(CLUE + 1.0);
+    assert!(street.heard().is_empty(), "one client still sits there");
+
+    for _ in 0..60 {
+        if street.count::<Client>() == 0 {
+            break;
+        }
+        assert!(street.heard().is_empty());
+        street.wait(5.0);
+    }
+    assert_eq!(street.count::<Client>(), 0, "nobody waits forever");
+    street.wait(CLUE + NOISE + 5.0);
+    assert!(street.heard().contains(&What::RodeOff));
+}
+
+#[test]
+fn nobody_gets_on_while_the_driver_chases_the_thief() {
+    let mut street = Street::with(Traffic { clients: 1, ..Traffic::EMPTY }).leave(30.0, HELP);
+    street.wait(CLUE + NOISE + 1.0);
+    let meets_someone = |street: &mut Street| {
+        let Some(bike) = street.place::<Bike>() else { unreachable!("no bike") };
+        let world = street.0.world_mut();
+        let mut waves = world.query_filtered::<&mut Transform, With<Waving>>();
+        waves.iter_mut(world).for_each(|mut it| it.translation = bike + Vec3::X * 2.0);
+        street.wait(1.0);
+        street.count::<Client>()
+    };
+    assert_eq!(meets_someone(&mut street), 0);
+    assert_eq!(street.heard().last(), Some(&What::RodeOff), "the chase still goes on");
+    street.wait(tariffs().time.chase as f32);
+    assert_eq!(meets_someone(&mut street), 1);
 }
 
 #[test]

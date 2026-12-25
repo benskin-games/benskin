@@ -29,8 +29,8 @@ pub mod way_home;
 pub(crate) use play::work;
 pub use play::{
     bike, bindings, bumps, busy, cars, chase, client, crossing, daylight, edge, ground, hazard,
-    headlamp, look, on_foot, parts, pieces, police, rides, runaway, soak, speech, stir, street,
-    theft, touch, watering, weather,
+    headlamp, look, on_foot, parts, pieces, police, rides, runaway, second_client, soak, speech,
+    stir, street, theft, touch, watering, weather,
 };
 pub use show::{
     bike_joined, bike_view, bumps_view, camera, cars_view, chase_view, clouds, coats, counter_page,
@@ -78,7 +78,7 @@ impl Plugin for SimulationPlugin {
             (parts::PartsPlugin, counter::CounterPlugin),
             props::PropsPlugin,
             purse::PursePlugin,
-            rides::RidesPlugin,
+            (rides::RidesPlugin, second_client::SecondClientPlugin),
             runaway::RunawayPlugin,
             street::StreetPlugin,
             town::TownPlugin,

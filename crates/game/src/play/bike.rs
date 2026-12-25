@@ -2,11 +2,12 @@
 
 use avian3d::prelude::*;
 use benskin_sim::{
-    contact::Wobble, crash::Obstacle, hazard, riding::Handling, shop::Kit, weather::Weather,
+    contact::Wobble, crash::Obstacle, hazard, pair, riding::Handling, shop::Kit, weather::Weather,
 };
 use bevy::prelude::*;
 
 use crate::{
+    client::Client,
     ground::Shape,
     hazard::Puddle,
     headlamp::HeadlampSwitch,
@@ -203,7 +204,9 @@ pub(crate) fn drive(
     time: Res<Time>,
     mut bikes: Query<Ridden, WithPhysics>,
     puddles: Query<&CollidingEntities, With<Puddle>>,
+    clients: Query<(), With<Client>>,
 ) {
+    let load = pair::braking(clients.iter().count());
     let seconds = time.delta_secs();
     for (
         bike,
@@ -227,7 +230,9 @@ pub(crate) fn drive(
         let current = velocity.dot(forward);
         let ride = match asked {
             Some(_) => Handling::OTHERS,
-            None => feel.with(fitted.copied().unwrap_or_default(), day.weather()),
+            None => {
+                feel.with(fitted.copied().unwrap_or_default(), day.weather()).with_braking(load)
+            }
         };
         let speed = match asked {
             Some(asked) => ride.speed_towards(current, asked.speed, asked.brakes, seconds),

@@ -15,6 +15,7 @@ use crate::{
     riders::Waving,
     runaway::{Flees, Runner},
     runaway_view::{lean, leans},
+    second_client::Seat,
     walking::{
         CATCH_BREATH, DrawnNear, Going, Model, Models, RIDE, Shown, StandIn, Standing, looking,
     },
@@ -190,15 +191,15 @@ fn leave_the_box(mut commands: Commands, clients: Query<Entity, StillABox>) {
 fn sit(
     time: Res<Time<Fixed>>,
     bikes: Query<&Moving>,
-    clients: Query<(&Sits, &Transform, &ChildOf)>,
+    clients: Query<(&Sits, &Seat, &Transform, &ChildOf)>,
     mut models: Query<&mut Transform, Without<Sits>>,
     mut players: Query<&mut AnimationPlayer>,
 ) {
-    for (sits, client, bike) in &clients {
+    for (sits, seat, client, bike) in &clients {
         let (Some(body), Ok(moving)) = (&sits.0, bikes.get(bike.parent())) else { continue };
         let pose = moving.shown(time.overstep_fraction());
         // They look towards `+z` in their file, and the bike towards `-z`.
-        let seat = Transform::from_xyz(0.0, pose.hop, BEHIND - BETWEEN_THE_AXLES)
+        let seat = Transform::from_xyz(0.0, pose.hop, BEHIND + seat.behind() - BETWEEN_THE_AXLES)
             .with_rotation(Quat::from_rotation_y(PI));
         if let Ok(mut model) = models.get_mut(body.model) {
             let on_the_bike = pose.look() * seat;

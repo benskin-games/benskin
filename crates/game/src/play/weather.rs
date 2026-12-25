@@ -3,6 +3,7 @@
 use avian3d::prelude::ColliderDisabled;
 use benskin_sim::{
     hazard::{Source, water_below_rim, wetness_in_a_hole},
+    pair,
     relief::Hole,
     tariffs::Tariffs,
     weather::{Sky, Weather},
@@ -203,7 +204,8 @@ pub(crate) fn fill_puddles(
     }
 }
 
-/// The weather reaches every client who is not under an umbrella. A torn seat reaches them all.
+/// The weather reaches every client who is not under an umbrella. A torn seat reaches them all, and
+/// so does a seat for two.
 fn tire_clients(
     day: Res<Day>,
     bike: Single<(&Damage, &Fitted), With<Bike>>,
@@ -211,7 +213,9 @@ fn tire_clients(
 ) {
     let (damage, fitted) = *bike;
     let weather = day.weather();
-    let share = weather.patience(fitted.0.shelters_from(weather)) * damage.0.patience();
+    let share = weather.patience(fitted.0.shelters_from(weather))
+        * damage.0.patience()
+        * pair::patience(clients.iter().count());
     for mut client in &mut clients {
         client.set_patience(share);
     }

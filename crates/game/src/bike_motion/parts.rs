@@ -7,6 +7,7 @@ use crate::{
     bike,
     bike_view::{BikeLook, HasParts, Seated},
     client::{self, Client},
+    second_client::Seat,
 };
 
 /// A part that moves, of the model or of the boxes.
@@ -64,12 +65,12 @@ pub(super) fn find_the_parts(
     }
 }
 
-pub(super) fn seat_the_clients(
-    mut commands: Commands,
-    clients: Query<(Entity, &Transform), Added<Client>>,
-) {
-    for (client, place) in &clients {
-        let seat = place.translation + Vec3::Y * (bike::SIZE.y - client::SIZE.y) / 2.0;
+/// Someone who just got on, or who moved on the seat.
+type Squeezed = (With<Client>, Changed<Seat>);
+
+pub(super) fn seat_the_clients(mut commands: Commands, clients: Query<(Entity, &Seat), Squeezed>) {
+    for (client, seat) in &clients {
+        let seat = seat.middle() + Vec3::Y * (bike::SIZE.y - client::SIZE.y) / 2.0;
         commands.entity(client).insert(Seated { seat, height: client::SIZE.y });
     }
 }
