@@ -20,11 +20,12 @@ pub mod purse;
 pub mod riders;
 pub mod savings;
 pub mod show;
-pub mod store;
 pub mod town;
 pub mod wares;
 pub mod way_home;
 pub mod yards;
+
+pub use play::games;
 
 // The modules that moved keep their names here.
 pub use play::{
@@ -43,9 +44,12 @@ pub use show::{
     walking, watering_view, weeds, yards_view,
 };
 pub(crate) use show::{
-    bounce, dome, glow, ground_look, mirror, mirror_copies, patch, round, shade, shore, smooth,
-    soil_look, soup, tumble, ui, vehicle_look, water, waves, wet,
+    bounce, dome, glow, ground_look, ground_photos, mirror, mirror_copies, patch, round, shade,
+    shore, smooth, soil_look, soup, tumble, ui, vehicle_look, water, waves, wet,
 };
+
+pub use play::turbo;
+pub use show::turbo_button;
 
 /// What gives the world its solid things at the start, in this order. The physics adds up its forces
 /// in the order in which they came, and the last digit of a sum depends on that. Without an order, a
@@ -90,6 +94,7 @@ impl Plugin for SimulationPlugin {
             on_foot::OnFootPlugin,
             busy::BusyPlugin,
             strangers::StrangersPlugin,
+            turbo::TurboPlugin,
         ));
         play::one_thread::run_fixed_step_on_one_thread(app);
     }

@@ -18,10 +18,14 @@ use bevy::{
     log::LogPlugin,
     prelude::*,
     render::{RenderPlugin, settings::WgpuSettings},
+    time::TimeUpdateStrategy,
     winit::WinitPlugin,
 };
 
 const LONGEST_LOAD: Duration = Duration::from_secs(60);
+const FRAME: Duration = Duration::from_micros(16_667);
+/// Two seconds of the game: the bike has landed and its suspension is still.
+const FRAMES_TO_SETTLE: usize = 120;
 
 /// The game once the model of its bike is there, but with no window and no graphics card.
 fn game() -> App {
@@ -48,8 +52,9 @@ fn game() -> App {
         app.update();
         std::thread::sleep(Duration::from_millis(5));
     }
-    // One more frame, to find the parts and to place the wheels.
-    app.update();
+    // From here each frame takes the same time, however busy the computer is.
+    app.insert_resource(TimeUpdateStrategy::ManualDuration(FRAME));
+    (0..FRAMES_TO_SETTLE).for_each(|_| app.update());
     app
 }
 

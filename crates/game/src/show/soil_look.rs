@@ -1,6 +1,6 @@
 //! How each kind of earth looks: dry, packed and soaked, with its stones and its cracks.
 //!
-//! `wet.wesl` draws the ground from these numbers, and from a small picture that says how much of
+//! `ground.wesl` draws the ground from these numbers, and from a small picture that says how much of
 //! each kind lies where. `docs/reference/soils.md` says where the colours come from.
 
 use benskin_sim::{
@@ -16,7 +16,7 @@ const APART: f32 = 6.0;
 /// The light that comes back from the grains of earth in muddy water, whatever their colour.
 const MILKY: Vec3 = Vec3::new(0.34, 0.26, 0.17);
 
-/// The look of one kind of earth. `wet.wesl` reads it: the last number of each colour is a share
+/// The look of one kind of earth. `ground.wesl` reads it: the last number of each colour is a share
 /// from 0 to 1 of something else.
 #[derive(ShaderType, Debug, Clone, Copy, Default, PartialEq)]
 pub(crate) struct Look {

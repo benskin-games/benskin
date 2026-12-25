@@ -27,7 +27,7 @@ use crate::{
     smooth,
     soup::{Soup, Spare},
     town_detail::{Better, Grade, Source, copy_of},
-    town_look::{Look, Part},
+    town_look::{Look, Part, dress_of},
     work::{self, Work},
 };
 
@@ -226,9 +226,9 @@ fn make_looks(
     let make = |&look: &Look| {
         let finished = |copy| soup_of(look, &models, copy).finished(look.is_plant());
         let whole = finished(Copy::Light);
-        let has_copy = |part| matches!(part, Part::Model(name, _) if light_copy(name).is_some());
-        let has_copy = look.parts().into_iter().any(has_copy);
-        let full = has_copy.then(|| soup_of(look, &models, Copy::Whole));
+        let has_more = |part| matches!(part, Part::Model(name, _) if light_copy(name).is_some() || dress_of(name).is_some());
+        let has_more = look.parts().into_iter().any(has_more);
+        let full = has_more.then(|| soup_of(look, &models, Copy::Whole));
         let patch = whole.patch();
         let [most, most_far] = look.most_from_afar();
         let (spare, spare_far) =

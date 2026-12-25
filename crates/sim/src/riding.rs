@@ -2,9 +2,9 @@
 //!
 //! Speeds are in metres per second.
 
-use crate::slip;
+use crate::{slip, turbo};
 
-/// The fastest any bike goes.
+/// The fastest any bike goes without a [turbo](crate::turbo).
 pub const TOP_SPEED: f32 = 14.0;
 /// How fast a bike gains speed, or loses it under the brakes, in metres per second squared.
 pub const ACCELERATION: f32 = 10.0;
@@ -23,9 +23,12 @@ const SPINS: f32 = 0.25;
 /// Hands this fast turn the handlebar at once.
 const AT_ONCE: f32 = 1_000.0;
 
-/// How a bike answers its rider. The top speed is the same for everyone, so nobody cheats.
+/// How a bike answers its rider. Without a turbo, the top speed is the same for everyone, so nobody
+/// cheats.
 #[derive(Debug, Clone, Copy, PartialEq)]
 pub struct Handling {
+    /// The fastest it goes forward, in metres per second.
+    pub top_speed: f32,
     /// How fast a bike that stands still gains speed, in metres per second squared, before the
     /// ground rubs.
     pub acceleration: f32,
@@ -47,6 +50,7 @@ pub struct Handling {
 impl Handling {
     /// How every other rider rides. Their hands plan ahead, so they need no help.
     pub const OTHERS: Self = Self {
+        top_speed: TOP_SPEED,
         acceleration: ACCELERATION,
         last_acceleration: ACCELERATION,
         braking: ACCELERATION,
@@ -81,6 +85,17 @@ impl Handling {
         Self { braking: self.braking * share, ..self }
     }
 
+    /// The same bike with its turbo on.
+    #[must_use]
+    pub fn with_turbo(self) -> Self {
+        Self {
+            top_speed: turbo::TOP_SPEED,
+            acceleration: self.acceleration + turbo::PUSH,
+            last_acceleration: self.last_acceleration + turbo::PUSH,
+            ..self
+        }
+    }
+
     /// The same bike on ground that leaves it only this share of its `grip`: it speeds up, brakes
     /// and rolls out more slowly, and turns wider when it is fast.
     #[must_use]
@@ -102,14 +117,14 @@ impl Handling {
     /// other direction brakes: with less throttle, the bike coasts.
     #[must_use]
     pub fn next_speed(&self, current: f32, throttle: f32, seconds: f32) -> f32 {
-        self.speed_towards(current, throttle * TOP_SPEED, throttle * current < 0.0, seconds)
+        self.speed_towards(current, throttle * self.top_speed, throttle * current < 0.0, seconds)
     }
 
     /// Next forward speed of a bike whose rider wants to go at `target`. Without the brakes, the
     /// bike only coasts down to it.
     #[must_use]
     pub fn speed_towards(&self, current: f32, target: f32, brakes: bool, seconds: f32) -> f32 {
-        let target = target.clamp(-REVERSE * TOP_SPEED, TOP_SPEED);
+        let target = target.clamp(-REVERSE * TOP_SPEED, self.top_speed);
         let slows_down = (target - current) * current < 0.0;
         let rate = match (slows_down, brakes) {
             (false, _) => self.acceleration_at(current),
