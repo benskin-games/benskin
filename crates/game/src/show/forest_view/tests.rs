@@ -1,4 +1,5 @@
 use benskin_sim::{map::Map, region::Region};
+use bevy::ecs::system::RunSystemOnce;
 
 use super::*;
 
@@ -41,4 +42,19 @@ fn a_square_keeps_its_detail_a_little_longer() {
     assert_eq!(detail_at(Level::Medium, until + 1.0, None), Some(far));
     assert_eq!(detail_at(Level::Medium, until + LINGERS + 1.0, Some(near)), Some(far));
     assert_eq!(detail_at(Level::Medium, 1_000.0, Some(far)), None);
+}
+
+#[test]
+fn the_forest_leaves_with_its_map() {
+    let mut world = World::new();
+    world.init_resource::<Squares>();
+    world.insert_resource(Town(Map::of(Region::ForestVillage, 21)));
+    world.run_system_once(prepare).unwrap();
+    assert!(world.contains_resource::<Wood>());
+
+    let gone = world.spawn_empty().id();
+    world.resource_mut::<Squares>().here.insert((0, 0), (gone, Detail::Far));
+    world.insert_resource(Town(Map::of(Region::FirstRoad, 21)));
+    world.run_system_once(prepare).unwrap();
+    assert!(!world.contains_resource::<Wood>() && world.resource::<Squares>().here.is_empty());
 }
