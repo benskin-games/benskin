@@ -5,7 +5,6 @@
 
 use benskin_sim::pair::has_a_free_seat;
 use bevy::prelude::*;
-use fastrand::Rng;
 
 use crate::{
     bike::Bike,
@@ -14,11 +13,10 @@ use crate::{
     riders::Waving,
     rides::{self, Places},
     runaway,
+    seeds::{Behaviour, Seeds, dice_at},
     strangers::OnBoard,
 };
 
-/// The same seed always sends the same people to the same places.
-const SEED: u64 = 198;
 /// Someone who waves shows where they go once the bike is this near, in metres.
 const ASKS_FROM: f32 = 45.0;
 /// They stop asking once it is this far, in metres.
@@ -67,7 +65,7 @@ pub struct SecondClientPlugin;
 
 impl Plugin for SecondClientPlugin {
     fn build(&self, app: &mut App) {
-        app.add_systems(
+        app.init_resource::<Seeds>().add_systems(
             FixedUpdate,
             (share_the_seat, ask).chain().after(rides::get_on).after(runaway::jump_off),
         );
@@ -113,10 +111,9 @@ type RidesAlone = Or<(With<OnBoard>, With<Moves>)>;
 /// A stranger rides alone, and so does someone who moves house: none asks, and nobody asks beside one.
 pub(crate) fn ask(
     mut commands: Commands,
-    places: Res<Places>,
+    (places, seeds): (Res<Places>, Res<Seeds>),
     bike: Single<&Transform, With<Bike>>,
-    seated: Query<(), With<Client>>,
-    alone: Query<(), RidesAlone>,
+    (seated, alone): (Query<(), With<Client>>, Query<(), RidesAlone>),
     waving: Query<WhoAsks, Without<Bike>>,
     mut asked: Local<u64>,
 ) {
@@ -129,7 +126,7 @@ pub(crate) fn ask(
             commands.entity(entity).remove::<Asks>();
         } else if asks.is_none() && listens && waving.waits() && away < ASKS_FROM {
             *asked += 1;
-            let roll = Rng::with_seed(SEED ^ asked.wrapping_mul(0x9E37_79B9_7F4A_7C15)).f32();
+            let roll = dice_at(seeds.of(Behaviour::SecondClients), *asked).f32();
             let from = (place.translation.x, place.translation.z);
             if let Some(to) = places.0.choose(from, roll) {
                 commands.entity(entity).insert(Asks(to.into()));

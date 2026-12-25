@@ -187,9 +187,13 @@ impl Model {
             && !matches!(self, Self::Cat | Self::Duck | Self::Egret | Self::Donkey | Self::Camel)
     }
 
-    /// Its file on this level, among the assets of the game. The light levels show the light copies.
+    /// Its file on this level, among the assets of the game. The light levels show the light copies, and
+    /// the strong ones every small part of the police car.
     #[must_use]
     pub fn file_on(self, level: Option<Level>) -> String {
+        if self == Self::PoliceCar && level.is_some_and(|it| it >= Level::Strong) {
+            return format!("models/{}-fine.glb", self.name());
+        }
         let is_light = level.is_some_and(Level::is_light) && self.has_a_light_copy();
         format!("models/{}{}.glb", self.name(), if is_light { "-light" } else { "" })
     }
@@ -325,6 +329,24 @@ impl Model {
         let run = self.running().filter(|_| speed > RUNS_FROM * walk.1);
         let (name, natural) = run.unwrap_or(walk);
         Some((name, speed / natural))
+    }
+
+    /// Whether someone can put their hands on their head: they hold nothing, and no duty.
+    pub(crate) fn has_free_hands(self) -> bool {
+        match self {
+            Self::Pedestrian(who) => who.has_free_hands(),
+            Self::Passenger(who) => !matches!(who, Passenger::GoatOwner | Passenger::MarketTrader),
+            Self::Worker(who) => matches!(who, Worker::BikeOwner),
+            _ => false,
+        }
+    }
+
+    /// Whether someone can throw their right arm up.
+    pub(crate) fn has_a_free_hand(self) -> bool {
+        match self {
+            Self::Pedestrian(who) => who.has_a_free_hand(),
+            _ => self.has_free_hands(),
+        }
     }
 
     /// Turns it to look towards `-z`, as everything in the game does. The files of the animals and

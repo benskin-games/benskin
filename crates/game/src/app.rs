@@ -10,7 +10,7 @@ use bevy::{
 };
 
 use crate::{
-    adapters::platform_store,
+    adapters::{platform_store, unforeseen},
     add_game_plugins,
     bike_plate::BikePlatePlugin,
     bindings::BindingsPlugin,
@@ -27,22 +27,31 @@ use crate::{
     money_plate::MoneyPlatePlugin,
     on_foot_view::SeatButtonPlugin,
     photo::{self, PhotoPlugin},
+    ports::TextStore,
     rivals::KeepRespectPlugin,
     savings::SavingsPlugin,
+    seeds::{SeedsPlugin, asked_seed},
     settings::SettingsPlugin,
-    settings_page::{SettingsPagePlugin, TitlePlugin},
+    settings_page::{NightPagePlugin, SettingsPagePlugin, TitlePlugin},
     shake::ShakePlugin,
     sound::SoundPlugin,
     speech::SpeechPlugin,
     speech_bubble::SpeechBubblePlugin,
     strangers::StrangersTalkPlugin,
+    theft::night::NightPlugin,
     theft_view::TheftButtonsPlugin,
+    travel,
+    travel_view::TravelViewPlugin,
     turbo_button::TurboButtonPlugin,
     weather::FirstHour,
     yards::YardsMemoryPlugin,
 };
 
-#[cfg(any(debug_assertions, feature = "android-test"))]
+#[cfg(any(
+    feature = "demo",
+    feature = "android-test",
+    all(debug_assertions, target_os = "android")
+))]
 use crate::frame_log;
 
 /// Starts Benskin.
@@ -50,9 +59,23 @@ use crate::frame_log;
 /// The `#[bevy_main]` attribute also exports the Android entry point.
 #[bevy_main]
 pub fn main() -> AppExit {
+    #[cfg(all(target_os = "linux", target_env = "gnu"))]
+    crate::adapters::give_back_freed_memory();
     #[cfg(all(feature = "self-update", any(windows, target_os = "linux", target_os = "macos")))]
     benskin_updater::start();
 
+    let mut app = build(platform_store);
+    if let Some(region) = travel::asked_region() {
+        travel::start_on(&mut app, region);
+    }
+    if let Some(hour) = daylight::asked_hour() {
+        app.insert_resource(FirstHour(hour));
+    }
+    app.run()
+}
+
+/// The whole game, which keeps each text in the store that `store` gives for its name.
+pub(crate) fn build<Store: TextStore>(store: impl Fn(&str) -> Store) -> App {
     let mut app = App::new();
     app.add_plugins(
         DefaultPlugins
@@ -64,16 +87,20 @@ pub fn main() -> AppExit {
                 ..default()
             }),
     );
-    #[cfg(any(debug_assertions, feature = "android-test"))]
+    #[cfg(any(
+        feature = "demo",
+        feature = "android-test",
+        all(debug_assertions, target_os = "android")
+    ))]
     app.add_plugins(frame_log::FrameLogPlugin);
     #[cfg(target_arch = "wasm32")]
     app.insert_resource(bevy::render::error_handler::RenderErrorHandler(tell_the_page));
-    add_game_plugins(&mut app, platform_store("quality"));
-    let games = Games::new(platform_store);
+    add_game_plugins(&mut app, store("quality"));
+    let games = Games::new(&store);
     app.add_plugins((
         // One call takes 15 plugins at most.
-        (LookPlugin::new(platform_store("look")), BindingsPlugin::new(platform_store("controls"))),
-        SettingsPlugin::new(platform_store("settings")),
+        (LookPlugin::new(store("look")), BindingsPlugin::new(store("controls"))),
+        SettingsPlugin::new(store("settings")),
         SettingsPagePlugin,
         (LampButtonPlugin, TurboButtonPlugin),
         (SoundPlugin, ShakePlugin),
@@ -81,10 +108,11 @@ pub fn main() -> AppExit {
         HintWordsPlugin,
         (FirstStartPlugin, TitlePlugin, GamesPlugin(games.clone())),
         MoneyPlatePlugin,
-        (SeatButtonPlugin, TheftButtonsPlugin),
+        (SeatButtonPlugin, TheftButtonsPlugin, NightPlugin, NightPagePlugin),
         (
             SavingsPlugin::new(games.store(Kept::Savings)),
             KeepRespectPlugin::new(games.store(Kept::Riders)),
+            SeedsPlugin::new(games.store(Kept::Seed), unforeseen).asked(asked_seed()),
         ),
         CounterPagePlugin,
         YardsMemoryPlugin::new(games.store(Kept::Yards)),
@@ -97,11 +125,12 @@ pub fn main() -> AppExit {
     if fullscreen::platform_offers() {
         app.add_plugins(FullscreenPlugin);
     }
-    if let Some(hour) = daylight::asked_hour() {
-        app.insert_resource(FirstHour(hour));
-    }
+    app.add_plugins(TravelViewPlugin);
     app.add_plugins(BikePlatePlugin);
-    app.run()
+    // Not through `store`: the command looks in the folder of this device, also beside a demo.
+    #[cfg(not(target_arch = "wasm32"))]
+    app.add_plugins(crate::memory_parts::MemoryPartsPlugin::new(platform_store));
+    app
 }
 
 /// Stops the game after a drawing error, as Bevy does, and lets `web/index.html` tell the player.

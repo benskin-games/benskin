@@ -1,6 +1,8 @@
 //! What stands along the streets: buildings, street lamps, the goods of traders, vehicles, trees,
 //! power poles and the holes of the roads. Only what is around the driver exists. `town_view.rs` shows it.
 
+mod arena;
+
 use avian3d::prelude::*;
 use benskin_sim::{
     breakage::{gives_way, is_loose},
@@ -17,16 +19,19 @@ use crate::{
     lamps,
     on_foot::Player,
     parts::Obstructs,
+    power::PoleNumber,
     quality::{self, QualityChoice},
     standing, street,
+    travel::{MapStage, OnEachMap},
     wares::{self, CONE},
     weather::{self, DaysBefore, Water, Wetness},
 };
 
 /// How far from the bike something exists, in metres. A house is then 7 pixels high on a phone.
 const HERE: Band = Band { enter: 400.0, leave: 440.0 };
-/// How far holes exist: nobody meets them sooner.
-const HOLES_HERE: Band = Band { enter: 150.0, leave: 180.0 };
+/// How far holes exist, in metres. The water of a puddle comes with it: the best level shows the dip under it
+/// from 200 metres.
+const HOLES_HERE: Band = Band { enter: 220.0, leave: 250.0 };
 /// How far trees, poles and goods exist: they are smaller than a house.
 const SMALL_HERE: Band = Band { enter: 220.0, leave: 250.0 };
 /// How far what people keep beside their houses exists.
@@ -37,6 +42,10 @@ const FOOT: f32 = 0.5;
 /// What is solid at the gate of the bus station: the middle and the width of its left pillar, and of
 /// its right one together with the booth and the mast.
 const GATE: [(f32, f32); 2] = [(-7.1, 1.4), (4.2, 5.6)];
+/// The two sides of the gate tower of a market: how far their middles are from that of the tower, and
+/// the width and the depth of each. Its roof is wider.
+const MARKET_GATE: [f32; 2] = [-2.6, 2.6];
+const MARKET_TOWER: Vec2 = Vec2::new(1.8, 4.8);
 /// The most things that appear in one step, so that no frame is late.
 const AT_ONCE: usize = 8;
 
@@ -66,6 +75,8 @@ pub struct Beside(pub Clutter);
 enum Thing {
     Building(Building),
     Object(Object),
+    /// A power pole, with its number.
+    Pole(Object, PoleNumber),
     Vehicle(Vehicle),
     Lamp(StreetLamp),
     Hole(Pit),
@@ -78,7 +89,7 @@ impl Thing {
         match self {
             Self::Hole(_) => HOLES_HERE,
             Self::Kept(_) => KEPT_HERE,
-            Self::Object(_) | Self::Vehicle(_) => SMALL_HERE,
+            Self::Object(_) | Self::Pole(..) | Self::Vehicle(_) => SMALL_HERE,
             Self::Building(it) if it.height < 2.0 => SMALL_HERE,
             Self::Building(_) | Self::Lamp(_) => HERE,
         }
@@ -91,6 +102,8 @@ pub(crate) struct Things {
     all: Vec<(Vec2, Thing, Option<Entity>)>,
     /// What a bike broke today.
     broken: Vec<(Vec2, Thing)>,
+    /// Whether the player already sees the map. Then only a few things appear in each step.
+    started: bool,
 }
 
 impl Things {
@@ -102,6 +115,19 @@ impl Things {
         let (at, thing, _) = self.all.swap_remove(number);
         self.broken.push((at, thing));
         true
+    }
+
+    /// The ground of everything solid that stands this near to a place.
+    pub(crate) fn solids_near(&self, near: Vec2, reach: f32) -> impl Iterator<Item = Lot> {
+        let here = self.all.iter().filter(move |(at, ..)| at.distance(near) < reach);
+        here.filter_map(|(at, thing, _)| match thing {
+            Thing::Building(it) => Some(it.area),
+            Thing::Object(it) | Thing::Pole(it, _) => it.solid(),
+            Thing::Vehicle(it) => Some(it.area),
+            Thing::Lamp(it) => Some(Lot::around((*at).into(), (0.2, 0.2), it.towards)),
+            Thing::Kept(it) => it.kind.is_solid().then_some(it.area),
+            Thing::Hole(_) => None,
+        })
     }
 
     /// Where the things stood that a bike broke today.
@@ -125,11 +151,10 @@ pub struct TownPlugin;
 impl Plugin for TownPlugin {
     fn build(&self, app: &mut App) {
         app.init_resource::<Things>()
-            .add_systems(Startup, list)
-            .add_systems(
-                PostStartup,
-                appear.after(ground::load_around_the_bike).before(weather::fill_puddles),
-            )
+            .on_each_map(MapStage::Now, || list)
+            .on_each_map(MapStage::After, || {
+                appear.after(ground::load_around_the_bike).before(weather::fill_puddles)
+            })
             .add_systems(
                 FixedPreUpdate,
                 (put_back.run_if(resource_exists_and_changed::<DaysBefore>), appear).chain(),
@@ -146,8 +171,12 @@ fn list(town: Res<Town>, mut things: ResMut<Things>) {
         let (x, z) = lamp.at;
         (Vec2::new(x, z), Thing::Lamp(lamp), None)
     });
-    let objects =
-        town.0.objects().into_iter().map(|it| (Vec2::from(it.at), Thing::Object(it), None));
+    let mut poles = (0..).map(PoleNumber);
+    let objects = town.0.objects().into_iter().map(|it| {
+        let pole = (it.kind == ObjectKind::PowerPole).then(|| poles.next()).flatten();
+        let thing = pole.map_or(Thing::Object(it), |pole| Thing::Pole(it, pole));
+        (Vec2::from(it.at), thing, None)
+    });
     let vehicles = town
         .0
         .vehicles()
@@ -161,7 +190,7 @@ fn list(town: Res<Town>, mut things: ResMut<Things>) {
         .into_iter()
         .map(|it| (Vec2::from(it.area.middle()), Thing::Kept(it), None));
     let all = buildings.chain(lamps).chain(objects).chain(vehicles).chain(holes).chain(kept);
-    things.all = all.collect();
+    *things = Things { all: all.collect(), ..default() };
 }
 
 fn appear(
@@ -171,12 +200,11 @@ fn appear(
     wetness: Res<Wetness>,
     choice: Option<Res<QualityChoice>>,
     player: Player,
-    mut started: Local<bool>,
 ) {
     let player = player.place().translation.xz();
     let is_light = quality::now(choice).is_light();
-    let mut left = if *started { AT_ONCE } else { usize::MAX };
-    *started = true;
+    let started = std::mem::replace(&mut things.started, true);
+    let mut left = if started { AT_ONCE } else { usize::MAX };
     for (at, thing, entity) in &mut things.all {
         let near = thing.band().is_near(entity.is_some(), at.distance(player))
             && !(is_light && matches!(thing, Thing::Kept(_)));
@@ -213,7 +241,17 @@ fn spawn(
             // The way through the gate stays free.
             let solids = match kind {
                 BuildingKind::Veranda => veranda(),
+                BuildingKind::StadiumGate => arena::gate(),
+                BuildingKind::Goal => arena::goal(),
+                BuildingKind::Floodlight => arena::mast(),
                 BuildingKind::StationGate => GATE.map(|(x, width)| solid(x, width)).to_vec(),
+                BuildingKind::MarketGate => MARKET_GATE
+                    .map(|x| {
+                        let middle = Vec3::new(x, (height - FOOT) / 2.0, 0.0);
+                        let size = Vec3::new(MARKET_TOWER.x, height + FOOT, MARKET_TOWER.y);
+                        (middle, Quat::IDENTITY, Collider::cuboid(size.x, size.y, size.z))
+                    })
+                    .to_vec(),
                 _ => vec![solid(0.0, width)],
             };
             // The stalls, tables and goods of the traders give way. A shop does not.
@@ -235,13 +273,20 @@ fn spawn(
             ));
             building.id()
         }
+        Thing::Pole(object, number) => {
+            let pole = spawn(commands, at, &Thing::Object(*object), (shape, town), wet);
+            commands.entity(pole).insert(*number);
+            pole
+        }
         Thing::Object(it) => {
             let (kind, place) = (&it.kind, standing::object(it, shape));
             let mut object =
                 commands.spawn((Name::new("Street object"), Placed(*kind), Streamed, place));
-            if is_loose(*kind) {
-                // For `wares`. The physics asks for it as soon as the collider is there.
+            if is_loose(*kind) || *kind == ObjectKind::PowerPole {
+                // The physics asks for it as soon as the collider is there.
                 object.insert(CollisionEventsEnabled);
+            }
+            if is_loose(*kind) {
                 if kind.trunk().is_some() {
                     object.insert(Obstructs(Obstacle::Wood));
                 } else {

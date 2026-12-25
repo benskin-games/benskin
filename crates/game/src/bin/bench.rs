@@ -1,17 +1,20 @@
 //! `just bench`: rides the street, measures it and stops. The street is empty, unless `--riders`
 //! puts other moto-taxis on it, and `--crossings` people and animals who cross it, with the dogs,
-//! goats and hens who chase. `--tier` picks a quality tier, as a player does. `--no-picture` opens no window, so that nothing competes with the
+//! goats and hens who chase. `--tier` picks a quality tier and `--camera` a camera, as a player does. `--no-picture` opens no window, so that nothing competes with the
 //! physics and the rules.
 
 use benskin::{
     SimulationPlugin,
     adapters::MemoryStore,
+    air_wave::AirWavePlugin,
     bench::RidePlugin,
     bike::{Bike, Fitted},
     bike_joined::BikeJoinedPlugin,
+    bike_mirrors::BikeMirrorsPlugin,
     bike_motion::BikeMotionPlugin,
     bike_view::BikeViewPlugin,
     breakage::BreakageViewPlugin,
+    camera::CameraMode,
     cars::CarsPlugin,
     cars_view::CarsViewPlugin,
     chase::ChasePlugin,
@@ -20,11 +23,15 @@ use benskin::{
     crossing_view::CrossingViewPlugin,
     daylight,
     driver_view::DriverViewPlugin,
+    foot_down::FootDownViewPlugin,
     kit_view::KitViewPlugin,
     moving_view::MovingViewPlugin,
     on_foot_view::OnFootViewPlugin,
+    onlookers::OnlookersPlugin,
+    onlookers_view::OnlookersViewPlugin,
     parts_view::PartsViewPlugin,
     passenger_view::PassengerViewPlugin,
+    poles_view::PolesViewPlugin,
     police::PolicePlugin,
     police_view::PoliceViewPlugin,
     ports::TextStore,
@@ -40,6 +47,7 @@ use benskin::{
     theft::TheftPlugin,
     theft_view::TheftViewPlugin,
     town_view::TownViewPlugin,
+    travel_view::TravelViewPlugin,
     view::ViewPlugin,
     walking::WalkingPlugin,
     wares::WaresViewPlugin,
@@ -58,6 +66,9 @@ use benskin_sim::{
 use bevy::{asset::AssetMetaCheck, log::LogPlugin, prelude::*};
 
 fn main() -> AppExit {
+    // As in the game, or the report would count memory that no player loses.
+    #[cfg(all(target_os = "linux", target_env = "gnu"))]
+    benskin::adapters::give_back_freed_memory();
     match bench() {
         Ok(exit) => exit,
         Err(error) => {
@@ -73,6 +84,7 @@ fn bench() -> Result<AppExit, Box<dyn std::error::Error>> {
     let parties = take_count(&mut args, "--crossings")?;
     let tier = take_tier(&mut args)?;
     let platform = take_platform(&mut args)?;
+    let camera = take_camera(&mut args)?;
     let has_picture = !take_no_picture(&mut args);
     if tier.is_some() && !has_picture {
         return Err("--tier changes the picture, so it needs one".into());
@@ -92,7 +104,7 @@ fn bench() -> Result<AppExit, Box<dyn std::error::Error>> {
         )
         .add_plugins((
             ViewPlugin,
-            BikeViewPlugin,
+            (BikeViewPlugin, BikeMirrorsPlugin),
             (BikeMotionPlugin, BikeJoinedPlugin),
             (BreakageViewPlugin, WaresViewPlugin),
             // One call takes 15 plugins at most.
@@ -103,11 +115,19 @@ fn bench() -> Result<AppExit, Box<dyn std::error::Error>> {
             PartsViewPlugin,
             PoliceViewPlugin,
             WalkingPlugin,
-            PuffsViewPlugin,
-            DriverViewPlugin,
+            (PuffsViewPlugin, AirWavePlugin),
+            (DriverViewPlugin, FootDownViewPlugin),
             PassengerViewPlugin,
         ))
-        .add_plugins((KitViewPlugin, MovingViewPlugin, OnFootViewPlugin, YardsViewPlugin));
+        .add_plugins((
+            KitViewPlugin,
+            MovingViewPlugin,
+            OnFootViewPlugin,
+            PolesViewPlugin,
+            TravelViewPlugin,
+        ))
+        .add_plugins(YardsViewPlugin)
+        .insert_resource(camera.unwrap_or_default());
     } else {
         app.add_plugins((MinimalPlugins, LogPlugin::default(), TransformPlugin));
     }
@@ -119,11 +139,20 @@ fn bench() -> Result<AppExit, Box<dyn std::error::Error>> {
     // With no picture too, so that the path of the ride stays the same.
     .add_observer(fit_everything);
     if riders > 0 {
-        app.add_plugins((RidersPlugin, PolicePlugin, CarsPlugin, TheftPlugin)).insert_resource(
-            Traffic { from_the_front: riders.div_ceil(2), same_way: riders / 2, ..default() },
-        );
+        app.add_plugins((RidersPlugin, PolicePlugin, CarsPlugin, TheftPlugin, OnlookersPlugin))
+            .insert_resource(Traffic {
+                from_the_front: riders.div_ceil(2),
+                same_way: riders / 2,
+                ..default()
+            });
         if has_picture {
-            app.add_plugins((RidersViewPlugin, RiderModelsPlugin, CarsViewPlugin, TheftViewPlugin));
+            app.add_plugins((
+                RidersViewPlugin,
+                RiderModelsPlugin,
+                CarsViewPlugin,
+                TheftViewPlugin,
+                OnlookersViewPlugin,
+            ));
         }
     }
     if parties > 0 {
@@ -158,6 +187,10 @@ fn bench() -> Result<AppExit, Box<dyn std::error::Error>> {
             lowest: Some(&tier) == Quality::ALL.first(),
         });
     }
+    if let Some(camera) = camera.filter(|_| has_picture) {
+        let note = format!("seen from the camera {}", camera.name());
+        app.world_mut().resource_mut::<Scene>().notes.push(note);
+    }
     if let Some(hour) = daylight::asked_hour() {
         app.insert_resource(FirstHour(hour));
         app.world_mut()
@@ -189,6 +222,11 @@ fn take_tier(args: &mut Vec<String>) -> Result<Option<Quality>, &'static str> {
 /// Takes `--platform NAME` out of the command line. Without it, a tier draws what it draws here.
 fn take_platform(args: &mut Vec<String>) -> Result<Option<Platform>, &'static str> {
     take(args, "--platform", Platform::from_name, "--platform needs browser, phone or computer")
+}
+
+/// Takes `--camera NAME` out of the command line. Without it, the camera is behind the bike.
+fn take_camera(args: &mut Vec<String>) -> Result<Option<CameraMode>, &'static str> {
+    take(args, "--camera", CameraMode::from_name, "--camera needs a camera, such as driver")
 }
 
 /// Takes `--no-picture` out of the command line, and says if it was there.
@@ -261,6 +299,14 @@ mod tests {
         assert_eq!(take_platform(&mut line), Ok(Some(Platform::Phone)));
         assert_eq!(line, args("--tier low"));
         assert!(take_platform(&mut args("--platform console")).is_err());
+    }
+
+    #[test]
+    fn the_camera_is_taken_by_its_name() {
+        let mut line = args("--camera driver --tier low");
+        assert_eq!(take_camera(&mut line), Ok(Some(CameraMode::Driver)));
+        assert_eq!(line, args("--tier low"));
+        assert!(take_camera(&mut args("--camera drone")).is_err());
     }
 
     #[test]

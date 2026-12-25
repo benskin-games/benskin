@@ -3,7 +3,8 @@
 //! Lengths are in metres. The same seed always gives the same grass.
 
 use crate::{
-    map::{Area, KIOSK, Life, Lot, Map, Street, WORKSHOP, smooth},
+    arena::Arena,
+    map::{Area, Life, Lot, Map, Street, smooth},
     relief::noise,
 };
 
@@ -27,7 +28,7 @@ const THICKENS_OVER: f32 = 0.45;
 fn wildness(life: Life) -> f32 {
     match life {
         Life::Trade | Life::Station => 0.15,
-        Life::Axis | Life::OldHomes => 0.3,
+        Life::Axis | Life::Avenue | Life::OldHomes => 0.3,
         Life::Homes | Life::Estate => 0.55,
         Life::NewHomes => 0.65,
         Life::Quiet => 0.75,
@@ -43,6 +44,7 @@ pub struct Verge {
     streets: Vec<Street>,
     built: Vec<Lot>,
     visited: Vec<(f32, f32)>,
+    arena: Option<Arena>,
 }
 
 impl Verge {
@@ -53,7 +55,8 @@ impl Verge {
             seed: map.seed,
             streets: map.streets.clone(),
             built: map.buildings().into_iter().map(|it| it.area).collect(),
-            visited: vec![KIOSK, WORKSHOP],
+            visited: map.counters().collect(),
+            arena: Arena::of(&map.places),
         }
     }
 
@@ -71,12 +74,22 @@ impl Verge {
                 .collect(),
             built: built.filter(|it| it.grown(SWEPT.1).overlaps(area)).collect(),
             visited: self.visited.clone(),
+            arena: self.arena,
         }
+    }
+
+    /// Whether someone keeps the grass short here, so that no high blades stand in it.
+    #[must_use]
+    pub fn is_mown(&self, x: f32, z: f32) -> bool {
+        self.arena.is_some_and(|it| it.grass(x, z).is_some())
     }
 
     /// How thick the grass is, from 0 for bare ground to 1.
     #[must_use]
     pub fn grass(&self, x: f32, z: f32) -> f32 {
+        if let Some(mown) = self.arena.and_then(|it| it.grass(x, z)) {
+            return mown;
+        }
         let (mut wild, mut free): (f32, f32) = (YARDS, 1.0);
         for street in &self.streets {
             let place = street.locate(x, z);

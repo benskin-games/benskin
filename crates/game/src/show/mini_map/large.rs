@@ -296,7 +296,7 @@ mod tests {
         let mut large = Large::default();
         large.drag(Vec2::ZERO, Vec2::new(-1e6, 0.0), 1e6);
         large.stay_on(&Map::first(1));
-        assert_eq!((large.scale, large.at.x), (*SCALES.end(), 994.0));
+        assert_eq!((large.scale, large.at.x), (*SCALES.end(), 1_214.0));
     }
 
     #[test]
@@ -306,7 +306,7 @@ mod tests {
         assert_eq!(found.0.picked(), Some((0.0, 40.0)));
         pick(&mut found, &map, Vec2::new(4.0, 44.0), 10.0);
         assert_eq!(found.0.picked(), None);
-        pick(&mut found, &map, Vec2::new(900.0, 0.0), 10.0);
+        pick(&mut found, &map, Vec2::new(-700.0, 0.0), 10.0);
         assert_eq!(found.0.picked(), None, "nobody rides there");
     }
 

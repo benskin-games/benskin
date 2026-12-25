@@ -9,7 +9,7 @@ use fastrand::Rng;
 use crate::{
     hazard::Source,
     layout,
-    runaway::Bounds,
+    region::{Gate, Region},
     shortcut::{self, Shortcut},
     soil::{Soil, Soils},
 };
@@ -18,21 +18,25 @@ mod area;
 mod beside;
 mod building;
 mod bump;
+mod hill;
+mod known;
 mod lamp;
 mod landmark;
 mod life;
 mod object;
+mod runners;
 mod street;
 mod ways;
 
 pub use area::{Area, Lot};
 pub use building::{Building, BuildingKind};
 pub use bump::{BumpKind, Pit, SpeedBump};
+pub use hill::Hill;
 pub use lamp::{LAMP_SPACING, StreetLamp};
 pub use life::Life;
 pub use object::{Object, ObjectKind, Vehicle, VehicleKind};
 pub(crate) use street::{MAIN_SETBACK, POLE_ASIDE};
-use street::{ON_IT, SETBACK, apart};
+use street::{ON_IT, apart};
 pub use street::{OnStreet, Street};
 
 /// The quality of a street that nobody looked after since long ago: patches of asphalt and ruts.
@@ -48,17 +52,13 @@ const BESIDE_GOODS: f32 = 1.2;
 /// From the middle of the main street, and of the smaller ones, to a vehicle that stands beside it.
 /// Lamps, poles and houses keep their place, and the asphalt stays free.
 pub(crate) const PARKED: (f32, f32) = (9.0, 5.25);
-/// Where a driver deposits money. It is off the road on purpose: a deposit costs a detour.
+/// Where a driver deposits money in the large town. It is off the road on purpose: a deposit costs a detour.
 pub const KIOSK: (f32, f32) = (16.0, -137.0);
-/// Where a driver repairs the bike: after the worst potholes, and off the road like the kiosk.
+/// Where a driver repairs the bike in the large town: after the worst potholes, and off the road like the kiosk.
 pub const WORKSHOP: (f32, f32) = (-16.0, -240.0);
 /// Free ground around each of the two, on each side of its middle: up to the road, and so that a
 /// bike can turn.
 pub(crate) const AROUND_A_STOP: (f32, f32) = (8.0, 5.0);
-/// A runner stays this close to the middle of the main street, in metres.
-const RUNS_BESIDE: f32 = 12.0;
-/// How close to the end of a street a runner goes, in metres.
-const RUNS_UP_TO: f32 = 10.0;
 
 /// What kind of place it is.
 #[derive(Debug, Clone, Copy, PartialEq, Eq, Hash)]
@@ -75,6 +75,36 @@ pub enum PlaceKind {
     HousingEstate,
     /// Low wet ground, with houses on posts.
     Lowland,
+    /// Many small houses close to each other, on a hill.
+    Hill,
+    /// Lecture halls between lawns.
+    University,
+    /// Large buildings of the state, along avenues.
+    Ministries,
+    /// Warehouses and a brewery.
+    Factories,
+    /// Where the matches are.
+    Stadium,
+    /// Banana and cocoa.
+    Plantation,
+    /// Houses beside the lake.
+    FishingVillage,
+    /// Some traders in the middle of a quarter.
+    SmallMarket,
+    /// Where people sell pigs, goats and zebus.
+    CattleMarket,
+    /// The large hospital, with the schools behind it.
+    Hospital,
+    /// A mosque between tailors and lanes that bend.
+    MosqueQuarter,
+    /// Containers, trucks and the customs, beside the sea.
+    Port,
+    /// A hill that people cut away for its stones and sand.
+    Quarry,
+    /// Wrecks, and mechanics who sell their parts.
+    Scrapyards,
+    /// Where the road to the other towns leaves the map.
+    Toll,
 }
 
 /// A place that has a name on the map.
@@ -111,6 +141,8 @@ pub struct Zone {
 /// The whole map.
 #[derive(Debug, Clone, PartialEq)]
 pub struct Map {
+    /// Which one of the maps of the game it is.
+    pub region: Region,
     /// The same seed always gives the same map.
     pub seed: u32,
     /// The neighbourhoods. Each has its own kind of streets.
@@ -125,39 +157,64 @@ pub struct Map {
     /// How many of them belong to the first three neighbourhoods. What stands beside those was there
     /// before the others: no newer street moves it.
     pub first_streets: usize,
+    /// How many belong to the first seven. What stands beside each later one has random numbers of its
+    /// own, so that a change in one quarter moves no house of another.
+    pub older_streets: usize,
     /// The crossroads with street lamps on two corners.
     pub lit: Vec<(f32, f32)>,
     /// The speed bumps: before crossings, beside homes, and where a fast road meets a place.
     pub bumps: Vec<SpeedBump>,
     /// The ways between two streets that are not streets, through yards and a veranda.
     pub shortcuts: Vec<Shortcut>,
+    /// Where a road goes on to another map.
+    pub gates: Vec<Gate>,
+    /// Where a driver deposits money, if anywhere. It looks towards the lowest `x`.
+    pub kiosk: Option<(f32, f32)>,
+    /// Where a driver repairs the bike, if anywhere. It looks towards the highest `x`.
+    pub workshop: Option<(f32, f32)>,
+    /// The hills. Without any, the ground is level apart from its bumps.
+    pub hills: Vec<Hill>,
 }
 
 /// Half the width of the ground on the two sides of the main street and of the road out.
 pub const STRIP: f32 = 30.0;
 
 impl Map {
-    /// The whole town: the crossroads neighbourhood, the six around it, and the roads between them.
+    /// The map of this region. The same seed always gives the same one.
+    #[must_use]
+    pub fn of(region: Region, seed: u32) -> Self {
+        layout::regions::map(region, seed).unwrap_or_else(|| Self::first(seed))
+    }
+
+    /// The kiosk and the workshop, where the map has them: the ground around both stays free.
+    pub(crate) fn counters(&self) -> impl Iterator<Item = (f32, f32)> + Clone + use<> {
+        self.kiosk.into_iter().chain(self.workshop)
+    }
+
+    /// The whole large town: the crossroads neighbourhood, the others around it, and the roads between
+    /// them.
     #[must_use]
     pub fn first(seed: u32) -> Self {
         let laid = |x, z, is_across| SpeedBump { kind: BumpKind::Laid, at: (x, z), is_across };
-        let zones = layout::zones();
+        let zones = layout::zones(seed);
         let mut ground: Vec<Area> = zones.iter().map(|zone| zone.area).collect();
         ground.push(Area { low: (-STRIP, -860.0), high: (STRIP, 300.0) });
         ground.extend(layout::open_land());
-        let (streets, first_streets) = layout::streets(seed);
+        let (streets, [first_streets, older_streets]) = layout::streets(seed);
         let mut places = vec![
             Place { kind: PlaceKind::Crossroads, at: (0.0, -150.0) },
             Place { kind: PlaceKind::PoliceCheck, at: (0.0, -470.0) },
         ];
-        places.extend(layout::places());
+        places.extend(layout::places(seed));
         let mut map = Self {
+            region: Region::LargeTown,
             seed,
             zones,
             ground,
             places,
             streets,
             first_streets,
+            older_streets,
             lit: vec![
                 (0.0, -150.0),
                 (0.0, 90.0),
@@ -187,6 +244,10 @@ impl Map {
                 laid(760.0, -590.0, false),
             ],
             shortcuts: Vec::new(),
+            gates: vec![layout::gate()],
+            kiosk: Some(KIOSK),
+            workshop: Some(WORKSHOP),
+            hills: Vec::new(),
         };
         // They go where the houses leave room.
         map.shortcuts = shortcut::places::find(&map);
@@ -197,6 +258,27 @@ impl Map {
     #[must_use]
     pub fn soils(&self) -> Soils {
         Soils::new(self.zones.iter().map(|zone| (zone.area, zone.soil)))
+    }
+
+    /// The large power lines, each from its source to its end. The first ones start at the power
+    /// station. Only the large town has any.
+    #[must_use]
+    pub fn power_lines(&self) -> &'static [&'static [(f32, f32)]] {
+        if self.region == Region::LargeTown { layout::power_lines() } else { &[] }
+    }
+
+    /// The two ends of the main street along `z`, the lowest one first. It always lies at `x` 0.
+    #[must_use]
+    pub fn main_street(&self) -> Option<(f32, f32)> {
+        let main = self.streets.iter().filter(|street| street.main);
+        main.map(|it| (it.from.1.min(it.to.1), it.from.1.max(it.to.1)))
+            .reduce(|one, other| (one.0.min(other.0), one.1.max(other.1)))
+    }
+
+    /// Every place where people sell goods or animals. A client with a load can wait there.
+    pub fn markets(&self) -> impl Iterator<Item = &Place> {
+        use PlaceKind::{CattleMarket, Market, SmallMarket};
+        self.places.iter().filter(|it| matches!(it.kind, Market | SmallMarket | CattleMarket))
     }
 
     /// Whether `x`, `z` is on ground that a rider can reach.
@@ -241,43 +323,6 @@ impl Map {
             }
         }
         lines
-    }
-
-    /// Where someone who runs away at `x`, `z` can go: along the nearest street, between the
-    /// houses.
-    #[must_use]
-    pub fn open_street(&self, x: f32, z: f32) -> Bounds {
-        let far = |street: &Street| {
-            let place = street.locate(x, z);
-            let far = place.across.abs().max(place.beyond);
-            // Where a lane leaves the main street, a runner stays on the main street.
-            if street.main && far < RUNS_BESIDE { 0.0 } else { far }
-        };
-        let nearest = self.streets.iter().min_by(|one, other| far(one).total_cmp(&far(other)));
-        let Some(nearest) = nearest else {
-            let half = (f32::MAX, f32::MAX);
-            return Bounds { middle: (x, z), half, ahead: (1.0, 0.0) };
-        };
-        // The main streets follow each other.
-        let mut same: Vec<&Street> = vec![nearest];
-        if nearest.main {
-            same.extend(self.streets.iter().filter(|street| street.main));
-        }
-        // They turn back before the end of a street, but not where a lane bends.
-        let end = |end: (f32, f32), side: f32| {
-            let goes_on = |it: &&Street| it.lane == nearest.lane && it.arms(end) == 1;
-            let bends = self.streets.iter().filter(goes_on).count() > 1;
-            nearest.locate(end.0, end.1).along + if bends { 0.0 } else { side * RUNS_UP_TO }
-        };
-        let ends = || same.iter().flat_map(|street| [street.from, street.to]);
-        let first = ends().map(|it| end(it, 1.0)).fold(f32::MAX, f32::min);
-        let last = ends().map(|it| end(it, -1.0)).fold(f32::MIN, f32::max);
-        let half_width = if nearest.main { RUNS_BESIDE } else { SETBACK };
-        Bounds {
-            middle: nearest.point(f32::midpoint(first, last), 0.0),
-            half: ((last - first) / 2.0, half_width),
-            ahead: nearest.ahead,
-        }
     }
 
     /// The holes of every street but those of `skipped` areas: more of them on a worse road.

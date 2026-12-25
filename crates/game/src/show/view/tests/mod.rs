@@ -43,9 +43,11 @@ use crate::{
     weather::Day,
 };
 
+mod ahead;
 mod colours;
 mod input;
 mod light;
+mod seen;
 mod shape;
 
 /// The street with everything that the player sees, in the morning.
@@ -67,7 +69,7 @@ fn dressed_street_at(hour: f32) -> App {
 }
 
 /// Places all over the map: streets, crossings, a yard and the road out.
-const PLACES: [(f32, f32); 23] = [
+const PLACES: [(f32, f32); 37] = [
     (0.0, 0.0),
     (0.0, 90.0),
     (0.0, -30.0),
@@ -93,6 +95,24 @@ const PLACES: [(f32, f32); 23] = [
     (0.0, 430.0),
     (0.0, -1010.0),
     (760.0, -470.0),
+    // The newer quarters: the hill, the university, the ministries, the factories, the stadium,
+    // the plantations and the village of the fishermen.
+    (-190.0, -540.0),
+    (-350.0, -760.0),
+    (400.0, -470.0),
+    (400.0, -830.0),
+    // In front of the stadium, on its pitch, and among the traders of its market.
+    (400.0, 374.0),
+    (472.0, 392.0),
+    (400.0, 445.0),
+    (-310.0, 330.0),
+    (400.0, 650.0),
+    // The quarters in the east: the hospital, the mosque, the port, the quarry, the scrapyards.
+    (940.0, -280.0),
+    (940.0, 40.0),
+    (860.0, 440.0),
+    (1010.0, -560.0),
+    (890.0, -900.0),
 ];
 
 /// Puts the bike there, and waits until the ground around it shows itself.
@@ -110,9 +130,13 @@ fn go_to(app: &mut App, x: f32, z: f32) {
     }
     let world = app.world_mut();
     let mut waiting = world.query::<&Dressing>();
+    let mut is_dressed = false;
     for _ in 0..5_000 {
-        if waiting.iter(app.world()).count() == 0 {
-            app.update();
+        // The bike can settle right at the limit where more ground appears, so one look is not enough:
+        // that ground may come in the frame after it.
+        let was_dressed = is_dressed;
+        is_dressed = waiting.iter(app.world()).count() == 0;
+        if was_dressed && is_dressed {
             return;
         }
         std::thread::sleep(Duration::from_millis(1));

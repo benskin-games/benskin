@@ -11,7 +11,7 @@ use std::f32::consts::TAU;
 use crate::{
     comfort::is_felt,
     hurry::careful_ride,
-    map::{Life, Map, Place, PlaceKind, STRIP},
+    map::{Life, Map, STRIP},
     passenger::RIDE_LENGTH,
     riding::Handling,
     tariffs::{Costs, Income, MovingTariffs},
@@ -228,12 +228,10 @@ impl Struggle {
     }
 }
 
-/// Whether someone who waits at `at` comes from a market: its place, or a street of traders.
+/// Whether someone who waits at `at` comes from any market of the town, or from a street of traders.
 #[must_use]
 pub fn is_beside_a_market(map: &Map, at: (f32, f32)) -> bool {
-    let market = |place: &&Place| place.kind == PlaceKind::Market;
-    let near = |place: &Place| (place.at.0 - at.0).hypot(place.at.1 - at.1) < MARKET;
-    map.places.iter().filter(market).any(near)
+    map.markets().any(|it| (it.at.0 - at.0).hypot(it.at.1 - at.1) < MARKET)
         || map
             .streets
             .iter()
@@ -274,6 +272,7 @@ pub fn paid(promised: i64, missing: &[Piece], moving: &MovingTariffs) -> i64 {
 #[cfg(test)]
 mod tests {
     use super::*;
+    use crate::map::PlaceKind;
     use crate::tariffs::Tariffs;
 
     fn falls(ropes: &mut Ropes, jolts: usize, speed_change: f32) -> usize {
@@ -361,6 +360,13 @@ mod tests {
         let map = Map::first(1);
         assert!(is_beside_a_market(&map, (4.0, 380.0)) && is_beside_a_market(&map, (100.0, 86.0)));
         assert!(!is_beside_a_market(&map, (5.0, 0.0)));
+    }
+
+    #[test]
+    fn people_bring_a_pig_from_every_market() {
+        let map = Map::first(1);
+        assert!(map.markets().any(|it| it.kind == PlaceKind::CattleMarket));
+        assert!(map.markets().all(|it| is_beside_a_market(&map, it.at)));
     }
 
     #[test]

@@ -2,8 +2,7 @@
 
 `CLAUDE.md` is a symlink to this file. Edit `AGENTS.md` only.
 
-Benskin is a moto-taxi game in Rust, with Bevy and Avian, for phones, browsers and
-computers. The rules of the game live in `crates/sim`, without the engine.
+Benskin is a moto-taxi game in Rust, with Bevy and Avian, for phones and computers. The rules of the game live in `crates/sim`, without the engine.
 
 ## How we work
 
@@ -28,5 +27,6 @@ Rules of this repository that override the skills:
 
 - `just check`: what CI runs.
 - `just play`: play on this computer.
+- `just demo`: [start at one thing to try](docs/how-to/try-one-thing.md).
 - `just ride 5000`: compare how simulated riders earn.
 - [Layout](docs/reference/layout.md)

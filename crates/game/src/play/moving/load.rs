@@ -7,7 +7,7 @@ use bevy::prelude::*;
 use super::Moves;
 use crate::{
     bike::{self, Bike},
-    ground::Shape,
+    ground::{Shape, Town},
 };
 
 /// How far the rack is behind the middle of the bike, in metres.
@@ -123,9 +123,10 @@ pub(super) fn set_down(
 type Left = (Entity, &'static Transform, Option<&'static Fallen>);
 type OnTheGround = (Or<(With<Fallen>, With<AtHome>)>, Without<Bike>);
 
-/// Nobody sees the things on the road vanish.
+/// Nobody sees the things on the road vanish. Nothing comes along to another map.
 pub(super) fn forget(
     mut commands: Commands,
+    town: Res<Town>,
     bike: Single<&Transform, With<Bike>>,
     movers: Query<(), With<Moves>>,
     left: Query<Left, OnTheGround>,
@@ -134,7 +135,8 @@ pub(super) fn forget(
         let is_wanted = fallen.is_some_and(|thing| movers.contains(thing.of));
         let away = place.translation - bike.translation;
         let is_behind = away.dot(bike::heading(&bike)) < 0.0;
-        if !is_wanted && is_behind && away.length() > OUT_OF_MIND {
+        let is_far = is_behind && away.length() > OUT_OF_MIND;
+        if !is_wanted && (is_far || town.is_changed()) {
             commands.entity(entity).despawn();
         }
     }

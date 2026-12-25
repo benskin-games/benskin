@@ -2,8 +2,9 @@
 
 use super::Destinations;
 
-/// The shortest and the longest move inside a town, along the streets, in metres.
-const ACROSS_THE_TOWN: (f32, f32) = (350.0, 1_000.0);
+/// The shortest and the longest move inside a town, along the streets, in metres. The longest takes a
+/// careful driver over three minutes.
+pub(crate) const ACROSS_THE_TOWN: (f32, f32) = (350.0, 2_000.0);
 
 impl Destinations {
     /// The new home of someone who gets on at `from` with their things. `roll` is between 0 and 1.
@@ -26,7 +27,10 @@ mod tests {
             let from = street.point(street.length() / 2.0, 0.0);
             for roll in [0.0, 0.5, 0.999] {
                 let metres = places.metres(from, places.across_the_town(from, roll).unwrap());
-                assert!((350.0..=1_000.0).contains(&metres), "{metres} m from {from:?}");
+                assert!(
+                    (ACROSS_THE_TOWN.0..=ACROSS_THE_TOWN.1).contains(&metres),
+                    "{metres} m from {from:?}"
+                );
             }
         }
     }

@@ -4,10 +4,13 @@
 mod together;
 
 use bevy::{
-    asset::RenderAssetUsages,
+    asset::{RenderAssetUsages, embedded_asset, embedded_path},
     light::{NotShadowCaster, NotShadowReceiver},
     mesh::{Indices, PrimitiveTopology},
+    pbr::{ExtendedMaterial, MaterialExtension},
     prelude::*,
+    render::render_resource::AsBindGroup,
+    shader::ShaderRef,
 };
 
 use crate::{
@@ -16,6 +19,7 @@ use crate::{
     moving::Pile,
     shade::Tree,
     walking::Model,
+    wet::embedded,
 };
 
 pub(crate) use together::Lying;
@@ -40,11 +44,31 @@ const MOVING_SHOWS: f32 = 70.0;
 const RINGS: [(f32, f32); 3] = [(0.45, 0.8), (0.75, 0.3), (1.0, 0.0)];
 const SIDES: u16 = 12;
 
+type Paint = ExtendedMaterial<StandardMaterial, Fading>;
+
+/// Lets a patch fade out with the distance.
+#[derive(Asset, AsBindGroup, TypePath, Debug, Clone, Default)]
+struct Fading {}
+
+impl MaterialExtension for Fading {
+    fn vertex_shader() -> ShaderRef {
+        embedded(embedded_path!("patch.wesl"))
+    }
+
+    fn enable_prepass() -> bool {
+        false
+    }
+
+    fn enable_shadows() -> bool {
+        false
+    }
+}
+
 /// The round patch of whatever moves, and the material of every patch.
 #[derive(Resource)]
 struct Patches {
     round: Handle<Mesh>,
-    material: Handle<StandardMaterial>,
+    material: Handle<Paint>,
 }
 
 /// Puts a patch under the bike, the people and the animals.
@@ -52,6 +76,13 @@ pub(crate) struct PatchPlugin;
 
 impl Plugin for PatchPlugin {
     fn build(&self, app: &mut App) {
+        // A test has nothing to draw with.
+        if app.world().contains_resource::<AssetServer>() {
+            embedded_asset!(app, "patch.wesl");
+            app.add_plugins(MaterialPlugin::<Paint>::default());
+        } else {
+            app.init_resource::<Assets<Paint>>();
+        }
         app.add_plugins(together::plugin)
             .add_systems(Startup, prepare)
             .add_systems(Update, lay_them.run_if(resource_exists::<Patches>));
@@ -61,9 +92,9 @@ impl Plugin for PatchPlugin {
 fn prepare(
     mut commands: Commands,
     mut meshes: ResMut<Assets<Mesh>>,
-    mut materials: ResMut<Assets<StandardMaterial>>,
+    mut materials: ResMut<Assets<Paint>>,
 ) {
-    let material = StandardMaterial {
+    let base = StandardMaterial {
         unlit: true,
         alpha_mode: AlphaMode::Blend,
         depth_bias: CLOSER,
@@ -71,7 +102,7 @@ fn prepare(
     };
     commands.insert_resource(Patches {
         round: meshes.add(round_patch()),
-        material: materials.add(material),
+        material: materials.add(Paint { base, extension: Fading {} }),
     });
 }
 
@@ -246,7 +277,7 @@ mod tests {
     #[test]
     fn an_animal_gets_one_patch_once_it_is_drawn() {
         let mut app = App::new();
-        app.init_resource::<Assets<Mesh>>().init_resource::<Assets<StandardMaterial>>();
+        app.init_resource::<Assets<Mesh>>().init_resource::<Assets<Paint>>();
         app.add_systems(Startup, prepare).add_systems(Update, lay_them);
         let zebu = app.world_mut().spawn(Model::Zebu).id();
         app.world_mut().entity_mut(zebu).remove::<(Visibility, InheritedVisibility)>();

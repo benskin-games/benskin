@@ -153,11 +153,13 @@ fn a_weak_phone_draws_the_whole_bike_at_once() {
 }
 
 #[test]
-fn a_computer_draws_each_part_by_itself() {
+fn a_computer_draws_the_whole_bike_at_once_only_on_its_lowest_tier() {
     let mut app = game(Platform::Computer);
+    assert_eq!(draws(&mut app), 1);
+    assert_complete(&mut app);
+    app.world_mut().resource_mut::<QualityChoice>().tier = Quality::Medium;
+    app.update();
     assert!(joined(&mut app).is_empty());
-    let parts = shown(&mut app).len();
-    assert_eq!(draws(&mut app), parts);
 }
 
 #[test]

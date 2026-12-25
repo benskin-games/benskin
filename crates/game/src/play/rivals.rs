@@ -11,15 +11,17 @@ use benskin_sim::{
     pair::has_a_free_seat,
 };
 use bevy::prelude::*;
-use fastrand::Rng;
 
 use crate::{
-    bike::Bike, client::Client, games::OpenGame, on_foot::OnFoot, ports::TextStore,
+    bike::Bike,
+    client::Client,
+    games::OpenGame,
+    on_foot::OnFoot,
+    ports::TextStore,
     riders::OtherRider,
+    seeds::{Behaviour, Dice, Seeds},
 };
 
-/// The same seed always gives the same luck.
-const SEED: u64 = 89;
 /// A player this close to a client could have taken them, in metres.
 const COULD_HAVE: f32 = 25.0;
 /// A rider bargains with a client from this far, in metres.
@@ -29,7 +31,7 @@ const BARGAINS_FROM: f32 = 8.0;
 #[derive(Resource, Debug)]
 pub struct Respected {
     respect: Respect,
-    luck: Rng,
+    luck: Dice,
 }
 
 impl Default for Respected {
@@ -42,7 +44,7 @@ impl Respected {
     /// The riders remember this.
     #[must_use]
     pub fn with(respect: Respect) -> Self {
-        Self { respect, luck: Rng::with_seed(SEED) }
+        Self { respect, luck: Dice::default() }
     }
 
     /// What they call the player.
@@ -58,8 +60,8 @@ impl Respected {
     }
 
     /// Whether a rider helps the player now. Whoever needs to know asks once.
-    pub fn helps(&mut self) -> bool {
-        let roll = self.luck.f32();
+    pub(crate) fn helps(&mut self, seeds: &Seeds) -> bool {
+        let roll = self.luck.of(seeds.of(Behaviour::Colleagues)).f32();
         self.respect.helps(roll)
     }
 }

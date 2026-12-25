@@ -233,6 +233,7 @@ fn only_rain_brings_the_next_client_sooner() {
         detour: 40,
         park: 0,
         new_bike: 0,
+        way_home: 0,
         saved_by_a_crowd: 30,
         next_client: 15,
         help: 20,

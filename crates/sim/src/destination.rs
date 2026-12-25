@@ -9,6 +9,7 @@ use crate::{
 };
 
 mod far;
+pub(crate) use far::ACROSS_THE_TOWN;
 mod strangers;
 
 /// The shortest and the longest ride that a client asks for, along the streets, in metres.
@@ -161,8 +162,12 @@ fn apart(street: &Street, one: (f32, f32), other: (f32, f32)) -> f32 {
 
 /// Whether someone can live, work or shop there.
 fn has_a_door(kind: BuildingKind) -> bool {
-    use BuildingKind::{Display, Goods, PoliceHut, Terrace, Unfinished, WaterTower};
-    !matches!(kind, Goods | Terrace | Display | PoliceHut | Unfinished | WaterTower)
+    use BuildingKind::{
+        Display, Floodlight, Goal, Goods, PoliceHut, StadiumStand, StadiumTerrace, StadiumWall,
+        Terrace, Unfinished, WaterTower,
+    };
+    let is_a_part = matches!(kind, StadiumStand | StadiumTerrace | StadiumWall | Floodlight | Goal);
+    !is_a_part && !matches!(kind, Goods | Terrace | Display | PoliceHut | Unfinished | WaterTower)
 }
 
 /// The side of the road in front of a building.

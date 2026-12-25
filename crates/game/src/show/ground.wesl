@@ -23,7 +23,9 @@ struct Water {
     film: f32,
     // How hard it rains, from 0 to 1.
     rain: f32,
-    unused: vec2<f32>,
+    // How strong the wind is, from 0 to 1.
+    wind: f32,
+    unused: f32,
     dust: vec4<f32>,
     asphalt: vec4<f32>,
     // The grey of concrete, then 1 once the photos of the ground are there.
@@ -134,6 +136,14 @@ fn photo(layer: i32, wide: f32, place: vec2<f32>, right: vec2<f32>, down: vec2<f
     return vec4(texel.r * texel.r * 4.0, texel.g, (texel.ba - 0.5) * 2.0);
 }
 
+// `smoothstep`, but never sharper than one pixel. A stone with a sharper edge is there in one frame and
+// gone in the next one while the camera moves, and the whole ground flickers.
+fn edge_of(low: f32, high: f32, value: f32) -> f32 {
+    let middle = (low + high) / 2.0;
+    let half = max((high - low) / 2.0, 0.75 * fwidth(value));
+    return smoothstep(middle - half, middle + half, value);
+}
+
 // Three numbers from 0 to 1 for a square of the ground.
 fn dice(square: vec2<f32>) -> vec3<f32> {
     var it = fract(vec3(square.xyx) * vec3(0.1031, 0.1030, 0.0973));
@@ -174,7 +184,9 @@ fn ground(place: vec2<f32>, wet: f32, worn: f32) -> vec4<f32> {
     let streak = textureSample(grain, grain_sampler, vec2(across / 1.9, (place.x + place.y) / 23.0));
     let wheels = (streak.r - 0.5) * (1.0 - smoothstep(2.6, 4.4, across + (wide.r - 0.5) * 1.5));
 
-    let near = 1.0 - smoothstep(0.012, 0.05, max(fwidth(place.x), fwidth(place.y)));
+    // Along the view, a pixel soon covers a hand of the road. The relief of the grain ends there.
+    let near = 1.0 - smoothstep(0.03, 0.3, max(fwidth(place.x), fwidth(place.y)));
+    let pixel = fwidth(across) + 0.001;
     rough = 1.0;
 
     // The earth of this place. Two kinds meet in tongues.
@@ -223,22 +235,25 @@ fn ground(place: vec2<f32>, wet: f32, worn: f32) -> vec4<f32> {
     for (var tyre = 0; tyre < 4; tyre++) {
         let own = f32(tyre);
         let from_it = abs(across - 0.35 - own * 0.83 + sway * (0.6 + 0.35 * own) + (wide.r - 0.5) * 0.25);
-        tyres = max(tyres, (1.0 - smoothstep(0.03, 0.07, from_it)) * step(0.3, fract(broad.r * 5.0 + own * 0.37)));
+        tyres = max(tyres, (1.0 - smoothstep(0.03, 0.07 + pixel, from_it)) * step(0.3, fract(broad.r * 5.0 + own * 0.37)));
     }
-    tyres *= near * (1.0 - 0.7 * soft) * (1.0 - smoothstep(3.6, 4.4, across));
+    // A line thinner than a pixel is pale, and never flickers.
+    tyres *= (0.07 / (0.07 + pixel)) * (1.0 - 0.7 * soft) * (1.0 - smoothstep(3.6, 4.4, across));
     color *= 1.0 - 0.2 * tyres;
     height -= tyres * 0.012;
 
     // Pebbles roll out of the tracks and lie together. Stones as large as a fist stick out.
     let gather = smoothstep(0.35, 0.65, wide.r * 0.55 + broad.r * 0.45) * (1.0 - 0.85 * packed);
-    let round = max(smoothstep(0.12, 0.22, fine.g), smoothstep(0.55, 0.75, coarse.y));
+    // Where a pixel holds several pebbles, it shows their usual share.
+    let apart = 1.0 - smoothstep(0.02, 0.1, max(length(step_right), length(step_down)));
+    let round = mix(0.2, max(edge_of(0.12, 0.22, fine.g), edge_of(0.55, 0.75, coarse.y)), apart);
     // Crumbs of asphalt and gravel lie beside its broken edge.
     let crumbs = smoothstep(-1.1, 0.1, inside) * smoothstep(0.35, 0.6, wide.r + 0.15 * (1.0 - kept));
     let pebbles = round * max(loose.a * (0.1 + 0.9 * gather), 0.8 * crumbs);
-    let rocks = smoothstep(0.1, 0.16, wide.g) * firm.a * (1.0 - packed) * step(0.45, broad.r + firm.a * 0.2);
+    let rocks = edge_of(0.1, 0.16, wide.g) * firm.a * (1.0 - packed) * step(0.45, broad.r + firm.a * 0.2);
     let shown = max(pebbles, rocks);
     color = mix(color, stone.rgb * (0.65 + 0.7 * fine.r + 0.3 * (fine.a - 0.5)), shown * 0.8);
-    height += pebbles * fine.g * 0.02 + rocks * sqrt(wide.g) * 0.05;
+    height += pebbles * fine.g * 0.02 * apart + rocks * sqrt(wide.g) * 0.05;
 
     // Clay splits when it dries: into slabs, and each slab into smaller ones. The first rain runs
     // into the splits, and then the clay swells and closes them.
@@ -284,7 +299,6 @@ fn ground(place: vec2<f32>, wet: f32, worn: f32) -> vec4<f32> {
         + (grit.y - 0.4) * 0.12;
     let edge = inside + ragged * (1.0 - stones);
     let blur = max(fwidth(edge), 0.02);
-    let pixel = fwidth(across) + 0.001;
     let paved = smoothstep(-blur, blur, edge);
     if paved > 0.0 {
         // The dust of the place lies along the edges, first between the grains.

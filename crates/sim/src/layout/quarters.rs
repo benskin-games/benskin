@@ -1,0 +1,103 @@
+//! The quarters that fill the open country inside the ring of roads. Each one has its own file, so
+//! that several people can build at the same time. `docs/reference/town-plan.md` says who has what.
+//!
+//! [`trunk`] holds the large roads that join them. A quarter starts at places on those roads.
+
+use fastrand::Rng;
+
+use super::{Point, lane, winding};
+use crate::map::{Area, BuildingKind, Object, ObjectKind, Place, Street, Zone};
+
+mod campus;
+mod fishers;
+mod hill;
+mod hospital;
+mod industry;
+mod ministries;
+mod mosque;
+mod plantation;
+mod port;
+mod quarry;
+mod scrapyards;
+mod shortcuts;
+mod stadium;
+mod trunk;
+
+pub(super) use shortcuts::{OPEN as SHORTCUTS, lanes as shortcuts};
+pub(super) use trunk::{OPEN, POWER, TOLL, lanes as trunk_lanes};
+
+/// Everything that one quarter brings to the map.
+pub(super) struct Quarter {
+    /// Its ground, and how its streets lie.
+    pub(super) zone: Zone,
+    /// Its middle, where its landmark stands, and its market if it has one.
+    pub(super) places: Vec<Place>,
+    /// Its streets, lane by lane.
+    pub(super) lanes: Vec<Vec<Street>>,
+}
+
+/// Something that a quarter or another map puts at one spot, wherever its streets are.
+#[derive(Debug, Clone, Copy)]
+pub(crate) struct Standing {
+    pub(crate) kind: BuildingKind,
+    /// The middle of its ground.
+    pub(crate) at: Point,
+    /// Which way its front looks: towards a street that is less than 20 m away.
+    pub(crate) towards: (f32, f32),
+}
+
+/// Rows of one plant.
+pub(crate) struct Field {
+    pub(super) plant: ObjectKind,
+    pub(super) area: Area,
+    /// From one plant to the next, in metres.
+    pub(super) apart: f32,
+}
+
+impl Field {
+    pub(super) fn plants(&self) -> impl Iterator<Item = Object> {
+        let Area { low, high } = self.area;
+        let steps = |from: f32, to: f32| 0..=((to - from) / self.apart) as u16;
+        steps(low.0, high.0).flat_map(move |column| {
+            steps(low.1, high.1).map(move |row| {
+                // Nobody plants with a ruler.
+                let aside = |by: u16| f32::from((column * by + row * 5) % 7) * 0.15 - 0.45;
+                let at = (
+                    low.0 + self.apart * f32::from(column) + aside(3),
+                    low.1 + self.apart * f32::from(row) + aside(4),
+                );
+                Object { kind: self.plant, at, towards: (0.0, 1.0) }
+            })
+        })
+    }
+}
+
+/// What stands at one spot in each quarter. A quarter adds its list here.
+pub(super) fn standing() -> impl Iterator<Item = Standing> {
+    [plantation::STANDING.as_slice()].into_iter().flatten().copied()
+}
+
+/// The plants of all fields, row by row. A quarter adds its fields here.
+pub(super) fn plants() -> impl Iterator<Item = Object> {
+    [plantation::FIELDS.as_slice()].into_iter().flatten().flat_map(Field::plants)
+}
+
+/// The quarters, always in this order: the number of a lane depends on it.
+pub(super) fn all(seed: u32) -> [Quarter; 12] {
+    // Each has its own numbers, so a change in one quarter moves no lane of another.
+    let rng = |own: u64| Rng::with_seed(u64::from(seed) ^ own);
+    [
+        hill::quarter(&mut rng(0x201)),
+        campus::quarter(),
+        ministries::quarter(),
+        industry::quarter(),
+        stadium::quarter(),
+        plantation::quarter(),
+        fishers::quarter(),
+        hospital::quarter(),
+        mosque::quarter(&mut rng(0x203)),
+        port::quarter(),
+        quarry::quarter(),
+        scrapyards::quarter(),
+    ]
+}

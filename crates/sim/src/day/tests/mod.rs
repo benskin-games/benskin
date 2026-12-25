@@ -10,6 +10,8 @@ mod strangers;
 mod theft;
 mod weather;
 
+mod nights;
+
 /// Everyone who does the same at each check.
 const REFLEXES: [Rider; 4] =
     [Rider::AlwaysStops, Rider::AlwaysNegotiates, Rider::AlwaysFlees, Rider::AlwaysTurnsOff];

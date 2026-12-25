@@ -4,17 +4,21 @@
 //!
 //! The far looks of what people built are always there, joined into a few large meshes: a draw call
 //! for each kind of house would be too many. The parts of a far look are also in the nearer looks,
-//! at the same place and of the same colour, so nobody sees both.
+//! a little further out, so nobody sees both. At the same place, the two would flicker.
 
-use std::f32::consts::{FRAC_PI_2, PI};
+use std::{
+    collections::HashMap,
+    f32::consts::{FRAC_PI_2, PI},
+};
 
 use benskin_sim::quality::Level;
 use bevy::{camera::visibility::VisibilityRange, light::NotShadowCaster, prelude::*};
 
 use crate::{
     cars::Car,
-    cars_view::Wheel,
+    cars_view::{LAMPS_SHOW, LampsAt, LitGlass, Wheel},
     finish::{FinishPlugin, ModelDetail},
+    flora::{FloraPlugin, Shapes, Solid, as_it_grew},
     ground::Streamed,
     lamps::{self, StreetLamp},
     parts::Workshop,
@@ -25,13 +29,17 @@ use crate::{
     town::{Beside, Built, Edition, Parked, Placed},
     town_detail::{Better, Grade, improve},
     town_look::{Look, Reach},
+    travel::MapStage,
 };
 
 mod built;
 mod copies;
 mod far;
+mod fine;
 mod gone;
 mod making;
+mod mipmaps;
+mod parts;
 
 pub use far::FarTown;
 use far::far_range;
@@ -42,8 +50,10 @@ use making::{Looks, load, make, read};
 const ROLLS_WITHIN: f32 = 18.0;
 /// Farther than the camera sees, in metres.
 const OUT_OF_SIGHT: f32 = 2_000.0;
-/// The patches on the ground show at least and at most this far, in metres.
+/// The patches on the ground show at least and at most this far, in metres. They fade out on the way.
 const PATCHES_SHOW: (f32, f32) = (12.0, 70.0);
+/// So much further on the levels from Strong up.
+const PATCHES_SHOW_FURTHER: f32 = 2.0;
 /// How much light comes through the cloth of a parasol, right above its bulb.
 const THROUGH_THE_CLOTH: f32 = 2.6;
 /// Farther than this, only the glow of its bulb shows, in metres. Each cloth is a draw call.
@@ -54,25 +64,43 @@ pub struct TownViewPlugin;
 
 impl Plugin for TownViewPlugin {
     fn build(&self, app: &mut App) {
-        app.add_plugins((FinishPlugin, PatchPlugin)).add_systems(Startup, load).add_systems(
-            Update,
-            (
-                read.run_if(resource_exists::<Files>),
-                make.run_if(resource_exists::<Making>),
-                name_the_looks,
-                dress.run_if(resource_exists::<Looks>),
-                gone::hide_the_broken,
-                light_the_cloth.after(sky::light_the_street),
-                follow_the_tier
-                    .run_if(
-                        resource_exists_and_changed::<QualityChoice>
-                            .or_else(resource_changed::<ModelDetail>),
+        if !app.is_plugin_added::<FloraPlugin>() {
+            app.add_plugins(FloraPlugin);
+        }
+        app.init_resource::<mipmaps::Shrinking>()
+            .add_plugins((FinishPlugin, PatchPlugin))
+            .add_systems(Startup, load)
+            .add_systems(MapStage::Now, far::join_the_next)
+            .add_systems(
+                Update,
+                (
+                    read.run_if(resource_exists::<Files>),
+                    make.run_if(resource_exists::<Making>),
+                    far::show_the_next.run_if(resource_exists::<far::NextFar>),
+                    (mipmaps::shrink, mipmaps::show).run_if(resource_exists::<Assets<Image>>),
+                    name_the_looks,
+                    dress.run_if(resource_exists::<Looks>),
+                    gone::hide_the_broken,
+                    light_the_cloth.after(sky::light_the_street),
+                    follow_the_tier
+                        .run_if(
+                            resource_exists_and_changed::<QualityChoice>
+                                .or_else(resource_changed::<ModelDetail>),
+                        )
+                        .after(dress),
+                    improve.run_if(resource_exists::<Better>),
+                    (
+                        fine::open.run_if(not(resource_exists::<fine::FineVehicles>)),
+                        fine::read.run_if(resource_exists::<fine::FineVehicles>),
+                        fine::choose.run_if(
+                            resource_exists::<Looks>
+                                .and_then(resource_exists::<fine::FineVehicles>),
+                        ),
                     )
-                    .after(dress),
-                improve.run_if(resource_exists::<Better>),
-            )
-                .chain(),
-        );
+                        .chain(),
+                )
+                    .chain(),
+            );
     }
 }
 
@@ -84,6 +112,17 @@ struct Rolling<Part> {
     wheel: Part,
     /// The middle of each wheel.
     at: Vec<Vec3>,
+    /// The glass of its lamps while they shine.
+    glass: Part,
+    lamps: LampsAt,
+}
+
+impl Rolling<Mesh> {
+    /// The same with a handle in place of each mesh.
+    fn kept(self, mut keep: impl FnMut(Mesh) -> Handle<Mesh>) -> Rolling<Handle<Mesh>> {
+        let Self { frame, wheel, at, glass, lamps } = self;
+        Rolling { frame: keep(frame), wheel: keep(wheel), at, glass: keep(glass), lamps }
+    }
 }
 
 /// The light that comes through a parasol at night.
@@ -148,22 +187,25 @@ fn range(look: Look, detail: u8, level: Level, drives: bool) -> VisibilityRange 
     }
 }
 
-/// A patch shows under the whole model only. Farther away it is a thin line.
+/// How far away the patch of a look is gone. There it is a thin line.
 fn patch_reach(look: Look, level: Level) -> f32 {
-    look.reach(level).whole.clamp(PATCHES_SHOW.0, PATCHES_SHOW.1)
+    let further = if level >= Level::Strong { PATCHES_SHOW_FURTHER } else { 1.0 };
+    further * look.reach(level).whole.clamp(PATCHES_SHOW.0, PATCHES_SHOW.1)
 }
 
 fn dress(
     mut commands: Commands,
     (looks, better): (Res<Looks>, Res<Better>),
+    (solid, mut shapes): (Res<Solid>, ResMut<Shapes>),
     asked: Res<ModelDetail>,
     choice: Option<Res<QualityChoice>>,
-    waiting: Query<(Entity, &Look, Has<Car>), Without<Dressed>>,
+    waiting: Query<(Entity, &Look, &Transform, Has<Car>), Without<Dressed>>,
 ) {
     let level = quality::now(choice);
     let grade = Grade::of(level, *asked);
-    for (entity, look, drives) in &waiting {
+    for (entity, look, foot, drives) in &waiting {
         let look = look.on(level);
+        let place = place_of(look) * as_it_grew(look, foot.translation, &solid, &mut shapes);
         let Some(meshes) = looks.meshes.get(&look) else { continue };
         // The kiosk and the workshop are not on the list of what stands on the map.
         let is_joined =
@@ -171,6 +213,9 @@ fn dress(
         let details = if is_joined { 2 } else { 3 };
         let textured = looks.textured.get(&look);
         let rolling = looks.rolling.get(&look).filter(|_| drives);
+        if let Some(rolling) = rolling {
+            commands.entity(entity).insert(rolling.lamps);
+        }
         commands.entity(entity).insert(Dressed).with_children(|thing| {
             for (detail, mesh) in (0..).zip(meshes).take(details) {
                 let mesh = rolling.filter(|_| detail == 0).map_or(mesh, |it| &it.frame);
@@ -180,11 +225,12 @@ fn dress(
                     Streamed,
                     Mesh3d(better.unwrap_or(mesh).clone()),
                     range(look, detail, level, drives),
-                    place_of(look),
+                    place,
                 ));
                 // The far look has plain colours in its corners.
                 match textured.filter(|_| detail < 2) {
                     Some(paint) => thing.insert(MeshMaterial3d(paint.clone())),
+                    None if look.is_plant() => thing.insert(MeshMaterial3d(looks.leaves.clone())),
                     None => thing.insert(MeshMaterial3d(looks.paint.clone())),
                 };
             }
@@ -192,7 +238,7 @@ fn dress(
                 thing.spawn((
                     Lying { mesh: mesh.clone(), reach: patch_reach(look, level), moves: false },
                     Streamed,
-                    place_of(look) * patch::raised(),
+                    place * patch::raised(),
                 ));
             }
             let wheels = rolling.zip(textured).into_iter();
@@ -208,6 +254,17 @@ fn dress(
                     MeshMaterial3d(paint.clone()),
                     range(look, 0, level, drives),
                     Transform::from_translation(at).with_rotation(around),
+                ));
+            }
+            if let Some(rolling) = rolling {
+                thing.spawn((
+                    LitGlass,
+                    Streamed,
+                    VisibilityRange::abrupt(0.0, LAMPS_SHOW),
+                    Mesh3d(rolling.glass.clone()),
+                    MeshMaterial3d(looks.lit.clone()),
+                    NotShadowCaster,
+                    Visibility::Hidden,
                 ));
             }
             // `light_the_cloth` gives it the shape of the copy that shows.

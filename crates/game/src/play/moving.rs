@@ -11,7 +11,6 @@ use benskin_sim::{
     tariffs::Tariffs,
 };
 use bevy::prelude::*;
-use fastrand::Rng;
 
 use crate::{
     bike::{self, Bike},
@@ -21,6 +20,7 @@ use crate::{
     rides,
     runaway::Prices,
     second_client,
+    seeds::{Behaviour, Seeds, dice_at},
     weather::Day,
 };
 
@@ -28,8 +28,6 @@ mod load;
 
 pub use load::{Fallen, Pile};
 
-/// The same seed always gives the same people the same things.
-const SEED: u64 = 225;
 /// Someone's things stand this far from them, along their street, in metres.
 const NEXT_TO: f32 = 1.15;
 /// A bike slower than this has stopped, in metres per second.
@@ -172,6 +170,7 @@ pub struct MovingPlugin;
 impl Plugin for MovingPlugin {
     fn build(&self, app: &mut App) {
         app.init_resource::<Everyone>()
+            .init_resource::<Seeds>()
             .add_message::<Happened>()
             .add_observer(load::set_down)
             .add_systems(
@@ -195,7 +194,7 @@ type WhoWaits = (Entity, &'static Waving, &'static Passenger, &'static Transform
 /// clue is in what they say.
 fn bring(
     mut commands: Commands,
-    (town, everyone): (Res<Town>, Res<Everyone>),
+    (town, seeds, everyone): (Res<Town>, Res<Seeds>, Res<Everyone>),
     waiting: Query<(WhoWaits, Option<&Brings>)>,
     piles: Query<(Entity, &ChildOf), With<Pile>>,
 ) {
@@ -205,7 +204,7 @@ fn bring(
             continue;
         }
         let at = (place.translation.x, place.translation.z);
-        let roll = Rng::with_seed(SEED ^ turn.wrapping_mul(0x9E37_79B9_7F4A_7C15)).f32();
+        let roll = dice_at(seeds.of(Behaviour::Luggage), turn).f32();
         let usual = Luggage::of(roll, moving::is_beside_a_market(&town.0, at));
         let luggage = everyone.0.or(usual).filter(|_| !who.is_stranger());
         for (pile, _) in piles.iter().filter(|(_, of)| of.parent() == entity) {

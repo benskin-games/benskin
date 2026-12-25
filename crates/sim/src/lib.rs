@@ -1,5 +1,8 @@
 //! Rules of Benskin, free of any engine so thousands of days can run in a second.
 
+pub mod night;
+
+pub mod arena;
 pub mod bandit;
 pub mod breakage;
 pub mod cars;
@@ -14,21 +17,27 @@ pub mod crash;
 pub mod crossing;
 pub mod day;
 pub mod destination;
+pub mod fallen_pole;
 pub mod hazard;
 pub mod hurry;
 pub mod known;
 mod layout;
 pub mod map;
 pub mod moving;
+pub mod noise;
 pub mod on_foot;
+pub mod onlookers;
 pub mod pair;
 pub mod parts;
 pub mod passenger;
 pub mod power;
 pub mod quality;
+pub mod reaction;
+pub mod region;
 pub mod relief;
 pub mod riding;
 pub mod runaway;
+pub mod seeds;
 pub mod shock;
 pub mod shop;
 pub mod shortcut;

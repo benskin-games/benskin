@@ -5,14 +5,13 @@ use fastrand::Rng;
 use super::CLUE_READING_CHANCE;
 use crate::{
     comfort::Mood,
+    destination::ACROSS_THE_TOWN,
     hurry::careful_ride,
     moving::{Luggage, Piece, Ropes, Struggle, fuel, paid, price},
     riding::TOP_SPEED,
     tariffs::Tariffs,
 };
 
-/// The way of a move inside a town, in metres.
-const WAY: (f32, f32) = (350.0, 1_000.0);
 /// How often such a client waits beside a market.
 const AT_THE_MARKET: f32 = 0.3;
 /// The road shakes the load once in this many metres, and at most this hard, in metres per second.
@@ -50,7 +49,8 @@ impl Moves {
     /// The next client, when they move house and this driver takes them.
     pub(super) fn next(self, rng: &mut Rng, tariffs: &Tariffs) -> Option<Moved> {
         let luggage = Luggage::of(rng.f32(), rng.f32() < AT_THE_MARKET)?;
-        let metres = WAY.0 + (WAY.1 - WAY.0) * rng.f32();
+        let (shortest, longest) = ACROSS_THE_TOWN;
+        let metres = shortest + (longest - shortest) * rng.f32();
         (self != Self::Never).then(|| self.ride(luggage, metres, rng, tariffs))
     }
 

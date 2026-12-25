@@ -1,0 +1,55 @@
+use benskin_sim::{cars::lanes, crossing::Kind, weather::Weather};
+use bevy::prelude::*;
+
+use super::{AfterTheScene, Stage, Unit, place::Start, ready::is_ready, street::crosses_at, unit};
+use crate::{
+    cars::{Car, Cars, put},
+    ground::Town,
+    weather::{Day, Wetness},
+};
+
+/// Where the car starts, along `z`, in metres.
+const CAR: f32 = -15.0;
+/// 45 seconds before the first rain of the first day.
+const BEFORE_THE_RAIN: f32 = 9.21;
+
+pub(super) const UNITS: &[Unit] = &[
+    unit("dry", "A mild day", |_, scene| scene.weather = Some(Weather::Dry)),
+    unit("sun", "A strong sun", |_, scene| scene.weather = Some(Weather::StrongSun)),
+    unit("rain", "Rain on soaked ground", |_, scene| scene.weather = Some(Weather::Rain)),
+    unit("day", "The weather changes as in a normal game", |_, scene| scene.weather = None),
+    unit("change", "The next weather is about to come", |app, scene| {
+        scene.weather = None;
+        let soon = |mut day: ResMut<Day>| day.skip_to_the_next_warning();
+        app.add_systems(Stage, soon.in_set(AfterTheScene));
+    }),
+    unit("feet", "Pupils walk through a puddle", |app, scene| {
+        scene.start = Start::PUDDLE;
+        crosses_at(app, Kind::Pupils, -48.0);
+    }),
+    unit("car", "A car drives through a puddle", |app, scene| {
+        // Beside the lane of the car, which comes from behind.
+        scene.start = Start { at: Vec2::new(-1.5, Start::PUDDLE.at.y), ..Start::PUDDLE };
+        let comes = |mut commands: Commands, town: Res<Town>, car: Query<Entity, With<Car>>| {
+            let lane = lanes(&town.0).into_iter().find(|it| !it.is_across && it.towards < 0.0);
+            if let Some((car, lane)) = car.iter().next().zip(lane) {
+                commands.entity(car).queue(move |mut car: EntityWorldMut| {
+                    put(&mut car, lane, CAR);
+                });
+            }
+        };
+        app.insert_resource(Cars { count: 1, ..default() })
+            .add_systems(Update, comes.run_if(not(is_ready)));
+    }),
+    unit("wind", "Wind on the puddles before the rain", |app, scene| {
+        scene.weather = None;
+        scene.start = Start::PUDDLE;
+        scene.hour = BEFORE_THE_RAIN;
+        // It rained a while ago too, so water stands in the ruts. The day waits for the player.
+        let waits = |mut day: ResMut<Day>, mut wetness: ResMut<Wetness>| {
+            *day = day.clone().at_hour(BEFORE_THE_RAIN);
+            wetness.0 = 0.8;
+        };
+        app.add_systems(Update, waits.run_if(not(is_ready)));
+    }),
+];

@@ -111,7 +111,7 @@ impl Clutter {
 }
 
 /// Half the depth and half the length of a line with clothes, with a step around it, in metres.
-const WASHING_LINE: (f32, f32) = (0.4, 2.4);
+pub(crate) const WASHING_LINE: (f32, f32) = (0.4, 2.4);
 
 /// Clutter, and where it stands.
 #[derive(Debug, Clone, Copy, PartialEq)]
@@ -128,6 +128,11 @@ pub struct Kept {
 /// free. The same map always gives the same places.
 #[must_use]
 pub fn clutter(map: &Map) -> Vec<Kept> {
+    map.clutter(place)
+}
+
+/// Finds a place for each of [`clutter`].
+fn place(map: &Map) -> Vec<Kept> {
     let (mut taken, buildings) = (taken(map), map.buildings());
     // A bike rides through clothes that dry, but nothing stands in them.
     let lines = map.objects().into_iter().filter(|it| it.kind == ObjectKind::WashingLine);

@@ -1,7 +1,12 @@
 //! The plates that hold the small map and the large one.
 
 use benskin_sim::pair::SEATS;
-use bevy::{prelude::*, window::PrimaryWindow};
+use bevy::{
+    asset::RenderAssetUsages,
+    prelude::*,
+    render::render_resource::{TextureDimension, TextureFormat},
+    window::PrimaryWindow,
+};
 
 use super::{
     Aim, Found, OnTop, Over, Plate, Says, SmallMapArea, StreetName,
@@ -54,18 +59,30 @@ fn font(assets: &AssetServer, title: bool) -> TextFont {
     TextFont { font: assets.load(file).into(), font_size: FontSize::Px(size), ..default() }
 }
 
+/// One pixel of bush.
+fn bush() -> Image {
+    let [red, green, blue] = paper::BUSH;
+    let format = TextureFormat::Rgba8UnormSrgb;
+    let usage = RenderAssetUsages::RENDER_WORLD;
+    Image::new_fill(default(), TextureDimension::D2, &[red, green, blue, 0], format, usage)
+}
+
+/// Builds the drawing of this map, in place of the one of the last map.
 pub(super) fn build(
     mut commands: Commands,
     assets: Res<AssetServer>,
+    last: Query<Entity, With<Plate>>,
     (town, found): (Res<Town>, Res<Found>),
     mut papers: ResMut<Assets<Paper>>,
     mut images: ResMut<Assets<Image>>,
 ) {
+    last.iter().for_each(|plate| commands.entity(plate).despawn());
     let area = paper::area(&town.0);
     let look = Look { low: area.low.into(), size: area.size().into(), ..default() };
     let paper = papers.add(Paper {
         look,
-        sheet: images.add(paper::draw(&town.0, &found.0)),
+        // Until the drawing is done, there is nothing but bush.
+        sheet: images.add(bush()),
         ridden: images.add(paper::ridden(&town.0, &found.0)),
     });
     commands
@@ -104,10 +121,9 @@ pub(super) fn build(
             let signs = signs::trades(&town.0)
                 .into_iter()
                 .chain((0..MOST_VISITED).map(Sign::Visited))
-                .chain([Sign::Counter, Sign::RepairShop, Sign::Asked])
+                .chain([Sign::Counter, Sign::Home, Sign::RepairShop, Sign::Asked])
                 .chain((0..SEATS).map(Sign::Destination))
-                .chain([Sign::Picked])
-                .chain([Sign::Driver]);
+                .chain([Sign::Picked, Sign::Bike, Sign::Driver]);
             for sign in signs {
                 let icon = ImageNode::new(assets.load(sign.icon())).with_color(sign.tint());
                 plate.spawn((
@@ -213,12 +229,14 @@ pub(super) fn build_over(mut commands: Commands, assets: Res<AssetServer>) {
             let trade = |kind| Sign::Trade { kind, at: Vec2::ZERO, free: 0.0 };
             for (says, sign) in [
                 (Says::Me, Sign::Driver),
+                (Says::Bike, Sign::Bike),
                 (Says::Client, Sign::Destination(0)),
                 (Says::Asked, Sign::Asked),
                 (Says::Picked, Sign::Picked),
                 (Says::Visited, Sign::Visited(0)),
                 (Says::RepairShop, Sign::RepairShop),
                 (Says::Counter, Sign::Counter),
+                (Says::Home, Sign::Home),
                 (Says::Shop, trade(Shop)),
                 (Says::Bar, trade(Bar)),
                 (Says::Bank, trade(Bank)),
@@ -277,11 +295,11 @@ pub(super) fn fit(
     dashboard: Res<Dashboard>,
     mut area: ResMut<SmallMapArea>,
     window: Single<Ref<Window>, With<PrimaryWindow>>,
-    plate: Single<(&mut Node, &mut Visibility), With<Plate>>,
+    plate: Single<(Mut<Node>, &mut Visibility), With<Plate>>,
     over: Single<(&mut Node, &mut Visibility), OfOver>,
 ) {
     let moved = device.is_changed() || learned.is_changed() || dashboard.is_changed();
-    if !page.is_changed() && !window.is_changed() && !moved {
+    if !page.is_changed() && !window.is_changed() && !moved && !plate.0.is_added() {
         return;
     }
     let place = (!thumbs_need_the_corners(*device, *learned)).then_some(dashboard.map_place);

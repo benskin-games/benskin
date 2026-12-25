@@ -1,6 +1,8 @@
 //! Which models each thing of the town is made of, and from how far each of its looks shows.
 //! `assets/models/SOURCES.txt` says where the models come from.
 
+use std::f32::consts::FRAC_PI_2;
+
 use benskin_sim::{
     clutter::Clutter,
     map::{BuildingKind, ObjectKind, VehicleKind},
@@ -91,6 +93,9 @@ impl Look {
             (BuildingKind::TradingHouse, _) => &[(0.0, 3.8)],
             // Through the open gate, past the heap of scrap, into the hut at the back.
             (BuildingKind::Scrapyard, _) => &[(-0.9, 4.7), (-3.3, 5.3), (-3.3, 6.8)],
+            (BuildingKind::TownHall, _) => &[(0.0, 4.2)],
+            // The middle one of its three ways in.
+            (BuildingKind::CoveredMarket, _) => &[(-1.72, 3.2)],
             (
                 BuildingKind::Shop
                 | BuildingKind::Callbox
@@ -108,7 +113,20 @@ impl Look {
                 | BuildingKind::MarketHall
                 | BuildingKind::StationGate
                 | BuildingKind::WaterTower
-                | BuildingKind::ChiefHall,
+                | BuildingKind::ChiefHall
+                | BuildingKind::RailwayStation
+                | BuildingKind::GoodsShed
+                | BuildingKind::MarketGate
+                | BuildingKind::LeleMonument
+                | BuildingKind::ParadeStand
+                | BuildingKind::OldWagon
+                | BuildingKind::StadiumStand
+                | BuildingKind::StadiumTerrace
+                | BuildingKind::StadiumGate
+                | BuildingKind::StadiumWall
+                | BuildingKind::Floodlight
+                | BuildingKind::Goal
+                | BuildingKind::MarketShed,
                 _,
             ) => &[],
         }
@@ -120,7 +138,7 @@ impl Look {
             BuildingKind::House => 5,
             BuildingKind::Goods => 7,
             BuildingKind::Villa | BuildingKind::Shop | BuildingKind::Display => 4,
-            BuildingKind::TwoStorey | BuildingKind::Unfinished => 3,
+            BuildingKind::TwoStorey | BuildingKind::Unfinished | BuildingKind::StadiumWall => 3,
             BuildingKind::Rooms | BuildingKind::TradingHouse | BuildingKind::StiltHouse => 2,
             BuildingKind::Terrace | BuildingKind::Stall => 2,
             _ => 1,
@@ -207,7 +225,9 @@ impl Look {
         use ObjectKind::{BananaPlant, Bush, LargeTree, Palm, SmallTree};
         matches!(
             self,
-            Self::Tree(_) | Self::Object(LargeTree | SmallTree | Palm | BananaPlant | Bush)
+            Self::Tree(_)
+                | Self::Object(LargeTree | SmallTree | Palm | BananaPlant | Bush)
+                | Self::Beside(Clutter::Bougainvillea)
         )
     }
 
@@ -217,6 +237,15 @@ impl Look {
         match self {
             Self::Vehicle(kind) => Some(vehicle_look::models(kind)),
             _ => None,
+        }
+    }
+
+    /// Where the files of `textured` stand, seen from the middle of its ground. The front of a vehicle is
+    /// at `-x` in its file, and that of anything else at `+z`.
+    pub(crate) fn turned(self) -> Transform {
+        match self {
+            Self::Vehicle(_) => Transform::from_rotation(Quat::from_rotation_y(FRAC_PI_2)),
+            _ => Transform::IDENTITY,
         }
     }
 

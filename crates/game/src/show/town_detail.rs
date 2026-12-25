@@ -11,6 +11,7 @@ use bevy::prelude::*;
 
 use crate::{
     finish::ModelDetail,
+    flora,
     quality::{self, QualityChoice},
     soup::Soup,
     town_look::Look,
@@ -23,6 +24,9 @@ const AT_ONCE: usize = 2;
 /// The most triangles of a fine copy. Only the tall glass office would take more: 44,000, and a street
 /// of the town centre shows several of them.
 const MOST_WHEN_FINE: usize = 13_500;
+/// A model with more triangles than this is round as it came. Four times as many would give a street
+/// of factories 850,000.
+const ROUND_ALREADY: usize = 9_000;
 
 /// Which copy of a whole model shows.
 #[derive(Debug, Clone, Copy, PartialEq, Eq, Hash)]
@@ -51,13 +55,20 @@ pub(crate) enum Source {
     /// A model with more parts than its light copy. Its finish takes long, so it waits until a level
     /// needs it.
     Raw(Soup),
+    /// A plant, which grows with as many leaves as the grade asks for.
+    Grown,
 }
 
 impl Source {
-    fn copy(&self, look: Look, grade: Grade) -> Soup {
+    fn copy(&self, look: Look, grade: Grade) -> Mesh {
         match self {
-            Self::Finished(plain) => copy_of(plain, grade),
-            Self::Raw(soup) => copy_of(&soup.finished(look.is_plant()), grade),
+            Self::Finished(plain) => copy_of(plain, grade).mesh(),
+            Self::Raw(soup) => match grade {
+                Grade::Plain => soup.finished().mesh(),
+                // The better copies find the shade of their own corners.
+                Grade::Fine | Grade::Round => copy_of(&soup.unlit(), grade).mesh(),
+            },
+            Self::Grown => flora::mesh(look, detail_of(grade)),
         }
     }
 }
@@ -97,10 +108,19 @@ impl Better {
                 && !self.making.iter().any(|it| (it.0, it.1) == (*look, grade));
             if is_new {
                 let (look, plain) = (*look, plain.clone());
-                let work = Work::start(move || plain.copy(look, grade).mesh());
+                let work = Work::start(move || plain.copy(look, grade));
                 self.making.push((look, grade, work));
             }
         }
+    }
+}
+
+/// How many leaves a plant of this grade has.
+fn detail_of(grade: Grade) -> flora::Detail {
+    match grade {
+        Grade::Plain => flora::Detail::Some,
+        Grade::Fine => flora::Detail::Good,
+        Grade::Round => flora::Detail::Best,
     }
 }
 
@@ -108,8 +128,13 @@ impl Better {
 pub(crate) fn copy_of(plain: &Soup, grade: Grade) -> Soup {
     match grade {
         Grade::Plain => plain.clone(),
-        Grade::Fine => plain.finer_within(MOST_WHEN_FINE),
-        Grade::Round => plain.finer().rounder().rounder(),
+        Grade::Fine => {
+            // Round edges come first, where there is room for them.
+            let soft = plain.softer().finer_within(MOST_WHEN_FINE);
+            if soft.len() > MOST_WHEN_FINE { plain.finer_within(MOST_WHEN_FINE) } else { soft }
+        }
+        Grade::Round if plain.len() > ROUND_ALREADY => plain.clone(),
+        Grade::Round => plain.softer().finer().rounder().rounder(),
     }
 }
 
