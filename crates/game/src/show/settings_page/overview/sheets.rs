@@ -54,18 +54,16 @@ fn keys(bindings: &Bindings, has_photo: bool, language: Language) -> Vec<Line> {
         })
         .collect();
     lines.extend([
+        // One line for all of these: the lowest phone has room for 20 lines.
         (
-            say("Regarder autour", "Look around"),
-            vec![say("Clic, puis souris", "Click, then mouse").into()],
+            say("Regard, pouces", "Look, thumbs"),
+            [say("Clic, puis souris", "Click, then mouse"), "F2", "F3", "F4"]
+                .map(String::from)
+                .into(),
         ),
         (
             say("Qualité de l’image", "Picture quality"),
             vec![key(fixed::LOW_TIER), key(fixed::MEDIUM_TIER), key(fixed::HIGH_TIER), "F1".into()],
-        ),
-        // One line for three keys: the lowest phone has room for 20 lines.
-        (
-            say("Pouces, regard, sens", "Thumbs, look, invert"),
-            vec!["F2".into(), "F3".into(), "F4".into()],
         ),
     ]);
     lines
@@ -128,6 +126,7 @@ fn thumbs(halves: Halves, language: Language) -> Vec<Line> {
             vec![say("Pincer, à l’arrêt", "Pinch, stopped").into()],
         ),
         (say("Carte", "Map"), vec![say("Toucher la carte", "Touch the map").into()]),
+        (Action::Turbo.name(language), on_screen()),
         (Action::Lamp.name(language), on_screen()),
         (Action::ChangeSeat.name(language), on_screen()),
         (Action::Mend.name(language), on_screen()),

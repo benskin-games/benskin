@@ -163,7 +163,8 @@ fn a_gamepad_alone_changes_its_own_buttons() {
         pad_button(&mut app, pad, button);
     }
     assert!(on_controls(&app));
-    for button in [DPadRight, DPadRight, South, South] {
+    // The turbo has this button, so the page asks for a second press.
+    for button in [DPadRight, DPadRight, South, South, South] {
         pad_button(&mut app, pad, button);
     }
     let throttle = held(&app, Action::Accelerate, Column::Pad);

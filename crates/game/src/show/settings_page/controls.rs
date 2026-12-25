@@ -16,11 +16,11 @@ use layout::{build, fit, write};
 const PARTS: [&[Action]; 4] = {
     use Action::{
         Accelerate, Brake, Camera, ChangeSeat, Guard, Horn, Lamp, LookBack, Map, Mend, Overview,
-        Photo, Settings, Sleep, Slowly, SteerLeft, SteerRight,
+        Photo, Settings, Sleep, Slowly, SteerLeft, SteerRight, Turbo,
     };
     [
         &[Accelerate, Brake, SteerLeft, SteerRight, Slowly],
-        &[Horn, LookBack, Lamp],
+        &[Horn, LookBack, Lamp, Turbo],
         &[ChangeSeat, Mend, Guard, Sleep],
         &[Camera, Map, Photo, Settings, Overview],
     ]
