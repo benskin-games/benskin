@@ -31,6 +31,9 @@ Every level shows the light that the ground sends back to walls, and the pale ho
 Every level shows the same sky: soft clouds that open and close, a sunset, the moon, the stars, and
 lightning far away in the rain. More steps give the clouds more volume.
 
+The lowest level of a computer shows the town up to 700 m away. The levels above it show it to the edge
+of the map.
+
 Each level also decides how much [detail the models show](model-look.md).
 
 Every level shows a soft glow around each lamp and each bulb, also around those that light nothing.
