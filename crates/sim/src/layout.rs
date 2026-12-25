@@ -99,7 +99,7 @@ pub(crate) fn plants(region: Region) -> impl Iterator<Item = Object> {
 
 /// The ground between the neighbourhoods.
 pub(crate) fn open_land() -> Vec<Area> {
-    [&outskirts::OPEN[..], &quarters::OPEN, &waters::OPEN, &waters::BESIDE_THE_MINISTRIES].concat()
+    [&outskirts::OPEN[..], &quarters::OPEN, &quarters::SHORTCUTS, &waters::OPEN].concat()
 }
 
 /// Every street, how many of them belong to the first three neighbourhoods, and how many to the first
@@ -118,11 +118,11 @@ pub(crate) fn streets(seed: u32) -> (Vec<Street>, [usize; 2]) {
     let outskirts = count(&around);
     around.extend(quarters::trunk_lanes());
     around.extend(quarters::all(seed).into_iter().flat_map(|quarter| quarter.lanes));
+    around.extend(quarters::shortcuts(&[&old[..], &around[..]].concat()));
     lanes.extend(old);
     let first = count(&lanes);
     lanes.extend(around);
-    let streets = numbered(lanes);
-    (streets, [first, first + outskirts])
+    (numbered(lanes), [first, first + outskirts])
 }
 
 /// The streets of these lanes. Each one knows its lane, and how far along it is.

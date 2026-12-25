@@ -288,8 +288,13 @@ fn whoever_gets_on_is_the_one_who_waited() {
     let client = one::<With<Client>>(&mut app).unwrap();
     app.world_mut().despawn(client);
     let bike = one::<With<Bike>>(&mut app).unwrap();
-    let waving = one::<With<Waving>>(&mut app).unwrap();
-    let who = *app.world().get::<Passenger>(waving).unwrap();
+    // A stranger talks before getting on. The order in which the models load says who comes first.
+    let mut waiting = app.world_mut().query_filtered::<(Entity, &Passenger), With<Waving>>();
+    let (waving, who) = waiting
+        .iter(app.world())
+        .map(|(waving, &who)| (waving, who))
+        .find(|(_, who)| !who.is_stranger())
+        .unwrap();
     let there = app.world().get::<Transform>(waving).unwrap().translation;
     // The smoothing may take it back to where the physics left it.
     let mut bike = app.world_mut().entity_mut(bike);

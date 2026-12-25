@@ -82,7 +82,7 @@ const PAVED: [Point; 1] = [(-402.0, 425.0)];
 
 /// The ground that the rivers and the beach need beside the quarters and the roads. No two areas of
 /// the map overlap.
-pub(super) const OPEN: [Area; 14] = [
+pub(super) const OPEN: [Area; 16] = [
     // Along the large river, between the track in the bush and the quarters.
     Area { low: (-550.0, -960.0), high: (-510.0, -780.0) },
     Area { low: (-550.0, -720.0), high: (-510.0, -680.0) },
@@ -102,9 +102,7 @@ pub(super) const OPEN: [Area; 14] = [
     Area { low: (-450.0, 460.0), high: (-190.0, 760.0) },
     Area { low: (-190.0, 620.0), high: (190.0, 760.0) },
     Area { low: (190.0, 460.0), high: (350.0, 760.0) },
-];
-/// The same beside the ministries.
-pub(super) const BESIDE_THE_MINISTRIES: [Area; 2] = [
+    // The narrow river again, beside the ministries.
     Area { low: (550.0, -340.0), high: (730.0, -180.0) },
     Area { low: (510.0, -200.0), high: (550.0, -180.0) },
 ];

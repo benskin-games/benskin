@@ -14,9 +14,11 @@ mod hill;
 mod industry;
 mod ministries;
 mod plantation;
+mod shortcuts;
 mod stadium;
 mod trunk;
 
+pub(super) use shortcuts::{OPEN as SHORTCUTS, lanes as shortcuts};
 pub(super) use trunk::{OPEN, TOLL, lanes as trunk_lanes};
 
 /// The large power lines, the first ones from the power station.

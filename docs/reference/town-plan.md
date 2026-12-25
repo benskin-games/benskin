@@ -32,6 +32,8 @@ streets that are there now are the least that a quarter needs to join the town.
 | Fishermen | `fishers.rs` | `x` 350 to 730, `z` 560 to 800 | A village, boats, the beach |
 
 `trunk.rs` holds the large roads between them. Nobody changes it alone: every quarter depends on it.
+`shortcuts.rs` holds four dark lanes in a bad state between quarters. Two leave the track in the west, for
+the old quarter and for the hill. The others go behind the market and into the back of the bus station.
 
 ## Rules for a quarter
 
