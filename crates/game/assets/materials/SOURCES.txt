@@ -5,3 +5,7 @@
 # file                     commit of benskin-assets                  licence    SHA-256
 fishing-village-1024.png   51745aa148d923d35f189eb8f3662b610634f7c0  CC0-1.0    6f05c94003a222c02a7b1e7fbbd365c3dcc24876d2e06ecbcb64146d814087fb
 fishing-village-256.png    51745aa148d923d35f189eb8f3662b610634f7c0  CC0-1.0    96438efa71fb890fcbf01914ef674e928c989f8f89c74b347ec048926d2a721f
+hospital-quarter-1024.png  d7e1ef01144adf17c3431e279fbbd4da99d1a7b5  CC0-1.0    5d8876caba2e84f8a85156f8b7598f87752dcf97f27782281cf6682d683a27b0
+hospital-quarter-256.png   d7e1ef01144adf17c3431e279fbbd4da99d1a7b5  CC0-1.0    45cf5453d3270377bada8fa0b428c7f27274f257bba82a9d72f1a9419062dfa7
+school-quarter-1024.png    d7e1ef01144adf17c3431e279fbbd4da99d1a7b5  CC0-1.0    74aca1a871c9af2d8b0b237b30b217010cb9c3f15761bcc79a2ef98021fe625c
+school-quarter-256.png     d7e1ef01144adf17c3431e279fbbd4da99d1a7b5  CC0-1.0    370164c0c62d389cc04b7d9bc29ac29ff78246d0d0e996078e182eae3364b313

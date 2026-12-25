@@ -26,6 +26,12 @@ pub(super) const UNITS: &[Unit] = &[
     unit("estate", "Villas along smooth streets", |_, scene| {
         scene.start = named(PlaceKind::HousingEstate);
     }),
+    unit("hospital", "The large hospital, its gate and its pharmacies", |_, scene| {
+        scene.start = before(Vec2::new(1035.0, -280.0));
+    }),
+    unit("lycee", "The lycée and its yard", |_, scene| {
+        scene.start = before(Vec2::new(905.0, -226.0));
+    }),
     unit("lowland", "Houses on posts", |_, scene| scene.start = named(PlaceKind::Lowland)),
 ];
 

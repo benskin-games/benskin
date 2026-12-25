@@ -13,6 +13,7 @@ use crate::{lamps, parts, vehicle_look, wares};
 
 mod clutter;
 mod dress;
+mod hospital;
 mod light;
 mod models;
 mod trees;
@@ -91,6 +92,9 @@ impl Look {
             (BuildingKind::Rooms, _) => &[(1.21, 2.6)],
             // Under the arches.
             (BuildingKind::TradingHouse, _) => &[(0.0, 3.8)],
+            // Under the canopy, and through the wide doors that stand open.
+            (BuildingKind::Hospital, _) => &[(0.0, 9.0)],
+            (BuildingKind::Emergency, _) => &[(-0.55, 10.0)],
             // Through the open gate, past the heap of scrap, into the hut at the back.
             (BuildingKind::Scrapyard, _) => &[(-0.9, 4.7), (-3.3, 5.3), (-3.3, 6.8)],
             (
@@ -117,7 +121,17 @@ impl Look {
                 | BuildingKind::StadiumWall
                 | BuildingKind::Floodlight
                 | BuildingKind::Goal
-                | BuildingKind::MarketShed,
+                | BuildingKind::MarketShed
+                | BuildingKind::Ward
+                | BuildingKind::Walkway
+                | BuildingKind::HospitalGate
+                | BuildingKind::Pharmacy
+                | BuildingKind::Lycee
+                | BuildingKind::Classrooms
+                | BuildingKind::LyceeGate
+                | BuildingKind::FlagMast
+                | BuildingKind::SchoolBell
+                | BuildingKind::Stretcher,
                 _,
             ) => &[],
         }
@@ -227,6 +241,7 @@ impl Look {
     pub(crate) fn textured(self) -> Option<[&'static str; 2]> {
         match self {
             Self::Vehicle(kind) => Some(vehicle_look::models(kind)),
+            Self::Building(kind, _) => hospital::models(kind),
             _ => None,
         }
     }
@@ -249,6 +264,7 @@ impl Look {
                 unfinished().into_iter().map(|(at, size)| (at, size, None)).collect()
             }
             Self::Vehicle(kind) => vehicle_look::frame(kind),
+            Self::Building(kind, _) => hospital::frame(kind),
             _ => Vec::new(),
         }
     }
