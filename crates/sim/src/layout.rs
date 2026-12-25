@@ -85,14 +85,14 @@ pub(crate) fn gate() -> Gate {
     Gate::new((x, z), (x - 1.0, z), Region::FirstRoad)
 }
 
-/// What the quarters put at one spot each.
-pub(crate) fn standing() -> impl Iterator<Item = Standing> {
-    quarters::standing()
+/// What the quarters put at one spot each. Only the large town has quarters.
+pub(crate) fn standing(region: Region) -> impl Iterator<Item = Standing> {
+    quarters::standing().filter(move |_| region == Region::LargeTown)
 }
 
-/// The plants of the fields, whether there is room for them or not.
-pub(crate) fn plants() -> impl Iterator<Item = Object> {
-    quarters::plants()
+/// The plants of the fields of the quarters, whether there is room for them or not.
+pub(crate) fn plants(region: Region) -> impl Iterator<Item = Object> {
+    quarters::plants().filter(move |_| region == Region::LargeTown)
 }
 
 /// The large power lines, the first ones from the power station.

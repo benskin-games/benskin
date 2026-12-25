@@ -96,7 +96,7 @@ impl Map {
         }
         yards::raise_the_monuments(&self.places, &mut buildings);
         landmark::raise(&self.places, &mut buildings);
-        landmark::raise_the_standing(&mut buildings);
+        landmark::raise_the_standing(self.region, &mut buildings);
         buildings.retain(|it| self.waters.leaves(&it.area));
         buildings.extend(self.shortcuts.iter().flat_map(Shortcut::buildings));
         buildings
@@ -242,7 +242,7 @@ impl Map {
             };
             objects.extend(places.into_iter().find(has_room));
         }
-        for plant in layout::plants() {
+        for plant in layout::plants(self.region) {
             if self.has_room(&plant, &buildings, &lamps, &objects) {
                 objects.push(plant);
             }
