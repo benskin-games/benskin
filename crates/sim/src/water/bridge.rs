@@ -8,6 +8,8 @@ use crate::map::{Lot, Street};
 
 /// Each end lies at least this far on level ground, in metres.
 const RESTS_ON: f32 = 0.4;
+/// The river is at most as wide under a bridge as so close to it, in metres.
+const WIDE_NEAR: f32 = 14.0;
 /// A bridge at one of the places with paving stones is this close to it, in metres.
 const NEAR_THE_PLACE: f32 = 30.0;
 
@@ -103,7 +105,9 @@ impl Bridge {
         let straight = (ahead.0 * flow.1 - ahead.1 * flow.0).abs() / long;
         let slant = (ahead.0 * flow.0 + ahead.1 * flow.1).abs() / long;
         let half_width = kind.half_width();
-        let needed = (river.reach() + (half_width + Self::RAIL) * slant) / straight + RESTS_ON;
+        let needed = (river.reach_near(at, WIDE_NEAR) + (half_width + Self::RAIL) * slant)
+            / straight
+            + RESTS_ON;
         let half_length = Self::HALF_LENGTHS.into_iter().find(|it| *it >= needed).unwrap_or(needed);
         Some(Self { at, ahead, half_length, half_width, kind })
     }

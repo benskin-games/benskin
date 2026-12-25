@@ -253,7 +253,9 @@ fn up_to(
         // Where something stands, seen from the middle.
         let foot = |away: Vec2| {
             let (x, z) = (at + away).into();
-            let height = exact.as_ref().map_or_else(|| ground.lifted(x, z), |it| it.height(x, z));
+            let height = exact
+                .as_ref()
+                .map_or_else(|| ground.lifted(x, z) + ground.bed(x, z), |it| it.height(x, z));
             Vec3::new(away.x, height, away.y)
         };
         let part_of = |away: Vec2| {

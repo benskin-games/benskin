@@ -34,8 +34,11 @@ const FROM_THE_BORDER: f32 = 2.2;
 const BELT: (f32, f32) = (13.0, 24.0);
 /// Free ground around a trunk that stands there already.
 const BESIDE_A_TRUNK: f32 = 2.2;
-/// From the top of a bank to a trunk or to high grass.
-const BESIDE_A_BANK: f32 = 0.8;
+/// Trees stand on a bank down to this height, and high grass down to these heights.
+const ROOTS: f32 = -0.45;
+const GRASS_ON_A_BANK: (f32, f32) = (-0.74, -0.5);
+/// Trees follow a river: up to the first distance from its bank, they stand this thick.
+const ALONG_A_RIVER: (f32, f32) = (5.0, 0.7);
 /// Free ground around the way of a shortcut, and around the middle of a market.
 const BESIDE_A_WAY: f32 = 1.2;
 const AROUND_A_MARKET: f32 = 22.0;
@@ -246,12 +249,9 @@ impl Groves {
         for border in &self.border {
             high = high.min(beside(GRASS_BESIDE_THE_BORDER, border.distance(x, z)));
         }
-        // The question about the water is slow.
         if high > 0.0 && self.waters.is_near(x, z, BEACH.1) {
             high = high.min(beside(BEACH, -self.waters.out_at_sea(x, z)));
-            if self.waters.is_near(x, z, BESIDE_A_BANK) {
-                high = 0.0;
-            }
+            high = high.min(beside(GRASS_ON_A_BANK, self.waters.bed(x, z)));
         }
         if high == 0.0 {
             return 0.0;
@@ -342,7 +342,9 @@ impl Groves {
         let grove = (wild * 1.35 - 0.3 + 1.1 * patches.sum::<f32>()).clamp(0.0, 0.92);
         let border = self.border.iter().map(|it| it.distance(x, z)).fold(f32::MAX, f32::min);
         let belt = 0.95 * (1.0 - smooth(BELT.0, BELT.1, border));
-        grove.max(belt)
+        let (near, along) = ALONG_A_RIVER;
+        let river = if self.waters.is_beside_a_river(x, z, near) { along } else { 0.0 };
+        grove.max(belt).max(river)
     }
 
     fn has_room(&self, plant: &Plant) -> bool {
@@ -357,7 +359,8 @@ impl Groves {
             && self.solid.iter().chain(&self.cables).all(|it| it.distance(x, z) > spread)
             && self.free.iter().all(|it| it.distance(x, z) > 0.4)
             && self.planted.iter().all(|at| (at.0 - x).hypot(at.1 - z) > BESIDE_A_TRUNK)
-            && !self.waters.is_near(x, z, BESIDE_A_BANK)
+            && self.waters.bed(x, z) > ROOTS
+            && self.waters.out_at_sea(x, z) < -BEACH.0
     }
 }
 

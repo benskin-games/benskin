@@ -24,10 +24,22 @@ fn one_river() -> Waters {
 fn a_river_is_deep_in_the_middle_and_dry_beside_its_bank() {
     let waters = one_river();
     assert_eq!(waters.depth(0.0, 0.0), 3.0);
-    assert_eq!(waters.depth(5.0, 0.0), 0.0);
-    assert!((waters.bed(5.0, 0.0) - LEVEL).abs() < 1e-4);
-    assert_eq!(waters.bed(8.1, 0.0), 0.0);
-    assert_eq!(waters.bed(-8.1, 0.0), 0.0);
+    let reach = waters.rivers[0].reach();
+    for side in [-1.0, 1.0] {
+        let (shallow, bank) = (waters.depth(side * 3.9, 0.0), waters.bed(side * 7.0, 0.0));
+        assert!((0.0..1.5).contains(&shallow), "{shallow}");
+        assert!((LEVEL..0.0).contains(&bank), "{bank}");
+        assert_eq!(waters.bed(side * (reach + 0.1), 0.0), 0.0);
+    }
+}
+
+#[test]
+fn a_river_opens_before_the_sea() {
+    let line = [(0.0, 0.0), (0.0, 200.0), (0.0, 600.0)];
+    let river = River::with_mouth(&line, (5.0, 3.0, 3.0), (23.0, 300.0));
+    let wide: Vec<f32> = river.edges().iter().map(|it| it.0 + it.1).collect();
+    assert!(wide[..wide.len() / 3].iter().all(|it| *it < 14.0), "{wide:?}");
+    assert!(wide[wide.len() - 1] > 36.0, "{wide:?}");
 }
 
 #[test]
@@ -87,10 +99,25 @@ fn no_river_leaves_the_ground_before_the_sea() {
 fn a_rider_can_go_down_the_bank_of_the_brook_and_up_again() {
     let waters = town().waters;
     let brook = &waters.rivers[1];
-    let across = &brook.course.across;
-    for ends in across.windows(2) {
-        let slope = (ends[1].1 - ends[0].1).abs() / (ends[1].0 - ends[0].0);
-        assert!(slope < 0.65, "a slope of {slope}");
+    let heights = &brook.course.heights;
+    for aways in &brook.course.aways {
+        for (away, height) in aways.windows(2).zip(heights.windows(2)) {
+            let slope = (height[1] - height[0]).abs() / (away[1] - away[0]);
+            assert!(slope < 0.65, "a slope of {slope}");
+        }
+    }
+}
+
+#[test]
+fn no_river_has_an_even_edge() {
+    for river in town().waters.rivers {
+        let edges = river.edges();
+        for side in [|it: &(f32, f32)| it.0, |it: &(f32, f32)| it.1] {
+            let wide = edges.iter().map(side);
+            let least = wide.clone().fold(f32::MAX, f32::min);
+            let most = wide.fold(0.0, f32::max);
+            assert!(most > 1.3 * least, "from {least} m to {most} m");
+        }
     }
 }
 

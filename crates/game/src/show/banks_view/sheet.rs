@@ -12,8 +12,6 @@ use bevy::{
     prelude::*,
 };
 
-/// Nobody sees the bed under water that is this deep, in metres.
-const HIDES_THE_BED: f32 = 1.5;
 /// Earth is wet up to the second height, and soaked under the first one.
 const WET: (f32, f32) = (-0.62, -0.25);
 /// Wet sand gets less dark than wet earth: this share of it.
@@ -27,7 +25,7 @@ const OUT: (f32, f32) = (-60.0, 60.0);
 /// Heights of the level copy of the beach, by how far out they are: the same as those of the rules,
 /// with fewer of them.
 const BEACH: [(f32, f32); 4] = [(-9.0, 0.0), (-2.5, -0.55), (0.0, LEVEL), (7.0, -1.3)];
-/// The rivers are drawn for so many squares beyond the edge of the ground.
+/// The rivers are drawn this far beyond the edge of the ground, in squares.
 const UPSTREAM: u8 = 9;
 /// How far the coast goes on at both sides of the map, and in how many pieces.
 const COAST: (f32, u8) = (900.0, 30);
@@ -148,9 +146,8 @@ fn roads(waters: &Waters, squares: &[Area], ground: &mut Sheet) {
 fn cut(waters: &Waters, cells: impl Iterator<Item = Cell>, sheets: &mut (Sheet, Sheet)) {
     for cell in cells {
         let corners = cell.corners.iter().map(|&corner| Vec3::from(corner));
-        if cell.corners.iter().any(|corner| corner[1] > LEVEL - HIDES_THE_BED) {
-            sheets.0.add(corners.clone().map(|at| bank(waters, at)));
-        }
+        // The shader takes the water off the mud beside a bank, and there one sees the bed.
+        sheets.0.add(corners.clone().map(|at| bank(waters, at)));
         if cell.is_under_water() {
             sheets.1.add(corners.map(|at| water(waters, at.with_y(LEVEL), at.y)));
         }
@@ -239,17 +236,27 @@ pub(super) fn far(waters: &Waters, squares: &[Area]) -> (Sheet, Sheet) {
     }
     let is_here = |at: Vec2| squares.iter().any(|it| it.contains(at.x, at.y));
     for river in &waters.rivers {
-        for ends in river.points().windows(2) {
+        let edges = river.edges();
+        for (ends, wide) in river.points().windows(2).zip(edges.windows(2)) {
             let (from, to) = (Vec2::from(ends[0]), Vec2::from(ends[1]));
             if !is_here(from.midpoint(to)) || waters.out_at_sea(from.x, from.y) > 0.0 {
                 continue;
             }
-            let aside = (to - from).normalize_or_zero().perp() * river.half_width;
+            let right = (to - from).normalize_or_zero().perp();
+            let [start, end] = [wide[0], wide[1]];
             let corner = |at: Vec2| {
                 let at = Vec3::new(at.x, LIES_ON_IT, at.y);
                 water(waters, at, LEVEL - river.depth)
             };
-            sheets.1.add([from - aside, from + aside, to + aside, to - aside].map(corner));
+            sheets.1.add(
+                [
+                    from - right * start.0,
+                    from + right * start.1,
+                    to + right * end.1,
+                    to - right * end.0,
+                ]
+                .map(corner),
+            );
         }
     }
     sheets
@@ -258,27 +265,26 @@ pub(super) fn far(waters: &Waters, squares: &[Area]) -> (Sheet, Sheet) {
 /// The rivers a little further than the ground of the map goes: nobody knows where they come from.
 pub(super) fn upstream(map: &Map) -> (Sheet, Sheet) {
     let waters = &map.waters;
-    let is_ground = |square: &Area| {
-        let (x, z) = square.middle();
-        map.has_ground(x, z)
-    };
-    let moved = |square: &Area, x: f32, z: f32| Area {
-        low: (square.low.0 + x, square.low.1 + z),
-        high: (square.high.0 + x, square.high.1 + z),
-    };
-    let mut beyond = BTreeSet::new();
-    let mut squares = Vec::new();
-    for square in waters.squares() {
-        let (side, _) = square.size();
-        let (x, z) = square.middle();
-        if is_ground(&moved(square, 0.0, -side)) || waters.out_at_sea(x, z) > OUT.0 + 1.0 {
-            continue;
-        }
-        for (row, column) in (1..=UPSTREAM).flat_map(|row| [-1.0, 0.0, 1.0].map(|it| (row, it))) {
-            let next = moved(square, column * side, -f32::from(row) * side);
-            let (x, z) = next.middle();
-            if !is_ground(&next) && beyond.insert((x as i32, z as i32)) {
-                squares.push(next);
+    let Some(first) = waters.squares().first() else { return default() };
+    let (side, _) = first.size();
+    let (mut beyond, mut squares) = (BTreeSet::new(), Vec::new());
+    for river in &waters.rivers {
+        let starts: Vec<_> =
+            river.points().iter().take_while(|&&(x, z)| !map.has_ground(x, z)).collect();
+        let Some(&&edge) = starts.last() else { continue };
+        let is_seen = |at: Vec2| at.distance(edge.into()) < f32::from(UPSTREAM) * side;
+        for at in starts.into_iter().map(|&at| Vec2::from(at)).filter(|&at| is_seen(at)) {
+            let number = ((at - Vec2::from(first.low)) / side).floor();
+            for (row, column) in
+                [-1.0, 0.0, 1.0].into_iter().flat_map(|row| [-1.0, 0.0, 1.0].map(|it| (row, it)))
+            {
+                let number = number + Vec2::new(column, row);
+                let low = Vec2::from(first.low) + number * side;
+                let square = Area { low: low.into(), high: (low + side).into() };
+                let (x, z) = square.middle();
+                if !map.has_ground(x, z) && beyond.insert((number.x as i32, number.y as i32)) {
+                    squares.push(square);
+                }
             }
         }
     }

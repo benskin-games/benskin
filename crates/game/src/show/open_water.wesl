@@ -44,16 +44,19 @@ const FLOWS: f32 = 0.7;
 const CARRIED: f32 = 5.0;
 // The light that comes back from the water: from shallow and from deep water. Leaves and earth
 // colour the rivers of the forest brown.
-const RIVER_SHALLOW: vec3<f32> = vec3<f32>(0.2, 0.125, 0.055);
-const RIVER_DEEP: vec3<f32> = vec3<f32>(0.11, 0.076, 0.034);
+const RIVER_SHALLOW: vec3<f32> = vec3<f32>(0.27, 0.145, 0.05);
+const RIVER_DEEP: vec3<f32> = vec3<f32>(0.17, 0.1, 0.035);
+// Mud lies as high as this over the bed beside the bank of a river, in metres, so its water has no
+// even edge.
+const MUD: f32 = 0.24;
 // The sea near Kribi is grey and green, and carries sand.
 const SEA_SHALLOW: vec3<f32> = vec3<f32>(0.13, 0.15, 0.12);
 const SEA_DEEP: vec3<f32> = vec3<f32>(0.03, 0.075, 0.085);
 // How quickly a river hides its bed, per metre. The bank under the water turns away from who stands
 // above it, so one would see through it in clear water.
-const MURKY: f32 = 9.0;
+const MURKY: f32 = 7.0;
 // The brown water also tints the sky in it.
-const TINT: vec3<f32> = vec3<f32>(0.8, 0.68, 0.5);
+const TINT: vec3<f32> = vec3<f32>(0.78, 0.62, 0.42);
 const FOAM: vec3<f32> = vec3<f32>(0.8, 0.82, 0.8);
 // From one breaking wave to the next, in metres, and how many come in each second.
 const BREAKERS: f32 = 7.5;
@@ -116,7 +119,9 @@ fn fragment(in: VertexOutput, @builtin(front_facing) is_front: bool) -> Fragment
     let salt = smoothstep(-22.0, -2.0, out);
     // Each wave runs up the sand and back.
     let run = salt * (0.09 * sin(seconds * COMES * 6.2831853 + noise(place * 0.06).x * 9.0) - 0.05);
-    let depth = in.uv.x + run * (1.0 - smoothstep(2.0, 9.0, out));
+    let bays = noise(place * 0.55 + 5.0).x * 0.55 + noise(place * 1.7).x * 0.3 + noise(place * 6.1).x * 0.15;
+    let mud = MUD * smoothstep(0.28, 0.72, bays) * (1.0 - smoothstep(0.2, 0.7, in.uv.x)) * (1.0 - salt);
+    let depth = in.uv.x - mud + run * (1.0 - smoothstep(2.0, 9.0, out));
     if depth <= 0.0 {
         discard;
     }
@@ -154,18 +159,27 @@ fn fragment(in: VertexOutput, @builtin(front_facing) is_front: bool) -> Fragment
     // The way of the light through the water.
     let way = depth / max(eye.y, 0.3);
     let drift = noise(place * vec2(0.35, 0.22) + tip * 2.0 - in.uv_b * 0.2 * seconds).x;
-    let river = mix(RIVER_SHALLOW, RIVER_DEEP, smoothstep(0.1, 1.6, depth)) * (0.8 + 0.4 * drift);
+    // Clouds of mud draw long streaks along the river.
+    let side = vec2(-in.uv_b.y, in.uv_b.x);
+    let on_it = vec2(dot(place, in.uv_b) - FLOWS * seconds, dot(place, side));
+    let streaks = noise(on_it * vec2(0.05, 0.42) + tip).x * 0.6 + noise(on_it * vec2(0.16, 1.5)).x * 0.4;
+    let river = mix(RIVER_SHALLOW, RIVER_DEEP, smoothstep(0.1, 1.6, depth + (streaks - 0.5) * 1.6))
+        * (0.72 + 0.3 * drift + 0.26 * streaks);
     let sea = mix(SEA_SHALLOW, SEA_DEEP, smoothstep(0.3, 3.2, depth + (drift - 0.5) * 0.8));
     // The brown water of a river goes on into the sea.
     let own = mix(river, sea, smoothstep(0.3, 0.75, salt + (drift - 0.5) * 0.4));
     let thick = 1.0 - exp(-way * mix(MURKY, 1.1, salt));
     pbr_input.material.base_color = vec4(mix(own, FOAM, foam), 1.0);
     pbr_input.material.perceptual_roughness = mix(pbr_input.material.perceptual_roughness, 0.9, foam);
+    // Mud in the water makes it dull, so a river shows its own colour more than the sky.
+    pbr_input.material.reflectance *= mix(0.45, 1.0, salt);
+    pbr_input.material.perceptual_roughness = mix(max(pbr_input.material.perceptual_roughness, 0.34),
+        pbr_input.material.perceptual_roughness, salt);
     var out_color: FragmentOutput;
     out_color.color = apply_pbr_lighting(pbr_input);
 
     let mirror = mirrors(dot(pbr_input.N, eye)) * (1.0 - 0.85 * foam) * smoothstep(0.0, 0.12, depth)
-        * mix(0.3, 0.62, salt);
+        * mix(0.2, 0.62, salt);
     let ray = reflect(-eye, pbr_input.N);
     var above = sky_in(ray);
     // Trees and houses stand on both sides of a river, and only the sky over the sea.
