@@ -142,11 +142,13 @@ fn place(shape: &Shape, animal: &Animal) -> Transform {
         .looking_to(Vec3::new(towards.0, 0.0, towards.1), Vec3::Y)
 }
 
+type Driver<'w, 's> = Single<'w, 's, &'static Transform, (With<OnFoot>, Without<Stray>)>;
+
 /// Lets every animal near the player act, and shows where it is.
 fn live(
     (time, shape, footing): (Res<Time>, Res<Shape>, Footing),
     player: Single<&Transform, (With<Bike>, Without<Stray>)>,
-    driver: Option<Single<&Transform, (With<OnFoot>, Without<Stray>)>>,
+    driver: Option<Driver>,
     bikes: Query<(&Transform, &LinearVelocity), (RealBike, Without<Stray>)>,
     mut strays: Query<(&mut Stray, &mut Transform, &mut Visibility, &Hears)>,
 ) {

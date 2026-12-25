@@ -180,13 +180,15 @@ type Body = (
     Option<&'static Hears>,
 );
 
+type Moving = (&'static Transform, &'static LinearVelocity);
+
 /// Lets every animal near the player act, and shows where it is.
 pub(crate) fn visit(
     mut commands: Commands,
     (time, shape, footing): (Res<Time>, Res<Shape>, Footing),
     player: Single<&Transform, (With<Bike>, Without<Drinker>)>,
-    bikes: Query<(&Transform, &LinearVelocity), (RealBike, Without<Drinker>)>,
-    driver: Query<(&Transform, &LinearVelocity), (With<OnFoot>, Without<Drinker>)>,
+    bikes: Query<Moving, (RealBike, Without<Drinker>)>,
+    driver: Query<Moving, (With<OnFoot>, Without<Drinker>)>,
     puddles: Puddles,
     mut drinkers: Query<Body>,
 ) {
