@@ -17,6 +17,7 @@ use crate::{
     mirror::Eye,
     parts::Damage,
     quality::QualityChoice,
+    seeds::{Behaviour, Seeds},
     sky::{self, Air},
     soil_look,
     stir::{Stirs, Waters},
@@ -66,6 +67,7 @@ pub struct PuffsViewPlugin;
 impl Plugin for PuffsViewPlugin {
     fn build(&self, app: &mut App) {
         app.init_resource::<Puffs>()
+            .init_resource::<Seeds>()
             .add_systems(Startup, prepare)
             .add_systems(Update, (blow, smoke, burst, draw).chain().after(sky::light_the_street));
     }
@@ -78,10 +80,11 @@ fn blow(
     camera: Single<&Transform, Eye>,
     bikes: Query<(&Transform, &LinearVelocity), With<Motorbike>>,
     (waters, mut stirs): (Waters, MessageReader<Stirs>),
-    mut puffs: ResMut<Puffs>,
+    (seeds, mut puffs): (Res<Seeds>, ResMut<Puffs>),
 ) {
     let seconds = time.delta_secs();
     let puffs = &mut *puffs;
+    puffs.seed = seeds.of(Behaviour::Puffs);
     puffs.most = tier.map_or(PUFFS, |tier| tier.level().settings().puffs);
     puffs.step(seconds);
     let soils = town.0.soils();

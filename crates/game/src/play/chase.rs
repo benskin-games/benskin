@@ -16,11 +16,13 @@ use crate::{
     busy::Busy,
     crossing::{self, Crosser, Crossing, RealBike},
     footing::Footing,
+    games::OpenGame,
     ground::{Shape, Town},
     noise::{self, Hears},
     on_foot::{self, OnFoot, Player},
+    seeds::{Behaviour, Seeds},
     stir::Wades,
-    travel::{MapStage, OnEachMap},
+    travel::{GoThere, MapStage, OnEachMap},
 };
 
 /// Distance to the player under which an animal is there and acts, and distance over which nobody
@@ -104,7 +106,9 @@ impl Plugin for ChasePlugin {
         app.init_resource::<Beasts>()
             .add_message::<Chased>()
             .add_message::<Bitten>()
+            .init_resource::<Seeds>()
             .on_each_map(MapStage::After, || spawn.after(crossing::spawn))
+            .add_systems(OpenGame, (clear, spawn.after(crossing::spawn)).chain().after(GoThere))
             .add_systems(
                 FixedUpdate,
                 (hunt, flee, wobble)
@@ -116,18 +120,25 @@ impl Plugin for ChasePlugin {
     }
 }
 
+/// In another game, other animals have a temper.
+fn clear(mut commands: Commands, all: Query<Entity, With<Chaser>>) {
+    all.iter().for_each(|it| commands.entity(it).despawn());
+}
+
 pub(crate) fn spawn(
     mut commands: Commands,
-    beasts: Res<Beasts>,
+    (beasts, seeds): (Res<Beasts>, Res<Seeds>),
     town: Res<Town>,
     shape: Res<Shape>,
     crossings: Query<&Crossing>,
 ) {
     let Some(seed) = beasts.seed else { return };
+    let homes = seeds.with(Behaviour::HomesOfBeasts, seed);
+    let seed = seeds.with(Behaviour::Beasts, seed);
     let mut parties: Vec<_> = crossings.iter().map(|it| (it.kind(), it.along())).collect();
     parties.sort_by(|one, other| one.1.total_cmp(&other.1));
     let walls = rule::walls(&town.0);
-    for (number, home) in (1..).zip(rule::homes(&town.0, seed, &parties)) {
+    for (number, home) in (1..).zip(rule::homes(&town.0, homes, &parties)) {
         commands.spawn(chaser(&shape, home, seed ^ number, &walls));
     }
 }

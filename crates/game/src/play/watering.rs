@@ -14,9 +14,11 @@ use crate::{
     chase::{self, Chaser},
     crossing::{self, Crossing, RealBike},
     footing::Footing,
+    games::OpenGame,
     ground::{Shape, Town},
     hazard::PUDDLE_SIZE,
     noise::{self, Hears},
+    seeds::{Behaviour, Seeds},
     stir::{Stirs, Wades},
     travel::{MapStage, OnEachMap},
     weather::Water,
@@ -53,6 +55,10 @@ impl Default for Watering {
 #[derive(Resource)]
 struct Free(Grounds);
 
+/// A puddle that the animals know. One of them may come to it, or none.
+#[derive(Component)]
+struct Known;
+
 /// An animal at a puddle.
 #[derive(Component)]
 pub struct Drinker {
@@ -88,9 +94,11 @@ impl Plugin for WateringPlugin {
     fn build(&self, app: &mut App) {
         app.init_resource::<Watering>()
             .add_message::<Stirs>()
+            .init_resource::<Seeds>()
             .on_each_map(MapStage::After, || {
                 find_free_ground.after(crossing::spawn).after(chase::spawn)
             })
+            .add_systems(OpenGame, (clear, find_free_ground).chain().after(chase::spawn))
             .add_systems(
                 FixedUpdate,
                 (invite.run_if(resource_exists::<Free>), visit, stir)
@@ -113,16 +121,29 @@ fn find_free_ground(
     commands.insert_resource(Free(Grounds::of(&town.0, parties.chain(homes))));
 }
 
+/// In another game, other animals come to the puddles.
+fn clear(
+    mut commands: Commands,
+    drinkers: Query<Entity, With<Drinker>>,
+    known: Query<Entity, With<Known>>,
+) {
+    drinkers.iter().for_each(|it| commands.entity(it).despawn());
+    known.iter().for_each(|it| _ = commands.entity(it).remove::<Known>());
+}
+
 /// Finds an animal for each new puddle.
 fn invite(
     mut commands: Commands,
-    watering: Res<Watering>,
+    (watering, seeds): (Res<Watering>, Res<Seeds>),
     free: Res<Free>,
-    puddles: Query<(Entity, &Water), Added<Water>>,
+    puddles: Query<(Entity, &Water), Without<Known>>,
 ) {
     let Some(seed) = watering.seed else { return };
+    let homes = seeds.with(Behaviour::Puddles, seed);
+    let seed = seeds.with(Behaviour::Drinkers, seed);
     for (puddle, water) in &puddles {
-        let Some(bank) = free.0.bank((water.hole.x, water.hole.z), seed) else { continue };
+        commands.entity(puddle).insert(Known);
+        let Some(bank) = free.0.bank((water.hole.x, water.hole.z), homes) else { continue };
         let animal = Visitor::new(bank, seed ^ puddle.to_bits());
         commands.spawn((
             Name::new(format!("{:?} at a puddle", bank.guest)),

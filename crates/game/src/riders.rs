@@ -15,13 +15,15 @@ use bevy::prelude::*;
 use crate::{
     bike::{self, Asked, Bike, Driven, Motorbike, Wobbling},
     crossing,
+    games::OpenGame,
     ground::{Shape, Town},
     hazard,
     headlamp::HeadlampSwitch,
     on_foot::Player,
     rivals::{Respected, Taken},
+    seeds::{Behaviour, Seeds},
     street,
-    travel::{MapStage, OnEachMap},
+    travel::{GoThere, MapStage, OnEachMap},
 };
 
 mod choosing;
@@ -31,7 +33,7 @@ mod start;
 use choosing::{BikesNearby, choose, look_around, steer};
 pub use clients::Waving;
 use clients::{board, find_the_lanes, wait_somewhere_else};
-use start::{measure_the_road, spawn};
+use start::{clear, measure_the_road, spawn};
 
 /// Distance to the player under which a rider has physics and makes choices, and distance over
 /// which they only slide along the street, in metres.
@@ -203,10 +205,12 @@ impl Plugin for RidersPlugin {
             .init_resource::<BikesNearby>()
             .init_resource::<Town>()
             .init_resource::<Respected>()
+            .init_resource::<Seeds>()
             .add_message::<Touched>()
             .add_message::<Taken>()
             .add_observer(touch)
             .on_each_map(MapStage::After, || (measure_the_road, (spawn, find_the_lanes)).chain())
+            .add_systems(OpenGame, (clear, spawn).chain().after(GoThere))
             .add_systems(
                 FixedUpdate,
                 (
@@ -229,12 +233,12 @@ impl Plugin for RidersPlugin {
 
 /// A rider who comes towards the player from `z`. `number` spreads the choices of the riders.
 pub fn from_the_front(shape: &Shape, seed: u64, number: u32, z: f32) -> impl Bundle {
-    moto_taxi(shape, OtherRider::new(Manner::Ordinary, seed, number, 0, 1.0), z)
+    moto_taxi(shape, OtherRider::new(Manner::Ordinary, seed, number, 0, 1.0), number, z)
 }
 
 /// A rider at `z` who goes the same way as the player at the start, towards -z.
 pub fn the_same_way(shape: &Shape, manner: Manner, seed: u64, number: u32, z: f32) -> impl Bundle {
-    moto_taxi(shape, OtherRider::new(manner, seed, number, 0, -1.0), z)
+    moto_taxi(shape, OtherRider::new(manner, seed, number, 0, -1.0), number, z)
 }
 
 /// How far a load is behind the middle of the bike, in metres. The goat is on the lap.
@@ -253,11 +257,12 @@ fn collider(manner: Manner) -> Collider {
     Collider::compound(vec![bike, (Vec3::Z * load_behind(manner), Quat::IDENTITY, load)])
 }
 
-fn moto_taxi(shape: &Shape, rider: OtherRider, z: f32) -> impl Bundle {
+/// `look` decides the rider and the colour of the bike.
+fn moto_taxi(shape: &Shape, rider: OtherRider, look: u32, z: f32) -> impl Bundle {
     let place = rider.start(shape, z);
     let velocity = LinearVelocity(bike::heading(&place) * rider.choice.speed);
     let collider = collider(rider.manner());
-    let look = TaxiLook { number: rider.number, manner: rider.manner() };
+    let look = TaxiLook { number: look, manner: rider.manner() };
     (
         Name::new("Other rider"),
         (rider, look),
@@ -300,7 +305,7 @@ fn come_near(
 /// road, so this also holds for a rider next to the player.
 fn start_again(
     mut commands: Commands,
-    traffic: Res<Traffic>,
+    (traffic, seeds): (Res<Traffic>, Res<Seeds>),
     shape: Res<Shape>,
     road: Res<RidersRoad>,
     player: Player<Without<OtherRider>>,
@@ -318,7 +323,8 @@ fn start_again(
         if !seen {
             let OtherRider { towards, number, crossings, .. } = *rider;
             let manner = rider.manner();
-            *rider = OtherRider::new(manner, traffic.seed, number, crossings + 1, towards);
+            let seed = seeds.with(Behaviour::Riders, traffic.seed);
+            *rider = OtherRider::new(manner, seed, number, crossings + 1, towards);
             *place = rider.start(&shape, start);
         }
     }
