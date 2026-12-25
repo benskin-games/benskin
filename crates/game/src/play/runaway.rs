@@ -13,6 +13,7 @@ use bevy::prelude::*;
 use crate::{
     bike::{self, Bike},
     client::{self, Client, Passenger},
+    footing::Footing,
     ground::{Shape, Town},
     on_foot::OnFoot,
     rides::GoesTo,
@@ -161,7 +162,7 @@ type NotThePlayer = (Without<Bike>, Without<OnFoot>);
 
 pub(crate) fn run(
     mut commands: Commands,
-    (time, prices): (Res<Time>, Res<Prices>),
+    (time, prices, footing): (Res<Time>, Res<Prices>, Footing),
     (shape, town, ways): (Res<Shape>, Res<Town>, Res<WaysHome>),
     (bike, walker): Players,
     mut clients: Query<&mut Client>,
@@ -175,9 +176,11 @@ pub(crate) fn run(
         velocity: (velocity.x, velocity.z),
     };
     let (longest, seconds) = (prices.0.time.chase, time.delta_secs());
+    let ground = footing.now();
     for (entity, mut runner, mut place, who) in &mut runners {
         let (x, z) = runner.rule.place();
         let bounds = town.0.open_street(x, z);
+        runner.rule.runs_on(ground.grip(place.translation));
         match runner.end {
             None => {
                 let others = clients.iter_mut().map(|client| client.into_inner().comfort_mut());

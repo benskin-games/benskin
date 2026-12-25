@@ -142,7 +142,8 @@ fn fastest_slide(weather: Weather, wetness: f32) -> f32 {
     let mut app = flat(weather, wetness);
     put_bike_at(&mut app, 0.0, -155.0);
     let mut fastest = 0.0f32;
-    for _ in 0..200 {
+    // It speeds up more slowly on wet ground.
+    for _ in 0..if wetness > 0.0 { 330 } else { 200 } {
         let (place, velocity) = bike(&mut app);
         let steer = if place.translation.z < -173.0 { 1.0 } else { 0.0 };
         fastest = fastest.max(velocity.dot(*place.right()).abs() * steer);

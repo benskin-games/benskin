@@ -3,6 +3,7 @@
 use fastrand::Rng;
 
 use super::{Choice, Manner, NOTICE, OtherBike, Plea, READABLE, Side, Sight, Signals, gives_way};
+use crate::slip;
 
 mod line;
 mod speed;
@@ -76,6 +77,11 @@ pub struct Rider {
     meeting: Option<Meeting>,
     backs_away: bool,
     boarding: Boarding,
+    /// The share of the dry grip that is left on the ground.
+    grip: f32,
+    /// How easily the rider cuts in: from 0, at once, to 1.
+    temper: f32,
+    cuts_in: bool,
 }
 
 impl Rider {
@@ -96,6 +102,10 @@ impl Rider {
             meeting: None,
             backs_away: false,
             boarding: Boarding::Riding,
+            grip: slip::DRY,
+            // A source of its own, so that the rider rides as before.
+            temper: Rng::with_seed(!seed).f32(),
+            cuts_in: false,
         }
     }
 
@@ -109,6 +119,12 @@ impl Rider {
     #[must_use]
     pub fn manner(&self) -> Manner {
         self.manner
+    }
+
+    /// Tells the rider how much of the dry grip is left. With less, they go slower and brake
+    /// sooner.
+    pub fn rides_on(&mut self, grip: f32) {
+        self.grip = grip;
     }
 
     /// Chooses what to do next. `seconds` is the time since the last choice.
@@ -134,6 +150,23 @@ impl Rider {
     #[must_use]
     pub fn took_the_client(&self) -> bool {
         self.boarding == Boarding::Done
+    }
+
+    /// Whether the rider has stopped and bargains with a client.
+    #[must_use]
+    pub fn bargains(&self) -> bool {
+        matches!(self.boarding, Boarding::Waiting(_))
+    }
+
+    /// How easily the rider cuts in on someone else, from 0, at once, to 1.
+    #[must_use]
+    pub fn temper(&self) -> f32 {
+        self.temper
+    }
+
+    /// Tells the rider to talk a client over in half the time, or to take all of it.
+    pub fn cut_in(&mut self, cuts_in: bool) {
+        self.cuts_in = cuts_in;
     }
 
     fn brakes(&self) -> bool {
