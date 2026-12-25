@@ -2,6 +2,7 @@
 //! power poles and the holes of the roads. Only what is around the driver exists. `town_view.rs` shows it.
 
 mod arena;
+mod hospital;
 
 use avian3d::prelude::*;
 use benskin_sim::{
@@ -244,6 +245,12 @@ fn spawn(
                 BuildingKind::StadiumGate => arena::gate(),
                 BuildingKind::Goal => arena::goal(),
                 BuildingKind::Floodlight => arena::mast(),
+                BuildingKind::Hospital => hospital::main_block(),
+                BuildingKind::Emergency => hospital::emergency(),
+                BuildingKind::HospitalGate => hospital::gate(),
+                BuildingKind::Walkway => hospital::walkway(),
+                BuildingKind::LyceeGate => hospital::lycee_gate(),
+                BuildingKind::FlagMast => hospital::flag_mast(),
                 BuildingKind::StationGate => GATE.map(|(x, width)| solid(x, width)).to_vec(),
                 BuildingKind::MarketGate => MARKET_GATE
                     .map(|x| {
