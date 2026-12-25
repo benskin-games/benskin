@@ -34,6 +34,7 @@ streets that are there now are the least that a quarter needs to join the town.
 
 ## Rules for a quarter
 
+- A quarter may add 100 ground triangles on the lowest level. One that needs more takes streets out.
 - Keep the places where your streets meet the large roads. A test fails when a street hangs loose.
 - Put a good road around the quarter, and a short lane in a bad state straight through it. The normal
   road of a client takes the good one, so a driver who knows the lane earns more.
@@ -44,7 +45,8 @@ streets that are there now are the least that a quarter needs to join the town.
 
 ## Large power lines
 
-The power comes from the factories, at 400, -830. The poles of the large lines follow these roads:
+The power comes from the factories, at 400, -830. `Map::power_lines` has the lines, and
+their poles follow these roads:
 
 | Line | Its way |
 |---|---|
@@ -76,8 +78,9 @@ larger one. So each town is a map of its own. The road to the others leaves at t
 | Mountain town, Nkongsamba | `mountain_town.rs` | Cooler and greener, below a mountain, with a railway station | 1 km wide |
 | Second road | `second_road.rs` | High grassland, fog in the morning | 4 km of bends |
 | Market town, Mbouda | `market_town.rs` | A large weekly market, with cattle | 1 km wide |
+| Forest village | None yet | Groups of houses a short walk apart, in thick forest. Its paths are 1 m wide at most, with grass on both sides, so only bikes and people get through | Its own road leaves the first road |
 
-The last four are there with the least that a rider needs to go through them. Only the builder of a
+The two roads and the two towns are there with the least that a rider needs to go through them. Only the builder of a
 map edits its file.
 
 ### How two maps join
@@ -104,7 +107,6 @@ The tests of `region.rs` check each of these for every map:
 - A town has a kiosk, a workshop, a market and one main street, at `x` = 0 along `z`. The other riders
   and those who cross look for it there. A road has no main street, so nobody else rides on it yet.
 - The kiosk stands 16 metres east of a street along `z`, and the workshop 16 metres west of one.
-
 - A village promises none of these: no main street, no counter, no car and no police check.
 
 To add a map, add a value to `Region` with its key, name and kind, a file in `layout/regions/`, and a

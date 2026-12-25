@@ -26,6 +26,20 @@ pub(in crate::layout) const OPEN: [Area; 11] = [
 /// Where the road to the other towns leaves the map.
 pub(in crate::layout) const TOLL: (f32, f32) = (1160.0, -1010.0);
 
+/// The large power lines. Each starts at the power station or at another line, and all their points
+/// lie on streets.
+pub(in crate::layout) const POWER: [&[(f32, f32)]; 5] = [
+    // From the factories to the bus station.
+    &[(400.0, -830.0), (400.0, -1010.0), (0.0, -1010.0)],
+    // The boulevard, to both sides.
+    &[(400.0, -830.0), (400.0, -650.0), (0.0, -650.0), (-601.0, -650.0)],
+    &[(400.0, -650.0), (540.0, -650.0), (600.0, -630.0), (760.0, -630.0)],
+    // The main street, down to the market.
+    &[(0.0, -650.0), (0.0, -150.0), (0.0, 430.0)],
+    // The heavy axis, then the road in the east to the stadium.
+    &[(0.0, -150.0), (760.0, -150.0), (760.0, 310.0), (400.0, 310.0)],
+];
+
 pub(in crate::layout) fn lanes() -> Vec<Vec<Street>> {
     vec![
         lane(&[(-601.0, -650.0), (0.0, -650.0)], 0.8, Life::Avenue),

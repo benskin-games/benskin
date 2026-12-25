@@ -81,14 +81,19 @@ pub(crate) fn gate() -> Gate {
     Gate::new((x, z), (x - 1.0, z), Region::FirstRoad)
 }
 
+/// The large power lines, the first ones from the power station.
+pub(crate) fn power_lines() -> &'static [&'static [Point]] {
+    &quarters::POWER
+}
+
 /// The ground between the neighbourhoods.
 pub(crate) fn open_land() -> Vec<Area> {
     [&outskirts::OPEN[..], &quarters::OPEN[..]].concat()
 }
 
-/// Every street, and how many of them belong to the first three neighbourhoods. The main ones come
-/// first.
-pub(crate) fn streets(seed: u32) -> (Vec<Street>, usize) {
+/// Every street, how many of them belong to the first three neighbourhoods, and how many to the first
+/// seven. The main ones come first.
+pub(crate) fn streets(seed: u32) -> (Vec<Street>, [usize; 2]) {
     let mut lanes = centre();
     lanes.extend(grid());
     let mut rng = Rng::with_seed(u64::from(seed) ^ 0x01d);
@@ -98,13 +103,15 @@ pub(crate) fn streets(seed: u32) -> (Vec<Street>, usize) {
         _ => Life::OldHomes,
     });
     let mut around = outskirts::lanes(seed, &old);
+    let count = |lanes: &[Vec<Street>]| lanes.iter().map(Vec::len).sum::<usize>();
+    let outskirts = count(&around);
     around.extend(quarters::trunk_lanes());
     around.extend(quarters::all(seed).into_iter().flat_map(|quarter| quarter.lanes));
     lanes.extend(old);
-    let first = lanes.iter().map(Vec::len).sum();
+    let first = count(&lanes);
     lanes.extend(around);
     let streets = numbered(lanes);
-    (streets, first)
+    (streets, [first, first + outskirts])
 }
 
 /// The streets of these lanes. Each one knows its lane, and how far along it is.
@@ -127,6 +134,11 @@ fn lane(points: &[Point], quality: f32, life: Life) -> Vec<Street> {
     points.windows(2).map(|ends| Street::new(ends[0], ends[1], quality, life)).collect()
 }
 
+/// The same lane, with a road of paving stones.
+fn paved(lane: Vec<Street>) -> Vec<Street> {
+    lane.into_iter().map(Street::paved).collect()
+}
+
 /// The main street and the roads that somebody planned, with crooked lanes between them.
 fn centre() -> Vec<Vec<Street>> {
     let main = |from, to, quality, life| Street::new((0.0, from), (0.0, to), quality, life).main();
@@ -140,7 +152,7 @@ fn centre() -> Vec<Vec<Street>> {
         // The heavy axis, well paved. It goes on through the new quarter.
         lane(&[(-190.0, -150.0), (480.0, -150.0)], 0.95, Life::Axis),
         lane(&[(-190.0, 90.0), (190.0, 90.0)], 0.05, Life::Trade),
-        lane(&[(120.0, 90.0), (120.0, -150.0)], 0.85, Life::Homes),
+        paved(lane(&[(120.0, 90.0), (120.0, -150.0)], 0.85, Life::Homes)),
         lane(
             &[(-120.0, 90.0), (-136.0, 38.0), (-112.0, -30.0), (-130.0, -92.0), (-120.0, -150.0)],
             0.3,
@@ -164,7 +176,7 @@ fn grid() -> Vec<Vec<Street>> {
         across(240.0, 30.0, 0.3, Life::NewHomes),
         across(240.0, 150.0, 0.15, Life::NewHomes),
         along(240.0, 0.35, Life::NewHomes),
-        along(320.0, 0.85, Life::Homes),
+        paved(along(320.0, 0.85, Life::Homes)),
         along(400.0, 0.3, Life::NewHomes),
         along(480.0, 0.1, Life::Quiet),
     ]

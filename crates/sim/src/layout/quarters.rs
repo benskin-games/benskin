@@ -17,7 +17,7 @@ mod plantation;
 mod stadium;
 mod trunk;
 
-pub(super) use trunk::{OPEN, TOLL, lanes as trunk_lanes};
+pub(super) use trunk::{OPEN, POWER, TOLL, lanes as trunk_lanes};
 
 /// Everything that one quarter brings to the map.
 pub(super) struct Quarter {

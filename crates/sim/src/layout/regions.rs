@@ -53,6 +53,7 @@ pub(crate) fn map(region: Region, seed: u32) -> Option<Map> {
         places: plan.places,
         streets,
         first_streets: 0,
+        older_streets: 0,
         lit: plan.lit,
         bumps: plan.bumps,
         shortcuts: Vec::new(),
