@@ -11,6 +11,10 @@ type Solid = (Vec3, Quat, Collider);
 /// What is solid at the gate of the bus station: the middle and the width of its left pillar, and of
 /// its right one together with the booth and the mast.
 const GATE: [(f32, f32); 2] = [(-7.1, 1.4), (4.2, 5.6)];
+/// The two sides of the gate tower of a market: how far their middles are from that of the tower, and
+/// half the width and half the depth of each. Its roof is wider.
+const MARKET_GATE: [f32; 2] = [-2.6, 2.6];
+const MARKET_TOWER: Vec2 = Vec2::new(0.9, 2.4);
 /// The long body of each ministry with flags: from its back to its front, seen from the middle of
 /// its ground, in metres. The first one has its folded roof.
 const LONG_BODIES: [(f32, f32); 2] = [(-10.6, 3.8), (-7.0, 7.6)];
@@ -44,6 +48,9 @@ pub(super) fn of(kind: BuildingKind, variant: u8, height: f32) -> Vec<Solid> {
         // The way through the gate stays free.
         BuildingKind::StationGate => {
             GATE.map(|(x, width)| wall(x, width / 2.0, (-half.y, half.y))).to_vec()
+        }
+        BuildingKind::MarketGate => {
+            MARKET_GATE.map(|x| wall(x, MARKET_TOWER.x, (-MARKET_TOWER.y, MARKET_TOWER.y))).to_vec()
         }
         BuildingKind::MinistrySlab => {
             let body = LONG_BODIES[usize::from(variant % 2)];

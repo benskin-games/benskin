@@ -72,7 +72,7 @@ fn cameras_around(x: f32, z: f32) -> impl Iterator<Item = Vec3> {
 }
 
 /// Where the camera is when the bike stands at `x`, `z` and heads along the street.
-fn camera_behind(x: f32, z: f32) -> Vec3 {
+pub(super) fn camera_behind(x: f32, z: f32) -> Vec3 {
     Vec3::new(x, 0.0, z) + CAMERA_OFFSET
 }
 

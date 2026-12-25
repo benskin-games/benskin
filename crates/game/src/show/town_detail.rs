@@ -24,6 +24,9 @@ const AT_ONCE: usize = 2;
 /// The most triangles of a fine copy. Only the tall glass office would take more: 44,000, and a street
 /// of the town centre shows several of them.
 const MOST_WHEN_FINE: usize = 13_500;
+/// A model with more triangles than this is round as it came. Four times as many would give a street
+/// of factories 850,000.
+const ROUND_ALREADY: usize = 9_000;
 
 /// Which copy of a whole model shows.
 #[derive(Debug, Clone, Copy, PartialEq, Eq, Hash)]
@@ -130,6 +133,7 @@ pub(crate) fn copy_of(plain: &Soup, grade: Grade) -> Soup {
             let soft = plain.softer().finer_within(MOST_WHEN_FINE);
             if soft.len() > MOST_WHEN_FINE { plain.finer_within(MOST_WHEN_FINE) } else { soft }
         }
+        Grade::Round if plain.len() > ROUND_ALREADY => plain.clone(),
         Grade::Round => plain.softer().finer().rounder().rounder(),
     }
 }
