@@ -34,6 +34,7 @@ streets that are there now are the least that a quarter needs to join the town.
 
 ## Rules for a quarter
 
+- A quarter may add 100 ground triangles on the lowest level. One that needs more takes streets out.
 - Keep the places where your streets meet the large roads. A test fails when a street hangs loose.
 - Put a good road around the quarter, and a short lane in a bad state straight through it. The normal
   road of a client takes the good one, so a driver who knows the lane earns more.
@@ -44,7 +45,8 @@ streets that are there now are the least that a quarter needs to join the town.
 
 ## Large power lines
 
-The power comes from the factories, at 400, -830. The poles of the large lines follow these roads:
+The power comes from the factories, at 400, -830. `Map::power_lines` has the lines, and
+their poles follow these roads:
 
 | Line | Its way |
 |---|---|

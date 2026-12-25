@@ -122,11 +122,10 @@ const FAR_PART: f32 = 340.0;
 pub(super) fn join_the_far_look(
     mut commands: Commands,
     mut meshes: ResMut<Assets<Mesh>>,
-    earth: Res<Earth>,
+    (earth, shape): (Res<Earth>, Res<Shape>),
     stretches: Query<(Entity, &Stretch, &FarLook)>,
     dressed: Query<(), With<Dressed>>,
     ground: Query<(Entity, &FarGround)>,
-    shape: Res<Shape>,
     mut before: Local<BTreeMap<Part, Vec<(Entity, bool)>>>,
 ) {
     let is_far = |stretch: &Stretch| {

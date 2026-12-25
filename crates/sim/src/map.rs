@@ -143,6 +143,9 @@ pub struct Map {
     /// How many of them belong to the first three neighbourhoods. What stands beside those was there
     /// before the others: no newer street moves it.
     pub first_streets: usize,
+    /// How many belong to the first seven. What stands beside each later one has random numbers of its
+    /// own, so that a change in one quarter moves no house of another.
+    pub older_streets: usize,
     /// The crossroads with street lamps on two corners.
     pub lit: Vec<(f32, f32)>,
     /// The speed bumps: before crossings, beside homes, and where a fast road meets a place.
@@ -183,7 +186,7 @@ impl Map {
         let mut ground: Vec<Area> = zones.iter().map(|zone| zone.area).collect();
         ground.push(Area { low: (-STRIP, -860.0), high: (STRIP, 300.0) });
         ground.extend(layout::open_land());
-        let (streets, first_streets) = layout::streets(seed);
+        let (streets, [first_streets, older_streets]) = layout::streets(seed);
         let mut places = vec![
             Place { kind: PlaceKind::Crossroads, at: (0.0, -150.0) },
             Place { kind: PlaceKind::PoliceCheck, at: (0.0, -470.0) },
@@ -197,6 +200,7 @@ impl Map {
             places,
             streets,
             first_streets,
+            older_streets,
             lit: vec![
                 (0.0, -150.0),
                 (0.0, 90.0),
@@ -240,6 +244,13 @@ impl Map {
     #[must_use]
     pub fn soils(&self) -> Soils {
         Soils::new(self.zones.iter().map(|zone| (zone.area, zone.soil)))
+    }
+
+    /// The large power lines, each from its source to its end. The first ones start at the power
+    /// station. Only the large town has any.
+    #[must_use]
+    pub fn power_lines(&self) -> &'static [&'static [(f32, f32)]] {
+        if self.region == Region::LargeTown { layout::power_lines() } else { &[] }
     }
 
     /// Every place where people sell goods or animals. A client with a load can wait there.
