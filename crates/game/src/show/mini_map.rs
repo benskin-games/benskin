@@ -8,12 +8,20 @@ use std::sync::Arc;
 
 use self::{large::Large, paper::Paper, signs::Sign};
 use avian3d::prelude::LinearVelocity;
-use benskin_sim::known::Known;
+use benskin_sim::{known::Known, region::Texts};
 use bevy::{asset::embedded_asset, prelude::*};
 
 use crate::{
-    bike::Bike, games::OpenGame, ground::Town, on_foot::Player, ports::TextStore, rides::GoesTo,
-    settings::Spoken, settings_page::in_language, work::Work,
+    bike::Bike,
+    games::OpenGame,
+    ground::Town,
+    on_foot::Player,
+    ports::TextStore,
+    rides::GoesTo,
+    settings::Spoken,
+    settings_page::in_language,
+    travel::{GoThere, Journey, MapStage, OnEachMap},
+    work::Work,
 };
 
 mod drawing;
@@ -78,6 +86,7 @@ enum Says {
     Paused,
     Help,
     Me,
+    Bike,
     Client,
     Asked,
     Picked,
@@ -98,6 +107,7 @@ impl Says {
             Self::Paused => ("En pause", "Paused"),
             Self::Help => ("Touche la carte pour choisir un point", "Tap the map to pick a point"),
             Self::Me => ("Moi", "Me"),
+            Self::Bike => ("Ma moto", "My bike"),
             Self::Client => ("Le client va ici", "Client goes here"),
             Self::Asked => ("Quelqu'un veut aller ici", "Someone wants to go here"),
             Self::Picked => ("Mon point", "My point"),
@@ -130,14 +140,16 @@ impl MiniMapPlugin {
 impl Plugin for MiniMapPlugin {
     fn build(&self, app: &mut App) {
         embedded_asset!(app, "mini_map/paper.wesl");
-        let known = self.store.load().map(|text| Known::from_text(&text)).unwrap_or_default();
         app.add_plugins(UiMaterialPlugin::<Paper>::default())
-            .insert_resource(Found(known))
+            .init_resource::<Found>()
+            .init_resource::<Journey>()
             .init_resource::<SmallMapArea>()
             .init_resource::<Large>()
             .insert_resource(Store(Arc::clone(&self.store)))
-            .add_systems(Startup, (build, build_over))
-            .add_systems(OpenGame, read_again)
+            .on_each_map(MapStage::Before, || remember)
+            .on_each_map(MapStage::Now, || build)
+            .add_systems(Startup, build_over)
+            .add_systems(OpenGame, remember.after(GoThere))
             .add_systems(
                 Update,
                 ((learn, large::steer, draw_again, (fit, draw)).chain(), save, write),
@@ -145,9 +157,10 @@ impl Plugin for MiniMapPlugin {
     }
 }
 
-/// Brings back what the driver found in the game that opens.
-fn read_again(store: Res<Store>, mut found: ResMut<Found>) {
-    found.0 = store.0.load().map(|text| Known::from_text(&text)).unwrap_or_default();
+/// Brings back what the driver knows about this map.
+fn remember(store: Res<Store>, town: Res<Town>, mut found: ResMut<Found>) {
+    let texts = Texts::from_text(&store.0.load().unwrap_or_default());
+    found.0 = Known::from_text(texts.of(town.0.region));
 }
 
 /// Learns where the driver is, and where he stops.
@@ -172,6 +185,8 @@ fn learn(
                 _ => None,
             })
             .collect();
+        let counters = town.0.kiosk.into_iter().chain(town.0.workshop).map(Vec2::from);
+        let doors: Vec<_> = doors.into_iter().chain(counters).collect();
         if let Some(place) = client.or_else(|| signs::visited(&doors, at, AT_THE_DOOR)) {
             new |= known.visit(place.into());
         }
@@ -185,29 +200,33 @@ fn learn(
 /// What the game writes at once: how many shortcuts and places he found, and the picked point.
 type Rare = (usize, usize, Option<(f32, f32)>);
 
-/// Writes what the driver found: a road that he only rides, not at every metre.
+/// Writes what the driver found: a road that he only rides, not at every metre. All of it is
+/// written before he leaves the map.
 fn save(
     time: Res<Time<Real>>,
     store: Res<Store>,
-    found: Res<Found>,
+    (found, town, journey): (Res<Found>, Res<Town>, Res<Journey>),
     mut last: Local<Option<f32>>,
     (mut waits, mut kept): (Local<bool>, Local<Rare>),
 ) {
     let known = &found.0;
     let rare = (known.shortcuts(), known.visited().len(), known.picked());
     let at_once = std::mem::replace(&mut *kept, rare) != rare;
+    let at_once = at_once || matches!(*journey, Journey::Leaves(..));
     *waits |= found.is_changed() && !found.is_added();
     let now = time.elapsed_secs();
     if !*waits || !at_once && last.is_some_and(|last| now - last < SAVES_EVERY) {
         return;
     }
     (*waits, *last) = (false, Some(now));
-    if let Err(error) = store.0.save(&found.0.to_text()) {
+    let all = Texts::from_text(&store.0.load().unwrap_or_default());
+    let all = all.with(town.0.region, &found.0.to_text());
+    if let Err(error) = store.0.save(&all.to_text()) {
         warn!("the map is not saved: {error}");
     }
 }
 
-/// Draws the ridden roads again, and the whole map when it has one more shortcut. The whole map takes
+/// Draws the ridden roads again, and the whole map when it is a new one or has one more shortcut. The whole map takes
 /// longer than a frame, so another thread draws it.
 fn draw_again(
     (town, found): (Res<Town>, Res<Found>),
@@ -224,7 +243,7 @@ fn draw_again(
     }
     let now = (found.0.shortcuts(), found.0.ridden().len());
     let before = drawn.replace(now);
-    if before.is_none_or(|before| before.0 != now.0) {
+    if town.is_changed() || before.is_none_or(|before| before.0 != now.0) {
         let (town, found) = (town.0.clone(), found.0.clone());
         *sheet = Some(Work::start(move || paper::draw(&town, &found)));
     }

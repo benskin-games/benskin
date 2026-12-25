@@ -8,13 +8,6 @@ on:
   pull_request:
     # A draft waits: its author pushes often, and it cannot merge. "Ready for review" starts the run.
     types: [opened, synchronize, reopened, ready_for_review]
-    # What cannot change a frame does not wait for this. The last match wins.
-    paths:
-      - "**"
-      - "!**/*.md"
-      - "!android/**"
-      - "!site/**"
-      - docs/reference/budgets.md
 
 permissions:
   contents: read
@@ -24,8 +17,25 @@ concurrency:
   cancel-in-progress: ${{ github.event_name == 'pull_request' }}
 
 jobs:
+  # When this job fails, it says nothing, and the check runs.
+  ride-needed:
+    if: ${{ github.event_name == 'pull_request' && !github.event.pull_request.draft }}
+    runs-on: ubuntu-latest
+    timeout-minutes: 5
+    outputs:
+      runs: ${{ steps.changed.outputs.runs }}
+    steps:
+      - uses: actions/checkout@v7
+        with:
+          # A pull request is checked out as its merge into main, so the parent is main without it.
+          fetch-depth: 2
+          persist-credentials: false
+      - id: changed
+        run: node scripts/changed.mjs ride
+
   ride:
-    if: ${{ !github.event.pull_request.draft }}
+    needs: ride-needed
+    if: ${{ !cancelled() && !github.event.pull_request.draft && needs.ride-needed.outputs.runs != 'false' }}
     runs-on: ubuntu-latest
     timeout-minutes: 60
     steps:
