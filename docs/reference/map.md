@@ -114,7 +114,7 @@ stand close and a villa takes more room. Every building looks at its street.
 | Booths that sell phone credit | Between the houses and the shops of the main street, the axis and the streets of the traders |
 | Market stands | Beside the streets of the traders, not on the road |
 | Goods of traders | On the road of the market street and the traders' lane |
-| Power poles | Along the streets without lamps, about every 38 metres, at least 3 metres from the goods of a trader |
+| Power poles | On the right side of each street but the heavy axis and the housing estate, about every 38 metres, at least 3 metres from the goods of a trader |
 | Broken lamps | Opposite some poles, where traders sell |
 | Taxis, cars, hatchbacks, station wagons, pickups, minibuses, tricycles, trucks, dump trucks, tankers | Beside the roads, never on them, and never within 14 metres of a crossing. Most stand on the heavy axis. None stands in the streets of the traders, where the goods leave no room |
 | Trees, palms, banana plants, bushes | Behind and between the houses, most of them on the quiet street. From the medium level up, twelve kinds stand among the plain ones: mango, almond, flamboyant, ashoka, papaya, eucalyptus, coconut, traveller's palm, bamboo, maize, raffia and cocoyam |
@@ -150,6 +150,26 @@ Some kinds have several looks on the same ground. The `variant` of the building 
 
 A parked vehicle has the paint of its model or one of its coats: another texture for the same mesh.
 The `variant` of the vehicle picks it, from the list in `crates/game/src/show/coats.rs`. Taxis are yellow.
+
+## Electric network
+
+`Network::of` in `crates/sim/src/power.rs` finds the poles of the map and hangs the cables. It
+follows the streets, so a new street brings its own poles and cables.
+
+| Cable | From where to where | Height |
+|---|---|---|
+| Line | From each pole to the next one of its lane, up to 62 m. Where a lane ends, to the nearest pole of another one | Leaves a pole at 7.2 m |
+| Service | From a pole to the front of a house or a shop, up to 24 m. A pole feeds four of them at most | 3.2 m or more over a road |
+| Low | Over a lane, where somebody pulled a wire without asking. They are at least 130 m apart | Down to 1.35 m |
+
+A low wire closes the side of the road across from its pole. The way beside the pole stays free. None hangs
+where cars drive, near a crossing, or beside the goods of a trader.
+
+No cable touches another house, a tree, a lamp or a parked vehicle. Large buildings of glass, the
+heavy axis and the housing estate have their cables under the ground.
+
+A `Cable` keeps its length when an end moves. `hang` gives its points for any two ends, so the cable of a
+pole that fell comes down too.
 
 ## Shortcuts
 

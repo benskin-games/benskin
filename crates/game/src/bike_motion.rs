@@ -22,7 +22,8 @@ mod parts;
 mod spring;
 
 pub use hit::Hit;
-use hit::{CRUSHING, FLOPS, falls_over, lifts_off};
+pub(crate) use hit::falls_over;
+use hit::{CRUSHING, FLOPS, lifts_off};
 pub(crate) use parts::{MovingPart, move_the_parts, move_the_people};
 use parts::{Part, find_the_parts, lean, seat_the_clients};
 use spring::Spring;
@@ -69,8 +70,8 @@ pub struct OnStand;
 
 /// Where a spring is, and how fast it moves.
 #[derive(Debug, Clone, Copy, Default, PartialEq)]
-struct Swinging {
-    at: f32,
+pub(crate) struct Swinging {
+    pub(crate) at: f32,
     rate: f32,
 }
 

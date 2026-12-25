@@ -29,7 +29,7 @@ building-brick-hipped-house.glb     e91d5320deab5dc0e6f78f62cd21daf1ae88488b  CC
 building-callbox.glb              628ae19198f1a9992a381cfb6fbf29553c221ffc  CC-BY-4.0  242db00c2a7bfbc11840b7a37000d967833eda831ee122122fc8ad69e3aab606
 building-campus-gate-light.glb      717af0bb66bd85957199ee77db9ffcb3535dea74  CC-BY-4.0  3b10265783118abc76ec22f7d8d04a6c40ee1be21f1f9d7c26db73cbd636550d
 building-campus-gate.glb            717af0bb66bd85957199ee77db9ffcb3535dea74  CC-BY-4.0  0f35141deb729d82fa840061d6345b532e3d2344fa57a525d8940def939f91f6
-building-chief-hall.glb           e91d5320deab5dc0e6f78f62cd21daf1ae88488b  CC-BY-4.0  a2ad8aa3369b2a22a71aa0f53aacfe057e820e50f61675b8bb25caae3d9afffa
+building-chief-hall.glb           2593771a9701a756c25830a7cece0fa2779552d4  CC-BY-4.0  bd7150844f5853dbde9e9983d18d93e82e2743a86783b01d56a9fc97c719879e
 building-copy-shop-light.glb        717af0bb66bd85957199ee77db9ffcb3535dea74  CC-BY-4.0  96540cf5026ee41882721a328aa01493247b9fa1a39e7ae4b2df878f5cf536a8
 building-copy-shop.glb              717af0bb66bd85957199ee77db9ffcb3535dea74  CC-BY-4.0  c2af48ae9a88d7dcedb3014cac396bbc508a28e3df7e273b61494a94931aaa42
 building-earth-brick-house-2.glb    e91d5320deab5dc0e6f78f62cd21daf1ae88488b  CC-BY-4.0  13d4d2e20657e3e778ac0a6da11c9dbcc2eb565105281bb14329442fd8396d7b

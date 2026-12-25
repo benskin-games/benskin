@@ -40,6 +40,8 @@ pub struct Pad {
     pub right: f32,
     /// Whether the player rides or walks slowly.
     pub slowly: bool,
+    /// Whether the player holds the turbo.
+    pub turbo: bool,
     /// The stick that walks: x to the right, y up, -1 to 1.
     pub walk: Vec2,
     /// The stick that looks around, the same way.
@@ -60,6 +62,7 @@ impl Pad {
             left: push(Action::SteerLeft),
             right: push(Action::SteerRight),
             slowly: bindings.pushes(gamepad, Action::Slowly),
+            turbo: bindings.pushes(gamepad, Action::Turbo),
             walk: stick(bindings.steers_with()),
             look: stick(bindings.looks_with()),
             look_back: bindings.pushes(gamepad, Action::LookBack),
@@ -94,6 +97,7 @@ impl Pad {
             || deadzone(self.walk) != Vec2::ZERO
             || deadzone(self.look) != Vec2::ZERO
             || self.slowly
+            || self.turbo
             || self.look_back
     }
 
@@ -105,7 +109,8 @@ impl Pad {
         self.pushes().into_iter().zip(before.pushes()).any(|(now, then)| far(now, then))
             || turned(self.walk, before.walk)
             || turned(self.look, before.look)
-            || (self.slowly, self.look_back) != (before.slowly, before.look_back)
+            || (self.slowly, self.turbo, self.look_back)
+                != (before.slowly, before.turbo, before.look_back)
     }
 
     fn pushes(&self) -> [f32; 4] {

@@ -73,7 +73,7 @@ pub(super) fn lifts_off(from: Swinging, struck: f32, seconds: f32) -> Swinging {
 }
 
 /// The bike tips over to this side like a stick, and lies there until `side` is 0.
-pub(super) fn falls_over(from: Swinging, side: f32, seconds: f32) -> Swinging {
+pub(crate) fn falls_over(from: Swinging, side: f32, seconds: f32) -> Swinging {
     if side == 0.0 {
         let next = LIFTING.later(from, 0.0, 0.0, seconds);
         let is_up = next.at.abs() < 1e-3 && next.rate.abs() < 1e-2;
