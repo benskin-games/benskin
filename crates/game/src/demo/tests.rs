@@ -8,10 +8,12 @@ use super::*;
 use crate::{
     SimulationPlugin,
     bike::Bike,
+    cars::CarsPlugin,
     client::{Client, Passenger},
     parts::{Damage, Smashed},
     police::{Check, PolicePlugin},
     riders::{RidersPlugin, Waving},
+    stir::{StirPlugin, Stirs},
     theft::{TheftPlugin, Thief},
 };
 
@@ -32,7 +34,7 @@ fn started(line: &str) -> (App, Scene) {
     };
     let mut app = App::new();
     app.add_plugins((MinimalPlugins, TransformPlugin, SimulationPlugin))
-        .add_plugins((RidersPlugin, PolicePlugin, TheftPlugin))
+        .add_plugins((RidersPlugin, PolicePlugin, TheftPlugin, CarsPlugin, StirPlugin))
         .insert_resource(TimeUpdateStrategy::ManualDuration(Duration::from_micros(15_625)));
     stage(&mut app, unit, |scene| options.change(scene));
     app.finish();
@@ -202,3 +204,21 @@ fn the_wind_demo_starts_just_before_the_rain() {
     assert_eq!(day.weather(), benskin_sim::weather::Weather::Dry);
     assert_eq!(day.wind(), 1.0);
 }
+
+#[test]
+fn a_car_moves_the_water_with_its_four_tyres() {
+    let (mut app, _) = started("weather car");
+    app.init_resource::<Touched>();
+    app.add_systems(Last, |mut stirs: MessageReader<Stirs>, mut touched: ResMut<Touched>| {
+        touched.0.extend(stirs.read().map(|it| it.at));
+    });
+    wait(&mut app, 12.0);
+    let touched = &app.world().resource::<Touched>().0;
+    let near = |x: f32| touched.iter().filter(|at| (at.x - x).abs() < 0.2 && at.y < -20.0).count();
+    // Its left and its right tyres, on the lane at x = 2.2.
+    assert!(near(1.5) > 40 && near(2.9) > 40, "{} and {}", near(1.5), near(2.9));
+}
+
+/// Where something touched the water.
+#[derive(Resource, Default)]
+struct Touched(Vec<Vec2>);
