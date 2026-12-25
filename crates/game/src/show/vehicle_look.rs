@@ -43,17 +43,17 @@ pub(crate) fn fine_model(kind: VehicleKind) -> &'static str {
 /// The most triangles that its light copy takes, and its boxes.
 pub(crate) fn most_from_afar(kind: VehicleKind) -> [usize; 2] {
     match kind {
-        VehicleKind::Truck => [960, 30],
-        VehicleKind::Tanker | VehicleKind::DumpTruck => [710, 30],
-        VehicleKind::Tricycle => [400, 30],
-        VehicleKind::Bus => [600, 20],
-        VehicleKind::StationWagon => [790, 20],
-        VehicleKind::Minibus => [600, 20],
+        VehicleKind::Truck => [1_000, 30],
+        VehicleKind::Tanker | VehicleKind::DumpTruck => [800, 30],
+        VehicleKind::Tricycle => [460, 30],
+        VehicleKind::Bus => [670, 20],
+        VehicleKind::StationWagon => [870, 20],
+        VehicleKind::Minibus => [650, 20],
         VehicleKind::Taxi
         | VehicleKind::Car
         | VehicleKind::Suv
         | VehicleKind::Hatchback
-        | VehicleKind::Pickup => [700, 20],
+        | VehicleKind::Pickup => [785, 20],
     }
 }
 
