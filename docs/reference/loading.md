@@ -29,6 +29,9 @@ A browser has one thread for all of this. The game works on the models for 3 ms 
 is a little longer when frames are slow, and 60 ms or more while the picture is dark. A step that takes
 longer than that makes the ride stop: put `work::pause().await` into long work.
 
+The browser version needs SIMD, which works on four numbers at once: `.cargo/config.toml` turns it on. The
+models are ready in half the time with it. Safari has it since version 16.4, from March 2023.
+
 ## What to do for a new model
 
 1. Give it a `Look`, as for any other model. It then loads by itself.
