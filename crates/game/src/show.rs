@@ -31,6 +31,7 @@ pub(crate) mod ground_photos;
 pub mod groves_view;
 pub(crate) mod horizon;
 pub mod hud;
+pub mod kick_view;
 pub mod kit_view;
 pub mod lamp_button;
 pub(crate) mod lamp_post;
