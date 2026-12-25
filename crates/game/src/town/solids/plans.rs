@@ -251,16 +251,16 @@ const CHIEF_HALL: Plan = Plan {
     over: &[[-6.5, 6.5, -6.5, 6.5, 4.5]],
 };
 
-/// The floor, the tables of concrete that meet in the middle, and the pillars of the roof.
+/// The floor, the tables that meet in the middle with the goods on them, and the pillars of the roof.
 const MARKET_SHED: Plan = Plan {
     floors: &[[-7.15, 7.15, -3.35, 3.35, 0.16]],
     blocks: &[
-        [-6.15, -0.45, -2.3, -1.05, 1.0],
-        [0.45, 6.15, -2.3, -1.05, 1.0],
-        [-6.15, -0.45, 1.05, 2.3, 1.0],
-        [0.45, 6.15, 1.05, 2.3, 1.0],
-        [-0.45, 0.45, -2.3, -1.5, 1.0],
-        [-0.45, 0.45, 1.5, 2.3, 1.0],
+        [-6.15, -0.45, -2.3, -1.05, 1.3],
+        [0.45, 6.15, -2.3, -1.05, 1.3],
+        [-6.15, -0.45, 1.05, 2.3, 1.3],
+        [0.45, 6.15, 1.05, 2.3, 1.3],
+        [-0.45, 0.45, -2.3, -1.5, 1.3],
+        [-0.45, 0.45, 1.5, 2.3, 1.3],
     ],
     posts: (
         &[

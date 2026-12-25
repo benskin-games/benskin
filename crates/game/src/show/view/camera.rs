@@ -53,6 +53,8 @@ const LOW_ROOF: f32 = 4.0;
 const WIDER_THAN_A_BEAM: f32 = 0.6;
 /// How far a camera close behind the driver looks down at him, for each metre between them.
 const LOOKS_DOWN: f32 = 0.6;
+/// A camera this close to its target looks straight at it, in metres.
+const TOO_CLOSE: f32 = 0.2;
 /// A bike slower than this is stopped, in metres per second.
 const BIKE_STOPPED: f32 = 0.1;
 
@@ -243,7 +245,8 @@ pub(crate) fn follow(
         camera.translation = target.lerp(cleared, (orbit.reach / room).min(1.0));
         // Close to a wall, the driver would be under the edge of the picture.
         let near = (camera.translation - target).xz().length();
-        let down = (LOOKS_DOWN * near).min(orbit.shot.target().y) * (1.0 - orbit.reach);
+        let down = (LOOKS_DOWN * (near - TOO_CLOSE).max(0.0)).min(orbit.shot.target().y)
+            * (1.0 - orbit.reach);
         camera.look_at(target - Vec3::Y * down, Vec3::Y);
     }
 
