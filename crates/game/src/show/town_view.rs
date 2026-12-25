@@ -34,6 +34,7 @@ use crate::{
 };
 
 mod beyond;
+mod bridges;
 mod built;
 mod copies;
 mod far;
@@ -51,6 +52,7 @@ mod pictures;
 mod ranges;
 mod veil;
 
+use bridges::Wholes;
 pub use far::FarTown;
 use far::{FarTowns, far_range, region};
 pub use loading::Loading;
@@ -91,7 +93,7 @@ impl Plugin for TownViewPlugin {
                     (far::join, loading::take).chain(),
                     (pictures::load, mipmaps::shrink, mipmaps::show)
                         .run_if(resource_exists::<Assets<Image>>),
-                    name_the_looks,
+                    (name_the_looks, bridges::build),
                     undress.run_if(resource_changed::<Looks>.or_else(quality_changed)),
                     dress,
                     veil::open,
@@ -192,6 +194,8 @@ pub(crate) fn place_of(look: Look) -> Transform {
 }
 
 type Naked = (With<Look>, Without<Dressed>);
+/// What a thing without its models looks like, where it is, and whether it drives.
+type Bare = (Entity, &'static Look, &'static Transform, Has<Car>);
 
 fn dress(
     mut commands: Commands,
@@ -200,14 +204,15 @@ fn dress(
     (solid, mut shapes): (Res<Solid>, ResMut<Shapes>),
     asked: Res<ModelDetail>,
     choice: Option<Res<QualityChoice>>,
-    waiting: Query<(Entity, &Look, &Transform, Has<Car>), Naked>,
+    (waiting, wholes): (Query<Bare, Naked>, Wholes),
 ) {
     let level = quality::now(choice);
     let grade = Grade::of(level, *asked);
     for (entity, look, foot, drives) in &waiting {
         let look = look.on(level);
         let Some(meshes) = looks.meshes.get(&look) else { continue };
-        if !drives && !far.makes_room(look, region(&town.0, foot.translation)) {
+        let at = wholes.place_of(entity).unwrap_or(foot.translation);
+        if !drives && !far.makes_room(look, region(&town.0, at)) {
             continue;
         }
         let place = place_of(look) * as_it_grew(look, foot.translation, &solid, &mut shapes);
