@@ -2,6 +2,7 @@ use super::*;
 use crate::{
     chase::{homes::is_on_a_road, plane::distance, walls},
     map::{BuildingKind, Lot, Map, Street},
+    noise::Reaction,
     watering::Passing,
 };
 
@@ -112,4 +113,23 @@ fn nobody_rides_over_an_animal() {
             );
         }
     }
+}
+
+#[test]
+fn a_stray_looks_at_a_noise_and_runs_from_a_loud_one() {
+    let (_, homes) = town();
+    let home = homes.into_iter().find(|home| home.places.len() > 1).unwrap();
+    let mut animal = Animal::new(home, 3);
+    let from = plus_x(animal.at(), 3.0);
+    animal.hears(Reaction::Looks, from, 2.0);
+    let before = animal.at();
+    animal.step(&nobody_rides(), STEP);
+    assert!(animal.facing().0 > 0.9 && animal.at() == before);
+    animal.hears(Reaction::Flees, from, 5.0);
+    (0..64).for_each(|_| animal.step(&nobody_rides(), STEP));
+    assert_ne!(animal.at(), before);
+}
+
+fn plus_x((x, z): (f32, f32), more: f32) -> (f32, f32) {
+    (x + more, z)
 }

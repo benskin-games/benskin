@@ -46,6 +46,8 @@ building-half-finished-home.glb     e91d5320deab5dc0e6f78f62cd21daf1ae88488b  CC
 building-kiosk.glb                  253200bc282a95a9c2d6e2fa94ac5508eccce33a  CC-BY-4.0  cec35023a05a53c7b1fee6b3a3c2e79fc7b8390552e21f289edb5458115b7888
 building-kitchen.glb                253200bc282a95a9c2d6e2fa94ac5508eccce33a  CC-BY-4.0  d99e947759ee0420f8e7ea736c53769eb784ce92b55aadf2a560db21f071057d
 building-market-hall.glb          91315c775c63570b19370fce6be5e3f692ead085  CC-BY-4.0  90f6c1f6fd9f084d86e4f9dbb9f2e6c66bc94d3a0ac9bcca3579ba55ab4dfb38
+building-market-shed-2-light.glb    222cfee8e3645f48d5c75a558f46d0ba5690b27f  CC-BY-4.0  cd722b9b51e6e421bf8d6a92b9e6447c4875a13ef36412eb9e4f2cfaf742ab24
+building-market-shed-2.glb          222cfee8e3645f48d5c75a558f46d0ba5690b27f  CC-BY-4.0  f00121f2147ee790624a3f4e84cd178531f1009f476e3736bc9e9c0a762176ec
 building-merchant-house-2.glb     e91d5320deab5dc0e6f78f62cd21daf1ae88488b  CC-BY-4.0  cf575e2549c255efd88fa6dd811563f9eb43d011ea2d672dc6b98e48671c2980
 building-merchant-house.glb       e91d5320deab5dc0e6f78f62cd21daf1ae88488b  CC-BY-4.0  80db82f1db43469809c96ecd17612fe1bd59308eb94bcdeb9e21ae6e693515b0
 building-monument.glb               b3c83dc26e312979e00387294f0dffb6228f9af2  CC-BY-4.0  f62f2f49dcd9db267bc7123b48e46b9125e6b6d4be3daa7b454941099afd1d98
@@ -62,6 +64,18 @@ building-shop-container.glb       628ae19198f1a9992a381cfb6fbf29553c221ffc  CC-B
 building-shop-planks.glb          628ae19198f1a9992a381cfb6fbf29553c221ffc  CC-BY-4.0  b1d88db6298d6f7bdf867aaec7fbfef0b0a986a90d035b82e591e3452e415d14
 building-shop-row.glb             628ae19198f1a9992a381cfb6fbf29553c221ffc  CC-BY-4.0  b737715326d97c43cd662d408085b47e8022d032048734dd26f930d5f48b2827
 building-shop.glb                 628ae19198f1a9992a381cfb6fbf29553c221ffc  CC-BY-4.0  d6d7aea66473e7ec920b44e7cf2e72d32ff6e06826c0adc154a06c74d5bff468
+building-stadium-gate-light.glb     222cfee8e3645f48d5c75a558f46d0ba5690b27f  CC-BY-4.0  18acd227bc1ec458a206bc26d23ccd40c59aeba9d9b2889ac5673e4419512fc3
+building-stadium-gate.glb           222cfee8e3645f48d5c75a558f46d0ba5690b27f  CC-BY-4.0  495ca530df07cb3b35322260d6375efba56515678d6c65d443ce38e4411a43da
+building-stadium-roof-light.glb     222cfee8e3645f48d5c75a558f46d0ba5690b27f  CC-BY-4.0  1c230accbde727824a08ec6686664d642dd4b09d575d68dc2205be0f20bdcab2
+building-stadium-roof.glb           222cfee8e3645f48d5c75a558f46d0ba5690b27f  CC-BY-4.0  b7d58df9cde3c663095068f5205acc36bbbb9f0cb35fe033cfb9717f28c1f751
+building-stadium-stand-light.glb    222cfee8e3645f48d5c75a558f46d0ba5690b27f  CC-BY-4.0  2d12afab5492accdf1f4a79cfc622fb01b0f6d144eeaf4838998cbd7f1470e59
+building-stadium-stand.glb          222cfee8e3645f48d5c75a558f46d0ba5690b27f  CC-BY-4.0  817dbf0ffd52192262c04a042a7ee34b08cbd054a45f6f91a864fe5dc9bfad2e
+building-stadium-terrace-light.glb  222cfee8e3645f48d5c75a558f46d0ba5690b27f  CC-BY-4.0  be681789c76cd33470e2f0a189bc7e59a741609d7ca29b1204a87598e526176c
+building-stadium-terrace.glb        222cfee8e3645f48d5c75a558f46d0ba5690b27f  CC-BY-4.0  276183582ea54e4210253248318b28c26fab24d01c0eef47218cd18ef3ae2ab1
+building-stadium-wall-2-light.glb   222cfee8e3645f48d5c75a558f46d0ba5690b27f  CC-BY-4.0  a580e188f5502d7bf7d9a9f05a0fa3c21e5f6bcaafc7ac51baedfc122e2195bb
+building-stadium-wall-2.glb         222cfee8e3645f48d5c75a558f46d0ba5690b27f  CC-BY-4.0  2fc71bdc2a8f1a963cc9e24b83bde2e8c6b67a4aa454617dac252627d1c2ea82
+building-stadium-wall-light.glb     222cfee8e3645f48d5c75a558f46d0ba5690b27f  CC-BY-4.0  ecca261c9d589dfbfb44c9cd0ebf0701092b4bf29a41a413f70b5d14ca227baa
+building-stadium-wall.glb           222cfee8e3645f48d5c75a558f46d0ba5690b27f  CC-BY-4.0  8b3e88fa39a526e7cd2092a483ad80c010577260a0ac732ec579dc4e5cbf202c
 building-stall-cloth.glb          628ae19198f1a9992a381cfb6fbf29553c221ffc  CC-BY-4.0  218c3c4da5a03da40379c1164b284c9e10741cc2b3b7dc6c8519ca4ff2751036
 building-stall-food.glb           628ae19198f1a9992a381cfb6fbf29553c221ffc  CC-BY-4.0  9d319a6c1d2fdb9ea4c86e2da0fc646687d02da89b9f21f6fa400bfcd9be5204
 building-station-gate.glb         95198048b0aae45d772115ff8114a6dff43ad2b6  CC-BY-4.0  bdc38ac0c7873d6b2896871787e158fb5084f3f024dbed7fd052bd445a2dcad9
@@ -215,6 +229,8 @@ prop-drum.glb                       7241a934e59ba2d324aed3f5b8ab702323e3f65f  CC
 prop-dump-truck-blue-small.png      798055583731563b9bffb2ab20f6e6160bd97efa  CC-BY-4.0  6f2e53986cc421a43de43ce2561e839245909bbd20558a7a038a5d1cae7e90bd
 prop-dump-truck-light.glb           798055583731563b9bffb2ab20f6e6160bd97efa  CC-BY-4.0  f333eb114b6ba1fc58eeb093cff5173669cee2fe642324278078952c4551ea62
 prop-dump-truck.glb                 798055583731563b9bffb2ab20f6e6160bd97efa  CC-BY-4.0  aa4d30e5b0bfab8f57817ded88f2a5e875f0f39ea00bd5cd82d332c2ef8ebd29
+prop-floodlight-light.glb           222cfee8e3645f48d5c75a558f46d0ba5690b27f  CC-BY-4.0  1c60a916d14f105befbeaaba9c17c0f7b79825560a1d38ced89546d1e9227c5d
+prop-floodlight.glb                 222cfee8e3645f48d5c75a558f46d0ba5690b27f  CC-BY-4.0  23067eb340d9d4f65f127996d42055baf5800b9b4b8a9c8d192c42c1c0cf9ebe
 prop-food-beignet-fire-light.glb    b5f20779446f7f216ab7ff151dcd4ece756b38cc  CC-BY-4.0  9a430e32e4c942a38e178209fbff8f614bbf8a9931f2bc28d2bf1442e88f0deb
 prop-food-beignet-fire.glb          b5f20779446f7f216ab7ff151dcd4ece756b38cc  CC-BY-4.0  d117e56676df0cfc7fb1cd6769af7c3d3cfd8d56aa2e9990ea35c93521d68d9b
 prop-food-beignet-stool-light.glb   b5f20779446f7f216ab7ff151dcd4ece756b38cc  CC-BY-4.0  d799719a9204386873343d568a3f86b4914a7417f53ef174d6362e802f618667
@@ -235,6 +251,8 @@ prop-food-water.glb                 b5f20779446f7f216ab7ff151dcd4ece756b38cc  CC
 prop-football.glb                   8bd2155094002628902d2b094d4a20865ab7fa44  CC-BY-4.0  861e28a24b91a0e019e7b8caf059152af86afce2c53176f183ad5dda188584ae
 prop-fuel-bottles-light.glb         b5f20779446f7f216ab7ff151dcd4ece756b38cc  CC-BY-4.0  eca58628a047076f3e3a0b532f3940b5ed4a23d574a0389578c92effbaccdbd4
 prop-fuel-bottles.glb               b5f20779446f7f216ab7ff151dcd4ece756b38cc  CC-BY-4.0  9eef7bf1872a078af0e32fe180862fd4ed23265eff6ca30498149f97e56f8f19
+prop-goal-light.glb                 222cfee8e3645f48d5c75a558f46d0ba5690b27f  CC-BY-4.0  2fa112e792aa9fde1091d77bf7275ad4f286eeb505a4113de0b52e7bcea3136a
+prop-goal.glb                       222cfee8e3645f48d5c75a558f46d0ba5690b27f  CC-BY-4.0  07543b934a277a26959b505726a785ecef1a79f1af476331e961145662461718
 prop-goods-avocados-light.glb       b5f20779446f7f216ab7ff151dcd4ece756b38cc  CC-BY-4.0  2fcba496aaae2eacd806ac5c2bce9d7e09c1e643acd6a5e7c303c19ca6cc9434
 prop-goods-avocados.glb             b5f20779446f7f216ab7ff151dcd4ece756b38cc  CC-BY-4.0  c018a654cb853c42260628933cf15ea61043cc0bed7ce5e93727d263d7645fa0
 prop-goods-charcoal-light.glb       b5f20779446f7f216ab7ff151dcd4ece756b38cc  CC-BY-4.0  892de256485d91c6ba70db40e65ff072d486ea29d5010f117c99ff0aaa6867d0

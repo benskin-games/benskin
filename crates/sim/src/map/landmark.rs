@@ -2,6 +2,7 @@
 //! rider finds the way without the map.
 
 use crate::{
+    arena::Arena,
     layout::{self, Standing},
     region::Region,
 };
@@ -27,10 +28,13 @@ const POWER_STATION: [Landmark; 4] = [
     Landmark { kind: BuildingKind::BottlingWorks, beside: (16.1, 21.8), towards: (-1.0, 0.0) },
 ];
 
-fn landmarks(place: PlaceKind) -> Vec<Landmark> {
+fn landmarks(region: Region, place: PlaceKind) -> Vec<Landmark> {
     let (kind, beside, towards) = match place {
         PlaceKind::Factories => return POWER_STATION.to_vec(),
-        PlaceKind::Market => (BuildingKind::MarketHall, (26.0, -18.0), (0.0, 1.0)),
+        // The round hall is in the large town only.
+        PlaceKind::Market if region == Region::LargeTown => {
+            (BuildingKind::MarketHall, (26.0, -18.0), (0.0, 1.0))
+        }
         PlaceKind::BusStation => (BuildingKind::StationGate, (-22.0, -11.5), (0.0, 1.0)),
         PlaceKind::HousingEstate => (BuildingKind::WaterTower, (16.0, 16.0), (0.0, -1.0)),
         PlaceKind::Lowland => (BuildingKind::ChiefHall, (20.0, -22.0), (-1.0, 0.0)),
@@ -42,13 +46,17 @@ fn landmarks(place: PlaceKind) -> Vec<Landmark> {
 
 /// Puts each landmark at its place. It takes the place of the houses there, so that all others stay
 /// where they are.
-pub(super) fn raise(places: &[Place], buildings: &mut Vec<Building>) {
+pub(super) fn raise(region: Region, places: &[Place], buildings: &mut Vec<Building>) {
     let all = places
         .iter()
-        .flat_map(|place| landmarks(place.kind).into_iter().map(move |it| (place, it)));
+        .flat_map(|place| landmarks(region, place.kind).into_iter().map(move |it| (place, it)));
     for (place, Landmark { kind, beside, towards }) in all {
         let middle = (place.at.0 + beside.0, place.at.1 + beside.1);
         put(kind, middle, towards, buildings);
+    }
+    // The stadium has many parts.
+    if let Some(arena) = Arena::of(places) {
+        arena.raise(buildings);
     }
 }
 
