@@ -41,7 +41,12 @@ test("the command takes no answer of an earlier start or of a game that ended", 
   assert.equal(game.ask(), undefined);
   answer(1_000);
   assert.deepEqual(game.ask(), { "ram-sounds": 1 });
-  clock = 11_000;
+  // However long each reading takes.
+  for (let ask = 1; ask < 10; ask += 1) {
+    clock += 60_000;
+    assert.ok(game.ask());
+  }
+  clock += 60_000;
   assert.equal(game.ask(), undefined);
   game.close();
   assert.ok(!existsSync(join(folder, "memory-asked.txt")) && !existsSync(join(folder, "memory-parts.txt")));

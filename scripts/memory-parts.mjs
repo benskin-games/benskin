@@ -26,22 +26,23 @@ export function parse(text) {
   return { asked: Number(lines[0][1]), bytes: Object.fromEntries(lines.slice(1, -1).map(([name, bytes]) => [name, Number(bytes)])) };
 }
 
-/** Puts a question in `folder` each time, and gives the newest answer since the first one. */
+/** Puts a question in `folder` each time, and gives the newest answer to the last ten. */
 export function asker(folder, now = Date.now) {
   const [asked, answer] = ["asked", "parts"].map((name) => join(folder, `memory-${name}.txt`));
-  const first = now();
+  // An answer to none of these is from another start of this command, or from a game that ended.
+  let recent = [];
   return {
     ask() {
       mkdirSync(folder, { recursive: true });
-      writeFileSync(asked, String(now()));
+      recent = [...recent.slice(-9), now()];
+      writeFileSync(asked, String(recent.at(-1)));
       let found;
       try {
         found = parse(readFileSync(answer, "utf8"));
       } catch {
         return undefined;
       }
-      // An older one is from another start of this command. One that stays the same is from a game that ended.
-      return found && found.asked >= first && now() - found.asked < 10_000 ? found.bytes : undefined;
+      return recent.includes(found?.asked) ? found.bytes : undefined;
     },
     close() {
       for (const file of [asked, answer]) rmSync(file, { force: true });
