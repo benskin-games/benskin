@@ -58,6 +58,9 @@ fn both_looks() -> [App; 2] {
     let mut boxes = game("no-such-folder");
     let mut model = game("assets");
     hold(&mut boxes, Controls::default(), 60);
+    // The first frame puts the boxes there. Before it, none are there to wait for.
+    model.update();
+    assert!(has_boxes(&mut model), "no boxes stand in for the model");
     let start = Instant::now();
     while has_boxes(&mut model) {
         model.update();

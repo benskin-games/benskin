@@ -297,7 +297,11 @@ fn come_and_go(
         if matches!(who, Worker::BikeOwner | Worker::Mechanic) {
             body.insert(ChildOf(building));
         } else {
-            body.insert(place.mul_transform(stands));
+            // A table leans with the ground. Its seller stands upright.
+            let ahead = place.rotation * Vec3::Z;
+            let upright = Quat::from_rotation_y(f32::atan2(ahead.x, ahead.z)) * stands.rotation;
+            let foot = at.with_y(shape.0.height(at.x, at.z));
+            body.insert(Transform::from_translation(foot).with_rotation(upright));
         }
         let model = (Model::Worker(who), Variant { coat: number, number });
         if sits {

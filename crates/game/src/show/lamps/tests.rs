@@ -18,7 +18,7 @@ use crate::{
     headlamp::HeadlampSwitch,
     parts::Damage,
     sky::Air,
-    street, town,
+    standing, street,
 };
 
 /// How bright each of these lamps is for a camera at `x`, `z`.
@@ -56,9 +56,9 @@ fn a_lamp_lights_up_slowly_as_the_player_comes_closer() {
 
 #[test]
 fn the_arm_reaches_over_the_road() {
+    let shape = Shape::default();
     for lamp in street::map().lamps() {
         let mut world = World::new();
-        let shape = Shape::default();
         let entity = world.spawn(street_lamp(&lamp, &shape)).id();
         let place = world.get::<Transform>(entity).copied().unwrap_or_default();
         let arm = place.right().xz();
@@ -68,11 +68,12 @@ fn the_arm_reaches_over_the_road() {
 
 #[test]
 fn no_level_lights_more_bulbs_than_it_can_pay_for() {
+    let shape = Shape::default();
     let bulbs: Vec<Vec2> = street::map()
         .buildings()
         .iter()
         .flat_map(|it| {
-            let place = town::place_of(&it.area, it.towards, &Shape::default());
+            let place = standing::building(it, &shape);
             let bulbs = Look::of(it.kind, it.variant).bulbs().iter();
             bulbs.map(move |&bulb| (place * bulb).xz()).collect::<Vec<_>>()
         })

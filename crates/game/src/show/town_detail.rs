@@ -57,7 +57,14 @@ impl Source {
     fn copy(&self, look: Look, grade: Grade) -> Soup {
         match self {
             Self::Finished(plain) => copy_of(plain, grade),
-            Self::Raw(soup) => copy_of(&soup.finished(look.is_plant()), grade),
+            Self::Raw(soup) => {
+                let is_plant = look.is_plant();
+                match grade {
+                    Grade::Plain => soup.finished(is_plant),
+                    // The better copies find the shade of their own corners.
+                    Grade::Fine | Grade::Round => copy_of(&soup.unlit(is_plant), grade),
+                }
+            }
         }
     }
 }
@@ -108,8 +115,12 @@ impl Better {
 pub(crate) fn copy_of(plain: &Soup, grade: Grade) -> Soup {
     match grade {
         Grade::Plain => plain.clone(),
-        Grade::Fine => plain.finer_within(MOST_WHEN_FINE),
-        Grade::Round => plain.finer().rounder().rounder(),
+        Grade::Fine => {
+            // Round edges come first, where there is room for them.
+            let soft = plain.softer().finer_within(MOST_WHEN_FINE);
+            if soft.len() > MOST_WHEN_FINE { plain.finer_within(MOST_WHEN_FINE) } else { soft }
+        }
+        Grade::Round => plain.softer().finer().rounder().rounder(),
     }
 }
 

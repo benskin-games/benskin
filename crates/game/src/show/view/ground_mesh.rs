@@ -32,20 +32,20 @@ pub(super) const OUT_OF_SIGHT: f32 = 2_000.0;
 /// The part of the road, on each side of the middle, that shows the triangles of the collider.
 pub(super) const NEAR_ROAD: f32 = 3.0;
 // Where the corners of the drawn ground are: distances from the middle of the street, in metres.
-const NEAR_SIDES: [f32; 9] = [NEAR_ROAD, 3.5, 4.0, 5.0, 6.0, 8.0, 12.0, 19.0, 30.0];
+const NEAR_SIDES: [f32; 9] = [NEAR_ROAD, 3.5, 4.0, 5.0, 6.0, 8.0, 11.5, 19.0, 30.0];
 /// The near sides, where another street leaves the main one.
 const NEAR_STREET: [f32; 13] =
-    [NEAR_ROAD, 3.5, 4.0, 5.0, 6.0, 7.0, 8.0, 10.0, 12.0, 15.0, 19.0, 24.0, 30.0];
+    [NEAR_ROAD, 3.5, 4.0, 5.0, 6.0, 7.0, 8.0, 10.0, 11.5, 15.0, 19.0, 24.0, 30.0];
 const MIDDLE_COLUMNS: [f32; 14] =
-    [0.0, 0.5, 1.0, 1.5, 2.0, 2.5, 3.0, 4.0, 5.0, 6.0, 8.0, 12.0, 19.0, 30.0];
+    [0.0, 0.5, 1.0, 1.5, 2.0, 2.5, 3.0, 4.0, 5.0, 6.0, 8.0, 11.5, 19.0, 30.0];
 const MIDDLE_STREET: [f32; 16] =
-    [0.0, 0.5, 1.0, 1.5, 2.0, 2.5, 3.0, 4.0, 5.0, 6.0, 8.0, 12.0, 15.0, 19.0, 24.0, 30.0];
+    [0.0, 0.5, 1.0, 1.5, 2.0, 2.5, 3.0, 4.0, 5.0, 6.0, 8.0, 11.5, 15.0, 19.0, 24.0, 30.0];
 // The same across the other streets.
 const NEAR_OTHER: [f32; 15] =
     [0.0, 0.5, 1.0, 1.5, 2.0, 2.5, 3.0, 3.5, 4.0, 5.0, 6.0, 7.0, 8.0, 9.0, 10.0];
 const MIDDLE_OTHER: [f32; 8] = [0.0, 1.0, 2.0, 3.0, 4.0, 6.0, 8.0, 10.0];
 const FAR_OTHER: [f32; 3] = [0.0, 4.0, 10.0];
-const FAR_COLUMNS: [f32; 4] = [0.0, 4.5, 12.0, 30.0];
+const FAR_COLUMNS: [f32; 4] = [0.0, 4.5, 11.5, 30.0];
 // Rows of cells along a piece.
 const NEAR_SIDE_ROWS: u16 = 40;
 const MIDDLE_ROWS: u16 = 17;
@@ -57,7 +57,7 @@ const FAR_ROWS: u16 = 2;
 /// one is a cell.
 const LEVEL_BLOCKS: [u32; 3] = [4, 2, 1];
 /// Length of a cell of a stretch seen from far, in metres.
-const FAR_STEP: f32 = 20.0;
+const FAR_STEP: f32 = 34.0;
 // How far around a corner the light looks for the slope there: half a cell, in metres.
 pub(super) const NEAR_REACH: f32 = 0.125;
 const MIDDLE_REACH: f32 = 0.33;

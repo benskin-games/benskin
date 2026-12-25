@@ -22,7 +22,7 @@ const LOWLAND: Area = Area { low: (-770.0, 300.0), high: (-450.0, 700.0) };
 
 /// The ground of the roads between the neighbourhoods. The earth roads bend, so they need more. No
 /// two of them overlap, or the bank at the edge would be there twice.
-const OPEN: [Area; 10] = [
+pub(super) const OPEN: [Area; 10] = [
     // From the heavy axis to the estate, and from there to the bus station.
     Area { low: (510.0, -180.0), high: (730.0, -120.0) },
     Area { low: (730.0, -340.0), high: (790.0, -120.0) },
@@ -53,11 +53,6 @@ pub(super) fn zones() -> [Zone; 4] {
         // Water stands there after every rain.
         Zone { area: LOWLAND, layout: Layout::Winding, soil: Soil::ValleyClay },
     ]
-}
-
-/// The ground between the neighbourhoods.
-pub(crate) fn open_land() -> [Area; 10] {
-    OPEN
 }
 
 /// The middle of each neighbourhood, where its landmark stands.
