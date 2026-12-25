@@ -55,7 +55,7 @@ const DUST: Color = Color::srgb_u8(0xc9, 0x8b, 0x5e);
 const GROUND: f32 = 400.0;
 /// Frames before the first picture, in which the files load, and before the next ones.
 const FIRST_WAIT: u32 = 40;
-const NEXT_WAIT: u32 = 6;
+const NEXT_WAIT: u32 = 40;
 /// The graphics chip needs some time before its first picture, however fast the frames are.
 const WARM_UP: Duration = Duration::from_secs(6);
 

@@ -44,7 +44,8 @@ fn prepare(mut commands: Commands, mut meshes: ResMut<Assets<Mesh>>, patches: Re
         commands.spawn((
             Name::new("Patches"),
             Together { moves, ..default() },
-            super::look(meshes.add(super::mesh(Vec::new(), Vec::new())), &patches),
+            // A mesh with nothing in it makes the engine warn, so a hidden square waits for the first patch.
+            super::look(meshes.add(Rectangle::default()), &patches),
             NoFrustumCulling,
             Visibility::Hidden,
         ));

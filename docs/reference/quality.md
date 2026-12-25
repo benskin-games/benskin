@@ -18,10 +18,10 @@ A browser on a computer counts as a browser. The code asks for the level, never 
 | Light | off | off | 1024 | 1 | - | 2 | 2 | 50 | 96 |
 | Medium | 2 samples | under a strong sun, and in the evening | 2048 | 2 | 25 m | 4 | 6 | 80 | 160 |
 | Strong | 4 samples | under a strong sun, and in the evening | 4096 | 4 | 25 m | 6 | 10 | 120 | 256 |
-| Full | 4 samples | under a strong sun, and in the evening | 4096 | 4 | 60 m | 10 | 16 | 180 | 384 |
+| Full | 8 samples | under a strong sun, and in the evening | 4096 | 4 | 60 m | 10 | 16 | 180 | 384 |
 
 Some graphics chips do not offer 2 samples: Medium then turns
-anti-aliasing off.
+anti-aliasing off. Where a chip does not offer 8, Full takes 4.
 
 The evening casts shadows from 16:00 until the sun sets at 18:30.
 The moon and the lamps cast none. The browser draws one cascade at most.
