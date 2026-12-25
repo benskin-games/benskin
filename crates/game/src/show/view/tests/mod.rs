@@ -122,9 +122,13 @@ fn go_to(app: &mut App, x: f32, z: f32) {
     }
     let world = app.world_mut();
     let mut waiting = world.query::<&Dressing>();
+    let mut is_dressed = false;
     for _ in 0..5_000 {
-        if waiting.iter(app.world()).count() == 0 {
-            app.update();
+        // The bike can settle right at the limit where more ground appears, so one look is not enough:
+        // that ground may come in the frame after it.
+        let was_dressed = is_dressed;
+        is_dressed = waiting.iter(app.world()).count() == 0;
+        if was_dressed && is_dressed {
             return;
         }
         std::thread::sleep(Duration::from_millis(1));
