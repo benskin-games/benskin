@@ -28,6 +28,8 @@ pub const WORKSHOP: Vec2 = Vec2::new(map::WORKSHOP.0, map::WORKSHOP.1);
 /// One hit shakes the bike several times. Only the first one breaks something for this long, in
 /// seconds.
 const ONE_HIT: f32 = 1.0;
+/// The way out of something that a bike cannot ride over goes up by less than this, from 0 to 1.
+const STEEP: f32 = 0.6;
 /// The same seed always gives the same luck.
 const SEED: u64 = 69;
 
@@ -92,39 +94,67 @@ fn build_the_workshop(mut commands: Commands, shape: Res<Shape>) {
     ));
 }
 
+/// One thing that a bike touches.
+pub(crate) struct Touch {
+    pub(crate) obstacle: Obstacle,
+    /// The speed between the two, towards or away from each other, in metres per second.
+    closing: f32,
+    /// How fast they come together. A bike that bounces back comes at nothing.
+    pub(crate) comes: f32,
+    /// The way it pushes the bike along the ground. The bike goes through a sensor, and over what
+    /// is not steep.
+    pub(crate) away: Option<Vec3>,
+}
+
 type Struck =
     (Option<&'static Obstructs>, Option<&'static Driven>, Option<&'static LinearVelocity>);
 
 /// What the player's bike touches, and how fast it came at it.
 #[derive(SystemParam)]
-struct Touches<'w, 's> {
+pub(crate) struct Touches<'w, 's> {
     collisions: Collisions<'w>,
     others: Query<'w, 's, Struck, Without<Ground>>,
 }
 
 impl Touches<'_, '_> {
-    /// Every obstacle that the bike touches now, with the speed between them. `came` is the
-    /// velocity of the bike before the physics stopped it.
-    fn of(&self, bike: Entity, came: Vec3) -> impl Iterator<Item = (Obstacle, f32)> {
+    /// Every obstacle that the bike touches now. `came` is the velocity of the bike before the
+    /// physics stopped it.
+    pub(crate) fn of(&self, bike: Entity, came: Vec3) -> impl Iterator<Item = Touch> {
         self.collisions.collisions_with(bike).filter_map(move |pair| {
             let other = if pair.collider1 == bike { pair.collider2 } else { pair.collider1 };
             let (obstructs, driven, velocity) = self.others.get(other).ok()?;
             let obstacle = obstructs.map(|obstructs| obstructs.0);
             if !pair.generates_constraints() {
                 // The bike goes through a sensor, such as a goat that jumps aside.
-                return obstacle.map(|obstacle| (obstacle, came.with_y(0.0).length()));
+                let closing = came.with_y(0.0).length();
+                return obstacle.map(|obstacle| Touch {
+                    obstacle,
+                    closing,
+                    comes: closing,
+                    away: None,
+                });
             }
             let goes = driven.map(|driven| driven.0).or(velocity.map(|velocity| velocity.0));
             let relative = (came - goes.unwrap_or_default()).with_y(0.0);
             let into = |manifold: &ContactManifold| relative.dot(manifold.normal).abs();
             let closing = pair.manifolds.iter().map(into).fold(0.0, f32::max);
-            Some((obstacle.unwrap_or(Obstacle::Wall), closing))
+            // The normal goes from the first of the two to the second.
+            let side = if pair.collider1 == bike { -1.0 } else { 1.0 };
+            let away = pair
+                .manifolds
+                .iter()
+                .map(|it| side * it.normal)
+                .filter(|normal| normal.y.abs() < STEEP)
+                .filter_map(|normal| normal.with_y(0.0).try_normalize())
+                .min_by(|one, other| relative.dot(*one).total_cmp(&relative.dot(*other)));
+            let comes = away.map_or(0.0, |away| -relative.dot(away)).max(0.0);
+            Some(Touch { obstacle: obstacle.unwrap_or(Obstacle::Wall), closing, comes, away })
         })
     }
 }
 
 /// Only the worst of what the bike hits at one moment counts.
-fn crash(
+pub(crate) fn crash(
     bike: Single<(Entity, &LinearVelocity, &Driven), With<Bike>>,
     clients: Query<(), With<Client>>,
     touches: Touches,
@@ -138,7 +168,7 @@ fn crash(
     let clients = clients.iter().count() as u8;
     let worst = std::iter::once((Obstacle::Road, speed_over_a_pothole(kick)))
         .chain(smashed.read().map(|hit| (hit.obstacle, hit.closing)))
-        .chain(touches.of(bike, came.0))
+        .chain(touches.of(bike, came.0).map(|touch| (touch.obstacle, touch.closing)))
         .map(|(obstacle, closing)| Crash { obstacle, closing, clients })
         .max_by(|one, other| one.strength().total_cmp(&other.strength()));
     if let Some(crash) = worst.filter(Crash::is_hard) {

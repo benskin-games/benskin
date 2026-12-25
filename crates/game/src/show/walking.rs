@@ -268,11 +268,12 @@ fn bring_to_life(
     there: On<WorldInstanceReady>,
     mut commands: Commands,
     models: Res<Models>,
-    models_there: Query<&Model>,
+    models_there: Query<(&Model, Option<&ChildOf>)>,
+    bodies: Query<(), With<Going>>,
     children: Query<&Children>,
     parts: Query<Part>,
 ) {
-    let Ok(model) = models_there.get(there.entity) else { return };
+    let Ok((model, body)) = models_there.get(there.entity) else { return };
     let mut what_moves = Shown::default();
     for part in children.iter_descendants(there.entity) {
         let Ok((plays, name, mesh, has_bones)) = parts.get(part) else { continue };
@@ -287,6 +288,10 @@ fn bring_to_life(
         if let Some(mesh) = mesh.filter(|_| has_bones) {
             commands.entity(part).insert(Body { model: *model, whole: mesh.0.clone() });
         }
+    }
+    if what_moves.player.is_some() && body.is_some_and(|body| bodies.contains(body.parent())) {
+        // Nobody sees them before their first movement: `choose_the_look` shows them again.
+        commands.entity(there.entity).insert(Visibility::Hidden);
     }
     commands.entity(there.entity).insert(what_moves);
 }

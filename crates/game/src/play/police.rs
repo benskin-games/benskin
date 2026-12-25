@@ -18,7 +18,7 @@ use crate::{
     bike::{self, Bike},
     client::Client,
     ground::{Shape, Town},
-    headlamp::HeadlampSwitch,
+    headlamp::{self, HeadlampSwitch},
     parts::{self, Damage},
     purse::Purse,
     rivals::Respected,
@@ -188,7 +188,8 @@ fn set_up(
     // Where no check can stand, the next street decides.
     let Some(spot) = luck.0.choice(ahead) else { return };
     *ridden = 0.0;
-    let chance = damage.0.checkpoint_chance(checkpoint::chance_on(spot.road));
+    let chance =
+        damage.0.checkpoint_chance(checkpoint::chance_on(spot.road), headlamp::is_dark(&day));
     if luck.0.f32() >= checkpoint::chance_for(chance, lacks_light(&day, *switch, damage.0)) {
         return;
     }
