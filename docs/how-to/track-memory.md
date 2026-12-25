@@ -15,7 +15,7 @@ beside any version of the game: an installed one, or that of `just play`. You ca
 | `39% of 8,000 MB (high)` | The [limit](../reference/budgets.md#memory) of the quality you picked |
 | `peak` | The most RAM since the start of the command |
 | `graphics` | The memory on the graphics card. It is apart from the RAM and has no limit |
-| `RAM:` | What the game keeps in its RAM. `other` is what it cannot count, such as the engine, the driver, the physics and the animations |
+| `RAM:` | What the game keeps in its RAM. `other` is what it cannot count: the engine, the driver, the physics, the animations, and memory that the game freed but Linux has not taken back |
 | `Graphics:` | What the game holds for the graphics chip. A part of it may be in RAM. `reserved but empty` is room between the used parts |
 
 The command ends with the game, or with Ctrl+C. It then says the peak, and how much the memory changed
