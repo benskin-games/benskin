@@ -149,3 +149,17 @@ fn a_fallen_pole_still_lies_in_its_own_town_after_a_trip() {
     ride_through_the_gate(&mut app, Region::LargeTown);
     assert_eq!(down(&app), 1);
 }
+
+#[test]
+fn a_game_that_opens_in_another_town_fills_its_street_once() {
+    let mut app = game();
+    ride_through_the_gate(&mut app, Region::FirstRoad);
+    ride_through_the_gate(&mut app, Region::MountainTown);
+    let before = things(&mut app);
+    app.world_mut().run_schedule(OpenGame);
+    app.update();
+    let after = things(&mut app);
+    for name in ["Other rider", "Waving client", "Crossing", "Bike"] {
+        assert_eq!(after.get(name), before.get(name), "{name}");
+    }
+}

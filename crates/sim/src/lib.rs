@@ -2,6 +2,7 @@
 
 pub mod night;
 
+pub mod arena;
 pub mod bandit;
 pub mod breakage;
 pub mod cars;
@@ -23,7 +24,9 @@ pub mod hurry;
 pub mod known;
 mod layout;
 pub mod map;
+pub mod noise;
 pub mod on_foot;
+pub mod onlookers;
 pub mod pair;
 pub mod parts;
 pub mod passenger;
@@ -33,6 +36,7 @@ pub mod region;
 pub mod relief;
 pub mod riding;
 pub mod runaway;
+pub mod seeds;
 pub mod shock;
 pub mod shop;
 pub mod shortcut;
