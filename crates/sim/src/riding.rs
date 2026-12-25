@@ -2,6 +2,8 @@
 //!
 //! Speeds are in metres per second.
 
+use crate::slip;
+
 /// The fastest any bike goes.
 pub const TOP_SPEED: f32 = 14.0;
 /// How fast a bike gains speed, or loses it under the brakes, in metres per second squared.
@@ -12,6 +14,8 @@ pub const COASTING: f32 = 4.0;
 const REVERSE: f32 = 0.3;
 /// The sharpest turn, in radians per second.
 const TURN_RATE: f32 = 1.9;
+/// Share of its push that a wheel keeps while it spins on ground without any grip.
+const SPINS: f32 = 0.25;
 /// Hands this fast turn the handlebar at once.
 const AT_ONCE: f32 = 1_000.0;
 
@@ -70,6 +74,23 @@ impl Handling {
     #[must_use]
     pub fn with_braking(self, share: f32) -> Self {
         Self { braking: self.braking * share, ..self }
+    }
+
+    /// The same bike on ground that leaves it only this share of its `grip`: it speeds up, brakes
+    /// and rolls out more slowly, and turns wider when it is fast.
+    #[must_use]
+    pub fn on_ground(self, grip: f32) -> Self {
+        // The others turn as sharply as they like on dry ground, but wet ground holds them too.
+        let sharpest = self.turn_rate * TOP_SPEED;
+        let push = SPINS + (1.0 - SPINS) * grip;
+        Self {
+            acceleration: self.acceleration * push,
+            last_acceleration: self.last_acceleration * push,
+            braking: self.braking * grip,
+            coasting: self.coasting * grip,
+            grip: if grip < slip::DRY { self.grip.min(sharpest) * grip } else { self.grip },
+            ..self
+        }
     }
 
     /// Next forward speed of a bike whose rider holds the throttle between -1 and 1. Only the
@@ -189,6 +210,17 @@ mod tests {
     fn the_hands_of_the_player_take_a_moment_then_reach_what_is_asked() {
         assert!((Handling::PLAYER.next_steer(0.0, -1.0, 0.1) + 0.35).abs() < 1e-6);
         assert_eq!(Handling::PLAYER.next_steer(0.0, 0.7, 0.2), 0.7);
+    }
+
+    #[test]
+    fn wet_ground_holds_the_player_and_the_others_less() {
+        for dry in [Handling::PLAYER, Handling::OTHERS] {
+            let wet = dry.on_ground(0.5);
+            assert_eq!(wet.speed_towards(10.0, 0.0, true, 0.1), 10.0 - dry.braking * 0.05);
+            assert!(wet.next_speed(5.0, 1.0, 0.1) < dry.next_speed(5.0, 1.0, 0.1));
+            assert!(wet.turn_rate(TOP_SPEED, 1.0) < 0.6 * dry.turn_rate(TOP_SPEED, 1.0));
+            assert_eq!(wet.turn_rate(1.0, 1.0), dry.turn_rate(1.0, 1.0));
+        }
     }
 
     #[test]

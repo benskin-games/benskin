@@ -22,6 +22,7 @@ pub fn play_in_a_row(
             let report = play(driver, tariffs, first_seed + day);
             driver.kit = report.kit;
             driver.wallet = report.wallet;
+            driver.loan = report.loan;
             driver.respect = report.respect;
             driver.owners = report.owners;
             report

@@ -2,10 +2,15 @@
 
 use fastrand::Rng;
 
+mod parking;
+
+use parking::{Away, Parking};
+pub use parking::{Habit, Parks};
+
 use crate::{
     Outcome,
     bandit::Payment,
-    checkpoint::{self, Fault, Officer, Response},
+    checkpoint::{self, Fault, Officer},
     colleagues::Respect,
     comfort::Comfort,
     crash::{Crash, Obstacle},
@@ -16,12 +21,14 @@ use crate::{
     shop::{self, Item, Kit},
     shortcut::Temper,
     tariffs::Tariffs,
+    theft::loan::Loan,
     wallet::{Pays, Wallet},
     weather::{Sky, Weather},
 };
 
 mod average;
 mod others;
+mod rider;
 mod second;
 mod shortcuts;
 mod strangers;
@@ -29,6 +36,7 @@ mod strangers;
 pub use average::{average_net, average_net_in, average_net_in_a_row, play_in_a_row};
 pub use others::Manners;
 use others::{Others, Search};
+pub use rider::Rider;
 pub use second::SecondClient;
 pub use shortcuts::Shortcuts;
 pub use strangers::Trust;
@@ -63,55 +71,6 @@ const CRASH_CHANCE: f32 = 0.02;
 /// Share of the day after which it is dark: about 18:30, on a day from 7:00 to 22:00.
 const NIGHTFALL: f32 = 0.77;
 
-/// How a simulated rider decides.
-#[derive(Debug, Clone, Copy, PartialEq, Eq)]
-pub enum Rider {
-    /// Stops at every checkpoint.
-    AlwaysStops,
-    /// Bargains at every checkpoint.
-    AlwaysNegotiates,
-    /// Flees every checkpoint.
-    AlwaysFlees,
-    /// Reads the clues, and is wrong one time in five.
-    ReadsClues,
-    /// Turns off before every checkpoint, onto a bad road around it. Stops for a second officer.
-    AlwaysTurnsOff,
-    /// Turns off as well, and reads the clues of a second officer.
-    TurnsOffThenReads,
-}
-
-impl Rider {
-    /// Every way of deciding.
-    pub const ALL: [Self; 6] = [
-        Self::AlwaysStops,
-        Self::AlwaysNegotiates,
-        Self::AlwaysFlees,
-        Self::ReadsClues,
-        Self::AlwaysTurnsOff,
-        Self::TurnsOffThenReads,
-    ];
-
-    fn turns_off(self) -> bool {
-        matches!(self, Self::AlwaysTurnsOff | Self::TurnsOffThenReads)
-    }
-
-    /// The answer to an officer whom they meet.
-    fn at_checkpoint(self, officer: Officer, warned: bool, rng: &mut Rng) -> Response {
-        let reads = if warned { CLUE_READING_CHANCE } else { CLUE_READING_CHANCE_IN_A_HURRY };
-        match self {
-            Self::AlwaysStops | Self::AlwaysTurnsOff => Response::Stop,
-            Self::AlwaysNegotiates => Response::Negotiate,
-            Self::AlwaysFlees => Response::Flee,
-            Self::ReadsClues | Self::TurnsOffThenReads if rng.f32() >= reads => Response::Stop,
-            Self::ReadsClues | Self::TurnsOffThenReads => match officer {
-                Officer::Honest => Response::Stop,
-                Officer::Corrupt => Response::Negotiate,
-                Officer::Impostor => Response::Flee,
-            },
-        }
-    }
-}
-
 /// A simulated rider, with the bike, the money and the plans they start the day with.
 #[derive(Debug, Clone, Copy, PartialEq, Eq)]
 pub struct Driver {
@@ -128,6 +87,10 @@ pub struct Driver {
     /// Whether they repair the bike as soon as they have the money. The others wait for the
     /// evening.
     pub repairs_at_once: bool,
+    /// How they look after the parked bike.
+    pub habit: Habit,
+    /// Which bike they start the day with.
+    pub loan: Loan,
     /// Whether they ride in the rain without switching the headlamp on.
     pub forgets_the_light: bool,
     /// How they treat the other riders.
@@ -154,6 +117,8 @@ impl From<Rider> for Driver {
             buys: None,
             broken: Broken::default(),
             repairs_at_once: false,
+            habit: Habit::default(),
+            loan: Loan::default(),
             forgets_the_light: false,
             manners: Manners::default(),
             respect: Respect::default(),
@@ -177,6 +142,10 @@ pub struct DayReport {
     pub kit: Kit,
     /// The money in the evening. It is a debt when the driver could not pay everything.
     pub wallet: Wallet,
+    /// Which bike the driver has in the evening.
+    pub loan: Loan,
+    /// How many bikes were stolen from the driver.
+    pub stolen: u32,
     /// What the other riders think of the driver in the evening.
     pub respect: Respect,
     /// How the owners of the yards feel the next morning.
@@ -237,6 +206,7 @@ pub fn play_under(sky: &Sky, driver: impl Into<Driver>, tariffs: &Tariffs, seed:
     let mut rng = Rng::with_seed(seed);
     let mut refusals = Rng::with_seed(seed ^ REFUSAL_SEED);
     let mut parts = Rng::with_seed(seed ^ PARTS_SEED);
+    let mut parking = Parking::new(driver.habit, driver.loan, seed);
     let mut others = Others::new(driver.manners, driver.respect, seed);
     let mut strangers = Rng::with_seed(seed ^ STRANGER_SEED);
     let mut yards = Rng::with_seed(seed ^ YARDS_SEED);
@@ -247,7 +217,8 @@ pub fn play_under(sky: &Sky, driver: impl Into<Driver>, tariffs: &Tariffs, seed:
     loop {
         let weather = sky.at(elapsed);
         let sheltered = kit.has(Item::Umbrella);
-        let ride = (weather.ride_time(&tariffs.time) as f32 / broken.pace()) as u32;
+        let ride = (weather.ride_time(&tariffs.time) as f32
+            / (broken.pace() * parking.loan.top_speed())) as u32;
         if elapsed + ride > tariffs.time.day {
             break;
         }
@@ -348,25 +319,34 @@ pub fn play_under(sky: &Sky, driver: impl Into<Driver>, tariffs: &Tariffs, seed:
         }
         if repairs_at_once && let Some(visit) = broken.repair(Pays::Both, &mut wallet, tariffs) {
             elapsed += visit.delay;
+            let away = Away { seconds: visit.delay, is_dark };
+            elapsed += parking.leave(away, &mut kit, &mut broken, &mut wallet, tariffs);
         }
 
         if rides % RIDES_BETWEEN_DEPOSITS == 0
             && let Some(visit) = wallet.deposit(tariffs)
         {
             elapsed += visit.delay;
+            let away = Away { seconds: visit.delay, is_dark };
+            elapsed += parking.leave(away, &mut kit, &mut broken, &mut wallet, tariffs);
         }
 
         if let Some(item) = buys
             && let Ok(visit) = shop::buy(item, Pays::Both, &mut kit, &mut wallet, tariffs)
         {
             elapsed += visit.delay;
+            let away = Away { seconds: visit.delay, is_dark };
+            elapsed += parking.leave(away, &mut kit, &mut broken, &mut wallet, tariffs);
         }
     }
 
     broken.repair_overnight(&mut wallet, tariffs);
     wallet.end_the_day(tariffs);
+    parking.buy_back_in_the_evening(&mut kit, &mut wallet, tariffs);
+    let Parking { loan, stolen, .. } = parking;
     owners.iter_mut().for_each(Temper::sleep);
-    DayReport { rides, net: wallet.total() - morning, kit, wallet, respect: others.respect, owners }
+    let respect = others.respect;
+    DayReport { rides, net: wallet.total() - morning, kit, wallet, respect, loan, stolen, owners }
 }
 
 /// What a crash with this many clients on board breaks.

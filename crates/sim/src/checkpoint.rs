@@ -25,7 +25,7 @@ pub const OUT_OF_THE_WAY: f32 = 20.0;
 /// A colleague of the driver waits this far before the line and warns them, in metres.
 pub const WARNED: f32 = WATCHED + 50.0;
 /// A driver who stops this close to the line answers, in metres.
-const REACH: f32 = 14.0;
+pub(crate) const REACH: f32 = 14.0;
 /// This far behind the line, the driver fled, in metres.
 const PAST: f32 = 4.0;
 /// A driver who stops this far from the middle of the road, on the side of the officer, pulled

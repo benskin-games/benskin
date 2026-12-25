@@ -1,11 +1,12 @@
 use super::*;
-use crate::comfort::Mood;
+use crate::{checkpoint::Response, comfort::Mood};
 
 mod money;
 mod others;
 mod second;
 mod shortcuts;
 mod strangers;
+mod theft;
 mod weather;
 
 /// Everyone who does the same at each check.

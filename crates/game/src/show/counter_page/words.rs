@@ -46,9 +46,12 @@ impl Says {
             Self::Money => return fcfa(account.purse.wallet().total()),
             Self::Name(Goods::Repair) => {
                 let parts: Vec<_> =
-                    account.bike().0.parts().map(|part| part_name(part, language)).collect();
+                    account.bike().broken.parts().map(|part| part_name(part, language)).collect();
                 let repair = in_language(language, "Réparer\u{a0}: ", "Repair: ");
                 return repair.to_owned() + &parts.join(", ");
+            }
+            Self::Name(Goods::OwnBike) => {
+                ("Ramener votre moto de la casse", "Your own bike, from the scrapyard")
             }
             Self::Name(Goods::Object(item)) => match item {
                 Item::Umbrella => ("Parapluie", "Umbrella"),
@@ -56,14 +59,14 @@ impl Says {
                 Item::Finish => ("Finition de luxe", "Luxury finish"),
             },
             Self::Price(goods) if account.is_done(goods) => ("Déjà acheté", "Already bought"),
-            Self::Price(goods) if !goods.is_for_sale() => ("Bientôt", "Soon"),
             Self::Price(goods) => return fcfa(account.price(goods)),
             Self::Effect(Item::Umbrella) => {
                 ("Abrite le client. Moins stable à vitesse.", "Shelters clients. Less stable fast.")
             }
-            Self::Effect(Item::Padlock) => {
-                ("Protégera la moto garée.", "Will protect the parked bike.")
-            }
+            Self::Effect(Item::Padlock) => (
+                "Retient les voleurs quand la moto est garée.",
+                "Holds up thieves while the bike is parked.",
+            ),
             Self::Effect(Item::Finish) => {
                 ("Selle rouge et petites lampes.", "A red seat and small lights.")
             }

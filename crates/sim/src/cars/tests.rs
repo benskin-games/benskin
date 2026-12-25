@@ -1,0 +1,153 @@
+use super::*;
+use crate::{map::HALF_WIDTH, riding::TOP_SPEED, slip::DRY};
+
+const STEP: f32 = 1.0 / 64.0;
+
+/// Drives towards something that stands `gap` in front, for some seconds. Returns the way left.
+fn drives_up_to(mut gap: f32, seconds: u16) -> (f32, Driver) {
+    let mut driver = Driver::on_the_way(1.0);
+    for _ in 0..seconds * 64 {
+        gap -= driver.drive(1.0, DRY, [InFront { gap, speed: 0.0 }], STEP) * STEP;
+    }
+    (gap, driver)
+}
+
+#[test]
+fn cars_drive_on_the_right_of_the_main_street_and_the_axis() {
+    let map = Map::first(21);
+    let lanes = lanes(&map);
+    assert_eq!(lanes.len(), 4);
+    let straight = |it: &Street| it.ahead().0 == 0.0 || it.ahead().1 == 0.0;
+    assert!(map.streets.iter().filter(|it| it.main || it.life == Life::Axis).all(straight));
+    assert!(lanes.iter().any(|it| it.goes_on(-840.0) && !it.is_across), "{lanes:?}");
+    for lane in &lanes {
+        let ((x, z), (ahead_x, ahead_z)) = (lane.at(-150.0), lane.ahead());
+        let on_a_road = |street: &Street| {
+            // The middle of the road is on the left.
+            let place = street.locate(x + ahead_z * LINE, z - ahead_x * LINE);
+            place.across.abs() < 1e-3 && place.beyond == 0.0
+        };
+        assert!(map.streets.iter().any(on_a_road), "{lane:?}");
+    }
+}
+
+#[test]
+fn half_of_the_road_is_free_beside_every_car() {
+    for kind in DRIVES {
+        let (_, width, _) = kind.size();
+        assert!(LINE - width / 2.0 > 0.9, "{kind:?} is over the middle");
+        assert!(LINE + width / 2.0 < HALF_WIDTH, "{kind:?} is beside the road");
+    }
+}
+
+#[test]
+fn a_car_is_slower_than_a_bike() {
+    assert!(pace(0.0) > 3.0 && pace(1.0) < TOP_SPEED * 0.6);
+}
+
+#[test]
+fn a_car_stops_before_what_stands_in_front_of_it() {
+    let (left, driver) = drives_up_to(25.0, 20);
+    assert!((WAITS_AT - 0.1..WAITS_AT + 0.5).contains(&left), "{left}");
+    assert!(driver.speed() < 0.1);
+}
+
+#[test]
+fn a_car_stops_for_someone_who_steps_in_front_of_it_at_four_metres() {
+    let (left, _) = drives_up_to(4.0, 5);
+    assert!(left > 0.5, "{left}");
+}
+
+#[test]
+fn a_car_leaves_room_in_front_of_it_and_passes_who_waits_beside_it() {
+    for who in [Who::Zebu, Who::Child] {
+        assert!(stops_for(who, 5.0, 0.8).is_some(), "{who:?}");
+        assert_eq!(stops_for(who, 5.0, 1.2), None, "{who:?}");
+        assert_eq!(stops_for(who, -0.3, 0.4), None, "{who:?} waits beside the car");
+        assert!(stops_for(who, -0.3, 0.0).is_some(), "{who:?} is under the front of the car");
+    }
+}
+
+#[test]
+fn a_car_goes_on_once_the_way_is_free() {
+    let (_, mut driver) = drives_up_to(10.0, 10);
+    for _ in 0..64 * 5 {
+        driver.drive(1.0, DRY, [], STEP);
+    }
+    assert_eq!(driver.speed(), pace(1.0));
+}
+
+#[test]
+fn a_car_follows_a_slower_one() {
+    let mut driver = Driver::on_the_way(1.0);
+    let mut gap = 20.0;
+    for _ in 0..64 * 30 {
+        gap += (3.0 - driver.drive(1.0, DRY, [InFront { gap, speed: 3.0 }], STEP)) * STEP;
+    }
+    assert!((driver.speed() - 3.0).abs() < 0.2 && gap > 1.9, "{gap}");
+}
+
+#[test]
+fn a_car_of_the_axis_lets_the_main_street_go_first() {
+    let comes = Crosses { before: 20.0, speed: 10.0 };
+    assert!(gives_way(12.0, [comes]).is_some());
+    for free in [
+        Crosses { before: 60.0, speed: 10.0 },
+        Crosses { before: -8.0, speed: 10.0 },
+        Crosses { before: 3.0, speed: 0.0 },
+    ] {
+        assert_eq!(gives_way(12.0, [free]), None, "{free:?}");
+    }
+    assert_eq!(gives_way(2.0, [comes]), None, "it is already on the crossing");
+}
+
+#[test]
+fn a_car_that_gives_way_stops_before_the_crossing() {
+    let mut driver = Driver::on_the_way(1.0);
+    let mut before = 30.0;
+    for _ in 0..64 * 20 {
+        let line = gives_way(before, [Crosses { before: 5.0, speed: 5.0 }]);
+        before -= driver.drive(1.0, DRY, line, STEP) * STEP;
+    }
+    assert!(before > HALF_WIDTH + 1.0, "{before}");
+}
+
+#[test]
+fn cars_appear_out_of_sight_and_apart() {
+    let lanes = lanes(&Map::first(21));
+    let mut rng = Rng::with_seed(3);
+    for player in [(0.0, 0.0), (0.0, -150.0), (150.0, -150.0), (0.0, -700.0), (-120.0, 0.0)] {
+        let other = (-LINE, player.1 - 150.0);
+        let places: Vec<_> =
+            (0..200).filter_map(|_| appears(&lanes, player, &[other], &mut rng)).collect();
+        assert!(places.len() > 20, "{} places at {player:?}", places.len());
+        for (lane, along) in places {
+            let at = lanes[lane].at(along);
+            let away = |from: (f32, f32)| (from.0 - at.0).hypot(from.1 - at.1);
+            assert!((away(player) - APPEARS).abs() < 0.1 && away(other) >= APART);
+        }
+    }
+}
+
+#[test]
+fn a_car_that_cannot_go_on_goes_away_sooner() {
+    let (_, stuck) = drives_up_to(5.0, 30);
+    assert!(stuck.is_lost(100.0) && !stuck.is_lost(80.0));
+    assert!(!Driver::on_the_way(1.0).is_lost(100.0));
+}
+
+#[test]
+fn a_car_is_slower_on_wet_ground_and_still_stops_before_what_stands_in_front_of_it() {
+    for grip in [0.4, 0.7] {
+        let mut driver = Driver::on_the_way(1.0);
+        (0..64 * 10).for_each(|_| {
+            driver.drive(1.0, grip, [], STEP);
+        });
+        assert!((2.0..0.9 * pace(1.0)).contains(&driver.speed()), "{}", driver.speed());
+        let mut gap = SEES;
+        for _ in 0..64 * 30 {
+            gap -= driver.drive(1.0, grip, [InFront { gap, speed: 0.0 }], STEP) * STEP;
+        }
+        assert!((WAITS_AT - 0.1..WAITS_AT + 0.5).contains(&gap), "{gap} at {grip}");
+    }
+}
