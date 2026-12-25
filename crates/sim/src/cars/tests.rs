@@ -151,3 +151,16 @@ fn a_car_is_slower_on_wet_ground_and_still_stops_before_what_stands_in_front_of_
         assert!((WAITS_AT - 0.1..WAITS_AT + 0.5).contains(&gap), "{gap} at {grip}");
     }
 }
+
+#[test]
+fn a_driver_who_hears_a_crash_slows_down_for_a_while() {
+    let mut driver = Driver::on_the_way(1.0);
+    let after = |driver: &mut Driver, seconds: u16| {
+        (0..seconds * 64).for_each(|_| _ = driver.drive(1.0, DRY, [], STEP));
+        driver.speed()
+    };
+    let calm = after(&mut driver, 5);
+    driver.hears(4.0);
+    assert!(after(&mut driver, 3) < 0.6 * calm);
+    assert!(after(&mut driver, 8) > 0.95 * calm);
+}

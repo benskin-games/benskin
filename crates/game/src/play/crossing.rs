@@ -19,6 +19,7 @@ use crate::{
     floored::{Floored, FlooredPlugin, KnockedOver},
     footing::Footing,
     ground::{Shape, Town},
+    noise::{self, Hears},
     on_foot::OnFoot,
     parts::Obstructs,
     stir::Wades,
@@ -227,8 +228,8 @@ pub(crate) fn cross(
     (time, shape, footing): (Res<Time>, Res<Shape>, Footing),
     (bikes, cars): (Query<Seen, RealBike>, DrivingCars),
     walker: Option<Single<&Transform, Walker>>,
-    (mut crossings, mut bodies): (Query<&mut Crossing>, Query<Body>),
-    mut clients: Query<&mut Client>,
+    (mut crossings, mut clients): (Query<&mut Crossing>, Query<&mut Client>),
+    (mut bodies, ears): (Query<Body>, Query<&Hears>),
     (mut scared, mut falls): (MessageWriter<Scared>, MessageWriter<KnockedOver>),
 ) {
     let bike = || bikes.iter().find(|bike| bike.3).map(|bike| bike.1.translation);
@@ -247,6 +248,10 @@ pub(crate) fn cross(
         }
         let here = ground.grip(Vec3::Z * *z);
         party.walks_on(here);
+        if let Some(alert) = noise::begins(ids.iter().filter_map(|&id| ears.get(id).ok()), seconds)
+        {
+            party.hears(alert.reaction, alert.at.0, alert.left);
+        }
         // Asphalt may end between a bike and the party: the worst of both counts.
         let grip = |place: &Transform| ground.grip(place.translation).min(here);
         let near_bikes = || bikes.iter().filter(|bike| bike.1.translation.x.abs() < ON_THE_STREET);

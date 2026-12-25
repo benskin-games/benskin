@@ -12,7 +12,7 @@
 
 use fastrand::Rng;
 
-use crate::map::{AROUND_A_STOP, Area, KIOSK, Lot, Map, Object, WORKSHOP};
+use crate::map::{AROUND_A_STOP, Area, Lot, Map, Object};
 
 mod bike;
 mod down;
@@ -79,7 +79,7 @@ pub(crate) fn taken(map: &Map) -> Vec<Lot> {
     let posts = map.lamps().into_iter().map(|lamp| Area::around(lamp.at, (0.5, 0.5)));
     let objects = map.objects();
     let trunks = objects.iter().filter_map(Object::solid).map(|area| area.grown(0.3));
-    let stops = [KIOSK, WORKSHOP].map(|stop| Area::around(stop, AROUND_A_STOP));
+    let stops = map.counters().map(|stop| Area::around(stop, AROUND_A_STOP));
     taken.extend(map.vehicles().into_iter().map(|vehicle| vehicle.area.grown(0.3)));
     let crossings = map.crossings().into_iter();
     let crossings = crossings.map(|at| Area::around(at, (CROSSROADS, CROSSROADS)));

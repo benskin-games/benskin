@@ -4,6 +4,7 @@ use avian3d::prelude::*;
 use benskin_sim::{
     crash::Obstacle,
     hazard::{goat_shock, pothole_kick},
+    noise::Reaction,
     slip,
 };
 use bevy::prelude::*;
@@ -12,6 +13,7 @@ use crate::{
     bike::{self, Motorbike},
     footing::Footing,
     ground::Shape,
+    noise::{self, Hears},
     parts::Obstructs,
     street,
 };
@@ -47,6 +49,8 @@ pub(crate) struct Running {
 const WALKING_SPEED: f32 = 1.2;
 /// In metres per second.
 const RUNNING_SPEED: f32 = 6.0;
+/// Share of its walk that a goat keeps while a noise makes it stand still.
+const STANDS: f32 = 0.01;
 /// How far from the middle of the street a goat turns back, in metres.
 const TURNING_POINT: f32 = 5.0;
 
@@ -134,18 +138,32 @@ fn bump_goat(
     commands.entity(hit.collider1).insert(Running { hit: forward * shock });
 }
 
-type AnyGoat = (&'static Transform, &'static mut LinearVelocity, Has<Running>);
+type AnyGoat =
+    (&'static Transform, &'static mut LinearVelocity, Has<Running>, Option<&'static Hears>);
 
 /// A calm goat turns back at the side of the street. Every goat is slower on wet ground.
-pub(crate) fn turn_back(footing: Footing, mut goats: Query<AnyGoat, With<Goat>>) {
+///
+/// A noise makes one stand still or run away from it, but never off the street.
+pub(crate) fn turn_back(time: Res<Time>, footing: Footing, mut goats: Query<AnyGoat, With<Goat>>) {
     let ground = footing.now();
-    for (transform, mut velocity, runs) in &mut goats {
+    for (transform, mut velocity, runs, hears) in &mut goats {
         let careful = slip::on_foot(ground.grip(transform.translation));
         let x = transform.translation.x;
-        if !runs && x.abs() > TURNING_POINT {
+        let is_off = x.abs() > TURNING_POINT;
+        let pace = match hears.map_or(1.0, |hears| hears.0.pace()) {
+            // It still knows which way it goes when it stands still.
+            pace if pace < 1.0 || (is_off && pace > 1.0) => STANDS,
+            pace => pace,
+        };
+        let flees = noise::begins(hears, time.delta_secs())
+            .filter(|alert| !runs && alert.reaction == Reaction::Flees);
+        if let Some(alert) = flees {
+            velocity.x = WALKING_SPEED.copysign(x - alert.at.0);
+        }
+        if !runs && is_off && pace == 1.0 {
             velocity.x = -WALKING_SPEED.copysign(x) * careful;
         } else if velocity.x != 0.0 {
-            let speed = if runs { RUNNING_SPEED } else { WALKING_SPEED };
+            let speed = if runs { RUNNING_SPEED } else { WALKING_SPEED * pace };
             velocity.x = (speed * careful).copysign(velocity.x);
         }
     }

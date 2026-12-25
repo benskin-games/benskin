@@ -10,6 +10,7 @@ use benskin::{
     crossing::{Crosser, Crossing, CrossingPlugin, Crossings, Scared, add_party},
     floored::Floored,
     ground::Shape,
+    noise::Clash,
     riders::{OtherRider, RidersPlugin, Traffic, from_the_front},
 };
 use benskin_sim::{
@@ -23,6 +24,14 @@ use bevy::{prelude::*, time::TimeUpdateStrategy};
 const STEPS_PER_SECOND: u32 = 64;
 /// Where the party of a test crosses: before the first bump, which also shakes the client.
 const HERE: f32 = -45.0;
+
+/// Every hit that made a noise.
+#[derive(Resource, Default)]
+struct Thuds(Vec<Clash>);
+
+fn remember_thuds(mut thuds: ResMut<Thuds>, mut clashes: MessageReader<Clash>) {
+    thuds.0.extend(clashes.read());
+}
 
 #[derive(Resource, Default)]
 struct Scares(Vec<f32>);
@@ -40,7 +49,8 @@ fn new_app(crossings: Crossings) -> App {
         .insert_resource(Shape(Relief::flat()))
         .insert_resource(crossings)
         .init_resource::<Scares>()
-        .add_systems(Update, remember_scares);
+        .init_resource::<Thuds>()
+        .add_systems(Update, (remember_scares, remember_thuds));
     app
 }
 
@@ -256,6 +266,9 @@ fn a_fast_bike_knocks_a_seller_over_who_gets_up_again() {
     let (falls, slowest) = ride_into_a_walker(&mut app, 13.0).unwrap();
     assert!(falls, "the seller stays on his feet");
     assert!(slowest > 10.0, "it stops the bike: {slowest} m/s");
+    let thuds = &app.world().resource::<Thuds>().0;
+    assert_eq!(thuds.len(), 1, "{thuds:?}");
+    assert!(thuds[0].crash().loudness() > 90.0, "nobody hears it: {thuds:?}");
     run(&mut app, 4);
     let world = app.world_mut();
     assert_eq!(world.query::<&Floored>().iter(world).count(), 0, "he never gets up");

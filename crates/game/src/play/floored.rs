@@ -9,6 +9,7 @@ use crate::{
     bike::{self, Motorbike, Wobbling},
     crossing::{self, Crossing},
     knock::Struck,
+    noise::Clash,
 };
 
 /// Someone who is not on their feet after a hit.
@@ -38,7 +39,11 @@ impl Plugin for FlooredPlugin {
     fn build(&self, app: &mut App) {
         app.add_message::<KnockedOver>()
             .add_message::<Struck>()
-            .add_systems(FixedUpdate, (shake, startle).after(crossing::cross).before(bike::drive));
+            .add_message::<Clash>()
+            .add_systems(
+                FixedUpdate,
+                (shake, thud, startle).after(crossing::cross).before(bike::drive),
+            );
     }
 }
 
@@ -59,6 +64,18 @@ fn shake(
         let is_left = (who.translation - bike.translation).dot(*bike.right()) < 0.0;
         wobbling.0 = Wobble::after_a_touch(fall.speed, is_left);
     }
+}
+
+/// Everyone near hears the hit. A person is as soft as a goat.
+fn thud(
+    mut falls: MessageReader<KnockedOver>,
+    bikes: Query<&Transform, With<Motorbike>>,
+    mut clashes: MessageWriter<Clash>,
+) {
+    clashes.write_batch(falls.read().filter_map(|fall| {
+        let at = bikes.get(fall.bike).ok()?.translation;
+        Some(Clash { at, one: Obstacle::Bike, other: Obstacle::Animal, closing: fall.speed })
+    }));
 }
 
 /// A herd hurries away when a bike runs into one of them.

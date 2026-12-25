@@ -16,6 +16,7 @@ use crate::{
     footing::Footing,
     ground::{Shape, Town},
     knock::Knocked,
+    noise::Hears,
     parts, purse, rides,
     runaway::{self, Runner},
     town_look::Look,
@@ -69,6 +70,11 @@ impl WalksHome {
 pub(crate) struct WaysHome(Ways);
 
 impl WaysHome {
+    /// All the ways of the town.
+    pub(crate) fn ways(&self) -> &Ways {
+        &self.0
+    }
+
     /// The way from the best of the places `from` to the door nearest to `near`.
     pub(crate) fn walk(
         &self,
@@ -155,8 +161,13 @@ fn standing(walk: &Walk, shape: &Shape) -> Transform {
 }
 
 type NotTheBike = (Without<Bike>, Without<Runner>);
-type Walker =
-    (Entity, &'static mut WalksHome, &'static mut Transform, Option<&'static mut Floored>);
+type Walker = (
+    Entity,
+    &'static mut WalksHome,
+    &'static mut Transform,
+    Option<&'static mut Floored>,
+    Option<&'static Hears>,
+);
 
 pub(crate) fn go_home(
     mut commands: Commands,
@@ -166,7 +177,7 @@ pub(crate) fn go_home(
     mut people: Query<Walker, NotTheBike>,
 ) {
     let ground = footing.now();
-    for (entity, mut home, mut place, floored) in &mut people {
+    for (entity, mut home, mut place, floored, hears) in &mut people {
         if let Some(mut floored) = floored {
             floored.seconds += time.delta_secs();
             if floored.seconds < Moment::back_on_the_feet() {
@@ -174,8 +185,10 @@ pub(crate) fn go_home(
             }
             commands.entity(entity).remove::<Floored>();
         }
+        // A noise makes them stop, or run.
+        let pace = hears.map_or(1.0, |hears| hears.0.pace());
         let careful = slip::on_foot(ground.grip(place.translation));
-        let metres = home.speed * careful * time.delta_secs();
+        let metres = home.speed * careful * pace * time.delta_secs();
         let is_inside = home.walk.go(metres);
         *place = standing(&home.walk, &shape);
         let is_far = place.translation.distance(bike.translation) > OUT_OF_MIND;

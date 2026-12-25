@@ -5,7 +5,7 @@ use super::{
     plane::{Place, distance},
     *,
 };
-use crate::{comfort, map::Area, riding::TOP_SPEED};
+use crate::{comfort, map::Area, noise::Reaction, riding::TOP_SPEED};
 use fastrand::Rng;
 
 const STEP: f32 = 1.0 / 64.0;
@@ -172,4 +172,31 @@ fn nobody_ever_goes_farther_than_promised() {
         dog.step(&[bike(z, 9.4)], |_| true, STEP);
         assert!(distance(dog.at(), HOME) <= farthest());
     }
+}
+
+#[test]
+fn a_loud_noise_ends_a_chase_and_the_animal_comes_back() {
+    let mut dog = animal(Beast::Dog);
+    let chases = |dog: &Animal| matches!(dog.phase(), Phase::Chases(..));
+    let mut z = 40.0;
+    while !chases(&dog) {
+        z -= 5.0 * STEP;
+        dog.step(&[bike(z, 5.0)], |_| true, STEP);
+    }
+    let noise = (0.0, z);
+    dog.hears(Reaction::Starts, noise, 2.0);
+    assert!(chases(&dog), "it only goes on");
+    dog.hears(Reaction::Flees, noise, 5.0);
+    let before = distance(dog.at(), noise);
+    (0..64 * 2).for_each(|_| assert_eq!(dog.step(&[bike(z, 5.0)], |_| true, STEP), None));
+    assert!(distance(dog.at(), noise) > before + 3.0);
+    (0..64 * 30).for_each(|_| _ = dog.step(&[], |_| true, STEP));
+    assert!(distance(dog.at(), HOME) < 0.1);
+}
+
+#[test]
+fn an_animal_at_home_looks_where_a_noise_comes_from() {
+    let mut goat = animal(Beast::Goat);
+    goat.hears(Reaction::Looks, (HOME.0, 30.0), 2.0);
+    assert!(goat.facing().1 > 0.99);
 }
