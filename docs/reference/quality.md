@@ -125,8 +125,8 @@ The level says from how far each one shows:
 | Level | Whole building | Main parts of a building | Whole goods, tree or pole | Main parts of them |
 |---|---|---|---|---|
 | Least | up to 20 m | up to 65 m | up to 8 m | up to 25 m |
-| Light | up to 22 m | up to 78 m | up to 10 m | up to 35 m |
-| Medium | up to 42 m | up to 150 m | up to 20 m | up to 95 m |
+| Light | up to 22 m | up to 65 m | up to 10 m | up to 35 m |
+| Medium | up to 42 m | up to 130 m | up to 20 m | up to 85 m |
 | Strong | up to 140 m | up to 440 m | up to 80 m | up to 250 m |
 | Full | up to 280 m | up to 880 m | up to 160 m | up to 500 m |
 
@@ -150,8 +150,12 @@ The pitches of a market stand side by side. There the whole food shows up to 4 m
 Strong and 20 m on Full. On Medium, its light copy shows up to 9 m.
 
 People, animals, the handcart, the police car and the bikes of other riders also have a light copy.
-Least and Light always show it. Medium shows it more than 10 m from the camera, and Strong and Full
-never do.
+Least and Light always show it. Medium shows it more than 10 m from the camera, Strong more than
+40 m, and Full never does.
+
+Farther away still, people and animals keep only about half of the triangles of their light copy. The
+game joins the points that lie within about 6 cm. This starts at 14 m on Least and Light, at 22 m on
+Medium and at 70 m on Strong.
 
 The road looks the same from far as from near, up to this distance. Farther away, it has its colours and its
 paint, but no ruts and no holes.

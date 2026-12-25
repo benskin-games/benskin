@@ -52,11 +52,13 @@ impl Map {
             let mut kinds = street.life.fillers().to_vec();
             rng.shuffle(&mut kinds);
             kinds.truncate(KINDS);
+            // The same booth stands along one street, and another one along the next.
+            let variant = Rng::with_seed(own ^ 0xb007).u8(..);
             let known = near.len();
             let map = self.around(street);
             for side in [-1.0, 1.0] {
                 for (from, to) in map.gaps(street, side, &near) {
-                    map.fill(street, side, (from, to), &kinds, &mut rng, &mut near);
+                    map.fill(street, side, (from, to), (&kinds, variant), &mut rng, &mut near);
                 }
             }
             fillings.extend(near.drain(known..));
@@ -113,7 +115,7 @@ impl Map {
         street: &Street,
         side: f32,
         (from, to): (f32, f32),
-        kinds: &[BuildingKind],
+        (kinds, variant): (&[BuildingKind], u8),
         rng: &mut Rng,
         buildings: &mut Vec<Building>,
     ) {
@@ -126,7 +128,9 @@ impl Map {
             let way = between(WAY, rng.f32());
             let mut kinds = kinds.to_vec();
             rng.shuffle(&mut kinds);
-            let (variant, has_yard) = (rng.u8(..), rng.f32() < WALLS);
+            // Without this roll, everything on the streets of today would move.
+            rng.u8(..);
+            let has_yard = rng.f32() < WALLS;
             if !is_filled {
                 done += way;
                 continue;
