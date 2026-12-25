@@ -108,6 +108,8 @@ fn nobody_waits_hides_or_goes_through_a_trunk() {
             assert!(is_free(place), "{place:?}");
         }
     }
+    let stadium = Arena::of(&map.places).expect("a stadium").ground();
+    assert!(trees.iter().all(|it| !stadium.contains(it.at.0, it.at.1)));
     for shortcut in &map.shortcuts {
         let way = shortcut.free();
         for tree in &trees {

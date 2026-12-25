@@ -72,7 +72,7 @@ fn reach(level: Level) -> Reach {
         Level::Full => Reach {
             trees: &[(12.0, BEST), (36.0, GOOD), (90.0, SOME), (220.0, FAR), (800.0, None)],
             bushes: &[(10.0, BEST), (28.0, GOOD), (70.0, SOME), (140.0, FAR), (280.0, None)],
-            shadows: 100.0,
+            shadows: 160.0,
             parts: 8,
         },
     }

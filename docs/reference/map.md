@@ -35,6 +35,7 @@ leave it. In the east the ring is good asphalt. In the west it is a track of ear
 | Bus station | The painted gate. A bike can ride through it |
 | Housing estate | The water tower |
 | Lowland | The hall of the chief, where the track from the north arrives |
+| Stadium | The four masts, 22 m high, and the yellow roof of the stand |
 
 `Map::first_streets` counts the streets of the first three quarters. Their houses are placed first,
 as if the rest did not exist. So a new street outside never moves a house that players know. It only
@@ -184,6 +185,21 @@ right and never overtake. A driver stops for anything solid in front of the car,
 animals on the road. A car of the heavy axis lets the main street go first. The rule is in
 `crates/sim/src/cars.rs`.
 
+## The stadium
+
+The stadium stands east of the road at `x` = 400, between the gate at `z` = 374 and the track behind
+the terraces. `crates/sim/src/arena.rs` places its parts.
+
+| Way, from the gate to the lane in the east | State |
+|---|---|
+| Around, on the good road in the north | Good asphalt, the longest |
+| The track behind the terraces | Bare earth with ruts, shorter |
+| Through the gate, over the pitch, and out where the wall fell | Level ground, the shortest. No map shows it |
+
+No house, tree or vehicle stands in the last way. The ground gives the pitch short grass, bare in front of the goals.
+`crates/game/src/show/pitch_view.rs` draws its white lines. Opposite the terraces, west of the road, the
+shed of the small market stands at `z` = 445. Traders sell on both sides of the road.
+
 ## Quality of a street
 
 One number from 0 to 1 says how good a road is. The ground reads it. A low number gives deeper
@@ -244,6 +260,8 @@ These places stay free:
 - The way of a shortcut, and 14 metres in front of each door.
 - 22 metres around the middle of a market or a bus station, and 12 metres around the kiosk and the
   workshop.
+- The stadium. To keep another open place free, such as a lawn, add its ground to `free` in
+  `Groves::of`.
 
 A tree keeps so far from walls, vehicles and cables that no leaf touches them. A new building or street
 needs no change here: the trees leave its ground by themselves.

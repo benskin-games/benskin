@@ -7,6 +7,7 @@
 use fastrand::Rng;
 
 use crate::{
+    arena::Arena,
     clutter::clutter,
     map::{
         Area, Building, BuildingKind, HALF_WIDTH, Life, Lot, Map, ObjectKind, PlaceKind, Street,
@@ -36,6 +37,8 @@ const BESIDE_A_WAY: f32 = 1.2;
 const AROUND_A_MARKET: f32 = 22.0;
 /// The same around the kiosk and the workshop.
 const AROUND_A_COUNTER: f32 = 12.0;
+/// The same around the wall of the stadium: a way leads through its hole.
+const AROUND_THE_STADIUM: f32 = 8.0;
 /// People keep the ground in front of their door free, up to this distance from it, and this wide.
 const BEFORE_A_DOOR: (f32, f32) = (14.0, 5.0);
 /// How far around a part of the map something matters to its plants.
@@ -142,6 +145,8 @@ impl Groves {
         let open = markets.chain(station.map(|it| (it.at, AROUND_A_MARKET))).chain(counters);
         let ways = map.shortcuts.iter().flat_map(|it| [it.free(), it.yard()]);
         let doors = buildings.iter().filter(|it| it.kind != BuildingKind::YardWall).map(before);
+        let stadium = Arena::of(&map.places);
+        let stadium = stadium.map(|it| Lot::from(it.ground().grown(AROUND_THE_STADIUM)));
         let has_groves = map.region.kind() != RegionKind::Village;
         Self {
             seed: map.seed,
@@ -155,6 +160,7 @@ impl Groves {
                 .map(|(at, half)| square(at, half))
                 .chain(ways.map(|it| it.grown(BESIDE_A_WAY)))
                 .chain(doors)
+                .chain(stadium)
                 .collect(),
         }
     }
