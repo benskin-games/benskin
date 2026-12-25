@@ -31,7 +31,7 @@ Paste them without the `**` marks, which only show the headers.
 >
 > **Transportez des gens, pas des colis.**
 >
-> Chaque client a sa patience. Prenez les bosses trop vite, et il descend sans payer. Il se penche et regarde partout ? Méfiez-vous. Il prépare sa fuite avec l'argent de la course.
+> Chaque client a sa patience. Prenez les bosses trop vite, et il descend sans payer. Il se penche et regarde partout ? Méfiez-vous. Il prépare sa fuite avec l'argent de la course. Un autre reste flou, ne marchande pas, et une moto le suit ? C'est peut-être un bandit. Refusez la course ou changez de route.
 >
 > **Regardez autour de l'uniforme.**
 >
@@ -59,7 +59,7 @@ Paste them without the `**` marks, which only show the headers.
 >
 > **Carry people, not parcels.**
 >
-> Every client has a limit. Hit the bumps too fast, and they get off without paying. One leans out and looks around? Watch out. They plan to run with the fare.
+> Every client has a limit. Hit the bumps too fast, and they get off without paying. One leans out and looks around? Watch out. They plan to run with the fare. Another stays vague, never bargains, and a bike follows you? He may be a bandit. Refuse the ride or change your route.
 >
 > **Look past the uniform.**
 >
@@ -124,7 +124,6 @@ Add each one to both stores, and remove the row, once its issue closes.
 
 | Feature | Français | English |
 |---|---|---|
-| Bandits, [#33](https://github.com/benskin-games/benskin/issues/33) | Une destination floue, aucun marchandage, une moto qui suit : refusez la course ou changez de route. | A vague destination, no bargaining, a bike behind you: refuse the ride or change your route. |
 | Purchases with game money, [#73](https://github.com/benskin-games/benskin/issues/73) | Avec l'argent gagné dans le jeu, achetez un parapluie, un cadenas ou une finition de luxe. | With the money you earn in the game, buy an umbrella, a padlock or a luxury finish. |
 | Bike theft, [#58](https://github.com/benskin-games/benskin/issues/58) | Garez bien votre moto : on peut vous la voler. | Park your bike with care: someone can steal it. |
 | Lines of the passengers on the screen | Six clients, six caractères, et une réplique pour chaque trou. | Six passengers, six tempers, and a line for every pothole. |

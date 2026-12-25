@@ -438,7 +438,7 @@ touchscreen or for the hints of a gamepad, it is at the top left.
 The map is a drawing of the streets and the buildings in `crates/sim/src/map.rs`, in the manner of a
 printed street map. It uses no map data from the real world. `crates/game/src/show/mini_map/paper.rs` draws it at the start, at 2 pixels for each metre.
 
-It never shows the police or the bandits. A client who plans to flee has a place to go too, so the
+It never shows the police or the bandits: [strangers](#strangers) look like any client on it. A client who plans to flee has a place to go too, so the
 map gives nobody away.
 
 A client goes to the front of a real building, 90 to 160 m away along the streets. On the road out,
@@ -478,6 +478,32 @@ inside. A client who got off because of the ride takes the nearest door. So does
 they are out of breath. Nobody vanishes in sight: the game only removes someone in the street more
 than 45 m from the bike and behind the camera. The door of each building is in
 `crates/game/src/show/town_look.rs`: a new model needs its own.
+
+## Strangers
+
+Two men wait beside the road like clients: one in a cap, one in an open shirt. Most of them pay. A few
+are bandits, and everyone on the street knows three clues. An honest stranger can show one of them.
+
+| Clue | What the player notices |
+|---|---|
+| Vague | He names no clear place, and names a second one close to the first |
+| Never bargains | He takes the first price |
+| Followed | A second bike stays close behind |
+
+No button asks for a choice. How the player rides is the answer:
+
+| Answer | What the player does | With a bandit | With an honest stranger |
+|---|---|---|---|
+| Refuse | Rides on while he talks. He gets on after 2.5 s | Nothing happens | The fare is lost |
+| Reroute | Rides through a lit crossroads | He gets off, and takes nothing | He pays as usual |
+| Drop off | Stops at the side of the road, 3 m or more from its middle | He gets off, and takes nothing | He gets off angry, and does not pay |
+| Go on | Stops at the place he named | He takes the cash. The picture goes black first | He pays |
+
+A stranger rides alone: he only gets on an empty bike, and nobody gets on beside him.
+
+A robbery costs the cash and time, never a wound, and mobile money stays. The rule and the chances are
+in `crates/sim/src/bandit.rs`, the times in `data/tariffs.toml`. `Cast` in
+`crates/game/src/play/strangers.rs` picks the stranger for a test or a picture.
 
 ## On the screen
 
@@ -522,7 +548,7 @@ The files are in `crates/game/assets/sounds`, where `SOURCES.txt` says where eac
 | Splash | The bike enters a puddle |
 | Light hit, hard hit | A jolt from the road, or from something in the way |
 | A part that breaks | The headlamp, the mirror, the mudguard or the seat breaks |
-| Theft warning | A client jumps off with the fare |
+| Theft warning | A client jumps off with the fare, or a bandit takes the cash |
 | Man or woman who shouts | A client starts to complain. Also the man, when two bikes touch |
 | Cry of fright | The bike scares someone who crosses |
 | "Hey" | Someone who waits sees the bike with a free seat, also behind one client |
@@ -547,6 +573,7 @@ follow each other. A line that waits for a local confirmation (`unsure`) is neve
 | A client | As they get on, and when they are there and pay |
 | A client, after a silence | After a bump, stuck behind someone, in the rain, or on a calm street |
 | A client who will flee | With the clue, as they jump off, during the chase and when caught |
+| A stranger | As they show a clue, and when the way changes: see [strangers](#strangers) |
 | An officer | 40 m before the check, then about what the driver did |
 | The owner of a yard | When the driver rides in, breaks something, gets the warning, or comes to the closed way |
 

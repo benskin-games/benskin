@@ -4,12 +4,13 @@ use fastrand::Rng;
 
 use crate::{
     Outcome,
+    bandit::Payment,
     checkpoint::{self, Fault, Officer, Response},
     comfort::Comfort,
     crash::{Crash, Obstacle},
     pair,
     parts::{Broken, Part},
-    passenger::{self, BanditResponse, RunawayResponse},
+    passenger::{self, RunawayResponse},
     riding::TOP_SPEED,
     shop::{self, Item, Kit},
     shortcut::Temper,
@@ -20,13 +21,15 @@ use crate::{
 
 mod second;
 mod shortcuts;
+mod strangers;
 
 pub use second::SecondClient;
 pub use shortcuts::Shortcuts;
+pub use strangers::Trust;
+use strangers::{Meeting, STRANGER_SEED};
 
 /// Quality of the average road, from bad to good.
 const USUAL_ROAD: f32 = 0.5;
-const BANDIT_CHANCE: f32 = 0.07;
 const SECOND_CLIENT_CHANCE: f32 = 0.35;
 const CATCH_CHANCE: f32 = 0.6;
 const CLUE_READING_CHANCE: f32 = 0.8;
@@ -118,6 +121,8 @@ pub struct Driver {
     pub repairs_at_once: bool,
     /// Whether they ride in the rain without switching the headlamp on.
     pub forgets_the_light: bool,
+    /// What they do with a stranger who wants a ride.
+    pub trust: Trust,
     /// When they ride through a stranger's yard.
     pub shortcuts: Shortcuts,
     /// How the owners of those yards feel about them.
@@ -137,6 +142,7 @@ impl From<Rider> for Driver {
             broken: Broken::default(),
             repairs_at_once: false,
             forgets_the_light: false,
+            trust: Trust::ReadsClues,
             shortcuts: Shortcuts::Never,
             owners: Default::default(),
             second: SecondClient::Never,
@@ -214,6 +220,7 @@ pub fn play_under(sky: &Sky, driver: impl Into<Driver>, tariffs: &Tariffs, seed:
     let mut rng = Rng::with_seed(seed);
     let mut refusals = Rng::with_seed(seed ^ REFUSAL_SEED);
     let mut parts = Rng::with_seed(seed ^ PARTS_SEED);
+    let mut strangers = Rng::with_seed(seed ^ STRANGER_SEED);
     let mut yards = Rng::with_seed(seed ^ YARDS_SEED);
     let mut waves = Rng::with_seed(seed ^ PAIR_SEED);
     let mut elapsed = 0;
@@ -230,6 +237,11 @@ pub fn play_under(sky: &Sky, driver: impl Into<Driver>, tariffs: &Tariffs, seed:
             elapsed += tariffs.time.refusal;
             continue;
         }
+        let stranger = Meeting::rolled(&mut strangers);
+        if let Some(refusal) = stranger.and_then(|it| it.refused(driver.trust, tariffs)) {
+            apply(refusal, &mut wallet, &mut elapsed);
+            continue;
+        }
         let is_dark = elapsed as f32 > NIGHTFALL * tariffs.time.day as f32;
         elapsed += ride;
         rides += 1;
@@ -239,7 +251,9 @@ pub fn play_under(sky: &Sky, driver: impl Into<Driver>, tariffs: &Tariffs, seed:
         let ridden = way.ride(&mut owners, &mut yards, tariffs, &mut wallet, &mut elapsed);
         elapsed -= ridden.saved;
 
+        // A stranger rides alone.
         let pair = driver.second.next(&mut waves, tariffs.time.board);
+        let pair = pair.filter(|_| stranger.is_none());
         let clients = 1 + usize::from(pair.is_some());
         let mut turned_off = false;
         let has_light = !driver.forgets_the_light && !broken.has(Part::Headlamp);
@@ -267,11 +281,16 @@ pub fn play_under(sky: &Sky, driver: impl Into<Driver>, tariffs: &Tariffs, seed:
             on_arrival(rng, weather, sheltered, broken, rough, is_dark, clients)
         };
         let mut second = pair.map(|pair| (pair, sits(&mut waves)));
-        if rng.f32() < BANDIT_CHANCE {
-            let suspicious = rng.f32() < CLUE_READING_CHANCE;
-            let response =
-                if suspicious { BanditResponse::Refuse } else { BanditResponse::Continue };
-            apply(passenger::resolve_bandit(response, tariffs), &mut wallet, &mut elapsed);
+        let mut payment = Payment::ByMood;
+        if let Some(meeting) = stranger {
+            let (outcome, paid) = meeting.ends(driver.trust, tariffs);
+            apply(outcome, &mut wallet, &mut elapsed);
+            payment = paid;
+        }
+        if payment == Payment::Nothing {
+            // A bandit, or someone who was left on the way.
+        } else if payment == Payment::FareOnly {
+            wallet.cash += tariffs.income.fare;
         } else if passenger::plans_to_flee(rng.f32()) {
             let other_client = rng.f32() < SECOND_CLIENT_CHANCE || pair.is_some();
             let response =
