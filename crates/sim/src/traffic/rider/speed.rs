@@ -118,7 +118,7 @@ impl Rider {
         };
         if let Boarding::Waiting(waited) = &mut self.boarding {
             *waited += seconds;
-            if *waited >= BOARDING {
+            if *waited >= if self.cuts_in { BOARDING / 2.0 } else { BOARDING } {
                 self.boarding = Boarding::Done;
             }
         }
