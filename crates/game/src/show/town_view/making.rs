@@ -203,8 +203,10 @@ pub(super) fn read(
             continue;
         };
         if let Some(light) = light_copy(name) {
-            // It has no texture of its own.
-            if let Some(copy) = join(&files.0[light], &|_| true) {
+            if let Some(own) = open(&files.0[light]) {
+                models.insert(light, own);
+            } else if let Some(copy) = join(&files.0[light], &|_| true) {
+                // It has no texture of its own.
                 models.insert(light, (copy, image.clone()));
             } else {
                 missing(light);

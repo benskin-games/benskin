@@ -1,6 +1,10 @@
 //! The hills: the ground rises on them, and the streets climb with it.
 
-use super::Area;
+use super::{Area, Lot, Map};
+
+/// Where the ground under a house falls more than this, in metres, it needs a base of stones. The
+/// door of any other house would be under the ground.
+const MOST_FALL: f32 = 0.1;
 
 /// A round hill. It is steepest half way up, and level at its top and at its foot.
 #[derive(Debug, Clone, Copy, PartialEq)]
@@ -41,6 +45,19 @@ impl Hill {
     #[must_use]
     pub fn touches(&self, area: &Area) -> bool {
         area.distance(self.middle.0, self.middle.1) < self.radius
+    }
+}
+
+impl Map {
+    /// Whether a hill is too steep here for a house without a base of stones.
+    pub(super) fn is_steep(&self, lot: &Lot) -> bool {
+        if self.hills.is_empty() {
+            return false;
+        }
+        let up = |(x, z): (f32, f32)| self.hills.iter().map(|hill| hill.lifts(x, z)).sum::<f32>();
+        let ups = lot.corners().map(up);
+        ups.into_iter().fold(f32::MIN, f32::max) - ups.into_iter().fold(f32::MAX, f32::min)
+            > MOST_FALL
     }
 }
 

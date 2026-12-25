@@ -13,6 +13,7 @@ use crate::{lamps, parts, vehicle_look, wares};
 
 mod clutter;
 mod dress;
+mod hill;
 mod light;
 mod models;
 mod trees;
@@ -91,6 +92,7 @@ impl Look {
             (BuildingKind::Rooms, _) => &[(1.21, 2.6)],
             // Under the arches.
             (BuildingKind::TradingHouse, _) => &[(0.0, 3.8)],
+            (BuildingKind::HillHouse, _) => hill::door(edition),
             // Through the open gate, past the heap of scrap, into the hut at the back.
             (BuildingKind::Scrapyard, _) => &[(-0.9, 4.7), (-3.3, 5.3), (-3.3, 6.8)],
             (
@@ -110,9 +112,20 @@ impl Look {
                 | BuildingKind::MarketHall
                 | BuildingKind::StationGate
                 | BuildingKind::WaterTower
-                | BuildingKind::ChiefHall,
+                | BuildingKind::ChiefHall
+                | BuildingKind::HillMast
+                | BuildingKind::MarketShed,
                 _,
             ) => &[],
+        }
+    }
+
+    /// How high each corner of the way through its door is above the foot of the building, in
+    /// metres. `None` when the door is on the ground.
+    pub(crate) fn stairs(self) -> Option<&'static [f32]> {
+        match self {
+            Self::Building(BuildingKind::HillHouse, edition) => Some(hill::stairs(edition)),
+            _ => None,
         }
     }
 
@@ -122,7 +135,7 @@ impl Look {
             BuildingKind::House => 5,
             BuildingKind::Goods => 7,
             BuildingKind::Villa | BuildingKind::Shop | BuildingKind::Display => 4,
-            BuildingKind::TwoStorey | BuildingKind::Unfinished => 3,
+            BuildingKind::TwoStorey | BuildingKind::Unfinished | BuildingKind::HillHouse => 3,
             BuildingKind::Rooms | BuildingKind::TradingHouse | BuildingKind::StiltHouse => 2,
             BuildingKind::Terrace | BuildingKind::Stall => 2,
             _ => 1,
@@ -239,6 +252,9 @@ impl Look {
             Self::Building(BuildingKind::Unfinished, 0) => {
                 unfinished().into_iter().map(|(at, size)| (at, size, None)).collect()
             }
+            Self::Building(BuildingKind::HillHouse, edition) => hill::house(edition),
+            Self::Building(BuildingKind::HillMast, _) => hill::mast(),
+            Self::Building(BuildingKind::MarketShed, _) => hill::market_shed(),
             Self::Vehicle(kind) => vehicle_look::frame(kind),
             _ => Vec::new(),
         }

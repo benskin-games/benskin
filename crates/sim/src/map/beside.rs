@@ -142,6 +142,11 @@ impl Map {
             if last == Some(kind) && kind != BuildingKind::House {
                 kind = life.build(rng);
             }
+            let size = kind.size();
+            let lot = street.lot(side, done + size.0 / 2.0, street.setback(), (size.0, size.1));
+            if self.is_steep(&lot) {
+                kind = BuildingKind::HillHouse;
+            }
             let (width, depth, _) = kind.size();
             let middle = done + width / 2.0;
             let front = kind.front().filter(|_| has_front);

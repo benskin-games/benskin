@@ -216,7 +216,7 @@ impl Map {
                 laid(760.0, -590.0, false),
             ],
             shortcuts: Vec::new(),
-            hills: Vec::new(),
+            hills: crate::layout::HILLS.to_vec(),
         };
         // They go where the houses leave room.
         map.shortcuts = shortcut::places::find(&map);

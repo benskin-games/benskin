@@ -4,6 +4,8 @@ use super::*;
 
 #[test]
 fn the_player_sees_the_ground_that_the_bike_rides_on() {
+    // On a hill, one large triangle takes the place of many small ones.
+    let hills = benskin_sim::relief::Relief::of(&street::map()).smooth();
     let mut app = dressed_street();
     let mut compared = 0;
     for (x, z) in PLACES {
@@ -27,7 +29,9 @@ fn the_player_sees_the_ground_that_the_bike_rides_on() {
                 let hit =
                     collider.cast_ray(Vec3::ZERO, Quat::IDENTITY, from, Vec3::NEG_Y, 2.0, true);
                 let height = from.y - hit.unwrap().0;
-                assert!((height - at.y).abs() < 1e-3, "{height} is not {} at {at}", at.y);
+                let is_hilly = hills.is_hilly(&ground.0.area());
+                let most = if is_hilly { 1e-2 } else { 1e-3 };
+                assert!((height - at.y).abs() < most, "{height} is not {} at {at}", at.y);
                 compared += 1;
             }
         }

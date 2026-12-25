@@ -10,6 +10,7 @@ const BLUE_CLOTH: [Color; 2] = [Color::srgb_u8(0x2f, 0x5f, 0x96), Color::srgb_u8
 /// The detail of the model of this name. A thing that is no building has none.
 pub(crate) fn dress_of(model: &str) -> Option<Dress> {
     let model = model.strip_prefix("building-")?;
+    let model = if model.starts_with("hill-house") { "hill-house" } else { model };
     let (model, is_second) = match model.strip_suffix("-2") {
         Some(first) => (first, true),
         None => (model, false),

@@ -2,6 +2,7 @@
 //! rider finds the way without the map.
 
 use super::{Building, BuildingKind, Lot, PASSAGE, Place, PlaceKind};
+use crate::layout;
 
 /// What stands at a place.
 struct Landmark {
@@ -18,6 +19,7 @@ fn landmark(place: PlaceKind) -> Option<Landmark> {
         PlaceKind::BusStation => (BuildingKind::StationGate, (-22.0, -11.5), (0.0, 1.0)),
         PlaceKind::HousingEstate => (BuildingKind::WaterTower, (16.0, 16.0), (0.0, -1.0)),
         PlaceKind::Lowland => (BuildingKind::ChiefHall, (20.0, -22.0), (-1.0, 0.0)),
+        PlaceKind::Hill => (BuildingKind::HillMast, (-15.0, 13.0), (0.371_390_7, -0.928_476_7)),
         // A place without a landmark yet.
         _ => return None,
     };
@@ -27,10 +29,13 @@ fn landmark(place: PlaceKind) -> Option<Landmark> {
 /// Puts each landmark at its place. It takes the place of the houses there, so that all others stay
 /// where they are.
 pub(super) fn raise(places: &[Place], buildings: &mut Vec<Building>) {
-    for place in places {
-        let Some(Landmark { kind, beside, towards }) = landmark(place.kind) else { continue };
+    let landmarks = places.iter().filter_map(|place| {
+        let Landmark { kind, beside, towards } = landmark(place.kind)?;
+        Some((kind, (place.at.0 + beside.0, place.at.1 + beside.1), towards))
+    });
+    let sheds = layout::SHEDS.map(|(middle, towards)| (BuildingKind::MarketShed, middle, towards));
+    for (kind, middle, towards) in landmarks.chain(sheds) {
         let (width, depth, height) = kind.size();
-        let middle = (place.at.0 + beside.0, place.at.1 + beside.1);
         let area = Lot::around(middle, (width / 2.0, depth / 2.0), (towards.1, -towards.0));
         let around = area.grown(PASSAGE);
         buildings.retain(|it| !it.area.overlaps(around));

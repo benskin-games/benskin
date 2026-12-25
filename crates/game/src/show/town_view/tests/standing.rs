@@ -17,6 +17,9 @@ use crate::{
 /// The lowest and the highest place of a foot, from the ground that the player sees, in metres. The
 /// ground has bumps that no table and no car can follow. Beside a wheel, nobody sees this much.
 const FEET: std::ops::Range<f32> = -0.1..0.1;
+/// How deep the blocks under a house on a hill, or the wall around its mast, may go into the ground, in
+/// metres.
+const BASE: f32 = 2.0;
 /// What is this close to the lowest point of a model touches the ground, in metres.
 const FOOT: f32 = 0.04;
 /// How far the wheels of a model may be from where the rule has them, in metres. A tyre has few
@@ -69,9 +72,9 @@ impl Seen {
     }
 
     fn height(&mut self, x: f32, z: f32) -> f32 {
-        // The yards between the streets are level.
+        // The yards between the streets have no bumps.
         let Some(at) = self.pieces.iter().position(|it| it.area().contains(x, z)) else {
-            return 0.0;
+            return self.shape.0.lifted(x, z);
         };
         let piece = &self.pieces[at];
         let grid =
@@ -106,7 +109,10 @@ fn everything_stands_on_the_ground_that_the_player_sees() {
             let above = foot.y - ground.height(foot.x, foot.z);
             (low, high) = (low.min(above), high.max(above));
         }
-        if low < FEET.start || high > FEET.end {
+        let has_a_base =
+            matches!(look, Look::Building(BuildingKind::HillHouse | BuildingKind::HillMast, _));
+        let deepest = if has_a_base { -BASE } else { FEET.start };
+        if low < deepest || high > FEET.end {
             wrong.push(format!("{look:?} at {}: {low:.2} to {high:.2}", place.translation));
         }
     }

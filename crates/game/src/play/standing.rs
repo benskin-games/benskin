@@ -11,7 +11,12 @@ use crate::ground::Shape;
 /// A building lower than this leans with the ground, in metres: it is a table, or goods.
 const LEANS_BELOW: f32 = 2.0;
 
-/// Where a building stands: no corner of it hangs in the air.
+/// How deep the ground may cover the front of a house on a hill, in metres: a step or two of its
+/// stairs.
+const FRONT_COVERED: f32 = 0.3;
+
+/// Where a building stands: no corner of it hangs in the air. A house on a hill has a foundation, so
+/// it stands up to half a metre higher: the hill never covers its door.
 pub(crate) fn building(it: &Building, shape: &Shape) -> Transform {
     // The police built their hut on the slope beside the road.
     if it.height < LEANS_BELOW || it.kind == BuildingKind::PoliceHut {
@@ -20,6 +25,18 @@ pub(crate) fn building(it: &Building, shape: &Shape) -> Transform {
     let (x, z) = it.area.middle();
     let corners = it.area.corners().into_iter().map(|(x, z)| shape.0.height(x, z));
     let height = corners.fold(shape.0.height(x, z), f32::min);
+    let height = if it.kind == BuildingKind::HillHouse {
+        let (width, depth) = it.area.size();
+        let (ahead_x, ahead_z) = it.towards;
+        let front = [-0.5, 0.0, 0.5].map(|aside| {
+            let (aside, ahead) = (aside * width, depth / 2.0);
+            let at = (x + ahead * ahead_x + aside * ahead_z, z + ahead * ahead_z - aside * ahead_x);
+            shape.0.height(at.0, at.1)
+        });
+        height.max(front.into_iter().fold(f32::MIN, f32::max) - FRONT_COVERED)
+    } else {
+        height
+    };
     Transform::from_xyz(x, height, z).with_rotation(facing(it.towards))
 }
 

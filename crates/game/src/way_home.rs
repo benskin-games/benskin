@@ -15,6 +15,7 @@ use crate::{
     ground::{Shape, Town},
     parts, purse, rides,
     runaway::{self, Runner},
+    standing,
     town_look::Look,
     walking::Model,
 };
@@ -91,9 +92,14 @@ impl Plugin for WayHomePlugin {
     }
 }
 
-pub(crate) fn find_the_doors(mut commands: Commands, town: Res<Town>) {
+pub(crate) fn find_the_doors(mut commands: Commands, town: Res<Town>, shape: Res<Shape>) {
     let doors = town.0.buildings().into_iter().filter_map(|building| {
-        Door::of(&building, Look::of(building.kind, building.variant).door())
+        let look = Look::of(building.kind, building.variant);
+        let door = Door::of(&building, look.door())?;
+        let Some(stairs) = look.stairs() else { return Some(door) };
+        let foot = standing::building(&building, &shape).translation.y;
+        let floors: Vec<_> = stairs.iter().map(|up| foot + up).collect();
+        Some(door.up_stairs(&floors, |(x, z)| shape.0.height(x, z)))
     });
     let around = |at: Vec2, size: Vec3| Area::around(at.into(), (size.x / 2.0, size.z / 2.0));
     let others =
@@ -113,7 +119,7 @@ pub(crate) fn set_down(
         let sides = [-BESIDE, BESIDE].map(|x| bike.transform_point(seat.with_x(x)));
         let near = to.unwrap_or(bike.translation.xz());
         let Some(home) = ways.walk(&sides, near, who, client) else { continue };
-        let place = standing(&home.walk, &shape);
+        let place = stands(&home.walk, &shape);
         let mut person =
             commands.spawn((Name::new("Walks home"), home, place, Visibility::default()));
         if let Some(who) = who {
@@ -123,9 +129,12 @@ pub(crate) fn set_down(
 }
 
 /// The middle of the body of someone who walks.
-fn standing(walk: &Walk, shape: &Shape) -> Transform {
+fn stands(walk: &Walk, shape: &Shape) -> Transform {
     let (x, z) = walk.place();
-    Transform::from_xyz(x, shape.0.height(x, z) + client::SIZE.y / 2.0, z)
+    let ground = shape.0.height(x, z);
+    // The hill may cover the lowest steps.
+    let feet = walk.floor().map_or(ground, |floor| floor.max(ground));
+    Transform::from_xyz(x, feet + client::SIZE.y / 2.0, z)
 }
 
 type NotTheBike = (Without<Bike>, Without<Runner>);
@@ -142,7 +151,7 @@ pub(crate) fn go_home(
         let careful = slip::on_foot(ground.grip(place.translation));
         let metres = home.speed * careful * time.delta_secs();
         let is_inside = home.walk.go(metres);
-        *place = standing(&home.walk, &shape);
+        *place = stands(&home.walk, &shape);
         let is_far = place.translation.distance(bike.translation) > OUT_OF_MIND;
         let is_seen =
             |eye: &GlobalTransform| eye.forward().dot(place.translation - eye.translation()) > 0.0;

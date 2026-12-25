@@ -5,7 +5,7 @@
 
 use fastrand::Rng;
 
-use super::{Point, lane, winding};
+use super::{Point, lane};
 use crate::map::{Area, Place, Street, Zone};
 
 mod campus;
@@ -17,6 +17,7 @@ mod plantation;
 mod stadium;
 mod trunk;
 
+pub(crate) use hill::{HILLS, SHEDS};
 pub(super) use trunk::{OPEN, POWER, TOLL, lanes as trunk_lanes};
 
 /// Everything that one quarter brings to the map.

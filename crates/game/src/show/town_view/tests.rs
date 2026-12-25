@@ -4,6 +4,7 @@ use std::{
     time::{Duration, Instant},
 };
 
+use benskin_sim::map::BuildingKind;
 use bevy::{
     log::LogPlugin,
     render::{RenderPlugin, settings::WgpuSettings},
@@ -114,7 +115,9 @@ fn every_model_fits_its_ground_and_the_town_fits_the_lowest_tier() {
             // Only parasols and roofs reach over the edge.
             assert!(width < size.x + 0.8 && depth < size.z + 0.8, "{kind:?}: {width} {depth}");
             assert!(width > size.x * 0.8 && depth > size.z * 0.5, "{kind:?}: {width} {depth}");
-            assert!(low.y > -0.2 && low.y < 0.2, "{kind:?} floats");
+            // A house on a hill has a foundation in the ground.
+            let deepest = if kind == BuildingKind::HillHouse { -1.0 } else { -0.2 };
+            assert!(low.y > deepest && low.y < 0.2, "{kind:?} floats");
         }
     }
 

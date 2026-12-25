@@ -22,7 +22,7 @@ streets that are there now are the least that a quarter needs to join the town.
 
 | Quarter | File | Its ground | What makes it special |
 |---|---|---|---|
-| Hill | `hill.rs` | `x` -510 to -110, `z` -620 to -200 | Small houses close to each other, dark lanes, a small market |
+| Hill | `hill.rs` | `x` -510 to -110, `z` -620 to -200 | A hill 12 metres high, houses on bases of stones, dark lanes, a mast on the top, a small market |
 | University | `campus.rs` | `x` -510 to -190, `z` -960 to -680 | Lecture halls, lawns, students in a hurry |
 | Ministries | `ministries.rs` | `x` 90 to 550, `z` -620 to -200 | Large buildings, an avenue with a roundabout, guards |
 | Factories | `industry.rs` | `x` 190 to 610, `z` -980 to -680 | Warehouses, a brewery, trucks, the power station |

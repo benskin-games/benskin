@@ -312,6 +312,8 @@ fn service(building: &Building) -> Option<End> {
         (BuildingKind::Rooms, it) => [(2.8, 1.3), (2.8, 1.2)][usize::from(it % 2)],
         (BuildingKind::TradingHouse, it) => [(6.0, 1.0), (4.8, 1.1)][usize::from(it % 2)],
         (BuildingKind::StiltHouse, _) => (3.6, 0.9),
+        // Under the edge of the roof, above the base of stones.
+        (BuildingKind::HillHouse, it) => [(3.4, 0.9), (2.5, 0.7), (3.1, 1.2)][usize::from(it % 3)],
         (BuildingKind::Bar, _) => (2.6, 0.6),
         (BuildingKind::Bank, _) => (5.0, 1.8),
         (BuildingKind::TallBuilding, _) => (6.0, 1.1),

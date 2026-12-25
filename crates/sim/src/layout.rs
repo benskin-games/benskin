@@ -78,6 +78,11 @@ pub(crate) fn power_lines() -> &'static [&'static [Point]] {
     &quarters::POWER
 }
 
+/// The hills of the town.
+pub(crate) use quarters::HILLS;
+/// The roofs of the small markets: the middle of each one, and which way it looks.
+pub(crate) use quarters::SHEDS;
+
 /// The ground between the neighbourhoods.
 pub(crate) fn open_land() -> Vec<Area> {
     [&outskirts::OPEN[..], &quarters::OPEN[..]].concat()

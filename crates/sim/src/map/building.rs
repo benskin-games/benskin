@@ -63,11 +63,17 @@ pub enum BuildingKind {
     WaterTower,
     /// The hall of a chief, under a high roof of straw.
     ChiefHall,
+    /// A small house on a base of stones, which stays level where the ground falls away.
+    HillHouse,
+    /// The mast of the telephone networks, in its yard, on top of a hill.
+    HillMast,
+    /// The roof on posts of a small market, over tables of concrete.
+    MarketShed,
 }
 
 impl BuildingKind {
     /// Every kind.
-    pub const ALL: [Self; 27] = [
+    pub const ALL: [Self; 30] = [
         Self::House,
         Self::Villa,
         Self::Kitchen,
@@ -95,6 +101,9 @@ impl BuildingKind {
         Self::StationGate,
         Self::WaterTower,
         Self::ChiefHall,
+        Self::HillHouse,
+        Self::HillMast,
+        Self::MarketShed,
     ];
 
     /// Its size along the street, across it, and its height, in metres: that of its model.
@@ -128,6 +137,9 @@ impl BuildingKind {
             Self::StationGate => (15.6, 2.9, 18.4),
             Self::WaterTower => (10.6, 10.5, 25.2),
             Self::ChiefHall => (13.0, 13.0, 15.0),
+            Self::HillHouse => (8.0, 7.3, 5.7),
+            Self::HillMast => (9.4, 9.2, 38.1),
+            Self::MarketShed => (9.8, 6.6, 3.9),
         }
     }
 

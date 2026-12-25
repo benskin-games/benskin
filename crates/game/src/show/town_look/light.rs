@@ -53,6 +53,11 @@ impl Look {
             Self::Building(BuildingKind::Monument, _) => [240, 60],
             // Its posts and its rail tell it from a plain house.
             Self::Building(BuildingKind::Veranda, _) => [240, 30],
+            Self::Building(BuildingKind::HillHouse, _) => [240, 48],
+            // Without its posts, its roof floats.
+            Self::Building(BuildingKind::MarketShed, _) => [500, 84],
+            // There is one, and each leg and brace of its lattice shows against the sky.
+            Self::Building(BuildingKind::HillMast, _) => [2_000, 84],
             // Many pieces stand side by side, and each one is a plain slab.
             Self::Building(BuildingKind::YardWall, _) => [60, 12],
             // A wall without windows does not look like flats.

@@ -30,3 +30,14 @@ fn every_door_leads_from_the_front_to_a_place_inside_the_walls() {
         }
     }
 }
+
+#[test]
+fn every_corner_of_the_way_up_the_stairs_has_a_height() {
+    for look in Look::all() {
+        if let Some(stairs) = look.stairs() {
+            assert_eq!(stairs.len(), look.door().len(), "{look:?}");
+            let size = look.size();
+            assert!(stairs.iter().all(|up| (0.0..size.y / 2.0).contains(up)), "{look:?}");
+        }
+    }
+}
