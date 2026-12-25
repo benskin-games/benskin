@@ -1,11 +1,15 @@
 //! Which models each thing of the town is made of, and from how far each of its looks shows.
 //! `assets/models/SOURCES.txt` says where the models come from.
 
-use benskin_sim::map::{BuildingKind, ObjectKind, VehicleKind};
+use benskin_sim::{
+    clutter::Clutter,
+    map::{BuildingKind, ObjectKind, VehicleKind},
+};
 use bevy::prelude::*;
 
 use crate::{lamps, parts, vehicle_look, wares};
 
+mod clutter;
 mod light;
 mod models;
 mod trees;
@@ -22,6 +26,8 @@ pub enum Look {
     Object(ObjectKind),
     /// One of the kinds of trees.
     Tree(Tree),
+    /// What people keep beside their house.
+    Beside(Clutter),
     /// A vehicle that stands beside the road.
     Vehicle(VehicleKind),
     /// A part of a stall or of goods that a bike hit, by the name of its model.
@@ -133,6 +139,7 @@ impl Look {
         buildings
             .chain(ObjectKind::ALL.map(Self::Object))
             .chain(Tree::ALL.map(Self::Tree))
+            .chain(Clutter::ALL.map(Self::Beside))
             .chain(VehicleKind::ALL.map(Self::Vehicle))
             .chain(wares::PARTS.map(Self::Ware))
             .chain([Self::Lamp, Self::Kiosk, Self::Workshop])
@@ -150,6 +157,10 @@ impl Look {
                 .trunk()
                 .map_or(Vec3::ONE, |(half, _, height)| Vec3::new(2.0 * half, height, 0.3)),
             Self::Tree(tree) => Self::Object(tree.kind()).size(),
+            Self::Beside(kind) => {
+                let (width, depth, height) = kind.size();
+                Vec3::new(width, height, depth)
+            }
             Self::Vehicle(kind) => {
                 let (length, width, height) = kind.size();
                 Vec3::new(width, height, length)
@@ -179,7 +190,7 @@ impl Look {
 
     /// Whether it is goods, a tree, a pole or a sign: `town.rs` lets them appear later.
     pub(crate) fn is_small(self) -> bool {
-        self.size().y < 2.0 || matches!(self, Self::Object(_) | Self::Tree(_))
+        self.size().y < 2.0 || matches!(self, Self::Object(_) | Self::Tree(_) | Self::Beside(_))
     }
 
     /// Whether it is a place where people buy, with its goods.

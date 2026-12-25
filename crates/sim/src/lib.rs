@@ -6,6 +6,7 @@ pub mod cars;
 pub mod chase;
 pub mod checkpoint;
 pub mod clouds;
+pub mod clutter;
 pub mod colleagues;
 pub mod comfort;
 pub mod contact;
