@@ -1,5 +1,6 @@
 //! Those whom a hard crash throws off a bike: they fly on, roll, get up and walk back, and the one who
-//! drives lifts the bike. When they do what is in `benskin_sim::shock`. It is for the eyes only: a
+//! drives lifts the bike. They leave it in the same picture as the hit: until the model that can walk is
+//! there, the one that sits on the bike flies. When they do what is in `benskin_sim::shock`. It is for the eyes only: a
 //! bike waits by itself, in [`knock`](crate::knock).
 //!
 //! A client of the player gets off for good, in [`way_home`](crate::way_home).
@@ -14,7 +15,7 @@ use crate::{
     knock::Knocked,
     on_foot::{self, OnFoot},
     riders::OtherRider,
-    tumble::{Body, Skeleton, Tumble, TumblePlugin, Walls},
+    tumble::{self, Body, Skeleton, Tumble, TumblePlugin, Walls},
     walking::{Going, Keeps, MEND, Model, Models, Shown, looking},
 };
 
@@ -24,6 +25,10 @@ const FLIES_ON: f32 = 0.8;
 const FASTEST: f32 = 8.0;
 /// How much more the head gets than the feet: the tank holds the legs back.
 const TIPS: f32 = 0.35;
+/// Share of the speed that the hit gives to the bike below them, which they get too.
+const DRAGGED: f32 = 0.4;
+/// How fast the shoulders go to one side, in metres per second: nobody falls straight on the face.
+const ASIDE: f32 = 1.3;
 /// How much of the speed also goes up.
 const UP: f32 = 0.35;
 /// How far beside the bike he stands to lift it, in metres.
@@ -31,6 +36,8 @@ const BESIDE: f32 = 0.75;
 /// How much of the time to get up he needs until he kneels, from 0 to 1.
 const KNEELS: f32 = 0.6;
 
+/// How much later than the one before each one gets up, in seconds.
+const LATER: f32 = 0.2;
 /// How far behind each other those who come back stand, in metres.
 const APART: f32 = 0.55;
 
@@ -54,15 +61,19 @@ impl Plugin for ThrownPlugin {
     fn build(&self, app: &mut App) {
         app.add_plugins(TumblePlugin).add_observer(sit_down).add_systems(
             Update,
-            (throw.run_if(resource_exists::<Models>), let_go, come_back, hide_the_other).chain(),
+            (throw.run_if(resource_exists::<Models>), let_go, come_back, hide_the_other)
+                .chain()
+                .before(tumble::fall),
         );
     }
 }
 
-/// How someone leaves the bike: all of them, and what their head gets on top.
-fn leaves(came: Vec3) -> (Vec3, Vec3) {
-    let flat = came.with_y(0.0).clamp_length_max(FASTEST) * FLIES_ON;
-    (flat + Vec3::Y * flat.length() * UP, flat * TIPS)
+/// How someone leaves the bike: all of them, and what their head gets on top. Those who sit behind each
+/// other fall to one side and the other.
+fn leaves(came: Vec3, goes: Vec3, side: f32) -> (Vec3, Vec3) {
+    let flat = came.with_y(0.0).clamp_length_max(FASTEST) * FLIES_ON + goes * DRAGGED;
+    let aside = Vec3::Y.cross(flat).normalize_or_zero() * side * ASIDE;
+    (flat + Vec3::Y * flat.length() * UP, flat * TIPS + aside)
 }
 
 type AnyBike = Or<(With<Bike>, With<OtherRider>)>;
@@ -97,7 +108,7 @@ fn throw(
     mut commands: Commands,
     models: Res<Models>,
     bikes: Query<JustHit, (AnyBike, Added<Knocked>)>,
-    seats: Seats,
+    (seats, skeleton): (Seats, Skeleton),
     old: Query<(Entity, &Thrown)>,
 ) {
     // Asked for before the first crash, so that nobody waits for it then.
@@ -110,6 +121,12 @@ fn throw(
         for (number, (seat, who)) in (0..).zip(seats.on(bike)) {
             if !models.ask_for(who) {
                 continue;
+            }
+            if let Some(points) = skeleton.points(seat) {
+                let side = if number % 2 == 0 { knocked.side } else { -knocked.side };
+                let (velocity, tips) = leaves(knocked.came, knocked.goes, side);
+                let tumble = Tumble::new(Body::new(points, velocity, tips));
+                commands.entity(seat).insert((skeleton.of(seat), tumble));
             }
             let model = commands.spawn((who, Transform::from_rotation(who.ahead()))).id();
             commands
@@ -142,33 +159,36 @@ impl Skins<'_, '_> {
     }
 }
 
-/// Once their model is there, it starts where they sat.
+/// Once their model is there, it goes on where the one that sat has got to.
 fn let_go(
     mut commands: Commands,
     skeleton: Skeleton,
-    bikes: Query<&Knocked>,
     mut thrown: Query<(&Thrown, &mut Visibility)>,
     shown: Query<(), (With<Shown>, Without<Tumble>)>,
+    tumbles: Query<&Tumble>,
     mut skins: Skins,
 ) {
     for (thrown, mut visibility) in &mut thrown {
         if !shown.contains(thrown.model) {
             continue;
         }
-        let Ok(knocked) = bikes.get(thrown.bike) else { continue };
-        let Some(points) = skeleton.points(thrown.seat) else { continue };
-        let (velocity, tips) = leaves(knocked.came);
-        commands
-            .entity(thrown.model)
-            .insert((skeleton.of(thrown.model), Tumble::new(Body::new(points, velocity, tips))));
+        let Ok(tumble) = tumbles.get(thrown.seat) else { continue };
+        commands.entity(thrown.model).insert((skeleton.of(thrown.model), tumble.clone()));
+        commands.entity(thrown.seat).remove::<Tumble>();
         *visibility = Visibility::Inherited;
         skins.show(thrown.seat, Visibility::Hidden);
     }
 }
 
 /// Whoever came back sits on the bike again.
-fn sit_down(gone: On<Remove<Thrown>>, thrown: Query<&Thrown>, mut skins: Skins) {
+fn sit_down(
+    gone: On<Remove<Thrown>>,
+    mut commands: Commands,
+    thrown: Query<&Thrown>,
+    mut skins: Skins,
+) {
     if let Ok(thrown) = thrown.get(gone.entity) {
+        commands.entity(thrown.seat).try_remove::<Tumble>();
         skins.show(thrown.seat, Visibility::Inherited);
     }
 }
@@ -202,8 +222,10 @@ fn come_back(
         // Only he has a clip for it.
         let can_kneel = *who == Model::Driver;
         let hips = tumble.body.points()[0];
-        let moment = knocked.moment();
-        let share = smooth(moment.share(knocked.seconds));
+        // One after the other. The one who drives is first.
+        let seconds = knocked.seconds - LATER * f32::from(thrown.number);
+        let moment = Moment::after(seconds, true);
+        let share = smooth(moment.share(seconds));
         going.speed = 0.0;
         match moment {
             Moment::Gives | Moment::Slides => place.translation = on_the_ground(hips),
@@ -268,9 +290,15 @@ mod tests {
 
     #[test]
     fn they_fly_on_the_way_the_bike_went_and_never_too_fast() {
-        let (slow, _) = leaves(Vec3::NEG_Z * 6.0);
-        let (fast, tips) = leaves(Vec3::NEG_Z * 40.0);
+        let (slow, _) = leaves(Vec3::NEG_Z * 6.0, Vec3::ZERO, 1.0);
+        let (fast, tips) = leaves(Vec3::NEG_Z * 40.0, Vec3::ZERO, 1.0);
         assert!(slow.z < 0.0 && slow.y > 0.0 && fast.z < slow.z);
         assert!((fast + tips).length() < 1.5 * FASTEST);
+    }
+
+    #[test]
+    fn someone_on_a_bike_that_stood_goes_where_the_hit_pushes_it() {
+        let (velocity, _) = leaves(Vec3::ZERO, Vec3::Z * 5.0, 1.0);
+        assert!(velocity.z > 1.0, "{velocity}");
     }
 }

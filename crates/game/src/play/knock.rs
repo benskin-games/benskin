@@ -30,6 +30,9 @@ pub struct Knocked {
     pub away: Vec3,
     /// How the bike came, in metres per second.
     pub came: Vec3,
+    /// How the hit leaves the bike, along the ground, in metres per second. Two bikes share their speed at
+    /// once. Anything else holds the bike until its metal has given way.
+    pub goes: Vec3,
     /// How long ago, in seconds.
     pub seconds: f32,
     /// The side on which the bike falls: 1 for the left, -1 for the right.
@@ -47,7 +50,12 @@ impl Knocked {
         let aside = end * ahead.cross(away).y;
         let side = if aside < 0.0 { -1.0 } else { 1.0 };
         let spin = shock.spin(aside);
-        Self { shock, away, came, seconds: 0.0, side, spin, scrapes: 0.0 }
+        let goes = if shock.obstacle == Obstacle::Bike {
+            came.with_y(0.0) + away * shock.lost()
+        } else {
+            Vec3::ZERO
+        };
+        Self { shock, away, came, goes, seconds: 0.0, side, spin, scrapes: 0.0 }
     }
 
     /// What happens to the bike now.
@@ -161,6 +169,7 @@ fn carry(
         knocked.seconds += seconds;
         let mut flat = velocity.0.with_y(0.0);
         match knocked.moment() {
+            Moment::Gives if knocked.goes != Vec3::ZERO => flat = knocked.goes,
             Moment::Gives => {
                 // A wall holds the bike. Something that moves takes it along.
                 flat -= away * flat.dot(away).min(0.0);
@@ -168,7 +177,9 @@ fn carry(
             Moment::Slides => {
                 let came = driven.0.with_y(0.0);
                 if before == Moment::Gives {
-                    flat += away * (knocked.shock.back() - flat.dot(away)).max(0.0);
+                    if knocked.goes == Vec3::ZERO {
+                        flat += away * (knocked.shock.back() - flat.dot(away)).max(0.0);
+                    }
                     knocked.scrapes = scrapes(flat.length());
                 } else if knocked.shock.falls() {
                     // The road already slows it, and less when it is wet.

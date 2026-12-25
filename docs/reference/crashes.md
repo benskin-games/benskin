@@ -43,11 +43,14 @@ A bump, a pothole, a bench and a goat do not knock the bike: they have their own
 
 | Seconds after the hit | What happens |
 |---|---|
-| 0 to 0.1 | The front gives way, and the bike stands against the obstacle |
+| 0 to 0.1 | The front gives way, and the bike stands against the obstacle. Two bikes push each other instead. The driver leaves the seat at once |
 | 0.1 to 1.5 | The bike slides on its side, and the driver rolls |
 | 1.5 to 2.3 | He gets up |
 | 2.3 to 3.2 | He goes back to the bike |
 | 3.2 to 3.9 | He lifts it |
+
+Time never stops or slows down for a hit. Whoever falls stretches out: from 0.4 s on, hips and knees no longer fold.
+Other people who fall get up 0.2 s one after the other.
 
 He is never hurt. During this time nobody gets on the bike, and the driver cannot get off.
 
