@@ -2,6 +2,7 @@ use super::*;
 use crate::comfort::Mood;
 
 mod money;
+mod others;
 mod second;
 mod shortcuts;
 mod strangers;
@@ -164,7 +165,7 @@ fn the_reader_bargains_with_a_corrupt_officer() {
     let draws = 10_000;
     let bargains = (0..draws)
         .filter(|_| {
-            Rider::ReadsClues.at_checkpoint(Officer::Corrupt, &mut rng) == Response::Negotiate
+            Rider::ReadsClues.at_checkpoint(Officer::Corrupt, true, &mut rng) == Response::Negotiate
         })
         .count();
     assert!(
@@ -179,7 +180,9 @@ fn the_reader_is_wrong_one_time_in_five() {
     let mut rng = Rng::with_seed(7);
     let draws = 10_000;
     let wrong = (0..draws)
-        .filter(|_| Rider::ReadsClues.at_checkpoint(Officer::Impostor, &mut rng) == Response::Stop)
+        .filter(|_| {
+            Rider::ReadsClues.at_checkpoint(Officer::Impostor, true, &mut rng) == Response::Stop
+        })
         .count();
     assert!(
         (1_500..=2_500).contains(&wrong),

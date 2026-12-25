@@ -21,6 +21,7 @@ use crate::{
     headlamp::{self, HeadlampSwitch},
     parts::{self, Damage},
     purse::Purse,
+    rivals::Respected,
     runaway::Prices,
     weather::Day,
 };
@@ -46,6 +47,8 @@ pub struct Check {
     side: f32,
     /// Whether they wait on the way around another check.
     is_second: bool,
+    /// Whether a colleague warns the player.
+    warned: bool,
     /// Whether the player had no light in the rain when the officers first saw them.
     lacks_light: bool,
     approach: Approach,
@@ -58,13 +61,33 @@ impl Check {
     #[must_use]
     pub fn new(officer: Officer, side: f32) -> Self {
         let (side, approach) = (side.signum(), Approach::default());
-        Self { officer, side, is_second: false, lacks_light: false, approach, answer: None }
+        Self {
+            officer,
+            side,
+            is_second: false,
+            warned: true,
+            lacks_light: false,
+            approach,
+            answer: None,
+        }
     }
 
     /// The same check on the way around another one: no colleague warns the player.
     #[must_use]
     pub fn on_the_way_around(self) -> Self {
-        Self { is_second: true, ..self }
+        Self { is_second: true, warned: false, ..self }
+    }
+
+    /// The same check, and whether a colleague warns the player about it.
+    #[must_use]
+    pub fn warned(self, warned: bool) -> Self {
+        Self { warned, ..self }
+    }
+
+    /// Whether a colleague warns the player. Nobody does so for a rival.
+    #[must_use]
+    pub fn is_warned(&self) -> bool {
+        self.warned
     }
 
     /// Whether they wait on the way around another check, where no colleague warns the player.
@@ -126,6 +149,7 @@ impl Plugin for PolicePlugin {
     fn build(&self, app: &mut App) {
         app.insert_resource(Luck(Rng::with_seed(SEED)))
             .init_resource::<Spots>()
+            .init_resource::<Respected>()
             .add_message::<Checked>()
             .add_systems(Startup, find_the_spots)
             .add_systems(FixedUpdate, (set_up, answer, pack_up).chain().after(parts::take_hits));
@@ -150,7 +174,7 @@ fn set_up(
     (shape, spots, day): (Res<Shape>, Res<Spots>, Res<Day>),
     bike: Single<(&Transform, &LinearVelocity, &Damage, &HeadlampSwitch), With<Bike>>,
     checks: Query<(), With<Check>>,
-    mut luck: ResMut<Luck>,
+    (mut luck, mut respected): (ResMut<Luck>, ResMut<Respected>),
     mut ridden: Local<f32>,
 ) {
     let (place, velocity, damage, switch) = *bike;
@@ -169,7 +193,8 @@ fn set_up(
     if luck.0.f32() >= checkpoint::chance_for(chance, lacks_light(&day, *switch, damage.0)) {
         return;
     }
-    commands.spawn(check_at(spot, Check::new(Officer::picked(luck.0.f32()), spot.side), &shape));
+    let check = Check::new(Officer::picked(luck.0.f32()), spot.side).warned(respected.helps());
+    commands.spawn(check_at(spot, check, &shape));
     if !checkpoint::second_waits(luck.0.f32()) {
         return;
     }
@@ -281,6 +306,7 @@ mod tests {
             .insert_resource(Day::under(Sky::always(Weather::Dry)))
             .init_resource::<Town>()
             .init_resource::<Spots>()
+            .init_resource::<Respected>()
             .add_systems(Startup, find_the_spots)
             .add_systems(Update, set_up);
         // One ride in each step.
