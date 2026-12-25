@@ -142,6 +142,16 @@ impl Pedestrian {
         }
     }
 
+    /// Whether they hold nothing, and no pose needs their arms.
+    pub(crate) fn has_free_hands(self) -> bool {
+        self.holds().is_none() && self != Self::Schoolgirl
+    }
+
+    /// Whether they can lift their right arm.
+    pub(crate) fn has_a_free_hand(self) -> bool {
+        self != Self::Schoolgirl && self.holds().is_none_or(|held| held.bone != RIGHT_HAND)
+    }
+
     fn holds(self) -> Option<Held> {
         match self {
             Self::Mother => Some(SHOPPING_BAG),

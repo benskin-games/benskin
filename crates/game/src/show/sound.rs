@@ -39,13 +39,15 @@ pub struct Heard {
     pub from: Option<Vec3>,
     /// How strong it is, from 0 to 1.
     pub strength: f32,
+    /// How high it sounds: 1 for the file as it is, and less for something heavier.
+    pub pitch: f32,
 }
 
 impl Heard {
     /// At full strength, on the bike of the player.
     #[must_use]
     pub fn here(sound: Sound) -> Self {
-        Self { sound, from: None, strength: 1.0 }
+        Self { sound, from: None, strength: 1.0, pitch: 1.0 }
     }
 
     /// At full strength, from this place on the map.
@@ -58,6 +60,12 @@ impl Heard {
     #[must_use]
     pub fn with_strength(self, strength: f32) -> Self {
         Self { strength: strength.clamp(0.0, 1.0), ..self }
+    }
+
+    /// The same sound, higher or deeper.
+    #[must_use]
+    pub fn with_pitch(self, pitch: f32) -> Self {
+        Self { pitch: pitch.clamp(0.5, 2.0), ..self }
     }
 
     /// How loud it is for someone at `ear`.
@@ -147,7 +155,7 @@ fn play(
             AudioPlayer(files.of(heard.sound, &assets)),
             PlaybackSettings::DESPAWN
                 .with_volume(Volume::Linear(volume))
-                .with_speed(1.0 + VARIES * (2.0 * dice.f32() - 1.0)),
+                .with_speed(heard.pitch * (1.0 + VARIES * (2.0 * dice.f32() - 1.0))),
         ));
     }
 }
