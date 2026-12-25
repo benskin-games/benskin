@@ -283,6 +283,16 @@ Each cause sets its own `Reaction` in the resource `Reactions`, and the bike dri
 together. The delays add up to half a second at most. Nothing makes a driver faster than a rested and
 sober one. The rule is in `crates/sim/src/reaction.rs`, and `play/reaction.rs` applies it.
 
+## The foot on the ground
+
+| Who | When the bike stands still |
+|---|---|
+| The driver | Puts his left foot on the ground. The bike leans a little on that leg |
+| Other riders | Put their left foot on the ground. Their bike stays upright |
+
+The foot goes down below 0.5 m/s, and back to its peg above 1 m/s. It follows the ground beside the bike. It is
+only a look: the ride does not change.
+
 ## The headlamp
 
 L switches the lamps of the player's bike. So does left on the cross of a gamepad, and the button
