@@ -138,7 +138,7 @@ fn build_the_kiosk(mut commands: Commands, shape: Res<Shape>) {
         Kiosk,
         RigidBody::Static,
         Collider::cuboid(KIOSK_SIZE.x, KIOSK_SIZE.y, KIOSK_SIZE.z),
-        Transform::from_xyz(x, shape.0.height(x, z) + KIOSK_SIZE.y / 2.0 - 0.1, z),
+        Transform::from_xyz(x, shape.0.height(x, z) + KIOSK_SIZE.y / 2.0, z),
         Visibility::default(),
     ));
 }

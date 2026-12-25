@@ -16,6 +16,11 @@ use body::{HIPS, LIMBS, NAMES, NECK, STEP, off_the_ground};
 /// A frame shows this many steps at most: a slow device must not get slower.
 const MOST_STEPS: usize = 12;
 
+/// Whoever hangs over an edge with the hips this much lower slips off it, in metres.
+const HANGS: f32 = 0.1;
+/// How far they slip in one step, in metres.
+const SLIPS: f32 = 0.02;
+
 /// The model of someone who falls.
 #[derive(Component, Debug, Clone)]
 #[require(Bones)]
@@ -121,15 +126,30 @@ impl Walls<'_, '_> {
         });
         ground + wall.unwrap_or_default()
     }
+
+    /// The same for a point of someone whose hips are here: nobody stays hanging on the edge of a car.
+    fn push_off(&self, at: Vec3, thick: f32, hips: Vec3) -> Vec3 {
+        slips_off(self.push(at, thick), at, hips)
+    }
 }
 
-fn fall(time: Res<Time>, walls: Walls, mut bodies: Query<&mut Tumble>) {
+/// What lifts a point far above the hips is an edge: the point goes back to the side of the hips.
+fn slips_off(push: Vec3, at: Vec3, hips: Vec3) -> Vec3 {
+    if at.y > hips.y + HANGS && push.y > 0.5 * push.length() {
+        (hips - at).with_y(0.0).normalize_or_zero() * SLIPS
+    } else {
+        push
+    }
+}
+
+pub(crate) fn fall(time: Res<Time>, walls: Walls, mut bodies: Query<&mut Tumble>) {
     for mut tumble in &mut bodies {
         tumble.left += time.delta_secs();
         let steps = (tumble.left / STEP) as usize;
         tumble.left -= steps as f32 * STEP;
         for _ in 0..steps.min(MOST_STEPS) {
-            tumble.body.step(&|at, thick| walls.push(at, thick));
+            let hips = tumble.body.points()[HIPS];
+            tumble.body.step(&|at, thick| walls.push_off(at, thick, hips));
         }
     }
 }
@@ -226,6 +246,14 @@ mod tests {
         for (at, (is, wanted)) in there.iter().zip(points).enumerate() {
             assert!(is.distance(wanted) < 0.15, "{}: {is} and not {wanted}", NAMES[at]);
         }
+    }
+
+    #[test]
+    fn whoever_hangs_over_an_edge_slips_off_it_and_whoever_lies_on_it_stays() {
+        let (chest, up) = (Vec3::new(0.0, 1.5, -0.3), Vec3::Y * 0.1);
+        let slips = slips_off(up, chest, Vec3::new(0.0, 1.0, 0.0));
+        assert!(slips.z > 0.0 && slips.y == 0.0, "{slips}");
+        assert_eq!(slips_off(up, chest, Vec3::new(0.0, 1.5, 0.0)), up);
     }
 
     #[test]

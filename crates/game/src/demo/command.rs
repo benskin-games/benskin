@@ -1,0 +1,201 @@
+//! The command line of `just demo`: what it asks for, and the lists that it prints.
+
+use std::{path::PathBuf, str::FromStr};
+
+use benskin_sim::{
+    parts::{Broken, Part},
+    quality::Quality,
+    shop::{Item, Kit},
+    weather::Weather,
+};
+
+use super::{MODULES, Module, Scene, Unit, place};
+use crate::{
+    daylight::{MORNING, NIGHT},
+    savings::{item_name, part_name},
+};
+
+mod picture;
+
+use picture::Picture;
+
+const OPTIONS: &str = "\
+Options, after the unit:
+  --hour 20.5          The hour, from 7 to 22
+  --weather rain       dry, sun or rain. It stays
+  --at market          Start at a unit of `place`
+  --speed 40           The bike rides off by itself, in km/h
+  --broken seat,wheel  Parts that are broken
+  --kit umbrella       Things on the bike: umbrella, padlock, finish
+  --money 500          The cash of the driver, in FCFA
+  --busy               Everybody of a normal game is in the street too
+  --tier low           low, medium or high
+  --picture out.png    Take a picture after some seconds, then stop
+  --after 6            How many seconds
+  --branch name        Try another branch, or a pull request: --branch 304
+Keys: N goes to the next weather of `weather day`, and H to the next hour.";
+
+/// What the command line asks for.
+pub(super) enum Command {
+    /// Print this.
+    Tell(String),
+    /// Start the game at this unit.
+    Show { name: String, unit: &'static Unit, options: Options },
+}
+
+/// What the options change. An option that is not there leaves the choice of the unit.
+#[derive(Debug, Default, PartialEq)]
+pub(super) struct Options {
+    hour: Option<f32>,
+    weather: Option<Weather>,
+    at: Option<String>,
+    speed: Option<f32>,
+    broken: Option<Broken>,
+    kit: Option<Kit>,
+    money: Option<i64>,
+    busy: bool,
+    pub(super) tier: Option<Quality>,
+    pub(super) picture: Option<Picture>,
+}
+
+/// Reads the words after `just demo`.
+pub(super) fn read(words: &[String]) -> Result<Command, String> {
+    let is_help = |word: &String| ["--help", "-h", "help"].contains(&word.as_str());
+    let Some((module, words)) = words.split_first().filter(|(first, _)| !is_help(first)) else {
+        return Ok(Command::Tell(everything()));
+    };
+    let module = MODULES
+        .iter()
+        .find(|it| it.name == module)
+        .ok_or_else(|| format!("There is no module {module}.\n\n{}", everything()))?;
+    let Some((unit, words)) = words.split_first().filter(|(first, _)| !is_help(first)) else {
+        return Ok(Command::Tell(units_of(module)));
+    };
+    let unit = find(module, unit)
+        .ok_or_else(|| format!("{} has no unit {unit}.\n\n{}", module.name, units_of(module)))?;
+    let options = Options::read(words)?;
+    Ok(Command::Show { name: format!("{} {}", module.name, unit.name), unit, options })
+}
+
+fn find(module: &'static Module, name: &str) -> Option<&'static Unit> {
+    module.units.iter().find(|it| it.name == name)
+}
+
+fn everything() -> String {
+    let mut text = String::from("just demo <module> <unit> <options>\n");
+    for Module { name, what, units } in MODULES {
+        let units: Vec<_> = units.iter().map(|unit| unit.name).collect();
+        text += &format!("\n{name}: {what}\n  {}\n", units.join(", "));
+    }
+    format!("{text}\n{OPTIONS}")
+}
+
+fn units_of(module: &Module) -> String {
+    let lines = module.units.iter().map(|unit| format!("  {:<14} {}", unit.name, unit.what));
+    let lines: Vec<_> = lines.collect();
+    format!("{}: {}\n{}\n\n{OPTIONS}", module.name, module.what, lines.join("\n"))
+}
+
+impl Options {
+    fn read(words: &[String]) -> Result<Self, String> {
+        let mut options = Self::default();
+        let (mut picture, mut after) = (None, None);
+        let mut words = words.iter();
+        while let Some(option) = words.next() {
+            if option == "--busy" {
+                options.busy = true;
+                continue;
+            }
+            let mut value = || words.next().ok_or_else(|| format!("{option} needs a value"));
+            match option.as_str() {
+                "--hour" => options.hour = Some(number(option, value()?, MORNING, NIGHT)?),
+                "--weather" => options.weather = Some(weather(value()?)?),
+                "--at" => options.at = Some(place_name(value()?)?),
+                "--speed" => options.speed = Some(number(option, value()?, 1.0, 120.0)? / 3.6),
+                "--broken" => options.broken = Some(broken(value()?)?),
+                "--kit" => options.kit = Some(kit(value()?)?),
+                "--money" => {
+                    options.money = Some(number(option, value()?, -1_000_000, 1_000_000)?);
+                }
+                "--tier" => {
+                    let tier = Quality::from_name(value()?);
+                    options.tier = Some(tier.ok_or("--tier needs low, medium or high")?);
+                }
+                "--picture" => picture = Some(PathBuf::from(value()?)),
+                "--after" => after = Some(number(option, value()?, 0.0, 600.0)?),
+                _ => return Err(format!("There is no option {option}.\n\n{OPTIONS}")),
+            }
+        }
+        options.picture = picture.map(|path| Picture::new(path, after));
+        if after.is_some() && options.picture.is_none() {
+            return Err("--after says when to take a picture, so it needs --picture".into());
+        }
+        Ok(options)
+    }
+
+    /// Changes what the unit chose.
+    pub(super) fn change(&self, scene: &mut Scene) {
+        scene.hour = self.hour.unwrap_or(scene.hour);
+        scene.weather = self.weather.or(scene.weather);
+        scene.speed = self.speed.or(scene.speed);
+        scene.broken = self.broken.unwrap_or(scene.broken);
+        scene.kit = self.kit.unwrap_or(scene.kit);
+        scene.money = self.money.unwrap_or(scene.money);
+        scene.busy |= self.busy;
+        if let Some(start) = self.at.as_deref().and_then(place::start) {
+            scene.start = start;
+        }
+    }
+}
+
+fn number<T: FromStr + PartialOrd + std::fmt::Display>(
+    option: &str,
+    text: &str,
+    low: T,
+    high: T,
+) -> Result<T, String> {
+    let read = text.parse().ok().filter(|it| (&low..=&high).contains(&it));
+    read.ok_or_else(|| format!("{option} needs a number from {low} to {high}, not {text}"))
+}
+
+fn weather(name: &str) -> Result<Weather, String> {
+    match name {
+        "dry" => Ok(Weather::Dry),
+        "sun" => Ok(Weather::StrongSun),
+        "rain" => Ok(Weather::Rain),
+        _ => Err(format!("--weather needs dry, sun or rain, not {name}")),
+    }
+}
+
+fn place_name(name: &str) -> Result<String, String> {
+    let names: Vec<_> = place::UNITS.iter().map(|unit| unit.name).collect();
+    if names.contains(&name) {
+        return Ok(name.into());
+    }
+    Err(format!("--at needs one of {}, not {name}", names.join(", ")))
+}
+
+/// The name of a part on the command line.
+pub(super) fn spoken(part: Part) -> String {
+    part_name(part).replace('_', "-")
+}
+
+fn broken(names: &str) -> Result<Broken, String> {
+    names.split(',').try_fold(Broken::default(), |broken, name| {
+        let part = Part::ALL.into_iter().find(|part| spoken(*part) == name);
+        part.map(|part| broken.with(part)).ok_or_else(|| {
+            let names = Part::ALL.map(spoken).join(", ");
+            format!("--broken needs some of {names}, with a comma between them, not {name}")
+        })
+    })
+}
+
+fn kit(names: &str) -> Result<Kit, String> {
+    names.split(',').try_fold(Kit::default(), |kit, name| {
+        let item = Item::ALL.into_iter().find(|item| item_name(*item) == name);
+        item.map(|item| kit.with(item)).ok_or_else(|| {
+            let names = Item::ALL.map(item_name).join(", ");
+            format!("--kit needs some of {names}, with a comma between them, not {name}")
+        })
+    })
+}

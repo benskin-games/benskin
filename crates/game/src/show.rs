@@ -1,6 +1,8 @@
 //! What the player sees, hears and touches. It reads what moves in `play`, and never the other way around.
 
+pub(crate) mod beams;
 pub mod bike_joined;
+pub mod bike_plate;
 pub mod bike_view;
 pub(crate) mod bounce;
 pub mod bumps_view;
@@ -34,13 +36,16 @@ pub mod passenger_view;
 pub(crate) mod patch;
 pub mod pedestrians;
 pub mod photo;
+pub(crate) mod photos;
 pub mod police_view;
 pub mod props;
 pub mod puffs;
 pub mod purse_view;
 pub mod quality;
 pub mod rider_models;
+pub mod riders_fall;
 pub mod riders_view;
+pub mod rocks;
 pub(crate) mod round;
 pub mod runaway_view;
 pub mod settings;
@@ -70,6 +75,7 @@ pub(crate) mod ui;
 pub(crate) mod vehicle_look;
 pub mod view;
 pub mod walking;
+pub(crate) mod wall_photos;
 pub(crate) mod water;
 pub mod watering_view;
 pub(crate) mod waves;

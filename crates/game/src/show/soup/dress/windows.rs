@@ -21,6 +21,8 @@ const FRAME: (f32, f32) = (0.06, 0.05);
 /// From one slat of glass to the next, and from one slat of a shutter to the next, in metres.
 const GLASS_SLAT: f32 = 0.125;
 const WOOD_SLAT: f32 = 0.09;
+/// Half of the thickness of a bar in a file, at most, in metres.
+const BAR: f32 = 0.04;
 /// From one bar of a grille to the next, in metres.
 const BARS: f32 = 0.15;
 
@@ -64,6 +66,51 @@ fn opening(slab: &Slab, middle: Vec3) -> Option<Opening> {
     Some(Opening { kind: Kind::Window, wall, front, half })
 }
 
+/// Whether this part is one of the bars that the file has in front of a window. The game puts its own
+/// there, which stand clear of the glass.
+pub(super) fn is_an_old_bar(slab: &Slab, slabs: &[Slab], middle: Vec3) -> bool {
+    slab.half[1] < BAR
+        && slabs
+            .iter()
+            .filter(|it| it.is_dark() && it.half[1] > 0.2)
+            .filter_map(|it| opening(it, middle))
+            .any(|it| is_a_bar_of(slab, &it))
+}
+
+/// Whether this part is one leaf of a shutter that a taller one, open beside it, runs into.
+pub(super) fn is_in_the_way(slab: &Slab, slabs: &[Slab], middle: Vec3) -> bool {
+    let leaf = |slab: &Slab| opening(slab, middle).filter(|it| is_a_leaf(slab, it));
+    let Some(it) = leaf(slab) else { return false };
+    slabs.iter().filter_map(leaf).any(|other| {
+        let way = other.front - it.front;
+        other.half.y > it.half.y + 0.05
+            && way.dot(it.wall.out).abs() < 0.1
+            && way.dot(it.wall.right).abs() < it.half.x + other.half.x - 0.02
+            && way.y.abs() < it.half.y + other.half.y
+    })
+}
+
+/// Whether this part is a cloth that hangs on a line to dry.
+fn is_washing(slab: &Slab, slabs: &[Slab]) -> bool {
+    slabs.iter().any(|line| {
+        let way = line.middle - slab.middle;
+        line.half[1] < 0.02
+            && line.half[2] > 0.75
+            && line.ways[2].y.abs() < 0.1
+            && way.dot(line.ways[2]).abs() < line.half[2]
+            && way.reject_from(line.ways[2]).xz().length() < 0.1
+            && (slab.top() - line.middle.y).abs() < 0.1
+    })
+}
+
+fn is_a_leaf(slab: &Slab, it: &Opening) -> bool {
+    let (width, height) = (2.0 * it.half.x, 2.0 * it.half.y);
+    !slab.is_dark()
+        && !slab.is_grey()
+        && (0.24..0.75).contains(&width)
+        && (0.8..2.4).contains(&height)
+}
+
 /// Dresses each window, door and shutter, and says where the windows and the doors are.
 pub(super) fn add(
     new: &mut Pieces,
@@ -92,7 +139,7 @@ pub(super) fn add(
             } else if (0.4..2.6).contains(&width) && (0.4..1.8).contains(&height) {
                 add_window(new, &it, panes);
                 let is_free = !slabs.iter().any(|other| is_a_bar_of(other, &it));
-                if dress.has_grilles && is_free {
+                if dress.has_grilles || !is_free {
                     add_grille(new, &it);
                 }
                 if dress.is_masonry {
@@ -100,7 +147,7 @@ pub(super) fn add(
                 }
                 openings.push(it);
             }
-        } else if !slab.is_grey() && (0.24..0.75).contains(&width) && (0.8..2.4).contains(&height) {
+        } else if is_a_leaf(slab, &it) && !is_washing(slab, slabs) {
             it.kind = Kind::Leaf;
             add_slats(new, &it, slab);
             openings.push(it);
@@ -117,7 +164,7 @@ pub(super) fn add(
 /// Whether this part is one of the bars in front of a window.
 fn is_a_bar_of(slab: &Slab, window: &Opening) -> bool {
     let way = slab.middle - window.front;
-    let is_thin = slab.half[1] < 0.04;
+    let is_thin = slab.half[1] < BAR;
     is_thin
         && way.dot(window.wall.out).abs() < 0.15
         && way.dot(window.wall.right).abs() < window.half.x
@@ -150,7 +197,8 @@ fn add_panes(new: &mut Pieces, it: &Opening, panes: Panes) {
     let (frame, half, (wide, out)) = (frame_of(panes), it.half, FRAME);
     let halves: &[f32] = if half.x > 0.42 { &[-1.0, 1.0] } else { &[0.0] };
     if halves.len() == 2 {
-        let post = Vec3::new(wide * 0.8, 2.0 * half.y, out * 0.8);
+        // It stands before the slats.
+        let post = Vec3::new(wide * 0.8, 2.0 * half.y, out * 1.1);
         new.on_a_wall(it.wall, it.at(0.0, 0.0, 0.0), post, frame);
     }
     let glass = Paint::new(GLASS, Stuff::Glass);
@@ -243,8 +291,13 @@ fn add_slats(new: &mut Pieces, it: &Opening, leaf: &Slab) {
         let share = |slat: u16| f32::from(slat) / f32::from(slats) * 2.0 - 1.0;
         let up = |slat: u16| share(slat) * (it.half.y - EDGE);
         let (low, high) = (up(slat), up(slat + 1));
+        // The slat above throws its shadow on the top of this one.
+        let (lit, out) = (low.lerp(high, 0.68), OUT.lerp(0.003, 0.68));
         let foot = [it.at(-wide, low, OUT), it.at(wide, low, OUT)];
-        new.face([foot[0], foot[1], it.at(wide, high, 0.003), it.at(-wide, high, 0.003)], paint);
+        let fold = [it.at(-wide, lit, out), it.at(wide, lit, out)];
+        let head = [it.at(-wide, high, 0.003), it.at(wide, high, 0.003)];
+        new.face([foot[0], foot[1], fold[1], fold[0]], paint);
+        new.face([fold[0], fold[1], head[1], head[0]], paint.times(0.42));
         let back = [it.at(-wide, low, 0.0), it.at(wide, low, 0.0)];
         new.face([back[0], back[1], foot[1], foot[0]], paint.times(0.25));
     }

@@ -12,13 +12,13 @@ a computer draws more on `low` than a phone does, and a browser draws the least.
 A browser on a computer counts as a browser. The code asks for the level, never for the tier:
 `QualityChoice::level` in `crates/game/src/show/quality.rs`.
 
-| Level | Anti-aliasing | Shadows | Shadow map | Cascades | Shadows reach | Street lamps lit at once | Bulbs of shops and stalls lit at once | Drops in each block of rain | Splashes and puffs of dust at once | Steps through the clouds |
-|---|---|---|---|---|---|---|---|---|---|---|
-| Least | off | off | 1024 | 1 | - | 1 | 1 | 30 | 48 | 4 |
-| Light | off | off | 1024 | 1 | - | 2 | 2 | 50 | 96 | 4 |
-| Medium | 2 samples | under a strong sun, and in the evening | 2048 | 2 | 25 m | 4 | 6 | 80 | 160 | 8 |
-| Strong | 4 samples | under a strong sun, and in the evening | 4096 | 4 | 25 m | 6 | 10 | 120 | 256 | 14 |
-| Full | 8 samples | under a strong sun, and in the evening | 4096 | 4 | 60 m | 10 | 16 | 180 | 384 | 24 |
+| Level | Anti-aliasing | Shadows | Shadow map | Cascades | Shadows reach | Street lamps lit at once | Bulbs of shops and stalls lit at once | Lamps of vehicles that light the road at once | Drops in each block of rain | Splashes and puffs of dust at once | Steps through the clouds |
+|---|---|---|---|---|---|---|---|---|---|---|---|
+| Least | off | off | 1024 | 1 | - | 1 | 1 | 1 | 30 | 48 | 4 |
+| Light | off | off | 1024 | 1 | - | 2 | 2 | 2 | 50 | 96 | 4 |
+| Medium | 2 samples | under a strong sun, and in the evening | 2048 | 2 | 25 m | 4 | 6 | 5 | 80 | 160 | 8 |
+| Strong | 4 samples | under a strong sun, and in the evening | 4096 | 4 | 25 m | 6 | 10 | 7 | 120 | 256 | 14 |
+| Full | 8 samples | under a strong sun, and in the evening | 4096 | 4 | 60 m | 10 | 16 | 8 | 180 | 384 | 24 |
 
 Some graphics chips do not offer 2 samples: Medium then turns
 anti-aliasing off. Where a chip does not offer 8, Full takes 4.
@@ -33,7 +33,8 @@ lightning far away in the rain. More steps give the clouds more volume.
 
 Each level also decides how much [detail the models show](model-look.md).
 
-Every level shows a soft glow around each lamp and each bulb, also around those that light nothing.
+Every level shows a soft glow around each lamp, each bulb and each cooking fire, also around those that light
+nothing. The headlamp of the player always comes first among the lamps that light the road.
 
 Every level shows the same water: muddy puddles, water in the ruts of a wet street, and rings of rain.
 Wheels, feet and hooves push it, and their waves run out and meet each other. At a shore
@@ -49,6 +50,18 @@ For the real mirror, the game draws the street a second time, from below. It doe
 close or the street is flooded. That picture has no ground, no grass and no shadows.
 It leaves out what looks small from the camera: a person beyond 20 metres, a house beyond 100. On
 Medium, it shows simple copies of the houses.
+
+Smooth things, such as new paint, chrome and window glass, mirror what is around them in their own
+colour. Rough things, such as earth and cloth, mirror nothing. The roughness of the material decides.
+
+| Level | What smooth things mirror |
+|---|---|
+| Least, Light and Medium | A painted picture: the sky of the hour, houses, the ground and, at night, lamps |
+| Strong and Full | The real street around the player. A small camera draws one of six sides in each frame |
+
+The real picture has no shadows, and leaves out the player and what looks small. All things
+share it, so a car far away mirrors the street of the player. A chip that cannot draw such a picture
+keeps the painted one. The code is in `crates/game/src/show/bounce/`.
 
 To make something stir the water, send `Stirs`, or give it `Wades` when it walks. Both are in
 `crates/game/src/play/stir.rs`.

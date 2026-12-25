@@ -31,6 +31,7 @@ pub use bump::{BumpKind, Pit, SpeedBump};
 pub use lamp::{LAMP_SPACING, StreetLamp};
 pub use life::Life;
 pub use object::{Object, ObjectKind, Vehicle, VehicleKind};
+pub(crate) use street::{MAIN_SETBACK, POLE_ASIDE};
 use street::{ON_IT, SETBACK, apart};
 pub use street::{OnStreet, Street};
 
@@ -42,6 +43,8 @@ pub const HALF_WIDTH: f32 = 4.0;
 pub const QUALITY_CHANGES_OVER: f32 = 40.0;
 /// Free ground between two houses.
 pub(crate) const PASSAGE: f32 = 2.5;
+/// No hole has its middle closer to the goods of a trader, in metres.
+const BESIDE_GOODS: f32 = 1.2;
 /// From the middle of the main street, and of the smaller ones, to a vehicle that stands beside it.
 /// Lamps, poles and houses keep their place, and the asphalt stays free.
 pub(crate) const PARKED: (f32, f32) = (9.0, 5.25);
@@ -282,6 +285,9 @@ impl Map {
     pub fn pits(&self, skipped: &[Area]) -> Vec<Pit> {
         let mut rng = Rng::with_seed(u64::from(self.seed) ^ 0x9175);
         let crossings = self.crossings();
+        // Traders fill the holes under their goods.
+        let goods = self.buildings().into_iter().filter(|it| it.kind == BuildingKind::Goods);
+        let goods: Vec<_> = goods.map(|it| it.area.grown(BESIDE_GOODS)).collect();
         let mut pits = Vec::new();
         for street in &self.streets {
             let steps = (street.length() / 12.0) as u16;
@@ -300,7 +306,8 @@ impl Map {
                 let at = street.point(along, across);
                 let near = |other: &(f32, f32)| (other.0 - at.0).hypot(other.1 - at.1) < 12.0;
                 let free = !crossings.iter().any(near)
-                    && skipped.iter().all(|area| !area.contains(at.0, at.1));
+                    && skipped.iter().all(|area| !area.contains(at.0, at.1))
+                    && goods.iter().all(|area| !area.contains(at.0, at.1));
                 if dug && free {
                     pits.push(Pit { at, water });
                 }
