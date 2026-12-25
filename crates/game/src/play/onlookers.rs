@@ -17,6 +17,7 @@ use crate::{
     noise::{self, Clash, Hears, Noise},
     seeds::{Behaviour, Seeds},
     stir::Wades,
+    travel::{MapStage, OnEachMap},
     way_home::{self, WaysHome},
     weather::Day,
 };
@@ -94,6 +95,7 @@ impl Plugin for OnlookersPlugin {
             .init_resource::<Seeds>()
             .add_message::<Noise>()
             .add_message::<Clash>()
+            .on_each_map(MapStage::Before, || stay_at_home)
             .add_systems(
                 FixedUpdate,
                 (hear, come_out, watch).chain().after(noise::listen).after(way_home::go_home),
@@ -107,6 +109,11 @@ struct Coming {
     crowd: Crowd,
     at: Vec2,
     is_the_players: bool,
+}
+
+/// The houses of the last map are gone, and so is the way out of them.
+fn stay_at_home(mut coming: ResMut<ComingOut>) {
+    coming.now = None;
 }
 
 /// The hardest thing of this step brings people, unless enough of them are there.

@@ -21,18 +21,19 @@ use crate::{
     headlamp::HeadlampSwitch,
     on_foot::Player,
     rivals::{Respected, Taken},
-    seeds::{Behaviour, ReadSeeds, Seeds},
+    seeds::{Behaviour, Seeds},
     street,
+    travel::{GoThere, MapStage, OnEachMap},
 };
 
 mod choosing;
 mod clients;
-mod coming;
+mod start;
 
 use choosing::{BikesNearby, choose, look_around, steer};
 pub use clients::Waving;
 use clients::{board, find_the_lanes, wait_somewhere_else};
-use coming::{clear, spawn};
+use start::{clear, measure_the_road, spawn};
 
 /// Distance to the player under which a rider has physics and makes choices, and distance over
 /// which they only slide along the street, in metres.
@@ -208,8 +209,8 @@ impl Plugin for RidersPlugin {
             .add_message::<Touched>()
             .add_message::<Taken>()
             .add_observer(touch)
-            .add_systems(PostStartup, (spawn, find_the_lanes))
-            .add_systems(OpenGame, (clear, spawn).chain().after(ReadSeeds))
+            .on_each_map(MapStage::After, || (measure_the_road, (spawn, find_the_lanes)).chain())
+            .add_systems(OpenGame, (clear, spawn).chain().after(GoThere))
             .add_systems(
                 FixedUpdate,
                 (

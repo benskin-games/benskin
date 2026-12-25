@@ -16,6 +16,7 @@ use crate::{
     daylight::{MORNING, NIGHT},
     parts::Damage,
     seeds::{Behaviour, Seeds},
+    travel::{MapStage, OnEachMap},
 };
 
 /// The seed of the first day of the standard game. The same seed always gives the same weather: a
@@ -161,7 +162,7 @@ impl Plugin for WeatherPlugin {
             .init_resource::<DaysBefore>()
             .init_resource::<Seeds>()
             .add_systems(PreStartup, start_the_day.run_if(not(resource_exists::<Day>)))
-            .add_systems(PostStartup, fill_puddles)
+            .on_each_map(MapStage::After, || fill_puddles)
             .add_systems(
                 FixedUpdate,
                 (pass_time, soak, fill_puddles, tire_clients).chain().before(bike::drive),
