@@ -44,6 +44,7 @@ use benskin::{
     riders_view::RidersViewPlugin,
     runaway_view::RunawayViewPlugin,
     strays::StraysPlugin,
+    street_people::StreetPeoplePlugin,
     theft::TheftPlugin,
     theft_view::TheftViewPlugin,
     town_view::TownViewPlugin,
@@ -85,7 +86,8 @@ fn bench() -> Result<AppExit, Box<dyn std::error::Error>> {
     let tier = take_tier(&mut args)?;
     let platform = take_platform(&mut args)?;
     let camera = take_camera(&mut args)?;
-    let has_picture = !take_no_picture(&mut args);
+    let has_picture = !take_flag(&mut args, "--no-picture");
+    let in_the_market = take_flag(&mut args, "--market");
     if tier.is_some() && !has_picture {
         return Err("--tier changes the picture, so it needs one".into());
     }
@@ -119,15 +121,21 @@ fn bench() -> Result<AppExit, Box<dyn std::error::Error>> {
             (DriverViewPlugin, FootDownViewPlugin),
             PassengerViewPlugin,
         ))
-        .add_plugins((KitViewPlugin, OnFootViewPlugin, PolesViewPlugin, TravelViewPlugin))
-        .add_plugins(YardsViewPlugin)
+        .add_plugins((
+            StreetPeoplePlugin,
+            KitViewPlugin,
+            OnFootViewPlugin,
+            PolesViewPlugin,
+            TravelViewPlugin,
+            YardsViewPlugin,
+        ))
         .insert_resource(camera.unwrap_or_default());
     } else {
         app.add_plugins((MinimalPlugins, LogPlugin::default(), TransformPlugin));
     }
     app.add_plugins((
         (SimulationPlugin, YardsPlugin),
-        RidePlugin::default(),
+        RidePlugin { in_the_market, ..default() },
         BenchPlugin::for_platform(options, platform.name())?,
     ))
     // With no picture too, so that the path of the ride stays the same.
@@ -223,10 +231,10 @@ fn take_camera(args: &mut Vec<String>) -> Result<Option<CameraMode>, &'static st
     take(args, "--camera", CameraMode::from_name, "--camera needs a camera, such as driver")
 }
 
-/// Takes `--no-picture` out of the command line, and says if it was there.
-fn take_no_picture(args: &mut Vec<String>) -> bool {
+/// Takes the option `name`, which has no value, out of the command line, and says if it was there.
+fn take_flag(args: &mut Vec<String>, name: &str) -> bool {
     let before = args.len();
-    args.retain(|arg| arg != "--no-picture");
+    args.retain(|arg| arg != name);
     args.len() < before
 }
 
@@ -306,9 +314,9 @@ mod tests {
     #[test]
     fn a_picture_is_drawn_unless_the_command_line_refuses_it() {
         let mut line = args("--seconds 5");
-        assert!(!take_no_picture(&mut line));
+        assert!(!take_flag(&mut line, "--no-picture"));
         let mut line = args("--no-picture --seconds 5");
-        assert!(take_no_picture(&mut line));
+        assert!(take_flag(&mut line, "--no-picture"));
         assert_eq!(line, args("--seconds 5"));
     }
 }
