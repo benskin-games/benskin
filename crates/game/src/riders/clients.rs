@@ -9,6 +9,7 @@ use crate::{
     ground::{Shape, Town},
     on_foot::Player,
     rivals::Taken,
+    seeds::{Behaviour, Seeds},
 };
 
 /// A client who waits further than this from the player gives up, in metres.
@@ -55,17 +56,18 @@ impl Waving {
         self.turn * u32::from(traffic.clients) + self.number
     }
 
-    pub(super) fn who(&self, traffic: &Traffic) -> Passenger {
-        Passenger::at_turn(traffic.seed, self.turn_of_all(traffic))
+    pub(super) fn who(&self, traffic: &Traffic, seed: u64) -> Passenger {
+        Passenger::at_turn(seed, self.turn_of_all(traffic))
     }
 
     pub(super) fn place(
         &self,
         traffic: &Traffic,
+        seed: u64,
         shape: &Shape,
         (far, near): (f32, f32),
     ) -> Transform {
-        let (x, along) = waiting_place(traffic.seed, self.turn_of_all(traffic), near - far);
+        let (x, along) = waiting_place(seed, self.turn_of_all(traffic), near - far);
         Self::stands(shape, (x, along + far))
     }
 
@@ -133,13 +135,14 @@ pub(super) fn find_the_lanes(mut commands: Commands, town: Res<Town>) {
 /// ride through the lanes. The player never sees them appear.
 pub(super) fn wait_somewhere_else(
     time: Res<Time>,
-    traffic: Res<Traffic>,
+    (traffic, seeds): (Res<Traffic>, Res<Seeds>),
     shape: Res<Shape>,
     road: Res<RidersRoad>,
     lanes: Res<Lanes>,
     player: Player<Without<Waving>>,
     mut clients: Query<WhoIsNext>,
 ) {
+    let seed = seeds.with(Behaviour::Clients, traffic.seed);
     let player = player.place();
     let road = road.now(player.translation.z);
     let driver = (player.translation.x, player.translation.z);
@@ -159,12 +162,14 @@ pub(super) fn wait_somewhere_else(
         let away = away + time.delta_secs();
         client.away = Some(away);
         let next = Waving { number: client.number, turn: client.turn + 1, away: None };
-        let beside_a_lane = lanes.0.near(driver, traffic.seed, next.turn_of_all(&traffic));
-        let there = beside_a_lane
-            .map_or_else(|| next.place(&traffic, &shape, road), |at| Waving::stands(&shape, at));
+        let beside_a_lane = lanes.0.near(driver, seed, next.turn_of_all(&traffic));
+        let there = beside_a_lane.map_or_else(
+            || next.place(&traffic, seed, &shape, road),
+            |at| Waving::stands(&shape, at),
+        );
         let seen = there.translation.distance(player.translation) < NOBODY_APPEARS;
         if away > NOBODY_WAITS && !seen {
-            *who = next.who(&traffic);
+            *who = next.who(&traffic, seed);
             *client = next;
             *place = there;
             visibility.set_if_neq(Visibility::Inherited);

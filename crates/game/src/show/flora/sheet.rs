@@ -16,6 +16,11 @@ const SQUARES: f32 = 8.0;
 /// The smallest copy of the picture still has this many texels for each square, so that two cells
 /// never mix.
 const SMALLEST_SQUARE: usize = 4;
+/// How much of a full cell stays free at each edge: half a texel of the smallest copy. With less, the
+/// chip mixes in the next cell, and an empty one cuts a hole across a trunk.
+pub(super) const MARGIN: f32 = 0.5 / SMALLEST_SQUARE as f32;
+/// The same for a cell whose edges are empty.
+const THIN_MARGIN: f32 = 0.012;
 /// Of a texel, what is less full than this does not show.
 pub(super) const CUT: f32 = 0.5;
 
@@ -126,6 +131,11 @@ impl Cell {
         }
     }
 
+    /// Whether it has no holes, so that nothing may show through it.
+    pub(super) fn is_full(self) -> bool {
+        matches!(self, Self::Mass | Self::Bark | Self::PaleBark | Self::PalmBark | Self::Stem)
+    }
+
     /// Its height, when its width is 1.
     pub(super) fn height(self) -> f32 {
         let [_, _, width, height] = self.squares();
@@ -134,10 +144,9 @@ impl Cell {
 
     /// The texture coordinates of a place in it: `across` from left to right, `up` from its foot.
     pub(crate) fn place(self, across: f32, up: f32) -> [f32; 2] {
-        // Half a texel of a small copy stays free at each edge.
-        const EDGE: f32 = 0.012;
         let [left, top, width, height] = self.squares();
-        let inside = |share: f32| EDGE + share * (1.0 - 2.0 * EDGE);
+        let edge = if self.is_full() { MARGIN } else { THIN_MARGIN };
+        let inside = |share: f32| edge + share * (1.0 - 2.0 * edge);
         let (x, y) = (left + width * inside(across), top + height * (1.0 - inside(up)));
         [x / SQUARES, y / SQUARES]
     }
@@ -205,6 +214,11 @@ impl Canvas {
     /// How many times as full its texels must be, to show as much as `share` of it. Without this, a
     /// tree would lose its leaves with the distance.
     fn keeps(&self, share: f32) -> f32 {
+        // The search looks for the least that is enough. Bark would end right at the cut, and the
+        // smallest mix with another cell would make a hole.
+        if share >= 1.0 {
+            return 1.0;
+        }
         let (mut low, mut high) = (0.5, 6.0);
         for _ in 0..10 {
             let middle = f32::midpoint(low, high);
@@ -269,4 +283,42 @@ fn bytes(canvas: &Canvas, times: f32) -> Vec<u8> {
     let byte = |share: f32| (share.clamp(0.0, 1.0) * 255.0).round() as u8;
     let texel = |&[red, green, blue, full]: &[f32; 4]| [red, green, blue, full * times].map(byte);
     canvas.texels.iter().flat_map(texel).collect()
+}
+
+#[cfg(test)]
+mod tests {
+    use super::*;
+
+    /// How full the picture is there in one of its copies, as the chip mixes it from four texels.
+    fn full_at(copy: &[u8], side: usize, [x, y]: [f32; 2]) -> f32 {
+        let at = Vec2::new(x, y) * side as f32 - 0.5;
+        let (low, share) = (at.floor(), at - at.floor());
+        let texel = |right: f32, down: f32| {
+            let last = side as f32 - 1.0;
+            let place = (low + Vec2::new(right, down)).clamp(Vec2::ZERO, Vec2::splat(last));
+            f32::from(copy[(place.y as usize * side + place.x as usize) * 4 + 3]) / 255.0
+        };
+        let row = |down: f32| texel(0.0, down).lerp(texel(1.0, down), share.x);
+        row(0.0).lerp(row(1.0), share.y)
+    }
+
+    #[test]
+    fn bark_has_no_hole_in_any_copy() {
+        const SIDE: usize = 256;
+        let image = picture(SIDE);
+        let data = image.data.unwrap();
+        let (mut from, mut side) = (0, SIDE);
+        for _ in 0..image.texture_descriptor.mip_level_count {
+            let copy = &data[from..from + side * side * 4];
+            for cell in Cell::ALL.into_iter().filter(|it| it.is_full()) {
+                for (across, up) in (0..=8).flat_map(|x| (0..=8).map(move |y| (x, y))) {
+                    let place = cell.place(across as f32 / 8.0, up as f32 / 8.0);
+                    let full = full_at(copy, side, place);
+                    assert!(full > 0.99, "{cell:?} at {across}, {up} of {side}: {full}");
+                }
+            }
+            (from, side) = (from + copy.len(), side / 2);
+        }
+        assert_eq!((from, side), (data.len(), SMALLEST_SQUARE * SQUARES as usize / 2));
+    }
 }

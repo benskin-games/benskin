@@ -8,7 +8,6 @@ use benskin_sim::{
     passenger::{Stage, Trip, plans_to_flee},
 };
 use bevy::prelude::*;
-use fastrand::Rng;
 
 use crate::{
     bike::{self, Bike},
@@ -21,6 +20,7 @@ use crate::{
     rivals::Taken,
     runaway::{self, Flees, Prices, Runner},
     second_client::{Asks, Seat},
+    seeds::{Behaviour, Seeds, dice_at},
     strangers::{Meeting, OnBoard},
     theft::StolenBike,
     travel::{MapStage, OnEachMap},
@@ -28,8 +28,6 @@ use crate::{
     weather::Day,
 };
 
-/// The same seed always gives the same clients.
-const SEED: u64 = 28;
 /// A client gets on from this far, in metres.
 pub(crate) const NEXT_TO: f32 = 4.0;
 /// A bike slower than this has stopped, in metres per second.
@@ -94,7 +92,8 @@ pub struct RidesPlugin;
 
 impl Plugin for RidesPlugin {
     fn build(&self, app: &mut App) {
-        app.add_message::<Taken>()
+        app.init_resource::<Seeds>()
+            .add_message::<Taken>()
             .on_each_map(MapStage::Before, || find_the_places)
             .add_systems(PostStartup, send_the_first_client.after(client::seat_first_client))
             .add_systems(
@@ -187,7 +186,7 @@ pub(crate) fn get_on(
     (mut seated, strangers): (Query<&mut Client>, Query<(), With<OnBoard>>),
     (runners, stolen): (Query<&Runner>, Query<&StolenBike>),
     mut waving: Query<WhoWaves, Without<Bike>>,
-    (mut day, mut rides, mut stood): (ResMut<Day>, Local<u64>, Local<f32>),
+    (seeds, mut day, mut rides, mut stood): (Res<Seeds>, ResMut<Day>, Local<u64>, Local<f32>),
 ) {
     let before = std::mem::take(&mut *stood);
     let (bike, place, velocity) = *bike;
@@ -218,7 +217,7 @@ pub(crate) fn get_on(
     taken.write(Taken { at: waited.translation, by: bike });
     waving.leaves(&mut visibility);
     *rides += 1;
-    let mut rng = Rng::with_seed(SEED ^ rides.wrapping_mul(0x9E37_79B9_7F4A_7C15));
+    let mut rng = dice_at(seeds.of(Behaviour::Rides), *rides);
     let roll = rng.f32();
     let mut client = commands.spawn((client::seated(who), Seat::after(on_board), ChildOf(bike)));
     let from = (place.translation.x, place.translation.z);

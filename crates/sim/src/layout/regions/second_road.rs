@@ -85,6 +85,12 @@ pub(super) const FIELDS: [Field; 1] = [Field {
     apart: 7.0,
 }];
 
+/// What people built at a spot of its own.
+pub(super) const STANDING: [Standing; 0] = [];
+
+/// Plants in rows.
+pub(super) const FIELDS: [Field; 0] = [];
+
 pub(super) fn plan() -> Plan {
     // The whole road is one lane: who lives beside it changes.
     let parts = [

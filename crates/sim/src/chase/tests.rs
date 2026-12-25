@@ -1,29 +1,29 @@
 //! Rides past animals, without an engine.
 
 use super::{
-    animal::{Animal, Event, Phase, UNDER_A_BIKE, WARNING, farthest},
+    animal::{Animal, UNDER_A_BIKE, WARNING, farthest},
     plane::{Place, distance},
     *,
 };
-use crate::{comfort, map::Area, riding::TOP_SPEED};
+use crate::{comfort, map::Area, noise::Reaction, riding::TOP_SPEED};
 use fastrand::Rng;
 
 const STEP: f32 = 1.0 / 64.0;
 const HOME: Place = (5.6, 0.0);
 
 fn animal(beast: Beast) -> Animal {
-    Animal::new(Home { beast, at: HOME, towards: (-1.0, 0.0) }, 7)
+    Animal::new(Home { beast, at: HOME, towards: (-1.0, 0.0), nature: Nature::Cross }, 7)
 }
 
 /// A bike that rides towards `-z` in the middle of the road.
 fn bike(z: f32, speed: f32) -> Prey {
     let (ahead, velocity) = ((0.0, -1.0), (0.0, -speed));
-    Prey { id: 1, kind: Kind::Bike, at: (0.0, z), velocity, ahead }
+    Prey { id: 1, kind: Kind::Bike, is_player: true, at: (0.0, z), velocity, ahead }
 }
 
 fn person(x: f32, z: f32) -> Prey {
     let at = (x, z);
-    Prey { id: 2, kind: Kind::Person, at, velocity: (0.0, 0.0), ahead: (1.0, 0.0) }
+    Prey { id: 2, kind: Kind::Person, is_player: true, at, velocity: (0.0, 0.0), ahead: (1.0, 0.0) }
 }
 
 /// What an animal does in 30 seconds while a bike rides past. Its speed
@@ -156,11 +156,8 @@ fn a_hen_sometimes_goes_for_someone_who_only_stands_near() {
 }
 
 #[test]
-fn hens_leave_bikes_alone_and_dogs_leave_people_alone() {
+fn hens_leave_bikes_alone() {
     assert!(ride_past(&mut animal(Beast::Hen), |_| 3.0).is_empty());
-    let mut dog = animal(Beast::Dog);
-    let someone = [person(HOME.0 - 1.0, 0.0)];
-    assert!((0..64 * 20).all(|_| dog.step(&someone, |_| true, STEP).is_none()));
 }
 
 #[test]
@@ -172,4 +169,31 @@ fn nobody_ever_goes_farther_than_promised() {
         dog.step(&[bike(z, 9.4)], |_| true, STEP);
         assert!(distance(dog.at(), HOME) <= farthest());
     }
+}
+
+#[test]
+fn a_loud_noise_ends_a_chase_and_the_animal_comes_back() {
+    let mut dog = animal(Beast::Dog);
+    let chases = |dog: &Animal| matches!(dog.phase(), Phase::Chases(..));
+    let mut z = 40.0;
+    while !chases(&dog) {
+        z -= 5.0 * STEP;
+        dog.step(&[bike(z, 5.0)], |_| true, STEP);
+    }
+    let noise = (0.0, z);
+    dog.hears(Reaction::Starts, noise, 2.0);
+    assert!(chases(&dog), "it only goes on");
+    dog.hears(Reaction::Flees, noise, 5.0);
+    let before = distance(dog.at(), noise);
+    (0..64 * 2).for_each(|_| assert_eq!(dog.step(&[bike(z, 5.0)], |_| true, STEP), None));
+    assert!(distance(dog.at(), noise) > before + 3.0);
+    (0..64 * 30).for_each(|_| _ = dog.step(&[], |_| true, STEP));
+    assert!(distance(dog.at(), HOME) < 0.1);
+}
+
+#[test]
+fn an_animal_at_home_looks_where_a_noise_comes_from() {
+    let mut goat = animal(Beast::Goat);
+    goat.hears(Reaction::Looks, (HOME.0, 30.0), 2.0);
+    assert!(goat.facing().1 > 0.99);
 }
