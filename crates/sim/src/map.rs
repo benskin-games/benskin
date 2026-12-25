@@ -28,6 +28,7 @@ mod street;
 mod ways;
 
 pub use area::{Area, Lot};
+pub(crate) use beside::{BEHIND_GOODS, GOODS};
 pub use building::{Building, BuildingKind};
 pub use bump::{BumpKind, Pit, SpeedBump};
 pub use hill::Hill;
