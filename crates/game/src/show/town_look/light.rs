@@ -82,6 +82,17 @@ impl Look {
             // Its board, its open front and its roof tell a shop from a house.
             Self::Building(BuildingKind::Shop | BuildingKind::Bar, _) => [230, 18],
             Self::Building(BuildingKind::Callbox | BuildingKind::Stall, _) => [110, 16],
+            // Openwork, posts and rails are small parts, and they are what one knows each of them by.
+            Self::Building(
+                BuildingKind::RailwayStation
+                | BuildingKind::GoodsShed
+                | BuildingKind::CoveredMarket
+                | BuildingKind::TownHall
+                | BuildingKind::ParadeStand,
+                _,
+            ) => [400, 60],
+            Self::Building(BuildingKind::MarketGate | BuildingKind::LeleMonument, _) => [320, 60],
+            Self::Building(BuildingKind::OldWagon, _) => [260, 40],
             Self::Building(..) if self.is_small() => [220, 16],
             // The letters are the smallest parts, and a sign without them says nothing.
             Self::Object(ObjectKind::Sign(_)) => [340, 16],
