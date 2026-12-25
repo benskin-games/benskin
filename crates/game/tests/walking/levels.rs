@@ -8,9 +8,9 @@ fn settle(app: &mut App) {
 }
 
 /// The game that has this quality from its start, so no model waits for the file of another level.
-fn loaded_on_a_phone(tier: Quality) -> App {
+fn loaded_from_the_start(level: QualityChoice) -> App {
     let mut app = game("assets");
-    app.insert_resource(on_a_phone(tier));
+    app.insert_resource(level);
     with_models(app)
 }
 
@@ -51,8 +51,8 @@ pub fn triangles(app: &mut App, who: Who) -> Vec<usize> {
 
 #[test]
 fn the_lowest_tier_draws_lighter_zebus_and_a_lighter_pusher() {
-    // The level in the middle draws light copies far away.
-    let mut app = loaded_on_a_phone(Quality::High);
+    // The levels in the middle draw light copies far away.
+    let mut app = loaded_from_the_start(at_the_best());
     let full = [Who::Zebu, Who::Handcart].map(|who| triangles(&mut app, who));
     assert_eq!(full[0].len(), 4);
     app.insert_resource(on_a_phone(Quality::Low));
@@ -72,7 +72,7 @@ fn the_lowest_tier_draws_lighter_zebus_and_a_lighter_pusher() {
     assert!(is_painted(&mut app, Model::Handcart));
 
     // The best tier brings the full models back.
-    app.insert_resource(on_a_phone(Quality::High));
+    app.insert_resource(at_the_best());
     let start = Instant::now();
     while [Who::Zebu, Who::Handcart].map(|who| triangles(&mut app, who)) != full {
         assert!(start.elapsed() < LONGEST_LOAD, "a full model never came back");
@@ -85,7 +85,7 @@ fn the_lowest_tier_draws_lighter_zebus_and_a_lighter_pusher() {
 /// The handcart stands 45 m away.
 #[test]
 fn the_middle_tier_draws_whoever_is_far_away_with_fewer_triangles() {
-    let mut app = loaded_on_a_phone(Quality::High);
+    let mut app = loaded_from_the_start(at_the_best());
     app.insert_resource(on_a_phone(Quality::Medium));
     let start = Instant::now();
     // The light copies of the cart and of the man who pushes it.

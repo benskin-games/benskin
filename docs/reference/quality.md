@@ -139,8 +139,12 @@ model. The goods that hold them show the whole model up to 12 m on Medium, 20 m 
 on Full. The pitches of a market do so up to 9 m on Medium. Farther away, a plain body with a heap stands in for each crate and basket.
 
 People, animals, the handcart, the police car and the bikes of other riders also have a light copy.
-Least and Light always show it. Medium shows it more than 20 m from the camera, and Strong and Full
-never do.
+Least and Light always show it. Medium shows it more than 20 m from the camera, Strong more than
+40 m, and Full never does.
+
+Farther away still, people and animals keep only about half of the triangles of their light copy. The
+game joins the points that lie within about 6 cm. This starts at 14 m on Least and Light, at 22 m on
+Medium and at 70 m on Strong.
 
 The road looks the same from far as from near, up to this distance. Farther away, it has its colours and its
 paint, but no ruts and no holes.
