@@ -13,7 +13,7 @@ use crate::{
 };
 
 mod area;
-mod beside;
+pub(crate) mod beside;
 mod building;
 mod bump;
 mod hill;
