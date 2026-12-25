@@ -10,7 +10,7 @@ use super::{
     ground_mesh::{NEAR, far_mesh, level_mesh, piece_meshes, yards_mesh},
 };
 use crate::{
-    ground::{Ground, Shape, Stretch, Town, Yards, blocks},
+    ground::{Ground, Shape, Stretch, Town, Yards},
     mirror::{Eye, not_mirrored},
     work::Work,
 };
@@ -113,9 +113,9 @@ type Part = (i32, i32);
 #[derive(Component)]
 pub(super) struct FarGround(Part);
 
-/// The side of a part of the map, in metres: about a neighbourhood. The camera leaves out the parts
+/// The side of a part of the map, in metres: about four neighbourhoods. The camera leaves out the parts
 /// that it does not see.
-const FAR_PART: f32 = 340.0;
+const FAR_PART: f32 = 680.0;
 
 /// Shows the far look of a stretch until all its pieces are dressed. The mesh is only made again
 /// when that changes: it has few triangles.
@@ -150,7 +150,7 @@ pub(super) fn join_the_far_look(
         let mut level: Vec<_> =
             of(false).flat_map(|(_, it, _)| it.pieces.iter().map(|piece| piece.middle)).collect();
         level.sort_by(|one, other| one.1.total_cmp(&other.1).then(one.0.total_cmp(&other.0)));
-        let level = blocks(&level).into_iter().map(|block| level_mesh(&shape.0, &block));
+        let level = (!level.is_empty()).then(|| level_mesh(&shape.0, &level));
         let joined =
             of(true).map(|(.., look)| look.hanging.clone()).chain(level).reduce(|mut all, look| {
                 // All of them have the same attributes, so merging them cannot fail.

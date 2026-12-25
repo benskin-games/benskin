@@ -11,6 +11,7 @@ use bevy::{
 
 use crate::{
     finish::Finished,
+    flora::Leafy,
     mirror::{Mirror, only_mirrored},
 };
 
@@ -53,7 +54,8 @@ pub(crate) fn make(
             let mut copy = simpler.clone_and_spawn_with_opt_in(|cloner| {
                 cloner
                     .allow::<(Mesh3d, Transform, ChildOf)>()
-                    .allow::<(MeshMaterial3d<StandardMaterial>, MeshMaterial3d<Finished>)>();
+                    .allow::<(MeshMaterial3d<StandardMaterial>, MeshMaterial3d<Finished>)>()
+                    .allow::<MeshMaterial3d<Leafy>>();
             });
             copy.insert((
                 Name::new("Copy in the water"),
