@@ -42,6 +42,11 @@ pub(super) struct Start {
     pub(super) towards: Vec2,
 }
 
+impl Start {
+    /// In front of the first puddle that never dries out, at `z = -48`.
+    pub(super) const PUDDLE: Self = Self { at: Vec2::new(1.0, -40.0), towards: Vec2::NEG_Y };
+}
+
 impl Default for Start {
     fn default() -> Self {
         Self { at: Vec2::ZERO, towards: Vec2::NEG_Y }
