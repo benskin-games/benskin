@@ -8,6 +8,8 @@ use crate::{
     passenger::RIDE_LENGTH,
 };
 
+mod strangers;
+
 /// The shortest and the longest ride that a client asks for, along the streets, in metres.
 const SHORTEST: f32 = 90.0;
 const LONGEST: f32 = 160.0;
@@ -23,6 +25,8 @@ pub struct Destinations {
     /// How far each stop is from each other one along the streets, in metres.
     ways: Vec<Vec<f32>>,
     fronts: Vec<Beside>,
+    /// The lit crossroads.
+    lit: Vec<Beside>,
 }
 
 /// A place beside a street.
@@ -41,10 +45,12 @@ impl Destinations {
     pub fn of(map: &Map) -> Self {
         let stops = map.stops();
         let ways = ways(map, &stops);
-        let mut places = Self { streets: map.streets.clone(), stops, ways, fronts: Vec::new() };
+        let (streets, fronts, lit) = (map.streets.clone(), Vec::new(), Vec::new());
+        let mut places = Self { streets, stops, ways, fronts, lit };
         let buildings = map.buildings().into_iter().filter(|it| has_a_door(it.kind));
         let fronts = buildings.filter_map(|it| front(map, it.area.middle()));
         places.fronts = fronts.map(|at| places.beside(at)).collect();
+        places.lit = map.lit.iter().map(|&at| places.beside(at)).collect();
         places
     }
 
