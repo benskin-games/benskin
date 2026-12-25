@@ -89,8 +89,8 @@ See [#50](https://github.com/benskin-games/benskin/issues/50).
 
 ## The privacy page
 
-The text is in `web/privacy.html`, in French and English. A merge puts it at
-<https://benskin-games.github.io/benskin/privacy.html> with the next browser version.
+The text is in `site/privacy.html`, in French and English. A merge puts it at
+<https://benskin-games.github.io/benskin/privacy.html>.
 Stephane Segning chose the publisher's name, Benskin Games, and the contact address on 2026-12-24. The name must match the store accounts.
 
 What the code does today:
@@ -98,7 +98,7 @@ What the code does today:
 | Version | Leaves the device | Stays on the device |
 |---|---|---|
 | Android | Nothing: no network permission | Settings, and the streets found on the map |
-| Browser | The request for the page. GitHub logs the IP address | Settings, and the streets found on the map |
+| The download page | The request for the page, and one to GitHub for the newest version. GitHub logs the IP address | Nothing |
 | Computer, from GitHub | A request to GitHub for updates, every six hours | Settings, and the streets found on the map |
 | Steam and other stores | Nothing from the game. The updater is off | Settings, and the streets found on the map |
 
