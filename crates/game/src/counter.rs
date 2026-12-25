@@ -16,8 +16,9 @@ use crate::{
     bike::{Bike, Fitted},
     busy::Paid,
     client::Client,
+    ground::Town,
     on_foot::OnFoot,
-    parts::{Damage, WORKSHOP},
+    parts::Damage,
     purse::{self, Purse, Stop},
     runaway::Prices,
     theft::Lent,
@@ -127,12 +128,13 @@ impl Plugin for CounterPlugin {
 }
 
 fn stop_there(
-    time: Res<Time>,
+    (time, town): (Res<Time>, Res<Town>),
     walker: Option<Single<(&Transform, &LinearVelocity), With<OnFoot>>>,
     mut stop: Local<Stop>,
     mut there: MessageWriter<AtTheCounter>,
 ) {
-    if stop.is_served(walker.map(|walker| *walker), WORKSHOP, time.delta_secs()) {
+    let Some(workshop) = town.0.workshop else { return };
+    if stop.is_served(walker.map(|walker| *walker), workshop.into(), time.delta_secs()) {
         there.write(AtTheCounter);
     }
 }

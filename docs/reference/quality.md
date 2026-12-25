@@ -141,8 +141,8 @@ show no stones beside the roads.
 | Strong | 70 m |
 | Full | 90 m |
 
-On Least and Light, a part of the map whose middle is more than 185 m away shows no buildings: the
-close rows of houses hide most of it. Bushes
+On Least and Light, a part of the map shows no buildings when its middle is more than 185 m away. The
+rows of houses hide most of it. Bushes
 show up to 90 m on Least and up to 110 m on Light. A vehicle shows a light copy up to 30 m on Least
 and up to 40 m on Light, and plain boxes farther away.
 

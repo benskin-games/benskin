@@ -136,6 +136,16 @@ A `Gate` is the end of a road, with the map behind it. A rider who comes closer 
 leaves. They come in at the gate of the other map that leads back, 25 metres inside and looking into
 the map.
 
+`crates/game/src/play/travel.rs` changes the map while the picture is dark. Everything with a
+`Transform` leaves with the old map, unless it has the component `Stays`. Then the systems that build a
+map run again. So add such a system with `on_each_map`, and never only to `Startup`. A gate does not
+take a player who has a client on the bike, runs after someone, or stands at a police check.
+
+A saved game goes on in the town where the bike slept. The driver's room, where the bike is safe for
+free, is in the large town only.
+
+To look at a map, start the game on it with its key: `BENSKIN_MAP=mountain-town just play`.
+
 ### Rules for a map
 
 The tests of `region.rs` check each of these for every map:
