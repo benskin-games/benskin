@@ -17,7 +17,7 @@ use crate::{
 pub struct Stirs {
     /// The place on the map, along `x` and `z`.
     pub at: Vec2,
-    /// How hard, from 0 to 1: about 0.15 for a muzzle that drinks, 0.35 for a foot, and 0.9 for a
+    /// How hard, from 0 to 1: about 0.15 for a muzzle that drinks, 0.5 for a foot, and 0.9 for a
     /// pig that rolls.
     pub strength: f32,
 }
@@ -30,6 +30,13 @@ pub struct Wades {
     pub strength: f32,
     /// From one step to the next, in metres.
     pub stride: f32,
+}
+
+impl Wades {
+    /// Someone who walks.
+    pub const PERSON: Self = Self { strength: 0.5, stride: 0.5 };
+    /// Someone who runs: longer steps, and harder ones.
+    pub const RUNNER: Self = Self { strength: 0.65, stride: 0.8 };
 }
 
 /// The last step of someone who walks.
@@ -177,6 +184,7 @@ mod tests {
     use bevy::ecs::system::RunSystemOnce;
 
     use super::*;
+    use crate::{hazard::Goat, on_foot::OnFoot};
 
     #[test]
     fn a_puddle_covers_its_oval_and_no_corner() {
@@ -201,11 +209,10 @@ mod tests {
     }
 
     /// The steps of someone who is at each of these places in turn.
-    fn steps(places: &[f32]) -> Vec<Stirs> {
+    fn steps(who: impl Bundle, places: &[f32]) -> Vec<Stirs> {
         let mut world = World::new();
         world.init_resource::<Messages<Stirs>>();
-        let wades = Wades { strength: 0.35, stride: 0.5 };
-        let walker = world.spawn((wades, Transform::default())).id();
+        let walker = world.spawn((who, Transform::default())).id();
         for &z in places {
             world.get_mut::<Transform>(walker).unwrap().translation.z = z;
             world.run_system_once(walk).unwrap();
@@ -215,14 +222,20 @@ mod tests {
 
     #[test]
     fn a_walker_puts_one_foot_after_the_other() {
-        let steps = steps(&[0.0, 0.3, 0.6, 0.9, 1.2, 1.2]);
+        let steps = steps(Wades::PERSON, &[0.0, 0.3, 0.6, 0.9, 1.2, 1.2]);
         assert_eq!(steps.len(), 2, "{steps:?}");
         assert!(steps[0].at.x * steps[1].at.x < 0.0, "{steps:?}");
     }
 
     #[test]
+    fn the_driver_and_a_goat_stir_the_water_with_their_feet() {
+        assert!(!steps(OnFoot { view: 0.0 }, &[0.0, 0.6]).is_empty());
+        assert!(!steps(Goat, &[0.0, 0.6]).is_empty());
+    }
+
+    #[test]
     fn who_is_put_somewhere_else_leaves_no_steps_on_the_way() {
-        assert!(steps(&[0.0, 60.0]).is_empty());
+        assert!(steps(Wades::PERSON, &[0.0, 60.0]).is_empty());
     }
 
     #[test]

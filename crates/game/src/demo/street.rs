@@ -115,8 +115,12 @@ fn beside_an_owner() -> Option<Start> {
 }
 
 fn crosses(app: &mut App, kind: Kind) {
+    crosses_at(app, kind, AHEAD);
+}
+
+pub(super) fn crosses_at(app: &mut App, kind: Kind, z: f32) {
     let waits = move |mut commands: Commands, shape: Res<Shape>| {
-        add_party(&mut commands, &shape, kind, SEED, AHEAD);
+        add_party(&mut commands, &shape, kind, SEED, z);
     };
     app.add_systems(Stage, waits.in_set(AfterTheScene));
 }
