@@ -9,6 +9,9 @@ bandit-cap-disguised.glb          8bd2155094002628902d2b094d4a20865ab7fa44  CC-B
 bandit-cap-revealed-light.glb     8bd2155094002628902d2b094d4a20865ab7fa44  CC-BY-4.0  b9d95e528b016f7810af3c05ad0f333cacb06810c32583a7c2e2347df504c473
 bandit-cap-revealed-small.png     8bd2155094002628902d2b094d4a20865ab7fa44  CC-BY-4.0  b7e885e2089691a996e707aee2aaec5ae63634db4f15d72fedc8774b4a670e50
 bandit-cap-revealed.glb           8bd2155094002628902d2b094d4a20865ab7fa44  CC-BY-4.0  d546ed85e88c84fefe8536f54b2e216c70d8cfe3dfdf04af48c686cc490bfc49
+bandit-shirt-disguised-light.glb  8bd2155094002628902d2b094d4a20865ab7fa44  CC-BY-4.0  00eb0dd4f3939163bf4d60faebab25e6c4c6d08647c529b8b31fc77f36d7f2d2
+bandit-shirt-disguised-small.png  8bd2155094002628902d2b094d4a20865ab7fa44  CC-BY-4.0  1a8f095eca126363c70489d1edc10de433cb727a6e9f3267709fed6a6faf8605
+bandit-shirt-disguised.glb        8bd2155094002628902d2b094d4a20865ab7fa44  CC-BY-4.0  4d7c718734f1a900454ce444e97a37b684ddda162e78b4a6a7e1090d4822c20e
 bike-broken.glb                   91315c775c63570b19370fce6be5e3f692ead085  CC-BY-4.0  847e4b520b72da1026f0c4f74e1916093c21f44990647578050e0ed99e90ee89
 bike-luxury.glb                     8b1d0345f1fa88724aca708f1cf62316d4deb430  CC-BY-4.0  466c272d480afc97fb64bfde85ac721eafec6487411914aff392d220b22ae843
 bike-owner-light.glb                7241a934e59ba2d324aed3f5b8ab702323e3f65f  CC-BY-4.0  ecc6fbf806b26352a264ac862d7f4bcc9bb857efb4d79308320f4161cc7e516a
@@ -229,6 +232,8 @@ prop-goods-greens-light.glb         b5f20779446f7f216ab7ff151dcd4ece756b38cc  CC
 prop-goods-greens.glb               b5f20779446f7f216ab7ff151dcd4ece756b38cc  CC-BY-4.0  e0e51292489aaa5e0019b30337d672d73e968e74ca5efd56fea6fcc33237bcf4
 prop-goods-onions-light.glb         b5f20779446f7f216ab7ff151dcd4ece756b38cc  CC-BY-4.0  835b7acbedd671755e7edea895ed35a3d546e6e6423d81a41837a7572387f176
 prop-goods-onions.glb               b5f20779446f7f216ab7ff151dcd4ece756b38cc  CC-BY-4.0  0a4206fa39f71bd4619f6abd49bf1557eb20493d43dafd69cbf02d8407741f29
+prop-goods-peanuts-light.glb        798055583731563b9bffb2ab20f6e6160bd97efa  CC-BY-4.0  e045a39b32e820bd094691c8bdedb1e37873ce7c630bb4775c522ea388956339
+prop-goods-peanuts.glb              798055583731563b9bffb2ab20f6e6160bd97efa  CC-BY-4.0  063e8e3285668b4305722da69e227f44a2c28f0bc2d0a2adb77344d45e98c78b
 prop-goods-pineapples-light.glb     b5f20779446f7f216ab7ff151dcd4ece756b38cc  CC-BY-4.0  1bbf0699ffd7abac4e8ca8ee75c36534efde8c27f3b270b37bddff00d23d2605
 prop-goods-pineapples.glb           b5f20779446f7f216ab7ff151dcd4ece756b38cc  CC-BY-4.0  bb8acaf8973fdf190ac9ba1533a75144ef8fb3f5b13b9b4bb528de8f9a9e1ff0
 prop-goods-plantains-light.glb      b5f20779446f7f216ab7ff151dcd4ece756b38cc  CC-BY-4.0  ed8e616e7c80e25065a71485c4c78e653c2b57b93842c9e60acebc9514e88e59

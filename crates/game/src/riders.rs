@@ -19,6 +19,7 @@ use crate::{
     hazard,
     headlamp::HeadlampSwitch,
     on_foot::Player,
+    rivals::{Respected, Taken},
     street,
 };
 
@@ -108,7 +109,6 @@ pub struct Touched {
 
 /// Someone else on a moto-taxi.
 #[derive(Component)]
-#[require(HeadlampSwitch)]
 pub struct OtherRider {
     rider: Rider,
     choice: Choice,
@@ -121,6 +121,16 @@ pub struct OtherRider {
     crossings: u32,
     /// Whether the client that this rider stopped for already left the side of the street.
     boarded: bool,
+}
+
+/// Which bike someone rides, who sits on it, and what it carries. It never changes.
+#[derive(Component, Debug, Clone, Copy, PartialEq, Eq)]
+#[require(HeadlampSwitch)]
+pub struct TaxiLook {
+    /// Decides the rider and the colour of the bike.
+    pub number: u32,
+    /// What it carries.
+    pub manner: Manner,
 }
 
 impl OtherRider {
@@ -187,7 +197,9 @@ impl Plugin for RidersPlugin {
             .init_resource::<RidersRoad>()
             .init_resource::<BikesNearby>()
             .init_resource::<Town>()
+            .init_resource::<Respected>()
             .add_message::<Touched>()
+            .add_message::<Taken>()
             .add_observer(touch)
             .add_systems(PostStartup, (spawn, find_the_lanes))
             .add_systems(
@@ -240,9 +252,10 @@ fn moto_taxi(shape: &Shape, rider: OtherRider, z: f32) -> impl Bundle {
     let place = rider.start(shape, z);
     let velocity = LinearVelocity(bike::heading(&place) * rider.choice.speed);
     let collider = collider(rider.manner());
+    let look = TaxiLook { number: rider.number, manner: rider.manner() };
     (
         Name::new("Other rider"),
-        rider,
+        (rider, look),
         Asked::default(),
         bike::motorbike(place, collider),
         velocity,
