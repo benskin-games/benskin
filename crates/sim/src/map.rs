@@ -13,10 +13,11 @@ use crate::{
 };
 
 mod area;
-mod beside;
+pub(crate) mod beside;
 mod building;
 mod bump;
 mod hill;
+mod known;
 mod lamp;
 mod landmark;
 mod life;
@@ -88,6 +89,16 @@ pub enum PlaceKind {
     SmallMarket,
     /// Where people sell pigs, goats and zebus.
     CattleMarket,
+    /// The large hospital, with the schools behind it.
+    Hospital,
+    /// A mosque between tailors and lanes that bend.
+    MosqueQuarter,
+    /// Containers, trucks and the customs, beside the sea.
+    Port,
+    /// A hill that people cut away for its stones and sand.
+    Quarry,
+    /// Wrecks, and mechanics who sell their parts.
+    Scrapyards,
     /// Where the road to the other towns leaves the map.
     Toll,
 }
@@ -151,14 +162,14 @@ pub struct Map {
     pub bumps: Vec<SpeedBump>,
     /// The ways between two streets that are not streets, through yards and a veranda.
     pub shortcuts: Vec<Shortcut>,
+    /// The rivers, the sea and the bridges.
+    pub waters: Waters,
     /// Where a road goes on to another map.
     pub gates: Vec<Gate>,
     /// Where a driver deposits money, if anywhere. It looks towards the lowest `x`.
     pub kiosk: Option<(f32, f32)>,
     /// Where a driver repairs the bike, if anywhere. It looks towards the highest `x`.
     pub workshop: Option<(f32, f32)>,
-    /// The rivers, the sea and the bridges.
-    pub waters: Waters,
     /// The hills. Without any, the ground is level apart from its bumps.
     pub hills: Vec<Hill>,
 }
@@ -232,10 +243,10 @@ impl Map {
                 laid(760.0, -590.0, false),
             ],
             shortcuts: Vec::new(),
+            waters,
             gates: vec![layout::gate()],
             kiosk: Some(KIOSK),
             workshop: Some(WORKSHOP),
-            waters,
             hills: Vec::new(),
         };
         // They go where the houses leave room.
@@ -248,6 +259,14 @@ impl Map {
     #[must_use]
     pub fn power_lines(&self) -> &'static [&'static [(f32, f32)]] {
         if self.region == Region::LargeTown { layout::power_lines() } else { &[] }
+    }
+
+    /// The two ends of the main street along `z`, the lowest one first. It always lies at `x` 0.
+    #[must_use]
+    pub fn main_street(&self) -> Option<(f32, f32)> {
+        let main = self.streets.iter().filter(|street| street.main);
+        main.map(|it| (it.from.1.min(it.to.1), it.from.1.max(it.to.1)))
+            .reduce(|one, other| (one.0.min(other.0), one.1.max(other.1)))
     }
 
     /// Every place where people sell goods or animals. A client with a load can wait there.

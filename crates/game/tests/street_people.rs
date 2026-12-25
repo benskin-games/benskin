@@ -2,11 +2,13 @@
 
 use std::time::{Duration, Instant};
 
-use avian3d::prelude::{LinearVelocity, TransformInterpolation};
+use avian3d::prelude::{LinearVelocity, RigidBody, TransformInterpolation};
 use benskin::{
     SimulationPlugin,
     bike::Bike,
     busy::Paid,
+    bystanders::{Astray, Bystander},
+    floored::Floored,
     ground::Town,
     parts::{Damage, WORKSHOP},
     street_people::{StreetPeoplePlugin, Worker},
@@ -15,7 +17,8 @@ use benskin::{
     weather::Day,
 };
 use benskin_sim::{
-    map::BuildingKind,
+    clutter::clutter,
+    map::{BuildingKind, Lot},
     parts::{Broken, Part},
 };
 use bevy::{
@@ -76,13 +79,16 @@ fn wait(app: &mut App, seconds: f32) {
     }
 }
 
-/// Everyone at work, and where they stand.
+/// Everyone at work, and where they stand. Some who shop have the model of a seller.
 fn workers(app: &mut App) -> Vec<(Worker, Vec3)> {
     let world = app.world_mut();
-    let mut models = world.query::<(&Model, &GlobalTransform)>();
+    let mut models = world.query::<(&Model, &GlobalTransform, &ChildOf)>();
+    let is_at_work =
+        |body: Entity| world.get::<Name>(body).is_some_and(|name| name.as_str() == "Street worker");
     models
         .iter(world)
-        .filter_map(|(model, place)| match model {
+        .filter(|(.., body)| is_at_work(body.parent()))
+        .filter_map(|(model, place, _)| match model {
             Model::Worker(who) => Some((*who, place.translation())),
             _ => None,
         })
@@ -115,6 +121,158 @@ fn a_seller_stands_behind_the_goods_and_goes_when_the_player_is_far() {
     put_the_bike(&mut app, stall + Vec2::splat(400.0));
     wait(&mut app, 1.0);
     assert!(workers(&mut app).iter().all(|it| it.1.xz().distance(stall) > 100.0));
+}
+
+#[test]
+fn a_market_is_full_of_people_and_nobody_stands_in_the_goods_or_in_someone_else() {
+    let mut app = town(11.0, Vec2::new(-60.0, 90.0));
+    let map = &app.world().resource::<Town>().0;
+    let goods = clutter(map).into_iter().map(|it| it.area);
+    let taken: Vec<_> = goods.chain(map.buildings().iter().map(|it| it.area)).collect();
+    wait(&mut app, 1.0);
+    let mut moved = 0;
+    let mut before = shoppers(&mut app);
+    for _ in 0..20 {
+        wait(&mut app, 1.0);
+        let people = shoppers(&mut app);
+        assert!(people.len() >= 10, "only {} people shop here", people.len());
+        // Some sellers have a place between their own goods.
+        let is_in = |at: &&Vec2| taken.iter().any(|it| it.contains(at.x, at.y));
+        assert_eq!(people.iter().find(is_in), None, "someone stands in something");
+        let sellers = workers(&mut app).into_iter().map(|it| it.1.xz());
+        let all: Vec<Vec2> = people.iter().copied().chain(sellers).collect();
+        for (number, at) in all.iter().enumerate() {
+            let near = all[..number].iter().map(|it| it.distance(*at)).fold(f32::MAX, f32::min);
+            assert!(near > 0.5, "two people share {at}");
+        }
+        moved += people.iter().filter(|at| !before.contains(at)).count();
+        before = people;
+    }
+    assert!(moved > 20, "nobody goes from heap to heap");
+    let day = app.world().resource::<Day>().clone().at_hour(21.7);
+    app.insert_resource(day);
+    put_the_bike(&mut app, Vec2::new(0.0, -400.0));
+    wait(&mut app, 1.0);
+    assert_eq!(shoppers(&mut app), [], "they shop where nobody sells");
+    put_the_bike(&mut app, Vec2::new(-60.0, 90.0));
+    wait(&mut app, 1.0);
+    let people = shoppers(&mut app).len();
+    assert!(people < 5, "{people} people shop at night");
+}
+
+/// Everyone on foot whom a bike can knock over, or not, and where they stand.
+fn bystanders(app: &mut App, can_fall: bool) -> Vec<(Entity, Transform)> {
+    let world = app.world_mut();
+    let mut people = world.query::<(Entity, &Bystander, &Name, &Transform)>();
+    let people = people.iter(world).filter(|it| it.1.can_fall == can_fall);
+    people.filter(|it| it.2.as_str() == "Shopper").map(|it| (it.0, *it.3)).collect()
+}
+
+/// The bike comes at this person from the middle of the street, 8 m away.
+fn ride_at(app: &mut App, who: Transform, speed: f32, each: &mut impl FnMut(&mut App)) {
+    let at = who.translation.xz();
+    let start = at + (who.rotation * Vec3::new(-7.5, 0.0, -2.4)).xz();
+    let way = (at - start).normalize() * speed;
+    put_the_bike(app, start);
+    for _ in 0..(12.0 / speed * 64.0) as u32 {
+        let world = app.world_mut();
+        let mut bikes = world.query_filtered::<(&mut Transform, &mut LinearVelocity), With<Bike>>();
+        for (mut place, mut velocity) in bikes.iter_mut(world) {
+            velocity.0 = Vec3::new(way.x, 0.0, way.y);
+            // The wheels only roll ahead.
+            place.look_to(velocity.0, Vec3::Y);
+        }
+        app.update();
+        each(app);
+    }
+    put_the_bike(app, start);
+}
+
+#[test]
+fn a_fast_bike_knocks_shoppers_over_and_they_go_back_to_the_goods() {
+    let mut app = town(11.0, Vec2::new(-60.0, 90.0));
+    let map = &app.world().resource::<Town>().0;
+    let goods = clutter(map).into_iter().map(|it| it.area);
+    let taken: Vec<_> = goods.chain(map.buildings().iter().map(|it| it.area)).collect();
+    wait(&mut app, 1.0);
+    let mut fell = 0;
+    for (who, place) in bystanders(&mut app, true).into_iter().take(3) {
+        let mut falls = false;
+        ride_at(&mut app, place, 14.0, &mut |app| {
+            falls |= app.world().get::<Floored>(who).is_some()
+        });
+        if !falls {
+            continue;
+        }
+        fell += 1;
+        wait(&mut app, 4.0);
+        assert!(app.world().get::<Floored>(who).is_some(), "nobody gets up at once");
+        let at = app.world().get::<Transform>(who).unwrap().translation.xz();
+        // The bike also throws goods out of the way.
+        let world = app.world_mut();
+        let mut solids = world.query_filtered::<&Transform, With<RigidBody>>();
+        let solids: Vec<Vec2> = solids.iter(world).map(|it| it.translation.xz()).collect();
+        let stands = |it: &&Lot| solids.iter().any(|at| at.distance(it.middle().into()) < 0.1);
+        assert!(taken.iter().filter(stands).count() > 10, "no goods stand there");
+        let inside = taken.iter().filter(stands).any(|it| it.contains(at.x, at.y));
+        assert!(!inside, "they lie in something at {at}");
+        wait(&mut app, 14.0);
+        assert!(app.world().get::<Astray>(who).is_none(), "they do not go back");
+    }
+    assert!(fell >= 2, "only {fell} fell");
+}
+
+#[test]
+fn a_child_jumps_clear_of_a_fast_bike() {
+    let mut app = town(11.0, Vec2::new(-60.0, 90.0));
+    wait(&mut app, 1.0);
+    let children = bystanders(&mut app, false);
+    assert!(!children.is_empty(), "no child shops here");
+    let mut jumped = 0;
+    for (who, place) in children.into_iter().take(4) {
+        let (mut left, mut nearest) = (false, f32::MAX);
+        ride_at(&mut app, place, 14.0, &mut |app| {
+            let world = app.world_mut();
+            let mut bikes = world.query_filtered::<&Transform, With<Bike>>();
+            let bike = bikes.single(world).unwrap().translation.xz();
+            // Those far behind the player go home.
+            let Ok(person) = world.get_entity(who) else { return };
+            assert!(!person.contains::<Floored>(), "a child falls");
+            left |= person.contains::<Astray>();
+            nearest =
+                nearest.min(person.get::<Transform>().unwrap().translation.xz().distance(bike));
+        });
+        assert!(!left || nearest > 0.55, "the bike comes to {nearest} m from a child");
+        jumped += usize::from(left);
+    }
+    assert!(jumped > 0, "no child jumps");
+}
+
+#[test]
+fn nobody_goes_back_into_a_bike_that_stands_in_their_place() {
+    let mut app = town(11.0, Vec2::new(-60.0, 90.0));
+    wait(&mut app, 1.0);
+    let (who, place) = bystanders(&mut app, true)[0];
+    ride_at(&mut app, place, 5.0, &mut |_| {});
+    let home = place.translation.xz();
+    put_the_bike(&mut app, home + (place.rotation * Vec3::new(0.0, 0.0, -0.3)).xz());
+    let mut away = |seconds| {
+        wait(&mut app, seconds);
+        app.world().get::<Transform>(who).unwrap().translation.xz().distance(home)
+    };
+    let beside = away(5.0);
+    assert!(beside > 0.4, "they stand {beside} m from the middle of the bike");
+    put_the_bike(&mut app, home + Vec2::new(8.0, 2.4));
+    wait(&mut app, 6.0);
+    assert!(app.world().get::<Astray>(who).is_none(), "they never go back");
+}
+
+/// Where everyone stands who shops.
+fn shoppers(app: &mut App) -> Vec<Vec2> {
+    let world = app.world_mut();
+    let mut people = world.query::<(&Name, &Transform)>();
+    let people = people.iter(world).filter(|(name, _)| name.as_str() == "Shopper");
+    people.map(|(_, place)| place.translation.xz()).collect()
 }
 
 #[test]

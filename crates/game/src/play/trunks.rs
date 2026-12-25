@@ -9,6 +9,7 @@ use bevy::prelude::*;
 use crate::{
     ground::{Shape, Streamed, Town},
     on_foot::Player,
+    travel::{MapStage, OnEachMap},
 };
 
 /// Side of a square whose trunks come and go together, in metres.
@@ -25,7 +26,7 @@ pub struct TrunksPlugin;
 impl Plugin for TrunksPlugin {
     fn build(&self, app: &mut App) {
         app.init_resource::<Squares>()
-            .add_systems(PostStartup, (prepare, come_and_go).chain())
+            .on_each_map(MapStage::After, || prepare)
             .add_systems(FixedPreUpdate, come_and_go);
     }
 }
@@ -38,9 +39,12 @@ struct Wood(Forest);
 #[derive(Resource, Default)]
 struct Squares(BTreeMap<(i32, i32), Entity>);
 
-fn prepare(mut commands: Commands, town: Res<Town>) {
-    if let Some(forest) = Forest::of(&town.0) {
-        commands.insert_resource(Wood(forest));
+fn prepare(mut commands: Commands, town: Res<Town>, mut squares: ResMut<Squares>) {
+    // The trunks of the last map left with it.
+    squares.0.clear();
+    match Forest::of(&town.0) {
+        Some(forest) => commands.insert_resource(Wood(forest)),
+        None => commands.remove_resource::<Wood>(),
     }
 }
 

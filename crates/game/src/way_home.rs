@@ -2,6 +2,7 @@
 //! them vanish in the street. Their way is in `benskin_sim::way_home`.
 
 use benskin_sim::{
+    lying::Lying,
     map::Area,
     slip,
     way_home::{Door, Walk, Ways},
@@ -11,11 +12,16 @@ use bevy::prelude::*;
 use crate::{
     bike::Bike,
     client::{self, Passenger},
+    floored::Floored,
     footing::Footing,
     ground::{Shape, Town},
+    knock::Knocked,
+    noise::Hears,
     parts, purse, rides,
     runaway::{self, Runner},
+    stir::Wades,
     town_look::Look,
+    travel::{MapStage, OnEachMap},
     walking::Model,
 };
 
@@ -25,6 +31,12 @@ const BESIDE: f32 = 0.8;
 const WALKING: f32 = 1.4;
 /// Someone behind the camera is gone once they are this far from the bike, in metres.
 const OUT_OF_MIND: f32 = 45.0;
+/// Share of the speed of the bike that a client keeps who falls off it, and the most, in metres per
+/// second: the back of the driver holds them.
+const FLIES_ON: f32 = 0.4;
+const FASTEST: f32 = 3.5;
+/// How fast they fall to the side where they will stand, in metres per second.
+const ASIDE: f32 = 1.4;
 
 /// A client got off the bike, after they paid or because of the ride.
 #[derive(Message, Debug, Clone, Copy)]
@@ -39,6 +51,7 @@ pub struct GotOff {
 
 /// Someone who was on the bike and now walks home.
 #[derive(Component, Debug)]
+#[require(Wades = Wades::PERSON)]
 pub struct WalksHome {
     walk: Walk,
     /// In metres per second.
@@ -60,6 +73,11 @@ impl WalksHome {
 pub(crate) struct WaysHome(Ways);
 
 impl WaysHome {
+    /// All the ways of the town.
+    pub(crate) fn ways(&self) -> &Ways {
+        &self.0
+    }
+
     /// The way from the best of the places `from` to the door nearest to `near`.
     pub(crate) fn walk(
         &self,
@@ -80,7 +98,7 @@ pub struct WayHomePlugin;
 
 impl Plugin for WayHomePlugin {
     fn build(&self, app: &mut App) {
-        app.add_message::<GotOff>().add_systems(PreStartup, find_the_doors).add_systems(
+        app.add_message::<GotOff>().on_each_map(MapStage::Before, || find_the_doors).add_systems(
             FixedUpdate,
             (set_down, go_home)
                 .chain()
@@ -95,9 +113,10 @@ pub(crate) fn find_the_doors(mut commands: Commands, town: Res<Town>) {
     let doors = town.0.buildings().into_iter().filter_map(|building| {
         Door::of(&building, Look::of(building.kind, building.variant).door())
     });
-    let around = |at: Vec2, size: Vec3| Area::around(at.into(), (size.x / 2.0, size.z / 2.0));
-    let others =
-        [around(purse::KIOSK, purse::KIOSK_SIZE), around(parts::WORKSHOP, parts::WORKSHOP_SIZE)];
+    let around = |at, size: Vec3| Area::around(at, (size.x / 2.0, size.z / 2.0));
+    let kiosk = town.0.kiosk.map(|at| around(at, purse::KIOSK_SIZE));
+    let workshop = town.0.workshop.map(|at| around(at, parts::WORKSHOP_SIZE));
+    let others: Vec<_> = kiosk.into_iter().chain(workshop).collect();
     commands.insert_resource(WaysHome(Ways::of(&town.0, doors.collect(), &others)));
 }
 
@@ -105,20 +124,38 @@ pub(crate) fn set_down(
     mut commands: Commands,
     ways: Res<WaysHome>,
     shape: Res<Shape>,
-    bike: Single<&Transform, With<Bike>>,
+    bike: Single<(&Transform, Option<&Knocked>), With<Bike>>,
+    bodies: Query<&Children>,
+    models: Query<(), With<Model>>,
     mut got_off: MessageReader<GotOff>,
 ) {
+    let (bike, knocked) = *bike;
     for &GotOff { client, who, to } in got_off.read() {
         let seat = client::seat();
         let sides = [-BESIDE, BESIDE].map(|x| bike.transform_point(seat.with_x(x)));
         let near = to.unwrap_or(bike.translation.xz());
-        let Some(home) = ways.walk(&sides, near, who, client) else { continue };
+        let falls = knocked.filter(|it| it.throws());
+        let Some(home) = ways.walk(&sides, near, who, client) else {
+            commands.entity(client).try_despawn();
+            continue;
+        };
         let place = standing(&home.walk, &shape);
         let mut person =
             commands.spawn((Name::new("Walks home"), home, place, Visibility::default()));
         if let Some(who) = who {
             person.insert(who);
         }
+        if let Some(knocked) = falls {
+            let aside = (place.translation - bike.translation).with_y(0.0).normalize_or_zero();
+            let came = knocked.came.with_y(0.0) * FLIES_ON;
+            let thrown = came.clamp_length_max(FASTEST) + aside * ASIDE;
+            let lying = Lying::person((7.0 * came.length()).fract());
+            person.insert(Floored { seconds: knocked.seconds, thrown, lying });
+            // The same model falls, so nobody sees it change.
+            let body = bodies.get(client).into_iter().flatten().copied();
+            person.add_children(&body.filter(|it| models.contains(*it)).collect::<Vec<_>>());
+        }
+        commands.entity(client).try_despawn();
     }
 }
 
@@ -129,18 +166,34 @@ fn standing(walk: &Walk, shape: &Shape) -> Transform {
 }
 
 type NotTheBike = (Without<Bike>, Without<Runner>);
+type Walker = (
+    Entity,
+    &'static mut WalksHome,
+    &'static mut Transform,
+    Option<&'static mut Floored>,
+    Option<&'static Hears>,
+);
 
 pub(crate) fn go_home(
     mut commands: Commands,
     (time, shape, footing): (Res<Time>, Res<Shape>, Footing),
     bike: Single<&Transform, With<Bike>>,
     eyes: Query<&GlobalTransform, crate::mirror::Eye>,
-    mut people: Query<(Entity, &mut WalksHome, &mut Transform), NotTheBike>,
+    mut people: Query<Walker, NotTheBike>,
 ) {
     let ground = footing.now();
-    for (entity, mut home, mut place) in &mut people {
+    for (entity, mut home, mut place, floored, hears) in &mut people {
+        if let Some(mut floored) = floored {
+            floored.seconds += time.delta_secs();
+            if !floored.is_over() {
+                continue;
+            }
+            commands.entity(entity).remove::<Floored>();
+        }
+        // A noise makes them stop, or run.
+        let pace = hears.map_or(1.0, |hears| hears.0.pace());
         let careful = slip::on_foot(ground.grip(place.translation));
-        let metres = home.speed * careful * time.delta_secs();
+        let metres = home.speed * careful * pace * time.delta_secs();
         let is_inside = home.walk.go(metres);
         *place = standing(&home.walk, &shape);
         let is_far = place.translation.distance(bike.translation) > OUT_OF_MIND;

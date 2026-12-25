@@ -1,7 +1,7 @@
 //! The playable part of Benskin: a bike, a street and a camera.
 
 use avian3d::prelude::*;
-use bevy::prelude::*;
+use bevy::{ecs::schedule::ScheduleLabel, prelude::*};
 
 pub mod adapters;
 pub mod app;
@@ -16,6 +16,7 @@ pub mod frame_log;
 pub mod fullscreen;
 pub mod graphics;
 pub mod horn;
+pub mod memory_parts;
 pub mod play;
 pub mod ports;
 pub mod purse;
@@ -28,32 +29,44 @@ pub mod way_home;
 pub mod yards;
 
 pub use play::games;
+pub use play::seeds;
 
 // The modules that moved keep their names here.
+pub use play::bystanders;
+pub use play::floored;
+pub use play::kick;
 pub use play::{
     bike, bindings, bumps, busy, cars, chase, client, crossing, daylight, deep_water, edge,
-    fallen_poles, ground, hazard, headlamp, knock, look, on_foot, parts, pieces, police, power,
-    rides, rivals, runaway, second_client, soak, speech, stir, strangers, street, theft, touch,
-    trunks, watering, weather,
+    fallen_poles, ground, hazard, headlamp, knock, look, noise, on_foot, onlookers, parts, pieces,
+    police, power, reaction, rides, rivals, runaway, second_client, soak, speech, stir, strangers,
+    street, theft, touch, travel, trunks, watering, weather,
 };
 pub(crate) use play::{footing, standing, work};
-pub use show::bike_plate;
-pub(crate) use show::{
-    banks_view, bounce, dome, flora, glow, ground_look, ground_photos, mirror, mirror_copies,
-    open_water, patch, photos, round, shade, shore, smooth, soil_look, soup, tumble, ui,
-    vehicle_look, wall_photos, water, waves, wet,
-};
+pub use show::floored_view;
+pub use show::kick_view;
 pub use show::{
-    bike_joined, bike_view, bumps_view, cables, camera, cars_view, chase_view, coats, counter_page,
-    crossing_view, cut, dashboard, driver_view, finish, first_start, forest_view, hud, kit_view,
-    lamp_button, lamps, mini_map, money_plate, officers, on_foot_view, parts_view, passenger_view,
-    pedestrians, photo, poles_view, police_view, props, puffs, purse_view, quality, rider_models,
-    riders_fall, riders_view, rocks, runaway_view, settings, settings_page, shake, showers, sign,
-    sky, sound, speech_bubble, strays, street_people, textures, theft_view, thrown, town_detail,
-    town_look, town_view, view, walking, watering_view, weeds, yards_view,
+    air_wave, bike_joined, bike_view, bumps_view, cables, camera, cars_view, chase_view, coats,
+    counter_page, crossing_view, cut, dashboard, driver_view, finish, first_start, foot_down,
+    forest_view, hud, kit_view, lamp_button, lamps, mini_map, money_plate, officers, on_foot_view,
+    onlookers_view, parts_view, passenger_view, pedestrians, photo, poles_view, police_view, props,
+    puffs, purse_view, quality, rider_models, riders_fall, riders_view, rocks, runaway_view,
+    settings, settings_page, shake, showers, sign, sky, sound, speech_bubble, startle, strays,
+    street_people, textures, theft_view, thrown, town_detail, town_look, town_view, travel_view,
+    view, walking, watering_view, weeds, yards_view,
 };
+pub(crate) use show::{
+    banks_view, bounce, dome, flora, glow, ground_look, ground_photos, horizon, mirror,
+    mirror_copies, open_water, patch, photos, round, shade, shore, smooth, soil_look, soup, tumble,
+    ui, vehicle_look, wall_photos, water, waves, wet,
+};
+pub use show::{bike_mirrors, bike_plate, pitch_view};
+
+pub(crate) use show::lamp_post;
+pub(crate) use show::ministry_look;
 
 pub use play::turbo;
+pub use show::groves_view;
+pub use show::pylons;
 pub use show::turbo_button;
 
 /// What gives the world its solid things at the start, in this order. The physics adds up its forces
@@ -77,8 +90,10 @@ pub struct SimulationPlugin;
 impl Plugin for SimulationPlugin {
     fn build(&self, app: &mut App) {
         use Builds::{Bench, Bike, Edge, Ground, Kiosk, Power, Street, Workshop};
-        let order = (Ground, Edge, Street, Power, Kiosk, Workshop, Bench, Bike);
-        app.configure_sets(Startup, order.chain());
+        for schedule in [Startup.intern(), travel::MapStage::Now.intern()] {
+            let order = (Ground, Edge, Street, Power, Kiosk, Workshop, Bench, Bike).chain();
+            app.configure_sets(schedule, order);
+        }
         app.add_plugins((
             // One call takes 15 plugins at most.
             (PhysicsPlugins::default(), play::places::PlacesPlugin, bike::BikePlugin),
@@ -95,7 +110,7 @@ impl Plugin for SimulationPlugin {
             (street::StreetPlugin, power::PowerPlugin),
             town::TownPlugin,
             way_home::WayHomePlugin,
-            weather::WeatherPlugin,
+            (weather::WeatherPlugin, travel::TravelPlugin),
         ))
         .add_plugins((
             on_foot::OnFootPlugin,
@@ -104,6 +119,8 @@ impl Plugin for SimulationPlugin {
             strangers::StrangersPlugin,
             fallen_poles::FallenPolesPlugin,
             turbo::TurboPlugin,
+            play::groves::GrovesPlugin,
+            kick::KickPlugin,
         ));
         play::one_thread::run_fixed_step_on_one_thread(app);
     }
@@ -114,12 +131,12 @@ pub fn add_game_plugins(app: &mut App, store: impl ports::TextStore) {
     app.add_plugins((
         SimulationPlugin,
         view::ViewPlugin,
-        (bike_view::BikeViewPlugin, kit_view::KitViewPlugin),
+        (bike_view::BikeViewPlugin, kit_view::KitViewPlugin, bike_mirrors::BikeMirrorsPlugin),
         (bike_motion::BikeMotionPlugin, bike_joined::BikeJoinedPlugin),
         (breakage::BreakageViewPlugin, wares::WaresViewPlugin),
         props::PropsViewPlugin,
         hud::HudPlugin,
-        (riders::RidersPlugin, rivals::RivalsPlugin),
+        (riders::RidersPlugin, rivals::RivalsPlugin, noise::NoisePlugin),
         (
             riders_view::RidersViewPlugin,
             rider_models::RiderModelsPlugin,
@@ -127,7 +144,8 @@ pub fn add_game_plugins(app: &mut App, store: impl ports::TextStore) {
             rocks::RocksPlugin,
         ),
         textures::ModelTexturesPlugin,
-        (on_foot_view::OnFootViewPlugin, thrown::ThrownPlugin),
+        (on_foot_view::OnFootViewPlugin, thrown::ThrownPlugin, floored_view::FlooredViewPlugin),
+        kick_view::KickViewPlugin,
         // One call takes 15 plugins at most.
         (
             (runaway_view::RunawayViewPlugin, cut::CutPlugin),
@@ -137,12 +155,15 @@ pub fn add_game_plugins(app: &mut App, store: impl ports::TextStore) {
             police_view::PoliceViewPlugin,
             crossing::CrossingPlugin,
             crossing_view::CrossingViewPlugin,
-            walking::WalkingPlugin,
-            puffs::PuffsViewPlugin,
-            driver_view::DriverViewPlugin,
+            (walking::WalkingPlugin, startle::StartlePlugin),
+            (puffs::PuffsViewPlugin, air_wave::AirWavePlugin),
+            (driver_view::DriverViewPlugin, foot_down::FootDownViewPlugin),
             town_view::TownViewPlugin,
             (cars::CarsPlugin, cars_view::CarsViewPlugin, coats::CoatsPlugin),
-            (weeds::WeedsPlugin, forest_view::ForestViewPlugin, cables::CablesPlugin),
+            (
+                (weeds::WeedsPlugin, forest_view::ForestViewPlugin, groves_view::GrovesViewPlugin),
+                (cables::CablesPlugin, pitch_view::PitchPlugin),
+            ),
             passenger_view::PassengerViewPlugin,
             (chase::ChasePlugin, chase_view::ChaseViewPlugin),
         ),
@@ -152,6 +173,7 @@ pub fn add_game_plugins(app: &mut App, store: impl ports::TextStore) {
             street_people::StreetPeoplePlugin,
             (yards::YardsPlugin, yards_view::YardsViewPlugin, poles_view::PolesViewPlugin),
             strays::StraysPlugin,
+            (onlookers::OnlookersPlugin, onlookers_view::OnlookersViewPlugin),
         ),
         quality::QualityPlugin::new(store),
     ));

@@ -82,6 +82,12 @@ const LEGS: [(usize, usize, f32); 2] = [(10, 13, 0.16), (11, 14, 0.14)];
 /// Knees bend forward (1) and elbows backward (-1): the start, the joint, the end and the way.
 const BENDS: [(usize, usize, usize, f32); 4] =
     [(9, 10, 11, 1.0), (12, 13, 14, 1.0), (3, 4, 5, -1.0), (6, 7, 8, -1.0)];
+/// Knees never bend to the side, but for this much, in metres.
+const ASIDE: f32 = 0.03;
+
+/// What someone on the ground moves, one after the other, and how fast it goes up, in metres per
+/// second.
+const STIRS: [(usize, f32); 4] = [(2, 1.1), (8, 1.6), (10, 1.3), (5, 1.4)];
 
 /// How thick the body is around each point, in metres.
 const THICK: [f32; POINTS] =
@@ -105,7 +111,7 @@ const BOUNCES: (f32, f32) = (0.15, 0.35);
 /// Share of the friction on a shoe that nobody stands on: a body never stays up against a wall.
 const SHOES: f32 = 0.15;
 /// The feet.
-const FEET: [usize; 2] = [11, 14];
+pub(crate) const FEET: [usize; 2] = [11, 14];
 
 /// What a point may not enter: how far to push it out, for its place and its thickness.
 pub(super) type Pushes<'a> = &'a dyn Fn(Vec3, f32) -> Vec3;
@@ -145,6 +151,18 @@ impl Body {
     /// Where each point is.
     pub(crate) fn points(&self) -> &[Vec3; POINTS] {
         &self.now
+    }
+
+    /// Moves all of it, without a change of speed.
+    pub(crate) fn shift(&mut self, way: Vec3) {
+        self.now.iter_mut().chain(&mut self.before).for_each(|it| *it += way);
+    }
+
+    /// Someone who lies there stirs a little: one end of the body gets a pull. Another `number` pulls
+    /// another one.
+    pub(crate) fn stirs(&mut self, number: usize) {
+        let (point, pull) = STIRS[number % STIRS.len()];
+        self.before[point] -= Vec3::Y * pull * STEP;
     }
 
     /// How the trunk is turned: its `x` goes to the left arm, its `y` to the neck, and its `z`
@@ -204,6 +222,13 @@ impl Body {
                 self.now[to] -= back * 0.5;
             }
         }
+        for (from, joint, to, _) in BENDS.into_iter().take(FEET.len()) {
+            let aside = aside(&self.now, (from, joint, to), ahead);
+            let back = (aside.clamp_length_max(ASIDE) - aside) * 0.5;
+            self.now[joint] += back;
+            self.now[from] -= back * 0.5;
+            self.now[to] -= back * 0.5;
+        }
     }
 
     /// Brings two points closer by what `too_far` says of their distance.
@@ -216,6 +241,12 @@ impl Body {
             self.now[to] -= half;
         }
     }
+}
+
+/// How far a joint is to the side of the line between its ends, for a trunk that looks `ahead`.
+fn aside(points: &[Vec3; POINTS], (from, joint, to): (usize, usize, usize), ahead: Vec3) -> Vec3 {
+    let side = (points[to] - points[from]).cross(ahead).normalize_or_zero();
+    side * (points[joint] - points[from]).dot(side)
 }
 
 /// How a trunk with these points is turned.
@@ -232,117 +263,4 @@ pub(super) fn off_the_ground(at: Vec3, thick: f32, height: f32) -> Vec3 {
 }
 
 #[cfg(test)]
-pub(super) mod tests {
-    use super::*;
-
-    /// The driver, who stands with his arms down.
-    pub(crate) const STANDS: [Vec3; POINTS] = [
-        Vec3::new(0.0, 0.96, -0.04),
-        Vec3::new(0.0, 1.4, -0.05),
-        Vec3::new(0.0, 1.73, -0.02),
-        Vec3::new(0.2, 1.36, -0.05),
-        Vec3::new(0.24, 1.17, -0.08),
-        Vec3::new(0.26, 0.95, -0.02),
-        Vec3::new(-0.2, 1.36, -0.05),
-        Vec3::new(-0.24, 1.17, -0.08),
-        Vec3::new(-0.26, 0.95, -0.02),
-        Vec3::new(0.1, 0.87, -0.04),
-        Vec3::new(0.14, 0.5, 0.04),
-        Vec3::new(0.16, 0.13, 0.0),
-        Vec3::new(-0.1, 0.87, -0.04),
-        Vec3::new(-0.14, 0.5, 0.04),
-        Vec3::new(-0.16, 0.13, 0.0),
-    ];
-
-    fn flat(at: Vec3, thick: f32) -> Vec3 {
-        off_the_ground(at, thick, 0.0)
-    }
-
-    fn thrown(speed: f32, seconds: f32) -> Body {
-        let mut body = Body::new(STANDS, Vec3::new(0.0, 1.0, speed), Vec3::Z * speed * 0.3);
-        for _ in 0..(seconds / STEP) as usize {
-            body.step(&flat);
-        }
-        body
-    }
-
-    #[test]
-    fn whoever_stands_straight_looks_ahead() {
-        assert!((trunk(&STANDS) * Vec3::Z).distance(Vec3::Z) < 0.1);
-    }
-
-    #[test]
-    fn the_bones_keep_their_length() {
-        for seconds in [0.2, 0.6, 1.5] {
-            let body = thrown(8.0, seconds);
-            for (from, to) in LIMBS {
-                let (now, was) =
-                    [body.points(), &STANDS].map(|it| it[from].distance(it[to])).into();
-                assert!((now - was).abs() < 0.12 * was, "{from}-{to}: {now} after {was}");
-            }
-        }
-    }
-
-    #[test]
-    fn nobody_sinks_into_the_ground() {
-        for seconds in [0.3, 0.8, 2.0] {
-            let lowest = thrown(8.0, seconds).points().iter().map(|it| it.y).fold(9.0, f32::min);
-            assert!(lowest > 0.0, "{lowest}");
-        }
-    }
-
-    #[test]
-    fn a_body_lies_down_and_comes_to_rest() {
-        let mut body = thrown(6.0, 2.5);
-        let before = body.clone();
-        assert!(body.points()[2].y < 0.6, "{:?}", body.points());
-        body.step(&flat);
-        for (now, was) in body.points().iter().zip(before.points()) {
-            assert!(now.distance(*was) / STEP < 0.5, "{} m/s", now.distance(*was) / STEP);
-        }
-    }
-
-    #[test]
-    fn who_is_thrown_faster_flies_further() {
-        let [slow, fast] = [3.0, 9.0].map(|speed| thrown(speed, 2.0).points()[HIPS].z);
-        assert!(0.5 < slow && slow + 1.0 < fast && fast < 12.0, "{slow} m and {fast} m");
-    }
-
-    /// Someone who sits: the knees are ahead of the hips.
-    fn sitting() -> [Vec3; POINTS] {
-        let mut points = STANDS;
-        for (thigh, knee, foot) in [(9, 10, 11), (12, 13, 14)] {
-            let (upper, lower) =
-                (points[thigh].distance(points[knee]), points[knee].distance(points[foot]));
-            points[knee] = points[thigh] + Vec3::Z * upper;
-            points[foot] = points[knee] + Vec3::NEG_Y * lower;
-        }
-        points
-    }
-
-    #[test]
-    fn whoever_sat_on_a_bike_does_not_fall_folded_at_the_hips() {
-        let mut body = Body::new(sitting(), Vec3::new(0.0, 2.0, 6.0), Vec3::new(1.0, 0.0, 2.0));
-        let folded = |body: &Body, knee: usize| {
-            let it = body.points();
-            (it[NECK] - it[HIPS]).angle_between(it[knee] - it[HIPS]).to_degrees()
-        };
-        assert!(folded(&body, 10) < 120.0);
-        for step in 0..180 {
-            body.step(&flat);
-            let widest = folded(&body, 10).max(folded(&body, 13));
-            assert!(step < 60 || widest > 140.0, "{widest} degrees at step {step}");
-        }
-    }
-
-    #[test]
-    fn nobody_stays_up_against_the_side_of_a_car() {
-        let mut body = Body::new(sitting(), Vec3::new(0.0, 1.5, 6.0), Vec3::new(1.0, 0.0, 2.0));
-        let car = |at: Vec3, thick: f32| {
-            let side = if at.y < 1.4 { (0.9 - thick - at.z).min(0.0) } else { 0.0 };
-            off_the_ground(at, thick, 0.0) + Vec3::Z * side
-        };
-        (0..180).for_each(|_| body.step(&car));
-        assert!(body.points()[NECK].y < 0.8, "{:?}", body.points());
-    }
-}
+pub(super) mod tests;

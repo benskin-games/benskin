@@ -3,12 +3,11 @@
 use benskin_sim::{map::Map, relief::Relief};
 use bevy::{
     asset::RenderAssetUsages,
-    camera::visibility::VisibilityRange,
     mesh::{Indices, PrimitiveTopology},
     prelude::*,
 };
 
-use super::seen_ground::Seen;
+use super::{ahead::Detailed, seen_ground::Seen};
 use crate::{
     ground::{self, Grid, Piece, Road, Stretch},
     ground_look,
@@ -41,7 +40,7 @@ const MIDDLE_STREET: [f32; 16] =
 // The same across the other streets.
 const NEAR_OTHER: [f32; 15] =
     [0.0, 0.5, 1.0, 1.5, 2.0, 2.5, 3.0, 3.5, 4.0, 5.0, 6.0, 7.0, 8.0, 9.0, 10.0];
-const MIDDLE_OTHER: [f32; 8] = [0.0, 1.0, 2.0, 3.0, 4.0, 6.0, 8.0, 10.0];
+const MIDDLE_OTHER: [f32; 10] = [0.0, 1.0, 2.0, 3.0, 4.0, 5.0, 6.0, 7.0, 8.0, 10.0];
 const FAR_OTHER: [f32; 3] = [0.0, 4.0, 10.0];
 const FAR_COLUMNS: [f32; 4] = [0.0, 4.5, 11.5, 30.0];
 // Rows of cells along a piece.
@@ -74,8 +73,7 @@ struct Detail {
     rows: Vec<f32>,
     /// How far around a corner the light looks for the slope there.
     reach: f32,
-    /// From how far the camera sees it, and up to how far.
-    seen: (f32, f32),
+    detailed: Detailed,
 }
 
 /// The ground around `middle`. The shader draws what covers it.
@@ -207,8 +205,7 @@ fn with_a_row_next_to_the_ends(cells: u16) -> Vec<f32> {
 
 /// The meshes of a piece, with less and less detail. The camera sees the ones for its distance.
 fn details(road: Road) -> Vec<Detail> {
-    let detail =
-        |columns, rows, reach, from, until| Detail { columns, rows, reach, seen: (from, until) };
+    let detail = |columns, rows, reach, detailed| Detail { columns, rows, reach, detailed };
     let Road::Main { left, right } = road else {
         // The corners of the near mesh are corners of the collider.
         let along = |cells| ground::even(cells);
@@ -234,9 +231,9 @@ fn details(road: Road) -> Vec<Detail> {
             turned(far, along(FAR_ROWS))
         };
         return vec![
-            detail(near, near_rows, NEAR_REACH, 0.0, NEAR),
-            detail(middle, middle_rows, MIDDLE_REACH, NEAR, MIDDLE),
-            detail(far, far_rows, FAR_REACH, MIDDLE, OUT_OF_SIGHT),
+            detail(near, near_rows, NEAR_REACH, Detailed::All),
+            detail(middle, middle_rows, MIDDLE_REACH, Detailed::Shape),
+            detail(far, far_rows, FAR_REACH, Detailed::Outline),
         ];
     };
     let near_road = ground::columns().into_iter().filter(|x| x.abs() <= NEAR_ROAD).collect();
@@ -244,41 +241,57 @@ fn details(road: Road) -> Vec<Detail> {
     let near_rows = ground::even(NEAR_SIDE_ROWS);
     let middle = |street| if street { &MIDDLE_STREET[..] } else { &MIDDLE_COLUMNS[..] };
     vec![
-        detail(near_road, ground::even(ground::ROWS), NEAR_REACH, 0.0, NEAR),
-        detail(left_of(near(left)), near_rows.clone(), NEAR_REACH, 0.0, NEAR),
-        detail(near(right).to_vec(), near_rows, NEAR_REACH, 0.0, NEAR),
+        detail(near_road, ground::even(ground::ROWS), NEAR_REACH, Detailed::All),
+        detail(left_of(near(left)), near_rows.clone(), NEAR_REACH, Detailed::All),
+        detail(near(right).to_vec(), near_rows, NEAR_REACH, Detailed::All),
         detail(
             on_both_sides(middle(left), middle(right)),
             // The heights of the last row fit the next piece, and only there.
             with_a_row_next_to_the_ends(MIDDLE_ROWS),
             MIDDLE_REACH,
-            NEAR,
-            MIDDLE,
+            Detailed::Shape,
         ),
         detail(
             on_both_sides(&FAR_COLUMNS, &FAR_COLUMNS),
             ground::even(FAR_ROWS),
             FAR_REACH,
-            MIDDLE,
-            OUT_OF_SIGHT,
+            Detailed::Outline,
         ),
     ]
 }
 
 /// The meshes of a piece of ground, in the order of its details.
-pub(super) fn piece_meshes(relief: &Relief, piece: Piece) -> Vec<(Mesh, VisibilityRange)> {
-    details(piece.road)
+pub(super) fn piece_meshes(relief: &Relief, piece: Piece) -> Vec<(Mesh, Detailed)> {
+    let details = details(piece.road);
+    details
         .iter()
-        .map(|detail| {
-            let (from, until) = detail.seen;
-            (ground_mesh(relief, piece.middle, detail), VisibilityRange::abrupt(from, until))
-        })
+        .map(|detail| (ground_mesh(relief, piece.middle, detail), detail.detailed))
         .collect()
+}
+
+/// These pieces with their ruts and holes in one mesh, around `middle`.
+pub(super) fn shaped_mesh(relief: &Relief, pieces: &[Piece], middle: (f32, f32)) -> Mesh {
+    let shapes = pieces.iter().flat_map(|&piece| {
+        let relief = relief.within(&piece.area());
+        let away = Vec3::new(piece.middle.0 - middle.0, 0.0, piece.middle.1 - middle.1);
+        let shapes = details(piece.road).into_iter().filter(|it| it.detailed == Detailed::Shape);
+        shapes
+            .map(move |detail| ground_mesh(&relief, piece.middle, &detail).translated_by(away))
+            .collect::<Vec<_>>()
+    });
+    let whole = shapes.reduce(|mut whole, shape| {
+        // All of them have the same attributes, so merging them cannot fail.
+        let _ = whole.merge(&shape);
+        whole
+    });
+    whole.unwrap_or_else(|| {
+        Mesh::new(PrimitiveTopology::TriangleList, RenderAssetUsages::RENDER_WORLD)
+    })
 }
 
 /// The corners of the meshes that the camera sees up close.
 pub(super) fn near_grids(relief: &Relief, piece: Piece) -> Vec<Seen> {
-    let near = details(piece.road).into_iter().filter(|detail| detail.seen.0 == 0.0);
+    let near = details(piece.road).into_iter().filter(|it| it.detailed == Detailed::All);
     near.map(|Detail { columns, rows, .. }| {
         let Grid { corners, .. } = Grid::over(relief, piece.middle, &columns, &rows);
         Seen { middle: piece.middle, columns, rows, corners }
@@ -303,14 +316,14 @@ pub(super) fn far_mesh(relief: &Relief, stretch: &Stretch) -> Mesh {
             columns: ends(width),
             rows: ends(length),
             reach: FAR_REACH,
-            seen: (0.0, OUT_OF_SIGHT),
+            detailed: Detailed::Outline,
         };
         return ground_mesh(&relief.smooth(), middle, &detail);
     }
     let cells = (length / FAR_STEP).round().max(1.0) as u16;
     let rows = even_over(length, cells);
     let columns = on_both_sides(&FAR_COLUMNS, &FAR_COLUMNS);
-    let detail = Detail { columns, rows, reach: FAR_REACH, seen: (0.0, OUT_OF_SIGHT) };
+    let detail = Detail { columns, rows, reach: FAR_REACH, detailed: Detailed::Outline };
     ground_mesh(&relief.within(&area), middle, &detail)
 }
 

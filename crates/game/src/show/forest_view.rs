@@ -11,6 +11,7 @@ use crate::{
     ground::{self, Piece, Shape, Town},
     mirror::{Eye, not_mirrored},
     quality::{self, QualityChoice},
+    travel::{MapStage, OnEachMap},
     view::SeenGround,
     work::Work,
 };
@@ -71,7 +72,7 @@ impl Plugin for ForestViewPlugin {
             app.add_plugins(FloraPlugin);
         }
         app.init_resource::<Squares>()
-            .add_systems(PostStartup, prepare)
+            .on_each_map(MapStage::After, || prepare)
             .add_systems(Update, (grow_and_go, show).chain().run_if(resource_exists::<Wood>));
     }
 }
@@ -102,8 +103,13 @@ struct Growing {
     has_shadow: bool,
 }
 
-fn prepare(mut commands: Commands, town: Res<Town>) {
-    let Some(forest) = Forest::of(&town.0) else { return };
+fn prepare(mut commands: Commands, town: Res<Town>, mut squares: ResMut<Squares>) {
+    // The trees of the last map left with it. The new ones take their models again.
+    *squares = Squares::default();
+    let Some(forest) = Forest::of(&town.0) else {
+        commands.remove_resource::<Wood>();
+        return;
+    };
     let pieces = ground::stretches(&town.0).into_iter().flat_map(|it| it.pieces).collect();
     commands.insert_resource(Wood { forest, pieces, stands: Vec::new() });
 }

@@ -8,13 +8,6 @@ on:
   pull_request:
     # A draft waits: its author pushes often, and it cannot merge. "Ready for review" starts the run.
     types: [opened, synchronize, reopened, ready_for_review]
-    # What cannot change a frame does not wait for this. The last match wins.
-    paths:
-      - "**"
-      - "!**/*.md"
-      - "!android/**"
-      - "!site/**"
-      - docs/reference/budgets.md
 
 permissions:
   contents: read
@@ -24,8 +17,25 @@ concurrency:
   cancel-in-progress: ${{ github.event_name == 'pull_request' }}
 
 jobs:
+  # When this job fails, it says nothing, and the check runs.
+  ride-needed:
+    if: ${{ github.event_name == 'pull_request' && !github.event.pull_request.draft }}
+    runs-on: ubuntu-latest
+    timeout-minutes: 5
+    outputs:
+      runs: ${{ steps.changed.outputs.runs }}
+    steps:
+      - uses: actions/checkout@v7
+        with:
+          # A pull request is checked out as its merge into main, so the parent is main without it.
+          fetch-depth: 2
+          persist-credentials: false
+      - id: changed
+        run: node scripts/changed.mjs ride
+
   ride:
-    if: ${{ !github.event.pull_request.draft }}
+    needs: ride-needed
+    if: ${{ !cancelled() && !github.event.pull_request.draft && needs.ride-needed.outputs.runs != 'false' }}
     runs-on: ubuntu-latest
     timeout-minutes: 60
     steps:
@@ -34,10 +44,9 @@ jobs:
           persist-credentials: false
       - uses: jdx/mise-action@v5
       # Only the nightly run saves its build, so pull requests do not push it out of the cache.
-      - uses: Swatinem/rust-cache@v2
+      - uses: ./.github/actions/rust-cache
         with:
-          key: ${{ hashFiles('Cargo.toml') }}
-          save-if: ${{ github.ref == 'refs/heads/main' }}
+          save: ${{ github.ref == 'refs/heads/main' }}
       # Sounds and gamepads need the first two. The others draw without a graphics chip or a screen.
       - run: sudo apt-get update && sudo apt-get install -y libasound2-dev libudev-dev mesa-vulkan-drivers libxkbcommon-x11-0 libxcursor1 libxi6 xvfb
       - name: Ride and check the budgets
@@ -47,6 +56,8 @@ jobs:
       - name: Show the budgets
         if: ${{ !cancelled() }}
         run: "[ ! -f gate.log ] || sed -n '/^### Budgets/,$p' gate.log >> \"$GITHUB_STEP_SUMMARY\""
+      - if: github.ref == 'refs/heads/main'
+        run: scripts/kept-build.sh save
       # The trend needs the numbers of a night that broke a budget most of all.
       - if: ${{ !cancelled() }}
         uses: actions/upload-artifact@v4

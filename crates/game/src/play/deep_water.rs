@@ -12,6 +12,7 @@ use crate::{
     knock::Knocked,
     on_foot::{self, OnFoot},
     stir::Stirs,
+    travel::{MapStage, OnEachMap},
 };
 
 /// How long someone sinks before they are on the bank again, in seconds.
@@ -36,7 +37,7 @@ const SPLASH: f32 = 1.0;
 
 /// Where the player was last safe from the water, and which way they looked.
 #[derive(Component, Debug, Clone, Copy, Default)]
-pub struct LastSafe(Option<Transform>);
+pub struct LastSafe(pub(crate) Option<Transform>);
 
 /// The player is in deep water, for so many seconds.
 #[derive(Component, Debug, Clone, Copy, PartialEq)]
@@ -50,7 +51,16 @@ impl Plugin for DeepWaterPlugin {
         app.add_message::<Stirs>()
             .register_required_components::<Bike, LastSafe>()
             .register_required_components::<OnFoot, LastSafe>()
+            .on_each_map(MapStage::Before, || forget)
             .add_systems(FixedUpdate, sink.after(bike::drive).after(on_foot::walk));
+    }
+}
+
+/// A safe place on the last map is no place on this one.
+fn forget(mut commands: Commands, mut players: Query<(Entity, &mut LastSafe)>) {
+    for (player, mut safe) in &mut players {
+        safe.0 = None;
+        commands.entity(player).remove::<Sinks>();
     }
 }
 

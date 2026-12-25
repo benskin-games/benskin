@@ -68,7 +68,6 @@ impl Plant {
         self.order.extend(other.order.iter().map(|corner| first + corner));
     }
 
-    #[cfg(test)]
     pub(super) fn triangles(&self) -> usize {
         self.order.len() / 3
     }

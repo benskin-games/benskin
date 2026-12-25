@@ -14,7 +14,7 @@ use crate::{
     daylight::NIGHT,
     quality::QualityPlugin,
     view::{Pools, ViewPlugin},
-    water::Pool,
+    water::{Pool, Surface},
     weather,
 };
 
@@ -69,21 +69,33 @@ fn dust_makes_the_sky_of_a_strong_sun_paler_and_not_darker() {
     assert!(dusty.luminance() > 0.97 * clear.luminance(), "{dusty:?} against {clear:?}");
 }
 
+/// The water in the ruts of the street, and that of the puddles.
+fn sheets(app: &App) -> (Sheet, Surface) {
+    let world = app.world();
+    let wet = world.resource::<Assets<Wet>>();
+    let street = wet.get(&world.resource::<Earth>().0).unwrap().extension.sheet;
+    let pools = world.resource::<Assets<Pool>>();
+    let puddle = pools.get(&world.resource::<Pools>().material).unwrap().extension.surface;
+    (street, puddle)
+}
+
 #[test]
 fn rain_covers_the_street_and_every_puddle_with_water_that_moves() {
-    let sheets = |app: &App| {
-        let world = app.world();
-        let wet = world.resource::<Assets<Wet>>();
-        let street = wet.get(&world.resource::<Earth>().0).unwrap().extension.sheet;
-        let pools = world.resource::<Assets<Pool>>();
-        let puddle = pools.get(&world.resource::<Pools>().material).unwrap().extension.surface;
-        (street, puddle)
-    };
     let (street, puddle) = sheets(&street_in(Weather::Rain, 1.0));
     assert_eq!(street.film, 1.0);
     assert!(street.rain > 0.95 && puddle.rain > 0.95, "{street:?}, {puddle:?}");
     let (street, puddle) = sheets(&street_in(Weather::Dry, 0.0));
     assert_eq!((street, puddle.rain), (Sheet::default(), 0.0));
+}
+
+#[test]
+fn the_wind_reaches_all_water_before_the_rain_starts() {
+    let mut app = street_in(Weather::Dry, 0.0);
+    app.world_mut().resource_mut::<Air>().wind = 1.0;
+    app.world_mut().run_schedule(Update);
+    let (street, puddle) = sheets(&app);
+    assert!(street.wind > 0.9 && puddle.wind > 0.9, "{street:?}, {puddle:?}");
+    assert_eq!((street.rain, puddle.rain), (0.0, 0.0));
 }
 
 #[test]
@@ -195,7 +207,8 @@ fn wet_look(app: &App) -> (f32, f32) {
 
 fn casts_shadows(app: &mut App) -> bool {
     let world = app.world_mut();
-    world.query::<&DirectionalLight>().single(world).unwrap().shadow_maps_enabled
+    let mut suns = world.query::<&DirectionalLight>();
+    suns.iter(world).any(|sun| sun.shadow_maps_enabled)
 }
 
 #[test]
@@ -234,14 +247,17 @@ fn only_a_strong_sun_on_a_tier_with_shadows_casts_shadows() {
 fn shadows_stay_near_the_player_and_reach_further_on_a_strong_computer() {
     for (platform, key, cascades, furthest) in [
         (Platform::Phone, KeyCode::Digit2, 2, SHADOW_DISTANCE),
-        (Platform::Phone, KeyCode::Digit3, 4, SHADOW_DISTANCE),
-        (Platform::Computer, KeyCode::Digit3, 4, 60.0),
+        (Platform::Phone, KeyCode::Digit3, 4, 50.0),
+        (Platform::Computer, KeyCode::Digit3, 4, 150.0),
     ] {
         let mut app = street_with_tiers(Weather::StrongSun, platform);
         app.world_mut().resource_mut::<ButtonInput<KeyCode>>().press(key);
         app.world_mut().run_schedule(Update);
         let world = app.world_mut();
-        let shadows = world.query::<&CascadeShadowConfig>().single(world).unwrap();
+        let shadows = world
+            .query_filtered::<&CascadeShadowConfig, Without<Scattered>>()
+            .single(world)
+            .unwrap();
         assert_eq!(shadows.bounds.len(), cascades, "{key:?}");
         let reach = shadows.bounds.last().unwrap();
         assert!((reach - furthest).abs() < 0.01, "{platform:?} {key:?} reaches {reach} m");
@@ -276,11 +292,31 @@ fn the_weather_leaves_no_trace_once_it_is_dry_again() {
 }
 
 #[test]
-fn the_evening_casts_shadows_that_grow_from_nothing_and_the_night_casts_none() {
-    let reach = |hour| SHADOW_DISTANCE * Air::dry().shadow_reach(&Daylight::at(hour));
-    assert_eq!((reach(12.0), reach(17.5), reach(21.0)), (0.0, SHADOW_DISTANCE, 0.0));
-    let steps: Vec<_> = (0..=200u8).map(|step| reach(16.0 + f32::from(step) / 100.0)).collect();
-    assert!(steps.windows(2).all(|pair| (pair[0] - pair[1]).abs() < 0.5), "{steps:?}");
+fn the_evening_casts_shadows_that_darken_slowly_and_the_night_casts_none() {
+    let strength = |hour| Air::dry().shadow_strength(&Daylight::at(hour));
+    assert_eq!((strength(12.0), strength(17.5), strength(21.0)), (0.0, 1.0, 0.0));
+    let steps: Vec<_> = (0..=200u8).map(|step| strength(16.0 + f32::from(step) / 100.0)).collect();
+    assert!(steps.windows(2).all(|pair| (pair[0] - pair[1]).abs() < 0.02), "{steps:?}");
+}
+
+#[test]
+fn pale_shadows_reach_as_far_as_dark_ones_and_take_no_light_from_the_street() {
+    let mut app = street_with_tiers(Weather::Dry, Platform::Computer);
+    let mut last = None;
+    for shadows in [0.0, 0.3, 0.7, 1.0] {
+        let mut air = Air::dry();
+        air.shadows = shadows;
+        app.insert_resource(air);
+        app.world_mut().run_system_cached(light_the_street).unwrap();
+        let world = app.world_mut();
+        let mut suns = world.query::<(&DirectionalLight, &CascadeShadowConfig, Has<Scattered>)>();
+        let light: f32 = suns.iter(world).map(|(sun, ..)| sun.illuminance).sum();
+        let (sun, reach, _) = suns.iter(world).find(|it| !it.2).unwrap();
+        let dark = sun.illuminance / light;
+        assert!(shadows == 0.0 || (dark - (1.25 * shadows).min(1.0)).abs() < 0.01, "{dark}");
+        let now = (light.round(), reach.bounds.clone());
+        assert_eq!(*last.get_or_insert_with(|| now.clone()), now);
+    }
 }
 
 #[test]

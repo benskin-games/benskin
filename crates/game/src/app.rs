@@ -10,7 +10,7 @@ use bevy::{
 };
 
 use crate::{
-    adapters::platform_store,
+    adapters::{platform_store, unforeseen},
     add_game_plugins,
     bike_plate::BikePlatePlugin,
     bindings::BindingsPlugin,
@@ -21,6 +21,7 @@ use crate::{
     games::{Games, GamesPlugin, Kept},
     horn::HornPlugin,
     hud::HintWordsPlugin,
+    kick_view::KickButtonPlugin,
     lamp_button::LampButtonPlugin,
     look::LookPlugin,
     mini_map::MiniMapPlugin,
@@ -30,6 +31,7 @@ use crate::{
     ports::TextStore,
     rivals::KeepRespectPlugin,
     savings::SavingsPlugin,
+    seeds::{SeedsPlugin, asked_seed},
     settings::SettingsPlugin,
     settings_page::{NightPagePlugin, SettingsPagePlugin, TitlePlugin},
     shake::ShakePlugin,
@@ -39,6 +41,8 @@ use crate::{
     strangers::StrangersTalkPlugin,
     theft::night::NightPlugin,
     theft_view::TheftButtonsPlugin,
+    travel,
+    travel_view::TravelViewPlugin,
     turbo_button::TurboButtonPlugin,
     weather::FirstHour,
     yards::YardsMemoryPlugin,
@@ -56,10 +60,15 @@ use crate::frame_log;
 /// The `#[bevy_main]` attribute also exports the Android entry point.
 #[bevy_main]
 pub fn main() -> AppExit {
+    #[cfg(all(target_os = "linux", target_env = "gnu"))]
+    crate::adapters::give_back_freed_memory();
     #[cfg(all(feature = "self-update", any(windows, target_os = "linux", target_os = "macos")))]
     benskin_updater::start();
 
     let mut app = build(platform_store);
+    if let Some(region) = travel::asked_region() {
+        travel::start_on(&mut app, region);
+    }
     if let Some(hour) = daylight::asked_hour() {
         app.insert_resource(FirstHour(hour));
     }
@@ -94,7 +103,7 @@ pub(crate) fn build<Store: TextStore>(store: impl Fn(&str) -> Store) -> App {
         (LookPlugin::new(store("look")), BindingsPlugin::new(store("controls"))),
         SettingsPlugin::new(store("settings")),
         SettingsPagePlugin,
-        (LampButtonPlugin, TurboButtonPlugin),
+        (LampButtonPlugin, TurboButtonPlugin, KickButtonPlugin),
         (SoundPlugin, ShakePlugin),
         HornPlugin,
         HintWordsPlugin,
@@ -104,6 +113,7 @@ pub(crate) fn build<Store: TextStore>(store: impl Fn(&str) -> Store) -> App {
         (
             SavingsPlugin::new(games.store(Kept::Savings)),
             KeepRespectPlugin::new(games.store(Kept::Riders)),
+            SeedsPlugin::new(games.store(Kept::Seed), unforeseen).asked(asked_seed()),
         ),
         CounterPagePlugin,
         YardsMemoryPlugin::new(games.store(Kept::Yards)),
@@ -116,7 +126,11 @@ pub(crate) fn build<Store: TextStore>(store: impl Fn(&str) -> Store) -> App {
     if fullscreen::platform_offers() {
         app.add_plugins(FullscreenPlugin);
     }
+    app.add_plugins(TravelViewPlugin);
     app.add_plugins(BikePlatePlugin);
+    // Not through `store`: the command looks in the folder of this device, also beside a demo.
+    #[cfg(not(target_arch = "wasm32"))]
+    app.add_plugins(crate::memory_parts::MemoryPartsPlugin::new(platform_store));
     app
 }
 

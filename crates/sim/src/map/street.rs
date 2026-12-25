@@ -11,6 +11,8 @@ use crate::warnings;
 pub(crate) const POLE_ASIDE: f32 = 6.6;
 /// From one power pole to the next.
 const POLE_SPACING: f32 = 38.0;
+/// From one plant of a planted row to the next.
+const ROW_SPACING: f32 = 9.0;
 /// How far from a street plants grow.
 const PLANTS_UP_TO: f32 = 26.0;
 /// Half the width of the lots on the two sides of the main street, from its middle.
@@ -162,7 +164,7 @@ impl Street {
     /// Whether street lamps stand along it. The others are dark at night.
     #[must_use]
     pub fn has_lamps(&self) -> bool {
-        matches!(self.life, Life::Axis | Life::Avenue | Life::Estate)
+        matches!(self.life, Life::Axis | Life::Avenue | Life::Estate | Life::Ministries)
             || (self.main && self.life == Life::Homes)
     }
 
@@ -273,8 +275,28 @@ impl Street {
         objects
     }
 
+    /// The row of palms and round bushes that gardeners planted along each side of it.
+    fn row(&self) -> Vec<Object> {
+        let kinds = [ObjectKind::Palm, ObjectKind::Bush];
+        let row = (1..(self.length() / ROW_SPACING) as u16).zip(kinds.into_iter().cycle());
+        let sides = [-1.0, 1.0].into_iter();
+        let both = |(step, kind): (u16, ObjectKind)| {
+            let along = f32::from(step) * ROW_SPACING;
+            sides.clone().map(move |side| (side, along, kind))
+        };
+        let planted = row.flat_map(both).map(|(side, along, kind)| Object {
+            kind,
+            at: self.place(side, along, self.setback() + kind.room() + 0.1),
+            towards: self.ahead,
+        });
+        planted.collect()
+    }
+
     /// What grows on both sides of it. Some of it has no room and never gets there.
     pub(super) fn plants(&self, rng: &mut Rng) -> Vec<Object> {
+        if self.life.is_tended() {
+            return self.row();
+        }
         let mut plants = Vec::new();
         let is_forest = self.life == Life::Forest;
         let up_to = if is_forest { FOREST_PLANTS_UP_TO } else { PLANTS_UP_TO };

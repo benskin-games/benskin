@@ -6,13 +6,14 @@
 //! away than the glass, and `glow.rs` shows the glass itself.
 
 use avian3d::prelude::*;
-use benskin_sim::map::{self, BuildingKind, LAMP_SPACING};
-use bevy::{light::NotShadowCaster, prelude::*};
+use benskin_sim::map::{self, LAMP_SPACING};
+use bevy::{camera::visibility::VisibilityRange, light::NotShadowCaster, prelude::*};
 
 use crate::{
     daylight::STREET_LAMP,
     glow::{Glow, Hue, Surface},
     ground::Shape,
+    lamp_post,
     mirror::Eye,
     quality::QualityChoice,
     sky::{self, StreetLight},
@@ -37,18 +38,10 @@ use vehicles::{
 };
 
 pub(crate) const POLE: Vec3 = Vec3::new(0.14, 5.4, 0.14);
-/// The model is a lamp of a large road, 7.2 metres high. Here it is as high as the pole.
-const MODEL_SIZE: f32 = POLE.y / 7.21;
-/// The foot of the pole in the model, which has its origin under its middle. Its arm reaches
-/// towards `+x`.
-pub(crate) const MODEL_PLACE: Transform =
-    Transform::from_xyz(0.88 * MODEL_SIZE, 0.0, 0.0).with_scale(Vec3::splat(MODEL_SIZE));
-/// How far the arm holds the lamp over the road, in metres.
-const ARM: f32 = (0.88 + 0.78) * MODEL_SIZE;
-/// The glass under the head of the lamp.
-const GLASS: Vec3 = Vec3::new(0.38, 0.05, 0.17);
-// The approved colour, from `style/palette.toml` in the `benskin-assets` repository.
-const SHEET_METAL: Color = Color::srgb_u8(0x9f, 0xa8, 0xab);
+/// From further, the glass is smaller than a pixel of a phone, in metres. Its glow still shows.
+const GLASS_SHOWS: f32 = 90.0;
+/// The frosted glass by day.
+const FROSTED: Color = Color::srgb_u8(0xe9, 0xe4, 0xd2);
 /// How much whiter the light on the ground is than the glass, from 0 to 1. The red earth would
 /// turn the light of the glass into a bright orange.
 const WHITER: f32 = 0.4;
@@ -174,8 +167,12 @@ fn prepare(
     mut materials: ResMut<Assets<StandardMaterial>>,
 ) {
     commands.insert_resource(Looks {
-        head: meshes.add(Cuboid::from_size(GLASS)),
-        glass: materials.add(SHEET_METAL),
+        head: meshes.add(lamp_post::glass()),
+        glass: materials.add(StandardMaterial {
+            base_color: FROSTED,
+            perceptual_roughness: 0.35,
+            ..default()
+        }),
     });
 }
 
@@ -185,11 +182,12 @@ fn dress(
     lamps: Query<Entity, (With<StreetLamp>, Without<HasLights>)>,
 ) {
     for lamp in &lamps {
-        let head = Vec3::new(ARM, 7.08 * MODEL_SIZE, 0.0);
+        let head = lamp_post::GLASS;
         commands.entity(lamp).insert(HasLights).with_children(|lamp| {
             lamp.spawn((
                 Mesh3d(looks.head.clone()),
                 MeshMaterial3d(looks.glass.clone()),
+                VisibilityRange::abrupt(0.0, GLASS_SHOWS),
                 NotShadowCaster,
                 Transform::from_translation(head),
                 Glass,
@@ -228,8 +226,7 @@ fn hang_the_bulbs(mut commands: Commands, looks: Query<(Entity, &Look), Without<
             continue;
         }
         let model = town_view::place_of(look);
-        let is_a_stall = matches!(look, Look::Building(BuildingKind::Goods, _));
-        let from_the_bulb = if is_a_stall { UNDER_THE_PARASOL } else { FROM_THE_BULB };
+        let from_the_bulb = if look.is_goods() { UNDER_THE_PARASOL } else { FROM_THE_BULB };
         commands.entity(entity).insert(HasLights).with_children(|thing| {
             for &bulb in look.bulbs() {
                 let glass = Transform::from_translation(model * bulb);

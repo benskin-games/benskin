@@ -63,7 +63,13 @@ bench-gate:
     node scripts/bench-gate.mjs target/bench/nightly/ride.json target/bench/nightly/ride-computer.json target/bench/nightly/busy.json target/bench/nightly/busy-computer.json target/bench/nightly/physics-1.json target/bench/nightly/physics-2.json target/bench/nightly/physics-3.json
 
 # Everything CI checks
-check: guard rings lengths parts docs lint test
+check: quick rust
+
+# The checks that take seconds, which CI runs on every change
+quick: guard lengths parts docs test-scripts
+
+# The checks that build the game, which CI runs when scripts/changed.mjs finds a file that they read
+rust: rings lint test-rust
 
 # No build output in git
 guard:
@@ -91,9 +97,17 @@ lint:
     cargo fmt --all --check
     cargo clippy --workspace --all-targets --all-features -- -D warnings
 
-test:
+test: test-scripts test-rust
+
+test-scripts:
     node --test "scripts/*.test.mjs"
+
+test-rust:
     cargo test --workspace --all-features
+
+# One part of the Rust tests, as CI shares them between computers: just test-part 1 4
+test-part part of:
+    node scripts/test-part.mjs {{ part }} {{ of }}
 
 # Turn each 2048 px texture into every size the game streams, compressed. For a phone package: largest=512
 textures originals="../benskin-assets/models/clean" out="target/textures" recipes="../benskin-assets/recipes/meshes" largest="2048":

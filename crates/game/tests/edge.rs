@@ -10,11 +10,13 @@ use benskin::{
     ground::Shape,
     knock::Knocked,
     parts::Damage,
+    play::groves::Trunks,
     street,
     weather::{Day, Wetness},
 };
 use benskin_sim::{
     clutter::clutter,
+    power::high::HighVoltage,
     riding::Handling,
     weather::{Sky, Weather},
 };
@@ -34,6 +36,12 @@ fn new_app() -> App {
         // These tests count on the quick start and turns of the other riders.
         .insert_resource(Feel(Handling::OTHERS))
         .insert_resource(TimeUpdateStrategy::ManualDuration(Duration::from_micros(15_625)));
+    // The trees of the edge would stop most bikes before the bank does.
+    app.add_systems(FixedUpdate, |mut commands: Commands, trunks: Query<Entity, Added<Trunks>>| {
+        trunks.iter().for_each(|it| {
+            commands.entity(it).insert(ColliderDisabled);
+        });
+    });
     app.finish();
     app.cleanup();
     app.update();
@@ -65,6 +73,7 @@ fn ways(slant: f32) -> (Vec<Way>, usize) {
     let map = street::map();
     let (buildings, objects) = (map.buildings(), map.objects());
     let (vehicles, kept) = (map.vehicles(), clutter(&map));
+    let pylons = HighVoltage::of(&map).pylons;
     let (mut ways, mut missing) = (Vec::new(), 0);
     for (from, to) in map.outline() {
         let (from, to) = (Vec2::from(from), Vec2::from(to));
@@ -96,6 +105,7 @@ fn ways(slant: f32) -> (Vec<Way>, usize) {
                         && kept.iter().all(|it| it.area.distance(at.x, at.y) > 1.5)
                         && vehicles.iter().all(|it| it.area.distance(at.x, at.y) > 1.5)
                         && objects.iter().all(|it| at.distance(it.at.into()) > 1.5)
+                        && pylons.iter().all(|it| it.area().distance(at.x, at.y) > 1.5)
                 });
             is_free.then_some(edge + way * RUN_UP)
         });

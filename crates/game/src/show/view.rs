@@ -18,17 +18,21 @@ use crate::{
     ground_photos::GroundPhotosPlugin,
     hazard::{self, Goat},
     look::{Captured, Device, Look as CameraLook, LookInput, LookSettings},
+    onlookers::Watches,
     photo,
+    quality::QualityChoice,
     riders::TaxiLook,
     runaway::Runner,
     settings_page::{self, PageInput},
     sky::SkyPlugin,
     textures::TextureTier,
+    travel::{MapStage, OnEachMap},
     water::{self, Pool, WaterPlugin},
     way_home::WalksHome,
     wet::{self, Wet, WetPlugin},
 };
 
+mod ahead;
 mod camera;
 mod dressing;
 mod ground_mesh;
@@ -37,6 +41,7 @@ mod jolt;
 mod looks;
 mod seen_ground;
 
+use ahead::{see_as_far_as_the_level, shape_the_roads_ahead};
 pub(crate) use camera::follow;
 use camera::{look_around, spawn_camera};
 use dressing::{dress_the_ground, dress_the_map, join_the_far_look, prepare_the_ground};
@@ -87,6 +92,7 @@ impl Plugin for ViewPlugin {
             .register_required_components::<Goat, TransformInterpolation>()
             .register_required_components::<HitAt, TransformInterpolation>()
             .register_required_components::<Runner, TransformInterpolation>()
+            .register_required_components::<Watches, TransformInterpolation>()
             .register_required_components::<WalksHome, TransformInterpolation>()
             .register_required_components::<TaxiLook, TransformInterpolation>();
         let world = app.world_mut();
@@ -116,11 +122,19 @@ impl Plugin for ViewPlugin {
                     .after(PageInput)
                     .run_if(settings_page::riding),
             )
-            .add_systems(PostStartup, (dress_the_map, ground_look::cover_the_ground))
+            .on_each_map(MapStage::After, || (dress_the_map, ground_look::cover_the_ground))
             .add_systems(
                 Update,
                 (
-                    (prepare_the_ground, dress_the_ground, join_the_far_look).chain(),
+                    (
+                        prepare_the_ground,
+                        dress_the_ground,
+                        see_as_far_as_the_level
+                            .run_if(resource_exists_and_changed::<QualityChoice>),
+                        shape_the_roads_ahead,
+                        join_the_far_look,
+                    )
+                        .chain(),
                     (dress_clients, dress_puddles, bumps_view::dress),
                     (jolt::feel, look_around, follow.run_if(not(photo::takes_pictures))).chain(),
                 ),

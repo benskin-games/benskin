@@ -2,8 +2,7 @@
 
 use super::super::street::SETBACK;
 use super::*;
-use crate::hazard::Source;
-use crate::runaway::Bounds;
+use crate::{hazard::Source, runaway::Bounds};
 
 #[test]
 fn no_two_streets_have_the_same_name() {
@@ -122,7 +121,7 @@ fn the_outline_goes_all_around_the_ground() {
     let length: f32 =
         outline.iter().map(|(from, to)| (to.0 - from.0).abs() + (to.1 - from.1).abs()).sum();
     // Around the whole town, and around the open country inside the ring of roads.
-    assert_eq!(length, 12_920.0);
+    assert_eq!(length, 12_480.0);
 }
 
 #[test]

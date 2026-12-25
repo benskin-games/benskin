@@ -7,6 +7,7 @@ use bevy::{ecs::system::SystemParam, prelude::*};
 
 use crate::{
     bike::{self, Motorbike},
+    cars::Car,
     ground::Town,
     hazard::{PUDDLE_SIZE, Puddle},
     weather::Wetness,
@@ -17,7 +18,7 @@ use crate::{
 pub struct Stirs {
     /// The place on the map, along `x` and `z`.
     pub at: Vec2,
-    /// How hard, from 0 to 1: about 0.15 for a muzzle that drinks, 0.35 for a foot, and 0.9 for a
+    /// How hard, from 0 to 1: about 0.15 for a muzzle that drinks, 0.5 for a foot, and 0.9 for a
     /// pig that rolls.
     pub strength: f32,
 }
@@ -32,6 +33,13 @@ pub struct Wades {
     pub stride: f32,
 }
 
+impl Wades {
+    /// Someone who walks.
+    pub const PERSON: Self = Self { strength: 0.5, stride: 0.5 };
+    /// Someone who runs: longer steps, and harder ones.
+    pub const RUNNER: Self = Self { strength: 0.65, stride: 0.8 };
+}
+
 /// The last step of someone who walks.
 #[derive(Component, Debug, Default)]
 struct Tread {
@@ -39,9 +47,9 @@ struct Tread {
     is_left: bool,
 }
 
-/// The last place where each wheel of a bike pushed the water.
+/// The last place where each wheel pushed the water. A bike uses two of them, and a car four.
 #[derive(Component, Debug, Default)]
-struct Tracks([Option<Vec2>; 2]);
+struct Tracks([Option<Vec2>; 4]);
 
 /// A wheel that rolls pushes the water again after this distance, in metres.
 const PUSH_EVERY: f32 = 0.14;
@@ -50,6 +58,8 @@ const JUMP: f32 = 2.5;
 /// How hard a wheel pushes when it hardly rolls, and what full speed adds.
 const SLOW_WHEEL: f32 = 0.22;
 const FAST_WHEEL: f32 = 0.4;
+/// What the wide tyre of a car adds.
+const WIDE_WHEEL: f32 = 0.2;
 /// In metres per second.
 const FULL_SPEED: f32 = 9.0;
 /// Above this, water stands in the ruts of the street too.
@@ -114,7 +124,8 @@ impl Plugin for StirPlugin {
     fn build(&self, app: &mut App) {
         app.add_message::<Stirs>()
             .register_required_components::<Motorbike, Tracks>()
-            .add_systems(Update, (roll, walk));
+            .register_required_components::<Car, Tracks>()
+            .add_systems(Update, (roll, drive, walk));
     }
 }
 
@@ -125,17 +136,15 @@ fn along(from: Vec2, to: Vec2, every: f32) -> impl Iterator<Item = Vec2> {
     (1..=count).map(move |number| from + step * number as f32)
 }
 
-fn roll(
-    mut bikes: Query<(&Transform, &LinearVelocity, &mut Tracks), With<Motorbike>>,
-    mut stirs: MessageWriter<Stirs>,
-) {
-    for (bike, velocity, mut tracks) in &mut bikes {
-        let half = bike::heading(bike) * (bike::WHEELBASE / 2.0);
-        let speed = (velocity.length() / FULL_SPEED).min(1.0);
-        let strength = SLOW_WHEEL + FAST_WHEEL * speed;
-        for (last, wheel) in
-            tracks.0.iter_mut().zip([bike.translation + half, bike.translation - half])
-        {
+impl Tracks {
+    /// The wheels are here now, and push the water on their way.
+    fn follow(
+        &mut self,
+        wheels: impl IntoIterator<Item = Vec3>,
+        strength: f32,
+        stirs: &mut MessageWriter<Stirs>,
+    ) {
+        for (last, wheel) in self.0.iter_mut().zip(wheels) {
             let wheel = wheel.xz();
             let from = last.filter(|last| last.distance(wheel) < JUMP);
             let Some(from) = from else {
@@ -147,6 +156,35 @@ fn roll(
                 *last = Some(at);
             }
         }
+    }
+}
+
+/// How hard a wheel pushes at this speed, in metres per second.
+fn wheel(speed: f32) -> f32 {
+    SLOW_WHEEL + FAST_WHEEL * (speed / FULL_SPEED).min(1.0)
+}
+
+fn roll(
+    mut bikes: Query<(&Transform, &LinearVelocity, &mut Tracks), With<Motorbike>>,
+    mut stirs: MessageWriter<Stirs>,
+) {
+    for (bike, velocity, mut tracks) in &mut bikes {
+        let half = bike::heading(bike) * (bike::WHEELBASE / 2.0);
+        let wheels = [bike.translation + half, bike.translation - half];
+        tracks.follow(wheels, wheel(velocity.length()), &mut stirs);
+    }
+}
+
+fn drive(mut cars: Query<(&Car, &Transform, &mut Tracks)>, mut stirs: MessageWriter<Stirs>) {
+    for (car, place, mut tracks) in &mut cars {
+        // A car that waits for its next road is nowhere.
+        if !car.is_here() {
+            *tracks = Tracks::default();
+            continue;
+        }
+        let tyres = car.kind().tyres();
+        let tyres = tyres.map(|(x, z)| place.transform_point(Vec3::new(x, 0.0, z)));
+        tracks.follow(tyres, wheel(car.speed()) + WIDE_WHEEL, &mut stirs);
     }
 }
 
@@ -177,6 +215,7 @@ mod tests {
     use bevy::ecs::system::RunSystemOnce;
 
     use super::*;
+    use crate::{hazard::Goat, on_foot::OnFoot};
 
     #[test]
     fn a_puddle_covers_its_oval_and_no_corner() {
@@ -201,11 +240,10 @@ mod tests {
     }
 
     /// The steps of someone who is at each of these places in turn.
-    fn steps(places: &[f32]) -> Vec<Stirs> {
+    fn steps(who: impl Bundle, places: &[f32]) -> Vec<Stirs> {
         let mut world = World::new();
         world.init_resource::<Messages<Stirs>>();
-        let wades = Wades { strength: 0.35, stride: 0.5 };
-        let walker = world.spawn((wades, Transform::default())).id();
+        let walker = world.spawn((who, Transform::default())).id();
         for &z in places {
             world.get_mut::<Transform>(walker).unwrap().translation.z = z;
             world.run_system_once(walk).unwrap();
@@ -215,14 +253,20 @@ mod tests {
 
     #[test]
     fn a_walker_puts_one_foot_after_the_other() {
-        let steps = steps(&[0.0, 0.3, 0.6, 0.9, 1.2, 1.2]);
+        let steps = steps(Wades::PERSON, &[0.0, 0.3, 0.6, 0.9, 1.2, 1.2]);
         assert_eq!(steps.len(), 2, "{steps:?}");
         assert!(steps[0].at.x * steps[1].at.x < 0.0, "{steps:?}");
     }
 
     #[test]
+    fn the_driver_and_a_goat_stir_the_water_with_their_feet() {
+        assert!(!steps(OnFoot { view: 0.0 }, &[0.0, 0.6]).is_empty());
+        assert!(!steps(Goat, &[0.0, 0.6]).is_empty());
+    }
+
+    #[test]
     fn who_is_put_somewhere_else_leaves_no_steps_on_the_way() {
-        assert!(steps(&[0.0, 60.0]).is_empty());
+        assert!(steps(Wades::PERSON, &[0.0, 60.0]).is_empty());
     }
 
     #[test]

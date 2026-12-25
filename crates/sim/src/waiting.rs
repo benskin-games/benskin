@@ -6,6 +6,7 @@
 use fastrand::Rng;
 
 use crate::{
+    clutter::clutter,
     map::{HALF_WIDTH, Lot, Map, Object, STRIP, Street},
     traffic::BESIDE_THE_ROAD,
 };
@@ -38,6 +39,7 @@ impl WaitingPlaces {
         let mut taken: Vec<Lot> = map.buildings().into_iter().map(|it| it.area).collect();
         taken.extend(map.vehicles().into_iter().map(|it| it.area));
         taken.extend(map.objects().iter().filter_map(Object::solid));
+        taken.extend(clutter(map).into_iter().map(|it| it.area));
         let beside = lanes.iter().flat_map(|lane| {
             // What is too far from this lane to matter would only take time.
             let ground = lane.area(0.0).grown(HALF_WIDTH + BESIDE_THE_ROAD + FREE_CROSSING);
