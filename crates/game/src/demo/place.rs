@@ -2,7 +2,12 @@ use benskin_sim::map::{Map, PlaceKind, Street};
 use bevy::prelude::*;
 
 use super::{Scene, Unit, unit};
-use crate::{parts::WORKSHOP, purse::KIOSK, street};
+use crate::{
+    parts::WORKSHOP,
+    purse::KIOSK,
+    street::{self, SEED},
+    travel,
+};
 
 /// The bike starts this far before a place, in metres.
 const BEFORE: f32 = 15.0;
@@ -54,14 +59,19 @@ pub(super) fn start(name: &str) -> Option<Start> {
     Some(scene.start)
 }
 
+/// The map that the game starts on: the large town, or the one that `BENSKIN_MAP` names.
+fn map() -> Map {
+    travel::asked_region().map_or_else(street::map, |region| Map::of(region, SEED))
+}
+
 fn named(kind: PlaceKind) -> Start {
-    let map = street::map();
+    let map = map();
     let place = map.places.iter().find(|place| place.kind == kind);
     place.map_or_else(Start::default, |place| on_the_street(&map, place.at.into()))
 }
 
 fn before(place: Vec2) -> Start {
-    on_the_street(&street::map(), place)
+    on_the_street(&map(), place)
 }
 
 /// On the nearest street, a little before `place`, on the right side of the road.

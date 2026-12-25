@@ -22,6 +22,10 @@ const UNDER_THE_CLOUDS: f32 = 0.6;
 /// dust in the air scatter its light.
 const PALE_HORIZON: f32 = 0.62;
 
+/// The haze of the thickest fog of the morning. Like the heaviest rain, it never hides the road that a
+/// rider needs to see.
+const THICKEST_FOG: f32 = 0.009;
+
 /// Below this share of low clouds, the sun shines as in a clear sky.
 const OPEN_SKY: f32 = 0.35;
 /// How much of the sunlight a sky full of white clouds takes away.
@@ -175,6 +179,12 @@ impl Air {
     /// The same air under these clouds.
     pub(super) fn under(self, clouds: Clouds) -> Self {
         Self { low_clouds: clouds.low, high_clouds: clouds.high, ..self }
+    }
+
+    /// The same air in a fog this thick, from 0 to 1. A rain that hides more stays as it is.
+    pub(super) fn in_the_fog(self, thickness: f32) -> Self {
+        let haze = self.haze + (THICKEST_FOG - self.haze).max(0.0) * thickness;
+        Self { haze, ..self }
     }
 
     /// The same air with this wind.

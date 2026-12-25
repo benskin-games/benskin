@@ -28,8 +28,10 @@ const LANES: [f32; 2] = [55.0, 105.0];
 const MARKET: (f32, f32) = (90.0, -230.0);
 
 /// The roofs of the market, then the animals, then the high houses of the centre.
-pub(super) const STANDING: [Standing; 41] = {
-    use BuildingKind::{Bank, CattlePen, CattleRamp, CattleShed, MarketShed, TallBuilding};
+pub(super) const STANDING: [Standing; 42] = {
+    use BuildingKind::{
+        Bank, CattlePen, CattleRamp, CattleShed, Jubilee, MarketShed, TallBuilding,
+    };
     const LEFT: (f32, f32) = (-1.0, 0.0);
     const RIGHT: (f32, f32) = (1.0, 0.0);
     const fn at(kind: BuildingKind, x: f32, z: f32, towards: (f32, f32)) -> Standing {
@@ -54,7 +56,7 @@ pub(super) const STANDING: [Standing; 41] = {
         row(-165.0),
         row(-201.0),
     ];
-    let mut all = [at(Bank, 16.4, 116.0, LEFT); 41];
+    let mut all = [at(Bank, 16.4, 116.0, LEFT); 42];
     let mut number = 0;
     while number < 32 {
         all[number] = ROWS[number / 4][number % 4];
@@ -69,6 +71,8 @@ pub(super) const STANDING: [Standing; 41] = {
     all[37] = at(TallBuilding, -17.0, 62.0, RIGHT);
     all[38] = at(TallBuilding, -17.0, 118.0, RIGHT);
     all[39] = at(TallBuilding, 17.0, 220.0, LEFT);
+    // The landmark, on a corner of the crossroads with the road to the north.
+    all[40] = at(Jubilee, 17.2, 543.5, LEFT);
     all
 };
 

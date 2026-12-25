@@ -118,6 +118,7 @@ impl Look {
                 | BuildingKind::Floodlight
                 | BuildingKind::Goal
                 | BuildingKind::MarketShed
+                | BuildingKind::Jubilee
                 | BuildingKind::ZebuStatue
                 | BuildingKind::CattlePen
                 | BuildingKind::CattleShed

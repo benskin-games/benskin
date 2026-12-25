@@ -91,8 +91,12 @@ fn packed_streets_are_next_to_almost_empty_ones() {
     let kinds = |kind| buildings.iter().filter(|it| it.kind == kind).count();
     assert!(kinds(BuildingKind::TallBuilding) >= 3 && kinds(BuildingKind::Bank) >= 3);
     assert!(kinds(BuildingKind::Shop) >= 10 && kinds(BuildingKind::Bar) >= 5);
+    // Each other map may have some of its own.
+    let elsewhere =
+        Region::ALL.into_iter().skip(1).flat_map(|region| Map::of(region, 21).buildings());
+    let elsewhere: Vec<_> = elsewhere.map(|it| it.kind).collect();
     for kind in BuildingKind::ALL {
-        assert!(kinds(kind) > 0, "no {kind:?}");
+        assert!(kinds(kind) > 0 || elsewhere.contains(&kind), "no {kind:?}");
     }
 }
 
@@ -269,7 +273,11 @@ fn each_map_has_its_own_buildings_and_no_quarter_of_the_large_town() {
         let buildings = map.buildings();
         for Standing { kind, at, .. } in layout::standing(region) {
             let stands = |it: &Building| it.kind == kind && it.area.middle() == at;
-            assert!(buildings.iter().any(stands), "{region:?}: {kind:?}");
+            let built = buildings.iter().find(|it| stands(it)).map(|it| it.area);
+            let Some(area) = built else { panic!("{region:?}: {kind:?} has no room at {at:?}") };
+            assert!(!map.streets.iter().any(|it| it.area(HALF_WIDTH + 2.0).overlaps(area)));
+            let is_near = |it: &Street| it.area(20.0).contains(at.0, at.1);
+            assert!(map.streets.iter().any(is_near), "{region:?}: {kind:?} is far from a street");
             assert!(!quarters.contains(&(kind, at)), "{region:?}: {kind:?}");
         }
         // The round hall belongs to the market of the large town.

@@ -1,6 +1,6 @@
 //! What the player sees of the weather: light, clouds, wind, rain and the wet ground.
 
-use benskin_sim::clouds::Clouds;
+use benskin_sim::{clouds::Clouds, fog};
 use bevy::{
     light::{CascadeShadowConfig, CascadeShadowConfigBuilder, DirectionalLightShadowMap},
     prelude::*,
@@ -12,6 +12,7 @@ use crate::{
     daylight::{Daylight, MORNING, SKY_DAY},
     dome::{self, DomePlugin},
     glow::GlowPlugin,
+    ground::Town,
     lamps::LampsViewPlugin,
     quality::{self, QualityChoice},
     show::beams::BeamsPlugin,
@@ -141,9 +142,13 @@ fn skip_ahead(keys: Res<ButtonInput<KeyCode>>, mut day: ResMut<Day>) {
     }
 }
 
-fn change_the_air(time: Res<Time>, day: Res<Day>, mut air: ResMut<Air>) {
+fn change_the_air(time: Res<Time>, day: Res<Day>, town: Option<Res<Town>>, mut air: ResMut<Air>) {
     let clouds = Clouds::at(day.weather(), day.hour(), day.second() as f32);
-    let target = Air::towards(day.weather(), day.coming()).under(clouds).in_the_wind(day.wind());
+    let fog = town.map_or(0.0, |town| fog::thickness(town.0.region, day.hour()));
+    let target = Air::towards(day.weather(), day.coming())
+        .under(clouds)
+        .in_the_wind(day.wind())
+        .in_the_fog(fog);
     *air = air.next(target, time.delta_secs());
 }
 
