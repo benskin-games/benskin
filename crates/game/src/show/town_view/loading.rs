@@ -7,12 +7,13 @@ use bevy::prelude::*;
 
 use super::{
     Looks, New,
+    beyond::{self, Beyond},
     built::all_things,
     far::FarTowns,
     files::{Files, Shelf, are_settled, open},
     making::{Made, make},
     mipmaps::Shrinking,
-    near::{Need, Standing, needs, standing_on},
+    near::{Need, Standing, needs, needs_beyond, standing_on},
     veil::Veil,
 };
 use crate::{
@@ -40,6 +41,9 @@ pub struct Loading {
     files: HashMap<Look, Files>,
     making: Option<(HashSet<Look>, Batch)>,
     since_asked: f32,
+    /// What the player sees first behind each gate, and the work that finds it.
+    pub(super) beyond: Vec<Beyond>,
+    pub(super) looking: Option<Steps<Vec<Beyond>>>,
     /// Whether each part of the far town shows all that is there. `far.rs` sets it.
     pub(super) far_is_done: bool,
     /// Tests want every look, wherever the player is.
@@ -56,7 +60,9 @@ impl Loading {
     /// Whether everything that the player sees first is there.
     pub(super) fn has_the_first(&self, looks: &Looks) -> bool {
         let mut first = self.needs.iter().filter(|(_, need)| need.at_the_start);
-        !self.needs.is_empty() && first.all(|(look, _)| looks.meshes.contains_key(look))
+        !self.needs.is_empty()
+            && self.looking.is_none()
+            && first.all(|(look, _)| looks.meshes.contains_key(look))
     }
 
     fn is_on_its_way(&self, look: Look) -> bool {
@@ -75,6 +81,8 @@ pub(super) fn list(
     loading.standing = standing_on(&town.0, &things);
     loading.needs.clear();
     loading.since_asked = f32::INFINITY;
+    loading.beyond.clear();
+    loading.looking = Some(beyond::look(&town));
     far.list(things);
 }
 
@@ -97,6 +105,9 @@ pub(super) fn ask(
         for look in &waiting {
             // Such as a car that comes from somewhere else.
             needs.entry(look.on(level)).or_insert(Need::NOW);
+        }
+        for (look, need) in needs_beyond(&loading.beyond, eye, level) {
+            needs.entry(look).or_insert(need).and(need);
         }
         if loading.everything {
             needs.extend(Look::all().map(|look| (look, Need::FIRST)));

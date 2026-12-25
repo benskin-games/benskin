@@ -7,6 +7,7 @@ use benskin_sim::{cars::DRIVES, map::Map, quality::Level};
 use bevy::prelude::*;
 
 use super::{
+    beyond::Beyond,
     built::BuiltThing,
     far::{FAR_WHEN_LIGHT, far_until},
 };
@@ -80,6 +81,13 @@ impl Need {
         self.ahead < AHEAD
     }
 
+    /// The look is for two things: it comes for the first of them.
+    pub(super) fn and(&mut self, other: Self) {
+        self.turn = self.turn.min(other.turn);
+        self.ahead = self.ahead.min(other.ahead);
+        self.at_the_start |= other.at_the_start;
+    }
+
     pub(super) fn stays(&self) -> bool {
         self.ahead < AHEAD + LATER
     }
@@ -99,12 +107,23 @@ pub(super) fn needs(standing: &[Standing], player: Vec2, level: Level) -> HashMa
             ahead: away - seen,
             at_the_start: away <= seen.min(AT_THE_START),
         };
-        let known = needs.entry(look).or_insert(need);
-        known.turn = known.turn.min(need.turn);
-        known.ahead = known.ahead.min(need.ahead);
-        known.at_the_start |= need.at_the_start;
+        needs.entry(look).or_insert(need).and(need);
     }
     needs
+}
+
+/// Which looks a player at this place needs for what shows first behind a gate close by. The things on
+/// this map come before them.
+pub(super) fn needs_beyond(beyond: &[Beyond], player: Vec2, level: Level) -> Vec<(Look, Need)> {
+    let close = beyond.iter().filter_map(|next| Some((next, next.away(player)?)));
+    close
+        .flat_map(|(next, away)| {
+            let first = needs(&next.standing, next.comes_in, level).into_iter();
+            first.filter(|(_, need)| need.at_the_start).map(move |(look, need)| {
+                (look, Need { turn: away + need.turn.max(0.0), ahead: 0.0, at_the_start: false })
+            })
+        })
+        .collect()
 }
 
 #[cfg(test)]

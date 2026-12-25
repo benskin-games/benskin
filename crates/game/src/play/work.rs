@@ -94,6 +94,14 @@ impl<T: Send + 'static> Steps<T> {
     }
 }
 
+#[cfg(test)]
+impl<T: Send + 'static> Steps<T> {
+    /// The value, however long it takes.
+    pub(crate) async fn wait(self) -> T {
+        self.task.await
+    }
+}
+
 /// Makes one value of each item, on several cores, and keeps the order. It uses threads
 /// of its own: a pool of Bevy, asked from another one, can wait forever.
 #[cfg(not(target_arch = "wasm32"))]

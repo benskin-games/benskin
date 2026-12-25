@@ -28,6 +28,7 @@ use crate::{
     travel::{MapStage, OnEachMap},
 };
 
+mod beyond;
 mod built;
 mod copies;
 mod far;
@@ -73,7 +74,7 @@ impl Plugin for TownViewPlugin {
             .add_systems(
                 Update,
                 (
-                    (veil::share_the_frame, loading::ask, loading::read).chain(),
+                    (veil::share_the_frame, beyond::know, loading::ask, loading::read).chain(),
                     // The far town comes first: the models near the player wait for it.
                     (far::join, loading::take).chain(),
                     (mipmaps::shrink, mipmaps::show).run_if(resource_exists::<Assets<Image>>),
