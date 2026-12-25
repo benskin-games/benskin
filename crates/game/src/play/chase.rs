@@ -1,18 +1,18 @@
-//! Dogs and goats who run after bikes and bite, and hens who go for people. Their rule is in
+//! Dogs, goats and hens who run from people, attack them or make friends. Their rule is in
 //! `benskin_sim::chase`.
 //!
 //! They are not in `SimulationPlugin`: without this plugin, no animal has a temper.
 
 use avian3d::prelude::*;
 use benskin_sim::{
-    chase::{self as rule, Animal, Beast, Event, Home, Kind, Phase, Prey},
+    chase::{self as rule, Animal, Beast, Event, Home, Kind, Nature, Phase, Prey},
     map::Lot,
 };
 use benskin_streaming::domain::near::Band;
 use bevy::prelude::*;
 
 use crate::{
-    bike::{self, Motorbike, Wobbling},
+    bike::{self, Bike, Motorbike, Wobbling},
     busy::Busy,
     crossing::{self, Crosser, Crossing, RealBike},
     footing::Footing,
@@ -64,6 +64,18 @@ impl Chaser {
         self.animal.beast()
     }
 
+    /// How it takes people.
+    #[must_use]
+    pub fn nature(&self) -> Nature {
+        self.animal.nature()
+    }
+
+    /// Whether it is a friend of the player.
+    #[must_use]
+    pub fn is_friend(&self) -> bool {
+        self.animal.is_friend()
+    }
+
     /// What it does now.
     #[must_use]
     pub fn phase(&self) -> Phase {
@@ -97,6 +109,15 @@ pub struct Bitten {
     pub at: Vec3,
 }
 
+/// An animal is a friend of the player from now on.
+#[derive(Message, Debug, Clone, Copy, PartialEq)]
+pub struct Befriended {
+    /// Which animal.
+    pub by: Beast,
+    /// Where it is.
+    pub at: Vec3,
+}
+
 /// Puts animals with a temper beside the streets.
 pub struct ChasePlugin;
 
@@ -105,6 +126,7 @@ impl Plugin for ChasePlugin {
         app.init_resource::<Beasts>()
             .add_message::<Chased>()
             .add_message::<Bitten>()
+            .add_message::<Befriended>()
             .init_resource::<Seeds>()
             .add_systems(PostStartup, spawn.after(crossing::spawn))
             .add_systems(OpenGame, (clear, spawn.after(crossing::spawn)).chain().after(ReadSeeds))
@@ -149,7 +171,7 @@ pub fn chaser(shape: &Shape, home: Home, seed: u64, walls: &[Lot]) -> impl Bundl
     let animal = Animal::new(home, seed);
     let place = place(shape, &animal);
     let walls = walls.iter().filter(within_reach).copied().collect();
-    let name = Name::new(format!("Angry {:?}", home.beast));
+    let name = Name::new(format!("{:?} {:?}", home.nature, home.beast));
     let (strength, stride) = match home.beast {
         Beast::Dog => (0.3, 0.4),
         Beast::Goat => (0.3, 0.3),
@@ -162,13 +184,14 @@ pub fn chaser(shape: &Shape, home: Home, seed: u64, walls: &[Lot]) -> impl Bundl
 /// Where a body is and looks. Its middle is half its height above the ground.
 fn place(shape: &Shape, animal: &Animal) -> Transform {
     let ((x, z), towards) = (animal.at(), animal.facing());
-    let height = shape.0.height(x, z) + animal.beast().size()[1] / 2.0;
+    let height = shape.0.height(x, z) + animal.beast().size()[1] / 2.0 + animal.hop();
     Transform::from_xyz(x, height, z).looking_to(Vec3::new(towards.0, 0.0, towards.1), Vec3::Y)
 }
 
-type Rider = (Entity, &'static Transform, &'static LinearVelocity);
-type Walker = (Entity, Option<&'static Crosser>, &'static Transform);
-/// Who walks: those who cross, and the driver off his bike. Nobody pecks him while he pays or mends.
+type Rider = (Entity, &'static Transform, &'static LinearVelocity, Has<Bike>);
+type Walker =
+    (Entity, Option<&'static Crosser>, &'static Transform, Option<&'static LinearVelocity>);
+/// Who walks: those who cross, and the driver off his bike. Nobody minds him while he pays or mends.
 type OnTheirFeet = (Or<(With<Crosser>, (With<OnFoot>, Without<Busy>))>, Without<Chaser>);
 type Body =
     (&'static mut Chaser, &'static mut Transform, &'static mut Visibility, Option<&'static Hears>);
@@ -184,29 +207,37 @@ pub(crate) fn hunt(
     bikes: Query<Rider, (RealBike, Without<Chaser>)>,
     people: Query<Walker, OnTheirFeet>,
     mut chasers: Query<Body>,
-    (mut chased, mut bitten): (MessageWriter<Chased>, MessageWriter<Bitten>),
+    on_foot_now: Query<(), With<OnFoot>>,
+    (mut chased, mut bitten, mut befriended): (
+        MessageWriter<Chased>,
+        MessageWriter<Bitten>,
+        MessageWriter<Befriended>,
+    ),
 ) {
     let seconds = time.delta_secs();
     let player = player.place().translation;
-    let riders = bikes.iter().map(|(rider, place, velocity)| Prey {
+    let riders = bikes.iter().map(|(rider, place, velocity, is_his)| Prey {
         id: rider.to_bits(),
         kind: Kind::Bike,
+        is_player: is_his && on_foot_now.is_empty(),
         at: flat(place.translation),
         velocity: flat(velocity.0),
         ahead: flat(bike::heading(place)),
     });
     let on_foot = people
         .iter()
-        .filter(|(_, crosser, _)| crosser.is_none_or(|crosser| crosser.who.is_person()));
-    let on_foot = on_foot.map(|(who, _, place)| Prey {
+        .filter(|(_, crosser, ..)| crosser.is_none_or(|crosser| crosser.who.is_person()));
+    let on_foot = on_foot.map(|(who, crosser, place, velocity)| Prey {
         id: who.to_bits(),
         kind: Kind::Person,
+        is_player: crosser.is_none(),
         at: flat(place.translation),
-        velocity: (0.0, 0.0),
+        velocity: velocity.map_or((0.0, 0.0), |velocity| flat(velocity.0)),
         ahead: flat(*place.forward()),
     });
     let prey: Vec<_> = riders.chain(on_foot).collect();
     let ground = footing.now();
+    let mut friends = 0;
     for (mut chaser, mut body, mut visibility, hears) in &mut chasers {
         let Chaser { animal, walls, near } = &mut *chaser;
         let was_near = *near;
@@ -226,6 +257,10 @@ pub(crate) fn hunt(
         if let Some(alert) = noise::begins(hears, seconds) {
             animal.hears(alert.reaction, alert.at, alert.left);
         }
+        if matches!(animal.phase(), Phase::Follows(_)) {
+            animal.goes_after(friends);
+            friends += 1;
+        }
         let event = animal.step(&prey, is_free, seconds);
         let next = place(&shape, animal);
         match event {
@@ -235,6 +270,9 @@ pub(crate) fn hunt(
             Some(Event::Bites(id)) => {
                 let who = Entity::from_bits(id);
                 bitten.write(Bitten { by: beast, who, at: next.translation });
+            }
+            Some(Event::Befriends(_)) => {
+                befriended.write(Befriended { by: beast, at: next.translation });
             }
             None => {}
         }

@@ -83,12 +83,16 @@ impl Animal {
         self.facing = unit(minus(from, self.at)).unwrap_or(self.facing);
     }
 
-    /// Lets it act for some `seconds`.
-    pub fn step(&mut self, bikes: &[Passing], seconds: f32) {
+    /// Lets it act for some `seconds`. The `driver` is on foot, if anywhere.
+    pub fn step(&mut self, bikes: &[Passing], driver: Option<Place>, seconds: f32) {
         let runs = self.kind().runs();
         let is_running = matches!(self.does, Does::Goes(_, speed) if speed >= runs);
-        if !is_running && let Some(bike) = bikes.iter().find(|bike| self.is_scared_of(bike)) {
-            self.does = self.away_from(bike).map_or(self.does, |to| Does::Goes(to, runs));
+        let bike = bikes.iter().find(|bike| self.is_scared_of(bike));
+        // Where the danger will be in a second.
+        let danger = bike.map(|bike| plus(bike.at, bike.velocity));
+        let danger = danger.or(driver.filter(|&at| distance(at, self.at) < self.kind().shies_at()));
+        if !is_running && let Some(from) = danger {
+            self.does = self.farthest_from(from).map_or(self.does, |to| Does::Goes(to, runs));
         }
         self.does = match self.does {
             Does::Stands(left) if left > seconds => Does::Stands(left - seconds),
@@ -124,11 +128,6 @@ impl Animal {
     fn is_scared_of(&self, bike: &Passing) -> bool {
         let to_it = minus(self.at, bike.at);
         length(bike.velocity) > SLOW && length(to_it) < SCARES && dot(to_it, bike.velocity) > 0.0
-    }
-
-    /// Its place that will be the farthest from the bike in a second. Nothing when it is there.
-    fn away_from(&self, bike: &Passing) -> Option<Place> {
-        self.farthest_from(plus(bike.at, bike.velocity))
     }
 
     /// Its place that is the farthest from there. Nothing when it is at it.

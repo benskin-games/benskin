@@ -65,7 +65,7 @@ fn nobody_walks_on_a_road_or_through_a_wall() {
     for (seed, home) in (0..).zip(homes) {
         let mut animal = Animal::new(home, seed);
         for _ in 0..4_000 {
-            animal.step(&nobody_rides(), STEP * 4.0);
+            animal.step(&nobody_rides(), None, STEP * 4.0);
             let at = animal.at();
             assert!(!is_on_a_road(&map, at), "{animal:?}");
             assert!(!walls.iter().any(|wall| wall.contains(at.0, at.1)), "{animal:?}");
@@ -79,7 +79,7 @@ fn an_animal_strolls_between_its_places() {
     let mut animal = Animal::new(home, 3);
     let mut farthest: f32 = 0.0;
     for _ in 0..64 * 120 {
-        animal.step(&nobody_rides(), STEP);
+        animal.step(&nobody_rides(), None, STEP);
         farthest = farthest.max(animal.at().0);
     }
     assert!((farthest - 2.0).abs() < 1e-3, "{farthest}");
@@ -91,11 +91,21 @@ fn an_animal_runs_from_a_bike_that_comes_and_not_from_one_that_stands() {
     let bike = |speed: f32| Passing { at: (0.0, 6.0), velocity: (0.0, -speed), ahead: (0.0, -1.0) };
     let after_a_second = |speed| {
         let mut animal = Animal::new(home.clone(), 1);
-        (0..64).for_each(|_| animal.step(&[bike(speed)], STEP));
+        (0..64).for_each(|_| animal.step(&[bike(speed)], None, STEP));
         animal.at()
     };
     assert_eq!(after_a_second(0.0), (0.0, 0.0));
     assert!(after_a_second(5.0).1 < -4.0);
+}
+
+#[test]
+fn a_cat_runs_from_someone_on_foot_and_a_donkey_does_not() {
+    for (kind, runs) in [(Kind::Cat, true), (Kind::Donkey, false)] {
+        let mut animal = Animal::new(Home { kind, places: vec![(0.0, 0.0), (0.0, -4.0)] }, 1);
+        animal.step(&nobody_rides(), Some((0.0, 1.5)), STEP);
+        (0..32).for_each(|_| animal.step(&nobody_rides(), Some((0.0, 1.5)), STEP));
+        assert_eq!(animal.at().1 < -1.0, runs, "{kind:?}");
+    }
 }
 
 #[test]
@@ -105,7 +115,7 @@ fn nobody_rides_over_an_animal() {
         for step in 0..64 * 4 {
             let at = (0.0, 12.0 - 8.0 * STEP * step as f32);
             let bike = Passing { at, velocity: (0.0, -8.0), ahead: (0.0, -1.0) };
-            animal.step(&[bike], STEP);
+            animal.step(&[bike], None, STEP);
             assert!(
                 distance(animal.at(), at) > 0.25,
                 "{kind:?} at {:?}, bike at {at:?}",
@@ -123,10 +133,10 @@ fn a_stray_looks_at_a_noise_and_runs_from_a_loud_one() {
     let from = plus_x(animal.at(), 3.0);
     animal.hears(Reaction::Looks, from, 2.0);
     let before = animal.at();
-    animal.step(&nobody_rides(), STEP);
+    animal.step(&nobody_rides(), None, STEP);
     assert!(animal.facing().0 > 0.9 && animal.at() == before);
     animal.hears(Reaction::Flees, from, 5.0);
-    (0..64).for_each(|_| animal.step(&nobody_rides(), STEP));
+    (0..64).for_each(|_| animal.step(&nobody_rides(), None, STEP));
     assert_ne!(animal.at(), before);
 }
 
