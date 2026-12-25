@@ -9,6 +9,7 @@ use bevy::prelude::*;
 
 use super::making::PLAIN;
 use crate::{
+    lamp_post,
     soup::Soup,
     town_look::{Look, Part, dress_of},
 };
@@ -35,8 +36,9 @@ const SIDES: u8 = 10;
 
 /// The models that have a light copy, with the file of that copy. It shows the texture of the whole
 /// model.
-const LIGHT_COPIES: [(&str, &str); 51] = [
+const LIGHT_COPIES: [(&str, &str); 52] = [
     ("building-cathedral", "building-cathedral-light"),
+    ("building-round-church", "building-round-church-light"),
     ("building-covered-market", "building-covered-market-light"),
     ("building-goods-shed", "building-goods-shed-light"),
     ("building-lele-monument", "building-lele-monument-light"),
@@ -177,8 +179,22 @@ pub(super) enum Copy {
     WithoutStandIns,
 }
 
+/// Whether a look has more to show up close than its light copy.
+pub(super) fn has_more(look: Look) -> bool {
+    let has_more = |part| matches!(part, Part::Model(name, _) if light_copy(name).is_some() || dress_of(name).is_some());
+    lamp_post::is_one(look) || look.parts().into_iter().any(has_more)
+}
+
 /// All the models of a look together, or a plain box when one of them is missing.
 pub(super) fn soup_of(look: Look, models: &HashMap<&'static str, Soup>, copy: Copy) -> Soup {
+    let of_a_lamp = match copy {
+        Copy::Whole => lamp_post::Detail::Whole,
+        Copy::Light => lamp_post::Detail::Light,
+        Copy::WithoutStandIns => lamp_post::Detail::Far,
+    };
+    if let Some(lamp) = lamp_post::soup(look, of_a_lamp) {
+        return lamp;
+    }
     let mut soup = Soup::default();
     for part in look.parts() {
         match part {

@@ -54,7 +54,10 @@ pub(crate) use show::{
     waves, wet,
 };
 
+pub(crate) use show::lamp_post;
+
 pub use play::turbo;
+pub use show::pylons;
 pub use show::turbo_button;
 
 /// What gives the world its solid things at the start, in this order. The physics adds up its forces

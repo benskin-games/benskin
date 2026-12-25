@@ -46,6 +46,15 @@ streets that are there now are the least that a quarter needs to join the town.
 - Buildings that no quarter has yet need a `BuildingKind`. Send the model first, in its own pull
   request, so that the quarters only meet for a short time.
 
+## Rules for every town and zone
+
+- Take the mood of real places, never a copy of one. No monument or building repeats a real one, and
+  none carries a real name or sign.
+- Houses of a town stand close together along its streets. Leave a gap only for a yard, a passage, a
+  field or a view that you want. The roads in the open country and the forest village stay loose.
+- Fill the streets: people who walk, sell and wait, and vehicles that drive and park. The budgets in
+  [Limits](#limits) still hold, so put the crowd where the player rides most.
+
 ## Large power lines
 
 The power comes from the factories, at 400, -830. `Map::power_lines` has the lines, and
@@ -98,11 +107,25 @@ there from 1911 to 1991. These parts of it are on the map:
 | Station | `x` -490 to -190, `z` 0 to 480 | The station of 1911 at -300, 364, a store for coffee on each side, and two old wagons on the last rails |
 | Plateau of Poola | A hill of 12 m around -317, -206 | The town hall at -315, -208, houses of the old administration, gardens |
 | Mission | A hill of 9 m around 361, -302 | The cathedral at 362, -298, with its bell tower, gardens and quiet streets. It is our own design |
-| Quarters with numbers | `x` 190 to 510, `z` 60 to 480 | Planned streets that nobody finished |
+| Quarters with numbers | `x` 190 to 510, `z` 60 to 480 | Planned streets that nobody finished, and a round church at 274, 225 |
 | Low ground | `x` -190 to 190, `z` 300 to 480 | Crooked lanes on wet clay |
 
 `STANDING` in `mountain_town.rs` places these buildings. Photos of the real town inspired their models, but no
 place has to be a copy.
+
+### The first road
+
+It climbs from the warm low ground to the mountains, like the real road from the coast. In
+`first_road.rs`, a `Village` is a group of houses with its own lanes. The ground is wider around each hill,
+because it is level again before the edge of the map.
+
+| Part | Where | What is there |
+|---|---|---|
+| First village | -470, 770 | Traders on both sides of the road, on black earth |
+| First pass | 210, 740 | A hill of 9 m, with nobody on it |
+| Second village | 690, 560 | The largest one, where the road turns back |
+| Third village | -430, 30 | The last one before the mountains |
+| Second pass | 270, -340 | A hill of 9 m, and Nkongsamba behind it |
 
 ### How two maps join
 

@@ -5,7 +5,7 @@
 //! of Lele. South-west of there lies the quarter of the station with its warehouses, and between the
 //! two, the central market. In the north-west, the houses of the old administration look over the
 //! town from the plateau of Poola. In the north-east, the cathedral stands on a hill of its own. The
-//! planned quarters, which have numbers and no names, fill the south-east.
+//! planned quarters, which have numbers and no names, fill the south-east around a round church.
 
 use super::{Area, Field, Gate, Plan, Point, Region, Standing, Zone, ground_beside, lane};
 use crate::{
@@ -32,13 +32,14 @@ const HILLS: [Hill; 2] = [
 ];
 
 /// What people built at one spot each.
-pub(super) const STANDING: [Standing; 11] = {
+pub(super) const STANDING: [Standing; 12] = {
     use BuildingKind::{
         Cathedral, CoveredMarket, GoodsShed, LeleMonument, MarketGate, OldWagon, ParadeStand,
-        RailwayStation, TownHall,
+        RailwayStation, RoundChurch, TownHall,
     };
     const NORTH: Point = (0.0, -1.0);
     const SOUTH: Point = (0.0, 1.0);
+    const WEST: Point = (-1.0, 0.0);
     [
         standing(RailwayStation, (-300.0, 364.5), NORTH),
         // Trucks brought the coffee to this side, and trains took it on the other one.
@@ -56,6 +57,8 @@ pub(super) const STANDING: [Standing; 11] = {
         standing(TownHall, (-315.0, -208.0), (0.65, -0.76)),
         // On the top of its hill, so that one sees the bell tower from far.
         standing(Cathedral, (361.7, -298.3), (0.1414, 0.99)),
+        // The church of the quarters with numbers, beside their best street.
+        standing(RoundChurch, (274.0, 225.0), WEST),
     ]
 };
 
