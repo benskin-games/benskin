@@ -23,6 +23,7 @@ pub mod on_foot;
 pub mod pair;
 pub mod parts;
 pub mod passenger;
+pub mod power;
 pub mod quality;
 pub mod region;
 pub mod relief;

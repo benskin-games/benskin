@@ -423,17 +423,18 @@ button of a gamepad goes to another one.
 Auto follows [the level](quality.md) of the picture, and the page says what that gives. Relief shows from
 Medium up, and rounder shapes from Strong up.
 
-The dashboard is what lies over the street during a ride. While the player changes it, the small map
-and the money show beside the page. A page that covers the screen has no room for them.
+The dashboard is what lies over the street during a ride. While the player changes it, the small map,
+the bike and the money show beside the page. A page that covers the screen has no room for them.
 
 | Row of the dashboard | Values |
 |---|---|
 | Map | The small map: hidden, or 75% to 200%. M opens the large one in any case |
 | Map position | Bottom left, bottom right or top left. Only when no thumb needs the corners, on a screen at least 361 px high |
+| Bike condition | [The drawing of the bike](#the-state-of-the-bike): hidden, or 75% to 200%. Only on a screen at least 361 px high |
 | Money | At times (when it changes and while the bike has stopped), always, or never |
 | Money size | 75% to 200% |
-| Money position | Top, top left or bottom. It stays clear of the small map |
-| Thumb hints | Yes or no. The marks under the thumbs stay |
+| Money position | Top, top left or bottom. It stays clear of the small map and of the bike |
+| Thumb hints | Yes or no. The marks under the thumbs stay. Only without a map position, so not on a computer |
 | Faces | Yes or no, for the worried and the angry face above a client |
 
 The player hears each volume while they choose it.
@@ -554,7 +555,25 @@ The nine signs in `crates/game/assets/icons` are `icons/map-*.svg` of `benskin-a
 by 96 pixels.
 `get-off.png` and `get-on.png` are the icons of the same names, at the same size.
 `money.png` is `icons/money.svg`, drawn at 64 by 64 pixels.
+`bike-parts.png` holds eleven drawings of `icons/bike*.svg` side by side, each 128 by 128 pixels, in white
+instead of `wall_cream`, because the game gives the colour.
 The three `picture-*.png` beside them are drawings for [the first start](quality.md#pick-a-tier).
+
+## The state of the bike
+
+A small drawing of the bike lies beside the small map while a part is broken. A whole bike shows nothing. It has no words.
+
+| The drawing | What it means |
+|---|---|
+| A grey part | It is whole |
+| A yellow part | It is broken, and the driver mends it himself |
+| A red part | It is broken, and needs the repair shop |
+| A part that blinks | It broke in the last 4 seconds |
+| The edge of the plate | The colour of the worst broken part |
+
+`Part::ALL` in `crates/sim/src/parts.rs` is the list of the parts. A new part needs its cell of
+`bike-parts.png` in `crates/game/src/show/bike_plate.rs`. The cells are, from 0: the whole bike, headlamp, wheel,
+mudguard, seat, mirror, engine, chain, brakes, shocks and tail lamp.
 
 ## Two clients at once
 

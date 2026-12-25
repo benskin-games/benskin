@@ -28,7 +28,10 @@ mod window;
 
 pub use self::large::Tool;
 use drawing::{draw, write};
+#[cfg(test)]
+pub(crate) use window::small_map;
 use window::{LARGE_ICON, build, build_over, fit};
+pub(crate) use window::{corner, fitting};
 
 mod large;
 

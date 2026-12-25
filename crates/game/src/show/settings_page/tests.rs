@@ -27,8 +27,10 @@ fn each_row_is_high_enough_for_a_thumb_and_the_page_fits_the_screen() {
             assert!(row >= 336.0, "rows {row} wide on {screen}");
         }
         let fullscreen = fits_every_row(screen.y);
-        for tab in Tab::ALL {
-            let page = Page { tab, fullscreen, places_the_map: fullscreen, ..default() };
+        // The thumbs of a high touchscreen need the corners, and get their hints instead.
+        for (tab, places) in Tab::ALL.into_iter().flat_map(|tab| [(tab, false), (tab, true)]) {
+            let places_the_map = places && fullscreen;
+            let page = Page { tab, fullscreen, places_the_map, high: fullscreen, ..default() };
             let rows = Row::ALL.into_iter().filter(|row| page.has(*row)).count();
             let row = (screen.y - HEADER - 2.0 * PADDING) / rows as f32;
             assert!(row >= 43.0, "rows of {row} on {screen}");

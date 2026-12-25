@@ -34,6 +34,7 @@ pub use play::{
     soak, speech, stir, strangers, street, theft, touch, travel, watering, weather,
 };
 pub(crate) use play::{footing, work};
+pub use show::bike_plate;
 pub use show::{
     bike_joined, bike_view, bumps_view, camera, cars_view, chase_view, coats, counter_page,
     crossing_view, cut, dashboard, driver_view, finish, first_start, hud, kit_view, lamp_button,
