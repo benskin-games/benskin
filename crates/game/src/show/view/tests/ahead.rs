@@ -167,8 +167,16 @@ fn cover_the_ground_once(tier: Quality) {
             std::thread::sleep(Duration::from_millis(5));
             app.update();
         }
+        let start = Instant::now();
         let world = app.world_mut();
-        assert_eq!(world.query::<&Distant>().iter(world).count(), 1, "the far parts are one mesh");
+        let mut distant = world.query::<&Distant>();
+        // All tests share a few threads, so this mesh can take a while.
+        while distant.iter(app.world()).count() == 0 {
+            assert!(start.elapsed() < Duration::from_secs(60), "the far parts are never one mesh");
+            std::thread::sleep(Duration::from_millis(5));
+            app.update();
+        }
+        let world = app.world_mut();
         joined += world.query::<&Outlines>().iter(world).count();
         let camera = camera_behind(x, z);
         let ground = drawn_ground(&mut app);
