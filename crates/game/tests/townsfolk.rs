@@ -118,22 +118,16 @@ fn people_stay_on_their_map() {
     assert!(all.iter().all(|body| after.iter().any(|it| it.0 == **body)));
 }
 
-/// Puts the bike in front of the tables of a bar.
-fn go_to_a_bar(app: &mut App) {
-    let bars = app.world().resource::<Town>().0.buildings();
-    let bar = bars.into_iter().find(|it| it.kind == BuildingKind::Terrace).unwrap();
-    let (middle, front) = (Vec2::from(bar.area.middle()), Vec2::from(bar.towards));
-    let at = middle + front * 12.0;
-    let world = app.world_mut();
-    let mut bikes = world.query_filtered::<&mut Transform, With<Bike>>();
-    let mut place = bikes.single_mut(world).unwrap();
-    (place.translation.x, place.translation.z) = at.into();
-}
-
 #[test]
 fn guests_sit_at_a_bar_and_stay_while_the_player_looks() {
     let mut app = town(Townsfolk { most: 200, ..FOLK });
-    go_to_a_bar(&mut app);
+    let bars = app.world().resource::<Town>().0.buildings();
+    let bar = bars.into_iter().find(|it| it.kind == BuildingKind::Terrace).unwrap();
+    let world = app.world_mut();
+    let mut bikes = world.query_filtered::<&mut Transform, With<Bike>>();
+    let mut place = bikes.single_mut(world).unwrap();
+    let before = Vec2::from(bar.area.middle()) + Vec2::from(bar.towards) * 12.0;
+    (place.translation.x, place.translation.z) = before.into();
     run(&mut app, 6);
     let sit = |app: &mut App| {
         let all = bodies(app).into_iter();
