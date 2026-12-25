@@ -129,9 +129,11 @@ impl Look {
                 Level::Full => Reach { whole: 80.0, middle: 100.0 },
             };
         }
-        let is_tall = matches!(self, Self::Building(BuildingKind::TwoStorey, _));
+        let is_tall =
+            matches!(self, Self::Building(BuildingKind::TwoStorey | BuildingKind::Unfinished, _));
         match (level, self.is_small()) {
-            // Two of them can face each other across a street, with 2,000 triangles each.
+            // Two of them can face each other across a street, with 2,000 triangles each. Cars can
+            // stand in front of them too.
             (Level::Least, false) if is_tall => Reach { whole: 11.0, middle: 65.0 },
             (Level::Light, false) if is_tall => Reach { whole: 12.0, middle: 78.0 },
             (Level::Least, true) => Reach { whole: 4.0, middle: 25.0 },
