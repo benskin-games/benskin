@@ -274,7 +274,7 @@ fn south() -> Vec<Vec<Street>> {
 
 /// The lanes between the large streets. With them, each block has houses on all its ground, and none in
 /// the middle of nowhere.
-const BETWEEN: [&[Point]; 26] = [
+const BETWEEN: [&[Point]; 27] = [
     // The centre. They stay clear of the kiosk and the workshop.
     &[(-300.0, 100.0), (-200.0, 96.0), (-100.0, 90.0), (0.0, 94.0)],
     &[(0.0, 108.0), (62.0, 104.0), (127.7, 104.0)],
@@ -299,6 +299,7 @@ const BETWEEN: [&[Point]; 26] = [
     &[(270.0, -230.0), (250.0, -310.0), (260.0, -400.0)],
     &[(190.0, -150.0), (175.0, -230.0), (165.0, -300.0), (150.0, -365.0)],
     &[(330.0, -130.0), (390.0, -150.0), (440.0, -120.0)],
+    &[(330.0, -270.0), (350.0, -210.0), (390.0, -150.0)],
     &[(170.0, -60.0), (240.0, -90.0), (326.4, -90.0)],
     // The quarters with numbers.
     &[(0.0, 200.0), (120.0, 204.0), (250.0, 200.0), (350.0, 196.0), (450.0, 200.0)],
