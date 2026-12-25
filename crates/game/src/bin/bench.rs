@@ -22,6 +22,7 @@ use benskin::{
     crossing_view::CrossingViewPlugin,
     daylight,
     driver_view::DriverViewPlugin,
+    foot_down::FootDownViewPlugin,
     kit_view::KitViewPlugin,
     on_foot_view::OnFootViewPlugin,
     onlookers::OnlookersPlugin,
@@ -63,6 +64,9 @@ use benskin_sim::{
 use bevy::{asset::AssetMetaCheck, log::LogPlugin, prelude::*};
 
 fn main() -> AppExit {
+    // As in the game, or the report would count memory that no player loses.
+    #[cfg(all(target_os = "linux", target_env = "gnu"))]
+    benskin::adapters::give_back_freed_memory();
     match bench() {
         Ok(exit) => exit,
         Err(error) => {
@@ -110,7 +114,7 @@ fn bench() -> Result<AppExit, Box<dyn std::error::Error>> {
             PoliceViewPlugin,
             WalkingPlugin,
             PuffsViewPlugin,
-            DriverViewPlugin,
+            (DriverViewPlugin, FootDownViewPlugin),
             PassengerViewPlugin,
         ))
         .add_plugins((KitViewPlugin, OnFootViewPlugin, PolesViewPlugin, TravelViewPlugin))
