@@ -85,6 +85,10 @@ pub enum BuildingKind {
     LeleMonument,
     /// The town hall, on a base of dark stones.
     TownHall,
+    /// A large church of concrete arches, with a front of coloured glass and a bell tower at its side.
+    Cathedral,
+    /// A round church under two wide roofs, with an open bell tower.
+    RoundChurch,
     /// The stand from where people watch the parades.
     ParadeStand,
     /// A goods wagon on the last rails of the closed railway.
@@ -107,7 +111,7 @@ pub enum BuildingKind {
 
 impl BuildingKind {
     /// Every kind.
-    pub const ALL: [Self; 47] = [
+    pub const ALL: [Self; 49] = [
         Self::House,
         Self::Villa,
         Self::Kitchen,
@@ -146,6 +150,8 @@ impl BuildingKind {
         Self::CoveredMarket,
         Self::LeleMonument,
         Self::TownHall,
+        Self::Cathedral,
+        Self::RoundChurch,
         Self::ParadeStand,
         Self::OldWagon,
         Self::StadiumStand,
@@ -199,6 +205,8 @@ impl BuildingKind {
             Self::CoveredMarket => (30.9, 14.1, 6.5),
             Self::LeleMonument => (6.1, 6.1, 7.7),
             Self::TownHall => (28.1, 11.8, 7.2),
+            Self::Cathedral => (23.0, 28.1, 21.8),
+            Self::RoundChurch => (27.6, 25.4, 18.1),
             Self::ParadeStand => (23.3, 9.6, 8.0),
             Self::OldWagon => (17.0, 2.6, 3.6),
             Self::StadiumStand => (46.4, 13.1, 9.9),

@@ -3,6 +3,7 @@
 use benskin_sim::map::BuildingKind;
 
 use self::homes::{FLATS, HOUSES, ROOMS, TWO_STOREYS, UNFINISHED, VILLAS};
+pub(super) use self::landmarks::ROUND_CHURCH;
 use super::{Block, Plan, UP};
 
 mod homes;
