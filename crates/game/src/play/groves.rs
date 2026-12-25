@@ -10,6 +10,7 @@ use bevy::prelude::*;
 use crate::{
     ground::{Shape, Streamed, Town},
     on_foot::Player,
+    travel::{MapStage, OnEachMap},
     work::Work,
 };
 
@@ -26,7 +27,7 @@ pub struct GrovesPlugin;
 impl Plugin for GrovesPlugin {
     fn build(&self, app: &mut App) {
         app.init_resource::<Squares>()
-            .add_systems(Startup, prepare)
+            .on_each_map(MapStage::Now, || prepare)
             .add_systems(FixedPreUpdate, come_and_go);
     }
 }
@@ -66,7 +67,9 @@ pub struct Trunks;
 #[derive(Resource, Default)]
 struct Squares(BTreeMap<(i32, i32), Entity>);
 
-fn prepare(mut commands: Commands, town: Res<Town>) {
+fn prepare(mut commands: Commands, town: Res<Town>, mut squares: ResMut<Squares>) {
+    // The trunks of the last map left with it.
+    squares.0.clear();
     commands.insert_resource(Groves::of(&town));
 }
 

@@ -13,7 +13,7 @@ use crate::{
         Area, Building, BuildingKind, HALF_WIDTH, Life, Lot, Map, ObjectKind, PlaceKind, Street,
         smooth,
     },
-    power::Network,
+    power::{Network, high::Pylon},
     region::RegionKind,
     relief::noise,
 };
@@ -138,7 +138,8 @@ impl Groves {
         let kept = clutter(map).into_iter().map(|it| it.area);
         let lamps = map.lamps().into_iter().map(|it| square(it.at, 0.2));
         let things = things.into_iter().map(|it| square(it.at, it.kind.room()));
-        let solid = houses.iter().copied().chain(vehicles).chain(kept).chain(lamps);
+        let pylons = network.high.pylons.iter().map(Pylon::area);
+        let solid = houses.iter().copied().chain(pylons).chain(vehicles).chain(kept).chain(lamps);
         let markets = map.markets().map(|it| (it.at, AROUND_A_MARKET));
         let station = map.places.iter().filter(|it| it.kind == PlaceKind::BusStation);
         let counters = map.counters().map(|at| (at, AROUND_A_COUNTER));
