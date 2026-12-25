@@ -256,11 +256,23 @@ fn tries_from<'a>(
     roads: &'a Roads,
 ) -> impl Iterator<Item = Shortcut> + 'a {
     let steps = (street.length() / STEP) as u16;
+    // Most of a town is far from this street, so that each way asks only what is near.
+    let around = |reach: f32| {
+        let ground = street.area(0.0).grown(reach);
+        move |it: &&Lot| it.overlaps(ground)
+    };
+    let start = around(LENGTH.0 / 2.0 + HALF_WAY);
+    let start: Vec<Lot> = buildings.iter().filter(start).copied().collect();
+    let reach = LENGTH.1 * 1.2 + 2.0 * LONGEST_WALL;
+    let buildings: Vec<Lot> = buildings.iter().filter(around(reach)).copied().collect();
+    let streets = map.streets.iter().enumerate();
+    let streets: Vec<(usize, &Street)> =
+        streets.filter(|(_, it)| around(reach)(&&it.area(HALF_WIDTH))).collect();
     let is_lived_in = street.life != Life::OpenRoad;
     let steps = (0..steps).filter(move |_| is_lived_in).filter_map(move |step| {
         let from = street.point((f32::from(step) + 0.5) * STEP, 0.0);
         let is_near = |it: &&Lot| it.distance(from.0, from.1) < LENGTH.0 / 2.0 + HALF_WAY;
-        let beside = || buildings.iter().filter(is_near).copied().collect::<Vec<_>>();
+        let beside = || start.iter().filter(is_near).copied().collect::<Vec<_>>();
         roads.is_far_from_crossings(from).then(|| (from, beside()))
     });
     steps
@@ -279,7 +291,7 @@ fn tries_from<'a>(
             ways.collect::<Vec<_>>()
         })
         .filter_map(move |(from, far)| {
-            let (other, to) = next_street(map, street, from, far)?;
+            let (other, to) = next_street(&streets, street, from, far)?;
             // Each way is looked for from one of its ends only.
             if other < number {
                 return None;
@@ -306,9 +318,11 @@ fn tries_from<'a>(
             if near.iter().any(|it| free.overlaps(*it) || yard.overlaps(*it)) {
                 return None;
             }
-            let first = opening(&way, street.setback() + WALL_BEHIND, map, &near)?;
+            let roads = streets.iter().map(|(_, it)| it.area(HALF_WIDTH + 3.0));
+            let roads: Vec<Lot> = roads.filter(|it| it.overlaps(around)).collect();
+            let first = opening(&way, street.setback() + WALL_BEHIND, &roads, &near)?;
             let last = way.length() - map.streets[other].setback() - WALL_BEHIND;
-            let last = opening(&way, last, map, &near)?;
+            let last = opening(&way, last, &roads, &near)?;
             // The yard lies between the two walls.
             if last.along - first.along < 2.0 * YARD.0 {
                 return None;
@@ -327,24 +341,28 @@ fn tries_from<'a>(
 }
 
 /// The first street that a line from this one meets, by its number, and where.
-fn next_street(map: &Map, street: &Street, from: Place, far: Place) -> Option<(usize, Place)> {
+fn next_street(
+    streets: &[(usize, &Street)],
+    street: &Street,
+    from: Place,
+    far: Place,
+) -> Option<(usize, Place)> {
     let line = Street::new(from, far, 0.0, Life::Quiet);
-    let met = map.streets.iter().enumerate().filter(|(_, it)| {
+    let met = streets.iter().filter(|(_, it)| {
         let (x, z) = it.point(it.length() / 2.0, 0.0);
         let is_near = (x - from.0).hypot(z - from.1) < line.length() + it.length() / 2.0;
         it.lane != street.lane && is_near
     });
-    let met = met.filter_map(|(number, other)| {
+    let met = met.filter_map(|&(number, other)| {
         let at = line.meets(other)?;
-        Some((number, at, line.locate(at.0, at.1).along))
+        Some(((number, other), at, line.locate(at.0, at.1).along))
     });
-    let (number, at, _) = met.min_by(|one, other| one.2.total_cmp(&other.2))?;
-    let other = &map.streets[number];
+    let ((number, other), at, _) = met.min_by(|one, other| one.2.total_cmp(&other.2))?;
     (other.life != Life::OpenRoad).then_some((number, at))
 }
 
 /// The opening that an owner can leave in a wall here. `None` without a house to end the wall at.
-fn opening(way: &Street, along: f32, map: &Map, near: &[&Lot]) -> Option<Opening> {
+fn opening(way: &Street, along: f32, roads: &[Lot], near: &[&Lot]) -> Option<Opening> {
     let (width, depth, _) = BuildingKind::YardWall.size();
     let (x, z) = way.ahead();
     let side = |side: f32| {
@@ -360,7 +378,7 @@ fn opening(way: &Street, along: f32, map: &Map, near: &[&Lot]) -> Option<Opening
                 // A bike gets through a small gap, so the opening goes on up to the house.
                 return Some(if free < width { (free, 0.0) } else { (0.0, free) });
             }
-            if map.streets.iter().any(|street| street.area(HALF_WIDTH + 3.0).overlaps(wall)) {
+            if roads.iter().any(|it| it.overlaps(wall)) {
                 return None;
             }
             free = end;
