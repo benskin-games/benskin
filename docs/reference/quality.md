@@ -131,7 +131,7 @@ The level says from how far each one shows:
 | Full | up to 280 m | up to 880 m | up to 160 m | up to 500 m |
 
 A house with two floors shows its whole model up to 15 m on Least and 16 m on Light. A shop or a bar
-does so up to 12 m and 13 m. An unfinished house, a stall and the open roof of a market do so up to 12 m and
+does so up to 13 m and 14 m. An unfinished house, a stall and the open roof of a market do so up to 12 m and
 13 m. The main parts keep the doors and the windows.
 
 Food at the stalls has many triangles. It wears a picture of real skins as long as the goods show their
@@ -139,8 +139,8 @@ whole model:
 
 | Level | Whole food | Light copy of the food | A plain body with a heap |
 |---|---|---|---|
-| Least | Never | up to 7.5 m | farther |
-| Light | Never | up to 8 m | farther |
+| Least | Never | up to 5 m | farther |
+| Light | Never | up to 5.4 m | farther |
 | Medium | up to 12 m | up to 25 m | farther |
 | Strong | up to 20 m | up to 40 m | farther |
 | Full | up to 30 m | up to 60 m | farther |
@@ -175,7 +175,7 @@ show no stones beside the roads. They come and go little by little.
 On Least and Light, a part of the map shows no buildings when its middle is more than 170 m away. The
 rows of houses hide most of it. Bushes
 show up to 90 m on Least and up to 110 m on Light. A vehicle shows its plain model
-up to 6 m on Least and 6.5 m on Light. Its light copy follows, up to 30 m and 36 m. Farther away it
+up to 6 m on Least and 6.5 m on Light. Its light copy follows, up to 30 m and 40 m. Farther away it
 is plain boxes.
 
 The plain model of a vehicle has 5,000 to 10,500 triangles, and its light copy at most 1,000. Every
