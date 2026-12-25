@@ -28,6 +28,8 @@ pub mod wares;
 pub mod way_home;
 pub mod yards;
 
+pub(crate) use play::floor;
+
 pub use play::climbing;
 pub use play::games;
 pub use play::seeds;
