@@ -13,6 +13,8 @@ use crate::{
 pub const DRY: f32 = 1.0;
 /// The grip of soaked asphalt.
 const SOAKED_ASPHALT: f32 = 0.7;
+/// The grip of soaked paving stones.
+const SOAKED_PAVING: f32 = 0.6;
 /// How fast sideways speed dies away on ground that is neither dry nor very slippery, per second.
 const HOLDS: f32 = 8.5;
 /// What a bike never slides against, in metres per second squared: a slope across the road moves
@@ -49,11 +51,14 @@ impl Soil {
 #[must_use]
 pub fn grip(relief: &Relief, soils: &Soils, wetness: f32, (x, z): (f32, f32)) -> f32 {
     if wetness <= 0.0 {
-        DRY
-    } else if relief.surface(x, z) == Surface::Asphalt {
-        left(SOAKED_ASPHALT, wetness)
-    } else {
-        soils.mix(x, z, |soil| soil.grip(wetness))
+        return DRY;
+    }
+    match relief.surface(x, z) {
+        Surface::Asphalt => left(SOAKED_ASPHALT, wetness),
+        Surface::Paving => left(SOAKED_PAVING, wetness),
+        Surface::Dust | Surface::RedEarth | Surface::WetEarth => {
+            soils.mix(x, z, |soil| soil.grip(wetness))
+        }
     }
 }
 
@@ -100,7 +105,7 @@ mod tests {
     const STEP: f32 = 1.0 / 64.0;
 
     fn soaked() -> impl Iterator<Item = f32> {
-        Soil::ALL.into_iter().map(Soil::soaked_grip).chain([SOAKED_ASPHALT])
+        Soil::ALL.into_iter().map(Soil::soaked_grip).chain([SOAKED_ASPHALT, SOAKED_PAVING])
     }
 
     /// How far a bike rolls from its top speed until the brakes stop it.
@@ -130,11 +135,12 @@ mod tests {
     }
 
     #[test]
-    fn rain_takes_most_grip_from_clay_then_laterite_then_asphalt_and_least_from_sand() {
+    fn rain_takes_most_grip_from_clay_then_laterite_then_paving_then_asphalt_and_least_from_sand() {
         let grips = [
             Soil::ValleyClay.soaked_grip(),
             Soil::RedClay.soaked_grip(),
             Soil::Laterite.soaked_grip(),
+            SOAKED_PAVING,
             SOAKED_ASPHALT,
             Soil::PaleSand.soaked_grip(),
         ];

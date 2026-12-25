@@ -28,6 +28,8 @@ pub struct Street {
     pub to: (f32, f32),
     /// The state of its road: 0 is bare earth with deep ruts, 1 is smooth asphalt.
     pub quality: f32,
+    /// Whether paving stones cover its road, from side to side.
+    pub paving: bool,
     /// Whether the other streets give way to it: its road goes on through each crossroads.
     pub main: bool,
     /// Who lives and works there.
@@ -69,6 +71,7 @@ impl Street {
             from,
             to,
             quality,
+            paving: false,
             main: false,
             life,
             lane: 0,
@@ -82,6 +85,12 @@ impl Street {
     #[must_use]
     pub fn main(self) -> Self {
         Self { main: true, ..self }
+    }
+
+    /// The same street, with a road of paving stones.
+    #[must_use]
+    pub fn paved(self) -> Self {
+        Self { paving: true, ..self }
     }
 
     /// The same street as a part of a lane, after this many metres of it.
