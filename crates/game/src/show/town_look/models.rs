@@ -163,8 +163,8 @@ fn building(kind: BuildingKind, edition: u8) -> Vec<Part> {
         (BuildingKind::Display, 0) => vec![
             at("prop-tomato-table", -1.25, 0.0, 0.0),
             at("prop-basket-tomatoes", -0.2, 0.0, 0.0),
-            at("prop-jerrycan", 1.2, 0.0, 0.2),
-            at("prop-jerrycan", 1.6, 0.1, -0.3),
+            at("prop-goods-peanuts", 0.7, 0.1, 0.0),
+            at("prop-jerrycan", 1.6, 0.0, 0.2),
         ],
         (BuildingKind::Display, 1) => vec![
             at("prop-bottle-crates", -1.3, 0.0, 0.0),
@@ -240,7 +240,6 @@ fn building(kind: BuildingKind, edition: u8) -> Vec<Part> {
             at("prop-plastic-table", 0.4, 0.0, 0.0),
             on_a_table("prop-goods-fish", 0.4),
             at("prop-parasol-yellow", 1.1, -0.1, 0.0),
-            at("prop-goods-peanuts", 1.45, 0.3, 0.0),
             at("prop-goods-greens", 2.4, 0.2, 0.0),
         ],
     }
