@@ -7,6 +7,13 @@ fn settle(app: &mut App) {
     (0..4).for_each(|_| app.update());
 }
 
+/// The game that has this quality from its start, so no model waits for the file of another level.
+fn loaded_on_a_phone(tier: Quality) -> App {
+    let mut app = game("assets");
+    app.insert_resource(on_a_phone(tier));
+    with_models(app)
+}
+
 /// The herd is near the player, and everyone else is not.
 #[test]
 fn only_the_lowest_tier_draws_plain_shapes_far_away() {
@@ -44,10 +51,8 @@ pub fn triangles(app: &mut App, who: Who) -> Vec<usize> {
 
 #[test]
 fn the_lowest_tier_draws_lighter_zebus_and_a_lighter_pusher() {
-    let mut app = loaded();
     // The level in the middle draws light copies far away.
-    app.insert_resource(on_a_phone(Quality::High));
-    settle(&mut app);
+    let mut app = loaded_on_a_phone(Quality::High);
     let full = [Who::Zebu, Who::Handcart].map(|who| triangles(&mut app, who));
     assert_eq!(full[0].len(), 4);
     app.insert_resource(on_a_phone(Quality::Low));
@@ -80,9 +85,7 @@ fn the_lowest_tier_draws_lighter_zebus_and_a_lighter_pusher() {
 /// The handcart stands 45 m away.
 #[test]
 fn the_middle_tier_draws_whoever_is_far_away_with_fewer_triangles() {
-    let mut app = loaded();
-    app.insert_resource(on_a_phone(Quality::High));
-    settle(&mut app);
+    let mut app = loaded_on_a_phone(Quality::High);
     let full = triangles(&mut app, Who::Handcart)[0];
     app.insert_resource(on_a_phone(Quality::Medium));
     let start = Instant::now();
