@@ -232,8 +232,10 @@ pub fn yards_grid(map: &Map) -> (Vec<Vec3>, Vec<[u32; 3]>) {
     (corners, triangles)
 }
 
-/// The rows of these squares, and rows with the same two ends as one block.
-fn blocks(yards: &[(f32, f32)]) -> Vec<Area> {
+/// The rows of these squares, and rows with the same two ends as one block. The squares come row by
+/// row: `z` changes last.
+#[must_use]
+pub fn blocks(yards: &[(f32, f32)]) -> Vec<Area> {
     let half = PIECE_LENGTH / 2.0;
     let next = |one: &(f32, f32), other: &(f32, f32)| {
         one.1 == other.1 && other.0 - one.0 < PIECE_LENGTH * 1.5
