@@ -9,7 +9,7 @@ import { join } from "node:path";
 import { fileURLToPath } from "node:url";
 
 /** The models that stream their texture. The clouds are drawn without one. */
-export const STREAMED = ["bike", "driver", "prop-bench"];
+export const STREAMED = ["driver", "prop-bench"];
 
 const sources = join(import.meta.dirname, "../crates/game/assets/models/SOURCES.txt");
 
