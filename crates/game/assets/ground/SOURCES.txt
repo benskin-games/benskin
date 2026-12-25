@@ -1,0 +1,15 @@
+# Photos of real ground, in two sizes. docs/reference/roads.md names them.
+# They come from https://github.com/benskin-games/benskin-assets, folder grounds/: its
+# scripts/pack_grounds.py makes the files from free photos.
+#
+# file                   commit of benskin-assets                  licence  SHA-256
+asphalt-1024.png         ccd29bd09b8c6316015428572ceac6e6da0ac130  CC0-1.0  efa988efe71c38f98795d8062486e559e99b610ded82ad3d8e3162112af74898
+asphalt-512.png          ccd29bd09b8c6316015428572ceac6e6da0ac130  CC0-1.0  f2ad09363de3639c094532f3e3d5655c22e308635597e3a51079fa10d9ca68ae
+broken-asphalt-1024.png  ccd29bd09b8c6316015428572ceac6e6da0ac130  CC0-1.0  bcd50230abdbcd2b799a0374386d27fc1f155b248d0603ed4add5ec7f8aedabe
+broken-asphalt-512.png   ccd29bd09b8c6316015428572ceac6e6da0ac130  CC0-1.0  e874ec6edbe737ba535ffac5a095fb4336b31ceeb42d800bfa5469b9102e5746
+earth-1024.png           ccd29bd09b8c6316015428572ceac6e6da0ac130  CC0-1.0  86633ee2ac492846e64a77bb4e28af2aa42cbdd952042697f2f217c1ffafe6df
+earth-512.png            ccd29bd09b8c6316015428572ceac6e6da0ac130  CC0-1.0  c62f47408c7b3432c1baa85b1a50a70143cbacd94536e92740c1857c11cf28b5
+grass-1024.png           ccd29bd09b8c6316015428572ceac6e6da0ac130  CC0-1.0  474540b48e51c21e2f1f176adcbe7ed38cda40aacacc7321fefa7371d0e1f3dd
+grass-512.png            ccd29bd09b8c6316015428572ceac6e6da0ac130  CC0-1.0  683d8e6edbf0d9407c6c4a55a16b76bafe1169369c756f1c6ba758a0af91f01d
+paving-1024.png          ccd29bd09b8c6316015428572ceac6e6da0ac130  CC0-1.0  82136465b51a554ef235eab713b9704aeefa429f4cd1e0f14254fb685cb362fd
+paving-512.png           ccd29bd09b8c6316015428572ceac6e6da0ac130  CC0-1.0  512bddb9262a4a2ee8e403dddaa31b9d4e4b9a9207d80badc438bcd8166d89ad
