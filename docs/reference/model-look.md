@@ -83,6 +83,8 @@ levels load none.
 
 ## What a model file needs
 
+[How the town loads](loading.md) says when the game loads it, and what a large one needs.
+
 | Rule | Why |
 |---|---|
 | Neighbours share the place of their corners | The game finds round shapes there. A gap stays a sharp edge |
@@ -157,10 +159,15 @@ Nothing sinks into the ground, hangs in the air or goes through something else. 
 
 | What | How it stands |
 |---|---|
-| Parked and driving vehicles | On their four tyres, also on a speed bump. `VehicleKind::tyres` says where the tyres are. When you move an axle of a model, change it there too |
+| Parked vehicles | On their tyres, and none of them in the ground. On a hump, one tyre may hang over it. `VehicleKind::tyres` says where the tyres are. When you move an axle of a model, change it there too |
+| Driving vehicles | The same, and each wheel goes up and down to stay on the road or on a speed bump |
+| People who walk | On the ground, or on the veranda, step or hall that is there. Ask `floor::Floor` for the height, not `Shape`. `Look::floor` says where each model has a floor. When you change it in a model, change it there too |
 | Tables, goods, barriers, and what people keep beside a house | They lean with the ground |
 | Houses, poles and signs | Upright. The ground is level where houses stand |
 | Parts of one stall | Next to each other. Only the pole of a parasol may go through the middle of a table |
+
+For what moves, `town_view/tests/moving.rs` drives a car along every lane and walks through every door. A
+wheel may be 5 cm from the road that is drawn, because the ground is made of flat pieces.
 
 The test allows 10 cm between a foot and the ground, because the ground has bumps that a table cannot
 follow. Plants are free: roots go into the earth, and leaves reach over fences.
