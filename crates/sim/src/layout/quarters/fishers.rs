@@ -18,6 +18,8 @@ pub(super) fn quarter() -> Quarter {
         lane(&[(612.0, 700.0), (638.0, 640.0), (630.0, 570.0), (640.0, 500.0)], 0.55, Life::Homes),
         // Straight through the village: shorter, but full of holes.
         lane(&[(410.0, 570.0), (468.0, 632.0), (520.0, 712.0)], 0.05, Life::Fishers),
+        // Between the homes behind the beach.
+        lane(&[(468.0, 632.0), (550.0, 660.0), (638.0, 640.0)], 0.1, Life::Fishers),
     ];
     let places = vec![Place { kind: PlaceKind::FishingVillage, at: (520.0, 712.0) }];
     Quarter {

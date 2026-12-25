@@ -40,7 +40,7 @@ impl Life {
             Self::Axis | Self::Trade => 0.95,
             Self::Station | Self::Estate => 0.85,
             Self::Lowland => 0.6,
-            Self::Fishers => 0.8,
+            Self::Fishers => 0.95,
             Self::OldHomes | Self::Homes => 0.8,
             Self::Avenue => 0.7,
             Self::NewHomes => 0.6,
@@ -55,8 +55,8 @@ impl Life {
             Self::Axis | Self::Trade => (PASSAGE, 4.5),
             Self::Station | Self::Estate => (3.0, 7.0),
             Self::Lowland => (4.0, 11.0),
-            // Nets lie between the homes, and one sees the sea.
-            Self::Fishers => (4.5, 9.0),
+            // Close together, as beside a real beach. Here and there one sees the sea.
+            Self::Fishers => (PASSAGE, 4.0),
             Self::OldHomes => (PASSAGE, 7.0),
             Self::Homes | Self::Avenue => (3.0, 8.0),
             Self::NewHomes => (5.0, 12.0),
