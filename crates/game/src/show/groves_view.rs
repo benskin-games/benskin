@@ -5,10 +5,10 @@
 use std::{f32::consts::TAU, sync::Arc};
 
 use benskin_sim::{grove, map::Area, quality::Level, relief::Relief};
-use bevy::{light::NotShadowCaster, prelude::*};
+use bevy::{camera::visibility::VisibilityRange, light::NotShadowCaster, prelude::*};
 
 use crate::{
-    flora::{Copse, FloraPlugin, Leafy, Nursery, PlantPaint, Seen},
+    flora::{Copse, FloraPlugin, Leafy, Nursery, PlantPaint, Seen, Span},
     ground::{self, Piece, Shape, Town},
     mirror::{Eye, not_mirrored},
     play::groves::Groves,
@@ -18,12 +18,12 @@ use crate::{
     work::Work,
 };
 
+mod middle;
 mod reach;
 
-use reach::{Blades, Reach, end, reach, seen_at};
+use middle::Lead;
+use reach::{Blades, Reach, copies, end, reach};
 
-/// The camera moves this far before the next trees come, in metres.
-const STEP: f32 = 14.0;
 /// Up to here, a tree stands on the ground as the camera sees it. Further away, nobody sees the
 /// difference to its exact shape.
 const EXACT_GROUND: f32 = 45.0;
@@ -38,8 +38,10 @@ const HIGHEST_GRASS: f32 = 1.5;
 const LOWEST_GRASS: f32 = 0.15;
 
 /// Where too much grows, every distance is this many times as long as before, until it fits. It never
-/// falls below the least one.
-const CLOSER: f32 = 0.92;
+/// falls below the least one. The step is so small that nobody sees it.
+const CLOSER: f32 = 0.98;
+/// With this share of its triangles or less, a level has room for longer distances again.
+const ROOM: f32 = 0.93;
 const CLOSEST: f32 = 0.5;
 
 /// Draws the groves.
@@ -69,11 +71,16 @@ struct Part {
 /// The plants around the camera.
 #[derive(Resource, Default)]
 struct Around {
-    /// The level they grew for, and the middle of the ones that show or grow now.
+    /// The level they grew for, and the middle of the last ones that began to grow.
     level: Option<Level>,
     middle: Option<Vec2>,
     nursery: Option<Arc<Nursery>>,
-    growing: Option<Work<Vec<Part>>>,
+    /// The middle of the plants that show, and the share of its distances that the level reaches.
+    shown: Option<Vec2>,
+    share: Option<f32>,
+    /// Where the camera was in the last frame.
+    camera: Vec2,
+    growing: Option<Work<(Vec<Part>, f32)>>,
     /// Parts that still have to go to the graphics chip, and those that wait for them there.
     ready: Vec<Part>,
     waiting: Vec<Entity>,
@@ -96,23 +103,26 @@ fn prepare(mut commands: Commands, town: Res<Town>, shape: Res<Shape>, mut aroun
 fn grow(
     (field, mut groves): (Res<Field>, ResMut<Groves>),
     choice: Option<Res<QualityChoice>>,
-    camera: Single<&Transform, Eye>,
+    (time, camera): (Res<Time>, Single<&Transform, Eye>),
     mut around: ResMut<Around>,
 ) {
+    let at = camera.translation.xz();
+    let before = std::mem::replace(&mut around.camera, at);
+    let velocity = (at - before) / time.delta_secs().max(1e-3);
     if around.growing.is_some() || !around.ready.is_empty() || !around.waiting.is_empty() {
         return;
     }
     let level = quality::now(choice);
-    let at = camera.translation.xz();
     let is_new_level = around.level != Some(level);
-    if !is_new_level && around.middle.is_some_and(|it| it.distance(at) < STEP) {
-        return;
-    }
+    let now = around.middle.filter(|_| !is_new_level);
+    let Some(middle) = middle::next(reach(level).lead, at, velocity, now) else { return };
     if is_new_level {
         around.nursery = None;
+        (around.share, around.shown) = (None, None);
     }
     around.level = Some(level);
-    around.middle = Some(at);
+    around.middle = Some(middle);
+    let share = around.share;
     let (groves, pieces, nursery) = (groves.get().clone(), field.0.clone(), around.nursery.clone());
     let relief = field.1.clone();
     let grown_before = nursery.is_some();
@@ -123,8 +133,9 @@ fn grow(
     if !grown_before {
         around.nursery = Some(nursery.clone());
     }
-    around.growing =
-        Some(Work::start(move || grown(&groves, &relief, &pieces, at, (level, &nursery))));
+    around.growing = Some(Work::start(move || {
+        grown(&groves, &relief, &pieces, middle, (level, &nursery), share)
+    }));
 }
 
 /// The squares that lie at most this far from a place.
@@ -143,6 +154,8 @@ fn squares(at: Vec2, reach: f32) -> impl Iterator<Item = Area> {
 /// A place for high grass.
 struct Tuft {
     at: Vec2,
+    /// Between which distances it shows.
+    span: Span,
     /// How many times as wide as a single tuft it is, to hide the ground up to the next one.
     wide: f32,
     pictures: u8,
@@ -155,66 +168,76 @@ struct Tuft {
 fn tufts(
     area: &Area,
     at: Vec2,
-    (steps, share): (&'static [Blades], f32),
+    (steps, scale): (&'static [Blades], (f32, Lead)),
 ) -> impl Iterator<Item = Tuft> {
     let places =
         |low: f32, high: f32| (low / TUFT_EVERY).ceil() as i32..(high / TUFT_EVERY).ceil() as i32;
     let (columns, rows) = (places(area.low.0, area.high.0), places(area.low.1, area.high.1));
-    rows.flat_map(move |row| columns.clone().map(move |column| (column, row))).filter_map(
+    rows.flat_map(move |row| columns.clone().map(move |column| (column, row))).flat_map(
         move |(column, row)| {
             let place = Vec2::new(column as f32, row as f32) * TUFT_EVERY;
-            let away = place.distance(at) / share;
-            let &(_, stride, pictures) = steps.iter().find(|it| away < it.0)?;
-            if column % stride != 0 || row % stride != 0 {
-                return None;
-            }
             let seed = u64::from(column.cast_unsigned()) << 32 | u64::from(row.cast_unsigned());
             let mut rng = fastrand::Rng::with_seed(seed ^ 0x6a55);
             rng.u64(..);
             let aside = Vec2::new(rng.f32() - 0.5, rng.f32() - 0.5) * TUFT_EVERY;
-            Some(Tuft {
+            let seed = rng.u64(..);
+            let copies = copies(steps, place.distance(at), scale);
+            let copies =
+                copies.filter(move |(_, (stride, _))| column % stride == 0 && row % stride == 0);
+            copies.map(move |(span, (stride, pictures))| Tuft {
                 at: place + aside,
+                span,
                 wide: (stride as f32).sqrt(),
                 pictures,
-                seed: rng.u64(..),
+                seed,
             })
         },
     )
 }
 
-/// All plants around a place, seen from its middle. The first part holds those with a shadow.
+/// All plants around a place, seen from its middle, and the share of its distances that the level
+/// reaches here. The first part holds those with a shadow.
 fn grown(
     groves: &grove::Groves,
     relief: &Relief,
     pieces: &[Piece],
     at: Vec2,
-    (level, nursery): (Level, &Nursery),
-) -> Vec<Part> {
-    let (copses, _) = copses(groves, relief, pieces, at, (level, nursery));
-    copses
+    from: (Level, &Nursery),
+    before: Option<f32>,
+) -> (Vec<Part>, f32) {
+    let (copses, share) = copses(groves, relief, pieces, at, from, before);
+    let parts = copses
         .into_iter()
         .enumerate()
-        .filter_map(|(number, copse)| Some(Part { mesh: copse.mesh()?, has_shadow: number == 0 }))
-        .collect()
+        .filter_map(|(number, copse)| Some(Part { mesh: copse.mesh()?, has_shadow: number == 0 }));
+    (parts.collect(), share)
 }
 
 /// All plants around a place that the level can pay for, and the share of its distances that they
-/// reach.
+/// reach. While the camera rides on, that share changes by one small step at a time.
 fn copses(
     groves: &grove::Groves,
     relief: &Relief,
     pieces: &[Piece],
     at: Vec2,
     from: (Level, &Nursery),
+    before: Option<f32>,
 ) -> (Vec<Copse>, f32) {
     let most = reach(from.0).most;
-    let mut share = 1.0;
+    let mut share = before.unwrap_or(1.0);
     loop {
         let copses = up_to(share, groves, relief, pieces, at, from);
-        if in_view(&copses) <= most || share * CLOSER < CLOSEST {
-            return (copses, share);
+        let seen = in_view(&copses);
+        if seen > most && share * CLOSER >= CLOSEST {
+            share *= CLOSER;
+            // The next plants that come use it.
+            if before.is_none() {
+                continue;
+            }
+        } else if (seen as f32) < most as f32 * ROOM {
+            share = (share / CLOSER).min(1.0);
         }
-        share *= CLOSER;
+        return (copses, share);
     }
 }
 
@@ -237,9 +260,10 @@ fn up_to(
     (level, nursery): (Level, &Nursery),
 ) -> Vec<Copse> {
     let reach = reach(level);
+    let scale = (share, reach.lead);
     let mut copses: Vec<Copse> = Vec::new();
     copses.resize_with(1 + usize::from(reach.parts), Copse::default);
-    for area in squares(at, end(reach.trees) * share) {
+    for area in squares(at, end(reach.trees, scale)) {
         let away = area.distance(at.x, at.y);
         let exact = (away < EXACT_GROUND).then(|| {
             let near: Vec<Piece> =
@@ -260,35 +284,42 @@ fn up_to(
             let turn = away.to_angle() / TAU + 0.5;
             1 + (turn * f32::from(reach.parts)) as usize % usize::from(reach.parts)
         };
-        if away < reach.grass.last().map_or(0.0, |it| it.0) {
+        if away < end(reach.grass, scale) {
             let part = groves.within(&area);
-            for tuft in tufts(&area, at, (reach.grass, share)) {
+            for tuft in tufts(&area, at, (reach.grass, scale)) {
                 let share = part.high_grass(tuft.at.x, tuft.at.y);
                 if share > LOWEST_GRASS {
                     let away = tuft.at - at;
                     let high = share * HIGHEST_GRASS;
                     copses[part_of(away)].grass(
-                        foot(away),
-                        high,
+                        (foot(away), high),
                         (tuft.wide, tuft.pictures),
+                        tuft.span,
                         tuft.seed,
                     );
                 }
             }
         }
-        let mut plant = |plants: Vec<grove::Plant>, steps: &[(f32, Seen)]| {
+        let mut plant = |plants: Vec<grove::Plant>, steps: &'static [(f32, Seen)]| {
             for plant in plants {
                 let away = Vec2::from(plant.at) - at;
-                let Some(seen) = seen_at(steps, away.length() / share) else { continue };
-                copses[part_of(away)].add(&plant, foot(away), seen, nursery);
+                for copy in copies(steps, away.length(), scale) {
+                    copses[part_of(away)].add(&plant, foot(away), copy, nursery);
+                }
             }
         };
         plant(groves.trees(&area), reach.trees);
-        if away < end(reach.bushes) {
+        if away < end(reach.bushes, scale) {
             plant(groves.low_plants(&area), reach.bushes);
         }
     }
     copses
+}
+
+/// The renderer leaves out pixels only of a thing that comes and goes. This one never goes: the shader
+/// decides it for each plant.
+fn dithered() -> VisibilityRange {
+    VisibilityRange { start_margin: 0.0..0.0, end_margin: 1e6..2e6, use_aabb: false }
 }
 
 /// Hands one mesh in each frame to the graphics chip. Once all are there, they take the place of the
@@ -305,7 +336,8 @@ fn show(
             around.growing = Some(work);
             return;
         }
-        around.ready = work.finish();
+        let (parts, share) = work.finish();
+        (around.ready, around.share) = (parts, Some(share));
         if around.ready.is_empty() {
             around.here.drain(..).for_each(|it| commands.entity(it).despawn());
         }
@@ -321,12 +353,25 @@ fn show(
             Transform::from_xyz(middle.x, 0.0, middle.y),
             Visibility::Hidden,
             not_mirrored(),
+            dithered(),
         ));
         if !part.has_shadow {
             trees.insert(NotShadowCaster);
         }
         around.waiting.push(trees.id());
     } else if !around.waiting.is_empty() {
+        // They may be made for a place that the camera has not reached yet.
+        let away = |middle: Option<Vec2>| middle.map_or(f32::MAX, |it| it.distance(around.camera));
+        if away(around.middle) > away(around.shown) {
+            // The camera went another way: these are for nobody.
+            let lead = around.level.map_or(Lead::SHORT, |level| reach(level).lead);
+            if away(around.shown) > lead.starts() {
+                around.waiting.drain(..).for_each(|it| commands.entity(it).despawn());
+                around.middle = around.shown;
+            }
+            return;
+        }
+        around.shown = around.middle;
         for entity in &around.waiting {
             commands.entity(*entity).insert(Visibility::Inherited);
         }
