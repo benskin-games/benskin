@@ -53,6 +53,13 @@ pub(super) fn raise(region: Region, places: &[Place], buildings: &mut Vec<Buildi
     }
 }
 
+/// Whether something here that needs this much room leaves the stadium, the scrapyards and the ways to
+/// them free.
+pub(super) fn leaves_a_way(places: &[Place], at: (f32, f32), room: f32) -> bool {
+    Arena::of(places).is_none_or(|it| it.leaves_a_way(at, room))
+        && scrapyards::yards(places).iter().all(|it| it.leaves_a_way(at, room))
+}
+
 /// Puts what the quarters have at one spot each.
 pub(super) fn raise_the_standing(region: Region, buildings: &mut Vec<Building>) {
     for Standing { kind, at, towards } in layout::standing(region) {
