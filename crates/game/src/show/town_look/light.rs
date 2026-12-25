@@ -124,8 +124,8 @@ impl Look {
         if matches!(self, Self::Vehicle(_)) {
             // Beside the player, the corners of the light copy show even in a small picture.
             return match level {
-                Level::Least => Reach { whole: 8.0, middle: 30.0 },
-                Level::Light => Reach { whole: 10.0, middle: 40.0 },
+                Level::Least => Reach { whole: 6.0, middle: 30.0 },
+                Level::Light => Reach { whole: 6.5, middle: 40.0 },
                 Level::Medium => Reach { whole: 25.0, middle: 110.0 },
                 Level::Strong => Reach { whole: 60.0, middle: 250.0 },
                 Level::Full => Reach { whole: 120.0, middle: 500.0 },

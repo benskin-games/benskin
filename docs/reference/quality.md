@@ -145,7 +145,7 @@ show no stones beside the roads.
 On Least and Light, a part of the map shows no buildings when its middle is more than 185 m away. The
 rows of houses hide most of it. Bushes
 show up to 90 m on Least and up to 110 m on Light. A vehicle shows its plain model
-up to 8 m on Least and 10 m on Light. Its light copy follows, up to 30 m and 40 m. Farther away it
+up to 6 m on Least and 6.5 m on Light. Its light copy follows, up to 30 m and 40 m. Farther away it
 is plain boxes.
 
 The plain model of a vehicle has 5,000 to 10,500 triangles, and its light copy at most 1,000. Every
