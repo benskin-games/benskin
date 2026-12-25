@@ -3,6 +3,12 @@ use crate::{
     destination::Destinations, map::Object, region::Region, spots::Places, waiting::WaitingPlaces,
 };
 
+/// The part of the map around a street.
+fn around(street: &Street) -> Area {
+    let (from, to) = (street.point(0.0, 0.0), street.point(street.length(), 0.0));
+    line(from, to).grown(20.0)
+}
+
 /// Every tree and every low plant of a map, asked for part by part as the game does.
 fn all(map: &Map) -> (Vec<Plant>, Vec<Plant>) {
     let groves = Groves::of(map);
@@ -135,5 +141,38 @@ fn a_part_of_the_groves_is_like_the_whole() {
         assert!(!whole.is_empty());
         assert_eq!(parts.len(), whole.len());
         assert!(parts.iter().all(|plant| whole.contains(plant)));
+    }
+}
+
+#[test]
+fn high_grass_fills_the_gaps_between_the_houses_and_leaves_the_rest() {
+    let map = Map::first(21);
+    let groves = Groves::of(&map);
+    let (mut gaps, mut high) = (0, 0);
+    for street in map.streets.iter().step_by(3) {
+        let part = groves.within(&around(street));
+        for step in 0..(street.length() / 2.0) as u16 {
+            let along = f32::from(step) * 2.0;
+            for side in [-1.0, 1.0] {
+                let (x, z) = street.point(along, side * 3.0);
+                assert_eq!(part.high_grass(x, z), 0.0, "on the road at {x}, {z}");
+                // Behind the fronts, where nothing stands.
+                let (x, z) = street.point(along, side * 14.0);
+                let is_free = map.has_ground(x, z)
+                    && part.solid.iter().all(|it| it.distance(x, z) > 1.0)
+                    && part.free.iter().all(|it| it.distance(x, z) > 1.2)
+                    && map.streets.iter().all(|it| !it.area(11.0).contains(x, z));
+                if is_free {
+                    gaps += 1;
+                    high += i32::from(part.high_grass(x, z) > 0.3);
+                }
+            }
+        }
+    }
+    println!("{high} of {gaps} free places have high grass");
+    assert!(gaps > 1_000 && high * 10 > gaps * 9, "{high} of {gaps}");
+    for building in map.buildings().iter().step_by(5) {
+        let (x, z) = building.area.middle();
+        assert_eq!(groves.high_grass(x, z), 0.0, "{building:?}");
     }
 }

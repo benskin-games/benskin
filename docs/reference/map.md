@@ -277,8 +277,12 @@ These places stay free:
 A tree keeps so far from walls, vehicles and cables that no leaf touches them. A new building or street
 needs no change here: the trees leave its ground by themselves.
 
+High grass, up to 1.5 metres, covers the rest: every gap between two houses, and the ground behind them.
+It leaves the same places free, and the first 7 metres from the middle of a street. More buildings mean
+less grass, without any change here.
+
 A trunk stops a bike. `crates/game/src/play/groves.rs` makes the trunks solid up to 25 metres from the
-player. A bush and a banana plant stop nobody.
+player. A bush, a banana plant and grass stop nobody.
 
 ## Street lamps
 

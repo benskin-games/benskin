@@ -96,6 +96,25 @@ impl Copse {
         self.0.triangles()
     }
 
+    /// A tuft of high grass: its height, how many times as wide as usual it is, and its pictures.
+    pub(crate) fn grass(&mut self, foot: Vec3, high: f32, (wide, pictures): (f32, u8), seed: u64) {
+        let mut rng = Rng::with_seed(seed);
+        let cell = if rng.f32() < 0.4 { Cell::Ears } else { Cell::Grass };
+        let high = high * (0.7 + 0.45 * rng.f32());
+        // The sun dries some of it.
+        let dry = Vec3::new(1.0 + 0.4 * rng.f32() * rng.f32(), 1.0, 0.8);
+        let paint = Paint { cell, color: dry * (0.75 + 0.35 * rng.f32()) };
+        let first = rng.f32() * TAU;
+        for picture in 0..pictures {
+            let turn =
+                Vec2::from_angle(first + f32::from(picture) / f32::from(pictures) * TAU / 2.0);
+            let aside = Vec3::new(turn.x, 0.0, turn.y);
+            let over = Vec3::new(-turn.y, 0.0, turn.x) * (rng.f32() - 0.5) * 0.35;
+            let path = (foot - Vec3::Y * 0.05, foot + (Vec3::Y + over) * high);
+            self.0.broad_twig(path, aside * wide, [Vec3::Y; 2], paint, [0.45, 1.05], &mut rng);
+        }
+    }
+
     /// The corners of its triangles.
     #[cfg(test)]
     pub(crate) fn corners(&self) -> Vec<Vec3> {
