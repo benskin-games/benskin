@@ -121,8 +121,10 @@ fn every_camera_sees_the_whole_street_once() {
     let from_above = |mesh: &[Triangle3d]| -> f32 {
         mesh.iter().map(|it| it.area() * it.normal().unwrap().y.max(0.0)).sum()
     };
-    // The neighbourhoods, then the rest of the road.
-    let whole = 1020.0 * 400.0 + 60.0 * (100.0 + 660.0);
+    let ground = &app.world().resource::<Town>().0.ground;
+    let whole: f32 = ground.iter().map(|it| it.size().0 * it.size().1).sum();
+    // The main street is also in the area of the centre.
+    let whole = whole - 60.0 * 400.0;
     for (x, z) in PLACES {
         go_to(&mut app, x, z);
         let ground: Vec<_> = drawn_ground(&mut app)

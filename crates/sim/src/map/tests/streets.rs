@@ -11,11 +11,11 @@ fn no_two_streets_have_the_same_name() {
 }
 
 #[test]
-fn the_neighbourhood_is_about_400_m_wide_and_the_road_out_500_m_or_longer() {
+fn a_neighbourhood_is_about_400_m_wide_and_the_road_out_500_m_or_longer() {
     let map = map();
     let (width, depth) = map.ground[0].size();
     assert!((350.0..=450.0).contains(&width) && (350.0..=450.0).contains(&depth));
-    let next = map.places.iter().find(|it| it.kind == PlaceKind::NextNeighbourhood).unwrap();
+    let next = map.places.iter().find(|it| it.kind == PlaceKind::BusStation).unwrap();
     assert!(map.ground[0].distance(next.at.0, next.at.1) >= 500.0);
 }
 
@@ -81,6 +81,32 @@ fn every_stop_is_reached_from_every_other_and_two_ways_lead_to_the_crossroads() 
 }
 
 #[test]
+fn two_ways_lead_to_each_neighbourhood() {
+    let map = map();
+    // The roads that join them, by a place in the middle of each.
+    let roads: Vec<_> = map
+        .streets
+        .iter()
+        .filter(|street| street.life == Life::OpenRoad)
+        .map(|street| street.lane)
+        .collect();
+    for closed in roads {
+        let streets = map.streets.iter().filter(|street| street.lane != closed || street.main);
+        let without = Map { streets: streets.copied().collect(), ..map.clone() };
+        let stops = without.stops();
+        let mut seen = vec![(0.0, -150.0)];
+        let mut at = 0;
+        while let Some(&stop) = seen.get(at) {
+            let next = without.next_of(&stops, stop);
+            let new: Vec<_> = next.into_iter().filter(|it| !seen.contains(it)).collect();
+            seen.extend(new);
+            at += 1;
+        }
+        assert_eq!(seen.len(), stops.len(), "without the road {closed}");
+    }
+}
+
+#[test]
 fn the_outline_goes_all_around_the_ground() {
     let map = map();
     let outline = map.outline();
@@ -92,8 +118,8 @@ fn the_outline_goes_all_around_the_ground() {
     }
     let length: f32 =
         outline.iter().map(|(from, to)| (to.0 - from.0).abs() + (to.1 - from.1).abs()).sum();
-    // The neighbourhoods side by side and the strip, without what one hides of the other.
-    assert_eq!(length, 2.0 * (1020.0 + 400.0) + 2.0 * (100.0 + 660.0));
+    // Around the whole town, and around the open country inside the ring of roads.
+    assert_eq!(length, 16_480.0);
 }
 
 #[test]

@@ -5,10 +5,9 @@ use bevy::prelude::*;
 
 use crate::{
     bike::Bike,
+    bindings::Action,
     headlamp::{self, HeadlampSwitch},
-    look::Device,
-    settings_page::{Page, Press, SIDE, TEXT_FONT, THUMB, riding, side},
-    ui::SMALL,
+    settings_page::{KeyLetter, Page, Press, SIDE, THUMB, riding, side},
     view::{CHARCOAL, CREAM, RIPE_PLANTAIN},
     weather::Day,
 };
@@ -24,9 +23,6 @@ struct LampButton;
 /// A part of the sign of a lamp.
 #[derive(Component)]
 struct Sign;
-/// The key that does the same.
-#[derive(Component)]
-struct Key;
 
 /// Shows the button. It needs `SettingsPagePlugin`, which reads the presses.
 pub struct LampButtonPlugin;
@@ -47,13 +43,6 @@ fn build(mut commands: Commands, assets: Res<AssetServer>) {
         ..default()
     };
     let rays = Node { flex_direction: FlexDirection::Column, row_gap: px(4), ..default() };
-    let font = TextFont {
-        font: assets.load(TEXT_FONT).into(),
-        font_size: FontSize::Px(SMALL * 0.7),
-        ..default()
-    };
-    let corner =
-        Node { position_type: PositionType::Absolute, right: px(5), bottom: px(0), ..default() };
     commands.spawn((
         LampButton,
         Press::Lamp,
@@ -74,7 +63,7 @@ fn build(mut commands: Commands, assets: Res<AssetServer>) {
         children![
             (rays, children![ray(), ray(), ray()]),
             (Sign, glass, BackgroundColor(CREAM)),
-            (Key, corner, Text::new("L"), font, TextColor(CREAM), Visibility::Hidden),
+            KeyLetter::on_a_button(Action::Lamp, &assets),
         ],
     ));
 }
@@ -86,13 +75,12 @@ fn color(is_on: bool, is_needed: bool, seconds: f32) -> Color {
 }
 
 fn show(
-    (page, device): (Option<Res<Page>>, Option<Res<Device>>),
+    page: Option<Res<Page>>,
     (time, day): (Res<Time<Real>>, Res<Day>),
     window: Single<&Window>,
     switch: Single<&HeadlampSwitch, With<Bike>>,
     button: Single<(&mut Node, &mut Visibility), With<LampButton>>,
     mut signs: Query<&mut BackgroundColor, With<Sign>>,
-    mut key: Single<&mut Visibility, (With<Key>, Without<LampButton>)>,
 ) {
     let seen = |yes| if yes { Visibility::Inherited } else { Visibility::Hidden };
     let (mut node, mut visibility) = button.into_inner();
@@ -101,8 +89,6 @@ fn show(
     if node.right != right {
         node.right = right;
     }
-    let types = device.is_some_and(|device| *device == Device::Keys);
-    key.set_if_neq(seen(types));
     let now = color(switch.0, headlamp::is_needed(&day), time.elapsed_secs());
     for mut sign in &mut signs {
         sign.set_if_neq(BackgroundColor(now));

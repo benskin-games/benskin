@@ -100,7 +100,7 @@ fn before(app: &App, kind: BuildingKind, looks: u8, look: u8, away: f32) -> Opti
 #[test]
 fn a_seller_stands_behind_the_goods_and_goes_when_the_player_is_far() {
     let mut app = town(12.0, Vec2::ZERO);
-    let (stall, street) = before(&app, BuildingKind::Goods, 4, 0, 6.0).expect("the town has it");
+    let (stall, street) = before(&app, BuildingKind::Goods, 7, 0, 6.0).expect("the town has it");
     put_the_bike(&mut app, street);
     wait(&mut app, 1.0);
     let sellers = workers(&mut app);
@@ -163,7 +163,7 @@ fn the_mechanic_comes_to_the_bike_after_a_repair_and_goes_back() {
 #[test]
 fn a_seller_throws_her_arms_up_when_the_player_hits_her_stall() {
     let mut app = town(12.0, Vec2::ZERO);
-    let (stall, street) = before(&app, BuildingKind::Goods, 4, 0, 5.0).expect("the town has it");
+    let (stall, street) = before(&app, BuildingKind::Goods, 7, 0, 5.0).expect("the town has it");
     put_the_bike(&mut app, street);
     let start = Instant::now();
     while highest_hand(&mut app, stall) == 0.0 {
