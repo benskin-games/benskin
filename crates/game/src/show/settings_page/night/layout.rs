@@ -1,0 +1,124 @@
+//! A plate over the street, with a line of buttons.
+
+use benskin_sim::night::Risk;
+use bevy::prelude::*;
+
+use super::{NightAsk, Says, Tells};
+use crate::{
+    settings_page::{Page, Press, SIDE, TEXT_FONT, TITLE_FONT, button_node},
+    ui::{BODY, SMALL, TITLE},
+    view::{BIKE_RED, CHARCOAL, CREAM, RIPE_PLANTAIN},
+};
+
+// Sizes are in logical pixels.
+const WIDTH: f32 = 560.0;
+const APART: f32 = 12.0;
+/// The height of the plate, also before its font is there.
+const HEIGHT: f32 = 180.0;
+const BUTTON: f32 = 165.0;
+
+/// The whole screen, so that the plate is in its middle.
+#[derive(Component)]
+pub(super) struct Screen;
+
+pub(super) fn build(mut commands: Commands, assets: Res<AssetServer>) {
+    let words = |says, size, color| {
+        let file = if size > SMALL { TITLE_FONT } else { TEXT_FONT };
+        let font =
+            TextFont { font: assets.load(file).into(), font_size: FontSize::Px(size), ..default() };
+        (says, Text::default(), font, TextColor(color))
+    };
+    let button = |ask| {
+        let node = Node { border: UiRect::all(px(1)), flex_shrink: 1.0, ..button_node(px(BUTTON)) };
+        (Press::Night(ask), node, BorderColor::all(CREAM.with_alpha(0.4)))
+    };
+    let screen = Node {
+        position_type: PositionType::Absolute,
+        width: percent(100),
+        height: percent(100),
+        padding: UiRect::all(px(SIDE)),
+        align_items: AlignItems::Center,
+        justify_content: JustifyContent::Center,
+        ..default()
+    };
+    let plate = Node {
+        width: percent(100),
+        max_width: px(WIDTH),
+        min_height: px(HEIGHT),
+        flex_direction: FlexDirection::Column,
+        padding: UiRect::all(px(2.0 * APART)),
+        row_gap: px(APART),
+        border_radius: BorderRadius::all(px(12)),
+        ..default()
+    };
+    let row = Node {
+        justify_content: JustifyContent::SpaceBetween,
+        column_gap: px(APART),
+        margin: UiRect::top(auto()),
+        ..default()
+    };
+    commands
+        .spawn((
+            Screen,
+            Name::new("The night"),
+            screen,
+            BackgroundColor(CHARCOAL.with_alpha(0.6)),
+            GlobalZIndex(1),
+            Visibility::Hidden,
+        ))
+        .with_children(|screen| {
+            screen.spawn((plate, BackgroundColor(CHARCOAL))).with_children(|plate| {
+                plate.spawn(words(Says::Title, TITLE, RIPE_PLANTAIN));
+                plate.spawn(words(Says::Risk, BODY, CREAM));
+                plate.spawn(words(Says::Advice, SMALL, CREAM));
+                plate.spawn(row).with_children(|row| {
+                    row.spawn((button(NightAsk::Back), children![words(Says::Back, SMALL, CREAM)]));
+                    row.spawn((
+                        button(NightAsk::Guard),
+                        children![words(Says::Guard, SMALL, CREAM)],
+                    ));
+                    row.spawn((
+                        button(NightAsk::Sleep),
+                        BackgroundColor(RIPE_PLANTAIN),
+                        children![words(Says::Sleep, BODY, CHARCOAL)],
+                    ));
+                });
+            });
+        });
+}
+
+/// The words of the risk are red where many bikes disappear, and a guard whom nobody can pay is
+/// faint.
+pub(super) fn color(tells: Res<Tells>, mut texts: Query<(&Says, &mut TextColor)>) {
+    for (says, mut color) in &mut texts {
+        let is_bad = match *tells {
+            Tells::Evening(offer, _) => offer.risk == Risk::High,
+            Tells::Morning(_, robbed) => robbed,
+            Tells::Nothing => false,
+        };
+        let can_pay = !matches!(*tells, Tells::Evening(offer, _) if !offer.can_pay);
+        let now = match says {
+            Says::Risk if is_bad => BIKE_RED,
+            Says::Risk => CREAM,
+            Says::Guard => CREAM.with_alpha(if can_pay { 1.0 } else { 0.4 }),
+            _ => continue,
+        };
+        color.set_if_neq(TextColor(now));
+    }
+}
+
+/// Shows the plate, and only the buttons that have words.
+pub(super) fn show(
+    page: Res<Page>,
+    mut screen: Single<&mut Visibility, (With<Screen>, Without<Press>)>,
+    texts: Query<(&Text, &ChildOf), With<Says>>,
+    mut buttons: Query<&mut Visibility, With<Press>>,
+) {
+    let seen = |yes| if yes { Visibility::Inherited } else { Visibility::Hidden };
+    screen.set_if_neq(seen(page.shows_night()));
+    for (text, parent) in &texts {
+        if let Ok(mut button) = buttons.get_mut(parent.parent()) {
+            button.set_if_neq(seen(!text.0.is_empty()));
+        }
+    }
+}
