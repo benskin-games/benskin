@@ -1,10 +1,18 @@
 use std::{collections::BTreeMap, time::Duration};
 
-use benskin_sim::power::Network;
+use benskin_sim::{
+    fallen_pole::{Down, Fall},
+    power::Network,
+};
 use bevy::time::TimeUpdateStrategy;
 
 use super::*;
-use crate::{SimulationPlugin, ground::Streamed, power::Power};
+use crate::{
+    SimulationPlugin,
+    fallen_poles::{Fallen, FallenPoles},
+    ground::Streamed,
+    power::Power,
+};
 
 const STEP: Duration = Duration::from_micros(15_625);
 
@@ -127,4 +135,17 @@ fn a_game_that_opens_in_another_town_takes_the_player_there() {
     let mut bikes = app.world_mut().query_filtered::<&Transform, With<Bike>>();
     let at = bikes.single(app.world()).unwrap().translation;
     assert!(at.xz().length() < 1.0, "it starts on the main street: {at}");
+}
+
+#[test]
+fn a_fallen_pole_still_lies_in_its_own_town_after_a_trip() {
+    let mut app = game();
+    let town = &app.world().resource::<Town>().0;
+    let fall = Fall::after(town, (0.0, -700.0), 8.0, (1.0, 0.0), &[]).unwrap();
+    app.world_mut().resource_mut::<FallenPoles>().0 = vec![Fallen::lying(fall, Down::default())];
+    let down = |app: &App| app.world().resource::<FallenPoles>().0.len();
+    ride_through_the_gate(&mut app, Region::FirstRoad);
+    assert_eq!(down(&app), 0, "it came along");
+    ride_through_the_gate(&mut app, Region::LargeTown);
+    assert_eq!(down(&app), 1);
 }

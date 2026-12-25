@@ -1,6 +1,11 @@
 //! The landmarks of the neighbourhoods around the centre: each one shows from far away, so that a
 //! rider finds the way without the map.
 
+use crate::{
+    layout::{self, Standing},
+    region::Region,
+};
+
 use super::{Building, BuildingKind, Lot, PASSAGE, Place, PlaceKind};
 
 /// What stands at a place.
@@ -29,11 +34,22 @@ fn landmark(place: PlaceKind) -> Option<Landmark> {
 pub(super) fn raise(places: &[Place], buildings: &mut Vec<Building>) {
     for place in places {
         let Some(Landmark { kind, beside, towards }) = landmark(place.kind) else { continue };
-        let (width, depth, height) = kind.size();
         let middle = (place.at.0 + beside.0, place.at.1 + beside.1);
-        let area = Lot::around(middle, (width / 2.0, depth / 2.0), (towards.1, -towards.0));
-        let around = area.grown(PASSAGE);
-        buildings.retain(|it| !it.area.overlaps(around));
-        buildings.push(Building { kind, area, height, towards, variant: 0 });
+        put(kind, middle, towards, buildings);
     }
+}
+
+/// Puts what the quarters have at one spot each.
+pub(super) fn raise_the_standing(region: Region, buildings: &mut Vec<Building>) {
+    for Standing { kind, at, towards } in layout::standing(region) {
+        put(kind, at, towards, buildings);
+    }
+}
+
+fn put(kind: BuildingKind, middle: (f32, f32), towards: (f32, f32), buildings: &mut Vec<Building>) {
+    let (width, depth, height) = kind.size();
+    let area = Lot::around(middle, (width / 2.0, depth / 2.0), (towards.1, -towards.0));
+    let around = area.grown(PASSAGE);
+    buildings.retain(|it| !it.area.overlaps(around));
+    buildings.push(Building { kind, area, height, towards, variant: 0 });
 }

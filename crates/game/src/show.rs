@@ -39,6 +39,7 @@ pub(crate) mod patch;
 pub mod pedestrians;
 pub mod photo;
 pub(crate) mod photos;
+pub mod poles_view;
 pub mod police_view;
 pub mod props;
 pub mod puffs;
