@@ -1,0 +1,188 @@
+//! What the player sees of a theft: the thief, on foot and then on the bike, and the stands where
+//! colleagues look after a bike. A bike that is not the player's own has a dull paint.
+
+mod buttons;
+
+use bevy::prelude::*;
+
+pub use self::buttons::TheftButtonsPlugin;
+use crate::{
+    bike,
+    bike_view::{BETWEEN_THE_AXLES, BikeModel},
+    on_foot::{HEIGHT, Player},
+    passenger_view::BEHIND,
+    quality::QualityChoice,
+    rider_models::{Bikes, RiderKind, STOLEN},
+    theft::{BikeStand, Lent, StolenBike, Thief},
+    view::{CREAM, DRIVER_SIZE, RIPE_PLANTAIN, bike_mesh_in},
+    walking::{DrawnNear, Going, Keeps, Model, RIDE, StandIn},
+};
+
+/// The thief is a model from this far on the lowest tier, in metres: he is the clue.
+const THIEF_NEAR: f32 = 30.0;
+/// The colleagues at a stand are models from this near there, in metres.
+const COLLEAGUES_NEAR: f32 = 12.0;
+/// A stand shows from this near, in metres. The lowest tier has few triangles left.
+const STAND_NEAR: (f32, f32) = (25.0, 90.0);
+/// The driver sits this far in front of a passenger, in metres.
+const IN_FRONT: f32 = 0.35;
+/// The colours that dull the paint of the old bike, and of the bike of a colleague.
+const RUSTY: Color = Color::srgb(0.62, 0.5, 0.45);
+const COLLEAGUES: Color = Color::srgb(0.45, 0.75, 1.0);
+
+/// Shows thieves and stands. It needs `WalkingPlugin` and `RiderModelsPlugin`.
+pub struct TheftViewPlugin;
+
+impl Plugin for TheftViewPlugin {
+    fn build(&self, app: &mut App) {
+        app.add_systems(
+            Update,
+            (
+                dress_the_thief,
+                (dress_the_stolen_bike, dress_the_stands).run_if(resource_exists::<Bikes>),
+                show_the_stands,
+                dull_the_paint,
+            ),
+        );
+    }
+}
+
+/// A box in the size of a person stands in for a model.
+fn someone(meshes: &mut Assets<Mesh>) -> Mesh3d {
+    Mesh3d(meshes.add(Cuboid::from_size(DRIVER_SIZE.with_y(HEIGHT))))
+}
+
+fn dress_the_thief(
+    mut commands: Commands,
+    mut meshes: ResMut<Assets<Mesh>>,
+    mut materials: ResMut<Assets<StandardMaterial>>,
+    thieves: Query<Entity, Added<Thief>>,
+) {
+    for thief in &thieves {
+        let feet = Transform::from_xyz(0.0, -HEIGHT / 2.0, 0.0);
+        let stand_in = (StandIn, someone(&mut meshes), MeshMaterial3d(materials.add(CREAM)));
+        commands
+            .entity(thief)
+            .insert((Going::default(), DrawnNear(THIEF_NEAR)))
+            .with_child(stand_in)
+            .with_child((Model::Accomplice, feet.with_rotation(Model::Accomplice.ahead())));
+    }
+}
+
+fn dress_the_stolen_bike(
+    mut commands: Commands,
+    bikes: Res<Bikes>,
+    mut meshes: ResMut<Assets<Mesh>>,
+    mut materials: ResMut<Assets<StandardMaterial>>,
+    stolen: Query<Entity, Added<StolenBike>>,
+) {
+    for stolen in &stolen {
+        let Some(ridden) = bikes.ridden(STOLEN) else { continue };
+        let stand_in = (
+            StandIn,
+            Mesh3d(meshes.add(bike_mesh_in(RIPE_PLANTAIN))),
+            MeshMaterial3d(materials.add(Color::WHITE)),
+        );
+        // He covers his face now. He sits as a passenger does, but on the seat of the driver.
+        let ground = Vec3::NEG_Y * bike::SIZE.y / 2.0;
+        let ahead = Model::Bandit.ahead();
+        let seat = ground + Vec3::Z * (BEHIND - BETWEEN_THE_AXLES - IN_FRONT);
+        let bike = ground - Vec3::Z * BETWEEN_THE_AXLES;
+        let sits = Keeps { clip: RIDE, at: Some(0.0) };
+        commands
+            .entity(stolen)
+            .insert((Going::default(), DrawnNear(THIEF_NEAR)))
+            .with_child(stand_in)
+            .with_child((
+                Model::Bandit,
+                sits,
+                Transform::from_translation(seat).with_rotation(ahead),
+            ))
+            .with_child((
+                Transform::from_translation(bike).with_rotation(ahead),
+                Visibility::default(),
+                children![ridden],
+            ));
+    }
+}
+
+type NewStands = (Entity, &'static BikeStand);
+
+/// Two colleagues beside their bikes.
+fn dress_the_stands(
+    mut commands: Commands,
+    bikes: Res<Bikes>,
+    mut meshes: ResMut<Assets<Mesh>>,
+    mut materials: ResMut<Assets<StandardMaterial>>,
+    stands: Query<NewStands, Without<Children>>,
+) {
+    for (entity, stand) in &stands {
+        for (side, x) in crate::theft::BIKES.into_iter().enumerate() {
+            let number = 2 * stand.number + side;
+            let Some(bike) = bikes.painted(number) else { continue };
+            let who = Model::Rider(RiderKind::ALL[(number + 1) % RiderKind::ALL.len()]);
+            let place = Transform::from_xyz(x, 0.0, -BETWEEN_THE_AXLES).with_rotation(who.ahead());
+            // On the left of the bike, half turned to the other one.
+            let turned = Quat::from_rotation_y(if x < 0.0 { -0.7 } else { 0.5 });
+            let beside = Transform::from_xyz(x - 0.6, 0.0, -0.45).with_rotation(turned);
+            let stand_in = (
+                StandIn,
+                someone(&mut meshes),
+                MeshMaterial3d(materials.add(CREAM)),
+                Transform::from_xyz(0.0, HEIGHT / 2.0, 0.0),
+            );
+            let feet = Transform::from_rotation(who.ahead());
+            let near = (Going::default(), DrawnNear(COLLEAGUES_NEAR));
+            commands.entity(entity).with_children(|stand| {
+                stand.spawn((place, Visibility::default(), children![bike]));
+                stand
+                    .spawn((Name::new("Colleague"), near, beside, Visibility::default()))
+                    .with_child(stand_in)
+                    .with_child((who, feet));
+            });
+        }
+    }
+}
+
+fn show_the_stands(
+    tier: Option<Res<QualityChoice>>,
+    player: Player,
+    mut stands: Query<(&GlobalTransform, &mut Visibility), With<BikeStand>>,
+) {
+    let is_light = tier.is_some_and(|tier| tier.level().is_light());
+    let near = if is_light { STAND_NEAR.0 } else { STAND_NEAR.1 };
+    let here = player.place().translation;
+    for (place, mut look) in &mut stands {
+        let is_near = place.translation().distance(here) < near;
+        look.set_if_neq(if is_near { Visibility::Inherited } else { Visibility::Hidden });
+    }
+}
+
+/// The one bike of the player is drawn in the paint of whoever owns it now.
+fn dull_the_paint(
+    lent: Query<&Lent>,
+    stolen: Query<&StolenBike>,
+    models: Query<Entity, With<BikeModel>>,
+    children: Query<&Children>,
+    painted: Query<&MeshMaterial3d<StandardMaterial>>,
+    mut materials: ResMut<Assets<StandardMaterial>>,
+) {
+    let is_old = lent.iter().any(|lent| lent.0.is_old());
+    let paint = if stolen.iter().any(StolenBike::is_chased) {
+        COLLEAGUES
+    } else if is_old {
+        RUSTY
+    } else {
+        Color::WHITE
+    };
+    for part in models.iter().flat_map(|model| children.iter_descendants(model)) {
+        let Ok(material) = painted.get(part) else { continue };
+        let Some(now) = materials.get(&material.0).map(|it| it.base_color) else { continue };
+        let wanted = paint.with_alpha(now.alpha());
+        if now != wanted
+            && let Some(mut material) = materials.get_mut(&material.0)
+        {
+            material.base_color = wanted;
+        }
+    }
+}

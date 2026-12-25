@@ -66,8 +66,10 @@ fn bike_stays_upright_over_the_first_bump() {
     assert!(bike.up().y > 0.99, "bike leans: {}", bike.up().y);
 }
 
-const PAST_THE_BUMPS_AT_FULL_SPEED: u32 = 800;
-const PAST_THE_BUMPS_SLOWLY: u32 = 2_400;
+// Past the two bumps and the first bad piece of road after them. The bumps alone take 97 % of the
+// patience of a client or all of it, by the order in which the physics solves the contacts.
+const PAST_THE_BUMPS_AT_FULL_SPEED: u32 = 1_000;
+const PAST_THE_BUMPS_SLOWLY: u32 = 3_400;
 
 #[test]
 fn careless_riding_over_the_bumps_loses_the_client() {
@@ -79,6 +81,6 @@ fn careless_riding_over_the_bumps_loses_the_client() {
 fn careful_riding_over_the_same_bumps_keeps_the_client() {
     let controls = Controls { throttle: 0.3, steer: 0.0 };
     let bike = ride(controls, PAST_THE_BUMPS_SLOWLY).unwrap();
-    assert!(bike.translation.z < -135.0, "the bike only reached {}", bike.translation);
+    assert!(bike.translation.z < -190.0, "the bike only reached {}", bike.translation);
     assert_eq!(clients_after(controls, PAST_THE_BUMPS_SLOWLY), 1);
 }
