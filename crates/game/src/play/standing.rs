@@ -59,8 +59,12 @@ pub(crate) fn object(it: &Object, shape: &Shape) -> Transform {
         let feet = feet.map(|side| half * Vec2::from(side));
         return leaning(it.at, it.towards, &feet, |at| shape.0.height(at.0, at.1));
     }
-    let (x, z) = it.at;
-    Transform::from_xyz(x, shape.0.height(x, z), z).with_rotation(facing(it.towards))
+    upright(it.at, it.towards, shape)
+}
+
+/// Where something thin stands that never leans, such as a pole.
+pub(crate) fn upright((x, z): (f32, f32), towards: (f32, f32), shape: &Shape) -> Transform {
+    Transform::from_xyz(x, shape.0.height(x, z), z).with_rotation(facing(towards))
 }
 
 /// Half the width and half the depth of the ground under something that nobody dug in. It leans with
