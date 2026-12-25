@@ -137,9 +137,9 @@ fn the_keyboard_alone_changes_a_key() {
     tap(&mut app, KeyCode::ArrowDown);
     tap(&mut app, KeyCode::ArrowRight);
     tap(&mut app, KeyCode::Enter);
-    tap(&mut app, KeyCode::KeyB);
+    tap(&mut app, KeyCode::KeyK);
     let look_back = held(&app, Action::LookBack, Column::OtherKey);
-    assert_eq!(look_back, Some(Input::Key(KeyCode::KeyB)));
+    assert_eq!(look_back, Some(Input::Key(KeyCode::KeyK)));
 }
 
 fn pad_button(app: &mut App, pad: Entity, button: GamepadButton) {
