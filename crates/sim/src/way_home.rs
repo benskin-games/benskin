@@ -4,9 +4,11 @@
 //! metres, as `(x, z)` on the ground.
 
 mod squares;
+mod strolls;
 mod visits;
 
 use squares::Squares;
+pub use strolls::{End, Stroll};
 
 use crate::{
     clutter::clutter,

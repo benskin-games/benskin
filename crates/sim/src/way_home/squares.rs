@@ -86,6 +86,22 @@ impl Squares {
             })
     }
 
+    /// Whether a way goes through a wall or over the end of the ground, further than `near` from its
+    /// two ends, in metres.
+    pub(super) fn meets_a_wall(&self, places: &[Place], near: f32) -> bool {
+        let (Some(&first), Some(&last)) = (places.first(), places.last()) else { return false };
+        let is_between = |at: Place| [first, last].iter().all(|it| length(minus(at, *it)) > near);
+        places.windows(2).any(|leg| {
+            let way = minus(leg[1], leg[0]);
+            let steps = (length(way) / (SQUARE / 2.0)).ceil().max(1.0) as u16;
+            // The same places as in `line`, or a way that only passes a corner would be refused.
+            (0..steps)
+                .map(|step| (f32::from(step) + 0.5) / f32::from(steps))
+                .map(|share| (leg[0].0 + way.0 * share, leg[0].1 + way.1 * share))
+                .any(|at| is_between(at) && self.costs[self.at(at)] >= THROUGH_A_WALL)
+        })
+    }
+
     /// What a straight line costs.
     fn line(&self, from: Place, to: Place) -> f32 {
         let way = minus(to, from);
