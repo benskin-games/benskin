@@ -47,9 +47,9 @@ pub use show::{
     town_view, view, walking, watering_view, weeds, yards_view,
 };
 pub(crate) use show::{
-    bounce, dome, glow, ground_look, ground_photos, mirror, mirror_copies, patch, photos, round,
-    shade, shore, smooth, soil_look, soup, tumble, ui, vehicle_look, wall_photos, water, waves,
-    wet,
+    bounce, dome, flora, glow, ground_look, ground_photos, mirror, mirror_copies, patch, photos,
+    round, shade, shore, smooth, soil_look, soup, tumble, ui, vehicle_look, wall_photos, water,
+    waves, wet,
 };
 
 pub use play::turbo;

@@ -1,0 +1,233 @@
+//! The triangles of one plant: stems, single leaves, and twigs that are flat pictures.
+
+use std::f32::consts::TAU;
+
+use bevy::{
+    asset::RenderAssetUsages,
+    mesh::{Indices, PrimitiveTopology},
+    prelude::*,
+};
+use fastrand::Rng;
+
+use super::sheet::Cell;
+
+/// How far a tip moves in the wind, in metres, for each metre that a leaf stands away from its stem.
+const LEAF_BENDS: f32 = 0.10;
+/// How far a trunk moves for each metre of its height. It grows with the square of the height.
+const TRUNK_BENDS: f32 = 0.0011;
+
+/// A plant while it grows.
+#[derive(Debug, Default)]
+pub(super) struct Plant {
+    corners: Vec<Vec3>,
+    normals: Vec<Vec3>,
+    colors: Vec<[f32; 4]>,
+    places: Vec<[f32; 2]>,
+    /// How far the wind moves each corner, in metres, and when, from 0 to 1.
+    sway: Vec<[f32; 2]>,
+    order: Vec<u32>,
+}
+
+/// How a leaf or a twig looks.
+#[derive(Debug, Clone, Copy)]
+pub(super) struct Paint {
+    pub(super) cell: Cell,
+    /// What the colours of the picture are multiplied with.
+    pub(super) color: Vec3,
+}
+
+/// A leaf that is one long strip.
+#[derive(Debug, Clone, Copy)]
+pub(super) struct Strip {
+    pub(super) paint: Paint,
+    /// Its width, in metres.
+    pub(super) wide: f32,
+    /// How high its edges stand over its middle, as a share of half its width. Nothing for a flat
+    /// one, which takes half of the triangles.
+    pub(super) fold: Option<f32>,
+}
+
+/// How the trunk moves up here.
+fn bends(height: f32) -> f32 {
+    TRUNK_BENDS * height * height
+}
+
+impl Plant {
+    #[cfg(test)]
+    pub(super) fn triangles(&self) -> usize {
+        self.order.len() / 3
+    }
+
+    fn corner(
+        &mut self,
+        at: Vec3,
+        normal: Vec3,
+        color: Vec3,
+        place: [f32; 2],
+        sway: [f32; 2],
+    ) -> u32 {
+        self.corners.push(at);
+        self.normals.push(normal.normalize_or(Vec3::Y));
+        let linear = LinearRgba::from(Srgba::rgb(color.x, color.y, color.z));
+        self.colors.push(linear.with_alpha(1.0).to_f32_array());
+        self.places.push(place);
+        self.sway.push(sway);
+        self.corners.len() as u32 - 1
+    }
+
+    /// A stem along these places, each with its radius. Its bark runs up and down in turns.
+    pub(super) fn stem(&mut self, path: &[(Vec3, f32)], sides: u8, paint: Paint) {
+        let mut before: Option<Vec<u32>> = None;
+        for (step, &(at, radius)) in path.iter().enumerate() {
+            let next = path.get(step + 1).map_or(at, |it| it.0);
+            let last = if step > 0 { path[step - 1].0 } else { at };
+            let way = (next - last).normalize_or(Vec3::Y);
+            let side = way.cross(Vec3::Z).try_normalize().unwrap_or(Vec3::X);
+            let front = side.cross(way);
+            let up = if step % 2 == 0 { 0.0 } else { 1.0 };
+            let ring: Vec<u32> = (0..=sides)
+                .map(|number| {
+                    let around = f32::from(number) / f32::from(sides);
+                    let turn = Vec2::from_angle(around * TAU);
+                    let out = side * turn.x + front * turn.y;
+                    let shade = if step == 0 && at.y < 0.1 { 0.72 } else { 1.0 };
+                    let place = paint.cell.place(around, up);
+                    self.corner(
+                        at + out * radius,
+                        out,
+                        paint.color * shade,
+                        place,
+                        [bends(at.y), 0.0],
+                    )
+                })
+                .collect();
+            if let Some(before) = before {
+                for (low, high) in before.windows(2).zip(ring.windows(2)) {
+                    self.order.extend([low[0], high[0], low[1], low[1], high[0], high[1]]);
+                }
+            }
+            before = Some(ring);
+        }
+    }
+
+    /// A flat picture that grows from `foot` to `tip`. The light falls on it as on `normals`: one for
+    /// its foot and one for its tip.
+    pub(super) fn twig(
+        &mut self,
+        (foot, tip): (Vec3, Vec3),
+        aside: Vec3,
+        normals: [Vec3; 2],
+        paint: Paint,
+        shades: [f32; 2],
+        rng: &mut Rng,
+    ) {
+        let up = tip - foot;
+        let half = aside.normalize_or(Vec3::X) * up.length() / paint.cell.height() / 2.0;
+        let when = rng.f32();
+        let moves = [bends(foot.y), bends(tip.y) + up.length() * LEAF_BENDS];
+        let mut corner = |at: Vec3, across: f32, high: usize| {
+            let place = paint.cell.place(across, high as f32);
+            let out = half * (across - 0.5) * 0.6;
+            let normal = normals[high] + out;
+            self.corner(at, normal, paint.color * shades[high], place, [moves[high], when])
+        };
+        let [a, b] = [corner(foot - half, 0.0, 0), corner(foot + half, 1.0, 0)];
+        let [c, d] = [corner(tip + half, 1.0, 1), corner(tip - half, 0.0, 1)];
+        self.order.extend([a, b, c, a, c, d]);
+    }
+
+    /// A long leaf along these places. `up` is where its upper side looks at its foot.
+    pub(super) fn strip(&mut self, path: &[Vec3], up: Vec3, strip: Strip, rng: &mut Rng) {
+        let Strip { paint, wide, fold } = strip;
+        let when = rng.f32();
+        let last = path.len() - 1;
+        let long: f32 = path.windows(2).map(|it| it[0].distance(it[1])).sum();
+        let (mut before, mut gone): (Option<Vec<u32>>, f32) = (None, 0.0);
+        for (step, &at) in path.iter().enumerate() {
+            let ahead = path[(step + 1).min(last)] - path[step.saturating_sub(1)];
+            let side = ahead.cross(up).normalize_or(Vec3::X);
+            let over = side.cross(ahead).normalize_or(Vec3::Y);
+            let along = step as f32 / last as f32;
+            if step > 0 {
+                gone += at.distance(path[step - 1]);
+            }
+            let move_by = bends(at.y) + (gone / long).powi(2) * long * LEAF_BENDS;
+            let shade = 0.68 + 0.4 * along;
+            let half = side * wide / 2.0;
+            let raised = over * wide / 2.0 * fold.unwrap_or(0.0);
+            // An upper side always looks a little to the sky.
+            let normal = over + Vec3::Y * 0.6;
+            let mut corner = |at: Vec3, normal: Vec3, across: f32| {
+                let place = paint.cell.place(across, along);
+                self.corner(at, normal, paint.color * shade, place, [move_by, when])
+            };
+            let mut row = vec![corner(at - half + raised, normal + side * 0.4, 0.0)];
+            if fold.is_some() {
+                row.push(corner(at, normal, 0.5));
+            }
+            row.push(corner(at + half + raised, normal - side * 0.4, 1.0));
+            if let Some(before) = before {
+                for (low, high) in before.windows(2).zip(row.windows(2)) {
+                    self.order.extend([low[0], low[1], high[0], low[1], high[1], high[0]]);
+                }
+            }
+            before = Some(row);
+        }
+    }
+
+    /// Something round, such as a fruit, or the dark inside of a crown.
+    pub(super) fn ball(
+        &mut self,
+        middle: Vec3,
+        half: Vec3,
+        sides: u8,
+        paint: Paint,
+        shades: [f32; 2],
+    ) {
+        let rings = (sides / 2).max(2);
+        let mut before: Option<Vec<u32>> = None;
+        for ring in 0..=rings {
+            let up = f32::from(ring) / f32::from(rings);
+            let slope = Vec2::from_angle((up - 0.5) * TAU / 2.0);
+            let row: Vec<u32> = (0..=sides)
+                .map(|side| {
+                    let around = f32::from(side) / f32::from(sides);
+                    let turn = Vec2::from_angle(around * TAU) * slope.x;
+                    let out = Vec3::new(turn.x, slope.y, turn.y);
+                    let shade = shades[0] + (shades[1] - shades[0]) * up;
+                    let at = middle + out * half;
+                    let place = paint.cell.place((around * 2.0 - 1.0).abs(), up);
+                    self.corner(at, out / half, paint.color * shade, place, [bends(at.y), 0.0])
+                })
+                .collect();
+            if let Some(before) = before {
+                for (low, high) in before.windows(2).zip(row.windows(2)) {
+                    // At the poles, one of the two has no area.
+                    if ring > 1 {
+                        self.order.extend([low[0], high[0], low[1]]);
+                    }
+                    if ring < rings {
+                        self.order.extend([low[1], high[0], high[1]]);
+                    }
+                }
+            }
+            before = Some(row);
+        }
+    }
+
+    /// The corners of its triangles.
+    pub(super) fn faces(&self) -> Vec<[Vec3; 3]> {
+        let (faces, _) = self.order.as_chunks::<3>();
+        faces.iter().map(|it| it.map(|at| self.corners[at as usize])).collect()
+    }
+
+    pub(super) fn mesh(self) -> Mesh {
+        Mesh::new(PrimitiveTopology::TriangleList, RenderAssetUsages::default())
+            .with_inserted_indices(Indices::U32(self.order))
+            .with_inserted_attribute(Mesh::ATTRIBUTE_POSITION, self.corners)
+            .with_inserted_attribute(Mesh::ATTRIBUTE_NORMAL, self.normals)
+            .with_inserted_attribute(Mesh::ATTRIBUTE_COLOR, self.colors)
+            .with_inserted_attribute(Mesh::ATTRIBUTE_UV_0, self.places)
+            .with_inserted_attribute(Mesh::ATTRIBUTE_UV_1, self.sway)
+    }
+}

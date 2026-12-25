@@ -43,6 +43,8 @@ pub enum Action {
     Mend,
     /// Pays someone to look after the parked bike.
     Guard,
+    /// Ends the day here.
+    Sleep,
     Lamp,
     Camera,
     Map,
@@ -54,7 +56,7 @@ pub enum Action {
 
 impl Action {
     /// Every action, in the order of the page.
-    pub const ALL: [Self; 17] = [
+    pub const ALL: [Self; 18] = [
         Self::Accelerate,
         Self::Brake,
         Self::SteerLeft,
@@ -66,6 +68,7 @@ impl Action {
         Self::ChangeSeat,
         Self::Mend,
         Self::Guard,
+        Self::Sleep,
         Self::Lamp,
         Self::Camera,
         Self::Map,
@@ -81,12 +84,12 @@ impl Action {
     /// The keys and the part of a gamepad at the first start.
     fn first(self) -> ([Option<KeyCode>; 2], Option<PadPart>) {
         use GamepadButton::{
-            DPadDown, DPadLeft, DPadRight, DPadUp, East, LeftThumb, LeftTrigger2, North,
-            RightThumb, RightTrigger2, Select, South, West,
+            DPadDown, DPadLeft, DPadRight, DPadUp, East, LeftThumb, LeftTrigger, LeftTrigger2,
+            North, RightThumb, RightTrigger2, Select, South, West,
         };
         use KeyCode::{
-            ArrowDown, ArrowLeft, ArrowRight, ArrowUp, KeyA, KeyC, KeyD, KeyE, KeyF, KeyG, KeyL,
-            KeyM, KeyP, KeyR, KeyS, KeyT, KeyV, KeyW, ShiftLeft, Space,
+            ArrowDown, ArrowLeft, ArrowRight, ArrowUp, KeyA, KeyB, KeyC, KeyD, KeyE, KeyF, KeyG,
+            KeyL, KeyM, KeyP, KeyR, KeyS, KeyT, KeyV, KeyW, ShiftLeft, Space,
         };
         let button = |button| Some(PadPart::Button(button));
         let left_stick = |toward| Some(PadPart::Stick(Side::Left, toward));
@@ -102,6 +105,7 @@ impl Action {
             Self::ChangeSeat => ([Some(KeyE), None], button(North)),
             Self::Mend => ([Some(KeyR), None], button(West)),
             Self::Guard => ([Some(KeyG), None], button(East)),
+            Self::Sleep => ([Some(KeyB), None], button(LeftTrigger)),
             Self::Lamp => ([Some(KeyL), None], button(DPadLeft)),
             Self::Camera => ([Some(KeyV), None], button(Select)),
             Self::Map => ([Some(KeyM), None], button(DPadUp)),
@@ -126,6 +130,7 @@ impl Action {
             Self::ChangeSeat => "change-seat",
             Self::Mend => "mend",
             Self::Guard => "guard",
+            Self::Sleep => "sleep",
             Self::Lamp => "lamp",
             Self::Camera => "camera",
             Self::Map => "map",
@@ -148,6 +153,7 @@ impl Action {
             Self::ChangeSeat => ("Descendre, monter", "Get off, get on"),
             Self::Mend => ("Réparer", "Mend"),
             Self::Guard => ("Payer un gardien", "Pay a guard"),
+            Self::Sleep => ("Finir la journée", "End the day"),
             Self::Lamp => ("Phare", "Headlamp"),
             Self::Camera => ("Caméra", "Camera"),
             Self::Map => ("Carte", "Map"),

@@ -54,7 +54,7 @@ pub(super) fn parts(kind: Clutter) -> Vec<Part> {
             at("prop-plant-tyre-pot", 0.0, -0.45, 0.0),
             at("prop-plant-tyre-pot", 0.0, 0.45, 2.0),
         ],
-        Clutter::Bougainvillea => vec![at("prop-plant-bougainvillea", 0.0, 0.0, 0.0)],
+        Clutter::Bougainvillea => Vec::new(),
         Clutter::Fence => vec![
             at("prop-plant-thorn-fence", 0.0, -1.22, FRAC_PI_2),
             at("prop-plant-thorn-fence", 0.0, 1.22, -FRAC_PI_2),
