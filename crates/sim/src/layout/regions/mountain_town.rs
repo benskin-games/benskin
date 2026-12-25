@@ -93,6 +93,7 @@ pub(super) fn plan() -> Plan {
     lanes.extend(mission());
     lanes.extend(numbered());
     lanes.extend(south());
+    lanes.extend(BETWEEN.map(|points| lane(points, 0.15, Life::OldHomes)));
     let zones = zones();
     let [first, second, .., before, last] = NATIONAL_ROAD;
     let bump = |x| SpeedBump { kind: BumpKind::Laid, at: (x, LELE.1), is_across: true };
@@ -271,6 +272,43 @@ fn south() -> Vec<Vec<Street>> {
     ]
 }
 
+/// The lanes between the large streets. With them, each block has houses on all its ground, and none in
+/// the middle of nowhere.
+const BETWEEN: [&[Point]; 26] = [
+    // The centre. They stay clear of the kiosk and the workshop.
+    &[(-300.0, 100.0), (-200.0, 96.0), (-100.0, 90.0), (0.0, 94.0)],
+    &[(0.0, 108.0), (62.0, 104.0), (127.7, 104.0)],
+    &[(0.0, -35.0), (-80.0, -30.0), (-156.9, -35.0)],
+    &[(0.0, -70.0), (55.0, -64.0), (109.5, -64.0)],
+    // The quarter of the station.
+    &[(-300.0, 200.0), (-210.0, 204.0), (-128.0, 200.0), (0.0, 200.0)],
+    &[(-300.0, 300.0), (-150.0, 296.0), (0.0, 300.0)],
+    &[(-300.0, 150.0), (-370.0, 158.0), (-432.0, 150.0)],
+    &[(-300.0, 300.0), (-380.0, 305.0), (-462.0, 290.0)],
+    // The north.
+    &[(0.0, -190.0), (55.0, -196.0), (106.0, -195.0)],
+    &[(0.0, -300.0), (50.0, -294.0), (106.8, -293.0)],
+    &[(0.0, -190.0), (-95.0, -186.0), (-192.0, -186.0)],
+    &[(0.0, -300.0), (-100.0, -310.0), (-203.6, -300.0)],
+    // Down from the plateau.
+    &[(-340.0, -250.0), (-290.0, -320.0), (-225.0, -360.0)],
+    &[(-270.0, -190.0), (-300.0, -120.0), (-365.0, -66.25)],
+    &[(-160.0, -60.0), (-225.0, -85.0), (-300.0, -120.0)],
+    &[(-225.0, -85.0), (-250.0, -20.0), (-240.0, 38.0)],
+    // Around the hill of the cathedral.
+    &[(270.0, -230.0), (250.0, -310.0), (260.0, -400.0)],
+    &[(190.0, -150.0), (175.0, -230.0), (165.0, -300.0), (150.0, -365.0)],
+    &[(330.0, -130.0), (390.0, -150.0), (440.0, -120.0)],
+    &[(170.0, -60.0), (240.0, -90.0), (326.4, -90.0)],
+    // The quarters with numbers.
+    &[(0.0, 200.0), (120.0, 204.0), (250.0, 200.0), (350.0, 196.0), (450.0, 200.0)],
+    &[(0.0, 300.0), (130.0, 296.0), (250.0, 300.0), (450.0, 300.0)],
+    &[(250.0, 75.0), (300.0, 70.0), (345.8, 75.0)],
+    &[(347.8, 110.0), (395.0, 104.0), (444.5, 104.0)],
+    &[(250.0, 390.0), (450.0, 390.0)],
+    &[(70.0, 380.0), (160.0, 388.0), (250.0, 390.0)],
+];
+
 #[cfg(test)]
 mod tests {
     use super::*;
@@ -295,6 +333,18 @@ mod tests {
         let map = Map::of(Region::MountainTown, 21);
         let metres = Destinations::of(&map).metres((-400.0, -330.0), (450.0, 430.0));
         assert!(metres > 900.0, "{metres} m from the plateau to the last quarter");
+    }
+
+    #[test]
+    fn houses_stand_everywhere_in_the_town() {
+        let map = Map::of(Region::MountainTown, 21);
+        let buildings = map.buildings();
+        // The edge of the map, the last rails and the garden of the mission stay green.
+        let places = (-6_i8..=5).flat_map(|x| (-6_i8..=6).map(move |z| (x, z)));
+        for (x, z) in places.map(|(x, z)| (f32::from(x) * 50.0, f32::from(z) * 50.0)) {
+            let near = |far: f32| buildings.iter().any(|it| it.area.distance(x, z) < far);
+            assert!(near(40.0), "nobody lives near {x}, {z}");
+        }
     }
 
     #[test]
