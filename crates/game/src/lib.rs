@@ -20,7 +20,6 @@ pub mod purse;
 pub mod riders;
 pub mod savings;
 pub mod show;
-pub mod store;
 pub mod town;
 pub mod wares;
 pub mod way_home;
@@ -29,9 +28,9 @@ pub mod yards;
 // The modules that moved keep their names here.
 pub(crate) use play::work;
 pub use play::{
-    bike, bindings, bumps, busy, cars, chase, client, crossing, daylight, edge, ground, hazard,
-    headlamp, look, on_foot, parts, pieces, police, rides, runaway, second_client, soak, speech,
-    stir, street, touch, watering, weather,
+    bike, bindings, bumps, busy, cars, chase, client, crossing, daylight, edge, games, ground,
+    hazard, headlamp, look, on_foot, parts, pieces, police, rides, runaway, second_client, soak,
+    speech, stir, street, touch, watering, weather,
 };
 pub use show::{
     bike_joined, bike_view, bumps_view, camera, cars_view, chase_view, clouds, coats, counter_page,

@@ -25,7 +25,7 @@ const PARTS: [&[Action]; 3] = {
     ]
 };
 
-/// A press on the page.
+/// A press that this page answers, or [the choice of a game](super::title).
 #[derive(Message, Debug, Clone, Copy)]
 pub(super) struct OnControls(pub(super) Press);
 

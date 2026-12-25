@@ -17,6 +17,7 @@ use crate::{
     daylight,
     first_start::FirstStartPlugin,
     fullscreen::{self, FullscreenPlugin},
+    games::{Games, GamesPlugin, Kept},
     horn::HornPlugin,
     hud::HintWordsPlugin,
     lamp_button::LampButtonPlugin,
@@ -25,9 +26,9 @@ use crate::{
     money_plate::MoneyPlatePlugin,
     on_foot_view::SeatButtonPlugin,
     photo::{self, PhotoPlugin},
-    savings::{self, SavingsPlugin},
+    savings::SavingsPlugin,
     settings::SettingsPlugin,
-    settings_page::SettingsPagePlugin,
+    settings_page::{SettingsPagePlugin, TitlePlugin},
     shake::ShakePlugin,
     sound::SoundPlugin,
     speech::SpeechPlugin,
@@ -63,6 +64,7 @@ pub fn main() -> AppExit {
     #[cfg(target_arch = "wasm32")]
     app.insert_resource(bevy::render::error_handler::RenderErrorHandler(tell_the_page));
     add_game_plugins(&mut app, platform_store("quality"));
+    let games = Games::new(platform_store);
     app.add_plugins((
         // One call takes 15 plugins at most.
         (LookPlugin::new(platform_store("look")), BindingsPlugin::new(platform_store("controls"))),
@@ -72,14 +74,14 @@ pub fn main() -> AppExit {
         (SoundPlugin, ShakePlugin),
         HornPlugin,
         HintWordsPlugin,
-        FirstStartPlugin,
+        (FirstStartPlugin, TitlePlugin, GamesPlugin(games.clone())),
         MoneyPlatePlugin,
         SeatButtonPlugin,
-        SavingsPlugin::new(savings::platform_store()),
+        SavingsPlugin::new(games.store(Kept::Savings)),
         CounterPagePlugin,
-        YardsMemoryPlugin::new(platform_store("yards")),
+        YardsMemoryPlugin::new(games.store(Kept::Yards)),
         (SpeechPlugin, SpeechBubblePlugin),
-        MiniMapPlugin::new(platform_store("map")),
+        MiniMapPlugin::new(games.store(Kept::Map)),
     ));
     if photo::platform_offers() {
         app.add_plugins(PhotoPlugin::new(photo::platform_folder()));

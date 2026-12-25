@@ -282,10 +282,38 @@ board waits for each repair and each purchase.
 
 ## What the game keeps between two starts
 
-The money, a debt included, the things on the bike, its broken parts, the number of the day and its hour.
-The game saves them when one of the first four changes, in the same place as
-[the quality tier](quality.md). The hour is there so that a new start does not skip the fee of the evening. How the owners of the yards feel about the
-driver is in a text of its own, `yards`.
+The player can keep three games. [The settings](#the-settings-page), the controls and
+[the quality tier](quality.md) belong to the player, so all the games share them.
+
+| What belongs to one game | Name of the text |
+|---|---|
+| The money, a debt included, the things on the bike, its broken parts, the number of the day and its hour | `savings` |
+| How the owners of the yards feel about the driver | `yards` |
+| The ridden roads, the places and the point on the map | `map` |
+
+The first game uses these names, and the others add their number: `savings-2`, `map-3`. The text `games` says
+which game the player played last. All of them lie in the same place as [the quality tier](quality.md).
+
+The game saves the money, the things, the parts and the day when one of them changes. The hour is there so
+that a new start does not skip the fee of the evening.
+
+`crates/game/src/play/games.rs` has the games. What belongs to one game takes its store from `Games::store`, and
+reads it again in the schedule `OpenGame`.
+
+## The choice of a game
+
+It opens at each start, once there is a saved game, and the ride waits. A new player rides at once. Each card shows the day, the
+money and how many parts of the bike are broken. The game played last is marked.
+
+| Action | Keyboard | Gamepad |
+|---|---|---|
+| Mark another game | Left and right arrows, or A and D | Left and right on the cross |
+| Go on with it, or start one in an empty place | Enter or Space | Lower button, or Start |
+| Begin a new game in an empty place | N | Left button |
+| Open the settings | Escape | Select |
+
+When all three places are full, a new game replaces the marked one. The page asks first, and Enter keeps the
+game.
 
 ## The settings page
 
