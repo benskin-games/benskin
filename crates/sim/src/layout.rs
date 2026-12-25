@@ -8,7 +8,7 @@
 use fastrand::Rng;
 
 use crate::{
-    map::{Area, Layout, Life, Place, PlaceKind, Street, WORN, Zone},
+    map::{Area, Layout, Life, Object, Place, PlaceKind, Street, WORN, Zone},
     soil::Soil,
     water::Waters,
 };
@@ -16,6 +16,8 @@ use crate::{
 mod outskirts;
 mod quarters;
 mod waters;
+
+pub(crate) use quarters::Standing;
 
 type Point = (f32, f32);
 
@@ -73,6 +75,16 @@ pub(crate) fn places(seed: u32) -> Vec<Place> {
     places.extend(quarters::all(seed).into_iter().flat_map(|quarter| quarter.places));
     places.push(Place { kind: PlaceKind::Toll, at: quarters::TOLL });
     places
+}
+
+/// What the quarters put at one spot each.
+pub(crate) fn standing() -> impl Iterator<Item = Standing> {
+    quarters::standing()
+}
+
+/// The plants of the fields, whether there is room for them or not.
+pub(crate) fn plants() -> impl Iterator<Item = Object> {
+    quarters::plants()
 }
 
 /// The large power lines, the first ones from the power station.

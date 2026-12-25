@@ -4,11 +4,12 @@ use fastrand::Rng;
 
 use super::{
     AROUND_A_STOP, Area, Building, BuildingKind, HALF_WIDTH, KIOSK, Life, Lot, MAIN_SETBACK, Map,
-    Object, ObjectKind, PASSAGE, PlaceKind, Street, StreetLamp, Vehicle, WORKSHOP,
-    building::GOODS_SIZE, holds, landmark, street::apart,
+    Object, ObjectKind, PASSAGE, Street, StreetLamp, Vehicle, WORKSHOP, building::GOODS_SIZE,
+    holds, landmark, street::apart,
 };
 use crate::{
-    clutter::WASHING_LINE, relief::Relief, shortcut::Shortcut, signs, spots::ROOM, warnings, yards,
+    clutter::WASHING_LINE, layout, relief::Relief, shortcut::Shortcut, signs, spots::ROOM,
+    warnings, yards,
 };
 
 /// Where nothing fits, the next lot along a street is tried this much further.
@@ -95,6 +96,7 @@ impl Map {
         }
         yards::raise_the_monuments(&self.places, &mut buildings);
         landmark::raise(&self.places, &mut buildings);
+        landmark::raise_the_standing(&mut buildings);
         buildings.retain(|it| self.waters.leaves(&it.area));
         buildings.extend(self.shortcuts.iter().flat_map(Shortcut::buildings));
         buildings
@@ -240,6 +242,11 @@ impl Map {
             };
             objects.extend(places.into_iter().find(has_room));
         }
+        for plant in layout::plants() {
+            if self.has_room(&plant, &buildings, &lamps, &objects) {
+                objects.push(plant);
+            }
+        }
         objects
     }
 
@@ -351,22 +358,6 @@ impl Map {
     fn leaves_the_shortcuts(&self, (x, z): (f32, f32), room: f32) -> bool {
         let far = |lot: Lot| lot.distance(x, z) >= room;
         self.shortcuts.iter().all(|it| far(it.free()) && far(it.yard()))
-    }
-
-    /// The buildings that are always there.
-    pub(super) fn landmarks(&self) -> Vec<Building> {
-        let mut landmarks = Vec::new();
-        for place in &self.places {
-            if place.kind == PlaceKind::PoliceCheck {
-                let kind = BuildingKind::PoliceHut;
-                let (width, depth, height) = kind.size();
-                // The players see its porch, and the bikes have room beside the road.
-                let middle = (place.at.0 + 7.4 + depth / 2.0, place.at.1);
-                let area = Lot::around(middle, (width / 2.0, depth / 2.0), (0.0, 1.0));
-                landmarks.push(Building { kind, area, height, towards: (-1.0, 0.0), variant: 0 });
-            }
-        }
-        landmarks
     }
 
     /// Whether goods on the road leave the crossings and the main road free.
