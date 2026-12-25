@@ -112,6 +112,8 @@ impl Map {
                 let near = |other: &(f32, f32)| (other.0 - at.0).hypot(other.1 - at.1) < 12.0;
                 let free = !crossings.iter().any(near)
                     && !self.waters.is_near(at.0, at.1, NO_HOLE)
+                    // The banks have no holes, and a hole beside them would end in a step.
+                    && self.waters.unevenness(at.0, at.1) >= 1.0
                     && skipped.iter().all(|area| !area.contains(at.0, at.1))
                     && goods.iter().all(|area| !area.contains(at.0, at.1));
                 if dug && free {
