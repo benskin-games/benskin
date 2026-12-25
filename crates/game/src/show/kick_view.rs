@@ -7,6 +7,7 @@ use bevy::{app::AnimationSystems, prelude::*, transform::TransformSystems};
 use crate::{
     bike_view::Driver,
     bindings::Action,
+    foot_down::put_down,
     kick::{CanKick, Kicks},
     on_foot::OnFoot,
     on_foot_view::{BUTTON, GAP, button},
@@ -47,7 +48,8 @@ impl Plugin for KickViewPlugin {
     fn build(&self, app: &mut App) {
         app.add_systems(Update, find_the_leg).add_systems(
             PostUpdate,
-            bend.after(AnimationSystems).before(TransformSystems::Propagate),
+            // The foot that stands on the ground kicks from there.
+            bend.after(AnimationSystems).after(put_down).before(TransformSystems::Propagate),
         );
     }
 }

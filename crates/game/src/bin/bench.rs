@@ -24,6 +24,7 @@ use benskin::{
     daylight,
     driver_view::DriverViewPlugin,
     floored_view::FlooredViewPlugin,
+    foot_down::FootDownViewPlugin,
     kick_view::KickViewPlugin,
     kit_view::KitViewPlugin,
     on_foot_view::OnFootViewPlugin,
@@ -113,7 +114,7 @@ fn bench() -> Result<AppExit, Box<dyn std::error::Error>> {
             PoliceViewPlugin,
             WalkingPlugin,
             (PuffsViewPlugin, AirWavePlugin),
-            DriverViewPlugin,
+            (DriverViewPlugin, FootDownViewPlugin),
             PassengerViewPlugin,
         ))
         .add_plugins((

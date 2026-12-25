@@ -300,6 +300,16 @@ The bar on the button shows what is left. It is yellow when the turbo can start,
 yellow edge while it pushes. The turbo costs no money. A faster bike turns wider, brakes longer, hits
 harder and shakes the client more. Only the player has one, and the numbers are in `crates/sim/src/turbo.rs`.
 
+## The foot on the ground
+
+| Who | When the bike stands still |
+|---|---|
+| The driver | Puts his left foot on the ground. The bike leans a little on that leg |
+| Other riders | Put their left foot on the ground. Their bike stays upright |
+
+The foot goes down below 0.5 m/s, and back to its peg above 1 m/s. It follows the ground beside the bike. It is
+only a look: the ride does not change.
+
 ## The headlamp
 
 L switches the lamps of the player's bike. So does left on the cross of a gamepad, and the button
