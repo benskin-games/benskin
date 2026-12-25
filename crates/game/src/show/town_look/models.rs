@@ -63,12 +63,15 @@ fn behind_a_guard(house: &'static str, wall: &'static str) -> Vec<Part> {
 impl Look {
     /// What it is made of. Its front looks towards `+z`.
     pub(crate) fn parts(self) -> Vec<Part> {
+        if self.textured().is_some() {
+            // That names its files.
+            return Vec::new();
+        }
         match self {
             Self::Building(kind, edition) => building(kind, edition),
             Self::Object(kind) => object(kind),
             Self::Tree(tree) => vec![tree.part()],
             Self::Beside(kind) => clutter::parts(kind),
-            // `textured` names its model.
             Self::Vehicle(_) => Vec::new(),
             Self::Ware(part) => vec![model(part)],
             Self::Lamp => vec![Part::Model("prop-street-lamp", lamps::MODEL_PLACE)],
@@ -143,6 +146,16 @@ fn building(kind: BuildingKind, edition: u8) -> Vec<Part> {
         (BuildingKind::StationGate, _) => vec![model("building-station-gate")],
         (BuildingKind::WaterTower, _) => vec![model("building-water-tower")],
         (BuildingKind::ChiefHall, _) => vec![model("building-chief-hall")],
+        // `village.rs` names their files.
+        (
+            BuildingKind::BoardHouse
+            | BuildingKind::BlockHouse
+            | BuildingKind::BeachBar
+            | BuildingKind::FishShelter
+            | BuildingKind::Smokehouse
+            | BuildingKind::Lighthouse,
+            _,
+        ) => Vec::new(),
         (BuildingKind::PoliceHut, _) => vec![model("building-police-hut")],
         (BuildingKind::Terrace, 0) => {
             let mut parts = vec![

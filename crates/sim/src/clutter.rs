@@ -126,6 +126,12 @@ impl Clutter {
         matches!(self, Self::Boat | Self::BlueBoat)
     }
 
+    /// Whether it is a boat, also one that lies upside down.
+    #[must_use]
+    pub fn is_boat(self) -> bool {
+        self.floats() || self == Self::OldBoat
+    }
+
     /// Whether they stop a bike. It rolls through ashes.
     #[must_use]
     pub fn is_solid(self) -> bool {

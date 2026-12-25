@@ -162,7 +162,7 @@ fn every_model_fits_its_ground_and_the_town_fits_the_lowest_tier() {
                     let near = at.distance(eye).hypot(4.0);
                     let reach = look.reach(Level::Light);
                     let last = look.last_seen(Level::Light).unwrap_or(250.0);
-                    let gone = if look.is_plant() { last } else { reach.middle };
+                    let gone = if look.stands_alone() { last } else { reach.middle };
                     if near > gone || !shows(at, look.size().xz().length() / 2.0) {
                         continue;
                     }

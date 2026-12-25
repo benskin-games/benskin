@@ -16,6 +16,7 @@ mod dress;
 mod light;
 mod models;
 mod trees;
+mod village;
 
 pub(crate) use dress::dress_of;
 use models::unfinished;
@@ -89,6 +90,10 @@ impl Look {
             // One of the two rooms in the middle: no tap and no washing in front of it.
             (BuildingKind::Rooms, 0) => &[(0.75, 2.6)],
             (BuildingKind::Rooms, _) => &[(1.21, 2.6)],
+            // Through the curtain.
+            (BuildingKind::BoardHouse, _) => &[(-2.7, 2.5)],
+            (BuildingKind::BlockHouse, _) => &[(0.3, 2.5)],
+            (BuildingKind::BeachBar, _) => &[(-0.5, 3.2)],
             // Under the arches.
             (BuildingKind::TradingHouse, _) => &[(0.0, 3.8)],
             // Through the open gate, past the heap of scrap, into the hut at the back.
@@ -110,7 +115,10 @@ impl Look {
                 | BuildingKind::MarketHall
                 | BuildingKind::StationGate
                 | BuildingKind::WaterTower
-                | BuildingKind::ChiefHall,
+                | BuildingKind::ChiefHall
+                | BuildingKind::FishShelter
+                | BuildingKind::Smokehouse
+                | BuildingKind::Lighthouse,
                 _,
             ) => &[],
         }
@@ -213,20 +221,34 @@ impl Look {
         )
     }
 
+    /// Whether its far look shows by itself, and not in the mesh of its part of the map.
+    pub(crate) fn stands_alone(self) -> bool {
+        self.is_plant() || village::stands_alone(self)
+    }
+
     /// The files of its model when a texture gives its colours, as for a vehicle: the whole one, and
     /// a light copy that shows the same texture.
     pub(crate) fn textured(self) -> Option<[&'static str; 2]> {
         match self {
             Self::Vehicle(kind) => Some(vehicle_look::models(kind)),
-            _ => None,
+            _ => village::models(self),
         }
     }
 
-    /// Where the files of `textured` stand, seen from the middle of its ground. The front of a vehicle is
-    /// at `-x` in its file, and that of anything else at `+z`.
+    /// The picture that its files wear without holding it, by the start of the file name. Several looks
+    /// share it.
+    pub(crate) fn picture(self) -> Option<&'static str> {
+        village::models(self).map(|_| village::PICTURE)
+    }
+
+    /// Where the files of `textured` stand, seen from the middle of its ground. The front of a vehicle
+    /// or a boat is at `-x` in its file, and that of anything else at `+z`.
     pub(crate) fn turned(self) -> Transform {
         match self {
-            Self::Vehicle(_) => Transform::from_rotation(Quat::from_rotation_y(FRAC_PI_2)),
+            Self::Vehicle(_)
+            | Self::Beside(Clutter::Boat | Clutter::BlueBoat | Clutter::OldBoat) => {
+                Transform::from_rotation(Quat::from_rotation_y(FRAC_PI_2))
+            }
             _ => Transform::IDENTITY,
         }
     }
@@ -240,7 +262,7 @@ impl Look {
                 unfinished().into_iter().map(|(at, size)| (at, size, None)).collect()
             }
             Self::Vehicle(kind) => vehicle_look::frame(kind),
-            _ => Vec::new(),
+            _ => village::frame(self),
         }
     }
 }

@@ -23,6 +23,8 @@ use crate::{
     weather::{self, DaysBefore, Water, Wetness},
 };
 
+mod boats;
+
 /// How far from the bike something exists, in metres. A house is then 7 pixels high on a phone.
 const HERE: Band = Band { enter: 400.0, leave: 440.0 };
 /// How far holes exist: nobody meets them sooner.
@@ -58,7 +60,7 @@ pub struct Placed(pub ObjectKind);
 pub struct Parked(pub VehicleKind);
 
 /// What people keep beside their house. Its origin is on the ground in its middle, and its front
-/// looks towards `+z`. The light levels leave it out, so nobody hits what they cannot see.
+/// looks towards `+z`. The light levels leave out all but the boats, so nobody hits what they cannot see.
 #[derive(Component)]
 pub struct Beside(pub Clutter);
 
@@ -77,8 +79,8 @@ impl Thing {
     fn band(&self) -> Band {
         match self {
             Self::Hole(_) => HOLES_HERE,
-            Self::Kept(_) => KEPT_HERE,
-            Self::Object(_) | Self::Vehicle(_) => SMALL_HERE,
+            Self::Kept(it) if !it.kind.is_boat() => KEPT_HERE,
+            Self::Kept(_) | Self::Object(_) | Self::Vehicle(_) => SMALL_HERE,
             Self::Building(it) if it.height < 2.0 => SMALL_HERE,
             Self::Building(_) | Self::Lamp(_) => HERE,
         }
@@ -179,7 +181,7 @@ fn appear(
     *started = true;
     for (at, thing, entity) in &mut things.all {
         let near = thing.band().is_near(entity.is_some(), at.distance(player))
-            && !(is_light && matches!(thing, Thing::Kept(_)));
+            && !(is_light && matches!(thing, Thing::Kept(it) if !it.kind.is_boat()));
         match *entity {
             Some(old) if !near => {
                 commands.entity(old).despawn();
@@ -284,7 +286,11 @@ fn spawn(
         }
         Thing::Kept(Kept { kind, area, towards }) => {
             let (width, depth, height) = kind.size();
-            let place = place_of(area, *towards, shape);
+            let place = if kind.floats() {
+                boats::moored(area, *towards, depth, shape)
+            } else {
+                place_of(area, *towards, shape)
+            };
             let mut kept = commands.spawn((Name::new("Clutter"), Beside(*kind), Streamed, place));
             if kind.is_solid() {
                 let solid = Collider::cuboid(width, height + FOOT, depth);

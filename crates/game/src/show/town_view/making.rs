@@ -18,6 +18,7 @@ use super::{
     copies::{Copy, light_copy, soup_of, stand_ins_of},
     far::{Region, far_range, middle_of},
     mipmaps::Shrinking,
+    pictures::Pictures,
 };
 use crate::{
     finish::{Finished, ROUND, TownPaint},
@@ -124,7 +125,7 @@ pub(super) fn read(
     files: Res<Files>,
     (scenes, nodes, shapes): Models,
     (meshes, materials): (Res<Assets<Mesh>>, Res<Assets<GltfMaterial>>),
-    images: Res<Assets<Image>>,
+    (images, pictures): (Res<Assets<Image>>, Res<Pictures>),
     (town, shape): (Res<Town>, Res<Shape>),
 ) {
     let is_settled = |file: &Handle<Gltf>| {
@@ -182,7 +183,8 @@ pub(super) fn read(
         let (file, all) = (&files.0[whole], |_: &str| true);
         let open = |file| Some(join(file, &all)?.transformed_by(look.turned()));
         let opened = open(file).zip(open(&files.0[light]));
-        if let Some((meshes, texture)) = opened.zip(texture_of(file)) {
+        if let Some((meshes, texture)) = opened.zip(pictures.of(look).or_else(|| texture_of(file)))
+        {
             let rolling = rolling(file);
             textured.insert(look, Textured { meshes: meshes.into(), texture, rolling });
         } else {

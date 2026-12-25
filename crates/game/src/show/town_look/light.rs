@@ -6,7 +6,7 @@ use benskin_sim::{
 };
 use bevy::prelude::*;
 
-use super::{Look, Part, Reach};
+use super::{Look, Part, Reach, village};
 use crate::vehicle_look;
 
 impl Look {
@@ -35,6 +35,9 @@ impl Look {
 
     /// The most triangles that it takes from some way off, and from far.
     pub(crate) fn most_from_afar(self) -> [usize; 2] {
+        if self.picture().is_some() {
+            return village::most_from_afar(self);
+        }
         match self {
             // No light level shows it.
             Self::Tree(_) => [600, 160],
@@ -98,6 +101,9 @@ impl Look {
                 Level::Strong => Reach { whole: 60.0, middle: 250.0 },
                 Level::Full => Reach { whole: 120.0, middle: 500.0 },
             };
+        }
+        if self.picture().is_some() {
+            return village::reach(self, level);
         }
         if matches!(self, Self::Building(BuildingKind::Villa, 2..)) {
             // Its barbed wire alone has 1,800 triangles: too many beside the road for a light level.

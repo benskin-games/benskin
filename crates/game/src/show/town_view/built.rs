@@ -32,7 +32,7 @@ pub(super) fn built_things(map: &Map, shape: &Shape) -> Vec<BuiltThing> {
     let all = buildings
         .chain(objects)
         .chain(lamps)
-        .filter(|(look, _)| !look.is_plant())
+        .filter(|(look, _)| !look.stands_alone())
         .map(|(look, place)| (look, place, None))
         .chain(vehicles);
     all.map(|(look, place, coat)| {
