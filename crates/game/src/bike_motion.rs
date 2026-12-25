@@ -25,6 +25,11 @@ use spring::Spring;
 
 /// Radius of a wheel of the model, in metres.
 const WHEEL_RADIUS: f32 = 0.31;
+/// Length of the swingarm, from the frame to the rear axle, in metres.
+const SWINGARM: f32 = 0.434;
+/// Length of a spring at rest, and how far its foot moves for each metre of the rear axle.
+const SHOCK: f32 = 0.324;
+const SHOCK_SHARE: f32 = 0.8;
 /// A brake held at least this far locks the wheels, from 0 to 1.
 const HARD_BRAKE: f32 = 0.9;
 /// A bike slower than this is not braking any more, in metres per second.
@@ -146,15 +151,21 @@ impl Pose {
             Part::Handlebar => Quat::from_rotation_y(self.handlebar),
             Part::Wheel => Quat::from_rotation_z(self.roll),
             Part::Stand => Quat::from_rotation_z(self.stand),
-            Part::Mudguard => Quat::IDENTITY,
+            // The rear axle is behind, towards `x`.
+            Part::Swingarm => Quat::from_rotation_z(-(self.body / SWINGARM).asin()),
+            Part::Mudguard | Part::Shock => Quat::IDENTITY,
         };
         // The wheels stay on the ground while the body moves.
         let slide = match moving.part {
             Part::Wheel | Part::Mudguard => Vec3::NEG_Y * self.body * moving.slide,
-            Part::Handlebar | Part::Stand => Vec3::ZERO,
+            Part::Handlebar | Part::Stand | Part::Swingarm | Part::Shock => Vec3::ZERO,
         };
+        let long =
+            if moving.part == Part::Shock { 1.0 + SHOCK_SHARE * self.body / SHOCK } else { 1.0 };
         let rest = moving.rest;
-        rest.with_translation(rest.translation + slide).with_rotation(rest.rotation * turn)
+        rest.with_translation(rest.translation + slide)
+            .with_rotation(rest.rotation * turn)
+            .with_scale(rest.scale * Vec3::new(1.0, long, 1.0))
     }
 }
 

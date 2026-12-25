@@ -17,6 +17,7 @@ use crate::{
     ground::Town,
     purse::Purse,
     riders::Waving,
+    rivals::Taken,
     runaway::{self, Flees, Prices, Runner},
     second_client::{Asks, Seat},
     strangers::{Meeting, OnBoard},
@@ -90,7 +91,8 @@ pub struct RidesPlugin;
 
 impl Plugin for RidesPlugin {
     fn build(&self, app: &mut App) {
-        app.add_systems(PreStartup, find_the_places)
+        app.add_message::<Taken>()
+            .add_systems(PreStartup, find_the_places)
             .add_systems(PostStartup, send_the_first_client.after(client::seat_first_client))
             .add_systems(
                 FixedUpdate,
@@ -176,7 +178,7 @@ type Ridden = (With<Bike>, Without<OnStand>);
 /// stood there for a moment. A stranger talks first, and rides alone. Nobody gets on during a chase,
 /// or without the driver.
 pub(crate) fn get_on(
-    mut commands: Commands,
+    (mut commands, mut taken): (Commands, MessageWriter<Taken>),
     (time, places, prices, meeting): (Res<Time>, Res<Places>, Res<Prices>, Res<Meeting>),
     bike: Single<(Entity, &Transform, &LinearVelocity), Ridden>,
     (mut seated, strangers): (Query<&mut Client>, Query<(), With<OnBoard>>),
@@ -196,7 +198,7 @@ pub(crate) fn get_on(
     let next = waving.iter_mut().find(|(waits, waving, who, client, ..)| {
         waving.waits() && near(client) && meeting.lets_on(*waits, **who)
     });
-    let Some((_, mut waving, &who, _, mut visibility, asks)) = next else { return };
+    let Some((_, mut waving, &who, waited, mut visibility, asks)) = next else { return };
     if on_board > 0 {
         *stood = before + time.delta_secs();
         if *stood < pair::STANDS {
@@ -209,6 +211,7 @@ pub(crate) fn get_on(
         day.lose(board);
         info!("a second client gets on");
     }
+    taken.write(Taken { at: waited.translation, by: bike });
     waving.leaves(&mut visibility);
     *rides += 1;
     let mut rng = Rng::with_seed(SEED ^ rides.wrapping_mul(0x9E37_79B9_7F4A_7C15));

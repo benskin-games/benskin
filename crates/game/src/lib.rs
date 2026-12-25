@@ -30,8 +30,8 @@ pub mod yards;
 pub(crate) use play::work;
 pub use play::{
     bike, bindings, bumps, busy, cars, chase, client, crossing, daylight, edge, ground, hazard,
-    headlamp, look, on_foot, parts, pieces, police, rides, runaway, second_client, soak, speech,
-    stir, strangers, street, touch, watering, weather,
+    headlamp, look, on_foot, parts, pieces, police, rides, rivals, runaway, second_client, soak,
+    speech, stir, strangers, street, touch, watering, weather,
 };
 pub use show::{
     bike_joined, bike_plate, bike_view, bumps_view, camera, cars_view, chase_view, clouds, coats,
@@ -106,7 +106,7 @@ pub fn add_game_plugins(app: &mut App, store: impl ports::TextStore) {
         clouds::CloudsViewPlugin,
         props::PropsViewPlugin,
         hud::HudPlugin,
-        riders::RidersPlugin,
+        (riders::RidersPlugin, rivals::RivalsPlugin),
         (riders_view::RidersViewPlugin, rider_models::RiderModelsPlugin),
         textures::ModelTexturesPlugin,
         on_foot_view::OnFootViewPlugin,
