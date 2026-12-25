@@ -41,9 +41,9 @@ The photos give the light, the height and the lean of the grain. The colours sta
 
 All five are free for any use (CC0). `scripts/pack_grounds.py` in `benskin-assets` packs them.
 
-| Platform | File | Memory |
+| Platform | Files | Memory |
 |---|---|---:|
-| Phone and browser | `ground-512.png`, 4 MB | 7 MB |
-| Computer | `ground-1024.png`, 17 MB | 28 MB |
+| Phone and browser | `*-512.png`, 4 MB in all | 7 MB |
+| Computer | `*-1024.png`, 17 MB in all | 28 MB |
 
 Until the photos are there, the ground shows its plain colours.

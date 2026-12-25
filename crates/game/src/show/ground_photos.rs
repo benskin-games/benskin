@@ -1,37 +1,39 @@
 //! Photos of real ground: asphalt, broken asphalt, earth, paving stones and grass. `ground.wesl`
 //! takes the grain of the ground from them, and its colours from the palette.
 //!
-//! The five photos lie under each other in one file, as `docs/reference/roads.md` says.
+//! The five photos become the layers of one picture. `docs/reference/roads.md` lists them.
 
 use benskin_sim::quality::Platform;
 use bevy::{
     asset::RenderAssetUsages,
-    image::{ImageArrayLayout, ImageLoaderSettings},
+    image::ImageLoaderSettings,
     prelude::*,
+    render::render_resource::{Extent3d, TextureDimension, TextureFormat},
 };
 
 use crate::{quality::QualityChoice, view::Earth, wet::Wet, work::Work};
 
-/// How many photos a file holds.
-const PHOTOS: usize = 5;
+/// The photos, in the order of the layers that `ground.wesl` reads.
+const PHOTOS: [&str; 5] = ["asphalt", "broken-asphalt", "earth", "paving", "grass"];
 /// Bytes of one texel.
 const TEXEL: usize = 4;
 
-/// The photos for this platform. The large ones take four times the memory and the download.
-fn file(platform: Platform) -> &'static str {
+/// The side of the photos for this platform. The large ones take four times the memory and the
+/// download.
+fn side(platform: Platform) -> u32 {
     match platform {
-        Platform::Computer => "ground/ground-1024.png",
+        Platform::Computer => 1024,
         // `just web` leaves the large ones out.
-        Platform::Phone | Platform::Browser => "ground/ground-512.png",
+        Platform::Phone | Platform::Browser => 512,
     }
 }
 
 /// The photos that the ground shows, or soon will.
 #[derive(Resource, Default)]
 struct Photos {
-    file: Option<&'static str>,
-    loading: Option<Handle<Image>>,
-    shrinking: Option<(Image, Work<Vec<u8>>)>,
+    side: Option<u32>,
+    loading: Vec<Handle<Image>>,
+    shrinking: Option<Work<Vec<u8>>>,
 }
 
 /// Loads the photos and gives them to the ground.
@@ -52,27 +54,33 @@ fn ask(
     mut photos: ResMut<Photos>,
 ) {
     let platform = choice.map_or_else(Platform::of_this_build, |choice| choice.platform);
-    let (file, Some(assets)) = (file(platform), assets) else { return };
-    if photos.file == Some(file) {
+    let (side, Some(assets)) = (side(platform), assets) else { return };
+    if photos.side == Some(side) {
         return;
     }
     let settings = |settings: &mut ImageLoaderSettings| {
         settings.is_srgb = false;
         settings.asset_usage = RenderAssetUsages::MAIN_WORLD;
-        settings.array_layout = Some(ImageArrayLayout::RowCount { rows: PHOTOS as u32 });
     };
-    photos.loading = Some(assets.load_builder().with_settings(settings).load(file));
+    let load = |name| {
+        assets.load_builder().with_settings(settings).load(format!("ground/{name}-{side}.png"))
+    };
+    photos.loading = PHOTOS.map(load).into();
     photos.shrinking = None;
-    photos.file = Some(file);
+    photos.side = Some(side);
 }
 
-/// Once the file is there, makes the smaller copies for the ground far away.
+/// Once all files are there, makes the smaller copies for the ground far away.
 fn shrink(mut photos: ResMut<Photos>, mut images: ResMut<Assets<Image>>) {
-    let Some(mut image) = photos.loading.as_ref().and_then(|it| images.remove(it)) else { return };
-    photos.loading = None;
-    let side = image.width() as usize;
-    let Some(data) = image.data.take() else { return };
-    photos.shrinking = Some((image, Work::start(move || with_smaller_copies(&data, side))));
+    if photos.loading.is_empty() || !photos.loading.iter().all(|it| images.contains(it)) {
+        return;
+    }
+    let Some(side) = photos.side else { return };
+    let loaded: Vec<_> = photos.loading.drain(..).filter_map(|it| images.remove(&it)).collect();
+    photos.shrinking = Some(Work::start(move || {
+        let data: Vec<_> = loaded.into_iter().filter_map(|it| it.data).flatten().collect();
+        with_smaller_copies(&data, side as usize)
+    }));
 }
 
 fn show(
@@ -81,12 +89,14 @@ fn show(
     mut images: ResMut<Assets<Image>>,
     mut grounds: ResMut<Assets<Wet>>,
 ) {
-    let Some((mut image, work)) = photos.shrinking.take_if(|(_, work)| work.is_ready()) else {
-        return;
-    };
-    image.texture_descriptor.mip_level_count = image.width().ilog2() + 1;
+    let Some(side) = photos.side else { return };
+    let Some(work) = photos.shrinking.take_if(|work| work.is_ready()) else { return };
+    let layers = Extent3d { width: side, height: side, depth_or_array_layers: PHOTOS.len() as u32 };
+    let format = TextureFormat::Rgba8Unorm;
+    let usage = RenderAssetUsages::RENDER_WORLD;
+    let mut image = Image::new_uninit(layers, TextureDimension::D2, format, usage);
+    image.texture_descriptor.mip_level_count = side.ilog2() + 1;
     image.data = Some(work.finish());
-    image.asset_usage = RenderAssetUsages::RENDER_WORLD;
     if let Some(mut ground) = grounds.get_mut(&earth.0) {
         ground.extension.photos = Some(images.add(image));
         ground.extension.land.paving.alpha = 1.0;
@@ -95,7 +105,7 @@ fn show(
 
 /// Square photos of `side` texels, each followed by all its smaller copies.
 fn with_smaller_copies(photos: &[u8], side: usize) -> Vec<u8> {
-    let mut all = Vec::with_capacity(photos.len() * 4 / 3 + PHOTOS * TEXEL);
+    let mut all = Vec::with_capacity(photos.len() * 4 / 3 + PHOTOS.len() * TEXEL);
     for photo in photos.chunks_exact(side * side * TEXEL) {
         let (mut last, mut side) = (photo.to_vec(), side);
         while side > 1 {
