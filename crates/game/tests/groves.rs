@@ -1,16 +1,20 @@
-//! Rides a bike against a tree of a grove, without a window.
+//! Rides a bike against a tree of a grove, and through its high grass, without a window.
 
 use std::time::Duration;
 
+use avian3d::prelude::LinearVelocity;
 use benskin::{
     SimulationPlugin,
     bike::{self, Bike, Controls},
     ground::Shape,
     street,
+    weather::Day,
 };
 use benskin_sim::{
+    grass::Grass,
     grove::{Groves, Plant},
     map::Area,
+    weather::{Sky, Weather},
 };
 use bevy::{prelude::*, time::TimeUpdateStrategy};
 
@@ -63,4 +67,50 @@ fn a_trunk_stops_a_bike() {
         assert!(at.z > tree.at.1 || (at.x - tree.at.0).abs() > 0.3, "it went through {tree:?}");
     }
     assert!(closest < 2.0, "it stopped {closest} m before {tree:?}");
+}
+
+/// A place in high grass where a bike can ride 40 metres towards the lowest `z`.
+fn meadow() -> (f32, f32) {
+    let map = street::map();
+    let grass = Grass::of(&map).within(&Area::around((0.0, -450.0), (60.0, 200.0)));
+    let trees = grass.groves().trees(&Area::around((0.0, -450.0), (60.0, 200.0)));
+    let is_free = |&(x, z): &(f32, f32)| {
+        (0..=40u8).map(|step| z - f32::from(step)).all(|z| {
+            grass.thickness(x, z) > 0.6
+                && trees.iter().all(|it| (it.at.0 - x).hypot(it.at.1 - z) > 1.5)
+        })
+    };
+    let places = (0..120u8).flat_map(|column| {
+        (0..90u8).map(move |row| (f32::from(column) - 60.0, f32::from(row) * 4.0 - 610.0))
+    });
+    places.into_iter().find(is_free).expect("40 metres of high grass without a tree")
+}
+
+#[test]
+fn a_bike_is_much_slower_in_high_grass_than_on_the_road() {
+    let fastest = |(x, z): (f32, f32)| {
+        let mut app = App::new();
+        app.add_plugins((MinimalPlugins, TransformPlugin, SimulationPlugin))
+            .insert_resource(TimeUpdateStrategy::ManualDuration(Duration::from_micros(15_625)))
+            .insert_resource(Day::under(Sky::always(Weather::Dry)));
+        app.finish();
+        app.cleanup();
+        app.update();
+        let height = app.world().resource::<Shape>().0.height(x, z) + bike::SIZE.y / 2.0 + 0.05;
+        let world = app.world_mut();
+        let mut bikes = world.query_filtered::<&mut Transform, With<Bike>>();
+        *bikes.single_mut(world).expect("one bike") = Transform::from_xyz(x, height, z);
+        app.insert_resource(Controls { throttle: 1.0, steer: 0.0 });
+        let mut fastest: f32 = 0.0;
+        for _ in 0..64 * 7 {
+            app.update();
+            let world = app.world_mut();
+            let mut bikes = world.query_filtered::<&LinearVelocity, With<Bike>>();
+            fastest = fastest.max(bikes.single(world).expect("one bike").xz().length());
+        }
+        fastest
+    };
+    let (road, grass) = (fastest((1.0, 0.0)), fastest(meadow()));
+    println!("{road} m/s on the road, {grass} m/s in the grass");
+    assert!(grass > 5.0 && grass < 0.6 * road, "{grass} m/s, {road} m/s on the road");
 }

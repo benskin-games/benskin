@@ -1,10 +1,11 @@
 //! The groves of the map, and the trunks in them that stop a bike. Only the ones around the player
-//! are solid. `show/groves_view.rs` draws them.
+//! are solid. `show/groves_view.rs` draws them. The grass around the player is here too: it slows a
+//! bike down.
 
 use std::{collections::BTreeMap, sync::Arc};
 
 use avian3d::prelude::*;
-use benskin_sim::{grove, map::Area};
+use benskin_sim::{grass::Grass, grove, map::Area};
 use bevy::prelude::*;
 
 use crate::{
@@ -20,6 +21,10 @@ const SQUARE: f32 = 25.0;
 const HERE: (f32, f32) = (25.0, 38.0);
 /// How deep the solid part of a trunk goes into the ground, in metres.
 const FOOT: f32 = 0.5;
+/// The bikes feel the grass up to this far from the player, in metres, and the player goes this far
+/// before the next grass takes its place.
+const FELT: f32 = 60.0;
+const FELT_AGAIN_AFTER: f32 = 20.0;
 
 /// Makes the trunks solid.
 pub struct GrovesPlugin;
@@ -28,32 +33,41 @@ impl Plugin for GrovesPlugin {
     fn build(&self, app: &mut App) {
         app.init_resource::<Squares>()
             .on_each_map(MapStage::Now, || prepare)
-            .add_systems(FixedPreUpdate, come_and_go);
+            .init_resource::<GrassNearby>()
+            .add_systems(
+                FixedPreUpdate,
+                (come_and_go, feel_the_grass.run_if(resource_exists::<GrassNearby>)),
+            );
     }
 }
 
-/// The groves of the map. Another thread looks for them while the game starts.
+/// The groves of the map, with its grass. Another thread looks for them while the game starts.
 #[derive(Resource)]
 pub(crate) enum Groves {
-    Growing(Option<Work<Arc<grove::Groves>>>),
-    Here(Arc<grove::Groves>),
+    Growing(Option<Work<Grass>>),
+    Here(Box<Grass>),
 }
 
 impl Groves {
     fn of(town: &Town) -> Self {
         let map = town.0.clone();
-        Self::Growing(Some(Work::start(move || Arc::new(grove::Groves::of(&map)))))
+        Self::Growing(Some(Work::start(move || Grass::of(&map))))
     }
 
     /// The groves. Waits for them when they are not ready.
     pub(crate) fn get(&mut self) -> &Arc<grove::Groves> {
+        self.grass().groves()
+    }
+
+    /// The grass. Waits for it when it is not ready.
+    fn grass(&mut self) -> &Grass {
         if let Self::Growing(work) = self
             && let Some(work) = work.take()
         {
-            *self = Self::Here(work.finish());
+            *self = Self::Here(Box::new(work.finish()));
         }
         match self {
-            Self::Here(groves) => groves,
+            Self::Here(grass) => grass,
             Self::Growing(_) => unreachable!("the work is only taken above"),
         }
     }
@@ -67,9 +81,27 @@ pub struct Trunks;
 #[derive(Resource, Default)]
 struct Squares(BTreeMap<(i32, i32), Entity>);
 
-fn prepare(mut commands: Commands, town: Res<Town>, mut squares: ResMut<Squares>) {
-    // The trunks of the last map left with it.
+/// The grass around the player, and where it is. Without this resource, no grass holds a bike back.
+#[derive(Resource, Default)]
+pub struct GrassNearby(Option<(Area, Grass)>);
+
+impl GrassNearby {
+    /// How thick the grass is at a place, from 0 to 1. Far from the player, nobody asks.
+    pub(crate) fn thickness(&self, at: Vec3) -> f32 {
+        let here = self.0.as_ref().filter(|(area, _)| area.contains(at.x, at.z));
+        here.map_or(0.0, |(_, grass)| grass.thickness(at.x, at.z))
+    }
+}
+
+fn prepare(
+    mut commands: Commands,
+    town: Res<Town>,
+    mut squares: ResMut<Squares>,
+    mut nearby: ResMut<GrassNearby>,
+) {
+    // The trunks and the grass of the last map left with it.
     squares.0.clear();
+    nearby.0 = None;
     commands.insert_resource(Groves::of(&town));
 }
 
@@ -113,5 +145,17 @@ fn come_and_go(
             entity.insert((RigidBody::Static, Collider::compound(trunks)));
         }
         squares.0.insert(square, entity.id());
+    }
+}
+
+fn feel_the_grass(mut groves: ResMut<Groves>, player: Player, mut nearby: ResMut<GrassNearby>) {
+    let Vec3 { x, z, .. } = player.place().translation;
+    let is_near = |(area, _): &(Area, Grass)| {
+        let (middle_x, middle_z) = area.middle();
+        (x - middle_x).hypot(z - middle_z) < FELT_AGAIN_AFTER
+    };
+    if !nearby.0.as_ref().is_some_and(is_near) {
+        let area = Area::around((x, z), (FELT, FELT));
+        nearby.0 = Some((area, groves.grass().within(&area)));
     }
 }

@@ -300,6 +300,22 @@ The bar on the button shows what is left. It is yellow when the turbo can start,
 yellow edge while it pushes. The turbo costs no money. A faster bike turns wider, brakes longer, hits
 harder and shakes the client more. Only the player has one, and the numbers are in `crates/sim/src/turbo.rs`.
 
+## Grass
+
+Grass holds a bike back, so the road is always the faster way. The bikes of other riders follow the same
+rule. The thicker the grass, the stronger it is.
+
+| What | On the road | In thick short grass | In the highest grass |
+|---|---|---|---|
+| Top speed | 50 km/h | 42 km/h | 25 km/h |
+| Top speed with the turbo | 68 km/h | 56 km/h | 34 km/h |
+| Sharpest turn | 100% | 90% | 70% |
+| Speed of the hands on the handlebar | 100% | 86% | 60% |
+
+A bike also gains speed more slowly in it, and rolls out sooner. No grass stops a bike: even a tired engine
+gets out of the highest one on the steepest hill. The numbers are in `crates/sim/src/grass.rs`, and they are
+choices for the game, not measurements.
+
 ## A slow driver
 
 A tired or a drunk driver answers late. The bike then does what the player asked a moment ago: the
