@@ -56,6 +56,7 @@ pub(crate) mod soil_look;
 pub mod sound;
 pub(crate) mod soup;
 pub mod speech_bubble;
+pub mod strays;
 pub mod street_people;
 pub mod textures;
 pub mod town_detail;

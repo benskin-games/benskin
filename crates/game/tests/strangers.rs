@@ -251,3 +251,15 @@ fn the_second_bike_comes_close_and_leaves_once_the_bandit_is_gone() {
     stay(&mut app, 14 * SECOND);
     assert_eq!((count::<Client>(&mut app), count::<SecondBike>(&mut app)), (0, 0));
 }
+
+#[test]
+fn a_stranger_rides_alone() {
+    let mut app = new_app(false, NO_CLUE);
+    let bike = the_only(app.world_mut().query_filtered::<Entity, With<Bike>>().single(app.world()));
+    app.world_mut().spawn((Client::default(), Passenger::Grandfather, ChildOf(bike)));
+    let there = waits_at(&mut app);
+    let beside = there - Vec2::X * 2.0 * there.x.signum();
+    put_the_bike(&mut app, beside);
+    stay(&mut app, 4 * SECOND);
+    assert_eq!(count::<OnBoard>(&mut app), 0, "someone else sits there");
+}

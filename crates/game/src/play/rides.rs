@@ -4,6 +4,7 @@ use avian3d::prelude::LinearVelocity;
 use benskin_sim::{
     destination::Destinations,
     hurry::Deadline,
+    pair::{self, has_a_free_seat},
     passenger::{Stage, Trip, plans_to_flee},
 };
 use bevy::prelude::*;
@@ -17,8 +18,10 @@ use crate::{
     purse::Purse,
     riders::Waving,
     runaway::{self, Flees, Prices, Runner},
-    strangers::Meeting,
+    second_client::{Asks, Seat},
+    strangers::{Meeting, OnBoard},
     way_home::GotOff,
+    weather::Day,
 };
 
 /// The same seed always gives the same clients.
@@ -158,39 +161,62 @@ pub(crate) fn arrive(
     }
 }
 
-type WhoWaves =
-    (Entity, &'static mut Waving, &'static Passenger, &'static Transform, &'static mut Visibility);
+type WhoWaves = (
+    Entity,
+    &'static mut Waving,
+    &'static Passenger,
+    &'static Transform,
+    &'static mut Visibility,
+    Option<&'static Asks>,
+);
 
 type Ridden = (With<Bike>, Without<OnStand>);
 
-/// Someone who waves gets on when the bike stops next to them, and a stranger once they have talked. There is one seat, and nobody gets
-/// on during a chase, or without the driver.
+/// Someone who waves gets on when the bike stops next to them, and a second client once it has
+/// stood there for a moment. A stranger talks first, and rides alone. Nobody gets on during a chase,
+/// or without the driver.
 pub(crate) fn get_on(
     mut commands: Commands,
-    (places, meeting): (Res<Places>, Res<Meeting>),
+    (time, places, prices, meeting): (Res<Time>, Res<Places>, Res<Prices>, Res<Meeting>),
     bike: Single<(Entity, &Transform, &LinearVelocity), Ridden>,
-    seated: Query<(), With<Client>>,
+    (mut seated, strangers): (Query<&mut Client>, Query<(), With<OnBoard>>),
     runners: Query<&Runner>,
     mut waving: Query<WhoWaves, Without<Bike>>,
-    mut rides: Local<u64>,
+    (mut day, mut rides, mut stood): (ResMut<Day>, Local<u64>, Local<f32>),
 ) {
+    let before = std::mem::take(&mut *stood);
     let (bike, place, velocity) = *bike;
     let chasing = runners.iter().any(|runner| runner.end().is_none());
-    if velocity.length() > STOPPED || !seated.is_empty() || chasing {
+    let on_board = seated.iter().count();
+    if velocity.length() > STOPPED || !has_a_free_seat(on_board) || chasing || !strangers.is_empty()
+    {
         return;
     }
     let near = |client: &Transform| client.translation.distance(place.translation) < NEXT_TO;
-    let next = waving.iter_mut().find(|(waits, waving, who, client, _)| {
+    let next = waving.iter_mut().find(|(waits, waving, who, client, ..)| {
         waving.waits() && near(client) && meeting.lets_on(*waits, **who)
     });
-    let Some((_, mut waving, &who, _, mut visibility)) = next else { return };
+    let Some((_, mut waving, &who, _, mut visibility, asks)) = next else { return };
+    if on_board > 0 {
+        *stood = before + time.delta_secs();
+        if *stood < pair::STANDS {
+            return;
+        }
+        *stood = 0.0;
+        // It takes longer than it is shown.
+        let board = prices.0.time.board;
+        seated.iter_mut().for_each(|mut client| client.comfort_mut().wait(board));
+        day.lose(board);
+        info!("a second client gets on");
+    }
     waving.leaves(&mut visibility);
     *rides += 1;
     let mut rng = Rng::with_seed(SEED ^ rides.wrapping_mul(0x9E37_79B9_7F4A_7C15));
     let roll = rng.f32();
-    let mut client = commands.spawn((client::seated(who), ChildOf(bike)));
+    let mut client = commands.spawn((client::seated(who), Seat::after(on_board), ChildOf(bike)));
     let from = (place.translation.x, place.translation.z);
-    if let Some(to) = places.0.choose(from, rng.f32()) {
+    let chosen = places.0.choose(from, rng.f32());
+    if let Some(to) = asks.map(|asks| asks.0.into()).or(chosen) {
         let patience = Patience::running(who, places.0.metres(from, to));
         client.insert((GoesTo(to.into()), patience));
     }

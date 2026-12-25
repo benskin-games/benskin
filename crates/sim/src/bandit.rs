@@ -17,7 +17,7 @@ pub use ride::{Moment, PULLED_OVER, Ride, Step, TALKS, aside, from_the_lights};
 /// Share of the clients who are strangers.
 pub const STRANGERS: f32 = 0.25;
 /// Share of the strangers who are bandits.
-const BANDITS: f32 = 0.15;
+const BANDITS: f32 = 0.20;
 /// How often a stranger shows each clue: a bandit, then someone honest.
 const VAGUE: (f32, f32) = (0.85, 0.4);
 const NEVER_BARGAINS: (f32, f32) = (0.85, 0.4);

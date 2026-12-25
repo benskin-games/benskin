@@ -16,6 +16,8 @@ deposit_fee = 50
 fine = 1500
 # Riding in the rain without a light.
 light_fine = 300
+# Two clients on one bike.
+crowd_fine = 300
 gombo = 500
 
 [repairs]
@@ -38,6 +40,8 @@ ride = 80
 saved_by_rain = 10
 # A client looks at the bike, then refuses it.
 refusal = 15
+# The client on board waits while a second one gets on.
+board = 10
 shop_visit = 60
 # A client who fled is gone after this long.
 chase = 20

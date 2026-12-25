@@ -57,11 +57,16 @@ pub struct Deadline {
     left: f32,
 }
 
+/// How long a careful driver needs for this many metres, in seconds.
+pub(crate) fn careful_ride(metres: f32) -> f32 {
+    metres / CAREFUL + ON_THE_WAY
+}
+
 impl Deadline {
     /// For a ride of this many metres along the streets.
     #[must_use]
     pub fn new(hurry: Hurry, metres: f32) -> Self {
-        Self { hurry, left: (metres / CAREFUL + ON_THE_WAY) * hurry.accepts() }
+        Self { hurry, left: careful_ride(metres) * hurry.accepts() }
     }
 
     /// Lets time pass. Once the ride takes too long, the client loses patience.

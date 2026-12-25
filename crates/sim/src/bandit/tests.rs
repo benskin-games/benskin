@@ -53,9 +53,9 @@ fn cheapest(with: Clues, lights: Lights, answers: &[Answer]) -> Answer {
 const ON_THE_WAY: [Answer; 3] = [Answer::Reroute, Answer::DropOff, Answer::GoOn];
 
 #[test]
-fn one_stranger_in_seven_is_a_bandit() {
+fn one_stranger_in_five_is_a_bandit() {
     let (bandits, honest) = among(|_| true);
-    assert!((0.14..0.16).contains(&(bandits / (bandits + honest))));
+    assert!((0.19..0.21).contains(&(bandits / (bandits + honest))));
 }
 
 #[test]

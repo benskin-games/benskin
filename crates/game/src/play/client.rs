@@ -4,12 +4,14 @@ use avian3d::prelude::*;
 use benskin_sim::{
     comfort::{self, Comfort, Mood},
     hurry::Hurry,
+    pair,
 };
 use bevy::prelude::*;
 
 use crate::{
     bike::{self, Bike},
     rides::Travels,
+    second_client::Seat,
     way_home::GotOff,
 };
 
@@ -81,6 +83,7 @@ impl Passenger {
 
 /// Someone sitting behind the driver.
 #[derive(Component, Default)]
+#[require(Seat)]
 pub struct Client {
     comfort: Comfort,
 }
@@ -145,7 +148,7 @@ pub(crate) fn feel_the_road(
     mut bumped: MessageWriter<Bumped>,
 ) {
     let velocity = bike.0;
-    let jolt = velocity.distance(*last_velocity);
+    let jolt = pair::felt(velocity.distance(*last_velocity), clients.iter().count());
     *last_velocity = velocity;
     for mut client in &mut clients {
         client.comfort.jolt(jolt);
