@@ -68,6 +68,14 @@ pub(super) fn reach(look: Look, level: Level) -> Reach {
     let is_low =
         matches!(look, Look::Building(BuildingKind::PortGoods | BuildingKind::Forklift, _));
     let is_high = matches!(look, Look::Building(BuildingKind::QuayCrane, _));
+    // From farther away, a wave of the metal is thinner than a dot of the screen, and glitters.
+    let has_waves = matches!(
+        look,
+        Look::Building(
+            BuildingKind::Containers | BuildingKind::OpenContainer | BuildingKind::PortTruck,
+            _
+        )
+    );
     let [whole, middle] = match level {
         // The crane shows from everywhere, and without its slanted beams it looks broken.
         Level::Least if is_high => [0.1, 70.0],
@@ -82,6 +90,9 @@ pub(super) fn reach(look: Look, level: Level) -> Reach {
         Level::Full if is_low => [60.0, 250.0],
         Level::Least => [0.1, 30.0],
         Level::Light => [0.2, 40.0],
+        Level::Medium if has_waves => [13.0, 130.0],
+        Level::Strong if has_waves => [28.0, 250.0],
+        Level::Full if has_waves => [50.0, 500.0],
         Level::Medium => [25.0, 130.0],
         Level::Strong => [50.0, 250.0],
         Level::Full => [90.0, 500.0],
