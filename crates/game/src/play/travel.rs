@@ -108,15 +108,6 @@ impl Journey {
     }
 }
 
-/// The player came to another map.
-#[derive(Message, Debug, Clone, Copy, PartialEq, Eq)]
-pub struct CameTo {
-    /// The map before.
-    pub from: Region,
-    /// The map now.
-    pub to: Region,
-}
-
 /// The ground of a map, and its shape.
 type Land = (Map, Relief);
 
@@ -160,7 +151,6 @@ impl Plugin for TravelPlugin {
         }
         app.init_resource::<Journey>()
             .init_resource::<Next>()
-            .add_message::<CameTo>()
             .add_systems(PreUpdate, change_the_map.run_if(is_dark))
             .add_systems(FixedUpdate, (prepare, leave, pass_time).chain().before(bike::drive));
     }
@@ -226,13 +216,27 @@ fn change_the_map(world: &mut World) {
     let from = world.resource::<Town>().0.region;
     let ready = world.resource_mut::<Next>().0.take().filter(|(region, _)| *region == gate.to);
     let land = ready.map_or_else(|| land(gate.to), |(_, work)| work.finish());
-    go_to(world, land, from);
+    go_to(world, land, Some(from));
     world.insert_resource(Journey::ComesIn(0.0));
 }
 
-/// Puts the player on this map, at the gate that leads back to `from`.
-fn go_to(world: &mut World, (map, relief): Land, from: Region) {
-    let mut left = world.query_filtered::<Entity, OfTheMap>();
+/// In [`OpenGame`](crate::games::OpenGame), what takes the player to the map of the game that opens.
+/// Whatever reads a text about the map comes after it.
+#[derive(SystemSet, Debug, Clone, Copy, PartialEq, Eq, Hash)]
+pub(crate) struct GoThere;
+
+/// Puts the player on this map, if they are on another one.
+pub(crate) fn open_on(world: &mut World, region: Region) {
+    if world.resource::<Town>().0.region != region {
+        go_to(world, land(region), None);
+        world.insert_resource(Journey::Rides);
+    }
+}
+
+/// Puts the player on this map, in the [`first_place`] there. A client who is on the bike wanted to go
+/// to a place on the old map.
+fn go_to(world: &mut World, (map, relief): Land, from: Option<Region>) {
+    let mut left = world.query_filtered::<Entity, Or<(OfTheMap, With<Client>)>>();
     for entity in left.iter(world).collect::<Vec<_>>() {
         // Something that left before may have taken it along.
         if let Ok(entity) = world.get_entity_mut(entity) {
@@ -244,7 +248,7 @@ fn go_to(world: &mut World, (map, relief): Land, from: Region) {
     world.insert_resource(Shape(relief));
     let place = {
         let (town, shape) = (world.resource::<Town>(), world.resource::<Shape>());
-        first_place(&town.0, shape, Some(from))
+        first_place(&town.0, shape, from)
     };
     let mut bikes = world.query_filtered::<(&mut Transform, &mut LinearVelocity), With<Bike>>();
     for (mut bike, mut velocity) in bikes.iter_mut(world) {
@@ -255,8 +259,7 @@ fn go_to(world: &mut World, (map, relief): Land, from: Region) {
     for schedule in MapStage::ALL {
         world.run_schedule(schedule);
     }
-    world.write_message(CameTo { from, to });
-    info!("the player came from {} to {}", from.key(), to.key());
+    info!("the player is on the map {} now", to.key());
 }
 
 /// Where a bike stands first on a map: at the gate that leads back to `from`, or else on the main

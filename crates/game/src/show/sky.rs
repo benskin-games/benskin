@@ -136,7 +136,7 @@ fn skip_ahead(keys: Res<ButtonInput<KeyCode>>, mut day: ResMut<Day>) {
 
 fn change_the_air(time: Res<Time>, day: Res<Day>, mut air: ResMut<Air>) {
     let clouds = Clouds::at(day.weather(), day.hour(), day.second() as f32);
-    let target = Air::towards(day.weather(), day.coming()).under(clouds);
+    let target = Air::towards(day.weather(), day.coming()).under(clouds).in_the_wind(day.wind());
     *air = air.next(target, time.delta_secs());
 }
 

@@ -39,6 +39,16 @@ pub(crate) enum Stuff {
     Concrete = 5,
     /// Corrugated iron whose ribs are in its file.
     RibbedSheet = 6,
+    /// A wall of blocks of concrete without plaster.
+    Blocks = 7,
+    /// A wall of bricks of red earth.
+    Bricks = 8,
+    /// A red roof of tiles, or of sheets that look like them.
+    Tiles = 9,
+    /// A wall of boards that lie on each other.
+    Boards = 10,
+    /// A pane of glass.
+    Glass = 11,
 }
 
 /// What the player chose of the detail of the models. The level of the picture decides what is `None`.

@@ -17,6 +17,7 @@ use crate::{
     daylight,
     first_start::FirstStartPlugin,
     fullscreen::{self, FullscreenPlugin},
+    games::{Games, GamesPlugin, Kept},
     horn::HornPlugin,
     hud::HintWordsPlugin,
     lamp_button::LampButtonPlugin,
@@ -26,9 +27,9 @@ use crate::{
     on_foot_view::SeatButtonPlugin,
     photo::{self, PhotoPlugin},
     rivals::KeepRespectPlugin,
-    savings::{self, SavingsPlugin},
+    savings::SavingsPlugin,
     settings::SettingsPlugin,
-    settings_page::SettingsPagePlugin,
+    settings_page::{SettingsPagePlugin, TitlePlugin},
     shake::ShakePlugin,
     sound::SoundPlugin,
     speech::SpeechPlugin,
@@ -37,6 +38,7 @@ use crate::{
     theft_view::TheftButtonsPlugin,
     travel,
     travel_view::TravelViewPlugin,
+    turbo_button::TurboButtonPlugin,
     weather::FirstHour,
     yards::YardsMemoryPlugin,
 };
@@ -68,26 +70,27 @@ pub fn main() -> AppExit {
     #[cfg(target_arch = "wasm32")]
     app.insert_resource(bevy::render::error_handler::RenderErrorHandler(tell_the_page));
     add_game_plugins(&mut app, platform_store("quality"));
+    let games = Games::new(platform_store);
     app.add_plugins((
         // One call takes 15 plugins at most.
         (LookPlugin::new(platform_store("look")), BindingsPlugin::new(platform_store("controls"))),
         SettingsPlugin::new(platform_store("settings")),
         SettingsPagePlugin,
-        LampButtonPlugin,
+        (LampButtonPlugin, TurboButtonPlugin),
         (SoundPlugin, ShakePlugin),
         HornPlugin,
         HintWordsPlugin,
-        FirstStartPlugin,
+        (FirstStartPlugin, TitlePlugin, GamesPlugin(games.clone())),
         MoneyPlatePlugin,
         (SeatButtonPlugin, TheftButtonsPlugin),
         (
-            SavingsPlugin::new(savings::platform_store()),
-            KeepRespectPlugin::new(platform_store("riders")),
+            SavingsPlugin::new(games.store(Kept::Savings)),
+            KeepRespectPlugin::new(games.store(Kept::Riders)),
         ),
         CounterPagePlugin,
-        YardsMemoryPlugin::new(platform_store("yards")),
+        YardsMemoryPlugin::new(games.store(Kept::Yards)),
         (SpeechPlugin, StrangersTalkPlugin, SpeechBubblePlugin),
-        MiniMapPlugin::new(platform_store("map")),
+        MiniMapPlugin::new(games.store(Kept::Map)),
     ));
     if photo::platform_offers() {
         app.add_plugins(PhotoPlugin::new(photo::platform_folder()));

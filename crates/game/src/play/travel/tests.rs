@@ -113,3 +113,15 @@ fn the_road_goes_on_to_the_mountain_town_with_its_own_riders() {
     }
     assert!(!there.contains_key("Bench"), "a person placed it in the large town");
 }
+
+#[test]
+fn a_game_that_opens_in_another_town_takes_the_player_there() {
+    let mut app = game();
+    open_on(app.world_mut(), Region::MarketTown);
+    (0..5).for_each(|_| app.update());
+    assert_eq!(region(&app), Region::MarketTown);
+    assert!(things(&mut app).contains_key("Kiosk"));
+    let mut bikes = app.world_mut().query_filtered::<&Transform, With<Bike>>();
+    let at = bikes.single(app.world()).unwrap().translation;
+    assert!(at.xz().length() < 1.0, "it starts on the main street: {at}");
+}

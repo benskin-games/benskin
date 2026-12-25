@@ -32,6 +32,8 @@ const DUST: Shower = Shower {
     width: 0.03,
     velocity: Vec3::new(8.0, 0.0, 1.0),
 };
+/// How far the strongest wind leans the rain over, in radians.
+const MOST_LEAN: f32 = 0.35;
 /// Nobody sees anything weaker than this, so it is not drawn.
 const TOO_FAINT: f32 = 0.02;
 
@@ -54,7 +56,11 @@ pub(super) fn spawn_showers(
     mut materials: ResMut<Assets<InTheAir>>,
 ) {
     let rain = Falling { shower: &RAIN, color: SKY_DAY, strength: |air| 0.45 * air.rain };
-    let dust = Falling { shower: &DUST, color: LATERITE_DUST, strength: |air| 0.7 * air.wind };
+    let dust = Falling {
+        shower: &DUST,
+        color: LATERITE_DUST,
+        strength: |air| 0.7 * air.wind * (1.0 - air.rain),
+    };
     for (name, falling) in [("Rain", rain), ("Dust", dust)] {
         let base = StandardMaterial {
             base_color: falling.color.with_alpha(0.0),
@@ -114,7 +120,11 @@ pub(super) fn move_showers(
         visibility.set_if_neq(Visibility::Inherited);
         // The camera only sees what is ahead of it.
         let middle = camera.translation + *camera.forward() * falling.shower.tile.x;
-        place.translation = falling.shower.place(middle, time.elapsed_secs());
+        // The wind leans the whole shower over, around the place that the camera sees.
+        let lean = Quat::from_rotation_z(MOST_LEAN * air.wind * air.rain);
+        let upright = falling.shower.place(middle, time.elapsed_secs());
+        place.translation = middle + lean * (upright - middle);
+        place.rotation = lean;
         if let Some(mut material) = materials.get_mut(&material.0) {
             // Nothing lights these thin lines, so they take the light of the street from here.
             let color = falling.color.to_linear().to_vec3() * light.level();

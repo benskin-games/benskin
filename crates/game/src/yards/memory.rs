@@ -7,9 +7,10 @@ use bevy::prelude::*;
 
 use super::{Yard, Yards, find};
 use crate::{
+    games::OpenGame,
     ground::Town,
     ports::TextStore,
-    travel::{MapStage, OnEachMap},
+    travel::{GoThere, MapStage, OnEachMap},
 };
 
 #[derive(Resource)]
@@ -31,6 +32,7 @@ impl Plugin for YardsMemoryPlugin {
     fn build(&self, app: &mut App) {
         app.insert_resource(Store(Arc::clone(&self.store)))
             .on_each_map(MapStage::After, || load.after(find))
+            .add_systems(OpenGame, load.after(GoThere))
             .add_systems(Update, save.run_if(resource_exists_and_changed::<Yards>));
     }
 }
@@ -65,9 +67,10 @@ fn read(text: &str, yards: &mut [Yard]) {
 }
 
 fn load(store: Res<Store>, town: Res<Town>, mut yards: ResMut<Yards>) {
-    if let Some(text) = store.0.load() {
-        read(Texts::from_text(&text).of(town.0.region), &mut yards.bypass_change_detection().0);
-    }
+    let yards = &mut yards.bypass_change_detection().0;
+    yards.iter_mut().for_each(|yard| yard.temper = Temper::default());
+    let texts = Texts::from_text(&store.0.load().unwrap_or_default());
+    read(texts.of(town.0.region), yards);
 }
 
 fn save(

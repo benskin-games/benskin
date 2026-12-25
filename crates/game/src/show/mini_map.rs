@@ -13,13 +13,14 @@ use bevy::{asset::embedded_asset, prelude::*};
 
 use crate::{
     bike::Bike,
+    games::OpenGame,
     ground::Town,
     on_foot::Player,
     ports::TextStore,
     rides::GoesTo,
     settings::Spoken,
     settings_page::in_language,
-    travel::{Journey, MapStage, OnEachMap},
+    travel::{GoThere, Journey, MapStage, OnEachMap},
 };
 
 mod drawing;
@@ -140,6 +141,7 @@ impl Plugin for MiniMapPlugin {
             .on_each_map(MapStage::Before, || remember)
             .on_each_map(MapStage::Now, || build)
             .add_systems(Startup, build_over)
+            .add_systems(OpenGame, remember.after(GoThere))
             .add_systems(
                 Update,
                 ((learn, large::steer, draw_again, (fit, draw)).chain(), save, write),
