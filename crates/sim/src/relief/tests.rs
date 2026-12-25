@@ -142,6 +142,7 @@ fn the_cover_changes_where_the_surface_does() {
         let (x, z) = ((step % 380) as f32 - 189.7, (step / 380) as f32 * 3.1 - 700.0);
         let cover = relief.cover(x, z);
         let surface = match (cover.asphalt > 0.0, cover.dust > 0.0) {
+            (true, _) if cover.paving > 0.0 => Surface::Paving,
             (true, _) => Surface::Asphalt,
             (false, true) => Surface::Dust,
             (false, false) => Surface::RedEarth,
@@ -162,6 +163,20 @@ fn good_roads_look_cared_for_except_where_they_meet() {
     assert_eq!(kept(120.0, -150.0), 0.0, "a crossing");
     assert_eq!(kept(0.0, 40.0), 0.0, "a worn street");
     assert_eq!(kept(60.0, 90.0), 0.0, "bare earth");
+}
+
+#[test]
+fn paving_stones_cover_their_street_and_end_at_a_better_road() {
+    let relief = Relief::of(&map());
+    let surface = |x: f32, z: f32| relief.surface(x, z);
+    for z in (-140..=80).step_by(10) {
+        for x in [116.5, 120.0, 123.5] {
+            assert_eq!(surface(x, z as f32), Surface::Paving, "at {x}, {z}");
+        }
+    }
+    assert_eq!(surface(120.0, -150.0), Surface::Asphalt, "the heavy axis goes on");
+    assert_eq!(surface(60.0, -150.0), Surface::Asphalt);
+    assert!(!matches!(surface(126.5, 60.0), Surface::Paving | Surface::Asphalt), "beside it");
 }
 
 #[test]
