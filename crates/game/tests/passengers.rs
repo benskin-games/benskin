@@ -87,7 +87,10 @@ fn count<F: QueryFilter>(app: &mut App) -> usize {
 fn loaded() -> App {
     let mut app = game("assets");
     let start = Instant::now();
-    while count::<(With<Model>, With<Shown>)>(&mut app) < 3 {
+    // Someone who walks home has a model too, so three models do not say that the client has one.
+    while count::<(With<Model>, With<Shown>)>(&mut app) < 3
+        || count::<(With<Client>, With<Mesh3d>)>(&mut app) > 0
+    {
         assert!(start.elapsed() < LONGEST_LOAD, "a model never came");
         app.update();
     }
