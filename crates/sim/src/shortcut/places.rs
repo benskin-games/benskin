@@ -43,8 +43,7 @@ const APART: f32 = 60.0;
 const WALL_BEHIND: f32 = 1.4;
 /// An owner builds no longer wall than this on one side of an opening, in metres.
 const LONGEST_WALL: f32 = 18.0;
-/// Two pieces of a wall that lie in each other are this far apart, so that they never show the same
-/// face, in metres.
+/// Two pieces of a wall that lie in each other are this far apart, in metres: no face flickers.
 const PIECES_APART: f32 = 0.06;
 /// A wall ends this far before a house, whose roof hangs over, in metres. It keeps one whole piece.
 const EAVES: f32 = 0.2;
@@ -324,8 +323,9 @@ fn tries_from<'a>(
             let first = opening(&way, street.setback() + WALL_BEHIND, &roads, &near)?;
             let last = way.length() - map.streets[other].setback() - WALL_BEHIND;
             let last = opening(&way, last, &roads, &near)?;
-            // The yard lies between the two walls.
-            if last.along - first.along < 2.0 * YARD.0 {
+            // The yard lies between the two walls. The slow question about the water comes last.
+            let has_a_yard = last.along - first.along >= 2.0 * YARD.0;
+            if !has_a_yard || ![free, yard].iter().all(|lot| map.waters.leaves(lot)) {
                 return None;
             }
             Some(Shortcut {
