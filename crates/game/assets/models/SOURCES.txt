@@ -156,7 +156,6 @@ passenger-market-trader-small.png   8bd2155094002628902d2b094d4a20865ab7fa44  CC
 passenger-market-trader.glb         91315c775c63570b19370fce6be5e3f692ead085  CC-BY-4.0  21652b80a5fb47a6950669ca46cde1909480ef55998b87803bc8495257baeaa5
 player-bike-light.glb             83f18719921fee03d460401e2e72ae48f6b1a033  CC-BY-4.0  5f921c2e769e025ac73e0f04c8f8eef489362da12ef586a470e9cc3c27769895
 player-bike.glb                   83f18719921fee03d460401e2e72ae48f6b1a033  CC-BY-4.0  3b50baf84bf0a3247f68278b3abbf9b9457d2221b6cbce0ee140ba4906e4e314
-prop-banana-plant.glb               253200bc282a95a9c2d6e2fa94ac5508eccce33a  CC-BY-4.0  8ff2a6728de2041cad4559690fbfea535af02055d19cfbc9e93537612382be35
 prop-barrier.glb                    7241a934e59ba2d324aed3f5b8ab702323e3f65f  CC-BY-4.0  b63bf69c45469200b03ec18d43934ac669987b3dca3c84bd3e76213044c08091
 prop-basket-peppers-light.glb       7241a934e59ba2d324aed3f5b8ab702323e3f65f  CC-BY-4.0  cb9dc04219ca9f1e08986f962402c8b57dc2e79e07f5caf35225e954ca80f0fe
 prop-basket-peppers.glb             7241a934e59ba2d324aed3f5b8ab702323e3f65f  CC-BY-4.0  d597db617dbd7caf1ef9dd6b32888858a4c2f5ca0361e30d131283e1170515cf
@@ -171,7 +170,6 @@ prop-branch.glb                     b95d50f08d46058fa680137fbfbda8ef8bfca30e  CC
 prop-bus-fine.glb                   e46c988f3b21415fc4f80cc35953125b09607faa  CC-BY-4.0  ef498a21c2076f3193f364d1b6e0f68a325fc6a96ae3cf9d040fbc3de890b41e
 prop-bus-light.glb                  e46c988f3b21415fc4f80cc35953125b09607faa  CC-BY-4.0  dd55cff0395ed0844604624520000e672081fa2c0f53b3c55adeecc81deb9b5c
 prop-bus.glb                        e46c988f3b21415fc4f80cc35953125b09607faa  CC-BY-4.0  0c1a34ea7b1e0725e4133c33a0dd49ea412dc406db440499f8fa263ea1b2fe18
-prop-bush.glb                       253200bc282a95a9c2d6e2fa94ac5508eccce33a  CC-BY-4.0  6efcdb0e35f9881e8fe72970c53043dba5594677054880d2d34a094351c91ab8
 prop-car-blue-small.png             e46c988f3b21415fc4f80cc35953125b09607faa  CC-BY-4.0  d1a93305eaee8629dc7e2f01199ef9c9657bc75cdfff8cef3b198dbf290b8786
 prop-car-cream-small.png            e46c988f3b21415fc4f80cc35953125b09607faa  CC-BY-4.0  6a49714225857d6616f15bf088dfc9ad6f7267c08155d06d644641c950bfa821
 prop-car-fine.glb                   e46c988f3b21415fc4f80cc35953125b09607faa  CC-BY-4.0  f9cfe3124edf70149f740b0168d12e5dd8a4ccb9ebb7e262e34f6489f475dc16
@@ -269,7 +267,6 @@ prop-minibus-worn-small.png         e46c988f3b21415fc4f80cc35953125b09607faa  CC
 prop-minibus-yellow-small.png       e46c988f3b21415fc4f80cc35953125b09607faa  CC-BY-4.0  a3e9faef9f4d5239f483aabd612e64fa59ef495c002de8f48d4f4cb683b8d7b8
 prop-minibus.glb                    e46c988f3b21415fc4f80cc35953125b09607faa  CC-BY-4.0  957e3228615dd2cb28db11555cfb438e890eda7e4e38b1593253a540ee4fe114
 prop-packet-box.glb                 8bd2155094002628902d2b094d4a20865ab7fa44  CC-BY-4.0  e575bd8506129bdd89aa071227c0355b59bc41eea6edc863c15e7f865abf698d
-prop-palm.glb                       253200bc282a95a9c2d6e2fa94ac5508eccce33a  CC-BY-4.0  44499f7bc41ff3a062dc0ddd149937b2a8805c5c27343ad9a5e2e2cc6ff786c1
 prop-parasol-blue.glb               253200bc282a95a9c2d6e2fa94ac5508eccce33a  CC-BY-4.0  46368500b008c96548813afa2182609569c6864774ee353565bbe4b6303239d7
 prop-parasol-green.glb              253200bc282a95a9c2d6e2fa94ac5508eccce33a  CC-BY-4.0  1eeb22e10a33bb8b430ab2c646f482d4420cecedd84e48aca3f5ccd2d30f3853
 prop-parasol-red.glb                253200bc282a95a9c2d6e2fa94ac5508eccce33a  CC-BY-4.0  ab657f49acf586524af946323054fe505c1b11f5a42a8574946977fb0b7a574c
@@ -280,13 +277,7 @@ prop-pickup-green-small.png         e46c988f3b21415fc4f80cc35953125b09607faa  CC
 prop-pickup-light.glb               e46c988f3b21415fc4f80cc35953125b09607faa  CC-BY-4.0  87738c2fe0410c9abc4eafa87d5984ab436f5bc8f005ba7fdf28bfd8e048a9f5
 prop-pickup-red-small.png           e46c988f3b21415fc4f80cc35953125b09607faa  CC-BY-4.0  cc6c56bd12d5f26ec90d558192667d80301462063cf2c032267cde29b0b99228
 prop-pickup.glb                     e46c988f3b21415fc4f80cc35953125b09607faa  CC-BY-4.0  3185a6dee5cc5e457657a62df10332342668457ad4e60a7371f5dd698e74909a
-prop-plant-bamboo.glb               798055583731563b9bffb2ab20f6e6160bd97efa  CC-BY-4.0  a597a820fe04a87724a8ebfd5b66eca9e4ca6b7f9dc8cb99bf8204481a2bf148
-prop-plant-bougainvillea.glb        798055583731563b9bffb2ab20f6e6160bd97efa  CC-BY-4.0  aefc59fdbf147ef46e1379dafe0b33c17182bd52710c4854c2e16ff728ec4c02
-prop-plant-cocoyam.glb              798055583731563b9bffb2ab20f6e6160bd97efa  CC-BY-4.0  7aca2006a5d74f78aa573f31591e3ff47f3ba480e8bb0d8f4c4f571178e0e07e
-prop-plant-maize.glb                798055583731563b9bffb2ab20f6e6160bd97efa  CC-BY-4.0  ebeca4c9d2b3c195f4741e08e82291c08ce25bcd4150dbccfc19cc6e713a579e
-prop-plant-raffia.glb               798055583731563b9bffb2ab20f6e6160bd97efa  CC-BY-4.0  f82c07af8e83282062f86a416197ba99ef6368e2a366b5a6a9f75d2f6559c413
 prop-plant-thorn-fence.glb          798055583731563b9bffb2ab20f6e6160bd97efa  CC-BY-4.0  fce6132e3d88cb99f2c6417f89d2e68977ded6f34dbaaeb7b763a62f337a0f85
-prop-plant-traveller.glb            798055583731563b9bffb2ab20f6e6160bd97efa  CC-BY-4.0  2a28b0d81df456f67e59ce1a85fc368b6afaca6fa302dc4fe5f76717d04b2584
 prop-plant-tyre-pot.glb             798055583731563b9bffb2ab20f6e6160bd97efa  CC-BY-4.0  54cfa78b4d601624933b5df1e08159e8865f9fc77cc5206b28f1d3bcc9c26d11
 prop-plastic-table.glb              253200bc282a95a9c2d6e2fa94ac5508eccce33a  CC-BY-4.0  bf219fe98471fc44153b979f25794047ee70444b4bcb3e496c3e33c5719bd040
 prop-police-car-fine.glb            e46c988f3b21415fc4f80cc35953125b09607faa  CC-BY-4.0  c114159dceea2337a40e1864f239461e9bb0981178052c4090fd2b4a92cfced4
@@ -352,15 +343,6 @@ prop-taxi-worn-small.png            e46c988f3b21415fc4f80cc35953125b09607faa  CC
 prop-taxi.glb                       e46c988f3b21415fc4f80cc35953125b09607faa  CC-BY-4.0  798e159456dfdb1620f5a03e9667dd86c2e8a03c2622b0fd3cf42c9665a79d8a
 prop-tomato-table.glb             628ae19198f1a9992a381cfb6fbf29553c221ffc  CC-BY-4.0  3eee2e12e86fa041c783ec6bc529a6e62d39a9a2294b6f96357906f0ee5eac13
 prop-traffic-cone.glb               b95d50f08d46058fa680137fbfbda8ef8bfca30e  CC-BY-4.0  f177f31fda681aa68497e551381d02c6e8c8d492821657871267bcd6601bcfcd
-prop-tree-almond.glb                b5f20779446f7f216ab7ff151dcd4ece756b38cc  CC-BY-4.0  f002232981e18459876abc72dd38c56cee5ca9e4047b82610a01c8ab5ceab80f
-prop-tree-ashoka.glb                b5f20779446f7f216ab7ff151dcd4ece756b38cc  CC-BY-4.0  249030a134512323e3724b76c7de1587da8eaeb78f8f37486bcbb99cc8e37e8c
-prop-tree-coconut.glb               b5f20779446f7f216ab7ff151dcd4ece756b38cc  CC-BY-4.0  de3b4d36162fb7a9a1a76504d983157db7dd412a83c7beb5eb3491d29d93af1c
-prop-tree-eucalyptus.glb            b5f20779446f7f216ab7ff151dcd4ece756b38cc  CC-BY-4.0  238cf121996300bd742c1baf7ee7ea582a9c361f0aa215aefbe4159911c1d219
-prop-tree-flamboyant.glb            b5f20779446f7f216ab7ff151dcd4ece756b38cc  CC-BY-4.0  6eeabba9c65993bbb049cf04297180bcae2e0343c1d08d78af9f8836eaec937f
-prop-tree-large.glb                 253200bc282a95a9c2d6e2fa94ac5508eccce33a  CC-BY-4.0  7d5a14a65c2a6e11a049fa2d1d9a6a01bd8af5f0c74fdb7e1072acdd9b35be9a
-prop-tree-mango.glb                 b5f20779446f7f216ab7ff151dcd4ece756b38cc  CC-BY-4.0  21380f26509ac78b429a3185182fbd4640c08e01bb8af68e974481e49671ac2f
-prop-tree-papaya.glb                b5f20779446f7f216ab7ff151dcd4ece756b38cc  CC-BY-4.0  5da0b719ef94d6767c2d53e86dc7f9b2c9b1a8a8f462c6f13a0aa9757d0dc3c9
-prop-tree-small.glb                 253200bc282a95a9c2d6e2fa94ac5508eccce33a  CC-BY-4.0  5750e46e4b524a12bcc77a6755ff5944a1b41065a9521399208b80731d2dabba
 prop-tricycle-blue-small.png        e46c988f3b21415fc4f80cc35953125b09607faa  CC-BY-4.0  95833045de7d31ac25f117a0a5b0cc3de108248a6ff752bdfc7b02e3a24903a1
 prop-tricycle-fine.glb              e46c988f3b21415fc4f80cc35953125b09607faa  CC-BY-4.0  2db38169ccd977005857d07448ab73d3d307553ded42eb55b4b8b4a3f559d15f
 prop-tricycle-green-small.png       e46c988f3b21415fc4f80cc35953125b09607faa  CC-BY-4.0  a892e474df9e752712628fee97cbae750c72d704e81700c16bc9bdb0d7893a3f

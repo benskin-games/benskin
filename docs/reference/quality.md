@@ -130,7 +130,7 @@ triangles. Strong shows it up to 12 m, and Full up to 30 m. The other levels nev
 The other riders sit on the light copy of the player's bike. On Full, the bike of a rider within 14 m
 is the whole one.
 
-On Least and Light, the parts of the player's bike that share a material are drawn at once. Each part
+Up to Medium, the parts of the player's bike that share a material are drawn at once. Each part
 still moves, bends and breaks by itself: `crates/game/src/show/bike_joined.rs`.
 
 `low` is the tier that must hold 60 frames per second on the lowest device of each platform. No
