@@ -72,7 +72,7 @@ impl Map {
         let mut buildings = self.landmarks();
         // What a newer street needs goes away, and all others stay where they are.
         let before = self.before_it_grew();
-        before.build(&before.streets, &mut rng, &mut buildings);
+        before.build(&before.streets, &before.crossings(), &mut rng, &mut buildings);
         let crossings = self.crossings();
         let newer = &self.streets[self.first_streets..];
         buildings.retain(|it| {
@@ -84,7 +84,7 @@ impl Map {
             // Its own numbers, so that a change in one quarter moves no house of another.
             let own = u64::from(street.from.0.to_bits()) << 32 | u64::from(street.from.1.to_bits());
             let mut rng = Rng::with_seed(own ^ u64::from(self.seed) ^ 0x56);
-            self.build(std::slice::from_ref(street), &mut rng, &mut buildings);
+            self.build(std::slice::from_ref(street), &crossings, &mut rng, &mut buildings);
         }
         yards::raise_the_monuments(&self.places, &mut buildings);
         landmark::raise(&self.places, &mut buildings);
@@ -93,15 +93,20 @@ impl Map {
     }
 
     /// The buildings along these streets, side by side.
-    fn build(&self, streets: &[Street], rng: &mut Rng, buildings: &mut Vec<Building>) {
-        let crossings = self.crossings();
+    fn build(
+        &self,
+        streets: &[Street],
+        crossings: &[(f32, f32)],
+        rng: &mut Rng,
+        buildings: &mut Vec<Building>,
+    ) {
         for street in streets {
             let ground = street.area(0.0).grown(NEAR_A_STREET);
             let mut near: Vec<_> =
                 buildings.iter().filter(|it| it.area.overlaps(ground)).copied().collect();
             let known = near.len();
             for side in [-1.0, 1.0] {
-                self.around(street).build_a_side(street, side, &crossings, rng, &mut near);
+                self.around(street).build_a_side(street, side, crossings, rng, &mut near);
             }
             buildings.extend(near.drain(known..));
         }
