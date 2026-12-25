@@ -98,7 +98,7 @@ pub(super) fn all(seed: u32) -> [Quarter; 12] {
         plantation::quarter(),
         fishers::quarter(),
         hospital::quarter(),
-        mosque::quarter(&mut rng(0x202)),
+        mosque::quarter(&mut rng(0x203)),
         port::quarter(),
         quarry::quarter(),
         scrapyards::quarter(),
