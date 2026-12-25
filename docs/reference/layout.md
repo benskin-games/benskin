@@ -11,7 +11,8 @@
 | `crates/updater` | Desktop updates | Velopack |
 | `android/` | Hand-written Gradle project for the Android APK | Android SDK, NDK, Gradle |
 | `data/tariffs.toml` | Every price and duration | Nothing |
-| `web`, `Trunk.toml` | The page that hosts the browser version, its loading bar and messages, the privacy page, and how it is built | Trunk |
+| `site` | The public page with the downloads, and the privacy page | Nothing |
+| `web`, `Trunk.toml` | The page of [the browser version, which nobody publishes](budgets.md#no-browser-version), its loading bar and messages, and how it is built | Trunk |
 | `scripts` | The checks of the size of each build and of the models' source file, the message when the browser game stops, the comparison of two bench reports, the budget check and the history of the nightly bench, the version, date and commit on its page, the length of the store texts, the test of a desktop update, the download of the font, the download of Blender for the daily build, and the Android build | Node, cargo-ndk, Gradle |
 | `docs/stores` | Drafts of the store texts, forms and image lists | Nothing |
 | `docs/decisions` | Architecture decisions | Nothing |
@@ -109,6 +110,7 @@ table that says which key or button does what is `crates/game/src/play/bindings.
 | E, or the upper button of a gamepad | Get off the bike once it has stopped, and get back on beside it |
 | R, or the left button of a gamepad | On foot beside the bike, [mend a small part](#repairs-at-the-roadside) |
 | G, or the right button of a gamepad | On foot beside the bike, [pay someone to look after it](#a-parked-bike-can-be-stolen) |
+| B, or the upper left button of a gamepad | At rest without a client: [end the day here](#the-end-of-the-day) |
 | N, only in `just demo` | Skip to the next change of weather |
 | H, only in `just demo` | Skip one hour, and go from the night back to the morning |
 | C, or right on the cross of a gamepad, or the button with a question mark | Open or close [the overview of the controls](#the-overview-of-the-controls) |
@@ -346,6 +348,26 @@ Nobody is hurt.
 The rule is in `crates/sim/src/theft.rs`, and the prices are in `data/tariffs.toml`. `just ride` shows what
 each habit costs.
 
+## The end of the day
+
+The driver can end the day at any place, at rest and without a client. The game then saves everything, and
+the next start goes on from there. When the time of the day is over, the same page opens as soon as nobody
+sits on the bike and no chase goes on. The page says how likely a theft is before the driver decides:
+
+| Where the bike sleeps | Price | Risk |
+|---|---|---|
+| At home, beside the row of rooms with the house sign on the map | Free, but the driver has to ride there | None |
+| Anywhere, with a guard for the night | A sum each night | None |
+| Beside colleagues at a stand of moto-taxis | Free | Low |
+| Where someone works under a lamp | Free | Real |
+| Any other place | Free | High |
+
+A padlock divides the risk by four. There is one chance for the whole night. If the bike is gone in the
+morning, the owner lends an old one, as after [a theft by day](#a-parked-bike-can-be-stolen).
+
+The rule is in `crates/sim/src/night.rs`. `play/theft/night.rs` applies it, and
+`show/settings_page/night.rs` shows the page. The price of the guard is in `data/tariffs.toml`.
+
 ## What the bike can carry
 
 | Thing | What the player sees | What it does |
@@ -573,7 +595,7 @@ and short rides are more frequent. The first client of a game goes straight on.
 The client is there within 15 m, and pays when the bike stops. A driver who rides more than 40 m
 past has to come back.
 
-The nine signs in `crates/game/assets/icons` are `icons/map-*.svg` of `benskin-assets`, drawn at 96
+The ten signs in `crates/game/assets/icons` are `icons/map-*.svg` of `benskin-assets`, drawn at 96
 by 96 pixels.
 `get-off.png` and `get-on.png` are the icons of the same names, at the same size.
 `money.png` is `icons/money.svg`, drawn at 64 by 64 pixels.

@@ -18,6 +18,7 @@ use crate::{
     second_client::{Asks, Seat},
     settings::Spoken,
     settings_page::Page,
+    theft::KnownPlaces,
 };
 
 /// How many pixels a metre takes on the small map.
@@ -87,6 +88,9 @@ impl View {
 
 type OnTheMap = (&'static mut UiTransform, &'static mut Visibility);
 
+/// The streets, and where the driver lives.
+type Known<'w> = (Res<'w, Town>, Option<Res<'w, KnownPlaces>>);
+
 type OfNames = (Without<Sign>, Without<Aim>);
 
 /// Where the streets meet, once a name needs it.
@@ -100,7 +104,7 @@ type Waits = (&'static Asks, &'static Transform);
 
 /// Moves the map under the driver, and the signs with it.
 pub(super) fn draw(
-    (page, town, found, dashboard): (Res<Page>, Res<Town>, Res<Found>, Res<Dashboard>),
+    (page, (town, places), found, dashboard): (Res<Page>, Known, Res<Found>, Res<Dashboard>),
     (large, window): (Res<Large>, Single<&Window, With<PrimaryWindow>>),
     (player, clients, asking): (Player, Query<Rides>, Query<Waits>),
     (map, mut papers, mut shown): (
@@ -153,6 +157,10 @@ pub(super) fn draw(
             Sign::Trade { at, free, .. } => (free * view.scale > size * APART).then_some(at),
             Sign::Visited(number) => nearest.get(number).copied(),
             Sign::Counter => Some(crate::purse::KIOSK),
+            Sign::Home => {
+                let home = places.as_ref().and_then(|places| places.0.home());
+                home.map(|home| Vec2::from(home.middle()))
+            }
             Sign::RepairShop => Some(crate::parts::WORKSHOP),
             Sign::Destination(turn) => {
                 clients.iter().find(|(_, seat)| seat.turn() == turn).map(|(to, _)| to.0)
