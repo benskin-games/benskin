@@ -109,6 +109,8 @@ pub(crate) fn copy_of(plain: &Soup, grade: Grade) -> Soup {
     match grade {
         Grade::Plain => plain.clone(),
         Grade::Fine => plain.finer_within(MOST_WHEN_FINE),
+        // It is round as it came. More would give a street of factories 850,000 triangles.
+        Grade::Round if plain.len() > MOST_WHEN_FINE => plain.clone(),
         Grade::Round => plain.finer().rounder().rounder(),
     }
 }
@@ -157,5 +159,15 @@ mod tests {
     fn a_better_copy_has_more_triangles() {
         let plain = Soup::boxed(Vec3::ZERO, Vec3::splat(4.0), [1.0; 4]);
         assert!(copy_of(&plain, Grade::Fine).len() > plain.len());
+    }
+
+    #[test]
+    fn a_model_with_many_triangles_gets_no_more() {
+        let mut plain = Soup::default();
+        for at in 0..1_000 {
+            let place = Transform::from_xyz(at as f32 * 9.0, 0.0, 0.0);
+            plain.add(&Soup::boxed(Vec3::ZERO, Vec3::splat(4.0), [1.0; 4]), place);
+        }
+        assert_eq!(copy_of(&plain, Grade::Round).len(), plain.len());
     }
 }
