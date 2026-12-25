@@ -16,7 +16,6 @@ mod bent_wheel;
 mod drawing;
 mod pinch;
 
-pub use bent_wheel::BentWheelPlugin;
 use drawing::{Overlay, Ride, Stroke, arrow, draw, fit_lines_to_screen, ring};
 use pinch::{Finger, SwapHint, fingers, pinch, swap_halves, time_swap_hint};
 pub use words::HintWordsPlugin;

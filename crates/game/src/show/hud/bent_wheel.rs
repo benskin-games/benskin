@@ -32,7 +32,7 @@ struct Notice;
 struct Says;
 
 /// Says that the wheel is bent, what it does and where to repair it.
-pub struct BentWheelPlugin;
+pub(super) struct BentWheelPlugin;
 
 impl Plugin for BentWheelPlugin {
     fn build(&self, app: &mut App) {

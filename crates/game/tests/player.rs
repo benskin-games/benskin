@@ -8,13 +8,8 @@ use benskin::{
     bike::{Bike, Controls},
     client::Client,
     ground::Shape,
-    parts::Damage,
 };
-use benskin_sim::{
-    parts::{Broken, Part},
-    relief::Relief,
-    riding::TOP_SPEED,
-};
+use benskin_sim::{relief::Relief, riding::TOP_SPEED};
 use bevy::{prelude::*, time::TimeUpdateStrategy};
 
 const FAST: Controls = Controls { throttle: 1.0, steer: 0.0 };
@@ -23,20 +18,15 @@ const BRAKE: Controls = Controls { throttle: -1.0, steer: 0.0 };
 const SLOW: Controls = Controls { throttle: 0.36, steer: 0.0 };
 const FRAMES_PER_SECOND: u16 = 64;
 
-/// A bike on its way, on the street with its speed bumps.
+/// A bike on its way, on flat ground with speed bumps.
 struct Ride(App);
 
 impl Ride {
-    /// On flat ground.
     fn new() -> Self {
-        Self::on(Shape(Relief::flat()))
-    }
-
-    fn on(shape: Shape) -> Self {
         let mut app = App::new();
         app.add_plugins((MinimalPlugins, TransformPlugin, SimulationPlugin))
             .insert_resource(TimeUpdateStrategy::ManualDuration(Duration::from_micros(15_625)))
-            .insert_resource(shape);
+            .insert_resource(Shape(Relief::flat()));
         app.finish();
         app.cleanup();
         app.update();
@@ -103,26 +93,6 @@ fn a_tap_on_a_steering_key_only_nudges_the_bike() {
     let angle = (-velocity.x).atan2(-velocity.z);
     println!("a tap turns the bike by {angle} radians, {} m aside", place.x);
     assert!((0.005..0.08).contains(&angle), "{angle} radians");
-}
-
-/// How far the bike is to the right after six seconds, with only the throttle held.
-fn drift(broken: Broken) -> Option<f32> {
-    // The real ground, which has slopes to the side.
-    let mut ride = Ride::on(Shape::default());
-    let world = ride.0.world_mut();
-    world.query::<&mut Damage>().iter_mut(world).for_each(|mut damage| damage.0 = broken);
-    ride.hold(FAST, 6.0).bike().map(|(place, _)| place.x)
-}
-
-#[test]
-fn a_whole_bike_goes_straight_and_only_a_bent_wheel_pulls_it_to_the_right() {
-    let others = Broken::ALL.without(Part::Wheel);
-    for broken in [Broken::default(), others] {
-        let x = drift(broken).unwrap();
-        assert!(x.abs() < 0.05, "{broken:?} drifts by {x} m");
-    }
-    let x = drift(Broken::default().with(Part::Wheel)).unwrap();
-    assert!(x > 1.0, "a bent wheel only moves the bike by {x} m");
 }
 
 #[test]

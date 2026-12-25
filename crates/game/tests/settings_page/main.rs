@@ -15,7 +15,7 @@ use benskin::{
     fullscreen::{Fullscreen, FullscreenPlugin},
     ground::Shape,
     headlamp::HeadlampSwitch,
-    hud::{BentWheelPlugin, HintWordsPlugin, HudPlugin},
+    hud::{HintWordsPlugin, HudPlugin},
     lamp_button::LampButtonPlugin,
     look::{Captured, LookPlugin, LookSettings},
     mini_map::{Found, MiniMapPlugin, Tool},
@@ -55,7 +55,6 @@ use bevy::{
     window::{CursorOptions, PrimaryWindow, WindowMode, WindowResolution},
 };
 
-mod bent_wheel;
 mod controls;
 mod dashboard;
 mod first_start;
@@ -63,6 +62,7 @@ mod lamp_and_seat;
 mod map;
 mod page;
 mod picture_mode;
+mod pull;
 mod screen;
 
 const SCREEN: Vec2 = Vec2::new(844.0, 390.0);
@@ -106,7 +106,7 @@ fn fill(mut app: App, tier: MemoryStore, map: MemoryStore, asks: bool) -> App {
             QualityPlugin::new(tier),
             SettingsPlugin::new(MemoryStore::default()),
             (SettingsPagePlugin, LampButtonPlugin),
-            (HintWordsPlugin, BentWheelPlugin),
+            HintWordsPlugin,
             MiniMapPlugin::new(map),
             MoneyPlatePlugin,
             SeatButtonPlugin,

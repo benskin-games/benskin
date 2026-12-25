@@ -33,12 +33,16 @@ const GENTLE: Controls = Controls { throttle: 0.3, steer: 0.0 };
 
 /// On flat ground, with this damage.
 fn new_app(broken: Broken, tariffs: Tariffs) -> App {
+    // These tests count on the quick start and turns of the other riders.
+    app_on(Shape(Relief::flat()), Handling::OTHERS, broken, tariffs)
+}
+
+fn app_on(shape: Shape, handling: Handling, broken: Broken, tariffs: Tariffs) -> App {
     let mut app = App::new();
     app.add_plugins((MinimalPlugins, TransformPlugin, SimulationPlugin))
-        // These tests count on the quick start and turns of the other riders.
-        .insert_resource(Feel(Handling::OTHERS))
+        .insert_resource(Feel(handling))
         .insert_resource(TimeUpdateStrategy::ManualDuration(FRAME))
-        .insert_resource(Shape(Relief::flat()))
+        .insert_resource(shape)
         .insert_resource(Prices(tariffs));
     app.finish();
     app.cleanup();
@@ -178,6 +182,23 @@ fn crash(
         }
     }
     damage(&mut app).parts().count()
+}
+
+/// The way the player rides, on the real ground, which has slopes to the side.
+#[test]
+fn a_bike_with_whole_wheels_goes_straight_and_a_bent_one_pulls_to_the_right() {
+    let after_six_seconds = |broken| {
+        let tariffs = Tariffs::shipped().unwrap();
+        let mut app = app_on(Shape::default(), Handling::PLAYER, broken, tariffs);
+        hold(&mut app, FULL, 375);
+        place(&mut app).x
+    };
+    for broken in [Broken::default(), Broken::ALL.without(Part::Wheel)] {
+        let x = after_six_seconds(broken);
+        assert!(x.abs() < 0.05, "{broken:?} drifts by {x} m");
+    }
+    let x = after_six_seconds(Broken::default().with(Part::Wheel));
+    assert!(x > 1.0, "a bent wheel only moves the bike by {x} m");
 }
 
 #[test]
