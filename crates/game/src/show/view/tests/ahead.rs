@@ -20,6 +20,8 @@ use crate::{
 };
 
 const FRAME: f32 = 1.0 / 64.0;
+/// Without optimisation, and with other tests on the same cores, other threads need longer for the same work.
+const PACE: f32 = if cfg!(debug_assertions) { 2.0 } else { 1.0 };
 
 /// How many stretches near the camera are still without their ruts and holes.
 fn bare(app: &mut App, reach: Reach) -> usize {
@@ -33,6 +35,12 @@ fn bare(app: &mut App, reach: Reach) -> usize {
     app.world_mut().run_system_once(count).unwrap()
 }
 
+/// Whether other threads still make the next roads. A ride starts long after that.
+fn is_shaping(app: &mut App) -> bool {
+    let mut ahead = app.world_mut().query::<&Ahead>();
+    ahead.iter(app.world()).any(|it| matches!(it, Ahead::Shaping(_)))
+}
+
 /// The street on this tier of a computer, once everything near the start is there.
 fn street_on(tier: Quality) -> (App, Reach) {
     let mut app = dressed_street();
@@ -41,7 +49,7 @@ fn street_on(tier: Quality) -> (App, Reach) {
     app.insert_resource(choice);
     let start = Instant::now();
     app.update();
-    while bare(&mut app, reach) > 0 {
+    while bare(&mut app, reach) > 0 || is_shaping(&mut app) {
         assert!(start.elapsed() < Duration::from_secs(60), "the roads never come");
         std::thread::sleep(Duration::from_millis(1));
         app.update();
@@ -66,8 +74,9 @@ fn no_road_changes_its_look_in_front_of_a_fast_bike() {
                 bikes.single_mut(world).unwrap().translation = at.extend(height).xzy();
                 app.update();
                 assert_eq!(bare(&mut app, reach), 0, "{tier:?}: a road without its look at {at}");
-                // Other threads get as long as on a real ride.
-                std::thread::sleep(Duration::from_secs_f32(FRAME).saturating_sub(frame.elapsed()));
+                std::thread::sleep(
+                    Duration::from_secs_f32(FRAME * PACE).saturating_sub(frame.elapsed()),
+                );
             }
         }
     }
