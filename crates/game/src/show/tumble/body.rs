@@ -111,7 +111,7 @@ const BOUNCES: (f32, f32) = (0.15, 0.35);
 /// Share of the friction on a shoe that nobody stands on: a body never stays up against a wall.
 const SHOES: f32 = 0.15;
 /// The feet.
-pub(super) const FEET: [usize; 2] = [11, 14];
+pub(crate) const FEET: [usize; 2] = [11, 14];
 
 /// What a point may not enter: how far to push it out, for its place and its thickness.
 pub(super) type Pushes<'a> = &'a dyn Fn(Vec3, f32) -> Vec3;
