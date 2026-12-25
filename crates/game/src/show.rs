@@ -61,6 +61,7 @@ pub mod textures;
 pub mod town_detail;
 pub mod town_look;
 pub mod town_view;
+pub mod turbo_button;
 pub(crate) mod ui;
 pub(crate) mod vehicle_look;
 pub mod view;

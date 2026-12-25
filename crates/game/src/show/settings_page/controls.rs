@@ -13,14 +13,15 @@ use editor::{Editor, edit, learn};
 use layout::{build, fit, write};
 
 /// The actions of each part of the page. The lowest phone has room for five rows.
-const PARTS: [&[Action]; 3] = {
+const PARTS: [&[Action]; 4] = {
     use Action::{
         Accelerate, Brake, Camera, ChangeSeat, Horn, Lamp, LookBack, Map, Mend, Overview, Photo,
-        Settings, Slowly, SteerLeft, SteerRight,
+        Settings, Slowly, SteerLeft, SteerRight, Turbo,
     };
     [
         &[Accelerate, Brake, SteerLeft, SteerRight, Slowly],
-        &[Horn, LookBack, ChangeSeat, Mend, Lamp],
+        &[Turbo, Horn, LookBack, Lamp],
+        &[ChangeSeat, Mend],
         &[Camera, Map, Photo, Settings, Overview],
     ]
 };

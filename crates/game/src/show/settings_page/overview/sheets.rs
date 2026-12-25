@@ -63,8 +63,8 @@ fn keys(bindings: &Bindings, has_photo: bool, language: Language) -> Vec<Line> {
             vec![key(fixed::LOW_TIER), key(fixed::MEDIUM_TIER), key(fixed::HIGH_TIER), "F1".into()],
         ),
         (say("Échanger les pouces", "Swap the thumbs"), vec!["F2".into()]),
-        (say("Vitesse du regard", "Look speed"), vec!["F3".into()]),
-        (say("Inverser haut et bas", "Invert up and down"), vec!["F4".into()]),
+        // One line for two keys: the lowest phone has room for 20 lines.
+        (say("Regard : vitesse, sens", "Look speed, invert"), vec!["F3".into(), "F4".into()]),
     ]);
     lines
 }
@@ -126,6 +126,7 @@ fn thumbs(halves: Halves, language: Language) -> Vec<Line> {
             vec![say("Pincer, à l’arrêt", "Pinch, stopped").into()],
         ),
         (say("Carte", "Map"), vec![say("Toucher la carte", "Touch the map").into()]),
+        (Action::Turbo.name(language), on_screen()),
         (Action::Lamp.name(language), on_screen()),
         (Action::ChangeSeat.name(language), on_screen()),
         (Action::Mend.name(language), on_screen()),

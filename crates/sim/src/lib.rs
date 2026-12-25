@@ -32,6 +32,7 @@ pub mod story;
 pub mod strays;
 pub mod tariffs;
 pub mod traffic;
+pub mod turbo;
 pub mod verge;
 pub mod waiting;
 pub mod wallet;

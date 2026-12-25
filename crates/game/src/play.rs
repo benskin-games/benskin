@@ -29,6 +29,7 @@ pub mod speech;
 pub mod stir;
 pub mod street;
 pub mod touch;
+pub mod turbo;
 pub mod watering;
 pub mod weather;
 pub(crate) mod work;

@@ -12,6 +12,7 @@ use crate::{
     hazard::Puddle,
     headlamp::HeadlampSwitch,
     parts::{Damage, Obstructs},
+    turbo::Turbo,
     weather::Day,
 };
 
@@ -193,7 +194,7 @@ fn climb_back(
 }
 
 pub(crate) fn drive(
-    (controls, feel, day): (Res<Controls>, Res<Feel>, Res<Day>),
+    (controls, feel, turbo, day): (Res<Controls>, Res<Feel>, Res<Turbo>, Res<Day>),
     time: Res<Time>,
     mut bikes: Query<Ridden, WithPhysics>,
     puddles: Query<&CollidingEntities, With<Puddle>>,
@@ -222,7 +223,8 @@ pub(crate) fn drive(
         let ride = match asked {
             Some(_) => Handling::OTHERS,
             None => {
-                feel.with(fitted.copied().unwrap_or_default(), day.weather()).with_braking(load)
+                let ride = feel.with(fitted.copied().unwrap_or_default(), day.weather());
+                turbo.push(ride.with_braking(load))
             }
         };
         let speed = match asked {

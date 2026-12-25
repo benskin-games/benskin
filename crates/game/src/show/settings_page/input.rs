@@ -27,7 +27,7 @@ use crate::{
     on_foot::{ChangeSeat, Steps},
     photo::{Album, PhotoAsk},
     settings::beside,
-    touch::OnButtons,
+    touch::{MOUSE, OnButtons},
 };
 
 /// What a press on this part of the screen does.
@@ -47,6 +47,8 @@ pub enum Press {
     HideButtons,
     /// Switches the headlamp on or off.
     Lamp,
+    /// Rides faster while it is held.
+    Turbo,
     /// Gets off the bike, or back on.
     ChangeSeat,
     /// Mends a small part of the bike.
@@ -259,13 +261,7 @@ pub(super) fn drive(
     let pads: Vec<_> = gamepads.iter().collect();
     let clicked = buttons.just_pressed(MouseButton::Left).then(|| window.cursor_position());
     let part_at = |at: Vec2| pressed_at(&page, &parts, window, at);
-    on_buttons.fingers.retain(|finger| touches.get_pressed(*finger).is_some());
-    let on_the_lamp = touches
-        .iter_just_pressed()
-        .filter(|touch| part_at(touch.position()) == Some(Press::Lamp))
-        .map(|touch| touch.id());
-    on_buttons.fingers.extend(on_the_lamp);
-    on_buttons.mouse = clicked.flatten().and_then(part_at) == Some(Press::Lamp);
+    hold(&mut on_buttons, &touches, &buttons, clicked.flatten(), part_at);
     let pointers = touches.iter_just_pressed().map(|touch| touch.position());
     let pressed = pointers.chain(clicked.flatten()).filter_map(|at| part_at(at).map(Ask::Press));
     // Only the desktop game has an album, and so the picture mode.
@@ -381,6 +377,37 @@ pub(super) fn drive(
             clock.pause();
         } else {
             clock.unpause();
+        }
+    }
+}
+
+/// Remembers what holds a button of the ride: the lamp or the turbo.
+fn hold(
+    on: &mut OnButtons,
+    touches: &Touches,
+    buttons: &ButtonInput<MouseButton>,
+    clicked: Option<Vec2>,
+    part_at: impl Fn(Vec2) -> Option<Press>,
+) {
+    let holds = |id| match id {
+        MOUSE => buttons.pressed(MouseButton::Left),
+        finger => touches.get_pressed(finger).is_some(),
+    };
+    on.fingers.retain(|finger| holds(*finger));
+    on.turbo = on.turbo.filter(|id| holds(*id));
+    on.mouse = false;
+    let landed = touches.iter_just_pressed().map(|touch| (touch.id(), touch.position()));
+    for (id, at) in landed.chain(clicked.map(|at| (MOUSE, at))) {
+        let part = part_at(at);
+        if !matches!(part, Some(Press::Lamp | Press::Turbo)) {
+            continue;
+        }
+        match id {
+            MOUSE => on.mouse = true,
+            finger => on.fingers.push(finger),
+        }
+        if part == Some(Press::Turbo) {
+            on.turbo = Some(id);
         }
     }
 }
