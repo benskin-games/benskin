@@ -4,11 +4,12 @@
 buildings, the holes and the edge of the world all come from this list and one seed. The same
 seed always gives the same map. `x` goes to the right and `z` goes back. The bike starts at 0, 0.
 
-## Seven quarters
+## The quarters
 
 The town is one map without any loading screen. Each quarter has its own kind of streets, as in a
 real town. The first three lie side by side, and `crates/sim/src/layout.rs` draws them. The four
-others stand around them, and `crates/sim/src/layout/outskirts.rs` draws those.
+others stand around them, and `crates/sim/src/layout/outskirts.rs` draws those. Seven newer ones fill the
+land between, each in its own file: see [the town plan](town-plan.md).
 
 | Quarter | Where | Its [ground](soils.md) | Its streets |
 |---|---|---|---|
@@ -154,6 +155,10 @@ heavy axis and the housing estate have their cables under the ground.
 A `Cable` keeps its length when an end moves. `hang` gives its points for any two ends, so the cable of a
 pole that fell comes down too.
 
+`crates/game/src/play/power.rs` numbers the poles and puts a solid part under each low wire, which only
+the player's bike meets. `crates/game/src/show/cables.rs` draws all cables as one mesh, so they cost one
+draw call. It follows the poles when they move, and hangs red and white rags on the low wires.
+
 ## Shortcuts
 
 `Map::first` ends with a search for ways between two streets that go straight between the houses. No
@@ -198,6 +203,19 @@ The ground around a bump is level, and a built one has asphalt around it. A bike
 90 cm on the rubber, because its tyres and springs round a short block off. `crates/game/src/play/bumps.rs`
 makes both, and `crates/game/src/show/bumps_view.rs` draws them.
 
+## Hills
+
+A `Hill` in `Map::hills` is round, with a middle, a radius and a height. It lifts the streets with
+their bumps and holes, the land between them, and whoever stands or rides there. The map has no hill yet.
+
+- It is steepest half way up: 1.5 times its height divided by its radius. No hill is steeper than
+  `Hill::STEEPEST`, which is 12%.
+- Uphill, a bike pulls harder in a lower gear, and wins back 60% of what the slope takes. So a tired
+  engine still starts there. The bumps of a road do not count as a hill.
+- A hill that reaches the edge of the ground, or any water, would leave a step there.
+- A building stands on the lowest corner of its lot, so the hill covers the foot of its upper side.
+  On a slope of 11%, that is up to 90 cm for a house 8 metres deep.
+
 ## Grass
 
 `crates/sim/src/verge.rs` says how thick the grass is at each place. No grass grows on a road, under a
@@ -234,7 +252,7 @@ with the same number. A `Lot` is the ground of a building, turned like its stree
 `x` or `z` with a street: ask `Street::locate`.
 
 - For the centre or the grid, add a line to `layout.rs`. For an outer quarter or the ring, add it to
-  `layout/outskirts.rs`.
+  `layout/outskirts.rs`. For one of the newer quarters, use its own file in `layout/quarters/`.
 - Give a street a made-up `name` once the team has chosen one: the large map writes it.
 - For another quarter, add a `Zone` with its `Layout`, its streets, its place and its landmark in
   `layout/outskirts.rs`. Two areas of open land must not overlap, or the edge between them is drawn
