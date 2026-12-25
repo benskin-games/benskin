@@ -2,7 +2,7 @@
 
 | Path | Holds | Depends on |
 |---|---|---|
-| `crates/sim` | Rules of encounters, the map with its streets, buildings and [kinds of earth](soils.md), the shape of the ground, how a bike rides, other moto-taxis and what their riders think of the driver, how fast the driver walks and runs, cars on the main roads, a touch between two bikes, what weight does in a [crash](crashes.md), what a hit does to a bench, people and animals who cross, animals at the puddles, potholes, puddles, goats, weather, client comfort, money, clients who flee, thieves who steal a parked bike, purchases, simulated days, the lines of the passengers, officers, bandits, runaway clients and other riders | No engine |
+| `crates/sim` | Rules of encounters, [the maps](town-plan.md#other-towns) and the gates between them, the map with its streets, buildings and [kinds of earth](soils.md), the shape of the ground, how a bike rides, other moto-taxis and what their riders think of the driver, how fast the driver walks and runs, cars on the main roads, a touch between two bikes, what weight does in a [crash](crashes.md), what a hit does to a bench, people and animals who cross, animals at the puddles, potholes, puddles, goats, weather, client comfort, money, clients who flee, thieves who steal a parked bike, purchases, simulated days, the lines of the passengers, officers, bandits, runaway clients and other riders | No engine |
 | `crates/game` | App, bike, clients who get on, pay or flee, the purse and the kiosk, broken parts, thieves who steal a parked bike and the chase after them, the counter of the repair shop, what the game keeps between two starts, police checks, other moto-taxis, cars that drive, people who work beside the street, people and animals who cross, models of animals, passengers and pedestrians that walk, wait, wave, ride and run, with the things they hold, models of the houses, stalls and trees, uneven ground, the asphalt, earth, cracks and paint that it shows, tufts of grass and stones beside the roads, the ground and the town around the bike, speed bumps of asphalt and of rubber, street with potholes, puddles and goats, the bank at the edge of the ground, wooden bench that breaks, stalls, tables and goods that fly apart, street lamps, power poles with their cables and the low wires that stop a bike, switch of the headlamp, bulbs of shops and stalls, the glow around them, model of the bike and how it moves, model of the driver on it, the driver who gets off and walks, or whom a crash throws off, light of each hour, light that the ground sends back, sky with a pale horizon, rain, splashes, spray and dust, the water that shines on a wet street and on puddles, cameras, picture mode, input, settings and their page, marks and hints for the thumbs, signs above the clients, texture limits of each tier, frame log | Bevy, Avian, `crates/sim`, `crates/streaming` |
 | `crates/game/assets` | The clean models with the other coats of the zebu, and `SOURCES.txt`: where each one comes from. `just` adds [the font](#the-settings-page) | `benskin-assets` |
 | `crates/streaming` | [Texture streaming](texture-streaming.md), and what is near the viewer. Knows nothing about Benskin | Bevy |
@@ -11,8 +11,9 @@
 | `crates/updater` | Desktop updates | Velopack |
 | `android/` | Hand-written Gradle project for the Android APK | Android SDK, NDK, Gradle |
 | `data/tariffs.toml` | Every price and duration | Nothing |
-| `web`, `Trunk.toml` | The page that hosts the browser version, its loading bar and messages, the privacy page, and how it is built | Trunk |
-| `scripts` | The checks of the size of each build and of the models' source file, the message when the browser game stops, the comparison of two bench reports, the budget check and the history of the nightly bench, the version, date and commit on its page, the length of the store texts, the test of a desktop update, the download of the font, the download of Blender for the daily build, and the Android build | Node, cargo-ndk, Gradle |
+| `site` | The public page with the downloads, and the privacy page | Nothing |
+| `web`, `Trunk.toml` | The page of [the browser version, which nobody publishes](budgets.md#no-browser-version), its loading bar and messages, and how it is built | Trunk |
+| `scripts` | The checks of the size of each build and of the models' source file, the message when the browser game stops, the comparison of two bench reports, [the memory of a running game](../how-to/track-memory.md), the budget check and the history of the nightly bench, the version, date and commit on its page, the length of the store texts, the test of a desktop update, the download of the font, the download of Blender for the daily build, and the Android build | Node, cargo-ndk, Gradle |
 | `docs/stores` | Drafts of the store texts, forms and image lists | Nothing |
 | `docs/decisions` | Architecture decisions | Nothing |
 
@@ -109,6 +110,7 @@ table that says which key or button does what is `crates/game/src/play/bindings.
 | E, or the upper button of a gamepad | Get off the bike once it has stopped, and get back on beside it |
 | R, or the left button of a gamepad | On foot beside the bike, [mend a small part](#repairs-at-the-roadside) |
 | G, or the right button of a gamepad | On foot beside the bike, [pay someone to look after it](#a-parked-bike-can-be-stolen) |
+| B, or the upper left button of a gamepad | At rest without a client: [end the day here](#the-end-of-the-day) |
 | N, only in `just demo` | Skip to the next change of weather |
 | H, only in `just demo` | Skip one hour, and go from the night back to the morning |
 | C, or right on the cross of a gamepad, or the button with a question mark | Open or close [the overview of the controls](#the-overview-of-the-controls) |
@@ -346,6 +348,26 @@ Nobody is hurt.
 The rule is in `crates/sim/src/theft.rs`, and the prices are in `data/tariffs.toml`. `just ride` shows what
 each habit costs.
 
+## The end of the day
+
+The driver can end the day at any place, at rest and without a client. The game then saves everything, and
+the next start goes on from there. When the time of the day is over, the same page opens as soon as nobody
+sits on the bike and no chase goes on. The page says how likely a theft is before the driver decides:
+
+| Where the bike sleeps | Price | Risk |
+|---|---|---|
+| At home, beside the row of rooms with the house sign on the map | Free, but the driver has to ride there | None |
+| Anywhere, with a guard for the night | A sum each night | None |
+| Beside colleagues at a stand of moto-taxis | Free | Low |
+| Where someone works under a lamp | Free | Real |
+| Any other place | Free | High |
+
+A padlock divides the risk by four. There is one chance for the whole night. If the bike is gone in the
+morning, the owner lends an old one, as after [a theft by day](#a-parked-bike-can-be-stolen).
+
+The rule is in `crates/sim/src/night.rs`. `play/theft/night.rs` applies it, and
+`show/settings_page/night.rs` shows the page. The price of the guard is in `data/tariffs.toml`.
+
 ## What the bike can carry
 
 | Thing | What the player sees | What it does |
@@ -571,7 +593,7 @@ on. Every client pays the same fare.
 The client is there within 15 m, and pays when the bike stops. A driver who rides more than 40 m
 past has to come back.
 
-The nine signs in `crates/game/assets/icons` are `icons/map-*.svg` of `benskin-assets`, drawn at 96
+The ten signs in `crates/game/assets/icons` are `icons/map-*.svg` of `benskin-assets`, drawn at 96
 by 96 pixels.
 `get-off.png` and `get-on.png` are the icons of the same names, at the same size.
 `money.png` is `icons/money.svg`, drawn at 64 by 64 pixels.

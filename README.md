@@ -16,6 +16,7 @@ just play
 - [Release a daily build](docs/how-to/release-a-daily-build.md) (how-to)
 - [Build and test for Android](docs/how-to/build-for-android.md) (how-to)
 - [Measure frame times](docs/how-to/measure-frame-times.md) (how-to)
+- [Track the memory of the running game](docs/how-to/track-memory.md) (how-to)
 - [Layout, features and controls](docs/reference/layout.md) (reference)
 - [Budgets: 60 frames per second and what it allows](docs/reference/budgets.md) (reference)
 - [Crashes: weights, the fall, and what follows](docs/reference/crashes.md) (reference)

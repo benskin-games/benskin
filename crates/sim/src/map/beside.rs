@@ -3,12 +3,13 @@
 use fastrand::Rng;
 
 use super::{
-    AROUND_A_STOP, Area, Building, BuildingKind, HALF_WIDTH, KIOSK, Life, Lot, MAIN_SETBACK, Map,
-    Object, ObjectKind, PASSAGE, PlaceKind, Street, StreetLamp, Vehicle, WORKSHOP,
-    building::GOODS_SIZE, holds, landmark, street::apart,
+    AROUND_A_STOP, Area, Building, BuildingKind, HALF_WIDTH, Life, Lot, MAIN_SETBACK, Map, Object,
+    ObjectKind, PASSAGE, PlaceKind, Street, StreetLamp, Vehicle, building::GOODS_SIZE, holds,
+    landmark, street::apart,
 };
 use crate::{
-    clutter::WASHING_LINE, relief::Relief, shortcut::Shortcut, signs, spots::ROOM, warnings, yards,
+    clutter::WASHING_LINE, layout, relief::Relief, shortcut::Shortcut, signs, spots::ROOM,
+    warnings, yards,
 };
 
 /// Where nothing fits, the next lot along a street is tried this much further.
@@ -94,6 +95,7 @@ impl Map {
         }
         yards::raise_the_monuments(&self.places, &mut buildings);
         landmark::raise(&self.places, &mut buildings);
+        landmark::raise_the_standing(self.region, &mut buildings);
         buildings.extend(self.shortcuts.iter().flat_map(Shortcut::buildings));
         buildings
     }
@@ -237,6 +239,11 @@ impl Map {
             };
             objects.extend(places.into_iter().find(has_room));
         }
+        for plant in layout::plants(self.region) {
+            if self.has_room(&plant, &buildings, &lamps, &objects) {
+                objects.push(plant);
+            }
+        }
         objects
     }
 
@@ -303,7 +310,7 @@ impl Map {
         }) && self.streets.iter().all(|street| !street.area(HALF_WIDTH).overlaps(area))
             && self.bumps.iter().all(|bump| !area.overlaps(bump.area(PASSAGE)))
             && crossings.iter().all(|it| !near_a_crossing.contains(it.0, it.1))
-            && [KIOSK, WORKSHOP].iter().all(|it| !area.overlaps(Area::around(*it, AROUND_A_STOP)))
+            && self.counters().all(|it| !area.overlaps(Area::around(it, AROUND_A_STOP)))
             && buildings.iter().all(leaves_a_way)
             && self.shortcuts.iter().all(|it| !it.free().overlaps(area))
             && lamps.iter().all(|it| !clear.contains(it.at.0, it.at.1))
@@ -330,9 +337,8 @@ impl Map {
             let sides = if is_close { HALF_WIDTH + 2.0 } else { street.setback() + room };
             !street.area(sides).contains(x, z)
         });
-        let leaves_the_stops = [KIOSK, WORKSHOP]
-            .iter()
-            .all(|it| Area::around(*it, AROUND_A_STOP).distance(x, z) > 1.0);
+        let leaves_the_stops =
+            self.counters().all(|it| Area::around(it, AROUND_A_STOP).distance(x, z) > 1.0);
         self.ground.iter().any(|ground| ground.grown(-room).contains(x, z))
             && off_the_streets
             && leaves_the_stops
@@ -383,7 +389,7 @@ impl Map {
             self.streets.iter().all(|street| !street.area(street.setback() - 0.1).overlaps(area));
         let passage = area.grown(PASSAGE);
         let leaves_the_stops =
-            [KIOSK, WORKSHOP].iter().all(|stop| !area.overlaps(Area::around(*stop, AROUND_A_STOP)));
+            self.counters().all(|stop| !area.overlaps(Area::around(stop, AROUND_A_STOP)));
         on_the_ground
             && off_the_streets
             && leaves_the_stops
