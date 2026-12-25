@@ -17,6 +17,7 @@ use crate::{
     ground::{Shape, Town},
     soil_look,
     view::Earth,
+    weeds::planted,
     wet::{Land, Wet},
     work,
 };
@@ -48,8 +49,6 @@ const SAND: Color = Color::srgb_u8(0xda, 0xb6, 0x8a);
 pub(crate) const GRASS: Color = Color::srgb_u8(0x3f, 0x7d, 0x3a);
 /// From one dash in the middle of a road to the next, in metres.
 const DASHES: f32 = 9.0;
-/// The thickest wild grass, as `ground.wesl` knows it too. What is over it is a lawn.
-const WILD: f32 = 0.8;
 /// How far from the middle of a road a texel still says where that middle is, in metres. A byte has
 /// few steps: with a longer reach, the line in the middle would have stairs.
 const BESIDE_THE_MIDDLE: f32 = 2.0;
@@ -194,11 +193,6 @@ fn texel(cover: Cover) -> [u8; 4] {
 fn road(cover: Cover) -> u8 {
     let stones = 0.75 + 0.25 * cover.paving;
     byte(if cover.paving > -1.0 { stones } else { cover.kept / 2.0 })
-}
-
-/// The grass of the shader: wild grass in the lower part, and a lawn above it.
-fn planted(verge: &Verge, x: f32, z: f32) -> f32 {
-    (verge.grass(x, z) * WILD).max(verge.tended(x, z))
 }
 
 /// The place in the lane, and the grass. The dashes are a turn of a circle, because the place along
