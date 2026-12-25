@@ -100,7 +100,7 @@ A weaker noise only makes them look. Animals do not ask what a noise means. Only
 | On the way home | Stands still for 0.7 s, then walks slowly and looks | Runs to the door |
 | Stall owner, after a crash | Throws her arms up | |
 | Other rider, car driver, after a crash or a skid | Goes at half speed for some seconds | |
-| Dog, goat or hen with a temper | A dog barks | Gives up the chase and runs away |
+| Dog, goat or hen beside a street | A dog barks | Gives up what it does and runs away |
 | Animal that drinks | Stops and leaves | Leaves |
 | Cat, duck, egret, donkey, camel | Stops and looks | Runs to its furthest place |
 | Goat on the road | Stands still for 0.7 s | Runs from the noise |

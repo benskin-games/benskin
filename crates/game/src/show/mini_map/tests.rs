@@ -1,13 +1,18 @@
 use self::paper::Look;
 
+use bevy::{ecs::system::RunSystemOnce, window::PrimaryWindow};
+
 use super::*;
 use super::{
-    drawing::{SMALL_ICON, View, inside, name_place, upright},
+    drawing::{SMALL_ICON, View, draw, inside, name_place, upright},
     window::small_map,
 };
 use crate::{
-    dashboard::{MapPlace, Size},
+    bike_motion::OnStand,
+    dashboard::{Dashboard, MapPlace, Size},
+    on_foot::OnFoot,
     parts::WORKSHOP,
+    settings_page::Page,
 };
 
 /// From the smallest phone to the largest one, held sideways, one held upright, a computer.
@@ -122,4 +127,43 @@ fn the_small_map_is_on_the_screen_at_every_place() {
             assert!(whole.contains(map.min) && whole.contains(map.max), "{place:?} {screen}");
         }
     }
+}
+
+/// Where the sign of the bike is on the small map, if it shows.
+fn sign_of_the_bike(world: &mut World, sign: Entity) -> Option<Vec2> {
+    world.run_system_once(draw).unwrap();
+    let place = world.get::<UiTransform>(sign).unwrap().translation;
+    let (Val::Px(x), Val::Px(y)) = (place.x, place.y) else { return None };
+    let shows = *world.get::<Visibility>(sign).unwrap() != Visibility::Hidden;
+    shows.then_some(Vec2::new(x, y))
+}
+
+#[test]
+fn the_bike_shows_only_while_it_waits_for_a_driver_on_foot() {
+    let mut world = World::new();
+    world.init_resource::<Page>();
+    world.init_resource::<Town>();
+    world.init_resource::<Found>();
+    world.init_resource::<Large>();
+    world.init_resource::<Assets<Paper>>();
+    world.insert_resource(Dashboard::default());
+    world.spawn((Window::default(), PrimaryWindow));
+    world.spawn(MaterialNode::<Paper>(Handle::default()));
+    let sign = world.spawn((Sign::Bike, UiTransform::default(), Visibility::Hidden)).id();
+    let bike = world.spawn((Bike, Transform::default())).id();
+    assert_eq!(sign_of_the_bike(&mut world, sign), None, "he rides it");
+
+    world.entity_mut(bike).insert(OnStand);
+    let walker = world.spawn((OnFoot { view: 0.0 }, Transform::from_xyz(0.0, 0.0, 20.0))).id();
+    let near = sign_of_the_bike(&mut world, sign).unwrap();
+    assert!(near.x.abs() < 1e-3 && near.y < 0.0, "ahead of him: {near}");
+
+    world.entity_mut(walker).insert(Transform::from_xyz(0.0, 0.0, 900.0));
+    let far = sign_of_the_bike(&mut world, sign).unwrap();
+    assert!(far.y < near.y, "at the edge: {far}");
+
+    // What a thief who rides off leaves: the driver sits on another bike, and nothing is parked.
+    world.despawn(walker);
+    world.entity_mut(bike).remove::<OnStand>();
+    assert_eq!(sign_of_the_bike(&mut world, sign), None, "a stolen bike");
 }
