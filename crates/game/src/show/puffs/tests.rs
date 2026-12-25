@@ -68,6 +68,7 @@ fn a_bike_smokes_from_the_second_broken_part_and_more_with_each_one() {
     assert_eq!((smoke_of(Broken::default()), smoke_of(one)), (0.0, 0.0));
     assert!(0.0 < smoke_of(two) && smoke_of(two) < smoke_of(Broken::ALL));
     assert_eq!(smoke_of(Broken::ALL), 1.0);
+    assert!(smoke_of(two) < smoke_of(Broken::default().with(Part::Engine)));
 }
 
 #[test]

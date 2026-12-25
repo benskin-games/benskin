@@ -66,6 +66,14 @@ impl Handling {
         Self { grip: self.grip * share, ..self }
     }
 
+    /// The same bike that gains speed with only this share of its pull.
+    #[must_use]
+    pub fn with_pickup(self, share: f32) -> Self {
+        let [acceleration, last_acceleration] =
+            [self.acceleration, self.last_acceleration].map(|pull| pull * share);
+        Self { acceleration, last_acceleration, ..self }
+    }
+
     /// The same bike with only this share of its braking.
     #[must_use]
     pub fn with_braking(self, share: f32) -> Self {
