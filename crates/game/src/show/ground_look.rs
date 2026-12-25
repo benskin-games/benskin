@@ -310,7 +310,7 @@ mod tests {
             let at = (((z - from.y) * size.x + (x - from.x)) * 4.0) as usize;
             let cover = shape.cover(x, z);
             assert_eq!(bytes(&image)[at..at + 4], texel(cover), "at {x}, {z}");
-            let lane = lane(cover, verge.grass(x, z));
+            let lane = lane(cover, crate::weeds::planted(&verge, x, z));
             assert_eq!(bytes(&image)[lanes + at..lanes + at + 4], lane, "at {x}, {z}");
         }
     }

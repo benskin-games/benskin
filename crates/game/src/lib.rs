@@ -32,15 +32,18 @@ pub use play::games;
 pub use play::seeds;
 
 // The modules that moved keep their names here.
+pub use play::bystanders;
 pub use play::floored;
+pub use play::kick;
 pub use play::{
-    bike, bindings, bumps, busy, cars, chase, client, crossing, daylight, edge, fallen_poles,
-    ground, hazard, headlamp, knock, look, noise, on_foot, onlookers, parts, pieces, police, power,
-    reaction, rides, rivals, runaway, second_client, soak, speech, stir, strangers, street, theft,
-    touch, travel, watering, weather,
+    bike, bindings, bumps, busy, cars, chase, client, crossing, daylight, deep_water, edge,
+    fallen_poles, ground, hazard, headlamp, knock, look, noise, on_foot, onlookers, parts, pieces,
+    police, power, reaction, rides, rivals, runaway, second_client, soak, speech, stir, strangers,
+    street, theft, touch, travel, watering, weather,
 };
 pub(crate) use play::{footing, standing, work};
 pub use show::floored_view;
+pub use show::kick_view;
 pub use show::{
     air_wave, beyond, bike_joined, bike_view, bumps_view, cables, camera, cars_view, chase_view,
     coats, counter_page, crossing_view, cut, dashboard, driver_view, finish, first_start,
@@ -51,14 +54,15 @@ pub use show::{
     street_people, textures, theft_view, thrown, town_detail, town_look, town_view, travel_view,
     view, walking, watering_view, weeds, yards_view,
 };
-pub use show::{bike_mirrors, bike_plate, pitch_view};
 pub(crate) use show::{
-    bounce, dome, flora, glow, ground_look, ground_photos, horizon, mirror, mirror_copies, patch,
-    photos, round, shade, shore, smooth, soil_look, soup, tumble, ui, vehicle_look, wall_photos,
-    water, waves, wet,
+    banks_view, bounce, dome, flora, glow, ground_look, ground_photos, horizon, mirror,
+    mirror_copies, open_water, patch, photos, round, shade, shore, smooth, soil_look, soup, tumble,
+    ui, vehicle_look, wall_photos, water, waves, wet,
 };
+pub use show::{bike_mirrors, bike_plate, pitch_view};
 
 pub(crate) use show::lamp_post;
+pub(crate) use show::ministry_look;
 
 pub use play::turbo;
 pub use show::groves_view;
@@ -110,11 +114,12 @@ impl Plugin for SimulationPlugin {
         ))
         .add_plugins((
             on_foot::OnFootPlugin,
-            busy::BusyPlugin,
+            (busy::BusyPlugin, deep_water::DeepWaterPlugin),
             strangers::StrangersPlugin,
             fallen_poles::FallenPolesPlugin,
             turbo::TurboPlugin,
             play::groves::GrovesPlugin,
+            kick::KickPlugin,
         ));
         play::one_thread::run_fixed_step_on_one_thread(app);
     }
@@ -139,6 +144,7 @@ pub fn add_game_plugins(app: &mut App, store: impl ports::TextStore) {
         ),
         textures::ModelTexturesPlugin,
         (on_foot_view::OnFootViewPlugin, thrown::ThrownPlugin, floored_view::FlooredViewPlugin),
+        kick_view::KickViewPlugin,
         // One call takes 15 plugins at most.
         (
             (runaway_view::RunawayViewPlugin, cut::CutPlugin),

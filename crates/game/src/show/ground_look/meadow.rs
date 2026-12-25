@@ -8,7 +8,10 @@ use benskin_sim::{
 use bevy::prelude::*;
 
 use super::texels::{lane, texel};
-use crate::edge::{goes_on, line};
+use crate::{
+    edge::{goes_on, line},
+    weeds::planted,
+};
 
 /// How thick the grass is on that land.
 const THICK: f32 = 0.8;
@@ -66,6 +69,6 @@ impl Grass {
             at.distance(from + ahead * share)
         });
         let share = ((BANK.0 - away.fold(f32::MAX, f32::min)) / (BANK.0 - BANK.1)).clamp(0.0, 1.0);
-        self.verge.grass(x, z).max(THICK * share)
+        planted(&self.verge, x, z).max(THICK * share)
     }
 }

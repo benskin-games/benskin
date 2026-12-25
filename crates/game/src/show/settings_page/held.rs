@@ -5,7 +5,7 @@ use bevy::{input::touch::Touches, prelude::*};
 use super::Press;
 use crate::touch::{MOUSE, OnButtons};
 
-/// Remembers what holds a button of the ride: the lamp or the turbo.
+/// Remembers what holds a button of the ride: the lamp, the turbo or a kick.
 pub(super) fn hold(
     on: &mut OnButtons,
     touches: &Touches,
@@ -23,7 +23,7 @@ pub(super) fn hold(
     let landed = touches.iter_just_pressed().map(|touch| (touch.id(), touch.position()));
     for (id, at) in landed.chain(clicked.map(|at| (MOUSE, at))) {
         let part = part_at(at);
-        if !matches!(part, Some(Press::Lamp | Press::Turbo)) {
+        if !matches!(part, Some(Press::Lamp | Press::Turbo | Press::Kick)) {
             continue;
         }
         match id {

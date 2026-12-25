@@ -8,6 +8,7 @@ use super::{Block, Plan, UP};
 mod cattle;
 mod homes;
 mod landmarks;
+mod ministries;
 
 /// How high the thin posts of a veranda reach, in metres.
 pub(super) const POST: f32 = 2.6;
@@ -34,7 +35,9 @@ pub(super) fn of(kind: BuildingKind, variant: u8) -> Option<&'static Plan> {
         BuildingKind::ChiefHall => Some(&CHIEF_HALL),
         BuildingKind::MarketShed => Some(&MARKET_SHED),
         BuildingKind::StadiumStand => Some(&STADIUM_STAND),
-        _ => landmarks::of(kind).or_else(|| cattle::of(kind)),
+        _ => landmarks::of(kind)
+            .or_else(|| cattle::of(kind))
+            .or_else(|| ministries::of(kind, variant)),
     }
 }
 

@@ -17,6 +17,7 @@ use crate::{
     client::{self, Client},
     footing::Footing,
     ground::Shape,
+    kick::Kicks,
     knock::Knocked,
     look::Look,
     stir::Wades,
@@ -199,12 +200,14 @@ fn change_seat(
     }
 }
 
+/// Whether his hands or his feet do something else.
+type AnyBusy = (Has<Busy>, Has<Kicks>);
 type Walks = (
     &'static mut OnFoot,
     &'static mut Transform,
     &'static mut LinearVelocity,
     &'static mut Wades,
-    Has<Busy>,
+    AnyBusy,
 );
 
 pub(crate) fn walk(
@@ -214,8 +217,8 @@ pub(crate) fn walk(
     walker: Option<Single<Walks>>,
 ) {
     let Some(walker) = walker else { return };
-    let (mut driver, mut place, mut velocity, mut wades, busy) = walker.into_inner();
-    let push = if busy { Push::default() } else { steps.0 };
+    let (mut driver, mut place, mut velocity, mut wades, (works, kicks)) = walker.into_inner();
+    let push = if works || kicks { Push::default() } else { steps.0 };
     let seconds = time.delta_secs();
     let view = push.turns(driver.view, seconds);
     if view != driver.view {

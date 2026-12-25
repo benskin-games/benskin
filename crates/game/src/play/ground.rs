@@ -22,8 +22,10 @@ use crate::{
     work::Work,
 };
 
+mod banks;
 mod grid;
 
+pub use banks::{Banks, Span};
 use grid::main_columns;
 pub use grid::{
     Grid, ROWS, SIDE_CELLS, WITH_A_STREET, columns, even, smooth_grid, stretches, yards, yards_grid,
@@ -198,7 +200,7 @@ impl Plugin for GroundPlugin {
     fn build(&self, app: &mut App) {
         app.init_resource::<Shape>()
             .init_resource::<Town>()
-            .on_each_map(MapStage::Now, || spawn.in_set(crate::Builds::Ground))
+            .on_each_map(MapStage::Now, || (spawn, banks::spawn).in_set(crate::Builds::Ground))
             .on_each_map(MapStage::After, || load_around_the_bike)
             .add_systems(FixedUpdate, load_around_the_bike.before(bike::drive));
     }

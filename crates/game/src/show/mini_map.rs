@@ -39,6 +39,7 @@ mod large;
 mod paper;
 
 mod signs;
+mod waters;
 
 /// A driver who stops this near a shop, a bar or a bank was there, in metres.
 const AT_THE_DOOR: f32 = 12.0;

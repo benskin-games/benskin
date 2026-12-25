@@ -15,6 +15,7 @@ use super::{
     far::{FromAfar, NextFar, Region, join, spawn},
     mipmaps::Shrinking,
     parts::{BEFORE, Models},
+    pictures::Pictures,
 };
 use crate::{
     finish::{Finished, ROUND, TownPaint},
@@ -124,7 +125,7 @@ pub(super) fn read(
     assets: Res<AssetServer>,
     files: Res<Files>,
     models_of: Models,
-    images: Res<Assets<Image>>,
+    (images, mut pictures): (Res<Assets<Image>>, ResMut<Pictures>),
     (town, shape): (Res<Town>, Res<Shape>),
 ) {
     let is_settled = |file: &Handle<Gltf>| {
@@ -149,7 +150,10 @@ pub(super) fn read(
         let file = &files.0[whole];
         let all = |file| Some(models_of.join(file, |_| true)?.transformed_by(look.turned()));
         let opened = all(file).zip(all(&files.0[light]));
-        if let Some((meshes, paint)) = opened.zip(models_of.paint_of(file)) {
+        let paint = models_of
+            .paint_of(file)
+            .or_else(|| Some(pictures.paint(models_of.named(file)?, &images)));
+        if let Some((meshes, paint)) = opened.zip(paint) {
             let rolling = models_of.rolling(file, BEFORE[0]);
             textured.insert(look, Textured { meshes: meshes.into(), paint, rolling });
         } else {
@@ -198,7 +202,8 @@ fn make_looks(
         let finished = |copy| soup_of(look, &models, copy).finished();
         let whole = finished(Copy::Light);
         let full = super::copies::has_more(look).then(|| soup_of(look, &models, Copy::Whole));
-        let patch = whole.patch();
+        // A bridge hangs over the water, and its patch would lie on its road.
+        let patch = if matches!(look, Look::Bridge(_)) { None } else { whole.patch() };
         let [most, most_far] = look.most_from_afar();
         let mut far = boxed(&look.frame(), whole.color());
         if look.textured().is_some() {

@@ -6,6 +6,7 @@ use crate::{
     map::{Area, Hill, Life, Lot, Map, Place, SpeedBump, Street, Zone},
     region::{Gate, Region, RegionKind},
     shortcut,
+    water::Waters,
 };
 
 mod first_road;
@@ -58,6 +59,7 @@ pub(crate) fn map(region: Region, seed: u32) -> Option<Map> {
         lit: plan.lit,
         bumps: plan.bumps,
         shortcuts: Vec::new(),
+        waters: Waters::default(),
         gates: plan.gates,
         kiosk: plan.kiosk,
         workshop: plan.workshop,
