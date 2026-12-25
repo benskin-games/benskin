@@ -127,6 +127,23 @@ Nothing sinks into the ground, hangs in the air or goes through something else. 
 The test allows 10 cm between a foot and the ground, because the ground has bumps that a table cannot
 follow. Plants are free: roots go into the earth, and leaves reach over fences.
 
+## What is solid
+
+A rider stops at what the player sees, and at nothing else. Whoever sees a way into a yard, under a
+roof or between two pillars can take it, on the bike and on foot.
+
+`crates/game/src/town/solids/plans.rs` lists the walls, posts, floors and things of each building. The
+numbers are metres in the model. A building without a plan is one solid box. Two tests of the town
+compare each plan with its model:
+
+| Test | It fails when |
+|---|---|
+| Nothing stops a rider in the air | A rider stops more than 60 cm from anything they see |
+| Nobody rides through things | Something they see is more than 35 cm from anything solid |
+
+Tables and goods of traders have no plan: a bike breaks them. The edge of a floor is a gentle slope,
+because a steep one stops a slow bike.
+
 ## The test scene
 
 `just showroom` photographs every model on one stage, and writes the pictures to `target/showroom`.

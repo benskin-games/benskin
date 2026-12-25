@@ -16,6 +16,7 @@ use crate::{
     client::Client,
     ground::{Ground, Shape},
     purse,
+    town::solids,
 };
 
 /// Size of the workshop, in metres.
@@ -83,12 +84,11 @@ impl Plugin for PartsPlugin {
 
 fn build_the_workshop(mut commands: Commands, shape: Res<Shape>) {
     let Vec2 { x, y: z } = WORKSHOP;
-    let solid = Collider::cuboid(WORKSHOP_SIZE.x, WORKSHOP_SIZE.y, WORKSHOP_SIZE.z);
     commands.spawn((
         Name::new("Workshop"),
         Workshop,
         RigidBody::Static,
-        Collider::compound(vec![(Vec3::NEG_X * WORKSHOP_BEHIND, Quat::IDENTITY, solid)]),
+        Collider::compound(solids::workshop()),
         Transform::from_xyz(x, shape.0.height(x, z) + WORKSHOP_SIZE.y / 2.0, z),
         Visibility::default(),
     ));
