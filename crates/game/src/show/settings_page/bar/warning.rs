@@ -1,11 +1,8 @@
-//! What a drunk rider reads on the road: that he is drunk, and why the police fined him.
+//! Why the police fined a drunk rider, for some seconds after the fine.
 
-use benskin_sim::{drink::Drunk, story::Language};
 use bevy::prelude::*;
 
-use super::state;
 use crate::{
-    drunk::HowDrunk,
     police::Checked,
     settings::Spoken,
     settings_page::{Page, TEXT_FONT, in_language, riding},
@@ -43,28 +40,16 @@ pub(super) fn build(mut commands: Commands, assets: Res<AssetServer>) {
     };
     let words = (Warning, Text::default(), font, TextColor(CREAM));
     commands.spawn((
-        Name::new("Drunk"),
+        Name::new("Why he was fined"),
         row,
         Visibility::Hidden,
         children![(plate, BackgroundColor(CHARCOAL.with_alpha(PLATE)), children![words])],
     ));
 }
 
-/// What the rider reads now, or `None` when he is sober.
-fn words(language: Language, drunk: Drunk, was_fined: bool) -> Option<&'static str> {
-    let (french, english) = if was_fined {
-        ("Amende\u{a0}: la police a senti l’alcool", "Fined: the police smelt the alcohol")
-    } else if drunk.is_sober() {
-        return None;
-    } else {
-        state(drunk)
-    };
-    Some(in_language(language, french, english))
-}
-
 pub(super) fn warn(
     time: Res<Time>,
-    (page, spoken, drunk): (Option<Res<Page>>, Res<Spoken>, Res<HowDrunk>),
+    (page, spoken): (Option<Res<Page>>, Res<Spoken>),
     mut checked: MessageReader<Checked>,
     mut fined: Local<f32>,
     text: Single<(Entity, &mut Text), With<Warning>>,
@@ -76,26 +61,14 @@ pub(super) fn warn(
         *fined = FINED_FOR;
     }
     let (text, mut shown) = text.into_inner();
-    let now = words(spoken.0, drunk.0, *fined > 0.0).filter(|_| riding(page));
+    let shows = *fined > 0.0 && riding(page);
     if let Ok(mut look) = looks.get_mut(parents.root_ancestor(text)) {
-        look.set_if_neq(if now.is_some() { Visibility::Inherited } else { Visibility::Hidden });
+        look.set_if_neq(if shows { Visibility::Inherited } else { Visibility::Hidden });
     }
-    if let Some(now) = now.filter(|now| shown.0 != *now) {
-        now.clone_into(&mut shown.0);
-    }
-}
-
-#[cfg(test)]
-mod tests {
-    use super::*;
-
-    #[test]
-    fn only_a_sober_rider_reads_nothing() {
-        assert_eq!(words(Language::Fr, Drunk::SOBER, false), None);
-        assert!(words(Language::Fr, Drunk::after(0.5), false).is_some());
-        assert_ne!(
-            words(Language::En, Drunk::after(3.0), true),
-            words(Language::En, Drunk::after(3.0), false)
-        );
+    let (french, english) =
+        ("Amende\u{a0}: la police a senti l’alcool", "Fined: the police smelt the alcohol");
+    let words = in_language(spoken.0, french, english);
+    if shown.0 != words {
+        words.clone_into(&mut shown.0);
     }
 }

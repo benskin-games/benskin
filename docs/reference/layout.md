@@ -297,7 +297,7 @@ Alcohol gives nothing back. This is all it does:
 
 - [The bike answers late](#a-slow-driver).
 - The police stop him more often, smell it and fine him, and he gets away from them less often.
-- The picture sways, and a line on the screen says that he is drunk.
+- The picture sways. After a fine, a line on the screen says that the police smelt the alcohol.
 - The landlady serves no alcohol to a man who is too drunk.
 
 It goes away with time, and with a night of sleep. The juice costs money and time, and changes nothing else.
