@@ -37,7 +37,7 @@ pub(super) enum Row {
 }
 
 impl Row {
-    pub(super) const ALL: [Self; 21] = [
+    pub(super) const ALL: [Self; 22] = [
         Self::Camera,
         Self::Picture,
         Self::Fullscreen,
@@ -47,6 +47,7 @@ impl Row {
         Self::Language,
         Self::Dashboard(Item::Map),
         Self::Dashboard(Item::MapPlace),
+        Self::Dashboard(Item::Bike),
         Self::Dashboard(Item::Money),
         Self::Dashboard(Item::MoneySize),
         Self::Dashboard(Item::MoneyPlace),
