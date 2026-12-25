@@ -11,7 +11,7 @@ shows it. A phone lets it go when they are far from the last one. In the far tow
 in for the models that are not there yet. See [the reference](../reference/loading.md).
 
 The game loaded every model before the ride. Seven more quarters, two more towns and a forest village are
-on their way, and a phone with 4 GB of RAM has 800 MB for the game.
+on their way. A phone with 4 GB of RAM has 800 MB for the game.
 
 ## Considered Options
 
