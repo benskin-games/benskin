@@ -9,7 +9,7 @@ use super::{
     holds, landmark,
     street::{MAIN_SETBACK, apart},
 };
-use crate::{warnings, yards};
+use crate::{signs, spots::ROOM, warnings, yards};
 
 /// Where nothing fits, the next lot along a street is tried this much further.
 const NEXT_TRY: f32 = 2.0;
@@ -27,6 +27,8 @@ const POLE_TRIES: [f32; 5] = [0.0, 5.0, -5.0, 10.0, -10.0];
 const BEHIND_GOODS: f32 = 3.0;
 /// No pole of a street stands closer than this to a crossing.
 const POLE_FREE: f32 = 14.0;
+/// Nor does a painted sign stand closer than this to one.
+const SIGN_FREE: f32 = 8.0;
 /// The way that stays free between a vehicle and a house, and between it and a pole, in metres.
 const BESIDE_A_VEHICLE: (f32, f32) = (1.2, 0.3);
 /// Whatever stands beside a street is closer to it than this, in metres, with all that could be in
@@ -198,6 +200,17 @@ impl Map {
             {
                 objects.push(object);
             }
+        }
+        for places in signs::wanted(&self.streets, &buildings) {
+            let has_room = |it: &Object| {
+                crossings.iter().all(|at| apart(*at, it.at) >= SIGN_FREE)
+                    && self
+                        .streets
+                        .iter()
+                        .all(|street| !street.area(ROOM).contains(it.at.0, it.at.1))
+                    && self.has_room(it, &buildings, &lamps, &objects)
+            };
+            objects.extend(places.into_iter().find(has_room));
         }
         objects
     }

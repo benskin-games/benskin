@@ -101,7 +101,7 @@ type NewOf<'w, 's, Kind> = Query<'w, 's, (Entity, &'static Kind), New<Kind>>;
 fn name_the_looks(
     mut commands: Commands,
     buildings: Query<(Entity, &Built, &Edition), New<Built>>,
-    objects: Query<(Entity, &Placed), New<Placed>>,
+    objects: Query<(Entity, &Placed, &Transform), New<Placed>>,
     (parked, cars): (NewOf<Parked>, NewOf<Car>),
     lamps: Query<Entity, New<StreetLamp>>,
     kiosks: Query<Entity, New<Kiosk>>,
@@ -109,7 +109,9 @@ fn name_the_looks(
 ) {
     let buildings = buildings.iter().map(|(it, kind, edition)| (it, Look::of(kind.0, edition.0)));
     let looks = buildings
-        .chain(objects.iter().map(|(it, kind)| (it, Look::Object(kind.0))))
+        .chain(
+            objects.iter().map(|(it, kind, at)| (it, Look::of_object(kind.0, at.translation.xz()))),
+        )
         .chain(parked.iter().map(|(it, kind)| (it, Look::Vehicle(kind.0))))
         .chain(cars.iter().map(|(it, car)| (it, Look::Vehicle(car.kind()))))
         .chain(lamps.iter().map(|it| (it, Look::Lamp)))
@@ -159,7 +161,8 @@ fn dress(
 ) {
     let level = quality::now(choice);
     let grade = Grade::of(level, *asked);
-    for (entity, &look, drives) in &waiting {
+    for (entity, look, drives) in &waiting {
+        let look = look.on(level);
         let Some(meshes) = looks.meshes.get(&look) else { continue };
         // The kiosk and the workshop are not on the list of what stands on the map.
         let is_joined =
@@ -275,7 +278,17 @@ fn follow_the_tier(
     }
     for (detail, thing, mut shown, mut mesh) in &mut details {
         if let Ok((&look, drives)) = looks.get(thing.parent()) {
+            let is_tree = matches!(look, Look::Tree(_));
+            let look = look.on(level);
             *shown = range(look, detail.0, level, drives);
+            if is_tree
+                && let Some((plain, _)) = &made
+                && let Some(right) =
+                    plain.meshes.get(&look).and_then(|it| it.get(usize::from(detail.0)))
+            {
+                // Another level may show another tree.
+                mesh.set_if_neq(Mesh3d(right.clone()));
+            }
             // A car that drives has wheels of its own, and no better copy.
             if detail.0 == 0
                 && !drives
