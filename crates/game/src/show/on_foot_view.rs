@@ -6,8 +6,8 @@ use bevy::prelude::*;
 
 use crate::{
     bike::Bike,
-    bike_view::Driver,
     busy::{self, Busy, Work},
+    knock::Knocked,
     on_foot::{self, OnFoot, Seat},
     parts::Damage,
     settings_page::{Page, Press, riding},
@@ -38,7 +38,7 @@ pub struct OnFootViewPlugin;
 
 impl Plugin for OnFootViewPlugin {
     fn build(&self, app: &mut App) {
-        app.add_systems(Update, (dress, leave_the_seat, show_the_work));
+        app.add_systems(Update, (dress, show_the_work));
     }
 }
 
@@ -69,17 +69,6 @@ fn dress(
             ));
             body.spawn((Model::Driver, feet.with_rotation(Model::Driver.ahead())));
         });
-    }
-}
-
-/// Nobody sits on the bike while he walks.
-fn leave_the_seat(
-    walkers: Query<(), With<OnFoot>>,
-    mut drivers: Query<&mut Visibility, With<Driver>>,
-) {
-    let look = if walkers.is_empty() { Visibility::Inherited } else { Visibility::Hidden };
-    for mut driver in &mut drivers {
-        driver.set_if_neq(look);
     }
 }
 
@@ -159,14 +148,14 @@ type Off = (&'static Transform, Has<Busy>);
 
 fn show_the_buttons(
     page: Option<Res<Page>>,
-    bike: Single<(&Transform, &LinearVelocity, &Damage), With<Bike>>,
+    bike: Single<(&Transform, &LinearVelocity, &Damage, Has<Knocked>), With<Bike>>,
     walker: Option<Single<Off, With<OnFoot>>>,
     mut buttons: Query<(&Press, &mut Visibility)>,
     mut signs: Query<(&Sign, &mut Visibility), Without<Press>>,
 ) {
-    let (place, velocity, damage) = *bike;
+    let (place, velocity, damage, is_knocked) = *bike;
     let (walker, is_busy) = walker.map_or((None, false), |it| (Some(it.0), it.1));
-    let free = riding(page) && !is_busy;
+    let free = riding(page) && !is_busy && !is_knocked;
     let seat = on_foot::offer(place, velocity.length(), walker).filter(|_| free);
     let part = walker.and_then(|walker| busy::offer(place, walker, damage.0)).filter(|_| free);
     let seen = |yes| if yes { Visibility::Inherited } else { Visibility::Hidden };

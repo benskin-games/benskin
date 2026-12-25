@@ -141,6 +141,39 @@ fn a_bent_wheel_pulls_and_a_bent_mudguard_slows_the_bike() {
     assert!(both.x > 1.0 && slow < 0.9 * fast, "{both} at {slow} m/s");
 }
 
+/// How far the bike gets in a second of full throttle from a stop, with this damage, in metres.
+fn after_a_second(broken: Broken, tariffs: &Tariffs) -> f32 {
+    let mut app = new_app(broken, tariffs.clone());
+    let start = place(&mut app);
+    hold(&mut app, FULL, 60);
+    place(&mut app).distance(start)
+}
+
+#[test]
+fn a_tired_engine_and_a_worn_chain_make_the_start_slower() {
+    let tariffs = &Tariffs::shipped().unwrap();
+    let whole = after_a_second(Broken::default(), tariffs);
+    for part in [Part::Engine, Part::Chain] {
+        let slow = after_a_second(Broken::default().with(part), tariffs);
+        assert!(slow > 0.0 && slow < 0.9 * whole, "{part:?}: {slow} m, not {whole}");
+    }
+}
+
+#[test]
+fn poor_brakes_need_more_room() {
+    let tariffs = &Tariffs::shipped().unwrap();
+    let room = |broken| {
+        let mut app = new_app(broken, tariffs.clone());
+        hold(&mut app, FULL, 120);
+        let start = place(&mut app);
+        // Not longer, or the bike starts to go back.
+        hold(&mut app, Controls { throttle: -1.0, steer: 0.0 }, 60);
+        place(&mut app).distance(start)
+    };
+    let (whole, poor) = (room(Broken::default()), room(Broken::default().with(Part::Brakes)));
+    assert!(poor > 1.2 * whole, "{poor} m, not {whole}");
+}
+
 #[test]
 fn the_night_repairs_the_bike_and_the_driver_pays() {
     let mut tariffs = Tariffs::shipped().unwrap();

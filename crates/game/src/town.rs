@@ -4,6 +4,7 @@
 use avian3d::prelude::*;
 use benskin_sim::{
     breakage::{gives_way, is_loose},
+    clutter::{Clutter, Kept, clutter},
     crash::Obstacle,
     map::{Building, BuildingKind, Lot, Object, ObjectKind, Pit, StreetLamp, Vehicle, VehicleKind},
 };
@@ -16,6 +17,7 @@ use crate::{
     lamps,
     on_foot::Player,
     parts::Obstructs,
+    quality::{self, QualityChoice},
     street,
     wares::{self, CONE},
     weather::{self, DaysBefore, Water, Wetness},
@@ -27,6 +29,8 @@ const HERE: Band = Band { enter: 400.0, leave: 440.0 };
 const HOLES_HERE: Band = Band { enter: 150.0, leave: 180.0 };
 /// How far trees, poles and goods exist: they are smaller than a house.
 const SMALL_HERE: Band = Band { enter: 220.0, leave: 250.0 };
+/// How far what people keep beside their houses exists.
+const KEPT_HERE: Band = Band { enter: 90.0, leave: 100.0 };
 /// How deep the solid part of a building goes into the ground, which goes up and down by less than
 /// that.
 const FOOT: f32 = 0.5;
@@ -53,6 +57,11 @@ pub struct Placed(pub ObjectKind);
 #[derive(Component)]
 pub struct Parked(pub VehicleKind);
 
+/// What people keep beside their house. Its origin is on the ground in its middle, and its front
+/// looks towards `+z`. The light levels leave it out, so nobody hits what they cannot see.
+#[derive(Component)]
+pub struct Beside(pub Clutter);
+
 /// Something that may stand on the map.
 enum Thing {
     Building(Building),
@@ -60,6 +69,7 @@ enum Thing {
     Vehicle(Vehicle),
     Lamp(StreetLamp),
     Hole(Pit),
+    Kept(Kept),
 }
 
 impl Thing {
@@ -67,6 +77,7 @@ impl Thing {
     fn band(&self) -> Band {
         match self {
             Self::Hole(_) => HOLES_HERE,
+            Self::Kept(_) => KEPT_HERE,
             Self::Object(_) | Self::Vehicle(_) => SMALL_HERE,
             Self::Building(it) if it.height < 2.0 => SMALL_HERE,
             Self::Building(_) | Self::Lamp(_) => HERE,
@@ -146,7 +157,11 @@ fn list(town: Res<Town>, mut things: ResMut<Things>) {
         let (x, z) = pit.at;
         (Vec2::new(x, z), Thing::Hole(pit), None)
     });
-    things.all = buildings.chain(lamps).chain(objects).chain(vehicles).chain(holes).collect();
+    let kept = clutter(&town.0)
+        .into_iter()
+        .map(|it| (Vec2::from(it.area.middle()), Thing::Kept(it), None));
+    let all = buildings.chain(lamps).chain(objects).chain(vehicles).chain(holes).chain(kept);
+    things.all = all.collect();
 }
 
 fn appear(
@@ -154,14 +169,17 @@ fn appear(
     mut things: ResMut<Things>,
     (shape, town): (Res<Shape>, Res<Town>),
     wetness: Res<Wetness>,
+    choice: Option<Res<QualityChoice>>,
     player: Player,
     mut started: Local<bool>,
 ) {
     let player = player.place().translation.xz();
+    let is_light = quality::now(choice).is_light();
     let mut left = if *started { AT_ONCE } else { usize::MAX };
     *started = true;
     for (at, thing, entity) in &mut things.all {
-        let near = thing.band().is_near(entity.is_some(), at.distance(player));
+        let near = thing.band().is_near(entity.is_some(), at.distance(player))
+            && !(is_light && matches!(thing, Thing::Kept(_)));
         match *entity {
             Some(old) if !near => {
                 commands.entity(old).despawn();
@@ -263,6 +281,21 @@ fn spawn(
                     place_of(area, *towards, shape),
                 ))
                 .id()
+        }
+        Thing::Kept(Kept { kind, area, towards }) => {
+            let (width, depth, height) = kind.size();
+            let place = place_of(area, *towards, shape);
+            let mut kept = commands.spawn((Name::new("Clutter"), Beside(*kind), Streamed, place));
+            if kind.is_solid() {
+                let solid = Collider::cuboid(width, height + FOOT, depth);
+                let middle = Vec3::Y * (height - FOOT) / 2.0;
+                kept.insert((
+                    Obstructs(Obstacle::Wood),
+                    RigidBody::Static,
+                    Collider::compound(vec![(middle, Quat::IDENTITY, solid)]),
+                ));
+            }
+            kept.id()
         }
         Thing::Lamp(lamp) => commands.spawn((lamps::street_lamp(lamp, shape), Streamed)).id(),
         Thing::Hole(Pit { water: None, .. }) => {
