@@ -106,6 +106,8 @@ impl Look {
             Self::Vehicle(kind) => vehicle_look::most_from_afar(kind),
             // `lamp_post.rs` makes what shows from some way off.
             Self::Lamp => [160, 18],
+            // Its rails tell it from the road.
+            Self::Bridge(_) => [500, 60],
             // With fewer, a house loses its doors and its windows.
             _ => [220, 18],
         }

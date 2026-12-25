@@ -14,6 +14,7 @@ use bevy::{
 use crate::{
     bike::Motorbike,
     mirror::{Eye, Mirror, MirrorPlugin},
+    open_water::{Flows, OpenWater, OpenWaterPlugin, Rivers},
     quality::QualityChoice,
     shore::{Land, Shores},
     sky::{self, Air},
@@ -33,7 +34,7 @@ const RIDERS_SEEN: f32 = 30.0;
 const ROUGHNESS: f32 = 0.12;
 /// The water is drawn before all else that one can see through, so that splashes and drops show in
 /// front of it.
-const DRAWN_FIRST: f32 = -500.0;
+pub(crate) const DRAWN_FIRST: f32 = -500.0;
 
 /// The material of a puddle.
 pub(crate) type Pool = ExtendedMaterial<StandardMaterial, Ripples>;
@@ -168,7 +169,10 @@ fn ripple(
     let ahead = eye.forward().xz().normalize_or_zero() * AHEAD;
     let Basin { waves, shores, picture } = &mut *basin;
     waves.follow(eye.translation.xz() + ahead);
-    shores.find(waves.square(), waters.wetness(), waters.shown().copied(), land.stands_from());
+    let middle = eye.translation.xz() + ahead;
+    let is_wet = waters.wetness() > 0.0 || land.has_open_water(middle, waves.span() / 2.0);
+    let wetness = is_wet.then(|| waters.wetness());
+    shores.find(waves.square(), wetness, waters.shown().copied(), land.stands_from());
     for stir in stirs.read().filter(|stir| waters.reach(stir.at)) {
         let (radius, depth) = dent(stir.strength);
         waves.push(stir.at, radius, depth, shores.water());
@@ -208,13 +212,15 @@ fn choose(tier: Option<Res<QualityChoice>>, mut mirror: ResMut<Mirror>) {
 /// A smaller change of the weather is not seen, and costs an upload.
 const SMALLEST_CHANGE: f32 = 0.004;
 
-/// Shows the weather, the waves and the mirror on the water of the puddles and of the road.
+/// Shows the weather, the waves and the mirror on the water of the puddles, of the road and of the
+/// rivers.
 fn show(
     air: Res<Air>,
     (basin, mirror, riders): (Option<Res<Basin>>, Res<Mirror>, Res<Riders>),
-    (pools, earth): (Res<Pools>, Res<Earth>),
+    (pools, earth, rivers): (Res<Pools>, Res<Earth>, Res<Rivers>),
     mut puddles: ResMut<Assets<Pool>>,
     mut grounds: ResMut<Assets<Wet>>,
+    mut open: ResMut<Assets<OpenWater>>,
 ) {
     let whole = |share: f32| (share / SMALLEST_CHANGE).round() * SMALLEST_CHANGE;
     let gloss = Gloss {
@@ -243,6 +249,12 @@ fn show(
     {
         pool.extension = next.clone();
     }
+    let flows = Flows::from(next.clone());
+    if open.get(&rivers.0).is_some_and(|water| water.extension != flows)
+        && let Some(mut water) = open.get_mut(&rivers.0)
+    {
+        water.extension = flows;
+    }
     let is_new = |ground: &Wet| {
         let ground = &ground.extension;
         ground.gloss != next.gloss || ground.waves != next.waves || ground.mirror != next.mirror
@@ -267,10 +279,12 @@ impl Plugin for WaterPlugin {
         } else {
             app.init_resource::<Assets<Pool>>();
         }
-        app.add_plugins((MirrorPlugin, StirPlugin)).init_resource::<Riders>().add_systems(
-            Update,
-            (choose, fill, ripple, find_riders, show).chain().after(sky::light_the_street),
-        );
+        app.add_plugins((MirrorPlugin, StirPlugin, OpenWaterPlugin))
+            .init_resource::<Riders>()
+            .add_systems(
+                Update,
+                (choose, fill, ripple, find_riders, show).chain().after(sky::light_the_street),
+            );
     }
 }
 

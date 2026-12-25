@@ -202,7 +202,8 @@ fn make_looks(
         let finished = |copy| soup_of(look, &models, copy).finished();
         let whole = finished(Copy::Light);
         let full = super::copies::has_more(look).then(|| soup_of(look, &models, Copy::Whole));
-        let patch = whole.patch();
+        // A bridge hangs over the water, and its patch would lie on its road.
+        let patch = if matches!(look, Look::Bridge(_)) { None } else { whole.patch() };
         let [most, most_far] = look.most_from_afar();
         let mut far = boxed(&look.frame(), whole.color());
         if look.textured().is_some() {
