@@ -46,7 +46,7 @@ const GATE: [(f32, f32); 2] = [(-7.1, 1.4), (4.2, 5.6)];
 /// the width and the depth of each. Its roof is wider.
 const MARKET_GATE: [f32; 2] = [-2.6, 2.6];
 const MARKET_TOWER: Vec2 = Vec2::new(1.8, 4.8);
-/// The most things that appear in one step, so that no frame is late.
+/// The most things that appear in one step, the nearest first, so that no frame is late.
 const AT_ONCE: usize = 8;
 
 /// A building. Its origin is on the ground in its middle, and its front looks towards `+z`.
@@ -204,8 +204,8 @@ fn appear(
     let player = player.place().translation.xz();
     let is_light = quality::now(choice).is_light();
     let started = std::mem::replace(&mut things.started, true);
-    let mut left = if started { AT_ONCE } else { usize::MAX };
-    for (at, thing, entity) in &mut things.all {
+    let mut missing = Vec::new();
+    for (number, (at, thing, entity)) in things.all.iter_mut().enumerate() {
         let near = thing.band().is_near(entity.is_some(), at.distance(player))
             && !(is_light && matches!(thing, Thing::Kept(_)));
         match *entity {
@@ -213,12 +213,17 @@ fn appear(
                 commands.entity(old).despawn();
                 *entity = None;
             }
-            None if near && left > 0 => {
-                left -= 1;
-                *entity = Some(spawn(&mut commands, *at, thing, (&shape, &town), wetness.0));
-            }
+            None if near => missing.push((at.distance_squared(player), number)),
             _ => {}
         }
+    }
+    if started && missing.len() > AT_ONCE {
+        missing.select_nth_unstable_by(AT_ONCE, |one, other| one.0.total_cmp(&other.0));
+        missing.truncate(AT_ONCE);
+    }
+    for (_, number) in missing {
+        let (at, thing, entity) = &mut things.all[number];
+        *entity = Some(spawn(&mut commands, *at, thing, (&shape, &town), wetness.0));
     }
 }
 

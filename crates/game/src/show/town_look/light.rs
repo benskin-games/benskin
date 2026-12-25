@@ -56,7 +56,7 @@ impl Look {
             // Its posts and its rail tell it from a plain house.
             Self::Building(BuildingKind::Veranda, _) => [240, 30],
             // Many pieces stand side by side, and each one is a plain slab.
-            Self::Building(BuildingKind::YardWall, _) => [60, 12],
+            Self::Building(BuildingKind::YardWall, _) => [24, 12],
             Self::Building(BuildingKind::StadiumWall, 0..2) => [60, 12],
             // The words on its boards tell whose stadium it is.
             Self::Building(BuildingKind::StadiumWall, _) => [150, 12],
@@ -93,6 +93,8 @@ impl Look {
             ) => [400, 60],
             Self::Building(BuildingKind::MarketGate | BuildingKind::LeleMonument, _) => [320, 60],
             Self::Building(BuildingKind::OldWagon, _) => [260, 40],
+            // One street of trade shows many of them at once.
+            Self::Building(BuildingKind::Kitchen, _) => [160, 16],
             Self::Building(..) if self.is_small() => [220, 16],
             // The letters are the smallest parts, and a sign without them says nothing.
             Self::Object(ObjectKind::Sign(_)) => [340, 16],
@@ -122,8 +124,8 @@ impl Look {
         if matches!(self, Self::Vehicle(_)) {
             // Beside the player, the corners of the light copy show even in a small picture.
             return match level {
-                Level::Least => Reach { whole: 8.0, middle: 30.0 },
-                Level::Light => Reach { whole: 10.0, middle: 40.0 },
+                Level::Least => Reach { whole: 6.0, middle: 30.0 },
+                Level::Light => Reach { whole: 6.5, middle: 40.0 },
                 Level::Medium => Reach { whole: 25.0, middle: 110.0 },
                 Level::Strong => Reach { whole: 60.0, middle: 250.0 },
                 Level::Full => Reach { whole: 120.0, middle: 500.0 },

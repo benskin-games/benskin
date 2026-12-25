@@ -35,27 +35,79 @@ impl Life {
     /// Share of the lots that have a building.
     pub(super) fn density(self) -> f32 {
         match self {
-            Self::Axis | Self::Trade => 0.95,
-            Self::Station | Self::Estate => 0.85,
-            Self::Lowland => 0.6,
-            Self::OldHomes | Self::Homes => 0.8,
-            Self::Avenue => 0.7,
-            Self::NewHomes => 0.6,
+            Self::Axis | Self::Trade => 0.97,
+            Self::Station | Self::Estate | Self::OldHomes | Self::Homes => 0.94,
+            Self::Avenue => 0.88,
+            Self::Lowland => 0.8,
+            Self::NewHomes => 0.78,
             Self::Quiet => 0.2,
             Self::OpenRoad => 0.12,
         }
     }
 
-    /// Free ground between two lots, at least and at most.
+    /// Share of the buildings that stand against the next one, without a way between them.
+    pub(super) fn closeness(self) -> f32 {
+        match self {
+            Self::OldHomes => 0.65,
+            Self::Axis | Self::Trade | Self::Estate => 0.55,
+            Self::Station | Self::Homes => 0.5,
+            Self::Avenue => 0.4,
+            Self::NewHomes => 0.3,
+            Self::Lowland | Self::Quiet | Self::OpenRoad => 0.0,
+        }
+    }
+
+    /// Free ground between two lots that do not stand against each other, at least and at most.
     pub(super) fn gap(self) -> (f32, f32) {
         match self {
-            Self::Axis | Self::Trade => (PASSAGE, 4.5),
-            Self::Station | Self::Estate => (3.0, 7.0),
-            Self::Lowland => (4.0, 11.0),
-            Self::OldHomes => (PASSAGE, 7.0),
-            Self::Homes | Self::Avenue => (3.0, 8.0),
-            Self::NewHomes => (5.0, 12.0),
+            Self::Axis | Self::Trade | Self::OldHomes => (PASSAGE, 4.5),
+            Self::Station | Self::Homes | Self::Estate => (PASSAGE, 5.0),
+            Self::Avenue => (PASSAGE, 6.0),
+            Self::Lowland => (PASSAGE, 7.0),
+            Self::NewHomes => (PASSAGE, 8.0),
             Self::Quiet | Self::OpenRoad => (4.0, 10.0),
+        }
+    }
+
+    /// What people build where a larger building has no room, the largest first.
+    pub(super) fn smaller(self) -> &'static [BuildingKind] {
+        use BuildingKind::{Callbox, House, Kitchen, Shop, StiltHouse};
+        match self {
+            Self::Axis | Self::Avenue | Self::Trade | Self::Station => &[Shop, Callbox],
+            Self::Homes | Self::OldHomes => &[House, Shop, Kitchen],
+            Self::NewHomes | Self::Estate => &[House],
+            Self::Lowland => &[StiltHouse, Kitchen],
+            Self::Quiet | Self::OpenRoad => &[],
+        }
+    }
+
+    /// How often people fill the free ground between two buildings, from 0 to 1. A place that must
+    /// stay open, such as a lawn or a road between fields, has 0.
+    pub(super) fn fills(self) -> f32 {
+        match self {
+            Self::Axis | Self::Trade | Self::Station => 0.75,
+            Self::OldHomes | Self::Homes | Self::Avenue => 0.7,
+            Self::NewHomes | Self::Estate => 0.6,
+            Self::Lowland => 0.35,
+            // The tall grass of a street without neighbours takes the rest.
+            Self::Quiet => 0.18,
+            Self::OpenRoad => 0.0,
+        }
+    }
+
+    /// The small buildings between two others. Where none has room, a wall closes the
+    /// yard.
+    pub(super) fn fillers(self) -> &'static [BuildingKind] {
+        use BuildingKind::{Callbox, House, Kitchen, Shop, Stall, StiltHouse};
+        match self {
+            Self::Axis | Self::Avenue | Self::Trade | Self::Station => {
+                &[Stall, Callbox, Kitchen, Shop]
+            }
+            Self::Homes | Self::OldHomes => &[Stall, Callbox, Kitchen, Shop, House],
+            Self::NewHomes => &[House, House, Kitchen, Stall],
+            Self::Quiet => &[Kitchen, Stall],
+            Self::Lowland => &[StiltHouse, Kitchen],
+            Self::Estate | Self::OpenRoad => &[],
         }
     }
 
