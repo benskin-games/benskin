@@ -8,7 +8,7 @@ use benskin_sim::{grove, map::Area, quality::Level, relief::Relief};
 use bevy::{camera::visibility::VisibilityRange, light::NotShadowCaster, prelude::*};
 
 use crate::{
-    flora::{Copse, FloraPlugin, Leafy, Nursery, PlantPaint, Seen, Span},
+    flora::{Copse, FloraPlugin, Leafy, Nursery, PlantPaint, Span},
     ground::{self, Piece, Shape, Town},
     mirror::{Eye, not_mirrored},
     play::groves::Groves,
@@ -22,7 +22,7 @@ mod middle;
 mod reach;
 
 use middle::Lead;
-use reach::{Blades, Reach, copies, end, reach};
+use reach::{Blades, Reach, copies, end, reach, shadow_copy};
 
 /// Up to here, a tree stands on the ground as the camera sees it. Further away, nobody sees the
 /// difference to its exact shape.
@@ -227,7 +227,7 @@ fn copses(
     let mut share = before.unwrap_or(1.0);
     loop {
         let copses = up_to(share, groves, relief, pieces, at, from);
-        let seen = in_view(&copses);
+        let seen = in_view(from.0, &copses);
         if seen > most && share * CLOSER >= CLOSEST {
             share *= CLOSER;
             // The next plants that come use it.
@@ -241,14 +241,17 @@ fn copses(
     }
 }
 
-/// The triangles that a camera sees in the direction with most of them: the part with a shadow, and
-/// half of the others at most, with the parts that the edge of the picture cuts.
-fn in_view(copses: &[Copse]) -> usize {
+/// The triangles to draw for a camera that looks in the direction with most of them: the part with a
+/// shadow, once more for each step of the shadows, and half of the others at most, with the parts that
+/// the edge of the picture cuts.
+fn in_view(level: Level, copses: &[Copse]) -> usize {
     let each: Vec<usize> = copses.iter().map(Copse::triangles).collect();
     let Some((near, far)) = each.split_first() else { return 0 };
     let half = (far.len().div_ceil(2) + 1).min(far.len());
     let seen = |first| (0..half).map(|it| far[(first + it) % far.len()]).sum();
-    near + (0..far.len()).map(seen).fold(0, usize::max)
+    let settings = level.settings();
+    let shadows = if settings.shadows { settings.cascades } else { 0 };
+    near * (1 + shadows) + (0..far.len()).map(seen).fold(0, usize::max)
 }
 
 fn up_to(
@@ -278,9 +281,6 @@ fn up_to(
             Vec3::new(away.x, height, away.y)
         };
         let part_of = |away: Vec2| {
-            if away.length() < reach.shadows {
-                return 0;
-            }
             let turn = away.to_angle() / TAU + 0.5;
             1 + (turn * f32::from(reach.parts)) as usize % usize::from(reach.parts)
         };
@@ -300,17 +300,27 @@ fn up_to(
                 }
             }
         }
-        let mut plant = |plants: Vec<grove::Plant>, steps: &'static [(f32, Seen)]| {
-            for plant in plants {
-                let away = Vec2::from(plant.at) - at;
-                for copy in copies(steps, away.length(), scale) {
-                    copses[part_of(away)].add(&plant, foot(away), copy, nursery);
+        for tree in groves.trees(&area) {
+            let away = Vec2::from(tree.at) - at;
+            let caster = (away.length() < reach.shadows)
+                .then(|| shadow_copy(reach.trees, away.length(), share))
+                .flatten();
+            if let Some(copy) = caster {
+                copses[0].add(&tree, foot(away), copy, nursery);
+            }
+            for copy in copies(reach.trees, away.length(), scale) {
+                if caster != Some(copy) {
+                    copses[part_of(away)].add(&tree, foot(away), copy, nursery);
                 }
             }
-        };
-        plant(groves.trees(&area), reach.trees);
+        }
         if away < end(reach.bushes, scale) {
-            plant(groves.low_plants(&area), reach.bushes);
+            for bush in groves.low_plants(&area) {
+                let away = Vec2::from(bush.at) - at;
+                for copy in copies(reach.bushes, away.length(), scale) {
+                    copses[part_of(away)].add(&bush, foot(away), copy, nursery);
+                }
+            }
         }
     }
     copses

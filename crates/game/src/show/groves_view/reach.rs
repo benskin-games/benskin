@@ -14,13 +14,14 @@ pub(super) struct Reach {
     pub(super) bushes: &'static [(f32, Seen)],
     /// The same for the high grass between the houses.
     pub(super) grass: &'static [Blades],
-    /// Up to here, the plants throw a shadow.
+    /// Up to here, the trees throw a shadow.
     pub(super) shadows: f32,
     /// How many meshes share the plants further away. The ones behind the camera cost nothing.
     pub(super) parts: u8,
     /// How far ahead of the camera they grow.
     pub(super) lead: Lead,
-    /// The triangles that the camera may see at once. Where more grows, everything ends closer.
+    /// The triangles that the camera may see at once, with those of the shadows. Where more grows,
+    /// everything ends closer.
     pub(super) most: usize,
 }
 
@@ -28,57 +29,66 @@ pub(super) struct Reach {
 /// from one tuft to the next, and how many flat pictures each tuft has.
 pub(super) type Blades = (f32, (i32, u8));
 
-const BEST: Seen = Some(Detail::Best);
-const GOOD: Seen = Some(Detail::Good);
-pub(super) const SOME: Seen = Some(Detail::Some);
-const FAR: Seen = Some(Detail::Far);
+const BEST: Seen = Seen::Near(Detail::Best);
+const GOOD: Seen = Seen::Near(Detail::Good);
+pub(super) const SOME: Seen = Seen::Near(Detail::Some);
+const FAR: Seen = Seen::Near(Detail::Far);
+const AFAR: Seen = Seen::Afar;
+const FLAT: Seen = Seen::Flat;
 
 pub(super) fn reach(level: Level) -> Reach {
     match level {
         Level::Least => Reach {
-            trees: &[(9.0, SOME), (28.0, FAR), (140.0, None)],
-            bushes: &[(9.0, FAR), (38.0, None)],
-            grass: &[(16.0, (2, 1)), (42.0, (4, 1))],
+            trees: &[(10.0, SOME), (28.0, FAR), (62.0, AFAR), (135.0, FLAT)],
+            bushes: &[(12.0, FAR), (40.0, AFAR)],
+            grass: &[(18.0, (2, 1)), (45.0, (4, 1))],
             shadows: 0.0,
             parts: 1,
             lead: Lead::SHORT,
-            most: 19_000,
+            most: 15_500,
         },
         Level::Light => Reach {
-            trees: &[(10.0, SOME), (32.0, FAR), (165.0, None)],
-            bushes: &[(11.0, FAR), (42.0, None)],
-            grass: &[(18.0, (2, 1)), (52.0, (4, 1))],
+            trees: &[(11.0, SOME), (31.0, FAR), (67.0, AFAR), (157.0, FLAT)],
+            bushes: &[(14.0, FAR), (45.0, AFAR)],
+            grass: &[(20.0, (2, 1)), (55.0, (4, 1))],
             shadows: 0.0,
             parts: 1,
             lead: Lead::SHORT,
-            most: 24_000,
+            most: 20_000,
         },
         Level::Medium => Reach {
-            trees: &[(9.0, GOOD), (28.0, SOME), (70.0, FAR), (300.0, None)],
-            bushes: &[(8.0, GOOD), (20.0, SOME), (40.0, FAR), (85.0, None)],
-            grass: &[(20.0, (1, 2)), (46.0, (2, 1)), (105.0, (4, 1))],
-            shadows: 40.0,
+            trees: &[(8.0, GOOD), (20.0, SOME), (42.0, FAR), (75.0, AFAR), (250.0, FLAT)],
+            bushes: &[(5.0, GOOD), (13.0, SOME), (26.0, FAR), (62.0, AFAR)],
+            grass: &[(13.0, (1, 2)), (36.0, (2, 1)), (76.0, (4, 1))],
+            shadows: 32.0,
             parts: 6,
             lead: Lead::SHORT,
-            most: 120_000,
+            most: 60_000,
         },
         Level::Strong => Reach {
-            trees: &[(18.0, GOOD), (50.0, SOME), (120.0, FAR), (420.0, None)],
-            bushes: &[(15.0, GOOD), (40.0, SOME), (85.0, FAR), (170.0, None)],
-            grass: &[(32.0, (1, 2)), (75.0, (2, 1)), (170.0, (4, 1))],
+            trees: &[(20.0, GOOD), (55.0, SOME), (130.0, FAR), (180.0, AFAR), (400.0, FLAT)],
+            bushes: &[(18.0, GOOD), (45.0, SOME), (90.0, FAR), (180.0, AFAR)],
+            grass: &[(35.0, (1, 2)), (80.0, (2, 1)), (180.0, (4, 1))],
             shadows: 70.0,
             parts: 6,
             lead: Lead::MIDDLE,
-            most: 330_000,
+            most: 360_000,
         },
         Level::Full => Reach {
-            trees: &[(11.0, BEST), (33.0, GOOD), (85.0, SOME), (200.0, FAR), (750.0, None)],
-            bushes: &[(9.0, BEST), (25.0, GOOD), (65.0, SOME), (130.0, FAR), (265.0, None)],
-            grass: &[(42.0, (1, 2)), (95.0, (2, 1)), (265.0, (4, 1))],
+            trees: &[
+                (12.0, BEST),
+                (36.0, GOOD),
+                (90.0, SOME),
+                (220.0, FAR),
+                (300.0, AFAR),
+                (720.0, FLAT),
+            ],
+            bushes: &[(10.0, BEST), (28.0, GOOD), (70.0, SOME), (140.0, FAR), (280.0, AFAR)],
+            grass: &[(45.0, (1, 2)), (100.0, (2, 1)), (280.0, (4, 1))],
             shadows: 165.0,
             parts: 8,
             lead: Lead::LONG,
-            most: 850_000,
+            most: 1_100_000,
         },
     }
 }
@@ -95,6 +105,20 @@ pub(super) fn copies<T: Copy>(
     let spans =
         spans.map(move |(from, &(until, what))| (Span::new(from * share, until * share), what));
     spans.filter(move |(span, _)| span.may_show(away, lead.margin))
+}
+
+/// The copy of a tree that throws its shadow: the one that shows at this distance, but not the ones
+/// with the most leaves, because each step of the shadows draws it again. In the picture itself it
+/// shows only between its own distances.
+pub(super) fn shadow_copy(
+    steps: &'static [(f32, Seen)],
+    away: f32,
+    share: f32,
+) -> Option<(Span, Seen)> {
+    let starts = std::iter::once(0.0).chain(steps.iter().map(|it| it.0));
+    let mut plain = starts.zip(steps).skip_while(|(_, step)| [BEST, GOOD].contains(&step.1));
+    let (from, &(until, seen)) = plain.find(|(_, step)| away < step.0 * share)?;
+    Some((Span::new(from * share, until * share), seen))
 }
 
 /// From here on, nothing of these steps shows, wherever the camera goes before the next plants come.

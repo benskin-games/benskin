@@ -17,7 +17,7 @@ fn count(level: Level) -> (usize, f32) {
         .map(|it| Vec2::from(it.point(it.length() / 2.0, 0.0)));
     let all = places.map(|at| {
         let (copses, share) = copses(&groves, &relief, &[], at, (level, &nursery), None);
-        (in_view(&copses), share)
+        (in_view(level, &copses), share)
     });
     all.fold((0, 1.0), |most, it| (most.0.max(it.0), most.1.min(it.1)))
 }

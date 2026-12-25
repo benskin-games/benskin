@@ -26,7 +26,7 @@ fn wind(at: vec2<f32>, when: f32) -> vec2<f32> {
 
 // How long a copy takes to come or go when the camera rides on, in metres. As in `Span::fade`.
 fn fade(at: f32) -> f32 {
-    return 1.5 + 0.1 * at;
+    return 1.0 + 0.1 * at;
 }
 
 // How much of a copy shows, as Bevy counts it: nothing at -16 and 16, and all of it at 0. The copy

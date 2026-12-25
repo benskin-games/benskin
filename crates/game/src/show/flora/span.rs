@@ -19,7 +19,7 @@ impl Span {
 
     /// How long a copy takes to come or go, in metres. `leafy.wesl` has the same rule.
     pub(crate) fn fade(at: f32) -> f32 {
-        1.5 + 0.1 * at
+        1.0 + 0.1 * at
     }
 
     /// Nothing of the copy shows from here on, in metres.
