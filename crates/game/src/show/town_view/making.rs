@@ -160,7 +160,7 @@ async fn with_its_texture(look: Look, raw: Option<RawTextured>, far: Soup) -> Ma
     let [mut near, mut light] = [whole, light].map(|mesh| mesh.transformed_by(look.turned()));
     if let Ok(triangles) = near.triangles() {
         let tree = Tree::grow(triangles.map(|it| it.vertices).collect()).await;
-        made.patch = patch::patch_under(&tree);
+        made.patch = patch::patch_under(&tree).map(patch::under_a_vehicle);
     }
     for mesh in [&mut near, &mut light] {
         work::pause().await;
