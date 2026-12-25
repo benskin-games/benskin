@@ -2,6 +2,7 @@
 
 pub mod night;
 
+pub mod arena;
 pub mod bandit;
 pub mod breakage;
 pub mod cars;
@@ -35,6 +36,7 @@ pub mod region;
 pub mod relief;
 pub mod riding;
 pub mod runaway;
+pub mod seeds;
 pub mod shock;
 pub mod shop;
 pub mod shortcut;
