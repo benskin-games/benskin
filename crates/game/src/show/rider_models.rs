@@ -9,12 +9,15 @@ mod signals;
 
 use std::f32::consts::FRAC_PI_2;
 
-use benskin_sim::traffic::Manner;
+use benskin_sim::{quality::Level, traffic::Manner};
 use bevy::{app::AnimationSystems, prelude::*, transform::TransformSystems};
 
 pub(crate) use self::bikes::{Bikes, STOLEN};
 use self::{
-    bikes::{Files, Paint, WHEEL_RADIUS, build_bikes, load},
+    bikes::{
+        Files, FineBikes, FineFile, Paint, WHEEL_RADIUS, build_bikes, build_fine_bikes, load,
+        open_the_fine_bike,
+    },
     signals::{find_the_limbs, signal},
 };
 use crate::{
@@ -33,6 +36,11 @@ use crate::{
 const NEAR: f32 = 28.0;
 /// The same with a goat, which is a second model.
 const NEAR_WITH_A_GOAT: f32 = 18.0;
+
+/// Up to here, the highest level shows every bolt of a bike, in metres.
+const FINE_WITHIN: f32 = 14.0;
+/// A bike keeps its look until it is this share further away.
+const KEEPS: f32 = 1.15;
 
 /// The middle of the clip [`STEER`], where the handlebar is straight, in seconds.
 const STRAIGHT: f32 = 0.5;
@@ -85,6 +93,11 @@ impl Plugin for RiderModelsPlugin {
                 Update,
                 (
                     build_bikes.run_if(resource_exists::<Files>),
+                    open_the_fine_bike.run_if(
+                        resource_exists_and_changed::<QualityChoice>
+                            .and_then(not(resource_exists::<FineBikes>)),
+                    ),
+                    build_fine_bikes.run_if(resource_exists::<FineFile>),
                     (dress, choose_the_bike).chain().run_if(resource_exists::<Bikes>),
                     find_the_limbs,
                     turn_wheels,
@@ -190,27 +203,33 @@ fn dress(mut commands: Commands, bikes: Res<Bikes>, riders: Query<(Entity, &Taxi
 }
 
 /// The light levels show bikes with fewer triangles, in one piece with their wheels. The Medium level
-/// does so for those who are far.
+/// does so for those who are far. The highest one shows the fine bike to who is close to it.
 fn choose_the_bike(
     tier: Option<Res<QualityChoice>>,
-    bikes: Res<Bikes>,
+    (bikes, fine): (Res<Bikes>, Option<Res<FineBikes>>),
     eye: Single<&GlobalTransform, Eye>,
-    mut ridden: Query<(&Ridden, &GlobalTransform, &mut Mesh3d, &Children)>,
-    mut wheels: Query<&mut Visibility, With<Wheel>>,
+    mut ridden: Query<(&Ridden, &GlobalTransform, &mut Mesh3d, &Children), Without<Wheel>>,
+    mut wheels: Query<(&mut Visibility, &mut Mesh3d), With<Wheel>>,
 ) {
     let level = quality::now(tier);
+    let fine = fine.filter(|_| level == Level::Full);
     for (ridden, place, mut mesh, children) in &mut ridden {
         let Some(looks) = bikes.looks.get(&ridden.0) else { continue };
         let distance = eye.translation().distance(place.translation());
         let is_low = level.is_light() || is_far(level, mesh.0 == looks[1], distance);
-        let look = &looks[usize::from(is_low)];
+        let fine = fine.as_ref().and_then(|it| Some((it.looks.get(&ridden.0)?, &it.wheel)));
+        let fine = fine.filter(|(look, _)| {
+            distance < FINE_WITHIN * if mesh.0 == **look { KEEPS } else { 1.0 }
+        });
+        let (look, right) = fine.unwrap_or((&looks[usize::from(is_low)], &bikes.wheel));
         if mesh.0 != *look {
             mesh.0 = look.clone();
         }
         let seen = if is_low { Visibility::Hidden } else { Visibility::Inherited };
         for &child in children {
-            if let Ok(mut wheel) = wheels.get_mut(child) {
-                wheel.set_if_neq(seen);
+            if let Ok((mut visibility, mut wheel)) = wheels.get_mut(child) {
+                visibility.set_if_neq(seen);
+                wheel.set_if_neq(Mesh3d(right.clone()));
             }
         }
     }

@@ -99,6 +99,22 @@ impl Look {
             // The hut at the back.
             (BuildingKind::Scrapyard, _) => &const { [slab((-4.15, -1.45), (-3.25, -1.15), 0.1)] },
             (BuildingKind::MarketHall, _) => &const { market_hall() },
+            (BuildingKind::CoveredMarket, _) => {
+                &const { [slab((-14.55, 14.6), (-6.18, 6.68), 0.16)] }
+            }
+            // The stairs in the middle, up to the door.
+            (BuildingKind::TownHall, _) => {
+                &const {
+                    [
+                        slab((-1.23, 1.25), (3.05, 3.34), 1.14),
+                        slab((-1.23, 1.25), (3.35, 3.64), 0.95),
+                        slab((-1.23, 1.25), (3.65, 3.94), 0.76),
+                        slab((-1.23, 1.25), (3.95, 4.24), 0.57),
+                        slab((-1.23, 1.25), (4.25, 4.54), 0.38),
+                        slab((-1.23, 1.25), (4.55, 4.84), 0.19),
+                    ]
+                }
+            }
             (BuildingKind::ChiefHall, _) => &const { [slab((-5.8, 5.8), (-5.8, 5.8), 0.18)] },
             (BuildingKind::Kitchen, _) => &const { [slab((-1.75, 1.8), (-1.45, 1.0), 0.08)] },
             (BuildingKind::Unfinished, 0) => &const { [slab((-5.05, 5.05), (-4.2, 3.9), 0.2)] },

@@ -3,7 +3,11 @@
 use std::ops::Range;
 
 use avian3d::prelude::Collider;
-use benskin_sim::cars::{DRIVES, lanes};
+use benskin_sim::{
+    cars::{DRIVES, lanes},
+    floors::Floors,
+    map::{Building, Lot},
+};
 
 use super::{standing::Seen, *};
 use crate::{
@@ -69,7 +73,8 @@ fn solids() -> HashMap<Look, Collider> {
         let triangles = (0..order.len() / 3).map(|at| [0, 1, 2].map(|it| order[3 * at + it]));
         Collider::trimesh(corners, triangles.collect())
     };
-    let raised = MADE.looks.iter().filter(|(look, _)| !look.floor().is_empty());
+    let raised =
+        MADE.looks.iter().filter(|(look, _)| !look.floor().is_empty() || !look.door().is_empty());
     raised.map(|(&look, details)| (look, solid(&details[0]))).collect()
 }
 
@@ -85,10 +90,12 @@ fn way_in(look: Look, solid: &Collider) -> Vec<Vec3> {
     let mut corners = vec![(look.door()[0].0, -1.0)];
     corners.extend(look.door());
     let mut way = Vec::new();
+    // Above its highest floor, a stair does not stop the ray.
+    let up = look.floor().iter().map(|it| it.up).fold(0.0, f32::max);
     for leg in corners.windows(2) {
         let [from, to] = [leg[0], leg[1]].map(|(aside, deep)| Vec3::new(aside, 0.0, front - deep));
         let (ahead, long) = (Dir3::new(to - from).unwrap(), from.distance(to));
-        let chest = free(solid, from + Vec3::Y * 1.3, *ahead, long);
+        let chest = free(solid, from + Vec3::Y * (up + 1.3), *ahead, long);
         way.extend(
             (0..1000u16)
                 .map(|it| f32::from(it) * 0.05)
@@ -100,6 +107,18 @@ fn way_in(look: Look, solid: &Collider) -> Vec<Vec3> {
         }
     }
     way
+}
+
+/// The floors of one building that stands on level ground, with its front at `+z`.
+fn floors_of(look: Look) -> Floors {
+    let mut floors = Floors::default();
+    if let Look::Building(kind, variant) = look {
+        let (width, depth, height) = kind.size();
+        let area = Lot::around((0.0, 0.0), (width / 2.0, depth / 2.0), (1.0, 0.0));
+        let building = Building { kind, area, height, towards: (0.0, 1.0), variant };
+        floors.add(&building, 0.0, look.floor());
+    }
+    floors
 }
 
 #[test]
@@ -131,10 +150,11 @@ fn people_walk_on_the_veranda_and_not_in_it() {
 #[test]
 fn nothing_stands_in_front_of_a_door() {
     for (look, solid) in solids().into_iter().filter(|it| !it.0.door().is_empty()) {
-        let way = way_in(look, &solid);
+        let (way, floors) = (way_in(look, &solid), floors_of(look));
         for pair in way.windows(2) {
             let ahead = pair[1] - pair[0];
-            let up = look.floor().iter().map(|it| it.up).fold(0.0, f32::max);
+            let up = floors.height((pair[0].x, pair[0].z), 0.0);
+            let up = up.max(floors.height((pair[1].x, pair[1].z), 0.0));
             for shin in [0.15, 0.4] {
                 let from = pair[0] + Vec3::Y * (up + shin);
                 let long = ahead.length();
@@ -157,6 +177,19 @@ fn each_floor_is_where_the_model_has_it() {
                 let gap = free(&solid, from, Vec3::NEG_Y, 1.0);
                 assert!((0.02..0.06).contains(&gap), "{look:?} {slab:?} at {x}, {z}: {gap}");
             }
+        }
+    }
+}
+
+/// Other towns have buildings that the first map has not.
+#[test]
+fn people_walk_on_the_floor_of_every_building_with_a_door() {
+    for (look, solid) in solids().into_iter().filter(|it| !it.0.door().is_empty()) {
+        let floors = floors_of(look);
+        for at in way_in(look, &solid) {
+            let foot = floors.height((at.x, at.z), 0.0);
+            let floor = foot + 1.0 - free(&solid, at.with_y(foot + 1.0), Vec3::NEG_Y, 3.0);
+            assert!(FOOT.contains(&(foot - floor.max(0.0))), "{look:?} at {at}: {foot}, {floor}");
         }
     }
 }

@@ -19,6 +19,7 @@ mod beside;
 mod building;
 mod bump;
 mod hill;
+mod known;
 mod lamp;
 mod landmark;
 mod life;
@@ -92,6 +93,16 @@ pub enum PlaceKind {
     SmallMarket,
     /// Where people sell pigs, goats and zebus.
     CattleMarket,
+    /// The large hospital, with the schools behind it.
+    Hospital,
+    /// A mosque between tailors and lanes that bend.
+    MosqueQuarter,
+    /// Containers, trucks and the customs, beside the sea.
+    Port,
+    /// A hill that people cut away for its stones and sand.
+    Quarry,
+    /// Wrecks, and mechanics who sell their parts.
+    Scrapyards,
     /// Where the road to the other towns leaves the map.
     Toll,
 }

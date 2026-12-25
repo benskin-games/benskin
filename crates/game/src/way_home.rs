@@ -19,6 +19,7 @@ use crate::{
     parts, purse, rides,
     runaway::{self, Runner},
     standing,
+    stir::Wades,
     town_look::Look,
     travel::{MapStage, OnEachMap},
     walking::Model,
@@ -44,6 +45,7 @@ pub struct GotOff {
 
 /// Someone who was on the bike and now walks home.
 #[derive(Component, Debug)]
+#[require(Wades = Wades::PERSON)]
 pub struct WalksHome {
     walk: Walk,
     /// In metres per second.
