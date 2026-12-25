@@ -284,7 +284,7 @@ fn bodies(commands: &mut Commands, company: &Company, shape: &Shape) -> Vec<Enti
                 person,
                 ears,
                 Wades { strength: 0.35, stride: 0.5 },
-                standing(member.at, shape),
+                standing((member.at, company.floor(member)), shape),
                 Visibility::default(),
             ))
             .id()
@@ -292,9 +292,12 @@ fn bodies(commands: &mut Commands, company: &Company, shape: &Shape) -> Vec<Enti
     members.iter().enumerate().map(body).collect()
 }
 
-/// The middle of the body of someone who stands here.
-fn standing((x, z): (f32, f32), shape: &Shape) -> Transform {
-    Transform::from_xyz(x, shape.0.height(x, z) + client::SIZE.y / 2.0, z)
+/// The middle of the body of someone who stands here, or at this height on the stairs of a house.
+fn standing(((x, z), floor): ((f32, f32), Option<f32>), shape: &Shape) -> Transform {
+    let ground = shape.0.height(x, z);
+    // The hill may cover the lowest steps.
+    let feet = floor.map_or(ground, |floor| floor.max(ground));
+    Transform::from_xyz(x, feet + client::SIZE.y / 2.0, z)
 }
 
 /// The first one who wants to go on finds out where.
@@ -370,7 +373,7 @@ pub(crate) fn live(
             if place.translation.xz() != Vec2::from(member.at) {
                 (place.translation.x, place.translation.z) = member.at;
                 if feels {
-                    *place = standing(member.at, &shape);
+                    *place = standing((member.at, company.rule.floor(member)), &shape);
                 }
             }
             person.set_if_neq(Townsperson { does, towards: member.towards.into(), ..*person });

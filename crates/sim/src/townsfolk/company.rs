@@ -180,6 +180,12 @@ impl Company {
         self.stand.0
     }
 
+    /// How high the stairs of a house are under this member. `None` for whoever is on the ground.
+    #[must_use]
+    pub fn floor(&self, member: &Member) -> Option<f32> {
+        self.way.as_ref().and_then(|way| way.floor(member.at))
+    }
+
     /// They go into the next door instead of anywhere else.
     pub fn go_home(&mut self) {
         self.is_going_home = true;

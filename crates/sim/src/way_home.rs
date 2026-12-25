@@ -66,6 +66,13 @@ impl Door {
         Some(Self { step: at(first, half + DOORSTEP), inside, floors: Vec::new() })
     }
 
+    /// The parts of its stairs: both ends of each, and how high they are.
+    fn stairs(&self) -> Vec<[(Place, f32); 2]> {
+        let corners = [self.step].into_iter().chain(self.inside.iter().copied());
+        let corners: Vec<_> = corners.zip(self.floors.iter().copied()).collect();
+        corners.array_windows().copied().collect()
+    }
+
     /// The same door at the top of stairs: `floors` is how high each corner is, and `ground` how
     /// high the ground is, in metres.
     #[must_use]
