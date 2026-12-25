@@ -118,12 +118,12 @@ impl Plugin for SimulationPlugin {
         ))
         .add_plugins((
             on_foot::OnFootPlugin,
-            (busy::BusyPlugin, climbing::ClimbingPlugin),
+            busy::BusyPlugin,
             strangers::StrangersPlugin,
             fallen_poles::FallenPolesPlugin,
             turbo::TurboPlugin,
             play::groves::GrovesPlugin,
-            kick::KickPlugin,
+            (kick::KickPlugin, climbing::ClimbingPlugin),
         ));
         play::one_thread::run_fixed_step_on_one_thread(app);
     }
