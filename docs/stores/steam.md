@@ -68,7 +68,7 @@ If AI tools make the sounds of [#37](https://github.com/benskin-games/benskin/is
 
 ### Mature content, en
 
-> The game shows officers who ask for bribes and a thief in uniform. Some clients leave without paying. A bandit can pose as a client and take the cash: the scene ends before any violence. The player can pay a bribe or flee a check. Bars are visible. A bike can knock over people and animals, who get up again. There is no blood, no weapon, no injury and no sexual content.
+> The game shows officers who ask for bribes and a thief in uniform. Some clients leave without paying. A bandit can pose as a client and take the cash: the scene ends before any violence. The player can pay a bribe or flee a check. Bars are visible. A bike can knock over people and animals, and the player can kick away an animal that attacks. All of them get up again. There is no blood, no weapon, no injury and no sexual content.
 
 ## Sources
 
