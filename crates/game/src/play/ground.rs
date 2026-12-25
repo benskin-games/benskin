@@ -20,7 +20,7 @@ mod grid;
 
 use grid::main_columns;
 pub use grid::{
-    Grid, ROWS, SIDE_CELLS, WITH_A_STREET, columns, even, stretches, yards, yards_grid,
+    Grid, ROWS, SIDE_CELLS, WITH_A_STREET, blocks, columns, even, stretches, yards, yards_grid,
 };
 
 /// Length of a piece along its street, in metres.
@@ -104,14 +104,19 @@ impl Piece {
         Transform::from_xyz(self.middle.0, 0.0, self.middle.1)
     }
 
-    /// What the bike rides on.
-    fn collider(&self, relief: &Relief) -> Result<Collider> {
-        let grid = match self.road {
+    /// The shape of what the bike rides on.
+    pub(crate) fn grid(&self, relief: &Relief) -> Grid {
+        match self.road {
             Road::Main { left, right } => {
                 Grid::over(relief, self.middle, &main_columns(left, right), &even(ROWS))
             }
             _ => Grid::over(relief, self.middle, &even(SIDE_CELLS), &even(SIDE_CELLS)),
-        };
+        }
+    }
+
+    /// What the bike rides on.
+    fn collider(&self, relief: &Relief) -> Result<Collider> {
+        let grid = self.grid(relief);
         // Without this flag, the bike trips on the edges between two triangles.
         let flags = TrimeshFlags::FIX_INTERNAL_EDGES;
         Ok(Collider::try_trimesh_with_config(grid.corners, grid.triangles, flags)?)

@@ -25,7 +25,8 @@ const STEEL: Skin = Skin(Color::srgb_u8(0xae, 0xb6, 0xb9), Stuff::Steel);
 const SHELL: Skin = Skin(Color::srgb_u8(0xc3, 0xc9, 0xca), Stuff::Steel);
 const OLD_STEEL: Skin = Skin(Color::srgb_u8(0x93, 0x95, 0x92), Stuff::Steel);
 const DARK: Skin = Skin(Color::srgb_u8(0x3c, 0x40, 0x44), Stuff::Plain);
-const FOOTING: Skin = Skin(Color::srgb_u8(0xa3, 0x9b, 0x8e), Stuff::Concrete);
+// Plain, for the photo of concrete would show a seam at each side of a round thing.
+const FOOTING: Skin = Skin(Color::srgb_u8(0x8f, 0x86, 0x78), Stuff::Plain);
 
 /// How much of a lamp shows.
 #[derive(Debug, Clone, Copy, PartialEq, Eq)]
@@ -234,7 +235,7 @@ pub(crate) fn soup(look: Look, detail: Detail) -> Option<Soup> {
     let edge = [(-0.3, 0.22), (0.10, 0.22), (0.13, 0.19)];
     // How many sides the pole, the head and the footing have.
     let (sides, sections, footing): ([u8; 3], &[usize], &[(f32, f32)]) = match detail {
-        Detail::Whole => ([12, 16, 16], &[0, 1, 2, 3, 4, 5, 6, 7, 8], &edge),
+        Detail::Whole => ([12, 16, 24], &[0, 1, 2, 3, 4, 5, 6, 7, 8], &edge),
         Detail::Light => ([7, 9, 12], &[0, 1, 2, 3, 4, 6, 7], &edge),
         Detail::Far => ([6, 7, 8], &[0, 2, 4, 7], &[(-0.2, 0.20), (0.13, 0.18)]),
     };

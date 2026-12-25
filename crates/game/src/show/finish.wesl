@@ -3,6 +3,8 @@
 //
 // The mesh says what each triangle is made of, in the opacity of its colour, and its place on the
 // surface in metres, in its texture coordinates: along the ribs and the grain, or up a wall.
+//
+// Photos of real walls, roofs and boards give the grain. The colours stay those of the model.
 
 import bevy_pbr::render::{
     forward_io::{VertexOutput, FragmentOutput},
@@ -19,6 +21,10 @@ struct Finish {
 };
 
 @group(constants::MATERIAL_BIND_GROUP) @binding(100) var<uniform> finish: Finish;
+// One photo on each layer: how light it is, how high it stands, and which way it leans to the right
+// and down. `wall_photos.rs` loads them.
+@group(constants::MATERIAL_BIND_GROUP) @binding(101) var photos: texture_2d_array<f32>;
+@group(constants::MATERIAL_BIND_GROUP) @binding(102) var photo_sampler: sampler;
 
 const SHEET: i32 = 1;
 const WOOD: i32 = 2;
@@ -35,10 +41,21 @@ const STEEL: i32 = 12;
 
 // From one rib of a sheet to the next, in metres.
 const RIB: f32 = 0.16;
-// The sizes of a block of concrete, of a brick and of a tile, in metres.
+// The size of a block of concrete, in metres.
 const BLOCK: vec2<f32> = vec2(0.42, 0.21);
-const BRICK: vec2<f32> = vec2(0.30, 0.125);
-const TILE: vec2<f32> = vec2(0.24, 0.34);
+// The layers of the photos, and how many metres each one covers before it repeats.
+const PLASTER_PHOTO: i32 = 0;
+const CONCRETE_PHOTO: i32 = 1;
+const BRICKS_PHOTO: i32 = 2;
+const TILES_PHOTO: i32 = 3;
+const WOOD_PHOTO: i32 = 4;
+const METAL_PHOTO: i32 = 5;
+const PLASTER_WIDE: f32 = 1.5;
+const CONCRETE_WIDE: f32 = 2.2;
+const BRICKS_WIDE: f32 = 2.6;
+const TILES_WIDE: f32 = 3.4;
+const WOOD_WIDE: f32 = 1.1;
+const METAL_WIDE: f32 = 2.6;
 // The dust that the rain splashes up a wall, rust, mortar and bare concrete, all linear.
 const DUST: vec3<f32> = vec3(0.45, 0.19, 0.08);
 const RUST: vec3<f32> = vec3(0.27, 0.085, 0.03);
@@ -50,7 +67,27 @@ struct Surface {
     color: vec3<f32>,
     // How high it is there, in metres. The light sees its slopes.
     height: f32,
+    // How much it falls to the right and up, as a photo has it.
+    falls: vec2<f32>,
     roughness: f32,
+}
+
+// The place on a surface, and its steps from a pixel to the one on the right and to the one below.
+struct Place {
+    at: vec2<f32>,
+    right: vec2<f32>,
+    down: vec2<f32>,
+    // The larger step, in metres.
+    pixel: f32,
+}
+
+// One photo: how light it is, around 1, its height from 0 to 1, and how much it falls to the right
+// and up.
+fn photo(layer: i32, wide: f32, it: Place) -> vec4<f32> {
+    let turn = vec2(1.0, -1.0) / wide;
+    let texel = textureSampleGrad(photos, photo_sampler, it.at * turn, layer, it.right * turn, it.down * turn);
+    let leans = (texel.ba - 0.5) * 2.0;
+    return vec4(texel.r * texel.r * 4.0, texel.g, leans.x, -leans.y);
 }
 
 fn hash(at: vec2<f32>) -> f32 {
@@ -95,16 +132,21 @@ fn splash(place: vec2<f32>) -> f32 {
 
 // Paint over plaster: hollows of the trowel, stains, thin cracks, and places where it has come off
 // the blocks. `age` goes from 0 for a house that somebody keeps to 1 for an old one.
-fn plaster(at: vec2<f32>, color: vec3<f32>, is_upright: f32, age: f32, pixel: f32) -> Surface {
+fn plaster(place: Place, color: vec3<f32>, is_upright: f32, age: f32) -> Surface {
+    let at = place.at;
+    let pixel = place.pixel;
+    let grain = photo(PLASTER_PHOTO, PLASTER_WIDE, place);
     let wide = noise(at * 0.55) * 0.6 + noise(at * 1.9 + 5.0) * 0.4;
     let middle = noise(at * 7.0 + 3.0);
-    let fine = (noise(at * 46.0) - 0.5) * shows(46.0, pixel);
     var it: Surface;
-    it.color = color * (0.90 + 0.17 * wide + 0.06 * (middle - 0.5) + 0.10 * fine);
-    it.height = 0.0022 * middle * shows(7.0, pixel) + 0.0006 * fine;
+    it.color = color * (0.90 + 0.17 * wide + 0.05 * (middle - 0.5));
+    // Dust and soot stay in the hollows.
+    it.color *= mix(1.0, grain.x, 0.9) * (0.90 + 0.2 * grain.y);
+    it.height = 0.0022 * middle * shows(7.0, pixel);
+    it.falls = grain.zw * (0.9 + 0.7 * age);
     it.roughness = 0.92;
     // A crack runs where a slow noise crosses its middle, and only in some places.
-    let bend = noise(at * 1.15 + 0.12 * middle + 21.0) - 0.5;
+    let bend = noise(at * 1.15 + 0.12 * middle + 21.0) + 0.05 * (grain.y - 0.5) - 0.5;
     let crack = (1.0 - smoothstep(0.0, 0.004 + 1.6 * pixel, abs(bend)))
         * smoothstep(0.60, 0.76, wide) * is_upright * age * min(0.008 / max(pixel, 0.001), 1.0);
     it.color *= 1.0 - 0.45 * crack;
@@ -112,99 +154,109 @@ fn plaster(at: vec2<f32>, color: vec3<f32>, is_upright: f32, age: f32, pixel: f3
     // Water that ran down left thin grey lines.
     let run = noise(vec2(at.x * 13.0, at.y * 0.45 + 9.0)) * 0.6 + noise(vec2(at.x * 3.1, at.y * 0.2)) * 0.4;
     it.color *= 1.0 - (0.08 + 0.10 * age) * smoothstep(0.56, 0.82, run) * is_upright * shows(13.0, pixel);
-    // Most of the plaster falls near the ground, where the wall is wet.
+    // Most of the plaster falls near the ground, where the wall is wet. It breaks along its grain.
     let low = 1.0 - smoothstep(0.1, 1.5, at.y);
-    let off = noise(at * vec2(0.8, 1.1) + 40.0) * 0.82 + middle * 0.18 + 0.13 * low + 0.12 * age;
+    let off = noise(at * vec2(0.8, 1.1) + 40.0) * 0.82 + middle * 0.18 + 0.13 * low + 0.12 * age
+        + 0.05 * (grain.y - 0.5) + 0.035 * (noise(at * 23.0) - 0.5);
     let bare = smoothstep(0.905, 0.912 + 2.0 * pixel, off) * is_upright;
     if bare > 0.0 {
         let stone = stones(at, BLOCK, 0.014, pixel);
-        let under = CEMENT * (0.9 + 0.35 * stone.y + 0.3 * fine) * (1.0 - 0.3 * stone.x);
+        let rough = photo(CONCRETE_PHOTO, CONCRETE_WIDE, place);
+        let under = CEMENT * rough.x * (0.7 + 0.4 * stone.y + 0.35 * rough.y) * (1.0 - 0.3 * stone.x);
         it.color = mix(it.color, under, bare);
-        it.height -= bare * (0.006 + 0.003 * stone.x);
+        it.height -= bare * (0.008 + 0.003 * stone.x);
+        it.falls = mix(it.falls, rough.zw * 2.0, bare);
     }
-    it.color = mix(it.color, DUST, (0.24 + 0.2 * age) * splash(at) * is_upright);
+    it.color = mix(it.color, DUST, (0.24 + 0.2 * age) * splash(at) * (0.7 + 0.6 * (1.0 - grain.y)) * is_upright);
     return it;
 }
 
-fn concrete(at: vec2<f32>, color: vec3<f32>, has_joints: bool, pixel: f32) -> Surface {
-    let wide = noise(at * 1.3);
-    let fine = (noise(at * 48.0) - 0.5) * shows(48.0, pixel);
+fn concrete(place: Place, color: vec3<f32>, has_joints: bool) -> Surface {
+    let at = place.at;
+    let grain = photo(CONCRETE_PHOTO, CONCRETE_WIDE, place);
+    let fine = photo(PLASTER_PHOTO, PLASTER_WIDE, place);
     var it: Surface;
-    it.color = color * (0.87 + 0.26 * wide + 0.22 * fine);
-    it.height = 0.0009 * fine;
+    it.color = color * mix(1.0, grain.x, 0.85) * (0.78 + 0.22 * grain.y + 0.16 * fine.y);
+    it.color *= 0.9 + 0.2 * noise(at * 1.3);
+    it.height = 0.0;
+    it.falls = grain.zw * 2.0 + fine.zw * 0.6;
     it.roughness = 0.95;
     if has_joints {
-        let stone = stones(at, BLOCK, 0.014, pixel);
-        it.color *= (0.88 + 0.24 * stone.y) * (1.0 + 0.28 * stone.x);
-        it.height -= 0.004 * stone.x;
+        let stone = stones(at, BLOCK, 0.016, place.pixel);
+        it.color *= (0.88 + 0.24 * stone.y) * (1.0 + 0.24 * stone.x);
+        it.height -= 0.005 * stone.x;
         it.color = mix(it.color, DUST, 0.4 * splash(at));
     }
     it.color = mix(it.color, DUST, 0.3 * smoothstep(0.4, 0.85, noise(at * 0.8 + 2.0)));
     return it;
 }
 
-fn bricks(at: vec2<f32>, color: vec3<f32>, pixel: f32) -> Surface {
-    let stone = stones(at, BRICK, 0.016, pixel);
-    let wide = noise(at * 0.9);
-    let fine = (noise(at * 40.0) - 0.5) * shows(40.0, pixel);
+fn bricks(place: Place, color: vec3<f32>) -> Surface {
+    let at = place.at;
+    let grain = photo(BRICKS_PHOTO, BRICKS_WIDE, place);
+    let clay = photo(PLASTER_PHOTO, PLASTER_WIDE, place);
+    let joint = 1.0 - smoothstep(0.18, 0.5, grain.y);
     var it: Surface;
-    // Each brick had its own place in the fire.
-    let burnt = mix(1.0, 0.72 + 0.5 * stone.y, shows(0.5 / BRICK.y, pixel));
-    it.color = color * burnt * (0.88 + 0.24 * wide + 0.3 * fine);
-    it.color = mix(it.color, MORTAR * mix(vec3(1.0), color * 2.2, 0.45), 0.75 * stone.x);
-    it.height = 0.0016 * fine - 0.006 * stone.x;
+    it.color = color * mix(1.0, grain.x, 1.1) * (0.86 + 0.3 * noise(at * 0.9) + 0.14 * (clay.y - 0.5));
+    let mortar = MORTAR * mix(vec3(1.0), color * 2.2, 0.45) * (0.65 + 0.5 * grain.x);
+    it.color = mix(it.color, mortar, 0.8 * joint);
+    it.height = 0.0;
+    it.falls = grain.zw * 1.3 + clay.zw * 0.6;
     it.roughness = 0.96;
     it.color = mix(it.color, DUST, 0.34 * splash(at));
     return it;
 }
 
 // Rows of half pipes, each one over the edge of the one below. `at.y` goes up the roof.
-fn tiles(at: vec2<f32>, color: vec3<f32>, pixel: f32) -> Surface {
-    let turn = cos(at.x / TILE.x * 6.2832);
-    let row = at.y / TILE.y;
-    let up = fract(row);
-    let seen = shows(1.0 / TILE.x, pixel);
-    let own = hash(vec2(floor(at.x / TILE.x + 0.5), floor(row)));
+fn tiles(place: Place, color: vec3<f32>) -> Surface {
+    let at = place.at;
+    let grain = photo(TILES_PHOTO, TILES_WIDE, place);
     var it: Surface;
-    it.color = color * (0.84 + 0.3 * mix(0.5, own, seen)) * (1.0 + 0.16 * turn * seen);
-    // The shadow under the edge of the next row.
-    it.color *= 1.0 - 0.45 * smoothstep(0.86, 0.97, up) * seen;
+    it.color = color * mix(1.0, grain.x, 0.9) * (0.55 + 0.75 * grain.y);
     it.color *= 0.86 + 0.28 * noise(at * 0.8);
     // Moss and soot, where the rain stays.
     let old = noise(at * vec2(2.4, 0.8) + 13.0) * 0.6 + noise(at * 6.5) * 0.4;
-    it.color = mix(it.color, vec3(0.055, 0.045, 0.035), 0.5 * smoothstep(0.56, 0.84, old));
-    it.height = (0.017 * turn - 0.022 * up) * seen;
+    it.color = mix(it.color, vec3(0.055, 0.045, 0.035), 0.5 * smoothstep(0.56, 0.84, old) * (1.3 - grain.y));
+    it.height = 0.0;
+    it.falls = grain.zw * 1.2;
     it.roughness = 0.85;
     return it;
 }
 
-fn wood(at: vec2<f32>, color: vec3<f32>, pixel: f32) -> Surface {
-    // A knot bends the grain around it.
-    let bent = at.x + 0.012 * noise(at * vec2(9.0, 2.0));
-    let fine = (noise(vec2(bent * 95.0, at.y * 2.6)) - 0.5) * shows(95.0, pixel);
-    let wide = (noise(vec2(bent * 24.0, at.y * 0.9 + 3.0)) - 0.5) * shows(24.0, pixel);
-    let old = noise(at * vec2(2.2, 0.6) + 31.0);
+// The grain runs up the place, and to the right in the photo.
+fn wood(place: Place, color: vec3<f32>) -> Surface {
+    let lying = Place(place.at.yx, place.right.yx, place.down.yx, place.pixel);
+    let grain = photo(WOOD_PHOTO, WOOD_WIDE, lying);
+    let old = noise(place.at * vec2(2.2, 0.6) + 31.0);
     var it: Surface;
-    it.color = color * (0.92 + 0.15 * old + 0.30 * fine + 0.34 * wide);
-    it.height = 0.0016 * fine + 0.0012 * wide;
+    // Paint hides most of the grain. Bare wood is brown.
+    let is_bare = smoothstep(0.12, 0.3, color.g / max(color.r, 0.001)) * smoothstep(1.0, 0.7, color.b / max(color.g, 0.001))
+        * smoothstep(0.06, 0.16, color.b / max(color.r, 0.001));
+    it.color = color * pow(grain.x, mix(0.5, 1.5, is_bare)) * (0.80 + 0.2 * old + 0.2 * grain.y);
+    it.height = 0.0;
+    it.falls = grain.wz * 1.5;
     it.roughness = 0.88;
     return it;
 }
 
-fn sheet(at: vec2<f32>, color: vec3<f32>, pixel: f32) -> Surface {
-    let old = noise(at * vec2(2.3, 0.7)) * 0.62 + noise(at * vec2(11.0, 2.6)) * 0.38;
+fn sheet(place: Place, color: vec3<f32>) -> Surface {
+    let at = place.at;
+    let pixel = place.pixel;
+    let grain = photo(METAL_PHOTO, METAL_WIDE, place);
+    let old = noise(at * vec2(1.3, 0.5)) * 0.7 + noise(at * vec2(5.0, 1.6)) * 0.3;
     var it: Surface;
-    it.color = color * (0.93 + 0.14 * noise(at * vec2(1.1, 0.5) + 7.0));
     // Two sheets lie over each other: rust starts under the edge, and a line of nails holds them.
     let far = abs(fract(at.y / 1.9 + 0.35) - 0.5) * 1.9;
     let edge = 1.0 - smoothstep(0.0, 0.012 + pixel, far);
     let near_edge = 1.0 - smoothstep(0.0, 0.35, far);
-    let rust = smoothstep(0.62 - 0.12 * near_edge, 0.86 - 0.1 * near_edge, old);
-    it.color = mix(it.color, RUST * (0.7 + 0.8 * noise(at * 17.0)), 0.78 * rust);
+    let rust = smoothstep(0.62, 0.95, 0.75 * old + 0.62 * grain.y + 0.14 * near_edge);
+    it.color = color * mix(1.0, grain.x, 0.45 * (1.0 - rust)) * (0.93 + 0.14 * noise(at * vec2(1.1, 0.5) + 7.0));
+    it.color = mix(it.color, RUST * (0.55 + 0.9 * grain.x), 0.85 * rust);
     it.color *= 1.0 - 0.45 * edge * min(0.02 / max(pixel, 0.001), 1.0);
     let nail = length((fract(vec2(at.x / (2.0 * RIB), at.y / 0.95)) - 0.5) * vec2(2.0 * RIB, 0.95));
     it.color *= 1.0 - 0.5 * (1.0 - smoothstep(0.008, 0.013 + pixel, nail)) * shows(24.0, pixel);
     it.height = 0.0;
+    it.falls = grain.zw * 0.8;
     it.roughness = mix(0.5, 0.95, rust);
     return it;
 }
@@ -227,6 +279,7 @@ fn steel(at: vec3<f32>, up: f32, color: vec3<f32>, pixel: f32) -> Surface {
     it.color = mix(it.color, DUST, dust);
     it.color = mix(it.color, RUST, rust);
     it.height = 0.0;
+    it.falls = vec2(0.0);
     it.roughness = mix(0.42, 0.95, max(rust, dust));
     return it;
 }
@@ -242,6 +295,7 @@ fn glass(color: vec3<f32>, normal: vec3<f32>, to_eye: vec3<f32>) -> Surface {
     var it: Surface;
     it.color = mix(color * 0.38, shown, 0.28 + 0.62 * pow(1.0 - flat_on, 3.0));
     it.height = 0.0;
+    it.falls = vec2(0.0);
     it.roughness = 0.12;
     return it;
 }
@@ -259,33 +313,32 @@ fn bumped(normal: vec3<f32>, east: vec3<f32>, south: vec3<f32>, slope: vec2<f32>
 fn fragment(in: VertexOutput, @builtin(front_facing) is_front: bool) -> FragmentOutput {
     var pbr_input = pbr_input_from_standard_material(in, is_front);
     let kind = i32(round(in.color.a));
-    let place = in.uv;
+    let at = in.uv;
     // Always asked for, because a chip only knows them outside of a condition.
-    let along = fwidth(place);
-    let pixel = max(along.x, along.y);
+    let along = fwidth(at);
+    let place = Place(at, dpdx(at), dpdy(at), max(along.x, along.y));
     let east = dpdx(in.world_position.xyz);
     let south = dpdy(in.world_position.xyz);
-    let steps = vec2(dpdx(place.x), dpdy(place.x));
 
     let is_upright = 1.0 - smoothstep(0.3, 0.6, abs(pbr_input.N.y));
     let plain = pbr_input.material.base_color.rgb;
-    var it = Surface(plain, 0.0, pbr_input.material.perceptual_roughness);
+    var it = Surface(plain, 0.0, vec2(0.0), pbr_input.material.perceptual_roughness);
     if kind == SHEET || kind == RIBBED_SHEET {
-        it = sheet(place, plain, pixel);
+        it = sheet(place, plain);
     } else if kind == WOOD || kind == BOARDS {
-        it = wood(place, plain, along.x);
+        it = wood(place, plain);
     } else if kind == WALL {
         // Neighbours are not of the same age.
         let age = smoothstep(0.25, 0.75, noise(in.world_position.xz * 0.045));
-        it = plaster(place, plain, is_upright, age, pixel);
+        it = plaster(place, plain, is_upright, age);
     } else if kind == CONCRETE || kind == BLOCKS {
-        it = concrete(place, plain, kind == BLOCKS, pixel);
+        it = concrete(place, plain, kind == BLOCKS);
     } else if kind == BRICKS {
-        it = bricks(place, plain, pixel);
+        it = bricks(place, plain);
     } else if kind == TILES {
-        it = tiles(place, plain, pixel);
+        it = tiles(place, plain);
     } else if kind == STEEL {
-        it = steel(in.world_position.xyz, place.y, plain, pixel);
+        it = steel(in.world_position.xyz, at.y, plain, place.pixel);
     } else if kind == GLASS {
         it = glass(plain, pbr_input.N, pbr_input.V);
     } else if kind == LEAVES {
@@ -293,10 +346,11 @@ fn fragment(in: VertexOutput, @builtin(front_facing) is_front: bool) -> Fragment
         let through = in.world_position.xz + in.world_position.y * vec2(0.7, 0.9);
         let wide = noise(through * 3.1) - 0.5;
         let fine = noise(through * 11.0) - 0.5;
-        it.color *= 1.0 + (0.34 * wide + 0.34 * fine * shows(11.0, pixel));
+        it.color *= 1.0 + (0.34 * wide + 0.34 * fine * shows(11.0, place.pixel));
     }
     // Also always asked for.
-    let slope = vec2(dpdx(it.height), dpdy(it.height));
+    let slope = vec2(dpdx(it.height), dpdy(it.height))
+        - vec2(dot(it.falls, place.right), dot(it.falls, place.down));
     // The models without the detail have glass too.
     let detail = select(finish.detail, 1.0, kind == GLASS);
     if detail > 0.0 && kind > 0 {
@@ -304,9 +358,9 @@ fn fragment(in: VertexOutput, @builtin(front_facing) is_front: bool) -> Fragment
         pbr_input.material.perceptual_roughness = it.roughness;
         if kind == SHEET {
             // Some models have their own ribs.
-            let turn = place.x / RIB * 6.2832;
+            let turn = at.x / RIB * 6.2832;
             let seen = shows(1.0 / RIB, along.x) * detail;
-            let across = east * steps.x + south * steps.y;
+            let across = east * place.right.x + south * place.down.x;
             pbr_input.N = normalize(
                 pbr_input.N + across / max(length(across), 1e-6) * sin(turn) * 0.42 * seen
             );

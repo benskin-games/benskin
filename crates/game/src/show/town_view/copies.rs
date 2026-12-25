@@ -160,6 +160,12 @@ pub(super) enum Copy {
     WithoutStandIns,
 }
 
+/// Whether a look has more to show up close than its light copy.
+pub(super) fn has_more(look: Look) -> bool {
+    let has_more = |part| matches!(part, Part::Model(name, _) if light_copy(name).is_some() || dress_of(name).is_some());
+    lamp_post::is_one(look) || look.parts().into_iter().any(has_more)
+}
+
 /// All the models of a look together, or a plain box when one of them is missing.
 pub(super) fn soup_of(look: Look, models: &HashMap<&'static str, Soup>, copy: Copy) -> Soup {
     let of_a_lamp = match copy {

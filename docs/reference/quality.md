@@ -31,6 +31,9 @@ Every level shows the light that the ground sends back to walls, and the pale ho
 Every level shows the same sky: soft clouds that open and close, a sunset, the moon, the stars, and
 lightning far away in the rain. More steps give the clouds more volume.
 
+The lowest level of a computer shows the town up to 700 m away. The levels above it show it to the edge
+of the map.
+
 Each level also decides how much [detail the models show](model-look.md).
 
 Every level shows a soft glow around each lamp, each bulb and each cooking fire, also around those that light
@@ -50,6 +53,18 @@ For the real mirror, the game draws the street a second time, from below. It doe
 close or the street is flooded. That picture has no ground, no grass and no shadows.
 It leaves out what looks small from the camera: a person beyond 20 metres, a house beyond 100. On
 Medium, it shows simple copies of the houses.
+
+Smooth things, such as new paint, chrome and window glass, mirror what is around them in their own
+colour. Rough things, such as earth and cloth, mirror nothing. The roughness of the material decides.
+
+| Level | What smooth things mirror |
+|---|---|
+| Least, Light and Medium | A painted picture: the sky of the hour, houses, the ground and, at night, lamps |
+| Strong and Full | The real street around the player. A small camera draws one of six sides in each frame |
+
+The real picture has no shadows, and leaves out the player and what looks small. All things
+share it, so a car far away mirrors the street of the player. A chip that cannot draw such a picture
+keeps the painted one. The code is in `crates/game/src/show/bounce/`.
 
 To make something stir the water, send `Stirs`, or give it `Wades` when it walks. Both are in
 `crates/game/src/play/stir.rs`.

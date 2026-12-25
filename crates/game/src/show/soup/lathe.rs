@@ -51,10 +51,12 @@ impl Soup {
         }
         let normals = smooth::normals(&corners, |_| SHARP);
         let color = color.to_linear().to_f32_array();
-        let triangles = corners
-            .into_iter()
-            .zip(normals)
-            .map(|(corners, normals)| Triangle { stuff, ..Triangle::new(corners, normals, color) });
+        let triangles = corners.into_iter().zip(normals).map(|(corners, normals)| Triangle {
+            stuff,
+            // Or the game would guess what a plain part is made of.
+            is_known: stuff == Stuff::Plain,
+            ..Triangle::new(corners, normals, color)
+        });
         Self(triangles.filter(|it| it.cross() != Vec3::ZERO).collect())
     }
 
