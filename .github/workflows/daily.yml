@@ -10,10 +10,6 @@ on:
         description: Publish a pre-release. Leave off to only test the builds.
         type: boolean
         default: false
-      page:
-        description: Publish the browser version on the page. Works from main only.
-        type: boolean
-        default: false
 
 permissions:
   contents: read
@@ -29,7 +25,6 @@ jobs:
     outputs:
       build: ${{ steps.plan.outputs.build }}
       publish: ${{ steps.plan.outputs.publish }}
-      page: ${{ steps.plan.outputs.page }}
     steps:
       - uses: actions/checkout@v7
         with:
@@ -38,7 +33,6 @@ jobs:
         env:
           MANUAL: ${{ github.event_name == 'workflow_dispatch' }}
           PUBLISH: ${{ github.event_name == 'schedule' || inputs.publish }}
-          PAGE: ${{ github.ref == 'refs/heads/main' && (github.event_name == 'schedule' || inputs.page) }}
         run: |
           last=$(git describe --tags --abbrev=0 --match 'v*' 2>/dev/null || true)
           new=$(git rev-list --count "${last:+$last..}HEAD")
@@ -46,7 +40,6 @@ jobs:
           echo "$new new commit(s) since ${last:-the start}"
           echo "build=$build" >> "$GITHUB_OUTPUT"
           echo "publish=$PUBLISH" >> "$GITHUB_OUTPUT"
-          echo "page=$PAGE" >> "$GITHUB_OUTPUT"
 
   # Makes the textures once, for every platform. The phone package is not built here yet, but its
   # textures are baked, so that their size is known.
@@ -92,10 +85,6 @@ jobs:
         run: |
           just originals benskin-assets
           {
-            echo "### Textures for computers and browsers"
-            echo
-            just textures target/originals target/textures benskin-assets/recipes/meshes
-            echo
             echo "### Textures for the phone package"
             echo
             just textures target/originals target/phone-textures benskin-assets/recipes/meshes 512
@@ -104,12 +93,6 @@ jobs:
             echo
             just desktop-textures target/desktop-textures
           } | tee -a "$GITHUB_STEP_SUMMARY"
-      - uses: actions/upload-artifact@v4
-        with:
-          name: textures
-          path: target/textures
-          if-no-files-found: error
-          retention-days: 1
       - uses: actions/upload-artifact@v4
         with:
           name: desktop-textures
@@ -169,67 +152,9 @@ jobs:
           --repoUrl "https://github.com/$GITHUB_REPOSITORY"
           --tag "v$VERSION" --releaseName "Daily $VERSION" --targetCommitish "$GITHUB_SHA"
           --pre --merge --publish
-
-  web:
-    needs: [plan, textures]
-    if: needs.plan.outputs.build == 'true'
-    runs-on: ubuntu-latest
-    steps:
-      - uses: actions/checkout@v7
-        with:
-          persist-credentials: false
-      - uses: jdx/mise-action@v5
-      - uses: Swatinem/rust-cache@v2
-        with:
-          key: ${{ hashFiles('Cargo.toml') }}
-          save-if: ${{ github.ref == 'refs/heads/main' }}
-      - uses: actions/download-artifact@v4
-        with:
-          name: textures
-          path: target/textures
-      - run: just web
-      - name: Pack and report the size
-        run: |
-          just size
-          mkdir -p target/daily
-          cp Cargo.lock target/daily/
-          (cd target/web && zip -qr ../daily/benskin-web.zip .)
-      - uses: actions/upload-artifact@v4
-        with:
-          name: daily
-          path: target/daily
-          retention-days: 7
-      - if: needs.plan.outputs.page == 'true'
-        uses: actions/upload-pages-artifact@v5
-        with:
-          path: target/web
-
-  publish-web:
-    needs: [plan, desktop, web]
-    if: needs.plan.outputs.publish == 'true'
-    runs-on: ubuntu-latest
-    permissions:
-      contents: write
-    steps:
-      - uses: actions/download-artifact@v4
-        with:
-          name: daily
-          path: daily
-      - env:
+      # git holds no lock file, so the release says which versions of its parts it was built with.
+      - name: Publish the lock file
+        if: runner.os == 'Linux' && needs.plan.outputs.publish == 'true'
+        env:
           GH_TOKEN: ${{ github.token }}
-        run: gh release upload "v$VERSION" daily/* --repo "$GITHUB_REPOSITORY"
-
-  # Runs only after a browser build that worked, so a failed build leaves the page as it was.
-  page:
-    needs: [plan, web]
-    if: needs.plan.outputs.page == 'true'
-    runs-on: ubuntu-latest
-    permissions:
-      pages: write
-      id-token: write
-    environment:
-      name: github-pages
-      url: ${{ steps.deploy.outputs.page_url }}
-    steps:
-      - id: deploy
-        uses: actions/deploy-pages@v5
+        run: gh release upload "v$VERSION" Cargo.lock --repo "$GITHUB_REPOSITORY"
