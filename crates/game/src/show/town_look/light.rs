@@ -57,7 +57,7 @@ impl Look {
             // Its posts and its rail tell it from a plain house.
             Self::Building(BuildingKind::Veranda, _) => [240, 30],
             // Many pieces stand side by side, and each one is a plain slab.
-            Self::Building(BuildingKind::YardWall, _) => [60, 12],
+            Self::Building(BuildingKind::YardWall, _) => [24, 12],
             Self::Building(BuildingKind::StadiumWall, 0..2) => [60, 12],
             // The words on its boards tell whose stadium it is.
             Self::Building(BuildingKind::StadiumWall, _) => [150, 12],
@@ -94,6 +94,8 @@ impl Look {
             ) => [400, 60],
             Self::Building(BuildingKind::MarketGate | BuildingKind::LeleMonument, _) => [320, 60],
             Self::Building(BuildingKind::OldWagon, _) => [260, 40],
+            // One street of trade shows many of them at once.
+            Self::Building(BuildingKind::Kitchen, _) => [160, 16],
             Self::Building(..) if self.is_small() => [220, 16],
             // The letters are the smallest parts, and a sign without them says nothing.
             Self::Object(ObjectKind::Sign(_)) => [340, 16],
@@ -110,7 +112,7 @@ impl Look {
     /// From where nobody sees it any more, in metres. Nothing for what the mesh of its part of the town
     /// shows from there on.
     pub(crate) fn last_seen(self, level: Level) -> Option<f32> {
-        use ObjectKind::{Branch, Bush, CookingPot, TrafficCone};
+        use ObjectKind::{Branch, Bush, CookingPot, PowerPole, TrafficCone};
         let by_level = |far: [f32; 5]| Some(far[level as usize]);
         match self {
             // Without its goods, a street of traders looks deserted from here.
@@ -120,12 +122,14 @@ impl Look {
             // From here, a bush is about 5 pixels high.
             Self::Object(Bush) => by_level([90.0, 110.0, 250.0, 250.0, 250.0]),
             Self::Object(TrafficCone | CookingPot | Branch) => {
-                by_level([50.0, 60.0, 130.0, 250.0, 250.0])
+                by_level([25.0, 35.0, 130.0, 250.0, 250.0])
             }
             // Its goods have many triangles, and they are as small as a cone.
-            Self::Building(BuildingKind::Display, _) => by_level([36.0, 42.0, 130.0, 250.0, 250.0]),
+            Self::Building(BuildingKind::Display, _) => by_level([25.0, 35.0, 130.0, 250.0, 250.0]),
             _ if self.is_plant() => Some(250.0),
-            _ if !self.shows_from_afar() => by_level([90.0, 110.0, 180.0, 250.0, 250.0]),
+            Self::Object(PowerPole) => by_level([90.0, 110.0, 180.0, 250.0, 250.0]),
+            // Each kind of sign in a view is a draw call, and a full street has many.
+            _ if !self.shows_from_afar() => by_level([35.0, 45.0, 180.0, 250.0, 250.0]),
             _ => None,
         }
     }
@@ -145,8 +149,8 @@ impl Look {
         if matches!(self, Self::Vehicle(_)) {
             // Beside the player, the corners of the light copy show even in a small picture.
             return match level {
-                Level::Least => Reach { whole: 8.0, middle: 30.0 },
-                Level::Light => Reach { whole: 8.5, middle: 36.0 },
+                Level::Least => Reach { whole: 6.0, middle: 30.0 },
+                Level::Light => Reach { whole: 6.5, middle: 36.0 },
                 Level::Medium => Reach { whole: 25.0, middle: 110.0 },
                 Level::Strong => Reach { whole: 60.0, middle: 250.0 },
                 Level::Full => Reach { whole: 120.0, middle: 500.0 },
@@ -192,6 +196,14 @@ impl Look {
                 Level::Strong => Reach { whole: 40.0, middle: 90.0 },
                 Level::Full => Reach { whole: 80.0, middle: 100.0 },
             };
+        }
+        if matches!(self, Self::Building(BuildingKind::YardWall | BuildingKind::StadiumWall, _)) {
+            // It is a plain slab: a second look for the same wall is one more draw call.
+            match level {
+                Level::Least => return Reach { whole: 0.1, middle: 65.0 },
+                Level::Light => return Reach { whole: 0.2, middle: 78.0 },
+                _ => {}
+            }
         }
         let is_tall = matches!(self, Self::Building(BuildingKind::TwoStorey, _));
         // A roof on many posts has up to 3,000 triangles, and trucks stand beside the stalls and the

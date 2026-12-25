@@ -32,9 +32,10 @@ little over the last 15% of that distance. So do its nearer looks, and the soft 
 | Thing | Least | Light | Medium | Strong and Full |
 |---|---|---|---|---|
 | Street lamps | 110 m | 130 m | 200 m | 380 m |
-| Poles, signs and other small things | 90 m | 110 m | 180 m | 250 m |
-| Goods in front of a shop | 36 m | 42 m | 130 m | 250 m |
-| Cones, pots and branches | 50 m | 60 m | 130 m | 250 m |
+| Poles | 90 m | 110 m | 180 m | 250 m |
+| Signs, washing lines and other small things | 35 m | 45 m | 180 m | 250 m |
+| Goods in front of a shop | 25 m | 35 m | 130 m | 250 m |
+| Cones, pots and branches | 25 m | 35 m | 130 m | 250 m |
 | Trees | 250 m | 250 m | 250 m | 250 m |
 | What people keep beside their houses | - | - | 85 m | 130 m |
 | The goods of a market | - | - | 200 m | 200 m |
