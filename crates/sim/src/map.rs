@@ -77,6 +77,26 @@ pub enum PlaceKind {
     HousingEstate,
     /// Low wet ground, with houses on posts.
     Lowland,
+    /// Many small houses close to each other, on a hill.
+    Hill,
+    /// Lecture halls between lawns.
+    University,
+    /// Large buildings of the state, along avenues.
+    Ministries,
+    /// Warehouses and a brewery.
+    Factories,
+    /// Where the matches are.
+    Stadium,
+    /// Banana and cocoa.
+    Plantation,
+    /// Houses beside the lake.
+    FishingVillage,
+    /// Some traders in the middle of a quarter.
+    SmallMarket,
+    /// Where people sell pigs, goats and zebus.
+    CattleMarket,
+    /// Where the road to the other towns leaves the map.
+    Toll,
 }
 
 /// A place that has a name on the map.
@@ -127,6 +147,9 @@ pub struct Map {
     /// How many of them belong to the first three neighbourhoods. What stands beside those was there
     /// before the others: no newer street moves it.
     pub first_streets: usize,
+    /// How many belong to the first seven. What stands beside each later one has random numbers of its
+    /// own, so that a change in one quarter moves no house of another.
+    pub older_streets: usize,
     /// The crossroads with street lamps on two corners.
     pub lit: Vec<(f32, f32)>,
     /// The speed bumps: before crossings, beside homes, and where a fast road meets a place.
@@ -141,20 +164,21 @@ pub struct Map {
 pub const STRIP: f32 = 30.0;
 
 impl Map {
-    /// The whole town: the crossroads neighbourhood, the six around it, and the roads between them.
+    /// The whole town: the crossroads neighbourhood, the others around it, and the roads between
+    /// them.
     #[must_use]
     pub fn first(seed: u32) -> Self {
         let laid = |x, z, is_across| SpeedBump { kind: BumpKind::Laid, at: (x, z), is_across };
-        let zones = layout::zones();
+        let zones = layout::zones(seed);
         let mut ground: Vec<Area> = zones.iter().map(|zone| zone.area).collect();
         ground.push(Area { low: (-STRIP, -860.0), high: (STRIP, 300.0) });
         ground.extend(layout::open_land());
-        let (streets, first_streets) = layout::streets(seed);
+        let (streets, [first_streets, older_streets]) = layout::streets(seed);
         let mut places = vec![
             Place { kind: PlaceKind::Crossroads, at: (0.0, -150.0) },
             Place { kind: PlaceKind::PoliceCheck, at: (0.0, -470.0) },
         ];
-        places.extend(layout::places());
+        places.extend(layout::places(seed));
         let mut map = Self {
             seed,
             zones,
@@ -162,6 +186,7 @@ impl Map {
             places,
             streets,
             first_streets,
+            older_streets,
             lit: vec![
                 (0.0, -150.0),
                 (0.0, 90.0),
@@ -202,6 +227,19 @@ impl Map {
     #[must_use]
     pub fn soils(&self) -> Soils {
         Soils::new(self.zones.iter().map(|zone| (zone.area, zone.soil)))
+    }
+
+    /// The large power lines, each from its source to its end. The first ones start at the power
+    /// station.
+    #[must_use]
+    pub fn power_lines(&self) -> &'static [&'static [(f32, f32)]] {
+        layout::power_lines()
+    }
+
+    /// Every place where people sell goods or animals. A client with a load can wait there.
+    pub fn markets(&self) -> impl Iterator<Item = &Place> {
+        use PlaceKind::{CattleMarket, Market, SmallMarket};
+        self.places.iter().filter(|it| matches!(it.kind, Market | SmallMarket | CattleMarket))
     }
 
     /// Whether `x`, `z` is on ground that a rider can reach.

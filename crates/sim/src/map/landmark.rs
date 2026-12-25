@@ -18,7 +18,8 @@ fn landmark(place: PlaceKind) -> Option<Landmark> {
         PlaceKind::BusStation => (BuildingKind::StationGate, (-22.0, -11.5), (0.0, 1.0)),
         PlaceKind::HousingEstate => (BuildingKind::WaterTower, (16.0, 16.0), (0.0, -1.0)),
         PlaceKind::Lowland => (BuildingKind::ChiefHall, (20.0, -22.0), (-1.0, 0.0)),
-        PlaceKind::Crossroads | PlaceKind::PoliceCheck => return None,
+        // A place without a landmark yet.
+        _ => return None,
     };
     Some(Landmark { kind, beside, towards })
 }

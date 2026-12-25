@@ -258,7 +258,8 @@ pub fn smooth_grid(
     (corners, triangles)
 }
 
-/// The rows of these squares, and rows with the same two ends as one block.
+/// The rows of these squares, and rows with the same two ends as one block. The squares come row by
+/// row: `z` changes last.
 fn blocks(yards: &[(f32, f32)]) -> Vec<Area> {
     let half = PIECE_LENGTH / 2.0;
     let next = |one: &(f32, f32), other: &(f32, f32)| {

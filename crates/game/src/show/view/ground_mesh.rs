@@ -56,7 +56,7 @@ const LEVEL_BLOCKS: [u32; 3] = [4, 2, 1];
 /// The same on a hill, beside the main street.
 const HILL_STEP: f32 = 10.0;
 /// Length of a cell of a stretch seen from far, in metres.
-const FAR_STEP: f32 = 20.0;
+const FAR_STEP: f32 = 34.0;
 // How far around a corner the light looks for the slope there: half a cell, in metres.
 pub(super) const NEAR_REACH: f32 = 0.125;
 const MIDDLE_REACH: f32 = 0.33;
