@@ -44,6 +44,7 @@ use crate::{
     weather::Day,
 };
 
+mod ahead;
 mod colours;
 mod input;
 mod light;

@@ -31,8 +31,9 @@ mod solids;
 
 /// How far from the bike something exists, in metres. A house is then 7 pixels high on a phone.
 const HERE: Band = Band { enter: 400.0, leave: 440.0 };
-/// How far holes exist: nobody meets them sooner.
-const HOLES_HERE: Band = Band { enter: 150.0, leave: 180.0 };
+/// How far holes exist, in metres. The water of a puddle comes with it: the best level shows the dip under it
+/// from 200 metres.
+const HOLES_HERE: Band = Band { enter: 220.0, leave: 250.0 };
 /// How far trees, poles and goods exist: they are smaller than a house.
 const SMALL_HERE: Band = Band { enter: 220.0, leave: 250.0 };
 /// How far what people keep beside their houses exists.

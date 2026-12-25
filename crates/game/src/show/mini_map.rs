@@ -21,6 +21,7 @@ use crate::{
     settings::Spoken,
     settings_page::in_language,
     travel::{GoThere, Journey, MapStage, OnEachMap},
+    work::Work,
 };
 
 mod drawing;
@@ -226,24 +227,32 @@ fn save(
     }
 }
 
-/// Draws the ridden roads again, and the whole map when it has one more shortcut.
+/// Draws the ridden roads again, and the whole map when it is a new one or has one more shortcut. The whole map takes
+/// longer than a frame, so another thread draws it.
 fn draw_again(
     (town, found): (Res<Town>, Res<Found>),
     map: Single<&MaterialNode<Paper>>,
     mut papers: ResMut<Assets<Paper>>,
     mut images: ResMut<Assets<Image>>,
     mut drawn: Local<Option<(usize, usize)>>,
+    mut sheet: Local<Option<Work<Image>>>,
 ) {
+    if let Some(done) = sheet.take_if(|sheet| sheet.is_ready())
+        && let Some(mut paper) = papers.get_mut(&map.0)
+    {
+        paper.sheet = images.add(done.finish());
+    }
     let now = (found.0.shortcuts(), found.0.ridden().len());
-    let Some(before) = drawn.replace(now) else { return };
-    if before == now {
+    let before = drawn.replace(now);
+    if town.is_changed() || before.is_none_or(|before| before.0 != now.0) {
+        let (town, found) = (town.0.clone(), found.0.clone());
+        *sheet = Some(Work::start(move || paper::draw(&town, &found)));
+    }
+    if before.is_none_or(|before| before == now) {
         return;
     }
     let Some(mut paper) = papers.get_mut(&map.0) else { return };
     paper.ridden = images.add(paper::ridden(&town.0, &found.0));
-    if before.0 != now.0 {
-        paper.sheet = images.add(paper::draw(&town.0, &found.0));
-    }
 }
 
 #[cfg(test)]

@@ -135,6 +135,11 @@ pub struct Kept {
 /// free. The same map always gives the same places.
 #[must_use]
 pub fn clutter(map: &Map) -> Vec<Kept> {
+    map.clutter(place)
+}
+
+/// Finds a place for each of [`clutter`].
+fn place(map: &Map) -> Vec<Kept> {
     let (mut taken, buildings) = (taken(map), map.buildings());
     // A bike rides through clothes that dry and through a bush, but nothing stands in them.
     taken.extend(map.objects().iter().filter_map(|it| {

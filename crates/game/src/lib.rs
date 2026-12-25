@@ -16,6 +16,7 @@ pub mod frame_log;
 pub mod fullscreen;
 pub mod graphics;
 pub mod horn;
+pub mod memory_parts;
 pub mod play;
 pub mod ports;
 pub mod purse;

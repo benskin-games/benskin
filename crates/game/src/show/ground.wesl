@@ -187,7 +187,9 @@ fn ground(place: vec2<f32>, wet: f32, worn: f32) -> vec4<f32> {
     let streak = textureSample(grain, grain_sampler, vec2(across / 1.9, (place.x + place.y) / 23.0));
     let wheels = (streak.r - 0.5) * (1.0 - smoothstep(2.6, 4.4, across + (wide.r - 0.5) * 1.5));
 
-    let near = 1.0 - smoothstep(0.012, 0.05, max(fwidth(place.x), fwidth(place.y)));
+    // Along the view, a pixel soon covers a hand of the road. The relief of the grain ends there.
+    let near = 1.0 - smoothstep(0.03, 0.3, max(fwidth(place.x), fwidth(place.y)));
+    let pixel = fwidth(across) + 0.001;
     rough = 1.0;
 
     // The earth of this place. Two kinds meet in tongues.
@@ -236,9 +238,10 @@ fn ground(place: vec2<f32>, wet: f32, worn: f32) -> vec4<f32> {
     for (var tyre = 0; tyre < 4; tyre++) {
         let own = f32(tyre);
         let from_it = abs(across - 0.35 - own * 0.83 + sway * (0.6 + 0.35 * own) + (wide.r - 0.5) * 0.25);
-        tyres = max(tyres, (1.0 - smoothstep(0.03, 0.07, from_it)) * step(0.3, fract(broad.r * 5.0 + own * 0.37)));
+        tyres = max(tyres, (1.0 - smoothstep(0.03, 0.07 + pixel, from_it)) * step(0.3, fract(broad.r * 5.0 + own * 0.37)));
     }
-    tyres *= near * (1.0 - 0.7 * soft) * (1.0 - smoothstep(3.6, 4.4, across));
+    // A line thinner than a pixel is pale, and never flickers.
+    tyres *= (0.07 / (0.07 + pixel)) * (1.0 - 0.7 * soft) * (1.0 - smoothstep(3.6, 4.4, across));
     color *= 1.0 - 0.2 * tyres;
     height -= tyres * 0.012;
 
@@ -299,7 +302,6 @@ fn ground(place: vec2<f32>, wet: f32, worn: f32) -> vec4<f32> {
         + (grit.y - 0.4) * 0.12;
     let edge = inside + ragged * (1.0 - stones);
     let blur = max(fwidth(edge), 0.02);
-    let pixel = fwidth(across) + 0.001;
     let paved = smoothstep(-blur, blur, edge);
     if paved > 0.0 {
         // The dust of the place lies along the edges, first between the grains.
