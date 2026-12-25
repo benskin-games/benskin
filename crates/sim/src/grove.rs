@@ -16,6 +16,7 @@ use crate::{
     power::{Network, high::Pylon},
     region::RegionKind,
     relief::noise,
+    verge::LAWN,
 };
 
 /// Side of a square that has one tree or none, and of one that has one low plant or none.
@@ -63,6 +64,8 @@ const GRASS_BESIDE_THE_BORDER: (f32, f32) = (1.1, 2.0);
 /// How wild the ground beside a street is, from 0 to 1.
 fn wildness(life: Life) -> f32 {
     match life {
+        // Gardeners cut whatever grows by itself on a lawn.
+        Life::Ministries => 0.1,
         Life::Trade | Life::Station => 0.3,
         Life::Axis | Life::Avenue | Life::NewHomes => 0.4,
         Life::Estate | Life::OldHomes => 0.45,
@@ -223,7 +226,8 @@ impl Groves {
         let mut high: f32 = 1.0;
         for street in &self.streets {
             let place = street.locate(x, z);
-            high = high.min(beside(GRASS_BESIDE_A_STREET, place.across.abs().max(place.beyond)));
+            let edge = if street.life.is_tended() { LAWN } else { GRASS_BESIDE_A_STREET };
+            high = high.min(beside(edge, place.across.abs().max(place.beyond)));
         }
         for (lots, edge) in
             [(&self.solid, GRASS_BESIDE_A_WALL), (&self.free, GRASS_BESIDE_FREE_GROUND)]

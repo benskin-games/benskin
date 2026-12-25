@@ -66,6 +66,7 @@ pub(crate) use show::{
 pub use show::climbing_view;
 pub(crate) use show::lamp_post;
 pub(crate) use show::limb;
+pub(crate) use show::ministry_look;
 
 pub use play::turbo;
 pub use show::groves_view;

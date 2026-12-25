@@ -102,6 +102,49 @@ impl Look {
             (BuildingKind::CoveredMarket, _) => {
                 &const { [slab((-14.55, 14.6), (-6.18, 6.68), 0.16)] }
             }
+            // Each ministry has a few steps, from its door down to the street.
+            (BuildingKind::CouncilHall, _) => {
+                &const {
+                    [
+                        slab((-1.1, 1.1), (6.56, 11.11), 0.4),
+                        slab((-1.1, 1.1), (11.12, 11.29), 0.27),
+                        slab((-1.1, 1.1), (11.3, 11.62), 0.14),
+                    ]
+                }
+            }
+            (BuildingKind::MinistryTower, _) => {
+                &const {
+                    [
+                        slab((-1.35, 1.35), (7.38, 9.52), 0.46),
+                        // Its round edge.
+                        slab((-1.35, 1.35), (9.46, 9.61), 0.42),
+                        slab((-1.35, 1.35), (9.62, 9.91), 0.31),
+                        slab((-1.35, 1.35), (9.92, 10.28), 0.15),
+                    ]
+                }
+            }
+            (BuildingKind::MinistrySlab, 1..) => &const { [slab((-3.9, 3.9), (4.04, 10.49), 0.3)] },
+            (BuildingKind::MinistryOffice, 0) => {
+                &const {
+                    [
+                        slab((-1.5, 1.5), (1.22, 3.87), 0.44),
+                        slab((-1.5, 1.5), (3.88, 4.23), 0.33),
+                        slab((-1.5, 1.5), (4.24, 4.59), 0.22),
+                        slab((-1.95, 1.95), (4.6, 10.44), 0.15),
+                    ]
+                }
+            }
+            (BuildingKind::MinistryOffice, _) => {
+                &const {
+                    [
+                        slab((-1.5, 1.5), (0.9, 3.35), 0.67),
+                        slab((-1.5, 1.5), (3.36, 3.73), 0.53),
+                        slab((-1.5, 1.5), (3.74, 4.07), 0.4),
+                        slab((-1.5, 1.5), (4.08, 4.45), 0.26),
+                        slab((-1.95, 1.95), (4.46, 10.22), 0.18),
+                    ]
+                }
+            }
             // The stairs in the middle, up to the door.
             (BuildingKind::TownHall, _) => {
                 &const {

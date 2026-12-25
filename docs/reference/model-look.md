@@ -138,6 +138,9 @@ plants into them, and a tree far away is only a few flat pictures.
 Where more grows than that, the game shortens all three distances until it fits. A test keeps them above
 70 percent.
 
+A lawn is grass that gardeners look after, as around the ministries: `Verge::tended`. Its blades are
+12 to 27 cm high, always green, and differ in shade, so that it has volume.
+
 `room.rs` keeps plants out of other things. A tree turns, or stays smaller, where a branch would go
 through a wall. Grass leaves out the ground of buildings, vehicles and other solid things.
 `view/seen_ground.rs` gives the height of the ground that the camera sees. Use it for anything that
