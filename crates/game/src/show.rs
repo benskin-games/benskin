@@ -19,6 +19,7 @@ pub mod finish;
 pub mod first_start;
 pub(crate) mod glow;
 pub(crate) mod ground_look;
+pub(crate) mod ground_photos;
 pub mod hud;
 pub mod kit_view;
 pub mod lamp_button;
