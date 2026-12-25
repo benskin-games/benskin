@@ -12,7 +12,7 @@ use bevy::{
 use super::{
     FarTown, Rolling,
     built::{BuiltThing, boxed, built_things},
-    copies::{Copy, has_more, light_copy, soup_of, stand_ins_of},
+    copies::{Copy, light_copy, soup_of, stand_ins_of},
     far::{Region, far_range, middle_of, regions},
     mipmaps::Shrinking,
 };
@@ -229,7 +229,7 @@ fn make_looks(
     let make = |&look: &Look| {
         let finished = |copy| soup_of(look, &models, copy).finished();
         let whole = finished(Copy::Light);
-        let full = has_more(look).then(|| soup_of(look, &models, Copy::Whole));
+        let full = super::copies::has_more(look).then(|| soup_of(look, &models, Copy::Whole));
         let patch = whole.patch();
         let [most, most_far] = look.most_from_afar();
         let mut far = boxed(&look.frame(), whole.color());
