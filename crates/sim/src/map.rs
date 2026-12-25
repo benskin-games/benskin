@@ -11,7 +11,7 @@ use crate::{
     layout,
     runaway::Bounds,
     shortcut::{self, Shortcut},
-    soil::{Soil, Soils},
+    soil::Soil,
     water::Waters,
 };
 
