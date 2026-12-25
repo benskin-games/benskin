@@ -13,7 +13,7 @@
 | `data/tariffs.toml` | Every price and duration | Nothing |
 | `site` | The public page with the downloads, and the privacy page | Nothing |
 | `web`, `Trunk.toml` | The page of [the browser version, which nobody publishes](budgets.md#no-browser-version), its loading bar and messages, and how it is built | Trunk |
-| `scripts` | The checks of the size of each build and of the models' source file, the message when the browser game stops, the comparison of two bench reports, the budget check and the history of the nightly bench, the version, date and commit on its page, the length of the store texts, the test of a desktop update, the download of the font, the download of Blender for the daily build, and the Android build | Node, cargo-ndk, Gradle |
+| `scripts` | The checks of the size of each build and of the models' source file, the message when the browser game stops, the comparison of two bench reports, [the memory of a running game](../how-to/track-memory.md), the budget check and the history of the nightly bench, the version, date and commit on its page, the length of the store texts, the test of a desktop update, the download of the font, the download of Blender for the daily build, and the Android build | Node, cargo-ndk, Gradle |
 | `docs/stores` | Drafts of the store texts, forms and image lists | Nothing |
 | `docs/decisions` | Architecture decisions | Nothing |
 
