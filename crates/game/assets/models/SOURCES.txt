@@ -28,8 +28,8 @@ building-beach-bar-simple.glb     51745aa148d923d35f189eb8f3662b610634f7c0  CC-B
 building-beach-bar.glb            51745aa148d923d35f189eb8f3662b610634f7c0  CC-BY-4.0  05e5f8ebd31be3851cda0fc42de2901f4c02652d42ddf05f012be45dc8265e05
 building-brick-hipped-house-2.glb   e91d5320deab5dc0e6f78f62cd21daf1ae88488b  CC-BY-4.0  004c7dfdffa7af1900082fdea3818907055bd71b569b7249ff437138b181d724
 building-brick-hipped-house.glb     e91d5320deab5dc0e6f78f62cd21daf1ae88488b  CC-BY-4.0  8fedbdb3cfa08fe57720d3fe0823adef0aad1cd3e900803d60ecc0eb5727266c
-building-bridge-path-light.glb      869888b80faec229b3fd11065d58d32ec6fd6fbd  CC-BY-4.0  bfad23946a988a9d9a0ab7bb30091c5c430888404bc4b2bcbbba187f86d210c2
-building-bridge-path-long-light.glb 869888b80faec229b3fd11065d58d32ec6fd6fbd  CC-BY-4.0  ba8c57104da091268b50f034ff1cbce3d3172f6df85dd35a2b5d3ddee045d2e7
+building-bridge-path-light.glb      cf989069803f98f25fa7a5a362050fdf94729685  CC-BY-4.0  5047035d1b1e23053613817660cc41fa9cdce481bcfd44d5585ec640f4579b23
+building-bridge-path-long-light.glb cf989069803f98f25fa7a5a362050fdf94729685  CC-BY-4.0  c644900fce9eedf5038a5bdde61bd980c8ac97fde3489c32014f92f453e0430d
 building-bridge-path-long.glb       869888b80faec229b3fd11065d58d32ec6fd6fbd  CC-BY-4.0  7bacf74b6dba50eb800865a1a179cf82374b26cb2d3d4e30b727471a3127bc57
 building-bridge-path.glb            869888b80faec229b3fd11065d58d32ec6fd6fbd  CC-BY-4.0  f50579f4aa528a0cb3204feb9fb08295b6435c856809a7684a102abffab3b256
 building-bridge-stone-light.glb     869888b80faec229b3fd11065d58d32ec6fd6fbd  CC-BY-4.0  a7224f5f68f4e249429c3ca6e17bcb841d4d9c7173a68981541920c0a1aadb17
@@ -40,8 +40,8 @@ building-bridge-tar-light.glb       869888b80faec229b3fd11065d58d32ec6fd6fbd  CC
 building-bridge-tar-short-light.glb 869888b80faec229b3fd11065d58d32ec6fd6fbd  CC-BY-4.0  823fb81d4402f6849912235e636036f641545abfecd86d0acbcb1809456298c3
 building-bridge-tar-short.glb       869888b80faec229b3fd11065d58d32ec6fd6fbd  CC-BY-4.0  1c25fe599809f43a2276f0a47294eccec8f9f8811d36a739594ac59abaf166e1
 building-bridge-tar.glb             869888b80faec229b3fd11065d58d32ec6fd6fbd  CC-BY-4.0  81e39f6a3421f47bf49c69eb37cdd6d83a0407de3281fc90e142c2f7257d9e29
-building-bridge-wood-light.glb      869888b80faec229b3fd11065d58d32ec6fd6fbd  CC-BY-4.0  f4b9b75fd0f6f8740e03db45cde9dd72e44dd2e35e24560f2f8aa2fc826ef184
-building-bridge-wood-short-light.glb 869888b80faec229b3fd11065d58d32ec6fd6fbd  CC-BY-4.0  87f0df84d834b2d5151fdf55d5bd7ea9f98a073236663e6d3266c9dae39d8f1f
+building-bridge-wood-light.glb      cf989069803f98f25fa7a5a362050fdf94729685  CC-BY-4.0  a781ddd4f8bc660e1c7c1b07003e2cad17dc9fbb62a6f711f17bf3bdff7d2eaa
+building-bridge-wood-short-light.glb cf989069803f98f25fa7a5a362050fdf94729685  CC-BY-4.0  c8415753a0b4364b76611624a83674add94773fa9265c50b8285d24653f6e89a
 building-bridge-wood-short.glb      869888b80faec229b3fd11065d58d32ec6fd6fbd  CC-BY-4.0  31df854cf79826a017e6f5888c32837e4bd4cde1f13de038b995af0946b3e2c0
 building-bridge-wood.glb            869888b80faec229b3fd11065d58d32ec6fd6fbd  CC-BY-4.0  6817552270a382f6407a5736c17e491d126bb5da9c4586f72cdc5cb78f77918c
 building-callbox.glb              628ae19198f1a9992a381cfb6fbf29553c221ffc  CC-BY-4.0  242db00c2a7bfbc11840b7a37000d967833eda831ee122122fc8ad69e3aab606
