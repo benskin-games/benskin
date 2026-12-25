@@ -13,20 +13,20 @@ struct Landmark {
 }
 
 fn landmarks(place: PlaceKind) -> Vec<Landmark> {
-    let all: &[(BuildingKind, (f32, f32), (f32, f32))] = match place {
-        PlaceKind::Market => &[(BuildingKind::MarketHall, (26.0, -18.0), (0.0, 1.0))],
-        PlaceKind::BusStation => &[(BuildingKind::StationGate, (-22.0, -11.5), (0.0, 1.0))],
-        PlaceKind::HousingEstate => &[(BuildingKind::WaterTower, (16.0, 16.0), (0.0, -1.0))],
-        PlaceKind::Lowland => &[(BuildingKind::ChiefHall, (20.0, -22.0), (-1.0, 0.0))],
-        PlaceKind::University => &[
-            (BuildingKind::Faculty, (-28.0, -17.5), (0.0, 1.0)),
+    let one = |kind, beside, towards| Landmark { kind, beside, towards };
+    match place {
+        PlaceKind::Market => vec![one(BuildingKind::MarketHall, (26.0, -18.0), (0.0, 1.0))],
+        PlaceKind::BusStation => vec![one(BuildingKind::StationGate, (-22.0, -11.5), (0.0, 1.0))],
+        PlaceKind::HousingEstate => vec![one(BuildingKind::WaterTower, (16.0, 16.0), (0.0, -1.0))],
+        PlaceKind::Lowland => vec![one(BuildingKind::ChiefHall, (20.0, -22.0), (-1.0, 0.0))],
+        PlaceKind::University => vec![
+            one(BuildingKind::Faculty, (-28.0, -17.5), (0.0, 1.0)),
             // Beside the boulevard. Behind it, a lawn leads to the faculty.
-            (BuildingKind::CampusGate, (-39.0, 139.0), (0.0, 1.0)),
+            one(BuildingKind::CampusGate, (-39.0, 139.0), (0.0, 1.0)),
         ],
         // A place without a landmark yet.
-        _ => &[],
-    };
-    all.iter().map(|&(kind, beside, towards)| Landmark { kind, beside, towards }).collect()
+        _ => vec![],
+    }
 }
 
 /// Puts each landmark at its place. It takes the place of the houses there, so that all others stay
