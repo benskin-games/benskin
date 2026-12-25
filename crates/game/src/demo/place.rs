@@ -56,6 +56,9 @@ pub(super) const UNITS: &[Unit] = &[
     unit("quarry", "The track between the rock and the machines", |_, scene| {
         scene.start = before(scene.region, |_| Some(PIT));
     }),
+    unit("port", "Containers, and trucks that wait at the gate", |_, scene| {
+        scene.start = named(scene.region, PlaceKind::Port);
+    }),
 ];
 
 /// Where the bike starts, and which way it looks, both as `x` and `z`.

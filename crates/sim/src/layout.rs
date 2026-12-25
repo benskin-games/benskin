@@ -14,7 +14,7 @@ use crate::{
 };
 
 mod outskirts;
-mod quarters;
+pub(crate) mod quarters;
 pub(crate) mod regions;
 mod waters;
 

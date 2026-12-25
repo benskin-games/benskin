@@ -161,10 +161,11 @@ fn apart(street: &Street, one: (f32, f32), other: (f32, f32)) -> f32 {
 /// Whether someone can live, work or shop there.
 fn has_a_door(kind: BuildingKind) -> bool {
     use BuildingKind::{
-        CarvedPoles, Display, EngineRow, FlagMast, Floodlight, Goal, Goods, MechanicShed,
-        PanelRack, PartsShop, PoliceHut, SchoolBell, ScrapFence, ScrapGate, ScrapHeap,
+        CarvedPoles, ContainerLifter, Containers, Display, EngineRow, FlagMast, Floodlight,
+        Forklift, Goal, Goods, Logs, MechanicShed, OpenContainer, PanelRack, PartsShop, PoliceHut,
+        PortGoods, PortTruck, QuayCrane, SchoolBell, ScrapFence, ScrapGate, ScrapHeap,
         StadiumStand, StadiumTerrace, StadiumWall, Stretcher, Terrace, Unfinished, Walkway,
-        WaterTower, WreckCar, WreckHatchback, WreckMinibus, WreckStack,
+        WaterTower, WreckCar, WreckHatchback, WreckMinibus, WreckStack, YardCrane,
     };
     let is_a_part = matches!(
         kind,
@@ -194,7 +195,12 @@ fn has_a_door(kind: BuildingKind) -> bool {
             | WreckMinibus
             | WreckStack
     );
+    let is_a_load = matches!(kind, Containers | OpenContainer | Logs | PortGoods);
+    let is_a_machine =
+        matches!(kind, QuayCrane | YardCrane | PortTruck | ContainerLifter | Forklift);
     !is_a_part
+        && !is_a_load
+        && !is_a_machine
         && !is_scrap
         && !kind.is_of_a_quarry()
         && !matches!(kind, Goods | Terrace | Display | PoliceHut | Unfinished | WaterTower)

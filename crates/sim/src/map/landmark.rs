@@ -28,6 +28,8 @@ fn landmark(region: Region, place: PlaceKind) -> Option<Landmark> {
         PlaceKind::BusStation => (BuildingKind::StationGate, (-22.0, -11.5), (0.0, 1.0)),
         PlaceKind::HousingEstate => (BuildingKind::WaterTower, (16.0, 16.0), (0.0, -1.0)),
         PlaceKind::Lowland => (BuildingKind::ChiefHall, (20.0, -22.0), (-1.0, 0.0)),
+        // Its arm reaches over the ships. It stands on the quay, away from the gate.
+        PlaceKind::Port => (BuildingKind::QuayCrane, (-180.0, 250.0), (0.0, 1.0)),
         PlaceKind::Ministries => (BuildingKind::MinistryTower, (19.0, 0.0), (-1.0, 0.0)),
         // A place without a landmark yet.
         _ => return None,
@@ -62,11 +64,13 @@ pub(super) fn leaves_a_way(places: &[Place], at: (f32, f32), room: f32) -> bool 
 }
 
 /// Puts what the quarters have at one spot each. These may stand wall to wall, as a covered way does
-/// between two houses.
+/// between two houses. Those of one kind take turns with its looks.
 pub(super) fn raise_the_standing(region: Region, buildings: &mut Vec<Building>) {
-    let standing: Vec<_> = layout::standing(region)
-        .map(|Standing { kind, at, towards }| building(kind, at, towards))
-        .collect();
+    let mut standing: Vec<Building> = Vec::new();
+    for Standing { kind, at, towards } in layout::standing(region) {
+        let variant = standing.iter().filter(|it| it.kind == kind).count() as u8;
+        standing.push(Building { variant, ..building(kind, at, towards) });
+    }
     let around: Vec<_> = standing.iter().map(|it| it.area.grown(PASSAGE)).collect();
     buildings.retain(|it| !around.iter().any(|&area| it.area.overlaps(area)));
     buildings.extend(standing);

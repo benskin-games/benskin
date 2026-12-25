@@ -8,7 +8,7 @@ use benskin_sim::{
 };
 use bevy::prelude::*;
 
-use super::{Look, Part, Reach, hospital, quarry, scrap};
+use super::{Look, Part, Reach, hospital, port, quarry, scrap};
 use crate::{ministry_look, vehicle_look};
 
 /// The goods of a market show up to here, in metres.
@@ -44,6 +44,9 @@ impl Look {
     pub(crate) fn most_from_afar(self) -> [usize; 2] {
         if let Some(most) = scrap::most_from_afar(self) {
             return most;
+        }
+        if port::models(self).is_some() {
+            return port::most_from_afar(self);
         }
         match self {
             Self::Building(..) if self.textured().is_some() => ministry_look::MOST_FROM_AFAR,
@@ -164,6 +167,9 @@ impl Look {
         {
             return hospital::reach(kind, level);
         }
+        if port::models(self).is_some() {
+            return port::reach(self, level);
+        }
         if matches!(self, Self::Building(..)) && self.textured().is_some() {
             return ministry_look::reach(level);
         }
@@ -260,6 +266,8 @@ impl Look {
             (BuildingKind::Callbox, _) => const { &[Vec3::new(0.22, 1.86, 0.49)] },
             (BuildingKind::Stall, 0) => const { &[Vec3::new(0.3, 1.86, 0.8)] },
             (BuildingKind::Stall, _) => const { &[Vec3::new(0.3, 1.86, 0.78)] },
+            // Under the roof over its tables.
+            (BuildingKind::DockerBar, _) => const { &[Vec3::new(-0.45, 2.2, 0.75)] },
             (BuildingKind::Kitchen, _) => const { &[Vec3::new(0.2, 1.9, 1.15)] },
             // On the pole of the parasol, but for the stand of cloth, which has its own.
             (BuildingKind::Goods, 0) => const { &[Vec3::new(-1.2, 1.7, 0.2)] },

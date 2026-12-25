@@ -17,6 +17,7 @@ mod dress;
 mod hospital;
 mod light;
 mod models;
+mod port;
 mod quarry;
 mod scrap;
 mod trees;
@@ -96,6 +97,10 @@ impl Look {
             // One of the two rooms in the middle: no tap and no washing in front of it.
             (BuildingKind::Rooms, 0) => &[(0.75, 2.6)],
             (BuildingKind::Rooms, _) => &[(1.21, 2.6)],
+            // Under the gallery, and through the open door.
+            (BuildingKind::CustomsHouse, _) => &[(-1.5, 6.0)],
+            // Beside the counter.
+            (BuildingKind::DockerBar, _) => &[(1.5, 4.2)],
             (BuildingKind::MinistryTower, _) => &[(0.0, 5.0)],
             // The first one has high stairs, and nobody climbs them.
             (BuildingKind::MinistrySlab, 1..) => &[(0.0, 7.8)],
@@ -177,7 +182,17 @@ impl Look {
                 | BuildingKind::ScrapFence
                 | BuildingKind::ScrapGate
                 | BuildingKind::PartsShop
-                | BuildingKind::MechanicShed,
+                | BuildingKind::MechanicShed
+                | BuildingKind::QuayCrane
+                | BuildingKind::YardCrane
+                | BuildingKind::Containers
+                | BuildingKind::OpenContainer
+                | BuildingKind::Logs
+                | BuildingKind::PortGate
+                | BuildingKind::PortGoods
+                | BuildingKind::PortTruck
+                | BuildingKind::ContainerLifter
+                | BuildingKind::Forklift,
                 _,
             ) => &[],
         }
@@ -192,6 +207,7 @@ impl Look {
             BuildingKind::TwoStorey | BuildingKind::Unfinished | BuildingKind::StadiumWall => 3,
             BuildingKind::Rooms | BuildingKind::TradingHouse | BuildingKind::StiltHouse => 2,
             BuildingKind::Terrace | BuildingKind::Stall => 2,
+            BuildingKind::Containers | BuildingKind::PortTruck => 2,
             BuildingKind::MinistrySlab | BuildingKind::MinistryOffice => 2,
             _ => 1,
         }
@@ -294,7 +310,7 @@ impl Look {
     /// Whether its far look shows by itself, and not in the mesh of its part of the map. That mesh is
     /// always there, and a rider would see it in something open.
     pub(crate) fn stands_alone(self) -> bool {
-        self.is_plant() || scrap::models(self).is_some()
+        self.is_plant() || scrap::models(self).is_some() || port::stands_alone(self)
     }
 
     /// The files of its model when a texture gives its colours, as for a vehicle or a ministry: the whole one, and
@@ -304,6 +320,7 @@ impl Look {
             Self::Vehicle(kind) => Some(vehicle_look::models(kind)),
             Self::Building(kind, edition) => quarry::models(kind)
                 .or_else(|| hospital::models(kind))
+                .or_else(|| port::models(self))
                 .or_else(|| scrap::models(self))
                 .or_else(|| ministry_look::models(kind, edition)),
             _ => None,
@@ -334,6 +351,7 @@ impl Look {
             Self::Building(kind, _) if kind.is_of_a_quarry() => quarry::frame(kind),
             Self::Building(kind, _) if hospital::models(kind).is_some() => hospital::frame(kind),
             Self::Building(..) if scrap::models(self).is_some() => scrap::frame(self),
+            Self::Building(..) if port::models(self).is_some() => port::frame(self),
             Self::Building(kind, edition) => ministry_look::frame(kind, edition),
             _ => Vec::new(),
         }

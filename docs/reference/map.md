@@ -36,6 +36,7 @@ leave it. In the east the ring is good asphalt. In the west it is a track of ear
 | Housing estate | The water tower |
 | Lowland | The hall of the chief, where the track from the north arrives |
 | Ministries | The tower beside the roundabout, 58 m high |
+| Port | The blue crane on the quay, 38 m high |
 | Stadium | The four masts, 22 m high, and the yellow roof of the stand |
 | Scrapyards | The red car on top of each gate, over the words CASSE AUTO |
 
@@ -63,6 +64,23 @@ Three rivers and the sea bound the town in the west, the east and the south: see
 The kiosk stands beside the crossroads, across from a monument that shows from far away: the
 landmark of the centre. The workshop stands beside the main street at `z` = -240. Both
 are off the road. A client who runs away stays in the street where they jumped off.
+
+## The port
+
+It lies in the south-east. `Life::Port` puts containers side by side along its streets, with trucks, bars
+for the dockers and heaps of goods between them.
+
+| Way | Quality | What stands there |
+|---|---|---|
+| Road of the trucks, `z` = 440, then `x` = 1130 | 0.6 and 0.5 | The queue of trucks, the gate and the customs house |
+| Along the quay, `z` = 640 | 0.5 | Containers, and the high crane behind them |
+| Street of the dockers, `x` = 860 | 0.45 | Bars and food stands between the containers |
+| Between the containers, from 860, 440 to 1130, 640 | 0.05 | Shorter, dark, and full of holes |
+
+A bike rides through the open lane of the gate, into the yard. It also gets under both cranes. The list
+`STANDING` in `crates/sim/src/layout/quarters/port.rs` says what stands in the yard and on the quay.
+
+The ship, the quay wall and the bar on the beach have models, but do not stand in the game yet.
 
 ## The ministries
 
