@@ -150,7 +150,7 @@ pub(crate) fn jump_off(
             let mut runner = commands.spawn((
                 Name::new("Runner"),
                 Runner { rule, end: None, price: agreed.fare().price, since: 0.0 },
-                Wades { strength: 0.45, stride: 0.8 },
+                Wades::RUNNER,
                 Transform::from_translation(place),
                 Visibility::default(),
             ));

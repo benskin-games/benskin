@@ -16,6 +16,7 @@ use crate::{
     headlamp::is_dark,
     noise::{self, Clash, Hears, Noise},
     seeds::{Behaviour, Seeds},
+    stir::Wades,
     travel::{MapStage, OnEachMap},
     way_home::{self, WaysHome},
     weather::Day,
@@ -49,6 +50,7 @@ struct ComingOut {
 
 /// Someone who came out to see what happened.
 #[derive(Component, Debug, Clone)]
+#[require(Wades = Wades::PERSON)]
 pub struct Watches {
     rule: Onlooker,
     /// What they look at.

@@ -18,6 +18,7 @@ use crate::{
     soil_look,
     view::Earth,
     wet::{Land, Wet},
+    work,
 };
 
 /// The cover is made in squares of this many metres, because a small part of the map answers
@@ -34,8 +35,9 @@ const STAINS: usize = 4;
 const STAIN_LAYERS: u32 = 5;
 /// Half the width of a crack, as a share of a slab.
 const CRACK: f32 = 0.035;
-/// How sharp the grain stays on ground that the camera sees at a small angle.
-const ANISOTROPY: u16 = 8;
+/// How sharp the grain stays on ground that the camera sees at a small angle. With less, the road is
+/// a blur until the bike is close.
+const ANISOTROPY: u16 = if cfg!(target_os = "android") { 8 } else { 16 };
 
 /// The old paint of a road.
 const PAINT: Color = Color::srgb_u8(0xe6, 0xdc, 0xc3);
@@ -142,8 +144,10 @@ fn cover(relief: &Relief, map: &Map) -> (Image, Vec2, Vec2) {
     let size = high.unwrap_or_default().ceil() - from + 1.0;
     let (width, height) = (size.x as usize, size.y as usize);
     let verge = Verge::of(map);
-    let (mut data, mut lanes) = (vec![0; width * height * 4], vec![0; width * height * 4]);
-    for top in (0..height).step_by(SQUARE) {
+    let tops: Vec<usize> = (0..height).step_by(SQUARE).collect();
+    let rows = work::on_all_cores(&tops, |&top| {
+        let texels = width * (height - top).min(SQUARE);
+        let (mut data, mut lanes) = (vec![0; texels * 4], vec![0; texels * 4]);
         for left in (0..width).step_by(SQUARE) {
             let (right, bottom) = ((left + SQUARE).min(width), (top + SQUARE).min(height));
             let place = |x: usize, z: usize| (from.x + x as f32, from.y + z as f32);
@@ -156,15 +160,18 @@ fn cover(relief: &Relief, map: &Map) -> (Image, Vec2, Vec2) {
             for row in top..bottom {
                 for column in left..right {
                     let (x, z) = place(column, row);
-                    let at = (row * width + column) * 4;
+                    let at = ((row - top) * width + column) * 4;
                     let cover = near.cover(x, z);
                     data[at..at + 4].copy_from_slice(&texel(cover));
                     lanes[at..at + 4].copy_from_slice(&lane(cover, verge.grass(x, z)));
                 }
             }
         }
-    }
-    data.append(&mut lanes);
+        (data, lanes)
+    });
+    let (mut data, lanes): (Vec<_>, Vec<_>) = rows.into_iter().unzip();
+    data.extend(lanes);
+    let data = data.concat();
     let mut image = image((width, height), data, 1, ImageSamplerDescriptor::linear());
     image.texture_descriptor.size.depth_or_array_layers = 2;
     (image, from, size)
