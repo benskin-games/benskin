@@ -16,6 +16,7 @@ use crate::{
     bike::{self, Bike, Motorbike},
     cars::{self, Car},
     client::Client,
+    footing::Footing,
     ground::{Shape, Town},
     on_foot::OnFoot,
     parts::Obstructs,
@@ -184,7 +185,7 @@ fn place(shape: &Shape, member: &Member, z: f32) -> Transform {
 }
 
 /// The bike, as those who cross see it.
-fn seen(place: &Transform, velocity: Vec3, along: f32) -> rule::Bike {
+fn seen(place: &Transform, velocity: Vec3, along: f32, grip: f32) -> rule::Bike {
     let ahead = bike::heading(place);
     let half = bike::SIZE / 2.0;
     rule::Bike {
@@ -195,6 +196,7 @@ fn seen(place: &Transform, velocity: Vec3, along: f32) -> rule::Bike {
         // A bike across the road is as wide as it is long.
         half_width: half.x.max(ahead.x.abs() * half.z),
         half_length: half.x.max(ahead.z.abs() * half.z),
+        grip,
     }
 }
 
@@ -213,7 +215,7 @@ type Walker = (With<OnFoot>, Without<Crosser>);
 
 /// Lets every party near the player act, and shows where everyone is.
 pub(crate) fn cross(
-    (time, shape): (Res<Time>, Res<Shape>),
+    (time, shape, footing): (Res<Time>, Res<Shape>, Footing),
     (bikes, cars): (Query<Seen, RealBike>, DrivingCars),
     walker: Option<Single<&Transform, Walker>>,
     mut crossings: Query<&mut Crossing>,
@@ -224,6 +226,7 @@ pub(crate) fn cross(
     let bike = || bikes.iter().find(|bike| bike.2).map(|bike| bike.0.translation);
     let Some(player) = walker.map(|walker| walker.translation).or_else(bike) else { return };
     let seconds = time.delta_secs();
+    let ground = footing.now();
     for mut crossing in &mut crossings {
         let Crossing { party, z, bodies: ids, near } = &mut *crossing;
         let was_near = *near;
@@ -234,11 +237,15 @@ pub(crate) fn cross(
             }
             continue;
         }
+        let here = ground.grip(Vec3::Z * *z);
+        party.walks_on(here);
+        // Asphalt may end between a bike and the party: the worst of both counts.
+        let grip = |place: &Transform| ground.grip(place.translation).min(here);
         let near_bikes = || bikes.iter().filter(|bike| bike.0.translation.x.abs() < ON_THE_STREET);
         // The cars come last, so that the number of a bike stays the same.
         let seen: Vec<_> = near_bikes()
-            .map(|(place, velocity, _)| seen(place, velocity.0, *z))
-            .chain(cars.iter().filter_map(|(car, place)| cars::seen(car, place, *z)))
+            .map(|(place, velocity, _)| seen(place, velocity.0, *z, grip(place)))
+            .chain(cars.iter().filter_map(|(car, place)| cars::seen(car, place, *z, grip(place))))
             .collect();
         if let Some(by) = party.step(&seen, seconds)
             && let Some((_, velocity, true)) = near_bikes().nth(by)

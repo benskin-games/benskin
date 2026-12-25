@@ -113,8 +113,14 @@ impl Soils {
     /// The share of the rain that the ground drinks at a place: see [`Soil::drinks`].
     #[must_use]
     pub fn drinks(&self, x: f32, z: f32) -> f32 {
+        self.mix(x, z, Soil::drinks)
+    }
+
+    /// Something that each soil has, mixed like the soils at a place.
+    #[must_use]
+    pub fn mix(&self, x: f32, z: f32, of: impl Fn(Soil) -> f32) -> f32 {
         let each = self.kinds().into_iter().zip(self.shares(x, z));
-        each.map(|(soil, share)| soil.drinks() * share).sum()
+        each.map(|(soil, share)| of(soil) * share).sum()
     }
 }
 

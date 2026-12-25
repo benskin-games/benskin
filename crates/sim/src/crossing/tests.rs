@@ -3,6 +3,7 @@ use super::*;
 use crate::{
     comfort::{Comfort, Mood},
     riding::TOP_SPEED,
+    slip::DRY,
 };
 
 const STEP: f32 = 1.0 / 64.0;
@@ -18,6 +19,7 @@ fn bike(across: f32, along: f32, speed: f32) -> Bike {
         speed_along: speed,
         half_width: 0.3,
         half_length: 0.95,
+        grip: DRY,
     }
 }
 

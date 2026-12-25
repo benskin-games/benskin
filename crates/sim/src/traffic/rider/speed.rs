@@ -3,6 +3,7 @@
 use super::{Boarding, FOLLOWS_AT, LOOKS_AHEAD, Rider};
 use crate::{
     riding::TOP_SPEED,
+    slip,
     traffic::{BOARDING, HazardKind, NOTICE, OtherBike, READABLE, SEES_CLIENT, Sight},
 };
 
@@ -41,7 +42,8 @@ impl Rider {
     }
 
     fn wanted_speed(&mut self, sight: &Sight, seconds: f32) -> f32 {
-        let mut speed = self.manner.pace().min(self.speed_for_a_client(sight, seconds));
+        let pace = self.manner.pace() * slip::careful_pace(self.grip);
+        let mut speed = pace.min(self.speed_for_a_client(sight, seconds));
         for hazard in sight.hazards {
             let in_the_way = (sight.across - hazard.across).abs() < hazard.half_width + 1.5;
             if matches!(hazard.kind, HazardKind::Goat | HazardKind::Person)
@@ -49,7 +51,7 @@ impl Rider {
                 && (-0.5..LOOKS_AHEAD).contains(&hazard.ahead)
             {
                 let slow = PAST_A_GOAT * TOP_SPEED;
-                speed = speed.min(stopping_speed(hazard.ahead - 3.0).max(slow));
+                speed = speed.min(self.stopping_speed(hazard.ahead - 3.0).max(slow));
             }
             let blocked = (sight.across - hazard.across).abs()
                 < hazard.half_width + self.manner.half_width() + ROOM_FOR_A_BLOCK;
@@ -60,7 +62,7 @@ impl Rider {
                 let before_braking =
                     if self.brakes() { 0.0 } else { sight.speed.max(0.0) * NOTICE };
                 let room = hazard.ahead - WAITS_AT - before_braking;
-                speed = speed.min(stopping_speed(room));
+                speed = speed.min(self.stopping_speed(room));
             }
         }
         for bike in sight.bikes {
@@ -68,7 +70,7 @@ impl Rider {
                 continue;
             }
             if !bike.faces_me && bike.ahead < LOOKS_AHEAD && self.touches(sight.across, bike) {
-                let follow = bike.speed.max(0.0) + stopping_speed(bike.ahead - FOLLOWS_AT);
+                let follow = bike.speed.max(0.0) + self.stopping_speed(bike.ahead - FOLLOWS_AT);
                 speed = speed.min(follow);
             }
         }
@@ -87,7 +89,7 @@ impl Rider {
     fn speed_towards_a_meeting(&mut self, sight: &Sight, bike: &OtherBike) -> f32 {
         let share = if bike.speed < -STILL { 0.5 } else { 1.0 };
         let before_braking = if self.brakes() { 0.0 } else { sight.speed.max(0.0) * NOTICE };
-        let speed = stopping_speed((bike.ahead - STANDOFF) * share - before_braking);
+        let speed = self.stopping_speed((bike.ahead - STANDOFF) * share - before_braking);
         if !self.yields() {
             return speed;
         }
@@ -125,7 +127,12 @@ impl Rider {
         if self.boarding == Boarding::Riding && sight.speed.abs() < STILL {
             self.boarding = Boarding::Waiting(0.0);
         }
-        if self.boarding == Boarding::Done { TOP_SPEED } else { stopping_speed(ahead) }
+        if self.boarding == Boarding::Done { TOP_SPEED } else { self.stopping_speed(ahead) }
+    }
+
+    /// The highest speed from which a planned stop fits in this distance.
+    fn stopping_speed(&self, distance: f32) -> f32 {
+        (2.0 * PLANNED_BRAKING * self.grip * distance.max(0.0)).sqrt()
     }
 }
 
@@ -133,9 +140,4 @@ impl Rider {
 fn sees_client(sight: &Sight) -> Option<f32> {
     let (behind, before) = SEES_CLIENT;
     sight.client.filter(|ahead| (behind..before).contains(ahead))
-}
-
-/// The highest speed from which a planned stop fits in this distance.
-fn stopping_speed(distance: f32) -> f32 {
-    (2.0 * PLANNED_BRAKING * distance.max(0.0)).sqrt()
 }
