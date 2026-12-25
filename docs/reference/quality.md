@@ -88,7 +88,9 @@ To make something stir the water, send `Stirs`, or give it `Wades` when it walks
 The bike of the player has 40 parts and about 40,000 triangles. Least and Light show a copy with the same
 parts and about 6,000 triangles. The game loads only the one that it shows.
 
-On Least and Light, the people, the animals and the handcart that cross the street are plain shapes
+On Least and Light, another rider is a plain shape beyond 28 metres, or 18 with a goat.
+
+The people, the animals and the handcart that cross the street are plain shapes
 beyond 40 metres. Nearer, light copies with about half the triangles show everyone but the goats and
 the cart. The officers and the bandit are models from 50 metres, before they ask the player to stop.
 The other levels always draw the whole models.
@@ -108,14 +110,14 @@ The level says from how far each one shows:
 
 | Level | Whole building | Main parts of a building | Whole goods, tree or pole | Main parts of them |
 |---|---|---|---|---|
-| Least | up to 14 m | up to 65 m | up to 4 m | up to 25 m |
-| Light | up to 15 m | up to 78 m | up to 5 m | up to 35 m |
+| Least | up to 20 m | up to 65 m | up to 8 m | up to 25 m |
+| Light | up to 22 m | up to 78 m | up to 10 m | up to 35 m |
 | Medium | up to 50 m | up to 180 m | up to 40 m | up to 110 m |
 | Strong | up to 140 m | up to 440 m | up to 80 m | up to 250 m |
 | Full | up to 280 m | up to 880 m | up to 160 m | up to 500 m |
 
-A house with two floors shows its whole model up to 11 m on Least and 12 m on Light. A shop or a bar
-does so up to 9 m and 11 m.
+A house with two floors shows its whole model up to 16 m on Least and 18 m on Light. A shop or a bar
+does so up to 13 m and 15 m. The main parts keep the doors and the windows.
 
 Crates and baskets of fruit have many triangles. Least and Light show a light copy as their whole
 model. The goods that hold them show the whole model up to 12 m on Medium, 20 m on Strong and 30 m
