@@ -26,7 +26,7 @@ use crate::{
 pub(crate) const CONE: &str = "prop-traffic-cone";
 
 /// Every part of what flies apart or flies off, by the name of its model.
-pub(crate) const PARTS: [&str; 42] = [
+pub(crate) const PARTS: [&str; 43] = [
     "building-stall-cloth",
     "building-stall-food",
     "prop-barrier",
@@ -54,6 +54,7 @@ pub(crate) const PARTS: [&str; 42] = [
     "prop-goods-fish",
     "prop-goods-greens",
     "prop-goods-onions",
+    "prop-goods-peanuts",
     "prop-goods-pineapples",
     "prop-goods-plantains",
     "prop-goods-potatoes",
@@ -133,6 +134,7 @@ pub(crate) fn size_of(part: &str) -> Vec3 {
         "prop-goods-fish" => Vec3::new(0.7, 0.18, 0.7),
         "prop-goods-greens" => Vec3::new(0.89, 0.13, 0.55),
         "prop-goods-onions" => Vec3::new(0.53, 0.63, 0.55),
+        "prop-goods-peanuts" => Vec3::new(0.91, 0.25, 0.45),
         "prop-goods-pineapples" => Vec3::new(0.48, 0.5, 0.49),
         "prop-goods-plantains" => Vec3::new(0.83, 0.41, 0.72),
         "prop-goods-potatoes" => Vec3::new(0.49, 0.48, 0.48),

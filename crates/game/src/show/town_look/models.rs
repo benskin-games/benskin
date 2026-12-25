@@ -240,6 +240,7 @@ fn building(kind: BuildingKind, edition: u8) -> Vec<Part> {
             at("prop-plastic-table", 0.4, 0.0, 0.0),
             on_a_table("prop-goods-fish", 0.4),
             at("prop-parasol-yellow", 1.1, -0.1, 0.0),
+            at("prop-goods-peanuts", 1.45, 0.3, 0.0),
             at("prop-goods-greens", 2.4, 0.2, 0.0),
         ],
     }
