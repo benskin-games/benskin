@@ -112,7 +112,7 @@ impl Look {
     /// From where nobody sees it any more, in metres. Nothing for what the mesh of its part of the town
     /// shows from there on.
     pub(crate) fn last_seen(self, level: Level) -> Option<f32> {
-        use ObjectKind::{Branch, Bush, CookingPot, TrafficCone};
+        use ObjectKind::{Branch, Bush, CookingPot, PowerPole, TrafficCone};
         let by_level = |far: [f32; 5]| Some(far[level as usize]);
         match self {
             // Without its goods, a street of traders looks deserted from here.
@@ -122,12 +122,14 @@ impl Look {
             // From here, a bush is about 5 pixels high.
             Self::Object(Bush) => by_level([90.0, 110.0, 250.0, 250.0, 250.0]),
             Self::Object(TrafficCone | CookingPot | Branch) => {
-                by_level([50.0, 60.0, 130.0, 250.0, 250.0])
+                by_level([25.0, 35.0, 130.0, 250.0, 250.0])
             }
             // Its goods have many triangles, and they are as small as a cone.
-            Self::Building(BuildingKind::Display, _) => by_level([40.0, 50.0, 130.0, 250.0, 250.0]),
+            Self::Building(BuildingKind::Display, _) => by_level([25.0, 35.0, 130.0, 250.0, 250.0]),
             _ if self.is_plant() => Some(250.0),
-            _ if !self.shows_from_afar() => by_level([90.0, 110.0, 180.0, 250.0, 250.0]),
+            Self::Object(PowerPole) => by_level([90.0, 110.0, 180.0, 250.0, 250.0]),
+            // Each kind of sign in a view is a draw call, and a full street has many.
+            _ if !self.shows_from_afar() => by_level([35.0, 45.0, 180.0, 250.0, 250.0]),
             _ => None,
         }
     }

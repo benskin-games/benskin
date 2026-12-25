@@ -32,6 +32,7 @@ pub use play::games;
 pub use play::seeds;
 
 // The modules that moved keep their names here.
+pub use play::floored;
 pub use play::{
     bike, bindings, bumps, busy, cars, chase, client, crossing, daylight, edge, fallen_poles,
     ground, hazard, headlamp, knock, look, noise, on_foot, onlookers, parts, pieces, police, power,
@@ -39,6 +40,7 @@ pub use play::{
     touch, travel, watering, weather,
 };
 pub(crate) use play::{floor, footing, standing, work};
+pub use show::floored_view;
 pub use show::{
     air_wave, bike_joined, bike_view, bumps_view, cables, camera, cars_view, chase_view, coats,
     counter_page, crossing_view, cut, dashboard, driver_view, finish, first_start, foot_down, hud,
@@ -136,7 +138,7 @@ pub fn add_game_plugins(app: &mut App, store: impl ports::TextStore) {
             rocks::RocksPlugin,
         ),
         textures::ModelTexturesPlugin,
-        (on_foot_view::OnFootViewPlugin, thrown::ThrownPlugin),
+        (on_foot_view::OnFootViewPlugin, thrown::ThrownPlugin, floored_view::FlooredViewPlugin),
         // One call takes 15 plugins at most.
         (
             (runaway_view::RunawayViewPlugin, cut::CutPlugin),
