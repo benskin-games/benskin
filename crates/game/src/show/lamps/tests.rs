@@ -1,7 +1,13 @@
 use benskin_sim::quality::Level;
 
-use super::*;
-use crate::{street, town};
+use super::{
+    vehicles::{HeadlampGlass, give_the_bike_a_headlamp, mount_the_lamps},
+    *,
+};
+use crate::{
+    bike_view::{BikeLook, HasParts},
+    street, town,
+};
 
 /// How bright each of these lamps is for a camera at `x`, `z`.
 fn shares(lamps: &[map::StreetLamp], x: f32, z: f32, at_once: u8) -> Vec<f32> {
@@ -85,4 +91,48 @@ fn every_bulb_hangs_above_the_counter_and_on_its_own_ground() {
             assert!(bulb.z > 0.0, "{look:?}: {bulb} is behind the counter");
         }
     }
+}
+
+/// A bike whose model holds a lamp somewhere, and the place of its light after the model came.
+fn mounted(part: &'static str, bend: Quat) -> (Vec3, Vec3) {
+    let mut app = App::new();
+    app.add_plugins((MinimalPlugins, TransformPlugin)).init_resource::<Assets<Mesh>>();
+    app.add_systems(Update, (give_the_bike_a_headlamp, mount_the_lamps).chain());
+    let glass = Mesh::from(Cuboid::new(0.02, 0.2, 0.2)).translated_by(Vec3::new(-0.11, 0.0, 0.0));
+    let glass = app.world_mut().resource_mut::<Assets<Mesh>>().add(glass);
+    let look = app.world_mut().spawn((BikeLook, Transform::default(), Visibility::default())).id();
+    app.update();
+    // The model looks towards `-x`, and the bike towards `-z`.
+    let turned = Transform::from_rotation(Quat::from_rotation_y(-std::f32::consts::FRAC_PI_2));
+    app.world_mut().spawn((HasParts, ChildOf(look), turned, Visibility::default())).with_child((
+        Transform::from_xyz(-0.5, 0.9, 0.0).with_rotation(bend),
+        Visibility::default(),
+        children![(
+            Name::new(part),
+            Transform::default(),
+            children![(Mesh3d(glass), Transform::default())]
+        )],
+    ));
+    app.update();
+    app.update();
+    let world = app.world_mut();
+    let mut glasses = world.query_filtered::<&GlobalTransform, With<HeadlampGlass>>();
+    let place = glasses.single(world).unwrap();
+    (place.translation(), *place.forward())
+}
+
+#[test]
+fn the_headlamp_shines_from_the_glass_of_the_model() {
+    let (at, ahead) = mounted("headlamp_glass", Quat::IDENTITY);
+    assert!(at.distance(Vec3::new(0.0, 0.9, -0.62)) < 1e-3, "{at}");
+    assert!(ahead.distance(Vec3::NEG_Z) < 1e-3, "{ahead}");
+    // A turn of the handlebar to the left.
+    let (_, ahead) = mounted("headlamp_glass", Quat::from_rotation_y(0.3));
+    assert!(ahead.x < -0.25, "{ahead}");
+}
+
+#[test]
+fn a_model_without_a_headlamp_keeps_the_usual_place() {
+    let (at, _) = mounted("something", Quat::IDENTITY);
+    assert!(at.distance(HEADLAMP_GLASS) < 1e-3, "{at}");
 }

@@ -29,11 +29,13 @@ use super::{
     input::keyboard_controls,
 };
 use crate::{
+    beams::Beam,
     bike::{self, Bike, Controls},
     bindings::{Bindings, SLOW_THROTTLE},
     bounce,
     bumps::Bump,
     daylight::{MORNING, NIGHT},
+    glow::Hue,
     ground::{Ground, Road, Shape, Town, Yards},
     lamps::{self, HEADLAMP_POWER},
     street,

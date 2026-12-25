@@ -47,6 +47,8 @@ pub(crate) enum Hue {
     Warm,
     /// The lamp behind a vehicle.
     Red,
+    /// Coals and burning wood.
+    Fire,
 }
 
 impl Hue {
@@ -54,6 +56,7 @@ impl Hue {
         match self {
             Self::Warm => STREET_LAMP.mix(&Color::WHITE, 0.25).to_linear(),
             Self::Red => LinearRgba::rgb(1.0, 0.05, 0.03),
+            Self::Fire => LinearRgba::rgb(1.0, 0.24, 0.04),
         }
     }
 }
