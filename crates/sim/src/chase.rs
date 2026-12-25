@@ -1,4 +1,8 @@
-//! Dogs and goats who run after bikes and bite, and hens who go for people. Free of any engine.
+//! Dogs, goats and hens beside the streets. Free of any engine.
+//!
+//! Most of those without an owner run from people. Some attack: dogs and goats run after bikes and
+//! bite, and hens go for people. Rarely, one becomes a friend of the player. Those with an owner stay
+//! beside them.
 //!
 //! Places are `x`, `z` on the ground, in metres. Times are in seconds and speeds in metres per
 //! second.
@@ -11,15 +15,22 @@ use crate::contact::Wobble;
 
 mod animal;
 mod beast;
+mod fright;
 pub(crate) mod homes;
+mod nature;
+#[cfg(test)]
+mod natures_tests;
+mod phase;
 pub(crate) mod plane;
 mod prey;
 #[cfg(test)]
 mod tests;
 
-pub use animal::{Animal, Event, Phase, WARNING, farthest};
+pub use animal::{Animal, WARNING, farthest};
 pub use beast::Beast;
 pub use homes::{Home, homes, walls};
+pub use nature::Nature;
+pub use phase::{Event, Phase};
 pub use plane::Place;
 pub use prey::{Kind, Prey};
 

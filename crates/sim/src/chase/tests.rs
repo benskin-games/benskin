@@ -1,7 +1,7 @@
 //! Rides past animals, without an engine.
 
 use super::{
-    animal::{Animal, Event, Phase, UNDER_A_BIKE, WARNING, farthest},
+    animal::{Animal, UNDER_A_BIKE, WARNING, farthest},
     plane::{Place, distance},
     *,
 };
@@ -12,18 +12,18 @@ const STEP: f32 = 1.0 / 64.0;
 const HOME: Place = (5.6, 0.0);
 
 fn animal(beast: Beast) -> Animal {
-    Animal::new(Home { beast, at: HOME, towards: (-1.0, 0.0) }, 7)
+    Animal::new(Home { beast, at: HOME, towards: (-1.0, 0.0), nature: Nature::Cross }, 7)
 }
 
 /// A bike that rides towards `-z` in the middle of the road.
 fn bike(z: f32, speed: f32) -> Prey {
     let (ahead, velocity) = ((0.0, -1.0), (0.0, -speed));
-    Prey { id: 1, kind: Kind::Bike, at: (0.0, z), velocity, ahead }
+    Prey { id: 1, kind: Kind::Bike, is_player: true, at: (0.0, z), velocity, ahead }
 }
 
 fn person(x: f32, z: f32) -> Prey {
     let at = (x, z);
-    Prey { id: 2, kind: Kind::Person, at, velocity: (0.0, 0.0), ahead: (1.0, 0.0) }
+    Prey { id: 2, kind: Kind::Person, is_player: true, at, velocity: (0.0, 0.0), ahead: (1.0, 0.0) }
 }
 
 /// What an animal does in 30 seconds while a bike rides past. Its speed
@@ -156,11 +156,8 @@ fn a_hen_sometimes_goes_for_someone_who_only_stands_near() {
 }
 
 #[test]
-fn hens_leave_bikes_alone_and_dogs_leave_people_alone() {
+fn hens_leave_bikes_alone() {
     assert!(ride_past(&mut animal(Beast::Hen), |_| 3.0).is_empty());
-    let mut dog = animal(Beast::Dog);
-    let someone = [person(HOME.0 - 1.0, 0.0)];
-    assert!((0..64 * 20).all(|_| dog.step(&someone, |_| true, STEP).is_none()));
 }
 
 #[test]
