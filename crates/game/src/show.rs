@@ -27,6 +27,7 @@ pub mod kit_view;
 pub mod lamp_button;
 pub mod lamps;
 pub mod mini_map;
+pub(crate) mod ministry_look;
 pub(crate) mod mirror;
 pub(crate) mod mirror_copies;
 pub mod money_plate;

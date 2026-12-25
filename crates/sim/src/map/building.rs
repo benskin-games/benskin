@@ -63,11 +63,21 @@ pub enum BuildingKind {
     WaterTower,
     /// The hall of a chief, under a high roof of straw.
     ChiefHall,
+    /// The high tower of a ministry, behind blades of concrete. It shows from far away.
+    MinistryTower,
+    /// A long ministry of six floors, with flags in front of it.
+    MinistrySlab,
+    /// The offices of a ministry behind railings, with a guard at the gate.
+    MinistryOffice,
+    /// The round hall of the council.
+    CouncilHall,
+    /// Three carved poles among plants, in the middle of a roundabout.
+    CarvedPoles,
 }
 
 impl BuildingKind {
     /// Every kind.
-    pub const ALL: [Self; 27] = [
+    pub const ALL: [Self; 32] = [
         Self::House,
         Self::Villa,
         Self::Kitchen,
@@ -95,6 +105,11 @@ impl BuildingKind {
         Self::StationGate,
         Self::WaterTower,
         Self::ChiefHall,
+        Self::MinistryTower,
+        Self::MinistrySlab,
+        Self::MinistryOffice,
+        Self::CouncilHall,
+        Self::CarvedPoles,
     ];
 
     /// Its size along the street, across it, and its height, in metres: that of its model.
@@ -128,6 +143,11 @@ impl BuildingKind {
             Self::StationGate => (15.6, 2.9, 18.4),
             Self::WaterTower => (10.6, 10.5, 25.2),
             Self::ChiefHall => (13.0, 13.0, 15.0),
+            Self::MinistryTower => (22.8, 21.0, 58.0),
+            Self::MinistrySlab => (38.0, 21.5, 24.5),
+            Self::MinistryOffice => (26.6, 21.5, 14.4),
+            Self::CouncilHall => (22.8, 23.3, 15.6),
+            Self::CarvedPoles => (10.1, 10.1, 10.6),
         }
     }
 

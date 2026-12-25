@@ -21,7 +21,7 @@ test("each large texture comes from the commit that made the small one in the ga
 test("the list names each texture once, with a whole commit and SHA-256", () => {
   assert.equal(new Set(textures.map(({ name }) => name)).size, textures.length);
   for (const { file, commit, hash } of textures) {
-    assert.match(file, /^[a-z-]+\.(glb|png)$/);
+    assert.match(file, /^[a-z0-9-]+\.(glb|png)$/);
     assert.match(commit, /^[0-9a-f]{40}$/);
     assert.match(hash, /^[0-9a-f]{64}$/);
   }
