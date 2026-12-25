@@ -85,7 +85,9 @@ pub(crate) fn as_it_grew(look: Look, foot: Vec3, solid: &Solid, shapes: &mut Sha
     let inside = |place: &Transform| {
         let corners = shape.iter().map(|&at| foot + place.transform_point(at));
         corners
-            .filter(|at| near.iter().any(|(lot, high)| at.y < *high && lot.contains(at.x, at.z)))
+            .filter(|at| {
+                near.iter().any(|(lot, high)| at.y - foot.y < *high && lot.contains(at.x, at.z))
+            })
             .count()
     };
     let sizes = [1.0, 0.85, 0.7, 0.55].map(|share| size * share);

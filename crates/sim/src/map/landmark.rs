@@ -4,6 +4,7 @@
 use crate::{
     arena::Arena,
     layout::{self, Standing},
+    region::Region,
 };
 
 use super::{Building, BuildingKind, Lot, PASSAGE, Place, PlaceKind};
@@ -44,8 +45,8 @@ pub(super) fn raise(places: &[Place], buildings: &mut Vec<Building>) {
 }
 
 /// Puts what the quarters have at one spot each.
-pub(super) fn raise_the_standing(buildings: &mut Vec<Building>) {
-    for Standing { kind, at, towards } in layout::standing() {
+pub(super) fn raise_the_standing(region: Region, buildings: &mut Vec<Building>) {
+    for Standing { kind, at, towards } in layout::standing(region) {
         put(kind, at, towards, buildings);
     }
 }

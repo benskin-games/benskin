@@ -32,7 +32,6 @@ const drawn = {
 };
 /** The rides of the other platforms, each under its own limits. */
 const others = [
-  { ...drawn, platform: "browser", triangles: { worst: 50000 }, budgets: { ...budgets, triangles: 50000 } },
   { ...drawn, platform: "computer", triangles: { worst: 200000 }, budgets: { ...budgets, triangles: 200000 } },
 ];
 const quiet = {
@@ -86,12 +85,12 @@ test("a count must hold in the busiest ride, and not only in the best one", () =
 });
 
 test("each platform has its own limit, and none may be missing", () => {
-  const [browser, computer] = others;
-  const over = gateOnly(drawn, quiet, { ...browser, triangles: { worst: 50001 } }, computer);
+  const [computer] = others;
+  const over = gateOnly(drawn, quiet, { ...computer, triangles: { worst: 200001 } });
   assert.equal(over.status, 1);
-  assert.match(over.row("Triangles, most, browser"), /50001.*50000.*OVER/);
-  assert.match(over.row("Triangles, most, computer"), /200000.*holds/);
-  const missing = gateOnly(drawn, quiet, browser);
+  assert.match(over.row("Triangles, most, computer"), /200001.*200000.*OVER/);
+  assert.match(over.row("Triangles, most, phone"), /60000.*holds/);
+  const missing = gateOnly(drawn, quiet);
   assert.equal(missing.status, 1);
   assert.match(missing.row("Triangles, most, computer"), /NOT CHECKED/);
 });
