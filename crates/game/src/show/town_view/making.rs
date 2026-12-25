@@ -20,13 +20,13 @@ use crate::{
     finish::{Finished, ROUND, TownPaint},
     flora::{self, Leafy, PlantPaint},
     ground::{Shape, Town},
-    patch,
+    lamp_post, patch,
     quality::{self, QualityChoice},
     shade::Tree,
     smooth,
     soup::{Soup, Spare},
     town_detail::{Better, Grade, Source, copy_of},
-    town_look::{Look, Part, dress_of},
+    town_look::{Look, Part},
     work::{self, Work},
 };
 
@@ -231,9 +231,7 @@ fn make_looks(
     let make = |&look: &Look| {
         let finished = |copy| soup_of(look, &models, copy).finished();
         let whole = finished(Copy::Light);
-        let has_more = |part| matches!(part, Part::Model(name, _) if light_copy(name).is_some() || dress_of(name).is_some());
-        let has_more = look.parts().into_iter().any(has_more);
-        let full = has_more.then(|| soup_of(look, &models, Copy::Whole));
+        let full = super::copies::has_more(look).then(|| soup_of(look, &models, Copy::Whole));
         let patch = whole.patch();
         let [most, most_far] = look.most_from_afar();
         let mut far = boxed(&look.frame(), whole.color());
@@ -247,6 +245,9 @@ fn make_looks(
             let mut middle = finished(Copy::WithoutStandIns).simpler(left, NEARER);
             middle.add(&stand_ins, Transform::IDENTITY);
             middle
+        } else if lamp_post::is_one(look) {
+            // Fewer sides, and nothing left out: without its arm, the head would float.
+            finished(Copy::WithoutStandIns)
         } else {
             whole.simpler(most, NEARER)
         };
