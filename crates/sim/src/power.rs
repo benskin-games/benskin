@@ -7,7 +7,9 @@
 //! Lengths are in metres. All heights are above the ground at that place.
 
 use crate::map::Map;
+use high::HighVoltage;
 
+pub mod high;
 mod plan;
 
 /// How many points draw a hanging cable.
@@ -73,6 +75,8 @@ pub struct Network {
     pub poles: Vec<Pole>,
     /// The cables.
     pub cables: Vec<Cable>,
+    /// The large line that brings the power from far away.
+    pub high: HighVoltage,
 }
 
 impl Network {

@@ -18,6 +18,8 @@ pub struct Prey {
     pub id: u64,
     /// On a bike or on foot.
     pub kind: Kind,
+    /// Whether the player is this one: the driver on foot, or on his bike.
+    pub is_player: bool,
     /// Their middle.
     pub at: Place,
     /// How fast they go, and where to.
