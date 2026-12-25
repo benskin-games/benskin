@@ -40,6 +40,8 @@ use crate::{
     strangers::StrangersTalkPlugin,
     theft::night::NightPlugin,
     theft_view::TheftButtonsPlugin,
+    travel,
+    travel_view::TravelViewPlugin,
     turbo_button::TurboButtonPlugin,
     weather::FirstHour,
     yards::YardsMemoryPlugin,
@@ -61,6 +63,9 @@ pub fn main() -> AppExit {
     benskin_updater::start();
 
     let mut app = build(platform_store);
+    if let Some(region) = travel::asked_region() {
+        travel::start_on(&mut app, region);
+    }
     if let Some(hour) = daylight::asked_hour() {
         app.insert_resource(FirstHour(hour));
     }
@@ -118,6 +123,7 @@ pub(crate) fn build<Store: TextStore>(store: impl Fn(&str) -> Store) -> App {
     if fullscreen::platform_offers() {
         app.add_plugins(FullscreenPlugin);
     }
+    app.add_plugins(TravelViewPlugin);
     app.add_plugins(BikePlatePlugin);
     app
 }

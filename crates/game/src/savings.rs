@@ -8,6 +8,7 @@ use std::sync::Arc;
 use benskin_sim::{
     drink::Drunk,
     parts::{Broken, Part},
+    region::Region,
     shop::{Item, Kit},
     theft::loan::Loan,
     wallet::Wallet,
@@ -30,6 +31,7 @@ use crate::{
         Lent, StolenBike,
         night::{Place, Slept},
     },
+    travel::{self, GoThere},
     weather::{self, Day, DaysBefore, FirstHour},
 };
 
@@ -50,6 +52,8 @@ pub(crate) struct Savings {
     days: u32,
     /// How long this day has lasted, in seconds.
     second: u32,
+    /// The map where the player is.
+    region: Region,
     /// Where the bike slept the last time.
     slept: Option<Place>,
     /// How drunk the driver is, in hundredths of a beer.
@@ -85,6 +89,9 @@ impl Savings {
         let Wallet { cash, mobile } = self.wallet;
         let mut text =
             format!("cash {cash}\nmobile {mobile}\ndays {}\nsecond {}\n", self.days, self.second);
+        if self.region != Region::default() {
+            text += &format!("map {}\n", self.region.key());
+        }
         for item in Item::ALL.into_iter().filter(|&item| self.kit.has(item)) {
             text += &format!("has {}\n", item_name(item));
         }
@@ -97,8 +104,12 @@ impl Savings {
                 text += &format!("waits {}\n", item_name(item));
             }
         }
-        if let Some(Place { x, z, turn }) = self.slept {
-            text += &format!("slept {x} {z} {turn}\n");
+        if let Some(Place { x, z, turn, region }) = self.slept {
+            text += &format!("slept {x} {z} {turn}");
+            if region != Region::default() {
+                text += &format!(" {}", region.key());
+            }
+            text.push('\n');
         }
         if self.drunk > 0 {
             text += &format!("drunk {}\n", self.drunk);
@@ -120,6 +131,7 @@ impl Savings {
                 "mobile" => saved.wallet.mobile = money(value),
                 "days" => saved.days = value.parse().unwrap_or_default(),
                 "second" => saved.second = value.parse().unwrap_or_default(),
+                "map" => saved.region = Region::from_key(value).unwrap_or_default(),
                 "has" => saved.kit = item(value).map_or(saved.kit, |item| saved.kit.with(item)),
                 "slept" => saved.slept = place(value),
                 "drunk" => saved.drunk = value.parse().unwrap_or_default(),
@@ -136,6 +148,11 @@ impl Savings {
             saved.loan = Loan::OldBike { waits };
         }
         saved
+    }
+
+    /// The map where this game goes on: where the bike slept, or else where the player was.
+    fn goes_on_in(self) -> Region {
+        self.slept.map_or(self.region, |place| place.region)
     }
 
     /// The number of the day, from 1.
@@ -159,12 +176,14 @@ impl Savings {
     }
 }
 
-/// A place on the ground, or nothing for one that no map has.
+/// A place on the ground, or nothing for one that no map has. Without a map it is in the large town.
 fn place(text: &str) -> Option<Place> {
-    let mut numbers = text.split(' ').map(|number| number.parse::<i32>().ok());
-    let (x, z, turn) = (numbers.next()??, numbers.next()??, numbers.next()??);
+    let mut words = text.split(' ');
+    let mut number = || words.next()?.parse::<i32>().ok();
+    let (x, z, turn) = (number()?, number()?, number()?);
+    let region = words.next().map_or(Some(Region::default()), Region::from_key)?;
     let is_near = |centimetres: i32| centimetres.unsigned_abs() < FARTHEST;
-    (is_near(x) && is_near(z)).then_some(Place { x, z, turn: turn % 360 })
+    (is_near(x) && is_near(z)).then_some(Place { x, z, turn: turn % 360, region })
 }
 
 #[derive(Resource)]
@@ -185,8 +204,10 @@ impl SavingsPlugin {
 impl Plugin for SavingsPlugin {
     fn build(&self, app: &mut App) {
         let saved = self.store.load().map(|text| Savings::from_text(&text)).unwrap_or_default();
+        if saved.goes_on_in() != Region::default() {
+            travel::start_on(app, saved.goes_on_in());
+        }
         app.insert_resource(saved)
-            .init_resource::<FirstPlace>()
             .init_resource::<HowDrunk>()
             .insert_resource(Purse::with(saved.wallet))
             .insert_resource(DaysBefore(saved.days))
@@ -196,7 +217,7 @@ impl Plugin for SavingsPlugin {
             .add_systems(
                 OpenGame,
                 (
-                    (read_again, bring_back, wake_up).chain(),
+                    (read_again, go_there.in_set(GoThere), bring_back, wake_up).chain(),
                     (client::seat_first_client, rides::send_the_first_client)
                         .chain()
                         .run_if(is_first_ride),
@@ -227,6 +248,11 @@ fn read_again(
     }
 }
 
+fn go_there(world: &mut World) {
+    let region = world.resource::<Savings>().goes_on_in();
+    travel::open_on(world, region);
+}
+
 fn bring_back(
     saved: Res<Savings>,
     (prices, seeds): (Res<Prices>, Res<Seeds>),
@@ -245,10 +271,6 @@ fn bring_back(
     }
 }
 
-/// Where the bike stands before any game opens.
-#[derive(Resource, Default)]
-struct FirstPlace(Option<Transform>);
-
 /// The game goes on where the bike slept, with nobody on it, and a new one where every game begins.
 fn wake_up(
     mut commands: Commands,
@@ -257,20 +279,23 @@ fn wake_up(
     slept: Option<ResMut<Slept>>,
     (town, shape): (Res<Town>, Res<Shape>),
     mut bike: Single<&mut Transform, With<Bike>>,
-    mut first: ResMut<FirstPlace>,
 ) {
     let Some(mut slept) = slept else { return };
-    let first = *first.0.get_or_insert(**bike);
     // Another version of the game may have another map.
-    let place = saved.slept.filter(|place| town.0.has_ground(place.at().x, place.at().y));
+    let place = saved.slept.filter(|place| {
+        place.region == town.0.region && town.0.has_ground(place.at().x, place.at().y)
+    });
     slept.0 = place;
     if place.is_some() {
         clients.iter().for_each(|client| commands.entity(client).despawn());
     }
-    **bike = place.map_or(first, |place| {
-        let Vec2 { x, y: z } = place.at();
-        bike::standing(&shape, x, z).with_rotation(place.rotation())
-    });
+    **bike = place.map_or_else(
+        || travel::first_place(&town.0, &shape, None),
+        |place| {
+            let Vec2 { x, y: z } = place.at();
+            bike::standing(&shape, x, z).with_rotation(place.rotation())
+        },
+    );
 }
 
 /// Whether this game begins where every game begins, with nobody on the bike yet.
@@ -278,10 +303,13 @@ fn is_first_ride(slept: Option<Res<Slept>>, clients: Query<(), With<Client>>) ->
     slept.is_none_or(|slept| slept.0.is_none()) && clients.is_empty()
 }
 
+type Known<'w> =
+    (Res<'w, Purse>, Res<'w, DaysBefore>, Res<'w, Day>, Res<'w, Town>, Res<'w, HowDrunk>);
+
 /// During a chase the player rides the bike of a colleague. The game saves nothing until it is clear
 /// which bike the player has.
 fn save(
-    (purse, days, day, drunk): (Res<Purse>, Res<DaysBefore>, Res<Day>, Res<HowDrunk>),
+    (purse, days, day, town, drunk): Known,
     bike: Single<(&Fitted, &Damage, &Lent), With<Bike>>,
     stolen: Query<&StolenBike>,
     slept: Option<Res<Slept>>,
@@ -299,6 +327,7 @@ fn save(
         loan: lent.0,
         days: days.0,
         second: day.second(),
+        region: town.0.region,
         slept: slept.and_then(|slept| slept.0),
         drunk: (drunk.0.beers() * 100.0) as u32,
     };
@@ -324,7 +353,8 @@ mod tests {
             loan: Loan::None,
             days: 12,
             second: 940,
-            slept: Some(Place { x: -1_250, z: 30, turn: 91 }),
+            region: Region::MarketTown,
+            slept: Some(Place { x: -1_250, z: 30, turn: 91, region: Region::MountainTown }),
             drunk: 250,
         };
         assert_eq!(Savings::from_text(&saved.to_text()), saved);

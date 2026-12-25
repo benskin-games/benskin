@@ -24,6 +24,7 @@ use crate::{
     rivals::Respected,
     runaway::Prices,
     seeds::{Behaviour, Dice, Seeds},
+    travel::{MapStage, OnEachMap},
     weather::Day,
 };
 
@@ -160,7 +161,7 @@ impl Plugin for PolicePlugin {
             .init_resource::<Respected>()
             .init_resource::<HowDrunk>()
             .add_message::<Checked>()
-            .add_systems(Startup, find_the_spots)
+            .on_each_map(MapStage::Now, || find_the_spots)
             .add_systems(FixedUpdate, (set_up, answer, pack_up).chain().after(parts::take_hits));
     }
 }
