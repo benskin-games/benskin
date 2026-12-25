@@ -40,9 +40,9 @@ pub use show::{
     crossing_view, cut, dashboard, driver_view, finish, first_start, hud, kit_view, lamp_button,
     lamps, mini_map, money_plate, officers, on_foot_view, onlookers_view, parts_view,
     passenger_view, pedestrians, photo, police_view, props, puffs, purse_view, quality,
-    rider_models, riders_view, runaway_view, settings, settings_page, shake, showers, sign, sky,
-    sound, speech_bubble, startle, strays, street_people, textures, theft_view, thrown,
-    town_detail, town_look, town_view, view, walking, watering_view, weeds, yards_view,
+    rider_models, riders_fall, riders_view, rocks, runaway_view, settings, settings_page, shake,
+    showers, sign, sky, sound, speech_bubble, startle, strays, street_people, textures, theft_view,
+    thrown, town_detail, town_look, town_view, view, walking, watering_view, weeds, yards_view,
 };
 pub(crate) use show::{
     bounce, dome, glow, ground_look, ground_photos, mirror, mirror_copies, patch, round, shade,
@@ -112,7 +112,12 @@ pub fn add_game_plugins(app: &mut App, store: impl ports::TextStore) {
         props::PropsViewPlugin,
         hud::HudPlugin,
         (riders::RidersPlugin, rivals::RivalsPlugin, noise::NoisePlugin),
-        (riders_view::RidersViewPlugin, rider_models::RiderModelsPlugin),
+        (
+            riders_view::RidersViewPlugin,
+            rider_models::RiderModelsPlugin,
+            riders_fall::RidersFallPlugin,
+            rocks::RocksPlugin,
+        ),
         textures::ModelTexturesPlugin,
         (on_foot_view::OnFootViewPlugin, thrown::ThrownPlugin),
         // One call takes 15 plugins at most.

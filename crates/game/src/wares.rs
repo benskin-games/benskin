@@ -9,6 +9,7 @@ use avian3d::prelude::*;
 use benskin_sim::{
     breakage::{falls_apart, flies_off, wood_damage, wood_shock},
     crash::Obstacle,
+    shock::{Flight, flies},
 };
 use bevy::prelude::*;
 
@@ -78,16 +79,13 @@ pub(crate) const PARTS: [&str; 43] = [
 const POLE: f32 = 0.12;
 const CLOTH: (f32, f32) = (1.15, 0.6);
 
-/// Share of the bike's speed that a part takes when the bike hits it, and when it stood too far away
-/// to be hit.
-const PUSH: (f32, f32) = (0.5, 0.15);
+/// Share of its flight that a part keeps when it stood too far away to be hit.
+const LEAST: f32 = 0.3;
 /// How far from the bike a part takes the least, in metres.
 const FAR: f32 = 4.0;
-/// How fast the parts fly up, and away from each other, in metres per second.
-const UP: f32 = 1.8;
+/// How fast the parts fly away from each other, in metres per second.
 const APART: f32 = 1.0;
-/// How fast a part tumbles, and how fast something high falls over, in radians per second.
-const TUMBLING: f32 = 4.0;
+/// Something high falls over, and never faster than this, in radians per second.
 const TIPPING: f32 = 1.6;
 /// Higher than the ground by this, a part does not start in it, in metres.
 const ABOVE_THE_GROUND: f32 = 0.08;
@@ -152,6 +150,25 @@ pub(crate) fn size_of(part: &str) -> Vec3 {
         fruit if fruit.starts_with("prop-crate") => Vec3::new(0.56, 0.31, 0.4),
         chair if chair.starts_with("prop-chair") => Vec3::new(0.52, 0.86, 0.54),
         _ => Vec3::new(2.4, 2.5, 2.28),
+    }
+}
+
+/// How heavy a part is, in kilograms: an estimate for a full crate, an empty drum and a dry sack.
+fn weight_of(part: &str) -> f32 {
+    match part {
+        "building-stall-cloth" | "building-stall-food" => 70.0,
+        "prop-barrier" | "prop-grill" | "prop-goods-potatoes" | "prop-goods-watermelons" => 45.0,
+        "prop-goods-charcoal" | "prop-goods-onions" | "prop-goods-roots" => 35.0,
+        "prop-bottle-crates" | "prop-fuel-bottles" | "prop-tomato-table" | "prop-jerrycan" => 25.0,
+        "prop-drum" => 18.0,
+        "prop-goods-greens" | "prop-food-water" | CONE => 3.0,
+        "prop-plastic-table" => 6.0,
+        goods if goods.starts_with("prop-goods") || goods.starts_with("prop-food") => 15.0,
+        fruit if fruit.starts_with("prop-crate") => 18.0,
+        basket if basket.starts_with("prop-basket") => 8.0,
+        chair if chair.starts_with("prop-chair") => 2.5,
+        // A parasol with its foot, and whatever is new.
+        _ => 12.0,
     }
 }
 
@@ -233,9 +250,10 @@ fn ware(
 ) -> impl Bundle {
     let place = stall * at;
     let away = (place.translation - bike).with_y(0.0);
-    let share = PUSH.0.lerp(PUSH.1, (away.length() / FAR).min(1.0));
+    let near = 1.0_f32.lerp(LEAST, (away.length() / FAR).min(1.0));
     let outwards = away.normalize_or_zero();
-    let spin = if size_of(name).y > 2.0 { TIPPING } else { TUMBLING };
+    let Flight { share, up, spin } = flies(weight_of(name));
+    let spin = if size_of(name).y > 2.0 { spin.min(TIPPING) } else { spin };
     let falls = (came.normalize_or_zero() + outwards).normalize_or_zero();
     (
         Name::new("Ware"),
@@ -247,7 +265,7 @@ fn ware(
         CollisionLayers::new(PIECE_LAYER, GROUND_LAYER),
         place.with_translation(place.translation + Vec3::Y * ABOVE_THE_GROUND),
         Visibility::default(),
-        LinearVelocity(came * share + Vec3::Y * UP * (share / PUSH.0) + outwards * APART),
+        LinearVelocity((came * share + Vec3::Y * up) * near + outwards * APART),
         AngularVelocity(Vec3::Y.cross(falls) * spin),
     )
 }
@@ -290,6 +308,19 @@ mod tests {
         names.sort_unstable();
         names.dedup();
         assert_eq!(names, PARTS);
+    }
+
+    #[test]
+    fn a_chair_flies_higher_than_a_sack_of_potatoes() {
+        let mut app = App::new();
+        let mut up = |name| {
+            let bike = Vec3::new(0.0, 0.5, 1.0);
+            let came = Vec3::NEG_Z * 12.0;
+            let part = ware(name, Transform::IDENTITY, Transform::IDENTITY, bike, came, 0.0);
+            let part = app.world_mut().spawn(part).id();
+            app.world().get::<LinearVelocity>(part).unwrap().y
+        };
+        assert!(up("prop-chair-red") > 2.0 * up("prop-goods-potatoes"));
     }
 
     #[test]
