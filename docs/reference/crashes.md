@@ -42,8 +42,8 @@ A bump, a pothole, a bench and a goat do not knock the bike: they have their own
 ## The shock wave
 
 A hit that makes the bike fall sends a ball of pressed air out from it, at 18 m/s for 0.4 s. The air has no colour.
-It only bends the street behind the edge of the ball for a moment: by 10 cm after the softest fall, and by 22 cm
-after a hit that takes 14 m/s. The signs for the thumbs stay straight. It pushes nothing.
+It only bends the street behind the edge of the ball for a moment. The softest fall bends it by 10 cm, and a hit that
+takes 14 m/s by 22 cm. The signs for the thumbs stay straight. It pushes nothing.
 
 ## After a fall
 
