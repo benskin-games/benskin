@@ -121,13 +121,14 @@ pub(super) fn set_down(
 }
 
 type Left = (Entity, &'static Transform, Option<&'static Fallen>);
+type OnTheGround = (Or<(With<Fallen>, With<AtHome>)>, Without<Bike>);
 
 /// Nobody sees the things on the road vanish.
 pub(super) fn forget(
     mut commands: Commands,
     bike: Single<&Transform, With<Bike>>,
     movers: Query<(), With<Moves>>,
-    left: Query<Left, (Or<(With<Fallen>, With<AtHome>)>, Without<Bike>)>,
+    left: Query<Left, OnTheGround>,
 ) {
     for (entity, place, fallen) in &left {
         let is_wanted = fallen.is_some_and(|thing| movers.contains(thing.of));

@@ -38,7 +38,7 @@ fn new_app(luggage: Luggage) -> App {
     hold(&mut app, STAY, 3);
     let world = app.world_mut();
     // Strangers bring nothing.
-    let who = world.query_filtered::<&Passenger, With<Waving>>().single(world).unwrap();
+    let who = only(world.query_filtered::<&Passenger, With<Waving>>().single(world));
     assert!(!who.is_stranger());
     app
 }
@@ -62,7 +62,7 @@ fn put_the_bike(app: &mut App, at: Vec2, speed: f32) {
 
 fn next_to_the_one_who_waves(app: &mut App) -> Vec2 {
     let world = app.world_mut();
-    let there = world.query_filtered::<&Transform, With<Waving>>().single(world).unwrap();
+    let there = only(world.query_filtered::<&Transform, With<Waving>>().single(world));
     there.translation.xz() - Vec2::X * 2.0
 }
 
@@ -73,7 +73,7 @@ fn count<Of: Component>(app: &mut App) -> usize {
 
 fn leave_the_first_client(app: &mut App) {
     let world = app.world_mut();
-    let client = world.query_filtered::<Entity, With<Client>>().single(world).unwrap();
+    let client = only(world.query_filtered::<Entity, With<Client>>().single(world));
     world.despawn(client);
 }
 
@@ -92,7 +92,13 @@ fn moving_house(luggage: Luggage) -> App {
 
 fn moves(app: &mut App) -> &Moves {
     let world = app.world_mut();
-    world.query::<&Moves>().single(world).unwrap()
+    only(world.query::<&Moves>().single(world))
+}
+
+/// What the query found, when there is exactly one.
+fn only<T, E>(found: Result<T, E>) -> T {
+    let Ok(found) = found else { unreachable!("there is exactly one") };
+    found
 }
 
 /// Shakes the load until something falls.
@@ -106,7 +112,7 @@ fn shake_one_off(app: &mut App) {
             return;
         }
     }
-    panic!("nothing fell");
+    unreachable!("nothing fell");
 }
 
 #[test]
@@ -126,7 +132,7 @@ fn someone_with_a_whole_room_never_shares_the_bike() {
 fn the_new_home_is_far_away() {
     let mut app = moving_house(Luggage::Suitcases);
     let world = app.world_mut();
-    let to = world.query_filtered::<&GoesTo, With<Moves>>().single(world).unwrap().0;
+    let to = only(world.query_filtered::<&GoesTo, With<Moves>>().single(world)).0;
     assert!(to.length() > 150.0, "{to}");
 }
 
@@ -139,7 +145,7 @@ fn a_thing_that_fell_is_picked_up_at_a_stop_beside_it() {
     hold(&mut app, STAY, LONG_STOP);
     assert_eq!(count::<Fallen>(&mut app), 1, "too far to reach");
     let world = app.world_mut();
-    let lies = world.query_filtered::<&Transform, With<Fallen>>().single(world).unwrap();
+    let lies = only(world.query_filtered::<&Transform, With<Fallen>>().single(world));
     let lies = lies.translation;
     assert!(lies.y.abs() < 0.05, "it lies on the road: {lies}");
     put_the_bike(&mut app, lies.xz() + Vec2::X * 1.5, 0.0);
@@ -156,7 +162,7 @@ fn earned(luggage: Luggage, falls: usize) -> i64 {
     }
     let before = app.world().resource::<Purse>().wallet().total();
     let world = app.world_mut();
-    let to = world.query_filtered::<&GoesTo, With<Moves>>().single(world).unwrap().0;
+    let to = only(world.query_filtered::<&GoesTo, With<Moves>>().single(world)).0;
     put_the_bike(&mut app, to, 0.0);
     hold(&mut app, STAY, 5);
     assert_eq!(count::<Moves>(&mut app), 0, "they are home");

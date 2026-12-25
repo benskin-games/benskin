@@ -141,18 +141,20 @@ fn pass_time(
     }
 }
 
+type WhoRides = (
+    Entity,
+    &'static Client,
+    &'static GoesTo,
+    &'static mut Travels,
+    Option<&'static Passenger>,
+    Option<&'static Moves>,
+);
+
 pub(crate) fn arrive(
     mut commands: Commands,
     prices: Res<Prices>,
     bike: Single<(&Transform, &LinearVelocity), With<Bike>>,
-    mut clients: Query<(
-        Entity,
-        &Client,
-        &GoesTo,
-        &mut Travels,
-        Option<&Passenger>,
-        Option<&Moves>,
-    )>,
+    mut clients: Query<WhoRides>,
     mut purse: ResMut<Purse>,
     mut got_off: MessageWriter<GotOff>,
 ) {

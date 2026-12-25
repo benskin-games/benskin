@@ -107,6 +107,8 @@ type WhoAsks = (
     Option<&'static Brings>,
 );
 
+type RidesAlone = Or<(With<OnBoard>, With<Moves>)>;
+
 /// While a client is on board and a seat is free, whoever waves shows where they want to go.
 /// A stranger rides alone, and so does someone who moves house: none asks, and nobody asks beside one.
 pub(crate) fn ask(
@@ -114,7 +116,7 @@ pub(crate) fn ask(
     places: Res<Places>,
     bike: Single<&Transform, With<Bike>>,
     seated: Query<(), With<Client>>,
-    alone: Query<(), Or<(With<OnBoard>, With<Moves>)>>,
+    alone: Query<(), RidesAlone>,
     waving: Query<WhoAsks, Without<Bike>>,
     mut asked: Local<u64>,
 ) {
