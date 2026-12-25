@@ -55,13 +55,16 @@ pub(super) fn font(assets: &AssetServer, title: bool) -> TextFont {
     TextFont { font: assets.load(file).into(), font_size: FontSize::Px(size), ..default() }
 }
 
+/// Builds the drawing of this map, in place of the one of the last map.
 pub(super) fn build(
     mut commands: Commands,
     assets: Res<AssetServer>,
+    last: Query<Entity, With<Plate>>,
     (town, found): (Res<Town>, Res<Found>),
     mut papers: ResMut<Assets<Paper>>,
     mut images: ResMut<Assets<Image>>,
 ) {
+    last.iter().for_each(|plate| commands.entity(plate).despawn());
     let area = paper::area(&town.0);
     let look = Look { low: area.low.into(), size: area.size().into(), ..default() };
     let paper = papers.add(Paper {
@@ -108,8 +111,7 @@ pub(super) fn build(
                 .chain((0..MOST_VISITED).map(Sign::Visited))
                 .chain([Sign::Counter, Sign::Home, Sign::RepairShop, Sign::Asked])
                 .chain((0..SEATS).map(Sign::Destination))
-                .chain([Sign::Picked])
-                .chain([Sign::Driver]);
+                .chain([Sign::Picked, Sign::Bike, Sign::Driver]);
             for sign in signs {
                 let icon = ImageNode::new(assets.load(sign.icon())).with_color(sign.tint());
                 plate.spawn((
@@ -216,6 +218,7 @@ pub(super) fn build_over(mut commands: Commands, assets: Res<AssetServer>) {
             let trade = |kind| Sign::Trade { kind, at: Vec2::ZERO, free: 0.0 };
             for (says, sign) in [
                 (Says::Me, Sign::Driver),
+                (Says::Bike, Sign::Bike),
                 (Says::Client, Sign::Destination(0)),
                 (Says::Asked, Sign::Asked),
                 (Says::Picked, Sign::Picked),
@@ -283,11 +286,11 @@ pub(super) fn fit(
     dashboard: Res<Dashboard>,
     mut area: ResMut<SmallMapArea>,
     window: Single<Ref<Window>, With<PrimaryWindow>>,
-    plate: Single<(&mut Node, &mut Visibility), With<Plate>>,
+    plate: Single<(Mut<Node>, &mut Visibility), With<Plate>>,
     over: Single<(&mut Node, &mut Visibility), OfOver>,
 ) {
     let moved = device.is_changed() || learned.is_changed() || dashboard.is_changed();
-    if !page.is_changed() && !window.is_changed() && !moved {
+    if !page.is_changed() && !window.is_changed() && !moved && !plate.0.is_added() {
         return;
     }
     let place = (!thumbs_need_the_corners(*device, *learned)).then_some(dashboard.map_place);

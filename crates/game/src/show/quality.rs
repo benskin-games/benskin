@@ -168,9 +168,9 @@ pub(crate) fn apply_quality(
     mut commands: Commands,
     chip: (Option<Res<RenderAdapter>>, Option<Res<RenderDevice>>),
     camera: Option<Single<Entity, Eye>>,
-    mut lights: Query<&mut DirectionalLight>,
+    mut lights: Query<&mut DirectionalLight, Without<sky::Scattered>>,
     shadow_map: Option<ResMut<DirectionalLightShadowMap>>,
-    mut cascades: Query<&mut CascadeShadowConfig>,
+    mut cascades: Query<&mut CascadeShadowConfig, Without<sky::Scattered>>,
 ) {
     let settings = choice.level().settings();
     if let Some(camera) = camera {
