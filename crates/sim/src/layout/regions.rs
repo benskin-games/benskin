@@ -5,10 +5,12 @@ use super::{Point, lane};
 use crate::{
     map::{Area, Life, Lot, Map, Place, SpeedBump, Street, Zone},
     region::{Gate, Region, RegionKind},
+    river::Rivers,
     shortcut,
 };
 
 mod first_road;
+mod forest_village;
 mod market_town;
 mod mountain_town;
 mod second_road;
@@ -40,6 +42,7 @@ pub(crate) fn map(region: Region, seed: u32) -> Option<Map> {
         Region::MountainTown => mountain_town::plan(),
         Region::SecondRoad => second_road::plan(),
         Region::MarketTown => market_town::plan(),
+        Region::ForestVillage => forest_village::plan(seed),
     };
     let ground = plan.zones.iter().map(|zone| zone.area).chain(plan.open).collect();
     let mut streets = super::numbered(plan.lanes);
@@ -56,6 +59,10 @@ pub(crate) fn map(region: Region, seed: u32) -> Option<Map> {
         lit: plan.lit,
         bumps: plan.bumps,
         shortcuts: Vec::new(),
+        rivers: match region {
+            Region::ForestVillage => forest_village::rivers(),
+            _ => Rivers::default(),
+        },
         gates: plan.gates,
         kiosk: plan.kiosk,
         workshop: plan.workshop,

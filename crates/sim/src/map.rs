@@ -10,6 +10,7 @@ use crate::{
     hazard::Source,
     layout,
     region::{Gate, Region},
+    river::Rivers,
     runaway::Bounds,
     shortcut::{self, Shortcut},
     soil::{Soil, Soils},
@@ -32,8 +33,8 @@ pub use bump::{BumpKind, Pit, SpeedBump};
 pub use lamp::{LAMP_SPACING, StreetLamp};
 pub use life::Life;
 pub use object::{Object, ObjectKind, Vehicle, VehicleKind};
+pub use street::{HALF_PATH, OnStreet, Street};
 use street::{ON_IT, SETBACK, apart};
-pub use street::{OnStreet, Street};
 
 /// The quality of a street that nobody looked after since long ago: patches of asphalt and ruts.
 pub const WORN: f32 = 0.4;
@@ -53,6 +54,8 @@ pub const WORKSHOP: (f32, f32) = (-16.0, -240.0);
 /// Free ground around each of the two, on each side of its middle: up to the road, and so that a
 /// bike can turn.
 pub(crate) const AROUND_A_STOP: (f32, f32) = (8.0, 5.0);
+/// How far beside the middle of a road its holes lie, at most, as a share of half its width.
+const PITS: f32 = 0.45;
 /// A runner stays this close to the middle of the main street, in metres.
 const RUNS_BESIDE: f32 = 12.0;
 /// How close to the end of a street a runner goes, in metres.
@@ -151,6 +154,8 @@ pub struct Map {
     pub bumps: Vec<SpeedBump>,
     /// The ways between two streets that are not streets, through yards and a veranda.
     pub shortcuts: Vec<Shortcut>,
+    /// The rivers, and the bridges over them.
+    pub rivers: Rivers,
     /// Where a road goes on to another map.
     pub gates: Vec<Gate>,
     /// Where a driver deposits money, if anywhere. It looks towards the lowest `x`.
@@ -226,6 +231,7 @@ impl Map {
                 laid(760.0, -590.0, false),
             ],
             shortcuts: Vec::new(),
+            rivers: Rivers::default(),
             gates: vec![layout::gate()],
             kiosk: Some(KIOSK),
             workshop: Some(WORKSHOP),
@@ -347,10 +353,11 @@ impl Map {
                     0.15..0.75 => Some(Source::Rain),
                     _ => None,
                 };
-                let across = 1.8 * (2.0 * rng.f32() - 1.0);
+                let across = PITS * street.half_width * (2.0 * rng.f32() - 1.0);
                 let at = street.point(along, across);
                 let near = |other: &(f32, f32)| (other.0 - at.0).hypot(other.1 - at.1) < 12.0;
                 let free = !crossings.iter().any(near)
+                    && !self.rivers.is_near(at.0, at.1, 3.0)
                     && skipped.iter().all(|area| !area.contains(at.0, at.1));
                 if dug && free {
                     pits.push(Pit { at, water });

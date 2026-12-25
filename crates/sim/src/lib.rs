@@ -27,6 +27,7 @@ pub mod quality;
 pub mod region;
 pub mod relief;
 pub mod riding;
+pub mod river;
 pub mod runaway;
 pub mod shock;
 pub mod shop;

@@ -20,12 +20,20 @@ pub enum Region {
     SecondRoad,
     /// A town with a large weekly market.
     MarketTown,
+    /// Groups of houses in the forest, which only paths join. Its path leaves the first road.
+    ForestVillage,
 }
 
 impl Region {
-    /// Every map, in the order of the road.
-    pub const ALL: [Self; 5] =
-        [Self::LargeTown, Self::FirstRoad, Self::MountainTown, Self::SecondRoad, Self::MarketTown];
+    /// Every map, in the order of the road, then the villages beside it.
+    pub const ALL: [Self; 6] = [
+        Self::LargeTown,
+        Self::FirstRoad,
+        Self::MountainTown,
+        Self::SecondRoad,
+        Self::MarketTown,
+        Self::ForestVillage,
+    ];
 
     /// Its name in a text that the game keeps. Players have these texts: another name would lose
     /// where they are.
@@ -37,6 +45,7 @@ impl Region {
             Self::MountainTown => "mountain-town",
             Self::SecondRoad => "second-road",
             Self::MarketTown => "market-town",
+            Self::ForestVillage => "forest-village",
         }
     }
 
@@ -47,13 +56,13 @@ impl Region {
     }
 
     /// The name of the town, the same in every language. A road has none, and nobody has named the
-    /// large town yet.
+    /// large town or the village yet.
     #[must_use]
     pub fn name(self) -> Option<&'static str> {
         match self {
             Self::MountainTown => Some("Nkongsamba"),
             Self::MarketTown => Some("Mbouda"),
-            Self::LargeTown | Self::FirstRoad | Self::SecondRoad => None,
+            Self::LargeTown | Self::FirstRoad | Self::SecondRoad | Self::ForestVillage => None,
         }
     }
 
@@ -63,6 +72,7 @@ impl Region {
         match self {
             Self::LargeTown | Self::MountainTown | Self::MarketTown => RegionKind::Town,
             Self::FirstRoad | Self::SecondRoad => RegionKind::Road,
+            Self::ForestVillage => RegionKind::Village,
         }
     }
 

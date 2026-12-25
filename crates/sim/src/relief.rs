@@ -3,7 +3,10 @@
 //! Everything comes from a seed. The height uses no function that machines round differently, such
 //! as a sine, so the same seed gives the same street everywhere. Lengths are in metres.
 
-use crate::map::{Area, BumpKind, Map, STRIP, SpeedBump, Street, WORN, quality, smooth};
+use crate::{
+    map::{Area, BumpKind, Map, STRIP, SpeedBump, Street, WORN, quality, smooth},
+    river::Rivers,
+};
 
 mod hole;
 mod patterns;
@@ -13,9 +16,9 @@ pub use hole::Hole;
 pub(crate) use patterns::noise;
 use patterns::{
     ASPHALT_EDGE, ASPHALT_HALF_WIDTH, RUT_DEPTH, asphalt, asphalt_side, by_quality, dust, mix,
-    patch, ruts,
+    patch,
 };
-use road::paving;
+use road::{Road, paving};
 
 /// Distance between two swells of the ground.
 const SWELL_LENGTH: f32 = 11.0;
@@ -121,6 +124,7 @@ pub struct Relief {
     streets: Vec<Street>,
     /// Whether this is a part of a map, where a place far from every street is a level yard.
     has_streets: bool,
+    rivers: Rivers,
 }
 
 impl Relief {
@@ -139,7 +143,11 @@ impl Relief {
     /// The ground of every street of a map.
     #[must_use]
     pub fn of(map: &Map) -> Self {
-        Self { streets: map.streets.clone(), ..Self::uneven(map.seed, map.bumps.clone()) }
+        Self {
+            streets: map.streets.clone(),
+            rivers: map.rivers.clone(),
+            ..Self::uneven(map.seed, map.bumps.clone())
+        }
     }
 
     /// The same ground inside `area`, faster to ask: it forgets what is too far to matter there.
@@ -172,7 +180,8 @@ impl Relief {
     /// Height of the ground.
     #[must_use]
     pub fn height(&self, x: f32, z: f32) -> f32 {
-        self.rim(x, z) - self.holes.iter().map(|hole| hole.drop(x, z)).sum::<f32>()
+        let holes = self.holes.iter().map(|hole| hole.drop(x, z)).sum::<f32>();
+        self.rim(x, z) - holes - self.rivers.drop(x, z)
     }
 
     /// Height the ground would have without its holes: at the centre of a hole, that of its rim.
@@ -230,7 +239,11 @@ impl Relief {
         let roads: Vec<_> = self.roads(x, z).collect();
         for road in &roads {
             let patch = (patch(seed, road.across, road.along) - from) * EDGE_FROM_NOISE;
-            let patch = if road.paving { EDGE_SEEN } else { patch };
+            let patch = match road {
+                Road { paving: true, .. } => EDGE_SEEN,
+                Road { is_path: true, .. } => -EDGE_SEEN,
+                _ => patch,
+            };
             asphalt = asphalt.max(patch.min(road.inside()));
             // Beside another road, the middle of this one goes away little by little.
             let across = road.across.abs() + (1.0 - road.share) * far;
@@ -270,7 +283,7 @@ impl Relief {
     #[must_use]
     pub fn worn(&self, x: f32, z: f32) -> f32 {
         let Some(seed) = self.seed else { return 0.0 };
-        self.on_the_roads(x, z, |road| ruts(seed, road.across, road.along)) / RUT_DEPTH
+        self.on_the_roads(x, z, |road| road.worn(seed)) / RUT_DEPTH
     }
 
     /// Angle at which something `length` long rests on the ground, in radians: positive when it
@@ -293,7 +306,9 @@ impl Relief {
             let (across, along) = bump.locate(x, z);
             smooth(level, rough, along.max(across - LEVEL_BESIDE_A_BUMP))
         });
-        let share = share.fold(self.flatter_at_the_ends(x, z), f32::min);
+        let to_a_bridge = self.rivers.to_a_bridge(x, z);
+        let share = share.fold(smooth(level, rough, to_a_bridge), f32::min);
+        let share = share.min(self.flatter_at_the_ends(x, z));
         let swell = SWELL_HEIGHT * noise(seed, x / SWELL_LENGTH, z / SWELL_LENGTH);
         let bumps = ROUGH_HEIGHT * noise(seed ^ 0x17, x / ROUGH_LENGTH, z / ROUGH_LENGTH);
         let quality = self.quality(x, z);
@@ -336,13 +351,16 @@ impl Relief {
     /// Depth of the two ruts that cars left, side by side.
     fn ruts(&self, seed: u32, quality: f32, x: f32, z: f32) -> f32 {
         let depth = by_quality(RUTS, quality);
-        depth * self.on_the_roads(x, z, |road| ruts(seed, road.across, road.along))
+        depth * self.on_the_roads(x, z, |road| road.worn(seed))
     }
 
     /// How much of the asphalt remains: 0 for none, 1 for its full height.
     fn asphalt(&self, seed: u32, quality: f32, x: f32, z: f32) -> f32 {
         let from = by_quality(ASPHALT, quality);
         let road = self.on_the_roads(x, z, |road| {
+            if road.is_path {
+                return 0.0;
+            }
             asphalt(seed, if road.paving { ASPHALT[2] } else { from }, road.across, road.along)
         });
         self.built_bumps(x, z).fold(road, |most, (across, along)| {

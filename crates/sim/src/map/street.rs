@@ -2,7 +2,9 @@
 
 use fastrand::Rng;
 
-use super::{Building, BuildingKind, Life, Lot, Object, ObjectKind, PARKED, Vehicle, VehicleKind};
+use super::{
+    Building, BuildingKind, HALF_WIDTH, Life, Lot, Object, ObjectKind, PARKED, Vehicle, VehicleKind,
+};
 use crate::warnings;
 
 /// From the middle of a street to a power pole.
@@ -15,6 +17,14 @@ const PLANTS_UP_TO: f32 = 26.0;
 pub(super) const MAIN_SETBACK: f32 = 11.5;
 /// The same for the smaller streets.
 pub(super) const SETBACK: f32 = 8.0;
+
+/// Half the width of a path, in metres.
+pub const HALF_PATH: f32 = 0.5;
+/// From the middle of a path through the forest to what grows beside it, without its own room.
+const PATH_SETBACK: f32 = 1.4;
+/// How far from such a path the plants of the map stand. Behind them, [`forest`](crate::forest)
+/// says what grows.
+const FOREST_PLANTS_UP_TO: f32 = 9.0;
 
 /// A straight street, or one straight part of a lane that bends.
 #[derive(Debug, Clone, Copy, PartialEq)]
@@ -32,6 +42,8 @@ pub struct Street {
     pub paving: bool,
     /// Whether the other streets give way to it: its road goes on through each crossroads.
     pub main: bool,
+    /// From its middle to the edge of its road, in metres: [`HALF_WIDTH`], or less for a path.
+    pub half_width: f32,
     /// Who lives and works there.
     pub life: Life,
     /// The parts of one lane have the same number, and no other street has it.
@@ -73,6 +85,7 @@ impl Street {
             quality,
             paving: false,
             main: false,
+            half_width: HALF_WIDTH,
             life,
             lane: 0,
             before: 0.0,
@@ -91,6 +104,18 @@ impl Street {
     #[must_use]
     pub fn paved(self) -> Self {
         Self { paving: true, ..self }
+    }
+
+    /// The same street as a path that feet and single wheels made: one metre of bare earth.
+    #[must_use]
+    pub fn path(self) -> Self {
+        Self { half_width: HALF_PATH, ..self }
+    }
+
+    /// Whether it is a path, too narrow for a car.
+    #[must_use]
+    pub fn is_path(&self) -> bool {
+        self.half_width < HALF_WIDTH
     }
 
     /// The same street as a part of a lane, after this many metres of it.
@@ -155,7 +180,11 @@ impl Street {
 
     /// From its middle to the lots beside it.
     pub(crate) fn setback(&self) -> f32 {
-        if self.main { MAIN_SETBACK } else { SETBACK }
+        match self.life {
+            Life::Forest => PATH_SETBACK,
+            _ if self.main => MAIN_SETBACK,
+            _ => SETBACK,
+        }
     }
 
     /// The point `along` metres from its start and `across` metres from its middle, on this side.
@@ -217,7 +246,7 @@ impl Street {
             let at = self.place(side, along, across);
             objects.push(Object { kind, at, towards: self.towards(side) });
         };
-        if !self.has_lamps() {
+        if !self.has_lamps() && !self.is_path() {
             let count = (self.length() / POLE_SPACING) as u16;
             for number in 0..count {
                 let along = (f32::from(number) + 0.5) * POLE_SPACING;
@@ -240,18 +269,21 @@ impl Street {
     /// What grows on both sides of it. Some of it has no room and never gets there.
     pub(super) fn plants(&self, rng: &mut Rng) -> Vec<Object> {
         let mut plants = Vec::new();
+        let is_forest = self.life == Life::Forest;
+        let up_to = if is_forest { FOREST_PLANTS_UP_TO } else { PLANTS_UP_TO };
         for side in [-1.0, 1.0] {
             let mut along = 0.0;
             while along < self.length() {
                 let near = self.setback() + 1.0;
-                let across = near + (PLANTS_UP_TO - near) * rng.f32();
+                let across = near + (up_to - near) * rng.f32();
                 let turn = std::f32::consts::TAU * rng.f32();
                 let kind = self.life.plant(rng);
                 let at = self.place(side, along, across);
                 if rng.f32() < self.life.greenery() {
                     plants.push(Object { kind, at, towards: (turn.cos(), turn.sin()) });
                 }
-                along += 5.0 + 8.0 * rng.f32();
+                let next = 5.0 + 8.0 * rng.f32();
+                along += if is_forest { next / 2.0 } else { next };
             }
         }
         plants

@@ -1,8 +1,10 @@
 //! The road between the large town and the mountain town: 4 km of bends between hills. The part with
 //! coffee and villages beside the road comes later.
 
-use super::{Area, Plan, Point, Region, Zone, road_plan};
-use crate::{map::Layout, soil::Soil};
+use super::{
+    Area, BESIDE_A_ROAD, Life, Plan, Point, Region, Street, Zone, ground_beside, road_plan,
+};
+use crate::{map::Layout, region::Gate, soil::Soil};
 
 /// From the large town, in the south-west, up to the mountain town.
 const ROAD: [Point; 24] = [
@@ -32,10 +34,18 @@ const ROAD: [Point; 24] = [
     (600.0, -390.0),
 ];
 
+/// The path that leaves the road for the village in the forest.
+const PATH: (Point, Point) = ((0.0, 790.0), (0.0, 850.0));
+
 /// The village where the road turns back.
 const VILLAGE: Area = Area { low: (550.0, 460.0), high: (770.0, 700.0) };
 
 pub(super) fn plan() -> Plan {
     let zone = Zone { area: VILLAGE, layout: Layout::Winding, soil: Soil::RedClay };
-    road_plan(&ROAD, 0.8, zone, (Region::LargeTown, Region::MountainTown))
+    let mut plan = road_plan(&ROAD, 0.8, zone, (Region::LargeTown, Region::MountainTown));
+    let (from, to) = PATH;
+    plan.lanes.push(vec![Street::new(from, to, 0.35, Life::Forest).path()]);
+    plan.gates.push(Gate::new(to, from, Region::ForestVillage));
+    plan.open = ground_beside(&plan.lanes, BESIDE_A_ROAD, &[VILLAGE]);
+    plan
 }

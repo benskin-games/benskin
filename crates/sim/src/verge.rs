@@ -10,6 +10,8 @@ use crate::{
 /// Wheels and feet keep the ground bare up to the first distance from the middle of a road. From
 /// the second one on, grass grows as it likes.
 const RIDDEN: (f32, f32) = (5.6, 8.5);
+/// The same beside a path through the forest.
+const RIDDEN_PATH: (f32, f32) = (0.3, 1.3);
 /// People sweep the ground around a building, up to these distances from its walls.
 const SWEPT: (f32, f32) = (0.6, 2.4);
 /// The same around the kiosk and the workshop, from their middle.
@@ -33,6 +35,8 @@ fn wildness(life: Life) -> f32 {
         Life::Quiet => 0.75,
         Life::Lowland => 0.8,
         Life::OpenRoad => 0.8,
+        Life::Hamlet => 0.5,
+        Life::Forest => 1.0,
     }
 }
 
@@ -83,7 +87,8 @@ impl Verge {
             let away = place.across.abs().max(place.beyond);
             let near = 1.0 - smooth(STREET_REACHES.0, STREET_REACHES.1, away);
             wild += (wildness(street.life) - wild) * near;
-            free = free.min(smooth(RIDDEN.0, RIDDEN.1, away));
+            let (bare, grown) = if street.life == Life::Forest { RIDDEN_PATH } else { RIDDEN };
+            free = free.min(smooth(bare, grown, away));
         }
         for (from_x, from_z) in &self.visited {
             free = free.min(smooth(VISITED.0, VISITED.1, (x - from_x).hypot(z - from_z)));
