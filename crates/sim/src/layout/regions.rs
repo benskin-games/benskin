@@ -4,7 +4,7 @@
 use super::{Point, lane};
 use crate::{
     map::{Area, Life, Lot, Map, Place, SpeedBump, Street, Zone},
-    region::{Gate, Region},
+    region::{Gate, Region, RegionKind},
     shortcut,
 };
 
@@ -61,7 +61,7 @@ pub(crate) fn map(region: Region, seed: u32) -> Option<Map> {
         workshop: plan.workshop,
     };
     // They go where the houses leave room. Nobody lives in rows along the open road.
-    if region.is_town() {
+    if region.kind() != RegionKind::Road {
         map.shortcuts = shortcut::places::find(&map);
     }
     Some(map)

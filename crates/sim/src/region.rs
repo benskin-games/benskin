@@ -57,24 +57,37 @@ impl Region {
         }
     }
 
-    /// Whether it is a town, and not a road between two of them.
+    /// What the player can expect there.
     #[must_use]
-    pub fn is_town(self) -> bool {
-        !matches!(self, Self::FirstRoad | Self::SecondRoad)
-    }
-
-    /// The next town for a rider who comes from the map `from` and enters this one.
-    #[must_use]
-    pub fn town_after(self, from: Self) -> Self {
-        match (self, from) {
-            (Self::FirstRoad, Self::LargeTown) | (Self::SecondRoad, Self::MarketTown) => {
-                Self::MountainTown
-            }
-            (Self::FirstRoad, _) => Self::LargeTown,
-            (Self::SecondRoad, _) => Self::MarketTown,
-            _ => self,
+    pub fn kind(self) -> RegionKind {
+        match self {
+            Self::LargeTown | Self::MountainTown | Self::MarketTown => RegionKind::Town,
+            Self::FirstRoad | Self::SecondRoad => RegionKind::Road,
         }
     }
+
+    /// The town that a rider who enters this road from the map `from` comes to next. `None` when
+    /// this is no road, or when they come from beside it.
+    #[must_use]
+    pub fn town_after(self, from: Self) -> Option<Self> {
+        let (one, other) = match self {
+            Self::FirstRoad => (Self::LargeTown, Self::MountainTown),
+            Self::SecondRoad => (Self::MountainTown, Self::MarketTown),
+            _ => return None,
+        };
+        if from == one { Some(other) } else { (from == other).then_some(one) }
+    }
+}
+
+/// What kind of map it is. Each one promises other things: see the tests of this module.
+#[derive(Debug, Clone, Copy, PartialEq, Eq, Hash)]
+pub enum RegionKind {
+    /// It has a main street, a kiosk, a workshop and a market.
+    Town,
+    /// The way between two towns. A smaller way may leave it.
+    Road,
+    /// A place without a main street. It may lack anything else that a town has.
+    Village,
 }
 
 /// How far before the end of its road a gate takes a rider, in metres.

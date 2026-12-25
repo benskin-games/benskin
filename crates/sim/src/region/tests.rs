@@ -7,7 +7,7 @@ use crate::{
 
 const SEED: u32 = 21;
 
-/// The maps that this module lays. The tests of `map` look at the large town.
+/// The maps that `layout::regions` lays. The tests of `map` look at the large town.
 fn others() -> impl Iterator<Item = (Region, Map)> {
     Region::ALL.into_iter().skip(1).map(|region| (region, Map::of(region, SEED)))
 }
@@ -74,17 +74,17 @@ fn each_road_leads_from_one_town_to_the_next() {
         (SecondRoad, MountainTown, MarketTown),
         (SecondRoad, MarketTown, MountainTown),
     ] {
-        assert_eq!(road.town_after(from), to);
+        assert_eq!(road.town_after(from), Some(to));
         let map = Map::of(road, SEED);
         assert!(map.gate_to(from).is_some() && map.gate_to(to).is_some());
     }
-    assert_eq!(MountainTown.town_after(FirstRoad), MountainTown);
+    assert_eq!(MountainTown.town_after(FirstRoad), None);
 }
 
 #[test]
 fn a_road_between_two_towns_is_about_4_km_long() {
-    for (region, map) in others().filter(|(region, _)| !region.is_town()) {
-        let [one, other] = &map.gates[..] else { panic!("{region:?} needs two gates") };
+    for (region, map) in others().filter(|(region, _)| region.kind() == RegionKind::Road) {
+        let [one, other, ..] = &map.gates[..] else { panic!("{region:?} needs two gates") };
         let metres = Destinations::of(&map).metres(one.at, other.at);
         assert!((3_500.0..4_600.0).contains(&metres), "{region:?} is {metres} m long");
     }
@@ -140,7 +140,7 @@ fn the_ground_lies_on_whole_squares_without_overlap_and_fits_into_one_picture() 
 fn the_main_street_of_a_town_lies_where_the_other_riders_look_for_it() {
     for (region, map) in others() {
         let main: Vec<_> = map.streets.iter().filter(|street| street.main).collect();
-        assert_eq!(!main.is_empty(), region.is_town(), "{region:?}");
+        assert_eq!(!main.is_empty(), region.kind() == RegionKind::Town, "{region:?}");
         assert!(main.iter().all(|street| street.from.0 == 0.0 && street.to.0 == 0.0));
         assert!(map.streets.iter().skip(main.len()).all(|street| !street.main), "{region:?}");
     }
@@ -148,7 +148,7 @@ fn the_main_street_of_a_town_lies_where_the_other_riders_look_for_it() {
 
 #[test]
 fn a_town_has_clients_work_for_a_driver_and_a_market() {
-    for (region, map) in others().filter(|(region, _)| region.is_town()) {
+    for (region, map) in others().filter(|(region, _)| region.kind() == RegionKind::Town) {
         assert!(map.kiosk.is_some() && map.workshop.is_some(), "{region:?}");
         assert!(map.markets().count() > 0, "{region:?}");
         let places = Destinations::of(&map);

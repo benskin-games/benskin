@@ -95,7 +95,8 @@ The tests of `region.rs` check each of these for every map:
 
 - Each gate stands at the end of a street, and the other map has a gate that leads back. You may move
   a gate, but the map behind it stays the same.
-- A road has two gates and is 3.5 to 4.6 km long.
+- A road starts with the gates of its two towns, 3.5 to 4.6 km from each other. A smaller way may leave
+  it through another gate.
 - Every street hangs together with the others and has ground under it. No two areas of the ground
   overlap. `ground_beside` finds the ground beside bends for you.
 - The borders of the ground lie at a multiple of 20 along `z`, and at 10 past one along `x`.
@@ -103,5 +104,10 @@ The tests of `region.rs` check each of these for every map:
 - A town has a kiosk, a workshop, a market and one main street, at `x` = 0 along `z`. The other riders
   and those who cross look for it there. A road has no main street, so nobody else rides on it yet.
 - The kiosk stands 16 metres east of a street along `z`, and the workshop 16 metres west of one.
+
+- A village promises none of these: no main street, no counter, no car and no police check.
+
+To add a map, add a value to `Region` with its key, name and kind, a file in `layout/regions/`, and a
+gate on each side.
 
 A place, a building or a landmark works as in a quarter of the large town.
