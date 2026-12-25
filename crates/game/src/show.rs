@@ -17,6 +17,7 @@ pub mod driver_view;
 pub mod finish;
 pub mod first_start;
 pub(crate) mod flora;
+pub mod forest_view;
 pub(crate) mod glow;
 pub(crate) mod ground_look;
 pub(crate) mod ground_photos;

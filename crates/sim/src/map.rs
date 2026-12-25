@@ -4,10 +4,7 @@
 //! later the mini-map, the fares and the choice of a destination. `x` goes to the right of a rider
 //! who leaves the first place, and `z` goes back. Lengths are in metres.
 
-use fastrand::Rng;
-
 use crate::{
-    hazard::Source,
     layout,
     region::{Gate, Region},
     river::Rivers,
@@ -54,8 +51,6 @@ pub const WORKSHOP: (f32, f32) = (-16.0, -240.0);
 /// Free ground around each of the two, on each side of its middle: up to the road, and so that a
 /// bike can turn.
 pub(crate) const AROUND_A_STOP: (f32, f32) = (8.0, 5.0);
-/// How far beside the middle of a road its holes lie, at most, as a share of half its width.
-const PITS: f32 = 0.45;
 /// A runner stays this close to the middle of the main street, in metres.
 const RUNS_BESIDE: f32 = 12.0;
 /// How close to the end of a street a runner goes, in metres.
@@ -332,39 +327,6 @@ impl Map {
             half: ((last - first) / 2.0, half_width),
             ahead: nearest.ahead,
         }
-    }
-
-    /// The holes of every street but those of `skipped` areas: more of them on a worse road.
-    #[must_use]
-    pub fn pits(&self, skipped: &[Area]) -> Vec<Pit> {
-        let mut rng = Rng::with_seed(u64::from(self.seed) ^ 0x9175);
-        let crossings = self.crossings();
-        let mut pits = Vec::new();
-        for street in &self.streets {
-            let steps = (street.length() / 12.0) as u16;
-            // A rare hole even on the best road.
-            let chance = 0.03 + 0.5 * (1.0 - street.quality).powi(2);
-            for step in 1..steps {
-                let along = street.length() * f32::from(step) / f32::from(steps);
-                let dug = rng.f32() < chance;
-                // Rain fills many holes that are dry on other days.
-                let water = match rng.f32() / (1.0 - street.quality) {
-                    ..0.15 => Some(Source::Lasting),
-                    0.15..0.75 => Some(Source::Rain),
-                    _ => None,
-                };
-                let across = PITS * street.half_width * (2.0 * rng.f32() - 1.0);
-                let at = street.point(along, across);
-                let near = |other: &(f32, f32)| (other.0 - at.0).hypot(other.1 - at.1) < 12.0;
-                let free = !crossings.iter().any(near)
-                    && !self.rivers.is_near(at.0, at.1, 3.0)
-                    && skipped.iter().all(|area| !area.contains(at.0, at.1));
-                if dug && free {
-                    pits.push(Pit { at, water });
-                }
-            }
-        }
-        pits
     }
 }
 

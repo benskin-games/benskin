@@ -30,15 +30,15 @@ pub mod yards;
 pub use play::{
     bike, bindings, bumps, busy, cars, chase, client, crossing, daylight, edge, ground, hazard,
     headlamp, knock, look, on_foot, parts, pieces, police, rides, rivals, runaway, second_client,
-    soak, speech, stir, strangers, street, theft, touch, watering, weather,
+    soak, speech, stir, strangers, street, theft, touch, trunks, watering, weather,
 };
 pub(crate) use play::{footing, work};
 pub use show::{
     bike_joined, bike_view, bumps_view, camera, cars_view, chase_view, coats, counter_page,
-    crossing_view, cut, dashboard, driver_view, finish, first_start, hud, kit_view, lamp_button,
-    lamps, mini_map, money_plate, officers, on_foot_view, parts_view, passenger_view, pedestrians,
-    photo, police_view, props, puffs, purse_view, quality, rider_models, riders_view, runaway_view,
-    settings, settings_page, shake, showers, sign, sky, sound, speech_bubble, strays,
+    crossing_view, cut, dashboard, driver_view, finish, first_start, forest_view, hud, kit_view,
+    lamp_button, lamps, mini_map, money_plate, officers, on_foot_view, parts_view, passenger_view,
+    pedestrians, photo, police_view, props, puffs, purse_view, quality, rider_models, riders_view,
+    runaway_view, settings, settings_page, shake, showers, sign, sky, sound, speech_bubble, strays,
     street_people, textures, theft_view, thrown, town_detail, town_look, town_view, view, walking,
     watering_view, weeds, yards_view,
 };
@@ -88,6 +88,7 @@ impl Plugin for SimulationPlugin {
         ))
         .add_plugins((
             on_foot::OnFootPlugin,
+            trunks::TrunksPlugin,
             busy::BusyPlugin,
             strangers::StrangersPlugin,
         ));
@@ -123,7 +124,7 @@ pub fn add_game_plugins(app: &mut App, store: impl ports::TextStore) {
             driver_view::DriverViewPlugin,
             town_view::TownViewPlugin,
             (cars::CarsPlugin, cars_view::CarsViewPlugin, coats::CoatsPlugin),
-            weeds::WeedsPlugin,
+            (weeds::WeedsPlugin, forest_view::ForestViewPlugin),
             passenger_view::PassengerViewPlugin,
             (chase::ChasePlugin, chase_view::ChaseViewPlugin),
         ),

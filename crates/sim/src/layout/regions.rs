@@ -67,8 +67,9 @@ pub(crate) fn map(region: Region, seed: u32) -> Option<Map> {
         kiosk: plan.kiosk,
         workshop: plan.workshop,
     };
-    // They go where the houses leave room. Nobody lives in rows along the open road.
-    if region.kind() != RegionKind::Road {
+    // They go where the houses leave room. Nobody lives in rows along the open road, and around a
+    // village a rider can go anywhere.
+    if region.kind() == RegionKind::Town {
         map.shortcuts = shortcut::places::find(&map);
     }
     Some(map)

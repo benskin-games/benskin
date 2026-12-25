@@ -196,3 +196,6 @@ fn winding(from: Point, to: Point, rng: &mut Rng) -> Vec<Point> {
     });
     bends.collect()
 }
+
+#[cfg(test)]
+mod tests;

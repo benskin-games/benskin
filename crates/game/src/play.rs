@@ -34,6 +34,7 @@ pub mod strangers;
 pub mod street;
 pub mod theft;
 pub mod touch;
+pub mod trunks;
 pub mod watering;
 pub mod weather;
 pub(crate) mod work;

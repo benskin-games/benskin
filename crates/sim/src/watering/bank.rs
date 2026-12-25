@@ -75,7 +75,7 @@ impl Grounds {
             .map
             .streets
             .iter()
-            .filter(|street| street.life != Life::OpenRoad)
+            .filter(|street| !matches!(street.life, Life::OpenRoad | Life::Forest))
             .map(|street| (street, street.locate(water.0, water.1)))
             .find(|(_, on_it)| on_it.beyond == 0.0 && on_it.across.abs() < HALF_WIDTH)?;
         let half = guest.size()[0] / 2.0;

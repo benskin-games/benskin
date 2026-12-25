@@ -15,6 +15,7 @@ use crate::{
 
 mod bark;
 mod crown;
+mod forest;
 mod garden;
 mod leafy;
 mod leaves;
@@ -25,6 +26,7 @@ mod room;
 mod sheet;
 mod trees;
 
+pub(crate) use forest::{Stand, Thicket};
 pub(crate) use leafy::{FloraPlugin, Leafy, PlantPaint};
 use plant::Plant;
 pub(crate) use room::{Shapes, Solid, as_it_grew};

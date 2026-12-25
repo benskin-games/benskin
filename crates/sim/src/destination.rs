@@ -170,7 +170,7 @@ fn front(map: &Map, (x, z): (f32, f32)) -> Option<(f32, f32)> {
     let (street, place) = places
         .filter(|(_, place)| place.beyond == 0.0)
         .min_by(|(_, one), (_, other)| one.across.abs().total_cmp(&other.across.abs()))?;
-    let across = (HALF_WIDTH - FROM_THE_EDGE) * place.across.signum();
+    let across = (street.half_width - FROM_THE_EDGE).max(0.0) * place.across.signum();
     Some(street.point(place.along, across))
 }
 

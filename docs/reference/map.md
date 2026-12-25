@@ -9,7 +9,8 @@ seed always gives the same map. `x` goes to the right and `z` goes back. The bik
 The town is one map without any loading screen. Each quarter has its own kind of streets, as in a
 real town. The first three lie side by side, and `crates/sim/src/layout.rs` draws them. The four
 others stand around them, and `crates/sim/src/layout/outskirts.rs` draws those. Seven newer ones fill the
-land between, each in its own file: see [the town plan](town-plan.md).
+land between, each in its own file: see [the town plan](town-plan.md). Other maps lie behind the toll, one of
+them [a village in the forest](forest-village.md).
 
 | Quarter | Where | Its [ground](soils.md) | Its streets |
 |---|---|---|---|
