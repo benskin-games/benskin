@@ -17,6 +17,7 @@ use bevy::{camera::visibility::VisibilityRange, light::NotShadowCaster, prelude:
 use super::{
     Looks, OUT_OF_SIGHT,
     built::{BuiltThing, boxed},
+    far_groups::Whole,
     loading::Loading,
     making::{FAR, PLAIN},
     near::AHEAD,
@@ -217,7 +218,7 @@ pub(super) fn join(
         let shown = commands.spawn((
             Name::new("Far town"),
             far_range(&town, level),
-            town,
+            (town, Whole(Arc::new(mesh.clone())), Visibility::default()),
             Transform::from_translation(middle_of(region)),
             Mesh3d(meshes.add(mesh)),
             MeshMaterial3d(paint.0.clone()),
