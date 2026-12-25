@@ -45,8 +45,9 @@ Every level shows a soft glow around each lamp, each bulb and each cooking fire,
 nothing. The headlamp of the player always comes first among the lamps that light the road.
 
 Every level shows the same water: muddy puddles, water in the ruts of a wet street, and rings of rain.
-Wheels, feet and hooves push it, and their waves run out and meet each other. At a shore
-they turn back, so a wave only reaches another puddle through water. The rules of the weather
+The wheels of bikes and cars, hooves and the feet of everyone who walks push it, and their waves run out and meet each other. At a
+shore they turn back, so a wave only reaches another puddle through water. Before the rain and in its first
+half minute, gusts of wind run over the water and wrinkle it. The rules of the weather
 are the same on all of them.
 
 | Level | Moving water around the player | What the water mirrors |
@@ -105,9 +106,18 @@ shows only the nearest of them:
 | Level | People at work at once | Up to |
 |---|---|---|
 | Least and Light | 2 | 24 m |
-| Medium | 4 | 60 m |
-| Strong | 8 | 90 m |
-| Full | 12 | 120 m |
+| Medium | 14 | 60 m |
+| Strong | 24 | 90 m |
+| Full | 36 | 120 m |
+
+At the goods of the markets, people shop. Of these too, each level shows only the nearest:
+
+| Level | People who shop at once | Up to |
+|---|---|---|
+| Least and Light | 2 | 20 m |
+| Medium | 14 | 50 m |
+| Strong | 28 | 80 m |
+| Full | 44 | 110 m |
 
 Each building, tree and pole has three looks: its whole model, its main parts, and its largest parts.
 The level says from how far each one shows:
@@ -120,30 +130,51 @@ The level says from how far each one shows:
 | Strong | up to 140 m | up to 440 m | up to 80 m | up to 250 m |
 | Full | up to 280 m | up to 880 m | up to 160 m | up to 500 m |
 
-A house with two floors shows its whole model up to 16 m on Least and 18 m on Light. A shop or a bar
-does so up to 13 m and 15 m. The main parts keep the doors and the windows.
+A house with two floors shows its whole model up to 15 m on Least and 16 m on Light. A shop or a bar
+does so up to 13 m and 14 m. An unfinished house and the open roof of a market do so up to 12 m and
+13 m. The main parts keep the doors and the windows.
 
 Crates and baskets of fruit have many triangles. Least and Light show a light copy as their whole
 model. The goods that hold them show the whole model up to 12 m on Medium, 20 m on Strong and 30 m
-on Full. Farther away, a plain body with a heap stands in for each crate and basket.
+on Full. The pitches of a market do so up to 9 m on Medium. Farther away, a plain body with a heap stands in for each crate and basket.
 
-People, animals and the bikes of other riders also have a light copy. Least and Light always show it.
-Medium shows it more than 20 m from the camera, and Strong and Full never do.
+People, animals, the handcart, the police car and the bikes of other riders also have a light copy.
+Least and Light always show it. Medium shows it more than 20 m from the camera, and Strong and Full
+never do.
+
+The road looks the same from far as from near, up to this distance. Farther away, it has its colours and its
+paint, but no ruts and no holes.
+
+| Level | Ruts and holes of a road up to |
+|---|---|
+| Least and Light | 40 m |
+| Medium | 80 m |
+| Strong | 140 m |
+| Full | 200 m |
 
 Tufts of grass stand around the camera, closer to each other on the higher levels. Least and Light
-show no stones beside the roads.
+show no stones beside the roads. They come and go little by little.
 
 | Level | Tufts up to |
 |---|---|
 | Least | 18 m |
 | Light | 22 m |
-| Medium | 50 m |
-| Strong | 70 m |
-| Full | 90 m |
+| Medium | 22 m |
+| Strong | 48 m |
+| Full | 65 m |
 
 On Least and Light, the parts of the map more than 250 m away show no buildings. Bushes
-show up to 90 m on Least and up to 110 m on Light. A vehicle shows a light copy up to 30 m on Least
-and up to 40 m on Light, and plain boxes farther away.
+show up to 90 m on Least and up to 110 m on Light. A vehicle shows its plain model
+up to 8 m on Least and 10 m on Light. Its light copy follows, up to 30 m and 40 m. Farther away it
+is plain boxes.
+
+The plain model of a vehicle has 5,000 to 10,500 triangles, and its light copy at most 1,000. Every
+vehicle also has a fine model, with each wheel nut and the bars of its grille: 25,000 to 42,000
+triangles. Strong shows it up to 12 m, and Full up to 30 m. The other levels never load those files.
+The handcart has the same three files. Least and Light always show its light copy, and Strong and Full
+its fine model.
+The other riders sit on the light copy of the player's bike. On Full, the bike of a rider within 14 m
+is the whole one.
 
 Up to Medium, the parts of the player's bike that share a material are drawn at once. Each part
 still moves, bends and breaks by itself: `crates/game/src/show/bike_joined.rs`.

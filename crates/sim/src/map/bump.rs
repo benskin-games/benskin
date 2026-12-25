@@ -1,7 +1,16 @@
 //! Holes in the road and speed bumps.
 
-use super::Area;
+use fastrand::Rng;
+
+use super::{Area, BuildingKind, Map};
 use crate::hazard::Source;
+
+/// No hole has its middle closer to the goods of a trader, in metres.
+const BESIDE_GOODS: f32 = 1.2;
+/// Nor has a puddle, whose dip is wider: goods on its slope would hang in the air.
+const PUDDLE_BESIDE_GOODS: f32 = 3.0;
+/// No hole of a street is closer than this to a river or its bridge, in metres.
+const NO_HOLE: f32 = 12.0;
 
 /// A hole in a street that the map digs.
 #[derive(Debug, Clone, Copy, PartialEq)]
@@ -74,5 +83,54 @@ impl SpeedBump {
     pub fn area(&self, around: f32) -> Area {
         let (across, along) = (Self::WIDTH / 2.0, self.kind.length() / 2.0 + around);
         Area::around(self.at, if self.is_across { (along, across) } else { (across, along) })
+    }
+}
+
+impl Map {
+    /// The holes of every street but those of `skipped` areas: more of them on a worse road.
+    #[must_use]
+    pub fn pits(&self, skipped: &[Area]) -> Vec<Pit> {
+        let mut rng = Rng::with_seed(u64::from(self.seed) ^ 0x9175);
+        let crossings = self.crossings();
+        // Traders fill the holes under their goods.
+        let goods = self.buildings().into_iter().filter(|it| it.kind == BuildingKind::Goods);
+        let goods: Vec<_> = goods
+            .map(|it| (it.area.grown(BESIDE_GOODS), it.area.grown(PUDDLE_BESIDE_GOODS)))
+            .collect();
+        let mut pits = Vec::new();
+        for (number, street) in self.streets.iter().enumerate() {
+            if number >= self.older_streets {
+                rng = self.numbers_of(street.from, 0x9175);
+            }
+            let steps = (street.length() / 12.0) as u16;
+            // A rare hole even on the best road.
+            let chance = 0.03 + 0.5 * (1.0 - street.quality).powi(2);
+            for step in 1..steps {
+                let along = street.length() * f32::from(step) / f32::from(steps);
+                let dug = rng.f32() < chance;
+                // Rain fills many holes that are dry on other days.
+                let water = match rng.f32() / (1.0 - street.quality) {
+                    ..0.15 => Some(Source::Lasting),
+                    0.15..0.75 => Some(Source::Rain),
+                    _ => None,
+                };
+                let across = 1.8 * (2.0 * rng.f32() - 1.0);
+                let at = street.point(along, across);
+                let near = |other: &(f32, f32)| (other.0 - at.0).hypot(other.1 - at.1) < 12.0;
+                let free = !crossings.iter().any(near)
+                    && !self.waters.is_near(at.0, at.1, NO_HOLE)
+                    // The banks have no holes, and a hole beside them would end in a step.
+                    && self.waters.unevenness(at.0, at.1) >= 1.0
+                    && skipped.iter().all(|area| !area.contains(at.0, at.1))
+                    && goods.iter().all(|(hole, puddle)| {
+                        let kept = if water.is_some() { puddle } else { hole };
+                        !kept.contains(at.0, at.1)
+                    });
+                if dug && free {
+                    pits.push(Pit { at, water });
+                }
+            }
+        }
+        pits
     }
 }

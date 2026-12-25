@@ -40,7 +40,7 @@ pub(super) fn stairs(edition: u8) -> &'static [f32] {
     }
 }
 
-/// The base with its foundation, the walls, and two steps for the slopes of the roof, between the
+/// The base with its foundation, the walls, and a step for the slopes of the roof, between the
 /// gables.
 pub(super) fn house(edition: u8) -> Vec<Filled> {
     let (floor, roof, base, wide, walls, ridge, paint) = match edition {
@@ -57,11 +57,11 @@ pub(super) fn house(edition: u8) -> Vec<Filled> {
             (2.2, 4.6, (-3.1, 2.45), 3.1, (-3.0, 0.7), (-2.1, -0.2), paint)
         }
     };
+    let half_way = (f32::midpoint(walls.0, ridge.0), f32::midpoint(walls.1, ridge.1));
     vec![
         filled(3.6, (-0.85, floor), base, STONES),
         filled(wide, (floor, roof), walls, paint),
-        filled(wide, (roof, roof + 0.24), walls, RUST),
-        filled(wide, (roof + 0.24, roof + 0.62), ridge, RUST),
+        filled(wide, (roof, roof + 0.4), half_way, RUST),
     ]
 }
 

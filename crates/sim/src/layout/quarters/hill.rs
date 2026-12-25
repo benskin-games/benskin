@@ -20,6 +20,10 @@ pub(super) const STANDING: [Standing; 2] = [
     Standing { kind: BuildingKind::HillShed, at: (-250.0, -605.0), towards: (0.0, 1.0) },
 ];
 
+/// How many numbers of lanes the quarter takes. The bumps of a road depend on its number, so a new lane
+/// here must not change that of any other quarter: an empty lane only takes a number.
+const NUMBERS: usize = 26;
+
 /// The lanes on the slopes: narrow, dark and in a bad state.
 const CLIMBS: [&[Point]; 7] = [
     // To the west, over the top.
@@ -96,6 +100,7 @@ pub(super) fn quarter(rng: &mut Rng) -> Quarter {
         ),
     ];
     lanes.extend(CLIMBS.map(|points| lane(points, 0.05 + 0.2 * rng.f32(), Life::OldHomes)));
+    lanes.resize(NUMBERS, Vec::new());
     let places = vec![
         Place { kind: PlaceKind::Hill, at: TOP },
         Place { kind: PlaceKind::SmallMarket, at: (-270.0, -593.0) },

@@ -5,20 +5,32 @@
 
 use fastrand::Rng;
 
-use super::{Point, lane};
+use super::{Point, lane, winding};
 use crate::map::{Area, BuildingKind, Object, ObjectKind, Place, Street, Zone};
 
 mod campus;
 mod fishers;
 mod hill;
+mod hospital;
 mod industry;
 mod ministries;
+mod mosque;
 mod plantation;
+mod port;
+mod quarry;
+mod scrapyards;
+mod shortcuts;
 mod stadium;
 mod trunk;
 
 pub(crate) use hill::HILLS;
-pub(super) use trunk::{OPEN, POWER, TOLL, lanes as trunk_lanes};
+pub(super) use shortcuts::{OPEN as SHORTCUTS, lanes as shortcuts};
+pub(super) use trunk::{OPEN, TOLL, lanes as trunk_lanes};
+
+/// The large power lines, the first ones from the power station.
+pub(crate) fn power_lines() -> &'static [&'static [Point]] {
+    &trunk::POWER
+}
 
 /// Everything that one quarter brings to the map.
 pub(super) struct Quarter {
@@ -68,7 +80,12 @@ impl Field {
 
 /// What stands at one spot in each quarter. A quarter adds its list here.
 pub(super) fn standing() -> impl Iterator<Item = Standing> {
-    [hill::STANDING.as_slice(), plantation::STANDING.as_slice()].into_iter().flatten().copied()
+    let lists = [
+        hill::STANDING.as_slice(),
+        plantation::STANDING.as_slice(),
+        ministries::STANDING.as_slice(),
+    ];
+    lists.into_iter().flatten().copied()
 }
 
 /// The plants of all fields, row by row. A quarter adds its fields here.
@@ -77,7 +94,7 @@ pub(super) fn plants() -> impl Iterator<Item = Object> {
 }
 
 /// The quarters, always in this order: the number of a lane depends on it.
-pub(super) fn all(seed: u32) -> [Quarter; 7] {
+pub(super) fn all(seed: u32) -> [Quarter; 12] {
     // Each has its own numbers, so a change in one quarter moves no lane of another.
     let rng = |own: u64| Rng::with_seed(u64::from(seed) ^ own);
     [
@@ -88,5 +105,10 @@ pub(super) fn all(seed: u32) -> [Quarter; 7] {
         stadium::quarter(),
         plantation::quarter(),
         fishers::quarter(),
+        hospital::quarter(),
+        mosque::quarter(&mut rng(0x203)),
+        port::quarter(),
+        quarry::quarter(),
+        scrapyards::quarter(),
     ]
 }

@@ -91,8 +91,14 @@ fn packed_streets_are_next_to_almost_empty_ones() {
     let kinds = |kind| buildings.iter().filter(|it| it.kind == kind).count();
     assert!(kinds(BuildingKind::TallBuilding) >= 3 && kinds(BuildingKind::Bank) >= 3);
     assert!(kinds(BuildingKind::Shop) >= 10 && kinds(BuildingKind::Bar) >= 5);
+}
+
+#[test]
+fn every_kind_of_building_stands_on_some_map() {
+    let all: Vec<_> =
+        Region::ALL.into_iter().flat_map(|region| Map::of(region, 21).buildings()).collect();
     for kind in BuildingKind::ALL {
-        assert!(kinds(kind) > 0, "no {kind:?}");
+        assert!(all.iter().any(|it| it.kind == kind), "no {kind:?}");
     }
 }
 
@@ -314,6 +320,13 @@ fn a_newer_street_moves_no_house_of_the_first_neighbourhoods() {
     // The variants differ from there on, and so do the newer landmarks.
     let stays =
         |it: &&Building| now.iter().any(|other| (it.kind, it.area) == (other.kind, other.area));
-    let gone = before.iter().filter(|it| !stays(it)).count();
-    assert!(gone <= 6, "{gone} of {} houses are gone", before.len());
+    let gone: Vec<_> = before.iter().filter(|it| !stays(it)).collect();
+    // Only what stood where a newer street is now. Goods on the road also leave its crossings free.
+    let newer = &map.streets[map.first_streets..];
+    for it in gone.iter().filter(|it| it.kind != BuildingKind::Goods) {
+        let is_in_the_way = |street: &Street| street.area(street.setback()).overlaps(it.area);
+        assert!(newer.iter().any(is_in_the_way), "{it:?} is gone");
+    }
+    let share = gone.len() as f32 / before.len() as f32;
+    assert!(share < 0.015, "{} of {} houses are gone", gone.len(), before.len());
 }

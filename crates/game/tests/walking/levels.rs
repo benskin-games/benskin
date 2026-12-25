@@ -7,6 +7,13 @@ fn settle(app: &mut App) {
     (0..4).for_each(|_| app.update());
 }
 
+/// The game that has this quality from its start, so no model waits for the file of another level.
+fn loaded_on_a_phone(tier: Quality) -> App {
+    let mut app = game("assets");
+    app.insert_resource(on_a_phone(tier));
+    with_models(app)
+}
+
 /// The herd is near the player, and everyone else is not.
 #[test]
 fn only_the_lowest_tier_draws_plain_shapes_far_away() {
@@ -44,10 +51,8 @@ pub fn triangles(app: &mut App, who: Who) -> Vec<usize> {
 
 #[test]
 fn the_lowest_tier_draws_lighter_zebus_and_a_lighter_pusher() {
-    let mut app = loaded();
     // The level in the middle draws light copies far away.
-    app.insert_resource(on_a_phone(Quality::High));
-    settle(&mut app);
+    let mut app = loaded_on_a_phone(Quality::High);
     let full = [Who::Zebu, Who::Handcart].map(|who| triangles(&mut app, who));
     assert_eq!(full[0].len(), 4);
     app.insert_resource(on_a_phone(Quality::Low));
@@ -63,6 +68,8 @@ fn the_lowest_tier_draws_lighter_zebus_and_a_lighter_pusher() {
     (0..4).for_each(|_| app.update());
     assert_eq!(count::<With<Shown>>(&mut app), 14);
     assert!(moves(&mut app, Who::Zebu, "frontUpr"));
+    // Only the plain file of the handcart holds its picture.
+    assert!(is_painted(&mut app, Model::Handcart));
 
     // The best tier brings the full models back.
     app.insert_resource(on_a_phone(Quality::High));
@@ -78,15 +85,32 @@ fn the_lowest_tier_draws_lighter_zebus_and_a_lighter_pusher() {
 /// The handcart stands 45 m away.
 #[test]
 fn the_middle_tier_draws_whoever_is_far_away_with_fewer_triangles() {
-    let mut app = loaded();
-    app.insert_resource(on_a_phone(Quality::High));
-    settle(&mut app);
-    let full = triangles(&mut app, Who::Handcart)[0];
+    let mut app = loaded_on_a_phone(Quality::High);
     app.insert_resource(on_a_phone(Quality::Medium));
     let start = Instant::now();
-    while triangles(&mut app, Who::Handcart)[0] >= full {
+    // The light copies of the cart and of the man who pushes it.
+    while triangles(&mut app, Who::Handcart)[0] > 1_600 + 2_800 {
         assert!(start.elapsed() < LONGEST_LOAD, "the light copy never came");
         app.update();
     }
     assert_eq!(plain_shapes(&mut app), 0);
+}
+
+/// Whether each part of this model wears a picture, and one that says how it shines.
+fn is_painted(app: &mut App, model: Model) -> bool {
+    let world = app.world_mut();
+    let mut models = world.query::<(Entity, &Model)>();
+    let mut children = world.query::<&Children>();
+    let mut paints = world.query::<&MeshMaterial3d<StandardMaterial>>();
+    let children = children.query(world);
+    let materials = world.resource::<Assets<StandardMaterial>>();
+    let mut parts = models
+        .iter(world)
+        .filter(|(_, it)| **it == model)
+        .flat_map(|(entity, _)| children.iter_descendants(entity))
+        .filter_map(|part| materials.get(&paints.get(world, part).ok()?.0))
+        .peekable();
+    parts.peek().is_some()
+        && parts
+            .all(|it| it.base_color_texture.is_some() && it.metallic_roughness_texture.is_some())
 }

@@ -7,7 +7,7 @@ import benskin::show::ground::{
     drinks, ground, leans, mirror_picture, mirror_sampler, rough, silt, sticks, water, waves_picture, waves_sampler,
 };
 import benskin::show::street_water::{
-    glitter, mirror_fits, mirror_place, mirrors, noise, overcast, ring, sky_in, stirred, waves_reach,
+    blown, glitter, mirror_fits, mirror_place, mirrors, noise, overcast, ring, sky_in, stirred, waves_reach,
 };
 import bevy_pbr::render::{
     forward_io::{VertexOutput, FragmentOutput},
@@ -88,6 +88,10 @@ fn fragment(in: VertexOutput, @builtin(front_facing) is_front: bool) -> Fragment
         }
         tip += pushed.xy;
         let near = 1.0 - smoothstep(0.4, 1.0, far / RINGS_SEEN);
+        if near * water.wind > 0.0 {
+            // The mirror is there on every chip that is not weak.
+            tip += blown(place, globals.time, water.wind, water.mirrors) * near;
+        }
         if near * water.rain > 0.0 {
             tip += (ring(place, globals.time) + ring(place.yx + 17.3, globals.time * 1.13).yx)
                 * 0.3 * near * water.rain;

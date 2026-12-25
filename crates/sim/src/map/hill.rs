@@ -102,4 +102,17 @@ mod tests {
         assert!(HILL.touches(&Area::around((100.0, 30.0), (10.0, 10.0))));
         assert!(!HILL.touches(&Area::around((140.0, 30.0), (10.0, 10.0))));
     }
+
+    #[test]
+    fn no_hill_lifts_the_ground_beside_a_river() {
+        let map = Map::first(1);
+        for hill in &map.hills {
+            let steps = || (-40_i16..=40).map(|step| f32::from(step) / 40.0 * hill.radius);
+            let places = steps().flat_map(|x| steps().map(move |z| (x, z)));
+            let mut places = places.map(|(x, z)| (hill.middle.0 + x, hill.middle.1 + z));
+            let wet =
+                places.find(|&(x, z)| hill.lifts(x, z) > 0.05 && map.waters.is_near(x, z, 6.0));
+            assert_eq!(wet, None);
+        }
+    }
 }

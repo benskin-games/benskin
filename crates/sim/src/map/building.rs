@@ -69,6 +69,32 @@ pub enum BuildingKind {
     HillMast,
     /// The smaller roof of a market, on posts, over its tables.
     HillShed,
+    /// The high tower of a ministry, behind blades of concrete. It shows from far away.
+    MinistryTower,
+    /// A long ministry of six floors, with flags in front of it.
+    MinistrySlab,
+    /// The offices of a ministry behind railings, with a guard at the gate.
+    MinistryOffice,
+    /// The round hall of the council.
+    CouncilHall,
+    /// Three carved poles among plants, in the middle of a roundabout.
+    CarvedPoles,
+    /// The old railway station, on a base of stones.
+    RailwayStation,
+    /// The long store of the station, with a platform for sacks of coffee.
+    GoodsShed,
+    /// The gate tower of a market, with a way through.
+    MarketGate,
+    /// The long hall of a market, with walls of openwork.
+    CoveredMarket,
+    /// The painted cone of the Lele crossroads.
+    LeleMonument,
+    /// The town hall, on a base of dark stones.
+    TownHall,
+    /// The stand from where people watch the parades.
+    ParadeStand,
+    /// A goods wagon on the last rails of the closed railway.
+    OldWagon,
     /// The covered stand of the stadium.
     StadiumStand,
     /// Steps of concrete where people sit in the sun.
@@ -87,7 +113,7 @@ pub enum BuildingKind {
 
 impl BuildingKind {
     /// Every kind.
-    pub const ALL: [Self; 37] = [
+    pub const ALL: [Self; 50] = [
         Self::House,
         Self::Villa,
         Self::Kitchen,
@@ -118,6 +144,19 @@ impl BuildingKind {
         Self::HillHouse,
         Self::HillMast,
         Self::HillShed,
+        Self::MinistryTower,
+        Self::MinistrySlab,
+        Self::MinistryOffice,
+        Self::CouncilHall,
+        Self::CarvedPoles,
+        Self::RailwayStation,
+        Self::GoodsShed,
+        Self::MarketGate,
+        Self::CoveredMarket,
+        Self::LeleMonument,
+        Self::TownHall,
+        Self::ParadeStand,
+        Self::OldWagon,
         Self::StadiumStand,
         Self::StadiumTerrace,
         Self::StadiumGate,
@@ -161,6 +200,19 @@ impl BuildingKind {
             Self::HillHouse => (8.0, 7.3, 5.7),
             Self::HillMast => (9.4, 9.2, 38.1),
             Self::HillShed => (9.8, 6.6, 3.9),
+            Self::MinistryTower => (22.8, 21.0, 58.0),
+            Self::MinistrySlab => (38.0, 21.5, 24.5),
+            Self::MinistryOffice => (26.6, 21.5, 14.4),
+            Self::CouncilHall => (22.8, 23.3, 15.6),
+            Self::CarvedPoles => (10.1, 10.1, 10.6),
+            Self::RailwayStation => (15.5, 12.5, 7.4),
+            Self::GoodsShed => (27.2, 14.7, 6.9),
+            Self::MarketGate => (9.6, 7.4, 10.6),
+            Self::CoveredMarket => (30.9, 14.1, 6.5),
+            Self::LeleMonument => (6.1, 6.1, 7.7),
+            Self::TownHall => (28.1, 11.8, 7.2),
+            Self::ParadeStand => (23.3, 9.6, 8.0),
+            Self::OldWagon => (17.0, 2.6, 3.6),
             Self::StadiumStand => (46.4, 13.1, 9.9),
             Self::StadiumTerrace => (32.2, 6.9, 4.5),
             Self::StadiumGate => (14.4, 6.2, 8.2),
