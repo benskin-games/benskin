@@ -1,44 +1,278 @@
-//! The market town: a large weekly market, with cattle. What is here now is the least that a rider
-//! needs to go through it. The road ends here.
+//! The market town, Mbouda: a national road for its main street, and one of the largest markets of the
+//! highlands right beside it.
+//!
+//! Its streets follow those of the real town, turned by a quarter: its east is the far end of this
+//! map. The market lies between the main street and the street behind it, which come together at its
+//! end. Straight streets lie beside it, and crooked lanes on the other side of the main street. The
+//! road of the other towns comes in through a green valley, from where the whole town shows.
 
-use super::{Area, Field, Gate, Plan, Region, Standing, Zone, ground_beside, lane};
+use super::{Area, Field, Gate, Plan, Point, Region, Standing, Zone, ground_beside, lane};
 use crate::{
-    map::{Layout, Life, Place, PlaceKind, Street},
+    map::{BuildingKind, BumpKind, Crop, Hill, Layout, Life, Place, PlaceKind, SpeedBump, Street},
     soil::Soil,
 };
 
-/// Its ground.
-const AREA: Area = Area { low: (-310.0, -300.0), high: (310.0, 300.0) };
+/// The market, and the straight streets around the main one.
+const CENTRE: Area = Area { low: (-110.0, -520.0), high: (250.0, 620.0) };
+/// Where the lanes wind, on the left of who comes from the gate.
+const OLD: Area = Area { low: (-450.0, -340.0), high: (-110.0, 600.0) };
+/// The newer houses, behind the market.
+const NEW: Area = Area { low: (250.0, -240.0), high: (450.0, 580.0) };
 
-/// What people built at a spot of its own.
-pub(super) const STANDING: [Standing; 0] = [];
+/// Where the road from the mountain town comes in.
+const GATE: [Point; 2] = [(400.0, -740.0), (240.0, -770.0)];
 
-/// Plants in rows.
-pub(super) const FIELDS: [Field; 0] = [];
+/// The two lanes of the market, along the main street.
+const LANES: [f32; 2] = [55.0, 105.0];
+/// Where the market starts and where it ends, along both of them.
+const MARKET: (f32, f32) = (90.0, -230.0);
+
+/// The roofs of the market, then the animals, then the high houses of the centre.
+pub(super) const STANDING: [Standing; 41] = {
+    use BuildingKind::{Bank, CattlePen, CattleRamp, CattleShed, MarketShed, TallBuilding};
+    const LEFT: (f32, f32) = (-1.0, 0.0);
+    const RIGHT: (f32, f32) = (1.0, 0.0);
+    const fn at(kind: BuildingKind, x: f32, z: f32, towards: (f32, f32)) -> Standing {
+        Standing { kind, at: (x, z), towards }
+    }
+    // Two rows of roofs at each lane, one on each side. The front of a roof is 8 m from its lane.
+    const fn row(z: f32) -> [Standing; 4] {
+        [
+            at(MarketShed, LANES[0] - 12.2, z, RIGHT),
+            at(MarketShed, LANES[0] + 12.2, z, LEFT),
+            at(MarketShed, LANES[1] - 12.2, z, RIGHT),
+            at(MarketShed, LANES[1] + 12.2, z, LEFT),
+        ]
+    }
+    const ROWS: [[Standing; 4]; 8] = [
+        row(66.0),
+        row(38.0),
+        row(6.0),
+        row(-26.0),
+        row(-101.0),
+        row(-133.0),
+        row(-165.0),
+        row(-201.0),
+    ];
+    let mut all = [at(Bank, 16.4, 116.0, LEFT); 41];
+    let mut number = 0;
+    while number < 32 {
+        all[number] = ROWS[number / 4][number % 4];
+        number += 1;
+    }
+    all[32] = at(CattleShed, 67.5, -262.0, LEFT);
+    all[33] = at(CattlePen, 67.0, -290.0, LEFT);
+    all[34] = at(CattlePen, 67.0, -302.0, LEFT);
+    all[35] = at(CattlePen, 43.0, -290.0, RIGHT);
+    all[36] = at(CattleRamp, 41.5, -274.0, RIGHT);
+    // They show from the valley.
+    all[37] = at(TallBuilding, -17.0, 62.0, RIGHT);
+    all[38] = at(TallBuilding, -17.0, 118.0, RIGHT);
+    all[39] = at(TallBuilding, 17.0, 220.0, LEFT);
+    all
+};
+
+/// What grows in the valley, on both sides of the road.
+pub(super) const FIELDS: [Field; 3] = [
+    Field {
+        plant: Crop::Banana,
+        area: Area { low: (66.0, -676.0), high: (108.0, -650.0) },
+        apart: 7.0,
+    },
+    Field {
+        plant: Crop::Banana,
+        area: Area { low: (28.0, -748.0), high: (76.0, -734.0) },
+        apart: 7.0,
+    },
+    Field {
+        plant: Crop::Banana,
+        area: Area { low: (130.0, -794.0), high: (200.0, -784.0) },
+        apart: 7.0,
+    },
+];
 
 pub(super) fn plan() -> Plan {
-    let main = Street::new((0.0, 280.0), (0.0, -280.0), 0.4, Life::Homes).main();
-    let west = (-440.0, 10.0);
-    let lanes = vec![
-        vec![main],
-        lane(&[west, (200.0, 10.0)], 0.6, Life::Avenue),
-        lane(&[(-200.0, 210.0), (200.0, 210.0)], 0.2, Life::Trade),
-        lane(&[(-200.0, -210.0), (200.0, -210.0)], 0.2, Life::OldHomes),
-        lane(&[(-200.0, 210.0), (-188.0, 110.0), (-200.0, 10.0)], 0.2, Life::OldHomes),
-        lane(&[(-200.0, 10.0), (-210.0, -100.0), (-200.0, -210.0)], 0.1, Life::Quiet),
-        lane(&[(200.0, 210.0), (212.0, 110.0), (200.0, 10.0)], 0.2, Life::OldHomes),
-        lane(&[(200.0, 10.0), (188.0, -100.0), (200.0, -210.0)], 0.1, Life::OldHomes),
+    let mut lanes = vec![vec![
+        Street::new((0.0, 600.0), (0.0, 300.0), 0.8, Life::Avenue).main(),
+        Street::new((0.0, 300.0), (0.0, -560.0), 0.85, Life::Avenue).main(),
+    ]];
+    lanes.extend(market());
+    lanes.extend(behind_the_market());
+    lanes.extend(old());
+    // Down into the valley, and up to the gate.
+    lanes.push(lane(
+        &[(0.0, -560.0), (26.0, -650.0), (110.0, -730.0), GATE[1], GATE[0]],
+        0.8,
+        Life::OpenRoad,
+    ));
+    let zone = |area, layout, soil| Zone { area, layout, soil };
+    let zones = vec![
+        zone(CENTRE, Layout::Mixed, Soil::Laterite),
+        zone(OLD, Layout::Winding, Soil::RedClay),
+        zone(NEW, Layout::Grid, Soil::RedClay),
     ];
     Plan {
-        zones: vec![Zone { area: AREA, layout: Layout::Mixed, soil: Soil::Laterite }],
-        open: ground_beside(&lanes, 30.0, &[AREA]),
-        places: vec![Place { kind: PlaceKind::CattleMarket, at: (0.0, 210.0) }],
-        lit: vec![(0.0, 10.0)],
-        bumps: Vec::new(),
-        gates: vec![Gate::new(west, (200.0, 10.0), Region::SecondRoad)],
+        open: ground_beside(&lanes, 40.0, &[CENTRE, OLD, NEW]),
+        zones,
+        places: vec![
+            Place { kind: PlaceKind::Market, at: (LANES[0], -70.0) },
+            Place { kind: PlaceKind::CattleMarket, at: (LANES[0], -300.0) },
+            Place { kind: PlaceKind::BusStation, at: (0.0, 410.0) },
+        ],
+        lit: vec![(0.0, 530.0), (0.0, 300.0), (0.0, 90.0), (0.0, -70.0), (0.0, -230.0)],
+        bumps: [115.0, -45.0, -205.0]
+            .map(|z| SpeedBump { kind: BumpKind::Laid, at: (0.0, z), is_across: false })
+            .to_vec(),
+        gates: vec![Gate::new(GATE[0], GATE[1], Region::SecondRoad)],
         lanes,
-        kiosk: Some((16.0, 60.0)),
-        workshop: Some((-16.0, -60.0)),
-        hills: Vec::new(),
+        kiosk: Some((16.0, 150.0)),
+        workshop: Some((-16.0, -180.0)),
+        // The valley: a hill that goes down.
+        hills: vec![Hill { middle: (62.0, -700.0), radius: 135.0, height: -9.5 }],
     }
+}
+
+/// Two lanes full of traders, and the ways that cross them. The cattle stand at the far end.
+fn market() -> Vec<Vec<Street>> {
+    let [left, right] = LANES;
+    let (near, far) = MARKET;
+    vec![
+        lane(&[(left, near), (left, far)], 0.1, Life::Trade),
+        lane(&[(right, near), (right, far)], 0.05, Life::Trade),
+        lane(&[(0.0, near), (234.0, near)], 0.45, Life::Trade),
+        lane(&[(0.0, -70.0), (184.615_38, -70.0)], 0.2, Life::Trade),
+        lane(&[(0.0, far), (150.0, far)], 0.3, Life::Trade),
+        lane(&[(left, far), (left, -340.0), (0.0, -350.0)], 0.1, Life::Quiet),
+    ]
+}
+
+/// The street that the trucks of the market take, straight streets, and newer houses.
+fn behind_the_market() -> Vec<Vec<Street>> {
+    vec![
+        lane(
+            &[
+                (300.0, 530.0),
+                (300.0, 300.0),
+                (280.0, 200.0),
+                (234.0, 90.0),
+                (200.0, 10.0),
+                (175.0, -120.0),
+                (150.0, -230.0),
+                (105.0, -400.0),
+                (0.0, -480.0),
+            ],
+            0.55,
+            Life::Homes,
+        ),
+        lane(&[(0.0, 530.0), (300.0, 530.0)], 0.5, Life::Homes),
+        lane(&[(0.0, 410.0), (300.0, 410.0)], 0.35, Life::Homes),
+        lane(&[(0.0, 300.0), (300.0, 300.0)], 0.4, Life::Homes),
+        lane(&[(0.0, 200.0), (280.0, 200.0)], 0.3, Life::OldHomes),
+        lane(&[(105.0, 90.0), (105.0, 530.0)], 0.25, Life::OldHomes),
+        lane(&[(200.0, 200.0), (200.0, 530.0)], 0.2, Life::OldHomes),
+        lane(
+            &[
+                (300.0, 410.0),
+                (378.0, 400.0),
+                (412.0, 300.0),
+                (405.0, 180.0),
+                (360.0, 80.0),
+                (285.0, 30.0),
+                (200.0, 10.0),
+            ],
+            0.2,
+            Life::NewHomes,
+        ),
+        lane(&[(280.0, 200.0), (345.0, 192.0), (405.0, 180.0)], 0.15, Life::NewHomes),
+        lane(
+            &[(360.0, 80.0), (362.0, -30.0), (300.0, -120.0), (228.0, -175.0), (150.0, -230.0)],
+            0.15,
+            Life::NewHomes,
+        ),
+        lane(&[(285.0, 30.0), (274.0, -50.0), (300.0, -120.0)], 0.1, Life::OldHomes),
+    ]
+}
+
+/// The road to the north, and the lanes on both sides of it.
+fn old() -> Vec<Vec<Street>> {
+    vec![
+        lane(
+            &[
+                (0.0, 90.0),
+                (-75.0, 84.0),
+                (-160.0, 150.0),
+                (-205.0, 235.0),
+                (-300.0, 228.0),
+                (-392.0, 165.0),
+            ],
+            0.65,
+            Life::Avenue,
+        ),
+        lane(
+            &[(0.0, 530.0), (-105.0, 545.0), (-240.0, 528.0), (-350.0, 470.0), (-402.0, 385.0)],
+            0.7,
+            Life::Avenue,
+        ),
+        lane(&[(-402.0, 385.0), (-412.0, 280.0), (-392.0, 165.0)], 0.3, Life::Homes),
+        lane(
+            &[
+                (-392.0, 165.0),
+                (-404.0, 30.0),
+                (-382.0, -110.0),
+                (-325.0, -215.0),
+                (-220.0, -290.0),
+                (-110.0, -302.0),
+                (0.0, -290.0),
+            ],
+            0.35,
+            Life::Homes,
+        ),
+        lane(
+            &[(-75.0, 84.0), (-88.0, 200.0), (-76.0, 305.0), (-92.0, 410.0), (-105.0, 545.0)],
+            0.2,
+            Life::OldHomes,
+        ),
+        lane(&[(0.0, 410.0), (-92.0, 410.0)], 0.4, Life::Station),
+        lane(
+            &[(0.0, 300.0), (-76.0, 305.0), (-150.0, 290.0), (-205.0, 235.0)],
+            0.2,
+            Life::OldHomes,
+        ),
+        lane(&[(0.0, 200.0), (-88.0, 200.0)], 0.3, Life::Homes),
+        lane(
+            &[(-205.0, 235.0), (-215.0, 340.0), (-198.0, 430.0), (-240.0, 528.0)],
+            0.1,
+            Life::Quiet,
+        ),
+        lane(
+            &[
+                (0.0, -70.0),
+                (-72.0, -60.0),
+                (-145.0, -88.0),
+                (-225.0, -70.0),
+                (-305.0, -88.0),
+                (-382.0, -110.0),
+            ],
+            0.2,
+            Life::OldHomes,
+        ),
+        lane(
+            &[
+                (-75.0, 84.0),
+                (-90.0, 10.0),
+                (-72.0, -60.0),
+                (-92.0, -150.0),
+                (-84.0, -225.0),
+                (-110.0, -302.0),
+            ],
+            0.1,
+            Life::OldHomes,
+        ),
+        lane(
+            &[(-160.0, 150.0), (-188.0, 60.0), (-225.0, -70.0), (-208.0, -185.0), (-220.0, -290.0)],
+            0.1,
+            Life::OldHomes,
+        ),
+        lane(&[(-188.0, 60.0), (-290.0, 78.0), (-400.0, 75.0)], 0.1, Life::OldHomes),
+    ]
 }
