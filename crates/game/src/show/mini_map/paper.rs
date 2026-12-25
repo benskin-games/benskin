@@ -27,6 +27,8 @@ const COLOURS: f32 = 7.5;
 const CASING: f32 = 1.0;
 /// An earth road is a line of dashes this long, in metres.
 const DASH: f32 = 6.0;
+/// Half the width of an earth road on the map, in metres.
+const TRACK_HALF: f32 = 1.6;
 /// A road worse than this is an earth road.
 const EARTH: f32 = 0.35;
 
@@ -172,7 +174,9 @@ fn class(street: &Street, known: &Known) -> Option<Class> {
     Some(match known.road(street)? {
         Road::Main if street.life == Life::Axis => class(5.0, AXIS),
         Road::Main => class(4.5, MAIN),
-        Road::Shortcut if street.quality < EARTH => Class { half: 1.6, paint: TRACK, dashed: true },
+        Road::Shortcut if street.quality < EARTH => {
+            Class { half: TRACK_HALF, paint: TRACK, dashed: true }
+        }
         Road::Shortcut => class(3.0, LANE),
     })
 }
@@ -212,6 +216,9 @@ pub(super) fn draw(map: &Map, known: &Known) -> Image {
             }
         }
     }
+    for yard in map.shortcuts.iter().filter(|yard| known.has_found(yard)) {
+        dash(&mut sheet, yard.way(), TRACK_HALF, on_road(TRACK));
+    }
     // The main roads come first in the list, and lie over the others.
     let roads: Vec<_> = (map.streets.iter().rev())
         .filter_map(|street| Some((street, class(street, known)?)))
@@ -224,14 +231,18 @@ pub(super) fn draw(map: &Map, known: &Known) -> Image {
             sheet.fill_lot(&joined(street, class.half), on_road(class.paint));
             continue;
         }
-        let dashes = (street.length() / (2.0 * DASH)) as u16;
-        for dash in 0..dashes {
-            let middle = street.point((f32::from(dash) * 2.0 + 0.5) * DASH, 0.0);
-            let piece = Lot::around(middle, (DASH / 2.0, class.half), street.ahead());
-            sheet.fill_lot(&piece, on_road(class.paint));
-        }
+        dash(&mut sheet, street, class.half, on_road(class.paint));
     }
     image(sheet, TextureFormat::Rgba8UnormSrgb)
+}
+
+/// A line of dashes along a way.
+fn dash<const N: usize>(sheet: &mut Sheet<N>, way: &Street, half: f32, paint: [u8; N]) {
+    let dashes = (way.length() / (2.0 * DASH)) as u16;
+    for dash in 0..dashes {
+        let middle = way.point((f32::from(dash) * 2.0 + 0.5) * DASH, 0.0);
+        sheet.fill_lot(&Lot::around(middle, (DASH / 2.0, half), way.ahead()), paint);
+    }
 }
 
 /// Where the driver rode.

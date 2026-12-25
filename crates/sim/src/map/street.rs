@@ -144,7 +144,7 @@ impl Street {
     }
 
     /// From its middle to the lots beside it.
-    pub(super) fn setback(&self) -> f32 {
+    pub(crate) fn setback(&self) -> f32 {
         if self.main { MAIN_SETBACK } else { SETBACK }
     }
 
@@ -248,7 +248,7 @@ impl Street {
     }
 
     /// Where it meets another street, if it does. Two streets that only follow each other meet too.
-    pub(super) fn meets(&self, other: &Self) -> Option<(f32, f32)> {
+    pub(crate) fn meets(&self, other: &Self) -> Option<(f32, f32)> {
         // An end is a more exact place than where two lines cross.
         let ends = [other.from, other.to].into_iter().filter(|end| self.passes(*end));
         let mut ends =

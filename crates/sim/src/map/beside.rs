@@ -9,7 +9,7 @@ use super::{
     holds, landmark,
     street::{MAIN_SETBACK, apart},
 };
-use crate::{signs, spots::ROOM, warnings, yards};
+use crate::{shortcut::Shortcut, signs, spots::ROOM, warnings, yards};
 
 /// Where nothing fits, the next lot along a street is tried this much further.
 const NEXT_TRY: f32 = 2.0;
@@ -83,6 +83,7 @@ impl Map {
         self.build(newer, &mut rng, &mut buildings);
         yards::raise_the_monuments(&self.places, &mut buildings);
         landmark::raise(&self.places, &mut buildings);
+        buildings.extend(self.shortcuts.iter().flat_map(Shortcut::buildings));
         buildings
     }
 
@@ -186,6 +187,7 @@ impl Map {
             }
             objects.extend(near.drain(known..));
         }
+        let washing: Vec<Object> = self.shortcuts.iter().filter_map(Shortcut::washing).collect();
         for object in yards::chores(&buildings) {
             let far = |other: (f32, f32), least: f32| {
                 (other.0 - object.at.0).hypot(other.1 - object.at.1) >= least
@@ -197,10 +199,12 @@ impl Map {
             if buildings.iter().all(leaves_a_way)
                 && lamps.iter().all(|it| far(it.at, object.kind.room() + 0.5))
                 && objects.iter().all(|it| far(it.at, object.kind.room() + it.kind.room()))
+                && self.leaves_the_shortcuts(object.at, object.kind.room())
             {
                 objects.push(object);
             }
         }
+        objects.extend(washing);
         for places in signs::wanted(&self.streets, &buildings) {
             let has_room = |it: &Object| {
                 crossings.iter().all(|at| apart(*at, it.at) >= SIGN_FREE)
@@ -275,6 +279,7 @@ impl Map {
             && crossings.iter().all(|it| !near_a_crossing.contains(it.0, it.1))
             && [KIOSK, WORKSHOP].iter().all(|it| !area.overlaps(Area::around(*it, AROUND_A_STOP)))
             && buildings.iter().all(leaves_a_way)
+            && self.shortcuts.iter().all(|it| !it.free().overlaps(area))
             && lamps.iter().all(|it| !clear.contains(it.at.0, it.at.1))
             && objects.iter().filter_map(Object::solid).all(|it| !clear.overlaps(it))
     }
@@ -305,9 +310,16 @@ impl Map {
         self.ground.iter().any(|ground| ground.grown(-room).contains(x, z))
             && off_the_streets
             && leaves_the_stops
+            && self.leaves_the_shortcuts((x, z), room)
             && buildings.iter().all(|it| it.area.distance(x, z) >= room && leaves_a_way(it))
             && lamps.iter().all(|it| far(it.at, room + 0.5))
             && objects.iter().all(|it| far(it.at, room + it.kind.room()))
+    }
+
+    /// Whether something that needs this much room leaves the shortcuts free.
+    fn leaves_the_shortcuts(&self, (x, z): (f32, f32), room: f32) -> bool {
+        let far = |lot: Lot| lot.distance(x, z) >= room;
+        self.shortcuts.iter().all(|it| far(it.free()) && far(it.yard()))
     }
 
     /// The buildings that are always there.
