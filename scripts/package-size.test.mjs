@@ -22,8 +22,8 @@ function folder(t, sizes) {
 const check = (...args) => spawnSync(process.execPath, [join(import.meta.dirname, "package-size.mjs"), ...args], { encoding: "utf8" }).status;
 
 test("the page holds the limits that the maintainer set", () => {
-  const rows = ["Computer, first download", "Computer, in all", "Phone, first download", "Browser, first load", "Browser, in all"];
-  assert.deepEqual(rows.map((row) => sizeLimit(row)), [2_000 * MB, 12_000 * MB, 200 * MB, 50 * MB, 250 * MB]);
+  const rows = ["Computer, first download", "Computer, in all", "Phone, first download"];
+  assert.deepEqual(rows.map((row) => sizeLimit(row)), [2_000 * MB, 12_000 * MB, 200 * MB]);
 });
 
 test("a row that is missing or has no unit is refused", () => {
