@@ -1,5 +1,8 @@
 //! Looks at the animals and at the handcart that cross the street, without a window.
 
+mod levels;
+
+use levels::triangles;
 use std::{
     collections::HashSet,
     time::{Duration, Instant},
@@ -148,70 +151,6 @@ fn every_animal_and_the_handcart_show_their_model_and_no_box() {
     // Four zebus and their herder, a hen with three chicks, a cart, the man who pushes it, and three goats.
     assert_eq!(count::<With<Shown>>(&mut app), 14);
     assert_eq!(plain_shapes(&mut app), 0);
-}
-
-/// The herd is near the player, and everyone else is not.
-#[test]
-fn only_the_lowest_tier_draws_plain_shapes_far_away() {
-    let mut app = loaded();
-    app.insert_resource(on_a_phone(Quality::Low));
-    app.update();
-    // A hen with three chicks, the cart, and three goats.
-    assert_eq!(plain_shapes(&mut app), 8);
-    app.insert_resource(on_a_phone(Quality::Medium));
-    app.update();
-    assert_eq!(plain_shapes(&mut app), 0);
-}
-
-/// The triangles of the models of each body of this kind.
-fn triangles(app: &mut App, who: Who) -> Vec<usize> {
-    let world = app.world_mut();
-    let mut bodies = world.query::<(Entity, &Crosser)>();
-    let mut children = world.query::<&Children>();
-    let mut meshes = world.query_filtered::<&Mesh3d, Without<StandIn>>();
-    let children = children.query(world);
-    let shapes = world.resource::<Assets<Mesh>>();
-    bodies
-        .iter(world)
-        .filter(|(_, crosser)| crosser.who == who)
-        .map(|(body, _)| {
-            children
-                .iter_descendants(body)
-                .filter_map(|part| shapes.get(&meshes.get(world, part).ok()?.0)?.indices())
-                .map(|corners| corners.len() / 3)
-                .sum()
-        })
-        .collect()
-}
-
-#[test]
-fn the_lowest_tier_draws_lighter_zebus_and_a_lighter_pusher() {
-    let mut app = loaded();
-    let full = [Who::Zebu, Who::Handcart].map(|who| triangles(&mut app, who));
-    assert_eq!(full[0].len(), 4);
-    app.insert_resource(on_a_phone(Quality::Low));
-    let start = Instant::now();
-    let is_light = |app: &mut App| {
-        triangles(app, Who::Zebu).iter().all(|&it| it > 0 && it <= 1_500)
-            && triangles(app, Who::Handcart).iter().all(|&it| it > 0 && it + 1_800 < full[1][0])
-    };
-    while !is_light(&mut app) {
-        assert!(start.elapsed() < LONGEST_LOAD, "a light model never came");
-        app.update();
-    }
-    (0..4).for_each(|_| app.update());
-    assert_eq!(count::<With<Shown>>(&mut app), 14);
-    assert!(moves(&mut app, Who::Zebu, "frontUpr"));
-
-    // A better tier brings the full models back.
-    app.insert_resource(on_a_phone(Quality::Medium));
-    let start = Instant::now();
-    while [Who::Zebu, Who::Handcart].map(|who| triangles(&mut app, who)) != full {
-        assert!(start.elapsed() < LONGEST_LOAD, "a full model never came back");
-        app.update();
-    }
-    (0..4).for_each(|_| app.update());
-    assert!(moves(&mut app, Who::Handcart, "mixamorig:LeftUpLeg"));
 }
 
 /// Asks again for the scene of each thing that hangs on a part of a model, as while its file loads.
