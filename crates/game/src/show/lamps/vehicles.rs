@@ -103,10 +103,8 @@ pub(super) fn mount_the_lamps(
     mut commands: Commands,
     meshes: Res<Assets<Mesh>>,
     models: Query<(Entity, &ChildOf), Added<HasParts>>,
-    names: Query<&Name>,
     children: Query<&Children>,
-    parts: Query<(&Transform, &ChildOf)>,
-    drawn: Query<&Mesh3d>,
+    (names, parts, drawn): (Query<&Name>, Query<(&Transform, &ChildOf)>, Query<&Mesh3d>),
     fronts: Query<(Entity, &ChildOf), AtTheFront>,
     tails: Query<(Entity, &ChildOf), With<PlayerTail>>,
 ) {
