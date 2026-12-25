@@ -53,10 +53,11 @@ fn hold(app: &mut App, throttle: f32, seconds: u16) -> (Vec3, f32, f32) {
         app.update();
         let world = app.world_mut();
         let mut bikes = world.query_filtered::<(&Transform, &LinearVelocity), With<Bike>>();
-        let (place, velocity) = bikes.single(world).unwrap();
-        let (at, speed) = (place.translation, velocity.length());
-        let ground = world.resource::<Shape>().0.height(at.x, at.z);
-        now = (at, speed, now.2.max(ground - (at.y - 0.5)));
+        for (place, velocity) in bikes.iter(world) {
+            let at = place.translation;
+            let ground = world.resource::<Shape>().0.height(at.x, at.z);
+            now = (at, velocity.length(), now.2.max(ground - (at.y - 0.5)));
+        }
     }
     now
 }
