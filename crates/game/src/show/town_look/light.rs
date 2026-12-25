@@ -11,9 +11,6 @@ use bevy::prelude::*;
 use super::{Look, Part, Reach};
 use crate::{ministry_look, vehicle_look};
 
-/// The goods of a market show up to here, in metres.
-const MARKET_SEEN: f32 = 200.0;
-
 impl Look {
     /// Whether anybody would miss it from far. The goods in front of a shop are too small, and the
     /// posts of lamps and wires are too thin. A pole can fall too, so it is in no mesh of the far town.
@@ -121,26 +118,46 @@ impl Look {
         }
     }
 
-    /// From where nobody sees it any more, in metres, when that is nearer than where it goes away.
+    /// From where nobody sees it any more, in metres. Nothing for what the mesh of its part of the town
+    /// shows from there on.
     pub(crate) fn last_seen(self, level: Level) -> Option<f32> {
-        // From here, a bush is about 5 pixels high.
-        match (self, level) {
-            (Self::Object(ObjectKind::Bush), Level::Least) => Some(90.0),
-            (Self::Object(ObjectKind::Bush), Level::Light) => Some(110.0),
+        use ObjectKind::{Branch, Bush, CookingPot, TrafficCone};
+        let by_level = |far: [f32; 5]| Some(far[level as usize]);
+        match self {
             // Without its goods, a street of traders looks deserted from here.
-            (Self::Beside(Clutter::Market(_)), _) => Some(MARKET_SEEN),
-            // Like all that people keep beside their houses.
-            (Self::Beside(_), _) => Some(self.reach(level).middle + 1.0),
+            Self::Beside(Clutter::Market(_)) => by_level([50.0, 60.0, 200.0, 200.0, 200.0]),
+            Self::Beside(_) => by_level([40.0, 50.0, 85.0, 130.0, 130.0]),
+            Self::Lamp => by_level([110.0, 130.0, 200.0, 380.0, 380.0]),
+            // From here, a bush is about 5 pixels high.
+            Self::Object(Bush) => by_level([90.0, 110.0, 250.0, 250.0, 250.0]),
+            Self::Object(TrafficCone | CookingPot | Branch) => {
+                by_level([50.0, 60.0, 130.0, 250.0, 250.0])
+            }
+            // Its goods have many triangles, and they are as small as a cone.
+            Self::Building(BuildingKind::Display, _) => by_level([40.0, 50.0, 130.0, 250.0, 250.0]),
+            _ if self.is_plant() => Some(250.0),
+            _ if !self.shows_from_afar() => by_level([90.0, 110.0, 180.0, 250.0, 250.0]),
             _ => None,
         }
     }
 
+    /// How far its nearer looks show.
     pub(crate) fn reach(self, level: Level) -> Reach {
+        let reach = self.reach_from_afar(level);
+        match self.last_seen(level) {
+            // No farther look takes over.
+            Some(middle) if !self.is_plant() => Reach { middle, ..reach },
+            Some(last) => Reach { middle: reach.middle.min(last * 0.8), ..reach },
+            None => reach,
+        }
+    }
+
+    fn reach_from_afar(self, level: Level) -> Reach {
         if matches!(self, Self::Vehicle(_)) {
             // Beside the player, the corners of the light copy show even in a small picture.
             return match level {
                 Level::Least => Reach { whole: 8.0, middle: 30.0 },
-                Level::Light => Reach { whole: 10.0, middle: 40.0 },
+                Level::Light => Reach { whole: 8.5, middle: 40.0 },
                 Level::Medium => Reach { whole: 25.0, middle: 110.0 },
                 Level::Strong => Reach { whole: 60.0, middle: 250.0 },
                 Level::Full => Reach { whole: 120.0, middle: 500.0 },

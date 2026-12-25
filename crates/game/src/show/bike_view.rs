@@ -18,7 +18,7 @@ use crate::{
 
 /// The bike with all its parts, and the same parts with fewer triangles.
 const WHOLE_MODEL: &str = "models/player-bike.glb";
-const LIGHT_MODEL: &str = "models/player-bike-light.glb";
+pub(crate) const LIGHT_MODEL: &str = "models/player-bike-light.glb";
 
 /// Middle of the two axles along the model, which looks towards `-x`, in metres.
 pub(crate) const BETWEEN_THE_AXLES: f32 = -0.059;

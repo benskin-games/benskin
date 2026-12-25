@@ -64,7 +64,7 @@ impl Street {
         let mut street = Self(app);
         street.wait(0.5);
         street.0.world_mut().write_message(ChangeSeat);
-        street.wait(0.1);
+        street.wait(1.5);
         let world = street.0.world_mut();
         for (mut fitted, mut damage) in world.query::<(&mut Fitted, &mut Damage)>().iter_mut(world)
         {

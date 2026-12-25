@@ -167,7 +167,7 @@ show no stones beside the roads. They come and go little by little.
 
 On Least and Light, the parts of the map more than 250 m away show no buildings. Bushes
 show up to 90 m on Least and up to 110 m on Light. A vehicle shows its plain model
-up to 8 m on Least and 10 m on Light. Its light copy follows, up to 30 m and 40 m. Farther away it
+up to 8 m on Least and 8.5 m on Light. Its light copy follows, up to 30 m and 40 m. Farther away it
 is plain boxes.
 
 The plain model of a vehicle has 5,000 to 10,500 triangles, and its light copy at most 1,000. Every
@@ -179,7 +179,8 @@ The other riders sit on the light copy of the player's bike. On Full, the bike o
 is the whole one.
 
 Up to Medium, the parts of the player's bike that share a material are drawn at once. Each part
-still moves, bends and breaks by itself: `crates/game/src/show/bike_joined.rs`.
+still moves, bends and breaks by itself: `crates/game/src/show/bike_joined.rs`. On Medium, the water shows the
+light copy of the bike, with 6,000 triangles in place of 39,000.
 
 `low` is the tier that must hold 60 frames per second on the lowest device of each platform. No
 phone and no computer with integrated graphics has measured it yet.
