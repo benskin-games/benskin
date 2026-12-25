@@ -12,7 +12,7 @@ use crate::{
 };
 
 /// The rows grow up to this height on a high screen.
-const HIGHEST_ROW: f32 = 60.0;
+pub(super) const HIGHEST_ROW: f32 = 60.0;
 /// A screen too low for rows of this height goes without the row of the full screen.
 const LOWEST_ROW: f32 = 43.0;
 pub(super) const HEADER: f32 = 48.0;
@@ -26,7 +26,7 @@ const ROOM_FOR_LONG_NAMES: f32 = 500.0;
 const NOTCH: f32 = 60.0;
 const WITH_NOTCH: f32 = 700.0;
 /// The page and its button lie over the large map and its words.
-const OVER_THE_MAP: GlobalZIndex = GlobalZIndex(3);
+pub(super) const OVER_THE_MAP: GlobalZIndex = GlobalZIndex(3);
 
 /// The whole page.
 #[derive(Component)]
@@ -202,11 +202,16 @@ pub(crate) fn side(width: f32) -> f32 {
 
 /// Width of the page on a screen this wide, and the room on its left and on its right.
 pub(super) fn page_width(screen: f32, whole: bool) -> (f32, f32, f32) {
+    page_width_of(WIDTH, screen, whole)
+}
+
+/// The same, for a page whose rows are `rail` wide beside the street.
+pub(super) fn page_width_of(rail: f32, screen: f32, whole: bool) -> (f32, f32, f32) {
     if whole {
         let beside = side(screen).max((screen - WIDEST) / 2.0);
         (screen, beside, beside)
     } else {
-        ((side(screen) + WIDTH + PADDING).min(screen), side(screen), PADDING)
+        ((side(screen) + rail + PADDING).min(screen), side(screen), PADDING)
     }
 }
 
@@ -247,7 +252,9 @@ pub(super) fn fit(
     }
     let (width, left, right) = page_width(window.width(), whole);
     next.narrow = width - left - right < ROOM_FOR_LONG_NAMES;
-    next.wide = width / window.width().max(1.0);
+    if !next.changes_controls() && !next.shows_overview() {
+        next.wide = width / window.width().max(1.0);
+    }
     page.set_if_neq(next);
     panel.width = px(width);
     panel.height = px(window.height());

@@ -15,7 +15,7 @@ use crate::{
 };
 
 /// Swaps what the two halves of the screen do, as the settings page does.
-pub(super) const SWAP_KEY: KeyCode = KeyCode::F2;
+pub(super) use crate::bindings::fixed::SWAP_THUMBS as SWAP_KEY;
 /// How far each thumb slides towards the other one to swap the halves. No other gesture asks
 /// both thumbs for this.
 const PINCH_SLIDE: f32 = 60.0;

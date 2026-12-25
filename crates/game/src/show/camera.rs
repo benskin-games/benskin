@@ -5,9 +5,6 @@
 
 use bevy::prelude::*;
 
-/// Key that goes to the next camera.
-pub const CAMERA_KEY: KeyCode = KeyCode::KeyV;
-
 /// The highest the camera goes over the bike, in radians above the horizon. Straight above it,
 /// the camera would have no up.
 const HIGHEST: f32 = 1.4;
