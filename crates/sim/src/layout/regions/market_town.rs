@@ -1,9 +1,10 @@
 //! The market town, Mbouda: a national road for its main street, and one of the largest markets of the
 //! highlands right beside it.
 //!
-//! It takes the spirit of the real town and is no copy of it. The market lies between the main street and the street behind it, which come together at its
-//! end. Straight streets lie beside it, and crooked lanes on the other side of the main street. The
-//! road of the other towns comes in through a green valley, from where the whole town shows.
+//! It takes the spirit of the real town and is no copy of it. The market lies between the main street
+//! and the street behind it, which come together at its end. Straight streets lie beside it, and
+//! crooked lanes on the other side of the main street. The road of the other towns comes in through a
+//! green valley, from where the whole town shows.
 
 use super::{Area, Field, Gate, Plan, Point, Region, Standing, Zone, ground_beside, lane};
 use crate::{
