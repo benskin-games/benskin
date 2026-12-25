@@ -27,6 +27,7 @@ use crate::{
 };
 
 mod average;
+mod night;
 mod others;
 mod rider;
 mod second;
@@ -34,6 +35,7 @@ mod shortcuts;
 mod strangers;
 
 pub use average::{average_net, average_net_in, average_net_in_a_row, play_in_a_row};
+pub use night::Sleeps;
 pub use others::Manners;
 use others::{Others, Search};
 pub use rider::Rider;
@@ -89,6 +91,8 @@ pub struct Driver {
     pub repairs_at_once: bool,
     /// How they look after the parked bike.
     pub habit: Habit,
+    /// Where the bike sleeps. Without an answer, the night is left out.
+    pub sleeps: Option<Sleeps>,
     /// Which bike they start the day with.
     pub loan: Loan,
     /// Whether they ride in the rain without switching the headlamp on.
@@ -118,6 +122,7 @@ impl From<Rider> for Driver {
             broken: Broken::default(),
             repairs_at_once: false,
             habit: Habit::default(),
+            sleeps: None,
             loan: Loan::default(),
             forgets_the_light: false,
             manners: Manners::default(),
@@ -211,6 +216,7 @@ pub fn play_under(sky: &Sky, driver: impl Into<Driver>, tariffs: &Tariffs, seed:
     let mut strangers = Rng::with_seed(seed ^ STRANGER_SEED);
     let mut yards = Rng::with_seed(seed ^ YARDS_SEED);
     let mut waves = Rng::with_seed(seed ^ PAIR_SEED);
+    let works = tariffs.time.day - driver.sleeps.map_or(0, |sleeps| sleeps.way(tariffs));
     let mut elapsed = 0;
     let mut rides = 0;
 
@@ -219,7 +225,7 @@ pub fn play_under(sky: &Sky, driver: impl Into<Driver>, tariffs: &Tariffs, seed:
         let sheltered = kit.has(Item::Umbrella);
         let ride = (weather.ride_time(&tariffs.time) as f32
             / (broken.top_speed() * parking.loan.top_speed())) as u32;
-        if elapsed + ride > tariffs.time.day {
+        if elapsed + ride > works {
             break;
         }
         if weather.refuses(sheltered, refusals.f32()) {
@@ -343,6 +349,9 @@ pub fn play_under(sky: &Sky, driver: impl Into<Driver>, tariffs: &Tariffs, seed:
     broken.repair_overnight(&mut wallet, tariffs);
     wallet.end_the_day(tariffs);
     parking.buy_back_in_the_evening(&mut kit, &mut wallet, tariffs);
+    if let Some(sleeps) = driver.sleeps {
+        parking.sleep(sleeps, seed, (&mut kit, &mut broken), &mut wallet, tariffs);
+    }
     let Parking { loan, stolen, .. } = parking;
     owners.iter_mut().for_each(Temper::sleep);
     let respect = others.respect;

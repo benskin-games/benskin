@@ -126,6 +126,8 @@ pub struct ShopTariffs {
 pub struct TheftTariffs {
     /// For someone who looks after the parked bike for a while.
     pub guard: i64,
+    /// For someone who looks after the bike for a whole night.
+    pub night_guard: i64,
     /// What the owner adds to the debt when he lends an old bike.
     pub lent_bike: i64,
     /// The driver's own bike, at the scrapyard.
@@ -174,6 +176,8 @@ pub struct Durations {
     pub park: u32,
     /// The wait for the old bike of the owner, after a theft.
     pub new_bike: u32,
+    /// The way home in the evening.
+    pub way_home: u32,
     /// How much sooner a client comes where other riders look for one too.
     pub saved_by_a_crowd: u32,
     /// The wait for another client, after another rider took the first one.
@@ -216,8 +220,8 @@ impl Tariffs {
         if Part::ALL.iter().any(|part| part.price(&tariffs.repairs) <= 0) {
             return Err(TariffError::FreeRepair);
         }
-        let TheftTariffs { guard, lent_bike, buy_back } = tariffs.theft;
-        if [guard, lent_bike, buy_back].iter().any(|&price| price <= 0) {
+        let TheftTariffs { guard, night_guard, lent_bike, buy_back } = tariffs.theft;
+        if [guard, night_guard, lent_bike, buy_back].iter().any(|&price| price <= 0) {
             return Err(TariffError::FreeTheft);
         }
         if tariffs.yards.pot <= 0 || tariffs.yards.bench <= 0 {
