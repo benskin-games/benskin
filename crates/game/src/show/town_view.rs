@@ -1,6 +1,7 @@
 //! Shows the town with its models. Each thing has three looks, from its whole model down to its
 //! largest parts, and shows one of them by its distance. Their colours are in their corners, so
-//! they all share one material and no texture. Only a vehicle has a texture, except from far.
+//! they all share one material and no texture. Only a vehicle has a texture, except from far,
+//! and so does any look with `Look::textured`.
 //!
 //! The far looks of what people built are always there, joined into a few large meshes: a draw call
 //! for each kind of house would be too many. The parts of a far look are also in the nearer looks,
@@ -35,6 +36,7 @@ mod far;
 mod gone;
 mod making;
 mod mipmaps;
+mod pictures;
 
 pub use far::FarTown;
 use far::far_range;
@@ -63,6 +65,7 @@ impl Plugin for TownViewPlugin {
             app.add_plugins(FloraPlugin);
         }
         app.init_resource::<mipmaps::Shrinking>()
+            .init_resource::<pictures::Pictures>()
             .add_plugins((FinishPlugin, PatchPlugin))
             .add_systems(Startup, load)
             .add_systems(MapStage::Now, far::join_the_next)
@@ -72,7 +75,8 @@ impl Plugin for TownViewPlugin {
                     read.run_if(resource_exists::<Files>),
                     make.run_if(resource_exists::<Making>),
                     far::show_the_next.run_if(resource_exists::<far::NextFar>),
-                    (mipmaps::shrink, mipmaps::show).run_if(resource_exists::<Assets<Image>>),
+                    (pictures::load, mipmaps::shrink, mipmaps::show)
+                        .run_if(resource_exists::<Assets<Image>>),
                     name_the_looks,
                     dress.run_if(resource_exists::<Looks>),
                     gone::hide_the_broken,
