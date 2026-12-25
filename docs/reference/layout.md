@@ -501,7 +501,7 @@ games never look alike. `crates/sim/src/seeds.rs` lists the behaviours.
 | Kind | Behaviours | When the player comes back to the game |
 |---|---|---|
 | Lasting | The weather of each day, who crosses the main street and where, the homes of the animals, the animals of each puddle, the looks of the riders, when a thief comes | The same |
-| Passing | The clients, where they go and who flees, the bandits, how riders and cars drive, the police, which parts break, what each animal does, dust and sounds | Drawn again |
+| Passing | The clients, where they go and who flees, the bandits, how riders and cars drive, the police, which parts break, what each animal does, dust and sounds, who shops at a market | Drawn again |
 
 The map is the same in every game, so that players learn the town.
 
