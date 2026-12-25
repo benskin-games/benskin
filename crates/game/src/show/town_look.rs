@@ -11,12 +11,14 @@ use bevy::prelude::*;
 
 use crate::{lamps, parts, vehicle_look, wares};
 
+mod bridges;
 mod clutter;
 mod dress;
 mod light;
 mod models;
 mod trees;
 
+pub use bridges::BridgeLook;
 pub(crate) use dress::dress_of;
 use models::unfinished;
 pub use trees::Tree;
@@ -38,6 +40,8 @@ pub enum Look {
     Ware(&'static str),
     /// A street lamp, without its light.
     Lamp,
+    /// A bridge.
+    Bridge(BridgeLook),
     /// Where the driver deposits money.
     Kiosk,
     /// Where the driver repairs the bike.
@@ -146,6 +150,7 @@ impl Look {
             .chain(Clutter::ALL.map(Self::Beside))
             .chain(VehicleKind::ALL.map(Self::Vehicle))
             .chain(wares::PARTS.map(Self::Ware))
+            .chain(BridgeLook::ALL.map(Self::Bridge))
             .chain([Self::Lamp, Self::Kiosk, Self::Workshop])
     }
 
@@ -171,6 +176,7 @@ impl Look {
             }
             Self::Ware(part) => wares::size_of(part),
             Self::Lamp => lamps::POLE,
+            Self::Bridge(bridge) => bridge.size(),
             Self::Kiosk => crate::purse::KIOSK_SIZE,
             Self::Workshop => parts::WORKSHOP_SIZE.zyx(),
         }
@@ -194,7 +200,8 @@ impl Look {
 
     /// Whether it is goods, a tree, a pole or a sign: `town.rs` lets them appear later.
     pub(crate) fn is_small(self) -> bool {
-        self.size().y < 2.0 || matches!(self, Self::Object(_) | Self::Tree(_) | Self::Beside(_))
+        (self.size().y < 2.0 && !matches!(self, Self::Bridge(_)))
+            || matches!(self, Self::Object(_) | Self::Tree(_) | Self::Beside(_))
     }
 
     /// Whether it is a place where people buy, with its goods.

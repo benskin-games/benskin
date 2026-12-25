@@ -117,6 +117,19 @@ impl Course {
         parts.min_by(|one, other| one.2.total_cmp(&other.2))
     }
 
+    /// How far on the right of the line a place is. On its left, less than 0.
+    pub(super) fn aside(&self, x: f32, z: f32) -> f32 {
+        self.nearest(x, z).map_or(f32::MIN, |it| it.1)
+    }
+
+    /// The direction of the nearest straight part, with the length 1.
+    pub(super) fn ahead(&self, x: f32, z: f32) -> Point {
+        let Some((at, ..)) = self.nearest(x, z) else { return (0.0, 0.0) };
+        let (from, to) = (self.points[at], self.points[at + 1]);
+        let long = length(from, to).max(f32::MIN_POSITIVE);
+        ((to.0 - from.0) / long, (to.1 - from.1) / long)
+    }
+
     /// The height at this distance from the line.
     pub(super) fn profile(&self, aside: f32) -> f32 {
         let next = self.across.iter().position(|it| it.0 > aside);

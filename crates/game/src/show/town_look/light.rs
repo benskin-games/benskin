@@ -76,6 +76,8 @@ impl Look {
             Self::Object(ObjectKind::Sign(_)) => [340, 16],
             Self::Object(_) => [120, 16],
             Self::Vehicle(kind) => vehicle_look::most_from_afar(kind),
+            // Its rails tell it from the road.
+            Self::Bridge(_) => [500, 60],
             _ => [120, 18],
         }
     }

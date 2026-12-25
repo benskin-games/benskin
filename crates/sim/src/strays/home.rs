@@ -69,8 +69,8 @@ pub fn homes(map: &Map, seed: u64, others: impl IntoIterator<Item = Area>) -> Ve
             if !both.is_empty() {
                 middles.push(near);
                 homes.extend(both);
+                // There is only one in the whole town, wherever the first road has room for it.
                 if kind == Kind::Camel {
-                    // One came a long way, and no other.
                     break;
                 }
             }

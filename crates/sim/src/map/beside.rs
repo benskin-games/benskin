@@ -209,8 +209,13 @@ impl Map {
                 (other.0 - object.at.0).hypot(other.1 - object.at.1) >= least
             };
             let leaves_a_way = |it: &Building| {
-                it.kind != BuildingKind::Goods
-                    || it.area.distance(object.at.0, object.at.1) >= BEHIND_GOODS
+                let least = match it.kind {
+                    BuildingKind::Goods => BEHIND_GOODS,
+                    // The wall of a yard may end near the house.
+                    BuildingKind::YardWall => object.kind.room(),
+                    _ => return true,
+                };
+                it.area.distance(object.at.0, object.at.1) >= least
             };
             if buildings.iter().all(leaves_a_way)
                 && lamps.iter().all(|it| far(it.at, object.kind.room() + 0.5))

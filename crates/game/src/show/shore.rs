@@ -103,12 +103,21 @@ pub(crate) struct Land<'w> {
 }
 
 impl Land<'_> {
+    /// Whether a river or the sea is within this many metres of a place.
+    pub(crate) fn has_open_water(&self, at: Vec2, metres: f32) -> bool {
+        self.town.as_ref().is_some_and(|town| town.0.waters.is_near(at.x, at.y, metres))
+    }
+
     /// How to ask [`stands_from`] about each place. Without a map, water stands on
     /// all wet ground.
     pub(crate) fn stands_from(&self) -> impl Fn(Vec2) -> f32 {
         let known = self.shape.as_ref().zip(self.town.as_ref());
         let known = known.map(|(shape, town)| (&shape.0, town.0.soils()));
+        let waters = self.town.as_ref().map(|town| &town.0.waters);
         move |at| {
+            if waters.is_some_and(|waters| waters.depth(at.x, at.y) > 0.0) {
+                return 0.0;
+            }
             known
                 .as_ref()
                 .map_or(f32::MIN_POSITIVE, |(relief, soils)| stands_from(relief, soils, at))
@@ -150,7 +159,8 @@ impl Shores {
     pub(crate) fn find(
         &mut self,
         square: Square,
-        wetness: f32,
+        // `None` where only the rain brings water, and it is dry.
+        wetness: Option<f32>,
         puddles: impl Iterator<Item = Transform>,
         stands_from: impl Fn(Vec2) -> f32,
     ) {
@@ -166,12 +176,12 @@ impl Shores {
             self.unknown.sort_unstable();
             self.unknown.dedup();
         }
-        if wetness > 0.0 {
+        if wetness.is_some() {
             self.learn(stands_from);
         }
         self.draw_puddles(puddles);
         for ((water, from), pool) in self.water.iter_mut().zip(&self.from).zip(&self.pools) {
-            *water = if *from <= wetness { 1.0 } else { *pool };
+            *water = if wetness.is_some_and(|wetness| *from <= wetness) { 1.0 } else { *pool };
         }
     }
 
@@ -249,7 +259,7 @@ mod tests {
         let mut shores = Shores::new(SQUARE);
         let mut find = |wetness: f32| {
             for _ in 0..16 {
-                shores.find(SQUARE, wetness, puddles.into_iter(), |_| 0.6);
+                shores.find(SQUARE, Some(wetness), puddles.into_iter(), |_| 0.6);
             }
             [-3.0, 0.0, 3.0].map(|x| wet_at(&shores, Vec2::X * x))
         };
@@ -264,7 +274,7 @@ mod tests {
         let mut shores = Shores::new(SQUARE);
         for step in 0..40 {
             let square = Square { first: SQUARE.first + IVec2::X * step, ..SQUARE };
-            shores.find(square, 0.0, std::iter::once(puddle), |_| NEVER);
+            shores.find(square, Some(0.0), std::iter::once(puddle), |_| NEVER);
             assert!(wet_at(&shores, Vec2::X * 3.0) && !wet_at(&shores, Vec2::X * 0.5));
         }
     }

@@ -120,7 +120,7 @@ fn the_outline_goes_all_around_the_ground() {
     let length: f32 =
         outline.iter().map(|(from, to)| (to.0 - from.0).abs() + (to.1 - from.1).abs()).sum();
     // Around the whole town, and around the open country inside the ring of roads.
-    assert_eq!(length, 13_000.0);
+    assert_eq!(length, 12_920.0);
 }
 
 #[test]

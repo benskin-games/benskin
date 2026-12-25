@@ -9,7 +9,7 @@ use crate::{
     region::{Gate, Region},
     runaway::Bounds,
     shortcut::{self, Shortcut},
-    soil::{Soil, Soils},
+    soil::Soil,
     water::Waters,
 };
 
@@ -240,14 +240,6 @@ impl Map {
         // They go where the houses leave room.
         map.shortcuts = shortcut::places::find(&map);
         map
-    }
-
-    /// Where each kind of earth lies. Outside the neighbourhoods, the nearest one goes on.
-    #[must_use]
-    pub fn soils(&self) -> Soils {
-        let zones = self.zones.iter().map(|zone| (zone.area, zone.soil));
-        let has_a_beach = !self.waters.shore().is_empty();
-        Soils::new(zones.chain(has_a_beach.then_some((layout::BEACH, Soil::CoastSand))))
     }
 
     /// The large power lines, each from its source to its end. The first ones start at the power

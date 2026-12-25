@@ -6,6 +6,7 @@ use crate::{
     map::{Area, Life, Lot, Map, Street, smooth},
     region::RegionKind,
     relief::noise,
+    water::Waters,
 };
 
 /// Wheels and feet keep the ground bare up to the first distance from the middle of a road. From
@@ -19,6 +20,14 @@ const SWEPT: (f32, f32) = (0.6, 2.4);
 const VISITED: (f32, f32) = (6.0, 9.0);
 /// How far from its middle a street changes what grows.
 const STREET_REACHES: (f32, f32) = (9.0, 26.0);
+/// Grass is thick up to this far from the bank of a river, in metres, and grows on the bank down to the
+/// second height, as thick as elsewhere from the third one on.
+const BESIDE_A_RIVER: (f32, f32, f32) = (5.0, -0.45, -0.15);
+/// How often grass grows there.
+const RIVERSIDE: f32 = 0.7;
+/// The beach is bare up to the first distance from the sea, in metres. From the second one on, grass
+/// grows as it likes.
+const BEACH: (f32, f32) = (13.0, 21.0);
 /// Size of the patches of grass, and of the smaller ones in them.
 const PATCHES: [(f32, f32); 2] = [(9.0, 0.7), (3.1, 0.3)];
 /// How often grass grows behind the houses, from 0 to 1.
@@ -52,6 +61,7 @@ pub struct Verge {
     streets: Vec<Street>,
     built: Vec<Lot>,
     visited: Vec<(f32, f32)>,
+    waters: Waters,
 }
 
 impl Verge {
@@ -64,6 +74,7 @@ impl Verge {
             streets: map.streets.clone(),
             built: map.buildings().into_iter().map(|it| it.area).collect(),
             visited: map.counters().collect(),
+            waters: map.waters.clone(),
         }
     }
 
@@ -82,7 +93,18 @@ impl Verge {
                 .collect(),
             built: built.filter(|it| it.grown(SWEPT.1).overlaps(area)).collect(),
             visited: self.visited.clone(),
+            waters: self.waters.within(&area.grown(BEACH.1)),
         }
+    }
+
+    /// The share of the grass that sand, water and a bridge leave, from 0 to 1.
+    fn beside_water(&self, x: f32, z: f32) -> f32 {
+        let (_, none, all) = BESIDE_A_RIVER;
+        if self.waters.bridges.iter().any(|bridge| bridge.area().distance(x, z) < 0.5) {
+            return 0.0;
+        }
+        let inland = -self.waters.out_at_sea(x, z);
+        smooth(none, all, self.waters.bed(x, z)).min(smooth(BEACH.0, BEACH.1, inland))
     }
 
     /// How thick the grass is, from 0 for bare ground to 1.
@@ -102,6 +124,12 @@ impl Verge {
         }
         for area in &self.built {
             free = free.min(smooth(SWEPT.0, SWEPT.1, area.distance(x, z)));
+        }
+        if free > 0.0 && self.waters.is_near(x, z, BEACH.1) {
+            free = free.min(self.beside_water(x, z));
+            if self.waters.is_near(x, z, BESIDE_A_RIVER.0) {
+                wild = wild.max(RIVERSIDE);
+            }
         }
         if free == 0.0 {
             return 0.0;

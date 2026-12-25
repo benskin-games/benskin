@@ -229,10 +229,11 @@ fn make_looks(
     let make = |&look: &Look| {
         let finished = |copy| soup_of(look, &models, copy).finished();
         let whole = finished(Copy::Light);
+        // A bridge hangs over the water, and its patch would lie on its road.
+        let patch = if matches!(look, Look::Bridge(_)) { None } else { whole.patch() };
         let has_more = |part| matches!(part, Part::Model(name, _) if light_copy(name).is_some() || dress_of(name).is_some());
         let has_more = look.parts().into_iter().any(has_more);
         let full = has_more.then(|| soup_of(look, &models, Copy::Whole));
-        let patch = whole.patch();
         let [most, most_far] = look.most_from_afar();
         let mut far = boxed(&look.frame(), whole.color());
         if look.textured().is_some() {

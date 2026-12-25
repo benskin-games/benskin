@@ -41,6 +41,9 @@ leave it. In the east the ring is good asphalt. In the west it is a track of ear
 as if the rest did not exist. So a new street outside never moves a house that players know. It only
 removes the ones in its way.
 
+Three rivers and the sea bound the town in the west, the east and the south: see
+[rivers, the sea and bridges](water.md).
+
 ## The centre
 
 | Street | Quality | What stands there |
