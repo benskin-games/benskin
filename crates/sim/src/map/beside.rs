@@ -4,8 +4,8 @@ use fastrand::Rng;
 
 use super::{
     AROUND_A_STOP, Area, Building, BuildingKind, HALF_WIDTH, Life, Lot, MAIN_SETBACK, Map, Object,
-    ObjectKind, PASSAGE, PlaceKind, Street, StreetLamp, Vehicle, building::GOODS_SIZE, holds,
-    landmark, street::apart,
+    ObjectKind, PASSAGE, Street, StreetLamp, Vehicle, building::GOODS_SIZE, holds, landmark,
+    street::apart,
 };
 use crate::{
     clutter::WASHING_LINE, layout, relief::Relief, shortcut::Shortcut, signs, spots::ROOM,
