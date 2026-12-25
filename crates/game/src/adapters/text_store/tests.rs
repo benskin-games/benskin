@@ -12,7 +12,7 @@ fn temp_folder(name: &str) -> PathBuf {
 fn the_files_of_the_players_keep_their_names() {
     // Players have these files. A new name would lose their choices without a word.
     let folder = Path::new("saved");
-    for name in ["look", "quality", "settings", "map"] {
+    for name in ["look", "quality", "settings", "controls", "savings", "yards", "map", "riders"] {
         let path = FileStore::in_folder(folder, name).path;
         assert_eq!(path, folder.join(format!("{name}.txt")));
     }
