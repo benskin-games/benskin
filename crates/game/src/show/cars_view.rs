@@ -8,9 +8,10 @@ use bevy::prelude::*;
 
 use crate::{
     cars::Car,
-    glow::Glow,
+    glow::{Glow, Surface},
     headlamp::HeadlampSwitch,
-    lamps::{FRONT_GLOW, TAIL_GLOW, VehicleLamp, facing_back},
+    lamps::{CAR_BEAM, FRONT_GLOW, TAIL_BEAM, TAIL_GLOW, VehicleLamp, facing_back},
+    show::beams::Throws,
 };
 
 /// How far the lamps show, in metres.
@@ -49,7 +50,7 @@ impl Plugin for CarsViewPlugin {
 }
 
 fn narrower(glow: Glow) -> Glow {
-    Glow { radius: glow.radius * GLOW, ..glow }
+    Glow { radius: glow.radius * GLOW, surface: Surface::Itself, ..glow }
 }
 
 fn give_lamps(mut commands: Commands, cars: Query<(Entity, &LampsAt), Added<LampsAt>>) {
@@ -64,6 +65,15 @@ fn give_lamps(mut commands: Commands, cars: Query<(Entity, &LampsAt), Added<Lamp
                 let place = Transform::from_translation(at);
                 car.spawn((VehicleLamp, narrower(TAIL_GLOW), place, Visibility::default()));
             }
+            // One beam for both lamps at each end. Its own glow is too small to see.
+            let between = |[left, right]: [Vec3; 2]| left.midpoint(right);
+            let unseen = Glow { radius: 0.0, ..FRONT_GLOW };
+            let ahead = facing_back(between(lamps.front));
+            car.spawn((VehicleLamp, unseen, CAR_BEAM, ahead, Visibility::default()));
+            let unseen = Glow { radius: 0.0, ..TAIL_GLOW };
+            let wide = Throws { reach: 4.5, spread: 1.6, ..TAIL_BEAM };
+            let behind = Transform::from_translation(between(lamps.back));
+            car.spawn((VehicleLamp, unseen, wide, behind, Visibility::default()));
         });
     }
 }
