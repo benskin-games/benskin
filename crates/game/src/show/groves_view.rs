@@ -22,7 +22,7 @@ mod middle;
 mod reach;
 
 use middle::Lead;
-use reach::{Blades, Reach, copies, end, reach, shadow_copy};
+use reach::{Blades, CLOSER, CLOSEST, ROOM, Reach, copies, end, reach, shadow_copy};
 
 /// Up to here, a tree stands on the ground as the camera sees it. Further away, nobody sees the
 /// difference to its exact shape.
@@ -36,13 +36,6 @@ const TUFT_EVERY: f32 = 0.7;
 const HIGHEST_GRASS: f32 = 1.5;
 /// Lower than this share of it, it does not show.
 const LOWEST_GRASS: f32 = 0.15;
-
-/// Where too much grows, every distance is this many times as long as before, until it fits. It never
-/// falls below the least one. The step is so small that nobody sees it.
-const CLOSER: f32 = 0.98;
-/// With this share of its triangles or less, a level has room for longer distances again.
-const ROOM: f32 = 0.93;
-const CLOSEST: f32 = 0.5;
 
 /// Draws the groves.
 pub struct GrovesViewPlugin;
@@ -70,7 +63,7 @@ struct Part {
 
 /// The plants around the camera.
 #[derive(Resource, Default)]
-struct Around {
+pub(crate) struct Around {
     /// The level they grew for, and the middle of the last ones that began to grow.
     level: Option<Level>,
     middle: Option<Vec2>,
@@ -85,6 +78,13 @@ struct Around {
     ready: Vec<Part>,
     waiting: Vec<Entity>,
     here: Vec<Entity>,
+}
+
+impl Around {
+    /// Whether the first plants of this map show.
+    pub(crate) fn is_there(&self) -> bool {
+        self.shown.is_some()
+    }
 }
 
 /// A part of the groves.
@@ -349,6 +349,7 @@ fn show(
         let (parts, share) = work.finish();
         (around.ready, around.share) = (parts, Some(share));
         if around.ready.is_empty() {
+            around.shown = around.middle;
             around.here.drain(..).for_each(|it| commands.entity(it).despawn());
         }
         return;

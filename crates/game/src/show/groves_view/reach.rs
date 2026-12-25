@@ -5,6 +5,13 @@ use benskin_sim::quality::Level;
 use super::middle::Lead;
 use crate::flora::{Detail, Seen, Span};
 
+/// Where too much grows, every distance is this many times as long as before, until it fits. It never
+/// falls below the least one. The step is so small that nobody sees it.
+pub(super) const CLOSER: f32 = 0.98;
+/// With this share of its triangles or less, a level has room for longer distances again.
+pub(super) const ROOM: f32 = 0.93;
+pub(super) const CLOSEST: f32 = 0.5;
+
 /// What a level can pay for.
 #[derive(Debug, Clone)]
 pub(super) struct Reach {
