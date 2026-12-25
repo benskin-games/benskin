@@ -120,7 +120,7 @@ fn every_building_looks_at_its_street() {
             continue;
         }
         // Nor do the rows of the port look at any.
-        if layout::INSIDE_THE_PORT.iter().any(|inside| inside.contains(x, z)) {
+        if layout::quarters::INSIDE_THE_PORT.iter().any(|inside| inside.contains(x, z)) {
             continue;
         }
         // A house with a veranda looks at the shortcut that goes through it.
