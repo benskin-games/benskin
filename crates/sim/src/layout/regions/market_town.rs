@@ -1,7 +1,7 @@
 //! The market town: a large weekly market, with cattle. What is here now is the least that a rider
 //! needs to go through it. The road ends here.
 
-use super::{Area, Gate, Plan, Region, Zone, ground_beside, lane};
+use super::{Area, Field, Gate, Plan, Region, Standing, Zone, ground_beside, lane};
 use crate::{
     map::{Layout, Life, Place, PlaceKind, Street},
     soil::Soil,
@@ -9,6 +9,12 @@ use crate::{
 
 /// Its ground.
 const AREA: Area = Area { low: (-310.0, -300.0), high: (310.0, 300.0) };
+
+/// What people built at a spot of its own.
+pub(super) const STANDING: [Standing; 0] = [];
+
+/// Plants in rows.
+pub(super) const FIELDS: [Field; 0] = [];
 
 pub(super) fn plan() -> Plan {
     let main = Street::new((0.0, 280.0), (0.0, -280.0), 0.4, Life::Homes).main();
