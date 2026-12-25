@@ -231,13 +231,6 @@ fn length(of: Point) -> f32 {
     dot(of, of).sqrt()
 }
 
-/// The nearest crossing, bend or end of these lanes.
-fn nearest_stop(lanes: &[Vec<Street>], to: Point) -> Option<Point> {
-    let away = |at: &Point| length(minus(*at, to));
-    let ends = lanes.iter().flatten().flat_map(|street| [street.from, street.to]);
-    ends.min_by(|one, other| away(one).total_cmp(&away(other)))
-}
-
 /// A number between `-most` and `most`.
 fn aside(rng: &mut Rng, most: f32) -> f32 {
     most * (2.0 * rng.f32() - 1.0)

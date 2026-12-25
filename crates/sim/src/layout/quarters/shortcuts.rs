@@ -1,7 +1,7 @@
 //! Short lanes between two quarters, dark and in a bad state. A careful driver mostly goes around
 //! them on better roads, so a rider who knows them often has the shorter way.
 
-use super::{super::nearest_stop, Area, Point, Street, lane};
+use super::{super::outskirts::nearest_stop, Area, Point, Street, lane};
 use crate::map::Life;
 
 /// The ground of these lanes. No two areas of the map overlap.

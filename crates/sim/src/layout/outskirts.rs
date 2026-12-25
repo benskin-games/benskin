@@ -5,7 +5,7 @@
 
 use fastrand::Rng;
 
-use super::{Point, lane, nearest_stop, paved, winding};
+use super::{Point, lane, minus, paved, winding};
 use crate::{
     map::{Area, Layout, Life, Place, PlaceKind, Street, Zone},
     soil::Soil,
@@ -176,4 +176,11 @@ fn roads(old: &[Vec<Street>]) -> Vec<Vec<Street>> {
         lane(&[(-190.0, 430.0), (-320.0, 420.0), (-450.0, 430.0)], 0.15, Life::OpenRoad),
         lane(&[(320.0, 150.0), (320.0, 430.0), (190.0, 430.0)], 0.4, Life::OpenRoad),
     ]
+}
+
+/// The nearest crossing, bend or end of these lanes.
+pub(super) fn nearest_stop(lanes: &[Vec<Street>], to: Point) -> Option<Point> {
+    let away = |at: &Point| super::length(minus(*at, to));
+    let ends = lanes.iter().flatten().flat_map(|street| [street.from, street.to]);
+    ends.min_by(|one, other| away(one).total_cmp(&away(other)))
 }
