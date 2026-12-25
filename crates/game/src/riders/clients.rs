@@ -8,6 +8,7 @@ use crate::{
     client::{self, Passenger},
     ground::{Shape, Town},
     on_foot::Player,
+    rivals::Taken,
 };
 
 /// A client who waits further than this from the player gives up, in metres.
@@ -73,6 +74,14 @@ impl Waving {
     }
 }
 
+impl OtherRider {
+    /// Whether this rider has stopped and bargains with a client.
+    #[must_use]
+    pub fn bargains(&self) -> bool {
+        self.rider.bargains()
+    }
+}
+
 type NearRider = (Without<Far>, Without<Waving>);
 
 type WhoWaits = (&'static mut Waving, &'static mut Transform, &'static mut Visibility);
@@ -86,10 +95,11 @@ pub(super) fn is_on_the_main_street(client: &Transform) -> bool {
 
 /// The nearest client gets on the bike that stopped. They cross the road for it.
 pub(super) fn board(
-    mut riders: Query<(&mut OtherRider, Place), NearRider>,
+    mut riders: Query<(Entity, &mut OtherRider, Place), NearRider>,
     mut clients: Query<WhoWaits>,
+    mut taken: MessageWriter<Taken>,
 ) {
-    for (mut rider, bike) in &mut riders {
+    for (by, mut rider, bike) in &mut riders {
         let ready = rider.rider.took_the_client();
         if rider.boarded == ready {
             continue;
@@ -104,7 +114,8 @@ pub(super) fn board(
             .filter(|(client, place, _)| client.waits() && is_on_the_main_street(place))
             .filter(|(_, place, _)| distance(place) < NEXT_TO)
             .min_by(|one, other| distance(&one.1).total_cmp(&distance(&other.1)));
-        if let Some((mut client, _, mut visibility)) = nearest {
+        if let Some((mut client, place, mut visibility)) = nearest {
+            taken.write(Taken { at: place.translation, by });
             client.leaves(&mut visibility);
         }
     }

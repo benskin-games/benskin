@@ -29,8 +29,8 @@ pub mod yards;
 // The modules that moved keep their names here.
 pub use play::{
     bike, bindings, bumps, busy, cars, chase, client, crossing, daylight, edge, ground, hazard,
-    headlamp, look, on_foot, parts, pieces, police, rides, runaway, second_client, soak, speech,
-    stir, strangers, street, touch, watering, weather,
+    headlamp, look, on_foot, parts, pieces, police, rides, rivals, runaway, second_client, soak,
+    speech, stir, strangers, street, touch, watering, weather,
 };
 pub(crate) use play::{footing, work};
 pub use show::{
@@ -106,7 +106,7 @@ pub fn add_game_plugins(app: &mut App, store: impl ports::TextStore) {
         clouds::CloudsViewPlugin,
         props::PropsViewPlugin,
         hud::HudPlugin,
-        riders::RidersPlugin,
+        (riders::RidersPlugin, rivals::RivalsPlugin),
         (riders_view::RidersViewPlugin, rider_models::RiderModelsPlugin),
         textures::ModelTexturesPlugin,
         on_foot_view::OnFootViewPlugin,
