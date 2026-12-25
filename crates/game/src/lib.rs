@@ -28,6 +28,7 @@ pub mod way_home;
 pub mod yards;
 
 pub use play::games;
+pub use play::seeds;
 
 // The modules that moved keep their names here.
 pub use play::{
@@ -46,7 +47,7 @@ pub use show::{
     showers, sign, sky, sound, speech_bubble, startle, strays, street_people, textures, theft_view,
     thrown, town_detail, town_look, town_view, townsfolk_view, view, walking, watering_view, weeds, yards_view,
 };
-pub use show::{bike_mirrors, bike_plate};
+pub use show::{bike_mirrors, bike_plate, pitch_view};
 pub(crate) use show::{
     bounce, dome, flora, glow, ground_look, ground_photos, mirror, mirror_copies, patch, photos,
     round, shade, shore, smooth, soil_look, soup, tumble, ui, vehicle_look, wall_photos, water,
@@ -141,7 +142,7 @@ pub fn add_game_plugins(app: &mut App, store: impl ports::TextStore) {
             driver_view::DriverViewPlugin,
             town_view::TownViewPlugin,
             (cars::CarsPlugin, cars_view::CarsViewPlugin, coats::CoatsPlugin),
-            (weeds::WeedsPlugin, cables::CablesPlugin),
+            (weeds::WeedsPlugin, cables::CablesPlugin, pitch_view::PitchPlugin),
             passenger_view::PassengerViewPlugin,
             (chase::ChasePlugin, chase_view::ChaseViewPlugin),
         ),
