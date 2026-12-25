@@ -106,7 +106,7 @@ whole model:
 
 | Level | Whole food | Light copy of the food | A plain body with a heap |
 |---|---|---|---|
-| Least | Never | up to 12 m | farther |
+| Least | Never | up to 11 m | farther |
 | Light | Never | up to 12 m | farther |
 | Medium | up to 12 m | up to 25 m | farther |
 | Strong | up to 20 m | up to 40 m | farther |
