@@ -12,6 +12,7 @@ is large on screen, and frees it when the object is small again. The code is in
 | `just textures <originals> <out> <recipes>` | The same, with the three folders named |
 | `just textures <originals> <out> <recipes> 512` | The same for a phone package: no model goes over 512 px |
 | `just large-textures` | Brings the originals of people, animals and vehicles, bakes them, and puts them in the assets of the game. `just play` runs it |
+| `just desktop-textures` | Bakes the same large textures for `just package`, with those of `just originals`, to `target/textures` |
 | `just originals` | Copies the originals of the bike, the driver and the bench out of a checkout of `benskin-assets`, to `target/originals` |
 | `scripts/texture-proof.sh` | Bakes 67 test textures and crosses the test street, with streaming and without |
 
@@ -55,7 +56,8 @@ that its model holds. A model also shows that one until a larger size than 64 px
 model that changes needs its new line there, and a test says so. Without a network, the game plays
 with the small textures.
 
-The builds for players hold only the bike, the driver and the bench.
+The desktop package holds the same textures, with those of the bike and the bench. The builds for
+the phone and the browser hold only the bike, the driver and the bench.
 
 The `daily` workflow makes the originals from `benskin-assets`, at the commit that `SOURCES.txt`
 names for the bike, the driver and the bench. A model and its original must come from the same commit: another
@@ -63,7 +65,7 @@ one can have another layout, and the model would show wrong colours.
 
 | Build | Formats | Largest size |
 |---|---|---:|
-| `just package` | `bc7` | 1024 px |
+| `just package`, after `just desktop-textures` | `bc7` | 2048 px |
 | `just web` | `bc7` and `etc2`. A browser loads one of them | 1024 px |
 | `just android`, from `target/phone-textures` | `etc2` | 512 px |
 
