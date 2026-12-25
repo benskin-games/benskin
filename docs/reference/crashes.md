@@ -77,7 +77,7 @@ on the bike at rest. A button shows the price. The key R does the same, but it m
 bike first. The crew takes 12 seconds, and the street opens once the pole stands. The price is
 `repair` under `[poles]` in `data/tariffs.toml`. Whoever cannot pay takes another street.
 
-The game keeps the poles that lie in the text `poles`: where each one stood, where it points, its
+Each saved game keeps the poles that lie in the text `poles`: where each one stood, where it points, its
 height and the nights left. A pole that is paid for stands at the next start.
 
 ## Where the code is

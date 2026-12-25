@@ -14,8 +14,10 @@ use super::{
     Page, Sheet, Tab,
     beside_the_bike::BesideTheBike,
     controls::OnControls,
+    held::hold,
     page::Shows,
     rows::{Choices, Row},
+    title::{self, GameAsk},
 };
 use crate::{
     bike::Controls,
@@ -46,6 +48,8 @@ pub enum Press {
     HideButtons,
     /// Switches the headlamp on or off.
     Lamp,
+    /// Rides faster while it is held.
+    Turbo,
     /// Gets off the bike, or back on.
     ChangeSeat,
     /// Mends a small part of the bike.
@@ -65,6 +69,8 @@ pub enum Press {
     },
     /// Picks a tier on the first start.
     Pick(Quality),
+    /// Does this in the choice of a game.
+    Game(GameAsk),
     /// Changes the language on the first start.
     OtherLanguage,
     /// Shows which key does what.
@@ -146,6 +152,7 @@ fn ask_of_buttons(
             .or_else(turn)
             .or_else(|| asks(&[Escape], &[Select]).then_some(Ask::Press(Press::Open)))
             .or_else(|| opens(Action::Settings, Press::Open)),
+        Shows::Title => title::ask_of_buttons(asks).map(Ask::Press),
         Shows::Photo if asks(&[Enter], &[South]) => Some(Ask::Press(Press::Shoot)),
         Shows::Photo if asks(&[KeyB], &[West]) => Some(Ask::Press(Press::HideButtons)),
         Shows::Photo => {
@@ -176,8 +183,7 @@ fn ask_of_buttons(
         Shows::Overview => closes(&[Escape], &[Start, East])
             .or_else(|| opens(Action::Overview, Press::Close))
             .or_else(|| opens(Action::Settings, Press::Close)),
-        // It reads the keys itself.
-        Shows::Controls => None,
+        Shows::Controls => None, // It reads the keys itself.
         Shows::Settings if asks(&[ArrowDown, KeyS], &[DPadDown]) => Some(Ask::Down(1)),
         Shows::Settings if asks(&[ArrowUp, KeyW], &[DPadUp]) => Some(Ask::Down(Row::ALL.len() - 1)),
         Shows::Settings if asks(&[TabKey], &[RightTrigger]) => {
@@ -259,13 +265,7 @@ pub(super) fn drive(
     let pads: Vec<_> = gamepads.iter().collect();
     let clicked = buttons.just_pressed(MouseButton::Left).then(|| window.cursor_position());
     let part_at = |at: Vec2| pressed_at(&page, &parts, window, at);
-    on_buttons.fingers.retain(|finger| touches.get_pressed(*finger).is_some());
-    let on_the_lamp = touches
-        .iter_just_pressed()
-        .filter(|touch| part_at(touch.position()) == Some(Press::Lamp))
-        .map(|touch| touch.id());
-    on_buttons.fingers.extend(on_the_lamp);
-    on_buttons.mouse = clicked.flatten().and_then(part_at) == Some(Press::Lamp);
+    hold(&mut on_buttons, &touches, &buttons, clicked.flatten(), part_at);
     let pointers = touches.iter_just_pressed().map(|touch| touch.position());
     let pressed = pointers.chain(clicked.flatten()).filter_map(|at| part_at(at).map(Ask::Press));
     // Only the desktop game has an album, and so the picture mode.
@@ -346,7 +346,10 @@ pub(super) fn drive(
                 change(&mut page, &mut choices, forward, sheet);
             }
             Ask::Press(
-                press @ (Press::TurnControls(_) | Press::Bind(..) | Press::FirstControls),
+                press @ (Press::TurnControls(_)
+                | Press::Bind(..)
+                | Press::FirstControls
+                | Press::Game(_)),
             ) => {
                 on_controls.write(OnControls(press));
             }

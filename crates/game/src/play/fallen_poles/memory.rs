@@ -9,8 +9,8 @@ use benskin_sim::{
 };
 use bevy::prelude::*;
 
-use super::{Fallen, FallenPoles};
-use crate::{ground::Town, ports::TextStore};
+use super::{Fallen, FallenPoles, open_another_game};
+use crate::{games::OpenGame, ground::Town, ports::TextStore};
 
 /// The least and the most height of a pole in a saved game, in metres.
 const HEIGHTS: std::ops::RangeInclusive<f32> = 2.0..=20.0;
@@ -36,6 +36,7 @@ impl Plugin for FallenPolesMemoryPlugin {
     fn build(&self, app: &mut App) {
         app.insert_resource(Store(Arc::clone(&self.store)))
             .add_systems(PostStartup, load)
+            .add_systems(OpenGame, load.after(open_another_game))
             .add_systems(Update, save.run_if(resource_exists_and_changed::<FallenPoles>));
     }
 }
