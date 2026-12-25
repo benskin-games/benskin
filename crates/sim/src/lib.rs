@@ -17,6 +17,7 @@ pub mod crash;
 pub mod crossing;
 pub mod day;
 pub mod destination;
+pub mod fallen_pole;
 pub mod hazard;
 pub mod hurry;
 pub mod known;

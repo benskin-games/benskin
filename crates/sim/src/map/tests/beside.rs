@@ -2,6 +2,7 @@
 
 use super::*;
 use crate::arena::Arena;
+use crate::layout::{self, Standing};
 
 #[test]
 fn buildings_leave_the_streets_and_each_other_free() {
@@ -243,6 +244,21 @@ fn each_neighbourhood_around_the_centre_has_its_landmark() {
         assert!(found.next().is_none(), "two of {landmark:?}");
         assert!(apart(place.at, at) < 35.0 && height > 14.0, "{landmark:?} at {at:?}");
     }
+}
+
+#[test]
+fn a_quarter_puts_its_own_buildings_and_fields_where_it_wants() {
+    let map = map();
+    let buildings = map.buildings();
+    for Standing { kind, at, .. } in layout::standing() {
+        assert!(buildings.iter().any(|it| it.kind == kind && it.area.middle() == at), "{kind:?}");
+    }
+    let objects = map.objects();
+    let (grown, planted) = (
+        layout::plants().filter(|plant| objects.contains(plant)).count(),
+        layout::plants().count(),
+    );
+    assert!(planted > 0 && grown * 2 > planted, "{grown} of {planted} plants have room");
 }
 
 #[test]

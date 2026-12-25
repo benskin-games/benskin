@@ -8,6 +8,7 @@ use bevy::{
     prelude::*,
 };
 
+use super::seen_ground::Seen;
 use crate::{
     ground::{self, Grid, Piece, Road, Stretch},
     ground_look,
@@ -273,6 +274,16 @@ pub(super) fn piece_meshes(relief: &Relief, piece: Piece) -> Vec<(Mesh, Visibili
             (ground_mesh(relief, piece.middle, detail), VisibilityRange::abrupt(from, until))
         })
         .collect()
+}
+
+/// The corners of the meshes that the camera sees up close.
+pub(super) fn near_grids(relief: &Relief, piece: Piece) -> Vec<Seen> {
+    let near = details(piece.road).into_iter().filter(|detail| detail.seen.0 == 0.0);
+    near.map(|Detail { columns, rows, .. }| {
+        let Grid { corners, .. } = Grid::over(relief, piece.middle, &columns, &rows);
+        Seen { middle: piece.middle, columns, rows, corners }
+    })
+    .collect()
 }
 
 /// A stretch as the camera sees it before its pieces exist: one mesh with little detail.
