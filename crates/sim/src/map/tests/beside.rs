@@ -1,6 +1,7 @@
 //! What stands beside the streets.
 
 use super::*;
+use crate::arena::Arena;
 
 #[test]
 fn buildings_leave_the_streets_and_each_other_free() {
@@ -97,6 +98,7 @@ fn packed_streets_are_next_to_almost_empty_ones() {
 #[test]
 fn every_building_looks_at_its_street() {
     let map = map();
+    let arena = Arena::of(&map.places).unwrap().ground();
     for Building { kind, area, towards, .. } in map.buildings() {
         let (x, z) = area.middle();
         let (width, depth, _) = kind.size();
@@ -112,6 +114,10 @@ fn every_building_looks_at_its_street() {
                 place.across.abs() < 1.0 && place.beyond < 7.0
             })
         });
+        // What stands inside the stadium looks at the pitch, and its wall looks out.
+        if arena.grown(1.0).contains(x, z) && kind != BuildingKind::StadiumGate {
+            continue;
+        }
         // A house with a veranda looks at the shortcut that goes through it.
         let looks_at_a_shortcut = kind == BuildingKind::Veranda
             && map.shortcuts.iter().any(|it| it.yard().contains(x, z) || it.yard().overlaps(area));

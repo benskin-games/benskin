@@ -67,7 +67,7 @@ fn dressed_street_at(hour: f32) -> App {
 }
 
 /// Places all over the map: streets, crossings, a yard and the road out.
-const PLACES: [(f32, f32); 30] = [
+const PLACES: [(f32, f32); 32] = [
     (0.0, 0.0),
     (0.0, 90.0),
     (0.0, -30.0),
@@ -99,7 +99,10 @@ const PLACES: [(f32, f32); 30] = [
     (-350.0, -760.0),
     (400.0, -470.0),
     (400.0, -830.0),
-    (490.0, 410.0),
+    // In front of the stadium, on its pitch, and among the traders of its market.
+    (400.0, 374.0),
+    (472.0, 392.0),
+    (400.0, 445.0),
     (-310.0, 330.0),
     (400.0, 650.0),
 ];

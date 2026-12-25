@@ -8,7 +8,8 @@ use super::{
     building::GOODS_SIZE, holds, landmark, street::apart,
 };
 use crate::{
-    clutter::WASHING_LINE, relief::Relief, shortcut::Shortcut, signs, spots::ROOM, warnings, yards,
+    arena::Arena, clutter::WASHING_LINE, relief::Relief, shortcut::Shortcut, signs, spots::ROOM,
+    warnings, yards,
 };
 
 /// Where nothing fits, the next lot along a street is tried this much further.
@@ -94,6 +95,9 @@ impl Map {
         }
         yards::raise_the_monuments(&self.places, &mut buildings);
         landmark::raise(&self.places, &mut buildings);
+        if let Some(arena) = Arena::of(&self.places) {
+            arena.raise(&mut buildings);
+        }
         buildings.extend(self.shortcuts.iter().flat_map(Shortcut::buildings));
         buildings
     }
@@ -337,6 +341,7 @@ impl Map {
             && off_the_streets
             && leaves_the_stops
             && self.leaves_the_shortcuts((x, z), room)
+            && Arena::of(&self.places).is_none_or(|it| it.leaves_a_way((x, z), room))
             && buildings.iter().all(|it| it.area.distance(x, z) >= room && leaves_a_way(it))
             && lamps.iter().all(|it| far(it.at, room + 0.5))
             && objects.iter().all(|it| far(it.at, room + it.kind.room()))

@@ -204,7 +204,7 @@ impl Plants {
             let mut along =
                 |step: u16, from: f32| from + (f32::from(step) + rng.f32()) * growth.apart;
             let (x, z) = (along(place % count, area.low.0), along(place / count, area.low.1));
-            if !ground.iter().any(|it| it.contains(x, z)) {
+            if !ground.iter().any(|it| it.contains(x, z)) || verge.is_mown(x, z) {
                 continue;
             }
             let thick = verge.grass(x, z);
