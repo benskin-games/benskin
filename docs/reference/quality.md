@@ -12,13 +12,13 @@ a computer draws more on `low` than a phone does, and a browser draws the least.
 A browser on a computer counts as a browser. The code asks for the level, never for the tier:
 `QualityChoice::level` in `crates/game/src/show/quality.rs`.
 
-| Level | Anti-aliasing | Shadows | Shadow map | Cascades | Shadows reach | Street lamps lit at once | Bulbs of shops and stalls lit at once | Drops in each block of rain | Splashes and puffs of dust at once |
-|---|---|---|---|---|---|---|---|---|---|
-| Least | off | off | 1024 | 1 | - | 1 | 1 | 30 | 48 |
-| Light | off | off | 1024 | 1 | - | 2 | 2 | 50 | 96 |
-| Medium | 2 samples | under a strong sun, and in the evening | 2048 | 2 | 25 m | 4 | 6 | 80 | 160 |
-| Strong | 4 samples | under a strong sun, and in the evening | 4096 | 4 | 25 m | 6 | 10 | 120 | 256 |
-| Full | 8 samples | under a strong sun, and in the evening | 4096 | 4 | 60 m | 10 | 16 | 180 | 384 |
+| Level | Anti-aliasing | Shadows | Shadow map | Cascades | Shadows reach | Street lamps lit at once | Bulbs of shops and stalls lit at once | Drops in each block of rain | Splashes and puffs of dust at once | Steps through the clouds |
+|---|---|---|---|---|---|---|---|---|---|---|
+| Least | off | off | 1024 | 1 | - | 1 | 1 | 30 | 48 | 4 |
+| Light | off | off | 1024 | 1 | - | 2 | 2 | 50 | 96 | 4 |
+| Medium | 2 samples | under a strong sun, and in the evening | 2048 | 2 | 25 m | 4 | 6 | 80 | 160 | 8 |
+| Strong | 4 samples | under a strong sun, and in the evening | 4096 | 4 | 25 m | 6 | 10 | 120 | 256 | 14 |
+| Full | 8 samples | under a strong sun, and in the evening | 4096 | 4 | 60 m | 10 | 16 | 180 | 384 | 24 |
 
 Some graphics chips do not offer 2 samples: Medium then turns
 anti-aliasing off. Where a chip does not offer 8, Full takes 4.
@@ -27,6 +27,9 @@ The evening casts shadows from 16:00 until the sun sets at 18:30.
 The moon and the lamps cast none. The browser draws one cascade at most.
 
 Every level shows the light that the ground sends back to walls, and the pale horizon.
+
+Every level shows the same sky: soft clouds that open and close, a sunset, the moon, the stars, and
+lightning far away in the rain. More steps give the clouds more volume.
 
 Each level also decides how much [detail the models show](model-look.md).
 
@@ -49,6 +52,9 @@ Medium, it shows simple copies of the houses.
 
 To make something stir the water, send `Stirs`, or give it `Wades` when it walks. Both are in
 `crates/game/src/play/stir.rs`.
+
+The bike of the player has 40 parts and about 40,000 triangles. Least and Light show a copy with the same
+parts and about 6,000 triangles. The game loads only the one that it shows.
 
 On Least and Light, the people, the animals and the handcart that cross the street are plain shapes
 beyond 40 metres. Nearer, light copies with about half the triangles show everyone but the goats and

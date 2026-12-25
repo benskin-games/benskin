@@ -3,6 +3,7 @@
 
 use benskin_sim::{
     map::Area,
+    slip,
     way_home::{Door, Walk, Ways},
 };
 use bevy::prelude::*;
@@ -10,6 +11,7 @@ use bevy::prelude::*;
 use crate::{
     bike::Bike,
     client::{self, Passenger},
+    footing::Footing,
     ground::{Shape, Town},
     parts, purse, rides,
     runaway::{self, Runner},
@@ -130,14 +132,15 @@ type NotTheBike = (Without<Bike>, Without<Runner>);
 
 pub(crate) fn go_home(
     mut commands: Commands,
-    time: Res<Time>,
-    shape: Res<Shape>,
+    (time, shape, footing): (Res<Time>, Res<Shape>, Footing),
     bike: Single<&Transform, With<Bike>>,
     eyes: Query<&GlobalTransform, crate::mirror::Eye>,
     mut people: Query<(Entity, &mut WalksHome, &mut Transform), NotTheBike>,
 ) {
+    let ground = footing.now();
     for (entity, mut home, mut place) in &mut people {
-        let metres = home.speed * time.delta_secs();
+        let careful = slip::on_foot(ground.grip(place.translation));
+        let metres = home.speed * careful * time.delta_secs();
         let is_inside = home.walk.go(metres);
         *place = standing(&home.walk, &shape);
         let is_far = place.translation.distance(bike.translation) > OUT_OF_MIND;

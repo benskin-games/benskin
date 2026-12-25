@@ -16,7 +16,6 @@ use self::{
     words::Says,
 };
 use crate::{
-    counter::Goods,
     settings::Spoken,
     settings_page::{Page, Press, side},
     view::{CREAM, RIPE_PLANTAIN},
@@ -95,8 +94,7 @@ fn mark(
     for (card, mut border, mut node) in &mut cards {
         let color = if card.0 == chosen.goods { RIPE_PLANTAIN } else { CREAM.with_alpha(0.15) };
         border.set_if_neq(BorderColor::all(color));
-        // A whole bike needs no line for its repair.
-        let is_gone = card.0 == Goods::Repair && account.is_done(card.0);
+        let is_gone = !card.0.is_a_card() && account.is_done(card.0);
         let display = if is_gone { Display::None } else { Display::Flex };
         if node.display != display {
             node.display = display;

@@ -34,7 +34,7 @@ fn assets(name: &str, manifest: Option<&str>) -> std::io::Result<PathBuf> {
     fs::create_dir_all(folder.join("models"))?;
     fs::create_dir_all(folder.join("textures"))?;
     let models = Path::new(env!("CARGO_MANIFEST_DIR")).join("assets/models");
-    for model in ["bike.glb", "prop-bench.glb"] {
+    for model in ["player-bike.glb", "player-bike-light.glb", "prop-bench.glb"] {
         fs::copy(models.join(model), folder.join("models").join(model))?;
     }
     if let Some(manifest) = manifest {
@@ -98,22 +98,19 @@ fn load(app: &mut App) {
 
 #[test]
 fn every_part_of_a_model_streams_the_texture_that_the_build_holds() {
-    let manifest =
-        "[textures.\"bike\"]\nlargest = 1024\n[textures.\"prop-bench\"]\nlargest = 512\n";
+    let manifest = "[textures.\"prop-bench\"]\nlargest = 512\n";
     let folder = assets("baked", Some(manifest)).unwrap();
     let mut app = game(&folder);
     load(&mut app);
     let (bike, bench) = (parts::<BikeModel>(&mut app), parts::<Bench>(&mut app));
     fs::remove_dir_all(folder).unwrap();
-    // The bike is 6.3 m wide in its texture. Some of its parts are coarser than others.
-    for (parts, metres) in [(&bike, 4.0..9.0), (&bench, 1.5..3.0)] {
-        for part in parts {
-            let span = part.expect("a part has no streamed texture").span;
-            assert!(metres.contains(&span), "the texture covers {span} m");
-        }
-        assert!(parts.iter().all(|part| part.unwrap().texture == parts[0].unwrap().texture));
+    for part in &bench {
+        let span = part.expect("a part has no streamed texture").span;
+        assert!((1.5..3.0).contains(&span), "the texture covers {span} m");
     }
-    assert_ne!(bike[0].unwrap().texture, bench[0].unwrap().texture);
+    assert!(bench.iter().all(|part| part.unwrap().texture == bench[0].unwrap().texture));
+    // The bike has plain colours, so the build holds no large texture for it.
+    assert!(bike.iter().all(Option::is_none), "the bike waits for a texture");
 }
 
 #[test]
