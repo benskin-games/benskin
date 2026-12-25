@@ -6,6 +6,7 @@ use crate::{
     arena::Arena,
     map::{Area, BuildingKind, Life, Lot, Map, Street, smooth},
     relief::noise,
+    water::Waters,
 };
 
 /// Wheels and feet keep the ground bare up to the first distance from the middle of a road. From
@@ -19,6 +20,14 @@ const ALONG_A_WALL: (f32, f32) = (0.0, 0.5);
 const VISITED: (f32, f32) = (6.0, 9.0);
 /// How far from its middle a street changes what grows.
 const STREET_REACHES: (f32, f32) = (8.0, 15.0);
+/// Grass is thick up to this far from the bank of a river, in metres, and grows on the bank down to the
+/// second height, as thick as elsewhere from the third one on.
+const BESIDE_A_RIVER: (f32, f32, f32) = (5.0, -0.45, -0.15);
+/// How often grass grows there.
+const RIVERSIDE: f32 = 0.7;
+/// The beach is bare up to the first distance from the sea, in metres. From the second one on, grass
+/// grows as it likes.
+pub(crate) const BEACH: (f32, f32) = (13.0, 21.0);
 /// Gardeners keep the lawns beside a street of ministries: from the edge of its road, and up to
 /// these distances from its middle.
 pub(crate) const LAWN: (f32, f32) = (23.0, 26.0);
@@ -56,6 +65,7 @@ pub struct Verge {
     /// The ground of each building, and up to where people sweep around it.
     built: Vec<(Lot, (f32, f32))>,
     visited: Vec<(f32, f32)>,
+    waters: Waters,
     arena: Option<Arena>,
 }
 
@@ -68,6 +78,7 @@ impl Verge {
             streets: map.streets.clone(),
             built: map.buildings().into_iter().map(|it| (it.area, swept(it.kind))).collect(),
             visited: map.counters().collect(),
+            waters: map.waters.clone(),
             arena: Arena::of(&map.places),
         }
     }
@@ -87,8 +98,19 @@ impl Verge {
                 .collect(),
             built: built.filter(|(it, _)| it.grown(SWEPT.1).overlaps(area)).collect(),
             visited: self.visited.clone(),
+            waters: self.waters.within(&area.grown(BEACH.1)),
             arena: self.arena,
         }
+    }
+
+    /// The share of the grass that sand, water and a bridge leave, from 0 to 1.
+    fn beside_water(&self, x: f32, z: f32) -> f32 {
+        let (_, none, all) = BESIDE_A_RIVER;
+        if self.waters.bridges.iter().any(|bridge| bridge.area().distance(x, z) < 0.5) {
+            return 0.0;
+        }
+        let inland = -self.waters.out_at_sea(x, z);
+        smooth(none, all, self.waters.bed(x, z)).min(smooth(BEACH.0, BEACH.1, inland))
     }
 
     /// Whether gardeners look after the ground here, from 0 to 1. The road between two lawns counts
@@ -127,7 +149,10 @@ impl Verge {
         let tended = self.tended(x, z);
         let walls = self.built.iter().filter(|_| tended > 0.0);
         let walls = walls.map(|it| smooth(LAWN_ENDS.0, LAWN_ENDS.1, it.0.distance(x, z)));
-        let lawn = roads.chain(walls).fold(tended, f32::min);
+        let mut lawn = roads.chain(walls).fold(tended, f32::min);
+        if lawn > 0.0 && self.waters.is_near(x, z, BEACH.1) {
+            lawn = lawn.min(self.beside_water(x, z));
+        }
         lawn.max(self.wild(x, z))
     }
 
@@ -146,6 +171,12 @@ impl Verge {
         }
         for (area, swept) in &self.built {
             free = free.min(smooth(swept.0, swept.1, area.distance(x, z)));
+        }
+        if free > 0.0 && self.waters.is_near(x, z, BEACH.1) {
+            free = free.min(self.beside_water(x, z));
+            if self.waters.is_near(x, z, BESIDE_A_RIVER.0) {
+                wild = wild.max(RIVERSIDE);
+            }
         }
         if free == 0.0 {
             return 0.0;

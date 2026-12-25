@@ -1,0 +1,81 @@
+//! The water of the rivers and of the sea: its material. `banks_view.rs` gives it its shape, and
+//! `water.rs` the weather, the waves around the player and the mirror.
+
+use bevy::{
+    asset::{embedded_asset, embedded_path},
+    pbr::{ExtendedMaterial, MaterialExtension},
+    prelude::*,
+    render::render_resource::AsBindGroup,
+    shader::ShaderRef,
+};
+
+use crate::{
+    water::{DRAWN_FIRST, Ripples, Surface},
+    wet::{Gloss, embedded},
+};
+
+/// How rough the water is, from 0 for a mirror to 1.
+const ROUGHNESS: f32 = 0.16;
+
+/// The material of a river and of the sea.
+pub(crate) type OpenWater = ExtendedMaterial<StandardMaterial, Flows>;
+
+/// The surface of open water. `open_water.wesl` draws it. It needs the same things as a puddle.
+#[derive(Asset, AsBindGroup, TypePath, Debug, Clone, Default, PartialEq)]
+pub(crate) struct Flows {
+    #[uniform(100)]
+    surface: Surface,
+    #[uniform(100)]
+    gloss: Gloss,
+    #[texture(101)]
+    #[sampler(102)]
+    mirror: Option<Handle<Image>>,
+    #[texture(103)]
+    #[sampler(104)]
+    waves: Option<Handle<Image>>,
+}
+
+impl MaterialExtension for Flows {
+    fn fragment_shader() -> ShaderRef {
+        embedded(embedded_path!("open_water.wesl"))
+    }
+}
+
+impl From<Ripples> for Flows {
+    fn from(Ripples { surface, gloss, mirror, waves }: Ripples) -> Self {
+        Self { surface, gloss, mirror, waves }
+    }
+}
+
+/// How all open water looks.
+#[derive(Resource)]
+pub(crate) struct Rivers(pub(crate) Handle<OpenWater>);
+
+impl FromWorld for Rivers {
+    fn from_world(world: &mut World) -> Self {
+        let base = StandardMaterial {
+            perceptual_roughness: ROUGHNESS,
+            alpha_mode: AlphaMode::Blend,
+            depth_bias: DRAWN_FIRST,
+            ..default()
+        };
+        let water = OpenWater { base, extension: Flows::default() };
+        Self(world.resource_mut::<Assets<OpenWater>>().add(water))
+    }
+}
+
+/// Draws the water of the rivers and of the sea.
+pub(crate) struct OpenWaterPlugin;
+
+impl Plugin for OpenWaterPlugin {
+    fn build(&self, app: &mut App) {
+        // A test has nothing to draw with.
+        if app.world().contains_resource::<AssetServer>() {
+            embedded_asset!(app, "open_water.wesl");
+            app.add_plugins(MaterialPlugin::<OpenWater>::default());
+        } else {
+            app.init_resource::<Assets<OpenWater>>();
+        }
+        app.init_resource::<Rivers>();
+    }
+}

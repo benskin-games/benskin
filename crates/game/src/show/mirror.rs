@@ -3,6 +3,7 @@
 
 use std::any::TypeId;
 
+use benskin_sim::water::{LEVEL, Waters};
 use bevy::{
     camera::{
         RenderTarget,
@@ -19,7 +20,7 @@ use crate::{
     bike_joined::Joined,
     bike_mirrors::{self, LooksBack},
     bounce::{LooksAround, is_the_player},
-    ground::Shape,
+    ground::{Shape, Town},
     hazard::Puddle,
     mirror_copies::{self, Mirrored, WaterCopy},
     stir::FLOODED_FROM,
@@ -196,6 +197,19 @@ fn level_ahead<'a>(
         .map(|(_, level)| level)
 }
 
+/// How far ahead of the camera to look for a river or the sea, in metres.
+const RIVER_AHEAD: [f32; 4] = [4.0, 9.0, 15.0, 22.0];
+
+/// The height of the rivers and of the sea, when the camera looks at one that is near.
+fn river_ahead(camera: &Transform, waters: Option<&Waters>) -> Option<f32> {
+    let (from, ahead) = (camera.translation.xz(), camera.forward().xz().normalize_or_zero());
+    let is_water = |metres: f32| {
+        let at = from + ahead * metres;
+        waters.is_some_and(|waters| waters.depth(at.x, at.y) > 0.0)
+    };
+    (camera.translation.y > LEVEL && RIVER_AHEAD.into_iter().any(is_water)).then_some(LEVEL)
+}
+
 /// The height of the street ahead of the camera while water stands in its ruts. It changes in small
 /// steps, because each new height costs an upload.
 fn flooded(camera: &Transform, wetness: Option<&Wetness>, shape: Option<&Shape>) -> Option<f32> {
@@ -220,11 +234,14 @@ fn mirrored(
     (place, PerspectiveProjection { near_clip_plane, ..projection.clone() })
 }
 
+/// How wet the ground is, its shape and the map. A test may have none of them.
+type Ground<'w> = (Option<Res<'w, Wetness>>, Option<Res<'w, Shape>>, Option<Res<'w, Town>>);
+
 type PuddleOnly = (With<Puddle>, Without<UnderWater>);
 
 fn look_up(
     mut mirror: ResMut<Mirror>,
-    (wetness, shape): (Option<Res<Wetness>>, Option<Res<Shape>>),
+    (wetness, shape, town): Ground,
     eye: Query<(&Transform, &Projection), Eye>,
     puddles: Query<(&Transform, &Visibility), PuddleOnly>,
     behind: Query<&Camera, (With<LooksBack>, Without<UnderWater>)>,
@@ -238,7 +255,11 @@ fn look_up(
     let seen = match eye.single() {
         Ok((eye, Projection::Perspective(lens))) if draws => {
             let street = || flooded(eye, wetness.as_deref(), shape.as_deref());
-            level_ahead(eye, water).or_else(street).map(|level| (level, mirrored(eye, lens, level)))
+            let river = || river_ahead(eye, town.as_ref().map(|town| &town.0.waters));
+            level_ahead(eye, water)
+                .or_else(river)
+                .or_else(street)
+                .map(|level| (level, mirrored(eye, lens, level)))
         }
         _ => None,
     };
