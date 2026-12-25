@@ -53,12 +53,20 @@ pub enum Worker {
     BikeOwner,
     /// He repairs bikes at the workshop.
     Mechanic,
+    /// He waits for work at the port, in the shirt of the dockers' team.
+    Docker,
 }
 
 impl Worker {
     /// Everyone.
-    pub const ALL: [Self; 5] =
-        [Self::StallOwner, Self::GrillCook, Self::NightGuard, Self::BikeOwner, Self::Mechanic];
+    pub const ALL: [Self; 6] = [
+        Self::StallOwner,
+        Self::GrillCook,
+        Self::NightGuard,
+        Self::BikeOwner,
+        Self::Mechanic,
+        Self::Docker,
+    ];
 
     /// The name of their model.
     pub(crate) fn name(self) -> &'static str {
@@ -68,6 +76,8 @@ impl Worker {
             Self::NightGuard => "night-guard",
             Self::BikeOwner => "bike-owner",
             Self::Mechanic => "mechanic",
+            // Off duty, one of them rides a bike.
+            Self::Docker => "rider-football",
         }
     }
 
@@ -87,13 +97,15 @@ impl Worker {
             }
             // The player must know them again.
             Self::BikeOwner | Self::Mechanic => &[],
+            // They all play in one team.
+            Self::Docker => &[],
         }
     }
 
     fn is_at_work(self, hour: f32) -> bool {
         match self {
             Self::GrillCook | Self::NightGuard => hour >= EVENING,
-            Self::StallOwner | Self::BikeOwner | Self::Mechanic => true,
+            Self::StallOwner | Self::BikeOwner | Self::Mechanic | Self::Docker => true,
         }
     }
 
@@ -101,7 +113,7 @@ impl Worker {
     fn color(self) -> Color {
         match self {
             Self::StallOwner => RIPE_PLANTAIN,
-            Self::GrillCook => BIKE_RED,
+            Self::GrillCook | Self::Docker => BIKE_RED,
             Self::NightGuard | Self::Mechanic => UNIFORM,
             Self::BikeOwner => CREAM,
         }
@@ -136,6 +148,14 @@ impl Post {
             (BuildingKind::Goods, 5) => Some(Self::new(Worker::GrillCook, -2.2, -0.85)),
             (BuildingKind::Goods, 6) => Some(Self::new(Worker::StallOwner, 0.4, -0.8)),
             (BuildingKind::Terrace, 1) => Some(Self::new(Worker::GrillCook, -2.2, -0.6)),
+            // Behind the counter.
+            (BuildingKind::DockerBar, _) => Some(Self::new(Worker::StallOwner, -0.3, -1.05)),
+            // In the lane that is closed, before the arm.
+            (BuildingKind::PortGate, _) => Some(Self::new(Worker::NightGuard, 3.0, 4.2)),
+            // Before what they load, and beside the cabin of a truck.
+            (BuildingKind::PortGoods, _) => Some(Self::new(Worker::Docker, 0.3, 2.0)),
+            (BuildingKind::OpenContainer, _) => Some(Self::new(Worker::Docker, 1.6, 2.0)),
+            (BuildingKind::PortTruck, _) => Some(Self::new(Worker::Docker, -5.6, 1.9)),
             // In front of the wall, between the gate and the booth.
             (BuildingKind::Villa, 3) => Some(Self::new(Worker::NightGuard, 1.95, 6.55)),
             _ => None,

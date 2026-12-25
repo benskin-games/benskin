@@ -15,6 +15,7 @@ mod clutter;
 mod dress;
 mod light;
 mod models;
+mod port;
 mod trees;
 
 pub(crate) use dress::dress_of;
@@ -89,6 +90,10 @@ impl Look {
             // One of the two rooms in the middle: no tap and no washing in front of it.
             (BuildingKind::Rooms, 0) => &[(0.75, 2.6)],
             (BuildingKind::Rooms, _) => &[(1.21, 2.6)],
+            // Under the gallery, and through the open door.
+            (BuildingKind::CustomsHouse, _) => &[(-1.5, 6.0)],
+            // Beside the counter.
+            (BuildingKind::DockerBar, _) => &[(1.5, 4.2)],
             // Under the arches.
             (BuildingKind::TradingHouse, _) => &[(0.0, 3.8)],
             // Through the open gate, past the heap of scrap, into the hut at the back.
@@ -117,7 +122,17 @@ impl Look {
                 | BuildingKind::StadiumWall
                 | BuildingKind::Floodlight
                 | BuildingKind::Goal
-                | BuildingKind::MarketShed,
+                | BuildingKind::MarketShed
+                | BuildingKind::QuayCrane
+                | BuildingKind::YardCrane
+                | BuildingKind::Containers
+                | BuildingKind::OpenContainer
+                | BuildingKind::Logs
+                | BuildingKind::PortGate
+                | BuildingKind::PortGoods
+                | BuildingKind::PortTruck
+                | BuildingKind::ContainerLifter
+                | BuildingKind::Forklift,
                 _,
             ) => &[],
         }
@@ -132,6 +147,7 @@ impl Look {
             BuildingKind::TwoStorey | BuildingKind::Unfinished | BuildingKind::StadiumWall => 3,
             BuildingKind::Rooms | BuildingKind::TradingHouse | BuildingKind::StiltHouse => 2,
             BuildingKind::Terrace | BuildingKind::Stall => 2,
+            BuildingKind::Containers | BuildingKind::PortTruck => 2,
             _ => 1,
         }
     }
@@ -222,13 +238,24 @@ impl Look {
         )
     }
 
+    /// Whether its far look shows by itself, and not in the mesh of its part of the map.
+    pub(crate) fn stands_alone(self) -> bool {
+        self.is_plant() || port::stands_alone(self)
+    }
+
     /// The files of its model when a texture gives its colours, as for a vehicle: the whole one, and
     /// a light copy that shows the same texture.
     pub(crate) fn textured(self) -> Option<[&'static str; 2]> {
         match self {
             Self::Vehicle(kind) => Some(vehicle_look::models(kind)),
-            _ => None,
+            _ => port::models(self),
         }
+    }
+
+    /// The picture that its files wear without holding it, by the start of the file name. Several looks
+    /// share it.
+    pub(crate) fn picture(self) -> Option<&'static str> {
+        port::models(self).map(|_| port::PICTURE)
     }
 
     /// Where the files of `textured` stand, seen from the middle of its ground. The front of a vehicle is
@@ -249,7 +276,7 @@ impl Look {
                 unfinished().into_iter().map(|(at, size)| (at, size, None)).collect()
             }
             Self::Vehicle(kind) => vehicle_look::frame(kind),
-            _ => Vec::new(),
+            _ => port::frame(self),
         }
     }
 }

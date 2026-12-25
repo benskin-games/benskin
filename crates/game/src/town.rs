@@ -2,6 +2,7 @@
 //! power poles and the holes of the roads. Only what is around the driver exists. `town_view.rs` shows it.
 
 mod arena;
+mod port;
 
 use avian3d::prelude::*;
 use benskin_sim::{
@@ -238,6 +239,9 @@ fn spawn(
                 BuildingKind::StadiumGate => arena::gate(),
                 BuildingKind::Goal => arena::goal(),
                 BuildingKind::Floodlight => arena::mast(),
+                BuildingKind::PortGate => port::gate(),
+                BuildingKind::QuayCrane => port::quay_crane(),
+                BuildingKind::YardCrane => port::yard_crane(),
                 BuildingKind::StationGate => GATE.map(|(x, width)| solid(x, width)).to_vec(),
                 _ => vec![solid(0.0, width)],
             };

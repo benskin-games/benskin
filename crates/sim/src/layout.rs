@@ -17,6 +17,8 @@ mod outskirts;
 mod quarters;
 pub(crate) mod regions;
 
+#[cfg(test)]
+pub(crate) use quarters::INSIDE_THE_PORT;
 pub(crate) use quarters::{Field, Standing};
 
 type Point = (f32, f32);

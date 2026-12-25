@@ -27,6 +27,9 @@ pub(super) const UNITS: &[Unit] = &[
         scene.start = named(PlaceKind::HousingEstate);
     }),
     unit("lowland", "Houses on posts", |_, scene| scene.start = named(PlaceKind::Lowland)),
+    unit("port", "Containers, and trucks that wait at the gate", |_, scene| {
+        scene.start = named(PlaceKind::Port);
+    }),
 ];
 
 /// Where the bike starts, and which way it looks, both as `x` and `z`.

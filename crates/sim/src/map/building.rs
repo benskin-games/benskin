@@ -77,11 +77,35 @@ pub enum BuildingKind {
     Goal,
     /// The roof of a small market, over tables of concrete.
     MarketShed,
+    /// The high crane that takes containers off the ships.
+    QuayCrane,
+    /// The crane on tyres that stands over the containers of the yard.
+    YardCrane,
+    /// Containers over and beside each other.
+    Containers,
+    /// A container that people empty: its doors are open.
+    OpenContainer,
+    /// Trunks from the forest that wait for a ship.
+    Logs,
+    /// The customs house, with a gallery.
+    CustomsHouse,
+    /// The gate of the port: a wide roof over two lanes, with a barrier in each.
+    PortGate,
+    /// Sacks, barrels and crates on the ground.
+    PortGoods,
+    /// A container that became a bar for the dockers.
+    DockerBar,
+    /// A long truck with containers. It stands along the street and looks to its right.
+    PortTruck,
+    /// The machine that carries a container in front of it.
+    ContainerLifter,
+    /// A small machine that carries barrels.
+    Forklift,
 }
 
 impl BuildingKind {
     /// Every kind.
-    pub const ALL: [Self; 34] = [
+    pub const ALL: [Self; 46] = [
         Self::House,
         Self::Villa,
         Self::Kitchen,
@@ -116,6 +140,18 @@ impl BuildingKind {
         Self::Floodlight,
         Self::Goal,
         Self::MarketShed,
+        Self::QuayCrane,
+        Self::YardCrane,
+        Self::Containers,
+        Self::OpenContainer,
+        Self::Logs,
+        Self::CustomsHouse,
+        Self::PortGate,
+        Self::PortGoods,
+        Self::DockerBar,
+        Self::PortTruck,
+        Self::ContainerLifter,
+        Self::Forklift,
     ];
 
     /// Its size along the street, across it, and its height, in metres: that of its model.
@@ -156,6 +192,18 @@ impl BuildingKind {
             Self::Floodlight => (4.1, 1.8, 22.2),
             Self::Goal => (7.6, 2.0, 2.6),
             Self::MarketShed => (15.4, 8.0, 4.6),
+            Self::QuayCrane => (19.3, 51.9, 37.8),
+            Self::YardCrane => (26.4, 11.8, 19.5),
+            Self::Containers => (12.6, 7.6, 10.4),
+            Self::OpenContainer => (8.3, 3.2, 2.6),
+            Self::Logs => (8.7, 6.0, 2.9),
+            Self::CustomsHouse => (19.1, 12.0, 9.6),
+            Self::PortGate => (26.4, 11.5, 8.1),
+            Self::PortGoods => (5.9, 3.2, 1.7),
+            Self::DockerBar => (7.2, 5.5, 3.1),
+            Self::PortTruck => (14.2, 2.9, 3.9),
+            Self::ContainerLifter => (10.8, 6.1, 7.3),
+            Self::Forklift => (3.6, 1.4, 2.3),
         }
     }
 

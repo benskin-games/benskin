@@ -119,6 +119,10 @@ fn every_building_looks_at_its_street() {
         if arena.grown(1.0).contains(x, z) && kind != BuildingKind::StadiumGate {
             continue;
         }
+        // Nor do the rows of the port look at any.
+        if layout::INSIDE_THE_PORT.iter().any(|inside| inside.contains(x, z)) {
+            continue;
+        }
         // A house with a veranda looks at the shortcut that goes through it.
         let looks_at_a_shortcut = kind == BuildingKind::Veranda
             && map.shortcuts.iter().any(|it| it.yard().contains(x, z) || it.yard().overlaps(area));
@@ -286,4 +290,23 @@ fn a_newer_street_moves_no_house_of_the_first_neighbourhoods() {
         |it: &&Building| now.iter().any(|other| (it.kind, it.area) == (other.kind, other.area));
     let gone = before.iter().filter(|it| !stays(it)).count();
     assert!(gone <= 6, "{gone} of {} houses are gone", before.len());
+}
+
+#[test]
+fn the_port_is_dense_and_a_truck_gets_from_its_gate_through_the_yard() {
+    let map = map();
+    let buildings = map.buildings();
+    let port = map.places.iter().find(|it| it.kind == PlaceKind::Port).unwrap();
+    let kinds = |kind| buildings.iter().filter(|it| it.kind == kind).count();
+    assert!(kinds(BuildingKind::Containers) >= 50, "{}", kinds(BuildingKind::Containers));
+    let near_the_gate = |it: &&Building| apart(port.at, it.area.middle()) < 100.0;
+    let trucks = buildings.iter().filter(|it| it.kind == BuildingKind::PortTruck);
+    assert!(trucks.filter(near_the_gate).count() >= 5);
+    assert!(kinds(BuildingKind::DockerBar) >= 4);
+    // The open lane is on the right of those who look out of the gate.
+    let gate = buildings.iter().find(|it| it.kind == BuildingKind::PortGate).unwrap();
+    let ((x, z), back) = (gate.area.middle(), gate.area.size().1 / 2.0);
+    let lane = Area { low: (x + 1.6, z + back), high: (x + 6.8, z + back + 80.0) };
+    let in_the_way = buildings.iter().find(|it| it.area.overlaps(lane));
+    assert_eq!(in_the_way, None);
 }

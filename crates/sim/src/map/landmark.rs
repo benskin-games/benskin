@@ -27,6 +27,8 @@ fn landmark(region: Region, place: PlaceKind) -> Option<Landmark> {
         PlaceKind::BusStation => (BuildingKind::StationGate, (-22.0, -11.5), (0.0, 1.0)),
         PlaceKind::HousingEstate => (BuildingKind::WaterTower, (16.0, 16.0), (0.0, -1.0)),
         PlaceKind::Lowland => (BuildingKind::ChiefHall, (20.0, -22.0), (-1.0, 0.0)),
+        // Its arm reaches over the ships. It stands on the quay, away from the gate.
+        PlaceKind::Port => (BuildingKind::QuayCrane, (-180.0, 250.0), (0.0, 1.0)),
         // A place without a landmark yet.
         _ => return None,
     };
@@ -49,10 +51,15 @@ pub(super) fn raise(region: Region, places: &[Place], buildings: &mut Vec<Buildi
     }
 }
 
-/// Puts what the quarters have at one spot each.
+/// Puts what the quarters have at one spot each. Those of one kind take turns with its looks.
 pub(super) fn raise_the_standing(region: Region, buildings: &mut Vec<Building>) {
+    let mut put_before: Vec<BuildingKind> = Vec::new();
     for Standing { kind, at, towards } in layout::standing(region) {
         put(kind, at, towards, buildings);
+        if let Some(new) = buildings.last_mut() {
+            new.variant = put_before.iter().filter(|it| **it == kind).count() as u8;
+        }
+        put_before.push(kind);
     }
 }
 

@@ -25,6 +25,8 @@ pub enum Life {
     Estate,
     /// Low wet ground: houses on posts, among banana plants.
     Lowland,
+    /// The port: containers side by side, trucks that wait, and bars for the dockers.
+    Port,
     /// Almost nobody.
     Quiet,
     /// A road between two neighbourhoods.
@@ -35,7 +37,7 @@ impl Life {
     /// Share of the lots that have a building.
     pub(super) fn density(self) -> f32 {
         match self {
-            Self::Axis | Self::Trade => 0.95,
+            Self::Axis | Self::Trade | Self::Port => 0.95,
             Self::Station | Self::Estate => 0.85,
             Self::Lowland => 0.6,
             Self::OldHomes | Self::Homes => 0.8,
@@ -50,6 +52,7 @@ impl Life {
     pub(super) fn gap(self) -> (f32, f32) {
         match self {
             Self::Axis | Self::Trade => (PASSAGE, 4.5),
+            Self::Port => (PASSAGE, 3.5),
             Self::Station | Self::Estate => (3.0, 7.0),
             Self::Lowland => (4.0, 11.0),
             Self::OldHomes => (PASSAGE, 7.0),
@@ -66,6 +69,7 @@ impl Life {
             Self::Estate => 0.4,
             Self::Lowland => 0.7,
             Self::NewHomes => 0.18,
+            Self::Port => 0.1,
             Self::OldHomes => 0.3,
             Self::Homes | Self::OpenRoad => 0.55,
             Self::Quiet => 0.9,
@@ -74,7 +78,8 @@ impl Life {
 
     pub(super) fn build(self, rng: &mut Rng) -> BuildingKind {
         use BuildingKind::{
-            Bank, Bar, Callbox, GlassOffice, House, Kitchen, Rooms, Scrapyard, Shop, Stall,
+            Bank, Bar, Callbox, ContainerLifter, Containers, DockerBar, GlassOffice, House,
+            Kitchen, Logs, OpenContainer, PortGoods, PortTruck, Rooms, Scrapyard, Shop, Stall,
             StiltHouse, TallBuilding, TradingHouse, TwoStorey, Unfinished, Villa,
         };
         // Out of 20 lots, how many have each kind.
@@ -143,6 +148,16 @@ impl Life {
             Self::Lowland => {
                 &[(StiltHouse, 11), (House, 4), (Kitchen, 2), (Shop, 1), (Bar, 1), (Rooms, 1)]
             }
+            Self::Port => &[
+                (Containers, 9),
+                (PortTruck, 3),
+                (DockerBar, 2),
+                (PortGoods, 2),
+                (OpenContainer, 1),
+                (Logs, 1),
+                (ContainerLifter, 1),
+                (Kitchen, 1),
+            ],
             Self::Quiet | Self::OpenRoad => &[
                 (House, 10),
                 (Kitchen, 3),
@@ -180,6 +195,7 @@ impl Life {
             Self::Station => (0.95, &[Minibus, Bus, Minibus, StationWagon, Taxi, Minibus]),
             Self::Estate => (0.5, &[Suv, Car, Suv, Pickup]),
             Self::Lowland => (0.12, &[Tricycle, Car]),
+            Self::Port => (0.95, &[Truck, Pickup, Tanker, Tricycle, DumpTruck, Taxi, Truck]),
             Self::Quiet => (0.2, &[Car, Truck, Pickup, DumpTruck]),
             Self::OpenRoad => (0.3, &[StationWagon, Truck, Minibus, Tanker, Taxi, DumpTruck]),
         };
@@ -190,6 +206,7 @@ impl Life {
     pub(super) fn plant(self, rng: &mut Rng) -> ObjectKind {
         use ObjectKind::{BananaPlant, Bush, LargeTree, Palm, SmallTree};
         let kinds: &[ObjectKind] = match self {
+            Self::Port => &[Bush, Palm],
             Self::Axis | Self::Avenue | Self::Trade | Self::Station => &[SmallTree, Bush, Palm],
             Self::Lowland => &[BananaPlant, Palm, Bush, BananaPlant, LargeTree],
             Self::NewHomes | Self::Estate => &[SmallTree, Bush, Palm, SmallTree],

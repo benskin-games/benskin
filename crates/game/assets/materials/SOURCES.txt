@@ -1,0 +1,7 @@
+# Pictures that several models share, in two sizes: the smaller one is for the light levels.
+# They come from https://github.com/benskin-games/benskin-assets, folder materials/: its recipes
+# name the free photos that they are made of.
+#
+# file                     commit of benskin-assets                  licence    SHA-256
+port-1024.png                     5004ceffc131afdcf68baeff36658017a2ee47b3  CC0-1.0    ae2c00352d8c9cbf6ade4e094990b9e08488650c7ce8385fe3eb2e1ecdf89a63
+port-256.png                      5004ceffc131afdcf68baeff36658017a2ee47b3  CC0-1.0    beaa7db88c65bd7c2a131591c07a02e908654038317e7838023c98c8ea96e55e

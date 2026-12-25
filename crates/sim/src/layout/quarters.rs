@@ -23,6 +23,8 @@ mod shortcuts;
 mod stadium;
 mod trunk;
 
+#[cfg(test)]
+pub(crate) use port::INSIDE as INSIDE_THE_PORT;
 pub(super) use shortcuts::{OPEN as SHORTCUTS, lanes as shortcuts};
 pub(super) use trunk::{OPEN, POWER, TOLL, lanes as trunk_lanes};
 
@@ -42,7 +44,8 @@ pub(crate) struct Standing {
     pub(crate) kind: BuildingKind,
     /// The middle of its ground.
     pub(crate) at: Point,
-    /// Which way its front looks: towards a street that is less than 20 m away.
+    /// Which way its front looks: towards a street that is less than 20 m away, but for what stands
+    /// inside the port.
     pub(crate) towards: (f32, f32),
 }
 
@@ -74,7 +77,7 @@ impl Field {
 
 /// What stands at one spot in each quarter. A quarter adds its list here.
 pub(super) fn standing() -> impl Iterator<Item = Standing> {
-    [plantation::STANDING.as_slice()].into_iter().flatten().copied()
+    [plantation::STANDING.as_slice(), &port::STANDING].into_iter().flatten().copied()
 }
 
 /// The plants of all fields, row by row. A quarter adds its fields here.

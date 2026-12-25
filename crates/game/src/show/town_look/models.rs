@@ -156,6 +156,22 @@ fn building(kind: BuildingKind, edition: u8) -> Vec<Part> {
         (BuildingKind::Floodlight, _) => vec![model("prop-floodlight")],
         (BuildingKind::Goal, _) => vec![model("prop-goal")],
         (BuildingKind::MarketShed, _) => vec![model("building-market-shed-2")],
+        // `port.rs` names their files.
+        (
+            BuildingKind::QuayCrane
+            | BuildingKind::YardCrane
+            | BuildingKind::Containers
+            | BuildingKind::OpenContainer
+            | BuildingKind::Logs
+            | BuildingKind::CustomsHouse
+            | BuildingKind::PortGate
+            | BuildingKind::PortGoods
+            | BuildingKind::DockerBar
+            | BuildingKind::PortTruck
+            | BuildingKind::ContainerLifter
+            | BuildingKind::Forklift,
+            _,
+        ) => Vec::new(),
         (BuildingKind::PoliceHut, _) => vec![model("building-police-hut")],
         (BuildingKind::Terrace, 0) => {
             let mut parts = vec![

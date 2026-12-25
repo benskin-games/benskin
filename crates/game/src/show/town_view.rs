@@ -1,6 +1,7 @@
 //! Shows the town with its models. Each thing has three looks, from its whole model down to its
-//! largest parts, and shows one of them by its distance. Their colours are in their corners, so
-//! they all share one material and no texture. Only a vehicle has a texture, except from far.
+//! largest parts, and shows one of them by its distance. Most have their colours in their corners, so
+//! they share one material and no texture. A vehicle has a texture, except from far, and the things of
+//! a fishing village share one.
 //!
 //! The far looks of what people built are always there, joined into a few large meshes: a draw call
 //! for each kind of house would be too many. The parts of a far look are also in the nearer looks,
@@ -34,6 +35,7 @@ mod far;
 mod gone;
 mod making;
 mod mipmaps;
+mod pictures;
 
 pub use far::FarTown;
 use far::far_range;
@@ -62,13 +64,15 @@ impl Plugin for TownViewPlugin {
             app.add_plugins(FloraPlugin);
         }
         app.init_resource::<mipmaps::Shrinking>()
+            .init_resource::<pictures::Pictures>()
             .add_plugins((FinishPlugin, PatchPlugin))
-            .add_systems(Startup, load)
+            .add_systems(Startup, (load, pictures::hang))
             .add_systems(
                 Update,
                 (
                     read.run_if(resource_exists::<Files>),
                     make.run_if(resource_exists::<Making>),
+                    pictures::load,
                     (mipmaps::shrink, mipmaps::show).run_if(resource_exists::<Assets<Image>>),
                     name_the_looks,
                     dress.run_if(resource_exists::<Looks>),
@@ -181,7 +185,7 @@ fn dress(
         let Some(meshes) = looks.meshes.get(&look) else { continue };
         // The kiosk and the workshop are not on the list of what stands on the map.
         let is_joined =
-            !drives && !look.is_plant() && !matches!(look, Look::Kiosk | Look::Workshop);
+            !drives && !look.stands_alone() && !matches!(look, Look::Kiosk | Look::Workshop);
         let details = if is_joined { 2 } else { 3 };
         let textured = looks.textured.get(&look);
         let rolling = looks.rolling.get(&look).filter(|_| drives);

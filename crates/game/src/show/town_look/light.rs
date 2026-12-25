@@ -7,7 +7,7 @@ use benskin_sim::{
 };
 use bevy::prelude::*;
 
-use super::{Look, Part, Reach};
+use super::{Look, Part, Reach, port};
 use crate::vehicle_look;
 
 impl Look {
@@ -36,6 +36,9 @@ impl Look {
 
     /// The most triangles that it takes from some way off, and from far.
     pub(crate) fn most_from_afar(self) -> [usize; 2] {
+        if self.picture().is_some() {
+            return port::most_from_afar(self);
+        }
         match self {
             // No light level shows it.
             Self::Tree(_) => [900, 240],
@@ -115,6 +118,9 @@ impl Look {
                 Level::Full => Reach { whole: 120.0, middle: 500.0 },
             };
         }
+        if self.picture().is_some() {
+            return port::reach(self, level);
+        }
         if matches!(self, Self::Building(BuildingKind::Villa, 2..)) {
             // Its barbed wire alone has 1,800 triangles: too many beside the road for a light level.
             match level {
@@ -189,6 +195,8 @@ impl Look {
             (BuildingKind::Callbox, _) => const { &[Vec3::new(0.22, 1.86, 0.49)] },
             (BuildingKind::Stall, 0) => const { &[Vec3::new(0.3, 1.86, 0.8)] },
             (BuildingKind::Stall, _) => const { &[Vec3::new(0.3, 1.86, 0.78)] },
+            // Under the roof over its tables.
+            (BuildingKind::DockerBar, _) => const { &[Vec3::new(-0.45, 2.2, 0.75)] },
             (BuildingKind::Kitchen, _) => const { &[Vec3::new(0.2, 1.9, 1.15)] },
             // On the pole of the parasol, but for the stand of cloth, which has its own.
             (BuildingKind::Goods, 0) => const { &[Vec3::new(-1.2, 1.7, 0.2)] },
