@@ -17,6 +17,7 @@ use crate::{
     daylight,
     first_start::FirstStartPlugin,
     fullscreen::{self, FullscreenPlugin},
+    games::{Games, GamesPlugin, Kept},
     horn::HornPlugin,
     hud::HintWordsPlugin,
     lamp_button::LampButtonPlugin,
@@ -27,15 +28,16 @@ use crate::{
     photo::{self, PhotoPlugin},
     ports::TextStore,
     rivals::KeepRespectPlugin,
-    savings::{self, SavingsPlugin},
+    savings::SavingsPlugin,
     settings::SettingsPlugin,
-    settings_page::SettingsPagePlugin,
+    settings_page::{SettingsPagePlugin, TitlePlugin},
     shake::ShakePlugin,
     sound::SoundPlugin,
     speech::SpeechPlugin,
     speech_bubble::SpeechBubblePlugin,
     strangers::StrangersTalkPlugin,
     theft_view::TheftButtonsPlugin,
+    turbo_button::TurboButtonPlugin,
     weather::FirstHour,
     yards::YardsMemoryPlugin,
 };
@@ -55,19 +57,15 @@ pub fn main() -> AppExit {
     #[cfg(all(feature = "self-update", any(windows, target_os = "linux", target_os = "macos")))]
     benskin_updater::start();
 
-    let mut app = build(platform_store, savings::platform_store());
+    let mut app = build(platform_store);
     if let Some(hour) = daylight::asked_hour() {
         app.insert_resource(FirstHour(hour));
     }
     app.run()
 }
 
-/// The whole game. It keeps the money in `savings`, and each other text in the store that `store`
-/// gives for its name.
-pub(crate) fn build<Store: TextStore>(
-    store: impl Fn(&str) -> Store,
-    savings: impl TextStore,
-) -> App {
+/// The whole game, which keeps each text in the store that `store` gives for its name.
+pub(crate) fn build<Store: TextStore>(store: impl Fn(&str) -> Store) -> App {
     let mut app = App::new();
     app.add_plugins(
         DefaultPlugins
@@ -88,23 +86,27 @@ pub(crate) fn build<Store: TextStore>(
     #[cfg(target_arch = "wasm32")]
     app.insert_resource(bevy::render::error_handler::RenderErrorHandler(tell_the_page));
     add_game_plugins(&mut app, store("quality"));
+    let games = Games::new(&store);
     app.add_plugins((
         // One call takes 15 plugins at most.
         (LookPlugin::new(store("look")), BindingsPlugin::new(store("controls"))),
         SettingsPlugin::new(store("settings")),
         SettingsPagePlugin,
-        LampButtonPlugin,
+        (LampButtonPlugin, TurboButtonPlugin),
         (SoundPlugin, ShakePlugin),
         HornPlugin,
         HintWordsPlugin,
-        FirstStartPlugin,
+        (FirstStartPlugin, TitlePlugin, GamesPlugin(games.clone())),
         MoneyPlatePlugin,
         (SeatButtonPlugin, TheftButtonsPlugin),
-        (SavingsPlugin::new(savings), KeepRespectPlugin::new(store("riders"))),
+        (
+            SavingsPlugin::new(games.store(Kept::Savings)),
+            KeepRespectPlugin::new(games.store(Kept::Riders)),
+        ),
         CounterPagePlugin,
-        YardsMemoryPlugin::new(store("yards")),
+        YardsMemoryPlugin::new(games.store(Kept::Yards)),
         (SpeechPlugin, StrangersTalkPlugin, SpeechBubblePlugin),
-        MiniMapPlugin::new(store("map")),
+        MiniMapPlugin::new(games.store(Kept::Map)),
     ));
     if photo::platform_offers() {
         app.add_plugins(PhotoPlugin::new(photo::platform_folder()));

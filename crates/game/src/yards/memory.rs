@@ -6,7 +6,7 @@ use benskin_sim::shortcut::Temper;
 use bevy::prelude::*;
 
 use super::{Yard, Yards, find};
-use crate::ports::TextStore;
+use crate::{games::OpenGame, ports::TextStore};
 
 #[derive(Resource)]
 struct Store(Arc<dyn TextStore>);
@@ -27,6 +27,7 @@ impl Plugin for YardsMemoryPlugin {
     fn build(&self, app: &mut App) {
         app.insert_resource(Store(Arc::clone(&self.store)))
             .add_systems(PostStartup, load.after(find))
+            .add_systems(OpenGame, load)
             .add_systems(Update, save.run_if(resource_exists_and_changed::<Yards>));
     }
 }
@@ -61,9 +62,9 @@ fn read(text: &str, yards: &mut [Yard]) {
 }
 
 fn load(store: Res<Store>, mut yards: ResMut<Yards>) {
-    if let Some(text) = store.0.load() {
-        read(&text, &mut yards.bypass_change_detection().0);
-    }
+    let yards = &mut yards.bypass_change_detection().0;
+    yards.iter_mut().for_each(|yard| yard.temper = Temper::default());
+    read(&store.0.load().unwrap_or_default(), yards);
 }
 
 fn save(store: Res<Store>, yards: Res<Yards>, mut kept: Local<Option<String>>) {
