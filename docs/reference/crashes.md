@@ -70,6 +70,16 @@ street, or looks for a way between the houses. After three nights the power comp
 
 A pole turns solid only when no bike and no driver is under it.
 
+### Pay for the repair
+
+A driver within 5 m of the pole or its cables can pay the crew of the power company. He is on foot, or
+on the bike at rest. A button shows the price. The key R does the same, but it mends a small part of the
+bike first. The crew takes 12 seconds, and the street opens once the pole stands. The price is
+`repair` under `[poles]` in `data/tariffs.toml`. Whoever cannot pay takes another street.
+
+The game keeps the poles that lie in the text `poles`: where each one stood, where it points, its
+height and the nights left. A pole that is paid for stands at the next start.
+
 ## Where the code is
 
 | File in `crates/game/src` | Does |
@@ -80,7 +90,10 @@ A pole turns solid only when no bike and no driver is under it.
 | `show/riders_fall.rs` | Lays down the bike of another rider |
 | `show/rocks.rs` | Rocks cars and trees |
 | `play/fallen_poles.rs` | Lets a pole fall, and closes the street |
+| `play/fallen_poles/repair.rs` | Takes the money, and puts the pole up |
+| `play/fallen_poles/memory.rs` | Keeps the poles between two starts |
 | `show/poles_view.rs` | Shows the torn cables |
+| `show/poles_view/button.rs` | Shows the button with the price |
 | `wares.rs` | Says how heavy each part of a stall is |
 | `show/tumble.rs` | Bends the bones of whoever falls |
 | `show/view/jolt.rs` | Shakes the camera |

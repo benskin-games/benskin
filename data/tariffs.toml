@@ -50,6 +50,10 @@ buy_back = 4000
 pot = 150
 bench = 300
 
+[poles]
+# The crew of the power company puts a fallen pole up at once.
+repair = 700
+
 [time]
 # Seconds.
 day = 1800
@@ -94,3 +98,7 @@ robbery = 60
 shortcut = 10
 # A closed shortcut: the driver stops, turns and takes the road.
 turn_back = 15
+# The crew puts a fallen pole up.
+raise_pole = 12
+# The way around a street that a fallen pole closes.
+around_pole = 30

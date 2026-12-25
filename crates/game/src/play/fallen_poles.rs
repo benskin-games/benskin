@@ -1,7 +1,10 @@
 //! A pole of the power lines that a bike knocks over. It falls across the road, and its torn cables
-//! close the street until the power company comes. The rule is in `benskin_sim::fallen_pole`.
+//! close the street until the power company comes, or until the player pays. The rule is in `benskin_sim::fallen_pole`.
 //!
 //! A pole that falls touches nobody: it and its cables turn solid once nobody is under them.
+
+mod memory;
+mod repair;
 
 use avian3d::prelude::*;
 use benskin_sim::{
@@ -11,6 +14,8 @@ use benskin_sim::{
 };
 use bevy::prelude::*;
 
+pub(crate) use self::repair::Hands;
+pub use self::{memory::FallenPolesMemoryPlugin, repair::RaisePole};
 use crate::{
     bike::{self, Motorbike},
     ground::{Shape, Town},
@@ -59,6 +64,8 @@ pub struct Fallen {
     down: Down,
     /// How long it has been falling, in seconds.
     seconds: f32,
+    /// Since when the crew pulls it up, in seconds, once the player has paid.
+    rises: Option<f32>,
     /// The pole itself, while the player is near it, and how it stood.
     pole: Option<(Entity, Transform)>,
     /// The cables and the stump, once it lies.
@@ -66,6 +73,11 @@ pub struct Fallen {
 }
 
 impl Fallen {
+    /// A pole that fell before the player came.
+    fn lying(fall: Fall, down: Down) -> Self {
+        Self { fall, down, seconds: f32::MAX, rises: None, pole: None, rest: Vec::new() }
+    }
+
     fn is_at(&self, at: Vec2) -> bool {
         at.distance(self.fall.foot.into()) < SAME
     }
@@ -97,7 +109,7 @@ pub struct FallenPolesPlugin;
 
 impl Plugin for FallenPolesPlugin {
     fn build(&self, app: &mut App) {
-        app.init_resource::<FallenPoles>().add_systems(
+        app.init_resource::<FallenPoles>().add_message::<RaisePole>().add_systems(
             FixedUpdate,
             (
                 a_new_day.run_if(resource_exists_and_changed::<DaysBefore>),
@@ -106,6 +118,8 @@ impl Plugin for FallenPolesPlugin {
                 find_again,
                 fall,
                 close_the_street,
+                repair::pay,
+                repair::rise,
                 turn_solid,
             )
                 .chain()
@@ -136,7 +150,8 @@ fn put_up(commands: &mut Commands, fallen: &mut Fallen) {
     if let Some((pole, stood)) = fallen.pole.take()
         && let Ok(mut pole) = commands.get_entity(pole)
     {
-        pole.insert(stood).remove::<(ColliderDisabled, Settles)>();
+        // Someone may stand in its place.
+        pole.insert((stood, ColliderDisabled, Settles));
     }
     fallen.rest.drain(..).for_each(|it| commands.entity(it).try_despawn());
 }
@@ -185,11 +200,9 @@ fn knock_over(
         info!("a pole falls at {foot}");
         commands.entity(entity).insert(ColliderDisabled);
         poles.0.push(Fallen {
-            fall,
-            down: Down::default(),
-            seconds: 0.0,
             pole: Some((entity, *place)),
-            rest: Vec::new(),
+            seconds: 0.0,
+            ..Fallen::lying(fall, Down::default())
         });
     }
 }
@@ -212,11 +225,11 @@ fn find_again(
     }
 }
 
-/// How a pole leans after some seconds: at the end, its top lies on the ground.
-fn leaning(fall: &Fall, stood: &Transform, shape: &Shape, seconds: f32) -> Transform {
+/// How a pole leans at this angle, in radians: at a quarter turn, its top lies on the ground.
+fn leaning(fall: &Fall, stood: &Transform, shape: &Shape, angle: f32) -> Transform {
     let top = shape.0.height(fall.top().0, fall.top().1);
     let slope = ((top - stood.translation.y) / fall.height).clamp(-1.0, 1.0).asin();
-    let angle = tilt(fall.height, seconds).min(std::f32::consts::FRAC_PI_2 - slope);
+    let angle = angle.min(std::f32::consts::FRAC_PI_2 - slope);
     let towards = Vec3::new(fall.towards.0, 0.0, fall.towards.1);
     let turned = Quat::from_axis_angle(Vec3::Y.cross(towards), angle);
     Transform {
@@ -239,7 +252,8 @@ fn fall(
         }
         fallen.seconds += time.delta_secs();
         if let Ok(mut place) = places.get_mut(*pole) {
-            place.set_if_neq(leaning(&fallen.fall, stood, &shape, fallen.seconds));
+            let angle = tilt(fallen.fall.height, fallen.seconds);
+            place.set_if_neq(leaning(&fallen.fall, stood, &shape, angle));
         }
     }
 }

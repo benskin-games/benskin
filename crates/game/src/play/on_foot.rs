@@ -26,7 +26,7 @@ pub const RADIUS: f32 = 0.25;
 /// How tall he is, in metres.
 pub const HEIGHT: f32 = 1.75;
 /// A bike slower than this has stopped, in metres per second. He never jumps off.
-const STOPPED: f32 = 0.1;
+pub(crate) const STOPPED: f32 = 0.1;
 /// How far from the middle of the bike he can get on, in metres.
 const REACH: f32 = 2.2;
 /// Where he can get off, from the middle of the bike, in metres: right is positive, then back. The

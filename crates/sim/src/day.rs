@@ -14,6 +14,7 @@ use crate::{
     colleagues::Respect,
     comfort::Comfort,
     crash::{Crash, Obstacle},
+    fallen_pole::Down,
     pair,
     parts::{Broken, Part},
     passenger::{self, RunawayResponse},
@@ -28,6 +29,7 @@ use crate::{
 
 mod average;
 mod others;
+mod poles;
 mod rider;
 mod second;
 mod shortcuts;
@@ -36,6 +38,7 @@ mod strangers;
 pub use average::{average_net, average_net_in, average_net_in_a_row, play_in_a_row};
 pub use others::Manners;
 use others::{Others, Search};
+pub use poles::FallenPole;
 pub use rider::Rider;
 pub use second::SecondClient;
 pub use shortcuts::Shortcuts;
@@ -105,6 +108,10 @@ pub struct Driver {
     pub owners: [Temper; shortcuts::OWNERS],
     /// Whether they take a second client along.
     pub second: SecondClient,
+    /// What they do about a fallen pole.
+    pub pole: FallenPole,
+    /// The pole that closes a street in the morning.
+    pub closed: Option<Down>,
 }
 
 impl From<Rider> for Driver {
@@ -126,6 +133,8 @@ impl From<Rider> for Driver {
             shortcuts: Shortcuts::Never,
             owners: Default::default(),
             second: SecondClient::Never,
+            pole: FallenPole::GoesAround,
+            closed: None,
         }
     }
 }
@@ -150,6 +159,8 @@ pub struct DayReport {
     pub respect: Respect,
     /// How the owners of the yards feel the next morning.
     pub owners: [Temper; shortcuts::OWNERS],
+    /// The pole that still closes a street the next morning.
+    pub closed: Option<Down>,
 }
 
 fn random_officer(rng: &mut Rng) -> Officer {
@@ -200,7 +211,15 @@ pub fn play(driver: impl Into<Driver>, tariffs: &Tariffs, seed: u64) -> DayRepor
 pub fn play_under(sky: &Sky, driver: impl Into<Driver>, tariffs: &Tariffs, seed: u64) -> DayReport {
     let driver = driver.into();
     let Driver {
-        rider, mut kit, mut wallet, buys, mut broken, repairs_at_once, mut owners, ..
+        rider,
+        mut kit,
+        mut wallet,
+        buys,
+        mut broken,
+        repairs_at_once,
+        mut owners,
+        mut closed,
+        ..
     } = driver;
     let morning = wallet.total();
     let mut rng = Rng::with_seed(seed);
@@ -211,6 +230,7 @@ pub fn play_under(sky: &Sky, driver: impl Into<Driver>, tariffs: &Tariffs, seed:
     let mut strangers = Rng::with_seed(seed ^ STRANGER_SEED);
     let mut yards = Rng::with_seed(seed ^ YARDS_SEED);
     let mut waves = Rng::with_seed(seed ^ PAIR_SEED);
+    let mut poles = Rng::with_seed(seed ^ poles::POLES_SEED);
     let mut elapsed = 0;
     let mut rides = 0;
 
@@ -247,6 +267,7 @@ pub fn play_under(sky: &Sky, driver: impl Into<Driver>, tariffs: &Tariffs, seed:
         let way = &driver.shortcuts;
         let ridden = way.ride(&mut owners, &mut yards, tariffs, &mut wallet, &mut elapsed);
         elapsed -= ridden.saved;
+        driver.pole.ride(&mut closed, &mut poles, tariffs, &mut wallet, &mut elapsed);
 
         // A stranger rides alone.
         let pair = driver.second.next(&mut waves, tariffs.time.board);
@@ -315,7 +336,11 @@ pub fn play_under(sky: &Sky, driver: impl Into<Driver>, tariffs: &Tariffs, seed:
         }
 
         if parts.f32() < CRASH_CHANCE * broken.holes_hit(is_dark) {
-            broken = broken.and(crash(&mut parts, clients));
+            let crash = crash(&mut parts, clients);
+            broken = broken.and(crash.breaks(parts.f32(), std::array::from_fn(|_| parts.f32())));
+            if poles::knocks_over(crash, &mut poles) {
+                closed = Some(Down::default());
+            }
         }
         if repairs_at_once && let Some(visit) = broken.repair(Pays::Both, &mut wallet, tariffs) {
             elapsed += visit.delay;
@@ -345,16 +370,16 @@ pub fn play_under(sky: &Sky, driver: impl Into<Driver>, tariffs: &Tariffs, seed:
     parking.buy_back_in_the_evening(&mut kit, &mut wallet, tariffs);
     let Parking { loan, stolen, .. } = parking;
     owners.iter_mut().for_each(Temper::sleep);
-    let respect = others.respect;
-    DayReport { rides, net: wallet.total() - morning, kit, wallet, respect, loan, stolen, owners }
+    let (respect, net) = (others.respect, wallet.total() - morning);
+    let closed = closed.and_then(Down::sleep);
+    DayReport { rides, net, kit, wallet, respect, loan, stolen, owners, closed }
 }
 
-/// What a crash with this many clients on board breaks.
-fn crash(rng: &mut Rng, clients: usize) -> Broken {
+/// A crash with this many clients on board.
+fn crash(rng: &mut Rng, clients: usize) -> Crash {
     let obstacle = Obstacle::ALL[rng.usize(..Obstacle::ALL.len())];
     let closing = TOP_SPEED * (0.5 + 0.5 * rng.f32());
-    let crash = Crash { obstacle, closing, clients: clients as u8 };
-    crash.breaks(rng.f32(), std::array::from_fn(|_| rng.f32()))
+    Crash { obstacle, closing, clients: clients as u8 }
 }
 
 #[cfg(test)]

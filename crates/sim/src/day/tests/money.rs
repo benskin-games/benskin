@@ -80,6 +80,7 @@ fn wallet_after_sixty_linked_days(tariffs: &Tariffs) -> Wallet {
         assert_eq!(report.wallet.total(), driver.wallet.total() + report.net);
         driver.wallet = report.wallet;
         driver.respect = report.respect;
+        driver.closed = report.closed;
     }
     driver.wallet
 }
