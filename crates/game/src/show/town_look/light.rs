@@ -58,6 +58,8 @@ impl Look {
             // Many pieces stand side by side, and each one is a plain slab.
             Self::Building(BuildingKind::YardWall, _) => [60, 12],
             Self::Building(BuildingKind::StadiumWall, 0..2) => [60, 12],
+            // Its light copy is a file. From far, its fence, its hut, its gate and its sign are boxes.
+            Self::Building(BuildingKind::Scrapyard, _) => [2_950, 132],
             // The words on its boards tell whose stadium it is.
             Self::Building(BuildingKind::StadiumWall, _) => [150, 12],
             // Only the seats and the roof tell a stand from a wall.
@@ -108,7 +110,7 @@ impl Look {
     }
 
     pub(crate) fn reach(self, level: Level) -> Reach {
-        if matches!(self, Self::Vehicle(_)) {
+        if self.textured().is_some() {
             // The light copy keeps the texture, so a light level never needs more.
             return match level {
                 Level::Least => Reach { whole: 0.1, middle: 30.0 },

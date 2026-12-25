@@ -227,6 +227,9 @@ impl Look {
     pub(crate) fn textured(self) -> Option<[&'static str; 2]> {
         match self {
             Self::Vehicle(kind) => Some(vehicle_look::models(kind)),
+            Self::Building(BuildingKind::Scrapyard, _) => {
+                Some(["building-scrapyard", "building-scrapyard-simple"])
+            }
             _ => None,
         }
     }
@@ -248,6 +251,7 @@ impl Look {
             Self::Building(BuildingKind::Unfinished, 0) => {
                 unfinished().into_iter().map(|(at, size)| (at, size, None)).collect()
             }
+            Self::Building(BuildingKind::Scrapyard, _) => models::scrapyard(),
             Self::Vehicle(kind) => vehicle_look::frame(kind),
             _ => Vec::new(),
         }
