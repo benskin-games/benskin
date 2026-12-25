@@ -99,11 +99,21 @@ jobs:
             echo "### Textures for the phone package"
             echo
             just textures target/originals target/phone-textures benskin-assets/recipes/meshes 512
+            echo
+            echo "### Textures for the desktop packages"
+            echo
+            just desktop-textures target/desktop-textures
           } | tee -a "$GITHUB_STEP_SUMMARY"
       - uses: actions/upload-artifact@v4
         with:
           name: textures
           path: target/textures
+          if-no-files-found: error
+          retention-days: 1
+      - uses: actions/upload-artifact@v4
+        with:
+          name: desktop-textures
+          path: target/desktop-textures
           if-no-files-found: error
           retention-days: 1
 
@@ -132,14 +142,23 @@ jobs:
         with:
           key: ${{ hashFiles('Cargo.toml') }}
           save-if: ${{ github.ref == 'refs/heads/main' }}
-      # Sounds and gamepads need them on Linux.
+      # Sounds and gamepads need the first two on Linux, and vpk makes the small update with zstd.
       - if: runner.os == 'Linux'
-        run: sudo apt-get update && sudo apt-get install -y libasound2-dev libudev-dev
+        run: sudo apt-get update && sudo apt-get install -y libasound2-dev libudev-dev zstd
       - uses: actions/download-artifact@v4
         with:
-          name: textures
+          name: desktop-textures
           path: target/textures
       - run: just setup-vpk
+      # With the last release at hand, vpk also makes a small package with only what changed. Without
+      # it, each update brings every texture again.
+      - name: Get the last release
+        env:
+          VPK_TOKEN: ${{ github.token }}
+        run: >
+          vpk download github --outputDir target/releases --pre
+          --repoUrl "https://github.com/$GITHUB_REPOSITORY"
+          || echo "::warning::No last release: this update is a full download."
       - run: just package "$VERSION"
       - name: Publish
         if: needs.plan.outputs.publish == 'true'
