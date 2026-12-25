@@ -13,7 +13,9 @@ use bevy::{prelude::*, transform::TransformSystems};
 use crate::{
     bike::{self, Bike, Controls, Feel, Fitted, Hands, WHEELBASE, Wobbling, heading},
     bike_view::Seated,
+    climbing::Climbs,
     knock::Knocked,
+    on_foot::OnFoot,
     weather::Day,
 };
 
@@ -95,6 +97,8 @@ pub struct Ride {
     pub throttle: f32,
     /// Whether the driver got off.
     pub on_stand: bool,
+    /// Whether he gets off it or on it now, so his foot holds it.
+    pub climbed: bool,
     /// What the last crash still does to the bike.
     pub hit: Hit,
 }
@@ -254,7 +258,7 @@ impl Motion {
         let flops = FLOPS * ride.hit.lies;
         let hands = steering_angle(&ride.handling, ride.speed, ride.steer) + flops - self.handlebar;
         let lean = LEAN_SHARE * (ride.speed * ride.turning / GRAVITY).atan();
-        let rides = !ride.on_stand && ride.hit.lies == 0.0;
+        let rides = (!ride.on_stand || ride.climbed) && ride.hit.lies == 0.0;
         let foot = foot_later(self.foot, ride.speed, rides, seconds);
         let jolt = ride.climb - self.climb;
         let stand = if ride.on_stand { 0.0 } else { FOLDED };
@@ -358,8 +362,10 @@ fn step(
     controls: Res<Controls>,
     feel: Res<Feel>,
     day: Res<Day>,
+    walkers: Query<&Climbs, With<OnFoot>>,
     mut bikes: Query<Ridden, With<Bike>>,
 ) {
+    let climbed = walkers.iter().any(|climbs| climbs.share().is_some());
     for (place, velocity, spin, wobbling, hands, fitted, on_stand, knocked, mut moving) in
         &mut bikes
     {
@@ -372,6 +378,7 @@ fn step(
             handling: feel.with(*fitted, day.weather()),
             throttle: controls.throttle,
             on_stand,
+            climbed,
             hit: knocked.map(|it| Hit::of(it, heading(place), seconds)).unwrap_or_default(),
         };
         *moving = Moving { before: moving.now.pose(), now: moving.now.later(&ride, seconds) };

@@ -123,7 +123,10 @@ fn a_client_who_is_fed_up_walks_away_too() {
 /// Whether someone who walks home is still there once the bike is far away.
 fn stays(looks_at_them: bool) -> Option<bool> {
     let (mut app, _) = drop_the_client()?;
-    let (_, there) = wait_for_a_walker(&mut app)?;
+    wait_for_a_walker(&mut app)?;
+    // They need a moment to get off, and nobody rides away meanwhile.
+    (0..100).for_each(|_| app.update());
+    let (_, there) = walker(&mut app)?;
     let away = there + Vec3::Z * 60.0;
     let to = if looks_at_them { there } else { there + Vec3::Z * 120.0 };
     app.world_mut()
