@@ -27,8 +27,8 @@ building-barbed-wall.glb          877d26abbda7f30a825ffa502d624c2f44f961e5  CC-B
 building-brick-hipped-house-2.glb   e91d5320deab5dc0e6f78f62cd21daf1ae88488b  CC-BY-4.0  004c7dfdffa7af1900082fdea3818907055bd71b569b7249ff437138b181d724
 building-brick-hipped-house.glb     e91d5320deab5dc0e6f78f62cd21daf1ae88488b  CC-BY-4.0  8fedbdb3cfa08fe57720d3fe0823adef0aad1cd3e900803d60ecc0eb5727266c
 building-callbox.glb              628ae19198f1a9992a381cfb6fbf29553c221ffc  CC-BY-4.0  242db00c2a7bfbc11840b7a37000d967833eda831ee122122fc8ad69e3aab606
-building-cathedral-light.glb        ee9feb1563977a84472de1062e7eed9c54e51a0c  CC-BY-4.0  4885ee0c45e2090281b914791c09e3d76f179157db92e37c6a1cb84c85baaab6
-building-cathedral.glb              ee9feb1563977a84472de1062e7eed9c54e51a0c  CC-BY-4.0  546bc9069dbfff45cc3e154cca1d0440b760faaffee8644926bfea1f16ab6285
+building-cathedral-light.glb        549e385d2f2524716a68a331aa14dadf57a6cbf3  CC-BY-4.0  4885ee0c45e2090281b914791c09e3d76f179157db92e37c6a1cb84c85baaab6
+building-cathedral.glb              549e385d2f2524716a68a331aa14dadf57a6cbf3  CC-BY-4.0  546bc9069dbfff45cc3e154cca1d0440b760faaffee8644926bfea1f16ab6285
 building-chief-hall.glb           2593771a9701a756c25830a7cece0fa2779552d4  CC-BY-4.0  bd7150844f5853dbde9e9983d18d93e82e2743a86783b01d56a9fc97c719879e
 building-covered-market-light.glb   2212aeaaec7e52c6b4ef030c992bcf942ef64fd5  CC-BY-4.0  a779573f8b0091d273bb37517ffa56846395d68eacd45aa782bf6e188ba962d1
 building-covered-market.glb         2212aeaaec7e52c6b4ef030c992bcf942ef64fd5  CC-BY-4.0  d86c6ec8b2d23f72ebd1e5a266d56d8f9b72d6d455ef4b83f2642abe163f3f09
@@ -65,8 +65,8 @@ building-police-hut.glb             7975c1e9daf8ca5c5af8c8dcbec98850fd011ffd  CC
 building-repair-shop.glb            91315c775c63570b19370fce6be5e3f692ead085  CC-BY-4.0  73440b60c8845a1f70d4fc06f23a434c515c2c05d27d9f0248cedce536fc277c
 building-room-row-2.glb           e91d5320deab5dc0e6f78f62cd21daf1ae88488b  CC-BY-4.0  a48d3c1f80f38b59433651017776eb9f7b06f6e91f0aa09211b539ff609a7d96
 building-room-row.glb             e91d5320deab5dc0e6f78f62cd21daf1ae88488b  CC-BY-4.0  f13c2f376ada77824fcdc1a0f41dbb5e35824e79fda369c2d8e7110eef7936b0
-building-round-church-light.glb     ee9feb1563977a84472de1062e7eed9c54e51a0c  CC-BY-4.0  20a42bd5c79b4961cdab8d2007fa819dfd5e651fdcd364b1d848e5d77f2692b7
-building-round-church.glb           ee9feb1563977a84472de1062e7eed9c54e51a0c  CC-BY-4.0  cb41c58539667d5c0b1605d645dc735d5a8c837fd6782c1943b95de7252613bb
+building-round-church-light.glb     549e385d2f2524716a68a331aa14dadf57a6cbf3  CC-BY-4.0  20a42bd5c79b4961cdab8d2007fa819dfd5e651fdcd364b1d848e5d77f2692b7
+building-round-church.glb           549e385d2f2524716a68a331aa14dadf57a6cbf3  CC-BY-4.0  cb41c58539667d5c0b1605d645dc735d5a8c837fd6782c1943b95de7252613bb
 building-scrapyard.glb            877d26abbda7f30a825ffa502d624c2f44f961e5  CC-BY-4.0  b0b3b8f3218901d43eb5a7410ea58d908944a492863556612fdea7ebbb1ff61e
 building-shop-container.glb       628ae19198f1a9992a381cfb6fbf29553c221ffc  CC-BY-4.0  ba5cbc74bf88a38622d3e9f94d793f0029351302b0591777115854d4f3a90032
 building-shop-planks.glb          628ae19198f1a9992a381cfb6fbf29553c221ffc  CC-BY-4.0  b1d88db6298d6f7bdf867aaec7fbfef0b0a986a90d035b82e591e3452e415d14
