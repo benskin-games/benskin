@@ -12,6 +12,7 @@ use bevy::{
 use crate::{
     adapters::platform_store,
     add_game_plugins,
+    bike_plate::BikePlatePlugin,
     bindings::BindingsPlugin,
     counter_page::CounterPagePlugin,
     daylight,
@@ -114,6 +115,7 @@ pub(crate) fn build<Store: TextStore>(store: impl Fn(&str) -> Store) -> App {
     if fullscreen::platform_offers() {
         app.add_plugins(FullscreenPlugin);
     }
+    app.add_plugins(BikePlatePlugin);
     app
 }
 

@@ -89,6 +89,8 @@ pub struct RenderSettings {
     pub street_lamps: u8,
     /// How many bulbs of shops and stalls light at once at night.
     pub bulbs: u8,
+    /// How many lamps of bikes and cars light the road at once.
+    pub beams: u8,
     /// How many drops fall in each block of the air. The rules of the rain stay the same.
     pub rain: u16,
     /// How many splashes and puffs of dust live at once.
@@ -185,6 +187,7 @@ impl Level {
                 shadow_distance: 25,
                 street_lamps: 1,
                 bulbs: 1,
+                beams: 1,
                 rain: 30,
                 puffs: 48,
                 cloud_steps: 4,
@@ -192,6 +195,7 @@ impl Level {
             Self::Light => RenderSettings {
                 street_lamps: 2,
                 bulbs: 2,
+                beams: 2,
                 rain: 50,
                 puffs: 96,
                 ..Self::Least.settings()
@@ -204,6 +208,7 @@ impl Level {
                 shadow_distance: 25,
                 street_lamps: 4,
                 bulbs: 6,
+                beams: 5,
                 rain: 80,
                 puffs: 160,
                 cloud_steps: 8,
@@ -216,6 +221,7 @@ impl Level {
                 shadow_distance: 25,
                 street_lamps: 6,
                 bulbs: 10,
+                beams: 7,
                 rain: 120,
                 puffs: 256,
                 cloud_steps: 14,
@@ -225,6 +231,7 @@ impl Level {
                 shadow_distance: 60,
                 street_lamps: 10,
                 bulbs: 16,
+                beams: 8,
                 rain: 180,
                 puffs: 384,
                 cloud_steps: 24,
@@ -262,6 +269,7 @@ mod tests {
             assert!(over.shadow_distance >= under.shadow_distance);
             assert!(over.street_lamps > under.street_lamps);
             assert!(over.bulbs > under.bulbs);
+            assert!(over.beams > under.beams);
             assert!(over.rain > under.rain);
             assert!(over.puffs > under.puffs);
         }
