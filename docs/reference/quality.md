@@ -126,13 +126,14 @@ The level says from how far each one shows:
 |---|---|---|---|---|
 | Least | up to 20 m | up to 65 m | up to 8 m | up to 25 m |
 | Light | up to 22 m | up to 78 m | up to 10 m | up to 35 m |
-| Medium | up to 50 m | up to 180 m | up to 40 m | up to 110 m |
+| Medium | up to 50 m | up to 180 m | up to 20 m | up to 110 m |
 | Strong | up to 140 m | up to 440 m | up to 80 m | up to 250 m |
 | Full | up to 280 m | up to 880 m | up to 160 m | up to 500 m |
 
 A house with two floors shows its whole model up to 15 m on Least and 16 m on Light. A shop or a bar
 does so up to 13 m and 14 m. An unfinished house, a stall and the open roof of a market do so up to 12 m and
-13 m. The main parts keep the doors and the windows.
+13 m. On Medium, a stall shows its whole model up to 20 m, and a pole up to 40 m. The main parts keep the
+doors and the windows.
 
 Food at the stalls has many triangles. It wears a picture of real skins as long as the goods show their
 whole model:
@@ -141,15 +142,15 @@ whole model:
 |---|---|---|---|
 | Least | Never | up to 5 m | farther |
 | Light | Never | up to 5.4 m | farther |
-| Medium | up to 12 m | up to 25 m | farther |
+| Medium | up to 5 m | up to 12 m | farther |
 | Strong | up to 20 m | up to 40 m | farther |
 | Full | up to 30 m | up to 60 m | farther |
 
-The pitches of a market stand side by side. There the whole food shows up to 6 m on Medium, 12 m on
-Strong and 20 m on Full. On Medium, its light copy shows up to 15 m.
+The pitches of a market stand side by side. There the whole food shows up to 4 m on Medium, 12 m on
+Strong and 20 m on Full. On Medium, its light copy shows up to 9 m.
 
 People, animals and the bikes of other riders also have a light copy. Least and Light always show it.
-Medium shows it more than 20 m from the camera, and Strong and Full never do.
+Medium shows it more than 10 m from the camera, and Strong and Full never do.
 
 The road looks the same from far as from near, up to this distance. Farther away, it has its colours and its
 paint, but no ruts and no holes.

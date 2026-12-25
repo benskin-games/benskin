@@ -16,7 +16,7 @@ use crate::{
 };
 
 /// From the camera to those who are far, in metres.
-const FAR: f32 = 20.0;
+const FAR: f32 = 10.0;
 /// Someone who comes back is near only this much closer, so that nobody flickers, in metres.
 const COMES_BACK: f32 = 2.0;
 
@@ -88,11 +88,11 @@ mod tests {
     fn only_the_medium_level_thins_out_the_far() {
         let far = |level| is_far(level, false, 50.0);
         assert_eq!(Level::ALL.map(far), [false, false, true, false, false]);
-        assert!(!is_far(Level::Medium, false, 10.0));
+        assert!(!is_far(Level::Medium, false, 7.0));
     }
 
     #[test]
     fn nobody_flickers_at_the_limit() {
-        assert!(!is_far(Level::Medium, false, 19.0) && is_far(Level::Medium, true, 19.0));
+        assert!(!is_far(Level::Medium, false, 9.0) && is_far(Level::Medium, true, 9.0));
     }
 }

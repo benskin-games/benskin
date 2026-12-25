@@ -171,9 +171,9 @@ impl Look {
                 Level::Least => Reach { whole: 5.0, middle: 25.0 },
                 Level::Light => Reach { whole: 5.4, middle: 35.0 },
                 Level::Medium if matches!(self, Self::Beside(_)) => {
-                    Reach { whole: 15.0, middle: 110.0 }
+                    Reach { whole: 9.0, middle: 110.0 }
                 }
-                Level::Medium => Reach { whole: 25.0, middle: 110.0 },
+                Level::Medium => Reach { whole: 12.0, middle: 110.0 },
                 Level::Strong => Reach { whole: 40.0, middle: 250.0 },
                 Level::Full => Reach { whole: 60.0, middle: 500.0 },
             };
@@ -192,7 +192,7 @@ impl Look {
             return match level {
                 Level::Least => Reach { whole: 4.0, middle: 25.0 },
                 Level::Light => Reach { whole: 5.0, middle: 35.0 },
-                Level::Medium => Reach { whole: 20.0, middle: 70.0 },
+                Level::Medium => Reach { whole: 10.0, middle: 70.0 },
                 Level::Strong => Reach { whole: 40.0, middle: 90.0 },
                 Level::Full => Reach { whole: 80.0, middle: 100.0 },
             };
@@ -215,6 +215,8 @@ impl Look {
                 _
             )
         );
+        let is_stall = matches!(self, Self::Building(BuildingKind::Stall, _));
+        let is_pole = matches!(self, Self::Object(ObjectKind::PowerPole | ObjectKind::BrokenLamp));
         match (level, self.is_small()) {
             // Two of them can face each other across a street, with 2,000 triangles each, and two
             // cars with 6,000 each can stand in front.
@@ -229,7 +231,10 @@ impl Look {
             (Level::Light, true) => Reach { whole: 10.0, middle: 35.0 },
             (Level::Light, false) if self.sells() => Reach { whole: 14.0, middle: 78.0 },
             (Level::Light, false) => Reach { whole: 22.0, middle: 78.0 },
-            (Level::Medium, true) => Reach { whole: 40.0, middle: 110.0 },
+            (Level::Medium, true) if is_pole => Reach { whole: 40.0, middle: 110.0 },
+            // Many of them stand close together, with up to 4,500 triangles each.
+            (Level::Medium, true) => Reach { whole: 20.0, middle: 110.0 },
+            (Level::Medium, false) if is_stall => Reach { whole: 20.0, middle: 180.0 },
             (Level::Medium, false) => Reach { whole: 50.0, middle: 180.0 },
             (Level::Strong, true) => Reach { whole: 80.0, middle: 250.0 },
             (Level::Strong, false) => Reach { whole: 140.0, middle: 440.0 },
@@ -245,10 +250,10 @@ impl Look {
         let is_pitch = matches!(self, Self::Beside(_));
         match level {
             Level::Least | Level::Light => 0.0,
-            Level::Medium if is_pitch => 6.0,
+            Level::Medium if is_pitch => 4.0,
             Level::Strong if is_pitch => 12.0,
             Level::Full if is_pitch => 20.0,
-            Level::Medium => 12.0,
+            Level::Medium => 5.0,
             Level::Strong => 20.0,
             Level::Full => 30.0,
         }
