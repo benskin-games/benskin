@@ -16,6 +16,7 @@ use crate::{
     footing::Footing,
     hazard::{GOAT_SIZE, Goat, POTHOLE_SIZE, PUDDLE_SIZE, Pothole, Puddle},
     horn::Horn,
+    noise::{Hears, careful_for},
     on_foot::{self, OnFoot},
     rivals::Respected,
 };
@@ -36,7 +37,8 @@ pub(super) struct Seen {
 
 type AnyBike = (Entity, Place, &'static LinearVelocity, Option<&'static OtherRider>);
 
-type Choosing = (Entity, &'static mut OtherRider, Place, &'static LinearVelocity);
+type Choosing =
+    (Entity, &'static mut OtherRider, Place, &'static LinearVelocity, Option<&'static Hears>);
 
 /// A puddle that dried out has no collider, and nobody avoids it.
 type OnTheRoad = (Or<(With<Pothole>, With<Puddle>, With<Goat>)>, Without<ColliderDisabled>);
@@ -104,8 +106,11 @@ pub(super) fn choose(
 ) {
     *step = step.wrapping_add(1);
     let ground = footing.now();
-    for (entity, mut rider, place, velocity) in &mut riders {
+    for (entity, mut rider, place, velocity, hears) in &mut riders {
         rider.since_choice += time.delta_secs();
+        if let Some(seconds) = careful_for(hears, time.delta_secs()) {
+            rider.rider.hears(seconds);
+        }
         if !chooses(*step, rider.number) {
             continue;
         }

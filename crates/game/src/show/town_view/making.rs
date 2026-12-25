@@ -65,7 +65,7 @@ pub(super) async fn make(look: Look, raw: Raw) -> Made {
     let [most, most_far] = look.most_from_afar();
     let mut far = boxed(&look.frame(), whole.color());
     if look.textured().is_some() {
-        return with_its_texture(look, raw.textured, far.simpler(most_far, FAR)).await;
+        return with_its_texture(look, raw.textured, far.simpler_inside(most_far, FAR)).await;
     }
     let patch = patch::patch_under(&tree);
     work::pause().await;
@@ -80,7 +80,7 @@ pub(super) async fn make(look: Look, raw: Raw) -> Made {
     };
     work::pause().await;
     if far.len() == 0 {
-        far = whole.simpler(most_far, FAR);
+        far = whole.simpler_inside(most_far, FAR);
     }
     work::pause().await;
     let has_more = |part| matches!(part, Part::Model(name, _) if light_copy(name).is_some() || dress_of(name).is_some());

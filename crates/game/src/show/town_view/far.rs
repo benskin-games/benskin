@@ -252,7 +252,8 @@ async fn joined(things: Arc<Vec<BuiltThing>>, known: HashMap<Look, Arc<Soup>>) -
         let painted = coat.filter(|_| known.contains_key(look)).map(|coat| {
             let mut boxes = look.frame();
             coat.paint(&mut boxes);
-            boxed(&boxes, PLAIN.to_linear().to_f32_array()).simpler(look.most_from_afar()[1], FAR)
+            boxed(&boxes, PLAIN.to_linear().to_f32_array())
+                .simpler_inside(look.most_from_afar()[1], FAR)
         });
         let far = match (&painted, known.get(look)) {
             (Some(painted), _) => painted,

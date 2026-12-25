@@ -22,6 +22,11 @@ The [level](quality.md) decides which details show.
 The resource `ModelDetail` turns the relief and the rounder shapes on or off, whatever the level. The game draws the
 relief with numbers. Only the houses also use photos: see [Photos of real walls](#photos-of-real-walls).
 
+## From far
+
+The simple copy of a building is always drawn, also behind the full one. `soup/inner.rs` moves its
+sides up to 2 cm inside, because two faces at the same place flicker.
+
 ## Houses up close
 
 The files of the houses are simple, so that phones can draw them. From Medium up, the game adds the
