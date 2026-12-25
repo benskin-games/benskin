@@ -154,9 +154,9 @@ impl Plugin for PolicePlugin {
     fn build(&self, app: &mut App) {
         app.insert_resource(Luck(Rng::with_seed(SEED)))
             .init_resource::<Spots>()
+            .add_observer(car::park)
             .init_resource::<Respected>()
             .add_message::<Checked>()
-            .add_observer(car::park)
             .add_systems(Startup, find_the_spots)
             .add_systems(FixedUpdate, (set_up, answer, pack_up).chain().after(parts::take_hits));
     }
