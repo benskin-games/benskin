@@ -22,8 +22,8 @@ use crate::{
 };
 
 /// The most triangles of the town that a rider sees at once on the lowest tier. The ground takes
-/// up to 20,000 of its 60,000, and people, animals and bikes need the rest.
-const MOST_TRIANGLES: usize = 14_000;
+/// up to 20,000 of its 90,000, and people, animals and bikes need the rest.
+const MOST_TRIANGLES: usize = 21_000;
 /// The most meshes of the town at once: each one is a draw call.
 const MOST_MESHES: usize = 40;
 
