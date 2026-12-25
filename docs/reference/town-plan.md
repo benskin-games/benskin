@@ -26,7 +26,7 @@ streets that are there now are the least that a quarter needs to join the town.
 | University | `campus.rs` | `x` -510 to -190, `z` -960 to -680 | Lecture halls, lawns, students in a hurry |
 | Ministries | `ministries.rs` | `x` 90 to 550, `z` -620 to -200 | Large buildings, an avenue with a roundabout, guards |
 | Factories | `industry.rs` | `x` 190 to 610, `z` -980 to -680 | Warehouses, a brewery, trucks, the power station |
-| Stadium | `stadium.rs` | `x` 350 to 730, `z` 200 to 560 | The stadium, bars, a small market |
+| Stadium | `stadium.rs`, and `arena.rs` for the stadium itself | `x` 350 to 730, `z` 200 to 560 | The stadium, bars, a small market |
 | Plantations | `plantation.rs` | `x` -450 to -190, `z` 200 to 400 | Bananas, cocoa, the cattle market |
 | Fishermen | `fishers.rs` | `x` 350 to 730, `z` 560 to 800 | A village, boats, the edge of a lake |
 
@@ -101,7 +101,8 @@ there from 1911 to 1991. These parts of it are on the map:
 | Quarters with numbers | `x` 190 to 510, `z` 60 to 480 | Planned streets that nobody finished |
 | Low ground | `x` -190 to 190, `z` 300 to 480 | Crooked lanes on wet clay |
 
-`STANDING` in `mountain_town.rs` places these buildings. Their models follow photos of the real ones.
+`STANDING` in `mountain_town.rs` places these buildings. Photos of the real town inspired their models, but no
+place has to be a copy.
 
 ### How two maps join
 

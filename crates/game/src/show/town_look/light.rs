@@ -57,6 +57,17 @@ impl Look {
             Self::Building(BuildingKind::Veranda, _) => [240, 30],
             // Many pieces stand side by side, and each one is a plain slab.
             Self::Building(BuildingKind::YardWall, _) => [60, 12],
+            Self::Building(BuildingKind::StadiumWall, 0..2) => [60, 12],
+            // The words on its boards tell whose stadium it is.
+            Self::Building(BuildingKind::StadiumWall, _) => [150, 12],
+            // Only the seats and the roof tell a stand from a wall.
+            Self::Building(BuildingKind::StadiumStand, _) => [500, 60],
+            Self::Building(BuildingKind::StadiumTerrace, _) => [240, 30],
+            // Its arch, its ball and its two booths.
+            Self::Building(BuildingKind::StadiumGate, _) => [400, 60],
+            // The mast is thin, and it shows from far away.
+            Self::Building(BuildingKind::Floodlight, _) => [160, 40],
+            Self::Building(BuildingKind::MarketShed, _) => [240, 30],
             // A wall without windows does not look like flats.
             Self::Building(BuildingKind::TallBuilding, _) => [360, 20],
             Self::Building(BuildingKind::Unfinished, 0) => [300, 108],

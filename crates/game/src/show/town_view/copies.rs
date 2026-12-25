@@ -35,7 +35,7 @@ const SIDES: u8 = 10;
 
 /// The models that have a light copy, with the file of that copy. It shows the texture of the whole
 /// model.
-const LIGHT_COPIES: [(&str, &str); 41] = [
+const LIGHT_COPIES: [(&str, &str); 50] = [
     ("building-covered-market", "building-covered-market-light"),
     ("building-goods-shed", "building-goods-shed-light"),
     ("building-lele-monument", "building-lele-monument-light"),
@@ -44,6 +44,13 @@ const LIGHT_COPIES: [(&str, &str); 41] = [
     ("building-parade-stand", "building-parade-stand-light"),
     ("building-station", "building-station-light"),
     ("building-town-hall", "building-town-hall-light"),
+    ("building-market-shed-2", "building-market-shed-2-light"),
+    ("building-stadium-gate", "building-stadium-gate-light"),
+    ("building-stadium-roof", "building-stadium-roof-light"),
+    ("building-stadium-stand", "building-stadium-stand-light"),
+    ("building-stadium-terrace", "building-stadium-terrace-light"),
+    ("building-stadium-wall-2", "building-stadium-wall-2-light"),
+    ("building-stadium-wall", "building-stadium-wall-light"),
     ("prop-basket-peppers", "prop-basket-peppers-light"),
     ("prop-basket-tomatoes", "prop-basket-tomatoes-light"),
     ("prop-crate-mangoes", "prop-crate-mangoes-light"),
@@ -58,6 +65,8 @@ const LIGHT_COPIES: [(&str, &str); 41] = [
     ("prop-food-soya", "prop-food-soya-light"),
     ("prop-food-water", "prop-food-water-light"),
     ("prop-fuel-bottles", "prop-fuel-bottles-light"),
+    ("prop-floodlight", "prop-floodlight-light"),
+    ("prop-goal", "prop-goal-light"),
     ("prop-goods-avocados", "prop-goods-avocados-light"),
     ("prop-goods-charcoal", "prop-goods-charcoal-light"),
     ("prop-goods-fish", "prop-goods-fish-light"),
