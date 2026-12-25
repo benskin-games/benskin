@@ -7,17 +7,18 @@ use benskin::{
     SimulationPlugin,
     bike::{Bike, Controls},
     client::Client,
-    fallen_poles::{FallenPoles, Stump, TornCable},
+    fallen_poles::{Fallen, FallenPoles, Stump, TornCable},
     games::OpenGame,
     ground::Shape,
     knock::Knocked,
+    power::{LowWire, Power},
     riders::{OtherRider, RidersPlugin, Traffic},
     street,
     town::Placed,
     weather::DaysBefore,
 };
 use benskin_sim::{
-    fallen_pole::NIGHTS,
+    fallen_pole::{Down, Fall, NIGHTS},
     map::{HALF_WIDTH, Life, ObjectKind, Street},
     relief::Relief,
 };
@@ -202,6 +203,29 @@ fn it_still_lies_when_the_player_comes_back() {
     (0..60).for_each(|_| put(&mut app, pole - ahead * 30.0, ahead, 0.0));
     assert!((leans(&mut app) - 90.0).abs() < 1.0);
     assert_eq!(count::<TornCable>(&mut app), 2);
+}
+
+#[test]
+fn a_low_wire_lets_go_with_its_pole_and_comes_back() {
+    let mut app = simulation();
+    let world = app.world_mut();
+    let mut wires = world.query::<(&LowWire, Has<ColliderDisabled>)>();
+    let number = wires.iter(world).next().map(|it| it.0.0).unwrap();
+    let network = &world.resource::<Power>().network;
+    let foot = network.poles[network.cables[number].from].at;
+    let map = street::map();
+    let fall = Fall::after(&map, foot, 7.6, (0.0, 1.0), &[]).unwrap();
+    let is_loose = |app: &mut App| {
+        (0..3).for_each(|_| app.update());
+        let world = app.world_mut();
+        let mut wires = world.query::<(&LowWire, Has<ColliderDisabled>)>();
+        wires.iter(world).find(|it| it.0.0 == number).unwrap().1
+    };
+    assert!(!is_loose(&mut app));
+    app.world_mut().resource_mut::<FallenPoles>().0.push(Fallen::lying(fall, Down::default()));
+    assert!(is_loose(&mut app));
+    app.world_mut().run_schedule(OpenGame);
+    assert!(!is_loose(&mut app));
 }
 
 #[test]

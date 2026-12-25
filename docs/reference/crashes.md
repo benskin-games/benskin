@@ -71,6 +71,7 @@ houses and parked vehicles. Without any room, it stands. It lies after 1.2 secon
 the street from one side to the other. Cars and other riders stop before it. A driver takes another
 street, or looks for a way between the houses. After three nights the power company puts the pole up.
 
+The cables of the pole come down with it, and a low wire that it held stops nobody until it stands.
 A pole turns solid only when no bike and no driver is under it.
 
 ## Where the code is
