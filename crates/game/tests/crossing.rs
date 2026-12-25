@@ -215,8 +215,9 @@ fn another_rider_waits_for_a_herd_and_a_handcart_then_goes_on() {
 }
 
 /// Lets a walker step on the road, and puts the bike 5 m before them, at this speed. The number of the
-/// walker is `seed % 7`. Returns whether they fell, and the slowest the bike went.
-fn ride_into_a_walker(app: &mut App, speed: f32) -> (bool, f32) {
+/// walker is `seed % 7`. Returns whether they fell, and the slowest the bike went, or nothing when nobody
+/// steps on the road.
+fn ride_into_a_walker(app: &mut App, speed: f32) -> Option<(bool, f32)> {
     let on_the_road = |app: &mut App| {
         let world = app.world_mut();
         let mut walkers = world.query_filtered::<&Transform, With<Crosser>>();
@@ -226,11 +227,10 @@ fn ride_into_a_walker(app: &mut App, speed: f32) -> (bool, f32) {
     let walker = (0..60 * STEPS_PER_SECOND).find_map(|_| {
         app.update();
         on_the_road(app)
-    });
-    let walker = walker.expect("nobody steps on the road");
+    })?;
     let world = app.world_mut();
     let mut bikes = world.query_filtered::<(&mut Transform, &mut LinearVelocity), With<Bike>>();
-    let (mut place, mut velocity) = bikes.single_mut(world).unwrap();
+    let (mut place, mut velocity) = bikes.single_mut(world).ok()?;
     place.translation = Vec3::new(walker.x, 0.55, walker.z + 5.0);
     velocity.0 = Vec3::NEG_Z * speed;
     app.insert_resource(Controls { throttle: 1.0, steer: 0.0 });
@@ -240,9 +240,9 @@ fn ride_into_a_walker(app: &mut App, speed: f32) -> (bool, f32) {
         let world = app.world_mut();
         falls |= world.query::<&Floored>().iter(world).next().is_some();
         let mut bikes = world.query_filtered::<&LinearVelocity, With<Bike>>();
-        slowest = slowest.min(bikes.single(world).unwrap().length());
+        slowest = slowest.min(bikes.single(world).ok()?.length());
     }
-    (falls, slowest)
+    Some((falls, slowest))
 }
 
 /// Another seed gives another look: this one is a seller.
@@ -253,7 +253,7 @@ const MOTHER: u64 = 7;
 fn a_fast_bike_knocks_a_seller_over_who_gets_up_again() {
     let mut app = street_with(Kind::Walker, SELLER, HERE);
     // Nobody steps on the road far from the player.
-    let (falls, slowest) = ride_into_a_walker(&mut app, 13.0);
+    let (falls, slowest) = ride_into_a_walker(&mut app, 13.0).unwrap();
     assert!(falls, "the seller stays on his feet");
     assert!(slowest > 10.0, "it stops the bike: {slowest} m/s");
     run(&mut app, 4);
@@ -264,5 +264,5 @@ fn a_fast_bike_knocks_a_seller_over_who_gets_up_again() {
 #[test]
 fn nobody_rides_into_a_mother_with_her_baby() {
     let mut app = street_with(Kind::Walker, MOTHER, HERE);
-    assert!(!ride_into_a_walker(&mut app, 13.0).0);
+    assert!(!ride_into_a_walker(&mut app, 13.0).unwrap().0);
 }

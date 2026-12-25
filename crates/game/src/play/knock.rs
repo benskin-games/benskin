@@ -70,6 +70,12 @@ impl Knocked {
         self.shock.falls() && self.moment().lies()
     }
 
+    /// Whether the hit throws people off the bike at this moment.
+    #[must_use]
+    pub fn throws(&self) -> bool {
+        self.shock.falls() && self.moment() == Moment::Gives
+    }
+
     /// Whether the obstacle stood ahead of a bike that points this way.
     #[must_use]
     pub fn is_from_ahead(&self, ahead: Vec3) -> bool {

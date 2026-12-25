@@ -171,7 +171,7 @@ pub(crate) fn get_off(
 ) {
     for (entity, client, who) in &clients {
         if client.mood() == Mood::WantsOff {
-            if bikes.iter().any(Knocked::lies) {
+            if bikes.iter().any(Knocked::throws) {
                 commands.entity(entity).remove::<Client>();
             } else {
                 commands.entity(entity).despawn();

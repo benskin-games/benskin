@@ -80,13 +80,15 @@ type OnFoot = Or<(With<Waving>, With<Runner>, With<WalksHome>)>;
 type WhoIsThere =
     (Entity, &'static Passenger, Option<&'static Dressed>, Has<Runner>, &'static Children);
 
+type AModel = (With<Model>, Without<Passenger>);
+
 /// Whoever waits, runs or walks home, and also whoever waits there next.
 fn dress_those_on_foot(
     mut commands: Commands,
     models: Res<Models>,
     people: Query<WhoIsThere, OnFoot>,
     old: Query<(), With<Model>>,
-    mut fallen: Query<(&Shown, &mut Transform), (With<Model>, Without<Passenger>)>,
+    mut fallen: Query<(&Shown, &mut Transform), AModel>,
     mut players: Query<&mut AnimationPlayer>,
     mut boxes: Query<&mut Visibility, With<StandIn>>,
 ) {

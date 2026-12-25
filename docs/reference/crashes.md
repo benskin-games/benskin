@@ -46,7 +46,7 @@ Nobody falls under a bike slower than 8 m/s (29 km/h): everyone steps aside in t
 
 | Hit by the bike | Effect |
 |---|---|
-| Adult on foot | Is thrown aside, rolls, gets up after 2.3 s, complains and walks on |
+| Adult on foot | Is thrown aside, rolls, is up after 2.3 s, complains, and walks on after 3.2 s |
 | Pupil, mother with a baby | Never hit: they always get away |
 | Hen | Rolls over and runs off after 0.9 s |
 | Goat | Rolls over its side once and runs on |
@@ -73,7 +73,7 @@ after the softest fall and 5.5 m after a hit that takes 14 m/s. Wet ground gives
 Time never stops or slows down for a hit. Whoever falls stretches out: from 0.4 s on, hips and knees no longer fold.
 Other people who fall get up 0.2 s one after the other.
 
-A client who has had enough falls with the bike, gets up after 2.3 s and walks home. One who stays comes back to the
+A client who has had enough falls with the bike, is up after 2.3 s and walks home. One who stays comes back to the
 seat. Nobody bleeds or has a wound. During this time nobody gets on the bike, and the driver cannot get off.
 
 ## Where the code is

@@ -182,7 +182,7 @@ impl Party {
                 .filter(|_| !member.who.is_solid());
             let before = (member.across, member.along);
             let hit = bikes.iter().enumerate().find_map(|(at, bike)| {
-                Some((at, down::hit(&member, at, bike)?)).filter(|_| member.down.is_none())
+                member.down.is_none().then_some((at, down::hit(&member, at, bike)?))
             });
             if let Some((by, fall)) = hit {
                 member.down = Some(fall);

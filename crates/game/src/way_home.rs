@@ -124,7 +124,7 @@ pub(crate) fn set_down(
         let seat = client::seat();
         let sides = [-BESIDE, BESIDE].map(|x| bike.transform_point(seat.with_x(x)));
         let near = to.unwrap_or(bike.translation.xz());
-        let falls = knocked.filter(|it| it.lies());
+        let falls = knocked.filter(|it| it.throws());
         let Some(home) = ways.walk(&sides, near, who, client) else {
             commands.entity(client).try_despawn();
             continue;

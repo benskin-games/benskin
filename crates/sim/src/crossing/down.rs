@@ -69,5 +69,5 @@ pub(super) fn hit(member: &Member, by: usize, bike: &Bike) -> Option<Down> {
         && (bike.along - member.along).abs() < bike.half_length + member.who.half_width();
     let is_hit = is_near && member.can_fall() && bike.speed_along.abs() > KNOCKS;
     let aside = ASIDE.copysign(member.across - bike.across);
-    is_hit.then(|| Down { seconds: 0.0, thrown: TAKES * bike.speed_along, aside, by })
+    is_hit.then_some(Down { seconds: 0.0, thrown: TAKES * bike.speed_along, aside, by })
 }

@@ -124,8 +124,18 @@ fn nobody_gets_off_a_bike_that_lies_on_the_street() {
 
 #[test]
 fn a_client_falls_with_the_bike_and_walks_away_once_they_are_up() {
-    let mut app = before_a_wall(12.0, 0.0, Obstacle::Wall);
-    let mut walker = |app: &mut App| {
+    let mut app = before_a_wall(0.0, 0.0, Obstacle::Wall);
+    // Faster step by step, or the client would mind the start already.
+    for speed in 1..=12 {
+        let world = app.world_mut();
+        let mut bikes = world.query_filtered::<(&mut Transform, &mut LinearVelocity), With<Bike>>();
+        for (mut place, mut velocity) in bikes.iter_mut(world) {
+            place.translation.z = 0.0;
+            velocity.0 = Vec3::NEG_Z * speed as f32;
+        }
+        app.update();
+    }
+    let walker = |app: &mut App| {
         let world = app.world_mut();
         let mut walkers = world.query_filtered::<(&Transform, Option<&Floored>), With<WalksHome>>();
         walkers.iter(world).next().map(|(place, floored)| (place.translation, floored.copied()))
