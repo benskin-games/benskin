@@ -7,6 +7,7 @@ use super::{Company, Spot};
 use crate::{
     map::{AROUND_A_STOP, Area, Building, BuildingKind, HALF_WIDTH, Lot, Map, Street},
     night::Bed,
+    region::Region,
     shortcut::Shortcut,
 };
 
@@ -63,7 +64,8 @@ impl Places {
             open_by_day: open(&[BuildingKind::Shop, BuildingKind::Callbox, BuildingKind::Stall]),
             open_at_night: open(&[BuildingKind::Bar]),
             always_open: map.counters().map(|it| Area::around(it, (0.0, 0.0)).into()).collect(),
-            home: home(&buildings),
+            // The driver has one room, and the other towns are far from it.
+            home: home(&buildings).filter(|_| map.region == Region::LargeTown),
         }
     }
 
@@ -233,5 +235,12 @@ mod tests {
             .count();
         assert!(dangerous > 0);
         assert!(spots(true).all(|(at, by_day)| places.spot(&map, at, by_day).lit));
+    }
+
+    #[test]
+    fn the_driver_has_a_room_in_the_large_town_only() {
+        let has_a_home = |region| Places::of(&Map::of(region, 21)).home().is_some();
+        let homes: Vec<_> = Region::ALL.into_iter().filter(|&it| has_a_home(it)).collect();
+        assert_eq!(homes, [Region::LargeTown]);
     }
 }

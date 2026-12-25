@@ -1,7 +1,7 @@
 //! Shows the town with its models. Each thing has three looks, from its whole model down to its
-//! largest parts, and shows one of them by its distance. Most have their colours in their corners, so
-//! they share one material and no texture. A vehicle has a texture, except from far, and the things of
-//! a fishing village share one.
+//! largest parts, and shows one of them by its distance. Their colours are in their corners, so
+//! they all share one material and no texture. Only a vehicle has a texture, except from far,
+//! and so does any look with `Look::textured`.
 //!
 //! The far looks of what people built are always there, joined into a few large meshes: a draw call
 //! for each kind of house would be too many. The parts of a far look are also in the nearer looks,
@@ -27,6 +27,7 @@ use crate::{
     town::{Beside, Built, Edition, Parked, Placed},
     town_detail::{Better, Grade, improve},
     town_look::{Look, Reach},
+    travel::MapStage,
 };
 
 mod built;
@@ -66,14 +67,16 @@ impl Plugin for TownViewPlugin {
         app.init_resource::<mipmaps::Shrinking>()
             .init_resource::<pictures::Pictures>()
             .add_plugins((FinishPlugin, PatchPlugin))
-            .add_systems(Startup, (load, pictures::hang))
+            .add_systems(Startup, load)
+            .add_systems(MapStage::Now, far::join_the_next)
             .add_systems(
                 Update,
                 (
                     read.run_if(resource_exists::<Files>),
                     make.run_if(resource_exists::<Making>),
-                    pictures::load,
-                    (mipmaps::shrink, mipmaps::show).run_if(resource_exists::<Assets<Image>>),
+                    far::show_the_next.run_if(resource_exists::<far::NextFar>),
+                    (pictures::load, mipmaps::shrink, mipmaps::show)
+                        .run_if(resource_exists::<Assets<Image>>),
                     name_the_looks,
                     dress.run_if(resource_exists::<Looks>),
                     gone::hide_the_broken,

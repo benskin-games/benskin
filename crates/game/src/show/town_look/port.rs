@@ -10,10 +10,6 @@ mod blocks;
 
 use blocks::Block;
 
-/// The picture that all of them wear, by the start of its file name. Their own files name it, but do
-/// not hold it.
-pub(super) const PICTURE: &str = "port";
-
 /// The files of its model, if it belongs to the port: the whole one and its light copy.
 pub(super) fn models(look: Look) -> Option<[&'static str; 2]> {
     let Look::Building(kind, edition) = look else { return None };

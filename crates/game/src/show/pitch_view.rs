@@ -6,7 +6,13 @@ use std::f32::consts::{PI, TAU};
 use benskin_sim::arena::Arena;
 use bevy::{light::NotShadowCaster, prelude::*};
 
-use crate::{ground::Town, mirror::not_mirrored, soup::Soup, view::matte};
+use crate::{
+    ground::Town,
+    mirror::not_mirrored,
+    soup::Soup,
+    travel::{MapStage, OnEachMap},
+    view::matte,
+};
 
 /// Old chalk.
 const CHALK: Color = Color::srgb_u8(0xe9, 0xe6, 0xd6);
@@ -27,7 +33,7 @@ pub struct PitchPlugin;
 
 impl Plugin for PitchPlugin {
     fn build(&self, app: &mut App) {
-        app.add_systems(Startup, mark);
+        app.on_each_map(MapStage::Now, || mark);
     }
 }
 
@@ -95,6 +101,22 @@ fn arc(middle: Vec2, far: f32, from: f32, over: f32) -> Vec<Vec2> {
 #[cfg(test)]
 mod tests {
     use super::*;
+
+    #[test]
+    fn the_lines_come_back_when_the_player_comes_back_to_the_town() {
+        let mut app = App::new();
+        app.add_plugins(PitchPlugin)
+            .init_resource::<Town>()
+            .init_resource::<Assets<Mesh>>()
+            .init_resource::<Assets<StandardMaterial>>();
+        app.update();
+        let mut drawn = app.world_mut().query_filtered::<Entity, With<Mesh3d>>();
+        let lines = drawn.single(app.world()).unwrap();
+        // They leave with their map.
+        app.world_mut().despawn(lines);
+        app.world_mut().run_schedule(MapStage::Now);
+        assert_eq!(drawn.iter(app.world()).count(), 1);
+    }
 
     #[test]
     fn the_lines_face_up_and_stay_on_the_pitch() {

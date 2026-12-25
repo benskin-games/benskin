@@ -36,7 +36,7 @@ impl Look {
 
     /// The most triangles that it takes from some way off, and from far.
     pub(crate) fn most_from_afar(self) -> [usize; 2] {
-        if self.picture().is_some() {
+        if port::models(self).is_some() {
             return port::most_from_afar(self);
         }
         match self {
@@ -121,7 +121,7 @@ impl Look {
                 Level::Full => Reach { whole: 120.0, middle: 500.0 },
             };
         }
-        if self.picture().is_some() {
+        if port::models(self).is_some() {
             return port::reach(self, level);
         }
         if matches!(self, Self::Building(BuildingKind::Villa, 2..)) {

@@ -15,6 +15,7 @@ use crate::{
     lamps::LampsViewPlugin,
     quality::{self, QualityChoice},
     show::beams::BeamsPlugin,
+    travel::Stays,
     view::{self, DRY_ROUGHNESS, Earth},
     weather::{Day, Wetness},
     wet::{Sheet, Wet},
@@ -136,10 +137,17 @@ pub(crate) struct Scattered;
 /// It is the moon too: the two never shine together. `light_the_street` places it.
 fn spawn_the_sun(mut commands: Commands) {
     let near = near_shadows(1, SHADOW_DISTANCE);
-    commands.spawn((Name::new("Sun"), DirectionalLight::default(), Transform::default(), near));
+    commands.spawn((
+        Name::new("Sun"),
+        Stays,
+        DirectionalLight::default(),
+        Transform::default(),
+        near,
+    ));
     commands.spawn((
         Name::new("Scattered sun"),
         Scattered,
+        Stays,
         DirectionalLight { illuminance: 0.0, ..default() },
         Transform::default(),
         Visibility::Hidden,

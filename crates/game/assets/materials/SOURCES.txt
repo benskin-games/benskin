@@ -3,5 +3,7 @@
 # name the free photos that they are made of.
 #
 # file                     commit of benskin-assets                  licence    SHA-256
-port-1024.png                     5004ceffc131afdcf68baeff36658017a2ee47b3  CC0-1.0    ae2c00352d8c9cbf6ade4e094990b9e08488650c7ce8385fe3eb2e1ecdf89a63
-port-256.png                      5004ceffc131afdcf68baeff36658017a2ee47b3  CC0-1.0    beaa7db88c65bd7c2a131591c07a02e908654038317e7838023c98c8ea96e55e
+fishing-village-1024.png   51745aa148d923d35f189eb8f3662b610634f7c0  CC0-1.0    6f05c94003a222c02a7b1e7fbbd365c3dcc24876d2e06ecbcb64146d814087fb
+fishing-village-256.png    51745aa148d923d35f189eb8f3662b610634f7c0  CC0-1.0    96438efa71fb890fcbf01914ef674e928c989f8f89c74b347ec048926d2a721f
+port-1024.png              5004ceffc131afdcf68baeff36658017a2ee47b3  CC0-1.0    ae2c00352d8c9cbf6ade4e094990b9e08488650c7ce8385fe3eb2e1ecdf89a63
+port-256.png               5004ceffc131afdcf68baeff36658017a2ee47b3  CC0-1.0    beaa7db88c65bd7c2a131591c07a02e908654038317e7838023c98c8ea96e55e

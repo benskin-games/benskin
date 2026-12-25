@@ -252,12 +252,6 @@ impl Look {
         }
     }
 
-    /// The picture that its files wear without holding it, by the start of the file name. Several looks
-    /// share it.
-    pub(crate) fn picture(self) -> Option<&'static str> {
-        port::models(self).map(|_| port::PICTURE)
-    }
-
     /// Where the files of `textured` stand, seen from the middle of its ground. The front of a vehicle is
     /// at `-x` in its file, and that of anything else at `+z`.
     pub(crate) fn turned(self) -> Transform {
