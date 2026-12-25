@@ -35,6 +35,7 @@ mod ground_mesh;
 mod input;
 mod jolt;
 mod looks;
+mod seen_ground;
 
 pub(crate) use camera::follow;
 use camera::{look_around, spawn_camera};
@@ -45,6 +46,7 @@ pub(crate) use input::keyboard_controls;
 use input::{WasUsed, read_input};
 pub(crate) use looks::{SHORE, bike_mesh_in, body_mesh, matte, painted, parked_bike_mesh_in};
 use looks::{add_look, dress_clients, dress_puddles, pool};
+pub(crate) use seen_ground::SeenGround;
 
 // The approved colours, from `style/palette.toml` in the `benskin-assets` repository.
 pub(crate) const RIPE_PLANTAIN: Color = Color::srgb_u8(0xe8, 0xb6, 0x2c);

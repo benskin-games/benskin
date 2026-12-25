@@ -18,6 +18,7 @@ mod area;
 mod beside;
 mod building;
 mod bump;
+mod hill;
 mod lamp;
 mod landmark;
 mod life;
@@ -29,6 +30,7 @@ mod ways;
 pub use area::{Area, Lot};
 pub use building::{Building, BuildingKind};
 pub use bump::{BumpKind, Pit, SpeedBump};
+pub use hill::Hill;
 pub use lamp::{LAMP_SPACING, StreetLamp};
 pub use life::Life;
 pub use object::{Object, ObjectKind, Vehicle, VehicleKind};
@@ -159,6 +161,8 @@ pub struct Map {
     pub kiosk: Option<(f32, f32)>,
     /// Where a driver repairs the bike, if anywhere. It looks towards the highest `x`.
     pub workshop: Option<(f32, f32)>,
+    /// The hills. Without any, the ground is level apart from its bumps.
+    pub hills: Vec<Hill>,
 }
 
 /// Half the width of the ground on the two sides of the main street and of the road out.
@@ -232,6 +236,7 @@ impl Map {
             gates: vec![layout::gate()],
             kiosk: Some(KIOSK),
             workshop: Some(WORKSHOP),
+            hills: Vec::new(),
         };
         // They go where the houses leave room.
         map.shortcuts = shortcut::places::find(&map);

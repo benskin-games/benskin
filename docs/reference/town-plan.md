@@ -117,6 +117,7 @@ The tests of `region.rs` check each of these for every map:
 - A town has a kiosk, a workshop, a market and one main street, at `x` = 0 along `z`. The other riders
   and those who cross look for it there. A road has no main street, so nobody else rides on it yet.
 - The kiosk stands 16 metres east of a street along `z`, and the workshop 16 metres west of one.
+- A map may have `hills`. None is steeper than a tired engine climbs.
 - A village promises none of these: no main street, no counter, no car and no police check.
 
 To add a map, add a value to `Region` with its key, name and kind, a file in `layout/regions/`, and a

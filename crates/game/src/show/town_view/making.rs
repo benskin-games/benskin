@@ -17,6 +17,7 @@ use super::{
 };
 use crate::{
     finish::{Finished, ROUND, TownPaint},
+    flora::{self, Leafy, PlantPaint},
     ground::{Shape, Town},
     patch,
     quality::{self, QualityChoice},
@@ -79,6 +80,7 @@ pub(super) struct Looks {
     pub(super) meshes: HashMap<Look, [Handle<Mesh>; 3]>,
     pub(super) patches: HashMap<Look, Handle<Mesh>>,
     pub(super) paint: Handle<Finished>,
+    pub(super) leaves: Handle<Leafy>,
     /// For the plain copy of a parasol, and for the round one, which is larger.
     pub(super) cloth: HashMap<Look, [Handle<Mesh>; 2]>,
     /// Adds light to what is behind it.
@@ -226,35 +228,37 @@ fn make_looks(
         .filter_map(|(&name, (mesh, image))| Some((name, Soup::read(mesh, |at| texel(image, at))?)))
         .collect();
     let make = |&look: &Look| {
-        let finished = |copy| soup_of(look, &models, copy).finished(look.is_plant());
+        let finished = |copy| soup_of(look, &models, copy).finished();
         let whole = finished(Copy::Light);
         let has_more = |part| matches!(part, Part::Model(name, _) if light_copy(name).is_some() || dress_of(name).is_some());
         let has_more = look.parts().into_iter().any(has_more);
         let full = has_more.then(|| soup_of(look, &models, Copy::Whole));
         let patch = whole.patch();
         let [most, most_far] = look.most_from_afar();
-        let (spare, spare_far) =
-            if look.is_plant() { (Spare::Small, Spare::Curves) } else { (NEARER, FAR) };
         let mut far = boxed(&look.frame(), whole.color());
         if look.textured().is_some() {
             // Until its textured meshes take the place of the first two, or when they are missing.
-            let far = far.simpler(most_far, spare_far);
+            let far = far.simpler(most_far, FAR);
             return (look, [far.clone(), far.clone(), far], patch, None);
         }
         let middle = if let Some(stand_ins) = stand_ins_of(look) {
             let left = most.saturating_sub(stand_ins.len());
-            let mut middle = finished(Copy::WithoutStandIns).simpler(left, spare);
+            let mut middle = finished(Copy::WithoutStandIns).simpler(left, NEARER);
             middle.add(&stand_ins, Transform::IDENTITY);
             middle
         } else {
-            whole.simpler(most, spare)
+            whole.simpler(most, NEARER)
         };
         if far.len() == 0 {
-            far = whole.simpler(most_far, spare_far);
+            far = whole.simpler(most_far, FAR);
         }
         (look, [whole, middle, far], patch, full)
     };
-    let all: Vec<Look> = Look::all().collect();
+    let (plants, all): (Vec<Look>, Vec<Look>) = Look::all().partition(|it| it.is_plant());
+    let grown = work::on_all_cores(&plants, |&look| {
+        let far = [flora::Detail::Some, flora::Detail::Far].map(|it| flora::mesh(look, it));
+        (look, far, flora::patch(look))
+    });
     let mut patches = HashMap::new();
     let mut soups: HashMap<Look, [Soup; 3]> = HashMap::new();
     let mut full_ones = HashMap::new();
@@ -271,11 +275,17 @@ fn make_looks(
         let mut parasol = Soup::default();
         parasol.add(models.get(name)?, place);
         // A copy gets round where the finish lets the light flow over it.
-        let round = copy_of(&parasol.finished(look.is_plant()), Grade::Round);
+        let round = copy_of(&parasol.finished(), Grade::Round);
         Some((look, [parasol, round].map(|copy| copy.shining(bulb, CLOTH))))
     });
     let mut looks: HashMap<_, _> =
         soups.iter().map(|(&look, details)| (look, details.each_ref().map(Soup::mesh))).collect();
+    let mut plain = Vec::new();
+    for (look, [some, far], patch) in grown {
+        plain.push((look, Source::Grown));
+        patches.extend(patch.map(|patch| (look, patch)));
+        looks.insert(look, [some.clone(), some, far]);
+    }
     let (mut textures, mut wheels) = (HashMap::new(), HashMap::new());
     for (look, Textured { meshes: [mut near, mut light], texture, rolling }) in textured {
         if let Ok(triangles) = near.triangles() {
@@ -301,7 +311,9 @@ fn make_looks(
             let full = full_ones.remove(&look).map(Source::Raw);
             (look, full.unwrap_or(Source::Finished(whole)))
         })
-        .collect();
+        .collect::<Vec<_>>();
+    // Plants first: they are quick to make, and stand everywhere.
+    let whole = plain.into_iter().chain(whole).collect();
     let (cloth, from_afar) = (cloth.collect(), Arc::new(from_afar));
     Made { looks, whole, patches, cloth, far, from_afar, textures, rolling: wheels }
 }
@@ -320,7 +332,7 @@ pub(super) fn make(
     mut meshes: ResMut<Assets<Mesh>>,
     mut materials: ResMut<Assets<StandardMaterial>>,
     mut shrinking: ResMut<Shrinking>,
-    paint: Res<TownPaint>,
+    (paint, leaves): (Res<TownPaint>, Res<PlantPaint>),
     choice: Option<Res<QualityChoice>>,
 ) {
     if !making.0.as_ref().is_some_and(Work::is_ready) {
@@ -357,6 +369,7 @@ pub(super) fn make(
         meshes: looks.map(|(look, details)| (look, details.map(|it| meshes.add(it)))).collect(),
         patches: patches.into_iter().map(|(look, mesh)| (look, meshes.add(mesh))).collect(),
         paint,
+        leaves: leaves.0.clone(),
         cloth: cloth
             .into_iter()
             .map(|(look, copies)| (look, copies.map(|it| meshes.add(it))))
