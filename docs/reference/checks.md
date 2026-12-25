@@ -31,6 +31,13 @@ the recipes of that check changed.
 Cargo, so a new file in `tests` needs no change there. It gives the slowest ones out first. When one part
 takes much longer than the others, correct the seconds in that script.
 
+## The saved build
+
+Each run starts from a saved build of Bevy and the other dependencies, so that it builds only our own
+crates. `main` saves one for `check`, and the nightly ride saves one for `ride`. It holds `Cargo.lock` too,
+so every run of a week uses the same versions. The first run of a week, or after a change of the root
+`Cargo.toml` or of `vendor`, takes about 10 minutes longer. `scripts/kept-build.sh` says why.
+
 ## On `main` and at night
 
 On `main`, the Rust part looks at every file that changed since the last green run there. A change of a
