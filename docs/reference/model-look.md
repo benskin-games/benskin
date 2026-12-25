@@ -127,13 +127,16 @@ it. So all trees around the camera are one mesh on a phone, and up to nine on a 
 camera has moved 14 metres, another thread makes the next ones. `flora/copse.rs` copies the same
 plants into them, and a tree far away is only a few flat pictures.
 
-| Level | Trees reach | Bushes reach | High grass reaches | Triangles in view, most |
+| Level | Trees reach | Bushes reach | High grass reaches | Triangles in view with their shadows, most |
 |---|---|---|---|---|
 | Least | 150 m | 40 m | 45 m | 17,000 |
 | Light | 175 m | 45 m | 55 m | 22,000 |
-| Medium | 320 m | 90 m | 110 m | 75,000 |
-| Strong | 450 m | 180 m | 180 m | 240,000 |
-| Full | 800 m | 280 m | 280 m | 600,000 |
+| Medium | 280 m | 70 m | 85 m | 55,000 |
+| Strong | 450 m | 180 m | 180 m | 330,000 |
+| Full | 800 m | 280 m | 280 m | 1,000,000 |
+
+Only trees throw a shadow, because each step of the shadows draws its plants once more. The simple
+computer tier uses Medium, and its whole picture has 375,000 triangles.
 
 Where more grows than that, the game shortens all three distances until it fits. A test keeps them above
 70 percent.
