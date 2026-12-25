@@ -32,10 +32,10 @@ const HILLS: [Hill; 2] = [
 ];
 
 /// What people built at one spot each.
-pub(super) const STANDING: [Standing; 10] = {
+pub(super) const STANDING: [Standing; 11] = {
     use BuildingKind::{
-        CoveredMarket, GoodsShed, LeleMonument, MarketGate, OldWagon, ParadeStand, RailwayStation,
-        TownHall,
+        Cathedral, CoveredMarket, GoodsShed, LeleMonument, MarketGate, OldWagon, ParadeStand,
+        RailwayStation, TownHall,
     };
     const NORTH: Point = (0.0, -1.0);
     const SOUTH: Point = (0.0, 1.0);
@@ -54,6 +54,8 @@ pub(super) const STANDING: [Standing; 10] = {
         standing(ParadeStand, (62.0, 35.0), NORTH),
         // At the edge of the plateau, over the good road.
         standing(TownHall, (-315.0, -208.0), (0.65, -0.76)),
+        // On the top of its hill, so that one sees the bell tower from far.
+        standing(Cathedral, (361.7, -298.3), (0.1414, 0.99)),
     ]
 };
 

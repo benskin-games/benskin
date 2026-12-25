@@ -88,7 +88,8 @@ impl Look {
                 | BuildingKind::GoodsShed
                 | BuildingKind::CoveredMarket
                 | BuildingKind::TownHall
-                | BuildingKind::ParadeStand,
+                | BuildingKind::ParadeStand
+                | BuildingKind::Cathedral,
                 _,
             ) => [400, 60],
             Self::Building(BuildingKind::MarketGate | BuildingKind::LeleMonument, _) => [320, 60],

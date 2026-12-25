@@ -97,7 +97,7 @@ there from 1911 to 1991. These parts of it are on the map:
 | Central market | -80, 150 | The gate tower and the hall of 1969, on the street of the traders |
 | Station | `x` -490 to -190, `z` 0 to 480 | The station of 1911 at -300, 364, a store for coffee on each side, and two old wagons on the last rails |
 | Plateau of Poola | A hill of 12 m around -317, -206 | The town hall at -315, -208, houses of the old administration, gardens |
-| Mission | A hill of 9 m around 361, -302 | Gardens and quiet streets. The cathedral has no model yet: we found no photo of it |
+| Mission | A hill of 9 m around 361, -302 | The cathedral at 362, -298, with its bell tower, gardens and quiet streets. It is our own design |
 | Quarters with numbers | `x` 190 to 510, `z` 60 to 480 | Planned streets that nobody finished |
 | Low ground | `x` -190 to 190, `z` 300 to 480 | Crooked lanes on wet clay |
 

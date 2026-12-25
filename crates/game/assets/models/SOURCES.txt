@@ -27,6 +27,8 @@ building-barbed-wall.glb          877d26abbda7f30a825ffa502d624c2f44f961e5  CC-B
 building-brick-hipped-house-2.glb   e91d5320deab5dc0e6f78f62cd21daf1ae88488b  CC-BY-4.0  004c7dfdffa7af1900082fdea3818907055bd71b569b7249ff437138b181d724
 building-brick-hipped-house.glb     e91d5320deab5dc0e6f78f62cd21daf1ae88488b  CC-BY-4.0  8fedbdb3cfa08fe57720d3fe0823adef0aad1cd3e900803d60ecc0eb5727266c
 building-callbox.glb              628ae19198f1a9992a381cfb6fbf29553c221ffc  CC-BY-4.0  242db00c2a7bfbc11840b7a37000d967833eda831ee122122fc8ad69e3aab606
+building-cathedral-light.glb        69fe7d7b085488761637d5c1855335f4011c067e  CC-BY-4.0  5500c9d71f6ff4963150789a0d8ab6700a24b2807790da454a413a4fb56546f1
+building-cathedral.glb              69fe7d7b085488761637d5c1855335f4011c067e  CC-BY-4.0  d4f7bf8bba495908899235e58f4411446029e4eb9467ec020e6ae016b3b312b2
 building-chief-hall.glb           2593771a9701a756c25830a7cece0fa2779552d4  CC-BY-4.0  bd7150844f5853dbde9e9983d18d93e82e2743a86783b01d56a9fc97c719879e
 building-covered-market-light.glb   2212aeaaec7e52c6b4ef030c992bcf942ef64fd5  CC-BY-4.0  a779573f8b0091d273bb37517ffa56846395d68eacd45aa782bf6e188ba962d1
 building-covered-market.glb         2212aeaaec7e52c6b4ef030c992bcf942ef64fd5  CC-BY-4.0  d86c6ec8b2d23f72ebd1e5a266d56d8f9b72d6d455ef4b83f2642abe163f3f09

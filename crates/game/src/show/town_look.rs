@@ -94,6 +94,8 @@ impl Look {
             // Through the open gate, past the heap of scrap, into the hut at the back.
             (BuildingKind::Scrapyard, _) => &[(-0.9, 4.7), (-3.3, 5.3), (-3.3, 6.8)],
             (BuildingKind::TownHall, _) => &[(0.0, 4.2)],
+            // Through the porch.
+            (BuildingKind::Cathedral, _) => &[(1.97, 6.6)],
             // The middle one of its three ways in.
             (BuildingKind::CoveredMarket, _) => &[(-1.72, 3.2)],
             (

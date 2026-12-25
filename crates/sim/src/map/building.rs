@@ -79,6 +79,8 @@ pub enum BuildingKind {
     ParadeStand,
     /// A goods wagon on the last rails of the closed railway.
     OldWagon,
+    /// A large church with a bell tower at its side.
+    Cathedral,
     /// The covered stand of the stadium.
     StadiumStand,
     /// Steps of concrete where people sit in the sun.
@@ -97,7 +99,7 @@ pub enum BuildingKind {
 
 impl BuildingKind {
     /// Every kind.
-    pub const ALL: [Self; 42] = [
+    pub const ALL: [Self; 43] = [
         Self::House,
         Self::Villa,
         Self::Kitchen,
@@ -133,6 +135,7 @@ impl BuildingKind {
         Self::TownHall,
         Self::ParadeStand,
         Self::OldWagon,
+        Self::Cathedral,
         Self::StadiumStand,
         Self::StadiumTerrace,
         Self::StadiumGate,
@@ -181,6 +184,7 @@ impl BuildingKind {
             Self::TownHall => (28.1, 11.8, 7.2),
             Self::ParadeStand => (23.3, 9.6, 8.0),
             Self::OldWagon => (17.0, 2.6, 3.6),
+            Self::Cathedral => (16.8, 26.9, 17.9),
             Self::StadiumStand => (46.4, 13.1, 9.9),
             Self::StadiumTerrace => (32.2, 6.9, 4.5),
             Self::StadiumGate => (14.4, 6.2, 8.2),
