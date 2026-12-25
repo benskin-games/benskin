@@ -84,7 +84,7 @@ impl Shape {
             Detail::Light => 4,
             // The dent has rings of its own.
             Detail::Far if is_broken => 2,
-            Detail::Far => 3,
+            Detail::Far => 4,
         };
         let at = |x: f32, y: f32| Vec3::new(x, y, 0.0);
         let rise = if is_broken { -0.38 } else { RISE };
@@ -153,12 +153,11 @@ impl Shape {
         let plate = [(0.13, 0.130), (0.150, 0.130), (0.157, 0.124)]
             .map(|(y, half)| ring(Vec3::Y * y, Vec3::Y, Vec2::splat(half), 6.0, 16));
         all.join(Soup::over(&plate, steel));
-        let foot =
-            up(&[(0.155, 0.096), (0.19, 0.086), (0.26, 0.079), (0.367, 0.077), (0.375, 0.073)]);
+        let foot = up(&[(0.155, 0.096), (0.19, 0.086), (0.367, 0.077), (0.375, 0.073)]);
         all.join(Soup::tube(&foot, 12, steel));
         for (x, z) in [(1.0, 1.0), (1.0, -1.0), (-1.0, 1.0), (-1.0, -1.0)] {
             let at = Vec3::new(x, 0.0, z) * 0.098;
-            let bolt = [(0.150, 0.016), (0.166, 0.016), (0.174, 0.011), (0.177, 0.004)];
+            let bolt = [(0.150, 0.016), (0.166, 0.016), (0.176, 0.007)];
             all.join(Soup::tube(&bolt.map(|(y, radius)| (at + Vec3::Y * y, radius)), 6, DARK));
         }
         // The door to the wires, on the side away from the road.
@@ -192,7 +191,7 @@ impl Shape {
         // The frame of the glass. Without its glass, the head shows a dark hole.
         let frame = |down: f32, grow: f32| {
             let half = Vec2::new(BOWL.z + grow, BOWL.x + grow);
-            ring(Vec3::new(TO_THE_GLASS, -down, 0.0), Vec3::NEG_Y, half, 2.2, 20)
+            ring(Vec3::new(TO_THE_GLASS, -down, 0.0), Vec3::NEG_Y, half, 2.2, 14)
                 .into_iter()
                 .map(|it| head.transform_point(it))
                 .collect::<Ring>()

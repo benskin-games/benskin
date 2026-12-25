@@ -117,6 +117,14 @@ impl Look {
                 Level::Full => Reach { whole: 30.0, middle: 500.0 },
             };
         }
+        if matches!(self, Self::Lamp) && !level.is_light() {
+            // Nobody sees its bolts from further.
+            return match level {
+                Level::Full => Reach { whole: 90.0, middle: 880.0 },
+                Level::Strong => Reach { whole: 50.0, middle: 440.0 },
+                _ => Reach { whole: 28.0, middle: 180.0 },
+            };
+        }
         if matches!(self, Self::Beside(_)) {
             // Several models stand together, and the light levels leave them out. Each shows in two
             // looks only, so it goes away after the second one.

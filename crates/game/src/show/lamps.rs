@@ -7,7 +7,7 @@
 
 use avian3d::prelude::*;
 use benskin_sim::map::{self, BuildingKind, LAMP_SPACING};
-use bevy::{light::NotShadowCaster, prelude::*};
+use bevy::{camera::visibility::VisibilityRange, light::NotShadowCaster, prelude::*};
 
 use crate::{
     daylight::STREET_LAMP,
@@ -36,6 +36,8 @@ use vehicles::{
 };
 
 pub(crate) const POLE: Vec3 = Vec3::new(0.14, 5.4, 0.14);
+/// From further, the glass is smaller than a pixel of a phone, in metres. Its glow still shows.
+const GLASS_SHOWS: f32 = 90.0;
 /// The frosted glass by day.
 const FROSTED: Color = Color::srgb_u8(0xe9, 0xe4, 0xd2);
 /// How much whiter the light on the ground is than the glass, from 0 to 1. The red earth would
@@ -179,6 +181,7 @@ fn dress(
             lamp.spawn((
                 Mesh3d(looks.head.clone()),
                 MeshMaterial3d(looks.glass.clone()),
+                VisibilityRange::abrupt(0.0, GLASS_SHOWS),
                 NotShadowCaster,
                 Transform::from_translation(head),
                 Glass,
