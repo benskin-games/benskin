@@ -20,7 +20,7 @@ mod trees;
 
 pub use bridges::BridgeLook;
 pub(crate) use dress::dress_of;
-use models::unfinished;
+use models::{power_station, unfinished};
 pub use trees::Tree;
 
 /// Everything that may stand in the town. The number tells apart those of one kind.
@@ -292,6 +292,7 @@ impl Look {
             Self::Building(BuildingKind::Unfinished, 0) => {
                 unfinished().into_iter().map(|(at, size)| (at, size, None)).collect()
             }
+            Self::Building(BuildingKind::PowerStation, _) => power_station(),
             Self::Vehicle(kind) => vehicle_look::frame(kind),
             Self::Building(kind, edition) => ministry_look::frame(kind, edition),
             _ => Vec::new(),

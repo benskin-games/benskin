@@ -95,6 +95,24 @@ pub(super) fn unfinished() -> Vec<(Vec3, Vec3)> {
     floors.into_iter().chain(posts).chain([walls, tank]).collect()
 }
 
+/// The hall under its roof, the office, and the two towers of pipes that one knows it by from far.
+pub(super) fn power_station() -> Vec<(Vec3, Vec3, Option<Color>)> {
+    const SHEETS: Color = Color::srgb_u8(0xa1, 0xaa, 0xae);
+    const ROOF: Color = Color::srgb_u8(0x97, 0x9f, 0xa2);
+    const CREAM: Color = Color::srgb_u8(0xe7, 0xdc, 0xc6);
+    const PIPES: Color = Color::srgb_u8(0x6d, 0x2a, 0x1c);
+    // They lie inside the parts of the model, at the same places.
+    let tower = |x| (Vec3::new(x, 14.0, 6.2), Vec3::new(1.5, 27.6, 1.5), Some(PIPES));
+    vec![
+        (Vec3::new(0.0, 4.1, -4.1), Vec3::new(25.8, 7.8, 10.4), Some(SHEETS)),
+        (Vec3::new(0.0, 8.6, -4.1), Vec3::new(25.8, 1.2, 8.0), Some(ROOF)),
+        (Vec3::new(0.0, 10.2, -4.1), Vec3::new(20.8, 1.6, 1.3), Some(ROOF)),
+        (Vec3::new(0.0, 1.7, 7.3), Vec3::new(6.0, 3.1, 3.6), Some(CREAM)),
+        tower(-6.4),
+        tower(6.4),
+    ]
+}
+
 fn building(kind: BuildingKind, edition: u8) -> Vec<Part> {
     match (kind, edition) {
         (BuildingKind::House, 0) => vec![model("building-tin-house")],
