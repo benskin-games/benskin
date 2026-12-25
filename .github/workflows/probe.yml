@@ -1,0 +1,28 @@
+name: probe
+on:
+  pull_request:
+permissions:
+  contents: read
+jobs:
+  check:
+    name: probe ${{ matrix.n }}
+    strategy:
+      fail-fast: false
+      matrix:
+        n: [1, 2, 3, 4, 5, 6, 7, 8]
+    runs-on: ubuntu-latest
+    timeout-minutes: 15
+    steps:
+      - uses: actions/checkout@v7
+        with:
+          persist-credentials: false
+      - uses: jdx/mise-action@v5
+      - uses: ./.github/actions/rust-cache
+      - run: |
+          df -T . ~ | cat
+          stat vendor/wgpu-hal/build.rs target/debug/.fingerprint/wgpu-hal-*/* | grep -E 'File|Modify'
+          ls -la --time-style=full-iso target/debug/build/wgpu-hal-*/ target/debug/deps/*wgpu_hal*
+      - run: sudo apt-get update && sudo apt-get install -y libasound2-dev libudev-dev
+      - run: timeout 60 cargo test --workspace --all-features --no-run --lib 2>&1 | grep -vE 'benskin' | grep -E 'Compiling|dirty:|newer|stale' | cut -c1-900 | head -40 || true
+        env:
+          CARGO_LOG: cargo::core::compiler::fingerprint=info
