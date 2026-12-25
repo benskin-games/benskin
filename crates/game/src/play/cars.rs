@@ -18,6 +18,7 @@ use fastrand::Rng;
 use crate::{
     bike::{self, Bike, Motorbike},
     crossing::{self, Crosser, Crossing},
+    footing::Footing,
     ground::{Ground, Shape, Town},
     hazard::Goat,
     headlamp::HeadlampSwitch,
@@ -201,7 +202,7 @@ type Passed = Or<(With<Ground>, With<Crosser>, (With<Sensor>, Without<Goat>))>;
 /// Every driver looks in front of the car, then drives on or stops.
 fn drive(
     time: Res<Time>,
-    (town, shape, lanes): (Res<Town>, Res<Shape>, Res<Lanes>),
+    (town, shape, lanes, footing): (Res<Town>, Res<Shape>, Res<Lanes>, Footing),
     (space, passed): (SpatialQuery, Query<(), Passed>),
     moving: Query<&LinearVelocity, Without<Car>>,
     bikes: Query<Way, AnyBike>,
@@ -226,6 +227,7 @@ fn drive(
         .filter(|(at, velocity)| at.x.abs() < ON_THE_STREET && velocity.z.abs() > velocity.x.abs())
         .map(|(at, velocity)| (at.z, velocity.z))
         .collect();
+    let ground = footing.now();
     for (entity, mut car, mut place, mut velocity) in &mut cars {
         let Some(lane) = car.lane else { continue };
         let at = place.translation;
@@ -276,7 +278,7 @@ fn drive(
         }
 
         let quality = town.0.quality(at.x, at.z);
-        let speed = car.driver.drive(quality, in_front, seconds);
+        let speed = car.driver.drive(quality, ground.grip(at), in_front, seconds);
         let next = Car::place(&lane, along + lane.towards * speed * seconds, &shape);
         // The physics moves it there, so that a bike feels it.
         velocity.0 = (next.translation - at) / seconds;
@@ -285,7 +287,7 @@ fn drive(
 }
 
 /// A car on the main street, as those who cross see it: like a wide bike.
-pub(crate) fn seen(car: &Car, place: &Transform, along: f32) -> Option<people::Bike> {
+pub(crate) fn seen(car: &Car, place: &Transform, along: f32, grip: f32) -> Option<people::Bike> {
     let lane = car.lane.filter(|lane| !lane.is_across)?;
     let half = car.half();
     Some(people::Bike {
@@ -295,5 +297,6 @@ pub(crate) fn seen(car: &Car, place: &Transform, along: f32) -> Option<people::B
         speed_along: lane.towards * car.speed(),
         half_width: half.x,
         half_length: half.y,
+        grip,
     })
 }

@@ -4,11 +4,13 @@ use avian3d::prelude::*;
 use benskin_sim::{
     crash::Obstacle,
     hazard::{goat_shock, pothole_kick},
+    slip,
 };
 use bevy::prelude::*;
 
 use crate::{
     bike::{self, Motorbike},
+    footing::Footing,
     ground::Shape,
     parts::Obstructs,
     street,
@@ -129,11 +131,19 @@ fn bump_goat(
     commands.entity(hit.collider1).insert(Running);
 }
 
-pub(crate) fn turn_back(mut goats: Query<Moving, CalmGoat>) {
-    for (transform, mut velocity) in &mut goats {
+type AnyGoat = (&'static Transform, &'static mut LinearVelocity, Has<Running>);
+
+/// A calm goat turns back at the side of the street. Every goat is slower on wet ground.
+pub(crate) fn turn_back(footing: Footing, mut goats: Query<AnyGoat, With<Goat>>) {
+    let ground = footing.now();
+    for (transform, mut velocity, runs) in &mut goats {
+        let careful = slip::on_foot(ground.grip(transform.translation));
         let x = transform.translation.x;
-        if x.abs() > TURNING_POINT {
-            velocity.x = -WALKING_SPEED.copysign(x);
+        if !runs && x.abs() > TURNING_POINT {
+            velocity.x = -WALKING_SPEED.copysign(x) * careful;
+        } else if velocity.x != 0.0 {
+            let speed = if runs { RUNNING_SPEED } else { WALKING_SPEED };
+            velocity.x = (speed * careful).copysign(velocity.x);
         }
     }
 }
