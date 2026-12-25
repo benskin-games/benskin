@@ -1,8 +1,7 @@
 //! The market town, Mbouda: a national road for its main street, and one of the largest markets of the
 //! highlands right beside it.
 //!
-//! Its streets follow those of the real town, turned by a quarter: its east is the far end of this
-//! map. The market lies between the main street and the street behind it, which come together at its
+//! It takes the spirit of the real town and is no copy of it. The market lies between the main street and the street behind it, which come together at its
 //! end. Straight streets lie beside it, and crooked lanes on the other side of the main street. The
 //! road of the other towns comes in through a green valley, from where the whole town shows.
 
@@ -108,8 +107,11 @@ pub(super) const FIELDS: [Field; 3] = [
 
 pub(super) fn plan() -> Plan {
     let mut lanes = vec![vec![
-        Street::new((0.0, 600.0), (0.0, 300.0), 0.88, Life::Axis).main(),
-        Street::new((0.0, 300.0), (0.0, -560.0), 0.9, Life::Axis).main(),
+        Street::new((0.0, 600.0), (0.0, 300.0), 0.88, Life::Avenue).main(),
+        Street::new((0.0, 300.0), (0.0, 90.0), 0.9, Life::Avenue).main(),
+        // The banks and the offices look at the market.
+        Street::new((0.0, 90.0), (0.0, -70.0), 0.9, Life::Axis).main(),
+        Street::new((0.0, -70.0), (0.0, -560.0), 0.9, Life::Avenue).main(),
     ]];
     lanes.extend(market());
     lanes.extend(behind_the_market());
@@ -248,7 +250,7 @@ fn old() -> Vec<Vec<Street>> {
                 (-392.0, 165.0),
             ],
             0.65,
-            Life::Axis,
+            Life::Avenue,
         ),
         lane(
             &[(0.0, 530.0), (-105.0, 545.0), (-240.0, 528.0), (-350.0, 470.0), (-402.0, 385.0)],
