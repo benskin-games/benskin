@@ -115,7 +115,7 @@ fn the_swingarm_and_the_springs_follow_the_rear_wheel() {
     use super::parts::Part;
     let moved = |part, body| {
         let rest = Transform::default();
-        Pose { body, ..Pose::default() }.part(&MovingPart { part, rest, slide: 1.0 })
+        Pose { body, ..Pose::default() }.part(&MovingPart { part, rest, slide: 1.0, back: Vec3::X })
     };
     for body in [-0.06, 0.0, 0.06] {
         let axle = moved(Part::Swingarm, body).transform_point(Vec3::X * SWINGARM);
