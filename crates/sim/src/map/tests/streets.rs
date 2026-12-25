@@ -219,3 +219,21 @@ fn two_ways_lead_to_the_toll() {
     let toll = map.places.iter().find(|it| it.kind == PlaceKind::Toll).unwrap();
     assert_eq!(map.next_stops(toll.at).len(), 2);
 }
+
+#[test]
+fn every_large_power_line_follows_streets_and_reaches_the_power_station() {
+    let map = map();
+    let mut reached = vec![map.power_lines()[0][0]];
+    for line in map.power_lines() {
+        assert!(reached.contains(&line[0]), "{line:?} has no source");
+        for ends in line.windows(2) {
+            for step in 0..=10_u8 {
+                let share = f32::from(step) / 10.0;
+                let mix = |from: f32, to: f32| from + (to - from) * share;
+                let at = (mix(ends[0].0, ends[1].0), mix(ends[0].1, ends[1].1));
+                assert!(map.streets.iter().any(|street| street.passes(at)), "{at:?}");
+            }
+        }
+        reached.extend(line.iter());
+    }
+}

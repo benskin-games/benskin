@@ -34,6 +34,7 @@ streets that are there now are the least that a quarter needs to join the town.
 
 ## Rules for a quarter
 
+- A quarter may add 100 ground triangles on the lowest level. One that needs more takes streets out.
 - Keep the places where your streets meet the large roads. A test fails when a street hangs loose.
 - Put a good road around the quarter, and a short lane in a bad state straight through it. The normal
   road of a client takes the good one, so a driver who knows the lane earns more.
@@ -44,7 +45,8 @@ streets that are there now are the least that a quarter needs to join the town.
 
 ## Large power lines
 
-The power comes from the factories, at 400, -830. The poles of the large lines follow these roads:
+The power comes from the factories, at 400, -830. `Map::power_lines` has the lines, and
+their poles follow these roads:
 
 | Line | Its way |
 |---|---|
@@ -73,9 +75,10 @@ larger one. So each town is a map of its own. The road to the others leaves at t
 |---|---|---|
 | Large town | This page | Up to 7 minutes from end to end |
 | First road | Hills, coffee, villages beside the road, trucks | 4 km of bends |
-| Mountain town | Cooler and greener, below a mountain, with a railway station | 1 km wide |
+| Mountain town, Nkongsamba | Cooler and greener, below a mountain, with a railway station | 1 km wide |
 | Second road | High grassland, fog in the morning | 4 km of bends |
-| Market town | A large weekly market, with cattle | 1 km wide |
+| Market town, Mbouda | A large weekly market, with cattle | 1 km wide |
+| Forest village | Groups of houses a short walk apart, in thick forest. Its paths are 1 m wide at most, with grass on both sides, so only bikes and people get through | Its own road leaves the first road |
 
-None of the last four exists yet. The first step is to let the game change from one map to another
+None of the others exists yet. The first step is to let the game change from one map to another
 at the toll. Each map then has its own file.

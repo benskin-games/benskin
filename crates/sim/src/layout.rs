@@ -73,14 +73,19 @@ pub(crate) fn places(seed: u32) -> Vec<Place> {
     places
 }
 
+/// The large power lines, the first ones from the power station.
+pub(crate) fn power_lines() -> &'static [&'static [Point]] {
+    &quarters::POWER
+}
+
 /// The ground between the neighbourhoods.
 pub(crate) fn open_land() -> Vec<Area> {
     [&outskirts::OPEN[..], &quarters::OPEN[..]].concat()
 }
 
-/// Every street, and how many of them belong to the first three neighbourhoods. The main ones come
-/// first.
-pub(crate) fn streets(seed: u32) -> (Vec<Street>, usize) {
+/// Every street, how many of them belong to the first three neighbourhoods, and how many to the first
+/// seven. The main ones come first.
+pub(crate) fn streets(seed: u32) -> (Vec<Street>, [usize; 2]) {
     let mut lanes = centre();
     lanes.extend(grid());
     let mut rng = Rng::with_seed(u64::from(seed) ^ 0x01d);
@@ -90,10 +95,12 @@ pub(crate) fn streets(seed: u32) -> (Vec<Street>, usize) {
         _ => Life::OldHomes,
     });
     let mut around = outskirts::lanes(seed, &old);
+    let count = |lanes: &[Vec<Street>]| lanes.iter().map(Vec::len).sum::<usize>();
+    let outskirts = count(&around);
     around.extend(quarters::trunk_lanes());
     around.extend(quarters::all(seed).into_iter().flat_map(|quarter| quarter.lanes));
     lanes.extend(old);
-    let first = lanes.iter().map(Vec::len).sum();
+    let first = count(&lanes);
     let numbered = (0..).zip(lanes.into_iter().chain(around));
     let streets = numbered
         .flat_map(|(lane, parts)| {
@@ -105,7 +112,7 @@ pub(crate) fn streets(seed: u32) -> (Vec<Street>, usize) {
             })
         })
         .collect();
-    (streets, first)
+    (streets, [first, first + outskirts])
 }
 
 /// A lane through these points, one after the other.

@@ -80,8 +80,9 @@ impl Map {
             newer.iter().all(|street| !street.area(street.setback() - 0.1).overlaps(it.area))
                 && (!goods || self.is_open(&it.area, &crossings))
         });
-        for street in newer {
-            // Its own numbers, so that a change in one quarter moves no house of another.
+        let (older, own) = newer.split_at(self.older_streets - self.first_streets);
+        self.build(older, &crossings, &mut rng, &mut buildings);
+        for street in own {
             let own = u64::from(street.from.0.to_bits()) << 32 | u64::from(street.from.1.to_bits());
             let mut rng = Rng::with_seed(own ^ u64::from(self.seed) ^ 0x56);
             self.build(std::slice::from_ref(street), &crossings, &mut rng, &mut buildings);
