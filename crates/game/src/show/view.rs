@@ -17,6 +17,7 @@ use crate::{
     hazard::{self, Goat},
     look::{Captured, Device, Look as CameraLook, LookInput, LookSettings},
     photo,
+    riders::TaxiLook,
     runaway::Runner,
     settings_page::{self, PageInput},
     sky::SkyPlugin,
@@ -82,7 +83,8 @@ impl Plugin for ViewPlugin {
             .register_required_components::<Goat, TransformInterpolation>()
             .register_required_components::<HitAt, TransformInterpolation>()
             .register_required_components::<Runner, TransformInterpolation>()
-            .register_required_components::<WalksHome, TransformInterpolation>();
+            .register_required_components::<WalksHome, TransformInterpolation>()
+            .register_required_components::<TaxiLook, TransformInterpolation>();
         let world = app.world_mut();
         let earth = StandardMaterial { perceptual_roughness: DRY_ROUGHNESS, ..matte(Color::WHITE) };
         let earth = wet::dry(earth, ground_look::palette());

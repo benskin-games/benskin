@@ -2,7 +2,7 @@
 
 | Path | Holds | Depends on |
 |---|---|---|
-| `crates/sim` | Rules of encounters, the map with its streets, buildings and [kinds of earth](soils.md), the shape of the ground, how a bike rides, other moto-taxis, how fast the driver walks and runs, cars on the main roads, a touch between two bikes, what weight does in a [crash](crashes.md), what a hit does to a bench, people and animals who cross, animals at the puddles, potholes, puddles, goats, weather, client comfort, money, clients who flee, purchases, simulated days, the lines of the passengers, officers, bandits and runaway clients | No engine |
+| `crates/sim` | Rules of encounters, the map with its streets, buildings and [kinds of earth](soils.md), the shape of the ground, how a bike rides, other moto-taxis and what their riders think of the driver, how fast the driver walks and runs, cars on the main roads, a touch between two bikes, what weight does in a [crash](crashes.md), what a hit does to a bench, people and animals who cross, animals at the puddles, potholes, puddles, goats, weather, client comfort, money, clients who flee, purchases, simulated days, the lines of the passengers, officers, bandits, runaway clients and other riders | No engine |
 | `crates/game` | App, bike, clients who get on, pay or flee, the purse and the kiosk, broken parts, the counter of the repair shop, what the game keeps between two starts, police checks, other moto-taxis, cars that drive, people who work beside the street, people and animals who cross, models of animals, passengers and pedestrians that walk, wait, wave, ride and run, with the things they hold, models of the houses, stalls and trees, uneven ground, the asphalt, earth, cracks and paint that it shows, tufts of grass and stones beside the roads, the ground and the town around the bike, speed bumps of asphalt and of rubber, street with potholes, puddles and goats, the bank at the edge of the ground, wooden bench that breaks, stalls, tables and goods that fly apart, street lamps, switch of the headlamp, bulbs of shops and stalls, the glow around them, model of the bike and how it moves, model of the driver on it, the driver who gets off and walks, or whom a crash throws off, light of each hour, light that the ground sends back, sky with a pale horizon, rain, splashes, spray and dust, the water that shines on a wet street and on puddles, cameras, picture mode, input, settings and their page, marks and hints for the thumbs, signs above the clients, texture limits of each tier, frame log | Bevy, Avian, `crates/sim`, `crates/streaming` |
 | `crates/game/assets` | The clean models with the other coats of the zebu, and `SOURCES.txt`: where each one comes from. `just` adds [the font](#the-settings-page) | `benskin-assets` |
 | `crates/streaming` | [Texture streaming](texture-streaming.md), and what is near the viewer. Knows nothing about Benskin | Bevy |
@@ -245,6 +245,27 @@ Other riders and the cars that drive turn theirs on in the rain and in the dark.
 lamp that does not work. A
 rider who keeps their line flashes the lamp when it is already on.
 
+## Rivals and colleagues
+
+The other riders want the same clients. They remember how the driver treats them, also after a new start.
+No screen shows it: the player hears it in a greeting or an insult.
+
+| What the driver does | What they think of him |
+|---|---|
+| Leaves a client to a rider, within 25 m and with a free seat, also behind one client | Better |
+| Takes a client whom a rider already bargains with | Much worse |
+| Stops first and takes the client | Nothing changes |
+
+| They call him | Before a check | When two want a client |
+|---|---|---|
+| Colleague | One of them always warns him | They take their time and never talk badly of him |
+| Stranger, as at the start | Someone warns him 6 times out of 10 | One in ten needs half the time |
+| Rival | Nobody warns him | Six in ten need half the time, and say that his bike is worth nothing |
+
+The rule is in `crates/sim/src/colleagues.rs`. A rule that needs to know whether a rider helps calls
+`Respect::helps`. It also knows riders who broke down and the queue at a bus station, which the game does
+not show yet.
+
 ## Repairs at the roadside
 
 Beside the bike, the driver mends a small part himself: the mudguard, the seat or the mirror. It is free,
@@ -286,6 +307,8 @@ The money, a debt included, the things on the bike, its broken parts, the number
 The game saves them when one of the first four changes, in the same place as
 [the quality tier](quality.md). The hour is there so that a new start does not skip the fee of the evening. How the owners of the yards feel about the
 driver is in a text of its own, `yards`.
+
+What [the other riders](#rivals-and-colleagues) think of the driver is in a text of its own, `riders`.
 
 ## The settings page
 
@@ -435,7 +458,7 @@ touchscreen or for the hints of a gamepad, it is at the top left.
 The map is a drawing of the streets and the buildings in `crates/sim/src/map.rs`, in the manner of a
 printed street map. It uses no map data from the real world. `crates/game/src/show/mini_map/paper.rs` draws it at the start, at 2 pixels for each metre.
 
-It never shows the police or the bandits. A client who plans to flee has a place to go too, so the
+It never shows the police or the bandits: [strangers](#strangers) look like any client on it. A client who plans to flee has a place to go too, so the
 map gives nobody away.
 
 A client goes to the front of a real building, 90 to 160 m away along the streets. On the road out,
@@ -475,6 +498,32 @@ inside. A client who got off because of the ride takes the nearest door. So does
 they are out of breath. Nobody vanishes in sight: the game only removes someone in the street more
 than 45 m from the bike and behind the camera. The door of each building is in
 `crates/game/src/show/town_look.rs`: a new model needs its own.
+
+## Strangers
+
+Two men wait beside the road like clients: one in a cap, one in an open shirt. Most of them pay. A few
+are bandits, and everyone on the street knows three clues. An honest stranger can show one of them.
+
+| Clue | What the player notices |
+|---|---|
+| Vague | He names no clear place, and names a second one close to the first |
+| Never bargains | He takes the first price |
+| Followed | A second bike stays close behind |
+
+No button asks for a choice. How the player rides is the answer:
+
+| Answer | What the player does | With a bandit | With an honest stranger |
+|---|---|---|---|
+| Refuse | Rides on while he talks. He gets on after 2.5 s | Nothing happens | The fare is lost |
+| Reroute | Rides through a lit crossroads | He gets off, and takes nothing | He pays as usual |
+| Drop off | Stops at the side of the road, 3 m or more from its middle | He gets off, and takes nothing | He gets off angry, and does not pay |
+| Go on | Stops at the place he named | He takes the cash. The picture goes black first | He pays |
+
+A stranger rides alone: he only gets on an empty bike, and nobody gets on beside him.
+
+A robbery costs the cash and time, never a wound, and mobile money stays. The rule and the chances are
+in `crates/sim/src/bandit.rs`, the times in `data/tariffs.toml`. `Cast` in
+`crates/game/src/play/strangers.rs` picks the stranger for a test or a picture.
 
 ## On the screen
 
@@ -519,7 +568,7 @@ The files are in `crates/game/assets/sounds`, where `SOURCES.txt` says where eac
 | Splash | The bike enters a puddle |
 | Light hit, hard hit | A jolt from the road, or from something in the way |
 | A part that breaks | The headlamp, the mirror, the mudguard or the seat breaks |
-| Theft warning | A client jumps off with the fare |
+| Theft warning | A client jumps off with the fare, or a bandit takes the cash |
 | Man or woman who shouts | A client starts to complain. Also the man, when two bikes touch |
 | Cry of fright | The bike scares someone who crosses |
 | "Hey" | Someone who waits sees the bike with a free seat, also behind one client |
@@ -544,7 +593,10 @@ follow each other. A line that waits for a local confirmation (`unsure`) is neve
 | A client | As they get on, and when they are there and pay |
 | A client, after a silence | After a bump, stuck behind someone, in the rain, or on a calm street |
 | A client who will flee | With the clue, as they jump off, during the chase and when caught |
+| A stranger | As they show a clue, and when the way changes: see [strangers](#strangers) |
 | An officer | 40 m before the check, then about what the driver did |
+| Another rider | While they bargain with a client whom the player could take, once one of them has the client, and before a check |
+| Another rider, after a silence | As they pass a player whom they call a colleague or a rival, once a minute at most |
 | The owner of a yard | When the driver rides in, breaks something, gets the warning, or comes to the closed way |
 
 What happens now cuts small talk short. Someone who is out of the picture speaks from a box at the
