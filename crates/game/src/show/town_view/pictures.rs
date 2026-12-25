@@ -27,12 +27,21 @@ struct Shared {
 
 impl Pictures {
     /// The shared picture of this name. The first model that wears it makes the game load it.
-    pub(super) fn wear(&mut self, name: &str, images: &Assets<Image>) -> Handle<Image> {
+    fn wear(&mut self, name: &str, images: &Assets<Image>) -> Handle<Image> {
         let shared = self
             .0
             .entry(name.to_owned())
             .or_insert_with(|| Shared { shown: images.reserve_handle(), side: None });
         shared.shown.clone()
+    }
+
+    /// A dull material that shows it.
+    pub(super) fn paint(&mut self, name: &str, images: &Assets<Image>) -> StandardMaterial {
+        StandardMaterial {
+            base_color_texture: Some(self.wear(name, images)),
+            perceptual_roughness: 1.0,
+            ..default()
+        }
     }
 }
 
