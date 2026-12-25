@@ -43,8 +43,8 @@ fn moving<F: bevy::ecs::query::QueryFilter>(app: &mut App) -> (Transform, Vec3) 
 }
 
 /// Rides at top speed, then holds these controls. Returns how far the bike went before it stopped
-/// or three seconds passed, and how fast it slid sideways at most.
-fn rides(is_wet: bool, controls: Controls) -> (f32, f32) {
+/// or this many seconds passed, and how fast it slid sideways at most.
+fn rides(is_wet: bool, controls: Controls, seconds: u32) -> (f32, f32) {
     let mut app = street(is_wet);
     let world = app.world_mut();
     let mut bikes = world.query_filtered::<&mut LinearVelocity, With<Bike>>();
@@ -52,7 +52,7 @@ fn rides(is_wet: bool, controls: Controls) -> (f32, f32) {
     app.insert_resource(controls);
     let (from, _) = moving::<With<Bike>>(&mut app);
     let (mut metres, mut fastest) = (0.0, 0.0f32);
-    for _ in 0..192 {
+    for _ in 0..64 * seconds {
         app.update();
         let (place, velocity) = moving::<With<Bike>>(&mut app);
         let ahead = Vec3::Y.cross(*place.right());
@@ -68,7 +68,7 @@ fn rides(is_wet: bool, controls: Controls) -> (f32, f32) {
 #[test]
 fn the_brakes_need_much_more_room_on_wet_earth() {
     let brakes = Controls { throttle: -1.0, steer: 0.0 };
-    let ((dry, _), (wet, _)) = (rides(false, brakes), rides(true, brakes));
+    let ((dry, _), (wet, _)) = (rides(false, brakes, 3), rides(true, brakes, 3));
     assert!((5.0..8.0).contains(&dry), "{dry} m on dry earth");
     assert!(wet > 1.6 * dry, "{wet} m on wet earth, {dry} m on dry earth");
 }
@@ -88,7 +88,8 @@ fn a_bike_starts_more_slowly_on_wet_earth() {
 #[test]
 fn a_fast_turn_slides_on_wet_earth_only() {
     let turns = Controls { throttle: 1.0, steer: 1.0 };
-    let ((_, dry), (_, wet)) = (rides(false, turns), rides(true, turns));
+    // A bar stands further on, and what it does to a bike is not a slide.
+    let ((_, dry), (_, wet)) = (rides(false, turns, 1), rides(true, turns, 1));
     assert!(dry < 0.3, "slid {dry} m/s on dry earth");
     assert!((0.8..3.0).contains(&wet), "slid {wet} m/s on wet earth");
 }
