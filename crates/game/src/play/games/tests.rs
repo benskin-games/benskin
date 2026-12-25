@@ -23,12 +23,12 @@ impl Device {
 fn the_game_from_before_is_the_first_one() {
     // Players have these texts. Another name would lose their money without a word.
     let device = Device::default();
-    for kept in ["savings", "yards", "map"] {
+    for kept in ["savings", "yards", "map", "riders"] {
         device.text(kept).save(kept).unwrap();
     }
     let games = device.start();
     assert_eq!((games.current(), games.free()), (0, Some(1)));
-    for (kept, name) in Kept::ALL.into_iter().zip(["savings", "yards", "map"]) {
+    for (kept, name) in Kept::ALL.into_iter().zip(["savings", "yards", "map", "riders"]) {
         assert_eq!(games.store(kept).load().as_deref(), Some(name));
         assert_eq!(kept.name(2), format!("{name}-3"));
     }

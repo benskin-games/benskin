@@ -19,6 +19,7 @@ use benskin::{
     ports::TextStore,
     purse::Purse,
     quality::QualityPlugin,
+    rivals::{Contested, KeepRespectPlugin, Respected},
     savings::SavingsPlugin,
     settings::SettingsPlugin,
     settings_page::{GameAsk, Page, Press, SettingsPagePlugin, TitlePlugin},
@@ -27,6 +28,7 @@ use benskin::{
     yards::{Yards, YardsMemoryPlugin, YardsPlugin},
 };
 use benskin_sim::{
+    colleagues::Opinion,
     parts::{Broken, Part},
     relief::Relief,
     shop::{Item, Kit},
@@ -97,11 +99,15 @@ impl Device {
                 SettingsPlugin::new(self.text("settings")),
                 SettingsPagePlugin,
                 TitlePlugin,
-                SavingsPlugin::new(games.store(Kept::Savings)),
+                (
+                    SavingsPlugin::new(games.store(Kept::Savings)),
+                    KeepRespectPlugin::new(games.store(Kept::Riders)),
+                ),
                 YardsMemoryPlugin::new(games.store(Kept::Yards)),
                 MiniMapPlugin::new(games.store(Kept::Map)),
                 GamesPlugin(games),
             ))
+            .add_message::<Contested>()
             .insert_resource(TimeUpdateStrategy::ManualDuration(Duration::from_millis(16)))
             .insert_resource(Shape(Relief::flat()));
         let resolution = WindowResolution::new(screen.x as u32, screen.y as u32);
@@ -243,7 +249,7 @@ fn a_new_game_has_a_whole_bike_and_leaves_the_other_game_alone() {
 }
 
 #[test]
-fn what_the_player_found_and_the_tempers_belong_to_one_game() {
+fn what_the_player_found_and_what_others_think_belong_to_one_game() {
     let first = Device::with(&[("savings", BENT)]);
     let mut app = first.start();
     let name = {
@@ -255,16 +261,22 @@ fn what_the_player_found_and_the_tempers_belong_to_one_game() {
     let map = first.saved("map");
     assert!(!map.is_empty());
 
-    let device = Device::with(&[("savings", BENT), ("yards", &name), ("map", &map)]);
+    let device = Device::with(&[
+        ("savings", BENT),
+        ("yards", &name),
+        ("map", &map),
+        ("riders", "respect -100\n"),
+    ]);
     let mut app = device.start();
     let known = |app: &App| {
         let angry = app.world().resource::<Yards>().0.iter();
         let angry = angry.filter(|yard| yard.temper != default()).count();
-        (angry, app.world().resource::<Found>().0.visited().len())
+        let opinion = app.world().resource::<Respected>().opinion();
+        (angry, app.world().resource::<Found>().0.visited().len(), opinion)
     };
-    assert_eq!(known(&app), (1, 1));
+    assert_eq!(known(&app), (1, 1, Opinion::Rival));
     press(&mut app, Press::Game(GameAsk::New));
-    assert_eq!(known(&app), (0, 0));
+    assert_eq!(known(&app), (0, 0, Opinion::Stranger));
     frames(&mut app, 200);
     assert_eq!(device.saved("yards"), name);
 }

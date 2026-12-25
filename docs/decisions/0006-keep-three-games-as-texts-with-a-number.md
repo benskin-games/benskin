@@ -14,7 +14,7 @@ the player played last. See [the reference](../reference/layout.md#what-the-game
 
 | Option | Good | Bad |
 |---|---|---|
-| **One text for each part of each game** | Nobody loses a game; no text changes its format; works in a file and in a browser | Up to nine small texts |
+| **One text for each part of each game** | Nobody loses a game; no text changes its format; works in a file and in a browser | Up to twelve small texts |
 | One text for each whole game | One thing to copy or to delete | Moves the money of each player into a new format once |
 | Any number of games | No game must go away | A list to scroll on a phone; the port would need a list of names |
 

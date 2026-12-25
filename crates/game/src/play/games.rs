@@ -1,5 +1,5 @@
-//! The games that the player keeps on this device. Each one has its own money, bike, owners of yards
-//! and map. The settings belong to the player, so every game shares them.
+//! The games that the player keeps on this device. Each one has its own money, bike, owners of yards,
+//! map and riders. The settings belong to the player, so every game shares them.
 //!
 //! A plugin that keeps something for one game takes its store from [`Games::store`], and reads it
 //! again in the schedule [`OpenGame`].
@@ -28,10 +28,12 @@ pub enum Kept {
     Yards,
     /// What the player found on the map.
     Map,
+    /// [What the other riders think](crate::rivals).
+    Riders,
 }
 
 impl Kept {
-    const ALL: [Self; 3] = [Self::Savings, Self::Yards, Self::Map];
+    const ALL: [Self; 4] = [Self::Savings, Self::Yards, Self::Map, Self::Riders];
 
     /// The name of the text in this game. Players have these texts: another name would lose them. The
     /// first game has the names from before there were several.
@@ -40,6 +42,7 @@ impl Kept {
             Self::Savings => "savings",
             Self::Yards => "yards",
             Self::Map => "map",
+            Self::Riders => "riders",
         };
         if game == 0 { name.into() } else { format!("{name}-{}", game + 1) }
     }
