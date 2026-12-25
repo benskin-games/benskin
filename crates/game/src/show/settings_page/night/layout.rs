@@ -7,7 +7,7 @@ use super::{NightAsk, Says, Tells};
 use crate::{
     settings_page::{Page, Press, SIDE, TEXT_FONT, TITLE_FONT, button_node},
     ui::{BODY, SMALL, TITLE},
-    view::{BIKE_RED, CHARCOAL, CREAM, RIPE_PLANTAIN},
+    view::{CHARCOAL, CREAM, RIPE_PLANTAIN},
 };
 
 // Sizes are in logical pixels.
@@ -87,7 +87,8 @@ pub(super) fn build(mut commands: Commands, assets: Res<AssetServer>) {
         });
 }
 
-/// The words of the risk are red where many bikes disappear, and a guard whom nobody can pay is
+/// The words of the risk are yellow where many bikes disappear, because red on the plate is hard to
+/// read, and a guard whom nobody can pay is
 /// faint.
 pub(super) fn color(tells: Res<Tells>, mut texts: Query<(&Says, &mut TextColor)>) {
     for (says, mut color) in &mut texts {
@@ -98,7 +99,7 @@ pub(super) fn color(tells: Res<Tells>, mut texts: Query<(&Says, &mut TextColor)>
         };
         let can_pay = !matches!(*tells, Tells::Evening(offer, _) if !offer.can_pay);
         let now = match says {
-            Says::Risk if is_bad => BIKE_RED,
+            Says::Risk if is_bad => RIPE_PLANTAIN,
             Says::Risk => CREAM,
             Says::Guard => CREAM.with_alpha(if can_pay { 1.0 } else { 0.4 }),
             _ => continue,

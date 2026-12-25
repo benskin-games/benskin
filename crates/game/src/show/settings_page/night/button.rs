@@ -32,7 +32,7 @@ pub(super) fn build(mut commands: Commands, assets: Res<AssetServer>) {
     };
     let middle = (BUTTON - MOON) / 2.0;
     commands.spawn((
-        button(Press::Night(NightAsk::Open), "End the day", -(BUTTON + GAP), 0.0),
+        button(Press::Night(NightAsk::Open), "End the day", BUTTON + GAP, BUTTON + GAP),
         children![
             disc(middle, middle, RIPE_PLANTAIN),
             disc(middle + CRESCENT, middle - CRESCENT / 2.0, CHARCOAL),
