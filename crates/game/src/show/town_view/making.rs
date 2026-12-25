@@ -11,11 +11,13 @@ use bevy::{
 use super::{
     Rolling,
     built::{BuiltThing, boxed, built_things},
-    copies::{Copy, light_copy, soup_of, stand_ins_of},
+    copies::{Copy, soup_of, stand_ins_of},
     far::{FromAfar, NextFar, Region, join, spawn},
+    food::{self, Foods},
+    light_copies::{is_food, is_only_food, light_copy},
     mipmaps::Shrinking,
     parts::{BEFORE, Models},
-    pictures::Pictures,
+    pictures::{Pictures, texel},
 };
 use crate::{
     finish::{Finished, ROUND, TownPaint},
@@ -42,9 +44,9 @@ const CLOTH: f32 = 1.72;
 /// What stands in for a missing model.
 pub(super) const PLAIN: Color = Color::srgb_u8(0xb9, 0xb2, 0xa6);
 
-/// The files of the models, until each is loaded or missing.
+/// The files of the models and the small picture of the food, until each is loaded or missing.
 #[derive(Resource)]
-pub(crate) struct Files(HashMap<&'static str, Handle<Gltf>>);
+pub(crate) struct Files(HashMap<&'static str, Handle<Gltf>>, Handle<Image>);
 
 /// The meshes of all looks, while another thread makes them.
 #[derive(Resource)]
@@ -69,6 +71,8 @@ pub(super) struct Made {
     pub(super) cloth: HashMap<Look, [Mesh; 2]>,
     /// The far looks of what people built, for each part of the map, and the middle of that part.
     pub(super) far: Vec<(Region, Mesh)>,
+    /// The food of each stall, whole and light. The nearest of `looks` is without it.
+    pub(super) food: HashMap<Look, [Mesh; 2]>,
     /// The far look of each thing, for the next map.
     pub(super) from_afar: FromAfar,
     /// The materials of the looks that have a texture.
@@ -115,8 +119,8 @@ pub(super) fn load(mut commands: Commands, assets: Res<AssetServer>) {
     let textured = Look::all().filter_map(Look::textured).flatten();
     // `mipmaps.rs` reads these pictures.
     let textured = textured.map(|name| open(name, RenderAssetUsages::default()));
-    let files = painted.chain(textured);
-    commands.insert_resource(Files(files.collect()));
+    commands
+        .insert_resource(Files(painted.chain(textured).collect(), food::small_picture(&assets)));
 }
 
 /// Once every file is there, starts to make the looks.
@@ -132,7 +136,8 @@ pub(super) fn read(
         let state = assets.recursive_dependency_load_state(file);
         state.is_loaded() || state.is_failed()
     };
-    if !files.0.values().all(is_settled) {
+    let picture = assets.load_state(&files.1);
+    if !files.0.values().all(is_settled) || !(picture.is_loaded() || picture.is_failed()) {
         return;
     }
     let open = |file: &Handle<Gltf>| {
@@ -169,7 +174,9 @@ pub(super) fn read(
         if models.contains_key(name) {
             continue;
         }
-        let Some((mesh, image)) = open(&files.0[name]) else {
+        let skin = images.get(&files.1).filter(|_| is_food(name));
+        let food = || models_of.join(&files.0[name], |_| true).zip(skin.cloned());
+        let Some((mesh, image)) = open(&files.0[name]).or_else(food) else {
             missing(name);
             continue;
         };
@@ -194,6 +201,7 @@ fn make_looks(
     textured: HashMap<Look, Textured>,
     built: &[BuiltThing],
 ) -> Made {
+    let food = food::of_the_looks(models);
     let models = models
         .iter()
         .filter_map(|(&name, (mesh, image))| Some((name, Soup::read(mesh, |at| texel(image, at))?)))
@@ -224,7 +232,10 @@ fn make_looks(
         if far.len() == 0 {
             far = whole.simpler_inside(most_far, FAR);
         }
-        (look, [whole, middle, far], patch, full)
+        let near = if food.contains_key(&look) { finished(Copy::LightWithoutFood) } else { whole };
+        // Only food shows there from near. This copy never does.
+        let near = if near.len() == 0 { middle.clone() } else { near };
+        (look, [near, middle, far], patch, full)
     };
     let (plants, all): (Vec<Look>, Vec<Look>) = Look::all().partition(|it| it.is_plant());
     let grown = work::on_all_cores(&plants, |&look| {
@@ -277,7 +288,8 @@ fn make_looks(
         }
     }
     // Better copies come from the parts of a look. A textured one has none.
-    let whole = soups.into_iter().filter(|(look, _)| look.textured().is_none());
+    let whole =
+        soups.into_iter().filter(|&(look, _)| look.textured().is_none() && !is_only_food(look));
     let whole = whole
         .map(|(look, [whole, ..])| {
             let full = full_ones.remove(&look).map(Source::Raw);
@@ -287,15 +299,7 @@ fn make_looks(
     // Plants first: they are quick to make, and stand everywhere.
     let whole = plain.into_iter().chain(whole).collect();
     let (cloth, from_afar) = (cloth.collect(), Arc::new(from_afar));
-    Made { looks, whole, patches, cloth, far, from_afar, paints, rolling: wheels }
-}
-
-/// The colour of the texture there, linear.
-pub(crate) fn texel(image: &Image, at: Vec2) -> [f32; 4] {
-    let size = image.size();
-    let last = size.max(UVec2::ONE) - UVec2::ONE;
-    let at = (at * size.as_vec2()).as_uvec2().min(last);
-    image.get_color_at(at.x, at.y).unwrap_or(PLAIN).to_linear().to_f32_array()
+    Made { looks, whole, patches, cloth, far, from_afar, food, paints, rolling: wheels }
 }
 
 pub(super) fn make(
@@ -303,15 +307,22 @@ pub(super) fn make(
     mut making: ResMut<Making>,
     mut meshes: ResMut<Assets<Mesh>>,
     mut materials: ResMut<Assets<StandardMaterial>>,
-    mut shrinking: ResMut<Shrinking>,
-    (paint, leaves): (Res<TownPaint>, Res<PlantPaint>),
+    (mut shrinking, mut pictures): (ResMut<Shrinking>, ResMut<Pictures>),
+    (paint, leaves, images): (Res<TownPaint>, Res<PlantPaint>, Res<Assets<Image>>),
     choice: Option<Res<QualityChoice>>,
 ) {
     if !making.0.as_ref().is_some_and(Work::is_ready) {
         return;
     }
     let Some(work) = making.0.take() else { return };
-    let Made { looks, whole, patches, cloth, far, from_afar, paints, rolling } = work.finish();
+    let Made { looks, whole, patches, cloth, far, from_afar, food, paints, rolling } =
+        work.finish();
+    commands.insert_resource(Foods::new(
+        food,
+        pictures.wear(food::PICTURE, &images),
+        &mut meshes,
+        &mut materials,
+    ));
     let paint = paint.0.clone();
     spawn(&mut commands, &mut meshes, (far, &paint), quality::now(choice));
     commands.insert_resource(NextFar::new(from_afar));

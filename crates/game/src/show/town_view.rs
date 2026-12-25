@@ -1,7 +1,7 @@
 //! Shows the town with its models. Each thing has three looks, from its whole model down to its
 //! largest parts, and shows one of them by its distance. Their colours are in their corners, so
-//! they all share one material and no texture. Only a vehicle has a texture, except from far,
-//! and so does any look with `Look::textured`.
+//! they all share one material and no texture. A vehicle, the food at the stalls and any look with
+//! `Look::textured` have a texture, except from far.
 //!
 //! The far looks of what people built are always there, joined into a few large meshes: a draw call
 //! for each kind of house would be too many. The parts of a far look are also in the nearer looks,
@@ -37,7 +37,9 @@ mod built;
 mod copies;
 mod far;
 mod fine;
+mod food;
 mod gone;
+mod light_copies;
 mod making;
 mod mipmaps;
 mod parts;
@@ -45,8 +47,9 @@ mod pictures;
 
 pub use far::FarTown;
 use far::far_range;
-pub(crate) use making::{Files, Making, texel};
+pub(crate) use making::{Files, Making};
 use making::{Looks, load, make, read};
+pub(crate) use pictures::texel;
 
 /// A rider sees wheels turn up to here at least, in metres.
 const ROLLS_WITHIN: f32 = 18.0;
@@ -84,9 +87,10 @@ impl Plugin for TownViewPlugin {
                         .run_if(resource_exists::<Assets<Image>>),
                     name_the_looks,
                     dress.run_if(resource_exists::<Looks>),
+                    food::serve.run_if(resource_exists::<food::Foods>),
                     gone::hide_the_broken,
                     light_the_cloth.after(sky::light_the_street),
-                    follow_the_tier
+                    (follow_the_tier, food::follow_the_tier)
                         .run_if(
                             resource_exists_and_changed::<QualityChoice>
                                 .or_else(resource_changed::<ModelDetail>),
@@ -221,7 +225,9 @@ fn dress(
             commands.entity(entity).insert(rolling.lamps);
         }
         commands.entity(entity).insert(Dressed).with_children(|thing| {
-            for (detail, mesh) in (0..).zip(meshes).take(details) {
+            // `food.rs` shows food from near.
+            let nearest = usize::from(light_copies::is_only_food(look));
+            for (detail, mesh) in (0..).zip(meshes).take(details).skip(nearest) {
                 let mesh = rolling.filter(|_| detail == 0).map_or(mesh, |it| &it.frame);
                 let better = better.copy(look, grade).filter(|_| detail == 0);
                 let mut thing = thing.spawn((

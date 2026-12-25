@@ -123,7 +123,7 @@ impl Look {
             // Beside the player, the corners of the light copy show even in a small picture.
             return match level {
                 Level::Least => Reach { whole: 8.0, middle: 30.0 },
-                Level::Light => Reach { whole: 10.0, middle: 40.0 },
+                Level::Light => Reach { whole: 9.5, middle: 40.0 },
                 Level::Medium => Reach { whole: 25.0, middle: 110.0 },
                 Level::Strong => Reach { whole: 60.0, middle: 250.0 },
                 Level::Full => Reach { whole: 120.0, middle: 500.0 },
@@ -138,14 +138,14 @@ impl Look {
             }
         }
         if matches!(self, Self::Building(BuildingKind::Goods | BuildingKind::Display, _)) {
-            // Each fruit in a crate or a basket has 80 triangles, so one place has up to 10,000. A
-            // light level shows the light copies.
+            // Its food has up to 30,000 triangles, so its light copy takes over earlier: see
+            // `whole_food`.
             return match level {
-                Level::Least => Reach { whole: 4.0, middle: 25.0 },
-                Level::Light => Reach { whole: 5.0, middle: 35.0 },
-                Level::Medium => Reach { whole: 12.0, middle: 110.0 },
-                Level::Strong => Reach { whole: 20.0, middle: 250.0 },
-                Level::Full => Reach { whole: 30.0, middle: 500.0 },
+                Level::Least => Reach { whole: 8.0, middle: 25.0 },
+                Level::Light => Reach { whole: 9.0, middle: 35.0 },
+                Level::Medium => Reach { whole: 25.0, middle: 110.0 },
+                Level::Strong => Reach { whole: 40.0, middle: 250.0 },
+                Level::Full => Reach { whole: 60.0, middle: 500.0 },
             };
         }
         if matches!(self, Self::Lamp) && !level.is_light() {
@@ -168,9 +168,15 @@ impl Look {
             };
         }
         let is_tall = matches!(self, Self::Building(BuildingKind::TwoStorey, _));
-        // A roof on many posts has up to 3,000 triangles, and trucks stand beside the market.
-        let is_open =
-            matches!(self, Self::Building(BuildingKind::Unfinished | BuildingKind::MarketShed, _));
+        // A roof on many posts has up to 3,000 triangles, and trucks stand beside the stalls and the
+        // market.
+        let is_open = matches!(
+            self,
+            Self::Building(
+                BuildingKind::Unfinished | BuildingKind::MarketShed | BuildingKind::Stall,
+                _
+            )
+        );
         match (level, self.is_small()) {
             // Two of them can face each other across a street, with 2,000 triangles each, and two
             // cars with 6,000 each can stand in front.
@@ -191,6 +197,17 @@ impl Look {
             (Level::Strong, false) => Reach { whole: 140.0, middle: 440.0 },
             (Level::Full, true) => Reach { whole: 160.0, middle: 500.0 },
             (Level::Full, false) => Reach { whole: 280.0, middle: 880.0 },
+        }
+    }
+
+    /// Up to where the food of a stall shows its whole model, in metres. A light level shows the light
+    /// copy from the start.
+    pub(crate) fn whole_food(level: Level) -> f32 {
+        match level {
+            Level::Least | Level::Light => 0.0,
+            Level::Medium => 12.0,
+            Level::Strong => 20.0,
+            Level::Full => 30.0,
         }
     }
 
