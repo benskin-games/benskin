@@ -327,8 +327,6 @@ prop-station-wagon-green-small.png  798055583731563b9bffb2ab20f6e6160bd97efa  CC
 prop-station-wagon-light.glb        798055583731563b9bffb2ab20f6e6160bd97efa  CC-BY-4.0  29fb7e445a0f5e40a630e2d94384cf671253727989bb5f344f8d8643349c8153
 prop-station-wagon-yellow-small.png 798055583731563b9bffb2ab20f6e6160bd97efa  CC-BY-4.0  a0655ccbb45e22b6eff71793bd807a9af9cea2635a141cf13d02a9bfa1515304
 prop-station-wagon.glb              798055583731563b9bffb2ab20f6e6160bd97efa  CC-BY-4.0  66cfe3dcc4c642b1a4c59fb93e3770e794ad74dcdc10e7c6ec18e2ac42c5c558
-prop-street-lamp-broken.glb         253200bc282a95a9c2d6e2fa94ac5508eccce33a  CC-BY-4.0  55460a7d0e35a9de6c35c4b1827d1586e85e396f9b7aaecf32a7fbf7d5acaa68
-prop-street-lamp.glb                253200bc282a95a9c2d6e2fa94ac5508eccce33a  CC-BY-4.0  a40a1bc5fd3e613ea2eb2d81d93a5ef6e7d20e83204fb5aa8faa98fd02fa2ca8
 prop-suv-cream-small.png            3af6a48eea17e11b3bf183c224361858db39c5bb  CC-BY-4.0  0c02b2a609c2f37cbadb0012f174b3bbf00b5e33da7f72188d0fcc5569317131
 prop-suv-green-small.png            3af6a48eea17e11b3bf183c224361858db39c5bb  CC-BY-4.0  6fb3ec420e9156900e5de68ffdd14734aaa161b08503eb158a9446bcd430d79f
 prop-suv-grey-small.png             3af6a48eea17e11b3bf183c224361858db39c5bb  CC-BY-4.0  44cded49381976fd80f029e03b27ab700ec2779e8e0d81607d9654a498e5f93d

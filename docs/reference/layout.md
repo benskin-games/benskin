@@ -255,7 +255,7 @@ down when the lamp is broken. The lamp behind the bike shines brighter while the
 | Lamps of other riders and cars | `BIKE_LAMPS` in `lamps/vehicles.rs`, and `cars_view.rs` | `lamps/vehicles.rs` |
 | Light of all these on the road, and its streaks on a wet one | The same glass | `beams.rs` and `beams.wesl` |
 | Bulbs of shops, and fires of cooks | `Look::bulbs` and `Look::fires` | `lamps.rs` and `lamps/fires.rs` |
-| Street lamps | The head of the pole | `lamps.rs` |
+| Street lamps | `GLASS` in `lamp_post.rs`, which makes the pole, the arm and the glass | `lamps.rs` |
 | Glow around each of them | The same place | `glow.rs` |
 
 These files are in `crates/game/src/show`. A new lamp of a vehicle needs a `Glow`, and `Throws` to light the road.

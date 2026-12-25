@@ -39,6 +39,20 @@ detail when it loads a house. It finds the places by the shape and the colour of
 `dress_of` in `town_look/dress.rs` says what each house gets: the kind of glass, bars, a curtain, a
 meter, pipes, coolers, a dish. A house that it does not name gets only the detail of its roof.
 
+## Street lamps
+
+The game makes the street lamps itself, whole and broken, in `lamp_post.rs`. They have no file, so each
+level gets the number of sides that it has room for.
+
+| Copy | Shows | Triangles, at most |
+|---|---|---|
+| With bolts, door and collar | From Medium up, near the player | 2,000 before the rounder shapes |
+| Light | On the two lowest levels, near the player | 200 |
+| Far | On every level, from some way off | 110 |
+
+The glass is a mesh of its own, so that it can shine. Its middle is `GLASS` in `lamp_post.rs`, and
+`lamps.rs` starts the light there.
+
 ## What a model file needs
 
 | Rule | Why |

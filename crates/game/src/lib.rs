@@ -34,8 +34,8 @@ pub use play::{
 };
 pub(crate) use play::{footing, work};
 pub(crate) use show::{
-    beams, bounce, dome, glow, ground_look, mirror, mirror_copies, patch, round, shade, shore,
-    smooth, soil_look, soup, tumble, ui, vehicle_look, water, waves, wet,
+    beams, bounce, dome, glow, ground_look, lamp_post, mirror, mirror_copies, patch, round, shade,
+    shore, smooth, soil_look, soup, tumble, ui, vehicle_look, water, waves, wet,
 };
 pub use show::{
     bike_joined, bike_view, bumps_view, camera, cars_view, chase_view, coats, counter_page,

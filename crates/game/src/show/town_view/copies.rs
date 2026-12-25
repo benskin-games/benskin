@@ -9,6 +9,7 @@ use bevy::prelude::*;
 
 use super::making::PLAIN;
 use crate::{
+    lamp_post,
     soup::Soup,
     town_look::{Look, Part, dress_of},
 };
@@ -161,6 +162,14 @@ pub(super) enum Copy {
 
 /// All the models of a look together, or a plain box when one of them is missing.
 pub(super) fn soup_of(look: Look, models: &HashMap<&'static str, Soup>, copy: Copy) -> Soup {
+    let of_a_lamp = match copy {
+        Copy::Whole => lamp_post::Detail::Whole,
+        Copy::Light => lamp_post::Detail::Light,
+        Copy::WithoutStandIns => lamp_post::Detail::Far,
+    };
+    if let Some(lamp) = lamp_post::soup(look, of_a_lamp) {
+        return lamp;
+    }
     let mut soup = Soup::default();
     for part in look.parts() {
         match part {

@@ -17,9 +17,11 @@ use part::{Part, Triangle, rows};
 
 mod dress;
 mod finish;
+mod lathe;
 mod stuff;
 
 pub(crate) use dress::{Dress, Panes};
+pub(crate) use lathe::{Ring, Skin, ring};
 
 /// Corners closer than this are the same one, in metres.
 const SAME: f32 = 0.0005;

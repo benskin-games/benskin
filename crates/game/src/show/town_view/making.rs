@@ -21,7 +21,7 @@ use super::{
 use crate::{
     finish::{Finished, ROUND, TownPaint},
     ground::{Shape, Town},
-    patch,
+    lamp_post, patch,
     quality::{self, QualityChoice},
     shade::Tree,
     smooth,
@@ -227,7 +227,8 @@ fn make_looks(
         let finished = |copy| soup_of(look, &models, copy).finished(look.is_plant());
         let whole = finished(Copy::Light);
         let has_more = |part| matches!(part, Part::Model(name, _) if light_copy(name).is_some() || dress_of(name).is_some());
-        let has_more = look.parts().into_iter().any(has_more);
+        let is_a_lamp = lamp_post::is_one(look);
+        let has_more = is_a_lamp || look.parts().into_iter().any(has_more);
         let full = has_more.then(|| soup_of(look, &models, Copy::Whole));
         let patch = whole.patch();
         let [most, most_far] = look.most_from_afar();
@@ -244,6 +245,9 @@ fn make_looks(
             let mut middle = finished(Copy::WithoutStandIns).simpler(left, spare);
             middle.add(&stand_ins, Transform::IDENTITY);
             middle
+        } else if is_a_lamp {
+            // Fewer sides, and nothing left out: without its arm, the head would float.
+            finished(Copy::WithoutStandIns)
         } else {
             whole.simpler(most, spare)
         };
