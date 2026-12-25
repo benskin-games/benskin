@@ -44,6 +44,8 @@ const LONGEST_WALL: f32 = 18.0;
 /// Two pieces of a wall that lie in each other are this far apart, so that they never show the same
 /// face, in metres.
 const PIECES_APART: f32 = 0.06;
+/// Between the last piece and the next house, whose balcony is wider than its ground.
+const FROM_A_HOUSE: f32 = 0.05;
 /// From the middle of the veranda house to the middle of the way along its wall, in metres.
 const VERANDA_WAY: f32 = 2.45;
 /// Free ground around the veranda house, in metres.
@@ -171,7 +173,7 @@ fn house(way: &Street, side: f32) -> Building {
     Building { kind, area, height, towards: way.towards(-side), variant: 0 }
 }
 
-/// The wall on both sides of an opening, piece by piece. The last piece touches the next house, and
+/// The wall on both sides of an opening, piece by piece. The last piece goes up to the next house, and
 /// lies partly in the piece before it.
 fn walls(way: &Street, opening: &Opening) -> Vec<Building> {
     let kind = BuildingKind::YardWall;
@@ -323,8 +325,7 @@ fn tries_from<'a>(
             let first = opening(&way, street.setback() + WALL_BEHIND, &roads, &near)?;
             let last = way.length() - map.streets[other].setback() - WALL_BEHIND;
             let last = opening(&way, last, &roads, &near)?;
-            // The yard lies between the two walls. The question about the water takes the longest, and
-            // this search runs each time a map is built, so it comes last.
+            // The yard lies between the two walls. The slow question about the water comes last.
             let has_a_yard = last.along - first.along >= 2.0 * YARD.0;
             if !has_a_yard || ![free, yard].iter().all(|lot| map.waters.leaves(lot)) {
                 return None;
@@ -376,7 +377,7 @@ fn opening(way: &Street, along: f32, roads: &[Lot], near: &[&Lot]) -> Option<Ope
         for end in ends {
             let middle = way.place(side, along, HALF_WAY + end / 2.0);
             let wall = Lot::around(middle, (end / 2.0, depth / 2.0 + PIECES_APART), (-z, x));
-            if near.iter().any(|it| it.overlaps(wall)) {
+            if near.iter().any(|it| it.grown(FROM_A_HOUSE).overlaps(wall)) {
                 // A bike gets through a small gap, so the opening goes on up to the house.
                 return Some(if free < width { (free, 0.0) } else { (0.0, free) });
             }
