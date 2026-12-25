@@ -28,6 +28,7 @@ pub mod wares;
 pub mod way_home;
 pub mod yards;
 
+pub use play::climbing;
 pub use play::games;
 pub use play::seeds;
 
@@ -61,6 +62,9 @@ pub(crate) use show::{
     ui, vehicle_look, wall_photos, water, waves, wet,
 };
 pub use show::{bike_mirrors, bike_plate, pitch_view};
+
+pub use show::climbing_view;
+pub(crate) use show::limb;
 
 pub(crate) use show::lamp_post;
 pub(crate) use show::ministry_look;
@@ -120,7 +124,7 @@ impl Plugin for SimulationPlugin {
             fallen_poles::FallenPolesPlugin,
             turbo::TurboPlugin,
             play::groves::GrovesPlugin,
-            kick::KickPlugin,
+            (kick::KickPlugin, climbing::ClimbingPlugin),
         ));
         play::one_thread::run_fixed_step_on_one_thread(app);
     }
@@ -164,7 +168,7 @@ pub fn add_game_plugins(app: &mut App, store: impl ports::TextStore) {
                 (weeds::WeedsPlugin, groves_view::GrovesViewPlugin),
                 (cables::CablesPlugin, pitch_view::PitchPlugin),
             ),
-            passenger_view::PassengerViewPlugin,
+            (passenger_view::PassengerViewPlugin, climbing_view::ClimbingViewPlugin),
             (chase::ChasePlugin, chase_view::ChaseViewPlugin),
         ),
         (

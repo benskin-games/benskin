@@ -82,7 +82,8 @@ fn missing(app: &mut App) -> Vec<String> {
             .filter(|(look, at, is_there)| {
                 let look = look.on(level);
                 let seen = look.last_seen(level).unwrap_or(look.reach(level).middle);
-                !is_there && at.translation().distance(eye) < seen
+                // Bridges are always there, however far. The haze hides what comes later than the start.
+                !is_there && at.translation().distance(eye) < seen.min(near::AT_THE_START)
             })
             .map(|(look, at, _)| format!("{look:?} {:.0} m away", at.translation().distance(eye)))
             .collect();
