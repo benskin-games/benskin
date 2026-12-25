@@ -19,6 +19,12 @@ fn words(line: &str) -> Vec<String> {
     line.split_whitespace().map(String::from).collect()
 }
 
+#[test]
+fn a_demo_always_plays_the_standard_game() {
+    let text = copy_of("seed", None).load().unwrap();
+    assert_eq!(Seeds::from_text(&text), Some(Seeds::STANDARD));
+}
+
 /// The words of a demo that starts, and the scene that they make.
 fn started(line: &str) -> (App, Scene) {
     let Ok(Command::Show { unit, options, .. }) = read(&words(line)) else {

@@ -16,7 +16,7 @@ use benskin::{
     purse::Purse,
 };
 use benskin_sim::{
-    chase::{Beast, Home, Phase},
+    chase::{Beast, Home, Nature, Phase},
     comfort::Mood,
     crossing,
     on_foot::Push,
@@ -65,7 +65,7 @@ fn new_app(beasts: Beasts, crossings: Crossings) -> App {
 fn street_with(beast: Beast) -> App {
     let mut app = new_app(Beasts::EMPTY, Crossings::EMPTY);
     let shape = app.world().resource::<Shape>().clone();
-    let home = Home { beast, at: (5.6, HERE), towards: (-1.0, 0.0) };
+    let home = Home { beast, at: (5.6, HERE), towards: (-1.0, 0.0), nature: Nature::Cross };
     app.world_mut().spawn(chaser(&shape, home, 1, &[]));
     app
 }
@@ -135,7 +135,12 @@ fn a_hen_makes_someone_run_across_the_road() {
         };
         let from = x(&mut app);
         if has_hen {
-            let home = Home { beast: Beast::Hen, at: (from, HERE + 1.0), towards: (0.0, -1.0) };
+            let home = Home {
+                beast: Beast::Hen,
+                at: (from, HERE + 1.0),
+                towards: (0.0, -1.0),
+                nature: Nature::Cross,
+            };
             app.world_mut().spawn(chaser(&shape, home, 1, &[]));
         }
         let steps = (0..30 * STEPS_PER_SECOND)
@@ -166,8 +171,12 @@ fn driver_and(beast: Beast, gets_off: bool) -> App {
 }
 
 fn put(app: &mut App, beast: Beast, at: Vec3) {
+    put_with(app, beast, Nature::Cross, at);
+}
+
+fn put_with(app: &mut App, beast: Beast, nature: Nature, at: Vec3) {
     let shape = app.world().resource::<Shape>().clone();
-    let home = Home { beast, at: (at.x, at.z), towards: (0.0, 1.0) };
+    let home = Home { beast, at: (at.x, at.z), towards: (0.0, 1.0), nature };
     app.world_mut().spawn(chaser(&shape, home, 1, &[]));
 }
 
@@ -186,12 +195,12 @@ fn bites(app: &App) -> usize {
 }
 
 #[test]
-fn only_a_hen_attacks_the_driver_and_only_off_his_bike() {
+fn cross_animals_attack_the_driver_off_his_bike_and_take_no_money() {
     for (beast, gets_off, attacks) in [
         (Beast::Hen, true, true),
         (Beast::Hen, false, false),
-        (Beast::Dog, true, false),
-        (Beast::Goat, true, false),
+        (Beast::Dog, true, true),
+        (Beast::Goat, true, true),
     ] {
         let mut app = driver_and(beast, gets_off);
         let cash = app.world().resource::<Purse>().wallet().cash;
@@ -236,6 +245,41 @@ fn a_hen_far_from_the_parked_bike_still_sees_the_driver() {
     put(&mut app, Beast::Hen, far - Vec3::Z);
     run(&mut app, 5);
     assert!(bites(&app) > 0);
+}
+
+/// The animal of this nature, once it has lived for five seconds with the driver on foot beside it.
+fn meets_the_driver(nature: Nature) -> (App, f32) {
+    let mut app = new_app(Beasts::EMPTY, Crossings::EMPTY);
+    run(&mut app, 1);
+    app.world_mut().write_message(ChangeSeat);
+    run(&mut app, 1);
+    let him = driver(&mut app).unwrap_or_default();
+    put_with(&mut app, Beast::Dog, nature, him - Vec3::Z * 2.5);
+    run(&mut app, 5);
+    assert_eq!(app.world().resource::<Seen>().chased, [], "{nature:?}");
+    let far = place_of::<Chaser>(&mut app).unwrap_or_default().distance(him);
+    (app, far)
+}
+
+#[test]
+fn a_shy_dog_keeps_away_from_the_driver_and_one_with_an_owner_stays() {
+    assert!(meets_the_driver(Nature::Shy).1 > 7.0);
+    let (_, far) = meets_the_driver(Nature::Owned);
+    assert!((2.4..2.8).contains(&far), "{far}");
+}
+
+#[test]
+fn a_friendly_dog_walks_with_the_driver() {
+    let (mut app, _) = meets_the_driver(Nature::Friendly);
+    let from = driver(&mut app).unwrap_or_default();
+    app.insert_resource(Steps(Push { right: 0.0, ahead: -0.5 }));
+    run(&mut app, 8);
+    let him = driver(&mut app).unwrap_or_default();
+    let dog = place_of::<Chaser>(&mut app).unwrap_or_default();
+    assert!(him.distance(from) > 5.0, "{him} from {from}");
+    assert!(dog.distance(him) < 3.0, "{dog} and {him}");
+    let world = app.world_mut();
+    assert!(world.query::<&Chaser>().iter(world).all(Chaser::is_friend));
 }
 
 #[test]
