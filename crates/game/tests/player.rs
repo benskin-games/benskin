@@ -8,8 +8,9 @@ use benskin::{
     bike::{Bike, Controls},
     client::Client,
     ground::Shape,
+    turbo::TurboAsked,
 };
-use benskin_sim::{relief::Relief, riding::TOP_SPEED};
+use benskin_sim::{relief::Relief, riding::TOP_SPEED, turbo};
 use bevy::{prelude::*, time::TimeUpdateStrategy};
 
 const FAST: Controls = Controls { throttle: 1.0, steer: 0.0 };
@@ -65,6 +66,25 @@ fn a_second_of_throttle_is_still_slow() {
 fn the_player_gets_close_to_the_top_speed_before_the_first_bump() {
     let speed = Ride::new().hold(FAST, 5.5).speed().unwrap();
     assert!(speed > 0.8 * TOP_SPEED, "{speed} m/s");
+}
+
+#[test]
+fn the_turbo_goes_faster_for_a_moment_then_the_bike_glides_back() {
+    let mut ride = Ride::new();
+    let usual = ride.hold(FAST, 5.0).speed().unwrap();
+    ride.0.insert_resource(TurboAsked(true));
+    let fast = ride.hold(FAST, 1.5).speed().unwrap();
+    println!("{usual} m/s, then {fast} m/s");
+    assert!(fast > 1.1 * TOP_SPEED && fast <= turbo::TOP_SPEED + 0.1, "{fast} m/s");
+    let after = ride.hold(FAST, 4.0).speed().unwrap();
+    assert!(after <= TOP_SPEED + 0.1, "still {after} m/s once it is empty");
+}
+
+#[test]
+fn a_turbo_without_the_throttle_does_nothing() {
+    let mut ride = Ride::new();
+    ride.0.insert_resource(TurboAsked(true));
+    assert!(ride.hold(Controls::default(), 1.0).speed().unwrap() < 0.1);
 }
 
 #[test]

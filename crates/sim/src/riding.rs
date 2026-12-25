@@ -2,14 +2,18 @@
 //!
 //! Speeds are in metres per second.
 
-use crate::slip;
+use crate::{slip, turbo};
 
-/// The fastest any bike goes.
+/// The fastest any bike goes without a [turbo](crate::turbo).
 pub const TOP_SPEED: f32 = 14.0;
 /// How fast a bike gains speed, or loses it under the brakes, in metres per second squared.
 pub const ACCELERATION: f32 = 10.0;
 /// How fast a bike slows down when the rider lets go of the throttle.
 pub const COASTING: f32 = 4.0;
+/// How hard dry ground rubs on a bike, as a share of its weight.
+pub const RUBS: f32 = 0.5;
+/// What the pull must beat before the bike gains any speed, in metres per second squared.
+const RUBS_AWAY: f32 = RUBS * 9.81;
 /// Share of the top speed that a bike reaches in reverse.
 const REVERSE: f32 = 0.3;
 /// The sharpest turn, in radians per second.
@@ -19,9 +23,12 @@ const SPINS: f32 = 0.25;
 /// Hands this fast turn the handlebar at once.
 const AT_ONCE: f32 = 1_000.0;
 
-/// How a bike answers its rider. The top speed is the same for everyone, so nobody cheats.
+/// How a bike answers its rider. Without a turbo, the top speed is the same for everyone, so nobody
+/// cheats.
 #[derive(Debug, Clone, Copy, PartialEq)]
 pub struct Handling {
+    /// The fastest it goes forward, in metres per second.
+    pub top_speed: f32,
     /// How fast a bike that stands still gains speed, in metres per second squared, before the
     /// ground rubs.
     pub acceleration: f32,
@@ -43,6 +50,7 @@ pub struct Handling {
 impl Handling {
     /// How every other rider rides. Their hands plan ahead, so they need no help.
     pub const OTHERS: Self = Self {
+        top_speed: TOP_SPEED,
         acceleration: ACCELERATION,
         last_acceleration: ACCELERATION,
         braking: ACCELERATION,
@@ -62,11 +70,12 @@ impl Handling {
         Self { grip: self.grip * share, ..self }
     }
 
-    /// The same bike that gains speed with only this share of its pull.
+    /// The same bike that gains speed only this share as fast. The ground rubs as hard as before, so
+    /// any share above nothing still moves the bike.
     #[must_use]
     pub fn with_pickup(self, share: f32) -> Self {
-        let [acceleration, last_acceleration] =
-            [self.acceleration, self.last_acceleration].map(|pull| pull * share);
+        let [acceleration, last_acceleration] = [self.acceleration, self.last_acceleration]
+            .map(|pull| RUBS_AWAY + (pull - RUBS_AWAY) * share);
         Self { acceleration, last_acceleration, ..self }
     }
 
@@ -74,6 +83,17 @@ impl Handling {
     #[must_use]
     pub fn with_braking(self, share: f32) -> Self {
         Self { braking: self.braking * share, ..self }
+    }
+
+    /// The same bike with its turbo on.
+    #[must_use]
+    pub fn with_turbo(self) -> Self {
+        Self {
+            top_speed: turbo::TOP_SPEED,
+            acceleration: self.acceleration + turbo::PUSH,
+            last_acceleration: self.last_acceleration + turbo::PUSH,
+            ..self
+        }
     }
 
     /// The same bike on ground that leaves it only this share of its `grip`: it speeds up, brakes
@@ -97,14 +117,14 @@ impl Handling {
     /// other direction brakes: with less throttle, the bike coasts.
     #[must_use]
     pub fn next_speed(&self, current: f32, throttle: f32, seconds: f32) -> f32 {
-        self.speed_towards(current, throttle * TOP_SPEED, throttle * current < 0.0, seconds)
+        self.speed_towards(current, throttle * self.top_speed, throttle * current < 0.0, seconds)
     }
 
     /// Next forward speed of a bike whose rider wants to go at `target`. Without the brakes, the
     /// bike only coasts down to it.
     #[must_use]
     pub fn speed_towards(&self, current: f32, target: f32, brakes: bool, seconds: f32) -> f32 {
-        let target = target.clamp(-REVERSE * TOP_SPEED, TOP_SPEED);
+        let target = target.clamp(-REVERSE * TOP_SPEED, self.top_speed);
         let slows_down = (target - current) * current < 0.0;
         let rate = match (slows_down, brakes) {
             (false, _) => self.acceleration_at(current),
@@ -204,6 +224,15 @@ mod tests {
         assert_eq!(player.turn_rate(4.0, 1.0), others.turn_rate(4.0, 1.0));
         assert!(player.turn_rate(TOP_SPEED, 1.0) < 0.6 * others.turn_rate(TOP_SPEED, 1.0));
         assert!(player.turn_rate(TOP_SPEED, 0.5) < player.turn_rate(TOP_SPEED, 1.0));
+    }
+
+    #[test]
+    fn a_weak_engine_still_beats_the_ground_at_any_speed() {
+        let (whole, weak) = (Handling::PLAYER, Handling::PLAYER.with_pickup(0.55));
+        for speed in [0.0, 5.0, 0.9 * TOP_SPEED] {
+            let gains = |bike: Handling| bike.acceleration_at(speed) - RUBS_AWAY;
+            assert!((gains(weak) - 0.55 * gains(whole)).abs() < 1e-4 && gains(weak) > 0.5);
+        }
     }
 
     #[test]
