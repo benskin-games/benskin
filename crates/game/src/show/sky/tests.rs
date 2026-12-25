@@ -284,6 +284,14 @@ fn the_evening_casts_shadows_that_grow_from_nothing_and_the_night_casts_none() {
 }
 
 #[test]
+fn white_clouds_take_a_little_of_the_sun() {
+    let noon = Daylight::at(12.0);
+    let under = |low| Air::dry().under(Clouds { low, high: 0.5 }).through(&noon);
+    assert_eq!((under(0.0), under(0.3)), (1.0, 1.0));
+    assert!((0.7..0.95).contains(&under(0.8)), "{}", under(0.8));
+}
+
+#[test]
 fn rain_hides_the_colours_of_the_evening() {
     let sky = Air::of(Weather::Rain).sky(&Daylight::at(18.0));
     assert!(sky.red < 1.2 * sky.blue, "{sky:?}");
