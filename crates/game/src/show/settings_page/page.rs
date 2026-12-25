@@ -25,6 +25,8 @@ pub(super) enum Shows {
     Photo,
     /// [The choice of the first start](crate::first_start).
     FirstStart,
+    /// [The choice of a game](super::title), at a start.
+    Title,
     /// [The counter of the repair shop](crate::counter_page).
     Counter,
 }
@@ -89,6 +91,8 @@ pub struct Page {
     pub(super) held: bool,
     /// The player has not answered the first start yet: the ride waits, also behind the settings.
     pub(super) first: bool,
+    /// The start asks for a game, and not for a tier.
+    pub(super) picks_a_game: bool,
     pub(super) tab: Tab,
     /// The bike came to rest at the repair shop while the settings showed.
     pub(super) counter_waits: bool,
@@ -137,7 +141,7 @@ impl Page {
         self.shows == Shows::Photo
     }
 
-    /// Whether the player still picks a tier for the first ride.
+    /// Whether the player still picks a tier for the first ride, or a game.
     #[must_use]
     pub fn asks_first(&self) -> bool {
         self.first
@@ -151,18 +155,30 @@ impl Page {
 
     /// Whether nothing of the street shows.
     pub(crate) fn covers_everything(&self) -> bool {
-        self.shows_first_start() || self.shows_counter()
+        self.shows_first_start() || self.shows_title() || self.shows_counter()
     }
 
     /// Whether what the player asks for may come over what they see now.
     pub(super) fn can_show(&self, ask: Ask) -> bool {
         let settings = matches!(ask, Ask::Press(Press::Open));
-        !self.covers_the_ride() || settings && (self.shows_map() || self.shows_first_start())
+        let under_the_settings = self.shows_map() || self.shows_first_start() || self.shows_title();
+        !self.covers_the_ride() || settings && under_the_settings
     }
 
     pub(crate) fn ask_first(&mut self) {
         self.shows = Shows::FirstStart;
         self.first = true;
+    }
+
+    pub(super) fn ask_for_a_game(&mut self) {
+        self.shows = Shows::Title;
+        (self.first, self.picks_a_game) = (true, true);
+    }
+
+    /// Whether the choice of a game is what the player sees.
+    #[must_use]
+    pub fn shows_title(&self) -> bool {
+        self.shows == Shows::Title
     }
 
     /// Whether the choice of the first start is what the player sees.
@@ -185,7 +201,7 @@ impl Page {
         } else if self.shows_overview() && self.from_settings {
             self.shows = Shows::Settings;
         } else if self.is_open() && self.first {
-            self.shows = Shows::FirstStart;
+            self.shows = if self.picks_a_game { Shows::Title } else { Shows::FirstStart };
         } else {
             self.shows = Shows::Ride;
             self.first = false;

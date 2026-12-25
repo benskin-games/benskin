@@ -15,6 +15,7 @@ use crate::{
     knock::Knocked,
     parts::{Damage, Obstructs},
     theft::Lent,
+    turbo::Turbo,
     weather::Day,
 };
 
@@ -112,6 +113,7 @@ impl Plugin for BikePlugin {
     fn build(&self, app: &mut App) {
         app.init_resource::<Controls>()
             .init_resource::<Feel>()
+            .init_resource::<Turbo>()
             .add_systems(Startup, spawn.in_set(crate::Builds::Bike))
             .add_systems(FixedUpdate, (climb_back, drive, pitch).chain());
     }
@@ -212,7 +214,7 @@ fn climb_back(
 }
 
 pub(crate) fn drive(
-    (controls, feel, day): (Res<Controls>, Res<Feel>, Res<Day>),
+    (controls, feel, turbo, day): (Res<Controls>, Res<Feel>, Res<Turbo>, Res<Day>),
     time: Res<Time>,
     // Nobody drives a bike that was just hit.
     mut bikes: Query<Ridden, (WithPhysics, Without<Knocked>)>,
@@ -248,8 +250,9 @@ pub(crate) fn drive(
         friction.set_if_neq(rubbing(grip));
         let ride = match asked {
             Some(_) => Handling::OTHERS,
-            None => feel
-                .with(fitted.copied().unwrap_or_default(), day.weather())
+            // The turbo comes first, so a bad engine weakens it too.
+            None => turbo
+                .push(feel.with(fitted.copied().unwrap_or_default(), day.weather()))
                 .with_braking(load * broken.braking())
                 .with_pickup(broken.pickup()),
         }
