@@ -86,6 +86,7 @@ impl Plugin for SimulationPlugin {
             weather::WeatherPlugin,
         ))
         .add_plugins((on_foot::OnFootPlugin, busy::BusyPlugin));
+        play::one_thread::run_fixed_step_on_one_thread(app);
     }
 }
 
