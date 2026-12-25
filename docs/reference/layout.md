@@ -38,6 +38,10 @@ root picks an adapter. It does not check the modules that are still outside the 
 
 The fixed step, which holds the physics and the rules, runs on one thread. `play/one_thread.rs` says why.
 
+Inside that step, only solid things have a fresh `GlobalTransform`: those with a body or a collider. The
+others keep the one of the last frame. To know where such a thing is, read its `Transform`, or ask
+`TransformHelper`. `play/places.rs` says why.
+
 A file of code has 400 lines at most. `just lengths` fails on a longer one. The files that are still
 longer are in `scripts/long-files.txt`, and none may join them. To split a file:
 

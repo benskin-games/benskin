@@ -99,7 +99,8 @@ fn the_way_around_takes_about_as_long_as_the_simulated_days_say() {
     let map = Map::first(SEED);
     let ways = Ways::of(&map);
     let mut detours = Vec::new();
-    for spot in Places::of(&map).spots {
+    // Through open land, a driver rides around the check itself.
+    for spot in Places::of(&map).spots.into_iter().filter(|spot| spot.around.is_some()) {
         let before = |place: &(f32, f32)| {
             let (before, aside) = spot.seen_from(place.0, place.1);
             (aside.abs() < 0.05).then_some((before, *place))
