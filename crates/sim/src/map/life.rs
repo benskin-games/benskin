@@ -27,6 +27,8 @@ pub enum Life {
     Lowland,
     /// Almost nobody.
     Quiet,
+    /// A track of trucks past rock and machines. Hardly anybody lives there.
+    Quarry,
     /// A road between two neighbourhoods.
     OpenRoad,
 }
@@ -43,6 +45,7 @@ impl Life {
             Self::NewHomes => 0.6,
             Self::Quiet => 0.2,
             Self::OpenRoad => 0.12,
+            Self::Quarry => 0.05,
         }
     }
 
@@ -55,7 +58,7 @@ impl Life {
             Self::OldHomes => (PASSAGE, 7.0),
             Self::Homes | Self::Avenue => (3.0, 8.0),
             Self::NewHomes => (5.0, 12.0),
-            Self::Quiet | Self::OpenRoad => (4.0, 10.0),
+            Self::Quiet | Self::Quarry | Self::OpenRoad => (4.0, 10.0),
         }
     }
 
@@ -66,7 +69,7 @@ impl Life {
             Self::Estate => 0.4,
             Self::Lowland => 0.7,
             Self::NewHomes => 0.18,
-            Self::OldHomes => 0.3,
+            Self::OldHomes | Self::Quarry => 0.3,
             Self::Homes | Self::OpenRoad => 0.55,
             Self::Quiet => 0.9,
         }
@@ -143,7 +146,7 @@ impl Life {
             Self::Lowland => {
                 &[(StiltHouse, 11), (House, 4), (Kitchen, 2), (Shop, 1), (Bar, 1), (Rooms, 1)]
             }
-            Self::Quiet | Self::OpenRoad => &[
+            Self::Quiet | Self::Quarry | Self::OpenRoad => &[
                 (House, 10),
                 (Kitchen, 3),
                 (Shop, 2),
@@ -181,6 +184,7 @@ impl Life {
             Self::Estate => (0.5, &[Suv, Car, Suv, Pickup]),
             Self::Lowland => (0.12, &[Tricycle, Car]),
             Self::Quiet => (0.2, &[Car, Truck, Pickup, DumpTruck]),
+            Self::Quarry => (0.6, &[DumpTruck]),
             Self::OpenRoad => (0.3, &[StationWagon, Truck, Minibus, Tanker, Taxi, DumpTruck]),
         };
         let kind = rng.choice(kinds).copied();
@@ -194,7 +198,7 @@ impl Life {
             Self::Lowland => &[BananaPlant, Palm, Bush, BananaPlant, LargeTree],
             Self::NewHomes | Self::Estate => &[SmallTree, Bush, Palm, SmallTree],
             Self::Homes | Self::OldHomes => &[BananaPlant, SmallTree, LargeTree, Bush, Palm],
-            Self::Quiet | Self::OpenRoad => {
+            Self::Quiet | Self::Quarry | Self::OpenRoad => {
                 &[LargeTree, Bush, Palm, BananaPlant, SmallTree, Bush, LargeTree]
             }
         };

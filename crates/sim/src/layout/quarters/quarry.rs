@@ -19,11 +19,11 @@ const AROUND: [Point; 5] =
 const THROUGH: [Point; 3] = [(1010.0, -560.0), (1050.0, -430.0), (1130.0, -280.0)];
 
 fn around() -> Vec<Street> {
-    lane(&AROUND, 0.15, Life::Quiet)
+    lane(&AROUND, 0.15, Life::Quarry)
 }
 
 fn through() -> Vec<Street> {
-    lane(&THROUGH, 0.05, Life::OpenRoad)
+    lane(&THROUGH, 0.05, Life::Quarry)
 }
 
 /// What stands beside each part of the two tracks: on which side, how far along the track its middle

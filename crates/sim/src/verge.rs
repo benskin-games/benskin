@@ -28,7 +28,7 @@ const THICKENS_OVER: f32 = 0.45;
 fn wildness(life: Life) -> f32 {
     match life {
         Life::Trade | Life::Station => 0.15,
-        Life::Axis | Life::Avenue | Life::OldHomes => 0.3,
+        Life::Axis | Life::Avenue | Life::OldHomes | Life::Quarry => 0.3,
         Life::Homes | Life::Estate => 0.55,
         Life::NewHomes => 0.65,
         Life::Quiet => 0.75,

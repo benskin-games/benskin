@@ -1,4 +1,4 @@
-use benskin_sim::map::{Map, PlaceKind, Street};
+use benskin_sim::map::{BuildingKind, Map, PlaceKind, Street};
 use bevy::prelude::*;
 
 use super::{Scene, Unit, unit};
@@ -19,6 +19,9 @@ pub(super) const UNITS: &[Unit] = &[
         scene.start = named(PlaceKind::Crossroads);
     }),
     unit("market", "The market", |_, scene| scene.start = named(PlaceKind::Market)),
+    unit("traders", "The street of the traders", |_, scene| {
+        scene.start = before(Vec2::new(-60.0, 90.0));
+    }),
     unit("bus-station", "The buses from other towns", |_, scene| {
         scene.start = named(PlaceKind::BusStation);
     }),
@@ -27,6 +30,12 @@ pub(super) const UNITS: &[Unit] = &[
     }),
     unit("estate", "Villas along smooth streets", |_, scene| {
         scene.start = named(PlaceKind::HousingEstate);
+    }),
+    unit("scrapyard", "A yard with an open gate, to ride into", |_, scene| {
+        scene.start = at_the_gate(BuildingKind::Scrapyard);
+    }),
+    unit("building-site", "A house without a front, to ride into", |_, scene| {
+        scene.start = at_the_gate(BuildingKind::Unfinished);
     }),
     unit("lowland", "Houses on posts", |_, scene| scene.start = named(PlaceKind::Lowland)),
     unit("quarry", "The track between the rock and the machines", |_, scene| {
@@ -65,6 +74,19 @@ fn named(kind: PlaceKind) -> Start {
     let map = street::map();
     let place = map.places.iter().find(|place| place.kind == kind);
     place.map_or_else(Start::default, |place| on_the_street(&map, place.at.into()))
+}
+
+/// In front of the first building of this kind with the first look, with its door ahead.
+fn at_the_gate(kind: BuildingKind) -> Start {
+    /// How far from its front, in metres.
+    const AWAY: f32 = 4.0;
+    let buildings = street::map().buildings();
+    let building = buildings.iter().find(|it| it.kind == kind && it.variant.is_multiple_of(3));
+    building.map_or_else(Start::default, |it| {
+        let front = Vec2::from(it.towards).normalize_or(Vec2::Y);
+        let at = Vec2::from(it.area.middle()) + front * (kind.size().1 / 2.0 + AWAY);
+        Start { at, towards: -front }
+    })
 }
 
 fn before(place: Vec2) -> Start {
