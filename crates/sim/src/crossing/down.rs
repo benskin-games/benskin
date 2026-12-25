@@ -24,8 +24,8 @@ pub struct Down {
     pub thrown: f32,
     /// The same across the road.
     pub aside: f32,
-    /// Which of the bikes it was.
-    pub by: usize,
+    /// Which of the bikes it was. The driver can also kick a hen over.
+    pub by: Option<usize>,
     /// How long they stay on the ground.
     pub lying: Lying,
 }
@@ -62,5 +62,11 @@ pub(super) fn hit(member: &Member, by: usize, bike: &Bike, chance: f32) -> Optio
     let is_hit = is_near && member.can_fall() && bike.speed_along.abs() > KNOCKS;
     let aside = ASIDE.copysign(member.across - bike.across);
     let lying = if member.who == Who::Hen { Lying::animal(chance) } else { Lying::person(chance) };
-    is_hit.then_some(Down { seconds: 0.0, thrown: TAKES * bike.speed_along, aside, by, lying })
+    is_hit.then_some(Down {
+        seconds: 0.0,
+        thrown: TAKES * bike.speed_along,
+        aside,
+        by: Some(by),
+        lying,
+    })
 }
