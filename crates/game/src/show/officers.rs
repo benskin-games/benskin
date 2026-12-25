@@ -90,7 +90,7 @@ fn arrive(
                 .spawn((Name::new("Police car"), ChildOf(entity), body(CAR.0, CAR.1)))
                 .insert(DrawnNear(f32::MAX))
                 .with_child((StandIn, Mesh3d(meshes.add(plain_car())), paint))
-                .with_child((Model::PoliceCar, Variant { coat: 1, number: 0 }, ahead));
+                .with_child((Model::PoliceCar, Variant::default(), ahead));
         } else if who == Officer::Impostor {
             let accomplice = (Model::Accomplice, Variant::default(), WaitsAt(entity));
             commands

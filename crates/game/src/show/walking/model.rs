@@ -48,6 +48,8 @@ pub(crate) const MEND: &str = "repair";
 pub(crate) const SIT: &str = "sit";
 /// A seller throws her arms up.
 pub(crate) const ANGER: &str = "anger";
+/// Some passengers wait with their hands in front of them.
+pub(crate) const WAIT: &str = "wait_carry";
 
 /// A model that moves.
 #[derive(Component, Debug, Clone, Copy, PartialEq, Eq, Hash)]
@@ -180,18 +182,21 @@ impl Model {
         }
     }
 
-    /// Whether it has a light copy, with fewer triangles. The cart and the small things have
-    /// none, and the light levels never show the animals of [`strays`](crate::strays).
+    /// Whether it has a light copy, with fewer triangles. The driver and the small things
+    /// have none, and the light levels never show the animals of [`strays`](crate::strays).
     pub(super) fn has_a_light_copy(self) -> bool {
-        !matches!(self, Self::Handcart | Self::Driver | Self::Football | Self::Tyre)
+        !matches!(self, Self::Driver | Self::Football | Self::Tyre)
             && !matches!(self, Self::Cat | Self::Duck | Self::Egret | Self::Donkey | Self::Camel)
     }
 
     /// Its file on this level, among the assets of the game. The light levels show the light copies, and
-    /// the strong ones every small part of the police car.
+    /// the strong ones every small part of the police car and of the
+    /// handcart.
     #[must_use]
     pub fn file_on(self, level: Option<Level>) -> String {
-        if self == Self::PoliceCar && level.is_some_and(|it| it >= Level::Strong) {
+        if matches!(self, Self::PoliceCar | Self::Handcart)
+            && level.is_some_and(|it| it >= Level::Strong)
+        {
             return format!("models/{}-fine.glb", self.name());
         }
         let is_light = level.is_some_and(Level::is_light) && self.has_a_light_copy();
@@ -202,8 +207,9 @@ impl Model {
     pub(super) fn coats(self) -> &'static [&'static str] {
         match self {
             Self::Zebu => &["models/zebu-brown-small.png", "models/zebu-black-small.png"],
-            // Its light copy has no texture of its own.
+            // Only the middle one of their three files has a texture.
             Self::PoliceCar => &["models/prop-police-car.glb#Texture0"],
+            Self::Handcart => &["models/handcart.glb#Texture0"],
             Self::Officer(who) => match who {
                 Officer::Honest => &[
                     "models/uniform-honest-gendarme-small.png",
@@ -223,6 +229,15 @@ impl Model {
             },
             Self::Worker(who) => who.coats(),
             _ => &[],
+        }
+    }
+
+    /// The picture that says how smooth each place is and whether it is a metal, when its other files have none.
+    pub(super) fn shine(self) -> Option<&'static str> {
+        match self {
+            Self::PoliceCar => Some("models/prop-police-car.glb#Texture1"),
+            Self::Handcart => Some("models/handcart.glb#Texture1"),
+            _ => None,
         }
     }
 
@@ -260,6 +275,7 @@ impl Model {
             Self::Pedestrian(who) => Some(who.walking()),
             Self::Accomplice | Self::Bandit | Self::Rider(_) => Some(("walk", 1.44)),
             Self::Worker(Worker::Mechanic) => Some(("walk", MECHANIC_WALKS)),
+            Self::Worker(Worker::StallOwner) => Some(("walk", 1.36)),
             Self::Worker(_)
             | Self::Handcart
             | Self::Officer(_)
@@ -299,7 +315,7 @@ impl Model {
     /// What only some of them do: see [`Standing`], [`Keeps`] and `passenger_view`.
     pub(super) fn others(self) -> &'static [&'static str] {
         match self {
-            Self::Passenger(_) => &[RIDE, CATCH_BREATH],
+            Self::Passenger(_) => &[RIDE, CATCH_BREATH, WAIT],
             Self::Zebu | Self::Dog => &[DRINK],
             Self::Goat => &[DRINK, CARRIED],
             Self::Pig => &[DRINK, WALLOW],

@@ -6,6 +6,7 @@ use bevy::{ecs::system::SystemParam, prelude::*};
 
 use crate::{
     bike::{self, Motorbike},
+    cars::Car,
     hazard::{PUDDLE_SIZE, Puddle},
     weather::Wetness,
 };
@@ -44,9 +45,9 @@ struct Tread {
     is_left: bool,
 }
 
-/// The last place where each wheel of a bike pushed the water.
+/// The last place where each wheel pushed the water. A bike uses two of them, and a car four.
 #[derive(Component, Debug, Default)]
-struct Tracks([Option<Vec2>; 2]);
+struct Tracks([Option<Vec2>; 4]);
 
 /// A wheel that rolls pushes the water again after this distance, in metres.
 const PUSH_EVERY: f32 = 0.14;
@@ -55,6 +56,8 @@ const JUMP: f32 = 2.5;
 /// How hard a wheel pushes when it hardly rolls, and what full speed adds.
 const SLOW_WHEEL: f32 = 0.22;
 const FAST_WHEEL: f32 = 0.4;
+/// What the wide tyre of a car adds.
+const WIDE_WHEEL: f32 = 0.2;
 /// In metres per second.
 const FULL_SPEED: f32 = 9.0;
 /// Above this, water stands in the ruts of the street too.
@@ -105,7 +108,8 @@ impl Plugin for StirPlugin {
     fn build(&self, app: &mut App) {
         app.add_message::<Stirs>()
             .register_required_components::<Motorbike, Tracks>()
-            .add_systems(Update, (roll, walk));
+            .register_required_components::<Car, Tracks>()
+            .add_systems(Update, (roll, drive, walk));
     }
 }
 
@@ -116,17 +120,15 @@ fn along(from: Vec2, to: Vec2, every: f32) -> impl Iterator<Item = Vec2> {
     (1..=count).map(move |number| from + step * number as f32)
 }
 
-fn roll(
-    mut bikes: Query<(&Transform, &LinearVelocity, &mut Tracks), With<Motorbike>>,
-    mut stirs: MessageWriter<Stirs>,
-) {
-    for (bike, velocity, mut tracks) in &mut bikes {
-        let half = bike::heading(bike) * (bike::WHEELBASE / 2.0);
-        let speed = (velocity.length() / FULL_SPEED).min(1.0);
-        let strength = SLOW_WHEEL + FAST_WHEEL * speed;
-        for (last, wheel) in
-            tracks.0.iter_mut().zip([bike.translation + half, bike.translation - half])
-        {
+impl Tracks {
+    /// The wheels are here now, and push the water on their way.
+    fn follow(
+        &mut self,
+        wheels: impl IntoIterator<Item = Vec3>,
+        strength: f32,
+        stirs: &mut MessageWriter<Stirs>,
+    ) {
+        for (last, wheel) in self.0.iter_mut().zip(wheels) {
             let wheel = wheel.xz();
             let from = last.filter(|last| last.distance(wheel) < JUMP);
             let Some(from) = from else {
@@ -138,6 +140,35 @@ fn roll(
                 *last = Some(at);
             }
         }
+    }
+}
+
+/// How hard a wheel pushes at this speed, in metres per second.
+fn wheel(speed: f32) -> f32 {
+    SLOW_WHEEL + FAST_WHEEL * (speed / FULL_SPEED).min(1.0)
+}
+
+fn roll(
+    mut bikes: Query<(&Transform, &LinearVelocity, &mut Tracks), With<Motorbike>>,
+    mut stirs: MessageWriter<Stirs>,
+) {
+    for (bike, velocity, mut tracks) in &mut bikes {
+        let half = bike::heading(bike) * (bike::WHEELBASE / 2.0);
+        let wheels = [bike.translation + half, bike.translation - half];
+        tracks.follow(wheels, wheel(velocity.length()), &mut stirs);
+    }
+}
+
+fn drive(mut cars: Query<(&Car, &Transform, &mut Tracks)>, mut stirs: MessageWriter<Stirs>) {
+    for (car, place, mut tracks) in &mut cars {
+        // A car that waits for its next road is nowhere.
+        if !car.is_here() {
+            *tracks = Tracks::default();
+            continue;
+        }
+        let tyres = car.kind().tyres();
+        let tyres = tyres.map(|(x, z)| place.transform_point(Vec3::new(x, 0.0, z)));
+        tracks.follow(tyres, wheel(car.speed()) + WIDE_WHEEL, &mut stirs);
     }
 }
 

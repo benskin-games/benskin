@@ -15,6 +15,7 @@ use benskin::{
     weather::Day,
 };
 use benskin_sim::{
+    clutter::clutter,
     map::BuildingKind,
     parts::{Broken, Part},
 };
@@ -76,13 +77,16 @@ fn wait(app: &mut App, seconds: f32) {
     }
 }
 
-/// Everyone at work, and where they stand.
+/// Everyone at work, and where they stand. Some who shop have the model of a seller.
 fn workers(app: &mut App) -> Vec<(Worker, Vec3)> {
     let world = app.world_mut();
-    let mut models = world.query::<(&Model, &GlobalTransform)>();
+    let mut models = world.query::<(&Model, &GlobalTransform, &ChildOf)>();
+    let is_at_work =
+        |body: Entity| world.get::<Name>(body).is_some_and(|name| name.as_str() == "Street worker");
     models
         .iter(world)
-        .filter_map(|(model, place)| match model {
+        .filter(|(.., body)| is_at_work(body.parent()))
+        .filter_map(|(model, place, _)| match model {
             Model::Worker(who) => Some((*who, place.translation())),
             _ => None,
         })
@@ -115,6 +119,51 @@ fn a_seller_stands_behind_the_goods_and_goes_when_the_player_is_far() {
     put_the_bike(&mut app, stall + Vec2::splat(400.0));
     wait(&mut app, 1.0);
     assert!(workers(&mut app).iter().all(|it| it.1.xz().distance(stall) > 100.0));
+}
+
+#[test]
+fn a_market_is_full_of_people_and_nobody_stands_in_the_goods_or_in_someone_else() {
+    let mut app = town(11.0, Vec2::new(-60.0, 90.0));
+    let map = &app.world().resource::<Town>().0;
+    let goods = clutter(map).into_iter().map(|it| it.area);
+    let taken: Vec<_> = goods.chain(map.buildings().iter().map(|it| it.area)).collect();
+    wait(&mut app, 1.0);
+    let mut moved = 0;
+    let mut before = shoppers(&mut app);
+    for _ in 0..20 {
+        wait(&mut app, 1.0);
+        let people = shoppers(&mut app);
+        assert!(people.len() >= 10, "only {} people shop here", people.len());
+        // Some sellers have a place between their own goods.
+        let is_in = |at: &&Vec2| taken.iter().any(|it| it.contains(at.x, at.y));
+        assert_eq!(people.iter().find(is_in), None, "someone stands in something");
+        let sellers = workers(&mut app).into_iter().map(|it| it.1.xz());
+        let all: Vec<Vec2> = people.iter().copied().chain(sellers).collect();
+        for (number, at) in all.iter().enumerate() {
+            let near = all[..number].iter().map(|it| it.distance(*at)).fold(f32::MAX, f32::min);
+            assert!(near > 0.5, "two people share {at}");
+        }
+        moved += people.iter().filter(|at| !before.contains(at)).count();
+        before = people;
+    }
+    assert!(moved > 20, "nobody goes from heap to heap");
+    let day = app.world().resource::<Day>().clone().at_hour(21.7);
+    app.insert_resource(day);
+    put_the_bike(&mut app, Vec2::new(0.0, -400.0));
+    wait(&mut app, 1.0);
+    assert_eq!(shoppers(&mut app), [], "they shop where nobody sells");
+    put_the_bike(&mut app, Vec2::new(-60.0, 90.0));
+    wait(&mut app, 1.0);
+    let people = shoppers(&mut app).len();
+    assert!(people < 5, "{people} people shop at night");
+}
+
+/// Where everyone stands who shops.
+fn shoppers(app: &mut App) -> Vec<Vec2> {
+    let world = app.world_mut();
+    let mut people = world.query::<(&Name, &Transform)>();
+    let people = people.iter(world).filter(|(name, _)| name.as_str() == "Shopper");
+    people.map(|(_, place)| place.translation.xz()).collect()
 }
 
 #[test]
