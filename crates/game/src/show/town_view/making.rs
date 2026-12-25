@@ -14,7 +14,8 @@ use super::{
     built::{BuiltThing, boxed, built_things},
     copies::{Copy, light_copy, soup_of, stand_ins_of},
     far::{Region, far_range, middle_of},
-    parts::{BEFORE, Models, turn},
+    mipmaps::Shrinking,
+    parts::{BEFORE, Models},
 };
 use crate::{
     finish::{Finished, ROUND, TownPaint},
@@ -52,7 +53,8 @@ pub(crate) struct Making(Option<Work<Made>>);
 struct Textured {
     meshes: [Mesh; 2],
     paint: StandardMaterial,
-    rolling: Rolling<Mesh>,
+    /// Its wheels and its lamps, when it has some.
+    rolling: Option<Rolling<Mesh>>,
 }
 
 /// What the models give.
@@ -107,7 +109,8 @@ pub(super) fn load(mut commands: Commands, assets: Res<AssetServer>) {
     let painted = names.flat_map(|name| [Some(name), light_copy(name)]).flatten();
     let painted = painted.map(|name| open(name, RenderAssetUsages::MAIN_WORLD));
     let textured = Look::all().filter_map(Look::textured).flatten();
-    let textured = textured.map(|name| open(name, RenderAssetUsages::RENDER_WORLD));
+    // `mipmaps.rs` reads these pictures.
+    let textured = textured.map(|name| open(name, RenderAssetUsages::default()));
     let files = painted.chain(textured);
     commands.insert_resource(Files(files.collect()));
 }
@@ -141,10 +144,10 @@ pub(super) fn read(
     for look in Look::all() {
         let Some([whole, light]) = look.textured() else { continue };
         let file = &files.0[whole];
-        let all = |file| models_of.join(file, |_| true);
+        let all = |file| Some(models_of.join(file, |_| true)?.transformed_by(look.turned()));
         let opened = all(file).zip(all(&files.0[light]));
-        let surface = models_of.paint_of(file).zip(models_of.rolling(file, BEFORE[0]));
-        if let Some((meshes, (paint, rolling))) = opened.zip(surface) {
+        if let Some((meshes, paint)) = opened.zip(models_of.paint_of(file)) {
+            let rolling = models_of.rolling(file, BEFORE[0]);
             textured.insert(look, Textured { meshes: meshes.into(), paint, rolling });
         } else {
             missing(whole);
@@ -166,7 +169,7 @@ pub(super) fn read(
         if let Some(light) = light_copy(name) {
             // It has no texture of its own.
             if let Some(copy) = models_of.join(&files.0[light], |_| true) {
-                models.insert(light, (copy.rotated_by(turn().inverse()), image.clone()));
+                models.insert(light, (copy, image.clone()));
             } else {
                 missing(light);
             }
@@ -252,19 +255,21 @@ fn make_looks(
     let mut looks: HashMap<_, _> =
         soups.iter().map(|(&look, details)| (look, details.each_ref().map(Soup::mesh))).collect();
     let (mut paints, mut wheels) = (HashMap::new(), HashMap::new());
-    for (look, Textured { meshes: [mut near, mut light], paint, mut rolling }) in textured {
+    for (look, Textured { meshes: [mut near, mut light], paint, rolling }) in textured {
         if let Ok(triangles) = near.triangles() {
             let tree = Tree::new(triangles.map(|it| it.vertices).collect());
             patches.extend(patch::patch_under(&tree).map(|patch| (look, patch)));
         }
         smooth::round_off(&mut near, ROUND);
         smooth::round_off(&mut light, ROUND);
-        smooth::round_off(&mut rolling.frame, ROUND);
-        smooth::round_off(&mut rolling.wheel, ROUND);
         if let Some([whole, middle, _]) = looks.get_mut(&look) {
             (*whole, *middle) = (near, light);
             paints.insert(look, paint);
-            wheels.insert(look, rolling);
+            wheels.extend(rolling.map(|mut it| {
+                smooth::round_off(&mut it.frame, ROUND);
+                smooth::round_off(&mut it.wheel, ROUND);
+                (look, it)
+            }));
         }
     }
     let far = regions.iter().map(|(&region, soup)| (region, soup.mesh())).collect();
@@ -292,6 +297,7 @@ pub(super) fn make(
     mut making: ResMut<Making>,
     mut meshes: ResMut<Assets<Mesh>>,
     mut materials: ResMut<Assets<StandardMaterial>>,
+    mut shrinking: ResMut<Shrinking>,
     paint: Res<TownPaint>,
     choice: Option<Res<QualityChoice>>,
 ) {
@@ -316,11 +322,21 @@ pub(super) fn make(
         ));
     }
     let looks = looks.into_iter();
-    let textured = paints.into_iter().map(|(look, paint)| (look, materials.add(paint)));
+    // Looks that wear the same picture share one material.
+    let mut papers: HashMap<Handle<Image>, Handle<StandardMaterial>> = HashMap::new();
+    let mut textured = HashMap::new();
+    for (look, paint) in paints {
+        let Some(picture) = paint.base_color_texture.clone() else { continue };
+        let paper = papers.entry(picture).or_insert_with_key(|picture| {
+            shrinking.add(picture.clone());
+            materials.add(paint)
+        });
+        textured.insert(look, paper.clone());
+    }
     let rolling = rolling.into_iter().map(|(look, it)| (look, it.kept(|part| meshes.add(part))));
     commands.insert_resource(Looks {
         rolling: rolling.collect(),
-        textured: textured.collect(),
+        textured,
         meshes: looks.map(|(look, details)| (look, details.map(|it| meshes.add(it)))).collect(),
         patches: patches.into_iter().map(|(look, mesh)| (look, meshes.add(mesh))).collect(),
         paint,

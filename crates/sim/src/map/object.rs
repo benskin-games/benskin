@@ -215,6 +215,30 @@ impl VehicleKind {
             Self::Tanker => (8.2, 3.04, 3.16),
         }
     }
+
+    /// Where its tyres touch the ground, seen from its middle: how far aside and how far ahead, in
+    /// metres. A test of the game compares them with its model.
+    #[must_use]
+    pub fn tyres(self) -> [(f32, f32); 4] {
+        // Half the distance between the two wheels in front, and how far ahead they are. Then the
+        // same for those behind. Of two tyres side by side, it is the middle between them.
+        let (front, rear) = match self {
+            Self::Taxi => ((0.74, 1.33), (0.74, -1.31)),
+            Self::Car => ((0.74, 1.33), (0.74, -1.31)),
+            Self::Suv => ((0.79, 1.49), (0.79, -1.27)),
+            Self::Minibus => ((0.76, 1.26), (0.76, -1.23)),
+            Self::Truck => ((0.9, 2.22), (0.81, -1.61)),
+            Self::Bus => ((1.09, 3.04), (0.93, -2.28)),
+            Self::Hatchback => ((0.71, 1.14), (0.71, -1.22)),
+            Self::Pickup => ((0.78, 1.51), (0.78, -1.34)),
+            Self::StationWagon => ((0.74, 1.61), (0.74, -1.25)),
+            // It has one wheel in front.
+            Self::Tricycle => ((0.0, 1.32), (0.5, -0.85)),
+            Self::DumpTruck => ((1.07, 1.83), (0.93, -1.9)),
+            Self::Tanker => ((1.04, 2.6), (0.92, -1.84)),
+        };
+        [(-front.0, front.1), front, (-rear.0, rear.1), rear]
+    }
 }
 
 /// A vehicle that stands beside a road.

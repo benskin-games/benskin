@@ -75,7 +75,8 @@ pub(super) fn read(assets: Res<AssetServer>, models: Models, mut fine: ResMut<Fi
     let drives = matches!(look, Look::Vehicle(kind) if DRIVES.contains(&kind));
     let rolling = models.rolling(&file, BEFORE[1]).filter(|_| drives);
     let rolling = rolling.map(|it| it.kept(|part| assets.add(part)));
-    fine.models.insert(look, Fine { whole: assets.add(whole), rolling });
+    fine.models
+        .insert(look, Fine { whole: assets.add(whole.transformed_by(look.turned())), rolling });
 }
 
 type Vehicles<'w, 's> = Query<

@@ -258,10 +258,9 @@ impl Model {
             Self::Driver => Some(("walk", 1.44)),
             Self::Passenger(who) => Some(("walk", steps(who).0)),
             Self::Pedestrian(who) => Some(who.walking()),
-            Self::Accomplice | Self::Bandit => Some(("walk", 1.44)),
+            Self::Accomplice | Self::Bandit | Self::Rider(_) => Some(("walk", 1.44)),
             Self::Worker(Worker::Mechanic) => Some(("walk", MECHANIC_WALKS)),
-            Self::Rider(_)
-            | Self::Worker(_)
+            Self::Worker(_)
             | Self::Handcart
             | Self::Officer(_)
             | Self::PoliceCar

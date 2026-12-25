@@ -29,7 +29,7 @@ pub(super) struct Models<'w> {
 }
 
 /// From the direction of a file to that of the game.
-pub(super) fn turn() -> Quat {
+fn turn() -> Quat {
     Quat::from_rotation_y(FRAC_PI_2)
 }
 
@@ -56,12 +56,12 @@ impl Models<'_> {
             whole
         })?;
         whole.asset_usage = RenderAssetUsages::default();
-        Some(whole.rotated_by(turn()))
+        Some(whole)
     }
 
     /// The glass of one kind of lamp in this colour, just before the one of the model.
     fn lit(&self, file: &Handle<Gltf>, name: &str, color: Color, before: f32) -> Option<Mesh> {
-        let mut glass = self.join(file, |it| it == name)?;
+        let mut glass = self.join(file, |it| it == name)?.rotated_by(turn());
         let normals = glass.attribute(Mesh::ATTRIBUTE_NORMAL)?.as_float3()?.to_vec();
         let Some(VertexAttributeValues::Float32x3(places)) =
             glass.attribute_mut(Mesh::ATTRIBUTE_POSITION)
@@ -90,16 +90,24 @@ impl Models<'_> {
         let lamps = LampsAt { front: faces(&front)?, back: faces(&back)? };
         let mut glass = front;
         glass.merge(&back).ok()?;
-        Some(Rolling { frame: self.join(file, |name| !is_wheel(name))?, wheel, at, glass, lamps })
+        Some(Rolling {
+            frame: self.join(file, |name| !is_wheel(name))?.rotated_by(turn()),
+            wheel,
+            at,
+            glass,
+            lamps,
+        })
     }
 
     /// How its surfaces look: their colours, and which of them shine.
     pub(super) fn paint_of(&self, file: &Handle<Gltf>) -> Option<StandardMaterial> {
         let (_, own) = self.single(file)?;
+        let shines = own.metallic_roughness_texture.is_some();
         Some(StandardMaterial {
             base_color_texture: Some(own.base_color_texture.clone()?),
-            perceptual_roughness: own.perceptual_roughness,
-            metallic: own.metallic,
+            // Without a picture of what shines, all of it is dull.
+            perceptual_roughness: if shines { own.perceptual_roughness } else { 1.0 },
+            metallic: if shines { own.metallic } else { 0.0 },
             metallic_roughness_texture: own.metallic_roughness_texture.clone(),
             ..default()
         })
