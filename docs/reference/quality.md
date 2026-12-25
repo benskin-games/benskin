@@ -146,6 +146,8 @@ is plain boxes.
 The plain model of a vehicle has 5,000 to 10,500 triangles, and its light copy at most 1,000. Every
 vehicle also has a fine model, with each wheel nut and the bars of its grille: 25,000 to 42,000
 triangles. Strong shows it up to 12 m, and Full up to 30 m. The other levels never load those files.
+The handcart has the same three files. Least and Light always show its light copy, and Strong and Full
+its fine model.
 The other riders sit on the light copy of the player's bike. On Full, the bike of a rider within 14 m
 is the whole one.
 
