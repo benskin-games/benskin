@@ -2,11 +2,16 @@
 
 use std::sync::Arc;
 
-use benskin_sim::shortcut::Temper;
+use benskin_sim::{region::Texts, shortcut::Temper};
 use bevy::prelude::*;
 
 use super::{Yard, Yards, find};
-use crate::{games::OpenGame, ports::TextStore};
+use crate::{
+    games::OpenGame,
+    ground::Town,
+    ports::TextStore,
+    travel::{GoThere, MapStage, OnEachMap},
+};
 
 #[derive(Resource)]
 struct Store(Arc<dyn TextStore>);
@@ -26,8 +31,8 @@ impl YardsMemoryPlugin {
 impl Plugin for YardsMemoryPlugin {
     fn build(&self, app: &mut App) {
         app.insert_resource(Store(Arc::clone(&self.store)))
-            .add_systems(PostStartup, load.after(find))
-            .add_systems(OpenGame, load)
+            .on_each_map(MapStage::After, || load.after(find))
+            .add_systems(OpenGame, load.after(GoThere))
             .add_systems(Update, save.run_if(resource_exists_and_changed::<Yards>));
     }
 }
@@ -61,20 +66,29 @@ fn read(text: &str, yards: &mut [Yard]) {
     }
 }
 
-fn load(store: Res<Store>, mut yards: ResMut<Yards>) {
+fn load(store: Res<Store>, town: Res<Town>, mut yards: ResMut<Yards>) {
     let yards = &mut yards.bypass_change_detection().0;
     yards.iter_mut().for_each(|yard| yard.temper = Temper::default());
-    read(&store.0.load().unwrap_or_default(), yards);
+    let texts = Texts::from_text(&store.0.load().unwrap_or_default());
+    read(texts.of(town.0.region), yards);
 }
 
-fn save(store: Res<Store>, yards: Res<Yards>, mut kept: Local<Option<String>>) {
+fn save(
+    store: Res<Store>,
+    (yards, town): (Res<Yards>, Res<Town>),
+    mut kept: Local<Option<String>>,
+) {
     let text = to_text(&yards.0);
     // At the start, nothing has changed yet.
     let is_new = kept.as_ref().is_some_and(|kept| *kept != text);
-    *kept = Some(text);
-    if is_new && let Err(error) = store.0.save(kept.as_deref().unwrap_or_default()) {
-        warn!("the tempers of the owners are not saved: {error}");
+    if is_new {
+        // The owners on the other maps remember the player too.
+        let all = Texts::from_text(&store.0.load().unwrap_or_default());
+        if let Err(error) = store.0.save(&all.with(town.0.region, &text).to_text()) {
+            warn!("the tempers of the owners are not saved: {error}");
+        }
     }
+    *kept = Some(text);
 }
 
 #[cfg(test)]

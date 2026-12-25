@@ -27,6 +27,7 @@ use crate::{
     on_foot::{self, OnFoot, Player},
     parts::Damage,
     props::bench,
+    travel::{MapStage, OnEachMap},
     weather::DaysBefore,
 };
 
@@ -145,7 +146,7 @@ impl Plugin for YardsPlugin {
             .add_message::<OwnerSays>()
             .add_message::<Chased>()
             .add_observer(belongings::hit_a_pot)
-            .add_systems(PostStartup, find)
+            .on_each_map(MapStage::After, || find)
             .add_systems(
                 FixedUpdate,
                 (a_new_day, come_and_go, barriers::close, belongings::pay, visit, step_aside)

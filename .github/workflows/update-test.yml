@@ -40,7 +40,8 @@ jobs:
       # One system says nothing about the other.
       fail-fast: false
       matrix:
-        os: [ubuntu-latest, windows-latest]
+        # The systems that build the downloads in the daily workflow.
+        os: [ubuntu-24.04, windows-latest]
     runs-on: ${{ matrix.os }}
     timeout-minutes: 60
     defaults:
@@ -53,7 +54,7 @@ jobs:
       - uses: jdx/mise-action@v5
       - uses: Swatinem/rust-cache@v2
         with:
-          key: ${{ hashFiles('Cargo.toml') }}
+          key: ${{ matrix.os }}-${{ hashFiles('Cargo.toml') }}
           save-if: ${{ github.ref == 'refs/heads/main' }}
       # Sounds and gamepads need the first two. The others draw without a graphics chip or a screen.
       - if: runner.os == 'Linux'
