@@ -7,11 +7,15 @@
 
 use std::f32::consts::PI;
 
-use benskin_sim::checkpoint::{Officer, Response, WATCHED};
+use benskin_sim::{
+    checkpoint::{Officer, Response, WATCHED},
+    noise::Hearer,
+};
 use bevy::prelude::*;
 
 use crate::{
     ground::Shape,
+    noise::Hears,
     police::{BESIDE, CAR, Check},
     view::{CHARCOAL, CREAM, SKIN, UNIFORM, painted},
     walking::{DrawnNear, Going, Model, SIT_ORDER, STOP_ORDER, StandIn, Standing, Variant},
@@ -66,6 +70,7 @@ fn arrive(
                 DrawnNear(DRAWN),
             )
         };
+        let hears = |number| Hears::new(Hearer::Person, entity.to_bits() + number);
         let paint = MeshMaterial3d(materials.add(Color::WHITE));
         let mut plain =
             |up: f32, color| (StandIn, Mesh3d(meshes.add(someone(up, color))), paint.clone());
@@ -74,7 +79,7 @@ fn arrive(
         let officer = (Model::Officer(who), Variant { coat: *force, number: 0 }, OnDuty(entity));
         *force = force.wrapping_add(1);
         commands
-            .spawn((Name::new("Officer"), ChildOf(entity), body(BESIDE, BEFORE)))
+            .spawn((Name::new("Officer"), hears(0), ChildOf(entity), body(BESIDE, BEFORE)))
             .with_child(plain(up, UNIFORM))
             .with_child(officer);
         if who == Officer::Honest {
@@ -89,7 +94,12 @@ fn arrive(
         } else if who == Officer::Impostor {
             let accomplice = (Model::Accomplice, Variant::default(), WaitsAt(entity));
             commands
-                .spawn((Name::new("Accomplice"), ChildOf(entity), body(ACCOMPLICE.0, ACCOMPLICE.1)))
+                .spawn((
+                    Name::new("Accomplice"),
+                    hears(1),
+                    ChildOf(entity),
+                    body(ACCOMPLICE.0, ACCOMPLICE.1),
+                ))
                 .with_child(plain(0.0, CREAM))
                 .with_child(accomplice);
         }
