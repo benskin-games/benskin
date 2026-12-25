@@ -7,7 +7,10 @@ fn keyboard_steers_and_accelerates() {
     let mut keys = ButtonInput::default();
     keys.press(KeyCode::ArrowUp);
     keys.press(KeyCode::KeyA);
-    assert_eq!(keyboard_controls(&keys), Controls { throttle: 1.0, steer: 1.0 });
+    assert_eq!(
+        keyboard_controls(&keys, &Bindings::default()),
+        Controls { throttle: 1.0, steer: 1.0 }
+    );
 }
 
 #[test]
@@ -15,16 +18,19 @@ fn keyboard_brakes_and_steers_right() {
     let mut keys = ButtonInput::default();
     keys.press(KeyCode::ArrowDown);
     keys.press(KeyCode::KeyD);
-    assert_eq!(keyboard_controls(&keys), Controls { throttle: -1.0, steer: -1.0 });
+    assert_eq!(
+        keyboard_controls(&keys, &Bindings::default()),
+        Controls { throttle: -1.0, steer: -1.0 }
+    );
 }
 
 #[test]
 fn shift_rides_slowly_and_leaves_the_brake_alone() {
     let throttle = |key| {
         let mut keys = ButtonInput::default();
-        keys.press(SLOW_KEY);
+        keys.press(KeyCode::ShiftLeft);
         keys.press(key);
-        keyboard_controls(&keys).throttle
+        keyboard_controls(&keys, &Bindings::default()).throttle
     };
     assert_eq!(throttle(KeyCode::ArrowUp), SLOW_THROTTLE);
     assert_eq!(throttle(KeyCode::ArrowDown), -1.0);
@@ -32,13 +38,17 @@ fn shift_rides_slowly_and_leaves_the_brake_alone() {
 
 #[test]
 fn no_key_means_no_input() {
-    assert_eq!(keyboard_controls(&ButtonInput::default()), Controls::default());
+    assert_eq!(
+        keyboard_controls(&ButtonInput::default(), &Bindings::default()),
+        Controls::default()
+    );
 }
 
 fn input_app() -> (App, Entity) {
     let mut app = App::new();
     app.add_plugins((MinimalPlugins, bevy::input::InputPlugin))
         .init_resource::<Controls>()
+        .init_resource::<Bindings>()
         .add_systems(PreUpdate, read_input.after(bevy::input::InputSystems));
     let window = app
         .world_mut()

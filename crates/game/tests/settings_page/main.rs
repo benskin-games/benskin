@@ -28,7 +28,7 @@ use benskin::{
     purse::Purse,
     quality::{QualityChoice, QualityPlugin},
     settings::{SettingsPlugin, Spoken},
-    settings_page::{Page, Press, SettingsPagePlugin, Tab},
+    settings_page::{Page, Press, SettingsPagePlugin, Sheet, Tab},
     sound::Volumes,
     touch::Halves,
     view::ViewPlugin,
@@ -55,6 +55,7 @@ use bevy::{
     window::{CursorOptions, PrimaryWindow, WindowMode, WindowResolution},
 };
 
+mod controls;
 mod dashboard;
 mod first_start;
 mod lamp_and_seat;
@@ -205,7 +206,8 @@ fn camera_from_bike(app: &mut App) -> Vec3 {
 fn words(app: &mut App) -> Vec<String> {
     let world = app.world_mut();
     let mut texts = world.query::<(&Text, &InheritedVisibility)>();
-    let seen = texts.iter(world).filter(|(_, visible)| visible.get());
+    // The button of the overview has a question mark, and always shows during the ride.
+    let seen = texts.iter(world).filter(|(text, visible)| visible.get() && text.0 != "?");
     let mut words: Vec<_> = seen.map(|(text, _)| text.0.clone()).collect();
     words.sort();
     words

@@ -6,6 +6,7 @@ use bevy::{
 };
 
 use crate::{
+    bindings::fixed,
     bounce,
     daylight::{Daylight, MORNING, SKY_DAY},
     dome,
@@ -121,10 +122,10 @@ fn spawn_the_sun(mut commands: Commands) {
 }
 
 fn skip_ahead(keys: Res<ButtonInput<KeyCode>>, mut day: ResMut<Day>) {
-    if keys.just_pressed(KeyCode::KeyN) {
+    if keys.just_pressed(fixed::NEXT_WEATHER) {
         day.skip_to_the_next_warning();
     }
-    if keys.just_pressed(KeyCode::KeyH) {
+    if keys.just_pressed(fixed::NEXT_HOUR) {
         day.skip_an_hour();
     }
 }

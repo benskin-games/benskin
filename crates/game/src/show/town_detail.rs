@@ -44,17 +44,35 @@ impl Grade {
     }
 }
 
+/// What a better copy comes from.
+pub(crate) enum Source {
+    /// The plain copy that the light levels show too.
+    Finished(Soup),
+    /// A model with more parts than its light copy. Its finish takes long, so it waits until a level
+    /// needs it.
+    Raw(Soup),
+}
+
+impl Source {
+    fn copy(&self, look: Look, grade: Grade) -> Soup {
+        match self {
+            Self::Finished(plain) => copy_of(plain, grade),
+            Self::Raw(soup) => copy_of(&soup.finished(look.is_plant()), grade),
+        }
+    }
+}
+
 /// The better copies that are there, and what makes the others.
 #[derive(Resource)]
 pub struct Better {
-    plain: Vec<(Look, Arc<Soup>)>,
+    plain: Vec<(Look, Arc<Source>)>,
     copies: HashMap<(Look, Grade), Handle<Mesh>>,
     making: Vec<(Look, Grade, Work<Mesh>)>,
 }
 
 impl Better {
-    pub(crate) fn new(plain: impl IntoIterator<Item = (Look, Soup)>) -> Self {
-        let plain = plain.into_iter().map(|(look, soup)| (look, Arc::new(soup))).collect();
+    pub(crate) fn new(plain: impl IntoIterator<Item = (Look, Source)>) -> Self {
+        let plain = plain.into_iter().map(|(look, source)| (look, Arc::new(source))).collect();
         Self { plain, copies: HashMap::new(), making: Vec::new() }
     }
 
@@ -78,9 +96,9 @@ impl Better {
             let is_new = !self.copies.contains_key(&(*look, grade))
                 && !self.making.iter().any(|it| (it.0, it.1) == (*look, grade));
             if is_new {
-                let plain = plain.clone();
-                let work = Work::start(move || copy_of(&plain, grade).mesh());
-                self.making.push((*look, grade, work));
+                let (look, plain) = (*look, plain.clone());
+                let work = Work::start(move || plain.copy(look, grade).mesh());
+                self.making.push((look, grade, work));
             }
         }
     }

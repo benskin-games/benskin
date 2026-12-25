@@ -131,6 +131,9 @@ impl Post {
             (BuildingKind::Goods, 0) => Some(Self::new(Worker::StallOwner, -1.9, -0.75)),
             (BuildingKind::Goods, 1) => Some(Self::new(Worker::StallOwner, -1.0, -0.5)),
             (BuildingKind::Goods, 3) => Some(Self::new(Worker::GrillCook, -1.9, -0.7)),
+            (BuildingKind::Goods, 4) => Some(Self::new(Worker::StallOwner, 0.4, -0.75)),
+            (BuildingKind::Goods, 5) => Some(Self::new(Worker::GrillCook, -2.2, -0.85)),
+            (BuildingKind::Goods, 6) => Some(Self::new(Worker::StallOwner, 0.4, -0.8)),
             (BuildingKind::Terrace, 1) => Some(Self::new(Worker::GrillCook, -2.2, -0.6)),
             // In front of the wall, between the gate and the booth.
             (BuildingKind::Villa, 3) => Some(Self::new(Worker::NightGuard, 1.95, 6.55)),

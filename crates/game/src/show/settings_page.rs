@@ -8,6 +8,7 @@
 use bevy::{input::InputSystems, prelude::*};
 
 use crate::{
+    bindings::Bindings,
     counter_page::Chosen,
     dashboard::Dashboard,
     finish::ModelDetail,
@@ -17,19 +18,23 @@ use crate::{
     view::{CREAM, RIPE_PLANTAIN},
 };
 
+mod controls;
 mod input;
 mod layout;
+mod overview;
 mod page;
 mod rows;
 
+pub(crate) use crate::speech::in_language;
 pub use input::Press;
 use input::drive;
 pub(crate) use input::{Pressable, pressed_at};
 use layout::{Line, Opener, Panel, Words, build_page, fit};
 pub(crate) use layout::{button_node, side};
-pub use page::{Page, Tab};
+pub(crate) use overview::KeyLetter;
+pub use page::{Page, Sheet, Tab};
 use rows::Choices;
-pub(crate) use rows::{in_language, quality_name};
+pub(crate) use rows::quality_name;
 
 pub(crate) const TEXT_FONT: &str = "fonts/Baloo2-Medium.ttf";
 pub(crate) const TITLE_FONT: &str = "fonts/Baloo2-Bold.ttf";
@@ -55,6 +60,7 @@ pub struct SettingsPagePlugin;
 impl Plugin for SettingsPagePlugin {
     fn build(&self, app: &mut App) {
         app.init_resource::<Page>()
+            .init_resource::<Bindings>()
             .init_resource::<Dashboard>()
             .init_resource::<ModelDetail>()
             .add_message::<PhotoAsk>()
@@ -64,6 +70,8 @@ impl Plugin for SettingsPagePlugin {
             .add_systems(Startup, build_page)
             .add_systems(PreUpdate, drive.in_set(PageInput).after(InputSystems))
             .add_systems(Update, (fit, (show, write, mark).run_if(page_shown)));
+        controls::add(app);
+        overview::add(app);
     }
 }
 
@@ -78,7 +86,7 @@ fn show(
     mut opener: Single<&mut Visibility, (With<Opener>, Without<Panel>)>,
 ) {
     let seen = |yes| if yes { Visibility::Inherited } else { Visibility::Hidden };
-    panel.set_if_neq(seen(page.is_open()));
+    panel.set_if_neq(seen(page.is_open() && !page.shows_overview() && !page.changes_controls()));
     opener.set_if_neq(seen(!page.is_open() && !page.takes_pictures() && !page.covers_everything()));
 }
 
