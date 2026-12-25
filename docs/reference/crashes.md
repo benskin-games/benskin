@@ -41,6 +41,12 @@ A bump, a pothole, a bench and a goat do not knock the bike: they have their own
 | Pole of the power lines | It trembles, or it [falls](#when-a-pole-falls) |
 | Stall, table, goods | Each part flies off by its own weight: a chair high and far, a full sack low |
 
+## The shock wave
+
+A hit that makes the bike fall sends a ball of pressed air out from it, at 18 m/s for 0.4 s. The air has no colour.
+It only bends the street behind the edge of the ball for a moment. The softest fall bends it by 10 cm, and a hit that
+takes 14 m/s by 22 cm. The signs for the thumbs stay straight. It pushes nothing.
+
 ## After a fall
 
 | Seconds after the hit | What happens |
@@ -83,6 +89,7 @@ A pole turns solid only when no bike and no driver is under it.
 | `bike_motion/hit.rs` | Shows the crushed front, the back that goes up, and the fall |
 | `show/thrown.rs` | Shows those who are thrown off, on their way |
 | `show/riders_fall.rs` | Lays down the bike of another rider |
+| `show/air_wave.rs`, `air_wave.wesl` | Bends the picture for the shock wave |
 | `show/rocks.rs` | Rocks cars and trees |
 | `play/fallen_poles.rs` | Lets a pole fall, and closes the street |
 | `show/poles_view.rs` | Shows the torn cables |
