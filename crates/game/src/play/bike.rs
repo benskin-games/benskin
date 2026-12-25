@@ -21,6 +21,7 @@ use crate::{
     headlamp::HeadlampSwitch,
     knock::Knocked,
     parts::{Damage, Obstructs},
+    power::PLAYER_LAYER,
     theft::Lent,
     travel,
     travel::Stays,
@@ -160,7 +161,9 @@ fn spawn(mut commands: Commands, shape: Res<Shape>, town: Option<Res<Town>>) {
         || standing(&shape, 0.0, 0.0),
         |town| travel::first_place(&town.0, &shape, None),
     );
-    commands.spawn((Name::new("Bike"), Bike, motorbike(first, collider())));
+    // Beside the usual layer, the one that the low wires of the lanes are in the way of.
+    let layers = CollisionLayers::new(LayerMask::DEFAULT | PLAYER_LAYER, LayerMask::ALL);
+    commands.spawn((Name::new("Bike"), Bike, motorbike(first, collider()), layers));
 }
 
 /// Turns something that looks towards `-z` to this direction, seen from above.

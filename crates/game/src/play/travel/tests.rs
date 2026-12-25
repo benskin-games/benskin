@@ -1,9 +1,10 @@
 use std::{collections::BTreeMap, time::Duration};
 
+use benskin_sim::power::Network;
 use bevy::time::TimeUpdateStrategy;
 
 use super::*;
-use crate::{SimulationPlugin, ground::Streamed};
+use crate::{SimulationPlugin, ground::Streamed, power::Power};
 
 const STEP: Duration = Duration::from_micros(15_625);
 
@@ -112,6 +113,8 @@ fn the_road_goes_on_to_the_mountain_town_with_its_own_riders() {
         assert!(there.contains_key(name), "no {name} in {there:?}");
     }
     assert!(!there.contains_key("Bench"), "a person placed it in the large town");
+    let network = Network::of(&app.world().resource::<Town>().0);
+    assert_eq!(app.world().resource::<Power>().network, network, "the cables of another map");
 }
 
 #[test]
