@@ -16,6 +16,7 @@ use bevy::{
 use crate::{
     bike_view::{BikeModel, HasParts},
     quality::QualityChoice,
+    travel::Stays,
 };
 
 /// Joins the parts of the bike on the levels that need few draw calls.
@@ -36,6 +37,7 @@ impl Plugin for BikeJoinedPlugin {
 
 /// Draws several parts of the bike at once.
 #[derive(Component)]
+#[require(Stays)]
 pub struct Joined;
 
 /// A part that a [`Joined`] mesh draws.

@@ -18,6 +18,7 @@ use crate::{
     settings_page::Page,
     textures,
     thrown::Thrown,
+    travel::Stays,
 };
 
 use super::jolt::Jolt;
@@ -64,6 +65,7 @@ pub(super) fn spawn_camera(mut commands: Commands) {
     let place = Transform::from_translation(target + shot.arm(0.0, Vec2::ZERO));
     commands.spawn((
         Camera3d::default(),
+        Stays,
         Projection::Perspective(PerspectiveProjection { fov: FIELD, ..default() }),
         Tonemapping::None,
         DebandDither::Disabled,

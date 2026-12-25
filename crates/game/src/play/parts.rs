@@ -13,10 +13,11 @@ use bevy::{ecs::system::SystemParam, prelude::*};
 use crate::{
     bike::{self, Bike, Driven},
     client::Client,
-    ground::{Ground, Shape},
+    ground::{Ground, Shape, Town},
     purse,
     seeds::{Behaviour, Dice, Seeds},
     town::solids,
+    travel::{MapStage, OnEachMap},
 };
 
 /// Size of the workshop, in metres.
@@ -74,15 +75,15 @@ impl Plugin for PartsPlugin {
             .add_message::<PartBroke>()
             .add_message::<Smashed>()
             .add_message::<Crashed>()
-            .add_systems(Startup, build_the_workshop.in_set(crate::Builds::Workshop))
+            .on_each_map(MapStage::Now, || build_the_workshop.in_set(crate::Builds::Workshop))
             // `drive` forgets how fast the bike came at an obstacle.
             .add_systems(FixedUpdate, crash.before(bike::drive))
             .add_systems(FixedUpdate, take_hits.after(purse::end_the_day));
     }
 }
 
-fn build_the_workshop(mut commands: Commands, shape: Res<Shape>) {
-    let Vec2 { x, y: z } = WORKSHOP;
+fn build_the_workshop(mut commands: Commands, shape: Res<Shape>, town: Res<Town>) {
+    let Some((x, z)) = town.0.workshop else { return };
     commands.spawn((
         Name::new("Workshop"),
         Workshop,
