@@ -19,7 +19,7 @@ use crate::{
     parts::Obstructs,
     power::PoleNumber,
     quality::{self, QualityChoice},
-    street,
+    standing, street,
     wares::{self, CONE},
     weather::{self, DaysBefore, Water, Wetness},
 };
@@ -210,7 +210,8 @@ fn spawn(
 ) -> Entity {
     let (x, z) = (at.x, at.y);
     match thing {
-        Thing::Building(Building { kind, area, height, towards, variant }) => {
+        Thing::Building(it) => {
+            let Building { kind, height, variant, .. } = it;
             let (width, depth, _) = kind.size();
             let solid = |x: f32, width: f32| {
                 let middle = Vec3::new(x, (height - FOOT) / 2.0, 0.0);
@@ -237,7 +238,7 @@ fn spawn(
                 Streamed,
                 RigidBody::Static,
                 Collider::compound(solids),
-                place_of(area, *towards, shape),
+                standing::building(it, shape),
             ));
             building.id()
         }
@@ -246,8 +247,8 @@ fn spawn(
             commands.entity(pole).insert(*number);
             pole
         }
-        Thing::Object(Object { kind, towards, .. }) => {
-            let place = foot_of(at, *towards, shape);
+        Thing::Object(it) => {
+            let (kind, place) = (&it.kind, standing::object(it, shape));
             let mut object =
                 commands.spawn((Name::new("Street object"), Placed(*kind), Streamed, place));
             if is_loose(*kind) || *kind == ObjectKind::PowerPole {
@@ -279,7 +280,8 @@ fn spawn(
             }
             object.id()
         }
-        Thing::Vehicle(Vehicle { kind, area, towards, variant }) => {
+        Thing::Vehicle(it) => {
+            let Vehicle { kind, variant, .. } = it;
             let (length, width, height) = kind.size();
             let solid = Collider::cuboid(width, height + FOOT, length);
             let middle = Vec3::Y * (height - FOOT) / 2.0;
@@ -292,13 +294,13 @@ fn spawn(
                     Streamed,
                     RigidBody::Static,
                     Collider::compound(vec![(middle, Quat::IDENTITY, solid)]),
-                    place_of(area, *towards, shape),
+                    standing::vehicle(it, shape),
                 ))
                 .id()
         }
         Thing::Kept(Kept { kind, area, towards }) => {
             let (width, depth, height) = kind.size();
-            let place = place_of(area, *towards, shape);
+            let place = standing::low(area, *towards, shape);
             let mut kept = commands.spawn((Name::new("Clutter"), Beside(*kind), Streamed, place));
             if kind.is_solid() {
                 let solid = Collider::cuboid(width, height + FOOT, depth);
@@ -360,22 +362,4 @@ fn veranda() -> Vec<(Vec3, Quat, Collider)> {
         parts.extend(ramp.map(|ramp| (Vec3::ZERO, Quat::IDENTITY, ramp)));
     }
     parts
-}
-
-/// Where a building stands: no corner of it hangs in the air.
-pub(crate) fn place_of(area: &Lot, towards: (f32, f32), shape: &Shape) -> Transform {
-    let (x, z) = area.middle();
-    let corners = area.corners().into_iter().map(|(x, z)| shape.0.height(x, z));
-    let height = corners.fold(shape.0.height(x, z), f32::min);
-    Transform::from_xyz(x, height, z).with_rotation(facing(towards))
-}
-
-/// Where something with one foot stands.
-pub(crate) fn foot_of(at: Vec2, towards: (f32, f32), shape: &Shape) -> Transform {
-    Transform::from_xyz(at.x, shape.0.height(at.x, at.y), at.y).with_rotation(facing(towards))
-}
-
-/// The turn after which the front, at `+z`, looks this way.
-fn facing((x, z): (f32, f32)) -> Quat {
-    Quat::from_rotation_y(f32::atan2(x, z))
 }
