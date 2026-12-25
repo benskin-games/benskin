@@ -32,7 +32,7 @@ use crate::{
     savings::SavingsPlugin,
     seeds::{SeedsPlugin, asked_seed},
     settings::SettingsPlugin,
-    settings_page::{NightPagePlugin, SettingsPagePlugin, TitlePlugin},
+    settings_page::{BarPagePlugin, NightPagePlugin, SettingsPagePlugin, TitlePlugin},
     shake::ShakePlugin,
     sound::SoundPlugin,
     speech::SpeechPlugin,
@@ -101,7 +101,7 @@ pub(crate) fn build<Store: TextStore>(store: impl Fn(&str) -> Store) -> App {
         HintWordsPlugin,
         (FirstStartPlugin, TitlePlugin, GamesPlugin(games.clone())),
         MoneyPlatePlugin,
-        (SeatButtonPlugin, TheftButtonsPlugin, NightPlugin, NightPagePlugin),
+        (SeatButtonPlugin, TheftButtonsPlugin, NightPlugin, NightPagePlugin, BarPagePlugin),
         (
             SavingsPlugin::new(games.store(Kept::Savings)),
             KeepRespectPlugin::new(games.store(Kept::Riders)),

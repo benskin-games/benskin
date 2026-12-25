@@ -14,6 +14,7 @@ use bevy::{audio::Volume, prelude::*};
 
 use super::{Files, Group, Quiet, SILENT, Sound, TUNE_LEVEL, TUNES, Volumes, ease, nearness};
 use crate::{
+    bar::AtTheBar,
     bike::{self, Bike, Controls},
     ground::Town,
     settings_page::Page,
@@ -231,12 +232,15 @@ fn listen(
     (volumes, quiet): (Res<Volumes>, Res<Quiet>),
     bike: Option<Single<&Transform, With<Bike>>>,
     buildings: Query<(&Built, &Transform), Without<Bike>>,
+    visits: Query<&AtTheBar>,
     radio: Single<(&mut Radio, Option<&mut AudioSink>)>,
 ) {
     let Some(bike) = bike else { return };
     let bars = buildings.iter().filter(|(built, _)| built.0 == BuildingKind::Bar);
     let nearest =
         bars.map(|(_, bar)| bar.translation.distance(bike.translation)).fold(f32::MAX, f32::min);
+    // Inside, the loudspeakers hang over his head, wherever the bike is.
+    let nearest = if visits.iter().any(AtTheBar::is_inside) { 0.0 } else { nearest };
     let (mut radio, sink) = radio.into_inner();
     let tried = page.is_some_and(|page| page.tries() == Some(Group::Radio));
     let heard = if tried {

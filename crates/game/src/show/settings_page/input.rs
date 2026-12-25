@@ -25,6 +25,7 @@ use super::{
     title::GameAsk,
 };
 use crate::{
+    bar::BarAsk,
     bike::Controls,
     bindings::{Action, Bindings, Column},
     counter::{AtTheCounter, Goods},
@@ -76,6 +77,8 @@ pub enum Press {
     Game(GameAsk),
     /// Does this at the end of the day.
     Night(NightAsk),
+    /// Does this at a bar.
+    Bar(BarAsk),
     /// Changes the language on the first start.
     OtherLanguage,
     /// Shows which key does what.
@@ -259,7 +262,8 @@ pub(super) fn drive(
                 | Press::Bind(..)
                 | Press::FirstControls
                 | Press::Game(_)
-                | Press::Night(_)),
+                | Press::Night(_)
+                | Press::Bar(_)),
             ) => {
                 on_controls.write(OnControls(press));
             }

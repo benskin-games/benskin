@@ -227,6 +227,7 @@ fn only_rain_brings_the_next_client_sooner() {
         repair: 40,
         pay: 5,
         mend: 6,
+        glass: 0,
         detour: 40,
         park: 0,
         new_bike: 0,

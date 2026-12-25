@@ -18,6 +18,8 @@ fine = 1500
 light_fine = 300
 # Two clients on one bike.
 crowd_fine = 300
+# Riding after drinking alcohol.
+drunk_fine = 3000
 gombo = 500
 
 [repairs]
@@ -52,6 +54,12 @@ buy_back = 4000
 pot = 150
 bench = 300
 
+[bar]
+beer = 600
+spirit = 400
+# Without alcohol.
+juice = 300
+
 [time]
 # Seconds.
 day = 1800
@@ -73,6 +81,8 @@ repair = 40
 pay = 5
 # The driver mends one small part himself, for free.
 mend = 6
+# The time of the day that one glass at a bar takes: 20 minutes.
+glass = 40
 # The way around a police check, over a bad road. The map gives about this much: see `spots.rs`.
 detour = 40
 # Looking for colleagues to park beside, and the walk from there.

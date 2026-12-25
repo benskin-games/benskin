@@ -154,10 +154,10 @@ pub(crate) fn fall(time: Res<Time>, walls: Walls, mut bodies: Query<&mut Tumble>
     }
 }
 
-type Places<'w, 's> = Query<'w, 's, (&'static mut Transform, Option<&'static ChildOf>)>;
+pub(crate) type Places<'w, 's> = Query<'w, 's, (&'static mut Transform, Option<&'static ChildOf>)>;
 
 /// Where this entity is now, before the engine works it out.
-fn place_of(entity: Entity, places: &Places) -> Transform {
+pub(crate) fn place_of(entity: Entity, places: &Places) -> Transform {
     let mut place = Transform::IDENTITY;
     let mut next = Some(entity);
     while let Some((own, parent)) = next.and_then(|it| places.get(it).ok()) {
@@ -167,7 +167,7 @@ fn place_of(entity: Entity, places: &Places) -> Transform {
     place
 }
 
-fn holder_of(entity: Entity, places: &Places) -> Transform {
+pub(crate) fn holder_of(entity: Entity, places: &Places) -> Transform {
     let parent = places.get(entity).ok().and_then(|it| it.1).map(ChildOf::parent);
     parent.map_or(Transform::IDENTITY, |parent| place_of(parent, places))
 }

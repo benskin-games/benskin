@@ -6,6 +6,7 @@
 use benskin::{
     SimulationPlugin,
     adapters::MemoryStore,
+    bar_view::BarViewPlugin,
     bench::RidePlugin,
     bike::{Bike, Fitted},
     bike_joined::BikeJoinedPlugin,
@@ -112,7 +113,13 @@ fn bench() -> Result<AppExit, Box<dyn std::error::Error>> {
             DriverViewPlugin,
             PassengerViewPlugin,
         ))
-        .add_plugins((KitViewPlugin, OnFootViewPlugin, PolesViewPlugin, YardsViewPlugin))
+        .add_plugins((
+            KitViewPlugin,
+            OnFootViewPlugin,
+            BarViewPlugin,
+            PolesViewPlugin,
+            YardsViewPlugin,
+        ))
         .insert_resource(camera.unwrap_or_default());
     } else {
         app.add_plugins((MinimalPlugins, LogPlugin::default(), TransformPlugin));

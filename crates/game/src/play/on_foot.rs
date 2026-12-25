@@ -11,6 +11,7 @@ use bevy::{
 };
 
 use crate::{
+    bar::AtTheBar,
     bike::{self, Bike},
     bike_motion::OnStand,
     busy::Busy,
@@ -203,7 +204,7 @@ pub(crate) fn walk(
     (time, shape, footing): (Res<Time>, Res<Shape>, Footing),
     steps: Res<Steps>,
     look: Option<Res<Look>>,
-    walker: Option<Single<Walks>>,
+    walker: Option<Single<Walks, Without<AtTheBar>>>,
 ) {
     let Some(walker) = walker else { return };
     let (mut driver, mut place, mut velocity, busy) = walker.into_inner();

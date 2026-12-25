@@ -6,7 +6,7 @@ use super::{Ask, Press};
 use crate::{
     bindings::{Action, Bindings},
     settings_page::{
-        Page,
+        Page, bar,
         night::{self, NightAsk},
         page::Shows,
         rows::Row,
@@ -51,6 +51,7 @@ pub(super) fn ask_of_buttons(
             .or_else(|| asks(&[Escape], &[Select]).then_some(Ask::Press(Press::Open)))
             .or_else(|| opens(Action::Settings, Press::Open)),
         Shows::Night => night::ask_of_buttons(asks).map(Ask::Press),
+        Shows::Bar => bar::ask_of_buttons(asks).map(Ask::Press),
         Shows::Title => title::ask_of_buttons(asks).map(Ask::Press),
         Shows::Photo if asks(&[Enter], &[South]) => Some(Ask::Press(Press::Shoot)),
         Shows::Photo if asks(&[KeyB], &[West]) => Some(Ask::Press(Press::HideButtons)),

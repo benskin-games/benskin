@@ -32,16 +32,16 @@ pub use play::seeds;
 
 // The modules that moved keep their names here.
 pub use play::{
-    bike, bindings, bumps, busy, cars, chase, client, crossing, daylight, edge, fallen_poles,
-    ground, hazard, headlamp, knock, look, noise, on_foot, onlookers, parts, pieces, police, power,
-    reaction, rides, rivals, runaway, second_client, soak, speech, stir, strangers, street, theft,
-    touch, watering, weather,
+    bar, bike, bindings, bumps, busy, cars, chase, client, crossing, daylight, drunk, edge,
+    fallen_poles, ground, hazard, headlamp, knock, look, noise, on_foot, onlookers, parts, pieces,
+    police, power, reaction, rides, rivals, runaway, second_client, soak, speech, stir, strangers,
+    street, theft, touch, watering, weather,
 };
 pub(crate) use play::{footing, standing, work};
 pub use show::{
-    bike_joined, bike_view, bumps_view, cables, camera, cars_view, chase_view, coats, counter_page,
-    crossing_view, cut, dashboard, driver_view, finish, first_start, hud, kit_view, lamp_button,
-    lamps, mini_map, money_plate, officers, on_foot_view, onlookers_view, parts_view,
+    bar_view, bike_joined, bike_view, bumps_view, cables, camera, cars_view, chase_view, coats,
+    counter_page, crossing_view, cut, dashboard, driver_view, finish, first_start, hud, kit_view,
+    lamp_button, lamps, mini_map, money_plate, officers, on_foot_view, onlookers_view, parts_view,
     passenger_view, pedestrians, photo, poles_view, police_view, props, puffs, purse_view, quality,
     rider_models, riders_fall, riders_view, rocks, runaway_view, settings, settings_page, shake,
     showers, sign, sky, sound, speech_bubble, startle, strays, street_people, textures, theft_view,
@@ -100,7 +100,7 @@ impl Plugin for SimulationPlugin {
         ))
         .add_plugins((
             on_foot::OnFootPlugin,
-            busy::BusyPlugin,
+            (busy::BusyPlugin, drunk::DrunkPlugin, bar::BarPlugin),
             strangers::StrangersPlugin,
             fallen_poles::FallenPolesPlugin,
             turbo::TurboPlugin,
@@ -127,7 +127,7 @@ pub fn add_game_plugins(app: &mut App, store: impl ports::TextStore) {
             rocks::RocksPlugin,
         ),
         textures::ModelTexturesPlugin,
-        (on_foot_view::OnFootViewPlugin, thrown::ThrownPlugin),
+        (on_foot_view::OnFootViewPlugin, bar_view::BarViewPlugin, thrown::ThrownPlugin),
         // One call takes 15 plugins at most.
         (
             (runaway_view::RunawayViewPlugin, cut::CutPlugin),

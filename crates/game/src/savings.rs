@@ -6,6 +6,7 @@
 use std::sync::Arc;
 
 use benskin_sim::{
+    drink::Drunk,
     parts::{Broken, Part},
     shop::{Item, Kit},
     theft::loan::Loan,
@@ -16,6 +17,7 @@ use bevy::prelude::*;
 use crate::{
     bike::{self, Bike, Fitted},
     client::{self, Client},
+    drunk::HowDrunk,
     games::OpenGame,
     ground::{Shape, Town},
     parts::Damage,
@@ -50,6 +52,8 @@ pub(crate) struct Savings {
     second: u32,
     /// Where the bike slept the last time.
     slept: Option<Place>,
+    /// How drunk the driver is, in hundredths of a beer.
+    drunk: u32,
 }
 
 pub(crate) fn item_name(item: Item) -> &'static str {
@@ -96,6 +100,9 @@ impl Savings {
         if let Some(Place { x, z, turn }) = self.slept {
             text += &format!("slept {x} {z} {turn}\n");
         }
+        if self.drunk > 0 {
+            text += &format!("drunk {}\n", self.drunk);
+        }
         text
     }
 
@@ -115,6 +122,7 @@ impl Savings {
                 "second" => saved.second = value.parse().unwrap_or_default(),
                 "has" => saved.kit = item(value).map_or(saved.kit, |item| saved.kit.with(item)),
                 "slept" => saved.slept = place(value),
+                "drunk" => saved.drunk = value.parse().unwrap_or_default(),
                 "lent" => is_old = value == "bike",
                 "waits" => waits = item(value).map_or(waits, |item| waits.with(item)),
                 "broken" => {
@@ -145,9 +153,9 @@ impl Savings {
         self.broken.parts().count()
     }
 
-    /// The same without the hour, which changes all the time.
+    /// The same without what changes all the time. Each glass costs money, so the game saves it.
     fn without_the_hour(self) -> Self {
-        Self { second: 0, ..self }
+        Self { second: 0, drunk: 0, ..self }
     }
 }
 
@@ -179,6 +187,7 @@ impl Plugin for SavingsPlugin {
         let saved = self.store.load().map(|text| Savings::from_text(&text)).unwrap_or_default();
         app.insert_resource(saved)
             .init_resource::<FirstPlace>()
+            .init_resource::<HowDrunk>()
             .insert_resource(Purse::with(saved.wallet))
             .insert_resource(DaysBefore(saved.days))
             .insert_resource(Store(Arc::clone(&self.store)))
@@ -222,13 +231,14 @@ fn bring_back(
     saved: Res<Savings>,
     (prices, seeds): (Res<Prices>, Res<Seeds>),
     asked_hour: Option<Res<FirstHour>>,
-    mut day: ResMut<Day>,
+    (mut day, mut drunk): (ResMut<Day>, ResMut<HowDrunk>),
     bike: Single<(&mut Fitted, &mut Damage, &mut Lent), With<Bike>>,
 ) {
     let (mut fitted, mut damage, mut lent) = bike.into_inner();
     fitted.0 = saved.kit;
     damage.0 = saved.broken;
     lent.0 = saved.loan;
+    drunk.0 = Drunk::after(saved.drunk as f32 / 100.0);
     if asked_hour.is_none() {
         *day = weather::morning_after(saved.days, &seeds, &prices.0);
         day.lose(saved.second.min(prices.0.time.day));
@@ -271,7 +281,7 @@ fn is_first_ride(slept: Option<Res<Slept>>, clients: Query<(), With<Client>>) ->
 /// During a chase the player rides the bike of a colleague. The game saves nothing until it is clear
 /// which bike the player has.
 fn save(
-    (purse, days, day): (Res<Purse>, Res<DaysBefore>, Res<Day>),
+    (purse, days, day, drunk): (Res<Purse>, Res<DaysBefore>, Res<Day>, Res<HowDrunk>),
     bike: Single<(&Fitted, &Damage, &Lent), With<Bike>>,
     stolen: Query<&StolenBike>,
     slept: Option<Res<Slept>>,
@@ -290,6 +300,7 @@ fn save(
         days: days.0,
         second: day.second(),
         slept: slept.and_then(|slept| slept.0),
+        drunk: (drunk.0.beers() * 100.0) as u32,
     };
     if now.without_the_hour() == known.without_the_hour() {
         return;
@@ -314,6 +325,7 @@ mod tests {
             days: 12,
             second: 940,
             slept: Some(Place { x: -1_250, z: 30, turn: 91 }),
+            drunk: 250,
         };
         assert_eq!(Savings::from_text(&saved.to_text()), saved);
         let full = Savings {
