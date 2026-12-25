@@ -12,6 +12,7 @@ const FAST: Ride = Ride {
     handling: OTHERS,
     throttle: 1.0,
     on_stand: false,
+    hit: Hit { struck: 0.0, crush: 0.0, lies: 0.0 },
 };
 
 /// The motion once the bike has ridden like this for some seconds.
@@ -114,7 +115,7 @@ fn the_swingarm_and_the_springs_follow_the_rear_wheel() {
     use super::parts::Part;
     let moved = |part, body| {
         let rest = Transform::default();
-        Pose { body, ..Pose::default() }.part(&MovingPart { part, rest, slide: 1.0 })
+        Pose { body, ..Pose::default() }.part(&MovingPart { part, rest, slide: 1.0, back: Vec3::X })
     };
     for body in [-0.06, 0.0, 0.06] {
         let axle = moved(Part::Swingarm, body).transform_point(Vec3::X * SWINGARM);
@@ -141,6 +142,20 @@ fn people_jump_on_a_bump_and_land_on_their_seat() {
     assert!(jump.iter().any(|pose| pose.hop > 0.01));
     assert!(jump.iter().all(|pose| pose.hop >= 0.0));
     assert_eq!(jump.last().map(|pose| pose.hop), Some(0.0));
+}
+
+/// On a road that never stops shaking, nobody rises higher with each jolt.
+#[test]
+fn people_in_the_air_are_not_thrown_up_again() {
+    let mut motion = riding();
+    let mut back_on_the_seat = 0;
+    for step in 0..600 {
+        let climb = if step % 2 == 0 { 2.0 } else { -2.0 };
+        motion = motion.later(&Ride { climb, ..FAST }, STEP);
+        assert!(motion.pose().hop < 0.12, "{} m after {step} steps", motion.pose().hop);
+        back_on_the_seat += u32::from(motion.pose().hop == 0.0);
+    }
+    assert!(back_on_the_seat > 10, "{back_on_the_seat} times");
 }
 
 #[test]

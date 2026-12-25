@@ -56,7 +56,7 @@ stands on the ground, and its triangles at each step.
 
 `weeds.rs` puts the tufts of grass, the weeds and the flowers beside the roads. They use the same
 picture and the same material. From the Medium level up, a second layer of thick short grass stands
-around the camera: up to 18 m away on Medium, 26 m on Strong and 34 m on Full.
+around the camera. It reaches 18 m on Medium, 26 m on Strong and 34 m on Full.
 
 `room.rs` keeps plants out of other things. A tree turns, or stays smaller, where a branch would go
 through a wall. Grass leaves out the ground of buildings, vehicles and other solid things.
