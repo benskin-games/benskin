@@ -36,7 +36,8 @@ A bump, a pothole, a bench and a goat do not knock the bike: they have their own
 | Another moto-taxi, when the hit takes more than 5 m/s | Both bikes fall, and everyone on the other one is thrown off and gets on again |
 | Another moto-taxi, softer | Both bikes wobble |
 | Car, bus or lorry | It rocks on its springs, up to 6 degrees |
-| Tree, pole, lamp | It trembles |
+| Tree, lamp | It trembles |
+| Pole of the power lines | It trembles, or it [falls](#when-a-pole-falls) |
 | Stall, table, goods | Each part flies off by its own weight: a chair high and far, a full sack low |
 
 ## The shock wave
@@ -60,6 +61,25 @@ Other people who fall get up 0.2 s one after the other.
 
 He is never hurt. During this time nobody gets on the bike, and the driver cannot get off.
 
+## When a pole falls
+
+A pole breaks when the weight of the bike times its speed is more than 1,700 kg m/s. Its rule is in
+`crates/sim/src/fallen_pole.rs`.
+
+| On the bike | Speed that breaks a pole |
+|---|---|
+| Only the driver | 9.2 m/s |
+| One client | 6.8 m/s |
+| Two clients | 5.4 m/s |
+
+The pole falls across the road, and up to 40 degrees the way the bike went. It turns away from
+houses and parked vehicles. Without any room, it stands. It lies after 1.2 seconds, and its torn cables close
+the street from one side to the other. Cars and other riders stop before it. A driver takes another
+street, or looks for a way between the houses. After three nights the power company puts the pole up.
+
+The cables of the pole come down with it, and a low wire that it held stops nobody until it stands.
+A pole turns solid only when no bike and no driver is under it.
+
 ## Where the code is
 
 | File in `crates/game/src` | Does |
@@ -70,6 +90,8 @@ He is never hurt. During this time nobody gets on the bike, and the driver canno
 | `show/riders_fall.rs` | Lays down the bike of another rider |
 | `show/air_wave.rs`, `air_wave.wesl` | Bends the picture for the shock wave |
 | `show/rocks.rs` | Rocks cars and trees |
+| `play/fallen_poles.rs` | Lets a pole fall, and closes the street |
+| `show/poles_view.rs` | Shows the torn cables |
 | `wares.rs` | Says how heavy each part of a stall is |
 | `show/tumble.rs` | Bends the bones of whoever falls |
 | `show/view/jolt.rs` | Shakes the camera |
