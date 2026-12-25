@@ -14,7 +14,7 @@ use bevy::prelude::*;
 use crate::{
     ground::{Shape, Town},
     parts::Obstructs,
-    town,
+    standing,
 };
 
 /// Only the bike of the player is on this layer.
@@ -46,18 +46,15 @@ pub struct Power {
 
 impl Power {
     fn new(network: Network, town: &Town, shape: &Shape) -> Self {
-        let poles = network
-            .poles
-            .iter()
-            .map(|it| town::foot_of(Vec2::from(it.at), it.towards, shape))
-            .collect();
+        let poles =
+            network.poles.iter().map(|it| standing::upright(it.at, it.towards, shape)).collect();
         let buildings = town.0.buildings();
         let houses = network.cables.iter().map(|cable| {
             let End::House { at, .. } = cable.to else { return 0.0 };
             let house = buildings.iter().find(|it| it.area.contains(at.0, at.1));
             house.map_or_else(
                 || shape.0.height(at.0, at.1),
-                |it| town::place_of(&it.area, it.towards, shape).translation.y,
+                |it| standing::building(it, shape).translation.y,
             )
         });
         let houses = houses.collect();

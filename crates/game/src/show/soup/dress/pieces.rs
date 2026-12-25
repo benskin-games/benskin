@@ -1,5 +1,7 @@
 //! The shapes that the detail of a house is made of.
 
+use std::f32::consts::TAU;
+
 use bevy::prelude::*;
 
 use super::super::Triangle;
@@ -78,6 +80,26 @@ impl Pieces {
                     [at - one - other, at + one - other, at + one + other, at - one + other],
                     paint,
                 );
+            }
+        }
+    }
+
+    /// A round bar from one end to the other, with this radius at each end.
+    pub(super) fn bar(&mut self, ends: [Vec3; 2], radius: [f32; 2], sides: u16, paint: Paint) {
+        let Some(along) = (ends[1] - ends[0]).try_normalize() else { return };
+        let (one, other) = along.any_orthonormal_pair();
+        let look = |side: u16| {
+            let turn = Vec2::from_angle(f32::from(side) / f32::from(sides) * TAU);
+            one * turn.x + other * turn.y
+        };
+        for side in 0..sides {
+            let (a, b) = (look(side), look(side + 1));
+            let ring = |end: usize, way: Vec3| ends[end] + way * radius[end];
+            self.bent_face([ring(0, a), ring(0, b), ring(1, b), ring(1, a)], [a, b, b, a], paint);
+            if side % 2 == 0 {
+                let next = look(side + 2);
+                self.face([ends[0], ring(0, next), ring(0, b), ring(0, a)], paint);
+                self.face([ends[1], ring(1, a), ring(1, b), ring(1, next)], paint);
             }
         }
     }

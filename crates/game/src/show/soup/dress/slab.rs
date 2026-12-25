@@ -6,21 +6,23 @@ use super::super::Part;
 
 /// A box of one colour.
 #[derive(Debug, Clone, Copy, PartialEq)]
-pub(super) struct Slab {
-    pub(super) middle: Vec3,
+pub(in super::super) struct Slab {
+    pub(in super::super) middle: Vec3,
     /// Where its three sides point to, from its thinnest to its longest.
-    pub(super) ways: [Vec3; 3],
+    pub(in super::super) ways: [Vec3; 3],
     /// Half of its size along each of them, in metres.
-    pub(super) half: [f32; 3],
+    pub(in super::super) half: [f32; 3],
     /// Linear red, green, blue and opacity.
     pub(super) color: [f32; 4],
 }
 
 impl Slab {
     pub(super) fn of(part: &Part) -> Option<Self> {
-        if part.triangles.len() != 12 {
-            return None;
-        }
+        if part.triangles.len() == 12 { Self::around(part) } else { None }
+    }
+
+    /// The box around a part whose faces look along three directions. Some of the faces may be missing.
+    pub(in super::super) fn around(part: &Part) -> Option<Self> {
         let mut ways: Vec<Vec3> = Vec::with_capacity(3);
         for way in part.triangles.iter().map(|it| it.cross().normalize_or_zero()) {
             if ways.iter().all(|it| it.dot(way).abs() < 0.7) {

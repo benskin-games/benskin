@@ -31,6 +31,7 @@ pub mod runaway;
 pub mod second_client;
 pub mod soak;
 pub mod speech;
+pub(crate) mod standing;
 pub mod stir;
 pub mod strangers;
 pub mod street;
