@@ -22,6 +22,7 @@ just play
 - [Budgets: 60 frames per second and what it allows](docs/reference/budgets.md) (reference)
 - [Crashes: weights, the fall, and what follows](docs/reference/crashes.md) (reference)
 - [Noises: how loud they are, and who reacts](docs/reference/noise.md) (reference)
+- [People of the town: what they do, and how many are out](docs/reference/townsfolk.md) (reference)
 - [The map: streets, their quality, and what exists around the bike](docs/reference/map.md) (reference)
 - [The town plan: the quarters, who builds which, and the other towns](docs/reference/town-plan.md) (reference)
 - [Rivers, the sea and bridges](docs/reference/water.md) (reference)
