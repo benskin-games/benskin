@@ -1,6 +1,7 @@
 //! How far each thing in the town is seen, and where its light is.
 
 use benskin_sim::{
+    clutter::Clutter,
     map::{BuildingKind, ObjectKind},
     quality::Level,
 };
@@ -37,6 +38,7 @@ impl Look {
         match self {
             // No light level shows it.
             Self::Tree(_) => [600, 160],
+            Self::Beside(Clutter::Bougainvillea) => [140, 32],
             Self::Beside(_) => [400, 16],
             // Without most of its leaves, a palm is a post.
             Self::Object(ObjectKind::Palm) => [320, 100],
@@ -83,6 +85,8 @@ impl Look {
         match (self, level) {
             (Self::Object(ObjectKind::Bush), Level::Least) => Some(90.0),
             (Self::Object(ObjectKind::Bush), Level::Light) => Some(110.0),
+            // Like all that people keep beside their houses.
+            (Self::Beside(_), _) => Some(self.reach(level).middle + 1.0),
             _ => None,
         }
     }
