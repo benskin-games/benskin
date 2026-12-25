@@ -1,0 +1,187 @@
+//! The cats, ducks, egrets, donkeys and the camel beside the streets. Their rule is in
+//! `benskin_sim::strays`. They change nothing in the ride, so the light levels leave them out, and
+//! never load their models.
+
+use avian3d::prelude::{LinearVelocity, TransformInterpolation};
+use benskin_sim::{
+    map::Area,
+    strays::{Animal, Kind, homes},
+    watering::Passing,
+};
+use benskin_streaming::domain::near::Band;
+use bevy::prelude::*;
+
+use crate::{
+    bike::{self, Bike},
+    chase::Chaser,
+    crossing::{Crossing, RealBike},
+    ground::{Shape, Town},
+    quality::QualityChoice,
+    walking::{Going, Model, Variant},
+};
+
+/// The same seed always gives the same homes.
+const SEED: u64 = 5;
+/// Distance to the player under which a small animal and a large one are there and act, and distance
+/// over which nobody sees them, in metres.
+const SMALL: Band = Band { enter: 45.0, leave: 52.0 };
+const LARGE: Band = Band { enter: 90.0, leave: 100.0 };
+/// How fast an animal turns, per second.
+const TURNING: f32 = 5.0;
+/// Half the ground that an animal with a temper keeps for itself, in metres.
+const ROOM_OF_A_CHASER: f32 = 1.4;
+
+/// Shows the animals beside the streets.
+pub struct StraysPlugin;
+
+impl Plugin for StraysPlugin {
+    fn build(&self, app: &mut App) {
+        app.add_systems(
+            Update,
+            follow_the_tier.run_if(resource_exists_and_changed::<QualityChoice>),
+        )
+        .add_systems(FixedUpdate, live);
+        // The rule moves them 64 times a second. This shows them moving smoothly on a fast screen.
+        app.register_required_components::<Stray, TransformInterpolation>();
+    }
+}
+
+/// An animal beside a street.
+#[derive(Component)]
+pub struct Stray {
+    animal: Animal,
+    near: bool,
+}
+
+impl Stray {
+    /// Which animal it is.
+    #[must_use]
+    pub fn kind(&self) -> Kind {
+        self.animal.kind()
+    }
+}
+
+fn model(kind: Kind) -> Model {
+    match kind {
+        Kind::Cat => Model::Cat,
+        Kind::Duck => Model::Duck,
+        Kind::Egret => Model::Egret,
+        Kind::Donkey => Model::Donkey,
+        Kind::Camel => Model::Camel,
+    }
+}
+
+fn band(kind: Kind) -> Band {
+    match kind {
+        Kind::Cat | Kind::Duck | Kind::Egret => SMALL,
+        Kind::Donkey | Kind::Camel => LARGE,
+    }
+}
+
+/// Brings the animals on a level that can pay for them, and takes them away on the others.
+fn follow_the_tier(
+    mut commands: Commands,
+    tier: Res<QualityChoice>,
+    (town, shape): (Res<Town>, Res<Shape>),
+    crossings: Query<&Crossing>,
+    chasers: Query<&Transform, With<Chaser>>,
+    here: Query<Entity, With<Stray>>,
+) {
+    if tier.level().is_light() {
+        here.iter().for_each(|stray| commands.entity(stray).despawn());
+        return;
+    }
+    if !here.is_empty() {
+        return;
+    }
+    let parties = crossings.iter().map(|party| party.kind().ground(party.along()));
+    let room = (ROOM_OF_A_CHASER, ROOM_OF_A_CHASER);
+    let others = chasers.iter().map(|it| Area::around((it.translation.x, it.translation.z), room));
+    let homes = homes(&town.0, SEED, parties.chain(others));
+    for (number, home) in (0_u16..).zip(homes) {
+        let animal = Animal::new(home, SEED ^ u64::from(number));
+        let model = model(animal.kind());
+        let [variant, _] = number.to_le_bytes();
+        commands
+            .spawn((
+                Name::new(format!("{:?}", animal.kind())),
+                place(&shape, &animal),
+                Stray { animal, near: false },
+                Going::default(),
+                Visibility::Hidden,
+            ))
+            .with_child((
+                model,
+                Variant { number: variant, ..default() },
+                Transform::from_rotation(model.ahead()),
+            ));
+    }
+}
+
+/// Where an animal stands and looks.
+fn place(shape: &Shape, animal: &Animal) -> Transform {
+    let ((x, z), towards) = (animal.at(), animal.facing());
+    Transform::from_xyz(x, shape.0.height(x, z), z)
+        .looking_to(Vec3::new(towards.0, 0.0, towards.1), Vec3::Y)
+}
+
+/// Lets every animal near the player act, and shows where it is.
+fn live(
+    time: Res<Time>,
+    shape: Res<Shape>,
+    player: Single<&Transform, (With<Bike>, Without<Stray>)>,
+    bikes: Query<(&Transform, &LinearVelocity), (RealBike, Without<Stray>)>,
+    mut strays: Query<(&mut Stray, &mut Transform, &mut Visibility)>,
+) {
+    let seconds = time.delta_secs();
+    let blend = 1.0 - (-TURNING * seconds).exp();
+    let flat = |way: Vec3| (way.x, way.z);
+    let bikes: Vec<_> = bikes
+        .iter()
+        .map(|(place, velocity)| Passing {
+            at: flat(place.translation),
+            velocity: flat(velocity.0),
+            ahead: flat(bike::heading(place)),
+        })
+        .collect();
+    for (mut stray, mut body, mut visibility) in &mut strays {
+        let far = player.translation.xz().distance(body.translation.xz());
+        let near = band(stray.kind()).is_near(stray.near, far);
+        if near != stray.near {
+            stray.near = near;
+            *visibility = if near { Visibility::Inherited } else { Visibility::Hidden };
+        }
+        if near {
+            stray.animal.step(&bikes, seconds);
+            let next = place(&shape, &stray.animal);
+            *body = next.with_rotation(body.rotation.slerp(next.rotation, blend));
+        }
+    }
+}
+
+#[cfg(test)]
+mod tests {
+    use benskin_sim::{
+        map::Map,
+        quality::{Platform, Quality},
+        relief::Relief,
+    };
+
+    use super::*;
+
+    #[test]
+    fn only_a_level_that_can_pay_for_them_has_animals_beside_the_streets() {
+        let mut app = App::new();
+        app.add_systems(Update, follow_the_tier)
+            .insert_resource(Town(Map::first(21)))
+            .insert_resource(Shape(Relief::flat()));
+        let mut count = |tier| {
+            app.insert_resource(QualityChoice { tier, platform: Platform::Phone });
+            app.update();
+            app.world_mut().query::<&Stray>().iter(app.world()).count()
+        };
+        assert_eq!(count(Quality::Low), 0);
+        assert!(count(Quality::Medium) > 50);
+        assert_eq!(count(Quality::Low), 0);
+    }
+}
