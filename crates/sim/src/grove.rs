@@ -63,7 +63,7 @@ const GRASS_BESIDE_THE_BORDER: (f32, f32) = (1.1, 2.0);
 /// How wild the ground beside a street is, from 0 to 1.
 fn wildness(life: Life) -> f32 {
     match life {
-        Life::Trade | Life::Station => 0.3,
+        Life::Trade | Life::Station | Life::Quarry => 0.3,
         Life::Axis | Life::Avenue | Life::NewHomes => 0.4,
         Life::Estate | Life::OldHomes => 0.45,
         Life::Homes => 0.55,
