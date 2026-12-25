@@ -54,8 +54,8 @@ impl Relief {
         (left - right - rear_left + rear_right).abs() / 4.0
     }
 
-    /// Height of the ground without any hole.
-    pub(super) fn unbroken(&self, x: f32, z: f32) -> f32 {
+    /// What the roads and their wear add to the ground, without any hole.
+    pub(super) fn unevenness(&self, x: f32, z: f32) -> f32 {
         let Some(seed) = self.seed else { return 0.0 };
         if self.streets.is_empty() {
             return if self.has_streets { 0.0 } else { self.rough(seed, x, z) };
