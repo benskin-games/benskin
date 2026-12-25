@@ -11,8 +11,8 @@ fn plants_ask_for_the_height_that_the_camera_sees() {
         let area = piece.area();
         let seen = SeenGround::within(&relief, &pieces, &area);
         let mut asked = 0;
-        for (mesh, range) in ground_mesh::piece_meshes(&relief.within(&area), *piece) {
-            if range.start_margin.start > 0.0 {
+        for (mesh, detailed) in ground_mesh::piece_meshes(&relief.within(&area), *piece) {
+            if detailed != super::super::ahead::Detailed::All {
                 continue;
             }
             for Triangle3d { vertices: [a, b, c] } in mesh.triangles().unwrap() {

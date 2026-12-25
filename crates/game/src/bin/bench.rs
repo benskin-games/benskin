@@ -6,6 +6,7 @@
 use benskin::{
     SimulationPlugin,
     adapters::MemoryStore,
+    air_wave::AirWavePlugin,
     bench::RidePlugin,
     bike::{Bike, Fitted},
     bike_joined::BikeJoinedPlugin,
@@ -64,6 +65,9 @@ use benskin_sim::{
 use bevy::{asset::AssetMetaCheck, log::LogPlugin, prelude::*};
 
 fn main() -> AppExit {
+    // As in the game, or the report would count memory that no player loses.
+    #[cfg(all(target_os = "linux", target_env = "gnu"))]
+    benskin::adapters::give_back_freed_memory();
     match bench() {
         Ok(exit) => exit,
         Err(error) => {
@@ -110,7 +114,7 @@ fn bench() -> Result<AppExit, Box<dyn std::error::Error>> {
             PartsViewPlugin,
             PoliceViewPlugin,
             WalkingPlugin,
-            PuffsViewPlugin,
+            (PuffsViewPlugin, AirWavePlugin),
             (DriverViewPlugin, FootDownViewPlugin),
             PassengerViewPlugin,
         ))

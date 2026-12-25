@@ -202,3 +202,12 @@ fn a_demo_starts_at_any_spot_of_any_map() {
     assert_eq!(scene.start, place::Start { at: Vec2::new(0.0, 160.0), towards: Vec2::NEG_Y });
     assert!(refusal("place start --map moon").contains("mountain-town"));
 }
+
+#[test]
+fn the_wind_demo_starts_just_before_the_rain() {
+    let (mut app, _) = started("weather wind");
+    wait(&mut app, 2.0);
+    let day = app.world().resource::<crate::weather::Day>();
+    assert_eq!(day.weather(), benskin_sim::weather::Weather::Dry);
+    assert_eq!(day.wind(), 1.0);
+}
