@@ -139,22 +139,40 @@ distance. Two seconds after the last look input, it comes back gently behind the
 While the bike is stopped, the camera stays where the player left it. A wall or the ground in
 the way brings the camera closer instead.
 
-## Animals who chase
+## Animals who flee, attack or make friends
 
-| Animal | Chases | Top speed | How to get away |
+Each dog, goat and hen beside a street has one nature. The same game always gives the same animal the same
+nature. Two dogs who live together share it.
+
+| Nature | Of 12 homes | What it does |
+|---|---|---|
+| Shy | 6 | Runs from people on foot, and from a bike that passes close. It comes home 5 seconds after they are gone |
+| Cross | 3 | Attacks, as the next table says |
+| With an owner | 2 | Stays beside a seller at her stall, and looks at the driver. Without a free stall near it, it is shy |
+| Friendly | 1 | Lets the driver come near, then goes with him |
+
+Someone on foot frightens a dog from 5 m, a goat from 4 m and a hen from 3 m.
+
+To make a friend, the driver gets off within 5 m of the animal and stays near for 3 seconds without running.
+It hops, and a dog barks once. Then it follows him on foot and runs beside his bike. It goes home when he is
+28 m ahead, or 65 m from its home. The next time it sees him, it comes at once. A saved game does not keep
+the friend: he meets it again.
+
+| Cross animal | Attacks | Top speed | How to get away |
 |---|---|---|---|
-| Stray dog | Bikes, also those of other riders | 34 km/h | Ride faster, or stop |
+| Stray dog | Bikes, also those of other riders. People who come within 3 m | 34 km/h | On the bike: ride faster, or stop. On foot: step back when it stares |
 | Goat | The same | 27 km/h | The same |
 | Hen | People on foot, also the driver off his bike | 15 km/h | Run, or get back on the bike |
 
-A dog or a goat first looks at the bike, and runs once it has passed. A bite makes the bike wobble and
-slow down a little, and the animal takes a scrap of trousers home. It costs no money, breaks nothing,
-and the client does not mind. A hen goes for whoever comes too close, and sometimes for someone who only
-stands near. Then people run across the road. It pecks the driver only while he is off his bike, and not
+A cross dog or goat first looks at the bike, and runs once it has passed. A bite makes the bike wobble and
+slow down a little, and the animal takes a scrap of trousers home. It costs no money and breaks nothing,
+and the client does not mind. A cross dog or goat stares at someone on foot for 1.2 seconds, then bites once.
+It goes no farther than 8 m from its home for that. A cross hen goes for whoever comes too close, and
+sometimes for someone who only stands near. Then people run across the road. No animal touches the driver
 while he pays or mends.
 
-The rule and its numbers are in `crates/sim/src/chase.rs`. The animals live beside the streets of the
-neighbourhood, never on the open road.
+The rule and its numbers are in `crates/sim/src/chase.rs` and its folder. The animals live beside the streets
+of the neighbourhood, never on the open road. `just demo animal` shows each nature.
 
 ## Shortcuts through yards
 
@@ -181,7 +199,8 @@ who gets off when the driver does not slow down.
 | Goat, dog, zebu | Drinks at the edge, for 6 to 12 seconds |
 
 About three puddles in ten have nobody. An animal waits beside the road and goes to the water when no
-bike comes for 9 seconds. It runs back before a bike is there. A bike that passes 2 m away or stands
+bike comes for 9 seconds. It runs back before a bike is there, or before the driver on foot
+is. A bike that passes 2 m away or stands
 does not disturb it. Nobody rides over an animal, so these animals cost no money and break nothing.
 They stay beside the road when their puddle is dry.
 
@@ -198,7 +217,8 @@ The rule and its numbers are in `crates/sim/src/watering.rs`.
 | Camel | In the grass beside the road out, 100 m from a police check. There is only one |
 
 An animal stands, then strolls to another place of its own ground. It runs there when a bike comes
-closer than 7 m. It never goes on a road, and nobody rides over it. So these animals change nothing in
+closer than 7 m. A cat or a duck also runs from the driver on foot at 3 m, and an egret at 8 m. A donkey and
+the camel are used to people. It never goes on a road, and nobody rides over it. So these animals change nothing in
 a ride, and only show from the Medium level up. The player sees a small one from 45 m and a large one
 from 90 m.
 
@@ -740,7 +760,7 @@ The files are in `crates/game/assets/sounds`, where `SOURCES.txt` says where eac
 | Man or woman who shouts | A client starts to complain. Also the man, when two bikes touch |
 | Cry of fright | The bike scares someone who crosses |
 | "Hey" | Someone who waits sees the bike with a free seat, also behind one client |
-| Dog | It barks at night and when it chases someone. It growls as it bites, and at a driver who stays in the dark |
+| Dog | It barks at night and when it chases someone. It growls as it bites, and at a driver who stays in the dark. It greets a new friend with a small bark |
 
 ## A gamepad that shakes
 
