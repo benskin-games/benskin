@@ -14,6 +14,7 @@ use crate::{
     finish::ModelDetail,
     headlamp::Flip,
     photo::PhotoAsk,
+    shake::Shakes,
     touch::OnButtons,
     view::{CREAM, RIPE_PLANTAIN},
 };
@@ -63,6 +64,7 @@ impl Plugin for SettingsPagePlugin {
             .init_resource::<Bindings>()
             .init_resource::<Dashboard>()
             .init_resource::<ModelDetail>()
+            .init_resource::<Shakes>()
             .add_message::<PhotoAsk>()
             .init_resource::<OnButtons>()
             .add_message::<Flip>()

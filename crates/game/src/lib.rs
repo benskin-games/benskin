@@ -37,8 +37,8 @@ pub use show::{
     crossing_view, dashboard, driver_view, finish, first_start, hud, kit_view, lamp_button, lamps,
     mini_map, money_plate, officers, on_foot_view, parts_view, passenger_view, pedestrians, photo,
     police_view, props, puffs, purse_view, quality, rider_models, riders_view, runaway_view,
-    settings, settings_page, showers, sign, sky, sound, speech_bubble, street_people, textures,
-    town_detail, town_look, town_view, view, walking, watering_view, weeds,
+    settings, settings_page, shake, showers, sign, sky, sound, speech_bubble, street_people,
+    textures, town_detail, town_look, town_view, view, walking, watering_view, weeds,
 };
 pub(crate) use show::{
     bounce, dome, glow, ground_look, mirror, mirror_copies, patch, round, shade, shore, smooth,
