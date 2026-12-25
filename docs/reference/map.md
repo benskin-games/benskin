@@ -161,7 +161,7 @@ draw call. It follows the poles when they move, and hangs red and white rags on 
 
 ### High voltage
 
-A line of lattice pylons, 32 m high, brings the power from far away. It comes in beside the
+A line of lattice pylons, 32 m high, brings the power from far away to the large town. It comes in beside the
 road to the other towns, passes the factories, follows the boulevard and leaves in the west. `WAY` in
 `crates/sim/src/power/high.rs` has its bends.
 

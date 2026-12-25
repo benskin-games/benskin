@@ -4,7 +4,10 @@
 //! Its wires hang over streets and houses, higher than any roof. No pylon stands on either.
 
 use super::{POINTS, apart, hang, length, plan::Around};
-use crate::map::{HALF_WIDTH, Lot, Map};
+use crate::{
+    map::{HALF_WIDTH, Lot, Map},
+    region::Region,
+};
 
 type Point = (f32, f32);
 
@@ -93,8 +96,11 @@ impl HighVoltage {
 }
 
 impl Around<'_> {
-    /// Only a map with ground under the way has the line.
+    /// The way is that of the large town. No other map has the line.
     pub(super) fn high_voltage(&self) -> HighVoltage {
+        if self.map.region != Region::LargeTown {
+            return HighVoltage::default();
+        }
         let mut places: Vec<Point> = Vec::new();
         for (part, two) in WAY.windows(2).enumerate() {
             let (from, to) = (two[0], two[1]);
@@ -214,6 +220,13 @@ mod tests {
             let far = (other.at.0 - one.at.0).hypot(other.at.1 - one.at.1);
             assert!((60.0..LONGEST + 45.0).contains(&far), "{far} m from {one:?} to {other:?}");
         }
+    }
+
+    #[test]
+    fn only_the_large_town_has_the_line() {
+        let has_it = |region: &Region| !HighVoltage::of(&Map::of(*region, 21)).pylons.is_empty();
+        let with: Vec<Region> = Region::ALL.into_iter().filter(has_it).collect();
+        assert_eq!(with, [Region::LargeTown]);
     }
 
     #[test]
