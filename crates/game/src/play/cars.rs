@@ -22,6 +22,7 @@ use crate::{
     ground::{Ground, Shape, Town},
     hazard::Goat,
     headlamp::HeadlampSwitch,
+    noise::{Hears, careful_for},
     parts::Obstructs,
 };
 
@@ -207,7 +208,7 @@ fn drive(
     moving: Query<&LinearVelocity, Without<Car>>,
     bikes: Query<Way, AnyBike>,
     crossings: Query<&Crossing>,
-    mut cars: Query<(Entity, &mut Car, &mut Transform, &mut LinearVelocity)>,
+    mut cars: Query<(Entity, &mut Car, &mut Transform, &mut LinearVelocity, Option<&Hears>)>,
 ) {
     let seconds = time.delta_secs();
     if seconds <= 0.0 {
@@ -228,8 +229,11 @@ fn drive(
         .map(|(at, velocity)| (at.z, velocity.z))
         .collect();
     let ground = footing.now();
-    for (entity, mut car, mut place, mut velocity) in &mut cars {
+    for (entity, mut car, mut place, mut velocity, hears) in &mut cars {
         let Some(lane) = car.lane else { continue };
+        if let Some(seconds) = careful_for(hears, seconds) {
+            car.driver.hears(seconds);
+        }
         let at = place.translation;
         let half = car.half();
         let (along, _) = lane.locate(at.xz().into());

@@ -19,6 +19,7 @@ just play
 - [Layout, features and controls](docs/reference/layout.md) (reference)
 - [Budgets: 60 frames per second and what it allows](docs/reference/budgets.md) (reference)
 - [Crashes: weights, the fall, and what follows](docs/reference/crashes.md) (reference)
+- [Noises: how loud they are, and who reacts](docs/reference/noise.md) (reference)
 - [The map: streets, their quality, and what exists around the bike](docs/reference/map.md) (reference)
 - Drafts for the stores: [texts](docs/stores/texts.md), [Steam page](docs/stores/steam.md),
   [forms](docs/stores/forms.md) and [images](docs/stores/art.md) (reference)

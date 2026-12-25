@@ -15,6 +15,7 @@ use bevy::prelude::*;
 use crate::{
     bike::{self, Bike, Driven, Motorbike},
     breakage::{GROUND_LAYER, HitAt, PIECE_LAYER, closing_speed},
+    noise::Clash,
     parts::Smashed,
     patch::Lying,
     town::{Built, Edition, Placed, Things},
@@ -177,7 +178,7 @@ fn hit_what_stands(
     time: Res<Time>,
     standing: Query<Standing, MayGiveWay>,
     mut things: ResMut<Things>,
-    mut smashed: MessageWriter<Smashed>,
+    (mut smashed, mut clashes): (MessageWriter<Smashed>, MessageWriter<Clash>),
     mut bikes: Query<Hitting, With<Motorbike>>,
 ) {
     let (one, other) = (hit.collider1, hit.collider2);
@@ -206,6 +207,8 @@ fn hit_what_stands(
     if is_felt {
         if is_player {
             smashed.write(Smashed { obstacle: Obstacle::Wood, closing });
+        } else {
+            clashes.write(Clash::into_wood(bike.translation, closing));
         }
         let ahead = bike::heading(bike);
         velocity.0 = came - ahead * wood_shock(wood_damage(closing), came.dot(ahead));

@@ -13,6 +13,7 @@ use crate::{
     client::{self, Passenger},
     footing::Footing,
     ground::{Shape, Town},
+    noise::Hears,
     parts, purse, rides,
     runaway::{self, Runner},
     town_look::Look,
@@ -135,12 +136,14 @@ pub(crate) fn go_home(
     (time, shape, footing): (Res<Time>, Res<Shape>, Footing),
     bike: Single<&Transform, With<Bike>>,
     eyes: Query<&GlobalTransform, crate::mirror::Eye>,
-    mut people: Query<(Entity, &mut WalksHome, &mut Transform), NotTheBike>,
+    mut people: Query<(Entity, &mut WalksHome, &mut Transform, Option<&Hears>), NotTheBike>,
 ) {
     let ground = footing.now();
-    for (entity, mut home, mut place) in &mut people {
+    for (entity, mut home, mut place, hears) in &mut people {
+        // A noise makes them stop, or run.
+        let pace = hears.map_or(1.0, |hears| hears.0.pace());
         let careful = slip::on_foot(ground.grip(place.translation));
-        let metres = home.speed * careful * time.delta_secs();
+        let metres = home.speed * careful * pace * time.delta_secs();
         let is_inside = home.walk.go(metres);
         *place = standing(&home.walk, &shape);
         let is_far = place.translation.distance(bike.translation) > OUT_OF_MIND;

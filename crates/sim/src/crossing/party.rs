@@ -6,7 +6,7 @@ use super::{
     Bike, Kind, NOTICE, Who,
     bike::{Path, STANDS},
 };
-use crate::{slip, traffic::ROAD_HALF_WIDTH};
+use crate::{noise::Reaction, slip, traffic::ROAD_HALF_WIDTH};
 
 /// How long before the next scare. One party is one scare, even with three pupils.
 const CALMS_DOWN: f32 = 3.0;
@@ -20,6 +20,8 @@ const JUMPS_WITHIN: f32 = 0.6;
 const JUMPING: f32 = 4.5;
 /// Share of their pace at which people run away from an angry hen.
 const FLEES: f32 = 2.6;
+/// How long someone stands still who starts at a noise.
+const FREEZES: f32 = 0.7;
 /// How long a hen runs, walks or stands before it changes its mind.
 const CHANGES_MIND: f32 = 0.7;
 
@@ -75,6 +77,8 @@ pub struct Party {
     since_thought: f32,
     /// Share of their pace at which they walk on this ground.
     footing: f32,
+    /// How long they still stand where a noise made them start.
+    frozen: f32,
 }
 
 impl Party {
@@ -103,6 +107,7 @@ impl Party {
             since_scare: CALMS_DOWN,
             since_thought: 0.0,
             footing: 1.0,
+            frozen: 0.0,
         };
         let front = kind.front();
         for member in &mut party.members {
@@ -144,9 +149,31 @@ impl Party {
         self.members.iter_mut().for_each(|member| member.hurry = FLEES);
     }
 
+    /// One of them heard a noise, and does this for so many `seconds`. Nobody steps on the road
+    /// then. Those who are on it stop when they start, and hurry to the other side when they flee.
+    /// A cart is too heavy to hurry.
+    pub fn hears(&mut self, reaction: Reaction, seconds: f32) {
+        if reaction == Reaction::Looks {
+            return;
+        }
+        match self.phase {
+            Phase::Rests(left) => self.phase = Phase::Rests(left.max(seconds)),
+            Phase::Shows(_) => self.phase = Phase::Rests(seconds),
+            Phase::Crosses(_) if reaction == Reaction::Starts || self.kind == Kind::Handcart => {
+                self.frozen = FREEZES;
+            }
+            Phase::Crosses(_) => {
+                self.members.iter_mut().for_each(|member| member.hurry = FLEES);
+                // A hen thinks of nothing else until then.
+                self.since_thought = -seconds;
+            }
+        }
+    }
+
     /// Lets everyone act for some `seconds`. Returns the bike that someone had to jump away from.
     pub fn step(&mut self, bikes: &[Bike], seconds: f32) -> Option<usize> {
         self.since_scare += seconds;
+        self.frozen = (self.frozen - seconds).max(0.0);
         self.phase = match self.phase {
             Phase::Rests(left) if left > seconds => Phase::Rests(left - seconds),
             Phase::Rests(_) => Phase::Shows(0.0),
@@ -222,7 +249,9 @@ impl Party {
         };
         let end = direction * (self.kind.front() + self.kind.depth() - member.behind);
         let left = (end - member.across) * direction;
-        if since < member.later || left <= 0.0 {
+        // A ball hears nothing.
+        let stands = self.frozen > 0.0 && member.who != Who::Ball;
+        if since < member.later || left <= 0.0 || stands {
             return;
         }
         if let Some(bike) = bikes.iter().find(|bike| bike.blocks(member, direction)) {
