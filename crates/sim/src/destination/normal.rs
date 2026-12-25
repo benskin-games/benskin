@@ -244,6 +244,7 @@ mod tests {
         let mut map = Map::first(1);
         let road = |from, to| Street::new(from, to, 0.95, Life::Axis);
         map.first_streets = 0;
+        map.older_streets = 0;
         map.shortcuts.clear();
         map.streets = vec![
             Street::new((0.0, 0.0), (200.0, 0.0), 0.05, Life::Quiet),

@@ -297,17 +297,16 @@ mod tests {
     use super::*;
     use crate::street;
 
-    fn triangles(square: (i32, i32), level: Level) -> usize {
-        let map = street::map();
-        let mut plants = Plants::default();
-        let verge = Verge::of(&map);
-        plants.grow(&street::relief(), &verge, &map.ground, square, growth(level));
-        plants.triangles.len()
-    }
-
     /// The most triangles of plants that a camera has around it.
     fn most(level: Level) -> usize {
         let growth = growth(level);
+        let (map, relief) = (street::map(), street::relief());
+        let verge = Verge::of(&map);
+        let triangles = |square| {
+            let mut plants = Plants::default();
+            plants.grow(&relief, &verge, &map.ground, square, growth);
+            plants.triangles.len()
+        };
         let around = (growth.reach / SQUARE).ceil() as i32 + 1;
         let mut squares = BTreeMap::new();
         // The greenest places: the road out, the quiet street and the yards.
@@ -319,7 +318,7 @@ mod tests {
                 for dz in -around..=around {
                     let square = (column + dx, row + dz);
                     if area_of(square).distance(x, z) < growth.reach + LINGERS {
-                        all += *squares.entry(square).or_insert_with(|| triangles(square, level));
+                        all += *squares.entry(square).or_insert_with(|| triangles(square));
                     }
                 }
             }

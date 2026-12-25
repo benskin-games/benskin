@@ -17,6 +17,7 @@ use crate::{
     lamps,
     on_foot::Player,
     parts::Obstructs,
+    power::PoleNumber,
     quality::{self, QualityChoice},
     standing, street,
     wares::{self, CONE},
@@ -66,6 +67,8 @@ pub struct Beside(pub Clutter);
 enum Thing {
     Building(Building),
     Object(Object),
+    /// A power pole, with its number.
+    Pole(Object, PoleNumber),
     Vehicle(Vehicle),
     Lamp(StreetLamp),
     Hole(Pit),
@@ -78,7 +81,7 @@ impl Thing {
         match self {
             Self::Hole(_) => HOLES_HERE,
             Self::Kept(_) => KEPT_HERE,
-            Self::Object(_) | Self::Vehicle(_) => SMALL_HERE,
+            Self::Object(_) | Self::Pole(..) | Self::Vehicle(_) => SMALL_HERE,
             Self::Building(it) if it.height < 2.0 => SMALL_HERE,
             Self::Building(_) | Self::Lamp(_) => HERE,
         }
@@ -146,8 +149,12 @@ fn list(town: Res<Town>, mut things: ResMut<Things>) {
         let (x, z) = lamp.at;
         (Vec2::new(x, z), Thing::Lamp(lamp), None)
     });
-    let objects =
-        town.0.objects().into_iter().map(|it| (Vec2::from(it.at), Thing::Object(it), None));
+    let mut poles = (0..).map(PoleNumber);
+    let objects = town.0.objects().into_iter().map(|it| {
+        let pole = (it.kind == ObjectKind::PowerPole).then(|| poles.next()).flatten();
+        let thing = pole.map_or(Thing::Object(it), |pole| Thing::Pole(it, pole));
+        (Vec2::from(it.at), thing, None)
+    });
     let vehicles = town
         .0
         .vehicles()
@@ -235,13 +242,20 @@ fn spawn(
             ));
             building.id()
         }
+        Thing::Pole(object, number) => {
+            let pole = spawn(commands, at, &Thing::Object(*object), (shape, town), wet);
+            commands.entity(pole).insert(*number);
+            pole
+        }
         Thing::Object(it) => {
             let (kind, place) = (&it.kind, standing::object(it, shape));
             let mut object =
                 commands.spawn((Name::new("Street object"), Placed(*kind), Streamed, place));
-            if is_loose(*kind) {
-                // For `wares`. The physics asks for it as soon as the collider is there.
+            if is_loose(*kind) || *kind == ObjectKind::PowerPole {
+                // The physics asks for it as soon as the collider is there.
                 object.insert(CollisionEventsEnabled);
+            }
+            if is_loose(*kind) {
                 if kind.trunk().is_some() {
                     object.insert(Obstructs(Obstacle::Wood));
                 } else {

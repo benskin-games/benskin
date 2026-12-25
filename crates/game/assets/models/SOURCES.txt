@@ -27,7 +27,7 @@ building-barbed-wall.glb          877d26abbda7f30a825ffa502d624c2f44f961e5  CC-B
 building-brick-hipped-house-2.glb   e91d5320deab5dc0e6f78f62cd21daf1ae88488b  CC-BY-4.0  004c7dfdffa7af1900082fdea3818907055bd71b569b7249ff437138b181d724
 building-brick-hipped-house.glb     e91d5320deab5dc0e6f78f62cd21daf1ae88488b  CC-BY-4.0  8fedbdb3cfa08fe57720d3fe0823adef0aad1cd3e900803d60ecc0eb5727266c
 building-callbox.glb              628ae19198f1a9992a381cfb6fbf29553c221ffc  CC-BY-4.0  242db00c2a7bfbc11840b7a37000d967833eda831ee122122fc8ad69e3aab606
-building-chief-hall.glb           e91d5320deab5dc0e6f78f62cd21daf1ae88488b  CC-BY-4.0  a2ad8aa3369b2a22a71aa0f53aacfe057e820e50f61675b8bb25caae3d9afffa
+building-chief-hall.glb           2593771a9701a756c25830a7cece0fa2779552d4  CC-BY-4.0  bd7150844f5853dbde9e9983d18d93e82e2743a86783b01d56a9fc97c719879e
 building-earth-brick-house-2.glb    e91d5320deab5dc0e6f78f62cd21daf1ae88488b  CC-BY-4.0  13d4d2e20657e3e778ac0a6da11c9dbcc2eb565105281bb14329442fd8396d7b
 building-earth-brick-house.glb      e91d5320deab5dc0e6f78f62cd21daf1ae88488b  CC-BY-4.0  44d317850f9b36eb0cd885efed81927cbb70817830e0396e6ba809be678b605a
 building-eatery.glb               628ae19198f1a9992a381cfb6fbf29553c221ffc  CC-BY-4.0  839db91e9830d625f4a202ee1a0ce40bd1c725274c2f0c16f1b954d5f8dc6251
@@ -286,7 +286,7 @@ prop-plant-tyre-pot.glb             798055583731563b9bffb2ab20f6e6160bd97efa  CC
 prop-plastic-table.glb              253200bc282a95a9c2d6e2fa94ac5508eccce33a  CC-BY-4.0  bf219fe98471fc44153b979f25794047ee70444b4bcb3e496c3e33c5719bd040
 prop-police-car-light.glb         877d26abbda7f30a825ffa502d624c2f44f961e5  CC-BY-4.0  ecfc7b2bd5b7c03fbc1b1a9b3427c57389e0be2de2be1481bedc2b7193a3b193
 prop-police-car.glb               877d26abbda7f30a825ffa502d624c2f44f961e5  CC-BY-4.0  8729114a1a7f64234989803a6e3077d491e68f3aad44ce6942b97b2d7e5bc8bd
-prop-power-pole.glb                 253200bc282a95a9c2d6e2fa94ac5508eccce33a  CC-BY-4.0  6134640df1c8fba660664d31ec6e21754bac9fb988ae48a559d15040352e294e
+prop-power-pole.glb                 96bb27c7af3734c7268c10788a8346f126deb665  CC-BY-4.0  9149a4d065d378bee7bfddca819ef160df35dd3eaf7247ba6fa652a606f81d36
 prop-road-divider.glb               b95d50f08d46058fa680137fbfbda8ef8bfca30e  CC-BY-4.0  9ec6568e70bec08cb4bf5ebe2bdb3ca57de121a1b4481a267061394110b12403
 prop-road-sign.glb                  b95d50f08d46058fa680137fbfbda8ef8bfca30e  CC-BY-4.0  b352ec3ed4986ca259990f4aced174244d445d3721b696d37c806ee547671bee
 prop-rubbish-ashes.glb              798055583731563b9bffb2ab20f6e6160bd97efa  CC-BY-4.0  0691ed615a377eb4253bdde33ed8f380697985c5a7136b4acdb232e9d4cfc2f6
