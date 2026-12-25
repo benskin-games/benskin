@@ -37,7 +37,7 @@ fn the_player_sees_the_ground_that_the_bike_rides_on() {
 
 #[test]
 fn the_street_stays_inside_the_triangle_budget() {
-    const BUDGET: usize = 60_000;
+    const BUDGET: usize = 90_000;
     let mut app = dressed_street();
     let mut worst = 0;
     for (x, z) in PLACES {

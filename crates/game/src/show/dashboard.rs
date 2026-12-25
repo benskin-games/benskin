@@ -1,12 +1,12 @@
-//! What the player sees over the street during a ride, and how: the small map, the money, the
-//! hints for the thumbs and the faces above the clients. The settings page changes it.
+//! What the player sees over the street during a ride, and how: the small map, the money, the state of the
+//! bike, the hints for the thumbs and the faces above the clients. The settings page changes it.
 
 use benskin_sim::story::Language;
 use bevy::prelude::*;
 
 use crate::{settings::beside, settings_page::in_language};
 
-/// The small map that does not show, in the saved settings.
+/// The small map or the bike that does not show, in the saved settings.
 const HIDDEN: &str = "hidden";
 
 /// How large a part of the dashboard is, in percent of its ordinary size.
@@ -135,6 +135,10 @@ pub struct Dashboard {
     pub map_size: Size,
     /// Where the small map is on a computer.
     pub map_place: MapPlace,
+    /// Whether the drawing of the bike shows which parts are broken.
+    pub bike: bool,
+    /// How large that drawing is.
+    pub bike_size: Size,
     /// When the money shows.
     pub money: MoneyShows,
     /// How large the money is.
@@ -153,6 +157,8 @@ impl Default for Dashboard {
             map: true,
             map_size: Size::default(),
             map_place: MapPlace::default(),
+            bike: true,
+            bike_size: Size::default(),
             money: MoneyShows::default(),
             money_size: Size::default(),
             money_place: MoneyPlace::default(),
@@ -169,6 +175,8 @@ pub enum Item {
     Map,
     /// Where the small map is. Only a computer has it.
     MapPlace,
+    /// Whether the state of the bike shows, and how large it is.
+    Bike,
     /// When the money shows.
     Money,
     /// How large the money is.
@@ -183,9 +191,10 @@ pub enum Item {
 
 impl Item {
     /// Every setting.
-    pub const ALL: [Self; 7] = [
+    pub const ALL: [Self; 8] = [
         Self::Map,
         Self::MapPlace,
+        Self::Bike,
         Self::Money,
         Self::MoneySize,
         Self::MoneyPlace,
@@ -198,6 +207,7 @@ impl Item {
         match self {
             Self::Map => "map",
             Self::MapPlace => "map-place",
+            Self::Bike => "bike",
             Self::Money => "money",
             Self::MoneySize => "money-size",
             Self::MoneyPlace => "money-place",
@@ -212,6 +222,7 @@ impl Item {
         let (french, english) = match self {
             Self::Map => ("Carte", "Map"),
             Self::MapPlace => ("Place de la carte", "Map position"),
+            Self::Bike => ("État de la moto", "Bike condition"),
             Self::Money => ("Argent", "Money"),
             Self::MoneySize => ("Taille de l’argent", "Money size"),
             Self::MoneyPlace => ("Place de l’argent", "Money position"),
@@ -219,6 +230,17 @@ impl Item {
             Self::Faces => ("Visages", "Faces"),
         };
         in_language(language, french, english)
+    }
+}
+
+/// One step larger or smaller. Hidden comes before the smallest size.
+fn resize(shows: &mut bool, size: &mut Size, larger: bool) {
+    if !*shows {
+        (*shows, *size) = (larger, Size::SMALLEST);
+    } else if !larger && *size == Size::SMALLEST {
+        *shows = false;
+    } else {
+        *size = size.beside(larger);
     }
 }
 
@@ -231,7 +253,8 @@ impl Dashboard {
         };
         let (saved, french, english) = match item {
             Item::Map if self.map => return percent(self.map_size),
-            Item::Map => (HIDDEN, "Cachée", "Hidden"),
+            Item::Bike if self.bike => return percent(self.bike_size),
+            Item::Map | Item::Bike => (HIDDEN, "Cachée", "Hidden"),
             Item::MoneySize => return percent(self.money_size),
             Item::MapPlace => self.map_place.names(),
             Item::Money => self.money.names(),
@@ -255,10 +278,8 @@ impl Dashboard {
     /// Goes to the next value of a setting, or to the one before it.
     pub fn change(&mut self, item: Item, forward: bool) {
         match item {
-            // A hidden map comes before the smallest one.
-            Item::Map if !self.map => (self.map, self.map_size) = (forward, Size::SMALLEST),
-            Item::Map if !forward && self.map_size == Size::SMALLEST => self.map = false,
-            Item::Map => self.map_size = self.map_size.beside(forward),
+            Item::Map => resize(&mut self.map, &mut self.map_size, forward),
+            Item::Bike => resize(&mut self.bike, &mut self.bike_size, forward),
             Item::MapPlace => self.map_place = self.map_place.next(forward),
             Item::Money => self.money = self.money.next(forward),
             Item::MoneySize => self.money_size = self.money_size.beside(forward),
@@ -286,6 +307,10 @@ impl Dashboard {
                 (self.map, self.map_size) = (false, Size::SMALLEST);
             }
             Some(Item::Map) => set(&mut self.map_size, size()),
+            Some(Item::Bike) if value == HIDDEN => {
+                (self.bike, self.bike_size) = (false, Size::SMALLEST);
+            }
+            Some(Item::Bike) => set(&mut self.bike_size, size()),
             Some(Item::MapPlace) => set(&mut self.map_place, Named::read(value)),
             Some(Item::Money) => set(&mut self.money, Named::read(value)),
             Some(Item::MoneySize) => set(&mut self.money_size, size()),
@@ -346,6 +371,7 @@ mod tests {
         assert_eq!(read(&dashboard.to_text()), dashboard);
         dashboard.change(Item::Map, true);
         assert_eq!((dashboard.map, dashboard.map_size), (true, Size::SMALLEST));
+        assert!(dashboard.bike, "the map leaves the bike alone");
     }
 
     #[test]
