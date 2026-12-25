@@ -4,13 +4,15 @@
 use std::f32::consts::TAU;
 
 use avian3d::prelude::TransformInterpolation;
+use benskin_sim::quality::Level;
 use bevy::{camera::visibility::VisibilityRange, light::NotShadowCaster, prelude::*};
 
 use crate::{
-    cars::Car,
+    cars::{Car, Cars},
     glow::{Glow, Surface},
     headlamp::HeadlampSwitch,
     lamps::{CAR_BEAM, FRONT_GLOW, TAIL_BEAM, TAIL_GLOW, VehicleLamp, facing_back},
+    quality::QualityChoice,
     show::beams::Throws,
     soup::Soup,
 };
@@ -41,9 +43,34 @@ pub struct CarsViewPlugin;
 
 impl Plugin for CarsViewPlugin {
     fn build(&self, app: &mut App) {
-        app.add_systems(Update, (give_lamps, light_the_lamps, roll).chain());
+        app.add_systems(
+            Update,
+            (
+                limit.run_if(resource_exists_and_changed::<QualityChoice>),
+                (give_lamps, light_the_lamps, roll).chain(),
+            ),
+        );
         // The rule moves them 64 times a second. This shows them moving smoothly on a fast screen.
         app.register_required_components::<Car, TransformInterpolation>();
+    }
+}
+
+/// How many cars drive on this level.
+fn most(level: Level) -> u8 {
+    match level {
+        Level::Least => 3,
+        Level::Light => 4,
+        Level::Medium => 8,
+        Level::Strong => 12,
+        Level::Full => 16,
+    }
+}
+
+fn limit(choice: Res<QualityChoice>, cars: Option<ResMut<Cars>>) {
+    // A street without cars stays empty.
+    if let Some(mut cars) = cars.filter(|cars| cars.count > 0) {
+        let count = most(choice.level());
+        cars.set_if_neq(Cars { count, ..*cars });
     }
 }
 

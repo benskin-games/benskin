@@ -163,6 +163,17 @@ impl Life {
         House
     }
 
+    /// The share of the drivers who find a place here beside those who always do, from 0 to 1.
+    pub(super) fn fills_its_kerbs(self) -> f32 {
+        match self {
+            Self::Station | Self::Trade => 1.0,
+            Self::Axis => 0.8,
+            Self::OldHomes => 0.6,
+            Self::Avenue | Self::Homes | Self::NewHomes | Self::Estate => 0.5,
+            Self::Lowland | Self::Quiet | Self::OpenRoad => 0.0,
+        }
+    }
+
     /// What stands beside the road, if anything.
     pub(super) fn parked(self, rng: &mut Rng) -> Option<VehicleKind> {
         use VehicleKind::{

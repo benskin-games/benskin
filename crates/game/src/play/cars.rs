@@ -34,18 +34,23 @@ const FEELER: (f32, f32, f32) = (0.45, 0.9, 0.2);
 /// Someone further than this from the middle of the main street is on another street, in metres.
 const ON_THE_STREET: f32 = 5.0;
 
+/// A player who moved further than this in one step is suddenly somewhere else, in metres.
+const JUMPED: f32 = 30.0;
+/// So many steps are enough to fill a street. One car comes in each.
+const FILLS: u8 = 100;
+
 /// How many cars drive.
 #[derive(Resource, Debug, Clone, Copy, PartialEq, Eq)]
 pub struct Cars {
     /// The same seed always gives the same cars.
     pub seed: u64,
-    /// How many at a time: 3 at most.
+    /// How many at a time.
     pub count: u8,
 }
 
 impl Default for Cars {
     fn default() -> Self {
-        Self { seed: 237, count: DRIVES.len() as u8 }
+        Self { seed: 237, count: 6 }
     }
 }
 
@@ -103,7 +108,10 @@ impl Plugin for CarsPlugin {
             .add_systems(PostStartup, spawn)
             .add_systems(
                 FixedUpdate,
-                (come_and_go, drive).chain().after(crossing::cross).before(bike::drive),
+                (count_again.run_if(resource_changed::<Cars>), come_and_go, drive)
+                    .chain()
+                    .after(crossing::cross)
+                    .before(bike::drive),
             );
     }
 }
@@ -116,6 +124,10 @@ struct Lanes {
     crossings: Vec<(f32, f32)>,
     /// The dice that choose a lane.
     dice: Dice,
+    /// Where the player was in the last step.
+    player: Option<Vec2>,
+    /// For so many steps still, the street fills with cars, because the player is suddenly there.
+    fills: u8,
 }
 
 fn spawn(mut commands: Commands, cars: Res<Cars>, town: Res<Town>) {
@@ -123,8 +135,26 @@ fn spawn(mut commands: Commands, cars: Res<Cars>, town: Res<Town>) {
         all: rule::lanes(&town.0),
         crossings: town.0.crossings().into_iter().filter(|it| it.0 == 0.0).collect(),
         dice: Dice::default(),
+        player: None,
+        fills: 0,
     });
-    for kind in DRIVES.into_iter().take(cars.count.into()) {
+    bring(&mut commands, 0..cars.count);
+}
+
+/// The player chose another level: more cars come, or the last ones go.
+fn count_again(mut commands: Commands, cars: Res<Cars>, there: Query<Entity, With<Car>>) {
+    let known = there.iter().count();
+    if known < cars.count.into() {
+        bring(&mut commands, known as u8..cars.count);
+    }
+    for car in there.iter().skip(cars.count.into()) {
+        commands.entity(car).despawn();
+    }
+}
+
+fn bring(commands: &mut Commands, numbers: std::ops::Range<u8>) {
+    for number in numbers {
+        let kind = DRIVES[usize::from(number) % DRIVES.len()];
         let (length, width, height) = kind.size();
         // Its foot is above the road, or it would push the ground.
         let solid = Collider::cuboid(width, height - 0.2, length);
@@ -166,6 +196,11 @@ fn come_and_go(
     mut cars: Query<(Entity, &mut Car, &Transform, &mut LinearVelocity)>,
 ) {
     let player = player.translation.xz();
+    if lanes.player.replace(player).is_none_or(|last| last.distance(player) > JUMPED) {
+        lanes.fills = FILLS;
+    }
+    lanes.fills = lanes.fills.saturating_sub(1);
+    let fills = lanes.fills > 0;
     let here: Vec<(f32, f32)> = cars
         .iter()
         .filter(|(_, car, ..)| car.is_here())
@@ -184,7 +219,7 @@ fn come_and_go(
             let Lanes { all, dice, .. } = &mut *lanes;
             let rng = dice.of(seeds.with(Behaviour::Cars, cars_of_the_game.seed));
             // One at a time: the next one must see where this one is.
-            if let Some((lane, along)) = rule::appears(all, player.into(), &here, rng) {
+            if let Some((lane, along)) = rule::appears(all, player.into(), &here, fills, rng) {
                 let lane = all[lane];
                 commands.entity(entity).queue(move |mut car: EntityWorldMut| {
                     put(&mut car, lane, along);
