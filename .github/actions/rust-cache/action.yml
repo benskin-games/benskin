@@ -1,0 +1,24 @@
+name: rust-cache
+description: Brings the last saved build of the dependencies, so that only our own crates are built.
+
+inputs:
+  save:
+    description: Whether this run saves its build. Then run `scripts/kept-build.sh save` as its last step.
+    default: "false"
+
+runs:
+  using: composite
+  steps:
+    # A saved build never changes. A new week starts a new one, with the newest versions of what no file pins.
+    - id: week
+      shell: bash
+      run: echo "week=$(date -u +%G-%V)" >> "$GITHUB_OUTPUT"
+    # Only main saves, as GitHub keeps 10 GB, and each pull request would push the others out.
+    # The key needs the root Cargo.toml: the action reads only those of the crates.
+    - uses: Swatinem/rust-cache@v2
+      with:
+        key: ${{ hashFiles('Cargo.toml', 'vendor/**') }}-${{ steps.week.outputs.week }}
+        cache-directories: ~/kept
+        save-if: ${{ inputs.save }}
+    - shell: bash
+      run: scripts/kept-build.sh restore
