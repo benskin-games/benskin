@@ -249,7 +249,7 @@ mod tests {
             assert!(sky.spells.windows(2).all(|pair| pair[0].weather != pair[1].weather));
         }
         assert!(whole_spells().iter().all(|(_, length)| *length >= SHORTEST));
-        assert!(SHORTEST > WARNING);
+        const { assert!(SHORTEST > WARNING) };
     }
 
     #[test]
