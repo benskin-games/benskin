@@ -109,10 +109,10 @@ pub(super) const BESIDE_THE_MINISTRIES: [Area; 2] = [
     Area { low: (510.0, -200.0), high: (550.0, -180.0) },
 ];
 /// The beach: sand up to here.
-pub(super) const BEACH: Area = Area { low: (-770.0, 690.0), high: (730.0, 800.0) };
+pub(crate) const BEACH: Area = Area { low: (-770.0, 690.0), high: (730.0, 800.0) };
 
 /// The rivers, the sea, and a bridge for each of these streets that crosses a river.
-pub(super) fn waters(streets: &[Street]) -> Waters {
+pub(crate) fn waters(streets: &[Street]) -> Waters {
     let rivers = vec![
         River::through(&LARGE, 5.0, 3.2, 3.2),
         River::through(&BROOK, 1.0, 0.35, 3.7),

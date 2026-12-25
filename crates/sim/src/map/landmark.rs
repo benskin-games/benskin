@@ -1,7 +1,10 @@
 //! The landmarks of the neighbourhoods around the centre: each one shows from far away, so that a
 //! rider finds the way without the map.
 
-use crate::layout::{self, Standing};
+use crate::{
+    layout::{self, Standing},
+    region::Region,
+};
 
 use super::{Building, BuildingKind, Lot, Map, PASSAGE, Place, PlaceKind};
 
@@ -37,8 +40,8 @@ pub(super) fn raise(places: &[Place], buildings: &mut Vec<Building>) {
 }
 
 /// Puts what the quarters have at one spot each.
-pub(super) fn raise_the_standing(buildings: &mut Vec<Building>) {
-    for Standing { kind, at, towards } in layout::standing() {
+pub(super) fn raise_the_standing(region: Region, buildings: &mut Vec<Building>) {
+    for Standing { kind, at, towards } in layout::standing(region) {
         put(kind, at, towards, buildings);
     }
 }

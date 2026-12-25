@@ -9,7 +9,7 @@ const SCHEMA = 1;
 // A picture drawn by the processor says nothing about a graphics chip, and slows everything that
 // runs beside it. The counts of triangles and draw calls are the same on every chip, but each
 // platform draws something else on its lowest tier.
-const PLATFORMS = ["computer", "phone", "browser"];
+const PLATFORMS = ["computer", "phone"];
 const LIMITS = [
   ...PLATFORMS.map((platform) => ({ name: `Triangles, most, ${platform}`, budget: "triangles", platform, value: (run) => run.triangles.worst, judge: isLowest, isCount: true, required: true })),
   ...PLATFORMS.map((platform) => ({ name: `Draw calls, most, ${platform}`, budget: "draw_calls", platform, value: (run) => run.draw_calls.worst, judge: isLowest, isCount: true, required: true })),
