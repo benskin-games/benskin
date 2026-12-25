@@ -14,6 +14,7 @@ use crate::{
 };
 
 mod bark;
+mod copse;
 mod crown;
 mod garden;
 mod leafy;
@@ -25,6 +26,7 @@ mod room;
 mod sheet;
 mod trees;
 
+pub(crate) use copse::{Copse, Nursery, Seen};
 pub(crate) use leafy::{FloraPlugin, Leafy, PlantPaint};
 use plant::Plant;
 pub(crate) use room::{Shapes, Solid, as_it_grew};
