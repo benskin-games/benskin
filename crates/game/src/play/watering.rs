@@ -19,6 +19,7 @@ use crate::{
     ground::{Shape, Town},
     hazard::PUDDLE_SIZE,
     noise::{self, Hears},
+    on_foot::OnFoot,
     seeds::{Behaviour, Seeds},
     stir::{Stirs, Wades},
     weather::Water,
@@ -181,12 +182,15 @@ type Body = (
     Option<&'static Floored>,
 );
 
+type Moving = (&'static Transform, &'static LinearVelocity);
+
 /// Lets every animal near the player act, and shows where it is.
 pub(crate) fn visit(
     mut commands: Commands,
     (time, shape, footing): (Res<Time>, Res<Shape>, Footing),
     player: Single<&Transform, (With<Bike>, Without<Drinker>)>,
-    bikes: Query<(&Transform, &LinearVelocity), (RealBike, Without<Drinker>)>,
+    bikes: Query<Moving, (RealBike, Without<Drinker>)>,
+    driver: Query<Moving, (With<OnFoot>, Without<Drinker>)>,
     puddles: Puddles,
     mut drinkers: Query<Body>,
 ) {
@@ -199,6 +203,12 @@ pub(crate) fn visit(
             velocity: flat(velocity.0),
             ahead: flat(bike::heading(place)),
         })
+        // They also run from the driver on foot.
+        .chain(driver.iter().map(|(place, velocity)| Passing {
+            at: flat(place.translation),
+            velocity: flat(velocity.0),
+            ahead: flat(*place.forward()),
+        }))
         .collect();
     let ground = footing.now();
     for (body, mut drinker, mut body_place, mut visibility, hears, floored) in &mut drinkers {
