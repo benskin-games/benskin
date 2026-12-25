@@ -1,0 +1,197 @@
+//! The trees and bushes of the groves. There are hundreds of them around a rider, so each kind grows
+//! once for each step of detail, and every tree of a grove is a turned copy of one of these.
+
+use std::{collections::HashMap, f32::consts::TAU};
+
+use benskin_sim::{grove, map::ObjectKind, quality::Level};
+use bevy::prelude::*;
+use fastrand::Rng;
+
+use super::{
+    Detail, grown,
+    plant::{Paint, Plant},
+    sheet::Cell,
+};
+use crate::town_look::{Look, Tree};
+
+/// How far a trunk reaches into the ground, in metres: the ground is uneven.
+const FOOT: f32 = -0.06;
+
+/// How much of a plant shows. `None` is a few flat pictures, for a tree far away.
+pub(crate) type Seen = Option<Detail>;
+
+/// What grows wild, and how often. Trees that people plant in rows, or for their flowers, are rare.
+fn wild(kind: ObjectKind) -> &'static [(Look, u8)] {
+    use ObjectKind::{BananaPlant, Bush, LargeTree, Palm, SmallTree};
+    match kind {
+        LargeTree => &[
+            (Look::Object(LargeTree), 8),
+            (Look::Tree(Tree::Mango), 8),
+            (Look::Tree(Tree::Almond), 3),
+            (Look::Tree(Tree::Flamboyant), 1),
+        ],
+        SmallTree => &[
+            (Look::Object(SmallTree), 6),
+            (Look::Tree(Tree::Eucalyptus), 2),
+            (Look::Tree(Tree::Papaya), 1),
+        ],
+        Palm => &[(Look::Object(Palm), 5), (Look::Tree(Tree::Coconut), 2)],
+        BananaPlant => &[
+            (Look::Object(BananaPlant), 6),
+            (Look::Tree(Tree::Raffia), 2),
+            (Look::Tree(Tree::Bamboo), 1),
+        ],
+        Bush => &[(Look::Object(Bush), 6), (Look::Tree(Tree::Cocoyam), 1)],
+        _ => &[],
+    }
+}
+
+/// The look of this plant. It always stays the same.
+fn look_of(plant: &grove::Plant, level: Level) -> Option<Look> {
+    let looks = wild(plant.kind);
+    let all: u8 = looks.iter().map(|it| it.1).sum();
+    let mut number = ((plant.turn * 911.0).fract() * f32::from(all)) as u8;
+    let look = looks.iter().find(|(_, share)| {
+        let is_it = number < *share;
+        number = number.saturating_sub(*share);
+        is_it
+    });
+    Some(look?.0.on(level))
+}
+
+/// One plant of each look, as it shows from each distance.
+pub(crate) struct Nursery {
+    level: Level,
+    plants: HashMap<(Look, Seen), Plant>,
+}
+
+impl Nursery {
+    pub(crate) fn of(level: Level, all: impl Iterator<Item = Seen> + Clone) -> Self {
+        use ObjectKind::{BananaPlant, Bush, LargeTree, Palm, SmallTree};
+        let kinds = [LargeTree, SmallTree, Palm, BananaPlant, Bush];
+        let looks = kinds.into_iter().flat_map(wild).map(|(look, _)| look.on(level));
+        let plants = looks.flat_map(|look| all.clone().map(move |seen| (look, seen)));
+        let grow = |(look, seen): (Look, Seen)| {
+            let plant = seen.map_or_else(|| Some(from_afar(look)), |detail| grown(look, detail));
+            Some(((look, seen), plant?))
+        };
+        Self { level, plants: plants.filter_map(grow).collect() }
+    }
+}
+
+/// Plants that are one mesh.
+#[derive(Default)]
+pub(crate) struct Copse(Plant);
+
+impl Copse {
+    pub(crate) fn add(&mut self, plant: &grove::Plant, foot: Vec3, seen: Seen, from: &Nursery) {
+        let look = look_of(plant, from.level);
+        let Some(grown) = look.and_then(|look| from.plants.get(&(look, seen))) else { return };
+        let turn = Quat::from_rotation_y(plant.turn * TAU);
+        self.0.copy(grown, foot + Vec3::Y * FOOT, turn, plant.size);
+    }
+
+    pub(crate) fn triangles(&self) -> usize {
+        self.0.triangles()
+    }
+
+    /// A tuft of high grass: its height, how many times as wide as usual it is, and its pictures.
+    pub(crate) fn grass(&mut self, foot: Vec3, high: f32, (wide, pictures): (f32, u8), seed: u64) {
+        let mut rng = Rng::with_seed(seed);
+        let cell = if rng.f32() < 0.4 { Cell::Ears } else { Cell::Grass };
+        let high = high * (0.7 + 0.45 * rng.f32());
+        // The sun dries some of it.
+        let dry = Vec3::new(1.0 + 0.4 * rng.f32() * rng.f32(), 1.0, 0.8);
+        let paint = Paint { cell, color: dry * (0.75 + 0.35 * rng.f32()) };
+        let first = rng.f32() * TAU;
+        for picture in 0..pictures {
+            let turn =
+                Vec2::from_angle(first + f32::from(picture) / f32::from(pictures) * TAU / 2.0);
+            let aside = Vec3::new(turn.x, 0.0, turn.y);
+            let over = Vec3::new(-turn.y, 0.0, turn.x) * (rng.f32() - 0.5) * 0.35;
+            let path = (foot - Vec3::Y * 0.05, foot + (Vec3::Y + over) * high);
+            self.0.broad_twig(path, aside * wide, [Vec3::Y; 2], paint, [0.45, 1.05], &mut rng);
+        }
+    }
+
+    /// The corners of its triangles.
+    #[cfg(test)]
+    pub(crate) fn corners(&self) -> Vec<Vec3> {
+        self.0.faces().into_iter().flatten().collect()
+    }
+
+    /// Its mesh, if anything grows.
+    pub(crate) fn mesh(self) -> Option<Mesh> {
+        (!self.0.is_empty()).then(|| self.0.mesh())
+    }
+}
+
+/// A tree of which only the outline and the colour are left.
+fn from_afar(look: Look) -> Plant {
+    let mut plant = Plant::default();
+    let mut rng = Rng::with_seed(5);
+    let leaves =
+        |cell, [red, green, blue]: [f32; 3]| Paint { cell, color: Vec3::new(red, green, blue) };
+    // Its leaves, their lowest and highest place, and how wide the crown is.
+    let (paint, [low, high, wide]) = match look {
+        Look::Tree(Tree::Mango) => (leaves(Cell::Long, [0.8, 0.9, 0.8]), [1.3, 5.6, 5.8]),
+        Look::Tree(Tree::Almond) => (leaves(Cell::Round, [1.0, 1.05, 0.9]), [1.7, 6.8, 4.8]),
+        Look::Tree(Tree::Flamboyant) => (leaves(Cell::Blossom, [1.3, 0.95, 0.85]), [2.4, 5.0, 7.4]),
+        Look::Tree(Tree::Eucalyptus) => (leaves(Cell::Narrow, [0.95, 1.05, 1.1]), [3.8, 9.4, 3.4]),
+        Look::Tree(Tree::Papaya) => (leaves(Cell::Hand, [1.0, 1.1, 0.9]), [2.2, 3.9, 2.4]),
+        Look::Object(ObjectKind::SmallTree) => {
+            (leaves(Cell::Small, [1.0, 1.05, 0.85]), [1.6, 3.9, 2.4])
+        }
+        Look::Object(ObjectKind::Palm) | Look::Tree(Tree::Coconut) => {
+            (leaves(Cell::Palm, [0.95, 1.05, 0.85]), [4.2, 5.4, 2.6])
+        }
+        Look::Object(ObjectKind::BananaPlant) | Look::Tree(Tree::Raffia | Tree::Bamboo) => {
+            (leaves(Cell::Banana, [0.95, 1.05, 0.85]), [0.3, 2.9, 1.7])
+        }
+        Look::Object(ObjectKind::Bush) | Look::Tree(Tree::Cocoyam) => {
+            (leaves(Cell::Small, [0.95, 1.0, 0.82]), [0.0, 1.1, 1.8])
+        }
+        _ => (leaves(Cell::Small, [0.88, 0.94, 0.8]), [1.6, 6.2, 5.2]),
+    };
+    let is_open = matches!(paint.cell, Cell::Palm | Cell::Banana);
+    if low > 1.0 {
+        let bark = leaves(Cell::Bark, [0.8, 0.75, 0.7]);
+        let path = [(Vec3::Y * -0.1, 0.14), (Vec3::Y * f32::midpoint(low, high), 0.1)];
+        plant.stem(&path, 2, bark);
+    }
+    if is_open {
+        for leaf in 0..5u8 {
+            let turn = Vec2::from_angle(f32::from(leaf) * TAU / 5.0);
+            let (out, foot) = (
+                Vec3::new(turn.x, 0.0, turn.y),
+                Vec3::Y * if low > 1.0 { high - 0.5 } else { low },
+            );
+            let tip = foot + out * wide * 0.9 + Vec3::Y * if low > 1.0 { 0.3 } else { high - low };
+            plant.twig(
+                (foot, tip),
+                out.cross(Vec3::Y),
+                [Vec3::Y + out * 0.4; 2],
+                paint,
+                [0.6, 1.0],
+                &mut rng,
+            );
+        }
+        return plant;
+    }
+    for picture in 0..3u8 {
+        let turn = Vec2::from_angle(f32::from(picture) * TAU / 6.0);
+        let aside = Vec3::new(turn.x, 0.0, turn.y);
+        // The picture leaves its edges empty.
+        let (foot, tip) = (Vec3::Y * (low - 0.3), Vec3::Y * (high + 0.3));
+        let share = 1.12 * wide / (tip.y - foot.y) * paint.cell.height();
+        plant.broad_twig(
+            (foot, tip),
+            aside * share,
+            [Vec3::Y * 0.5 + aside.cross(Vec3::Y) * 0.3, Vec3::Y],
+            paint,
+            [0.5, 0.95],
+            &mut rng,
+        );
+    }
+    plant
+}
