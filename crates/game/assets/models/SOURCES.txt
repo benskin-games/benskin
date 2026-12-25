@@ -15,7 +15,7 @@ bike-owner-light.glb                7241a934e59ba2d324aed3f5b8ab702323e3f65f  CC
 bike-owner-small.png                7241a934e59ba2d324aed3f5b8ab702323e3f65f  CC-BY-4.0  7318980b8d4f30abee3787802f1333a92e4881b9f80ae441f0706e8079258e6d
 bike-owner.glb                      7241a934e59ba2d324aed3f5b8ab702323e3f65f  CC-BY-4.0  6380b3d547e302400cdfb8c906fec9d8afd5d3880e7d0e3568256462cdf82a4a
 bike-umbrella.glb                   8b1d0345f1fa88724aca708f1cf62316d4deb430  CC-BY-4.0  d54301fb0bfb1ac5a0fa507d55d1887c7437ef189a6f3798f10b4a239093b256
-bike.glb                          821eddcc3a8422868689024de02146d9697cd50a  CC-BY-4.0  4ecc7c8a634ffc5462664ba9f90861f35277313837c6d0583e1ac375c088dc5c
+bike.glb                            7975c1e9daf8ca5c5af8c8dcbec98850fd011ffd  CC-BY-4.0  4ecc7c8a634ffc5462664ba9f90861f35277313837c6d0583e1ac375c088dc5c
 building-balcony-house-2.glb        e91d5320deab5dc0e6f78f62cd21daf1ae88488b  CC-BY-4.0  f808f701a4b80677f79930fc03ccf1650ac2baefdf34e894225d1234846dcc91
 building-balcony-house.glb          e91d5320deab5dc0e6f78f62cd21daf1ae88488b  CC-BY-4.0  1bfff7a5487990f43a48df9337911d83c182cead7b83975a85973011857f67e1
 building-bank.glb                 877d26abbda7f30a825ffa502d624c2f44f961e5  CC-BY-4.0  aaff227291a9ec0f92992899d615505355a9847563e05394f7a46144a5af3cca
@@ -40,6 +40,7 @@ building-merchant-house.glb       e91d5320deab5dc0e6f78f62cd21daf1ae88488b  CC-B
 building-monument.glb               b3c83dc26e312979e00387294f0dffb6228f9af2  CC-BY-4.0  f62f2f49dcd9db267bc7123b48e46b9125e6b6d4be3daa7b454941099afd1d98
 building-plank-house-2.glb          e91d5320deab5dc0e6f78f62cd21daf1ae88488b  CC-BY-4.0  89ad200defa55c8032e2b40b24fcab8f67c8daf6d78acb73eb18b88efc6f12e0
 building-plank-house.glb            e91d5320deab5dc0e6f78f62cd21daf1ae88488b  CC-BY-4.0  5753e24aaa18f16306af4d0e02edb513549c3bc24e573147e4829b4e7abf2efd
+building-police-hut.glb             7975c1e9daf8ca5c5af8c8dcbec98850fd011ffd  CC-BY-4.0  17c9afe677068f9e7d0ee0f97bf8a661eeacecaa19fc31cd1c8278a46754735d
 building-repair-shop.glb            91315c775c63570b19370fce6be5e3f692ead085  CC-BY-4.0  73440b60c8845a1f70d4fc06f23a434c515c2c05d27d9f0248cedce536fc277c
 building-room-row-2.glb           e91d5320deab5dc0e6f78f62cd21daf1ae88488b  CC-BY-4.0  a48d3c1f80f38b59433651017776eb9f7b06f6e91f0aa09211b539ff609a7d96
 building-room-row.glb             e91d5320deab5dc0e6f78f62cd21daf1ae88488b  CC-BY-4.0  f13c2f376ada77824fcdc1a0f41dbb5e35824e79fda369c2d8e7110eef7936b0
@@ -94,8 +95,8 @@ crossing-street-seller.glb          8bd2155094002628902d2b094d4a20865ab7fa44  CC
 crossing-tyre-boy-light.glb         8bd2155094002628902d2b094d4a20865ab7fa44  CC-BY-4.0  0443995b93ca2f1e9229e74878c8bd24220a33fb8fa80bd4bed8a18c053d318b
 crossing-tyre-boy-small.png         8bd2155094002628902d2b094d4a20865ab7fa44  CC-BY-4.0  347d5d0cd134d0e80be511b11091b70fc2a33f06b0008e1def72698663648bd2
 crossing-tyre-boy.glb               8bd2155094002628902d2b094d4a20865ab7fa44  CC-BY-4.0  e4116be428c382e0fbc8863d1cb2b45d1d081c1600ba6b91d472b4fd528506f7
-driver-small.png                  821eddcc3a8422868689024de02146d9697cd50a  CC-BY-4.0  44030e6dd27a6e37f1fb2812f5bbbb48908dab8d8196f0faec7d472c3ce7c196
-driver.glb                        821eddcc3a8422868689024de02146d9697cd50a  CC-BY-4.0  de6a96a324ea0e76e41c05465d1184cbba05bc4960a189135e5d7da1a6f51757
+driver-small.png                    7975c1e9daf8ca5c5af8c8dcbec98850fd011ffd  CC-BY-4.0  56cd94dc46cf6af63633634302617ecae26a340127a2a179998622f88e4fe084
+driver.glb                          7975c1e9daf8ca5c5af8c8dcbec98850fd011ffd  CC-BY-4.0  292364d22e839245f05df3b1a896ea9cf4e17f445c77360a947930f931136903
 goat-light.glb                    7241a934e59ba2d324aed3f5b8ab702323e3f65f  CC-BY-4.0  1427f45d35ce7f5a463c8733bcbf1a08544e7370a72224eda4d5fba0f9ce2d60
 goat-small.png                      8bd2155094002628902d2b094d4a20865ab7fa44  CC-BY-4.0  d91eb34b368cf5632411c2f2a46ae1339e067db63528f54ba2e2be6f0e17c154
 goat.glb                          7241a934e59ba2d324aed3f5b8ab702323e3f65f  CC-BY-4.0  52d586f038252d2bfd539516c9bb680447290a735c7b59baefa7c934880d812b
@@ -144,7 +145,7 @@ prop-basket-peppers.glb             7241a934e59ba2d324aed3f5b8ab702323e3f65f  CC
 prop-basket-tomatoes-light.glb      7241a934e59ba2d324aed3f5b8ab702323e3f65f  CC-BY-4.0  ae15defb3afbbfc941459322ea298b46b9aa6f908fba5f86b87a3e3b098e91fe
 prop-basket-tomatoes.glb            7241a934e59ba2d324aed3f5b8ab702323e3f65f  CC-BY-4.0  81170784c80b817bbb9898711cc7c58c2a68d56c461c17eea38deaf103ddf5ce
 prop-bench-broken.glb               48fd9c6451d356fa7aa22665ac92fcbdc9e67f82  CC-BY-4.0  d63528625ffdd367c5c8e774c0f62afab0f3c03b60708dbb1f1e9fa89a7a4f4e
-prop-bench.glb                    821eddcc3a8422868689024de02146d9697cd50a  CC-BY-4.0  ce4728f4f0aa850654df55d2843cb5c2cd49ff71bdc1e42b38303bddc3d0b7ef
+prop-bench.glb                      7975c1e9daf8ca5c5af8c8dcbec98850fd011ffd  CC-BY-4.0  ce4728f4f0aa850654df55d2843cb5c2cd49ff71bdc1e42b38303bddc3d0b7ef
 prop-billboard.glb                  253200bc282a95a9c2d6e2fa94ac5508eccce33a  CC-BY-4.0  b6a6ffe9cd8429fc8cefef5d6b642094c045721348b520652d4bd471559bfdb5
 prop-black-umbrella.glb             8bd2155094002628902d2b094d4a20865ab7fa44  CC-BY-4.0  df34e524146391857cbed086faee31ef001f63e44eca6550f8143ca9c32a01d8
 prop-bottle-crates.glb              91315c775c63570b19370fce6be5e3f692ead085  CC-BY-4.0  28a69cb66693bd27de11195e3366b0646bd0815814771fdab4c9406e5609583b
