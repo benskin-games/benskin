@@ -8,6 +8,7 @@ use benskin::{
     adapters::MemoryStore,
     air_wave::AirWavePlugin,
     bench::RidePlugin,
+    beyond::BeyondPlugin,
     bike::{Bike, Fitted},
     bike_joined::BikeJoinedPlugin,
     bike_mirrors::BikeMirrorsPlugin,
@@ -49,6 +50,7 @@ use benskin::{
     theft::TheftPlugin,
     theft_view::TheftViewPlugin,
     town_view::TownViewPlugin,
+    travel,
     travel_view::TravelViewPlugin,
     view::ViewPlugin,
     walking::WalkingPlugin,
@@ -111,7 +113,7 @@ fn bench() -> Result<AppExit, Box<dyn std::error::Error>> {
             (BikeMotionPlugin, BikeJoinedPlugin),
             (BreakageViewPlugin, WaresViewPlugin),
             // One call takes 15 plugins at most.
-            (TownViewPlugin, WeedsPlugin, GrovesViewPlugin),
+            (TownViewPlugin, WeedsPlugin, GrovesViewPlugin, BeyondPlugin),
             PropsViewPlugin,
             PurseViewPlugin,
             RunawayViewPlugin,
@@ -193,6 +195,10 @@ fn bench() -> Result<AppExit, Box<dyn std::error::Error>> {
     if let Some(camera) = camera.filter(|_| has_picture) {
         let note = format!("seen from the camera {}", camera.name());
         app.world_mut().resource_mut::<Scene>().notes.push(note);
+    }
+    if let Some(region) = travel::asked_region() {
+        travel::start_on(&mut app, region);
+        app.world_mut().resource_mut::<Scene>().notes.push(format!("on the map {}", region.key()));
     }
     if let Some(hour) = daylight::asked_hour() {
         app.insert_resource(FirstHour(hour));
