@@ -144,6 +144,8 @@ impl Post {
             (BuildingKind::Terrace, 1) => Some(Self::new(Worker::GrillCook, -2.2, -0.6)),
             // In front of the wall, between the gate and the booth.
             (BuildingKind::Villa, 3) => Some(Self::new(Worker::NightGuard, 1.95, 6.55)),
+            // In front of the railings, beside the gate.
+            (BuildingKind::MinistryOffice, _) => Some(Self::new(Worker::NightGuard, 2.6, 11.3)),
             _ => None,
         }
     }
