@@ -2,10 +2,11 @@
 
 use std::process::ExitCode;
 
+use benskin_sim::day::Sleeps;
 use benskin_sim::{
     colleagues::Opinion,
     day::{
-        DayReport, Driver, Habit, Manners, Parks, Rider, SecondClient, Shortcuts, Sleeps, Trust,
+        DayReport, Driver, Habit, Manners, Parks, Rider, SecondClient, Shortcuts, Trust,
         average_net, average_net_in, average_net_in_a_row, play, play_in_a_row,
     },
     shop::{Item, Kit},

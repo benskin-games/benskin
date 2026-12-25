@@ -2,8 +2,10 @@
 
 use fastrand::Rng;
 
+mod night;
 mod parking;
 
+pub use night::Sleeps;
 use parking::{Away, Parking};
 pub use parking::{Habit, Parks};
 
@@ -27,7 +29,6 @@ use crate::{
 };
 
 mod average;
-mod night;
 mod others;
 mod rider;
 mod second;
@@ -35,7 +36,6 @@ mod shortcuts;
 mod strangers;
 
 pub use average::{average_net, average_net_in, average_net_in_a_row, play_in_a_row};
-pub use night::Sleeps;
 pub use others::Manners;
 use others::{Others, Search};
 pub use rider::Rider;
@@ -216,10 +216,10 @@ pub fn play_under(sky: &Sky, driver: impl Into<Driver>, tariffs: &Tariffs, seed:
     let mut strangers = Rng::with_seed(seed ^ STRANGER_SEED);
     let mut yards = Rng::with_seed(seed ^ YARDS_SEED);
     let mut waves = Rng::with_seed(seed ^ PAIR_SEED);
-    let works = tariffs.time.day - driver.sleeps.map_or(0, |sleeps| sleeps.way(tariffs));
     let mut elapsed = 0;
     let mut rides = 0;
 
+    let works = tariffs.time.day - driver.sleeps.map_or(0, |sleeps| sleeps.way(tariffs));
     loop {
         let weather = sky.at(elapsed);
         let sheltered = kit.has(Item::Umbrella);

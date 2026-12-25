@@ -1,5 +1,7 @@
 //! Rules of Benskin, free of any engine so thousands of days can run in a second.
 
+pub mod night;
+
 pub mod bandit;
 pub mod breakage;
 pub mod cars;
@@ -19,7 +21,6 @@ pub mod hurry;
 pub mod known;
 mod layout;
 pub mod map;
-pub mod night;
 pub mod on_foot;
 pub mod pair;
 pub mod parts;

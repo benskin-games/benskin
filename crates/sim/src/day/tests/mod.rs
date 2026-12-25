@@ -2,13 +2,14 @@ use super::*;
 use crate::{checkpoint::Response, comfort::Mood};
 
 mod money;
-mod nights;
 mod others;
 mod second;
 mod shortcuts;
 mod strangers;
 mod theft;
 mod weather;
+
+mod nights;
 
 /// Everyone who does the same at each check.
 const REFLEXES: [Rider; 4] =
