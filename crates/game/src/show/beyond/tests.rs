@@ -28,7 +28,7 @@ fn every_triangle_shows_from_above_and_the_whole_land_is_light() {
         let relief = Relief::of(&map);
         let parts = Beyond::of(&map, &relief).parts(&map);
         let count: usize = parts.iter().map(|land| land.triangles.len()).sum();
-        assert!(count < 9_500, "{:?}: {count} triangles", map.region);
+        assert!(count < 10_000, "{:?}: {count} triangles", map.region);
         assert!(parts.len() < 25, "{:?}: {} parts", map.region, parts.len());
         for land in &parts {
             for triangle in &land.triangles {

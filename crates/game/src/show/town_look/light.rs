@@ -2,7 +2,7 @@
 
 use benskin_sim::{
     clutter::Clutter,
-    map::{BuildingKind, ObjectKind},
+    map::{BuildingKind, ObjectKind, VehicleKind},
     quality::Level,
 };
 use bevy::prelude::*;
@@ -122,11 +122,19 @@ impl Look {
     }
 
     pub(crate) fn reach(self, level: Level) -> Reach {
+        use VehicleKind::{Bus, DumpTruck, Tanker, Truck};
+
+        if matches!(self, Self::Vehicle(Truck | DumpTruck | Tanker | Bus)) && level.is_light() {
+            // Its plain model has up to 9,000 triangles. Beside a market or a row of shops, that is too
+            // much for a light level. Only somebody on foot comes this near.
+            let (whole, middle) = if level == Level::Least { (3.0, 30.0) } else { (3.5, 40.0) };
+            return Reach { whole, middle };
+        }
         if matches!(self, Self::Vehicle(_)) {
             // Beside the player, the corners of the light copy show even in a small picture.
             return match level {
-                Level::Least => Reach { whole: 8.0, middle: 30.0 },
-                Level::Light => Reach { whole: 10.0, middle: 40.0 },
+                Level::Least => Reach { whole: 6.0, middle: 30.0 },
+                Level::Light => Reach { whole: 7.0, middle: 40.0 },
                 Level::Medium => Reach { whole: 25.0, middle: 110.0 },
                 Level::Strong => Reach { whole: 60.0, middle: 250.0 },
                 Level::Full => Reach { whole: 120.0, middle: 500.0 },

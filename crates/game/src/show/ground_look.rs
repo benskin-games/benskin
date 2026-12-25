@@ -4,7 +4,6 @@
 use benskin_sim::{
     map::{Area, Map},
     relief::{Cover, Relief, Surface},
-    verge::Verge,
 };
 use bevy::{
     asset::RenderAssetUsages,
@@ -23,7 +22,7 @@ use crate::{
 
 mod meadow;
 
-use meadow::{Banks, WILD};
+use meadow::Grass;
 
 /// The cover is made in squares of this many metres, because a small part of the map answers
 /// faster than all of it.
@@ -146,13 +145,12 @@ fn cover(relief: &Relief, map: &Map) -> (Image, Vec2, Vec2) {
     let from = low.unwrap_or_default().floor() - 1.0;
     let size = high.unwrap_or_default().ceil() - from + 2.0;
     let (width, height) = (size.x as usize, size.y as usize);
-    let (verge, banks) = (Verge::of(map), Banks::of(map));
+    let grass = Grass::of(map);
     let tops: Vec<usize> = (0..height).step_by(SQUARE).collect();
     let rows = work::on_all_cores(&tops, |&top| {
         let texels = width * (height - top).min(SQUARE);
         // Beyond the ground is a meadow, up to the horizon: the last texels go on there.
-        let mut data = texel(WILD).repeat(texels);
-        let mut lanes = lane(WILD, meadow::THICK).repeat(texels);
+        let (mut data, mut lanes) = meadow::wild(texels);
         for left in (0..width).step_by(SQUARE) {
             let (right, bottom) = ((left + SQUARE).min(width), (top + SQUARE).min(height));
             let place = |x: usize, z: usize| (from.x + x as f32, from.y + z as f32);
@@ -160,8 +158,7 @@ fn cover(relief: &Relief, map: &Map) -> (Image, Vec2, Vec2) {
             if !map.ground.iter().any(|ground| ground.grown(1.0).overlaps(&area)) {
                 continue;
             }
-            let (near, verge, banks) =
-                (relief.within(&area), verge.within(&area), banks.near(&area));
+            let (near, grass) = (relief.within(&area), grass.within(&area));
             for row in top..bottom {
                 for column in left..right {
                     let (x, z) = place(column, row);
@@ -169,10 +166,9 @@ fn cover(relief: &Relief, map: &Map) -> (Image, Vec2, Vec2) {
                         continue;
                     }
                     let at = ((row - top) * width + column) * 4;
-                    let grass = banks.grass(Vec2::new(x, z), verge.grass(x, z));
                     let cover = near.cover(x, z);
                     data[at..at + 4].copy_from_slice(&texel(cover));
-                    lanes[at..at + 4].copy_from_slice(&lane(cover, grass));
+                    lanes[at..at + 4].copy_from_slice(&lane(cover, grass.at(x, z)));
                 }
             }
         }
@@ -335,7 +331,7 @@ mod tests {
     #[test]
     fn the_cover_has_a_texel_for_each_metre_of_the_map() {
         let (shape, town) = (Shape::default().0, Town::default().0);
-        let verge = Verge::of(&town);
+        let verge = benskin_sim::verge::Verge::of(&town);
         let start = std::time::Instant::now();
         let (image, from, size) = cover(&shape, &town);
         let lanes = (size.x * size.y) as usize * 4;
