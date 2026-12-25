@@ -1,0 +1,62 @@
+<!doctype html>
+<html lang="en">
+  <head>
+    <meta charset="utf-8" />
+    <meta name="viewport" content="width=device-width, initial-scale=1" />
+    <!-- The name is not cleared yet (#10), so search engines must not list this page. -->
+    <meta name="robots" content="noindex, nofollow" />
+    <title>Benskin: télécharger, download</title>
+    <style>
+      body { max-width: 40rem; margin: 0 auto; padding: 1.5rem; background: #9ec7e0; color: #10222e; font: 1rem/1.6 system-ui, sans-serif; }
+      h1, h2 { line-height: 1.25; }
+      ul { padding: 0; list-style: none; }
+      li { margin: .75rem 0; }
+      li a { display: block; padding: .75rem 1rem; border-radius: .5rem; background: #10222e; color: #fff; font-weight: 600; }
+      a { color: inherit; }
+    </style>
+  </head>
+  <body>
+    <main>
+      <h1>Benskin</h1>
+      <p lang="fr">Un jeu de moto-taxi gratuit, encore en test. Il s’installe sur un ordinateur et ne se joue plus dans le navigateur.</p>
+      <p>A free moto-taxi game, still a test version. It runs on a computer, and no longer in the browser.</p>
+      <h2><span lang="fr">Télécharger</span> · Download</h2>
+      <!-- Without the script, or when GitHub does not answer, each link opens the list of all versions. -->
+      <ul>
+        <li><a href="https://github.com/benskin-games/benskin/releases" data-file="BenskinGames.Benskin-win-Setup.exe">Windows</a></li>
+        <li><a href="https://github.com/benskin-games/benskin/releases" data-file="BenskinGames.Benskin.AppImage">Linux (AppImage)</a></li>
+      </ul>
+      <p id="version" hidden></p>
+      <p lang="fr">La version Linux demande Ubuntu 26.04 ou plus récent.</p>
+      <p>The Linux version needs Ubuntu 26.04 or newer.</p>
+      <p lang="fr">Il n’y a pas encore de version pour Mac, Android ou iPhone.</p>
+      <p>There is no version for Mac, Android or iPhone yet.</p>
+      <p><a href="privacy.html"><span lang="fr">Confidentialité</span> · Privacy</a></p>
+    </main>
+    <script>
+      // The daily versions are pre-releases, which GitHub's address for the latest release leaves out.
+      const RELEASES = "https://api.github.com/repos/benskin-games/benskin/releases?per_page=10";
+      const links = [...document.querySelectorAll("[data-file]")];
+
+      function fileOf(release, link) {
+        return release.assets.find((asset) => asset.name === link.dataset.file);
+      }
+
+      fetch(RELEASES)
+        .then((answer) => (answer.ok ? answer.json() : []))
+        .then((releases) => {
+          const release = releases.find((release) => links.every((link) => fileOf(release, link)));
+          if (!release) return;
+          for (const link of links) {
+            const file = fileOf(release, link);
+            link.href = file.browser_download_url;
+            link.textContent += `, ${Math.round(file.size / 1_000_000)} MB`;
+          }
+          const version = document.getElementById("version");
+          version.textContent = `Version ${release.tag_name.replace("v", "")} · ${release.published_at.slice(0, 10)}`;
+          version.hidden = false;
+        })
+        .catch(() => {});
+    </script>
+  </body>
+</html>

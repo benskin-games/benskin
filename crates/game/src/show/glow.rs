@@ -10,7 +10,12 @@ use bevy::{
     transform::TransformSystems,
 };
 
-use crate::{daylight::STREET_LAMP, mirror::Eye};
+use crate::{
+    bike_mirrors::LooksBack,
+    daylight::STREET_LAMP,
+    mirror::{Eye, only_behind},
+    travel::Stays,
+};
 
 mod shapes;
 
@@ -23,6 +28,9 @@ const WIDER_FROM: f32 = 70.0;
 /// How far in front of the glass a glow is drawn, in metres. Any further, and it would show in front
 /// of the roof or the parasol that hides its lamp.
 const BEFORE_THE_GLASS: f32 = 0.12;
+/// The same for a street lamp, in metres: in front of its whole head, or half of the head would lie in
+/// the glow and the other half would look dark. No roof hides a street lamp.
+const BEFORE_THE_HEAD: f32 = 0.45;
 /// Fainter than this, a glow is not drawn.
 const TOO_FAINT: f32 = 0.01;
 /// Up to the first distance the glass of a lamp shows as a surface, and from the second one on as a
@@ -101,13 +109,19 @@ impl Plugin for GlowPlugin {
     fn build(&self, app: &mut App) {
         // After everything has its place for this frame, or a glow would trail behind its lamp.
         app.add_systems(Startup, prepare)
-            .add_systems(PostUpdate, draw.after(TransformSystems::Propagate));
+            .add_systems(PostUpdate, (draw, draw_behind).after(TransformSystems::Propagate));
     }
 }
 
 /// The one mesh that shows every glow.
 #[derive(Component)]
+#[require(Stays)]
 struct Drawn;
+
+/// The same for the mirrors of the bike: a glow faces the camera that sees it.
+#[derive(Component)]
+#[require(Stays)]
+struct DrawnBehind;
 
 fn prepare(
     mut commands: Commands,
@@ -123,16 +137,19 @@ fn prepare(
         cull_mode: None,
         ..default()
     };
-    commands.spawn((
-        Name::new("Glows"),
-        Drawn,
-        // A mesh with nothing in it makes the engine warn, so a hidden square waits for the first glow.
-        Mesh3d(meshes.add(Rectangle::default())),
-        MeshMaterial3d(materials.add(material)),
-        NotShadowCaster,
-        NoFrustumCulling,
-        Visibility::Hidden,
-    ));
+    let material = materials.add(material);
+    let mut look = || {
+        (
+            // A mesh with nothing in it makes the engine warn, so a hidden square waits for the first glow.
+            Mesh3d(meshes.add(Rectangle::default())),
+            MeshMaterial3d(material.clone()),
+            NotShadowCaster,
+            NoFrustumCulling,
+            Visibility::Hidden,
+        )
+    };
+    commands.spawn((Name::new("Glows"), Drawn, look()));
+    commands.spawn((Name::new("Glows behind"), DrawnBehind, look(), only_behind()));
 }
 
 /// How the camera sees a glow.
@@ -171,7 +188,11 @@ fn seen(glow: &Glow, place: &GlobalTransform, camera: &Transform) -> Option<Spot
         return None;
     }
     let half = glow.radius * (1.0 + away / WIDER_FROM);
-    let forward = BEFORE_THE_GLASS.min(away / 2.0);
+    let before = match glow.surface {
+        Surface::Itself => BEFORE_THE_HEAD,
+        _ => BEFORE_THE_GLASS,
+    };
+    let forward = before.min(away / 2.0);
     let at = place.translation() + to_camera / away * forward;
     let (point, halo) = (strength * turned * (1.0 - near), strength * turned * near);
     Some(Spot { at, half, point, halo, glass })
@@ -200,16 +221,43 @@ fn add(shapes: &mut Shapes, glow: &Glow, place: &GlobalTransform, camera: &Trans
     }
 }
 
+type Glows<'w, 's> =
+    Query<'w, 's, (&'static Glow, &'static GlobalTransform, &'static InheritedVisibility)>;
+
 fn draw(
     camera: Single<&Transform, Eye>,
-    glows: Query<(&Glow, &GlobalTransform, &InheritedVisibility)>,
+    glows: Glows,
     mut meshes: ResMut<Assets<Mesh>>,
     drawn: Single<(&Mesh3d, &mut Visibility), With<Drawn>>,
 ) {
-    let (mesh, mut visibility) = drawn.into_inner();
+    let (mesh, visibility) = drawn.into_inner();
+    show(&camera, &glows, &mut meshes, mesh, visibility);
+}
+
+fn draw_behind(
+    camera: Single<(&Transform, &Camera), With<LooksBack>>,
+    glows: Glows,
+    mut meshes: ResMut<Assets<Mesh>>,
+    drawn: Single<(&Mesh3d, &mut Visibility), With<DrawnBehind>>,
+) {
+    let (place, camera) = *camera;
+    if camera.is_active {
+        let (mesh, visibility) = drawn.into_inner();
+        show(place, &glows, &mut meshes, mesh, visibility);
+    }
+}
+
+/// Writes the glows that this camera sees into its mesh.
+fn show(
+    camera: &Transform,
+    glows: &Glows,
+    meshes: &mut Assets<Mesh>,
+    mesh: &Mesh3d,
+    mut visibility: Mut<Visibility>,
+) {
     let shown = glows.iter().filter(|(.., visibility)| visibility.get());
     let mut shapes = Shapes::default();
-    shown.for_each(|(glow, place, _)| add(&mut shapes, glow, place, &camera));
+    shown.for_each(|(glow, place, _)| add(&mut shapes, glow, place, camera));
     if shapes.is_empty() {
         visibility.set_if_neq(Visibility::Hidden);
         return;

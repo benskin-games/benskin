@@ -32,7 +32,7 @@ grill-cook.glb                       507f6dea86fd6a1aae857f26f735a875ee32c892  5
 grill-cook-green.png                 507f6dea86fd6a1aae857f26f735a875ee32c892  57eb260f8bfb7b568b41a400c2c23a234c163d325ddf6b1dd151e86ca80bf378
 grill-cook-white.png                 507f6dea86fd6a1aae857f26f735a875ee32c892  c886b31bbeb5ce0d82afa0ef68b457f452f78dc1be84113579418c8422306237
 handcart.glb                         91315c775c63570b19370fce6be5e3f692ead085  8ef4d3ded7777dd5cd090924b66ad0a490182f5566a8dbbf27ff2f7ea2bcf02d
-handcart-pusher.glb                  507f6dea86fd6a1aae857f26f735a875ee32c892  0d650da62d63391a80aaf61bda25a1fa809acbb0697620a34fa3e0f66c64ff40
+handcart-pusher.glb                  507f6dea86fd6a1aae857f26f735a875ee32c892  84350d36a4193ffdcf01b141a4912a57b721031ba4020beaef56b9e0e7f228bd
 hen.glb                              8bd2155094002628902d2b094d4a20865ab7fa44  a6b981d1761da087a3240e61278df9d5ccbc367dbe6e877372d149bdb5c8279a
 mechanic.glb                         507f6dea86fd6a1aae857f26f735a875ee32c892  7b3fc523474ec2c0bc3d9d5feee3f11ae230e51d9f016b1049e1332eb61b0178
 night-guard.glb                      507f6dea86fd6a1aae857f26f735a875ee32c892  9f91ba7e0158398b744390c3b9fe961ec192c9a33fbeef2a1055f6a9f4e17e1b
@@ -40,9 +40,9 @@ night-guard-navy.png                 507f6dea86fd6a1aae857f26f735a875ee32c892  8
 night-guard-olive.png                507f6dea86fd6a1aae857f26f735a875ee32c892  55823c07c4c59d32696470bc4829471770d1d684d66ce3b5828a3a823e00e4bd
 passenger-businesswoman.glb          8bd2155094002628902d2b094d4a20865ab7fa44  aaad0e3b3d08c7693ff7f9dd0c7a3d63848b790050e13c28b632fe759925788a
 passenger-goat-owner.glb             507f6dea86fd6a1aae857f26f735a875ee32c892  c7cefbee7f6cc971d6bc6888917961bab04df48b25a58ee6d8c04c9a1f6edcbc
-passenger-grandfather.glb            507f6dea86fd6a1aae857f26f735a875ee32c892  f57f4a19befa0cade550a9236c43f933468f8c72b8655c7abe829ca2d3f5c28c
+passenger-grandfather.glb            507f6dea86fd6a1aae857f26f735a875ee32c892  3a397a21f5ae8fcaeb91b87c521a37462d69778d5ce5b68392225c7f1218d0b6
 passenger-groom.glb                  507f6dea86fd6a1aae857f26f735a875ee32c892  c91697370da1e122e77a509fc77cb60e0194f04419073415406866a6b67a1853
-passenger-late-student.glb           507f6dea86fd6a1aae857f26f735a875ee32c892  0b5fec218d7e1ed5028be73829678f83e2c62b3bb87a5ecc3d6a26af9f6e81fb
+passenger-late-student.glb           507f6dea86fd6a1aae857f26f735a875ee32c892  7f009daf4bf9edc36dcdbad7b415332efc61e7cb6ef889440acc51b3eca21199
 passenger-market-trader.glb          8bd2155094002628902d2b094d4a20865ab7fa44  e5e5d8f8bbcc9efe4cbc2ed874959a30cfbe9317bd357fc3186a86dec91cf269
 prop-bus.glb                         b95d50f08d46058fa680137fbfbda8ef8bfca30e  e5c7065d021034239f8acfd40f991f2833797e1df28cf3728e6d2f10271dace1
 prop-car.glb                         b3c83dc26e312979e00387294f0dffb6228f9af2  8a4002caeb4c2d5dc8678d37016ae06c326cb4b3d8e3778c1d11e40469ab3375
@@ -94,7 +94,7 @@ stall-owner.glb                      7241a934e59ba2d324aed3f5b8ab702323e3f65f  e
 stall-owner-clay.png                 7241a934e59ba2d324aed3f5b8ab702323e3f65f  485bc8c73cde87f9ae5be6e58f77ac72d0193bf11689664f47175bcabb1ae67d
 stall-owner-indigo.png               7241a934e59ba2d324aed3f5b8ab702323e3f65f  5f90c1bf46358fd60fc52581a249f43d37e6dc57b5fc1c764863c4971bca55a3
 stall-owner-sunday.png               7241a934e59ba2d324aed3f5b8ab702323e3f65f  78dbcba54d15a4a67b184466c849af02c14b8fb682bdc45fad9e56e6e2a896df
-uniform-corrupt.glb                  507f6dea86fd6a1aae857f26f735a875ee32c892  809848a567de59d09b81407a30f4c2388588245170706140a5e893263baf7130
+uniform-corrupt.glb                  507f6dea86fd6a1aae857f26f735a875ee32c892  0c18777140b66a677c59f4e673d2e4b5a7b69f396940da94933c8fe5f9cdb851
 uniform-corrupt-gendarme.png         507f6dea86fd6a1aae857f26f735a875ee32c892  66a60573326dfeab1033dc6a6d13f000f7dc5786bb788453c1cc9ec9a12605e1
 uniform-corrupt-intervention.png     507f6dea86fd6a1aae857f26f735a875ee32c892  11ab2ab245628297420c6d955c63ca8c1b8bdd632afe33f2032bf39e0fa55bda
 uniform-corrupt-municipal.png        507f6dea86fd6a1aae857f26f735a875ee32c892  a04e0eb5914ff262a32f4567316f631fae354c36d75cbcda37dc79a59ac23198
