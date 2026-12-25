@@ -116,9 +116,9 @@ crossing-tyre-boy-small.png         355089337c96c1f83794cb3e0f861b71f58f7668  CC
 crossing-tyre-boy.glb               355089337c96c1f83794cb3e0f861b71f58f7668  CC-BY-4.0  d8bbabaee5ce76af3d687bb822462b3fb07bca616cb0426800a8339411596417
 driver-small.png                    507f6dea86fd6a1aae857f26f735a875ee32c892  CC-BY-4.0  56cd94dc46cf6af63633634302617ecae26a340127a2a179998622f88e4fe084
 driver.glb                          507f6dea86fd6a1aae857f26f735a875ee32c892  CC-BY-4.0  e2c9da1c0d0182e93470833dc088b8f1db2e0853cf6b77025dfa03b057f1eedd
-goat-light.glb                      355089337c96c1f83794cb3e0f861b71f58f7668  CC-BY-4.0  e52cc3b2acb3d7f1da54f2638e0c195b738d6c0e4c89914965dd7750441cf432
-goat-small.png                      355089337c96c1f83794cb3e0f861b71f58f7668  CC-BY-4.0  2eea0f157511cca5be351b9fb612172430ec6606ad4b2c010dcf3984952ada22
-goat.glb                            355089337c96c1f83794cb3e0f861b71f58f7668  CC-BY-4.0  0be5ad7acef3ce27c559b5dfa28ccbc3a6a3764a55ab80d2709139605c66d8d8
+goat-light.glb                      ec396b342503f154e201562e369e83acc7618eb7  CC-BY-4.0  a17a3b5b457ba49c225c605baddebf4a7eab3fd63f0267c58cad0d49a11c4d06
+goat-small.png                      ec396b342503f154e201562e369e83acc7618eb7  CC-BY-4.0  2eea0f157511cca5be351b9fb612172430ec6606ad4b2c010dcf3984952ada22
+goat.glb                            ec396b342503f154e201562e369e83acc7618eb7  CC-BY-4.0  bfb57206a9deee68c6eff3f054d65531b6418bc891209b73f9537dc492d5d7d8
 grill-cook-green-small.png          355089337c96c1f83794cb3e0f861b71f58f7668  CC-BY-4.0  a6d7b3dded7bbe030927acad6cd73b0cfc80d7bca5cbdb941994a597c28a21d2
 grill-cook-light.glb                355089337c96c1f83794cb3e0f861b71f58f7668  CC-BY-4.0  3396fd4bbb785a3c01d6a9d9e7be0824ab755bda85e3c644c7ea6cab133214bd
 grill-cook-small.png                355089337c96c1f83794cb3e0f861b71f58f7668  CC-BY-4.0  e03d89af5c637321ec594599872053d6c3f5f0d85e82266291af580d7360d906
