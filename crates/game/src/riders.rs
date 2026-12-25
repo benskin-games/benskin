@@ -108,7 +108,6 @@ pub struct Touched {
 
 /// Someone else on a moto-taxi.
 #[derive(Component)]
-#[require(HeadlampSwitch)]
 pub struct OtherRider {
     rider: Rider,
     choice: Choice,
@@ -121,6 +120,16 @@ pub struct OtherRider {
     crossings: u32,
     /// Whether the client that this rider stopped for already left the side of the street.
     boarded: bool,
+}
+
+/// Which bike someone rides, who sits on it, and what it carries. It never changes.
+#[derive(Component, Debug, Clone, Copy, PartialEq, Eq)]
+#[require(HeadlampSwitch)]
+pub struct TaxiLook {
+    /// Decides the rider and the colour of the bike.
+    pub number: u32,
+    /// What it carries.
+    pub manner: Manner,
 }
 
 impl OtherRider {
@@ -240,9 +249,10 @@ fn moto_taxi(shape: &Shape, rider: OtherRider, z: f32) -> impl Bundle {
     let place = rider.start(shape, z);
     let velocity = LinearVelocity(bike::heading(&place) * rider.choice.speed);
     let collider = collider(rider.manner());
+    let look = TaxiLook { number: rider.number, manner: rider.manner() };
     (
         Name::new("Other rider"),
-        rider,
+        (rider, look),
         Asked::default(),
         bike::motorbike(place, collider),
         velocity,
