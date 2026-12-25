@@ -7,6 +7,13 @@ macro_rules! light_copies {
 
 /// The light copy shows the texture of the whole model.
 const LIGHT_COPIES: &[(&str, &str)] = light_copies![
+    "building-market-shed-2"
+    "building-stadium-gate"
+    "building-stadium-roof"
+    "building-stadium-stand"
+    "building-stadium-terrace"
+    "building-stadium-wall"
+    "building-stadium-wall-2"
     "building-stall-cloth"
     "building-stall-food"
     "prop-barrier"
@@ -32,6 +39,7 @@ const LIGHT_COPIES: &[(&str, &str)] = light_copies![
     "prop-crate-oranges"
     "prop-crate-tomatoes"
     "prop-drum"
+    "prop-floodlight"
     "prop-food-beignet-fire"
     "prop-food-beignet-stool"
     "prop-food-braise"
@@ -41,6 +49,7 @@ const LIGHT_COPIES: &[(&str, &str)] = light_copies![
     "prop-food-soya"
     "prop-food-water"
     "prop-fuel-bottles"
+    "prop-goal"
     "prop-goods-avocados"
     "prop-goods-charcoal"
     "prop-goods-fish"

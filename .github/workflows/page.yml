@@ -1,0 +1,37 @@
+name: page
+
+# The public page offers the downloads. It finds the newest release by itself, so only a change of the
+# page needs a run.
+on:
+  push:
+    branches: [main]
+    paths:
+      - "site/**"
+      - .github/workflows/page.yml
+  workflow_dispatch:
+
+permissions:
+  contents: read
+
+concurrency: page
+
+jobs:
+  page:
+    if: github.ref == 'refs/heads/main'
+    runs-on: ubuntu-latest
+    permissions:
+      contents: read
+      pages: write
+      id-token: write
+    environment:
+      name: github-pages
+      url: ${{ steps.deploy.outputs.page_url }}
+    steps:
+      - uses: actions/checkout@v7
+        with:
+          persist-credentials: false
+      - uses: actions/upload-pages-artifact@v5
+        with:
+          path: site
+      - id: deploy
+        uses: actions/deploy-pages@v5

@@ -4,7 +4,8 @@
 //! Places are `x`, `z` on the ground, in metres. Times are in seconds and speeds in metres per
 //! second.
 //!
-//! An animal stands, strolls to another place of its own ground, and runs there when a bike comes.
+//! An animal stands, strolls to another place of its own ground, and runs there when a bike comes. A cat or
+//! a bird also runs from the driver on foot.
 //! Nobody ever rides over it. So nothing here costs money, slows a bike or hurts anyone, and a slow
 //! device can leave them all out.
 

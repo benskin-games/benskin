@@ -110,7 +110,14 @@ impl Look {
                 | BuildingKind::MarketHall
                 | BuildingKind::StationGate
                 | BuildingKind::WaterTower
-                | BuildingKind::ChiefHall,
+                | BuildingKind::ChiefHall
+                | BuildingKind::StadiumStand
+                | BuildingKind::StadiumTerrace
+                | BuildingKind::StadiumGate
+                | BuildingKind::StadiumWall
+                | BuildingKind::Floodlight
+                | BuildingKind::Goal
+                | BuildingKind::MarketShed,
                 _,
             ) => &[],
         }
@@ -122,7 +129,7 @@ impl Look {
             BuildingKind::House => 5,
             BuildingKind::Goods => 7,
             BuildingKind::Villa | BuildingKind::Shop | BuildingKind::Display => 4,
-            BuildingKind::TwoStorey | BuildingKind::Unfinished => 3,
+            BuildingKind::TwoStorey | BuildingKind::Unfinished | BuildingKind::StadiumWall => 3,
             BuildingKind::Rooms | BuildingKind::TradingHouse | BuildingKind::StiltHouse => 2,
             BuildingKind::Terrace | BuildingKind::Stall => 2,
             _ => 1,

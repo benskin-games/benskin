@@ -10,6 +10,7 @@ use bevy::prelude::*;
 use crate::{
     bike::{self, Bike, Driven, Motorbike},
     ground::{Ground, Yards},
+    noise::Clash,
     parts::Smashed,
     props::{BENCH_SIZE, Bench},
     wares::Ware,
@@ -68,6 +69,7 @@ pub struct BreakagePlugin;
 impl Plugin for BreakagePlugin {
     fn build(&self, app: &mut App) {
         app.add_message::<Smashed>()
+            .add_message::<Clash>()
             .add_observer(hit_a_bench)
             .add_observer(let_pieces_touch_the_ground)
             .add_systems(FixedUpdate, (rest, clear_the_oldest).chain());
@@ -99,7 +101,7 @@ fn hit_a_bench(
     mut commands: Commands,
     time: Res<Time>,
     mut benches: Query<Hittable, With<Bench>>,
-    mut smashed: MessageWriter<Smashed>,
+    (mut smashed, mut clashes): (MessageWriter<Smashed>, MessageWriter<Clash>),
     mut bikes: Query<Hitting, (With<Motorbike>, Without<Bench>)>,
 ) {
     let (one, other) = (hit.collider1, hit.collider2);
@@ -111,6 +113,8 @@ fn hit_a_bench(
     let closing = closing_speed(place, BENCH_SIZE.xz() / 2.0, bike.translation, came);
     if is_player {
         smashed.write(Smashed { obstacle: Obstacle::Wood, closing });
+    } else {
+        clashes.write(Clash::into_wood(bike.translation, closing));
     }
     let damage = wood_damage(closing);
     let next = match (damage, *condition) {

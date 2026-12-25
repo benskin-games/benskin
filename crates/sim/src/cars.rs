@@ -34,6 +34,8 @@ const GAINS: f32 = 1.5;
 const PLANNED_BRAKING: f32 = 4.0;
 /// The hardest a car brakes, for something that comes from the side.
 const HARDEST_BRAKING: f32 = 9.0;
+/// Share of their speed at which drivers pass when they just heard a crash.
+const AFTER_A_CRASH: f32 = 0.5;
 /// Room left between a car and what it waits for.
 const WAITS_AT: f32 = 2.0;
 
@@ -218,19 +220,26 @@ pub fn gives_way(before: f32, others: impl IntoIterator<Item = Crosses>) -> Opti
 pub struct Driver {
     speed: f32,
     waited: f32,
+    /// How long a crash near the road still makes them careful.
+    careful: f32,
 }
 
 impl Driver {
     /// A driver on the way, on a road of this quality.
     #[must_use]
     pub fn on_the_way(quality: f32) -> Self {
-        Self { speed: pace(quality), waited: 0.0 }
+        Self { speed: pace(quality), ..Self::default() }
     }
 
     /// How fast the car goes.
     #[must_use]
     pub fn speed(&self) -> f32 {
         self.speed
+    }
+
+    /// Tells the driver about a crash that they heard. They go slower for so many `seconds`.
+    pub fn hears(&mut self, seconds: f32) {
+        self.careful = self.careful.max(seconds);
     }
 
     /// Drives for some `seconds` on a road of this `quality`, and returns the new speed. `grip` is
@@ -242,7 +251,9 @@ impl Driver {
         in_front: impl IntoIterator<Item = InFront>,
         seconds: f32,
     ) -> f32 {
-        let likes = pace(quality) * slip::careful_pace(grip);
+        self.careful = (self.careful - seconds).max(0.0);
+        let calm = if self.careful > 0.0 { AFTER_A_CRASH } else { 1.0 };
+        let likes = pace(quality) * slip::careful_pace(grip) * calm;
         let wanted = in_front.into_iter().map(|it| it.allows(grip)).fold(likes, f32::min);
         let least = (self.speed - HARDEST_BRAKING * grip * seconds).max(0.0);
         self.speed = wanted.clamp(least, self.speed + GAINS * grip * seconds);
