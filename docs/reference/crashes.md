@@ -55,6 +55,11 @@ Nobody falls under a bike slower than 8 m/s (29 km/h): everyone steps aside in t
 
 Someone who falls takes 0.8 m/s from the bike, and its handlebars shake. It costs no money.
 
+## The shock wave
+
+A hit that makes the bike fall sends a low ridge of dust over the ground, away from the hit, for 0.5 s. It runs 2.2 m
+after the softest fall and 5.5 m after a hit that takes 14 m/s. Wet ground gives a fainter one. It pushes nothing.
+
 ## After a fall
 
 | Seconds after the hit | What happens |
@@ -84,4 +89,5 @@ seat. Nobody bleeds or has a wound. During this time nobody gets on the bike, an
 | `show/rocks.rs` | Rocks cars, trees, zebus and handcarts |
 | `wares.rs` | Says how heavy each part of a stall is |
 | `show/tumble.rs` | Bends the bones of whoever falls |
+| `show/puffs/wave.rs` | Shows the shock wave |
 | `show/view/jolt.rs` | Shakes the camera |

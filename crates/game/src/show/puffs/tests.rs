@@ -112,7 +112,7 @@ fn a_puff_is_a_square_that_faces_the_camera() {
     let camera = Transform::from_xyz(0.0, 4.0, 8.0).looking_at(Vec3::Y, Vec3::Y);
     let mut puffs = puffs(PUFFS);
     puffs.splash(Vec3::ZERO);
-    let mesh = mesh_of(&puffs.alive, &camera, Vec3::ONE);
+    let mesh = mesh_of(&puffs.alive, &[], |_| 0.0, &camera, Vec3::ONE);
     assert_eq!(mesh.indices().unwrap().len(), 6);
     let corners = mesh.attribute(Mesh::ATTRIBUTE_POSITION).unwrap().as_float3().unwrap();
     for corner in corners {
