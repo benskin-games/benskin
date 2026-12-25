@@ -2,7 +2,13 @@
 
 use avian3d::prelude::*;
 use benskin_sim::{
-    contact::Wobble, crash::Obstacle, pair, riding::Handling, shop::Kit, slip, weather::Weather,
+    contact::Wobble,
+    crash::Obstacle,
+    pair,
+    riding::{Handling, RUBS},
+    shop::Kit,
+    slip,
+    weather::Weather,
 };
 use bevy::prelude::*;
 
@@ -14,7 +20,9 @@ use crate::{
     headlamp::HeadlampSwitch,
     knock::Knocked,
     parts::{Damage, Obstructs},
+    power::PLAYER_LAYER,
     theft::Lent,
+    turbo::Turbo,
     weather::Day,
 };
 
@@ -31,9 +39,6 @@ const MAX_PITCH: f32 = 0.35;
 /// A bike this far under the ground fell through it, in metres. Beside the road, the triangles of
 /// the ground are up to half as far from its rule.
 const FELL_THROUGH: f32 = 0.6;
-
-/// How hard dry ground rubs on a bike: as hard as on anything else.
-const RUBS: f32 = 0.5;
 
 /// Size of the grey-box bike, in metres.
 pub const SIZE: Vec3 = Vec3::new(0.6, 1.0, 1.9);
@@ -112,6 +117,7 @@ impl Plugin for BikePlugin {
     fn build(&self, app: &mut App) {
         app.init_resource::<Controls>()
             .init_resource::<Feel>()
+            .init_resource::<Turbo>()
             .add_systems(Startup, spawn.in_set(crate::Builds::Bike))
             .add_systems(FixedUpdate, (climb_back, drive, pitch).chain());
     }
@@ -148,7 +154,10 @@ pub(crate) fn motorbike(place: Transform, collider: Collider) -> impl Bundle {
 }
 
 fn spawn(mut commands: Commands, shape: Res<Shape>) {
-    commands.spawn((Name::new("Bike"), Bike, motorbike(standing(&shape, 0.0, 0.0), collider())));
+    // Beside the usual layer, the one that the low wires of the lanes are in the way of.
+    let layers = CollisionLayers::new(LayerMask::DEFAULT | PLAYER_LAYER, LayerMask::ALL);
+    let bike = motorbike(standing(&shape, 0.0, 0.0), collider());
+    commands.spawn((Name::new("Bike"), Bike, bike, layers));
 }
 
 /// Turns something that looks towards `-z` to this direction, seen from above.
@@ -212,7 +221,7 @@ fn climb_back(
 }
 
 pub(crate) fn drive(
-    (controls, feel, day): (Res<Controls>, Res<Feel>, Res<Day>),
+    (controls, feel, turbo, day): (Res<Controls>, Res<Feel>, Res<Turbo>, Res<Day>),
     time: Res<Time>,
     // Nobody drives a bike that was just hit.
     mut bikes: Query<Ridden, (WithPhysics, Without<Knocked>)>,
@@ -248,8 +257,9 @@ pub(crate) fn drive(
         friction.set_if_neq(rubbing(grip));
         let ride = match asked {
             Some(_) => Handling::OTHERS,
-            None => feel
-                .with(fitted.copied().unwrap_or_default(), day.weather())
+            // The turbo comes first, so a bad engine weakens it too.
+            None => turbo
+                .push(feel.with(fitted.copied().unwrap_or_default(), day.weather()))
                 .with_braking(load * broken.braking())
                 .with_pickup(broken.pickup()),
         }

@@ -111,9 +111,9 @@ fn a_finger_sets_the_volumes_in_their_own_tab() {
     press(&mut app, Press::Open);
     press(&mut app, Press::Turn(Tab::Sound));
     frames(&mut app, 2);
-    // The volumes come after the seven rows of the game and the graphics, and the seven of the dashboard.
-    press(&mut app, Press::Change { row: 16, forward: false });
-    press(&mut app, Press::Change { row: 14, forward: true });
+    // The volumes come after the seven rows of the game and the graphics, and the eight of the dashboard.
+    press(&mut app, Press::Change { row: 17, forward: false });
+    press(&mut app, Press::Change { row: 15, forward: true });
     assert_eq!(*app.world().resource::<Volumes>(), Volumes { radio: 0.75, ..Volumes::default() });
 }
 
