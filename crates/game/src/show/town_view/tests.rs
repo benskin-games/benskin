@@ -21,6 +21,7 @@ use crate::{
 mod ahead;
 mod far_boxes;
 mod far_inside;
+mod solids;
 mod standing;
 
 /// The most triangles of the town that a rider sees at once on the lowest tier. The ground takes
