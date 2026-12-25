@@ -21,10 +21,11 @@ use crate::{
     bike_view::BETWEEN_THE_AXLES,
     client::Passenger,
     headlamp::HeadlampSwitch,
-    quality::QualityChoice,
+    mirror::Eye,
+    quality::{self, QualityChoice},
     riders::{OtherRider, TaxiLook, load_behind},
     riders_view::{BIKE_COLORS, SIGNAL_GLOW, flashes},
-    walking::{CARRIED, DrawnNear, Going, Keeps, Model, RIDE, STEER},
+    walking::{CARRIED, DrawnNear, Going, Keeps, Model, RIDE, STEER, is_far},
 };
 
 /// How near a rider is at the lightest level before their model shows, in metres.
@@ -176,16 +177,20 @@ fn dress(mut commands: Commands, bikes: Res<Bikes>, riders: Query<(Entity, &Taxi
     }
 }
 
-/// The lightest level shows bikes with fewer triangles, in one piece with their wheels.
+/// The light levels show bikes with fewer triangles, in one piece with their wheels. The Medium level
+/// does so for those who are far.
 fn choose_the_bike(
     tier: Option<Res<QualityChoice>>,
     bikes: Res<Bikes>,
-    mut ridden: Query<(&Ridden, &mut Mesh3d, &Children)>,
+    eye: Single<&GlobalTransform, Eye>,
+    mut ridden: Query<(&Ridden, &GlobalTransform, &mut Mesh3d, &Children)>,
     mut wheels: Query<&mut Visibility, With<Wheel>>,
 ) {
-    let is_low = tier.is_some_and(|tier| tier.level().is_light());
-    for (ridden, mut mesh, children) in &mut ridden {
+    let level = quality::now(tier);
+    for (ridden, place, mut mesh, children) in &mut ridden {
         let Some(looks) = bikes.looks.get(&ridden.0) else { continue };
+        let distance = eye.translation().distance(place.translation());
+        let is_low = level.is_light() || is_far(level, mesh.0 == looks[1], distance);
         let look = &looks[usize::from(is_low)];
         if mesh.0 != *look {
             mesh.0 = look.clone();
