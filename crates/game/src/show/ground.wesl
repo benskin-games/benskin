@@ -2,6 +2,8 @@
 // stones, cracks, stains and old paint. Photos of real ground give its grain. `wet.wesl` lights it and
 // puts the water on it.
 
+import benskin::show::beams::Beams;
+
 // Each colour has a share of something else as its last number.
 struct Soil {
     // Loose and dry, then how many pebbles.
@@ -40,6 +42,8 @@ struct Water {
     mirrors: f32,
     level: f32,
     unused_too: f32,
+    // The lamps that light the road or show on it.
+    beams: Beams,
 };
 
 @group(constants::MATERIAL_BIND_GROUP) @binding(100) var<uniform> water: Water;

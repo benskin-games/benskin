@@ -101,6 +101,7 @@ originals assets="../benskin-assets":
 web: font
     trunk build --release
     rm -f target/web/assets/ground/*-1024.png
+    rm -f target/web/assets/walls/*-1024.png
     node scripts/add-textures.mjs target/textures target/web/assets/textures bc7 etc2
 
 # Report the browser build size and fail over its limits for the first load and in all

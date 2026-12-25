@@ -32,11 +32,21 @@ pub(super) struct Triangle {
     /// What it is made of, and which way its ribs or its grain run.
     pub(super) stuff: Stuff,
     pub(super) along: Vec3,
+    /// Whether the game made it, and so knows its light and what it is made of.
+    pub(super) is_known: bool,
 }
 
 impl Triangle {
     pub(super) fn new(corners: [Vec3; 3], normals: [Vec3; 3], color: [f32; 4]) -> Self {
-        Self { corners, normals, color, light: [1.0; 3], stuff: Stuff::Plain, along: Vec3::Y }
+        Self {
+            corners,
+            normals,
+            color,
+            light: [1.0; 3],
+            stuff: Stuff::Plain,
+            along: Vec3::Y,
+            is_known: false,
+        }
     }
 
     pub(super) fn cross(&self) -> Vec3 {

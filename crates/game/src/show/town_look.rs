@@ -1,6 +1,8 @@
 //! Which models each thing of the town is made of, and from how far each of its looks shows.
 //! `assets/models/SOURCES.txt` says where the models come from.
 
+use std::f32::consts::FRAC_PI_2;
+
 use benskin_sim::{
     clutter::Clutter,
     map::{BuildingKind, ObjectKind, VehicleKind},
@@ -10,10 +12,12 @@ use bevy::prelude::*;
 use crate::{lamps, parts, vehicle_look, wares};
 
 mod clutter;
+mod dress;
 mod light;
 mod models;
 mod trees;
 
+pub(crate) use dress::dress_of;
 use models::unfinished;
 pub use trees::Tree;
 
@@ -215,6 +219,15 @@ impl Look {
         match self {
             Self::Vehicle(kind) => Some(vehicle_look::models(kind)),
             _ => None,
+        }
+    }
+
+    /// Where the files of `textured` stand, seen from the middle of its ground. The front of a vehicle is
+    /// at `-x` in its file, and that of anything else at `+z`.
+    pub(crate) fn turned(self) -> Transform {
+        match self {
+            Self::Vehicle(_) => Transform::from_rotation(Quat::from_rotation_y(FRAC_PI_2)),
+            _ => Transform::IDENTITY,
         }
     }
 

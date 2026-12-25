@@ -15,7 +15,12 @@ mod part;
 
 use part::{Part, Triangle, rows};
 
+mod dress;
 mod finish;
+mod soft;
+mod stuff;
+
+pub(crate) use dress::{Dress, Panes};
 
 /// Corners closer than this are the same one, in metres.
 const SAME: f32 = 0.0005;
