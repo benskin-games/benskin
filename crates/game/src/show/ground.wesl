@@ -79,6 +79,8 @@ const SIDE_LINE: f32 = 4.05;
 // The lanes say where the middle is up to this distance from it: the same as in `ground_look.rs`.
 const BESIDE_THE_MIDDLE: f32 = 2.0;
 
+// The thickest wild grass, the same as in `ground_look.rs`. What is over it is a lawn.
+const WILD_GRASS: f32 = 0.8;
 // What soaked asphalt, grass and stones keep of their colour.
 const SOAKED: f32 = 0.38;
 // The mud in the water that stands here: the earth of the place. `ground` sets it.
@@ -164,7 +166,10 @@ fn ground(place: vec2<f32>, wet: f32, worn: f32) -> vec4<f32> {
     let kept = min(cover.a * 2.0, 1.0);
     let step_right = dpdx(place);
     let step_down = dpdy(place);
-    let grass = lane.a;
+    // Wild grass uses the lower part of this number. Gardeners look after the rest, and they sweep
+    // the road there.
+    let grass = min(lane.a / WILD_GRASS, 1.0);
+    let tended = smoothstep(WILD_GRASS, 1.0, lane.a);
     let fine = textureSample(grain, grain_sampler, place / FINE);
     // Turned, so that the repeats of one do not lie on those of the other.
     let turned = turn(place);
@@ -269,7 +274,7 @@ fn ground(place: vec2<f32>, wet: f32, worn: f32) -> vec4<f32> {
     let green = smoothstep(0.44, 0.58, tufts) * step(0.01, grass);
     let blade = photo(TURF, TURF_WIDE, place, step_right, step_down);
     let blades = (0.3 + 1.25 * blade.y) * blade.x * (0.8 + 0.4 * wide.r);
-    let dry = smoothstep(0.35, 0.7, broad.r * 0.6 + wide.r * 0.4) * 0.6;
+    let dry = smoothstep(0.35, 0.7, broad.r * 0.6 + wide.r * 0.4) * 0.6 * (1.0 - tended);
     let leaves = mix(water.grass.rgb, water.dust.rgb * vec3(0.85, 0.95, 0.6), dry) * blades * shade;
     color = mix(color, leaves, green * 0.88);
     height *= 1.0 - green;
@@ -289,7 +294,7 @@ fn ground(place: vec2<f32>, wet: f32, worn: f32) -> vec4<f32> {
     if paved > 0.0 {
         // The dust of the place lies along the edges, first between the grains.
         let around = mix(firm.rgb, loose.rgb, 0.5);
-        let dusty = (1.0 - smoothstep(0.0, 1.5, edge + (broad.r - 0.5))) * (0.45 + 0.6 * wide.r);
+        let dusty = (1.0 - smoothstep(0.0, 1.5, edge + (broad.r - 0.5))) * (0.45 + 0.6 * wide.r) * (1.0 - 0.85 * tended);
         var tar = vec3(0.0);
         var lies = vec2(0.0);
         var high = 0.5;
@@ -359,7 +364,7 @@ fn ground(place: vec2<f32>, wet: f32, worn: f32) -> vec4<f32> {
         let along = fract(atan2(lane.b - 0.5, lane.g - 0.5) / 6.2831853 * 9.0);
         let gap = 1.0 - smoothstep(0.012, 0.02 + pixel, min(along, 1.0 - along));
         let cement = water.paving.rgb * (1.35 + 0.5 * (wide.r - 0.5) + 0.3 * (fine.a - 0.5)) * (1.0 - 0.55 * gap);
-        tar = mix(tar * (1.0 - 0.45 * gutter), mix(cement * mix(1.0, grit.x, 0.5), around, 0.05 + 0.35 * wide.r), row);
+        tar = mix(tar * (1.0 - 0.45 * gutter), mix(cement * mix(1.0, grit.x, 0.5), around, (0.05 + 0.35 * wide.r) * (1.0 - tended)), row);
         lies *= 1.0 - row;
 
         color = mix(color, tar * shade, paved);

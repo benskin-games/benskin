@@ -40,8 +40,9 @@ pub(super) fn quarter() -> Quarter {
         lane(&[(120.0, -470.0), (240.0, -470.0)], 0.7, Life::Homes),
         // The good roads come last: the last one keeps its asphalt where two meet.
         // The avenue. It bends around the quarter, and the police know it.
-        lane(&[(480.0, -150.0), (480.0, -390.0)], 1.0, Life::Avenue),
-        lane(&[(480.0, -390.0), south_east], 1.0, Life::Ministries),
+        lane(&[(480.0, -150.0), (480.0, -310.0)], 1.0, Life::Avenue),
+        // From here on, the town keeps it clean.
+        lane(&[(480.0, -310.0), (480.0, -390.0), south_east], 1.0, Life::Ministries),
         lane(&around, 1.0, Life::Ministries),
         lane(&[north, (400.0, -650.0)], 1.0, Life::Ministries),
         lane(&[(240.0, -470.0), west], 1.0, Life::Ministries),

@@ -36,6 +36,13 @@ fn around(place: PlaceKind) -> Vec<Landmark> {
                 beside: (-20.0, 40.0),
                 towards: (0.0, -1.0),
             },
+            // A ministry that stands alone, among the houses in the west of the quarter. Nobody
+            // cleans around it.
+            Landmark {
+                kind: BuildingKind::MinistryOffice,
+                beside: (-281.0, -90.0),
+                towards: (-1.0, 0.0),
+            },
         ],
         _ => Vec::new(),
     }

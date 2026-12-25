@@ -23,7 +23,8 @@ pub enum Life {
     Station,
     /// A housing estate: villas side by side.
     Estate,
-    /// Around the ministries: long offices of the state behind railings, and trees.
+    /// Around the ministries: long offices of the state behind railings, trees and lawns. The town
+    /// keeps it clean. A ministry that stands alone in another street is as dirty as that street.
     Ministries,
     /// Low wet ground: houses on posts, among banana plants.
     Lowland,
@@ -34,6 +35,12 @@ pub enum Life {
 }
 
 impl Life {
+    /// Whether gardeners and sweepers of the town look after it.
+    #[must_use]
+    pub fn is_tended(self) -> bool {
+        self == Self::Ministries
+    }
+
     /// Share of the lots that have a building.
     pub(super) fn density(self) -> f32 {
         match self {

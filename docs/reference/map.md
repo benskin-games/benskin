@@ -71,6 +71,10 @@ The avenue is the best road of the quarter. It ends in a ring road around the ca
 | Office with a yard, with two looks | `MinistryOffice` | Ride into the yard through the open gate. A night guard sits there |
 | Council hall | `CouncilHall` | Nothing |
 
+The town keeps the quarter clean. Its streets have the life `Life::Ministries`: a mown lawn and a row
+of palms on both sides, a swept road, and no rubbish. A ministry that stands alone in another street
+is as dirty as that street. One stands at 139, -560.
+
 `crates/game/src/town/solids.rs` says which parts of each are solid. `show/ministry_look.rs` names
 the models and says from how far each one shows.
 

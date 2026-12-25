@@ -28,6 +28,8 @@ const LINGERS: f32 = 12.0;
 const GROWS_FROM: f32 = 0.25;
 /// How many of the places without grass have a stone: one in this many.
 const STONES: f32 = 14.0;
+/// The height of a lawn, as a share of that of wild grass.
+const MOWN: f32 = 0.25;
 /// Where the leaves are dry, their colour goes this much towards that of dust.
 const DRIEST: f32 = 0.7;
 
@@ -214,7 +216,8 @@ impl Plants {
                     self.stone(foot(), &mut rng);
                 }
             } else if rng.f32() < 0.35 + 0.65 * thick {
-                self.tuft(foot(), thick, growth.blades, &mut rng);
+                let cut = if verge.tended(x, z) > 0.5 { MOWN } else { 1.0 };
+                self.tuft(foot(), thick, cut, growth.blades, &mut rng);
             }
         }
     }
@@ -225,10 +228,11 @@ impl Plants {
         self.corners.len() as u32 - 1
     }
 
-    /// Blades that lean away from one foot. The thicker the grass, the higher.
-    fn tuft(&mut self, foot: Vec3, thick: f32, blades: u8, rng: &mut fastrand::Rng) {
+    /// Blades that lean away from one foot. The thicker the grass, the higher. `cut` is the share of
+    /// its height that a gardener left.
+    fn tuft(&mut self, foot: Vec3, thick: f32, cut: f32, blades: u8, rng: &mut fastrand::Rng) {
         let is_tall = rng.f32() < 0.12 * thick;
-        let high = if is_tall { 0.7 } else { 0.18 + 0.24 * thick } * (0.7 + 0.6 * rng.f32());
+        let high = if is_tall { 0.7 } else { 0.18 + 0.24 * thick } * (0.7 + 0.6 * rng.f32()) * cut;
         let dust = surface_color(Surface::Dust).to_linear();
         let green = GRASS.to_linear().mix(&dust, DRIEST * rng.f32() * rng.f32());
         // Few blades are wide, so that a tuft hides as much ground with any number.
