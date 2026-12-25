@@ -48,8 +48,9 @@ Every level shows a soft glow around each lamp, each bulb and each cooking fire,
 nothing. The headlamp of the player always comes first among the lamps that light the road.
 
 Every level shows the same water: muddy puddles, water in the ruts of a wet street, and rings of rain.
-Wheels, feet and hooves push it, and their waves run out and meet each other. At a shore
-they turn back, so a wave only reaches another puddle through water. The rules of the weather
+Wheels, hooves and the feet of everyone who walks push it, and their waves run out and meet each other. At a
+shore they turn back, so a wave only reaches another puddle through water. Before the rain and in its first
+half minute, gusts of wind run over the water and wrinkle it. The rules of the weather
 are the same on all of them.
 
 | Level | Moving water around the player | What the water mirrors |
@@ -134,8 +135,18 @@ on Full. Farther away, a plain body with a heap stands in for each crate and bas
 People, animals and the bikes of other riders also have a light copy. Least and Light always show it.
 Medium shows it more than 20 m from the camera, Strong more than 40 m, and Full never does.
 
+The road looks the same from far as from near, up to this distance. Farther away, it has its colours and its
+paint, but no ruts and no holes.
+
+| Level | Ruts and holes of a road up to |
+|---|---|
+| Least and Light | 40 m |
+| Medium | 80 m |
+| Strong | 140 m |
+| Full | 200 m |
+
 Tufts of grass stand around the camera, closer to each other on the higher levels. Least and Light
-show no stones beside the roads.
+show no stones beside the roads. They come and go little by little.
 
 | Level | Tufts up to |
 |---|---|

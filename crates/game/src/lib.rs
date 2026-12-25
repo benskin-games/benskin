@@ -35,25 +35,25 @@ pub use play::seeds;
 pub use play::{
     bike, bindings, bumps, busy, cars, chase, client, crossing, daylight, edge, fallen_poles,
     ground, hazard, headlamp, knock, look, noise, on_foot, onlookers, parts, pieces, police, power,
-    rides, rivals, runaway, second_client, soak, speech, stir, strangers, street, theft, touch,
-    townsfolk, travel, watering, weather,
+    reaction, rides, rivals, runaway, second_client, soak, speech, stir, strangers, street, theft,
+    touch, travel, watering, weather,
 };
 pub(crate) use play::{footing, standing, work};
 pub use show::{
-    bike_joined, bike_view, bumps_view, cables, camera, cars_view, chase_view, coats, counter_page,
-    crossing_view, cut, dashboard, driver_view, finish, first_start, foot_down, hud, kit_view,
-    lamp_button, lamps, mini_map, money_plate, neighbours, officers, on_foot_view, onlookers_view,
+    air_wave, bike_joined, bike_view, bumps_view, cables, camera, cars_view, chase_view, coats,
+    counter_page, crossing_view, cut, dashboard, driver_view, finish, first_start, foot_down, hud,
+    kit_view, lamp_button, lamps, mini_map, money_plate, officers, on_foot_view, onlookers_view,
     parts_view, passenger_view, pedestrians, photo, poles_view, police_view, props, puffs,
     purse_view, quality, rider_models, riders_fall, riders_view, rocks, runaway_view, settings,
     settings_page, shake, showers, sign, sky, sound, speech_bubble, startle, strays, street_people,
-    textures, theft_view, thrown, town_detail, town_look, town_view, townsfolk_view, travel_view,
-    view, walking, watering_view, weeds, yards_view,
+    textures, theft_view, thrown, town_detail, town_look, town_view, travel_view, view, walking,
+    watering_view, weeds, yards_view,
 };
 pub use show::{bike_mirrors, bike_plate, pitch_view};
 pub(crate) use show::{
-    bones, bounce, dome, flora, glow, ground_look, ground_photos, mirror, mirror_copies, patch,
-    photos, round, shade, shore, smooth, soil_look, soup, tumble, ui, vehicle_look, wall_photos,
-    water, waves, wet,
+    bounce, dome, flora, glow, ground_look, ground_photos, mirror, mirror_copies, patch, photos,
+    round, shade, shore, smooth, soil_look, soup, tumble, ui, vehicle_look, wall_photos, water,
+    waves, wet,
 };
 
 pub(crate) use show::lamp_post;
@@ -61,6 +61,10 @@ pub(crate) use show::lamp_post;
 pub use play::turbo;
 pub use show::pylons;
 pub use show::turbo_button;
+
+pub use play::townsfolk;
+pub(crate) use show::bones;
+pub use show::{neighbours, townsfolk_view};
 
 /// What gives the world its solid things at the start, in this order. The physics adds up its forces
 /// in the order in which they came, and the last digit of a sum depends on that. Without an order, a
@@ -145,7 +149,7 @@ pub fn add_game_plugins(app: &mut App, store: impl ports::TextStore) {
             crossing::CrossingPlugin,
             crossing_view::CrossingViewPlugin,
             (walking::WalkingPlugin, startle::StartlePlugin),
-            puffs::PuffsViewPlugin,
+            (puffs::PuffsViewPlugin, air_wave::AirWavePlugin),
             (driver_view::DriverViewPlugin, foot_down::FootDownViewPlugin),
             town_view::TownViewPlugin,
             (cars::CarsPlugin, cars_view::CarsViewPlugin, coats::CoatsPlugin),
