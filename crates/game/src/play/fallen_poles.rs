@@ -11,6 +11,7 @@ use benskin_sim::{
     crash::Obstacle,
     fallen_pole::{Down, Fall, breaks, tilt},
     map::{Lot, ObjectKind},
+    power::End,
 };
 use bevy::prelude::*;
 
@@ -23,6 +24,7 @@ use crate::{
     knock::{self, Struck},
     on_foot::OnFoot,
     parts::Obstructs,
+    power::{LowWire, Power},
     town::{Placed, Things},
     weather::DaysBefore,
 };
@@ -75,7 +77,8 @@ pub struct Fallen {
 
 impl Fallen {
     /// A pole that fell before the player came.
-    fn lying(fall: Fall, down: Down) -> Self {
+    #[must_use]
+    pub fn lying(fall: Fall, down: Down) -> Self {
         Self { fall, down, seconds: f32::MAX, rises: None, pole: None, rest: Vec::new() }
     }
 
@@ -127,6 +130,7 @@ impl Plugin for FallenPolesPlugin {
                 close_the_street,
                 repair::pay,
                 repair::rise,
+                loosen_the_low_wires,
                 turn_solid,
             )
                 .chain()
@@ -315,6 +319,28 @@ fn close_the_street(mut commands: Commands, shape: Res<Shape>, mut poles: ResMut
                 Visibility::default(),
             ));
             fallen.rest.push(cable.id());
+        }
+    }
+}
+
+type Wire = (Entity, &'static LowWire, Has<ColliderDisabled>, Has<Settles>);
+
+/// A low wire stops nobody while a pole that held it lies.
+fn loosen_the_low_wires(
+    mut commands: Commands,
+    power: Option<Res<Power>>,
+    poles: Res<FallenPoles>,
+    wires: Query<Wire>,
+) {
+    let Some(network) = power.as_ref().map(|it| &it.network) else { return };
+    let lies = |pole: usize| poles.0.iter().any(|it| it.is_at(network.poles[pole].at.into()));
+    for (entity, wire, is_loose, settles) in &wires {
+        let cable = network.cables[wire.0];
+        let is_down = lies(cable.from) || matches!(cable.to, End::Pole(pole) if lies(pole));
+        if is_down && (!is_loose || settles) {
+            commands.entity(entity).insert(ColliderDisabled).remove::<Settles>();
+        } else if !is_down && is_loose && !settles {
+            commands.entity(entity).insert(Settles);
         }
     }
 }
