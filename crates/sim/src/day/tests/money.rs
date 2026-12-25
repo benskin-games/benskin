@@ -50,7 +50,9 @@ fn a_purchase_is_still_on_the_bike_the_next_day() {
     assert!(reports[bought..].iter().all(|day| day.kit.has(Item::Umbrella)));
 
     let (evening, next, seed) = (reports[bought], reports[bought + 1], bought as u64 + 1);
-    let owner = Driver { wallet: evening.wallet, ..with_an_umbrella() };
+    let Driver { kit, .. } = with_an_umbrella();
+    let owner =
+        Driver { kit, wallet: evening.wallet, respect: evening.respect, ..umbrella_buyer() };
     assert_eq!(next, play(owner, &tariffs, seed), "paid for it again");
 }
 
@@ -77,6 +79,7 @@ fn wallet_after_sixty_linked_days(tariffs: &Tariffs) -> Wallet {
         assert_eq!(report, play(driver, tariffs, seed));
         assert_eq!(report.wallet.total(), driver.wallet.total() + report.net);
         driver.wallet = report.wallet;
+        driver.respect = report.respect;
     }
     driver.wallet
 }

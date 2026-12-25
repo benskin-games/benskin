@@ -5,6 +5,7 @@ pub mod breakage;
 pub mod cars;
 pub mod chase;
 pub mod checkpoint;
+pub mod colleagues;
 pub mod comfort;
 pub mod contact;
 pub mod crash;

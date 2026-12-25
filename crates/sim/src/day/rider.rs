@@ -2,7 +2,7 @@
 
 use fastrand::Rng;
 
-use super::CLUE_READING_CHANCE;
+use super::{CLUE_READING_CHANCE, CLUE_READING_CHANCE_IN_A_HURRY};
 use crate::checkpoint::{Officer, Response};
 
 /// How a simulated rider decides.
@@ -38,14 +38,13 @@ impl Rider {
     }
 
     /// The answer to an officer whom they meet.
-    pub(super) fn at_checkpoint(self, officer: Officer, rng: &mut Rng) -> Response {
+    pub(super) fn at_checkpoint(self, officer: Officer, warned: bool, rng: &mut Rng) -> Response {
+        let reads = if warned { CLUE_READING_CHANCE } else { CLUE_READING_CHANCE_IN_A_HURRY };
         match self {
             Self::AlwaysStops | Self::AlwaysTurnsOff => Response::Stop,
             Self::AlwaysNegotiates => Response::Negotiate,
             Self::AlwaysFlees => Response::Flee,
-            Self::ReadsClues | Self::TurnsOffThenReads if rng.f32() >= CLUE_READING_CHANCE => {
-                Response::Stop
-            }
+            Self::ReadsClues | Self::TurnsOffThenReads if rng.f32() >= reads => Response::Stop,
             Self::ReadsClues | Self::TurnsOffThenReads => match officer {
                 Officer::Honest => Response::Stop,
                 Officer::Corrupt => Response::Negotiate,

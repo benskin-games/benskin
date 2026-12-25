@@ -174,6 +174,12 @@ pub struct Durations {
     pub park: u32,
     /// The wait for the old bike of the owner, after a theft.
     pub new_bike: u32,
+    /// How much sooner a client comes where other riders look for one too.
+    pub saved_by_a_crowd: u32,
+    /// The wait for another client, after another rider took the first one.
+    pub next_client: u32,
+    /// How long the driver helps a rider who has broken down.
+    pub help: u32,
     /// Looking for another client, after the driver refused a stranger.
     pub search: u32,
     /// The detour to a lit crossroads that is near.
