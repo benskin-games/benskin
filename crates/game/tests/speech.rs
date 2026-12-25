@@ -7,6 +7,7 @@ use benskin::{
     SimulationPlugin,
     bike::{Bike, Controls},
     bike_motion::OnStand,
+    chase::Bitten,
     client::{Bumped, Client, Passenger},
     crossing::Crosser,
     ground::Shape,
@@ -16,7 +17,9 @@ use benskin::{
     settings::Spoken,
     speech::{Speech, SpeechPlugin, Voice},
 };
-use benskin_sim::{checkpoint::Officer, crossing::Who, relief::Relief, story::Moment};
+use benskin_sim::{
+    chase::Beast, checkpoint::Officer, crossing::Who, relief::Relief, story::Moment,
+};
 use bevy::{prelude::*, time::TimeUpdateStrategy};
 
 const GENTLE: Controls = Controls { throttle: 0.4, steer: 0.0 };
@@ -173,4 +176,17 @@ fn the_voice_comes_from_the_officer_at_a_check_across_the_map() {
         panic!("the officer speaks from a place");
     };
     assert!(mouth.xz().distance(Vec2::new(0.0, -BESIDE)) < 0.01, "{mouth}");
+}
+
+#[test]
+fn a_client_shouts_when_an_animal_bites_their_driver_and_not_another_one() {
+    let mut app = new_app();
+    moments(&mut app, STAY, A_LINE);
+    let world = app.world_mut();
+    let bike = world.query_filtered::<Entity, With<Bike>>().single(world).unwrap();
+    let another = world.spawn_empty().id();
+    for (who, said) in [(another, vec![]), (bike, vec![Moment::Bitten])] {
+        app.world_mut().write_message(Bitten { by: Beast::Dog, who, at: Vec3::ZERO });
+        assert_eq!(moments(&mut app, STAY, 10), said);
+    }
 }

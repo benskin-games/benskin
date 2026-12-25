@@ -4,8 +4,8 @@
 //! second.
 //!
 //! Nobody is hurt. A bite takes a scrap of trousers, makes the bike wobble and slows it a little.
-//! It costs no money, breaks nothing, and no client minds it. There are always two ways out: ride
-//! faster than the animal, or stop. An animal only runs after what runs away.
+//! It breaks nothing, but it makes the clients on the bike angry: see [`crate::comfort`]. There are
+//! always two ways out: ride faster than the animal, or stop. An animal only runs after what runs away.
 
 use crate::contact::Wobble;
 
@@ -23,7 +23,7 @@ pub use homes::{Home, homes, walls};
 pub use plane::Place;
 pub use prey::{Kind, Prey};
 
-/// Speed that a bite takes from a bike. It is less than what a client minds: see `comfort`.
+/// Speed that a bite takes from a bike. A client does not feel it as a jolt: see `comfort`.
 const TUG: f32 = 0.8;
 /// How hard a bite turns the handlebars: as much as a touch between two bikes at this speed.
 const SHAKE: f32 = 4.0;

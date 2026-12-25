@@ -10,6 +10,7 @@ use bevy::prelude::*;
 
 use crate::{
     bike::{self, Bike},
+    chase::Bitten,
     parts::Damage,
     rides::Travels,
     second_client::Seat,
@@ -122,9 +123,13 @@ impl Plugin for ClientPlugin {
     fn build(&self, app: &mut App) {
         app.add_message::<RideLost>()
             .add_message::<Bumped>()
+            .add_message::<Bitten>()
             .add_message::<GotOff>()
             .add_systems(PostStartup, seat_first_client)
-            .add_systems(FixedUpdate, (feel_the_road.after(bike::drive), get_off).chain());
+            .add_systems(
+                FixedUpdate,
+                (feel_the_road.after(bike::drive), feel_the_bites, get_off).chain(),
+            );
     }
 }
 
@@ -157,6 +162,17 @@ pub(crate) fn feel_the_road(
         if comfort::is_felt(jolt) {
             bumped.write(Bumped);
         }
+    }
+}
+
+/// A bite makes everyone on the bike angry with the driver.
+fn feel_the_bites(
+    mut bitten: MessageReader<Bitten>,
+    bike: Single<Entity, With<Bike>>,
+    mut clients: Query<&mut Client>,
+) {
+    for _ in bitten.read().filter(|bite| bite.who == *bike) {
+        clients.iter_mut().for_each(|mut client| client.comfort.bite());
     }
 }
 

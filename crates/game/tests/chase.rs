@@ -75,7 +75,7 @@ fn run(app: &mut App, seconds: u32) {
 }
 
 #[test]
-fn a_slow_rider_is_bitten_wobbles_and_loses_nothing() {
+fn a_slow_rider_is_bitten_wobbles_and_has_an_angry_client() {
     for beast in [Beast::Dog, Beast::Goat] {
         let mut app = street_with(beast);
         app.insert_resource(Controls { throttle: 0.35, steer: 0.0 });
@@ -90,7 +90,7 @@ fn a_slow_rider_is_bitten_wobbles_and_loses_nothing() {
         assert!(wobbled, "{beast:?}");
         let world = app.world_mut();
         let moods: Vec<_> = world.query::<&Client>().iter(world).map(Client::mood).collect();
-        assert_eq!(moods, [Mood::Calm], "{beast:?}");
+        assert_eq!(moods, [Mood::Worried], "{beast:?}");
         let damage = world.query_filtered::<&Damage, With<Bike>>().single(world).copied();
         assert_eq!(damage.ok(), Some(Damage::default()), "{beast:?}");
     }
