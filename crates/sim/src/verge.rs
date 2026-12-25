@@ -169,6 +169,10 @@ impl Verge {
         for (from_x, from_z) in &self.visited {
             free = free.min(smooth(VISITED.0, VISITED.1, (x - from_x).hypot(z - from_z)));
         }
+        // A road or a counter keeps it bare, whatever stands beside it.
+        if free == 0.0 {
+            return 0.0;
+        }
         for (area, swept) in &self.built {
             free = free.min(smooth(swept.0, swept.1, area.distance(x, z)));
         }
