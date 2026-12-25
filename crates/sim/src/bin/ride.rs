@@ -3,13 +3,18 @@
 use std::process::ExitCode;
 
 use benskin_sim::{
+    colleagues::Opinion,
     day::{
-        Driver, Rider, SecondClient, Shortcuts, average_net, average_net_in, play, play_in_a_row,
+        DayReport, Driver, Manners, Rider, SecondClient, Shortcuts, Trust, average_net,
+        average_net_in, average_net_in_a_row, play, play_in_a_row,
     },
     shop::{Item, Kit},
     tariffs::Tariffs,
     weather::Weather,
 };
+
+/// How many days in a row the other riders get to know a driver.
+const MONTH: u32 = 30;
 
 fn main() -> ExitCode {
     let days = std::env::args().nth(1).map_or(Ok(500), |arg| arg.parse::<u32>());
@@ -37,6 +42,12 @@ fn main() -> ExitCode {
     }
 
     let bare = Driver::from(Rider::ReadsClues);
+    println!("\n{:<18}{:>12}", "With strangers", "Net (FCFA)");
+    for trust in Trust::ALL {
+        let name = format!("{trust:?}");
+        println!("{name:<18}{:>12}", average_net(Driver { trust, ..bare }, &tariffs, days));
+    }
+
     let sheltered = Driver { kit: Kit::default().with(Item::Umbrella), ..bare };
     println!("\n{:<18}{:>12}{:>16}", "ReadsClues", "Bare bike", "With umbrella");
     for weather in [Weather::Dry, Weather::StrongSun, Weather::Rain] {
@@ -47,6 +58,18 @@ fn main() -> ExitCode {
     }
     let [without, with] = [bare, sheltered].map(|driver| average_net(driver, &tariffs, days));
     println!("{:<18}{without:>12}{with:>16}", "Any day");
+
+    println!("\n{:<18}{:>12}{:>16}", "ReadsClues", "Net (FCFA)", "Colleague (%)");
+    let runs = days.div_ceil(MONTH);
+    for manners in Manners::ALL {
+        let driver = Driver { manners, ..bare };
+        let net = average_net_in_a_row(driver, &tariffs, runs, MONTH);
+        let evenings = (0..runs)
+            .flat_map(|run| play_in_a_row(driver, &tariffs, u64::from(run * MONTH), MONTH));
+        let is_colleague = |day: &DayReport| day.respect.opinion() == Opinion::Colleague;
+        let share = 100 * evenings.filter(is_colleague).count() as u32 / (runs * MONTH);
+        println!("{:<18}{net:>12}{share:>16}", format!("{manners:?}"));
+    }
 
     println!("\n{:<18}{:>12}", "Shortcuts", "Net (FCFA)");
     for shortcuts in [Shortcuts::Never, Shortcuts::Always, Shortcuts::HeedsTheWarning] {
