@@ -5,11 +5,11 @@ use std::collections::HashMap;
 
 use bevy::prelude::*;
 
-use super::{Part, SAME, Soup, Spare};
+use super::{Part, SAME, Soup, Spare, part::Triangle};
 
 /// How far inside, in metres. The curve of `soft.rs` takes less than this off an edge, and the waves
 /// of a sheet go less than this under the flat one of the file.
-const DEPTH: f32 = 0.02;
+pub(super) const DEPTH: f32 = 0.02;
 /// Each side of a thin part goes in by this share of its thickness at most, or a pole would be gone.
 const SHARE: f32 = 0.25;
 /// A face that looks up more than this may go down through its part: 1 is straight up. Nobody sees
@@ -17,24 +17,36 @@ const SHARE: f32 = 0.25;
 const UP: f32 = 0.3;
 
 impl Soup {
-    /// [`Soup::simpler`] for the look that is always drawn.
+    /// [`Soup::simpler`] for the look that is always drawn. It keeps the same triangles.
     pub(crate) fn simpler_inside(&self, most: usize, spare: Spare) -> Self {
-        let inner = self.parts().iter().flat_map(|part| shrunk(part).triangles).collect();
-        Self(inner).simpler(most, spare)
+        self.simpler_at(most, spare, Place::Inside)
     }
 }
 
-/// The same part with each of its faces moved in.
-fn shrunk(part: &Part) -> Part {
-    let name = |corner: Vec3| (corner / SAME).round().as_ivec3();
+/// Where the far look stands.
+#[derive(Debug, Clone, Copy, PartialEq)]
+pub(super) enum Place {
+    /// Where the model has it.
+    Same,
+    /// A little inside.
+    Inside,
+}
+
+/// The name of a corner. Corners at the same place share it.
+fn name(corner: Vec3) -> IVec3 {
+    (corner / SAME).round().as_ivec3()
+}
+
+/// How each corner of a whole part moves when each of its faces goes in by up to `most` metres.
+pub(super) fn steps_in(part: &Part, most: f32) -> HashMap<IVec3, Vec3> {
     let corners = || part.triangles.iter().flat_map(|it| it.corners);
     let depth = |normal: Vec3| {
         if normal.y > UP {
-            return DEPTH;
+            return most;
         }
         let along = || corners().map(|corner| corner.dot(normal));
         let thick = along().fold(f32::MIN, f32::max) - along().fold(f32::MAX, f32::min);
-        DEPTH.min(SHARE * thick)
+        most.min(SHARE * thick)
     };
     // The faces around each corner, and how far each of them goes in.
     let mut faces: Vec<(Vec3, f32)> = Vec::new();
@@ -53,21 +65,23 @@ fn shrunk(part: &Part) -> Part {
             }
         }
     }
-    let moved = |corner: Vec3| {
-        let its = &around[&name(corner)];
+    let step = |its: &Vec<usize>| {
         let mut step = Vec3::ZERO;
         // The first round is exact for a box. The others are for edges that are not square.
         for &face in its.iter().cycle().take(4 * its.len()) {
             let (normal, depth) = faces[face];
             step -= normal * (step.dot(normal) + depth).max(0.0);
         }
-        corner + step.clamp_length_max(2.0 * DEPTH)
+        step.clamp_length_max(2.0 * most)
     };
-    let mut new = part.triangles.clone();
-    for triangle in &mut new {
-        triangle.corners = triangle.corners.map(moved);
+    around.iter().map(|(&name, its)| (name, step(its))).collect()
+}
+
+/// Moves the corners of these triangles by their steps.
+pub(super) fn go_in(triangles: &mut [Triangle], steps: &HashMap<IVec3, Vec3>) {
+    for corner in triangles.iter_mut().flat_map(|it| &mut it.corners) {
+        *corner += steps.get(&name(*corner)).copied().unwrap_or_default();
     }
-    Part::new(new)
 }
 
 #[cfg(test)]
@@ -86,6 +100,27 @@ mod tests {
         let wall = Soup::boxed(Vec3::Y, Vec3::new(6.0, 2.0, 0.2), WHITE);
         let inner = size(&wall.simpler_inside(12, ALL));
         assert!((inner - Vec3::new(5.96, 1.96, 0.16)).length() < 1e-4, "{inner}");
+    }
+
+    #[test]
+    fn it_keeps_the_triangles_that_the_plain_far_look_keeps() {
+        // The legs of a water tower stand on the ground, and count more than what they carry.
+        let mut tower = Soup::boxed(Vec3::Y * 9.0, Vec3::splat(2.0), WHITE);
+        for (x, z) in [(-1.0, -1.0), (-1.0, 1.0), (1.0, -1.0), (1.0, 1.0)] {
+            let leg = Soup::boxed(Vec3::new(x, 4.0, z), Vec3::new(0.1, 8.0, 0.1), WHITE);
+            tower.add(&leg, Transform::IDENTITY);
+        }
+        for most in [12, 24, 40, 60] {
+            for spare in [ALL, Spare::Edges { thin: 0.25, under: f32::MAX }] {
+                let (plain, inside) =
+                    (tower.simpler(most, spare), tower.simpler_inside(most, spare));
+                assert_eq!(plain.len(), inside.len());
+                for (one, other) in plain.0.iter().zip(&inside.0) {
+                    let apart = one.corners[0].distance(other.corners[0]);
+                    assert!(apart <= 4.0 * DEPTH + 1e-4, "{apart}");
+                }
+            }
+        }
     }
 
     #[test]

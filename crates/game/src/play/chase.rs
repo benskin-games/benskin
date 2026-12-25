@@ -20,8 +20,9 @@ use crate::{
     ground::{Shape, Town},
     noise::{self, Hears},
     on_foot::{self, OnFoot, Player},
-    seeds::{Behaviour, ReadSeeds, Seeds},
+    seeds::{Behaviour, Seeds},
     stir::Wades,
+    travel::{GoThere, MapStage, OnEachMap},
 };
 
 /// Distance to the player under which an animal is there and acts, and distance over which nobody
@@ -128,8 +129,8 @@ impl Plugin for ChasePlugin {
             .add_message::<Bitten>()
             .add_message::<Befriended>()
             .init_resource::<Seeds>()
-            .add_systems(PostStartup, spawn.after(crossing::spawn))
-            .add_systems(OpenGame, (clear, spawn.after(crossing::spawn)).chain().after(ReadSeeds))
+            .on_each_map(MapStage::After, || spawn.after(crossing::spawn))
+            .add_systems(OpenGame, (clear, spawn.after(crossing::spawn)).chain().after(GoThere))
             .add_systems(
                 FixedUpdate,
                 (hunt, flee, wobble)

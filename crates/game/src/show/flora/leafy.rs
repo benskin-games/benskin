@@ -12,6 +12,7 @@ use super::{
     room::{Shapes, Solid, measure},
     sheet,
 };
+use crate::travel::{MapStage, OnEachMap};
 use benskin_sim::quality::Platform;
 
 /// Leaves, grass and bark.
@@ -48,7 +49,7 @@ impl Plugin for FloraPlugin {
         app.init_resource::<PlantPaint>()
             .init_resource::<Shapes>()
             .init_resource::<Solid>()
-            .add_systems(Startup, measure);
+            .on_each_map(MapStage::Now, || measure);
     }
 }
 

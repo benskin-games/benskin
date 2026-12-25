@@ -17,6 +17,7 @@ use crate::{
     parts, purse, rides,
     runaway::{self, Runner},
     town_look::Look,
+    travel::{MapStage, OnEachMap},
     walking::Model,
 };
 
@@ -86,7 +87,7 @@ pub struct WayHomePlugin;
 
 impl Plugin for WayHomePlugin {
     fn build(&self, app: &mut App) {
-        app.add_message::<GotOff>().add_systems(PreStartup, find_the_doors).add_systems(
+        app.add_message::<GotOff>().on_each_map(MapStage::Before, || find_the_doors).add_systems(
             FixedUpdate,
             (set_down, go_home)
                 .chain()
@@ -101,9 +102,10 @@ pub(crate) fn find_the_doors(mut commands: Commands, town: Res<Town>) {
     let doors = town.0.buildings().into_iter().filter_map(|building| {
         Door::of(&building, Look::of(building.kind, building.variant).door())
     });
-    let around = |at: Vec2, size: Vec3| Area::around(at.into(), (size.x / 2.0, size.z / 2.0));
-    let others =
-        [around(purse::KIOSK, purse::KIOSK_SIZE), around(parts::WORKSHOP, parts::WORKSHOP_SIZE)];
+    let around = |at, size: Vec3| Area::around(at, (size.x / 2.0, size.z / 2.0));
+    let kiosk = town.0.kiosk.map(|at| around(at, purse::KIOSK_SIZE));
+    let workshop = town.0.workshop.map(|at| around(at, parts::WORKSHOP_SIZE));
+    let others: Vec<_> = kiosk.into_iter().chain(workshop).collect();
     commands.insert_resource(WaysHome(Ways::of(&town.0, doors.collect(), &others)));
 }
 
