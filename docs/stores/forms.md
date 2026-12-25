@@ -10,7 +10,7 @@ Use this table when a form asks a question that this page does not list.
 | Subject | In the game |
 |---|---|
 | Bribery | Yes. A corrupt officer wants a bribe, and the player can pay it |
-| Theft | Yes. A thief in uniform takes the cash. Clients flee without paying |
+| Theft | Yes. A thief in uniform takes the cash. Clients flee without paying. A bandit who poses as a client takes the cash, and the picture goes black first |
 | Violence | None. Nobody gets hurt: people and hens step aside, and there is no weapon |
 | Alcohol | Bars stand along the street. Nobody drinks |
 | Tobacco, drugs, sex, swearing, gambling | None |
@@ -18,8 +18,7 @@ Use this table when a form asks a question that this page does not list.
 | Ads, real purchases, random paid items | None |
 | AI content | Images, 3D models, textures, texts and most of the code. No AI runs in the game |
 
-These issues change the table: bandits
-([#33](https://github.com/benskin-games/benskin/issues/33)), bike theft
+These issues change the table: bike theft
 ([#58](https://github.com/benskin-games/benskin/issues/58)) and photo sharing
 ([#38](https://github.com/benskin-games/benskin/issues/38)).
 
@@ -28,7 +27,7 @@ These issues change the table: bandits
 Apple's list has no question on crime, bribery or theft. The questions of Google and Steam are visible
 only with an account. So the notes for the reviewer say it on every store:
 
-> Benskin is a comedy about moto-taxi drivers in Cameroon. It shows police bribery and theft. An officer may ask for a bribe, which the player can pay or avoid. A thief in uniform may take the player's cash. Clients may leave without paying. The officers belong to no real unit. Nobody gets hurt. AI tools made the images, 3D models and texts, and most of the code. No AI runs in the game. It needs no account and no connection.
+> Benskin is a comedy about moto-taxi drivers in Cameroon. It shows police bribery and theft. An officer may ask for a bribe, which the player can pay or avoid. A thief in uniform may take the player's cash. Clients may leave without paying. A bandit who poses as a client may take the cash, and the scene ends before any violence. The officers belong to no real unit. Nobody gets hurt. AI tools made the images, 3D models and texts, and most of the code. No AI runs in the game. It needs no account and no connection.
 
 ## Google Play
 
