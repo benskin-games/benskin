@@ -6,7 +6,7 @@
 //! away than the glass, and `glow.rs` shows the glass itself.
 
 use avian3d::prelude::*;
-use benskin_sim::map::{self, BuildingKind, LAMP_SPACING};
+use benskin_sim::map::{self, LAMP_SPACING};
 use bevy::{camera::visibility::VisibilityRange, light::NotShadowCaster, prelude::*};
 
 use crate::{
@@ -226,8 +226,7 @@ fn hang_the_bulbs(mut commands: Commands, looks: Query<(Entity, &Look), Without<
             continue;
         }
         let model = town_view::place_of(look);
-        let is_a_stall = matches!(look, Look::Building(BuildingKind::Goods, _));
-        let from_the_bulb = if is_a_stall { UNDER_THE_PARASOL } else { FROM_THE_BULB };
+        let from_the_bulb = if look.is_goods() { UNDER_THE_PARASOL } else { FROM_THE_BULB };
         commands.entity(entity).insert(HasLights).with_children(|thing| {
             for &bulb in look.bulbs() {
                 let glass = Transform::from_translation(model * bulb);
