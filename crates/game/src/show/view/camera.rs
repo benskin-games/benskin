@@ -49,6 +49,14 @@ const CAMERA_CLEARANCE: f32 = 0.35;
 const CAMERA_FEELER: f32 = 3.0;
 /// Closest the camera comes to the bike when something is in its way, in metres.
 const CLOSEST_CAMERA: f32 = 0.05;
+/// A roof this low over the middle of the bike is in the way of the usual camera, in metres.
+const LOW_ROOF: f32 = 4.0;
+/// A roof is at least this wide, in metres.
+const WIDER_THAN_A_BEAM: f32 = 0.6;
+/// How far a camera close behind the driver looks down at him, for each metre between them.
+const LOOKS_DOWN: f32 = 0.6;
+/// A camera this close to its target looks straight at it, in metres.
+const TOO_CLOSE: f32 = 0.2;
 /// A bike slower than this is stopped, in metres per second.
 const BIKE_STOPPED: f32 = 0.1;
 
@@ -200,7 +208,17 @@ pub(crate) fn follow(
         Orbit { bike, heading, look, looks_back: false, reach: 1.0, shot, aside: 0.0 }
     });
     let seconds = clock.seconds();
-    orbit.follow(place, heading, &look, mode.shot(), seconds);
+    let own = walker.map(|walker| walker.0).into_iter().chain([bike_entity]);
+    let filter = SpatialQueryFilter::default().with_excluded_entities(own);
+    let stands = |entity| solids.get(entity).is_ok_and(RigidBody::is_static);
+    let has_a_roof = |at: Vec3| {
+        spatial.cast_ray_predicate(at, Dir3::Y, LOW_ROOF, true, &filter, &stands).is_some()
+    };
+    // A wire or the beam of a gate is over one of the two at most.
+    let ahead = Quat::from_rotation_y(heading) * Vec3::NEG_Z * WIDER_THAN_A_BEAM;
+    let is_inside = has_a_roof(place) && has_a_roof(place + ahead);
+    let shot = if is_inside { mode.shot().under_a_roof() } else { mode.shot() };
+    orbit.follow(place, heading, &look, shot, seconds);
 
     let field = if from_his_eyes { DRIVER_FIELD } else { FIELD };
     let mut aspect = 1.0;
@@ -223,8 +241,6 @@ pub(crate) fn follow(
         camera.rotation = turned * leans * Quat::from_rotation_x(orbit.look.y - EYES_DOWN);
     } else {
         let target = place + orbit.shot.target();
-        let own = walker.map(|walker| walker.0).into_iter().chain([bike_entity]);
-        let filter = SpatialQueryFilter::default().with_excluded_entities(own);
         let free = orbit.bike + orbit.shot.target() + orbit.shot.arm(orbit.heading, orbit.look);
         let cleared = clear_camera(&spatial, &solids, &filter, target, free);
         let distance = free.distance(target).max(CLOSEST_CAMERA);
@@ -232,7 +248,11 @@ pub(crate) fn follow(
         // The camera comes closer at once, and goes back to its distance little by little.
         orbit.reach = orbit.reach.min(room);
         camera.translation = target.lerp(cleared, (orbit.reach / room).min(1.0));
-        camera.look_at(target, Vec3::Y);
+        // Close to a wall, the driver would be under the edge of the picture.
+        let near = (camera.translation - target).xz().length();
+        let down = (LOOKS_DOWN * (near - TOO_CLOSE).max(0.0)).min(orbit.shot.target().y)
+            * (1.0 - orbit.reach);
+        camera.look_at(target - Vec3::Y * down, Vec3::Y);
     }
 
     // The bike goes to the middle of what the settings page leaves free.

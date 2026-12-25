@@ -29,6 +29,7 @@ pub mod pieces;
 pub(crate) mod places;
 pub mod police;
 pub mod power;
+pub mod reaction;
 pub mod rides;
 pub mod rivals;
 pub mod runaway;
