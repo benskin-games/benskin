@@ -29,15 +29,15 @@ impl Wallet {
         self.cash + self.mobile
     }
 
-    /// What the rider can spend this way. A debt comes first, so nobody spends more than they own.
+    /// What the rider can spend this way. A debt on the phone waits, and leaves the cash alone.
     #[must_use]
     pub fn holds(self, pays: Pays) -> i64 {
-        let there = match pays {
-            Pays::Cash => self.cash,
-            Pays::Phone => self.mobile,
-            Pays::Both => self.total(),
-        };
-        there.min(self.total()).max(0)
+        let (cash, mobile) = (self.cash.max(0), self.mobile.max(0));
+        match pays {
+            Pays::Cash => cash,
+            Pays::Phone => mobile,
+            Pays::Both => cash + mobile,
+        }
     }
 
     /// Buys something at this price. Returns whether there was enough: if not, nothing changes.
@@ -208,11 +208,15 @@ mod tests {
     }
 
     #[test]
-    fn a_debt_comes_before_a_purchase() {
-        let wallet = Wallet { cash: 900, mobile: -600 };
-        assert_eq!([Pays::Cash, Pays::Phone, Pays::Both].map(|it| wallet.holds(it)), [300, 0, 300]);
-        let ruined = Wallet { cash: 100, mobile: -600 };
-        assert_eq!(ruined.holds(Pays::Cash), 0);
+    fn a_debt_on_the_phone_leaves_the_cash_to_spend() {
+        let wallet = Wallet { cash: 900, mobile: -6_000 };
+        assert_eq!([Pays::Cash, Pays::Phone, Pays::Both].map(|it| wallet.holds(it)), [900, 0, 900]);
+        for pays in [Pays::Cash, Pays::Both] {
+            let mut wallet = wallet;
+            assert!(!wallet.spend(901, pays));
+            assert!(wallet.spend(900, pays));
+            assert_eq!(wallet, Wallet { cash: 0, mobile: -6_000 });
+        }
     }
 
     #[test]

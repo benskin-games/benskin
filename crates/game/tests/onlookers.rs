@@ -7,12 +7,14 @@ use benskin::{
     bike::Bike,
     noise::{Clash, Noise, NoisePlugin},
     onlookers::{MostOnlookers, OnlookersPlugin, Watches},
+    seeds::Seeds,
     stir::Wades,
 };
 use benskin_sim::{
     crash::Obstacle,
     noise::{BARK, Source},
     onlookers::Does,
+    seeds::Seeds as Rule,
 };
 use bevy::{prelude::*, time::TimeUpdateStrategy};
 
@@ -64,6 +66,19 @@ fn people_come_to_a_hard_crash_look_at_it_and_go_home() {
     assert!(looks.len() >= 2 && looks.iter().all(|it| it.1 < 7.5), "{there:?}");
     run(&mut app, 50 * STEPS_PER_SECOND);
     assert_eq!(people(&mut app), []);
+}
+
+#[test]
+fn each_game_has_its_own_onlookers() {
+    let come = |game: u64| {
+        let mut app = town();
+        app.insert_resource(Seeds(Rule::of_game(game)));
+        crash(&mut app, 16.0);
+        run(&mut app, 8);
+        people(&mut app)
+    };
+    assert_eq!(come(1), come(1));
+    assert_ne!(come(1), come(2));
 }
 
 #[test]
