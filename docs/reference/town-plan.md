@@ -54,6 +54,7 @@ the old quarter and for the hill. The others go behind the market and into the b
   each building looks at a street less than 20 m away. Plants without room do not grow.
 - What stands in one list of `Standing` may touch, as the covered way between two wards does. It only
   takes the place of the houses that the streets brought.
+- Your models [load by themselves](loading.md) when the player comes near. That page says what a new one needs.
 - Buildings that no quarter has yet need a `BuildingKind`. Send the model first, in its own pull
   request, so that the quarters only meet for a short time.
 
