@@ -14,6 +14,7 @@ use crate::{
     bike_mirrors::LooksBack,
     daylight::STREET_LAMP,
     mirror::{Eye, only_behind},
+    travel::Stays,
 };
 
 mod shapes;
@@ -114,10 +115,12 @@ impl Plugin for GlowPlugin {
 
 /// The one mesh that shows every glow.
 #[derive(Component)]
+#[require(Stays)]
 struct Drawn;
 
 /// The same for the mirrors of the bike: a glow faces the camera that sees it.
 #[derive(Component)]
+#[require(Stays)]
 struct DrawnBehind;
 
 fn prepare(

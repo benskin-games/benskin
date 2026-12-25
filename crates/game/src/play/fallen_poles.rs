@@ -3,12 +3,15 @@
 //!
 //! A pole that falls touches nobody: it and its cables turn solid once nobody is under them.
 
+use std::collections::HashMap;
+
 use avian3d::prelude::*;
 use benskin_sim::{
     crash::Obstacle,
     fallen_pole::{Down, Fall, breaks, tilt},
     map::{Lot, ObjectKind},
     power::End,
+    region::Region,
 };
 use bevy::prelude::*;
 
@@ -21,6 +24,7 @@ use crate::{
     parts::Obstructs,
     power::{LowWire, Power},
     town::{Placed, Things},
+    travel::{MapStage, OnEachMap},
     weather::DaysBefore,
 };
 
@@ -101,6 +105,13 @@ impl FallenPoles {
     }
 }
 
+/// The poles that are down on the other maps, and the map that the player is on.
+#[derive(Resource, Debug, Default)]
+struct Elsewhere {
+    here: Option<Region>,
+    poles: HashMap<Region, Vec<Fallen>>,
+}
+
 /// How many days had ended when the poles last had a night, since the player opened this game.
 #[derive(Resource, Default)]
 struct Today(Option<u32>);
@@ -110,7 +121,10 @@ pub struct FallenPolesPlugin;
 
 impl Plugin for FallenPolesPlugin {
     fn build(&self, app: &mut App) {
-        app.init_resource::<FallenPoles>().init_resource::<Today>();
+        app.init_resource::<FallenPoles>()
+            .init_resource::<Elsewhere>()
+            .init_resource::<Today>()
+            .on_each_map(MapStage::Before, || change_the_map);
         app.add_systems(OpenGame, open_another_game).add_systems(
             FixedUpdate,
             (
@@ -130,14 +144,32 @@ impl Plugin for FallenPolesPlugin {
     }
 }
 
+/// Each map keeps its own poles. What lay on the last one left with it.
+fn change_the_map(
+    town: Res<Town>,
+    mut poles: ResMut<FallenPoles>,
+    mut elsewhere: ResMut<Elsewhere>,
+) {
+    let here = town.0.region;
+    let Some(last) = elsewhere.here.replace(here).filter(|last| *last != here) else { return };
+    let mut left = std::mem::take(&mut poles.0);
+    for fallen in &mut left {
+        fallen.pole = None;
+        fallen.rest.clear();
+    }
+    elsewhere.poles.insert(last, left);
+    poles.0 = elsewhere.poles.remove(&here).unwrap_or_default();
+}
+
 /// Another game of the player has its own poles.
 fn open_another_game(
     mut commands: Commands,
-    mut poles: ResMut<FallenPoles>,
+    (mut poles, mut elsewhere): (ResMut<FallenPoles>, ResMut<Elsewhere>),
     mut today: ResMut<Today>,
 ) {
     poles.0.iter_mut().for_each(|fallen| put_up(&mut commands, fallen));
     poles.0.clear();
+    elsewhere.poles.clear();
     today.0 = None;
 }
 
@@ -146,21 +178,23 @@ fn a_new_day(
     mut commands: Commands,
     days: Res<DaysBefore>,
     mut today: ResMut<Today>,
-    mut poles: ResMut<FallenPoles>,
+    (mut poles, mut elsewhere): (ResMut<FallenPoles>, ResMut<Elsewhere>),
 ) {
     // The first day has no night before it.
     let nights = days.0.saturating_sub(today.0.replace(days.0).unwrap_or(days.0));
     if nights == 0 {
         return;
     }
-    poles.0.retain_mut(|fallen| {
+    let mut lies_on = |fallen: &mut Fallen| {
         let left = (0..nights).try_fold(fallen.down, |down, _| down.sleep());
         match left {
             Some(left) => fallen.down = left,
             None => put_up(&mut commands, fallen),
         }
         left.is_some()
-    });
+    };
+    poles.0.retain_mut(&mut lies_on);
+    elsewhere.poles.values_mut().for_each(|there| there.retain_mut(&mut lies_on));
 }
 
 /// The pole stands as before, and its cables hang again.
