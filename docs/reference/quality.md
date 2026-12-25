@@ -28,6 +28,9 @@ The evening casts shadows from 16:00 until the sun sets at 18:30. When the weath
 changes, all shadows get darker or paler together, and they always reach equally far.
 The moon and the lamps cast none. The browser draws one cascade at most.
 
+The level also sets how many cars drive around the player. It is 3 on Least, 4 on Light,
+8 on Medium, 12 on Strong and 16 on Full. Every level has the same parked vehicles.
+
 Everything also has a soft dark patch under it. It fades out with the distance: on Strong and Full
 twice as far away as on the levels below.
 
