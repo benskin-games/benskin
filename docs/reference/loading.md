@@ -25,9 +25,9 @@ The far houses of each part of the map, 130 m wide, are one mesh. When some of i
 yet, plain houses of the same size stand in for them. The game joins the part again when they come. A
 house shows its nearer looks only after that, so nobody sees a plain house through a real one.
 
-A browser has one thread for all of this. The game works on the models for 3 ms of a fast frame, for a little
-longer when frames are slow, and for 60 ms or more while the picture is dark. A step of its own that takes longer makes the ride stop: put
-`work::pause().await` into long work.
+A browser has one thread for all of this. The game works on the models for 3 ms of a fast frame. That
+is a little longer when frames are slow, and 60 ms or more while the picture is dark. A step that takes
+longer than that makes the ride stop: put `work::pause().await` into long work.
 
 ## What to do for a new model
 

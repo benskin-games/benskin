@@ -7,7 +7,7 @@ decision-makers: Stephane Segning
 # Load each model when the player comes near
 
 **Decision:** The game loads each model of the town when the player comes near the first thing that
-shows it, and a phone lets it go when they are far from the last one. In the far town, plain houses stand
+shows it. A phone lets it go when they are far from the last one. In the far town, plain houses stand
 in for the models that are not there yet. See [the reference](../reference/loading.md).
 
 The game loaded every model before the ride. Seven more quarters, two more towns and a forest village are
