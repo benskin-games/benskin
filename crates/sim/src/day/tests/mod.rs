@@ -3,6 +3,7 @@ use crate::comfort::Mood;
 
 mod money;
 mod second;
+mod shortcuts;
 mod strangers;
 mod weather;
 

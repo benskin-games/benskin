@@ -344,6 +344,8 @@ mod tests {
             lights_near: 20,
             lights_far: 75,
             robbery: 60,
+            shortcut: 10,
+            turn_back: 15,
         };
         assert_eq!(Weather::Rain.ride_time(&time), 70);
         assert_eq!(Weather::StrongSun.ride_time(&time), 80);

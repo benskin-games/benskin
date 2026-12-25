@@ -32,6 +32,11 @@ umbrella = 5000
 padlock = 3000
 finish = 15000
 
+[yards]
+# What the driver knocks over on a shortcut through a yard or a veranda.
+pot = 150
+bench = 300
+
 [time]
 # Seconds.
 day = 1800
@@ -62,3 +67,7 @@ lights_near = 20
 lights_far = 75
 # A bandit takes the cash.
 robbery = 60
+# What a shortcut through a yard saves. The map gives about this much: see `shortcut/places.rs`.
+shortcut = 10
+# A closed shortcut: the driver stops, turns and takes the road.
+turn_back = 15

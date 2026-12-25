@@ -19,6 +19,10 @@ font:
 large-textures:
     node scripts/large-textures.mjs
 
+# Bake the large textures for `just package`, with those of `just originals`
+desktop-textures out="target/textures":
+    node scripts/large-textures.mjs target/originals {{ out }}
+
 # Play on this computer
 play: font large-textures
     cargo run --profile play -p benskin

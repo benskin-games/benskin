@@ -1,5 +1,5 @@
-//! Lines spoken by the six passengers, in French and English. Those of officers, bandits and
-//! runaway clients are in [`strangers`].
+//! Lines spoken by the six passengers, in French and English. Those of officers, bandits,
+//! runaway clients and the owners of yards are in [`strangers`].
 //!
 //! Each joke comes in three versions: the team keeps one or none. French comes
 //! first; the English line is written as its own joke, not as a translation.
@@ -66,6 +66,14 @@ pub enum Moment {
     Chased,
     /// The driver catches the client, who pays.
     Caught,
+    /// The driver rides into a stranger's yard, and the owner steps aside.
+    Trespasses,
+    /// The driver knocks over a pot or a bench of the owner, and has to pay.
+    KnocksOver,
+    /// The one warning of the owner: the next time, the way is closed.
+    LastWarning,
+    /// The owner closed the way, and the driver has to find another one.
+    WayClosed,
 }
 
 impl Moment {
