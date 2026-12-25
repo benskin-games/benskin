@@ -73,6 +73,17 @@ pub(super) struct Away {
     pub(super) is_dark: bool,
 }
 
+/// The first free place.
+pub(super) fn first_place(rng: &mut Rng, is_dark: bool) -> Spot {
+    let (lamp, company) = (rng.f32() < UNDER_A_LAMP, rng.f32());
+    let company = match company {
+        ..COLLEAGUES => Company::Colleagues,
+        ..SOMEONE => Company::Trader,
+        _ => Company::Nobody,
+    };
+    Spot { lit: lamp || !is_dark, company }
+}
+
 /// The parked bike through one day.
 pub(super) struct Parking {
     habit: Habit,
@@ -124,13 +135,8 @@ impl Parking {
 
     /// Where he leaves the bike, and how long it took to find the place.
     fn choose(&mut self, is_dark: bool, tariffs: &Tariffs) -> (Spot, u32) {
-        let (lamp, company) = (self.rng.f32() < UNDER_A_LAMP, self.rng.f32());
-        let company = match company {
-            ..COLLEAGUES => Company::Colleagues,
-            ..SOMEONE => Company::Trader,
-            _ => Company::Nobody,
-        };
-        let first = Spot { lit: lamp || !is_dark, company };
+        let first = first_place(&mut self.rng, is_dark);
+        let company = first.company;
         let looks_for_colleagues = match self.habit.parks {
             Parks::Anywhere | Parks::WithAGuard => false,
             Parks::BesideColleagues => company != Company::Colleagues,

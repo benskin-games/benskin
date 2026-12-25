@@ -12,6 +12,7 @@ use bevy::prelude::*;
 
 use crate::{
     finish::ModelDetail,
+    flora,
     mirror::Eye,
     quality::{self, QualityChoice},
     soup::Soup,
@@ -54,24 +55,24 @@ pub(crate) enum Source {
     /// A model with more parts than its light copy. Its finish takes long, so it waits until a level
     /// needs it.
     Raw(Soup),
+    /// A plant, which grows with as many leaves as the grade asks for.
+    Grown,
 }
 
 impl Source {
-    async fn copy(&self, look: Look, grade: Grade) -> Soup {
+    async fn copy(&self, look: Look, grade: Grade) -> Mesh {
         match self {
-            Self::Finished(plain) => copy_of(plain, grade).await,
-            Self::Raw(soup) => {
-                let is_plant = look.is_plant();
-                match grade {
-                    Grade::Plain => soup.finished(is_plant),
-                    // The better copies find the shade of their own corners.
-                    Grade::Fine | Grade::Round => {
-                        let unlit = soup.unlit(is_plant);
-                        work::pause().await;
-                        copy_of(&unlit, grade).await
-                    }
+            Self::Finished(plain) => copy_of(plain, grade).await.mesh(),
+            Self::Raw(soup) => match grade {
+                Grade::Plain => soup.finished().mesh(),
+                // The better copies find the shade of their own corners.
+                Grade::Fine | Grade::Round => {
+                    let unlit = soup.unlit();
+                    work::pause().await;
+                    copy_of(&unlit, grade).await.mesh()
                 }
-            }
+            },
+            Self::Grown => flora::mesh(look, detail_of(grade)),
         }
     }
 }
@@ -120,9 +121,18 @@ impl Better {
         if let Some((look, _)) = next
             && let Some(plain) = self.plain.get(&look).cloned()
         {
-            let work = async move { plain.copy(look, grade).await.mesh() };
+            let work = async move { plain.copy(look, grade).await };
             self.making.push((look, grade, Steps::start(work)));
         }
+    }
+}
+
+/// How many leaves a plant of this grade has.
+fn detail_of(grade: Grade) -> flora::Detail {
+    match grade {
+        Grade::Plain => flora::Detail::Some,
+        Grade::Fine => flora::Detail::Good,
+        Grade::Round => flora::Detail::Best,
     }
 }
 
