@@ -43,7 +43,7 @@ building-bridge-wood-short-light.glb 869888b80faec229b3fd11065d58d32ec6fd6fbd  C
 building-bridge-wood-short.glb      869888b80faec229b3fd11065d58d32ec6fd6fbd  CC-BY-4.0  31df854cf79826a017e6f5888c32837e4bd4cde1f13de038b995af0946b3e2c0
 building-bridge-wood.glb            869888b80faec229b3fd11065d58d32ec6fd6fbd  CC-BY-4.0  6817552270a382f6407a5736c17e491d126bb5da9c4586f72cdc5cb78f77918c
 building-callbox.glb              628ae19198f1a9992a381cfb6fbf29553c221ffc  CC-BY-4.0  242db00c2a7bfbc11840b7a37000d967833eda831ee122122fc8ad69e3aab606
-building-chief-hall.glb           e91d5320deab5dc0e6f78f62cd21daf1ae88488b  CC-BY-4.0  a2ad8aa3369b2a22a71aa0f53aacfe057e820e50f61675b8bb25caae3d9afffa
+building-chief-hall.glb           2593771a9701a756c25830a7cece0fa2779552d4  CC-BY-4.0  bd7150844f5853dbde9e9983d18d93e82e2743a86783b01d56a9fc97c719879e
 building-earth-brick-house-2.glb    e91d5320deab5dc0e6f78f62cd21daf1ae88488b  CC-BY-4.0  13d4d2e20657e3e778ac0a6da11c9dbcc2eb565105281bb14329442fd8396d7b
 building-earth-brick-house.glb      e91d5320deab5dc0e6f78f62cd21daf1ae88488b  CC-BY-4.0  44d317850f9b36eb0cd885efed81927cbb70817830e0396e6ba809be678b605a
 building-eatery.glb               628ae19198f1a9992a381cfb6fbf29553c221ffc  CC-BY-4.0  839db91e9830d625f4a202ee1a0ce40bd1c725274c2f0c16f1b954d5f8dc6251

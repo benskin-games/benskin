@@ -32,6 +32,7 @@ mod copies;
 mod far;
 mod gone;
 mod making;
+mod mipmaps;
 
 pub use far::FarTown;
 use far::far_range;
@@ -54,25 +55,29 @@ pub struct TownViewPlugin;
 
 impl Plugin for TownViewPlugin {
     fn build(&self, app: &mut App) {
-        app.add_plugins((FinishPlugin, PatchPlugin)).add_systems(Startup, load).add_systems(
-            Update,
-            (
-                read.run_if(resource_exists::<Files>),
-                make.run_if(resource_exists::<Making>),
-                (name_the_looks, build_the_bridges),
-                dress.run_if(resource_exists::<Looks>),
-                gone::hide_the_broken,
-                light_the_cloth.after(sky::light_the_street),
-                follow_the_tier
-                    .run_if(
-                        resource_exists_and_changed::<QualityChoice>
-                            .or_else(resource_changed::<ModelDetail>),
-                    )
-                    .after(dress),
-                improve.run_if(resource_exists::<Better>),
-            )
-                .chain(),
-        );
+        app.init_resource::<mipmaps::Shrinking>()
+            .add_plugins((FinishPlugin, PatchPlugin))
+            .add_systems(Startup, load)
+            .add_systems(
+                Update,
+                (
+                    read.run_if(resource_exists::<Files>),
+                    make.run_if(resource_exists::<Making>),
+                    (mipmaps::shrink, mipmaps::show).run_if(resource_exists::<Assets<Image>>),
+                    (name_the_looks, build_the_bridges),
+                    dress.run_if(resource_exists::<Looks>),
+                    gone::hide_the_broken,
+                    light_the_cloth.after(sky::light_the_street),
+                    follow_the_tier
+                        .run_if(
+                            resource_exists_and_changed::<QualityChoice>
+                                .or_else(resource_changed::<ModelDetail>),
+                        )
+                        .after(dress),
+                    improve.run_if(resource_exists::<Better>),
+                )
+                    .chain(),
+            );
     }
 }
 
