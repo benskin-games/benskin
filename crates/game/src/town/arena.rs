@@ -7,7 +7,7 @@ use bevy::prelude::*;
 use super::FOOT;
 
 /// A box from one corner to the other one, seen from above, up to this height.
-pub(super) fn solid(low: (f32, f32), high: (f32, f32), top: f32) -> (Vec3, Quat, Collider) {
+fn solid(low: (f32, f32), high: (f32, f32), top: f32) -> (Vec3, Quat, Collider) {
     let (low, high) = (Vec3::new(low.0, -FOOT, low.1), Vec3::new(high.0, top, high.1));
     let size = high - low;
     ((low + high) / 2.0, Quat::IDENTITY, Collider::cuboid(size.x, size.y, size.z))
@@ -29,7 +29,7 @@ pub(super) fn goal() -> Vec<(Vec3, Quat, Collider)> {
     vec![
         solid((-3.8, -1.0), (-3.65, 0.95), 2.3),
         solid((3.65, -1.0), (3.8, 0.95), 2.3),
-        solid((-3.65, -1.0), (3.65, -0.7), 1.6),
+        solid((-3.65, -1.0), (3.65, -0.6), 1.6),
     ]
 }
 

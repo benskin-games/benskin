@@ -4,6 +4,7 @@ use avian3d::prelude::*;
 use benskin_sim::{
     crash::Obstacle,
     hazard::{goat_shock, pothole_kick},
+    lying::Lying,
     noise::Reaction,
     slip,
 };
@@ -11,10 +12,12 @@ use bevy::prelude::*;
 
 use crate::{
     bike::{self, Motorbike},
+    floored::Floored,
     footing::Footing,
     ground::Shape,
     noise::{self, Hears},
     parts::Obstructs,
+    stir::Wades,
     street,
 };
 
@@ -33,19 +36,30 @@ pub struct Pothole;
 #[derive(Component)]
 pub struct Puddle;
 
-/// An animal that walks across the street and runs when hit.
+/// An animal that walks across the street. A bike knocks it over, and it runs once it is up again.
 #[derive(Component)]
-#[require(Obstructs(Obstacle::Animal))]
+#[require(Obstructs(Obstacle::Animal), Wades { strength: 0.3, stride: 0.3 })]
 pub struct Goat;
 
 /// A bumped goat. It runs until it leaves the street, and nobody bumps it twice.
 #[derive(Component)]
-pub(crate) struct Running;
+pub(crate) struct Running {
+    /// To which side it runs: -1 or 1.
+    away: f32,
+}
 
 /// In metres per second.
 const WALKING_SPEED: f32 = 1.2;
 /// In metres per second.
 const RUNNING_SPEED: f32 = 6.0;
+/// A softer push only frightens a goat, in metres per second.
+const SOFT: f32 = 0.8;
+/// How it slides after a harder one: share of what the bike lost, and to the side in metres per second.
+const SLIDES: (f32, f32) = (1.5, 2.8);
+/// A goat on the ground gets up before a bike that comes this close, in metres.
+const HURRIES: f32 = 9.0;
+/// A slower bike does not frighten it, in metres per second.
+const COMES: f32 = 2.0;
 /// Share of its walk that a goat keeps while a noise makes it stand still.
 const STANDS: f32 = 0.01;
 /// How far from the middle of the street a goat turns back, in metres.
@@ -56,9 +70,10 @@ pub struct HazardPlugin;
 
 impl Plugin for HazardPlugin {
     fn build(&self, app: &mut App) {
-        app.add_observer(hit_pothole)
-            .add_observer(bump_goat)
-            .add_systems(FixedUpdate, (turn_back, stay_on_the_ground, leave_the_street).chain());
+        app.add_observer(hit_pothole).add_observer(bump_goat).add_systems(
+            FixedUpdate,
+            (lie_there, turn_back, stay_on_the_ground, leave_the_street).chain(),
+        );
     }
 }
 
@@ -131,17 +146,59 @@ fn bump_goat(
     let forward = bike::heading(bike);
     let shock = goat_shock(velocity.dot(forward));
     velocity.0 -= forward * shock;
-    escape.x = RUNNING_SPEED.copysign(goat.translation.x - bike.translation.x);
-    commands.entity(hit.collider1).insert(Running);
+    let away = (goat.translation.x - bike.translation.x).signum();
+    let mut body = commands.entity(hit.collider1);
+    body.insert(Running { away });
+    if shock.abs() > SOFT {
+        let thrown = forward * shock * SLIDES.0 + Vec3::X * away * SLIDES.1;
+        let lying = Lying::animal((7.0 * shock.abs()).fract());
+        body.insert(Floored { seconds: 0.0, thrown, lying });
+    } else {
+        escape.x = RUNNING_SPEED * away;
+    }
 }
 
+type Fallen = (
+    Entity,
+    &'static Transform,
+    &'static Running,
+    &'static mut Floored,
+    &'static mut LinearVelocity,
+);
+type OtherBike = (With<Motorbike>, Without<Goat>);
+
+/// A goat that a bike knocked over slides, lies there for a while, gets up and runs.
+fn lie_there(
+    mut commands: Commands,
+    time: Res<Time>,
+    bikes: Query<(&Transform, &LinearVelocity), OtherBike>,
+    mut goats: Query<Fallen, With<Goat>>,
+) {
+    for (goat, place, running, mut floored, mut velocity) in &mut goats {
+        let comes = |(bike, speed): (&Transform, &LinearVelocity)| {
+            let way = place.translation - bike.translation;
+            way.length() < HURRIES && speed.dot(way.normalize_or_zero()) > COMES
+        };
+        floored.seconds += time.delta_secs();
+        if bikes.iter().any(comes) {
+            floored.seconds = floored.lying.hurries(floored.seconds);
+        }
+        velocity.0 = floored.thrown * Lying::slides(floored.seconds);
+        if floored.is_over() {
+            velocity.0 = Vec3::X * RUNNING_SPEED * running.away;
+            commands.entity(goat).remove::<Floored>();
+        }
+    }
+}
+
+type OnItsFeet = (With<Goat>, Without<Floored>);
 type AnyGoat =
     (&'static Transform, &'static mut LinearVelocity, Has<Running>, Option<&'static Hears>);
 
 /// A calm goat turns back at the side of the street. Every goat is slower on wet ground.
 ///
 /// A noise makes one stand still or run away from it, but never off the street.
-pub(crate) fn turn_back(time: Res<Time>, footing: Footing, mut goats: Query<AnyGoat, With<Goat>>) {
+pub(crate) fn turn_back(time: Res<Time>, footing: Footing, mut goats: Query<AnyGoat, OnItsFeet>) {
     let ground = footing.now();
     for (transform, mut velocity, runs, hears) in &mut goats {
         let careful = slip::on_foot(ground.grip(transform.translation));
@@ -173,7 +230,9 @@ pub(crate) fn stay_on_the_ground(shape: Res<Shape>, mut goats: Query<&mut Transf
     }
 }
 
-fn leave_the_street(mut commands: Commands, goats: Query<(Entity, &Transform), With<Running>>) {
+type UpAndRunning = (With<Running>, Without<Floored>);
+
+fn leave_the_street(mut commands: Commands, goats: Query<(Entity, &Transform), UpAndRunning>) {
     for (goat, transform) in &goats {
         if transform.translation.x.abs() > street::WIDTH / 2.0 {
             commands.entity(goat).despawn();
