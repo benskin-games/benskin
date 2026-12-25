@@ -41,7 +41,11 @@ impl Plugin for StraysPlugin {
     fn build(&self, app: &mut App) {
         app.add_systems(
             Update,
-            follow_the_tier.run_if(resource_exists_and_changed::<QualityChoice>),
+            // They leave with their map, and the next one has its own.
+            follow_the_tier.run_if(
+                resource_exists_and_changed::<QualityChoice>
+                    .or_else(resource_exists::<QualityChoice>.and_then(resource_changed::<Town>)),
+            ),
         )
         .init_resource::<Seeds>()
         // The homes keep away from those who cross and from the animals with a temper.
@@ -209,5 +213,31 @@ mod tests {
         assert_eq!(count(Quality::Low), 0);
         assert!(count(Quality::Medium) > 50);
         assert_eq!(count(Quality::Low), 0);
+    }
+
+    #[test]
+    fn each_map_that_the_player_comes_to_has_its_animals() {
+        let mut app = App::new();
+        app.add_plugins(StraysPlugin)
+            .insert_resource(Town(Map::first(21)))
+            .insert_resource(Shape(Relief::flat()))
+            .insert_resource(QualityChoice { tier: Quality::Medium, platform: Platform::Phone });
+        // The second one is for the map, which nobody asked about while the tier was new.
+        app.update();
+        app.update();
+        let world = app.world_mut();
+        let animals: Vec<_> = world.query_filtered::<Entity, With<Stray>>().iter(world).collect();
+        // They leave with their map.
+        for animal in &animals {
+            world.despawn(*animal);
+        }
+        app.update();
+        let world = app.world_mut();
+        assert_eq!(world.query::<&Stray>().iter(world).count(), 0, "nothing changed");
+        world.insert_resource(Town(Map::first(21)));
+        app.update();
+        let world = app.world_mut();
+        assert_eq!(world.query::<&Stray>().iter(world).count(), animals.len());
+        assert!(animals.len() > 50);
     }
 }
