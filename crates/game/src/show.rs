@@ -27,6 +27,7 @@ pub(crate) mod ground_photos;
 pub mod hud;
 pub mod kit_view;
 pub mod lamp_button;
+pub(crate) mod lamp_post;
 pub mod lamps;
 pub mod mini_map;
 pub(crate) mod mirror;

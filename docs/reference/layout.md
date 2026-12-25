@@ -295,7 +295,7 @@ down when the lamp is broken. The lamp behind the bike shines brighter while the
 | Lamps of other riders and cars | `BIKE_LAMPS` in `lamps/vehicles.rs`, and `cars_view.rs` | `lamps/vehicles.rs` |
 | Light of all these on the road, and its streaks on a wet one | The same glass | `beams.rs` and `beams.wesl` |
 | Bulbs of shops, and fires of cooks | `Look::bulbs` and `Look::fires` | `lamps.rs` and `lamps/fires.rs` |
-| Street lamps | The head of the pole | `lamps.rs` |
+| Street lamps | `GLASS` in `lamp_post.rs`, which makes the pole, the arm and the glass | `lamps.rs` |
 | Glow around each of them, and the lit glass of headlamps and tail lamps | The same place | `glow.rs` |
 | Streak of street lamps, bulbs, fires and tail lamps on a wet road | The same place | `beams/gleams.rs` |
 
