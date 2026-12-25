@@ -30,6 +30,11 @@ fn part_name(part: Part, language: Language) -> &'static str {
         Part::Mudguard => ("garde-boue", "mudguard"),
         Part::Seat => ("selle", "seat"),
         Part::Mirror => ("rétroviseur", "mirror"),
+        Part::Engine => ("moteur", "engine"),
+        Part::Chain => ("chaîne", "chain"),
+        Part::Brakes => ("freins", "brakes"),
+        Part::Shocks => ("amortisseurs", "springs"),
+        Part::TailLamp => ("feu arrière", "tail lamp"),
     };
     in_language(language, french, english)
 }

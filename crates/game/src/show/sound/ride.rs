@@ -116,9 +116,11 @@ fn splash(
 fn breaks(mut broke: MessageReader<PartBroke>, mut heard: MessageWriter<Heard>) {
     for PartBroke(part) in broke.read() {
         let sound = match part {
-            Part::Headlamp => Sound::BreakLamp,
+            Part::Headlamp | Part::TailLamp => Sound::BreakLamp,
             Part::Mirror => Sound::BreakMirror,
-            Part::Mudguard => Sound::BreakMudguard,
+            Part::Mudguard | Part::Engine | Part::Chain | Part::Brakes | Part::Shocks => {
+                Sound::BreakMudguard
+            }
             Part::Seat => Sound::BreakSeat,
             // The hit that bends a wheel says it all.
             Part::Wheel => continue,

@@ -18,6 +18,20 @@ const PULL: f32 = 0.12;
 const TORN: f32 = 0.7;
 /// How much more often the police stop a driver without a mirror.
 const NOTICED: f32 = 1.5;
+/// Share of its pull that a tired engine still has.
+const WEAK: f32 = 0.55;
+/// A worn chain jumps over the teeth this often, and pulls nothing for so long, in seconds.
+const SLIPS: (f32, f32) = (2.5, 0.5);
+/// Share of the braking that is left without good brakes.
+const POOR_BRAKES: f32 = 0.55;
+/// How much more often the driver hits a hole when the bike stops late.
+const STOPS_LATE: f32 = 1.3;
+/// How much harder a client feels each jolt over dead springs.
+const HARD_SPRINGS: f32 = 1.3;
+/// How much more often the police stop a bike without a tail lamp in the dark.
+const UNSEEN: f32 = 1.5;
+/// Share of the average speed of a day with a weak engine or a chain that slips.
+const LATE: f32 = 0.95;
 /// How far the driver sees the road at night, in metres.
 const HEADLAMP: f32 = 45.0;
 /// The same with a broken headlamp: later, but always in time to brake.
@@ -36,12 +50,32 @@ pub enum Part {
     Seat,
     /// The police stop a driver without a mirror more often.
     Mirror,
+    /// A tired engine smokes, and gains speed slowly.
+    Engine,
+    /// A worn chain slips: the bike does not pull for a moment.
+    Chain,
+    /// The bike needs more room to stop.
+    Brakes,
+    /// Clients feel every hole more over dead springs.
+    Shocks,
+    /// The police stop a bike without a tail lamp more often, but only in the dark.
+    TailLamp,
 }
 
 impl Part {
     /// Every part that can break.
-    pub const ALL: [Self; 5] =
-        [Self::Headlamp, Self::Wheel, Self::Mudguard, Self::Seat, Self::Mirror];
+    pub const ALL: [Self; 10] = [
+        Self::Headlamp,
+        Self::Wheel,
+        Self::Mudguard,
+        Self::Seat,
+        Self::Mirror,
+        Self::Engine,
+        Self::Chain,
+        Self::Brakes,
+        Self::Shocks,
+        Self::TailLamp,
+    ];
 
     /// Price of the repair, in FCFA.
     #[must_use]
@@ -52,6 +86,11 @@ impl Part {
             Self::Mudguard => tariffs.mudguard,
             Self::Seat => tariffs.seat,
             Self::Mirror => tariffs.mirror,
+            Self::Engine => tariffs.engine,
+            Self::Chain => tariffs.chain,
+            Self::Brakes => tariffs.brakes,
+            Self::Shocks => tariffs.shocks,
+            Self::TailLamp => tariffs.tail_lamp,
         }
     }
 
@@ -59,7 +98,7 @@ impl Part {
     /// others need the repair shop.
     #[must_use]
     pub fn is_small(self) -> bool {
-        matches!(self, Self::Mudguard | Self::Seat | Self::Mirror)
+        matches!(self, Self::Mudguard | Self::Seat | Self::Mirror | Self::Chain | Self::TailLamp)
     }
 }
 
@@ -135,8 +174,42 @@ impl Broken {
 
     /// Chance that the police stop this driver, from the chance for a whole bike.
     #[must_use]
-    pub fn checkpoint_chance(self, whole: f32) -> f32 {
-        if self.has(Part::Mirror) { (whole * NOTICED).min(1.0) } else { whole }
+    pub fn checkpoint_chance(self, whole: f32, is_dark: bool) -> f32 {
+        let mirror = if self.has(Part::Mirror) { NOTICED } else { 1.0 };
+        let tail = if is_dark && self.has(Part::TailLamp) { UNSEEN } else { 1.0 };
+        (whole * mirror * tail).min(1.0)
+    }
+
+    /// Share of its usual pull with which the bike gains speed.
+    #[must_use]
+    pub fn pickup(self) -> f32 {
+        if self.has(Part::Engine) { WEAK } else { 1.0 }
+    }
+
+    /// Whether the chain turns the wheel at this moment, in seconds since any start.
+    #[must_use]
+    pub fn chain_holds(self, moment: f32) -> bool {
+        let (every, long) = SLIPS;
+        !self.has(Part::Chain) || moment.rem_euclid(every) >= long
+    }
+
+    /// Share of the usual braking.
+    #[must_use]
+    pub fn braking(self) -> f32 {
+        if self.has(Part::Brakes) { POOR_BRAKES } else { 1.0 }
+    }
+
+    /// What a client feels of this jolt.
+    #[must_use]
+    pub fn felt(self, jolt: f32) -> f32 {
+        if self.has(Part::Shocks) { jolt * HARD_SPRINGS } else { jolt }
+    }
+
+    /// Share of the average speed of a whole bike, over a day.
+    #[must_use]
+    pub fn pace(self) -> f32 {
+        let late = |part| if self.has(part) { LATE } else { 1.0 };
+        self.top_speed() * late(Part::Engine) * late(Part::Chain)
     }
 
     /// How far the driver sees the road at night, in metres.
@@ -146,10 +219,12 @@ impl Broken {
     }
 
     /// How much more often the driver hits a hole in the road, from 1 for a whole bike. Without a
-    /// headlamp, the driver has less road to see it on, but only when it is dark.
+    /// headlamp, the driver has less road to see it on, but only when it is dark. With poor brakes,
+    /// the driver stops too late for some.
     #[must_use]
     pub fn holes_hit(self, is_dark: bool) -> f32 {
-        if is_dark { HEADLAMP / self.sees_at_night() } else { 1.0 }
+        let late = if self.has(Part::Brakes) { STOPS_LATE } else { 1.0 };
+        if is_dark { late * HEADLAMP / self.sees_at_night() } else { late }
     }
 
     /// Price of the repair of every broken part, in FCFA.
@@ -216,7 +291,8 @@ mod tests {
         while let Some(part) = broken.by_hand() {
             broken = broken.without(part);
         }
-        assert_eq!(broken, only(Part::Headlamp).with(Part::Wheel));
+        let left = [Part::Headlamp, Part::Wheel, Part::Engine, Part::Brakes, Part::Shocks];
+        assert_eq!(broken.parts().collect::<Vec<_>>(), left);
     }
 
     #[test]
@@ -227,7 +303,12 @@ mod tests {
                 bike.pull(TOP_SPEED),
                 bike.top_speed(),
                 bike.patience(),
-                bike.checkpoint_chance(0.2),
+                bike.checkpoint_chance(0.2, false),
+                bike.pickup(),
+                f32::from(u8::from(bike.chain_holds(0.1))),
+                bike.braking(),
+                bike.felt(1.0),
+                bike.checkpoint_chance(0.2, true) - bike.checkpoint_chance(0.2, false),
             ]
         };
         let whole = effects(Broken::default());
@@ -278,11 +359,26 @@ mod tests {
     }
 
     #[test]
+    fn without_good_brakes_the_driver_still_stops_within_sight() {
+        let to_stop = TOP_SPEED * TOP_SPEED / (2.0 * ACCELERATION * Broken::ALL.braking());
+        assert!(Broken::ALL.sees_at_night() > to_stop);
+    }
+
+    #[test]
+    fn a_worn_chain_pulls_most_of_the_time() {
+        let holds = |bike: Broken| {
+            (0..1_000u16).filter(|&it| bike.chain_holds(f32::from(it) / 100.0)).count()
+        };
+        assert_eq!(holds(Broken::default()), 1_000);
+        assert!((700..900).contains(&holds(only(Part::Chain))));
+    }
+
+    #[test]
     fn a_torn_seat_never_loses_the_client_of_a_careful_driver() {
         for weather in [Weather::Dry, Weather::StrongSun, Weather::Rain] {
             let share = weather.patience(false) * Broken::ALL.patience();
             let mut client = Comfort::with_patience(share);
-            (0..200).for_each(|_| client.jolt(pothole_kick(CAREFUL)));
+            (0..200).for_each(|_| client.jolt(Broken::ALL.felt(pothole_kick(CAREFUL))));
             assert_eq!(client.mood(), Mood::Calm, "{weather:?}");
         }
     }

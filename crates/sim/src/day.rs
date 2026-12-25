@@ -193,7 +193,7 @@ fn on_arrival(
     );
     for _ in 0..BUMPS_ON_A_ROUGH_ROAD {
         let hardest = if rough && careless { 4.0 } else { 1.5 };
-        client.jolt(pair::felt(rng.f32() * hardest, clients));
+        client.jolt(broken.felt(pair::felt(rng.f32() * hardest, clients)));
     }
     client
 }
@@ -229,7 +229,7 @@ pub fn play_under(sky: &Sky, driver: impl Into<Driver>, tariffs: &Tariffs, seed:
     loop {
         let weather = sky.at(elapsed);
         let sheltered = kit.has(Item::Umbrella);
-        let ride = (weather.ride_time(&tariffs.time) as f32 / broken.top_speed()) as u32;
+        let ride = (weather.ride_time(&tariffs.time) as f32 / broken.pace()) as u32;
         if elapsed + ride > tariffs.time.day {
             break;
         }
@@ -258,7 +258,7 @@ pub fn play_under(sky: &Sky, driver: impl Into<Driver>, tariffs: &Tariffs, seed:
         let mut turned_off = false;
         let has_light = !driver.forgets_the_light && !broken.has(Part::Headlamp);
         let lacks_light = checkpoint::lacks_light(weather, has_light);
-        let chance = broken.checkpoint_chance(checkpoint::chance_on(USUAL_ROAD));
+        let chance = broken.checkpoint_chance(checkpoint::chance_on(USUAL_ROAD), is_dark);
         if rng.f32() < checkpoint::chance_for(chance, lacks_light) && !ridden.avoids_check {
             if rider.turns_off() {
                 turned_off = true;

@@ -61,6 +61,11 @@ fn fragments_of(part: Part) -> (usize, usize) {
         Part::Mudguard => (10, 5),
         Part::Seat => (14, 5),
         Part::Mirror => (4, 4),
+        Part::Engine => (40, 5),
+        Part::Chain => (10, 4),
+        Part::Brakes => (6, 3),
+        Part::Shocks => (6, 3),
+        Part::TailLamp => (5, 5),
     }
 }
 
@@ -72,6 +77,11 @@ fn origin(part: Part) -> Vec3 {
         Part::Mudguard => Vec3::new(0.0, 0.1, -0.7),
         Part::Seat => Vec3::new(0.0, 0.2, 0.4),
         Part::Mirror => Vec3::new(-0.3, 0.6, -0.3),
+        Part::Engine => Vec3::new(0.0, -0.1, 0.0),
+        Part::Chain => Vec3::new(-0.1, -0.2, 0.3),
+        Part::Brakes => Vec3::new(0.1, -0.2, 0.4),
+        Part::Shocks => Vec3::new(-0.15, 0.0, 0.5),
+        Part::TailLamp => Vec3::new(0.0, 0.15, 0.9),
     }
 }
 

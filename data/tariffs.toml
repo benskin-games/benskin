@@ -26,6 +26,11 @@ wheel = 500
 mudguard = 250
 seat = 300
 mirror = 150
+engine = 600
+chain = 200
+brakes = 350
+shocks = 450
+tail_lamp = 150
 
 [shop]
 umbrella = 5000

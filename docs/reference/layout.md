@@ -247,8 +247,9 @@ rider who keeps their line flashes the lamp when it is already on.
 
 ## Repairs at the roadside
 
-Beside the bike, the driver mends a small part himself: the mudguard, the seat or the mirror. It is free,
-takes a few seconds for each part, and a client on board waits. A bent wheel and a broken headlamp need
+Beside the bike, the driver mends a small part himself: the mudguard, the seat, the mirror, the chain or
+the tail lamp. It is free, takes a few seconds for each part, and a client on board waits. The wheel, the
+headlamp, the engine, the brakes and the springs need
 [the repair shop](#the-counter-of-the-repair-shop).
 
 ## What the bike can carry
