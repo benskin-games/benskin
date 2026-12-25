@@ -33,7 +33,7 @@ pub use play::{
     headlamp, knock, look, on_foot, parts, pieces, police, rides, rivals, runaway, second_client,
     soak, speech, stir, strangers, street, theft, touch, watering, weather,
 };
-pub(crate) use play::{footing, work};
+pub(crate) use play::{footing, standing, work};
 pub use show::bike_plate;
 pub use show::{
     bike_joined, bike_view, bumps_view, camera, cars_view, chase_view, coats, counter_page,
