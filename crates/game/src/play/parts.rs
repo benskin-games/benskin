@@ -89,7 +89,7 @@ fn build_the_workshop(mut commands: Commands, shape: Res<Shape>) {
         Workshop,
         RigidBody::Static,
         Collider::compound(vec![(Vec3::NEG_X * WORKSHOP_BEHIND, Quat::IDENTITY, solid)]),
-        Transform::from_xyz(x, shape.0.height(x, z) + WORKSHOP_SIZE.y / 2.0 - 0.1, z),
+        Transform::from_xyz(x, shape.0.height(x, z) + WORKSHOP_SIZE.y / 2.0, z),
         Visibility::default(),
     ));
 }

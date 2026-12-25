@@ -10,6 +10,8 @@ pub mod bench;
 pub mod bike_motion;
 pub mod breakage;
 pub mod counter;
+#[cfg(feature = "demo")]
+pub mod demo;
 pub mod frame_log;
 pub mod fullscreen;
 pub mod graphics;
@@ -33,7 +35,7 @@ pub use play::{
     ground, hazard, headlamp, knock, look, on_foot, parts, pieces, police, rides, rivals, runaway,
     second_client, soak, speech, stir, strangers, street, theft, touch, watering, weather,
 };
-pub(crate) use play::{footing, work};
+pub(crate) use play::{footing, standing, work};
 pub use show::bike_plate;
 pub use show::{
     bike_joined, bike_view, bumps_view, camera, cars_view, chase_view, coats, counter_page,
@@ -45,8 +47,9 @@ pub use show::{
     town_view, view, walking, watering_view, weeds, yards_view,
 };
 pub(crate) use show::{
-    bounce, dome, glow, ground_look, ground_photos, mirror, mirror_copies, patch, round, shade,
-    shore, smooth, soil_look, soup, tumble, ui, vehicle_look, water, waves, wet,
+    bounce, dome, glow, ground_look, ground_photos, mirror, mirror_copies, patch, photos, round,
+    shade, shore, smooth, soil_look, soup, tumble, ui, vehicle_look, wall_photos, water, waves,
+    wet,
 };
 
 pub use play::turbo;
