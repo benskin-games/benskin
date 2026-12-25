@@ -23,6 +23,7 @@ mod lamp;
 mod landmark;
 mod life;
 mod object;
+mod row;
 mod runners;
 mod street;
 mod ways;
