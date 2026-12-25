@@ -91,7 +91,7 @@ async function holder(t, megabytes) {
   return { name: basename(program, ".exe"), pid: child.pid, stop };
 }
 
-test("this system says the memory of a program, and that it ended", async (t) => {
+test("this system says the memory of a program, and that it ended", { timeout: 60_000 }, async (t) => {
   const { name, pid, stop } = await holder(t, 300);
   const read = readerFor(process.platform, name);
   t.after(() => read.close?.());
@@ -102,10 +102,11 @@ test("this system says the memory of a program, and that it ended", async (t) =>
   assert.equal(await read(), undefined);
 });
 
-test("the command follows a program until it ends, and keeps the numbers", async (t) => {
+test("the command follows a program until it ends, and keeps the numbers", { timeout: 60_000 }, async (t) => {
   const { name, stop } = await holder(t, 100);
   const out = join(folder(t), "new", "memory.csv");
   const command = spawn(process.execPath, [join(import.meta.dirname, "memory.mjs"), "--program", name, "--every", "0.1", "--out", out]);
+  t.after(() => command.kill());
   let said = "";
   command.stderr.on("data", (text) => (said += text));
   const ended = new Promise((resolve) => command.once("exit", resolve));

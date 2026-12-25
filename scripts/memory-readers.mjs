@@ -3,7 +3,7 @@
 // the system does not say it. It is apart from `ram`, the number that has a limit.
 
 import { execFile, spawn } from "node:child_process";
-import { readFileSync, readdirSync } from "node:fs";
+import { readFileSync, readdirSync, readlinkSync } from "node:fs";
 import { basename } from "node:path";
 import { createInterface } from "node:readline";
 import { promisify } from "node:util";
@@ -24,6 +24,16 @@ function peek(path) {
     return readFileSync(path, "utf8");
   } catch {
     return "";
+  }
+}
+
+/** The name of the file that a program of Linux runs. The name in `comm` is no help: a program may change it, as Node does. */
+function fileOf(pid) {
+  try {
+    // An update may have replaced the file meanwhile.
+    return basename(readlinkSync(`/proc/${pid}/exe`).replace(/ \(deleted\)$/, ""));
+  } catch {
+    return undefined;
   }
 }
 
@@ -52,10 +62,8 @@ export function nvidiaBytes(table, pid) {
 
 function linux(program) {
   let nvidia = true;
-  // Linux cuts the name of a program after 15 characters.
-  const name = program.slice(0, 15);
   return async () => {
-    const pids = readdirSync("/proc").filter((entry) => /^\d+$/.test(entry) && peek(`/proc/${entry}/comm`).trim() === name);
+    const pids = readdirSync("/proc").filter((entry) => /^\d+$/.test(entry) && fileOf(entry) === program);
     const found = largest(pids.map((pid) => ({ pid: Number(pid), ram: statusBytes(peek(`/proc/${pid}/status`), "VmRSS") ?? 0 })));
     if (!found?.ram) return undefined;
     let files = [];
