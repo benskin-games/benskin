@@ -6,6 +6,7 @@ use self::homes::{FLATS, HOUSES, ROOMS, TWO_STOREYS, UNFINISHED, VILLAS};
 use super::{Block, Plan, UP};
 
 mod homes;
+mod landmarks;
 
 /// How high the thin posts of a veranda reach, in metres.
 pub(super) const POST: f32 = 2.6;
@@ -32,7 +33,7 @@ pub(super) fn of(kind: BuildingKind, variant: u8) -> Option<&'static Plan> {
         BuildingKind::ChiefHall => Some(&CHIEF_HALL),
         BuildingKind::MarketShed => Some(&MARKET_SHED),
         BuildingKind::StadiumStand => Some(&STADIUM_STAND),
-        _ => None,
+        _ => landmarks::of(kind),
     }
 }
 
