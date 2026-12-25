@@ -166,6 +166,4 @@ prop-tree-papaya
 prop-tree-small
 prop-tricycle
 prop-tricycle-light
-prop-truck
-prop-truck-light
 prop-washing-line
