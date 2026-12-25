@@ -10,6 +10,7 @@ use benskin::{
     ground::{Shape, Town},
     purse::Purse,
     rides::GoesTo,
+    stir::Wades,
     way_home::WalksHome,
 };
 use benskin_sim::relief::Relief;
@@ -39,10 +40,11 @@ fn put_the_bike(app: &mut App, x: f32, z: f32) {
     }
 }
 
-/// Who walks home, and where they are.
+/// Who walks home and stirs the water with their feet, and where they are.
 fn walker(app: &mut App) -> Option<(Passenger, Vec3)> {
     let world = app.world_mut();
-    let mut walkers = world.query_filtered::<(&Passenger, &Transform), With<WalksHome>>();
+    let mut walkers =
+        world.query_filtered::<(&Passenger, &Transform), (With<WalksHome>, With<Wades>)>();
     walkers.iter(world).next().map(|(who, place)| (*who, place.translation))
 }
 

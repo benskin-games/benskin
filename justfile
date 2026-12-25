@@ -105,6 +105,10 @@ test-scripts:
 test-rust:
     cargo test --workspace --all-features
 
+# One part of the Rust tests, as CI shares them between computers: just test-part 1 4
+test-part part of:
+    node scripts/test-part.mjs {{ part }} {{ of }}
+
 # Turn each 2048 px texture into every size the game streams, compressed. For a phone package: largest=512
 textures originals="../benskin-assets/models/clean" out="target/textures" recipes="../benskin-assets/recipes/meshes" largest="2048":
     cargo run --release -q -p benskin-bake -- bake {{ originals }} {{ out }} --recipes {{ recipes }} --largest {{ largest }}

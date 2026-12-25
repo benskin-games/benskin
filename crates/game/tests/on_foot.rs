@@ -12,6 +12,7 @@ use benskin::{
     on_foot::{ChangeSeat, HEIGHT, OnFoot, Steps},
     parts::Damage,
     purse::{KIOSK, Purse},
+    stir::Wades,
 };
 use benskin_sim::{
     on_foot::{Push, RUNNING_SPEED, WALKING_SPEED, WALKS_UP_TO},
@@ -164,6 +165,18 @@ fn he_walks_and_runs_on_the_ground_while_the_bike_stays() {
         assert!((measured - speed).abs() < 0.1 * speed, "{measured} m/s for {speed}");
         assert!((to.y - HEIGHT / 2.0).abs() < 0.1, "his middle is at {}", to.y);
         assert!(street.place::<Bike>().unwrap().distance(bike) < 0.01);
+    }
+}
+
+#[test]
+fn he_stirs_the_water_with_longer_and_harder_steps_when_he_runs() {
+    let mut street = Street::new();
+    street.press();
+    for (push, steps) in [(WALKS, Wades::PERSON), (RUNS, Wades::RUNNER), (WALKS, Wades::PERSON)] {
+        street.walk(push, 1.0);
+        let world = street.0.world_mut();
+        let feet = world.query_filtered::<&Wades, With<OnFoot>>().single(world);
+        assert_eq!(feet.ok(), Some(&steps));
     }
 }
 

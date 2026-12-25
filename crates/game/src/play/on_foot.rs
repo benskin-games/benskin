@@ -4,7 +4,7 @@
 //! and loses patience.
 
 use avian3d::prelude::*;
-use benskin_sim::on_foot::{Push, WALKING_SPEED, next_velocity};
+use benskin_sim::on_foot::{Push, RUNNING_SPEED, WALKING_SPEED, next_velocity};
 use bevy::{
     ecs::{query::QueryFilter, system::SystemParam},
     prelude::*,
@@ -20,6 +20,7 @@ use crate::{
     ground::Shape,
     knock::Knocked,
     look::Look,
+    stir::Wades,
 };
 
 /// Radius and height of his body, in metres.
@@ -50,6 +51,7 @@ const FELL_THROUGH: f32 = 0.6;
 
 /// The driver, while he is off the bike.
 #[derive(Component, Debug, Clone, Copy, PartialEq)]
+#[require(Wades = Wades::PERSON)]
 pub struct OnFoot {
     /// Where the player looks, in radians: the camera stays behind this direction.
     pub view: f32,
@@ -207,6 +209,7 @@ type Walks = (
     &'static mut OnFoot,
     &'static mut Transform,
     &'static mut LinearVelocity,
+    &'static mut Wades,
     Has<Busy>,
     Option<&'static Climbs>,
 );
@@ -219,7 +222,7 @@ pub(crate) fn walk(
     bike: Query<&Transform, With<Bike>>,
 ) {
     let Some(walker) = walker else { return };
-    let (mut driver, mut place, mut velocity, busy, climbs) = walker.into_inner();
+    let (mut driver, mut place, mut velocity, mut wades, busy, climbs) = walker.into_inner();
     let push = if busy { Push::default() } else { steps.0 };
     let seconds = time.delta_secs();
     let view = push.turns(driver.view, seconds);
@@ -238,6 +241,8 @@ pub(crate) fn walk(
     };
     let (x, z) = next_velocity((velocity.x, velocity.z), asked, grip, seconds);
     velocity.0 = Vec3::new(x, velocity.y, z);
+    let runs = x.hypot(z) > f32::midpoint(WALKING_SPEED, RUNNING_SPEED);
+    wades.set_if_neq(if runs { Wades::RUNNER } else { Wades::PERSON });
     // Beside his bike, he already looks where it points.
     let beside = to_the_bike.filter(|_| way.is_none_or(|way| way.length() < TURNS_AT));
     let ahead = match beside {
