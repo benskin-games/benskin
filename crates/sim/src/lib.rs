@@ -9,6 +9,7 @@ pub mod bystander;
 pub mod cars;
 pub mod chase;
 pub mod checkpoint;
+pub mod climb;
 pub mod clouds;
 pub mod clutter;
 pub mod colleagues;

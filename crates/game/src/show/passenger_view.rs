@@ -127,7 +127,8 @@ fn dress_those_on_foot(
     }
 }
 
-type WhereTheyGo = (&'static Transform, &'static Going, Has<Waving>);
+type WhereTheyGo =
+    (&'static Transform, &'static Going, Option<&'static Waving>, Option<&'static WalksHome>);
 type OfSomeoneOnFoot = (&'static Model, &'static ChildOf, &'static mut Transform);
 
 /// Whoever waits looks at the player, and the others look where they go.
@@ -137,12 +138,13 @@ fn look_around(
     mut models: Query<OfSomeoneOnFoot, (Without<Going>, Without<Bike>)>,
 ) {
     for (model, body, mut place) in &mut models {
-        let Ok((there, going, waits)) = people.get(body.parent()) else { continue };
-        let turned = if waits {
+        let Ok((there, going, waits, home)) = people.get(body.parent()) else { continue };
+        let turned = if waits.is_some_and(Waving::waits) {
             let to_the_bike = |bike: &Transform| (bike.translation - there.translation).xz();
             bike.iter().next().map(|bike| looking(to_the_bike(bike)))
         } else {
-            going.heading()
+            let first = || home.map(|home| looking(home.first_way()));
+            going.heading().or_else(first)
         };
         if let Some(turned) = turned {
             place.rotation = turned * model.ahead();
@@ -203,7 +205,7 @@ fn leave_the_box(mut commands: Commands, clients: Query<Entity, StillABox>) {
 }
 
 /// The model bends by itself, so it does not follow the box, which turns as one block.
-fn sit(
+pub(crate) fn sit(
     time: Res<Time<Fixed>>,
     bikes: Query<&Moving>,
     clients: Query<(&Sits, &Seat, &Transform, &ChildOf)>,
@@ -232,7 +234,7 @@ fn sit(
 }
 
 /// Whoever is about to jump bends their back to the side. Their legs stay on the bike.
-fn lean_out(
+pub(crate) fn lean_out(
     time: Res<Time>,
     clients: Query<(&Sits, &Flees)>,
     parents: Query<&ChildOf>,

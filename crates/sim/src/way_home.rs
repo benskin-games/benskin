@@ -142,6 +142,15 @@ impl Walk {
         self.place
     }
 
+    /// The same way, but it starts at the first of these places and goes through the others first.
+    #[must_use]
+    pub fn after(mut self, places: [Place; 3]) -> Self {
+        let [first, then @ ..] = places;
+        self.legs.extend(then.into_iter().rev());
+        self.place = first;
+        self
+    }
+
     /// Goes on for this many metres. Returns whether they are inside.
     pub fn go(&mut self, mut metres: f32) -> bool {
         while let Some(&next) = self.legs.last() {
@@ -227,6 +236,16 @@ mod tests {
                 }
             }
         }
+    }
+
+    #[test]
+    fn a_walk_that_starts_elsewhere_goes_through_every_place() {
+        let walk = Walk { place: (9.0, 9.0), legs: vec![(5.0, 0.0)] };
+        let places = steps(walk.after([(-1.0, 0.0), (-1.0, 2.0), (1.0, 2.0)]));
+        for at in [(-1.0, 0.0), (-1.0, 2.0), (1.0, 2.0), (5.0, 0.0)] {
+            assert!(places.iter().any(|&it| length(minus(it, at)) < 0.11), "not through {at:?}");
+        }
+        assert!(places.iter().all(|&it| length(minus(it, (9.0, 9.0))) > 4.0));
     }
 
     #[test]
