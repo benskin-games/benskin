@@ -283,10 +283,12 @@ impl Motion {
     }
 }
 
-/// People leave their seat at a hard jolt, and fall back on it.
+/// People leave their seat at a hard jolt, and fall back on it. Only the seat throws them: in the
+/// air, they feel no jolt.
 fn thrown_up(from: Swinging, jolt: f32, seconds: f32) -> Swinging {
+    let sits = from.at <= 0.0;
     let throw = (THROWN * (jolt.abs() - FIRM_SEAT)).clamp(0.0, FASTEST_THROW);
-    let rate = from.rate.max(throw) - GRAVITY * seconds;
+    let rate = if sits { throw } else { from.rate } - GRAVITY * seconds;
     let at = from.at + rate * seconds;
     if at > 0.0 { Swinging { at, rate } } else { Swinging::default() }
 }

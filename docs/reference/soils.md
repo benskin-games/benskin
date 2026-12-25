@@ -49,6 +49,7 @@ more gets slippery later in a shower, and is dry sooner after it.
 | `CoastSand` | 80% | 8 m |
 | Asphalt | 70% | 9 m |
 | `Volcanic` | 65% | 10 m |
+| Paving stones | 60% | 11 m |
 | `Laterite` | 52%: the gravel still bites | 12 m |
 | `CrackedClay` | 45% | 14 m |
 | `RedClay` | 42% | 15 m |
@@ -93,4 +94,4 @@ The town of the game uses the grounds of Yaoundé.
 
 Add it to `Soil` in `crates/sim/src/soil.rs`, and its four colours to `look` in
 `crates/game/src/show/soil_look.rs`. The last number of each colour is a share from 0 to 1: pebbles,
-large stones, cracks and softness. `wet.wesl` draws the rest.
+large stones, cracks and softness. `ground.wesl` draws the rest.
