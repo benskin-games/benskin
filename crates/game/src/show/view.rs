@@ -19,6 +19,7 @@ use crate::{
     look::{Captured, Device, Look as CameraLook, LookInput, LookSettings},
     onlookers::Watches,
     photo,
+    quality::QualityChoice,
     riders::TaxiLook,
     runaway::Runner,
     settings_page::{self, PageInput},
@@ -30,6 +31,7 @@ use crate::{
     wet::{self, Wet, WetPlugin},
 };
 
+mod ahead;
 mod camera;
 mod dressing;
 mod ground_mesh;
@@ -38,6 +40,7 @@ mod jolt;
 mod looks;
 mod seen_ground;
 
+use ahead::{see_as_far_as_the_level, shape_the_roads_ahead};
 pub(crate) use camera::follow;
 use camera::{look_around, spawn_camera};
 use dressing::{dress_the_ground, dress_the_map, join_the_far_look, prepare_the_ground};
@@ -122,7 +125,15 @@ impl Plugin for ViewPlugin {
             .add_systems(
                 Update,
                 (
-                    (prepare_the_ground, dress_the_ground, join_the_far_look).chain(),
+                    (
+                        prepare_the_ground,
+                        dress_the_ground,
+                        see_as_far_as_the_level
+                            .run_if(resource_exists_and_changed::<QualityChoice>),
+                        shape_the_roads_ahead,
+                        join_the_far_look,
+                    )
+                        .chain(),
                     (dress_clients, dress_puddles, bumps_view::dress),
                     (jolt::feel, look_around, follow.run_if(not(photo::takes_pictures))).chain(),
                 ),

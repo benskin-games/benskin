@@ -13,6 +13,7 @@ use benskin::{
     parts::Damage,
     purse::{KIOSK, Purse},
     riders::{RidersPlugin, Traffic, Waving},
+    stir::Wades,
     theft::{BikeStand, Guard, Lent, News, StolenBike, TheftPlugin, Thief, Waits, What},
 };
 use benskin_sim::{
@@ -213,6 +214,9 @@ fn a_driver_who_catches_the_thief_has_the_same_bike_back_for_nothing() {
     assert_eq!(street.bike(), (own_kit(), own_damage(), Loan::None));
     assert_eq!((street.money(), street.count::<StolenBike>()), (0, 0));
     assert_eq!(street.count::<Thief>(), 1, "he runs away");
+    let world = street.0.world_mut();
+    let wades = world.query_filtered::<&Wades, With<Thief>>().single(world);
+    assert_eq!(wades.ok(), Some(&Wades::RUNNER));
 }
 
 #[test]
