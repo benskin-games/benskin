@@ -12,7 +12,7 @@ use crate::{
     glow::{Glow, Hue},
     headlamp::HeadlampSwitch,
     lamps::BIKE_LAMPS,
-    riders::{OtherRider, Waving, load_behind},
+    riders::{OtherRider, TaxiLook, Waving, load_behind},
     view::{CHARCOAL, CREAM, DRIVER_SIZE, bike_mesh_in, painted},
     walking::{Going, StandIn},
 };
@@ -143,11 +143,11 @@ fn dress(
     mut commands: Commands,
     looks: Res<Looks>,
     mut meshes: ResMut<Assets<Mesh>>,
-    riders: Query<(Entity, &OtherRider), Without<Going>>,
+    riders: Query<(Entity, &TaxiLook), Without<Going>>,
 ) {
     for (entity, rider) in &riders {
-        let color = BIKE_COLORS[rider.number() as usize % BIKE_COLORS.len()];
-        let bike = meshes.add(loaded_bike(color, rider.manner()));
+        let color = BIKE_COLORS[rider.number as usize % BIKE_COLORS.len()];
+        let bike = meshes.add(loaded_bike(color, rider.manner));
         let part = |part, mesh: &Handle<Mesh>, material: &Handle<StandardMaterial>| {
             (
                 part,
@@ -246,7 +246,7 @@ pub(crate) fn flashes(headlamp: bool, seconds: f32) -> bool {
 
 fn show_signals(
     time: Res<Time>,
-    riders: Query<(&OtherRider, &HeadlampSwitch)>,
+    riders: Query<(Option<&OtherRider>, &HeadlampSwitch), With<TaxiLook>>,
     parents: Query<&ChildOf>,
     mut parts: Query<(Entity, &Part, &mut Transform, &mut Visibility)>,
 ) {
@@ -255,7 +255,8 @@ fn show_signals(
         let Some((rider, headlamp)) = above.find_map(|it| riders.get(it).ok()) else {
             continue;
         };
-        let signals = rider.signals();
+        // A bike that follows the player shows nothing.
+        let signals = rider.map(OtherRider::signals).unwrap_or_default();
         let steady = part != Part::Light || flashes(headlamp.0, time.elapsed_secs());
         let shown = steady && is_shown(part, signals);
         // Hidden boxes hide their parts too.
