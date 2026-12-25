@@ -83,6 +83,10 @@ const LEGS: [(usize, usize, f32); 2] = [(10, 13, 0.16), (11, 14, 0.14)];
 const BENDS: [(usize, usize, usize, f32); 4] =
     [(9, 10, 11, 1.0), (12, 13, 14, 1.0), (3, 4, 5, -1.0), (6, 7, 8, -1.0)];
 
+/// What someone on the ground moves, one after the other, and how fast it goes up, in metres per
+/// second.
+const STIRS: [(usize, f32); 4] = [(2, 1.1), (8, 1.6), (10, 1.3), (5, 1.4)];
+
 /// How thick the body is around each point, in metres.
 const THICK: [f32; POINTS] =
     [0.12, 0.1, 0.09, 0.09, 0.05, 0.05, 0.09, 0.05, 0.05, 0.1, 0.07, 0.08, 0.1, 0.07, 0.08];
@@ -150,6 +154,13 @@ impl Body {
     /// Moves all of it, without a change of speed.
     pub(crate) fn shift(&mut self, way: Vec3) {
         self.now.iter_mut().chain(&mut self.before).for_each(|it| *it += way);
+    }
+
+    /// Someone who lies there stirs a little: one end of the body gets a pull. Another `number` pulls
+    /// another one.
+    pub(crate) fn stirs(&mut self, number: usize) {
+        let (point, pull) = STIRS[number % STIRS.len()];
+        self.before[point] -= Vec3::Y * pull * STEP;
     }
 
     /// How the trunk is turned: its `x` goes to the left arm, its `y` to the neck, and its `z`
@@ -305,6 +316,23 @@ pub(super) mod tests {
         for (now, was) in body.points().iter().zip(before.points()) {
             assert!(now.distance(*was) / STEP < 0.5, "{} m/s", now.distance(*was) / STEP);
         }
+    }
+
+    #[test]
+    fn whoever_lies_there_for_long_stirs_and_stays_flat() {
+        let mut body = thrown(6.0, 1.5);
+        let mut stirred = 0.0_f32;
+        for step in 0..1_000 {
+            if step % 150 == 0 {
+                body.stirs(step / 150);
+            }
+            let before = body.points()[2].y;
+            body.step(&flat);
+            stirred = stirred.max((body.points()[2].y - before) / STEP);
+            let highest = body.points().iter().map(|it| it.y).fold(f32::MIN, f32::max);
+            assert!(highest < 0.55, "{highest} m at step {step}: {:?}", body.points());
+        }
+        assert!(stirred > 0.05, "the head only moves at {stirred} m/s");
     }
 
     #[test]

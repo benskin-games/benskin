@@ -11,7 +11,7 @@ Use this table when a form asks a question that this page does not list.
 |---|---|
 | Bribery | Yes. A corrupt officer wants a bribe, and the player can pay it |
 | Theft | Yes. A thief in uniform takes the cash. Clients flee without paying. A bandit who poses as a client takes the cash, and the picture goes black first |
-| Violence | Slapstick. A hard crash throws the driver off the bike, and he gets up after two seconds. Other riders and clients fall too. A fast bike can knock over an adult, a hen or a goat, and they get up and complain. Pupils and mothers with a baby always get away. No blood, wound, death or weapon, and no reward for a crash |
+| Violence | Slapstick. A hard crash throws the driver off the bike, and he gets up after two seconds. Other riders and clients fall too. A fast bike can knock over an adult, a hen or a goat, and they lie there for some seconds, get up and complain. Pupils and mothers with a baby always get away. No blood, wound, death or weapon, and no reward for a crash |
 | Alcohol | Bars stand along the street. Nobody drinks |
 | Tobacco, drugs, sex, swearing, gambling | None |
 | Player contact, accounts, shared content | None |
@@ -56,8 +56,8 @@ only with an account. So the notes for the reviewer say it on every store:
 | Realistic violence, weapons | None |
 | Gambling, contests, loot boxes | None |
 
-The game is for players of 13 and older. With these answers, Apple's table gives 13+. Never soften an answer to
-get a lower age.
+The game is for players of 18 and older. These answers alone give 13+ in Apple's table, so choose the higher age by
+hand. Never soften an answer to get a lower age.
 
 ## Steam
 

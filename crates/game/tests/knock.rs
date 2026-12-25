@@ -146,10 +146,10 @@ fn a_client_falls_with_the_bike_and_walks_away_once_they_are_up() {
     assert_eq!(app.world_mut().query::<&Client>().iter(app.world()).count(), 0);
     let (start, floored) = walker(&mut app).unwrap();
     assert!(floored.is_some_and(|it| it.thrown.length() > 1.0), "{floored:?}");
-    ride(&mut app, Moment::back_on_the_feet() - 0.3);
+    ride(&mut app, 6.0);
     let (lies, floored) = walker(&mut app).unwrap();
     assert!(lies == start && floored.is_some(), "from {start} to {lies}");
-    ride(&mut app, 2.0);
+    ride(&mut app, 8.0);
     let (walks, floored) = walker(&mut app).unwrap();
     assert!(walks.distance(start) > 0.5 && floored.is_none(), "from {start} to {walks}");
 }

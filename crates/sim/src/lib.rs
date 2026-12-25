@@ -21,6 +21,7 @@ pub mod hazard;
 pub mod hurry;
 pub mod known;
 mod layout;
+pub mod lying;
 pub mod map;
 pub mod noise;
 pub mod on_foot;

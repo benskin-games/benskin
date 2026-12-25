@@ -218,8 +218,13 @@ impl Moment {
     /// How long after a hit someone on foot goes on their way, in seconds.
     #[must_use]
     pub fn back_on_the_feet() -> f32 {
-        let [_, _, _, (_, returns), _] = Self::FALL;
-        returns
+        Self::Returns.ends()
+    }
+
+    /// When this moment of a fall is over, in seconds after the hit.
+    #[must_use]
+    pub fn ends(self) -> f32 {
+        Self::FALL.iter().find(|it| it.0 == self).map_or(f32::INFINITY, |it| it.1)
     }
 
     /// How long this moment of a fall lasts, in seconds.

@@ -277,7 +277,11 @@ pub(crate) fn cross(
                 (Some(down), Some(mut floored)) => floored.seconds = down.seconds,
                 (Some(down), None) => {
                     let thrown = Vec3::new(down.aside, 0.0, down.thrown);
-                    commands.entity(id).insert(Floored { seconds: down.seconds, thrown });
+                    commands.entity(id).insert(Floored {
+                        seconds: down.seconds,
+                        thrown,
+                        lying: down.lying,
+                    });
                     if let Some((bike, _, velocity, _)) = near_bikes().nth(down.by) {
                         falls.write(KnockedOver { who: id, bike, speed: velocity.length() });
                     }
@@ -294,6 +298,8 @@ pub(crate) fn cross(
             // Those who rest look along the street. They turn to the road before they cross it.
             let wanted = Quat::from_rotation_y(faces.map_or(PI, |across| -across * FRAC_PI_2));
             let blend = 1.0 - (-TURNING * seconds).exp();
+            // Nobody turns while they lie there.
+            let blend = if member.down.is_some() { 0.0 } else { blend };
             let turned = body.rotation.slerp(wanted, blend);
             let next = place(&shape, member, *z).with_rotation(turned);
             if let Some(mut velocity) = velocity {

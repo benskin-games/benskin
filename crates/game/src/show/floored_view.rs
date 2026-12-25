@@ -1,14 +1,17 @@
-//! How those look whom a bike knocks over: people roll and get up, a hen and a goat turn over once and run.
+//! How those look whom a bike knocks over: people roll, lie there and get up. A hen and
+//! a goat turn over once, lie on their side, get up and run.
 //! Where they are does not change here.
 
-use std::f32::consts::{PI, TAU};
+use std::f32::consts::{FRAC_PI_2, PI, TAU};
 
 use benskin_sim::shock::Moment;
 use bevy::{ecs::system::SystemParam, prelude::*, transform::TransformSystems};
 
 use crate::{
+    crossing::Crosser,
     floored::Floored,
-    hazard::Running,
+    hazard::GOAT_SIZE,
+    patch,
     thrown::{KNEELS, smooth},
     tumble::{self, Body, Skeleton, Tumble},
     walking::{Model, Shown, StandIn},
@@ -20,34 +23,46 @@ const UP: f32 = 0.3;
 const TRIPS: f32 = 0.5;
 /// How fast a body comes back to the place that the game gives it, per second.
 const COMES_BACK: f32 = 4.0;
+/// Someone on the ground moves a little this often, in seconds.
+const STIRS: f32 = 1.3;
 /// How long an animal needs to turn over once, in seconds.
 const TURNS_OVER: f32 = 0.7;
 /// How high the middle of an animal goes meanwhile, in metres.
 const HOPS: f32 = 0.18;
-/// A softer push only frightens a goat, in metres per second.
-const SOFT: f32 = 0.8;
 
-/// A model that turns over once.
+/// A model that turns over once and lies on its side.
 #[derive(Component, Debug, Clone, Copy)]
 struct Flips {
-    /// Since the hit, in seconds.
-    seconds: f32,
-    /// Around what, seen from the body.
+    /// Around what it turns over, seen from the body.
     axis: Vec3,
+    /// From its tail to its head, seen from the body.
+    long: Vec3,
+    /// How much lower its middle is when it lies on its side, in metres.
+    lower: f32,
     /// Where the model is without this.
     still: Option<Transform>,
+    /// Its dark patch, which stays on the ground, and where that one is on the model.
+    patch: Option<(Entity, Transform)>,
 }
 
 impl Flips {
-    fn new(axis: Vec3) -> Self {
-        Self { seconds: 0.0, axis, still: None }
+    /// An animal of those who cross looks along its `z`, and a goat along its `x`.
+    fn new(axis: Vec3, crosser: Option<&Crosser>) -> Self {
+        let (long, [_, height, width]) = match crosser {
+            Some(crosser) => (Vec3::Z, crosser.who.size()),
+            None => (Vec3::X, GOAT_SIZE.to_array()),
+        };
+        Self { axis, long, lower: (height - width) / 2.0, still: None, patch: None }
     }
 
-    /// How it moves the model.
-    fn turns(&self) -> Transform {
-        let share = (self.seconds / TURNS_OVER).min(1.0);
-        Transform::from_translation(Vec3::Y * HOPS * (PI * share).sin())
-            .with_rotation(Quat::from_axis_angle(self.axis, TAU * share))
+    /// How it moves the model, some `seconds` after the hit. It has got up again by the share `up`.
+    fn turns(&self, seconds: f32, up: f32) -> Transform {
+        let share = (seconds / TURNS_OVER).min(1.0);
+        let lies = smooth(share) * (1.0 - smooth(up));
+        let turned = Quat::from_axis_angle(self.axis, TAU * share);
+        let on_its_side = Quat::from_axis_angle(self.long, FRAC_PI_2 * lies);
+        Transform::from_xyz(0.0, HOPS * (PI * share).sin() - self.lower * lies, 0.0)
+            .with_rotation(on_its_side * turned)
     }
 }
 
@@ -57,7 +72,7 @@ pub struct FlooredViewPlugin;
 impl Plugin for FlooredViewPlugin {
     fn build(&self, app: &mut App) {
         app.add_systems(PreUpdate, put_back)
-            .add_systems(Update, (stand, fall_over, trip, get_up).chain().before(tumble::fall))
+            .add_systems(Update, (stand, fall_over, get_up).chain().before(tumble::fall))
             .add_systems(PostUpdate, flip.before(TransformSystems::Propagate));
     }
 }
@@ -93,10 +108,10 @@ fn throws(thrown: Vec3) -> (Vec3, Vec3) {
 fn fall_over(
     mut commands: Commands,
     skeleton: Skeleton,
-    fallen: Query<(Entity, &Floored, &Transform), Added<Floored>>,
+    fallen: Query<(Entity, &Floored, &Transform, Option<&Crosser>), Added<Floored>>,
     looks: Looks,
 ) {
-    for (body, floored, place) in &fallen {
+    for (body, floored, place, crosser) in &fallen {
         for model in looks.of(body) {
             let mut model = commands.entity(model);
             if let Some(points) = skeleton.points(model.id()) {
@@ -104,19 +119,8 @@ fn fall_over(
                 let tumble = Tumble::new(Body::new(points, velocity, tips));
                 model.insert((skeleton.of(model.id()), tumble));
             } else {
-                model.insert(Flips::new(axis(place, floored.thrown)));
+                model.insert(Flips::new(axis(place, floored.thrown), crosser));
             }
-        }
-    }
-}
-
-type JustHit = (Entity, &'static Transform, &'static Running);
-
-/// A goat rolls over, and runs on.
-fn trip(mut commands: Commands, goats: Query<JustHit, Added<Running>>, looks: Looks) {
-    for (goat, place, running) in goats.iter().filter(|it| it.2.hit.length() > SOFT) {
-        for model in looks.of(goat) {
-            commands.entity(model).insert(Flips::new(axis(place, running.hit)));
         }
     }
 }
@@ -128,14 +132,21 @@ fn get_up(
     mut tumbles: Query<&mut Tumble>,
 ) {
     for (floored, place, children) in &fallen {
-        let moment = Moment::after(floored.seconds, true);
+        let second = floored.second();
+        let moment = Moment::after(second, true);
+        let beat = |seconds: f32| (seconds / STIRS) as usize;
+        let stirs = floored.lying.is_still(floored.seconds)
+            && beat(floored.seconds) != beat(floored.seconds - time.delta_secs());
         for &child in children {
             let Ok(mut tumble) = tumbles.get_mut(child) else { continue };
             let way = (place.translation - tumble.body.points()[0]).with_y(0.0);
             tumble.body.shift(way * (COMES_BACK * time.delta_secs()).min(1.0));
+            if stirs {
+                tumble.body.stirs(beat(floored.seconds));
+            }
             tumble.weight = match moment {
                 Moment::Gives | Moment::Slides => 1.0,
-                Moment::Rises => 1.0 - smooth((moment.share(floored.seconds) / KNEELS).min(1.0)),
+                Moment::Rises => 1.0 - smooth((moment.share(second) / KNEELS).min(1.0)),
                 _ => 0.0,
             };
         }
@@ -158,25 +169,52 @@ fn stand(
     }
 }
 
-type Turning = (Entity, &'static mut Flips, &'static mut Transform);
+type Turning = (
+    Entity,
+    &'static ChildOf,
+    Option<&'static Children>,
+    &'static mut Flips,
+    &'static mut Transform,
+);
+type OnlyModels = (Without<StandIn>, Without<patch::Lying>);
 
 /// After all others have placed the model.
-fn flip(mut commands: Commands, time: Res<Time>, mut models: Query<Turning, Without<StandIn>>) {
-    for (model, mut flips, mut place) in &mut models {
-        flips.seconds += time.delta_secs();
-        if flips.seconds >= TURNS_OVER {
+fn flip(
+    mut commands: Commands,
+    fallen: Query<&Floored>,
+    mut models: Query<Turning, OnlyModels>,
+    mut patches: Query<&mut Transform, With<patch::Lying>>,
+) {
+    for (model, body, parts, mut flips, mut place) in &mut models {
+        let Ok(floored) = fallen.get(body.parent()) else {
             commands.entity(model).remove::<Flips>();
             continue;
-        }
+        };
         flips.still = Some(*place);
-        *place = flips.turns() * *place;
+        let up = floored.lying.gets_up(floored.seconds);
+        let still = place.compute_affine();
+        *place = flips.turns(floored.seconds, up) * *place;
+        for &part in parts.into_iter().flatten() {
+            let Ok(mut patch) = patches.get_mut(part) else { continue };
+            flips.patch = Some((part, *patch));
+            let there = place.compute_affine().inverse() * still * patch.compute_affine();
+            *patch = Transform::from_matrix(there.into());
+        }
     }
 }
 
-fn put_back(mut models: Query<(&mut Flips, &mut Transform)>) {
+fn put_back(
+    mut models: Query<(&mut Flips, &mut Transform), OnlyModels>,
+    mut patches: Query<&mut Transform, With<patch::Lying>>,
+) {
     for (mut flips, mut place) in &mut models {
         if let Some(still) = flips.still.take() {
             *place = still;
+        }
+        if let Some((patch, there)) = flips.patch.take()
+            && let Ok(mut patch) = patches.get_mut(patch)
+        {
+            *patch = there;
         }
     }
 }
@@ -193,11 +231,14 @@ mod tests {
     }
 
     #[test]
-    fn an_animal_turns_over_once_and_is_on_its_feet_again() {
-        let after = |seconds| Flips { seconds, ..Flips::new(Vec3::X) }.turns();
-        let (half, all) = (after(TURNS_OVER / 2.0), after(TURNS_OVER));
-        assert!((half.rotation * Vec3::Y).y < -0.99 && half.translation.y > 0.1);
-        assert!((all.rotation * Vec3::Y).y > 0.99 && all.translation.y < 0.01);
+    fn an_animal_turns_over_lies_on_its_side_and_is_on_its_feet_again() {
+        let flips = Flips::new(Vec3::Z, None);
+        let top = |it: Transform| (it.rotation * Vec3::Y).y;
+        let (half, lies) = (flips.turns(TURNS_OVER / 2.0, 0.0), flips.turns(3.0, 0.0));
+        assert!(top(half) < -0.5 && half.translation.y > 0.0, "{half:?}");
+        assert!(top(lies).abs() < 0.01 && lies.translation.y < -0.1, "{lies:?}");
+        let up = flips.turns(9.0, 1.0);
+        assert!(top(up) > 0.99 && up.translation.y.abs() < 0.01, "{up:?}");
     }
 
     #[test]

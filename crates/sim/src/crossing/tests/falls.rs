@@ -1,7 +1,6 @@
 //! Someone whom a bike knocks over.
 
 use super::*;
-use crate::shock::Moment;
 
 /// Someone in the middle of the road, and a bike at full speed that is about to touch them.
 fn knocked(kind: Kind, careful: bool) -> (Party, Bike) {
@@ -14,17 +13,17 @@ fn knocked(kind: Kind, careful: bool) -> (Party, Bike) {
 }
 
 #[test]
-fn whoever_is_knocked_over_slides_gets_up_and_goes_on() {
+fn whoever_is_knocked_over_slides_lies_there_gets_up_and_goes_on() {
     let (mut party, mut bike) = knocked(Kind::Walker, false);
     let (mut lay, mut slid, mut last) = (0.0, 0.0_f32, party.members[0]);
-    for _ in 0..(10.0 / STEP) as u32 {
+    for _ in 0..(16.0 / STEP) as u32 {
         party.step(&[bike], STEP);
         bike.along -= TOP_SPEED * STEP;
         last = party.members[0];
         slid = slid.max(-last.along);
         lay += if last.down.is_some() { STEP } else { 0.0 };
     }
-    assert!((lay - Moment::back_on_the_feet()).abs() < 0.1, "{lay} s");
+    assert!((7.0..13.0).contains(&lay), "{lay} s");
     assert!((1.5..5.0).contains(&slid), "{slid} m");
     assert!(last.down.is_none());
 }

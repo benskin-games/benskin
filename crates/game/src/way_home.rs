@@ -2,8 +2,8 @@
 //! them vanish in the street. Their way is in `benskin_sim::way_home`.
 
 use benskin_sim::{
+    lying::Lying,
     map::Area,
-    shock::Moment,
     slip,
     way_home::{Door, Walk, Ways},
 };
@@ -145,7 +145,8 @@ pub(crate) fn set_down(
             let aside = (place.translation - bike.translation).with_y(0.0).normalize_or_zero();
             let came = knocked.came.with_y(0.0) * FLIES_ON;
             let thrown = came.clamp_length_max(FASTEST) + aside * ASIDE;
-            person.insert(Floored { seconds: knocked.seconds, thrown });
+            let lying = Lying::person((7.0 * came.length()).fract());
+            person.insert(Floored { seconds: knocked.seconds, thrown, lying });
             // The same model falls, so nobody sees it change.
             let body = bodies.get(client).into_iter().flatten().copied();
             person.add_children(&body.filter(|it| models.contains(*it)).collect::<Vec<_>>());
@@ -180,7 +181,7 @@ pub(crate) fn go_home(
     for (entity, mut home, mut place, floored, hears) in &mut people {
         if let Some(mut floored) = floored {
             floored.seconds += time.delta_secs();
-            if floored.seconds < Moment::back_on_the_feet() {
+            if !floored.is_over() {
                 continue;
             }
             commands.entity(entity).remove::<Floored>();

@@ -2,7 +2,7 @@
 //! `benskin_sim::crossing`. How they fall is only for the eyes, in [`floored_view`](crate::floored_view).
 
 use avian3d::prelude::LinearVelocity;
-use benskin_sim::{contact::Wobble, crash::Obstacle, crossing::graze};
+use benskin_sim::{contact::Wobble, crash::Obstacle, crossing::graze, lying::Lying};
 use bevy::prelude::*;
 
 use crate::{
@@ -19,6 +19,22 @@ pub struct Floored {
     pub seconds: f32,
     /// How the hit threw them, in metres per second.
     pub thrown: Vec3,
+    /// How long they stay on the ground.
+    pub lying: Lying,
+}
+
+impl Floored {
+    /// The second of a fall without a pause that looks like this one.
+    #[must_use]
+    pub fn second(&self) -> f32 {
+        self.lying.second(self.seconds)
+    }
+
+    /// Whether they are on their feet again.
+    #[must_use]
+    pub fn is_over(&self) -> bool {
+        self.lying.is_over(self.seconds)
+    }
 }
 
 /// A bike knocked someone over.

@@ -47,14 +47,25 @@ Nobody falls under a bike slower than 8 m/s (29 km/h): everyone steps aside in t
 
 | Hit by the bike | Effect |
 |---|---|
-| Adult on foot | Is thrown aside, rolls, is up after 2.3 s, complains, and walks on after 3.2 s |
+| Adult on foot | Is thrown aside, rolls, lies there, gets up, complains and walks on |
 | Pupil, mother with a baby | Never hit: they always get away |
-| Hen | Rolls over and runs off after 0.9 s |
-| Goat | Rolls over its side once and runs on |
+| Hen | Rolls over once, lies on her side, gets up and runs off |
+| Goat | The same. A softer hit than 3 m/s only makes it run |
 | Zebu | Stops the bike, sways and stays on its feet. The herd hurries away |
 | Handcart | Stops the bike and sways |
 
-Someone who falls takes 0.8 m/s from the bike, and its handlebars shake. It costs no money.
+Someone who falls takes 0.8 m/s from the bike, and its handlebars shake. It costs no money. Everyone near hears it.
+
+### Who lies there
+
+| Who | Slides for 1.5 s, then lies there for | Gets up in |
+|---|---|---|
+| Person | 6 to 10 s | 0.8 s |
+| Animal | 4 to 7 s | 0.8 s |
+
+They stir a little while they lie there. Nobody has a wound. Whoever is in the way of the next bike rolls aside, and a
+goat gets up sooner. The driver, the other riders and a client who stays are back on their bikes after 3.9 s, or the
+ride would stop.
 
 ## The shock wave
 
@@ -75,8 +86,9 @@ takes 14 m/s by 22 cm. The signs for the thumbs stay straight. It pushes nothing
 Time never stops or slows down for a hit. Whoever falls stretches out: from 0.4 s on, hips and knees no longer fold.
 Other people who fall get up 0.2 s one after the other.
 
-A client who has had enough falls with the bike, is up after 2.3 s and walks home. One who stays comes back to the
-seat. Nobody bleeds or has a wound. During this time nobody gets on the bike, and the driver cannot get off.
+A client who has had enough falls with the bike, [lies there](#who-lies-there) like the others in the street, and
+walks home. One who stays comes back to the seat. Nobody bleeds or has a wound. During this time nobody gets on the
+bike, and the driver cannot get off.
 
 ## When a pole falls
 
@@ -104,6 +116,7 @@ A pole turns solid only when no bike and no driver is under it.
 | `play/knock.rs` | Moves the bike |
 | `bike_motion/hit.rs` | Shows the crushed front, the back that goes up, and the fall |
 | `play/floored.rs` | Says who is not on their feet after a hit |
+| `lying.rs` in `crates/sim/src` | Says how long they lie there |
 | `show/floored_view.rs` | Shows people and animals who fall, and clients who fall off for good |
 | `show/thrown.rs` | Shows those who are thrown off, on their way |
 | `show/riders_fall.rs` | Lays down the bike of another rider |

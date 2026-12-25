@@ -221,8 +221,10 @@ impl Party {
                 .find(|path| path.arrives < JUMPS_WITHIN && path.holds(member.across))
                 .filter(|_| !member.who.is_solid());
             let before = (member.across, member.along);
+            // The same for every bike, and another one for each member.
+            let chance = (self.since_thought + 0.37 * index as f32).fract();
             let hit = bikes.iter().enumerate().find_map(|(at, bike)| {
-                member.down.is_none().then_some((at, down::hit(&member, at, bike)?))
+                member.down.is_none().then_some((at, down::hit(&member, at, bike, chance)?))
             });
             if let Some((by, fall)) = hit {
                 member.down = Some(fall);
@@ -363,7 +365,7 @@ fn lie(member: &mut Member, paths: &[Path], is_in_the_way: bool, seconds: f32) {
     if is_in_the_way {
         member.across = jump(member, paths, seconds);
     }
-    let is_over = fall.is_over(member.who);
+    let is_over = fall.is_over();
     member.down = (!is_over).then_some(fall);
     if is_over && member.who == Who::Hen {
         member.hurry = FLEES;

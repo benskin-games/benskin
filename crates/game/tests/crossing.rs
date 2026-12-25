@@ -269,9 +269,13 @@ fn a_fast_bike_knocks_a_seller_over_who_gets_up_again() {
     let thuds = &app.world().resource::<Thuds>().0;
     assert_eq!(thuds.len(), 1, "{thuds:?}");
     assert!(thuds[0].crash().loudness() > 90.0, "nobody hears it: {thuds:?}");
+    // A party that the player leaves behind stands still.
+    app.insert_resource(Controls { throttle: 0.0, steer: 0.0 });
     run(&mut app, 4);
-    let world = app.world_mut();
-    assert_eq!(world.query::<&Floored>().iter(world).count(), 0, "he never gets up");
+    let lie = |app: &mut App| app.world_mut().query::<&Floored>().iter(app.world()).count();
+    assert_eq!(lie(&mut app), 1, "he jumps up at once");
+    run(&mut app, 9);
+    assert_eq!(lie(&mut app), 0, "he never gets up");
 }
 
 #[test]
