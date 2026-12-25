@@ -28,7 +28,7 @@ const OUT_OF_STEP: f32 = 0.37;
 #[derive(Component, Debug, Default, Clone, Copy, PartialEq)]
 pub struct Going {
     /// In metres per second.
-    pub(super) speed: f32,
+    pub(crate) speed: f32,
     /// In metres, since the start.
     pub(crate) way: f32,
     pub(super) last: Option<Vec3>,
@@ -78,7 +78,8 @@ type WhoSteps = (
     &'static mut Shown,
 );
 
-/// Plays the movement that fits the speed. Those whom nobody sees stand still.
+/// Plays the movement that fits the speed. Those whom nobody sees stand still, after a first movement:
+/// without one, they would come into view with their arms stretched out, as in their file.
 pub(super) fn step(
     models: Res<Models>,
     bodies: Query<&Going>,
@@ -92,7 +93,7 @@ pub(super) fn step(
             continue;
         };
         let Ok(going) = bodies.get(body.parent()) else { continue };
-        if !visible.get() {
+        if !visible.get() && shown.plays.is_some() {
             if !player.all_paused() {
                 player.pause_all();
             }

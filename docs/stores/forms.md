@@ -11,7 +11,7 @@ Use this table when a form asks a question that this page does not list.
 |---|---|
 | Bribery | Yes. A corrupt officer wants a bribe, and the player can pay it |
 | Theft | Yes. A thief in uniform takes the cash. Clients flee without paying. A bandit who poses as a client takes the cash, and the picture goes black first |
-| Violence | None. Nobody gets hurt: people and hens step aside, and there is no weapon |
+| Violence | Slapstick. A hard crash throws the driver off the bike, and he gets up after two seconds. People and hens step aside. No blood, wound, death or weapon, and no reward for a crash |
 | Alcohol | Bars stand along the street. Nobody drinks |
 | Tobacco, drugs, sex, swearing, gambling | None |
 | Player contact, accounts, shared content | None |
@@ -27,7 +27,7 @@ These issues change the table: bike theft
 Apple's list has no question on crime, bribery or theft. The questions of Google and Steam are visible
 only with an account. So the notes for the reviewer say it on every store:
 
-> Benskin is a comedy about moto-taxi drivers in Cameroon. It shows police bribery and theft. An officer may ask for a bribe, which the player can pay or avoid. A thief in uniform may take the player's cash. Clients may leave without paying. A bandit who poses as a client may take the cash, and the scene ends before any violence. The officers belong to no real unit. Nobody gets hurt. AI tools made the images, 3D models and texts, and most of the code. No AI runs in the game. It needs no account and no connection.
+> Benskin is a comedy about moto-taxi drivers in Cameroon. It shows police bribery and theft. An officer may ask for a bribe, which the player can pay or avoid. A thief in uniform may take the player's cash. Clients may leave without paying. A bandit who poses as a client may take the cash, and the scene ends before any violence. The officers belong to no real unit. A crash throws the driver off his bike, and he gets up unhurt. AI tools made the images, 3D models and texts, and most of the code. No AI runs in the game. It needs no account and no connection.
 
 ## Google Play
 
@@ -52,12 +52,12 @@ only with an account. So the notes for the reviewer say it on every store:
 | Horror or fear | None |
 | Alcohol, tobacco or drug use or references | Infrequent: the street has bars |
 | Medical, sexual or suggestive content | None |
-| Cartoon or fantasy violence | None |
+| Cartoon or fantasy violence | Infrequent: the driver falls off his bike and gets up |
 | Realistic violence, weapons | None |
 | Gambling, contests, loot boxes | None |
 
-With these answers, Apple's table gives 13+, because of the bars. Without the alcohol answer, it would give
-4+. Never remove that answer to get a lower age.
+With these answers, Apple's table gives 13+, because of the bars. Without the alcohol answer, it could be
+lower. Never remove that answer to get a lower age.
 
 ## Steam
 

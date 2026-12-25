@@ -8,15 +8,22 @@ use crate::{bike::Bike, parts::Damage};
 
 /// The parts that a hit bends out of their place: the point that still holds each one, inside the
 /// part, and its turn around `x`, `y` and `z`, in radians.
-pub(super) const BENT: [(Part, &str, Vec3, Vec3); 4] = [
+pub(super) const BENT: [(Part, &str, Vec3, Vec3); 8] = [
     // It hangs from its fixing, and looks at the road.
     (Part::Headlamp, "headlamp", Vec3::ZERO, Vec3::new(0.35, 0.3, 0.6)),
     // The camera behind the bike sees the rack.
     (Part::Seat, "rack", Vec3::new(0.60, 0.76, 0.0), Vec3::new(0.5, 0.15, -0.45)),
     (Part::Mudguard, "guard_front", Vec3::new(-0.2, 0.32, 0.0), Vec3::new(0.0, 0.25, 0.14)),
     (Part::Wheel, "guard_right", Vec3::new(0.45, 0.6, -0.16), Vec3::new(-0.35, 0.0, 0.2)),
+    // The end of the exhaust hangs just above the ground.
+    (Part::Engine, "exhaust", Vec3::new(0.1, 0.3, -0.12), Vec3::new(0.0, 0.1, -0.2)),
+    // It left the teeth of the rear wheel.
+    (Part::Chain, "chain", Vec3::new(0.0, 0.0, 0.065), Vec3::new(0.0, 0.0, -0.22)),
+    // The rod came loose from the rear wheel, and points away from it.
+    (Part::Brakes, "brake_rear", Vec3::new(0.03, -0.06, -0.08), Vec3::new(0.0, 0.2, -0.2)),
+    (Part::TailLamp, "tail_lamp", Vec3::new(-0.02, 0.03, 0.0), Vec3::new(0.5, 0.0, -0.5)),
 ];
-/// Angle of a bent wheel or mudguard, in radians.
+/// Angle of a bent wheel, mudguard or spring, in radians.
 const ASKEW: f32 = 0.2;
 /// The parts of a wheel that a hit buckles.
 pub(super) const BUCKLED: [&str; 2] = ["wheel_front", "tyre_front"];

@@ -127,6 +127,7 @@ fn find_the_parts(
             match names.get(entity).map(Name::as_str) {
                 Ok("wheel_front") => commands.entity(entity).insert(Fragile(Part::Wheel)),
                 Ok("mudguard_front") => commands.entity(entity).insert(Fragile(Part::Mudguard)),
+                Ok("shock_left") => commands.entity(entity).insert(Fragile(Part::Shocks)),
                 _ => continue,
             };
         }
@@ -256,6 +257,11 @@ fn lost(part: Part) -> (&'static str, Option<&'static str>) {
         Part::Mudguard => ("mudguard_front", None),
         Part::Seat => ("seat", Some("side_cover_left")),
         Part::Mirror => ("mirror_left", None),
+        Part::Engine => ("engine", None),
+        Part::Chain => ("chain", None),
+        Part::Brakes => ("brake_rear", None),
+        Part::Shocks => ("shock_left", None),
+        Part::TailLamp => ("tail_lamp", None),
     }
 }
 
