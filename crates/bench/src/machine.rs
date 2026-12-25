@@ -20,6 +20,21 @@ fn processor_in(cpuinfo: &str) -> Option<String> {
     Some(line.split_once(':')?.1.trim().to_owned())
 }
 
+/// The RAM of this device in mebibytes, where the system writes it in a file. A phone reports a
+/// little less than its box says.
+pub(crate) fn ram_mib() -> Option<u64> {
+    if !cfg!(any(target_os = "linux", target_os = "android")) {
+        return None;
+    }
+    ram_in(&std::fs::read_to_string("/proc/meminfo").ok()?)
+}
+
+fn ram_in(meminfo: &str) -> Option<u64> {
+    let line = meminfo.lines().find_map(|line| line.strip_prefix("MemTotal:"))?;
+    let kibibytes: u64 = line.trim().strip_suffix("kB")?.trim().parse().ok()?;
+    Some(kibibytes / 1_024)
+}
+
 pub(crate) fn graphics(info: &RenderAdapterInfo) -> Graphics {
     Graphics {
         chip: info.name.clone(),
@@ -51,6 +66,13 @@ mod tests {
     fn the_processor_is_the_first_model_name() {
         let cpuinfo = "processor\t: 0\nmodel name\t: Fast One\n\nmodel name\t: Fast Two\n";
         assert_eq!(processor_in(cpuinfo).as_deref(), Some("Fast One"));
+    }
+
+    #[test]
+    fn the_ram_is_in_mebibytes() {
+        let meminfo = "MemTotal:       11829248 kB\nMemFree:          204800 kB\n";
+        assert_eq!(ram_in(meminfo), Some(11_552));
+        assert_eq!(ram_in("MemFree: 204800 kB\n"), None);
     }
 
     #[test]
