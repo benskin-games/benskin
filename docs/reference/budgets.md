@@ -7,7 +7,7 @@ a budget does not merge.
 |---|---|---|---|---|
 | Frame time | 16.7 ms | 16.7 ms | 16.7 ms | `just bench`, which has no chase yet: its bike never stops, so no client flees |
 | Physics and rules | 3 ms | 3 ms | 3 ms | `just bench` |
-| Triangles on screen | 250,000 | 60,000 | 60,000 | `just bench` |
+| Triangles on screen | 375,000 | 90,000 | 90,000 | `just bench` |
 | Draw calls | 250 | 100 | 100 | `just bench` |
 | Memory | 1,000 MB | 400 MB | 400 MB | `just bench` |
 
@@ -46,6 +46,29 @@ Some hosts allow less than these limits:
 
 The limits for triangles, draw calls and physics are proposed. Gate 1 measures them on the
 reference phone and on a computer with integrated graphics.
+
+On 2026-12-25 the maintainer asked for about half as many triangles again in every model, because the
+models did not look real enough. The limit for triangles went up by half with them. No phone has
+measured it.
+
+## Triangles of one model
+
+The town may take 21,000 of the triangles on screen on the lowest tier of a phone and a browser.
+These limits are for one file. The level decides [which copy shows](quality.md).
+
+| Model | Detailed file | Light copy |
+|---|---|---|
+| Person | 6,000 | 2,800 |
+| Large animal, from a goat to a zebu | 3,000 | 1,050 |
+| Small animal, such as a hen or a cat | 1,500 | 450 |
+| House or public building | 12,000 | 3,000 |
+| Vehicle or boat | 12,000 | 1,000 |
+| Stall, shop or craft goods | 6,000 | 1,500 |
+| Heap of goods or food | 4,500 | 1,200 |
+| Lamp, pole, sign, furniture or other small thing | 1,500 | 300 |
+
+A very large building is made of several parts. The player's bike keeps its 40,000, and the game
+grows the plants itself.
 
 ## Where 60 frames per second holds
 
