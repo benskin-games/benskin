@@ -263,3 +263,4 @@ with the same number. A `Lot` is the ground of a building, turned like its stree
 The tests of `map.rs` check that every street can be reached and that the crossroads have two ways
 to them. The tests of `view.rs` check the triangles at each place in their list `PLACES`: add the
 new crossing there.
+
