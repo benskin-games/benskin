@@ -33,6 +33,7 @@ little over the last 15% of that distance. So do its nearer looks, and the soft 
 |---|---|---|---|---|
 | Street lamps | 110 m | 130 m | 200 m | 380 m |
 | Poles, signs and other small things | 90 m | 110 m | 180 m | 250 m |
+| Goods in front of a shop | 40 m | 50 m | 130 m | 250 m |
 | Cones, pots and branches | 50 m | 60 m | 130 m | 250 m |
 | Trees | 250 m | 250 m | 250 m | 250 m |
 | What people keep beside their houses | - | - | 85 m | 130 m |
