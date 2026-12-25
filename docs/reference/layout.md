@@ -389,7 +389,7 @@ After he pays, he counts the money for a few seconds before he can walk again. W
 | Umbrella, luxurious finish | Bought once, and [they stay on the bike](#what-the-bike-can-carry) |
 | Padlock | Bought once. It [holds up a thief](#a-parked-bike-can-be-stolen) |
 | Own bike | Shows only while the player rides the old bike of the owner. It comes back from the scrapyard with everything that was on it |
-| Pay in cash, pay by phone | Each one uses only its own money. A debt comes first |
+| Pay in cash, pay by phone | Each one uses only its own money. A debt on the phone does not stop a payment in cash |
 
 A finger or the mouse presses a card, then a way to pay. On a keyboard or a gamepad, left and right choose
 a card, and up and down a way to pay. Enter or the lower button pays, and Escape leaves. A client on
