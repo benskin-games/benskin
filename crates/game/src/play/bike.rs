@@ -246,9 +246,10 @@ pub(crate) fn drive(
         friction.set_if_neq(rubbing(grip));
         let ride = match asked {
             Some(_) => Handling::OTHERS,
-            None => {
-                feel.with(fitted.copied().unwrap_or_default(), day.weather()).with_braking(load)
-            }
+            None => feel
+                .with(fitted.copied().unwrap_or_default(), day.weather())
+                .with_braking(load * broken.braking())
+                .with_pickup(broken.pickup()),
         }
         .on_ground(grip);
         let speed = match asked {
@@ -258,7 +259,8 @@ pub(crate) fn drive(
             }
             None => {
                 still.0 = 0.0;
-                ride.next_speed(current, controls.throttle * top_speed, seconds)
+                let pull = if broken.chain_holds(time.elapsed_secs()) { 1.0 } else { 0.0 };
+                ride.next_speed(current, controls.throttle * pull * top_speed, seconds)
             }
         };
         let steer = match (asked, hands) {
