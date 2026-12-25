@@ -3,6 +3,7 @@
 
 use std::collections::{HashMap, HashSet};
 
+use benskin_sim::quality::Platform;
 use bevy::prelude::*;
 
 use super::{
@@ -12,6 +13,7 @@ use super::{
     far::FarTowns,
     files::{Files, Shelf, are_settled, open},
     making::{Made, make},
+    memory::holds_the_whole_map,
     mipmaps::Shrinking,
     near::{Need, Standing, needs, needs_beyond, standing_on},
     veil::Veil,
@@ -99,12 +101,17 @@ pub(super) fn ask(
     loading.since_asked += time.delta_secs();
     if loading.since_asked > EVERY || has_changed {
         loading.since_asked = 0.0;
+        let platform = choice.as_ref().map_or_else(Platform::of_this_build, |it| it.platform);
         let level = quality::now(choice);
         let eye = camera.iter().next().map_or(Vec2::ZERO, |eye| eye.translation().xz());
         let mut needs = needs(&loading.standing, eye, level);
         for look in &waiting {
             // Such as a car that comes from somewhere else.
             needs.entry(look.on(level)).or_insert(Need::NOW);
+        }
+        if holds_the_whole_map(platform) {
+            // The nearest still come first.
+            needs.values_mut().for_each(Need::keep);
         }
         for (look, need) in needs_beyond(&loading.beyond, eye, level) {
             needs.entry(look).or_insert(need).and(need);

@@ -17,6 +17,10 @@ The code is in `crates/game/src/show/town_view`.
 The [level](quality.md) says how far houses show: 220 m on Least and Light, 700 m on Medium, and the whole map
 from Strong up. So on Strong and Full, the rest of the map also comes during the ride.
 
+A computer keeps every model of the map from then on, and so does a phone with 6 GB of RAM or more. The rest
+comes after the start, the nearest first. Only phones with less RAM let models go. The [memory limits](budgets.md#memory)
+say why.
+
 What flies apart in a crash and the cars that drive are always there, because they can be anywhere.
 
 ## What the player sees meanwhile

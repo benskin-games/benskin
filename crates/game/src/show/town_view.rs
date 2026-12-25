@@ -38,6 +38,7 @@ mod gone;
 mod loading;
 mod looks;
 mod making;
+mod memory;
 mod mipmaps;
 mod near;
 mod veil;

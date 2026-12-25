@@ -81,6 +81,11 @@ impl Need {
         self.ahead < AHEAD
     }
 
+    /// It may come now, and stays as long as the map does.
+    pub(super) fn keep(&mut self) {
+        self.ahead = 0.0;
+    }
+
     /// The look is for two things: it comes for the first of them.
     pub(super) fn and(&mut self, other: Self) {
         self.turn = self.turn.min(other.turn);
