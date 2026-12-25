@@ -152,8 +152,8 @@ impl BuildingKind {
             Self::PowerStation => (30.0, 20.4, 28.8),
             Self::TransformerYard => (16.8, 12.4, 7.3),
             Self::FuelTanks => (19.2, 12.4, 7.7),
-            Self::Warehouse => (24.9, 15.1, 8.3),
-            Self::Depot => (16.8, 20.8, 8.5),
+            Self::Warehouse => (24.9, 15.1, 8.6),
+            Self::Depot => (17.1, 20.8, 8.7),
             Self::BottlingWorks => (27.2, 16.2, 16.0),
             Self::Factory => (23.2, 15.2, 18.5),
         }

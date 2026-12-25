@@ -25,7 +25,7 @@ streets that are there now are the least that a quarter needs to join the town.
 | Hill | `hill.rs` | `x` -510 to -110, `z` -620 to -200 | Small houses close to each other, dark lanes, a small market |
 | University | `campus.rs` | `x` -510 to -190, `z` -960 to -680 | Lecture halls, lawns, students in a hurry |
 | Ministries | `ministries.rs` | `x` 90 to 550, `z` -620 to -200 | Large buildings, an avenue with a roundabout, guards |
-| Factories | `industry.rs` | `x` 190 to 610, `z` -980 to -680 | Warehouses, a brewery, trucks, the power station |
+| Factories | `industry.rs` | `x` 190 to 610, `z` -980 to -680 | Stores, a bottling works, trucks, the power station |
 | Stadium | `stadium.rs` | `x` 350 to 730, `z` 200 to 560 | The stadium, bars, a small market |
 | Plantations | `plantation.rs` | `x` -450 to -190, `z` 200 to 400 | Bananas, cocoa, the cattle market |
 | Fishermen | `fishers.rs` | `x` 350 to 730, `z` 560 to 800 | A village, boats, the edge of a lake |
@@ -45,7 +45,8 @@ streets that are there now are the least that a quarter needs to join the town.
 
 ## Large power lines
 
-The power comes from the factories, at 400, -830. `Map::power_lines` has the lines, and
+The power comes from the factories, at 400, -830. It leaves at the steel frame in the yard of
+transformers, near 388, -877, six metres above the ground. `Map::power_lines` has the lines, and
 their poles follow these roads:
 
 | Line | Its way |

@@ -20,6 +20,7 @@ land between, each in its own file: see [the town plan](town-plan.md).
 | Bus station | `x` from -190 to 190, `z` from -1160 to -860 | Gravelly red laterite | Mixed. Broken asphalt, with many minibuses and taxis |
 | Housing estate | `x` from 550 to 970, `z` from -680 to -340 | Red clay, freshly cut | A grid of [paving stones](roads.md) with lamps, between villas |
 | Lowland | `x` from -770 to -450, `z` from 300 to 700 | Grey valley clay | Winding. Houses on stilts |
+| Factories | `x` from 190 to 610, `z` from -980 to -680 | Red clay, freshly cut | A grid. Stores, factories and parked trucks, and one dark lane in a bad state through the middle |
 
 The heavy axis goes on through the new quarter.
 
@@ -35,6 +36,7 @@ leave it. In the east the ring is good asphalt. In the west it is a track of ear
 | Bus station | The painted gate. A bike can ride through it |
 | Housing estate | The water tower |
 | Lowland | The hall of the chief, where the track from the north arrives |
+| Factories | The power station: its two towers of pipes, 29 metres high, stand at the crossing with its yard of transformers, its fuel tanks and a bottling works |
 
 `Map::first_streets` counts the streets of the first three quarters. Their houses are placed first,
 as if the rest did not exist. So a new street outside never moves a house that players know. It only
@@ -109,6 +111,7 @@ stand close and a villa takes more room. Every building looks at its street.
 | Rows of rooms to rent | Among the houses, most of them in the old quarter |
 | Scrapyards | On the quiet streets and beside the road out |
 | Houses on stilts | In the lowland |
+| Stores with a loading dock, blue stores, factories of bricks | Between the factories |
 | Washing on a line, pots on a fire | Beside one house in three, and in front of one kitchen in two |
 | Painted signs | Beside the front of what they speak of: the rows of rooms to rent, the scrapyards, one kitchen in two, and one unfinished house in two. An arrow shows where each street of the traders begins. None takes the ground of a police check |
 | Stones that count the way | Beside the road out, every 60 metres |
