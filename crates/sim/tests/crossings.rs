@@ -3,7 +3,9 @@
 use std::{collections::BTreeSet, thread};
 
 use benskin_sim::{
-    riding::{COASTING, speed_towards, turn_rate},
+    riding::{COASTING, Handling},
+    slip,
+    soil::Soil,
     traffic::{
         BOARDING, Choice, Hazard, HazardKind, Manner, NOTICE, OtherBike, Plea, ROAD_HALF_WIDTH,
         Rider, SEES, Side, Sight, Signals, chooses, steer_towards,
@@ -62,6 +64,8 @@ struct Street {
     hazards: Vec<(HazardKind, f32, f32)>,
     client: Option<f32>,
     boarded: f32,
+    /// The share of the dry grip that is left.
+    grip: f32,
 }
 
 /// What happened on one street.
@@ -75,12 +79,13 @@ struct Report {
 }
 
 impl Street {
-    fn new(seed: u64) -> Self {
+    fn new(seed: u64, grip: f32) -> Self {
         let mut rng = Rng::with_seed(seed);
         let bikes = (0..8u8).map(|index| {
             let towards = if index % 2 == 0 { 1.0 } else { -1.0 };
             let manner = Manner::ALL[rng.usize(0..Manner::ALL.len())];
-            let rider = Rider::new(manner, rng.u64(..));
+            let mut rider = Rider::new(manner, rng.u64(..));
+            rider.rides_on(grip);
             let start = f32::from(index / 2) * -25.0;
             Bike {
                 x: rider.home() * towards,
@@ -110,7 +115,7 @@ impl Street {
             (kind, rng.f32() * 6.0 - 3.0, f32::from(place) * 16.0 + rng.f32() * 8.0)
         });
         let hazards = hazards.collect();
-        Self { bikes, hazards, client: Some(100.0 + rng.f32() * 100.0), boarded: 0.0 }
+        Self { bikes, hazards, client: Some(100.0 + rng.f32() * 100.0), boarded: 0.0, grip }
     }
 
     fn see(&self, index: usize) -> (Vec<Hazard>, Vec<OtherBike>, Option<f32>) {
@@ -174,13 +179,14 @@ impl Street {
 
     fn ride(&mut self, index: usize, report: &mut Report) {
         let me = &self.bikes[index];
-        let speed = speed_towards(me.speed, me.choice.speed, me.choice.brakes, STEP);
+        let ride = Handling::OTHERS.on_ground(self.grip);
+        let speed = ride.speed_towards(me.speed, me.choice.speed, me.choice.brakes, STEP);
         if me.speed.abs() - speed.abs() > COASTING * STEP + 1e-4 && me.shown.arm_up < NOTICE - 0.01
         {
             report.sudden.push(format!("bike {index} brakes after {} s", me.shown.arm_up));
         }
         let steer = steer_towards(me.choice.line, me.x * me.towards, me.lean, speed);
-        let lean = (me.lean - turn_rate(speed, steer) * STEP).clamp(-0.9, 0.9);
+        let lean = (me.lean - ride.turn_rate(speed, steer) * STEP).clamp(-0.9, 0.9);
         let x = me.x + speed * lean * me.towards * STEP;
         let along = me.along + speed * (1.0 - lean * lean).sqrt() * me.towards * STEP;
         // A bike that touches another one slides along it.
@@ -226,8 +232,8 @@ impl Street {
     }
 }
 
-fn cross(seed: u64) -> Report {
-    let mut street = Street::new(seed);
+fn cross(seed: u64, grip: f32) -> Report {
+    let mut street = Street::new(seed, grip);
     let mut report = Report::default();
     let mut since = std::collections::BTreeMap::new();
     let riders = street.bikes.len();
@@ -260,11 +266,13 @@ fn cross(seed: u64) -> Report {
     report
 }
 
-/// The same 1,000 streets for each test that reads them, four at a time.
-fn crossings() -> Vec<Report> {
+/// 1,000 streets with this grip, four at a time.
+fn crossings(grip: f32) -> Vec<Report> {
     thread::scope(|scope| {
         let workers = [0, 1, 2, 3].map(|part| {
-            scope.spawn(move || (0..250).map(|seed| cross(seed * 4 + part)).collect::<Vec<_>>())
+            scope.spawn(move || {
+                (0..250).map(|seed| cross(seed * 4 + part, grip)).collect::<Vec<_>>()
+            })
         });
         workers.into_iter().flat_map(|worker| worker.join().unwrap_or_default()).collect()
     })
@@ -272,7 +280,16 @@ fn crossings() -> Vec<Report> {
 
 #[test]
 fn a_thousand_streets_never_leave_two_bikes_stuck_face_to_face() {
-    let reports = crossings();
+    nobody_is_stuck(slip::DRY);
+}
+
+#[test]
+fn a_thousand_soaked_streets_of_clay_never_do_either() {
+    nobody_is_stuck(Soil::ValleyClay.soaked_grip());
+}
+
+fn nobody_is_stuck(grip: f32) {
+    let reports = crossings(grip);
     assert_eq!(reports.len(), 1_000);
     let standoff = reports.iter().map(|report| report.longest_standoff).fold(0.0, f32::max);
     let longest = reports.iter().map(|report| report.seconds).fold(0.0, f32::max);
@@ -282,13 +299,15 @@ fn a_thousand_streets_never_leave_two_bikes_stuck_face_to_face() {
     assert!(sudden.is_empty(), "sudden moves: {sudden:?}");
     let late = reports.iter().filter(|report| report.arrived < 8).count();
     assert_eq!(late, 0, "streets where a bike never arrives");
-    assert!(standoff < STUCK, "two bikes face each other for {standoff} s");
+    // Everyone goes slower on wet ground, so they also need longer to make room.
+    let stuck = STUCK / slip::careful_pace(grip);
+    assert!(standoff < stuck, "two bikes face each other for {standoff} s");
 }
 
 #[test]
 fn the_same_seed_gives_the_same_traffic() {
-    assert_eq!(cross(5), cross(5));
-    assert_ne!(cross(5), cross(6));
+    assert_eq!(cross(5, slip::DRY), cross(5, slip::DRY));
+    assert_ne!(cross(5, slip::DRY), cross(6, slip::DRY));
 }
 
 #[test]

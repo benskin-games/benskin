@@ -6,6 +6,7 @@ use super::{
     Beast, Home, Kind, Prey,
     plane::{Place, distance, length, minus, plus, right_of, side, times, unit},
 };
+use crate::slip;
 
 /// How long an animal looks at someone before it runs after them.
 pub const WARNING: f32 = 0.6;
@@ -80,6 +81,8 @@ pub struct Animal {
     bored: f32,
     bites: u8,
     has_cloth: bool,
+    /// Share of its speed at which it runs on this ground.
+    footing: f32,
     pub(super) rng: Rng,
 }
 
@@ -97,6 +100,7 @@ impl Animal {
             bored: 0.0,
             bites: 0,
             has_cloth: false,
+            footing: 1.0,
             rng: Rng::with_seed(seed),
         }
     }
@@ -129,6 +133,11 @@ impl Animal {
     #[must_use]
     pub fn has_cloth(&self) -> bool {
         self.has_cloth
+    }
+
+    /// Tells it how much of the dry grip is left. With less, it runs more slowly.
+    pub fn runs_on(&mut self, grip: f32) {
+        self.footing = slip::on_foot(grip);
     }
 
     /// Puts it back home at once. Only for an animal that nobody sees.
@@ -275,7 +284,7 @@ impl Animal {
     fn go(&mut self, to: Place, speed: f32, is_free: &impl Fn(Place) -> bool, seconds: f32) {
         let way = minus(to, self.at);
         let Some(direction) = unit(way) else { return };
-        let step = times(direction, (speed * seconds).min(length(way)));
+        let step = times(direction, (speed * self.footing * seconds).min(length(way)));
         let tries = [step, (step.0, 0.0), (0.0, step.1)];
         let next = tries.into_iter().filter(|&it| it != (0.0, 0.0));
         if let Some(step) = next.into_iter().find(|&step| is_free(plus(self.at, step))) {

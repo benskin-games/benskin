@@ -28,6 +28,7 @@ pub mod runaway;
 pub mod shop;
 pub mod shortcut;
 pub mod signs;
+pub mod slip;
 pub mod soil;
 pub mod spots;
 pub mod story;

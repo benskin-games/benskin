@@ -3,9 +3,12 @@
 use fastrand::Rng;
 
 use super::{Bank, Guest};
-use crate::chase::{
-    Place,
-    plane::{distance, dot, length, minus, plus, right_of, times, unit},
+use crate::{
+    chase::{
+        Place,
+        plane::{distance, dot, length, minus, plus, right_of, times, unit},
+    },
+    slip,
 };
 
 /// How long the pig plays once: it lies down, rolls and stands up again.
@@ -76,6 +79,8 @@ pub struct Visitor {
     at: Place,
     facing: Place,
     phase: Phase,
+    /// Share of its speed at which it goes on this ground.
+    footing: f32,
     rng: Rng,
 }
 
@@ -84,7 +89,14 @@ impl Visitor {
     #[must_use]
     pub fn new(bank: Bank, seed: u64) -> Self {
         let facing = unit(bank.towards()).unwrap_or(times(bank.out, -1.0));
-        Self { bank, at: bank.at, facing, phase: Phase::Waits(0.0), rng: Rng::with_seed(seed) }
+        Self {
+            bank,
+            at: bank.at,
+            facing,
+            phase: Phase::Waits(0.0),
+            footing: 1.0,
+            rng: Rng::with_seed(seed),
+        }
     }
 
     /// Which animal it is.
@@ -121,6 +133,11 @@ impl Visitor {
     #[must_use]
     pub fn phase(&self) -> Phase {
         self.phase
+    }
+
+    /// Tells it how much of the dry grip is left. With less, it goes more slowly.
+    pub fn goes_on(&mut self, grip: f32) {
+        self.footing = slip::on_foot(grip);
     }
 
     /// Puts it at the water at once when it could be there, or else beside the road. Only for an
@@ -204,7 +221,8 @@ impl Visitor {
     fn go(&mut self, to: Place, speed: f32, seconds: f32) -> bool {
         let way = minus(to, self.at);
         if let Some(direction) = unit(way) {
-            self.at = plus(self.at, times(direction, (speed * seconds).min(length(way))));
+            self.at =
+                plus(self.at, times(direction, (speed * self.footing * seconds).min(length(way))));
             self.facing = direction;
         }
         let is_there = distance(self.at, to) < THERE;
@@ -216,7 +234,7 @@ impl Visitor {
 
     /// Whether a bike will pass here before the animal could be back beside the road.
     fn is_in_danger(&self, bikes: &[Passing]) -> bool {
-        let back = distance(self.at, self.bank.at) / self.guest().runs();
+        let back = distance(self.at, self.bank.at) / (self.guest().runs() * self.footing);
         let time = STANDS_UP + back + SPARE;
         bikes.iter().any(|bike| self.passes(bike, self.at, time))
     }
