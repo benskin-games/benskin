@@ -15,8 +15,9 @@ use bevy::{
 use super::{
     FarTown, Rolling,
     built::{BuiltThing, boxed, built_things},
-    copies::{Copy, light_copy, soup_of, stand_ins_of},
+    copies::{Copy, soup_of, stand_ins_of},
     far::{Region, far_range, middle_of},
+    light_copies::light_copy,
     mipmaps::Shrinking,
 };
 use crate::{

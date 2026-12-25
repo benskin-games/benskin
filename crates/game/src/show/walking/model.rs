@@ -180,10 +180,10 @@ impl Model {
         }
     }
 
-    /// Whether it has a light copy, with fewer triangles. The cart and the small things have
-    /// none, and the light levels never show the animals of [`strays`](crate::strays).
+    /// Whether it has a light copy, with fewer triangles. The cart has none, and
+    /// the light levels never show the animals of [`strays`](crate::strays).
     pub(super) fn has_a_light_copy(self) -> bool {
-        !matches!(self, Self::Handcart | Self::Driver | Self::Football | Self::Tyre)
+        !matches!(self, Self::Handcart | Self::Driver)
             && !matches!(self, Self::Cat | Self::Duck | Self::Egret | Self::Donkey | Self::Camel)
     }
 

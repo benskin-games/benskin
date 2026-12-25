@@ -7,7 +7,7 @@ use std::{collections::HashMap, f32::consts::TAU};
 
 use bevy::prelude::*;
 
-use super::making::PLAIN;
+use super::{light_copies::light_copy, making::PLAIN};
 use crate::{
     soup::Soup,
     town_look::{Look, Part, dress_of},
@@ -32,49 +32,6 @@ const OLD_WOOD: Color = Color::srgb_u8(0x7a, 0x55, 0x40);
 const GREY_WOOD: Color = Color::srgb_u8(0x6a, 0x64, 0x5a);
 /// How many bumps the edge of a heap has.
 const SIDES: u8 = 10;
-
-/// The models that have a light copy, with the file of that copy. It shows the texture of the whole
-/// model.
-const LIGHT_COPIES: [(&str, &str); 33] = [
-    ("prop-basket-peppers", "prop-basket-peppers-light"),
-    ("prop-basket-tomatoes", "prop-basket-tomatoes-light"),
-    ("prop-crate-mangoes", "prop-crate-mangoes-light"),
-    ("prop-crate-oranges", "prop-crate-oranges-light"),
-    ("prop-crate-tomatoes", "prop-crate-tomatoes-light"),
-    ("prop-food-beignet-fire", "prop-food-beignet-fire-light"),
-    ("prop-food-beignet-stool", "prop-food-beignet-stool-light"),
-    ("prop-food-braise", "prop-food-braise-light"),
-    ("prop-food-breakfast", "prop-food-breakfast-light"),
-    ("prop-food-palm-wine", "prop-food-palm-wine-light"),
-    ("prop-food-pot", "prop-food-pot-light"),
-    ("prop-food-soya", "prop-food-soya-light"),
-    ("prop-food-water", "prop-food-water-light"),
-    ("prop-fuel-bottles", "prop-fuel-bottles-light"),
-    ("prop-goods-avocados", "prop-goods-avocados-light"),
-    ("prop-goods-charcoal", "prop-goods-charcoal-light"),
-    ("prop-goods-fish", "prop-goods-fish-light"),
-    ("prop-goods-greens", "prop-goods-greens-light"),
-    ("prop-goods-onions", "prop-goods-onions-light"),
-    ("prop-goods-peanuts", "prop-goods-peanuts-light"),
-    ("prop-goods-pineapples", "prop-goods-pineapples-light"),
-    ("prop-goods-plantains", "prop-goods-plantains-light"),
-    ("prop-goods-potatoes", "prop-goods-potatoes-light"),
-    ("prop-goods-roots", "prop-goods-roots-light"),
-    ("prop-goods-tomatoes", "prop-goods-tomatoes-light"),
-    ("prop-goods-watermelons", "prop-goods-watermelons-light"),
-    ("prop-sign-a-vendre", "prop-sign-a-vendre-light"),
-    ("prop-sign-coiffure", "prop-sign-coiffure-light"),
-    ("prop-sign-couture", "prop-sign-couture-light"),
-    ("prop-sign-marche", "prop-sign-marche-light"),
-    ("prop-sign-milestone", "prop-sign-milestone-light"),
-    ("prop-sign-photo", "prop-sign-photo-light"),
-    ("prop-sign-pneus", "prop-sign-pneus-light"),
-];
-
-/// The file of the light copy of this model, if it has one.
-pub(super) fn light_copy(model: &str) -> Option<&'static str> {
-    LIGHT_COPIES.iter().find(|(whole, _)| *whole == model).map(|&(_, light)| light)
-}
 
 /// What a heap lies in.
 #[derive(Clone, Copy, PartialEq)]

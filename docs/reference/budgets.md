@@ -59,8 +59,9 @@ These limits are for one file. The level decides [which copy shows](quality.md).
 | Model | Detailed file | Light copy |
 |---|---|---|
 | Person | 6,000 | 2,800 |
-| Large animal, from a goat to a zebu | 3,000 | 1,050 |
-| Small animal, such as a hen or a cat | 1,500 | 450 |
+| Large animal, from a goat to a zebu | 4,500 | 1,050 |
+| Cat | 2,100 | 450 |
+| Bird, such as a hen | 1,500 | 450 |
 | House or public building | 12,000 | 3,000 |
 | Vehicle or boat | 12,000 | 1,000 |
 | Stall, shop or craft goods | 6,000 | 1,500 |

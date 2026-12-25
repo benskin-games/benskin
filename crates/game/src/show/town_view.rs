@@ -31,6 +31,7 @@ mod built;
 mod copies;
 mod far;
 mod gone;
+mod light_copies;
 mod making;
 mod mipmaps;
 
