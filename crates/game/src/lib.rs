@@ -39,8 +39,8 @@ pub use play::{
 pub(crate) use play::{footing, standing, work};
 pub use show::{
     bike_joined, bike_view, bumps_view, cables, camera, cars_view, chase_view, coats, counter_page,
-    crossing_view, cut, dashboard, driver_view, finish, first_start, hud, kit_view, lamp_button,
-    lamps, mini_map, money_plate, officers, on_foot_view, onlookers_view, parts_view,
+    crossing_view, cut, dashboard, driver_view, finish, first_start, groves_view, hud, kit_view,
+    lamp_button, lamps, mini_map, money_plate, officers, on_foot_view, onlookers_view, parts_view,
     passenger_view, pedestrians, photo, poles_view, police_view, props, puffs, purse_view, quality,
     rider_models, riders_fall, riders_view, rocks, runaway_view, settings, settings_page, shake,
     showers, sign, sky, sound, speech_bubble, startle, strays, street_people, textures, theft_view,
@@ -103,6 +103,7 @@ impl Plugin for SimulationPlugin {
             strangers::StrangersPlugin,
             fallen_poles::FallenPolesPlugin,
             turbo::TurboPlugin,
+            play::groves::GrovesPlugin,
         ));
         play::one_thread::run_fixed_step_on_one_thread(app);
     }
@@ -141,7 +142,7 @@ pub fn add_game_plugins(app: &mut App, store: impl ports::TextStore) {
             driver_view::DriverViewPlugin,
             town_view::TownViewPlugin,
             (cars::CarsPlugin, cars_view::CarsViewPlugin, coats::CoatsPlugin),
-            (weeds::WeedsPlugin, cables::CablesPlugin),
+            (weeds::WeedsPlugin, groves_view::GrovesViewPlugin, cables::CablesPlugin),
             passenger_view::PassengerViewPlugin,
             (chase::ChasePlugin, chase_view::ChaseViewPlugin),
         ),

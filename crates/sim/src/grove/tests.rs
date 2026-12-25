@@ -1,0 +1,137 @@
+use super::*;
+use crate::{
+    destination::Destinations, map::Object, region::Region, spots::Places, waiting::WaitingPlaces,
+};
+
+/// Every tree and every low plant of a map, asked for part by part as the game does.
+fn all(map: &Map) -> (Vec<Plant>, Vec<Plant>) {
+    let groves = Groves::of(map);
+    let (mut trees, mut low) = (Vec::new(), Vec::new());
+    for row in -25..25i16 {
+        for column in -25..25i16 {
+            let middle = (f32::from(column) * 100.0, f32::from(row) * 100.0);
+            let area = Area::around(middle, (50.0, 50.0));
+            trees.extend(groves.trees(&area));
+            low.extend(groves.low_plants(&area));
+        }
+    }
+    (trees, low)
+}
+
+#[test]
+fn a_town_and_a_road_have_thousands_of_trees() {
+    for (region, least) in
+        [(Region::LargeTown, 30_000), (Region::FirstRoad, 5_000), (Region::SecondRoad, 5_000)]
+    {
+        let (trees, low) = all(&Map::of(region, 21));
+        println!("{region:?}: {} trees and {} low plants", trees.len(), low.len());
+        assert!(trees.len() > least, "{region:?}: {}", trees.len());
+    }
+}
+
+#[test]
+fn a_shopping_street_has_fewer_trees_than_an_open_road() {
+    let map = Map::first(21);
+    let (trees, _) = all(&map);
+    let beside = |life: Life| {
+        let streets = map.streets.iter().filter(|it| it.life == life);
+        let (mut count, mut length) = (0, 0.0);
+        for street in streets {
+            let near = street.area(30.0);
+            count += trees.iter().filter(|it| near.contains(it.at.0, it.at.1)).count();
+            length += street.length();
+        }
+        count as f32 / length
+    };
+    let [trade, open] = [Life::Trade, Life::OpenRoad].map(beside);
+    println!("{trade} and {open} trees for each metre");
+    assert!(trade * 1.5 < open, "{trade} and {open}");
+}
+
+#[test]
+fn a_plant_leaves_streets_walls_cables_and_other_trunks_free() {
+    let map = Map::first(21);
+    let (trees, low) = all(&map);
+    let network = Network::of(&map);
+    let buildings = map.buildings();
+    let things = map.objects();
+    let things: Vec<_> = things.iter().filter_map(Object::solid).collect();
+    let near = |at: (f32, f32), plants: &[Plant], reach: f32| -> Vec<Plant> {
+        let is_near = |it: &&Plant| (it.at.0 - at.0).hypot(it.at.1 - at.1) < reach;
+        plants.iter().filter(is_near).copied().collect()
+    };
+    for plant in trees.iter().chain(&low) {
+        let (x, z) = plant.at;
+        assert!(map.has_ground(x, z), "{plant:?} hangs over the edge");
+        for street in &map.streets {
+            let place = street.locate(x, z);
+            let away = place.across.abs().max(place.beyond) - plant.spread();
+            assert!(away > HALF_WIDTH + 1.0, "{plant:?} reaches over a road");
+        }
+    }
+    for building in buildings.iter().step_by(3) {
+        for plant in near(building.area.middle(), &trees, 30.0) {
+            let away = building.area.distance(plant.at.0, plant.at.1);
+            assert!(away >= plant.spread(), "{plant:?} in {building:?}");
+        }
+    }
+    for thing in things.iter().step_by(3) {
+        for plant in near(thing.middle(), &trees, 10.0) {
+            assert!(thing.distance(plant.at.0, plant.at.1) > 0.8, "{plant:?} in {thing:?}");
+        }
+    }
+    for cable in network.cables.iter().step_by(3) {
+        let [from, to] = network.ends(cable);
+        for step in 0..=10u8 {
+            let share = f32::from(step) / 10.0;
+            let at = (from[0] + (to[0] - from[0]) * share, from[2] + (to[2] - from[2]) * share);
+            assert_eq!(near(at, &trees, 0.8), [], "under {cable:?}");
+        }
+    }
+}
+
+#[test]
+fn nobody_waits_hides_or_goes_through_a_trunk() {
+    let map = Map::first(21);
+    let (trees, _) = all(&map);
+    let is_free = |(x, z): (f32, f32)| {
+        trees.iter().all(|it| (it.at.0 - x).hypot(it.at.1 - z) > it.trunk().unwrap_or(0.0) + 0.6)
+    };
+    for spot in Places::of(&map).spots.iter().step_by(9) {
+        assert!(is_free(spot.at), "{spot:?}");
+    }
+    let (waiting, destinations) = (WaitingPlaces::of(&map), Destinations::of(&map));
+    for (turn, street) in (0..).zip(map.streets.iter().step_by(4)) {
+        let from = street.point(street.length() / 2.0, 0.0);
+        let places = waiting.near(from, 5, turn).into_iter().chain(destinations.choose(from, 0.4));
+        for place in places {
+            assert!(is_free(place), "{place:?}");
+        }
+    }
+    for shortcut in &map.shortcuts {
+        let way = shortcut.free();
+        for tree in &trees {
+            assert!(way.distance(tree.at.0, tree.at.1) > 0.8, "{tree:?} in {shortcut:?}");
+        }
+    }
+}
+
+#[test]
+fn a_part_of_the_groves_is_like_the_whole() {
+    let groves = Groves::of(&Map::first(21));
+    for (x, z) in [(-600.0, -300.0), (0.0, -400.0), (300.0, 0.0), (-600.0, 500.0)] {
+        let part = |x: f32, z: f32, half: f32| {
+            let area = Area::around((x, z), (half, half));
+            let mut plants = groves.trees(&area);
+            plants.extend(groves.low_plants(&area));
+            plants
+        };
+        let whole = part(x, z, 60.0);
+        let parts = [(-30.0, -30.0), (30.0, -30.0), (-30.0, 30.0), (30.0, 30.0)]
+            .map(|(dx, dz)| part(x + dx, z + dz, 30.0))
+            .concat();
+        assert!(!whole.is_empty());
+        assert_eq!(parts.len(), whole.len());
+        assert!(parts.iter().all(|plant| whole.contains(plant)));
+    }
+}

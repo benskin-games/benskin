@@ -10,6 +10,7 @@ use benskin::{
     ground::Shape,
     knock::Knocked,
     parts::Damage,
+    play::groves::Trunks,
     street,
     weather::{Day, Wetness},
 };
@@ -34,6 +35,12 @@ fn new_app() -> App {
         // These tests count on the quick start and turns of the other riders.
         .insert_resource(Feel(Handling::OTHERS))
         .insert_resource(TimeUpdateStrategy::ManualDuration(Duration::from_micros(15_625)));
+    // The trees of the edge would stop most bikes before the bank does.
+    app.add_systems(FixedUpdate, |mut commands: Commands, trunks: Query<Entity, Added<Trunks>>| {
+        trunks.iter().for_each(|it| {
+            commands.entity(it).insert(ColliderDisabled);
+        });
+    });
     app.finish();
     app.cleanup();
     app.update();
