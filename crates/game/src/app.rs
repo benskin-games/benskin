@@ -61,6 +61,8 @@ use crate::frame_log;
 /// The `#[bevy_main]` attribute also exports the Android entry point.
 #[bevy_main]
 pub fn main() -> AppExit {
+    #[cfg(all(target_os = "linux", target_env = "gnu"))]
+    crate::adapters::give_back_freed_memory();
     #[cfg(all(feature = "self-update", any(windows, target_os = "linux", target_os = "macos")))]
     benskin_updater::start();
 

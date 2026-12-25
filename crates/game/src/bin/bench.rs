@@ -66,6 +66,9 @@ use benskin_sim::{
 use bevy::{asset::AssetMetaCheck, log::LogPlugin, prelude::*};
 
 fn main() -> AppExit {
+    // As in the game, or the report would count memory that no player loses.
+    #[cfg(all(target_os = "linux", target_env = "gnu"))]
+    benskin::adapters::give_back_freed_memory();
     match bench() {
         Ok(exit) => exit,
         Err(error) => {

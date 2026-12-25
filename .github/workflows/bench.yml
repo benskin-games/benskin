@@ -44,10 +44,9 @@ jobs:
           persist-credentials: false
       - uses: jdx/mise-action@v5
       # Only the nightly run saves its build, so pull requests do not push it out of the cache.
-      - uses: Swatinem/rust-cache@v2
+      - uses: ./.github/actions/rust-cache
         with:
-          key: ${{ hashFiles('Cargo.toml') }}
-          save-if: ${{ github.ref == 'refs/heads/main' }}
+          save: ${{ github.ref == 'refs/heads/main' }}
       # Sounds and gamepads need the first two. The others draw without a graphics chip or a screen.
       - run: sudo apt-get update && sudo apt-get install -y libasound2-dev libudev-dev mesa-vulkan-drivers libxkbcommon-x11-0 libxcursor1 libxi6 xvfb
       - name: Ride and check the budgets
@@ -57,6 +56,8 @@ jobs:
       - name: Show the budgets
         if: ${{ !cancelled() }}
         run: "[ ! -f gate.log ] || sed -n '/^### Budgets/,$p' gate.log >> \"$GITHUB_STEP_SUMMARY\""
+      - if: github.ref == 'refs/heads/main'
+        run: scripts/kept-build.sh save
       # The trend needs the numbers of a night that broke a budget most of all.
       - if: ${{ !cancelled() }}
         uses: actions/upload-artifact@v4
