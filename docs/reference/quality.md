@@ -177,7 +177,8 @@ The other riders sit on the light copy of the player's bike. On Full, the bike o
 is the whole one.
 
 Up to Medium, the parts of the player's bike that share a material are drawn at once. Each part
-still moves, bends and breaks by itself: `crates/game/src/show/bike_joined.rs`.
+still moves, bends and breaks by itself: `crates/game/src/show/bike_joined.rs`. On Medium, the water shows the
+light copy of the bike, with 6,000 triangles in place of 39,000.
 
 `low` is the tier that must hold 60 frames per second on the lowest device of each platform. No
 phone and no computer with integrated graphics has measured it yet.
