@@ -236,7 +236,7 @@ pub(crate) fn soup(look: Look, detail: Detail) -> Option<Soup> {
         Detail::Whole => {
             (12, &[0, 1, 2, 3, 4, 5, 6, 7, 8], &[(-0.3, 0.22), (0.10, 0.22), (0.13, 0.19)])
         }
-        Detail::Light => (6, &[0, 2, 4, 6, 8], &[(-0.3, 0.22), (0.13, 0.19)]),
+        Detail::Light => (6, &[0, 2, 4, 6, 7], &[(-0.3, 0.22), (0.13, 0.19)]),
         Detail::Far => (5, &[0, 3, 6], &[(-0.2, 0.20), (0.13, 0.18)]),
     };
     let mut lamp = Soup::tube(&shape.path, around, shape.skins()[0]);
