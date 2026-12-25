@@ -24,6 +24,7 @@ pub mod floors;
 pub mod grove;
 pub mod hazard;
 pub mod hurry;
+pub mod kick;
 pub mod known;
 mod layout;
 pub mod lying;

@@ -18,6 +18,7 @@ use crate::{
     climbing::{Climbs, hands_full},
     footing::Footing,
     ground::Shape,
+    kick::Kicks,
     knock::Knocked,
     look::Look,
     stir::Wades,
@@ -143,14 +144,16 @@ fn standing(shape: &Shape, x: f32, z: f32) -> Vec3 {
     Vec3::new(x, shape.0.height(x, z) + HEIGHT / 2.0 + 0.02, z)
 }
 
-type Walker = (Entity, &'static Transform, Has<Busy>);
+type Walker = (Entity, &'static Transform, AnyBusy);
+/// A kick needs the same leg.
+type CanGetOff = (OnTheBike, Without<Knocked>, Without<Kicks>);
 
 fn change_seat(
     mut commands: Commands,
     mut asked: MessageReader<ChangeSeat>,
     shape: Res<Shape>,
     spatial: SpatialQuery,
-    bike: Single<Ridden, (OnTheBike, Without<Knocked>)>,
+    bike: Single<Ridden, CanGetOff>,
     walker: Option<Single<Walker, With<OnFoot>>>,
     sensors: Query<(), With<Sensor>>,
 ) {
@@ -160,7 +163,7 @@ fn change_seat(
     }
     let (bike, place, velocity) = *bike;
     let walker = walker.map(|walker| *walker);
-    if walker.is_some_and(|(.., busy)| busy) {
+    if walker.is_some_and(|(.., (works, kicks))| works || kicks) {
         return;
     }
     match offer(place, velocity.length(), walker.map(|walker| walker.1)) {
@@ -205,12 +208,14 @@ fn change_seat(
     }
 }
 
+/// Whether his hands or his feet do something else.
+type AnyBusy = (Has<Busy>, Has<Kicks>);
 type Walks = (
     &'static mut OnFoot,
     &'static mut Transform,
     &'static mut LinearVelocity,
     &'static mut Wades,
-    Has<Busy>,
+    AnyBusy,
     Option<&'static Climbs>,
 );
 
@@ -222,8 +227,9 @@ pub(crate) fn walk(
     bike: Query<&Transform, With<Bike>>,
 ) {
     let Some(walker) = walker else { return };
-    let (mut driver, mut place, mut velocity, mut wades, busy, climbs) = walker.into_inner();
-    let push = if busy { Push::default() } else { steps.0 };
+    let (mut driver, mut place, mut velocity, mut wades, (works, kicks), climbs) =
+        walker.into_inner();
+    let push = if works || kicks { Push::default() } else { steps.0 };
     let seconds = time.delta_secs();
     let view = push.turns(driver.view, seconds);
     if view != driver.view {

@@ -7,7 +7,7 @@ use super::{
     bike::{Path, STANDS},
     down,
 };
-use crate::{noise::Reaction, slip, traffic::ROAD_HALF_WIDTH};
+use crate::{lying::Lying, noise::Reaction, slip, traffic::ROAD_HALF_WIDTH};
 
 /// How long before the next scare. One party is one scare, even with three pupils.
 const CALMS_DOWN: f32 = 3.0;
@@ -196,6 +196,13 @@ impl Party {
                 // A hen thinks of nothing else until then.
                 self.since_thought = -seconds;
             }
+        }
+    }
+
+    /// The driver kicks one of them over: this fast across the road and along it.
+    pub fn knock_over(&mut self, index: usize, (aside, thrown): (f32, f32), lying: Lying) {
+        if let Some(member) = self.members.get_mut(index) {
+            member.down = Some(Down { seconds: 0.0, thrown, aside, by: None, lying });
         }
     }
 
