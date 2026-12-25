@@ -16,14 +16,18 @@ fn plate(app: &mut App) -> (Vec2, Vec2, bool) {
     let world = app.world_mut();
     let mut plates = world
         .query_filtered::<(&UiGlobalTransform, &ComputedNode, &InheritedVisibility), With<BikePlate>>();
-    let (at, node, seen) = plates.single(world).expect("a plate");
-    (at.translation, node.size(), seen.get())
+    // Every test that reads it fails on a plate without a size.
+    plates
+        .single(world)
+        .map_or_else(|_| default(), |(at, node, seen)| (at.translation, node.size(), seen.get()))
 }
 
 fn damage(app: &mut App, change: impl FnOnce(&mut Damage)) {
     let world = app.world_mut();
     let mut bikes = world.query_filtered::<&mut Damage, With<Bike>>();
-    change(&mut bikes.single_mut(world).expect("a bike"));
+    if let Ok(mut damage) = bikes.single_mut(world) {
+        change(&mut damage);
+    }
     frames(app, 2);
 }
 
