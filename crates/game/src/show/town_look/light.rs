@@ -129,7 +129,7 @@ impl Look {
             _ if self.is_plant() => Some(250.0),
             Self::Object(PowerPole) => by_level([90.0, 110.0, 180.0, 250.0, 250.0]),
             // Each kind of sign in a view is a draw call, and a full street has many.
-            _ if !self.shows_from_afar() => by_level([35.0, 45.0, 180.0, 250.0, 250.0]),
+            _ if !self.shows_from_afar() => by_level([35.0, 45.0, 120.0, 250.0, 250.0]),
             _ => None,
         }
     }
@@ -224,8 +224,10 @@ impl Look {
             (Level::Light, true) => Reach { whole: 10.0, middle: 35.0 },
             (Level::Light, false) if self.sells() => Reach { whole: 14.0, middle: 78.0 },
             (Level::Light, false) => Reach { whole: 22.0, middle: 78.0 },
-            (Level::Medium, true) => Reach { whole: 40.0, middle: 110.0 },
-            (Level::Medium, false) => Reach { whole: 50.0, middle: 180.0 },
+            (Level::Medium, true) => Reach { whole: 30.0, middle: 95.0 },
+            (Level::Medium, false) if self.sells() => Reach { whole: 30.0, middle: 150.0 },
+            // Close by, a house has 12,000 triangles.
+            (Level::Medium, false) => Reach { whole: 42.0, middle: 150.0 },
             (Level::Strong, true) => Reach { whole: 80.0, middle: 250.0 },
             (Level::Strong, false) => Reach { whole: 140.0, middle: 440.0 },
             (Level::Full, true) => Reach { whole: 160.0, middle: 500.0 },
