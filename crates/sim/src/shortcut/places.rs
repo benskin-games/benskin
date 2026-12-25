@@ -44,6 +44,8 @@ const LONGEST_WALL: f32 = 18.0;
 /// Two pieces of a wall that lie in each other are this far apart, so that they never show the same
 /// face, in metres.
 const PIECES_APART: f32 = 0.06;
+/// A wall ends this far before a house, whose roof hangs over, in metres. It keeps one whole piece.
+const EAVES: f32 = 0.2;
 /// From the middle of the veranda house to the middle of the way along its wall, in metres.
 const VERANDA_WAY: f32 = 2.45;
 /// Free ground around the veranda house, in metres.
@@ -171,7 +173,7 @@ fn house(way: &Street, side: f32) -> Building {
     Building { kind, area, height, towards: way.towards(-side), variant: 0 }
 }
 
-/// The wall on both sides of an opening, piece by piece. The last piece touches the next house, and
+/// The wall on both sides of an opening, piece by piece. The last piece ends at the next house, and
 /// lies partly in the piece before it.
 fn walls(way: &Street, opening: &Opening) -> Vec<Building> {
     let kind = BuildingKind::YardWall;
@@ -376,7 +378,8 @@ fn opening(way: &Street, along: f32, roads: &[Lot], near: &[&Lot]) -> Option<Ope
             let wall = Lot::around(middle, (end / 2.0, depth / 2.0 + PIECES_APART), (-z, x));
             if near.iter().any(|it| it.overlaps(wall)) {
                 // A bike gets through a small gap, so the opening goes on up to the house.
-                return Some(if free < width { (free, 0.0) } else { (0.0, free) });
+                let wall = (free - EAVES).max(width);
+                return Some(if free < width { (free, 0.0) } else { (0.0, wall) });
             }
             if roads.iter().any(|it| it.overlaps(wall)) {
                 return None;
