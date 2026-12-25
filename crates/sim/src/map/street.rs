@@ -137,7 +137,8 @@ impl Street {
     /// Whether street lamps stand along it. The others are dark at night.
     #[must_use]
     pub fn has_lamps(&self) -> bool {
-        matches!(self.life, Life::Axis | Life::Estate) || (self.main && self.life == Life::Homes)
+        matches!(self.life, Life::Axis | Life::Avenue | Life::Estate)
+            || (self.main && self.life == Life::Homes)
     }
 
     /// Its length.
