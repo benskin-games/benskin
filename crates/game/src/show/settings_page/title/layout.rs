@@ -13,6 +13,8 @@ use crate::{
 /// From one card to the next, and from one line to the next.
 const APART: f32 = 12.0;
 const EDGE: f32 = 3.0;
+/// The height of a card, also before its font is there.
+const CARD: f32 = 112.0;
 /// The widest that the cards become on a large screen.
 const WIDEST: f32 = 900.0;
 
@@ -43,6 +45,7 @@ pub(super) fn build(mut commands: Commands, assets: Res<AssetServer>) {
             flex_grow: 1.0,
             flex_basis: px(0),
             min_width: px(0),
+            min_height: px(CARD),
             flex_direction: FlexDirection::Column,
             padding: UiRect::axes(px(APART), px(6)),
             border: UiRect::all(px(EDGE)),
