@@ -9,13 +9,15 @@ use fastrand::Rng;
 
 use crate::{
     map::{Area, Layout, Life, Object, Place, PlaceKind, Street, WORN, Zone},
+    region::{Gate, Region},
     soil::Soil,
 };
 
 mod outskirts;
 mod quarters;
+pub(crate) mod regions;
 
-pub(crate) use quarters::Standing;
+pub(crate) use quarters::{Field, Standing};
 
 type Point = (f32, f32);
 
@@ -75,14 +77,22 @@ pub(crate) fn places(seed: u32) -> Vec<Place> {
     places
 }
 
-/// What the quarters put at one spot each.
-pub(crate) fn standing() -> impl Iterator<Item = Standing> {
-    quarters::standing()
+/// Where the road to the other towns leaves the large town.
+pub(crate) fn gate() -> Gate {
+    let (x, z) = quarters::TOLL;
+    Gate::new((x, z), (x - 1.0, z), Region::FirstRoad)
 }
 
-/// The plants of the fields, whether there is room for them or not.
-pub(crate) fn plants() -> impl Iterator<Item = Object> {
-    quarters::plants()
+/// What the quarters of the large town, or the file of another map, put at one spot each.
+pub(crate) fn standing(region: Region) -> impl Iterator<Item = Standing> {
+    let quarters = quarters::standing().filter(move |_| region == Region::LargeTown);
+    quarters.chain(regions::standing(region).iter().copied())
+}
+
+/// The plants of the fields of a map, whether there is room for them or not.
+pub(crate) fn plants(region: Region) -> impl Iterator<Item = Object> {
+    let quarters = quarters::plants().filter(move |_| region == Region::LargeTown);
+    quarters.chain(regions::fields(region).iter().flat_map(Field::plants))
 }
 
 /// The large power lines, the first ones from the power station.
@@ -113,8 +123,15 @@ pub(crate) fn streets(seed: u32) -> (Vec<Street>, [usize; 2]) {
     around.extend(quarters::all(seed).into_iter().flat_map(|quarter| quarter.lanes));
     lanes.extend(old);
     let first = count(&lanes);
-    let numbered = (0..).zip(lanes.into_iter().chain(around));
-    let streets = numbered
+    lanes.extend(around);
+    let streets = numbered(lanes);
+    (streets, [first, first + outskirts])
+}
+
+/// The streets of these lanes. Each one knows its lane, and how far along it is.
+fn numbered(lanes: Vec<Vec<Street>>) -> Vec<Street> {
+    let numbered = (0..).zip(lanes);
+    numbered
         .flat_map(|(lane, parts)| {
             let mut before = 0.0;
             parts.into_iter().map(move |part| {
@@ -123,8 +140,7 @@ pub(crate) fn streets(seed: u32) -> (Vec<Street>, [usize; 2]) {
                 part
             })
         })
-        .collect();
-    (streets, [first, first + outskirts])
+        .collect()
 }
 
 /// A lane through these points, one after the other.

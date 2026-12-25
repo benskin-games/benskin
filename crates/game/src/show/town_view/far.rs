@@ -68,7 +68,7 @@ pub(super) fn regions(
                 let mut boxes = look.frame();
                 coat.paint(&mut boxes);
                 boxed(&boxes, PLAIN.to_linear().to_f32_array())
-                    .simpler(look.most_from_afar()[1], FAR)
+                    .simpler_inside(look.most_from_afar()[1], FAR)
             });
             regions.entry(*region).or_default().add(painted.as_ref().unwrap_or(far), place);
         }
