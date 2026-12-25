@@ -15,6 +15,7 @@ mod clutter;
 mod dress;
 mod light;
 mod models;
+mod statues;
 mod trees;
 
 pub(crate) use dress::dress_of;
@@ -118,7 +119,8 @@ impl Look {
                 | BuildingKind::Floodlight
                 | BuildingKind::Goal
                 | BuildingKind::MarketShed
-                | BuildingKind::HarvestMonument
+                | BuildingKind::RiderMonument
+                | BuildingKind::DrumMonument
                 | BuildingKind::ZebuStatue
                 | BuildingKind::CattlePen
                 | BuildingKind::CattleShed
@@ -255,6 +257,7 @@ impl Look {
             Self::Building(BuildingKind::Unfinished, 0) => {
                 unfinished().into_iter().map(|(at, size)| (at, size, None)).collect()
             }
+            Self::Building(kind, _) => statues::boxes(kind),
             Self::Vehicle(kind) => vehicle_look::frame(kind),
             _ => Vec::new(),
         }

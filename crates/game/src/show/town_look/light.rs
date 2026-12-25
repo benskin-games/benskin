@@ -53,7 +53,9 @@ impl Look {
             Self::Building(BuildingKind::Villa, _) => [240, 30],
             // Its column and its steps are many small parts.
             Self::Building(BuildingKind::Monument, _) => [240, 60],
-            Self::Building(BuildingKind::HarvestMonument, _) => [400, 84],
+            Self::Building(BuildingKind::RiderMonument | BuildingKind::DrumMonument, _) => {
+                [400, 96]
+            }
             // Its posts and its rail tell it from a plain house.
             Self::Building(BuildingKind::Veranda, _) => [240, 30],
             // Many pieces stand side by side, and each one is a plain slab.

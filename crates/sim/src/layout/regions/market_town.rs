@@ -39,14 +39,15 @@ const fn at(kind: BuildingKind, x: f32, z: f32, towards: (f32, f32)) -> Standing
 }
 
 /// The roofs and the stands of the market, then the animals, then the high houses of the centre.
-pub(super) const STANDING: [Standing; 113] = {
+pub(super) const STANDING: [Standing; 114] = {
     use BuildingKind::{
-        Bank, CattlePen, CattleRamp, CattleShed, HarvestMonument, MarketShed, Stall, TallBuilding,
+        Bank, CattlePen, CattleRamp, CattleShed, DrumMonument, MarketShed, RiderMonument, Stall,
+        TallBuilding,
     };
     // One row on each side of each lane: the front of a roof is 8 m from it, and of a stand 7 m.
     const SIDES: [(f32, (f32, f32)); 4] =
         [(LANES[0], RIGHT), (LANES[0], LEFT), (LANES[1], RIGHT), (LANES[1], LEFT)];
-    let mut all = [at(Bank, 16.4, 116.0, LEFT); 113];
+    let mut all = [at(Bank, 16.4, 121.0, LEFT); 114];
     let mut number = 0;
     while number < 4 * ROOFS.len() {
         let (lane, towards) = SIDES[number % 4];
@@ -77,7 +78,9 @@ pub(super) const STANDING: [Standing; 113] = {
         at(TallBuilding, -17.0, 118.0, RIGHT),
         at(TallBuilding, 17.0, 220.0, LEFT),
         // The landmark, on a corner of the crossroads with the road to the north.
-        at(HarvestMonument, 17.2, 543.5, LEFT),
+        at(RiderMonument, 17.2, 543.5, LEFT),
+        // On the corner where the main street comes to the market.
+        at(DrumMonument, 17.2, 102.5, LEFT),
     ];
     let mut other = 0;
     while other < rest.len() {

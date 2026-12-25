@@ -114,7 +114,8 @@ and is no copy of it. These are the parts of the map:
 | Large market | `x` 40 to 120, `z` 90 to -230 | 40 roofs and 64 small stands on two lanes |
 | Cattle market | 55, -300 | A shed, three pens and a ramp for the trucks |
 | Bus station | 0, 410 | Where the roads to the other towns start |
-| Harvest monument | 17, 543 | The landmark: a giant basket of fruit between two zebu horns. The real town has another one |
+| Monument to the riders | 17, 543 | The landmark: a rider climbs a road with his luggage piled high. The real town has another one |
+| Monument of the drums | 17, 102 | One giant drum and three small ones, on the corner of the market |
 | Old lanes | `x` below -110 | Crooked lanes of red clay |
 | New houses | `x` over 250 | Straight streets behind the market |
 | Valley | Around 62, -700 | The road goes 9 m down between bananas, and the whole town shows |
