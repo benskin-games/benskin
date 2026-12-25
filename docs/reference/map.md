@@ -171,6 +171,10 @@ heavy axis and the housing estate have their cables under the ground.
 A `Cable` keeps its length when an end moves. `hang` gives its points for any two ends, so the cable of a
 pole that fell comes down too.
 
+`crates/game/src/play/power.rs` numbers the poles and puts a solid part under each low wire, which only
+the player's bike meets. `crates/game/src/show/cables.rs` draws all cables as one mesh, so they cost one
+draw call. It follows the poles when they move, and hangs red and white rags on the low wires.
+
 ## Shortcuts
 
 `Map::first` ends with a search for ways between two streets that go straight between the houses. No
