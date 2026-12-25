@@ -74,6 +74,10 @@ pub use show::groves_view;
 pub use show::pylons;
 pub use show::turbo_button;
 
+pub use play::townsfolk;
+pub(crate) use show::bones;
+pub use show::{neighbours, townsfolk_view};
+
 /// What gives the world its solid things at the start, in this order. The physics adds up its forces
 /// in the order in which they came, and the last digit of a sum depends on that. Without an order, a
 /// plugin that only draws could change a ride.
@@ -178,6 +182,7 @@ pub fn add_game_plugins(app: &mut App, store: impl ports::TextStore) {
             (yards::YardsPlugin, yards_view::YardsViewPlugin, poles_view::PolesViewPlugin),
             strays::StraysPlugin,
             (onlookers::OnlookersPlugin, onlookers_view::OnlookersViewPlugin),
+            (townsfolk::TownsfolkPlugin, townsfolk_view::TownsfolkViewPlugin),
         ),
         quality::QualityPlugin::new(store),
     ));
