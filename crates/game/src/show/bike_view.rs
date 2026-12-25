@@ -11,7 +11,6 @@ use bevy::{prelude::*, world_serialization::WorldInstanceReady};
 use crate::{
     bike::{self, Bike},
     driver_view::Astride,
-    textures::ModelTexture,
     view::{CHARCOAL, CREAM, DRIVER_SIZE, RIPE_PLANTAIN, body_mesh, painted},
 };
 
@@ -111,7 +110,6 @@ fn show(
         let model = (
             Name::new("Bike model"),
             BikeModel,
-            ModelTexture { name: "bike", radius: bike::SIZE.length() / 2.0 },
             WorldAssetRoot(assets.load(GltfAssetLabel::Scene(0).from_asset(BIKE_MODEL))),
             Transform::from_xyz(0.0, 0.0, -BETWEEN_THE_AXLES).with_rotation(turned),
         );

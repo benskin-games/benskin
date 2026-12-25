@@ -81,10 +81,12 @@ stand close and a villa takes more room. Every building looks at its street.
 | Power poles | Along the streets without lamps, about every 38 metres, at least 3 metres from the goods of a trader |
 | Broken lamps | Opposite some poles, where traders sell |
 | Taxis, cars, hatchbacks, station wagons, pickups, minibuses, tricycles, trucks, dump trucks, tankers | Beside the roads, never on them, and never within 14 metres of a crossing. Most stand on the heavy axis. None stands in the streets of the traders, where the goods leave no room |
-| Trees, palms, banana plants, bushes | Behind and between the houses, most of them on the quiet street |
+| Trees, palms, banana plants, bushes | Behind and between the houses, most of them on the quiet street. From the medium level up, seven kinds of trees stand among the plain ones: mango, almond, flamboyant, ashoka, papaya, eucalyptus and coconut |
 | Rows of rooms to rent | Among the houses, most of them in the old quarter |
 | Scrapyards | On the quiet streets and beside the road out |
 | Washing on a line, pots on a fire | Beside one house in three, and in front of one kitchen in two |
+| Painted signs | Beside the front of what they speak of: the rows of rooms to rent, the scrapyards, one kitchen in two, and one unfinished house in two. An arrow shows where each street of the traders begins. None takes the ground of a police check |
+| Stones that count the way | Beside the road out, every 60 metres |
 | Large signs | Beside the road out, where each part of it begins |
 | A large bus with a broken engine | Beside the road out, 75 metres from its start. A branch lies 13 metres behind it, to warn the other drivers |
 | Road works | Beside the heavy axis, near its end in the new quarter: two parts of a concrete wall between two barriers of planks, with two cones, two oil drums and a sign before them. All but the wall and the sign fly off when a bike hits them |

@@ -9,13 +9,14 @@ use bevy::{
     light::{CascadeShadowConfig, DirectionalLightShadowMap},
     prelude::*,
     render::{
+        camera::MipBias,
         render_resource::TextureFormat,
         renderer::{RenderAdapter, RenderDevice},
         settings::WgpuFeatures,
     },
 };
 
-use crate::{mirror::Eye, ports::TextStore, sky};
+use crate::{bindings::fixed, mirror::Eye, ports::TextStore, sky, textures::TextureTier};
 
 /// The tier in use now, and the platform that says what it draws.
 #[derive(Resource, Debug, Clone, Copy, PartialEq, Eq)]
@@ -94,10 +95,10 @@ fn announce_first_start(first: Res<AwaitingFirstChoice>) {
 #[must_use]
 pub fn tier_for_key(key: KeyCode, current: Quality) -> Option<Quality> {
     match key {
-        KeyCode::Digit1 => Some(Quality::Low),
-        KeyCode::Digit2 => Some(Quality::Medium),
-        KeyCode::Digit3 => Some(Quality::High),
-        KeyCode::F1 => Some(current.next()),
+        fixed::LOW_TIER => Some(Quality::Low),
+        fixed::MEDIUM_TIER => Some(Quality::Medium),
+        fixed::HIGH_TIER => Some(Quality::High),
+        fixed::NEXT_TIER => Some(current.next()),
         _ => None,
     }
 }
@@ -131,7 +132,7 @@ impl QualityPicker<'_> {
 
 /// Keys 1, 2 and 3 pick a tier; F1 goes to the next one.
 fn read_keys(keys: Res<ButtonInput<KeyCode>>, mut tier: QualityPicker) {
-    let picked = [KeyCode::Digit1, KeyCode::Digit2, KeyCode::Digit3, KeyCode::F1]
+    let picked = [fixed::LOW_TIER, fixed::MEDIUM_TIER, fixed::HIGH_TIER, fixed::NEXT_TIER]
         .into_iter()
         .find(|key| keys.just_pressed(*key))
         .and_then(|key| tier_for_key(key, tier.now()));
@@ -180,7 +181,8 @@ pub(crate) fn apply_quality(
             }),
             _ => settings.msaa_samples,
         };
-        commands.entity(*camera).insert(Msaa::from_samples(samples));
+        let finer = MipBias(TextureTier::of(choice.level()).mip_bias());
+        commands.entity(*camera).insert((Msaa::from_samples(samples), finer));
     }
     if let Some(mut shadow_map) = shadow_map {
         shadow_map.size = settings.shadow_map_size;
@@ -204,13 +206,14 @@ mod tests {
             let samples = offered_samples(level.settings().msaa_samples, promised_by_webgpu);
             assert!(promised_by_webgpu(samples), "{level:?} asks for {samples} samples");
         }
+        assert_eq!(offered_samples(Level::Full.settings().msaa_samples, promised_by_webgpu), 4);
     }
 
     #[test]
     fn a_chip_that_offers_the_samples_of_a_level_gives_them() {
         for level in Level::ALL {
             let wanted = level.settings().msaa_samples;
-            assert_eq!(offered_samples(wanted, |samples| [1, 2, 4].contains(&samples)), wanted);
+            assert_eq!(offered_samples(wanted, |samples| [1, 2, 4, 8].contains(&samples)), wanted);
         }
     }
 }

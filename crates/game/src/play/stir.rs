@@ -61,18 +61,27 @@ pub struct Waters<'w, 's> {
 }
 
 impl Waters<'_, '_> {
+    /// Every puddle that has water now.
+    pub(crate) fn shown(&self) -> impl Iterator<Item = &Transform> {
+        let shown = self.puddles.iter().filter(|(_, shown)| **shown != Visibility::Hidden);
+        shown.map(|(place, _)| place)
+    }
+
+    /// How wet the street is, from 0 to 1.
+    pub(crate) fn wetness(&self) -> f32 {
+        self.wetness.as_ref().map_or(0.0, |wetness| wetness.0)
+    }
+
     /// The puddle that covers this point of the street.
     #[must_use]
     pub fn at(&self, point: Vec2) -> Option<&Transform> {
-        let shown = self.puddles.iter().filter(|(_, shown)| **shown != Visibility::Hidden);
-        shown.map(|(place, _)| place).find(|place| covers(place, point))
+        self.shown().find(|place| covers(place, point))
     }
 
     /// Whether a foot can stir water at this point: in a puddle, or anywhere on a flooded street.
     #[must_use]
     pub fn reach(&self, point: Vec2) -> bool {
-        self.wetness.as_ref().is_some_and(|wetness| wetness.0 > FLOODED_FROM)
-            || self.at(point).is_some()
+        self.wetness() > FLOODED_FROM || self.at(point).is_some()
     }
 }
 

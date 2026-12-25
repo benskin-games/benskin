@@ -15,6 +15,7 @@ use crate::{
     bike::Motorbike,
     mirror::{Eye, Mirror, MirrorPlugin},
     quality::QualityChoice,
+    shore::{Land, Shores},
     sky::{self, Air},
     stir::{StirPlugin, Stirs, Waters},
     view::{Earth, Pools},
@@ -100,6 +101,7 @@ pub(crate) fn made_of(mud: Vec3, clear: f32) -> MeshTag {
 #[derive(Resource)]
 struct Basin {
     waves: Waves,
+    shores: Shores,
     picture: Handle<Image>,
 }
 
@@ -142,9 +144,11 @@ fn fill(
     let Some(mut images) = images else { return };
     let is_light = choice.is_none_or(|choice| choice.level().is_light());
     let (side, cell) = if is_light { COARSE } else { FINE };
-    if basin.is_none_or(|basin| basin.waves.side() != side) {
+    if basin.is_none_or(|basin| basin.waves.square().side != side) {
         let picture = images.add(blank(side));
-        commands.insert_resource(Basin { waves: Waves::new(side, cell), picture });
+        let waves = Waves::new(side, cell);
+        let shores = Shores::new(waves.square());
+        commands.insert_resource(Basin { waves, shores, picture });
     }
 }
 
@@ -153,6 +157,7 @@ fn ripple(
     time: Res<Time>,
     eye: Query<&Transform, Eye>,
     waters: Waters,
+    land: Land,
     mut stirs: MessageReader<Stirs>,
     basin: Option<ResMut<Basin>>,
     images: Option<ResMut<Assets<Image>>>,
@@ -161,17 +166,18 @@ fn ripple(
         return;
     };
     let ahead = eye.forward().xz().normalize_or_zero() * AHEAD;
-    let Basin { waves, picture } = &mut *basin;
+    let Basin { waves, shores, picture } = &mut *basin;
     waves.follow(eye.translation.xz() + ahead);
+    shores.find(waves.square(), waters.wetness(), waters.shown().copied(), land.stands_from());
     for stir in stirs.read().filter(|stir| waters.reach(stir.at)) {
         let (radius, depth) = dent(stir.strength);
-        waves.push(stir.at, radius, depth);
+        waves.push(stir.at, radius, depth, shores.water());
     }
-    if waves.pass(time.delta_secs())
+    if waves.pass(time.delta_secs(), shores.water())
         && let Some(mut image) = images.get_mut(&*picture)
         && let Some(pixels) = image.data.as_mut()
     {
-        waves.paint(pixels);
+        waves.paint(pixels, shores.water());
     }
 }
 
@@ -303,6 +309,10 @@ mod tests {
         world.insert_resource(time);
         world.spawn((Camera3d::default(), Transform::from_xyz(0.0, 4.0, AHEAD)));
         world.run_system_once(fill).unwrap();
+        // The shores need a moment to find out where water stands.
+        for _ in 0..16 {
+            world.run_system_once(ripple).unwrap();
+        }
         world.write_message(Stirs { at, strength: 0.4 });
         world.run_system_once(ripple).unwrap();
         let picture = &world.resource::<Basin>().picture;

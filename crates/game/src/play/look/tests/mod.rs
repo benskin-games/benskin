@@ -5,7 +5,7 @@ use super::{
     pad::TRIGGER_DEADZONE,
     settings::{FASTEST_SPEED, SLOWEST_SPEED},
 };
-use crate::bike::Controls;
+use crate::{bike::Controls, bindings::Bindings};
 
 mod back;
 mod pad;

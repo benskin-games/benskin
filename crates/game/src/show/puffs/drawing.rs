@@ -35,7 +35,8 @@ pub(super) fn prepare(
     commands.spawn((
         Name::new("Puffs"),
         Drawn,
-        Mesh3d(meshes.add(mesh_of(&[], &Transform::IDENTITY, Vec3::ONE))),
+        // A mesh with nothing in it makes the engine warn, so a hidden square waits for the first puff.
+        Mesh3d(meshes.add(Rectangle::default())),
         MeshMaterial3d(materials.add(material)),
         NotShadowCaster,
         NoFrustumCulling,

@@ -138,10 +138,11 @@ fn every_tier_of_every_platform_reaches_the_camera_the_light_and_the_shadow_map(
     // Written out, not read from `settings()`: a wrong table must fail here.
     let plain = (1, false, 1024, 1);
     let (shadows, sharp) = ((2, true, 2048, 2), (4, true, 4096, 4));
+    let sharpest = (8, true, 4096, 4);
     let platforms = [
         (Platform::Browser, [plain, shadows, sharp]),
         (Platform::Phone, [plain, shadows, sharp]),
-        (Platform::Computer, [shadows, sharp, sharp]),
+        (Platform::Computer, [shadows, sharp, sharpest]),
     ];
     for (platform, tiers) in platforms {
         for (quality, (samples, shadows, map, cascades)) in Quality::ALL.into_iter().zip(tiers) {
