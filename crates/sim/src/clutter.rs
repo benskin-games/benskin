@@ -1,9 +1,12 @@
 //! What people keep, sell or throw away beside their houses: the sand of a builder, the beds of a
-//! carpenter, pots of flowers, a heap of rubbish.
+//! carpenter, pots of flowers, a heap of rubbish. The [pitches](crate::market) of the traders are
+//! among them.
 
 use crate::{
+    breakage::{WoodDamage, wood_damage},
     crossing::taken,
     map::{Building, BuildingKind, Lot, Map, ObjectKind, PASSAGE},
+    market::{self, Pitch},
     spots::ROOM,
 };
 
@@ -46,6 +49,8 @@ pub enum Clutter {
     Bougainvillea,
     /// A fence of thorny plants.
     Fence,
+    /// What a trader sells on the road of a market.
+    Market(Pitch),
 }
 
 /// From the wall to the things, and how much ground stays free around them, in metres.
@@ -57,7 +62,7 @@ const BACK: [f32; 3] = [0.0, 1.5, 3.0];
 
 impl Clutter {
     /// All of them.
-    pub const ALL: [Self; 18] = [
+    pub const ALL: [Self; 27] = [
         Self::Sand,
         Self::Blocks,
         Self::Concrete,
@@ -76,6 +81,15 @@ impl Clutter {
         Self::Flowers,
         Self::Bougainvillea,
         Self::Fence,
+        Self::Market(Pitch::Vegetables),
+        Self::Market(Pitch::Fruit),
+        Self::Market(Pitch::Roots),
+        Self::Market(Pitch::Fish),
+        Self::Market(Pitch::Pots),
+        Self::Market(Pitch::Food),
+        Self::Market(Pitch::Sacks),
+        Self::Market(Pitch::Plantains),
+        Self::Market(Pitch::Tomatoes),
     ];
 
     /// Their width along the front of the building, their depth and their height, in metres.
@@ -100,6 +114,7 @@ impl Clutter {
             Self::Flowers => (0.7, 1.6, 0.5),
             Self::Bougainvillea => (2.2, 1.1, 1.8),
             Self::Fence => (0.3, 4.9, 1.3),
+            Self::Market(pitch) => pitch.size(),
         }
     }
 
@@ -107,6 +122,18 @@ impl Clutter {
     #[must_use]
     pub fn is_solid(self) -> bool {
         self != Self::Ashes
+    }
+
+    /// Whether its parts are light enough to fly apart when a bike hits them.
+    #[must_use]
+    pub fn gives_way(self) -> bool {
+        matches!(self, Self::Market(_))
+    }
+
+    /// Whether its parts fly apart in a hit. `closing` is as in [`wood_damage`].
+    #[must_use]
+    pub fn falls_apart(self, closing: f32) -> bool {
+        self.gives_way() && wood_damage(closing) != WoodDamage::Holds
     }
 }
 
@@ -128,9 +155,15 @@ pub struct Kept {
 /// free. The same map always gives the same places.
 #[must_use]
 pub fn clutter(map: &Map) -> Vec<Kept> {
+    map.clutter(place)
+}
+
+/// Finds a place for each of [`clutter`].
+fn place(map: &Map) -> Vec<Kept> {
     let (mut taken, buildings) = (taken(map), map.buildings());
     // A bike rides through clothes that dry, but nothing stands in them.
-    let lines = map.objects().into_iter().filter(|it| it.kind == ObjectKind::WashingLine);
+    let objects = map.objects();
+    let lines = objects.iter().filter(|it| it.kind == ObjectKind::WashingLine);
     taken.extend(lines.map(|it| Lot::around(it.at, WASHING_LINE, it.towards)));
     let mut kept = Vec::new();
     for (building, kind) in wanted(&buildings) {
@@ -148,6 +181,7 @@ pub fn clutter(map: &Map) -> Vec<Kept> {
             kept.push(it);
         }
     }
+    kept.extend(market::pitches(map, &buildings, &objects, &kept));
     kept
 }
 
@@ -215,7 +249,8 @@ mod tests {
         for kind in Clutter::ALL {
             assert!(kept.iter().any(|it| it.kind == kind), "no {kind:?}");
         }
-        for it in &kept {
+        // `market.rs` tests the pitches, which stand on the road like the goods of the map.
+        for it in kept.iter().filter(|it| !it.kind.gives_way()) {
             let is_off = |street: &crate::map::Street| !street.area(HALF_WIDTH).overlaps(it.area);
             assert!(map.streets.iter().all(is_off), "{it:?}");
         }
@@ -225,7 +260,7 @@ mod tests {
     fn a_bike_still_gets_past_them() {
         let map = Map::first(21);
         let buildings = map.buildings();
-        for it in clutter(&map) {
+        for it in clutter(&map).into_iter().filter(|it| !it.kind.gives_way()) {
             // One side touches the wall of its building. The other one has the width of a passage.
             let (deep, wide) = it.area.size();
             let half = (deep / 2.0, wide / 2.0 + PASSAGE - 0.1);

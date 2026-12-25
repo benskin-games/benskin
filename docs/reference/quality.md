@@ -45,8 +45,9 @@ Every level shows a soft glow around each lamp, each bulb and each cooking fire,
 nothing. The headlamp of the player always comes first among the lamps that light the road.
 
 Every level shows the same water: muddy puddles, water in the ruts of a wet street, and rings of rain.
-Wheels, feet and hooves push it, and their waves run out and meet each other. At a shore
-they turn back, so a wave only reaches another puddle through water. The rules of the weather
+The wheels of bikes and cars, hooves and the feet of everyone who walks push it, and their waves run out and meet each other. At a
+shore they turn back, so a wave only reaches another puddle through water. Before the rain and in its first
+half minute, gusts of wind run over the water and wrinkle it. The rules of the weather
 are the same on all of them.
 
 | Level | Moving water around the player | What the water mirrors |
@@ -105,9 +106,18 @@ shows only the nearest of them:
 | Level | People at work at once | Up to |
 |---|---|---|
 | Least and Light | 2 | 24 m |
-| Medium | 4 | 60 m |
-| Strong | 8 | 90 m |
-| Full | 12 | 120 m |
+| Medium | 14 | 60 m |
+| Strong | 24 | 90 m |
+| Full | 36 | 120 m |
+
+At the goods of the markets, people shop. Of these too, each level shows only the nearest:
+
+| Level | People who shop at once | Up to |
+|---|---|---|
+| Least and Light | 2 | 20 m |
+| Medium | 14 | 50 m |
+| Strong | 28 | 80 m |
+| Full | 44 | 110 m |
 
 Each building, tree and pole has three looks: its whole model, its main parts, and its largest parts.
 The level says from how far each one shows:
@@ -126,13 +136,23 @@ does so up to 13 m and 14 m. An unfinished house and the open roof of a market d
 
 Crates and baskets of fruit have many triangles. Least and Light show a light copy as their whole
 model. The goods that hold them show the whole model up to 12 m on Medium, 20 m on Strong and 30 m
-on Full. Farther away, a plain body with a heap stands in for each crate and basket.
+on Full. The pitches of a market do so up to 9 m on Medium. Farther away, a plain body with a heap stands in for each crate and basket.
 
 People, animals and the bikes of other riders also have a light copy. Least and Light always show it.
 Medium shows it more than 20 m from the camera, and Strong and Full never do.
 
+The road looks the same from far as from near, up to this distance. Farther away, it has its colours and its
+paint, but no ruts and no holes.
+
+| Level | Ruts and holes of a road up to |
+|---|---|
+| Least and Light | 40 m |
+| Medium | 80 m |
+| Strong | 140 m |
+| Full | 200 m |
+
 Tufts of grass stand around the camera, closer to each other on the higher levels. Least and Light
-show no stones beside the roads.
+show no stones beside the roads. They come and go little by little.
 
 | Level | Tufts up to |
 |---|---|

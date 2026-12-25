@@ -48,6 +48,26 @@ fn ring(at: vec2<f32>, seconds: f32) -> vec2<f32> {
     return away / max(distance, 0.01) * height;
 }
 
+// Where the wind blows, along x and z: the way of the dust in `sky/moving.rs`.
+const DOWNWIND: vec2<f32> = vec2<f32>(0.992, 0.124);
+// How steep the ripples of the strongest gust are.
+const GUST: f32 = 0.19;
+
+// How the wind tips the water, along x and z. Gusts run over the water and wrinkle it: short waves
+// lie across their way. Between two gusts, the water is almost calm. A weak chip leaves the finest
+// ripples out.
+fn blown(at: vec2<f32>, seconds: f32, wind: f32, fine: f32) -> vec2<f32> {
+    let aside = vec2(-DOWNWIND.y, DOWNWIND.x);
+    let own = vec2(dot(at, DOWNWIND), dot(at, aside));
+    let gust = smoothstep(0.3, 0.75, noise(own * vec2(0.28, 0.4) - vec2(1.1 * seconds, 0.0)).x);
+    // A wave across the wind is longer than the way from one to the next.
+    var tip = noise(own * vec2(9.0, 1.7) - vec2(4.5 * seconds, 0.0)).yz * vec2(1.0, 0.2);
+    if fine > 0.5 {
+        tip += noise(own * vec2(19.0, 3.8) - vec2(7.5 * seconds, 0.4 * seconds)).yz * vec2(0.6, 0.12);
+    }
+    return (DOWNWIND * tip.x + aside * tip.y) * GUST * wind * mix(0.2, 1.0, gust);
+}
+
 // The light of the sky in this direction. The haze has the colour of the sky at the horizon.
 fn sky_in(ray: vec3<f32>) -> vec3<f32> {
     // At night the sky is so dark that nobody would see the water: it shines a little more.

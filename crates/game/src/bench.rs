@@ -6,6 +6,7 @@ use bevy::prelude::*;
 
 use crate::{
     bike::{Bike, Controls},
+    ground,
     town_view::{Files, Making},
 };
 
@@ -16,10 +17,14 @@ pub const SEED: u64 = 16;
 const FAR_END: f32 = -275.0;
 /// Before the wooden bench: a turn at 0 runs into it, and the bike stays there.
 const NEAR_END: f32 = -25.0;
+/// The same in the street of the large market, where the ride starts at the near end.
+const MARKET: (f32, f32) = (310.0, 420.0);
 /// How far a target is from the one before it, along the street, in metres.
 const STRIDE: f32 = 25.0;
 /// How far a target may be from the middle of the street, in metres.
 const SWAY: f32 = 3.5;
+/// The same between the goods of a market, which leave less room.
+const SWAY_IN_THE_MARKET: f32 = 1.2;
 /// The rider aims at the next target from here, in metres.
 const REACHED: f32 = 6.0;
 /// How hard the rider steers for each radian between where the bike points and the target.
@@ -31,19 +36,24 @@ const TURNING_THROTTLE: f32 = 0.4;
 pub struct RidePlugin {
     /// Chooses the path.
     pub seed: u64,
+    /// Rides in the large market, in place of the main street.
+    pub in_the_market: bool,
 }
 
 impl Default for RidePlugin {
     fn default() -> Self {
-        Self { seed: SEED }
+        Self { seed: SEED, in_the_market: false }
     }
 }
 
 impl Plugin for RidePlugin {
     fn build(&self, app: &mut App) {
-        app.insert_resource(Rider::new(self.seed))
+        if self.in_the_market {
+            app.add_systems(PostStartup, go_to_the_market.before(ground::load_around_the_bike));
+        }
+        app.insert_resource(Rider::new(self.seed, self.in_the_market))
             .insert_resource(Scene {
-                name: "street".into(),
+                name: if self.in_the_market { "market" } else { "street" }.into(),
                 notes: vec![
                     "no chase: the bike never stops, so no client flees, and the rider is alone"
                         .into(),
@@ -64,20 +74,29 @@ struct Rider {
     target: Vec2,
     /// Down the street is negative, as in the scene.
     stride: f32,
+    /// The far end and the near end of the ride.
+    ends: (f32, f32),
+    sway: f32,
 }
 
 impl Rider {
-    fn new(seed: u64) -> Self {
-        let mut rider = Self { dice: seed, target: Vec2::ZERO, stride: -STRIDE };
+    fn new(seed: u64, in_the_market: bool) -> Self {
+        let (start, ends, sway) = if in_the_market {
+            (MARKET.1, MARKET, SWAY_IN_THE_MARKET)
+        } else {
+            (0.0, (FAR_END, NEAR_END), SWAY)
+        };
+        let target = Vec2::Y * start;
+        let mut rider = Self { dice: seed, target, stride: -STRIDE, ends, sway };
         rider.aim_further();
         rider
     }
 
     fn aim_further(&mut self) {
-        if self.target.y + self.stride < FAR_END || self.target.y + self.stride > NEAR_END {
+        if self.target.y + self.stride < self.ends.0 || self.target.y + self.stride > self.ends.1 {
             self.stride = -self.stride;
         }
-        self.target = Vec2::new(self.roll() * SWAY, self.target.y + self.stride);
+        self.target = Vec2::new(self.roll() * self.sway, self.target.y + self.stride);
     }
 
     /// The next number between -1 and 1, by `SplitMix64`.
@@ -103,6 +122,12 @@ impl Rider {
         let throttle = if turn.abs() > 1.0 { TURNING_THROTTLE } else { 1.0 };
         Controls { throttle, steer }
     }
+}
+
+fn go_to_the_market(mut bike: Single<(&mut Transform, &mut Position), With<Bike>>) {
+    let (place, position) = &mut *bike;
+    place.translation.z = MARKET.1;
+    position.z = MARKET.1;
 }
 
 /// Without this, a model could appear during the measured ride. A model that cannot load does not

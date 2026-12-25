@@ -48,6 +48,8 @@ pub(crate) const MEND: &str = "repair";
 pub(crate) const SIT: &str = "sit";
 /// A seller throws her arms up.
 pub(crate) const ANGER: &str = "anger";
+/// Some passengers wait with their hands in front of them.
+pub(crate) const WAIT: &str = "wait_carry";
 
 /// A model that moves.
 #[derive(Component, Debug, Clone, Copy, PartialEq, Eq, Hash)]
@@ -273,6 +275,7 @@ impl Model {
             Self::Pedestrian(who) => Some(who.walking()),
             Self::Accomplice | Self::Bandit | Self::Rider(_) => Some(("walk", 1.44)),
             Self::Worker(Worker::Mechanic) => Some(("walk", MECHANIC_WALKS)),
+            Self::Worker(Worker::StallOwner) => Some(("walk", 1.36)),
             Self::Worker(_)
             | Self::Handcart
             | Self::Officer(_)
@@ -312,7 +315,7 @@ impl Model {
     /// What only some of them do: see [`Standing`], [`Keeps`] and `passenger_view`.
     pub(super) fn others(self) -> &'static [&'static str] {
         match self {
-            Self::Passenger(_) => &[RIDE, CATCH_BREATH],
+            Self::Passenger(_) => &[RIDE, CATCH_BREATH, WAIT],
             Self::Zebu | Self::Dog => &[DRINK],
             Self::Goat => &[DRINK, CARRIED],
             Self::Pig => &[DRINK, WALLOW],
