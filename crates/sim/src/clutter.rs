@@ -170,14 +170,16 @@ fn place(map: &Map) -> Vec<Kept> {
     let (mut taken, buildings) = (taken(map), map.buildings());
     // A bike rides through clothes that dry and through a bush, but nothing stands in them.
     let objects = map.objects();
-    taken.extend(objects.iter().filter_map(|it| {
+    let soft = objects.iter().filter_map(|it| {
         let half = match it.kind {
             ObjectKind::WashingLine => WASHING_LINE,
             ObjectKind::Bush => BUSH,
             _ => return None,
         };
         Some(Lot::around(it.at, half, it.towards))
-    }));
+    });
+    let soft: Vec<Lot> = soft.collect();
+    taken.extend(&soft);
     let mut kept = Vec::new();
     for (building, kind) in wanted(map, &buildings) {
         let places = [1.0, -1.0].into_iter().flat_map(|side| BACK.map(|back| (side, back)));
@@ -195,7 +197,7 @@ fn place(map: &Map) -> Vec<Kept> {
             kept.push(it);
         }
     }
-    kept.extend(market::pitches(map, &buildings, &objects, &kept));
+    kept.extend(market::pitches(map, &buildings, &objects, (&kept, &soft)));
     kept
 }
 

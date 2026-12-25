@@ -90,7 +90,7 @@ pub(crate) fn pitches(
     map: &Map,
     buildings: &[Building],
     objects: &[Object],
-    beside: &[Kept],
+    (beside, plants_and_washing): (&[Kept], &[Lot]),
 ) -> Vec<Kept> {
     let crossings = map.crossings();
     let vehicles = map.vehicles();
@@ -105,6 +105,7 @@ pub(crate) fn pitches(
         let taken = taken
             .chain(poles.map(|it| it.grown(BESIDE_A_POLE)))
             .chain(beside.iter().map(|it| it.area.grown(APART)))
+            .chain(plants_and_washing.iter().map(|it| it.grown(APART)))
             .chain(shortcuts);
         let taken: Vec<Lot> = taken.filter(|it| it.overlaps(ground)).collect();
         // Where a lane bends, the pitches of its last part are in the way.
@@ -112,7 +113,10 @@ pub(crate) fn pitches(
         let before: Vec<Lot> =
             pitches.iter().filter(is_near).map(|it| it.area.grown(APART)).collect();
         let is_free = |lot: &Lot| {
-            map.is_open(lot, &crossings) && taken.iter().chain(&before).all(|it| !it.overlaps(*lot))
+            map.is_open(lot, &crossings)
+                && taken.iter().chain(&before).all(|it| !it.overlaps(*lot))
+                // The slowest question comes last.
+                && map.waters.leaves(lot)
         };
         // The passages to the yards stay free, and so does the ground of a police check.
         let houses = buildings.iter().map(|it| it.area.grown(PASSAGE));
