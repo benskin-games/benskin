@@ -18,6 +18,7 @@ test("each file starts only the checks that read it", () => {
     "android/app/build.gradle": [],
     "scripts/memory.mjs": [],
     "scripts/bench-gate.mjs": ["ride"],
+    "scripts/test-part.mjs": ["rust"],
     "scripts/changed.mjs": ["rust", "ride", "update"],
     ".github/workflows/page.yml": [],
     ".github/workflows/check.yml": ["rust"],

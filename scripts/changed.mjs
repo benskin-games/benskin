@@ -12,9 +12,9 @@ const texts = [/\.md$/, /^docs\//, /^LICENSE/, /^android\//, /^site\//, /^web\//
 /** `reads` wins over `ignores`. `only` turns the default around: what no rule names is then not read. */
 export const CHECKS = {
   rust: {
-    reads: [budgets, self, /^crates\/streaming\/README\.md$/, /^\.github\/workflows\/check\.yml$/],
+    reads: [budgets, self, /^scripts\/test-part\.mjs$/, /^crates\/streaming\/README\.md$/, /^\.github\/workflows\/check\.yml$/],
     ignores: texts,
-    recipes: ["rust", "ride"],
+    recipes: ["rust", "test-part", "ride"],
   },
   // The bench draws the game. It holds no tests, no updater and no tool that bakes textures.
   ride: {

@@ -17,12 +17,19 @@ the recipes of that check changed.
 
 | Shown | Meaning |
 |---|---|
+| `rust 1` to `rust 4` | The Rust part, shared between four computers. `check` waits for all of them |
 | `check` green after about a minute | No file for the Rust part changed. The page of the run says so |
 | `ride` skipped, `ride-needed` green | No file of the ride changed |
 | `ride` skipped, `ride-needed` skipped | The pull request is a draft. "Ready for review" starts the ride |
 | `ride` missing | GitHub has not started the workflow, or the branch conflicts with `main` |
 
 `update` and `update-needed` work the same way. GitHub counts a skipped check as passed.
+
+## How the tests are shared
+
+`just test-part 1 4` runs the first of four parts. `scripts/test-part.mjs` takes the list of tests from
+Cargo, so a new file in `tests` needs no change there. It gives the slowest ones out first. When one part
+takes much longer than the others, correct the seconds in that script.
 
 ## On `main` and at night
 

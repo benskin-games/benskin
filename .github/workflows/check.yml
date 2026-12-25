@@ -17,9 +17,12 @@ concurrency:
   cancel-in-progress: ${{ github.event_name == 'pull_request' }}
 
 jobs:
-  check:
+  # What takes seconds, on every change. It also says whether the Rust part has work to do.
+  quick:
     runs-on: ubuntu-latest
-    timeout-minutes: 60
+    timeout-minutes: 10
+    outputs:
+      rust: ${{ steps.rust.outputs.runs }}
     steps:
       - uses: actions/checkout@v7
         with:
@@ -42,19 +45,61 @@ jobs:
         run: node scripts/changed.mjs rust "${BASE:-HEAD^}"
         continue-on-error: true
       - uses: jdx/mise-action@v5
-      # Only main saves its build. GitHub keeps 10 GB, and each pull request pushed the others out.
-      # The key needs the root Cargo.toml: the action reads only those of the crates.
-      - uses: Swatinem/rust-cache@v2
-        if: steps.rust.outputs.runs != 'false'
-        with:
-          key: ${{ hashFiles('Cargo.toml') }}
-          save-if: ${{ github.ref == 'refs/heads/main' }}
-      # Sounds and gamepads need them on Linux.
-      - run: sudo apt-get update && sudo apt-get install -y libasound2-dev libudev-dev
-        if: steps.rust.outputs.runs != 'false'
       - run: just setup
       - run: just quick
-      - run: just rust
-        if: steps.rust.outputs.runs != 'false'
-      - run: just ride 5000
-        if: steps.rust.outputs.runs != 'false'
+
+  # The Rust part, shared between computers. Its id is part of the name of the cache.
+  check:
+    name: rust ${{ matrix.part }}
+    needs: quick
+    # Red texts do not hide what the tests say. Without an answer from `quick`, the tests run.
+    if: ${{ !cancelled() && needs.quick.outputs.rust != 'false' }}
+    strategy:
+      # One part says nothing about the others.
+      fail-fast: false
+      matrix:
+        part: [1, 2, 3, 4]
+    runs-on: ubuntu-latest
+    timeout-minutes: 60
+    steps:
+      - uses: actions/checkout@v7
+        with:
+          persist-credentials: false
+      - uses: jdx/mise-action@v5
+      # Only main saves its build. GitHub keeps 10 GB, and each pull request pushed the others out.
+      # The key needs the root Cargo.toml: the action reads only those of the crates.
+      # The first part builds for the lints and for the tests, so its cache serves all parts.
+      - uses: Swatinem/rust-cache@v2
+        with:
+          key: ${{ hashFiles('Cargo.toml') }}
+          save-if: ${{ github.ref == 'refs/heads/main' && matrix.part == 1 }}
+      # Sounds and gamepads need them on Linux.
+      - run: sudo apt-get update && sudo apt-get install -y libasound2-dev libudev-dev
+      - if: matrix.part == 1
+        run: just setup
+      - if: matrix.part == 1
+        run: just rings
+      - if: matrix.part == 1
+        run: just lint
+      - if: ${{ !cancelled() }}
+        run: just test-part ${{ matrix.part }} 4
+      - if: matrix.part == 1
+        run: just ride 5000
+
+  # One name for all of the above. A skipped Rust part is fine only when `quick` said that it has no work.
+  all:
+    name: check
+    needs: [quick, check]
+    # Also after someone stops a run: GitHub counts a skipped check as passed.
+    if: always()
+    runs-on: ubuntu-latest
+    timeout-minutes: 5
+    steps:
+      - env:
+          QUICK: ${{ needs.quick.result }}
+          NEEDED: ${{ needs.quick.outputs.rust }}
+          RUST: ${{ needs.check.result }}
+        run: |
+          echo "quick: $QUICK. Rust part: $RUST, needed: ${NEEDED:-unknown}."
+          [ "$QUICK" = success ]
+          [ "$RUST" = success ] || { [ "$RUST" = skipped ] && [ "$NEEDED" = false ]; }
