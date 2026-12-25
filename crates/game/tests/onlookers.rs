@@ -7,6 +7,7 @@ use benskin::{
     bike::Bike,
     noise::{Clash, Noise, NoisePlugin},
     onlookers::{MostOnlookers, OnlookersPlugin, Watches},
+    stir::Wades,
 };
 use benskin_sim::{
     crash::Obstacle,
@@ -54,6 +55,9 @@ fn people_come_to_a_hard_crash_look_at_it_and_go_home() {
     crash(&mut app, 16.0);
     run(&mut app, 8);
     assert!(people(&mut app).len() >= 3, "{:?}", people(&mut app));
+    let world = app.world_mut();
+    let mut dry = world.query_filtered::<(), (With<Watches>, Without<Wades>)>();
+    assert_eq!(dry.iter(world).count(), 0, "their feet do not stir the water");
     run(&mut app, 14 * STEPS_PER_SECOND);
     let there = people(&mut app);
     let looks: Vec<_> = there.iter().filter(|it| matches!(it.0, Does::Looks(_))).collect();

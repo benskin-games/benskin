@@ -19,6 +19,7 @@ use crate::{
     ground::{Shape, Town},
     noise::{self, Hears},
     quality::QualityChoice,
+    stir::Wades,
     walking::{Going, Model, Variant},
 };
 
@@ -73,6 +74,18 @@ fn model(kind: Kind) -> Model {
     }
 }
 
+/// How they stir the water that they walk through.
+fn wades(kind: Kind) -> Wades {
+    let (strength, stride) = match kind {
+        Kind::Cat => (0.12, 0.2),
+        Kind::Duck => (0.15, 0.12),
+        Kind::Egret => (0.1, 0.25),
+        Kind::Donkey => (0.45, 0.4),
+        Kind::Camel => (0.5, 0.6),
+    };
+    Wades { strength, stride }
+}
+
 fn band(kind: Kind) -> Band {
     match kind {
         Kind::Cat | Kind::Duck | Kind::Egret => SMALL,
@@ -109,6 +122,7 @@ fn follow_the_tier(
                 Name::new(format!("{:?}", animal.kind())),
                 place(&shape, &animal),
                 Hears::new(animal.kind(), number.into()),
+                wades(animal.kind()),
                 Stray { animal, near: false },
                 Going::default(),
                 Visibility::Hidden,

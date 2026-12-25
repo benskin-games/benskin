@@ -6,7 +6,7 @@ use benskin_sim::{
 };
 use bevy::prelude::*;
 
-use super::{AfterTheScene, Stage, Unit, unit};
+use super::{AfterTheScene, Stage, Unit, place::Start, unit};
 use crate::{cars::Cars, chase::chaser, crossing::add_party, ground::Shape, riders::Traffic};
 
 /// Where they are on the main street, along `z`, in metres.
@@ -32,6 +32,10 @@ pub(super) const CROSSINGS: &[Unit] = &[
     unit("herd", "Zebus and their herder", |app, _| crosses(app, Kind::Herd)),
     unit("hens", "A hen and her chicks", |app, _| crosses(app, Kind::Hens)),
     unit("handcart", "A loaded handcart", |app, _| crosses(app, Kind::Handcart)),
+    unit("puddle", "Pupils walk through a puddle", |app, scene| {
+        scene.start = Start::PUDDLE;
+        crosses_at(app, Kind::Pupils, -48.0);
+    }),
 ];
 
 pub(super) const TRAFFIC: &[Unit] = &[
@@ -58,8 +62,12 @@ fn animal(app: &mut App, beast: Beast) {
 }
 
 fn crosses(app: &mut App, kind: Kind) {
+    crosses_at(app, kind, AHEAD);
+}
+
+fn crosses_at(app: &mut App, kind: Kind, z: f32) {
     let waits = move |mut commands: Commands, shape: Res<Shape>| {
-        add_party(&mut commands, &shape, kind, SEED, AHEAD);
+        add_party(&mut commands, &shape, kind, SEED, z);
     };
     app.add_systems(Stage, waits.in_set(AfterTheScene));
 }
