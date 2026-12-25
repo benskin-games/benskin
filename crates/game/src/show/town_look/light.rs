@@ -82,6 +82,17 @@ impl Look {
             // Its board, its open front and its roof tell a shop from a house.
             Self::Building(BuildingKind::Shop | BuildingKind::Bar, _) => [230, 18],
             Self::Building(BuildingKind::Callbox | BuildingKind::Stall, _) => [110, 16],
+            // Openwork, posts and rails are small parts, and they are what one knows each of them by.
+            Self::Building(
+                BuildingKind::RailwayStation
+                | BuildingKind::GoodsShed
+                | BuildingKind::CoveredMarket
+                | BuildingKind::TownHall
+                | BuildingKind::ParadeStand,
+                _,
+            ) => [400, 60],
+            Self::Building(BuildingKind::MarketGate | BuildingKind::LeleMonument, _) => [320, 60],
+            Self::Building(BuildingKind::OldWagon, _) => [260, 40],
             Self::Building(..) if self.is_small() => [220, 16],
             // The letters are the smallest parts, and a sign without them says nothing.
             Self::Object(ObjectKind::Sign(_)) => [340, 16],
@@ -109,10 +120,10 @@ impl Look {
 
     pub(crate) fn reach(self, level: Level) -> Reach {
         if matches!(self, Self::Vehicle(_)) {
-            // The light copy keeps the texture, so a light level never needs more.
+            // Beside the player, the corners of the light copy show even in a small picture.
             return match level {
-                Level::Least => Reach { whole: 0.1, middle: 30.0 },
-                Level::Light => Reach { whole: 0.2, middle: 40.0 },
+                Level::Least => Reach { whole: 8.0, middle: 30.0 },
+                Level::Light => Reach { whole: 9.5, middle: 40.0 },
                 Level::Medium => Reach { whole: 25.0, middle: 110.0 },
                 Level::Strong => Reach { whole: 60.0, middle: 250.0 },
                 Level::Full => Reach { whole: 120.0, middle: 500.0 },
@@ -130,8 +141,8 @@ impl Look {
             // Its food has up to 30,000 triangles, so its light copy takes over earlier: see
             // `whole_food`.
             return match level {
-                Level::Least => Reach { whole: 9.0, middle: 25.0 },
-                Level::Light => Reach { whole: 10.0, middle: 35.0 },
+                Level::Least => Reach { whole: 8.0, middle: 25.0 },
+                Level::Light => Reach { whole: 9.0, middle: 35.0 },
                 Level::Medium => Reach { whole: 25.0, middle: 110.0 },
                 Level::Strong => Reach { whole: 40.0, middle: 250.0 },
                 Level::Full => Reach { whole: 60.0, middle: 500.0 },
@@ -157,10 +168,22 @@ impl Look {
             };
         }
         let is_tall = matches!(self, Self::Building(BuildingKind::TwoStorey, _));
+        // A roof on many posts has up to 3,000 triangles, and trucks stand beside the stalls and the
+        // market.
+        let is_open = matches!(
+            self,
+            Self::Building(
+                BuildingKind::Unfinished | BuildingKind::MarketShed | BuildingKind::Stall,
+                _
+            )
+        );
         match (level, self.is_small()) {
-            // Two of them can face each other across a street, with 2,000 triangles each.
-            (Level::Least, false) if is_tall => Reach { whole: 16.0, middle: 65.0 },
-            (Level::Light, false) if is_tall => Reach { whole: 18.0, middle: 78.0 },
+            // Two of them can face each other across a street, with 2,000 triangles each, and two
+            // cars with 6,000 each can stand in front.
+            (Level::Least, false) if is_open => Reach { whole: 12.0, middle: 65.0 },
+            (Level::Light, false) if is_open => Reach { whole: 13.0, middle: 78.0 },
+            (Level::Least, false) if is_tall => Reach { whole: 15.0, middle: 65.0 },
+            (Level::Light, false) if is_tall => Reach { whole: 16.0, middle: 78.0 },
             (Level::Least, true) => Reach { whole: 8.0, middle: 25.0 },
             // Every packet on the shelves of a shop is a part, so shops are the heaviest of all.
             (Level::Least, false) if self.sells() => Reach { whole: 13.0, middle: 65.0 },

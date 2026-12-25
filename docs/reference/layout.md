@@ -274,6 +274,16 @@ The bar on the button shows what is left. It is yellow when the turbo can start,
 yellow edge while it pushes. The turbo costs no money. A faster bike turns wider, brakes longer, hits
 harder and shakes the client more. Only the player has one, and the numbers are in `crates/sim/src/turbo.rs`.
 
+## The foot on the ground
+
+| Who | When the bike stands still |
+|---|---|
+| The driver | Puts his left foot on the ground. The bike leans a little on that leg |
+| Other riders | Put their left foot on the ground. Their bike stays upright |
+
+The foot goes down below 0.5 m/s, and back to its peg above 1 m/s. It follows the ground beside the bike. It is
+only a look: the ride does not change.
+
 ## The headlamp
 
 L switches the lamps of the player's bike. So does left on the cross of a gamepad, and the button
@@ -292,7 +302,8 @@ down when the lamp is broken. The lamp behind the bike shines brighter while the
 | Light | Where its place comes from | What draws it |
 |---|---|---|
 | Lamps of the player's bike | The parts `headlamp_glass` and `tail_lamp` of the model, or a usual place without them | `lamps/vehicles.rs` |
-| Lamps of other riders and cars | `BIKE_LAMPS` in `lamps/vehicles.rs`, and `cars_view.rs` | `lamps/vehicles.rs` |
+| Lamps of other riders | `BIKE_LAMPS` in `lamps/vehicles.rs` | `lamps/vehicles.rs` |
+| Lamps of cars that drive | The parts `headlamp_glass` and `tail_lamp` of the model, which also shine by themselves | `cars_view.rs` |
 | Light of all these on the road, and its streaks on a wet one | The same glass | `beams.rs` and `beams.wesl` |
 | Bulbs of shops, and fires of cooks | `Look::bulbs` and `Look::fires` | `lamps.rs` and `lamps/fires.rs` |
 | Street lamps | `GLASS` in `lamp_post.rs`, which makes the pole, the arm and the glass | `lamps.rs` |

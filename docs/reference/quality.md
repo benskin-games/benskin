@@ -120,16 +120,17 @@ The level says from how far each one shows:
 | Strong | up to 140 m | up to 440 m | up to 80 m | up to 250 m |
 | Full | up to 280 m | up to 880 m | up to 160 m | up to 500 m |
 
-A house with two floors shows its whole model up to 16 m on Least and 18 m on Light. A shop or a bar
-does so up to 13 m and 14 m. The main parts keep the doors and the windows.
+A house with two floors shows its whole model up to 15 m on Least and 16 m on Light. A shop or a bar
+does so up to 13 m and 14 m. An unfinished house, a stall and the open roof of a market do so up to 12 m and
+13 m. The main parts keep the doors and the windows.
 
 Food at the stalls has many triangles. It wears a picture of real skins as long as the goods show their
 whole model:
 
 | Level | Whole food | Light copy of the food | A plain body with a heap |
 |---|---|---|---|
-| Least | Never | up to 9 m | farther |
-| Light | Never | up to 10 m | farther |
+| Least | Never | up to 8 m | farther |
+| Light | Never | up to 9 m | farther |
 | Medium | up to 12 m | up to 25 m | farther |
 | Strong | up to 20 m | up to 40 m | farther |
 | Full | up to 30 m | up to 60 m | farther |
@@ -149,8 +150,15 @@ show no stones beside the roads.
 | Full | 90 m |
 
 On Least and Light, the parts of the map more than 250 m away show no buildings. Bushes
-show up to 90 m on Least and up to 110 m on Light. A vehicle shows a light copy up to 30 m on Least
-and up to 40 m on Light, and plain boxes farther away.
+show up to 90 m on Least and up to 110 m on Light. A vehicle shows its plain model
+up to 8 m on Least and 9.5 m on Light. Its light copy follows, up to 30 m and 40 m. Farther away it
+is plain boxes.
+
+The plain model of a vehicle has 5,000 to 10,500 triangles, and its light copy at most 1,000. Every
+vehicle also has a fine model, with each wheel nut and the bars of its grille: 25,000 to 42,000
+triangles. Strong shows it up to 12 m, and Full up to 30 m. The other levels never load those files.
+The other riders sit on the light copy of the player's bike. On Full, the bike of a rider within 14 m
+is the whole one.
 
 Up to Medium, the parts of the player's bike that share a material are drawn at once. Each part
 still moves, bends and breaks by itself: `crates/game/src/show/bike_joined.rs`.
