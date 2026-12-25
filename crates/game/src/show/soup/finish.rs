@@ -12,7 +12,7 @@ use super::{
 };
 use crate::{
     finish::{ROUND, Stuff},
-    patch, round,
+    round,
     shade::Tree,
     smooth, work,
 };
@@ -118,7 +118,7 @@ impl Soup {
 
     /// The same as [`Soup::finished`], with pauses.
     pub(crate) async fn finishing(&self, is_plant: bool) -> Self {
-        self.unlit(is_plant).await.lit().await
+        self.unlit(is_plant).await.lit().await.0
     }
 
     /// The same without the shade in the corners, for a copy that soon gets other corners.
@@ -185,16 +185,10 @@ impl Soup {
         Self(all)
     }
 
-    /// The dark patch that it leaves on the ground.
-    pub(crate) fn patch(&self) -> Option<Mesh> {
-        patch::patch_under(&Tree::new(self.0.iter().map(|it| it.corners).collect()))
-    }
-
     /// Darkens the corners that see little of the sky. This takes the longest of all.
-    async fn lit(mut self) -> Self {
-        work::pause().await;
-        let tree = Tree::new(self.0.iter().map(|it| it.corners).collect());
-        work::pause().await;
+    /// The same with the shade in its corners, and the tree that knows what is near what.
+    pub(crate) async fn lit(mut self) -> (Self, Tree) {
+        let tree = Tree::grow(self.0.iter().map(|it| it.corners).collect()).await;
         let mut known: HashMap<([i32; 3], [i32; 3]), f32> = HashMap::new();
         for triangle in &mut self.0 {
             work::pause().await;
@@ -220,7 +214,7 @@ impl Soup {
             });
         }
         self.blend_the_leaves();
-        self
+        (self, tree)
     }
 
     /// A crown is painted light above and dark below, triangle by triangle. This turns the step
@@ -281,27 +275,27 @@ impl Soup {
 
     /// The same shape in smaller triangles, so that the shade at the foot of a wall stays there.
     pub(crate) async fn finer(&self) -> Self {
-        self.cut(LONGEST_SIDE).lit().await
+        self.cut(LONGEST_SIDE).await.lit().await.0
     }
 
     /// The same as [`Soup::finer`], in larger triangles when it would take more than `most`: the
     /// walls of a tall office hold thousands of small ones, and their shade is only at their foot.
     pub(crate) async fn finer_within(&self, most: usize) -> Self {
         let mut longest = LONGEST_SIDE;
-        let mut fine = self.cut(longest);
+        let mut fine = self.cut(longest).await;
         while fine.len() > most.max(self.len()) {
             longest *= 1.25;
-            work::pause().await;
-            fine = self.cut(longest);
+            fine = self.cut(longest).await;
         }
-        fine.lit().await
+        fine.lit().await.0
     }
 
     /// The same shape in triangles whose sides are no longer than this, unless they are narrow.
-    fn cut(&self, longest_side: f32) -> Self {
+    async fn cut(&self, longest_side: f32) -> Self {
         let mut fine = Vec::with_capacity(self.len() * 2);
         let mut waiting: Vec<Triangle> = self.0.iter().rev().copied().collect();
         while let Some(triangle) = waiting.pop() {
+            work::pause().await;
             let [a, b, c] = triangle.corners;
             let sides = [a.distance(b), b.distance(c), c.distance(a)];
             let longest = (0..3).max_by(|&one, &other| sides[one].total_cmp(&sides[other]));

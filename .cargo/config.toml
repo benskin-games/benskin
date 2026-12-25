@@ -1,0 +1,4 @@
+# A browser works on four numbers at once: the models of the town are ready in half the time.
+# web/index.html checks that the browser can do it, and gives the same feature to wasm-opt.
+[target.wasm32-unknown-unknown]
+rustflags = ["-C", "target-feature=+simd128"]

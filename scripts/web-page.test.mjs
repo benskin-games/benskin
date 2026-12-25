@@ -25,3 +25,12 @@ test("the page never shows through the picture of the game", async (t) => {
   canvas.getContext("webgl2", { antialias: false });
   assert.deepEqual(asked, [["webgl2", { antialias: false, alpha: false }]]);
 });
+
+test("the page asks for the SIMD that the game is built with", () => {
+  const page = read("web/index.html");
+  assert.ok(read(".cargo/config.toml").includes("+simd128"));
+  assert.ok(page.includes("--enable-simd"), "wasm-opt would refuse the game");
+  const program = new Uint8Array(JSON.parse(page.match(/var simd = (\[[\d, ]+\])/)[1]));
+  assert.ok(WebAssembly.validate(program));
+  assert.ok(!WebAssembly.validate(program.with(-3, 0)), "the program does not use SIMD");
+});

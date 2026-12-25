@@ -6,7 +6,7 @@
     <!-- The name is not cleared yet (#10), so search engines must not list this page. -->
     <meta name="robots" content="noindex, nofollow" />
     <title>Benskin</title>
-    <!-- The parameters name the WebAssembly features that Rust turns on by default. -->
+    <!-- The parameters name the WebAssembly features that Rust turns on by default, and SIMD from .cargo/config.toml. -->
     <link
       data-trunk
       rel="rust"
@@ -14,7 +14,7 @@
       data-bin="benskin"
       data-initializer="loader.mjs"
       data-wasm-opt="z"
-      data-wasm-opt-params="--enable-bulk-memory --enable-bulk-memory-opt --enable-multivalue --enable-mutable-globals --enable-nontrapping-float-to-int --enable-reference-types --enable-sign-ext"
+      data-wasm-opt-params="--enable-bulk-memory --enable-bulk-memory-opt --enable-multivalue --enable-mutable-globals --enable-nontrapping-float-to-int --enable-reference-types --enable-sign-ext --enable-simd"
     />
     <link data-trunk rel="copy-dir" href="../crates/game/assets" />
     <link data-trunk rel="copy-file" href="privacy.html" />
@@ -61,8 +61,11 @@
     <!-- A plain script in old syntax, so that it also runs in a browser that is too old for the game. -->
     <script>
       // What the game needs from the browser. When that changes, change this test and the text of #unsupported.
+      // The numbers are the smallest program that works on four numbers at once (SIMD).
+      var simd = [0, 97, 115, 109, 1, 0, 0, 0, 1, 5, 1, 96, 0, 1, 123, 3, 2, 1, 0, 10, 10, 1, 8, 0, 65, 0, 253, 15, 253, 98, 11];
       function canRun() {
         return "noModule" in HTMLScriptElement.prototype && typeof WebAssembly === "object" &&
+          WebAssembly.validate(new Uint8Array(simd)) &&
           !!document.createElement("canvas").getContext("webgl2");
       }
 

@@ -18,6 +18,7 @@ mod area;
 mod beside;
 mod building;
 mod bump;
+mod known;
 mod lamp;
 mod landmark;
 mod life;

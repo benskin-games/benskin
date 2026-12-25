@@ -56,7 +56,8 @@ pub(super) async fn make(look: Look, raw: Raw) -> Made {
         let soup = join(pieces).and_then(|mesh| Soup::read(&mesh, |at| texel(&image, at)));
         models.extend(soup.map(|soup| (name, soup)));
     }
-    let whole = soup_of(look, &models, Copy::Light).finishing(look.is_plant()).await;
+    let whole = soup_of(look, &models, Copy::Light).unlit(look.is_plant()).await;
+    let (whole, tree) = whole.lit().await;
     work::pause().await;
     let [most, most_far] = look.most_from_afar();
     let (spare, spare_far) =
@@ -65,7 +66,7 @@ pub(super) async fn make(look: Look, raw: Raw) -> Made {
     if look.textured().is_some() {
         return with_its_texture(look, raw.textured, far.simpler(most_far, spare_far)).await;
     }
-    let patch = whole.patch();
+    let patch = patch::patch_under(&tree);
     work::pause().await;
     let middle = if let Some(stand_ins) = stand_ins_of(look) {
         let left = most.saturating_sub(stand_ins.len());
@@ -122,8 +123,7 @@ async fn with_its_texture(look: Look, raw: Option<RawTextured>, far: Soup) -> Ma
     work::pause().await;
     let [mut near, mut light] = [near, light].map(|mesh| mesh.transformed_by(look.turned()));
     if let Ok(triangles) = near.triangles() {
-        let tree = Tree::new(triangles.map(|it| it.vertices).collect());
-        work::pause().await;
+        let tree = Tree::grow(triangles.map(|it| it.vertices).collect()).await;
         made.patch = patch::patch_under(&tree);
     }
     for mesh in [&mut near, &mut light] {

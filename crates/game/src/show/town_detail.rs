@@ -135,8 +135,7 @@ pub(crate) async fn copy_of(plain: &Soup, grade: Grade) -> Soup {
         Grade::Plain => plain.clone(),
         Grade::Fine => {
             // Round edges come first, where there is room for them.
-            work::pause().await;
-            let soft = plain.softer().finer_within(MOST_WHEN_FINE).await;
+            let soft = plain.softer().await.finer_within(MOST_WHEN_FINE).await;
             if soft.len() > MOST_WHEN_FINE {
                 plain.finer_within(MOST_WHEN_FINE).await
             } else {
@@ -144,8 +143,7 @@ pub(crate) async fn copy_of(plain: &Soup, grade: Grade) -> Soup {
             }
         }
         Grade::Round => {
-            work::pause().await;
-            let fine = plain.softer().finer().await;
+            let fine = plain.softer().await.finer().await;
             work::pause().await;
             let round = fine.rounder();
             work::pause().await;
