@@ -99,14 +99,14 @@ fn kick(app: &mut App) {
 }
 
 /// Lets time pass until this animal bites.
-fn wait_for_a_bite(app: &mut App) {
+fn bites(app: &mut App) -> bool {
     for _ in 0..12 * STEPS_PER_SECOND {
         app.update();
         if matches!(phase(app), Phase::Bites(..)) {
-            return;
+            return true;
         }
     }
-    panic!("nobody bites");
+    false
 }
 
 #[test]
@@ -116,7 +116,7 @@ fn a_kick_on_foot_ends_the_attack_of_a_hen() {
     let driver = place_of::<OnFoot>(&mut app).unwrap();
     // Behind his back: he turns to whoever attacks him.
     put(&mut app, Beast::Hen, driver + Vec3::Z);
-    wait_for_a_bite(&mut app);
+    assert!(bites(&mut app));
     let cash = app.world().resource::<Purse>().wallet().cash;
     kick(&mut app);
     run(&mut app, 0.5);
@@ -135,7 +135,7 @@ fn a_kick_from_the_bike_shakes_off_a_dog_and_a_goat() {
         let bike = place_of::<Bike>(&mut app).unwrap();
         put(&mut app, beast, Vec3::new(5.6, 0.0, bike.z - 14.0));
         app.insert_resource(Controls { throttle: 0.35, steer: 0.0 });
-        wait_for_a_bite(&mut app);
+        assert!(bites(&mut app));
         assert!(app.world().resource::<CanKick>().0, "the button shows");
         kick(&mut app);
         run(&mut app, 0.5);
@@ -183,7 +183,7 @@ fn kicked_in(kind: crossing::Kind) -> Vec<Who> {
         position.0 = place.translation;
     }
     get_off(&mut app);
-    let driver = place_of::<OnFoot>(&mut app).unwrap();
+    let driver = place_of::<OnFoot>(&mut app).unwrap_or_default();
     assert!(driver.xz().distance(waits.xz()) < 0.9, "{driver}");
     let shape = app.world().resource::<Shape>().clone();
     let mut commands = app.world_mut().commands();

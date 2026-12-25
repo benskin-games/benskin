@@ -84,6 +84,7 @@ fn show_the_button(
     }
 }
 
+type AnyModel = Or<(With<Model>, With<Driver>)>;
 type NewKick = (With<Kicks>, Without<Leg>);
 
 fn find_the_leg(
@@ -91,7 +92,7 @@ fn find_the_leg(
     kickers: Query<Entity, NewKick>,
     done: Query<Entity, (With<Leg>, Without<Kicks>)>,
     children: Query<&Children>,
-    models: Query<(), Or<(With<Model>, With<Driver>)>>,
+    models: Query<(), AnyModel>,
     names: Query<&Name>,
     skeleton: Skeleton,
 ) {

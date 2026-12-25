@@ -87,6 +87,7 @@ impl Plugin for KickPlugin {
 }
 
 type Walker = (Entity, &'static Transform, Has<Busy>, Has<Kicks>);
+type OnlyTheBike = (With<Bike>, Without<OnFoot>);
 type Ridden = (Entity, &'static Transform, Has<Knocked>, Has<Kicks>);
 type Animals<'w, 's> = Query<
     'w,
@@ -99,7 +100,7 @@ type Animals<'w, 's> = Query<
 #[derive(SystemParam)]
 struct Around<'w, 's> {
     walker: Option<Single<'w, 's, Walker, With<OnFoot>>>,
-    bike: Option<Single<'w, 's, Ridden, (With<Bike>, Without<OnFoot>)>>,
+    bike: Option<Single<'w, 's, Ridden, OnlyTheBike>>,
     animals: Animals<'w, 's>,
 }
 
