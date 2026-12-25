@@ -74,17 +74,17 @@ fn nobody_rides(app: &mut App) {
 }
 
 /// What the only client on the bike agreed to pay when calm.
-fn agreed(app: &mut App) -> i64 {
+fn agreed(app: &mut App) -> Option<i64> {
     let world = app.world_mut();
-    let fare = world.query_filtered::<&Agreed, With<Client>>().single(world).unwrap().fare();
-    fare.price + fare.tip
+    let fare = world.query_filtered::<&Agreed, With<Client>>().single(world).ok()?.fare();
+    Some(fare.price + fare.tip)
 }
 
 #[test]
 fn a_calm_client_pays_in_cash_at_the_first_stop_after_the_ride() {
     let tariffs = Tariffs::shipped().unwrap();
     let mut app = new_app(0, tariffs.clone());
-    let agreed = agreed(&mut app);
+    let agreed = agreed(&mut app).unwrap();
     let mut arrived = false;
     for _ in 0..3_000 {
         hold(&mut app, GENTLE, 1);
