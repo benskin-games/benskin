@@ -79,9 +79,11 @@ fn one_button_gets_off_and_on_and_its_finger_never_walks() {
     assert!(walker(&mut app).is_some());
     assert_eq!(*app.world().resource::<Steps>(), Steps::default());
     touch(&mut app, TouchPhase::Ended, at);
+    assert!(!button(&mut app, Press::ChangeSeat).1, "he is still busy with the last press");
+    frames(&mut app, 120);
     assert_eq!(button(&mut app, Press::ChangeSeat), (at, true), "the button never moves");
     press(&mut app, Press::ChangeSeat);
-    frames(&mut app, 5);
+    frames(&mut app, 150);
     assert_eq!(walker(&mut app), None);
 }
 
@@ -97,7 +99,7 @@ fn the_button_leaves_while_the_bike_rides_or_is_far() {
     let thumb = Vec2::new(200.0, 300.0);
     touch(&mut app, TouchPhase::Started, thumb);
     touch(&mut app, TouchPhase::Moved, thumb - Vec2::Y * 80.0);
-    frames(&mut app, 120);
+    frames(&mut app, 220);
     assert!(!button(&mut app, Press::ChangeSeat).1);
 }
 
