@@ -60,6 +60,7 @@ pub(crate) enum Builds {
     Ground,
     Edge,
     Street,
+    Power,
     Kiosk,
     Workshop,
     Bench,
@@ -71,8 +72,9 @@ pub struct SimulationPlugin;
 
 impl Plugin for SimulationPlugin {
     fn build(&self, app: &mut App) {
-        use Builds::{Bench, Bike, Edge, Ground, Kiosk, Street, Workshop};
-        app.configure_sets(Startup, (Ground, Edge, Street, Kiosk, Workshop, Bench, Bike).chain());
+        use Builds::{Bench, Bike, Edge, Ground, Kiosk, Power, Street, Workshop};
+        let order = (Ground, Edge, Street, Power, Kiosk, Workshop, Bench, Bike);
+        app.configure_sets(Startup, order.chain());
         app.add_plugins((
             // One call takes 15 plugins at most.
             (PhysicsPlugins::default(), play::places::PlacesPlugin, bike::BikePlugin),

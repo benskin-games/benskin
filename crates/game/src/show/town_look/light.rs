@@ -186,6 +186,23 @@ impl Look {
         }
     }
 
+    /// The middle of each fire that this place cooks on after dark, in the space of its `parts`.
+    pub(crate) fn fires(self) -> Vec<Vec3> {
+        let flame = |part: Part| {
+            let Part::Model(name, place) = part else { return None };
+            // The height of its coals or of its flames, in metres.
+            let height = match name {
+                "prop-grill" => 0.86,
+                "prop-food-soya" => 0.64,
+                "prop-food-braise" => 0.32,
+                "prop-food-beignet-fire" | "prop-cooking-fire" => 0.12,
+                _ => return None,
+            };
+            Some(place * (Vec3::Y * height))
+        };
+        self.parts().into_iter().filter_map(flame).collect()
+    }
+
     /// The parasol that a bulb hangs under. Its cloth lets the light through.
     pub(crate) fn lit_cloth(self) -> Option<(Vec3, Part)> {
         let &bulb = self.bulbs().first()?;

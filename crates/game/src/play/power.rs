@@ -135,7 +135,7 @@ pub(crate) struct PowerPlugin;
 
 impl Plugin for PowerPlugin {
     fn build(&self, app: &mut App) {
-        app.add_systems(Startup, build.in_set(crate::Builds::Street));
+        app.add_systems(Startup, build.in_set(crate::Builds::Power));
     }
 }
 
