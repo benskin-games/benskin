@@ -141,8 +141,8 @@ pub(super) fn frame(look: Look) -> Vec<(Vec3, Vec3, Option<Color>)> {
             .chain([part([-2.0, 0.0, -0.5], [2.0, 0.88, 0.05], SMOKED)])
             .collect(),
         Look::Building(BuildingKind::Lighthouse, _) => vec![
-            part([-1.05, 0.0, -1.35], [1.05, 5.0, 0.75], TOWER),
-            part([-0.85, 5.0, -1.15], [0.85, 10.6, 0.55], TOWER),
+            part([-0.9, 0.0, -1.2], [0.9, 5.0, 0.6], TOWER),
+            part([-0.66, 5.0, -0.96], [0.66, 10.6, 0.36], TOWER),
             part([-0.6, 10.6, -0.9], [0.6, 13.0, 0.3], LAMP_ROOM),
         ],
         Look::Beside(kind @ (Clutter::Boat | Clutter::BlueBoat)) => {
