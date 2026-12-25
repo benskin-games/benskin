@@ -10,6 +10,10 @@ pub const TOP_SPEED: f32 = 14.0;
 pub const ACCELERATION: f32 = 10.0;
 /// How fast a bike slows down when the rider lets go of the throttle.
 pub const COASTING: f32 = 4.0;
+/// How hard dry ground rubs on a bike, as a share of its weight.
+pub const RUBS: f32 = 0.5;
+/// What the pull must beat before the bike gains any speed, in metres per second squared.
+const RUBS_AWAY: f32 = RUBS * 9.81;
 /// Share of the top speed that a bike reaches in reverse.
 const REVERSE: f32 = 0.3;
 /// The sharpest turn, in radians per second.
@@ -66,11 +70,12 @@ impl Handling {
         Self { grip: self.grip * share, ..self }
     }
 
-    /// The same bike that gains speed with only this share of its pull.
+    /// The same bike that gains speed only this share as fast. The ground rubs as hard as before, so
+    /// any share above nothing still moves the bike.
     #[must_use]
     pub fn with_pickup(self, share: f32) -> Self {
-        let [acceleration, last_acceleration] =
-            [self.acceleration, self.last_acceleration].map(|pull| pull * share);
+        let [acceleration, last_acceleration] = [self.acceleration, self.last_acceleration]
+            .map(|pull| RUBS_AWAY + (pull - RUBS_AWAY) * share);
         Self { acceleration, last_acceleration, ..self }
     }
 
@@ -219,6 +224,15 @@ mod tests {
         assert_eq!(player.turn_rate(4.0, 1.0), others.turn_rate(4.0, 1.0));
         assert!(player.turn_rate(TOP_SPEED, 1.0) < 0.6 * others.turn_rate(TOP_SPEED, 1.0));
         assert!(player.turn_rate(TOP_SPEED, 0.5) < player.turn_rate(TOP_SPEED, 1.0));
+    }
+
+    #[test]
+    fn a_weak_engine_still_beats_the_ground_at_any_speed() {
+        let (whole, weak) = (Handling::PLAYER, Handling::PLAYER.with_pickup(0.55));
+        for speed in [0.0, 5.0, 0.9 * TOP_SPEED] {
+            let gains = |bike: Handling| bike.acceleration_at(speed) - RUBS_AWAY;
+            assert!((gains(weak) - 0.55 * gains(whole)).abs() < 1e-4 && gains(weak) > 0.5);
+        }
     }
 
     #[test]

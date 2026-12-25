@@ -155,7 +155,7 @@ fn a_tired_engine_and_a_worn_chain_make_the_start_slower() {
     let whole = after_a_second(Broken::default(), tariffs);
     for part in [Part::Engine, Part::Chain] {
         let slow = after_a_second(Broken::default().with(part), tariffs);
-        assert!(slow > 0.0 && slow < 0.9 * whole, "{part:?}: {slow} m, not {whole}");
+        assert!(slow > 0.2 * whole && slow < 0.9 * whole, "{part:?}: {slow} m, not {whole}");
     }
 }
 
