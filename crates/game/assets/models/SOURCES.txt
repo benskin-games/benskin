@@ -52,7 +52,7 @@ building-harvest.glb                e0bfa095e7f43ddb05b2ad5e4d4d33ab079cea49  CC
 building-kiosk.glb                  253200bc282a95a9c2d6e2fa94ac5508eccce33a  CC-BY-4.0  cec35023a05a53c7b1fee6b3a3c2e79fc7b8390552e21f289edb5458115b7888
 building-kitchen.glb                253200bc282a95a9c2d6e2fa94ac5508eccce33a  CC-BY-4.0  d99e947759ee0420f8e7ea736c53769eb784ce92b55aadf2a560db21f071057d
 building-market-hall.glb          91315c775c63570b19370fce6be5e3f692ead085  CC-BY-4.0  90f6c1f6fd9f084d86e4f9dbb9f2e6c66bc94d3a0ac9bcca3579ba55ab4dfb38
-building-market-shed-2-light.glb    222cfee8e3645f48d5c75a558f46d0ba5690b27f  CC-BY-4.0  cd722b9b51e6e421bf8d6a92b9e6447c4875a13ef36412eb9e4f2cfaf742ab24
+building-market-shed-2-light.glb    e59247fa461f2963591d04dbe96f3721ec69f011  CC-BY-4.0  e8b2658e0f73f14c07e3c84cc6bf5a48724d2f360e4fd3b751dd075948c6282a
 building-market-shed-2.glb          222cfee8e3645f48d5c75a558f46d0ba5690b27f  CC-BY-4.0  f00121f2147ee790624a3f4e84cd178531f1009f476e3736bc9e9c0a762176ec
 building-merchant-house-2.glb     e91d5320deab5dc0e6f78f62cd21daf1ae88488b  CC-BY-4.0  cf575e2549c255efd88fa6dd811563f9eb43d011ea2d672dc6b98e48671c2980
 building-merchant-house.glb       e91d5320deab5dc0e6f78f62cd21daf1ae88488b  CC-BY-4.0  80db82f1db43469809c96ecd17612fe1bd59308eb94bcdeb9e21ae6e693515b0
