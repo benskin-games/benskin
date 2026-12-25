@@ -66,7 +66,8 @@ impl Look {
         match self {
             Self::Building(kind, edition) => building(kind, edition),
             Self::Object(kind) => object(kind),
-            Self::Tree(tree) => vec![tree.part()],
+            // `flora.rs` grows it.
+            Self::Tree(_) => Vec::new(),
             Self::Beside(kind) => clutter::parts(kind),
             // `textured` names its model.
             Self::Vehicle(_) => Vec::new(),
@@ -266,11 +267,12 @@ fn object(kind: ObjectKind) -> Vec<Part> {
         return vec![model("prop-cooking-fire"), Part::Model("prop-cooking-pot", pot)];
     }
     vec![model(match kind {
-        ObjectKind::LargeTree => "prop-tree-large",
-        ObjectKind::SmallTree => "prop-tree-small",
-        ObjectKind::Palm => "prop-palm",
-        ObjectKind::BananaPlant => "prop-banana-plant",
-        ObjectKind::Bush => "prop-bush",
+        // `flora.rs` grows them.
+        ObjectKind::LargeTree
+        | ObjectKind::SmallTree
+        | ObjectKind::Palm
+        | ObjectKind::BananaPlant
+        | ObjectKind::Bush => return Vec::new(),
         ObjectKind::PowerPole => "prop-power-pole",
         ObjectKind::BrokenLamp => "prop-street-lamp-broken",
         ObjectKind::Billboard => "prop-billboard",

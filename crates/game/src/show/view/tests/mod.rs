@@ -47,6 +47,7 @@ use crate::{
 mod colours;
 mod input;
 mod light;
+mod seen;
 mod shape;
 
 /// The street with everything that the player sees, in the morning.
