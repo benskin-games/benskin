@@ -7,7 +7,10 @@ mod squares;
 
 use squares::Squares;
 
-use crate::map::{Area, Building, BuildingKind, HALF_WIDTH, Lot, Map, Object};
+use crate::{
+    belongings::belongings,
+    map::{Area, Building, BuildingKind, HALF_WIDTH, Lot, Map, Object},
+};
 
 /// Half the width of a person, in metres.
 const BODY: f32 = 0.3;
@@ -83,7 +86,8 @@ impl Ways {
         let poles = objects.iter().filter_map(Object::solid);
         let vehicles = map.vehicles().into_iter().map(|it| it.area);
         let straight = poles.chain(lamps).chain(others.iter().copied().map(Lot::from));
-        let alone = straight.chain(vehicles).map(grown);
+        let kept = belongings(map).into_iter().filter(|it| it.kind.is_solid()).map(|it| it.area);
+        let alone = straight.chain(vehicles).chain(kept).map(grown);
         Self {
             doors,
             ground: map.ground.iter().map(Lot::from).collect(),

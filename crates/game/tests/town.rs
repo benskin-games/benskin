@@ -10,12 +10,14 @@ use benskin::{
     ground::{Ground, Shape, Streamed},
     lamps::StreetLamp,
     parts::{Damage, Obstructs},
+    quality::QualityChoice,
     street,
-    town::{Built, Parked},
+    town::{Beside, Built, Parked},
 };
 use benskin_sim::{
     crash::Obstacle,
     map::{BuildingKind, Life},
+    quality::{Platform, Quality},
 };
 use bevy::{prelude::*, time::TimeUpdateStrategy};
 
@@ -245,4 +247,19 @@ fn a_parked_vehicle_gives_way_like_a_vehicle() {
     let found: Vec<_> = vehicles.iter(world).collect();
     assert!(!found.is_empty(), "no vehicle near the start");
     assert!(found.iter().all(|it| *it == Some(&Obstructs(Obstacle::Vehicle))), "{found:?}");
+}
+
+/// What a light level does not show must not stop a bike either.
+#[test]
+fn only_a_level_that_can_pay_for_them_has_belongings_beside_the_houses() {
+    let mut app = new_app();
+    let mut count = |tier| {
+        app.insert_resource(QualityChoice { tier, platform: Platform::Phone });
+        // Only a few things appear in one step.
+        (0..60).for_each(|_| app.update());
+        app.world_mut().query::<&Beside>().iter(app.world()).count()
+    };
+    assert_eq!(count(Quality::Low), 0);
+    assert!(count(Quality::Medium) > 3);
+    assert_eq!(count(Quality::Low), 0);
 }

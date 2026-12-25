@@ -4,6 +4,7 @@ use fastrand::Rng;
 
 use super::Kind;
 use crate::{
+    belongings::belongings,
     chase::{
         Place,
         plane::{distance, length, minus, plus, times, unit},
@@ -46,6 +47,7 @@ pub struct Home {
 pub fn homes(map: &Map, seed: u64, others: impl IntoIterator<Item = Area>) -> Vec<Home> {
     let mut taken = taken(map);
     taken.extend(others.into_iter().map(Lot::from));
+    taken.extend(belongings(map).into_iter().map(|it| it.area));
     let (verge, buildings) = (Verge::of(map), map.buildings());
     let mut rng = Rng::with_seed(seed);
     let mut homes = Vec::new();

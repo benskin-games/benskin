@@ -103,7 +103,8 @@ stand close and a villa takes more room. Every building looks at its street.
 | Power poles | Along the streets without lamps, about every 38 metres, at least 3 metres from the goods of a trader |
 | Broken lamps | Opposite some poles, where traders sell |
 | Taxis, cars, hatchbacks, station wagons, pickups, minibuses, tricycles, trucks, dump trucks, tankers | Beside the roads, never on them, and never within 14 metres of a crossing. Most stand on the heavy axis. None stands in the streets of the traders, where the goods leave no room |
-| Trees, palms, banana plants, bushes | Behind and between the houses, most of them on the quiet street. From the medium level up, seven kinds of trees stand among the plain ones: mango, almond, flamboyant, ashoka, papaya, eucalyptus and coconut |
+| Trees, palms, banana plants, bushes | Behind and between the houses, most of them on the quiet street. From the medium level up, twelve kinds stand among the plain ones: mango, almond, flamboyant, ashoka, papaya, eucalyptus, coconut, traveller's palm, bamboo, maize, raffia and cocoyam |
+| Belongings: sand, blocks, a mixer or a scaffold of a builder, furniture, gates, pots, a sewing machine, rubbish, a full container, broken machines, ashes, bins, flowers, thorn fences | Beside a wall of the building that they belong to, from the medium level up. They keep off every road and police check, and leave a passage free. The rule is in `crates/sim/src/belongings.rs` |
 | Rows of rooms to rent | Among the houses, most of them in the old quarter |
 | Scrapyards | On the quiet streets and beside the road out |
 | Houses on stilts | In the lowland |

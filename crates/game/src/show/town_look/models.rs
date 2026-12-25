@@ -8,7 +8,7 @@ use benskin_sim::{
 };
 use bevy::prelude::*;
 
-use super::{Look, Part};
+use super::{Look, Part, belongings};
 use crate::{
     lamps, parts,
     view::{CHARCOAL, RIPE_PLANTAIN},
@@ -67,6 +67,7 @@ impl Look {
             Self::Building(kind, edition) => building(kind, edition),
             Self::Object(kind) => object(kind),
             Self::Tree(tree) => vec![tree.part()],
+            Self::Beside(kind) => belongings::parts(kind),
             // `textured` names its model.
             Self::Vehicle(_) => Vec::new(),
             Self::Ware(part) => vec![model(part)],
