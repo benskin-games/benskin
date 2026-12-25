@@ -28,6 +28,8 @@ pub struct Bike {
     pub half_width: f32,
     /// Half its size along the road.
     pub half_length: f32,
+    /// The share of the dry grip that is left between here and the party.
+    pub grip: f32,
 }
 
 /// The part of the way of one member that a bike is about to take.
@@ -64,7 +66,8 @@ impl Bike {
         let reach = self.half_length + member.who.half_width();
         ahead < -reach
             || speed < STANDS
-            || ahead - reach > speed * REACTION + speed * speed / (2.0 * WEAK_BRAKES) + SPARE
+            || ahead - reach
+                > speed * REACTION + speed * speed / (2.0 * WEAK_BRAKES * self.grip) + SPARE
     }
 
     /// Where and when the bike passes the place of a member, if it keeps its speed.

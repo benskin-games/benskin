@@ -15,6 +15,7 @@ use crate::{
     bike::{self, Motorbike, Wobbling},
     busy::Busy,
     crossing::{self, Crosser, Crossing, RealBike},
+    footing::Footing,
     ground::{Shape, Town},
     on_foot::{self, OnFoot, Player},
     stir::Wades,
@@ -165,8 +166,7 @@ fn flat(way: Vec3) -> (f32, f32) {
 
 /// Lets every animal near the player act, and shows where it is.
 pub(crate) fn hunt(
-    time: Res<Time>,
-    shape: Res<Shape>,
+    (time, shape, footing): (Res<Time>, Res<Shape>, Footing),
     player: Player<Without<Chaser>>,
     bikes: Query<Rider, (RealBike, Without<Chaser>)>,
     people: Query<Walker, OnTheirFeet>,
@@ -193,6 +193,7 @@ pub(crate) fn hunt(
         ahead: flat(*place.forward()),
     });
     let prey: Vec<_> = riders.chain(on_foot).collect();
+    let ground = footing.now();
     for (mut chaser, mut body, mut visibility) in &mut chasers {
         let Chaser { animal, walls, near } = &mut *chaser;
         let was_near = *near;
@@ -208,6 +209,7 @@ pub(crate) fn hunt(
         visibility.set_if_neq(Visibility::Inherited);
         let beast = animal.beast();
         let is_free = |(x, z): (f32, f32)| !walls.iter().any(|wall| wall.contains(x, z));
+        animal.runs_on(ground.grip(body.translation));
         let event = animal.step(&prey, is_free, seconds);
         let next = place(&shape, animal);
         match event {

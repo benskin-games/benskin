@@ -31,10 +31,45 @@ off. Wheels pack the earth, so water always stands in their tracks first.
 | `RedClay` | 30% | A slick red skin and wide puddles | A guess: [clay drinks slowest](https://www.fao.org/3/S8684E/s8684e0a.htm) |
 | `ValleyClay` | 10% | Almost a sheet of water | A guess: the ground below is full already |
 
-It also changes the ride. A hole is as wet as `wetness ^ (1 + 2 × drinks)`, where 1 is a soaked
+A hole is as wet as `wetness ^ (1 + 2 × drinks)`, where 1 is a soaked
 street. On sand, the puddles come later in a shower and leave sooner after it, so the bike slides in
 fewer places. On a soaked street, every hole is full. The water of a puddle takes the colour of the
 mud, and stays clearer where the ground drinks more.
+
+## How slippery it gets
+
+The grip is the share of the dry grip that is left. Everyone on the ground reads the same one from
+`benskin_sim::slip`. It falls as the ground gets wet and comes back as it dries. Ground that drinks
+more gets slippery later in a shower, and is dry sooner after it.
+
+| Ground | Grip when soaked | The player stops from top speed in about |
+|---|---|---|
+| Dry ground, whatever it is | 100% | 6.5 m |
+| `PaleSand` | 90%: wet sand packs | 7 m |
+| `CoastSand` | 80% | 8 m |
+| Asphalt | 70% | 9 m |
+| `Volcanic` | 65% | 10 m |
+| `Laterite` | 52%: the gravel still bites | 12 m |
+| `CrackedClay` | 45% | 14 m |
+| `RedClay` | 42% | 15 m |
+| `ValleyClay` | 40% | 16 m |
+
+These shares are choices for the game, not measurements. Two studies set their scale. On unpaved
+roads, tyres hold with [0.40 to 0.85](https://journals.sagepub.com/doi/10.3141/2016-06) of the weight
+on them. Nine riders out of ten braked with at least 3.3 m/s² on a dry road and
+[2.75 m/s² on a wet one](https://trid.trb.org/View/1252491). We found no figure for wet laterite or
+clay.
+
+| Who | On slippery ground |
+|---|---|
+| The player's bike | Starts and brakes more slowly, turns wider, and slides sideways in a fast turn |
+| Other riders | The same, so they ride slower and brake sooner |
+| Cars | Drive slower and brake sooner |
+| The driver on foot | Runs slower, and slides before he stops or turns |
+| People and animals | Walk and run slower. They step on the road only when a bike could still stop on that ground |
+
+No bike slides down a slope when it stands, and a puddle never holds better than the ground around
+it.
 
 ## Give a place its ground
 

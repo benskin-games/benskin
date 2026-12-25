@@ -154,11 +154,12 @@ fn fragment(in: VertexOutput, @builtin(front_facing) is_front: bool) -> Fragment
             mirror_picture, mirror_sampler, mirror_place(in.position.xy, tip, far), 0.0,
         ).rgb;
         let fits = mirror_fits(in.world_position.y, surface.level, far);
-        above = mix(above, picture, fits);
+        // The picture has the clouds of the sky, so only the water beside it needs others.
+        above = mix(above * overcast(ray, far), picture, fits);
     } else {
         above = mix(above, RIDER, 0.85 * rider_in(ray, in.world_position.xyz));
+        above *= overcast(ray, far);
     }
-    above *= overcast(ray, far);
     let seen = out.color.rgb * (1.0 - mirror) + above * glitter(eye, pbr_input.N, ray) * mirror;
     // The soaked earth fades into the ground, or into the water in the ruts around it.
     out.color = vec4(seen, max(0.4 * smoothstep(0.03, 0.1, inside), covered));
