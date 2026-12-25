@@ -48,6 +48,10 @@ pub enum Behaviour {
     SecondClients = 198,
     /// Where the cars drive.
     Cars = 237,
+    /// When and where lightning comes.
+    Lightning = 292,
+    /// Who comes out to see a crash, and for how long.
+    Onlookers = 305,
     /// Which animals have a temper, and where they live.
     HomesOfBeasts = 2412,
     /// What the animals with a temper do.
@@ -89,6 +93,8 @@ impl Behaviour {
             | Self::SecondClients
             | Self::Cars
             | Self::Townsfolk
+            | Self::Lightning
+            | Self::Onlookers
             | Self::Beasts => false,
         }
     }

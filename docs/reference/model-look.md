@@ -25,7 +25,8 @@ relief with numbers. Only the houses also use photos: see [Photos of real walls]
 ## From far
 
 The simple copy of a building is always drawn, also behind the full one. `soup/inner.rs` moves its
-sides up to 2 cm inside, because two faces at the same place flicker.
+sides up to 2 cm inside, because two faces at the same place flicker. A round part becomes a box, which
+goes in up to 4 cm. The choice of what shows from far comes first, so moving a part never drops one.
 
 ## Houses up close
 
