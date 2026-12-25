@@ -96,6 +96,7 @@ fn build_the_workshop(mut commands: Commands, shape: Res<Shape>) {
 
 /// One thing that a bike touches.
 pub(crate) struct Touch {
+    pub(crate) other: Entity,
     pub(crate) obstacle: Obstacle,
     /// The speed between the two, towards or away from each other, in metres per second.
     closing: f32,
@@ -128,6 +129,7 @@ impl Touches<'_, '_> {
                 // The bike goes through a sensor, such as a goat that jumps aside.
                 let closing = came.with_y(0.0).length();
                 return obstacle.map(|obstacle| Touch {
+                    other,
                     obstacle,
                     closing,
                     comes: closing,
@@ -148,7 +150,8 @@ impl Touches<'_, '_> {
                 .filter_map(|normal| normal.with_y(0.0).try_normalize())
                 .min_by(|one, other| relative.dot(*one).total_cmp(&relative.dot(*other)));
             let comes = away.map_or(0.0, |away| -relative.dot(away)).max(0.0);
-            Some(Touch { obstacle: obstacle.unwrap_or(Obstacle::Wall), closing, comes, away })
+            let obstacle = obstacle.unwrap_or(Obstacle::Wall);
+            Some(Touch { other, obstacle, closing, comes, away })
         })
     }
 }
