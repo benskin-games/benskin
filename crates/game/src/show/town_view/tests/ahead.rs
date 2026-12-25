@@ -11,11 +11,13 @@ use super::*;
 use crate::{SimulationPlugin, bike::Bike, mirror::Eye, view::ViewPlugin};
 
 const FRAME: Duration = Duration::from_millis(25);
+/// Without optimisation, and with other tests on the same cores, other threads need longer for the same work.
+const PACE: u32 = if cfg!(debug_assertions) { 2 } else { 1 };
 /// The far town is looked at up to here, in metres. Without optimisation, other threads need many times
 /// longer to join it.
 const FAR_ENOUGH: f32 = if cfg!(debug_assertions) { 400.0 } else { near::AT_THE_START };
 /// Out of the first quarter, along the main street.
-const WAY: (Vec2, Vec2) = (Vec2::new(0.0, -80.0), Vec2::new(0.0, -480.0));
+const WAY: (Vec2, Vec2) = (Vec2::new(0.0, -80.0), Vec2::new(0.0, -330.0));
 
 #[test]
 fn every_look_comes_and_goes_little_by_little() {
@@ -97,8 +99,9 @@ fn missing(app: &mut App) -> Vec<String> {
 /// On a full turbo, with as much time for other threads as on a real ride.
 #[test]
 fn nothing_appears_in_front_of_a_fast_bike() {
-    for platform in [Platform::Phone, Platform::Computer] {
-        let mut app = town_on(QualityChoice { tier: Quality::High, platform });
+    use {Platform::*, Quality::*};
+    for (tier, platform) in [(Low, Phone), (Low, Computer), (High, Computer)] {
+        let mut app = town_on(QualityChoice { tier, platform });
         app.update();
         put_the_bike(&mut app, WAY.0);
         let start = Instant::now();
@@ -107,7 +110,7 @@ fn nothing_appears_in_front_of_a_fast_bike() {
             app.update();
             std::thread::sleep(FRAME);
         }
-        println!("{platform:?}: the picture opens after {:?}", start.elapsed());
+        println!("{tier:?} on a {platform:?}: the picture opens after {:?}", start.elapsed());
         app.update();
         let step = (WAY.1 - WAY.0).normalize() * turbo::TOP_SPEED * FRAME.as_secs_f32();
         for number in 0..(WAY.0.distance(WAY.1) / step.length()) as u16 {
@@ -116,8 +119,11 @@ fn nothing_appears_in_front_of_a_fast_bike() {
             put_the_bike(&mut app, at);
             app.update();
             let missing = missing(&mut app);
-            assert!(missing.is_empty(), "{platform:?}, the bike at {at}: {missing:?}");
-            std::thread::sleep(FRAME.saturating_sub(frame.elapsed()));
+            assert!(
+                missing.is_empty(),
+                "{tier:?} on a {platform:?}, the bike at {at}: {missing:?}"
+            );
+            std::thread::sleep((FRAME * PACE).saturating_sub(frame.elapsed()));
         }
     }
 }

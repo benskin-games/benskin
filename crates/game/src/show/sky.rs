@@ -35,8 +35,8 @@ const SOAKED_ROUGHNESS: f32 = 0.45;
 const SOAKED_REFLECTANCE: f32 = 0.5;
 /// How far the hard shadows of a strong sun or of the evening reach, in metres.
 pub(crate) const SHADOW_DISTANCE: f32 = 25.0;
-/// Shadows that reach less far are not drawn, in metres: they would end before the bike.
-const SHORTEST_SHADOWS: f32 = 1.0;
+/// Nobody sees shadows paler than this, from 0 to 1, so they are not drawn.
+const PALEST_SHADOWS: f32 = 0.02;
 /// Share of that distance that the most detailed step covers.
 const FIRST_CASCADE: f32 = 0.4;
 const SHADOW_MAP: usize = 1024;
@@ -129,9 +129,29 @@ impl Plugin for SkyPlugin {
     }
 }
 
+/// The part of the sunlight that comes through thin air so scattered that nothing keeps it out. The
+/// engine has only black shadows: the more light this part has, the paler they are.
+#[derive(Component)]
+pub(crate) struct Scattered;
+
 /// It is the moon too: the two never shine together. `light_the_street` places it.
 fn spawn_the_sun(mut commands: Commands) {
-    commands.spawn((Name::new("Sun"), Stays, DirectionalLight::default(), Transform::default()));
+    let near = near_shadows(1, SHADOW_DISTANCE);
+    commands.spawn((
+        Name::new("Sun"),
+        Stays,
+        DirectionalLight::default(),
+        Transform::default(),
+        near,
+    ));
+    commands.spawn((
+        Name::new("Scattered sun"),
+        Stays,
+        Scattered,
+        DirectionalLight { illuminance: 0.0, ..default() },
+        Transform::default(),
+        Visibility::Hidden,
+    ));
 }
 
 fn skip_ahead(keys: Res<ButtonInput<KeyCode>>, mut day: ResMut<Day>) {
@@ -156,7 +176,7 @@ pub(crate) fn light_the_street(
     mut sky: ResMut<ClearColor>,
     mut sky_light: ResMut<GlobalAmbientLight>,
     tier: Option<Res<QualityChoice>>,
-    mut suns: Query<(&mut DirectionalLight, &mut Transform, &mut CascadeShadowConfig)>,
+    mut suns: Query<(&mut DirectionalLight, &mut Transform, &mut Visibility, Has<Scattered>)>,
 ) {
     let hour = Daylight::at(day.hour());
     let now = StreetLight::of(&hour, &air);
@@ -168,18 +188,19 @@ pub(crate) fn light_the_street(
     // Only a strong sun and the evening cast shadows, and only on a tier that can pay for a second
     // drawing of the street.
     let tier = tier.map(|choice| choice.level().settings());
-    let furthest = tier.map_or(SHADOW_DISTANCE, |tier| f32::from(tier.shadow_distance));
-    let reach = furthest * air.shadow_reach(&hour);
-    let shadows = reach > SHORTEST_SHADOWS && tier.is_none_or(|tier| tier.shadows);
-    for (mut light, mut place, mut cascades) in &mut suns {
+    let strength = air.shadow_strength(&hour);
+    let has_shadows = strength > PALEST_SHADOWS && tier.is_none_or(|tier| tier.shadows);
+    for (mut light, mut place, mut visibility, is_scattered) in &mut suns {
+        let hard = if has_shadows { strength } else { 1.0 };
+        let share = if is_scattered { 1.0 - hard } else { hard };
+        let shadows = has_shadows && !is_scattered;
         light.color = hour.sun.into();
-        light.illuminance = hour.illuminance() * air.through(&hour);
+        light.illuminance = hour.illuminance() * air.through(&hour) * share;
         place.look_to(-hour.to_the_sun, Vec3::Y);
+        let shown = if share > 0.0 { Visibility::Inherited } else { Visibility::Hidden };
+        visibility.set_if_neq(shown);
         if light.shadow_maps_enabled != shadows {
             light.shadow_maps_enabled = shadows;
-        }
-        if shadows {
-            *cascades = near_shadows(tier.map_or(1, |tier| tier.cascades), reach);
         }
     }
 }
@@ -189,8 +210,7 @@ pub(crate) fn near_shadows(cascades: usize, reach: f32) -> CascadeShadowConfig {
     CascadeShadowConfigBuilder {
         // The browser keeps one cascade. This dates from WebGL2, which could not draw more.
         num_cascades: if cfg!(target_arch = "wasm32") { cascades.min(1) } else { cascades },
-        first_cascade_far_bound: (reach * FIRST_CASCADE)
-            .clamp(SHORTEST_SHADOWS / 2.0, SHARPEST_SHADOWS),
+        first_cascade_far_bound: (reach * FIRST_CASCADE).min(SHARPEST_SHADOWS),
         maximum_distance: reach,
         ..default()
     }
