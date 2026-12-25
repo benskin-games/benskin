@@ -207,8 +207,9 @@ impl Street {
     ) -> Vehicle {
         let (length, width, _) = kind.size();
         let middle = if self.main { PARKED.0 } else { PARKED.1 };
-        // The trucks of the quarry are too wide to stand there and leave the road free.
-        let free = if self.life == Life::Quarry { HALF_WIDTH + 0.05 } else { 0.0 };
+        // The trucks of the quarry are too wide to stand there and leave the road free. Closer to it,
+        // one of their tyres hangs over the uneven edge.
+        let free = if self.life == Life::Quarry { HALF_WIDTH + 0.4 } else { 0.0 };
         let near = (middle - width / 2.0).max(free);
         let area = self.lot(side, along, near, (length, width));
         let way = if keeps_right { side } else { -side };
