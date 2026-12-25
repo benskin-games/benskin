@@ -2,6 +2,7 @@
 
 pub(crate) mod beams;
 pub mod bike_joined;
+pub mod bike_mirrors;
 pub mod bike_plate;
 pub mod bike_view;
 pub(crate) mod bounce;
@@ -33,6 +34,7 @@ pub(crate) mod mirror_copies;
 pub mod money_plate;
 pub mod officers;
 pub mod on_foot_view;
+pub mod onlookers_view;
 pub mod parts_view;
 pub mod passenger_view;
 pub(crate) mod patch;
@@ -64,6 +66,7 @@ pub(crate) mod soil_look;
 pub mod sound;
 pub(crate) mod soup;
 pub mod speech_bubble;
+pub mod startle;
 pub mod strays;
 pub mod street_people;
 pub mod textures;

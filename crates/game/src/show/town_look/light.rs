@@ -62,21 +62,22 @@ impl Look {
             Self::Building(BuildingKind::Unfinished, 0) => [300, 108],
             Self::Building(BuildingKind::Unfinished, _) => [250, 30],
             // Without its balcony and its doors, it is a plain block.
-            Self::Building(BuildingKind::TwoStorey, 1..) => [200, 30],
+            Self::Building(BuildingKind::TwoStorey, 1..) => [300, 30],
             // Without enough triangles, tables lose their legs and parasols their poles.
             Self::Building(
                 BuildingKind::Goods | BuildingKind::Display | BuildingKind::Terrace,
                 _,
             ) => [400, 16],
             // Its board, its open front and its roof tell a shop from a house.
-            Self::Building(BuildingKind::Shop | BuildingKind::Bar, _) => [150, 18],
+            Self::Building(BuildingKind::Shop | BuildingKind::Bar, _) => [230, 18],
             Self::Building(BuildingKind::Callbox | BuildingKind::Stall, _) => [110, 16],
             Self::Building(..) if self.is_small() => [220, 16],
             // The letters are the smallest parts, and a sign without them says nothing.
             Self::Object(ObjectKind::Sign(_)) => [340, 16],
             Self::Object(_) => [120, 16],
             Self::Vehicle(kind) => vehicle_look::most_from_afar(kind),
-            _ => [120, 18],
+            // With fewer, a house loses its doors and its windows.
+            _ => [220, 18],
         }
     }
 
@@ -136,15 +137,15 @@ impl Look {
         let is_tall = matches!(self, Self::Building(BuildingKind::TwoStorey, _));
         match (level, self.is_small()) {
             // Two of them can face each other across a street, with 2,000 triangles each.
-            (Level::Least, false) if is_tall => Reach { whole: 11.0, middle: 65.0 },
-            (Level::Light, false) if is_tall => Reach { whole: 12.0, middle: 78.0 },
-            (Level::Least, true) => Reach { whole: 4.0, middle: 25.0 },
+            (Level::Least, false) if is_tall => Reach { whole: 16.0, middle: 65.0 },
+            (Level::Light, false) if is_tall => Reach { whole: 18.0, middle: 78.0 },
+            (Level::Least, true) => Reach { whole: 8.0, middle: 25.0 },
             // Every packet on the shelves of a shop is a part, so shops are the heaviest of all.
-            (Level::Least, false) if self.sells() => Reach { whole: 9.0, middle: 65.0 },
-            (Level::Least, false) => Reach { whole: 14.0, middle: 65.0 },
-            (Level::Light, true) => Reach { whole: 5.0, middle: 35.0 },
-            (Level::Light, false) if self.sells() => Reach { whole: 11.0, middle: 78.0 },
-            (Level::Light, false) => Reach { whole: 15.0, middle: 78.0 },
+            (Level::Least, false) if self.sells() => Reach { whole: 13.0, middle: 65.0 },
+            (Level::Least, false) => Reach { whole: 20.0, middle: 65.0 },
+            (Level::Light, true) => Reach { whole: 10.0, middle: 35.0 },
+            (Level::Light, false) if self.sells() => Reach { whole: 15.0, middle: 78.0 },
+            (Level::Light, false) => Reach { whole: 22.0, middle: 78.0 },
             (Level::Medium, true) => Reach { whole: 40.0, middle: 110.0 },
             (Level::Medium, false) => Reach { whole: 50.0, middle: 180.0 },
             (Level::Strong, true) => Reach { whole: 80.0, middle: 250.0 },

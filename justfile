@@ -47,6 +47,10 @@ showroom *options:
 bench-compare before after:
     node scripts/bench-compare.mjs "{{ before }}" "{{ after }}"
 
+# Follow the memory of a game that runs, against the limit of its quality: --program demo, --phone; see docs/how-to/track-memory.md
+memory *options:
+    node scripts/memory.mjs {{ options }}
+
 # Ride as the nightly report does, alone and in traffic, on a computer without a graphics chip, and fail over a budget
 bench-gate:
     just bench --tier low --platform phone --size 320x180 --seconds 60 --out target/bench/nightly/ride.json

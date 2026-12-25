@@ -8,6 +8,7 @@ use crate::{
         Place,
         plane::{distance, dot, length, minus, plus, times, unit},
     },
+    noise::Reaction,
     slip,
     watering::{Passing, beside},
 };
@@ -73,6 +74,15 @@ impl Animal {
         self.footing = slip::on_foot(grip);
     }
 
+    /// It heard a noise `from` there, and reacts for so many `seconds`: it stops and looks, or runs to
+    /// the place of its home that is farthest from it.
+    pub fn hears(&mut self, reaction: Reaction, from: Place, seconds: f32) {
+        let runs = self.kind().runs();
+        let far = self.farthest_from(from).filter(|_| reaction == Reaction::Flees);
+        self.does = far.map_or(Does::Stands(seconds), |to| Does::Goes(to, runs));
+        self.facing = unit(minus(from, self.at)).unwrap_or(self.facing);
+    }
+
     /// Lets it act for some `seconds`.
     pub fn step(&mut self, bikes: &[Passing], seconds: f32) {
         let runs = self.kind().runs();
@@ -118,9 +128,13 @@ impl Animal {
 
     /// Its place that will be the farthest from the bike in a second. Nothing when it is there.
     fn away_from(&self, bike: &Passing) -> Option<Place> {
-        let soon = plus(bike.at, bike.velocity);
+        self.farthest_from(plus(bike.at, bike.velocity))
+    }
+
+    /// Its place that is the farthest from there. Nothing when it is at it.
+    fn farthest_from(&self, danger: Place) -> Option<Place> {
         let places = self.home.places.iter().copied();
-        let far = places.max_by(|&a, &b| distance(a, soon).total_cmp(&distance(b, soon)))?;
+        let far = places.max_by(|&a, &b| distance(a, danger).total_cmp(&distance(b, danger)))?;
         (distance(far, self.at) > self.kind().size()[0]).then_some(far)
     }
 }
