@@ -7,16 +7,29 @@
 use bevy::{
     asset::RenderAssetUsages,
     prelude::*,
-    render::render_resource::{
-        Extent3d, TextureDimension, TextureFormat, TextureViewDescriptor, TextureViewDimension,
+    render::{
+        render_resource::{
+            Extent3d, TextureDimension, TextureFormat, TextureViewDescriptor, TextureViewDimension,
+        },
+        renderer::RenderAdapter,
     },
 };
 
 use crate::{
     daylight::Daylight,
-    mirror::BothCameras,
+    mirror::AllCameras,
     sky::{LATERITE_DUST, StreetLight},
 };
+
+mod copying;
+mod shiny;
+mod street;
+
+pub(crate) use street::{LooksAround, MirrorsTheStreet, is_the_player};
+
+use copying::Paint;
+use shiny::{Around, Spots};
+use street::is_possible;
 
 /// Share of the light on the ground that comes back to a surface that faces straight down. A wall
 /// gets half of it.
@@ -30,7 +43,13 @@ const SIDE: u32 = 8;
 
 /// The light from the ground, before the hour sets its strength.
 #[derive(Resource)]
-pub(crate) struct Bounce(Handle<Image>);
+pub(crate) struct Bounce {
+    light: Handle<Image>,
+    /// What smooth things mirror, and the picture of it.
+    around: Around,
+    spots: Spots,
+    mirrored: Handle<Image>,
+}
 
 /// How bright the ground makes a surface that faces along `normal`, as a share of the brightness
 /// of the ground.
@@ -40,28 +59,41 @@ pub(crate) fn share(normal: Vec3) -> f32 {
 }
 
 /// A game without a screen holds no images, and needs no light.
-pub(crate) fn make(mut commands: Commands, images: Option<ResMut<Assets<Image>>>) {
+pub(crate) fn make(
+    mut commands: Commands,
+    images: Option<ResMut<Assets<Image>>>,
+    (street, chip): (Res<StreetLight>, Option<Res<RenderAdapter>>),
+) {
     let Some(mut images) = images else { return };
-    commands.insert_resource(Bounce(images.add(cube())));
+    let (around, spots) = (Around::of(&street), Spots::new());
+    let picture = shiny::picture(around.paint(&spots), is_possible(chip.as_deref()));
+    let (light, mirrored) = (images.add(cube()), images.add(picture));
+    commands.insert_resource(Bounce { light, around, spots, mirrored });
 }
 
-/// Gives the light to both cameras, which light all that they see with it, so a wall is as bright in
+/// Gives the light to all cameras, which light all that they see with it, so a wall is as bright in
 /// the water as above it. Keeps the light as strong as the ground is bright.
 pub(crate) fn light_from_below(
     mut commands: Commands,
-    bounce: Option<Res<Bounce>>,
+    bounce: Option<ResMut<Bounce>>,
+    mut paint: ResMut<Paint>,
     street: Res<StreetLight>,
-    mut cameras: Query<(Entity, Option<&mut EnvironmentMapLight>), BothCameras>,
+    mut cameras: Query<(Entity, Option<&mut EnvironmentMapLight>), AllCameras>,
 ) {
-    let Some(bounce) = bounce else { return };
+    let Some(mut bounce) = bounce else { return };
+    let around = Around::of(&street);
+    if !around.is_near(&bounce.around) {
+        bounce.around = around;
+        paint.renew(around.paint(&bounce.spots));
+    }
     let intensity = COMES_BACK * Daylight::in_candelas(street.brightness());
     for (camera, light) in &mut cameras {
         if let Some(mut light) = light {
             light.intensity = intensity;
         } else {
             commands.entity(camera).insert(EnvironmentMapLight {
-                diffuse_map: bounce.0.clone(),
-                specular_map: bounce.0.clone(),
+                diffuse_map: bounce.light.clone(),
+                specular_map: bounce.mirrored.clone(),
                 intensity,
                 ..default()
             });
@@ -69,9 +101,13 @@ pub(crate) fn light_from_below(
     }
 }
 
+/// The light of the ground from a direction that points this far up.
+fn below(up: f32) -> Vec3 {
+    LATERITE_DUST.mix(&Color::WHITE, PALER).to_linear().to_vec3() * (1.0 - up) / 2.0
+}
+
 /// The light from each direction, brightest straight down and black straight up.
 fn cube() -> Image {
-    let color = LATERITE_DUST.mix(&Color::WHITE, PALER).to_linear().to_vec3();
     // The order of the sides is +x, -x, +y, -y, +z, -z, and each starts at its top row.
     let pixels = (0..6).flat_map(|side| {
         (0..SIDE * SIDE).flat_map(move |at| {
@@ -84,8 +120,7 @@ fn cube() -> Image {
             };
             let long = if matches!(side, 2 | 3) { down } else { 1.0 };
             let y = up / Vec3::new(across, up, long).length();
-            let light = color * (1.0 - y) / 2.0;
-            light.extend(1.0).to_array().map(|part| (part * 255.0).round() as u8)
+            below(y).extend(1.0).to_array().map(|part| (part * 255.0).round() as u8)
         })
     });
     let size = Extent3d { width: SIDE, height: SIDE, depth_or_array_layers: 6 };
