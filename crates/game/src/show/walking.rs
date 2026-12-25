@@ -27,6 +27,7 @@ mod far;
 mod files;
 mod model;
 mod stepping;
+mod weld;
 
 pub(crate) use clips::{
     ANGER, CARRIED, CATCH_BREATH, DRINK, KNEEL, MEND, PAY, RIDE, SIT, SIT_ORDER, STEER, STOP_ORDER,
