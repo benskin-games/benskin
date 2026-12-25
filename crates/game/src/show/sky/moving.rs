@@ -1,27 +1,18 @@
-//! Rain, dust and clouds that move over the player.
+//! Rain and dust that move over the player.
 
-use bevy::{
-    light::{NotShadowCaster, NotShadowReceiver},
-    prelude::*,
-};
+use bevy::{light::NotShadowCaster, prelude::*};
 
 use super::{Air, LATERITE_DUST, StreetLight};
 use crate::{
-    clouds::{FAIR, STORM},
     daylight::SKY_DAY,
     mirror::{Eye, not_mirrored},
     quality::QualityChoice,
     showers::Shower,
-    view::CREAM,
     wet::{FadesNear, InTheAir},
 };
 
-// The approved colours, from `style/palette.toml` in the `benskin-assets` repository.
-const ASPHALT: Color = Color::srgb_u8(0x4a, 0x4a, 0x4f);
 /// A smaller change of the water is not seen, and costs an upload.
 const SMALLEST_CHANGE: f32 = 0.004;
-/// How fast the clouds turn around the player, in radians per second.
-const DRIFT: f32 = 0.004;
 const RAIN: Shower = Shower {
     // Each tier changes it.
     count: 50,
@@ -55,13 +46,6 @@ pub(super) struct Falling {
 #[derive(Component)]
 pub(super) struct Rain;
 
-/// Clouds around the camera, their colour, and how well they show in the air.
-#[derive(Component)]
-pub(super) struct Drifting {
-    color: Color,
-    strength: fn(&Air) -> f32,
-}
-
 pub(super) fn spawn_showers(
     mut commands: Commands,
     mut meshes: ResMut<Assets<Mesh>>,
@@ -89,34 +73,6 @@ pub(super) fn spawn_showers(
         if name == "Rain" {
             shower.insert(Rain);
         }
-    }
-}
-
-/// `CloudsViewPlugin` gives them their shapes.
-pub(super) fn spawn_clouds(
-    mut commands: Commands,
-    mut materials: ResMut<Assets<StandardMaterial>>,
-) {
-    // One kind goes back into the sky before the other comes out: both at once would cost the
-    // triangles of 30 clouds more.
-    let fair = Drifting { color: CREAM, strength: |air| air.fair - air.storm };
-    let storm = Drifting { color: ASPHALT, strength: |air| air.storm - air.fair };
-    for (name, clouds, drifting) in [("Fair clouds", FAIR, fair), ("Dark clouds", STORM, storm)] {
-        let material = StandardMaterial {
-            perceptual_roughness: 1.0,
-            // The clouds are further away than the haze lets anything show.
-            fog_enabled: false,
-            ..default()
-        };
-        commands.spawn((
-            Name::new(name),
-            clouds,
-            MeshMaterial3d(materials.add(material)),
-            NotShadowCaster,
-            NotShadowReceiver,
-            Visibility::Hidden,
-            drifting,
-        ));
     }
 }
 
@@ -161,33 +117,6 @@ pub(super) fn move_showers(
             // Nothing lights these thin lines, so they take the light of the street from here.
             let color = falling.color.to_linear().to_vec3() * light.level();
             material.base.base_color = LinearRgba::from_vec3(color).with_alpha(strength).into();
-        }
-    }
-}
-
-/// Clouds come out of the colour of the sky, and go back into it.
-pub(super) fn move_clouds(
-    time: Res<Time>,
-    air: Res<Air>,
-    light: Res<StreetLight>,
-    camera: Single<&Transform, (Eye, Without<Drifting>)>,
-    mut materials: ResMut<Assets<StandardMaterial>>,
-    mut clouds: Query<(
-        &Drifting,
-        &MeshMaterial3d<StandardMaterial>,
-        &mut Transform,
-        &mut Visibility,
-    )>,
-) {
-    for (drifting, material, mut place, mut visibility) in &mut clouds {
-        let strength = (drifting.strength)(&air);
-        let shown = if strength < TOO_FAINT { Visibility::Hidden } else { Visibility::Inherited };
-        visibility.set_if_neq(shown);
-        place.translation = camera.translation;
-        place.rotate_y(DRIFT * time.delta_secs());
-        if let Some(mut material) = materials.get_mut(&material.0) {
-            material.base_color = (drifting.color.to_linear() * strength).with_alpha(1.0).into();
-            material.emissive = light.sky * (1.0 - strength);
         }
     }
 }
