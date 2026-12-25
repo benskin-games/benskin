@@ -113,6 +113,9 @@ impl Clutter {
 /// Half the depth and half the length of a line with clothes, with a step around it, in metres.
 pub(crate) const WASHING_LINE: (f32, f32) = (0.4, 2.4);
 
+/// Half the ground under a bush, in metres.
+const BUSH: (f32, f32) = (0.5, 0.5);
+
 /// Clutter, and where it stands.
 #[derive(Debug, Clone, Copy, PartialEq)]
 pub struct Kept {
@@ -129,9 +132,15 @@ pub struct Kept {
 #[must_use]
 pub fn clutter(map: &Map) -> Vec<Kept> {
     let (mut taken, buildings) = (taken(map), map.buildings());
-    // A bike rides through clothes that dry, but nothing stands in them.
-    let lines = map.objects().into_iter().filter(|it| it.kind == ObjectKind::WashingLine);
-    taken.extend(lines.map(|it| Lot::around(it.at, WASHING_LINE, it.towards)));
+    // A bike rides through clothes that dry and through a bush, but nothing stands in them.
+    taken.extend(map.objects().iter().filter_map(|it| {
+        let half = match it.kind {
+            ObjectKind::WashingLine => WASHING_LINE,
+            ObjectKind::Bush => BUSH,
+            _ => return None,
+        };
+        Some(Lot::around(it.at, half, it.towards))
+    }));
     let mut kept = Vec::new();
     for (building, kind) in wanted(&buildings) {
         let places = [1.0, -1.0].into_iter().flat_map(|side| BACK.map(|back| (side, back)));
@@ -219,6 +228,16 @@ mod tests {
         for it in &kept {
             let is_off = |street: &crate::map::Street| !street.area(HALF_WIDTH).overlaps(it.area);
             assert!(map.streets.iter().all(is_off), "{it:?}");
+        }
+    }
+
+    #[test]
+    fn nothing_stands_in_a_bush() {
+        let map = Map::first(21);
+        let kept = clutter(&map);
+        for bush in map.objects().iter().filter(|it| it.kind == ObjectKind::Bush) {
+            let is_free = |it: &Kept| it.area.distance(bush.at.0, bush.at.1) > 0.4;
+            assert!(kept.iter().all(is_free), "{bush:?}");
         }
     }
 
