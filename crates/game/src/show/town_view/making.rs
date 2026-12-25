@@ -229,7 +229,8 @@ fn make_looks(
         let has_copy = |part| matches!(part, Part::Model(name, _) if light_copy(name).is_some());
         let has_copy = look.parts().into_iter().any(has_copy);
         let full = has_copy.then(|| soup_of(look, &models, Copy::Whole));
-        let patch = whole.patch();
+        // A bridge hangs over the water, and its patch would lie on its road.
+        let patch = if matches!(look, Look::Bridge(_)) { None } else { whole.patch() };
         let [most, most_far] = look.most_from_afar();
         let (spare, spare_far) =
             if look.is_plant() { (Spare::Small, Spare::Curves) } else { (NEARER, FAR) };
