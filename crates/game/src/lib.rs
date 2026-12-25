@@ -1,7 +1,7 @@
 //! The playable part of Benskin: a bike, a street and a camera.
 
 use avian3d::prelude::*;
-use bevy::prelude::*;
+use bevy::{ecs::schedule::ScheduleLabel, prelude::*};
 
 pub mod adapters;
 pub mod app;
@@ -30,7 +30,7 @@ pub mod yards;
 pub use play::{
     bike, bindings, bumps, busy, cars, chase, client, crossing, daylight, edge, ground, hazard,
     headlamp, knock, look, on_foot, parts, pieces, police, rides, rivals, runaway, second_client,
-    soak, speech, stir, strangers, street, theft, touch, watering, weather,
+    soak, speech, stir, strangers, street, theft, touch, travel, watering, weather,
 };
 pub(crate) use play::{footing, work};
 pub use show::{
@@ -39,8 +39,8 @@ pub use show::{
     lamps, mini_map, money_plate, officers, on_foot_view, parts_view, passenger_view, pedestrians,
     photo, police_view, props, puffs, purse_view, quality, rider_models, riders_view, runaway_view,
     settings, settings_page, shake, showers, sign, sky, sound, speech_bubble, strays,
-    street_people, textures, theft_view, thrown, town_detail, town_look, town_view, view, walking,
-    watering_view, weeds, yards_view,
+    street_people, textures, theft_view, thrown, town_detail, town_look, town_view, travel_view,
+    view, walking, watering_view, weeds, yards_view,
 };
 pub(crate) use show::{
     bounce, dome, glow, ground_look, ground_photos, mirror, mirror_copies, patch, round, shade,
@@ -67,7 +67,10 @@ pub struct SimulationPlugin;
 impl Plugin for SimulationPlugin {
     fn build(&self, app: &mut App) {
         use Builds::{Bench, Bike, Edge, Ground, Kiosk, Street, Workshop};
-        app.configure_sets(Startup, (Ground, Edge, Street, Kiosk, Workshop, Bench, Bike).chain());
+        for schedule in [Startup.intern(), travel::MapStage::Now.intern()] {
+            let order = (Ground, Edge, Street, Kiosk, Workshop, Bench, Bike).chain();
+            app.configure_sets(schedule, order);
+        }
         app.add_plugins((
             // One call takes 15 plugins at most.
             (PhysicsPlugins::default(), play::places::PlacesPlugin, bike::BikePlugin),
@@ -84,7 +87,7 @@ impl Plugin for SimulationPlugin {
             street::StreetPlugin,
             town::TownPlugin,
             way_home::WayHomePlugin,
-            weather::WeatherPlugin,
+            (weather::WeatherPlugin, travel::TravelPlugin),
         ))
         .add_plugins((
             on_foot::OnFootPlugin,

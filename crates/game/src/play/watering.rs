@@ -17,6 +17,7 @@ use crate::{
     ground::{Shape, Town},
     hazard::PUDDLE_SIZE,
     stir::{Stirs, Wades},
+    travel::{MapStage, OnEachMap},
     weather::Water,
 };
 
@@ -86,7 +87,9 @@ impl Plugin for WateringPlugin {
     fn build(&self, app: &mut App) {
         app.init_resource::<Watering>()
             .add_message::<Stirs>()
-            .add_systems(PostStartup, find_free_ground.after(crossing::spawn).after(chase::spawn))
+            .on_each_map(MapStage::After, || {
+                find_free_ground.after(crossing::spawn).after(chase::spawn)
+            })
             .add_systems(
                 FixedUpdate,
                 (invite.run_if(resource_exists::<Free>), visit, stir)

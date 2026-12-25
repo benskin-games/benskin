@@ -9,6 +9,8 @@ use bevy::{
     transform::TransformSystems,
 };
 
+use crate::travel::Stays;
+
 use super::Patches;
 
 /// A patch that starts this far behind the player is not drawn, in metres. It is more than half the
@@ -34,6 +36,7 @@ pub(super) fn plugin(app: &mut App) {
 
 /// A mesh that shows many patches, and what is in it now.
 #[derive(Component, Default)]
+#[require(Stays)]
 struct Together {
     moves: bool,
     shown: Vec<(Entity, GlobalTransform)>,

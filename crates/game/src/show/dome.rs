@@ -21,6 +21,7 @@ use crate::{
     mirror::Eye,
     quality::{self, QualityChoice},
     sky::{Air, StreetLight},
+    travel::Stays,
     view::CREAM,
     weather::Day,
     wet::embedded,
@@ -52,6 +53,7 @@ const EVENING_SHADE: Vec3 = Vec3::new(0.62, 0.3, 0.27);
 const DUSK: Vec3 = Vec3::new(0.42, 0.5, 0.78);
 
 #[derive(Component)]
+#[require(Stays)]
 pub(crate) struct Dome;
 
 /// How the sky looks now. `dome.wesl` says what each number is.

@@ -10,11 +10,14 @@ use crate::{
     client::Client,
     footing::Footing,
     ground::Shape,
+    ground::Town,
     hazard::Puddle,
     headlamp::HeadlampSwitch,
     knock::Knocked,
     parts::{Damage, Obstructs},
     theft::Lent,
+    travel,
+    travel::Stays,
     weather::Day,
 };
 
@@ -45,7 +48,7 @@ pub struct Motorbike;
 
 /// The player's bike.
 #[derive(Component)]
-#[require(Motorbike, Damage, Fitted, Lent, Hands, HeadlampSwitch)]
+#[require(Motorbike, Damage, Fitted, Lent, Hands, HeadlampSwitch, Stays)]
 pub struct Bike;
 
 /// What the player fitted to the bike.
@@ -147,8 +150,12 @@ pub(crate) fn motorbike(place: Transform, collider: Collider) -> impl Bundle {
     )
 }
 
-fn spawn(mut commands: Commands, shape: Res<Shape>) {
-    commands.spawn((Name::new("Bike"), Bike, motorbike(standing(&shape, 0.0, 0.0), collider())));
+fn spawn(mut commands: Commands, shape: Res<Shape>, town: Option<Res<Town>>) {
+    let first = town.map_or_else(
+        || standing(&shape, 0.0, 0.0),
+        |town| travel::first_place(&town.0, &shape, None),
+    );
+    commands.spawn((Name::new("Bike"), Bike, motorbike(first, collider())));
 }
 
 /// Turns something that looks towards `-z` to this direction, seen from above.

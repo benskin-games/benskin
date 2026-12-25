@@ -1,0 +1,273 @@
+//! The way from one map to the next: through a gate at the end of a road.
+//!
+//! The game goes on in one world. What belongs to a map leaves it, and the systems that build a map
+//! run again for the next one. So whoever builds something from [`Town`] adds the system with
+//! [`OnEachMap::on_each_map`], and not only at the start of the game.
+//!
+//! Every thing with a place in the world belongs to its map, unless it has [`Stays`].
+
+use avian3d::prelude::*;
+use benskin_sim::{
+    map::Map,
+    region::{Gate, Region},
+    relief::Relief,
+};
+use bevy::{
+    ecs::{
+        schedule::{InternedScheduleLabel, ScheduleLabel},
+        system::ScheduleSystem,
+    },
+    prelude::*,
+};
+
+use crate::{
+    bike::{self, Bike},
+    bike_motion::OnStand,
+    client::Client,
+    ground::{Shape, Town},
+    knock::Knocked,
+    police::Check,
+    runaway::Runner,
+    street,
+    theft::StolenBike,
+    work::Work,
+};
+
+/// How long the picture takes to go dark before a gate, and to come back after it, in seconds.
+const FADES: f32 = 0.7;
+/// The work on the next map starts this far from the gate, in metres: 10 seconds at a good speed.
+const PREPARED: f32 = 150.0;
+
+/// When a system builds its part of a map. The parts of one follow each other, in the order of the
+/// schedules that start the game.
+#[derive(ScheduleLabel, Debug, Clone, Copy, PartialEq, Eq, Hash)]
+pub enum MapStage {
+    /// With `PreStartup`.
+    Before,
+    /// With `Startup`.
+    Now,
+    /// With `PostStartup`.
+    After,
+}
+
+impl MapStage {
+    const ALL: [Self; 3] = [Self::Before, Self::Now, Self::After];
+
+    fn at_the_start(self) -> InternedScheduleLabel {
+        match self {
+            Self::Before => PreStartup.intern(),
+            Self::Now => Startup.intern(),
+            Self::After => PostStartup.intern(),
+        }
+    }
+}
+
+/// Adds the systems that build a map.
+pub trait OnEachMap {
+    /// Runs these systems at the start of the game, and again on each map that the player comes to.
+    /// It asks for them twice, because a system belongs to one schedule.
+    fn on_each_map<C, M>(&mut self, when: MapStage, systems: impl Fn() -> C) -> &mut Self
+    where
+        C: IntoScheduleConfigs<ScheduleSystem, M>;
+}
+
+impl OnEachMap for App {
+    fn on_each_map<C, M>(&mut self, when: MapStage, systems: impl Fn() -> C) -> &mut Self
+    where
+        C: IntoScheduleConfigs<ScheduleSystem, M>,
+    {
+        self.add_systems(when.at_the_start(), systems()).add_systems(when, systems())
+    }
+}
+
+/// Comes along to the next map, with all its children.
+#[derive(Component, Debug, Clone, Copy, Default)]
+pub struct Stays;
+
+/// Where the player is on the way to another map.
+#[derive(Resource, Debug, Clone, Copy, Default, PartialEq)]
+pub enum Journey {
+    /// On a map.
+    #[default]
+    Rides,
+    /// Through a gate, for this many seconds.
+    Leaves(Gate, f32),
+    /// On the next map, for this many seconds.
+    ComesIn(f32),
+}
+
+impl Journey {
+    /// How dark the picture is, from 0 to 1.
+    #[must_use]
+    pub fn darkness(&self) -> f32 {
+        match self {
+            Self::Rides => 0.0,
+            Self::Leaves(_, since) => (since / FADES).min(1.0),
+            Self::ComesIn(since) => (1.0 - since / FADES).max(0.0),
+        }
+    }
+}
+
+/// The player came to another map.
+#[derive(Message, Debug, Clone, Copy, PartialEq, Eq)]
+pub struct CameTo {
+    /// The map before.
+    pub from: Region,
+    /// The map now.
+    pub to: Region,
+}
+
+/// The ground of a map, and its shape.
+type Land = (Map, Relief);
+
+/// The next map, while another thread makes it.
+#[derive(Resource, Default)]
+struct Next(Option<(Region, Work<Land>)>);
+
+/// Makes the map of this region, with the holes of its roads.
+#[must_use]
+pub fn land(region: Region) -> Land {
+    let map = Map::of(region, street::SEED);
+    let relief = street::relief_of(&map);
+    (map, relief)
+}
+
+/// Starts the game on this map in place of the large town.
+pub fn start_on(app: &mut App, region: Region) {
+    let (map, relief) = land(region);
+    app.insert_resource(Town(map)).insert_resource(Shape(relief));
+}
+
+/// The map that someone who works on the game asked for, as in `BENSKIN_MAP=mountain-town`.
+#[must_use]
+pub fn asked_region() -> Option<Region> {
+    let asked = std::env::var("BENSKIN_MAP").ok()?;
+    let region = Region::from_key(&asked);
+    if region.is_none() {
+        let known = Region::ALL.map(Region::key);
+        warn!("no map has the name {asked}: choose one of {known:?}");
+    }
+    region
+}
+
+/// Lets the player ride to other maps.
+pub struct TravelPlugin;
+
+impl Plugin for TravelPlugin {
+    fn build(&self, app: &mut App) {
+        for schedule in MapStage::ALL {
+            app.init_schedule(schedule);
+        }
+        app.init_resource::<Journey>()
+            .init_resource::<Next>()
+            .add_message::<CameTo>()
+            .add_systems(PreUpdate, change_the_map.run_if(is_dark))
+            .add_systems(FixedUpdate, (prepare, leave, pass_time).chain().before(bike::drive));
+    }
+}
+
+/// Everything that keeps the player on the map.
+type Watching<'w, 's> = (
+    Query<'w, 's, (), With<Client>>,
+    Query<'w, 's, &'static Runner>,
+    Query<'w, 's, &'static StolenBike>,
+    Query<'w, 's, &'static Check>,
+);
+
+type Ridden = (With<Bike>, Without<OnStand>, Without<Knocked>);
+
+/// Starts to make the map behind the gate that the player comes near to.
+fn prepare(town: Res<Town>, mut next: ResMut<Next>, bike: Single<&Transform, With<Bike>>) {
+    let at = bike.translation.xz();
+    let near = town.0.gates.iter().find(|gate| at.distance(gate.at.into()) < PREPARED);
+    let Some(to) = near.map(|gate| gate.to) else { return };
+    if next.0.as_ref().is_none_or(|(region, _)| *region != to) {
+        next.0 = Some((to, Work::start(move || land(to))));
+    }
+}
+
+/// A gate takes a driver who is alone on the bike: a client goes to a place on this map. Nobody
+/// gets away from a chase or from the police through it.
+fn leave(
+    town: Res<Town>,
+    mut journey: ResMut<Journey>,
+    bike: Option<Single<&Transform, Ridden>>,
+    (clients, runners, stolen, checks): Watching,
+) {
+    let Some(bike) = bike.filter(|_| *journey == Journey::Rides) else { return };
+    let Some(gate) = town.0.leaves(bike.translation.x, bike.translation.z) else { return };
+    let is_free = clients.is_empty()
+        && runners.iter().all(|runner| runner.end().is_some())
+        && !stolen.iter().any(StolenBike::is_chased)
+        && !checks.iter().any(Check::waits_for_an_answer);
+    if is_free {
+        *journey = Journey::Leaves(*gate, 0.0);
+    }
+}
+
+fn pass_time(time: Res<Time>, mut journey: ResMut<Journey>) {
+    match &mut *journey.bypass_change_detection() {
+        Journey::Rides => return,
+        Journey::Leaves(_, since) => *since += time.delta_secs(),
+        Journey::ComesIn(since) if *since < FADES => *since += time.delta_secs(),
+        done @ Journey::ComesIn(_) => *done = Journey::Rides,
+    }
+    journey.set_changed();
+}
+
+fn is_dark(journey: Res<Journey>) -> bool {
+    matches!(*journey, Journey::Leaves(_, since) if since >= FADES)
+}
+
+type OfTheMap = (With<Transform>, Without<ChildOf>, Without<Stays>);
+
+fn change_the_map(world: &mut World) {
+    let Journey::Leaves(gate, _) = *world.resource::<Journey>() else { return };
+    let from = world.resource::<Town>().0.region;
+    let ready = world.resource_mut::<Next>().0.take().filter(|(region, _)| *region == gate.to);
+    let land = ready.map_or_else(|| land(gate.to), |(_, work)| work.finish());
+    go_to(world, land, from);
+    world.insert_resource(Journey::ComesIn(0.0));
+}
+
+/// Puts the player on this map, at the gate that leads back to `from`.
+fn go_to(world: &mut World, (map, relief): Land, from: Region) {
+    let mut left = world.query_filtered::<Entity, OfTheMap>();
+    for entity in left.iter(world).collect::<Vec<_>>() {
+        // Something that left before may have taken it along.
+        if let Ok(entity) = world.get_entity_mut(entity) {
+            entity.despawn();
+        }
+    }
+    let to = map.region;
+    world.insert_resource(Town(map));
+    world.insert_resource(Shape(relief));
+    let place = {
+        let (town, shape) = (world.resource::<Town>(), world.resource::<Shape>());
+        first_place(&town.0, shape, Some(from))
+    };
+    let mut bikes = world.query_filtered::<(&mut Transform, &mut LinearVelocity), With<Bike>>();
+    for (mut bike, mut velocity) in bikes.iter_mut(world) {
+        let speed = velocity.dot(bike::heading(&bike)).max(0.0);
+        *bike = place;
+        velocity.0 = bike::heading(&place) * speed;
+    }
+    for schedule in MapStage::ALL {
+        world.run_schedule(schedule);
+    }
+    world.write_message(CameTo { from, to });
+    info!("the player came from {} to {}", from.key(), to.key());
+}
+
+/// Where a bike stands first on a map: at the gate that leads back to `from`, or else on the main
+/// street, or else at any gate.
+pub(crate) fn first_place(map: &Map, shape: &Shape, from: Option<Region>) -> Transform {
+    let back = from.and_then(|from| map.gate_to(from));
+    let gate = back.or_else(|| map.gates.first().filter(|_| map.main_street().is_none()));
+    let Some(gate) = gate else { return bike::standing(shape, 0.0, 0.0) };
+    let (x, z) = gate.comes_in();
+    bike::standing(shape, x, z).with_rotation(bike::looking(gate.inwards.into()))
+}
+
+#[cfg(test)]
+mod tests;

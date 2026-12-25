@@ -16,6 +16,7 @@ use crate::{
     ground_look::{GRASS, surface_color},
     mirror::{Eye, not_mirrored},
     quality::QualityChoice,
+    travel::{MapStage, OnEachMap},
     work::Work,
 };
 use benskin_sim::relief::Surface;
@@ -60,7 +61,7 @@ pub struct WeedsPlugin;
 impl Plugin for WeedsPlugin {
     fn build(&self, app: &mut App) {
         app.init_resource::<Squares>()
-            .add_systems(PostStartup, prepare)
+            .on_each_map(MapStage::After, || prepare)
             .add_systems(Update, (grow_and_go, show).chain().run_if(resource_exists::<Field>));
     }
 }
@@ -90,8 +91,11 @@ struct Growing(Option<Work<Option<Mesh>>>);
 fn prepare(
     mut commands: Commands,
     town: Res<Town>,
+    mut squares: ResMut<Squares>,
     mut materials: ResMut<Assets<StandardMaterial>>,
 ) {
+    // Those of the last map left with it.
+    squares.here.clear();
     // Both sides of a blade look like the ground below it: the light never turns one black.
     let material = StandardMaterial {
         perceptual_roughness: 1.0,

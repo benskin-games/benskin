@@ -1,0 +1,115 @@
+use std::{collections::BTreeMap, time::Duration};
+
+use bevy::time::TimeUpdateStrategy;
+
+use super::*;
+use crate::{SimulationPlugin, ground::Streamed};
+
+const STEP: Duration = Duration::from_micros(15_625);
+
+/// The game without anything that draws, and without a client on the bike.
+fn game() -> App {
+    let mut app = App::new();
+    app.add_plugins((
+        MinimalPlugins,
+        TransformPlugin,
+        SimulationPlugin,
+        crate::riders::RidersPlugin,
+        crate::cars::CarsPlugin,
+        crate::crossing::CrossingPlugin,
+        crate::chase::ChasePlugin,
+        crate::watering::WateringPlugin,
+        crate::theft::TheftPlugin,
+        crate::police::PolicePlugin,
+        crate::yards::YardsPlugin,
+    ))
+    .insert_resource(TimeUpdateStrategy::ManualDuration(STEP));
+    app.finish();
+    app.cleanup();
+    app.update();
+    let mut clients = app.world_mut().query_filtered::<Entity, With<Client>>();
+    for client in clients.iter(app.world()).collect::<Vec<_>>() {
+        app.world_mut().despawn(client);
+    }
+    app.update();
+    app
+}
+
+fn region(app: &App) -> Region {
+    app.world().resource::<Town>().0.region
+}
+
+/// Puts the bike in the gate to this map, and waits until the picture is back.
+fn ride_through_the_gate(app: &mut App, to: Region) {
+    let at = app.world().resource::<Town>().0.gate_to(to).unwrap().at;
+    let mut bikes = app.world_mut().query_filtered::<&mut Transform, With<Bike>>();
+    let mut bike = bikes.single_mut(app.world_mut()).unwrap();
+    (bike.translation.x, bike.translation.z) = at;
+    (0..150).for_each(|_| app.update());
+}
+
+/// How many things with each name are there, without those that come and go around the player.
+fn things(app: &mut App) -> BTreeMap<String, usize> {
+    let mut things = BTreeMap::new();
+    let mut names = app.world_mut().query_filtered::<&Name, Without<Streamed>>();
+    for name in names.iter(app.world()) {
+        *things.entry(name.to_string()).or_default() += 1;
+    }
+    things
+}
+
+#[test]
+fn a_ride_there_and_back_brings_the_same_town_back() {
+    let mut app = game();
+    let before = things(&mut app);
+    ride_through_the_gate(&mut app, Region::FirstRoad);
+    assert_eq!(region(&app), Region::FirstRoad);
+    let road = things(&mut app);
+    for gone in ["Kiosk", "Workshop", "Bench", "Other rider", "Crossing"] {
+        assert!(before.contains_key(gone), "{gone}");
+        assert!(!road.contains_key(gone), "{gone} came along");
+    }
+    ride_through_the_gate(&mut app, Region::LargeTown);
+    assert_eq!(region(&app), Region::LargeTown);
+    let after = things(&mut app);
+    // The bike is somewhere else now, so other puddles have a visitor.
+    for (name, count) in before.iter().filter(|(name, _)| !name.ends_with("at a puddle")) {
+        assert_eq!(after.get(name), Some(count), "{name}");
+    }
+}
+
+#[test]
+fn a_rider_comes_in_at_the_gate_that_leads_back_and_stands_on_the_ground() {
+    let mut app = game();
+    ride_through_the_gate(&mut app, Region::FirstRoad);
+    let mut bikes = app.world_mut().query_filtered::<&Transform, With<Bike>>();
+    let bike = *bikes.single(app.world()).unwrap();
+    let gate = app.world().resource::<Town>().0.gate_to(Region::LargeTown).unwrap();
+    assert!(bike.translation.xz().distance(gate.comes_in().into()) < 3.0, "{bike:?}");
+    assert!(bike::heading(&bike).xz().dot(gate.inwards.into()) > 0.9, "looks into the map");
+    let height = app.world().resource::<Shape>().0.height(bike.translation.x, bike.translation.z);
+    assert!((bike.translation.y - height - bike::SIZE.y / 2.0).abs() < 0.3, "{bike:?}, {height}");
+    assert_eq!(*app.world().resource::<Journey>(), Journey::Rides);
+}
+
+#[test]
+fn a_client_keeps_the_player_on_the_map() {
+    let mut app = game();
+    let mut bikes = app.world_mut().query_filtered::<Entity, With<Bike>>();
+    let bike = bikes.single(app.world()).unwrap();
+    app.world_mut().spawn((Client::default(), Transform::default(), ChildOf(bike)));
+    ride_through_the_gate(&mut app, Region::FirstRoad);
+    assert_eq!(region(&app), Region::LargeTown);
+}
+
+#[test]
+fn the_road_goes_on_to_the_mountain_town_with_its_own_riders() {
+    let mut app = game();
+    ride_through_the_gate(&mut app, Region::FirstRoad);
+    ride_through_the_gate(&mut app, Region::MountainTown);
+    let there = things(&mut app);
+    for name in ["Kiosk", "Workshop", "Other rider", "Waving client"] {
+        assert!(there.contains_key(name), "no {name} in {there:?}");
+    }
+    assert!(!there.contains_key("Bench"), "a person placed it in the large town");
+}

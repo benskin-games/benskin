@@ -35,6 +35,8 @@ use crate::{
     speech_bubble::SpeechBubblePlugin,
     strangers::StrangersTalkPlugin,
     theft_view::TheftButtonsPlugin,
+    travel,
+    travel_view::TravelViewPlugin,
     weather::FirstHour,
     yards::YardsMemoryPlugin,
 };
@@ -92,6 +94,10 @@ pub fn main() -> AppExit {
     }
     if fullscreen::platform_offers() {
         app.add_plugins(FullscreenPlugin);
+    }
+    app.add_plugins(TravelViewPlugin);
+    if let Some(region) = travel::asked_region() {
+        travel::start_on(&mut app, region);
     }
     if let Some(hour) = daylight::asked_hour() {
         app.insert_resource(FirstHour(hour));

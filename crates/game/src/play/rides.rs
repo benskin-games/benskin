@@ -23,6 +23,7 @@ use crate::{
     second_client::{Asks, Seat},
     strangers::{Meeting, OnBoard},
     theft::StolenBike,
+    travel::{MapStage, OnEachMap},
     way_home::GotOff,
     weather::Day,
 };
@@ -94,7 +95,7 @@ pub struct RidesPlugin;
 impl Plugin for RidesPlugin {
     fn build(&self, app: &mut App) {
         app.add_message::<Taken>()
-            .add_systems(PreStartup, find_the_places)
+            .on_each_map(MapStage::Before, || find_the_places)
             .add_systems(PostStartup, send_the_first_client.after(client::seat_first_client))
             .add_systems(
                 FixedUpdate,

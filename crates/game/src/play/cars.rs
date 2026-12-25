@@ -23,6 +23,7 @@ use crate::{
     hazard::Goat,
     headlamp::HeadlampSwitch,
     parts::Obstructs,
+    travel::{MapStage, OnEachMap},
 };
 
 /// How far the wheels are from the middle of a car, along it, in metres.
@@ -105,7 +106,7 @@ pub struct CarsPlugin;
 
 impl Plugin for CarsPlugin {
     fn build(&self, app: &mut App) {
-        app.init_resource::<Cars>().add_systems(PostStartup, spawn).add_systems(
+        app.init_resource::<Cars>().on_each_map(MapStage::After, || spawn).add_systems(
             FixedUpdate,
             (come_and_go, drive).chain().after(crossing::cross).before(bike::drive),
         );

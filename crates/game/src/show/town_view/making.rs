@@ -1,22 +1,18 @@
 //! Turns the files of the models into meshes.
 
-use std::{
-    collections::{BTreeMap, HashMap},
-    f32::consts::FRAC_PI_2,
-};
+use std::{collections::HashMap, f32::consts::FRAC_PI_2, sync::Arc};
 
 use bevy::{
     asset::RenderAssetUsages,
     gltf::{Gltf, GltfLoaderSettings, GltfMaterial, GltfMesh, GltfNode},
-    light::NotShadowCaster,
     prelude::*,
 };
 
 use super::{
-    FarTown, Rolling,
+    Rolling,
     built::{BuiltThing, boxed, built_things},
     copies::{Copy, light_copy, soup_of, stand_ins_of},
-    far::{Region, far_range, middle_of},
+    far::{FromAfar, NextFar, Region, join, spawn},
 };
 use crate::{
     finish::{Finished, ROUND, TownPaint},
@@ -36,7 +32,7 @@ use crate::{
 const NEARER: Spare = Spare::Edges { thin: 0.04, under: 1.5 };
 /// What the largest parts do without, 78 metres away or more: every underside, and the edges of
 /// every board.
-const FAR: Spare = Spare::Edges { thin: 0.25, under: f32::MAX };
+pub(super) const FAR: Spare = Spare::Edges { thin: 0.25, under: f32::MAX };
 /// The cloth of a parasol is higher than this, in metres.
 const CLOTH: f32 = 1.72;
 /// What stands in for a missing model.
@@ -68,6 +64,8 @@ pub(super) struct Made {
     pub(super) cloth: HashMap<Look, [Mesh; 2]>,
     /// The far looks of what people built, for each part of the map, and the middle of that part.
     pub(super) far: Vec<(Region, Mesh)>,
+    /// The far look of each thing, for the next map.
+    pub(super) from_afar: FromAfar,
     /// The textures of the looks that have one.
     pub(super) textures: HashMap<Look, Handle<Image>>,
     pub(super) rolling: HashMap<Look, Rolling<Mesh>>,
@@ -261,21 +259,9 @@ fn make_looks(
         full_ones.extend(full.map(|full| (look, full)));
         soups.insert(look, details);
     }
-    let mut regions: BTreeMap<Region, Soup> = BTreeMap::new();
-    for BuiltThing { look, place, region, coat } in built {
-        if let Some([_, _, far]) = soups.get(look)
-            && look.shows_from_afar()
-        {
-            let place = place.with_translation(place.translation - middle_of(*region));
-            let painted = coat.map(|coat| {
-                let mut boxes = look.frame();
-                coat.paint(&mut boxes);
-                boxed(&boxes, PLAIN.to_linear().to_f32_array())
-                    .simpler(look.most_from_afar()[1], FAR)
-            });
-            regions.entry(*region).or_default().add(painted.as_ref().unwrap_or(far), place);
-        }
-    }
+    let from_afar = soups.iter().filter(|(look, _)| look.shows_from_afar());
+    let from_afar = from_afar.map(|(&look, [_, _, far])| (look, far.clone())).collect();
+    let far = join(built, &from_afar);
     let cloth = Look::all().filter_map(|look| {
         let (bulb, Part::Model(name, place)) = look.lit_cloth()? else { return None };
         let mut parasol = Soup::default();
@@ -302,7 +288,6 @@ fn make_looks(
             wheels.insert(look, rolling);
         }
     }
-    let far = regions.iter().map(|(&region, soup)| (region, soup.mesh())).collect();
     // Better copies come from the parts of a look. A textured one has none.
     let whole = soups.into_iter().filter(|(look, _)| look.textured().is_none());
     let whole = whole
@@ -311,7 +296,8 @@ fn make_looks(
             (look, full.unwrap_or(Source::Finished(whole)))
         })
         .collect();
-    Made { looks, whole, patches, cloth: cloth.collect(), far, textures, rolling: wheels }
+    let (cloth, from_afar) = (cloth.collect(), Arc::new(from_afar));
+    Made { looks, whole, patches, cloth, far, from_afar, textures, rolling: wheels }
 }
 
 /// The colour of the texture there, linear.
@@ -334,22 +320,10 @@ pub(super) fn make(
         return;
     }
     let Some(work) = making.0.take() else { return };
-    let Made { looks, whole, patches, cloth, far, textures, rolling } = work.finish();
+    let Made { looks, whole, patches, cloth, far, from_afar, textures, rolling } = work.finish();
     let paint = paint.0.clone();
-    let level = quality::now(choice);
-    for (region, mesh) in far {
-        let far = FarTown(region);
-        commands.spawn((
-            Name::new("Far town"),
-            far_range(&far, level),
-            far,
-            Transform::from_translation(middle_of(region)),
-            Mesh3d(meshes.add(mesh)),
-            MeshMaterial3d(paint.clone()),
-            // Shadows only reach things that show a nearer look.
-            NotShadowCaster,
-        ));
-    }
+    spawn(&mut commands, &mut meshes, (far, &paint), quality::now(choice));
+    commands.insert_resource(NextFar::new(from_afar));
     let looks = looks.into_iter();
     let textured = textures.into_iter().map(|(look, texture)| {
         let base_color_texture = Some(texture);

@@ -8,6 +8,7 @@ use crate::{
     mirror::{Eye, not_mirrored},
     quality::QualityChoice,
     showers::Shower,
+    travel::Stays,
     wet::{FadesNear, InTheAir},
 };
 
@@ -36,6 +37,7 @@ const TOO_FAINT: f32 = 0.02;
 
 /// A shower around the camera, its colour by day, and how strong it is in the air.
 #[derive(Component)]
+#[require(Stays)]
 pub(super) struct Falling {
     shower: &'static Shower,
     color: Color,

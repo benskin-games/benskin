@@ -25,6 +25,7 @@ use crate::{
     town::{Beside, Built, Edition, Parked, Placed},
     town_detail::{Better, Grade, improve},
     town_look::{Look, Reach},
+    travel::MapStage,
 };
 
 mod built;
@@ -54,25 +55,29 @@ pub struct TownViewPlugin;
 
 impl Plugin for TownViewPlugin {
     fn build(&self, app: &mut App) {
-        app.add_plugins((FinishPlugin, PatchPlugin)).add_systems(Startup, load).add_systems(
-            Update,
-            (
-                read.run_if(resource_exists::<Files>),
-                make.run_if(resource_exists::<Making>),
-                name_the_looks,
-                dress.run_if(resource_exists::<Looks>),
-                gone::hide_the_broken,
-                light_the_cloth.after(sky::light_the_street),
-                follow_the_tier
-                    .run_if(
-                        resource_exists_and_changed::<QualityChoice>
-                            .or_else(resource_changed::<ModelDetail>),
-                    )
-                    .after(dress),
-                improve.run_if(resource_exists::<Better>),
-            )
-                .chain(),
-        );
+        app.add_plugins((FinishPlugin, PatchPlugin))
+            .add_systems(Startup, load)
+            .add_systems(MapStage::Now, far::join_the_next)
+            .add_systems(
+                Update,
+                (
+                    read.run_if(resource_exists::<Files>),
+                    make.run_if(resource_exists::<Making>),
+                    far::show_the_next.run_if(resource_exists::<far::NextFar>),
+                    name_the_looks,
+                    dress.run_if(resource_exists::<Looks>),
+                    gone::hide_the_broken,
+                    light_the_cloth.after(sky::light_the_street),
+                    follow_the_tier
+                        .run_if(
+                            resource_exists_and_changed::<QualityChoice>
+                                .or_else(resource_changed::<ModelDetail>),
+                        )
+                        .after(dress),
+                    improve.run_if(resource_exists::<Better>),
+                )
+                    .chain(),
+            );
     }
 }
 
