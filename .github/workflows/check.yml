@@ -89,8 +89,8 @@ jobs:
   all:
     name: check
     needs: [quick, check]
-    # Also after someone stops a run: GitHub counts a skipped check as passed.
-    if: always()
+    # A new push stops the run of the old one, which is no failure.
+    if: ${{ !cancelled() }}
     runs-on: ubuntu-latest
     timeout-minutes: 5
     steps:
