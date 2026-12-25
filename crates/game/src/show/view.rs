@@ -31,6 +31,7 @@ mod camera;
 mod dressing;
 mod ground_mesh;
 mod input;
+mod jolt;
 mod looks;
 
 pub(crate) use camera::follow;
@@ -102,6 +103,7 @@ impl Plugin for ViewPlugin {
             .init_resource::<Captured>()
             .init_resource::<WasUsed>()
             .add_plugins(SkyPlugin)
+            .init_resource::<jolt::Jolt>()
             .add_systems(Startup, spawn_camera)
             .add_systems(
                 PreUpdate,
@@ -116,7 +118,7 @@ impl Plugin for ViewPlugin {
                 (
                     (prepare_the_ground, dress_the_ground, join_the_far_look).chain(),
                     (dress_clients, dress_puddles, bumps_view::dress),
-                    ((look_around, follow.run_if(not(photo::takes_pictures))).chain(),),
+                    (jolt::feel, look_around, follow.run_if(not(photo::takes_pictures))).chain(),
                 ),
             );
 

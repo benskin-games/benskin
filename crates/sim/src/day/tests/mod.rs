@@ -121,10 +121,11 @@ fn a_bike_with_every_part_broken_still_finishes_most_of_its_rides() {
 }
 
 #[test]
-fn each_part_that_acts_by_day_costs_more_than_its_repair() {
+fn each_part_that_clients_or_officers_notice_costs_more_than_its_repair() {
     let tariffs = Tariffs::shipped().unwrap();
     let whole = net_with(Broken::default(), false);
-    for part in [Part::Mudguard, Part::Seat, Part::Mirror] {
+    let only_at_the_handlebar = [Part::Headlamp, Part::Wheel];
+    for part in Part::ALL.into_iter().filter(|part| !only_at_the_handlebar.contains(part)) {
         let net = net_with(Broken::default().with(part), false);
         let price = part.price(&tariffs.repairs);
         assert!(net + price < whole, "{part:?}: {net} and {price}, {whole} on a whole bike");

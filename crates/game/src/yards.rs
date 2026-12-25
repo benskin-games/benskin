@@ -25,6 +25,7 @@ use crate::{
     client::{self, Bumped, Client},
     ground::{Shape, Town},
     on_foot::{self, OnFoot, Player},
+    parts::Damage,
     props::bench,
     weather::DaysBefore,
 };
@@ -340,13 +341,13 @@ fn step_aside(
 /// The ground of a yard is no road: it shakes the clients of a driver who does not slow down.
 fn shake_the_client(
     yards: Res<Yards>,
-    bike: Single<(&Transform, &LinearVelocity), With<Bike>>,
+    bike: Single<(&Transform, &LinearVelocity, &Damage), With<Bike>>,
     time: Res<Time>,
     mut clients: Query<&mut Client>,
     mut bumped: MessageWriter<Bumped>,
     mut ridden: Local<f32>,
 ) {
-    let (bike, velocity) = *bike;
+    let (bike, velocity, damage) = *bike;
     let (at, speed) = (bike.translation.xz(), velocity.0.with_y(0.0).length());
     let is_in = |yard: &Yard| {
         let place = yard.place.way().locate(at.x, at.y);
@@ -361,7 +362,7 @@ fn shake_the_client(
         return;
     }
     *ridden -= SHAKES_EVERY;
-    let jolt = pair::felt(shake(speed), clients.iter().count());
+    let jolt = damage.0.felt(pair::felt(shake(speed), clients.iter().count()));
     for mut client in &mut clients {
         client.comfort_mut().jolt(jolt);
         if comfort::is_felt(jolt) {

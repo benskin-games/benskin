@@ -13,12 +13,16 @@ use bevy::{prelude::*, transform::TransformSystems};
 use crate::{
     bike::{self, Bike, Controls, Feel, Fitted, Hands, WHEELBASE, Wobbling, heading},
     bike_view::Seated,
+    knock::Knocked,
     weather::Day,
 };
 
+mod hit;
 mod parts;
 mod spring;
 
+pub use hit::Hit;
+use hit::{CRUSHING, FLOPS, falls_over, lifts_off};
 pub(crate) use parts::{MovingPart, move_the_parts, move_the_people};
 use parts::{Part, find_the_parts, lean, seat_the_clients};
 use spring::Spring;
@@ -87,6 +91,8 @@ pub struct Ride {
     pub throttle: f32,
     /// Whether the driver got off.
     pub on_stand: bool,
+    /// What the last crash still does to the bike.
+    pub hit: Hit,
 }
 
 /// Where each part of the bike is, compared to its place at rest.
@@ -106,6 +112,10 @@ pub struct Pose {
     pub hop: f32,
     /// Angle of the stand, in radians: 0 when the bike rests on it.
     pub stand: f32,
+    /// How far the front wheel is pushed back, in metres.
+    pub crush: f32,
+    /// How far the bike stands on its front wheel, in radians.
+    pub dive: f32,
 }
 
 impl Default for Pose {
@@ -128,6 +138,8 @@ impl Pose {
             sway: mix(self.sway, next.sway),
             hop: mix(self.hop, next.hop),
             stand: mix(self.stand, next.stand),
+            crush: mix(self.crush, next.crush),
+            dive: mix(self.dive, next.dive),
         }
     }
 
@@ -135,7 +147,12 @@ impl Pose {
     pub(crate) fn look(self) -> Transform {
         let lean = Quat::from_rotation_z(self.lean);
         let ground = Vec3::NEG_Y * bike::SIZE.y / 2.0;
-        Transform::from_translation(ground + lean * Vec3::Y * self.body).with_rotation(lean)
+        // The front wheel stays on the ground, and the whole bike goes on over it.
+        let front = Vec3::NEG_Z * WHEELBASE / 2.0;
+        let dive = Quat::from_rotation_x(-self.dive);
+        let forward = Vec3::NEG_Z * self.crush;
+        let at = ground + lean * (front + dive * (Vec3::Y * self.body - front) + forward);
+        Transform::from_translation(at).with_rotation(lean * dive)
     }
 
     /// Where the middle of someone who sits on the bike is.
@@ -157,7 +174,9 @@ impl Pose {
         };
         // The wheels stay on the ground while the body moves.
         let slide = match moving.part {
-            Part::Wheel | Part::Mudguard => Vec3::NEG_Y * self.body * moving.slide,
+            Part::Wheel | Part::Mudguard => {
+                Vec3::NEG_Y * self.body * moving.slide + moving.back * self.crush
+            }
             Part::Handlebar | Part::Stand | Part::Swingarm | Part::Shock => Vec3::ZERO,
         };
         let long =
@@ -179,6 +198,9 @@ pub struct Motion {
     sway: Swinging,
     hop: Swinging,
     stand: f32,
+    crush: Swinging,
+    dive: Swinging,
+    fall: Swinging,
     /// Forward and upward speed, a step ago.
     speed: f32,
     climb: f32,
@@ -195,6 +217,9 @@ impl Default for Motion {
             sway: still,
             hop: still,
             stand: FOLDED,
+            crush: still,
+            dive: still,
+            fall: still,
             speed: 0.0,
             climb: 0.0,
         }
@@ -216,7 +241,9 @@ impl Motion {
     #[must_use]
     pub fn later(self, ride: &Ride, seconds: f32) -> Self {
         let rolled = if locks_the_wheels(ride) { 0.0 } else { ride.speed * seconds / WHEEL_RADIUS };
-        let hands = steering_angle(&ride.handling, ride.speed, ride.steer) - self.handlebar;
+        // Nobody holds the handlebar of a bike on its side.
+        let flops = FLOPS * ride.hit.lies;
+        let hands = steering_angle(&ride.handling, ride.speed, ride.steer) + flops - self.handlebar;
         let lean = LEAN_SHARE * (ride.speed * ride.turning / GRAVITY).atan();
         let jolt = ride.climb - self.climb;
         let stand = if ride.on_stand { 0.0 } else { FOLDED };
@@ -230,6 +257,9 @@ impl Motion {
             sway: SWAYING.later(self.sway, 0.0, SWAY * (self.speed - ride.speed), seconds),
             hop: thrown_up(self.hop, jolt, seconds),
             stand: self.stand + (stand - self.stand).clamp(-fold, fold),
+            crush: CRUSHING.later(self.crush, ride.hit.crush, 0.0, seconds),
+            dive: lifts_off(self.dive, ride.hit.struck, seconds),
+            fall: falls_over(self.fall, ride.hit.lies, seconds),
             speed: ride.speed,
             climb: ride.climb,
         }
@@ -241,11 +271,13 @@ impl Motion {
         Pose {
             roll: self.roll,
             handlebar: self.handlebar,
-            lean: self.lean.at,
+            lean: self.lean.at + self.fall.at,
             body: self.body.at,
             sway: self.sway.at,
             hop: self.hop.at,
             stand: self.stand,
+            crush: self.crush.at.max(0.0),
+            dive: self.dive.at,
         }
     }
 }
@@ -304,6 +336,7 @@ type Ridden = (
     &'static Hands,
     &'static Fitted,
     Has<OnStand>,
+    Option<&'static Knocked>,
     &'static mut Moving,
 );
 
@@ -314,7 +347,10 @@ fn step(
     day: Res<Day>,
     mut bikes: Query<Ridden, With<Bike>>,
 ) {
-    for (place, velocity, spin, wobbling, hands, fitted, on_stand, mut moving) in &mut bikes {
+    for (place, velocity, spin, wobbling, hands, fitted, on_stand, knocked, mut moving) in
+        &mut bikes
+    {
+        let seconds = time.delta_secs();
         let ride = Ride {
             speed: velocity.dot(heading(place)),
             climb: velocity.y,
@@ -323,9 +359,9 @@ fn step(
             handling: feel.with(*fitted, day.weather()),
             throttle: controls.throttle,
             on_stand,
+            hit: knocked.map(|it| Hit::of(it, heading(place), seconds)).unwrap_or_default(),
         };
-        *moving =
-            Moving { before: moving.now.pose(), now: moving.now.later(&ride, time.delta_secs()) };
+        *moving = Moving { before: moving.now.pose(), now: moving.now.later(&ride, seconds) };
     }
 }
 

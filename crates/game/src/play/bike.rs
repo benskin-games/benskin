@@ -12,6 +12,7 @@ use crate::{
     ground::Shape,
     hazard::Puddle,
     headlamp::HeadlampSwitch,
+    knock::Knocked,
     parts::{Damage, Obstructs},
     theft::Lent,
     weather::Day,
@@ -156,7 +157,7 @@ pub(crate) fn looking(towards: Vec2) -> Quat {
 }
 
 /// Where the bike goes: its forward direction without its pitch.
-pub(crate) fn heading(bike: &Transform) -> Vec3 {
+pub fn heading(bike: &Transform) -> Vec3 {
     Vec3::Y.cross(*bike.right())
 }
 
@@ -213,7 +214,8 @@ fn climb_back(
 pub(crate) fn drive(
     (controls, feel, day): (Res<Controls>, Res<Feel>, Res<Day>),
     time: Res<Time>,
-    mut bikes: Query<Ridden, WithPhysics>,
+    // Nobody drives a bike that was just hit.
+    mut bikes: Query<Ridden, (WithPhysics, Without<Knocked>)>,
     puddles: Query<&CollidingEntities, With<Puddle>>,
     footing: Footing,
     clients: Query<(), With<Client>>,
@@ -246,9 +248,10 @@ pub(crate) fn drive(
         friction.set_if_neq(rubbing(grip));
         let ride = match asked {
             Some(_) => Handling::OTHERS,
-            None => {
-                feel.with(fitted.copied().unwrap_or_default(), day.weather()).with_braking(load)
-            }
+            None => feel
+                .with(fitted.copied().unwrap_or_default(), day.weather())
+                .with_braking(load * broken.braking())
+                .with_pickup(broken.pickup()),
         }
         .on_ground(grip);
         let speed = match asked {
@@ -258,7 +261,8 @@ pub(crate) fn drive(
             }
             None => {
                 still.0 = 0.0;
-                ride.next_speed(current, controls.throttle * top_speed, seconds)
+                let pull = if broken.chain_holds(time.elapsed_secs()) { 1.0 } else { 0.0 };
+                ride.next_speed(current, controls.throttle * pull * top_speed, seconds)
             }
         };
         let steer = match (asked, hands) {
