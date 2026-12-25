@@ -103,7 +103,7 @@ fn load(
                 } else if let Some((mesh, image)) = state.is_loaded().then(open).flatten() {
                     Stage::Making(Work::start(move || {
                         let soup = Soup::read(&mesh, |at| texel(&image, at))?;
-                        Some(soup.finished(false).mesh())
+                        Some(soup.finished().mesh())
                     }))
                 } else {
                     Stage::Loading(file)
