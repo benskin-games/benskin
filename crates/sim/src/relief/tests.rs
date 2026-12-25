@@ -266,3 +266,19 @@ fn yards_are_level() {
         assert_eq!(relief.height(x, z), 0.0, "at {x}, {z}");
     }
 }
+
+#[test]
+fn a_part_is_like_the_whole_at_both_ends_of_every_street() {
+    let map = map();
+    let whole = Relief::of(&map);
+    for street in &map.streets {
+        for (x, z) in [street.from, street.to] {
+            let part = whole.within(&Area::around((x, z), (15.0, 15.0)));
+            for step in 0..100_u8 {
+                let away = (f32::from(step % 10), f32::from(step / 10));
+                let (x, z) = (x + 3.0 * away.0 - 13.5, z + 3.0 * away.1 - 13.5);
+                assert_eq!(part.height(x, z), whole.height(x, z), "{x} {z}");
+            }
+        }
+    }
+}
