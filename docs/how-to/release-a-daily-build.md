@@ -1,12 +1,12 @@
 # Release a daily build
 
 The `daily` workflow publishes a pre-release at 17:00 Douala time on working days, when `main` has
-new commits. The same scheduled run puts the browser version on <https://benskin-games.github.io/benskin/>.
+new commits. <https://benskin-games.github.io/benskin/> then offers its files by itself.
 To release or test one by hand, you need write access to the repository.
 
 1. Open the `daily` workflow under Actions and choose "Run workflow".
 2. Leave "Publish a pre-release" off to test the builds, or turn it on to publish.
-3. Open the release and check that it holds a Windows installer, a Linux AppImage and `benskin-web.zip`.
+3. Open the release and check that it holds a Windows installer and a Linux AppImage.
 4. Start a game that Velopack installed earlier, close it, and start it again. It runs the new version.
 
 The `update-test` workflow does step 4 by itself, on Windows and Linux, every Monday and on each pull
@@ -23,14 +23,10 @@ You need Windows or Linux, without a Benskin that updates itself.
 4. Read the last line. `PASS` means that the first game went on while its update arrived, and that the
    second start ran the new version.
 
-## Publish only the browser page
+## Change the download page
 
-1. Open the `daily` workflow under Actions and choose "Run workflow" on `main`.
-2. Leave "Publish a pre-release" off and turn on "Publish the browser version on the page".
-3. Open the page and check that it shows the new version, date and commit.
-
-If the browser build fails, the page keeps the last version that worked. A failed desktop build
-does not stop the page.
+The page is `site/index.html`. The `page` workflow publishes the folder `site` when a change of it
+reaches `main`. To publish it again without a change, run that workflow by hand on `main`.
 
 ## Turn on the page
 

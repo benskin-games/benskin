@@ -47,18 +47,20 @@ showroom *options:
 bench-compare before after:
     node scripts/bench-compare.mjs "{{ before }}" "{{ after }}"
 
+# Follow the memory of a game that runs, against the limit of its quality: --program demo, --phone; see docs/how-to/track-memory.md
+memory *options:
+    node scripts/memory.mjs {{ options }}
+
 # Ride as the nightly report does, alone and in traffic, on a computer without a graphics chip, and fail over a budget
 bench-gate:
     just bench --tier low --platform phone --size 320x180 --seconds 60 --out target/bench/nightly/ride.json
-    just bench --tier low --platform browser --size 320x180 --seconds 60 --out target/bench/nightly/ride-browser.json
     just bench --tier low --platform computer --size 320x180 --seconds 60 --out target/bench/nightly/ride-computer.json
     just bench --tier low --platform phone --riders 8 --crossings 40 --size 320x180 --seconds 40 --out target/bench/nightly/busy.json
-    just bench --tier low --platform browser --riders 8 --crossings 40 --size 320x180 --seconds 40 --out target/bench/nightly/busy-browser.json
     just bench --tier low --platform computer --riders 8 --crossings 40 --size 320x180 --seconds 40 --out target/bench/nightly/busy-computer.json
     just bench --no-picture --seconds 20 --out target/bench/nightly/physics-1.json
     just bench --no-picture --seconds 20 --out target/bench/nightly/physics-2.json
     just bench --no-picture --seconds 20 --out target/bench/nightly/physics-3.json
-    node scripts/bench-gate.mjs target/bench/nightly/ride.json target/bench/nightly/ride-browser.json target/bench/nightly/ride-computer.json target/bench/nightly/busy.json target/bench/nightly/busy-browser.json target/bench/nightly/busy-computer.json target/bench/nightly/physics-1.json target/bench/nightly/physics-2.json target/bench/nightly/physics-3.json
+    node scripts/bench-gate.mjs target/bench/nightly/ride.json target/bench/nightly/ride-computer.json target/bench/nightly/busy.json target/bench/nightly/busy-computer.json target/bench/nightly/physics-1.json target/bench/nightly/physics-2.json target/bench/nightly/physics-3.json
 
 # Everything CI checks
 check: guard rings lengths parts docs lint test
@@ -101,16 +103,12 @@ textures originals="../benskin-assets/models/clean" out="target/textures" recipe
 originals assets="../benskin-assets":
     node scripts/originals.mjs copy {{ assets }} target/originals
 
-# Build the browser version in target/web, with the textures of `just textures` when there are some
+# Build the browser version, which nobody publishes any more, in target/web, with the textures of `just textures` when there are some
 web: font
     trunk build --release
     rm -f target/web/assets/ground/*-1024.png
     rm -f target/web/assets/walls/*-1024.png
     node scripts/add-textures.mjs target/textures target/web/assets/textures bc7 etc2
-
-# Report the browser build size and fail over its limits for the first load and in all
-size json="":
-    node scripts/web-size.mjs target/web {{ json }}
 
 # Build an arm64-v8a debug APK: just android [auto|vulkan|gl]
 android backend="auto": font
