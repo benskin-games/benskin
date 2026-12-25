@@ -4,8 +4,8 @@ use fastrand::Rng;
 
 use super::{
     AROUND_A_STOP, Area, Building, BuildingKind, HALF_WIDTH, Life, Lot, MAIN_SETBACK, Map, Object,
-    ObjectKind, PASSAGE, PlaceKind, Street, StreetLamp, Vehicle, building::GOODS_SIZE, holds,
-    landmark, street::apart,
+    ObjectKind, PASSAGE, Street, StreetLamp, Vehicle, building::GOODS_SIZE, holds, landmark,
+    street::apart,
 };
 use crate::{
     clutter::WASHING_LINE, layout, relief::Relief, scrapyards, shortcut::Shortcut, signs,
@@ -68,7 +68,8 @@ impl Map {
     pub(crate) fn around(&self, street: &Street) -> Self {
         let near = street.area(0.0).grown(NEAR_A_STREET);
         let streets = self.streets.iter().filter(|it| it.area(0.0).overlaps(near) || *it == street);
-        Self { streets: streets.copied().collect(), ..self.clone() }
+        let waters = self.waters.within(&near.bounds());
+        Self { streets: streets.copied().collect(), waters, ..self.clone() }
     }
 
     /// Finds a place for each of [`Map::buildings`].
@@ -95,6 +96,7 @@ impl Map {
         yards::raise_the_monuments(&self.places, &mut buildings);
         landmark::raise(self.region, &self.places, &mut buildings);
         landmark::raise_the_standing(self.region, &mut buildings);
+        buildings.retain(|it| self.waters.leaves(&it.area));
         buildings.extend(self.shortcuts.iter().flat_map(Shortcut::buildings));
         buildings
     }
@@ -221,6 +223,7 @@ impl Map {
                 && lamps.iter().all(|it| far(it.at, object.kind.room() + 0.5))
                 && objects.iter().all(|it| far(it.at, object.kind.room() + it.kind.room()))
                 && self.leaves_the_shortcuts(object.at, object.kind.room())
+                && !self.waters.is_near(object.at.0, object.at.1, object.kind.room())
             {
                 objects.push(object);
             }
@@ -305,6 +308,7 @@ impl Map {
             let inner = ground.grown(-PASSAGE);
             area.corners().iter().all(|&(x, z)| inner.contains(x, z))
         }) && self.streets.iter().all(|street| !street.area(HALF_WIDTH).overlaps(area))
+            && self.waters.leaves(area)
             && self.bumps.iter().all(|bump| !area.overlaps(bump.area(PASSAGE)))
             && crossings.iter().all(|it| !near_a_crossing.contains(it.0, it.1))
             && self.counters().all(|it| !area.overlaps(Area::around(it, AROUND_A_STOP)))
@@ -340,6 +344,7 @@ impl Map {
         self.ground.iter().any(|ground| ground.grown(-room).contains(x, z))
             && off_the_streets
             && leaves_the_stops
+            && !self.waters.is_near(x, z, room + 1.0)
             && self.leaves_the_shortcuts((x, z), room)
             && landmark::leaves_a_way(&self.places, (x, z), room)
             && buildings.iter().all(|it| it.area.distance(x, z) >= room && leaves_a_way(it))
@@ -351,22 +356,6 @@ impl Map {
     fn leaves_the_shortcuts(&self, (x, z): (f32, f32), room: f32) -> bool {
         let far = |lot: Lot| lot.distance(x, z) >= room;
         self.shortcuts.iter().all(|it| far(it.free()) && far(it.yard()))
-    }
-
-    /// The buildings that are always there.
-    pub(super) fn landmarks(&self) -> Vec<Building> {
-        let mut landmarks = Vec::new();
-        for place in &self.places {
-            if place.kind == PlaceKind::PoliceCheck {
-                let kind = BuildingKind::PoliceHut;
-                let (width, depth, height) = kind.size();
-                // The players see its porch, and the bikes have room beside the road.
-                let middle = (place.at.0 + 7.4 + depth / 2.0, place.at.1);
-                let area = Lot::around(middle, (width / 2.0, depth / 2.0), (0.0, 1.0));
-                landmarks.push(Building { kind, area, height, towards: (-1.0, 0.0), variant: 0 });
-            }
-        }
-        landmarks
     }
 
     /// Whether goods on the road leave the crossings and the main road free.

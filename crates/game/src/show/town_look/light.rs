@@ -9,7 +9,7 @@ use benskin_sim::{
 use bevy::prelude::*;
 
 use super::{Look, Part, Reach, scrap};
-use crate::vehicle_look;
+use crate::{ministry_look, vehicle_look};
 
 /// The goods of a market show up to here, in metres.
 const MARKET_SEEN: f32 = 200.0;
@@ -44,6 +44,7 @@ impl Look {
             return most;
         }
         match self {
+            Self::Building(..) if self.textured().is_some() => ministry_look::MOST_FROM_AFAR,
             // No light level shows it.
             Self::Tree(_) => [900, 240],
             Self::Beside(Clutter::Bougainvillea) => [210, 48],
@@ -108,6 +109,8 @@ impl Look {
             Self::Vehicle(kind) => vehicle_look::most_from_afar(kind),
             // `lamp_post.rs` makes what shows from some way off.
             Self::Lamp => [160, 18],
+            // Its rails tell it from the road.
+            Self::Bridge(_) => [500, 60],
             // With fewer, a house loses its doors and its windows.
             _ => [220, 18],
         }
@@ -140,6 +143,9 @@ impl Look {
                 Level::Strong => Reach { whole: 60.0, middle: 250.0 },
                 Level::Full => Reach { whole: 120.0, middle: 500.0 },
             };
+        }
+        if matches!(self, Self::Building(..)) && self.textured().is_some() {
+            return ministry_look::reach(level);
         }
         if matches!(self, Self::Building(BuildingKind::Villa, 2..)) {
             // Its barbed wire alone has 1,800 triangles: too many beside the road for a light level.

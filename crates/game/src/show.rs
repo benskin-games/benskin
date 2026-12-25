@@ -1,6 +1,7 @@
 //! What the player sees, hears and touches. It reads what moves in `play`, and never the other way around.
 
 pub mod air_wave;
+pub(crate) mod banks_view;
 pub(crate) mod beams;
 pub mod bike_joined;
 pub mod bike_mirrors;
@@ -21,23 +22,29 @@ pub(crate) mod dome;
 pub mod driver_view;
 pub mod finish;
 pub mod first_start;
+pub mod floored_view;
 pub(crate) mod flora;
 pub mod foot_down;
 pub(crate) mod glow;
 pub(crate) mod ground_look;
 pub(crate) mod ground_photos;
+pub mod groves_view;
+pub(crate) mod horizon;
 pub mod hud;
+pub mod kick_view;
 pub mod kit_view;
 pub mod lamp_button;
 pub(crate) mod lamp_post;
 pub mod lamps;
 pub mod mini_map;
+pub(crate) mod ministry_look;
 pub(crate) mod mirror;
 pub(crate) mod mirror_copies;
 pub mod money_plate;
 pub mod officers;
 pub mod on_foot_view;
 pub mod onlookers_view;
+pub(crate) mod open_water;
 pub mod parts_view;
 pub mod passenger_view;
 pub(crate) mod patch;

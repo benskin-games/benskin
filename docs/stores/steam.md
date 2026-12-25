@@ -64,11 +64,11 @@ If AI tools make the sounds of [#37](https://github.com/benskin-games/benskin/is
 
 ### Mature content, fr
 
-> Le jeu montre des policiers qui demandent des pots-de-vin, un voleur en uniforme et des clients qui partent sans payer. Un bandit peut se faire passer pour un client et prendre la recette : la scène s'arrête avant toute violence. Le joueur peut donner un pot-de-vin ou fuir un contrôle. On voit des bars. Il n'y a ni sang, ni arme, ni blessé, ni contenu sexuel.
+> Le jeu montre des policiers qui demandent des pots-de-vin, un voleur en uniforme et des clients qui partent sans payer. Un bandit peut se faire passer pour un client et prendre la recette : la scène s'arrête avant toute violence. Le joueur peut donner un pot-de-vin ou fuir un contrôle. On voit des bars. Une moto peut renverser des passants et des animaux, qui se relèvent. Il n'y a ni sang, ni arme, ni blessé, ni contenu sexuel.
 
 ### Mature content, en
 
-> The game shows officers who ask for bribes and a thief in uniform. Some clients leave without paying. A bandit can pose as a client and take the cash: the scene ends before any violence. The player can pay a bribe or flee a check. Bars are visible. There is no blood, no weapon, no injury and no sexual content.
+> The game shows officers who ask for bribes and a thief in uniform. Some clients leave without paying. A bandit can pose as a client and take the cash: the scene ends before any violence. The player can pay a bribe or flee a check. Bars are visible. A bike can knock over people and animals, and the player can kick away an animal that attacks. All of them get up again. There is no blood, no weapon, no injury and no sexual content.
 
 ## Sources
 

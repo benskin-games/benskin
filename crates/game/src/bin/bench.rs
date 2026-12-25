@@ -23,7 +23,10 @@ use benskin::{
     crossing_view::CrossingViewPlugin,
     daylight,
     driver_view::DriverViewPlugin,
+    floored_view::FlooredViewPlugin,
     foot_down::FootDownViewPlugin,
+    groves_view::GrovesViewPlugin,
+    kick_view::KickViewPlugin,
     kit_view::KitViewPlugin,
     on_foot_view::OnFootViewPlugin,
     onlookers::OnlookersPlugin,
@@ -109,7 +112,7 @@ fn bench() -> Result<AppExit, Box<dyn std::error::Error>> {
             (BikeMotionPlugin, BikeJoinedPlugin),
             (BreakageViewPlugin, WaresViewPlugin),
             // One call takes 15 plugins at most.
-            (TownViewPlugin, WeedsPlugin),
+            (TownViewPlugin, WeedsPlugin, GrovesViewPlugin),
             PropsViewPlugin,
             PurseViewPlugin,
             RunawayViewPlugin,
@@ -123,6 +126,7 @@ fn bench() -> Result<AppExit, Box<dyn std::error::Error>> {
         .add_plugins((
             StreetPeoplePlugin,
             KitViewPlugin,
+            KickViewPlugin,
             OnFootViewPlugin,
             PolesViewPlugin,
             TravelViewPlugin,
@@ -161,7 +165,7 @@ fn bench() -> Result<AppExit, Box<dyn std::error::Error>> {
             .insert_resource(Crossings { parties, ..default() });
         if has_picture {
             app.add_plugins((
-                CrossingViewPlugin,
+                (CrossingViewPlugin, FlooredViewPlugin),
                 ChaseViewPlugin,
                 WateringViewPlugin,
                 StraysPlugin,
