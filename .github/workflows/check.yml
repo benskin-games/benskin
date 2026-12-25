@@ -66,13 +66,10 @@ jobs:
         with:
           persist-credentials: false
       - uses: jdx/mise-action@v5
-      # Only main saves its build. GitHub keeps 10 GB, and each pull request pushed the others out.
-      # The key needs the root Cargo.toml: the action reads only those of the crates.
-      # The first part builds for the lints and for the tests, so its cache serves all parts.
-      - uses: Swatinem/rust-cache@v2
+      # The first part builds for the lints and for the tests, so its build serves all parts.
+      - uses: ./.github/actions/rust-cache
         with:
-          key: ${{ hashFiles('Cargo.toml') }}
-          save-if: ${{ github.ref == 'refs/heads/main' && matrix.part == 1 }}
+          save: ${{ matrix.part == 1 }}
       # Sounds and gamepads need them on Linux.
       - run: sudo apt-get update && sudo apt-get install -y libasound2-dev libudev-dev
       - if: matrix.part == 1
@@ -85,6 +82,8 @@ jobs:
         run: just test-part ${{ matrix.part }} 4
       - if: matrix.part == 1
         run: just ride 5000
+      - if: matrix.part == 1
+        run: scripts/kept-build.sh save
 
   # One name for all of the above. A skipped Rust part is fine only when `quick` said that it has no work.
   all:

@@ -7,18 +7,19 @@ import { fileURLToPath } from "node:url";
 
 const budgets = /^docs\/reference\/budgets\.md$/;
 const self = /^scripts\/changed\.mjs$/;
+const cache = /^(\.github\/actions\/rust-cache\/|scripts\/kept-build\.sh$)/;
 const texts = [/\.md$/, /^docs\//, /^LICENSE/, /^android\//, /^site\//, /^web\//, /^Trunk\.toml$/, /^scripts\//, /^\.github\//];
 
 /** `reads` wins over `ignores`. `only` turns the default around: what no rule names is then not read. */
 export const CHECKS = {
   rust: {
-    reads: [budgets, self, /^scripts\/test-part\.mjs$/, /^crates\/streaming\/README\.md$/, /^\.github\/workflows\/check\.yml$/],
+    reads: [budgets, self, cache, /^scripts\/test-part\.mjs$/, /^crates\/streaming\/README\.md$/, /^\.github\/workflows\/check\.yml$/],
     ignores: texts,
     recipes: ["rust", "test-part", "ride"],
   },
   // The bench draws the game. It holds no tests, no updater and no tool that bakes textures.
   ride: {
-    reads: [budgets, self, /^scripts\/bench-gate\.mjs$/, /^\.github\/workflows\/bench\.yml$/],
+    reads: [budgets, self, cache, /^scripts\/bench-gate\.mjs$/, /^\.github\/workflows\/bench\.yml$/],
     ignores: [...texts, /^crates\/[^/]+\/tests\//, /^crates\/.*\/tests\.rs$/, /^crates\/(bake|updater)\//],
     recipes: ["bench-gate"],
   },
