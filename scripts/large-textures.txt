@@ -3,7 +3,7 @@
 # another commit can have another layout. In a GLB, it is the texture inside.
 #
 # crossing-mother is not here: the gaps of her texture are black, and would show in the seams.
-# The texture of the bike and of the bench needs Blender: `just meshes` in benskin-assets makes it.
+# The texture of the bench needs Blender: `just meshes` in benskin-assets makes it.
 #
 # file                               commit of benskin-assets                  SHA-256
 bandit-cap-disguised.glb             8bd2155094002628902d2b094d4a20865ab7fa44  e837d5f1b62535a872e69b98fe06d6136d9e7363eae69d51560becf90221bc11

@@ -155,6 +155,8 @@ passenger-late-student.glb          91315c775c63570b19370fce6be5e3f692ead085  CC
 passenger-market-trader-light.glb   91315c775c63570b19370fce6be5e3f692ead085  CC-BY-4.0  9629e8029ee1ac5b41be19c96d839dc382c1a0df1d932bb2e533f2498d7ebe0e
 passenger-market-trader-small.png   8bd2155094002628902d2b094d4a20865ab7fa44  CC-BY-4.0  a9b8ab4f480e3d25579c2435fde83f03f75b9510383570a0b10d2be64462c751
 passenger-market-trader.glb         91315c775c63570b19370fce6be5e3f692ead085  CC-BY-4.0  21652b80a5fb47a6950669ca46cde1909480ef55998b87803bc8495257baeaa5
+player-bike-light.glb             83f18719921fee03d460401e2e72ae48f6b1a033  CC-BY-4.0  5f921c2e769e025ac73e0f04c8f8eef489362da12ef586a470e9cc3c27769895
+player-bike.glb                   83f18719921fee03d460401e2e72ae48f6b1a033  CC-BY-4.0  3b50baf84bf0a3247f68278b3abbf9b9457d2221b6cbce0ee140ba4906e4e314
 prop-banana-plant.glb               253200bc282a95a9c2d6e2fa94ac5508eccce33a  CC-BY-4.0  8ff2a6728de2041cad4559690fbfea535af02055d19cfbc9e93537612382be35
 prop-barrier.glb                    7241a934e59ba2d324aed3f5b8ab702323e3f65f  CC-BY-4.0  b63bf69c45469200b03ec18d43934ac669987b3dca3c84bd3e76213044c08091
 prop-basket-peppers-light.glb       7241a934e59ba2d324aed3f5b8ab702323e3f65f  CC-BY-4.0  cb9dc04219ca9f1e08986f962402c8b57dc2e79e07f5caf35225e954ca80f0fe

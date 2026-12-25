@@ -24,7 +24,12 @@ pub(super) enum Part {
     /// It also holds the fork, the front wheel and the front mudguard.
     Handlebar,
     Wheel,
+    /// It slides with the wheel and does not turn: a mudguard, or the lower half of the fork.
     Mudguard,
+    /// It holds the rear axle, and turns where the frame holds it.
+    Swingarm,
+    /// A spring between the frame and the swingarm: its `y` is its length.
+    Shock,
     Stand,
 }
 
@@ -33,7 +38,9 @@ impl Part {
         match name {
             "handlebar" => Some(Self::Handlebar),
             "wheel_front" | "wheel_rear" => Some(Self::Wheel),
-            "mudguard_front" => Some(Self::Mudguard),
+            "mudguard_front" | "fork_lower" | "brake_front" => Some(Self::Mudguard),
+            "swingarm" => Some(Self::Swingarm),
+            "shock_left" | "shock_right" => Some(Self::Shock),
             "stand" => Some(Self::Stand),
             _ => None,
         }
