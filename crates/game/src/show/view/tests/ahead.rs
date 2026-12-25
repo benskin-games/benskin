@@ -1,6 +1,6 @@
 //! A road shows its ruts and holes before the player can see them.
 
-use std::time::Instant;
+use std::{collections::HashMap, time::Instant};
 
 use benskin_sim::{
     map::Area,
@@ -11,18 +11,21 @@ use bevy::ecs::system::RunSystemOnce;
 
 use super::{shape::camera_behind, *};
 use crate::{
-    ground::Stretch,
+    ground::{self, Stretch},
     mirror::Eye,
     quality::QualityChoice,
     view::{
         ahead::{Ahead, Reach, has_its_shape},
         dressing::Dressed,
+        ground_mesh::shaped_mesh,
     },
 };
 
 const FRAME: f32 = 1.0 / 64.0;
-/// Without optimisation, and with other tests on the same cores, other threads need longer for the same work.
-const PACE: f32 = if cfg!(debug_assertions) { 2.0 } else { 1.0 };
+/// How long another thread may take for the mesh of one road.
+const FOR_ONE_ROAD: Duration = Duration::from_secs(1);
+/// Without optimisation, the same work takes longer.
+const PACE: u32 = if cfg!(debug_assertions) { 2 } else { 1 };
 
 /// How many stretches near the camera are still without their ruts and holes.
 fn bare(app: &mut App, reach: Reach) -> usize {
@@ -42,20 +45,51 @@ fn is_shaping(app: &mut App) -> bool {
     ahead.iter(app.world()).any(|it| matches!(it, Ahead::Shaping(_)))
 }
 
+/// Waits for the roads that another thread has had for longer than one may take: all tests share its
+/// threads, so a road can wait there for the work of another test. A ride never does.
+fn finish_the_late_ones(app: &mut App, since: &mut HashMap<Entity, u16>, frame: u16) {
+    let start = Instant::now();
+    loop {
+        let mut ahead = app.world_mut().query::<(Entity, &Ahead)>();
+        let is_late = ahead.iter(app.world()).any(|(entity, it)| {
+            let Ahead::Shaping(work) = it else { return false };
+            let age = frame - *since.entry(entity).or_insert(frame);
+            f32::from(age) * FRAME > FOR_ONE_ROAD.as_secs_f32() && !work.is_ready()
+        });
+        if !is_late {
+            return;
+        }
+        assert!(start.elapsed() < Duration::from_secs(60), "a road never comes");
+        std::thread::sleep(Duration::from_millis(1));
+    }
+}
+
 /// The street on this tier of a computer, once everything near the start is there.
 fn street_on(tier: Quality) -> (App, Reach) {
     let mut app = dressed_street();
     let choice = QualityChoice { tier, platform: Platform::Computer };
     let reach = Reach::of(choice.level());
     app.insert_resource(choice);
+    settle(&mut app, reach);
+    (app, reach)
+}
+
+/// Until everything near the camera is there.
+fn settle(app: &mut App, reach: Reach) {
     let start = Instant::now();
     app.update();
-    while bare(&mut app, reach) > 0 || is_shaping(&mut app) {
+    while bare(app, reach) > 0 || is_shaping(app) {
         assert!(start.elapsed() < Duration::from_secs(60), "the roads never come");
         std::thread::sleep(Duration::from_millis(1));
         app.update();
     }
-    (app, reach)
+}
+
+fn put_the_bike(app: &mut App, at: Vec2) {
+    let height = app.world().resource::<Shape>().0.height(at.x, at.y) + 0.6;
+    let world = app.world_mut();
+    let mut bikes = world.query_filtered::<&mut Transform, With<Bike>>();
+    bikes.single_mut(world).unwrap().translation = at.extend(height).xzy();
 }
 
 /// With the turbo, from the main street into the centre.
@@ -64,23 +98,44 @@ fn no_road_changes_its_look_in_front_of_a_fast_bike() {
     for tier in [Quality::Low, Quality::High] {
         let (mut app, reach) = street_on(tier);
         let ways = [((0.0, -80.0), (0.0, -150.0)), ((0.0, -150.0), (90.0, -150.0))];
+        // No ride jumps to its start, so the roads there have time.
+        for _ in 0..64 {
+            put_the_bike(&mut app, Vec2::from(ways[0].0));
+            app.update();
+        }
+        settle(&mut app, reach);
         for (from, to) in ways.map(|(from, to)| (Vec2::from(from), Vec2::from(to))) {
             let step = (to - from).normalize() * turbo::TOP_SPEED * FRAME;
+            let mut since = HashMap::new();
             for number in 0..(from.distance(to) / step.length()) as u16 {
                 let frame = Instant::now();
                 let at = from + step * f32::from(number);
-                let height = app.world().resource::<Shape>().0.height(at.x, at.y) + 0.6;
-                let world = app.world_mut();
-                let mut bikes = world.query_filtered::<&mut Transform, With<Bike>>();
-                bikes.single_mut(world).unwrap().translation = at.extend(height).xzy();
+                put_the_bike(&mut app, at);
+                finish_the_late_ones(&mut app, &mut since, number);
                 app.update();
                 assert_eq!(bare(&mut app, reach), 0, "{tier:?}: a road without its look at {at}");
-                std::thread::sleep(
-                    Duration::from_secs_f32(FRAME * PACE).saturating_sub(frame.elapsed()),
-                );
+                std::thread::sleep(Duration::from_secs_f32(FRAME).saturating_sub(frame.elapsed()));
             }
         }
     }
+}
+
+#[test]
+fn no_road_takes_longer_than_a_fast_ride_allows() {
+    let app = dressed_street();
+    let relief = &app.world().resource::<Shape>().0;
+    let ground = ground::stretches(&app.world().resource::<Town>().0);
+    let largest = ground.iter().max_by_key(|it| it.pieces.len()).unwrap();
+    let time = |_| {
+        let start = Instant::now();
+        let area = largest.area();
+        shaped_mesh(&relief.within(&area), &largest.pieces, area.middle());
+        start.elapsed()
+    };
+    // Other tests can slow one try down.
+    let fastest = (0..3).map(time).min().unwrap();
+    println!("{fastest:?}");
+    assert!(fastest < FOR_ONE_ROAD * PACE, "{fastest:?}");
 }
 
 #[test]
