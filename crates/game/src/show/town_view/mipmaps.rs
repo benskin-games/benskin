@@ -1,0 +1,174 @@
+//! Gives the pictures of the models their smaller copies. Without them, a picture glitters where many
+//! of its texels fall into one pixel.
+
+use std::sync::LazyLock;
+
+use bevy::{
+    asset::RenderAssetUsages,
+    image::{ImageFilterMode, ImageSampler, ImageSamplerDescriptor},
+    prelude::*,
+    render::render_resource::TextureFormat,
+};
+
+use crate::work::Work;
+
+/// Bytes of one texel.
+const TEXEL: usize = 4;
+/// How many samples the graphics chip takes at most where it sees a picture from the side.
+const FROM_THE_SIDE: u16 = 8;
+
+/// The pictures that wait for their smaller copies: the loaded one, and the one that the materials
+/// show. They may be the same.
+#[derive(Resource, Default)]
+pub(super) struct Shrinking {
+    waiting: Vec<(Handle<Image>, Handle<Image>)>,
+    working: Vec<(Handle<Image>, Work<Image>)>,
+}
+
+impl Shrinking {
+    /// Once this picture is loaded, it gets its smaller copies.
+    pub(super) fn add(&mut self, picture: Handle<Image>) {
+        self.waiting.push((picture.clone(), picture));
+    }
+}
+
+/// Another thread makes the copies of each picture that is loaded.
+pub(super) fn shrink(mut shrinking: ResMut<Shrinking>, mut images: ResMut<Assets<Image>>) {
+    if shrinking.waiting.is_empty() {
+        return;
+    }
+    let Shrinking { waiting, working } = &mut *shrinking;
+    waiting.retain(|(loaded, shown)| {
+        let Some(image) = images.get(loaded) else { return true };
+        // The material keeps the loaded picture until its copies are ready.
+        let image = if loaded == shown { Some(image.clone()) } else { images.remove(loaded) };
+        if let Some(image) = image {
+            working.push((shown.clone(), Work::start(move || with_smaller_copies(image))));
+        }
+        false
+    });
+}
+
+/// Puts each finished picture in the place of the one without copies.
+pub(super) fn show(
+    mut shrinking: ResMut<Shrinking>,
+    mut images: ResMut<Assets<Image>>,
+    mut materials: ResMut<Assets<StandardMaterial>>,
+) {
+    // One in a step: in a browser, this makes the copies.
+    let Some(ready) = shrinking.working.iter().position(|(_, work)| work.is_ready()) else {
+        return;
+    };
+    let (shown, work) = shrinking.working.swap_remove(ready);
+    if images.insert(shown.id(), work.finish()).is_err() {
+        return;
+    }
+    // A material keeps the picture that it had until somebody writes to it.
+    let wearers: Vec<_> = materials
+        .iter()
+        .filter(|(_, it)| it.base_color_texture.as_ref() == Some(&shown))
+        .map(|(id, _)| id)
+        .collect();
+    for id in wearers {
+        if let Some(mut material) = materials.get_mut(id) {
+            material.base_color_texture = Some(shown.clone());
+        }
+    }
+}
+
+/// The same picture followed by all its smaller copies. One that has them, or whose sides are not the
+/// same power of two, stays as it is.
+fn with_smaller_copies(mut image: Image) -> Image {
+    let side = image.width();
+    let is_square = side == image.height() && side.is_power_of_two();
+    let is_plain = image.texture_descriptor.format == TextureFormat::Rgba8UnormSrgb
+        && image.texture_descriptor.mip_level_count == 1;
+    // The graphics chip alone needs the copies.
+    image.asset_usage = RenderAssetUsages::RENDER_WORLD;
+    if !(is_square && is_plain) {
+        return image;
+    }
+    let Some(mut all) = image.data.take() else { return image };
+    let (mut from, mut across) = (0, side as usize);
+    while across > 1 {
+        let smaller = half(&all[from..], across);
+        from = all.len();
+        all.extend(smaller);
+        across /= 2;
+    }
+    image.data = Some(all);
+    image.texture_descriptor.mip_level_count = side.ilog2() + 1;
+    let sampler = match &image.sampler {
+        ImageSampler::Descriptor(sampler) => sampler.clone(),
+        ImageSampler::Default => ImageSamplerDescriptor::linear(),
+    };
+    image.sampler = ImageSampler::Descriptor(ImageSamplerDescriptor {
+        // The chip only looks from the side with all three.
+        mag_filter: ImageFilterMode::Linear,
+        min_filter: ImageFilterMode::Linear,
+        mipmap_filter: ImageFilterMode::Linear,
+        anisotropy_clamp: FROM_THE_SIDE,
+        ..sampler
+    });
+    image
+}
+
+/// How much light each number of an sRGB picture means.
+static LIGHT: LazyLock<[f32; 256]> =
+    LazyLock::new(|| std::array::from_fn(|it| Srgba::gamma_function(it as f32 / 255.0)));
+
+/// A picture at half its size: each texel has the mean light of four.
+fn half(picture: &[u8], side: usize) -> Vec<u8> {
+    let mut small = Vec::with_capacity(picture.len() / 4);
+    for rows in picture.chunks_exact(2 * side * TEXEL) {
+        let (one, other) = rows.split_at(side * TEXEL);
+        for (one, other) in one.chunks_exact(2 * TEXEL).zip(other.chunks_exact(2 * TEXEL)) {
+            let four = |at: usize| {
+                [one[at], one[at + TEXEL], other[at], other[at + TEXEL]].map(usize::from)
+            };
+            small.extend((0..3).map(|channel| {
+                let light = four(channel).map(|it| LIGHT[it]).iter().sum::<f32>() / 4.0;
+                (Srgba::gamma_function_inverse(light) * 255.0).round() as u8
+            }));
+            small.push((four(3).iter().sum::<usize>() / 4) as u8);
+        }
+    }
+    small
+}
+
+#[cfg(test)]
+mod tests {
+    use bevy::render::render_resource::{Extent3d, TextureDimension};
+
+    use super::*;
+
+    fn picture(side: u32, texel: impl Fn(u32) -> [u8; TEXEL]) -> Image {
+        let size = Extent3d { width: side, height: side, depth_or_array_layers: 1 };
+        let data = (0..side * side).flat_map(texel).collect();
+        let format = TextureFormat::Rgba8UnormSrgb;
+        Image::new(size, TextureDimension::D2, data, format, RenderAssetUsages::default())
+    }
+
+    #[test]
+    fn a_picture_gets_every_smaller_copy() {
+        let small = with_smaller_copies(picture(8, |_| [200, 90, 10, 255]));
+        assert_eq!(small.texture_descriptor.mip_level_count, 4);
+        let data = small.data.unwrap();
+        assert_eq!(data.len(), (64 + 16 + 4 + 1) * TEXEL);
+        assert!(data.chunks_exact(TEXEL).all(|it| it == [200, 90, 10, 255]));
+    }
+
+    #[test]
+    fn a_smaller_copy_has_the_mean_light() {
+        let checks = half(&[[0, 0, 0, 255], [255; 4], [255; 4], [0, 0, 0, 255]].concat(), 2);
+        // Half the light is much more than half the number.
+        assert_eq!(checks, [188, 188, 188, 255]);
+    }
+
+    #[test]
+    fn a_picture_of_another_shape_stays_as_it_is() {
+        let odd = with_smaller_copies(picture(6, |_| [9; 4]));
+        assert_eq!(odd.texture_descriptor.mip_level_count, 1);
+        assert_eq!(odd.data.unwrap().len(), 36 * TEXEL);
+    }
+}

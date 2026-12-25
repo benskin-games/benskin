@@ -21,10 +21,10 @@ const ROAD_COLUMNS: u16 = 48;
 /// The road is this wide on each side of the middle, in metres.
 const ROAD: f32 = 6.0;
 /// Beside the road, the columns move apart: distances from the middle, in metres.
-const BESIDE: [f32; 4] = [8.0, 12.0, 19.0, STRIP];
+const BESIDE: [f32; 4] = [8.0, 11.5, 19.0, STRIP];
 /// The same where another street leaves: closer to each other, because the bike rides there. They
 /// hold the usual ones, so that two pieces meet.
-pub const WITH_A_STREET: [f32; 8] = [7.0, 8.0, 10.0, 12.0, 15.0, 19.0, 24.0, STRIP];
+pub const WITH_A_STREET: [f32; 8] = [7.0, 8.0, 10.0, 11.5, 15.0, 19.0, 24.0, STRIP];
 /// Cells on each side of a piece of another street: 50 cm each.
 pub const SIDE_CELLS: u16 = 40;
 
