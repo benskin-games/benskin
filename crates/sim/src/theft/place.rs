@@ -5,7 +5,9 @@
 
 use super::{Company, Spot};
 use crate::{
-    map::{AROUND_A_STOP, Area, BuildingKind, HALF_WIDTH, Lot, Map, Street},
+    map::{AROUND_A_STOP, Area, Building, BuildingKind, HALF_WIDTH, Lot, Map, Street},
+    night::Bed,
+    region::Region,
     shortcut::Shortcut,
 };
 
@@ -24,6 +26,11 @@ const ASIDE: [f32; 4] = [6.0, 7.0, 8.0, 9.0];
 /// From the crossroads to a stand, at least and at most.
 const ALONG: (u8, u8) = (9, 24);
 
+/// The driver parks this near to the house where he lives.
+const AT_HOME: f32 = 7.0;
+/// He does not live next to where he starts a new game.
+const LIVES_AWAY: f32 = 90.0;
+
 /// Where other moto-taxi drivers wait for clients. They look after a colleague's bike for free.
 #[derive(Debug, Clone, Copy, PartialEq)]
 pub struct Stand {
@@ -40,6 +47,7 @@ pub struct Places {
     open_by_day: Vec<Lot>,
     open_at_night: Vec<Lot>,
     always_open: Vec<Lot>,
+    home: Option<Lot>,
 }
 
 impl Places {
@@ -56,6 +64,24 @@ impl Places {
             open_by_day: open(&[BuildingKind::Shop, BuildingKind::Callbox, BuildingKind::Stall]),
             open_at_night: open(&[BuildingKind::Bar]),
             always_open: map.counters().map(|it| Area::around(it, (0.0, 0.0)).into()).collect(),
+            // The driver has one room, and the other towns are far from it.
+            home: home(&buildings).filter(|_| map.region == Region::LargeTown),
+        }
+    }
+
+    /// The house where the driver rents a room.
+    #[must_use]
+    pub fn home(&self) -> Option<Lot> {
+        self.home
+    }
+
+    /// Where the bike sleeps at this place of `map`, without a guard.
+    #[must_use]
+    pub fn bed(&self, map: &Map, at: (f32, f32)) -> Bed {
+        if self.home.is_some_and(|home| home.distance(at.0, at.1) < AT_HOME) {
+            Bed::Home
+        } else {
+            Bed::Street(self.spot(map, at, false))
         }
     }
 
@@ -79,6 +105,13 @@ impl Places {
         };
         Spot { lit: by_day || has_a_lamp(map, x, z), company }
     }
+}
+
+/// The nearest row of rooms to rent that is some way from the start.
+fn home(buildings: &[Building]) -> Option<Lot> {
+    let away = |lot: &Lot| lot.distance(0.0, 0.0);
+    let rooms = buildings.iter().filter(|it| it.kind == BuildingKind::Rooms).map(|it| it.area);
+    rooms.filter(|it| away(it) > LIVES_AWAY).min_by(|a, b| away(a).total_cmp(&away(b)))
 }
 
 fn has_a_lamp(map: &Map, x: f32, z: f32) -> bool {
@@ -160,6 +193,25 @@ mod tests {
     }
 
     #[test]
+    fn the_driver_lives_beside_a_road_some_way_from_the_start() {
+        for seed in 0..20 {
+            let map = Map::first(seed);
+            let places = Places::of(&map);
+            let home = places.home().expect("someone rents rooms in each town");
+            let (x, z) = home.middle();
+            let road = map
+                .streets
+                .iter()
+                .map(|street| street.nearest(x, z))
+                .min_by(|a, b| home.distance(a.0, a.1).total_cmp(&home.distance(b.0, b.1)))
+                .expect("there are roads");
+            assert!(home.distance(road.0, road.1) < 25.0, "a long way from the road");
+            assert_ne!(places.bed(&map, (0.0, 0.0)), Bed::Home);
+            assert_eq!(places.bed(&map, (x, z)), Bed::Home);
+        }
+    }
+
+    #[test]
     fn traders_see_a_bike_at_the_counters_day_and_night() {
         let map = Map::first(21);
         let places = Places::of(&map);
@@ -183,5 +235,12 @@ mod tests {
             .count();
         assert!(dangerous > 0);
         assert!(spots(true).all(|(at, by_day)| places.spot(&map, at, by_day).lit));
+    }
+
+    #[test]
+    fn the_driver_has_a_room_in_the_large_town_only() {
+        let has_a_home = |region| Places::of(&Map::of(region, 21)).home().is_some();
+        let homes: Vec<_> = Region::ALL.into_iter().filter(|&it| has_a_home(it)).collect();
+        assert_eq!(homes, [Region::LargeTown]);
     }
 }
