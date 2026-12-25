@@ -5,18 +5,20 @@ use fastrand::Rng;
 use super::{
     AROUND_A_STOP, Area, Building, BuildingKind, HALF_WIDTH, Lot, MAIN_SETBACK, Map, Object,
     ObjectKind, PASSAGE, PlaceKind, Street, StreetLamp, Vehicle, building::GOODS_SIZE, holds,
-    landmark, row::ON_THE_ROAD, street::apart,
+    landmark, street::apart,
 };
 use crate::{
     arena::Arena, clutter::WASHING_LINE, layout, relief::Relief, shortcut::Shortcut, signs,
     spots::ROOM, warnings, yards,
 };
 
+/// From the middle of a street to the middle of the goods that traders put on it.
+pub(crate) const GOODS: f32 = 3.6;
 /// Where else along the street a pole may stand when its own place is taken, in metres.
 const POLE_TRIES: [f32; 5] = [0.0, 5.0, -5.0, 10.0, -10.0];
 /// The way that stays free between the goods of a trader and a pole or a tree, in metres. A bike
 /// that slips behind the goods must be able to come out again.
-const BEHIND_GOODS: f32 = 3.0;
+pub(crate) const BEHIND_GOODS: f32 = 3.0;
 /// No pole of a street stands closer than this to a crossing.
 const POLE_FREE: f32 = 14.0;
 /// Nor does a painted sign stand closer than this to one.
@@ -292,13 +294,13 @@ impl Map {
     }
 
     /// Whether goods on the road leave the crossings and the main road free.
-    pub(super) fn is_open(&self, goods: &Lot, crossings: &[(f32, f32)]) -> bool {
+    pub(crate) fn is_open(&self, goods: &Lot, crossings: &[(f32, f32)]) -> bool {
         let near = goods.grown(8.0);
         crossings.iter().all(|at| !near.contains(at.0, at.1))
             && self.streets.iter().all(|street| {
                 // Where a lane bends, the goods beside one part leave the other part free.
                 let free =
-                    if street.main { MAIN_SETBACK } else { ON_THE_ROAD - GOODS_SIZE.1 / 2.0 - 0.1 };
+                    if street.main { MAIN_SETBACK } else { GOODS - GOODS_SIZE.1 / 2.0 - 0.1 };
                 !street.area(free).overlaps(goods)
             })
             && self.ground.iter().any(|ground| holds(ground, goods))

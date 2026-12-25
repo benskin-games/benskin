@@ -1,0 +1,136 @@
+//! The files of each look: their names, how they open, and what they hold.
+
+use std::collections::HashMap;
+
+use bevy::{
+    asset::RenderAssetUsages,
+    ecs::system::SystemParam,
+    gltf::{Gltf, GltfLoaderSettings},
+    prelude::*,
+};
+
+use super::{
+    Rolling,
+    copies::light_copy,
+    parts::{BEFORE, Models},
+};
+use crate::town_look::{Look, Part};
+
+/// The files of one look, on their way.
+pub(super) type Files = Vec<(&'static str, Handle<Gltf>)>;
+
+/// What the files of a look hold. Nothing of it is made yet.
+#[derive(Default)]
+pub(super) struct Raw {
+    /// The models that it is made of, each with the picture that holds its colours.
+    pub(super) models: HashMap<&'static str, (Mesh, Image)>,
+    pub(super) textured: Option<RawTextured>,
+}
+
+/// The whole model and the light copy of something with a texture, and what both look like.
+pub(super) struct RawTextured {
+    pub(super) whole: Mesh,
+    pub(super) light: Mesh,
+    pub(super) paint: StandardMaterial,
+    /// Its wheels and its lamps, when it has some.
+    pub(super) rolling: Option<Rolling<Mesh>>,
+}
+
+/// The files of the models that `look` is made of, without a texture of its own.
+fn painted(look: Look) -> impl Iterator<Item = &'static str> {
+    // The game grows a plant by itself.
+    let parts = if look.is_plant() { Vec::new() } else { look.parts() };
+    parts.into_iter().filter_map(|part| match part {
+        Part::Model(name, _) => Some(name),
+        Part::Plain(..) => None,
+    })
+}
+
+/// Starts to load the files of `look`.
+pub(super) fn open(look: Look, assets: &AssetServer) -> Files {
+    let open = |name, materials| {
+        // The graphics chip never needs these meshes: only what is made of them.
+        let file = assets
+            .load_builder()
+            .with_settings(move |settings: &mut GltfLoaderSettings| {
+                settings.load_meshes = RenderAssetUsages::MAIN_WORLD;
+                settings.load_materials = materials;
+            })
+            .load(format!("models/{name}.glb"));
+        (name, file)
+    };
+    let painted = painted(look).flat_map(|name| [Some(name), light_copy(name)]).flatten();
+    let painted = painted.map(|name| open(name, RenderAssetUsages::MAIN_WORLD));
+    let textured = look.textured().into_iter().flatten();
+    // `mipmaps.rs` reads these pictures.
+    let textured = textured.map(|name| open(name, RenderAssetUsages::default()));
+    painted.chain(textured).collect()
+}
+
+/// Whether each of these files is there, or never comes.
+pub(super) fn are_settled(files: &Files, assets: &AssetServer) -> bool {
+    files.iter().all(|(_, file)| {
+        let state = assets.recursive_dependency_load_state(file);
+        state.is_loaded() || state.is_failed()
+    })
+}
+
+/// Everything that a file brings.
+#[derive(SystemParam)]
+pub(super) struct Shelf<'w> {
+    models: Models<'w>,
+    images: Res<'w, Assets<Image>>,
+}
+
+impl Shelf<'_> {
+    /// Takes what `look` needs out of its files. What is missing is left out, and the log says so.
+    pub(super) fn read(&self, look: Look, files: &Files) -> Raw {
+        let file = |name: &str| files.iter().find(|it| it.0 == name).map(|it| &it.1);
+        let mut raw = Raw::default();
+        if let Some([whole, light]) = look.textured() {
+            raw.textured = file(whole).zip(file(light)).and_then(|it| self.textured(it.0, it.1));
+            if raw.textured.is_none() {
+                missing(whole);
+            }
+        }
+        for name in painted(look) {
+            if raw.models.contains_key(name) {
+                continue;
+            }
+            let Some((model, image)) = file(name).and_then(|file| self.painted(file)) else {
+                missing(name);
+                continue;
+            };
+            if let Some(light) = light_copy(name) {
+                // It has no texture of its own.
+                match file(light).and_then(|file| self.models.join(file, |_| true)) {
+                    Some(copy) => drop(raw.models.insert(light, (copy, image.clone()))),
+                    None => missing(light),
+                }
+            }
+            raw.models.insert(name, (model, image));
+        }
+        raw
+    }
+
+    /// The first mesh of a file and the picture with its colours.
+    fn painted(&self, file: &Handle<Gltf>) -> Option<(Mesh, Image)> {
+        let (mesh, material) = self.models.single(file)?;
+        Some((mesh.clone(), self.images.get(material.base_color_texture.as_ref()?)?.clone()))
+    }
+
+    fn textured(&self, whole: &Handle<Gltf>, light: &Handle<Gltf>) -> Option<RawTextured> {
+        Some(RawTextured {
+            whole: self.models.join(whole, |_| true)?,
+            light: self.models.join(light, |_| true)?,
+            paint: self.models.paint_of(whole)?,
+            rolling: self.models.rolling(whole, BEFORE[0]),
+        })
+    }
+}
+
+fn missing(name: &str) {
+    error!(
+        "cannot load models/{name}.glb: a plain box stands in for it. Install the game again, or restore the file from git."
+    );
+}

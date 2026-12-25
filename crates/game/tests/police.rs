@@ -10,6 +10,7 @@ use benskin::{
     ground::Shape,
     headlamp::HeadlampSwitch,
     parts::Damage,
+    play::groves::Trunks,
     police::{BESIDE, Check, Checked, PolicePlugin},
     purse::Purse,
     runaway::Prices,
@@ -245,6 +246,12 @@ fn way_beside_the_street() -> Option<f32> {
 #[test]
 fn a_driver_who_turned_off_early_meets_nobody() {
     let mut app = new_app(Some(Officer::Honest), Tariffs::shipped().unwrap());
+    // Trees stand behind the houses, and this driver does not steer around them.
+    app.add_systems(FixedUpdate, |mut commands: Commands, trunks: Query<Entity, With<Trunks>>| {
+        trunks.iter().for_each(|it| {
+            commands.entity(it).insert(ColliderDisabled);
+        });
+    });
     assert_eq!(meet(&mut app, way_beside_the_street().unwrap(), false), None);
     assert_eq!(cash(&app), CASH);
 }

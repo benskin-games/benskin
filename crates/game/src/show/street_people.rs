@@ -1,16 +1,21 @@
 //! The people who work beside the street: a seller behind each stall, a cook at each grill and a
 //! guard at each guarded villa after dark, the owner of the bike at the kiosk, and the mechanic.
 //!
+//! [`shoppers`] adds those who buy.
+//!
 //! Only the nearest ones are there: a street has more stalls than a phone can draw people.
 
 mod mechanic;
 mod seller;
+mod shoppers;
 
 pub(crate) use mechanic::WALKS as MECHANIC_WALKS;
 
 use std::{f32::consts::FRAC_PI_2, time::Duration};
 
-use benskin_sim::{map::BuildingKind, noise::Hearer, quality::Level};
+use benskin_sim::{
+    clutter::Clutter, map::BuildingKind, market::Pitch, noise::Hearer, quality::Level,
+};
 use bevy::{prelude::*, time::common_conditions::on_timer};
 
 use crate::{
@@ -22,7 +27,7 @@ use crate::{
     parts::Workshop,
     purse::Kiosk,
     quality::QualityChoice,
-    town::{Built, Edition},
+    town::{Beside, Built, Edition},
     town_look::Look,
     view::{BIKE_RED, CREAM, RIPE_PLANTAIN, UNIFORM},
     walking::{DrawnNear, Going, Model, SIT, StandIn, Standing, Variant},
@@ -145,6 +150,14 @@ impl Post {
         }
     }
 
+    /// She stands behind all that she spreads out in a street of traders.
+    fn behind_a_pitch(kind: Clutter) -> Option<Self> {
+        const FROM_THE_GOODS: f32 = 0.3;
+        let behind = |pitch: Pitch| -pitch.size().1 / 2.0 - FROM_THE_GOODS;
+        let Clutter::Market(pitch) = kind else { return None };
+        Some(Self::new(Worker::StallOwner, 0.0, behind(pitch)))
+    }
+
     /// The owner of the bike stands beside the kiosk and looks at the road, at its `-x`.
     fn beside_the_kiosk() -> Self {
         Self { turn: -FRAC_PI_2, ..Self::new(Worker::BikeOwner, -0.7, -1.7) }
@@ -186,6 +199,7 @@ impl Plugin for StreetPeoplePlugin {
                 ),
             )
             .add_systems(Update, seller::shout_at_the_pieces)
+            .add_plugins(shoppers::ShoppersPlugin)
             .add_systems(Update, mechanic::notice_the_repair.after(counter::serve))
             .add_systems(FixedUpdate, mechanic::mend);
     }
@@ -219,9 +233,9 @@ fn prepare(
 fn limits(level: Level) -> (usize, f32) {
     match level {
         Level::Least | Level::Light => (2, 24.0),
-        Level::Medium => (4, 60.0),
-        Level::Strong => (8, 90.0),
-        Level::Full => (12, 120.0),
+        Level::Medium => (14, 60.0),
+        Level::Strong => (24, 90.0),
+        Level::Full => (36, 120.0),
     }
 }
 
@@ -229,10 +243,11 @@ type Workplace = (
     Entity,
     &'static Transform,
     Option<(&'static Built, &'static Edition)>,
+    Option<&'static Beside>,
     Has<Kiosk>,
     Has<Workshop>,
 );
-type AnyWorkplace = Or<(With<Built>, With<Kiosk>, With<Workshop>)>;
+type AnyWorkplace = Or<(With<Built>, With<Beside>, With<Kiosk>, With<Workshop>)>;
 
 /// The nearest ones come, and those far away go. Someone whose hours are over stays until the player
 /// is far.
@@ -246,7 +261,7 @@ fn come_and_go(
     there: Query<(Entity, &AtWork, &GlobalTransform)>,
 ) {
     let (most, seen) = limits(tier.map_or(Level::Medium, |tier| tier.level()));
-    let eye = player.place().translation.xz();
+    let (eye, ahead) = (player.place().translation.xz(), player.ahead());
     let has_a_place = |work: &AtWork| places.contains(work.workplace);
     let body_at = |place: Entity, at: Vec3| {
         let mine = there.iter().find(|(_, work, _)| work.workplace == place);
@@ -260,9 +275,10 @@ fn come_and_go(
     };
     let mut near: Vec<_> = places
         .iter()
-        .filter_map(|(entity, place, built, is_kiosk, is_workshop)| {
+        .filter_map(|(entity, place, built, beside, is_kiosk, is_workshop)| {
             let post = match built {
                 Some((built, edition)) => Post::at(built.0, edition.0)?,
+                None if beside.is_some() => Post::behind_a_pitch(beside?.0)?,
                 None if is_kiosk => Post::beside_the_kiosk(),
                 None if is_workshop => Post::before_the_workshop(),
                 None => return None,
@@ -270,7 +286,7 @@ fn come_and_go(
             let at = place.transform_point(Vec3::new(post.at.x, 0.0, post.at.y));
             let body = body_at(entity, at);
             let bonus = if body.is_some() { STAYS_FOR } else { 0.0 };
-            let away = at.xz().distance(eye) - bonus;
+            let away = shoppers::rank(at.xz(), eye, ahead) - bonus;
             let works = body.is_some() || post.who.is_at_work(day.hour());
             (away < seen && works).then_some((away, entity, body, post, at, place))
         })

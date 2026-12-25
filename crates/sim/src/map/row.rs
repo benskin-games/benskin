@@ -4,7 +4,9 @@ use fastrand::Rng;
 
 use super::{
     AROUND_A_STOP, Area, Building, BuildingKind, Life, Lot, Map, PASSAGE, Street,
-    beside::NEAR_A_STREET, building::GOODS_SIZE, holds,
+    beside::{GOODS, NEAR_A_STREET},
+    building::GOODS_SIZE,
+    holds,
 };
 
 /// Where nothing fits, the next lot along a street is tried this much further.
@@ -14,8 +16,6 @@ const NEXT_TRY: f32 = 1.0;
 const DOORSTEP: f32 = 0.15;
 /// How far past the end of a street the middle of its last building may be, in metres.
 const PAST_THE_END: f32 = 6.5;
-/// From the middle of a street to the middle of the goods that traders put on it.
-pub(super) const ON_THE_ROAD: f32 = 3.6;
 /// Between two houses that stand against each other, at least and at most, in metres. Nobody gets
 /// in there: any more would catch a bike, unless it is a whole [`PASSAGE`].
 pub(super) const AGAINST: (f32, f32) = (0.3, 0.6);
@@ -99,7 +99,7 @@ impl Map {
                 );
             }
             if has_goods {
-                let from = ON_THE_ROAD - GOODS_SIZE.1 / 2.0;
+                let from = GOODS - GOODS_SIZE.1 / 2.0;
                 let goods = street.building(BuildingKind::Goods, side, middle, from, variant);
                 if self.is_open(&goods.area, crossings)
                     && buildings.iter().all(|it| !it.area.overlaps(goods.area.grown(1.5)))

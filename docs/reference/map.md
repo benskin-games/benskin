@@ -74,10 +74,10 @@ leads into the court.
 | Old mosque | `OldMosque` | Nothing. It stands where the lanes start |
 | Two homes under one roof | `PassageHouse` | Ride through the passage, 2.2 m wide |
 
-The streets have the life `Life::Crafts`. Its houses are the closest of the
-town. They start 7.2 m from the middle of the lane, and elsewhere 8 m. Some craftsmen put goods on the
-road. `crates/game/src/town/quarter.rs`
-says what is solid. `show/mosque_look.rs` names the models and says from how far each one shows.
+The streets have the life `Life::Crafts`. Its houses are the closest of the town. They
+start 7.2 m from the middle of the lane, and elsewhere 8 m. Some craftsmen put goods on the road.
+`crates/game/src/town/solids/plans/mosque.rs` says what is solid. `show/mosque_look.rs` names the models
+and says from how far each one shows.
 
 `just demo place mosque` starts in front of the mosque, and `just demo place tailors` in the lanes.
 
@@ -140,7 +140,9 @@ beside landmarks too. It leaves the shortcuts and the stadium free, and 2.5 m ar
 | Tables and chairs, or goods | On the ground of a bar or a shop, right in front of it |
 | Booths that sell phone credit | Between the houses and the shops of the main street, the axis and the streets of the traders |
 | Market stands | Beside the streets of the traders, not on the road |
-| Goods of traders | On the road of the market street and the traders' lane, and here and there in the quarter of the mosque |
+| Goods of traders | On the road of every street of traders, on both sides, and here and there in the quarter of the mosque |
+| Pitches: vegetables, fruit, roots, fish, pots, food, sacks, plantains or tomatoes | On every street of traders, from the medium level up. They fill the road between those goods, and the ground where no house stands. After 13 metres at most, a way of 3 metres stays free. The rule is in `crates/sim/src/market.rs` |
+| People who shop | In front of the goods and the pitches. Each has a part of the front to themselves. Fewer come after 19:30, and very few after 21:30. The rule is in `crates/sim/src/market_day.rs` |
 | Power poles | On the right side of each street but the heavy axis and the housing estate, about every 38 metres, at least 3 metres from the goods of a trader |
 | Broken lamps | Opposite some poles, where traders sell |
 | Taxis, cars, hatchbacks, station wagons, pickups, minibuses, tricycles, trucks, dump trucks, tankers | Beside the roads, never on them, and never within 14 metres of a crossing. Most stand on the heavy axis. None stands in the streets of the traders, where the goods leave no room |
@@ -290,6 +292,38 @@ little beside shops, more beside houses, most on the quiet street and on the roa
 
 The ground shows it as green patches, up to the horizon. `crates/game/src/show/weeds.rs` grows tufts on
 them and small stones beside the roads, around the camera only. [Quality](quality.md) says how far.
+
+## Groves
+
+`crates/sim/src/grove.rs` fills the ground that nobody uses with trees, bushes and banana plants. There
+are about 38,000 trees in the large town, so no list holds them. Each part of the map finds its own from
+the seed, in squares of 5 metres. A `Village` has none, because it can stand in a forest of its own.
+
+| Where | How many |
+|---|---|
+| Up to 13 metres from the edge of the ground | Nearly every square has a tree. They hide the edge |
+| Beside an open road, a quiet street or in the lowland | Many, with clearings between them |
+| Behind the houses | Groves, and more plants that people eat |
+| Beside shops, stations and wide avenues | Few |
+
+These places stay free:
+
+- Every street, with room for the poles and the cables beside it.
+- The way of a shortcut, and 14 metres in front of each door.
+- 22 metres around the middle of a market or a bus station, and 12 metres around the kiosk and the
+  workshop.
+- The stadium. To keep another open place free, such as a lawn, add its ground to `free` in
+  `Groves::of`.
+
+A tree keeps so far from walls, vehicles and cables that no leaf touches them. A new building or street
+needs no change here: the trees leave its ground by themselves.
+
+High grass, up to 1.5 metres, covers the rest: every gap between two houses, and the ground behind them.
+It leaves the same places free, and the first 7 metres from the middle of a street. More buildings mean
+less grass, without any change here.
+
+A trunk stops a bike. `crates/game/src/play/groves.rs` makes the trunks solid up to 25 metres from the
+player. A bush, a banana plant and grass stop nobody.
 
 ## Street lamps
 

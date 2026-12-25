@@ -2,8 +2,6 @@
 //! power poles and the holes of the roads. Only what is around the driver exists. `town_view.rs` shows it.
 
 mod arena;
-mod quarter;
-mod veranda;
 
 use avian3d::prelude::*;
 use benskin_sim::{
@@ -29,25 +27,20 @@ use crate::{
     weather::{self, DaysBefore, Water, Wetness},
 };
 
+pub(crate) mod solids;
+
 /// How far from the bike something exists, in metres. A house is then 7 pixels high on a phone.
 const HERE: Band = Band { enter: 400.0, leave: 440.0 };
-/// How far holes exist, in metres. The water of a puddle comes with it: the best level shows the dip under it
-/// from 200 metres.
+/// How far holes exist, with the water of a puddle: the best level shows the dip under it from 200 metres.
 const HOLES_HERE: Band = Band { enter: 220.0, leave: 250.0 };
-/// How far trees, poles and goods exist: they are smaller than a house.
-const SMALL_HERE: Band = Band { enter: 220.0, leave: 250.0 };
+/// How far trees, poles and goods exist: they are smaller than a house. Like all below, that is farther
+/// than anybody sees them (`Look::last_seen`), or they would appear in front of the player.
+const SMALL_HERE: Band = Band { enter: 260.0, leave: 290.0 };
 /// How far what people keep beside their houses exists.
-const KEPT_HERE: Band = Band { enter: 90.0, leave: 100.0 };
+const KEPT_HERE: Band = Band { enter: 140.0, leave: 155.0 };
 /// How deep the solid part of a building goes into the ground, which goes up and down by less than
 /// that.
 const FOOT: f32 = 0.5;
-/// What is solid at the gate of the bus station: the middle and the width of its left pillar, and of
-/// its right one together with the booth and the mast.
-const GATE: [(f32, f32); 2] = [(-7.1, 1.4), (4.2, 5.6)];
-/// The two sides of the gate tower of a market: how far their middles are from that of the tower, and
-/// the width and the depth of each. Its roof is wider.
-const MARKET_GATE: [f32; 2] = [-2.6, 2.6];
-const MARKET_TOWER: Vec2 = Vec2::new(1.8, 4.8);
 /// The most things that appear in one step, the nearest first, so that no frame is late.
 const AT_ONCE: usize = 8;
 
@@ -90,8 +83,8 @@ impl Thing {
     fn band(&self) -> Band {
         match self {
             Self::Hole(_) => HOLES_HERE,
-            Self::Kept(_) => KEPT_HERE,
-            Self::Object(_) | Self::Pole(..) | Self::Vehicle(_) => SMALL_HERE,
+            Self::Kept(it) if !it.kind.gives_way() => KEPT_HERE,
+            Self::Kept(_) | Self::Object(_) | Self::Pole(..) | Self::Vehicle(_) => SMALL_HERE,
             Self::Building(it) if it.height < 2.0 => SMALL_HERE,
             Self::Building(_) | Self::Lamp(_) => HERE,
         }
@@ -240,30 +233,6 @@ fn spawn(
     match thing {
         Thing::Building(it) => {
             let Building { kind, height, variant, .. } = it;
-            let (width, depth, _) = kind.size();
-            let solid = |x: f32, width: f32| {
-                let middle = Vec3::new(x, (height - FOOT) / 2.0, 0.0);
-                (middle, Quat::IDENTITY, Collider::cuboid(width, height + FOOT, depth))
-            };
-            // The way through the gate stays free.
-            let solids = match kind {
-                BuildingKind::Veranda => veranda::solids(),
-                BuildingKind::StadiumGate => arena::gate(),
-                BuildingKind::Goal => arena::goal(),
-                BuildingKind::Floodlight => arena::mast(),
-                BuildingKind::MosqueGate => quarter::mosque_gate(),
-                BuildingKind::MosqueWash => quarter::mosque_wash(),
-                BuildingKind::PassageHouse => quarter::passage_house(),
-                BuildingKind::StationGate => GATE.map(|(x, width)| solid(x, width)).to_vec(),
-                BuildingKind::MarketGate => MARKET_GATE
-                    .map(|x| {
-                        let middle = Vec3::new(x, (height - FOOT) / 2.0, 0.0);
-                        let size = Vec3::new(MARKET_TOWER.x, height + FOOT, MARKET_TOWER.y);
-                        (middle, Quat::IDENTITY, Collider::cuboid(size.x, size.y, size.z))
-                    })
-                    .to_vec(),
-                _ => vec![solid(0.0, width)],
-            };
             // The stalls, tables and goods of the traders give way. A shop does not.
             let is_wood = gives_way(*kind);
             let obstacle = if is_wood { Obstacle::Wood } else { Obstacle::Wall };
@@ -278,7 +247,7 @@ fn spawn(
                 Edition(*variant),
                 Streamed,
                 RigidBody::Static,
-                Collider::compound(solids),
+                Collider::compound(solids::of(*kind, *variant, *height)),
                 standing::building(it, shape),
             ));
             building.id()
@@ -343,6 +312,10 @@ fn spawn(
             let (width, depth, height) = kind.size();
             let place = standing::low(area, *towards, shape);
             let mut kept = commands.spawn((Name::new("Clutter"), Beside(*kind), Streamed, place));
+            if kind.gives_way() {
+                // For `wares`. The physics asks for it as soon as the collider is there.
+                kept.insert(CollisionEventsEnabled);
+            }
             if kind.is_solid() {
                 let solid = Collider::cuboid(width, height + FOOT, depth);
                 let middle = Vec3::Y * (height - FOOT) / 2.0;

@@ -16,11 +16,11 @@ const SWEPT: (f32, f32) = (0.6, 2.4);
 /// The same around the kiosk and the workshop, from their middle.
 const VISITED: (f32, f32) = (6.0, 9.0);
 /// How far from its middle a street changes what grows.
-const STREET_REACHES: (f32, f32) = (9.0, 26.0);
+const STREET_REACHES: (f32, f32) = (8.0, 15.0);
 /// Size of the patches of grass, and of the smaller ones in them.
 const PATCHES: [(f32, f32); 2] = [(9.0, 0.7), (3.1, 0.3)];
 /// How often grass grows behind the houses, from 0 to 1.
-const YARDS: f32 = 0.6;
+const YARDS: f32 = 0.9;
 /// From bare ground to the thickest grass, on the scale of the patches.
 const THICKENS_OVER: f32 = 0.45;
 
