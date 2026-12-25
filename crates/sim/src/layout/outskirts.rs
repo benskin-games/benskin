@@ -5,7 +5,7 @@
 
 use fastrand::Rng;
 
-use super::{Point, lane, minus, winding};
+use super::{Point, lane, minus, paved, winding};
 use crate::{
     map::{Area, Layout, Life, Place, PlaceKind, Street, Zone},
     soil::Soil,
@@ -129,8 +129,8 @@ fn station() -> Vec<Vec<Street>> {
 
 /// Smooth streets between villas.
 fn estate() -> Vec<Vec<Street>> {
-    let across = |z| lane(&[(600.0, z), (920.0, z)], 0.75, Life::Estate);
-    let along = |x| lane(&[(x, -390.0), (x, -630.0)], 0.75, Life::Estate);
+    let across = |z| paved(lane(&[(600.0, z), (920.0, z)], 0.75, Life::Estate));
+    let along = |x| paved(lane(&[(x, -390.0), (x, -630.0)], 0.75, Life::Estate));
     vec![
         lane(&[(760.0, -340.0), (760.0, -680.0)], 0.95, Life::Estate),
         across(-390.0),
