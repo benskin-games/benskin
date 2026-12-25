@@ -1,6 +1,8 @@
 //! The main street of the first neighbourhood: potholes, puddles and goats that a
 //! person placed. The rest of the map comes from `benskin_sim::map`.
 
+use std::sync::OnceLock;
+
 use benskin_sim::{
     hazard::Source,
     map::{Area, Map, Pit, STRIP},
@@ -101,10 +103,11 @@ fn puddles() -> impl Iterator<Item = (f32, f32, Source)> {
     lasting.into_iter().chain(rain)
 }
 
-/// The map that the game plays on.
+/// The map that the game plays on. It takes long to make, so it is made once.
 #[must_use]
 pub fn map() -> Map {
-    Map::first(SEED)
+    static MAP: OnceLock<Map> = OnceLock::new();
+    MAP.get_or_init(|| Map::first(SEED)).clone()
 }
 
 /// The holes that the map digs. The main street already has its own.
@@ -118,10 +121,11 @@ pub fn pits(map: &Map) -> Vec<Pit> {
     map.pits(&taken)
 }
 
-/// The uneven ground of the large town.
+/// The uneven ground of the large town. It is made once too.
 #[must_use]
 pub fn relief() -> Relief {
-    relief_of(&map())
+    static RELIEF: OnceLock<Relief> = OnceLock::new();
+    RELIEF.get_or_init(|| relief_of(&map())).clone()
 }
 
 /// Whether a person placed the holes, the puddles and the goats of its main street.
