@@ -6,6 +6,7 @@ use bevy::prelude::*;
 use crate::{
     client::Passenger,
     crossing_view::{Block, EARTH, Looks, RED, built},
+    lamps::fire,
     pedestrians::Pedestrian,
     view::{CREAM, RIPE_PLANTAIN},
     walking::{DrawnNear, Going, Model, StandIn, Variant},
@@ -20,6 +21,8 @@ const RAG_EVERY: f32 = 0.55;
 const RAGS: [Color; 3] = [RED, CREAM, RIPE_PLANTAIN];
 /// The pot stands on the stones of its fire, this high, in metres.
 const ON_THE_STONES: f32 = 0.17;
+/// The flames are this high above the ground, in metres.
+const FLAMES: f32 = 0.12;
 
 /// Shows who and what is in the yards.
 pub struct YardsViewPlugin;
@@ -118,7 +121,9 @@ fn cook(
             model("prop-cooking-pot"),
             Transform::from_xyz(0.0, ON_THE_STONES, 0.0),
         ));
-        commands.spawn((Name::new("Cooking fire"), Fire(pot), model("prop-cooking-fire"), *place));
+        commands
+            .spawn((Name::new("Cooking fire"), Fire(pot), model("prop-cooking-fire"), *place))
+            .with_child(fire(Vec3::Y * FLAMES, true));
     }
 }
 
