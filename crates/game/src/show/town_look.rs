@@ -93,6 +93,9 @@ impl Look {
             (BuildingKind::TradingHouse, _) => &[(0.0, 3.8)],
             // Through the open gate, past the heap of scrap, into the hut at the back.
             (BuildingKind::Scrapyard, _) => &[(-0.9, 4.7), (-3.3, 5.3), (-3.3, 6.8)],
+            (BuildingKind::TownHall, _) => &[(0.0, 4.2)],
+            // The middle one of its three ways in.
+            (BuildingKind::CoveredMarket, _) => &[(-1.72, 3.2)],
             (
                 BuildingKind::Shop
                 | BuildingKind::Callbox
@@ -110,7 +113,13 @@ impl Look {
                 | BuildingKind::MarketHall
                 | BuildingKind::StationGate
                 | BuildingKind::WaterTower
-                | BuildingKind::ChiefHall,
+                | BuildingKind::ChiefHall
+                | BuildingKind::RailwayStation
+                | BuildingKind::GoodsShed
+                | BuildingKind::MarketGate
+                | BuildingKind::LeleMonument
+                | BuildingKind::ParadeStand
+                | BuildingKind::OldWagon,
                 _,
             ) => &[],
         }

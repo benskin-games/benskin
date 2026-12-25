@@ -35,7 +35,15 @@ const SIDES: u8 = 10;
 
 /// The models that have a light copy, with the file of that copy. It shows the texture of the whole
 /// model.
-const LIGHT_COPIES: [(&str, &str); 33] = [
+const LIGHT_COPIES: [(&str, &str); 41] = [
+    ("building-covered-market", "building-covered-market-light"),
+    ("building-goods-shed", "building-goods-shed-light"),
+    ("building-lele-monument", "building-lele-monument-light"),
+    ("building-market-gate", "building-market-gate-light"),
+    ("building-old-wagon", "building-old-wagon-light"),
+    ("building-parade-stand", "building-parade-stand-light"),
+    ("building-station", "building-station-light"),
+    ("building-town-hall", "building-town-hall-light"),
     ("prop-basket-peppers", "prop-basket-peppers-light"),
     ("prop-basket-tomatoes", "prop-basket-tomatoes-light"),
     ("prop-crate-mangoes", "prop-crate-mangoes-light"),
