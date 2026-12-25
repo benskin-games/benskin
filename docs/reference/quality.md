@@ -45,8 +45,9 @@ Every level shows a soft glow around each lamp, each bulb and each cooking fire,
 nothing. The headlamp of the player always comes first among the lamps that light the road.
 
 Every level shows the same water: muddy puddles, water in the ruts of a wet street, and rings of rain.
-Wheels, feet and hooves push it, and their waves run out and meet each other. At a shore
-they turn back, so a wave only reaches another puddle through water. The rules of the weather
+The wheels of bikes and cars, hooves and the feet of everyone who walks push it, and their waves run out and meet each other. At a
+shore they turn back, so a wave only reaches another puddle through water. Before the rain and in its first
+half minute, gusts of wind run over the water and wrinkle it. The rules of the weather
 are the same on all of them.
 
 | Level | Moving water around the player | What the water mirrors |
@@ -105,9 +106,18 @@ shows only the nearest of them:
 | Level | People at work at once | Up to |
 |---|---|---|
 | Least and Light | 2 | 24 m |
-| Medium | 4 | 60 m |
-| Strong | 8 | 90 m |
-| Full | 12 | 120 m |
+| Medium | 14 | 60 m |
+| Strong | 24 | 90 m |
+| Full | 36 | 120 m |
+
+At the goods of the markets, people shop. Of these too, each level shows only the nearest:
+
+| Level | People who shop at once | Up to |
+|---|---|---|
+| Least and Light | 2 | 20 m |
+| Medium | 14 | 50 m |
+| Strong | 28 | 80 m |
+| Full | 44 | 110 m |
 
 Each building, tree and pole has three looks: its whole model, its main parts, and its largest parts.
 The level says from how far each one shows:
@@ -129,11 +139,14 @@ whole model:
 
 | Level | Whole food | Light copy of the food | A plain body with a heap |
 |---|---|---|---|
-| Least | Never | up to 8 m | farther |
-| Light | Never | up to 9 m | farther |
+| Least | Never | up to 7.5 m | farther |
+| Light | Never | up to 8 m | farther |
 | Medium | up to 12 m | up to 25 m | farther |
 | Strong | up to 20 m | up to 40 m | farther |
 | Full | up to 30 m | up to 60 m | farther |
+
+In the pitches of a market, which stand side by side, the whole food shows up to 6 m on Medium, 12 m on
+Strong and 20 m on Full. On Medium, its light copy shows up to 15 m there.
 
 People, animals and the bikes of other riders also have a light copy. Least and Light always show it.
 Medium shows it more than 20 m from the camera, and Strong and Full never do.

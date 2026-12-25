@@ -35,7 +35,7 @@ impl Food {
     /// From how far it shows, and up to how far.
     fn range(self, look: Look, level: Level) -> VisibilityRange {
         let far = look.reach(level).whole;
-        let near = Look::whole_food(level).min(far);
+        let near = look.whole_food(level).min(far);
         if self.0 == 0 {
             VisibilityRange::abrupt(0.0, near)
         } else {

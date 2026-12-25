@@ -9,7 +9,7 @@ import bevy_pbr::render::{
     pbr_functions::{apply_pbr_lighting, main_pass_post_lighting_processing},
 };
 import benskin::show::street_water::{
-    glitter, mirror_fits, mirror_place, mirrors, noise, overcast, ring, sky_in, stirred, street_in, waves_reach,
+    blown, glitter, mirror_fits, mirror_place, mirrors, noise, overcast, ring, sky_in, stirred, street_in, waves_reach,
 };
 
 struct Surface {
@@ -111,6 +111,9 @@ fn fragment(in: VertexOutput, @builtin(front_facing) is_front: bool) -> Fragment
     var tip = vec2(0.0);
     if near > 0.0 {
         tip = waves(place, globals.time) * (0.045 + 0.05 * surface.wind);
+        if surface.wind > 0.0 {
+            tip += blown(place, globals.time, surface.wind, surface.fine);
+        }
         if surface.rain > 0.0 {
             var rings = ring(place, globals.time) + ring(place.yx + 17.3, globals.time * 1.13).yx;
             if surface.fine > 0.5 {

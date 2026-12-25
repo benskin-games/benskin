@@ -17,6 +17,9 @@ pub(super) const UNITS: &[Unit] = &[
         scene.start = named(PlaceKind::Crossroads);
     }),
     unit("market", "The market", |_, scene| scene.start = named(PlaceKind::Market)),
+    unit("traders", "The street of the traders", |_, scene| {
+        scene.start = before(Vec2::new(-60.0, 90.0));
+    }),
     unit("bus-station", "The buses from other towns", |_, scene| {
         scene.start = named(PlaceKind::BusStation);
     }),
@@ -34,6 +37,11 @@ pub(super) const UNITS: &[Unit] = &[
 pub(super) struct Start {
     pub(super) at: Vec2,
     pub(super) towards: Vec2,
+}
+
+impl Start {
+    /// In front of the first puddle that never dries out, at `z = -48`.
+    pub(super) const PUDDLE: Self = Self { at: Vec2::new(1.0, -40.0), towards: Vec2::NEG_Y };
 }
 
 impl Default for Start {
