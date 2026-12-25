@@ -17,6 +17,7 @@ use super::{
     built::{BuiltThing, boxed, built_things},
     copies::{Copy, light_copy, soup_of, stand_ins_of},
     far::{Region, far_range, middle_of},
+    mipmaps::Shrinking,
 };
 use crate::{
     finish::{Finished, ROUND, TownPaint},
@@ -108,7 +109,8 @@ pub(super) fn load(mut commands: Commands, assets: Res<AssetServer>) {
     let painted = names.flat_map(|name| [Some(name), light_copy(name)]).flatten();
     let painted = painted.map(|name| open(name, RenderAssetUsages::MAIN_WORLD));
     let textured = Look::all().filter_map(Look::textured).flatten();
-    let textured = textured.map(|name| open(name, RenderAssetUsages::RENDER_WORLD));
+    // `mipmaps.rs` reads these pictures.
+    let textured = textured.map(|name| open(name, RenderAssetUsages::default()));
     let files = painted.chain(textured);
     commands.insert_resource(Files(files.collect()));
 }
@@ -331,6 +333,7 @@ pub(super) fn make(
     mut making: ResMut<Making>,
     mut meshes: ResMut<Assets<Mesh>>,
     mut materials: ResMut<Assets<StandardMaterial>>,
+    mut shrinking: ResMut<Shrinking>,
     paint: Res<TownPaint>,
     choice: Option<Res<QualityChoice>>,
 ) {
@@ -355,17 +358,28 @@ pub(super) fn make(
         ));
     }
     let looks = looks.into_iter();
-    let textured = textures.into_iter().map(|(look, texture)| {
-        let base_color_texture = Some(texture);
-        let paint = StandardMaterial { base_color_texture, perceptual_roughness: 1.0, ..default() };
-        (look, materials.add(paint))
-    });
+    // Looks that wear the same picture share one material.
+    let mut papers: HashMap<Handle<Image>, Handle<StandardMaterial>> = HashMap::new();
+    let textured: HashMap<_, _> = textures
+        .into_iter()
+        .map(|(look, texture)| {
+            let paper = papers.entry(texture).or_insert_with_key(|texture| {
+                shrinking.add(texture.clone());
+                materials.add(StandardMaterial {
+                    base_color_texture: Some(texture.clone()),
+                    perceptual_roughness: 1.0,
+                    ..default()
+                })
+            });
+            (look, paper.clone())
+        })
+        .collect();
     let rolling = rolling.into_iter().map(|(look, Rolling { frame, wheel, at })| {
         (look, Rolling { frame: meshes.add(frame), wheel: meshes.add(wheel), at })
     });
     commands.insert_resource(Looks {
         rolling: rolling.collect(),
-        textured: textured.collect(),
+        textured,
         meshes: looks.map(|(look, details)| (look, details.map(|it| meshes.add(it)))).collect(),
         patches: patches.into_iter().map(|(look, mesh)| (look, meshes.add(mesh))).collect(),
         paint,
