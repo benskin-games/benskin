@@ -65,7 +65,7 @@ struct Scene {
     night: f32,
     market: f32,
     rain: f32,
-    /// Rain that the player can see coming.
+    /// The wind before a rain and in its first minute.
     gusts: f32,
 }
 
@@ -84,7 +84,7 @@ impl Scene {
             night: ((hour - EVENING.0) / (EVENING.1 - EVENING.0)).clamp(0.0, 1.0),
             market,
             rain: is_rain(Some(day.weather())),
-            gusts: is_rain(day.coming()),
+            gusts: day.wind(),
         }
     }
 

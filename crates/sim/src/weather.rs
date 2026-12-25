@@ -4,10 +4,23 @@ use fastrand::Rng;
 
 use crate::tariffs::Durations;
 
-/// The shortest spell of weather, in seconds.
-const MIN_SPELL: u32 = 300;
-/// The longest spell of weather, in seconds.
-const MAX_SPELL: u32 = 600;
+/// The shortest and the longest rain, in seconds. An hour of the day lasts 120 s. Over Yaoundé, half of
+/// all rain ends within an hour and three quarters within two: 2022 to 2025 in the ERA5 archive.
+const RAIN_SPELL: (u32, u32) = (90, 240);
+/// The shortest and the longest spell without rain, in seconds.
+const OPEN_SPELL: (u32, u32) = (120, 360);
+/// The shortest spell of all.
+#[cfg(test)]
+const SHORTEST: u32 = RAIN_SPELL.0;
+/// How often rain follows a spell without rain, at each share of the day: it rains most in the middle
+/// of the afternoon, and seldom in the evening.
+const RAIN_CHANCE: [(f32, f32); 4] = [(0.0, 0.3), (0.3, 0.45), (0.55, 0.75), (1.0, 0.25)];
+/// How often a spell without rain has a strong sun.
+const SUN_CHANCE: f32 = 0.4;
+/// Share of the day after which no sun is strong: 18:15, on a day from 7:00 to 22:00.
+const SUNSET: f32 = 0.75;
+/// How long the first gusts of a rain last, in seconds. Before it, the wind blows during the warning.
+const GUSTS: f32 = 35.0;
 /// How far ahead the next weather is announced, in seconds.
 const WARNING: u32 = 45;
 
@@ -93,20 +106,26 @@ pub struct Sky {
     length: Option<u32>,
 }
 
-fn draw_weather(rng: &mut Rng, previous: Option<Weather>) -> Weather {
-    loop {
-        let weather = match rng.u8(0..4) {
-            0 | 1 => Weather::Dry,
-            2 => Weather::StrongSun,
-            _ => Weather::Rain,
-        };
-        let allowed = match previous {
-            Some(last) => weather != last,
-            None => weather != Weather::Rain,
-        };
-        if allowed {
-            return weather;
-        }
+/// How often rain comes at this share of the day, in a straight line between two shares.
+fn rain_chance(share: f32) -> f32 {
+    let after = RAIN_CHANCE.iter().position(|(at, _)| *at > share).unwrap_or(RAIN_CHANCE.len() - 1);
+    let ((from, less), (to, more)) = (RAIN_CHANCE[after.max(1) - 1], RAIN_CHANCE[after.max(1)]);
+    less + (more - less) * ((share - from) / (to - from)).clamp(0.0, 1.0)
+}
+
+/// The weather that follows `previous` at this share of the day.
+fn draw_weather(rng: &mut Rng, previous: Option<Weather>, share: f32) -> Weather {
+    let [rains, shines] = [rng.f32() < rain_chance(share), rng.f32() < SUN_CHANCE];
+    match previous {
+        // No day starts in the rain.
+        None if shines => Weather::StrongSun,
+        None => Weather::Dry,
+        // After the rain, the sky is often bright at once.
+        Some(Weather::Rain) if shines && share < SUNSET => Weather::StrongSun,
+        Some(Weather::Rain) => Weather::Dry,
+        Some(_) if rains => Weather::Rain,
+        Some(Weather::Dry) if share < SUNSET => Weather::StrongSun,
+        Some(Weather::Dry | Weather::StrongSun) => Weather::Dry,
     }
 }
 
@@ -119,13 +138,17 @@ impl Sky {
         let mut start = 0;
         let mut previous = None;
         loop {
-            let weather = draw_weather(&mut rng, previous);
-            spells.push(Spell { start, weather });
+            let weather = draw_weather(&mut rng, previous, start as f32 / day.max(1) as f32);
+            if previous != Some(weather) {
+                spells.push(Spell { start, weather });
+            }
             previous = Some(weather);
             if start >= day {
                 break;
             }
-            let next = start.saturating_add(rng.u32(MIN_SPELL..=MAX_SPELL));
+            let (shortest, longest) =
+                if weather == Weather::Rain { RAIN_SPELL } else { OPEN_SPELL };
+            let next = start.saturating_add(rng.u32(shortest..=longest));
             if next >= day {
                 break;
             }
@@ -161,6 +184,24 @@ impl Sky {
         Some((next.start, next.weather))
     }
 
+    /// How strongly the wind blows, from 0 to 1. A storm announces itself with wind, and its first
+    /// minute of rain comes with gusts.
+    #[must_use]
+    pub fn wind(&self, second: u32) -> f32 {
+        if self.coming(second) == Some(Weather::Rain) {
+            return 1.0;
+        }
+        let now = self.spells.iter().rev().find(|spell| spell.start <= second);
+        match now {
+            // Under a sky that never changes, the rain has no beginning.
+            Some(spell) if spell.weather == Weather::Rain && self.length.is_some() => {
+                let since = (second - spell.start) as f32;
+                0.2 + 0.8 * (1.0 - since / GUSTS).max(0.0)
+            }
+            _ => 0.0,
+        }
+    }
+
     /// The next weather when it starts within the warning, else nothing.
     #[must_use]
     pub fn coming(&self, second: u32) -> Option<Weather> {
@@ -191,20 +232,82 @@ mod tests {
         assert_eq!(Sky::of_day(0, 0).spells.len(), 1);
     }
 
+    /// The weather of each whole spell of many days, and its length.
+    fn whole_spells() -> Vec<(Weather, u32)> {
+        let of = |sky: Sky| {
+            let pairs: Vec<_> =
+                sky.spells.windows(2).map(|it| (it[0].clone(), it[1].start)).collect();
+            pairs.into_iter().map(|(spell, end)| (spell.weather, end - spell.start))
+        };
+        skies().flat_map(of).collect()
+    }
+
     #[test]
-    fn spells_last_between_five_and_ten_minutes_and_change_weather() {
+    fn every_spell_brings_another_weather_and_outlasts_the_warning() {
         for sky in skies() {
-            assert!(!sky.spells.is_empty());
             assert_eq!(sky.spells[0].start, 0);
-            for (index, pair) in sky.spells.windows(2).enumerate() {
-                let length = pair[1].start - pair[0].start;
-                assert!(
-                    (MIN_SPELL..=MAX_SPELL).contains(&length),
-                    "spell {index} lasts {length} seconds"
-                );
-                assert_ne!(pair[0].weather, pair[1].weather);
+            assert!(sky.spells.windows(2).all(|pair| pair[0].weather != pair[1].weather));
+        }
+        assert!(whole_spells().iter().all(|(_, length)| *length >= SHORTEST));
+        assert!(SHORTEST > WARNING);
+    }
+
+    #[test]
+    fn three_rains_out_of_four_end_within_two_hours_as_over_yaounde() {
+        let rains: Vec<_> =
+            whole_spells().into_iter().filter(|(weather, _)| *weather == Weather::Rain).collect();
+        let short = rains.iter().filter(|(_, length)| *length <= 200).count();
+        let share = short as f32 / rains.len() as f32;
+        assert!((0.65..0.85).contains(&share), "{share}");
+    }
+
+    #[test]
+    fn a_day_changes_its_weather_often_and_has_rain_for_a_quarter_of_it() {
+        let changes: usize = skies().map(|sky| sky.spells.len() - 1).sum();
+        let a_day = changes as f32 / SEEDS as f32;
+        assert!((5.5..9.0).contains(&a_day), "{a_day} changes a day");
+        let share = |weather| {
+            let seconds = skies()
+                .map(|sky| (0..DAY).filter(|second| sky.at(*second) == weather).count())
+                .sum::<usize>();
+            seconds as f32 / (SEEDS as f32 * DAY as f32)
+        };
+        let [dry, sun, rain] = [Weather::Dry, Weather::StrongSun, Weather::Rain].map(share);
+        assert!((rain - 0.25).abs() < 0.03 && (sun - 0.3).abs() < 0.05, "{dry} {sun} {rain}");
+    }
+
+    #[test]
+    fn it_rains_more_in_the_afternoon_than_in_the_evening() {
+        let rains = |hours: std::ops::Range<u32>| {
+            skies()
+                .flat_map(|sky| hours.clone().map(move |second| sky.at(second)))
+                .filter(|weather| *weather == Weather::Rain)
+                .count()
+        };
+        // From 14:00 to 17:00, then from 19:00 to 22:00.
+        let (afternoon, evening) = (rains(840..1_200), rains(1_440..1_800));
+        assert!(afternoon as f32 > 1.3 * evening as f32, "{afternoon} and {evening}");
+    }
+
+    #[test]
+    fn no_strong_sun_starts_after_sunset() {
+        for sky in skies() {
+            let late = sky.spells.iter().filter(|it| it.start as f32 >= SUNSET * DAY as f32);
+            assert!(late.into_iter().all(|spell| spell.weather != Weather::StrongSun));
+        }
+    }
+
+    #[test]
+    fn a_storm_starts_with_wind_that_calms_down_in_the_rain() {
+        for sky in skies() {
+            for pair in sky.spells.windows(2).filter(|pair| pair[1].weather == Weather::Rain) {
+                let start = pair[1].start;
+                assert_eq!((sky.wind(start - 1), sky.wind(start)), (1.0, 1.0));
+                assert!((sky.wind(start + 60) - 0.2).abs() < 1e-6);
             }
         }
+        assert_eq!(Sky::always(Weather::Rain).wind(10), 0.0);
+        assert_eq!(Sky::always(Weather::Dry).wind(10), 0.0);
     }
 
     #[test]
