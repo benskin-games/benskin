@@ -15,6 +15,8 @@ use crate::{
     ground::Shape,
     headlamp::is_dark,
     noise::{self, Clash, Hears, Noise},
+    seeds::{Behaviour, Seeds},
+    travel::{MapStage, OnEachMap},
     way_home::{self, WaysHome},
     weather::Day,
 };
@@ -88,8 +90,10 @@ impl Plugin for OnlookersPlugin {
     fn build(&self, app: &mut App) {
         app.init_resource::<MostOnlookers>()
             .init_resource::<ComingOut>()
+            .init_resource::<Seeds>()
             .add_message::<Noise>()
             .add_message::<Clash>()
+            .on_each_map(MapStage::Before, || stay_at_home)
             .add_systems(
                 FixedUpdate,
                 (hear, come_out, watch).chain().after(noise::listen).after(way_home::go_home),
@@ -105,9 +109,14 @@ struct Coming {
     is_the_players: bool,
 }
 
+/// The houses of the last map are gone, and so is the way out of them.
+fn stay_at_home(mut coming: ResMut<ComingOut>) {
+    coming.now = None;
+}
+
 /// The hardest thing of this step brings people, unless enough of them are there.
 fn hear(
-    (ways, most): (Res<WaysHome>, Res<MostOnlookers>),
+    (ways, most, seeds): (Res<WaysHome>, Res<MostOnlookers>, Res<Seeds>),
     day: Option<Res<Day>>,
     bike: Single<&Transform, With<Bike>>,
     there: Query<(), With<Watches>>,
@@ -128,8 +137,8 @@ fn hear(
         return;
     }
     coming.number = coming.number.wrapping_add(1);
-    let crowd =
-        Crowd::new(ways.ways(), at.xz().into(), new, there.is_empty(), coming.number.into());
+    let seed = seeds.with(Behaviour::Onlookers, coming.number.into());
+    let crowd = Crowd::new(ways.ways(), at.xz().into(), new, there.is_empty(), seed);
     let is_the_players = at.distance(bike.translation) < NEAR_THE_BIKE;
     coming.now = Some(Coming { crowd, at: at.xz(), is_the_players });
 }
@@ -137,7 +146,7 @@ fn hear(
 /// One of them comes in each step, because it takes time to find a way.
 fn come_out(
     mut commands: Commands,
-    (ways, shape): (Res<WaysHome>, Res<Shape>),
+    (ways, shape, seeds): (Res<WaysHome>, Res<Shape>, Res<Seeds>),
     mut coming: ResMut<ComingOut>,
 ) {
     let Some(Coming { crowd, at, is_the_players }) = &mut coming.now else { return };
@@ -147,7 +156,9 @@ fn come_out(
         return;
     };
     coming.number = coming.number.wrapping_add(1);
-    let number = coming.number;
+    // Each game starts with someone else.
+    let first = seeds.with(Behaviour::Onlookers, 0) as u8;
+    let number = coming.number.wrapping_add(first);
     let place = standing(&rule, &shape);
     commands.spawn((
         Name::new("Onlooker"),

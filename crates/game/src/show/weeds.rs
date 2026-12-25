@@ -16,6 +16,7 @@ use crate::{
     ground::{self, Piece, Shape, Town},
     mirror::{Eye, not_mirrored},
     quality::QualityChoice,
+    travel::{MapStage, OnEachMap},
     view::SeenGround,
     work::Work,
 };
@@ -98,7 +99,7 @@ impl Plugin for WeedsPlugin {
             app.add_plugins(FloraPlugin);
         }
         app.init_resource::<Squares>()
-            .add_systems(PostStartup, prepare)
+            .on_each_map(MapStage::After, || prepare)
             .add_systems(Update, (grow_and_go, show).chain().run_if(resource_exists::<Field>));
     }
 }
@@ -135,7 +136,14 @@ fn pieces(map: &Map) -> Vec<Piece> {
     ground::stretches(map).into_iter().flat_map(|stretch| stretch.pieces).collect()
 }
 
-fn prepare(mut commands: Commands, town: Res<Town>, solid: Res<Solid>, paint: Res<PlantPaint>) {
+fn prepare(
+    mut commands: Commands,
+    town: Res<Town>,
+    mut squares: ResMut<Squares>,
+    (solid, paint): (Res<Solid>, Res<PlantPaint>),
+) {
+    // Those of the last map left with it.
+    squares.here.clear();
     let (verge, solid, pieces) = (Verge::of(&town.0), solid.clone(), pieces(&town.0));
     commands.insert_resource(Field { verge, solid, pieces, material: paint.0.clone() });
 }
