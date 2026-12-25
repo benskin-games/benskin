@@ -166,7 +166,7 @@ impl Look {
             // Its barbed wire alone has 1,800 triangles: too many beside the road for a light level.
             match level {
                 Level::Least => return Reach { whole: 8.0, middle: 65.0 },
-                Level::Light => return Reach { whole: 9.0, middle: 78.0 },
+                Level::Light => return Reach { whole: 9.0, middle: 65.0 },
                 _ => {}
             }
         }
@@ -208,7 +208,7 @@ impl Look {
             // It is a plain slab: a second look for the same wall is one more draw call.
             match level {
                 Level::Least => return Reach { whole: 0.1, middle: 65.0 },
-                Level::Light => return Reach { whole: 0.2, middle: 78.0 },
+                Level::Light => return Reach { whole: 0.2, middle: 65.0 },
                 _ => {}
             }
         }
@@ -220,19 +220,19 @@ impl Look {
             // Two of them can face each other across a street, with 2,000 triangles each, and two
             // cars with 6,000 each can stand in front.
             (Level::Least, false) if is_open => Reach { whole: 12.0, middle: 65.0 },
-            (Level::Light, false) if is_open => Reach { whole: 13.0, middle: 78.0 },
+            (Level::Light, false) if is_open => Reach { whole: 13.0, middle: 65.0 },
             (Level::Least, false) if is_tall => Reach { whole: 15.0, middle: 65.0 },
-            (Level::Light, false) if is_tall => Reach { whole: 16.0, middle: 78.0 },
+            (Level::Light, false) if is_tall => Reach { whole: 16.0, middle: 65.0 },
             (Level::Least, true) => Reach { whole: 8.0, middle: 25.0 },
             // Every packet on the shelves of a shop is a part, so shops are the heaviest of all.
             (Level::Least, false) if self.sells() => Reach { whole: 13.0, middle: 65.0 },
             (Level::Least, false) => Reach { whole: 20.0, middle: 65.0 },
             (Level::Light, true) => Reach { whole: 10.0, middle: 35.0 },
-            (Level::Light, false) if self.sells() => Reach { whole: 14.0, middle: 78.0 },
-            (Level::Light, false) => Reach { whole: 22.0, middle: 78.0 },
-            (Level::Medium, true) => Reach { whole: 30.0, middle: 95.0 },
+            (Level::Light, false) if self.sells() => Reach { whole: 14.0, middle: 65.0 },
+            (Level::Light, false) => Reach { whole: 22.0, middle: 65.0 },
+            (Level::Medium, true) => Reach { whole: 30.0, middle: 85.0 },
             // Close by, a house has 12,000 triangles.
-            (Level::Medium, false) => Reach { whole: 42.0, middle: 150.0 },
+            (Level::Medium, false) => Reach { whole: 42.0, middle: 130.0 },
             (Level::Strong, true) => Reach { whole: 80.0, middle: 250.0 },
             (Level::Strong, false) => Reach { whole: 140.0, middle: 440.0 },
             (Level::Full, true) => Reach { whole: 160.0, middle: 500.0 },
