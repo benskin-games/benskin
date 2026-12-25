@@ -177,10 +177,11 @@ fn ride_at(app: &mut App, who: Transform, speed: f32, each: &mut impl FnMut(&mut
     for _ in 0..(12.0 / speed * 64.0) as u32 {
         let world = app.world_mut();
         let mut bikes = world.query_filtered::<(&mut Transform, &mut LinearVelocity), With<Bike>>();
-        let (mut place, mut velocity) = bikes.single_mut(world).expect("the player has one bike");
-        velocity.0 = Vec3::new(way.x, 0.0, way.y);
-        // The wheels only roll ahead.
-        place.look_to(velocity.0, Vec3::Y);
+        for (mut place, mut velocity) in bikes.iter_mut(world) {
+            velocity.0 = Vec3::new(way.x, 0.0, way.y);
+            // The wheels only roll ahead.
+            place.look_to(velocity.0, Vec3::Y);
+        }
         app.update();
         each(app);
     }
