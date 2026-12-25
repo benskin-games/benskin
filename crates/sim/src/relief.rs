@@ -263,11 +263,15 @@ impl Relief {
             let ahead = f32::midpoint(whole, none) - along;
             asphalt = asphalt.max(ahead.min(ASPHALT_HALF_WIDTH - 0.5 - across));
         }
-        // A bridge has the same road from one rail to the other.
+        // A bridge has the same road from one rail to the other. Under planks there is no tar.
         let bridge = self.waters.bridge_at(x, z).map(|bridge| bridge.kind);
         let (beside, away) = KEPT_BESIDE_A_ROAD;
         Cover {
-            asphalt: if bridge.is_some() { EDGE_SEEN } else { asphalt.min(EDGE_SEEN) },
+            asphalt: match bridge {
+                Some(BridgeKind::Wood) => -EDGE_SEEN,
+                Some(_) => EDGE_SEEN,
+                None => asphalt.min(EDGE_SEEN),
+            },
             dust: dust(seed, x, z),
             across: nearest,
             side,
