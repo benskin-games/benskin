@@ -1,6 +1,6 @@
 //! The meshes of the ground, with less detail further away.
 
-use benskin_sim::{map::Map, relief::Relief};
+use benskin_sim::{map::Area, relief::Relief};
 use bevy::{
     asset::RenderAssetUsages,
     mesh::{Indices, PrimitiveTopology},
@@ -53,7 +53,9 @@ const FAR_ROWS: u16 = 2;
 /// Cells on each side of a block that needs only two triangles where the ground is level. The last
 /// one is a cell.
 const LEVEL_BLOCKS: [u32; 3] = [4, 2, 1];
-/// The same on a hill, beside the main street.
+/// No block of a hill is longer than this, in metres: it would cut through the ground.
+const HILL_BLOCK: f32 = 4.0;
+/// Length of a cell of another street on a hill, seen from far, in metres.
 const HILL_STEP: f32 = 10.0;
 /// Length of a cell of a stretch seen from far, in metres.
 const FAR_STEP: f32 = 34.0;
@@ -133,7 +135,17 @@ fn without_smooth_cells(
     }
     let smooth: Vec<bool> =
         corners.iter().map(|at| at.y == relief.lifted(middle.0 + at.x, middle.1 + at.z)).collect();
+    let half = ground::PIECE_LENGTH / 2.0;
+    let is_hilly = relief.is_hilly(&Area::around(middle, (half.max(corners[0].x.abs()), half)));
+    let is_small = |first: u32, side: u32| {
+        let last = corners[(first + side * columns + side) as usize];
+        let size = last - corners[first as usize];
+        size.x.max(size.z) <= HILL_BLOCK
+    };
     let is_smooth = |first: u32, side: u32| {
+        if is_hilly && !is_small(first, side) {
+            return false;
+        }
         let mut rows = (0..=side).map(|row| (first + row * columns) as usize);
         rows.all(|at| smooth[at..=at + side as usize].iter().all(|smooth| *smooth))
     };
@@ -332,15 +344,15 @@ fn even_over(length: f32, cells: u16) -> Vec<f32> {
     (0..=cells).map(|cell| length * (f32::from(cell) / f32::from(cells) - 0.5)).collect()
 }
 
-pub(super) fn yards_mesh(relief: &Relief, map: &Map) -> Mesh {
-    let (corners, triangles) = ground::yards_grid(relief, map);
-    level(relief, corners, triangles)
-}
-
 /// Pieces of streets without a hanging edge and without their bumps, by their middle, row by row.
 /// Nobody sees them from near, so a hill has few triangles there.
 pub(super) fn level_mesh(relief: &Relief, squares: &[(f32, f32)]) -> Mesh {
-    let (corners, triangles) = ground::smooth_grid(relief, squares, 1);
+    smooth_mesh(relief, squares, 1)
+}
+
+/// These squares without any bump, with this many cells on each side of a square on a hill.
+pub(super) fn smooth_mesh(relief: &Relief, squares: &[(f32, f32)], cells: u16) -> Mesh {
+    let (corners, triangles) = ground::smooth_grid(relief, squares, cells);
     level(relief, corners, triangles)
 }
 

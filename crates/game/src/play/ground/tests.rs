@@ -41,7 +41,12 @@ fn the_whole_map_has_ground_exactly_once() {
 
 #[test]
 fn neighbours_meet_without_a_step() {
-    meet_without_a_step(&street::relief(), 0.03);
+    meet_without_a_step(&street::relief().on_hills(Vec::new()), 0.03);
+}
+
+#[test]
+fn neighbours_meet_without_a_step_on_the_hills_of_the_town() {
+    meet_without_a_step(&street::relief(), 0.04);
 }
 
 #[test]

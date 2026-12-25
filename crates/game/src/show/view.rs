@@ -40,6 +40,7 @@ mod input;
 mod jolt;
 mod looks;
 mod seen_ground;
+mod yards_look;
 
 use ahead::{see_as_far_as_the_level, shape_the_roads_ahead};
 pub(crate) use camera::follow;

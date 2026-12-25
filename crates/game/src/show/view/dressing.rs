@@ -8,7 +8,8 @@ use bevy::{light::NotShadowCaster, prelude::*};
 use super::{
     Earth,
     ahead::{Ahead, Detailed, Reach, has_its_shape},
-    ground_mesh::{far_mesh, level_mesh, piece_meshes, yards_mesh},
+    ground_mesh::{far_mesh, level_mesh, piece_meshes},
+    yards_look::yards_looks,
 };
 use crate::{
     ground::{Ground, Shape, Stretch, Town, Yards},
@@ -93,13 +94,15 @@ pub(super) fn dress_the_map(
         commands.entity(entity).insert(look);
     }
     for entity in &yards {
-        let look = Mesh3d(meshes.add(yards_mesh(&shape.0, &town.0)));
-        commands.entity(entity).insert((
-            look,
-            MeshMaterial3d(earth.0.clone()),
-            NotShadowCaster,
-            not_mirrored(),
-        ));
+        let (level, hills) = yards_looks(&shape.0, &town.0);
+        let mut look = |mesh: Mesh| {
+            let material = MeshMaterial3d(earth.0.clone());
+            (Mesh3d(meshes.add(mesh)), material, NotShadowCaster, not_mirrored())
+        };
+        commands.entity(entity).insert(look(level));
+        for hill in hills {
+            commands.entity(entity).with_child((look(hill.mesh), hill.place, hill.range));
+        }
     }
 }
 
