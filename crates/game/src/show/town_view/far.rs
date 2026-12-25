@@ -19,7 +19,7 @@ use super::{
     built::{BuiltThing, boxed},
     loading::Loading,
     making::{FAR, PLAIN},
-    near::{AHEAD, AT_THE_START},
+    near::AHEAD,
     veil::Veil,
 };
 use crate::{
@@ -37,6 +37,8 @@ pub(super) const FAR_WHEN_LIGHT: f32 = 220.0;
 /// The same on the lowest level of a computer, in metres. From here, the haze of a dry day takes nine
 /// tenths of what one sees, and each part costs a draw call.
 const FAR_IN_THE_HAZE: f32 = 700.0;
+/// Such a part comes little by little, from this share of that distance on.
+const FAR_FADES: f32 = 0.75;
 /// Side of a part of the map whose far looks are one mesh, in metres.
 const REGION: f32 = 130.0;
 /// Other looks of the same part may come within this time, in seconds. Then it is joined only once.
@@ -75,7 +77,9 @@ pub(super) fn far_until(level: Level) -> f32 {
 
 /// Up to how far the far looks of a part of the map show. The road out of it is too long to hide.
 pub(super) fn far_range(far: &FarTown, level: Level) -> VisibilityRange {
-    VisibilityRange::abrupt(0.0, far.0.map_or(OUT_OF_SIGHT, |_| far_until(level)))
+    let until = far.0.map_or(OUT_OF_SIGHT, |_| far_until(level));
+    let end_margin = if until < OUT_OF_SIGHT { until * FAR_FADES..until } else { until..until };
+    VisibilityRange { start_margin: 0.0..0.0, end_margin, use_aabb: false }
 }
 
 /// One part of the map.
@@ -148,14 +152,17 @@ impl FarTowns {
         })
     }
 
-    /// Whether the parts around the player show all the looks that are the first.
-    pub(super) fn has_the_nearest(&self, eye: Vec2, is_first: impl Fn(&Look) -> bool) -> bool {
-        self.parts.iter().filter(|(region, _)| away(**region, eye) < AT_THE_START).all(
-            |(_, part)| {
-                let Some((_, real)) = &part.shown else { return false };
-                part.looks.iter().all(|look| real.contains(look) || !is_first(look))
-            },
-        )
+    /// Whether the parts up to here from the player show all the looks that are the first.
+    pub(super) fn has_the_nearest(
+        &self,
+        eye: Vec2,
+        reach: f32,
+        is_first: impl Fn(&Look) -> bool,
+    ) -> bool {
+        self.parts.iter().filter(|(region, _)| away(**region, eye) < reach).all(|(_, part)| {
+            let Some((_, real)) = &part.shown else { return false };
+            part.looks.iter().all(|look| real.contains(look) || !is_first(look))
+        })
     }
 
     /// Whether every part shows all that is there.

@@ -64,6 +64,13 @@ impl Loading {
         self.needs.get(&look).is_some_and(|need| need.at_the_start)
     }
 
+    /// The looks of what stands at most this far from a place.
+    #[cfg(test)]
+    pub(super) fn looks_near(&self, at: Vec2, reach: f32) -> HashSet<Look> {
+        let near = self.standing.iter().filter(|it| it.at.distance(at) < reach);
+        near.map(|it| it.look).collect()
+    }
+
     /// Whether everything that the player sees first is there.
     pub(super) fn has_the_first(&self, looks: &Looks) -> bool {
         let mut first = self.needs.iter().filter(|(_, need)| need.at_the_start);

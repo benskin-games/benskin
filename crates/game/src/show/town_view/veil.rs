@@ -5,8 +5,17 @@ use std::time::Duration;
 
 use bevy::{platform::time::Instant, prelude::*};
 
-use super::{Looks, far::FarTowns, loading::Loading};
-use crate::{mirror::Eye, work::Steps};
+use super::{
+    Looks,
+    far::{FarTowns, far_until},
+    loading::Loading,
+    near::{AT_THE_START, FIRST_RIDE},
+};
+use crate::{
+    mirror::Eye,
+    quality::{self, QualityChoice},
+    work::Steps,
+};
 
 /// The veil takes this long to go, in seconds.
 const FADES: f32 = 0.7;
@@ -87,13 +96,14 @@ pub(super) fn open(
     (real, mut ride): (Res<Time<Real>>, ResMut<Time<Virtual>>),
     mut veil: ResMut<Veil>,
     (loading, looks, far): (Res<Loading>, Res<Looks>, Res<FarTowns>),
-    camera: Query<&GlobalTransform, Eye>,
+    (camera, choice): (Query<&GlobalTransform, Eye>, Option<Res<QualityChoice>>),
 ) {
     let seconds = real.delta_secs();
     if let Some(waits) = veil.waits {
         let eye = camera.iter().next().map_or(Vec2::ZERO, |eye| eye.translation().xz());
+        let reach = far_until(quality::now(choice)).min(AT_THE_START) + FIRST_RIDE;
         let is_there = loading.has_the_first(&looks)
-            && far.has_the_nearest(eye, |look| loading.is_first(*look));
+            && far.has_the_nearest(eye, reach, |look| loading.is_first(*look));
         veil.waits = Some(waits + seconds);
         if is_there || waits > LONGEST {
             veil.waits = None;

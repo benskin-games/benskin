@@ -9,7 +9,7 @@ The code is in `crates/game/src/show/town_view`.
 
 | Moment | What happens |
 |---|---|
-| Before the player sees the map | Everything within 220 m comes. The picture is dark and the ride waits, for a minute at most |
+| Before the player sees the map | Everything that shows within 700 m comes. The picture is dark and the ride waits, for a minute at most |
 | During the ride | A model comes 150 m before anybody can see it. The nearest comes first, and six load at a time |
 | Later | A model goes when the last thing that shows it is 100 m farther than that |
 | Behind a gate | What the new map does not have goes. The picture stays dark until the first models are there |
@@ -22,6 +22,24 @@ comes after the start, the nearest first. Only phones with less RAM let models g
 say why.
 
 What flies apart in a crash and the cars that drive are always there, because they can be anywhere.
+
+## Nothing appears in front of the player
+
+This rule holds on every level. A thing has its models before the camera can see it, and it comes little by
+little over the last 15% of that distance. So do its nearer looks, and the soft dark patch under it.
+`Look::last_seen` says how far each thing shows, and `town.rs` puts it on the map before that:
+
+| Thing | Least | Light | Medium | Strong and Full |
+|---|---|---|---|---|
+| Street lamps | 110 m | 130 m | 200 m | 380 m |
+| Poles, signs and other small things | 90 m | 110 m | 180 m | 250 m |
+| Cones, pots and branches | 50 m | 60 m | 130 m | 250 m |
+| Trees | 250 m | 250 m | 250 m | 250 m |
+| What people keep beside their houses | - | - | 85 m | 130 m |
+
+The test `nothing_appears_in_front_of_a_fast_bike` rides 400 m with the speed of the turbo and fails when
+something in view has no model yet. On Strong and Full, houses more than 700 m away can still come after the
+start. The haze hides nearly all of them.
 
 ## What the player sees meanwhile
 

@@ -6,7 +6,7 @@ use bevy::prelude::*;
 use super::{
     built::all_things,
     loading::Loading,
-    near::{AT_THE_START, Standing, standing_on},
+    near::{AT_THE_START, FIRST_RIDE, HALF_A_REGION, Standing, standing_on},
     veil::Veil,
 };
 use crate::{
@@ -46,7 +46,9 @@ pub(super) fn look(town: &Town) -> Steps<Vec<Beyond>> {
             let shape = Shape(relief);
             let comes_in = first_place(&map, &shape, Some(from)).translation.xz();
             let mut standing = standing_on(&map, &all_things(&map, &shape));
-            standing.retain(|thing| thing.at.distance(comes_in) <= AT_THE_START);
+            standing.retain(|thing| {
+                thing.at.distance(comes_in) <= AT_THE_START + HALF_A_REGION + FIRST_RIDE
+            });
             all.push(Beyond { gate: gate.at.into(), comes_in, standing });
             work::pause().await;
         }

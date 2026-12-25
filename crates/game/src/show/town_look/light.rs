@@ -92,19 +92,37 @@ impl Look {
         }
     }
 
-    /// From where nobody sees it any more, in metres, when that is nearer than where it goes away.
+    /// From where nobody sees it any more, in metres. Nothing for what the mesh of its part of the town
+    /// shows from there on.
     pub(crate) fn last_seen(self, level: Level) -> Option<f32> {
-        // From here, a bush is about 5 pixels high.
-        match (self, level) {
-            (Self::Object(ObjectKind::Bush), Level::Least) => Some(90.0),
-            (Self::Object(ObjectKind::Bush), Level::Light) => Some(110.0),
-            // Like all that people keep beside their houses.
-            (Self::Beside(_), _) => Some(self.reach(level).middle + 1.0),
+        use ObjectKind::{Branch, Bush, CookingPot, TrafficCone};
+        let by_level = |far: [f32; 5]| Some(far[level as usize]);
+        match self {
+            Self::Beside(_) => by_level([40.0, 50.0, 85.0, 130.0, 130.0]),
+            Self::Lamp => by_level([110.0, 130.0, 200.0, 380.0, 380.0]),
+            // From here, a bush is about 5 pixels high.
+            Self::Object(Bush) => by_level([90.0, 110.0, 250.0, 250.0, 250.0]),
+            Self::Object(TrafficCone | CookingPot | Branch) => {
+                by_level([50.0, 60.0, 130.0, 250.0, 250.0])
+            }
+            _ if self.is_plant() => Some(250.0),
+            _ if !self.shows_from_afar() => by_level([90.0, 110.0, 180.0, 250.0, 250.0]),
             _ => None,
         }
     }
 
+    /// How far its nearer looks show.
     pub(crate) fn reach(self, level: Level) -> Reach {
+        let reach = self.reach_from_afar(level);
+        match self.last_seen(level) {
+            // No farther look takes over.
+            Some(middle) if !self.is_plant() => Reach { middle, ..reach },
+            Some(last) => Reach { middle: reach.middle.min(last * 0.8), ..reach },
+            None => reach,
+        }
+    }
+
+    fn reach_from_afar(self, level: Level) -> Reach {
         if matches!(self, Self::Vehicle(_)) {
             // The light copy keeps the texture, so a light level never needs more.
             return match level {

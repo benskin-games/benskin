@@ -2,11 +2,11 @@
 //!
 //! The chip draws see-through things in the order of their distance, so patches of different shapes
 //! would each cost a draw call, and so would two of the same shape with something between them.
-//! The first mesh changes only when a patch comes into view or leaves it.
+//! The first mesh changes only when a patch comes into view, gets darker or leaves it.
 
 use bevy::{
-    asset::RenderAssetUsages, camera::visibility::NoFrustumCulling, prelude::*,
-    transform::TransformSystems,
+    asset::RenderAssetUsages, camera::visibility::NoFrustumCulling, mesh::VertexAttributeValues,
+    prelude::*, transform::TransformSystems,
 };
 
 use crate::travel::Stays;
@@ -16,6 +16,11 @@ use super::Patches;
 /// A patch that starts this far behind the player is not drawn, in metres. It is more than half the
 /// width of the largest building.
 const BEHIND: f32 = 14.0;
+
+/// A patch gets dark in so many steps, over this last share of its reach. One that is there at once
+/// catches the eye.
+const STEPS: u8 = 5;
+const FADES: f32 = 0.4;
 
 /// The patch of something, around its own origin.
 #[derive(Component, Debug)]
@@ -39,7 +44,8 @@ pub(super) fn plugin(app: &mut App) {
 #[require(Stays)]
 struct Together {
     moves: bool,
-    shown: Vec<(Entity, GlobalTransform)>,
+    /// Each patch, and in how many steps of [`STEPS`] it is as dark as it gets.
+    shown: Vec<(Entity, GlobalTransform, u8)>,
 }
 
 fn prepare(mut commands: Commands, mut meshes: ResMut<Assets<Mesh>>, patches: Res<Patches>) {
@@ -53,6 +59,25 @@ fn prepare(mut commands: Commands, mut meshes: ResMut<Assets<Mesh>>, patches: Re
             Visibility::Hidden,
         ));
     }
+}
+
+/// How dark a patch is this far from the camera, from 1 to [`STEPS`].
+fn darkness(away: f32, reach: f32) -> u8 {
+    let share = (reach - away) / (reach * FADES);
+    (share.clamp(0.0, 1.0) * f32::from(STEPS)).ceil().max(1.0) as u8
+}
+
+/// The patch with this much of its darkness.
+fn dimmed(mut patch: Mesh, steps: u8) -> Mesh {
+    if steps < STEPS
+        && let Some(VertexAttributeValues::Float32x4(colors)) =
+            patch.attribute_mut(Mesh::ATTRIBUTE_COLOR)
+    {
+        for color in colors {
+            color[3] *= f32::from(steps) / f32::from(STEPS);
+        }
+    }
+    patch
 }
 
 /// Whether this camera can see a patch there.
@@ -75,14 +100,18 @@ fn draw(
                     && visibility.get()
                     && is_seen(place.translation(), patch.reach, &camera)
             })
-            .map(|(entity, _, place, _)| (entity, *place))
+            .map(|(entity, patch, place, _)| {
+                let away = place.translation().distance(camera.translation);
+                (entity, *place, darkness(away, patch.reach))
+            })
             .collect();
         if seen == together.shown {
             continue;
         }
-        let shapes = seen.iter().filter_map(|&(entity, place)| {
+        let shapes = seen.iter().filter_map(|&(entity, place, steps)| {
             let (_, patch, ..) = lying.get(entity).ok()?;
-            Some(meshes.get(&patch.mesh)?.clone().transformed_by(place.compute_transform()))
+            let patch = meshes.get(&patch.mesh)?.clone();
+            Some(dimmed(patch.transformed_by(place.compute_transform()), steps))
         });
         let mesh = shapes.reduce(|mut all, patch| {
             // Every patch has the same kinds of corners.
@@ -145,6 +174,22 @@ mod tests {
         app.world_mut().get_mut::<Transform>(camera).unwrap().translation.z = 200.0;
         app.update();
         assert_eq!(corners(&mut app), [0, 0]);
+    }
+
+    #[test]
+    fn a_patch_gets_dark_little_by_little() {
+        let steps = [69.0, 60.0, 50.0, 40.0, 5.0].map(|away| darkness(away, 70.0));
+        assert!(steps.is_sorted() && steps[0] == 1 && steps[4] == STEPS, "{steps:?}");
+        let alpha = |steps| {
+            let patch = dimmed(super::super::round_patch(), steps);
+            let Some(VertexAttributeValues::Float32x4(colors)) =
+                patch.attribute(Mesh::ATTRIBUTE_COLOR)
+            else {
+                panic!("a patch has colours");
+            };
+            colors[0][3]
+        };
+        assert!(alpha(1) < alpha(3) && alpha(3) < alpha(STEPS));
     }
 
     #[test]

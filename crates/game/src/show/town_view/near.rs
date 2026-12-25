@@ -13,17 +13,17 @@ use super::{
 };
 use crate::{town_look::Look, wares};
 
-/// What shows at most this far from the player is there before they see the map, in metres.
-pub(super) const AT_THE_START: f32 = 220.0;
+/// What shows at most this far from the player is there before they see the map, in metres. The haze
+/// hides nearly all of what comes later.
+pub(super) const AT_THE_START: f32 = 700.0;
+/// What shows after so many metres is there too: a full turbo rides them in 3 seconds.
+pub(super) const FIRST_RIDE: f32 = 60.0;
 /// The files of a look come this long before anybody sees it, in metres: 8 seconds on a full turbo.
 pub(super) const AHEAD: f32 = 150.0;
 /// A look goes this much later than it came, in metres, so that nobody loads it twice in a row.
 const LATER: f32 = 100.0;
 /// How far from its middle a part of the map reaches, in metres.
-const HALF_A_REGION: f32 = 92.0;
-/// `town.rs` keeps small things and what people keep beside their houses up to here, in metres.
-const SMALL_UNTIL: f32 = 250.0;
-const KEPT_UNTIL: f32 = 100.0;
+pub(super) const HALF_A_REGION: f32 = 92.0;
 
 /// Something that stands on the map.
 #[derive(Debug, Clone, Copy)]
@@ -47,14 +47,9 @@ pub(super) fn standing_on(map: &Map, things: &[BuiltThing]) -> Vec<Standing> {
 /// How far something with this look shows on this level, in metres. Nothing when the level leaves it
 /// out.
 fn seen(look: Look, level: Level) -> Option<f32> {
-    let is_light = level.is_light();
-    Some(match look {
-        Look::Beside(_) if is_light => return None,
-        Look::Beside(_) => KEPT_UNTIL,
-        _ if look.is_plant() => look.last_seen(level).unwrap_or(SMALL_UNTIL).min(SMALL_UNTIL),
-        _ if !look.shows_from_afar() => look.reach(level).middle.min(SMALL_UNTIL),
-        _ => far_until(level) + HALF_A_REGION,
-    })
+    let is_left_out = level.is_light() && matches!(look, Look::Beside(_));
+    let seen = look.last_seen(level).unwrap_or(far_until(level) + HALF_A_REGION);
+    (!is_left_out).then_some(seen)
 }
 
 /// When the player needs a look.
@@ -110,7 +105,7 @@ pub(super) fn needs(standing: &[Standing], player: Vec2, level: Level) -> HashMa
         let need = Need {
             turn: away - seen.min(FAR_WHEN_LIGHT + HALF_A_REGION),
             ahead: away - seen,
-            at_the_start: away <= seen.min(AT_THE_START),
+            at_the_start: away <= seen.min(AT_THE_START + HALF_A_REGION) + FIRST_RIDE,
         };
         needs.entry(look).or_insert(need).and(need);
     }
@@ -150,7 +145,7 @@ mod tests {
     fn a_phone_loads_a_house_before_it_shows_and_lets_it_go_later() {
         let at = |away| need(HOUSE, away, Level::Light).unwrap();
         assert!(at(100.0).at_the_start && at(100.0).loads());
-        assert!(!at(300.0).at_the_start && at(300.0).loads());
+        assert!(!at(400.0).at_the_start && at(400.0).loads());
         assert!(!at(500.0).loads() && at(500.0).stays());
         assert!(!at(600.0).stays());
     }
@@ -166,7 +161,7 @@ mod tests {
 
     #[test]
     fn a_thing_that_only_shows_close_by_loads_late() {
-        assert!(!need(LAMP, 500.0, Level::Strong).unwrap().loads());
+        assert!(!need(LAMP, 600.0, Level::Strong).unwrap().loads());
         assert!(need(LAMP, 100.0, Level::Strong).unwrap().at_the_start);
         let kept = Look::Beside(benskin_sim::clutter::Clutter::ALL[0]);
         assert_eq!(need(kept, 10.0, Level::Light), None);

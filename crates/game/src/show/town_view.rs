@@ -6,7 +6,10 @@
 //! for each kind of house would be too many. The parts of a far look are also in the nearer looks,
 //! a little further out, so nobody sees both. At the same place, the two would flicker.
 
-use std::f32::consts::{FRAC_PI_2, PI};
+use std::{
+    f32::consts::{FRAC_PI_2, PI},
+    ops::Range,
+};
 
 use benskin_sim::quality::Level;
 use bevy::{camera::visibility::VisibilityRange, light::NotShadowCaster, prelude::*};
@@ -52,10 +55,13 @@ pub use veil::Veil;
 
 /// A rider sees wheels turn up to here at least, in metres.
 const ROLLS_WITHIN: f32 = 18.0;
+/// A look goes and the next one comes little by little, from this share of the distance on. Anything that
+/// is there at once catches the eye.
+const FADES: f32 = 0.85;
 /// Farther than the camera sees, in metres.
 const OUT_OF_SIGHT: f32 = 2_000.0;
 /// The patches on the ground show at least and at most this far, in metres.
-const PATCHES_SHOW: (f32, f32) = (12.0, 70.0);
+const PATCHES_SHOW: (f32, f32) = (20.0, 70.0);
 /// How much light comes through the cloth of a parasol, right above its bulb.
 const THROUGH_THE_CLOTH: f32 = 2.6;
 /// Farther than this, only the glow of its bulb shows, in metres. Each cloth is a draw call.
@@ -173,11 +179,24 @@ fn range(look: Look, detail: u8, level: Level, drives: bool) -> VisibilityRange 
         // Only the whole model has wheels that turn.
         whole = whole.max(ROLLS_WITHIN);
     }
-    match detail {
-        0 => VisibilityRange::abrupt(0.0, whole),
-        1 => VisibilityRange::abrupt(whole, middle),
-        _ => VisibilityRange::abrupt(middle, look.last_seen(level).unwrap_or(OUT_OF_SIGHT)),
-    }
+    let (start_margin, end_margin) = match detail {
+        0 => (0.0..0.0, fade(whole)),
+        1 => (fade(whole), fade(middle)),
+        _ => (fade(middle), look.last_seen(level).map_or(OUT_OF_SIGHT..OUT_OF_SIGHT, fade)),
+    };
+    VisibilityRange { start_margin, end_margin, use_aabb: false }
+}
+
+/// How many looks something has of its own.
+fn looks_of(look: Look, drives: bool) -> usize {
+    // The kiosk and the workshop are not on the list of what stands on the map.
+    let is_joined = !drives && !look.is_plant() && !matches!(look, Look::Kiosk | Look::Workshop);
+    if is_joined { 2 } else { 3 }
+}
+
+/// Where something goes little by little that nobody sees from `end` on.
+fn fade(end: f32) -> Range<f32> {
+    end * FADES..end
 }
 
 /// A patch shows under the whole model only. Farther away it is a thin line.
@@ -205,14 +224,10 @@ fn dress(
             continue;
         }
         let place = place_of(look) * as_it_grew(look, foot.translation, &solid, &mut shapes);
-        // The kiosk and the workshop are not on the list of what stands on the map.
-        let is_joined =
-            !drives && !look.is_plant() && !matches!(look, Look::Kiosk | Look::Workshop);
-        let details = if is_joined { 2 } else { 3 };
         let textured = looks.textured.get(&look);
         let rolling = looks.rolling.get(&look).filter(|_| drives);
         commands.entity(entity).insert((Dressed, Wears(look))).with_children(|thing| {
-            for (detail, mesh) in (0..).zip(meshes).take(details) {
+            for (detail, mesh) in (0..).zip(meshes).take(looks_of(look, drives)) {
                 let mesh = rolling.filter(|_| detail == 0).map_or(mesh, |it| &it.frame);
                 let better = better.copy(look, grade).filter(|_| detail == 0);
                 let mut thing = thing.spawn((
@@ -255,7 +270,11 @@ fn dress(
             if let Some([cloth, _]) = looks.cloth.get(&look) {
                 thing.spawn((
                     LitCloth,
-                    VisibilityRange::abrupt(0.0, CLOTH_SHINES_UP_TO),
+                    VisibilityRange {
+                        start_margin: 0.0..0.0,
+                        end_margin: fade(CLOTH_SHINES_UP_TO),
+                        use_aabb: false,
+                    },
                     Mesh3d(cloth.clone()),
                     MeshMaterial3d(looks.shine.clone()),
                     NotShadowCaster,
