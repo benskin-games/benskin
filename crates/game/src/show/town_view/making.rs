@@ -7,17 +7,17 @@ use bevy::{asset::RenderAssetUsages, prelude::*};
 use super::{
     Rolling,
     built::boxed,
-    copies::{Copy, light_copy, soup_of, stand_ins_of},
+    copies::{Copy, has_more, soup_of, stand_ins_of},
     files::{Pieces, Raw, RawTextured, turned},
 };
 use crate::{
     finish::ROUND,
-    flora, patch,
+    flora, lamp_post, patch,
     shade::Tree,
     smooth,
     soup::{Soup, Spare},
     town_detail::{Grade, Source, copy_of},
-    town_look::{Look, Part, dress_of},
+    town_look::{Look, Part},
     work,
 };
 
@@ -75,6 +75,9 @@ pub(super) async fn make(look: Look, raw: Raw) -> Made {
         let mut middle = plain.finishing().await.simpler(left, NEARER);
         middle.add(&stand_ins, Transform::IDENTITY);
         middle
+    } else if lamp_post::is_one(look) {
+        // Fewer sides, and nothing left out: without its arm, the head would float.
+        soup_of(look, &models, Copy::WithoutStandIns).finishing().await
     } else {
         whole.simpler(most, NEARER)
     };
@@ -83,9 +86,7 @@ pub(super) async fn make(look: Look, raw: Raw) -> Made {
         far = whole.simpler_inside(most_far, FAR);
     }
     work::pause().await;
-    let has_more = |part| matches!(part, Part::Model(name, _) if light_copy(name).is_some() || dress_of(name).is_some());
-    let has_more = look.parts().into_iter().any(has_more);
-    let full = has_more.then(|| Source::Raw(soup_of(look, &models, Copy::Whole)));
+    let full = has_more(look).then(|| Source::Raw(soup_of(look, &models, Copy::Whole)));
     let cloth = cloth_of(look, &models).await;
     Made {
         meshes: [&whole, &middle, &far].map(Soup::mesh),

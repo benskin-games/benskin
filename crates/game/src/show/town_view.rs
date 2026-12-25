@@ -197,7 +197,7 @@ fn looks_of(look: Look, drives: bool) -> usize {
 }
 
 /// Where something goes little by little that nobody sees from `end` on.
-fn fade(end: f32) -> Range<f32> {
+pub(crate) fn fade(end: f32) -> Range<f32> {
     end * FADES..end
 }
 

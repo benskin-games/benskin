@@ -146,8 +146,8 @@ fn spawn_the_sun(mut commands: Commands) {
     ));
     commands.spawn((
         Name::new("Scattered sun"),
-        Stays,
         Scattered,
+        Stays,
         DirectionalLight { illuminance: 0.0, ..default() },
         Transform::default(),
         Visibility::Hidden,

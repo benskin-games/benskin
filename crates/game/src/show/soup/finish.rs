@@ -110,7 +110,6 @@ impl Part {
 impl Soup {
     /// Finds out what each part is made of, by its colour and its shape, lets the light flow over
     /// the round ones, and darkens the corners that see little of the sky.
-    #[cfg(test)]
     pub(crate) fn finished(&self) -> Self {
         work::now(self.finishing())
     }
