@@ -52,7 +52,14 @@ fn neighbours_meet_without_a_step_on_a_hill() {
 
 fn meet_without_a_step(relief: &Relief, most: f32) {
     let map = street::map();
-    let (corners, triangles) = yards_grid(relief, &map);
+    let (mut corners, mut triangles) = yards_grid(relief, &map);
+    // Beside the water, the neighbour is a bank.
+    let waters = &map.waters;
+    let cells: Vec<_> = waters.squares().iter().flat_map(|square| waters.cells(square)).collect();
+    let (more, banks) = banks::triangles(cells.iter());
+    let first = corners.len() as u32;
+    corners.extend(more);
+    triangles.extend(banks.into_iter().map(|it| it.map(|corner| first + corner)));
     let yards = Collider::trimesh(corners, triangles);
     let grids: Vec<_> = stretches(&map)
         .into_iter()

@@ -113,8 +113,8 @@ impl Clutter {
 /// Half the depth and half the length of a line with clothes, with a step around it, in metres.
 pub(crate) const WASHING_LINE: (f32, f32) = (0.4, 2.4);
 
-/// Half the depth and half the length of the stalks of a bush, in metres.
-const BUSH: (f32, f32) = (0.4, 0.4);
+/// Half the ground under a bush, in metres.
+const BUSH: (f32, f32) = (0.5, 0.5);
 
 /// Clutter, and where it stands.
 #[derive(Debug, Clone, Copy, PartialEq)]
@@ -132,11 +132,14 @@ pub struct Kept {
 #[must_use]
 pub fn clutter(map: &Map) -> Vec<Kept> {
     let (mut taken, buildings) = (taken(map), map.buildings());
-    // A bike rides through clothes that dry and through bushes, but nothing stands in them.
-    taken.extend(map.objects().into_iter().filter_map(|it| match it.kind {
-        ObjectKind::WashingLine => Some(Lot::around(it.at, WASHING_LINE, it.towards)),
-        ObjectKind::Bush => Some(Lot::around(it.at, BUSH, it.towards)),
-        _ => None,
+    // A bike rides through clothes that dry and through a bush, but nothing stands in them.
+    taken.extend(map.objects().iter().filter_map(|it| {
+        let half = match it.kind {
+            ObjectKind::WashingLine => WASHING_LINE,
+            ObjectKind::Bush => BUSH,
+            _ => return None,
+        };
+        Some(Lot::around(it.at, half, it.towards))
     }));
     let mut kept = Vec::new();
     for (building, kind) in wanted(&buildings) {
@@ -231,11 +234,10 @@ mod tests {
     #[test]
     fn nothing_stands_in_a_bush() {
         let map = Map::first(21);
-        let bushes: Vec<_> =
-            map.objects().into_iter().filter(|it| it.kind == ObjectKind::Bush).collect();
-        for it in clutter(&map) {
-            let is_in = bushes.iter().any(|bush| it.area.contains(bush.at.0, bush.at.1));
-            assert!(!is_in, "{it:?}");
+        let kept = clutter(&map);
+        for bush in map.objects().iter().filter(|it| it.kind == ObjectKind::Bush) {
+            let is_free = |it: &Kept| it.area.distance(bush.at.0, bush.at.1) > 0.4;
+            assert!(kept.iter().all(is_free), "{bush:?}");
         }
     }
 
