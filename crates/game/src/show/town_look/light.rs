@@ -179,6 +179,12 @@ impl Look {
                 Level::Full => Reach { whole: 80.0, middle: 100.0 },
             };
         }
+        if matches!(self, Self::Building(BuildingKind::YardWall | BuildingKind::StadiumWall, _))
+            && level.is_light()
+        {
+            // It is a plain slab: a second look for the same wall is one more draw call.
+            return Reach { whole: 0.1, middle: if level == Level::Least { 65.0 } else { 78.0 } };
+        }
         let is_tall = matches!(self, Self::Building(BuildingKind::TwoStorey, _));
         // A roof on many posts has up to 3,000 triangles, and trucks stand beside the market.
         let is_open =
