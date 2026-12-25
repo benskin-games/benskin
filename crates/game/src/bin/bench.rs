@@ -43,6 +43,8 @@ use benskin::{
     strays::StraysPlugin,
     theft::TheftPlugin,
     theft_view::TheftViewPlugin,
+    tired::TiredPlugin,
+    tired_view::TiredViewPlugin,
     town_view::TownViewPlugin,
     view::ViewPlugin,
     walking::WalkingPlugin,
@@ -112,6 +114,7 @@ fn bench() -> Result<AppExit, Box<dyn std::error::Error>> {
             DriverViewPlugin,
             PassengerViewPlugin,
         ))
+        .add_plugins((TiredPlugin, TiredViewPlugin))
         .add_plugins((KitViewPlugin, OnFootViewPlugin, PolesViewPlugin, YardsViewPlugin))
         .insert_resource(camera.unwrap_or_default());
     } else {

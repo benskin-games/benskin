@@ -45,6 +45,8 @@ const AT_REST: f32 = 0.55;
 
 /// The street goes from its day to its night between these hours.
 const EVENING: (f32, f32) = (18.0, 19.5);
+/// And back to its day between these: from 5:00 to 6:30.
+const DAWN: (f32, f32) = (29.0, 30.5);
 /// The market is heard this far from a street of traders, in metres.
 const MARKET_HEARD: f32 = 40.0;
 /// Nobody looks for a radio further than this, in metres.
@@ -69,6 +71,11 @@ struct Scene {
     gusts: f32,
 }
 
+/// How much of the time between two hours has passed, from 0 to 1.
+fn passed((from, to): (f32, f32), hour: f32) -> f32 {
+    ((hour - from) / (to - from)).clamp(0.0, 1.0)
+}
+
 /// Volume, before its place in the mix, and speed of a loop.
 type Tone = (f32, f32);
 
@@ -83,7 +90,7 @@ impl Scene {
             revs: share * FROM_SPEED + throttle * (1.0 - FROM_SPEED),
             throttle,
             speed,
-            night: ((hour - EVENING.0) / (EVENING.1 - EVENING.0)).clamp(0.0, 1.0),
+            night: (passed(EVENING, hour) - passed(DAWN, hour)).clamp(0.0, 1.0),
             market,
             rain: is_rain(Some(day.weather())),
             gusts: day.wind(),

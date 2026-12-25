@@ -28,7 +28,7 @@ pub(super) fn build(mut commands: Commands, assets: Res<AssetServer>) {
         let file = if size > SMALL { TITLE_FONT } else { TEXT_FONT };
         let font =
             TextFont { font: assets.load(file).into(), font_size: FontSize::Px(size), ..default() };
-        let is_button = matches!(says, Says::Back | Says::Repair | Says::Guard | Says::Sleep);
+        let is_button = matches!(says, Says::Back | Says::Repair | Says::Pay | Says::Sleep);
         let side = if is_button { Justify::Center } else { Justify::Left };
         (says, Text::default(), font, TextColor(color), TextLayout::justify(side))
     };
@@ -77,6 +77,7 @@ pub(super) fn build(mut commands: Commands, assets: Res<AssetServer>) {
                 plate.spawn(words(Says::Title, TITLE, RIPE_PLANTAIN));
                 plate.spawn(words(Says::Risk, BODY, CREAM));
                 plate.spawn(words(Says::Advice, SMALL, CREAM));
+                plate.spawn(words(Says::Rest, SMALL, CREAM));
                 plate.spawn(words(Says::Bill, SMALL, CREAM));
                 plate.spawn(row).with_children(|row| {
                     row.spawn((button(NightAsk::Back), children![words(Says::Back, SMALL, CREAM)]));
@@ -84,14 +85,11 @@ pub(super) fn build(mut commands: Commands, assets: Res<AssetServer>) {
                         button(NightAsk::Repair),
                         children![words(Says::Repair, SMALL, CREAM)],
                     ));
-                    row.spawn((
-                        button(NightAsk::Guard),
-                        children![words(Says::Guard, SMALL, CREAM)],
-                    ));
+                    row.spawn((button(NightAsk::Pay), children![words(Says::Pay, SMALL, CREAM)]));
                     row.spawn((
                         button(NightAsk::Sleep),
                         BackgroundColor(RIPE_PLANTAIN),
-                        children![words(Says::Sleep, BODY, CHARCOAL)],
+                        children![words(Says::Sleep, SMALL, CHARCOAL)],
                     ));
                 });
             });
@@ -107,7 +105,7 @@ pub(super) fn color(tells: Res<Tells>, mut texts: Query<(&Says, &mut TextColor)>
             Tells::Morning(_, night, _) => night.robbed,
             Tells::Nothing => false,
         };
-        let (guard, repair) = match *tells {
+        let (safe, repair) = match *tells {
             Tells::Evening(offer, _) => {
                 (offer.can_pay, offer.repair.is_some_and(|repair| repair.can_pay))
             }
@@ -117,7 +115,7 @@ pub(super) fn color(tells: Res<Tells>, mut texts: Query<(&Says, &mut TextColor)>
         let now = match says {
             Says::Risk if is_bad => RIPE_PLANTAIN,
             Says::Risk => CREAM,
-            Says::Guard => faint(guard),
+            Says::Pay => faint(safe),
             Says::Repair => faint(repair),
             _ => continue,
         };

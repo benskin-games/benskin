@@ -72,8 +72,8 @@ longer are in `scripts/long-files.txt`, and none may join them. To split a file:
 
 ## Start at another hour
 
-The day goes from 7:00 to 22:00 in 30 minutes, then the night stays. To start later, give the hour as a
-number from 7 to 22:
+The day goes from 7:00 to 22:00 in 30 minutes, and the night from 22:00 to 7:00 in 18 minutes. To start
+later, give the hour as a number from 0 to 24. An hour before 7 is in the night after the first day:
 
 | Where | Example |
 |---|---|
@@ -380,16 +380,18 @@ each habit costs.
 ## The end of the day
 
 The driver can end the day at any place, at rest and without a client. The game then saves everything, and
-the next start goes on from there. When the time of the day is over, the same page opens as soon as nobody
-sits on the bike and no chase goes on. The page says how likely a theft is before the driver decides:
+the next start goes on from there. At 22:00 the same page opens once, as soon as nobody sits on the bike
+and no chase goes on. The page says how likely a theft is, and how well the driver sleeps, before the
+driver decides:
 
-| Where the bike sleeps | Price | Risk |
-|---|---|---|
-| At home, beside the row of rooms with the house sign on the map | Free, but the driver has to ride there | None |
-| Anywhere, with a guard for the night | A sum each night | None |
-| Beside colleagues at a stand of moto-taxis | Free | Low |
-| Where someone works under a lamp | Free | Real |
-| Any other place | Free | High |
+| Where the bike sleeps | Price | Risk | The driver sleeps |
+|---|---|---|---|
+| At home, beside the row of rooms with the house sign on the map | Free, but the driver has to ride there | None | Well |
+| At a house that rents a room for a night, with a pale house sign on the map | The highest | None | Well |
+| Anywhere else, with a guard for the night | A sum each night | None | Badly |
+| Beside colleagues at a stand of moto-taxis | Free | Low | Worse |
+| Where someone works under a lamp | Free | Real | Worse |
+| Any other place | Free | High | Worse |
 
 A padlock divides the risk by four. There is one chance for the whole night. If the bike is gone in the
 morning, the owner lends an old one, as after [a theft by day](#a-parked-bike-can-be-stolen).
@@ -399,7 +401,26 @@ and then the phone. Nobody repairs on credit: the money pays as many parts as it
 page lists every cost of the night, their sum, and what the driver has or owes.
 
 The rule is in `crates/sim/src/night.rs`. `play/theft/night.rs` applies it, and
-`show/settings_page/night.rs` shows the page. The price of the guard is in `data/tariffs.toml`.
+`show/settings_page/night.rs` shows the page. The prices of the guard and of the room are in
+`data/tariffs.toml`.
+
+### Work through the night
+
+Nobody has to sleep. The driver may ride on after 22:00, for as many days as he likes. At 7:00 the owner
+takes his share, and the next day starts at once. The bike is not repaired.
+
+A driver who is awake for too long gets tired, and [reacts late](#a-slow-driver):
+
+| Hours awake | What the player notices |
+|---|---|
+| Up to 15 | Nothing: a whole day of work |
+| From 15 to 22 | The bike answers a little late, and a plate says why |
+| From 22 | The bike answers later still, and the eyes of the driver close for a moment, again and again |
+| From 36 | It gets no worse |
+
+A whole night in a safe place takes all the fatigue away. A night beside the bike takes only a part, and
+so does a night of less than 7 hours. The rule is in `crates/sim/src/fatigue.rs`. `play/tired.rs` applies
+it, and `show/tired_view.rs` shows it.
 
 ## What the bike can carry
 
@@ -438,7 +459,7 @@ The player can keep three games. [The settings](#the-settings-page), the control
 
 | What belongs to one game | Name of the text |
 |---|---|
-| The money, a debt included, the things on the bike, its broken parts, whether it is the old bike of the owner, the number of the day and its hour | `savings` |
+| The money, a debt included, the things on the bike, its broken parts, whether it is the old bike of the owner, the number of the day and its hour, how tired the driver is | `savings` |
 | How the owners of the yards feel about the driver | `yards` |
 | The ridden roads, the places and the point on the map | `map` |
 | What [the other riders](#rivals-and-colleagues) think of the driver | `riders` |

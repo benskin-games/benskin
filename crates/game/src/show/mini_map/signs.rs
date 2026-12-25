@@ -15,6 +15,8 @@ pub(super) enum Sign {
     Visited(usize),
     /// Where he deposits money.
     Counter,
+    /// A house that rents rooms for the night, by its number from the nearest.
+    Room(usize),
     /// Where he lives.
     Home,
     /// Where he repairs the bike.
@@ -58,7 +60,7 @@ impl Sign {
             Self::Trade { kind: Trade::Bank, .. } => "icons/map-bank.png",
             Self::Visited(_) => "icons/map-visited.png",
             Self::Counter => "icons/map-counter.png",
-            Self::Home => "icons/map-home.png",
+            Self::Room(_) | Self::Home => "icons/map-home.png",
             Self::RepairShop => "icons/map-repair-shop.png",
             Self::Asked | Self::Destination(_) => "icons/map-destination.png",
             Self::Picked => "icons/map-picked.png",
@@ -67,9 +69,13 @@ impl Sign {
         }
     }
 
-    /// Its colour on top of the icon. Someone who only asks is fainter than a client.
+    /// Its colour on top of the icon. Someone who only asks is fainter than a client, and a room for
+    /// one night is fainter than the home of the driver.
     pub(super) fn tint(self) -> Color {
-        if self == Self::Asked { Color::WHITE.with_alpha(0.55) } else { Color::WHITE }
+        match self {
+            Self::Asked | Self::Room(_) => Color::WHITE.with_alpha(0.55),
+            _ => Color::WHITE,
+        }
     }
 
     /// Its size beside the sign of the driver.
@@ -77,6 +83,7 @@ impl Sign {
         match self {
             Self::Trade { .. } => 0.6,
             Self::Visited(_) => 0.5,
+            Self::Room(_) => 0.7,
             _ => 1.0,
         }
     }

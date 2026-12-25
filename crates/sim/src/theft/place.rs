@@ -25,10 +25,14 @@ const ASIDE: [f32; 4] = [6.0, 7.0, 8.0, 9.0];
 /// From the crossroads to a stand, at least and at most.
 const ALONG: (u8, u8) = (9, 24);
 
-/// The driver parks this near to the house where he lives.
+/// The driver parks this near to the house where he sleeps.
 const AT_HOME: f32 = 7.0;
 /// He does not live next to where he starts a new game.
 const LIVES_AWAY: f32 = 90.0;
+
+/// From one house that rents a room for a single night to the next, and from his home, at least. The
+/// others only rent by the month.
+const ROOMS_APART: f32 = 300.0;
 
 /// Where other moto-taxi drivers wait for clients. They look after a colleague's bike for free.
 #[derive(Debug, Clone, Copy, PartialEq)]
@@ -47,6 +51,8 @@ pub struct Places {
     open_at_night: Vec<Lot>,
     always_open: Vec<Lot>,
     home: Option<Lot>,
+    /// The rows of rooms that rent one for a night.
+    rooms: Vec<Lot>,
 }
 
 impl Places {
@@ -54,16 +60,19 @@ impl Places {
     #[must_use]
     pub fn of(map: &Map) -> Self {
         let buildings = map.buildings();
-        let open = |kinds: &[BuildingKind]| {
+        let open = |kinds: &[BuildingKind]| -> Vec<Lot> {
             let wanted = buildings.iter().filter(|it| kinds.contains(&it.kind));
             wanted.map(|it| it.area).collect()
         };
+        let home = home(&buildings);
+        let rooms = rooms(&open(&[BuildingKind::Rooms]), home);
         Self {
             stands: stands(map),
             open_by_day: open(&[BuildingKind::Shop, BuildingKind::Callbox, BuildingKind::Stall]),
             open_at_night: open(&[BuildingKind::Bar]),
             always_open: map.counters().map(|it| Area::around(it, (0.0, 0.0)).into()).collect(),
-            home: home(&buildings),
+            home,
+            rooms,
         }
     }
 
@@ -73,7 +82,19 @@ impl Places {
         self.home
     }
 
-    /// Where the bike sleeps at this place of `map`, without a guard.
+    /// The houses where a room is for rent for one night.
+    #[must_use]
+    pub fn rooms(&self) -> &[Lot] {
+        &self.rooms
+    }
+
+    /// Whether a room is for rent at this place.
+    #[must_use]
+    pub fn has_a_room(&self, at: (f32, f32)) -> bool {
+        self.rooms.iter().any(|it| it.distance(at.0, at.1) < AT_HOME)
+    }
+
+    /// Where the bike sleeps at this place of `map`, for a driver who pays nothing.
     #[must_use]
     pub fn bed(&self, map: &Map, at: (f32, f32)) -> Bed {
         if self.home.is_some_and(|home| home.distance(at.0, at.1) < AT_HOME) {
@@ -110,6 +131,18 @@ fn home(buildings: &[Building]) -> Option<Lot> {
     let away = |lot: &Lot| lot.distance(0.0, 0.0);
     let rooms = buildings.iter().filter(|it| it.kind == BuildingKind::Rooms).map(|it| it.area);
     rooms.filter(|it| away(it) > LIVES_AWAY).min_by(|a, b| away(a).total_cmp(&away(b)))
+}
+
+/// Some of these houses, far from each other and from `home`.
+fn rooms(houses: &[Lot], home: Option<Lot>) -> Vec<Lot> {
+    let mut rooms: Vec<Lot> = Vec::new();
+    for house in houses {
+        let (x, z) = house.middle();
+        if home.iter().chain(&rooms).all(|other| other.distance(x, z) >= ROOMS_APART) {
+            rooms.push(*house);
+        }
+    }
+    rooms
 }
 
 fn has_a_lamp(map: &Map, x: f32, z: f32) -> bool {
@@ -207,6 +240,23 @@ mod tests {
             assert_ne!(places.bed(&map, (0.0, 0.0)), Bed::Home);
             assert_eq!(places.bed(&map, (x, z)), Bed::Home);
         }
+    }
+
+    #[test]
+    fn rooms_are_for_rent_in_several_places_and_never_at_home() {
+        let map = Map::first(21);
+        let places = Places::of(&map);
+        let count = places.rooms().len();
+        assert!((5..=30).contains(&count), "{count} houses rent rooms");
+        for room in places.rooms() {
+            let (x, z) = room.middle();
+            assert!(places.has_a_room((x, z)));
+            let near = places.rooms().iter().filter(|it| it.distance(x, z) < ROOMS_APART);
+            assert_eq!(near.count(), 1, "only itself");
+        }
+        let home = places.home().expect("he lives somewhere").middle();
+        assert!(places.rooms().iter().all(|it| it.middle() != home));
+        assert!(!places.has_a_room((0.0, 0.0)));
     }
 
     #[test]

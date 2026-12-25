@@ -15,12 +15,14 @@ use super::{KnownPlaces, News, StolenBike, getaway::Ridden};
 use crate::{
     bike::{Bike, Fitted},
     client::Client,
+    daylight::{NIGHT, NIGHT_ENDS},
     ground::Town,
     on_foot::OnFoot,
     parts::Damage,
     purse::{self, Purse},
     runaway::Prices,
     seeds::{Behaviour, Seeds, dice_at},
+    tired::WokeUp,
     weather::{Day, DaysBefore},
 };
 
@@ -34,8 +36,8 @@ const BESIDE: f32 = 4.0;
 /// The player ends the day here.
 #[derive(Message, Debug, Clone, Copy, PartialEq, Eq)]
 pub struct EndsTheDay {
-    /// Whether they pay someone to look after the bike all night.
-    pub guarded: bool,
+    /// Whether they pay for [what is for sale here](Offer::sells): a room, or a guard.
+    pub pays: bool,
     /// What they paid for repairs this evening, in FCFA.
     pub repaired: i64,
 }
@@ -49,7 +51,7 @@ pub struct Morning {
     pub bill: Bill,
 }
 
-/// Whether the driver sleeps now. While this is there, no day ends by itself.
+/// Whether the driver sleeps now. While this is there, he may also ride through the whole night.
 #[derive(Resource, Debug, Default)]
 pub struct Night {
     /// The night has passed, and the evening is still to pay.
@@ -103,14 +105,18 @@ pub(crate) struct Repair {
 /// What the player learns before they end the day here.
 #[derive(Debug, Clone, Copy, PartialEq, Eq)]
 pub(crate) struct Offer {
-    /// What may happen to the bike without a guard.
+    /// What may happen to the bike when the driver pays nothing.
     pub(crate) risk: Risk,
     /// Whether a padlock would lower the risk.
     pub(crate) lacks_a_padlock: bool,
-    /// What a guard wants, in FCFA.
-    pub(crate) guard: i64,
+    /// A safe place for money: a room where one is for rent, else a guard. Home needs neither.
+    pub(crate) sells: Option<Bed>,
+    /// What it costs, in FCFA.
+    pub(crate) price: i64,
     /// Whether the driver has as much.
     pub(crate) can_pay: bool,
+    /// Whole hours until the next morning.
+    pub(crate) hours: u8,
     /// Something only while a part is broken.
     pub(crate) repair: Option<Repair>,
 }
@@ -132,9 +138,9 @@ pub(crate) struct Here<'w, 's> {
 }
 
 impl Here<'_, '_> {
-    /// Whether the time of this day is over.
+    /// Whether the working hours of this day are over.
     pub(crate) fn is_late(&self) -> bool {
-        self.day.second() >= self.prices.0.time.day
+        self.day.hour() >= NIGHT
     }
 
     /// Whether nothing keeps the driver on the road: no client, and no chase.
@@ -158,13 +164,22 @@ impl Here<'_, '_> {
     }
 
     pub(crate) fn offer(&self) -> Offer {
-        let (risk, kit) = (self.bed().risk(self.bike.2.0), self.bike.2.0);
-        let guard = Bed::Guarded.price(&self.prices.0);
+        let (bed, kit) = (self.bed(), self.bike.2.0);
+        let risk = bed.risk(kit);
+        let Vec3 { x, z, .. } = self.bike.0.translation;
+        let sells = match bed {
+            Bed::Home => None,
+            _ if self.places.0.has_a_room((x, z)) => Some(Bed::Room),
+            _ => Some(Bed::Guarded),
+        };
+        let price = sells.map_or(0, |bed| bed.price(&self.prices.0));
         Offer {
             risk,
             lacks_a_padlock: risk > Risk::None && !kit.has(Item::Padlock),
-            guard,
-            can_pay: self.purse.wallet().holds(Pays::Both) >= guard,
+            sells,
+            price,
+            can_pay: self.purse.wallet().holds(Pays::Both) >= price,
+            hours: (NIGHT_ENDS - self.day.hour()).round() as u8,
             repair: self.repair(),
         }
     }
@@ -188,6 +203,7 @@ impl Plugin for NightPlugin {
     fn build(&self, app: &mut App) {
         app.init_resource::<Night>()
             .init_resource::<Slept>()
+            .init_resource::<WokeUp>()
             .init_resource::<Seeds>()
             .add_message::<EndsTheDay>()
             .add_message::<Morning>()
@@ -207,9 +223,9 @@ fn choose(mut commands: Commands, mut asked: MessageReader<EndsTheDay>, here: He
     let Some(ask) = asked.read().last() else { return };
     // Late in the evening, the bike stays where it is.
     if here.is_free() && (here.is_late() || here.can_stop()) {
-        let bed = here.bed();
-        let guarded = ask.guarded && bed != Bed::Home && here.offer().can_pay;
-        let bed = if guarded { Bed::Guarded } else { bed };
+        let offer = here.offer();
+        let paid = offer.sells.filter(|_| ask.pays && offer.can_pay);
+        let bed = paid.unwrap_or_else(|| here.bed());
         commands.insert_resource(Tonight { bed, repaired: ask.repaired });
     }
 }
@@ -220,7 +236,7 @@ fn sleep(
     mut commands: Commands,
     tonight: Option<Res<Tonight>>,
     (days, seeds): (Res<DaysBefore>, Res<Seeds>),
-    (mut night, mut slept): (ResMut<Night>, ResMut<Slept>),
+    (mut night, mut slept, mut woke_up): (ResMut<Night>, ResMut<Slept>, ResMut<WokeUp>),
     bike: Single<Resting, (With<Bike>, Without<StolenBike>)>,
     mut ridden: Ridden,
     mut mornings: MessageWriter<Morning>,
@@ -235,6 +251,7 @@ fn sleep(
     // The driver had the money a moment ago, when they asked.
     let mut is_paid = false;
     ridden.purse.update(|wallet| is_paid = bed.pay(wallet, &tariffs));
+    woke_up.0 = woke_up.now(&ridden.day).slept(bed, NIGHT_ENDS - ridden.day.hour());
     let own = ridden.own();
     let mut luck = dice_at(seeds.with(Behaviour::Thefts, SEED), days.0.into());
     let robbed = bed.is_robbed(own.kit, luck.f32());
@@ -245,7 +262,8 @@ fn sleep(
     night.sleeps = true;
     let bill = Bill {
         owner: tariffs.costs.owner_fee,
-        guard: if is_paid { bed.price(&tariffs) } else { 0 },
+        guard: if is_paid && bed != Bed::Room { bed.price(&tariffs) } else { 0 },
+        room: if is_paid && bed == Bed::Room { bed.price(&tariffs) } else { 0 },
         repairs: repaired,
         lent_bike: if robbed { tariffs.theft.lent_bike } else { 0 },
     };

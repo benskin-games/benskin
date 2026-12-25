@@ -19,7 +19,7 @@ use bevy::{
 use fastrand::Rng;
 
 use crate::{
-    daylight::Daylight,
+    daylight::{Daylight, NIGHT_ENDS},
     mirror::Eye,
     quality::{self, QualityChoice},
     seeds::Seeds,
@@ -147,6 +147,9 @@ fn spawn(
     ));
 }
 
+/// The seed of the day that the clouds belong to, and the hour a moment ago.
+type LastSeen = Option<(u64, f32)>;
+
 /// The dome follows the player, and shows the hour and the weather.
 pub(crate) fn color(
     time: Res<Time>,
@@ -154,17 +157,17 @@ pub(crate) fn color(
     (days, seeds): (Option<Res<DaysBefore>>, Option<Res<Seeds>>),
     tier: Option<Res<QualityChoice>>,
     camera: Single<&Transform, (Eye, Without<Dome>)>,
-    (mut heavens, mut clouds_of): (ResMut<Assets<Heaven>>, Local<Option<u64>>),
+    (mut heavens, mut clouds_of): (ResMut<Assets<Heaven>>, Local<LastSeen>),
     mut domes: Query<(&MeshMaterial3d<Heaven>, &mut Transform), With<Dome>>,
 ) {
     let days = days.map(|days| *days).unwrap_or_default();
     let seeds = seeds.map(|seeds| *seeds).unwrap_or_default();
     let today = weather::seed_of(days.0, &seeds);
-    // Another day has other clouds, and so has another game.
-    let fresh = (*clouds_of != Some(today)).then(|| {
-        *clouds_of = Some(today);
-        anywhere(today)
-    });
+    // Another day has other clouds, and so has another game. But who saw the morning come goes on
+    // under the same ones.
+    let before = clouds_of.replace((today, day.hour()));
+    let is_other = before.is_none_or(|(seen, hour)| seen != today && hour < SEES_THE_MORNING);
+    let fresh = is_other.then(|| anywhere(today));
     let steps = quality::now(tier).settings().cloud_steps;
     for (material, mut place) in &mut domes {
         place.translation = camera.translation;
@@ -179,6 +182,9 @@ pub(crate) fn color(
             lightning::at(time.elapsed_secs(), air.rain(), &seeds);
     }
 }
+
+/// Who was awake at this hour, 6:45, sees the same clouds at 7:00.
+const SEES_THE_MORNING: f32 = NIGHT_ENDS - 0.25;
 
 /// Where the day of this seed finds its clouds, and how they bend.
 fn anywhere(seed: u64) -> [Vec4; 2] {

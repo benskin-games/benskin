@@ -73,6 +73,7 @@ pub mod street_people;
 pub mod textures;
 pub mod theft_view;
 pub mod thrown;
+pub mod tired_view;
 pub mod town_detail;
 pub mod town_look;
 pub mod town_view;

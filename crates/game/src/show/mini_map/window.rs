@@ -33,6 +33,8 @@ pub(super) const NAME: Vec2 = Vec2::new(260.0, 28.0);
 const BLUE: Color = Color::srgb_u8(0x5b, 0x8f, 0xd6);
 /// The driver keeps this many visited places on the screen at most.
 pub(super) const MOST_VISITED: usize = 48;
+/// The large town has fewer houses that rent rooms for a night.
+const MOST_ROOMS: usize = 32;
 
 /// Something in the middle of the map, before it moves.
 fn in_the_middle(size: Vec2) -> Node {
@@ -104,6 +106,7 @@ pub(super) fn build(
             let signs = signs::trades(&town.0)
                 .into_iter()
                 .chain((0..MOST_VISITED).map(Sign::Visited))
+                .chain((0..MOST_ROOMS).map(Sign::Room))
                 .chain([Sign::Counter, Sign::Home, Sign::RepairShop, Sign::Asked])
                 .chain((0..SEATS).map(Sign::Destination))
                 .chain([Sign::Picked, Sign::Bike, Sign::Driver]);
@@ -220,6 +223,7 @@ pub(super) fn build_over(mut commands: Commands, assets: Res<AssetServer>) {
                 (Says::RepairShop, Sign::RepairShop),
                 (Says::Counter, Sign::Counter),
                 (Says::Home, Sign::Home),
+                (Says::Room, Sign::Room(0)),
                 (Says::Shop, trade(Shop)),
                 (Says::Bar, trade(Bar)),
                 (Says::Bank, trade(Bank)),

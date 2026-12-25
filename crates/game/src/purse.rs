@@ -15,6 +15,7 @@ use crate::{
     runaway::{self, ChaseOver, Prices},
     seeds::Seeds,
     theft::night::Night,
+    tired::WokeUp,
     weather::{self, Day, DaysBefore},
 };
 
@@ -187,23 +188,27 @@ fn deposit(
     }
 }
 
-/// A broken bike stays broken. The next morning comes at once, with its own
-/// weather. The day ends when its time is over, or when the driver [sleeps](Night), if they can.
+/// The next morning comes at once, with its own weather, and a broken bike stays broken. The day ends
+/// when the driver [sleeps](Night). Who rides through the whole night pays the owner in the morning
+/// too. Where nobody can sleep, the day ends when its time is over.
 pub(crate) fn end_the_day(
     (prices, seeds): (Res<Prices>, Res<Seeds>),
     night: Option<ResMut<Night>>,
     mut day: ResMut<Day>,
     mut purse: ResMut<Purse>,
     mut evening: MessageWriter<Evening>,
-    mut days: ResMut<DaysBefore>,
+    (mut days, woke_up): (ResMut<DaysBefore>, Option<ResMut<WokeUp>>),
 ) {
     let tariffs: &Tariffs = &prices.0;
-    let is_over = match night {
+    let rested = match night {
         Some(mut night) => take(&mut night.sleeps),
         None => day.second() >= tariffs.time.day,
     };
-    if !is_over {
+    if !rested && !day.is_the_next_morning() {
         return;
+    }
+    if !rested && let Some(mut woke_up) = woke_up {
+        woke_up.0 = woke_up.now(&day);
     }
     let mut fee = 0;
     purse.update(|wallet| fee = wallet.end_the_day(tariffs));
