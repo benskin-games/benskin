@@ -122,6 +122,9 @@ stands on the ground, and its triangles at each step.
 picture and the same material. From the Medium level up, a second layer of thick short grass stands
 around the camera. It reaches 18 m on Medium, 27 m on Strong and 35 m on Full.
 
+A lawn is grass that gardeners look after, as around the ministries: `Verge::tended`. Its blades are
+12 to 27 cm high, always green, and differ in shade, so that it has volume.
+
 `room.rs` keeps plants out of other things. A tree turns, or stays smaller, where a branch would go
 through a wall. Grass leaves out the ground of buildings, vehicles and other solid things.
 `view/seen_ground.rs` gives the height of the ground that the camera sees. Use it for anything that

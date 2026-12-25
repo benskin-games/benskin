@@ -79,7 +79,10 @@ impl Field {
 
 /// What stands at one spot in each quarter. A quarter adds its list here.
 pub(super) fn standing() -> impl Iterator<Item = Standing> {
-    [plantation::STANDING.as_slice()].into_iter().flatten().copied()
+    [plantation::STANDING.as_slice(), ministries::STANDING.as_slice()]
+        .into_iter()
+        .flatten()
+        .copied()
 }
 
 /// The plants of all fields, row by row. A quarter adds its fields here.

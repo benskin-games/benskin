@@ -39,9 +39,9 @@ pub use play::{
 };
 pub(crate) use play::{footing, standing, work};
 pub(crate) use show::{
-    banks_view, bounce, dome, flora, glow, ground_look, ground_photos, mirror, mirror_copies,
-    open_water, patch, photos, round, shade, shore, smooth, soil_look, soup, tumble, ui,
-    vehicle_look, wall_photos, water, waves, wet,
+    banks_view, bounce, dome, flora, glow, ground_look, ground_photos, ministry_look, mirror,
+    mirror_copies, open_water, patch, photos, round, shade, shore, smooth, soil_look, soup, tumble,
+    ui, vehicle_look, wall_photos, water, waves, wet,
 };
 pub use show::{
     bike_joined, bike_view, bumps_view, cables, camera, cars_view, chase_view, coats, counter_page,

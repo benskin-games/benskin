@@ -146,6 +146,15 @@ fn building(kind: BuildingKind, edition: u8) -> Vec<Part> {
         (BuildingKind::StationGate, _) => vec![model("building-station-gate")],
         (BuildingKind::WaterTower, _) => vec![model("building-water-tower")],
         (BuildingKind::ChiefHall, _) => vec![model("building-chief-hall")],
+        // `textured` names their models.
+        (
+            BuildingKind::MinistryTower
+            | BuildingKind::MinistrySlab
+            | BuildingKind::MinistryOffice
+            | BuildingKind::CouncilHall
+            | BuildingKind::CarvedPoles,
+            _,
+        ) => Vec::new(),
         (BuildingKind::StadiumStand, _) => {
             // Its roof stands on posts behind the seats.
             let roof = Transform::from_xyz(0.0084, 0.0, 0.3593);
