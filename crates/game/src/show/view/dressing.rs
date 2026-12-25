@@ -84,7 +84,7 @@ pub(super) fn dress_the_map(
         let look = FarLook {
             hanging: far_mesh(&shape.0, stretch).translated_by(Vec3::new(x, 0.0, z)),
             level: (!stretch.is_main()).then(|| level_mesh(&shape.0, &stretch.area())),
-            part: (x / FAR_PART).round() as i32,
+            part: (Vec2::new(x, z) / FAR_PART).round().as_ivec2().into(),
         };
         commands.entity(entity).insert(look);
     }
@@ -106,15 +106,18 @@ pub(super) struct FarLook {
     hanging: Mesh,
     /// For a stretch that looks level: without that edge, where all ground around it is level too.
     level: Option<Mesh>,
-    part: i32,
+    part: Part,
 }
+
+/// The number of a part of the map along `x` and along `z`.
+type Part = (i32, i32);
 
 /// The far looks of all stretches in one part of the map together: one draw call for all of them.
 #[derive(Component)]
-pub(super) struct FarGround(i32);
+pub(super) struct FarGround(Part);
 
-/// How wide a part of the map is, along `x`, in metres: about a neighbourhood. The camera leaves
-/// out the parts that it does not see.
+/// The side of a part of the map, in metres: about a neighbourhood. The camera leaves out the parts
+/// that it does not see.
 const FAR_PART: f32 = 340.0;
 
 /// Shows the far look of a stretch until all its pieces are dressed. The mesh is only made again
@@ -126,7 +129,7 @@ pub(super) fn join_the_far_look(
     stretches: Query<(Entity, &Stretch, &FarLook)>,
     dressed: Query<(), With<Dressed>>,
     ground: Query<(Entity, &FarGround)>,
-    mut before: Local<BTreeMap<i32, Vec<(Entity, bool)>>>,
+    mut before: Local<BTreeMap<Part, Vec<(Entity, bool)>>>,
 ) {
     let is_far = |stretch: &Stretch| {
         let here = stretch.here();
@@ -134,7 +137,7 @@ pub(super) fn join_the_far_look(
     };
     let uneven = stretches.iter().filter(|(_, stretch, _)| stretch.is_main() || !is_far(stretch));
     let uneven: Vec<Area> = uneven.map(|(_, stretch, _)| stretch.area().grown(1.0)).collect();
-    let mut now: BTreeMap<i32, Vec<(Entity, bool)>> = BTreeMap::new();
+    let mut now: BTreeMap<Part, Vec<(Entity, bool)>> = BTreeMap::new();
     for (entity, stretch, look) in &stretches {
         let part = now.entry(look.part).or_default();
         if is_far(stretch) {

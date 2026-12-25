@@ -26,11 +26,12 @@ const THICKENS_OVER: f32 = 0.45;
 /// How often grass grows beside a street, from 0 to 1.
 fn wildness(life: Life) -> f32 {
     match life {
-        Life::Trade => 0.15,
+        Life::Trade | Life::Station => 0.15,
         Life::Axis | Life::OldHomes => 0.3,
-        Life::Homes => 0.55,
+        Life::Homes | Life::Estate => 0.55,
         Life::NewHomes => 0.65,
         Life::Quiet => 0.75,
+        Life::Lowland => 0.8,
         Life::OpenRoad => 0.8,
     }
 }

@@ -216,6 +216,7 @@ impl Level {
                 puffs: 256,
             },
             Self::Full => RenderSettings {
+                msaa_samples: 8,
                 shadow_distance: 60,
                 street_lamps: 10,
                 bulbs: 16,

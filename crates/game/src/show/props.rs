@@ -6,7 +6,7 @@ use avian3d::prelude::*;
 use benskin_sim::crash::Obstacle;
 use bevy::{asset::AssetLoadFailedEvent, prelude::*};
 
-use crate::{breakage::Condition, ground::Ground, parts::Obstructs, textures::ModelTexture};
+use crate::{breakage::Condition, ground::Ground, parts::Obstructs};
 
 /// Size of the bench, in metres: length, height and depth.
 pub const BENCH_SIZE: Vec3 = Vec3::new(1.5, 0.49, 0.34);
@@ -100,8 +100,7 @@ fn dress(
 ) {
     for bench in &benches {
         let model = assets.load(GltfAssetLabel::Scene(0).from_asset(BENCH_MODEL));
-        let texture = ModelTexture { name: "prop-bench", radius: BENCH_SIZE.length() / 2.0 };
-        commands.entity(bench).insert((WorldAssetRoot(model), texture));
+        commands.entity(bench).insert(WorldAssetRoot(model));
     }
 }
 

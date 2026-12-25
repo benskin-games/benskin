@@ -212,7 +212,7 @@ impl Page {
         match row {
             Row::Dashboard(Item::MapPlace) => self.tab == Tab::Dashboard && self.places_the_map,
             Row::Dashboard(_) => self.tab == Tab::Dashboard,
-            Row::Volume(_) => self.tab == Tab::Sound,
+            Row::Volume(_) | Row::Shakes => self.tab == Tab::Sound,
             Row::Picture | Row::Relief | Row::Round => self.tab == Tab::Graphics,
             Row::Fullscreen => self.tab == Tab::Graphics && self.fullscreen,
             _ => self.tab == Tab::Game,
