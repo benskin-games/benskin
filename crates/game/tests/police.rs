@@ -232,6 +232,7 @@ fn a_second_officer_leaves_once_the_player_has_answered_the_first() {
 fn way_beside_the_street() -> Option<f32> {
     let map = street::map();
     let mut solid: Vec<_> = map.buildings().into_iter().map(|it| it.area).collect();
+    solid.extend(map.vehicles().into_iter().map(|it| it.area));
     solid.extend(map.objects().iter().filter_map(Object::solid));
     let ways = (40..200u8).map(|step| f32::from(step) / 2.0).flat_map(|x| [x, -x]);
     let is_free = |x: &f32| {
