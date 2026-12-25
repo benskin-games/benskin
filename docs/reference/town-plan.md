@@ -69,13 +69,39 @@ No map can grow over 2,000 metres, because one picture covers its ground, and so
 larger one. So each town is a map of its own. The road to the others leaves at the toll, at 1160,
 -1010. An old earth road also leads there.
 
-| Map | What it is | About how long |
-|---|---|---|
-| Large town | This page | Up to 7 minutes from end to end |
-| First road | Hills, coffee, villages beside the road, trucks | 4 km of bends |
-| Mountain town | Cooler and greener, below a mountain, with a railway station | 1 km wide |
-| Second road | High grassland, fog in the morning | 4 km of bends |
-| Market town | A large weekly market, with cattle | 1 km wide |
+| Map | Its file in `crates/sim/src/layout/regions/` | What it is | About how large |
+|---|---|---|---|
+| Large town | None: `layout.rs`, `outskirts.rs` and `quarters/` | This page | Up to 7 minutes from end to end |
+| First road | `first_road.rs` | Hills, coffee, villages beside the road, trucks | 4 km of bends |
+| Mountain town, Nkongsamba | `mountain_town.rs` | Cooler and greener, below a mountain, with a railway station | 1 km wide |
+| Second road | `second_road.rs` | High grassland, fog in the morning | 4 km of bends |
+| Market town, Mbouda | `market_town.rs` | A large weekly market, with cattle | 1 km wide |
 
-None of the last four exists yet. The first step is to let the game change from one map to another
-at the toll. Each map then has its own file.
+The last four are there with the least that a rider needs to go through them. Only the builder of a
+map edits its file.
+
+### How two maps join
+
+`crates/sim/src/region.rs` holds the rule. A `Region` is one map, and `Map::of` lays it. `Map::first`
+is the large town.
+
+A `Gate` is the end of a road, with the map behind it. A rider who comes closer than 5 metres to it
+leaves. They come in at the gate of the other map that leads back, 25 metres inside and looking into
+the map.
+
+### Rules for a map
+
+The tests of `region.rs` check each of these for every map:
+
+- Each gate stands at the end of a street, and the other map has a gate that leads back. You may move
+  a gate, but the map behind it stays the same.
+- A road has two gates and is 3.5 to 4.6 km long.
+- Every street hangs together with the others and has ground under it. No two areas of the ground
+  overlap. `ground_beside` finds the ground beside bends for you.
+- The borders of the ground lie at a multiple of 20 along `z`, and at 10 past one along `x`.
+- The map stays under 2,000 metres on each side.
+- A town has a kiosk, a workshop, a market and one main street, at `x` = 0 along `z`. The other riders
+  and those who cross look for it there. A road has no main street, so nobody else rides on it yet.
+- The kiosk stands 16 metres east of a street along `z`, and the workshop 16 metres west of one.
+
+A place, a building or a landmark works as in a quarter of the large town.

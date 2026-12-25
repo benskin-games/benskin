@@ -9,11 +9,13 @@ use fastrand::Rng;
 
 use crate::{
     map::{Area, Layout, Life, Place, PlaceKind, Street, WORN, Zone},
+    region::{Gate, Region},
     soil::Soil,
 };
 
 mod outskirts;
 mod quarters;
+pub(crate) mod regions;
 
 type Point = (f32, f32);
 
@@ -73,6 +75,12 @@ pub(crate) fn places(seed: u32) -> Vec<Place> {
     places
 }
 
+/// Where the road to the other towns leaves the large town.
+pub(crate) fn gate() -> Gate {
+    let (x, z) = quarters::TOLL;
+    Gate::new((x, z), (x - 1.0, z), Region::FirstRoad)
+}
+
 /// The ground between the neighbourhoods.
 pub(crate) fn open_land() -> Vec<Area> {
     [&outskirts::OPEN[..], &quarters::OPEN[..]].concat()
@@ -94,8 +102,15 @@ pub(crate) fn streets(seed: u32) -> (Vec<Street>, usize) {
     around.extend(quarters::all(seed).into_iter().flat_map(|quarter| quarter.lanes));
     lanes.extend(old);
     let first = lanes.iter().map(Vec::len).sum();
-    let numbered = (0..).zip(lanes.into_iter().chain(around));
-    let streets = numbered
+    lanes.extend(around);
+    let streets = numbered(lanes);
+    (streets, first)
+}
+
+/// The streets of these lanes. Each one knows its lane, and how far along it is.
+fn numbered(lanes: Vec<Vec<Street>>) -> Vec<Street> {
+    let numbered = (0..).zip(lanes);
+    numbered
         .flat_map(|(lane, parts)| {
             let mut before = 0.0;
             parts.into_iter().map(move |part| {
@@ -104,8 +119,7 @@ pub(crate) fn streets(seed: u32) -> (Vec<Street>, usize) {
                 part
             })
         })
-        .collect();
-    (streets, first)
+        .collect()
 }
 
 /// A lane through these points, one after the other.

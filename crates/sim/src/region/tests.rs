@@ -1,0 +1,169 @@
+use super::*;
+use crate::{
+    destination::Destinations,
+    map::{Place, PlaceKind},
+    waiting::WaitingPlaces,
+};
+
+const SEED: u32 = 21;
+
+/// The maps that this module lays. The tests of `map` look at the large town.
+fn others() -> impl Iterator<Item = (Region, Map)> {
+    Region::ALL.into_iter().skip(1).map(|region| (region, Map::of(region, SEED)))
+}
+
+fn far(one: (f32, f32), other: (f32, f32)) -> f32 {
+    (one.0 - other.0).hypot(one.1 - other.1)
+}
+
+#[test]
+fn every_key_leads_back_to_its_map() {
+    for region in Region::ALL {
+        assert_eq!(Region::from_key(region.key()), Some(region));
+    }
+    assert_eq!(Region::from_key("the moon"), None);
+}
+
+#[test]
+fn every_gate_has_one_that_leads_back() {
+    for region in Region::ALL {
+        let map = Map::of(region, SEED);
+        assert_eq!(map.region, region);
+        for gate in map.gates {
+            let there = Map::of(gate.to, SEED);
+            assert!(there.gate_to(region).is_some(), "from {region:?} to {:?}", gate.to);
+        }
+    }
+}
+
+#[test]
+fn a_rider_can_go_to_every_town() {
+    let mut seen = vec![Region::LargeTown];
+    let mut at = 0;
+    while let Some(&here) = seen.get(at) {
+        let gates = Map::of(here, SEED).gates;
+        seen.extend(
+            gates.iter().map(|gate| gate.to).filter(|to| !seen.contains(to)).collect::<Vec<_>>(),
+        );
+        at += 1;
+    }
+    assert_eq!(seen.len(), Region::ALL.len());
+}
+
+#[test]
+fn a_gate_takes_whoever_rides_to_the_end_and_nobody_who_comes_in() {
+    for region in Region::ALL {
+        let map = Map::of(region, SEED);
+        for gate in &map.gates {
+            assert!(map.streets.iter().any(|street| street.passes(gate.at)), "{gate:?}");
+            assert_eq!(map.leaves(gate.at.0, gate.at.1), Some(gate));
+            let (x, z) = gate.comes_in();
+            assert_eq!(map.leaves(x, z), None, "{region:?} sends riders back at once");
+            assert!(map.streets.iter().any(|street| street.locate(x, z).across.abs() < 1.0));
+            assert!(map.has_ground(x, z));
+        }
+    }
+}
+
+#[test]
+fn each_road_leads_from_one_town_to_the_next() {
+    use Region::{FirstRoad, LargeTown, MarketTown, MountainTown, SecondRoad};
+    for (road, from, to) in [
+        (FirstRoad, LargeTown, MountainTown),
+        (FirstRoad, MountainTown, LargeTown),
+        (SecondRoad, MountainTown, MarketTown),
+        (SecondRoad, MarketTown, MountainTown),
+    ] {
+        assert_eq!(road.town_after(from), to);
+        let map = Map::of(road, SEED);
+        assert!(map.gate_to(from).is_some() && map.gate_to(to).is_some());
+    }
+    assert_eq!(MountainTown.town_after(FirstRoad), MountainTown);
+}
+
+#[test]
+fn a_road_between_two_towns_is_about_4_km_long() {
+    for (region, map) in others().filter(|(region, _)| !region.is_town()) {
+        let [one, other] = &map.gates[..] else { panic!("{region:?} needs two gates") };
+        let metres = Destinations::of(&map).metres(one.at, other.at);
+        assert!((3_500.0..4_600.0).contains(&metres), "{region:?} is {metres} m long");
+    }
+}
+
+#[test]
+fn every_street_of_a_map_is_in_reach_and_on_the_ground() {
+    for (region, map) in others() {
+        let stops = map.stops();
+        let mut seen = vec![stops[0]];
+        let mut at = 0;
+        while let Some(&here) = seen.get(at) {
+            let next = map.next_of(&stops, here);
+            seen.extend(next.into_iter().filter(|it| !seen.contains(it)).collect::<Vec<_>>());
+            at += 1;
+        }
+        assert_eq!(seen.len(), stops.len(), "{region:?}: a street hangs loose");
+        for street in &map.streets {
+            for step in 0..=10u8 {
+                let along = street.length() * f32::from(step) / 10.0;
+                for across in [-8.0, 8.0] {
+                    let (x, z) = street.point(along, across);
+                    // Nobody rides past the end of a road.
+                    let is_end = map.gates.iter().any(|gate| far(gate.at, (x, z)) < 10.0);
+                    assert!(is_end || map.has_ground(x, z), "{region:?}: no ground at {x}, {z}");
+                }
+            }
+        }
+    }
+}
+
+#[test]
+fn the_ground_lies_on_whole_squares_without_overlap_and_fits_into_one_picture() {
+    for (region, map) in others() {
+        for (at, area) in map.ground.iter().enumerate() {
+            for x in [area.low.0, area.high.0] {
+                assert_eq!((x - 10.0).rem_euclid(20.0), 0.0, "{region:?}: {area:?}");
+            }
+            for z in [area.low.1, area.high.1] {
+                assert_eq!(z.rem_euclid(20.0), 0.0, "{region:?}: {area:?}");
+            }
+            assert!(map.ground[..at].iter().all(|it| !it.overlaps(area)), "{region:?}: {area:?}");
+        }
+        let ends = |along: fn((f32, f32)) -> f32| {
+            let low = map.ground.iter().map(|it| along(it.low)).fold(f32::MAX, f32::min);
+            map.ground.iter().map(|it| along(it.high)).fold(f32::MIN, f32::max) - low
+        };
+        assert!(ends(|it| it.0) < 2_000.0 && ends(|it| it.1) < 2_000.0, "{region:?}");
+    }
+}
+
+#[test]
+fn the_main_street_of_a_town_lies_where_the_other_riders_look_for_it() {
+    for (region, map) in others() {
+        let main: Vec<_> = map.streets.iter().filter(|street| street.main).collect();
+        assert_eq!(!main.is_empty(), region.is_town(), "{region:?}");
+        assert!(main.iter().all(|street| street.from.0 == 0.0 && street.to.0 == 0.0));
+        assert!(map.streets.iter().skip(main.len()).all(|street| !street.main), "{region:?}");
+    }
+}
+
+#[test]
+fn a_town_has_clients_work_for_a_driver_and_a_market() {
+    for (region, map) in others().filter(|(region, _)| region.is_town()) {
+        assert!(map.kiosk.is_some() && map.workshop.is_some(), "{region:?}");
+        assert!(map.markets().count() > 0, "{region:?}");
+        let places = Destinations::of(&map);
+        assert!(places.choose((0.0, 0.0), 0.5).is_some(), "{region:?}");
+        assert_ne!(WaitingPlaces::of(&map), WaitingPlaces::of(&Map { streets: Vec::new(), ..map }));
+    }
+}
+
+#[test]
+fn what_stands_in_the_mountain_town_leaves_its_counters_free() {
+    let map = Map::of(Region::MountainTown, SEED);
+    for (x, z) in map.counters() {
+        assert!(map.buildings().iter().all(|it| it.area.distance(x, z) > 4.0));
+        assert!(map.objects().iter().all(|it| far(it.at, (x, z)) > 4.0));
+    }
+    // Every landmark of a place is a line in `map/landmark.rs`.
+    assert!(!map.places.iter().any(|Place { kind, .. }| *kind == PlaceKind::Toll));
+}

@@ -5,7 +5,7 @@
 
 use super::{Company, Spot};
 use crate::{
-    map::{AROUND_A_STOP, Area, BuildingKind, HALF_WIDTH, KIOSK, Lot, Map, Street, WORKSHOP},
+    map::{AROUND_A_STOP, Area, BuildingKind, HALF_WIDTH, Lot, Map, Street},
     shortcut::Shortcut,
 };
 
@@ -55,7 +55,7 @@ impl Places {
             stands: stands(map),
             open_by_day: open(&[BuildingKind::Shop, BuildingKind::Callbox, BuildingKind::Stall]),
             open_at_night: open(&[BuildingKind::Bar]),
-            always_open: [KIOSK, WORKSHOP].map(|it| Area::around(it, (0.0, 0.0)).into()).to_vec(),
+            always_open: map.counters().map(|it| Area::around(it, (0.0, 0.0)).into()).collect(),
         }
     }
 
@@ -91,7 +91,7 @@ fn has_a_lamp(map: &Map, x: f32, z: f32) -> bool {
 fn stands(map: &Map) -> Vec<Stand> {
     let taken = taken(map);
     let is_far = |lit: &&(f32, f32)| {
-        [KIOSK, WORKSHOP].iter().all(|it| (it.0 - lit.0).hypot(it.1 - lit.1) > FAR_FROM_A_COUNTER)
+        map.counters().all(|it| (it.0 - lit.0).hypot(it.1 - lit.1) > FAR_FROM_A_COUNTER)
     };
     map.lit.iter().filter(is_far).filter_map(|lit| stand_near(map, *lit, &taken)).collect()
 }
@@ -104,7 +104,7 @@ fn taken(map: &Map) -> Vec<Lot> {
     let objects = map.objects().into_iter().map(|it| around(it.at, it.kind.room()));
     let lamps = map.lamps().into_iter().map(|it| around(it.at, 0.5));
     let ways = map.shortcuts.iter().map(Shortcut::free);
-    let stops = [KIOSK, WORKSHOP].map(|it| Lot::from(Area::around(it, AROUND_A_STOP)));
+    let stops = map.counters().map(|it| Lot::from(Area::around(it, AROUND_A_STOP)));
     buildings.chain(vehicles).chain(objects).chain(lamps).chain(ways).chain(stops).collect()
 }
 
@@ -140,6 +140,7 @@ fn stand_near(map: &Map, (x, z): (f32, f32), taken: &[Lot]) -> Option<Stand> {
 #[cfg(test)]
 mod tests {
     use super::*;
+    use crate::map::{KIOSK, WORKSHOP};
 
     #[test]
     fn colleagues_wait_beside_the_road_at_lit_crossroads_away_from_the_counters() {

@@ -24,6 +24,7 @@ pub mod pair;
 pub mod parts;
 pub mod passenger;
 pub mod quality;
+pub mod region;
 pub mod relief;
 pub mod riding;
 pub mod runaway;

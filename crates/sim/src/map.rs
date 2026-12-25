@@ -9,6 +9,7 @@ use fastrand::Rng;
 use crate::{
     hazard::Source,
     layout,
+    region::{Gate, Region},
     runaway::Bounds,
     shortcut::{self, Shortcut},
     soil::{Soil, Soils},
@@ -45,9 +46,9 @@ pub(crate) const PASSAGE: f32 = 2.5;
 /// From the middle of the main street, and of the smaller ones, to a vehicle that stands beside it.
 /// Lamps, poles and houses keep their place, and the asphalt stays free.
 pub(crate) const PARKED: (f32, f32) = (9.0, 5.25);
-/// Where a driver deposits money. It is off the road on purpose: a deposit costs a detour.
+/// Where a driver deposits money in the large town. It is off the road on purpose: a deposit costs a detour.
 pub const KIOSK: (f32, f32) = (16.0, -137.0);
-/// Where a driver repairs the bike: after the worst potholes, and off the road like the kiosk.
+/// Where a driver repairs the bike in the large town: after the worst potholes, and off the road like the kiosk.
 pub const WORKSHOP: (f32, f32) = (-16.0, -240.0);
 /// Free ground around each of the two, on each side of its middle: up to the road, and so that a
 /// bike can turn.
@@ -128,6 +129,8 @@ pub struct Zone {
 /// The whole map.
 #[derive(Debug, Clone, PartialEq)]
 pub struct Map {
+    /// Which one of the maps of the game it is.
+    pub region: Region,
     /// The same seed always gives the same map.
     pub seed: u32,
     /// The neighbourhoods. Each has its own kind of streets.
@@ -148,13 +151,30 @@ pub struct Map {
     pub bumps: Vec<SpeedBump>,
     /// The ways between two streets that are not streets, through yards and a veranda.
     pub shortcuts: Vec<Shortcut>,
+    /// Where a road goes on to another map.
+    pub gates: Vec<Gate>,
+    /// Where a driver deposits money, if anywhere. It looks towards the lowest `x`.
+    pub kiosk: Option<(f32, f32)>,
+    /// Where a driver repairs the bike, if anywhere. It looks towards the highest `x`.
+    pub workshop: Option<(f32, f32)>,
 }
 
 /// Half the width of the ground on the two sides of the main street and of the road out.
 pub const STRIP: f32 = 30.0;
 
 impl Map {
-    /// The whole town: the crossroads neighbourhood, the others around it, and the roads between
+    /// The map of this region. The same seed always gives the same one.
+    #[must_use]
+    pub fn of(region: Region, seed: u32) -> Self {
+        layout::regions::map(region, seed).unwrap_or_else(|| Self::first(seed))
+    }
+
+    /// The kiosk and the workshop, where the map has them: the ground around both stays free.
+    pub(crate) fn counters(&self) -> impl Iterator<Item = (f32, f32)> + Clone + use<> {
+        self.kiosk.into_iter().chain(self.workshop)
+    }
+
+    /// The whole large town: the crossroads neighbourhood, the others around it, and the roads between
     /// them.
     #[must_use]
     pub fn first(seed: u32) -> Self {
@@ -170,6 +190,7 @@ impl Map {
         ];
         places.extend(layout::places(seed));
         let mut map = Self {
+            region: Region::LargeTown,
             seed,
             zones,
             ground,
@@ -205,6 +226,9 @@ impl Map {
                 laid(760.0, -590.0, false),
             ],
             shortcuts: Vec::new(),
+            gates: vec![layout::gate()],
+            kiosk: Some(KIOSK),
+            workshop: Some(WORKSHOP),
         };
         // They go where the houses leave room.
         map.shortcuts = shortcut::places::find(&map);
