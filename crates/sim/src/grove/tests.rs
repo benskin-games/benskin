@@ -162,7 +162,17 @@ fn high_grass_fills_the_gaps_between_the_houses_and_leaves_the_rest() {
                     && part.solid.iter().all(|it| it.distance(x, z) > 1.0)
                     && part.free.iter().all(|it| it.distance(x, z) > 1.2)
                     && map.streets.iter().all(|it| !it.area(11.0).contains(x, z));
-                if is_free {
+                let away = |it: &Street| {
+                    let place = it.locate(x, z);
+                    place.across.abs().max(place.beyond)
+                };
+                let is_near_a_lawn = map
+                    .streets
+                    .iter()
+                    .any(|it| it.life.is_tended() && away(it) < crate::verge::LAWN.1);
+                if street.life.is_tended() {
+                    assert_eq!(part.high_grass(x, z), 0.0, "on a lawn at {x}, {z}");
+                } else if is_free && !is_near_a_lawn {
                     gaps += 1;
                     high += i32::from(part.high_grass(x, z) > 0.3);
                 }

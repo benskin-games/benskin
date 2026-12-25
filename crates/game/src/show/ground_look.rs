@@ -17,6 +17,7 @@ use crate::{
     ground::{Shape, Town},
     soil_look,
     view::Earth,
+    weeds::planted,
     wet::{Land, Wet},
     work,
 };
@@ -163,7 +164,7 @@ fn cover(relief: &Relief, map: &Map) -> (Image, Vec2, Vec2) {
                     let at = ((row - top) * width + column) * 4;
                     let cover = near.cover(x, z);
                     data[at..at + 4].copy_from_slice(&texel(cover));
-                    lanes[at..at + 4].copy_from_slice(&lane(cover, verge.grass(x, z)));
+                    lanes[at..at + 4].copy_from_slice(&lane(cover, planted(&verge, x, z)));
                 }
             }
         }
@@ -336,7 +337,7 @@ mod tests {
             let at = (((z - from.y) * size.x + (x - from.x)) * 4.0) as usize;
             let cover = shape.cover(x, z);
             assert_eq!(bytes(&image)[at..at + 4], texel(cover), "at {x}, {z}");
-            let lane = lane(cover, verge.grass(x, z));
+            let lane = lane(cover, planted(&verge, x, z));
             assert_eq!(bytes(&image)[lanes + at..lanes + at + 4], lane, "at {x}, {z}");
         }
     }
