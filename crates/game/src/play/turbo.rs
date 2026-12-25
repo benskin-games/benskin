@@ -20,14 +20,12 @@ impl Turbo {
     }
 }
 
-/// Uses the turbo, and fills it again.
+/// Uses the turbo, and fills it again. `BikePlugin` holds the [`Turbo`] itself, since it drives with it.
 pub struct TurboPlugin;
 
 impl Plugin for TurboPlugin {
     fn build(&self, app: &mut App) {
-        app.init_resource::<TurboAsked>()
-            .init_resource::<Turbo>()
-            .add_systems(FixedUpdate, burn.before(bike::drive));
+        app.init_resource::<TurboAsked>().add_systems(FixedUpdate, burn.before(bike::drive));
     }
 }
 

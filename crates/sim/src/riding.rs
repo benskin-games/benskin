@@ -73,7 +73,12 @@ impl Handling {
     /// The same bike with its turbo on.
     #[must_use]
     pub fn with_turbo(self) -> Self {
-        Self { top_speed: turbo::TOP_SPEED, ..self }
+        Self {
+            top_speed: turbo::TOP_SPEED,
+            acceleration: self.acceleration + turbo::PUSH,
+            last_acceleration: self.last_acceleration + turbo::PUSH,
+            ..self
+        }
     }
 
     /// Next forward speed of a bike whose rider holds the throttle between -1 and 1. Only the

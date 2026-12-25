@@ -20,7 +20,7 @@ const PARTS: [&[Action]; 4] = {
     };
     [
         &[Accelerate, Brake, SteerLeft, SteerRight, Slowly],
-        &[Turbo, Horn, LookBack, Lamp],
+        &[Horn, LookBack, Lamp, Turbo],
         &[ChangeSeat, Mend],
         &[Camera, Map, Photo, Settings, Overview],
     ]

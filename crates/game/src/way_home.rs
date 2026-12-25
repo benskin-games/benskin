@@ -99,7 +99,7 @@ pub(crate) fn find_the_doors(mut commands: Commands, town: Res<Town>) {
     commands.insert_resource(WaysHome(Ways::of(&town.0, doors.collect(), &others)));
 }
 
-fn set_down(
+pub(crate) fn set_down(
     mut commands: Commands,
     ways: Res<WaysHome>,
     shape: Res<Shape>,

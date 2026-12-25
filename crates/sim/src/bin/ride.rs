@@ -4,7 +4,8 @@ use std::process::ExitCode;
 
 use benskin_sim::{
     day::{
-        Driver, Rider, SecondClient, Shortcuts, average_net, average_net_in, play, play_in_a_row,
+        Driver, Rider, SecondClient, Shortcuts, Trust, average_net, average_net_in, play,
+        play_in_a_row,
     },
     shop::{Item, Kit},
     tariffs::Tariffs,
@@ -37,6 +38,12 @@ fn main() -> ExitCode {
     }
 
     let bare = Driver::from(Rider::ReadsClues);
+    println!("\n{:<18}{:>12}", "With strangers", "Net (FCFA)");
+    for trust in Trust::ALL {
+        let name = format!("{trust:?}");
+        println!("{name:<18}{:>12}", average_net(Driver { trust, ..bare }, &tariffs, days));
+    }
+
     let sheltered = Driver { kit: Kit::default().with(Item::Umbrella), ..bare };
     println!("\n{:<18}{:>12}{:>16}", "ReadsClues", "Bare bike", "With umbrella");
     for weather in [Weather::Dry, Weather::StrongSun, Weather::Rain] {

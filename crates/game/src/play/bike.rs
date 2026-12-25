@@ -107,6 +107,7 @@ impl Plugin for BikePlugin {
     fn build(&self, app: &mut App) {
         app.init_resource::<Controls>()
             .init_resource::<Feel>()
+            .init_resource::<Turbo>()
             .add_systems(Startup, spawn.in_set(crate::Builds::Bike))
             .add_systems(FixedUpdate, (climb_back, drive, pitch).chain());
     }

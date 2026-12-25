@@ -7,6 +7,9 @@ use crate::riding;
 
 /// How fast the bike goes with its turbo, in metres per second: 68 km/h, not 50.
 pub const TOP_SPEED: f32 = 1.35 * riding::TOP_SPEED;
+/// How much faster the bike gains speed with it, in metres per second squared. The ground rubs away
+/// most of the usual push, so without this nobody would feel the turbo.
+pub const PUSH: f32 = 4.0;
 /// How long a full turbo lasts, in seconds.
 pub const LASTS: f32 = 3.0;
 /// How long an empty one takes to be full again, in seconds.

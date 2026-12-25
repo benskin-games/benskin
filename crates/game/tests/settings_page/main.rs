@@ -210,7 +210,7 @@ fn words(app: &mut App) -> Vec<String> {
     let world = app.world_mut();
     let mut texts = world.query::<(&Text, &InheritedVisibility)>();
     // The buttons of the overview and of the turbo have their own, and show during the ride.
-    let seen = texts.iter(world).filter(|(text, visible)| visible.get());
+    let seen = texts.iter(world).filter(|(_, visible)| visible.get());
     let seen = seen.filter(|(text, _)| !["?", "Turbo"].contains(&text.0.as_str()));
     let mut words: Vec<_> = seen.map(|(text, _)| text.0.clone()).collect();
     words.sort();

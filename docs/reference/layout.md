@@ -2,7 +2,7 @@
 
 | Path | Holds | Depends on |
 |---|---|---|
-| `crates/sim` | Rules of encounters, the map with its streets, buildings and [kinds of earth](soils.md), the shape of the ground, how a bike rides, other moto-taxis, how fast the driver walks and runs, cars on the main roads, a touch between two bikes, what a hit does to a bench, people and animals who cross, animals at the puddles, potholes, puddles, goats, weather, client comfort, money, clients who flee, purchases, simulated days, the lines of the passengers, officers, bandits and runaway clients | No engine |
+| `crates/sim` | Rules of encounters, the map with its streets, buildings and [kinds of earth](soils.md), the shape of the ground, how a bike rides, how long its turbo lasts, other moto-taxis, how fast the driver walks and runs, cars on the main roads, a touch between two bikes, what a hit does to a bench, people and animals who cross, animals at the puddles, potholes, puddles, goats, weather, client comfort, money, clients who flee, purchases, simulated days, the lines of the passengers, officers, bandits and runaway clients | No engine |
 | `crates/game` | App, bike, clients who get on, pay or flee, the purse and the kiosk, broken parts, the counter of the repair shop, what the game keeps between two starts, police checks, other moto-taxis, cars that drive, people who work beside the street, people and animals who cross, models of animals, passengers and pedestrians that walk, wait, wave, ride and run, with the things they hold, models of the houses, stalls and trees, uneven ground, the asphalt, earth, cracks and paint that it shows, tufts of grass and stones beside the roads, the ground and the town around the bike, speed bumps of asphalt and of rubber, street with potholes, puddles and goats, the bank at the edge of the ground, wooden bench that breaks, stalls, tables and goods that fly apart, street lamps, switch of the headlamp, bulbs of shops and stalls, the glow around them, model of the bike and how it moves, model of the driver on it, the driver who gets off and walks, light of each hour, light that the ground sends back, sky with a pale horizon, rain, splashes, spray and dust, the water that shines on a wet street and on puddles, cameras, picture mode, input, settings and their page, marks and hints for the thumbs, signs above the clients, texture limits of each tier, frame log | Bevy, Avian, `crates/sim`, `crates/streaming` |
 | `crates/game/assets` | The clean models with the other coats of the zebu, and `SOURCES.txt`: where each one comes from. `just` adds [the font](#the-settings-page) | `benskin-assets` |
 | `crates/streaming` | [Texture streaming](texture-streaming.md), and what is near the viewer. Knows nothing about Benskin | Bevy |
@@ -87,6 +87,7 @@ table that says which key or button does what is `crates/game/src/play/bindings.
 |---|---|
 | Up arrow or W | Accelerate |
 | Left Shift, held with the throttle | Ride slowly, at 18 km/h. A faster bike coasts down to it |
+| T, held | [The turbo](#the-turbo). It opens the throttle too |
 | Down arrow or S | Brake. Once the bike has stopped, hold to reverse slowly |
 | Left and right arrows, or A and D | Steer |
 | Move the mouse after a click | Look around. The click captures the mouse, and Escape frees it as it opens the settings |
@@ -99,6 +100,8 @@ table that says which key or button does what is `crates/game/src/play/bindings.
 | Gamepad left stick | Steer |
 | Gamepad right trigger | Accelerate |
 | Gamepad left trigger | Brake. Once the bike has stopped, hold to reverse slowly |
+| Gamepad lower button, held | The turbo |
+| The button Turbo on the screen, held | The turbo, for the thumb that accelerates |
 | Gamepad left stick, pressed | Sound the horn. Hold it for a long one |
 | Gamepad right stick | Look around |
 | Gamepad right stick, pressed | Look back behind the bike |
@@ -232,6 +235,20 @@ whatever moves, such as a rider.
 
 The picture is a PNG in the folder `Benskin`, inside the folder of the system for pictures. No picture replaces
 another.
+
+## The turbo
+
+While the player holds it, the bike speeds up to 68 km/h, not 50. The brake is stronger than the turbo.
+
+| What | Value |
+|---|---|
+| A full turbo lasts | 3 seconds |
+| An empty one is full again after | 9 seconds |
+| It starts again from | A third of its charge, once the player has let go |
+
+The bar on the button shows what is left. It is yellow when the turbo can start, and the button has a
+yellow edge while it pushes. The turbo costs no money. A faster bike turns wider, brakes longer, hits
+harder and shakes the client more. Only the player has one, and the numbers are in `crates/sim/src/turbo.rs`.
 
 ## The headlamp
 
@@ -435,7 +452,7 @@ touchscreen or for the hints of a gamepad, it is at the top left.
 The map is a drawing of the streets and the buildings in `crates/sim/src/map.rs`, in the manner of a
 printed street map. It uses no map data from the real world. `crates/game/src/show/mini_map/paper.rs` draws it at the start, at 2 pixels for each metre.
 
-It never shows the police or the bandits. A client who plans to flee has a place to go too, so the
+It never shows the police or the bandits: [strangers](#strangers) look like any client on it. A client who plans to flee has a place to go too, so the
 map gives nobody away.
 
 A client goes to the front of a real building, 90 to 160 m away along the streets. On the road out,
@@ -475,6 +492,32 @@ inside. A client who got off because of the ride takes the nearest door. So does
 they are out of breath. Nobody vanishes in sight: the game only removes someone in the street more
 than 45 m from the bike and behind the camera. The door of each building is in
 `crates/game/src/show/town_look.rs`: a new model needs its own.
+
+## Strangers
+
+Two men wait beside the road like clients: one in a cap, one in an open shirt. Most of them pay. A few
+are bandits, and everyone on the street knows three clues. An honest stranger can show one of them.
+
+| Clue | What the player notices |
+|---|---|
+| Vague | He names no clear place, and names a second one close to the first |
+| Never bargains | He takes the first price |
+| Followed | A second bike stays close behind |
+
+No button asks for a choice. How the player rides is the answer:
+
+| Answer | What the player does | With a bandit | With an honest stranger |
+|---|---|---|---|
+| Refuse | Rides on while he talks. He gets on after 2.5 s | Nothing happens | The fare is lost |
+| Reroute | Rides through a lit crossroads | He gets off, and takes nothing | He pays as usual |
+| Drop off | Stops at the side of the road, 3 m or more from its middle | He gets off, and takes nothing | He gets off angry, and does not pay |
+| Go on | Stops at the place he named | He takes the cash. The picture goes black first | He pays |
+
+A stranger rides alone: he only gets on an empty bike, and nobody gets on beside him.
+
+A robbery costs the cash and time, never a wound, and mobile money stays. The rule and the chances are
+in `crates/sim/src/bandit.rs`, the times in `data/tariffs.toml`. `Cast` in
+`crates/game/src/play/strangers.rs` picks the stranger for a test or a picture.
 
 ## On the screen
 
@@ -519,7 +562,7 @@ The files are in `crates/game/assets/sounds`, where `SOURCES.txt` says where eac
 | Splash | The bike enters a puddle |
 | Light hit, hard hit | A jolt from the road, or from something in the way |
 | A part that breaks | The headlamp, the mirror, the mudguard or the seat breaks |
-| Theft warning | A client jumps off with the fare |
+| Theft warning | A client jumps off with the fare, or a bandit takes the cash |
 | Man or woman who shouts | A client starts to complain. Also the man, when two bikes touch |
 | Cry of fright | The bike scares someone who crosses |
 | "Hey" | Someone who waits sees the bike with a free seat, also behind one client |
@@ -544,6 +587,7 @@ follow each other. A line that waits for a local confirmation (`unsure`) is neve
 | A client | As they get on, and when they are there and pay |
 | A client, after a silence | After a bump, stuck behind someone, in the rain, or on a calm street |
 | A client who will flee | With the clue, as they jump off, during the chase and when caught |
+| A stranger | As they show a clue, and when the way changes: see [strangers](#strangers) |
 | An officer | 40 m before the check, then about what the driver did |
 | The owner of a yard | When the driver rides in, breaks something, gets the warning, or comes to the closed way |
 
