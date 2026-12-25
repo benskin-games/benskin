@@ -110,6 +110,22 @@ fn a_landing_presses_the_body_down_then_the_bike_calms() {
 }
 
 #[test]
+fn the_swingarm_and_the_springs_follow_the_rear_wheel() {
+    use super::parts::Part;
+    let moved = |part, body| {
+        let rest = Transform::default();
+        Pose { body, ..Pose::default() }.part(&MovingPart { part, rest, slide: 1.0 })
+    };
+    for body in [-0.06, 0.0, 0.06] {
+        let axle = moved(Part::Swingarm, body).transform_point(Vec3::X * SWINGARM);
+        let wheel = moved(Part::Wheel, body).translation;
+        assert!((axle.y - wheel.y).abs() < 1e-4, "{axle} and {wheel}");
+        let spring = moved(Part::Shock, body).transform_point(Vec3::NEG_Y * SHOCK);
+        assert_eq!(spring.y < -SHOCK, body > 0.0, "a body that rises pulls the spring");
+    }
+}
+
+#[test]
 fn the_hardest_landing_stays_inside_the_suspension() {
     let mut motion = Motion { climb: -20.0, ..riding() };
     for _ in 0..200 {
