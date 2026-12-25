@@ -68,7 +68,17 @@ impl Kind {
         }
     }
 
-    /// Its speed when a bike comes.
+    /// How near someone on foot may come before it runs. A donkey or a camel belongs to someone, and
+    /// is used to people.
+    pub(super) fn shies_at(self) -> f32 {
+        match self {
+            Self::Cat | Self::Duck => 3.0,
+            Self::Egret => 8.0,
+            Self::Donkey | Self::Camel => 0.0,
+        }
+    }
+
+    /// Its speed when it runs from someone.
     pub(super) fn runs(self) -> f32 {
         match self {
             Self::Cat => 3.0,

@@ -18,6 +18,7 @@ use crate::{
     footing::Footing,
     ground::{Shape, Town},
     noise::{self, Hears},
+    on_foot::OnFoot,
     quality::QualityChoice,
     walking::{Going, Model, Variant},
 };
@@ -132,6 +133,7 @@ fn place(shape: &Shape, animal: &Animal) -> Transform {
 fn live(
     (time, shape, footing): (Res<Time>, Res<Shape>, Footing),
     player: Single<&Transform, (With<Bike>, Without<Stray>)>,
+    driver: Option<Single<&Transform, (With<OnFoot>, Without<Stray>)>>,
     bikes: Query<(&Transform, &LinearVelocity), (RealBike, Without<Stray>)>,
     mut strays: Query<(&mut Stray, &mut Transform, &mut Visibility, &Hears)>,
 ) {
@@ -146,6 +148,7 @@ fn live(
             ahead: flat(bike::heading(place)),
         })
         .collect();
+    let driver = driver.map(|driver| flat(driver.translation));
     let ground = footing.now();
     for (mut stray, mut body, mut visibility, hears) in &mut strays {
         let far = player.translation.xz().distance(body.translation.xz());
@@ -159,7 +162,7 @@ fn live(
             if let Some(alert) = noise::begins([hears], seconds) {
                 stray.animal.hears(alert.reaction, alert.at, alert.left);
             }
-            stray.animal.step(&bikes, seconds);
+            stray.animal.step(&bikes, driver, seconds);
             let next = place(&shape, &stray.animal);
             *body = next.with_rotation(body.rotation.slerp(next.rotation, blend));
         }

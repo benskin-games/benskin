@@ -16,7 +16,7 @@ use fastrand::Rng;
 use super::{Heard, Sound};
 use crate::{
     bike::{self, Bike},
-    chase::Bitten,
+    chase::{Befriended, Bitten},
     client::{Client, Passenger},
     crossing::Scared,
     ground::Town,
@@ -65,12 +65,13 @@ impl Plugin for RideSoundsPlugin {
             .add_message::<Noise>()
             .add_message::<Clash>()
             .add_message::<Bitten>()
+            .add_message::<Befriended>()
             .add_message::<Robbed>()
             .add_message::<News>()
             .add_systems(FixedUpdate, (hits, splash).after(bike::drive))
             .add_systems(
                 Update,
-                (breaks, voices, calls, thief, dogs, (noises, clashes).after(dogs), growl)
+                (breaks, voices, calls, thief, dogs, (noises, clashes).after(dogs), growl, greet)
                     .before(super::play),
             );
     }
@@ -306,6 +307,13 @@ fn dogs(
 fn growl(mut bitten: MessageReader<Bitten>, mut heard: MessageWriter<Heard>) {
     for bite in bitten.read().filter(|bite| bite.by == Beast::Dog) {
         heard.write(Heard::from(Sound::DogGrowl, bite.at));
+    }
+}
+
+/// A dog greets its new friend with a small bark, which frightens nobody.
+fn greet(mut befriended: MessageReader<Befriended>, mut heard: MessageWriter<Heard>) {
+    for friend in befriended.read().filter(|friend| friend.by == Beast::Dog) {
+        heard.write(Heard::from(Sound::DogBark, friend.at).with_strength(0.4));
     }
 }
 

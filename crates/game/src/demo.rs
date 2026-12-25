@@ -59,7 +59,11 @@ const fn unit(name: &'static str, what: &'static str, stage: fn(&mut App, &mut S
 
 /// Everything that `just demo` can show.
 const MODULES: &[Module] = &[
-    Module { name: "animal", what: "Animals who chase", units: street::ANIMALS },
+    Module {
+        name: "animal",
+        what: "Animals who attack, flee or make friends",
+        units: street::ANIMALS,
+    },
     Module { name: "bike", what: "Broken parts and things on the bike", units: bike::UNITS },
     Module { name: "client", what: "Who rides or waits", units: clients::UNITS },
     Module { name: "crash", what: "The bike rides into something by itself", units: crash::UNITS },
