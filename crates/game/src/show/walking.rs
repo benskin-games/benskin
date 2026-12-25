@@ -23,24 +23,27 @@ use crate::{
     onlookers,
     pedestrians::hand_over,
     quality::QualityChoice,
-    runaway, way_home,
+    runaway, townsfolk, way_home,
 };
 
+mod clips;
 mod coats;
 mod far;
 mod files;
 mod model;
 mod stepping;
+mod weld;
 
+pub(crate) use clips::{
+    ANGER, CARRIED, CATCH_BREATH, DRINK, KNEEL, MEND, PAY, RIDE, SIT, SIT_ORDER, STEER, STOP_ORDER,
+    WAIT, WALLOW,
+};
 use coats::wear_coats;
 pub(crate) use far::is_far;
 use far::{Body, LightCopies, thin_out_the_far};
 pub(crate) use files::Models;
 pub use model::Model;
-pub(crate) use model::{
-    ANGER, CARRIED, CATCH_BREATH, DRINK, KNEEL, MEND, Movement, PAY, RIDE, SIT, SIT_ORDER, STEER,
-    STOP_ORDER, WAIT, WALLOW, ZEBU,
-};
+pub(crate) use model::{Movement, ZEBU};
 pub use stepping::Going;
 pub(crate) use stepping::{Rolls, looking};
 use stepping::{face_ahead, roll, step, turn_wheels};
@@ -121,7 +124,8 @@ impl Plugin for WalkingPlugin {
                     .after(stay_on_the_ground)
                     .after(runaway::run)
                     .after(way_home::go_home)
-                    .after(onlookers::watch),
+                    .after(onlookers::watch)
+                    .after(townsfolk::live),
             )
             .add_systems(
                 Update,
