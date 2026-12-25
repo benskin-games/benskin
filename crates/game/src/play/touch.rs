@@ -31,7 +31,12 @@ pub(crate) struct OnButtons {
     pub(crate) fingers: Vec<u64>,
     /// Whether the mouse clicked on a button in this frame.
     pub(crate) mouse: bool,
+    /// What holds the button of the turbo: a finger, or [the mouse](MOUSE).
+    pub(crate) turbo: Option<u64>,
 }
+
+/// Stands for the mouse among the fingers.
+pub(crate) const MOUSE: u64 = u64::MAX;
 
 impl Halves {
     /// How far to move a finger sideways, so that `controls` finds it on the half it expects.

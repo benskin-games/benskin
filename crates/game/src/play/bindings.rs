@@ -34,6 +34,8 @@ pub enum Action {
     SteerRight,
     /// Held with the throttle, it rides slowly. On foot, the driver walks.
     Slowly,
+    /// Held, it opens the throttle and rides faster than usual for a moment.
+    Turbo,
     Horn,
     LookBack,
     /// Gets off the bike, or back on.
@@ -52,12 +54,13 @@ pub enum Action {
 
 impl Action {
     /// Every action, in the order of the page.
-    pub const ALL: [Self; 16] = [
+    pub const ALL: [Self; 17] = [
         Self::Accelerate,
         Self::Brake,
         Self::SteerLeft,
         Self::SteerRight,
         Self::Slowly,
+        Self::Turbo,
         Self::Horn,
         Self::LookBack,
         Self::ChangeSeat,
@@ -72,18 +75,18 @@ impl Action {
     ];
 
     /// Those that make the device in use ride.
-    pub(crate) const RIDES: [Self; 4] =
-        [Self::Accelerate, Self::Brake, Self::SteerLeft, Self::SteerRight];
+    pub(crate) const RIDES: [Self; 5] =
+        [Self::Accelerate, Self::Brake, Self::SteerLeft, Self::SteerRight, Self::Turbo];
 
     /// The keys and the part of a gamepad at the first start.
     fn first(self) -> ([Option<KeyCode>; 2], Option<PadPart>) {
         use GamepadButton::{
             DPadDown, DPadLeft, DPadRight, DPadUp, East, LeftThumb, LeftTrigger2, North,
-            RightThumb, RightTrigger2, Select, West,
+            RightThumb, RightTrigger2, Select, South, West,
         };
         use KeyCode::{
             ArrowDown, ArrowLeft, ArrowRight, ArrowUp, KeyA, KeyC, KeyD, KeyE, KeyF, KeyG, KeyL,
-            KeyM, KeyP, KeyR, KeyS, KeyV, KeyW, ShiftLeft, Space,
+            KeyM, KeyP, KeyR, KeyS, KeyT, KeyV, KeyW, ShiftLeft, Space,
         };
         let button = |button| Some(PadPart::Button(button));
         let left_stick = |toward| Some(PadPart::Stick(Side::Left, toward));
@@ -93,6 +96,7 @@ impl Action {
             Self::SteerLeft => ([Some(ArrowLeft), Some(KeyA)], left_stick(Toward::Left)),
             Self::SteerRight => ([Some(ArrowRight), Some(KeyD)], left_stick(Toward::Right)),
             Self::Slowly => ([Some(ShiftLeft), None], None),
+            Self::Turbo => ([Some(KeyT), None], button(South)),
             Self::Horn => ([Some(Space), None], button(LeftThumb)),
             Self::LookBack => ([None, None], button(RightThumb)),
             Self::ChangeSeat => ([Some(KeyE), None], button(North)),
@@ -116,6 +120,7 @@ impl Action {
             Self::SteerLeft => "steer-left",
             Self::SteerRight => "steer-right",
             Self::Slowly => "slowly",
+            Self::Turbo => "turbo",
             Self::Horn => "horn",
             Self::LookBack => "look-back",
             Self::ChangeSeat => "change-seat",
@@ -137,6 +142,7 @@ impl Action {
             Self::SteerLeft => ("Tourner à gauche", "Turn left"),
             Self::SteerRight => ("Tourner à droite", "Turn right"),
             Self::Slowly => ("Rouler doucement", "Ride slowly"),
+            Self::Turbo => ("Turbo", "Turbo"),
             Self::Horn => ("Klaxon", "Horn"),
             Self::LookBack => ("Regarder derrière", "Look back"),
             Self::ChangeSeat => ("Descendre, monter", "Get off, get on"),

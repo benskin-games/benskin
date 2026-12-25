@@ -13,7 +13,10 @@ use benskin_sim::{
 use bevy::prelude::*;
 use fastrand::Rng;
 
-use crate::{bike::Bike, client::Client, on_foot::OnFoot, ports::TextStore, riders::OtherRider};
+use crate::{
+    bike::Bike, client::Client, games::OpenGame, on_foot::OnFoot, ports::TextStore,
+    riders::OtherRider,
+};
 
 /// The same seed always gives the same luck.
 const SEED: u64 = 89;
@@ -149,8 +152,15 @@ impl Plugin for KeepRespectPlugin {
         let saved = self.store.load().map(|text| Respect::from_text(&text)).unwrap_or_default();
         app.insert_resource(Respected::with(saved))
             .insert_resource(Store(Arc::clone(&self.store)))
+            .add_systems(OpenGame, read_again)
             .add_systems(Last, save.run_if(on_message::<Contested>));
     }
+}
+
+/// In another game, the riders know another driver.
+fn read_again(mut respected: ResMut<Respected>, store: Res<Store>) {
+    let text = store.0.load().unwrap_or_default();
+    *respected = Respected::with(Respect::from_text(&text));
 }
 
 fn save(respected: Res<Respected>, store: Res<Store>) {
