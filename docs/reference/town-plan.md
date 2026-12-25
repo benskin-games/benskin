@@ -101,6 +101,20 @@ there from 1911 to 1991. These parts of it are on the map:
 | Quarters with numbers | `x` 190 to 510, `z` 60 to 480 | Planned streets that nobody finished |
 | Low ground | `x` -190 to 190, `z` 300 to 480 | Crooked lanes on wet clay |
 
+### The first road
+
+It climbs from the warm low ground to the mountains, like the real road from the coast. In
+`first_road.rs`, a `Village` is a group of houses with its own lanes. The ground is wider around each hill,
+because it is level again before the edge of the map.
+
+| Part | Where | What is there |
+|---|---|---|
+| First village | -470, 770 | Traders on both sides of the road, on black earth |
+| First pass | 210, 740 | A hill of 9 m, with nobody on it |
+| Second village | 690, 560 | The largest one, where the road turns back |
+| Third village | -430, 30 | The last one before the mountains |
+| Second pass | 270, -340 | A hill of 9 m, and Nkongsamba behind it |
+
 ### How two maps join
 
 `crates/sim/src/region.rs` holds the rule. A `Region` is one map, and `Map::of` lays it. `Map::first`
