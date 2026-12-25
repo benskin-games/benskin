@@ -39,6 +39,8 @@ const SHORTEST_SHADOWS: f32 = 1.0;
 /// Share of that distance that the most detailed step covers.
 const FIRST_CASCADE: f32 = 0.4;
 const SHADOW_MAP: usize = 1024;
+/// The sharpest shadows reach this far at most, in metres, however far the others do.
+const SHARPEST_SHADOWS: f32 = 24.0;
 
 /// What the hour and the weather give together.
 #[derive(Resource, Debug, Clone, Copy, PartialEq)]
@@ -186,7 +188,8 @@ pub(crate) fn near_shadows(cascades: usize, reach: f32) -> CascadeShadowConfig {
     CascadeShadowConfigBuilder {
         // The browser keeps one cascade. This dates from WebGL2, which could not draw more.
         num_cascades: if cfg!(target_arch = "wasm32") { cascades.min(1) } else { cascades },
-        first_cascade_far_bound: (reach * FIRST_CASCADE).max(SHORTEST_SHADOWS / 2.0),
+        first_cascade_far_bound: (reach * FIRST_CASCADE)
+            .clamp(SHORTEST_SHADOWS / 2.0, SHARPEST_SHADOWS),
         maximum_distance: reach,
         ..default()
     }

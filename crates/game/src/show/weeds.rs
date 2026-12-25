@@ -9,7 +9,7 @@ use benskin_sim::{
     quality::Level,
     verge::Verge,
 };
-use bevy::{light::NotShadowCaster, prelude::*};
+use bevy::{camera::visibility::VisibilityRange, light::NotShadowCaster, prelude::*};
 
 use crate::{
     flora::{FloraPlugin, Leafy, PlantPaint, Solid},
@@ -26,6 +26,9 @@ use plants::Plants;
 
 /// A square goes away this much further than where it appears, as a share of its side.
 const LINGERS: f32 = 0.3;
+/// It fades over this way of the camera, as a share of its side.
+const FADES: f32 = 0.75;
+
 /// How many plants a level can pay for.
 #[derive(Debug, Clone, Copy, PartialEq)]
 struct Growth {
@@ -38,6 +41,19 @@ struct Growth {
     /// Flat pictures of a tuft, which cross each other. Each has two triangles.
     pictures: u8,
     kind: Kind,
+}
+
+impl Growth {
+    /// The plants of a square come and go little by little: a square that is there at once catches the
+    /// eye. The camera sees the first of them when the square is as near as `reach`.
+    fn fades(&self) -> VisibilityRange {
+        let gone = self.reach + self.square / 2.0;
+        VisibilityRange {
+            start_margin: 0.0..0.0,
+            end_margin: gone - FADES * self.square..gone,
+            use_aabb: true,
+        }
+    }
 }
 
 /// What grows in a layer.
@@ -109,7 +125,10 @@ pub struct Weeds;
 
 /// The mesh of a square, while another thread makes it.
 #[derive(Component)]
-struct Growing(Option<Work<Option<Mesh>>>);
+struct Growing {
+    mesh: Option<Work<Option<Mesh>>>,
+    seen: VisibilityRange,
+}
 
 /// Every piece of ground that is not level.
 fn pieces(map: &Map) -> Vec<Piece> {
@@ -188,7 +207,7 @@ fn grow_and_go(
                 .spawn((
                     Name::new("Weeds"),
                     Weeds,
-                    Growing(Some(work)),
+                    Growing { mesh: Some(work), seen: growth.fades() },
                     Transform::from_xyz(x, 0.0, z),
                     Visibility::default(),
                 ))
@@ -206,15 +225,22 @@ fn show(
     mut squares: Query<(Entity, &mut Growing)>,
 ) {
     const IN_A_FRAME: usize = 3;
-    let is_ready = |growing: &Growing| growing.0.as_ref().is_some_and(Work::is_ready);
+    let is_ready = |growing: &Growing| growing.mesh.as_ref().is_some_and(Work::is_ready);
     let ready = squares.iter_mut().filter(|(_, growing)| is_ready(growing));
     for (entity, mut growing) in ready.take(IN_A_FRAME) {
-        let Some(work) = growing.0.take() else { continue };
+        let Some(work) = growing.mesh.take() else { continue };
+        let seen = growing.seen.clone();
         let mut square = commands.entity(entity);
         square.remove::<Growing>();
         if let Some(mesh) = work.finish() {
             let material = MeshMaterial3d(field.material.clone());
-            square.insert((Mesh3d(meshes.add(mesh)), material, NotShadowCaster, not_mirrored()));
+            square.insert((
+                Mesh3d(meshes.add(mesh)),
+                material,
+                seen,
+                NotShadowCaster,
+                not_mirrored(),
+            ));
         }
     }
 }
