@@ -68,7 +68,7 @@ impl Plugin for SimulationPlugin {
         app.configure_sets(Startup, (Ground, Edge, Street, Kiosk, Workshop, Bench, Bike).chain());
         app.add_plugins((
             // One call takes 15 plugins at most.
-            (PhysicsPlugins::default(), bike::BikePlugin),
+            (PhysicsPlugins::default(), play::places::PlacesPlugin, bike::BikePlugin),
             (breakage::BreakagePlugin, wares::WaresPlugin),
             client::ClientPlugin,
             edge::EdgePlugin,
