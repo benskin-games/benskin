@@ -10,7 +10,7 @@ use super::{
     ground_mesh::{NEAR, far_mesh, level_mesh, piece_meshes, yards_mesh},
 };
 use crate::{
-    ground::{Ground, Shape, Stretch, Town, Yards, blocks},
+    ground::{Ground, Shape, Stretch, Town, Yards},
     mirror::{Eye, not_mirrored},
     work::Work,
 };
@@ -150,7 +150,7 @@ pub(super) fn join_the_far_look(
         let mut level: Vec<_> =
             of(false).flat_map(|(_, it, _)| it.pieces.iter().map(|piece| piece.middle)).collect();
         level.sort_by(|one, other| one.1.total_cmp(&other.1).then(one.0.total_cmp(&other.0)));
-        let level = blocks(&level).into_iter().map(|block| level_mesh(&shape.0, &block));
+        let level = (!level.is_empty()).then(|| level_mesh(&shape.0, &level));
         let joined =
             of(true).map(|(.., look)| look.hanging.clone()).chain(level).reduce(|mut all, look| {
                 // All of them have the same attributes, so merging them cannot fail.
