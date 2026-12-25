@@ -2,6 +2,7 @@ use super::bike::WEAK_BRAKES;
 use super::*;
 use crate::{
     comfort::{Comfort, Mood},
+    noise::Reaction,
     riding::TOP_SPEED,
     slip::DRY,
 };
@@ -297,5 +298,80 @@ fn nobody_ever_walks_into_a_house_or_a_lamp() {
                 assert!(free, "{member:?} at {z} is in something");
             }
         }
+    }
+}
+
+/// A party in the middle of the road, with nobody near.
+fn on_the_road(kind: Kind) -> Party {
+    let mut party = Party::new(kind, 3);
+    let is_there = |party: &Party| party.members().iter().any(|it| it.across.abs() < 1.0);
+    let steps = (0..64 * 120).take_while(|_| {
+        party.step(&[], STEP);
+        !is_there(&party)
+    });
+    assert!(steps.count() < 64 * 120, "{kind:?} never crosses");
+    party
+}
+
+/// How far the first of them goes in this time.
+fn goes(party: &mut Party, seconds: f32) -> f32 {
+    let before = party.members()[0].across;
+    (0..(seconds / STEP) as u32).for_each(|_| _ = party.step(&[], STEP));
+    (party.members()[0].across - before).abs()
+}
+
+#[test]
+fn a_noise_stops_those_on_the_road_for_a_moment_and_a_louder_one_makes_them_run() {
+    let kind = Kind::Walker;
+    let calm = goes(&mut on_the_road(kind), 0.6);
+    let mut starts = on_the_road(kind);
+    starts.hears(Reaction::Starts, 0.0, 2.6);
+    assert!(goes(&mut starts, 0.6) < 0.05);
+    assert!(goes(&mut starts, 0.6) > 0.5 * calm, "they go on after it");
+    let mut flees = on_the_road(kind);
+    flees.hears(Reaction::Flees, 0.0, 5.0);
+    let fled = goes(&mut flees, 0.6);
+    assert!(fled > 1.5 * calm, "{fled} and not {calm}");
+}
+
+#[test]
+fn nobody_steps_on_the_road_while_a_noise_keeps_them() {
+    for kind in Kind::ALL {
+        let mut party = Party::new(kind, 5);
+        let keeps = |party: &mut Party| {
+            party.hears(Reaction::Starts, 0.0, 3.0);
+            party.step(&[], STEP);
+            party.members().iter().all(|it| !it.is_on_the_road())
+        };
+        assert!((0..64 * 60).all(|_| keeps(&mut party)), "{kind:?}");
+    }
+}
+
+#[test]
+fn people_who_wait_run_from_a_dog_on_their_side_and_let_one_on_the_other_side_be() {
+    let crosses = |here: f32| {
+        let mut party = Party::new(Kind::Walker, 5);
+        party.step(&[], STEP);
+        let side = party.members()[0].across.signum();
+        party.hears(Reaction::Flees, here * side * 6.0, 5.0);
+        goes(&mut party, 4.0)
+    };
+    assert!(crosses(1.0) > 3.0, "{}", crosses(1.0));
+    assert!(crosses(-1.0) < 0.1);
+}
+
+#[test]
+fn people_on_the_road_turn_around_when_a_dog_barks_ahead_of_them() {
+    for (kind, turns) in [(Kind::Walker, true), (Kind::Pupils, true), (Kind::Handcart, false)] {
+        let mut party = Party::new(kind, 5);
+        while !party.members()[0].is_on_the_road() {
+            party.step(&[], STEP);
+        }
+        let side = party.members()[0].across.signum();
+        party.hears(Reaction::Flees, -side * 6.0, 5.0);
+        (0..64 * 3).for_each(|_| _ = party.step(&[], STEP));
+        let is_back =
+            party.members().iter().all(|it| it.across * side > crate::traffic::ROAD_HALF_WIDTH);
+        assert_eq!(is_back, turns, "{kind:?}: {:?}", party.members());
     }
 }

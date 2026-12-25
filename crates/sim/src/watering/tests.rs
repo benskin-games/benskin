@@ -5,6 +5,7 @@ use crate::{
         plane::{distance, dot, minus, right_of},
     },
     map::{Area, HALF_WIDTH, Map},
+    noise::Reaction,
 };
 
 const STEP: f32 = 1.0 / 64.0;
@@ -186,4 +187,17 @@ fn animals_leave_the_road_of_streets_in_every_direction() {
         assert!(!map.streets.iter().any(on_a_road), "{bank:?}");
     }
     assert!(slanted > 5, "{slanted}");
+}
+
+#[test]
+fn a_noise_sends_whoever_drinks_away_and_a_weak_one_does_not() {
+    for guest in Guest::ALL {
+        let mut animal = visitor(guest);
+        let drinks = |phase| matches!(phase, Phase::Drinks(_));
+        assert!(until(&mut animal, drinks));
+        animal.hears(Reaction::Looks);
+        assert!(drinks(animal.phase()), "{guest:?}");
+        animal.hears(Reaction::Starts);
+        assert!(until(&mut animal, |phase| matches!(phase, Phase::Flees)), "{guest:?}");
+    }
 }

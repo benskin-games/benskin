@@ -13,9 +13,11 @@ use crate::{
     client::{self, Passenger},
     footing::Footing,
     ground::{Shape, Town},
+    noise::Hears,
     parts, purse, rides,
     runaway::{self, Runner},
     town_look::Look,
+    travel::{MapStage, OnEachMap},
     walking::Model,
 };
 
@@ -60,6 +62,11 @@ impl WalksHome {
 pub(crate) struct WaysHome(Ways);
 
 impl WaysHome {
+    /// All the ways of the town.
+    pub(crate) fn ways(&self) -> &Ways {
+        &self.0
+    }
+
     /// The way from the best of the places `from` to the door nearest to `near`.
     pub(crate) fn walk(
         &self,
@@ -80,7 +87,7 @@ pub struct WayHomePlugin;
 
 impl Plugin for WayHomePlugin {
     fn build(&self, app: &mut App) {
-        app.add_message::<GotOff>().add_systems(PreStartup, find_the_doors).add_systems(
+        app.add_message::<GotOff>().on_each_map(MapStage::Before, || find_the_doors).add_systems(
             FixedUpdate,
             (set_down, go_home)
                 .chain()
@@ -95,9 +102,10 @@ pub(crate) fn find_the_doors(mut commands: Commands, town: Res<Town>) {
     let doors = town.0.buildings().into_iter().filter_map(|building| {
         Door::of(&building, Look::of(building.kind, building.variant).door())
     });
-    let around = |at: Vec2, size: Vec3| Area::around(at.into(), (size.x / 2.0, size.z / 2.0));
-    let others =
-        [around(purse::KIOSK, purse::KIOSK_SIZE), around(parts::WORKSHOP, parts::WORKSHOP_SIZE)];
+    let around = |at, size: Vec3| Area::around(at, (size.x / 2.0, size.z / 2.0));
+    let kiosk = town.0.kiosk.map(|at| around(at, purse::KIOSK_SIZE));
+    let workshop = town.0.workshop.map(|at| around(at, parts::WORKSHOP_SIZE));
+    let others: Vec<_> = kiosk.into_iter().chain(workshop).collect();
     commands.insert_resource(WaysHome(Ways::of(&town.0, doors.collect(), &others)));
 }
 
@@ -135,12 +143,14 @@ pub(crate) fn go_home(
     (time, shape, footing): (Res<Time>, Res<Shape>, Footing),
     bike: Single<&Transform, With<Bike>>,
     eyes: Query<&GlobalTransform, crate::mirror::Eye>,
-    mut people: Query<(Entity, &mut WalksHome, &mut Transform), NotTheBike>,
+    mut people: Query<(Entity, &mut WalksHome, &mut Transform, Option<&Hears>), NotTheBike>,
 ) {
     let ground = footing.now();
-    for (entity, mut home, mut place) in &mut people {
+    for (entity, mut home, mut place, hears) in &mut people {
+        // A noise makes them stop, or run.
+        let pace = hears.map_or(1.0, |hears| hears.0.pace());
         let careful = slip::on_foot(ground.grip(place.translation));
-        let metres = home.speed * careful * time.delta_secs();
+        let metres = home.speed * careful * pace * time.delta_secs();
         let is_inside = home.walk.go(metres);
         *place = standing(&home.walk, &shape);
         let is_far = place.translation.distance(bike.translation) > OUT_OF_MIND;
