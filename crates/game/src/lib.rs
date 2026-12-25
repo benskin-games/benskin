@@ -38,8 +38,7 @@ pub use play::{
 pub(crate) use play::{footing, standing, work};
 pub use show::bike_plate;
 pub use show::{
-    bike_joined, bike_view, bumps_view, cables, camera, cars_view, chase_view, coats, counter_page,
-    crossing_view, cut, dashboard, driver_view, finish, first_start, floored_view, hud, kit_view,
+    air_wave, bike_joined, bike_view, bumps_view, cables, camera, cars_view, chase_view, coats, counter_page, crossing_view, cut, dashboard, driver_view, finish, first_start, floored_view, hud, kit_view,
     lamp_button, lamps, mini_map, money_plate, officers, on_foot_view, parts_view, passenger_view,
     pedestrians, photo, police_view, props, puffs, purse_view, quality, rider_models, riders_fall,
     riders_view, rocks, runaway_view, settings, settings_page, shake, showers, sign, sky, sound,
@@ -135,7 +134,7 @@ pub fn add_game_plugins(app: &mut App, store: impl ports::TextStore) {
             crossing::CrossingPlugin,
             crossing_view::CrossingViewPlugin,
             walking::WalkingPlugin,
-            puffs::PuffsViewPlugin,
+            (puffs::PuffsViewPlugin, air_wave::AirWavePlugin),
             driver_view::DriverViewPlugin,
             town_view::TownViewPlugin,
             (cars::CarsPlugin, cars_view::CarsViewPlugin, coats::CoatsPlugin),

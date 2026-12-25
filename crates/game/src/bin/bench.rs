@@ -6,6 +6,7 @@
 use benskin::{
     SimulationPlugin,
     adapters::MemoryStore,
+    air_wave::AirWavePlugin,
     bench::RidePlugin,
     bike::{Bike, Fitted},
     bike_joined::BikeJoinedPlugin,
@@ -103,7 +104,7 @@ fn bench() -> Result<AppExit, Box<dyn std::error::Error>> {
             PartsViewPlugin,
             PoliceViewPlugin,
             WalkingPlugin,
-            PuffsViewPlugin,
+            (PuffsViewPlugin, AirWavePlugin),
             DriverViewPlugin,
             PassengerViewPlugin,
         ))

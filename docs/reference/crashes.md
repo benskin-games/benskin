@@ -57,8 +57,9 @@ Someone who falls takes 0.8 m/s from the bike, and its handlebars shake. It cost
 
 ## The shock wave
 
-A hit that makes the bike fall sends a low ridge of dust over the ground, away from the hit, for 0.5 s. It runs 2.2 m
-after the softest fall and 5.5 m after a hit that takes 14 m/s. Wet ground gives a fainter one. It pushes nothing.
+A hit that makes the bike fall sends a ball of pressed air out from it, at 18 m/s for 0.4 s. The air has no colour.
+It only bends the street behind the edge of the ball for a moment. The softest fall bends it by 10 cm, and a hit that
+takes 14 m/s by 22 cm. The signs for the thumbs stay straight. It pushes nothing.
 
 ## After a fall
 
@@ -86,8 +87,8 @@ seat. Nobody bleeds or has a wound. During this time nobody gets on the bike, an
 | `show/floored_view.rs` | Shows people and animals who fall, and clients who fall off for good |
 | `show/thrown.rs` | Shows those who are thrown off, on their way |
 | `show/riders_fall.rs` | Lays down the bike of another rider |
+| `show/air_wave.rs`, `air_wave.wesl` | Bends the picture for the shock wave |
 | `show/rocks.rs` | Rocks cars, trees, zebus and handcarts |
 | `wares.rs` | Says how heavy each part of a stall is |
 | `show/tumble.rs` | Bends the bones of whoever falls |
-| `show/puffs/wave.rs` | Shows the shock wave |
 | `show/view/jolt.rs` | Shakes the camera |
