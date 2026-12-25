@@ -126,13 +126,13 @@ The level says from how far each one shows:
 |---|---|---|---|---|
 | Least | up to 20 m | up to 65 m | up to 8 m | up to 25 m |
 | Light | up to 22 m | up to 78 m | up to 10 m | up to 35 m |
-| Medium | up to 50 m | up to 180 m | up to 20 m | up to 110 m |
+| Medium | up to 42 m | up to 150 m | up to 20 m | up to 95 m |
 | Strong | up to 140 m | up to 440 m | up to 80 m | up to 250 m |
 | Full | up to 280 m | up to 880 m | up to 160 m | up to 500 m |
 
 A house with two floors shows its whole model up to 15 m on Least and 16 m on Light. A shop or a bar
 does so up to 13 m and 14 m. An unfinished house, a stall and the open roof of a market do so up to 12 m and
-13 m. On Medium, a stall shows its whole model up to 20 m, and a pole up to 40 m. The main parts keep the
+13 m. On Medium, a stall shows its whole model up to 20 m, and a pole up to 30 m. The main parts keep the
 doors and the windows.
 
 Food at the stalls has many triangles. It wears a picture of real skins as long as the goods show their
@@ -149,8 +149,9 @@ whole model:
 The pitches of a market stand side by side. There the whole food shows up to 4 m on Medium, 12 m on
 Strong and 20 m on Full. On Medium, its light copy shows up to 9 m.
 
-People, animals and the bikes of other riders also have a light copy. Least and Light always show it.
-Medium shows it more than 10 m from the camera, and Strong and Full never do.
+People, animals, the handcart, the police car and the bikes of other riders also have a light copy.
+Least and Light always show it. Medium shows it more than 10 m from the camera, and Strong and Full
+never do.
 
 The road looks the same from far as from near, up to this distance. Farther away, it has its colours and its
 paint, but no ruts and no holes.
@@ -169,7 +170,7 @@ show no stones beside the roads. They come and go little by little.
 |---|---|
 | Least | 18 m |
 | Light | 22 m |
-| Medium | 32 m |
+| Medium | 22 m |
 | Strong | 48 m |
 | Full | 65 m |
 
@@ -188,7 +189,8 @@ The other riders sit on the light copy of the player's bike. On Full, the bike o
 is the whole one.
 
 Up to Medium, the parts of the player's bike that share a material are drawn at once. Each part
-still moves, bends and breaks by itself: `crates/game/src/show/bike_joined.rs`.
+still moves, bends and breaks by itself: `crates/game/src/show/bike_joined.rs`. On Medium, the water shows the
+light copy of the bike, with 6,000 triangles in place of 39,000.
 
 `low` is the tier that must hold 60 frames per second on the lowest device of each platform. No
 phone and no computer with integrated graphics has measured it yet.

@@ -10,6 +10,13 @@ bandit-cap-disguised.glb             9a1c1a65832b52e3a13c19c4aefa087bc1cecf11  9
 bandit-cap-revealed.glb              9a1c1a65832b52e3a13c19c4aefa087bc1cecf11  a61d187ecf0a0e877868bd52cc807e8a9ee855638297c5ba928286d417f351a3
 bandit-shirt-disguised.glb           9a1c1a65832b52e3a13c19c4aefa087bc1cecf11  97d8837b83d2ce917558e6bcfde5a979c4ed2463047a1e246d436ec1ac7fb77e
 bike-owner.glb                       9a1c1a65832b52e3a13c19c4aefa087bc1cecf11  1ca39781402c7f9778586a12ffea82416ec7da68070d03c7ea4978c769f1dc75
+building-carved-poles.glb            bd6359477ff56a8d344b66485dc17d3d0dcec890  d5d958b82524feab7d95782bc10717b8a9d21600be2de245a1be2d091742873c
+building-council-hall.glb            bd6359477ff56a8d344b66485dc17d3d0dcec890  e5674c14a48191a98b9fcbbab31dd00f4023d459e5648b57aa8218a9d13ed0eb
+building-ministry-office-2.glb       bd6359477ff56a8d344b66485dc17d3d0dcec890  be561360cf3302ebd31fc91cf0db83d199318fab25df59e78f8c6fe06063ae90
+building-ministry-office.glb         bd6359477ff56a8d344b66485dc17d3d0dcec890  df86c4e551b4063aa00905ece54b5d0aefcfb49cd427510afac30ae4797837ce
+building-ministry-slab-2.glb         bd6359477ff56a8d344b66485dc17d3d0dcec890  8ebd9aef8a0f5b41bec0021b465019621b19d5fef5ddf50eb7ecfb0b0d6dd7fd
+building-ministry-slab.glb           bd6359477ff56a8d344b66485dc17d3d0dcec890  526535036e6f0cc18a36de7e6159835f2c63c092706b2353315afc1d635b46d4
+building-ministry-tower.glb          bd6359477ff56a8d344b66485dc17d3d0dcec890  df5b48c1d12bb680cd3a31eaca1da5f3f4eab5fed1bd2ae80ea682db8eca7cf4
 crossing-camel.glb                   9a1c1a65832b52e3a13c19c4aefa087bc1cecf11  ee9dd54227dce6cae85dcc9fca7feb065477639a5e695150add44ebee5c35527
 crossing-cat.glb                     9a1c1a65832b52e3a13c19c4aefa087bc1cecf11  318d78b23b2a4ffd57f4bd2a56d8c404d9a8a68972ee95f52996288dc24df8e8
 crossing-dog.glb                     9a1c1a65832b52e3a13c19c4aefa087bc1cecf11  7c18b6a6642967d6dba874daa528b6e0a1851ff585e0aa820b05f78a33e393e7

@@ -71,7 +71,7 @@ fn put_the_bike(app: &mut App, at: Vec2) {
 
 /// What the camera can see that is not there yet.
 fn missing(app: &mut App) -> Vec<String> {
-    let find = |things: Query<(&Look, &Transform, Has<Dressed>)>,
+    let find = |things: Query<(&Look, &GlobalTransform, Has<Dressed>)>,
                 camera: Single<&Transform, Eye>,
                 (far, loading): (Res<FarTowns>, Res<Loading>),
                 choice: Res<QualityChoice>| {
@@ -82,9 +82,10 @@ fn missing(app: &mut App) -> Vec<String> {
             .filter(|(look, at, is_there)| {
                 let look = look.on(level);
                 let seen = look.last_seen(level).unwrap_or(look.reach(level).middle);
-                !is_there && at.translation.distance(eye) < seen
+                // Bridges are always there, however far. The haze hides what comes later than the start.
+                !is_there && at.translation().distance(eye) < seen.min(near::AT_THE_START)
             })
-            .map(|(look, at, _)| format!("{look:?} {:.0} m away", at.translation.distance(eye)))
+            .map(|(look, at, _)| format!("{look:?} {:.0} m away", at.translation().distance(eye)))
             .collect();
         let until = far::far_until(level).min(FAR_ENOUGH);
         let near = loading.looks_near(eye.xz(), until);

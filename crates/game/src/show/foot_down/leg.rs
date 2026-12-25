@@ -5,6 +5,8 @@ use std::f32::consts::PI;
 
 use bevy::prelude::*;
 
+use crate::limb;
+
 /// Where the front of the foot stands, from the middle of the bike to its left, in metres.
 const ASIDE: f32 = 0.34;
 /// How far behind its peg, in metres: the leg passes behind the peg.
@@ -76,20 +78,10 @@ impl Leg {
             |towards: Vec3, along: Vec3| towards.reject_from(along).normalize_or(Vec3::NEG_Z);
         let bent = bends(knee - hip, ankle - hip);
         let points = bends(bent.lerp(KNEE.normalize(), smooth), reach);
-        // The knee is where both bones end.
-        let far = reach.length();
-        let along = (far * far + upper * upper - lower * lower) / (2.0 * far);
-        let out = (upper * upper - along * along).max(0.0).sqrt();
-        let new_knee = new_hip + reach / far * along + points * out;
-        let new_ankle = new_hip + reach;
-
-        // The knee is a hinge: both bones turn with it, or the cloth around it would wring.
-        let (hinge, new_hinge) = ((ankle - hip).cross(bent), reach.cross(points));
-        let turned = |from: Vec3, to: Vec3, rotation: Quat| {
-            facing(to, new_hinge) * facing(from, hinge).inverse() * rotation
-        };
-        let thigh = turned(knee - hip, new_knee - new_hip, thigh.rotation);
-        let shin = turned(ankle - knee, new_ankle - new_knee, shin.rotation);
+        let [thigh_turns, shin_turns] =
+            limb::bend([hip, knee, ankle], bent, [new_hip, new_hip + reach], points);
+        let thigh = thigh_turns * thigh.rotation;
+        let shin = shin_turns * shin.rotation;
         let turns =
             [self.hips.rotation.inverse() * thigh, thigh.inverse() * shin, shin.inverse() * level];
         let [thigh, shin, foot, _] = self.bones;
@@ -101,13 +93,6 @@ impl Leg {
             foot.with_rotation(foot_turn),
         ]
     }
-}
-
-/// The turn that brings `y` along a bone, and `x` along the hinge of the knee.
-fn facing(bone: Vec3, hinge: Vec3) -> Quat {
-    let y = bone.normalize();
-    let x = hinge.reject_from_normalized(y).normalize();
-    Quat::from_mat3(&Mat3::from_cols(x, y, x.cross(y)))
 }
 
 #[cfg(test)]

@@ -179,6 +179,8 @@ impl Map {
                         && it.area.overlaps(against)
                         && !it.area.overlaps(close))
             })
+            // This takes long, so it comes last.
+            && self.waters.leaves(area)
     }
 }
 

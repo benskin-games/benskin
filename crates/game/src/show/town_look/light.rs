@@ -9,7 +9,7 @@ use benskin_sim::{
 use bevy::prelude::*;
 
 use super::{Look, Part, Reach};
-use crate::vehicle_look;
+use crate::{ministry_look, vehicle_look};
 
 impl Look {
     /// Whether anybody would miss it from far. The goods in front of a shop are too small, and the
@@ -38,6 +38,7 @@ impl Look {
     /// The most triangles that it takes from some way off, and from far.
     pub(crate) fn most_from_afar(self) -> [usize; 2] {
         match self {
+            Self::Building(..) if self.textured().is_some() => ministry_look::MOST_FROM_AFAR,
             // No light level shows it.
             Self::Tree(_) => [900, 240],
             Self::Beside(Clutter::Bougainvillea) => [210, 48],
@@ -104,6 +105,8 @@ impl Look {
             Self::Vehicle(kind) => vehicle_look::most_from_afar(kind),
             // `lamp_post.rs` makes what shows from some way off.
             Self::Lamp => [160, 18],
+            // Its rails tell it from the road.
+            Self::Bridge(_) => [500, 60],
             // With fewer, a house loses its doors and its windows.
             _ => [220, 18],
         }
@@ -129,7 +132,7 @@ impl Look {
             _ if self.is_plant() => Some(250.0),
             Self::Object(PowerPole) => by_level([90.0, 110.0, 180.0, 250.0, 250.0]),
             // Each kind of sign in a view is a draw call, and a full street has many.
-            _ if !self.shows_from_afar() => by_level([35.0, 45.0, 180.0, 250.0, 250.0]),
+            _ if !self.shows_from_afar() => by_level([35.0, 45.0, 120.0, 250.0, 250.0]),
             _ => None,
         }
     }
@@ -155,6 +158,9 @@ impl Look {
                 Level::Strong => Reach { whole: 60.0, middle: 250.0 },
                 Level::Full => Reach { whole: 120.0, middle: 500.0 },
             };
+        }
+        if matches!(self, Self::Building(..)) && self.textured().is_some() {
+            return ministry_look::reach(level);
         }
         if matches!(self, Self::Building(BuildingKind::Villa, 2..)) {
             // Its barbed wire alone has 1,800 triangles: too many beside the road for a light level.
@@ -231,11 +237,12 @@ impl Look {
             (Level::Light, true) => Reach { whole: 10.0, middle: 35.0 },
             (Level::Light, false) if self.sells() => Reach { whole: 14.0, middle: 78.0 },
             (Level::Light, false) => Reach { whole: 22.0, middle: 78.0 },
-            (Level::Medium, true) if is_pole => Reach { whole: 40.0, middle: 110.0 },
+            (Level::Medium, true) if is_pole => Reach { whole: 30.0, middle: 95.0 },
             // Many of them stand close together, with up to 4,500 triangles each.
-            (Level::Medium, true) => Reach { whole: 20.0, middle: 110.0 },
-            (Level::Medium, false) if is_stall => Reach { whole: 20.0, middle: 180.0 },
-            (Level::Medium, false) => Reach { whole: 50.0, middle: 180.0 },
+            (Level::Medium, true) => Reach { whole: 20.0, middle: 95.0 },
+            (Level::Medium, false) if is_stall => Reach { whole: 20.0, middle: 150.0 },
+            // Close by, a house has 12,000 triangles.
+            (Level::Medium, false) => Reach { whole: 42.0, middle: 150.0 },
             (Level::Strong, true) => Reach { whole: 80.0, middle: 250.0 },
             (Level::Strong, false) => Reach { whole: 140.0, middle: 440.0 },
             (Level::Full, true) => Reach { whole: 160.0, middle: 500.0 },

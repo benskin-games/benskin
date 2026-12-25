@@ -41,8 +41,8 @@ little over the last 15% of that distance. So do its nearer looks, and the soft 
 | The goods of a market | - | - | 200 m | 200 m |
 
 The test `nothing_appears_in_front_of_a_fast_bike` rides 250 m with the speed of the turbo and fails when
-something in view has no model yet. On Strong and Full, houses more than 700 m away can still come after the
-start. The haze hides nearly all of them.
+something in view has no model yet. On Strong and Full, houses and bridges more than 700 m away can still
+come after the start. The haze hides nearly all of them.
 
 ## What the player sees meanwhile
 

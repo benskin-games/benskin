@@ -3,6 +3,7 @@
 use std::{collections::HashMap, time::Instant};
 
 use benskin_sim::{
+    map::Area,
     quality::{Level, Platform, Quality},
     turbo,
 };
@@ -148,10 +149,10 @@ fn a_better_level_shows_ruts_and_holes_from_further_away() {
 #[test]
 fn the_roads_ahead_cover_the_ground_once() {
     let (mut app, _) = street_on(Quality::High);
-    let whole: f32 =
-        app.world().resource::<Town>().0.ground.iter().map(|it| it.size().0 * it.size().1).sum();
-    // The main street is also in the area of the centre.
-    let whole = whole - 60.0 * 400.0;
+    let size = |areas: &[Area]| areas.iter().map(|it| it.size().0 * it.size().1).sum::<f32>();
+    let map = &app.world().resource::<Town>().0;
+    // The main street is also in the area of the centre, and `banks_view.rs` shows what the water cuts.
+    let whole = size(&map.ground) - 60.0 * 400.0 - size(map.waters.squares());
     for (x, z) in [PLACES[0], PLACES[4], PLACES[16]] {
         go_to(&mut app, x, z);
         for _ in 0..200 {

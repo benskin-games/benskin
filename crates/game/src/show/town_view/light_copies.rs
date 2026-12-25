@@ -11,6 +11,14 @@ macro_rules! light_copies {
 
 /// The light copy shows the texture of the whole model.
 const LIGHT_COPIES: &[(&str, &str)] = light_copies!["-light":
+    "building-bridge-path"
+    "building-bridge-path-long"
+    "building-bridge-stone"
+    "building-bridge-stone-short"
+    "building-bridge-tar"
+    "building-bridge-tar-short"
+    "building-bridge-wood"
+    "building-bridge-wood-short"
     "building-covered-market"
     "building-goods-shed"
     "building-lele-monument"
