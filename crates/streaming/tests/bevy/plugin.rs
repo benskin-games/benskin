@@ -377,3 +377,19 @@ fn viewpoints_tell_where_the_viewer_is() {
         Some(Vec3::new(0.0, 0.0, 500.0))
     );
 }
+
+/// A model comes with a texture of its own. The smallest size is worse, so it never shows.
+#[test]
+fn texture_that_came_with_the_model_stays_until_a_larger_one_is_there() {
+    let mut scene = scene("whole");
+    let (texture, material) = (scene.texture, scene.material.clone());
+    let own: Handle<Image> = scene.app.world().resource::<AssetServer>().load("own.png");
+    let mut materials = scene.app.world_mut().resource_mut::<Assets<StandardMaterial>>();
+    materials.get_mut(&material).unwrap().base_color_texture = Some(own.clone());
+    run_until(&mut scene.app, |app| app.world().resource::<TextureStreams>().shown(texture) == 64);
+    frames(&mut scene, 3);
+    let materials = scene.app.world().resource::<Assets<StandardMaterial>>();
+    assert_eq!(materials.get(&material).unwrap().base_color_texture, Some(own));
+    scene.move_viewer(3.0);
+    assert_eq!(scene.wait_for(512), Some(512));
+}
