@@ -27,12 +27,12 @@ pub mod way_home;
 pub mod yards;
 
 // The modules that moved keep their names here.
-pub(crate) use play::work;
 pub use play::{
     bike, bindings, bumps, busy, cars, chase, client, crossing, daylight, edge, ground, hazard,
     headlamp, look, on_foot, parts, pieces, police, rides, rivals, runaway, second_client, soak,
     speech, stir, strangers, street, touch, watering, weather,
 };
+pub(crate) use play::{footing, work};
 pub use show::{
     bike_joined, bike_view, bumps_view, camera, cars_view, chase_view, coats, counter_page,
     crossing_view, cut, dashboard, driver_view, finish, first_start, hud, kit_view, lamp_button,

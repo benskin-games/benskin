@@ -13,6 +13,7 @@ use crate::{
     bike::{self, Bike},
     chase::{self, Chaser},
     crossing::{self, Crossing, RealBike},
+    footing::Footing,
     ground::{Shape, Town},
     hazard::PUDDLE_SIZE,
     stir::{Stirs, Wades},
@@ -153,8 +154,7 @@ type Body = (Entity, &'static mut Drinker, &'static mut Transform, &'static mut 
 /// Lets every animal near the player act, and shows where it is.
 pub(crate) fn visit(
     mut commands: Commands,
-    time: Res<Time>,
-    shape: Res<Shape>,
+    (time, shape, footing): (Res<Time>, Res<Shape>, Footing),
     player: Single<&Transform, (With<Bike>, Without<Drinker>)>,
     bikes: Query<(&Transform, &LinearVelocity), (RealBike, Without<Drinker>)>,
     puddles: Puddles,
@@ -171,6 +171,7 @@ pub(crate) fn visit(
             ahead: flat(bike::heading(place)),
         })
         .collect();
+    let ground = footing.now();
     for (body, mut drinker, mut body_place, mut visibility) in &mut drinkers {
         let Drinker { animal, puddle, near } = &mut *drinker;
         // The town takes its far puddles away.
@@ -189,6 +190,7 @@ pub(crate) fn visit(
             continue;
         }
         if was_near {
+            animal.goes_on(ground.grip(body_place.translation));
             animal.step(shore, &bikes, seconds);
             let next = place(&shape, animal);
             *body_place = next.with_rotation(body_place.rotation.slerp(next.rotation, blend));

@@ -53,6 +53,9 @@ Medium, it shows simple copies of the houses.
 To make something stir the water, send `Stirs`, or give it `Wades` when it walks. Both are in
 `crates/game/src/play/stir.rs`.
 
+The bike of the player has 40 parts and about 40,000 triangles. Least and Light show a copy with the same
+parts and about 6,000 triangles. The game loads only the one that it shows.
+
 On Least and Light, the people, the animals and the handcart that cross the street are plain shapes
 beyond 40 metres. Nearer, light copies with about half the triangles show everyone but the goats and
 the cart. The officers and the bandit are models from 50 metres, before they ask the player to stop.
