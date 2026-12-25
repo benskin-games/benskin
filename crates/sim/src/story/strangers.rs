@@ -1,4 +1,5 @@
-//! Lines spoken by officers, bandits, runaway clients and other riders, in French and English.
+//! Lines spoken by officers, bandits, runaway clients, other riders and the owners of yards, in
+//! French and English.
 //!
 //! The words are a clue. An honest officer names a paper, a corrupt one hints, and an impostor
 //! gets the job wrong. All three wear a uniform that looks right, and no line names a force, so
@@ -9,6 +10,7 @@ mod corrupt_officer;
 mod honest_officer;
 mod impostor;
 mod other_rider;
+mod owner;
 mod runaway;
 
 use super::{Joke, Line};
@@ -25,6 +27,8 @@ pub enum Speaker {
     Runaway,
     /// Another moto-taxi rider, who wants the same clients.
     OtherRider,
+    /// Someone whose yard, passage or veranda is a shortcut.
+    Owner,
 }
 
 /// Someone the driver has to read.
@@ -57,13 +61,14 @@ impl Speaker {
 }
 
 /// The six strangers.
-pub const STRANGERS: [Stranger; 6] = [
+pub const STRANGERS: [Stranger; 7] = [
     honest_officer::HONEST_OFFICER,
     corrupt_officer::CORRUPT_OFFICER,
     impostor::IMPOSTOR,
     bandit::BANDIT,
     runaway::RUNAWAY,
     other_rider::OTHER_RIDER,
+    owner::OWNER,
 ];
 
 #[cfg(test)]

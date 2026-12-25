@@ -5,7 +5,7 @@ use std::process::ExitCode;
 use benskin_sim::{
     colleagues::Opinion,
     day::{
-        DayReport, Driver, Manners, Rider, SecondClient, average_net, average_net_in,
+        DayReport, Driver, Manners, Rider, SecondClient, Shortcuts, average_net, average_net_in,
         average_net_in_a_row, play, play_in_a_row,
     },
     shop::{Item, Kit},
@@ -63,6 +63,14 @@ fn main() -> ExitCode {
         let is_colleague = |day: &DayReport| day.respect.opinion() == Opinion::Colleague;
         let share = 100 * evenings.filter(is_colleague).count() as u32 / (runs * MONTH);
         println!("{:<18}{net:>12}{share:>16}", format!("{manners:?}"));
+    }
+
+    println!("\n{:<18}{:>12}", "Shortcuts", "Net (FCFA)");
+    for shortcuts in [Shortcuts::Never, Shortcuts::Always, Shortcuts::HeedsTheWarning] {
+        // The owners remember the driver, so these days follow each other.
+        let reports = play_in_a_row(Driver { shortcuts, ..bare }, &tariffs, 0, days);
+        let net = reports.iter().map(|day| day.net).sum::<i64>() / i64::from(days);
+        println!("{:<18}{net:>12}", format!("{shortcuts:?}"));
     }
 
     println!("\n{:<18}{:>12}", "Second client", "Net (FCFA)");

@@ -4,6 +4,7 @@ use crate::comfort::Mood;
 mod money;
 mod others;
 mod second;
+mod shortcuts;
 mod weather;
 
 /// Everyone who does the same at each check.

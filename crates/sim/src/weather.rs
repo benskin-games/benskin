@@ -343,6 +343,8 @@ mod tests {
             saved_by_a_crowd: 30,
             next_client: 15,
             help: 20,
+            shortcut: 10,
+            turn_back: 15,
         };
         assert_eq!(Weather::Rain.ride_time(&time), 70);
         assert_eq!(Weather::StrongSun.ride_time(&time), 80);
