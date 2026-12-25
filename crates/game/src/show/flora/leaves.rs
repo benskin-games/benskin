@@ -6,7 +6,7 @@ use bevy::{math::Rect, prelude::*};
 use fastrand::Rng;
 
 use super::{
-    plots::{banana, grass, palm, weed},
+    plots::{banana, grass, lawn, palm, weed},
     sheet::{Canvas, Cell},
 };
 
@@ -116,6 +116,8 @@ pub(super) const GREEN: Vec3 = Vec3::new(0.27, 0.50, 0.22);
 const DEEP: Vec3 = Vec3::new(0.17, 0.37, 0.17);
 pub(super) const FRESH: Vec3 = Vec3::new(0.45, 0.62, 0.24);
 pub(super) const DRY: Vec3 = Vec3::new(0.66, 0.58, 0.32);
+/// A leaf of an almond tree before it falls.
+const OLD: Vec3 = Vec3::new(0.62, 0.22, 0.12);
 
 /// The colour of one leaf: darker when it lies `behind` others, from 0 to 1.
 pub(super) fn green(rng: &mut Rng, behind: f32) -> Vec3 {
@@ -134,11 +136,13 @@ struct Twig {
     opens: (f32, f32),
     /// Where the first leaf stands along the twig, from 0 to 1.
     from: f32,
+    /// The share of its leaves that are old and red.
+    old: f32,
 }
 
 /// A twig that fills the cell from its foot.
 fn twig(canvas: &mut Canvas, rng: &mut Rng, twig: Twig) {
-    let Twig { leaves, leaf, opens, from } = twig;
+    let Twig { leaves, leaf, opens, from, old } = twig;
     for behind in [1.0, 0.5, 0.0] {
         let lean = (rng.f32() - 0.5) * 0.3;
         let point = |along: f32| {
@@ -170,11 +174,13 @@ fn twig(canvas: &mut Canvas, rng: &mut Rng, twig: Twig) {
                 / way.x.abs().max(0.05))
             .min((0.97 - foot.y) / way.y.max(0.05));
             let long = (leaf.long * size).min(room.max(0.04));
+            let is_old = old > 0.0 && rng.f32() < old;
+            let color = green(rng, behind);
             let one = Leaf {
                 long,
                 half: leaf.half * size * (long / (leaf.long * size)).sqrt(),
                 bend: leaf.bend * side * (0.4 + rng.f32()),
-                color: green(rng, behind),
+                color: if is_old { OLD.lerp(color, 0.25) } else { color },
                 ..leaf
             };
             canvas.leaf(foot, angle, one);
@@ -193,30 +199,24 @@ pub(super) fn painted(cell: Cell, square: usize) -> Option<Canvas> {
     match cell {
         Cell::Long => {
             let leaf = leaf(0.46, 0.062, lance, -0.14, 11.0);
-            twig(on, rng, Twig { leaves: 12, leaf, opens: (1.75, 0.25), from: 0.12 });
+            twig(on, rng, Twig { leaves: 12, leaf, opens: (1.75, 0.25), from: 0.12, old: 0.0 });
         }
         Cell::Round => {
             let leaf = leaf(0.46, 0.125, spoon, -0.05, 9.0);
-            twig(on, rng, Twig { leaves: 8, leaf, opens: (1.8, 0.2), from: 0.2 });
+            twig(on, rng, Twig { leaves: 8, leaf, opens: (1.8, 0.2), from: 0.2, old: 0.045 });
         }
         Cell::Narrow => {
             let leaf = leaf(0.42, 0.024, lance, -0.3, 0.0);
-            twig(on, rng, Twig { leaves: 19, leaf, opens: (1.5, 0.3), from: 0.08 });
+            twig(on, rng, Twig { leaves: 19, leaf, opens: (1.5, 0.3), from: 0.08, old: 0.0 });
         }
         Cell::Cane => {
             let leaf = leaf(0.36, 0.021, lance, -0.12, 0.0);
-            twig(on, rng, Twig { leaves: 20, leaf, opens: (1.3, 0.3), from: 0.05 });
+            twig(on, rng, Twig { leaves: 20, leaf, opens: (1.3, 0.3), from: 0.05, old: 0.0 });
         }
         Cell::Small => small_leaves(on, rng),
         Cell::Blossom => {
             small_feathers(on, rng);
-            flowers(
-                on,
-                rng,
-                180,
-                0.036,
-                [Vec3::new(0.86, 0.20, 0.10), Vec3::new(0.95, 0.42, 0.14)],
-            );
+            bunches(on, rng, [Vec3::new(0.84, 0.11, 0.07), Vec3::new(0.97, 0.30, 0.12)]);
         }
         Cell::Pink => {
             small_leaves(on, rng);
@@ -248,6 +248,7 @@ pub(super) fn painted(cell: Cell, square: usize) -> Option<Canvas> {
             }
         }
         Cell::Grass | Cell::Ears => grass(on, rng, cell == Cell::Ears),
+        Cell::Lawn => lawn(on, rng),
         Cell::Heart => {
             // Two halves that hang over the stem, and the leaf itself.
             for side in [-1.0, 1.0] {
@@ -334,6 +335,25 @@ fn small_feathers(on: &mut Canvas, rng: &mut Rng) {
                         on.leaf(place, angle + turn, leaf);
                     }
                 }
+            }
+        }
+    }
+}
+
+/// Small bunches of flowers, with leaves between them.
+fn bunches(on: &mut Canvas, rng: &mut Rng, colors: [Vec3; 2]) {
+    const BUNCHES: u8 = 44;
+    for bunch in 0..BUNCHES {
+        // The golden angle spreads them evenly.
+        let away = ((f32::from(bunch) + 0.5) / f32::from(BUNCHES)).sqrt() * 0.42;
+        let turn = Vec2::from_angle(f32::from(bunch) * 2.4 + 0.5 * rng.f32());
+        let middle = Vec2::new(0.5, 0.53) + turn * away;
+        for _ in 0..13 {
+            let aside = Vec2::from_angle(rng.f32() * PI * 2.0) * rng.f32().sqrt() * 0.055;
+            let color = colors[0].lerp(colors[1], rng.f32()) * (0.72 + 0.4 * rng.f32());
+            for petal in 0..5u8 {
+                let out = Vec2::from_angle(f32::from(petal) * PI * 0.4 + away * 40.0) * 0.011;
+                on.spot(middle + aside + out, 0.0095, color);
             }
         }
     }

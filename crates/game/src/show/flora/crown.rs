@@ -83,7 +83,7 @@ impl Crown<'_> {
         // Fewer twigs are larger, so that the crown hides as much of the sky.
         let (share, larger) = match detail {
             Detail::Best => (1.5, 1.0),
-            Detail::Good => (0.75, 1.2),
+            Detail::Good => (1.1, 1.05),
             Detail::Some => (0.21, 1.75),
             Detail::Far => (0.055, 2.5),
         };
@@ -117,7 +117,9 @@ impl Crown<'_> {
         }
         let long = self.twig * larger * (0.8 + 0.4 * rng.f32());
         // Its tip ends at the surface of the cloud, or a little outside.
-        let end = cloud + way * size * (0.86 + 0.24 * rng.f32());
+        // Some stand out, so that no part of the crown is a ball.
+        let stands_out = if number % 8 == 3 { 0.22 } else { 0.0 };
+        let end = cloud + way * size * (0.86 + 0.24 * rng.f32() + stands_out);
         let grows = (way + Vec3::Y * 0.35 + any_way(rng) * 0.45).normalize_or(Vec3::Y);
         let grows = grows.lerp(Vec3::NEG_Y, self.hangs * (0.5 + 0.5 * rng.f32()));
         let grows = grows.normalize_or(Vec3::NEG_Y);

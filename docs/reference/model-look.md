@@ -37,7 +37,7 @@ few numbers. The code is in `flora.rs` and `crates/game/src/show/flora`.
 
 | Part | Where | What it holds |
 |---|---|---|
-| The picture of the leaves | `sheet.rs`, `leaves.rs`, `bark.rs` | One picture with 22 parts: twigs, whole leaves, grass and bark. 2048 pixels wide on a computer, 1024 elsewhere |
+| The picture of the leaves | `sheet.rs`, `leaves.rs`, `bark.rs` | One picture with 23 parts: twigs, whole leaves, grass and bark. 2048 pixels wide on a computer, 1024 elsewhere |
 | Trees and bushes with a crown | `trees.rs`, `crown.rs` | The trunk, the clouds of twigs, their thickness and their colour |
 | Palms and plants with long leaves | `palms.rs` | The number of leaves, their length, and how they bend |
 | The material | `leafy.rs`, `leafy.wesl` | One for all plants and for the grass. It moves them in the wind |
@@ -55,7 +55,13 @@ To add a plant, write how it grows and name it in `way_to_grow`. A test checks i
 stands on the ground, and its triangles at each step.
 
 `weeds.rs` puts the tufts of grass, the weeds and the flowers beside the roads. They use the same
-picture and the same material.
+picture and the same material. From the Medium level up, a second layer of thick short grass stands
+around the camera: up to 18 m away on Medium, 26 m on Strong and 34 m on Full.
+
+`room.rs` keeps plants out of other things. A tree turns, or stays smaller, where a branch would go
+through a wall. Grass leaves out the ground of buildings, vehicles and other solid things.
+`view/seen_ground.rs` gives the height of the ground that the camera sees. Use it for anything that
+stands on the ground beside a road.
 
 ## The test scene
 

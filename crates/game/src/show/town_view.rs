@@ -6,7 +6,7 @@
 //! for each kind of house would be too many. The parts of a far look are also in the nearer looks,
 //! at the same place and of the same colour, so nobody sees both.
 
-use std::f32::consts::{FRAC_PI_2, PI, TAU};
+use std::f32::consts::{FRAC_PI_2, PI};
 
 use benskin_sim::quality::Level;
 use bevy::{camera::visibility::VisibilityRange, light::NotShadowCaster, prelude::*};
@@ -15,7 +15,7 @@ use crate::{
     cars::Car,
     cars_view::Wheel,
     finish::{FinishPlugin, ModelDetail},
-    flora::FloraPlugin,
+    flora::{FloraPlugin, Shapes, Solid, as_it_grew},
     ground::Streamed,
     lamps::{self, StreetLamp},
     parts::Workshop,
@@ -138,16 +138,6 @@ pub(crate) fn place_of(look: Look) -> Transform {
     Transform::from_xyz(0.0, -down, 0.0).with_rotation(Quat::from_rotation_y(turn))
 }
 
-/// Two trees of one kind differ: each has its own size, and turns another side to the street.
-fn as_it_grew(look: Look, foot: Vec3) -> Transform {
-    if !look.is_plant() || matches!(look, Look::Beside(_)) {
-        return Transform::IDENTITY;
-    }
-    let own = |by: Vec2| (foot.xz().dot(by).sin() * 437.5).rem_euclid(1.0);
-    let turn = Quat::from_rotation_y(own(Vec2::new(1.3, 7.7)) * TAU);
-    Transform::from_rotation(turn).with_scale(Vec3::splat(0.86 + 0.3 * own(Vec2::new(5.1, 2.9))))
-}
-
 /// From how far one of the three looks shows, and up to how far.
 fn range(look: Look, detail: u8, level: Level, drives: bool) -> VisibilityRange {
     let Reach { mut whole, middle } = look.reach(level);
@@ -170,6 +160,7 @@ fn patch_reach(look: Look, level: Level) -> f32 {
 fn dress(
     mut commands: Commands,
     (looks, better): (Res<Looks>, Res<Better>),
+    (solid, mut shapes): (Res<Solid>, ResMut<Shapes>),
     asked: Res<ModelDetail>,
     choice: Option<Res<QualityChoice>>,
     waiting: Query<(Entity, &Look, &Transform, Has<Car>), Without<Dressed>>,
@@ -178,7 +169,7 @@ fn dress(
     let grade = Grade::of(level, *asked);
     for (entity, look, foot, drives) in &waiting {
         let look = look.on(level);
-        let place = place_of(look) * as_it_grew(look, foot.translation);
+        let place = place_of(look) * as_it_grew(look, foot.translation, &solid, &mut shapes);
         let Some(meshes) = looks.meshes.get(&look) else { continue };
         // The kiosk and the workshop are not on the list of what stands on the map.
         let is_joined =

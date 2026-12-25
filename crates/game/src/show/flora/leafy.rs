@@ -8,7 +8,10 @@ use bevy::{
     shader::ShaderRef,
 };
 
-use super::sheet;
+use super::{
+    room::{Shapes, Solid, measure},
+    sheet,
+};
 use benskin_sim::quality::Platform;
 
 /// Leaves, grass and bark.
@@ -42,7 +45,10 @@ impl Plugin for FloraPlugin {
         } else {
             app.init_resource::<Assets<Leafy>>();
         }
-        app.init_resource::<PlantPaint>();
+        app.init_resource::<PlantPaint>()
+            .init_resource::<Shapes>()
+            .init_resource::<Solid>()
+            .add_systems(Startup, measure);
     }
 }
 

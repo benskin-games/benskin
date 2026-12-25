@@ -48,6 +48,8 @@ pub(crate) enum Cell {
     Mass,
     /// A tuft of grass.
     Grass,
+    /// Short grass from edge to edge, to stand in rows.
+    Lawn,
     /// High grass with ears.
     Ears,
     /// A leaf like a heart.
@@ -69,7 +71,7 @@ pub(crate) enum Cell {
 }
 
 impl Cell {
-    pub(super) const ALL: [Self; 22] = [
+    pub(super) const ALL: [Self; 23] = [
         Self::Long,
         Self::Round,
         Self::Feather,
@@ -83,6 +85,7 @@ impl Cell {
         Self::Blade,
         Self::Mass,
         Self::Grass,
+        Self::Lawn,
         Self::Ears,
         Self::Heart,
         Self::Hand,
@@ -110,6 +113,7 @@ impl Cell {
             Self::Blade => [3.0, 4.0, 1.0, 2.0],
             Self::Mass => [3.0, 6.0, 1.0, 1.0],
             Self::Grass => [4.0, 4.0, 2.0, 2.0],
+            Self::Lawn => [3.0, 7.0, 1.0, 1.0],
             Self::Ears => [6.0, 4.0, 2.0, 2.0],
             Self::Heart => [4.0, 6.0, 1.0, 1.0],
             Self::Hand => [5.0, 6.0, 1.0, 1.0],

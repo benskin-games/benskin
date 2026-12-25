@@ -93,8 +93,7 @@ pub(super) fn almond(plant: &mut Plant, detail: Detail, rng: &mut Rng) {
         branches_from: 2,
         clouds: &clouds,
         leaves: paint(Cell::Round, [1.08, 1.12, 0.95]),
-        // Old leaves turn red before they fall.
-        flowers: Some((paint(Cell::Round, [2.1, 0.72, 0.6]), 0.07)),
+        flowers: None,
         twig: 0.72,
         thick: 2.5,
         hangs: 0.0,
@@ -111,17 +110,17 @@ pub(super) fn flamboyant(plant: &mut Plant, detail: Detail, rng: &mut Rng) {
         [2.1, 0.04, 0.12, 0.17],
         [2.7, 0.0, 0.1, 0.12],
     ]);
-    let mut clouds = ring(8, 2.35, 3.55, Vec3::new(1.05, 0.5, 1.05), 0.12, rng);
-    clouds.extend(ring(5, 1.05, 4.15, Vec3::new(1.05, 0.55, 1.05), 0.1, rng));
+    let mut clouds = ring(9, 2.3, 3.6, Vec3::new(1.4, 0.4, 1.4), 0.2, rng);
+    clouds.extend(ring(5, 1.0, 4.0, Vec3::new(1.5, 0.45, 1.5), 0.18, rng));
     let crown = Crown {
         trunk: &trunk,
         bark: paint(Cell::PaleBark, [0.82, 0.78, 0.76]),
         branches_from: 2,
         clouds: &clouds,
         leaves: paint(Cell::Feather, [1.1, 1.12, 0.9]),
-        flowers: Some((paint(Cell::Blossom, [1.15, 1.05, 1.0]), 0.6)),
-        twig: 0.85,
-        thick: 1.9,
+        flowers: Some((paint(Cell::Blossom, [1.42, 1.0, 0.9]), 0.92)),
+        twig: 0.68,
+        thick: 2.2,
         hangs: 0.08,
     };
     crown.grow(plant, detail, rng);
@@ -257,16 +256,19 @@ pub(super) fn bush(plant: &mut Plant, detail: Detail, rng: &mut Rng) {
         (Vec3::new(-0.36, 0.42, 0.08), Vec3::new(0.52, 0.46, 0.46)),
         (Vec3::new(0.34, 0.38, -0.05), Vec3::new(0.52, 0.42, 0.46)),
         (Vec3::new(0.02, 0.62, 0.0), Vec3::new(0.46, 0.4, 0.42)),
+        (Vec3::new(0.1, 0.3, 0.42), Vec3::new(0.42, 0.34, 0.38)),
+        (Vec3::new(-0.12, 0.32, -0.4), Vec3::new(0.44, 0.36, 0.38)),
     ];
     let crown = Crown {
         trunk: &trunk,
         bark: paint(Cell::Bark, [1.0, 0.95, 0.9]),
         branches_from: 0,
-        clouds: &clouds,
+        // From far, the first ones hide the others.
+        clouds: if detail == Detail::Far { &clouds[..4] } else { &clouds },
         leaves: paint(Cell::Small, [1.05, 1.1, 0.9]),
         flowers: None,
         twig: 0.55,
-        thick: 6.5,
+        thick: 5.4,
         hangs: 0.0,
     };
     crown.grow(plant, detail, rng);

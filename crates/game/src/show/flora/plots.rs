@@ -98,6 +98,31 @@ pub(super) fn grass(on: &mut Canvas, rng: &mut Rng, has_ears: bool) {
     }
 }
 
+/// Short blades from edge to edge. The tuft that shows it is much wider than high, so the blades are
+/// narrow here.
+pub(super) fn lawn(on: &mut Canvas, rng: &mut Rng) {
+    for behind in [1.0, 0.75, 0.5, 0.25, 0.0] {
+        for number in 0..44u8 {
+            let across = (f32::from(number) + rng.f32()) / 44.0;
+            // Lower at both edges, so that no edge shows.
+            let edge = (across.min(1.0 - across) * 5.0).min(1.0);
+            let long = (0.5 + 0.32 * behind) * (0.45 + 0.55 * rng.f32()) * (0.35 + 0.65 * edge);
+            let dry = 0.45 * rng.f32().powi(3);
+            let leaf = Leaf {
+                long,
+                half: 0.0085,
+                shape: blade,
+                bend: 0.24 * (rng.f32() - 0.5),
+                color: green(rng, 0.6 * behind).lerp(DRY, dry) * 1.05,
+                veins: 0.0,
+            };
+            // They start at different heights, so that no straight edge shows on the ground.
+            let foot = Vec2::new(across, 0.32 * rng.f32());
+            on.leaf(foot, FRAC_PI_2 + 0.16 * (rng.f32() - 0.5), leaf);
+        }
+    }
+}
+
 /// Broad leaves close to the ground.
 pub(super) fn weed(on: &mut Canvas, rng: &mut Rng, has_flowers: bool) {
     for behind in [1.0, 0.5, 0.0] {
