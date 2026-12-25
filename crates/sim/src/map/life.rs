@@ -198,7 +198,8 @@ impl Life {
             Self::Trade => (0.8, &[Minibus, Tricycle, Truck, Taxi, Pickup]),
             Self::Station => (0.95, &[Minibus, Bus, Minibus, StationWagon, Taxi, Minibus]),
             Self::Estate => (0.5, &[Suv, Car, Suv, Pickup]),
-            Self::Ministries => (0.8, &[Suv, Car, Taxi, Suv, StationWagon, Car]),
+            // The guards let nobody park in front of a ministry.
+            Self::Ministries => (0.0, &[Suv]),
             Self::Lowland => (0.12, &[Tricycle, Car]),
             Self::Quiet => (0.2, &[Car, Truck, Pickup, DumpTruck]),
             Self::OpenRoad => (0.3, &[StationWagon, Truck, Minibus, Tanker, Taxi, DumpTruck]),
