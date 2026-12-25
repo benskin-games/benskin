@@ -38,8 +38,8 @@ pub(super) fn reach(kind: BuildingKind, level: Level) -> Reach {
     // behind something else.
     let is_low = is_small || matches!(kind, Ward | Walkway | Pharmacy | Classrooms);
     let (whole, middle) = match level {
-        Level::Least => (0.1, if is_low { 30.0 } else { 45.0 }),
-        Level::Light => (0.2, if is_low { 36.0 } else { 50.0 }),
+        Level::Least => (0.1, if is_low { 26.0 } else { 45.0 }),
+        Level::Light => (0.2, if is_low { 30.0 } else { 50.0 }),
         Level::Medium if is_small => (25.0, 110.0),
         Level::Medium => (40.0, 180.0),
         Level::Strong if is_small => (60.0, 250.0),

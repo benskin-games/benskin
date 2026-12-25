@@ -239,6 +239,16 @@ impl BuildingKind {
         }
     }
 
+    /// How far from it nobody parks, in metres. An ambulance or a crowd of pupils needs the room, on its
+    /// side of the street.
+    pub(super) fn free_around(self) -> f32 {
+        use BuildingKind::{Classrooms, Emergency, Hospital, HospitalGate, Lycee, LyceeGate};
+        match self {
+            Hospital | HospitalGate | Emergency | Lycee | LyceeGate | Classrooms => 12.0,
+            _ => 0.0,
+        }
+    }
+
     /// What stands in front of it, on its own ground.
     pub(super) fn front(self) -> Option<Self> {
         match self {

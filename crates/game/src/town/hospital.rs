@@ -76,14 +76,16 @@ pub(super) fn flag_mast() -> Vec<Solid> {
 
 #[cfg(test)]
 mod tests {
+    use avian3d::collision::collider::contact_query::intersection_test;
+
     use super::*;
 
     /// Whether a rider, 1 m wide and 2 m high, meets nothing on the way from `front` to `back` at `x`.
     fn is_free(solids: &[Solid], x: f32, (back, front): (f32, f32)) -> bool {
-        let (low, high) = (Vec3::new(x - 0.5, 0.3, back), Vec3::new(x + 0.5, 2.0, front));
+        let way = Collider::cuboid(1.0, 1.7, front - back);
+        let middle = Vec3::new(x, 1.15, back.midpoint(front));
         solids.iter().all(|(at, turn, solid)| {
-            let its = solid.aabb(*at, *turn);
-            its.max.cmple(low).any() || its.min.cmpge(high).any()
+            !intersection_test(solid, *at, *turn, &way, middle, Quat::IDENTITY).unwrap()
         })
     }
 
