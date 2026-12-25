@@ -17,14 +17,14 @@ use crate::{
 };
 
 // Sizes are in logical pixels.
-const BUTTON: f32 = 60.0;
+pub(crate) const BUTTON: f32 = 60.0;
 const ICON: f32 = 48.0;
 /// Between two buttons.
-const GAP: f32 = 12.0;
+pub(crate) const GAP: f32 = 12.0;
 /// Away from a notch or a rounded corner.
 const FROM_THE_SIDE: f32 = 72.0;
 /// The middle of the button, from the top of the screen: higher than a resting thumb.
-const HEIGHT: f32 = 46.0;
+const TOP: f32 = 46.0;
 
 /// How long he takes to go down on one knee, in seconds, as in his model.
 const KNEELS_DOWN: f32 = 1.7;
@@ -104,23 +104,26 @@ fn gesture(busy: &Busy) -> &'static str {
     }
 }
 
-fn build_the_buttons(mut commands: Commands, assets: Res<AssetServer>) {
-    let button = |press, name: &'static str, down: f32| {
-        let node = Node {
-            position_type: PositionType::Absolute,
-            right: px(FROM_THE_SIDE),
-            top: percent(HEIGHT),
-            width: px(BUTTON),
-            height: px(BUTTON),
-            margin: UiRect::top(px(down - BUTTON / 2.0)),
-            align_items: AlignItems::Center,
-            justify_content: JustifyContent::Center,
-            border_radius: BorderRadius::all(px(12)),
-            ..default()
-        };
-        let plate = BackgroundColor(CHARCOAL.with_alpha(PLATE));
-        (press, Name::new(name), node, plate, Visibility::Hidden)
+/// A button in the column of the driver on foot: this far below the first one, and this far to its
+/// left.
+pub(crate) fn button(press: Press, name: &'static str, down: f32, aside: f32) -> impl Bundle {
+    let node = Node {
+        position_type: PositionType::Absolute,
+        right: px(FROM_THE_SIDE + aside),
+        top: percent(TOP),
+        width: px(BUTTON),
+        height: px(BUTTON),
+        margin: UiRect::top(px(down - BUTTON / 2.0)),
+        align_items: AlignItems::Center,
+        justify_content: JustifyContent::Center,
+        border_radius: BorderRadius::all(px(12)),
+        ..default()
     };
+    let plate = BackgroundColor(CHARCOAL.with_alpha(PLATE));
+    (press, Name::new(name), node, plate, Visibility::Hidden)
+}
+
+fn build_the_buttons(mut commands: Commands, assets: Res<AssetServer>) {
     let icon = |file: &'static str| {
         let node = Node {
             position_type: PositionType::Absolute,
@@ -132,11 +135,11 @@ fn build_the_buttons(mut commands: Commands, assets: Res<AssetServer>) {
     };
     let sign = |seat, file| (Sign(seat), Visibility::Hidden, icon(file));
     commands.spawn((
-        button(Press::ChangeSeat, "Get off or on", 0.0),
+        button(Press::ChangeSeat, "Get off or on", 0.0, 0.0),
         children![sign(Seat::GetOff, "icons/get-off.png"), sign(Seat::GetOn, "icons/get-on.png")],
     ));
     commands.spawn((
-        button(Press::Mend, "Mend a small part", BUTTON + GAP),
+        button(Press::Mend, "Mend a small part", BUTTON + GAP, 0.0),
         children![icon("icons/map-repair-shop.png")],
     ));
 }

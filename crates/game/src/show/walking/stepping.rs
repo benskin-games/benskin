@@ -10,6 +10,7 @@ use super::{
     STOP_ORDER, Shown, Standing, Variant, WALLOW,
     model::{HEAD_GOES_DOWN, STANDS},
 };
+pub(crate) use crate::bike::looking;
 use crate::hazard::Goat;
 
 /// How long one movement melts into the next.
@@ -40,11 +41,6 @@ impl Going {
     pub(crate) fn heading(&self) -> Option<Quat> {
         (self.towards != Vec2::ZERO).then(|| looking(self.towards))
     }
-}
-
-/// Turns something that looks towards `-z` to this direction, seen from above.
-pub(crate) fn looking(towards: Vec2) -> Quat {
-    Quat::from_rotation_y((-towards.x).atan2(-towards.y))
 }
 
 /// A model that rolls as a whole, as far as its body goes. In its file it stands on the ground.

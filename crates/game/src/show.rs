@@ -58,6 +58,7 @@ pub mod speech_bubble;
 pub mod strays;
 pub mod street_people;
 pub mod textures;
+pub mod theft_view;
 pub mod thrown;
 pub mod town_detail;
 pub mod town_look;
