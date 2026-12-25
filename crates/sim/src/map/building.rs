@@ -63,6 +63,22 @@ pub enum BuildingKind {
     WaterTower,
     /// The hall of a chief, under a high roof of straw.
     ChiefHall,
+    /// The old railway station, on a base of stones.
+    RailwayStation,
+    /// The long store of the station, with a platform for sacks of coffee.
+    GoodsShed,
+    /// The gate tower of a market, with a way through.
+    MarketGate,
+    /// The long hall of a market, with walls of openwork.
+    CoveredMarket,
+    /// The painted cone of the Lele crossroads.
+    LeleMonument,
+    /// The town hall, on a base of dark stones.
+    TownHall,
+    /// The stand from where people watch the parades.
+    ParadeStand,
+    /// A goods wagon on the last rails of the closed railway.
+    OldWagon,
     /// The covered stand of the stadium.
     StadiumStand,
     /// Steps of concrete where people sit in the sun.
@@ -105,7 +121,7 @@ pub enum BuildingKind {
 
 impl BuildingKind {
     /// Every kind.
-    pub const ALL: [Self; 46] = [
+    pub const ALL: [Self; 54] = [
         Self::House,
         Self::Villa,
         Self::Kitchen,
@@ -133,6 +149,14 @@ impl BuildingKind {
         Self::StationGate,
         Self::WaterTower,
         Self::ChiefHall,
+        Self::RailwayStation,
+        Self::GoodsShed,
+        Self::MarketGate,
+        Self::CoveredMarket,
+        Self::LeleMonument,
+        Self::TownHall,
+        Self::ParadeStand,
+        Self::OldWagon,
         Self::StadiumStand,
         Self::StadiumTerrace,
         Self::StadiumGate,
@@ -185,6 +209,14 @@ impl BuildingKind {
             Self::StationGate => (15.6, 2.9, 18.4),
             Self::WaterTower => (10.6, 10.5, 25.2),
             Self::ChiefHall => (13.0, 13.0, 15.0),
+            Self::RailwayStation => (15.5, 12.5, 7.4),
+            Self::GoodsShed => (27.2, 14.7, 6.9),
+            Self::MarketGate => (9.6, 7.4, 10.6),
+            Self::CoveredMarket => (30.9, 14.1, 6.5),
+            Self::LeleMonument => (6.1, 6.1, 7.7),
+            Self::TownHall => (28.1, 11.8, 7.2),
+            Self::ParadeStand => (23.3, 9.6, 8.0),
+            Self::OldWagon => (17.0, 2.6, 3.6),
             Self::StadiumStand => (46.4, 13.1, 9.9),
             Self::StadiumTerrace => (32.2, 6.9, 4.5),
             Self::StadiumGate => (14.4, 6.2, 8.2),

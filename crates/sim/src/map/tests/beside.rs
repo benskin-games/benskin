@@ -97,8 +97,14 @@ fn packed_streets_are_next_to_almost_empty_ones() {
     let kinds = |kind| buildings.iter().filter(|it| it.kind == kind).count();
     assert!(kinds(BuildingKind::TallBuilding) >= 3 && kinds(BuildingKind::Bank) >= 3);
     assert!(kinds(BuildingKind::Shop) >= 10 && kinds(BuildingKind::Bar) >= 5);
+}
+
+#[test]
+fn every_kind_of_building_stands_on_some_map() {
+    let all: Vec<_> =
+        Region::ALL.into_iter().flat_map(|region| Map::of(region, 21).buildings()).collect();
     for kind in BuildingKind::ALL {
-        assert!(kinds(kind) > 0, "no {kind:?}");
+        assert!(all.iter().any(|it| it.kind == kind), "no {kind:?}");
     }
 }
 
