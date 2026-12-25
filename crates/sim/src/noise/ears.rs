@@ -122,6 +122,18 @@ impl Ears {
         self.alert = Some(Alert { reaction, source, at, left, since });
     }
 
+    /// A blow from here takes everything else off their mind: they run away for so many `seconds`,
+    /// from the next step on.
+    pub fn is_struck(&mut self, at: Place, seconds: f32) {
+        self.alert = Some(Alert {
+            reaction: Reaction::Flees,
+            source: Source::Crash,
+            at,
+            left: seconds,
+            since: -f32::EPSILON,
+        });
+    }
+
     /// Lets some time pass.
     pub fn step(&mut self, seconds: f32) {
         self.used_to = (self.used_to - FORGETS * seconds).max(0.0);

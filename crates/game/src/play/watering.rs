@@ -13,6 +13,7 @@ use crate::{
     bike::{self, Bike},
     chase::{self, Chaser},
     crossing::{self, Crossing, RealBike},
+    floored::Floored,
     footing::Footing,
     games::OpenGame,
     ground::{Shape, Town},
@@ -181,6 +182,7 @@ type Body = (
     &'static mut Transform,
     &'static mut Visibility,
     Option<&'static Hears>,
+    Option<&'static Floored>,
 );
 
 type Moving = (&'static Transform, &'static LinearVelocity);
@@ -196,7 +198,6 @@ pub(crate) fn visit(
     mut drinkers: Query<Body>,
 ) {
     let seconds = time.delta_secs();
-    let blend = 1.0 - (-TURNING * seconds).exp();
     let flat = |way: Vec3| (way.x, way.z);
     let bikes: Vec<_> = bikes
         .iter()
@@ -213,7 +214,7 @@ pub(crate) fn visit(
         }))
         .collect();
     let ground = footing.now();
-    for (body, mut drinker, mut body_place, mut visibility, hears) in &mut drinkers {
+    for (body, mut drinker, mut body_place, mut visibility, hears, floored) in &mut drinkers {
         let Drinker { animal, puddle, near } = &mut *drinker;
         // The town takes its far puddles away.
         let Ok((water, is_dry)) = puddles.get(*puddle) else {
@@ -235,6 +236,8 @@ pub(crate) fn visit(
             if let Some(alert) = noise::begins(hears, seconds) {
                 animal.hears(alert.reaction);
             }
+            let seconds = seconds * Floored::pace(floored);
+            let blend = 1.0 - (-TURNING * seconds).exp();
             animal.step(shore, &bikes, seconds);
             let next = place(&shape, animal);
             *body_place = next.with_rotation(body_place.rotation.slerp(next.rotation, blend));
