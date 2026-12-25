@@ -65,7 +65,8 @@ These limits are for one file. The level decides [which copy shows](quality.md).
 | House or public building | 12,000 | 3,000 |
 | Vehicle or boat | 12,000 | 1,000 |
 | Stall, shop or craft goods | 6,000 | 1,500 |
-| Heap of goods or food | 4,500 | 1,200 |
+| Heap of goods | 4,500 | 1,200 |
+| Food at a stall, with its crate, basket or table | 8,500 | 1,350 |
 | Lamp, pole, sign, furniture or other small thing | 1,500 | 300 |
 
 A very large building is made of several parts. The player's bike keeps its 40,000, and the game

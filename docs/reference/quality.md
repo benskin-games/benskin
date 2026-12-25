@@ -101,9 +101,16 @@ The level says from how far each one shows:
 A house with two floors shows its whole model up to 11 m on Least and 12 m on Light. A shop or a bar
 does so up to 9 m and 11 m.
 
-Crates and baskets of fruit have many triangles. Least and Light show a light copy as their whole
-model. The goods that hold them show the whole model up to 12 m on Medium, 20 m on Strong and 30 m
-on Full. Farther away, a plain body with a heap stands in for each crate and basket.
+Food at the stalls has many triangles. It wears a picture of real skins as long as the goods show their
+whole model:
+
+| Level | Whole food | Light copy of the food | A plain body with a heap |
+|---|---|---|---|
+| Least | Never | up to 12 m | farther |
+| Light | Never | up to 12 m | farther |
+| Medium | up to 12 m | up to 25 m | farther |
+| Strong | up to 20 m | up to 40 m | farther |
+| Full | up to 30 m | up to 60 m | farther |
 
 People, animals and the bikes of other riders also have a light copy. Least and Light always show it.
 Medium shows it more than 20 m from the camera, and Strong and Full never do.

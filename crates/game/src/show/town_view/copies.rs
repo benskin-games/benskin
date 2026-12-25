@@ -30,6 +30,11 @@ const TIN: Color = Color::srgb_u8(0xa3, 0xad, 0xb5);
 const CLAY: Color = Color::srgb_u8(0xb8, 0x5a, 0x34);
 const SACK: Color = Color::srgb_u8(0xcf, 0xc6, 0xae);
 const ONION: Color = Color::srgb_u8(0x8c, 0x3c, 0x4a);
+const LEAF: Color = Color::srgb_u8(0x83, 0x92, 0x3a);
+const HONEY: Color = Color::srgb_u8(0xb0, 0x8a, 0x32);
+const DARK_HONEY: Color = Color::srgb_u8(0x8f, 0x74, 0x2c);
+const AVOCADO: Color = Color::srgb_u8(0x30, 0x46, 0x28);
+const DARK_AVOCADO: Color = Color::srgb_u8(0x24, 0x32, 0x20);
 const DOUGH: Color = Color::srgb_u8(0xc8, 0x8c, 0x5a);
 const BARK: Color = Color::srgb_u8(0x6e, 0x3a, 0x26);
 const OLD_WOOD: Color = Color::srgb_u8(0x7a, 0x55, 0x40);
@@ -82,7 +87,7 @@ fn fruit(model: &str) -> Option<Fruit> {
             heap((0.42, 0.42), (0.56, 0.65), [BARK, OLD_WOOD], round(0.25, 0.42, CLAY))
         }
         "prop-goods-avocados" => {
-            heap((0.34, 0.28), (0.0, 0.25), [DARK_GREEN, SOOT], Holder::Nothing)
+            heap((0.34, 0.28), (0.0, 0.25), [AVOCADO, DARK_AVOCADO], Holder::Nothing)
         }
         "prop-goods-fish" => {
             heap((0.27, 0.27), (0.03, 0.12), [BARK, DOUGH], round(0.25, 0.34, TIN))
@@ -94,9 +99,9 @@ fn fruit(model: &str) -> Option<Fruit> {
             heap((0.21, 0.21), (0.46, 0.6), [ONION, DARK_RED], round(0.2, 0.25, SACK))
         }
         "prop-goods-pineapples" => {
-            heap((0.26, 0.24), (0.0, 0.36), [YELLOW, GREEN], Holder::Nothing)
+            heap((0.26, 0.24), (0.0, 0.36), [HONEY, DARK_HONEY], Holder::Nothing)
         }
-        "prop-goods-plantains" => heap((0.33, 0.24), (0.0, 0.46), [GREEN, YELLOW], Holder::Nothing),
+        "prop-goods-plantains" => heap((0.33, 0.24), (0.0, 0.46), [LEAF, HONEY], Holder::Nothing),
         "prop-goods-potatoes" => {
             heap((0.2, 0.2), (0.32, 0.47), [DOUGH, CANE], round(0.17, 0.24, SOOT))
         }

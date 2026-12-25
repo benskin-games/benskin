@@ -3,6 +3,7 @@
 
 use std::collections::HashMap;
 
+use benskin_sim::quality::Level;
 use bevy::{camera::visibility::VisibilityRange, prelude::*};
 
 use super::{
@@ -12,10 +13,8 @@ use super::{
     place_of,
 };
 use crate::{
-    finish::ModelDetail,
     ground::Streamed,
     quality::{self, QualityChoice},
-    town_detail::Grade,
     town_look::Look,
 };
 
@@ -29,9 +28,22 @@ pub(super) struct Foods {
     skin: Handle<StandardMaterial>,
 }
 
-/// The food of the thing that it is a child of.
-#[derive(Component)]
-pub(super) struct Food;
+/// The food of the thing that it is a child of: 0 is the whole one, and 1 its light copy.
+#[derive(Component, Clone, Copy)]
+pub(super) struct Food(usize);
+
+impl Food {
+    /// From how far it shows, and up to how far.
+    fn range(self, look: Look, level: Level) -> VisibilityRange {
+        let far = look.reach(level).whole;
+        let near = Look::whole_food(level).min(far);
+        if self.0 == 0 {
+            VisibilityRange::abrupt(0.0, near)
+        } else {
+            VisibilityRange::abrupt(near, far)
+        }
+    }
+}
 
 impl Foods {
     pub(super) fn new(
@@ -53,12 +65,6 @@ impl Foods {
                 ..default()
             }),
         }
-    }
-
-    /// The whole food or its light copy.
-    fn copy(&self, look: Look, grade: Grade) -> Option<&Handle<Mesh>> {
-        let [whole, light] = self.meshes.get(&look)?;
-        Some(if grade == Grade::Plain { light } else { whole })
     }
 }
 
@@ -89,36 +95,51 @@ pub(super) fn of_the_looks(
 pub(super) fn serve(
     mut commands: Commands,
     foods: Res<Foods>,
-    (choice, asked): (Option<Res<QualityChoice>>, Res<ModelDetail>),
+    choice: Option<Res<QualityChoice>>,
     stalls: Query<(Entity, &Look), Added<Dressed>>,
 ) {
     let level = quality::now(choice);
     for (stall, &look) in &stalls {
-        let Some(mesh) = foods.copy(look, Grade::of(level, *asked)) else { continue };
-        commands.entity(stall).with_child((
-            Food,
-            Streamed,
-            Mesh3d(mesh.clone()),
-            MeshMaterial3d(foods.skin.clone()),
-            VisibilityRange::abrupt(0.0, look.reach(level).whole),
-            place_of(look),
-        ));
+        for (copy, mesh) in foods.meshes.get(&look).into_iter().flatten().enumerate() {
+            commands.entity(stall).with_child((
+                Food(copy),
+                Streamed,
+                Mesh3d(mesh.clone()),
+                MeshMaterial3d(foods.skin.clone()),
+                Food(copy).range(look, level),
+                place_of(look),
+            ));
+        }
     }
 }
 
-/// Shows the copy of the level that the player picked.
+/// Shows the food as the level that the player picked asks for.
 pub(super) fn follow_the_tier(
-    foods: Res<Foods>,
-    (choice, asked): (Option<Res<QualityChoice>>, Res<ModelDetail>),
+    choice: Option<Res<QualityChoice>>,
     stalls: Query<&Look>,
-    mut served: Query<(&ChildOf, &mut VisibilityRange, &mut Mesh3d), With<Food>>,
+    mut served: Query<(&Food, &ChildOf, &mut VisibilityRange)>,
 ) {
     let level = quality::now(choice);
-    for (stall, mut shown, mut mesh) in &mut served {
-        let Ok(&look) = stalls.get(stall.parent()) else { continue };
-        *shown = VisibilityRange::abrupt(0.0, look.reach(level).whole);
-        if let Some(right) = foods.copy(look, Grade::of(level, *asked)) {
-            mesh.set_if_neq(Mesh3d(right.clone()));
+    for (food, stall, mut shown) in &mut served {
+        if let Ok(&look) = stalls.get(stall.parent()) {
+            *shown = food.range(look, level);
+        }
+    }
+}
+
+#[cfg(test)]
+mod tests {
+    use benskin_sim::map::BuildingKind;
+
+    use super::*;
+
+    #[test]
+    fn one_copy_of_the_food_shows_as_long_as_its_stall_leaves_a_place_for_it() {
+        let stall = Look::Building(BuildingKind::Goods, 0);
+        for level in [Level::Least, Level::Light, Level::Medium, Level::Strong, Level::Full] {
+            let [whole, light] = [0, 1].map(|copy| Food(copy).range(stall, level));
+            assert_eq!(whole.end_margin, light.start_margin);
+            assert_eq!(light.end_margin.end, stall.reach(level).whole);
         }
     }
 }

@@ -81,7 +81,7 @@ impl Plugin for TownViewPlugin {
                     food::serve.run_if(resource_exists::<food::Foods>),
                     gone::hide_the_broken,
                     light_the_cloth.after(sky::light_the_street),
-                    (follow_the_tier, food::follow_the_tier.run_if(resource_exists::<food::Foods>))
+                    (follow_the_tier, food::follow_the_tier)
                         .run_if(
                             resource_exists_and_changed::<QualityChoice>
                                 .or_else(resource_changed::<ModelDetail>),

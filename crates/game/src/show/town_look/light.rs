@@ -112,14 +112,14 @@ impl Look {
             }
         }
         if matches!(self, Self::Building(BuildingKind::Goods | BuildingKind::Display, _)) {
-            // Each fruit in a crate or a basket has 80 triangles, so one place has up to 10,000. A
-            // light level shows the light copies.
+            // Its food has up to 30,000 triangles, so its light copy takes over earlier: see
+            // `whole_food`.
             return match level {
-                Level::Least => Reach { whole: 4.0, middle: 25.0 },
-                Level::Light => Reach { whole: 5.0, middle: 35.0 },
-                Level::Medium => Reach { whole: 12.0, middle: 110.0 },
-                Level::Strong => Reach { whole: 20.0, middle: 250.0 },
-                Level::Full => Reach { whole: 30.0, middle: 500.0 },
+                Level::Least => Reach { whole: 12.0, middle: 25.0 },
+                Level::Light => Reach { whole: 12.0, middle: 35.0 },
+                Level::Medium => Reach { whole: 25.0, middle: 110.0 },
+                Level::Strong => Reach { whole: 40.0, middle: 250.0 },
+                Level::Full => Reach { whole: 60.0, middle: 500.0 },
             };
         }
         if matches!(self, Self::Beside(_)) {
@@ -151,6 +151,17 @@ impl Look {
             (Level::Strong, false) => Reach { whole: 140.0, middle: 440.0 },
             (Level::Full, true) => Reach { whole: 160.0, middle: 500.0 },
             (Level::Full, false) => Reach { whole: 280.0, middle: 880.0 },
+        }
+    }
+
+    /// Up to where the food of a stall shows its whole model, in metres. A light level shows the light
+    /// copy from the start.
+    pub(crate) fn whole_food(level: Level) -> f32 {
+        match level {
+            Level::Least | Level::Light => 0.0,
+            Level::Medium => 12.0,
+            Level::Strong => 20.0,
+            Level::Full => 30.0,
         }
     }
 
