@@ -56,7 +56,7 @@ impl Look {
             // Its posts and its rail tell it from a plain house.
             Self::Building(BuildingKind::Veranda, _) => [240, 30],
             // Many pieces stand side by side, and each one is a plain slab.
-            Self::Building(BuildingKind::YardWall, _) => [60, 12],
+            Self::Building(BuildingKind::YardWall, _) => [24, 12],
             Self::Building(BuildingKind::StadiumWall, 0..2) => [60, 12],
             // The words on its boards tell whose stadium it is.
             Self::Building(BuildingKind::StadiumWall, _) => [150, 12],
