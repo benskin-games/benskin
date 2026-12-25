@@ -9,7 +9,7 @@ use bevy::prelude::*;
 
 use crate::{
     bike, client,
-    glow::{Glow, Hue},
+    glow::{Glow, Hue, Surface},
     headlamp::HeadlampSwitch,
     lamps::BIKE_LAMPS,
     riders::{OtherRider, TaxiLook, Waving, load_behind},
@@ -63,7 +63,7 @@ enum Part {
 
 /// Around the light in front of a rider who keeps their line, by day too.
 pub(crate) const SIGNAL_GLOW: Glow =
-    Glow { radius: 1.1, strength: 0.7, is_beam: true, hue: Hue::Warm };
+    Glow { radius: 1.1, strength: 0.7, is_beam: true, hue: Hue::Warm, surface: Surface::Point };
 
 /// The meshes and materials that all riders share.
 #[derive(Resource)]
