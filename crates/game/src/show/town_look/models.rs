@@ -157,6 +157,22 @@ fn building(kind: BuildingKind, edition: u8) -> Vec<Part> {
         (BuildingKind::Floodlight, _) => vec![model("prop-floodlight")],
         (BuildingKind::Goal, _) => vec![model("prop-goal")],
         (BuildingKind::MarketShed, _) => vec![model("building-market-shed-2")],
+        // `textured` names their models.
+        (
+            BuildingKind::QuarryFace
+            | BuildingKind::QuarryCorner
+            | BuildingKind::StoneCrusher
+            | BuildingKind::StoneScreen
+            | BuildingKind::Conveyor
+            | BuildingKind::Weighbridge
+            | BuildingKind::StoneBreakers
+            | BuildingKind::GravelHeap
+            | BuildingKind::SandHeap
+            | BuildingKind::Boulders
+            | BuildingKind::Digger
+            | BuildingKind::WheelLoader,
+            _,
+        ) => Vec::new(),
         (BuildingKind::PoliceHut, _) => vec![model("building-police-hut")],
         (BuildingKind::Terrace, 0) => {
             let mut parts = vec![

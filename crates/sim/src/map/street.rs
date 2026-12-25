@@ -180,7 +180,7 @@ impl Street {
         Lot::around(self.place(side, along, from + half.1), half, self.ahead)
     }
 
-    pub(super) fn building(
+    pub(crate) fn building(
         &self,
         kind: BuildingKind,
         side: f32,

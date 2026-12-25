@@ -15,6 +15,7 @@ mod clutter;
 mod dress;
 mod light;
 mod models;
+mod quarry;
 mod trees;
 
 pub(crate) use dress::dress_of;
@@ -117,7 +118,19 @@ impl Look {
                 | BuildingKind::StadiumWall
                 | BuildingKind::Floodlight
                 | BuildingKind::Goal
-                | BuildingKind::MarketShed,
+                | BuildingKind::MarketShed
+                | BuildingKind::QuarryFace
+                | BuildingKind::QuarryCorner
+                | BuildingKind::StoneCrusher
+                | BuildingKind::StoneScreen
+                | BuildingKind::Conveyor
+                | BuildingKind::Weighbridge
+                | BuildingKind::StoneBreakers
+                | BuildingKind::GravelHeap
+                | BuildingKind::SandHeap
+                | BuildingKind::Boulders
+                | BuildingKind::Digger
+                | BuildingKind::WheelLoader,
                 _,
             ) => &[],
         }
@@ -227,6 +240,7 @@ impl Look {
     pub(crate) fn textured(self) -> Option<[&'static str; 2]> {
         match self {
             Self::Vehicle(kind) => Some(vehicle_look::models(kind)),
+            Self::Building(kind, _) => quarry::models(kind),
             _ => None,
         }
     }
@@ -249,6 +263,7 @@ impl Look {
                 unfinished().into_iter().map(|(at, size)| (at, size, None)).collect()
             }
             Self::Vehicle(kind) => vehicle_look::frame(kind),
+            Self::Building(kind, _) => quarry::frame(kind),
             _ => Vec::new(),
         }
     }

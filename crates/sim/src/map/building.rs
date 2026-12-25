@@ -77,11 +77,35 @@ pub enum BuildingKind {
     Goal,
     /// The roof of a small market, over tables of concrete.
     MarketShed,
+    /// The wall of a quarry, cut in two steps.
+    QuarryFace,
+    /// The end of a quarry: its wall goes around the pit in an arc.
+    QuarryCorner,
+    /// The ramp, the hopper and the jaws that break the stones of a quarry, with their long belt.
+    StoneCrusher,
+    /// The tower that sorts those stones and throws them on two heaps.
+    StoneScreen,
+    /// A belt on wheels that throws gravel on a tall heap.
+    Conveyor,
+    /// The scales for trucks at the gate of a quarry, with a hut.
+    Weighbridge,
+    /// The roofs under which families break stones by hand.
+    StoneBreakers,
+    /// Gravel that a truck tipped.
+    GravelHeap,
+    /// Sand that a truck tipped.
+    SandHeap,
+    /// Rocks that are too large for the crusher.
+    Boulders,
+    /// An old excavator that rests on its bucket.
+    Digger,
+    /// An old wheel loader with gravel in its bucket.
+    WheelLoader,
 }
 
 impl BuildingKind {
     /// Every kind.
-    pub const ALL: [Self; 34] = [
+    pub const ALL: [Self; 46] = [
         Self::House,
         Self::Villa,
         Self::Kitchen,
@@ -116,6 +140,18 @@ impl BuildingKind {
         Self::Floodlight,
         Self::Goal,
         Self::MarketShed,
+        Self::QuarryFace,
+        Self::QuarryCorner,
+        Self::StoneCrusher,
+        Self::StoneScreen,
+        Self::Conveyor,
+        Self::Weighbridge,
+        Self::StoneBreakers,
+        Self::GravelHeap,
+        Self::SandHeap,
+        Self::Boulders,
+        Self::Digger,
+        Self::WheelLoader,
     ];
 
     /// Its size along the street, across it, and its height, in metres: that of its model.
@@ -156,7 +192,43 @@ impl BuildingKind {
             Self::Floodlight => (4.1, 1.8, 22.2),
             Self::Goal => (7.6, 2.0, 2.6),
             Self::MarketShed => (15.4, 8.0, 4.6),
+            Self::QuarryFace => (32.0, 21.4, 14.8),
+            Self::QuarryCorner => (53.8, 23.8, 11.4),
+            Self::StoneCrusher => (15.7, 24.9, 7.5),
+            Self::StoneScreen => (18.1, 17.9, 7.0),
+            Self::Conveyor => (22.7, 9.9, 7.2),
+            Self::Weighbridge => (17.2, 8.2, 3.7),
+            Self::StoneBreakers => (14.0, 7.8, 2.5),
+            Self::GravelHeap => (13.8, 8.3, 2.7),
+            Self::SandHeap => (13.8, 8.3, 2.8),
+            Self::Boulders => (7.6, 4.8, 2.3),
+            Self::Digger => (9.7, 2.9, 4.2),
+            Self::WheelLoader => (8.1, 2.8, 3.4),
         }
+    }
+
+    /// Whether it belongs to a quarry. Nobody lives there.
+    #[must_use]
+    pub fn is_of_a_quarry(self) -> bool {
+        use BuildingKind::{
+            Boulders, Conveyor, Digger, GravelHeap, QuarryCorner, QuarryFace, SandHeap,
+            StoneBreakers, StoneCrusher, StoneScreen, Weighbridge, WheelLoader,
+        };
+        matches!(
+            self,
+            QuarryFace
+                | QuarryCorner
+                | StoneCrusher
+                | StoneScreen
+                | Conveyor
+                | Weighbridge
+                | StoneBreakers
+                | GravelHeap
+                | SandHeap
+                | Boulders
+                | Digger
+                | WheelLoader
+        )
     }
 
     /// What stands in front of it, on its own ground.

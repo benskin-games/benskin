@@ -20,6 +20,12 @@ fn buildings_leave_the_streets_and_each_other_free() {
             if building.kind == BuildingKind::YardWall && other.kind == building.kind {
                 continue;
             }
+            // The belt of the crusher ends high above the tower: the game checks the models.
+            if [building.kind, other.kind]
+                == [BuildingKind::StoneCrusher, BuildingKind::StoneScreen]
+            {
+                continue;
+            }
             assert!(!building.area.overlaps(other.area), "{building:?} in {other:?}");
         }
     }
@@ -117,6 +123,10 @@ fn every_building_looks_at_its_street() {
         });
         // What stands inside the stadium looks at the pitch, and its wall looks out.
         if arena.grown(1.0).contains(x, z) && kind != BuildingKind::StadiumGate {
+            continue;
+        }
+        // The crusher feeds the tower that stands between it and the track.
+        if kind == BuildingKind::StoneCrusher {
             continue;
         }
         // A house with a veranda looks at the shortcut that goes through it.
@@ -259,6 +269,19 @@ fn a_quarter_puts_its_own_buildings_and_fields_where_it_wants() {
         layout::plants(map.region).count(),
     );
     assert!(planted > 0 && grown * 2 > planted, "{grown} of {planted} plants have room");
+}
+
+#[test]
+fn the_belt_of_the_crusher_ends_above_the_tower_that_sorts() {
+    let buildings = map().buildings();
+    let find = |kind| buildings.iter().find(|it| it.kind == kind).unwrap();
+    let (crusher, tower) = (find(BuildingKind::StoneCrusher), find(BuildingKind::StoneScreen));
+    assert_eq!(crusher.towards, tower.towards);
+    let ((x, z), (ahead_x, ahead_z)) = (crusher.area.middle(), crusher.towards);
+    let (dx, dz) = (tower.area.middle().0 - x, tower.area.middle().1 - z);
+    let (aside, ahead) = (dx * ahead_z - dz * ahead_x, dx * ahead_x + dz * ahead_z);
+    // Where the two models meet in `benskin-assets`.
+    assert!((aside - 15.1).abs() < 0.05 && (ahead - 11.96).abs() < 0.05, "{aside}, {ahead}");
 }
 
 #[test]

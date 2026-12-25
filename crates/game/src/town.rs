@@ -2,6 +2,7 @@
 //! power poles and the holes of the roads. Only what is around the driver exists. `town_view.rs` shows it.
 
 mod arena;
+mod quarry;
 
 use avian3d::prelude::*;
 use benskin_sim::{
@@ -237,6 +238,7 @@ fn spawn(
             let solids = match kind {
                 BuildingKind::Veranda => veranda(),
                 BuildingKind::StadiumGate => arena::gate(),
+                kind if kind.is_of_a_quarry() => quarry::solids(*kind),
                 BuildingKind::Goal => arena::goal(),
                 BuildingKind::Floodlight => arena::mast(),
                 BuildingKind::StationGate => GATE.map(|(x, width)| solid(x, width)).to_vec(),

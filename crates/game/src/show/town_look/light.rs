@@ -7,7 +7,7 @@ use benskin_sim::{
 };
 use bevy::prelude::*;
 
-use super::{Look, Part, Reach};
+use super::{Look, Part, Reach, quarry};
 use crate::vehicle_look;
 
 impl Look {
@@ -68,6 +68,7 @@ impl Look {
             // The mast is thin, and it shows from far away.
             Self::Building(BuildingKind::Floodlight, _) => [160, 40],
             Self::Building(BuildingKind::MarketShed, _) => [240, 30],
+            Self::Building(kind, _) if kind.is_of_a_quarry() => quarry::most_from_afar(kind),
             // A wall without windows does not look like flats.
             Self::Building(BuildingKind::TallBuilding, _) => [360, 20],
             Self::Building(BuildingKind::Unfinished, 0) => [300, 108],
@@ -108,6 +109,11 @@ impl Look {
     }
 
     pub(crate) fn reach(self, level: Level) -> Reach {
+        if let Self::Building(kind, _) = self
+            && kind.is_of_a_quarry()
+        {
+            return quarry::reach(kind, level);
+        }
         if matches!(self, Self::Vehicle(_)) {
             // The light copy keeps the texture, so a light level never needs more.
             return match level {

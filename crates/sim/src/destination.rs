@@ -165,7 +165,9 @@ fn has_a_door(kind: BuildingKind) -> bool {
         Terrace, Unfinished, WaterTower,
     };
     let is_a_part = matches!(kind, StadiumStand | StadiumTerrace | StadiumWall | Floodlight | Goal);
-    !is_a_part && !matches!(kind, Goods | Terrace | Display | PoliceHut | Unfinished | WaterTower)
+    !is_a_part
+        && !kind.is_of_a_quarry()
+        && !matches!(kind, Goods | Terrace | Display | PoliceHut | Unfinished | WaterTower)
 }
 
 /// The side of the road in front of a building.

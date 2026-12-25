@@ -6,6 +6,8 @@ use crate::{parts::WORKSHOP, purse::KIOSK, street};
 
 /// The bike starts this far before a place, in metres.
 const BEFORE: f32 = 15.0;
+/// Below the tower that sorts the stones, on the track through the quarry.
+const PIT: Vec2 = Vec2::new(1028.0, -501.0);
 /// How far from the middle of the road a rider keeps to the right, in metres.
 const KEEPS_RIGHT: f32 = 1.6;
 
@@ -27,6 +29,9 @@ pub(super) const UNITS: &[Unit] = &[
         scene.start = named(PlaceKind::HousingEstate);
     }),
     unit("lowland", "Houses on posts", |_, scene| scene.start = named(PlaceKind::Lowland)),
+    unit("quarry", "The track between the rock and the machines", |_, scene| {
+        scene.start = before(PIT);
+    }),
 ];
 
 /// Where the bike starts, and which way it looks, both as `x` and `z`.
