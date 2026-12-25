@@ -340,6 +340,8 @@ mod tests {
             pay: 5,
             mend: 6,
             detour: 40,
+            park: 0,
+            new_bike: 0,
             saved_by_a_crowd: 30,
             next_client: 15,
             help: 20,

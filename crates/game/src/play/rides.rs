@@ -21,6 +21,7 @@ use crate::{
     runaway::{self, Flees, Prices, Runner},
     second_client::{Asks, Seat},
     strangers::{Meeting, OnBoard},
+    theft::StolenBike,
     way_home::GotOff,
     weather::Day,
 };
@@ -182,13 +183,14 @@ pub(crate) fn get_on(
     (time, places, prices, meeting): (Res<Time>, Res<Places>, Res<Prices>, Res<Meeting>),
     bike: Single<(Entity, &Transform, &LinearVelocity), Ridden>,
     (mut seated, strangers): (Query<&mut Client>, Query<(), With<OnBoard>>),
-    runners: Query<&Runner>,
+    (runners, stolen): (Query<&Runner>, Query<&StolenBike>),
     mut waving: Query<WhoWaves, Without<Bike>>,
     (mut day, mut rides, mut stood): (ResMut<Day>, Local<u64>, Local<f32>),
 ) {
     let before = std::mem::take(&mut *stood);
     let (bike, place, velocity) = *bike;
-    let chasing = runners.iter().any(|runner| runner.end().is_none());
+    let chasing = runners.iter().any(|runner| runner.end().is_none())
+        || stolen.iter().any(StolenBike::is_chased);
     let on_board = seated.iter().count();
     if velocity.length() > STOPPED || !has_a_free_seat(on_board) || chasing || !strangers.is_empty()
     {

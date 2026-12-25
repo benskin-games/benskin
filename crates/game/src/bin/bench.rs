@@ -36,6 +36,8 @@ use benskin::{
     riders_view::RidersViewPlugin,
     runaway_view::RunawayViewPlugin,
     strays::StraysPlugin,
+    theft::TheftPlugin,
+    theft_view::TheftViewPlugin,
     town_view::TownViewPlugin,
     view::ViewPlugin,
     walking::WalkingPlugin,
@@ -116,13 +118,11 @@ fn bench() -> Result<AppExit, Box<dyn std::error::Error>> {
     // With no picture too, so that the path of the ride stays the same.
     .add_observer(fit_everything);
     if riders > 0 {
-        app.add_plugins((RidersPlugin, PolicePlugin, CarsPlugin)).insert_resource(Traffic {
-            from_the_front: riders.div_ceil(2),
-            same_way: riders / 2,
-            ..default()
-        });
+        app.add_plugins((RidersPlugin, PolicePlugin, CarsPlugin, TheftPlugin)).insert_resource(
+            Traffic { from_the_front: riders.div_ceil(2), same_way: riders / 2, ..default() },
+        );
         if has_picture {
-            app.add_plugins((RidersViewPlugin, RiderModelsPlugin, CarsViewPlugin));
+            app.add_plugins((RidersViewPlugin, RiderModelsPlugin, CarsViewPlugin, TheftViewPlugin));
         }
     }
     if parties > 0 {

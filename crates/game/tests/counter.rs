@@ -22,15 +22,17 @@ use benskin::{
     savings::SavingsPlugin,
     settings::{SettingsPlugin, Spoken},
     settings_page::{Page, Press, SettingsPagePlugin},
+    theft::Lent,
     view::ViewPlugin,
     weather::Day,
 };
 use benskin_sim::{
     parts::{Broken, Part},
     relief::Relief,
-    shop::Item,
+    shop::{Item, Kit},
     story::Language,
     tariffs::Tariffs,
+    theft::loan::Loan,
     wallet::{Pays, Wallet},
 };
 use bevy::{
@@ -244,8 +246,6 @@ fn the_keyboard_chooses_pays_and_leaves() {
     let price = Item::Finish.price(&tariffs().shop);
     let mut app = at_the_counter(Wallet { cash: price, mobile: price }, Broken::default());
     tap(&mut app, KeyCode::ArrowRight);
-    tap(&mut app, KeyCode::Enter);
-    assert_eq!(wallet(&app).total(), 2 * price, "a padlock is not for sale yet");
     tap(&mut app, KeyCode::ArrowRight);
     tap(&mut app, KeyCode::ArrowDown);
     tap(&mut app, KeyCode::Enter);
@@ -253,6 +253,51 @@ fn the_keyboard_chooses_pays_and_leaves() {
     assert_eq!(wallet(&app), Wallet { cash: price, mobile: 0 });
     tap(&mut app, KeyCode::Escape);
     assert!(!is_open(&app));
+}
+
+/// The player rides the old bike of the owner, and an umbrella waits on their own.
+fn ride_the_old_bike(app: &mut App) {
+    let world = app.world_mut();
+    let waits = Kit::default().with(Item::Umbrella);
+    world.query::<&mut Lent>().iter_mut(world).for_each(|mut lent| {
+        lent.0 = Loan::OldBike { waits };
+    });
+    frames(app, 2);
+}
+
+#[test]
+fn a_finger_buys_a_padlock() {
+    let price = Item::Padlock.price(&tariffs().shop);
+    let mut app = at_the_counter(Wallet { cash: price, mobile: 0 }, Broken::default());
+    press(&mut app, Press::Choose(PADLOCK));
+    press(&mut app, Press::Pay(Pays::Cash));
+    assert!(bike(&mut app).1.0.has(Item::Padlock));
+    assert_eq!(wallet(&app), Wallet::default());
+}
+
+#[test]
+fn the_own_bike_is_for_sale_only_while_the_player_rides_the_old_one() {
+    let price = tariffs().theft.buy_back;
+    let rich = Wallet { cash: price, mobile: 0 };
+    let mut app = at_the_counter(rich, Broken::default());
+    assert_eq!(button(&mut app, Press::Choose(Goods::OwnBike)), None);
+    ride_the_old_bike(&mut app);
+    press(&mut app, Press::Choose(Goods::OwnBike));
+    press(&mut app, Press::Pay(Pays::Cash));
+    assert!(bike(&mut app).1.0.has(Item::Umbrella));
+    assert_eq!(wallet(&app), Wallet::default());
+    frames(&mut app, 2);
+    assert_eq!(button(&mut app, Press::Choose(Goods::OwnBike)), None);
+}
+
+#[test]
+fn the_old_bike_is_still_there_at_the_next_start() {
+    let store = MemoryStore::default();
+    ride_the_old_bike(&mut start(&store, PHONE));
+    let mut next = start(&store, PHONE);
+    let world = next.world_mut();
+    let lent = world.query::<&Lent>().iter(world).next().copied();
+    assert_eq!(lent, Some(Lent(Loan::OldBike { waits: Kit::default().with(Item::Umbrella) })));
 }
 
 #[test]
@@ -291,8 +336,10 @@ fn every_button_fits_every_screen_and_a_thumb() {
         [Vec2::new(568.0, 320.0), PHONE, Vec2::new(360.0, 740.0), Vec2::new(1920.0, 1080.0)]
     {
         let mut app = at_the_counter_on(screen, Wallet::default(), Broken::ALL);
+        ride_the_old_bike(&mut app);
         let all = [
             Press::Choose(Goods::Repair),
+            Press::Choose(Goods::OwnBike),
             Press::Choose(UMBRELLA),
             Press::Choose(PADLOCK),
             Press::Choose(Goods::Object(Item::Finish)),
