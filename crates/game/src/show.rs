@@ -40,6 +40,7 @@ pub mod police_view;
 pub mod props;
 pub mod puffs;
 pub mod purse_view;
+pub mod pylons;
 pub mod quality;
 pub mod rider_models;
 pub mod riders_view;

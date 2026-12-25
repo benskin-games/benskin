@@ -23,7 +23,7 @@ use bevy::{
 use crate::{
     ground::Shape,
     mirror::Eye,
-    power::{PoleNumber, Power},
+    power::{PoleNumber, Power, high_wires},
     quality::{self, QualityChoice},
     wet::embedded,
 };
@@ -36,8 +36,11 @@ const ON_THE_BAR: [f32; 4] = [-0.62, 0.62, -0.25, 0.25];
 const HALF_LINE: f32 = 0.011;
 const HALF_SERVICE: f32 = 0.009;
 const HALF_LOW: f32 = 0.014;
+const HALF_HIGH: f32 = 0.02;
 /// Old rubber, dark but not black.
 const RUBBER: Color = Color::srgb(0.13, 0.125, 0.12);
+/// Bare metal that has seen many years.
+const ALUMINIUM: Color = Color::srgb(0.36, 0.37, 0.38);
 /// The rags on a low wire: red cloth, then a white plastic bag.
 const RAGS: [Color; 2] = [Color::srgb(0.72, 0.12, 0.09), Color::srgb(0.86, 0.85, 0.8)];
 /// From one rag to the next, how long one is, and half its width, in metres.
@@ -57,20 +60,22 @@ struct Detail {
     points: u8,
     /// The same for a cable beside the camera, where a corner would show.
     near: u8,
+    /// How far from the camera the wires of the high voltage show, in metres.
+    high: f32,
 }
 
 /// Up to here a cable is beside the camera, in metres.
 const BESIDE: f32 = 28.0;
 
 fn detail(level: Level) -> Detail {
-    let (reach, wires, points, near) = match level {
-        Level::Least => (60.0, 2, 5, 9),
-        Level::Light => (75.0, 2, 7, 13),
-        Level::Medium => (130.0, 4, 13, 33),
-        Level::Strong => (190.0, 4, 13, 41),
-        Level::Full => (240.0, 4, 13, 49),
+    let (reach, wires, points, near, high) = match level {
+        Level::Least => (60.0, 2, 5, 9, 180.0),
+        Level::Light => (75.0, 2, 7, 13, 220.0),
+        Level::Medium => (130.0, 4, 13, 33, 450.0),
+        Level::Strong => (190.0, 4, 13, 41, 700.0),
+        Level::Full => (240.0, 4, 13, 49, 900.0),
     };
-    Detail { reach, wires, points, near }
+    Detail { reach, wires, points, near, high }
 }
 
 type Paint = ExtendedMaterial<StandardMaterial, Strip>;
@@ -200,6 +205,10 @@ fn strips(
                 strips.add_rags(&points, |at| at.y - shape.0.height(at.x, at.z));
             }
         }
+    }
+    for points in high_wires(&power.network.high, eye.xz(), detail.high) {
+        let points: Vec<Vec3> = curve(&points, detail.near).collect();
+        strips.add(&points, HALF_HIGH, ALUMINIUM);
     }
     strips
 }
