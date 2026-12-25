@@ -8,8 +8,13 @@ const CREAM: Color = Color::srgb_u8(0xe6, 0xdd, 0xc4);
 const RED: Color = Color::srgb_u8(0xa8, 0x36, 0x2c);
 const SHEET: Color = Color::srgb_u8(0x9a, 0xa6, 0xac);
 
+/// How far each box stays behind the faces of the model, in metres: faces on one plane flicker.
+const BEHIND: f32 = 0.037;
+
+/// A box between two corners. It goes down into the one below it.
 fn block(low: [f32; 3], high: [f32; 3], color: Color) -> Block {
-    let (low, high) = (Vec3::from(low), Vec3::from(high));
+    let low = Vec3::from(low) + Vec3::new(BEHIND, -BEHIND, BEHIND);
+    let high = Vec3::from(high) - Vec3::splat(BEHIND);
     ((low + high) / 2.0, high - low, Some(color))
 }
 
