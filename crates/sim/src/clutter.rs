@@ -9,7 +9,7 @@ use crate::{
 
 /// Things that stand together beside a wall.
 #[derive(Debug, Clone, Copy, PartialEq, Eq, Hash)]
-pub enum Belongings {
+pub enum Clutter {
     /// Sand, with the wheelbarrow of a builder.
     Sand,
     /// Blocks, poles and iron bars for a wall.
@@ -55,7 +55,7 @@ const FREE: f32 = 0.15;
 /// taken.
 const BACK: [f32; 3] = [0.0, 1.5, 3.0];
 
-impl Belongings {
+impl Clutter {
     /// All of them.
     pub const ALL: [Self; 18] = [
         Self::Sand,
@@ -110,11 +110,11 @@ impl Belongings {
     }
 }
 
-/// Belongings, and where they stand.
+/// Clutter, and where it stands.
 #[derive(Debug, Clone, Copy, PartialEq)]
 pub struct Kept {
     /// What they are.
-    pub kind: Belongings,
+    pub kind: Clutter,
     /// The ground they take.
     pub area: Lot,
     /// Which way they look: to the street of their building.
@@ -124,7 +124,7 @@ pub struct Kept {
 /// What stands beside the buildings of this map. It leaves every road, police check and passage
 /// free. The same map always gives the same places.
 #[must_use]
-pub fn belongings(map: &Map) -> Vec<Kept> {
+pub fn clutter(map: &Map) -> Vec<Kept> {
     let (mut taken, buildings) = (taken(map), map.buildings());
     let mut kept = Vec::new();
     for (building, kind) in wanted(&buildings) {
@@ -146,13 +146,13 @@ pub fn belongings(map: &Map) -> Vec<Kept> {
 }
 
 /// Who keeps what: those who do take turns.
-fn wanted(buildings: &[Building]) -> Vec<(&Building, Belongings)> {
-    use Belongings::{
+fn wanted(buildings: &[Building]) -> Vec<(&Building, Clutter)> {
+    use Clutter::{
         Ashes, Bin, Blocks, Bougainvillea, Carpentry, Concrete, Container, Fence, Flowers, Gate,
         Machines, Pots, Rubbish, Rubble, Sand, Scaffold, Sewing, Sofas,
     };
     // A kind of building, one in how many of them, and what they keep.
-    let who: [(BuildingKind, usize, &[Belongings]); 13] = [
+    let who: [(BuildingKind, usize, &[Clutter]); 13] = [
         (BuildingKind::Unfinished, 1, &[Sand, Blocks, Concrete, Scaffold, Rubble]),
         // In the order of the painted signs of `signs`: the tailor is the second one.
         (BuildingKind::Rooms, 1, &[Flowers, Sewing, Carpentry]),
@@ -168,7 +168,7 @@ fn wanted(buildings: &[Building]) -> Vec<(&Building, Belongings)> {
         (BuildingKind::Bank, 1, &[Bin]),
         (BuildingKind::GlassOffice, 1, &[Bin]),
     ];
-    let of = |(kind, one_in, things): (BuildingKind, usize, &'static [Belongings])| {
+    let of = |(kind, one_in, things): (BuildingKind, usize, &'static [Clutter])| {
         let here = buildings.iter().filter(move |it| it.kind == kind).step_by(one_in);
         here.zip(things.iter().copied().cycle())
     };
@@ -176,7 +176,7 @@ fn wanted(buildings: &[Building]) -> Vec<(&Building, Belongings)> {
 }
 
 /// These things beside a wall of this building, on one side and this far behind its front.
-fn beside(building: &Building, kind: Belongings, side: f32, back: f32) -> Kept {
+fn beside(building: &Building, kind: Clutter, side: f32, back: f32) -> Kept {
     let ((x, z), towards) = (building.area.middle(), building.towards);
     let ((width, depth, _), (wide, deep, _)) = (building.kind.size(), kind.size());
     let along = side * (width / 2.0 + FROM_THE_WALL + wide / 2.0);
@@ -205,8 +205,8 @@ mod tests {
     #[test]
     fn every_kind_stands_somewhere_and_the_roads_stay_free() {
         let map = Map::first(21);
-        let kept = belongings(&map);
-        for kind in Belongings::ALL {
+        let kept = clutter(&map);
+        for kind in Clutter::ALL {
             assert!(kept.iter().any(|it| it.kind == kind), "no {kind:?}");
         }
         for it in &kept {
@@ -219,7 +219,7 @@ mod tests {
     fn a_bike_still_gets_past_them() {
         let map = Map::first(21);
         let buildings = map.buildings();
-        for it in belongings(&map) {
+        for it in clutter(&map) {
             // One side touches the wall of its building. The other one has the width of a passage.
             let (deep, wide) = it.area.size();
             let half = (deep / 2.0, wide / 2.0 + PASSAGE - 0.1);

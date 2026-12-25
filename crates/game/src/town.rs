@@ -3,8 +3,8 @@
 
 use avian3d::prelude::*;
 use benskin_sim::{
-    belongings::{Belongings, Kept, belongings},
     breakage::{gives_way, is_loose},
+    clutter::{Clutter, Kept, clutter},
     crash::Obstacle,
     map::{Building, BuildingKind, Lot, Object, ObjectKind, Pit, StreetLamp, Vehicle, VehicleKind},
 };
@@ -60,7 +60,7 @@ pub struct Parked(pub VehicleKind);
 /// What people keep beside their house. Its origin is on the ground in its middle, and its front
 /// looks towards `+z`. The light levels leave it out, so nobody hits what they cannot see.
 #[derive(Component)]
-pub struct Beside(pub Belongings);
+pub struct Beside(pub Clutter);
 
 /// Something that may stand on the map.
 enum Thing {
@@ -157,7 +157,7 @@ fn list(town: Res<Town>, mut things: ResMut<Things>) {
         let (x, z) = pit.at;
         (Vec2::new(x, z), Thing::Hole(pit), None)
     });
-    let kept = belongings(&town.0)
+    let kept = clutter(&town.0)
         .into_iter()
         .map(|it| (Vec2::from(it.area.middle()), Thing::Kept(it), None));
     let all = buildings.chain(lamps).chain(objects).chain(vehicles).chain(holes).chain(kept);
@@ -285,8 +285,7 @@ fn spawn(
         Thing::Kept(Kept { kind, area, towards }) => {
             let (width, depth, height) = kind.size();
             let place = place_of(area, *towards, shape);
-            let mut kept =
-                commands.spawn((Name::new("Belongings"), Beside(*kind), Streamed, place));
+            let mut kept = commands.spawn((Name::new("Clutter"), Beside(*kind), Streamed, place));
             if kind.is_solid() {
                 let solid = Collider::cuboid(width, height + FOOT, depth);
                 let middle = Vec3::Y * (height - FOOT) / 2.0;

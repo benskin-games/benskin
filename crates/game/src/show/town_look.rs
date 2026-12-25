@@ -2,14 +2,14 @@
 //! `assets/models/SOURCES.txt` says where the models come from.
 
 use benskin_sim::{
-    belongings::Belongings,
+    clutter::Clutter,
     map::{BuildingKind, ObjectKind, VehicleKind},
 };
 use bevy::prelude::*;
 
 use crate::{lamps, parts, vehicle_look, wares};
 
-mod belongings;
+mod clutter;
 mod light;
 mod models;
 mod trees;
@@ -27,7 +27,7 @@ pub enum Look {
     /// One of the kinds of trees.
     Tree(Tree),
     /// What people keep beside their house.
-    Beside(Belongings),
+    Beside(Clutter),
     /// A vehicle that stands beside the road.
     Vehicle(VehicleKind),
     /// A part of a stall or of goods that a bike hit, by the name of its model.
@@ -139,7 +139,7 @@ impl Look {
         buildings
             .chain(ObjectKind::ALL.map(Self::Object))
             .chain(Tree::ALL.map(Self::Tree))
-            .chain(Belongings::ALL.map(Self::Beside))
+            .chain(Clutter::ALL.map(Self::Beside))
             .chain(VehicleKind::ALL.map(Self::Vehicle))
             .chain(wares::PARTS.map(Self::Ware))
             .chain([Self::Lamp, Self::Kiosk, Self::Workshop])

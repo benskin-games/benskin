@@ -251,7 +251,7 @@ fn a_parked_vehicle_gives_way_like_a_vehicle() {
 
 /// What a light level does not show must not stop a bike either.
 #[test]
-fn only_a_level_that_can_pay_for_them_has_belongings_beside_the_houses() {
+fn only_a_level_that_can_pay_for_them_has_clutter_beside_the_houses() {
     let mut app = new_app();
     let mut count = |tier| {
         app.insert_resource(QualityChoice { tier, platform: Platform::Phone });

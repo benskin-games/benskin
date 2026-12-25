@@ -8,7 +8,7 @@ mod squares;
 use squares::Squares;
 
 use crate::{
-    belongings::belongings,
+    clutter::clutter,
     map::{Area, Building, BuildingKind, HALF_WIDTH, Lot, Map, Object},
 };
 
@@ -86,7 +86,7 @@ impl Ways {
         let poles = objects.iter().filter_map(Object::solid);
         let vehicles = map.vehicles().into_iter().map(|it| it.area);
         let straight = poles.chain(lamps).chain(others.iter().copied().map(Lot::from));
-        let kept = belongings(map).into_iter().filter(|it| it.kind.is_solid()).map(|it| it.area);
+        let kept = clutter(map).into_iter().filter(|it| it.kind.is_solid()).map(|it| it.area);
         let alone = straight.chain(vehicles).chain(kept).map(grown);
         Self {
             doors,
