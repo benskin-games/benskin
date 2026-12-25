@@ -3,6 +3,8 @@
 //! Avian works out the place of everything in the world for that, down to the wheels and the hands,
 //! and does it again for every step. The physics only needs the few solid things. Bevy works out the
 //! rest once in each frame, before it draws.
+//!
+//! So in a fixed step, the `GlobalTransform` of a thing that is not solid is the one of the last frame.
 
 use avian3d::{
     physics_transform::{PhysicsTransformConfig, PhysicsTransformSystems},
@@ -37,9 +39,11 @@ fn place_what_stands_alone(mut solid: Query<(&Transform, &mut GlobalTransform), 
     }
 }
 
+type HangsOnSomething = (With<Position>, With<ChildOf>);
+
 /// Such as a collider on a part of something. The game has very few of them, or none.
 fn place_what_hangs_on_something(
-    mut solid: Query<(Entity, &mut GlobalTransform), (With<Position>, With<ChildOf>)>,
+    mut solid: Query<(Entity, &mut GlobalTransform), HangsOnSomething>,
     tree: TransformHelper,
 ) {
     for (entity, mut place) in &mut solid {
