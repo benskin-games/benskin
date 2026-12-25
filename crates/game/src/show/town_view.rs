@@ -4,7 +4,7 @@
 //!
 //! The far looks of what people built are always there, joined into a few large meshes: a draw call
 //! for each kind of house would be too many. The parts of a far look are also in the nearer looks,
-//! at the same place and of the same colour, so nobody sees both.
+//! a little further out, so nobody sees both. At the same place, the two would flicker.
 
 use std::{
     collections::HashMap,

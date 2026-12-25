@@ -17,6 +17,7 @@ use crate::{
     crossing::{Crossing, RealBike},
     footing::Footing,
     ground::{Shape, Town},
+    noise::{self, Hears},
     quality::QualityChoice,
     walking::{Going, Model, Variant},
 };
@@ -107,6 +108,7 @@ fn follow_the_tier(
             .spawn((
                 Name::new(format!("{:?}", animal.kind())),
                 place(&shape, &animal),
+                Hears::new(animal.kind(), number.into()),
                 Stray { animal, near: false },
                 Going::default(),
                 Visibility::Hidden,
@@ -131,7 +133,7 @@ fn live(
     (time, shape, footing): (Res<Time>, Res<Shape>, Footing),
     player: Single<&Transform, (With<Bike>, Without<Stray>)>,
     bikes: Query<(&Transform, &LinearVelocity), (RealBike, Without<Stray>)>,
-    mut strays: Query<(&mut Stray, &mut Transform, &mut Visibility)>,
+    mut strays: Query<(&mut Stray, &mut Transform, &mut Visibility, &Hears)>,
 ) {
     let seconds = time.delta_secs();
     let blend = 1.0 - (-TURNING * seconds).exp();
@@ -145,7 +147,7 @@ fn live(
         })
         .collect();
     let ground = footing.now();
-    for (mut stray, mut body, mut visibility) in &mut strays {
+    for (mut stray, mut body, mut visibility, hears) in &mut strays {
         let far = player.translation.xz().distance(body.translation.xz());
         let near = band(stray.kind()).is_near(stray.near, far);
         if near != stray.near {
@@ -154,6 +156,9 @@ fn live(
         }
         if near {
             stray.animal.goes_on(ground.grip(body.translation));
+            if let Some(alert) = noise::begins([hears], seconds) {
+                stray.animal.hears(alert.reaction, alert.at, alert.left);
+            }
             stray.animal.step(&bikes, seconds);
             let next = place(&shape, &stray.animal);
             *body = next.with_rotation(body.rotation.slerp(next.rotation, blend));

@@ -25,6 +25,8 @@ const ROOM_FOR_A_BLOCK: f32 = 2.5;
 const CREEPING: f32 = 2.5;
 /// Speed at which a rider backs away.
 const BACKING: f32 = -2.0;
+/// Share of their speed at which riders pass when they just heard a crash.
+const AFTER_A_CRASH: f32 = 0.55;
 /// Slower than this, a bike stands still.
 const STILL: f32 = 0.3;
 
@@ -42,7 +44,8 @@ impl Rider {
     }
 
     fn wanted_speed(&mut self, sight: &Sight, seconds: f32) -> f32 {
-        let pace = self.manner.pace() * slip::careful_pace(self.grip);
+        let calm = if self.careful > 0.0 { AFTER_A_CRASH } else { 1.0 };
+        let pace = self.manner.pace() * slip::careful_pace(self.grip) * calm;
         let mut speed = pace.min(self.speed_for_a_client(sight, seconds));
         for hazard in sight.hazards {
             let in_the_way = (sight.across - hazard.across).abs() < hazard.half_width + 1.5;
