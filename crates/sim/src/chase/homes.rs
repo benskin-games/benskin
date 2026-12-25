@@ -73,17 +73,16 @@ pub fn homes(map: &Map, seed: u64, parties: &[(crossing::Kind, f32)]) -> Vec<Hom
                 let along = (f32::from(number) + rng.f32()) * SPACING;
                 let at = street.place(side, along, HALF_WIDTH + BESIDE_THE_ROAD);
                 let is_alone = |home: &Home| distance(home.at, at) > SPACING / 4.0;
-                (is_free(at) && homes.iter().all(is_alone)).then(|| (at, street.towards(side)))
+                let towards = street.towards(side);
+                let aside = times(right_of(towards), PAIR / 2.0);
+                // Two dogs lie side by side along the road.
+                let both =
+                    if with_a_friend { vec![plus(at, aside), minus(at, aside)] } else { vec![at] };
+                let is_free = both.iter().all(|&at| is_free(at));
+                (is_free && homes.iter().all(is_alone)).then_some((both, towards))
             });
-            let Some((at, towards)) = place else { continue };
-            // Two dogs lie side by side along the road.
-            let aside = times(right_of(towards), PAIR / 2.0);
-            if with_a_friend {
-                let both = [plus(at, aside), minus(at, aside)];
-                homes.extend(both.map(|at| Home { beast, at, towards }));
-            } else {
-                homes.push(Home { beast, at, towards });
-            }
+            let Some((both, towards)) = place else { continue };
+            homes.extend(both.into_iter().map(|at| Home { beast, at, towards }));
         }
     }
     homes
@@ -108,13 +107,17 @@ pub fn walls(map: &Map) -> Vec<Lot> {
 #[cfg(test)]
 mod tests {
     use super::*;
+    use crate::map::Street;
 
     #[test]
     fn homes_are_beside_the_road_with_every_animal_and_room_for_the_others() {
         let map = Map::first(56);
         let crossings = crossing::places(&map, 118, 12, 290.0, 30.0);
         let homes = homes(&map, 11, &crossings);
-        assert!((12..=50).contains(&homes.len()), "{}", homes.len());
+        let streets = map.streets.iter().filter(|street| street.life != Life::OpenRoad);
+        let hundreds = streets.map(Street::length).sum::<f32>() / 100.0;
+        let each = homes.len() as f32 / hundreds;
+        assert!((0.2..=1.0).contains(&each), "{each} animals on 100 m");
         for beast in Beast::ALL {
             assert!(homes.iter().any(|home| home.beast == beast), "no {beast:?}");
         }

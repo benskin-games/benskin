@@ -143,7 +143,7 @@ mod tests {
     fn colleagues_wait_beside_the_road_at_lit_crossroads_away_from_the_counters() {
         let map = Map::first(21);
         let places = Places::of(&map);
-        assert_eq!(places.stands().len(), 4);
+        assert_eq!(places.stands().len(), 6);
         for stand in places.stands() {
             let (x, z) = stand.area.middle();
             let night = places.spot(&map, (x, z), false);

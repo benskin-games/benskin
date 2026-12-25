@@ -2,7 +2,10 @@
 
 use std::f32::consts::{FRAC_PI_2, PI};
 
-use benskin_sim::map::{BuildingKind, ObjectKind};
+use benskin_sim::{
+    map::{BuildingKind, ObjectKind},
+    signs::Sign,
+};
 use bevy::prelude::*;
 
 use super::{Look, Part};
@@ -10,6 +13,9 @@ use crate::{
     lamps, parts,
     view::{CHARCOAL, RIPE_PLANTAIN},
 };
+
+/// How high the top of a plastic table is, in metres.
+const TABLE_TOP: f32 = 0.72;
 
 fn model(name: &'static str) -> Part {
     Part::Model(name, Transform::IDENTITY)
@@ -28,6 +34,11 @@ fn table(x: f32, chair: &'static str) -> [Part; 3] {
         at(chair, x - 0.68, 0.1, FRAC_PI_2),
         at(chair, x + 0.68, -0.1, -FRAC_PI_2),
     ]
+}
+
+/// A model on the plastic table at `x`.
+fn on_a_table(name: &'static str, x: f32) -> Part {
+    Part::Model(name, Transform::from_xyz(x, TABLE_TOP, 0.0))
 }
 
 /// A house behind two pieces of this wall, with a gate between them.
@@ -55,6 +66,7 @@ impl Look {
         match self {
             Self::Building(kind, edition) => building(kind, edition),
             Self::Object(kind) => object(kind),
+            Self::Tree(tree) => vec![tree.part()],
             // `textured` names its model.
             Self::Vehicle(_) => Vec::new(),
             Self::Ware(part) => vec![model(part)],
@@ -118,10 +130,13 @@ fn building(kind: BuildingKind, edition: u8) -> Vec<Part> {
         (BuildingKind::GlassOffice, _) => vec![model("building-glass-office")],
         (BuildingKind::Scrapyard, _) => vec![model("building-scrapyard")],
         (BuildingKind::Monument, _) => vec![model("building-monument")],
-        (BuildingKind::PoliceHut, _) => vec![
-            model("building-kiosk"),
-            Part::Plain(Vec3::new(0.0, 2.72, 0.9), Vec3::new(2.5, 0.5, 0.1), POLICE_BLUE),
-        ],
+        (BuildingKind::StiltHouse, 0) => vec![model("building-stilt-house")],
+        (BuildingKind::StiltHouse, _) => vec![model("building-stilt-house-2")],
+        (BuildingKind::MarketHall, _) => vec![model("building-market-hall")],
+        (BuildingKind::StationGate, _) => vec![model("building-station-gate")],
+        (BuildingKind::WaterTower, _) => vec![model("building-water-tower")],
+        (BuildingKind::ChiefHall, _) => vec![model("building-chief-hall")],
+        (BuildingKind::PoliceHut, _) => vec![model("building-police-hut")],
         (BuildingKind::Terrace, 0) => {
             let mut parts = vec![
                 at("prop-parasol-red", -1.95, 0.0, 0.0),
@@ -144,11 +159,23 @@ fn building(kind: BuildingKind, edition: u8) -> Vec<Part> {
             at("prop-jerrycan", 1.2, 0.0, 0.2),
             at("prop-jerrycan", 1.6, 0.1, -0.3),
         ],
-        (BuildingKind::Display, _) => vec![
+        (BuildingKind::Display, 1) => vec![
             at("prop-bottle-crates", -1.3, 0.0, 0.0),
             at("prop-jerrycan", -0.3, 0.0, 0.3),
             at("prop-crate-mangoes", 1.0, 0.0, 0.0),
             at("prop-basket-peppers", 1.7, 0.1, 1.0),
+        ],
+        (BuildingKind::Display, 2) => vec![
+            at("prop-food-breakfast", -1.3, 0.0, 0.0),
+            at("prop-food-water", -0.2, 0.1, 0.1),
+            at("prop-food-beignet-stool", 0.8, 0.0, 0.0),
+            at("prop-chair-red", 1.6, 0.0, -FRAC_PI_2),
+        ],
+        // What makes a bike run, and what makes its rider stop.
+        (BuildingKind::Display, _) => vec![
+            at("prop-fuel-bottles", -1.4, 0.0, 0.0),
+            at("prop-goods-charcoal", -0.3, 0.0, 0.0),
+            at("prop-food-palm-wine", 1.3, 0.0, 0.0),
         ],
         (BuildingKind::Goods, 0) => vec![
             at("prop-tomato-table", -2.0, 0.0, 0.0),
@@ -173,18 +200,56 @@ fn building(kind: BuildingKind, edition: u8) -> Vec<Part> {
             at("prop-chair-white", 0.8, -0.55, PI),
             at("prop-jerrycan", 1.9, 0.2, 0.4),
         ],
-        (BuildingKind::Goods, _) => vec![
+        (BuildingKind::Goods, 3) => vec![
             at("prop-grill", -1.9, 0.0, 0.0),
             at("prop-parasol-red", -0.6, -0.1, 0.0),
             at("prop-plastic-table", -0.6, 0.0, 0.0),
             at("prop-chair-blue", 0.2, 0.1, -FRAC_PI_2),
             at("prop-tomato-table", 1.9, 0.1, 0.0),
         ],
+        // Fruit on the ground.
+        (BuildingKind::Goods, 4) => vec![
+            at("prop-goods-watermelons", -2.3, 0.1, 0.0),
+            at("prop-goods-plantains", -1.3, 0.2, 0.2),
+            at("prop-parasol-green", -0.7, -0.1, 0.0),
+            at("prop-goods-pineapples", -0.1, 0.2, 0.0),
+            at("prop-goods-avocados", 1.0, 0.1, 0.0),
+            at("prop-goods-tomatoes", 2.1, 0.1, 0.0),
+        ],
+        // The evening food: soya, fish on the fire, beignets.
+        (BuildingKind::Goods, 5) => vec![
+            at("prop-food-soya", -2.2, 0.0, 0.0),
+            at("prop-parasol-red", -1.1, -0.1, 0.0),
+            at("prop-food-braise", -0.6, 0.3, 0.0),
+            at("prop-food-pot", 0.4, 0.0, 0.0),
+            at("prop-food-beignet-fire", 1.4, 0.1, 0.4),
+            at("prop-chair-white", 2.4, 0.0, -FRAC_PI_2),
+        ],
+        // What goes into the pot at home.
+        (BuildingKind::Goods, _) => vec![
+            at("prop-goods-potatoes", -2.4, 0.1, 0.0),
+            at("prop-goods-onions", -1.7, 0.0, 0.0),
+            at("prop-goods-roots", -0.8, 0.2, 0.3),
+            at("prop-plastic-table", 0.4, 0.0, 0.0),
+            on_a_table("prop-goods-fish", 0.4),
+            at("prop-parasol-yellow", 1.1, -0.1, 0.0),
+            at("prop-goods-greens", 2.4, 0.2, 0.0),
+        ],
     }
 }
 
-// The colour of the police hut.
-const POLICE_BLUE: Color = Color::srgb_u8(0x2e, 0x4a, 0x7d);
+fn painted(sign: Sign) -> &'static str {
+    match sign {
+        Sign::Hair => "prop-sign-coiffure",
+        Sign::Tailor => "prop-sign-couture",
+        Sign::Photos => "prop-sign-photo",
+        Sign::Tyres => "prop-sign-pneus",
+        Sign::Menu => "prop-sign-menu",
+        Sign::ForSale => "prop-sign-a-vendre",
+        Sign::Market => "prop-sign-marche",
+        Sign::Milestone => "prop-sign-milestone",
+    }
+}
 
 fn object(kind: ObjectKind) -> Vec<Part> {
     if kind == ObjectKind::CookingPot {
@@ -203,6 +268,7 @@ fn object(kind: ObjectKind) -> Vec<Part> {
         ObjectKind::Billboard => "prop-billboard",
         ObjectKind::WashingLine => "prop-washing-line",
         ObjectKind::CookingPot => "prop-cooking-pot",
+        ObjectKind::Sign(sign) => painted(sign),
         ObjectKind::RoadSign => "prop-road-sign",
         ObjectKind::TrafficCone => "prop-traffic-cone",
         ObjectKind::RoadDivider => "prop-road-divider",

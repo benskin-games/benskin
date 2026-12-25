@@ -16,6 +16,9 @@ use bevy::{prelude::*, time::TimeUpdateStrategy};
 
 /// How far from the edge the bike starts, in metres: enough to reach its top speed.
 const RUN_UP: f32 = 25.0;
+/// How far from a corner of the map the bike meets the edge, in metres: in the corner itself, the
+/// other edge would stop it too.
+const FROM_A_CORNER: f32 = 6.0;
 
 fn new_app() -> App {
     let mut app = App::new();
@@ -46,11 +49,11 @@ fn start(app: &mut App, x: f32, z: f32, turn: f32) {
 /// A place with a free way to an edge of the map, and the turn that faces the edge.
 type Way = (Vec2, f32);
 
-/// Two ways to each side of the border of the map, one of them at an angle. No building stands
-/// there.
-fn ways() -> Vec<Way> {
+/// A way to each side of the border of the map, at this angle. Nothing stands there.
+fn ways(slant: f32) -> Vec<Way> {
     let map = street::map();
-    let buildings = map.buildings();
+    let (buildings, objects) = (map.buildings(), map.objects());
+    let vehicles = map.vehicles();
     let mut ways = Vec::new();
     for (from, to) in map.outline() {
         let (from, to) = (Vec2::from(from), Vec2::from(to));
@@ -58,20 +61,23 @@ fn ways() -> Vec<Way> {
         let middle = from.midpoint(to);
         let inside =
             if map.has_ground(middle.x + side.x, middle.y + side.y) { side } else { -side };
-        for slant in [0.0, 0.5] {
-            let way = inside + slant * inside.perp();
-            let free = (2..18u8).find_map(|step| {
-                let edge = from.lerp(to, f32::from(step) / 20.0);
-                let is_free = (0..=20u8).all(|step| {
+        let way = inside + slant * inside.perp();
+        let free = (2..18u8).find_map(|step| {
+            let edge = from.lerp(to, f32::from(step) / 20.0);
+            let to_a_corner = edge.distance(from).min(edge.distance(to));
+            let is_free = to_a_corner >= FROM_A_CORNER
+                && (0..=20u8).all(|step| {
                     let at = edge + way * RUN_UP * f32::from(step) / 20.0;
                     let on_the_map = step == 0 || map.has_ground(at.x, at.y);
-                    on_the_map && buildings.iter().all(|it| it.area.distance(at.x, at.y) > 1.5)
+                    on_the_map
+                        && buildings.iter().all(|it| it.area.distance(at.x, at.y) > 1.5)
+                        && vehicles.iter().all(|it| it.area.distance(at.x, at.y) > 1.5)
+                        && objects.iter().all(|it| at.distance(it.at.into()) > 1.5)
                 });
-                is_free.then_some(edge + way * RUN_UP)
-            });
-            let turn = f32::atan2(way.x, way.y);
-            ways.extend(free.map(|start| (start, turn)));
-        }
+            is_free.then_some(edge + way * RUN_UP)
+        });
+        let turn = f32::atan2(way.x, way.y);
+        ways.extend(free.map(|start| (start, turn)));
     }
     ways
 }
@@ -88,11 +94,10 @@ fn ride(app: &mut App, frames: u32) -> Vec<(Vec3, f32)> {
     places
 }
 
-#[test]
-fn a_bike_at_top_speed_never_leaves_the_ground_at_an_edge() {
+fn never_leaves_the_ground(slant: f32) {
     let map = street::map();
-    let ways = ways();
-    assert!(ways.len() >= 2 * map.outline().len() - 2, "only {} ways", ways.len());
+    let ways = ways(slant);
+    assert!(ways.len() + 1 >= map.outline().len(), "only {} ways", ways.len());
     let mut app = new_app();
     for (from, turn) in ways {
         start(&mut app, from.x, from.y, turn);
@@ -107,17 +112,36 @@ fn a_bike_at_top_speed_never_leaves_the_ground_at_an_edge() {
 }
 
 #[test]
-fn a_bike_stopped_by_an_edge_can_ride_away() {
+fn a_bike_at_top_speed_never_leaves_the_ground_at_an_edge() {
+    never_leaves_the_ground(0.0);
+}
+
+#[test]
+fn a_bike_at_top_speed_never_leaves_the_ground_when_it_meets_an_edge_at_an_angle() {
+    never_leaves_the_ground(0.5);
+}
+
+fn can_ride_away(slant: f32) {
     let mut app = new_app();
-    for (from, turn) in ways() {
+    for (from, turn) in ways(slant) {
         start(&mut app, from.x, from.y, turn);
         ride(&mut app, 250);
         // Back, then away while turning.
         app.insert_resource(Controls { throttle: -1.0, steer: 0.5 });
         let stopped = ride(&mut app, 1)[0].0;
-        let away = ride(&mut app, 300).last().unwrap().0;
+        let away = ride(&mut app, 300).last().map_or(stopped, |last| last.0);
         assert!(away.distance(stopped) > 4.0, "from {stopped} to {away}");
     }
+}
+
+#[test]
+fn a_bike_stopped_by_an_edge_can_ride_away() {
+    can_ride_away(0.0);
+}
+
+#[test]
+fn a_bike_stopped_by_an_edge_at_an_angle_can_ride_away() {
+    can_ride_away(0.5);
 }
 
 /// Two pieces of ground meet at 0. A bike that crossed the street there fell between them for ever.

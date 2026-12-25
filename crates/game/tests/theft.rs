@@ -253,5 +253,5 @@ fn a_thief_never_touches_a_padlock_by_day() {
 #[test]
 fn colleagues_wait_at_their_stands() {
     let mut street = Street::new();
-    assert_eq!(street.count::<BikeStand>(), 4);
+    assert_eq!(street.count::<BikeStand>(), 6);
 }

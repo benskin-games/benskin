@@ -44,7 +44,10 @@ fn houses_stand_close_in_the_neighbourhood_and_are_rare_on_the_road_out() {
         .into_iter()
         .partition(|it| map.is_in_a_zone(it.area.middle().0, it.area.middle().1));
     assert!(inside.len() > 80, "{} houses", inside.len());
-    assert!((3..=20).contains(&outside.len()), "{} houses outside", outside.len());
+    let open = map.streets.iter().filter(|street| street.life == Life::OpenRoad);
+    let hundreds = open.map(Street::length).sum::<f32>() / 100.0;
+    let each = outside.len() as f32 / hundreds;
+    assert!((0.3..=3.0).contains(&each), "{each} houses on 100 m of open road");
 }
 
 #[test]
@@ -144,7 +147,9 @@ fn vehicles_stand_beside_the_roads_and_leave_a_way() {
     let map = map();
     let (vehicles, buildings) = (map.vehicles(), map.buildings());
     let (lamps, objects) = (map.lamps(), map.objects());
-    assert!((50..=90).contains(&vehicles.len()), "{} vehicles", vehicles.len());
+    let hundreds = map.streets.iter().map(Street::length).sum::<f32>() / 100.0;
+    let each = vehicles.len() as f32 / hundreds;
+    assert!((0.5..=1.5).contains(&each), "{each} vehicles on 100 m");
     for (at, vehicle) in vehicles.iter().enumerate() {
         let area = &vehicle.area;
         for street in &map.streets {
@@ -197,7 +202,43 @@ fn traders_make_only_their_own_streets_narrow() {
     let goods: Vec<_> = goods.iter().filter(|it| it.kind == BuildingKind::Goods).collect();
     assert!(goods.len() > 10, "{}", goods.len());
     for street in &map.streets {
-        let narrow = goods.iter().any(|it| street.area(HALF_WIDTH).overlaps(it.area));
-        assert_eq!(narrow, street.life == Life::Trade, "{street:?}");
+        let road = street.area(HALF_WIDTH);
+        if street.life == Life::Trade {
+            assert!(goods.iter().any(|it| road.overlaps(it.area)), "{street:?}");
+        } else {
+            // Goods at a corner may reach into the next street, but never stand on it.
+            let stands = |it: &&Building| road.contains(it.area.middle().0, it.area.middle().1);
+            assert!(!goods.iter().any(stands), "{street:?}");
+        }
     }
+}
+
+#[test]
+fn each_neighbourhood_around_the_centre_has_its_landmark() {
+    let map = map();
+    let buildings = map.buildings();
+    use BuildingKind::{ChiefHall, MarketHall, StationGate, WaterTower};
+    for (place, landmark) in [
+        (PlaceKind::Market, MarketHall),
+        (PlaceKind::BusStation, StationGate),
+        (PlaceKind::HousingEstate, WaterTower),
+        (PlaceKind::Lowland, ChiefHall),
+    ] {
+        let place = map.places.iter().find(|it| it.kind == place).unwrap();
+        let mut found = buildings.iter().filter(|it| it.kind == landmark);
+        let (at, height) = found.next().map(|it| (it.area.middle(), it.height)).unwrap();
+        assert!(found.next().is_none(), "two of {landmark:?}");
+        assert!(apart(place.at, at) < 35.0 && height > 14.0, "{landmark:?} at {at:?}");
+    }
+}
+
+#[test]
+fn a_newer_street_moves_no_house_of_the_first_neighbourhoods() {
+    let map = map();
+    let (before, now) = (map.before_it_grew().buildings(), map.buildings());
+    // The variants differ from there on, and so do the newer landmarks.
+    let stays =
+        |it: &&Building| now.iter().any(|other| (it.kind, it.area) == (other.kind, other.area));
+    let gone = before.iter().filter(|it| !stays(it)).count();
+    assert!(gone <= 6, "{gone} of {} houses are gone", before.len());
 }

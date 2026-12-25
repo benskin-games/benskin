@@ -18,9 +18,11 @@ mod beside;
 mod building;
 mod bump;
 mod lamp;
+mod landmark;
 mod life;
 mod object;
 mod street;
+mod ways;
 
 pub use area::{Area, Lot};
 pub use building::{Building, BuildingKind};
@@ -61,8 +63,14 @@ pub enum PlaceKind {
     Crossroads,
     /// Where uniformed men may stop riders, on a road between two neighbourhoods.
     PoliceCheck,
-    /// Where the next neighbourhood will start.
-    NextNeighbourhood,
+    /// The market, in the south.
+    Market,
+    /// Where the buses from other towns stop.
+    BusStation,
+    /// Villas along smooth streets.
+    HousingEstate,
+    /// Low wet ground, with houses on posts.
+    Lowland,
 }
 
 /// A place that has a name on the map.
@@ -110,6 +118,9 @@ pub struct Map {
     pub places: Vec<Place>,
     /// Every street. The main ones come first.
     pub streets: Vec<Street>,
+    /// How many of them belong to the first three neighbourhoods. What stands beside those was there
+    /// before the others: no newer street moves it.
+    pub first_streets: usize,
     /// The crossroads with street lamps on two corners.
     pub lit: Vec<(f32, f32)>,
     /// The speed bumps: before crossings, beside homes, and where a fast road meets a place.
@@ -120,24 +131,36 @@ pub struct Map {
 pub const STRIP: f32 = 30.0;
 
 impl Map {
-    /// The crossroads neighbourhood, one road out of it, and a stub where the next one starts.
+    /// The whole town: the crossroads neighbourhood, the six around it, and the roads between them.
     #[must_use]
     pub fn first(seed: u32) -> Self {
         let laid = |x, z, is_across| SpeedBump { kind: BumpKind::Laid, at: (x, z), is_across };
         let zones = layout::zones();
         let mut ground: Vec<Area> = zones.iter().map(|zone| zone.area).collect();
         ground.push(Area { low: (-STRIP, -860.0), high: (STRIP, 300.0) });
+        ground.extend(layout::open_land());
+        let (streets, first_streets) = layout::streets(seed);
+        let mut places = vec![
+            Place { kind: PlaceKind::Crossroads, at: (0.0, -150.0) },
+            Place { kind: PlaceKind::PoliceCheck, at: (0.0, -470.0) },
+        ];
+        places.extend(layout::places());
         Self {
             seed,
             zones,
             ground,
-            places: vec![
-                Place { kind: PlaceKind::Crossroads, at: (0.0, -150.0) },
-                Place { kind: PlaceKind::PoliceCheck, at: (0.0, -470.0) },
-                Place { kind: PlaceKind::NextNeighbourhood, at: (0.0, -840.0) },
+            places,
+            streets,
+            first_streets,
+            lit: vec![
+                (0.0, -150.0),
+                (0.0, 90.0),
+                (120.0, -150.0),
+                (320.0, -30.0),
+                (320.0, 90.0),
+                (0.0, 430.0),
+                (0.0, -1010.0),
             ],
-            streets: layout::streets(seed),
-            lit: vec![(0.0, -150.0), (0.0, 90.0), (120.0, -150.0), (320.0, -30.0), (320.0, 90.0)],
             bumps: vec![
                 // The people of the main street built two, before the traders' lane and the axis.
                 SpeedBump::built(-60.0),
@@ -153,6 +176,9 @@ impl Map {
                 // The street of houses.
                 laid(120.0, 30.0, false),
                 laid(120.0, -45.0, false),
+                // The estate, where the good road goes through it.
+                laid(760.0, -430.0, false),
+                laid(760.0, -590.0, false),
             ],
         }
     }
@@ -180,59 +206,6 @@ impl Map {
     #[must_use]
     pub fn is_in_a_zone(&self, x: f32, z: f32) -> bool {
         self.zones.iter().any(|zone| zone.area.contains(x, z))
-    }
-
-    /// Every place where streets cross or one leaves another, once. Where a lane only bends, a rider
-    /// has nothing to choose.
-    #[must_use]
-    pub fn crossings(&self) -> Vec<(f32, f32)> {
-        let mut crossings: Vec<(f32, f32)> = Vec::new();
-        for (at, street) in self.streets.iter().enumerate() {
-            for other in &self.streets[at + 1..] {
-                let Some(place) = street.meets(other) else { continue };
-                let is_new = crossings.iter().all(|it| apart(*it, place) > 1.0);
-                if is_new && self.streets.iter().map(|it| it.arms(place)).sum::<u8>() > 2 {
-                    crossings.push(place);
-                }
-            }
-        }
-        crossings
-    }
-
-    /// The crossings, the bends and the ends of the streets: a rider goes straight from one to the
-    /// next.
-    #[must_use]
-    pub fn stops(&self) -> Vec<(f32, f32)> {
-        let mut stops = self.crossings();
-        for end in self.streets.iter().flat_map(|street| [street.from, street.to]) {
-            if stops.iter().all(|stop| apart(*stop, end) > 1.0) {
-                stops.push(end);
-            }
-        }
-        stops
-    }
-
-    /// The stops that a rider at the stop `at` can go to without passing another one.
-    #[must_use]
-    pub fn next_stops(&self, at: (f32, f32)) -> Vec<(f32, f32)> {
-        let stops = self.stops();
-        let mut next: Vec<(f32, f32)> = Vec::new();
-        for street in &self.streets {
-            let along = |stop: &(f32, f32)| {
-                street.passes(*stop).then(|| street.locate(stop.0, stop.1).along)
-            };
-            let Some(here) = along(&at) else { continue };
-            let others = stops.iter().filter_map(|stop| Some((*stop, along(stop)? - here)));
-            let others: Vec<_> = others.collect();
-            for side in [-1.0, 1.0] {
-                let nearest = others
-                    .iter()
-                    .filter(|(_, away)| away * side > ON_IT)
-                    .min_by(|one, other| one.1.abs().total_cmp(&other.1.abs()));
-                next.extend(nearest.map(|(stop, _)| *stop).filter(|it| !next.contains(it)));
-            }
-        }
-        next
     }
 
     /// The border of the ground, as straight lines from one corner to the next.
@@ -342,7 +315,8 @@ pub(crate) fn quality(streets: &[Street], x: f32, z: f32) -> f32 {
         let inside = place.along.min(street.length() - place.along).max(0.0);
         let here = smooth(-half, half, inside - place.beyond);
         quality += (street.quality - WORN) * near * here;
-        main_road = main_road.max(if place.beyond == 0.0 { near } else { 0.0 });
+        // Another street may go on from the end of the last one.
+        main_road = main_road.max(near * (1.0 - smooth(0.0, half, place.beyond)));
     }
     for street in streets.iter().filter(|street| !street.main) {
         let place = street.locate(x, z);

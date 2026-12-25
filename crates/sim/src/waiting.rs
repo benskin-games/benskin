@@ -38,23 +38,31 @@ impl WaitingPlaces {
         let mut taken: Vec<Lot> = map.buildings().into_iter().map(|it| it.area).collect();
         taken.extend(map.vehicles().into_iter().map(|it| it.area));
         taken.extend(map.objects().iter().filter_map(Object::solid));
-        let is_free = |&(x, z): &(f32, f32)| {
-            let near = |at: &(f32, f32)| (at.0 - x).hypot(at.1 - z) < FREE_CROSSING;
-            map.has_ground(x, z)
-                && !crossings.iter().any(near)
-                && !lanes.iter().any(|lane| lane.area(HALF_WIDTH).contains(x, z))
-                && taken.iter().all(|lot| lot.distance(x, z) > ROOM)
-        };
-        let steps = |lane: &Street| 1..(lane.length() / APART) as u16;
         let beside = lanes.iter().flat_map(|lane| {
-            steps(lane).flat_map(move |step| {
+            // What is too far from this lane to matter would only take time.
+            let ground = lane.area(0.0).grown(HALF_WIDTH + BESIDE_THE_ROAD + FREE_CROSSING);
+            let near = map.around(lane);
+            let taken: Vec<_> = taken.iter().filter(|it| it.overlaps(ground)).collect();
+            let crossings: Vec<_> =
+                crossings.iter().filter(|at| ground.contains(at.0, at.1)).collect();
+            let is_free = |&(x, z): &(f32, f32)| {
+                let is_near = |at: &&(f32, f32)| (at.0 - x).hypot(at.1 - z) < FREE_CROSSING;
+                let is_on =
+                    |street: &Street| !street.main && street.area(HALF_WIDTH).contains(x, z);
+                map.has_ground(x, z)
+                    && !crossings.iter().any(is_near)
+                    && !near.streets.iter().any(is_on)
+                    && taken.iter().all(|lot| lot.distance(x, z) > ROOM)
+            };
+            let steps = 1..(lane.length() / APART) as u16;
+            let both = steps.flat_map(|step| {
                 [-1.0, 1.0].map(|side| {
                     lane.point(f32::from(step) * APART, side * (HALF_WIDTH + BESIDE_THE_ROAD))
                 })
-            })
+            });
+            both.filter(is_free).filter(|&at| places.is_beside_a_lane(at)).collect::<Vec<_>>()
         });
-        let beside: Vec<_> =
-            beside.filter(is_free).filter(|&at| places.is_beside_a_lane(at)).collect();
+        let beside: Vec<_> = beside.collect();
         places.beside = beside;
         places
     }

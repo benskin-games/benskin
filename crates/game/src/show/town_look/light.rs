@@ -22,6 +22,7 @@ impl Look {
                         | ObjectKind::WashingLine
                         | ObjectKind::CookingPot
                         | ObjectKind::RoadSign
+                        | ObjectKind::Sign(_)
                         | ObjectKind::TrafficCone
                         | ObjectKind::Barrier
                         | ObjectKind::Drum
@@ -33,6 +34,8 @@ impl Look {
     /// The most triangles that it takes from some way off, and from far.
     pub(crate) fn most_from_afar(self) -> [usize; 2] {
         match self {
+            // No light level shows it.
+            Self::Tree(_) => [600, 160],
             // Without most of its leaves, a palm is a post.
             Self::Object(ObjectKind::Palm) => [320, 100],
             Self::Object(ObjectKind::BananaPlant) => [284, 84],
@@ -60,6 +63,8 @@ impl Look {
             Self::Building(BuildingKind::Shop | BuildingKind::Bar, _) => [150, 18],
             Self::Building(BuildingKind::Callbox | BuildingKind::Stall, _) => [110, 16],
             Self::Building(..) if self.is_small() => [220, 16],
+            // The letters are the smallest parts, and a sign without them says nothing.
+            Self::Object(ObjectKind::Sign(_)) => [340, 16],
             Self::Object(_) => [120, 16],
             Self::Vehicle(kind) => vehicle_look::most_from_afar(kind),
             _ => [120, 18],
@@ -138,7 +143,8 @@ impl Look {
         };
         // Each model of a shop has a bulb on a wire here.
         match (kind, edition) {
-            (BuildingKind::PoliceHut, _) => const { &[Vec3::new(0.0, 1.95, 1.4)] },
+            // Under the roof of its porch.
+            (BuildingKind::PoliceHut, _) => const { &[Vec3::new(0.0, 2.1, 1.3)] },
             (BuildingKind::Shop, 0) => const { &[Vec3::new(-0.75, 2.18, 1.93)] },
             (BuildingKind::Shop, 1) => const { &[Vec3::new(-0.55, 2.02, 2.49)] },
             (BuildingKind::Shop, 2) => const { &[Vec3::new(0.0, 2.2, 2.21)] },
@@ -154,7 +160,10 @@ impl Look {
             (BuildingKind::Goods, 0) => const { &[Vec3::new(-1.2, 1.7, 0.2)] },
             (BuildingKind::Goods, 1) => const { &[Vec3::new(-1.0, 1.86, 0.78)] },
             (BuildingKind::Goods, 2) => const { &[Vec3::new(-1.7, 1.7, 0.1)] },
-            (BuildingKind::Goods, _) => const { &[Vec3::new(-0.6, 1.7, 0.2)] },
+            (BuildingKind::Goods, 3) => const { &[Vec3::new(-0.6, 1.7, 0.2)] },
+            (BuildingKind::Goods, 4) => const { &[Vec3::new(-0.7, 1.7, 0.2)] },
+            (BuildingKind::Goods, 5) => const { &[Vec3::new(-1.1, 1.7, 0.2)] },
+            (BuildingKind::Goods, _) => const { &[Vec3::new(1.1, 1.7, 0.2)] },
             _ => &[],
         }
     }

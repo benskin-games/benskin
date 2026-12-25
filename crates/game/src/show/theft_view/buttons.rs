@@ -5,6 +5,7 @@ use bevy::prelude::*;
 
 use crate::{
     bike::Bike,
+    bindings::Action,
     busy::Busy,
     mirror::Eye,
     money_plate::number,
@@ -12,7 +13,7 @@ use crate::{
     on_foot_view::{BUTTON, GAP, button},
     purse::Purse,
     runaway::Prices,
-    settings_page::{Page, Press, TITLE_FONT, riding},
+    settings_page::{KeyLetter, Page, Press, TITLE_FONT, riding},
     theft::{StolenBike, Waits, offers_a_guard},
     ui::SMALL,
     view::{BIKE_RED, RIPE_PLANTAIN},
@@ -68,7 +69,10 @@ fn build(mut commands: Commands, assets: Res<AssetServer>) {
     };
     commands.spawn((
         button(Press::Guard, "Pay a guard", 0.0, BUTTON + GAP),
-        children![(column, children![icon("icons/padlock.png", ICON), price])],
+        children![
+            (column, children![icon("icons/padlock.png", ICON), price]),
+            KeyLetter::on_a_button(Action::Guard, &assets),
+        ],
     ));
     let sign = |size: f32, place: Node| {
         let node = Node {

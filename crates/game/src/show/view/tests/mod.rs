@@ -26,10 +26,11 @@ use super::{
     ground_mesh::{
         MIDDLE, NEAR, NEAR_REACH, NEAR_ROAD, OUT_OF_SIGHT, SKIRT, STEEPEST_SHOWN, shown_normal,
     },
-    input::{SLOW_KEY, SLOW_THROTTLE, keyboard_controls},
+    input::keyboard_controls,
 };
 use crate::{
     bike::{self, Bike, Controls},
+    bindings::{Bindings, SLOW_THROTTLE},
     bounce,
     bumps::Bump,
     daylight::{MORNING, NIGHT},
@@ -64,7 +65,7 @@ fn dressed_street_at(hour: f32) -> App {
 }
 
 /// Places all over the map: streets, crossings, a yard and the road out.
-const PLACES: [(f32, f32); 18] = [
+const PLACES: [(f32, f32); 23] = [
     (0.0, 0.0),
     (0.0, 90.0),
     (0.0, -30.0),
@@ -84,6 +85,12 @@ const PLACES: [(f32, f32); 18] = [
     (-374.0, 100.0),
     (320.0, -30.0),
     (360.0, 30.0),
+    // Both ends of the main street, the market, the bus station and the housing estate.
+    (0.0, 297.0),
+    (0.0, -863.0),
+    (0.0, 430.0),
+    (0.0, -1010.0),
+    (760.0, -470.0),
 ];
 
 /// Puts the bike there, and waits until the ground around it shows itself.

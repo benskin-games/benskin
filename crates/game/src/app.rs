@@ -12,6 +12,7 @@ use bevy::{
 use crate::{
     adapters::platform_store,
     add_game_plugins,
+    bindings::BindingsPlugin,
     counter_page::CounterPagePlugin,
     daylight,
     first_start::FirstStartPlugin,
@@ -27,6 +28,7 @@ use crate::{
     savings::{self, SavingsPlugin},
     settings::SettingsPlugin,
     settings_page::SettingsPagePlugin,
+    shake::ShakePlugin,
     sound::SoundPlugin,
     speech::SpeechPlugin,
     speech_bubble::SpeechBubblePlugin,
@@ -62,11 +64,12 @@ pub fn main() -> AppExit {
     app.insert_resource(bevy::render::error_handler::RenderErrorHandler(tell_the_page));
     add_game_plugins(&mut app, platform_store("quality"));
     app.add_plugins((
-        LookPlugin::new(platform_store("look")),
+        // One call takes 15 plugins at most.
+        (LookPlugin::new(platform_store("look")), BindingsPlugin::new(platform_store("controls"))),
         SettingsPlugin::new(platform_store("settings")),
         SettingsPagePlugin,
         LampButtonPlugin,
-        SoundPlugin,
+        (SoundPlugin, ShakePlugin),
         HornPlugin,
         HintWordsPlugin,
         FirstStartPlugin,

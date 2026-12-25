@@ -28,21 +28,21 @@ pub mod way_home;
 // The modules that moved keep their names here.
 pub(crate) use play::work;
 pub use play::{
-    bike, bumps, busy, cars, chase, client, crossing, daylight, edge, ground, hazard, headlamp,
-    look, on_foot, parts, pieces, police, rides, runaway, soak, speech, stir, street, theft, touch,
-    watering, weather,
+    bike, bindings, bumps, busy, cars, chase, client, crossing, daylight, edge, ground, hazard,
+    headlamp, look, on_foot, parts, pieces, police, rides, runaway, soak, speech, stir, street,
+    theft, touch, watering, weather,
 };
 pub use show::{
     bike_joined, bike_view, bumps_view, camera, cars_view, chase_view, clouds, coats, counter_page,
     crossing_view, dashboard, driver_view, finish, first_start, hud, kit_view, lamp_button, lamps,
     mini_map, money_plate, officers, on_foot_view, parts_view, passenger_view, pedestrians, photo,
     police_view, props, puffs, purse_view, quality, rider_models, riders_view, runaway_view,
-    settings, settings_page, showers, sign, sky, sound, speech_bubble, street_people, textures,
-    theft_view, town_detail, town_look, town_view, view, walking, watering_view, weeds,
+    settings, settings_page, shake, showers, sign, sky, sound, speech_bubble, street_people,
+    textures, theft_view, town_detail, town_look, town_view, view, walking, watering_view, weeds,
 };
 pub(crate) use show::{
-    bounce, dome, glow, ground_look, mirror, mirror_copies, patch, round, shade, smooth, soil_look,
-    soup, ui, vehicle_look, water, waves, wet,
+    bounce, dome, glow, ground_look, mirror, mirror_copies, patch, round, shade, shore, smooth,
+    soil_look, soup, ui, vehicle_look, water, waves, wet,
 };
 
 /// What gives the world its solid things at the start, in this order. The physics adds up its forces
@@ -85,6 +85,7 @@ impl Plugin for SimulationPlugin {
             weather::WeatherPlugin,
         ))
         .add_plugins((on_foot::OnFootPlugin, busy::BusyPlugin));
+        play::one_thread::run_fixed_step_on_one_thread(app);
     }
 }
 

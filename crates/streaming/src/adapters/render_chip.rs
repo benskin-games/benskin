@@ -19,7 +19,7 @@ use std::{
 
 use bevy::{
     asset::{AssetId, Assets, Handle, RenderAssetUsages},
-    image::Image,
+    image::{Image, ImageSampler, ImageSamplerDescriptor},
     pbr::{Material, StandardMaterial},
     render::render_resource::{Extent3d, TextureDimension, TextureFormat},
 };
@@ -35,6 +35,9 @@ use crate::{
     },
     ports::{Chip, ChipError, ChipResult, FileBytes},
 };
+
+/// The most samples for a surface seen at a flat angle.
+const ANISOTROPY: u16 = 8;
 
 /// A material that can draw with a streamed texture.
 pub trait TextureSlot: Material {
@@ -72,6 +75,8 @@ pub struct RenderChipState {
 struct Held {
     small: Option<Handle<Image>>,
     shown: Option<(u32, Handle<Image>)>,
+    /// Whether it was ever shown larger than the smallest size.
+    has_grown: bool,
     coming: Option<Coming>,
 }
 
@@ -117,6 +122,15 @@ impl RenderChipState {
         self.textures.get(&texture)?.shown.as_ref().map(|(_, image)| image.clone())
     }
 
+    /// Whether a material that `has` an image keeps it for now. The smallest size is a poor
+    /// replacement for the image that a model came with, so that one stays until a larger size
+    /// is there. An image that came with a model has a file, and one of this adapter has none.
+    #[must_use]
+    pub fn keeps_its_own(&self, texture: TextureId, has: Option<&Handle<Image>>) -> bool {
+        let came_with_it = has.is_some_and(|image| image.path().is_some());
+        came_with_it && self.textures.get(&texture).is_some_and(|held| !held.has_grown)
+    }
+
     fn tell(&self, message: ToRender) {
         // The render world is gone only when the game closes.
         let _ = self.to_render.send(message);
@@ -153,6 +167,11 @@ impl<M: TextureSlot> Chip for RenderChip<'_, M> {
             RenderAssetUsages::RENDER_WORLD,
         );
         image.texture_descriptor.mip_level_count = level_count(size);
+        // Without this, a surface that the camera sees at a flat angle blurs. Where the chip cannot do
+        // it, wgpu leaves it out.
+        let mut sampler = ImageSamplerDescriptor::linear();
+        sampler.set_anisotropic_filter(ANISOTROPY);
+        image.sampler = ImageSampler::Descriptor(sampler);
         let image = self.images.add(image);
 
         self.state.tell(ToRender::Begin(Job { image: image.id(), size, blocks, parts, places }));
@@ -208,12 +227,17 @@ impl<M: TextureSlot> Chip for RenderChip<'_, M> {
                     .ok_or(ChipError::NotReady { size })?
             }
         };
-        for &material in self.users.get(&texture).into_iter().flatten() {
-            if let Some(mut material) = self.materials.get_mut(material) {
+        held.shown = Some((size, image.clone()));
+        held.has_grown |= size > smallest;
+        for &user in self.users.get(&texture).into_iter().flatten() {
+            let has = self.materials.get(user).and_then(TextureSlot::streamed);
+            if self.state.keeps_its_own(texture, has) {
+                continue;
+            }
+            if let Some(mut material) = self.materials.get_mut(user) {
                 material.set_streamed(image.clone());
             }
         }
-        held.shown = Some((size, image));
         Ok(())
     }
 

@@ -1,0 +1,43 @@
+//! The page where the player changes the keys and the buttons. It opens from [the overview](super::overview)
+//! and goes back to it. The ride goes on behind it, as behind the settings.
+
+use bevy::prelude::*;
+
+use super::{Press, input::drive};
+use crate::bindings::Action;
+
+mod editor;
+mod layout;
+
+use editor::{Editor, edit, learn};
+use layout::{build, fit, write};
+
+/// The actions of each part of the page. The lowest phone has room for five rows.
+const PARTS: [&[Action]; 4] = {
+    use Action::{
+        Accelerate, Brake, Camera, ChangeSeat, Guard, Horn, Lamp, LookBack, Map, Mend, Overview,
+        Photo, Settings, Slowly, SteerLeft, SteerRight,
+    };
+    [
+        &[Accelerate, Brake, SteerLeft, SteerRight, Slowly],
+        &[Horn, LookBack, Lamp],
+        &[ChangeSeat, Mend, Guard],
+        &[Camera, Map, Photo, Settings, Overview],
+    ]
+};
+
+/// A press on the page.
+#[derive(Message, Debug, Clone, Copy)]
+pub(super) struct OnControls(pub(super) Press);
+
+pub(super) fn add(app: &mut App) {
+    app.init_resource::<Editor>()
+        .add_message::<OnControls>()
+        .add_systems(Startup, build)
+        // The key that the player gives to an action does nothing else in this frame.
+        .add_systems(PreUpdate, (learn, edit).chain().in_set(super::PageInput).after(drive))
+        .add_systems(Update, (fit, write));
+}
+
+#[cfg(test)]
+mod tests;

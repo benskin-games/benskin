@@ -4,7 +4,7 @@ use benskin_sim::story::Language;
 use bevy::prelude::*;
 
 use super::{Press, in_language, input::Ask, rows::Row};
-use crate::{dashboard::Item, sound::Group};
+use crate::{dashboard::Item, look::Device, sound::Group};
 
 /// The page leaves the bike in the middle when it covers more than this share of the width.
 const TOO_WIDE: f32 = 0.8;
@@ -15,6 +15,10 @@ pub(super) enum Shows {
     #[default]
     Ride,
     Settings,
+    /// [What each key does](super::overview).
+    Overview,
+    /// [The page that changes the keys and the buttons](super::controls). It lies over the settings.
+    Controls,
     /// [The large map](crate::mini_map).
     Map,
     /// [The picture mode](crate::photo).
@@ -55,6 +59,28 @@ impl Tab {
     }
 }
 
+/// The device whose controls the player reads.
+#[derive(Debug, Clone, Copy, Default, PartialEq, Eq)]
+#[allow(missing_docs, reason = "each name says it")]
+pub enum Sheet {
+    #[default]
+    Keys,
+    Gamepad,
+    Thumbs,
+}
+
+impl Sheet {
+    pub(super) const ALL: [Self; 3] = [Self::Keys, Self::Gamepad, Self::Thumbs];
+
+    pub(super) fn of(device: Device) -> Self {
+        match device {
+            Device::Keys => Self::Keys,
+            Device::Gamepad => Self::Gamepad,
+            Device::Touch => Self::Thumbs,
+        }
+    }
+}
+
 /// What the player sees over the street, and what the settings page shows.
 #[derive(Resource, Debug, Clone, Copy, Default, PartialEq)]
 pub struct Page {
@@ -67,6 +93,9 @@ pub struct Page {
     /// The bike came to rest at the repair shop while the settings showed.
     pub(super) counter_waits: bool,
     pub(super) chosen: usize,
+    pub(super) sheet: Sheet,
+    /// The controls opened from the settings, and go back to them.
+    pub(super) from_settings: bool,
     /// Whether the small map goes where the player wants: not where the thumbs need the corners.
     pub(super) places_the_map: bool,
     /// Whether the page has the row of the full screen.
@@ -78,10 +107,22 @@ pub struct Page {
 }
 
 impl Page {
-    /// Whether the player sees the settings.
+    /// Whether the player sees the settings, or a page of the controls.
     #[must_use]
     pub fn is_open(&self) -> bool {
-        self.shows == Shows::Settings
+        matches!(self.shows, Shows::Settings | Shows::Overview | Shows::Controls)
+    }
+
+    /// Whether the player reads which key does what.
+    #[must_use]
+    pub fn shows_overview(&self) -> bool {
+        self.shows == Shows::Overview
+    }
+
+    /// Whether the player changes the keys and the buttons.
+    #[must_use]
+    pub fn changes_controls(&self) -> bool {
+        self.shows == Shows::Controls
     }
 
     /// Whether the player sees the large map.
@@ -139,12 +180,24 @@ impl Page {
 
     /// Goes back to what the player saw before the settings, or to the ride.
     pub(super) fn close(&mut self) {
-        if self.is_open() && self.first {
+        if self.changes_controls() {
+            self.open_overview(self.sheet);
+        } else if self.shows_overview() && self.from_settings {
+            self.shows = Shows::Settings;
+        } else if self.is_open() && self.first {
             self.shows = Shows::FirstStart;
         } else {
             self.shows = Shows::Ride;
             self.first = false;
         }
+    }
+
+    /// Shows which key does what, over the whole screen.
+    pub(super) fn open_overview(&mut self, sheet: Sheet) {
+        if !self.changes_controls() {
+            self.from_settings = self.is_open();
+        }
+        (self.shows, self.sheet, self.wide) = (Shows::Overview, sheet, 1.0);
     }
 
     /// The row that many rows below the chosen one, without those that do not show.
@@ -159,7 +212,7 @@ impl Page {
         match row {
             Row::Dashboard(Item::MapPlace) => self.tab == Tab::Dashboard && self.places_the_map,
             Row::Dashboard(_) => self.tab == Tab::Dashboard,
-            Row::Volume(_) => self.tab == Tab::Sound,
+            Row::Volume(_) | Row::Shakes => self.tab == Tab::Sound,
             Row::Picture | Row::Relief | Row::Round => self.tab == Tab::Graphics,
             Row::Fullscreen => self.tab == Tab::Graphics && self.fullscreen,
             _ => self.tab == Tab::Game,

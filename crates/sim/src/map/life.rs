@@ -17,6 +17,12 @@ pub enum Life {
     OldHomes,
     /// A new quarter: villas, houses that nobody finished yet, and many empty lots.
     NewHomes,
+    /// Around a bus station: people who wait, minibuses, and those who feed them.
+    Station,
+    /// A housing estate: villas side by side.
+    Estate,
+    /// Low wet ground: houses on posts, among banana plants.
+    Lowland,
     /// Almost nobody.
     Quiet,
     /// A road between two neighbourhoods.
@@ -28,6 +34,8 @@ impl Life {
     pub(super) fn density(self) -> f32 {
         match self {
             Self::Axis | Self::Trade => 0.95,
+            Self::Station | Self::Estate => 0.85,
+            Self::Lowland => 0.6,
             Self::OldHomes => 0.8,
             Self::Homes => 0.8,
             Self::NewHomes => 0.6,
@@ -40,6 +48,8 @@ impl Life {
     pub(super) fn gap(self) -> (f32, f32) {
         match self {
             Self::Axis | Self::Trade => (PASSAGE, 4.5),
+            Self::Station | Self::Estate => (3.0, 7.0),
+            Self::Lowland => (4.0, 11.0),
             Self::OldHomes => (PASSAGE, 7.0),
             Self::Homes => (3.0, 8.0),
             Self::NewHomes => (5.0, 12.0),
@@ -50,7 +60,9 @@ impl Life {
     /// Share of the tries that plant something.
     pub(super) fn greenery(self) -> f32 {
         match self {
-            Self::Axis | Self::Trade => 0.25,
+            Self::Axis | Self::Trade | Self::Station => 0.25,
+            Self::Estate => 0.4,
+            Self::Lowland => 0.7,
             Self::NewHomes => 0.18,
             Self::OldHomes => 0.3,
             Self::Homes | Self::OpenRoad => 0.55,
@@ -61,7 +73,7 @@ impl Life {
     pub(super) fn build(self, rng: &mut Rng) -> BuildingKind {
         use BuildingKind::{
             Bank, Bar, Callbox, GlassOffice, House, Kitchen, Rooms, Scrapyard, Shop, Stall,
-            TallBuilding, TradingHouse, TwoStorey, Unfinished, Villa,
+            StiltHouse, TallBuilding, TradingHouse, TwoStorey, Unfinished, Villa,
         };
         // Out of 20 lots, how many have each kind.
         let shares: &[(BuildingKind, u8)] = match self {
@@ -104,6 +116,21 @@ impl Life {
                 (Shop, 1),
                 (Bar, 1),
             ],
+            Self::Station => &[
+                (Shop, 4),
+                (Kitchen, 4),
+                (Bar, 3),
+                (Callbox, 2),
+                (Rooms, 2),
+                (TwoStorey, 2),
+                (House, 1),
+                (Bank, 1),
+                (TradingHouse, 1),
+            ],
+            Self::Estate => &[(Villa, 11), (TwoStorey, 5), (House, 1), (Shop, 1), (Unfinished, 2)],
+            Self::Lowland => {
+                &[(StiltHouse, 11), (House, 4), (Kitchen, 2), (Shop, 1), (Bar, 1), (Rooms, 1)]
+            }
             Self::Quiet | Self::OpenRoad => &[
                 (House, 10),
                 (Kitchen, 3),
@@ -127,8 +154,8 @@ impl Life {
     /// What stands beside the road, if anything.
     pub(super) fn parked(self, rng: &mut Rng) -> Option<VehicleKind> {
         use VehicleKind::{
-            Car, DumpTruck, Hatchback, Minibus, Pickup, StationWagon, Suv, Tanker, Taxi, Tricycle,
-            Truck,
+            Bus, Car, DumpTruck, Hatchback, Minibus, Pickup, StationWagon, Suv, Tanker, Taxi,
+            Tricycle, Truck,
         };
         let (share, kinds): (f32, &[VehicleKind]) = match self {
             Self::Axis => (0.85, &[Taxi, Hatchback, Taxi, StationWagon, Car, Taxi, Suv, Minibus]),
@@ -136,6 +163,9 @@ impl Life {
             Self::OldHomes => (0.3, &[Taxi, Car, Hatchback, Tricycle]),
             Self::NewHomes => (0.5, &[Car, Hatchback, Suv, Pickup, Taxi]),
             Self::Trade => (0.8, &[Minibus, Tricycle, Truck, Taxi, Pickup]),
+            Self::Station => (0.95, &[Minibus, Bus, Minibus, StationWagon, Taxi, Minibus]),
+            Self::Estate => (0.5, &[Suv, Car, Suv, Pickup]),
+            Self::Lowland => (0.12, &[Tricycle, Car]),
             Self::Quiet => (0.2, &[Car, Truck, Pickup, DumpTruck]),
             Self::OpenRoad => (0.3, &[StationWagon, Truck, Minibus, Tanker, Taxi, DumpTruck]),
         };
@@ -146,8 +176,9 @@ impl Life {
     pub(super) fn plant(self, rng: &mut Rng) -> ObjectKind {
         use ObjectKind::{BananaPlant, Bush, LargeTree, Palm, SmallTree};
         let kinds: &[ObjectKind] = match self {
-            Self::Axis | Self::Trade => &[SmallTree, Bush, Palm],
-            Self::NewHomes => &[SmallTree, Bush, Palm, SmallTree],
+            Self::Axis | Self::Trade | Self::Station => &[SmallTree, Bush, Palm],
+            Self::Lowland => &[BananaPlant, Palm, Bush, BananaPlant, LargeTree],
+            Self::NewHomes | Self::Estate => &[SmallTree, Bush, Palm, SmallTree],
             Self::Homes | Self::OldHomes => &[BananaPlant, SmallTree, LargeTree, Bush, Palm],
             Self::Quiet | Self::OpenRoad => {
                 &[LargeTree, Bush, Palm, BananaPlant, SmallTree, Bush, LargeTree]
