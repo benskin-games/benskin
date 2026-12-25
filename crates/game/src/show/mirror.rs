@@ -246,20 +246,14 @@ fn is_worth_it(size: f32, distance: f32) -> bool {
     size > SMALLEST * distance
 }
 
-/// Where a thing is, how large, and which copies of it there are.
-type Thing = (
-    &'static GlobalTransform,
-    &'static Aabb,
-    Option<&'static Mirrored>,
-    Has<WaterCopy>,
-    Has<FarTown>,
-);
+/// Whether it is a copy for the water, and whether it is a part of the town seen from far.
+type Kinds = (Has<WaterCopy>, Has<FarTown>);
 
 /// Each thing in the water costs its triangles a second time, so small things stay out of it, and
 /// things that have a simple copy too. The camera that looks around sits inside the player.
 fn save_triangles(
     mut small: Query<(&GlobalTransform, &mut VisibleEntities, Has<LooksAround>), Small>,
-    things: Query<Thing>,
+    things: Query<(&GlobalTransform, &Aabb, Option<&Mirrored>, Kinds)>,
     mirror: Res<Mirror>,
 ) {
     for (camera, mut seen, looks_around) in &mut small {
