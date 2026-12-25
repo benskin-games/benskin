@@ -32,6 +32,7 @@ pub use play::games;
 pub use play::seeds;
 
 // The modules that moved keep their names here.
+pub use play::bystanders;
 pub use play::floored;
 pub use play::kick;
 pub use play::{
@@ -54,13 +55,14 @@ pub use show::{
     watering_view, weeds, yards_view,
 };
 pub(crate) use show::{
-    banks_view, bounce, dome, flora, glow, ground_look, ground_photos, horizon, ministry_look,
-    mirror, mirror_copies, open_water, patch, photos, round, shade, shore, smooth, soil_look, soup,
-    tumble, ui, vehicle_look, wall_photos, water, waves, wet,
+    banks_view, bounce, dome, flora, glow, ground_look, ground_photos, horizon, mirror,
+    mirror_copies, open_water, patch, photos, round, shade, shore, smooth, soil_look, soup, tumble,
+    ui, vehicle_look, wall_photos, water, waves, wet,
 };
 pub use show::{bike_mirrors, bike_plate, pitch_view};
 
 pub(crate) use show::lamp_post;
+pub(crate) use show::ministry_look;
 
 pub use play::turbo;
 pub use show::groves_view;

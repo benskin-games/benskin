@@ -20,8 +20,10 @@ mod kind;
 mod party;
 
 pub use bike::Bike;
+pub(crate) use down::{ASIDE, KNOCKS, TAKES, too_late};
 pub use down::{Down, graze};
 pub use kind::{Kind, Who};
+pub(crate) use party::{JUMPING, JUMPS_WITHIN};
 pub use party::{Member, Party};
 
 /// How long the first of a party faces the road before they step on it.
