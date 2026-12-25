@@ -63,11 +63,25 @@ pub enum BuildingKind {
     WaterTower,
     /// The hall of a chief, under a high roof of straw.
     ChiefHall,
+    /// The power station: a hall of engines and two towers of exhaust pipes.
+    PowerStation,
+    /// The fenced yard of transformers, where the power lines of the town start.
+    TransformerYard,
+    /// The fuel of the power station, in three round tanks.
+    FuelTanks,
+    /// A long store with a dock for trucks.
+    Warehouse,
+    /// A store with its gable on the road, and a high door that slides.
+    Depot,
+    /// Where drinks are bottled, below a giant bottle.
+    BottlingWorks,
+    /// A factory of bricks with a chimney.
+    Factory,
 }
 
 impl BuildingKind {
     /// Every kind.
-    pub const ALL: [Self; 27] = [
+    pub const ALL: [Self; 34] = [
         Self::House,
         Self::Villa,
         Self::Kitchen,
@@ -95,6 +109,13 @@ impl BuildingKind {
         Self::StationGate,
         Self::WaterTower,
         Self::ChiefHall,
+        Self::PowerStation,
+        Self::TransformerYard,
+        Self::FuelTanks,
+        Self::Warehouse,
+        Self::Depot,
+        Self::BottlingWorks,
+        Self::Factory,
     ];
 
     /// Its size along the street, across it, and its height, in metres: that of its model.
@@ -128,6 +149,13 @@ impl BuildingKind {
             Self::StationGate => (15.6, 2.9, 18.4),
             Self::WaterTower => (10.6, 10.5, 25.2),
             Self::ChiefHall => (13.0, 13.0, 15.0),
+            Self::PowerStation => (30.0, 20.4, 28.8),
+            Self::TransformerYard => (16.8, 12.4, 7.3),
+            Self::FuelTanks => (19.2, 12.4, 7.7),
+            Self::Warehouse => (24.9, 15.1, 8.3),
+            Self::Depot => (16.8, 20.8, 8.5),
+            Self::BottlingWorks => (27.2, 16.2, 16.0),
+            Self::Factory => (23.2, 15.2, 18.5),
         }
     }
 

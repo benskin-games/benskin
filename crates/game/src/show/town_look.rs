@@ -89,6 +89,12 @@ impl Look {
             (BuildingKind::TradingHouse, _) => &[(0.0, 3.8)],
             // Through the open gate, past the heap of scrap, into the hut at the back.
             (BuildingKind::Scrapyard, _) => &[(-0.9, 4.7), (-3.3, 5.3), (-3.3, 6.8)],
+            // Into the office before the hall.
+            (BuildingKind::PowerStation, _) => &[(0.0, 3.5)],
+            // Between the two wings of the high door.
+            (BuildingKind::Depot, _) => &[(0.0, 4.2)],
+            (BuildingKind::BottlingWorks, _) => &[(1.76, 5.4)],
+            (BuildingKind::Factory, _) => &[(4.63, 4.0)],
             (
                 BuildingKind::Shop
                 | BuildingKind::Callbox
@@ -106,7 +112,11 @@ impl Look {
                 | BuildingKind::MarketHall
                 | BuildingKind::StationGate
                 | BuildingKind::WaterTower
-                | BuildingKind::ChiefHall,
+                | BuildingKind::ChiefHall
+                | BuildingKind::TransformerYard
+                | BuildingKind::FuelTanks
+                // Its door is up on the dock.
+                | BuildingKind::Warehouse,
                 _,
             ) => &[],
         }

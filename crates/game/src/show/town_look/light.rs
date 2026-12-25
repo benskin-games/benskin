@@ -68,6 +68,12 @@ impl Look {
             // Its board, its open front and its roof tell a shop from a house.
             Self::Building(BuildingKind::Shop | BuildingKind::Bar, _) => [150, 18],
             Self::Building(BuildingKind::Callbox | BuildingKind::Stall, _) => [110, 16],
+            // Its two towers show from far away.
+            Self::Building(BuildingKind::PowerStation, _) => [500, 90],
+            // Without its posts and its wires, the yard is a plain slab.
+            Self::Building(BuildingKind::TransformerYard, _) => [420, 60],
+            Self::Building(BuildingKind::FuelTanks | BuildingKind::BottlingWorks, _) => [320, 60],
+            Self::Building(BuildingKind::Factory, _) => [260, 50],
             Self::Building(..) if self.is_small() => [220, 16],
             // The letters are the smallest parts, and a sign without them says nothing.
             Self::Object(ObjectKind::Sign(_)) => [340, 16],

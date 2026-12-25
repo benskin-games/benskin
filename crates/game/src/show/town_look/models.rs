@@ -143,6 +143,13 @@ fn building(kind: BuildingKind, edition: u8) -> Vec<Part> {
         (BuildingKind::StationGate, _) => vec![model("building-station-gate")],
         (BuildingKind::WaterTower, _) => vec![model("building-water-tower")],
         (BuildingKind::ChiefHall, _) => vec![model("building-chief-hall")],
+        (BuildingKind::PowerStation, _) => vec![model("building-power-station")],
+        (BuildingKind::TransformerYard, _) => vec![model("building-transformer-yard")],
+        (BuildingKind::FuelTanks, _) => vec![model("building-fuel-tanks")],
+        (BuildingKind::Warehouse, _) => vec![model("building-warehouse")],
+        (BuildingKind::Depot, _) => vec![model("building-warehouse-2")],
+        (BuildingKind::BottlingWorks, _) => vec![model("building-bottling-works")],
+        (BuildingKind::Factory, _) => vec![model("building-factory")],
         (BuildingKind::PoliceHut, _) => vec![model("building-police-hut")],
         (BuildingKind::Terrace, 0) => {
             let mut parts = vec![

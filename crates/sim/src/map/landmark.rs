@@ -4,6 +4,7 @@
 use super::{Building, BuildingKind, Lot, PASSAGE, Place, PlaceKind};
 
 /// What stands at a place.
+#[derive(Clone, Copy)]
 struct Landmark {
     kind: BuildingKind,
     /// How far from the middle of the place it is.
@@ -12,23 +13,35 @@ struct Landmark {
     towards: (f32, f32),
 }
 
-fn landmark(place: PlaceKind) -> Option<Landmark> {
+/// What stands around the power station, at the crossing of the factories. The lines start at the
+/// yard of transformers.
+const POWER_STATION: [Landmark; 4] = [
+    Landmark { kind: BuildingKind::PowerStation, beside: (-18.2, -23.0), towards: (1.0, 0.0) },
+    Landmark { kind: BuildingKind::TransformerYard, beside: (-14.2, -49.0), towards: (1.0, 0.0) },
+    Landmark { kind: BuildingKind::FuelTanks, beside: (-41.0, -14.2), towards: (0.0, 1.0) },
+    Landmark { kind: BuildingKind::BottlingWorks, beside: (16.1, 21.8), towards: (-1.0, 0.0) },
+];
+
+fn landmarks(place: PlaceKind) -> Vec<Landmark> {
     let (kind, beside, towards) = match place {
+        PlaceKind::Factories => return POWER_STATION.to_vec(),
         PlaceKind::Market => (BuildingKind::MarketHall, (26.0, -18.0), (0.0, 1.0)),
         PlaceKind::BusStation => (BuildingKind::StationGate, (-22.0, -11.5), (0.0, 1.0)),
         PlaceKind::HousingEstate => (BuildingKind::WaterTower, (16.0, 16.0), (0.0, -1.0)),
         PlaceKind::Lowland => (BuildingKind::ChiefHall, (20.0, -22.0), (-1.0, 0.0)),
         // A place without a landmark yet.
-        _ => return None,
+        _ => return Vec::new(),
     };
-    Some(Landmark { kind, beside, towards })
+    vec![Landmark { kind, beside, towards }]
 }
 
 /// Puts each landmark at its place. It takes the place of the houses there, so that all others stay
 /// where they are.
 pub(super) fn raise(places: &[Place], buildings: &mut Vec<Building>) {
-    for place in places {
-        let Some(Landmark { kind, beside, towards }) = landmark(place.kind) else { continue };
+    let all = places
+        .iter()
+        .flat_map(|place| landmarks(place.kind).into_iter().map(move |it| (place, it)));
+    for (place, Landmark { kind, beside, towards }) in all {
         let (width, depth, height) = kind.size();
         let middle = (place.at.0 + beside.0, place.at.1 + beside.1);
         let area = Lot::around(middle, (width / 2.0, depth / 2.0), (towards.1, -towards.0));
