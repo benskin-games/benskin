@@ -2,7 +2,7 @@
 //!
 //! Speeds are in metres per second.
 
-use crate::{slip, turbo};
+use crate::{map::Hill, slip, turbo};
 
 /// The fastest any bike goes without a [turbo](crate::turbo).
 pub const TOP_SPEED: f32 = 14.0;
@@ -14,6 +14,8 @@ pub const COASTING: f32 = 4.0;
 pub const RUBS: f32 = 0.5;
 /// What the pull must beat before the bike gains any speed, in metres per second squared.
 const RUBS_AWAY: f32 = RUBS * 9.81;
+/// Share of its weight on a slope that the rider wins back with a lower gear.
+const LOW_GEAR: f32 = 0.6;
 /// Share of the top speed that a bike reaches in reverse.
 const REVERSE: f32 = 0.3;
 /// The sharpest turn, in radians per second.
@@ -77,6 +79,24 @@ impl Handling {
         let [acceleration, last_acceleration] = [self.acceleration, self.last_acceleration]
             .map(|pull| RUBS_AWAY + (pull - RUBS_AWAY) * share);
         Self { acceleration, last_acceleration, ..self }
+    }
+
+    /// The same bike on a hill that climbs this much for each metre. In a lower gear it pulls harder,
+    /// so that even a tired engine starts there. Downhill, nothing changes: its weight does the work.
+    #[must_use]
+    pub fn uphill(self, steep: f32) -> Self {
+        let more = LOW_GEAR * 9.81 * steep.clamp(0.0, Hill::STEEPEST);
+        Self {
+            acceleration: self.acceleration + more,
+            last_acceleration: self.last_acceleration + more,
+            ..self
+        }
+    }
+
+    /// The same bike, for a driver whose hands are only this share as fast.
+    #[must_use]
+    pub fn with_hands(self, share: f32) -> Self {
+        Self { hands: self.hands * share, ..self }
     }
 
     /// The same bike with only this share of its braking.
@@ -233,6 +253,17 @@ mod tests {
             let gains = |bike: Handling| bike.acceleration_at(speed) - RUBS_AWAY;
             assert!((gains(weak) - 0.55 * gains(whole)).abs() < 1e-4 && gains(weak) > 0.5);
         }
+    }
+
+    #[test]
+    fn a_tired_engine_gains_speed_on_the_steepest_hill() {
+        let steep = Hill::STEEPEST;
+        for grip in [slip::DRY, 0.42] {
+            let bike = Handling::PLAYER.with_pickup(0.55).uphill(steep).on_ground(grip);
+            let left = bike.acceleration_at(0.0) - grip * RUBS_AWAY - 9.81 * steep;
+            assert!(left > 0.5, "{left} m/s² at a grip of {grip}");
+        }
+        assert_eq!(Handling::PLAYER.uphill(-steep), Handling::PLAYER);
     }
 
     #[test]

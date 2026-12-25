@@ -1,6 +1,8 @@
 //! The money of the player: cash that a thief could take, and mobile money that is safe. Their
 //! rule is in `benskin_sim::wallet`.
 
+use std::mem::take;
+
 use avian3d::prelude::*;
 use benskin_sim::{map, tariffs::Tariffs, wallet::Wallet};
 use bevy::prelude::*;
@@ -9,10 +11,13 @@ use crate::{
     bike::Bike,
     busy::Paid,
     client::{Client, RideLost},
-    ground::Shape,
+    ground::{Shape, Town},
     on_foot::OnFoot,
     parts::Damage,
     runaway::{self, ChaseOver, Prices},
+    seeds::Seeds,
+    theft::night::Night,
+    travel::{MapStage, OnEachMap},
     weather::{self, Day, DaysBefore},
 };
 
@@ -118,7 +123,7 @@ impl Plugin for PursePlugin {
     fn build(&self, app: &mut App) {
         app.init_resource::<Purse>()
             .add_message::<Evening>()
-            .add_systems(Startup, build_the_kiosk.in_set(crate::Builds::Kiosk))
+            .on_each_map(MapStage::Now, || build_the_kiosk.in_set(crate::Builds::Kiosk))
             .add_systems(
                 FixedUpdate,
                 (pay_for_a_lost_ride, take_the_fare_back, deposit, end_the_day)
@@ -128,8 +133,8 @@ impl Plugin for PursePlugin {
     }
 }
 
-fn build_the_kiosk(mut commands: Commands, shape: Res<Shape>) {
-    let Vec2 { x, y: z } = KIOSK;
+fn build_the_kiosk(mut commands: Commands, shape: Res<Shape>, town: Res<Town>) {
+    let Some((x, z)) = town.0.kiosk else { return };
     commands.spawn((
         Name::new("Kiosk"),
         Kiosk,
@@ -166,7 +171,7 @@ fn take_the_fare_back(
 
 /// A client on board waits, as in the shop. One stop makes one deposit.
 fn deposit(
-    time: Res<Time>,
+    (time, town): (Res<Time>, Res<Town>),
     prices: Res<Prices>,
     walker: Option<Single<(&Transform, &LinearVelocity), With<OnFoot>>>,
     mut purse: ResMut<Purse>,
@@ -174,7 +179,8 @@ fn deposit(
     mut stop: Local<Stop>,
     mut handed: MessageWriter<Paid>,
 ) {
-    if stop.is_served(walker.map(|walker| *walker), KIOSK, time.delta_secs()) {
+    let Some(kiosk) = town.0.kiosk else { return };
+    if stop.is_served(walker.map(|walker| *walker), kiosk.into(), time.delta_secs()) {
         let mut visit = None;
         purse.update(|wallet| visit = wallet.deposit(&prices.0));
         if let Some(visit) = visit {
@@ -186,9 +192,10 @@ fn deposit(
 }
 
 /// The bike is repaired overnight, even on credit. The next morning comes at once, with its own
-/// weather.
+/// weather. The day ends when its time is over, or when the driver [sleeps](Night), if they can.
 pub(crate) fn end_the_day(
-    prices: Res<Prices>,
+    (prices, seeds): (Res<Prices>, Res<Seeds>),
+    night: Option<ResMut<Night>>,
     mut day: ResMut<Day>,
     mut bike: Single<&mut Damage, With<Bike>>,
     mut purse: ResMut<Purse>,
@@ -196,7 +203,11 @@ pub(crate) fn end_the_day(
     mut days: ResMut<DaysBefore>,
 ) {
     let tariffs: &Tariffs = &prices.0;
-    if day.second() < tariffs.time.day {
+    let is_over = match night {
+        Some(mut night) => take(&mut night.sleeps),
+        None => day.second() >= tariffs.time.day,
+    };
+    if !is_over {
         return;
     }
     let mut fee = 0;
@@ -207,7 +218,7 @@ pub(crate) fn end_the_day(
     evening.write(Evening { fee });
     info!("the day is over, and the owner takes {fee} FCFA");
     days.0 = days.0.saturating_add(1);
-    *day = weather::morning_after(days.0, tariffs);
+    *day = weather::morning_after(days.0, &seeds, tariffs);
 }
 
 #[cfg(test)]

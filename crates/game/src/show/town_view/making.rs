@@ -1,35 +1,33 @@
 //! Turns the files of the models into meshes.
 
-use std::{
-    collections::{BTreeMap, HashMap},
-    f32::consts::FRAC_PI_2,
-};
+use std::{collections::HashMap, sync::Arc};
 
 use bevy::{
     asset::RenderAssetUsages,
-    gltf::{Gltf, GltfLoaderSettings, GltfMaterial, GltfMesh, GltfNode},
-    light::NotShadowCaster,
+    gltf::{Gltf, GltfLoaderSettings},
     prelude::*,
 };
 
 use super::{
-    FarTown, Rolling,
+    Rolling,
     built::{BuiltThing, boxed, built_things},
     copies::{Copy, light_copy, soup_of, stand_ins_of},
-    far::{Region, far_range, middle_of},
+    far::{FromAfar, NextFar, Region, join, spawn},
     mipmaps::Shrinking,
+    parts::{BEFORE, Models},
     pictures::Pictures,
 };
 use crate::{
     finish::{Finished, ROUND, TownPaint},
+    flora::{self, Leafy, PlantPaint},
     ground::{Shape, Town},
-    patch,
+    lamp_post, patch,
     quality::{self, QualityChoice},
     shade::Tree,
     smooth,
     soup::{Soup, Spare},
     town_detail::{Better, Grade, Source, copy_of},
-    town_look::{Look, Part, dress_of},
+    town_look::{Look, Part},
     work::{self, Work},
 };
 
@@ -38,7 +36,7 @@ use crate::{
 const NEARER: Spare = Spare::Edges { thin: 0.04, under: 1.5 };
 /// What the largest parts do without, 78 metres away or more: every underside, and the edges of
 /// every board.
-const FAR: Spare = Spare::Edges { thin: 0.25, under: f32::MAX };
+pub(super) const FAR: Spare = Spare::Edges { thin: 0.25, under: f32::MAX };
 /// The cloth of a parasol is higher than this, in metres.
 const CLOTH: f32 = 1.72;
 /// What stands in for a missing model.
@@ -52,11 +50,11 @@ pub(crate) struct Files(HashMap<&'static str, Handle<Gltf>>);
 #[derive(Resource)]
 pub(crate) struct Making(Option<Work<Made>>);
 
-/// The whole model and the light copy of something with a texture, and that texture.
+/// The whole model and the light copy of something with a texture, and what both look like.
 struct Textured {
     meshes: [Mesh; 2],
-    texture: Handle<Image>,
-    /// Its wheels, when it has some.
+    paint: StandardMaterial,
+    /// Its wheels and its lamps, when it has some.
     rolling: Option<Rolling<Mesh>>,
 }
 
@@ -71,8 +69,10 @@ pub(super) struct Made {
     pub(super) cloth: HashMap<Look, [Mesh; 2]>,
     /// The far looks of what people built, for each part of the map, and the middle of that part.
     pub(super) far: Vec<(Region, Mesh)>,
-    /// The textures of the looks that have one.
-    pub(super) textures: HashMap<Look, Handle<Image>>,
+    /// The far look of each thing, for the next map.
+    pub(super) from_afar: FromAfar,
+    /// The materials of the looks that have a texture.
+    pub(super) paints: HashMap<Look, StandardMaterial>,
     pub(super) rolling: HashMap<Look, Rolling<Mesh>>,
 }
 
@@ -82,10 +82,13 @@ pub(super) struct Looks {
     pub(super) meshes: HashMap<Look, [Handle<Mesh>; 3]>,
     pub(super) patches: HashMap<Look, Handle<Mesh>>,
     pub(super) paint: Handle<Finished>,
+    pub(super) leaves: Handle<Leafy>,
     /// For the plain copy of a parasol, and for the round one, which is larger.
     pub(super) cloth: HashMap<Look, [Handle<Mesh>; 2]>,
     /// Adds light to what is behind it.
     pub(super) shine: Handle<StandardMaterial>,
+    /// The glass of a lamp that is on, in the colours of its corners.
+    pub(super) lit: Handle<StandardMaterial>,
     /// The materials of the looks that have a texture.
     pub(super) textured: HashMap<Look, Handle<StandardMaterial>>,
     pub(super) rolling: HashMap<Look, Rolling<Handle<Mesh>>>,
@@ -112,19 +115,17 @@ pub(super) fn load(mut commands: Commands, assets: Res<AssetServer>) {
     let textured = Look::all().filter_map(Look::textured).flatten();
     // `mipmaps.rs` reads these pictures.
     let textured = textured.map(|name| open(name, RenderAssetUsages::default()));
-    commands.insert_resource(Files(painted.chain(textured).collect()));
+    let files = painted.chain(textured);
+    commands.insert_resource(Files(files.collect()));
 }
-
-type Models<'w> = (Res<'w, Assets<Gltf>>, Res<'w, Assets<GltfNode>>, Res<'w, Assets<GltfMesh>>);
 
 /// Once every file is there, starts to make the looks.
 pub(super) fn read(
     mut commands: Commands,
     assets: Res<AssetServer>,
     files: Res<Files>,
-    (scenes, nodes, shapes): Models,
-    (meshes, materials): (Res<Assets<Mesh>>, Res<Assets<GltfMaterial>>),
-    (images, pictures): (Res<Assets<Image>>, Res<Pictures>),
+    models_of: Models,
+    (images, mut pictures): (Res<Assets<Image>>, ResMut<Pictures>),
     (town, shape): (Res<Town>, Res<Shape>),
 ) {
     let is_settled = |file: &Handle<Gltf>| {
@@ -135,57 +136,26 @@ pub(super) fn read(
         return;
     }
     let open = |file: &Handle<Gltf>| {
-        let shape = shapes.get(scenes.get(file)?.meshes.first()?)?.primitives.first()?;
-        let texture = materials.get(shape.material.as_ref()?)?.base_color_texture.as_ref()?;
-        Some((meshes.get(&shape.mesh)?.clone(), images.get(texture)?.clone()))
+        let (mesh, material) = models_of.single(file)?;
+        Some((mesh.clone(), images.get(material.base_color_texture.as_ref()?)?.clone()))
     };
     let missing = |name: &str| {
         error!(
             "cannot load models/{name}.glb: a plain box stands in for it. Install the game again, or restore the file from git."
         );
     };
-    // The parts of a vehicle hang from one that stays at the origin. Its front is at -x in the file.
-    let turn = Quat::from_rotation_y(FRAC_PI_2);
-    let mesh_of = |node: &GltfNode| {
-        let shape = shapes.get(node.mesh.as_ref()?)?.primitives.first()?;
-        meshes.get(&shape.mesh).cloned()
-    };
-    let join = |file: &Handle<Gltf>, has: &dyn Fn(&str) -> bool| {
-        let parts = scenes.get(file)?.nodes.iter().filter_map(|node| {
-            let node = nodes.get(node).filter(|node| has(&node.name))?;
-            Some(mesh_of(node)?.transformed_by(node.transform))
-        });
-        let mut whole = parts.reduce(|mut whole, part| {
-            whole.merge(&part).ok();
-            whole
-        })?;
-        whole.asset_usage = RenderAssetUsages::default();
-        Some(whole)
-    };
-    let rolling = |file: &Handle<Gltf>| {
-        let is_wheel = |name: &str| name.starts_with("wheel");
-        let wheels = scenes.get(file)?.nodes.iter().filter_map(|node| nodes.get(node));
-        let wheels: Vec<_> = wheels.filter(|node| is_wheel(&node.name)).collect();
-        let left = wheels.iter().find(|node| node.name == "wheel_rear_left")?;
-        let mut wheel = mesh_of(left)?.rotated_by(turn);
-        wheel.asset_usage = RenderAssetUsages::default();
-        let at = wheels.iter().map(|node| turn * node.transform.translation).collect();
-        Some(Rolling { frame: join(file, &|name| !is_wheel(name))?.rotated_by(turn), wheel, at })
-    };
-    let texture_of = |file: &Handle<Gltf>| {
-        let shape = shapes.get(scenes.get(file)?.meshes.first()?)?.primitives.first()?;
-        materials.get(shape.material.as_ref()?)?.base_color_texture.clone()
-    };
     let mut textured = HashMap::new();
     for look in Look::all() {
         let Some([whole, light]) = look.textured() else { continue };
-        let (file, all) = (&files.0[whole], |_: &str| true);
-        let open = |file| Some(join(file, &all)?.transformed_by(look.turned()));
-        let opened = open(file).zip(open(&files.0[light]));
-        if let Some((meshes, texture)) = opened.zip(pictures.of(look).or_else(|| texture_of(file)))
-        {
-            let rolling = rolling(file);
-            textured.insert(look, Textured { meshes: meshes.into(), texture, rolling });
+        let file = &files.0[whole];
+        let all = |file| Some(models_of.join(file, |_| true)?.transformed_by(look.turned()));
+        let opened = all(file).zip(all(&files.0[light]));
+        let paint = models_of
+            .paint_of(file)
+            .or_else(|| Some(pictures.paint(models_of.named(file)?, &images)));
+        if let Some((meshes, paint)) = opened.zip(paint) {
+            let rolling = models_of.rolling(file, BEFORE[0]);
+            textured.insert(look, Textured { meshes: meshes.into(), paint, rolling });
         } else {
             missing(whole);
         }
@@ -205,7 +175,7 @@ pub(super) fn read(
         };
         if let Some(light) = light_copy(name) {
             // It has no texture of its own.
-            if let Some(copy) = join(&files.0[light], &|_| true) {
+            if let Some(copy) = models_of.join(&files.0[light], |_| true) {
                 models.insert(light, (copy, image.clone()));
             } else {
                 missing(light);
@@ -229,36 +199,39 @@ fn make_looks(
         .filter_map(|(&name, (mesh, image))| Some((name, Soup::read(mesh, |at| texel(image, at))?)))
         .collect();
     let make = |&look: &Look| {
-        let finished = |copy| soup_of(look, &models, copy).finished(look.is_plant());
+        let finished = |copy| soup_of(look, &models, copy).finished();
         let whole = finished(Copy::Light);
+        let full = super::copies::has_more(look).then(|| soup_of(look, &models, Copy::Whole));
         // A bridge hangs over the water, and its patch would lie on its road.
         let patch = if matches!(look, Look::Bridge(_)) { None } else { whole.patch() };
-        let has_more = |part| matches!(part, Part::Model(name, _) if light_copy(name).is_some() || dress_of(name).is_some());
-        let has_more = look.parts().into_iter().any(has_more);
-        let full = has_more.then(|| soup_of(look, &models, Copy::Whole));
         let [most, most_far] = look.most_from_afar();
-        let (spare, spare_far) =
-            if look.is_plant() { (Spare::Small, Spare::Curves) } else { (NEARER, FAR) };
         let mut far = boxed(&look.frame(), whole.color());
         if look.textured().is_some() {
             // Until its textured meshes take the place of the first two, or when they are missing.
-            let far = far.simpler(most_far, spare_far);
+            let far = far.simpler_inside(most_far, FAR);
             return (look, [far.clone(), far.clone(), far], patch, None);
         }
         let middle = if let Some(stand_ins) = stand_ins_of(look) {
             let left = most.saturating_sub(stand_ins.len());
-            let mut middle = finished(Copy::WithoutStandIns).simpler(left, spare);
+            let mut middle = finished(Copy::WithoutStandIns).simpler(left, NEARER);
             middle.add(&stand_ins, Transform::IDENTITY);
             middle
+        } else if lamp_post::is_one(look) {
+            // Fewer sides, and nothing left out: without its arm, the head would float.
+            finished(Copy::WithoutStandIns)
         } else {
-            whole.simpler(most, spare)
+            whole.simpler(most, NEARER)
         };
         if far.len() == 0 {
-            far = whole.simpler(most_far, spare_far);
+            far = whole.simpler_inside(most_far, FAR);
         }
         (look, [whole, middle, far], patch, full)
     };
-    let all: Vec<Look> = Look::all().collect();
+    let (plants, all): (Vec<Look>, Vec<Look>) = Look::all().partition(|it| it.is_plant());
+    let grown = work::on_all_cores(&plants, |&look| {
+        let far = [flora::Detail::Some, flora::Detail::Far].map(|it| flora::mesh(look, it));
+        (look, far, flora::patch(look))
+    });
     let mut patches = HashMap::new();
     let mut soups: HashMap<Look, [Soup; 3]> = HashMap::new();
     let mut full_ones = HashMap::new();
@@ -267,33 +240,27 @@ fn make_looks(
         full_ones.extend(full.map(|full| (look, full)));
         soups.insert(look, details);
     }
-    let mut regions: BTreeMap<Region, Soup> = BTreeMap::new();
-    for BuiltThing { look, place, region, coat } in built {
-        if let Some([_, _, far]) = soups.get(look)
-            && look.shows_from_afar()
-        {
-            let place = place.with_translation(place.translation - middle_of(*region));
-            let painted = coat.map(|coat| {
-                let mut boxes = look.frame();
-                coat.paint(&mut boxes);
-                boxed(&boxes, PLAIN.to_linear().to_f32_array())
-                    .simpler(look.most_from_afar()[1], FAR)
-            });
-            regions.entry(*region).or_default().add(painted.as_ref().unwrap_or(far), place);
-        }
-    }
+    let from_afar = soups.iter().filter(|(look, _)| look.shows_from_afar());
+    let from_afar = from_afar.map(|(&look, [_, _, far])| (look, far.clone())).collect();
+    let far = join(built, &from_afar);
     let cloth = Look::all().filter_map(|look| {
         let (bulb, Part::Model(name, place)) = look.lit_cloth()? else { return None };
         let mut parasol = Soup::default();
         parasol.add(models.get(name)?, place);
         // A copy gets round where the finish lets the light flow over it.
-        let round = copy_of(&parasol.finished(look.is_plant()), Grade::Round);
+        let round = copy_of(&parasol.finished(), Grade::Round);
         Some((look, [parasol, round].map(|copy| copy.shining(bulb, CLOTH))))
     });
     let mut looks: HashMap<_, _> =
         soups.iter().map(|(&look, details)| (look, details.each_ref().map(Soup::mesh))).collect();
-    let (mut textures, mut wheels) = (HashMap::new(), HashMap::new());
-    for (look, Textured { meshes: [mut near, mut light], texture, rolling }) in textured {
+    let mut plain = Vec::new();
+    for (look, [some, far], patch) in grown {
+        plain.push((look, Source::Grown));
+        patches.extend(patch.map(|patch| (look, patch)));
+        looks.insert(look, [some.clone(), some, far]);
+    }
+    let (mut paints, mut wheels) = (HashMap::new(), HashMap::new());
+    for (look, Textured { meshes: [mut near, mut light], paint, rolling }) in textured {
         if let Ok(triangles) = near.triangles() {
             let tree = Tree::new(triangles.map(|it| it.vertices).collect());
             patches.extend(patch::patch_under(&tree).map(|patch| (look, patch)));
@@ -302,7 +269,7 @@ fn make_looks(
         smooth::round_off(&mut light, ROUND);
         if let Some([whole, middle, _]) = looks.get_mut(&look) {
             (*whole, *middle) = (near, light);
-            textures.insert(look, texture);
+            paints.insert(look, paint);
             wheels.extend(rolling.map(|mut it| {
                 smooth::round_off(&mut it.frame, ROUND);
                 smooth::round_off(&mut it.wheel, ROUND);
@@ -310,7 +277,6 @@ fn make_looks(
             }));
         }
     }
-    let far = regions.iter().map(|(&region, soup)| (region, soup.mesh())).collect();
     // Better copies come from the parts of a look. A textured one has none.
     let whole = soups.into_iter().filter(|(look, _)| look.textured().is_none());
     let whole = whole
@@ -318,8 +284,11 @@ fn make_looks(
             let full = full_ones.remove(&look).map(Source::Raw);
             (look, full.unwrap_or(Source::Finished(whole)))
         })
-        .collect();
-    Made { looks, whole, patches, cloth: cloth.collect(), far, textures, rolling: wheels }
+        .collect::<Vec<_>>();
+    // Plants first: they are quick to make, and stand everywhere.
+    let whole = plain.into_iter().chain(whole).collect();
+    let (cloth, from_afar) = (cloth.collect(), Arc::new(from_afar));
+    Made { looks, whole, patches, cloth, far, from_afar, paints, rolling: wheels }
 }
 
 /// The colour of the texture there, linear.
@@ -336,55 +305,37 @@ pub(super) fn make(
     mut meshes: ResMut<Assets<Mesh>>,
     mut materials: ResMut<Assets<StandardMaterial>>,
     mut shrinking: ResMut<Shrinking>,
-    paint: Res<TownPaint>,
+    (paint, leaves): (Res<TownPaint>, Res<PlantPaint>),
     choice: Option<Res<QualityChoice>>,
 ) {
     if !making.0.as_ref().is_some_and(Work::is_ready) {
         return;
     }
     let Some(work) = making.0.take() else { return };
-    let Made { looks, whole, patches, cloth, far, textures, rolling } = work.finish();
+    let Made { looks, whole, patches, cloth, far, from_afar, paints, rolling } = work.finish();
     let paint = paint.0.clone();
-    let level = quality::now(choice);
-    for (region, mesh) in far {
-        let far = FarTown(region);
-        commands.spawn((
-            Name::new("Far town"),
-            far_range(&far, level),
-            far,
-            Transform::from_translation(middle_of(region)),
-            Mesh3d(meshes.add(mesh)),
-            MeshMaterial3d(paint.clone()),
-            // Shadows only reach things that show a nearer look.
-            NotShadowCaster,
-        ));
-    }
+    spawn(&mut commands, &mut meshes, (far, &paint), quality::now(choice));
+    commands.insert_resource(NextFar::new(from_afar));
     let looks = looks.into_iter();
     // Looks that wear the same picture share one material.
     let mut papers: HashMap<Handle<Image>, Handle<StandardMaterial>> = HashMap::new();
-    let textured: HashMap<_, _> = textures
-        .into_iter()
-        .map(|(look, texture)| {
-            let paper = papers.entry(texture).or_insert_with_key(|texture| {
-                shrinking.add(texture.clone());
-                materials.add(StandardMaterial {
-                    base_color_texture: Some(texture.clone()),
-                    perceptual_roughness: 1.0,
-                    ..default()
-                })
-            });
-            (look, paper.clone())
-        })
-        .collect();
-    let rolling = rolling.into_iter().map(|(look, Rolling { frame, wheel, at })| {
-        (look, Rolling { frame: meshes.add(frame), wheel: meshes.add(wheel), at })
-    });
+    let mut textured = HashMap::new();
+    for (look, paint) in paints {
+        let Some(picture) = paint.base_color_texture.clone() else { continue };
+        let paper = papers.entry(picture).or_insert_with_key(|picture| {
+            shrinking.add(picture.clone());
+            materials.add(paint)
+        });
+        textured.insert(look, paper.clone());
+    }
+    let rolling = rolling.into_iter().map(|(look, it)| (look, it.kept(|part| meshes.add(part))));
     commands.insert_resource(Looks {
         rolling: rolling.collect(),
         textured,
         meshes: looks.map(|(look, details)| (look, details.map(|it| meshes.add(it)))).collect(),
         patches: patches.into_iter().map(|(look, mesh)| (look, meshes.add(mesh))).collect(),
         paint,
+        leaves: leaves.0.clone(),
         cloth: cloth
             .into_iter()
             .map(|(look, copies)| (look, copies.map(|it| meshes.add(it))))
@@ -394,6 +345,7 @@ pub(super) fn make(
             unlit: true,
             ..default()
         }),
+        lit: materials.add(StandardMaterial { unlit: true, ..default() }),
     });
     commands.insert_resource(Better::new(whole));
     commands.remove_resource::<Making>();

@@ -38,7 +38,7 @@ pub(super) type Paint = [u8; 3];
 // Mixes of the colours in the palette with `charcoal`: dark ones, so that the roads and the signs
 // stand out, and the map never dazzles at night.
 /// `foliage`: bush, where nobody rides.
-const BUSH: Paint = [0x22, 0x2a, 0x20];
+pub(super) const BUSH: Paint = [0x22, 0x2a, 0x20];
 /// `charcoal`, a little lighter.
 const GROUND: Paint = [0x33, 0x2f, 0x2c];
 /// `laterite_dust`.

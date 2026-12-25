@@ -12,15 +12,21 @@ The [level](quality.md) decides which details show.
 | Detail | Shows on | Models |
 |---|---|---|
 | Soft light over round shapes, and sharp edges on boxes | Every level | All |
-| Shade in corners, under roofs and at the foot of walls | Every level. Finer from Medium up | Buildings, stalls, trees, poles |
+| Shade in corners, under roofs and at the foot of walls | Every level. Finer from Medium up | Buildings, stalls, poles |
 | A dark patch on the ground under it | Every level | All that stand on the street |
-| Relief: rust on sheets, grain in wood, joints between bricks, blocks and tiles, stains and lost plaster on walls, and leaves | Medium and up | Buildings, stalls, trees, poles |
+| Relief: rust on sheets, grain in wood, joints between bricks, blocks and tiles, stains and lost plaster on walls | Medium and up | Buildings, stalls, poles |
 | Glass that shows the sky or the street | Every level | Buildings |
 | Houses up close: see below | Medium and up | Buildings |
 | Rounder shapes: more triangles, on round parts only | Strong and up | All |
 
 The resource `ModelDetail` turns the relief and the rounder shapes on or off, whatever the level. The game draws the
 relief with numbers. Only the houses also use photos: see [Photos of real walls](#photos-of-real-walls).
+
+## From far
+
+The simple copy of a building is always drawn, also behind the full one. `soup/inner.rs` moves its
+sides up to 2 cm inside, because two faces at the same place flicker. A round part becomes a box, which
+goes in up to 4 cm. The choice of what shows from far comes first, so moving a part never drops one.
 
 ## Houses up close
 
@@ -44,6 +50,20 @@ From Strong up, `Soup::softer` also turns the sharp edges of each box into curve
 `dress_of` in `town_look/dress.rs` says what each house gets: the kind of glass, bars, a curtain, a
 meter, pipes, coolers, a dish. A house that it does not name gets only the detail of its roof.
 
+## Street lamps
+
+The game makes the street lamps itself, whole and broken, in `lamp_post.rs`. They have no file, so each
+level gets the number of sides that it has room for.
+
+| Copy | Shows | Triangles, at most |
+|---|---|---|
+| With bolts, door and collar | From Medium up, near the player | 1,500 before the rounder shapes |
+| Light | On the two lowest levels, near the player | 300 |
+| Far | On every level, from some way off | 170 |
+
+The glass is a mesh of its own, so that it can shine. Its middle is `GLASS` in `lamp_post.rs`, and
+`lamps.rs` starts the light there.
+
 ## Photos of real walls
 
 The colours are those of the model. The photo gives the grain: the light, the height and the lean of
@@ -66,13 +86,65 @@ levels load none.
 | Rule | Why |
 |---|---|
 | Neighbours share the place of their corners | The game finds round shapes there. A gap stays a sharp edge |
-| No side of a round part turns more than 50 degrees from the next one | A sharper turn stays an edge. Crowns of trees may turn further |
+| No side of a round part turns more than 50 degrees from the next one | A sharper turn stays an edge |
 | A part with smooth normals in its file keeps them | The file may round what turns further, such as a fruit |
 | Each part of a building is a closed shape of its own | The game finds out what each part is made of |
-| Sheets are grey, or grey with some blue. Boards are brown and narrower than 60 cm. Leaves are green. Bricks and tiles are the red of burnt earth. Glass is the blue grey of `#7796a8` | The colour picks the relief |
+| Sheets are grey, or grey with some blue. Boards are brown and narrower than 60 cm. Narrow green parts are leaves. Bricks and tiles are the red of burnt earth. Glass is the blue grey of `#7796a8` | The colour picks the relief |
 | A sheet whose file has ribs gets rust, but no second set of ribs | The game counts its narrow sides |
 | A window or a door is one box, not more than 15 cm thick, that stands out of the wall | The game finds it by its size |
 | No light and no shade in the texture | The game adds both, and they move with the sun |
+
+## Plants
+
+No file holds a plant. The game grows each tree, palm, bush and garden plant when it starts, from a
+few numbers. The code is in `flora.rs` and `crates/game/src/show/flora`.
+
+| Part | Where | What it holds |
+|---|---|---|
+| The picture of the leaves | `sheet.rs`, `leaves.rs`, `bark.rs` | One picture with 23 parts: twigs, whole leaves, grass and bark. 2048 pixels wide on a computer, 1024 elsewhere |
+| Trees and bushes with a crown | `trees.rs`, `crown.rs` | The trunk, the clouds of twigs, their thickness and their colour |
+| Palms and plants with long leaves | `palms.rs` | The number of leaves, their length, and how they bend |
+| The material | `leafy.rs`, `leafy.wesl` | One for all plants and for the grass. It moves them in the wind |
+
+Each plant grows in four steps of detail. A light level never shows the first two.
+
+| Detail | Shows |
+|---|---|
+| `Best` | Up close, from the Strong level up |
+| `Good` | Up close, on the Medium level |
+| `Some` | From some way off, and up close on the light levels |
+| `Far` | From far |
+
+To add a plant, write how it grows and name it in `way_to_grow`. A test checks its size, that it
+stands on the ground, and its triangles at each step.
+
+`weeds.rs` puts the tufts of grass, the weeds and the flowers beside the roads. They use the same
+picture and the same material. From the Medium level up, a second layer of thick short grass stands
+around the camera. It reaches 16 m on Medium, 25 m on Strong and 33 m on Full.
+
+`groves_view.rs` draws [the groves](map.md#groves). Each draw costs a phone more than the triangles in
+it. So all trees around the camera are one mesh on a phone, and up to nine on a computer. When the
+camera has moved 14 metres, another thread makes the next ones. `flora/copse.rs` copies the same
+plants into them, and a tree far away is only a few flat pictures.
+
+| Level | Trees reach | Bushes reach | High grass reaches | Triangles in view, most |
+|---|---|---|---|---|
+| Least | 150 m | 40 m | 45 m | 17,000 |
+| Light | 175 m | 45 m | 55 m | 22,000 |
+| Medium | 320 m | 90 m | 110 m | 75,000 |
+| Strong | 450 m | 180 m | 180 m | 240,000 |
+| Full | 800 m | 280 m | 280 m | 600,000 |
+
+Where more grows than that, the game shortens all three distances until it fits. A test keeps them above
+70 percent.
+
+A lawn is grass that gardeners look after, as around the ministries: `Verge::tended`. Its blades are
+12 to 27 cm high, always green, and differ in shade, so that it has volume.
+
+`room.rs` keeps plants out of other things. A tree turns, or stays smaller, where a branch would go
+through a wall. Grass leaves out the ground of buildings, vehicles and other solid things.
+`view/seen_ground.rs` gives the height of the ground that the camera sees. Use it for anything that
+stands on the ground beside a road.
 
 ## How things stand
 
@@ -88,6 +160,23 @@ Nothing sinks into the ground, hangs in the air or goes through something else. 
 
 The test allows 10 cm between a foot and the ground, because the ground has bumps that a table cannot
 follow. Plants are free: roots go into the earth, and leaves reach over fences.
+
+## What is solid
+
+A rider stops at what the player sees, and at nothing else. Whoever sees a way into a yard, under a
+roof or between two pillars can take it, on the bike and on foot.
+
+`crates/game/src/town/solids/plans.rs` lists the walls, posts, floors and things of each building. The
+numbers are metres in the model. A building without a plan is one solid box. Two tests of the town
+compare each plan with its model:
+
+| Test | It fails when |
+|---|---|
+| Nothing stops a rider in the air | A rider stops more than 60 cm from anything they see |
+| Nobody rides through things | Something they see is more than 35 cm from anything solid |
+
+Tables and goods of traders have no plan: a bike breaks them. The edge of a floor is a gentle slope,
+because a steep one stops a slow bike.
 
 ## The test scene
 

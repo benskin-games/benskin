@@ -14,7 +14,8 @@ This page says how the large town is divided, so that several people can build a
 | Time lost on the way around a police check | 32 to 48 seconds on average | `spots/tests.rs` |
 | Crossings, bends and ends of streets | About 500, or the start of the game gets slow | Nothing yet |
 
-The map is full: a new place takes the room of another one, or goes to another town.
+The map is full, from one side to the other: a new place takes the room of another one, or goes to
+another town.
 
 ## Who builds what
 
@@ -27,11 +28,18 @@ streets that are there now are the least that a quarter needs to join the town.
 | University | `campus.rs` | `x` -510 to -190, `z` -960 to -680 | Lecture halls, lawns, students in a hurry |
 | Ministries | `ministries.rs` | `x` 90 to 550, `z` -620 to -200 | Large buildings, an avenue with a roundabout, guards |
 | Factories | `industry.rs` | `x` 190 to 610, `z` -980 to -680 | Warehouses, a brewery, trucks, the power station |
-| Stadium | `stadium.rs` | `x` 350 to 730, `z` 200 to 560 | The stadium, bars, a small market |
+| Stadium | `stadium.rs`, and `arena.rs` for the stadium itself | `x` 350 to 730, `z` 200 to 560 | The stadium, bars, a small market |
 | Plantations | `plantation.rs` | `x` -450 to -190, `z` 200 to 400 | Bananas, cocoa, the cattle market |
 | Fishermen | `fishers.rs` | `x` 350 to 730, `z` 560 to 800 | A village, boats, the beach |
+| Hospital | `hospital.rs` | `x` 790 to 1190, `z` -340 to 0 | A large hospital, schools, people in a hurry |
+| Mosque | `mosque.rs` | `x` 790 to 1190, `z` 0 to 380 | Tailors, grilled meat, narrow lanes |
+| Port | `port.rs` | `x` 790 to 1190, `z` 380 to 760 | Containers, trucks, customs, a bit of beach |
+| Quarry | `quarry.rs` | `x` 970 to 1190, `z` -680 to -340 | A hill that people cut away, dust |
+| Scrapyards | `scrapyards.rs` | `x` 790 to 1130, `z` -980 to -860 | Wrecks, mechanics, cheap parts |
 
 `trunk.rs` holds the large roads between them. Nobody changes it alone: every quarter depends on it.
+`shortcuts.rs` holds four dark lanes in a bad state between quarters. Two leave the track in the west, for
+the old quarter and for the hill. The others go behind the market and into the back of the bus station.
 
 ## Rules for a quarter
 
@@ -41,8 +49,22 @@ streets that are there now are the least that a quarter needs to join the town.
   road of a client takes the good one, so a driver who knows the lane earns more.
 - Every place needs two ways to it. A cable or a crash may close one.
 - Give the quarter one landmark that shows from far away: a line in `map/landmark.rs`.
+- To put a building at one spot, or plants in rows, write a list of `Standing` or of `Field` in the file
+  of the quarter. Then name the list in `standing()` or `plants()` of `layout/quarters.rs`. The front of
+  each building looks at a street less than 20 m away. Plants without room do not grow.
 - Buildings that no quarter has yet need a `BuildingKind`. Send the model first, in its own pull
   request, so that the quarters only meet for a short time.
+
+## Rules for every town and zone
+
+- Take the mood of real places, never a copy of one. No monument or building repeats a real one, and
+  none carries a real name or sign.
+- Houses of a town stand close together along its streets. Leave a gap only for a yard, a passage, a
+  field or a view that you want. The roads in the open country and the forest village stay loose.
+- Fill every other gap between two buildings with a stall, a callbox or a shop, and the rest with
+  tall grass. Short grass counts as empty. Only the lawns of the ministries stay short.
+- Fill the streets: people who walk, sell and wait, and vehicles that drive and park. The budgets in
+  [Limits](#limits) still hold, so put the crowd where the player rides most.
 
 ## Large power lines
 
@@ -72,14 +94,90 @@ No map can grow over 2,000 metres, because one picture covers its ground, and so
 larger one. So each town is a map of its own. The road to the others leaves at the toll, at 1160,
 -1010. An old earth road also leads there.
 
-| Map | What it is | About how long |
-|---|---|---|
-| Large town | This page | Up to 7 minutes from end to end |
-| First road | Hills, coffee, villages beside the road, trucks | 4 km of bends |
-| Mountain town, Nkongsamba | Cooler and greener, below a mountain, with a railway station | 1 km wide |
-| Second road | High grassland, fog in the morning | 4 km of bends |
-| Market town, Mbouda | A large weekly market, with cattle | 1 km wide |
-| Forest village | Groups of houses a short walk apart, in thick forest. Its paths are 1 m wide at most, with grass on both sides, so only bikes and people get through | Its own road leaves the first road |
+| Map | Its file in `crates/sim/src/layout/regions/` | What it is | About how large |
+|---|---|---|---|
+| Large town | None: `layout.rs`, `outskirts.rs` and `quarters/` | This page | Up to 7 minutes from end to end |
+| First road | `first_road.rs` | Hills, coffee, villages beside the road, trucks | 4 km of bends |
+| Mountain town, Nkongsamba | `mountain_town.rs` | Cooler and greener, below a mountain, with a railway station | 1 km wide |
+| Second road | `second_road.rs` | High grassland, fog in the morning | 4 km of bends |
+| Market town, Mbouda | `market_town.rs` | A large weekly market, with cattle | 1 km wide |
+| Forest village | None yet | Groups of houses a short walk apart, in thick forest. Its paths are 1 m wide at most, with grass on both sides, so only bikes and people get through | Its own road leaves the first road |
 
-None of the others exists yet. The first step is to let the game change from one map to another
-at the toll. Each map then has its own file.
+The two roads and the two towns are there with the least that a rider needs to go through them. Only the builder of a
+map edits its file.
+
+### Nkongsamba
+
+The real town lies in a basin between volcanoes, on black earth. The railway from the coast ended
+there from 1911 to 1991. These parts of it are on the map:
+
+| Part | Where | What is there |
+|---|---|---|
+| Crossroads of Lele | 0, 20 | The painted cone of Lele on its corner. The main street leads towards the mountain. The stand for the parades is at 62, 35 |
+| Central market | -80, 150 | The gate tower and the hall of 1969, on the street of the traders |
+| Station | `x` -490 to -190, `z` 0 to 480 | The station of 1911 at -300, 364, a store for coffee on each side, and two old wagons on the last rails |
+| Plateau of Poola | A hill of 12 m around -317, -206 | The town hall at -315, -208, houses of the old administration, gardens |
+| Mission | A hill of 9 m around 361, -302 | Gardens and quiet streets. The cathedral has no model yet: we found no photo of it |
+| Quarters with numbers | `x` 190 to 510, `z` 60 to 480 | Planned streets that nobody finished |
+| Low ground | `x` -190 to 190, `z` 300 to 480 | Crooked lanes on wet clay |
+
+`STANDING` in `mountain_town.rs` places these buildings. Photos of the real town inspired their models, but no
+place has to be a copy.
+
+### The first road
+
+It climbs from the warm low ground to the mountains, like the real road from the coast. In
+`first_road.rs`, a `Village` is a group of houses with its own lanes. The ground is wider around each hill,
+because it is level again before the edge of the map.
+
+| Part | Where | What is there |
+|---|---|---|
+| First village | -470, 770 | Traders on both sides of the road, on black earth |
+| First pass | 210, 740 | A hill of 9 m, with nobody on it |
+| Second village | 690, 560 | The largest one, where the road turns back |
+| Third village | -430, 30 | The last one before the mountains |
+| Second pass | 270, -340 | A hill of 9 m, and Nkongsamba behind it |
+
+### How two maps join
+
+`crates/sim/src/region.rs` holds the rule. A `Region` is one map, and `Map::of` lays it. `Map::first`
+is the large town.
+
+A `Gate` is the end of a road, with the map behind it. A rider who comes closer than 5 metres to it
+leaves. They come in at the gate of the other map that leads back, 25 metres inside and looking into
+the map.
+
+`crates/game/src/play/travel.rs` changes the map while the picture is dark. Everything with a
+`Transform` leaves with the old map, unless it has the component `Stays`. Then the systems that build a
+map run again. So add such a system with `on_each_map`, and never only to `Startup`. A gate does not
+take a player who has a client on the bike, runs after someone, or stands at a police check.
+
+A saved game goes on in the town where the bike slept. The driver's room, where the bike is safe for
+free, is in the large town only.
+
+To look at a map, start the game on it with its key: `BENSKIN_MAP=mountain-town just play`.
+
+### Rules for a map
+
+The tests of `region.rs` check each of these for every map:
+
+- Each gate stands at the end of a street, and the other map has a gate that leads back. You may move
+  a gate, but the map behind it stays the same.
+- A road starts with the gates of its two towns, 3.5 to 4.6 km from each other. A smaller way may leave
+  it through another gate.
+- Every street hangs together with the others and has ground under it. No two areas of the ground
+  overlap. `ground_beside` finds the ground beside bends for you.
+- The borders of the ground lie at a multiple of 20 along `z`, and at 10 past one along `x`.
+- The map stays under 2,000 metres on each side.
+- A town has a kiosk, a workshop, a market and one main street, at `x` = 0 along `z`. The other riders
+  and those who cross look for it there. A road has no main street, so nobody else rides on it yet.
+- The kiosk stands 16 metres east of a street along `z`, and the workshop 16 metres west of one.
+- A map may have `hills`. None is steeper than a tired engine climbs.
+- A village promises none of these: no main street, no counter, no car and no police check.
+
+To add a map, add a value to `Region` with its key, name and kind, a file in `layout/regions/`, and a
+gate on each side.
+
+A place works as in a quarter of the large town. A building at one spot goes into `STANDING` of the
+file of the map, and plants in rows into `FIELDS`. A `Market` brings its round hall in the large town
+only.

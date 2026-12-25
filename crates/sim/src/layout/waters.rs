@@ -61,7 +61,7 @@ const NARROW: [Point; 15] = [
     (700.0, 760.0),
 ];
 /// The coast, from the west to the east. It goes on past both sides of the map.
-const SHORE: [Point; 13] = [
+const SHORE: [Point; 16] = [
     (-1500.0, 760.0),
     (-820.0, 728.0),
     (-620.0, 718.0),
@@ -74,6 +74,9 @@ const SHORE: [Point; 13] = [
     (420.0, 746.0),
     (520.0, 752.0),
     (640.0, 744.0),
+    (780.0, 738.0),
+    (960.0, 726.0),
+    (1190.0, 736.0),
     (2000.0, 770.0),
 ];
 /// Where the road from the market to the lowland crosses the large river: a bridge of stone from
@@ -82,7 +85,7 @@ const PAVED: [Point; 1] = [(-402.0, 425.0)];
 
 /// The ground that the rivers and the beach need beside the quarters and the roads. No two areas of
 /// the map overlap.
-pub(super) const OPEN: [Area; 14] = [
+pub(super) const OPEN: [Area; 17] = [
     // Along the large river, between the track in the bush and the quarters.
     Area { low: (-550.0, -960.0), high: (-510.0, -780.0) },
     Area { low: (-550.0, -720.0), high: (-510.0, -680.0) },
@@ -102,17 +105,17 @@ pub(super) const OPEN: [Area; 14] = [
     Area { low: (-450.0, 460.0), high: (-190.0, 760.0) },
     Area { low: (-190.0, 620.0), high: (190.0, 760.0) },
     Area { low: (190.0, 460.0), high: (350.0, 760.0) },
-];
-/// The same beside the ministries.
-pub(super) const BESIDE_THE_MINISTRIES: [Area; 2] = [
+    // Between the village of the fishers and the port.
+    Area { low: (730.0, 500.0), high: (790.0, 760.0) },
+    // The narrow river again, beside the ministries.
     Area { low: (550.0, -340.0), high: (730.0, -180.0) },
     Area { low: (510.0, -200.0), high: (550.0, -180.0) },
 ];
 /// The beach: sand up to here.
-pub(super) const BEACH: Area = Area { low: (-770.0, 690.0), high: (730.0, 800.0) };
+pub(crate) const BEACH: Area = Area { low: (-770.0, 690.0), high: (1190.0, 800.0) };
 
 /// The rivers, the sea, and a bridge for each of these streets that crosses a river.
-pub(super) fn waters(streets: &[Street]) -> Waters {
+pub(crate) fn waters(streets: &[Street]) -> Waters {
     let rivers = vec![
         River::through(&LARGE, 5.0, 3.2, 3.2),
         River::through(&BROOK, 1.0, 0.35, 3.7),

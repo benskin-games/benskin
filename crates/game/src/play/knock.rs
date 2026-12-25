@@ -70,6 +70,12 @@ impl Knocked {
         self.shock.falls() && self.moment().lies()
     }
 
+    /// Whether the hit throws people off the bike at this moment.
+    #[must_use]
+    pub fn throws(&self) -> bool {
+        self.shock.falls() && self.moment() == Moment::Gives
+    }
+
     /// Whether the obstacle stood ahead of a bike that points this way.
     #[must_use]
     pub fn is_from_ahead(&self, ahead: Vec3) -> bool {
@@ -107,7 +113,7 @@ type OnTheWay = (With<OtherRider>, Without<Bike>, Without<Knocked>);
 /// The worst of what the bike hits at one moment knocks it. Benches, and animals that jump aside,
 /// have their own rules. The bike rides over a bump. Two bikes that only touch wobble, in
 /// [`riders`](crate::riders): a hard hit throws both riders off.
-fn hit(
+pub(crate) fn hit(
     mut commands: Commands,
     bike: Option<Single<(Entity, &Transform, &Driven), Rides>>,
     others: Query<(&Transform, &Driven), OnTheWay>,

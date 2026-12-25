@@ -47,14 +47,26 @@ pub(crate) fn on_its_tyres(
 pub(crate) fn low(area: &Lot, towards: (f32, f32), shape: &Shape) -> Transform {
     let middle = Vec2::from(area.middle());
     let turn = facing(towards).inverse();
-    // Its corners, and the middles of its sides.
+    // Its corners, and three places between them on each side.
     let corners = area.corners().map(|corner| {
         let from_the_middle = Vec2::from(corner) - middle;
         (turn * Vec3::new(from_the_middle.x, 0.0, from_the_middle.y)).xz()
     });
-    let sides = [0, 1, 2, 3].map(|at| corners[at].midpoint(corners[(at + 1) % 4]));
-    let feet: Vec<Vec2> = corners.into_iter().chain(sides).collect();
-    leaning(area.middle(), towards, &feet, |at| shape.0.height(at.0, at.1))
+    let feet: Vec<Vec2> = [0.0, 0.25, 0.5, 0.75]
+        .into_iter()
+        .flat_map(|part| [0, 1, 2, 3].map(|at| corners[at].lerp(corners[(at + 1) % 4], part)))
+        .collect();
+    let mut place = leaning(area.middle(), towards, &feet, |at| shape.0.height(at.0, at.1));
+    // On a rough lane, a long table cannot touch the ground everywhere. No foot hangs further over it
+    // than another one is in it.
+    let gaps = feet.iter().map(|foot| {
+        let foot = place * Vec3::new(foot.x, 0.0, foot.y);
+        foot.y - shape.0.height(foot.x, foot.z)
+    });
+    let (lowest, highest) =
+        gaps.fold((f32::MAX, f32::MIN), |(low, high), gap| (low.min(gap), high.max(gap)));
+    place.translation.y -= f32::midpoint(lowest, highest);
+    place
 }
 
 /// Where something stands that people keep beside their house, or where their boat lies.
@@ -72,8 +84,12 @@ pub(crate) fn object(it: &Object, shape: &Shape) -> Transform {
         let feet = feet.map(|side| half * Vec2::from(side));
         return leaning(it.at, it.towards, &feet, |at| shape.0.height(at.0, at.1));
     }
-    let (x, z) = it.at;
-    Transform::from_xyz(x, shape.0.height(x, z), z).with_rotation(facing(it.towards))
+    upright(it.at, it.towards, shape)
+}
+
+/// Where something thin stands that never leans, such as a pole.
+pub(crate) fn upright((x, z): (f32, f32), towards: (f32, f32), shape: &Shape) -> Transform {
+    Transform::from_xyz(x, shape.0.height(x, z), z).with_rotation(facing(towards))
 }
 
 /// Half the width and half the depth of the ground under something that nobody dug in. It leans with

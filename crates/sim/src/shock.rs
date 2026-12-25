@@ -84,7 +84,9 @@ pub struct Shock {
 }
 
 impl Shock {
-    fn bike(&self) -> f32 {
+    /// Weight of the bike with everyone on it, in kilograms.
+    #[must_use]
+    pub fn bike(&self) -> f32 {
         BIKE + CLIENT * f32::from(self.clients)
     }
 
@@ -211,6 +213,18 @@ impl Moment {
     pub fn after(seconds: f32, falls: bool) -> Self {
         let steps = Self::steps(falls).iter();
         steps.copied().find(|step| seconds < step.1).map_or(Self::Rides, |step| step.0)
+    }
+
+    /// How long after a hit someone on foot goes on their way, in seconds.
+    #[must_use]
+    pub fn back_on_the_feet() -> f32 {
+        Self::Returns.ends()
+    }
+
+    /// When this moment of a fall is over, in seconds after the hit.
+    #[must_use]
+    pub fn ends(self) -> f32 {
+        Self::FALL.iter().find(|it| it.0 == self).map_or(f32::INFINITY, |it| it.1)
     }
 
     /// How long this moment of a fall lasts, in seconds.

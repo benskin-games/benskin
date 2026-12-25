@@ -1,14 +1,24 @@
 //! The village of the fishermen, in the south-east: low homes down to the beach, as in Londji near
 //! Kribi. The beach starts at about `z` = 740, so no street goes past 725.
 
-use super::{Area, Quarter, Zone, lane};
+use super::{Area, Quarter, Standing, Zone, lane};
 use crate::{
-    map::{Layout, Life, Place, PlaceKind},
+    map::{BuildingKind, Layout, Life, Place, PlaceKind},
     soil::Soil,
 };
 
 /// Its ground.
 const AREA: Area = Area { low: (350.0, 560.0), high: (730.0, 800.0) };
+
+/// Beside the lighthouse, along the road on the shore, with their backs to the sea.
+pub(super) const STANDING: [Standing; 3] = {
+    const TO_THE_ROAD: (f32, f32) = (0.0, -1.0);
+    [
+        Standing { kind: BuildingKind::FishShelter, at: (531.0, 723.5), towards: TO_THE_ROAD },
+        Standing { kind: BuildingKind::BeachBar, at: (506.5, 723.0), towards: TO_THE_ROAD },
+        Standing { kind: BuildingKind::Smokehouse, at: (542.5, 722.0), towards: TO_THE_ROAD },
+    ]
+};
 
 pub(super) fn quarter() -> Quarter {
     let lanes = vec![

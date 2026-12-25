@@ -7,6 +7,7 @@ use std::sync::Arc;
 
 use benskin_sim::{
     parts::{Broken, Part},
+    region::Region,
     shop::{Item, Kit},
     theft::loan::Loan,
     wallet::Wallet,
@@ -14,18 +15,28 @@ use benskin_sim::{
 use bevy::prelude::*;
 
 use crate::{
-    bike::{Bike, Fitted},
+    bike::{self, Bike, Fitted},
+    client::{self, Client},
     games::OpenGame,
+    ground::{Shape, Town},
     parts::Damage,
     ports::TextStore,
     purse::Purse,
+    rides,
     runaway::Prices,
-    theft::{Lent, StolenBike},
+    seeds::{ReadSeeds, Seeds},
+    theft::{
+        Lent, StolenBike,
+        night::{Place, Slept},
+    },
+    travel::{self, GoThere},
     weather::{self, Day, DaysBefore, FirstHour},
 };
 
 /// No honest player owns or owes more, in FCFA. A damaged text cannot give more either.
 const MOST_MONEY: i64 = 1_000_000_000;
+/// No place is farther from the middle of the map, in centimetres.
+const FARTHEST: u32 = 1_000_000;
 
 /// What the store holds.
 #[derive(Resource, Debug, Clone, Copy, Default, PartialEq, Eq)]
@@ -39,6 +50,10 @@ pub(crate) struct Savings {
     days: u32,
     /// How long this day has lasted, in seconds.
     second: u32,
+    /// The map where the player is.
+    region: Region,
+    /// Where the bike slept the last time.
+    slept: Option<Place>,
 }
 
 pub(crate) fn item_name(item: Item) -> &'static str {
@@ -70,6 +85,9 @@ impl Savings {
         let Wallet { cash, mobile } = self.wallet;
         let mut text =
             format!("cash {cash}\nmobile {mobile}\ndays {}\nsecond {}\n", self.days, self.second);
+        if self.region != Region::default() {
+            text += &format!("map {}\n", self.region.key());
+        }
         for item in Item::ALL.into_iter().filter(|&item| self.kit.has(item)) {
             text += &format!("has {}\n", item_name(item));
         }
@@ -81,6 +99,13 @@ impl Savings {
             for item in Item::ALL.into_iter().filter(|&item| waits.has(item)) {
                 text += &format!("waits {}\n", item_name(item));
             }
+        }
+        if let Some(Place { x, z, turn, region }) = self.slept {
+            text += &format!("slept {x} {z} {turn}");
+            if region != Region::default() {
+                text += &format!(" {}", region.key());
+            }
+            text.push('\n');
         }
         text
     }
@@ -99,7 +124,9 @@ impl Savings {
                 "mobile" => saved.wallet.mobile = money(value),
                 "days" => saved.days = value.parse().unwrap_or_default(),
                 "second" => saved.second = value.parse().unwrap_or_default(),
+                "map" => saved.region = Region::from_key(value).unwrap_or_default(),
                 "has" => saved.kit = item(value).map_or(saved.kit, |item| saved.kit.with(item)),
+                "slept" => saved.slept = place(value),
                 "lent" => is_old = value == "bike",
                 "waits" => waits = item(value).map_or(waits, |item| waits.with(item)),
                 "broken" => {
@@ -113,6 +140,11 @@ impl Savings {
             saved.loan = Loan::OldBike { waits };
         }
         saved
+    }
+
+    /// The map where this game goes on: where the bike slept, or else where the player was.
+    fn goes_on_in(self) -> Region {
+        self.slept.map_or(self.region, |place| place.region)
     }
 
     /// The number of the day, from 1.
@@ -136,6 +168,16 @@ impl Savings {
     }
 }
 
+/// A place on the ground, or nothing for one that no map has. Without a map it is in the large town.
+fn place(text: &str) -> Option<Place> {
+    let mut words = text.split(' ');
+    let mut number = || words.next()?.parse::<i32>().ok();
+    let (x, z, turn) = (number()?, number()?, number()?);
+    let region = words.next().map_or(Some(Region::default()), Region::from_key)?;
+    let is_near = |centimetres: i32| centimetres.unsigned_abs() < FARTHEST;
+    (is_near(x) && is_near(z)).then_some(Place { x, z, turn: turn % 360, region })
+}
+
 #[derive(Resource)]
 struct Store(Arc<dyn TextStore>);
 
@@ -154,13 +196,26 @@ impl SavingsPlugin {
 impl Plugin for SavingsPlugin {
     fn build(&self, app: &mut App) {
         let saved = self.store.load().map(|text| Savings::from_text(&text)).unwrap_or_default();
+        if saved.goes_on_in() != Region::default() {
+            travel::start_on(app, saved.goes_on_in());
+        }
         app.insert_resource(saved)
             .insert_resource(Purse::with(saved.wallet))
             .insert_resource(DaysBefore(saved.days))
             .insert_resource(Store(Arc::clone(&self.store)))
             // The day and the bike are there by then.
-            .add_systems(PostStartup, bring_back)
-            .add_systems(OpenGame, (read_again, bring_back).chain())
+            .add_systems(PostStartup, (bring_back, wake_up.after(rides::send_the_first_client)))
+            .add_systems(
+                OpenGame,
+                (
+                    (read_again, go_there.in_set(GoThere), bring_back, wake_up).chain(),
+                    (client::seat_first_client, rides::send_the_first_client)
+                        .chain()
+                        .run_if(is_first_ride),
+                )
+                    .chain()
+                    .after(ReadSeeds),
+            )
             .add_systems(Last, save);
     }
 }
@@ -184,9 +239,14 @@ fn read_again(
     }
 }
 
+fn go_there(world: &mut World) {
+    let region = world.resource::<Savings>().goes_on_in();
+    travel::open_on(world, region);
+}
+
 fn bring_back(
     saved: Res<Savings>,
-    prices: Res<Prices>,
+    (prices, seeds): (Res<Prices>, Res<Seeds>),
     asked_hour: Option<Res<FirstHour>>,
     mut day: ResMut<Day>,
     bike: Single<(&mut Fitted, &mut Damage, &mut Lent), With<Bike>>,
@@ -196,17 +256,50 @@ fn bring_back(
     damage.0 = saved.broken;
     lent.0 = saved.loan;
     if asked_hour.is_none() {
-        *day = weather::morning_after(saved.days, &prices.0);
+        *day = weather::morning_after(saved.days, &seeds, &prices.0);
         day.lose(saved.second.min(prices.0.time.day));
     }
+}
+
+/// The game goes on where the bike slept, with nobody on it, and a new one where every game begins.
+fn wake_up(
+    mut commands: Commands,
+    clients: Query<Entity, With<Client>>,
+    saved: Res<Savings>,
+    slept: Option<ResMut<Slept>>,
+    (town, shape): (Res<Town>, Res<Shape>),
+    mut bike: Single<&mut Transform, With<Bike>>,
+) {
+    let Some(mut slept) = slept else { return };
+    // Another version of the game may have another map.
+    let place = saved.slept.filter(|place| {
+        place.region == town.0.region && town.0.has_ground(place.at().x, place.at().y)
+    });
+    slept.0 = place;
+    if place.is_some() {
+        clients.iter().for_each(|client| commands.entity(client).despawn());
+    }
+    **bike = place.map_or_else(
+        || travel::first_place(&town.0, &shape, None),
+        |place| {
+            let Vec2 { x, y: z } = place.at();
+            bike::standing(&shape, x, z).with_rotation(place.rotation())
+        },
+    );
+}
+
+/// Whether this game begins where every game begins, with nobody on the bike yet.
+fn is_first_ride(slept: Option<Res<Slept>>, clients: Query<(), With<Client>>) -> bool {
+    slept.is_none_or(|slept| slept.0.is_none()) && clients.is_empty()
 }
 
 /// During a chase the player rides the bike of a colleague. The game saves nothing until it is clear
 /// which bike the player has.
 fn save(
-    (purse, days, day): (Res<Purse>, Res<DaysBefore>, Res<Day>),
+    (purse, days, day, town): (Res<Purse>, Res<DaysBefore>, Res<Day>, Res<Town>),
     bike: Single<(&Fitted, &Damage, &Lent), With<Bike>>,
     stolen: Query<&StolenBike>,
+    slept: Option<Res<Slept>>,
     store: Res<Store>,
     mut known: ResMut<Savings>,
 ) {
@@ -221,6 +314,8 @@ fn save(
         loan: lent.0,
         days: days.0,
         second: day.second(),
+        region: town.0.region,
+        slept: slept.and_then(|slept| slept.0),
     };
     if now.without_the_hour() == known.without_the_hour() {
         return;
@@ -244,6 +339,8 @@ mod tests {
             loan: Loan::None,
             days: 12,
             second: 940,
+            region: Region::MarketTown,
+            slept: Some(Place { x: -1_250, z: 30, turn: 91, region: Region::MountainTown }),
         };
         assert_eq!(Savings::from_text(&saved.to_text()), saved);
         let full = Savings {
@@ -257,7 +354,7 @@ mod tests {
 
     #[test]
     fn a_damaged_text_keeps_the_lines_that_it_can_read() {
-        let text = "cash 300\nmobile lots\nhas rocket\nhas umbrella\n\nbroken\nlent horse\nwaits finish\ndays -4\nnoise 7\n";
+        let text = "cash 300\nmobile lots\nhas rocket\nhas umbrella\n\nbroken\nlent horse\nwaits finish\ndays -4\nslept 5 far 2\nslept 1000000000 0 0\nnoise 7\n";
         let expected = Savings {
             wallet: Wallet { cash: 300, mobile: 0 },
             kit: Kit::default().with(Item::Umbrella),

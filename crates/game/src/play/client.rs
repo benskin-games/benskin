@@ -5,11 +5,13 @@ use benskin_sim::{
     comfort::{self, Comfort, Mood},
     hurry::Hurry,
     pair,
+    seeds::kind_at_turn,
 };
 use bevy::prelude::*;
 
 use crate::{
     bike::{self, Bike},
+    knock::Knocked,
     parts::Damage,
     rides::Travels,
     second_client::Seat,
@@ -75,10 +77,10 @@ impl Passenger {
         }
     }
 
-    /// The one who waits at this turn. Those who wait at the same time differ.
+    /// The one who waits at this turn. Everyone comes equally often, in an order that nobody can
+    /// learn, and never twice in a row.
     pub(crate) fn at_turn(seed: u64, turn: u32) -> Self {
-        let count = Self::ALL.len() as u64;
-        Self::ALL[((seed % count + u64::from(turn)) % count) as usize]
+        Self::ALL[usize::from(kind_at_turn(seed, turn, Self::ALL.len() as u8))]
     }
 }
 
@@ -160,15 +162,21 @@ pub(crate) fn feel_the_road(
     }
 }
 
+/// Whoever falls with the bike keeps their body until [`way_home`](crate::way_home) lets them walk.
 pub(crate) fn get_off(
     mut commands: Commands,
+    bikes: Query<&Knocked, With<Bike>>,
     clients: Query<(Entity, &Client, Option<&Passenger>)>,
     mut lost: MessageWriter<RideLost>,
     mut got_off: MessageWriter<GotOff>,
 ) {
     for (entity, client, who) in &clients {
         if client.mood() == Mood::WantsOff {
-            commands.entity(entity).despawn();
+            if bikes.iter().any(Knocked::throws) {
+                commands.entity(entity).remove::<Client>();
+            } else {
+                commands.entity(entity).despawn();
+            }
             lost.write(RideLost);
             got_off.write(GotOff { client: entity, who: who.copied(), to: None });
             info!("the client asked to get off: this ride is lost");

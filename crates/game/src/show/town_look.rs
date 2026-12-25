@@ -9,7 +9,7 @@ use benskin_sim::{
 };
 use bevy::prelude::*;
 
-use crate::{lamps, parts, vehicle_look, wares};
+use crate::{lamps, ministry_look, parts, vehicle_look, wares};
 
 mod bridges;
 mod clutter;
@@ -98,10 +98,19 @@ impl Look {
             (BuildingKind::BoardHouse, _) => &[(-2.7, 2.5)],
             (BuildingKind::BlockHouse, _) => &[(0.3, 2.5)],
             (BuildingKind::BeachBar, _) => &[(-0.5, 3.2)],
+            (BuildingKind::MinistryTower, _) => &[(0.0, 5.0)],
+            // The first one has high stairs, and nobody climbs them.
+            (BuildingKind::MinistrySlab, 1..) => &[(0.0, 7.8)],
+            // Through the gate and the yard.
+            (BuildingKind::MinistryOffice, _) => &[(0.0, 10.4)],
+            (BuildingKind::CouncilHall, _) => &[(0.0, 6.8)],
             // Under the arches.
             (BuildingKind::TradingHouse, _) => &[(0.0, 3.8)],
             // Through the open gate, past the heap of scrap, into the hut at the back.
             (BuildingKind::Scrapyard, _) => &[(-0.9, 4.7), (-3.3, 5.3), (-3.3, 6.8)],
+            (BuildingKind::TownHall, _) => &[(0.0, 4.2)],
+            // The middle one of its three ways in.
+            (BuildingKind::CoveredMarket, _) => &[(-1.72, 3.2)],
             (
                 BuildingKind::Shop
                 | BuildingKind::Callbox
@@ -122,7 +131,22 @@ impl Look {
                 | BuildingKind::ChiefHall
                 | BuildingKind::FishShelter
                 | BuildingKind::Smokehouse
-                | BuildingKind::Lighthouse,
+                | BuildingKind::Lighthouse
+                | BuildingKind::MinistrySlab
+                | BuildingKind::CarvedPoles
+                | BuildingKind::RailwayStation
+                | BuildingKind::GoodsShed
+                | BuildingKind::MarketGate
+                | BuildingKind::LeleMonument
+                | BuildingKind::ParadeStand
+                | BuildingKind::OldWagon
+                | BuildingKind::StadiumStand
+                | BuildingKind::StadiumTerrace
+                | BuildingKind::StadiumGate
+                | BuildingKind::StadiumWall
+                | BuildingKind::Floodlight
+                | BuildingKind::Goal
+                | BuildingKind::MarketShed,
                 _,
             ) => &[],
         }
@@ -134,9 +158,10 @@ impl Look {
             BuildingKind::House => 5,
             BuildingKind::Goods => 7,
             BuildingKind::Villa | BuildingKind::Shop | BuildingKind::Display => 4,
-            BuildingKind::TwoStorey | BuildingKind::Unfinished => 3,
+            BuildingKind::TwoStorey | BuildingKind::Unfinished | BuildingKind::StadiumWall => 3,
             BuildingKind::Rooms | BuildingKind::TradingHouse | BuildingKind::StiltHouse => 2,
             BuildingKind::Terrace | BuildingKind::Stall => 2,
+            BuildingKind::MinistrySlab | BuildingKind::MinistryOffice => 2,
             _ => 1,
         }
     }
@@ -212,6 +237,11 @@ impl Look {
             || matches!(self, Self::Object(_) | Self::Tree(_) | Self::Beside(_))
     }
 
+    /// Whether it is what a trader spreads out under a parasol.
+    pub(crate) fn is_goods(self) -> bool {
+        matches!(self, Self::Building(BuildingKind::Goods, _) | Self::Beside(Clutter::Market(_)))
+    }
+
     /// Whether it is a place where people buy, with its goods.
     fn sells(self) -> bool {
         use BuildingKind::{Bar, Callbox, Kitchen, Shop, Stall};
@@ -224,7 +254,9 @@ impl Look {
         use ObjectKind::{BananaPlant, Bush, LargeTree, Palm, SmallTree};
         matches!(
             self,
-            Self::Tree(_) | Self::Object(LargeTree | SmallTree | Palm | BananaPlant | Bush)
+            Self::Tree(_)
+                | Self::Object(LargeTree | SmallTree | Palm | BananaPlant | Bush)
+                | Self::Beside(Clutter::Bougainvillea)
         )
     }
 
@@ -233,19 +265,16 @@ impl Look {
         self.is_plant() || village::stands_alone(self)
     }
 
-    /// The files of its model when a texture gives its colours, as for a vehicle: the whole one, and
-    /// a light copy that shows the same texture.
+    /// The files of its model when a texture gives its colours, as for a vehicle, a ministry or a boat:
+    /// the whole one, and a light copy that shows the same texture.
     pub(crate) fn textured(self) -> Option<[&'static str; 2]> {
         match self {
             Self::Vehicle(kind) => Some(vehicle_look::models(kind)),
+            Self::Building(kind, edition) => {
+                ministry_look::models(kind, edition).or_else(|| village::models(self))
+            }
             _ => village::models(self),
         }
-    }
-
-    /// The picture that its files wear without holding it, by the start of the file name. Several looks
-    /// share it.
-    pub(crate) fn picture(self) -> Option<&'static str> {
-        village::models(self).map(|_| village::PICTURE)
     }
 
     /// Where the files of `textured` stand, seen from the middle of its ground. The front of a vehicle
@@ -255,6 +284,9 @@ impl Look {
             Self::Vehicle(_)
             | Self::Beside(Clutter::Boat | Clutter::BlueBoat | Clutter::OldBoat) => {
                 Transform::from_rotation(Quat::from_rotation_y(FRAC_PI_2))
+            }
+            Self::Building(kind, edition) => {
+                Transform::from_xyz(0.0, 0.0, ministry_look::ahead(kind, edition))
             }
             _ => Transform::IDENTITY,
         }
@@ -269,6 +301,9 @@ impl Look {
                 unfinished().into_iter().map(|(at, size)| (at, size, None)).collect()
             }
             Self::Vehicle(kind) => vehicle_look::frame(kind),
+            Self::Building(kind, edition) if village::models(self).is_none() => {
+                ministry_look::frame(kind, edition)
+            }
             _ => village::frame(self),
         }
     }

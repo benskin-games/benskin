@@ -10,7 +10,7 @@ use bevy::prelude::*;
 
 use super::{Look, Part, clutter};
 use crate::{
-    lamps, parts,
+    parts,
     view::{CHARCOAL, RIPE_PLANTAIN},
 };
 
@@ -36,9 +36,9 @@ fn table(x: f32, chair: &'static str) -> [Part; 3] {
     ]
 }
 
-/// A model on the plastic table at `x`.
-fn on_a_table(name: &'static str, x: f32) -> Part {
-    Part::Model(name, Transform::from_xyz(x, TABLE_TOP, 0.0))
+/// A model on the plastic table at `x`, `z`.
+pub(super) fn on_a_table(name: &'static str, x: f32, z: f32) -> Part {
+    Part::Model(name, Transform::from_xyz(x, TABLE_TOP, z))
 }
 
 /// A house behind two pieces of this wall, with a gate between them.
@@ -70,12 +70,14 @@ impl Look {
         match self {
             Self::Building(kind, edition) => building(kind, edition),
             Self::Object(kind) => object(kind),
-            Self::Tree(tree) => vec![tree.part()],
+            // `flora.rs` grows it.
+            Self::Tree(_) => Vec::new(),
             Self::Beside(kind) => clutter::parts(kind),
             Self::Vehicle(_) => Vec::new(),
             Self::Ware(part) => vec![model(part)],
             Self::Bridge(bridge) => vec![bridge.part()],
-            Self::Lamp => vec![Part::Model("prop-street-lamp", lamps::MODEL_PLACE)],
+            // `lamp_post.rs` makes it.
+            Self::Lamp => Vec::new(),
             Self::Kiosk => vec![
                 model("building-kiosk"),
                 Part::Plain(Vec3::new(0.0, 2.72, 0.9), Vec3::new(2.5, 0.62, 0.1), CHARCOAL),
@@ -157,6 +159,35 @@ fn building(kind: BuildingKind, edition: u8) -> Vec<Part> {
             | BuildingKind::Lighthouse,
             _,
         ) => Vec::new(),
+        // `textured` names their models.
+        (
+            BuildingKind::MinistryTower
+            | BuildingKind::MinistrySlab
+            | BuildingKind::MinistryOffice
+            | BuildingKind::CouncilHall
+            | BuildingKind::CarvedPoles,
+            _,
+        ) => Vec::new(),
+        (BuildingKind::RailwayStation, _) => vec![model("building-station")],
+        (BuildingKind::GoodsShed, _) => vec![model("building-goods-shed")],
+        (BuildingKind::MarketGate, _) => vec![model("building-market-gate")],
+        (BuildingKind::CoveredMarket, _) => vec![model("building-covered-market")],
+        (BuildingKind::LeleMonument, _) => vec![model("building-lele-monument")],
+        (BuildingKind::TownHall, _) => vec![model("building-town-hall")],
+        (BuildingKind::ParadeStand, _) => vec![model("building-parade-stand")],
+        (BuildingKind::OldWagon, _) => vec![model("building-old-wagon")],
+        (BuildingKind::StadiumStand, _) => {
+            // Its roof stands on posts behind the seats.
+            let roof = Transform::from_xyz(0.0084, 0.0, 0.3593);
+            vec![model("building-stadium-stand"), Part::Model("building-stadium-roof", roof)]
+        }
+        (BuildingKind::StadiumTerrace, _) => vec![model("building-stadium-terrace")],
+        (BuildingKind::StadiumGate, _) => vec![model("building-stadium-gate")],
+        (BuildingKind::StadiumWall, 0..2) => vec![model("building-stadium-wall")],
+        (BuildingKind::StadiumWall, _) => vec![model("building-stadium-wall-2")],
+        (BuildingKind::Floodlight, _) => vec![model("prop-floodlight")],
+        (BuildingKind::Goal, _) => vec![model("prop-goal")],
+        (BuildingKind::MarketShed, _) => vec![model("building-market-shed-2")],
         (BuildingKind::PoliceHut, _) => vec![model("building-police-hut")],
         (BuildingKind::Terrace, 0) => {
             let mut parts = vec![
@@ -252,7 +283,7 @@ fn building(kind: BuildingKind, edition: u8) -> Vec<Part> {
             at("prop-goods-onions", -1.7, 0.0, 0.0),
             at("prop-goods-roots", -0.8, 0.2, 0.3),
             at("prop-plastic-table", 0.4, 0.0, 0.0),
-            on_a_table("prop-goods-fish", 0.4),
+            on_a_table("prop-goods-fish", 0.4, 0.0),
             at("prop-parasol-yellow", 1.1, -0.1, 0.0),
             at("prop-goods-greens", 2.4, 0.2, 0.0),
         ],
@@ -279,13 +310,15 @@ fn object(kind: ObjectKind) -> Vec<Part> {
         return vec![model("prop-cooking-fire"), Part::Model("prop-cooking-pot", pot)];
     }
     vec![model(match kind {
-        ObjectKind::LargeTree => "prop-tree-large",
-        ObjectKind::SmallTree => "prop-tree-small",
-        ObjectKind::Palm => "prop-palm",
-        ObjectKind::BananaPlant => "prop-banana-plant",
-        ObjectKind::Bush => "prop-bush",
+        // `flora.rs` grows them.
+        ObjectKind::LargeTree
+        | ObjectKind::SmallTree
+        | ObjectKind::Palm
+        | ObjectKind::BananaPlant
+        | ObjectKind::Bush => return Vec::new(),
         ObjectKind::PowerPole => "prop-power-pole",
-        ObjectKind::BrokenLamp => "prop-street-lamp-broken",
+        // `lamp_post.rs` makes it.
+        ObjectKind::BrokenLamp => return Vec::new(),
         ObjectKind::Billboard => "prop-billboard",
         ObjectKind::WashingLine => "prop-washing-line",
         ObjectKind::CookingPot => "prop-cooking-pot",

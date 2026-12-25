@@ -18,13 +18,15 @@ repository and its tools, which include Blender.
 7. Run `just showroom --only <name>` and look at the pictures in `target/showroom`: see
    [the look of a model](../reference/model-look.md).
 
-## When several models share one picture
+## Let several models share one picture
 
-The models of the fishing village hold no picture. Their files name one, and the game loads it once:
+One picture for a whole quarter costs less memory than one in each model.
 
-- `assets/materials/NAME-1024.png`, and `NAME-256.png` for the light levels. `SOURCES.txt` beside them
-  has one line for each, as for the models.
-- `town_look/village.rs` names the picture, the files of each model and their light copies.
-- `town_view/pictures.rs` loads it in the size of the level.
+1. In `benskin-assets`, name the picture in the field `material` of the recipe of each mesh. The model
+   then holds no picture, and its material has that name.
+2. Copy `NAME-1024.png` and `NAME-256.png` from `materials/` to `crates/game/assets/materials/`. The light
+   levels show the smaller one.
+3. Write a line for each in `SOURCES.txt` there, as for a model.
+4. Name the model and its light copy in `Look::textured`, in `crates/game/src/show/town_look.rs`.
 
-To change the picture, copy both sizes from `materials/` in benskin-assets.
+The game finds the picture by the name of the material and loads it once.

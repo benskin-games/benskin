@@ -218,17 +218,43 @@ pub fn yards(map: &Map) -> Vec<(f32, f32)> {
     yards
 }
 
-/// Two triangles for each block of yards, as corners around the origin of the map. The yards are
-/// level, so one large triangle looks the same as many small ones.
+/// The yards of the map, as corners around the origin of the map.
 #[must_use]
-pub fn yards_grid(map: &Map) -> (Vec<Vec3>, Vec<[u32; 3]>) {
+pub fn yards_grid(relief: &Relief, map: &Map) -> (Vec<Vec3>, Vec<[u32; 3]>) {
+    smooth_grid(relief, &yards(map), 2)
+}
+
+/// The smooth ground of these squares, as corners around the origin of the map. Level ground has two
+/// triangles for each block: one large triangle looks the same as many small ones. On a hill, each
+/// square has this many cells on each side. The squares come row by row: `z` changes last.
+#[must_use]
+pub fn smooth_grid(
+    relief: &Relief,
+    squares: &[(f32, f32)],
+    cells: u16,
+) -> (Vec<Vec3>, Vec<[u32; 3]>) {
+    let half = PIECE_LENGTH / 2.0;
+    let (hilly, level): (Vec<_>, Vec<_>) = squares
+        .iter()
+        .copied()
+        .partition(|&middle| relief.is_hilly(&Area::around(middle, (half, half))));
+    let borders = even(cells);
+    let cells = hilly.iter().flat_map(|(x, z)| {
+        let rows = borders.windows(2);
+        rows.flat_map(|row| borders.windows(2).map(move |column| (row, column))).map(
+            move |(row, column)| Area {
+                low: (x + column[0], z + row[0]),
+                high: (x + column[1], z + row[1]),
+            },
+        )
+    });
     let (mut corners, mut triangles) = (Vec::new(), Vec::new());
-    for block in blocks(&yards(map)) {
+    for block in blocks(&level).into_iter().chain(cells) {
         let first = corners.len() as u32;
         let (low, high) = (block.low, block.high);
         corners.extend(
             [(low.0, low.1), (high.0, low.1), (low.0, high.1), (high.0, high.1)]
-                .map(|(x, z)| Vec3::new(x, 0.0, z)),
+                .map(|(x, z)| Vec3::new(x, relief.lifted(x, z), z)),
         );
         triangles.push([first, first + 2, first + 1]);
         triangles.push([first + 1, first + 2, first + 3]);
@@ -238,8 +264,7 @@ pub fn yards_grid(map: &Map) -> (Vec<Vec3>, Vec<[u32; 3]>) {
 
 /// The rows of these squares, and rows with the same two ends as one block. The squares come row by
 /// row: `z` changes last.
-#[must_use]
-pub fn blocks(yards: &[(f32, f32)]) -> Vec<Area> {
+fn blocks(yards: &[(f32, f32)]) -> Vec<Area> {
     let half = PIECE_LENGTH / 2.0;
     let next = |one: &(f32, f32), other: &(f32, f32)| {
         one.1 == other.1 && other.0 - one.0 < PIECE_LENGTH * 1.5

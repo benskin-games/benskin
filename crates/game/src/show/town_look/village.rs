@@ -1,14 +1,10 @@
-//! What the things of a fishing village look like: their files, the picture that they all wear, and
-//! the boxes that stand in for them from far.
+//! What the things of a fishing village look like: their files, which all wear the picture
+//! `fishing-village` without holding it, and the boxes that stand in for them from far.
 
 use benskin_sim::{clutter::Clutter, map::BuildingKind, quality::Level};
 use bevy::prelude::*;
 
 use super::{Look, Reach};
-
-/// The picture that all of them wear, by the start of its file name. Their own files name it, but do
-/// not hold it.
-pub(crate) const PICTURE: &str = "fishing-village";
 
 const BOARDS: Color = Color::srgb_u8(0x60, 0x5b, 0x53);
 const SHEETS: Color = Color::srgb_u8(0x66, 0x5b, 0x53);

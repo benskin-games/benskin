@@ -52,11 +52,11 @@ const PULL_THEIR_OWN: [Life; 7] = [
 
 /// What stands on the map, where a cable may touch it.
 pub(super) struct Around<'a> {
-    map: &'a Map,
-    buildings: Vec<Building>,
+    pub(super) map: &'a Map,
+    pub(super) buildings: Vec<Building>,
     lamps: Vec<StreetLamp>,
-    objects: Vec<Object>,
-    vehicles: Vec<Vehicle>,
+    pub(super) objects: Vec<Object>,
+    pub(super) vehicles: Vec<Vehicle>,
 }
 
 impl<'a> Around<'a> {
@@ -75,7 +75,8 @@ impl<'a> Around<'a> {
         let height = ObjectKind::PowerPole.trunk().map_or(0.0, |(.., height)| height);
         let poles = self.objects.iter().filter(is_pole);
         let poles = poles.map(|it| Pole { at: it.at, height, towards: it.towards });
-        let mut network = Network { poles: poles.collect(), cables: Vec::new() };
+        let mut network =
+            Network { poles: poles.collect(), cables: Vec::new(), high: self.high_voltage() };
         self.lines(&mut network);
         self.low_wires(&mut network);
         self.services(&mut network);

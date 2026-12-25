@@ -11,7 +11,7 @@ use super::{
     model::{HEAD_GOES_DOWN, STANDS},
 };
 pub(crate) use crate::bike::looking;
-use crate::hazard::Goat;
+use crate::{floored::Floored, hazard::Goat};
 
 /// How long one movement melts into the next.
 const MELTS: Duration = Duration::from_millis(250);
@@ -52,10 +52,11 @@ pub(crate) struct Rolls {
     pub(crate) radius: f32,
 }
 
-/// The goats have no front for the physics: they only look where they go.
+/// The goats have no front for the physics: they only look where they go. One on the ground slides
+/// without turning.
 pub(super) fn face_ahead(
     time: Res<Time>,
-    goats: Query<&LinearVelocity, With<Goat>>,
+    goats: Query<&LinearVelocity, (With<Goat>, Without<Floored>)>,
     mut models: Query<(Option<&Model>, &ChildOf, &mut Transform), EitherLook>,
 ) {
     let blend = 1.0 - (-TURNING * time.delta_secs()).exp();

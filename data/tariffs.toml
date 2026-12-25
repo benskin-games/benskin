@@ -40,6 +40,8 @@ finish = 15000
 [theft]
 # Someone looks after the parked bike for a while.
 guard = 100
+# Someone looks after the bike for a whole night.
+night_guard = 300
 # The owner lends an old bike after a theft, and adds this to the debt.
 lent_bike = 2500
 # The driver buys his own bike back at the scrapyard.
@@ -77,6 +79,8 @@ detour = 40
 park = 12
 # The wait for the old bike of the owner, after a theft.
 new_bike = 60
+# The way home in the evening, without a client.
+way_home = 150
 # Other riders wait where clients come sooner.
 saved_by_a_crowd = 30
 # Another moto-taxi took the client: the wait for the next one.
