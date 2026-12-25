@@ -87,6 +87,7 @@ table that says which key or button does what is `crates/game/src/play/bindings.
 |---|---|
 | Up arrow or W | Accelerate |
 | Left Shift, held with the throttle | Ride slowly, at 18 km/h. A faster bike coasts down to it |
+| T, held | [The turbo](#the-turbo). It opens the throttle too |
 | Down arrow or S | Brake. Once the bike has stopped, hold to reverse slowly |
 | Left and right arrows, or A and D | Steer |
 | Move the mouse after a click | Look around. The click captures the mouse, and Escape frees it as it opens the settings |
@@ -99,6 +100,8 @@ table that says which key or button does what is `crates/game/src/play/bindings.
 | Gamepad left stick | Steer |
 | Gamepad right trigger | Accelerate |
 | Gamepad left trigger | Brake. Once the bike has stopped, hold to reverse slowly |
+| Gamepad lower button, held | The turbo |
+| The button Turbo on the screen, held | The turbo, for the thumb that accelerates |
 | Gamepad left stick, pressed | Sound the horn. Hold it for a long one |
 | Gamepad right stick | Look around |
 | Gamepad right stick, pressed | Look back behind the bike |
@@ -234,6 +237,20 @@ whatever moves, such as a rider.
 The picture is a PNG in the folder `Benskin`, inside the folder of the system for pictures. No picture replaces
 another.
 
+## The turbo
+
+While the player holds it, the bike speeds up to 68 km/h, not 50. The brake is stronger than the turbo.
+
+| What | Value |
+|---|---|
+| A full turbo lasts | 3 seconds |
+| An empty one is full again after | 9 seconds |
+| It starts again from | A third of its charge, once the player has let go |
+
+The bar on the button shows what is left. It is yellow when the turbo can start, and the button has a
+yellow edge while it pushes. The turbo costs no money. A faster bike turns wider, brakes longer, hits
+harder and shakes the client more. Only the player has one, and the numbers are in `crates/sim/src/turbo.rs`.
+
 ## The headlamp
 
 L switches the lamps of the player's bike. So does left on the cross of a gamepad, and the button
@@ -273,6 +290,9 @@ Beside the bike, the driver mends a small part himself: the mudguard, the seat, 
 the tail lamp. It is free, takes a few seconds for each part, and a client on board waits. The wheel, the
 headlamp, the engine, the brakes and the springs need
 [the repair shop](#the-counter-of-the-repair-shop).
+
+A bent wheel pulls the bike to the right. A plate says so for eight seconds when the wheel bends, and
+again at the next start when it is still bent. A whole bike goes straight.
 
 ## A parked bike can be stolen
 
@@ -338,12 +358,39 @@ board waits for each repair and each purchase.
 
 ## What the game keeps between two starts
 
-The money, a debt included, the things on the bike and its broken parts. Also whether it is the old bike of
-the owner, the number of the day and its hour. The game saves them when anything but the hour changes, in the
-same place as [the quality tier](quality.md). The hour is there so that a new start does not skip the fee of
-the evening. How the owners of the yards feel about the driver is in a text of its own, `yards`.
+The player can keep three games. [The settings](#the-settings-page), the controls and
+[the quality tier](quality.md) belong to the player, so all the games share them.
 
-What [the other riders](#rivals-and-colleagues) think of the driver is in a text of its own, `riders`.
+| What belongs to one game | Name of the text |
+|---|---|
+| The money, a debt included, the things on the bike, its broken parts, whether it is the old bike of the owner, the number of the day and its hour | `savings` |
+| How the owners of the yards feel about the driver | `yards` |
+| The ridden roads, the places and the point on the map | `map` |
+| What [the other riders](#rivals-and-colleagues) think of the driver | `riders` |
+
+The first game uses these names, and the others add their number: `savings-2`, `map-3`. The text `games` says
+which game the player played last. All of them lie in the same place as [the quality tier](quality.md).
+
+The game saves the `savings` when anything but the hour changes. The hour is there so
+that a new start does not skip the fee of the evening.
+
+`crates/game/src/play/games.rs` has the games. What belongs to one game takes its store from `Games::store`, and
+reads it again in the schedule `OpenGame`.
+
+## The choice of a game
+
+It opens at each start, once there is a saved game, and the ride waits. A new player rides at once. Each card shows the day, the
+money and how many parts of the bike are broken. The game played last is marked.
+
+| Action | Keyboard | Gamepad |
+|---|---|---|
+| Mark another game | Left and right arrows, or A and D | Left and right on the cross |
+| Go on with it, or start one in an empty place | Enter or Space | Lower button, or Start |
+| Begin a new game in an empty place | N | Left button |
+| Open the settings | Escape | Select |
+
+When all three places are full, a new game replaces the marked one. The page asks first, and Enter keeps the
+game.
 
 ## The settings page
 
@@ -376,17 +423,18 @@ button of a gamepad goes to another one.
 Auto follows [the level](quality.md) of the picture, and the page says what that gives. Relief shows from
 Medium up, and rounder shapes from Strong up.
 
-The dashboard is what lies over the street during a ride. While the player changes it, the small map
-and the money show beside the page. A page that covers the screen has no room for them.
+The dashboard is what lies over the street during a ride. While the player changes it, the small map,
+the bike and the money show beside the page. A page that covers the screen has no room for them.
 
 | Row of the dashboard | Values |
 |---|---|
 | Map | The small map: hidden, or 75% to 200%. M opens the large one in any case |
 | Map position | Bottom left, bottom right or top left. Only when no thumb needs the corners, on a screen at least 361 px high |
+| Bike condition | [The drawing of the bike](#the-state-of-the-bike): hidden, or 75% to 200%. Only on a screen at least 361 px high |
 | Money | At times (when it changes and while the bike has stopped), always, or never |
 | Money size | 75% to 200% |
-| Money position | Top, top left or bottom. It stays clear of the small map |
-| Thumb hints | Yes or no. The marks under the thumbs stay |
+| Money position | Top, top left or bottom. It stays clear of the small map and of the bike |
+| Thumb hints | Yes or no. The marks under the thumbs stay. Only without a map position, so not on a computer |
 | Faces | Yes or no, for the worried and the angry face above a client |
 
 The player hears each volume while they choose it.
@@ -507,7 +555,25 @@ The nine signs in `crates/game/assets/icons` are `icons/map-*.svg` of `benskin-a
 by 96 pixels.
 `get-off.png` and `get-on.png` are the icons of the same names, at the same size.
 `money.png` is `icons/money.svg`, drawn at 64 by 64 pixels.
+`bike-parts.png` holds eleven drawings of `icons/bike*.svg` side by side, each 128 by 128 pixels, in white
+instead of `wall_cream`, because the game gives the colour.
 The three `picture-*.png` beside them are drawings for [the first start](quality.md#pick-a-tier).
+
+## The state of the bike
+
+A small drawing of the bike lies beside the small map while a part is broken. A whole bike shows nothing. It has no words.
+
+| The drawing | What it means |
+|---|---|
+| A grey part | It is whole |
+| A yellow part | It is broken, and the driver mends it himself |
+| A red part | It is broken, and needs the repair shop |
+| A part that blinks | It broke in the last 4 seconds |
+| The edge of the plate | The colour of the worst broken part |
+
+`Part::ALL` in `crates/sim/src/parts.rs` is the list of the parts. A new part needs its cell of
+`bike-parts.png` in `crates/game/src/show/bike_plate.rs`. The cells are, from 0: the whole bike, headlamp, wheel,
+mudguard, seat, mirror, engine, chain, brakes, shocks and tail lamp.
 
 ## Two clients at once
 

@@ -7,6 +7,7 @@ use benskin::{
     SimulationPlugin,
     adapters::MemoryStore,
     bike::{Bike, Controls},
+    bike_plate::{BikePlate, BikePlatePlugin, Lights},
     camera::CameraMode,
     client::Client,
     dashboard::{Dashboard, MapPlace, MoneyShows, Size},
@@ -22,6 +23,7 @@ use benskin::{
     money_plate::MoneyPlatePlugin,
     on_foot::{OnFoot, Steps},
     on_foot_view::SeatButtonPlugin,
+    parts::{Damage, PartBroke},
     photo::PhotoPlugin,
     police::Check,
     ports::TextStore,
@@ -31,10 +33,13 @@ use benskin::{
     settings_page::{Page, Press, SettingsPagePlugin, Sheet, Tab},
     sound::Volumes,
     touch::Halves,
+    turbo::Turbo,
+    turbo_button::TurboButtonPlugin,
     view::ViewPlugin,
 };
 use benskin_sim::{
-    checkpoint::Officer, known::Road, quality::Quality, relief::Relief, story::Language,
+    checkpoint::Officer, known::Road, parts::Part, quality::Quality, relief::Relief,
+    story::Language,
 };
 use bevy::{
     a11y::AccessibilityPlugin,
@@ -55,6 +60,7 @@ use bevy::{
     window::{CursorOptions, PrimaryWindow, WindowMode, WindowResolution},
 };
 
+mod bike_plate;
 mod controls;
 mod dashboard;
 mod first_start;
@@ -62,7 +68,9 @@ mod lamp_and_seat;
 mod map;
 mod page;
 mod picture_mode;
+mod pull;
 mod screen;
+mod turbo;
 
 const SCREEN: Vec2 = Vec2::new(844.0, 390.0);
 
@@ -104,10 +112,10 @@ fn fill(mut app: App, tier: MemoryStore, map: MemoryStore, asks: bool) -> App {
             LookPlugin::new(MemoryStore::default()),
             QualityPlugin::new(tier),
             SettingsPlugin::new(MemoryStore::default()),
-            (SettingsPagePlugin, LampButtonPlugin),
+            (SettingsPagePlugin, LampButtonPlugin, TurboButtonPlugin),
             HintWordsPlugin,
             MiniMapPlugin::new(map),
-            MoneyPlatePlugin,
+            (MoneyPlatePlugin, BikePlatePlugin),
             SeatButtonPlugin,
         ))
         .insert_resource(TimeUpdateStrategy::ManualDuration(Duration::from_millis(16)))
@@ -206,8 +214,9 @@ fn camera_from_bike(app: &mut App) -> Vec3 {
 fn words(app: &mut App) -> Vec<String> {
     let world = app.world_mut();
     let mut texts = world.query::<(&Text, &InheritedVisibility)>();
-    // The button of the overview has a question mark, and always shows during the ride.
-    let seen = texts.iter(world).filter(|(text, visible)| visible.get() && text.0 != "?");
+    // The buttons of the overview and of the turbo have their own, and show during the ride.
+    let seen = texts.iter(world).filter(|(_, visible)| visible.get());
+    let seen = seen.filter(|(text, _)| !["?", "Turbo"].contains(&text.0.as_str()));
     let mut words: Vec<_> = seen.map(|(text, _)| text.0.clone()).collect();
     words.sort();
     words

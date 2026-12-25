@@ -16,17 +16,17 @@ use layout::{build, fit, write};
 const PARTS: [&[Action]; 4] = {
     use Action::{
         Accelerate, Brake, Camera, ChangeSeat, Guard, Horn, Lamp, LookBack, Map, Mend, Overview,
-        Photo, Settings, Slowly, SteerLeft, SteerRight,
+        Photo, Settings, Slowly, SteerLeft, SteerRight, Turbo,
     };
     [
         &[Accelerate, Brake, SteerLeft, SteerRight, Slowly],
-        &[Horn, LookBack, Lamp],
+        &[Horn, LookBack, Lamp, Turbo],
         &[ChangeSeat, Mend, Guard],
         &[Camera, Map, Photo, Settings, Overview],
     ]
 };
 
-/// A press on the page.
+/// A press that this page answers, or [the choice of a game](super::title).
 #[derive(Message, Debug, Clone, Copy)]
 pub(super) struct OnControls(pub(super) Press);
 

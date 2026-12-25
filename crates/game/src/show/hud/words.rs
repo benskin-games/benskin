@@ -4,7 +4,10 @@
 use benskin_sim::story::Language;
 use bevy::{input::touch::Touches, prelude::*, window::PrimaryWindow};
 
-use super::{Finger, Learned, MARK_RADIUS, Ride, SAFE_SIDE, SwapHint, fingers, hint_place};
+use super::{
+    Finger, Learned, MARK_RADIUS, Ride, SAFE_SIDE, SwapHint, bent_wheel::BentWheelPlugin, fingers,
+    hint_place,
+};
 use crate::{
     dashboard::Dashboard,
     look::Device,
@@ -87,12 +90,15 @@ impl Lesson {
     }
 }
 
-/// Writes what the hints of the first rides mean, in the language of the settings.
+/// Writes what the hints of the first rides mean, and why a bent wheel pulls the bike, in the language
+/// of the settings.
 pub struct HintWordsPlugin;
 
 impl Plugin for HintWordsPlugin {
     fn build(&self, app: &mut App) {
-        app.add_systems(Startup, make_plates).add_systems(Update, show);
+        app.add_plugins(BentWheelPlugin)
+            .add_systems(Startup, make_plates)
+            .add_systems(Update, show);
     }
 }
 
