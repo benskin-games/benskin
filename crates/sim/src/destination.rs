@@ -161,12 +161,19 @@ fn apart(street: &Street, one: (f32, f32), other: (f32, f32)) -> f32 {
 /// Whether someone can live, work or shop there.
 fn has_a_door(kind: BuildingKind) -> bool {
     use BuildingKind::{
-        CampusGate, Display, Floodlight, Goal, Goods, NoticeBoard, PoliceHut, StadiumStand,
-        StadiumTerrace, StadiumWall, Terrace, Unfinished, WaterTower,
+        CampusGate, CarvedPoles, Display, Floodlight, Goal, Goods, NoticeBoard, PoliceHut,
+        StadiumStand, StadiumTerrace, StadiumWall, Terrace, Unfinished, WaterTower,
     };
     let is_a_part = matches!(
         kind,
-        StadiumStand | StadiumTerrace | StadiumWall | Floodlight | Goal | CampusGate | NoticeBoard
+        StadiumStand
+            | StadiumTerrace
+            | StadiumWall
+            | Floodlight
+            | Goal
+            | CarvedPoles
+            | CampusGate
+            | NoticeBoard
     );
     !is_a_part && !matches!(kind, Goods | Terrace | Display | PoliceHut | Unfinished | WaterTower)
 }

@@ -33,8 +33,9 @@ pub(super) fn quarter() -> Quarter {
         ),
         // Straight across the lawns: short, and only earth.
         lane(&[FACULTY, (-342.0, -865.0), BEHIND], 0.1, Life::Quiet),
-        lane(&[BEHIND, (-300.0, -1000.0)], 0.5, Life::Students),
-        lane(&[WEST, (-512.0, -752.0), (-610.0, -740.0)], 0.15, Life::Quiet),
+        // Its end keeps its place: a house beside the ring moves with it, and then those after it.
+        lane(&[BEHIND, (-305.0, -940.0), (-300.0, -1000.0)], 0.5, Life::Students),
+        lane(&[WEST, (-490.0, -755.0), (-610.0, -740.0)], 0.15, Life::Quiet),
     ];
     Quarter {
         places: vec![Place { kind: PlaceKind::University, at: FACULTY }],

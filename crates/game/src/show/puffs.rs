@@ -7,7 +7,7 @@
 use std::ops::Range;
 
 use avian3d::prelude::LinearVelocity;
-use benskin_sim::relief::Surface;
+use benskin_sim::{relief::Surface, water::LEVEL};
 use bevy::prelude::*;
 
 use crate::{
@@ -88,7 +88,8 @@ fn blow(
     puffs.most = tier.map_or(PUFFS, |tier| tier.level().settings().puffs);
     puffs.step(seconds);
     let soils = town.0.soils();
-    let on_the_ground = |at: Vec2| Vec3::new(at.x, shape.0.height(at.x, at.y), at.y);
+    // Drops hit the water of a river, not its bed.
+    let on_the_ground = |at: Vec2| Vec3::new(at.x, shape.0.height(at.x, at.y).max(LEVEL), at.y);
 
     let hits = SPLASHES * f32::from(puffs.most) * air.rain();
     for _ in 0..puffs.splashes.take(hits, seconds) {
@@ -103,10 +104,10 @@ fn blow(
         let is_seen = at.distance(camera.translation.xz()) < WHEELS_SEEN;
         if strength > THROWS_FROM
             && is_seen
-            && let Some(puddle) = waters.at(at)
+            && let Some(level) = waters.level(at)
         {
             let muddy = soil_look::muddy_water(&soils, at);
-            puffs.kick(Vec3::new(at.x, puddle.translation.y, at.y), strength, muddy);
+            puffs.kick(Vec3::new(at.x, level, at.y), strength, muddy);
         }
     }
     for (bike, velocity) in &bikes {
@@ -120,8 +121,8 @@ fn blow(
             continue;
         }
         let muddy = || soil_look::muddy_water(&soils, wheel.xz());
-        if let Some(puddle) = waters.at(wheel.xz()) {
-            let water = ground.with_y(puddle.translation.y);
+        if let Some(level) = waters.level(wheel.xz()) {
+            let water = ground.with_y(level);
             for _ in 0..puffs.thrown.take(SHEET * share, seconds) {
                 puffs.sheet(water, velocity.0, share, muddy());
             }

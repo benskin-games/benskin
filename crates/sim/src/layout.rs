@@ -16,8 +16,10 @@ use crate::{
 mod outskirts;
 mod quarters;
 pub(crate) mod regions;
+mod waters;
 
-pub(crate) use quarters::{Field, Standing};
+pub(crate) use quarters::{Field, Standing, power_lines};
+pub(crate) use waters::{BEACH, waters};
 
 type Point = (f32, f32);
 
@@ -95,14 +97,9 @@ pub(crate) fn plants(region: Region) -> impl Iterator<Item = Object> {
     quarters.chain(regions::fields(region).iter().flat_map(Field::plants))
 }
 
-/// The large power lines, the first ones from the power station.
-pub(crate) fn power_lines() -> &'static [&'static [Point]] {
-    &quarters::POWER
-}
-
 /// The ground between the neighbourhoods.
 pub(crate) fn open_land() -> Vec<Area> {
-    [&outskirts::OPEN[..], &quarters::OPEN[..]].concat()
+    [&outskirts::OPEN[..], &quarters::OPEN, &quarters::SHORTCUTS, &waters::OPEN].concat()
 }
 
 /// Every street, how many of them belong to the first three neighbourhoods, and how many to the first
@@ -121,11 +118,11 @@ pub(crate) fn streets(seed: u32) -> (Vec<Street>, [usize; 2]) {
     let outskirts = count(&around);
     around.extend(quarters::trunk_lanes());
     around.extend(quarters::all(seed).into_iter().flat_map(|quarter| quarter.lanes));
+    around.extend(quarters::shortcuts(&[&old[..], &around[..]].concat()));
     lanes.extend(old);
     let first = count(&lanes);
     lanes.extend(around);
-    let streets = numbered(lanes);
-    (streets, [first, first + outskirts])
+    (numbered(lanes), [first, first + outskirts])
 }
 
 /// The streets of these lanes. Each one knows its lane, and how far along it is.

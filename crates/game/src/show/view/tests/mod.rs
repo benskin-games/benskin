@@ -2,7 +2,7 @@ use std::{collections::HashMap, f32::consts::PI, time::Duration};
 
 use avian3d::prelude::Collider;
 use benskin_sim::{
-    map::BumpKind,
+    map::{Area, BumpKind},
     parts::{Broken, Part},
     relief::Hole,
     riding::{ACCELERATION, TOP_SPEED},
@@ -29,6 +29,7 @@ use super::{
     input::keyboard_controls,
 };
 use crate::{
+    banks_view::BesideWater,
     bike::{self, Bike, Controls},
     bindings::{Bindings, SLOW_THROTTLE},
     bounce,
@@ -43,6 +44,7 @@ use crate::{
     weather::Day,
 };
 
+mod ahead;
 mod colours;
 mod input;
 mod light;
@@ -68,7 +70,7 @@ fn dressed_street_at(hour: f32) -> App {
 }
 
 /// Places all over the map: streets, crossings, a yard and the road out.
-const PLACES: [(f32, f32); 35] = [
+const PLACES: [(f32, f32); 43] = [
     (0.0, 0.0),
     (0.0, 90.0),
     (0.0, -30.0),
@@ -110,6 +112,16 @@ const PLACES: [(f32, f32); 35] = [
     (400.0, 445.0),
     (-310.0, 330.0),
     (400.0, 650.0),
+    // The bridge of stone over the large river, a bridge over the brook, and the beach.
+    (-408.0, 427.0),
+    (-87.0, -650.0),
+    (0.0, 672.0),
+    // The quarters in the east: the hospital, the mosque, the port, the quarry, the scrapyards.
+    (940.0, -280.0),
+    (940.0, 40.0),
+    (860.0, 440.0),
+    (1010.0, -560.0),
+    (890.0, -900.0),
 ];
 
 /// Puts the bike there, and waits until the ground around it shows itself.
@@ -149,8 +161,18 @@ fn triangles(mesh: &Mesh) -> Vec<Triangle3d> {
 /// A mesh, where it is, and from how far the camera sees it. Without a range, it always does.
 type Drawn = (Vec3, Option<VisibilityRange>, Vec<Triangle3d>);
 
+/// Which meshes a test looks at.
+#[derive(Debug, Clone, Copy, PartialEq)]
+enum Which {
+    All,
+    /// The banks and the water of the rivers and of the sea.
+    BanksAndWater,
+    /// The ground without them: the squares with water have other ground.
+    Ground,
+}
+
 /// Every mesh that is not hidden, or only the ones of the ground.
-fn drawn(app: &mut App, only_ground: bool) -> Vec<Drawn> {
+fn drawn(app: &mut App, which: Which) -> Vec<Drawn> {
     let world = app.world_mut();
     let mut looks = world.query::<(
         &GlobalTransform,
@@ -159,15 +181,21 @@ fn drawn(app: &mut App, only_ground: bool) -> Vec<Drawn> {
         Option<&VisibilityRange>,
         Option<&Visibility>,
         Has<Bump>,
+        Has<BesideWater>,
     )>();
     let meshes = world.resource::<Assets<Mesh>>();
     let earth = &world.resource::<Earth>().0;
     looks
         .iter(world)
-        .filter(|(.., visibility, _)| *visibility != Some(&Visibility::Hidden))
+        .filter(|(.., visibility, _, _)| *visibility != Some(&Visibility::Hidden))
         // A hump of asphalt has the material of the ground, and stands on it.
-        .filter(|(_, _, material, .., is_bump)| {
-            !only_ground || (!is_bump && material.is_some_and(|it| it.0 == *earth))
+        .filter(|(_, _, material, .., is_bump, is_beside_water)| {
+            let is_ground = !is_bump && material.is_some_and(|it| it.0 == *earth);
+            match which {
+                Which::All => true,
+                Which::BanksAndWater => *is_beside_water,
+                Which::Ground => is_ground && !is_beside_water,
+            }
         })
         .map(|(place, mesh, _, range, ..)| {
             (place.translation(), range.cloned(), triangles(meshes.get(&mesh.0).unwrap()))
@@ -176,7 +204,7 @@ fn drawn(app: &mut App, only_ground: bool) -> Vec<Drawn> {
 }
 
 fn drawn_ground(app: &mut App) -> Vec<Drawn> {
-    drawn(app, true)
+    drawn(app, Which::Ground)
 }
 
 fn is_shown((place, range, _): &Drawn, camera: Vec3) -> bool {

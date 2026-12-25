@@ -47,7 +47,7 @@ Paste them without the `**` marks, which only show the headers.
 >
 > **Partagez la rue.**
 >
-> Des zébus, des chèvres, des poules, des élèves et un porte-tout traversent. D'autres motos-taxis prennent vos clients. La pluie fait des flaques, et la nuit cache les trous. Personne n'est jamais blessé.
+> Des zébus, des chèvres, des poules, des élèves et un porte-tout traversent. D'autres motos-taxis prennent vos clients. La pluie fait des flaques, et la nuit cache les trous. On tombe, on râle, on se relève.
 >
 > Le jeu est gratuit, sans publicité, sans achat et sans compte. Il marche sans connexion et ne collecte aucune donnée.
 >
@@ -75,7 +75,7 @@ Paste them without the `**` marks, which only show the headers.
 >
 > **Share the street.**
 >
-> Zebus, goats, hens, pupils and a handcart cross in front of you. Other moto-taxis take your clients. Rain leaves puddles, and the night hides the holes. Nobody ever gets hurt.
+> Zebus, goats, hens, pupils and a handcart cross in front of you. Other moto-taxis take your clients. Rain leaves puddles, and the night hides the holes. People fall, grumble and get up again.
 >
 > The game is free, with no ads, no purchases and no account. It plays without a connection and collects no data.
 >

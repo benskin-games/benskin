@@ -13,6 +13,7 @@ the street.
 | `--size WxH` | Pixels of the window. A phone and a browser ignore it | 1280x720 |
 | `--riders N` | Puts N other moto-taxis on the street of `just bench`, half in each direction | 0 |
 | `--crossings N` | Lets N parties of people and animals cross the street of `just bench` | 0 |
+| `--market` | Rides in the street of the large market, between its goods and its people, in place of the main street | Off |
 | `--tier NAME` | Applies the [quality tier](quality.md) `low`, `medium` or `high` | None. The table then does not judge triangles and draw calls |
 | `--platform NAME` | Draws what the tier draws on a `phone` or a `computer`, and judges by its budgets. A `browser` has none, so the bench refuses it. Needs `--tier` | The platform it runs on |
 | `--camera NAME` | Rides with this camera: `behind`, `close-up`, `far`, `three-quarter`, `above` or `driver`. From `driver`, the mirrors of the bike draw the street a second time | `behind` |

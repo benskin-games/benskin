@@ -4,7 +4,7 @@
 //! and loses patience.
 
 use avian3d::prelude::*;
-use benskin_sim::on_foot::{Push, next_velocity};
+use benskin_sim::on_foot::{Push, RUNNING_SPEED, WALKING_SPEED, next_velocity};
 use bevy::{
     ecs::{query::QueryFilter, system::SystemParam},
     prelude::*,
@@ -17,8 +17,10 @@ use crate::{
     client::{self, Client},
     footing::Footing,
     ground::Shape,
+    kick::Kicks,
     knock::Knocked,
     look::Look,
+    stir::Wades,
 };
 
 /// Radius and height of his body, in metres.
@@ -45,6 +47,7 @@ const FELL_THROUGH: f32 = 0.6;
 
 /// The driver, while he is off the bike.
 #[derive(Component, Debug, Clone, Copy, PartialEq)]
+#[require(Wades = Wades::PERSON)]
 pub struct OnFoot {
     /// Where the player looks, in radians: the camera stays behind this direction.
     pub view: f32,
@@ -197,7 +200,15 @@ fn change_seat(
     }
 }
 
-type Walks = (&'static mut OnFoot, &'static mut Transform, &'static mut LinearVelocity, Has<Busy>);
+/// Whether his hands or his feet do something else.
+type AnyBusy = (Has<Busy>, Has<Kicks>);
+type Walks = (
+    &'static mut OnFoot,
+    &'static mut Transform,
+    &'static mut LinearVelocity,
+    &'static mut Wades,
+    AnyBusy,
+);
 
 pub(crate) fn walk(
     (time, shape, footing): (Res<Time>, Res<Shape>, Footing),
@@ -206,8 +217,8 @@ pub(crate) fn walk(
     walker: Option<Single<Walks>>,
 ) {
     let Some(walker) = walker else { return };
-    let (mut driver, mut place, mut velocity, busy) = walker.into_inner();
-    let push = if busy { Push::default() } else { steps.0 };
+    let (mut driver, mut place, mut velocity, mut wades, (works, kicks)) = walker.into_inner();
+    let push = if works || kicks { Push::default() } else { steps.0 };
     let seconds = time.delta_secs();
     let view = push.turns(driver.view, seconds);
     if view != driver.view {
@@ -218,6 +229,8 @@ pub(crate) fn walk(
     let grip = footing.now().grip(place.translation);
     let (x, z) = next_velocity((velocity.x, velocity.z), push.velocity(looks), grip, seconds);
     velocity.0 = Vec3::new(x, velocity.y, z);
+    let runs = x.hypot(z) > f32::midpoint(WALKING_SPEED, RUNNING_SPEED);
+    wades.set_if_neq(if runs { Wades::RUNNER } else { Wades::PERSON });
     if x.hypot(z) > TURNS_FROM {
         let ahead = Quat::from_rotation_y((-x).atan2(-z));
         place.rotation = place.rotation.slerp(ahead, 1.0 - (-TURNING * seconds).exp());

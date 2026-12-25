@@ -10,10 +10,12 @@ This page says how the large town is divided, so that several people can build a
 | Size of one map | Under 2,000 m on each side. The town uses 1,960 m by 1,960 m | `map/tests/streets.rs` |
 | Houses and objects in view on the lowest level | 14,000 triangles | `town_view/tests.rs` |
 | Ground on the lowest level | 20,000 triangles, for the whole map together | `view/tests/shape.rs` |
+| Rivers and sea with their banks, around the bike | 10,000 triangles | `view/tests/shape.rs` |
 | Time lost on the way around a police check | 32 to 48 seconds on average | `spots/tests.rs` |
 | Crossings, bends and ends of streets | About 500, or the start of the game gets slow | Nothing yet |
 
-The map is full: a new place takes the room of another one, or goes to another town.
+The map is full, from one side to the other: a new place takes the room of another one, or goes to
+another town.
 
 ## Who builds what
 
@@ -28,9 +30,16 @@ streets that are there now are the least that a quarter needs to join the town.
 | Factories | `industry.rs` | `x` 190 to 610, `z` -980 to -680 | Warehouses, a brewery, trucks, the power station |
 | Stadium | `stadium.rs`, and `arena.rs` for the stadium itself | `x` 350 to 730, `z` 200 to 560 | The stadium, bars, a small market |
 | Plantations | `plantation.rs` | `x` -450 to -190, `z` 200 to 400 | Bananas, cocoa, the cattle market |
-| Fishermen | `fishers.rs` | `x` 350 to 730, `z` 560 to 800 | A village, boats, the edge of a lake |
+| Fishermen | `fishers.rs` | `x` 350 to 730, `z` 560 to 800 | A village, boats, the beach |
+| Hospital | `hospital.rs` | `x` 790 to 1190, `z` -340 to 0 | A large hospital, schools, people in a hurry |
+| Mosque | `mosque.rs` | `x` 790 to 1190, `z` 0 to 380 | Tailors, grilled meat, narrow lanes |
+| Port | `port.rs` | `x` 790 to 1190, `z` 380 to 760 | Containers, trucks, customs, a bit of beach |
+| Quarry | `quarry.rs` | `x` 970 to 1190, `z` -680 to -340 | A hill that people cut away, dust |
+| Scrapyards | `scrapyards.rs` | `x` 790 to 1130, `z` -980 to -860 | Wrecks, mechanics, cheap parts |
 
 `trunk.rs` holds the large roads between them. Nobody changes it alone: every quarter depends on it.
+`shortcuts.rs` holds four dark lanes in a bad state between quarters. Two leave the track in the west, for
+the old quarter and for the hill. The others go behind the market and into the back of the bus station.
 
 ## Rules for a quarter
 
@@ -52,6 +61,8 @@ streets that are there now are the least that a quarter needs to join the town.
   none carries a real name or sign.
 - Houses of a town stand close together along its streets. Leave a gap only for a yard, a passage, a
   field or a view that you want. The roads in the open country and the forest village stay loose.
+- Fill every other gap between two buildings with a stall, a callbox or a shop, and the rest with
+  tall grass. Short grass counts as empty. Only the lawns of the ministries stay short.
 - Fill the streets: people who walk, sell and wait, and vehicles that drive and park. The budgets in
   [Limits](#limits) still hold, so put the crowd where the player rides most.
 
@@ -102,13 +113,16 @@ there from 1911 to 1991. These parts of it are on the map:
 
 | Part | Where | What is there |
 |---|---|---|
-| Crossroads of Lele | 0, 20 | The national road meets the main street, which leads towards the mountain |
-| Central market | -80, 150 | The street of the traders, on the way to the station |
-| Station | `x` -490 to -190, `z` 0 to 480 | The old warehouses along `z` = 350 |
-| Plateau of Poola | A hill of 12 m around -317, -206 | Houses of the old administration, gardens |
-| Mission | A hill of 9 m around 361, -302 | The cathedral |
+| Crossroads of Lele | 0, 20 | The painted cone of Lele on its corner. The main street leads towards the mountain. The stand for the parades is at 62, 35 |
+| Central market | -80, 150 | The gate tower and the hall of 1969, on the street of the traders |
+| Station | `x` -490 to -190, `z` 0 to 480 | The station of 1911 at -300, 364, a store for coffee on each side, and two old wagons on the last rails |
+| Plateau of Poola | A hill of 12 m around -317, -206 | The town hall at -315, -208, houses of the old administration, gardens |
+| Mission | A hill of 9 m around 361, -302 | Gardens and quiet streets. The cathedral has no model yet: we found no photo of it |
 | Quarters with numbers | `x` 190 to 510, `z` 60 to 480 | Planned streets that nobody finished |
 | Low ground | `x` -190 to 190, `z` 300 to 480 | Crooked lanes on wet clay |
+
+`STANDING` in `mountain_town.rs` places these buildings. Photos of the real town inspired their models, but no
+place has to be a copy.
 
 ### The first road
 

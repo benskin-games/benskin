@@ -36,9 +36,9 @@ fn table(x: f32, chair: &'static str) -> [Part; 3] {
     ]
 }
 
-/// A model on the plastic table at `x`.
-fn on_a_table(name: &'static str, x: f32) -> Part {
-    Part::Model(name, Transform::from_xyz(x, TABLE_TOP, 0.0))
+/// A model on the plastic table at `x`, `z`.
+pub(super) fn on_a_table(name: &'static str, x: f32, z: f32) -> Part {
+    Part::Model(name, Transform::from_xyz(x, TABLE_TOP, z))
 }
 
 /// A house behind two pieces of this wall, with a gate between them.
@@ -72,6 +72,7 @@ impl Look {
             // `textured` names its model.
             Self::Vehicle(_) => Vec::new(),
             Self::Ware(part) => vec![model(part)],
+            Self::Bridge(bridge) => vec![bridge.part()],
             // `lamp_post.rs` makes it.
             Self::Lamp => Vec::new(),
             Self::Kiosk => vec![
@@ -157,6 +158,23 @@ fn building(kind: BuildingKind, edition: u8) -> Vec<Part> {
         (BuildingKind::CopyShop, _) => vec![model("building-copy-shop")],
         (BuildingKind::MushroomRoofs, _) => vec![model("building-mushroom-roofs")],
         (BuildingKind::CampusGate, _) => vec![model("building-campus-gate")],
+        // `textured` names their models.
+        (
+            BuildingKind::MinistryTower
+            | BuildingKind::MinistrySlab
+            | BuildingKind::MinistryOffice
+            | BuildingKind::CouncilHall
+            | BuildingKind::CarvedPoles,
+            _,
+        ) => Vec::new(),
+        (BuildingKind::RailwayStation, _) => vec![model("building-station")],
+        (BuildingKind::GoodsShed, _) => vec![model("building-goods-shed")],
+        (BuildingKind::MarketGate, _) => vec![model("building-market-gate")],
+        (BuildingKind::CoveredMarket, _) => vec![model("building-covered-market")],
+        (BuildingKind::LeleMonument, _) => vec![model("building-lele-monument")],
+        (BuildingKind::TownHall, _) => vec![model("building-town-hall")],
+        (BuildingKind::ParadeStand, _) => vec![model("building-parade-stand")],
+        (BuildingKind::OldWagon, _) => vec![model("building-old-wagon")],
         (BuildingKind::StadiumStand, _) => {
             // Its roof stands on posts behind the seats.
             let roof = Transform::from_xyz(0.0084, 0.0, 0.3593);
@@ -264,7 +282,7 @@ fn building(kind: BuildingKind, edition: u8) -> Vec<Part> {
             at("prop-goods-onions", -1.7, 0.0, 0.0),
             at("prop-goods-roots", -0.8, 0.2, 0.3),
             at("prop-plastic-table", 0.4, 0.0, 0.0),
-            on_a_table("prop-goods-fish", 0.4),
+            on_a_table("prop-goods-fish", 0.4, 0.0),
             at("prop-parasol-yellow", 1.1, -0.1, 0.0),
             at("prop-goods-greens", 2.4, 0.2, 0.0),
         ],
