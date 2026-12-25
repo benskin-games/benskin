@@ -35,12 +35,16 @@ leave it. In the east the ring is good asphalt. In the west it is a track of ear
 | Bus station | The painted gate. A bike can ride through it |
 | Housing estate | The water tower |
 | Lowland | The hall of the chief, where the track from the north arrives |
+| Ministries | The tower beside the roundabout, 58 m high |
 | Port | The blue crane on the quay, 38 m high |
 | Stadium | The four masts, 22 m high, and the yellow roof of the stand |
 
 `Map::first_streets` counts the streets of the first three quarters. Their houses are placed first,
 as if the rest did not exist. So a new street outside never moves a house that players know. It only
 removes the ones in its way.
+
+Three rivers and the sea bound the town in the west, the east and the south: see
+[rivers, the sea and bridges](water.md).
 
 ## The centre
 
@@ -69,13 +73,32 @@ for the dockers and heaps of goods between them.
 |---|---|---|
 | Road of the trucks, `z` = 440, then `x` = 1130 | 0.6 and 0.5 | The queue of trucks, the gate and the customs house |
 | Along the quay, `z` = 640 | 0.5 | Containers, and the high crane behind them |
-| Street of the dockers, `x` = 860 | 0.3 | Bars, shops and goods on the road |
+| Street of the dockers, `x` = 860 | 0.6 | Bars, shops and goods on the road |
 | Between the containers, from 860, 440 to 1130, 640 | 0.05 | Shorter, dark, and full of holes |
 
 A bike rides through the open lane of the gate, into the yard. It also gets under both cranes. The list
 `STANDING` in `crates/sim/src/layout/quarters/port.rs` says what stands in the yard and on the quay.
 
-The ship, the quay wall and the bar on the beach have models, but wait for the sea.
+The ship, the quay wall and the bar on the beach have models, but do not stand in the game yet.
+
+## The ministries
+
+The avenue is the best road of the quarter. It ends in a ring road around the carved poles, at 400,
+-470. The large buildings stand along both:
+
+| Building | Kind | What a bike can do there |
+|---|---|---|
+| Tower | `MinistryTower` | Nothing. Its walls are solid |
+| Long block, with two looks | `MinistrySlab` | Nothing |
+| Office with a yard, with two looks | `MinistryOffice` | Ride into the yard through the open gate. A night guard sits there |
+| Council hall | `CouncilHall` | Nothing |
+
+The town keeps the quarter clean. Its streets have the life `Life::Ministries`: a mown lawn and a row
+of palms on both sides, a swept road, and no rubbish. A ministry that stands alone in another street
+is as dirty as that street. One stands at 139, -560.
+
+`crates/game/src/town/solids.rs` says which parts of each are solid. `show/ministry_look.rs` names
+the models and says from how far each one shows.
 
 ## Where police checks stand
 

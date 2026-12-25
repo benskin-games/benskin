@@ -19,6 +19,7 @@ use benskin_sim::{
 use bevy::{prelude::*, time::common_conditions::on_timer};
 
 use crate::{
+    bystanders::{Bystander, BystandersPlugin},
     counter,
     ground::Shape,
     noise::{self, Hears},
@@ -100,10 +101,8 @@ impl Worker {
             Self::NightGuard => {
                 &["models/night-guard-navy-small.png", "models/night-guard-olive-small.png"]
             }
-            // The player must know them again.
-            Self::BikeOwner | Self::Mechanic => &[],
-            // They all play in one team.
-            Self::Docker => &[],
+            // The player must know them again, and the dockers all play in one team.
+            Self::BikeOwner | Self::Mechanic | Self::Docker => &[],
         }
     }
 
@@ -163,6 +162,8 @@ impl Post {
             (BuildingKind::PortTruck, _) => Some(Self::new(Worker::Docker, -5.6, 1.9)),
             // In front of the wall, between the gate and the booth.
             (BuildingKind::Villa, 3) => Some(Self::new(Worker::NightGuard, 1.95, 6.55)),
+            // In front of the railings, beside the gate.
+            (BuildingKind::MinistryOffice, _) => Some(Self::new(Worker::NightGuard, 2.6, 11.3)),
             _ => None,
         }
     }
@@ -216,7 +217,7 @@ impl Plugin for StreetPeoplePlugin {
                 ),
             )
             .add_systems(Update, seller::shout_at_the_pieces)
-            .add_plugins(shoppers::ShoppersPlugin)
+            .add_plugins((BystandersPlugin, shoppers::ShoppersPlugin))
             .add_systems(Update, mechanic::notice_the_repair.after(counter::serve))
             .add_systems(FixedUpdate, mechanic::mend);
     }
@@ -347,6 +348,9 @@ fn come_and_go(
             let upright = Quat::from_rotation_y(f32::atan2(ahead.x, ahead.z)) * stands.rotation;
             let foot = at.with_y(shape.0.height(at.x, at.z));
             body.insert(Transform::from_translation(foot).with_rotation(upright));
+            if !sits {
+                body.insert(Bystander { can_fall: true });
+            }
         }
         let model = (Model::Worker(who), Variant { coat: number, number });
         if sits {

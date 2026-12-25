@@ -16,8 +16,10 @@ use crate::{
 mod outskirts;
 pub(crate) mod quarters;
 pub(crate) mod regions;
+mod waters;
 
-pub(crate) use quarters::{Field, Standing};
+pub(crate) use quarters::{Field, Standing, power_lines};
+pub(crate) use waters::{BEACH, waters};
 
 type Point = (f32, f32);
 
@@ -95,14 +97,9 @@ pub(crate) fn plants(region: Region) -> impl Iterator<Item = Object> {
     quarters.chain(regions::fields(region).iter().flat_map(Field::plants))
 }
 
-/// The large power lines, the first ones from the power station.
-pub(crate) fn power_lines() -> &'static [&'static [Point]] {
-    &quarters::POWER
-}
-
 /// The ground between the neighbourhoods.
 pub(crate) fn open_land() -> Vec<Area> {
-    [&outskirts::OPEN[..], &quarters::OPEN[..], &quarters::SHORTCUTS[..]].concat()
+    [&outskirts::OPEN[..], &quarters::OPEN, &quarters::SHORTCUTS, &waters::OPEN].concat()
 }
 
 /// Every street, how many of them belong to the first three neighbourhoods, and how many to the first

@@ -26,7 +26,12 @@ mod trunk;
 #[cfg(test)]
 pub(crate) use port::INSIDE as INSIDE_THE_PORT;
 pub(super) use shortcuts::{OPEN as SHORTCUTS, lanes as shortcuts};
-pub(super) use trunk::{OPEN, POWER, TOLL, lanes as trunk_lanes};
+pub(super) use trunk::{OPEN, TOLL, lanes as trunk_lanes};
+
+/// The large power lines, the first ones from the power station.
+pub(crate) fn power_lines() -> &'static [&'static [Point]] {
+    &trunk::POWER
+}
 
 /// Everything that one quarter brings to the map.
 pub(super) struct Quarter {
@@ -77,7 +82,10 @@ impl Field {
 
 /// What stands at one spot in each quarter. A quarter adds its list here.
 pub(super) fn standing() -> impl Iterator<Item = Standing> {
-    [plantation::STANDING.as_slice(), &port::STANDING].into_iter().flatten().copied()
+    [plantation::STANDING.as_slice(), &ministries::STANDING, &port::STANDING]
+        .into_iter()
+        .flatten()
+        .copied()
 }
 
 /// The plants of all fields, row by row. A quarter adds its fields here.

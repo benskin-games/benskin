@@ -6,6 +6,7 @@ use benskin_streaming::plugin::StreamingPlugin;
 use bevy::prelude::*;
 
 use crate::{
+    banks_view::BanksViewPlugin,
     bike::Motorbike,
     bindings::Bindings,
     breakage::HitAt,
@@ -82,7 +83,7 @@ pub struct ViewPlugin;
 
 impl Plugin for ViewPlugin {
     fn build(&self, app: &mut App) {
-        app.add_plugins((WetPlugin, WaterPlugin));
+        app.add_plugins((WetPlugin, WaterPlugin, BanksViewPlugin));
         // The game moves these 64 times a second. In between, a fast screen would show them standing
         // still. Outside the fixed steps, their `Transform` is now where the player sees them, and
         // the next step may undo whatever is written to it there.
