@@ -46,6 +46,7 @@ pub mod runaway_view;
 pub mod settings;
 pub mod settings_page;
 pub(crate) mod shade;
+pub(crate) mod shore;
 pub mod showers;
 pub mod sign;
 pub mod sky;

@@ -9,7 +9,7 @@ use super::{
 use crate::camera::CameraMode;
 
 /// From the smallest phone to the largest one, held sideways, one held upright, a computer.
-const SCREENS: [Vec2; 5] = [
+pub(super) const SCREENS: [Vec2; 5] = [
     Vec2::new(568.0, 320.0),
     Vec2::new(844.0, 390.0),
     Vec2::new(956.0, 440.0),

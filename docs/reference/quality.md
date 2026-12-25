@@ -33,7 +33,8 @@ Each level also decides how much [detail the models show](model-look.md).
 Every level shows a soft glow around each lamp and each bulb, also around those that light nothing.
 
 Every level shows the same water: muddy puddles, water in the ruts of a wet street, and rings of rain.
-Wheels, feet and hooves push it, and their waves run out and meet each other. The rules of the weather
+Wheels, feet and hooves push it, and their waves run out and meet each other. At a shore
+they turn back, so a wave only reaches another puddle through water. The rules of the weather
 are the same on all of them.
 
 | Level | Moving water around the player | What the water mirrors |

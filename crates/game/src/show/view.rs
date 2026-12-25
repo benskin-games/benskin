@@ -7,6 +7,7 @@ use bevy::prelude::*;
 
 use crate::{
     bike::Motorbike,
+    bindings::Bindings,
     breakage::HitAt,
     bumps_view,
     camera::CameraMode,
@@ -36,9 +37,11 @@ pub(crate) use camera::follow;
 use camera::{look_around, spawn_camera};
 use dressing::{dress_the_ground, dress_the_map, join_the_far_look, prepare_the_ground};
 pub(crate) use ground_mesh::show_slope;
+#[cfg(test)]
+pub(crate) use input::keyboard_controls;
 use input::{WasUsed, read_input};
+pub(crate) use looks::{SHORE, bike_mesh_in, body_mesh, matte, painted, parked_bike_mesh_in};
 use looks::{add_look, dress_clients, dress_puddles, pool};
-pub(crate) use looks::{bike_mesh_in, body_mesh, matte, painted, parked_bike_mesh_in};
 
 // The approved colours, from `style/palette.toml` in the `benskin-assets` repository.
 pub(crate) const RIPE_PLANTAIN: Color = Color::srgb_u8(0xe8, 0xb6, 0x2c);
@@ -95,6 +98,7 @@ impl Plugin for ViewPlugin {
             .init_resource::<LookInput>()
             .init_resource::<LookSettings>()
             .init_resource::<Device>()
+            .init_resource::<Bindings>()
             .init_resource::<Captured>()
             .init_resource::<WasUsed>()
             .add_plugins(SkyPlugin)

@@ -37,6 +37,18 @@ impl Default for Spoken {
     }
 }
 
+/// The words for a player who reads `language`.
+pub(crate) fn in_language(
+    language: Language,
+    french: &'static str,
+    english: &'static str,
+) -> &'static str {
+    match language {
+        Language::Fr => french,
+        Language::En => english,
+    }
+}
+
 /// Silence before a client complains about a bump, in seconds. A complaint that comes late no
 /// longer belongs to its bump.
 const AFTER_A_BUMP: f32 = 3.0;

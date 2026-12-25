@@ -11,18 +11,19 @@ use bevy::{
 };
 
 use super::{
-    Page, Tab,
+    Page, Sheet, Tab,
+    controls::OnControls,
     page::Shows,
     rows::{Choices, Row},
 };
 use crate::{
     bike::Controls,
+    bindings::{Action, Bindings, Column},
     busy::Mend,
-    camera::CAMERA_KEY,
     counter::{AtTheCounter, Goods},
     counter_page::Till,
     headlamp::Flip,
-    look::{Captured, LookInput},
+    look::{Captured, Device, LookInput},
     on_foot::{ChangeSeat, Steps},
     photo::{Album, PhotoAsk},
     settings::beside,
@@ -63,6 +64,18 @@ pub enum Press {
     Pick(Quality),
     /// Changes the language on the first start.
     OtherLanguage,
+    /// Shows which key does what.
+    OpenOverview,
+    /// Shows the controls of this device.
+    Read(Sheet),
+    /// Goes from the overview to the page that changes the controls.
+    ChangeControls,
+    /// Shows this part of the controls, from 0.
+    TurnControls(usize),
+    /// Waits for the new key or button of this action.
+    Bind(Action, Column),
+    /// Goes back to the first controls.
+    FirstControls,
     /// Chooses something at the counter.
     Choose(Goods),
     /// Pays for it.
@@ -83,6 +96,9 @@ pub(super) enum Ask {
     OtherTab {
         forward: bool,
     },
+    OtherSheet {
+        forward: bool,
+    },
     /// Goes to the other way to pay.
     OtherPay,
     /// Pays the way that has the light edge.
@@ -92,14 +108,19 @@ pub(super) enum Ask {
 }
 
 /// What the keyboard and the gamepads ask.
-fn ask_of_buttons(page: &Page, keys: &ButtonInput<KeyCode>, pads: &[&Gamepad]) -> Option<Ask> {
+fn ask_of_buttons(
+    page: &Page,
+    bindings: &Bindings,
+    keys: &ButtonInput<KeyCode>,
+    pads: &[&Gamepad],
+) -> Option<Ask> {
     use GamepadButton::{
-        DPadDown, DPadLeft, DPadRight, DPadUp, East, LeftTrigger, North, RightTrigger, Select,
-        South, Start, West,
+        DPadDown, DPadLeft, DPadRight, DPadUp, East, LeftTrigger, RightTrigger, Select, South,
+        Start, West,
     };
     use KeyCode::{
-        ArrowDown, ArrowLeft, ArrowRight, ArrowUp, Enter, Escape, KeyA, KeyB, KeyD, KeyE, KeyF,
-        KeyL, KeyM, KeyP, KeyR, KeyS, KeyW, Space, Tab as TabKey,
+        ArrowDown, ArrowLeft, ArrowRight, ArrowUp, Enter, Escape, KeyA, KeyB, KeyD, KeyS, KeyW,
+        Space, Tab as TabKey,
     };
 
     let asks = |pressed: &[KeyCode], buttons: &[GamepadButton]| {
@@ -114,35 +135,72 @@ fn ask_of_buttons(page: &Page, keys: &ButtonInput<KeyCode>, pads: &[&Gamepad]) -
         }
     };
     let closes = |pressed, buttons| asks(pressed, buttons).then_some(Ask::Press(Press::Close));
+    // Each page looks at its own keys first, so that a key of the player never shuts them in.
+    let wants = |action| bindings.asks(action, keys, pads.iter().copied());
+    let opens = |action, press| wants(action).then_some(Ask::Press(press));
     match page.shows {
-        Shows::FirstStart if asks(&[Escape, KeyP], &[Select]) => Some(Ask::Press(Press::Open)),
-        Shows::FirstStart => closes(&[Enter, Space], &[Start, South]).or_else(turn),
+        Shows::FirstStart => closes(&[Enter, Space], &[Start, South])
+            .or_else(turn)
+            .or_else(|| asks(&[Escape], &[Select]).then_some(Ask::Press(Press::Open)))
+            .or_else(|| opens(Action::Settings, Press::Open)),
         Shows::Photo if asks(&[Enter], &[South]) => Some(Ask::Press(Press::Shoot)),
         Shows::Photo if asks(&[KeyB], &[West]) => Some(Ask::Press(Press::HideButtons)),
-        Shows::Photo => closes(&[Escape, KeyF], &[East, Start]),
+        Shows::Photo => {
+            closes(&[Escape], &[East, Start]).or_else(|| opens(Action::Photo, Press::Close))
+        }
         Shows::Counter if asks(&[ArrowDown, KeyS, ArrowUp, KeyW], &[DPadDown, DPadUp]) => {
             Some(Ask::OtherPay)
         }
         Shows::Counter if asks(&[Enter], &[South]) => Some(Ask::Pay),
-        Shows::Counter => closes(&[Escape, KeyP], &[Start, East]).or_else(turn),
-        _ if asks(&[CAMERA_KEY], &[Select]) => Some(Ask::NextCamera),
-        Shows::Ride if asks(&[KeyM], &[DPadUp]) => Some(Ask::Press(Press::OpenMap)),
-        Shows::Ride if asks(&[KeyF], &[DPadDown]) => Some(Ask::Press(Press::OpenPhoto)),
-        Shows::Ride if asks(&[KeyL], &[DPadLeft]) => Some(Ask::Press(Press::Lamp)),
-        Shows::Ride if asks(&[KeyE], &[North]) => Some(Ask::Press(Press::ChangeSeat)),
-        Shows::Ride if asks(&[KeyR], &[West]) => Some(Ask::Press(Press::Mend)),
-        Shows::Ride => asks(&[Escape, KeyP], &[Start]).then_some(Ask::Press(Press::Open)),
-        Shows::Map if asks(&[KeyP], &[Start]) => Some(Ask::Press(Press::Open)),
-        Shows::Map => closes(&[Escape, KeyM, Enter], &[East, DPadUp]),
+        Shows::Counter => closes(&[Escape], &[Start, East])
+            .or_else(turn)
+            .or_else(|| opens(Action::Settings, Press::Close)),
+        Shows::Ride if wants(Action::Camera) => Some(Ask::NextCamera),
+        Shows::Ride => (asks(&[Escape], &[Start]).then_some(Ask::Press(Press::Open)))
+            .or_else(|| RIDING.iter().find_map(|(action, press)| opens(*action, *press))),
+        Shows::Map if asks(&[], &[Start]) => Some(Ask::Press(Press::Open)),
+        Shows::Map => closes(&[Escape, Enter], &[East])
+            .or_else(|| opens(Action::Map, Press::Close))
+            .or_else(|| opens(Action::Settings, Press::Open))
+            .or_else(|| wants(Action::Camera).then_some(Ask::NextCamera)),
+        Shows::Overview if asks(&[Enter], &[South]) => Some(Ask::Press(Press::ChangeControls)),
+        Shows::Overview if asks(&[ArrowRight, KeyD, TabKey], &[DPadRight, RightTrigger]) => {
+            Some(Ask::OtherSheet { forward: true })
+        }
+        Shows::Overview if asks(&[ArrowLeft, KeyA], &[DPadLeft, LeftTrigger]) => {
+            Some(Ask::OtherSheet { forward: false })
+        }
+        Shows::Overview => closes(&[Escape], &[Start, East])
+            .or_else(|| opens(Action::Overview, Press::Close))
+            .or_else(|| opens(Action::Settings, Press::Close)),
+        // It reads the keys itself.
+        Shows::Controls => None,
         Shows::Settings if asks(&[ArrowDown, KeyS], &[DPadDown]) => Some(Ask::Down(1)),
         Shows::Settings if asks(&[ArrowUp, KeyW], &[DPadUp]) => Some(Ask::Down(Row::ALL.len() - 1)),
         Shows::Settings if asks(&[TabKey], &[RightTrigger]) => {
             Some(Ask::OtherTab { forward: true })
         }
         Shows::Settings if asks(&[], &[LeftTrigger]) => Some(Ask::OtherTab { forward: false }),
-        Shows::Settings => closes(&[Escape, KeyP, Enter], &[Start, East]).or_else(turn),
+        Shows::Settings if Row::ALL[page.chosen] == Row::Controls && asks(&[Enter], &[South]) => {
+            Some(Ask::Turn { forward: true })
+        }
+        Shows::Settings => closes(&[Escape, Enter], &[Start, East])
+            .or_else(turn)
+            .or_else(|| opens(Action::Settings, Press::Close))
+            .or_else(|| wants(Action::Camera).then_some(Ask::NextCamera)),
     }
 }
+
+/// What the actions of the ride press.
+const RIDING: [(Action, Press); 7] = [
+    (Action::Map, Press::OpenMap),
+    (Action::Photo, Press::OpenPhoto),
+    (Action::Lamp, Press::Lamp),
+    (Action::ChangeSeat, Press::ChangeSeat),
+    (Action::Mend, Press::Mend),
+    (Action::Settings, Press::Open),
+    (Action::Overview, Press::OpenOverview),
+];
 
 /// The parts of the screen that the player can press.
 pub(crate) type Pressable<'a> =
@@ -172,7 +230,8 @@ pub(super) fn drive(
         Res<ButtonInput<MouseButton>>,
         Res<Touches>,
     ),
-    gamepads: Query<&Gamepad>,
+    (gamepads, bindings): (Query<&Gamepad>, Res<Bindings>),
+    (device, mut on_controls): (Option<Res<Device>>, MessageWriter<OnControls>),
     window: Single<(&Window, &mut CursorOptions), With<PrimaryWindow>>,
     parts: Query<Pressable>,
     mut page: ResMut<Page>,
@@ -215,22 +274,25 @@ pub(super) fn drive(
         .read()
         .map(|_| Ask::Counter)
         .chain(pressed)
-        .chain(ask_of_buttons(&page, &keys, &pads))
+        .chain(ask_of_buttons(&page, &bindings, &keys, &pads))
         .filter(offers)
         .collect();
+    let sheet = Sheet::of(device.map_or(Device::Touch, |device| *device));
     for ask in asks {
         match ask {
             // The settings do not stop the ride, so the bike can come to rest at the shop behind them.
             Ask::Counter if page.is_open() => page.counter_waits = true,
-            Ask::Counter | Ask::Press(Press::Open | Press::OpenMap | Press::OpenPhoto)
+            Ask::Counter
+            | Ask::Press(Press::Open | Press::OpenMap | Press::OpenPhoto | Press::OpenOverview)
                 if page.can_show(ask) =>
             {
-                page.shows = match ask {
-                    Ask::Counter => Shows::Counter,
-                    Ask::Press(Press::OpenMap) => Shows::Map,
-                    Ask::Press(Press::OpenPhoto) => Shows::Photo,
-                    _ => Shows::Settings,
-                };
+                match ask {
+                    Ask::Counter => page.shows = Shows::Counter,
+                    Ask::Press(Press::OpenMap) => page.shows = Shows::Map,
+                    Ask::Press(Press::OpenPhoto) => page.shows = Shows::Photo,
+                    Ask::Press(Press::OpenOverview) => page.open_overview(sheet),
+                    _ => page.shows = Shows::Settings,
+                }
                 if page.shows_counter() {
                     till.open();
                 }
@@ -263,20 +325,32 @@ pub(super) fn drive(
                     choices.quality.choose(kept);
                 }
                 page.close();
-                if take(&mut page.counter_waits) {
+                if !page.is_open() && take(&mut page.counter_waits) {
                     page.shows = Shows::Counter;
                     till.open();
                 }
                 page.held = !resting;
             }
             Ask::Press(Press::Turn(tab)) if page.is_open() => page.turn_to(tab),
+            Ask::Press(Press::Read(sheet)) if page.shows_overview() => page.sheet = sheet,
+            Ask::OtherSheet { forward } => {
+                page.sheet = beside(&Sheet::ALL, page.sheet, forward);
+            }
+            Ask::Press(Press::ChangeControls) if page.shows_overview() => {
+                page.shows = Shows::Controls;
+            }
             Ask::OtherTab { forward } => {
                 let other = beside(&Tab::ALL, page.tab, forward);
                 page.turn_to(other);
             }
             Ask::Press(Press::Change { row, forward }) if page.is_open() => {
                 page.chosen = row;
-                choices.change(Row::ALL[row], forward);
+                change(&mut page, &mut choices, forward, sheet);
+            }
+            Ask::Press(
+                press @ (Press::TurnControls(_) | Press::Bind(..) | Press::FirstControls),
+            ) => {
+                on_controls.write(OnControls(press));
             }
             Ask::Press(Press::Shoot) if page.takes_pictures() => {
                 photo.write(PhotoAsk::Shoot);
@@ -299,7 +373,7 @@ pub(super) fn drive(
                 choices.change(Row::Picture, forward)
             }
             Ask::Down(rows) => page.chosen = page.below(rows),
-            Ask::Turn { forward } => choices.change(Row::ALL[page.chosen], forward),
+            Ask::Turn { forward } => change(&mut page, &mut choices, forward, sheet),
             Ask::NextCamera => *choices.camera = choices.camera.next(),
             Ask::Press(_) | Ask::Counter => {}
         }
@@ -308,5 +382,13 @@ pub(super) fn drive(
         } else {
             clock.unpause();
         }
+    }
+}
+
+/// Changes the row that is chosen, or opens the page behind it.
+fn change(page: &mut Page, choices: &mut Choices, forward: bool, sheet: Sheet) {
+    match Row::ALL[page.chosen] {
+        Row::Controls => page.open_overview(sheet),
+        row => choices.change(row, forward),
     }
 }

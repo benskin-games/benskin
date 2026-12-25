@@ -22,44 +22,120 @@ const YELLOW: Color = Color::srgb_u8(0xe8, 0xb6, 0x2c);
 const BLUE: Color = Color::srgb_u8(0x2f, 0x63, 0xa6);
 const CANE: Color = Color::srgb_u8(0xa8, 0x72, 0x4c);
 const DARK_CANE: Color = Color::srgb_u8(0x82, 0x54, 0x3a);
+const SOOT: Color = Color::srgb_u8(0x36, 0x36, 0x38);
+const TIN: Color = Color::srgb_u8(0xa3, 0xad, 0xb5);
+const CLAY: Color = Color::srgb_u8(0xb8, 0x5a, 0x34);
+const SACK: Color = Color::srgb_u8(0xcf, 0xc6, 0xae);
+const DOUGH: Color = Color::srgb_u8(0xc8, 0x8c, 0x5a);
+const BARK: Color = Color::srgb_u8(0x6e, 0x3a, 0x26);
 const OLD_WOOD: Color = Color::srgb_u8(0x7a, 0x55, 0x40);
 const GREY_WOOD: Color = Color::srgb_u8(0x6a, 0x64, 0x5a);
 /// How many bumps the edge of a heap has.
 const SIDES: u8 = 10;
 
-/// A model full of fruit.
-pub(super) struct Fruit {
-    /// The file of its light copy. It shows the texture of the whole model.
-    pub(super) light: &'static str,
+/// The models that have a light copy, with the file of that copy. It shows the texture of the whole
+/// model.
+const LIGHT_COPIES: [(&str, &str); 25] = [
+    ("prop-basket-peppers", "prop-basket-peppers-light"),
+    ("prop-basket-tomatoes", "prop-basket-tomatoes-light"),
+    ("prop-crate-mangoes", "prop-crate-mangoes-light"),
+    ("prop-crate-oranges", "prop-crate-oranges-light"),
+    ("prop-crate-tomatoes", "prop-crate-tomatoes-light"),
+    ("prop-food-beignet-fire", "prop-food-beignet-fire-light"),
+    ("prop-food-beignet-stool", "prop-food-beignet-stool-light"),
+    ("prop-food-braise", "prop-food-braise-light"),
+    ("prop-food-breakfast", "prop-food-breakfast-light"),
+    ("prop-food-palm-wine", "prop-food-palm-wine-light"),
+    ("prop-food-pot", "prop-food-pot-light"),
+    ("prop-food-soya", "prop-food-soya-light"),
+    ("prop-food-water", "prop-food-water-light"),
+    ("prop-fuel-bottles", "prop-fuel-bottles-light"),
+    ("prop-goods-avocados", "prop-goods-avocados-light"),
+    ("prop-goods-charcoal", "prop-goods-charcoal-light"),
+    ("prop-goods-fish", "prop-goods-fish-light"),
+    ("prop-goods-greens", "prop-goods-greens-light"),
+    ("prop-goods-onions", "prop-goods-onions-light"),
+    ("prop-goods-pineapples", "prop-goods-pineapples-light"),
+    ("prop-goods-plantains", "prop-goods-plantains-light"),
+    ("prop-goods-potatoes", "prop-goods-potatoes-light"),
+    ("prop-goods-roots", "prop-goods-roots-light"),
+    ("prop-goods-tomatoes", "prop-goods-tomatoes-light"),
+    ("prop-goods-watermelons", "prop-goods-watermelons-light"),
+];
+
+/// The file of the light copy of this model, if it has one.
+pub(super) fn light_copy(model: &str) -> Option<&'static str> {
+    LIGHT_COPIES.iter().find(|(whole, _)| *whole == model).map(|&(_, light)| light)
+}
+
+/// What a heap lies in.
+#[derive(Clone, Copy, PartialEq)]
+enum Holder {
+    Nothing,
+    Crate,
+    /// A basket, a bowl or a sack: how wide its foot and its edge are from the middle, in metres, and
+    /// its colours.
+    Round(f32, f32, [Color; 2]),
+}
+
+/// What stands in for a model full of fruit, or of food.
+struct Fruit {
     /// Half the width and half the depth of the heap, and how high it starts and ends, in metres.
     half: Vec2,
     up: (f32, f32),
     colors: [Color; 2],
-    is_round: bool,
+    holder: Holder,
 }
 
 /// What stands in for the model of this name, if it is full of fruit.
-pub(super) fn fruit(model: &str) -> Option<Fruit> {
-    let basket = |light, colors| Fruit {
-        light,
-        half: Vec2::splat(0.23),
-        up: (0.25, 0.37),
-        colors,
-        is_round: true,
+fn fruit(model: &str) -> Option<Fruit> {
+    let heap =
+        |half: (f32, f32), up, colors, holder| Fruit { half: half.into(), up, colors, holder };
+    let basket = |colors| {
+        heap((0.23, 0.23), (0.25, 0.37), colors, Holder::Round(0.17, 0.255, [CANE, DARK_CANE]))
     };
-    let crate_of = |light, colors| Fruit {
-        light,
-        half: Vec2::new(0.25, 0.165),
-        up: (0.21, 0.31),
-        colors,
-        is_round: false,
-    };
+    let crate_of = |colors| heap((0.25, 0.165), (0.21, 0.31), colors, Holder::Crate);
+    let round = |foot, edge, color| Holder::Round(foot, edge, [color; 2]);
     Some(match model {
-        "prop-basket-peppers" => basket("prop-basket-peppers-light", [GREEN, DARK_GREEN]),
-        "prop-basket-tomatoes" => basket("prop-basket-tomatoes-light", [RED, DARK_RED]),
-        "prop-crate-mangoes" => crate_of("prop-crate-mangoes-light", [YELLOW, ORANGE]),
-        "prop-crate-oranges" => crate_of("prop-crate-oranges-light", [ORANGE, YELLOW]),
-        "prop-crate-tomatoes" => crate_of("prop-crate-tomatoes-light", [RED, DARK_RED]),
+        "prop-basket-peppers" => basket([GREEN, DARK_GREEN]),
+        "prop-basket-tomatoes" => basket([RED, DARK_RED]),
+        "prop-crate-mangoes" => crate_of([YELLOW, ORANGE]),
+        "prop-crate-oranges" => crate_of([ORANGE, YELLOW]),
+        "prop-crate-tomatoes" => crate_of([RED, DARK_RED]),
+        "prop-food-beignet-fire" => {
+            heap((0.27, 0.27), (0.3, 0.38), [DOUGH, OLD_WOOD], round(0.22, 0.32, SOOT))
+        }
+        "prop-food-braise" => {
+            heap((0.25, 0.25), (0.22, 0.32), [YELLOW, SOOT], round(0.23, 0.26, SOOT))
+        }
+        "prop-food-pot" => heap((0.31, 0.31), (0.62, 0.7), [TIN, TIN], round(0.27, 0.32, TIN)),
+        "prop-food-soya" => {
+            heap((0.42, 0.42), (0.56, 0.65), [BARK, OLD_WOOD], round(0.25, 0.42, CLAY))
+        }
+        "prop-goods-avocados" => {
+            heap((0.32, 0.27), (0.0, 0.34), [DARK_GREEN, GREEN], Holder::Nothing)
+        }
+        "prop-goods-fish" => heap((0.27, 0.27), (0.03, 0.15), [SOOT, BARK], round(0.25, 0.34, TIN)),
+        "prop-goods-greens" => {
+            heap((0.43, 0.27), (0.0, 0.13), [GREEN, DARK_GREEN], Holder::Nothing)
+        }
+        "prop-goods-onions" => {
+            heap((0.21, 0.21), (0.46, 0.6), [ORANGE, OLD_WOOD], round(0.2, 0.25, SACK))
+        }
+        "prop-goods-pineapples" => {
+            heap((0.24, 0.24), (0.24, 0.48), [GREEN, DARK_GREEN], round(0.22, 0.23, YELLOW))
+        }
+        "prop-goods-plantains" => heap((0.4, 0.34), (0.0, 0.38), [GREEN, YELLOW], Holder::Nothing),
+        "prop-goods-potatoes" => {
+            heap((0.2, 0.2), (0.32, 0.47), [DOUGH, CANE], round(0.17, 0.24, SOOT))
+        }
+        "prop-goods-roots" => heap((0.33, 0.3), (0.0, 0.26), [BARK, OLD_WOOD], Holder::Nothing),
+        "prop-goods-tomatoes" => {
+            heap((0.25, 0.25), (0.22, 0.37), [RED, DARK_RED], round(0.19, 0.29, BLUE))
+        }
+        "prop-goods-watermelons" => {
+            heap((0.37, 0.32), (0.0, 0.47), [GREEN, DARK_GREEN], Holder::Nothing)
+        }
         _ => return None,
     })
 }
@@ -87,8 +163,8 @@ pub(super) fn soup_of(look: Look, models: &HashMap<&'static str, Soup>, copy: Co
                 if copy == Copy::WithoutStandIns && stand_in(name).is_some() {
                     continue;
                 }
-                let light = fruit(name).filter(|_| copy == Copy::Light);
-                let light = light.and_then(|it| models.get(it.light));
+                let light = light_copy(name).filter(|_| copy == Copy::Light);
+                let light = light.and_then(|it| models.get(it));
                 let Some(model) = light.or_else(|| models.get(name)) else {
                     let size = look.size();
                     return Soup::boxed(
@@ -150,10 +226,13 @@ fn on_a_ring(side: u8, sides: u8) -> Vec2 {
 }
 
 impl Fruit {
-    /// The basket or the crate, without its bottom.
+    /// What the heap lies in, without its bottom.
     fn body(&self) -> Soup {
         let rim = self.up.0;
-        if !self.is_round {
+        let Holder::Round(foot_ring, edge, colors) = self.holder else {
+            if self.holder == Holder::Nothing {
+                return Soup::default();
+            }
             // Two boards on each side, of different woods.
             let size = Vec3::new(0.55, rim / 2.0 - 0.01, 0.38);
             let board = |up: f32, wide: f32, color: Color| {
@@ -163,15 +242,15 @@ impl Fruit {
             let mut body = board(0.25, 0.98, OLD_WOOD);
             body.add(&board(0.78, 1.0, GREY_WOOD), Transform::IDENTITY);
             return body;
-        }
-        let colors = [CANE, DARK_CANE].map(|it| it.to_linear().to_f32_array());
+        };
+        let colors = colors.map(|it| it.to_linear().to_f32_array());
         let at = |side: u8, ring: f32, up: f32| {
             let turn = on_a_ring(side, SIDES) * ring;
             Vec3::new(turn.x, up, turn.y)
         };
         let triangles = (0..SIDES).flat_map(|side| {
-            let (foot, foot_beside) = (at(side, 0.17, 0.0), at(side + 1, 0.17, 0.0));
-            let (top, top_beside) = (at(side, 0.255, rim + 0.02), at(side + 1, 0.255, rim + 0.02));
+            let (foot, foot_beside) = (at(side, foot_ring, 0.0), at(side + 1, foot_ring, 0.0));
+            let (top, top_beside) = (at(side, edge, rim + 0.02), at(side + 1, edge, rim + 0.02));
             [
                 ([foot, top, foot_beside], colors[0]),
                 ([foot_beside, top, top_beside], colors[usize::from(side % 2)]),
@@ -187,8 +266,11 @@ impl Fruit {
             let turn = on_a_ring(side, SIDES) * ring;
             let bump = if side.is_multiple_of(2) { 1.0 } else { 0.75 };
             // The heap of a crate reaches into its corners.
-            let turn =
-                if self.is_round { turn } else { turn / turn.abs().max_element().max(0.8) * ring };
+            let turn = if self.holder != Holder::Crate {
+                turn
+            } else {
+                turn / turn.abs().max_element().max(0.8) * ring
+            };
             Vec3::new(
                 turn.x * self.half.x,
                 low + (high - low) * height * bump,

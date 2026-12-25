@@ -74,6 +74,9 @@ number from 7 to 22:
 
 ## Controls
 
+These are the controls of the first start. [The player can change them](#the-overview-of-the-controls). The one
+table that says which key or button does what is `crates/game/src/play/bindings.rs`.
+
 | Key | Action |
 |---|---|
 | Up arrow or W | Accelerate |
@@ -97,6 +100,7 @@ number from 7 to 22:
 | R, or the left button of a gamepad | On foot beside the bike, [mend a small part](#repairs-at-the-roadside) |
 | N, not in release builds | Skip to the next change of weather |
 | H, not in release builds | Skip one hour, and go from the night back to the morning |
+| C, or right on the cross of a gamepad, or the button with a question mark | Open or close [the overview of the controls](#the-overview-of-the-controls) |
 | Escape or P, or Start on a gamepad | Open or close [the settings page](#the-settings-page). On the large map, Escape closes the map. On the first start, Select on a gamepad opens the page |
 | M, or up on the cross of a gamepad | Open or close [the large map](#the-map) |
 | F, or down on the cross of a gamepad | Only in the desktop game: stop the ride for [the picture mode](#the-picture-mode), or go back to it |
@@ -260,6 +264,7 @@ button of a gamepad goes to another one.
 | Look speed | 50% to 200% |
 | Up and down | Normal or inverted |
 | Thumbs | Normal or swapped |
+| Controls | Opens [the overview of the controls](#the-overview-of-the-controls) |
 | Language | French or English, for this page, the words of the hints and what people say. The first start uses French |
 
 | Row of the graphics | Values |
@@ -303,6 +308,34 @@ browser, Escape also leaves the full screen.
 The font is Baloo 2, under the SIL Open Font License. It is not in git. `just font` downloads it, checks
 its SHA-256 and puts it in `crates/game/assets/fonts` with its licence. Each recipe that builds the
 game for a player runs it first. After a bare `cargo run` without it, the page and the hints have no words.
+
+## The overview of the controls
+
+It says what each key, button or thumb does, with the player's own choices. It fills the screen, and the ride
+goes on behind it. It first shows the device in use: the keyboard, the gamepad or the thumbs. Left and right show
+another one.
+
+**Change the controls**, or Enter, goes on to the page that changes them. Each action has two keys and one part of
+a gamepad. The player picks a box, then presses the new key.
+
+| The player presses | What the page does |
+|---|---|
+| A key that is free | Puts it in the box |
+| A key of another action | Says which action has it. The same press again swaps the two |
+| F1 to F4, 1, 2 or 3 | Says what the key always does |
+| A stick, for something that lasts no time, such as the headlamp | Asks for a button |
+| Escape, or Start on a gamepad | Stops waiting |
+
+- **Reset all** brings the first controls back. A finger or the mouse can press it.
+- Menus, the large map and the picture mode keep their own keys, so nobody can lock themselves out. Escape and
+  Start always open the settings.
+- The stick that steers also walks. The other stick looks around, unless the player gave it something else to do.
+  Without a stick that steers, the buttons that ride also walk.
+- A key has the name that the player's own keyboard gives it, once the game has seen it pressed.
+- A browser keeps Ctrl and Alt for itself, so only the other builds offer them.
+
+The game keeps the controls in the same place as [the quality tier](quality.md), under the name `controls`. A text
+that it cannot read gives the first controls.
 
 ## The text
 
@@ -413,6 +446,7 @@ The game draws these buttons, and the map.
 | What | When |
 |---|---|
 | The button that opens the settings | At the top right, always but on the settings page and at the counter. The first start has its own |
+| The button with a question mark, for [the overview of the controls](#the-overview-of-the-controls) | Beside the one of the settings, while the player rides. On a narrow screen, below the other buttons |
 | The button of the headlamp | Under the one of the settings, while the player rides |
 | The button that opens the picture mode | Under the one of the headlamp, in the desktop game |
 | The button to get off | At the right, while the bike has stopped |

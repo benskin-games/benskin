@@ -4,15 +4,11 @@
 use bevy::{input::touch::Touches, prelude::*, window::PrimaryWindow};
 
 use crate::{
+    bindings::{Action, Bindings},
     settings_page::{Page, riding},
     sound::{Heard, Short, Sound},
     touch::Halves,
 };
-
-/// The key of the horn.
-pub const HORN_KEY: KeyCode = KeyCode::Space;
-/// The button of the horn on a gamepad: a press on the left stick.
-pub const HORN_BUTTON: GamepadButton = GamepadButton::LeftThumb;
 
 /// A press this long becomes the long horn, in seconds.
 const LONG_AFTER: f32 = 0.25;
@@ -80,6 +76,7 @@ impl Plugin for HornPlugin {
     fn build(&self, app: &mut App) {
         app.init_resource::<Horn>()
             .init_resource::<Halves>()
+            .init_resource::<Bindings>()
             .add_message::<Heard>()
             .add_systems(Update, sound);
     }
@@ -98,7 +95,7 @@ fn sound(
     mut commands: Commands,
     time: Res<Time<Real>>,
     (keys, touches, gamepads): (Res<ButtonInput<KeyCode>>, Res<Touches>, Query<&Gamepad>),
-    (page, halves): (Option<Res<Page>>, Res<Halves>),
+    (page, halves, bindings): (Option<Res<Page>>, Res<Halves>, Res<Bindings>),
     window: Single<&Window, With<PrimaryWindow>>,
     mut horn: ResMut<Horn>,
     (mut landed, mut rode): (Local<Vec<(u64, f32)>>, Local<bool>),
@@ -124,9 +121,8 @@ fn sound(
         .collect();
     landed.retain(|(id, _)| touches.get_pressed(*id).is_some());
 
-    let first =
-        keys.just_pressed(HORN_KEY) || gamepads.iter().any(|pad| pad.just_pressed(HORN_BUTTON));
-    let holds = keys.pressed(HORN_KEY) || gamepads.iter().any(|pad| pad.pressed(HORN_BUTTON));
+    let first = bindings.asks(Action::Horn, &keys, gamepads);
+    let holds = bindings.holds(Action::Horn, &keys, gamepads);
     let pressed = ready && (first || (holds && horn.held.is_some()));
     let tapped = ready && tapped(&ended, *halves, window.width());
     match horn.step(pressed, tapped, time.delta_secs()) {

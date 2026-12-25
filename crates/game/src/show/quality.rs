@@ -15,7 +15,7 @@ use bevy::{
     },
 };
 
-use crate::{mirror::Eye, ports::TextStore, sky};
+use crate::{bindings::fixed, mirror::Eye, ports::TextStore, sky};
 
 /// The tier in use now, and the platform that says what it draws.
 #[derive(Resource, Debug, Clone, Copy, PartialEq, Eq)]
@@ -94,10 +94,10 @@ fn announce_first_start(first: Res<AwaitingFirstChoice>) {
 #[must_use]
 pub fn tier_for_key(key: KeyCode, current: Quality) -> Option<Quality> {
     match key {
-        KeyCode::Digit1 => Some(Quality::Low),
-        KeyCode::Digit2 => Some(Quality::Medium),
-        KeyCode::Digit3 => Some(Quality::High),
-        KeyCode::F1 => Some(current.next()),
+        fixed::LOW_TIER => Some(Quality::Low),
+        fixed::MEDIUM_TIER => Some(Quality::Medium),
+        fixed::HIGH_TIER => Some(Quality::High),
+        fixed::NEXT_TIER => Some(current.next()),
         _ => None,
     }
 }
@@ -131,7 +131,7 @@ impl QualityPicker<'_> {
 
 /// Keys 1, 2 and 3 pick a tier; F1 goes to the next one.
 fn read_keys(keys: Res<ButtonInput<KeyCode>>, mut tier: QualityPicker) {
-    let picked = [KeyCode::Digit1, KeyCode::Digit2, KeyCode::Digit3, KeyCode::F1]
+    let picked = [fixed::LOW_TIER, fixed::MEDIUM_TIER, fixed::HIGH_TIER, fixed::NEXT_TIER]
         .into_iter()
         .find(|key| keys.just_pressed(*key))
         .and_then(|key| tier_for_key(key, tier.now()));

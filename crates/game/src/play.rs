@@ -2,6 +2,7 @@
 //! and never what draws.
 
 pub mod bike;
+pub mod bindings;
 pub mod bumps;
 pub mod busy;
 pub mod cars;
