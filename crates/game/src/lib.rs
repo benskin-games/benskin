@@ -33,6 +33,7 @@ pub use play::games;
 pub use play::seeds;
 
 // The modules that moved keep their names here.
+pub use play::bystanders;
 pub(crate) use play::floor;
 pub use play::floored;
 pub use play::kick;
