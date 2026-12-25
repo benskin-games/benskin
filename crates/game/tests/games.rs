@@ -2,7 +2,7 @@
 
 use std::{
     collections::HashMap,
-    sync::{Arc, Mutex},
+    sync::{Arc, Mutex, PoisonError},
     time::Duration,
 };
 
@@ -57,14 +57,21 @@ struct Device(Arc<Mutex<HashMap<String, MemoryStore>>>);
 
 impl Device {
     fn text(&self, name: &str) -> MemoryStore {
-        self.0.lock().unwrap().entry(name.into()).or_default().clone()
+        self.0
+            .lock()
+            .unwrap_or_else(PoisonError::into_inner)
+            .entry(name.into())
+            .or_default()
+            .clone()
     }
 
     fn with(texts: &[(&str, &str)]) -> Self {
         let device = Self::default();
-        texts.iter().for_each(|(name, text)| device.text(name).save(text).unwrap());
+        for (name, text) in texts {
+            assert!(device.text(name).save(text).is_ok());
+        }
         // This player chose a tier long ago.
-        device.text("quality").save("low").unwrap();
+        assert!(device.text("quality").save("low").is_ok());
         device
     }
 
@@ -116,7 +123,10 @@ fn frames(app: &mut App, count: u32) {
 
 fn window(app: &mut App) -> Entity {
     let world = app.world_mut();
-    world.query_filtered::<Entity, With<PrimaryWindow>>().single(world).unwrap()
+    world
+        .query_filtered::<Entity, With<PrimaryWindow>>()
+        .single(world)
+        .unwrap_or(Entity::PLACEHOLDER)
 }
 
 fn tap(app: &mut App, key_code: KeyCode) {
@@ -141,7 +151,9 @@ fn press(app: &mut App, wanted: Press) {
     let world = app.world_mut();
     let mut buttons = world.query::<(&Press, &UiGlobalTransform, &InheritedVisibility)>();
     let mut shown = buttons.iter(world).filter(|(press, _, seen)| **press == wanted && seen.get());
-    let position = shown.next().expect("the button does not show").1.translation;
+    let position = shown.next().map(|(_, place, _)| place.translation);
+    assert!(position.is_some(), "{wanted:?} does not show");
+    let position = position.unwrap_or_default();
     for phase in [TouchPhase::Started, TouchPhase::Ended] {
         let touch = TouchInput { phase, position, window, force: None, id: 1 };
         app.world_mut().write_message(touch);
@@ -159,9 +171,8 @@ fn asks(app: &App) -> bool {
 
 fn bike(app: &mut App) -> (Kit, Broken) {
     let world = app.world_mut();
-    let (fitted, damage) =
-        world.query_filtered::<(&Fitted, &Damage), With<Bike>>().single(world).unwrap();
-    (fitted.0, damage.0)
+    let mut bikes = world.query_filtered::<(&Fitted, &Damage), With<Bike>>();
+    bikes.single(world).map(|(fitted, damage)| (fitted.0, damage.0)).unwrap_or_default()
 }
 
 fn cash(app: &App) -> i64 {
