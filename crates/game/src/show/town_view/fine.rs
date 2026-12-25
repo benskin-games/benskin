@@ -6,7 +6,11 @@ use bevy::{
     gltf::{Gltf, GltfLoaderSettings},
 };
 
-use super::{Looks, Rolling, Wheel, parts::{BEFORE, Models}, *};
+use super::{
+    Looks, Rolling, Wheel,
+    parts::{BEFORE, Models},
+    *,
+};
 use benskin_sim::cars::DRIVES;
 
 use crate::{mirror::Eye, vehicle_look};
@@ -55,11 +59,7 @@ pub(super) fn open(
     commands.insert_resource(FineVehicles { left, models: HashMap::new() });
 }
 
-pub(super) fn read(
-    assets: Res<AssetServer>,
-    models: Models,
-    mut fine: ResMut<FineVehicles>,
-) {
+pub(super) fn read(assets: Res<AssetServer>, models: Models, mut fine: ResMut<FineVehicles>) {
     let is_settled = |(.., file): &(Look, &str, Handle<Gltf>)| {
         let state = assets.recursive_dependency_load_state(file);
         state.is_loaded() || state.is_failed()
@@ -85,13 +85,16 @@ type Vehicles<'w, 's> = Query<
     With<Dressed>,
 >;
 
+type Shown<'w, 's> =
+    Query<'w, 's, (Option<&'static Detail>, &'static mut Mesh3d, Has<Wheel>, Has<LitGlass>)>;
+
 /// Gives a vehicle its fine model while the player is close to it.
 pub(super) fn choose(
     (choice, asked): (Option<Res<QualityChoice>>, Res<ModelDetail>),
     (plain, fine): (Res<Looks>, Res<FineVehicles>),
     eye: Single<&GlobalTransform, Eye>,
     vehicles: Vehicles,
-    mut parts: Query<(Option<&Detail>, &mut Mesh3d, Has<Wheel>, Has<LitGlass>)>,
+    mut parts: Shown,
 ) {
     let level = quality::now(choice);
     let shows = match level {
