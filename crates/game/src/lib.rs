@@ -10,6 +10,8 @@ pub mod bench;
 pub mod bike_motion;
 pub mod breakage;
 pub mod counter;
+#[cfg(feature = "demo")]
+pub mod demo;
 pub mod frame_log;
 pub mod fullscreen;
 pub mod graphics;

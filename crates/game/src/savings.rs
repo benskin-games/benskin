@@ -40,7 +40,7 @@ struct Savings {
     second: u32,
 }
 
-fn item_name(item: Item) -> &'static str {
+pub(crate) fn item_name(item: Item) -> &'static str {
     match item {
         Item::Umbrella => "umbrella",
         Item::Padlock => "padlock",
@@ -48,7 +48,7 @@ fn item_name(item: Item) -> &'static str {
     }
 }
 
-fn part_name(part: Part) -> &'static str {
+pub(crate) fn part_name(part: Part) -> &'static str {
     match part {
         Part::Headlamp => "headlamp",
         Part::Wheel => "wheel",

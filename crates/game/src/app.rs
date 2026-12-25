@@ -25,6 +25,7 @@ use crate::{
     money_plate::MoneyPlatePlugin,
     on_foot_view::SeatButtonPlugin,
     photo::{self, PhotoPlugin},
+    ports::TextStore,
     rivals::KeepRespectPlugin,
     savings::{self, SavingsPlugin},
     settings::SettingsPlugin,
@@ -39,7 +40,11 @@ use crate::{
     yards::YardsMemoryPlugin,
 };
 
-#[cfg(any(debug_assertions, feature = "android-test"))]
+#[cfg(any(
+    feature = "demo",
+    feature = "android-test",
+    all(debug_assertions, target_os = "android")
+))]
 use crate::frame_log;
 
 /// Starts Benskin.
@@ -50,6 +55,19 @@ pub fn main() -> AppExit {
     #[cfg(all(feature = "self-update", any(windows, target_os = "linux", target_os = "macos")))]
     benskin_updater::start();
 
+    let mut app = build(platform_store, savings::platform_store());
+    if let Some(hour) = daylight::asked_hour() {
+        app.insert_resource(FirstHour(hour));
+    }
+    app.run()
+}
+
+/// The whole game. It keeps the money in `savings`, and each other text in the store that `store`
+/// gives for its name.
+pub(crate) fn build<Store: TextStore>(
+    store: impl Fn(&str) -> Store,
+    savings: impl TextStore,
+) -> App {
     let mut app = App::new();
     app.add_plugins(
         DefaultPlugins
@@ -61,15 +79,19 @@ pub fn main() -> AppExit {
                 ..default()
             }),
     );
-    #[cfg(any(debug_assertions, feature = "android-test"))]
+    #[cfg(any(
+        feature = "demo",
+        feature = "android-test",
+        all(debug_assertions, target_os = "android")
+    ))]
     app.add_plugins(frame_log::FrameLogPlugin);
     #[cfg(target_arch = "wasm32")]
     app.insert_resource(bevy::render::error_handler::RenderErrorHandler(tell_the_page));
-    add_game_plugins(&mut app, platform_store("quality"));
+    add_game_plugins(&mut app, store("quality"));
     app.add_plugins((
         // One call takes 15 plugins at most.
-        (LookPlugin::new(platform_store("look")), BindingsPlugin::new(platform_store("controls"))),
-        SettingsPlugin::new(platform_store("settings")),
+        (LookPlugin::new(store("look")), BindingsPlugin::new(store("controls"))),
+        SettingsPlugin::new(store("settings")),
         SettingsPagePlugin,
         LampButtonPlugin,
         (SoundPlugin, ShakePlugin),
@@ -78,14 +100,11 @@ pub fn main() -> AppExit {
         FirstStartPlugin,
         MoneyPlatePlugin,
         (SeatButtonPlugin, TheftButtonsPlugin),
-        (
-            SavingsPlugin::new(savings::platform_store()),
-            KeepRespectPlugin::new(platform_store("riders")),
-        ),
+        (SavingsPlugin::new(savings), KeepRespectPlugin::new(store("riders"))),
         CounterPagePlugin,
-        YardsMemoryPlugin::new(platform_store("yards")),
+        YardsMemoryPlugin::new(store("yards")),
         (SpeechPlugin, StrangersTalkPlugin, SpeechBubblePlugin),
-        MiniMapPlugin::new(platform_store("map")),
+        MiniMapPlugin::new(store("map")),
     ));
     if photo::platform_offers() {
         app.add_plugins(PhotoPlugin::new(photo::platform_folder()));
@@ -93,10 +112,7 @@ pub fn main() -> AppExit {
     if fullscreen::platform_offers() {
         app.add_plugins(FullscreenPlugin);
     }
-    if let Some(hour) = daylight::asked_hour() {
-        app.insert_resource(FirstHour(hour));
-    }
-    app.run()
+    app
 }
 
 /// Stops the game after a drawing error, as Bevy does, and lets `web/index.html` tell the player.

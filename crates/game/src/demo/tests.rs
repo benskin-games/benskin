@@ -1,0 +1,186 @@
+use std::{collections::HashSet, time::Duration};
+
+use avian3d::prelude::LinearVelocity;
+use benskin_sim::{crossing::Kind, map::PlaceKind, parts::Part};
+use bevy::time::TimeUpdateStrategy;
+
+use super::*;
+use crate::{
+    SimulationPlugin,
+    bike::Bike,
+    client::{Client, Passenger},
+    parts::{Damage, Smashed},
+    police::{Check, PolicePlugin},
+    riders::{RidersPlugin, Waving},
+    theft::{TheftPlugin, Thief},
+};
+
+fn words(line: &str) -> Vec<String> {
+    line.split_whitespace().map(String::from).collect()
+}
+
+/// The words of a demo that starts, and the scene that they make.
+fn started(line: &str) -> (App, Scene) {
+    let Ok(Command::Show { unit, options, .. }) = read(&words(line)) else {
+        unreachable!("{line} does not start")
+    };
+    let mut app = App::new();
+    app.add_plugins((MinimalPlugins, TransformPlugin, SimulationPlugin))
+        .add_plugins((RidersPlugin, PolicePlugin, TheftPlugin))
+        .insert_resource(TimeUpdateStrategy::ManualDuration(Duration::from_micros(15_625)));
+    stage(&mut app, unit, |scene| options.change(scene));
+    app.finish();
+    app.cleanup();
+    let scene = app.world().resource::<Scene>().clone();
+    (app, scene)
+}
+
+fn refusal(line: &str) -> String {
+    match read(&words(line)) {
+        Err(refusal) => refusal,
+        Ok(_) => unreachable!("{line} is not refused"),
+    }
+}
+
+fn wait(app: &mut App, seconds: f32) {
+    (0..(seconds * 64.0) as u32).for_each(|_| app.update());
+}
+
+fn count<Who: Component>(app: &mut App) -> usize {
+    let world = app.world_mut();
+    world.query_filtered::<(), With<Who>>().iter(world).count()
+}
+
+fn units(module: &str) -> &'static [Unit] {
+    MODULES.iter().find(|it| it.name == module).map_or(&[], |it| it.units)
+}
+
+#[test]
+fn each_name_is_there_once_and_everything_is_listed() {
+    let Ok(Command::Tell(list)) = read(&[]) else { unreachable!("no list") };
+    let names: HashSet<_> = MODULES.iter().map(|module| module.name).collect();
+    assert_eq!(names.len(), MODULES.len());
+    for module in MODULES {
+        let names: HashSet<_> = module.units.iter().map(|unit| unit.name).collect();
+        assert_eq!(names.len(), module.units.len(), "{}", module.name);
+        assert!(list.contains(module.name) && names.iter().all(|name| list.contains(name)));
+        let Ok(Command::Tell(units)) = read(&words(module.name)) else { unreachable!("no units") };
+        assert!(module.units.iter().all(|unit| units.contains(unit.what)));
+    }
+}
+
+/// Whoever adds one of these to the game finds out here that `just demo` cannot show it yet.
+#[test]
+fn every_part_client_party_and_place_has_a_unit() {
+    let has = |name: &str| units("bike").iter().any(|unit| unit.name == name);
+    assert!(Part::ALL.map(command::spoken).iter().all(|part| has(part)));
+    let seated: HashSet<_> = units("client")
+        .iter()
+        .filter_map(|unit| {
+            let mut scene = Scene::default();
+            (unit.stage)(&mut App::new(), &mut scene);
+            scene.client
+        })
+        .collect();
+    let known = Passenger::ALL.into_iter().filter(|who| !who.is_stranger());
+    assert!(known.clone().all(|who| seated.contains(&who)), "{seated:?}");
+    assert_eq!(units("crossing").len(), Kind::ALL.len());
+    for name in ["crossroads", "market", "bus-station", "police-check", "estate", "lowland"] {
+        assert_ne!(place::start(name), Some(place::Start::default()), "{name}");
+    }
+    let map = crate::street::map();
+    assert!(map.places.iter().any(|place| place.kind == PlaceKind::Market));
+}
+
+#[test]
+fn the_options_change_what_the_unit_chose() {
+    let line = "bike seat --hour 20.5 --weather rain --at market --speed 36 --broken wheel,tail-lamp \
+                --kit padlock --money -500 --busy";
+    let (mut app, scene) = started(line);
+    assert_eq!((scene.hour, scene.money, scene.busy), (20.5, -500, true));
+    assert!((scene.speed.unwrap() - 10.0).abs() < 1e-3);
+    app.update();
+    let world = app.world_mut();
+    let (place, damage) =
+        world.query_filtered::<(&Transform, &Damage), With<Bike>>().single(world).unwrap();
+    assert!(place.translation.xz().distance(scene.start.at) < 0.5, "{place:?}");
+    assert_eq!(damage.0.parts().collect::<Vec<_>>(), [Part::Wheel, Part::TailLamp]);
+    let day = world.resource::<crate::weather::Day>();
+    assert_eq!((day.hour(), day.weather()), (20.5, benskin_sim::weather::Weather::Rain));
+}
+
+#[test]
+fn a_word_that_nobody_knows_is_refused_with_what_there_is() {
+    assert!(refusal("cook").contains("police"));
+    assert!(refusal("police cook").contains("corrupt"));
+    assert!(refusal("police honest --colour red").contains("--weather"));
+    assert!(refusal("police honest --hour").contains("needs a value"));
+    assert!(refusal("police honest --hour 30").contains("from 7 to 22"));
+    assert!(refusal("police honest --broken roof").contains("tail-lamp"));
+    assert!(refusal("police honest --at moon").contains("market"));
+    assert!(refusal("police honest --after 3").contains("--picture"));
+}
+
+#[test]
+fn a_check_waits_ahead_and_the_street_is_empty() {
+    let (mut app, _) = started("police corrupt");
+    wait(&mut app, 0.5);
+    let world = app.world_mut();
+    let check = world.query::<&Check>().single(world).unwrap();
+    assert_eq!(check.officer(), benskin_sim::checkpoint::Officer::Corrupt);
+    assert_eq!(count::<crate::riders::OtherRider>(&mut app), 0);
+}
+
+#[test]
+fn someone_waits_and_the_seat_is_free() {
+    let (mut app, _) = started("client waits");
+    wait(&mut app, 0.5);
+    assert_eq!((count::<Client>(&mut app), count::<Waving>(&mut app)), (0, 1));
+}
+
+#[test]
+fn the_driver_leaves_the_bike_and_a_thief_comes() {
+    let (mut app, _) = started("theft lost");
+    wait(&mut app, 2.0);
+    assert_eq!(count::<Thief>(&mut app), 1);
+}
+
+/// The speed of the bike after each step, for some seconds.
+fn speeds(app: &mut App, seconds: f32) -> Vec<f32> {
+    let speed = |app: &mut App| {
+        app.update();
+        let world = app.world_mut();
+        let mut bikes = world.query_filtered::<&LinearVelocity, With<Bike>>();
+        bikes.single(world).map_or(0.0, |velocity| velocity.xz().length())
+    };
+    (0..(seconds * 64.0) as u32).map(|_| speed(app)).collect()
+}
+
+#[test]
+fn the_bike_crashes_by_itself_into_a_wall_and_a_car() {
+    for line in ["crash wall", "crash car"] {
+        let (mut app, _) = started(line);
+        let speeds = speeds(&mut app, 4.0);
+        assert!(speeds[..110].iter().all(|speed| *speed < 1.0), "{line} starts at once");
+        assert!(speeds.iter().any(|speed| *speed > 10.0), "{line} never rides");
+        // Without anything in the way, it would still roll.
+        assert!(speeds[speeds.len() - 1] < 2.0, "{line} hits nothing: {speeds:?}");
+    }
+}
+
+#[test]
+fn the_bike_smashes_a_bench_and_a_stall_by_itself() {
+    #[derive(Resource, Default)]
+    struct Hits(usize);
+    for line in ["crash bench", "crash stall"] {
+        let (mut app, _) = started(line);
+        app.init_resource::<Hits>().add_systems(
+            Last,
+            |mut smashed: MessageReader<Smashed>, mut hits: ResMut<Hits>| {
+                hits.0 += smashed.read().count();
+            },
+        );
+        wait(&mut app, 4.0);
+        assert!(app.world().resource::<Hits>().0 > 0, "{line} hits nothing");
+    }
+}
