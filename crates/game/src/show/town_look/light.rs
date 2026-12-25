@@ -58,6 +58,8 @@ impl Look {
             // Many pieces stand side by side, and each one is a plain slab.
             Self::Building(BuildingKind::YardWall, _) => [60, 12],
             Self::Building(BuildingKind::StadiumWall, 0..2) => [60, 12],
+            // Its light copy is a file. From far, its fence, its hut, its gate and its sign are boxes.
+            Self::Building(BuildingKind::Scrapyard, _) => [2_950, 132],
             // The words on its boards tell whose stadium it is.
             Self::Building(BuildingKind::StadiumWall, _) => [150, 12],
             // Only the seats and the roof tell a stand from a wall.
@@ -119,23 +121,19 @@ impl Look {
     }
 
     pub(crate) fn reach(self, level: Level) -> Reach {
-        if matches!(self, Self::Vehicle(_)) {
-            // Beside the player, the corners of the light copy show even in a small picture.
+        let is_vehicle = matches!(self, Self::Vehicle(_));
+        if is_vehicle || self.textured().is_some() {
             return match level {
+                // The light copy keeps the texture. Only the corners of a vehicle beside the
+                // player show in a small picture.
+                Level::Least if !is_vehicle => Reach { whole: 0.1, middle: 26.0 },
+                Level::Light if !is_vehicle => Reach { whole: 0.2, middle: 30.0 },
                 Level::Least => Reach { whole: 8.0, middle: 30.0 },
                 Level::Light => Reach { whole: 10.0, middle: 40.0 },
                 Level::Medium => Reach { whole: 25.0, middle: 110.0 },
                 Level::Strong => Reach { whole: 60.0, middle: 250.0 },
                 Level::Full => Reach { whole: 120.0, middle: 500.0 },
             };
-        }
-        if self.textured().is_some() {
-            // The light copy keeps the texture, so a light level never needs more.
-            match level {
-                Level::Least => return Reach { whole: 0.1, middle: 30.0 },
-                Level::Light => return Reach { whole: 0.2, middle: 40.0 },
-                _ => {}
-            }
         }
         if matches!(self, Self::Building(BuildingKind::Villa, 2..)) {
             // Its barbed wire alone has 1,800 triangles: too many beside the road for a light level.
