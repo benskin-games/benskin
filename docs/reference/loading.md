@@ -49,6 +49,9 @@ The far houses of each part of the map, 130 m wide, are one mesh. When some of i
 yet, plain houses of the same size stand in for them. The game joins the part again when they come. A
 house shows its nearer looks only after that, so nobody sees a plain house through a real one.
 
+The graphics chip draws each mesh by itself. So a computer shows four neighbouring parts as one mesh once
+they are more than 300 m away. The mesh is made of the same houses, so the player sees no change.
+
 Other threads make the models, so the ride goes on.
 
 The models that show first on the next map load while the player is less than 300 m from the gate. The picture
