@@ -6,14 +6,17 @@
 //! for each kind of house would be too many. The parts of a far look are also in the nearer looks,
 //! at the same place and of the same colour, so nobody sees both.
 
-use std::f32::consts::{FRAC_PI_2, PI};
+use std::{
+    collections::HashMap,
+    f32::consts::{FRAC_PI_2, PI},
+};
 
 use benskin_sim::quality::Level;
 use bevy::{camera::visibility::VisibilityRange, light::NotShadowCaster, prelude::*};
 
 use crate::{
     cars::Car,
-    cars_view::Wheel,
+    cars_view::{LAMPS_SHOW, LampsAt, LitGlass, Wheel},
     finish::{FinishPlugin, ModelDetail},
     ground::Streamed,
     lamps::{self, StreetLamp},
@@ -30,8 +33,10 @@ use crate::{
 mod built;
 mod copies;
 mod far;
+mod fine;
 mod gone;
 mod making;
+mod parts;
 
 pub use far::FarTown;
 use far::far_range;
@@ -70,6 +75,14 @@ impl Plugin for TownViewPlugin {
                     )
                     .after(dress),
                 improve.run_if(resource_exists::<Better>),
+                (
+                    fine::open.run_if(not(resource_exists::<fine::FineVehicles>)),
+                    fine::read.run_if(resource_exists::<fine::FineVehicles>),
+                    fine::choose.run_if(
+                        resource_exists::<Looks>.and_then(resource_exists::<fine::FineVehicles>),
+                    ),
+                )
+                    .chain(),
             )
                 .chain(),
         );
@@ -84,6 +97,17 @@ struct Rolling<Part> {
     wheel: Part,
     /// The middle of each wheel.
     at: Vec<Vec3>,
+    /// The glass of its lamps while they shine.
+    glass: Part,
+    lamps: LampsAt,
+}
+
+impl Rolling<Mesh> {
+    /// The same with a handle in place of each mesh.
+    fn kept(self, mut keep: impl FnMut(Mesh) -> Handle<Mesh>) -> Rolling<Handle<Mesh>> {
+        let Self { frame, wheel, at, glass, lamps } = self;
+        Rolling { frame: keep(frame), wheel: keep(wheel), at, glass: keep(glass), lamps }
+    }
 }
 
 /// The light that comes through a parasol at night.
@@ -171,6 +195,9 @@ fn dress(
         let details = if is_joined { 2 } else { 3 };
         let textured = looks.textured.get(&look);
         let rolling = looks.rolling.get(&look).filter(|_| drives);
+        if let Some(rolling) = rolling {
+            commands.entity(entity).insert(rolling.lamps);
+        }
         commands.entity(entity).insert(Dressed).with_children(|thing| {
             for (detail, mesh) in (0..).zip(meshes).take(details) {
                 let mesh = rolling.filter(|_| detail == 0).map_or(mesh, |it| &it.frame);
@@ -208,6 +235,17 @@ fn dress(
                     MeshMaterial3d(paint.clone()),
                     range(look, 0, level, drives),
                     Transform::from_translation(at).with_rotation(around),
+                ));
+            }
+            if let Some(rolling) = rolling {
+                thing.spawn((
+                    LitGlass,
+                    Streamed,
+                    VisibilityRange::abrupt(0.0, LAMPS_SHOW),
+                    Mesh3d(rolling.glass.clone()),
+                    MeshMaterial3d(looks.lit.clone()),
+                    NotShadowCaster,
+                    Visibility::Hidden,
                 ));
             }
             // `light_the_cloth` gives it the shape of the copy that shows.

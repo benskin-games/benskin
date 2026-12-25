@@ -81,15 +81,16 @@ test("the browser build fails over the limit for the first load, and over the li
   assert.doesNotMatch(heavyRide.stderr, /first load/);
 });
 
-test("someone who walks loads when they first appear, and the goat with the street", (t) => {
+test("someone who walks and the fine vehicles load later, and the goat with the street", (t) => {
   const { status, stdout } = run("web-size.mjs", folder(t, {
-    "assets/models/bike.glb": "bike", "assets/models/goat.glb": "goat", "assets/models/zebu.glb": "zebu", "assets/models/zebu-brown-small.png": "coat",
+    "assets/models/bike.glb": "bike", "assets/models/prop-taxi-fine.glb": "taxi", "assets/models/goat.glb": "goat", "assets/models/zebu.glb": "zebu", "assets/models/zebu-brown-small.png": "coat",
   }));
   assert.equal(status, 0);
   assert.match(stdout, /models\/bike\.glb/);
   assert.match(stdout, /models\/goat\.glb/);
   assert.doesNotMatch(stdout, /models\/zebu/);
   assert.match(stdout, /someone first appears: 2 files/);
+  assert.match(stdout, /a high quality: 1 fine vehicles/);
 });
 
 test("a tune of the radio loads when a bar is close, and counts in all", (t) => {

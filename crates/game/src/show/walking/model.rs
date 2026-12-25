@@ -187,9 +187,13 @@ impl Model {
             && !matches!(self, Self::Cat | Self::Duck | Self::Egret | Self::Donkey | Self::Camel)
     }
 
-    /// Its file on this level, among the assets of the game. The light levels show the light copies.
+    /// Its file on this level, among the assets of the game. The light levels show the light copies, and
+    /// the strong ones every small part of the police car.
     #[must_use]
     pub fn file_on(self, level: Option<Level>) -> String {
+        if self == Self::PoliceCar && level.is_some_and(|it| it >= Level::Strong) {
+            return format!("models/{}-fine.glb", self.name());
+        }
         let is_light = level.is_some_and(Level::is_light) && self.has_a_light_copy();
         format!("models/{}{}.glb", self.name(), if is_light { "-light" } else { "" })
     }

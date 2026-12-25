@@ -1,7 +1,8 @@
 #!/usr/bin/env node
 // Reports the raw and gzip-compressed size of the browser build and enforces its budgets.
 // What loads during a ride is reported apart: a texture over 64 px, when its object is close,
-// someone who walks, when they first appear, and a tune of the radio, when a bar is close.
+// someone who walks, when they first appear, a tune of the radio, when a bar is close, and the fine
+// copy of a vehicle, once the player chooses a high quality.
 
 import { appendFileSync, readdirSync, readFileSync, writeFileSync } from "node:fs";
 import { join, relative, sep } from "node:path";
@@ -62,7 +63,8 @@ function isMetLater({ name }) {
   return [file, file.replace(/-(light|small)$/, ""), file.replace(/-\w+-small$/, "")].some((model) => MET_LATER.has(model));
 }
 const isTune = ({ name }) => /(^|\/)sounds\/radio-[\w-]+\.ogg$/.test(name);
-const isLater = (file) => isTexture(file) || isMetLater(file) || isTune(file);
+const isFine = ({ name }) => /(^|\/)models\/[\w-]+-fine\.glb$/.test(name);
+const isLater = (file) => isTexture(file) || isMetLater(file) || isTune(file) || isFine(file);
 /** What a browser may load during a ride. It reads one of the formats, so the largest one counts. */
 function mostRead(textures) {
   const formats = Object.values(Object.groupBy(textures, ({ name }) => name.match(/textures\/([^/]+)\//)[1]));
@@ -75,7 +77,8 @@ const compressed = sum(files, "gzip");
 const textures = later.filter(isTexture);
 const met = later.filter(isMetLater);
 const tunes = later.filter(isTune);
-const inAll = compressed + mostRead(textures) + sum(met, "gzip") + sum(tunes, "gzip");
+const fine = later.filter(isFine);
+const inAll = compressed + mostRead(textures) + sum(met, "gzip") + sum(tunes, "gzip") + sum(fine, "gzip");
 const verdict = (bytes, limit) => (bytes <= limit ? "Pass" : "FAIL");
 const report = [
   "### Browser first load",
@@ -94,6 +97,7 @@ const report = [
         `Loaded later, when an object is close: ${textures.length} textures, ${format(sum(textures, "raw"))} raw. A browser reads one of the formats.`,
         `Loaded later, when someone first appears: ${met.length} files, ${format(sum(met, "gzip"))} compressed.`,
         `Loaded later, when a bar is close: ${tunes.length} tunes, ${format(sum(tunes, "gzip"))} compressed.`,
+        `Loaded later, on a high quality: ${fine.length} fine vehicles, ${format(sum(fine, "gzip"))} compressed.`,
       ]),
 ].join("\n");
 

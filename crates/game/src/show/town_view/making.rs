@@ -1,13 +1,10 @@
 //! Turns the files of the models into meshes.
 
-use std::{
-    collections::{BTreeMap, HashMap},
-    f32::consts::FRAC_PI_2,
-};
+use std::collections::{BTreeMap, HashMap};
 
 use bevy::{
     asset::RenderAssetUsages,
-    gltf::{Gltf, GltfLoaderSettings, GltfMaterial, GltfMesh, GltfNode},
+    gltf::{Gltf, GltfLoaderSettings},
     light::NotShadowCaster,
     prelude::*,
 };
@@ -17,6 +14,7 @@ use super::{
     built::{BuiltThing, boxed, built_things},
     copies::{Copy, light_copy, soup_of, stand_ins_of},
     far::{Region, far_range, middle_of},
+    parts::{BEFORE, Models, turn},
 };
 use crate::{
     finish::{Finished, ROUND, TownPaint},
@@ -50,10 +48,10 @@ pub(crate) struct Files(HashMap<&'static str, Handle<Gltf>>);
 #[derive(Resource)]
 pub(crate) struct Making(Option<Work<Made>>);
 
-/// The whole model and the light copy of something with a texture, and that texture.
+/// The whole model and the light copy of something with a texture, and what both look like.
 struct Textured {
     meshes: [Mesh; 2],
-    texture: Handle<Image>,
+    paint: StandardMaterial,
     rolling: Rolling<Mesh>,
 }
 
@@ -68,8 +66,8 @@ pub(super) struct Made {
     pub(super) cloth: HashMap<Look, [Mesh; 2]>,
     /// The far looks of what people built, for each part of the map, and the middle of that part.
     pub(super) far: Vec<(Region, Mesh)>,
-    /// The textures of the looks that have one.
-    pub(super) textures: HashMap<Look, Handle<Image>>,
+    /// The materials of the looks that have a texture.
+    pub(super) paints: HashMap<Look, StandardMaterial>,
     pub(super) rolling: HashMap<Look, Rolling<Mesh>>,
 }
 
@@ -83,6 +81,8 @@ pub(super) struct Looks {
     pub(super) cloth: HashMap<Look, [Handle<Mesh>; 2]>,
     /// Adds light to what is behind it.
     pub(super) shine: Handle<StandardMaterial>,
+    /// The glass of a lamp that is on, in the colours of its corners.
+    pub(super) lit: Handle<StandardMaterial>,
     /// The materials of the looks that have a texture.
     pub(super) textured: HashMap<Look, Handle<StandardMaterial>>,
     pub(super) rolling: HashMap<Look, Rolling<Handle<Mesh>>>,
@@ -112,15 +112,12 @@ pub(super) fn load(mut commands: Commands, assets: Res<AssetServer>) {
     commands.insert_resource(Files(files.collect()));
 }
 
-type Models<'w> = (Res<'w, Assets<Gltf>>, Res<'w, Assets<GltfNode>>, Res<'w, Assets<GltfMesh>>);
-
 /// Once every file is there, starts to make the looks.
 pub(super) fn read(
     mut commands: Commands,
     assets: Res<AssetServer>,
     files: Res<Files>,
-    (scenes, nodes, shapes): Models,
-    (meshes, materials): (Res<Assets<Mesh>>, Res<Assets<GltfMaterial>>),
+    models_of: Models,
     images: Res<Assets<Image>>,
     (town, shape): (Res<Town>, Res<Shape>),
 ) {
@@ -132,55 +129,23 @@ pub(super) fn read(
         return;
     }
     let open = |file: &Handle<Gltf>| {
-        let shape = shapes.get(scenes.get(file)?.meshes.first()?)?.primitives.first()?;
-        let texture = materials.get(shape.material.as_ref()?)?.base_color_texture.as_ref()?;
-        Some((meshes.get(&shape.mesh)?.clone(), images.get(texture)?.clone()))
+        let (mesh, material) = models_of.single(file)?;
+        Some((mesh.clone(), images.get(material.base_color_texture.as_ref()?)?.clone()))
     };
     let missing = |name: &str| {
         error!(
             "cannot load models/{name}.glb: a plain box stands in for it. Install the game again, or restore the file from git."
         );
     };
-    // A vehicle: its parts hang from one that stays at the origin. Its front is at -x in the file.
-    let turn = Quat::from_rotation_y(FRAC_PI_2);
-    let mesh_of = |node: &GltfNode| {
-        let shape = shapes.get(node.mesh.as_ref()?)?.primitives.first()?;
-        meshes.get(&shape.mesh).cloned()
-    };
-    let join = |file: &Handle<Gltf>, has: &dyn Fn(&str) -> bool| {
-        let parts = scenes.get(file)?.nodes.iter().filter_map(|node| {
-            let node = nodes.get(node).filter(|node| has(&node.name))?;
-            Some(mesh_of(node)?.transformed_by(node.transform))
-        });
-        let mut whole = parts.reduce(|mut whole, part| {
-            whole.merge(&part).ok();
-            whole
-        })?;
-        whole.asset_usage = RenderAssetUsages::default();
-        Some(whole.rotated_by(turn))
-    };
-    let rolling = |file: &Handle<Gltf>| {
-        let is_wheel = |name: &str| name.starts_with("wheel");
-        let wheels = scenes.get(file)?.nodes.iter().filter_map(|node| nodes.get(node));
-        let wheels: Vec<_> = wheels.filter(|node| is_wheel(&node.name)).collect();
-        let left = wheels.iter().find(|node| node.name == "wheel_rear_left")?;
-        let mut wheel = mesh_of(left)?.rotated_by(turn);
-        wheel.asset_usage = RenderAssetUsages::default();
-        let at = wheels.iter().map(|node| turn * node.transform.translation).collect();
-        Some(Rolling { frame: join(file, &|name| !is_wheel(name))?, wheel, at })
-    };
-    let texture_of = |file: &Handle<Gltf>| {
-        let shape = shapes.get(scenes.get(file)?.meshes.first()?)?.primitives.first()?;
-        materials.get(shape.material.as_ref()?)?.base_color_texture.clone()
-    };
     let mut textured = HashMap::new();
     for look in Look::all() {
         let Some([whole, light]) = look.textured() else { continue };
-        let (file, all) = (&files.0[whole], |_: &str| true);
-        let opened = join(file, &all).zip(join(&files.0[light], &all));
-        if let Some((meshes, (texture, rolling))) = opened.zip(texture_of(file).zip(rolling(file)))
-        {
-            textured.insert(look, Textured { meshes: meshes.into(), texture, rolling });
+        let file = &files.0[whole];
+        let all = |file| models_of.join(file, |_| true);
+        let opened = all(file).zip(all(&files.0[light]));
+        let surface = models_of.paint_of(file).zip(models_of.rolling(file, BEFORE[0]));
+        if let Some((meshes, (paint, rolling))) = opened.zip(surface) {
+            textured.insert(look, Textured { meshes: meshes.into(), paint, rolling });
         } else {
             missing(whole);
         }
@@ -200,8 +165,8 @@ pub(super) fn read(
         };
         if let Some(light) = light_copy(name) {
             // It has no texture of its own.
-            if let Some(copy) = join(&files.0[light], &|_| true) {
-                models.insert(light, (copy.rotated_by(turn.inverse()), image.clone()));
+            if let Some(copy) = models_of.join(&files.0[light], |_| true) {
+                models.insert(light, (copy.rotated_by(turn().inverse()), image.clone()));
             } else {
                 missing(light);
             }
@@ -286,8 +251,8 @@ fn make_looks(
     });
     let mut looks: HashMap<_, _> =
         soups.iter().map(|(&look, details)| (look, details.each_ref().map(Soup::mesh))).collect();
-    let (mut textures, mut wheels) = (HashMap::new(), HashMap::new());
-    for (look, Textured { meshes: [mut near, mut light], texture, mut rolling }) in textured {
+    let (mut paints, mut wheels) = (HashMap::new(), HashMap::new());
+    for (look, Textured { meshes: [mut near, mut light], paint, mut rolling }) in textured {
         if let Ok(triangles) = near.triangles() {
             let tree = Tree::new(triangles.map(|it| it.vertices).collect());
             patches.extend(patch::patch_under(&tree).map(|patch| (look, patch)));
@@ -298,7 +263,7 @@ fn make_looks(
         smooth::round_off(&mut rolling.wheel, ROUND);
         if let Some([whole, middle, _]) = looks.get_mut(&look) {
             (*whole, *middle) = (near, light);
-            textures.insert(look, texture);
+            paints.insert(look, paint);
             wheels.insert(look, rolling);
         }
     }
@@ -311,7 +276,7 @@ fn make_looks(
             (look, full.unwrap_or(Source::Finished(whole)))
         })
         .collect();
-    Made { looks, whole, patches, cloth: cloth.collect(), far, textures, rolling: wheels }
+    Made { looks, whole, patches, cloth: cloth.collect(), far, paints, rolling: wheels }
 }
 
 /// The colour of the texture there, linear.
@@ -334,7 +299,7 @@ pub(super) fn make(
         return;
     }
     let Some(work) = making.0.take() else { return };
-    let Made { looks, whole, patches, cloth, far, textures, rolling } = work.finish();
+    let Made { looks, whole, patches, cloth, far, paints, rolling } = work.finish();
     let paint = paint.0.clone();
     let level = quality::now(choice);
     for (region, mesh) in far {
@@ -351,14 +316,8 @@ pub(super) fn make(
         ));
     }
     let looks = looks.into_iter();
-    let textured = textures.into_iter().map(|(look, texture)| {
-        let base_color_texture = Some(texture);
-        let paint = StandardMaterial { base_color_texture, perceptual_roughness: 1.0, ..default() };
-        (look, materials.add(paint))
-    });
-    let rolling = rolling.into_iter().map(|(look, Rolling { frame, wheel, at })| {
-        (look, Rolling { frame: meshes.add(frame), wheel: meshes.add(wheel), at })
-    });
+    let textured = paints.into_iter().map(|(look, paint)| (look, materials.add(paint)));
+    let rolling = rolling.into_iter().map(|(look, it)| (look, it.kept(|part| meshes.add(part))));
     commands.insert_resource(Looks {
         rolling: rolling.collect(),
         textured: textured.collect(),
@@ -374,6 +333,7 @@ pub(super) fn make(
             unlit: true,
             ..default()
         }),
+        lit: materials.add(StandardMaterial { unlit: true, ..default() }),
     });
     commands.insert_resource(Better::new(whole));
     commands.remove_resource::<Making>();

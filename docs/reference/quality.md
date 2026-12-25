@@ -107,6 +107,11 @@ On Least and Light, the parts of the map more than 250 m away show no buildings.
 show up to 90 m on Least and up to 110 m on Light. A vehicle shows a light copy up to 30 m on Least
 and up to 40 m on Light, and plain boxes farther away.
 
+Every vehicle also has a fine model, with each door handle, wiper and wheel nut: 25,000 to 42,000
+triangles. Strong shows it up to 12 m, and Full up to 30 m. The other levels never load those files.
+The other riders sit on the light copy of the player's bike. On Full, the bike of a rider within 14 m
+is the whole one.
+
 On Least and Light, the parts of the player's bike that share a material are drawn at once. Each part
 still moves, bends and breaks by itself: `crates/game/src/show/bike_joined.rs`.
 

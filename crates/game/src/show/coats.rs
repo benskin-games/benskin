@@ -48,52 +48,52 @@ fn coats(kind: VehicleKind) -> &'static [Coat] {
     }
 }
 
-const TAXI_WORN: Coat = coat("prop-taxi-worn-small", [0xc9, 0x9c, 0x2c]);
+const TAXI_WORN: Coat = coat("prop-taxi-worn-small", [0xcf, 0xa3, 0x46]);
 const CARS: [Coat; 4] = [
-    coat("prop-car-blue-small", [0x2a, 0x5f, 0xc4]),
-    coat("prop-car-cream-small", [0xe4, 0xdc, 0xcb]),
-    coat("prop-car-green-small", [0x2c, 0x7c, 0x35]),
-    coat("prop-car-red-small", [0xcf, 0x33, 0x2a]),
+    coat("prop-car-blue-small", [0x3d, 0x67, 0xa4]),
+    coat("prop-car-cream-small", [0xeb, 0xdf, 0xc9]),
+    coat("prop-car-green-small", [0x49, 0x7e, 0x40]),
+    coat("prop-car-red-small", [0xc5, 0x40, 0x33]),
 ];
 const SUVS: [Coat; 3] = [
-    coat("prop-suv-cream-small", [0xe6, 0xdf, 0xd0]),
-    coat("prop-suv-green-small", [0x2f, 0x7d, 0x38]),
-    coat("prop-suv-grey-small", [0x9a, 0xa5, 0xac]),
+    coat("prop-suv-cream-small", [0xeb, 0xdf, 0xc9]),
+    coat("prop-suv-green-small", [0x49, 0x7e, 0x40]),
+    coat("prop-suv-grey-small", [0x94, 0xa2, 0xa8]),
 ];
 const MINIBUSES: [Coat; 4] = [
-    coat("prop-minibus-ambulance-small", [0xe4, 0xd9, 0xc2]),
-    coat("prop-minibus-blue-small", [0xdd, 0xd6, 0xc8]),
-    coat("prop-minibus-worn-small", [0xc4, 0xbc, 0xaa]),
-    coat("prop-minibus-yellow-small", [0xe3, 0xb0, 0x26]),
+    coat("prop-minibus-ambulance-small", [0xea, 0xdf, 0xc8]),
+    coat("prop-minibus-blue-small", [0xea, 0xde, 0xc8]),
+    coat("prop-minibus-worn-small", [0xe9, 0xdd, 0xc6]),
+    coat("prop-minibus-yellow-small", [0xe5, 0xb5, 0x35]),
 ];
 const TRUCKS: [Coat; 3] = [
-    covered("prop-truck-blue-small", [0x35, 0x62, 0xb5], [0x2f, 0x7a, 0x3a]),
-    covered("prop-truck-red-small", [0xc9, 0x36, 0x2c], [0x2c, 0x5c, 0xb0]),
-    covered("prop-truck-yellow-small", [0xe0, 0xad, 0x25], [0xdf, 0xd8, 0xc8]),
+    covered("prop-truck-blue-small", [0x3d, 0x67, 0xa4], [0x40, 0x7d, 0x3a]),
+    covered("prop-truck-red-small", [0xc5, 0x40, 0x33], [0x30, 0x62, 0xa8]),
+    covered("prop-truck-yellow-small", [0xe5, 0xb5, 0x35], [0xea, 0xdf, 0xc8]),
 ];
 const HATCHBACKS: [Coat; 3] = [
-    coat("prop-hatchback-blue-small", [0x3a, 0x66, 0xab]),
-    coat("prop-hatchback-cream-small", [0xee, 0xe6, 0xce]),
-    coat("prop-hatchback-green-small", [0x46, 0x7e, 0x3c]),
+    coat("prop-hatchback-blue-small", [0x3d, 0x67, 0xa4]),
+    coat("prop-hatchback-cream-small", [0xeb, 0xdf, 0xc9]),
+    coat("prop-hatchback-green-small", [0x49, 0x7e, 0x40]),
 ];
 const PICKUPS: [Coat; 3] = [
-    coat("prop-pickup-cream-small", [0xf2, 0xe6, 0xd2]),
-    coat("prop-pickup-green-small", [0x46, 0x86, 0x42]),
-    coat("prop-pickup-red-small", [0xce, 0x3e, 0x30]),
+    coat("prop-pickup-cream-small", [0xeb, 0xdf, 0xc9]),
+    coat("prop-pickup-green-small", [0x49, 0x7e, 0x40]),
+    coat("prop-pickup-red-small", [0xc5, 0x40, 0x33]),
 ];
 const STATION_WAGONS: [Coat; 3] = [
-    coat("prop-station-wagon-blue-small", [0x32, 0x5a, 0x9a]),
-    coat("prop-station-wagon-green-small", [0x40, 0x72, 0x35]),
-    coat("prop-station-wagon-yellow-small", [0xda, 0xa9, 0x2a]),
+    coat("prop-station-wagon-blue-small", [0x3d, 0x67, 0xa4]),
+    coat("prop-station-wagon-green-small", [0x49, 0x7e, 0x40]),
+    coat("prop-station-wagon-yellow-small", [0xe5, 0xb5, 0x35]),
 ];
 const TRICYCLES: [Coat; 3] = [
-    coat("prop-tricycle-blue-small", [0x3a, 0x6a, 0xb1]),
-    coat("prop-tricycle-green-small", [0x48, 0x84, 0x42]),
-    coat("prop-tricycle-yellow-small", [0xf0, 0xbe, 0x38]),
+    coat("prop-tricycle-blue-small", [0x3d, 0x67, 0xa4]),
+    coat("prop-tricycle-green-small", [0x49, 0x7e, 0x40]),
+    coat("prop-tricycle-yellow-small", [0xe5, 0xb5, 0x35]),
 ];
 /// Few of these stand on the map, so each has one more paint only.
-const DUMP_TRUCKS: [Coat; 1] = [coat("prop-dump-truck-blue-small", [0x38, 0x69, 0xaf])];
-const TANKERS: [Coat; 1] = [coat("prop-tanker-blue-small", [0xe0, 0xd8, 0xc4])];
+const DUMP_TRUCKS: [Coat; 1] = [coat("prop-dump-truck-blue-small", [0x3d, 0x67, 0xa4])];
+const TANKERS: [Coat; 1] = [coat("prop-tanker-blue-small", [0xea, 0xde, 0xc8])];
 
 /// The coat that this number picks. Without one, the vehicle keeps the paint of its model.
 #[must_use]
