@@ -4,6 +4,7 @@ pub mod bike_joined;
 pub mod bike_view;
 pub(crate) mod bounce;
 pub mod bumps_view;
+pub mod cables;
 pub mod camera;
 pub mod cars_view;
 pub mod chase_view;

@@ -29,12 +29,12 @@ pub mod yards;
 // The modules that moved keep their names here.
 pub use play::{
     bike, bindings, bumps, busy, cars, chase, client, crossing, daylight, edge, ground, hazard,
-    headlamp, knock, look, on_foot, parts, pieces, police, rides, rivals, runaway, second_client,
-    soak, speech, stir, strangers, street, theft, touch, watering, weather,
+    headlamp, knock, look, on_foot, parts, pieces, police, power, rides, rivals, runaway,
+    second_client, soak, speech, stir, strangers, street, theft, touch, watering, weather,
 };
 pub(crate) use play::{footing, work};
 pub use show::{
-    bike_joined, bike_view, bumps_view, camera, cars_view, chase_view, coats, counter_page,
+    bike_joined, bike_view, bumps_view, cables, camera, cars_view, chase_view, coats, counter_page,
     crossing_view, cut, dashboard, driver_view, finish, first_start, hud, kit_view, lamp_button,
     lamps, mini_map, money_plate, officers, on_foot_view, parts_view, passenger_view, pedestrians,
     photo, police_view, props, puffs, purse_view, quality, rider_models, riders_view, runaway_view,
@@ -81,7 +81,7 @@ impl Plugin for SimulationPlugin {
             purse::PursePlugin,
             (rides::RidesPlugin, second_client::SecondClientPlugin),
             runaway::RunawayPlugin,
-            street::StreetPlugin,
+            (street::StreetPlugin, power::PowerPlugin),
             town::TownPlugin,
             way_home::WayHomePlugin,
             weather::WeatherPlugin,
@@ -123,7 +123,7 @@ pub fn add_game_plugins(app: &mut App, store: impl ports::TextStore) {
             driver_view::DriverViewPlugin,
             town_view::TownViewPlugin,
             (cars::CarsPlugin, cars_view::CarsViewPlugin, coats::CoatsPlugin),
-            weeds::WeedsPlugin,
+            (weeds::WeedsPlugin, cables::CablesPlugin),
             passenger_view::PassengerViewPlugin,
             (chase::ChasePlugin, chase_view::ChaseViewPlugin),
         ),
