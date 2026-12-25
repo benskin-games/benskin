@@ -108,12 +108,7 @@ fn bench() -> Result<AppExit, Box<dyn std::error::Error>> {
             DriverViewPlugin,
             PassengerViewPlugin,
         ))
-        .add_plugins((
-            KitViewPlugin,
-            OnFootViewPlugin,
-            YardsViewPlugin,
-            OnlookersViewPlugin,
-        ));
+        .add_plugins((KitViewPlugin, OnFootViewPlugin, YardsViewPlugin));
     } else {
         app.add_plugins((MinimalPlugins, LogPlugin::default(), TransformPlugin));
     }
@@ -132,7 +127,13 @@ fn bench() -> Result<AppExit, Box<dyn std::error::Error>> {
                 ..default()
             });
         if has_picture {
-            app.add_plugins((RidersViewPlugin, RiderModelsPlugin, CarsViewPlugin, TheftViewPlugin));
+            app.add_plugins((
+                RidersViewPlugin,
+                RiderModelsPlugin,
+                CarsViewPlugin,
+                TheftViewPlugin,
+                OnlookersViewPlugin,
+            ));
         }
     }
     if parties > 0 {
