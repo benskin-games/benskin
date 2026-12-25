@@ -10,7 +10,7 @@ use bevy::prelude::*;
 use super::making::PLAIN;
 use crate::{
     soup::Soup,
-    town_look::{Look, Part},
+    town_look::{Look, Part, dress_of},
 };
 
 const RED: Color = Color::srgb_u8(0xc8, 0x36, 0x2b);
@@ -150,6 +150,7 @@ fn fruit(model: &str) -> Option<Fruit> {
 /// Which files a look is made of.
 #[derive(Clone, Copy, PartialEq, Eq)]
 pub(super) enum Copy {
+    /// With the detail that only the game knows: see `dress_of`.
     Whole,
     /// The light copy of each model that has one.
     Light,
@@ -180,7 +181,10 @@ pub(super) fn soup_of(look: Look, models: &HashMap<&'static str, Soup>, copy: Co
                         PLAIN.to_linear().to_f32_array(),
                     );
                 };
-                soup.add(model, place);
+                match dress_of(name).filter(|_| copy == Copy::Whole) {
+                    Some(dress) => soup.add(&model.dressed(dress), place),
+                    None => soup.add(model, place),
+                }
             }
         }
     }
