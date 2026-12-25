@@ -30,10 +30,12 @@ pub enum Kept {
     Map,
     /// [What the other riders think](crate::rivals).
     Riders,
+    /// [What decides everything that is left to chance](crate::seeds).
+    Seed,
 }
 
 impl Kept {
-    const ALL: [Self; 4] = [Self::Savings, Self::Yards, Self::Map, Self::Riders];
+    const ALL: [Self; 5] = [Self::Savings, Self::Yards, Self::Map, Self::Riders, Self::Seed];
 
     /// The name of the text in this game. Players have these texts: another name would lose them. The
     /// first game has the names from before there were several.
@@ -43,6 +45,7 @@ impl Kept {
             Self::Yards => "yards",
             Self::Map => "map",
             Self::Riders => "riders",
+            Self::Seed => "seed",
         };
         if game == 0 { name.into() } else { format!("{name}-{}", game + 1) }
     }

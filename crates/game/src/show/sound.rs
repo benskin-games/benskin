@@ -6,9 +6,12 @@
 use std::time::Duration;
 
 use bevy::{audio::Volume, prelude::*, window::AppLifecycle};
-use fastrand::Rng;
 
-use crate::{bike::Bike, settings_page::Page};
+use crate::{
+    bike::Bike,
+    seeds::{Behaviour, Dice, Seeds},
+    settings_page::Page,
+};
 
 mod list;
 pub mod ride;
@@ -39,13 +42,15 @@ pub struct Heard {
     pub from: Option<Vec3>,
     /// How strong it is, from 0 to 1.
     pub strength: f32,
+    /// How high it sounds: 1 for the file as it is, and less for something heavier.
+    pub pitch: f32,
 }
 
 impl Heard {
     /// At full strength, on the bike of the player.
     #[must_use]
     pub fn here(sound: Sound) -> Self {
-        Self { sound, from: None, strength: 1.0 }
+        Self { sound, from: None, strength: 1.0, pitch: 1.0 }
     }
 
     /// At full strength, from this place on the map.
@@ -58,6 +63,12 @@ impl Heard {
     #[must_use]
     pub fn with_strength(self, strength: f32) -> Self {
         Self { strength: strength.clamp(0.0, 1.0), ..self }
+    }
+
+    /// The same sound, higher or deeper.
+    #[must_use]
+    pub fn with_pitch(self, pitch: f32) -> Self {
+        Self { pitch: pitch.clamp(0.5, 2.0), ..self }
     }
 
     /// How loud it is for someone at `ear`.
@@ -111,6 +122,7 @@ impl Plugin for SoundPlugin {
     fn build(&self, app: &mut App) {
         app.init_resource::<Volumes>()
             .init_resource::<Quiet>()
+            .init_resource::<Seeds>()
             .add_message::<Heard>()
             .add_message::<AppLifecycle>()
             .add_plugins((ride::RideSoundsPlugin, street::StreetSoundsPlugin))
@@ -131,10 +143,10 @@ fn play(
     bike: Option<Single<&Transform, With<Bike>>>,
     playing: Query<(), With<Short>>,
     mut heard: MessageReader<Heard>,
-    mut dice: Local<Option<Rng>>,
+    (seeds, mut dice): (Res<Seeds>, Local<Dice>),
 ) {
     let ear = bike.map_or(Vec3::ZERO, |bike| bike.translation);
-    let dice = dice.get_or_insert_with(|| Rng::with_seed(37));
+    let dice = dice.of(seeds.of(Behaviour::Sounds));
     let mut free = MOST_AT_ONCE.saturating_sub(playing.iter().len());
     for heard in heard.read() {
         let volume = heard.volume(ear, &volumes);
@@ -147,7 +159,7 @@ fn play(
             AudioPlayer(files.of(heard.sound, &assets)),
             PlaybackSettings::DESPAWN
                 .with_volume(Volume::Linear(volume))
-                .with_speed(1.0 + VARIES * (2.0 * dice.f32() - 1.0)),
+                .with_speed(heard.pitch * (1.0 + VARIES * (2.0 * dice.f32() - 1.0))),
         ));
     }
 }
@@ -246,6 +258,7 @@ mod tests {
             .init_asset::<AudioSource>()
             .init_resource::<Volumes>()
             .init_resource::<Quiet>()
+            .init_resource::<Seeds>()
             .add_message::<Heard>()
             .add_message::<AppLifecycle>()
             .add_systems(Startup, load)

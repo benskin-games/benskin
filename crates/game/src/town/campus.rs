@@ -16,10 +16,10 @@ fn solid(low: (f32, f32), high: (f32, f32), top: f32) -> (Vec3, Quat, Collider) 
 /// The gate: the wall in the left, the two legs, and the house of the guard.
 pub(super) fn gate() -> Vec<(Vec3, Quat, Collider)> {
     vec![
-        solid((-12.7, -0.6), (-5.8, 0.35), 2.9),
-        solid((-5.8, -0.95), (-3.8, 0.95), 10.0),
-        solid((5.0, -0.95), (7.0, 0.95), 10.0),
-        solid((7.6, -2.4), (12.6, 2.4), 3.6),
+        solid((-12.3, -0.25), (-6.1, 0.15), 2.9),
+        solid((-6.15, -0.8), (-4.0, 0.7), 10.0),
+        solid((5.3, -0.8), (7.5, 0.7), 10.0),
+        solid((7.55, -2.45), (12.4, 2.35), 3.6),
     ]
 }
 

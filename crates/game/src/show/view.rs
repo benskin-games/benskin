@@ -17,12 +17,14 @@ use crate::{
     ground_photos::GroundPhotosPlugin,
     hazard::{self, Goat},
     look::{Captured, Device, Look as CameraLook, LookInput, LookSettings},
+    onlookers::Watches,
     photo,
     riders::TaxiLook,
     runaway::Runner,
     settings_page::{self, PageInput},
     sky::SkyPlugin,
     textures::TextureTier,
+    travel::{MapStage, OnEachMap},
     water::{self, Pool, WaterPlugin},
     way_home::WalksHome,
     wet::{self, Wet, WetPlugin},
@@ -86,6 +88,7 @@ impl Plugin for ViewPlugin {
             .register_required_components::<Goat, TransformInterpolation>()
             .register_required_components::<HitAt, TransformInterpolation>()
             .register_required_components::<Runner, TransformInterpolation>()
+            .register_required_components::<Watches, TransformInterpolation>()
             .register_required_components::<WalksHome, TransformInterpolation>()
             .register_required_components::<TaxiLook, TransformInterpolation>();
         let world = app.world_mut();
@@ -115,7 +118,7 @@ impl Plugin for ViewPlugin {
                     .after(PageInput)
                     .run_if(settings_page::riding),
             )
-            .add_systems(PostStartup, (dress_the_map, ground_look::cover_the_ground))
+            .on_each_map(MapStage::After, || (dress_the_map, ground_look::cover_the_ground))
             .add_systems(
                 Update,
                 (
