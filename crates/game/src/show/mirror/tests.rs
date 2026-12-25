@@ -81,6 +81,23 @@ fn the_water_shows_a_part_of_the_town_only_when_it_is_near_or_has_a_tower() {
 }
 
 #[test]
+fn the_camera_that_looks_around_sees_a_house_but_neither_the_player_nor_a_small_thing() {
+    let mut world = World::new();
+    world.init_resource::<Mirror>();
+    let mut thing = |size: f32, away: f32| {
+        let bounds = Aabb::from_min_max(Vec3::splat(-size), Vec3::splat(size));
+        world.spawn((GlobalTransform::from_xyz(0.0, 0.0, -away), bounds)).id()
+    };
+    let (bike, house, person) = (thing(0.6, 0.5), thing(4.0, 30.0), thing(0.5, 15.0));
+    let mut seen = VisibleEntities::default();
+    seen.get_mut(TypeId::of::<Mesh3d>()).extend([bike, house, person]);
+    let camera = world.spawn((GlobalTransform::IDENTITY, seen, LooksAround)).id();
+    world.run_system_once(save_triangles).unwrap();
+    let seen = world.get::<VisibleEntities>(camera).unwrap();
+    assert_eq!(seen.get(TypeId::of::<Mesh3d>()), [house]);
+}
+
+#[test]
 fn the_nearest_water_ahead_decides_the_height() {
     let puddles = [
         Transform::from_xyz(0.0, 0.2, -10.0),

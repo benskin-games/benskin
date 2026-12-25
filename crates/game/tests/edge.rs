@@ -14,6 +14,7 @@ use benskin::{
     weather::{Day, Wetness},
 };
 use benskin_sim::{
+    clutter::clutter,
     riding::Handling,
     weather::{Sky, Weather},
 };
@@ -63,7 +64,7 @@ type Way = (Vec2, f32);
 fn ways(slant: f32) -> (Vec<Way>, usize) {
     let map = street::map();
     let (buildings, objects) = (map.buildings(), map.objects());
-    let vehicles = map.vehicles();
+    let (vehicles, kept) = (map.vehicles(), clutter(&map));
     let (mut ways, mut missing) = (Vec::new(), 0);
     for (from, to) in map.outline() {
         let (from, to) = (Vec2::from(from), Vec2::from(to));
@@ -92,6 +93,7 @@ fn ways(slant: f32) -> (Vec<Way>, usize) {
                     let on_the_map = step == 0 || map.has_ground(at.x, at.y);
                     on_the_map
                         && buildings.iter().all(|it| it.area.distance(at.x, at.y) > 1.5)
+                        && kept.iter().all(|it| it.area.distance(at.x, at.y) > 1.5)
                         && vehicles.iter().all(|it| it.area.distance(at.x, at.y) > 1.5)
                         && objects.iter().all(|it| at.distance(it.at.into()) > 1.5)
                 });
