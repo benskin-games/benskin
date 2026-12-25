@@ -46,8 +46,10 @@ const THROWN_UP: [Vec3; 2] = [Vec3::new(0.45, 0.1, 0.8), Vec3::new(0.3, 0.85, 0.
 struct Startled {
     /// The back, the neck and the head.
     bones: [Option<Entity>; 3],
-    /// The upper and the lower arm, left then right. Only for those with free hands.
+    /// The upper and the lower arm, left then right. Only for those with a free hand.
     arms: Option<[[Entity; 2]; 2]>,
+    /// They hold nothing, so they can put both hands on their head.
+    has_both: bool,
     /// How far they are turned to the left, in radians.
     turned: f32,
     /// How far the hands are on their way to the head, from 0 to 1.
@@ -94,10 +96,11 @@ fn find_the_bones(
         let arm = |side: &str| {
             Some([bone(&[&format!("{side}Arm")])?, bone(&[&format!("{side}ForeArm")])?])
         };
-        let arms = kind.has_free_hands().then(|| Some([arm("Left")?, arm("Right")?])).flatten();
+        let arms = kind.has_a_free_hand().then(|| Some([arm("Left")?, arm("Right")?])).flatten();
         commands.entity(model).try_insert(Startled {
             bones,
             arms,
+            has_both: kind.has_free_hands(),
             turned: 0.0,
             hands: 0.0,
             complains: 0.0,
@@ -153,7 +156,11 @@ fn react(
                 if complains(&alert) { SHAKES.0 * (SHAKES.1 * alert.since).sin() } else { 0.0 };
             turn_to(place.rotation().inverse() * there.with_y(0.0)) + shakes
         });
-        let hands = if alert.is_some_and(|alert| despairs(&alert)) { 1.0 } else { 0.0 };
+        let hands = if startled.has_both && alert.is_some_and(|alert| despairs(&alert)) {
+            1.0
+        } else {
+            0.0
+        };
         let complains = if alert.is_some_and(|alert| complains(&alert)) { 1.0 } else { 0.0 };
         startled.complains += (complains - startled.complains) * near(REACHES);
         startled.turned += (wanted - startled.turned) * near(TURNS);

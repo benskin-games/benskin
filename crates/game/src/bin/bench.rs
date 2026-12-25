@@ -22,6 +22,8 @@ use benskin::{
     driver_view::DriverViewPlugin,
     kit_view::KitViewPlugin,
     on_foot_view::OnFootViewPlugin,
+    onlookers::OnlookersPlugin,
+    onlookers_view::OnlookersViewPlugin,
     parts_view::PartsViewPlugin,
     passenger_view::PassengerViewPlugin,
     police::PolicePlugin,
@@ -106,7 +108,12 @@ fn bench() -> Result<AppExit, Box<dyn std::error::Error>> {
             DriverViewPlugin,
             PassengerViewPlugin,
         ))
-        .add_plugins((KitViewPlugin, OnFootViewPlugin, YardsViewPlugin));
+        .add_plugins((
+            KitViewPlugin,
+            OnFootViewPlugin,
+            YardsViewPlugin,
+            OnlookersViewPlugin,
+        ));
     } else {
         app.add_plugins((MinimalPlugins, LogPlugin::default(), TransformPlugin));
     }
@@ -118,9 +125,12 @@ fn bench() -> Result<AppExit, Box<dyn std::error::Error>> {
     // With no picture too, so that the path of the ride stays the same.
     .add_observer(fit_everything);
     if riders > 0 {
-        app.add_plugins((RidersPlugin, PolicePlugin, CarsPlugin, TheftPlugin)).insert_resource(
-            Traffic { from_the_front: riders.div_ceil(2), same_way: riders / 2, ..default() },
-        );
+        app.add_plugins((RidersPlugin, PolicePlugin, CarsPlugin, TheftPlugin, OnlookersPlugin))
+            .insert_resource(Traffic {
+                from_the_front: riders.div_ceil(2),
+                same_way: riders / 2,
+                ..default()
+            });
         if has_picture {
             app.add_plugins((RidersViewPlugin, RiderModelsPlugin, CarsViewPlugin, TheftViewPlugin));
         }

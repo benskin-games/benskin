@@ -338,6 +338,14 @@ impl Model {
         }
     }
 
+    /// Whether someone can throw their right arm up.
+    pub(crate) fn has_a_free_hand(self) -> bool {
+        match self {
+            Self::Pedestrian(who) => who.has_a_free_hand(),
+            _ => self.has_free_hands(),
+        }
+    }
+
     /// Turns it to look towards `-z`, as everything in the game does. The files of the animals and
     /// the people look towards `z`, and those of the cart, the car, the ball and the tyre towards `-x`, as the bike.
     #[must_use]
