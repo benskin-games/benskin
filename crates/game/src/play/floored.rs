@@ -12,6 +12,9 @@ use crate::{
     noise::Clash,
 };
 
+/// How fast a kicked animal slides at first, as a share of the speed at which it runs.
+const SLIDES: f32 = 0.6;
+
 /// Someone who is not on their feet after a hit.
 #[derive(Component, Debug, Clone, Copy, PartialEq)]
 pub struct Floored {
@@ -28,6 +31,12 @@ impl Floored {
     #[must_use]
     pub fn second(&self) -> f32 {
         self.lying.second(self.seconds)
+    }
+
+    /// How fast an animal acts that the driver kicked away, from 0 to 1. It slides on, lies still, and
+    /// runs off when it is on its feet again.
+    pub(crate) fn pace(floored: Option<&Self>) -> f32 {
+        floored.map_or(1.0, |it| SLIDES * Lying::slides(it.seconds))
     }
 
     /// Whether they are on their feet again.
