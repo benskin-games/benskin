@@ -4,6 +4,7 @@ export default function loader() {
   if (!canRun()) throw new Error("This browser cannot run the game");
 
   letTheGameBeHeard();
+  hideThePageBehindTheGame();
 
   const bar = document.getElementById("bar");
   const percent = document.getElementById("percent");
@@ -21,6 +22,14 @@ export default function loader() {
     },
     onFailure: fail,
   };
+}
+
+// A canvas is see-through where the game draws with an opacity under 1, and the page behind it then turns
+// windows and shop fronts white. A window of a computer has no such opacity, so nobody sees it there.
+function hideThePageBehindTheGame() {
+  const canvas = document.getElementById("game");
+  const { getContext } = canvas;
+  canvas.getContext = (kind, options) => getContext.call(canvas, kind, { ...options, alpha: false });
 }
 
 // A browser keeps a page silent until the player touches it or presses a key, and the game opens

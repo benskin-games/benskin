@@ -30,9 +30,9 @@ use crate::{
 };
 
 /// How near a rider is at the lightest level before their model shows, in metres.
-const NEAR: f32 = 10.0;
+const NEAR: f32 = 28.0;
 /// The same with a goat, which is a second model.
-const NEAR_WITH_A_GOAT: f32 = 6.0;
+const NEAR_WITH_A_GOAT: f32 = 18.0;
 
 /// The middle of the clip [`STEER`], where the handlebar is straight, in seconds.
 const STRAIGHT: f32 = 0.5;

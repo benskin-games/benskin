@@ -143,6 +143,6 @@ pub fn add_game_plugins(app: &mut App, store: impl ports::TextStore) {
             (yards::YardsPlugin, yards_view::YardsViewPlugin),
             strays::StraysPlugin,
         ),
-        quality::QualityPlugin::new(store),
+        quality::QualityPlugin::new(store).on(adapters::this_platform()),
     ));
 }

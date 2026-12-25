@@ -1,24 +1,26 @@
 # Quality
 
-The player picks one of three quality tiers. What a tier draws depends on the platform:
-a computer draws more on `low` than a phone does, and a browser draws the least.
+The player picks one of three quality tiers. What a tier draws depends on the platform.
+On `low`, a computer draws more than a phone does, and a browser on a phone draws the least.
 
-| Tier | Browser | Phone | Computer |
+| Tier | Browser on a phone or a tablet | Phone app | Computer, also in a browser |
 |---|---|---|---|
 | `low` | Least | Light | Medium |
 | `medium` | Medium | Medium | Strong |
 | `high` | Strong | Strong | Full |
 
-A browser on a computer counts as a browser. The code asks for the level, never for the tier:
+A browser counts as a computer when its main way to point is a mouse or a touchpad:
+`this_platform` in `crates/game/src/adapters/device.rs`. The bench calls the first column `browser`.
+The code asks for the level, never for the tier:
 `QualityChoice::level` in `crates/game/src/show/quality.rs`.
 
-| Level | Anti-aliasing | Shadows | Shadow map | Cascades | Shadows reach | Street lamps lit at once | Bulbs of shops and stalls lit at once | Drops in each block of rain | Splashes and puffs of dust at once | Steps through the clouds |
-|---|---|---|---|---|---|---|---|---|---|---|
-| Least | off | off | 1024 | 1 | - | 1 | 1 | 30 | 48 | 4 |
-| Light | off | off | 1024 | 1 | - | 2 | 2 | 50 | 96 | 4 |
-| Medium | 2 samples | under a strong sun, and in the evening | 2048 | 2 | 25 m | 4 | 6 | 80 | 160 | 8 |
-| Strong | 4 samples | under a strong sun, and in the evening | 4096 | 4 | 25 m | 6 | 10 | 120 | 256 | 14 |
-| Full | 8 samples | under a strong sun, and in the evening | 4096 | 4 | 60 m | 10 | 16 | 180 | 384 | 24 |
+| Level | Anti-aliasing | Shadows | Shadow map | Cascades | Shadows reach | Street lamps lit at once | Bulbs of shops and stalls lit at once | Lamps of vehicles that light the road at once | Drops in each block of rain | Splashes and puffs of dust at once | Steps through the clouds |
+|---|---|---|---|---|---|---|---|---|---|---|---|
+| Least | off | off | 1024 | 1 | - | 1 | 1 | 1 | 30 | 48 | 4 |
+| Light | off | off | 1024 | 1 | - | 2 | 2 | 2 | 50 | 96 | 4 |
+| Medium | 2 samples | under a strong sun, and in the evening | 2048 | 2 | 25 m | 4 | 6 | 5 | 80 | 160 | 8 |
+| Strong | 4 samples | under a strong sun, and in the evening | 4096 | 4 | 25 m | 6 | 10 | 7 | 120 | 256 | 14 |
+| Full | 8 samples | under a strong sun, and in the evening | 4096 | 4 | 60 m | 10 | 16 | 8 | 180 | 384 | 24 |
 
 Some graphics chips do not offer 2 samples: Medium then turns
 anti-aliasing off. Where a chip does not offer 8, Full takes 4.
@@ -33,7 +35,8 @@ lightning far away in the rain. More steps give the clouds more volume.
 
 Each level also decides how much [detail the models show](model-look.md).
 
-Every level shows a soft glow around each lamp and each bulb, also around those that light nothing.
+Every level shows a soft glow around each lamp, each bulb and each cooking fire, also around those that light
+nothing. The headlamp of the player always comes first among the lamps that light the road.
 
 Every level shows the same water: muddy puddles, water in the ruts of a wet street, and rings of rain.
 Wheels, feet and hooves push it, and their waves run out and meet each other. At a shore
@@ -56,8 +59,9 @@ To make something stir the water, send `Stirs`, or give it `Wades` when it walks
 The bike of the player has 40 parts and about 40,000 triangles. Least and Light show a copy with the same
 parts and about 6,000 triangles. The game loads only the one that it shows.
 
-On Least and Light, the people, the animals and the handcart that cross the street are plain shapes
-beyond 40 metres. Nearer, light copies with about half the triangles show everyone but the goats and
+On Least and Light, another rider is a plain shape beyond 28 metres, or 18 with a goat.
+
+The people, the animals and the handcart that cross the street are plain shapes beyond 40 metres. Nearer, light copies with about half the triangles show everyone but the goats and
 the cart. The officers and the bandit are models from 50 metres, before they ask the player to stop.
 The other levels always draw the whole models.
 
@@ -76,14 +80,14 @@ The level says from how far each one shows:
 
 | Level | Whole building | Main parts of a building | Whole goods, tree or pole | Main parts of them |
 |---|---|---|---|---|
-| Least | up to 14 m | up to 65 m | up to 4 m | up to 25 m |
-| Light | up to 15 m | up to 78 m | up to 5 m | up to 35 m |
+| Least | up to 20 m | up to 65 m | up to 8 m | up to 25 m |
+| Light | up to 22 m | up to 78 m | up to 10 m | up to 35 m |
 | Medium | up to 50 m | up to 180 m | up to 40 m | up to 110 m |
 | Strong | up to 140 m | up to 440 m | up to 80 m | up to 250 m |
 | Full | up to 280 m | up to 880 m | up to 160 m | up to 500 m |
 
-A house with two floors shows its whole model up to 11 m on Least and 12 m on Light. A shop or a bar
-does so up to 9 m and 11 m.
+A house with two floors shows its whole model up to 16 m on Least and 18 m on Light. A shop or a bar
+does so up to 13 m and 15 m. The main parts keep the doors and the windows.
 
 Crates and baskets of fruit have many triangles. Least and Light show a light copy as their whole
 model. The goods that hold them show the whole model up to 12 m on Medium, 20 m on Strong and 30 m

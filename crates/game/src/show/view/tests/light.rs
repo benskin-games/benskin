@@ -147,9 +147,14 @@ fn at_no_hour_does_a_slope_turn_black() {
 }
 
 /// How bright the headlamp makes ground that lies `ahead` of the bike and faces along
-/// `normal`, by the formula of Bevy for a spot light.
+/// `normal`: what it throws on the road, and the light on what stands there, by the formula of Bevy
+/// for a spot light.
 fn headlamp_on(ahead: f32, normal: Vec3) -> f32 {
+    let glass = Transform::from_translation(lamps::HEADLAMP_GLASS);
+    let thrown = Beam::new(&lamps::HEADLAMP_BEAM, &glass.into(), Hue::Warm, 1.0)
+        .thrown(Vec3::NEG_Z * ahead, normal);
     let (beam, place) = lamps::headlamp();
+    let place = glass * place;
     let away = Vec3::new(0.0, 0.0, -ahead) - place.translation;
     let distance = away.length();
     let towards = away / distance;
@@ -157,7 +162,7 @@ fn headlamp_on(ahead: f32, normal: Vec3) -> f32 {
     let cone = ((place.forward().dot(towards) - outer) / (inner - outer)).clamp(0.0, 1.0);
     let fades = (1.0 - (distance / beam.range).powi(4)).clamp(0.0, 1.0);
     let strength = (cone * fades / distance).powi(2) * HEADLAMP_POWER / (4.0 * PI);
-    strength * normal.dot(-towards).max(0.0) / PI * Exposure::default().exposure()
+    thrown + strength * normal.dot(-towards).max(0.0) / PI * Exposure::default().exposure()
 }
 
 /// Without any street lamp, as between two of them on the lowest tier.

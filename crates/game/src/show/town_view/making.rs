@@ -267,7 +267,7 @@ fn make_looks(
         let mut parasol = Soup::default();
         parasol.add(models.get(name)?, place);
         // A copy gets round where the finish lets the light flow over it.
-        let round = copy_of(&parasol.finished(look.is_plant()), Grade::Round);
+        let round = work::now(copy_of(&parasol.finished(look.is_plant()), Grade::Round));
         Some((look, [parasol, round].map(|copy| copy.shining(bulb, CLOTH))))
     });
     let mut looks: HashMap<_, _> =
