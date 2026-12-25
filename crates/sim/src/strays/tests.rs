@@ -1,7 +1,7 @@
 use super::*;
 use crate::{
     chase::{homes::is_on_a_road, plane::distance, walls},
-    map::{BuildingKind, Lot, Map},
+    map::{BuildingKind, Lot, Map, Street},
     watering::Passing,
 };
 
@@ -24,7 +24,21 @@ fn every_kind_lives_in_the_town_and_there_is_one_camel() {
     let counts = Kind::ALL.map(count);
     assert!(counts.iter().all(|&it| it > 0), "{counts:?}");
     assert_eq!(count(Kind::Camel), 1);
-    assert!(homes.len() < 90, "{counts:?}");
+}
+
+#[test]
+fn a_rider_never_has_many_animals_around() {
+    let (map, homes) = town();
+    let along = |street: &Street| {
+        let street = *street;
+        (0..=(street.length() / 10.0) as u16).map(move |it| street.point(f32::from(it) * 10.0, 0.0))
+    };
+    let around = |rider| {
+        let near = homes.iter().filter(|home| distance(home.places[0], rider) < 50.0);
+        near.count()
+    };
+    let most = map.streets.iter().flat_map(along).map(around).max();
+    assert!(most <= Some(12), "{most:?}");
 }
 
 #[test]
