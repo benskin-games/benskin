@@ -60,7 +60,7 @@ impl RiderKind {
     pub const ALL: [Self; 4] = [Self::Football, Self::Rival, Self::Woman, Self::Elder];
 
     /// The rider with this number. The same rider has another colour of bike four numbers later.
-    fn of(number: u32) -> Self {
+    pub(crate) fn of(number: u32) -> Self {
         let number = number as usize;
         Self::ALL[(number + number / BIKE_COLORS.len()) % Self::ALL.len()]
     }
@@ -102,6 +102,10 @@ impl Plugin for RiderModelsPlugin {
 #[derive(Component)]
 pub(crate) struct Ridden(Paint);
 
+/// How the model of a bike is turned below the model of its rider: that of a rider looks towards `z`,
+/// and that of the bike towards `-x`.
+pub(crate) const BIKE_TURNS: f32 = FRAC_PI_2;
+
 impl Bikes {
     /// A bike of someone else, in the colour with this number.
     pub(crate) fn painted(&self, number: usize) -> Option<impl Bundle + use<>> {
@@ -111,8 +115,7 @@ impl Bikes {
     /// The bike with this paint, with its wheels. It goes below a model that looks towards `z`.
     pub(crate) fn ridden(&self, paint: Paint) -> Option<impl Bundle + use<>> {
         let [whole, _] = self.looks.get(&paint)?;
-        // The model of a rider looks towards `z`, and that of the bike towards `-x`.
-        let bike = Transform::from_rotation(Quat::from_rotation_y(FRAC_PI_2));
+        let bike = Transform::from_rotation(Quat::from_rotation_y(BIKE_TURNS));
         let look =
             |mesh: &Handle<Mesh>| (Mesh3d(mesh.clone()), MeshMaterial3d(self.painted.clone()));
         let wheel = |at| (Wheel, look(&self.wheel), Transform::from_translation(at));

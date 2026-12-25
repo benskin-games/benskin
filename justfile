@@ -101,6 +101,7 @@ originals assets="../benskin-assets":
 web: font
     trunk build --release
     rm -f target/web/assets/ground/*-1024.png
+    rm -f target/web/assets/walls/*-1024.png
     node scripts/add-textures.mjs target/textures target/web/assets/textures bc7 etc2
 
 # List the models near the start, which the browser loads first, in scripts/first-models.txt

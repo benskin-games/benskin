@@ -60,7 +60,8 @@ impl Veil {
     /// How long a browser may work on the town in this frame, when the last one took `frame`.
     fn slice(&self, frame: Duration) -> Duration {
         let slice = |least, share, most| {
-            Duration::from_millis(least).max(frame.mul_f32(share).min(Duration::from_secs_f32(most)))
+            Duration::from_millis(least)
+                .max(frame.mul_f32(share).min(Duration::from_secs_f32(most)))
         };
         if self.is_closed() {
             slice(LEAST.1, SHARE.1, MOST.1)
