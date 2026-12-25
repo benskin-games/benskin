@@ -9,6 +9,7 @@ import { setTimeout as sleep } from "node:timers/promises";
 import { fileURLToPath } from "node:url";
 import { parseArgs } from "node:util";
 
+import { asker, growing, lines, PARTS, partsOf } from "./memory-parts.mjs";
 import { phoneRam, readerFor } from "./memory-readers.mjs";
 
 const ROOT = join(import.meta.dirname, "..");
@@ -41,17 +42,17 @@ export function phoneLimit(ramMib, page = readFileSync(PAGE, "utf8")) {
   return limitOf([...rows, "Memory"], "Phone", page);
 }
 
-/** Where the game keeps the quality, as `settings_folder` in crates/game/src/adapters/text_store.rs. */
-export function qualityFile(env) {
-  if (env.APPDATA) return join(env.APPDATA, "Benskin", "quality.txt");
-  if (env.XDG_CONFIG_HOME) return join(env.XDG_CONFIG_HOME, "benskin", "quality.txt");
-  return join(env.HOME ?? ".", ".config", "benskin", "quality.txt");
+/** Where the game keeps its settings, as `settings_folder` in crates/game/src/adapters/text_store.rs. */
+export function settingsFolder(env) {
+  if (env.APPDATA) return join(env.APPDATA, "Benskin");
+  if (env.XDG_CONFIG_HOME) return join(env.XDG_CONFIG_HOME, "benskin");
+  return join(env.HOME ?? ".", ".config", "benskin");
 }
 
 /** The quality that the player picked. A computer starts on medium. */
 export function savedTier(env) {
   try {
-    const tier = readFileSync(qualityFile(env), "utf8").trim().toLowerCase();
+    const tier = readFileSync(join(settingsFolder(env), "quality.txt"), "utf8").trim().toLowerCase();
     return ["low", "medium", "high"].includes(tier) ? tier : "medium";
   } catch {
     return "medium";
@@ -88,6 +89,8 @@ export function summary(samples) {
   const over = samples.filter(({ ram, limit }) => ram > limit).length;
   const cards = samples.map(({ graphics }) => graphics).filter((graphics) => graphics !== null);
   const each = growth(samples);
+  const { parts } = samples.findLast((sample) => sample.parts) ?? {};
+  const grows = growing(samples, growth);
   return [
     `Peak: ${mb(highest.ram)}, with a limit of ${mb(highest.limit)} (${highest.of}).`,
     over > 0 ? `OVER THE LIMIT in ${over} of ${samples.length} samples.` : "It stayed under the limit.",
@@ -95,6 +98,8 @@ export function summary(samples) {
     each === undefined
       ? "To see whether memory grows, follow the game for 3 minutes or more."
       : `After the first minute, it changed by ${each < 0 ? "-" : "+"}${mb(Math.abs(each))} a minute.`,
+    ...(grows.length > 0 ? [`What grew: ${grows.join(", ")}.`] : []),
+    ...(parts ? ["What it held at the end:", ...lines(parts).map((text) => `  ${text}`)] : ["The game did not say what takes the memory. This version may be too old."]),
   ].join("\n");
 }
 
@@ -121,10 +126,21 @@ async function main() {
     return { limit: computerLimit(tier), of: tier };
   };
 
+  // On a phone, the settings folder belongs to the game alone.
+  const game = values.phone ? undefined : asker(settingsFolder(process.env));
   const samples = [];
   const live = process.stdout.isTTY;
+  let shown = 0;
+  /** In a terminal, the same lines change. A narrow window would break them into more. */
+  const show = (texts) => {
+    if (!live) return console.log(texts.join("\n"));
+    const width = (process.stdout.columns || 200) - 1;
+    process.stdout.write(`${shown > 1 ? `\x1b[${shown - 1}A` : ""}\r\x1b[J${texts.map((text) => text.slice(0, width)).join("\n")}`);
+    shown = texts.length;
+  };
   const end = () => {
     read.close?.();
+    game?.close();
     if (samples.length > 0) console.log(`${live ? "\n" : ""}\n${summary(samples)}\nEvery number: ${out}`);
     process.exit(0);
   };
@@ -142,17 +158,16 @@ async function main() {
         ({ pid } = now);
         start = asked;
         mkdirSync(dirname(out), { recursive: true });
-        writeFileSync(out, "seconds,memory_mb,graphics_mb,limit_mb\n");
+        writeFileSync(out, `seconds,memory_mb,graphics_mb,limit_mb,${PARTS.join(",")}\n`);
       }
       const graphics = now.graphics === null ? null : now.graphics / MB;
-      const sample = { seconds: (asked - start) / 1_000, ram: now.ram / MB, graphics, ...limitNow() };
+      const bytes = game?.ask();
+      const parts = bytes && partsOf(bytes, now.ram / MB);
+      const sample = { seconds: (asked - start) / 1_000, ram: now.ram / MB, graphics, parts, ...limitNow() };
       samples.push(sample);
       peak = Math.max(peak, sample.ram);
-      appendFileSync(out, `${sample.seconds.toFixed(1)},${sample.ram.toFixed(1)},${graphics?.toFixed(1) ?? ""},${sample.limit}\n`);
-      // In a terminal, one line that changes. A narrow window would break it into several.
-      const text = line(sample, peak);
-      if (live) process.stdout.write(`\r\x1b[K${text.slice(0, (process.stdout.columns || 200) - 1)}`);
-      else console.log(text);
+      appendFileSync(out, `${sample.seconds.toFixed(1)},${sample.ram.toFixed(1)},${graphics?.toFixed(1) ?? ""},${sample.limit},${PARTS.map((part) => parts?.[part]?.toFixed(1) ?? "").join(",")}\n`);
+      show([line(sample, peak), ...(parts ? lines(parts).map((text) => `        ${text}`) : [])]);
     } else if (start === undefined) {
       console.log(`Waiting for ${program} to start. Ctrl+C stops.`);
       start = asked;

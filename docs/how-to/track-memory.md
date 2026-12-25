@@ -5,6 +5,8 @@ beside any version of the game: an installed one, or that of `just play`. You ca
 
 ```
   4:12   3,120 MB  [########------------] 39% of 8,000 MB (high)  peak 3,340 MB  graphics 2,210 MB
+        RAM: textures 90 MB, models 410 MB, sounds 17 MB, other 2,603 MB
+        Graphics: textures 1,020 MB, models 380 MB, screen, shadows and other 610 MB, reserved but empty 200 MB
 ```
 
 | Part | What it says |
@@ -13,9 +15,11 @@ beside any version of the game: an installed one, or that of `just play`. You ca
 | `39% of 8,000 MB (high)` | The [limit](../reference/budgets.md#memory) of the quality you picked |
 | `peak` | The most RAM since the start of the command |
 | `graphics` | The memory on the graphics card. It is apart from the RAM and has no limit |
+| `RAM:` | What the game keeps in its RAM. `other` is what it cannot count, such as the engine, the driver, the physics and the animations |
+| `Graphics:` | What the game holds for the graphics chip. A part of it may be in RAM. `reserved but empty` is room between the used parts |
 
 The command ends with the game, or with Ctrl+C. It then says the peak, and how much the memory changed
-in a minute. Every number goes into a file in `target/memory`, which a spreadsheet opens.
+in a minute, and which parts grew. Every number goes into a file in `target/memory`, which a spreadsheet opens.
 
 ## Find a leak
 
@@ -38,4 +42,9 @@ On a phone, the RAM of the phone decides the limit.
 
 macOS does not say it. On Linux, it needs an open driver or `nvidia-smi`. On Windows, it needs Windows 10 or newer.
 
-The command sees the game from outside, so it cannot say which textures or models take the memory.
+## Where the parts are missing
+
+Only a computer shows the parts, and only a game that is new enough. The command and the game talk through
+two small files in the settings folder of the game. The command removes them at its end.
+
+On a chip that uses OpenGL, the game cannot count everything. The `Graphics:` line then has the textures and the models only.

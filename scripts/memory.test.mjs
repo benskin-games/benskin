@@ -2,11 +2,11 @@ import assert from "node:assert/strict";
 import { spawn } from "node:child_process";
 import { copyFileSync, mkdirSync, mkdtempSync, readFileSync, rmSync, writeFileSync } from "node:fs";
 import { tmpdir } from "node:os";
-import { basename, dirname, join } from "node:path";
+import { basename, join } from "node:path";
 import { test } from "node:test";
 
 import { androidGraphics, drmBytes, nvidiaBytes, psReading, readerFor, statusBytes, windowsReading } from "./memory-readers.mjs";
-import { computerLimit, growth, line, phoneLimit, qualityFile, savedTier, summary } from "./memory.mjs";
+import { computerLimit, growth, line, phoneLimit, savedTier, settingsFolder, summary } from "./memory.mjs";
 
 const MIB = 1_048_576;
 
@@ -25,8 +25,8 @@ test("the page has a limit for each quality and each phone", () => {
 test("the quality is the one the player saved, or medium", (t) => {
   const env = { XDG_CONFIG_HOME: folder(t) };
   assert.equal(savedTier(env), "medium");
-  mkdirSync(dirname(qualityFile(env)));
-  writeFileSync(qualityFile(env), " High\n");
+  mkdirSync(settingsFolder(env));
+  writeFileSync(join(settingsFolder(env), "quality.txt"), " High\n");
   assert.equal(savedTier(env), "high");
 });
 
@@ -105,7 +105,8 @@ test("this system says the memory of a program, and that it ended", { timeout: 6
 test("the command follows a program until it ends, and keeps the numbers", { timeout: 60_000 }, async (t) => {
   const { name, stop } = await holder(t, 100);
   const out = join(folder(t), "new", "memory.csv");
-  const command = spawn(process.execPath, [join(import.meta.dirname, "memory.mjs"), "--program", name, "--every", "0.1", "--out", out]);
+  const env = { ...process.env, APPDATA: folder(t) };
+  const command = spawn(process.execPath, [join(import.meta.dirname, "memory.mjs"), "--program", name, "--every", "0.1", "--out", out], { env });
   t.after(() => command.kill());
   let said = "";
   command.stderr.on("data", (text) => (said += text));
@@ -120,5 +121,5 @@ test("the command follows a program until it ends, and keeps the numbers", { tim
   await stop();
   assert.equal(await ended, 0, said);
   assert.match(said, /Peak: \d+ MB/);
-  assert.match(readFileSync(out, "utf8"), /^seconds,memory_mb,graphics_mb,limit_mb\n0\.0,\d+\.\d,/);
+  assert.match(readFileSync(out, "utf8"), /^seconds,memory_mb,graphics_mb,limit_mb,ramTextures,.*\n0\.0,\d+\.\d,/);
 });
