@@ -285,13 +285,14 @@ fn close_the_street(mut commands: Commands, shape: Res<Shape>, mut poles: ResMut
 }
 
 type Settling = (Entity, &'static Collider, &'static Transform);
+type BikeOrDriver = Or<(With<Motorbike>, With<OnFoot>)>;
 
 /// What fell turns solid once no bike and no driver is in it.
 fn turn_solid(
     mut commands: Commands,
     space: SpatialQuery,
     fallen: Query<Settling, With<Settles>>,
-    people: Query<(), Or<(With<Motorbike>, With<OnFoot>)>>,
+    people: Query<(), BikeOrDriver>,
 ) {
     for (entity, solid, place) in &fallen {
         let filter = SpatialQueryFilter::default();

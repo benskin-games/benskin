@@ -97,11 +97,10 @@ pub(super) fn choose(
     (time, bikes, footing, respected): (Res<Time>, Res<BikesNearby>, Footing, Res<Respected>),
     mut step: Local<u32>,
     mut riders: Query<Choosing, Without<Far>>,
-    hazards: Hazards,
+    (hazards, poles): (Hazards, Option<Res<FallenPoles>>),
     crossings: Query<&Crossing>,
     walker: Query<Place, With<OnFoot>>,
     clients: Query<(&Waving, Place)>,
-    poles: Option<Res<FallenPoles>>,
 ) {
     *step = step.wrapping_add(1);
     let ground = footing.now();

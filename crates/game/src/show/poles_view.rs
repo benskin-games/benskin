@@ -35,13 +35,14 @@ impl Plugin for PolesViewPlugin {
 }
 
 type Left = (Entity, Option<&'static TornCable>);
+type JustLeft = Or<(Added<TornCable>, Added<Stump>)>;
 
 fn dress(
     mut commands: Commands,
     mut looks: ResMut<Looks>,
     mut meshes: ResMut<Assets<Mesh>>,
     mut materials: ResMut<Assets<StandardMaterial>>,
-    left: Query<Left, Or<(Added<TornCable>, Added<Stump>)>>,
+    left: Query<Left, JustLeft>,
 ) {
     for (entity, cable) in &left {
         let mesh = cable.map_or_else(stump, |cable| cables(cable.length));
