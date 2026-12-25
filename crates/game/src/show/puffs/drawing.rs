@@ -10,13 +10,14 @@ use bevy::{
 };
 
 use super::pool::{Puff, Puffs};
-use crate::{mirror::Eye, sky::StreetLight};
+use crate::{mirror::Eye, sky::StreetLight, travel::Stays};
 
 /// Width and height of the picture of one puff, in pixels.
 const PICTURE: u32 = 32;
 
 /// The one mesh that shows every puff.
 #[derive(Component)]
+#[require(Stays)]
 pub(super) struct Drawn;
 
 pub(super) fn prepare(

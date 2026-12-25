@@ -15,6 +15,7 @@ use crate::{
     ground::{Shape, Town},
     parts::Obstructs,
     standing,
+    travel::{MapStage, OnEachMap},
 };
 
 /// Only the bike of the player is on this layer.
@@ -106,7 +107,7 @@ pub(crate) struct PowerPlugin;
 
 impl Plugin for PowerPlugin {
     fn build(&self, app: &mut App) {
-        app.add_systems(Startup, build.in_set(crate::Builds::Power));
+        app.on_each_map(MapStage::Now, || build.in_set(crate::Builds::Power));
     }
 }
 

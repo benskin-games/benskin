@@ -3,8 +3,6 @@
 use benskin_sim::map::{BuildingKind, Map};
 use bevy::prelude::*;
 
-use crate::{parts::WORKSHOP, purse::KIOSK};
-
 /// What a sign on the map stands for. A later one lies over an earlier one.
 #[derive(Component, Debug, Clone, Copy, PartialEq)]
 pub(super) enum Sign {
@@ -93,7 +91,9 @@ pub(super) fn trades(map: &Map) -> Vec<Sign> {
         .iter()
         .filter_map(|building| {
             let at = Vec2::from(building.area.middle());
-            let free = at.distance(KIOSK).min(at.distance(WORKSHOP));
+            let counters = map.kiosk.into_iter().chain(map.workshop);
+            let away = counters.map(|counter| at.distance(counter.into()));
+            let free = away.fold(f32::INFINITY, f32::min);
             Some((Trade::of(building.kind)?, at, free))
         })
         .collect();
@@ -112,11 +112,10 @@ pub(super) fn trades(map: &Map) -> Vec<Sign> {
 
 /// The place that a driver who stops at `at` visits: the nearest one, up to this many metres from
 /// it.
-pub(super) fn visited(map_trades: &[Vec2], at: Vec2, up_to: f32) -> Option<Vec2> {
-    map_trades
+pub(super) fn visited(places: &[Vec2], at: Vec2, up_to: f32) -> Option<Vec2> {
+    places
         .iter()
         .copied()
-        .chain([KIOSK, WORKSHOP])
         .filter(|place| place.distance(at) <= up_to)
         .min_by(|one, other| one.distance(at).total_cmp(&other.distance(at)))
 }
@@ -154,6 +153,6 @@ mod tests {
         let trades = [Vec2::new(10.0, 0.0), Vec2::new(14.0, 0.0)];
         assert_eq!(visited(&trades, Vec2::new(4.0, 0.0), 12.0), Some(trades[0]));
         assert_eq!(visited(&trades, Vec2::new(-4.0, 0.0), 12.0), None);
-        assert_eq!(visited(&[], KIOSK + Vec2::X, 12.0), Some(KIOSK));
+        assert_eq!(visited(&[], Vec2::ZERO, 12.0), None);
     }
 }

@@ -20,6 +20,7 @@ use crate::{
     power::PoleNumber,
     quality::{self, QualityChoice},
     standing, street,
+    travel::{MapStage, OnEachMap},
     wares::{self, CONE},
     weather::{self, DaysBefore, Water, Wetness},
 };
@@ -94,6 +95,8 @@ pub(crate) struct Things {
     all: Vec<(Vec2, Thing, Option<Entity>)>,
     /// What a bike broke today.
     broken: Vec<(Vec2, Thing)>,
+    /// Whether the player already sees the map. Then only a few things appear in each step.
+    started: bool,
 }
 
 impl Things {
@@ -141,11 +144,10 @@ pub struct TownPlugin;
 impl Plugin for TownPlugin {
     fn build(&self, app: &mut App) {
         app.init_resource::<Things>()
-            .add_systems(Startup, list)
-            .add_systems(
-                PostStartup,
-                appear.after(ground::load_around_the_bike).before(weather::fill_puddles),
-            )
+            .on_each_map(MapStage::Now, || list)
+            .on_each_map(MapStage::After, || {
+                appear.after(ground::load_around_the_bike).before(weather::fill_puddles)
+            })
             .add_systems(
                 FixedPreUpdate,
                 (put_back.run_if(resource_exists_and_changed::<DaysBefore>), appear).chain(),
@@ -181,7 +183,7 @@ fn list(town: Res<Town>, mut things: ResMut<Things>) {
         .into_iter()
         .map(|it| (Vec2::from(it.area.middle()), Thing::Kept(it), None));
     let all = buildings.chain(lamps).chain(objects).chain(vehicles).chain(holes).chain(kept);
-    things.all = all.collect();
+    *things = Things { all: all.collect(), ..default() };
 }
 
 fn appear(
@@ -191,12 +193,11 @@ fn appear(
     wetness: Res<Wetness>,
     choice: Option<Res<QualityChoice>>,
     player: Player,
-    mut started: Local<bool>,
 ) {
     let player = player.place().translation.xz();
     let is_light = quality::now(choice).is_light();
-    let mut left = if *started { AT_ONCE } else { usize::MAX };
-    *started = true;
+    let started = std::mem::replace(&mut things.started, true);
+    let mut left = if started { AT_ONCE } else { usize::MAX };
     for (at, thing, entity) in &mut things.all {
         let near = thing.band().is_near(entity.is_some(), at.distance(player))
             && !(is_light && matches!(thing, Thing::Kept(_)));

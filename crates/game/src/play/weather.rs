@@ -15,6 +15,7 @@ use crate::{
     client::Client,
     daylight::{MORNING, NIGHT},
     parts::Damage,
+    travel::{MapStage, OnEachMap},
 };
 
 /// The seed of the first day. The same seed always gives the same weather: a shower at 9:35, a strong
@@ -159,7 +160,7 @@ impl Plugin for WeatherPlugin {
         app.init_resource::<Wetness>()
             .init_resource::<DaysBefore>()
             .add_systems(PreStartup, start_the_day.run_if(not(resource_exists::<Day>)))
-            .add_systems(PostStartup, fill_puddles)
+            .on_each_map(MapStage::After, || fill_puddles)
             .add_systems(
                 FixedUpdate,
                 (pass_time, soak, fill_puddles, tire_clients).chain().before(bike::drive),

@@ -10,7 +10,7 @@ use bevy::{
     transform::TransformSystems,
 };
 
-use crate::{daylight::STREET_LAMP, mirror::Eye};
+use crate::{daylight::STREET_LAMP, mirror::Eye, travel::Stays};
 
 mod shapes;
 
@@ -107,6 +107,7 @@ impl Plugin for GlowPlugin {
 
 /// The one mesh that shows every glow.
 #[derive(Component)]
+#[require(Stays)]
 struct Drawn;
 
 fn prepare(

@@ -54,13 +54,16 @@ fn font(assets: &AssetServer, title: bool) -> TextFont {
     TextFont { font: assets.load(file).into(), font_size: FontSize::Px(size), ..default() }
 }
 
+/// Builds the drawing of this map, in place of the one of the last map.
 pub(super) fn build(
     mut commands: Commands,
     assets: Res<AssetServer>,
+    last: Query<Entity, With<Plate>>,
     (town, found): (Res<Town>, Res<Found>),
     mut papers: ResMut<Assets<Paper>>,
     mut images: ResMut<Assets<Image>>,
 ) {
+    last.iter().for_each(|plate| commands.entity(plate).despawn());
     let area = paper::area(&town.0);
     let look = Look { low: area.low.into(), size: area.size().into(), ..default() };
     let paper = papers.add(Paper {
@@ -278,11 +281,11 @@ pub(super) fn fit(
     dashboard: Res<Dashboard>,
     mut area: ResMut<SmallMapArea>,
     window: Single<Ref<Window>, With<PrimaryWindow>>,
-    plate: Single<(&mut Node, &mut Visibility), With<Plate>>,
+    plate: Single<(Mut<Node>, &mut Visibility), With<Plate>>,
     over: Single<(&mut Node, &mut Visibility), OfOver>,
 ) {
     let moved = device.is_changed() || learned.is_changed() || dashboard.is_changed();
-    if !page.is_changed() && !window.is_changed() && !moved {
+    if !page.is_changed() && !window.is_changed() && !moved && !plate.0.is_added() {
         return;
     }
     let place = (!thumbs_need_the_corners(*device, *learned)).then_some(dashboard.map_place);

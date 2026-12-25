@@ -22,6 +22,7 @@ use crate::{
     parts::Obstructs,
     stir::Wades,
     street,
+    travel::{MapStage, OnEachMap},
 };
 
 /// Distance to the player under which a party is there and acts, and distance over which nobody
@@ -118,7 +119,7 @@ impl Plugin for CrossingPlugin {
     fn build(&self, app: &mut App) {
         app.init_resource::<Crossings>()
             .add_message::<Scared>()
-            .add_systems(PostStartup, spawn)
+            .on_each_map(MapStage::After, || spawn)
             .add_systems(FixedUpdate, cross.before(bike::drive));
     }
 }
@@ -130,7 +131,10 @@ pub(crate) fn spawn(
     shape: Res<Shape>,
 ) {
     let Crossings { seed, parties } = *crossings;
-    let places = rule::places(&town.0, seed, parties, street::HALF_LENGTH - END, CLEAR);
+    // They cross the main street, as far from both of its ends.
+    let Some((far, near)) = town.0.main_street() else { return };
+    let half = street::HALF_LENGTH.min(near).min(-far) - END;
+    let places = rule::places(&town.0, seed, parties, half, CLEAR);
     for (number, (kind, z)) in places.into_iter().enumerate() {
         add_party(&mut commands, &shape, kind, seed ^ (number as u64 + 1), z);
     }
@@ -162,7 +166,8 @@ pub fn add_party(commands: &mut Commands, shape: &Shape, kind: Kind, seed: u64, 
         }
         bodies.push(body.id());
     }
-    commands.spawn((Name::new("Crossing"), Crossing { party, z, bodies, near: false })).id()
+    let place = Transform::from_xyz(0.0, 0.0, z);
+    commands.spawn((Name::new("Crossing"), Crossing { party, z, bodies, near: false }, place)).id()
 }
 
 /// How they stir the water that they cross. A wheel and a ball never leave the water.

@@ -19,6 +19,7 @@ use crate::{
     ground::{Shape, Town},
     on_foot::{self, OnFoot, Player},
     stir::Wades,
+    travel::{MapStage, OnEachMap},
 };
 
 /// Distance to the player under which an animal is there and acts, and distance over which nobody
@@ -102,7 +103,7 @@ impl Plugin for ChasePlugin {
         app.init_resource::<Beasts>()
             .add_message::<Chased>()
             .add_message::<Bitten>()
-            .add_systems(PostStartup, spawn.after(crossing::spawn))
+            .on_each_map(MapStage::After, || spawn.after(crossing::spawn))
             .add_systems(
                 FixedUpdate,
                 (hunt, flee, wobble)

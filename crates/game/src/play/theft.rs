@@ -30,6 +30,7 @@ use crate::{
     on_foot::{self, OnFoot},
     purse::Purse,
     runaway::Prices,
+    travel::{MapStage, OnEachMap},
     weather::{Day, DaysBefore},
 };
 
@@ -114,7 +115,7 @@ impl Plugin for TheftPlugin {
             .add_message::<Guard>()
             .add_message::<News>()
             .add_message::<Paid>()
-            .add_systems(PostStartup, (learn_the_places, stand::spawn).chain())
+            .on_each_map(MapStage::After, || (learn_the_places, stand::spawn).chain())
             .add_systems(
                 FixedUpdate,
                 (
