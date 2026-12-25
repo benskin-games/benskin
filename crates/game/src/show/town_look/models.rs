@@ -74,6 +74,7 @@ impl Look {
             Self::Beside(kind) => clutter::parts(kind),
             Self::Vehicle(_) => Vec::new(),
             Self::Ware(part) => vec![model(part)],
+            Self::Bridge(bridge) => vec![bridge.part()],
             Self::Lamp => vec![Part::Model("prop-street-lamp", lamps::MODEL_PLACE)],
             Self::Kiosk => vec![
                 model("building-kiosk"),

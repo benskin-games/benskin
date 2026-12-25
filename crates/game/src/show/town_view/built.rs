@@ -4,7 +4,14 @@ use benskin_sim::map::Map;
 use bevy::prelude::*;
 
 use super::far::{Region, region};
-use crate::{coats, ground::Shape, lamps, soup::Soup, town, town_look::Look};
+use crate::{
+    coats,
+    ground::{Shape, Span},
+    lamps,
+    soup::Soup,
+    town,
+    town_look::{BridgeLook, Look},
+};
 
 /// Something that people built, where, and its coat if it has one.
 pub(super) struct BuiltThing {
@@ -29,9 +36,14 @@ pub(super) fn built_things(map: &Map, shape: &Shape) -> Vec<BuiltThing> {
         let place = town::place_of(&it.area, it.towards, shape);
         (Look::Vehicle(it.kind), place, coats::coat_of(it.kind, it.variant))
     });
+    let bridges = map.waters.bridges.iter().map(|&it| {
+        let look = BridgeLook::of(&it);
+        (Look::Bridge(look), Span(it).place().with_scale(look.stretched(&it)))
+    });
     let all = buildings
         .chain(objects)
         .chain(lamps)
+        .chain(bridges)
         .filter(|(look, _)| !look.stands_alone())
         .map(|(look, place)| (look, place, None))
         .chain(vehicles);
