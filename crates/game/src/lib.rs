@@ -43,8 +43,13 @@ pub use show::{
     watering_view, weeds, yards_view,
 };
 pub(crate) use show::{
+<<<<<<< HEAD
     bounce, dome, glow, ground_look, mirror, mirror_copies, patch, round, shade, shore, smooth,
     soil_look, soup, tumble, ui, vehicle_look, water, waves, wet,
+=======
+    bounce, dome, glow, ground_look, ground_photos, mirror, mirror_copies, patch, round, shade,
+    shore, smooth, soil_look, soup, ui, vehicle_look, water, waves, wet,
+>>>>>>> origin/claude-nope/project-thread-mmi9sf
 };
 
 /// What gives the world its solid things at the start, in this order. The physics adds up its forces
