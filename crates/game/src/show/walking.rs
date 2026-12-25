@@ -260,6 +260,9 @@ fn show(
     }
 }
 
+type Part =
+    (Has<AnimationPlayer>, Option<&'static Name>, Option<&'static Mesh3d>, Has<SkinnedMesh>);
+
 /// Once a model is there: finds what moves in it.
 fn bring_to_life(
     there: On<WorldInstanceReady>,
@@ -267,7 +270,7 @@ fn bring_to_life(
     models: Res<Models>,
     models_there: Query<&Model>,
     children: Query<&Children>,
-    parts: Query<(Has<AnimationPlayer>, Option<&Name>, Option<&Mesh3d>, Has<SkinnedMesh>)>,
+    parts: Query<Part>,
 ) {
     let Ok(model) = models_there.get(there.entity) else { return };
     let mut what_moves = Shown::default();
