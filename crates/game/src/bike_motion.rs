@@ -17,10 +17,13 @@ use crate::{
     weather::Day,
 };
 
+mod feet;
 mod hit;
 mod parts;
 mod spring;
 
+pub(crate) use feet::foot_later;
+use feet::rests_on;
 pub use hit::Hit;
 pub(crate) use hit::falls_over;
 use hit::{CRUSHING, FLOPS, lifts_off};
@@ -117,6 +120,8 @@ pub struct Pose {
     pub crush: f32,
     /// How far the bike stands on its front wheel, in radians.
     pub dive: f32,
+    /// How far the left foot of the driver is on its way: from 0, on its peg, to 1, on the ground.
+    pub foot: f32,
 }
 
 impl Default for Pose {
@@ -141,6 +146,7 @@ impl Pose {
             stand: mix(self.stand, next.stand),
             crush: mix(self.crush, next.crush),
             dive: mix(self.dive, next.dive),
+            foot: mix(self.foot, next.foot),
         }
     }
 
@@ -202,6 +208,7 @@ pub struct Motion {
     crush: Swinging,
     dive: Swinging,
     fall: Swinging,
+    foot: f32,
     /// Forward and upward speed, a step ago.
     speed: f32,
     climb: f32,
@@ -221,6 +228,7 @@ impl Default for Motion {
             crush: still,
             dive: still,
             fall: still,
+            foot: 0.0,
             speed: 0.0,
             climb: 0.0,
         }
@@ -246,13 +254,15 @@ impl Motion {
         let flops = FLOPS * ride.hit.lies;
         let hands = steering_angle(&ride.handling, ride.speed, ride.steer) + flops - self.handlebar;
         let lean = LEAN_SHARE * (ride.speed * ride.turning / GRAVITY).atan();
+        let rides = !ride.on_stand && ride.hit.lies == 0.0;
+        let foot = foot_later(self.foot, ride.speed, rides, seconds);
         let jolt = ride.climb - self.climb;
         let stand = if ride.on_stand { 0.0 } else { FOLDED };
         let fold = FOLDING * seconds;
         Self {
             roll: (self.roll + rolled).rem_euclid(TAU),
             handlebar: self.handlebar + hands * (1.0 - (-STEERING_RATE * seconds).exp()),
-            lean: LEANING.later(self.lean, lean, 0.0, seconds),
+            lean: LEANING.later(self.lean, lean + rests_on(foot), 0.0, seconds),
             // The body goes on as before while the wheels jump.
             body: SUSPENSION.later(self.body, 0.0, -jolt, seconds),
             sway: SWAYING.later(self.sway, 0.0, SWAY * (self.speed - ride.speed), seconds),
@@ -261,6 +271,7 @@ impl Motion {
             crush: CRUSHING.later(self.crush, ride.hit.crush, 0.0, seconds),
             dive: lifts_off(self.dive, ride.hit.struck, seconds),
             fall: falls_over(self.fall, ride.hit.lies, seconds),
+            foot,
             speed: ride.speed,
             climb: ride.climb,
         }
@@ -279,6 +290,7 @@ impl Motion {
             stand: self.stand,
             crush: self.crush.at.max(0.0),
             dive: self.dive.at,
+            foot: self.foot,
         }
     }
 }
