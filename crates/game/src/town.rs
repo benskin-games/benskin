@@ -29,8 +29,7 @@ use crate::{
 
 /// How far from the bike something exists, in metres. A house is then 7 pixels high on a phone.
 const HERE: Band = Band { enter: 400.0, leave: 440.0 };
-/// How far holes exist, in metres. The water of a puddle comes with it: the best level shows the dip under it
-/// from 200 metres.
+/// How far holes exist, with the water of a puddle: the best level shows the dip under it from 200 metres.
 const HOLES_HERE: Band = Band { enter: 220.0, leave: 250.0 };
 /// How far trees, poles and goods exist: they are smaller than a house. Like all below, that is farther
 /// than anybody sees them (`Look::last_seen`), or they would appear in front of the player.
@@ -89,8 +88,8 @@ impl Thing {
     fn band(&self) -> Band {
         match self {
             Self::Hole(_) => HOLES_HERE,
-            Self::Kept(_) => KEPT_HERE,
-            Self::Object(_) | Self::Pole(..) | Self::Vehicle(_) => SMALL_HERE,
+            Self::Kept(it) if !it.kind.gives_way() => KEPT_HERE,
+            Self::Kept(_) | Self::Object(_) | Self::Pole(..) | Self::Vehicle(_) => SMALL_HERE,
             Self::Building(it) if it.height < 2.0 => SMALL_HERE,
             Self::Building(_) | Self::Lamp(_) => HERE,
         }
@@ -334,6 +333,10 @@ fn spawn(
             let (width, depth, height) = kind.size();
             let place = standing::low(area, *towards, shape);
             let mut kept = commands.spawn((Name::new("Clutter"), Beside(*kind), Streamed, place));
+            if kind.gives_way() {
+                // For `wares`. The physics asks for it as soon as the collider is there.
+                kept.insert(CollisionEventsEnabled);
+            }
             if kind.is_solid() {
                 let solid = Collider::cuboid(width, height + FOOT, depth);
                 let middle = Vec3::Y * (height - FOOT) / 2.0;
