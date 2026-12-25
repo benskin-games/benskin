@@ -34,6 +34,7 @@ pub mod mini_map;
 pub(crate) mod mirror;
 pub(crate) mod mirror_copies;
 pub mod money_plate;
+pub(crate) mod mosque_look;
 pub mod officers;
 pub mod on_foot_view;
 pub mod onlookers_view;

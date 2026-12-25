@@ -93,11 +93,33 @@ pub enum BuildingKind {
     Goal,
     /// The roof of a small market, over tables of concrete.
     MarketShed,
+    /// The large mosque, with its green dome and two minarets. It shows from far away.
+    Mosque,
+    /// The gate of its court: one arch for bikes and people, between two barred ones.
+    MosqueGate,
+    /// The place to wash before prayer: taps around a basin, under a roof on arches.
+    MosqueWash,
+    /// The small old mosque among the houses, with one square minaret.
+    OldMosque,
+    /// The hearth of the men who grill soya, under a roof on posts, with two tables.
+    SoyaGrill,
+    /// A butcher who sells beef from the hook.
+    Butcher,
+    /// The open workshop of a tailor, with robes along its front.
+    Tailor,
+    /// A narrow shop of planks where people embroider caps and robes.
+    Embroiderer,
+    /// A small old brick house in a narrow lane.
+    LaneHouse,
+    /// Two homes under one roof, with a passage between them that a bike can take.
+    PassageHouse,
+    /// A narrow house of two floors, with a balcony over the lane.
+    BalconyHouse,
 }
 
 impl BuildingKind {
     /// Every kind.
-    pub const ALL: [Self; 42] = [
+    pub const ALL: [Self; 53] = [
         Self::House,
         Self::Villa,
         Self::Kitchen,
@@ -140,6 +162,17 @@ impl BuildingKind {
         Self::Floodlight,
         Self::Goal,
         Self::MarketShed,
+        Self::Mosque,
+        Self::MosqueGate,
+        Self::MosqueWash,
+        Self::OldMosque,
+        Self::SoyaGrill,
+        Self::Butcher,
+        Self::Tailor,
+        Self::Embroiderer,
+        Self::LaneHouse,
+        Self::PassageHouse,
+        Self::BalconyHouse,
     ];
 
     /// Its size along the street, across it, and its height, in metres: that of its model.
@@ -188,6 +221,17 @@ impl BuildingKind {
             Self::Floodlight => (4.1, 1.8, 22.2),
             Self::Goal => (7.6, 2.0, 2.6),
             Self::MarketShed => (15.4, 8.0, 4.6),
+            Self::Mosque => (34.8, 22.6, 24.1),
+            Self::MosqueGate => (27.5, 4.7, 8.2),
+            Self::MosqueWash => (7.2, 7.2, 6.8),
+            Self::OldMosque => (9.6, 13.4, 13.1),
+            Self::SoyaGrill => (7.2, 5.0, 3.0),
+            Self::Butcher => (5.6, 5.6, 3.6),
+            Self::Tailor => (6.4, 6.0, 3.5),
+            Self::Embroiderer => (5.3, 4.5, 3.1),
+            Self::LaneHouse => (6.4, 7.1, 4.5),
+            Self::PassageHouse => (9.4, 6.7, 4.8),
+            Self::BalconyHouse => (6.6, 7.7, 7.1),
         }
     }
 
@@ -215,6 +259,13 @@ impl BuildingKind {
                 | Self::Terrace
                 | Self::Display
                 | Self::YardWall
+                | Self::SoyaGrill
+                | Self::Butcher
+                | Self::Tailor
+                | Self::Embroiderer
+                | Self::LaneHouse
+                | Self::PassageHouse
+                | Self::BalconyHouse
         )
     }
 

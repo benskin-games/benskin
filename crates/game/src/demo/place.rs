@@ -9,6 +9,9 @@ const BEFORE: f32 = 15.0;
 /// How far from the middle of the road a rider keeps to the right, in metres.
 const KEEPS_RIGHT: f32 = 1.6;
 
+/// Near the end of the street that the mosque closes.
+const MOSQUE_STREET: Vec2 = Vec2::new(1100.0, 40.0);
+
 pub(super) const UNITS: &[Unit] = &[
     unit("start", "Where a normal game starts", |_, _| {}),
     unit("kiosk", "The counter for mobile money", |_, scene| scene.start = before(KIOSK)),
@@ -27,6 +30,12 @@ pub(super) const UNITS: &[Unit] = &[
         scene.start = named(PlaceKind::HousingEstate);
     }),
     unit("lowland", "Houses on posts", |_, scene| scene.start = named(PlaceKind::Lowland)),
+    unit("mosque", "The large mosque, from its street", |_, scene| {
+        scene.start = before(MOSQUE_STREET);
+    }),
+    unit("tailors", "The lanes behind the mosque: tailors and grilled meat", |_, scene| {
+        scene.start = named(PlaceKind::MosqueQuarter);
+    }),
 ];
 
 /// Where the bike starts, and which way it looks, both as `x` and `z`.

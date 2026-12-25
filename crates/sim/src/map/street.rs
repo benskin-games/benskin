@@ -15,6 +15,8 @@ const PLANTS_UP_TO: f32 = 26.0;
 pub(crate) const MAIN_SETBACK: f32 = 11.5;
 /// The same for the smaller streets.
 pub(super) const SETBACK: f32 = 8.0;
+/// The same for the lanes of craftsmen, the narrowest ones: just behind the power poles.
+const LANE_SETBACK: f32 = 7.2;
 
 /// A straight street, or one straight part of a lane that bends.
 #[derive(Debug, Clone, Copy, PartialEq)]
@@ -155,7 +157,11 @@ impl Street {
 
     /// From its middle to the lots beside it.
     pub(crate) fn setback(&self) -> f32 {
-        if self.main { MAIN_SETBACK } else { SETBACK }
+        match self.life {
+            _ if self.main => MAIN_SETBACK,
+            Life::Crafts => LANE_SETBACK,
+            _ => SETBACK,
+        }
     }
 
     /// The point `along` metres from its start and `across` metres from its middle, on this side.

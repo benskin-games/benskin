@@ -36,6 +36,7 @@ leave it. In the east the ring is good asphalt. In the west it is a track of ear
 | Housing estate | The water tower |
 | Lowland | The hall of the chief, where the track from the north arrives |
 | Stadium | The four masts, 22 m high, and the yellow roof of the stand |
+| Mosque | The green dome and the two minarets of the large mosque, 24 m high, at the end of their street |
 
 `Map::first_streets` counts the streets of the first three quarters. Their houses are placed first,
 as if the rest did not exist. So a new street outside never moves a house that players know. It only
@@ -58,6 +59,27 @@ removes the ones in its way.
 The kiosk stands beside the crossroads, across from a monument that shows from far away: the
 landmark of the centre. The workshop stands beside the main street at `z` = -240. Both
 are off the road. A client who runs away stays in the street where they jumped off.
+
+## The quarter of the mosque
+
+Tailors, embroiderers, butchers and men who grill soya work here, between small old houses. The large
+mosque closes the view along its street, `z` = 40, behind the road in the east. The gate beside it
+leads into the court.
+
+| Building | Kind | What a bike can do there |
+|---|---|---|
+| Large mosque | `Mosque` | Nothing. Its walls are solid |
+| Gate of the court | `MosqueGate` | Ride through the middle arch, 4.4 m wide |
+| Washing place | `MosqueWash` | Ride in between two posts, up to the basin |
+| Old mosque | `OldMosque` | Nothing. It stands where the lanes start |
+| Two homes under one roof | `PassageHouse` | Ride through the passage, 2.2 m wide |
+
+The streets have the life `Life::Crafts`. Its houses are the closest of the
+town. They start 7.2 m from the middle of the lane, and elsewhere 8 m. Some craftsmen put goods on the
+road. `crates/game/src/town/quarter.rs`
+says what is solid. `show/mosque_look.rs` names the models and says from how far each one shows.
+
+`just demo place mosque` starts in front of the mosque, and `just demo place tailors` in the lanes.
 
 ## Where police checks stand
 
@@ -103,6 +125,7 @@ Houses fill about three quarters of the two sides of a street where people live 
 |---|---|
 | `density` | How many of the lots have a building. Quiet lanes and open roads stay almost empty |
 | `closeness` | How many houses stand against the next one, 30 to 60 cm apart |
+| `goods` | How many of the lots have goods on the road in front of them |
 | `gap` | The way beside all others: 2.5 m or more, so a bike gets through |
 | `smaller` | What people build where a large house has no room |
 | `fills` | How often something fills the ground that is left: a stand, a booth, a small shop or a yard wall. 0 keeps a place open, such as a lawn |
@@ -117,7 +140,7 @@ beside landmarks too. It leaves the shortcuts and the stadium free, and 2.5 m ar
 | Tables and chairs, or goods | On the ground of a bar or a shop, right in front of it |
 | Booths that sell phone credit | Between the houses and the shops of the main street, the axis and the streets of the traders |
 | Market stands | Beside the streets of the traders, not on the road |
-| Goods of traders | On the road of the market street and the traders' lane |
+| Goods of traders | On the road of the market street and the traders' lane, and here and there in the quarter of the mosque |
 | Power poles | On the right side of each street but the heavy axis and the housing estate, about every 38 metres, at least 3 metres from the goods of a trader |
 | Broken lamps | Opposite some poles, where traders sell |
 | Taxis, cars, hatchbacks, station wagons, pickups, minibuses, tricycles, trucks, dump trucks, tankers | Beside the roads, never on them, and never within 14 metres of a crossing. Most stand on the heavy axis. None stands in the streets of the traders, where the goods leave no room |

@@ -9,7 +9,7 @@ use benskin_sim::{
 };
 use bevy::prelude::*;
 
-use crate::{lamps, parts, vehicle_look, wares};
+use crate::{lamps, mosque_look, parts, vehicle_look, wares};
 
 mod clutter;
 mod dress;
@@ -96,6 +96,10 @@ impl Look {
             (BuildingKind::TownHall, _) => &[(0.0, 4.2)],
             // The middle one of its three ways in.
             (BuildingKind::CoveredMarket, _) => &[(-1.72, 3.2)],
+            // Behind the curtain of the door.
+            (BuildingKind::LaneHouse, _) => &[(0.45, 2.5)],
+            (BuildingKind::PassageHouse, _) => &[(3.15, 2.5)],
+            (BuildingKind::BalconyHouse, _) => &[(1.0, 3.0)],
             (
                 BuildingKind::Shop
                 | BuildingKind::Callbox
@@ -126,7 +130,15 @@ impl Look {
                 | BuildingKind::StadiumWall
                 | BuildingKind::Floodlight
                 | BuildingKind::Goal
-                | BuildingKind::MarketShed,
+                | BuildingKind::MarketShed
+                | BuildingKind::Mosque
+                | BuildingKind::MosqueGate
+                | BuildingKind::MosqueWash
+                | BuildingKind::OldMosque
+                | BuildingKind::SoyaGrill
+                | BuildingKind::Butcher
+                | BuildingKind::Tailor
+                | BuildingKind::Embroiderer,
                 _,
             ) => &[],
         }
@@ -231,11 +243,12 @@ impl Look {
         )
     }
 
-    /// The files of its model when a texture gives its colours, as for a vehicle: the whole one, and
-    /// a light copy that shows the same texture.
+    /// The files of its model when a texture gives its colours, as for a vehicle: the whole one,
+    /// and a light copy that shows the same texture.
     pub(crate) fn textured(self) -> Option<[&'static str; 2]> {
         match self {
             Self::Vehicle(kind) => Some(vehicle_look::models(kind)),
+            Self::Building(kind, _) => mosque_look::models(kind),
             _ => None,
         }
     }
@@ -258,6 +271,7 @@ impl Look {
                 unfinished().into_iter().map(|(at, size)| (at, size, None)).collect()
             }
             Self::Vehicle(kind) => vehicle_look::frame(kind),
+            Self::Building(kind, _) => mosque_look::frame(kind),
             _ => Vec::new(),
         }
     }
