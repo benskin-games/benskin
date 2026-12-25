@@ -86,6 +86,21 @@ larger one. So each town is a map of its own. The road to the others leaves at t
 The two roads and the two towns are there with the least that a rider needs to go through them. Only the builder of a
 map edits its file.
 
+### Nkongsamba
+
+The real town lies in a basin between volcanoes, on black earth. The railway from the coast ended
+there from 1911 to 1991. These parts of it are on the map:
+
+| Part | Where | What is there |
+|---|---|---|
+| Crossroads of Lele | 0, 20 | The national road meets the main street, which leads towards the mountain |
+| Central market | -80, 150 | The street of the traders, on the way to the station |
+| Station | `x` -490 to -190, `z` 0 to 480 | The old warehouses along `z` = 350 |
+| Plateau of Poola | A hill of 12 m around -317, -206 | Houses of the old administration, gardens |
+| Mission | A hill of 9 m around 361, -302 | The cathedral |
+| Quarters with numbers | `x` 190 to 510, `z` 60 to 480 | Planned streets that nobody finished |
+| Low ground | `x` -190 to 190, `z` 300 to 480 | Crooked lanes on wet clay |
+
 ### How two maps join
 
 `crates/sim/src/region.rs` holds the rule. A `Region` is one map, and `Map::of` lays it. `Map::first`
