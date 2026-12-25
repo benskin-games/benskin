@@ -122,11 +122,11 @@ show no stones beside the roads.
 | Strong | 70 m |
 | Full | 90 m |
 
-On Least and Light, the parts of the map more than 250 m away show no buildings. Bushes
+On Least and Light, houses show [up to 220 m](loading.md#when-a-model-comes-and-goes). Bushes
 show up to 90 m on Least and up to 110 m on Light. A vehicle shows a light copy up to 30 m on Least
 and up to 40 m on Light, and plain boxes farther away.
 
-On Least and Light, the parts of the player's bike that share a material are drawn at once. Each part
+Up to Medium, the parts of the player's bike that share a material are drawn at once. Each part
 still moves, bends and breaks by itself: `crates/game/src/show/bike_joined.rs`.
 
 `low` is the tier that must hold 60 frames per second on the lowest device of each platform. No

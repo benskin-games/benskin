@@ -77,7 +77,7 @@ fn sort_the_parts(
     mut groups: ResMut<Groups>,
 ) {
     let mut now = Groups::default();
-    if quality.level() <= Level::Light {
+    if quality.level() <= Level::Medium {
         for model in &models {
             now.0.extend(groups_in(children.iter_descendants(model), &parts, &meshes));
         }

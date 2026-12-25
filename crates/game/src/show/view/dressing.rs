@@ -113,9 +113,9 @@ type Part = (i32, i32);
 #[derive(Component)]
 pub(super) struct FarGround(Part);
 
-/// The side of a part of the map, in metres: about a neighbourhood. The camera leaves out the parts
+/// The side of a part of the map, in metres: about four neighbourhoods. The camera leaves out the parts
 /// that it does not see.
-const FAR_PART: f32 = 340.0;
+const FAR_PART: f32 = 680.0;
 
 /// Shows the far look of a stretch until all its pieces are dressed. The mesh is only made again
 /// when that changes: it has few triangles.
