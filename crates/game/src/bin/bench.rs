@@ -22,6 +22,7 @@ use benskin::{
     crossing_view::CrossingViewPlugin,
     daylight,
     driver_view::DriverViewPlugin,
+    foot_down::FootDownViewPlugin,
     groves_view::GrovesViewPlugin,
     kit_view::KitViewPlugin,
     on_foot_view::OnFootViewPlugin,
@@ -111,7 +112,7 @@ fn bench() -> Result<AppExit, Box<dyn std::error::Error>> {
             PoliceViewPlugin,
             WalkingPlugin,
             PuffsViewPlugin,
-            DriverViewPlugin,
+            (DriverViewPlugin, FootDownViewPlugin),
             PassengerViewPlugin,
         ))
         .add_plugins((KitViewPlugin, OnFootViewPlugin, PolesViewPlugin, TravelViewPlugin))
