@@ -16,6 +16,7 @@ pub mod frame_log;
 pub mod fullscreen;
 pub mod graphics;
 pub mod horn;
+pub mod memory_parts;
 pub mod play;
 pub mod ports;
 pub mod purse;
@@ -39,14 +40,14 @@ pub use play::{
 };
 pub(crate) use play::{footing, standing, work};
 pub use show::{
-    bar_view, bike_joined, bike_view, bumps_view, cables, camera, cars_view, chase_view, coats,
-    counter_page, crossing_view, cut, dashboard, driver_view, finish, first_start, foot_down, hud,
-    kit_view, lamp_button, lamps, mini_map, money_plate, officers, on_foot_view, onlookers_view,
-    parts_view, passenger_view, pedestrians, photo, poles_view, police_view, props, puffs,
-    purse_view, quality, rider_models, riders_fall, riders_view, rocks, runaway_view, settings,
-    settings_page, shake, showers, sign, sky, sound, speech_bubble, startle, strays, street_people,
-    textures, theft_view, thrown, town_detail, town_look, town_view, travel_view, view, walking,
-    watering_view, weeds, yards_view,
+    air_wave, bar_view, bike_joined, bike_view, bumps_view, cables, camera, cars_view, chase_view,
+    coats, counter_page, crossing_view, cut, dashboard, driver_view, finish, first_start,
+    foot_down, hud, kit_view, lamp_button, lamps, mini_map, money_plate, officers, on_foot_view,
+    onlookers_view, parts_view, passenger_view, pedestrians, photo, poles_view, police_view, props,
+    puffs, purse_view, quality, rider_models, riders_fall, riders_view, rocks, runaway_view,
+    settings, settings_page, shake, showers, sign, sky, sound, speech_bubble, startle, strays,
+    street_people, textures, theft_view, thrown, town_detail, town_look, town_view, travel_view,
+    view, walking, watering_view, weeds, yards_view,
 };
 pub use show::{bike_mirrors, bike_plate, pitch_view};
 pub(crate) use show::{
@@ -144,7 +145,7 @@ pub fn add_game_plugins(app: &mut App, store: impl ports::TextStore) {
             crossing::CrossingPlugin,
             crossing_view::CrossingViewPlugin,
             (walking::WalkingPlugin, startle::StartlePlugin),
-            puffs::PuffsViewPlugin,
+            (puffs::PuffsViewPlugin, air_wave::AirWavePlugin),
             (driver_view::DriverViewPlugin, foot_down::FootDownViewPlugin),
             town_view::TownViewPlugin,
             (cars::CarsPlugin, cars_view::CarsViewPlugin, coats::CoatsPlugin),

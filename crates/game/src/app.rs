@@ -127,6 +127,9 @@ pub(crate) fn build<Store: TextStore>(store: impl Fn(&str) -> Store) -> App {
     }
     app.add_plugins(TravelViewPlugin);
     app.add_plugins(BikePlatePlugin);
+    // Not through `store`: the command looks in the folder of this device, also beside a demo.
+    #[cfg(not(target_arch = "wasm32"))]
+    app.add_plugins(crate::memory_parts::MemoryPartsPlugin::new(platform_store));
     app
 }
 
