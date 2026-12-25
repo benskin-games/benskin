@@ -8,8 +8,12 @@ use std::sync::PoisonError;
 
 use benskin_sim::chase::Beast;
 use bevy::{
-    asset::AssetLoadFailedEvent, gltf::Gltf, mesh::skinning::SkinnedMesh,
-    platform::collections::HashMap, prelude::*, world_serialization::WorldInstanceReady,
+    asset::AssetLoadFailedEvent,
+    gltf::{Gltf, GltfMeshName},
+    mesh::skinning::SkinnedMesh,
+    platform::collections::HashMap,
+    prelude::*,
+    world_serialization::WorldInstanceReady,
 };
 
 use crate::{
@@ -22,11 +26,13 @@ use crate::{
     runaway, way_home,
 };
 
+mod coats;
 mod far;
 mod files;
 mod model;
 mod stepping;
 
+use coats::wear_coats;
 pub(crate) use far::is_far;
 use far::{Body, LightCopies, thin_out_the_far};
 pub(crate) use files::Models;
@@ -262,8 +268,13 @@ fn show(
     }
 }
 
-type Part =
-    (Has<AnimationPlayer>, Option<&'static Name>, Option<&'static Mesh3d>, Has<SkinnedMesh>);
+type Part = (
+    Has<AnimationPlayer>,
+    Option<&'static Name>,
+    Option<&'static Mesh3d>,
+    Has<SkinnedMesh>,
+    Option<&'static GltfMeshName>,
+);
 
 /// Once a model is there: finds what moves in it.
 fn bring_to_life(
@@ -278,7 +289,7 @@ fn bring_to_life(
     let Ok((model, body)) = models_there.get(there.entity) else { return };
     let mut what_moves = Shown::default();
     for part in children.iter_descendants(there.entity) {
-        let Ok((plays, name, mesh, has_bones)) = parts.get(part) else { continue };
+        let Ok((plays, name, mesh, has_bones, shape)) = parts.get(part) else { continue };
         if plays && let Some(ready) = models.ready.get(model) {
             let graph = AnimationGraphHandle(ready.graph.clone());
             commands.entity(part).insert((graph, AnimationTransitions::new()));
@@ -287,8 +298,10 @@ fn bring_to_life(
         if name.is_some_and(|name| name.starts_with("wheel_")) {
             what_moves.wheels.push(part);
         }
-        if let Some(mesh) = mesh.filter(|_| has_bones) {
-            commands.entity(part).insert(Body { model: *model, whole: mesh.0.clone() });
+        let shape = shape.filter(|_| !has_bones).map(|it| it.0.clone());
+        if let Some(mesh) = mesh.filter(|_| has_bones || shape.is_some()) {
+            let body = Body { model: *model, part: shape, whole: mesh.0.clone() };
+            commands.entity(part).insert(body);
         }
     }
     if what_moves.player.is_some() && body.is_some_and(|body| bodies.contains(body.parent())) {
@@ -329,43 +342,6 @@ fn choose_the_look(
             } else {
                 Visibility::Hidden
             });
-        }
-    }
-}
-
-/// Gives its coat to each model that is new.
-fn wear_coats(
-    mut commands: Commands,
-    mut models: ResMut<Models>,
-    assets: Res<AssetServer>,
-    mut materials: ResMut<Assets<StandardMaterial>>,
-    shown: Query<(Entity, &Model, Option<&Variant>), Added<Shown>>,
-    children: Query<&Children>,
-    painted: Query<&MeshMaterial3d<StandardMaterial>>,
-) {
-    for (entity, &model, variant) in &shown {
-        let coats = model.coats();
-        // This model has one coat, and only one of its three files holds it.
-        let coat = if model.shine().is_some() {
-            1
-        } else {
-            usize::from(variant.map_or(0, |it| it.coat)) % (coats.len() + 1)
-        };
-        let Some(texture) = coat.checked_sub(1).and_then(|at| coats.get(at)) else { continue };
-        for part in children.iter_descendants(entity) {
-            let Ok(paint) = painted.get(part) else { continue };
-            // All zebus of one coat share one material.
-            let made = models.coats.entry((model, coat)).or_insert_with(|| {
-                let mut material = materials.get(&paint.0).cloned().unwrap_or_default();
-                material.base_color = Color::WHITE;
-                material.base_color_texture = Some(assets.load(*texture));
-                if let Some(shine) = model.shine() {
-                    material.metallic_roughness_texture = Some(assets.load(shine));
-                    (material.perceptual_roughness, material.metallic) = (1.0, 1.0);
-                }
-                materials.add(material)
-            });
-            commands.entity(part).insert(MeshMaterial3d(made.clone()));
         }
     }
 }
