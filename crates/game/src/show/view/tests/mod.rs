@@ -68,7 +68,7 @@ fn dressed_street_at(hour: f32) -> App {
 }
 
 /// Places all over the map: streets, crossings, a yard and the road out.
-const PLACES: [(f32, f32); 23] = [
+const PLACES: [(f32, f32); 30] = [
     (0.0, 0.0),
     (0.0, 90.0),
     (0.0, -30.0),
@@ -94,6 +94,15 @@ const PLACES: [(f32, f32); 23] = [
     (0.0, 430.0),
     (0.0, -1010.0),
     (760.0, -470.0),
+    // The newer quarters: the hill, the university, the ministries, the factories, the stadium,
+    // the plantations and the village of the fishermen.
+    (-190.0, -540.0),
+    (-350.0, -760.0),
+    (400.0, -470.0),
+    (400.0, -830.0),
+    (490.0, 410.0),
+    (-310.0, 330.0),
+    (400.0, 650.0),
 ];
 
 /// Puts the bike there, and waits until the ground around it shows itself.
