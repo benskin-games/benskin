@@ -3,7 +3,8 @@
 use fastrand::Rng;
 
 use super::{
-    Beast,
+    Beast, Nature,
+    nature::{Natures, bring_to_their_owners},
     plane::{Place, distance, length, minus, plus, right_of, side, times},
 };
 use crate::{
@@ -23,6 +24,8 @@ const ROOM: f32 = 1.4;
 const CLEAR: f32 = 45.0;
 /// From the place where people cross to the hen beside them.
 const NEXT_TO: f32 = 4.0;
+/// The natures have their own chance, so that they never move a home.
+const NATURES: u64 = 0x_7a3e;
 /// How many places are tried for one animal.
 const TRIES: u8 = 12;
 
@@ -35,11 +38,14 @@ pub struct Home {
     pub at: Place,
     /// Where it looks: towards the road.
     pub towards: Place,
+    /// How it takes people.
+    pub nature: Nature,
 }
 
 /// Where the animals of a map live: beside the road, where nothing else is. `parties` are those who
 /// cross the main street, and the place along it where they do. A hen lives beside every other party
-/// with people. No animal lives on the open road, where the police check.
+/// with people. An animal that belongs to someone lives beside a seller. No animal lives on the open
+/// road, where the police check.
 #[must_use]
 pub fn homes(map: &Map, seed: u64, parties: &[(crossing::Kind, f32)]) -> Vec<Home> {
     let mut rng = Rng::with_seed(seed);
@@ -52,6 +58,7 @@ pub fn homes(map: &Map, seed: u64, parties: &[(crossing::Kind, f32)]) -> Vec<Hom
             && !is_on_a_road(map, at)
             && !taken.iter().any(|area| area.overlaps(ground))
     };
+    let mut natures = Natures::new(seed ^ NATURES);
     let mut homes: Vec<Home> = Vec::new();
     for &(_, along) in parties.iter().filter(|(kind, _)| kind.has_people()).step_by(2) {
         let sides = [(1.0, 1.0), (1.0, -1.0), (-1.0, 1.0), (-1.0, -1.0)];
@@ -59,7 +66,8 @@ pub fn homes(map: &Map, seed: u64, parties: &[(crossing::Kind, f32)]) -> Vec<Hom
             .map(|(x, z)| (x * (HALF_WIDTH + BESIDE_THE_ROAD), along + z * NEXT_TO))
             .into_iter();
         if let Some(at) = places.find(|&at| is_free(at)) {
-            homes.push(Home { beast: Beast::Hen, at, towards: (-side(at.0), 0.0) });
+            let nature = natures.next(Beast::Hen);
+            homes.push(Home { beast: Beast::Hen, at, towards: (-side(at.0), 0.0), nature });
         }
     }
     let mut kinds = [Beast::Dog, Beast::Goat, Beast::Dog, Beast::Hen].into_iter().cycle();
@@ -82,9 +90,11 @@ pub fn homes(map: &Map, seed: u64, parties: &[(crossing::Kind, f32)]) -> Vec<Hom
                 (is_free && homes.iter().all(is_alone)).then_some((both, towards))
             });
             let Some((both, towards)) = place else { continue };
-            homes.extend(both.into_iter().map(|at| Home { beast, at, towards }));
+            let nature = natures.next(beast);
+            homes.extend(both.into_iter().map(|at| Home { beast, at, towards, nature }));
         }
     }
+    bring_to_their_owners(&mut homes, map, &taken);
     homes
 }
 

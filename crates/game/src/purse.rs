@@ -13,6 +13,7 @@ use crate::{
     ground::Shape,
     on_foot::OnFoot,
     runaway::{self, ChaseOver, Prices},
+    seeds::Seeds,
     theft::night::Night,
     weather::{self, Day, DaysBefore},
 };
@@ -189,7 +190,7 @@ fn deposit(
 /// A broken bike stays broken. The next morning comes at once, with its own
 /// weather. The day ends when its time is over, or when the driver [sleeps](Night), if they can.
 pub(crate) fn end_the_day(
-    prices: Res<Prices>,
+    (prices, seeds): (Res<Prices>, Res<Seeds>),
     night: Option<ResMut<Night>>,
     mut day: ResMut<Day>,
     mut purse: ResMut<Purse>,
@@ -209,7 +210,7 @@ pub(crate) fn end_the_day(
     evening.write(Evening { fee });
     info!("the day is over, and the owner takes {fee} FCFA");
     days.0 = days.0.saturating_add(1);
-    *day = weather::morning_after(days.0, tariffs);
+    *day = weather::morning_after(days.0, &seeds, tariffs);
 }
 
 #[cfg(test)]

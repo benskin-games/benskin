@@ -2,6 +2,7 @@
 //! rider finds the way without the map.
 
 use crate::{
+    arena::Arena,
     layout::{self, Standing},
     region::Region,
 };
@@ -41,6 +42,10 @@ pub(super) fn raise(region: Region, places: &[Place], buildings: &mut Vec<Buildi
         };
         let middle = (place.at.0 + beside.0, place.at.1 + beside.1);
         put(kind, middle, towards, buildings);
+    }
+    // The stadium has many parts.
+    if let Some(arena) = Arena::of(places) {
+        arena.raise(buildings);
     }
 }
 

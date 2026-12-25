@@ -10,7 +10,6 @@ use benskin_sim::{
     wallet::Pays,
 };
 use bevy::{ecs::system::SystemParam, prelude::*};
-use fastrand::Rng;
 
 use super::{KnownPlaces, News, StolenBike, getaway::Ridden};
 use crate::{
@@ -21,6 +20,7 @@ use crate::{
     parts::Damage,
     purse::{self, Purse},
     runaway::Prices,
+    seeds::{Behaviour, Seeds, dice_at},
     weather::{Day, DaysBefore},
 };
 
@@ -188,6 +188,7 @@ impl Plugin for NightPlugin {
     fn build(&self, app: &mut App) {
         app.init_resource::<Night>()
             .init_resource::<Slept>()
+            .init_resource::<Seeds>()
             .add_message::<EndsTheDay>()
             .add_message::<Morning>()
             .add_message::<News>()
@@ -218,7 +219,7 @@ type Resting = (&'static Transform, &'static mut LinearVelocity, &'static mut An
 fn sleep(
     mut commands: Commands,
     tonight: Option<Res<Tonight>>,
-    days: Res<DaysBefore>,
+    (days, seeds): (Res<DaysBefore>, Res<Seeds>),
     (mut night, mut slept): (ResMut<Night>, ResMut<Slept>),
     bike: Single<Resting, (With<Bike>, Without<StolenBike>)>,
     mut ridden: Ridden,
@@ -235,7 +236,7 @@ fn sleep(
     let mut is_paid = false;
     ridden.purse.update(|wallet| is_paid = bed.pay(wallet, &tariffs));
     let own = ridden.own();
-    let mut luck = Rng::with_seed(SEED ^ u64::from(days.0).wrapping_mul(0x9E37_79B9_7F4A_7C15));
+    let mut luck = dice_at(seeds.with(Behaviour::Thefts, SEED), days.0.into());
     let robbed = bed.is_robbed(own.kit, luck.f32());
     if robbed {
         ridden.lose(own, place.translation);
