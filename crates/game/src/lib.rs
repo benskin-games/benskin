@@ -28,13 +28,14 @@ pub mod wares;
 pub mod way_home;
 pub mod yards;
 
+pub(crate) use play::floor;
+
 pub use play::climbing;
 pub use play::games;
 pub use play::seeds;
 
 // The modules that moved keep their names here.
 pub use play::bystanders;
-pub(crate) use play::floor;
 pub use play::floored;
 pub use play::kick;
 pub use play::{
@@ -64,8 +65,9 @@ pub(crate) use show::{
 };
 
 pub use show::climbing_view;
-pub(crate) use show::lamp_post;
 pub(crate) use show::limb;
+
+pub(crate) use show::lamp_post;
 pub(crate) use show::ministry_look;
 
 pub use play::turbo;
@@ -118,12 +120,12 @@ impl Plugin for SimulationPlugin {
         ))
         .add_plugins((
             on_foot::OnFootPlugin,
-            (busy::BusyPlugin, climbing::ClimbingPlugin),
+            busy::BusyPlugin,
             strangers::StrangersPlugin,
             fallen_poles::FallenPolesPlugin,
             turbo::TurboPlugin,
             play::groves::GrovesPlugin,
-            kick::KickPlugin,
+            (kick::KickPlugin, climbing::ClimbingPlugin),
         ));
         play::one_thread::run_fixed_step_on_one_thread(app);
     }
