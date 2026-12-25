@@ -33,6 +33,7 @@ mod copies;
 mod far;
 mod gone;
 mod making;
+mod mipmaps;
 
 pub use far::FarTown;
 use far::far_range;
@@ -55,7 +56,8 @@ pub struct TownViewPlugin;
 
 impl Plugin for TownViewPlugin {
     fn build(&self, app: &mut App) {
-        app.add_plugins((FinishPlugin, PatchPlugin))
+        app.init_resource::<mipmaps::Shrinking>()
+            .add_plugins((FinishPlugin, PatchPlugin))
             .add_systems(Startup, load)
             .add_systems(MapStage::Now, far::join_the_next)
             .add_systems(
@@ -64,6 +66,7 @@ impl Plugin for TownViewPlugin {
                     read.run_if(resource_exists::<Files>),
                     make.run_if(resource_exists::<Making>),
                     far::show_the_next.run_if(resource_exists::<far::NextFar>),
+                    (mipmaps::shrink, mipmaps::show).run_if(resource_exists::<Assets<Image>>),
                     name_the_looks,
                     dress.run_if(resource_exists::<Looks>),
                     gone::hide_the_broken,
