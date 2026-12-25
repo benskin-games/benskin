@@ -107,7 +107,7 @@ fn stop_there(app: &mut App) {
         // The bike comes to rest first.
         frames(app, 60);
         app.world_mut().write_message(ChangeSeat);
-        frames(app, 5);
+        frames(app, 90);
     }
     let world = app.world_mut();
     let mut drivers = world.query_filtered::<(&mut Position, &mut LinearVelocity), With<OnFoot>>();

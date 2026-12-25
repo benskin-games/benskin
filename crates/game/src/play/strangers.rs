@@ -17,6 +17,7 @@ use crate::{
     bike::{self, Bike},
     bike_motion::OnStand,
     client::{self, Client, Passenger, RideLost},
+    climbing::end_the_ride,
     ground::Town,
     police::Check,
     purse::Purse,
@@ -282,7 +283,7 @@ fn travel(
             // Someone who is about to flee does so.
             Moment::LetOff if flees => {}
             Moment::GivesUp | Moment::LetOff => {
-                commands.entity(client).despawn();
+                end_the_ride(&mut commands, client);
                 tells.got_off.write(GotOff { client, who: who.copied(), to: None });
                 if stranger.ride.stranger().is_bandit {
                     // Nobody is angry above the empty seat: that tells the driver who it was.

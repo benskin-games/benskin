@@ -293,6 +293,23 @@ sober one. The rule is in `crates/sim/src/reaction.rs`, and `play/reaction.rs` a
 The foot goes down below 0.5 m/s, and back to its peg above 1 m/s. It follows the ground beside the bike. It is
 only a look: the ride does not change.
 
+## Getting on and off
+
+| Who | How |
+|---|---|
+| The driver | Holds the handlebar and lifts one leg over the seat. With a client behind him, the leg goes over in front |
+| A client | Walks to the bike, holds the shoulder of the driver and lifts one leg over the seat |
+| The market trader and the businesswoman | Turn around and sit down sideways, always on the left. From the other side, they walk around the back |
+
+To get off, they do the same backwards. It takes the driver 1.1 seconds, and a client 1 to 1.6 seconds, by their
+hurry. A client who waits a few metres away first has to walk. The bike stands still meanwhile, and the client blames nobody
+for that time. Someone who jumps off a moving bike, or is thrown off, does none of this.
+
+The times are in `crates/sim/src/climb.rs`. No clip shows the movement.
+`show/climbing_view/` bends the bones between the pose on foot and the one on the seat. A new person needs no
+new clip.
+To see it: `just demo bike gets-off`, `just demo client waits` and `just demo client gets-off`.
+
 ## The headlamp
 
 L switches the lamps of the player's bike. So does left on the cross of a gamepad, and the button
