@@ -60,7 +60,7 @@ impl Life {
         match self {
             Self::Axis | Self::Trade => (PASSAGE, 4.5),
             Self::Station | Self::Estate => (3.0, 7.0),
-            Self::Ministries => (6.0, 12.0),
+            Self::Ministries => (7.0, 12.0),
             Self::Lowland => (4.0, 11.0),
             Self::OldHomes => (PASSAGE, 7.0),
             Self::Homes | Self::Avenue => (3.0, 8.0),
