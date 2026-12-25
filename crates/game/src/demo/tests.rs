@@ -193,3 +193,12 @@ fn the_bike_smashes_a_bench_and_a_stall_by_itself() {
         assert!(app.world().resource::<Hits>().0 > 0, "{line} hits nothing");
     }
 }
+
+#[test]
+fn the_wind_demo_starts_just_before_the_rain() {
+    let (mut app, _) = started("weather wind");
+    wait(&mut app, 2.0);
+    let day = app.world().resource::<crate::weather::Day>();
+    assert_eq!(day.weather(), benskin_sim::weather::Weather::Dry);
+    assert_eq!(day.wind(), 1.0);
+}
