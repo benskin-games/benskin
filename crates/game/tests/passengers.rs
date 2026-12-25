@@ -295,10 +295,11 @@ fn whoever_gets_on_is_the_one_who_waited() {
 fn the_lowest_tier_draws_whoever_waits_far_away_as_a_box() {
     let mut app = loaded();
     app.insert_resource(on_a_phone(Quality::Low));
-    app.update();
+    // Their light copies are loaded already, so their models change first.
+    hold(&mut app, STAY, 3);
     assert_eq!(plain_shapes(&mut app), 2);
     app.insert_resource(on_a_phone(Quality::Medium));
-    app.update();
+    hold(&mut app, STAY, 3);
     assert_eq!(plain_shapes(&mut app), 0);
 }
 

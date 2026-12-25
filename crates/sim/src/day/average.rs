@@ -1,10 +1,33 @@
-//! What simulated days bring on average.
+//! Simulated days in a row, and what they bring on average.
 
-use super::{DayReport, Driver, play, play_in_a_row, play_under};
+use super::{DayReport, Driver, play, play_under};
 use crate::{
     tariffs::Tariffs,
     weather::{Sky, Weather},
 };
+
+/// Plays days in a row, with the seeds that follow `first_seed`. What is on the bike and
+/// in the wallet in the evening is still there the next morning, a debt included. So is what the
+/// other riders think.
+#[must_use]
+pub fn play_in_a_row(
+    driver: impl Into<Driver>,
+    tariffs: &Tariffs,
+    first_seed: u64,
+    days: u32,
+) -> Vec<DayReport> {
+    let mut driver = driver.into();
+    (0..u64::from(days))
+        .map(|day| {
+            let report = play(driver, tariffs, first_seed + day);
+            driver.kit = report.kit;
+            driver.wallet = report.wallet;
+            driver.respect = report.respect;
+            driver.owners = report.owners;
+            report
+        })
+        .collect()
+}
 
 /// Average net result over many days, in FCFA.
 #[must_use]

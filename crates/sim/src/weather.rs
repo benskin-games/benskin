@@ -343,6 +343,10 @@ mod tests {
             saved_by_a_crowd: 30,
             next_client: 15,
             help: 20,
+            search: 50,
+            lights_near: 20,
+            lights_far: 75,
+            robbery: 60,
             shortcut: 10,
             turn_back: 15,
         };

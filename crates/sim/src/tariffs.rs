@@ -159,6 +159,14 @@ pub struct Durations {
     pub next_client: u32,
     /// How long the driver helps a rider who has broken down.
     pub help: u32,
+    /// Looking for another client, after the driver refused a stranger.
+    pub search: u32,
+    /// The detour to a lit crossroads that is near.
+    pub lights_near: u32,
+    /// The same for one that is far.
+    pub lights_far: u32,
+    /// Lost when a bandit takes the cash.
+    pub robbery: u32,
     /// What a shortcut through a yard saves.
     pub shortcut: u32,
     /// Lost when a shortcut is closed, and the driver has to turn back.

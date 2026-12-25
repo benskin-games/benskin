@@ -122,7 +122,7 @@ impl Speech {
 
     /// Says the next line of this moment, when there is one and nobody speaks. Returns whether it
     /// did.
-    fn say(
+    pub(crate) fn say(
         &mut self,
         jokes: &'static [Joke],
         moment: Moment,
@@ -162,9 +162,15 @@ fn jokes_of(who: Passenger) -> &'static [Joke] {
         Passenger::Businesswoman => "Sandra",
         Passenger::Groom => "Jojo",
         Passenger::GoatOwner => "Mami Ngo",
+        // Strangers have their own lines: see `strangers`.
+        Passenger::ManInCap | Passenger::ManInOpenShirt => return &[],
     };
     PASSENGERS.iter().find(|passenger| passenger.name == name).map_or(&[], |found| found.jokes)
 }
+
+/// Everyone here speaks, in this order. Strangers come after them.
+#[derive(SystemSet, Debug, Clone, PartialEq, Eq, Hash)]
+pub(crate) struct Talks;
 
 /// Lets people speak.
 pub struct SpeechPlugin;
@@ -188,6 +194,7 @@ impl Plugin for SpeechPlugin {
                     other_riders::greetings,
                 )
                     .chain()
+                    .in_set(Talks)
                     .run_if(resource_exists::<Spoken>),
             );
     }

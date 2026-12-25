@@ -11,8 +11,8 @@ const SCHEMA = 1;
 // platform draws something else on its lowest tier.
 const PLATFORMS = ["computer", "phone", "browser"];
 const LIMITS = [
-  ...PLATFORMS.map((platform) => ({ name: `Triangles, most, ${platform}`, budget: "triangles", platform, value: (run) => run.triangles.worst, judge: isLowest, required: true })),
-  ...PLATFORMS.map((platform) => ({ name: `Draw calls, most, ${platform}`, budget: "draw_calls", platform, value: (run) => run.draw_calls.worst, judge: isLowest, required: true })),
+  ...PLATFORMS.map((platform) => ({ name: `Triangles, most, ${platform}`, budget: "triangles", platform, value: (run) => run.triangles.worst, judge: isLowest, isCount: true, required: true })),
+  ...PLATFORMS.map((platform) => ({ name: `Draw calls, most, ${platform}`, budget: "draw_calls", platform, value: (run) => run.draw_calls.worst, judge: isLowest, isCount: true, required: true })),
   { name: "Physics, 99th percentile (ms)", budget: "physics_ms", value: (run) => run.physics_ms.p99, judge: isQuiet, required: true },
   { name: "Frame, 99th percentile (ms)", budget: "frame_ms", value: (run) => run.frame_ms.p99, judge: isResult },
   { name: "Memory, peak (MB)", budget: "memory_mb", value: (run) => run.memory_mb, judge: isResult },
@@ -56,7 +56,7 @@ const runs = paths.map(read);
 
 const rows = [];
 let broken = false;
-for (const { name, budget, platform, value, judge, required } of LIMITS) {
+for (const { name, budget, platform, value, judge, isCount, required } of LIMITS) {
   const mine = runs.filter((run) => !platform || run.platform === platform);
   const limit = mine[0]?.budgets[budget] ?? "-";
   const judges = mine.filter((run) => judge(run) && typeof value(run) === "number");
@@ -65,9 +65,10 @@ for (const { name, budget, platform, value, judge, required } of LIMITS) {
     broken ||= Boolean(required);
     rows.push([name, "-", limit, required ? "**NOT CHECKED**" : "needs a real graphics chip", "-"]);
   }
-  // Another program can only make a run slower, so the best run is the closest to the game.
-  const best = judges.toSorted((left, right) => value(left) - value(right)).slice(0, 1);
-  for (const run of best) {
+  // Another program can only make a run slower, so the best time is the closest to the game. It changes
+  // no count, so a limit must hold in every ride: alone, and in traffic.
+  const sorted = judges.toSorted((left, right) => value(left) - value(right));
+  for (const run of isCount ? sorted.slice(-1) : sorted.slice(0, 1)) {
     const holds = value(run) <= run.budgets[budget];
     broken ||= !holds;
     rows.push([name, value(run), run.budgets[budget], holds ? "holds" : "**OVER**", run.file]);

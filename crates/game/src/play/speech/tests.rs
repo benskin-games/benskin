@@ -8,7 +8,9 @@ fn say(speech: &mut Speech, who: Passenger, moment: Moment) -> bool {
 
 #[test]
 fn each_passenger_has_their_own_jokes() {
-    let first = Passenger::ALL.map(|who| jokes_of(who).first().map(|joke| joke.versions[0].fr));
+    let known = Passenger::ALL.into_iter().filter(|who| !who.is_stranger());
+    let first: Vec<_> =
+        known.map(|who| jokes_of(who).first().map(|joke| joke.versions[0].fr)).collect();
     for (at, joke) in first.iter().enumerate() {
         assert!(joke.is_some() && !first[..at].contains(joke), "{joke:?}");
     }

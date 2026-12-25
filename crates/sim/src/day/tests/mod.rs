@@ -5,6 +5,7 @@ mod money;
 mod others;
 mod second;
 mod shortcuts;
+mod strangers;
 mod weather;
 
 /// Everyone who does the same at each check.

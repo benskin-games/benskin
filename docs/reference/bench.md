@@ -76,7 +76,7 @@ no graphics chip.
 
 | Budget | How the workflow judges it |
 |---|---|
-| Triangles, draw calls | A ride of one minute on the `low` tier of each platform. The counts are the same on every chip |
+| Triangles, draw calls | Two rides on the `low` tier of each platform: alone for 60 seconds, and for 40 seconds with 8 other riders and 40 parties who cross. Both must hold. The counts are the same on every chip |
 | Physics and rules | The best of three rides without a picture. A busy computer only adds time |
 | Browser, first load | `just size` |
 | Frame time, memory | Not judged. The processor draws the picture, which costs time and memory that a player does not pay |

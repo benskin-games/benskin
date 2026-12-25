@@ -39,6 +39,11 @@ impl Waving {
         self.away.is_none()
     }
 
+    /// Tells this person apart from everyone else who waits, waited or will wait.
+    pub(crate) fn number_of_turn(&self) -> u64 {
+        u64::from(self.number) << 32 | u64::from(self.turn)
+    }
+
     /// Gets on a bike, and leaves the side of the street.
     pub(crate) fn leaves(&mut self, visibility: &mut Mut<Visibility>) {
         self.away = Some(0.0);
