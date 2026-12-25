@@ -176,7 +176,8 @@ fn speed_bumps_lie_across_a_street_and_away_from_its_crossings() {
     for bump in &map.bumps {
         let (x, z) = bump.at;
         let street = map.streets.iter().find(|street| {
-            (street.ahead().1.abs() < 0.5) == bump.is_across && street.passes((x, z))
+            let (ahead, along) = (street.ahead(), bump.ahead);
+            (ahead.0 * along.0 + ahead.1 * along.1).abs() > 0.999 && street.passes((x, z))
         });
         let street = street.unwrap();
         for (crossing_x, crossing_z) in map.crossings() {

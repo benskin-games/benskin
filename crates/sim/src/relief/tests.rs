@@ -4,7 +4,7 @@ const DIP: Hole =
     Hole { x: 1.0, z: -40.0, half_width: 2.0, half_length: 3.0, depth: 0.12, holds_water: true };
 const POTHOLE: Hole =
     Hole { x: -1.5, z: -70.0, half_width: 0.9, half_length: 0.8, depth: 0.06, holds_water: false };
-const BUMP: SpeedBump = SpeedBump { kind: BumpKind::Built, at: (0.0, -20.0), is_across: false };
+const BUMP: SpeedBump = SpeedBump { kind: BumpKind::Built, at: (0.0, -20.0), ahead: (0.0, 1.0) };
 
 fn street(seed: u32) -> Relief {
     Relief::uneven(seed, vec![BUMP]).with_holes(vec![DIP, POTHOLE])
