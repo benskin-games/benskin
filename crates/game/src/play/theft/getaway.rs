@@ -40,8 +40,8 @@ const OVER_THE_GROUND: f32 = 0.35;
 
 /// What the player had on the bike that the thief took.
 #[derive(Debug, Clone, Copy, PartialEq, Eq)]
-struct Own {
-    kit: Kit,
+pub(super) struct Own {
+    pub(super) kit: Kit,
     broken: Broken,
     loan: Loan,
 }
@@ -71,14 +71,14 @@ type Things = (&'static mut Fitted, &'static mut Damage, &'static mut Lent);
 #[derive(SystemParam)]
 pub(super) struct Ridden<'w, 's> {
     things: Single<'w, 's, Things, OnTheBike>,
-    purse: ResMut<'w, Purse>,
-    prices: Res<'w, Prices>,
+    pub(super) purse: ResMut<'w, Purse>,
+    pub(super) prices: Res<'w, Prices>,
     day: ResMut<'w, Day>,
     news: MessageWriter<'w, News>,
 }
 
 impl Ridden<'_, '_> {
-    fn own(&self) -> Own {
+    pub(super) fn own(&self) -> Own {
         let (fitted, damage, lent) = &*self.things;
         Own { kit: fitted.0, broken: damage.0, loan: lent.0 }
     }
@@ -91,7 +91,7 @@ impl Ridden<'_, '_> {
     }
 
     /// The owner lends an old bike. It is whole, and has nothing on it.
-    fn lose(&mut self, own: Own, at: Vec3) {
+    pub(super) fn lose(&mut self, own: Own, at: Vec3) {
         let Own { mut kit, mut loan, .. } = own;
         let tariffs = &self.prices.0;
         let mut lost = benskin_sim::Outcome::default();
