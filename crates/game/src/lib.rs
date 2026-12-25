@@ -33,6 +33,7 @@ pub use play::seeds;
 
 // The modules that moved keep their names here.
 pub use play::floored;
+pub use play::kick;
 pub use play::{
     bar, bike, bindings, bumps, busy, cars, chase, client, crossing, daylight, drunk, edge,
     fallen_poles, ground, hazard, headlamp, knock, look, noise, on_foot, onlookers, parts, pieces,
@@ -41,6 +42,7 @@ pub use play::{
 };
 pub(crate) use play::{footing, standing, work};
 pub use show::floored_view;
+pub use show::kick_view;
 pub use show::{
     air_wave, bar_view, bike_joined, bike_view, bumps_view, cables, camera, cars_view, chase_view,
     coats, counter_page, crossing_view, cut, dashboard, driver_view, finish, first_start,
@@ -53,9 +55,9 @@ pub use show::{
 };
 pub use show::{bike_mirrors, bike_plate, pitch_view};
 pub(crate) use show::{
-    bounce, dome, flora, glow, ground_look, ground_photos, mirror, mirror_copies, patch, photos,
-    round, shade, shore, smooth, soil_look, soup, tumble, ui, vehicle_look, wall_photos, water,
-    waves, wet,
+    bounce, dome, flora, glow, ground_look, ground_photos, horizon, mirror, mirror_copies, patch,
+    photos, round, shade, shore, smooth, soil_look, soup, tumble, ui, vehicle_look, wall_photos,
+    water, waves, wet,
 };
 
 pub(crate) use show::lamp_post;
@@ -115,6 +117,7 @@ impl Plugin for SimulationPlugin {
             fallen_poles::FallenPolesPlugin,
             turbo::TurboPlugin,
             play::groves::GrovesPlugin,
+            kick::KickPlugin,
         ));
         play::one_thread::run_fixed_step_on_one_thread(app);
     }
@@ -144,6 +147,7 @@ pub fn add_game_plugins(app: &mut App, store: impl ports::TextStore) {
             thrown::ThrownPlugin,
             floored_view::FlooredViewPlugin,
         ),
+        kick_view::KickViewPlugin,
         // One call takes 15 plugins at most.
         (
             (runaway_view::RunawayViewPlugin, cut::CutPlugin),

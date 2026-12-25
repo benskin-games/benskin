@@ -58,6 +58,8 @@ pub enum Press {
     Turbo,
     /// Gets off the bike, or back on.
     ChangeSeat,
+    /// Kicks an animal away.
+    Kick,
     /// Mends a small part of the bike.
     Mend,
     /// Pays someone to look after the parked bike.
@@ -219,6 +221,8 @@ pub(super) fn drive(
             Ask::Press(Press::Lamp) if !page.covers_the_ride() => {
                 flips.write(Flip);
             }
+            // The other thumb rides on.
+            Ask::Press(Press::Kick) if !page.covers_the_ride() => beside_the_bike.ask(Press::Kick),
             Ask::Press(press @ (Press::ChangeSeat | Press::Mend | Press::Guard))
                 if !page.covers_the_ride() =>
             {

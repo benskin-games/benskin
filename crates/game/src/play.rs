@@ -21,6 +21,7 @@ pub mod ground;
 pub mod groves;
 pub mod hazard;
 pub mod headlamp;
+pub mod kick;
 pub mod knock;
 pub mod look;
 pub mod noise;

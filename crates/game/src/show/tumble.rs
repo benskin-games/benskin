@@ -13,8 +13,9 @@ use crate::{
 
 mod body;
 
+pub(crate) use body::FEET;
 pub(crate) use body::{Body, POINTS};
-use body::{FEET, HIPS, LIMBS, NAMES, NECK, STEP, off_the_ground};
+use body::{HIPS, LIMBS, NAMES, NECK, STEP, off_the_ground};
 
 /// A frame shows this many steps at most: a slow device must not get slower.
 const MOST_STEPS: usize = 12;
@@ -43,7 +44,7 @@ impl Tumble {
 
 /// The bones of a model, in the order of [`NAMES`].
 #[derive(Component, Debug, Clone, Default)]
-pub(crate) struct Bones(Option<[Entity; POINTS]>);
+pub(crate) struct Bones(pub(crate) Option<[Entity; POINTS]>);
 
 /// Finds the bones of a model.
 #[derive(SystemParam)]

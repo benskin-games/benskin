@@ -2,6 +2,7 @@ use avian3d::prelude::Position;
 use benskin_sim::{
     drink::{Drink, Drunk},
     map::BuildingKind,
+    region::Region,
 };
 use bevy::prelude::*;
 
@@ -38,7 +39,7 @@ pub(super) const UNITS: &[Unit] = &[
         visits(app, scene, 3.0, &[BarAsk::Enter, BarAsk::Skip, BarAsk::Order(Drink::Spirit)]);
     }),
     unit("ride", "A drunk man on the bike", |app, scene| {
-        if let Some(market) = place::start("market") {
+        if let Some(market) = place::start("market", Region::default()) {
             scene.start = market;
         }
         drank(app, 4.0);
@@ -51,7 +52,7 @@ struct Asks(&'static [BarAsk]);
 
 fn visits(app: &mut App, scene: &mut Scene, beers: f32, asks: &'static [BarAsk]) {
     scene.client = None;
-    if let Some(start) = place::start("market") {
+    if let Some(start) = place::start("market", Region::default()) {
         scene.start = start;
     }
     drank(app, beers);

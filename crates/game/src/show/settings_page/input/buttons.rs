@@ -101,10 +101,11 @@ pub(super) fn ask_of_buttons(
 }
 
 /// What the actions of the ride press.
-const RIDING: [(Action, Press); 9] = [
+const RIDING: [(Action, Press); 10] = [
     (Action::Map, Press::OpenMap),
     (Action::Photo, Press::OpenPhoto),
     (Action::Lamp, Press::Lamp),
+    (Action::Kick, Press::Kick),
     (Action::ChangeSeat, Press::ChangeSeat),
     (Action::Mend, Press::Mend),
     (Action::Guard, Press::Guard),

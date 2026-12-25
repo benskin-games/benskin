@@ -108,6 +108,7 @@ table that says which key or button does what is `crates/game/src/play/bindings.
 | Gamepad right stick | Look around |
 | Gamepad right stick, pressed | Look back behind the bike |
 | E, or the upper button of a gamepad | Get off the bike once it has stopped, and get back on beside it |
+| X, or the upper right button of a gamepad, or the button with a kicking man | [Kick an animal away](#a-kick), on foot or from the bike |
 | R, or the left button of a gamepad | On foot beside the bike, [mend a small part](#repairs-at-the-roadside) |
 | G, or the right button of a gamepad | On foot beside the bike, [pay someone to look after it](#a-parked-bike-can-be-stolen) |
 | B, or the upper left button of a gamepad | At rest without a client: [end the day here](#the-end-of-the-day) |
@@ -164,6 +165,8 @@ the friend: he meets it again.
 | Goat | The same | 27 km/h | The same |
 | Hen | People on foot, also the driver off his bike | 15 km/h | Run, or get back on the bike |
 
+[A kick](#a-kick) ends the attack of each of them.
+
 A cross dog or goat first looks at the bike, and runs once it has passed. A bite makes the bike wobble and
 slow down a little, and the animal takes a scrap of trousers home. It costs no money and breaks nothing,
 and the client does not mind. A cross dog or goat stares at someone on foot for 1.2 seconds, then bites once.
@@ -173,6 +176,29 @@ while he pays or mends.
 
 The rule and its numbers are in `crates/sim/src/chase.rs` and its folder. The animals live beside the streets
 of the neighbourhood, never on the open road. `just demo animal` shows each nature.
+
+## A kick
+
+The driver can kick an animal away, on foot and from the bike while it rides.
+
+| Where he is | Whom he reaches |
+|---|---|
+| On foot | An animal about 1.5 m away. He turns to one that attacks him, also behind him. He leaves a calm one behind him alone |
+| On the bike | An animal beside the bike, on both sides. The bike wobbles a little |
+
+One that attacks comes first, then the nearest. The button is on the screen while a kick would hit.
+
+| Animal | What it does |
+|---|---|
+| Dog, goat, hen, duck, cat, egret | Lets go, rolls over once, lies on its side for 4 to 7 seconds, gets up, and runs away |
+| Pig, zebu, donkey, camel | Stays on its feet, and runs away or moves on faster |
+
+An animal that attacked runs for 4 seconds, goes home, and rests there for 25. Nobody can kick an animal
+that lies on the ground, or the same animal again within 2 seconds. No animal is hurt, and a kick earns
+nothing and costs nothing. The driver never kicks people or chicks.
+
+The rule is in `crates/sim/src/kick.rs`. An animal feels a kick as the worst of all noises, so it flees as
+[the noises](noise.md) say.
 
 ## Shortcuts through yards
 
@@ -694,7 +720,7 @@ past has to come back.
 
 The signs `map-*.png` in `crates/game/assets/icons` are `icons/map-*.svg` of `benskin-assets`, drawn at 96
 by 96 pixels.
-`get-off.png` and `get-on.png` are the icons of the same names, at the same size.
+`get-off.png`, `get-on.png` and `kick.png` are the icons of the same names, at the same size.
 `money.png` is `icons/money.svg`, drawn at 64 by 64 pixels.
 `bike-parts.png` holds eleven drawings of `icons/bike*.svg` side by side, each 128 by 128 pixels, in white
 instead of `wall_cream`, because the game gives the colour.
