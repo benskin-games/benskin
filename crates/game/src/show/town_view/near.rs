@@ -6,7 +6,7 @@ use std::collections::HashMap;
 use benskin_sim::{cars::DRIVES, map::Map, quality::Level};
 use bevy::prelude::*;
 
-use super::far::FAR_WHEN_LIGHT;
+use super::far::{FAR_WHEN_LIGHT, far_until};
 use crate::{town_look::Look, wares};
 
 /// What shows at most this far from the player is there before they see the map, in metres.
@@ -48,7 +48,7 @@ pub(super) fn standing_on(map: &Map) -> Vec<Standing> {
 }
 
 /// How far something with this look shows on this level, in metres. Nothing when the level leaves it
-/// out, and without an end when the whole map shows it.
+/// out.
 fn seen(look: Look, level: Level) -> Option<f32> {
     let is_light = level.is_light();
     Some(match look {
@@ -56,36 +56,36 @@ fn seen(look: Look, level: Level) -> Option<f32> {
         Look::Beside(_) => KEPT_UNTIL,
         _ if look.is_plant() => look.last_seen(level).unwrap_or(SMALL_UNTIL).min(SMALL_UNTIL),
         _ if !look.shows_from_afar() => look.reach(level).middle.min(SMALL_UNTIL),
-        _ if is_light => FAR_WHEN_LIGHT + HALF_A_REGION,
-        _ => f32::INFINITY,
+        _ => far_until(level) + HALF_A_REGION,
     })
 }
 
 /// When the player needs a look.
 #[derive(Debug, Clone, Copy, PartialEq)]
 pub(super) struct Need {
-    /// How far the player still rides until something with this look must be there, in metres.
-    pub(super) ahead: f32,
+    /// Which look comes first: the one with the smallest number. A house that shows from everywhere
+    /// counts from where a phone shows it.
+    pub(super) turn: f32,
+    /// How far the player still rides until something with this look shows, in metres.
+    ahead: f32,
     /// Whether it must be there before the player sees the map.
     pub(super) at_the_start: bool,
-    /// Whether it shows from everywhere on the map.
-    everywhere: bool,
 }
 
 impl Need {
     /// Something asks for it now, wherever that is on the map.
-    pub(super) const NOW: Self = Self { ahead: 0.0, at_the_start: false, everywhere: true };
+    pub(super) const NOW: Self = Self { turn: 0.0, ahead: 0.0, at_the_start: false };
     /// A test asks for it.
-    pub(super) const FIRST: Self = Self { ahead: 0.0, at_the_start: true, everywhere: true };
+    pub(super) const FIRST: Self = Self { turn: 0.0, ahead: 0.0, at_the_start: true };
     /// Something may ask for it at any time.
-    const ANY_TIME: Self = Self { ahead: AHEAD, at_the_start: false, everywhere: true };
+    const ANY_TIME: Self = Self { turn: AHEAD, ahead: 0.0, at_the_start: false };
 
     pub(super) fn loads(&self) -> bool {
-        self.everywhere || self.ahead < AHEAD
+        self.ahead < AHEAD
     }
 
     pub(super) fn stays(&self) -> bool {
-        self.everywhere || self.ahead < AHEAD + LATER
+        self.ahead < AHEAD + LATER
     }
 }
 
@@ -99,14 +99,14 @@ pub(super) fn needs(standing: &[Standing], player: Vec2, level: Level) -> HashMa
         let Some(seen) = seen(look, level) else { continue };
         let away = thing.at.distance(player);
         let need = Need {
-            ahead: away - seen.min(FAR_WHEN_LIGHT + HALF_A_REGION),
+            turn: away - seen.min(FAR_WHEN_LIGHT + HALF_A_REGION),
+            ahead: away - seen,
             at_the_start: away <= seen.min(AT_THE_START),
-            everywhere: seen.is_infinite(),
         };
         let known = needs.entry(look).or_insert(need);
+        known.turn = known.turn.min(need.turn);
         known.ahead = known.ahead.min(need.ahead);
         known.at_the_start |= need.at_the_start;
-        known.everywhere |= need.everywhere;
     }
     needs
 }
@@ -138,7 +138,9 @@ mod tests {
     fn a_computer_loads_every_house_of_the_map_but_the_near_ones_first() {
         let at = |away| need(HOUSE, away, Level::Strong).unwrap();
         assert!(at(1_500.0).loads() && !at(1_500.0).at_the_start);
-        assert!(at(200.0).ahead < at(1_500.0).ahead);
+        assert!(at(200.0).turn < at(1_500.0).turn);
+        // The haze hides it on the lowest level of a computer.
+        assert!(!need(HOUSE, 1_500.0, Level::Medium).unwrap().loads());
     }
 
     #[test]

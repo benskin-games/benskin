@@ -35,6 +35,9 @@ use crate::{
 /// How far away the middle of such a part shows on the light levels, in metres. `town.rs` lets things
 /// go at about the same distance.
 pub(super) const FAR_WHEN_LIGHT: f32 = 220.0;
+/// The same on the lowest level of a computer, in metres. From here, the haze of a dry day takes nine
+/// tenths of what one sees, and each part costs a draw call.
+const FAR_IN_THE_HAZE: f32 = 700.0;
 /// Side of a part of the map whose far looks are one mesh, in metres.
 const REGION: f32 = 130.0;
 /// Other looks of the same part may come within this time, in seconds. Then it is joined only once.
@@ -44,10 +47,10 @@ const ROOF: (Color, f32) = (Color::srgb_u8(0x9a, 0x7d, 0x6c), 0.14);
 
 /// The far looks of all that people built in one part of the map.
 #[derive(Component)]
-pub struct FarTown(pub(super) Region);
+pub struct FarTown(pub(crate) Region);
 
 /// A part of the map: a square, or all of the road out of the centre, where little stands.
-pub(super) type Region = Option<(i32, i32)>;
+pub(crate) type Region = Option<(i32, i32)>;
 
 pub(super) fn region(map: &Map, at: Vec3) -> Region {
     let part = (at.xz() / REGION).round().as_ivec2();
@@ -60,10 +63,18 @@ pub(super) fn middle_of(region: Region) -> Vec3 {
     region.map_or(Vec3::ZERO, |(x, z)| Vec3::new(x as f32, 0.0, z as f32) * REGION)
 }
 
+/// Up to how far the middle of a part of the map shows on this level, in metres.
+pub(super) fn far_until(level: Level) -> f32 {
+    match level {
+        Level::Least | Level::Light => FAR_WHEN_LIGHT,
+        Level::Medium => FAR_IN_THE_HAZE,
+        Level::Strong | Level::Full => OUT_OF_SIGHT,
+    }
+}
+
 /// Up to how far the far looks of a part of the map show. The road out of it is too long to hide.
 pub(super) fn far_range(far: &FarTown, level: Level) -> VisibilityRange {
-    let is_hidden = level.is_light() && far.0.is_some();
-    VisibilityRange::abrupt(0.0, if is_hidden { FAR_WHEN_LIGHT } else { OUT_OF_SIGHT })
+    VisibilityRange::abrupt(0.0, far.0.map_or(OUT_OF_SIGHT, |_| far_until(level)))
 }
 
 /// One part of the map.
@@ -152,7 +163,7 @@ impl FarTowns {
     /// The nearest part that has something new to show.
     fn next(&self, level: Level, eye: Vec2, now: f32) -> Option<Region> {
         let has_news = |(region, part): &(&Region, &Part)| {
-            if level.is_light() && away(**region, eye) > FAR_WHEN_LIGHT + AHEAD {
+            if away(**region, eye) > far_until(level) + AHEAD {
                 return false;
             }
             let (new, more_come) = part.news(&self.from_afar);

@@ -119,7 +119,7 @@ pub(super) fn ask(
     if next.is_empty() {
         return;
     }
-    next.sort_by(|(_, one), (_, other)| one.ahead.total_cmp(&other.ahead));
+    next.sort_by(|(_, one), (_, other)| one.turn.total_cmp(&other.turn));
     let is_first = |need: &Need| veil.is_closed() && need.at_the_start;
     let room = AT_ONCE.saturating_sub(loading.files.len());
     let first = next.iter().filter(|(_, need)| is_first(need)).count();
@@ -148,9 +148,9 @@ pub(super) fn read(
         }
         first
     } else {
-        let ahead = |look: &Look| needs.get(look).map_or(f32::INFINITY, |need| need.ahead);
+        let turn = |look: &Look| needs.get(look).map_or(f32::INFINITY, |need| need.turn);
         let there = files.keys().copied().filter(is_there);
-        there.min_by(|one, other| ahead(one).total_cmp(&ahead(other))).into_iter().collect()
+        there.min_by(|one, other| turn(one).total_cmp(&turn(other))).into_iter().collect()
     };
     let raw: Vec<_> = batch
         .iter()

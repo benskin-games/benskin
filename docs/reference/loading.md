@@ -11,9 +11,11 @@ The code is in `crates/game/src/show/town_view`.
 |---|---|
 | Before the player sees the map | Everything within 220 m comes. The picture is dark and the ride waits, for a minute at most |
 | During the ride | A model comes 150 m before anybody can see it. The nearest comes first, and six load at a time |
-| On Least and Light | A model goes when the last thing that shows it is 100 m farther than that |
-| On the other levels | The rest of the map comes too, during the ride, because the player sees houses from everywhere |
+| Later | A model goes when the last thing that shows it is 100 m farther than that |
 | Behind a gate | What the new map does not have goes. The picture stays dark until the first models are there |
+
+The [level](quality.md) says how far houses show: 220 m on Least and Light, 700 m on Medium, and the whole map
+from Strong up. So on Strong and Full, the rest of the map also comes during the ride.
 
 What flies apart in a crash and the cars that drive are always there, because they can be anywhere.
 
@@ -23,8 +25,8 @@ The far houses of each part of the map, 130 m wide, are one mesh. When some of i
 yet, plain houses of the same size stand in for them. The game joins the part again when they come. A
 house shows its nearer looks only after that, so nobody sees a plain house through a real one.
 
-A browser has one thread for all of this. The game works on the models for 3 ms in a fast frame and for at
-60 ms while the picture is dark. A step of its own that takes longer makes the ride stop: put
+A browser has one thread for all of this. The game works on the models for 3 ms of a fast frame, for a little
+longer when frames are slow, and for 60 ms or more while the picture is dark. A step of its own that takes longer makes the ride stop: put
 `work::pause().await` into long work.
 
 ## What to do for a new model
