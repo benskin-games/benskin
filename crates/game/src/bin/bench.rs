@@ -23,6 +23,7 @@ use benskin::{
     crossing_view::CrossingViewPlugin,
     daylight,
     driver_view::DriverViewPlugin,
+    floored_view::FlooredViewPlugin,
     foot_down::FootDownViewPlugin,
     groves_view::GrovesViewPlugin,
     kit_view::KitViewPlugin,
@@ -162,7 +163,7 @@ fn bench() -> Result<AppExit, Box<dyn std::error::Error>> {
             .insert_resource(Crossings { parties, ..default() });
         if has_picture {
             app.add_plugins((
-                CrossingViewPlugin,
+                (CrossingViewPlugin, FlooredViewPlugin),
                 ChaseViewPlugin,
                 WateringViewPlugin,
                 StraysPlugin,
