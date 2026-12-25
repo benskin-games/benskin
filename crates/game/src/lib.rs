@@ -28,9 +28,9 @@ pub mod way_home;
 // The modules that moved keep their names here.
 pub(crate) use play::work;
 pub use play::{
-    bike, bumps, busy, cars, chase, client, crossing, daylight, edge, ground, hazard, headlamp,
-    look, on_foot, parts, pieces, police, rides, runaway, soak, speech, stir, street, touch,
-    watering, weather,
+    bike, bindings, bumps, busy, cars, chase, client, crossing, daylight, edge, ground, hazard,
+    headlamp, look, on_foot, parts, pieces, police, rides, runaway, soak, speech, stir, street,
+    touch, watering, weather,
 };
 pub use show::{
     bike_joined, bike_view, bumps_view, camera, cars_view, chase_view, clouds, coats, counter_page,
