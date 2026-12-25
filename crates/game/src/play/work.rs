@@ -6,9 +6,9 @@ use std::sync::atomic::{AtomicUsize, Ordering};
 #[cfg(not(target_arch = "wasm32"))]
 use bevy::tasks::{AsyncComputeTaskPool, Task, block_on};
 
-/// Phones get hot, and slow, when all their cores work.
+/// Phones get hot, and slow, when all their cores work. More threads than this do not help a computer.
 #[cfg(not(target_arch = "wasm32"))]
-const MOST_WORKERS: usize = 6;
+const MOST_WORKERS: usize = if cfg!(target_os = "android") { 6 } else { 16 };
 
 /// A value that takes some milliseconds to make. Another thread makes it, except in a browser,
 /// which has only one: there, `finish` makes it.

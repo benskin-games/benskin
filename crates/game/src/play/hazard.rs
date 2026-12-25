@@ -15,6 +15,7 @@ use crate::{
     ground::Shape,
     noise::{self, Hears},
     parts::Obstructs,
+    stir::Wades,
     street,
 };
 
@@ -35,7 +36,7 @@ pub struct Puddle;
 
 /// An animal that walks across the street and runs when hit.
 #[derive(Component)]
-#[require(Obstructs(Obstacle::Animal))]
+#[require(Obstructs(Obstacle::Animal), Wades { strength: 0.3, stride: 0.3 })]
 pub struct Goat;
 
 /// A bumped goat. It runs until it leaves the street, and nobody bumps it twice.

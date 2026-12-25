@@ -29,8 +29,9 @@ use crate::{
 
 /// How far from the bike something exists, in metres. A house is then 7 pixels high on a phone.
 const HERE: Band = Band { enter: 400.0, leave: 440.0 };
-/// How far holes exist: nobody meets them sooner.
-const HOLES_HERE: Band = Band { enter: 150.0, leave: 180.0 };
+/// How far holes exist, in metres. The water of a puddle comes with it: the best level shows the dip under it
+/// from 200 metres.
+const HOLES_HERE: Band = Band { enter: 220.0, leave: 250.0 };
 /// How far trees, poles and goods exist: they are smaller than a house.
 const SMALL_HERE: Band = Band { enter: 220.0, leave: 250.0 };
 /// How far what people keep beside their houses exists.
@@ -41,6 +42,10 @@ const FOOT: f32 = 0.5;
 /// What is solid at the gate of the bus station: the middle and the width of its left pillar, and of
 /// its right one together with the booth and the mast.
 const GATE: [(f32, f32); 2] = [(-7.1, 1.4), (4.2, 5.6)];
+/// The two sides of the gate tower of a market: how far their middles are from that of the tower, and
+/// the width and the depth of each. Its roof is wider.
+const MARKET_GATE: [f32; 2] = [-2.6, 2.6];
+const MARKET_TOWER: Vec2 = Vec2::new(1.8, 4.8);
 /// The most things that appear in one step, so that no frame is late.
 const AT_ONCE: usize = 8;
 
@@ -240,6 +245,13 @@ fn spawn(
                 BuildingKind::Goal => arena::goal(),
                 BuildingKind::Floodlight => arena::mast(),
                 BuildingKind::StationGate => GATE.map(|(x, width)| solid(x, width)).to_vec(),
+                BuildingKind::MarketGate => MARKET_GATE
+                    .map(|x| {
+                        let middle = Vec3::new(x, (height - FOOT) / 2.0, 0.0);
+                        let size = Vec3::new(MARKET_TOWER.x, height + FOOT, MARKET_TOWER.y);
+                        (middle, Quat::IDENTITY, Collider::cuboid(size.x, size.y, size.z))
+                    })
+                    .to_vec(),
                 _ => vec![solid(0.0, width)],
             };
             // The stalls, tables and goods of the traders give way. A shop does not.

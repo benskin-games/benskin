@@ -71,9 +71,8 @@ impl Map {
         Self { streets: streets.copied().collect(), ..self.clone() }
     }
 
-    /// The buildings: along each street with passages to the yards behind, few on the road out.
-    #[must_use]
-    pub fn buildings(&self) -> Vec<Building> {
+    /// Finds a place for each of [`Map::buildings`].
+    pub(super) fn place_buildings(&self) -> Vec<Building> {
         let mut rng = Rng::with_seed(u64::from(self.seed) ^ 0x56);
         let mut buildings = self.landmarks();
         // What a newer street needs goes away, and all others stay where they are.
@@ -176,9 +175,8 @@ impl Map {
         }
     }
 
-    /// What stands along the streets beside the buildings and the lamps: poles, plants and signs.
-    #[must_use]
-    pub fn objects(&self) -> Vec<Object> {
+    /// Finds a place for each of [`Map::objects`].
+    pub(super) fn place_objects(&self) -> Vec<Object> {
         let mut rng = Rng::with_seed(u64::from(self.seed) ^ 0x7ee5);
         let buildings = self.buildings();
         let (lamps, crossings) = (self.lamps(), self.crossings());
@@ -247,9 +245,8 @@ impl Map {
         objects
     }
 
-    /// The vehicles that stand beside the roads.
-    #[must_use]
-    pub fn vehicles(&self) -> Vec<Vehicle> {
+    /// Finds a place for each of [`Map::vehicles`].
+    pub(super) fn place_vehicles(&self) -> Vec<Vehicle> {
         let mut rng = Rng::with_seed(u64::from(self.seed) ^ 0x7a11);
         let (buildings, lamps, objects) = (self.buildings(), self.lamps(), self.objects());
         let (crossings, relief) = (self.crossings(), Relief::of(self));

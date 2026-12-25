@@ -9,7 +9,10 @@ use fastrand::Rng;
 
 use crate::{
     clutter::{Clutter, Kept},
-    map::{BEHIND_GOODS, Building, BuildingKind, GOODS, Life, Lot, Map, Object, PASSAGE, Street},
+    map::{
+        Building, BuildingKind, Life, Lot, Map, Object, PASSAGE, Street,
+        beside::{BEHIND_GOODS, GOODS},
+    },
     spots::ROOM,
 };
 
