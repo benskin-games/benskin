@@ -35,8 +35,8 @@ pub(super) const PAPA_EMILE: Passenger = Passenger {
                     unsure: false,
                 },
                 Line {
-                    fr: "Douala était plus petite, et plus lente.",
-                    en: "Douala was smaller, and slower.",
+                    fr: "Big Wata était plus petite, et plus lente.",
+                    en: "Big Wata was smaller, and slower.",
                     unsure: false,
                 },
                 Line {
