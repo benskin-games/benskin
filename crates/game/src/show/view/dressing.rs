@@ -10,7 +10,7 @@ use super::{
     ground_mesh::{NEAR, far_mesh, level_mesh, piece_meshes, yards_mesh},
 };
 use crate::{
-    ground::{Ground, Shape, Stretch, Town, Yards},
+    ground::{Ground, Shape, Stretch, Town, Yards, blocks},
     mirror::{Eye, not_mirrored},
     work::Work,
 };
@@ -83,7 +83,6 @@ pub(super) fn dress_the_map(
         let (x, z) = stretch.area().middle();
         let look = FarLook {
             hanging: far_mesh(&shape.0, stretch).translated_by(Vec3::new(x, 0.0, z)),
-            level: (!stretch.is_main()).then(|| level_mesh(&shape.0, &stretch.area())),
             part: (Vec2::new(x, z) / FAR_PART).round().as_ivec2().into(),
         };
         commands.entity(entity).insert(look);
@@ -104,8 +103,6 @@ pub(super) fn dress_the_map(
 pub(super) struct FarLook {
     /// With an edge that hangs all around it.
     hanging: Mesh,
-    /// For a stretch that looks level: without that edge, where all ground around it is level too.
-    level: Option<Mesh>,
     part: Part,
 }
 
@@ -125,7 +122,7 @@ const FAR_PART: f32 = 680.0;
 pub(super) fn join_the_far_look(
     mut commands: Commands,
     mut meshes: ResMut<Assets<Mesh>>,
-    earth: Res<Earth>,
+    (earth, shape): (Res<Earth>, Res<Shape>),
     stretches: Query<(Entity, &Stretch, &FarLook)>,
     dressed: Query<(), With<Dressed>>,
     ground: Query<(Entity, &FarGround)>,
@@ -145,15 +142,21 @@ pub(super) fn join_the_far_look(
         }
     }
     for (&part, far) in now.iter().filter(|(part, far)| before.get(part) != Some(far)) {
-        let looks = far.iter().filter_map(|&(stretch, hangs)| {
-            let (.., look) = stretches.get(stretch).ok()?;
-            Some(if hangs { &look.hanging } else { look.level.as_ref().unwrap_or(&look.hanging) })
-        });
-        let joined = looks.cloned().reduce(|mut all, look| {
-            // All of them have the same attributes, so merging them cannot fail.
-            let _ = all.merge(&look);
-            all
-        });
+        let of = |hangs: bool| {
+            let these = far.iter().filter(move |it| it.1 == hangs);
+            these.filter_map(|&(stretch, _)| stretches.get(stretch).ok())
+        };
+        // Where all ground around is level too, no edge has to hang, and neighbours are one block.
+        let mut level: Vec<_> =
+            of(false).flat_map(|(_, it, _)| it.pieces.iter().map(|piece| piece.middle)).collect();
+        level.sort_by(|one, other| one.1.total_cmp(&other.1).then(one.0.total_cmp(&other.0)));
+        let level = blocks(&level).into_iter().map(|block| level_mesh(&shape.0, &block));
+        let joined =
+            of(true).map(|(.., look)| look.hanging.clone()).chain(level).reduce(|mut all, look| {
+                // All of them have the same attributes, so merging them cannot fail.
+                let _ = all.merge(&look);
+                all
+            });
         for (old, _) in ground.iter().filter(|(_, ground)| ground.0 == part) {
             commands.entity(old).despawn();
         }

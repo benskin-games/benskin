@@ -111,7 +111,7 @@ impl Clutter {
 }
 
 /// Half the depth and half the length of a line with clothes, with a step around it, in metres.
-const WASHING_LINE: (f32, f32) = (0.4, 2.4);
+pub(crate) const WASHING_LINE: (f32, f32) = (0.4, 2.4);
 
 /// Clutter, and where it stands.
 #[derive(Debug, Clone, Copy, PartialEq)]
