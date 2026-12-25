@@ -102,6 +102,7 @@ larger one. So each town is a map of its own. The road to the others leaves at t
 | Mountain town, Nkongsamba | `mountain_town.rs` | Cooler and greener, below a mountain, with a railway station | 1 km wide |
 | Second road | `second_road.rs` | High grassland with hills and two villages, fog in the morning | 4 km of bends |
 | Market town, Mbouda | `market_town.rs` | A large market beside the national road, with cattle, below the Bamboutos | 1 km wide |
+| Slope town, Buea | `slope_town.rs` | Black earth on the slope of the highest mountain, students, fog | 900 m wide, 1.4 km long. Its own road leaves the first road |
 | Forest village | None yet | Groups of houses a short walk apart, in thick forest. Its paths are 1 m wide at most, with grass on both sides, so only bikes and people get through | Its own road leaves the first road |
 
 The two roads and the two towns are there with the least that a rider needs to go through them. Only the builder of a
@@ -175,6 +176,26 @@ A rider reaches the ground of a map, up to a bank of grass around it. Beyond it,
 grassland go on with the hills of the map: `crates/game/src/show/beyond.rs` draws them for every map
 but the large town. So a hill may cross the edge of the ground. The bank follows the hills and goes
 round the corners of the ground in a bend: `crates/game/src/play/edge/line.rs`.
+
+### Buea
+
+The town lies on one slope, 80 m from its lowest house to its highest. The main street climbs straight
+towards the mountain. `SLOPE` in `slope_town.rs` is a hill far larger than the map, and the town stands on its
+lower half.
+
+| Part | Where | What is there |
+|---|---|---|
+| Entrance | `z` 580 to 780 | The road from the first road, between bananas |
+| Students | `z` 160 to 580 | Buses, bars, high houses, rooms to rent |
+| Market | 62, 20 | Eight roofs along a lane that climbs |
+| Gardens | `x` -450 to -190, `z` -640 to 160 | Villas along good streets |
+| Old quarter | `z` -640 to -200 | Small houses close together, under the forest |
+| East | `x` 190 to 450 | Older brown earth, with looser houses |
+
+- The file draws the streets on a level sheet, and `on_the_slope` bends them around the mountain. So a
+  street of `LEVEL` stays level, and all others climb.
+- `Region::lies_on` in `country.rs` says how the country rises behind the town and falls in front of it.
+- Every building on a hill stands on a base of lava stones, on each map: `foundations.rs` draws it.
 
 ### How two maps join
 

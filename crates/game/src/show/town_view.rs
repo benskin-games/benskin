@@ -47,6 +47,7 @@ pub use far::FarTown;
 use far::far_range;
 pub(crate) use making::{Files, Making, texel};
 use making::{Looks, load, make, read};
+pub(crate) use mipmaps::with_smaller_copies;
 
 /// A rider sees wheels turn up to here at least, in metres.
 const ROLLS_WITHIN: f32 = 18.0;

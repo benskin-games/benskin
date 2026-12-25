@@ -13,6 +13,7 @@ mod first_road;
 mod market_town;
 mod mountain_town;
 mod second_road;
+mod slope_town;
 
 /// Everything that one file says about its map.
 struct Plan {
@@ -42,6 +43,7 @@ pub(crate) fn map(region: Region, seed: u32) -> Option<Map> {
         Region::MountainTown => mountain_town::plan(),
         Region::SecondRoad => second_road::plan(),
         Region::MarketTown => market_town::plan(),
+        Region::SlopeTown => slope_town::plan(),
     };
     let ground = plan.zones.iter().map(|zone| zone.area).chain(plan.open).collect();
     let mut streets = super::numbered(plan.lanes);
@@ -80,6 +82,7 @@ pub(super) fn standing(region: Region) -> &'static [Standing] {
         Region::MountainTown => &mountain_town::STANDING,
         Region::SecondRoad => &second_road::STANDING,
         Region::MarketTown => &market_town::STANDING,
+        Region::SlopeTown => &slope_town::STANDING,
     }
 }
 
@@ -91,6 +94,7 @@ pub(super) fn fields(region: Region) -> &'static [Field] {
         Region::MountainTown => &mountain_town::FIELDS,
         Region::SecondRoad => &second_road::FIELDS,
         Region::MarketTown => &market_town::FIELDS,
+        Region::SlopeTown => &slope_town::FIELDS,
     }
 }
 

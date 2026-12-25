@@ -63,7 +63,8 @@ fn words(from: Region, to: Region, language: Language) -> String {
         None if town == Region::LargeTown => {
             in_language(language, "Retour en ville", "Back to town").into()
         }
-        None => String::new(),
+        // From a town beside the road, it leads two ways.
+        None => in_language(language, "Vers la route nationale", "To the main road").into(),
     }
 }
 
@@ -95,10 +96,12 @@ mod tests {
 
     #[test]
     fn a_road_is_called_after_the_town_that_it_leads_to() {
-        use Region::{FirstRoad, LargeTown, MountainTown};
+        use Region::{FirstRoad, LargeTown, MountainTown, SlopeTown};
         let french = |from, to| words(from, to, Language::Fr);
         assert_eq!(french(LargeTown, FirstRoad), "Direction Nkongsamba");
         assert_eq!(french(FirstRoad, MountainTown), "Direction Nkongsamba");
         assert_eq!(french(MountainTown, FirstRoad), "Retour en ville");
+        assert_eq!(french(FirstRoad, SlopeTown), "Direction Buea");
+        assert_eq!(french(SlopeTown, FirstRoad), "Vers la route nationale");
     }
 }

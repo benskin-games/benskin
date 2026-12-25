@@ -282,7 +282,9 @@ fn ground(place: vec2<f32>, wet: f32, worn: f32) -> vec4<f32> {
     let drift = (1.0 - smoothstep(0.1, 1.9, -inside + (broad.r - 0.5) * 2.0))
         * smoothstep(0.36, 0.62, wide.r * 0.7 + broad.r * 0.3);
     // It has the colour of the earth it came from, bleached.
-    let washed = mix(loose.rgb, water.sand.rgb, 0.4) * (0.92 + 0.16 * fine.a) * shade;
+    // Black earth leaves no pale sand.
+    let pale = min(9.0 * dot(loose.rgb, vec3(0.21, 0.72, 0.07)), 1.0);
+    let washed = mix(loose.rgb, water.sand.rgb * pale, 0.4) * (0.92 + 0.16 * fine.a) * shade;
     color = mix(color, washed, drift * 0.7);
     // Grass: thick in the middle of a patch, and single tufts at its border. The sun dries some.
     let tufts = grass + (wide.r - 0.5) * 0.9 + (fine.r - 0.5) * 0.3 + (grit.y - 0.4) * 0.35;

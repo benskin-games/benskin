@@ -3,7 +3,7 @@
 
 use std::collections::HashMap;
 
-use benskin_sim::quality::Level;
+use benskin_sim::{quality::Level, soil::Soil};
 use bevy::{
     asset::{AssetPath, RenderAssetUsages, embedded_asset, embedded_path},
     mesh::MeshVertexAttribute,
@@ -18,8 +18,10 @@ use bevy::{
 };
 
 use crate::{
+    ground::Town,
     quality::{self, QualityChoice},
-    round, smooth,
+    round, smooth, soil_look,
+    travel::{MapStage, OnEachMap},
     wall_photos::{self, WallPhotos},
 };
 
@@ -91,6 +93,9 @@ pub(crate) const PLACE: MeshVertexAttribute = Mesh::ATTRIBUTE_UV_0;
 /// The material of the town.
 pub(crate) type Finished = ExtendedMaterial<StandardMaterial, Finish>;
 
+/// The dust on the walls of a town, linear, where its earth is not black.
+const RED_DUST: Vec3 = Vec3::new(0.45, 0.19, 0.08);
+
 /// The fine detail on top of a material.
 #[derive(Asset, AsBindGroup, TypePath, Debug, Clone, Default)]
 pub(crate) struct Finish {
@@ -103,10 +108,16 @@ pub(crate) struct Finish {
 }
 
 /// The browser needs the size of a uniform to be a multiple of 16 bytes: here, four numbers.
-#[derive(ShaderType, Debug, Clone, Copy, Default)]
+#[derive(ShaderType, Debug, Clone, Copy)]
 struct Show {
-    detail: f32,
-    unused: Vec3,
+    /// How much of the detail shows, from 0 to 1, then the dust on the walls, linear.
+    both: Vec4,
+}
+
+impl Default for Show {
+    fn default() -> Self {
+        Self { both: RED_DUST.extend(0.0).wxyz() }
+    }
 }
 
 impl MaterialExtension for Finish {
@@ -150,6 +161,7 @@ impl Plugin for FinishPlugin {
             .init_resource::<Drawn>()
             .init_resource::<ModelDetail>()
             .init_resource::<WallPhotos>()
+            .on_each_map(MapStage::After, || splash_the_earth.run_if(resource_exists::<Town>))
             .add_systems(
                 Update,
                 (
@@ -235,7 +247,19 @@ fn show_the_detail(
 ) {
     if let Some(mut paint) = paints.get_mut(&paint.0) {
         let has_relief = asked.has_relief(quality::now(tier));
-        paint.extension.show.detail = if has_relief { 1.0 } else { 0.0 };
+        paint.extension.show.both.x = if has_relief { 1.0 } else { 0.0 };
+    }
+}
+
+/// The rain splashes the earth of a town up its walls.
+fn splash_the_earth(town: Res<Town>, paint: Res<TownPaint>, mut paints: ResMut<Assets<Finished>>) {
+    let soils = town.0.soils();
+    let is_black = soils.kinds().first() == Some(&Soil::BlackEarth);
+    let dust =
+        if is_black { soil_look::dust(&soils, Vec2::ZERO).to_linear().to_vec3() } else { RED_DUST };
+    if let Some(mut paint) = paints.get_mut(&paint.0) {
+        let detail = paint.extension.show.both.x;
+        paint.extension.show.both = dust.extend(detail).wxyz();
     }
 }
 

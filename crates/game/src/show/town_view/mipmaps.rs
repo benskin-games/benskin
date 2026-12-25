@@ -89,7 +89,7 @@ pub(super) fn show(
 
 /// The same picture followed by all its smaller copies. One that has them, or whose sides are not the
 /// same power of two, stays as it is.
-fn with_smaller_copies(mut image: Image) -> Image {
+pub(crate) fn with_smaller_copies(mut image: Image) -> Image {
     let side = image.width();
     let is_square = side == image.height() && side.is_power_of_two();
     let is_plain = image.texture_descriptor.format == TextureFormat::Rgba8UnormSrgb

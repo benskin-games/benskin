@@ -64,6 +64,7 @@ pub(crate) use show::{
 pub use show::{bike_mirrors, bike_plate, pitch_view};
 
 pub use show::climbing_view;
+pub use show::foundations;
 pub(crate) use show::limb;
 
 pub(crate) use show::lamp_post;
@@ -177,6 +178,7 @@ pub fn add_game_plugins(app: &mut App, store: impl ports::TextStore) {
             street_people::StreetPeoplePlugin,
             (yards::YardsPlugin, yards_view::YardsViewPlugin, poles_view::PolesViewPlugin),
             beyond::BeyondPlugin,
+            foundations::FoundationsPlugin,
             strays::StraysPlugin,
             (onlookers::OnlookersPlugin, onlookers_view::OnlookersViewPlugin),
         ),

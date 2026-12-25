@@ -78,7 +78,12 @@ fn fragment(seen: Seen) -> @location(0) vec4<f32> {
     let wooded = smoothstep(0.36, 0.6, wide * 0.5 + patches * 0.4 + steep * 0.35 + high * 0.012);
     let grass = mix(vec3(0.135, 0.175, 0.04), vec3(0.2, 0.19, 0.07), waves(at, 11.0, pixel));
     let forest = mix(vec3(0.016, 0.045, 0.014), vec3(0.05, 0.1, 0.027), crowns);
-    let ground = mix(grass * (0.75 + 0.5 * crowns), forest, wooded);
+    let green = mix(grass * (0.75 + 0.5 * crowns), forest, wooded);
+    // No tree grows high on the highest mountain: dry grass, then black lava and cinders.
+    let bare = smoothstep(13.0, 18.0, high + 5.0 * (wide - 0.5) + 3.0 * (patches - 0.5));
+    let lava = smoothstep(0.42, 0.62, wide * 0.4 + patches * 0.35 + high * 0.012 - 0.1);
+    let dry = mix(vec3(0.17, 0.15, 0.07), vec3(0.045, 0.04, 0.038), lava);
+    let ground = mix(green, dry * (0.8 + 0.4 * crowns), bare);
 
     // The crowns lean this way and that, so the light on a forest is never even.
     let normal = normalize(seen.normal + vec3(crowns - 0.5, 0.0, patches - 0.5) * vec3(0.7, 0.0, 0.45));

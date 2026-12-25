@@ -28,6 +28,7 @@ pub mod first_start;
 pub mod floored_view;
 pub(crate) mod flora;
 pub mod foot_down;
+pub mod foundations;
 pub(crate) mod glow;
 pub(crate) mod ground_look;
 pub(crate) mod ground_photos;
