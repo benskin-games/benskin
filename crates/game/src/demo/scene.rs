@@ -4,6 +4,7 @@ use avian3d::prelude::{LinearVelocity, Position, Rotation};
 use benskin_sim::{
     parts::Broken,
     quality::{Platform, Quality, initial_tier},
+    region::Region,
     shop::Kit,
     wallet::Wallet,
     weather::{Sky, Weather},
@@ -39,6 +40,7 @@ const STOPPED_UNDER: f32 = 0.8;
 /// What a unit and the options of the command line choose.
 #[derive(Resource, Debug, Clone, PartialEq)]
 pub(super) struct Scene {
+    pub(super) region: Region,
     pub(super) hour: f32,
     /// Without one, the weather changes as on the first day.
     pub(super) weather: Option<Weather>,
@@ -58,6 +60,7 @@ pub(super) struct Scene {
 impl Default for Scene {
     fn default() -> Self {
         Self {
+            region: Region::default(),
             hour: 10.0,
             weather: Some(Weather::Dry),
             start: Start::default(),
@@ -87,6 +90,9 @@ pub(super) fn empty_the_street(app: &mut App) {
 }
 
 pub(super) fn add(app: &mut App, scene: Scene) {
+    if scene.region != Region::default() {
+        crate::travel::start_on(app, scene.region);
+    }
     if scene.busy {
         app.insert_resource(Crossings::default())
             .insert_resource(Traffic::default())
