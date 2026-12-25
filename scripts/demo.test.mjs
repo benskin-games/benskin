@@ -1,11 +1,11 @@
 import assert from "node:assert/strict";
 import { execFileSync } from "node:child_process";
-import { existsSync, mkdirSync, mkdtempSync, readFileSync, rmSync, writeFileSync } from "node:fs";
+import { existsSync, mkdirSync, mkdtempSync, readFileSync, rmSync, statSync, writeFileSync } from "node:fs";
 import { tmpdir } from "node:os";
 import { dirname, join } from "node:path";
 import { test } from "node:test";
 
-import { checkOut, isOurs, refOf, shareDependencies, split } from "./demo.mjs";
+import { checkOut, isOurs, keepDates, refOf, shareDependencies, split } from "./demo.mjs";
 
 function folder(t) {
   const path = mkdtempSync(join(tmpdir(), "benskin-demo-"));
@@ -40,6 +40,15 @@ test("the copy gets the dependencies, and none of our crates", (t) => {
   for (const file of ["deps/libbevy-1.rlib", ".fingerprint/bevy-1/lib", "build/wgpu-1/out/a"]) assert.ok(existsSync(join(to, file)), file);
   for (const file of ["deps/libbenskin_sim-1.rlib", "deps/benskin-2", ".fingerprint/benskin-sim-1"]) assert.ok(!existsSync(join(to, file)), file);
   assert.ok(isOurs("libbenskin-1.rmeta") && !isOurs("libbevy_benskin-1.rlib"));
+});
+
+test("only a file that is the same gets the older date", (t) => {
+  const root = folder(t);
+  for (const [path, text] of [["from/a/same.rs", "1"], ["from/other.rs", "1"], ["to/a/same.rs", "1"], ["to/other.rs", "2"]]) write(root, path, text);
+  keepDates(join(root, "from"), join(root, "to"));
+  const date = (path) => statSync(join(root, path), { bigint: true }).mtimeNs;
+  assert.equal(date("to/a/same.rs"), date("from/a/same.rs"));
+  assert.notEqual(date("to/other.rs"), date("from/other.rs"));
 });
 
 test("branches take turns in one copy, and the work here stays as it is", (t) => {

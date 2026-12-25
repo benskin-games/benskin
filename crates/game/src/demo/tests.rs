@@ -160,6 +160,9 @@ fn speeds(app: &mut App, seconds: f32) -> Vec<f32> {
 fn the_bike_crashes_by_itself_into_a_wall_and_a_car() {
     for line in ["crash wall", "crash car"] {
         let (mut app, _) = started(line);
+        wait(&mut app, 2.5);
+        assert_eq!(count::<Client>(&mut app), 1, "{line} scares the client off before the crash");
+        let (mut app, _) = started(line);
         let speeds = speeds(&mut app, 4.0);
         assert!(speeds[..110].iter().all(|speed| *speed < 1.0), "{line} starts at once");
         assert!(speeds.iter().any(|speed| *speed > 10.0), "{line} never rides");

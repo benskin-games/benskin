@@ -27,9 +27,12 @@ use crate::{
 
 /// The bike waits this long before it rides off by itself, in seconds: the player can look first.
 const LOOK_FIRST: f32 = 2.0;
+/// How fast it gains speed, in metres per second, each second. A jump to its speed would scare the
+/// client off.
+const GAINS: f32 = 20.0;
 /// Then it keeps its speed for this long, in seconds, and rolls on.
 const RIDES_FOR: f32 = 1.5;
-/// Something stopped the bike when it has less than this share of its speed.
+/// Something stopped the bike when it has less than this share of its last speed.
 const STOPPED_UNDER: f32 = 0.8;
 
 /// What a unit and the options of the command line choose.
@@ -90,7 +93,7 @@ pub(super) fn add(app: &mut App, scene: Scene) {
             .insert_resource(Watering::default());
     }
     if let Some(speed) = scene.speed {
-        app.insert_resource(RidesOff { speed, since: 0.0, has_started: false }).add_systems(
+        app.insert_resource(RidesOff { speed, since: 0.0, now: 0.0 }).add_systems(
             FixedUpdate,
             ride_off.run_if(resource_exists::<RidesOff>.and_then(is_ready)).before(bike::drive),
         );
@@ -144,7 +147,8 @@ struct RidesOff {
     speed: f32,
     /// How long the player sees it, in seconds.
     since: f32,
-    has_started: bool,
+    /// Its speed at the last step, in metres per second.
+    now: f32,
 }
 
 fn ride_off(
@@ -160,12 +164,12 @@ fn ride_off(
     let (place, mut velocity) = bike.into_inner();
     let ahead = bike::heading(place);
     let speed = velocity.dot(ahead);
-    let is_stopped = plan.has_started && speed < STOPPED_UNDER * plan.speed;
+    let is_stopped = speed < STOPPED_UNDER * plan.now - 0.5;
     if is_stopped || plan.since > LOOK_FIRST + RIDES_FOR {
         commands.remove_resource::<RidesOff>();
         return;
     }
     // A bad road takes some speed each moment, and the crash must be as hard as asked.
-    velocity.0 += ahead * (plan.speed - speed);
-    plan.has_started = true;
+    plan.now = plan.speed.min(plan.now + GAINS * time.delta_secs());
+    velocity.0 += ahead * (plan.now - speed);
 }

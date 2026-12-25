@@ -7,8 +7,8 @@
 // Usage: node scripts/demo.mjs <module> <unit> <options> [--branch <branch, or number of a pull request>]
 
 import { execFileSync, spawnSync } from "node:child_process";
-import { constants, copyFileSync, cpSync, existsSync, linkSync, mkdirSync, readdirSync } from "node:fs";
-import { basename, join } from "node:path";
+import { constants, copyFileSync, cpSync, existsSync, linkSync, mkdirSync, readFileSync, readdirSync } from "node:fs";
+import { basename, join, relative } from "node:path";
 import { fileURLToPath } from "node:url";
 
 const ROOT = join(import.meta.dirname, "..");
@@ -65,6 +65,19 @@ export function shareDependencies(from, to) {
   }
 }
 
+/** Gives each file that is the same in both folders the same date. Cargo builds a crate again when a file
+ * is newer than what it built, and a changed file keeps its new date. */
+export function keepDates(from, to) {
+  if (!existsSync(from) || !existsSync(to)) return;
+  for (const entry of readdirSync(to, { recursive: true, withFileTypes: true })) {
+    const file = join(entry.parentPath, entry.name);
+    const same = join(from, relative(to, file));
+    if (!entry.isFile() || !existsSync(same) || !readFileSync(file).equals(readFileSync(same))) continue;
+    // Cargo compares every nanosecond, and Node.js cannot set them.
+    execFileSync("cp", ["-p", same, file]);
+  }
+}
+
 /** Puts the copy at this branch, and returns its folder. */
 export function checkOut(branch, root = ROOT, copy = COPY) {
   const commit = commitOf(branch, root);
@@ -74,6 +87,8 @@ export function checkOut(branch, root = ROOT, copy = COPY) {
   } else {
     git(root, "worktree", "prune");
     git(root, "worktree", "add", "--quiet", "--detach", copy, commit);
+    // Bevy builds on the crates of this folder: without this, half of it would build again.
+    keepDates(join(root, "vendor"), join(copy, "vendor"));
   }
   console.log(`${branch} is in ${copy}: ${git(copy, "log", "-1", "--format=%h %s")}`);
   // The same versions of the dependencies as here, or the build would start from nothing.
