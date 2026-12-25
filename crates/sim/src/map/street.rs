@@ -6,9 +6,11 @@ use super::{Building, BuildingKind, Life, Lot, Object, ObjectKind, PARKED, Vehic
 use crate::warnings;
 
 /// From the middle of a street to a power pole.
-const POLE_ASIDE: f32 = 6.6;
+pub(crate) const POLE_ASIDE: f32 = 6.6;
 /// From one power pole to the next.
 const POLE_SPACING: f32 = 38.0;
+/// From a line of poles to the trunk of a tall tree beside it.
+const LEAVES: f32 = 3.4;
 /// How far from a street plants grow.
 const PLANTS_UP_TO: f32 = 26.0;
 /// Half the width of the lots on the two sides of the main street, from its middle.
@@ -199,15 +201,22 @@ impl Street {
         Vehicle { kind, area, towards, variant: 0 }
     }
 
-    /// Power poles on one side of a street without lamps. In a street of traders, some lamps are
-    /// left on the other side, broken. A large sign stands where a good road begins.
+    /// Whether power poles stand along it, on its right side. The cables of the heavy axis and of the
+    /// housing estate are under the ground.
+    #[must_use]
+    pub fn has_poles(&self) -> bool {
+        !matches!(self.life, Life::Axis | Life::Estate)
+    }
+
+    /// Power poles on one side of most streets. In a street of traders, some lamps are left on the
+    /// other side, broken. A large sign stands where a good road begins.
     pub(super) fn poles_and_signs(&self) -> Vec<Object> {
         let mut objects = Vec::new();
         let mut add = |kind, side: f32, along: f32, across: f32| {
             let at = self.place(side, along, across);
             objects.push(Object { kind, at, towards: self.towards(side) });
         };
-        if !self.has_lamps() {
+        if self.has_poles() {
             let count = (self.length() / POLE_SPACING) as u16;
             for number in 0..count {
                 let along = (f32::from(number) + 0.5) * POLE_SPACING;
@@ -237,6 +246,9 @@ impl Street {
                 let across = near + (PLANTS_UP_TO - near) * rng.f32();
                 let turn = std::f32::consts::TAU * rng.f32();
                 let kind = self.life.plant(rng);
+                // Tall leaves stay out of the lines of the poles.
+                let is_tall = matches!(kind, ObjectKind::LargeTree | ObjectKind::Palm);
+                let across = if is_tall { across.max(POLE_ASIDE + LEAVES) } else { across };
                 let at = self.place(side, along, across);
                 if rng.f32() < self.life.greenery() {
                     plants.push(Object { kind, at, towards: (turn.cos(), turn.sin()) });
