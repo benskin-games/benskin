@@ -17,7 +17,7 @@ mod outskirts;
 mod quarters;
 pub(crate) mod regions;
 
-pub(crate) use quarters::Standing;
+pub(crate) use quarters::{Field, Standing};
 
 type Point = (f32, f32);
 
@@ -83,14 +83,16 @@ pub(crate) fn gate() -> Gate {
     Gate::new((x, z), (x - 1.0, z), Region::FirstRoad)
 }
 
-/// What the quarters put at one spot each. Only the large town has quarters.
+/// What the quarters of the large town, or the file of another map, put at one spot each.
 pub(crate) fn standing(region: Region) -> impl Iterator<Item = Standing> {
-    quarters::standing().filter(move |_| region == Region::LargeTown)
+    let quarters = quarters::standing().filter(move |_| region == Region::LargeTown);
+    quarters.chain(regions::standing(region).iter().copied())
 }
 
-/// The plants of the fields of the quarters, whether there is room for them or not.
+/// The plants of the fields of a map, whether there is room for them or not.
 pub(crate) fn plants(region: Region) -> impl Iterator<Item = Object> {
-    quarters::plants().filter(move |_| region == Region::LargeTown)
+    let quarters = quarters::plants().filter(move |_| region == Region::LargeTown);
+    quarters.chain(regions::fields(region).iter().flat_map(Field::plants))
 }
 
 /// The large power lines, the first ones from the power station.

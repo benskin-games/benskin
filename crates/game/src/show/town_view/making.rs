@@ -235,7 +235,7 @@ fn make_looks(
         let mut far = boxed(&look.frame(), whole.color());
         if look.textured().is_some() {
             // Until its textured meshes take the place of the first two, or when they are missing.
-            let far = far.simpler(most_far, FAR);
+            let far = far.simpler_inside(most_far, FAR);
             return (look, [far.clone(), far.clone(), far], patch, None);
         }
         let middle = if let Some(stand_ins) = stand_ins_of(look) {
@@ -250,7 +250,7 @@ fn make_looks(
             whole.simpler(most, NEARER)
         };
         if far.len() == 0 {
-            far = whole.simpler(most_far, FAR);
+            far = whole.simpler_inside(most_far, FAR);
         }
         (look, [whole, middle, far], patch, full)
     };

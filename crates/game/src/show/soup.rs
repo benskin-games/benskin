@@ -17,11 +17,13 @@ use part::{Part, Triangle, rows};
 
 mod dress;
 mod finish;
-mod lathe;
+mod inner;
 mod soft;
 mod stuff;
 
 pub(crate) use dress::{Dress, Panes};
+
+mod lathe;
 pub(crate) use lathe::{Ring, Skin, ring};
 
 /// Corners closer than this are the same one, in metres.

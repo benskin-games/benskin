@@ -10,12 +10,13 @@ pub(crate) use mechanic::WALKS as MECHANIC_WALKS;
 
 use std::{f32::consts::FRAC_PI_2, time::Duration};
 
-use benskin_sim::{map::BuildingKind, quality::Level};
+use benskin_sim::{map::BuildingKind, noise::Hearer, quality::Level};
 use bevy::{prelude::*, time::common_conditions::on_timer};
 
 use crate::{
     counter,
     ground::Shape,
+    noise::{self, Hears},
     officers::someone,
     on_foot::Player,
     parts::Workshop,
@@ -173,7 +174,14 @@ impl Plugin for StreetPeoplePlugin {
     fn build(&self, app: &mut App) {
         app.add_systems(Startup, prepare)
             .add_systems(Update, come_and_go.run_if(on_timer(LOOKS_EVERY)))
-            .add_systems(FixedUpdate, (seller::shout.before(crate::bike::drive), seller::calm_down))
+            .add_systems(
+                FixedUpdate,
+                (
+                    seller::shout.before(crate::bike::drive),
+                    seller::start.after(noise::listen),
+                    seller::calm_down,
+                ),
+            )
             .add_systems(Update, seller::shout_at_the_pieces)
             .add_systems(Update, mechanic::notice_the_repair.after(counter::serve))
             .add_systems(FixedUpdate, mechanic::mend);
@@ -288,6 +296,7 @@ fn come_and_go(
             Visibility::default(),
             Going::default(),
             DrawnNear(DRAWN),
+            Hears::new(Hearer::Person, number.into()),
         ));
         body.with_child((
             StandIn,
