@@ -23,8 +23,12 @@ pub const HALF_WAY: f32 = 1.6;
 const YARD: (f32, f32) = (7.0, 2.6);
 /// The least and the most metres from the middle of one street to that of the other.
 const LENGTH: (f32, f32) = (36.0, 135.0);
-/// How far the way leans to one side, for each metre ahead.
-const LEANS: [f32; 9] = [0.0, 0.1, -0.1, 0.2, -0.2, 0.3, -0.3, 0.4, -0.4];
+/// How far the way leans to one side, for each metre ahead. With half as many, a small change to a
+/// house can leave a town without yards.
+const LEANS: [f32; 17] = [
+    0.0, 0.05, -0.05, 0.1, -0.1, 0.15, -0.15, 0.2, -0.2, 0.25, -0.25, 0.3, -0.3, 0.35, -0.35, 0.4,
+    -0.4,
+];
 /// From one place that is tried along a street to the next, in metres.
 const STEP: f32 = 1.0;
 /// No shortcut starts closer than this to a crossing, in metres.
@@ -36,7 +40,10 @@ const APART: f32 = 60.0;
 /// From the edge of the lots to the wall with the opening, in metres.
 const WALL_BEHIND: f32 = 1.4;
 /// An owner builds no longer wall than this on one side of an opening, in metres.
-const LONGEST_WALL: f32 = 14.2;
+const LONGEST_WALL: f32 = 18.0;
+/// Two pieces of a wall that lie in each other are this far apart, so that they never show the same
+/// face, in metres.
+const PIECES_APART: f32 = 0.06;
 /// From the middle of the veranda house to the middle of the way along its wall, in metres.
 const VERANDA_WAY: f32 = 2.45;
 /// Free ground around the veranda house, in metres.
@@ -177,8 +184,7 @@ fn walls(way: &Street, opening: &Opening) -> Vec<Building> {
         let count = (long / width).ceil() as u8;
         for number in 0..count {
             let across = HALF_WAY + (f32::from(number) * width).min(long - width) + width / 2.0;
-            // Two pieces that lie in each other never show the same face.
-            let along = opening.along + f32::from(number % 2) * 0.06;
+            let along = opening.along + f32::from(number % 2) * PIECES_APART;
             let middle = way.place(side, along, across);
             let area = Lot::around(middle, (width / 2.0, depth / 2.0), (-z, x));
             pieces.push(Building { kind, area, height, towards, variant: number });
@@ -348,7 +354,7 @@ fn opening(way: &Street, along: f32, map: &Map, near: &[&Lot]) -> Option<Opening
         let mut free = 0.0;
         for end in ends {
             let middle = way.place(side, along, HALF_WAY + end / 2.0);
-            let wall = Lot::around(middle, (end / 2.0, depth / 2.0), (-z, x));
+            let wall = Lot::around(middle, (end / 2.0, depth / 2.0 + PIECES_APART), (-z, x));
             if near.iter().any(|it| it.overlaps(wall)) {
                 // A bike gets through a small gap, so the opening goes on up to the house.
                 return Some(if free < width { (free, 0.0) } else { (0.0, free) });

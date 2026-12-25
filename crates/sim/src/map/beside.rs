@@ -270,7 +270,8 @@ impl Map {
             if place.kind == PlaceKind::PoliceCheck {
                 let kind = BuildingKind::PoliceHut;
                 let (width, depth, height) = kind.size();
-                let middle = (place.at.0 + 9.0, place.at.1);
+                // The players see its porch, and the bikes have room beside the road.
+                let middle = (place.at.0 + 7.4 + depth / 2.0, place.at.1);
                 let area = Lot::around(middle, (width / 2.0, depth / 2.0), (0.0, 1.0));
                 landmarks.push(Building { kind, area, height, towards: (-1.0, 0.0), variant: 0 });
             }
