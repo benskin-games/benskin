@@ -5,8 +5,10 @@ use std::time::Duration;
 use benskin::{
     SimulationPlugin,
     bike::Bike,
+    ground::Town,
     noise::NoisePlugin,
     townsfolk::{Together, Townsfolk, TownsfolkPlugin, Townsperson},
+    travel::Journey,
 };
 use benskin_sim::townsfolk::Does;
 use bevy::{prelude::*, time::TimeUpdateStrategy};
@@ -95,4 +97,23 @@ fn who_stands_keeps_still_and_who_walks_looks_ahead() {
         }
     }
     assert!(walks > 5, "{walks}");
+}
+
+#[test]
+fn people_stay_on_their_map() {
+    let mut app = town(FOLK);
+    run(&mut app, 64);
+    let before = bodies(&mut app);
+    let gate = app.world().resource::<Town>().0.gates[0];
+    // The picture is dark, so the map changes in the next step.
+    app.insert_resource(Journey::Leaves(gate, 1.0));
+    run(&mut app, 2);
+    let region = app.world().resource::<Town>().0.region;
+    assert_eq!(region, gate.to);
+    let after = bodies(&mut app);
+    assert!(before.iter().all(|old| after.iter().all(|new| new.0 != old.0)));
+    // Nobody is left who has no body.
+    let world = app.world_mut();
+    let all: Vec<_> = world.query::<&Together>().iter(world).flat_map(|it| it.bodies()).collect();
+    assert!(all.iter().all(|body| after.iter().any(|it| it.0 == **body)));
 }

@@ -25,6 +25,9 @@ mod stuff;
 
 pub(crate) use dress::{Dress, Panes};
 
+mod lathe;
+pub(crate) use lathe::{Ring, Skin, ring};
+
 /// Corners closer than this are the same one, in metres.
 const SAME: f32 = 0.0005;
 /// Boxes closer than this touch each other, in metres.
