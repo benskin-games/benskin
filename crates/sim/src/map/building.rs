@@ -77,11 +77,33 @@ pub enum BuildingKind {
     Goal,
     /// The roof of a small market, over tables of concrete.
     MarketShed,
+    /// A yellow car without wheels in front or glass, on blocks.
+    WreckCar,
+    /// A small blue car on its sills, with an open door.
+    WreckHatchback,
+    /// An empty minibus that lost its doors.
+    WreckMinibus,
+    /// Three flat cars, one on the other.
+    WreckStack,
+    /// Engines for sale, on a cloth.
+    EngineRow,
+    /// Doors and bonnets for sale, in a rack.
+    PanelRack,
+    /// A heap of rusty metal.
+    ScrapHeap,
+    /// A piece of the fence around a scrapyard, of sheets, bonnets and doors.
+    ScrapFence,
+    /// The gate of a scrapyard, with a car on top.
+    ScrapGate,
+    /// A shop of cheap parts, in an old container.
+    PartsShop,
+    /// The open shed of a mechanic.
+    MechanicShed,
 }
 
 impl BuildingKind {
     /// Every kind.
-    pub const ALL: [Self; 34] = [
+    pub const ALL: [Self; 45] = [
         Self::House,
         Self::Villa,
         Self::Kitchen,
@@ -116,6 +138,17 @@ impl BuildingKind {
         Self::Floodlight,
         Self::Goal,
         Self::MarketShed,
+        Self::WreckCar,
+        Self::WreckHatchback,
+        Self::WreckMinibus,
+        Self::WreckStack,
+        Self::EngineRow,
+        Self::PanelRack,
+        Self::ScrapHeap,
+        Self::ScrapFence,
+        Self::ScrapGate,
+        Self::PartsShop,
+        Self::MechanicShed,
     ];
 
     /// Its size along the street, across it, and its height, in metres: that of its model.
@@ -156,6 +189,17 @@ impl BuildingKind {
             Self::Floodlight => (4.1, 1.8, 22.2),
             Self::Goal => (7.6, 2.0, 2.6),
             Self::MarketShed => (15.4, 8.0, 4.6),
+            Self::WreckCar => (4.42, 1.73, 1.42),
+            Self::WreckHatchback => (3.57, 3.22, 1.35),
+            Self::WreckMinibus => (4.43, 1.77, 2.05),
+            Self::WreckStack => (4.65, 2.16, 2.7),
+            Self::EngineRow => (3.71, 2.16, 0.8),
+            Self::PanelRack => (3.6, 1.28, 1.62),
+            Self::ScrapHeap => (3.91, 2.77, 1.1),
+            Self::ScrapFence => (6.31, 0.63, 2.38),
+            Self::ScrapGate => (9.23, 1.88, 5.99),
+            Self::PartsShop => (6.67, 4.57, 3.88),
+            Self::MechanicShed => (9.27, 7.21, 3.74),
         }
     }
 

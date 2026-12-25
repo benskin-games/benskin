@@ -15,6 +15,7 @@ mod clutter;
 mod dress;
 mod light;
 mod models;
+mod scrap;
 mod trees;
 
 pub(crate) use dress::dress_of;
@@ -117,7 +118,18 @@ impl Look {
                 | BuildingKind::StadiumWall
                 | BuildingKind::Floodlight
                 | BuildingKind::Goal
-                | BuildingKind::MarketShed,
+                | BuildingKind::MarketShed
+                | BuildingKind::WreckCar
+                | BuildingKind::WreckHatchback
+                | BuildingKind::WreckMinibus
+                | BuildingKind::WreckStack
+                | BuildingKind::EngineRow
+                | BuildingKind::PanelRack
+                | BuildingKind::ScrapHeap
+                | BuildingKind::ScrapFence
+                | BuildingKind::ScrapGate
+                | BuildingKind::PartsShop
+                | BuildingKind::MechanicShed,
                 _,
             ) => &[],
         }
@@ -222,12 +234,18 @@ impl Look {
         )
     }
 
+    /// Whether its far look shows by itself, and not in the mesh of its part of the map. That mesh is
+    /// always there, and a rider would see it in something open.
+    pub(crate) fn stands_alone(self) -> bool {
+        self.is_plant() || scrap::models(self).is_some()
+    }
+
     /// The files of its model when a texture gives its colours, as for a vehicle: the whole one, and
     /// a light copy that shows the same texture.
     pub(crate) fn textured(self) -> Option<[&'static str; 2]> {
         match self {
             Self::Vehicle(kind) => Some(vehicle_look::models(kind)),
-            _ => None,
+            _ => scrap::models(self),
         }
     }
 
@@ -249,7 +267,7 @@ impl Look {
                 unfinished().into_iter().map(|(at, size)| (at, size, None)).collect()
             }
             Self::Vehicle(kind) => vehicle_look::frame(kind),
-            _ => Vec::new(),
+            _ => scrap::frame(self),
         }
     }
 }

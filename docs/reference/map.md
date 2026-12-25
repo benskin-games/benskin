@@ -36,6 +36,7 @@ leave it. In the east the ring is good asphalt. In the west it is a track of ear
 | Housing estate | The water tower |
 | Lowland | The hall of the chief, where the track from the north arrives |
 | Stadium | The four masts, 22 m high, and the yellow roof of the stand |
+| Scrapyards | The red car on top of each gate, over the words CASSE AUTO |
 
 `Map::first_streets` counts the streets of the first three quarters. Their houses are placed first,
 as if the rest did not exist. So a new street outside never moves a house that players know. It only
@@ -210,6 +211,19 @@ the terraces. `crates/sim/src/arena.rs` places its parts.
 No house, tree or vehicle stands in the last way. The ground gives the pitch short grass, bare in front of the goals.
 `crates/game/src/show/pitch_view.rs` draws its white lines. Opposite the terraces, west of the road, the
 shed of the small market stands at `z` = 445. Traders sell on both sides of the road.
+
+## The scrapyards
+
+Two yards stand beside the crossing at 890, -900. `crates/sim/src/scrapyards.rs` places their parts.
+
+| Way out of a yard | What it is |
+|---|---|
+| The gate | 5.4 m wide, on the lane from west to east |
+| The gap | A piece of the fence is missing towards the lane from north to south. A rider cuts the corner through it |
+
+Each yard holds a shop of cheap parts, the open shed of a mechanic, wrecks, engines and scrap. A bike
+can ride into the shed. No house, tree or vehicle stands in the yard or in its two ways, and no grass
+grows there. The shop sells nothing yet.
 
 ## Quality of a street
 

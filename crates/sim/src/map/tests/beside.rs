@@ -3,6 +3,7 @@
 use super::*;
 use crate::arena::Arena;
 use crate::layout::{self, Standing};
+use crate::scrapyards;
 
 #[test]
 fn buildings_leave_the_streets_and_each_other_free() {
@@ -100,6 +101,7 @@ fn packed_streets_are_next_to_almost_empty_ones() {
 fn every_building_looks_at_its_street() {
     let map = map();
     let arena = Arena::of(&map.places).unwrap().ground();
+    let yards = scrapyards::yards(&map.places);
     for Building { kind, area, towards, .. } in map.buildings() {
         let (x, z) = area.middle();
         let (width, depth, _) = kind.size();
@@ -117,6 +119,10 @@ fn every_building_looks_at_its_street() {
         });
         // What stands inside the stadium looks at the pitch, and its wall looks out.
         if arena.grown(1.0).contains(x, z) && kind != BuildingKind::StadiumGate {
+            continue;
+        }
+        // So it is in a scrapyard: only its gate and the fence beside that look at the lane.
+        if yards.iter().any(|it| it.ground().grown(1.5).overlaps(area)) {
             continue;
         }
         // A house with a veranda looks at the shortcut that goes through it.

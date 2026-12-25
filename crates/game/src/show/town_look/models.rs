@@ -157,6 +157,21 @@ fn building(kind: BuildingKind, edition: u8) -> Vec<Part> {
         (BuildingKind::Floodlight, _) => vec![model("prop-floodlight")],
         (BuildingKind::Goal, _) => vec![model("prop-goal")],
         (BuildingKind::MarketShed, _) => vec![model("building-market-shed-2")],
+        // `scrap.rs` names their files.
+        (
+            BuildingKind::WreckCar
+            | BuildingKind::WreckHatchback
+            | BuildingKind::WreckMinibus
+            | BuildingKind::WreckStack
+            | BuildingKind::EngineRow
+            | BuildingKind::PanelRack
+            | BuildingKind::ScrapHeap
+            | BuildingKind::ScrapFence
+            | BuildingKind::ScrapGate
+            | BuildingKind::PartsShop
+            | BuildingKind::MechanicShed,
+            _,
+        ) => Vec::new(),
         (BuildingKind::PoliceHut, _) => vec![model("building-police-hut")],
         (BuildingKind::Terrace, 0) => {
             let mut parts = vec![

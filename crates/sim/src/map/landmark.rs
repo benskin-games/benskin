@@ -5,6 +5,7 @@ use crate::{
     arena::Arena,
     layout::{self, Standing},
     region::Region,
+    scrapyards,
 };
 
 use super::{Building, BuildingKind, Lot, PASSAGE, Place, PlaceKind};
@@ -46,6 +47,9 @@ pub(super) fn raise(region: Region, places: &[Place], buildings: &mut Vec<Buildi
     // The stadium has many parts.
     if let Some(arena) = Arena::of(places) {
         arena.raise(buildings);
+    }
+    for yard in scrapyards::yards(places) {
+        yard.raise(buildings);
     }
 }
 

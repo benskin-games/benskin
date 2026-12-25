@@ -188,7 +188,7 @@ fn dress(
         let Some(meshes) = looks.meshes.get(&look) else { continue };
         // The kiosk and the workshop are not on the list of what stands on the map.
         let is_joined =
-            !drives && !look.is_plant() && !matches!(look, Look::Kiosk | Look::Workshop);
+            !drives && !look.stands_alone() && !matches!(look, Look::Kiosk | Look::Workshop);
         let details = if is_joined { 2 } else { 3 };
         let textured = looks.textured.get(&look);
         let rolling = looks.rolling.get(&look).filter(|_| drives);

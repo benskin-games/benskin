@@ -7,7 +7,7 @@ use benskin_sim::{
 };
 use bevy::prelude::*;
 
-use super::{Look, Part, Reach};
+use super::{Look, Part, Reach, scrap};
 use crate::vehicle_look;
 
 impl Look {
@@ -36,6 +36,9 @@ impl Look {
 
     /// The most triangles that it takes from some way off, and from far.
     pub(crate) fn most_from_afar(self) -> [usize; 2] {
+        if let Some(most) = scrap::most_from_afar(self) {
+            return most;
+        }
         match self {
             // No light level shows it.
             Self::Tree(_) => [900, 240],
@@ -108,6 +111,9 @@ impl Look {
     }
 
     pub(crate) fn reach(self, level: Level) -> Reach {
+        if let Some(reach) = scrap::reach(self, level) {
+            return reach;
+        }
         if matches!(self, Self::Vehicle(_)) {
             // The light copy keeps the texture, so a light level never needs more.
             return match level {
