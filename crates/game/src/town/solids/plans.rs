@@ -8,6 +8,7 @@ use super::{Block, Plan, UP};
 mod homes;
 mod hospital;
 mod landmarks;
+mod ministries;
 
 pub(super) use hospital::RAMPS;
 
@@ -36,7 +37,9 @@ pub(super) fn of(kind: BuildingKind, variant: u8) -> Option<&'static Plan> {
         BuildingKind::ChiefHall => Some(&CHIEF_HALL),
         BuildingKind::MarketShed => Some(&MARKET_SHED),
         BuildingKind::StadiumStand => Some(&STADIUM_STAND),
-        _ => hospital::of(kind).or_else(|| landmarks::of(kind)),
+        _ => landmarks::of(kind)
+            .or_else(|| hospital::of(kind))
+            .or_else(|| ministries::of(kind, variant)),
     }
 }
 

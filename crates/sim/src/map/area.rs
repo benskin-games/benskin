@@ -1,5 +1,8 @@
 //! Pieces of the ground, straight or turned with their street.
 
+/// The ground is made of squares of this width, in metres.
+const SQUARE: f32 = 20.0;
+
 /// A rectangle on the ground.
 #[derive(Debug, Clone, Copy, PartialEq)]
 pub struct Area {
@@ -52,6 +55,22 @@ impl Area {
         let across = (self.low.0 - x).max(x - self.high.0).max(0.0);
         let along = (self.low.1 - z).max(z - self.high.1).max(0.0);
         (across * across + along * along).sqrt()
+    }
+
+    /// The squares of the ground that it is made of, [`SQUARE`] metres wide.
+    pub fn squares(&self) -> impl Iterator<Item = Self> + use<> {
+        let low = self.low;
+        let count = |size: f32| (size / SQUARE).round() as u16;
+        let (columns, rows) = (count(self.size().0), count(self.size().1));
+        let place = move |column: u16, row: u16| {
+            (low.0 + f32::from(column) * SQUARE, low.1 + f32::from(row) * SQUARE)
+        };
+        (0..rows).flat_map(move |row| {
+            (0..columns).map(move |column| Self {
+                low: place(column, row),
+                high: place(column + 1, row + 1),
+            })
+        })
     }
 
     /// The same area with this much more on each side.
@@ -107,6 +126,19 @@ impl Lot {
             let (along, across) = (along * self.half.0, across * self.half.1);
             (x + along * ahead_x - across * ahead_z, z + along * ahead_z + across * ahead_x)
         })
+    }
+
+    /// The smallest area that holds all of it.
+    #[must_use]
+    pub fn bounds(&self) -> Area {
+        let corners = self.corners();
+        let of = |pick: fn(&(f32, f32)) -> f32, choose: fn(f32, f32) -> f32| {
+            corners.iter().map(pick).fold(pick(&corners[0]), choose)
+        };
+        Area {
+            low: (of(|at| at.0, f32::min), of(|at| at.1, f32::min)),
+            high: (of(|at| at.0, f32::max), of(|at| at.1, f32::max)),
+        }
     }
 
     /// Whether `x`, `z` is inside.

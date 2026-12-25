@@ -7,7 +7,7 @@ use crate::{
     region::Region,
 };
 
-use super::{Building, BuildingKind, Lot, PASSAGE, Place, PlaceKind};
+use super::{Building, BuildingKind, Lot, Map, PASSAGE, Place, PlaceKind};
 
 /// What stands at a place.
 struct Landmark {
@@ -27,6 +27,7 @@ fn landmark(region: Region, place: PlaceKind) -> Option<Landmark> {
         PlaceKind::BusStation => (BuildingKind::StationGate, (-22.0, -11.5), (0.0, 1.0)),
         PlaceKind::HousingEstate => (BuildingKind::WaterTower, (16.0, 16.0), (0.0, -1.0)),
         PlaceKind::Lowland => (BuildingKind::ChiefHall, (20.0, -22.0), (-1.0, 0.0)),
+        PlaceKind::Ministries => (BuildingKind::MinistryTower, (19.0, 0.0), (-1.0, 0.0)),
         // A place without a landmark yet.
         _ => return None,
     };
@@ -71,4 +72,22 @@ fn building(kind: BuildingKind, middle: (f32, f32), towards: (f32, f32)) -> Buil
     let (width, depth, height) = kind.size();
     let area = Lot::around(middle, (width / 2.0, depth / 2.0), (towards.1, -towards.0));
     Building { kind, area, height, towards, variant: 0 }
+}
+
+impl Map {
+    /// The buildings that are always there.
+    pub(super) fn landmarks(&self) -> Vec<Building> {
+        let mut landmarks = Vec::new();
+        for place in &self.places {
+            if place.kind == PlaceKind::PoliceCheck {
+                let kind = BuildingKind::PoliceHut;
+                let (width, depth, height) = kind.size();
+                // The players see its porch, and the bikes have room beside the road.
+                let middle = (place.at.0 + 7.4 + depth / 2.0, place.at.1);
+                let area = Lot::around(middle, (width / 2.0, depth / 2.0), (0.0, 1.0));
+                landmarks.push(Building { kind, area, height, towards: (-1.0, 0.0), variant: 0 });
+            }
+        }
+        landmarks
+    }
 }

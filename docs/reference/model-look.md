@@ -120,23 +120,30 @@ stands on the ground, and its triangles at each step.
 
 `weeds.rs` puts the tufts of grass, the weeds and the flowers beside the roads. They use the same
 picture and the same material. From the Medium level up, a second layer of thick short grass stands
-around the camera. It reaches 16 m on Medium, 25 m on Strong and 33 m on Full.
+around the camera. It reaches 11 m on Medium, 25 m on Strong and 33 m on Full.
 
 `groves_view.rs` draws [the groves](map.md#groves). Each draw costs a phone more than the triangles in
 it. So all trees around the camera are one mesh on a phone, and up to nine on a computer. When the
 camera has moved 14 metres, another thread makes the next ones. `flora/copse.rs` copies the same
-plants into them, and a tree far away is only a few flat pictures.
+plants into them, and a tree far away is only a few flat
+pictures, or one that looks at the camera.
 
-| Level | Trees reach | Bushes reach | High grass reaches | Triangles in view, most |
+| Level | Trees reach | Bushes reach | High grass reaches | Triangles in view with their shadows, most |
 |---|---|---|---|---|
-| Least | 150 m | 40 m | 45 m | 17,000 |
-| Light | 175 m | 45 m | 55 m | 22,000 |
-| Medium | 320 m | 90 m | 110 m | 75,000 |
-| Strong | 450 m | 180 m | 180 m | 240,000 |
-| Full | 800 m | 280 m | 280 m | 600,000 |
+| Least | 150 m | 40 m | 45 m | 14,000 |
+| Light | 175 m | 45 m | 55 m | 18,000 |
+| Medium | 280 m | 70 m | 85 m | 46,000 |
+| Strong | 450 m | 180 m | 180 m | 330,000 |
+| Full | 800 m | 280 m | 280 m | 1,000,000 |
+
+Only trees throw a shadow, because each step of the shadows draws its plants once more. The simple
+computer tier uses Medium, and its whole picture has 375,000 triangles.
 
 Where more grows than that, the game shortens all three distances until it fits. A test keeps them above
 70 percent.
+
+A lawn is grass that gardeners look after, as around the ministries: `Verge::tended`. Its blades are
+12 to 27 cm high, always green, and differ in shade, so that it has volume.
 
 `room.rs` keeps plants out of other things. A tree turns, or stays smaller, where a branch would go
 through a wall. Grass leaves out the ground of buildings, vehicles and other solid things.

@@ -46,6 +46,11 @@ pub(crate) fn of(kind: BuildingKind, variant: u8, height: f32) -> Vec<Solid> {
         BuildingKind::Floodlight => arena::mast(),
         BuildingKind::MarketHall => market_hall(height),
         BuildingKind::Monument => monument(height),
+        BuildingKind::CouncilHall => council_hall(height),
+        // The kerb, the plants, and the feet of the poles.
+        BuildingKind::CarvedPoles => [(5.0, 0.5), (4.6, 1.8), (2.4, height)]
+            .map(|(far, top)| round(Vec2::ZERO, far, top))
+            .to_vec(),
         BuildingKind::Scrapyard => {
             let mut parts = built(&plans::SCRAPYARD, height);
             parts.extend(plans::OLD_BIKES.map(|(from, to)| old_bike(from.into(), to.into())));
@@ -197,18 +202,37 @@ fn market_hall(height: f32) -> Vec<Solid> {
     solids.into_iter().flatten().chain(pillars).collect()
 }
 
+/// The round wall, twelve blades of concrete around it, and two pots with plants beside the door.
+fn council_hall(height: f32) -> Vec<Solid> {
+    const MIDDLE: Vec2 = Vec2::new(0.0, -0.2);
+    const WALL: f32 = 6.8;
+    /// The middle of each blade is this far out. It is this long and this wide.
+    const BLADES: (f32, Vec2) = (10.15, Vec2::new(1.6, 0.7));
+    const POTS: [Vec2; 2] = [Vec2::new(-6.6, 3.8), Vec2::new(6.6, 3.8)];
+    let (far, size) = BLADES;
+    let blades = arc(Vec2::ZERO, 1.0, 23).skip(1).step_by(2).map(|out| {
+        let turn = Quat::from_rotation_y((-out.y).atan2(out.x));
+        let shape = Collider::cuboid(size.x, height + FOOT, size.y);
+        ((MIDDLE + far * out).extend((height - FOOT) / 2.0).xzy(), turn, shape)
+    });
+    let pots = POTS.map(|at| round(at, 0.75, 1.6));
+    blades.chain([round(MIDDLE, WALL, height)]).chain(pots).collect()
+}
+
+/// Something round that stands on the ground.
+fn round(at: Vec2, radius: f32, top: f32) -> Solid {
+    let middle = at.extend((top - FOOT) / 2.0).xzy();
+    (middle, Quat::IDENTITY, Collider::cylinder(radius, top + FOOT))
+}
+
 /// The round steps, the foot of the monument, and three stones.
 fn monument(height: f32) -> Vec<Solid> {
     const STEPS: (f32, f32) = (4.6, 0.33);
     const FEET: f32 = 2.45;
     const STONES: [(f32, f32); 3] = [(-3.76, -0.53), (0.33, 3.59), (1.4, -3.61)];
-    let post = |at: Vec2, radius: f32, top: f32| {
-        let middle = at.extend((top - FOOT) / 2.0).xzy();
-        (middle, Quat::IDENTITY, Collider::cylinder(radius, top + FOOT))
-    };
-    let stones = STONES.map(|at| post(at.into(), 0.3, 0.7));
+    let stones = STONES.map(|at| round(at.into(), 0.3, 0.7));
     let steps = round_floor(Vec2::ZERO, STEPS.0, 23, STEPS.1);
-    steps.into_iter().chain([post(Vec2::ZERO, FEET, height)]).chain(stones).collect()
+    steps.into_iter().chain([round(Vec2::ZERO, FEET, height)]).chain(stones).collect()
 }
 
 /// The walls, the floor, the ramps and the posts of the house with a veranda, where the model has

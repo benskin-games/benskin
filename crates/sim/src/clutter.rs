@@ -60,6 +60,10 @@ const FREE: f32 = 0.15;
 /// taken.
 const BACK: [f32; 3] = [0.0, 1.5, 3.0];
 
+/// Nobody throws anything away beside a building this close to a clean street, in metres from its
+/// middle to that of the building.
+const TENDED: f32 = 24.0;
+
 impl Clutter {
     /// All of them.
     pub const ALL: [Self; 27] = [
@@ -140,6 +144,9 @@ impl Clutter {
 /// Half the depth and half the length of a line with clothes, with a step around it, in metres.
 pub(crate) const WASHING_LINE: (f32, f32) = (0.4, 2.4);
 
+/// Half the ground under a bush, in metres.
+const BUSH: (f32, f32) = (0.5, 0.5);
+
 /// Clutter, and where it stands.
 #[derive(Debug, Clone, Copy, PartialEq)]
 pub struct Kept {
@@ -161,17 +168,26 @@ pub fn clutter(map: &Map) -> Vec<Kept> {
 /// Finds a place for each of [`clutter`].
 fn place(map: &Map) -> Vec<Kept> {
     let (mut taken, buildings) = (taken(map), map.buildings());
-    // A bike rides through clothes that dry, but nothing stands in them.
+    // A bike rides through clothes that dry and through a bush, but nothing stands in them.
     let objects = map.objects();
-    let lines = objects.iter().filter(|it| it.kind == ObjectKind::WashingLine);
-    taken.extend(lines.map(|it| Lot::around(it.at, WASHING_LINE, it.towards)));
+    let soft = objects.iter().filter_map(|it| {
+        let half = match it.kind {
+            ObjectKind::WashingLine => WASHING_LINE,
+            ObjectKind::Bush => BUSH,
+            _ => return None,
+        };
+        Some(Lot::around(it.at, half, it.towards))
+    });
+    let soft: Vec<Lot> = soft.collect();
+    taken.extend(&soft);
     let mut kept = Vec::new();
-    for (building, kind) in wanted(&buildings) {
+    for (building, kind) in wanted(map, &buildings) {
         let places = [1.0, -1.0].into_iter().flat_map(|side| BACK.map(|back| (side, back)));
         let is_free = |it: &Kept| {
             let ground = it.area.grown(FREE);
             ground.corners().iter().all(|&(x, z)| map.has_ground(x, z))
                 && map.streets.iter().all(|street| !street.area(ROOM).overlaps(ground))
+                && map.waters.leaves(&ground)
                 && !taken.iter().any(|other| other.overlaps(ground))
                 && buildings.iter().all(|other| !other.area.overlaps(past(building, &it.area)))
         };
@@ -181,18 +197,18 @@ fn place(map: &Map) -> Vec<Kept> {
             kept.push(it);
         }
     }
-    kept.extend(market::pitches(map, &buildings, &objects, &kept));
+    kept.extend(market::pitches(map, &buildings, &objects, (&kept, &soft)));
     kept
 }
 
 /// Who keeps what: those who do take turns.
-fn wanted(buildings: &[Building]) -> Vec<(&Building, Clutter)> {
+fn wanted<'a>(map: &Map, buildings: &'a [Building]) -> Vec<(&'a Building, Clutter)> {
     use Clutter::{
         Ashes, Bin, Blocks, Bougainvillea, Carpentry, Concrete, Container, Fence, Flowers, Gate,
         Machines, Pots, Rubbish, Rubble, Sand, Scaffold, Sewing, Sofas,
     };
     // A kind of building, one in how many of them, and what they keep.
-    let who: [(BuildingKind, usize, &[Clutter]); 13] = [
+    let who: [(BuildingKind, usize, &[Clutter]); 14] = [
         (BuildingKind::Unfinished, 1, &[Sand, Blocks, Concrete, Scaffold, Rubble]),
         // In the order of the painted signs of `signs`: the tailor is the second one.
         (BuildingKind::Rooms, 1, &[Flowers, Sewing, Carpentry]),
@@ -207,9 +223,22 @@ fn wanted(buildings: &[Building]) -> Vec<(&Building, Clutter)> {
         (BuildingKind::Bar, 3, &[Bin]),
         (BuildingKind::Bank, 1, &[Bin]),
         (BuildingKind::GlassOffice, 1, &[Bin]),
+        // One that stands alone. Those of the quarter are clean.
+        (BuildingKind::MinistryOffice, 1, &[Rubbish, Ashes, Machines]),
     ];
+    let is_clean = |it: &&Building| {
+        let (x, z) = it.area.middle();
+        map.streets.iter().any(|street| {
+            let place = street.locate(x, z);
+            street.life.is_tended() && place.across.abs().max(place.beyond) < TENDED
+        })
+    };
     let of = |(kind, one_in, things): (BuildingKind, usize, &'static [Clutter])| {
-        let here = buildings.iter().filter(move |it| it.kind == kind).step_by(one_in);
+        let here = buildings
+            .iter()
+            .filter(move |it| it.kind == kind)
+            .filter(|it| !is_clean(it))
+            .step_by(one_in);
         here.zip(things.iter().copied().cycle())
     };
     who.into_iter().flat_map(of).collect()
@@ -254,6 +283,34 @@ mod tests {
             let is_off = |street: &crate::map::Street| !street.area(HALF_WIDTH).overlaps(it.area);
             assert!(map.streets.iter().all(is_off), "{it:?}");
         }
+    }
+
+    #[test]
+    fn nothing_stands_in_a_bush() {
+        let map = Map::first(21);
+        let kept = clutter(&map);
+        for bush in map.objects().iter().filter(|it| it.kind == ObjectKind::Bush) {
+            let is_free = |it: &Kept| it.area.distance(bush.at.0, bush.at.1) > 0.4;
+            assert!(kept.iter().all(is_free), "{bush:?}");
+        }
+    }
+
+    #[test]
+    fn the_quarter_of_the_ministries_is_clean_and_a_ministry_alone_is_not() {
+        use crate::map::Life;
+        let map = Map::first(21);
+        let kept = clutter(&map);
+        for street in map.streets.iter().filter(|street| street.life == Life::Ministries) {
+            let near =
+                |it: &&Kept| street.area(15.0).contains(it.area.middle().0, it.area.middle().1);
+            assert_eq!(kept.iter().find(near), None, "beside {street:?}");
+        }
+        let alone = |it: &&Building| {
+            it.kind == BuildingKind::MinistryOffice && it.area.contains(139.0, -560.0)
+        };
+        let buildings = map.buildings();
+        let ministry = buildings.iter().find(alone).expect("a ministry alone");
+        assert!(kept.iter().any(|it| it.area.grown(1.0).overlaps(ministry.area)));
     }
 
     #[test]
