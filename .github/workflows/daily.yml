@@ -107,7 +107,8 @@ jobs:
       # Both systems add files to the same release, so they take turns.
       max-parallel: 1
       matrix:
-        os: [ubuntu-latest, windows-latest]
+        # The game starts only on a Linux as new as the one that built it, so this one keeps its number.
+        os: [ubuntu-24.04, windows-latest]
     runs-on: ${{ matrix.os }}
     permissions:
       contents: write
@@ -123,7 +124,8 @@ jobs:
       - uses: jdx/mise-action@v5
       - uses: Swatinem/rust-cache@v2
         with:
-          key: ${{ hashFiles('Cargo.toml') }}
+          # What one Ubuntu built may not run on another, so each has its own cache.
+          key: ${{ matrix.os }}-${{ hashFiles('Cargo.toml') }}
           save-if: ${{ github.ref == 'refs/heads/main' }}
       # Sounds and gamepads need the first two on Linux, and vpk makes the small update with zstd.
       - if: runner.os == 'Linux'
@@ -143,6 +145,9 @@ jobs:
           --repoUrl "https://github.com/$GITHUB_REPOSITORY"
           || echo "::warning::No last release: this update is a full download."
       - run: just package "$VERSION"
+      - name: Check that the game starts on Ubuntu 24.04
+        if: runner.os == 'Linux'
+        run: scripts/linux-floor.sh target/package/benskin 2.39
       - name: Publish
         if: needs.plan.outputs.publish == 'true'
         env:

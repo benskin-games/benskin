@@ -25,6 +25,8 @@ pub(super) enum Sign {
     Destination(usize),
     /// The point that the player picked.
     Picked,
+    /// The bike of a driver on foot. A stolen one never shows.
+    Bike,
     /// The driver himself.
     Driver,
 }
@@ -60,6 +62,7 @@ impl Sign {
             Self::RepairShop => "icons/map-repair-shop.png",
             Self::Asked | Self::Destination(_) => "icons/map-destination.png",
             Self::Picked => "icons/map-picked.png",
+            Self::Bike => "icons/map-bike.png",
             Self::Driver => "icons/map-driver.png",
         }
     }
@@ -80,7 +83,10 @@ impl Sign {
 
     /// Whether it waits at the edge of the map when its place is farther away.
     pub(super) fn waits_at_the_edge(self) -> bool {
-        matches!(self, Self::RepairShop | Self::Asked | Self::Destination(_) | Self::Picked)
+        matches!(
+            self,
+            Self::RepairShop | Self::Asked | Self::Destination(_) | Self::Picked | Self::Bike
+        )
     }
 }
 

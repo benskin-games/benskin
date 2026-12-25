@@ -218,7 +218,7 @@ impl Level {
                 shadows: true,
                 shadow_map_size: 4096,
                 cascades: 4,
-                shadow_distance: 25,
+                shadow_distance: 50,
                 street_lamps: 6,
                 bulbs: 10,
                 beams: 7,

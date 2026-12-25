@@ -14,7 +14,7 @@ use benskin::{
     riders::{OtherRider, RidersPlugin, Traffic, from_the_front},
 };
 use benskin_sim::{
-    chase::{Beast, Home, Phase},
+    chase::{Beast, Home, Nature, Phase},
     crash::Obstacle,
     crossing::Kind,
     noise::{Blow, Reaction, Source},
@@ -104,7 +104,8 @@ fn a_crash_draws_those_near_it_and_only_turns_the_heads_of_those_far_away() {
 fn a_loud_noise_drives_a_dog_away_and_it_barks_at_a_weaker_one() {
     let mut app = street();
     let shape = shape(&app);
-    let home = Home { beast: Beast::Dog, at: (5.6, -20.0), towards: (-1.0, 0.0) };
+    let home =
+        Home { beast: Beast::Dog, at: (5.6, -20.0), towards: (-1.0, 0.0), nature: Nature::Cross };
     app.world_mut().spawn(chaser(&shape, home, 1, &[]));
     run(&mut app, 2);
     let noise =
