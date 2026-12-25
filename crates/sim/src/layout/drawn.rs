@@ -1,8 +1,6 @@
 //! The streets of a town that someone drew: `docs/how-to/draw-a-town.md` says how. Each town has a
 //! file in `data/towns`, with one line for each lane.
 
-// The towns that have such a file come next.
-#![allow(dead_code)]
 
 use serde::Deserialize;
 

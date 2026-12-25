@@ -1,12 +1,12 @@
 //! The maps outside the large town. Each one has its own file, so that several people can build at
 //! the same time. `docs/reference/town-plan.md` says who has what.
 
-use super::{Field, Point, Standing, lane};
+use super::{Field, Point, Standing, drawn, lane};
 use crate::{
     map::{Area, Hill, Life, Lot, Map, Place, SpeedBump, Street, Zone},
     region::{Gate, Region, RegionKind},
     shortcut,
-    water::Waters,
+    water::{River, Waters},
 };
 
 mod first_road;
@@ -32,6 +32,8 @@ struct Plan {
     /// Where they repair the bike: 16 m west of such a street.
     workshop: Option<Point>,
     hills: Vec<Hill>,
+    /// Its rivers. Roads that cross them get a bridge. No hill reaches one.
+    rivers: Vec<River>,
 }
 
 /// The map of this region, or `None` for the large town, which [`Map::first`] lays.
@@ -43,10 +45,12 @@ pub(crate) fn map(region: Region, seed: u32) -> Option<Map> {
         Region::SecondRoad => second_road::plan(),
         Region::MarketTown => market_town::plan(),
     };
-    let ground = plan.zones.iter().map(|zone| zone.area).chain(plan.open).collect();
+    let ground: Vec<Area> = plan.zones.iter().map(|zone| zone.area).chain(plan.open).collect();
     let mut streets = super::numbered(plan.lanes);
     // Everyone who asks for the quality of a road expects the main ones first.
     streets.sort_by_key(|street| !street.main);
+    let waters = Waters::new(plan.rivers, &[]).with_bridges(&streets, &[]);
+    let waters = waters.on(ground.iter().flat_map(Area::squares));
     let mut map = Map {
         region,
         seed,
@@ -59,7 +63,7 @@ pub(crate) fn map(region: Region, seed: u32) -> Option<Map> {
         lit: plan.lit,
         bumps: plan.bumps,
         shortcuts: Vec::new(),
-        waters: Waters::default(),
+        waters,
         gates: plan.gates,
         kiosk: plan.kiosk,
         workshop: plan.workshop,
