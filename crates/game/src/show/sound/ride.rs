@@ -5,6 +5,7 @@ use benskin_sim::{
     chase::Beast,
     comfort::Mood,
     map::{HALF_WIDTH, Map},
+    pair::has_a_free_seat,
     parts::Part,
     riding::TOP_SPEED,
 };
@@ -149,21 +150,23 @@ fn voice(who: Option<&Passenger>) -> Sound {
 
 fn voices(
     time: Res<Time>,
-    clients: Query<(&Client, Option<&Passenger>)>,
+    clients: Query<(Entity, &Client, Option<&Passenger>)>,
     mut touched: MessageReader<Touched>,
     mut scared: MessageReader<Scared>,
-    mut moods: Local<Vec<Mood>>,
+    mut calm: Local<Vec<Entity>>,
     mut breath: Local<f32>,
     mut heard: MessageWriter<Heard>,
 ) {
-    let before = std::mem::replace(&mut *moods, clients.iter().map(|it| it.0.mood()).collect());
-    let complains = |(at, (client, _)): &(usize, (&Client, Option<&Passenger>))| {
-        client.mood() != Mood::Calm && before.get(*at) == Some(&Mood::Calm)
-    };
+    let is_calm = |client: &Client| client.mood() == Mood::Calm;
+    let now = clients.iter().filter(|it| is_calm(it.1)).map(|it| it.0).collect();
+    let before = std::mem::replace(&mut *calm, now);
     // All are read, or an old one would be heard later.
     let scares = scared.read().count() > 0;
     let bumps = touched.read().filter(|touch| touch.player).count() > 0;
-    let client = clients.iter().enumerate().find(complains).map(|(_, (_, who))| voice(who));
+    let client = clients
+        .iter()
+        .find(|(entity, client, _)| !is_calm(client) && before.contains(entity))
+        .map(|(_, _, who)| voice(who));
     *breath -= time.delta_secs();
     let shout = if scares { Some(Sound::ShoutFright) } else { client };
     let shout = shout.or(bumps.then_some(Sound::ShoutMan));
@@ -187,7 +190,7 @@ fn calls(
         *called = None;
         return;
     };
-    if seated.is_empty() && called.replace(who) != Some(who) {
+    if has_a_free_seat(seated.iter().count()) && called.replace(who) != Some(who) {
         heard.write(Heard::from(Sound::ShoutHey, place.translation));
     }
 }
