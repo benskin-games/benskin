@@ -19,32 +19,43 @@ fn each_speaker_finds_their_own_jokes() {
 }
 
 #[test]
-fn eighty_four_lines_in_each_language() {
-    assert_eq!(lines().count(), 84);
+fn a_hundred_and_twenty_six_lines_in_each_language() {
+    assert_eq!(lines().count(), 126);
 }
 
 #[test]
 fn each_stranger_speaks_at_each_moment_of_the_encounter() {
     let check = [Moment::Hail, Moment::Papers, Moment::Bargain, Moment::Fled];
-    let expected = [
-        (Speaker::Officer(Officer::Honest), check),
-        (Speaker::Officer(Officer::Corrupt), check),
-        (Speaker::Officer(Officer::Impostor), check),
+    let riders = [
+        Moment::TakesTheClient,
+        Moment::Undercuts,
+        Moment::Slanders,
+        Moment::QueueJumped,
+        Moment::GreetsColleague,
+        Moment::InsultsRival,
+        Moment::WarnsOfCheck,
+    ];
+    let expected: [(Speaker, &[Moment]); 7] = [
+        (Speaker::Officer(Officer::Honest), &check),
+        (Speaker::Officer(Officer::Corrupt), &check),
+        (Speaker::Officer(Officer::Impostor), &check),
         (
             Speaker::Bandit,
-            [Moment::Destination, Moment::Fare, Moment::SecondBike, Moment::Rerouted],
+            &[Moment::Destination, Moment::Fare, Moment::SecondBike, Moment::Rerouted],
         ),
-        (Speaker::Runaway, [Moment::LooksAround, Moment::Jumps, Moment::Chased, Moment::Caught]),
+        (Speaker::Runaway, &[Moment::LooksAround, Moment::Jumps, Moment::Chased, Moment::Caught]),
+        (Speaker::OtherRider, &riders),
         (
             Speaker::Owner,
-            [Moment::Trespasses, Moment::KnocksOver, Moment::LastWarning, Moment::WayClosed],
+            &[Moment::Trespasses, Moment::KnocksOver, Moment::LastWarning, Moment::WayClosed],
         ),
     ];
     for (stranger, (who, moments)) in STRANGERS.iter().zip(expected) {
         assert_eq!(stranger.who, who);
         let mut actual: Vec<Moment> = stranger.jokes.iter().map(|joke| joke.moment).collect();
-        // The player meets an owner more often, so an owner has two jokes for each moment.
-        assert_eq!(actual.len(), if who == Speaker::Owner { 8 } else { 4 });
+        // The player meets riders and owners more often, so they have two jokes for each moment.
+        let each = if matches!(who, Speaker::OtherRider | Speaker::Owner) { 2 } else { 1 };
+        assert_eq!(actual.len(), each * moments.len());
         actual.dedup();
         assert_eq!(actual, moments, "{who:?}");
     }

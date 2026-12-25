@@ -15,6 +15,7 @@ use crate::{
     hazard::{GOAT_SIZE, Goat, POTHOLE_SIZE, PUDDLE_SIZE, Pothole, Puddle},
     horn::Horn,
     on_foot::{self, OnFoot},
+    rivals::Respected,
 };
 
 /// Another bike or a car, as the street sees it.
@@ -91,7 +92,7 @@ pub(super) fn look_around(
 
 /// Lets the riders whose turn it is choose their line, their speed and their signals.
 pub(super) fn choose(
-    (time, bikes): (Res<Time>, Res<BikesNearby>),
+    (time, bikes, respected): (Res<Time>, Res<BikesNearby>, Res<Respected>),
     mut step: Local<u32>,
     mut riders: Query<Choosing, Without<Far>>,
     hazards: Hazards,
@@ -165,6 +166,8 @@ pub(super) fn choose(
             bikes: &others,
             client,
         };
+        let cuts_in = respected.cuts_in(rider.rider.temper());
+        rider.rider.cut_in(cuts_in);
         let seconds = std::mem::take(&mut rider.since_choice);
         rider.choice = rider.rider.choose(&sight, seconds);
     }
