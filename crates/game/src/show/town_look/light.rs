@@ -93,6 +93,8 @@ impl Look {
             ) => [400, 60],
             Self::Building(BuildingKind::MarketGate | BuildingKind::LeleMonument, _) => [320, 60],
             Self::Building(BuildingKind::OldWagon, _) => [260, 40],
+            // One street of trade shows many of them at once.
+            Self::Building(BuildingKind::Kitchen, _) => [160, 16],
             Self::Building(..) if self.is_small() => [220, 16],
             // The letters are the smallest parts, and a sign without them says nothing.
             Self::Object(ObjectKind::Sign(_)) => [340, 16],
