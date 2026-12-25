@@ -22,7 +22,6 @@ const FOOT: f32 = -0.4;
 
 /// One tree of each edition, as they look from one distance.
 pub(crate) struct Stand {
-    detail: Detail,
     trees: HashMap<(TreeKind, u8), Plant>,
 }
 
@@ -41,7 +40,7 @@ impl Stand {
             }
             ((kind, edition), plant)
         });
-        Self { detail, trees: trees.collect() }
+        Self { trees: trees.collect() }
     }
 }
 
@@ -100,6 +99,24 @@ impl Thicket {
             let tip = foot + Vec3::Y * high + over * high * if is_grass { 0.35 } else { 0.9 };
             let low = foot - Vec3::Y * 0.05;
             self.0.broad_twig((low, tip), aside * wider, [Vec3::Y; 2], paint, [0.45, 1.05], rng);
+        }
+    }
+
+    /// A young tree, higher than a rider. Many of them close the view into the deep forest.
+    pub(crate) fn sapling(&mut self, foot: Vec3, detail: Detail, rng: &mut Rng) {
+        let high = 2.6 + 2.8 * rng.f32();
+        let cell = [Cell::Small, Cell::Long, Cell::Small, Cell::Hand][rng.usize(0..4)];
+        let color = Vec3::new(0.62, 0.74, 0.56) * (0.75 + 0.35 * rng.f32());
+        let first = rng.f32() * TAU;
+        // The number of pictures comes last, so that the same tree stands there from any distance.
+        let (pictures, wide) = if detail == Detail::Far { (1u8, 1.5) } else { (3, 1.1) };
+        for picture in 0..pictures {
+            let turn = Vec2::from_angle(first + f32::from(picture) * TAU / 6.0);
+            let aside = Vec3::new(turn.x, 0.0, turn.y);
+            let over = Vec3::new(-turn.y, 0.0, turn.x) * (rng.f32() - 0.5) * 0.4 * high;
+            let ends = (foot - Vec3::Y * 0.1, foot + Vec3::Y * high + over);
+            let paint = Paint { cell, color };
+            self.0.broad_twig(ends, aside * wide, [Vec3::Y; 2], paint, [0.35, 1.0], rng);
         }
     }
 

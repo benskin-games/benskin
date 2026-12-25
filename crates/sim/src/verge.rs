@@ -4,6 +4,7 @@
 
 use crate::{
     map::{Area, Life, Lot, Map, Street, smooth},
+    region::RegionKind,
     relief::noise,
 };
 
@@ -22,6 +23,8 @@ const STREET_REACHES: (f32, f32) = (9.0, 26.0);
 const PATCHES: [(f32, f32); 2] = [(9.0, 0.7), (3.1, 0.3)];
 /// How often grass grows behind the houses, from 0 to 1.
 const YARDS: f32 = 0.6;
+/// The same in a forest: plants cover all of its ground.
+const FOREST: f32 = 1.0;
 /// From bare ground to the thickest grass, on the scale of the patches.
 const THICKENS_OVER: f32 = 0.45;
 
@@ -44,6 +47,8 @@ fn wildness(life: Life) -> f32 {
 #[derive(Debug, Clone, PartialEq)]
 pub struct Verge {
     seed: u32,
+    /// How often grass grows where no street is near.
+    wild: f32,
     streets: Vec<Street>,
     built: Vec<Lot>,
     visited: Vec<(f32, f32)>,
@@ -55,6 +60,7 @@ impl Verge {
     pub fn of(map: &Map) -> Self {
         Self {
             seed: map.seed,
+            wild: if map.region.kind() == RegionKind::Village { FOREST } else { YARDS },
             streets: map.streets.clone(),
             built: map.buildings().into_iter().map(|it| it.area).collect(),
             visited: map.counters().collect(),
@@ -68,6 +74,7 @@ impl Verge {
         let built = self.built.iter().copied();
         Self {
             seed: self.seed,
+            wild: self.wild,
             streets: streets
                 .filter(|street| {
                     street.area(STREET_REACHES.1).grown(STREET_REACHES.1).overlaps(area)
@@ -81,7 +88,7 @@ impl Verge {
     /// How thick the grass is, from 0 for bare ground to 1.
     #[must_use]
     pub fn grass(&self, x: f32, z: f32) -> f32 {
-        let (mut wild, mut free): (f32, f32) = (YARDS, 1.0);
+        let (mut wild, mut free): (f32, f32) = (self.wild, 1.0);
         for street in &self.streets {
             let place = street.locate(x, z);
             let away = place.across.abs().max(place.beyond);

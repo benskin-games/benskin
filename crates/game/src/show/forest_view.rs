@@ -59,6 +59,9 @@ fn apart(detail: Detail) -> f32 {
     }
 }
 
+/// From one place for a young tree to the next, in metres.
+const SAPLINGS: f32 = 3.2;
+
 /// Shows the forest.
 pub struct ForestViewPlugin;
 
@@ -206,6 +209,17 @@ fn grown(
         // In the shade, less grows.
         if rng.f32() < thick * (0.45 + 0.55 * light) {
             thicket.undergrowth(foot(x, z), (thick, light), detail, &mut rng);
+        }
+    }
+    let count = (SQUARE / SAPLINGS) as u16;
+    for place in 0..count * count {
+        let mut rng = fastrand::Rng::with_seed(seed ^ u64::from(place) << 48 ^ 0x5a91);
+        rng.u64(..);
+        let along = |step: u16, share: f32| (f32::from(step) + share) * SQUARE / f32::from(count);
+        let x = area.low.0 + along(place % count, rng.f32());
+        let z = area.low.1 + along(place / count, rng.f32());
+        if rng.f32() < part.undergrowth(x, z) * (1.0 - part.light(x, z)) {
+            thicket.sapling(foot(x, z), detail, &mut rng);
         }
     }
     thicket

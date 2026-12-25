@@ -207,7 +207,7 @@ impl Life {
             Self::NewHomes | Self::Estate => &[SmallTree, Bush, Palm, SmallTree],
             Self::Homes | Self::OldHomes => &[BananaPlant, SmallTree, LargeTree, Bush, Palm],
             Self::Hamlet => &[BananaPlant, Palm, BananaPlant, SmallTree, Bush],
-            Self::Forest => &[SmallTree, Bush, LargeTree, Bush, Palm, SmallTree, BananaPlant],
+            Self::Forest => &[Bush, BananaPlant, Bush, Palm],
             Self::Quiet | Self::OpenRoad => {
                 &[LargeTree, Bush, Palm, BananaPlant, SmallTree, Bush, LargeTree]
             }
