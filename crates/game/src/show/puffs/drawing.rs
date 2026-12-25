@@ -9,11 +9,8 @@ use bevy::{
     render::render_resource::{Extent3d, TextureDimension, TextureFormat},
 };
 
-use super::{
-    pool::{Puff, Puffs},
-    wave::Wave,
-};
-use crate::{ground::Shape, mirror::Eye, sky::StreetLight};
+use super::pool::{Puff, Puffs};
+use crate::{mirror::Eye, sky::StreetLight};
 
 /// Width and height of the picture of one puff, in pixels.
 const PICTURE: u32 = 32;
@@ -61,31 +58,14 @@ fn picture() -> Image {
     Image::new(size, TextureDimension::D2, pixels.collect(), format, usage)
 }
 
-/// The waves over the ground, and a square that faces the camera for each puff.
-pub(super) fn mesh_of(
-    puffs: &[Puff],
-    waves: &[Wave],
-    height: impl Fn(Vec2) -> f32,
-    camera: &Transform,
-    light: Vec3,
-) -> Mesh {
+/// A square that faces the camera for each puff.
+pub(super) fn mesh_of(puffs: &[Puff], camera: &Transform, light: Vec3) -> Mesh {
     let (right, up) = (*camera.right(), *camera.up());
     let corners = puffs.len() * 4;
     let mut positions = Vec::with_capacity(corners);
     let mut colors = Vec::with_capacity(corners);
     let mut uvs = Vec::with_capacity(corners);
     let mut indices = Vec::with_capacity(puffs.len() * 6);
-    for wave in waves {
-        let first = positions.len() as u16;
-        let color = wave.color.to_linear().to_vec3() * light;
-        for (at, alpha) in wave.corners(&height) {
-            positions.push(at);
-            colors.push(color.extend(alpha).to_array());
-            // The middle of the picture, where it is full.
-            uvs.push([0.5, 0.5]);
-        }
-        indices.extend(Wave::triangles().map(|corner| first + corner));
-    }
     for puff in puffs {
         let half = puff.width_now() / 2.0;
         let color = puff.color.to_linear().to_vec3() * light;
@@ -113,25 +93,19 @@ pub(super) fn mesh_of(
 
 pub(super) fn draw(
     puffs: Res<Puffs>,
-    (light, shape): (Res<StreetLight>, Res<Shape>),
+    light: Res<StreetLight>,
     camera: Single<&Transform, Eye>,
     mut meshes: ResMut<Assets<Mesh>>,
     drawn: Single<(&Mesh3d, &mut Visibility), With<Drawn>>,
 ) {
     let (mesh, mut visibility) = drawn.into_inner();
-    if puffs.alive.is_empty() && puffs.waves.is_empty() {
+    if puffs.alive.is_empty() {
         visibility.set_if_neq(Visibility::Hidden);
         return;
     }
     visibility.set_if_neq(Visibility::Inherited);
     // Nothing lights them, so they take the light of the street from here.
-    let next = mesh_of(
-        &puffs.alive,
-        &puffs.waves,
-        |at| shape.0.height(at.x, at.y),
-        &camera,
-        light.level(),
-    );
+    let next = mesh_of(&puffs.alive, &camera, light.level());
     // The handle is ours, so the mesh is always there.
     let _ = meshes.insert(mesh.id(), next);
 }

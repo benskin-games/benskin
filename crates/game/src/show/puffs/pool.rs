@@ -9,7 +9,7 @@ use benskin_sim::{
 use bevy::prelude::*;
 use fastrand::Rng;
 
-use super::{PUFFS, wave::Wave};
+use super::PUFFS;
 use crate::{
     sky::SKY_WATER,
     view::{CHARCOAL, CREAM, SHEET_METAL},
@@ -35,17 +35,17 @@ pub(super) struct Puff {
     /// Metres per second.
     pub(super) velocity: Vec3,
     /// How much of the gravity pulls it down, from 0 to 1.
-    pub(super) weight: f32,
+    weight: f32,
     /// Seconds so far, and in all.
     pub(super) age: f32,
     pub(super) life: f32,
     /// Width when it appears and when it goes, in metres.
-    pub(super) width: (f32, f32),
+    width: (f32, f32),
     /// How long the streak of a flying drop is, in seconds of its flight. 0 for a round spot.
     pub(super) streak: f32,
     /// Its colour on a white day, and how well it shows at its best.
     pub(super) color: Color,
-    pub(super) alpha: f32,
+    alpha: f32,
 }
 
 impl Puff {
@@ -88,7 +88,6 @@ impl Due {
 #[derive(Resource)]
 pub(super) struct Puffs {
     pub(super) alive: Vec<Puff>,
-    pub(super) waves: Vec<Wave>,
     /// How many may live at once.
     pub(super) most: u16,
     pub(super) dice: Rng,
@@ -103,7 +102,6 @@ impl Default for Puffs {
     fn default() -> Self {
         Self {
             alive: Vec::new(),
-            waves: Vec::new(),
             most: PUFFS,
             dice: Rng::with_seed(72),
             splashes: Due::default(),
@@ -120,7 +118,6 @@ impl Puffs {
             puff.step(seconds);
         }
         self.alive.retain(|puff| puff.age < puff.life);
-        self.waves.retain_mut(|wave| wave.lasts(seconds));
     }
 
     /// Adds one, unless there are enough.

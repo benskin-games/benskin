@@ -41,8 +41,9 @@ A bump, a pothole, a bench and a goat do not knock the bike: they have their own
 
 ## The shock wave
 
-A hit that makes the bike fall sends a low ridge of dust over the ground, away from the hit, for 0.5 s. It runs 2.2 m
-after the softest fall and 5.5 m after a hit that takes 14 m/s. Wet ground gives a fainter one. It pushes nothing.
+A hit that makes the bike fall sends a ball of pressed air out from it, at 18 m/s for 0.4 s. The air has no colour.
+It only bends the street behind the edge of the ball for a moment: by 10 cm after the softest fall, and by 22 cm
+after a hit that takes 14 m/s. The signs for the thumbs stay straight. It pushes nothing.
 
 ## After a fall
 
@@ -67,8 +68,8 @@ He is never hurt. During this time nobody gets on the bike, and the driver canno
 | `bike_motion/hit.rs` | Shows the crushed front, the back that goes up, and the fall |
 | `show/thrown.rs` | Shows those who are thrown off, on their way |
 | `show/riders_fall.rs` | Lays down the bike of another rider |
+| `show/air_wave.rs`, `air_wave.wesl` | Bends the picture for the shock wave |
 | `show/rocks.rs` | Rocks cars and trees |
 | `wares.rs` | Says how heavy each part of a stall is |
 | `show/tumble.rs` | Bends the bones of whoever falls |
-| `show/puffs/wave.rs` | Shows the shock wave |
 | `show/view/jolt.rs` | Shakes the camera |
