@@ -3,7 +3,7 @@
 //! Lengths are in metres. The same seed always gives the same grass.
 
 use crate::{
-    map::{Area, KIOSK, Life, Lot, Map, Street, WORKSHOP, smooth},
+    map::{Area, Life, Lot, Map, Street, smooth},
     relief::noise,
 };
 
@@ -55,7 +55,7 @@ impl Verge {
             seed: map.seed,
             streets: map.streets.clone(),
             built: map.buildings().into_iter().map(|it| it.area).collect(),
-            visited: vec![KIOSK, WORKSHOP],
+            visited: map.counters().collect(),
         }
     }
 
