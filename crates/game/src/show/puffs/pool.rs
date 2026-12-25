@@ -287,9 +287,11 @@ pub(super) fn thrown_at(speed: f32) -> f32 {
     ((speed - SLOWEST) / (FASTEST - SLOWEST)).clamp(0.0, 1.0)
 }
 
-/// How much the bike smokes, from 0 to 1. One broken part does not make it smoke.
+/// How much the bike smokes, from 0 to 1. A tired engine always smokes. Of the other parts, one
+/// alone does not make it smoke.
 pub(super) fn smoke_of(broken: Broken) -> f32 {
-    broken.parts().skip(1).count() as f32 / (Part::ALL.len() - 1) as f32
+    let engine: f32 = if broken.has(Part::Engine) { 0.5 } else { 0.0 };
+    engine.max(broken.parts().skip(1).count() as f32 / (Part::ALL.len() - 1) as f32)
 }
 
 /// How well the dust behind a wheel shows on this ground: wet earth and asphalt have little.

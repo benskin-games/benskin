@@ -56,7 +56,8 @@ fn anger(commands: &mut Commands, stall: Entity, sellers: &Sellers, models: &Cal
     let hers = |work: &AtWork| work.post.who == Worker::StallOwner && work.workplace == stall;
     for (_, children) in sellers.iter().filter(|(work, _)| hers(work)) {
         for model in children.iter().filter(|&child| models.contains(child)) {
-            commands.entity(model).insert((Angry(SHOUTS_FOR), Standing(ANGER)));
+            // After a jump across the town, she goes away together with her stall.
+            commands.entity(model).try_insert((Angry(SHOUTS_FOR), Standing(ANGER)));
         }
     }
 }

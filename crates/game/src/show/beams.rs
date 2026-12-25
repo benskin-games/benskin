@@ -105,7 +105,7 @@ impl Beam {
 /// Whiter than the glass: the red earth would turn a yellow light into a bright orange.
 fn color(hue: Hue) -> LinearRgba {
     match hue {
-        Hue::Warm => STREET_LAMP.mix(&Color::WHITE, 0.75).to_linear(),
+        Hue::Warm | Hue::Glass => STREET_LAMP.mix(&Color::WHITE, 0.75).to_linear(),
         Hue::Fire => LinearRgba::rgb(1.0, 0.4, 0.12),
         Hue::Red => LinearRgba::rgb(1.0, 0.06, 0.03),
     }

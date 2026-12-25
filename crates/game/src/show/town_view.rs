@@ -22,7 +22,7 @@ use crate::{
     purse::{self, Kiosk},
     quality::{self, QualityChoice},
     sky::{self, StreetLight},
-    town::{Built, Edition, Parked, Placed},
+    town::{Beside, Built, Edition, Parked, Placed},
     town_detail::{Better, Grade, improve},
     town_look::{Look, Reach},
 };
@@ -102,7 +102,7 @@ fn name_the_looks(
     mut commands: Commands,
     buildings: Query<(Entity, &Built, &Edition), New<Built>>,
     objects: Query<(Entity, &Placed, &Transform), New<Placed>>,
-    (parked, cars): (NewOf<Parked>, NewOf<Car>),
+    (parked, cars, kept): (NewOf<Parked>, NewOf<Car>, NewOf<Beside>),
     lamps: Query<Entity, New<StreetLamp>>,
     kiosks: Query<Entity, New<Kiosk>>,
     workshops: Query<Entity, New<Workshop>>,
@@ -114,6 +114,7 @@ fn name_the_looks(
         )
         .chain(parked.iter().map(|(it, kind)| (it, Look::Vehicle(kind.0))))
         .chain(cars.iter().map(|(it, car)| (it, Look::Vehicle(car.kind()))))
+        .chain(kept.iter().map(|(it, kind)| (it, Look::Beside(kind.0))))
         .chain(lamps.iter().map(|it| (it, Look::Lamp)))
         .chain(kiosks.iter().map(|it| (it, Look::Kiosk)))
         .chain(workshops.iter().map(|it| (it, Look::Workshop)));

@@ -57,7 +57,7 @@ pub(crate) struct StreetLight {
 }
 
 impl StreetLight {
-    fn of(light: &Daylight, air: &Air) -> Self {
+    pub(super) fn of(light: &Daylight, air: &Air) -> Self {
         let clear = air.without_the_storm();
         let sun = light.sun * (light.sunlight * air.through(light));
         let glow = light.glow * (light.skylight * air.sky_light);

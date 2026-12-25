@@ -17,6 +17,7 @@ impl Look {
             self,
             Self::Building(BuildingKind::Display, _)
                 | Self::Lamp
+                | Self::Beside(_)
                 | Self::Object(
                     ObjectKind::BrokenLamp
                         | ObjectKind::WashingLine
@@ -36,6 +37,7 @@ impl Look {
         match self {
             // No light level shows it.
             Self::Tree(_) => [600, 160],
+            Self::Beside(_) => [400, 16],
             // Without most of its leaves, a palm is a post.
             Self::Object(ObjectKind::Palm) => [320, 100],
             Self::Object(ObjectKind::BananaPlant) => [284, 84],
@@ -113,6 +115,17 @@ impl Look {
                 Level::Medium => Reach { whole: 12.0, middle: 110.0 },
                 Level::Strong => Reach { whole: 20.0, middle: 250.0 },
                 Level::Full => Reach { whole: 30.0, middle: 500.0 },
+            };
+        }
+        if matches!(self, Self::Beside(_)) {
+            // Several models stand together, and the light levels leave them out. Each shows in two
+            // looks only, so it goes away after the second one.
+            return match level {
+                Level::Least => Reach { whole: 4.0, middle: 25.0 },
+                Level::Light => Reach { whole: 5.0, middle: 35.0 },
+                Level::Medium => Reach { whole: 20.0, middle: 70.0 },
+                Level::Strong => Reach { whole: 40.0, middle: 90.0 },
+                Level::Full => Reach { whole: 80.0, middle: 100.0 },
             };
         }
         let is_tall = matches!(self, Self::Building(BuildingKind::TwoStorey, _));

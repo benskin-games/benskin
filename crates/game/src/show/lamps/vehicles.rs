@@ -2,7 +2,7 @@
 
 use std::f32::consts::PI;
 
-use benskin_sim::parts::Broken;
+use benskin_sim::parts::{Broken, Part};
 use bevy::{camera::primitives::MeshAabb, prelude::*};
 
 use super::{beam, shine};
@@ -42,6 +42,8 @@ const HEADLAMP_RANGE: f32 = 60.0;
 /// Half its whole angle, in degrees. It fades all the way from its middle.
 const HEADLAMP_ANGLE: f32 = 50.0;
 const HEADLAMP_GLOW: Glow = Glow { radius: 0.9, strength: 0.0, is_beam: true, hue: Hue::Warm };
+/// The glass itself, inside that soft light.
+const LIT_GLASS: Glow = Glow { radius: 0.32, strength: 0.0, is_beam: true, hue: Hue::Glass };
 /// The red lamp behind the player's bike, seen from the ground under its middle.
 const PLAYER_TAIL: Vec3 = Vec3::new(0.0, 0.7, 0.99);
 /// How bright that lamp is, and while the driver brakes.
@@ -80,6 +82,10 @@ pub struct Headlamp;
 #[derive(Component)]
 pub(super) struct HeadlampGlass;
 
+/// What makes that glass shine.
+#[derive(Component)]
+pub(super) struct LitGlass;
+
 pub(super) fn give_the_bike_a_headlamp(
     mut commands: Commands,
     bikes: Query<Entity, Added<BikeLook>>,
@@ -88,7 +94,8 @@ pub(super) fn give_the_bike_a_headlamp(
         commands.entity(bike).with_children(|bike| {
             let glass = Transform::from_translation(HEADLAMP_GLASS);
             bike.spawn((HeadlampGlass, HEADLAMP_GLOW, HEADLAMP_BEAM, glass, Visibility::default()))
-                .with_child((Name::new("Headlamp"), Headlamp, headlamp(), Visibility::Hidden));
+                .with_child((Name::new("Headlamp"), Headlamp, headlamp(), Visibility::Hidden))
+                .with_child((LitGlass, LIT_GLASS, Transform::default(), Visibility::default()));
             let tail = (Glow { radius: 0.5, ..TAIL_GLOW }, TAIL_BEAM);
             bike.spawn((PlayerTail, tail, facing_back(PLAYER_TAIL), Visibility::default()));
         });
@@ -96,6 +103,7 @@ pub(super) fn give_the_bike_a_headlamp(
 }
 
 type AtTheFront = (With<HeadlampGlass>, Without<PlayerTail>);
+type Shining = (Or<(With<HeadlampGlass>, With<LitGlass>)>, Without<PlayerTail>);
 
 /// Once the model is there, its own lamps hold the light: the headlamp turns with the handlebar, and
 /// hangs when it is broken. A model without such a part keeps the usual place.
@@ -200,9 +208,10 @@ pub(super) fn light_the_headlamp(
     controls: Option<Res<Controls>>,
     bike: Option<Single<(&Damage, &HeadlampSwitch), With<Bike>>>,
     mut headlamps: Query<(&mut SpotLight, &mut Visibility), With<Headlamp>>,
-    mut glasses: Query<&mut Glow, AtTheFront>,
+    mut glasses: Query<&mut Glow, Shining>,
     mut tails: Query<&mut Glow, With<PlayerTail>>,
 ) {
+    let has_tail = bike.as_ref().is_none_or(|bike| !bike.0.0.has(Part::TailLamp));
     let (power, is_on) = bike.map_or((1.0, false), |bike| (power(bike.0.0), bike.1.0));
     let is_on = f32::from(u8::from(is_on));
     for mut glow in &mut glasses {
@@ -210,7 +219,11 @@ pub(super) fn light_the_headlamp(
     }
     let brakes = controls.is_some_and(|controls| controls.throttle < 0.0);
     for mut glow in &mut tails {
-        glow.strength = if brakes { TAIL_SHINES.1 } else { is_on * TAIL_SHINES.0 };
+        glow.strength = match (has_tail, brakes) {
+            (false, _) => 0.0,
+            (true, true) => TAIL_SHINES.1,
+            (true, false) => is_on * TAIL_SHINES.0,
+        };
     }
     for (mut lamp, mut visibility) in &mut headlamps {
         let share = is_on * power * beam(light.lamps);

@@ -1,11 +1,24 @@
-use benskin_sim::quality::Level;
+use benskin_sim::{
+    parts::{Broken, Part},
+    quality::Level,
+};
+
+use bevy::ecs::system::RunSystemOnce;
 
 use super::{
-    vehicles::{HeadlampGlass, give_the_bike_a_headlamp, mount_the_lamps},
+    vehicles::{
+        HeadlampGlass, LitGlass, PlayerTail, give_the_bike_a_headlamp, light_the_headlamp,
+        mount_the_lamps,
+    },
     *,
 };
 use crate::{
+    bike::Bike,
     bike_view::{BikeLook, HasParts},
+    daylight::Daylight,
+    headlamp::HeadlampSwitch,
+    parts::Damage,
+    sky::Air,
     street, town,
 };
 
@@ -135,4 +148,33 @@ fn the_headlamp_shines_from_the_glass_of_the_model() {
 fn a_model_without_a_headlamp_keeps_the_usual_place() {
     let (at, _) = mounted("something", Quat::IDENTITY);
     assert!(at.distance(HEADLAMP_GLASS) < 1e-3, "{at}");
+}
+
+/// How bright the glass of the headlamp and the lamp behind are.
+fn lit(is_on: bool, broken: Broken) -> (f32, f32) {
+    let mut world = World::new();
+    world.insert_resource(StreetLight::of(&Daylight::at(21.0), &Air::dry()));
+    world.spawn((Bike, Damage(broken), HeadlampSwitch(is_on)));
+    world.spawn(BikeLook);
+    world.run_system_once(give_the_bike_a_headlamp).unwrap();
+    world.run_system_once(light_the_headlamp).unwrap();
+    let glass = world.query_filtered::<&Glow, With<LitGlass>>().single(&world).unwrap().strength;
+    let tail = world.query_filtered::<&Glow, With<PlayerTail>>().single(&world).unwrap().strength;
+    (glass, tail)
+}
+
+#[test]
+fn the_glass_of_the_headlamp_shines_while_it_is_on() {
+    let whole = Broken::default();
+    let broken = whole.with(Part::Headlamp);
+    assert_eq!(lit(false, whole).0, 0.0);
+    assert_eq!(lit(true, whole).0, 1.0);
+    assert!((0.0..1.0).contains(&lit(true, broken).0), "a broken lamp is weaker");
+}
+
+#[test]
+fn a_broken_tail_lamp_stays_dark() {
+    let whole = Broken::default();
+    assert!(lit(true, whole).1 > 0.0);
+    assert_eq!(lit(true, whole.with(Part::TailLamp)).1, 0.0);
 }

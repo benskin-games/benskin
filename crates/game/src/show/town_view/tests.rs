@@ -1,5 +1,6 @@
 use std::{
     collections::{HashMap, HashSet},
+    sync::LazyLock,
     time::{Duration, Instant},
 };
 
@@ -26,7 +27,10 @@ const MOST_TRIANGLES: usize = 14_000;
 /// The most meshes of the town at once: each one is a draw call.
 const MOST_MESHES: usize = 40;
 
-/// The meshes of every look, from the real models.
+/// The meshes of every look, from the real models. They load once for all tests: twice at the same
+/// time took over a minute on a busy machine.
+static MADE: LazyLock<Made> = LazyLock::new(made);
+
 fn made() -> Made {
     let mut app = App::new();
     let no_graphics = WgpuSettings { backends: None, ..default() };
@@ -77,7 +81,7 @@ fn bounds(mesh: &Mesh) -> (Vec3, Vec3) {
 
 #[test]
 fn every_model_fits_its_ground_and_the_town_fits_the_lowest_tier() {
-    let Made { looks, far, .. } = made();
+    let Made { looks, far, .. } = &*MADE;
     let far: Vec<_> = far
         .iter()
         .map(|(region, mesh)| {
@@ -181,9 +185,9 @@ fn every_model_fits_its_ground_and_the_town_fits_the_lowest_tier() {
 
 #[test]
 fn the_light_through_a_round_parasol_is_round_too() {
-    let Made { cloth, .. } = made();
+    let Made { cloth, .. } = &*MADE;
     assert!(!cloth.is_empty());
-    for (look, [plain, round]) in &cloth {
+    for (look, [plain, round]) in cloth {
         assert!(triangles(round) > triangles(plain), "{look:?}");
     }
 }
