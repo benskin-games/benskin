@@ -61,7 +61,7 @@ impl Plants {
             if !ground.iter().any(|it| it.contains(x, z)) {
                 continue;
             }
-            if !solid.has_room(x, z) {
+            if !solid.has_room(x, z) || verge.is_mown(x, z) {
                 continue;
             }
             let thick = verge.grass(x, z);

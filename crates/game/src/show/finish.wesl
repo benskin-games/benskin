@@ -37,6 +37,7 @@ const BRICKS: i32 = 8;
 const TILES: i32 = 9;
 const BOARDS: i32 = 10;
 const GLASS: i32 = 11;
+const STEEL: i32 = 12;
 
 // From one rib of a sheet to the next, in metres.
 const RIB: f32 = 0.16;
@@ -83,6 +84,10 @@ struct Place {
 // One photo: how light it is, around 1, its height from 0 to 1, and how much it falls to the right
 // and up.
 fn photo(layer: i32, wide: f32, it: Place) -> vec4<f32> {
+    // Until the photos are there, the surface is smooth.
+    if textureDimensions(photos).x < 2u {
+        return vec4(1.0, 0.5, 0.0, 0.0);
+    }
     let turn = vec2(1.0, -1.0) / wide;
     let texel = textureSampleGrad(photos, photo_sampler, it.at * turn, layer, it.right * turn, it.down * turn);
     let leans = (texel.ba - 0.5) * 2.0;
@@ -260,6 +265,29 @@ fn sheet(place: Place, color: vec3<f32>) -> Surface {
     return it;
 }
 
+// Zinc has pale and dark flakes. Rain and dust dull it, and rust starts at the foot. `up` is the
+// height above the ground, in metres.
+fn steel(at: vec3<f32>, up: f32, color: vec3<f32>, pixel: f32) -> Surface {
+    // Through the air, for the sides of a pole have no common place on their surface.
+    let through = at.xz + at.y * vec2(0.83, 0.57);
+    let flakes = noise(through * 55.0) - 0.5;
+    let runs = noise(vec2(dot(at.xz, vec2(23.0, 31.0)), at.y * 0.8)) - 0.5;
+    let foot = 1.0 - smoothstep(0.1, 1.1, up);
+    // Longer than wide, for the water carries it down.
+    let around = dot(at.xz, vec2(17.0, 21.0));
+    let old = noise(vec2(around, at.y * 5.0)) * 0.6 + noise(vec2(around * 3.1, at.y * 11.0)) * 0.4;
+    let rust = smoothstep(0.74, 0.86, old + 0.20 * foot) * 0.7;
+    let dust = foot * (0.22 + 0.2 * noise(through * 9.0));
+    var it: Surface;
+    it.color = color * (1.0 + 0.16 * flakes * shows(55.0, pixel) + 0.20 * runs);
+    it.color = mix(it.color, DUST, dust);
+    it.color = mix(it.color, RUST, rust);
+    it.height = 0.0;
+    it.falls = vec2(0.0);
+    it.roughness = mix(0.42, 0.95, max(rust, dust));
+    return it;
+}
+
 // Glass shows the sky, or the street when it leans down. Its light is that of the hour, for the sun
 // and the lamps shine on this colour like on any other.
 fn glass(color: vec3<f32>, normal: vec3<f32>, to_eye: vec3<f32>) -> Surface {
@@ -313,6 +341,8 @@ fn fragment(in: VertexOutput, @builtin(front_facing) is_front: bool) -> Fragment
         it = bricks(place, plain);
     } else if kind == TILES {
         it = tiles(place, plain);
+    } else if kind == STEEL {
+        it = steel(in.world_position.xyz, at.y, plain, place.pixel);
     } else if kind == GLASS {
         it = glass(plain, pbr_input.N, pbr_input.V);
     } else if kind == LEAVES {
@@ -346,5 +376,7 @@ fn fragment(in: VertexOutput, @builtin(front_facing) is_front: bool) -> Fragment
     var out: FragmentOutput;
     out.color = apply_pbr_lighting(pbr_input);
     out.color = main_pass_post_lighting_processing(pbr_input, out.color);
+    // Until here, the opacity said what the triangle is made of.
+    out.color.a = 1.0;
     return out;
 }

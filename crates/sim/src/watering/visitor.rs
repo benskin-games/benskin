@@ -8,6 +8,7 @@ use crate::{
         Place,
         plane::{distance, dot, length, minus, plus, right_of, times, unit},
     },
+    noise::Reaction,
     slip,
 };
 
@@ -138,6 +139,20 @@ impl Visitor {
     /// Tells it how much of the dry grip is left. With less, it goes more slowly.
     pub fn goes_on(&mut self, grip: f32) {
         self.footing = slip::on_foot(grip);
+    }
+
+    /// It heard a noise. One at the water stands up and leaves, and one on its way runs from the
+    /// loudest noises.
+    pub fn hears(&mut self, reaction: Reaction) {
+        if reaction < Reaction::Starts {
+            return;
+        }
+        self.phase = match self.phase {
+            Phase::Plays(_) => Phase::Startles(STANDS_UP),
+            Phase::Drinks(_) => Phase::Startles(HEAD / 2.0),
+            Phase::Comes | Phase::Leaves if reaction == Reaction::Flees => Phase::Flees,
+            other => other,
+        };
     }
 
     /// Puts it at the water at once when it could be there, or else beside the road. Only for an

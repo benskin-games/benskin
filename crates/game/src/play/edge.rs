@@ -3,7 +3,10 @@
 use avian3d::prelude::*;
 use bevy::prelude::*;
 
-use crate::ground::Town;
+use crate::{
+    ground::Town,
+    travel::{MapStage, OnEachMap},
+};
 
 /// How far the bank reaches over the ground, in metres. As much hangs over the void.
 pub const REACH: f32 = 1.0;
@@ -21,7 +24,7 @@ pub struct EdgePlugin;
 
 impl Plugin for EdgePlugin {
     fn build(&self, app: &mut App) {
-        app.add_systems(Startup, spawn.in_set(crate::Builds::Edge));
+        app.on_each_map(MapStage::Now, || spawn.in_set(crate::Builds::Edge));
     }
 }
 
