@@ -65,7 +65,7 @@ impl Life {
     pub(super) fn goods(self) -> f32 {
         match self {
             Self::Trade => 0.6,
-            Self::Crafts => 0.3,
+            Self::Crafts => 0.1,
             _ => 0.0,
         }
     }

@@ -130,7 +130,7 @@ same picture. The small ones have 900 triangles in that copy, and the large ones
 | Level | Whole small building | Its light copy | Whole mosque or gate | Its light copy |
 |---|---|---|---|---|
 | Least | never | up to 28 m | never | up to 80 m |
-| Light | never | up to 38 m | never | up to 95 m |
+| Light | never | up to 32 m | never | up to 95 m |
 | Medium | up to 22 m | up to 110 m | up to 45 m | up to 220 m |
 | Strong | up to 50 m | up to 250 m | up to 90 m | up to 440 m |
 | Full | up to 90 m | up to 500 m | up to 160 m | up to 880 m |

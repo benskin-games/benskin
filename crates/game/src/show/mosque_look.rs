@@ -50,7 +50,7 @@ pub(crate) fn reach(kind: BuildingKind, level: Level) -> Option<Reach> {
         (Level::Strong, true) => Reach { whole: 90.0, middle: 440.0 },
         (Level::Full, true) => Reach { whole: 160.0, middle: 880.0 },
         (Level::Least, false) => Reach { whole: 0.1, middle: 28.0 },
-        (Level::Light, false) => Reach { whole: 0.2, middle: 38.0 },
+        (Level::Light, false) => Reach { whole: 0.2, middle: 32.0 },
         (Level::Medium, false) => Reach { whole: 22.0, middle: 110.0 },
         (Level::Strong, false) => Reach { whole: 50.0, middle: 250.0 },
         (Level::Full, false) => Reach { whole: 90.0, middle: 500.0 },
