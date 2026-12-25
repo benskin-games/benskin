@@ -297,7 +297,7 @@ pub(super) fn dust_of(surface: Surface, wetness: f32, sun: f32) -> f32 {
     let loose = match surface {
         Surface::Dust => 1.0,
         Surface::RedEarth => 0.8,
-        Surface::Asphalt => 0.25,
+        Surface::Asphalt | Surface::Paving => 0.25,
         Surface::WetEarth => 0.0,
     };
     let dry = (1.0 - wetness / DUSTY_UNTIL).max(0.0);

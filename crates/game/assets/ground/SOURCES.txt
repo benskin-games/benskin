@@ -1,0 +1,7 @@
+# Photos of real ground, one under the other in each file. docs/reference/roads.md names them.
+# They come from https://github.com/benskin-games/benskin-assets, folder grounds/: its
+# scripts/pack_grounds.py makes both files from free photos.
+#
+# file             commit of benskin-assets                  licence  SHA-256
+ground-1024.png    c2fa3ee2672157266f38c12dd89bad20ebbf08ff  CC0-1.0  d382c1c940898e9157591f925528a6c436f99414b7edf59ad6b727f877f5b90b
+ground-512.png     c2fa3ee2672157266f38c12dd89bad20ebbf08ff  CC0-1.0  e723bf78b1dc31082f90168bd3c50f74643390649ad0b68d0ea629e42044fc5d

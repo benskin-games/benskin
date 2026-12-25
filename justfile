@@ -100,6 +100,7 @@ originals assets="../benskin-assets":
 # Build the browser version in target/web, with the textures of `just textures` when there are some
 web: font
     trunk build --release
+    rm -f target/web/assets/ground/ground-1024.png
     node scripts/add-textures.mjs target/textures target/web/assets/textures bc7 etc2
 
 # Report the browser build size and fail over its limits for the first load and in all
