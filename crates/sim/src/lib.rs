@@ -25,6 +25,7 @@ pub mod onlookers;
 pub mod pair;
 pub mod parts;
 pub mod passenger;
+pub mod power;
 pub mod quality;
 pub mod relief;
 pub mod riding;

@@ -1,23 +1,21 @@
 //! The soft light around a lamp that shines towards the player: a bright middle that fades slowly,
-//! as the eye sees it at night.
+//! as the eye sees it at night. Close by, a lamp is no point: all of its glass shines, and the glow is
+//! only the halo around it.
 //!
 //! The processor writes every glow into one mesh, so all of them cost one draw call, and no
 //! platform has to draw the whole picture again to blur it.
 
 use bevy::{
-    asset::RenderAssetUsages,
-    camera::visibility::NoFrustumCulling,
-    light::NotShadowCaster,
-    mesh::{Indices, PrimitiveTopology},
-    prelude::*,
-    render::render_resource::{Extent3d, TextureDimension, TextureFormat},
+    camera::visibility::NoFrustumCulling, light::NotShadowCaster, prelude::*,
     transform::TransformSystems,
 };
 
 use crate::{daylight::STREET_LAMP, mirror::Eye};
 
-/// Width and height of the picture of a glow, in pixels.
-const PICTURE: u32 = 64;
+mod shapes;
+
+use shapes::{Picture, Shapes};
+
 /// Farther than this, nobody sees a glow, in metres. It fades out over the last quarter.
 const SEEN: f32 = 260.0;
 /// A glow looks twice as wide as it is from this far, in metres: a lamp far away still shines.
@@ -27,6 +25,13 @@ const WIDER_FROM: f32 = 70.0;
 const BEFORE_THE_GLASS: f32 = 0.12;
 /// Fainter than this, a glow is not drawn.
 const TOO_FAINT: f32 = 0.01;
+/// Up to the first distance the glass of a lamp shows as a surface, and from the second one on as a
+/// point, in metres. In between, one fades into the other.
+const A_SURFACE: (f32, f32) = (18.0, 60.0);
+/// The light lies this far before the glass, in metres, so that it covers it.
+const ON_THE_GLASS: f32 = 0.01;
+/// How far a lamp may turn away, as a cosine, before its glass begins to darken.
+const TURNED_AWAY: f32 = 0.35;
 
 /// Something that shines towards the player. Its place is the middle of the glass.
 #[derive(Component, Debug, Clone, Copy)]
@@ -38,6 +43,29 @@ pub(crate) struct Glow {
     /// Whether it only shines ahead, towards its own `-z`, like the lamp of a bike.
     pub(crate) is_beam: bool,
     pub(crate) hue: Hue,
+    pub(crate) surface: Surface,
+}
+
+/// What shines in the middle of a glow.
+#[derive(Debug, Clone, Copy, PartialEq)]
+pub(crate) enum Surface {
+    /// Something so small that it looks like a point: a bulb, a flame.
+    Point,
+    /// A mesh that shines by itself. Close by, the glow is only its halo.
+    Itself,
+    /// A glass that looks towards the `-z` of its lamp.
+    Glass(Glass),
+}
+
+/// The shape of a glass, in metres.
+#[derive(Debug, Clone, Copy, PartialEq)]
+pub(crate) struct Glass {
+    /// Half its width and half its height.
+    pub(crate) half: Vec2,
+    /// How far its edge lies behind its middle.
+    pub(crate) bulge: f32,
+    /// Whether it has corners, like most tail lamps. Without them it is round.
+    pub(crate) has_corners: bool,
 }
 
 /// The colour of a glow.
@@ -47,6 +75,8 @@ pub(crate) enum Hue {
     Warm,
     /// The lamp behind a vehicle.
     Red,
+    /// Coals and burning wood.
+    Fire,
 }
 
 impl Hue {
@@ -54,7 +84,13 @@ impl Hue {
         match self {
             Self::Warm => STREET_LAMP.mix(&Color::WHITE, 0.25).to_linear(),
             Self::Red => LinearRgba::rgb(1.0, 0.05, 0.03),
+            Self::Fire => LinearRgba::rgb(1.0, 0.24, 0.04),
         }
+    }
+
+    /// The colour of a lit glass: so bright that a white one has no colour left.
+    fn of_a_glass(self) -> LinearRgba {
+        self.color() * if self == Self::Red { 1.6 } else { 4.0 }
     }
 }
 
@@ -81,7 +117,7 @@ fn prepare(
 ) {
     let material = StandardMaterial {
         // A test has nothing to draw with.
-        base_color_texture: images.as_mut().map(|images| images.add(picture())),
+        base_color_texture: images.as_mut().map(|images| images.add(shapes::pictures())),
         alpha_mode: AlphaMode::Add,
         unlit: true,
         cull_mode: None,
@@ -99,35 +135,16 @@ fn prepare(
     ));
 }
 
-/// How bright a glow is on the way from its middle, at 0, to its edge, at 1.
-fn brightness(away: f32) -> f32 {
-    let edge = (1.0 - away * away).max(0.0).powi(2);
-    // The glass, the light close around it, and the wide haze.
-    let sum =
-        (-(away / 0.07).powi(2)).exp() + 0.42 * (-away / 0.13).exp() + 0.2 * (-away / 0.4).exp();
-    edge * sum.min(1.0)
-}
-
-fn picture() -> Image {
-    let middle = (PICTURE as f32 - 1.0) / 2.0;
-    let pixels = (0..PICTURE * PICTURE).flat_map(|pixel| {
-        let at = Vec2::new((pixel % PICTURE) as f32, (pixel / PICTURE) as f32);
-        let away = at.distance(Vec2::splat(middle)) / middle;
-        [255, 255, 255, (brightness(away) * 255.0).round() as u8]
-    });
-    let size = Extent3d { width: PICTURE, height: PICTURE, depth_or_array_layers: 1 };
-    let format = TextureFormat::Rgba8UnormSrgb;
-    let usage = RenderAssetUsages::RENDER_WORLD;
-    Image::new(size, TextureDimension::D2, pixels.collect(), format, usage)
-}
-
-/// A square that faces the camera: its middle, half its width and how bright it is.
+/// How the camera sees a glow.
 #[derive(Debug, Clone, Copy, PartialEq)]
 struct Spot {
+    /// The middle of the square that faces the camera, and half its width.
     at: Vec3,
     half: f32,
-    strength: f32,
-    hue: Hue,
+    /// How bright the point of light, the halo without a middle, and the glass are.
+    point: f32,
+    halo: f32,
+    glass: f32,
 }
 
 /// How this camera sees a glow, or nothing when it does not.
@@ -141,39 +158,46 @@ fn seen(glow: &Glow, place: &GlobalTransform, camera: &Transform) -> Option<Spot
     let ahead = place.forward().dot(to_camera / away).max(0.0);
     let turned = if glow.is_beam { ahead * ahead } else { 1.0 };
     let fades = ((SEEN - away) / (SEEN / 4.0)).min(1.0);
-    let strength = glow.strength * turned * fades;
-    if strength < TOO_FAINT {
+    let strength = glow.strength * fades;
+    let near = match glow.surface {
+        Surface::Point => 0.0,
+        _ => 1.0 - smoothstep(A_SURFACE.0, A_SURFACE.1, away),
+    };
+    let glass = match glow.surface {
+        Surface::Glass(_) => strength * near * smoothstep(0.0, TURNED_AWAY, ahead),
+        _ => 0.0,
+    };
+    if strength * turned < TOO_FAINT && glass < TOO_FAINT {
         return None;
     }
     let half = glow.radius * (1.0 + away / WIDER_FROM);
     let forward = BEFORE_THE_GLASS.min(away / 2.0);
     let at = place.translation() + to_camera / away * forward;
-    Some(Spot { at, half, strength, hue: glow.hue })
+    let (point, halo) = (strength * turned * (1.0 - near), strength * turned * near);
+    Some(Spot { at, half, point, halo, glass })
 }
 
-fn mesh_of(spots: &[Spot], camera: &Transform) -> Mesh {
-    let (right, up) = (*camera.right(), *camera.up());
-    let corners = spots.len() * 4;
-    let mut positions = Vec::with_capacity(corners);
-    let mut colors = Vec::with_capacity(corners);
-    let mut uvs = Vec::with_capacity(corners);
-    let mut indices = Vec::with_capacity(spots.len() * 6);
-    for spot in spots {
-        let color = spot.hue.color();
-        let first = positions.len() as u32;
-        for (x, y) in [(-1.0, -1.0), (1.0, -1.0), (1.0, 1.0), (-1.0, 1.0)] {
-            positions.push(spot.at + (right * x + up * y) * spot.half);
-            colors.push(color.with_alpha(spot.strength).to_f32_array());
-            uvs.push([(x + 1.0) / 2.0, (1.0 - y) / 2.0]);
+fn smoothstep(from: f32, to: f32, value: f32) -> f32 {
+    let share = ((value - from) / (to - from)).clamp(0.0, 1.0);
+    share * share * (3.0 - 2.0 * share)
+}
+
+fn add(shapes: &mut Shapes, glow: &Glow, place: &GlobalTransform, camera: &Transform) {
+    let Some(spot) = seen(glow, place, camera) else { return };
+    let color = glow.hue.color();
+    for (strength, picture) in [(spot.point, Picture::Point), (spot.halo, Picture::Halo)] {
+        if strength >= TOO_FAINT {
+            let look = (color.with_alpha(strength), picture);
+            shapes.square(spot.at, spot.half, camera, look);
         }
-        indices.extend([0, 1, 2, 0, 2, 3].map(|corner| first + corner));
     }
-    Mesh::new(PrimitiveTopology::TriangleList, RenderAssetUsages::RENDER_WORLD)
-        .with_inserted_attribute(Mesh::ATTRIBUTE_NORMAL, vec![Vec3::Y; positions.len()])
-        .with_inserted_attribute(Mesh::ATTRIBUTE_POSITION, positions)
-        .with_inserted_attribute(Mesh::ATTRIBUTE_COLOR, colors)
-        .with_inserted_attribute(Mesh::ATTRIBUTE_UV_0, uvs)
-        .with_inserted_indices(Indices::U32(indices))
+    if let Surface::Glass(glass) = glow.surface
+        && spot.glass >= TOO_FAINT
+    {
+        let mut lamp = place.compute_transform();
+        lamp.translation += lamp.forward() * ON_THE_GLASS;
+        shapes.glass(&lamp, glass, glow.hue.of_a_glass().with_alpha(spot.glass));
+    }
 }
 
 fn draw(
@@ -184,22 +208,28 @@ fn draw(
 ) {
     let (mesh, mut visibility) = drawn.into_inner();
     let shown = glows.iter().filter(|(.., visibility)| visibility.get());
-    let spots: Vec<Spot> =
-        shown.filter_map(|(glow, place, _)| seen(glow, place, &camera)).collect();
-    if spots.is_empty() {
+    let mut shapes = Shapes::default();
+    shown.for_each(|(glow, place, _)| add(&mut shapes, glow, place, &camera));
+    if shapes.is_empty() {
         visibility.set_if_neq(Visibility::Hidden);
         return;
     }
     visibility.set_if_neq(Visibility::Inherited);
     // The handle is ours, so the mesh is always there.
-    let _ = meshes.insert(mesh.id(), mesh_of(&spots, &camera));
+    let _ = meshes.insert(mesh.id(), shapes.mesh());
 }
 
 #[cfg(test)]
 mod tests {
     use super::*;
 
-    const LAMP: Glow = Glow { radius: 1.5, strength: 1.0, is_beam: false, hue: Hue::Warm };
+    const LAMP: Glow = Glow {
+        radius: 1.5,
+        strength: 1.0,
+        is_beam: false,
+        hue: Hue::Warm,
+        surface: Surface::Point,
+    };
 
     /// A camera at the origin that looks towards `-z`, and a glow this far ahead of it.
     fn seen_at(glow: Glow, ahead: f32) -> Option<Spot> {
@@ -209,11 +239,29 @@ mod tests {
 
     #[test]
     fn a_glow_fades_softly_from_its_middle_to_nothing() {
-        let steps = || (0..=100u8).map(|step| brightness(f32::from(step) / 100.0));
-        assert_eq!((brightness(0.0), brightness(1.0)), (1.0, 0.0));
-        for (nearer, farther) in steps().zip(steps().skip(1)) {
-            assert!(nearer >= farther && nearer - farther < 0.15, "{nearer} then {farther}");
+        assert_eq!((shapes::point(0.0), shapes::point(1.0)), (1.0, 0.0));
+        assert_eq!(shapes::halo(1.0), 0.0);
+        for picture in [shapes::point, shapes::halo] {
+            let steps = || (0..=100u8).map(|step| picture(f32::from(step) / 100.0));
+            for (nearer, farther) in steps().zip(steps().skip(1)) {
+                assert!(nearer >= farther && nearer - farther < 0.15, "{nearer} then {farther}");
+            }
         }
+    }
+
+    #[test]
+    fn a_lamp_is_a_surface_close_by_and_a_point_far_away() {
+        let glass = Glass { half: Vec2::splat(0.09), bulge: 0.03, has_corners: false };
+        let looking_at_us = Glow { surface: Surface::Glass(glass), is_beam: true, ..LAMP };
+        let seen_from = |away: f32| {
+            let place = Transform::from_xyz(0.0, 0.0, -away).looking_to(Vec3::Z, Vec3::Y);
+            seen(&looking_at_us, &place.into(), &Transform::IDENTITY).unwrap()
+        };
+        let (near, far) = (seen_from(5.0), seen_from(100.0));
+        assert_eq!((near.point, near.glass), (0.0, 1.0));
+        assert_eq!((far.halo, far.glass), (0.0, 0.0));
+        assert!(near.halo > 0.0 && far.point > 0.0);
+        assert_eq!(seen_at(looking_at_us, 5.0), None, "from behind");
     }
 
     /// The canopy of a parasol starts less than half a metre from its bulb.
