@@ -1,4 +1,4 @@
-use std::{collections::BTreeSet, time::Duration};
+use std::time::Duration;
 
 use benskin_sim::{
     quality::Platform,
@@ -87,19 +87,30 @@ fn rain_covers_the_street_and_every_puddle_with_water_that_moves() {
 }
 
 #[test]
-fn fair_and_dark_clouds_never_show_at_the_same_time() {
+fn clouds_close_the_sky_before_the_rain_and_leave_it_after() {
+    let mut air = later(Air::dry(), Weather::Dry, Some(Weather::Rain), 30.0);
+    assert!(air.storm > 0.95 && air.rain == 0.0, "{air:?}");
+    air = later(air, Weather::Rain, None, 60.0);
+    air = later(air, Weather::StrongSun, None, 30.0);
+    assert!(air.storm < 0.05, "{air:?}");
+}
+
+#[test]
+fn the_clouds_of_a_dry_day_come_and_go() {
     let mut app = street_in(Weather::Dry, 0.0);
-    app.insert_resource(Day::under(Sky::always(Weather::Rain)));
-    let mut seen = BTreeSet::new();
-    for _ in 0..600 {
-        app.world_mut().run_schedule(Update);
-        app.world_mut().resource_mut::<Time>().advance_by(Duration::from_millis(50));
-        let clouds: Vec<_> =
-            shown(&mut app).into_iter().filter(|name| name.contains("clouds")).collect();
-        assert!(clouds.len() < 2, "{clouds:?}");
-        seen.extend(clouds);
-    }
-    assert_eq!(seen.len(), 2, "{seen:?}");
+    app.insert_resource(Day::under(Sky::of_day(weather::SEED + 2, 1_800)));
+    let covers: Vec<_> = (0..240)
+        .map(|_| {
+            app.world_mut().run_schedule(Update);
+            app.world_mut().run_schedule(FixedUpdate);
+            app.world_mut().resource_mut::<Time>().advance_by(Duration::from_secs(1));
+            app.world().resource::<Air>().low_clouds
+        })
+        .collect();
+    let most = covers.iter().copied().fold(f32::MIN, f32::max);
+    let least = covers.iter().copied().fold(f32::MAX, f32::min);
+    assert!(most - least > 0.2, "from {least} to {most}");
+    assert!(covers.windows(2).all(|pair| (pair[0] - pair[1]).abs() < 0.2));
 }
 
 #[test]
@@ -165,7 +176,7 @@ fn half_a_minute(app: &mut App) {
 fn shown(app: &mut App) -> Vec<&'static str> {
     let world = app.world_mut();
     let mut parts = world.query::<(&Name, &Visibility)>();
-    ["Rain", "Dust", "Fair clouds", "Dark clouds"]
+    ["Rain", "Dust"]
         .into_iter()
         .filter(|wanted| {
             parts.iter(world).any(|(name, visibility)| {
@@ -188,14 +199,14 @@ fn casts_shadows(app: &mut App) -> bool {
 }
 
 #[test]
-fn each_weather_has_its_own_clouds_rain_and_shadows() {
+fn each_weather_has_its_own_rain_and_shadows() {
     let shows = |weather, wetness| {
         let mut app = street_in(weather, wetness);
         (shown(&mut app), casts_shadows(&mut app))
     };
-    assert_eq!(shows(Weather::Dry, 0.0), (vec!["Fair clouds"], false));
+    assert_eq!(shows(Weather::Dry, 0.0), (vec![], false));
     assert_eq!(shows(Weather::StrongSun, 0.0), (vec![], true));
-    assert_eq!(shows(Weather::Rain, 1.0), (vec!["Rain", "Dark clouds"], false));
+    assert_eq!(shows(Weather::Rain, 1.0), (vec!["Rain"], false));
 }
 
 #[test]
@@ -245,7 +256,7 @@ fn wind_blows_dust_under_dark_clouds_before_the_rain() {
     assert_eq!(day.coming(), Some(Weather::Rain));
     app.insert_resource(day);
     half_a_minute(&mut app);
-    assert_eq!(shown(&mut app), ["Dust", "Dark clouds"]);
+    assert_eq!(shown(&mut app), ["Dust"]);
 }
 
 #[test]
@@ -257,7 +268,7 @@ fn the_weather_leaves_no_trace_once_it_is_dry_again() {
         app.insert_resource(Wetness(0.0));
         half_a_minute(&mut app);
         half_a_minute(&mut app);
-        assert_eq!((shown(&mut app), casts_shadows(&mut app)), (vec!["Fair clouds"], false));
+        assert_eq!((shown(&mut app), casts_shadows(&mut app)), (vec![], false));
         assert_eq!(wet_look(&app), (0.0, DRY_ROUGHNESS));
         let air = *app.world().resource::<Air>();
         assert!((air.sunlight - 1.0).abs() < 0.002, "{air:?}");

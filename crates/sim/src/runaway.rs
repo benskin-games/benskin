@@ -9,6 +9,7 @@
 use crate::{
     comfort::Comfort,
     passenger::{RunawayOutcome, RunawayResponse, STOPPED, resolve_runaway},
+    slip,
     tariffs::Tariffs,
 };
 
@@ -112,13 +113,21 @@ pub struct Runaway {
     since: f32,
     /// How long the driver has chased them, in seconds.
     chased: f32,
+    /// How fast they run on this ground, in metres per second.
+    speed: f32,
 }
 
 impl Runaway {
     /// Someone who just jumped off at `place` and runs towards `direction`.
     #[must_use]
     pub fn from(place: (f32, f32), direction: (f32, f32)) -> Self {
-        Self { place, velocity: scaled(unit(direction), RUNNING_SPEED), since: 0.0, chased: 0.0 }
+        let velocity = scaled(unit(direction), RUNNING_SPEED);
+        Self { place, velocity, since: 0.0, chased: 0.0, speed: RUNNING_SPEED }
+    }
+
+    /// Tells the runner how much of the dry grip is left. With less, they run more slowly.
+    pub fn runs_on(&mut self, grip: f32) {
+        self.speed = RUNNING_SPEED * slip::on_foot(grip);
     }
 
     /// Where the runner is.
@@ -202,7 +211,7 @@ impl Runaway {
                 direction = minus(direction, scaled(side, 2.0 * going));
             }
         }
-        self.velocity = scaled(direction, RUNNING_SPEED);
+        self.velocity = scaled(direction, self.speed);
         self.place = (x + self.velocity.0 * seconds, z + self.velocity.1 * seconds);
     }
 }

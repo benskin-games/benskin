@@ -5,6 +5,8 @@
 //!
 //! Directions are `(x, z)` on the ground. An angle of 0 looks towards `-z`, and left is positive.
 
+use crate::slip;
+
 /// He walks at this speed, in metres per second. His feet do not slide.
 pub const WALKING_SPEED: f32 = 1.44;
 /// He runs at this speed, in metres per second: as fast as a client who flees.
@@ -59,12 +61,15 @@ impl Push {
     }
 }
 
-/// His velocity a moment later, on his way to `wanted`.
+/// His velocity a moment later, on his way to `wanted`. `grip` is the share of the dry grip that is
+/// left under his feet: with less, he goes slower, and slides before he stops or turns.
 #[must_use]
-pub fn next_velocity(now: (f32, f32), wanted: (f32, f32), seconds: f32) -> (f32, f32) {
+pub fn next_velocity(now: (f32, f32), wanted: (f32, f32), grip: f32, seconds: f32) -> (f32, f32) {
+    let careful = slip::on_foot(grip);
+    let wanted = (wanted.0 * careful, wanted.1 * careful);
     let way = (wanted.0 - now.0, wanted.1 - now.1);
     let length = way.0.hypot(way.1);
-    let step = AGILITY * seconds;
+    let step = AGILITY * grip * grip * seconds;
     if length <= step {
         return wanted;
     }
@@ -105,11 +110,30 @@ mod tests {
     }
 
     #[test]
-    fn no_push_stops_him_soon() {
-        let stopped = (0..20).fold((0.0, -RUNNING_SPEED), |velocity, _| {
-            next_velocity(velocity, Push::default().velocity(0.0), 1.0 / 64.0)
-        });
-        assert!(close(stopped, (0.0, 0.0)), "{stopped:?}");
+    fn no_push_stops_him_soon_and_later_on_wet_ground() {
+        let after = |grip: f32, steps: u8| {
+            (0..steps).fold((0.0, -RUNNING_SPEED), |velocity, _| {
+                next_velocity(velocity, Push::default().velocity(0.0), grip, 1.0 / 64.0)
+            })
+        };
+        assert!(close(after(slip::DRY, 20), (0.0, 0.0)));
+        assert!(after(0.5, 20).1 < -0.5 * RUNNING_SPEED);
+        assert!(close(after(0.4, 120), (0.0, 0.0)));
+    }
+
+    #[test]
+    fn he_runs_slower_on_wet_ground() {
+        let speed = |grip| {
+            let steps = 0..200;
+            steps
+                .fold((0.0, 0.0), |now, _| {
+                    next_velocity(now, AHEAD.velocity(0.0), grip, 1.0 / 64.0)
+                })
+                .1
+                .abs()
+        };
+        assert_eq!(speed(slip::DRY), RUNNING_SPEED);
+        assert!((0.6..0.8).contains(&(speed(0.4) / RUNNING_SPEED)));
     }
 
     #[test]

@@ -19,6 +19,9 @@ pub enum TariffError {
     /// A purchase must never give money.
     #[error("no price in shop may be negative")]
     NegativePrice,
+    /// Nobody guards a bike for free, and a stolen one always costs something.
+    #[error("each price in theft must be greater than zero")]
+    FreeTheft,
     /// A repair must cost something, or the driver would never see that it happened.
     #[error("each price in repairs must be greater than zero")]
     FreeRepair,
@@ -43,6 +46,8 @@ pub struct Tariffs {
     pub repairs: RepairTariffs,
     /// Prices at the counter of the repair shop.
     pub shop: ShopTariffs,
+    /// Money around a stolen bike.
+    pub theft: TheftTariffs,
     /// What a driver pays for the things that he knocks over in a yard.
     pub yards: YardTariffs,
     /// Durations in seconds.
@@ -115,6 +120,18 @@ pub struct ShopTariffs {
     pub finish: i64,
 }
 
+/// Money around a stolen bike.
+#[derive(Debug, Clone, Deserialize)]
+#[serde(deny_unknown_fields)]
+pub struct TheftTariffs {
+    /// For someone who looks after the parked bike for a while.
+    pub guard: i64,
+    /// What the owner adds to the debt when he lends an old bike.
+    pub lent_bike: i64,
+    /// The driver's own bike, at the scrapyard.
+    pub buy_back: i64,
+}
+
 /// What a driver pays for the things that he knocks over in a yard.
 #[derive(Debug, Clone, Deserialize)]
 #[serde(deny_unknown_fields)]
@@ -153,6 +170,10 @@ pub struct Durations {
     pub mend: u32,
     /// The way around a police check, over a bad road.
     pub detour: u32,
+    /// Looking for colleagues to park beside, and the walk from there.
+    pub park: u32,
+    /// The wait for the old bike of the owner, after a theft.
+    pub new_bike: u32,
     /// How much sooner a client comes where other riders look for one too.
     pub saved_by_a_crowd: u32,
     /// The wait for another client, after another rider took the first one.
@@ -178,8 +199,8 @@ impl Tariffs {
     ///
     /// # Errors
     ///
-    /// Returns [`TariffError`] when the text is malformed, a ride takes no time or a price of the
-    /// shop is negative.
+    /// Returns [`TariffError`] when the text is malformed, a ride takes no time, a price of the
+    /// shop is negative, or a repair or a theft is free.
     pub fn from_toml(text: &str) -> Result<Self, TariffError> {
         let tariffs: Self = toml::from_str(text)?;
         if tariffs.time.ride == 0 {
@@ -194,6 +215,10 @@ impl Tariffs {
         }
         if Part::ALL.iter().any(|part| part.price(&tariffs.repairs) <= 0) {
             return Err(TariffError::FreeRepair);
+        }
+        let TheftTariffs { guard, lent_bike, buy_back } = tariffs.theft;
+        if [guard, lent_bike, buy_back].iter().any(|&price| price <= 0) {
+            return Err(TariffError::FreeTheft);
         }
         if tariffs.yards.pot <= 0 || tariffs.yards.bench <= 0 {
             return Err(TariffError::FreeBelonging);
@@ -237,6 +262,15 @@ mod tests {
     fn refuses_a_free_repair() {
         let text = include_str!("../../../data/tariffs.toml").replace("mirror = 150", "mirror = 0");
         assert!(matches!(Tariffs::from_toml(&text), Err(TariffError::FreeRepair)));
+    }
+
+    #[test]
+    fn refuses_a_theft_that_costs_nothing() {
+        for price in ["\nguard = ", "\nlent_bike = ", "\nbuy_back = "] {
+            let text =
+                include_str!("../../../data/tariffs.toml").replace(price, &format!("{price}-"));
+            assert!(matches!(Tariffs::from_toml(&text), Err(TariffError::FreeTheft)));
+        }
     }
 
     #[test]
