@@ -244,15 +244,24 @@ fn each_neighbourhood_around_the_centre_has_its_landmark() {
 fn a_quarter_puts_its_own_buildings_and_fields_where_it_wants() {
     let map = map();
     let buildings = map.buildings();
-    for Standing { kind, at, .. } in layout::standing() {
+    for Standing { kind, at, .. } in layout::standing(map.region) {
         assert!(buildings.iter().any(|it| it.kind == kind && it.area.middle() == at), "{kind:?}");
     }
     let objects = map.objects();
     let (grown, planted) = (
-        layout::plants().filter(|plant| objects.contains(plant)).count(),
-        layout::plants().count(),
+        layout::plants(map.region).filter(|plant| objects.contains(plant)).count(),
+        layout::plants(map.region).count(),
     );
     assert!(planted > 0 && grown * 2 > planted, "{grown} of {planted} plants have room");
+}
+
+#[test]
+fn the_quarters_of_the_large_town_stay_in_the_large_town() {
+    for region in Region::ALL.into_iter().filter(|it| *it != Region::LargeTown) {
+        let map = Map::of(region, 21);
+        assert_eq!(layout::standing(map.region).count(), 0, "{region:?}");
+        assert_eq!(layout::plants(map.region).count(), 0, "{region:?}");
+    }
 }
 
 #[test]
