@@ -1,0 +1,123 @@
+//! Rides over the bridges, through the brook and into deep water, without a window.
+
+use std::time::Duration;
+
+use avian3d::prelude::*;
+use benskin::{
+    SimulationPlugin,
+    bike::{self, Bike, Controls},
+    deep_water::Sinks,
+    ground::Shape,
+    street,
+};
+use benskin_sim::water::{Bridge, BridgeKind, LEVEL, Waters};
+use bevy::{prelude::*, time::TimeUpdateStrategy};
+
+fn waters() -> Waters {
+    street::map().waters
+}
+
+/// The street with the bike at this place, which looks this way and rides at full throttle.
+fn riding(from: Vec2, ahead: Vec2) -> App {
+    let mut app = App::new();
+    app.add_plugins((MinimalPlugins, TransformPlugin, SimulationPlugin))
+        .insert_resource(TimeUpdateStrategy::ManualDuration(Duration::from_micros(15_625)));
+    app.finish();
+    app.cleanup();
+    app.update();
+    let height = app.world().resource::<Shape>().0.height(from.x, from.y);
+    let world = app.world_mut();
+    let mut bikes = world.query_filtered::<&mut Transform, With<Bike>>();
+    let Ok(mut bike) = bikes.single_mut(world) else { unreachable!("there is one bike") };
+    *bike = Transform::from_xyz(from.x, height + bike::SIZE.y / 2.0 + 0.05, from.y)
+        .with_rotation(Quat::from_rotation_y(f32::atan2(-ahead.x, -ahead.y)));
+    app.insert_resource(Controls { throttle: 1.0, steer: 0.0 });
+    app
+}
+
+/// Where the bike is in each frame, how fast, and whether it sinks.
+fn ride(app: &mut App, frames: u32) -> Vec<(Vec3, f32, bool)> {
+    let ride = |_| {
+        app.update();
+        let world = app.world_mut();
+        let mut bikes =
+            world.query_filtered::<(&Transform, &LinearVelocity, Has<Sinks>), With<Bike>>();
+        let Ok((bike, velocity, sinks)) = bikes.single(world) else {
+            unreachable!("there is one bike")
+        };
+        (bike.translation, velocity.xz().length(), sinks)
+    };
+    (0..frames).map(ride).collect()
+}
+
+#[test]
+fn a_bike_rides_over_each_kind_of_bridge() {
+    let waters = waters();
+    for kind in BridgeKind::ALL {
+        let bridge = waters.bridges.iter().find(|bridge| bridge.kind == kind).unwrap();
+        let start = Vec2::from(bridge.point(-bridge.half_length - 6.0, 0.0));
+        let mut app = riding(start, bridge.ahead.into());
+        let places = ride(&mut app, 400);
+        let along = |at: Vec3| (at.xz() - Vec2::from(bridge.at)).dot(bridge.ahead.into());
+        let over: Vec<_> = places.iter().filter(|it| along(it.0).abs() < 1.0).collect();
+        assert!(!over.is_empty(), "the bike never reaches the middle of {bridge:?}");
+        for (at, ..) in over {
+            let above = at.y - bike::SIZE.y / 2.0 - Bridge::HEIGHT;
+            assert!(above.abs() < 0.2, "{above} m above {bridge:?}");
+        }
+        assert!(places.iter().any(|it| along(it.0) > bridge.half_length + 1.0), "{bridge:?}");
+        assert!(!places.iter().any(|it| it.2), "the bike sinks on {bridge:?}");
+    }
+}
+
+/// The middle of a river far from its bridges and from its ends, and the way across.
+fn a_place_on(waters: &Waters, river: usize) -> (Vec2, Vec2) {
+    let points = waters.rivers[river].points();
+    let map = street::map();
+    let is_free = |at: Vec2, across: Vec2| {
+        (-12..=12i8).all(|step| {
+            let at = at + across * f32::from(step);
+            map.has_ground(at.x, at.y)
+                && map.buildings().iter().all(|it| it.area.distance(at.x, at.y) > 2.0)
+                && map.objects().iter().all(|it| at.distance(it.at.into()) > 2.0)
+                && map.vehicles().iter().all(|it| it.area.distance(at.x, at.y) > 2.0)
+        })
+    };
+    let mut places = points.windows(2).map(|ends| {
+        let (from, to) = (Vec2::from(ends[0]), Vec2::from(ends[1]));
+        (from.midpoint(to), (to - from).normalize().perp())
+    });
+    let far_from_bridges =
+        |at: Vec2| waters.bridges.iter().all(|it| at.distance(it.at.into()) > 40.0);
+    let place = places.find(|&(at, across)| far_from_bridges(at) && is_free(at, across));
+    let Some(place) = place else { unreachable!("something stands all along river {river}") };
+    place
+}
+
+#[test]
+fn deep_water_takes_the_bike_and_gives_it_back_on_the_bank() {
+    let waters = waters();
+    for river in waters.rivers.iter().enumerate().filter(|(_, it)| !it.is_shallow()) {
+        let (at, across) = a_place_on(&waters, river.0);
+        let mut app = riding(at - across * (river.1.reach() + 3.0), across);
+        let places = ride(&mut app, 500);
+        let sinks = places.iter().position(|it| it.2);
+        let sinks = sinks.unwrap_or_else(|| panic!("river {} does not take the bike", river.0));
+        let back = places[sinks..].iter().find(|it| !it.2).expect("it never comes back").0;
+        assert!(waters.depth(back.x, back.z) == 0.0, "it comes back into the water at {back}");
+        assert!((back.xz() - at).dot(across) < 0.0, "it comes back on the other bank");
+        assert!(back.y > LEVEL, "under the water at {back}");
+    }
+}
+
+#[test]
+fn a_bike_rides_slowly_through_the_brook() {
+    let waters = waters();
+    let brook = waters.rivers.iter().position(benskin_sim::water::River::is_shallow).unwrap();
+    let (at, across) = a_place_on(&waters, brook);
+    let mut app = riding(at - across * 8.0, across);
+    let places = ride(&mut app, 500);
+    assert!(!places.iter().any(|it| it.2), "the brook is no deep water");
+    let far = places.iter().map(|it| (it.0.xz() - at).dot(across)).fold(f32::MIN, f32::max);
+    assert!(far > 5.0, "the bike only comes {far} m past the middle");
+}

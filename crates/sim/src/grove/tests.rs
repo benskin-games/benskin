@@ -186,3 +186,22 @@ fn high_grass_fills_the_gaps_between_the_houses_and_leaves_the_rest() {
         assert_eq!(groves.high_grass(x, z), 0.0, "{building:?}");
     }
 }
+
+#[test]
+fn no_plant_stands_in_the_water_or_on_a_beach() {
+    let map = Map::first(21);
+    let (trees, low) = all(&map);
+    let beside = |it: &&Plant| map.waters.is_near(it.at.0, it.at.1, 8.0);
+    assert!(trees.iter().filter(beside).count() > 100, "the rivers lost their trees");
+    for plant in trees.iter().chain(&low).filter(beside) {
+        let (x, z) = plant.at;
+        assert!(map.waters.bed(x, z) > -0.01, "{plant:?}");
+        assert!(map.waters.bridge_at(x, z).is_none(), "{plant:?} on a bridge");
+    }
+    let groves = Groves::of(&map);
+    for river in &map.waters.rivers {
+        for (x, z) in river.points().iter().step_by(9) {
+            assert!(groves.within(&Area::around((*x, *z), (1.0, 1.0))).high_grass(*x, *z) == 0.0);
+        }
+    }
+}

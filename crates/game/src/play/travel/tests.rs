@@ -9,6 +9,7 @@ use bevy::time::TimeUpdateStrategy;
 use super::*;
 use crate::{
     SimulationPlugin,
+    deep_water::{LastSafe, Sinks},
     fallen_poles::{Fallen, FallenPoles},
     ground::Streamed,
     play::groves::Trunks,
@@ -75,7 +76,8 @@ fn a_ride_there_and_back_brings_the_same_town_back() {
     ride_through_the_gate(&mut app, Region::FirstRoad);
     assert_eq!(region(&app), Region::FirstRoad);
     let road = things(&mut app);
-    for gone in ["Kiosk", "Workshop", "Bench", "Other rider", "Crossing"] {
+    let water = ["Banks", "Bridge", "Rails of a bridge"];
+    for gone in ["Kiosk", "Workshop", "Bench", "Other rider", "Crossing"].into_iter().chain(water) {
         assert!(before.contains_key(gone), "{gone}");
         assert!(!road.contains_key(gone), "{gone} came along");
     }
@@ -100,6 +102,19 @@ fn a_rider_comes_in_at_the_gate_that_leads_back_and_stands_on_the_ground() {
     let height = app.world().resource::<Shape>().0.height(bike.translation.x, bike.translation.z);
     assert!((bike.translation.y - height - bike::SIZE.y / 2.0).abs() < 0.3, "{bike:?}, {height}");
     assert_eq!(*app.world().resource::<Journey>(), Journey::Rides);
+}
+
+#[test]
+fn a_bank_of_the_last_map_is_no_safe_place_on_the_next_one() {
+    let mut app = game();
+    let mut bikes = app.world_mut().query_filtered::<(Entity, &LastSafe), With<Bike>>();
+    let (bike, safe) = bikes.single(app.world()).unwrap();
+    let before = safe.0.unwrap();
+    app.world_mut().entity_mut(bike).insert(Sinks(0.5));
+    ride_through_the_gate(&mut app, Region::FirstRoad);
+    let bike = app.world().entity(bike);
+    assert!(!bike.contains::<Sinks>(), "it still sinks");
+    assert_eq!(bike.get::<LastSafe>().unwrap().0, None, "it goes back to {before:?}");
 }
 
 #[test]

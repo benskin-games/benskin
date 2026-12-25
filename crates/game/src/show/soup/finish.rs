@@ -12,9 +12,9 @@ use super::{
 };
 use crate::{
     finish::{ROUND, Stuff},
-    patch, round,
+    round,
     shade::Tree,
-    smooth,
+    smooth, work,
 };
 
 /// A smaller triangle than this may belong to something round, in square metres.
@@ -111,15 +111,21 @@ impl Soup {
     /// Finds out what each part is made of, by its colour and its shape, lets the light flow over
     /// the round ones, and darkens the corners that see little of the sky.
     pub(crate) fn finished(&self) -> Self {
-        self.unlit().lit()
+        work::now(self.finishing())
+    }
+
+    /// The same as [`Soup::finished`], with pauses.
+    pub(crate) async fn finishing(&self) -> Self {
+        self.unlit().await.lit().await.0
     }
 
     /// The same without the shade in the corners, for a copy that soon gets other corners.
-    pub(crate) fn unlit(&self) -> Self {
+    pub(crate) async fn unlit(&self) -> Self {
         let mut all: Vec<Triangle> = Vec::with_capacity(self.len());
         // For each triangle, whether it belongs to a stone.
         let mut is_a_lump: Vec<bool> = Vec::with_capacity(self.len());
         for part in self.parts() {
+            work::pause().await;
             let along = part.longest_way();
             let is_round = part.is_a_stone();
             is_a_lump.resize(all.len() + part.triangles.len(), is_round);
@@ -176,16 +182,13 @@ impl Soup {
         Self(all)
     }
 
-    /// The dark patch that it leaves on the ground.
-    pub(crate) fn patch(&self) -> Option<Mesh> {
-        patch::patch_under(&Tree::new(self.0.iter().map(|it| it.corners).collect()))
-    }
-
-    /// Darkens the corners that see little of the sky.
-    fn lit(mut self) -> Self {
-        let tree = Tree::new(self.0.iter().map(|it| it.corners).collect());
+    /// Darkens the corners that see little of the sky. This takes the longest of all.
+    /// The same with the shade in its corners, and the tree that knows what is near what.
+    pub(crate) async fn lit(mut self) -> (Self, Tree) {
+        let tree = Tree::grow(self.0.iter().map(|it| it.corners).collect()).await;
         let mut known: HashMap<([i32; 3], [i32; 3]), f32> = HashMap::new();
         for triangle in &mut self.0 {
+            work::pause().await;
             let middle = triangle.corners.iter().sum::<Vec3>() / 3.0;
             let is_flat = triangle.is_flat();
             triangle.light = [0, 1, 2].map(|at| {
@@ -208,7 +211,7 @@ impl Soup {
             });
         }
         self.blend_the_leaves();
-        self
+        (self, tree)
     }
 
     /// A crown is painted light above and dark below, triangle by triangle. This turns the step
@@ -268,27 +271,28 @@ impl Soup {
     }
 
     /// The same shape in smaller triangles, so that the shade at the foot of a wall stays there.
-    pub(crate) fn finer(&self) -> Self {
-        self.cut(LONGEST_SIDE).lit()
+    pub(crate) async fn finer(&self) -> Self {
+        self.cut(LONGEST_SIDE).await.lit().await.0
     }
 
     /// The same as [`Soup::finer`], in larger triangles when it would take more than `most`: the
     /// walls of a tall office hold thousands of small ones, and their shade is only at their foot.
-    pub(crate) fn finer_within(&self, most: usize) -> Self {
+    pub(crate) async fn finer_within(&self, most: usize) -> Self {
         let mut longest = LONGEST_SIDE;
-        let mut fine = self.cut(longest);
+        let mut fine = self.cut(longest).await;
         while fine.len() > most.max(self.len()) {
             longest *= 1.25;
-            fine = self.cut(longest);
+            fine = self.cut(longest).await;
         }
-        fine.lit()
+        fine.lit().await.0
     }
 
     /// The same shape in triangles whose sides are no longer than this, unless they are narrow.
-    fn cut(&self, longest_side: f32) -> Self {
+    async fn cut(&self, longest_side: f32) -> Self {
         let mut fine = Vec::with_capacity(self.len() * 2);
         let mut waiting: Vec<Triangle> = self.0.iter().rev().copied().collect();
         while let Some(triangle) = waiting.pop() {
+            work::pause().await;
             let [a, b, c] = triangle.corners;
             let sides = [a.distance(b), b.distance(c), c.distance(a)];
             let longest = (0..3).max_by(|&one, &other| sides[one].total_cmp(&sides[other]));
@@ -315,76 +319,4 @@ impl Soup {
 }
 
 #[cfg(test)]
-mod tests {
-    use super::*;
-
-    const WHITE: [f32; 4] = [1.0; 4];
-
-    fn wall() -> Soup {
-        Soup::boxed(Vec3::Y * 2.0, Vec3::new(8.0, 4.0, 0.2), WHITE)
-    }
-
-    #[test]
-    fn a_copy_that_would_be_too_large_gets_larger_triangles() {
-        let wall = wall().finished();
-        let most = wall.finer().len() / 2;
-        let (small, enough) = (wall.finer_within(most), wall.finer_within(usize::MAX));
-        assert!((wall.len()..=most).contains(&small.len()), "{} of {most}", small.len());
-        assert_eq!(enough.len(), wall.finer().len());
-        assert_eq!(wall.finer_within(0).len(), wall.len());
-    }
-
-    #[test]
-    fn a_wall_is_darker_at_its_foot_than_at_its_top() {
-        let fine = wall().finished().finer();
-        let light = |up: f32| {
-            let corners = fine.0.iter().flat_map(|it| it.corners.into_iter().zip(it.light));
-            let there = corners.filter(|(at, _)| (at.y - up).abs() < 0.01).map(|(_, light)| light);
-            there.fold(0.0, f32::max)
-        };
-        assert!(light(0.0) < 0.8 && light(4.0) > 0.95, "{} {}", light(0.0), light(4.0));
-    }
-
-    #[test]
-    fn a_finer_wall_stands_where_the_plain_one_does() {
-        let (plain, fine) = (wall(), wall().finer());
-        let area = |soup: &Soup| soup.0.iter().map(|it| it.cross().length()).sum::<f32>();
-        assert!(fine.len() > plain.len());
-        assert!((area(&plain) - area(&fine)).abs() < 0.01);
-    }
-
-    #[test]
-    fn a_flat_wall_gets_no_rounder() {
-        let plain = wall().finished();
-        assert_eq!(plain.rounder().len(), plain.len());
-    }
-
-    #[test]
-    fn a_model_that_is_smooth_in_its_file_keeps_its_light() {
-        let mut fruit = Soup::boxed(Vec3::Y, Vec3::ONE, WHITE);
-        for triangle in &mut fruit.0 {
-            triangle.normals = triangle.corners.map(|corner| (corner - Vec3::Y).normalize());
-        }
-        let finished = fruit.finished();
-        for triangle in &finished.0 {
-            for (corner, normal) in triangle.corners.iter().zip(triangle.normals) {
-                assert!((corner - Vec3::Y).normalize().dot(normal) > 0.999);
-            }
-        }
-    }
-
-    #[test]
-    fn a_sheet_with_ribs_in_its_file_gets_no_second_set() {
-        let grey = Color::srgb_u8(0xa9, 0xb4, 0xb8).to_linear().to_f32_array();
-        let flat = Soup::boxed(Vec3::Y, Vec3::new(0.8, 0.02, 3.0), grey);
-        assert!(flat.finished().0.iter().all(|it| it.stuff == Stuff::Sheet));
-        // The two slopes of one rib have another angle than those of the next.
-        let mut ribbed = flat;
-        for rib in 0..4u8 {
-            let turn = Quat::from_rotation_z(0.2 + 0.15 * f32::from(rib));
-            let board = Soup::boxed(Vec3::ZERO, Vec3::new(0.8, 0.02, 3.0), grey);
-            ribbed.add(&board, Transform::from_xyz(0.0, 1.0, 0.0).with_rotation(turn));
-        }
-        assert!(Part::new(ribbed.0).has_ribs());
-    }
-}
+mod tests;

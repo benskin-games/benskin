@@ -72,6 +72,7 @@ impl Look {
             // `textured` names its model.
             Self::Vehicle(_) => Vec::new(),
             Self::Ware(part) => vec![model(part)],
+            Self::Bridge(bridge) => vec![bridge.part()],
             // `lamp_post.rs` makes it.
             Self::Lamp => Vec::new(),
             Self::Kiosk => vec![
