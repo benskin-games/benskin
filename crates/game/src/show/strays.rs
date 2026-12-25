@@ -15,6 +15,7 @@ use crate::{
     bike::{self, Bike},
     chase::Chaser,
     crossing::{Crossing, RealBike},
+    footing::Footing,
     ground::{Shape, Town},
     quality::QualityChoice,
     walking::{Going, Model, Variant},
@@ -127,8 +128,7 @@ fn place(shape: &Shape, animal: &Animal) -> Transform {
 
 /// Lets every animal near the player act, and shows where it is.
 fn live(
-    time: Res<Time>,
-    shape: Res<Shape>,
+    (time, shape, footing): (Res<Time>, Res<Shape>, Footing),
     player: Single<&Transform, (With<Bike>, Without<Stray>)>,
     bikes: Query<(&Transform, &LinearVelocity), (RealBike, Without<Stray>)>,
     mut strays: Query<(&mut Stray, &mut Transform, &mut Visibility)>,
@@ -144,6 +144,7 @@ fn live(
             ahead: flat(bike::heading(place)),
         })
         .collect();
+    let ground = footing.now();
     for (mut stray, mut body, mut visibility) in &mut strays {
         let far = player.translation.xz().distance(body.translation.xz());
         let near = band(stray.kind()).is_near(stray.near, far);
@@ -152,6 +153,7 @@ fn live(
             *visibility = if near { Visibility::Inherited } else { Visibility::Hidden };
         }
         if near {
+            stray.animal.goes_on(ground.grip(body.translation));
             stray.animal.step(&bikes, seconds);
             let next = place(&shape, &stray.animal);
             *body = next.with_rotation(body.rotation.slerp(next.rotation, blend));

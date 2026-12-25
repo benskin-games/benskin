@@ -6,15 +6,19 @@
 
 use std::f32::consts::FRAC_PI_2;
 
+use benskin_sim::quality::Level;
 use bevy::{prelude::*, world_serialization::WorldInstanceReady};
 
 use crate::{
     bike::{self, Bike},
     driver_view::Astride,
+    quality::{self, QualityChoice},
     view::{CHARCOAL, CREAM, DRIVER_SIZE, RIPE_PLANTAIN, body_mesh, painted},
 };
 
-const BIKE_MODEL: &str = "models/bike.glb";
+/// The bike with all its parts, and the same parts with fewer triangles.
+const WHOLE_MODEL: &str = "models/player-bike.glb";
+const LIGHT_MODEL: &str = "models/player-bike-light.glb";
 
 /// Middle of the two axles along the model, which looks towards `-x`, in metres.
 pub(crate) const BETWEEN_THE_AXLES: f32 = -0.059;
@@ -37,6 +41,17 @@ pub struct BikeLook;
 /// Holds the model of the bike.
 #[derive(Component)]
 pub struct BikeModel;
+
+/// The file that a [`BikeModel`] shows.
+#[derive(Component, Debug, Clone, Copy, PartialEq, Eq)]
+pub struct BikeFile(pub &'static str);
+
+impl BikeFile {
+    /// The bike is always close to the camera, so only the slowest devices get the light one.
+    fn of(level: Level) -> Self {
+        Self(if level <= Level::Light { LIGHT_MODEL } else { WHOLE_MODEL })
+    }
+}
 
 /// Holds the boxes that show until the model is loaded, and when it is missing.
 #[derive(Component)]
@@ -76,7 +91,10 @@ pub struct BikeViewPlugin;
 
 impl Plugin for BikeViewPlugin {
     fn build(&self, app: &mut App) {
-        app.add_systems(Update, show);
+        app.add_systems(
+            Update,
+            (show, change_the_model.run_if(resource_exists_and_changed::<QualityChoice>)),
+        );
     }
 }
 
@@ -85,8 +103,10 @@ fn show(
     assets: Res<AssetServer>,
     mut meshes: ResMut<Assets<Mesh>>,
     mut materials: ResMut<Assets<StandardMaterial>>,
+    choice: Option<Res<QualityChoice>>,
     bikes: Query<Entity, Added<Bike>>,
 ) {
+    let file = BikeFile::of(quality::now(choice));
     // The model and the boxes look towards `-x`, and the bike towards `-z`.
     let turned = Quat::from_rotation_y(-FRAC_PI_2);
     for bike in &bikes {
@@ -107,12 +127,6 @@ fn show(
 
         let driver = Mesh3d(meshes.add(Cuboid::from_size(DRIVER_SIZE)));
         let driver = (driver, MeshMaterial3d(materials.add(CREAM)), driver_on(BOX_SEAT));
-        let model = (
-            Name::new("Bike model"),
-            BikeModel,
-            WorldAssetRoot(assets.load(GltfAssetLabel::Scene(0).from_asset(BIKE_MODEL))),
-            Transform::from_xyz(0.0, 0.0, -BETWEEN_THE_AXLES).with_rotation(turned),
-        );
         let boxes = (Name::new("Bike boxes"), BikeBoxes, HasParts, Visibility::default());
         let ground = Transform::from_xyz(0.0, -bike::SIZE.y / 2.0, 0.0);
         commands.entity(bike).with_children(|bike| {
@@ -125,9 +139,43 @@ fn show(
                         boxes.spawn(rear);
                         boxes.spawn(stand);
                     });
-                    look.spawn(model).observe(leave_only_the_driver);
+                    look.spawn(model(file, &assets)).observe(leave_only_the_driver);
                 });
         });
+    }
+}
+
+fn model(file: BikeFile, assets: &AssetServer) -> impl Bundle {
+    (
+        Name::new("Bike model"),
+        BikeModel,
+        file,
+        WorldAssetRoot(assets.load(GltfAssetLabel::Scene(0).from_asset(file.0))),
+        Transform::from_xyz(0.0, 0.0, -BETWEEN_THE_AXLES)
+            .with_rotation(Quat::from_rotation_y(-FRAC_PI_2)),
+    )
+}
+
+/// Loads the other model when the player picks another quality. The old one shows until then.
+fn change_the_model(
+    mut commands: Commands,
+    assets: Res<AssetServer>,
+    choice: Res<QualityChoice>,
+    looks: Query<(Entity, &Children), With<BikeLook>>,
+    models: Query<(&BikeFile, Has<HasParts>)>,
+) {
+    let wanted = BikeFile::of(choice.level());
+    for (look, children) in &looks {
+        // A model that still loads and that nobody wants any more would replace the right one.
+        for child in children.iter() {
+            if models.get(child).is_ok_and(|(file, is_ready)| !is_ready && *file != wanted) {
+                commands.entity(child).despawn();
+            }
+        }
+        if !children.iter().any(|it| models.get(it).is_ok_and(|(file, _)| *file == wanted)) {
+            let model = commands.spawn(model(wanted, &assets)).observe(leave_only_the_driver).id();
+            commands.entity(look).add_child(model);
+        }
     }
 }
 
@@ -148,18 +196,23 @@ fn wheel_mesh() -> Mesh {
 
 type IsABox = (With<Driver>, Without<Astride>);
 
-/// Once the model shows, only the driver can still be a box.
+/// What the new model takes the place of: the boxes, or the model of another quality.
+type Replaced = Or<(With<BikeBoxes>, With<BikeModel>)>;
+
+/// Once the model shows, only the driver can still be a box. A model before this one leaves too.
 fn leave_only_the_driver(
     ready: On<WorldInstanceReady>,
     mut commands: Commands,
     parents: Query<&ChildOf>,
-    boxes: Query<(Entity, &ChildOf), With<BikeBoxes>>,
+    boxes: Query<(Entity, &ChildOf), Replaced>,
     drivers: Query<(Entity, &ChildOf), IsABox>,
 ) {
     commands.entity(ready.entity).insert(HasParts);
     let Ok(look) = parents.get(ready.entity).map(ChildOf::parent) else { return };
-    for (boxes, _) in boxes.iter().filter(|(_, child)| child.parent() == look) {
-        commands.entity(boxes).despawn();
+    for (old, child) in &boxes {
+        if child.parent() == look && old != ready.entity {
+            commands.entity(old).despawn();
+        }
     }
     let Ok(bike) = parents.get(look).map(ChildOf::parent) else { return };
     for (driver, _) in drivers.iter().filter(|(_, child)| child.parent() == bike) {

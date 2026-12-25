@@ -8,6 +8,7 @@ use crate::{
         Place,
         plane::{distance, dot, length, minus, plus, times, unit},
     },
+    slip,
     watering::{Passing, beside},
 };
 
@@ -33,6 +34,8 @@ pub struct Animal {
     at: Place,
     facing: Place,
     does: Does,
+    /// Share of its speed at which it goes on this ground.
+    footing: f32,
     rng: Rng,
 }
 
@@ -44,7 +47,7 @@ impl Animal {
         let turn = std::f32::consts::TAU * rng.f32();
         let at = home.places.first().copied().unwrap_or_default();
         let does = Does::Stands(STANDS.1 * rng.f32());
-        Self { home, at, facing: (turn.sin(), turn.cos()), does, rng }
+        Self { home, at, facing: (turn.sin(), turn.cos()), does, footing: 1.0, rng }
     }
 
     /// Which animal it is.
@@ -65,6 +68,11 @@ impl Animal {
         self.facing
     }
 
+    /// Tells it how much of the dry grip is left. With less, it goes more slowly.
+    pub fn goes_on(&mut self, grip: f32) {
+        self.footing = slip::on_foot(grip);
+    }
+
     /// Lets it act for some `seconds`.
     pub fn step(&mut self, bikes: &[Passing], seconds: f32) {
         let runs = self.kind().runs();
@@ -80,7 +88,7 @@ impl Animal {
                 Does::Goes(to, self.kind().walks())
             }
             Does::Goes(to, speed) => {
-                if self.go(to, speed * seconds) {
+                if self.go(to, speed * self.footing * seconds) {
                     Does::Stands(STANDS.0 + (STANDS.1 - STANDS.0) * self.rng.f32())
                 } else {
                     Does::Goes(to, speed)
