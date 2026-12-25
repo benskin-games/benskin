@@ -35,8 +35,9 @@ const STAINS: usize = 4;
 const STAIN_LAYERS: u32 = 5;
 /// Half the width of a crack, as a share of a slab.
 const CRACK: f32 = 0.035;
-/// How sharp the grain stays on ground that the camera sees at a small angle.
-const ANISOTROPY: u16 = 8;
+/// How sharp the grain stays on ground that the camera sees at a small angle. With less, the road is
+/// a blur until the bike is close.
+const ANISOTROPY: u16 = if cfg!(target_os = "android") { 8 } else { 16 };
 
 /// The old paint of a road.
 const PAINT: Color = Color::srgb_u8(0xe6, 0xdc, 0xc3);
