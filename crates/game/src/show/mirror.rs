@@ -17,6 +17,8 @@ use bevy::{
 };
 
 use crate::{
+    bike_joined::Joined,
+    bike_mirrors::{self, LooksBack},
     bounce::{LooksAround, is_the_player},
     ground::{Shape, Town},
     hazard::Puddle,
@@ -31,6 +33,8 @@ use crate::{
 const SEEN: [usize; 2] = [0, 1];
 /// The layer that only the water shows.
 const MIRRORED: usize = 2;
+/// The layer that only the mirrors of the bike show.
+const BEHIND: usize = 3;
 /// Beyond this distance, the water mirrors only the sky, in metres. `street_water.wesl` has it too.
 const MIRRORS_UNTIL: f32 = 32.0;
 /// The picture has this share of the pixels of the window along each side, and no more than this
@@ -42,6 +46,10 @@ const WIDEST: f32 = 1280.0;
 const SMALLEST: f32 = 0.05;
 /// The picture around the player is this much coarser, so things must be this much larger in it.
 const COARSER: f32 = 2.0;
+/// The driver looks into the mirrors of the bike for whoever follows, so smaller things count there: a
+/// rider shows up to 45 m away, or 30 m on the level with simple copies.
+const FINER: f32 = 0.5;
+const FINER_AMONG_COPIES: f32 = 0.7;
 /// The ground just under the water shows too, so that no gap opens at the shore, in metres.
 const BELOW: f32 = 0.03;
 
@@ -56,6 +64,17 @@ pub(crate) fn only_mirrored() -> RenderLayers {
     RenderLayers::layer(MIRRORED)
 }
 
+/// What only the mirrors of the bike show.
+pub(crate) fn only_behind() -> RenderLayers {
+    RenderLayers::layer(BEHIND)
+}
+
+/// What the mirrors of the bike show. They need the simple copies of the water, which take the place of
+/// large things on some levels.
+pub(crate) fn behind_the_bike() -> RenderLayers {
+    RenderLayers::from_layers(&[SEEN[0], SEEN[1], MIRRORED, BEHIND])
+}
+
 /// What the camera of the player shows.
 pub(crate) fn seen_by_the_player() -> RenderLayers {
     RenderLayers::from_layers(&SEEN)
@@ -66,10 +85,11 @@ pub(crate) fn seen_by_the_player() -> RenderLayers {
 pub(crate) struct UnderWater;
 
 /// The camera of the player. A query for `Camera3d` alone finds the small ones too.
-pub(crate) type Eye = (With<Camera3d>, Without<UnderWater>, Without<LooksAround>);
+pub(crate) type Eye =
+    (With<Camera3d>, Without<UnderWater>, Without<LooksAround>, Without<LooksBack>);
 
-/// The cameras that draw what water and smooth things mirror.
-type Small = Or<(With<UnderWater>, With<LooksAround>)>;
+/// The cameras that draw what water, smooth things and the mirrors of the bike show.
+type Small = Or<(With<UnderWater>, With<LooksAround>, With<LooksBack>)>;
 
 /// The camera of the player and the small ones.
 pub(crate) type AllCameras = With<Camera3d>;
@@ -92,7 +112,13 @@ pub(crate) struct MirrorPlugin;
 impl Plugin for MirrorPlugin {
     fn build(&self, app: &mut App) {
         app.init_resource::<Mirror>()
-            .add_systems(Update, (fit_the_picture, look_up).chain().after(view::follow))
+            .add_systems(
+                Update,
+                (fit_the_picture, look_up)
+                    .chain()
+                    .after(view::follow)
+                    .after(bike_mirrors::look_back),
+            )
             .add_systems(Update, (mirror_copies::make, mirror_copies::follow).chain())
             .add_systems(
                 PostUpdate,
@@ -216,12 +242,16 @@ fn look_up(
     (wetness, shape, town): Ground,
     eye: Query<(&Transform, &Projection), Eye>,
     puddles: Query<(&Transform, &Visibility), PuddleOnly>,
+    behind: Query<&Camera, (With<LooksBack>, Without<UnderWater>)>,
     under: Single<(&mut Transform, &mut Projection, &mut Camera), With<UnderWater>>,
 ) {
     let (mut place, mut projection, mut camera) = under.into_inner();
     let water = puddles.iter().filter(|(_, shown)| **shown != Visibility::Hidden).map(|(at, _)| at);
+    // The level with simple copies draws the street twice at most: the mirrors of the bike come first.
+    let has_turn = !mirror.shows_copies || behind.iter().all(|camera| !camera.is_active);
+    let draws = mirror.is_on && mirror.picture.is_some() && has_turn;
     let seen = match eye.single() {
-        Ok((eye, Projection::Perspective(lens))) if mirror.is_on && mirror.picture.is_some() => {
+        Ok((eye, Projection::Perspective(lens))) if draws => {
             let street = || flooded(eye, wetness.as_deref(), shape.as_deref());
             let river = || river_ahead(eye, town.as_ref().map(|town| &town.0.waters));
             level_ahead(eye, water)
@@ -246,20 +276,34 @@ fn is_worth_it(size: f32, distance: f32) -> bool {
     size > SMALLEST * distance
 }
 
+/// Whether the camera looks around, and whether it looks back.
+type WhichOne = (Has<LooksAround>, Has<LooksBack>);
+
 /// Whether it is a copy for the water, and whether it is a part of the town seen from far.
 type Kinds = (Has<WaterCopy>, Has<FarTown>);
 
 /// Each thing in a mirror costs its triangles a second time, so small things stay out of it, and
-/// things that have a simple copy too. The camera that looks around sits inside the player.
+/// things that have a simple copy too. The cameras that look around and back sit inside the player.
 fn save_triangles(
-    mut small: Query<(&GlobalTransform, &mut VisibleEntities, Has<LooksAround>), Small>,
+    mut small: Query<(&GlobalTransform, &mut VisibleEntities, WhichOne), Small>,
     things: Query<(&GlobalTransform, &Aabb, Option<&Mirrored>, Kinds)>,
+    joined: Query<(), With<Joined>>,
     mirror: Res<Mirror>,
 ) {
-    for (camera, mut seen, looks_around) in &mut small {
-        let coarser = if looks_around { COARSER } else { 1.0 };
+    for (camera, mut seen, (looks_around, looks_back)) in &mut small {
+        let is_inside = looks_around || looks_back;
+        let coarser = match (looks_around, looks_back) {
+            (true, _) => COARSER,
+            (_, true) if mirror.shows_copies => FINER_AMONG_COPIES,
+            (_, true) => FINER,
+            _ => 1.0,
+        };
         seen.get_mut(TypeId::of::<Mesh3d>()).retain(|thing| {
-            // What has no known size, such as the glow of the lamps, stays.
+            // The bike of the player has no known size while its parts are drawn together.
+            if is_inside && joined.contains(*thing) {
+                return false;
+            }
+            // What else has no known size, such as the glow of the lamps, stays.
             things.get(*thing).map_or(true, |(place, bounds, mirrored, (is_copy, is_far))| {
                 let has_a_copy = mirrored.is_some_and(|mirrored| mirrored.0.is_some());
                 let middle = place.transform_point(bounds.center.into());
@@ -273,7 +317,7 @@ fn save_triangles(
                     (size, distance)
                 };
                 let has_another = if mirror.shows_copies { has_a_copy } else { is_copy };
-                let is_in_the_way = looks_around && is_the_player(size, distance);
+                let is_in_the_way = is_inside && is_the_player(size, distance);
                 !has_another && !is_in_the_way && is_worth_it(size / coarser, distance)
             })
         });

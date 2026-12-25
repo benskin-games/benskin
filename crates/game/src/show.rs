@@ -3,6 +3,7 @@
 pub(crate) mod banks_view;
 pub(crate) mod beams;
 pub mod bike_joined;
+pub mod bike_mirrors;
 pub mod bike_plate;
 pub mod bike_view;
 pub(crate) mod bounce;

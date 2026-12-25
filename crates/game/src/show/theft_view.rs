@@ -8,6 +8,7 @@ use bevy::prelude::*;
 pub use self::buttons::TheftButtonsPlugin;
 use crate::{
     bike,
+    bike_mirrors::Glass,
     bike_view::{BETWEEN_THE_AXLES, BikeModel},
     on_foot::{HEIGHT, Player},
     passenger_view::BEHIND,
@@ -164,7 +165,7 @@ fn dull_the_paint(
     stolen: Query<&StolenBike>,
     models: Query<Entity, With<BikeModel>>,
     children: Query<&Children>,
-    painted: Query<&MeshMaterial3d<StandardMaterial>>,
+    painted: Query<&MeshMaterial3d<StandardMaterial>, Without<Glass>>,
     mut materials: ResMut<Assets<StandardMaterial>>,
 ) {
     let is_old = lent.iter().any(|lent| lent.0.is_old());
