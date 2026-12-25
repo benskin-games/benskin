@@ -289,7 +289,7 @@ type Kinds = (Has<WaterCopy>, Has<FarTown>);
 fn save_triangles(
     mut small: Query<(&GlobalTransform, &mut VisibleEntities, WhichOne), Small>,
     things: Query<(&GlobalTransform, &Aabb, Option<&Mirrored>, Kinds)>,
-    joined: Query<(), With<Joined>>,
+    joined: Query<Option<&Mirrored>, With<Joined>>,
     mirror: Res<Mirror>,
 ) {
     for (camera, mut seen, (looks_around, looks_back)) in &mut small {
@@ -302,8 +302,8 @@ fn save_triangles(
         };
         seen.get_mut(TypeId::of::<Mesh3d>()).retain(|thing| {
             // The bike of the player has no known size while its parts are drawn together.
-            if is_inside && joined.contains(*thing) {
-                return false;
+            if let Ok(mirrored) = joined.get(*thing) {
+                return !is_inside && !(mirror.shows_copies && mirrored.is_some());
             }
             // What else has no known size, such as the glow of the lamps, stays.
             things.get(*thing).map_or(true, |(place, bounds, mirrored, (is_copy, is_far))| {
