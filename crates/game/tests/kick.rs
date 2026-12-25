@@ -141,6 +141,8 @@ fn a_kick_from_the_bike_shakes_off_a_dog_and_a_goat() {
         run(&mut app, 0.5);
         assert_eq!(seen(&app).0, 1, "{beast:?}");
         assert!(matches!(phase(&mut app), Phase::Flees(..)), "{:?}", phase(&mut app));
+        let world = app.world_mut();
+        assert!(!world.query::<&Chaser>().iter(world).any(Chaser::has_cloth), "it lets go");
         let lies = place_of::<Chaser>(&mut app).unwrap();
         run(&mut app, 3.5);
         let now = place_of::<Chaser>(&mut app).unwrap();

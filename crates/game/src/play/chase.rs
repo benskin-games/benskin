@@ -277,6 +277,9 @@ pub(crate) fn hunt(
             animal.goes_after(friends);
             friends += 1;
         }
+        if floored.is_some() {
+            animal.drops_cloth();
+        }
         let seconds = seconds * Floored::pace(floored);
         let event = animal.step(&prey, is_free, seconds);
         let next = place(&shape, animal);
