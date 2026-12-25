@@ -8,6 +8,7 @@ use bevy::{prelude::*, window::PrimaryWindow};
 
 use crate::{
     bike::Bike,
+    bike_plate::BikePlateArea,
     dashboard::{Dashboard, MoneyPlace, MoneyShows, Size},
     mini_map::SmallMapArea,
     purse::Purse,
@@ -149,14 +150,24 @@ impl Amount {
     }
 }
 
-/// Puts the money at its place, past the small map when it would cover it.
+/// What holds both the small map and the drawing of the bike. Either may be hidden.
+fn around(map: Rect, bike: Rect) -> Rect {
+    match (map.is_empty(), bike.is_empty()) {
+        (true, _) => bike,
+        (_, true) => map,
+        _ => map.union(bike),
+    }
+}
+
+/// Puts the money at its place, past the small map and the bike when it would cover them.
 fn fit(
     window: Single<Ref<Window>, With<PrimaryWindow>>,
-    map: Option<Res<SmallMapArea>>,
+    (map, bike): (Option<Res<SmallMapArea>>, Option<Res<BikePlateArea>>),
     (page, dashboard): (Option<Res<Page>>, Res<Dashboard>),
     mut money: Single<&mut Node, With<Money>>,
 ) {
-    let moved = map.as_ref().is_some_and(|map| map.is_changed());
+    let moved = map.as_ref().is_some_and(|map| map.is_changed())
+        || bike.as_ref().is_some_and(|bike| bike.is_changed());
     let turned = page.as_ref().is_some_and(|page| page.is_changed());
     let changed = window.is_changed() || dashboard.is_changed() || moved || turned;
     if !changed && !money.is_added() {
@@ -167,7 +178,10 @@ fn fit(
     let covered = page.filter(|page| page.previews()).map_or(0.0, |page| page.covers());
     let left = covered * window.width();
     let screen = window.size() - Vec2::X * left;
-    let map = map.map_or(Rect::default(), |map| map.0);
+    let map = around(
+        map.map_or(Rect::default(), |map| map.0),
+        bike.map_or(Rect::default(), |bike| bike.0),
+    );
     let map = Rect::from_corners(map.min - Vec2::X * left, map.max - Vec2::X * left);
     let from_the_edge = px(from_the_edge(place, dashboard.money_size, screen, map));
     let side = if place == MoneyPlace::TopLeft { side(screen.x) } else { 0.0 };
