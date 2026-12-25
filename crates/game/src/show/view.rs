@@ -14,6 +14,7 @@ use crate::{
     crossing::Crosser,
     edge::Bank,
     ground_look::{self, surface_color},
+    ground_photos::GroundPhotosPlugin,
     hazard::{self, Goat},
     look::{Captured, Device, Look as CameraLook, LookInput, LookSettings},
     photo,
@@ -104,7 +105,7 @@ impl Plugin for ViewPlugin {
             .init_resource::<Bindings>()
             .init_resource::<Captured>()
             .init_resource::<WasUsed>()
-            .add_plugins(SkyPlugin)
+            .add_plugins((SkyPlugin, GroundPhotosPlugin))
             .init_resource::<jolt::Jolt>()
             .add_systems(Startup, spawn_camera)
             .add_systems(

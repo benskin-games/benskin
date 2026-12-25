@@ -4,7 +4,7 @@ import { readdirSync, readFileSync } from "node:fs";
 import { join } from "node:path";
 import { test } from "node:test";
 
-for (const kind of ["models", "sounds"]) {
+for (const kind of ["models", "sounds", "ground"]) {
   const folder = join(import.meta.dirname, "../crates/game/assets", kind);
   const sources = readFileSync(join(folder, "SOURCES.txt"), "utf8")
     .split("\n")
@@ -25,7 +25,7 @@ for (const kind of ["models", "sounds"]) {
 
     test(`${name} names its commit and its licence`, () => {
       assert.match(commit, /^[0-9a-f]{40}$/);
-      assert.match(licence, /^CC-BY-4\.0$/);
+      assert.match(licence, /^(CC-BY-4\.0|CC0-1\.0)$/);
     });
   }
 }

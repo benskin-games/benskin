@@ -127,6 +127,11 @@ fn lane(points: &[Point], quality: f32, life: Life) -> Vec<Street> {
     points.windows(2).map(|ends| Street::new(ends[0], ends[1], quality, life)).collect()
 }
 
+/// The same lane, with a road of paving stones.
+fn paved(lane: Vec<Street>) -> Vec<Street> {
+    lane.into_iter().map(Street::paved).collect()
+}
+
 /// The main street and the roads that somebody planned, with crooked lanes between them.
 fn centre() -> Vec<Vec<Street>> {
     let main = |from, to, quality, life| Street::new((0.0, from), (0.0, to), quality, life).main();
@@ -140,7 +145,7 @@ fn centre() -> Vec<Vec<Street>> {
         // The heavy axis, well paved. It goes on through the new quarter.
         lane(&[(-190.0, -150.0), (480.0, -150.0)], 0.95, Life::Axis),
         lane(&[(-190.0, 90.0), (190.0, 90.0)], 0.05, Life::Trade),
-        lane(&[(120.0, 90.0), (120.0, -150.0)], 0.85, Life::Homes),
+        paved(lane(&[(120.0, 90.0), (120.0, -150.0)], 0.85, Life::Homes)),
         lane(
             &[(-120.0, 90.0), (-136.0, 38.0), (-112.0, -30.0), (-130.0, -92.0), (-120.0, -150.0)],
             0.3,
@@ -164,7 +169,7 @@ fn grid() -> Vec<Vec<Street>> {
         across(240.0, 30.0, 0.3, Life::NewHomes),
         across(240.0, 150.0, 0.15, Life::NewHomes),
         along(240.0, 0.35, Life::NewHomes),
-        along(320.0, 0.85, Life::Homes),
+        paved(along(320.0, 0.85, Life::Homes)),
         along(400.0, 0.3, Life::NewHomes),
         along(480.0, 0.1, Life::Quiet),
     ]
