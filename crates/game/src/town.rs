@@ -83,8 +83,8 @@ impl Thing {
     fn band(&self) -> Band {
         match self {
             Self::Hole(_) => HOLES_HERE,
-            Self::Kept(_) => KEPT_HERE,
-            Self::Object(_) | Self::Pole(..) | Self::Vehicle(_) => SMALL_HERE,
+            Self::Kept(it) if !it.kind.gives_way() => KEPT_HERE,
+            Self::Kept(_) | Self::Object(_) | Self::Pole(..) | Self::Vehicle(_) => SMALL_HERE,
             Self::Building(it) if it.height < 2.0 => SMALL_HERE,
             Self::Building(_) | Self::Lamp(_) => HERE,
         }
@@ -307,6 +307,10 @@ fn spawn(
             let (width, depth, height) = kind.size();
             let place = standing::low(area, *towards, shape);
             let mut kept = commands.spawn((Name::new("Clutter"), Beside(*kind), Streamed, place));
+            if kind.gives_way() {
+                // For `wares`. The physics asks for it as soon as the collider is there.
+                kept.insert(CollisionEventsEnabled);
+            }
             if kind.is_solid() {
                 let solid = Collider::cuboid(width, height + FOOT, depth);
                 let middle = Vec3::Y * (height - FOOT) / 2.0;

@@ -17,6 +17,9 @@ pub(super) const UNITS: &[Unit] = &[
         scene.start = named(PlaceKind::Crossroads);
     }),
     unit("market", "The market", |_, scene| scene.start = named(PlaceKind::Market)),
+    unit("traders", "The street of the traders", |_, scene| {
+        scene.start = before(Vec2::new(-60.0, 90.0));
+    }),
     unit("bus-station", "The buses from other towns", |_, scene| {
         scene.start = named(PlaceKind::BusStation);
     }),
