@@ -16,7 +16,7 @@ use bevy::{camera::visibility::VisibilityRange, light::NotShadowCaster, prelude:
 
 use super::{
     OUT_OF_SIGHT,
-    built::{BuiltThing, boxed, built_things},
+    built::{BuiltThing, boxed},
     loading::Loading,
     making::{FAR, PLAIN},
     near::{AHEAD, AT_THE_START},
@@ -24,7 +24,6 @@ use super::{
 };
 use crate::{
     finish::TownPaint,
-    ground::Shape,
     mirror::Eye,
     quality::{self, QualityChoice},
     soup::Soup,
@@ -112,11 +111,11 @@ impl Part {
 }
 
 impl FarTowns {
-    /// Forgets the last map and lists what people built on this one.
-    pub(super) fn list(&mut self, map: &Map, shape: &Shape) {
+    /// Forgets the last map and lists what people built on this one, out of all `things`.
+    pub(super) fn list(&mut self, things: Vec<BuiltThing>) {
         let mut parts: BTreeMap<Region, Vec<BuiltThing>> = BTreeMap::new();
-        for thing in built_things(map, shape) {
-            if thing.look.shows_from_afar() {
+        for thing in things {
+            if thing.look.shows_from_afar() && !thing.look.is_plant() {
                 parts.entry(thing.region).or_default().push(thing);
             }
         }

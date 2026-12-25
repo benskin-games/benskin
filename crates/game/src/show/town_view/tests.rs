@@ -12,6 +12,7 @@ use bevy::{
 
 use super::*;
 use super::{
+    built::all_things,
     far::{FAR_WHEN_LIGHT, Region, middle_of},
     near::{Standing, needs, standing_on},
 };
@@ -198,7 +199,10 @@ fn the_light_through_a_round_parasol_is_round_too() {
 #[test]
 fn the_list_of_the_first_models_is_right() {
     let path = concat!(env!("CARGO_MANIFEST_DIR"), "/../../scripts/first-models.txt");
-    let standing: Vec<Standing> = standing_on(&street::map());
+    let standing: Vec<Standing> = {
+        let (map, shape) = (street::map(), Shape::default());
+        standing_on(&map, &all_things(&map, &shape))
+    };
     let first: BTreeSet<_> =
         [Level::Least, Level::Light, Level::Medium, Level::Strong, Level::Full]
             .into_iter()

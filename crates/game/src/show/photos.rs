@@ -20,9 +20,9 @@ const TEXEL: usize = 4;
 /// download.
 fn side(platform: Platform) -> u32 {
     match platform {
-        Platform::Computer => 1024,
-        // `just web` leaves the large ones out.
-        Platform::Phone | Platform::Browser => 512,
+        // `just web` leaves the large ones out, so a browser on a computer has none of them.
+        Platform::Computer if cfg!(not(target_arch = "wasm32")) => 1024,
+        Platform::Computer | Platform::Phone | Platform::Browser => 512,
     }
 }
 
@@ -73,13 +73,19 @@ impl Album {
             }));
         }
         let work = self.shrinking.take_if(|work| work.is_ready())?;
-        let depth_or_array_layers = self.names.len() as u32;
+        let mut depth_or_array_layers = self.names.len() as u32;
+        let mut data = work.finish();
+        // In a browser, wgpu takes six layers for the sides of a cube, and then shows none of them.
+        if depth_or_array_layers.is_multiple_of(6) {
+            data.extend_from_within(..data.len() / self.names.len());
+            depth_or_array_layers += 1;
+        }
         let layers = Extent3d { width: side, height: side, depth_or_array_layers };
         let format = TextureFormat::Rgba8Unorm;
         let usage = RenderAssetUsages::RENDER_WORLD;
         let mut image = Image::new_uninit(layers, TextureDimension::D2, format, usage);
         image.texture_descriptor.mip_level_count = side.ilog2() + 1;
-        image.data = Some(work.finish());
+        image.data = Some(data);
         Some(image)
     }
 }
@@ -117,6 +123,8 @@ fn half(photo: &[u8], side: usize) -> Vec<u8> {
 
 #[cfg(test)]
 mod tests {
+    use bevy::tasks::{AsyncComputeTaskPool, TaskPool};
+
     use super::*;
 
     #[test]
@@ -128,6 +136,25 @@ mod tests {
         assert_eq!(all.len(), 2 * 21 * TEXEL);
         assert!(all[..21 * TEXEL].iter().all(|&it| it == 10));
         assert!(all[21 * TEXEL..].iter().all(|&it| it == 200));
+    }
+
+    #[test]
+    fn six_photos_never_become_a_cube() {
+        AsyncComputeTaskPool::get_or_init(TaskPool::new);
+        let photo = |images: &mut Assets<Image>| images.add(Image::default());
+        for (count, layers) in [(5, 5), (6, 7)] {
+            let mut images = Assets::default();
+            let mut album = Album::new("walls", &["a", "b", "c", "d", "e", "f"][..count]);
+            (album.side, album.loading) =
+                (Some(1), (0..count).map(|_| photo(&mut images)).collect());
+            let picture = loop {
+                if let Some(picture) = album.picture(&mut images) {
+                    break picture;
+                }
+            };
+            assert_eq!(picture.texture_descriptor.size.depth_or_array_layers, layers);
+            assert_eq!(picture.data.unwrap().len(), layers as usize * TEXEL);
+        }
     }
 
     #[test]

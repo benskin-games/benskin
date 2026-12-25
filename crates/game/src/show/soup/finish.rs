@@ -192,7 +192,9 @@ impl Soup {
 
     /// Darkens the corners that see little of the sky. This takes the longest of all.
     async fn lit(mut self) -> Self {
+        work::pause().await;
         let tree = Tree::new(self.0.iter().map(|it| it.corners).collect());
+        work::pause().await;
         let mut known: HashMap<([i32; 3], [i32; 3]), f32> = HashMap::new();
         for triangle in &mut self.0 {
             work::pause().await;

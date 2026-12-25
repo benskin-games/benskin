@@ -7,6 +7,7 @@ use bevy::prelude::*;
 
 use super::{
     Looks, New,
+    built::all_things,
     far::FarTowns,
     files::{Files, Shelf, are_settled, open},
     making::{Made, make},
@@ -28,13 +29,16 @@ const AT_ONCE: usize = 6;
 /// The time between two looks at the map, in seconds. A bike goes 5 m meanwhile.
 const EVERY: f32 = 0.25;
 
+/// Looks that are made together.
+type Batch = Steps<Vec<(Look, Made)>>;
+
 /// The looks that are on their way.
 #[derive(Resource, Default)]
 pub struct Loading {
     standing: Vec<Standing>,
     needs: HashMap<Look, Need>,
     files: HashMap<Look, Files>,
-    making: Option<(HashSet<Look>, Steps<Vec<(Look, Made)>>)>,
+    making: Option<(HashSet<Look>, Batch)>,
     since_asked: f32,
     /// Whether each part of the far town shows all that is there. `far.rs` sets it.
     pub(super) far_is_done: bool,
@@ -67,10 +71,11 @@ pub(super) fn list(
     (town, shape): (Res<Town>, Res<Shape>),
     mut far: ResMut<FarTowns>,
 ) {
-    loading.standing = standing_on(&town.0);
+    let things = all_things(&town.0, &shape);
+    loading.standing = standing_on(&town.0, &things);
     loading.needs.clear();
     loading.since_asked = f32::INFINITY;
-    far.list(&town.0, &shape);
+    far.list(things);
 }
 
 /// Starts to load what the player needs next, and lets go of what is far behind.

@@ -1,6 +1,8 @@
 //! How much of the sky each corner of a model sees. Corners, undersides and the foot of a wall are
 //! darker, so a thing stands on its ground, whatever the hour.
 
+use std::sync::LazyLock;
+
 use bevy::prelude::*;
 
 /// Only what is closer than this makes a corner darker, in metres.
@@ -13,6 +15,8 @@ const OFF: f32 = 0.015;
 const RAYS: usize = 14;
 /// The most triangles in one leaf of the tree.
 const LEAF: usize = 4;
+/// How many places along each side the tree tries before it cuts a group in two.
+const SLICES: usize = 12;
 /// Deeper than any tree of a model.
 const DEEPEST: usize = 48;
 
@@ -102,21 +106,81 @@ fn grow(
     depth: usize,
 ) -> usize {
     let mine = &mut triangles[first..first + count];
-    let corners = || mine.iter().flatten().copied();
-    let (low, high) = (corners().fold(Vec3::MAX, Vec3::min), corners().fold(Vec3::MIN, Vec3::max));
+    let (low, high) = around(mine.iter().flatten().copied());
     let at = nodes.len();
     let is_leaf = count <= LEAF || depth + 3 > DEEPEST;
     nodes.push(Node { low, high, leaf: is_leaf.then_some((first, count)), second: 0 });
     if !is_leaf {
-        let axis = (high - low).max_position();
-        let middle = |it: &[Vec3; 3]| it[0][axis] + it[1][axis] + it[2][axis];
-        let half = count / 2;
-        mine.select_nth_unstable_by(half, |one, other| middle(one).total_cmp(&middle(other)));
-        grow(nodes, triangles, first, half, depth + 1);
-        let second = grow(nodes, triangles, first + half, count - half, depth + 1);
+        let one = divide(mine);
+        grow(nodes, triangles, first, one, depth + 1);
+        let second = grow(nodes, triangles, first + one, count - one, depth + 1);
         nodes[at].second = second;
     }
     at
+}
+
+/// Sorts the triangles into two groups whose boxes are small, for few rays meet a small box. Says how
+/// many are in the first group. Two halves of the same size would take a ray three times as long.
+fn divide(triangles: &mut [[Vec3; 3]]) -> usize {
+    let middle = |it: &[Vec3; 3]| (it[0] + it[1] + it[2]) / 3.0;
+    let count = triangles.len();
+    let (low, high) = around(triangles.iter().map(middle));
+    // Cuts at a few places along each side are nearly as good as cuts at every triangle.
+    let step = (high - low).max(Vec3::splat(1e-6)) / SLICES as f32;
+    let slice =
+        |it: &[Vec3; 3], axis: usize| (((middle(it) - low) / step)[axis] as usize).min(SLICES - 1);
+    // Rays meet a box as often as its sides are large.
+    let cost = |&(low, high, count): &Group| {
+        if count == 0 { 0.0 } else { (high - low).dot((high - low).yzx()) * count as f32 }
+    };
+    let mut best = (f32::INFINITY, 0, 0);
+    for axis in 0..3 {
+        let mut slices = [NOTHING; SLICES];
+        for triangle in triangles.iter() {
+            let (low, high) = around(triangle.iter().copied());
+            let group = &mut slices[slice(triangle, axis)];
+            *group = join(*group, (low, high, 1));
+        }
+        let mut after = [NOTHING; SLICES];
+        for at in (1..SLICES).rev() {
+            after[at - 1] = join(after[at], slices[at]);
+        }
+        let mut before = NOTHING;
+        for at in 0..SLICES - 1 {
+            before = join(before, slices[at]);
+            let both = cost(&before) + cost(&after[at]);
+            if before.2 > 0 && after[at].2 > 0 && both < best.0 {
+                best = (both, axis, at);
+            }
+        }
+    }
+    let (least, axis, last) = best;
+    if least.is_infinite() {
+        // All of them are at the same place.
+        return count / 2;
+    }
+    let mut first = 0;
+    for at in 0..count {
+        if slice(&triangles[at], axis) <= last {
+            triangles.swap(first, at);
+            first += 1;
+        }
+    }
+    first
+}
+
+/// A box around some triangles, and how many they are.
+type Group = (Vec3, Vec3, usize);
+
+const NOTHING: Group = (Vec3::MAX, Vec3::MIN, 0);
+
+fn join(one: Group, other: Group) -> Group {
+    (one.0.min(other.0), one.1.max(other.1), one.2 + other.2)
+}
+
+/// The two corners of the box around these places.
+fn around(places: impl Iterator<Item = Vec3>) -> (Vec3, Vec3) {
+    places.fold((Vec3::MAX, Vec3::MIN), |(low, high), it| (low.min(it), high.max(it)))
 }
 
 /// How far a ray goes to a triangle, from either side, or infinity.
@@ -135,17 +199,22 @@ fn meets(&[a, b, c]: &[Vec3; 3], from: Vec3, way: Vec3) -> f32 {
     if u >= 0.0 && v >= 0.0 && u + v <= 1.0 && far > 1e-4 { far } else { f32::INFINITY }
 }
 
-/// Rays all around a normal, more of them along it. They are always the same.
-fn ways(normal: Vec3) -> impl Iterator<Item = Vec3> {
+/// The rays around `Z`, more of them along it.
+static WAYS: LazyLock<[Vec3; RAYS]> = LazyLock::new(|| {
     const GOLDEN: f32 = 2.399_963;
-    let side = normal.any_orthonormal_vector();
-    let up = normal.cross(side);
-    (0..RAYS).map(move |ray| {
+    std::array::from_fn(|ray| {
         let share = (ray as f32 + 0.5) / RAYS as f32;
         let (sin, cos) = (ray as f32 * GOLDEN).sin_cos();
         let flat = share.sqrt();
-        (side * cos + up * sin) * flat + normal * (1.0 - share).sqrt()
+        Vec3::new(cos * flat, sin * flat, (1.0 - share).sqrt())
     })
+});
+
+/// Rays all around a normal. They are always the same.
+fn ways(normal: Vec3) -> impl Iterator<Item = Vec3> {
+    let side = normal.any_orthonormal_vector();
+    let up = normal.cross(side);
+    WAYS.iter().map(move |way| side * way.x + up * way.y + normal * way.z)
 }
 
 #[cfg(test)]

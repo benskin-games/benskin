@@ -5,8 +5,9 @@ use std::sync::atomic::{AtomicUsize, Ordering};
 
 #[cfg(target_arch = "wasm32")]
 use std::pin::Pin;
+#[cfg(any(test, not(target_arch = "wasm32")))]
+use std::pin::pin;
 use std::{
-    pin::pin,
     task::{Context, Poll, Waker},
     time::Duration,
 };
@@ -77,7 +78,7 @@ impl<T: Send + 'static> Steps<T> {
         #[cfg(not(target_arch = "wasm32"))]
         {
             let _ = slice;
-            return check_ready(&mut self.task);
+            check_ready(&mut self.task)
         }
         #[cfg(target_arch = "wasm32")]
         {
@@ -93,37 +94,33 @@ impl<T: Send + 'static> Steps<T> {
     }
 }
 
-/// Makes one value of each item, on several cores, and keeps the order. In a browser, on its only
-/// thread. It uses threads of its own: a pool of Bevy, asked from another one, can wait forever.
+/// Makes one value of each item, on several cores, and keeps the order. It uses threads
+/// of its own: a pool of Bevy, asked from another one, can wait forever.
+#[cfg(not(target_arch = "wasm32"))]
 pub(crate) fn on_all_cores<I: Send + Sync, T: Send>(
     items: &[I],
     make: impl Fn(&I) -> T + Sync,
 ) -> Vec<T> {
-    #[cfg(target_arch = "wasm32")]
-    return items.iter().map(make).collect();
-    #[cfg(not(target_arch = "wasm32"))]
-    {
-        let next = AtomicUsize::new(0);
-        let worker = || {
-            let mut done = Vec::new();
-            loop {
-                let at = next.fetch_add(1, Ordering::Relaxed);
-                let Some(item) = items.get(at) else { return done };
-                done.push((at, make(item)));
-            }
-        };
-        let cores = std::thread::available_parallelism().map_or(1, usize::from);
-        // One core stays free for the frames.
-        let workers = cores.saturating_sub(1).clamp(1, MOST_WORKERS);
-        let mut made = std::thread::scope(|scope| {
-            let others: Vec<_> = (0..workers).map(|_| scope.spawn(worker)).collect();
-            let joined = others.into_iter().map(|it| it.join());
-            let made = joined.map(|it| it.unwrap_or_else(|panic| std::panic::resume_unwind(panic)));
-            made.flatten().collect::<Vec<_>>()
-        });
-        made.sort_by_key(|(at, _)| *at);
-        made.into_iter().map(|(_, value)| value).collect()
-    }
+    let next = AtomicUsize::new(0);
+    let worker = || {
+        let mut done = Vec::new();
+        loop {
+            let at = next.fetch_add(1, Ordering::Relaxed);
+            let Some(item) = items.get(at) else { return done };
+            done.push((at, make(item)));
+        }
+    };
+    let cores = std::thread::available_parallelism().map_or(1, usize::from);
+    // One core stays free for the frames.
+    let workers = cores.saturating_sub(1).clamp(1, MOST_WORKERS);
+    let mut made = std::thread::scope(|scope| {
+        let others: Vec<_> = (0..workers).map(|_| scope.spawn(worker)).collect();
+        let joined = others.into_iter().map(|it| it.join());
+        let made = joined.map(|it| it.unwrap_or_else(|panic| std::panic::resume_unwind(panic)));
+        made.flatten().collect::<Vec<_>>()
+    });
+    made.sort_by_key(|(at, _)| *at);
+    made.into_iter().map(|(_, value)| value).collect()
 }
 
 /// A place where long work may stop until the next frame. Only a browser stops here: elsewhere,
@@ -140,6 +137,7 @@ pub(crate) async fn pause() {
 }
 
 /// Does work that has pauses, without any.
+#[cfg(any(test, not(target_arch = "wasm32")))]
 pub(crate) fn now<T>(work: impl Future<Output = T>) -> T {
     let mut work = pin!(work);
     let mut context = Context::from_waker(Waker::noop());

@@ -6,7 +6,10 @@ use std::collections::HashMap;
 use benskin_sim::{cars::DRIVES, map::Map, quality::Level};
 use bevy::prelude::*;
 
-use super::far::{FAR_WHEN_LIGHT, far_until};
+use super::{
+    built::BuiltThing,
+    far::{FAR_WHEN_LIGHT, far_until},
+};
 use crate::{town_look::Look, wares};
 
 /// What shows at most this far from the player is there before they see the map, in metres.
@@ -28,23 +31,16 @@ pub(super) struct Standing {
     pub(super) look: Look,
 }
 
-/// Everything on this map that has a look.
-pub(super) fn standing_on(map: &Map) -> Vec<Standing> {
-    let buildings = map.buildings().into_iter();
-    let buildings = buildings.map(|it| (it.area.middle(), Look::of(it.kind, it.variant)));
-    let objects =
-        map.objects().into_iter().map(|it| (it.at, Look::of_object(it.kind, it.at.into())));
-    let vehicles = map.vehicles().into_iter().map(|it| (it.area.middle(), Look::Vehicle(it.kind)));
+/// Everything on this map that has a look. `things` is what `all_things` found there.
+pub(super) fn standing_on(map: &Map, things: &[BuiltThing]) -> Vec<Standing> {
     let kept = benskin_sim::clutter::clutter(map).into_iter();
     let kept = kept.map(|it| (it.area.middle(), Look::Beside(it.kind)));
-    let all = buildings
-        .chain(objects)
-        .chain(vehicles)
-        .chain(kept)
-        .chain(map.lamps().into_iter().map(|it| (it.at, Look::Lamp)))
+    let kept = kept
         .chain(map.kiosk.map(|at| (at, Look::Kiosk)))
-        .chain(map.workshop.map(|at| (at, Look::Workshop)));
-    all.map(|(at, look)| Standing { at: at.into(), look }).collect()
+        .chain(map.workshop.map(|at| (at, Look::Workshop)))
+        .map(|(at, look)| Standing { at: at.into(), look });
+    let things = things.iter().map(|it| Standing { at: it.place.translation.xz(), look: it.look });
+    things.chain(kept).collect()
 }
 
 /// How far something with this look shows on this level, in metres. Nothing when the level leaves it
@@ -116,6 +112,7 @@ mod tests {
     use benskin_sim::map::{BuildingKind, ObjectKind};
 
     use super::*;
+    use crate::{ground::Shape, town_view::built::all_things};
 
     const HOUSE: Look = Look::Building(BuildingKind::House, 0);
     const LAMP: Look = Look::Lamp;
@@ -155,7 +152,7 @@ mod tests {
     fn a_light_level_asks_for_the_plain_tree() {
         let map = Map::first(21);
         let trees = |level| {
-            needs(&standing_on(&map), Vec2::ZERO, level)
+            needs(&standing_on(&map, &all_things(&map, &Shape::default())), Vec2::ZERO, level)
                 .into_keys()
                 .filter(|look| matches!(look, Look::Tree(_)))
                 .count()
