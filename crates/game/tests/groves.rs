@@ -70,7 +70,7 @@ fn a_trunk_stops_a_bike() {
 }
 
 /// A place in high grass where a bike can ride 40 metres towards the lowest `z`.
-fn meadow() -> (f32, f32) {
+fn meadow() -> Option<(f32, f32)> {
     let map = street::map();
     let grass = Grass::of(&map).within(&Area::around((0.0, -450.0), (60.0, 200.0)));
     let trees = grass.groves().trees(&Area::around((0.0, -450.0), (60.0, 200.0)));
@@ -83,7 +83,7 @@ fn meadow() -> (f32, f32) {
     let places = (0..120u8).flat_map(|column| {
         (0..90u8).map(move |row| (f32::from(column) - 60.0, f32::from(row) * 4.0 - 610.0))
     });
-    places.into_iter().find(is_free).expect("40 metres of high grass without a tree")
+    places.into_iter().find(is_free)
 }
 
 #[test]
@@ -110,7 +110,8 @@ fn a_bike_is_much_slower_in_high_grass_than_on_the_road() {
         }
         fastest
     };
-    let (road, grass) = (fastest((1.0, 0.0)), fastest(meadow()));
+    let meadow = meadow().expect("40 metres of high grass without a tree");
+    let (road, grass) = (fastest((1.0, 0.0)), fastest(meadow));
     println!("{road} m/s on the road, {grass} m/s in the grass");
     assert!(grass > 5.0 && grass < 0.6 * road, "{grass} m/s, {road} m/s on the road");
 }
