@@ -17,7 +17,10 @@ use crate::{
     on_foot::{self, OnFoot},
     settings_page::Page,
     textures,
+    thrown::Thrown,
 };
+
+use super::jolt::Jolt;
 
 /// How fast the camera follows the bike and its turns, per second.
 const CAMERA_STIFFNESS: f32 = 5.0;
@@ -84,6 +87,13 @@ type BikePlace<'w, 's> = Single<
     (Entity, &'static Transform, Option<&'static Moving>),
     (With<Bike>, Without<Camera3d>),
 >;
+
+/// How the picture shakes, and whether the driver lost his seat.
+#[derive(SystemParam)]
+pub(crate) struct Crash<'w, 's> {
+    jolt: Res<'w, Jolt>,
+    thrown: Query<'w, 's, (), With<Thrown>>,
+}
 
 /// The driver off the bike.
 type Walker = (Entity, &'static OnFoot, &'static Transform);
@@ -154,7 +164,7 @@ impl CameraClock<'_> {
 }
 
 pub(crate) fn follow(
-    clock: CameraClock,
+    (clock, crash): (CameraClock, Crash),
     (look, mode, page): (Res<CameraLook>, Res<CameraMode>, Option<Res<Page>>),
     bike: BikePlace,
     walker: Option<Single<Walker, Without<Camera3d>>>,
@@ -177,7 +187,7 @@ pub(crate) fn follow(
             (bike.translation, (-ahead.x).atan2(-ahead.z))
         }
     };
-    let from_his_eyes = *mode == CameraMode::Driver && walker.is_none();
+    let from_his_eyes = *mode == CameraMode::Driver && walker.is_none() && crash.thrown.is_empty();
     let orbit = orbit.get_or_insert_with(|| {
         let look = Vec2::new(look.yaw(), look.pitch());
         let shot = CameraMode::Behind.shot();
@@ -226,6 +236,9 @@ pub(crate) fn follow(
     orbit.aside += (aside - orbit.aside) * (1.0 - (-LOOK_STIFFNESS * seconds).exp());
     if orbit.aside.abs() > 1e-4 {
         camera.rotate_local_y(orbit.aside);
+    }
+    if !crash.jolt.is_over() {
+        camera.rotation *= crash.jolt.turn();
     }
 }
 

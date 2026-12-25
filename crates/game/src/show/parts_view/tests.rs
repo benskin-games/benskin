@@ -6,7 +6,9 @@ use super::*;
 #[test]
 fn every_broken_part_shows() {
     for part in Part::ALL {
-        let shows = REPLACED.iter().any(|it| it.0 == part) || part == Part::Wheel;
+        let shows = REPLACED.iter().any(|it| it.0 == part)
+            || BENT.iter().any(|it| it.0 == part)
+            || part == Part::Shocks;
         assert!(shows, "{part:?}");
     }
 }
