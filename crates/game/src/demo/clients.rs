@@ -1,8 +1,9 @@
 use benskin_sim::bandit::{Clues, Stranger};
 use bevy::prelude::*;
 
-use super::{AfterTheScene, Scene, Stage, Unit, unit};
+use super::{AfterTheScene, Scene, Stage, Unit, ready::is_ready, unit};
 use crate::{
+    bike::Bike,
     client::{self, Client, Passenger},
     ground::Shape,
     riders::{Traffic, Waving},
@@ -13,6 +14,8 @@ use crate::{
 
 /// Where someone waits beside the main street, as `x` and `z`, in metres.
 const WAITS: (f32, f32) = (4.6, -20.0);
+/// How long the client still sits there, in seconds.
+const LOOKS_AROUND: f32 = 2.0;
 /// Where a client who flees says they go. They get nervous 45 m before it.
 const PRETENDS: Vec2 = Vec2::new(0.0, -100.0);
 
@@ -30,6 +33,10 @@ pub(super) const UNITS: &[Unit] = &[
         waits(app, Passenger::MarketTrader);
     }),
     unit("two", "A second client waits", |app, _| waits(app, Passenger::MarketTrader)),
+    unit("gets-off", "The client is there, pays and gets off", |app, scene| {
+        sits(scene, Passenger::Businesswoman);
+        app.add_systems(FixedUpdate, arrive.run_if(is_ready));
+    }),
     unit("flees", "The client jumps off without paying", |app, _| {
         app.add_systems(Stage, plan_to_flee.in_set(AfterTheScene));
     }),
@@ -70,5 +77,18 @@ fn stranger(app: &mut App, who: Passenger, is_bandit: bool) {
 fn plan_to_flee(mut commands: Commands, clients: Query<Entity, With<Client>>) {
     for client in &clients {
         commands.entity(client).remove::<Travels>().insert((Flees::default(), GoesTo(PRETENDS)));
+    }
+}
+
+/// The place of the client is where the bike stands.
+fn arrive(
+    time: Res<Time>,
+    mut since: Local<f32>,
+    bike: Single<&Transform, With<Bike>>,
+    mut clients: Query<&mut GoesTo, With<Client>>,
+) {
+    *since += time.delta_secs();
+    if *since > LOOKS_AROUND {
+        clients.iter_mut().for_each(|mut to| to.0 = bike.translation.xz());
     }
 }
