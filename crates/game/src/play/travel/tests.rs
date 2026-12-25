@@ -12,6 +12,7 @@ use crate::{
     deep_water::{LastSafe, Sinks},
     fallen_poles::{Fallen, FallenPoles},
     ground::Streamed,
+    play::groves::Trunks,
     power::Power,
 };
 
@@ -114,6 +115,18 @@ fn a_bank_of_the_last_map_is_no_safe_place_on_the_next_one() {
     let bike = app.world().entity(bike);
     assert!(!bike.contains::<Sinks>(), "it still sinks");
     assert_eq!(bike.get::<LastSafe>().unwrap().0, None, "it goes back to {before:?}");
+}
+
+#[test]
+fn the_trunks_around_a_rider_are_those_of_his_map() {
+    let mut app = game();
+    ride_through_the_gate(&mut app, Region::FirstRoad);
+    let mut bikes = app.world_mut().query_filtered::<&Transform, With<Bike>>();
+    let bike = bikes.single(app.world()).unwrap().translation.xz();
+    let mut trunks = app.world_mut().query_filtered::<&Transform, With<Trunks>>();
+    let places: Vec<Vec2> = trunks.iter(app.world()).map(|it| it.translation.xz()).collect();
+    assert!(places.len() > 3, "{places:?}");
+    assert!(places.iter().all(|it| it.distance(bike) < 60.0), "{places:?} around {bike}");
 }
 
 #[test]

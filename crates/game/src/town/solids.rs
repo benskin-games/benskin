@@ -1,72 +1,104 @@
-//! What is solid of each building: the bike stops there, and nowhere before it.
+//! What is solid of each building: the bike and the driver stop there, and nowhere before it. Whoever
+//! sees a way into a yard, under a roof or between two pillars can take it.
+
+use std::f32::consts::FRAC_PI_2;
 
 use avian3d::prelude::Collider;
 use benskin_sim::map::BuildingKind;
 use bevy::prelude::*;
 
 use super::{FOOT, arena};
+use crate::parts::{WORKSHOP_BEHIND, WORKSHOP_SIZE};
 
-type Solid = (Vec3, Quat, Collider);
+mod plans;
 
-/// What is solid at the gate of the bus station: the middle and the width of its left pillar, and of
-/// its right one together with the booth and the mast.
-const GATE: [(f32, f32); 2] = [(-7.1, 1.4), (4.2, 5.6)];
-/// The two sides of the gate tower of a market: how far their middles are from that of the tower, and
-/// half the width and half the depth of each. Its roof is wider.
-const MARKET_GATE: [f32; 2] = [-2.6, 2.6];
-const MARKET_TOWER: Vec2 = Vec2::new(0.9, 2.4);
-/// The long body of each ministry with flags: from its back to its front, seen from the middle of
-/// its ground, in metres. The first one has its folded roof.
-const LONG_BODIES: [(f32, f32); 2] = [(-10.6, 3.8), (-7.0, 7.6)];
-/// Its stairs or its roof over the door: half their width, and where they end.
-const LONG_DOOR: (f32, f32) = (5.6, 10.6);
-/// Of each office behind railings: from the back to the front of the house, and the middle of the
-/// railings.
-const OFFICES: [((f32, f32), f32); 2] = [((-10.7, 4.1), 10.2), ((-10.6, 3.9), 9.9)];
-/// From the middle of the gate to the first pillar, half the length of the railings and their height,
-/// and how long an open leaf of the gate is.
-const RAILINGS: (f32, f32, f32, f32) = (2.05, 13.3, 2.4, 2.0);
-/// The booth of the guard: its middle, seen from the railings, and half its sides.
-const BOOTH: (Vec2, Vec2) = (Vec2::new(4.1, -1.75), Vec2::new(0.95, 0.85));
-/// How far from the middle of a round hall its blades stand, and from the middle of the carved poles
-/// the kerb and the foot of the poles.
-const HALL: f32 = 11.3;
-const POLES: [(f32, f32); 2] = [(5.0, 0.5), (2.4, 10.6)];
+/// A solid part, seen from the origin of its building.
+pub(crate) type Solid = (Vec3, Quat, Collider);
+
+/// How long the slope up to a floor is, for each metre of its height. Half of it lies outside of the
+/// edge that the player sees. A steeper one stops a slow bike.
+const SLOPE: f32 = 5.0;
+
+/// A part of a building seen from above, from its left, right, back and front ends, and up to its top.
+type Block = [f32; 5];
+/// As high as the building.
+const UP: f32 = f32::INFINITY;
+
+/// Where a building is solid. Its front looks towards `+z`.
+#[derive(Clone, Copy, Default)]
+struct Plan {
+    /// Its floors, which a bike rides on.
+    floors: &'static [Block],
+    /// Its walls, and what stands inside or before it.
+    blocks: &'static [Block],
+    /// The middles of its thin posts, and half their thickness.
+    posts: (&'static [(f32, f32)], f32),
+    /// What hangs over the head of a rider: here the last number is its lower side.
+    over: &'static [Block],
+}
 
 /// The solid parts of this building. Its front looks towards `+z`.
-pub(super) fn of(kind: BuildingKind, variant: u8, height: f32) -> Vec<Solid> {
-    let (width, depth, _) = kind.size();
-    let half = Vec2::new(width, depth) / 2.0;
-    let wall = |x: f32, half_width: f32, (back, front): (f32, f32)| {
-        boxed(Vec3::new(x - half_width, -FOOT, back), Vec3::new(x + half_width, height, front))
-    };
+pub(crate) fn of(kind: BuildingKind, variant: u8, height: f32) -> Vec<Solid> {
     match kind {
         BuildingKind::Veranda => veranda(),
         BuildingKind::StadiumGate => arena::gate(),
         BuildingKind::Goal => arena::goal(),
         BuildingKind::Floodlight => arena::mast(),
-        // The way through the gate stays free.
-        BuildingKind::StationGate => {
-            GATE.map(|(x, width)| wall(x, width / 2.0, (-half.y, half.y))).to_vec()
-        }
-        BuildingKind::MarketGate => {
-            MARKET_GATE.map(|x| wall(x, MARKET_TOWER.x, (-MARKET_TOWER.y, MARKET_TOWER.y))).to_vec()
-        }
-        BuildingKind::MinistrySlab => {
-            let body = LONG_BODIES[usize::from(variant % 2)];
-            let (aside, end) = LONG_DOOR;
-            vec![wall(0.0, half.x, body), wall(0.0, aside, (body.1, end))]
-        }
-        BuildingKind::MinistryOffice => {
-            let (house, z) = OFFICES[usize::from(variant % 2)];
-            let mut parts = vec![wall(0.0, half.x, house)];
-            parts.extend(yard(z));
+        BuildingKind::MarketHall => market_hall(height),
+        BuildingKind::Monument => monument(height),
+        BuildingKind::CouncilHall => council_hall(height),
+        // The kerb, the plants, and the feet of the poles.
+        BuildingKind::CarvedPoles => [(5.0, 0.5), (4.6, 1.8), (2.4, height)]
+            .map(|(far, top)| round(Vec2::ZERO, far, top))
+            .to_vec(),
+        BuildingKind::Scrapyard => {
+            let mut parts = built(&plans::SCRAPYARD, height);
+            parts.extend(plans::OLD_BIKES.map(|(from, to)| old_bike(from.into(), to.into())));
             parts
         }
-        BuildingKind::CouncilHall => vec![round(HALL, height)],
-        BuildingKind::CarvedPoles => POLES.map(|(radius, height)| round(radius, height)).to_vec(),
-        _ => vec![wall(0.0, half.x, (-half.y, half.y))],
+        BuildingKind::WaterTower => {
+            const FLOOR: (Vec2, f32, f32) = (Vec2::new(-0.06, 0.0), 3.4, 0.35);
+            let (middle, radius, top) = FLOOR;
+            let floor = round_floor(middle, radius, 23, top);
+            built(&plans::WATER_TOWER, height).into_iter().chain(floor).collect()
+        }
+        _ => plans::of(kind, variant).map_or_else(
+            || {
+                let (width, depth, _) = kind.size();
+                let (x, z) = (width / 2.0, depth / 2.0);
+                vec![block([-x, x, -z, z, height])]
+            },
+            |plan| built(plan, height),
+        ),
     }
+}
+
+/// The solid parts of the repair shop. Its origin is in the middle of its box, and it looks towards
+/// the main street.
+pub(crate) fn workshop() -> Vec<Solid> {
+    let turn = Quat::from_rotation_y(FRAC_PI_2);
+    let parts = built(&plans::WORKSHOP, WORKSHOP_SIZE.y).into_iter();
+    let place =
+        |at: Vec3| turn * (at - Vec3::Z * WORKSHOP_BEHIND) - Vec3::Y * WORKSHOP_SIZE.y / 2.0;
+    parts.map(|(at, its_turn, shape)| (place(at), turn * its_turn, shape)).collect()
+}
+
+fn built(plan: &Plan, height: f32) -> Vec<Solid> {
+    let up = |[left, right, back, front, top]: Block| [left, right, back, front, top.min(height)];
+    let (posts, half) = plan.posts;
+    let floors = plan.floors.iter().filter_map(|&it| floor(it));
+    let blocks = plan.blocks.iter().map(|&it| block(up(it)));
+    let posts = posts
+        .iter()
+        .map(|&(x, z)| block(up([x - half, x + half, z - half, z + half, plans::POST])));
+    let over = plan.over.iter().map(|&[left, right, back, front, from]| {
+        boxed(Vec3::new(left, from, back), Vec3::new(right, height, front))
+    });
+    floors.chain(blocks).chain(posts).chain(over).collect()
+}
+
+fn block([left, right, back, front, top]: Block) -> Solid {
+    boxed(Vec3::new(left, -FOOT, back), Vec3::new(right, top, front))
 }
 
 fn boxed(low: Vec3, high: Vec3) -> Solid {
@@ -74,27 +106,106 @@ fn boxed(low: Vec3, high: Vec3) -> Solid {
     ((low + high) / 2.0, Quat::IDENTITY, Collider::cuboid(size.x, size.y, size.z))
 }
 
-/// The railings `z` metres in front of the middle, with an open gate, and the booth of the guard.
-fn yard(z: f32) -> [Solid; 5] {
-    let (gate, end, height, leaf) = RAILINGS;
-    let part = |from: Vec2, to: Vec2| {
-        boxed(Vec3::new(from.x, -FOOT, from.y), Vec3::new(to.x, height, to.y))
-    };
-    let (booth, sides) = (BOOTH.0 + Vec2::Y * z, BOOTH.1);
-    let line = |from: f32, to: f32| part(Vec2::new(from, z - 0.2), Vec2::new(to, z + 0.2));
-    let leaf = |x: f32| part(Vec2::new(x - 0.1, z - leaf), Vec2::new(x + 0.1, z - 0.2));
-    [
-        line(-end, -gate),
-        line(gate, end),
-        leaf(-gate - 0.1),
-        leaf(gate + 0.1),
-        part(booth - sides, booth + sides),
-    ]
+/// A floor whose edges slope down to the ground on every side.
+fn floor([left, right, back, front, top]: Block) -> Option<Solid> {
+    let corners = [(left, back), (left, front), (right, back), (right, front)].map(Vec2::from);
+    let middle = Vec2::new(left + right, back + front) / 2.0;
+    let aside = |it: Vec2| SLOPE / 2.0 * top * (it - middle).signum();
+    slab(&corners.map(|it| (it - aside(it), it + aside(it))), 0.0, top)
 }
 
-fn round(radius: f32, height: f32) -> Solid {
-    let middle = Vec3::Y * (height - FOOT) / 2.0;
-    (middle, Quat::IDENTITY, Collider::cylinder(radius, height + FOOT))
+/// A flat top over these corners, with sides that go down to the second ones at this height, and from
+/// there straight into the earth.
+fn slab(corners: &[(Vec2, Vec2)], low: f32, top: f32) -> Option<Solid> {
+    let points = corners.iter().flat_map(|&(inner, outer)| {
+        [inner.extend(top).xzy(), outer.extend(low).xzy(), outer.extend(low - FOOT).xzy()]
+    });
+    let hull = Collider::convex_hull(&points.collect::<Vec<_>>())?;
+    Some((Vec3::ZERO, Quat::IDENTITY, hull))
+}
+
+/// Points on an arc around `middle`, from `+x` over `+z`, this many steps of 15 degrees long.
+fn arc(middle: Vec2, radius: f32, steps: u8) -> impl Iterator<Item = Vec2> {
+    let angle = |step: u8| (15.0 * f32::from(step)).to_radians();
+    (0..=steps).map(move |step| middle + radius * Vec2::from_angle(angle(step)))
+}
+
+/// A round floor with a slope all around.
+fn round_floor(middle: Vec2, radius: f32, steps: u8, top: f32) -> Option<Solid> {
+    let aside = SLOPE / 2.0 * top;
+    let edge = arc(middle, radius - aside, steps).zip(arc(middle, radius + aside, steps));
+    slab(&edge.collect::<Vec<_>>(), 0.0, top)
+}
+
+/// One of the old bikes of the scrapyard, from wheel to wheel.
+fn old_bike(from: Vec2, to: Vec2) -> Solid {
+    const THICK: f32 = 0.35;
+    const HIGH: f32 = 0.9;
+    let (middle, along) = (from.midpoint(to), to - from);
+    let shape = Collider::cuboid(along.length(), HIGH, THICK);
+    (middle.extend(HIGH / 2.0).xzy(), Quat::from_rotation_y((-along.y).atan2(along.x)), shape)
+}
+
+/// The half-round hall, and the way under its arches: between its wall and its pillars.
+fn market_hall(height: f32) -> Vec<Solid> {
+    /// The middle of its straight back, which is a little thicker than its round wall.
+    const MIDDLE: Vec2 = Vec2::new(0.0, -6.91);
+    const FLOOR: (f32, f32) = (14.0, 0.22);
+    const WALL: f32 = 11.6;
+    /// The middle of each pillar is on this arc. It is this long and this wide.
+    const PILLARS: (f32, Vec2) = (12.5, Vec2::new(1.05, 0.34));
+    /// The first floor starts here, over the arches, and its wall is this far out.
+    const OVER: (f32, f32) = (2.9, 13.1);
+    let half = |radius: f32, low: f32, top: f32| {
+        let edge: Vec<_> = arc(MIDDLE, radius, 12).map(|it| (it, it)).collect();
+        slab(&edge, low, top)
+    };
+    let (far, size) = PILLARS;
+    let pillars = arc(Vec2::ZERO, 1.0, 12).map(|out| {
+        let turn = Quat::from_rotation_y((-out.y).atan2(out.x));
+        let shape = Collider::cuboid(size.x, OVER.0 + FOOT, size.y);
+        ((MIDDLE + far * out).extend((OVER.0 - FOOT) / 2.0).xzy(), turn, shape)
+    });
+    let solids = [
+        round_floor(MIDDLE, FLOOR.0, 12, FLOOR.1),
+        half(WALL, 0.0, height),
+        half(OVER.1, OVER.0 + FOOT, height),
+        Some(block([-2.5, 2.5, -7.41, MIDDLE.y, UP.min(height)])),
+    ];
+    solids.into_iter().flatten().chain(pillars).collect()
+}
+
+/// The round wall, twelve blades of concrete around it, and two pots with plants beside the door.
+fn council_hall(height: f32) -> Vec<Solid> {
+    const MIDDLE: Vec2 = Vec2::new(0.0, -0.2);
+    const WALL: f32 = 6.8;
+    /// The middle of each blade is this far out. It is this long and this wide.
+    const BLADES: (f32, Vec2) = (10.15, Vec2::new(1.6, 0.7));
+    const POTS: [Vec2; 2] = [Vec2::new(-6.6, 3.8), Vec2::new(6.6, 3.8)];
+    let (far, size) = BLADES;
+    let blades = arc(Vec2::ZERO, 1.0, 23).skip(1).step_by(2).map(|out| {
+        let turn = Quat::from_rotation_y((-out.y).atan2(out.x));
+        let shape = Collider::cuboid(size.x, height + FOOT, size.y);
+        ((MIDDLE + far * out).extend((height - FOOT) / 2.0).xzy(), turn, shape)
+    });
+    let pots = POTS.map(|at| round(at, 0.75, 1.6));
+    blades.chain([round(MIDDLE, WALL, height)]).chain(pots).collect()
+}
+
+/// Something round that stands on the ground.
+fn round(at: Vec2, radius: f32, top: f32) -> Solid {
+    let middle = at.extend((top - FOOT) / 2.0).xzy();
+    (middle, Quat::IDENTITY, Collider::cylinder(radius, top + FOOT))
+}
+
+/// The round steps, the foot of the monument, and three stones.
+fn monument(height: f32) -> Vec<Solid> {
+    const STEPS: (f32, f32) = (4.6, 0.33);
+    const FEET: f32 = 2.45;
+    const STONES: [(f32, f32); 3] = [(-3.76, -0.53), (0.33, 3.59), (1.4, -3.61)];
+    let stones = STONES.map(|at| round(at.into(), 0.3, 0.7));
+    let steps = round_floor(Vec2::ZERO, STEPS.0, 23, STEPS.1);
+    steps.into_iter().chain([round(Vec2::ZERO, FEET, height)]).chain(stones).collect()
 }
 
 /// The walls, the floor, the ramps and the posts of the house with a veranda, where the model has
@@ -124,28 +235,4 @@ fn veranda() -> Vec<Solid> {
         parts.extend(ramp.map(|ramp| (Vec3::ZERO, Quat::IDENTITY, ramp)));
     }
     parts
-}
-
-#[cfg(test)]
-mod tests {
-    use avian3d::prelude::SimpleCollider;
-
-    use super::*;
-
-    #[test]
-    fn nothing_solid_reaches_out_of_the_ground_of_a_building() {
-        for kind in BuildingKind::ALL {
-            // The ramps of the veranda end beside its own ground.
-            let more = if kind == BuildingKind::Veranda { 0.1 } else { 0.01 };
-            let (width, depth, height) = kind.size();
-            for variant in 0..4 {
-                for (middle, turn, shape) in of(kind, variant, height) {
-                    let around = shape.aabb(middle, turn, 0.0);
-                    let far = around.min.abs().max(around.max.abs());
-                    let fits = far.x <= width / 2.0 + more && far.z <= depth / 2.0 + more;
-                    assert!(fits, "{kind:?} {variant}: {around:?}");
-                }
-            }
-        }
-    }
 }

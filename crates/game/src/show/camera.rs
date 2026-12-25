@@ -85,6 +85,16 @@ pub(crate) struct Shot {
 }
 
 impl Shot {
+    /// The same way around the bike, but low and close enough for a room.
+    pub(crate) fn under_a_roof(self) -> Self {
+        Self {
+            target: self.target.min(0.8),
+            up: self.up.min(0.7),
+            back: self.back.min(4.2),
+            side: self.side,
+        }
+    }
+
     /// The point the camera looks at, from the middle of the bike.
     pub(crate) fn target(self) -> Vec3 {
         Vec3::Y * self.target
@@ -119,6 +129,17 @@ mod tests {
 
     fn at_rest(mode: CameraMode) -> Vec3 {
         mode.shot().arm(0.0, Vec2::ZERO)
+    }
+
+    #[test]
+    fn every_camera_fits_under_the_floor_above() {
+        // The lowest ceiling that a bike rides under, from the middle of the bike.
+        const CEILING: f32 = 2.4;
+        for mode in CameraMode::ALL {
+            let shot = mode.shot().under_a_roof();
+            let height = (shot.target() + shot.arm(0.0, Vec2::ZERO)).y;
+            assert!(height < CEILING - 0.35, "{mode:?} is at {height} m");
+        }
     }
 
     #[test]

@@ -27,7 +27,7 @@ use crate::{
     weather::{self, DaysBefore, Water, Wetness},
 };
 
-mod solids;
+pub(crate) mod solids;
 
 /// How far from the bike something exists, in metres. A house is then 7 pixels high on a phone.
 const HERE: Band = Band { enter: 400.0, leave: 440.0 };

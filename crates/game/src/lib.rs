@@ -59,6 +59,7 @@ pub use show::{bike_mirrors, bike_plate, pitch_view};
 pub(crate) use show::lamp_post;
 
 pub use play::turbo;
+pub use show::groves_view;
 pub use show::pylons;
 pub use show::turbo_button;
 
@@ -111,6 +112,7 @@ impl Plugin for SimulationPlugin {
             strangers::StrangersPlugin,
             fallen_poles::FallenPolesPlugin,
             turbo::TurboPlugin,
+            play::groves::GrovesPlugin,
         ));
         play::one_thread::run_fixed_step_on_one_thread(app);
     }
@@ -149,7 +151,10 @@ pub fn add_game_plugins(app: &mut App, store: impl ports::TextStore) {
             (driver_view::DriverViewPlugin, foot_down::FootDownViewPlugin),
             town_view::TownViewPlugin,
             (cars::CarsPlugin, cars_view::CarsViewPlugin, coats::CoatsPlugin),
-            (weeds::WeedsPlugin, cables::CablesPlugin, pitch_view::PitchPlugin),
+            (
+                (weeds::WeedsPlugin, groves_view::GrovesViewPlugin),
+                (cables::CablesPlugin, pitch_view::PitchPlugin),
+            ),
             passenger_view::PassengerViewPlugin,
             (chase::ChasePlugin, chase_view::ChaseViewPlugin),
         ),

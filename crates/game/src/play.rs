@@ -16,6 +16,7 @@ pub mod fallen_poles;
 pub(crate) mod footing;
 pub mod games;
 pub mod ground;
+pub mod groves;
 pub mod hazard;
 pub mod headlamp;
 pub mod knock;
