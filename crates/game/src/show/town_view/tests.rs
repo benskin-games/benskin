@@ -34,6 +34,7 @@ const MOST_MESHES: usize = 40;
 struct Made {
     looks: HashMap<Look, [Mesh; 3]>,
     cloth: HashMap<Look, [Mesh; 2]>,
+    food: HashMap<Look, [Mesh; 2]>,
     far: Vec<(Region, Mesh)>,
 }
 
@@ -59,17 +60,40 @@ fn made() -> Made {
     let start = Instant::now();
     while !app.world().resource::<Loading>().is_done() {
         app.update();
-        assert!(start.elapsed() < Duration::from_secs(60), "the models never load");
+        // The other tests share the cores of a small machine, so this can take over a minute there.
+        assert!(start.elapsed() < Duration::from_secs(240), "the models never load");
     }
     let world = app.world_mut();
     let mut far = world.query::<(&FarTown, &Mesh3d)>();
-    let Looks { meshes: looks, cloth, .. } = world.resource::<Looks>();
+    let Looks { meshes: looks, cloth, food, .. } = world.resource::<Looks>();
     let meshes = world.resource::<Assets<Mesh>>();
     let get = |mesh: &Handle<Mesh>| meshes.get(mesh).cloned().unwrap();
     let far = far.iter(world).map(|(far, mesh)| (far.0, get(&mesh.0))).collect();
-    let looks = looks.iter().map(|(&look, details)| (look, details.each_ref().map(get)));
+    let food = food.iter().map(|(&look, (copies, _))| (look, copies.each_ref().map(get)));
+    let food: HashMap<_, _> = food.collect();
+    let looks = looks.iter().map(|(&look, details)| {
+        let [near, middle, far] = details.each_ref().map(get);
+        let near = match food.get(&look) {
+            Some([_, light]) if !light_copies::is_only_food(look) => together(&near, light),
+            Some([_, light]) => light.clone(),
+            None => near,
+        };
+        (look, [near, middle, far])
+    });
     let cloth = cloth.iter().map(|(&look, copies)| (look, copies.each_ref().map(get)));
-    Made { looks: looks.collect(), cloth: cloth.collect(), far }
+    Made { looks: looks.collect(), cloth: cloth.collect(), food, far }
+}
+
+/// The shape of a stall and its food, without colours.
+fn together(stall: &Mesh, food: &Mesh) -> Mesh {
+    let [mut both, food] = [stall, food].map(|mesh| {
+        let corners = mesh.attribute(Mesh::ATTRIBUTE_POSITION).unwrap().clone();
+        Mesh::new(mesh.primitive_topology(), mesh.asset_usage)
+            .with_inserted_attribute(Mesh::ATTRIBUTE_POSITION, corners)
+            .with_inserted_indices(mesh.indices().unwrap().clone())
+    });
+    both.merge(&food).unwrap();
+    both
 }
 
 fn triangles(mesh: &Mesh) -> usize {
@@ -84,7 +108,7 @@ fn bounds(mesh: &Mesh) -> (Vec3, Vec3) {
 
 #[test]
 fn every_model_fits_its_ground_and_the_town_fits_the_lowest_tier() {
-    let Made { looks, far, .. } = &*MADE;
+    let Made { looks, far, food, .. } = &*MADE;
     let far: Vec<_> = far
         .iter()
         .map(|(region, mesh)| {
@@ -175,6 +199,9 @@ fn every_model_fits_its_ground_and_the_town_fits_the_lowest_tier() {
                         usize::from(near >= reach.whole) + usize::from(near >= reach.middle);
                     seen += triangles(&looks[&look][detail]);
                     meshes.insert((Some(look), paint, None, detail));
+                    if detail == 0 && food.contains_key(&look) {
+                        meshes.insert((Some(look), None, None, usize::MAX));
+                    }
                 }
                 if seen > worst.0 {
                     worst = (seen, eye);
@@ -194,5 +221,22 @@ fn the_light_through_a_round_parasol_is_round_too() {
     assert!(!cloth.is_empty());
     for (look, [plain, round]) in cloth {
         assert!(triangles(round) > triangles(plain), "{look:?}");
+    }
+}
+
+#[test]
+fn food_has_the_size_that_it_flies_with_and_a_light_copy() {
+    let Made { food, .. } = &*MADE;
+    let stalls = food.keys().filter(|look| matches!(look, Look::Building(..))).count();
+    assert!(stalls >= 9, "only {stalls} stalls have food with a picture");
+    for (&look, [whole, light]) in food {
+        assert!(triangles(light) * 2 < triangles(whole), "{look:?}");
+        if let Look::Ware(name) = look {
+            assert!(triangles(whole) <= 8_500 && triangles(light) <= 1_350, "{name}");
+            for (low, high) in [whole, light].map(bounds) {
+                let off = (high - low - look.size()).abs().max_element();
+                assert!(off < 0.12 && low.y.abs() < 0.02, "{name} is {off} m off");
+            }
+        }
     }
 }

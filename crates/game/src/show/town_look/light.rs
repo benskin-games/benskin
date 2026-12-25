@@ -123,7 +123,7 @@ impl Look {
                 by_level([50.0, 60.0, 130.0, 250.0, 250.0])
             }
             // Its goods have many triangles, and they are as small as a cone.
-            Self::Building(BuildingKind::Display, _) => by_level([40.0, 50.0, 130.0, 250.0, 250.0]),
+            Self::Building(BuildingKind::Display, _) => by_level([36.0, 42.0, 130.0, 250.0, 250.0]),
             _ if self.is_plant() => Some(250.0),
             _ if !self.shows_from_afar() => by_level([90.0, 110.0, 180.0, 250.0, 250.0]),
             _ => None,
@@ -146,7 +146,7 @@ impl Look {
             // Beside the player, the corners of the light copy show even in a small picture.
             return match level {
                 Level::Least => Reach { whole: 8.0, middle: 30.0 },
-                Level::Light => Reach { whole: 8.5, middle: 40.0 },
+                Level::Light => Reach { whole: 8.5, middle: 36.0 },
                 Level::Medium => Reach { whole: 25.0, middle: 110.0 },
                 Level::Strong => Reach { whole: 60.0, middle: 250.0 },
                 Level::Full => Reach { whole: 120.0, middle: 500.0 },
@@ -161,18 +161,17 @@ impl Look {
             }
         }
         if self.is_goods() || matches!(self, Self::Building(BuildingKind::Display, _)) {
-            // Each fruit in a crate or a basket has 80 triangles, so one place has up to 10,000. A
-            // light level shows the light copies.
+            // Its food has up to 30,000 triangles, so its light copy takes over earlier: see
+            // `whole_food`.
             return match level {
-                Level::Least => Reach { whole: 4.0, middle: 25.0 },
-                Level::Light => Reach { whole: 5.0, middle: 35.0 },
-                // Pitches stand side by side.
+                Level::Least => Reach { whole: 7.5, middle: 25.0 },
+                Level::Light => Reach { whole: 8.0, middle: 35.0 },
                 Level::Medium if matches!(self, Self::Beside(_)) => {
-                    Reach { whole: 9.0, middle: 110.0 }
+                    Reach { whole: 15.0, middle: 110.0 }
                 }
-                Level::Medium => Reach { whole: 12.0, middle: 110.0 },
-                Level::Strong => Reach { whole: 20.0, middle: 250.0 },
-                Level::Full => Reach { whole: 30.0, middle: 500.0 },
+                Level::Medium => Reach { whole: 25.0, middle: 110.0 },
+                Level::Strong => Reach { whole: 40.0, middle: 250.0 },
+                Level::Full => Reach { whole: 60.0, middle: 500.0 },
             };
         }
         if matches!(self, Self::Lamp) && !level.is_light() {
@@ -195,9 +194,15 @@ impl Look {
             };
         }
         let is_tall = matches!(self, Self::Building(BuildingKind::TwoStorey, _));
-        // A roof on many posts has up to 3,000 triangles, and trucks stand beside the market.
-        let is_open =
-            matches!(self, Self::Building(BuildingKind::Unfinished | BuildingKind::MarketShed, _));
+        // A roof on many posts has up to 3,000 triangles, and trucks stand beside the stalls and the
+        // market.
+        let is_open = matches!(
+            self,
+            Self::Building(
+                BuildingKind::Unfinished | BuildingKind::MarketShed | BuildingKind::Stall,
+                _
+            )
+        );
         match (level, self.is_small()) {
             // Two of them can face each other across a street, with 2,000 triangles each, and two
             // cars with 6,000 each can stand in front.
@@ -207,10 +212,10 @@ impl Look {
             (Level::Light, false) if is_tall => Reach { whole: 16.0, middle: 78.0 },
             (Level::Least, true) => Reach { whole: 8.0, middle: 25.0 },
             // Every packet on the shelves of a shop is a part, so shops are the heaviest of all.
-            (Level::Least, false) if self.sells() => Reach { whole: 13.0, middle: 65.0 },
+            (Level::Least, false) if self.sells() => Reach { whole: 12.0, middle: 65.0 },
             (Level::Least, false) => Reach { whole: 20.0, middle: 65.0 },
             (Level::Light, true) => Reach { whole: 10.0, middle: 35.0 },
-            (Level::Light, false) if self.sells() => Reach { whole: 14.0, middle: 78.0 },
+            (Level::Light, false) if self.sells() => Reach { whole: 13.0, middle: 78.0 },
             (Level::Light, false) => Reach { whole: 22.0, middle: 78.0 },
             (Level::Medium, true) => Reach { whole: 40.0, middle: 110.0 },
             (Level::Medium, false) => Reach { whole: 50.0, middle: 180.0 },
@@ -218,6 +223,22 @@ impl Look {
             (Level::Strong, false) => Reach { whole: 140.0, middle: 440.0 },
             (Level::Full, true) => Reach { whole: 160.0, middle: 500.0 },
             (Level::Full, false) => Reach { whole: 280.0, middle: 880.0 },
+        }
+    }
+
+    /// Up to where the food of a stall shows its whole model, in metres. A light level shows the light
+    /// copy from the start.
+    pub(crate) fn whole_food(self, level: Level) -> f32 {
+        // The pitches of a market stand side by side.
+        let is_pitch = matches!(self, Self::Beside(_));
+        match level {
+            Level::Least | Level::Light => 0.0,
+            Level::Medium if is_pitch => 6.0,
+            Level::Strong if is_pitch => 12.0,
+            Level::Full if is_pitch => 20.0,
+            Level::Medium => 12.0,
+            Level::Strong => 20.0,
+            Level::Full => 30.0,
         }
     }
 
