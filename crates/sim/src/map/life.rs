@@ -195,7 +195,8 @@ impl Life {
             Self::Station => (0.95, &[Minibus, Bus, Minibus, StationWagon, Taxi, Minibus]),
             Self::Estate => (0.5, &[Suv, Car, Suv, Pickup]),
             Self::Lowland => (0.12, &[Tricycle, Car]),
-            Self::Port => (0.95, &[Truck, Pickup, Tanker, Tricycle, DumpTruck, Taxi, Truck]),
+            // Its trucks stand among the containers, and take far fewer triangles than two of these.
+            Self::Port => (0.85, &[Tricycle, Pickup, Tricycle, Taxi, Tricycle]),
             Self::Quiet => (0.2, &[Car, Truck, Pickup, DumpTruck]),
             Self::OpenRoad => (0.3, &[StationWagon, Truck, Minibus, Tanker, Taxi, DumpTruck]),
         };
