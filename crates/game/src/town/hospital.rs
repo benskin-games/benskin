@@ -2,11 +2,25 @@
 //! under the roofs. The places are those of the models in `benskin-assets`.
 
 use avian3d::prelude::Collider;
+use benskin_sim::map::BuildingKind;
 use bevy::prelude::*;
 
 use super::{FOOT, arena::solid};
 
 type Solid = (Vec3, Quat, Collider);
+
+/// The solid parts of a building that is more than one box.
+pub(super) fn solids(kind: BuildingKind) -> Option<Vec<Solid>> {
+    Some(match kind {
+        BuildingKind::Hospital => main_block(),
+        BuildingKind::Emergency => emergency(),
+        BuildingKind::HospitalGate => gate(),
+        BuildingKind::Walkway => walkway(),
+        BuildingKind::LyceeGate => lycee_gate(),
+        BuildingKind::FlagMast => flag_mast(),
+        _ => return None,
+    })
+}
 
 /// A round post, as a box: its middle and half its width.
 fn post((x, z): (f32, f32), half: f32, top: f32) -> Solid {
@@ -14,7 +28,7 @@ fn post((x, z): (f32, f32), half: f32, top: f32) -> Solid {
 }
 
 /// The house with its tower, the steps, and the four posts of the canopy.
-pub(super) fn main_block() -> Vec<Solid> {
+fn main_block() -> Vec<Solid> {
     let mut parts = vec![
         solid((-19.6, -10.9), (19.6, 4.7), 16.0),
         solid((-3.9, 0.9), (3.9, 4.7), 20.0),
@@ -25,7 +39,7 @@ pub(super) fn main_block() -> Vec<Solid> {
 }
 
 /// The house, the step in front of it, and the four posts of the wide roof.
-pub(super) fn emergency() -> Vec<Solid> {
+fn emergency() -> Vec<Solid> {
     let mut parts =
         vec![solid((-9.5, -8.3), (9.5, 0.7), 4.3), solid((-9.5, 0.7), (9.5, 2.6), 0.25)];
     parts.extend([(-5.3, 2.2), (5.3, 2.2), (-5.3, 7.2), (5.3, 7.2)].map(|at| post(at, 0.4, 3.7)));
@@ -34,7 +48,7 @@ pub(super) fn emergency() -> Vec<Solid> {
 
 /// The walls on both sides, the barrier that is half up, and the house of the guard. People on foot
 /// have their own small door.
-pub(super) fn gate() -> Vec<Solid> {
+fn gate() -> Vec<Solid> {
     vec![
         solid((-14.5, -0.3), (-3.75, 0.3), 2.4),
         solid((-3.4, 0.95), (-2.9, 1.55), 1.1),
@@ -46,7 +60,7 @@ pub(super) fn gate() -> Vec<Solid> {
 }
 
 /// The floor, the bench and the four posts of a piece of the covered way.
-pub(super) fn walkway() -> Vec<Solid> {
+fn walkway() -> Vec<Solid> {
     let mut parts =
         vec![solid((-3.0, -1.15), (3.0, 1.15), 0.22), solid((-1.6, -0.8), (1.6, -0.45), 0.7)];
     parts.extend(
@@ -56,7 +70,7 @@ pub(super) fn walkway() -> Vec<Solid> {
 }
 
 /// The walls with their pencils, the shut leaf, and the open one that stands towards the street.
-pub(super) fn lycee_gate() -> Vec<Solid> {
+fn lycee_gate() -> Vec<Solid> {
     const TOP: f32 = 2.5;
     let turn = Quat::from_rotation_y(-1.25);
     let hinge = Vec3::new(-2.68, 0.0, -1.0);
@@ -70,7 +84,7 @@ pub(super) fn lycee_gate() -> Vec<Solid> {
 }
 
 /// The mast on its round step.
-pub(super) fn flag_mast() -> Vec<Solid> {
+fn flag_mast() -> Vec<Solid> {
     vec![post((0.0, 0.0), 1.5, 0.25), post((0.0, 0.0), 0.1, 7.4)]
 }
 
