@@ -86,11 +86,14 @@ impl Car {
     }
 }
 
+/// The height of what a car drives on: the road, or a speed bump on it.
+pub(crate) fn road(shape: &Shape, town: &Town, at: (f32, f32)) -> f32 {
+    shape.0.height(at.0, at.1) + bumps::above_the_road(&town.0.bumps, at)
+}
+
 /// A car on its lane at this place along it, with its tyres on the road or on a speed bump.
 fn place_on(kind: VehicleKind, lane: &Lane, along: f32, shape: &Shape, town: &Town) -> Transform {
-    let height =
-        |at: (f32, f32)| shape.0.height(at.0, at.1) + bumps::above_the_road(&town.0.bumps, at);
-    standing::on_its_tyres(kind, lane.at(along), lane.ahead(), height)
+    standing::on_its_tyres(kind, lane.at(along), lane.ahead(), |at| road(shape, town, at))
 }
 
 /// Lets some cars drive on the main roads.

@@ -2,6 +2,7 @@
 //! them vanish in the street. Their way is in `benskin_sim::way_home`.
 
 use benskin_sim::{
+    floors::Floors,
     map::Area,
     slip,
     way_home::{Door, Walk, Ways},
@@ -11,11 +12,13 @@ use bevy::prelude::*;
 use crate::{
     bike::Bike,
     client::{self, Passenger},
+    floor::{Floor, Raised},
     footing::Footing,
     ground::{Shape, Town},
     noise::Hears,
     parts, purse, rides,
     runaway::{self, Runner},
+    standing,
     town_look::Look,
     walking::Model,
 };
@@ -97,7 +100,7 @@ impl Plugin for WayHomePlugin {
     }
 }
 
-pub(crate) fn find_the_doors(mut commands: Commands, town: Res<Town>) {
+pub(crate) fn find_the_doors(mut commands: Commands, town: Res<Town>, shape: Res<Shape>) {
     let doors = town.0.buildings().into_iter().filter_map(|building| {
         Door::of(&building, Look::of(building.kind, building.variant).door())
     });
@@ -105,12 +108,13 @@ pub(crate) fn find_the_doors(mut commands: Commands, town: Res<Town>) {
     let others =
         [around(purse::KIOSK, purse::KIOSK_SIZE), around(parts::WORKSHOP, parts::WORKSHOP_SIZE)];
     commands.insert_resource(WaysHome(Ways::of(&town.0, doors.collect(), &others)));
+    commands.insert_resource(raised(&town, &shape));
 }
 
 pub(crate) fn set_down(
     mut commands: Commands,
     ways: Res<WaysHome>,
-    shape: Res<Shape>,
+    floor: Floor,
     bike: Single<&Transform, With<Bike>>,
     mut got_off: MessageReader<GotOff>,
 ) {
@@ -119,7 +123,7 @@ pub(crate) fn set_down(
         let sides = [-BESIDE, BESIDE].map(|x| bike.transform_point(seat.with_x(x)));
         let near = to.unwrap_or(bike.translation.xz());
         let Some(home) = ways.walk(&sides, near, who, client) else { continue };
-        let place = standing(&home.walk, &shape);
+        let place = floor.body(home.walk.place());
         let mut person =
             commands.spawn((Name::new("Walks home"), home, place, Visibility::default()));
         if let Some(who) = who {
@@ -128,17 +132,23 @@ pub(crate) fn set_down(
     }
 }
 
-/// The middle of the body of someone who walks.
-fn standing(walk: &Walk, shape: &Shape) -> Transform {
-    let (x, z) = walk.place();
-    Transform::from_xyz(x, shape.0.height(x, z) + client::SIZE.y / 2.0, z)
+/// The verandas, the steps and the halls of the town.
+pub(crate) fn raised(town: &Town, shape: &Shape) -> Raised {
+    let mut floors = Floors::default();
+    for building in town.0.buildings() {
+        let slabs = Look::of(building.kind, building.variant).floor();
+        if !slabs.is_empty() {
+            floors.add(&building, standing::building(&building, shape).translation.y, slabs);
+        }
+    }
+    Raised(floors)
 }
 
 type NotTheBike = (Without<Bike>, Without<Runner>);
 
 pub(crate) fn go_home(
     mut commands: Commands,
-    (time, shape, footing): (Res<Time>, Res<Shape>, Footing),
+    (time, floor, footing): (Res<Time>, Floor, Footing),
     bike: Single<&Transform, With<Bike>>,
     eyes: Query<&GlobalTransform, crate::mirror::Eye>,
     mut people: Query<(Entity, &mut WalksHome, &mut Transform, Option<&Hears>), NotTheBike>,
@@ -150,7 +160,7 @@ pub(crate) fn go_home(
         let careful = slip::on_foot(ground.grip(place.translation));
         let metres = home.speed * careful * pace * time.delta_secs();
         let is_inside = home.walk.go(metres);
-        *place = standing(&home.walk, &shape);
+        *place = floor.body(home.walk.place());
         let is_far = place.translation.distance(bike.translation) > OUT_OF_MIND;
         let is_seen =
             |eye: &GlobalTransform| eye.forward().dot(place.translation - eye.translation()) > 0.0;

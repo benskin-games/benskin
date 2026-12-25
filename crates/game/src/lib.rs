@@ -37,7 +37,7 @@ pub use play::{
     rides, rivals, runaway, second_client, soak, speech, stir, strangers, street, theft, touch,
     watering, weather,
 };
-pub(crate) use play::{footing, standing, work};
+pub(crate) use play::{floor, footing, standing, work};
 pub use show::{
     bike_joined, bike_view, bumps_view, cables, camera, cars_view, chase_view, coats, counter_page,
     crossing_view, cut, dashboard, driver_view, finish, first_start, hud, kit_view, lamp_button,

@@ -12,6 +12,7 @@ pub mod crossing;
 pub mod daylight;
 pub mod edge;
 pub mod fallen_poles;
+pub(crate) mod floor;
 pub(crate) mod footing;
 pub mod games;
 pub mod ground;

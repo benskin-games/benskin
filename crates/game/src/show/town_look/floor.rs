@@ -1,0 +1,110 @@
+//! The floors of each model that people walk on. A building whose floor is the ground, such as a
+//! stall, has none.
+
+use benskin_sim::{floors::Slab, map::BuildingKind};
+
+use super::Look;
+
+/// A slab from its left to its right side and from its back to its front, this high.
+const fn slab(sides: (f32, f32), ends: (f32, f32), up: f32) -> Slab {
+    Slab { sides, ends, up }
+}
+
+/// Its front is round, so the floor is one slab behind the other, each as wide as fits.
+const fn market_hall() -> [Slab; 9] {
+    const EDGE: [(f32, f32); 9] = [
+        (13.5, -3.3),
+        (12.8, -1.6),
+        (12.1, 0.0),
+        (11.0, 1.5),
+        (9.9, 2.95),
+        (8.4, 4.1),
+        (7.0, 5.15),
+        (5.3, 5.85),
+        (3.6, 6.55),
+    ];
+    let mut slabs = [slab((0.0, 0.0), (0.0, 0.0), 0.0); 9];
+    let mut at = 0;
+    while at < EDGE.len() {
+        let (half, front) = EDGE[at];
+        slabs[at] = slab((-half, half), (-6.93, front), 0.22);
+        at += 1;
+    }
+    slabs
+}
+
+impl Look {
+    /// Its verandas, steps and halls. When you change the floor of a model, change it here too. A test
+    /// compares them.
+    pub(crate) fn floor(self) -> &'static [Slab] {
+        let Self::Building(kind, edition) = self else { return &[] };
+        match (kind, edition) {
+            (BuildingKind::House, 0) => &const { [slab((-3.7, 3.7), (-3.35, 3.7), 0.25)] },
+            (BuildingKind::House, 1) => {
+                &const {
+                    [slab((-3.7, 3.6), (-3.25, 3.25), 0.34), slab((-1.1, 0.95), (3.15, 3.65), 0.17)]
+                }
+            }
+            (BuildingKind::House, 2) => {
+                &const {
+                    [slab((-3.7, 3.6), (-3.25, 3.25), 0.34), slab((-0.8, 1.25), (3.15, 3.65), 0.17)]
+                }
+            }
+            (BuildingKind::House, 3) => &const { [slab((-3.7, 3.7), (-2.8, 2.6), 0.22)] },
+            (BuildingKind::House, _) => &const { [slab((-3.75, 2.85), (-2.85, 2.95), 0.22)] },
+            (BuildingKind::Villa, 0 | 3) => &const { [slab((-5.7, 5.7), (-5.8, 4.0), 0.35)] },
+            (BuildingKind::Villa, _) => {
+                &const {
+                    [
+                        slab((-4.5, 4.5), (-5.3, 2.85), 0.5),
+                        slab((-1.15, 1.15), (2.75, 3.15), 0.33),
+                        slab((-1.15, 1.15), (2.75, 3.5), 0.17),
+                    ]
+                }
+            }
+            (BuildingKind::Shop, 0) => {
+                &const { [slab((-2.7, 2.75), (-2.6, 2.6), 0.25), slab((-0.8, 0.85), (2.55, 2.9), 0.13)] }
+            }
+            (BuildingKind::Shop, 1) => &const { [slab((-2.2, 2.25), (-1.25, 2.25), 0.22)] },
+            (BuildingKind::Shop, 3) => {
+                &const { [slab((-2.9, 2.95), (-2.2, 2.55), 0.22), slab((-0.8, 0.85), (2.5, 2.85), 0.11)] }
+            }
+            (BuildingKind::Bar, _) => {
+                &const { [slab((-3.15, 3.1), (-2.95, 2.9), 0.25), slab((-0.85, 0.8), (2.85, 3.2), 0.13)] }
+            }
+            (BuildingKind::Bank, _) => {
+                &const {
+                    [
+                        slab((-4.75, 4.75), (-4.55, 4.15), 0.3),
+                        slab((-1.85, 1.85), (4.05, 4.55), 0.15),
+                    ]
+                }
+            }
+            (BuildingKind::TwoStorey, 0) => &const { [slab((-4.2, 4.2), (-3.9, 4.05), 0.2)] },
+            (BuildingKind::TwoStorey, 1) => &const { [slab((-3.75, 3.75), (-3.9, 4.05), 0.22)] },
+            (BuildingKind::TwoStorey, _) => &const { [slab((-4.65, 4.7), (-4.1, 4.25), 0.22)] },
+            (BuildingKind::TallBuilding, _) => &const { [slab((-6.2, 6.2), (-5.15, 4.7), 0.2)] },
+            (BuildingKind::Rooms, 0) => &const { [slab((-8.35, 8.35), (-3.1, 2.55), 0.22)] },
+            (BuildingKind::Rooms, _) => &const { [slab((-7.85, 8.8), (-3.1, 2.55), 0.22)] },
+            (BuildingKind::TradingHouse, _) => {
+                &const {
+                    [
+                        slab((-7.35, 7.35), (-4.85, 4.85), 0.45),
+                        slab((-1.35, 1.35), (4.7, 5.15), 0.3),
+                        slab((-1.35, 1.35), (4.7, 5.45), 0.15),
+                    ]
+                }
+            }
+            (BuildingKind::GlassOffice, _) => &const { [slab((-6.95, 6.95), (-5.95, 5.95), 0.25)] },
+            // The hut at the back.
+            (BuildingKind::Scrapyard, _) => &const { [slab((-4.15, -1.45), (-3.25, -1.15), 0.1)] },
+            (BuildingKind::MarketHall, _) => &const { market_hall() },
+            (BuildingKind::ChiefHall, _) => &const { [slab((-5.8, 5.8), (-5.8, 5.8), 0.18)] },
+            (BuildingKind::Kitchen, _) => &const { [slab((-1.75, 1.8), (-1.45, 1.0), 0.08)] },
+            (BuildingKind::Unfinished, 0) => &const { [slab((-5.05, 5.05), (-4.2, 3.9), 0.2)] },
+            (BuildingKind::Unfinished, 1) => &const { [slab((-4.7, 3.9), (-3.8, 3.45), 0.3)] },
+            (BuildingKind::Unfinished, _) => &const { [slab((-4.7, 3.9), (-3.85, 3.4), 0.3)] },
+            _ => &[],
+        }
+    }
+}

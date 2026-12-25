@@ -288,7 +288,8 @@ fn make_looks(
     for (look, Textured { meshes: [mut near, mut light], texture, rolling }) in textured {
         if let Ok(triangles) = near.triangles() {
             let tree = Tree::new(triangles.map(|it| it.vertices).collect());
-            patches.extend(patch::patch_under(&tree).map(|patch| (look, patch)));
+            let patch = patch::patch_under(&tree).map(patch::under_a_vehicle);
+            patches.extend(patch.map(|patch| (look, patch)));
         }
         smooth::round_off(&mut near, ROUND);
         smooth::round_off(&mut light, ROUND);
