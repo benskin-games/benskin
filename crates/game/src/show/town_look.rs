@@ -104,11 +104,11 @@ impl Look {
     fn editions(kind: BuildingKind) -> u8 {
         match kind {
             BuildingKind::House => 5,
-            BuildingKind::Goods | BuildingKind::Shop => 4,
-            BuildingKind::Villa => 4,
+            BuildingKind::Goods => 7,
+            BuildingKind::Villa | BuildingKind::Shop | BuildingKind::Display => 4,
             BuildingKind::TwoStorey | BuildingKind::Unfinished => 3,
             BuildingKind::Rooms | BuildingKind::TradingHouse | BuildingKind::StiltHouse => 2,
-            BuildingKind::Terrace | BuildingKind::Display | BuildingKind::Stall => 2,
+            BuildingKind::Terrace | BuildingKind::Stall => 2,
             _ => 1,
         }
     }
