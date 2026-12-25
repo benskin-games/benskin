@@ -84,6 +84,8 @@ struct Stage;
 /// Reads the command line, then lists what there is or starts the game.
 #[must_use]
 pub fn main() -> AppExit {
+    #[cfg(all(target_os = "linux", target_env = "gnu"))]
+    crate::adapters::give_back_freed_memory();
     let words: Vec<_> = std::env::args().skip(1).collect();
     match read(&words) {
         Ok(Command::Tell(text)) => {
