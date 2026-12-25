@@ -42,6 +42,10 @@ const FOOT: f32 = 0.5;
 /// What is solid at the gate of the bus station: the middle and the width of its left pillar, and of
 /// its right one together with the booth and the mast.
 const GATE: [(f32, f32); 2] = [(-7.1, 1.4), (4.2, 5.6)];
+/// The two sides of the gate tower of a market: how far their middles are from that of the tower, and
+/// the width and the depth of each. Its roof is wider.
+const MARKET_GATE: [f32; 2] = [-2.6, 2.6];
+const MARKET_TOWER: Vec2 = Vec2::new(1.8, 4.8);
 /// The most things that appear in one step, so that no frame is late.
 const AT_ONCE: usize = 8;
 
@@ -244,6 +248,13 @@ fn spawn(
                 BuildingKind::QuayCrane => port::quay_crane(),
                 BuildingKind::YardCrane => port::yard_crane(),
                 BuildingKind::StationGate => GATE.map(|(x, width)| solid(x, width)).to_vec(),
+                BuildingKind::MarketGate => MARKET_GATE
+                    .map(|x| {
+                        let middle = Vec3::new(x, (height - FOOT) / 2.0, 0.0);
+                        let size = Vec3::new(MARKET_TOWER.x, height + FOOT, MARKET_TOWER.y);
+                        (middle, Quat::IDENTITY, Collider::cuboid(size.x, size.y, size.z))
+                    })
+                    .to_vec(),
                 _ => vec![solid(0.0, width)],
             };
             // The stalls, tables and goods of the traders give way. A shop does not.
