@@ -200,8 +200,7 @@ pub(crate) fn get_on(
     (time, places, prices, bargain): (Res<Time>, Res<Places>, Res<Prices>, Bargain),
     bike: Single<(Entity, &Transform, &LinearVelocity), Ridden>,
     (mut seated, strangers): (Query<&mut Client>, Query<(), With<OnBoard>>),
-    meeting: Res<Meeting>,
-    (runners, stolen): (Query<&Runner>, Query<&StolenBike>),
+    (meeting, runners, stolen): (Res<Meeting>, Query<&Runner>, Query<&StolenBike>),
     mut waving: Query<WhoWaves, Without<Bike>>,
     (mut day, mut rides, mut stood): (ResMut<Day>, Local<u64>, Local<f32>),
 ) {
