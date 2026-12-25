@@ -245,10 +245,6 @@ fn spawn(
                 BuildingKind::StadiumGate => arena::gate(),
                 BuildingKind::Goal => arena::goal(),
                 BuildingKind::Floodlight => arena::mast(),
-                BuildingKind::ScrapGate => scrap::gate(),
-                BuildingKind::MechanicShed => scrap::shed(),
-                BuildingKind::WreckHatchback => scrap::hatchback(),
-                BuildingKind::PartsShop => scrap::shop(),
                 BuildingKind::StationGate => GATE.map(|(x, width)| solid(x, width)).to_vec(),
                 BuildingKind::MarketGate => MARKET_GATE
                     .map(|x| {
@@ -257,7 +253,7 @@ fn spawn(
                         (middle, Quat::IDENTITY, Collider::cuboid(size.x, size.y, size.z))
                     })
                     .to_vec(),
-                _ => vec![solid(0.0, width)],
+                _ => scrap::solids(*kind).unwrap_or_else(|| vec![solid(0.0, width)]),
             };
             // The stalls, tables and goods of the traders give way. A shop does not.
             let is_wood = gives_way(*kind);
