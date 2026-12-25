@@ -12,6 +12,7 @@ use crate::{
     daylight::{Daylight, MORNING, SKY_DAY},
     dome::{self, DomePlugin},
     glow::GlowPlugin,
+    horizon::{self, HorizonPlugin},
     lamps::LampsViewPlugin,
     quality::{self, QualityChoice},
     show::beams::BeamsPlugin,
@@ -97,6 +98,7 @@ impl Plugin for SkyPlugin {
                 GlowPlugin,
                 BeamsPlugin,
                 DomePlugin,
+                HorizonPlugin,
                 bounce::MirrorsTheStreet,
             ))
             .insert_resource(ClearColor(SKY_DAY))
@@ -111,6 +113,7 @@ impl Plugin for SkyPlugin {
                     (
                         haze,
                         dome::color,
+                        horizon::color,
                         bounce::light_from_below,
                         wet_the_ground,
                         thicken_the_rain,
@@ -226,7 +229,8 @@ fn haze(air: Res<Air>, light: Res<StreetLight>, mut views: Query<&mut DistanceFo
 /// Changes the water on a material, unless nobody would see it.
 fn flood(materials: &mut Assets<Wet>, id: AssetId<Wet>, sheet: Sheet) -> bool {
     let Some(now) = materials.get(id).map(|wet| wet.extension.sheet) else { return false };
-    if !is_seen(now.film, sheet.film) && !is_seen(now.rain, sheet.rain) {
+    let changes = [(now.film, sheet.film), (now.rain, sheet.rain), (now.wind, sheet.wind)];
+    if !changes.into_iter().any(|(now, next)| is_seen(now, next)) {
         return false;
     }
     if let Some(mut wet) = materials.get_mut(id) {
@@ -241,7 +245,7 @@ fn wet_the_ground(
     earth: Res<Earth>,
     mut materials: ResMut<Assets<Wet>>,
 ) {
-    let sheet = Sheet { film: wetness.0, rain: air.rain, ..default() };
+    let sheet = Sheet { film: wetness.0, rain: air.rain, wind: air.wind, ..default() };
     if !flood(&mut materials, earth.0.id(), sheet) {
         return;
     }

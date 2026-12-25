@@ -36,7 +36,7 @@ const SIDES: u8 = 10;
 
 /// The models that have a light copy, with the file of that copy. It shows the texture of the whole
 /// model.
-const LIGHT_COPIES: [(&str, &str); 49] = [
+const LIGHT_COPIES: [(&str, &str); 65] = [
     ("building-bottling-works", "building-bottling-works-light"),
     ("building-factory", "building-factory-light"),
     ("building-fuel-tanks", "building-fuel-tanks-light"),
@@ -44,6 +44,22 @@ const LIGHT_COPIES: [(&str, &str); 49] = [
     ("building-transformer-yard", "building-transformer-yard-light"),
     ("building-warehouse", "building-warehouse-light"),
     ("building-warehouse-2", "building-warehouse-2-light"),
+    ("building-bridge-path", "building-bridge-path-light"),
+    ("building-bridge-path-long", "building-bridge-path-long-light"),
+    ("building-bridge-stone", "building-bridge-stone-light"),
+    ("building-bridge-stone-short", "building-bridge-stone-short-light"),
+    ("building-bridge-tar", "building-bridge-tar-light"),
+    ("building-bridge-tar-short", "building-bridge-tar-short-light"),
+    ("building-bridge-wood", "building-bridge-wood-light"),
+    ("building-bridge-wood-short", "building-bridge-wood-short-light"),
+    ("building-covered-market", "building-covered-market-light"),
+    ("building-goods-shed", "building-goods-shed-light"),
+    ("building-lele-monument", "building-lele-monument-light"),
+    ("building-market-gate", "building-market-gate-light"),
+    ("building-old-wagon", "building-old-wagon-light"),
+    ("building-parade-stand", "building-parade-stand-light"),
+    ("building-station", "building-station-light"),
+    ("building-town-hall", "building-town-hall-light"),
     ("building-market-shed-2", "building-market-shed-2-light"),
     ("building-stadium-gate", "building-stadium-gate-light"),
     ("building-stadium-roof", "building-stadium-roof-light"),

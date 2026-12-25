@@ -25,6 +25,8 @@ const WAY: [Point; 6] = [
 ];
 /// The longest way from one pylon to the next.
 const LONGEST: f32 = 135.0;
+/// The shortest one. The line looks crowded where two stand closer.
+const SHORTEST: f32 = 60.0;
 /// From the middle of a pylon to the outside of its feet.
 const HALF: f32 = 3.2;
 /// Free ground around its feet.
@@ -110,7 +112,8 @@ impl Around<'_> {
                 let share = f32::from(step) / f32::from(steps);
                 let place = (from.0 + (to.0 - from.0) * share, from.1 + (to.1 - from.1) * share);
                 let ahead = ((to.0 - from.0) / long, (to.1 - from.1) / long);
-                places.extend(self.place_near(place, ahead));
+                let last = places.last().copied();
+                places.extend(self.place_near(place, ahead, last));
             }
         }
         let mut pylons: Vec<Pylon> = Vec::new();
@@ -140,8 +143,8 @@ impl Around<'_> {
         HighVoltage { pylons, spans }
     }
 
-    /// The nearest free place for a pylon.
-    fn place_near(&self, (x, z): Point, ahead: Point) -> Option<Point> {
+    /// The nearest free place for a pylon, not too close to the last one.
+    fn place_near(&self, (x, z): Point, ahead: Point, last: Option<Point>) -> Option<Point> {
         let along = -ALONG.0..=ALONG.0;
         let mut places: Vec<(f32, Point)> = along
             .flat_map(|along| (-ASIDE.0..=ASIDE.0).map(move |aside| (along, aside)))
@@ -154,7 +157,9 @@ impl Around<'_> {
             })
             .collect();
         places.sort_by(|one, other| one.0.total_cmp(&other.0));
-        places.into_iter().map(|(_, at)| at).find(|at| self.is_free_for(*at, ahead))
+        let is_apart =
+            |at: &Point| last.is_none_or(|last| (at.0 - last.0).hypot(at.1 - last.1) >= SHORTEST);
+        places.into_iter().map(|(_, at)| at).find(|at| is_apart(at) && self.is_free_for(*at, ahead))
     }
 
     fn is_free_for(&self, at: Point, ahead: Point) -> bool {
@@ -170,6 +175,8 @@ impl Around<'_> {
             && self.buildings.iter().all(|it| !it.area.overlaps(area))
             && self.vehicles.iter().all(|it| !it.area.overlaps(area))
             && self.objects.iter().all(|it| !post(it.at, it.kind.room()).overlaps(area))
+            // The slowest question comes last.
+            && self.map.waters.leaves(&area)
     }
 }
 
@@ -218,8 +225,16 @@ mod tests {
         assert!(high.pylons.len() > 12, "only {} pylons", high.pylons.len());
         for [one, other] in &high.spans {
             let far = (other.at.0 - one.at.0).hypot(other.at.1 - one.at.1);
-            assert!((60.0..LONGEST + 45.0).contains(&far), "{far} m from {one:?} to {other:?}");
+            assert!((SHORTEST..LONGEST + 45.0).contains(&far), "{far} m from {one:?} to {other:?}");
         }
+    }
+
+    #[test]
+    fn no_pylon_stands_in_a_river_or_on_its_bank() {
+        let map = Map::first(21);
+        let wet = |it: &&Pylon| !map.waters.leaves(&it.area());
+        let high = HighVoltage::of(&map);
+        assert_eq!(high.pylons.iter().find(wet), None);
     }
 
     #[test]

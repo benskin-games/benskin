@@ -1,22 +1,26 @@
 //! Shows the town with its models. Each thing has three looks, from its whole model down to its
 //! largest parts, and shows one of them by its distance. Their colours are in their corners, so
-//! they all share one material and no texture. Only a vehicle has a texture, except from far.
+//! they all share one material and no texture. Only a vehicle has a texture, except from far,
+//! and so does any look with `Look::textured`.
 //!
 //! The far looks of what people built are always there, joined into a few large meshes: a draw call
 //! for each kind of house would be too many. The parts of a far look are also in the nearer looks,
 //! a little further out, so nobody sees both. At the same place, the two would flicker.
 
-use std::f32::consts::{FRAC_PI_2, PI};
+use std::{
+    collections::HashMap,
+    f32::consts::{FRAC_PI_2, PI},
+};
 
 use benskin_sim::quality::Level;
 use bevy::{camera::visibility::VisibilityRange, light::NotShadowCaster, prelude::*};
 
 use crate::{
     cars::Car,
-    cars_view::Wheel,
+    cars_view::{LAMPS_SHOW, LampsAt, LitGlass, Wheel},
     finish::{FinishPlugin, ModelDetail},
     flora::{FloraPlugin, Shapes, Solid, as_it_grew},
-    ground::Streamed,
+    ground::{Span, Streamed},
     lamps::{self, StreetLamp},
     parts::Workshop,
     patch::{self, Lying, PatchPlugin},
@@ -25,16 +29,19 @@ use crate::{
     sky::{self, StreetLight},
     town::{Beside, Built, Edition, Parked, Placed},
     town_detail::{Better, Grade, improve},
-    town_look::{Look, Reach},
+    town_look::{BridgeLook, Look, Reach},
     travel::MapStage,
 };
 
 mod built;
 mod copies;
 mod far;
+mod fine;
 mod gone;
 mod making;
 mod mipmaps;
+mod parts;
+mod pictures;
 
 pub use far::FarTown;
 use far::far_range;
@@ -63,6 +70,7 @@ impl Plugin for TownViewPlugin {
             app.add_plugins(FloraPlugin);
         }
         app.init_resource::<mipmaps::Shrinking>()
+            .init_resource::<pictures::Pictures>()
             .add_plugins((FinishPlugin, PatchPlugin))
             .add_systems(Startup, load)
             .add_systems(MapStage::Now, far::join_the_next)
@@ -72,8 +80,9 @@ impl Plugin for TownViewPlugin {
                     read.run_if(resource_exists::<Files>),
                     make.run_if(resource_exists::<Making>),
                     far::show_the_next.run_if(resource_exists::<far::NextFar>),
-                    (mipmaps::shrink, mipmaps::show).run_if(resource_exists::<Assets<Image>>),
-                    name_the_looks,
+                    (pictures::load, mipmaps::shrink, mipmaps::show)
+                        .run_if(resource_exists::<Assets<Image>>),
+                    (name_the_looks, build_the_bridges),
                     dress.run_if(resource_exists::<Looks>),
                     gone::hide_the_broken,
                     light_the_cloth.after(sky::light_the_street),
@@ -84,6 +93,15 @@ impl Plugin for TownViewPlugin {
                         )
                         .after(dress),
                     improve.run_if(resource_exists::<Better>),
+                    (
+                        fine::open.run_if(not(resource_exists::<fine::FineVehicles>)),
+                        fine::read.run_if(resource_exists::<fine::FineVehicles>),
+                        fine::choose.run_if(
+                            resource_exists::<Looks>
+                                .and_then(resource_exists::<fine::FineVehicles>),
+                        ),
+                    )
+                        .chain(),
                 )
                     .chain(),
             );
@@ -98,6 +116,17 @@ struct Rolling<Part> {
     wheel: Part,
     /// The middle of each wheel.
     at: Vec<Vec3>,
+    /// The glass of its lamps while they shine.
+    glass: Part,
+    lamps: LampsAt,
+}
+
+impl Rolling<Mesh> {
+    /// The same with a handle in place of each mesh.
+    fn kept(self, mut keep: impl FnMut(Mesh) -> Handle<Mesh>) -> Rolling<Handle<Mesh>> {
+        let Self { frame, wheel, at, glass, lamps } = self;
+        Rolling { frame: keep(frame), wheel: keep(wheel), at, glass: keep(glass), lamps }
+    }
 }
 
 /// The light that comes through a parasol at night.
@@ -134,6 +163,19 @@ fn name_the_looks(
         .chain(workshops.iter().map(|it| (it, Look::Workshop)));
     for (entity, look) in looks {
         commands.entity(entity).insert(look).insert_if_new(Visibility::default());
+    }
+}
+
+/// Gives each bridge its model. The bridge itself keeps its size, so its model is a child.
+fn build_the_bridges(mut commands: Commands, bridges: Query<(Entity, &Span), Added<Span>>) {
+    for (entity, Span(bridge)) in &bridges {
+        let look = BridgeLook::of(bridge);
+        let place = Transform::from_scale(look.stretched(bridge));
+        commands.entity(entity).insert_if_new(Visibility::default()).with_child((
+            Look::Bridge(look),
+            place,
+            Visibility::default(),
+        ));
     }
 }
 
@@ -188,6 +230,9 @@ fn dress(
         let details = if is_joined { 2 } else { 3 };
         let textured = looks.textured.get(&look);
         let rolling = looks.rolling.get(&look).filter(|_| drives);
+        if let Some(rolling) = rolling {
+            commands.entity(entity).insert(rolling.lamps);
+        }
         commands.entity(entity).insert(Dressed).with_children(|thing| {
             for (detail, mesh) in (0..).zip(meshes).take(details) {
                 let mesh = rolling.filter(|_| detail == 0).map_or(mesh, |it| &it.frame);
@@ -226,6 +271,17 @@ fn dress(
                     MeshMaterial3d(paint.clone()),
                     range(look, 0, level, drives),
                     Transform::from_translation(at).with_rotation(around),
+                ));
+            }
+            if let Some(rolling) = rolling {
+                thing.spawn((
+                    LitGlass,
+                    Streamed,
+                    VisibilityRange::abrupt(0.0, LAMPS_SHOW),
+                    Mesh3d(rolling.glass.clone()),
+                    MeshMaterial3d(looks.lit.clone()),
+                    NotShadowCaster,
+                    Visibility::Hidden,
                 ));
             }
             // `light_the_cloth` gives it the shape of the copy that shows.

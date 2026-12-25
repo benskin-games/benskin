@@ -9,14 +9,16 @@ use benskin_sim::{
 };
 use bevy::prelude::*;
 
-use crate::{lamps, parts, vehicle_look, wares};
+use crate::{lamps, ministry_look, parts, vehicle_look, wares};
 
+mod bridges;
 mod clutter;
 mod dress;
 mod light;
 mod models;
 mod trees;
 
+pub use bridges::BridgeLook;
 pub(crate) use dress::dress_of;
 use models::unfinished;
 pub use trees::Tree;
@@ -38,6 +40,8 @@ pub enum Look {
     Ware(&'static str),
     /// A street lamp, without its light.
     Lamp,
+    /// A bridge.
+    Bridge(BridgeLook),
     /// Where the driver deposits money.
     Kiosk,
     /// Where the driver repairs the bike.
@@ -89,6 +93,12 @@ impl Look {
             // One of the two rooms in the middle: no tap and no washing in front of it.
             (BuildingKind::Rooms, 0) => &[(0.75, 2.6)],
             (BuildingKind::Rooms, _) => &[(1.21, 2.6)],
+            (BuildingKind::MinistryTower, _) => &[(0.0, 5.0)],
+            // The first one has high stairs, and nobody climbs them.
+            (BuildingKind::MinistrySlab, 1..) => &[(0.0, 7.8)],
+            // Through the gate and the yard.
+            (BuildingKind::MinistryOffice, _) => &[(0.0, 10.4)],
+            (BuildingKind::CouncilHall, _) => &[(0.0, 6.8)],
             // Under the arches.
             (BuildingKind::TradingHouse, _) => &[(0.0, 3.8)],
             // Through the open gate, past the heap of scrap, into the hut at the back.
@@ -99,6 +109,9 @@ impl Look {
             (BuildingKind::Depot, _) => &[(0.0, 4.2)],
             (BuildingKind::BottlingWorks, _) => &[(1.76, 5.4)],
             (BuildingKind::Factory, _) => &[(4.63, 4.0)],
+            (BuildingKind::TownHall, _) => &[(0.0, 4.2)],
+            // The middle one of its three ways in.
+            (BuildingKind::CoveredMarket, _) => &[(-1.72, 3.2)],
             (
                 BuildingKind::Shop
                 | BuildingKind::Callbox
@@ -121,6 +134,14 @@ impl Look {
                 | BuildingKind::FuelTanks
                 // Its door is up on the dock.
                 | BuildingKind::Warehouse
+                | BuildingKind::MinistrySlab
+                | BuildingKind::CarvedPoles
+                | BuildingKind::RailwayStation
+                | BuildingKind::GoodsShed
+                | BuildingKind::MarketGate
+                | BuildingKind::LeleMonument
+                | BuildingKind::ParadeStand
+                | BuildingKind::OldWagon
                 | BuildingKind::StadiumStand
                 | BuildingKind::StadiumTerrace
                 | BuildingKind::StadiumGate
@@ -142,6 +163,7 @@ impl Look {
             BuildingKind::TwoStorey | BuildingKind::Unfinished | BuildingKind::StadiumWall => 3,
             BuildingKind::Rooms | BuildingKind::TradingHouse | BuildingKind::StiltHouse => 2,
             BuildingKind::Terrace | BuildingKind::Stall => 2,
+            BuildingKind::MinistrySlab | BuildingKind::MinistryOffice => 2,
             _ => 1,
         }
     }
@@ -163,6 +185,7 @@ impl Look {
             .chain(Clutter::ALL.map(Self::Beside))
             .chain(VehicleKind::ALL.map(Self::Vehicle))
             .chain(wares::PARTS.map(Self::Ware))
+            .chain(BridgeLook::ALL.map(Self::Bridge))
             .chain([Self::Lamp, Self::Kiosk, Self::Workshop])
     }
 
@@ -188,6 +211,7 @@ impl Look {
             }
             Self::Ware(part) => wares::size_of(part),
             Self::Lamp => lamps::POLE,
+            Self::Bridge(bridge) => bridge.size(),
             Self::Kiosk => crate::purse::KIOSK_SIZE,
             Self::Workshop => parts::WORKSHOP_SIZE.zyx(),
         }
@@ -211,7 +235,13 @@ impl Look {
 
     /// Whether it is goods, a tree, a pole or a sign: `town.rs` lets them appear later.
     pub(crate) fn is_small(self) -> bool {
-        self.size().y < 2.0 || matches!(self, Self::Object(_) | Self::Tree(_) | Self::Beside(_))
+        (self.size().y < 2.0 && !matches!(self, Self::Bridge(_)))
+            || matches!(self, Self::Object(_) | Self::Tree(_) | Self::Beside(_))
+    }
+
+    /// Whether it is what a trader spreads out under a parasol.
+    pub(crate) fn is_goods(self) -> bool {
+        matches!(self, Self::Building(BuildingKind::Goods, _) | Self::Beside(Clutter::Market(_)))
     }
 
     /// Whether it is a place where people buy, with its goods.
@@ -232,11 +262,12 @@ impl Look {
         )
     }
 
-    /// The files of its model when a texture gives its colours, as for a vehicle: the whole one, and
+    /// The files of its model when a texture gives its colours, as for a vehicle or a ministry: the whole one, and
     /// a light copy that shows the same texture.
     pub(crate) fn textured(self) -> Option<[&'static str; 2]> {
         match self {
             Self::Vehicle(kind) => Some(vehicle_look::models(kind)),
+            Self::Building(kind, edition) => ministry_look::models(kind, edition),
             _ => None,
         }
     }
@@ -246,6 +277,9 @@ impl Look {
     pub(crate) fn turned(self) -> Transform {
         match self {
             Self::Vehicle(_) => Transform::from_rotation(Quat::from_rotation_y(FRAC_PI_2)),
+            Self::Building(kind, edition) => {
+                Transform::from_xyz(0.0, 0.0, ministry_look::ahead(kind, edition))
+            }
             _ => Transform::IDENTITY,
         }
     }
@@ -259,6 +293,7 @@ impl Look {
                 unfinished().into_iter().map(|(at, size)| (at, size, None)).collect()
             }
             Self::Vehicle(kind) => vehicle_look::frame(kind),
+            Self::Building(kind, edition) => ministry_look::frame(kind, edition),
             _ => Vec::new(),
         }
     }
