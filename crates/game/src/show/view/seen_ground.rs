@@ -44,17 +44,22 @@ impl Seen {
 }
 
 /// The ground of a part of the map, as the camera sees it up close.
-pub(crate) struct SeenGround(Vec<Seen>);
+pub(crate) struct SeenGround {
+    streets: Vec<Seen>,
+    /// The ground of the yards, which has no bumps.
+    yards: Relief,
+}
 
 impl SeenGround {
     /// The ground of the pieces that reach into `area`.
     pub(crate) fn within(relief: &Relief, pieces: &[Piece], area: &Area) -> Self {
         let here = pieces.iter().filter(|piece| piece.area().overlaps(area));
-        Self(here.flat_map(|&piece| near_grids(&relief.within(&piece.area()), piece)).collect())
+        let streets = here.flat_map(|&piece| near_grids(&relief.within(&piece.area()), piece));
+        Self { streets: streets.collect(), yards: relief.within(area).smooth() }
     }
 
-    /// Yards are level.
     pub(crate) fn height(&self, x: f32, z: f32) -> f32 {
-        self.0.iter().find_map(|grid| grid.height(x, z)).unwrap_or(0.0)
+        let street = self.streets.iter().find_map(|grid| grid.height(x, z));
+        street.unwrap_or_else(|| self.yards.lifted(x, z))
     }
 }

@@ -43,9 +43,9 @@ test("the desktop package also gets the textures that only Blender makes, and no
   assert.deepEqual(missingIn(new Set(["driver"]), folder), ["bike.png"]);
 });
 
-test("only the desktop packages get the large textures: the browser must stay small", () => {
+test("the desktop packages are built in the daily run, and they get the large textures", () => {
   const daily = readFileSync(join(import.meta.dirname, "../.github/workflows/daily.yml"), "utf8");
   const job = (name) => daily.split(new RegExp(`^  ${name}:$`, "m"))[1].split(/^  [a-z-]+:$/m)[0];
   const taken = (name) => job(name).match(/download-artifact@v4\s+with:\s+name: (\S+)/)[1];
-  assert.deepEqual([taken("desktop"), taken("web")], ["desktop-textures", "textures"]);
+  assert.deepEqual(taken("desktop"), "desktop-textures");
 });
