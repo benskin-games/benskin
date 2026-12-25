@@ -176,6 +176,27 @@ impl Arena {
     }
 }
 
+/// The ground around each two goals that look at each other. Whoever plays there keeps it free.
+pub(crate) fn pitches(buildings: &[Building]) -> Vec<Lot> {
+    let goals: Vec<_> = buildings.iter().filter(|it| it.kind == BuildingKind::Goal).collect();
+    let pitch = |((x, z), (to_x, to_z)): ((f32, f32), (f32, f32))| {
+        let (dx, dz) = (to_x - x, to_z - z);
+        let long = dx.hypot(dz).max(1.0);
+        let middle = (f32::midpoint(x, to_x), f32::midpoint(z, to_z));
+        Lot::around(middle, (long / 2.0 + BEHIND_A_GOAL, HALF_A_FIELD), (dx / long, dz / long))
+    };
+    goals
+        .as_chunks::<2>()
+        .0
+        .iter()
+        .map(|[one, other]| pitch((one.area.middle(), other.area.middle())))
+        .collect()
+}
+
+/// From a goal and from the middle of a small pitch to where the high grass starts.
+const BEHIND_A_GOAL: f32 = 6.0;
+const HALF_A_FIELD: f32 = 19.0;
+
 fn standing(kind: BuildingKind, middle: (f32, f32), towards: (f32, f32), variant: u8) -> Building {
     let (width, depth, height) = kind.size();
     let area = Lot::around(middle, (width / 2.0, depth / 2.0), (towards.1, -towards.0));

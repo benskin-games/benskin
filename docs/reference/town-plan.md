@@ -99,7 +99,7 @@ larger one. So each town is a map of its own. The road to the others leaves at t
 |---|---|---|---|
 | Large town | None: `layout.rs`, `outskirts.rs` and `quarters/` | This page | Up to 7 minutes from end to end |
 | First road | `first_road.rs` | Hills, coffee, villages beside the road, trucks | 4 km of bends |
-| Mountain town, Nkongsamba | `mountain_town.rs` | Cooler and greener, below a mountain, with a railway station | 1 km wide |
+| Mountain town, Nkongsamba | `mountain_town.rs` | Cooler and greener, below a mountain, with a railway station | 1.3 km wide, 1.8 km long |
 | Second road | `second_road.rs` | High grassland, fog in the morning | 4 km of bends |
 | Market town, Mbouda | `market_town.rs` | A large weekly market, with cattle | 1 km wide |
 | Forest village | None yet | Groups of houses a short walk apart, in thick forest. Its paths are 1 m wide at most, with grass on both sides, so only bikes and people get through | Its own road leaves the first road |
@@ -110,17 +110,23 @@ map edits its file.
 ### Nkongsamba
 
 The real town lies in a basin between volcanoes, on black earth. The railway from the coast ended
-there from 1911 to 1991. These parts of it are on the map:
+there from 1911 to 1991. Our streets have the shape of such a town, but no street is a copy:
+`scripts/town/nkongsamba.py` draws them, and [Draw a town](../how-to/draw-a-town.md) says how.
 
 | Part | Where | What is there |
 |---|---|---|
-| Crossroads of Lele | 0, 20 | The painted cone of Lele on its corner. The main street leads towards the mountain. The stand for the parades is at 62, 35 |
-| Central market | -80, 150 | The gate tower and the hall of 1969, on the street of the traders |
-| Station | `x` -490 to -190, `z` 0 to 480 | The station of 1911 at -300, 364, a store for coffee on each side, and two old wagons on the last rails |
-| Plateau of Poola | A hill of 12 m around -317, -206 | The town hall at -315, -208, houses of the old administration, gardens |
-| Mission | A hill of 9 m around 361, -302 | Gardens and quiet streets. The cathedral has no model yet: we found no photo of it |
-| Quarters with numbers | `x` 190 to 510, `z` 60 to 480 | Planned streets that nobody finished |
-| Low ground | `x` -190 to 190, `z` 300 to 480 | Crooked lanes on wet clay |
+| Crossroads of Lele | 0, 20 | The painted cone of Lele on its corner. The main street goes north from there, and the good road to the cathedral. The stand for the parades is at 49, 3 |
+| Central market | 62, 121 | The gate tower and the hall of 1969, on the street of the traders |
+| Station | -115, -63 | The station of 1911, a store for coffee on each side, and two old wagons behind it |
+| Town hall | -97, 85 | Beside the good road to the coast |
+| Plateau of Poola | A hill of 12 m around -215, -260 | Houses of the old administration, gardens |
+| Mission | A hill of 8 m around 208, -202 | The cathedral at 211, -195, with its bell tower, and quiet streets around it. It is our own design |
+| Quarters with numbers | `x` 190 to 570, `z` 60 to 400 | Lanes between two large roads, and a round church at 393, 97 |
+| Stores | `x` -500 to -190, `z` 100 to 480 | Stores and houses beside the national road |
+| Low ground | `x` -200 to 480, `z` 380 to 700 | Crooked lanes on wet clay |
+| Northern quarter | `x` -330 to 400, `z` -800 to -400 | Houses, and a football pitch with two goals around 165, -645 |
+
+The road from the coast comes in at -265, 960, and the one to the grassland leaves at -90, -790.
 
 `STANDING` in `mountain_town.rs` places these buildings. Photos of the real town inspired their models, but no
 place has to be a copy.

@@ -1,117 +1,116 @@
 //! The mountain town, Nkongsamba: cooler and greener, below a mountain, with the old railway station
 //! where the line from the coast ended.
 //!
-//! The national road goes through it from west to east and meets the main street at the crossroads
-//! of Lele. South-west of there lies the quarter of the station with its warehouses, and between the
-//! two, the central market. In the north-west, the houses of the old administration look over the
-//! town from the plateau of Poola. In the north-east, the cathedral stands on a hill of its own. The
-//! planned quarters, which have numbers and no names, fill the south-east.
+//! The national road comes from the coast in the south, bends around the town in the west and leaves
+//! it in the north. The good road through the town meets the main street at the crossroads of Lele,
+//! passes the cathedral on its hill, and ends in the northern quarter. The central market lies south
+//! of Lele, the station west of it, and above the station the plateau of Poola with the houses of the
+//! old administration. The quarters in the south-east have numbers and no names, and a round church.
+//!
+//! `scripts/town/nkongsamba.py` draws the streets, and `data/towns/nkongsamba.toml` has them.
 
-use super::{Area, Field, Gate, Plan, Point, Region, Standing, Zone, ground_beside, lane};
+use super::{Area, Field, Gate, Plan, Point, Region, Standing, Zone, drawn, ground_beside};
 use crate::{
-    map::{BuildingKind, BumpKind, Hill, Layout, Life, Place, PlaceKind, SpeedBump, Street},
+    map::{BuildingKind, BumpKind, Hill, Layout, Place, PlaceKind, SpeedBump},
     soil::Soil,
 };
 
-const CENTRE: Area = Area { low: (-190.0, -200.0), high: (190.0, 300.0) };
-/// The quarter of the station.
-const STATION: Area = Area { low: (-490.0, 0.0), high: (-190.0, 480.0) };
-const POOLA: Area = Area { low: (-490.0, -480.0), high: (-190.0, 0.0) };
-/// The cathedral, its schools and gardens.
-const MISSION: Area = Area { low: (190.0, -480.0), high: (510.0, 60.0) };
+/// Every street of the town.
+const STREETS: &str = include_str!("../../../../../data/towns/nkongsamba.toml");
+
+/// Lele, the market and the quarter of the station.
+const CENTRE: Area = Area { low: (-190.0, -100.0), high: (150.0, 200.0) };
+const POOLA: Area = Area { low: (-350.0, -400.0), high: (-50.0, -120.0) };
+/// The cathedral, and the houses around it.
+const MISSION: Area = Area { low: (110.0, -320.0), high: (310.0, -100.0) };
 /// The quarters with numbers.
-const NUMBERED: Area = Area { low: (190.0, 60.0), high: (510.0, 480.0) };
-const NORTH: Area = Area { low: (-190.0, -480.0), high: (190.0, -200.0) };
+const NUMBERED: Area = Area { low: (190.0, 100.0), high: (530.0, 380.0) };
+/// The stores beside the national road.
+const STORES: Area = Area { low: (-390.0, 100.0), high: (-190.0, 400.0) };
+const NORTH: Area = Area { low: (-190.0, -620.0), high: (130.0, -400.0) };
 /// The low ground in the south.
-const SOUTH: Area = Area { low: (-190.0, 300.0), high: (190.0, 480.0) };
+const SOUTH: Area = Area { low: (-150.0, 380.0), high: (390.0, 540.0) };
 
 /// The plateau, and the hill of the cathedral. The ground is level again before the edge of the map.
 const HILLS: [Hill; 2] = [
-    Hill { middle: (-317.0, -206.0), radius: 170.0, height: 12.0 },
-    Hill { middle: (361.0, -302.0), radius: 145.0, height: 9.0 },
+    Hill { middle: (-215.0, -260.0), radius: 170.0, height: 12.0 },
+    Hill { middle: (208.0, -202.0), radius: 125.0, height: 8.0 },
 ];
 
 /// What people built at one spot each.
-pub(super) const STANDING: [Standing; 10] = {
+pub(super) const STANDING: [Standing; 14] = {
     use BuildingKind::{
-        CoveredMarket, GoodsShed, LeleMonument, MarketGate, OldWagon, ParadeStand, RailwayStation,
-        TownHall,
+        Cathedral, CoveredMarket, Goal, GoodsShed, LeleMonument, MarketGate, OldWagon, ParadeStand,
+        RailwayStation, RoundChurch, TownHall,
     };
     const NORTH: Point = (0.0, -1.0);
     const SOUTH: Point = (0.0, 1.0);
     [
-        standing(RailwayStation, (-300.0, 364.5), NORTH),
+        standing(RailwayStation, (-115.0, -63.0), SOUTH),
         // Trucks brought the coffee to this side, and trains took it on the other one.
-        standing(GoodsShed, (-271.0, 365.5), NORTH),
-        standing(GoodsShed, (-329.0, 365.5), NORTH),
-        standing(OldWagon, (-296.0, 395.0), SOUTH),
-        standing(OldWagon, (-274.0, 395.0), SOUTH),
+        standing(GoodsShed, (-86.0, -64.0), SOUTH),
+        standing(GoodsShed, (-144.0, -64.0), SOUTH),
+        standing(OldWagon, (-129.0, -92.0), SOUTH),
+        standing(OldWagon, (-107.0, -92.0), SOUTH),
         // The gate, and the hall beside it.
-        standing(MarketGate, (-91.0, 135.5), SOUTH),
-        standing(CoveredMarket, (-67.5, 134.0), SOUTH),
+        standing(MarketGate, (43.0, 105.5), SOUTH),
+        standing(CoveredMarket, (68.0, 104.0), SOUTH),
         // On the corner, where every rider sees it.
-        standing(LeleMonument, (-13.0, 34.0), NORTH),
-        standing(ParadeStand, (62.0, 35.0), NORTH),
-        // At the edge of the plateau, over the good road.
-        standing(TownHall, (-315.0, -208.0), (0.65, -0.76)),
+        standing(LeleMonument, (-14.0, 9.0), SOUTH),
+        standing(ParadeStand, (49.0, 3.0), SOUTH),
+        // Over the good road, at the first bend after Lele.
+        standing(TownHall, (-97.0, 85.0), (0.78, 0.62)),
+        // On the top of its hill, so that one sees the bell tower from far.
+        standing(Cathedral, (211.0, -195.0), (-1.0, 0.0)),
+        standing(RoundChurch, (393.0, 97.0), (0.225, -0.974)),
+        // The football pitch, where the children of the northern quarter play.
+        standing(Goal, (165.0, -675.0), SOUTH),
+        standing(Goal, (165.0, -615.0), NORTH),
     ]
 };
 
 const fn standing(kind: BuildingKind, at: Point, towards: Point) -> Standing {
     Standing { kind, at, towards }
 }
+
 /// What people planted in rows.
 pub(super) const FIELDS: [Field; 0] = [];
 
-/// Where the national road meets the main street.
+/// Where the main street meets the good road.
 const LELE: Point = (0.0, 20.0);
-/// The national road, from the coast to the high grassland.
-const NATIONAL_ROAD: [Point; 13] = [
-    (-640.0, 90.0),
-    (-540.0, 90.0),
-    (-420.0, 60.0),
-    (-300.0, 50.0),
-    (-150.0, 20.0),
-    LELE,
-    (120.0, 20.0),
-    (150.0, 20.0),
-    (250.0, 0.0),
-    (320.0, -20.0),
-    (450.0, -50.0),
-    (540.0, -50.0),
-    (640.0, -50.0),
-];
+/// Where the national road comes from the coast, and where it leaves for the high grassland.
+const COAST: Point = (-265.0, 960.0);
+const GRASSLAND: Point = (-90.0, -790.0);
 
 pub(super) fn plan() -> Plan {
-    let mut lanes = main_street();
-    lanes.push(lane(&NATIONAL_ROAD, 0.85, Life::Avenue));
-    lanes.extend(centre());
-    lanes.extend(station());
-    lanes.extend(poola());
-    lanes.extend(mission());
-    lanes.extend(numbered());
-    lanes.extend(south());
+    // Without its streets no test of the maps passes, so a broken file never leaves this computer.
+    let lanes = drawn::lanes(STREETS).unwrap_or_default();
+    let ends = || lanes.iter().flatten().flat_map(|it| [(it.from, it.to), (it.to, it.from)]);
+    let gate = |at, to| {
+        let next = ends().find_map(|(one, other)| (one == at).then_some(other));
+        next.map(|next| Gate::new(at, next, to))
+    };
+    let gates = [gate(COAST, Region::FirstRoad), gate(GRASSLAND, Region::SecondRoad)];
     let zones = zones();
-    let [first, second, .., before, last] = NATIONAL_ROAD;
-    let bump = |x| SpeedBump { kind: BumpKind::Laid, at: (x, LELE.1), is_across: true };
+    let bump = |z| SpeedBump { kind: BumpKind::Laid, at: (0.0, z), is_across: false };
     Plan {
-        open: ground_beside(&lanes, 30.0, &zones.map(|zone| zone.area)),
+        open: ground_beside(&lanes, 40.0, &zones.map(|zone| zone.area)),
         zones: zones.to_vec(),
         // The central market.
-        places: vec![Place { kind: PlaceKind::SmallMarket, at: (-80.0, 150.0) }],
-        lit: vec![LELE, (0.0, 150.0), (-300.0, 50.0)],
+        places: vec![Place { kind: PlaceKind::SmallMarket, at: MARKET }],
+        lit: vec![LELE, MARKET, (0.0, -62.0), (0.0, 170.0)],
         // Before the crossroads, on both sides.
-        bumps: vec![bump(-40.0), bump(40.0)],
-        gates: vec![
-            Gate::new(first, second, Region::FirstRoad),
-            Gate::new(last, before, Region::SecondRoad),
-        ],
+        bumps: vec![bump(-22.0), bump(56.0)],
+        gates: gates.into_iter().flatten().collect(),
         lanes,
-        kiosk: Some((16.0, 80.0)),
-        workshop: Some((-16.0, -60.0)),
+        kiosk: Some((16.0, 66.0)),
+        workshop: Some((-16.0, -24.0)),
         hills: HILLS.to_vec(),
     }
 }
+
+/// On the street of the traders, before the gate of the central market.
+const MARKET: Point = (62.0, 120.6);
 
 /// The town stands on the black earth of the volcano. Rain washed it off the two hills, and water
 /// stands in the south.
@@ -119,160 +118,23 @@ fn zones() -> [Zone; 7] {
     let zone = |area, layout, soil| Zone { area, layout, soil };
     [
         zone(CENTRE, Layout::Mixed, Soil::Volcanic),
-        zone(STATION, Layout::Mixed, Soil::Volcanic),
+        zone(STORES, Layout::Mixed, Soil::Volcanic),
         zone(POOLA, Layout::Winding, Soil::RedClay),
         zone(MISSION, Layout::Winding, Soil::RedClay),
-        zone(NUMBERED, Layout::Grid, Soil::Volcanic),
+        zone(NUMBERED, Layout::Mixed, Soil::Volcanic),
         zone(NORTH, Layout::Winding, Soil::Volcanic),
         zone(SOUTH, Layout::Winding, Soil::ValleyClay),
-    ]
-}
-
-/// Straight towards the mountain.
-fn main_street() -> Vec<Vec<Street>> {
-    let part = |from, to, quality, life| Street::new((0.0, from), (0.0, to), quality, life).main();
-    vec![vec![
-        part(440.0, 250.0, 0.4, Life::Homes),
-        part(250.0, -130.0, 0.6, Life::Avenue),
-        part(-130.0, -440.0, 0.45, Life::Homes),
-    ]]
-}
-
-/// Between the market, the crossroads and the two hills.
-fn centre() -> Vec<Vec<Street>> {
-    vec![
-        // Traders took this one, from the market to the quarter of the station.
-        lane(&[(-300.0, 150.0), (-200.0, 158.0), (-140.0, 150.0), (0.0, 150.0)], 0.2, Life::Trade),
-        lane(&[(120.0, 20.0), (130.0, 90.0), (120.0, 150.0)], 0.3, Life::Trade),
-        lane(&[(-140.0, 150.0), (-128.0, 200.0), (-150.0, 242.0)], 0.15, Life::OldHomes),
-        lane(&[(-150.0, 20.0), (-160.0, -60.0), (-100.0, -120.0)], 0.2, Life::OldHomes),
-        lane(&[(120.0, 20.0), (110.0, -60.0), (100.0, -140.0)], 0.3, Life::Homes),
-        lane(&[(0.0, -130.0), (100.0, -140.0), (190.0, -150.0)], 0.4, Life::Homes),
-        lane(&[(100.0, -140.0), (112.0, -250.0), (100.0, -350.0)], 0.15, Life::OldHomes),
-        lane(&[(0.0, -350.0), (100.0, -350.0), (200.0, -380.0)], 0.25, Life::Homes),
-        lane(&[(0.0, -440.0), (100.0, -432.0), (200.0, -380.0)], 0.1, Life::Quiet),
-    ]
-}
-
-/// Around the station and its warehouses. The rails lay behind these, along `z` = 396.
-fn station() -> Vec<Vec<Street>> {
-    vec![
-        lane(
-            &[(-300.0, 50.0), (-300.0, 150.0), (-300.0, 250.0), (-300.0, 350.0)],
-            0.5,
-            Life::Homes,
-        ),
-        // Trucks wore it out while they loaded coffee.
-        lane(&[(-450.0, 350.0), (-300.0, 350.0)], 0.3, Life::Quiet),
-        lane(&[(-300.0, 350.0), (-140.0, 350.0), (0.0, 350.0)], 0.3, Life::Homes),
-        lane(&[(-420.0, 60.0), (-432.0, 150.0), (-420.0, 240.0)], 0.2, Life::OldHomes),
-        lane(
-            &[(-300.0, 250.0), (-420.0, 240.0), (-462.0, 290.0), (-450.0, 350.0)],
-            0.2,
-            Life::OldHomes,
-        ),
-        lane(&[(-300.0, 250.0), (-150.0, 242.0), (0.0, 250.0)], 0.3, Life::Homes),
-        lane(
-            &[(-450.0, 350.0), (-440.0, 412.0), (-300.0, 412.0), (-140.0, 412.0), (0.0, 400.0)],
-            0.1,
-            Life::Quiet,
-        ),
-        lane(&[(-140.0, 350.0), (-140.0, 412.0)], 0.1, Life::OldHomes),
-    ]
-}
-
-/// The good road climbs over the plateau, past the town hall. The others are quiet, between gardens.
-fn poola() -> Vec<Vec<Street>> {
-    vec![
-        lane(&[(0.0, -130.0), (-100.0, -120.0), (-190.0, -160.0)], 0.7, Life::Homes),
-        lane(
-            &[(-190.0, -160.0), (-270.0, -190.0), (-340.0, -250.0), (-400.0, -330.0)],
-            0.7,
-            Life::Estate,
-        ),
-        lane(
-            &[
-                (-400.0, -330.0),
-                (-370.0, -420.0),
-                (-250.0, -430.0),
-                (-120.0, -400.0),
-                (0.0, -350.0),
-            ],
-            0.35,
-            Life::NewHomes,
-        ),
-        lane(
-            &[
-                (-300.0, 50.0),
-                (-330.0, -40.0),
-                (-410.0, -100.0),
-                (-450.0, -210.0),
-                (-400.0, -330.0),
-            ],
-            0.3,
-            Life::Quiet,
-        ),
-        lane(
-            &[(-190.0, -160.0), (-195.0, -225.0), (-200.0, -290.0), (-250.0, -430.0)],
-            0.15,
-            Life::OldHomes,
-        ),
-        lane(&[(-195.0, -225.0), (-90.0, -252.0), (0.0, -240.0)], 0.1, Life::OldHomes),
-    ]
-}
-
-/// Up to the cathedral, and down again on its other side.
-fn mission() -> Vec<Vec<Street>> {
-    vec![
-        lane(&[(150.0, 20.0), (170.0, -60.0), (190.0, -150.0)], 0.6, Life::Homes),
-        lane(
-            &[(190.0, -150.0), (270.0, -230.0), (330.0, -270.0), (400.0, -280.0)],
-            0.6,
-            Life::Quiet,
-        ),
-        lane(
-            &[(400.0, -280.0), (460.0, -200.0), (440.0, -120.0), (450.0, -50.0)],
-            0.5,
-            Life::Quiet,
-        ),
-        lane(
-            &[(400.0, -280.0), (420.0, -370.0), (320.0, -420.0), (200.0, -380.0)],
-            0.2,
-            Life::Homes,
-        ),
-        lane(&[(270.0, -230.0), (330.0, -130.0), (320.0, -20.0)], 0.2, Life::OldHomes),
-    ]
-}
-
-/// Somebody planned these streets, and nobody ever finished their roads.
-fn numbered() -> Vec<Vec<Street>> {
-    vec![
-        lane(&[(0.0, 150.0), (120.0, 150.0), (250.0, 150.0), (450.0, 150.0)], 0.4, Life::Homes),
-        lane(&[(0.0, 250.0), (250.0, 250.0), (450.0, 250.0)], 0.2, Life::OldHomes),
-        lane(&[(0.0, 350.0), (250.0, 350.0), (450.0, 350.0)], 0.2, Life::Homes),
-        lane(&[(250.0, 430.0), (450.0, 430.0)], 0.1, Life::NewHomes),
-        lane(&[(250.0, 0.0), (250.0, 150.0), (250.0, 430.0)], 0.5, Life::Homes),
-        lane(
-            &[(320.0, -20.0), (345.0, 60.0), (350.0, 150.0), (350.0, 430.0)],
-            0.15,
-            Life::OldHomes,
-        ),
-        lane(&[(450.0, -50.0), (438.0, 50.0), (450.0, 150.0), (450.0, 430.0)], 0.3, Life::NewHomes),
-    ]
-}
-
-/// Crooked lanes on the low ground.
-fn south() -> Vec<Vec<Street>> {
-    vec![
-        lane(&[(0.0, 400.0), (60.0, 408.0), (140.0, 440.0), (250.0, 430.0)], 0.1, Life::OldHomes),
-        lane(&[(60.0, 408.0), (70.0, 380.0), (60.0, 350.0)], 0.1, Life::OldHomes),
     ]
 }
 
 #[cfg(test)]
 mod tests {
     use super::*;
-    use crate::{destination::Destinations, map::Map, relief::Relief};
+    use crate::{
+        destination::Destinations,
+        map::{Building, Map, Street},
+        relief::Relief,
+    };
 
     #[test]
     fn no_hill_leaves_a_step_at_the_edge_of_the_ground() {
@@ -288,10 +150,46 @@ mod tests {
     }
 
     #[test]
+    fn the_file_of_the_streets_is_whole() {
+        assert!(drawn::lanes(STREETS).is_ok_and(|lanes| lanes.len() > 200));
+        assert_eq!(plan().gates.len(), 2);
+    }
+
+    #[test]
+    fn the_market_and_every_lamp_are_on_a_street() {
+        let Plan { lanes, lit, .. } = plan();
+        for (x, z) in lit {
+            let near = |it: &Street| {
+                let place = it.locate(x, z);
+                place.across.abs() < 1.0 && place.beyond < 1.0
+            };
+            assert!(lanes.iter().flatten().any(near), "{x}, {z}");
+        }
+    }
+
+    #[test]
+    fn houses_stand_everywhere_in_the_town() {
+        let map = Map::of(Region::MountainTown, 21);
+        let buildings = map.buildings();
+        for zone in zones() {
+            let (low, high) = (zone.area.low, zone.area.high);
+            let steps = |from: f32, to: f32| {
+                (0..=((to - from) / 50.0) as u8).map(move |it| from + f32::from(it) * 50.0)
+            };
+            for (x, z) in
+                steps(low.0, high.0).flat_map(|x| steps(low.1, high.1).map(move |z| (x, z)))
+            {
+                let near = |it: &Building| it.area.distance(x, z) < 60.0;
+                assert!(buildings.iter().any(near), "nobody lives near {x}, {z}");
+            }
+        }
+    }
+
+    #[test]
     fn a_ride_through_the_town_takes_more_than_a_minute() {
         // A careful driver rides about 10 metres each second.
         let map = Map::of(Region::MountainTown, 21);
-        let metres = Destinations::of(&map).metres((-400.0, -330.0), (450.0, 430.0));
+        let metres = Destinations::of(&map).metres((-335.0, -150.0), (480.0, 650.0));
         assert!(metres > 900.0, "{metres} m from the plateau to the last quarter");
     }
 
