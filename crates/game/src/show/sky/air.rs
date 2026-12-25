@@ -35,7 +35,7 @@ pub(crate) struct Air {
     /// Share of the light from the sky.
     pub(crate) sky_light: f32,
     /// How hard the shadows of the sun are, from 0 for none to 1.
-    shadows: f32,
+    pub(super) shadows: f32,
     /// Share of the view that a haze takes away. It grows with the square of the distance.
     pub(super) haze: f32,
     /// Share of the sky that low, round clouds cover.
@@ -145,9 +145,9 @@ impl Air {
         self.sky(light).mix(&LinearRgba::from_vec3(pale), share).with_alpha(1.0)
     }
 
-    /// How far the shadows of the sun reach at this hour, from 0 to 1 for as far as the level
-    /// draws them. They grow out of nothing, so that none of them appears at once.
-    pub(super) fn shadow_reach(&self, light: &Daylight) -> f32 {
+    /// How dark the shadows of the sun are at this hour, from 0 for none to 1. All of them darken
+    /// together, near and far, so that none of them appears as the player comes closer.
+    pub(super) fn shadow_strength(&self, light: &Daylight) -> f32 {
         let hardest = self.shadows.max(light.evening) * light.sun_is_up * (1.0 - self.storm);
         // The air never quite reaches the next weather.
         (1.25 * hardest).min(1.0)

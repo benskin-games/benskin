@@ -78,7 +78,7 @@ fn before(region: Region, place: fn(&Map) -> Option<(f32, f32)>) -> Start {
 }
 
 /// On the nearest street, a little before `place`, on the right side of the road.
-fn on_the_street(map: &Map, place: Vec2) -> Start {
+pub(super) fn on_the_street(map: &Map, place: Vec2) -> Start {
     let away = |street: &&Street| Vec2::from(street.nearest(place.x, place.y)).distance(place);
     let nearest = map.streets.iter().min_by(|one, other| away(one).total_cmp(&away(other)));
     let Some(street) = nearest else { return Start::default() };
