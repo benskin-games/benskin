@@ -10,6 +10,7 @@ use bevy::{
 
 use super::{Finished, Run, Scene, milliseconds};
 use crate::{
+    budget::this_platform,
     machine,
     memory::MemoryWatch,
     report::Report,
@@ -66,6 +67,10 @@ fn report(world: &mut World) -> Report {
     let scene = world.resource::<Scene>().clone();
     let run = world.resource::<Run>();
     let frame_ms = Summary::of(&run.frames);
+    // A computer that stands for a phone has more RAM than the weakest one, which must hold.
+    let ram_mib = (run.platform == this_platform()).then(machine::ram_mib).flatten();
+    let tier = scene.quality_tier.as_ref().map(|tier| tier.name.as_str());
+    let budgets = run.budgets.for_run(&run.platform, tier, ram_mib);
     let paced = |median| refresh_rates.iter().any(|rate| follows_the_screen(median, *rate));
     Report {
         scene: scene.name,
@@ -89,12 +94,12 @@ fn report(world: &mut World) -> Report {
         measured_s: run.frames.iter().sum::<f64>() / 1_000.0,
         frames: run.frames.len(),
         frame_ms,
-        over_limit_percent: percent_over(&run.frames, run.budgets.frame_ms),
+        over_limit_percent: percent_over(&run.frames, budgets.frame_ms),
         physics_ms: Summary::of(&run.physics),
         triangles: Summary::of(&run.triangles),
         draw_calls: Summary::of(&run.draw_calls),
         memory_mb: world.get_resource::<MemoryWatch>().and_then(MemoryWatch::peak_mb),
-        budgets: run.budgets,
+        budgets,
     }
 }
 

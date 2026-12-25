@@ -8,11 +8,12 @@ on:
   pull_request:
     # A draft waits: its author pushes often, and it cannot merge. "Ready for review" starts the run.
     types: [opened, synchronize, reopened, ready_for_review]
-    # What cannot change a frame or a size does not wait for this. The last match wins.
+    # What cannot change a frame does not wait for this. The last match wins.
     paths:
       - "**"
       - "!**/*.md"
       - "!android/**"
+      - "!site/**"
       - docs/reference/budgets.md
 
 permissions:
@@ -54,34 +55,8 @@ jobs:
           path: target/bench/nightly
           retention-days: 7
 
-  size:
-    if: ${{ !github.event.pull_request.draft }}
-    runs-on: ubuntu-latest
-    timeout-minutes: 60
-    steps:
-      - uses: actions/checkout@v7
-        with:
-          persist-credentials: false
-      - uses: jdx/mise-action@v5
-      # Only the nightly run saves its build, so pull requests do not push it out of the cache.
-      - uses: Swatinem/rust-cache@v2
-        with:
-          key: ${{ hashFiles('Cargo.toml') }}
-          save-if: ${{ github.ref == 'refs/heads/main' }}
-      - run: just web
-        env:
-          # The page refuses a build without a version. Nobody publishes this one.
-          VERSION: bench
-      - run: just size size.json
-      - if: ${{ !cancelled() }}
-        uses: actions/upload-artifact@v4
-        with:
-          name: size
-          path: size.json
-          retention-days: 7
-
   trend:
-    needs: [ride, size]
+    needs: ride
     if: ${{ !cancelled() && github.event_name != 'pull_request' && github.ref == 'refs/heads/main' }}
     runs-on: ubuntu-latest
     permissions:
@@ -97,12 +72,14 @@ jobs:
         run: scripts/bench-history.sh trend
       - uses: actions/download-artifact@v4
         with:
-          pattern: "{ride,size}"
+          # A pattern, unlike a name, may find nothing: a ride that failed early leaves a gap.
+          pattern: ride
+          merge-multiple: true
           path: tonight
       - name: Add this night
         run: |
           set -o pipefail
-          node scripts/bench-trend.mjs trend/history.jsonl tonight/ride/ride.json tonight/size/size.json tonight/ride/physics-*.json | tee -a "$GITHUB_STEP_SUMMARY"
+          node scripts/bench-trend.mjs trend/history.jsonl tonight/ride.json tonight/physics-*.json | tee -a "$GITHUB_STEP_SUMMARY"
       - uses: actions/upload-artifact@v4
         with:
           name: bench-trend
