@@ -77,7 +77,7 @@ pub(super) fn warn(
     }
     let (text, mut shown) = text.into_inner();
     let now = words(spoken.0, drunk.0, *fined > 0.0).filter(|_| riding(page));
-    if let Some(mut look) = looks.get_mut(parents.root_ancestor(text)).ok() {
+    if let Ok(mut look) = looks.get_mut(parents.root_ancestor(text)) {
         look.set_if_neq(if now.is_some() { Visibility::Inherited } else { Visibility::Hidden });
     }
     if let Some(now) = now.filter(|now| shown.0 != *now) {

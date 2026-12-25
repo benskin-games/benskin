@@ -212,7 +212,7 @@ fn go_in(
     mut asks: MessageWriter<BarAsk>,
 ) {
     let Some(walker) = walker.filter(|_| riding(page)) else { return };
-    let wants = bindings.asks(Action::ChangeSeat, &keys, &pads);
+    let wants = bindings.asks(Action::ChangeSeat, &keys, pads);
     if wants && !on_foot::is_beside(&bike, &walker) && bars.beside(&walker).is_some() {
         asks.write(BarAsk::Enter);
     }

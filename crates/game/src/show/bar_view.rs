@@ -97,6 +97,9 @@ fn hang_the_sheet(mut commands: Commands) {
     ));
 }
 
+type Made<'w> =
+    (ResMut<'w, Assets<Image>>, ResMut<'w, Assets<Mesh>>, ResMut<'w, Assets<StandardMaterial>>);
+
 /// Builds the room once the photos of its walls are there: he needs some seconds to walk in.
 fn build(
     mut commands: Commands,
@@ -105,11 +108,7 @@ fn build(
     rooms: Query<(), With<Room>>,
     tier: Option<Res<QualityChoice>>,
     assets: Res<AssetServer>,
-    (mut images, mut meshes, mut materials): (
-        ResMut<Assets<Image>>,
-        ResMut<Assets<Mesh>>,
-        ResMut<Assets<StandardMaterial>>,
-    ),
+    (mut images, mut meshes, mut materials): Made,
 ) {
     if !rooms.is_empty() {
         return;
@@ -158,9 +157,8 @@ type Seen = (Entity, &'static mut Transform, &'static mut Projection, &'static R
 /// Takes the camera from the street, and gives it back.
 fn film(
     mut commands: Commands,
-    time: Res<Time>,
+    (time, drunk): (Res<Time>, Res<HowDrunk>),
     mut film: ResMut<Film>,
-    drunk: Res<HowDrunk>,
     visit: Option<Single<(&AtTheBar, &Transform), Without<Camera3d>>>,
     rooms: Query<(), With<Room>>,
     camera: Option<Single<Seen, Eye>>,

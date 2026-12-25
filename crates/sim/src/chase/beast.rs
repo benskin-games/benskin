@@ -9,7 +9,7 @@ pub enum Beast {
     Dog,
     /// A goat with strong opinions about trousers.
     Goat,
-    /// A hen. She only goes for people on foot.
+    /// A hen. She only knows people on foot.
     Hen,
 }
 
@@ -27,7 +27,7 @@ impl Beast {
         }
     }
 
-    /// Whom it runs after.
+    /// Whom it runs after when it is cross. Dogs and goats also defend their ground against people.
     #[must_use]
     pub fn hunts(self) -> Kind {
         match self {

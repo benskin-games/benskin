@@ -45,7 +45,10 @@ impl Evening {
         let bar = evening.bar();
         let at = bar.transform_point(Vec3::new(0.0, HEIGHT / 2.0, 6.0));
         let mut walker = evening.0.world_mut().query_filtered::<&mut Position, With<OnFoot>>();
-        walker.single_mut(evening.0.world_mut()).unwrap().0 = at;
+        let Ok(mut place) = walker.single_mut(evening.0.world_mut()) else {
+            unreachable!("nobody got off the bike")
+        };
+        place.0 = at;
         evening.wait(0.1);
         evening
     }
@@ -76,7 +79,8 @@ impl Evening {
     fn bar(&mut self) -> Transform {
         let mut built = self.0.world_mut().query::<(&Built, &Transform)>();
         let bars = built.iter(self.0.world()).filter(|(it, _)| it.0 == BuildingKind::Bar);
-        *bars.map(|it| it.1).next().unwrap()
+        let Some(bar) = bars.map(|it| *it.1).next() else { unreachable!("no bar on the map") };
+        bar
     }
 
     fn visit(&mut self) -> Option<AtTheBar> {
@@ -85,7 +89,8 @@ impl Evening {
 
     fn walker(&mut self) -> Vec3 {
         let mut walker = self.0.world_mut().query_filtered::<&Transform, With<OnFoot>>();
-        walker.single(self.0.world()).unwrap().translation
+        let Ok(place) = walker.single(self.0.world()) else { unreachable!("nobody walks") };
+        place.translation
     }
 
     fn drunk(&self) -> Drunk {
