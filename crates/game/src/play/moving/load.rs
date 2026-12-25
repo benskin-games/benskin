@@ -20,6 +20,9 @@ pub(super) const PICKS_UP: f32 = 1.0;
 const SET_DOWN: f32 = 2.0;
 /// What falls keeps this share of the speed of the bike.
 const KEEPS: f32 = 0.5;
+/// It also falls away from the wheel, this fast, in metres per second: a bike that stands never has
+/// it in its wheel.
+const BACKWARDS: f32 = 1.4;
 /// How quickly it stops on the road, in metres per second squared.
 const RUBS: f32 = 6.0;
 const GRAVITY: f32 = 9.81;
@@ -48,18 +51,18 @@ pub(super) struct AtHome;
 pub(super) fn falling(
     piece: Piece,
     of: Entity,
-    bike: &Transform,
+    from: &Transform,
     velocity: Vec3,
     shape: &Shape,
 ) -> impl Bundle {
-    let mut at = bike.transform_point(Vec3::new(0.0, RACK, BEHIND));
+    let mut at = from.transform_point(Vec3::new(0.0, RACK, BEHIND));
     at.y = at.y.max(shape.0.height(at.x, at.z));
-    let velocity = (velocity * KEEPS).with_y(0.0);
+    let velocity = (velocity * KEEPS - bike::heading(from) * BACKWARDS).with_y(0.0);
     (
         Name::new("Fell from the rack"),
         Pile(vec![piece]),
         Fallen { piece, of, velocity },
-        Transform::from_translation(at).with_rotation(bike.rotation),
+        Transform::from_translation(at).with_rotation(from.rotation),
         Visibility::default(),
     )
 }

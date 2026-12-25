@@ -1,6 +1,6 @@
 //! The things that people take along, built from rounded surfaces.
 
-use std::f32::consts::FRAC_PI_2;
+use std::f32::consts::{FRAC_PI_2, PI, TAU};
 
 use benskin_sim::moving::Piece;
 use bevy::prelude::*;
@@ -33,6 +33,8 @@ const MATTRESS: Vec2 = Vec2::new(0.90, 0.17);
 /// How far a rope presses into a mattress, and how far it is from the middle, in metres.
 const PRESSED: f32 = 0.025;
 const ROPE_AT: f32 = 0.24;
+/// The winding cloth lies this far above the foam, in metres.
+const ABOVE_THE_FOAM: f32 = 0.002;
 /// Half the width of the carrier, in metres: a pig has it between its legs.
 const CARRIER: f32 = 0.14;
 /// The body of a pig between its legs: half of its height and width, and its middle above the feet.
@@ -121,39 +123,59 @@ fn bag(fine: bool) -> Shape {
 /// A mattress of foam, rolled up in its cloth. Its ropes press into it.
 fn mattress(fine: bool) -> Shape {
     let (half, radius) = (MATTRESS.x / 2.0, MATTRESS.y);
-    let rings: u8 = if fine { 7 } else { 1 };
     let end = |side: f32| {
-        let flat = (0..rings)
-            .map(move |ring| Vec2::new(side * half, f32::from(ring) / f32::from(rings) * radius));
-        let edge = [(0.0, 0.93), (0.008, 0.98), (0.03, 1.0)];
-        flat.chain(edge.map(|(back, share)| Vec2::new(side * (half - back), share * radius)))
+        let edge = [(0.0, 0.0), (0.0, 0.93), (0.008, 0.98), (0.03, 1.0)];
+        edge.map(|(back, share)| Vec2::new(side * (half - back), share * radius))
     };
     let pressed = |x: f32| {
         let rope = [(-0.05, 0.0), (-0.012, PRESSED), (0.012, PRESSED), (0.05, 0.0)];
         rope.map(|(beside, deep)| Vec2::new(x + beside, radius - deep))
     };
-    let mut line: Vec<Vec2> = end(-1.0).collect();
+    let mut line: Vec<Vec2> = end(-1.0).to_vec();
     line.extend(pressed(-ROPE_AT).into_iter().chain(pressed(ROPE_AT)));
-    let mut last: Vec<Vec2> = end(1.0).collect();
+    let mut last: Vec<Vec2> = end(1.0).to_vec();
     last.reverse();
     line.extend(last);
-    let (ends, count) = (usize::from(rings), line.len());
+    let count = line.len();
     let sides = if fine { 32 } else { 8 };
     let mut all = Shape::turned(&line, sides, |at, turn| {
-        let from_the_middle = at.min(count - 2 - at);
-        if from_the_middle < ends {
-            // The cloth winds between the layers of foam: each turn, it is two rings further out.
-            let layer = (from_the_middle as f32 / 2.0 + turn).fract();
-            if fine && layer < 0.4 { CLOTH[1] } else { FOAM }
-        } else {
-            CLOTH[(turn * 12.0) as usize % CLOTH.len()]
-        }
+        let is_an_end = at == 0 || at == count - 2;
+        if is_an_end { FOAM } else { CLOTH[(turn * 12.0) as usize % CLOTH.len()] }
     });
     for x in [-ROPE_AT, ROPE_AT] {
         let round = radius - PRESSED;
         all.add(&Shape::strip(x, Vec2::splat(round), round), Transform::IDENTITY);
     }
+    if fine {
+        let right = Transform::from_xyz(half + ABOVE_THE_FOAM, 0.0, 0.0);
+        let left = Transform::from_xyz(-half - ABOVE_THE_FOAM, 0.0, 0.0)
+            .with_rotation(Quat::from_rotation_y(PI));
+        for place in [right, left] {
+            all.add(&winding(0.93 * radius), place);
+        }
+    }
     all
+}
+
+/// The edge of the cloth, which winds outwards between the layers of foam. It looks towards `x`.
+fn winding(radius: f32) -> Shape {
+    const TURNS: f32 = 3.0;
+    const STEPS: u8 = 84;
+    const WIDE: f32 = 0.012;
+    let corner = |step: u8, out: f32| {
+        let share = f32::from(step) / f32::from(STEPS);
+        let at = Vec2::from_angle(share * TURNS * TAU) * (share * (radius - WIDE) + out);
+        (Vec3::new(0.0, at.x, at.y), Vec3::X)
+    };
+    let mut shape = Shape::default();
+    for step in 0..STEPS {
+        let next = step + 1;
+        shape.face(
+            [corner(step, 0.0), corner(step, WIDE), corner(next, WIDE), corner(next, 0.0)],
+            CLOTH[1],
+        );
+    }
+    shape
 }
 
 /// The strips of rubber that hold this thing on the rack, seen from its lowest point.

@@ -42,7 +42,7 @@ pub(super) struct Shape {
 
 impl Shape {
     /// Four corners in turn, seen from outside, each with its normal.
-    fn face(&mut self, four: [(Vec3, Vec3); 4], color: Color) {
+    pub(super) fn face(&mut self, four: [(Vec3, Vec3); 4], color: Color) {
         let [red, green, blue, _] = color.to_linear().to_f32_array();
         for at in [0, 1, 2, 0, 2, 3] {
             // At the middle of an end, two of the four are the same.
