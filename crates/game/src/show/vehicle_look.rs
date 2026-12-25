@@ -43,21 +43,22 @@ pub(crate) fn fine_model(kind: VehicleKind) -> &'static str {
 /// The most triangles that its light copy takes, and its boxes.
 pub(crate) fn most_from_afar(kind: VehicleKind) -> [usize; 2] {
     match kind {
-        VehicleKind::Truck => [1_000, 30],
-        VehicleKind::Tanker | VehicleKind::DumpTruck => [800, 30],
-        VehicleKind::Tricycle => [460, 30],
-        VehicleKind::Bus => [670, 20],
-        VehicleKind::StationWagon => [870, 20],
-        VehicleKind::Minibus => [650, 20],
+        VehicleKind::Truck => [1_000, 36],
+        VehicleKind::Tanker | VehicleKind::DumpTruck => [800, 24],
+        VehicleKind::Tricycle => [460, 12],
+        VehicleKind::Bus => [670, 36],
+        VehicleKind::StationWagon => [870, 36],
+        VehicleKind::Minibus => [650, 36],
         VehicleKind::Taxi
         | VehicleKind::Car
         | VehicleKind::Suv
         | VehicleKind::Hatchback
-        | VehicleKind::Pickup => [785, 20],
+        | VehicleKind::Pickup => [785, 36],
     }
 }
 
-/// The body of a vehicle and its cabin, or its load. They lie inside the parts of the model.
+/// The body of a vehicle and its cabin, or its load. They show up close too, so they lie inside the
+/// model: the long one is narrow enough for the wheels, and the wide one lies between the axles.
 pub(crate) fn frame(kind: VehicleKind) -> Vec<(Vec3, Vec3, Option<Color>)> {
     const YELLOW: Color = Color::srgb_u8(0xe5, 0xb6, 0x37);
     const GREY: Color = Color::srgb_u8(0x93, 0x98, 0x99);
@@ -79,51 +80,59 @@ pub(crate) fn frame(kind: VehicleKind) -> Vec<(Vec3, Vec3, Option<Color>)> {
     };
     match kind {
         VehicleKind::Taxi => vec![
-            part((-1.95, 1.9), 0.72, (0.28, 0.72), YELLOW),
-            part((-1.15, 0.3), 0.55, (0.72, 1.18), GLASS),
+            part((-1.95, 1.75), 0.5, (0.3, 0.68), YELLOW),
+            part((-0.9, 0.92), 0.76, (0.3, 0.76), YELLOW),
+            part((-1.05, 0.25), 0.5, (0.76, 1.16), GLASS),
         ],
         VehicleKind::Car => vec![
-            part((-1.95, 1.9), 0.72, (0.28, 0.72), GREY),
-            part((-1.15, 0.3), 0.55, (0.72, 1.18), GLASS),
+            part((-1.95, 1.75), 0.5, (0.3, 0.68), GREY),
+            part((-0.9, 0.92), 0.76, (0.3, 0.76), GREY),
+            part((-1.05, 0.25), 0.5, (0.76, 1.16), GLASS),
         ],
         VehicleKind::Suv => vec![
-            part((-2.0, 2.05), 0.7, (0.42, 0.98), BLACK),
-            part((-1.9, 0.5), 0.64, (0.98, 1.48), GLASS),
+            part((-2.0, 1.95), 0.52, (0.46, 0.94), BLACK),
+            part((-0.75, 0.98), 0.78, (0.46, 0.96), BLACK),
+            part((-1.85, 0.4), 0.6, (0.96, 1.46), GLASS),
         ],
         VehicleKind::Minibus => vec![
-            part((-1.95, 1.9), 0.74, (0.32, 1.1), PALE),
-            part((-1.95, 1.4), 0.68, (1.1, 1.72), PALE),
+            part((-1.9, 1.75), 0.52, (0.36, 1.05), PALE),
+            part((-0.8, 0.82), 0.74, (0.36, 1.05), PALE),
+            part((-1.9, 1.15), 0.56, (1.1, 1.7), GLASS),
         ],
         VehicleKind::Truck => vec![
-            part((0.9, 2.9), 0.45, (0.87, 1.36), BEIGE),
-            part((0.9, 1.6), 0.8, (0.87, 2.06), BEIGE),
-            part((-3.3, 0.4), 1.05, (0.92, 2.8), COVER),
+            part((0.9, 2.8), 0.36, (0.9, 1.3), BEIGE),
+            part((0.95, 1.45), 0.66, (0.9, 1.98), BEIGE),
+            part((-3.3, 0.35), 0.97, (1.04, 2.62), COVER),
         ],
         VehicleKind::Bus => vec![
-            part((-5.0, 4.95), 1.05, (0.7, 1.7), PALE),
-            part((-5.0, 4.8), 1.05, (1.7, 3.2), GLASS),
+            part((-4.85, 4.85), 0.95, (1.34, 1.6), PALE),
+            part((-1.5, 2.25), 0.95, (0.78, 1.34), PALE),
+            part((-4.85, 4.7), 0.95, (1.6, 3.1), GLASS),
         ],
         VehicleKind::Hatchback => vec![
-            part((-1.6, 1.55), 0.7, (0.28, 0.74), RED),
-            part((-1.4, 0.25), 0.6, (0.74, 1.22), GLASS),
+            part((-1.55, 1.45), 0.5, (0.3, 0.7), RED),
+            part((-0.84, 0.76), 0.71, (0.3, 0.7), RED),
+            part((-1.3, 0.15), 0.54, (0.72, 1.18), GLASS),
         ],
         VehicleKind::Pickup => vec![
-            part((-2.3, 2.1), 0.72, (0.56, 1.02), BLUE),
-            part((-0.4, 0.45), 0.55, (1.02, 1.56), GLASS),
+            part((-2.2, 2.0), 0.5, (0.58, 0.75), BLUE),
+            part((-0.42, 1.85), 0.5, (0.75, 0.98), BLUE),
+            part((-0.38, 0.38), 0.52, (0.98, 1.5), GLASS),
         ],
         VehicleKind::StationWagon => vec![
-            part((-2.1, 2.05), 0.72, (0.34, 0.8), IVORY),
-            part((-1.85, 0.4), 0.62, (0.8, 1.26), GLASS),
+            part((-2.05, 1.85), 0.5, (0.36, 0.74), IVORY),
+            part((-0.82, 1.16), 0.76, (0.36, 0.78), IVORY),
+            part((-1.75, 0.3), 0.55, (0.78, 1.22), GLASS),
         ],
         // The bike in front of its load is too thin to show from far.
         VehicleKind::Tricycle => vec![part((-1.6, -0.1), 0.58, (0.64, 0.7), RUST)],
         VehicleKind::DumpTruck => vec![
-            part((1.6, 3.15), 0.95, (0.88, 2.5), ORANGE),
-            part((-3.1, 0.9), 1.2, (1.15, 2.0), SKIP),
+            part((1.65, 3.05), 0.9, (1.28, 2.44), ORANGE),
+            part((-3.1, 0.85), 1.16, (1.29, 2.0), SKIP),
         ],
         VehicleKind::Tanker => vec![
-            part((2.35, 3.8), 0.95, (0.85, 2.25), PALE),
-            part((-3.7, 1.8), 0.8, (1.2, 2.45), PALE),
+            part((2.42, 3.7), 0.9, (1.13, 2.2), PALE),
+            part((-3.65, 1.75), 0.78, (1.32, 2.4), PALE),
         ],
     }
 }

@@ -211,9 +211,10 @@ mod tests {
     #[test]
     fn a_coat_paints_the_body_and_not_the_windows() {
         let mut boxes = Look::Vehicle(VehicleKind::Car).frame();
-        let windows = boxes[1].2;
+        let windows = boxes[2].2;
         CARS[0].paint(&mut boxes);
-        assert_eq!((boxes[0].2, boxes[1].2), (Some(CARS[0].body), windows));
+        let colours: Vec<_> = boxes.iter().map(|it| it.2).collect();
+        assert_eq!(colours, [Some(CARS[0].body), Some(CARS[0].body), windows]);
         let mut boxes = Look::Vehicle(VehicleKind::Truck).frame();
         TRUCKS[0].paint(&mut boxes);
         let colours: Vec<_> = boxes.iter().map(|it| it.2).collect();
