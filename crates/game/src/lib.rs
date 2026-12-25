@@ -32,22 +32,26 @@ pub use play::games;
 pub use play::seeds;
 
 // The modules that moved keep their names here.
+pub use play::floored;
+pub use play::kick;
 pub use play::{
     bike, bindings, bumps, busy, cars, chase, client, crossing, daylight, edge, fallen_poles,
-    floored, ground, hazard, headlamp, kick, knock, look, noise, on_foot, onlookers, parts, pieces,
-    police, power, reaction, rides, rivals, runaway, second_client, soak, speech, stir, strangers,
-    street, theft, touch, travel, watering, weather,
+    ground, hazard, headlamp, knock, look, noise, on_foot, onlookers, parts, pieces, police, power,
+    reaction, rides, rivals, runaway, second_client, soak, speech, stir, strangers, street, theft,
+    touch, travel, watering, weather,
 };
 pub(crate) use play::{footing, standing, work};
+pub use show::floored_view;
+pub use show::kick_view;
 pub use show::{
     air_wave, bike_joined, bike_view, bumps_view, cables, camera, cars_view, chase_view, coats,
-    counter_page, crossing_view, cut, dashboard, driver_view, finish, first_start, floored_view,
-    foot_down, hud, kick_view, kit_view, lamp_button, lamps, mini_map, money_plate, officers,
-    on_foot_view, onlookers_view, parts_view, passenger_view, pedestrians, photo, poles_view,
-    police_view, props, puffs, purse_view, quality, rider_models, riders_fall, riders_view, rocks,
-    runaway_view, settings, settings_page, shake, showers, sign, sky, sound, speech_bubble,
-    startle, strays, street_people, textures, theft_view, thrown, town_detail, town_look,
-    town_view, travel_view, view, walking, watering_view, weeds, yards_view,
+    counter_page, crossing_view, cut, dashboard, driver_view, finish, first_start, foot_down, hud,
+    kit_view, lamp_button, lamps, mini_map, money_plate, officers, on_foot_view, onlookers_view,
+    parts_view, passenger_view, pedestrians, photo, poles_view, police_view, props, puffs,
+    purse_view, quality, rider_models, riders_fall, riders_view, rocks, runaway_view, settings,
+    settings_page, shake, showers, sign, sky, sound, speech_bubble, startle, strays, street_people,
+    textures, theft_view, thrown, town_detail, town_look, town_view, travel_view, view, walking,
+    watering_view, weeds, yards_view,
 };
 pub use show::{bike_mirrors, bike_plate, pitch_view};
 pub(crate) use show::{
