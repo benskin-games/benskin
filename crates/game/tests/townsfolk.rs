@@ -1,0 +1,98 @@
+//! The people who live in the town, without a window.
+
+use std::time::Duration;
+
+use benskin::{
+    SimulationPlugin,
+    bike::Bike,
+    noise::NoisePlugin,
+    townsfolk::{Together, Townsfolk, TownsfolkPlugin, Townsperson},
+};
+use benskin_sim::townsfolk::Does;
+use bevy::{prelude::*, time::TimeUpdateStrategy};
+
+const FOLK: Townsfolk = Townsfolk { seed: 5, most: 25, reach: 80.0 };
+
+fn town(folk: Townsfolk) -> App {
+    let mut app = App::new();
+    app.add_plugins((MinimalPlugins, TransformPlugin, SimulationPlugin))
+        .add_plugins((NoisePlugin, TownsfolkPlugin))
+        .insert_resource(folk)
+        .insert_resource(TimeUpdateStrategy::ManualDuration(Duration::from_micros(15_625)));
+    app.finish();
+    app.cleanup();
+    run(&mut app, 4);
+    app
+}
+
+fn run(app: &mut App, steps: u32) {
+    (0..steps).for_each(|_| app.update());
+}
+
+fn bodies(app: &mut App) -> Vec<(Entity, Townsperson, Vec3)> {
+    let world = app.world_mut();
+    let mut people = world.query::<(Entity, &Townsperson, &Transform)>();
+    people.iter(world).map(|it| (it.0, *it.1, it.2.translation)).collect()
+}
+
+fn companies(app: &mut App) -> usize {
+    let world = app.world_mut();
+    world.query::<&Together>().iter(world).count()
+}
+
+#[test]
+fn the_street_is_full_from_the_first_moment_and_never_too_full() {
+    let mut app = town(FOLK);
+    assert!(companies(&mut app) >= 15, "{}", companies(&mut app));
+    let before = bodies(&mut app);
+    for _ in 0..10 {
+        run(&mut app, 64);
+        assert!(companies(&mut app) <= FOLK.most + 3, "{}", companies(&mut app));
+    }
+    let after = bodies(&mut app);
+    let moved = before.iter().filter(|(person, _, from)| {
+        after.iter().any(|it| it.0 == *person && it.2.distance(*from) > 3.0)
+    });
+    assert!(moved.count() * 3 > before.len(), "too few of {} walk", before.len());
+}
+
+#[test]
+fn people_follow_the_player_to_another_street() {
+    let mut app = town(FOLK);
+    let world = app.world_mut();
+    let mut bikes = world.query_filtered::<&mut Transform, With<Bike>>();
+    let mut place = bikes.single_mut(world).unwrap();
+    place.translation.z -= 150.0;
+    let here = place.translation;
+    run(&mut app, 6);
+    let there = bodies(&mut app);
+    assert!(there.len() >= 5, "{}", there.len());
+    let far = there.iter().filter(|it| it.2.distance(here) > FOLK.reach * 1.2);
+    assert_eq!(far.count(), 0);
+}
+
+#[test]
+fn an_empty_town_stays_empty() {
+    let mut app = town(Townsfolk::EMPTY);
+    run(&mut app, 64);
+    assert_eq!(bodies(&mut app).len(), 0);
+}
+
+#[test]
+fn who_stands_keeps_still_and_who_walks_looks_ahead() {
+    let mut app = town(FOLK);
+    run(&mut app, 128);
+    let before = bodies(&mut app);
+    run(&mut app, 1);
+    let after = bodies(&mut app);
+    let mut walks = 0;
+    for (person, was, from) in before {
+        let Some((_, now, to)) = after.iter().find(|it| it.0 == person) else { continue };
+        let step = (to - from).xz();
+        if was.does == Does::Walks && step.length() > 0.01 {
+            walks += 1;
+            assert!(step.normalize().dot(now.towards) > 0.0, "{person} walks backwards");
+        }
+    }
+    assert!(walks > 5, "{walks}");
+}

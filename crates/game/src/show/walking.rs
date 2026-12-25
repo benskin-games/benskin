@@ -19,7 +19,7 @@ use crate::{
     onlookers,
     pedestrians::hand_over,
     quality::QualityChoice,
-    runaway, way_home,
+    runaway, townsfolk, way_home,
 };
 
 mod far;
@@ -115,7 +115,8 @@ impl Plugin for WalkingPlugin {
                     .after(stay_on_the_ground)
                     .after(runaway::run)
                     .after(way_home::go_home)
-                    .after(onlookers::watch),
+                    .after(onlookers::watch)
+                    .after(townsfolk::live),
             )
             .add_systems(
                 Update,

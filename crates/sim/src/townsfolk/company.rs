@@ -4,7 +4,12 @@
 use fastrand::Rng;
 
 use super::{
-    Haunt, HauntKind, Haunts, Place, Walker, haunts::stand_at, length, minus, people::together,
+    Haunt, HauntKind, Haunts, Member, Place,
+    haunts::stand_at,
+    length,
+    manners::{ONE_BY_ONE, Vehicle, may_cross, passes},
+    minus,
+    people::together,
 };
 use crate::way_home::{End, Stroll, Ways};
 
@@ -26,46 +31,12 @@ const RESTS: (f32, f32) = (4.0, 18.0);
 const SIDE: f32 = 0.38;
 /// Whoever walks behind someone is this far behind, in metres.
 const BEHIND: f32 = 0.95;
-/// Nearer than this to a door, they walk one after the other, in metres.
-const ONE_BY_ONE: f32 = 2.0;
-/// The least room between two people, from middle to middle, in metres.
-const ROOM: f32 = 0.62;
-/// How far ahead they look for whoever is in the way, and where they pass, in metres.
-const LOOKS: [f32; 2] = [0.7, 1.4];
-const PASSES: [f32; 7] = [0.0, 0.7, -0.7, 1.3, -1.3, 1.9, -1.9];
+/// How often they look ahead, in seconds.
+const LOOKS_EVERY: f32 = 0.15;
 /// How fast they move aside, in metres per second.
 const ASIDE: f32 = 0.9;
-/// Those who fell behind hurry by this much.
-const HURRIES: f32 = 1.4;
 /// The others wait for whoever is this far behind, in metres.
 const WAITS_FOR: f32 = 1.3;
-/// This far before a road, they look whether it is free, in metres.
-const KERB: f32 = 0.9;
-/// A vehicle comes too near to someone who crosses, from this far beside its way, in metres.
-const IN_THE_WAY: f32 = 3.0;
-/// A crossing takes no longer than this in their mind, in seconds.
-const CROSSES_IN: f32 = 8.0;
-/// They jump aside when a vehicle would reach them in this time, in seconds.
-const JUMPS: f32 = 1.4;
-/// The room they want between a vehicle and them, in metres.
-const CLEAR: f32 = 0.6;
-/// How fast they jump, in metres per second, and how long they stay away, in seconds.
-const RUNS: f32 = 4.4;
-const STAYS_AWAY: f32 = 0.6;
-/// Slower than this, a vehicle frightens nobody, in metres per second.
-const CREEPS: f32 = 1.2;
-
-/// A bike or a car that moves.
-#[derive(Debug, Clone, Copy, PartialEq)]
-pub struct Vehicle {
-    /// Its middle.
-    pub at: Place,
-    /// In metres per second.
-    pub velocity: Place,
-    /// Half its width, in metres.
-    pub half_width: f32,
-}
-
 /// What a company sees around it.
 #[derive(Debug, Clone, Copy, Default)]
 pub struct Seen<'a> {
@@ -88,21 +59,6 @@ pub enum Does {
     IsHome,
 }
 
-/// One of them.
-#[derive(Debug, Clone, Copy, PartialEq)]
-pub struct Member {
-    /// Who it is.
-    pub who: Walker,
-    /// Another number is someone else.
-    pub number: u8,
-    /// Where they are.
-    pub at: Place,
-    /// Which way they look.
-    pub towards: Place,
-    /// A vehicle frightened them, and they stay at this place for so long still.
-    refuge: Option<(Place, f32)>,
-}
-
 /// People who are out together.
 #[derive(Debug, Clone)]
 pub struct Company {
@@ -118,7 +74,20 @@ pub struct Company {
     /// How far they walk to the right of the way, in metres.
     aside: f32,
     is_going_home: bool,
+    /// What they saw when they last looked ahead.
+    sees: Ahead,
     dice: Rng,
+}
+
+/// What is ahead of a company. It takes time to find out, so they look some times in a second.
+#[derive(Debug, Clone, Copy)]
+struct Ahead {
+    /// How long until they look again, in seconds.
+    looks_in: f32,
+    /// How far to the right they shall walk, in metres.
+    aside: f32,
+    /// Whether two can walk side by side.
+    is_wide: bool,
 }
 
 impl Company {
@@ -181,6 +150,8 @@ impl Company {
             gone: 0.0,
             aside: 0.0,
             is_going_home: false,
+            // They do not all look in the same step.
+            sees: Ahead { looks_in: LOOKS_EVERY * dice.f32(), aside: 0.0, is_wide: true },
             dice,
         }
     }
@@ -276,8 +247,9 @@ impl Company {
     /// They go on for some seconds. `hurry` is their pace as a share of the usual one: 0 for people
     /// who stand still with fright, more than 1 for those who run.
     pub fn step(&mut self, seconds: f32, hurry: f32, seen: Seen) {
+        let stands = self.does != Does::Walks;
         for member in &mut self.members {
-            member.watch_out(seconds, seen.vehicles, self.way.as_ref());
+            member.watch_out(seconds, seen.vehicles, self.way.as_ref(), stands);
         }
         match self.does {
             Does::Walks => self.walk(seconds, hurry, seen),
@@ -307,8 +279,12 @@ impl Company {
             self.does = Does::Thinks;
             return;
         };
-        let wanted = passes(way, gone, aside, number, seen.others);
-        self.aside += (wanted - aside).clamp(-ASIDE * seconds, ASIDE * seconds);
+        self.sees.looks_in -= seconds;
+        if self.sees.looks_in <= 0.0 {
+            let aside = passes(way, gone, aside, number, seen.others);
+            self.sees = Ahead { looks_in: LOOKS_EVERY, aside, is_wide: self.is_wide(way) };
+        }
+        self.aside += (self.sees.aside - aside).clamp(-ASIDE * seconds, ASIDE * seconds);
         let waits = furthest > WAITS_FOR || !may_cross(way, gone, pace, seen.vehicles);
         if !waits {
             self.gone += pace * hurry * seconds;
@@ -331,8 +307,10 @@ impl Company {
     fn wanted(&self, at: usize) -> (Place, Place) {
         match (&self.way, self.does) {
             (Some(way), Does::Walks) => {
-                // In front of a door they line up.
-                let line = 1.0 - (way.from_a_door(self.gone) / ONE_BY_ONE).min(1.0);
+                // In front of a door and between walls they line up.
+                let near_a_door = 1.0 - (way.from_a_door(self.gone) / ONE_BY_ONE).min(1.0);
+                let line =
+                    if self.members.len() > 1 && !self.sees.is_wide { 1.0 } else { near_a_door };
                 let (side, behind) = match (self.members.len(), at) {
                     (1, _) => (0.0, 0.0),
                     (_, 0) => (-SIDE, 0.0),
@@ -340,11 +318,22 @@ impl Company {
                     _ => (0.0, BEHIND * (1.0 + line)),
                 };
                 let (place, (x, z)) = way.at((self.gone - behind).max(0.0));
-                let right = side * (1.0 - line) + self.aside * (1.0 - line);
+                let right = side * (1.0 - line) + self.aside * (1.0 - near_a_door);
                 ((place.0 - z * right, place.1 + x * right), (x, z))
             }
             _ => self.in_the_circle(at),
         }
+    }
+
+    /// Whether two can walk side by side here and right ahead.
+    fn is_wide(&self, way: &Stroll) -> bool {
+        [0.0, SIDE, 2.0 * SIDE].iter().all(|ahead| {
+            let (at, (x, z)) = way.at(self.gone + ahead);
+            [-SIDE, SIDE].iter().all(|side| {
+                let right = side * 1.3 + self.aside;
+                way.is_free((at.0 - z * right, at.1 + x * right))
+            })
+        })
     }
 
     /// People who talk stand in a circle and look at each other.
@@ -366,112 +355,6 @@ impl Company {
             (-out.0, -out.1)
         };
         (place, looks)
-    }
-}
-
-/// How far to the right of the way they pass whoever is ahead.
-fn passes(way: &Stroll, gone: f32, aside: f32, number: u32, others: &[(u32, Place)]) -> f32 {
-    if way.from_a_door(gone) < ONE_BY_ONE {
-        return 0.0;
-    }
-    let (here, _) = way.at(gone);
-    let near: Vec<Place> = others
-        .iter()
-        .filter(|it| it.0 != number && length(minus(it.1, here)) < 4.0)
-        .map(|it| it.1)
-        .collect();
-    let is_good = |right: f32| {
-        LOOKS.iter().all(|ahead| {
-            let (at, (x, z)) = way.at(gone + ahead);
-            let place = (at.0 - z * right, at.1 + x * right);
-            near.iter().all(|other| length(minus(*other, place)) >= ROOM)
-                && (right == 0.0 || way.is_free(place))
-        })
-    };
-    // Whoever is already aside stays there until the way itself is free.
-    let mut tries = PASSES.to_vec();
-    tries.sort_by(|one, other| {
-        let effort = |it: f32| if it == 0.0 { 0.0 } else { (it - aside).abs() + 0.1 };
-        effort(*one).total_cmp(&effort(*other))
-    });
-    tries.into_iter().find(|it| is_good(*it)).unwrap_or(0.0)
-}
-
-/// Whether they may step on the next road, or are not in front of one.
-fn may_cross(way: &Stroll, gone: f32, pace: f32, vehicles: &[Vehicle]) -> bool {
-    let Some((from, to)) = way.next_road(gone) else { return true };
-    if gone >= from || from - gone > KERB {
-        return true;
-    }
-    let (middle, _) = way.at(f32::midpoint(from, to));
-    let seconds = ((to - gone) / pace + 1.0).min(CROSSES_IN);
-    let half = (to - from) / 2.0;
-    !vehicles.iter().any(|it| it.reaches(middle, seconds, IN_THE_WAY.max(half.min(5.0))))
-}
-
-impl Vehicle {
-    fn speed(&self) -> f32 {
-        length(self.velocity)
-    }
-
-    /// How far a place is ahead of it, and how far to the right of its way.
-    fn sees(&self, at: Place) -> (f32, f32) {
-        let speed = self.speed().max(1e-3);
-        let (x, z) = (self.velocity.0 / speed, self.velocity.1 / speed);
-        let to = minus(at, self.at);
-        (to.0 * x + to.1 * z, to.1 * x - to.0 * z)
-    }
-
-    /// Whether it comes this near to a place in so many seconds.
-    fn reaches(&self, at: Place, seconds: f32, near: f32) -> bool {
-        let (ahead, right) = self.sees(at);
-        let speed = self.speed();
-        speed > CREEPS
-            && ahead > -1.0
-            && ahead < speed * seconds + 1.0
-            && right.abs() < self.half_width + near
-    }
-}
-
-impl Member {
-    /// Whoever is in the way of a vehicle jumps to the nearer side of it.
-    fn watch_out(&mut self, seconds: f32, vehicles: &[Vehicle], way: Option<&Stroll>) {
-        let near = |it: &&Vehicle| it.reaches(self.at, JUMPS, CLEAR);
-        let Some(comes) = vehicles.iter().find(near) else {
-            self.refuge = self.refuge.map(|it| (it.0, it.1 - seconds)).filter(|it| it.1 > 0.0);
-            return;
-        };
-        let (_, right) = comes.sees(self.at);
-        let speed = comes.speed();
-        let (x, z) = (comes.velocity.0 / speed, comes.velocity.1 / speed);
-        let beside = |side: f32| {
-            let out = side * (comes.half_width + CLEAR + 0.3) - right;
-            (self.at.0 - z * out, self.at.1 + x * out)
-        };
-        let is_free = |at: &Place| way.is_none_or(|way| way.is_free(*at));
-        let first = if right < 0.0 { -1.0 } else { 1.0 };
-        let to = [first, -first].map(beside).into_iter().find(is_free);
-        self.refuge = Some((to.unwrap_or(self.at), STAYS_AWAY));
-    }
-
-    fn follow(&mut self, place: Place, towards: Place, seconds: f32, hurry: f32) {
-        let (goal, speed) = match self.refuge {
-            Some((refuge, _)) => (refuge, RUNS),
-            None => (place, self.who.pace() * hurry * HURRIES),
-        };
-        let way = minus(goal, self.at);
-        let left = length(way);
-        let step = speed * seconds;
-        if left > step {
-            let share = step / left;
-            self.at = (self.at.0 + way.0 * share, self.at.1 + way.1 * share);
-            self.towards = (way.0 / left, way.1 / left);
-        } else {
-            self.at = goal;
-            if self.refuge.is_none() {
-                self.towards = towards;
-            }
-        }
     }
 }
 

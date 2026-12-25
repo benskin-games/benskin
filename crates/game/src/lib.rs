@@ -35,23 +35,24 @@ pub use play::{
     bike, bindings, bumps, busy, cars, chase, client, crossing, daylight, edge, fallen_poles,
     ground, hazard, headlamp, knock, look, noise, on_foot, onlookers, parts, pieces, police, power,
     rides, rivals, runaway, second_client, soak, speech, stir, strangers, street, theft, touch,
-    townsfolk,    watering, weather,
+    townsfolk, watering, weather,
 };
 pub(crate) use play::{footing, standing, work};
 pub use show::{
     bike_joined, bike_view, bumps_view, cables, camera, cars_view, chase_view, coats, counter_page,
     crossing_view, cut, dashboard, driver_view, finish, first_start, hud, kit_view, lamp_button,
-    lamps, mini_map, money_plate, officers, on_foot_view, onlookers_view, parts_view,
+    lamps, mini_map, money_plate, neighbours, officers, on_foot_view, onlookers_view, parts_view,
     passenger_view, pedestrians, photo, poles_view, police_view, props, puffs, purse_view, quality,
     rider_models, riders_fall, riders_view, rocks, runaway_view, settings, settings_page, shake,
     showers, sign, sky, sound, speech_bubble, startle, strays, street_people, textures, theft_view,
-    thrown, town_detail, town_look, town_view, townsfolk_view, view, walking, watering_view, weeds, yards_view,
+    thrown, town_detail, town_look, town_view, townsfolk_view, view, walking, watering_view, weeds,
+    yards_view,
 };
 pub use show::{bike_mirrors, bike_plate, pitch_view};
 pub(crate) use show::{
-    bounce, dome, flora, glow, ground_look, ground_photos, mirror, mirror_copies, patch, photos,
-    round, shade, shore, smooth, soil_look, soup, tumble, ui, vehicle_look, wall_photos, water,
-    waves, wet,
+    bones, bounce, dome, flora, glow, ground_look, ground_photos, mirror, mirror_copies, patch,
+    photos, round, shade, shore, smooth, soil_look, soup, tumble, ui, vehicle_look, wall_photos,
+    water, waves, wet,
 };
 
 pub use play::turbo;

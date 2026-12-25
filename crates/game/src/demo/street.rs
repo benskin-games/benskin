@@ -6,8 +6,11 @@ use benskin_sim::{
 };
 use bevy::prelude::*;
 
-use super::{AfterTheScene, Stage, Unit, unit};
-use crate::{cars::Cars, chase::chaser, crossing::add_party, ground::Shape, riders::Traffic};
+use super::{AfterTheScene, Stage, Unit, scene::Scene, unit};
+use crate::{
+    cars::Cars, chase::chaser, crossing::add_party, ground::Shape, riders::Traffic,
+    townsfolk::Townsfolk,
+};
 
 /// Where they are on the main street, along `z`, in metres.
 const AHEAD: f32 = -30.0;
@@ -48,6 +51,17 @@ pub(super) const TRAFFIC: &[Unit] = &[
         app.insert_resource(Traffic::default()).insert_resource(Cars::default());
     }),
 ];
+
+pub(super) const PEOPLE: &[Unit] = &[
+    unit("morning", "They walk, shop and talk", |app, scene| live(app, scene, 10.0)),
+    unit("evening", "On the way home", |app, scene| live(app, scene, 17.5)),
+    unit("night", "Only the bars are open", |app, scene| live(app, scene, 21.5)),
+];
+
+fn live(app: &mut App, scene: &mut Scene, hour: f32) {
+    scene.hour = hour;
+    app.insert_resource(Townsfolk::default());
+}
 
 fn animal(app: &mut App, beast: Beast) {
     let lives = move |mut commands: Commands, shape: Res<Shape>| {

@@ -1,4 +1,4 @@
-//! Fewer triangles for people and animals who are far away. On the Medium level, whoever is far wears
+//! Fewer triangles for people and animals who are far away. On the Medium and Strong levels, whoever is far wears
 //! the mesh of their light copy. Both files have the same skeleton and the same texture, so nothing
 //! else changes, and nobody misses a step.
 
@@ -15,15 +15,22 @@ use crate::{
     quality::{self, QualityChoice},
 };
 
-/// From the camera to those who are far, in metres.
+/// From the camera to those who are far, in metres: on the Medium level, and on the Strong one, where a
+/// street has more people.
 const FAR: f32 = 20.0;
+const FAR_WHEN_STRONG: f32 = 40.0;
 /// Someone who comes back is near only this much closer, so that nobody flickers, in metres.
 const COMES_BACK: f32 = 2.0;
 
 /// Whether someone at this distance shows fewer triangles. The light levels always show the light
-/// copies, and the strong ones never do.
+/// copies, and the highest one never does.
 pub(crate) fn is_far(level: Level, was_far: bool, distance: f32) -> bool {
-    level == Level::Medium && distance > if was_far { FAR - COMES_BACK } else { FAR }
+    let far = match level {
+        Level::Medium => FAR,
+        Level::Strong => FAR_WHEN_STRONG,
+        Level::Least | Level::Light | Level::Full => return false,
+    };
+    distance > if was_far { far - COMES_BACK } else { far }
 }
 
 /// A body with a skeleton, and its mesh with all its triangles.
@@ -85,10 +92,10 @@ mod tests {
     use super::*;
 
     #[test]
-    fn only_the_medium_level_thins_out_the_far() {
+    fn the_middle_levels_thin_out_the_far() {
         let far = |level| is_far(level, false, 50.0);
-        assert_eq!(Level::ALL.map(far), [false, false, true, false, false]);
-        assert!(!is_far(Level::Medium, false, 10.0));
+        assert_eq!(Level::ALL.map(far), [false, false, true, true, false]);
+        assert!(!is_far(Level::Medium, false, 10.0) && !is_far(Level::Strong, false, 30.0));
     }
 
     #[test]

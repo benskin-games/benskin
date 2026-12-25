@@ -17,11 +17,13 @@ use crate::{
     bike,
     cars::Car,
     client,
-    crossing::{Crosser, RealBike},
+    crossing::RealBike,
     footing::Footing,
+    games::OpenGame,
     ground::{Shape, Town},
     noise::{self, Hears},
     on_foot::{OnFoot, Player},
+    seeds::{Behaviour, ReadSeeds, Seeds},
     stir::Wades,
     way_home::{self, WaysHome},
     weather::Day,
@@ -30,7 +32,7 @@ use crate::{
 /// How often the game looks who is out.
 const LOOKS_EVERY: Duration = Duration::from_millis(250);
 /// People are simply there, instead of coming out of a door, further than this share of the reach.
-const EDGE: f32 = 0.75;
+const EDGE: f32 = 0.8;
 /// They leave once they are this much further than the reach.
 const LEAVES: f32 = 1.12;
 /// Behind the player, people come and go from this distance, in metres.
@@ -39,8 +41,12 @@ const BEHIND: f32 = 16.0;
 const JUMPED: f32 = 30.0;
 /// How long nobody comes to the place of those who went home, at least and at most, in seconds.
 const PAUSE: (f32, f32) = (4.0, 20.0);
-/// Everyone further than this from the player ignores what drives, in metres.
-const DRIVES_NEAR: f32 = 60.0;
+/// Whatever is further than this from the player is in nobody's way, in metres.
+const DRIVES_NEAR: f32 = 120.0;
+/// The feet follow the ground in each step up to this far from the player, in metres.
+const SEES_FEET: f32 = 25.0;
+/// Further away, they follow it in one step out of this many.
+const FEELS_EVERY: u32 = 8;
 /// A bike slower than this is a thing to walk around, in metres per second.
 const STANDS: f32 = 1.2;
 
@@ -62,7 +68,7 @@ impl Townsfolk {
 
 impl Default for Townsfolk {
     fn default() -> Self {
-        Self { seed: 1225, most: 16, reach: 60.0 }
+        Self { seed: 1225, most: 16, reach: 65.0 }
     }
 }
 
@@ -106,7 +112,7 @@ pub struct Townsperson {
 
 /// Where people live, and who comes next.
 #[derive(Resource, Default)]
-struct Life {
+pub(crate) struct Life {
     haunts: Haunts,
     /// Those that shall have people, once it is their turn.
     queue: Vec<usize>,
@@ -116,6 +122,15 @@ struct Life {
     number: u32,
     player: Option<Vec2>,
     until_next_look: f32,
+    /// Counts the steps, so that not everyone feels the ground in the same one.
+    steps: u32,
+}
+
+impl Life {
+    /// Whether the player is suddenly somewhere else. Then the street is full from the first moment.
+    fn jumped(&self, here: Vec2) -> bool {
+        self.player.is_none_or(|last| last.distance(here) > JUMPED)
+    }
 }
 
 /// Lets the people of the town live their lives.
@@ -124,21 +139,25 @@ pub struct TownsfolkPlugin;
 impl Plugin for TownsfolkPlugin {
     fn build(&self, app: &mut App) {
         app.init_resource::<Townsfolk>()
+            .init_resource::<Seeds>()
             .init_resource::<Life>()
             .add_systems(Startup, find_the_haunts)
+            .add_systems(OpenGame, begin_again.after(ReadSeeds))
             .add_systems(
                 FixedUpdate,
-                (choose, come, think, live)
-                    .chain()
-                    .after(noise::listen)
-                    .after(way_home::go_home)
-                    .before(bike::drive),
+                (choose, come, think, live).chain().after(noise::listen).after(way_home::go_home),
             );
     }
 }
 
 fn find_the_haunts(town: Res<Town>, mut life: ResMut<Life>) {
     life.haunts = Haunts::of(&town.0);
+}
+
+/// Another game has other people.
+fn begin_again(mut commands: Commands, mut life: ResMut<Life>, there: Query<(Entity, &Together)>) {
+    there.iter().for_each(|(entity, company)| leave(&mut commands, entity, company));
+    *life = Life { haunts: std::mem::take(&mut life.haunts), ..default() };
 }
 
 type Everyone<'w, 's> = Query<'w, 's, (Entity, &'static mut Together)>;
@@ -153,18 +172,17 @@ fn choose(
     mut there: Everyone,
 ) {
     life.until_next_look -= time.delta_secs();
-    if life.until_next_look > 0.0 && !folk.is_changed() {
+    let here = player.place().translation.xz();
+    if life.until_next_look > 0.0 && !folk.is_changed() && !life.jumped(here) {
         return;
     }
     life.until_next_look = LOOKS_EVERY.as_secs_f32();
-    let here = player.place().translation.xz();
     let share = |haunt: &Haunt| match &day {
         Some(day) => share_outside(day.hour(), day.weather() == Weather::Rain, haunt.is_late),
         None => 1.0,
     };
     let is_out = |number| there.iter().any(|it| it.1.haunt == number);
-    let wanted =
-        wanted(&life.haunts, (here.into(), folk.reach), folk.most, share, is_out);
+    let wanted = wanted(&life.haunts, (here.into(), folk.reach), folk.most, share, is_out);
     for (entity, mut company) in &mut there {
         let at = Vec2::from(company.rule.members()[0].at);
         let away = at.distance(here);
@@ -176,11 +194,8 @@ fn choose(
         }
     }
     let is_new = |number: &usize| there.iter().all(|it| it.1.haunt != *number);
-    life.queue = wanted.into_iter().filter(is_new).collect();
-    // The street is full from the first moment.
-    if life.player.is_none_or(|last| last.distance(here) > JUMPED) {
-        life.until_next_look = 0.0;
-    }
+    // The first of them is the last in the queue, because it comes next.
+    life.queue = wanted.into_iter().rev().filter(is_new).collect();
 }
 
 fn leave(commands: &mut Commands, entity: Entity, company: &Together) {
@@ -198,7 +213,7 @@ fn is_behind(player: &Player, at: Vec2) -> bool {
 /// once.
 fn come(
     mut commands: Commands,
-    (time, folk): (Res<Time>, Res<Townsfolk>),
+    (time, folk, seeds): (Res<Time>, Res<Townsfolk>, Res<Seeds>),
     (ways, shape): (Res<WaysHome>, Res<Shape>),
     day: Option<Res<Day>>,
     player: Player,
@@ -206,9 +221,10 @@ fn come(
     there: Query<&Together>,
 ) {
     let here = player.place().translation.xz();
-    let jumped = life.player.is_none_or(|last| last.distance(here) > JUMPED);
+    let jumped = life.jumped(here);
     life.player = Some(here);
     let hour = day.map_or(12.0, |day| day.hour());
+    let seed = seeds.with(Behaviour::Townsfolk, folk.seed);
     let now = time.elapsed_secs();
     let mut taken: Vec<_> = there.iter().map(|it| it.rule.goal()).collect();
     while let Some(number) = life.queue.pop() {
@@ -221,7 +237,7 @@ fn come(
         }
         life.number = life.number.wrapping_add(1);
         let place = number as u64 ^ u64::from(count) << 32;
-        let id = (life.number, folk.seed ^ place.wrapping_mul(0x9E37_79B9_7F4A_7C15));
+        let id = (life.number, seed ^ place.wrapping_mul(0x9E37_79B9_7F4A_7C15));
         let company = if jumped || is_unseen {
             Company::at(id, &haunt, hour, ways.ways(), &taken)
         } else {
@@ -294,7 +310,7 @@ type NotThem = (Without<Townsperson>, Without<ChildOf>, Without<Car>);
 type Body = (&'static mut Townsperson, &'static mut Transform, &'static Hears);
 
 /// Everyone goes on with what they do.
-fn live(
+pub(crate) fn live(
     mut commands: Commands,
     (time, shape, footing): (Res<Time>, Res<Shape>, Footing),
     mut life: ResMut<Life>,
@@ -308,9 +324,10 @@ fn live(
     }
     let seconds = time.delta_secs();
     let ground = footing.now();
-    let middle = there.iter().map(|it| Vec2::from(it.1.rule.members()[0].at)).sum::<Vec2>();
-    let middle = middle / there.iter().len().max(1) as f32;
-    let is_near = |at: &Transform| at.translation.xz().distance(middle) < DRIVES_NEAR * 2.0;
+    life.steps = life.steps.wrapping_add(1);
+    let steps = life.steps;
+    let here = life.player.unwrap_or_default();
+    let is_near = |at: &Transform| at.translation.xz().distance(here) < DRIVES_NEAR;
     let cars = cars.iter().filter(|(place, car)| car.is_here() && is_near(place));
     let cars = cars.map(|(place, car)| Vehicle {
         at: place.translation.xz().into(),
@@ -334,11 +351,20 @@ fn live(
     for (entity, mut company) in &mut there {
         let first = company.bodies.first().and_then(|body| bodies.get(*body).ok());
         let (hurry, at) = first.map_or((1.0, Vec3::ZERO), |it| (it.2.0.pace(), it.1.translation));
-        company.rule.step(seconds, hurry * slip::on_foot(ground.grip(at)), seen);
+        // The ground takes the most time, and nobody sees a step of a centimetre from far away.
+        let is_turn = steps.wrapping_add(company.rule.number()).is_multiple_of(FEELS_EVERY);
+        let feels = is_turn || at.xz().distance(here) < SEES_FEET;
+        let grip = if feels { slip::on_foot(ground.grip(at)) } else { 1.0 };
+        company.rule.step(seconds, hurry * grip, seen);
         let does = company.rule.does();
         for (member, body) in company.rule.members().iter().zip(&company.bodies) {
             let Ok((mut person, mut place, _)) = bodies.get_mut(*body) else { continue };
-            place.set_if_neq(standing(member.at, &shape));
+            if place.translation.xz() != Vec2::from(member.at) {
+                (place.translation.x, place.translation.z) = member.at;
+                if feels {
+                    *place = standing(member.at, &shape);
+                }
+            }
             person.set_if_neq(Townsperson { does, towards: member.towards.into(), ..*person });
         }
         if does == Does::IsHome {

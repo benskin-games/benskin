@@ -45,8 +45,8 @@ pub fn triangles(app: &mut App, who: Who) -> Vec<usize> {
 #[test]
 fn the_lowest_tier_draws_lighter_zebus_and_a_lighter_pusher() {
     let mut app = loaded();
-    // The level in the middle draws light copies far away.
-    app.insert_resource(on_a_phone(Quality::High));
+    // The levels in the middle draw light copies far away.
+    app.insert_resource(at_the_best());
     settle(&mut app);
     let full = [Who::Zebu, Who::Handcart].map(|who| triangles(&mut app, who));
     assert_eq!(full[0].len(), 4);
@@ -65,7 +65,7 @@ fn the_lowest_tier_draws_lighter_zebus_and_a_lighter_pusher() {
     assert!(moves(&mut app, Who::Zebu, "frontUpr"));
 
     // The best tier brings the full models back.
-    app.insert_resource(on_a_phone(Quality::High));
+    app.insert_resource(at_the_best());
     let start = Instant::now();
     while [Who::Zebu, Who::Handcart].map(|who| triangles(&mut app, who)) != full {
         assert!(start.elapsed() < LONGEST_LOAD, "a full model never came back");
@@ -79,7 +79,7 @@ fn the_lowest_tier_draws_lighter_zebus_and_a_lighter_pusher() {
 #[test]
 fn the_middle_tier_draws_whoever_is_far_away_with_fewer_triangles() {
     let mut app = loaded();
-    app.insert_resource(on_a_phone(Quality::High));
+    app.insert_resource(at_the_best());
     settle(&mut app);
     let full = triangles(&mut app, Who::Handcart)[0];
     app.insert_resource(on_a_phone(Quality::Medium));

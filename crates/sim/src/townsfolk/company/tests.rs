@@ -145,6 +145,27 @@ fn people_jump_out_of_the_way_of_a_bike() {
 }
 
 #[test]
+fn people_make_room_for_a_bike_that_creeps_and_stand_still_beside_it() {
+    let town = town();
+    let mut company = town.near(TRADE, 40).into_iter().find(|it| it.members.len() == 1).unwrap();
+    company.does = Does::Stands(HauntKind::Roadside, 60.0);
+    let at = company.members[0].at;
+    let mut bike = Vehicle { at: (at.0 + 0.1, at.1 + 3.0), velocity: (0.0, -1.0), half_width: 0.3 };
+    for step in 0..(6 * 64) {
+        let before = company.members[0].at;
+        company.step(STEP, 1.0, Seen { vehicles: &[bike], others: &[] });
+        let now = company.members[0].at;
+        assert!(length(minus(bike.at, now)) > 1.0);
+        if step < 3 * 64 {
+            bike.at.1 += bike.velocity.1 * STEP;
+        } else {
+            bike.velocity = (0.0, 0.0);
+            assert!(step < 4 * 64 || length(minus(before, now)) < 1e-3, "they tremble");
+        }
+    }
+}
+
+#[test]
 fn nobody_steps_on_a_road_in_front_of_a_car() {
     let town = town();
     let car = Vehicle { at: (2.0, 60.0), velocity: (0.0, -10.0), half_width: 0.9 };

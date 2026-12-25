@@ -44,6 +44,8 @@ use benskin::{
     theft::TheftPlugin,
     theft_view::TheftViewPlugin,
     town_view::TownViewPlugin,
+    townsfolk::TownsfolkPlugin,
+    townsfolk_view::TownsfolkViewPlugin,
     view::ViewPlugin,
     walking::WalkingPlugin,
     wares::WaresViewPlugin,
@@ -125,7 +127,8 @@ fn bench() -> Result<AppExit, Box<dyn std::error::Error>> {
     // With no picture too, so that the path of the ride stays the same.
     .add_observer(fit_everything);
     if riders > 0 {
-        app.add_plugins((RidersPlugin, PolicePlugin, CarsPlugin, TheftPlugin, OnlookersPlugin))
+        app.add_plugins((RidersPlugin, PolicePlugin, CarsPlugin, TheftPlugin))
+            .add_plugins((OnlookersPlugin, TownsfolkPlugin))
             .insert_resource(Traffic {
                 from_the_front: riders.div_ceil(2),
                 same_way: riders / 2,
@@ -138,6 +141,7 @@ fn bench() -> Result<AppExit, Box<dyn std::error::Error>> {
                 CarsViewPlugin,
                 TheftViewPlugin,
                 OnlookersViewPlugin,
+                TownsfolkViewPlugin,
             ));
         }
     }

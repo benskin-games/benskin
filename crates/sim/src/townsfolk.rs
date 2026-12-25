@@ -7,10 +7,12 @@
 
 mod company;
 mod haunts;
+mod manners;
 mod people;
 
-pub use company::{Company, Does, Member, Seen, Vehicle};
+pub use company::{Company, Does, Seen};
 pub use haunts::{Haunt, HauntKind, Haunts};
+pub use manners::{Member, Vehicle};
 pub use people::{Walker, share_outside};
 
 type Place = (f32, f32);

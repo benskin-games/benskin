@@ -7,6 +7,7 @@ use bevy::prelude::*;
 
 use crate::{
     client::Passenger,
+    neighbours::Neighbour,
     pedestrians::Pedestrian,
     rider_models::RiderKind,
     street_people::{MECHANIC_WALKS, Worker},
@@ -82,6 +83,8 @@ pub enum Model {
     Passenger(Passenger),
     /// Someone who crosses the street.
     Pedestrian(Pedestrian),
+    /// Someone who lives in the town.
+    Neighbour(Neighbour),
     /// Someone in uniform at a police check.
     Officer(Officer),
     /// The accomplice of a thief in uniform, who looks like anyone.
@@ -134,6 +137,7 @@ impl Model {
             .into_iter()
             .chain(Passenger::ALL.map(Self::Passenger))
             .chain(Pedestrian::ALL.map(Self::Pedestrian))
+            .chain(Neighbour::ALL.map(Self::Neighbour))
             .chain(RiderKind::ALL.map(Self::Rider))
             .chain(Worker::ALL.map(Self::Worker))
     }
@@ -165,6 +169,7 @@ impl Model {
                 Passenger::ManInOpenShirt => "bandit-shirt-disguised",
             },
             Self::Pedestrian(who) => who.name(),
+            Self::Neighbour(who) => who.name(),
             Self::Officer(who) => match who {
                 Officer::Honest => "uniform-honest",
                 Officer::Corrupt => "uniform-corrupt",
@@ -234,7 +239,7 @@ impl Model {
             Self::Officer(Officer::Corrupt) => Some(SIT),
             Self::Officer(_) | Self::Accomplice | Self::Bandit => Some("stand"),
             Self::Handcart | Self::Pusher | Self::PoliceCar | Self::Football | Self::Tyre => None,
-            Self::Rider(_) | Self::Worker(_) => Some("stand"),
+            Self::Rider(_) | Self::Worker(_) | Self::Neighbour(_) => Some("stand"),
         }
     }
 
@@ -254,6 +259,7 @@ impl Model {
             Self::Driver => Some(("walk", 1.44)),
             Self::Passenger(who) => Some(("walk", steps(who).0)),
             Self::Pedestrian(who) => Some(who.walking()),
+            Self::Neighbour(who) => Some(who.walking()),
             Self::Accomplice | Self::Bandit | Self::Rider(_) => Some(("walk", 1.44)),
             Self::Worker(Worker::Mechanic) => Some(("walk", MECHANIC_WALKS)),
             Self::Worker(_)
@@ -280,6 +286,7 @@ impl Model {
             Self::Driver => Some(("run", 5.09)),
             Self::Passenger(who) => Some(("run", steps(who).1)),
             Self::Pedestrian(who) => who.running(),
+            Self::Neighbour(who) => Some(who.running()),
             Self::Accomplice | Self::Bandit => Some(("run", 5.02)),
             Self::Rider(_)
             | Self::Worker(_)
@@ -331,6 +338,7 @@ impl Model {
     pub(crate) fn has_free_hands(self) -> bool {
         match self {
             Self::Pedestrian(who) => who.has_free_hands(),
+            Self::Neighbour(_) => true,
             Self::Passenger(who) => !matches!(who, Passenger::GoatOwner | Passenger::MarketTrader),
             Self::Worker(who) => matches!(who, Worker::BikeOwner),
             _ => false,

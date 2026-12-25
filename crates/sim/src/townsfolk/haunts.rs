@@ -8,7 +8,7 @@ use crate::{
 use super::{Place, length, minus, mixed, share_of};
 
 /// One place for each of these metres of a side of a street.
-const APART: f32 = 7.0;
+const APART: f32 = 3.5;
 /// From the edge of the road to someone who stands beside it, at least and at most, in metres.
 const BESIDE: (f32, f32) = (1.2, 2.8);
 /// The room around someone who stands, or around a few who talk, in metres. The body is in it.
@@ -105,7 +105,7 @@ fn beside(street: &Street) -> impl Iterator<Item = Haunt> {
             let seed = mixed(u64::from(step) << 1 | u64::from(side > 0.0));
             let (least, most) = BESIDE;
             let out = HALF_WIDTH + least + (most - least) * share_of(seed);
-            let along = f32::from(step) * APART + 2.0 * share_of(mixed(seed)) - 1.0;
+            let along = f32::from(step) * APART + 1.6 * share_of(mixed(seed)) - 0.8;
             let (at, middle) = (street.point(along, side * out), street.point(along, 0.0));
             let way = minus(middle, at);
             let towards = (way.0 / out, way.1 / out);

@@ -52,6 +52,8 @@ pub enum Behaviour {
     HomesOfBeasts = 2412,
     /// What the animals with a temper do.
     Beasts = 2413,
+    /// Who lives beside the streets, and what they do there.
+    Townsfolk = 1225,
     /// The weather and the clouds of each day.
     Weather = 5463,
 }
@@ -86,6 +88,7 @@ impl Behaviour {
             | Self::Crossings
             | Self::SecondClients
             | Self::Cars
+            | Self::Townsfolk
             | Self::Beasts => false,
         }
     }
