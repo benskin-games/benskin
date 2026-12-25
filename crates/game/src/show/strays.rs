@@ -39,7 +39,11 @@ impl Plugin for StraysPlugin {
     fn build(&self, app: &mut App) {
         app.add_systems(
             Update,
-            follow_the_tier.run_if(resource_exists_and_changed::<QualityChoice>),
+            // They leave with their map, and the next one has its own.
+            follow_the_tier.run_if(
+                resource_exists_and_changed::<QualityChoice>
+                    .or_else(resource_exists::<QualityChoice>.and_then(resource_changed::<Town>)),
+            ),
         )
         .add_systems(FixedUpdate, live);
         // The rule moves them 64 times a second. This shows them moving smoothly on a fast screen.
