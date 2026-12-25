@@ -15,12 +15,13 @@ use crate::{
     client::Client,
     daylight::{MORNING, NIGHT},
     parts::Damage,
+    seeds::{Behaviour, Seeds},
     travel::{MapStage, OnEachMap},
 };
 
-/// The seed of the first day. The same seed always gives the same weather: a shower at 9:35, a strong
-/// sun, a second shower at 13:25, the sun again, and a dry sunset and night.
-pub const SEED: u64 = 5463;
+/// The seed of the first day of the standard game. The same seed always gives the same weather: a
+/// shower at 9:35, a strong sun, a second shower at 13:25, the sun again, and a dry sunset and night.
+pub const SEED: u64 = Behaviour::Weather as u64;
 
 /// Below this size, as a share of the usual size, a puddle is only damp earth.
 const SMALLEST_PUDDLE: f32 = 0.25;
@@ -159,6 +160,7 @@ impl Plugin for WeatherPlugin {
     fn build(&self, app: &mut App) {
         app.init_resource::<Wetness>()
             .init_resource::<DaysBefore>()
+            .init_resource::<Seeds>()
             .add_systems(PreStartup, start_the_day.run_if(not(resource_exists::<Day>)))
             .on_each_map(MapStage::After, || fill_puddles)
             .add_systems(
@@ -168,21 +170,25 @@ impl Plugin for WeatherPlugin {
     }
 }
 
-fn start_the_day(mut commands: Commands, first: Option<Res<FirstHour>>) -> Result {
-    let day = morning_after(0, &Tariffs::shipped()?);
+fn start_the_day(
+    mut commands: Commands,
+    first: Option<Res<FirstHour>>,
+    seeds: Res<Seeds>,
+) -> Result {
+    let day = morning_after(0, &seeds, &Tariffs::shipped()?);
     let hour = first.map_or(MORNING, |first| first.0);
     commands.insert_resource(day.at_hour(hour));
     Ok(())
 }
 
 /// The next morning, once this many days have ended. Each day has its own weather.
-pub(crate) fn morning_after(days: u32, tariffs: &Tariffs) -> Day {
-    Day::under(Sky::of_day(seed_of(days), tariffs.time.day))
+pub(crate) fn morning_after(days: u32, seeds: &Seeds, tariffs: &Tariffs) -> Day {
+    Day::under(Sky::of_day(seed_of(days, seeds), tariffs.time.day))
 }
 
-/// The seed of the weather and the clouds, once this many days have ended.
-pub(crate) fn seed_of(days: u32) -> u64 {
-    SEED + u64::from(days)
+/// The seed of the weather and the clouds of this game, once this many days have ended.
+pub(crate) fn seed_of(days: u32, seeds: &Seeds) -> u64 {
+    seeds.of(Behaviour::Weather).wrapping_add(days.into())
 }
 
 fn pass_time(time: Res<Time>, mut day: ResMut<Day>) {

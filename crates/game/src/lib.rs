@@ -28,6 +28,7 @@ pub mod way_home;
 pub mod yards;
 
 pub use play::games;
+pub use play::seeds;
 
 // The modules that moved keep their names here.
 pub use play::{
@@ -52,9 +53,12 @@ pub use show::{
     thrown, town_detail, town_look, town_view, travel_view, view, walking, watering_view, weeds,
     yards_view,
 };
-pub use show::{bike_mirrors, bike_plate};
+pub use show::{bike_mirrors, bike_plate, pitch_view};
+
+pub(crate) use show::lamp_post;
 
 pub use play::turbo;
+pub use show::pylons;
 pub use show::turbo_button;
 
 /// What gives the world its solid things at the start, in this order. The physics adds up its forces
@@ -144,7 +148,7 @@ pub fn add_game_plugins(app: &mut App, store: impl ports::TextStore) {
             driver_view::DriverViewPlugin,
             town_view::TownViewPlugin,
             (cars::CarsPlugin, cars_view::CarsViewPlugin, coats::CoatsPlugin),
-            (weeds::WeedsPlugin, cables::CablesPlugin),
+            (weeds::WeedsPlugin, cables::CablesPlugin, pitch_view::PitchPlugin),
             passenger_view::PassengerViewPlugin,
             (chase::ChasePlugin, chase_view::ChaseViewPlugin),
         ),

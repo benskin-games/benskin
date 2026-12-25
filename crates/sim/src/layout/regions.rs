@@ -1,7 +1,7 @@
 //! The maps outside the large town. Each one has its own file, so that several people can build at
 //! the same time. `docs/reference/town-plan.md` says who has what.
 
-use super::{Point, lane};
+use super::{Field, Point, Standing, lane};
 use crate::{
     map::{Area, Hill, Life, Lot, Map, Place, SpeedBump, Street, Zone},
     region::{Gate, Region, RegionKind},
@@ -70,6 +70,28 @@ pub(crate) fn map(region: Region, seed: u32) -> Option<Map> {
         map.shortcuts = shortcut::places::find(&map);
     }
     Some(map)
+}
+
+/// What the file of this map puts at one spot each. The large town has its quarters for that.
+pub(super) fn standing(region: Region) -> &'static [Standing] {
+    match region {
+        Region::LargeTown => &[],
+        Region::FirstRoad => &first_road::STANDING,
+        Region::MountainTown => &mountain_town::STANDING,
+        Region::SecondRoad => &second_road::STANDING,
+        Region::MarketTown => &market_town::STANDING,
+    }
+}
+
+/// The fields that the file of this map has.
+pub(super) fn fields(region: Region) -> &'static [Field] {
+    match region {
+        Region::LargeTown => &[],
+        Region::FirstRoad => &first_road::FIELDS,
+        Region::MountainTown => &mountain_town::FIELDS,
+        Region::SecondRoad => &second_road::FIELDS,
+        Region::MarketTown => &market_town::FIELDS,
+    }
 }
 
 /// The width of a square of the ground, in metres. Its borders lie at 10 metres past a multiple of

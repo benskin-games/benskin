@@ -57,6 +57,17 @@ impl Look {
             Self::Building(BuildingKind::Veranda, _) => [240, 30],
             // Many pieces stand side by side, and each one is a plain slab.
             Self::Building(BuildingKind::YardWall, _) => [60, 12],
+            Self::Building(BuildingKind::StadiumWall, 0..2) => [60, 12],
+            // The words on its boards tell whose stadium it is.
+            Self::Building(BuildingKind::StadiumWall, _) => [150, 12],
+            // Only the seats and the roof tell a stand from a wall.
+            Self::Building(BuildingKind::StadiumStand, _) => [500, 60],
+            Self::Building(BuildingKind::StadiumTerrace, _) => [240, 30],
+            // Its arch, its ball and its two booths.
+            Self::Building(BuildingKind::StadiumGate, _) => [400, 60],
+            // The mast is thin, and it shows from far away.
+            Self::Building(BuildingKind::Floodlight, _) => [160, 40],
+            Self::Building(BuildingKind::MarketShed, _) => [240, 30],
             // A wall without windows does not look like flats.
             Self::Building(BuildingKind::TallBuilding, _) => [360, 20],
             Self::Building(BuildingKind::Unfinished, 0) => [300, 108],
@@ -74,8 +85,11 @@ impl Look {
             Self::Building(..) if self.is_small() => [220, 16],
             // The letters are the smallest parts, and a sign without them says nothing.
             Self::Object(ObjectKind::Sign(_)) => [340, 16],
+            Self::Object(ObjectKind::BrokenLamp) => [170, 18],
             Self::Object(_) => [120, 16],
             Self::Vehicle(kind) => vehicle_look::most_from_afar(kind),
+            // `lamp_post.rs` makes what shows from some way off.
+            Self::Lamp => [160, 18],
             // Its rails tell it from the road.
             Self::Bridge(_) => [500, 60],
             // With fewer, a house loses its doors and its windows.
@@ -123,6 +137,14 @@ impl Look {
                 Level::Medium => Reach { whole: 12.0, middle: 110.0 },
                 Level::Strong => Reach { whole: 20.0, middle: 250.0 },
                 Level::Full => Reach { whole: 30.0, middle: 500.0 },
+            };
+        }
+        if matches!(self, Self::Lamp) && !level.is_light() {
+            // Nobody sees its bolts from further.
+            return match level {
+                Level::Full => Reach { whole: 90.0, middle: 880.0 },
+                Level::Strong => Reach { whole: 50.0, middle: 440.0 },
+                _ => Reach { whole: 28.0, middle: 180.0 },
             };
         }
         if matches!(self, Self::Beside(_)) {

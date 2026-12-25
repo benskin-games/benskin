@@ -17,7 +17,12 @@ mod plantation;
 mod stadium;
 mod trunk;
 
-pub(super) use trunk::{OPEN, POWER, TOLL, lanes as trunk_lanes};
+pub(super) use trunk::{OPEN, TOLL, lanes as trunk_lanes};
+
+/// The large power lines, the first ones from the power station.
+pub(crate) fn power_lines() -> &'static [&'static [Point]] {
+    &trunk::POWER
+}
 
 /// Everything that one quarter brings to the map.
 pub(super) struct Quarter {
@@ -29,7 +34,7 @@ pub(super) struct Quarter {
     pub(super) lanes: Vec<Vec<Street>>,
 }
 
-/// Something that a quarter puts at one spot, wherever its streets are.
+/// Something that a quarter or another map puts at one spot, wherever its streets are.
 #[derive(Debug, Clone, Copy)]
 pub(crate) struct Standing {
     pub(crate) kind: BuildingKind,
@@ -40,15 +45,15 @@ pub(crate) struct Standing {
 }
 
 /// Rows of one plant.
-struct Field {
-    plant: ObjectKind,
-    area: Area,
+pub(crate) struct Field {
+    pub(super) plant: ObjectKind,
+    pub(super) area: Area,
     /// From one plant to the next, in metres.
-    apart: f32,
+    pub(super) apart: f32,
 }
 
 impl Field {
-    fn plants(&self) -> impl Iterator<Item = Object> {
+    pub(super) fn plants(&self) -> impl Iterator<Item = Object> {
         let Area { low, high } = self.area;
         let steps = |from: f32, to: f32| 0..=((to - from) / self.apart) as u16;
         steps(low.0, high.0).flat_map(move |column| {

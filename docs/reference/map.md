@@ -35,6 +35,7 @@ leave it. In the east the ring is good asphalt. In the west it is a track of ear
 | Bus station | The painted gate. A bike can ride through it |
 | Housing estate | The water tower |
 | Lowland | The hall of the chief, where the track from the north arrives |
+| Stadium | The four masts, 22 m high, and the yellow roof of the stand |
 
 `Map::first_streets` counts the streets of the first three quarters. Their houses are placed first,
 as if the rest did not exist. So a new street outside never moves a house that players know. It only
@@ -162,6 +163,17 @@ pole that fell comes down too.
 the player's bike meets. `crates/game/src/show/cables.rs` draws all cables as one mesh, so they cost one
 draw call. It follows the poles when they move, and hangs red and white rags on the low wires.
 
+### High voltage
+
+A line of lattice pylons, 32 m high, brings the power from far away to the large town. It comes in beside the
+road to the other towns, passes the factories, follows the boulevard and leaves in the west. `WAY` in
+`crates/sim/src/power/high.rs` has its bends.
+
+Each pylon looks for the nearest free place by itself, 135 m from the last one at most. It keeps off
+roads, houses, trees, shortcuts and parked vehicles. The lowest wire hangs over every roof and tree. A
+test checks this, so a tall new building under the line makes it fail. `crates/game/src/show/pylons.rs`
+draws them.
+
 ## Shortcuts
 
 `Map::first` ends with a search for ways between two streets that go straight between the houses. No
@@ -186,6 +198,21 @@ heavy axis. They appear 155 metres from the bike and go away at 180 metres. They
 right and never overtake. A driver stops for anything solid in front of the car, and for people and
 animals on the road. A car of the heavy axis lets the main street go first. The rule is in
 `crates/sim/src/cars.rs`.
+
+## The stadium
+
+The stadium stands east of the road at `x` = 400, between the gate at `z` = 374 and the track behind
+the terraces. `crates/sim/src/arena.rs` places its parts.
+
+| Way, from the gate to the lane in the east | State |
+|---|---|
+| Around, on the good road in the north | Good asphalt, the longest |
+| The track behind the terraces | Bare earth with ruts, shorter |
+| Through the gate, over the pitch, and out where the wall fell | Level ground, the shortest. No map shows it |
+
+No house, tree or vehicle stands in the last way. The ground gives the pitch short grass, bare in front of the goals.
+`crates/game/src/show/pitch_view.rs` draws its white lines. Opposite the terraces, west of the road, the
+shed of the small market stands at `z` = 445. Traders sell on both sides of the road.
 
 ## Quality of a street
 

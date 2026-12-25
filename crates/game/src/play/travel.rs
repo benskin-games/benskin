@@ -24,10 +24,12 @@ use crate::{
     bike::{self, Bike},
     bike_motion::OnStand,
     client::Client,
+    games::OpenGame,
     ground::{Shape, Town},
     knock::Knocked,
     police::Check,
     runaway::Runner,
+    seeds::ReadSeeds,
     street,
     theft::StolenBike,
     work::Work,
@@ -151,6 +153,8 @@ impl Plugin for TravelPlugin {
         }
         app.init_resource::<Journey>()
             .init_resource::<Next>()
+            // Who is on the street of a game depends on its seed and on its map.
+            .configure_sets(OpenGame, (ReadSeeds, GoThere).chain())
             .add_systems(PreUpdate, change_the_map.run_if(is_dark))
             .add_systems(FixedUpdate, (prepare, leave, pass_time).chain().before(bike::drive));
     }

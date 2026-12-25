@@ -1,7 +1,7 @@
 //! The road between the mountain town and the market town: 4 km through high grassland. The fog of
 //! the morning and the herds come later.
 
-use super::{Area, Plan, Point, Region, Zone, road_plan};
+use super::{Area, Field, Plan, Point, Region, Standing, Zone, road_plan};
 use crate::{map::Layout, soil::Soil};
 
 /// From the mountain town, in the west, to the market town.
@@ -32,6 +32,12 @@ const ROAD: [Point; 22] = [
 
 /// The village where the road turns back.
 const VILLAGE: Area = Area { low: (430.0, -560.0), high: (650.0, -320.0) };
+
+/// What people built at a spot of its own.
+pub(super) const STANDING: [Standing; 0] = [];
+
+/// Plants in rows.
+pub(super) const FIELDS: [Field; 0] = [];
 
 pub(super) fn plan() -> Plan {
     let zone = Zone { area: VILLAGE, layout: Layout::Winding, soil: Soil::Laterite };

@@ -9,6 +9,7 @@ use bevy::prelude::*;
 
 use super::making::PLAIN;
 use crate::{
+    lamp_post,
     soup::Soup,
     town_look::{Look, Part, dress_of},
 };
@@ -35,7 +36,7 @@ const SIDES: u8 = 10;
 
 /// The models that have a light copy, with the file of that copy. It shows the texture of the whole
 /// model.
-const LIGHT_COPIES: [(&str, &str); 41] = [
+const LIGHT_COPIES: [(&str, &str); 50] = [
     ("building-bridge-path", "building-bridge-path-light"),
     ("building-bridge-path-long", "building-bridge-path-long-light"),
     ("building-bridge-stone", "building-bridge-stone-light"),
@@ -44,6 +45,13 @@ const LIGHT_COPIES: [(&str, &str); 41] = [
     ("building-bridge-tar-short", "building-bridge-tar-short-light"),
     ("building-bridge-wood", "building-bridge-wood-light"),
     ("building-bridge-wood-short", "building-bridge-wood-short-light"),
+    ("building-market-shed-2", "building-market-shed-2-light"),
+    ("building-stadium-gate", "building-stadium-gate-light"),
+    ("building-stadium-roof", "building-stadium-roof-light"),
+    ("building-stadium-stand", "building-stadium-stand-light"),
+    ("building-stadium-terrace", "building-stadium-terrace-light"),
+    ("building-stadium-wall-2", "building-stadium-wall-2-light"),
+    ("building-stadium-wall", "building-stadium-wall-light"),
     ("prop-basket-peppers", "prop-basket-peppers-light"),
     ("prop-basket-tomatoes", "prop-basket-tomatoes-light"),
     ("prop-crate-mangoes", "prop-crate-mangoes-light"),
@@ -58,6 +66,8 @@ const LIGHT_COPIES: [(&str, &str); 41] = [
     ("prop-food-soya", "prop-food-soya-light"),
     ("prop-food-water", "prop-food-water-light"),
     ("prop-fuel-bottles", "prop-fuel-bottles-light"),
+    ("prop-floodlight", "prop-floodlight-light"),
+    ("prop-goal", "prop-goal-light"),
     ("prop-goods-avocados", "prop-goods-avocados-light"),
     ("prop-goods-charcoal", "prop-goods-charcoal-light"),
     ("prop-goods-fish", "prop-goods-fish-light"),
@@ -167,8 +177,22 @@ pub(super) enum Copy {
     WithoutStandIns,
 }
 
+/// Whether a look has more to show up close than its light copy.
+pub(super) fn has_more(look: Look) -> bool {
+    let has_more = |part| matches!(part, Part::Model(name, _) if light_copy(name).is_some() || dress_of(name).is_some());
+    lamp_post::is_one(look) || look.parts().into_iter().any(has_more)
+}
+
 /// All the models of a look together, or a plain box when one of them is missing.
 pub(super) fn soup_of(look: Look, models: &HashMap<&'static str, Soup>, copy: Copy) -> Soup {
+    let of_a_lamp = match copy {
+        Copy::Whole => lamp_post::Detail::Whole,
+        Copy::Light => lamp_post::Detail::Light,
+        Copy::WithoutStandIns => lamp_post::Detail::Far,
+    };
+    if let Some(lamp) = lamp_post::soup(look, of_a_lamp) {
+        return lamp;
+    }
     let mut soup = Soup::default();
     for part in look.parts() {
         match part {
