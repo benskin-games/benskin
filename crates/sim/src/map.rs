@@ -31,7 +31,7 @@ pub use lamp::{LAMP_SPACING, StreetLamp};
 pub use life::Life;
 pub use object::{Object, ObjectKind, Vehicle, VehicleKind};
 pub use street::{HALF_PATH, OnStreet, Street};
-pub(crate) use street::POLE_ASIDE;
+pub(crate) use street::{MAIN_SETBACK, POLE_ASIDE};
 use street::{ON_IT, SETBACK, apart};
 
 /// The quality of a street that nobody looked after since long ago: patches of asphalt and ruts.

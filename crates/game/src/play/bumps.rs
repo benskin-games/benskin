@@ -44,6 +44,23 @@ pub(crate) fn radius(height: f32, length: f32) -> f32 {
     (length * length / 4.0 + height * height) / (2.0 * height)
 }
 
+/// How far the top of a speed bump is above the road at `x`, `z`, in metres: 0 where there is none.
+pub(crate) fn above_the_road(bumps: &[SpeedBump], (x, z): (f32, f32)) -> f32 {
+    let heights = bumps.iter().map(|bump| {
+        let (across, along) = bump.locate(x, z);
+        if across > SpeedBump::WIDTH / 2.0 || along > bump.kind.length() / 2.0 {
+            return 0.0;
+        }
+        let (height, side) = match bump.kind {
+            BumpKind::Built => (bump.kind.height(), (SpeedBump::WIDTH / 2.0 - across) / SIDE_SLOPE),
+            BumpKind::Laid => (bump.kind.height(), 1.0),
+        };
+        let radius = radius(height, bump.kind.length());
+        ((radius * radius - along * along).sqrt() - radius + height).max(0.0) * side.min(1.0)
+    });
+    heights.fold(0.0, f32::max)
+}
+
 /// What the bike rides over: the top of a lying cylinder.
 pub(crate) fn collider(kind: BumpKind) -> Collider {
     let (length, width) = match kind {

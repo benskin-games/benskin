@@ -58,6 +58,7 @@ longer are in `scripts/long-files.txt`, and none may join them. To split a file:
 | `android-gl` | Off | Debug Android builds only: force OpenGL |
 | `android-test` | Off | Optimised debug-signed Android test builds: frame logging on |
 | `bench` | Off | Adds `crates/bench` and the ride of `just bench`. No store build turns it on |
+| `demo` | Off | Adds [`just demo`](../how-to/try-one-thing.md), with its keys N and H. No store build turns it on |
 
 ## Environment variables at build time
 
@@ -108,8 +109,8 @@ table that says which key or button does what is `crates/game/src/play/bindings.
 | E, or the upper button of a gamepad | Get off the bike once it has stopped, and get back on beside it |
 | R, or the left button of a gamepad | On foot beside the bike, [mend a small part](#repairs-at-the-roadside) |
 | G, or the right button of a gamepad | On foot beside the bike, [pay someone to look after it](#a-parked-bike-can-be-stolen) |
-| N, not in release builds | Skip to the next change of weather |
-| H, not in release builds | Skip one hour, and go from the night back to the morning |
+| N, only in `just demo` | Skip to the next change of weather |
+| H, only in `just demo` | Skip one hour, and go from the night back to the morning |
 | C, or right on the cross of a gamepad, or the button with a question mark | Open or close [the overview of the controls](#the-overview-of-the-controls) |
 | Escape or P, or Start on a gamepad | Open or close [the settings page](#the-settings-page). On the large map, Escape closes the map. On the first start, Select on a gamepad opens the page |
 | M, or up on the cross of a gamepad | Open or close [the large map](#the-map) |

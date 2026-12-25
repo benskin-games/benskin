@@ -14,7 +14,7 @@ const POLE_SPACING: f32 = 38.0;
 /// How far from a street plants grow.
 const PLANTS_UP_TO: f32 = 26.0;
 /// Half the width of the lots on the two sides of the main street, from its middle.
-pub(super) const MAIN_SETBACK: f32 = 11.5;
+pub(crate) const MAIN_SETBACK: f32 = 11.5;
 /// The same for the smaller streets.
 pub(super) const SETBACK: f32 = 8.0;
 

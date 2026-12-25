@@ -2,11 +2,13 @@
 
 use fastrand::Rng;
 
-use super::{Area, Map};
+use super::{Area, BuildingKind, Map};
 use crate::hazard::Source;
 
 /// No hole of a street is closer than this to a river or its bridge, in metres.
 const NO_HOLE: f32 = 12.0;
+/// No hole has its middle closer to the goods of a trader, in metres.
+const BESIDE_GOODS: f32 = 1.2;
 /// How far beside the middle of a road its holes lie, at most, as a share of half its width.
 const PITS: f32 = 0.45;
 
@@ -90,6 +92,9 @@ impl Map {
     pub fn pits(&self, skipped: &[Area]) -> Vec<Pit> {
         let mut rng = Rng::with_seed(u64::from(self.seed) ^ 0x9175);
         let crossings = self.crossings();
+        // Traders fill the holes under their goods.
+        let goods = self.buildings().into_iter().filter(|it| it.kind == BuildingKind::Goods);
+        let goods: Vec<_> = goods.map(|it| it.area.grown(BESIDE_GOODS)).collect();
         let mut pits = Vec::new();
         for street in &self.streets {
             let steps = (street.length() / 12.0) as u16;
@@ -109,7 +114,8 @@ impl Map {
                 let near = |other: &(f32, f32)| (other.0 - at.0).hypot(other.1 - at.1) < 12.0;
                 let free = !crossings.iter().any(near)
                     && !self.waters.is_near(at.0, at.1, NO_HOLE)
-                    && skipped.iter().all(|area| !area.contains(at.0, at.1));
+                    && skipped.iter().all(|area| !area.contains(at.0, at.1))
+                    && goods.iter().all(|area| !area.contains(at.0, at.1));
                 if dug && free {
                     pits.push(Pit { at, water });
                 }
