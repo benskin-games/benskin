@@ -11,6 +11,7 @@ use crate::{
     SimulationPlugin,
     fallen_poles::{Fallen, FallenPoles},
     ground::Streamed,
+    play::groves::Trunks,
     power::Power,
 };
 
@@ -99,6 +100,18 @@ fn a_rider_comes_in_at_the_gate_that_leads_back_and_stands_on_the_ground() {
     let height = app.world().resource::<Shape>().0.height(bike.translation.x, bike.translation.z);
     assert!((bike.translation.y - height - bike::SIZE.y / 2.0).abs() < 0.3, "{bike:?}, {height}");
     assert_eq!(*app.world().resource::<Journey>(), Journey::Rides);
+}
+
+#[test]
+fn the_trunks_around_a_rider_are_those_of_his_map() {
+    let mut app = game();
+    ride_through_the_gate(&mut app, Region::FirstRoad);
+    let mut bikes = app.world_mut().query_filtered::<&Transform, With<Bike>>();
+    let bike = bikes.single(app.world()).unwrap().translation.xz();
+    let mut trunks = app.world_mut().query_filtered::<&Transform, With<Trunks>>();
+    let places: Vec<Vec2> = trunks.iter(app.world()).map(|it| it.translation.xz()).collect();
+    assert!(places.len() > 3, "{places:?}");
+    assert!(places.iter().all(|it| it.distance(bike) < 60.0), "{places:?} around {bike}");
 }
 
 #[test]

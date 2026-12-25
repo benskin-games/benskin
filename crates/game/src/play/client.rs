@@ -12,6 +12,8 @@ use bevy::prelude::*;
 use crate::{
     bike::{self, Bike},
     ground::Town,
+    knock::Knocked,
+    moving::Moves,
     parts::Damage,
     rides::Travels,
     second_client::Seat,
@@ -167,15 +169,22 @@ pub(crate) fn feel_the_road(
     }
 }
 
+/// Whoever falls with the bike keeps their body until [`way_home`](crate::way_home) lets them walk.
+/// Their things fall at once.
 pub(crate) fn get_off(
     mut commands: Commands,
+    bikes: Query<&Knocked, With<Bike>>,
     clients: Query<(Entity, &Client, Option<&Passenger>)>,
     mut lost: MessageWriter<RideLost>,
     mut got_off: MessageWriter<GotOff>,
 ) {
     for (entity, client, who) in &clients {
         if client.mood() == Mood::WantsOff {
-            commands.entity(entity).despawn();
+            if bikes.iter().any(Knocked::throws) {
+                commands.entity(entity).remove::<(Client, Moves)>();
+            } else {
+                commands.entity(entity).despawn();
+            }
             lost.write(RideLost);
             got_off.write(GotOff { client: entity, who: who.copied(), to: None });
             info!("the client asked to get off: this ride is lost");
