@@ -36,9 +36,9 @@ fn table(x: f32, chair: &'static str) -> [Part; 3] {
     ]
 }
 
-/// A model on the plastic table at `x`.
-fn on_a_table(name: &'static str, x: f32) -> Part {
-    Part::Model(name, Transform::from_xyz(x, TABLE_TOP, 0.0))
+/// A model on the plastic table at `x`, `z`.
+pub(super) fn on_a_table(name: &'static str, x: f32, z: f32) -> Part {
+    Part::Model(name, Transform::from_xyz(x, TABLE_TOP, z))
 }
 
 /// A house behind two pieces of this wall, with a gate between them.
@@ -269,7 +269,7 @@ fn building(kind: BuildingKind, edition: u8) -> Vec<Part> {
             at("prop-goods-onions", -1.7, 0.0, 0.0),
             at("prop-goods-roots", -0.8, 0.2, 0.3),
             at("prop-plastic-table", 0.4, 0.0, 0.0),
-            on_a_table("prop-goods-fish", 0.4),
+            on_a_table("prop-goods-fish", 0.4, 0.0),
             at("prop-parasol-yellow", 1.1, -0.1, 0.0),
             at("prop-goods-greens", 2.4, 0.2, 0.0),
         ],

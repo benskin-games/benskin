@@ -121,7 +121,9 @@ stand close and a villa takes more room. Every building looks at its street.
 | Tables and chairs, or goods | On the ground of a bar or a shop, right in front of it |
 | Booths that sell phone credit | Between the houses and the shops of the main street, the axis and the streets of the traders |
 | Market stands | Beside the streets of the traders, not on the road |
-| Goods of traders | On the road of the market street and the traders' lane |
+| Goods of traders | On the road of every street of traders, on both sides |
+| Pitches: vegetables, fruit, roots, fish, pots, food, sacks, plantains or tomatoes | On every street of traders, from the medium level up. They fill the road between those goods, and the ground where no house stands. After 13 metres at most, a way of 3 metres stays free. The rule is in `crates/sim/src/market.rs` |
+| People who shop | In front of the goods and the pitches. Each has a part of the front to themselves. Fewer come after 19:30, and very few after 21:30. The rule is in `crates/sim/src/market_day.rs` |
 | Power poles | On the right side of each street but the heavy axis and the housing estate, about every 38 metres, at least 3 metres from the goods of a trader |
 | Broken lamps | Opposite some poles, where traders sell |
 | Taxis, cars, hatchbacks, station wagons, pickups, minibuses, tricycles, trucks, dump trucks, tankers | Beside the roads, never on them, and never within 14 metres of a crossing. Most stand on the heavy axis. None stands in the streets of the traders, where the goods leave no room |
