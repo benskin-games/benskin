@@ -17,6 +17,7 @@ use crate::{
     crossing::{self, Crosser, Crossing, RealBike},
     footing::Footing,
     ground::{Shape, Town},
+    noise::{self, Hears},
     on_foot::{self, OnFoot, Player},
     stir::Wades,
 };
@@ -158,7 +159,8 @@ type Rider = (Entity, &'static Transform, &'static LinearVelocity);
 type Walker = (Entity, Option<&'static Crosser>, &'static Transform);
 /// Who walks: those who cross, and the driver off his bike. Nobody pecks him while he pays or mends.
 type OnTheirFeet = (Or<(With<Crosser>, (With<OnFoot>, Without<Busy>))>, Without<Chaser>);
-type Body = (&'static mut Chaser, &'static mut Transform, &'static mut Visibility);
+type Body =
+    (&'static mut Chaser, &'static mut Transform, &'static mut Visibility, Option<&'static Hears>);
 
 fn flat(way: Vec3) -> (f32, f32) {
     (way.x, way.z)
@@ -194,7 +196,7 @@ pub(crate) fn hunt(
     });
     let prey: Vec<_> = riders.chain(on_foot).collect();
     let ground = footing.now();
-    for (mut chaser, mut body, mut visibility) in &mut chasers {
+    for (mut chaser, mut body, mut visibility, hears) in &mut chasers {
         let Chaser { animal, walls, near } = &mut *chaser;
         let was_near = *near;
         *near = NEAR.is_near(was_near, player.xz().distance(body.translation.xz()));
@@ -210,6 +212,9 @@ pub(crate) fn hunt(
         let beast = animal.beast();
         let is_free = |(x, z): (f32, f32)| !walls.iter().any(|wall| wall.contains(x, z));
         animal.runs_on(ground.grip(body.translation));
+        if let Some(alert) = noise::begins(hears, seconds) {
+            animal.hears(alert.reaction, alert.at, alert.left);
+        }
         let event = animal.step(&prey, is_free, seconds);
         let next = place(&shape, animal);
         match event {
