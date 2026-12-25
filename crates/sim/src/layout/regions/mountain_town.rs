@@ -153,7 +153,7 @@ fn centre() -> Vec<Vec<Street>> {
         lane(&[(0.0, -130.0), (100.0, -140.0), (190.0, -150.0)], 0.4, Life::Homes),
         lane(&[(100.0, -140.0), (112.0, -250.0), (100.0, -350.0)], 0.15, Life::OldHomes),
         lane(&[(0.0, -350.0), (100.0, -350.0), (200.0, -380.0)], 0.25, Life::Homes),
-        lane(&[(0.0, -440.0), (100.0, -432.0), (200.0, -380.0)], 0.1, Life::Quiet),
+        lane(&[(0.0, -440.0), (100.0, -432.0), (200.0, -380.0)], 0.1, Life::OldHomes),
     ]
 }
 
@@ -166,7 +166,7 @@ fn station() -> Vec<Vec<Street>> {
             Life::Homes,
         ),
         // Trucks wore it out while they loaded coffee.
-        lane(&[(-450.0, 350.0), (-300.0, 350.0)], 0.3, Life::Quiet),
+        lane(&[(-450.0, 350.0), (-300.0, 350.0)], 0.3, Life::Trade),
         lane(&[(-300.0, 350.0), (-140.0, 350.0), (0.0, 350.0)], 0.3, Life::Homes),
         lane(&[(-420.0, 60.0), (-432.0, 150.0), (-420.0, 240.0)], 0.2, Life::OldHomes),
         lane(
@@ -178,13 +178,13 @@ fn station() -> Vec<Vec<Street>> {
         lane(
             &[(-450.0, 350.0), (-440.0, 412.0), (-300.0, 412.0), (-140.0, 412.0), (0.0, 400.0)],
             0.1,
-            Life::Quiet,
+            Life::Homes,
         ),
         lane(&[(-140.0, 350.0), (-140.0, 412.0)], 0.1, Life::OldHomes),
     ]
 }
 
-/// The good road climbs over the plateau, past the town hall. The others are quiet, between gardens.
+/// The good road climbs over the plateau, past the town hall. The others go down between its gardens.
 fn poola() -> Vec<Vec<Street>> {
     vec![
         lane(&[(0.0, -130.0), (-100.0, -120.0), (-190.0, -160.0)], 0.7, Life::Homes),
@@ -202,7 +202,7 @@ fn poola() -> Vec<Vec<Street>> {
                 (0.0, -350.0),
             ],
             0.35,
-            Life::NewHomes,
+            Life::Homes,
         ),
         lane(
             &[
@@ -213,7 +213,7 @@ fn poola() -> Vec<Vec<Street>> {
                 (-400.0, -330.0),
             ],
             0.3,
-            Life::Quiet,
+            Life::Homes,
         ),
         lane(
             &[(-190.0, -160.0), (-195.0, -225.0), (-200.0, -290.0), (-250.0, -430.0)],
@@ -231,12 +231,12 @@ fn mission() -> Vec<Vec<Street>> {
         lane(
             &[(190.0, -150.0), (270.0, -230.0), (330.0, -270.0), (400.0, -280.0)],
             0.6,
-            Life::Quiet,
+            Life::Homes,
         ),
         lane(
             &[(400.0, -280.0), (460.0, -200.0), (440.0, -120.0), (450.0, -50.0)],
             0.5,
-            Life::Quiet,
+            Life::Homes,
         ),
         lane(
             &[(400.0, -280.0), (420.0, -370.0), (320.0, -420.0), (200.0, -380.0)],
@@ -253,14 +253,14 @@ fn numbered() -> Vec<Vec<Street>> {
         lane(&[(0.0, 150.0), (120.0, 150.0), (250.0, 150.0), (450.0, 150.0)], 0.4, Life::Homes),
         lane(&[(0.0, 250.0), (250.0, 250.0), (450.0, 250.0)], 0.2, Life::OldHomes),
         lane(&[(0.0, 350.0), (250.0, 350.0), (450.0, 350.0)], 0.2, Life::Homes),
-        lane(&[(250.0, 430.0), (450.0, 430.0)], 0.1, Life::NewHomes),
+        lane(&[(250.0, 430.0), (450.0, 430.0)], 0.1, Life::Homes),
         lane(&[(250.0, 0.0), (250.0, 150.0), (250.0, 430.0)], 0.5, Life::Homes),
         lane(
             &[(320.0, -20.0), (345.0, 60.0), (350.0, 150.0), (350.0, 430.0)],
             0.15,
             Life::OldHomes,
         ),
-        lane(&[(450.0, -50.0), (438.0, 50.0), (450.0, 150.0), (450.0, 430.0)], 0.3, Life::NewHomes),
+        lane(&[(450.0, -50.0), (438.0, 50.0), (450.0, 150.0), (450.0, 430.0)], 0.3, Life::Homes),
     ]
 }
 
