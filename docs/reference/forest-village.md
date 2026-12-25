@@ -15,7 +15,7 @@ The tests beside the file check each of these:
 | From one group to the next | 40 to 80 seconds at 8 metres per second |
 | Ways to each group | Two or more, so that a crash closes none |
 | Width of a path | 1 metre, on earth |
-| Rivers | A path crosses them on a wooden bridge, never through the water |
+| Rivers | A deep one of 10 metres and a shallow stream of 3 metres. A path crosses them on a wooden bridge, never through the water |
 | Cars, police checks, kiosk, workshop | None |
 
 The way in is a path that leaves the first road, between the large town and the mountain town.
@@ -30,6 +30,10 @@ in place of two ruts, and never any asphalt. Its two kinds of `Life` are new:
 | `Hamlet` | Houses and kitchens of one family, with banana plants and palms, around a swept yard |
 | `Forest` | No house. Trees and bushes stand close to the path |
 
+A bridge comes by itself where a path crosses a river, and it is only 1.6 metres wide between its
+rails. A path goes straight on for 19 metres on both sides of the middle of a river, so that nobody
+has to turn on the planks.
+
 ## The forest
 
 `crates/sim/src/forest.rs` says where each tree stands. The map has about 100,000 of them, so nothing
@@ -41,7 +45,7 @@ anywhere and ride between the trunks.
 | From the middle of a path to a trunk | 2.8 metres or more |
 | Around the yards of the houses | No tree up to 13 metres |
 | High grass | From 0.6 metres beside the middle of a path |
-| Under the trees, far from any path | Broad leaves in place of grass, because no light arrives |
+| Under the trees, far from any path | Broad leaves in place of grass, because no light arrives, and young trees higher than a rider |
 
 Two parts of the game read these rules:
 
