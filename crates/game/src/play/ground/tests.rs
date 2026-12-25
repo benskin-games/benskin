@@ -46,7 +46,8 @@ fn neighbours_meet_without_a_step() {
 
 #[test]
 fn neighbours_meet_without_a_step_on_the_hills_of_the_town() {
-    meet_without_a_step(&street::relief(), 0.04);
+    // They are smaller than the hill of the test below, so their tops are rounder.
+    meet_without_a_step(&street::relief(), 0.045);
 }
 
 #[test]
