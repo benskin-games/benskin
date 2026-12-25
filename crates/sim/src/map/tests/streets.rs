@@ -1,6 +1,7 @@
 //! The streets, their ground and their quality.
 
 use super::*;
+use crate::hazard::Source;
 
 #[test]
 fn no_two_streets_have_the_same_name() {

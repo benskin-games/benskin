@@ -29,6 +29,8 @@ pub(super) enum Shows {
     Title,
     /// [The counter of the repair shop](crate::counter_page).
     Counter,
+    /// [The end of the day](super::night), and the next morning.
+    Night,
 }
 
 /// The part of the settings that the page shows.
@@ -155,9 +157,15 @@ impl Page {
         self.shows == Shows::Counter
     }
 
+    /// Whether the player ends the day, or learns how the night went.
+    #[must_use]
+    pub fn shows_night(&self) -> bool {
+        self.shows == Shows::Night
+    }
+
     /// Whether nothing of the street shows.
     pub(crate) fn covers_everything(&self) -> bool {
-        self.shows_first_start() || self.shows_title() || self.shows_counter()
+        self.shows_first_start() || self.shows_title() || self.shows_counter() || self.shows_night()
     }
 
     /// Whether what the player asks for may come over what they see now.
@@ -193,7 +201,11 @@ impl Page {
     }
 
     pub(super) fn stops_the_ride(&self) -> bool {
-        self.first || self.shows_map() || self.takes_pictures() || self.shows_counter()
+        self.first
+            || self.shows_map()
+            || self.takes_pictures()
+            || self.shows_counter()
+            || self.shows_night()
     }
 
     /// Goes back to what the player saw before the settings, or to the ride.

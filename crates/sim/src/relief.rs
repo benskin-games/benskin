@@ -4,10 +4,13 @@
 //! as a sine, so the same seed gives the same street everywhere. Lengths are in metres.
 
 use crate::{
-    map::{Area, BumpKind, MAIN_SETBACK, Map, STRIP, SpeedBump, Street, WORN, quality, smooth},
+    map::{
+        Area, BumpKind, Hill, MAIN_SETBACK, Map, STRIP, SpeedBump, Street, WORN, quality, smooth,
+    },
     water::{Bridge, BridgeKind, Waters},
 };
 
+mod hills;
 mod hole;
 mod patterns;
 mod road;
@@ -121,6 +124,8 @@ pub struct Relief {
     /// Whether this is a part of a map, where a place far from every street is a level yard.
     has_streets: bool,
     waters: Waters,
+    /// What lifts the ground.
+    hills: Vec<Hill>,
 }
 
 impl Relief {
@@ -139,11 +144,8 @@ impl Relief {
     /// The ground of every street of a map.
     #[must_use]
     pub fn of(map: &Map) -> Self {
-        Self {
-            streets: map.streets.clone(),
-            waters: map.waters.clone(),
-            ..Self::uneven(map.seed, map.bumps.clone())
-        }
+        let uneven = Self::uneven(map.seed, map.bumps.clone()).on_hills(map.hills.clone());
+        Self { streets: map.streets.clone(), waters: map.waters.clone(), ..uneven }
     }
 
     /// The same ground inside `area`, faster to ask: it forgets what is too far to matter there.
@@ -164,6 +166,7 @@ impl Relief {
             streets: self.streets.iter().filter(near).copied().collect(),
             has_streets: self.has_streets || !self.streets.is_empty(),
             waters: self.waters.within(&asked),
+            hills: self.hills.iter().filter(|hill| hill.touches(&asked)).copied().collect(),
             ..self.clone()
         }
     }
@@ -301,6 +304,11 @@ impl Relief {
         let (ahead_x, ahead_z) = (towards.0 * length / 2.0, towards.1 * length / 2.0);
         let rise = self.height(x + ahead_x, z + ahead_z) - self.height(x - ahead_x, z - ahead_z);
         (rise / length).atan()
+    }
+
+    /// Height of the ground without any hole.
+    fn unbroken(&self, x: f32, z: f32) -> f32 {
+        self.lifted(x, z) + self.unevenness(x, z)
     }
 
     /// The ground as if every place was on a road: how far a street reaches is in `sides`.
