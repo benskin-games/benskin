@@ -168,7 +168,7 @@ pub(super) fn ask(
 pub(super) fn read(
     assets: Res<AssetServer>,
     (mut loading, veil): (ResMut<Loading>, Res<Veil>),
-    shelf: Shelf,
+    mut shelf: Shelf,
 ) {
     if loading.making.is_some() || loading.files.is_empty() {
         return;
