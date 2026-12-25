@@ -277,7 +277,7 @@ prop-plant-tyre-pot.glb             798055583731563b9bffb2ab20f6e6160bd97efa  CC
 prop-plastic-table.glb              253200bc282a95a9c2d6e2fa94ac5508eccce33a  CC-BY-4.0  bf219fe98471fc44153b979f25794047ee70444b4bcb3e496c3e33c5719bd040
 prop-police-car-light.glb         877d26abbda7f30a825ffa502d624c2f44f961e5  CC-BY-4.0  ecfc7b2bd5b7c03fbc1b1a9b3427c57389e0be2de2be1481bedc2b7193a3b193
 prop-police-car.glb               877d26abbda7f30a825ffa502d624c2f44f961e5  CC-BY-4.0  8729114a1a7f64234989803a6e3077d491e68f3aad44ce6942b97b2d7e5bc8bd
-prop-power-pole.glb                 253200bc282a95a9c2d6e2fa94ac5508eccce33a  CC-BY-4.0  6134640df1c8fba660664d31ec6e21754bac9fb988ae48a559d15040352e294e
+prop-power-pole.glb                 96bb27c7af3734c7268c10788a8346f126deb665  CC-BY-4.0  9149a4d065d378bee7bfddca819ef160df35dd3eaf7247ba6fa652a606f81d36
 prop-road-divider.glb               b95d50f08d46058fa680137fbfbda8ef8bfca30e  CC-BY-4.0  9ec6568e70bec08cb4bf5ebe2bdb3ca57de121a1b4481a267061394110b12403
 prop-road-sign.glb                  b95d50f08d46058fa680137fbfbda8ef8bfca30e  CC-BY-4.0  b352ec3ed4986ca259990f4aced174244d445d3721b696d37c806ee547671bee
 prop-rubbish-ashes.glb              798055583731563b9bffb2ab20f6e6160bd97efa  CC-BY-4.0  0691ed615a377eb4253bdde33ed8f380697985c5a7136b4acdb232e9d4cfc2f6
