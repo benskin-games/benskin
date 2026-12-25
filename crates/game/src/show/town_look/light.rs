@@ -51,6 +51,13 @@ impl Look {
             Self::Building(BuildingKind::Villa, _) => [240, 30],
             // Its column and its steps are many small parts.
             Self::Building(BuildingKind::Monument, _) => [240, 60],
+            // With fewer, its ribs close to a block around the foot.
+            Self::Building(BuildingKind::MushroomRoofs, _) => [500, 60],
+            // They show from far: the tower, the rows of doors and the open way through the gate.
+            Self::Building(
+                BuildingKind::Faculty | BuildingKind::StudentRooms | BuildingKind::CampusGate,
+                _,
+            ) => [400, 40],
             // Its posts and its rail tell it from a plain house.
             Self::Building(BuildingKind::Veranda, _) => [240, 30],
             // Many pieces stand side by side, and each one is a plain slab.
