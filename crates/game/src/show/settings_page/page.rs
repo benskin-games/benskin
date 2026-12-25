@@ -100,6 +100,8 @@ pub struct Page {
     pub(super) places_the_map: bool,
     /// Whether the page has the row of the full screen.
     pub(super) fullscreen: bool,
+    /// Whether the screen is high enough for every row.
+    pub(super) high: bool,
     /// Whether the tabs have no room for their long names.
     pub(super) narrow: bool,
     /// Share of the width of the screen that the open page covers.
@@ -211,6 +213,9 @@ impl Page {
     pub(super) fn has(&self, row: Row) -> bool {
         match row {
             Row::Dashboard(Item::MapPlace) => self.tab == Tab::Dashboard && self.places_the_map,
+            // A thumb never needs it beside a keyboard, and the rows have no room for both.
+            Row::Dashboard(Item::Hints) => self.tab == Tab::Dashboard && !self.places_the_map,
+            Row::Dashboard(Item::Bike) => self.tab == Tab::Dashboard && self.high,
             Row::Dashboard(_) => self.tab == Tab::Dashboard,
             Row::Volume(_) | Row::Shakes => self.tab == Tab::Sound,
             Row::Picture | Row::Relief | Row::Round => self.tab == Tab::Graphics,

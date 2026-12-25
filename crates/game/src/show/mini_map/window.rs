@@ -245,11 +245,20 @@ pub(super) fn build_over(mut commands: Commands, assets: Res<AssetServer>) {
 }
 
 /// Where the small map is on a screen of this size: at this place, or where the thumbs leave room for it.
-pub(super) fn small_map(screen: Vec2, place: Option<MapPlace>, size: Size) -> Rect {
-    let size = SMALL_SIDE.min(screen.y * SMALL_SHARE) * size.share();
+pub(crate) fn small_map(screen: Vec2, place: Option<MapPlace>, size: Size) -> Rect {
+    corner(screen, place, Vec2::splat(SMALL_SIDE * fitting(screen) * size.share()))
+}
+
+/// How much of its ordinary size the small map has on a screen this low.
+pub(crate) fn fitting(screen: Vec2) -> f32 {
+    (screen.y * SMALL_SHARE / SMALL_SIDE).min(1.0)
+}
+
+/// The same place, for something of this size.
+pub(crate) fn corner(screen: Vec2, place: Option<MapPlace>, size: Vec2) -> Rect {
     // A computer has no notch at the side.
     let (left, top) = (TOP, TOP);
-    let (right, bottom) = (screen.x - TOP - size, screen.y - TOP - size);
+    let (right, bottom) = (screen.x - TOP - size.x, screen.y - TOP - size.y);
     let corner = match place {
         None => Vec2::new(side(screen.x), TOP),
         Some(MapPlace::BottomLeft) => Vec2::new(left, bottom),

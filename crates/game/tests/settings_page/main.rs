@@ -7,6 +7,7 @@ use benskin::{
     SimulationPlugin,
     adapters::MemoryStore,
     bike::{Bike, Controls},
+    bike_plate::{BikePlate, BikePlatePlugin, Lights},
     camera::CameraMode,
     client::Client,
     dashboard::{Dashboard, MapPlace, MoneyShows, Size},
@@ -22,6 +23,7 @@ use benskin::{
     money_plate::MoneyPlatePlugin,
     on_foot::{OnFoot, Steps},
     on_foot_view::SeatButtonPlugin,
+    parts::{Damage, PartBroke},
     photo::PhotoPlugin,
     police::Check,
     ports::TextStore,
@@ -34,7 +36,8 @@ use benskin::{
     view::ViewPlugin,
 };
 use benskin_sim::{
-    checkpoint::Officer, known::Road, quality::Quality, relief::Relief, story::Language,
+    checkpoint::Officer, known::Road, parts::Part, quality::Quality, relief::Relief,
+    story::Language,
 };
 use bevy::{
     a11y::AccessibilityPlugin,
@@ -55,6 +58,7 @@ use bevy::{
     window::{CursorOptions, PrimaryWindow, WindowMode, WindowResolution},
 };
 
+mod bike_plate;
 mod controls;
 mod dashboard;
 mod first_start;
@@ -107,7 +111,7 @@ fn fill(mut app: App, tier: MemoryStore, map: MemoryStore, asks: bool) -> App {
             (SettingsPagePlugin, LampButtonPlugin),
             HintWordsPlugin,
             MiniMapPlugin::new(map),
-            MoneyPlatePlugin,
+            (MoneyPlatePlugin, BikePlatePlugin),
             SeatButtonPlugin,
         ))
         .insert_resource(TimeUpdateStrategy::ManualDuration(Duration::from_millis(16)))

@@ -12,6 +12,7 @@ use bevy::{
 use crate::{
     adapters::platform_store,
     add_game_plugins,
+    bike_plate::BikePlatePlugin,
     bindings::BindingsPlugin,
     counter_page::CounterPagePlugin,
     daylight,
@@ -73,7 +74,7 @@ pub fn main() -> AppExit {
         HornPlugin,
         HintWordsPlugin,
         FirstStartPlugin,
-        MoneyPlatePlugin,
+        (MoneyPlatePlugin, BikePlatePlugin),
         SeatButtonPlugin,
         SavingsPlugin::new(savings::platform_store()),
         CounterPagePlugin,
