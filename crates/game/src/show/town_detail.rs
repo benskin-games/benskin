@@ -115,7 +115,11 @@ impl Better {
 pub(crate) fn copy_of(plain: &Soup, grade: Grade) -> Soup {
     match grade {
         Grade::Plain => plain.clone(),
-        Grade::Fine => plain.finer_within(MOST_WHEN_FINE),
+        Grade::Fine => {
+            // Round edges come first, where there is room for them.
+            let soft = plain.softer().finer_within(MOST_WHEN_FINE);
+            if soft.len() > MOST_WHEN_FINE { plain.finer_within(MOST_WHEN_FINE) } else { soft }
+        }
         Grade::Round => plain.softer().finer().rounder().rounder(),
     }
 }

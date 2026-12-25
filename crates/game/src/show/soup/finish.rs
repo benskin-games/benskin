@@ -26,7 +26,7 @@ const ROUND_LEAVES: f32 = 1.9;
 const INSIDE_THE_FACE: f32 = 0.03;
 /// Triangles are cut until no side is longer than this, in metres, unless they are narrow.
 const LONGEST_SIDE: f32 = 1.3;
-const WIDE_ENOUGH: f32 = 0.3;
+const WIDE_ENOUGH: f32 = 0.12;
 /// A long part is this many times longer than wide.
 const LONG: f32 = 1.5;
 /// A flat sheet has no more sides than this, also when a roof cuts it at an angle.
@@ -271,23 +271,23 @@ impl Soup {
 
     /// The same shape in smaller triangles, so that the shade at the foot of a wall stays there.
     pub(crate) fn finer(&self) -> Self {
-        self.cut(LONGEST_SIDE, WIDE_ENOUGH / 2.5).lit()
+        self.cut(LONGEST_SIDE).lit()
     }
 
     /// The same as [`Soup::finer`], in larger triangles when it would take more than `most`: the
     /// walls of a tall office hold thousands of small ones, and their shade is only at their foot.
     pub(crate) fn finer_within(&self, most: usize) -> Self {
         let mut longest = LONGEST_SIDE;
-        let mut fine = self.cut(longest, WIDE_ENOUGH);
+        let mut fine = self.cut(longest);
         while fine.len() > most.max(self.len()) {
             longest *= 1.25;
-            fine = self.cut(longest, WIDE_ENOUGH);
+            fine = self.cut(longest);
         }
         fine.lit()
     }
 
     /// The same shape in triangles whose sides are no longer than this, unless they are narrow.
-    fn cut(&self, longest_side: f32, wide: f32) -> Self {
+    fn cut(&self, longest_side: f32) -> Self {
         let mut fine = Vec::with_capacity(self.len() * 2);
         let mut waiting: Vec<Triangle> = self.0.iter().rev().copied().collect();
         while let Some(triangle) = waiting.pop() {
@@ -296,7 +296,7 @@ impl Soup {
             let longest = (0..3).max_by(|&one, &other| sides[one].total_cmp(&sides[other]));
             let first = longest.unwrap_or(0);
             // Only its longest side: the triangle beyond it cuts the same one at the same place.
-            if sides[first] < longest_side || triangle.width() < wide {
+            if sides[first] < longest_side || triangle.width() < WIDE_ENOUGH {
                 fine.push(triangle);
                 continue;
             }

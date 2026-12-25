@@ -9,7 +9,11 @@ use bevy::{
     mesh::MeshVertexAttribute,
     pbr::{ExtendedMaterial, MaterialExtension},
     prelude::*,
-    render::render_resource::{AsBindGroup, ShaderType},
+    render::{
+        RenderApp,
+        mesh::allocator::MeshAllocatorSettings,
+        render_resource::{AsBindGroup, ShaderType},
+    },
     shader::ShaderRef,
 };
 
@@ -21,6 +25,10 @@ use crate::{
 
 /// Two faces of a round thing turn less than this from one to the next, in radians: 50 degrees.
 pub(crate) const ROUND: f32 = 0.87;
+
+/// The graphics chip keeps many models in one buffer, no larger than this, in bytes. WebGL2 allows
+/// 256 MB, and the rounder town takes more.
+const MOST_BYTES: u64 = 128 * 1024 * 1024;
 
 /// What a triangle of the town is made of. `finish.wesl` reads its number.
 #[derive(Debug, Clone, Copy, PartialEq, Eq, Default)]
@@ -130,6 +138,11 @@ impl Plugin for FinishPlugin {
             app.add_plugins(MaterialPlugin::<Finished>::default());
         } else {
             app.init_resource::<Assets<Finished>>();
+        }
+        if let Some(render) = app.get_sub_app_mut(RenderApp) {
+            let mut settings = MeshAllocatorSettings::default();
+            settings.slab_allocator_settings.max_slab_size = MOST_BYTES;
+            render.insert_resource(settings);
         }
         app.init_resource::<TownPaint>()
             .init_resource::<Drawn>()

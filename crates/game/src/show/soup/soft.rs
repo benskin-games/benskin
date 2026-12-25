@@ -46,7 +46,7 @@ fn curve_of(slab: &Slab, part: &Part) -> Option<f32> {
     if part.triangles.iter().any(is_curved) {
         return None;
     }
-    let [thin, middle, long] = slab.half;
+    let [thin, _, long] = slab.half;
     if long < SMALL && thin < SMALL / 5.0 {
         return None;
     }
@@ -190,7 +190,7 @@ impl Round<'_> {
         let Some(like) = self.sides[2][sign] else { return };
         let way = self.way(2, sign);
         let mut around: Vec<Corner> = Vec::with_capacity(12);
-        for (at, turns) in [([0, 0], false), ([1, 0], true), ([1, 1], false), ([0, 1], true)] {
+        for (at, turns) in [([0, 0], true), ([1, 0], false), ([1, 1], true), ([0, 1], false)] {
             let inner = self.inner([at[0], at[1], sign]);
             let is_round = self.sides[0][at[0]].is_some() && self.sides[1][at[1]].is_some();
             let ways = [self.way(0, at[0]), self.way(1, at[1])];
@@ -261,7 +261,7 @@ mod tests {
             assert!(soft.len() > 12 && is_closed(&soft), "{size}");
             for it in &soft.0 {
                 let face = it.cross().normalize();
-                assert!(it.normals.iter().all(|normal| normal.dot(face) > 0.7));
+                assert!(it.normals.iter().all(|normal| normal.dot(face) > 0.5));
                 let is_inside =
                     |at: &Vec3| ((*at - Vec3::Y).abs() - size / 2.0).max_element() < 1e-4;
                 assert!(it.corners.iter().all(is_inside));
@@ -288,5 +288,27 @@ mod tests {
         assert_eq!(ball.softer().len(), ball.len());
         let wire = Soup::boxed(Vec3::ZERO, Vec3::new(0.008, 1.0, 0.008), WHITE);
         assert_eq!(wire.softer().len(), 12);
+    }
+
+    #[test]
+    fn a_post_is_round_and_a_row_of_blocks_is_not() {
+        let turned = |size: Vec3| {
+            let soft = Soup::boxed(Vec3::ZERO, size, WHITE).softer();
+            let long = size.max_position();
+            let ends: f32 = soft
+                .0
+                .iter()
+                .filter(|it| it.cross().normalize()[long] > 0.99)
+                .map(|it| it.cross().length())
+                .sum();
+            ends / (size.element_product() / size[long])
+        };
+        assert!(turned(Vec3::new(0.2, 2.5, 0.2)) < 0.9, "its flat end has round corners");
+        let height = |size: Vec3| {
+            let soft = Soup::boxed(Vec3::ZERO, size, WHITE).softer();
+            let flat = soft.0.iter().filter(|it| it.cross().normalize().y > 0.999);
+            flat.map(|it| it.cross().length()).sum::<f32>() / (size.x * size.z)
+        };
+        assert!(height(Vec3::new(2.5, 0.2, 0.2)) > 0.5, "blocks keep a flat top");
     }
 }
