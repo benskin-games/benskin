@@ -16,6 +16,7 @@ use crate::{
     chase, chase_view, crossing, crossing_view,
     hazard::{GOAT_SIZE, Goat, stay_on_the_ground},
     mirror::Eye,
+    onlookers,
     pedestrians::hand_over,
     quality::QualityChoice,
     runaway, way_home,
@@ -113,7 +114,8 @@ impl Plugin for WalkingPlugin {
                     .after(chase::hunt)
                     .after(stay_on_the_ground)
                     .after(runaway::run)
-                    .after(way_home::go_home),
+                    .after(way_home::go_home)
+                    .after(onlookers::watch),
             )
             .add_systems(
                 Update,
