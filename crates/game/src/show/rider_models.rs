@@ -12,8 +12,9 @@ use std::f32::consts::FRAC_PI_2;
 use benskin_sim::traffic::Manner;
 use bevy::{app::AnimationSystems, prelude::*, transform::TransformSystems};
 
+pub(crate) use self::bikes::{Bikes, STOLEN};
 use self::{
-    bikes::{Bikes, Files, Paint, WHEEL_RADIUS, build_bikes, load},
+    bikes::{Files, Paint, WHEEL_RADIUS, build_bikes, load},
     signals::{find_the_limbs, signal},
 };
 use crate::{
@@ -99,7 +100,34 @@ impl Plugin for RiderModelsPlugin {
 
 /// The bike of a rider, below the model of the rider.
 #[derive(Component)]
-struct Ridden(Paint);
+pub(crate) struct Ridden(Paint);
+
+impl Bikes {
+    /// A bike of someone else, in the colour with this number.
+    pub(crate) fn painted(&self, number: usize) -> Option<impl Bundle + use<>> {
+        self.ridden(Paint { color: number % BIKE_COLORS.len(), has_mattress: false })
+    }
+
+    /// The bike with this paint, with its wheels. It goes below a model that looks towards `z`.
+    pub(crate) fn ridden(&self, paint: Paint) -> Option<impl Bundle + use<>> {
+        let [whole, _] = self.looks.get(&paint)?;
+        // The model of a rider looks towards `z`, and that of the bike towards `-x`.
+        let bike = Transform::from_rotation(Quat::from_rotation_y(FRAC_PI_2));
+        let look =
+            |mesh: &Handle<Mesh>| (Mesh3d(mesh.clone()), MeshMaterial3d(self.painted.clone()));
+        let wheel = |at| (Wheel, look(&self.wheel), Transform::from_translation(at));
+        let glass = (
+            (Lit, SIGNAL_GLOW),
+            Mesh3d(self.glass.clone()),
+            MeshMaterial3d(self.glowing.clone()),
+            Transform::from_translation(self.headlamp - Vec3::X * 0.06)
+                .with_rotation(Quat::from_rotation_y(FRAC_PI_2)),
+            Visibility::Hidden,
+        );
+        let parts = children![wheel(self.axles[0]), wheel(self.axles[1]), glass];
+        Some((Ridden(paint), look(whole), bike, parts))
+    }
+}
 
 /// A wheel that turns.
 #[derive(Component)]
@@ -129,28 +157,9 @@ fn dress(mut commands: Commands, bikes: Res<Bikes>, riders: Query<(Entity, &Taxi
     for (entity, rider) in &riders {
         let color = rider.number as usize % BIKE_COLORS.len();
         let paint = Paint { color, has_mattress: rider.manner == Manner::WithMattress };
-        let Some([whole, _]) = bikes.looks.get(&paint) else { continue };
+        let Some(ridden) = bikes.ridden(paint) else { continue };
         let ground = Transform::from_xyz(0.0, -bike::SIZE.y / 2.0, -BETWEEN_THE_AXLES);
         let who = Model::Rider(RiderKind::of(rider.number));
-        // The model of the rider looks towards `z`, and that of the bike towards `-x`.
-        let bike = Transform::from_rotation(Quat::from_rotation_y(FRAC_PI_2));
-        let look =
-            |mesh: &Handle<Mesh>| (Mesh3d(mesh.clone()), MeshMaterial3d(bikes.painted.clone()));
-        let wheel = |at| (Wheel, look(&bikes.wheel), Transform::from_translation(at));
-        let glass = (
-            (Lit, SIGNAL_GLOW),
-            Mesh3d(bikes.glass.clone()),
-            MeshMaterial3d(bikes.glowing.clone()),
-            Transform::from_translation(bikes.headlamp - Vec3::X * 0.06)
-                .with_rotation(Quat::from_rotation_y(FRAC_PI_2)),
-            Visibility::Hidden,
-        );
-        let ridden = (
-            Ridden(paint),
-            look(whole),
-            bike,
-            children![wheel(bikes.axles[0]), wheel(bikes.axles[1]), glass],
-        );
         // Hidden until everyone on this bike is there.
         let shown = |model: Model, clip, at, place: Transform| {
             (model, Keeps { clip, at }, place, Visibility::Hidden)

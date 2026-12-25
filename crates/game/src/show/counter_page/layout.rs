@@ -23,7 +23,7 @@ const HIGHEST: f32 = 340.0;
 /// The whole counter.
 #[derive(Component)]
 pub(super) struct Screen;
-/// The line of the repair, or the card of a thing.
+/// The line of the repair or of the driver's own bike, or the card of a thing.
 #[derive(Component)]
 pub(super) struct Card(pub(super) Goods);
 /// The tick on something that the bike has.
@@ -94,21 +94,23 @@ pub(super) fn build(mut commands: Commands, assets: &AssetServer) {
         ));
     });
 
-    let repair =
-        Node { min_height: px(BUTTON - APART), padding: UiRect::axes(px(10), px(0)), ..line() };
-    commands.spawn((
-        Card(Goods::Repair),
-        Press::Choose(Goods::Repair),
-        ChildOf(screen),
-        framed(repair),
-        children![
-            (
-                Node { flex_shrink: 1.0, min_width: px(0), ..default() },
-                children![words(Says::Name(Goods::Repair), SMALL, CREAM)],
-            ),
-            (words(Says::Price(Goods::Repair), BODY, RIPE_PLANTAIN), TextLayout::no_wrap()),
-        ],
-    ));
+    for goods in Goods::ALL.into_iter().filter(|goods| !goods.is_a_card()) {
+        let row =
+            Node { min_height: px(BUTTON - APART), padding: UiRect::axes(px(10), px(0)), ..line() };
+        commands.spawn((
+            Card(goods),
+            Press::Choose(goods),
+            ChildOf(screen),
+            framed(row),
+            children![
+                (
+                    Node { flex_shrink: 1.0, min_width: px(0), ..default() },
+                    children![words(Says::Name(goods), SMALL, CREAM)],
+                ),
+                (words(Says::Price(goods), BODY, RIPE_PLANTAIN), TextLayout::no_wrap()),
+            ],
+        ));
+    }
 
     let cards = commands
         .spawn((

@@ -62,16 +62,19 @@ pub(super) struct Files {
     mattress: Handle<Gltf>,
 }
 
+/// The bike of the player, with a thief on it.
+pub(crate) const STOLEN: Paint = Paint { color: BIKE_COLORS.len(), has_mattress: false };
+
 /// One bike with or without a mattress, in one colour.
 #[derive(Component, Debug, Clone, Copy, PartialEq, Eq, Hash)]
-pub(super) struct Paint {
+pub(crate) struct Paint {
     pub(super) color: usize,
     pub(super) has_mattress: bool,
 }
 
 /// The meshes of the bikes: they share one material.
 #[derive(Resource)]
-pub(super) struct Bikes {
+pub(crate) struct Bikes {
     /// Without its wheels, then all of it with few triangles.
     pub(super) looks: HashMap<Paint, [Handle<Mesh>; 2]>,
     pub(super) wheel: Handle<Mesh>,
@@ -200,6 +203,9 @@ pub(super) fn build_bikes(
     let at = |name: &str| parts.iter().find(|it| it.name == name).map_or(Vec3::ZERO, |it| it.at);
     let axles = [at(FRONT_WHEEL), at(REAR_WHEEL[0])];
     let mut looks = HashMap::new();
+    let own =
+        [&joined(&parts, |name| !is_wheel(name) && name != STAND), &simple_bike(&parts, axles)];
+    looks.insert(STOLEN, own.map(|bike| assets.add(bike.mesh())));
     for (color, paint) in BIKE_COLORS.iter().enumerate() {
         let paint = paint.to_linear().to_f32_array();
         // The player's bike is the only yellow one.
