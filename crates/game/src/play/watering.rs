@@ -17,6 +17,7 @@ use crate::{
     games::OpenGame,
     ground::{Shape, Town},
     hazard::PUDDLE_SIZE,
+    noise::{self, Hears},
     seeds::{Behaviour, Seeds},
     stir::{Stirs, Wades},
     travel::{MapStage, OnEachMap},
@@ -173,7 +174,13 @@ fn place(shape: &Shape, animal: &Visitor) -> Transform {
 
 type Puddles<'w, 's> =
     Query<'w, 's, (&'static Transform, Has<ColliderDisabled>), (With<Water>, Without<Drinker>)>;
-type Body = (Entity, &'static mut Drinker, &'static mut Transform, &'static mut Visibility);
+type Body = (
+    Entity,
+    &'static mut Drinker,
+    &'static mut Transform,
+    &'static mut Visibility,
+    Option<&'static Hears>,
+);
 
 /// Lets every animal near the player act, and shows where it is.
 pub(crate) fn visit(
@@ -196,7 +203,7 @@ pub(crate) fn visit(
         })
         .collect();
     let ground = footing.now();
-    for (body, mut drinker, mut body_place, mut visibility) in &mut drinkers {
+    for (body, mut drinker, mut body_place, mut visibility, hears) in &mut drinkers {
         let Drinker { animal, puddle, near } = &mut *drinker;
         // The town takes its far puddles away.
         let Ok((water, is_dry)) = puddles.get(*puddle) else {
@@ -215,6 +222,9 @@ pub(crate) fn visit(
         }
         if was_near {
             animal.goes_on(ground.grip(body_place.translation));
+            if let Some(alert) = noise::begins(hears, seconds) {
+                animal.hears(alert.reaction);
+            }
             animal.step(shore, &bikes, seconds);
             let next = place(&shape, animal);
             *body_place = next.with_rotation(body_place.rotation.slerp(next.rotation, blend));

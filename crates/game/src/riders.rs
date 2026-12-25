@@ -110,6 +110,8 @@ pub struct Touched {
     pub closing: f32,
     /// Whether one of them is the player's.
     pub player: bool,
+    /// Where they touched.
+    pub at: Vec3,
 }
 
 /// Someone else on a moto-taxi.
@@ -356,6 +358,7 @@ fn touch(
     let closing = pair[0].2.0.distance(pair[1].2.0);
     let apart = pair[0].0.translation - pair[1].0.translation;
     let player = pair.iter().any(|bike| bike.4);
+    let at = pair[1].0.translation + apart / 2.0;
     let mut felt = false;
     for ((place, velocity, _, wobbling, _), away) in pair.iter_mut().zip([apart, -apart]) {
         if !wobbling.0.is_over() {
@@ -368,7 +371,7 @@ fn touch(
         wobbling.0 = Wobble::after_a_touch(closing, place.right().dot(away) < 0.0);
     }
     if felt {
-        touched.write(Touched { closing, player });
+        touched.write(Touched { closing, player, at });
     }
 }
 

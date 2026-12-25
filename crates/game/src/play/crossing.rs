@@ -19,6 +19,7 @@ use crate::{
     footing::Footing,
     games::OpenGame,
     ground::{Shape, Town},
+    noise::{self, Hears},
     on_foot::OnFoot,
     parts::Obstructs,
     seeds::{Behaviour, Seeds},
@@ -238,7 +239,7 @@ pub(crate) fn cross(
     (bikes, cars): (Query<Seen, RealBike>, DrivingCars),
     walker: Option<Single<&Transform, Walker>>,
     mut crossings: Query<&mut Crossing>,
-    mut bodies: Query<Body>,
+    (mut bodies, ears): (Query<Body>, Query<&Hears>),
     mut clients: Query<&mut Client>,
     mut scared: MessageWriter<Scared>,
 ) {
@@ -258,6 +259,10 @@ pub(crate) fn cross(
         }
         let here = ground.grip(Vec3::Z * *z);
         party.walks_on(here);
+        if let Some(alert) = noise::begins(ids.iter().filter_map(|&id| ears.get(id).ok()), seconds)
+        {
+            party.hears(alert.reaction, alert.at.0, alert.left);
+        }
         // Asphalt may end between a bike and the party: the worst of both counts.
         let grip = |place: &Transform| ground.grip(place.translation).min(here);
         let near_bikes = || bikes.iter().filter(|bike| bike.0.translation.x.abs() < ON_THE_STREET);
