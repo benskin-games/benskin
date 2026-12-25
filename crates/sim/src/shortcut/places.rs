@@ -195,7 +195,7 @@ fn walls(way: &Street, opening: &Opening) -> Vec<Building> {
 
 /// Every shortcut of a map that has none yet. The same map always gives the same ones.
 pub(crate) fn find(map: &Map) -> Vec<Shortcut> {
-    let mut buildings: Vec<Lot> = map.buildings().into_iter().map(|it| it.area).collect();
+    let mut buildings: Vec<Lot> = map.houses().into_iter().map(|it| it.area).collect();
     // No lamp stands in the way either.
     buildings.extend(map.lamps().into_iter().map(|it| Lot::around(it.at, (0.5, 0.5), (0.0, 1.0))));
     let roads = Roads::of(map);

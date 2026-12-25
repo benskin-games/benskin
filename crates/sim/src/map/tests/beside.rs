@@ -146,7 +146,10 @@ fn packed_streets_are_next_to_almost_empty_ones() {
     let along = |x: f32, from: f32, to: f32| {
         let area = Area { low: (x - 20.0, from), high: (x + 20.0, to) };
         let near = buildings.iter().filter(|it| it.area.overlaps(area));
-        near.filter(|it| it.kind != BuildingKind::Goods).count()
+        // Neither goods nor the pieces of a wall are buildings.
+        let is_a_part =
+            |it: &Building| matches!(it.kind, BuildingKind::Goods | BuildingKind::YardWall);
+        near.filter(|it| !is_a_part(it)).count()
     };
     let (quiet, homes) = (along(-120.0, -130.0, 70.0), along(120.0, -130.0, 70.0));
     assert!(homes >= 2 * quiet, "{homes} and {quiet} buildings");
@@ -342,7 +345,7 @@ fn each_map_has_its_own_buildings_and_no_quarter_of_the_large_town() {
 #[test]
 fn a_newer_street_moves_no_house_of_the_first_neighbourhoods() {
     let map = map();
-    let (before, now) = (map.before_it_grew().buildings(), map.buildings());
+    let (before, now) = (map.before_it_grew().houses(), map.houses());
     // The variants differ from there on, and so do the newer landmarks.
     let stays =
         |it: &&Building| now.iter().any(|other| (it.kind, it.area) == (other.kind, other.area));

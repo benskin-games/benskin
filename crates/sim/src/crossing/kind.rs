@@ -53,7 +53,7 @@ impl Kind {
                 (Who::Zebu, 0.7, 0.9, 0.0),
                 (Who::Zebu, 2.5, -0.8, 0.0),
                 (Who::Zebu, 3.2, 1.0, 0.0),
-                (Who::Herder, 4.8, 0.0, 0.0),
+                (Who::Herder, 4.35, 0.0, 0.0),
             ],
             Self::Hens => &[
                 (Who::Hen, 0.0, 0.0, 0.0),
@@ -80,12 +80,6 @@ impl Kind {
         self.members().iter().map(|&(_, behind, ..)| behind).fold(0.0, f32::max)
     }
 
-    /// From the middle of the road to the back of the last one who waits.
-    fn back(self) -> f32 {
-        let backs = self.members().iter().map(|&(who, behind, ..)| behind + who.half_length());
-        self.front() + backs.fold(0.0, f32::max)
-    }
-
     /// Half the length of the longest member.
     fn longest(self) -> f32 {
         self.members().iter().map(|&(who, ..)| who.half_length()).fold(0.0, f32::max)
@@ -95,7 +89,7 @@ impl Kind {
     /// to wait on both sides.
     #[must_use]
     pub fn ground(self, along: f32) -> Area {
-        Area::around((0.0, along), (self.back(), WAITING_ROOM))
+        Area::around((0.0, along), (self.front() + self.depth() + self.longest(), WAITING_ROOM))
     }
 
     /// How long the nearest bike must need to arrive before they start.

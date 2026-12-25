@@ -63,8 +63,16 @@ impl Map {
     }
 
     /// The buildings: along each street with passages to the yards behind, few on the road out.
+    /// Stands, booths and walls fill much of the ground between them.
     #[must_use]
     pub fn buildings(&self) -> Vec<Building> {
+        let mut buildings = self.houses();
+        buildings.extend(self.fillings(&buildings));
+        buildings
+    }
+
+    /// The buildings without what fills the ground between them.
+    pub(crate) fn houses(&self) -> Vec<Building> {
         let mut rng = Rng::with_seed(u64::from(self.seed) ^ 0x56);
         let mut buildings = self.landmarks();
         // What a newer street needs goes away, and all others stay where they are.

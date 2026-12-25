@@ -18,6 +18,7 @@ mod area;
 mod beside;
 mod building;
 mod bump;
+mod filling;
 mod hill;
 mod lamp;
 mod landmark;

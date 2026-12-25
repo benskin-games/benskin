@@ -105,9 +105,12 @@ Houses fill about three quarters of the two sides of a street where people live 
 | `closeness` | How many houses stand against the next one, 30 to 60 cm apart |
 | `gap` | The way beside all others: 2.5 m or more, so a bike gets through |
 | `smaller` | What people build where a large house has no room |
+| `fills` | How often something fills the ground that is left: a stand, a booth, a small shop or a yard wall. 0 keeps a place open, such as a lawn |
+| `fillers` | Which small buildings do so. Walls need no line here |
 
-No way between two houses of a row is in between, because a bike would get caught there. The rows are in
-`crates/sim/src/map/row.rs`.
+No way between two houses of a row is 0.7 to 2.5 m wide, because a bike would get caught there. The rows
+are in `crates/sim/src/map/row.rs`. `filling.rs` beside it fills the gaps on every map, at corners and
+beside landmarks too. It leaves the shortcuts and the stadium free, and 2.5 m around whatever a quarter put at one spot.
 
 | Thing | Where |
 |---|---|

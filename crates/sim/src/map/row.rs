@@ -18,7 +18,7 @@ const PAST_THE_END: f32 = 6.5;
 pub(super) const ON_THE_ROAD: f32 = 3.6;
 /// Between two houses that stand against each other, at least and at most, in metres. Nobody gets
 /// in there: any more would catch a bike, unless it is a whole [`PASSAGE`].
-const AGAINST: (f32, f32) = (0.3, 0.6);
+pub(super) const AGAINST: (f32, f32) = (0.3, 0.6);
 
 impl Map {
     /// The buildings along these streets, side by side.
@@ -112,18 +112,21 @@ impl Map {
 
     /// Whether a building has room there, with a passage to all others but its neighbour in the row.
     fn is_free(&self, area: &Lot, neighbour: Option<Lot>, buildings: &[Building]) -> bool {
-        let on_the_ground = self.ground.iter().any(|it| holds(&it.grown(-PASSAGE), area));
-        let off_the_streets =
-            self.streets.iter().all(|street| !street.area(street.setback() - 0.1).overlaps(area));
         let (close, passage) = (area.grown(AGAINST.0 / 2.0), area.grown(PASSAGE));
-        let leaves_the_stops =
-            self.counters().all(|stop| !area.overlaps(Area::around(stop, AROUND_A_STOP)));
         let is_neighbour = |it: &Building| neighbour.is_some_and(|lot| lot.overlaps(it.area));
-        on_the_ground
-            && off_the_streets
-            && leaves_the_stops
+        self.has_a_lot(area)
             && buildings.iter().all(|it| {
                 !it.area.overlaps(close) && (is_neighbour(it) || !it.area.overlaps(passage))
             })
+    }
+
+    /// Whether this is ground beside the streets, where a building may stand.
+    pub(super) fn has_a_lot(&self, area: &Lot) -> bool {
+        let on_the_ground = self.ground.iter().any(|it| holds(&it.grown(-PASSAGE), area));
+        let off_the_streets =
+            self.streets.iter().all(|street| !street.area(street.setback() - 0.1).overlaps(area));
+        let leaves_the_stops =
+            self.counters().all(|stop| !area.overlaps(Area::around(stop, AROUND_A_STOP)));
+        on_the_ground && off_the_streets && leaves_the_stops
     }
 }

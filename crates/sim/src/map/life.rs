@@ -74,10 +74,40 @@ impl Life {
         use BuildingKind::{Callbox, House, Kitchen, Shop, StiltHouse};
         match self {
             Self::Axis | Self::Avenue | Self::Trade | Self::Station => &[Shop, Callbox],
-            Self::Homes | Self::OldHomes => &[House, Kitchen],
-            Self::NewHomes | Self::Estate => &[House, Kitchen],
+            Self::Homes | Self::OldHomes => &[House, Shop, Kitchen],
+            Self::NewHomes | Self::Estate => &[House],
             Self::Lowland => &[StiltHouse, Kitchen],
             Self::Quiet | Self::OpenRoad => &[],
+        }
+    }
+
+    /// How often people fill the free ground between two buildings, from 0 to 1. A place that must
+    /// stay open, such as a lawn or a road between fields, has 0.
+    pub(super) fn fills(self) -> f32 {
+        match self {
+            Self::Axis | Self::Trade | Self::Station => 0.75,
+            Self::OldHomes | Self::Homes | Self::Avenue => 0.7,
+            Self::NewHomes | Self::Estate => 0.6,
+            Self::Lowland => 0.35,
+            // The tall grass of a street without neighbours takes the rest.
+            Self::Quiet => 0.18,
+            Self::OpenRoad => 0.0,
+        }
+    }
+
+    /// The small buildings between two others. Where none has room, a wall closes the
+    /// yard.
+    pub(super) fn fillers(self) -> &'static [BuildingKind] {
+        use BuildingKind::{Callbox, House, Kitchen, Shop, Stall, StiltHouse};
+        match self {
+            Self::Axis | Self::Avenue | Self::Trade | Self::Station => {
+                &[Stall, Callbox, Kitchen, Shop]
+            }
+            Self::Homes | Self::OldHomes => &[Stall, Callbox, Kitchen, Shop, House],
+            Self::NewHomes => &[House, House, Kitchen, Stall],
+            Self::Quiet => &[Kitchen, Stall],
+            Self::Lowland => &[StiltHouse, Kitchen],
+            Self::Estate | Self::OpenRoad => &[],
         }
     }
 
