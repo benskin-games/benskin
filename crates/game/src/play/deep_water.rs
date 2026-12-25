@@ -24,9 +24,11 @@ const STOPS: f32 = 3.0;
 /// one down to it, per second.
 const WADING: f32 = 4.0;
 const SLOWS: f32 = 3.0;
-/// They are in the water once they are this far under its surface, in metres. A bike is longer than the
-/// narrow river is wide, so it hangs between the banks.
+/// They are in the water once they are this far under its surface, in metres.
 const IN_IT: f32 = 0.1;
+/// A bike is longer than the narrow river is wide, so it can hang between the banks, above the water.
+/// Below this height, over deep water, it does not get out by itself.
+const HANGS: f32 = -0.3;
 /// Someone is safe this far from every bank, in metres.
 const SAFE: f32 = 1.5;
 /// How hard a bike or a person hits the water, as in [`Stirs`].
@@ -104,15 +106,17 @@ fn sink(
         }
         let depth = waters.depth(x, z);
         let foot = place.translation.y - if walks { on_foot::HEIGHT } else { bike::SIZE.y } / 2.0;
-        if depth == 0.0 || foot > LEVEL - IN_IT.min(depth / 2.0) {
+        let is_deep = depth > WADED;
+        if depth > 0.0 && foot <= LEVEL - IN_IT.min(depth / 2.0) {
+            let slow = slowed(velocity.xz(), depth, seconds);
+            (velocity.x, velocity.z) = (slow.x, slow.y);
+            if is_deep {
+                velocity.y = velocity.y.max(-SINKING);
+            }
+        }
+        if foot > HANGS || !(is_deep || sinks.is_some()) {
             continue;
         }
-        let slow = slowed(velocity.xz(), depth, seconds);
-        (velocity.x, velocity.z) = (slow.x, slow.y);
-        if depth <= WADED {
-            continue;
-        }
-        velocity.y = velocity.y.max(-SINKING);
         let before = sinks.as_ref().map_or(0.0, |sinks| sinks.0);
         match sinks {
             Some(mut sinks) => sinks.0 += seconds,

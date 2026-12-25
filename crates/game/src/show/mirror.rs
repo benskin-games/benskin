@@ -17,6 +17,7 @@ use bevy::{
 };
 
 use crate::{
+    bounce::{LooksAround, is_the_player},
     ground::{Shape, Town},
     hazard::Puddle,
     mirror_copies::{self, Mirrored, WaterCopy},
@@ -39,6 +40,8 @@ const WIDEST: f32 = 1280.0;
 /// The water moves, so nobody sees a small or distant thing in it. This is the smallest size that
 /// counts, as a share of the distance: a person shows up to 20 m away, and a house up to 100 m.
 const SMALLEST: f32 = 0.05;
+/// The picture around the player is this much coarser, so things must be this much larger in it.
+const COARSER: f32 = 2.0;
 /// The ground just under the water shows too, so that no gap opens at the shore, in metres.
 const BELOW: f32 = 0.03;
 
@@ -62,11 +65,14 @@ pub(crate) fn seen_by_the_player() -> RenderLayers {
 #[derive(Component)]
 pub(crate) struct UnderWater;
 
-/// The camera of the player. A query for `Camera3d` alone finds the one under the water too.
-pub(crate) type Eye = (With<Camera3d>, Without<UnderWater>);
+/// The camera of the player. A query for `Camera3d` alone finds the small ones too.
+pub(crate) type Eye = (With<Camera3d>, Without<UnderWater>, Without<LooksAround>);
 
-/// The camera of the player and the one under the water.
-pub(crate) type BothCameras = With<Camera3d>;
+/// The cameras that draw what water and smooth things mirror.
+type Small = Or<(With<UnderWater>, With<LooksAround>)>;
+
+/// The camera of the player and the small ones.
+pub(crate) type AllCameras = With<Camera3d>;
 
 /// The picture in the water, and the height of the water that it is right for.
 #[derive(Resource, Default)]
@@ -240,26 +246,21 @@ fn is_worth_it(size: f32, distance: f32) -> bool {
     size > SMALLEST * distance
 }
 
-/// Where a thing is, how large, and which copies of it there are.
-type Thing = (
-    &'static GlobalTransform,
-    &'static Aabb,
-    Option<&'static Mirrored>,
-    Has<WaterCopy>,
-    Has<FarTown>,
-);
+/// Whether it is a copy for the water, and whether it is a part of the town seen from far.
+type Kinds = (Has<WaterCopy>, Has<FarTown>);
 
-/// Each thing in the water costs its triangles a second time, so small things stay out of it, and
-/// things that have a simple copy too.
+/// Each thing in a mirror costs its triangles a second time, so small things stay out of it, and
+/// things that have a simple copy too. The camera that looks around sits inside the player.
 fn save_triangles(
-    mut under: Query<(&GlobalTransform, &mut VisibleEntities), With<UnderWater>>,
-    things: Query<Thing>,
+    mut small: Query<(&GlobalTransform, &mut VisibleEntities, Has<LooksAround>), Small>,
+    things: Query<(&GlobalTransform, &Aabb, Option<&Mirrored>, Kinds)>,
     mirror: Res<Mirror>,
 ) {
-    for (camera, mut seen) in &mut under {
+    for (camera, mut seen, looks_around) in &mut small {
+        let coarser = if looks_around { COARSER } else { 1.0 };
         seen.get_mut(TypeId::of::<Mesh3d>()).retain(|thing| {
             // What has no known size, such as the glow of the lamps, stays.
-            things.get(*thing).map_or(true, |(place, bounds, mirrored, is_copy, is_far)| {
+            things.get(*thing).map_or(true, |(place, bounds, mirrored, (is_copy, is_far))| {
                 let has_a_copy = mirrored.is_some_and(|mirrored| mirrored.0.is_some());
                 let middle = place.transform_point(bounds.center.into());
                 let size = place.radius_vec3a(bounds.half_extents);
@@ -272,19 +273,17 @@ fn save_triangles(
                     (size, distance)
                 };
                 let has_another = if mirror.shows_copies { has_a_copy } else { is_copy };
-                !has_another && is_worth_it(size, distance)
+                let is_in_the_way = looks_around && is_the_player(size, distance);
+                !has_another && !is_in_the_way && is_worth_it(size / coarser, distance)
             })
         });
     }
 }
 
-/// The engine draws the shadows again for each camera. The water moves too much
-/// to show them, so the picture does without.
-fn leave_out_shadows(
-    under: Query<Entity, With<UnderWater>>,
-    mut lights: Query<&mut CascadesVisibleEntities>,
-) {
-    for camera in &under {
+/// The engine draws the shadows again for each camera. The water moves too much to show them, and the
+/// picture around is too small, so both do without.
+fn leave_out_shadows(small: Query<Entity, Small>, mut lights: Query<&mut CascadesVisibleEntities>) {
+    for camera in &small {
         for mut casters in &mut lights {
             if let Some(cascades) = casters.entities.get_mut(&camera) {
                 cascades.iter_mut().for_each(|cascade| cascade.entities.clear());
