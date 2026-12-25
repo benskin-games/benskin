@@ -138,24 +138,24 @@ fn streamed(app: &mut App) -> BTreeMap<String, usize> {
 #[test]
 fn only_what_is_around_the_driver_exists_and_nothing_is_left_behind() {
     let mut app = new_app();
-    let mut stay = |z: f32| {
-        put(&mut app, 0.0, z, 0.0);
+    let mut stay = |x: f32, z: f32| {
+        put(&mut app, x, z, 0.0);
         for _ in 0..100 {
             app.update();
         }
         (streamed(&mut app), app.world().entities().count_spawned())
     };
-    // Little stands along the road between the centre and the bus station.
+    // Little stands along the road to the other towns.
     // What exists at the start depends on where the bike started: some of it only goes away at a
     // greater distance than it appears.
-    stay(-550.0);
-    let ((home, all), (away, _)) = (stay(0.0), stay(-550.0));
+    stay(1_100.0, -1_010.0);
+    let ((home, all), (away, _)) = (stay(0.0, 0.0), stay(1_100.0, -1_010.0));
     let whole = benskin::ground::stretches(&street::map());
     let whole: usize = whole.iter().map(|stretch| stretch.pieces.len()).sum();
     assert!(home["Ground"] < whole / 2, "{} pieces of {whole}", home["Ground"]);
     assert!(away["Ground"] <= 15, "{away:?}");
     assert!(away.get("Building").copied().unwrap_or_default() < home["Building"] / 4, "{away:?}");
-    assert_eq!(stay(0.0), (home, all));
+    assert_eq!(stay(0.0, 0.0), (home, all));
 }
 
 #[test]

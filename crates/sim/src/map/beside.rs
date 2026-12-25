@@ -4,10 +4,12 @@ use fastrand::Rng;
 
 use super::{
     AROUND_A_STOP, Area, Building, BuildingKind, HALF_WIDTH, KIOSK, Life, Lot, MAIN_SETBACK, Map,
-    Object, PASSAGE, PlaceKind, Street, StreetLamp, Vehicle, WORKSHOP, building::GOODS_SIZE, holds,
-    landmark, street::apart,
+    Object, ObjectKind, PASSAGE, PlaceKind, Street, StreetLamp, Vehicle, WORKSHOP,
+    building::GOODS_SIZE, holds, landmark, street::apart,
 };
-use crate::{relief::Relief, shortcut::Shortcut, signs, spots::ROOM, warnings, yards};
+use crate::{
+    clutter::WASHING_LINE, relief::Relief, shortcut::Shortcut, signs, spots::ROOM, warnings, yards,
+};
 
 /// Where nothing fits, the next lot along a street is tried this much further.
 const NEXT_TRY: f32 = 2.0;
@@ -75,7 +77,7 @@ impl Map {
         let mut buildings = self.landmarks();
         // What a newer street needs goes away, and all others stay where they are.
         let before = self.before_it_grew();
-        before.build(&before.streets, &mut rng, &mut buildings);
+        before.build(&before.streets, &before.crossings(), &mut rng, &mut buildings);
         let crossings = self.crossings();
         let newer = &self.streets[self.first_streets..];
         buildings.retain(|it| {
@@ -83,7 +85,13 @@ impl Map {
             newer.iter().all(|street| !street.area(street.setback() - 0.1).overlaps(it.area))
                 && (!goods || self.is_open(&it.area, &crossings))
         });
-        self.build(newer, &mut rng, &mut buildings);
+        let (older, own) = newer.split_at(self.older_streets - self.first_streets);
+        self.build(older, &crossings, &mut rng, &mut buildings);
+        for street in own {
+            let own = u64::from(street.from.0.to_bits()) << 32 | u64::from(street.from.1.to_bits());
+            let mut rng = Rng::with_seed(own ^ u64::from(self.seed) ^ 0x56);
+            self.build(std::slice::from_ref(street), &crossings, &mut rng, &mut buildings);
+        }
         yards::raise_the_monuments(&self.places, &mut buildings);
         landmark::raise(&self.places, &mut buildings);
         buildings.extend(self.shortcuts.iter().flat_map(Shortcut::buildings));
@@ -91,15 +99,20 @@ impl Map {
     }
 
     /// The buildings along these streets, side by side.
-    fn build(&self, streets: &[Street], rng: &mut Rng, buildings: &mut Vec<Building>) {
-        let crossings = self.crossings();
+    fn build(
+        &self,
+        streets: &[Street],
+        crossings: &[(f32, f32)],
+        rng: &mut Rng,
+        buildings: &mut Vec<Building>,
+    ) {
         for street in streets {
             let ground = street.area(0.0).grown(NEAR_A_STREET);
             let mut near: Vec<_> =
                 buildings.iter().filter(|it| it.area.overlaps(ground)).copied().collect();
             let known = near.len();
             for side in [-1.0, 1.0] {
-                self.around(street).build_a_side(street, side, &crossings, rng, &mut near);
+                self.around(street).build_a_side(street, side, crossings, rng, &mut near);
             }
             buildings.extend(near.drain(known..));
         }
@@ -199,7 +212,12 @@ impl Map {
                 it.kind != BuildingKind::Goods
                     || it.area.distance(object.at.0, object.at.1) >= BEHIND_GOODS
             };
-            if buildings.iter().all(leaves_a_way)
+            // No line hangs through the wall of the neighbour's yard.
+            let line = Lot::around(object.at, WASHING_LINE, object.towards);
+            let hangs_free = object.kind != ObjectKind::WashingLine
+                || buildings.iter().all(|it| !it.area.overlaps(line));
+            if hangs_free
+                && buildings.iter().all(leaves_a_way)
                 && lamps.iter().all(|it| far(it.at, object.kind.room() + 0.5))
                 && objects.iter().all(|it| far(it.at, object.kind.room() + it.kind.room()))
                 && self.leaves_the_shortcuts(object.at, object.kind.room())
