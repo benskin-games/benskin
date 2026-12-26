@@ -132,6 +132,7 @@ pub(crate) fn pitches(
     for street in map.streets.iter().filter(|it| it.life == Life::Trade) {
         let across = goods_beside(street);
         let ground = street.area(ROOM.max(across) + DEPTH).grown(PASSAGE);
+        let near = map.around(street);
         let shortcuts = map.shortcuts.iter().map(|it| it.free().grown(APART));
         // What stands there, with the room that it needs.
         let poles = objects.iter().filter_map(Object::solid);
@@ -148,10 +149,10 @@ pub(crate) fn pitches(
         let before: Vec<Lot> =
             pitches.iter().filter(is_near).map(|it| it.area.grown(APART)).collect();
         let is_free = |lot: &Lot| {
-            map.is_open(lot, &crossings)
+            near.is_open(lot, &crossings)
                 && taken.iter().chain(&before).all(|it| !it.overlaps(*lot))
                 // The slowest question comes last.
-                && map.waters.leaves(lot)
+                && near.waters.leaves(lot)
         };
         // The passages to the yards stay free, and so does the ground of a police check.
         let houses = buildings.iter().map(|it| it.area.grown(PASSAGE));
@@ -159,7 +160,7 @@ pub(crate) fn pitches(
         let is_unbuilt = |lot: &Lot| {
             is_free(lot)
                 && houses.iter().all(|it| !it.overlaps(*lot))
-                && map.streets.iter().all(|it| !it.area(ROOM).overlaps(*lot))
+                && near.streets.iter().all(|it| !it.area(ROOM).overlaps(*lot))
         };
         let goods: Vec<Lot> = (buildings.iter())
             .filter(|it| it.kind == BuildingKind::Goods && it.area.overlaps(ground))

@@ -3,7 +3,7 @@
 
 use super::{Field, Point, Standing, drawn, lane};
 use crate::{
-    map::{Area, Hill, Life, Lot, Map, Place, SpeedBump, Street, Zone},
+    map::{Area, Days, Hill, Life, Lot, Map, Place, SpeedBump, Street, Zone},
     region::{Gate, Region, RegionKind},
     shortcut,
     water::{River, Waters},
@@ -73,6 +73,7 @@ pub(crate) fn map(region: Region, seed: u32) -> Map {
         kiosk: plan.kiosk,
         workshop: plan.workshop,
         hills: plan.hills,
+        days: Days::default(),
     };
     if region == Region::LargeTown {
         // One piece, so that a house may stand where two parts of the town meet.

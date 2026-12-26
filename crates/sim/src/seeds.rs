@@ -64,6 +64,8 @@ pub enum Behaviour {
     Townsfolk = 1225,
     /// The weather and the clouds of each day.
     Weather = 5463,
+    /// Which roads and buildings get better or worse.
+    Town = 2612,
     /// Who minds the rain, and how much.
     MindsTheRain = 1512,
 }
@@ -81,6 +83,7 @@ impl Behaviour {
             | Self::Thefts
             | Self::PlacesOfCrossings
             | Self::HomesOfBeasts
+            | Self::Town
             | Self::Weather => true,
             Self::Strays
             | Self::Drinkers

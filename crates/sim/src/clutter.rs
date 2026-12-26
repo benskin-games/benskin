@@ -59,6 +59,8 @@ pub enum Clutter {
 /// From the wall to the things, and how much ground stays free around them, in metres.
 const FROM_THE_WALL: f32 = 0.3;
 const FREE: f32 = 0.15;
+/// Things, and the way past them, are nearer to their building than this, in metres.
+const AROUND: f32 = 10.0;
 /// How far behind the front of the building the things may start, in metres. The first free place is
 /// taken.
 const BACK: [f32; 3] = [0.0, 1.5, 3.0];
@@ -192,20 +194,32 @@ fn place(map: &Map) -> Vec<Kept> {
     let soft: Vec<Lot> = soft.collect();
     taken.extend(&soft);
     let mut kept = Vec::new();
+    let streets: Vec<Lot> = map.streets.iter().map(|it| it.area(ROOM)).collect();
     let washes = wash::beside(map, &buildings).into_iter().map(|it| (it, Clutter::Wash));
     for (building, kind) in wanted(map, &buildings).into_iter().chain(washes) {
         let back = if kind == Clutter::Wash { wash::BACK } else { BACK };
         let places = [1.0, -1.0].into_iter().flat_map(|side| back.map(|back| (side, back)));
+        let places = places.map(|(side, back)| beside(building, kind, side, back));
+        let places = places.filter(|it| kind != Clutter::Wash || wash::is_apart(&kept, &it.area));
+        let places: Vec<Kept> = places.collect();
+        if places.is_empty() {
+            continue;
+        }
+        // What is too far from this building to matter would only take time.
+        let ground = building.area.grown(AROUND);
+        let is_near = |it: &Lot| it.overlaps(ground);
+        let near_streets: Vec<Lot> = streets.iter().copied().filter(is_near).collect();
+        let near_taken: Vec<Lot> = taken.iter().copied().filter(is_near).collect();
+        let near_buildings: Vec<Lot> = buildings.iter().map(|it| it.area).filter(is_near).collect();
         let is_free = |it: &Kept| {
             let ground = it.area.grown(FREE);
-            (kind != Clutter::Wash || wash::is_apart(&kept, &it.area))
-                && ground.corners().iter().all(|&(x, z)| map.has_ground(x, z))
-                && map.streets.iter().all(|street| !street.area(ROOM).overlaps(ground))
+            ground.corners().iter().all(|&(x, z)| map.has_ground(x, z))
+                && !near_streets.iter().any(|street| street.overlaps(ground))
                 && map.waters.leaves(&ground)
-                && !taken.iter().any(|other| other.overlaps(ground))
-                && buildings.iter().all(|other| !other.area.overlaps(past(building, &it.area)))
+                && !near_taken.iter().any(|other| other.overlaps(ground))
+                && !near_buildings.iter().any(|other| other.overlaps(past(building, &it.area)))
         };
-        let place = places.map(|(side, back)| beside(building, kind, side, back)).find(is_free);
+        let place = places.into_iter().find(is_free);
         if let Some(it) = place {
             taken.push(it.area);
             kept.push(it);
