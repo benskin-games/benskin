@@ -1,6 +1,6 @@
 //! The high grass on the ground that nobody uses.
 
-use super::{BESIDE_A_BANK, Groves};
+use super::Groves;
 use crate::{
     map::{Area, HALF_WIDTH, Lot, smooth},
     relief::noise,
@@ -14,6 +14,8 @@ const GRASS_BESIDE_A_STREET: (f32, f32) = (HALF_WIDTH + 3.2, HALF_WIDTH + 6.5);
 const GRASS_BESIDE_A_WALL: (f32, f32) = (0.35, 1.0);
 const GRASS_BESIDE_FREE_GROUND: (f32, f32) = (0.1, 1.2);
 const GRASS_BESIDE_THE_BORDER: (f32, f32) = (1.1, 2.0);
+/// On a bank, there is none at the first height, and all of it from the second one up.
+const GRASS_ON_A_BANK: (f32, f32) = (-0.74, -0.5);
 
 impl Groves {
     /// The same groves inside `area`, but good only to ask for the high grass: faster than
@@ -68,9 +70,7 @@ impl Groves {
         // The question about the water is slow.
         if high > 0.0 && self.waters.is_near(x, z, BEACH.1) {
             high = high.min(beside(BEACH, -self.waters.out_at_sea(x, z)));
-            if self.waters.is_near(x, z, BESIDE_A_BANK) {
-                high = 0.0;
-            }
+            high = high.min(beside(GRASS_ON_A_BANK, self.waters.bed(x, z)));
         }
         if high == 0.0 {
             return 0.0;
