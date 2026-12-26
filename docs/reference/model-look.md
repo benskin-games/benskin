@@ -107,7 +107,7 @@ few numbers. The code is in `flora.rs` and `crates/game/src/show/flora`.
 | Trees and bushes with a crown | `trees.rs`, `crown.rs` | The trunk, the clouds of twigs, their thickness and their colour |
 | Palms and plants with long leaves | `palms.rs` | The number of leaves, their length, and how they bend |
 | The material | `leafy.rs`, `leafy.wesl` | One for all plants and for the grass. It moves them in the wind |
-| What the player touches | `touch.rs`, `leafy.wesl` | Grass and leaves bend away from the front wheel or the feet, and rise again within 2.4 seconds |
+| What the player touches | `touch.rs`, `leafy.wesl` | Grass and leaves bend away from the front wheel or the feet, and rise again within about 3 seconds |
 | Whole plants from far | `portrait.rs`, `portrait.wesl` | One picture that holds each plant from six sides, and the material that turns it to the camera |
 
 Each plant grows in four steps of detail. A light level never shows the first two. `Best` and `Good` hold

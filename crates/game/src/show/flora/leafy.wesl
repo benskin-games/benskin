@@ -57,7 +57,7 @@ fn touched(at: vec3<f32>) -> vec3<f32> {
     let high = clamp(at.y - ground, 0.0, 1.8);
     let low = 1.0 - smoothstep(1.7, 2.4, at.y - ground);
     // A blade bends as a bow, mostly near its tip. A straight one breaks where only its middle is near.
-    let bends = high * clamp(high, 0.25, 1.0) * low;
+    let bends = high * clamp(1.6 * high, 0.3, 1.0) * low;
     return at + vec3(push.x, -0.72, push.y) * bends * most;
 }
 

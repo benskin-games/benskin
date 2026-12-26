@@ -14,7 +14,7 @@ use crate::{
 /// The places that the shader knows. The player went from the last one to the first one.
 pub(super) const PLACES: usize = 8;
 /// After so many seconds, a plant stands as before.
-const RISES: f32 = 2.4;
+const RISES: f32 = 3.2;
 /// From one place to the next, in seconds. All of them together last as long as a plant takes to rise.
 const EVERY: f32 = RISES / (PLACES - 2) as f32;
 /// Nobody rides this far in one frame, in metres.
