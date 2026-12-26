@@ -49,13 +49,13 @@ pub(super) struct Ring {
 }
 
 impl Ring {
-    /// One mesh of leaves and one of pictures: another one costs a phone more than the plants behind the
-    /// camera do.
-    const WHOLE: &[Self] = &[Self {
+    /// Nine squares of leaves, as on Medium. A phone leaves out those behind the camera: about 2,400
+    /// triangles fewer in a busy street, for two more draw calls.
+    const LIGHT: &[Self] = &[Self {
         steps: (0.0, f32::MAX),
         lead: Lead::SHORT,
         casters: 0,
-        cut: Cut::Slices(1),
+        cut: Cut::Squares(8.0),
         portraits: 1,
     }];
     const MEDIUM: &[Self] = &[Self {
@@ -108,7 +108,7 @@ pub(super) fn reach(level: Level) -> Reach {
             bushes: &[(10.0, SOME), (45.0, PORTRAIT)],
             grass: &[(9.0, (2, 3)), (18.0, (2, 1)), (45.0, (4, 1))],
             casts: &[],
-            rings: Ring::WHOLE,
+            rings: Ring::LIGHT,
             most: 15_500,
         },
         Level::Light => Reach {
@@ -116,7 +116,7 @@ pub(super) fn reach(level: Level) -> Reach {
             bushes: &[(14.0, SOME), (55.0, PORTRAIT)],
             grass: &[(10.0, (2, 3)), (20.0, (2, 1)), (55.0, (4, 1))],
             casts: &[],
-            rings: Ring::WHOLE,
+            rings: Ring::LIGHT,
             most: 22_500,
         },
         Level::Medium => Reach {
