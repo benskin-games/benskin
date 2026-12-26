@@ -18,12 +18,14 @@ use part::{Part, Triangle, rows};
 use inner::{DEPTH, Place, go_in, steps_in};
 
 mod dress;
+mod facade;
 mod finish;
 mod inner;
 mod soft;
 mod stuff;
 
 pub(crate) use dress::{Dress, Panes};
+pub(crate) use facade::{Picture, SIDES, Sides, Spot, textured_sides};
 
 mod lathe;
 pub(crate) use lathe::{Ring, Skin, ring};
@@ -243,14 +245,20 @@ impl Soup {
     /// and the texture coordinates are its place on the surface: `finish.wesl` reads both. Its corners
     /// leave RAM once the graphics chip has them.
     pub(crate) fn mesh(&self) -> Mesh {
-        type Corner = ([u32; 3], [u32; 3], [u32; 4], [u32; 2]);
+        self.mesh_with_faces().with_removed_attribute(Mesh::ATTRIBUTE_UV_1)
+    }
+
+    /// The same mesh, with the place of each corner on the sheet of `facades.rs`, or -1 for none.
+    pub(crate) fn mesh_with_faces(&self) -> Mesh {
+        type Corner = ([u32; 3], [u32; 3], [u32; 4], [u32; 2], [u32; 2]);
         let mut known: HashMap<Corner, u32> = HashMap::new();
-        let (mut corners, mut normals, mut colors, mut places, mut order) =
-            (Vec::new(), Vec::new(), Vec::new(), Vec::new(), Vec::new());
+        let (mut corners, mut normals, mut colors, mut places, mut faces, mut order) =
+            (Vec::new(), Vec::new(), Vec::new(), Vec::new(), Vec::new(), Vec::new());
         for triangle in &self.0 {
             let across = triangle.along.cross(triangle.cross().normalize_or_zero());
-            for ((corner, normal), light) in
-                triangle.corners.iter().zip(&triangle.normals).zip(triangle.light)
+            let face = triangle.face.unwrap_or([Vec2::NEG_ONE; 3]).map(|it| it.to_array());
+            for (((corner, normal), light), face) in
+                triangle.corners.iter().zip(&triangle.normals).zip(triangle.light).zip(face)
             {
                 let place = Vec2::new(corner.dot(across), corner.dot(triangle.along)).to_array();
                 let shade = 1.0 - DARKEST * (1.0 - light);
@@ -262,12 +270,14 @@ impl Soup {
                     normal.map(f32::to_bits),
                     color.map(f32::to_bits),
                     place.map(f32::to_bits),
+                    face.map(f32::to_bits),
                 );
                 order.push(*known.entry(key).or_insert_with(|| {
                     corners.push(corner);
                     normals.push(normal);
                     colors.push(color);
                     places.push(place);
+                    faces.push(face);
                     corners.len() as u32 - 1
                 }));
             }
@@ -278,6 +288,7 @@ impl Soup {
             .with_inserted_attribute(Mesh::ATTRIBUTE_NORMAL, normals)
             .with_inserted_attribute(Mesh::ATTRIBUTE_COLOR, colors)
             .with_inserted_attribute(PLACE, places)
+            .with_inserted_attribute(Mesh::ATTRIBUTE_UV_1, faces)
     }
 }
 

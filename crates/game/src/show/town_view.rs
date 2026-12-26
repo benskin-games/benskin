@@ -40,6 +40,7 @@ mod cloth;
 mod coarse;
 mod copies;
 mod crowns;
+mod facades;
 mod far;
 mod far_groups;
 mod files;
@@ -90,7 +91,7 @@ impl Plugin for TownViewPlugin {
             .init_resource::<Better>()
             .init_resource::<Veil>()
             .init_resource::<pictures::Pictures>()
-            .add_plugins((FinishPlugin, PatchPlugin))
+            .add_plugins((FinishPlugin, PatchPlugin, facades::add_to))
             .on_each_map(MapStage::Now, || (loading::list, veil::close))
             .add_systems(
                 Update,
