@@ -84,6 +84,10 @@ pub fn places(map: &Map, seed: u64, count: u8, half_length: f32, clear: f32) -> 
 
 /// The ground of the map where nobody waits to cross, and no animal lives.
 pub(crate) fn taken(map: &Map) -> Vec<Lot> {
+    map.taken(find_taken)
+}
+
+fn find_taken(map: &Map) -> Vec<Lot> {
     let mut taken: Vec<_> = map.buildings().into_iter().map(|building| building.area).collect();
     let posts = map.lamps().into_iter().map(|lamp| Area::around(lamp.at, (0.5, 0.5)));
     let objects = map.objects();

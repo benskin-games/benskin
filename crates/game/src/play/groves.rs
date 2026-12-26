@@ -11,7 +11,7 @@ use bevy::prelude::*;
 use crate::{
     ground::{Shape, Streamed, Town},
     on_foot::Player,
-    travel::{MapStage, OnEachMap},
+    travel::{MakesAhead, MapStage, OfAMap, OnEachMap, ThisMap},
     work::Work,
 };
 
@@ -32,6 +32,7 @@ pub struct GrovesPlugin;
 impl Plugin for GrovesPlugin {
     fn build(&self, app: &mut App) {
         app.init_resource::<Squares>()
+            .makes_ahead::<Groves>()
             .on_each_map(MapStage::Now, || prepare)
             .init_resource::<GrassNearby>()
             .add_systems(
@@ -49,7 +50,7 @@ pub(crate) enum Groves {
 }
 
 impl Groves {
-    fn of(town: &Town) -> Self {
+    fn grow(town: &Town) -> Self {
         let map = town.0.clone();
         Self::Growing(Some(Work::start(move || Grass::of(&map))))
     }
@@ -81,6 +82,12 @@ impl Groves {
     }
 }
 
+impl OfAMap for Groves {
+    fn of(town: &Town, _: &Shape) -> Self {
+        Self::Here(Box::new(Grass::of(&town.0)))
+    }
+}
+
 /// The solid trunks of one square.
 #[derive(Component)]
 pub struct Trunks;
@@ -103,14 +110,14 @@ impl GrassNearby {
 
 fn prepare(
     mut commands: Commands,
-    town: Res<Town>,
+    map: ThisMap,
     mut squares: ResMut<Squares>,
     mut nearby: ResMut<GrassNearby>,
 ) {
     // The trunks and the grass of the last map left with it.
     squares.0.clear();
     nearby.0 = None;
-    commands.insert_resource(Groves::of(&town));
+    commands.insert_resource(map.ready_part().unwrap_or_else(|| Groves::grow(&map.town)));
 }
 
 fn area_of((column, row): (i32, i32)) -> Area {
