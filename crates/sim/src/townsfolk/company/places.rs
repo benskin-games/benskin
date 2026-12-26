@@ -8,6 +8,9 @@ use crate::{
 
 /// Two who walk side by side are each this far from the middle of their way, in metres.
 const SIDE: f32 = 0.38;
+/// Someone who picks tea goes on by this much along the row, and never further than the second number
+/// from where they began, in metres. A plant is 4.2 m long.
+const ALONG_THE_ROW: (f32, f32) = (0.9, 1.9);
 
 impl Company {
     pub(super) fn goes_into_a_door(&self) -> bool {
@@ -35,6 +38,19 @@ impl Company {
             (_, Does::Sits) => chair(self.stand.0, self.stand.1, at),
             _ => self.in_the_circle(at),
         }
+    }
+
+    /// The next leaves are a step away, on the left or on the right.
+    pub(super) fn goes_along_the_row(&mut self) {
+        let (step, most) = ALONG_THE_ROW;
+        let step = if self.dice.bool() { step } else { -step };
+        let gone =
+            if (self.gone + step).abs() > most { self.gone - step } else { self.gone + step };
+        let (place, (x, z)) = self.stand;
+        let on = gone - self.gone;
+        self.stand.0 = (place.0 - z * on, place.1 + x * on);
+        self.gone = gone;
+        self.does = Does::Stands(self.kind, self.stays());
     }
 
     /// Whether two can walk side by side here and right ahead.

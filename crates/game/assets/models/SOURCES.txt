@@ -153,6 +153,8 @@ building-statue-market-mother-simple.glb 02500b1d13c04b1da02833060b00ed2121a576a
 building-statue-market-mother.glb   02500b1d13c04b1da02833060b00ed2121a576a7  CC-BY-4.0  8986f8afd68794bf1caf8cc75d7ea8a2337abf2f1ec4a0c1765eaabd3d9381e8
 building-statue-railway-simple.glb  02500b1d13c04b1da02833060b00ed2121a576a7  CC-BY-4.0  fdd081f98c51e77b03557ca3c8fae1c58560fca9b69802103b2d4f47195b9598
 building-statue-railway.glb         02500b1d13c04b1da02833060b00ed2121a576a7  CC-BY-4.0  1ba1769c3f870d4e1185e5a587af34b7aff696ccd32ebdaa4e5eef4687e1b9b5
+building-statue-runner-simple.glb   02500b1d13c04b1da02833060b00ed2121a576a7  CC-BY-4.0  1b0c5803b6829bd9e0bd96117f2aea412d73814ecf0b6635a36073c4ab298280
+building-statue-runner.glb          02500b1d13c04b1da02833060b00ed2121a576a7  CC-BY-4.0  2b5ac6cf5b617faf739b8206e4997f52d9fc0a7c388c803ff879e9417f1bc236
 building-stilt-house-2.glb        e91d5320deab5dc0e6f78f62cd21daf1ae88488b  CC-BY-4.0  8db1f961717a0765a00099c3bc4d4da9a19289029324498c7c86c1f31f9a0834
 building-stilt-house.glb          e91d5320deab5dc0e6f78f62cd21daf1ae88488b  CC-BY-4.0  cb4137d8cedc69f47a5f93cf5bf639d752024c9108a7fbdbad95f4521048a828
 building-tin-house.glb              91315c775c63570b19370fce6be5e3f692ead085  CC-BY-4.0  e8290011cbbb9fa5c4479a3a9737c6e97980d4ab193eff6474ce4b946b6bbb42

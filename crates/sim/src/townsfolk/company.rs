@@ -9,7 +9,7 @@ use super::{
     length,
     manners::{Vehicle, may_cross, passes},
     minus,
-    people::{guests, together},
+    people::{Walker, guests, together},
 };
 use crate::way_home::{End, Stroll, Ways};
 
@@ -29,6 +29,8 @@ const STAYS_ON: f32 = 3.0;
 const BUYS: (f32, f32) = (8.0, 24.0);
 const TALKS: (f32, f32) = (15.0, 60.0);
 const RESTS: (f32, f32) = (4.0, 18.0);
+/// How long someone picks tea at one place, in seconds.
+const PICKS: (f32, f32) = (5.0, 14.0);
 /// Whoever walks behind someone is this far behind, in metres.
 const BEHIND: f32 = 0.95;
 /// How often they look ahead, in seconds.
@@ -72,7 +74,7 @@ pub struct Company {
     stand: (Place, Place),
     kind: HauntKind,
     way: Option<Stroll>,
-    /// How far along the way they are, in metres.
+    /// How far along the way they are, in metres. In a field, it is how far along the row they moved.
     gone: f32,
     /// How far they walk to the right of the way, in metres.
     aside: f32,
@@ -119,8 +121,8 @@ impl Company {
         Some(company)
     }
 
-    /// People who come out of the nearest door, to go to this place. Nobody goes to a table: its
-    /// guests are there already, or not at all.
+    /// People who come out of the nearest door, to go to this place. Nobody goes to a table or into a
+    /// field: see [`HauntKind::is_apart`].
     #[must_use]
     pub fn from_a_door(
         (number, seed): (u32, u64),
@@ -129,7 +131,7 @@ impl Company {
         ways: &Ways,
         taken: &[Place],
     ) -> Option<Self> {
-        if haunt.kind == HauntKind::Table {
+        if haunt.kind.is_apart() {
             return None;
         }
         let place = stand_at(haunt, ways, taken)?;
@@ -148,6 +150,7 @@ impl Company {
             let mut dice = Rng::with_seed(seed ^ 0x4B0);
             let people = match haunt.kind {
                 HauntKind::Table => guests(&mut dice),
+                HauntKind::Field => vec![Walker::Picker],
                 _ => together(&mut dice, hour),
             };
             people.into_iter().map(someone).collect()
@@ -237,6 +240,10 @@ impl Company {
     /// They choose where they go next. This takes time, so let one company think in each step.
     /// `taken` are the places where others stand or go.
     pub fn think(&mut self, haunts: &Haunts, ways: &Ways, taken: &[Place]) {
+        if self.kind == HauntKind::Field {
+            self.goes_along_the_row();
+            return;
+        }
         let from = self.stand.0;
         let way = if self.is_going_home || self.dice.f32() < GOES_HOME {
             let doors = ways.doors_near(from, DOOR);
@@ -263,9 +270,9 @@ impl Company {
         taken: &[Place],
     ) -> Option<(Haunt, Place)> {
         let (least, most) = STROLLS;
-        let is_a_table = |number: usize| haunts.all()[number].kind == HauntKind::Table;
+        let is_apart = |number: usize| haunts.all()[number].kind.is_apart();
         let near = haunts.around(self.stand.0, least, most);
-        let near: Vec<usize> = near.filter(|it| !is_a_table(*it)).collect();
+        let near: Vec<usize> = near.filter(|it| !is_apart(*it)).collect();
         let offers: Vec<Haunt> = (0..OFFERS)
             .filter_map(|_| self.dice.choice(&near).map(|&number| haunts.all()[number]))
             .collect();
@@ -283,6 +290,7 @@ impl Company {
     fn stays(&mut self) -> f32 {
         let (least, most) = match self.kind {
             HauntKind::Counter => BUYS,
+            HauntKind::Field => PICKS,
             HauntKind::Roadside if self.members.len() > 1 => TALKS,
             HauntKind::Roadside | HauntKind::Table => RESTS,
         };
