@@ -15,13 +15,15 @@ type Point = (f32, f32);
 ///
 /// It comes in beside the road to the other towns, turns at the factories, and goes out in the west,
 /// north of the university.
-const WAY: [Point; 6] = [
+const WAY: [Point; 7] = [
     (1176.0, -1050.0),
     (800.0, -1045.0),
     (560.0, -1060.0),
     (330.0, -930.0),
     (-120.0, -900.0),
-    (-740.0, -940.0),
+    // Around the university, behind its last houses.
+    (-262.0, -1122.0),
+    (-740.0, -1120.0),
 ];
 /// The longest way from one pylon to the next.
 const LONGEST: f32 = 135.0;
