@@ -220,3 +220,28 @@ fn a_stop_marks_the_place_and_the_ridden_road_stays_at_the_next_start() {
     assert_eq!(known.visited().map(Vec2::from).collect::<Vec<_>>(), [kiosk]);
     assert!(known.ridden().len() > 0);
 }
+
+/// Only a road that the player knows shows more of the country, and what lies behind it stays a secret.
+#[test]
+fn the_large_map_shows_the_other_maps_that_the_driver_has_been_to() {
+    let store = MemoryStore::default();
+    // The gate of the first road to the forest village.
+    store.save("ridden 0 0\nmap first-road\nridden 0 850\n").unwrap();
+    let mut app = app_with_map(store);
+    // `words` leaves out the button with the same text.
+    let marks = |app: &mut App| {
+        let mut texts = app.world_mut().query::<&Text>();
+        texts.iter(app.world()).filter(|text| text.0 == "?").count()
+    };
+    let before = marks(&mut app);
+    open_map(&mut app);
+    let started = std::time::Instant::now();
+    while marks(&mut app) == before {
+        assert!(started.elapsed() < Duration::from_secs(60), "nobody draws the other map");
+        frames(&mut app, 1);
+    }
+    let mut texts = app.world_mut().query::<&Text>();
+    let names =
+        |name: &str| texts.iter(app.world()).filter(|text| text.0.starts_with(name)).count();
+    assert_eq!(["Big Wata", "Vieux Kwat"].map(names), [1, 0]);
+}

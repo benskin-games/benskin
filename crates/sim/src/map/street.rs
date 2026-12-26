@@ -218,7 +218,7 @@ impl Street {
         Lot::around(self.place(side, along, from + half.1), half, self.ahead)
     }
 
-    pub(super) fn building(
+    pub(crate) fn building(
         &self,
         kind: BuildingKind,
         side: f32,
@@ -241,8 +241,10 @@ impl Street {
     ) -> Vehicle {
         let (length, width, _) = kind.size();
         let middle = if self.main { PARKED.0 } else { PARKED.1 };
-        // A wide one stands further from a small street, off its asphalt.
-        let near = (middle - width / 2.0).max(HALF_WIDTH + 0.1);
+        // A wide one stands further from a small street, off its asphalt. A tyre of the wide trucks of the
+        // quarry would hang over the uneven edge closer to it.
+        let free = if self.life == Life::Quarry { 0.4 } else { 0.1 };
+        let near = (middle - width / 2.0).max(HALF_WIDTH + free);
         let area = self.lot(side, along, near, (length, width));
         let way = if keeps_right { side } else { -side };
         let towards = (way * self.ahead.0, way * self.ahead.1);

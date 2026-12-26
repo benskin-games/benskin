@@ -3,6 +3,7 @@
 
 mod arena;
 mod campus;
+mod quarry;
 
 use avian3d::prelude::*;
 use benskin_sim::{

@@ -30,6 +30,7 @@ use crate::{
 
 mod average;
 mod drinks;
+mod looks;
 mod moving;
 mod others;
 mod poles;
@@ -41,6 +42,8 @@ mod ways;
 
 pub use average::{average_net, average_net_in, average_net_in_a_row, play_in_a_row};
 pub use drinks::Drinks;
+use looks::Looks;
+pub use looks::{Care, Washes};
 pub use moving::Moves;
 pub use others::Manners;
 use others::{Others, Search};
@@ -72,8 +75,6 @@ const SKY_SEED: u64 = 0x5EED_0F5C_1E5A_11AD;
 const REFUSAL_SEED: u64 = 0x0DD5_EED0_FC11_E575;
 /// Keeps broken parts apart as well.
 const PARTS_SEED: u64 = 0xB0C4_E17A_5EED_0069;
-/// And the yards of strangers.
-const YARDS_SEED: u64 = 0x5AFE_C0DE_4A2D_0199;
 /// Keeps second clients apart as well.
 const PAIR_SEED: u64 = 0x2C11_E475_5EED_0198;
 /// Chance that the driver crashes on a usual ride, into any obstacle, at half of the top speed or more.
@@ -121,6 +122,8 @@ pub struct Driver {
     pub drinks: Drinks,
     /// What they do with someone who moves house.
     pub moves: Moves,
+    /// How clean the bike is, and for whom.
+    pub care: Care,
     /// What they do about a fallen pole.
     pub pole: FallenPole,
     /// The pole that closes a street in the morning.
@@ -218,11 +221,12 @@ pub fn play_under(sky: &Sky, driver: impl Into<Driver>, tariffs: &Tariffs, seed:
     let mut parking = Parking::new(driver.habit, driver.loan, seed);
     let mut others = Others::new(driver.manners, driver.respect, seed);
     let mut strangers = Rng::with_seed(seed ^ STRANGER_SEED);
-    let mut yards = Rng::with_seed(seed ^ YARDS_SEED);
+    let mut yards = Rng::with_seed(seed ^ shortcuts::YARDS_SEED);
     let mut waves = Rng::with_seed(seed ^ PAIR_SEED);
     let mut movers = moving::dice(seed);
     let mut wishes = ways::dice(seed);
     let mut poles = Rng::with_seed(seed ^ poles::POLES_SEED);
+    let mut looks = Looks::new(driver.care, seed);
     let mut elapsed = 0;
     let mut rides = 0;
     let mut bar = drinks::Bar::default();
@@ -265,6 +269,8 @@ pub fn play_under(sky: &Sky, driver: impl Into<Driver>, tariffs: &Tariffs, seed:
         let starts = elapsed;
         let pays = |wish: &Wish| wish.fare(tariffs, weather, starts);
         let (fare, exposure) = (pays(&wish), wish.exposure(tariffs));
+        let now = (ways::hour(starts, tariffs), weather);
+        let fare = looks.pays(fare, now, tariffs, (&mut wallet, &mut elapsed));
         elapsed += ride + others.stop_for_one_in_trouble(&tariffs.time);
         rides += 1;
         let drunk = bar.drunk_at(starts);
@@ -336,6 +342,7 @@ pub fn play_under(sky: &Sky, driver: impl Into<Driver>, tariffs: &Tariffs, seed:
                 pair.ride(&mut first, second);
             }
             wallet.cash += first.mood().payment(fare);
+            looks.ends(first.mood(), weather);
         }
         if let Some((pair, second)) = second {
             elapsed += pair.delay();

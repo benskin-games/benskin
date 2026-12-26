@@ -33,11 +33,10 @@ impl Look {
             // One of the two rooms in the middle: no tap and no washing in front of it.
             (BuildingKind::Rooms, 0) => &[(0.75, 2.6)],
             (BuildingKind::Rooms, _) => &[(1.21, 2.6)],
-            // Behind the galleries.
-            (BuildingKind::Faculty, _) => &[(3.92, 4.6)],
-            (BuildingKind::LectureHall, 0) => &[(-0.6, 4.2)],
-            (BuildingKind::LectureHall, _) => &[(0.0, 5.2)],
-            (BuildingKind::StudentRooms, _) => &[(-1.4, 4.2)],
+            // Under the gallery, and through the open door.
+            (BuildingKind::CustomsHouse, _) => &[(-1.5, 6.0)],
+            // Between the tables, and beside the counter.
+            (BuildingKind::DockerBar, _) => &[(1.05, 4.2)],
             (BuildingKind::MinistryTower, _) => &[(0.0, 5.0)],
             // The first one has high stairs, and nobody climbs them.
             (BuildingKind::MinistrySlab, 1..) => &[(0.0, 7.8)],
@@ -48,9 +47,17 @@ impl Look {
             (BuildingKind::EarthHouse, _) => &[(0.78, 2.5)],
             // Under the arches.
             (BuildingKind::TradingHouse, _) => &[(0.0, 3.8)],
+            // Under the canopy, and through the wide doors that stand open.
+            (BuildingKind::Hospital, _) => &[(0.0, 9.0)],
+            (BuildingKind::Emergency, _) => &[(-0.55, 10.0)],
             (BuildingKind::HillHouse, _) => hill::door(edition),
             // Through the open gate, past the heap of scrap, into the hut at the back.
             (BuildingKind::Scrapyard, _) => &[(-0.9, 4.7), (-3.3, 5.3), (-3.3, 6.8)],
+            // Behind the galleries.
+            (BuildingKind::Faculty, _) => &[(3.92, 4.6)],
+            (BuildingKind::LectureHall, 0) => &[(-0.6, 4.2)],
+            (BuildingKind::LectureHall, _) => &[(0.0, 5.2)],
+            (BuildingKind::StudentRooms, _) => &[(-1.4, 4.2)],
             // Through the doors below the glass.
             (BuildingKind::Cathedral, _) => &[(2.6, 9.0)],
             // Through the porch.
@@ -97,6 +104,49 @@ impl Look {
                 | BuildingKind::Floodlight
                 | BuildingKind::Goal
                 | BuildingKind::MarketShed
+                | BuildingKind::QuarryFace
+                | BuildingKind::QuarryCorner
+                | BuildingKind::StoneCrusher
+                | BuildingKind::StoneScreen
+                | BuildingKind::Conveyor
+                | BuildingKind::Weighbridge
+                | BuildingKind::StoneBreakers
+                | BuildingKind::GravelHeap
+                | BuildingKind::SandHeap
+                | BuildingKind::Boulders
+                | BuildingKind::Digger
+                | BuildingKind::WheelLoader
+                | BuildingKind::Ward
+                | BuildingKind::Walkway
+                | BuildingKind::HospitalGate
+                | BuildingKind::Pharmacy
+                | BuildingKind::Lycee
+                | BuildingKind::Classrooms
+                | BuildingKind::LyceeGate
+                | BuildingKind::FlagMast
+                | BuildingKind::SchoolBell
+                | BuildingKind::Stretcher
+                | BuildingKind::WreckCar
+                | BuildingKind::WreckHatchback
+                | BuildingKind::WreckMinibus
+                | BuildingKind::WreckStack
+                | BuildingKind::EngineRow
+                | BuildingKind::PanelRack
+                | BuildingKind::ScrapHeap
+                | BuildingKind::ScrapFence
+                | BuildingKind::ScrapGate
+                | BuildingKind::PartsShop
+                | BuildingKind::MechanicShed
+                | BuildingKind::QuayCrane
+                | BuildingKind::YardCrane
+                | BuildingKind::Containers
+                | BuildingKind::OpenContainer
+                | BuildingKind::Logs
+                | BuildingKind::PortGate
+                | BuildingKind::PortGoods
+                | BuildingKind::PortTruck
+                | BuildingKind::ContainerLifter
+                | BuildingKind::Forklift
                 | BuildingKind::RiderMonument
                 | BuildingKind::DrumMonument
                 | BuildingKind::ZebuStatue

@@ -7,7 +7,7 @@ use avian3d::prelude::Collider;
 use benskin_sim::map::BuildingKind;
 use bevy::prelude::*;
 
-use super::{FOOT, arena, campus};
+use super::{FOOT, arena, campus, quarry};
 use crate::parts::{WORKSHOP_BEHIND, WORKSHOP_SIZE};
 
 mod plans;
@@ -69,6 +69,15 @@ pub(crate) fn of(kind: BuildingKind, variant: u8, height: f32) -> Vec<Solid> {
             parts.extend(plans::OLD_BIKES.map(|(from, to)| old_bike(from.into(), to.into())));
             parts
         }
+        BuildingKind::LyceeGate => {
+            let leaf = open_leaf(Vec2::new(-2.68, -1.0), 2.6, 1.25);
+            let gate = plans::of(kind, variant).map(|plan| built(plan, height));
+            gate.into_iter().flatten().chain([leaf]).collect()
+        }
+        BuildingKind::Hospital => {
+            let house = plans::of(kind, variant).map(|plan| built(plan, height));
+            house.into_iter().flatten().chain(plans::RAMPS.into_iter().filter_map(ramp)).collect()
+        }
         BuildingKind::RoundChurch => {
             let floor = round_floor(Vec2::new(1.87, -0.85), 11.1, 23, 0.59);
             built(&plans::ROUND_CHURCH, height).into_iter().chain(floor).collect()
@@ -85,7 +94,7 @@ pub(crate) fn of(kind: BuildingKind, variant: u8, height: f32) -> Vec<Solid> {
                 let (x, z) = (width / 2.0, depth / 2.0);
                 vec![block([-x, x, -z, z, height])]
             },
-            |plan| built(plan, height),
+            |plan| built(plan, height).into_iter().chain(quarry::slopes(kind)).collect(),
         ),
     }
 }
@@ -131,6 +140,15 @@ fn floor([left, right, back, front, top]: Block) -> Option<Solid> {
     slab(&corners.map(|it| (it - aside(it), it + aside(it))), 0.0, top)
 }
 
+/// A ramp that goes down towards the front, from its top at the back.
+fn ramp([left, right, back, front, top]: Block) -> Option<Solid> {
+    let sides = [left, right].into_iter().flat_map(|x| {
+        [(back, top), (back, -FOOT), (front, 0.0), (front, -FOOT)].map(|(z, y)| Vec3::new(x, y, z))
+    });
+    let hull = Collider::convex_hull(&sides.collect::<Vec<_>>())?;
+    Some((Vec3::ZERO, Quat::IDENTITY, hull))
+}
+
 /// A flat top over these corners, with sides that go down to the second ones at this height, and from
 /// there straight into the earth.
 fn slab(corners: &[(Vec2, Vec2)], low: f32, top: f32) -> Option<Solid> {
@@ -161,6 +179,15 @@ fn old_bike(from: Vec2, to: Vec2) -> Solid {
     let (middle, along) = (from.midpoint(to), to - from);
     let shape = Collider::cuboid(along.length(), HIGH, THICK);
     (middle.extend(HIGH / 2.0).xzy(), Quat::from_rotation_y((-along.y).atan2(along.x)), shape)
+}
+
+/// A leaf of a gate that is open by this angle, as wide as this, from its hinge towards the front.
+fn open_leaf(hinge: Vec2, width: f32, angle: f32) -> Solid {
+    const THICK: f32 = 0.1;
+    const HIGH: f32 = 2.5;
+    let turn = Quat::from_rotation_y(-angle);
+    let middle = hinge.extend((HIGH - FOOT) / 2.0).xzy() + turn * Vec3::X * width / 2.0;
+    (middle, turn, Collider::cuboid(width, HIGH + FOOT, THICK))
 }
 
 /// The half-round hall, and the way under its arches: between its wall and its pillars.

@@ -81,11 +81,11 @@ fn places() -> Vec<Place> {
         (Plantation, (-430.0, 362.0)),
         (CattleMarket, (-300.0, 372.0)),
         (FishingVillage, (540.0, 668.0)),
-        (Hospital, (968.0, -170.0)),
+        (Hospital, (995.6, -250.4)),
         (MosqueQuarter, (861.9, 153.4)),
         (Port, (1000.0, 650.0)),
-        (Quarry, (1072.0, -400.0)),
-        (Scrapyards, (848.0, -780.0)),
+        (Quarry, (1002.0, -1001.9)),
+        (Scrapyards, (897.5, -876.0)),
         (Toll, TOLL),
     ];
     places.map(|(kind, at)| Place { kind, at }).to_vec()

@@ -48,13 +48,13 @@ fn light_and_shade_show_a_pothole() {
 }
 
 #[test]
-fn level_ground_shows_its_colours_as_approved() {
+fn level_ground_gets_the_light_that_the_film_expects() {
     let mut app = dressed_street();
     let level = brightness(&mut app, Vec3::Y);
     assert!((level - 1.0).abs() < 0.05, "level ground is {level} as bright");
     let world = app.world_mut();
     let mut cameras = world.query::<&Tonemapping>();
-    assert_eq!(*cameras.single(world).unwrap(), Tonemapping::None);
+    assert_eq!(*cameras.single(world).unwrap(), Tonemapping::AcesFitted);
 }
 
 /// Black ground would hide what lies on it.

@@ -25,6 +25,11 @@ const USUAL_RIDE: f32 = 80.0;
 /// The first and the last hour of a day.
 const HOURS: (f32, f32) = (7.0, 22.0);
 
+/// The hour at this second of the day.
+pub(super) fn hour(second: u32, tariffs: &Tariffs) -> f32 {
+    HOURS.0 + (HOURS.1 - HOURS.0) * second as f32 / tariffs.time.day as f32
+}
+
 /// One client of a simulated day.
 #[derive(Debug, Clone, Copy, PartialEq)]
 pub(super) struct Wish {
@@ -46,11 +51,10 @@ impl Wish {
 
     /// What they pay when they get on at this second of the day.
     pub(super) fn fare(&self, tariffs: &Tariffs, weather: Weather, second: u32) -> Fare {
-        let share = second as f32 / tariffs.time.day as f32;
         let now = Conditions {
             weather,
-            is_dark: share > NIGHTFALL,
-            hour: HOURS.0 + (HOURS.1 - HOURS.0) * share,
+            is_dark: second as f32 > NIGHTFALL * tariffs.time.day as f32,
+            hour: hour(second, tariffs),
             hurry: self.hurry,
             gives_in: self.gives_in,
         };

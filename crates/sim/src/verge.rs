@@ -7,6 +7,7 @@ use crate::{
     map::{Area, BuildingKind, Life, Lot, Map, Street, smooth},
     region::RegionKind,
     relief::noise,
+    scrapyards,
     water::Waters,
 };
 
@@ -49,8 +50,8 @@ const THICKENS_OVER: f32 = 0.45;
 /// How often grass grows beside a street, from 0 to 1.
 fn wildness(life: Life) -> f32 {
     match life {
-        Life::Trade | Life::Station => 0.15,
-        Life::Axis | Life::Avenue | Life::OldHomes => 0.3,
+        Life::Trade | Life::Station | Life::Port => 0.15,
+        Life::Axis | Life::Avenue | Life::OldHomes | Life::Quarry => 0.3,
         Life::Students => 0.4,
         Life::Hamlet => 0.5,
         Life::Estate | Life::Ministries => 0.55,
@@ -88,7 +89,13 @@ impl Verge {
             seed: map.seed,
             wild: if map.region.kind() == RegionKind::Village { FOREST } else { YARDS },
             streets: map.streets.clone(),
-            built: map.buildings().into_iter().map(|it| (it.area, swept(it.kind))).collect(),
+            // Wheels and scrap keep the whole ground of a scrapyard bare.
+            built: map
+                .buildings()
+                .into_iter()
+                .map(|it| (it.area, swept(it.kind)))
+                .chain(scrapyards::yards(&map.places).iter().map(|it| (it.ground(), SWEPT)))
+                .collect(),
             visited: map.counters().collect(),
             waters: map.waters.clone(),
             arena: Arena::of(&map.places),

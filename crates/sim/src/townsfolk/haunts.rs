@@ -137,8 +137,8 @@ fn crowd(life: Life) -> f32 {
         Life::Avenue | Life::OldHomes | Life::Ministries | Life::Students => 0.7,
         Life::Homes | Life::Campus => 0.6,
         Life::Lowland => 0.4,
-        Life::NewHomes | Life::Estate | Life::Hamlet => 0.35,
-        Life::Quiet => 0.15,
+        Life::NewHomes | Life::Estate | Life::Hamlet | Life::Port => 0.35,
+        Life::Quiet | Life::Quarry => 0.15,
         Life::OpenRoad => 0.04,
         Life::Forest => 0.0,
     }

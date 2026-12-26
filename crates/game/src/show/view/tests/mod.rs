@@ -121,11 +121,11 @@ const PLACES: [(f32, f32); 43] = [
     (-87.0, -650.0),
     (0.0, 672.0),
     // The quarters in the east: the hospital, the mosque, the port, the quarry, the scrapyards.
-    (940.0, -280.0),
-    (940.0, 40.0),
-    (860.0, 440.0),
-    (1010.0, -560.0),
-    (890.0, -900.0),
+    (995.6, -250.4),
+    (861.9, 153.4),
+    (1000.0, 650.0),
+    (1002.0, -1001.9),
+    (897.5, -876.0),
 ];
 
 /// Puts the bike there, and waits until the ground around it shows itself.

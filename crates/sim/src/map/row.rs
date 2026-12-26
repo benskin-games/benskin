@@ -20,24 +20,6 @@ const PAST_THE_END: f32 = 6.5;
 /// in there: any more would catch a bike, unless it is a whole [`PASSAGE`].
 pub(super) const AGAINST: (f32, f32) = (0.3, 0.6);
 
-impl BuildingKind {
-    /// What stands in front of it, on its own ground.
-    pub(super) fn front(self) -> Option<Self> {
-        match self {
-            Self::Bar => Some(Self::Terrace),
-            Self::Shop => Some(Self::Display),
-            Self::LectureHall => Some(Self::NoticeBoard),
-            _ => None,
-        }
-    }
-
-    /// How far along the front it stands from the middle, in metres. People walk between tables and
-    /// goods, but a board would close the door.
-    pub(super) fn beside_the_door(self) -> f32 {
-        if self == Self::NoticeBoard { 9.0 } else { 0.0 }
-    }
-}
-
 impl Map {
     /// The buildings along these streets, side by side.
     pub(super) fn build(
@@ -123,7 +105,10 @@ impl Map {
             if has_goods {
                 let from = goods_beside(street) - GOODS_SIZE.1 / 2.0;
                 let goods = street.building(BuildingKind::Goods, side, middle, from, variant);
-                if self.is_open(&goods.area, crossings)
+                // Past the end of its street, a heap would lie across the edge of the next road.
+                let ends_before = middle + GOODS_SIZE.0 / 2.0 <= street.length();
+                if ends_before
+                    && self.is_open(&goods.area, crossings)
                     && buildings.iter().all(|it| !it.area.overlaps(goods.area.grown(1.5)))
                 {
                     buildings.push(goods);
