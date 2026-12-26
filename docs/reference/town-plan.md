@@ -102,7 +102,7 @@ larger one. So each town is a map of its own. The road to the others leaves at t
 | Mountain town, Nkongsamba | `mountain_town.rs` | Cooler and greener, below a mountain, with a railway station | 1 km wide |
 | Second road | `second_road.rs` | High grassland, fog in the morning | 4 km of bends |
 | Market town, Mbouda | `market_town.rs` | A large weekly market, with cattle | 1 km wide |
-| Forest village | None yet | Groups of houses a short walk apart, in thick forest. Its paths are 1 m wide at most, with grass on both sides, so only bikes and people get through | Its own road leaves the first road |
+| Forest village | `forest_village.rs` | [Groups of houses in the forest](forest-village.md), joined by paths of one metre | 1,940 m by 1,960 m, larger than the town |
 
 The two roads and the two towns are there with the least that a rider needs to go through them. Only the builder of a
 map edits its file.
