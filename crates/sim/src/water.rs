@@ -9,6 +9,7 @@ mod bridge;
 mod cells;
 pub(crate) mod course;
 mod flood;
+mod joined;
 mod murmur;
 mod quay;
 mod stream;
@@ -32,6 +33,8 @@ const FOOT_OF_THE_BANK: (f32, f32) = (0.4, -0.3);
 /// The bed is level up to this share of half the width of a deep river, and of one that a bike can
 /// ride through: it must climb out again.
 const LEVEL_BED: (f32, f32) = (0.45, 0.1);
+/// The bed of a lake climbs over so many metres before its bank, and is level everywhere else.
+const LAKE_CLIMBS: f32 = 18.0;
 /// Beside its banks, a deep river is only this deep, in metres: mud that one sees through the water.
 const SHELF: f32 = 0.22;
 /// Heights of the beach and of the ground under the sea, by how far out they are from the line where
@@ -44,6 +47,8 @@ const NARROW: (f32, f32) = (16.0, 34.0);
 const SPRING: f32 = 24.0;
 /// How far in front of a building or a tree the bank starts.
 const KEEPS_AWAY: f32 = 1.5;
+/// A river is a lake where it is at least this wide with its banks, in metres.
+const LAKE: f32 = 60.0;
 
 /// One river, from where it enters the map to its mouth.
 #[derive(Debug, Clone, PartialEq)]
@@ -67,12 +72,22 @@ impl River {
     /// The same with this half width, depth and bank, and a mouth: at its end, half of it is as wide
     /// as the first number of `mouth`. It starts to widen so many metres before, as the second says.
     #[must_use]
-    pub fn with_mouth(
-        points: &[Point],
-        (half_width, depth, bank): (f32, f32, f32),
-        mouth: (f32, f32),
-    ) -> Self {
+    pub fn with_mouth(points: &[Point], is: (f32, f32, f32), mouth: (f32, f32)) -> Self {
         let line = course::with_more_points(&course::bent(points));
+        let wide = wild::widths(&line, is.0, mouth);
+        Self::on(line, wide, is)
+    }
+
+    /// The same along a line that needs no more bends, with half its width at each of these points.
+    pub(crate) fn along(
+        points: impl IntoIterator<Item = (Point, f32)>,
+        is: (f32, f32, f32),
+    ) -> Self {
+        let (line, wide) = points.into_iter().unzip();
+        Self::on(line, wide, is)
+    }
+
+    fn on(line: Vec<Point>, wide: Vec<f32>, (half_width, depth, bank): (f32, f32, f32)) -> Self {
         let (foot, foot_height) = FOOT_OF_THE_BANK;
         let is_shallow = depth <= WADED;
         let level_bed = if is_shallow { LEVEL_BED.1 } else { LEVEL_BED.0 };
@@ -81,12 +96,11 @@ impl River {
             side.insert(1, LEVEL - SHELF);
         }
         let heights = side.iter().rev().chain(&side).copied().collect();
-        let wide = wild::widths(&line, half_width, mouth);
         let aways = line.iter().zip(wide).map(|(&at, half_width)| {
             let [left, right] = [0, 1].map(|side| {
                 let edge = wild::Edge::at(side, at, (half_width, bank), is_shallow);
                 let mut away = vec![
-                    level_bed * edge.water,
+                    (level_bed * edge.water).max(edge.water - LAKE_CLIMBS),
                     edge.water,
                     edge.water + foot * edge.bank,
                     edge.water + edge.bank,
@@ -309,6 +323,12 @@ impl Waters {
     #[must_use]
     pub fn is_beside_a_river(&self, x: f32, z: f32, metres: f32) -> bool {
         self.rivers.iter().any(|river| river.course.distance(x, z) < metres)
+    }
+
+    /// Whether a lake is less than this many metres away: a river that is very wide there.
+    #[must_use]
+    pub fn is_beside_a_lake(&self, x: f32, z: f32, metres: f32) -> bool {
+        self.rivers.iter().any(|river| river.course.is_near_wide(x, z, metres, LAKE))
     }
 
     /// Whether this lot stays on level ground, off every bank, beach and bridge. A crane whose middle

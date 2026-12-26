@@ -56,7 +56,7 @@ impl Waters {
         let mut pieces: Vec<Vec<Corner>> =
             parts.into_iter().map(|part| part.into_iter().map(corner).collect()).collect();
         for course in self.courses() {
-            let bed = course.level_bed(corners);
+            let bed = course.level_bed(square, corners);
             let near = if bed.is_some() { Vec::new() } else { course.within(square) };
             if near.is_empty() {
                 let (x, z) = square.middle();

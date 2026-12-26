@@ -90,7 +90,7 @@ pub(super) struct Shores(Option<Result<Collider>>);
 
 impl OfAMap for Shores {
     fn of(town: &Town, shape: &Shape) -> Self {
-        let waters = &town.0.waters;
+        let waters = &town.0.shown().waters;
         let cells: Vec<Cell> =
             waters.squares().iter().flat_map(|square| shape.0.cells(waters, square)).collect();
         Self((!cells.is_empty()).then(|| {
@@ -102,7 +102,7 @@ impl OfAMap for Shores {
 }
 
 pub(super) fn spawn(mut commands: Commands, map: ThisMap, shape: Res<Shape>) -> Result {
-    let waters = &map.town.0.waters;
+    let waters = &map.town.0.shown().waters;
     if let Shores(Some(solid)) = map.part() {
         commands.spawn((
             Name::new("Banks"),

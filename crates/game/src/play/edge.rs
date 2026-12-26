@@ -98,7 +98,7 @@ fn spawn(mut commands: Commands, (town, shape): (Res<Town>, Res<Shape>)) {
         return;
     }
     for (from, to) in town.0.shown().outline() {
-        for (from, to, is_open) in parts(&town.0.waters, from.into(), to.into()) {
+        for (from, to, is_open) in parts(&town.0.shown().waters, from.into(), to.into()) {
             let place = side(from, to, if is_open { DEEP } else { FOOT });
             let mut bank = commands.spawn((
                 Name::new("Bank"),
