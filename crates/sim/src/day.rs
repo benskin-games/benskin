@@ -31,6 +31,7 @@ use crate::{
 };
 
 mod average;
+mod moving;
 mod others;
 mod poles;
 mod rider;
@@ -39,6 +40,7 @@ mod shortcuts;
 mod strangers;
 
 pub use average::{average_net, average_net_in, average_net_in_a_row, play_in_a_row};
+pub use moving::Moves;
 pub use others::Manners;
 use others::{Others, Search};
 pub use poles::FallenPole;
@@ -113,36 +115,12 @@ pub struct Driver {
     pub owners: [Temper; shortcuts::OWNERS],
     /// Whether they take a second client along.
     pub second: SecondClient,
+    /// What they do with someone who moves house.
+    pub moves: Moves,
     /// What they do about a fallen pole.
     pub pole: FallenPole,
     /// The pole that closes a street in the morning.
     pub closed: Option<Down>,
-}
-
-impl From<Rider> for Driver {
-    /// A bare bike, no money, and no purchase.
-    fn from(rider: Rider) -> Self {
-        Self {
-            rider,
-            kit: Kit::default(),
-            wallet: Wallet::default(),
-            buys: None,
-            broken: Broken::default(),
-            repairs_at_once: false,
-            habit: Habit::default(),
-            sleeps: None,
-            loan: Loan::default(),
-            forgets_the_light: false,
-            manners: Manners::default(),
-            respect: Respect::default(),
-            trust: Trust::ReadsClues,
-            shortcuts: Shortcuts::Never,
-            owners: Default::default(),
-            second: SecondClient::Never,
-            pole: FallenPole::GoesAround,
-            closed: None,
-        }
-    }
 }
 
 /// How a day ended.
@@ -238,6 +216,7 @@ pub fn play_under(sky: &Sky, driver: impl Into<Driver>, tariffs: &Tariffs, seed:
     let mut strangers = Rng::with_seed(seed ^ STRANGER_SEED);
     let mut yards = Rng::with_seed(seed ^ YARDS_SEED);
     let mut waves = Rng::with_seed(seed ^ PAIR_SEED);
+    let mut movers = moving::dice(seed);
     let mut poles = Rng::with_seed(seed ^ poles::POLES_SEED);
     let mut elapsed = 0;
     let mut rides = 0;
@@ -253,6 +232,12 @@ pub fn play_under(sky: &Sky, driver: impl Into<Driver>, tariffs: &Tariffs, seed:
         }
         if refuses(weather, sky.rainfall(elapsed), sheltered, refusals.f32()) {
             elapsed += tariffs.time.refusal;
+            continue;
+        }
+        if let Some(moved) = driver.moves.next(&mut movers, tariffs) {
+            wallet.cash += moved.earned;
+            elapsed += moved.seconds + ride / 2;
+            rides += 1;
             continue;
         }
         let stranger = Meeting::rolled(&mut strangers);
