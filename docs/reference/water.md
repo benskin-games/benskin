@@ -102,21 +102,45 @@ bothers no client. Puddles dirty most, then soaked earth, and wet asphalt least.
 more. Feet that walk through water get dirty too.
 
 The mud has the colour of [the earth](soils.md) that lies there. It is dark while the street is wet,
-and gets as light as dust when it dries. It goes away in two ways, both free:
+and gets as light as dust when it dries. The savings keep the mud of the
+bike, and the shoes of the driver start with as much. It goes away in two ways:
 
-- a few metres through a brook or along the edge of the sea rinse it off;
-- the bike and all shoes are clean again in the morning.
+- a few metres through a brook or along the edge of the sea rinse it off for free;
+- someone beside the road washes it off for money.
+
+Nobody washes the bike overnight.
 
 A client keeps the mud on the shoes when they get off, and gets more of it on foot. The bikes and shoes of the other riders stay
 clean.
 
+### Pay for a wash
+
+A man with a drum of water, a bucket and a sponge stands beside the road, beside a shop, a bar or a house. Two
+of them are 300 m from each other or more, and each town has at least one. A drop of water shows them
+on the map.
+
+A driver with a dirty bike or dirty shoes stops within 9 m of the drum, on the bike at rest or on foot. A
+button shows the price. The key R does the same, but it mends a small part of the bike and puts up a
+fallen pole first. The man walks to the bike and washes it for 8 seconds. The bike, the shoes of
+the driver and those of the clients on the seat get clean little by little. The clients wait
+meanwhile. Who rides off keeps the rest of the mud, and gets no money back. Who leaves the game
+during a wash finds the bike clean at the next start.
+
+The price is `bike` under `[wash]` in `data/tariffs.toml`, and the time is `wash` under `[time]`. The simulated days
+have no wash, because mud changes no ride.
+
 | File | What it does |
 |---|---|
-| `crates/sim/src/dirt.rs` | The rule and its numbers, which are guesses |
+| `crates/sim/src/wash.rs` | Where they stand, and what they ask for |
+| `crates/game/src/play/washing.rs` | Who can pay, and how the mud goes |
+| `crates/game/src/show/street_people/washer.rs` | The man and his bucket |
+| `crates/game/src/show/wash_button.rs` | The button with the price, and the drop of water |
+| `crates/sim/src/dirt.rs` | The rule of the mud and its numbers, which are guesses |
 | `crates/game/src/play/soiled.rs` | Who gets dirty, and where |
 | `crates/game/src/show/mud_view.rs` and `muddy.wesl` | The look. It adds no draw call |
 
 `just demo bike muddy` shows a muddy bike, and `just demo weather rain --speed 40` how it gets muddy.
+`just demo bike washed` pays a man beside the road who washes it, and `just demo place washer` starts beside him.
 
 ## How it is drawn
 

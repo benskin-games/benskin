@@ -3,6 +3,10 @@
 //!
 //! The hour is there so that a new start does not skip the evening and the fee of the owner.
 
+mod mud;
+mod names;
+mod place;
+
 use std::sync::Arc;
 
 use benskin_sim::{
@@ -17,6 +21,8 @@ use benskin_sim::{
 };
 use bevy::prelude::*;
 
+pub(crate) use self::names::{item_name, part_name};
+use self::{mud::Mud, place::place};
 use crate::{
     bike::{self, Bike, Fitted},
     client::{self, Client},
@@ -29,19 +35,19 @@ use crate::{
     rides,
     runaway::Prices,
     seeds::{ReadSeeds, Seeds},
+    soiled::{DriverShoes, Soiled},
     theft::{
         Lent, StolenBike,
         night::{Place, Slept},
     },
     tired::WokeUp,
     travel::{self, GoThere},
+    washing::Washing,
     weather::{self, Day, DaysBefore, FirstHour},
 };
 
 /// No honest player owns or owes more, in FCFA. A damaged text cannot give more either.
 const MOST_MONEY: i64 = 1_000_000_000;
-/// No place is farther from the middle of the map, in centimetres.
-const FARTHEST: u32 = 1_000_000;
 
 /// What the store holds.
 #[derive(Resource, Debug, Clone, Copy, Default, PartialEq, Eq)]
@@ -49,6 +55,8 @@ pub(crate) struct Savings {
     wallet: Wallet,
     kit: Kit,
     broken: Broken,
+    /// On the bike. The shoes of the driver get as much.
+    mud: Mud,
     /// Whether the bike is the old one of the owner.
     loan: Loan,
     /// How many days ended before this one.
@@ -63,29 +71,6 @@ pub(crate) struct Savings {
     slept: Option<Place>,
     /// How drunk the driver is, in hundredths of a beer.
     drunk: u32,
-}
-
-pub(crate) fn item_name(item: Item) -> &'static str {
-    match item {
-        Item::Umbrella => "umbrella",
-        Item::Padlock => "padlock",
-        Item::Finish => "finish",
-    }
-}
-
-pub(crate) fn part_name(part: Part) -> &'static str {
-    match part {
-        Part::Headlamp => "headlamp",
-        Part::Wheel => "wheel",
-        Part::Mudguard => "mudguard",
-        Part::Seat => "seat",
-        Part::Mirror => "mirror",
-        Part::Engine => "engine",
-        Part::Chain => "chain",
-        Part::Brakes => "brakes",
-        Part::Shocks => "shocks",
-        Part::TailLamp => "tail_lamp",
-    }
 }
 
 impl Savings {
@@ -103,6 +88,7 @@ impl Savings {
         for part in self.broken.parts() {
             text += &format!("broken {}\n", part_name(part));
         }
+        text += &self.mud.to_text();
         if let Loan::OldBike { waits } = self.loan {
             text += "lent bike\n";
             for item in Item::ALL.into_iter().filter(|&item| waits.has(item)) {
@@ -141,6 +127,7 @@ impl Savings {
                 "second" => saved.second = value.parse().unwrap_or_default(),
                 "map" => saved.region = Region::from_key(value).unwrap_or_default(),
                 "has" => saved.kit = item(value).map_or(saved.kit, |item| saved.kit.with(item)),
+                "mud" => saved.mud = Mud::from_text(value),
                 "tired" => saved.tired = Fatigue::of_minutes(value.parse().unwrap_or_default()),
                 "slept" => saved.slept = place(value),
                 "drunk" => saved.drunk = value.parse().unwrap_or_default(),
@@ -186,16 +173,6 @@ impl Savings {
     }
 }
 
-/// A place on the ground, or nothing for one that no map has. Without a map it is in the large town.
-fn place(text: &str) -> Option<Place> {
-    let mut words = text.split(' ');
-    let mut number = || words.next()?.parse::<i32>().ok();
-    let (x, z, turn) = (number()?, number()?, number()?);
-    let region = words.next().map_or(Some(Region::default()), Region::from_key)?;
-    let is_near = |centimetres: i32| centimetres.unsigned_abs() < FARTHEST;
-    (is_near(x) && is_near(z)).then_some(Place { x, z, turn: turn % 360, region })
-}
-
 #[derive(Resource)]
 struct Store(Arc<dyn TextStore>);
 
@@ -221,6 +198,7 @@ impl Plugin for SavingsPlugin {
             .init_resource::<HowDrunk>()
             .insert_resource(Purse::with(saved.wallet))
             .insert_resource(DaysBefore(saved.days))
+            .init_resource::<DriverShoes>()
             .insert_resource(WokeUp(saved.tired))
             .insert_resource(Store(Arc::clone(&self.store)))
             // The day and the bike are there by then.
@@ -270,12 +248,15 @@ fn bring_back(
     (prices, seeds): (Res<Prices>, Res<Seeds>),
     asked_hour: Option<Res<FirstHour>>,
     (mut day, mut drunk): (ResMut<Day>, ResMut<HowDrunk>),
-    bike: Single<(&mut Fitted, &mut Damage, &mut Lent), With<Bike>>,
+    bike: Single<(&mut Fitted, &mut Damage, &mut Lent, &mut Soiled), With<Bike>>,
+    mut shoes: ResMut<DriverShoes>,
 ) {
-    let (mut fitted, mut damage, mut lent) = bike.into_inner();
+    let (mut fitted, mut damage, mut lent, mut soiled) = bike.into_inner();
     fitted.0 = saved.kit;
     damage.0 = saved.broken;
     lent.0 = saved.loan;
+    soiled.0 = saved.mud.dirt();
+    shoes.0 = soiled.0;
     drunk.0 = Drunk::after(saved.drunk as f32 / 100.0);
     if asked_hour.is_none() {
         *day = weather::morning_after(saved.days, &seeds, &prices.0);
@@ -322,20 +303,22 @@ type Who<'w> = (Res<'w, Town>, Res<'w, HowDrunk>, Res<'w, WokeUp>);
 /// which bike the player has.
 fn save(
     ((purse, days, day), (town, drunk, woke_up)): (When, Who),
-    bike: Single<(&Fitted, &Damage, &Lent), With<Bike>>,
+    bike: Single<(&Fitted, &Damage, &Lent, &Soiled), With<Bike>>,
     stolen: Query<&StolenBike>,
-    slept: Option<Res<Slept>>,
+    (slept, washing): (Option<Res<Slept>>, Res<Washing>),
     store: Res<Store>,
     mut known: ResMut<Savings>,
 ) {
     if stolen.iter().any(StolenBike::is_chased) {
         return;
     }
-    let (fitted, damage, lent) = *bike;
+    let (fitted, damage, lent, soiled) = *bike;
     let now = Savings {
         wallet: purse.wallet(),
         kit: fitted.0,
         broken: damage.0,
+        // The wash is paid: who leaves the game before its end finds the bike clean.
+        mud: if washing.is_on() { Mud::default() } else { Mud::of(&soiled.0) },
         loan: lent.0,
         days: days.0,
         second: day.second(),
@@ -363,6 +346,7 @@ mod tests {
             wallet: Wallet { cash: 8_250, mobile: -1_200 },
             kit: Kit::default().with(Item::Umbrella).with(Item::Finish),
             broken: Broken::default().with(Part::Seat).with(Part::Mirror),
+            mud: Mud::from_text("3 0 0 1 0 0 0 0"),
             loan: Loan::None,
             days: 12,
             second: 940,

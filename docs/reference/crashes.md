@@ -153,7 +153,7 @@ Each map has its own part of that text. The nights pass on every map, also where
 | `play/fallen_poles/memory.rs` | Keeps the poles between two starts |
 | `play/fallen_poles/elsewhere.rs` | Keeps the poles of the other maps |
 | `show/poles_view.rs` | Shows the torn cables |
-| `show/poles_view/button.rs` | Shows the button with the price |
+| `show/poles_view/button.rs`, `show/pay_button.rs` | Show the button with the price |
 | `wares.rs` | Says how heavy each part of a stall is |
 | `show/tumble.rs` | Bends the bones of whoever falls |
 | `show/view/jolt.rs` | Shakes the camera |

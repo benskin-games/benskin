@@ -110,7 +110,7 @@ beyond 40 metres. Nearer, light copies with about half the triangles show everyo
 the cart. The officers and the bandit are models from 50 metres, before they ask the player to stop.
 The other levels always draw the whole models.
 
-Sellers, grill cooks, night guards, a bike owner and the mechanic work beside the street. Each level
+Sellers, grill cooks, night guards, a bike owner, the mechanic and those who wash bikes work beside the street. Each level
 shows only the nearest of them:
 
 | Level | People at work at once | Up to |
