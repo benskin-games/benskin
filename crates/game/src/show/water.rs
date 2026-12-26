@@ -14,7 +14,7 @@ use bevy::{
 use crate::{
     bike::Motorbike,
     mirror::{Eye, Mirror, MirrorPlugin},
-    open_water::{Flows, OpenWater, OpenWaterPlugin, Rivers},
+    open_water::{OpenWater, OpenWaterPlugin, Rivers},
     quality::QualityChoice,
     shore::{Land, Shores},
     sky::{self, Air},
@@ -249,8 +249,9 @@ fn show(
     {
         pool.extension = next.clone();
     }
-    let flows = Flows::from(next.clone());
-    if open.get(&rivers.0).is_some_and(|water| water.extension != flows)
+    let flows = open.get(&rivers.0).map(|water| water.extension.with(next.clone()));
+    if let Some(flows) = flows
+        && open.get(&rivers.0).is_some_and(|water| water.extension != flows)
         && let Some(mut water) = open.get_mut(&rivers.0)
     {
         water.extension = flows;

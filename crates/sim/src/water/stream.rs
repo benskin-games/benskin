@@ -2,6 +2,9 @@
 
 use super::{Cell, River, Waters, course::Course};
 
+/// So many points before its end, a river is beside the one that it joins.
+const AN_ARM: usize = 2;
+
 /// The water at one place of a river.
 #[derive(Debug, Clone, Copy, PartialEq)]
 pub struct Stream {
@@ -22,6 +25,17 @@ pub struct Stream {
 pub struct Reach<'a> {
     river: &'a River,
     at: usize,
+}
+
+/// Where a river ends in another one.
+#[derive(Debug, Clone, Copy, PartialEq)]
+pub struct Meeting {
+    /// The place, on the middle of the larger river.
+    pub at: (f32, f32),
+    /// How far down the larger river it is, in metres.
+    pub along: f32,
+    /// Whether the smaller river comes from the right.
+    pub is_on_the_right: bool,
 }
 
 impl Stream {
@@ -75,6 +89,23 @@ impl Reach<'_> {
 }
 
 impl Waters {
+    /// Every place where a river ends in another one.
+    #[must_use]
+    pub fn meetings(&self) -> Vec<Meeting> {
+        let ends_in = |river: &River| {
+            let points = river.points();
+            let (&at, &before) = (points.last()?, points.iter().nth_back(AN_ARM)?);
+            let is_other =
+                |other: &&River| *other != river && other.course.distance(at.0, at.1) == 0.0;
+            let other = self.rivers.iter().find(is_other)?;
+            let reach = Reach { river: other, at: other.course.part_at(at.0, at.1)? };
+            let aside = reach.at(before.0, before.1).aside;
+            let along = reach.at(at.0, at.1).along;
+            Some(Meeting { at, along, is_on_the_right: aside > 0.0 })
+        };
+        self.rivers.iter().filter_map(ends_in).collect()
+    }
+
     /// The part of a river that the water of this piece belongs to. The sea is none.
     #[must_use]
     pub fn reach_of(&self, cell: &Cell) -> Option<Reach<'_>> {

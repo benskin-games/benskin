@@ -37,6 +37,10 @@ Between these depths, both change evenly. In each river, the water beside a bank
 full speed, and in a bend the outside is the fastest. Leaves, bubbles and streaks of mud float down.
 The shader has the same two speeds, in `FLOWS`. The current does not push the player yet.
 
+Behind each post of a bridge, the water swings from side to side and carries foam. Where the brook joins
+the large river, its clearer water flows beside the brown water for 55 m, with foam on the line between
+them. `BridgeLook::posts` lists the posts of each model: a new model of a bridge needs its line there.
+
 The coast goes along the whole south, about `z` = 700 to 750. Its beach is 9 metres wide, with pale
 sand like the one of Kribi. The sea is as deep as a person about 7 metres out.
 
@@ -98,7 +102,8 @@ clean.
 | `play/ground/banks.rs` | What the bike touches: the banks, the beds, the roads and rails of bridges |
 | `show/banks_view.rs` | The banks and the water in parts of 120 m, with a simple copy from far. All copies that show are one mesh of ground and one of water |
 | `show/open_water.wesl` | The brown river that flows, the sea, its foam, the wet sand |
-| `show/town_look/bridges.rs` | Which model a bridge has |
+| `show/eddies.rs`, `show/eddies.wesl` | The water behind posts, and below the mouth of the brook |
+| `show/town_look/bridges.rs` | Which model a bridge has, and where its posts are |
 | `show/mini_map/waters.rs` | Water and beach on the small map |
 
 Banks and water have [their own limit](town-plan.md#limits) of triangles.
