@@ -150,10 +150,12 @@ pub(crate) fn color(
     for (material, mut place, horizon) in &mut horizons {
         place.translation = camera.translation;
         // A town on a slope takes the eye up with it. A level one does not.
-        if horizon.region.lies_on(0.0, 0.0) == 0.0 {
+        let is_level = horizon.region.lies_on(0.0, 0.0) == 0.0;
+        if is_level {
             place.translation.y = 0.0;
         }
-        let look = Look::of(&Daylight::at(day.hour()), &light, &air);
+        let mut look = Look::of(&Daylight::at(day.hour()), &light, &air);
+        look.sky.w = if is_level { 0.0 } else { 1.0 };
         if materials.get(&material.0).is_some_and(|it| it.look != look)
             && let Some(mut slopes) = materials.get_mut(&material.0)
         {

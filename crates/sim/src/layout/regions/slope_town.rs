@@ -26,7 +26,7 @@ const STREETS: &str = include_str!("../../../../../data/towns/slope-town.toml");
 const GATE: [Point; 2] = [(170.0, 780.0), (145.0, 747.5)];
 
 /// The quarters: their ground, and whether somebody planned them.
-const ZONES: [(Area, Layout); 10] = {
+const ZONES: [(Area, Layout); 11] = {
     const fn area(low: Point, high: Point) -> Area {
         Area { low, high }
     }
@@ -49,8 +49,10 @@ const ZONES: [(Area, Layout); 10] = {
         // Under the forest: the oldest houses, and those that climb after them.
         (area((-490.0, -640.0), (-10.0, -460.0)), Winding),
         (area((-10.0, -520.0), (270.0, -160.0)), Winding),
-        // Younger lava, and the last quarter before the fields.
+        // Younger lava, and the last quarter before the tea.
         (area((230.0, -160.0), (510.0, 280.0)), Winding),
+        // The fields of tea, below the last road on the mountain.
+        (area((510.0, -280.0), (610.0, -140.0)), Winding),
     ]
 };
 
@@ -79,8 +81,13 @@ pub(super) const STANDING: [Standing; 9] = {
     all
 };
 
-/// Bananas on both sides of the road into the town.
-pub(super) const FIELDS: [Field; 2] = [
+/// Bananas on both sides of the road into the town, and tea high above it.
+pub(super) const FIELDS: [Field; 3] = [
+    Field {
+        plant: Crop::Tea,
+        area: Area { low: (513.0, -262.0), high: (605.0, -145.0) },
+        apart: 4.2,
+    },
     Field {
         plant: Crop::Banana,
         area: Area { low: (76.0, 672.0), high: (108.0, 728.0) },

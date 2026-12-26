@@ -5,7 +5,10 @@
 use bevy::prelude::*;
 use fastrand::Rng;
 
-use benskin_sim::{clutter::Clutter, map::ObjectKind};
+use benskin_sim::{
+    clutter::Clutter,
+    map::{Crop, ObjectKind},
+};
 
 use crate::{
     patch,
@@ -71,6 +74,7 @@ fn way_to_grow(look: Look) -> Option<Grow> {
         Look::Object(ObjectKind::Palm) => palms::palm,
         Look::Object(ObjectKind::BananaPlant) => palms::banana,
         Look::Object(ObjectKind::Bush) => trees::bush,
+        Look::Object(ObjectKind::Crop(Crop::Tea)) => garden::tea,
         Look::Beside(Clutter::Bougainvillea) => trees::bougainvillea,
         _ => return None,
     })

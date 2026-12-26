@@ -9,7 +9,7 @@ struct Look {
     // The light of the sun or the moon, and the way to it.
     sun: vec4<f32>,
     to_the_sun: vec4<f32>,
-    // The light of the sky.
+    // The light of the sky, then 1 when the town lies on a slope, high above the low land.
     sky: vec4<f32>,
     // The colour of the air above the ground, then how far one sees through it, in kilometres.
     air: vec4<f32>,
@@ -92,6 +92,10 @@ fn fragment(seen: Seen) -> @location(0) vec4<f32> {
 
     // Air lies in front of it, and more of it over the valleys.
     let through = exp(-seen.place.w / look.air.a * (0.75 + 0.6 * exp(-max(high, 0.0) * 0.45)));
+    // From a slope one looks down on the low land. The haze around the player has hidden the land in front
+    // of it, so it comes out of that same haze little by little, and no edge shows.
+    let near = (1.0 - smoothstep(0.6, 6.0, seen.place.w)) * (1.0 - smoothstep(0.5, 2.0, high));
+    let shows = through * (1.0 - near * look.sky.a);
     let air = mix(look.air.rgb, look.high_air.rgb, smoothstep(0.0, 6.0, high));
-    return vec4(mix(air, lit, through), 1.0);
+    return vec4(mix(air, lit, shows), 1.0);
 }

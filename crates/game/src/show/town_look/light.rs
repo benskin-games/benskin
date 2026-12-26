@@ -2,7 +2,7 @@
 
 use benskin_sim::{
     clutter::Clutter,
-    map::{BuildingKind, ObjectKind, VehicleKind},
+    map::{BuildingKind, Crop, ObjectKind, VehicleKind},
     market::Pitch,
     quality::Level,
 };
@@ -52,6 +52,7 @@ impl Look {
             Self::Object(ObjectKind::LargeTree) => [333, 108],
             Self::Object(ObjectKind::SmallTree) => [130, 72],
             Self::Object(ObjectKind::Bush) => [100, 36],
+            Self::Object(ObjectKind::Crop(Crop::Tea)) => [76, 28],
             // This look replaces the whole one on the light levels: see `reach`.
             Self::Building(BuildingKind::Villa, 2..) => [560, 30],
             // The leaves of its gate are small parts.
@@ -122,6 +123,9 @@ impl Look {
         match (self, level) {
             (Self::Object(ObjectKind::Bush), Level::Least) => Some(90.0),
             (Self::Object(ObjectKind::Bush), Level::Light) => Some(110.0),
+            // A field has hundreds of them.
+            (Self::Object(ObjectKind::Crop(Crop::Tea)), Level::Least) => Some(70.0),
+            (Self::Object(ObjectKind::Crop(Crop::Tea)), Level::Light) => Some(90.0),
             // Without its goods, a street of traders looks deserted from here.
             (Self::Beside(Clutter::Market(_)), _) => Some(MARKET_SEEN),
             // Like all that people keep beside their houses.
