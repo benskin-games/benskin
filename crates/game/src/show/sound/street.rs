@@ -8,7 +8,6 @@ use avian3d::prelude::LinearVelocity;
 use benskin_sim::{
     map::{BuildingKind, HALF_WIDTH, Life, Map},
     riding::TOP_SPEED,
-    weather::Weather,
 };
 use bevy::{audio::Volume, prelude::*};
 
@@ -78,14 +77,15 @@ impl Scene {
         let share = speed.abs() / TOP_SPEED;
         let speed = share.min(1.0);
         let throttle = throttle.max(0.0);
-        let is_rain = |weather| f32::from(u8::from(weather == Some(Weather::Rain)));
+        let rainfall = day.rainfall();
         Self {
             revs: share * FROM_SPEED + throttle * (1.0 - FROM_SPEED),
             throttle,
             speed,
             night: ((hour - EVENING.0) / (EVENING.1 - EVENING.0)).clamp(0.0, 1.0),
             market,
-            rain: is_rain(Some(day.weather())),
+            // A light rain is still heard.
+            rain: if rainfall > 0.0 { 0.3 + 0.7 * rainfall } else { 0.0 },
             gusts: day.wind(),
         }
     }
@@ -254,7 +254,10 @@ fn listen(
 
 #[cfg(test)]
 mod tests {
-    use benskin_sim::{turbo, weather::Sky};
+    use benskin_sim::{
+        turbo,
+        weather::{Sky, Weather},
+    };
 
     use super::*;
 

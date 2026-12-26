@@ -1,7 +1,13 @@
-use benskin_sim::{cars::lanes, crossing::Kind, weather::Weather};
+use benskin_sim::{
+    cars::lanes,
+    crossing::Kind,
+    weather::{Sky, Weather},
+};
 use bevy::prelude::*;
 
-use super::{AfterTheScene, Stage, Unit, place::Start, ready::is_ready, street::crosses_at, unit};
+use super::{
+    AfterTheScene, Scene, Stage, Unit, place::Start, ready::is_ready, street::crosses_at, unit,
+};
 use crate::{
     cars::{Car, Cars, put},
     ground::Town,
@@ -16,7 +22,16 @@ const BEFORE_THE_RAIN: f32 = 9.21;
 pub(super) const UNITS: &[Unit] = &[
     unit("dry", "A mild day", |_, scene| scene.weather = Some(Weather::Dry)),
     unit("sun", "A strong sun", |_, scene| scene.weather = Some(Weather::StrongSun)),
-    unit("rain", "Rain on soaked ground", |_, scene| scene.weather = Some(Weather::Rain)),
+    unit("rain", "A torrential rain on soaked ground", |_, scene| {
+        scene.weather = Some(Weather::Rain)
+    }),
+    unit("light-rain", "A rain that is not torrential", |app, scene| {
+        scene.weather = Some(Weather::Rain);
+        let less = |mut day: ResMut<Day>, scene: Res<Scene>| {
+            *day = Day::under(Sky::always_raining(0.35)).at_hour(scene.hour);
+        };
+        app.add_systems(Stage, less.in_set(AfterTheScene));
+    }),
     unit("day", "The weather changes as in a normal game", |_, scene| scene.weather = None),
     unit("change", "The next weather is about to come", |app, scene| {
         scene.weather = None;
