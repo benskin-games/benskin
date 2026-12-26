@@ -22,6 +22,13 @@ const SUN_AFTER_RAIN: f32 = 0.75;
 const SUNSET: f32 = 0.75;
 /// The night after a day, as a share of that day: from 22:00 to 7:00, after a day from 7:00 to 22:00.
 const NIGHT: (u32, u32) = (3, 5);
+/// How often a rain is torrential. Every other one is light or steady.
+const TORRENTIAL: f32 = 0.5;
+/// How hard each kind falls, as a share of the heaviest rain.
+const DOWNPOUR: (f32, f32) = (0.85, 1.0);
+const LIGHTER: (f32, f32) = (0.25, 0.6);
+/// The strength of the rains has its own dice, so that it never moves the weather itself.
+const STRENGTH_SEED: u64 = 0x7e4a_11f0_5c3d;
 /// How long the first gusts of a rain last, in seconds. Before it, the wind blows during the warning.
 const GUSTS: f32 = 35.0;
 /// How far ahead the next weather is announced, in seconds.
@@ -105,6 +112,8 @@ impl Weather {
 struct Spell {
     start: u32,
     weather: Weather,
+    /// How hard it rains, from 0 for not at all to 1 for the heaviest rain.
+    rainfall: f32,
 }
 
 /// The weather of one day, as spells in order.
@@ -140,11 +149,18 @@ fn draw_weather(rng: &mut Rng, previous: Option<Weather>, share: f32) -> Weather
     }
 }
 
+/// How hard a rain falls: torrential or not, by chance.
+fn draw_rainfall(dice: &mut Rng) -> f32 {
+    let (least, most) = if dice.f32() < TORRENTIAL { DOWNPOUR } else { LIGHTER };
+    least + (most - least) * dice.f32()
+}
+
 impl Sky {
     /// The sky of a day from a seed, and of the night after it. The same seed always gives the same sky.
     #[must_use]
     pub fn of_day(seed: u64, day: u32) -> Self {
         let mut rng = Rng::with_seed(seed);
+        let mut dice = Rng::with_seed(seed ^ STRENGTH_SEED);
         let mut spells = Vec::new();
         let mut start = 0;
         let mut previous = None;
@@ -152,7 +168,9 @@ impl Sky {
         loop {
             let weather = draw_weather(&mut rng, previous, start as f32 / day.max(1) as f32);
             if previous != Some(weather) {
-                spells.push(Spell { start, weather });
+                let rains = weather == Weather::Rain;
+                let rainfall = if rains { draw_rainfall(&mut dice) } else { 0.0 };
+                spells.push(Spell { start, weather, rainfall });
             }
             previous = Some(weather);
             if start >= morning {
@@ -169,10 +187,18 @@ impl Sky {
         Self { spells, length: Some(day) }
     }
 
-    /// One weather all day.
+    /// One weather all day. Rain is the heaviest there is.
     #[must_use]
     pub fn always(weather: Weather) -> Self {
-        Self { spells: vec![Spell { start: 0, weather }], length: None }
+        let rainfall = if weather == Weather::Rain { 1.0 } else { 0.0 };
+        Self { spells: vec![Spell { start: 0, weather, rainfall }], length: None }
+    }
+
+    /// Rain all day, this hard, from 0 to 1.
+    #[must_use]
+    pub fn always_raining(rainfall: f32) -> Self {
+        let weather = Weather::Rain;
+        Self { spells: vec![Spell { start: 0, weather, rainfall }], length: None }
     }
 
     /// How long the day lasts without its night, in seconds. A sky that never changes belongs to no day.
@@ -187,6 +213,14 @@ impl Sky {
         self.spells.iter().fold(Weather::Dry, |weather, spell| {
             if spell.start <= second { spell.weather } else { weather }
         })
+    }
+
+    /// How hard it rains at that second, from 0 when it does not to 1 for the heaviest rain. A rain
+    /// keeps its strength until it ends.
+    #[must_use]
+    pub fn rainfall(&self, second: u32) -> f32 {
+        let now = self.spells.iter().rev().find(|spell| spell.start <= second);
+        now.map_or(0.0, |spell| spell.rainfall)
     }
 
     /// The second when the weather changes next, and the weather that starts then.

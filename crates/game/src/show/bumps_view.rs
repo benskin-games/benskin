@@ -18,6 +18,9 @@ use crate::{
 
 /// How far the foot of a hump goes under the road, so that no gap shows.
 const UNDER: f32 = 0.01;
+/// How far the second mark falls for each metre above the road. Water stands in ruts, where this mark
+/// is high, so none stands on a hump.
+const DRAINS: f32 = 60.0;
 /// Rows of corners from the foot of a hump to its other foot, less one.
 const HUMP_ROWS: u16 = 12;
 
@@ -187,6 +190,9 @@ fn hump() -> Mesh {
         }
         faces.grid(&rows, [PAINTED, 0.0]);
     }
+    for (mark, corner) in faces.own.iter_mut().zip(&faces.corners) {
+        mark[1] = -DRAINS * corner.y.max(0.0);
+    }
     let (mesh, marks) = faces.mesh();
     mesh.with_inserted_attribute(Mesh::ATTRIBUTE_UV_0, marks)
 }
@@ -272,6 +278,8 @@ fn blocks() -> Mesh {
 
 #[cfg(test)]
 mod tests {
+    use bevy::mesh::VertexAttributeValues;
+
     use super::*;
     use crate::bumps::collider;
 
@@ -289,6 +297,21 @@ mod tests {
                 assert!(face.normal().unwrap().y > 0.0, "{kind:?} has {face:?}");
             }
             assert!(faces.len() < 250, "{kind:?} has {} triangles", faces.len());
+        }
+    }
+
+    #[test]
+    fn water_stands_beside_a_hump_and_never_on_it() {
+        let hump = hump();
+        let corners = hump.attribute(Mesh::ATTRIBUTE_POSITION).unwrap().as_float3().unwrap();
+        let Some(VertexAttributeValues::Float32x2(marks)) = hump.attribute(Mesh::ATTRIBUTE_UV_0)
+        else {
+            panic!("the hump has no marks");
+        };
+        for ([_, height, _], [_, stands]) in corners.iter().zip(marks) {
+            // `wet.wesl` takes a sixth of the mark. The highest water needs 0.5 of 1.
+            assert!(*height < 0.05 || stands * 0.16 < -0.4, "{stands} at {height} m");
+            assert!(*height > 0.0 || *stands == 0.0, "{stands} at the foot");
         }
     }
 
