@@ -120,7 +120,8 @@ there from 1911 to 1991. Our streets have the shape of such a town, but no stree
 | Crossroads of Lele | 0, 20 | The painted cone of Lele on its corner. The main street goes north from there, and the good road to the cathedral. The stand for the parades is at 49, 3 |
 | Central market | 62, 121 | The gate tower and the hall of 1969, on the street of the traders |
 | Station | -115, -63 | The station of 1911, a store for coffee on each side, and two old wagons behind it |
-| Town hall | -97, 85 | Beside the good road to the coast |
+| Statue of the railway worker | -94, -35 | Across the street from the station |
+| Town hall | -91, 78 | Beside the good road to the coast |
 | Plateau of Poola | A hill of 12 m around -215, -260 | Houses of the old administration, gardens |
 | Mission | A hill of 8 m around 208, -202 | The cathedral at 211, -195, with its bell tower, and quiet streets around it. It is our own design |
 | Quarters with numbers | `x` 190 to 570, `z` 60 to 400 | Lanes between two large roads, and a round church at 393, 97 |
@@ -142,6 +143,7 @@ because it is level again before the edge of the map.
 | Part | Where | What is there |
 |---|---|---|
 | First village | -470, 770 | Traders on both sides of the road, on black earth |
+| Kapok tree | 15, 806 | Where the path to the forest village leaves the road |
 | First pass | 210, 740 | A hill of 9 m, with nobody on it |
 | Second village | 690, 560 | The largest one, where the road turns back |
 | Third village | -430, 30 | The last one before the mountains |
@@ -163,6 +165,7 @@ the map:
 | Bus station | -250, -287 | Where the roads to the other towns start |
 | Monument to the riders | 0, -150, in the roundabout | A rider climbs a road with the luggage piled high. The real town has another one |
 | Monument of the drums | 17, 163 | One giant drum and three small ones, on the corner of the market |
+| Statue of the trader | 281, 156 | A trader with a basin on her head, where the street behind the market comes to it |
 | Banana shed and cocoa dryers | 865, 335 | At the edge of the town, beside the road to the other towns |
 | Two rivers | West and south-east | Small streets end at them, and the large roads cross on bridges |
 
@@ -172,7 +175,7 @@ them.
 ### The road to Mbouda
 
 Eight hills, none steeper than 12%, and two villages, one in each large bend. The first village has a
-small market with cattle. Between the bends, an earth track goes straight over the back of a hill:
+small market with cattle. An old baobab stands in the second, at -443, 22. Between the bends, an earth track goes straight over the back of a hill:
 shorter, but slower for a careful rider.
 
 Fog lies on this road in the morning, and a little of it in Mbouda. It lifts from 7:30 to 9:30:

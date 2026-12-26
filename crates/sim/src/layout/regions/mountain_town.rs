@@ -25,15 +25,17 @@ const HILLS: [Hill; 2] = [
 ];
 
 /// What people built at one spot each.
-pub(super) const STANDING: [Standing; 14] = {
+pub(super) const STANDING: [Standing; 15] = {
     use BuildingKind::{
         Cathedral, CoveredMarket, Goal, GoodsShed, LeleMonument, MarketGate, OldWagon, ParadeStand,
-        RailwayStation, RoundChurch, TownHall,
+        RailwayStation, RailwayStatue, RoundChurch, TownHall,
     };
     const NORTH: Point = (0.0, -1.0);
     const SOUTH: Point = (0.0, 1.0);
     [
         standing(RailwayStation, (-115.0, -63.0), SOUTH),
+        // Across the street, where the passengers came out.
+        standing(RailwayStatue, (-94.0, -35.0), NORTH),
         // Trucks brought the coffee to this side, and trains took it on the other one.
         standing(GoodsShed, (-86.0, -64.0), SOUTH),
         standing(GoodsShed, (-144.0, -64.0), SOUTH),

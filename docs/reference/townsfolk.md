@@ -52,8 +52,8 @@ The [level](quality.md) sets the limit. A group has one to three people.
 | Least | 5 | 40 m | 7 |
 | Light | 7 | 45 m | 7 |
 | Medium | 20 | 65 m | 13 |
-| Strong | 70 | 90 m | 21 |
-| Full | 120 | 110 m | 21 |
+| Strong | 70 | 90 m | 30 |
+| Full | 120 | 110 m | 30 |
 
 Nobody stands within 25 m of a police check, so nobody hides it.
 

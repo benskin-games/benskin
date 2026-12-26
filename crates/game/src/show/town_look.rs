@@ -6,18 +6,24 @@ use std::f32::consts::FRAC_PI_2;
 use benskin_sim::{
     clutter::Clutter,
     map::{BuildingKind, Crop, ObjectKind, VehicleKind},
+    market::Pitch,
+    quality::Platform,
 };
 use bevy::prelude::*;
 
-use crate::{lamps, ministry_look, parts, vehicle_look, village_look, wares};
+use crate::{
+    goods_look, lamps, landmark_look, ministry_look, parts, vehicle_look, village_look, wares,
+};
 
 mod bridges;
 mod clutter;
 mod dress;
 mod floor;
+mod glow;
 mod hill;
 mod light;
 mod models;
+mod objects;
 mod statues;
 mod trees;
 
@@ -57,6 +63,13 @@ pub(crate) enum Part {
     Model(&'static str, Transform),
     /// A plain box: its middle, its size and its colour.
     Plain(Vec3, Vec3, Color),
+}
+
+/// A model that wears a texture, and where it stands in its look.
+pub(crate) struct Worn {
+    /// The whole one, and a light copy that shows the same texture.
+    pub(crate) files: [&'static str; 2],
+    pub(crate) place: Transform,
 }
 
 /// From how far each look shows, in metres.
@@ -160,6 +173,13 @@ impl Look {
                 | BuildingKind::CattleRamp
                 | BuildingKind::CocoaDryer
                 | BuildingKind::BananaShed
+                | BuildingKind::FisherStatue
+                | BuildingKind::RailwayStatue
+                | BuildingKind::TraderStatue
+                | BuildingKind::OldBaobab
+                | BuildingKind::KapokTree
+                | BuildingKind::CocoaTree
+                | BuildingKind::BananaTree
                 | BuildingKind::OpenHut,
                 _,
             ) => &[],
@@ -195,7 +215,7 @@ impl Look {
         buildings
             .chain(ObjectKind::ALL.map(Self::Object))
             .chain([Self::Object(ObjectKind::Crop(Crop::Tea))])
-            .chain(Tree::ALL.map(Self::Tree))
+            .chain(Tree::ALL.into_iter().chain([Tree::Kapok]).map(Self::Tree))
             .chain(Clutter::ALL.map(Self::Beside))
             .chain(VehicleKind::ALL.map(Self::Vehicle))
             .chain(wares::PARTS.map(Self::Ware))
@@ -277,19 +297,52 @@ impl Look {
         )
     }
 
-    /// The files of its model when a texture gives its colours, as for a vehicle or a ministry: the whole one, and
-    /// a light copy that shows the same texture.
-    pub(crate) fn textured(self) -> Option<[&'static str; 2]> {
+    /// Whether it is made of goods that wear the picture of the market.
+    pub(crate) fn is_spread_goods(self) -> bool {
+        use Pitch::{Cane, Harvest, Leaves, Medicine, Orchard, Smoked};
         match self {
+            Self::Beside(Clutter::Market(pitch)) => {
+                matches!(pitch, Leaves | Smoked | Medicine | Orchard | Cane | Harvest)
+            }
+            Self::Ware(part) => goods_look::of(part).is_some(),
+            _ => false,
+        }
+    }
+
+    /// Its models when a texture gives their colours, as for a vehicle or a ministry. They all wear the
+    /// same one. Empty for a look with plain colours.
+    pub(crate) fn textured(self) -> Vec<Worn> {
+        let files = match self {
             Self::Vehicle(kind) => Some(vehicle_look::models(kind)),
             Self::Building(BuildingKind::Scrapyard, _) => {
                 Some(["building-scrapyard", "building-scrapyard-simple"])
             }
-            Self::Building(kind, edition) => {
-                ministry_look::models(kind, edition).or_else(|| village_look::models(kind, edition))
-            }
+            Self::Building(kind, edition) => ministry_look::models(kind, edition)
+                .or_else(|| village_look::models(kind, edition))
+                .or_else(|| landmark_look::models(kind)),
             _ => None,
+        };
+        let mut worn: Vec<Worn> =
+            files.into_iter().map(|files| Worn { files, place: self.turned() }).collect();
+        if self.is_spread_goods() {
+            worn.extend(self.parts().into_iter().filter_map(|part| match part {
+                Part::Model(name, place) => {
+                    Some(Worn { files: goods_look::of(name)?.files, place })
+                }
+                Part::Plain(..) => None,
+            }));
         }
+        if Platform::of_this_build() == Platform::Phone {
+            for it in &mut worn {
+                it.files = on_a_phone(it.files);
+            }
+        }
+        worn
+    }
+
+    /// Whether a texture gives its colours.
+    pub(crate) fn is_textured(self) -> bool {
+        !self.textured().is_empty()
     }
 
     /// Where the files of `textured` stand, seen from the middle of its ground. The front of a vehicle is
@@ -317,6 +370,10 @@ impl Look {
                 _,
             ) => statues::boxes(kind),
             Self::Building(BuildingKind::Scrapyard, _) => models::scrapyard(),
+            Self::Building(kind, _) if landmark_look::models(kind).is_some() => {
+                landmark_look::frame(kind)
+            }
+            _ if self.is_spread_goods() => goods_look::frame(&self.parts()),
             Self::Building(BuildingKind::HillHouse, edition) => hill::house(edition),
             Self::Building(BuildingKind::HillMast, _) => hill::mast(),
             Self::Building(BuildingKind::HillShed, _) => hill::market_shed(),
@@ -328,6 +385,12 @@ impl Look {
             _ => Vec::new(),
         }
     }
+}
+
+/// What a phone shows of a model with a simple copy: only that copy. Its package leaves out the whole
+/// model, so that it stays small.
+fn on_a_phone([whole, light]: [&'static str; 2]) -> [&'static str; 2] {
+    if light.ends_with("-simple") { [light; 2] } else { [whole, light] }
 }
 
 #[cfg(test)]

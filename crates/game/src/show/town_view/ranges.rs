@@ -45,7 +45,8 @@ pub(super) fn looks_of(look: Look, drives: bool) -> Range<u8> {
     // `food.rs` shows food from near.
     let first = u8::from(is_only_food(look));
     // The kiosk and the workshop are not on the list of what stands on the map.
-    let is_joined = !drives && !look.is_plant() && !matches!(look, Look::Kiosk | Look::Workshop);
+    let shows_alone = drives || look.is_plant() || look.is_spread_goods();
+    let is_joined = !shows_alone && !matches!(look, Look::Kiosk | Look::Workshop);
     first..if is_joined { 2 } else { 3 }
 }
 

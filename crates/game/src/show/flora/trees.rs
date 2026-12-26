@@ -72,6 +72,32 @@ pub(super) fn mango(plant: &mut Plant, detail: Detail, rng: &mut Rng) {
     }
 }
 
+/// The crown of a kapok tree. Up to 9 m, its trunk stands inside the one of the model.
+pub(super) fn kapok(plant: &mut Plant, detail: Detail, rng: &mut Rng) {
+    let trunk = trunk([
+        [-0.1, 0.0, 0.1, 0.55],
+        [8.7, 0.0, 0.1, 0.72],
+        [12.5, 0.1, 0.0, 0.62],
+        [15.5, 0.0, 0.1, 0.5],
+        [18.5, 0.0, 0.0, 0.3],
+    ]);
+    let flat = |wide: f32| Vec3::new(wide, 1.5, wide);
+    let mut clouds = ring(8, 5.6, 16.6, flat(3.0), 0.16, rng);
+    clouds.extend(ring(5, 2.9, 19.4, flat(3.0), 0.14, rng));
+    let crown = Crown {
+        trunk: &trunk,
+        bark: paint(Cell::PaleBark, [0.92, 0.88, 0.8]),
+        branches_from: 2,
+        clouds: &clouds,
+        leaves: paint(Cell::Small, [0.95, 1.05, 0.85]),
+        flowers: None,
+        twig: 2.3,
+        thick: 0.4,
+        hangs: 0.1,
+    };
+    crown.grow(plant, detail, rng);
+}
+
 /// Leaves in flat floors, one above the other.
 pub(super) fn almond(plant: &mut Plant, detail: Detail, rng: &mut Rng) {
     let trunk = trunk([
