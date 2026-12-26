@@ -10,8 +10,11 @@ use bevy::{
     winit::WinitPlugin,
 };
 
-use super::far::{FAR_WHEN_LIGHT, Region, middle_of};
 use super::*;
+use super::{
+    far::{FAR_WHEN_LIGHT, Region, middle_of},
+    far_groups::Together,
+};
 use crate::{
     coats,
     ground::{Shape, Town},
@@ -65,7 +68,8 @@ fn made() -> Made {
         assert!(start.elapsed() < Duration::from_secs(240), "the models never load");
     }
     let world = app.world_mut();
-    let mut far = world.query::<(&FarTown, &Mesh3d)>();
+    // The groups show the same houses as their parts, never both at once.
+    let mut far = world.query_filtered::<(&FarTown, &Mesh3d), Without<Together>>();
     let Looks { meshes: looks, cloth, food, .. } = world.resource::<Looks>();
     let meshes = world.resource::<Assets<Mesh>>();
     let get = |mesh: &Handle<Mesh>| meshes.get(mesh).cloned().unwrap();

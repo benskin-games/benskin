@@ -4,6 +4,8 @@
 //!
 //! What people plant beside their street is in [`Map::objects`]. Lengths are in metres.
 
+mod grass;
+
 use fastrand::Rng;
 
 use crate::{
@@ -16,7 +18,6 @@ use crate::{
     power::{Network, high::Pylon},
     region::RegionKind,
     relief::noise,
-    verge::{BEACH, LAWN},
     water::Waters,
 };
 
@@ -55,14 +56,6 @@ const BEHIND_THE_HOUSES: f32 = 0.72;
 const PATCHES: [(f32, f32); 2] = [(34.0, 0.7), (11.0, 0.3)];
 /// People plant what they eat up to this distance from a house.
 const GARDEN: f32 = 14.0;
-
-/// High grass starts at the first distance from the middle of a street, and is full from the second
-/// one on.
-const GRASS_BESIDE_A_STREET: (f32, f32) = (HALF_WIDTH + 3.2, HALF_WIDTH + 6.5);
-/// The same from a wall, from ground that stays free, and from the edge of the ground.
-const GRASS_BESIDE_A_WALL: (f32, f32) = (0.35, 1.0);
-const GRASS_BESIDE_FREE_GROUND: (f32, f32) = (0.1, 1.2);
-const GRASS_BESIDE_THE_BORDER: (f32, f32) = (1.1, 2.0);
 
 /// How wild the ground beside a street is, from 0 to 1.
 fn wildness(life: Life) -> f32 {
@@ -221,45 +214,6 @@ impl Groves {
     #[must_use]
     pub fn low_plants(&self, area: &Area) -> Vec<Plant> {
         self.grown(area, LOW_PLANT_EVERY, |part, place, rng| part.low_plant(place, rng))
-    }
-
-    /// How high the grass is here, as a share of the highest one: nothing on ground that people use,
-    /// and more the further away it is. Nobody cuts it, so it fills every gap between two houses.
-    #[must_use]
-    pub fn high_grass(&self, x: f32, z: f32) -> f32 {
-        if !self.ground.iter().any(|it| it.contains(x, z)) {
-            return 0.0;
-        }
-        let beside = |(from, to): (f32, f32), away: f32| smooth(from, to, away);
-        let mut high: f32 = 1.0;
-        for street in &self.streets {
-            let place = street.locate(x, z);
-            let edge = if street.life.is_tended() { LAWN } else { GRASS_BESIDE_A_STREET };
-            high = high.min(beside(edge, place.across.abs().max(place.beyond)));
-        }
-        for (lots, edge) in
-            [(&self.solid, GRASS_BESIDE_A_WALL), (&self.free, GRASS_BESIDE_FREE_GROUND)]
-        {
-            for lot in lots {
-                high = high.min(beside(edge, lot.distance(x, z)));
-            }
-        }
-        for border in &self.border {
-            high = high.min(beside(GRASS_BESIDE_THE_BORDER, border.distance(x, z)));
-        }
-        // The question about the water is slow.
-        if high > 0.0 && self.waters.is_near(x, z, BEACH.1) {
-            high = high.min(beside(BEACH, -self.waters.out_at_sea(x, z)));
-            if self.waters.is_near(x, z, BESIDE_A_BANK) {
-                high = 0.0;
-            }
-        }
-        if high == 0.0 {
-            return 0.0;
-        }
-        // Lower and higher places, and few bare ones.
-        let patches = noise(self.seed ^ 0x2f, x / 7.0, z / 7.0);
-        high * (0.8 + 0.6 * patches).clamp(0.0, 1.0)
     }
 
     /// Asks each square of a net over this part of the map for its plant.

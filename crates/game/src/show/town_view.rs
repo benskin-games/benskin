@@ -38,6 +38,7 @@ mod bridges;
 mod built;
 mod copies;
 mod far;
+mod far_groups;
 mod files;
 mod fine;
 mod food;
@@ -93,7 +94,13 @@ impl Plugin for TownViewPlugin {
                     food::learn_the_colours,
                     (veil::share_the_frame, beyond::know, loading::ask, loading::read).chain(),
                     // The far town comes first: the models near the player wait for it.
-                    (far::join, loading::take).chain(),
+                    (
+                        far::join,
+                        far_groups::join_the_parts,
+                        far_groups::show_the_far_groups,
+                        loading::take,
+                    )
+                        .chain(),
                     (pictures::load, mipmaps::shrink, mipmaps::show)
                         .run_if(resource_exists::<Assets<Image>>),
                     (name_the_looks, bridges::build),
