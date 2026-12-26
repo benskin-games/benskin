@@ -21,7 +21,6 @@ use bevy::{
     winit::WinitPlugin,
 };
 
-/// Only a test that hangs gets here: ten games start at once, on a computer that may be slow.
 const LONGEST_LOAD: Duration = Duration::from_secs(60);
 
 /// The game with its bike, but no window and no graphics card.

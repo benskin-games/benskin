@@ -20,6 +20,9 @@ struct Bone<'a> {
 /// The upper bone of a limb, the lower one, and the foot or hand.
 pub(super) type Limb = [&'static str; 3];
 
+/// The turns of the bones of a limb, each inside what holds it.
+pub(super) type Bent = [Quat; 3];
+
 /// Everything that hangs on the hips.
 #[derive(Debug, Clone)]
 pub(super) struct Body<'a> {
@@ -59,11 +62,14 @@ impl<'a> Body<'a> {
         Some(Self { holder, bones })
     }
 
+    /// Bones at these places, all turned to the front of the bike.
     #[cfg(test)]
     pub(super) fn of(bones: &[(&'a str, Option<usize>, Vec3)]) -> Self {
+        let front = Quat::from_rotation_y(std::f32::consts::PI);
         let bones = bones.iter().map(|&(name, holder, at)| {
-            let inside = holder.map_or(Vec3::ZERO, |it| bones[it].2);
-            let place = Transform::from_translation(at - inside);
+            let place = holder.map_or(Transform::from_translation(at).with_rotation(front), |it| {
+                Transform::from_translation(front.inverse() * (at - bones[it].2))
+            });
             Bone { name, entity: Entity::PLACEHOLDER, holder, place }
         });
         Self { holder: Transform::IDENTITY, bones: bones.collect() }
@@ -137,6 +143,23 @@ impl<'a> Body<'a> {
         turn(upper, holder.inverse() * upper_turn);
         turn(lower, upper_turn.inverse() * lower_turn);
         turn(end, lower_turn.inverse() * goal.rotation);
+    }
+
+    /// How a limb is bent now: the turn of each of its bones inside what holds it.
+    pub(super) fn bent(&self, limb: Limb) -> Option<Bent> {
+        let [Some(upper), Some(lower), Some(end)] = limb.map(|bone| self.number(bone)) else {
+            return None;
+        };
+        Some([upper, lower, end].map(|bone| self.bones[bone].place.rotation))
+    }
+
+    /// Bends a limb like this.
+    pub(super) fn bend(&mut self, limb: Limb, bent: Bent) {
+        for (bone, turn) in limb.into_iter().zip(bent) {
+            if let Some(bone) = self.number(bone) {
+                self.bones[bone].place.rotation = turn.normalize();
+            }
+        }
     }
 
     /// Every bone, and its place inside what holds it.
