@@ -18,8 +18,14 @@ use crate::{
     power::{Network, high::Pylon},
     region::RegionKind,
     relief::noise,
+    verge::BEACH,
     water::Waters,
 };
+
+mod plant;
+
+pub use plant::Plant;
+use plant::spread_of_a_plant;
 
 /// Side of a square that has one tree or none, and of one that has one low plant or none.
 const TREE_EVERY: f32 = 5.0;
@@ -35,8 +41,10 @@ const FROM_THE_BORDER: f32 = 2.2;
 const BELT: (f32, f32) = (13.0, 24.0);
 /// Free ground around a trunk that stands there already.
 const BESIDE_A_TRUNK: f32 = 2.2;
-/// From the top of a bank to a trunk or to high grass.
-const BESIDE_A_BANK: f32 = 0.8;
+/// Trees stand on a bank down to this height.
+const ROOTS: f32 = -0.45;
+/// Trees follow a river: up to the first distance from its bank, they stand this thick.
+const ALONG_A_RIVER: (f32, f32) = (5.0, 0.7);
 /// Free ground around the way of a shortcut, and around the middle of a market.
 const BESIDE_A_WAY: f32 = 1.2;
 const AROUND_A_MARKET: f32 = 22.0;
@@ -69,43 +77,6 @@ fn wildness(life: Life) -> f32 {
         Life::Quiet => 0.8,
         Life::Lowland | Life::OpenRoad => 0.9,
         Life::Forest => 1.0,
-    }
-}
-
-/// How far its leaves reach from its middle, at its usual size.
-fn spread(kind: ObjectKind) -> f32 {
-    match kind {
-        ObjectKind::LargeTree | ObjectKind::Palm => 3.9,
-        ObjectKind::BananaPlant => 2.8,
-        ObjectKind::SmallTree => 2.3,
-        _ => 1.2,
-    }
-}
-
-/// A plant of a grove.
-#[derive(Debug, Clone, Copy, PartialEq)]
-pub struct Plant {
-    /// What it is: one of the kinds that people plant too.
-    pub kind: ObjectKind,
-    /// Its foot.
-    pub at: (f32, f32),
-    /// Its size, as a share of the usual one.
-    pub size: f32,
-    /// Which way it looks, as a share of a whole turn.
-    pub turn: f32,
-}
-
-impl Plant {
-    /// How far its leaves reach from its foot.
-    #[must_use]
-    pub fn spread(&self) -> f32 {
-        spread(self.kind) * self.size
-    }
-
-    /// Half the width of its trunk, if it stops a bike.
-    #[must_use]
-    pub fn trunk(&self) -> Option<f32> {
-        self.kind.trunk().map(|(half, ..)| half * self.size)
     }
 }
 
@@ -297,7 +268,9 @@ impl Groves {
         let grove = (wild * 1.35 - 0.3 + 1.1 * patches.sum::<f32>()).clamp(0.0, 0.92);
         let border = self.border.iter().map(|it| it.distance(x, z)).fold(f32::MAX, f32::min);
         let belt = 0.95 * (1.0 - smooth(BELT.0, BELT.1, border));
-        grove.max(belt)
+        let (near, along) = ALONG_A_RIVER;
+        let river = if self.waters.is_beside_a_river(x, z, near) { along } else { 0.0 };
+        grove.max(belt).max(river)
     }
 
     fn has_room(&self, plant: &Plant) -> bool {
@@ -312,14 +285,9 @@ impl Groves {
             && self.solid.iter().chain(&self.cables).all(|it| it.distance(x, z) > spread)
             && self.free.iter().all(|it| it.distance(x, z) > 0.4)
             && self.planted.iter().all(|at| (at.0 - x).hypot(at.1 - z) > BESIDE_A_TRUNK)
-            && !self.waters.is_near(x, z, BESIDE_A_BANK)
+            && self.waters.bed(x, z) > ROOTS
+            && self.waters.out_at_sea(x, z) < -BEACH.0
     }
-}
-
-/// How far a plant reaches, or `None` for what does not grow.
-fn spread_of_a_plant(kind: ObjectKind) -> Option<f32> {
-    use ObjectKind::{BananaPlant, Bush, LargeTree, Palm, SmallTree};
-    matches!(kind, LargeTree | SmallTree | Palm | BananaPlant | Bush).then(|| spread(kind))
 }
 
 /// The ground in front of a building.

@@ -23,11 +23,11 @@ const ALONG_A_WALL: (f32, f32) = (0.0, 0.5);
 const VISITED: (f32, f32) = (6.0, 9.0);
 /// How far from its middle a street changes what grows.
 const STREET_REACHES: (f32, f32) = (8.0, 15.0);
-/// Grass is thick up to this far from the bank of a river, in metres, and grows on the bank down to the
-/// second height, as thick as elsewhere from the third one on.
-const BESIDE_A_RIVER: (f32, f32, f32) = (5.0, -0.45, -0.15);
+/// Grass is thick up to this far from the bank of a river, in metres, and grows on the bank almost
+/// down to the water: to the second height, as thick as elsewhere from the third one on.
+const BESIDE_A_RIVER: (f32, f32, f32) = (5.0, -0.74, -0.42);
 /// How often grass grows there.
-const RIVERSIDE: f32 = 0.7;
+const RIVERSIDE: f32 = 0.95;
 /// The beach is bare up to the first distance from the sea, in metres. From the second one on, grass
 /// grows as it likes.
 pub(crate) const BEACH: (f32, f32) = (13.0, 21.0);

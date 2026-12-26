@@ -10,7 +10,7 @@ use benskin::{
     ground::Shape,
     knock::Knocked,
     parts::Damage,
-    play::groves::Trunks,
+    play::groves::{GrassNearby, Trunks},
     street,
     weather::{Day, Wetness},
 };
@@ -133,6 +133,8 @@ fn never_leaves_the_ground(slant: f32) {
     let (ways, missing) = ways(slant);
     assert!(missing <= 1 && ways.len() > 8, "only {} ways, {missing} are missing", ways.len());
     let mut app = new_app();
+    // High grass along the edge would slow the bike down, and the edge must hold it at top speed.
+    app.world_mut().remove_resource::<GrassNearby>();
     for (from, turn) in ways {
         start(&mut app, from.x, from.y, turn);
         let places = ride(&mut app, 300);

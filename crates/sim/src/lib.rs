@@ -2,6 +2,8 @@
 
 pub mod night;
 
+pub mod grass;
+
 pub mod arena;
 pub mod bandit;
 pub mod breakage;

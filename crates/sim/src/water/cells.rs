@@ -4,7 +4,11 @@
 //! courses meet, the lower ground wins. All pieces are flat and convex, and together they cover the
 //! square once, so what the player sees and what the bike rides on are the same.
 
-use super::{LEVEL, Waters, course::Course};
+use super::{
+    LEVEL, Waters,
+    course::Course,
+    strips::{self, Line, Strip, Strips},
+};
 use crate::map::Area;
 
 /// A smaller piece is a mistake of rounding, in square metres.
@@ -12,8 +16,6 @@ const SMALLEST: f64 = 1e-4;
 
 /// A corner: `x`, height and `z`. Numbers of 64 bits, so that two neighbours cut at one place.
 type Corner = [f64; 3];
-/// A straight line on the ground: `a * x + b * z + c`, which is 0 on it.
-type Line = [f64; 3];
 
 /// A flat piece of the ground: the corners around it, each as `x`, height and `z`.
 #[derive(Debug, Clone, PartialEq)]
@@ -112,7 +114,7 @@ fn sunk(piece: &[Corner], height: impl Fn(&Corner) -> f64) -> [Vec<Corner>; 2] {
 }
 
 fn on(line: Line) -> impl Fn(&Corner) -> f64 {
-    move |it| line[0] * it[0] + line[1] * it[2] + line[2]
+    move |it| strips::at(line, it[0], it[2])
 }
 
 /// The piece, lowered to a course where that is lower.
@@ -140,9 +142,7 @@ fn lowered(piece: &[Corner], course: &Course) -> Vec<Vec<Corner>> {
         if at == 0 {
             done.push(before);
         } else {
-            let ((x, z), (ahead_x, ahead_z)) = (points[at - 1], ways[at - 1]);
-            let aside = [-ahead_z, ahead_x, ahead_z * x - ahead_x * z];
-            done.extend(strips(&before, course, aside));
+            done.extend(cut(&before, &Strips { course, at: at - 1 }));
         }
         left = after;
     }
@@ -151,35 +151,32 @@ fn lowered(piece: &[Corner], course: &Course) -> Vec<Vec<Corner>> {
     done
 }
 
-/// A piece beside one straight part of a course, cut into the strips of its profile. `aside` says how
-/// far from the line a place is.
-fn strips(piece: &[Corner], course: &Course, aside: Line) -> Vec<Vec<Corner>> {
-    let away = on(aside);
-    let profile: Vec<_> =
-        course.across.iter().map(|&(at, height)| (f64::from(at), f64::from(height))).collect();
+/// A piece beside one straight part of a course, cut into the strips of its profile.
+fn cut(piece: &[Corner], strips: &Strips) -> Vec<Vec<Corner>> {
     let mut done = Vec::new();
     let mut left = piece.to_vec();
-    for at in 0..=profile.len() {
-        let (inside, rest) = match profile.get(at) {
-            Some(&(until, _)) => {
-                let (rest, inside) = split(&left, |it| away(it) - until);
-                (inside, rest)
-            }
-            None => (std::mem::take(&mut left), Vec::new()),
+    for column in 0..=strips.count() {
+        let inside = if column < strips.count() {
+            let (rest, inside) = split(&left, on(strips.line(column)));
+            left = rest;
+            inside
+        } else {
+            std::mem::take(&mut left)
         };
-        left = rest;
         if inside.len() < 3 {
             continue;
         }
-        let height = |it: &Corner| match (at.checked_sub(1).map(|at| profile[at]), profile.get(at))
-        {
-            (Some(one), Some(other)) => {
-                one.1 + (other.1 - one.1) * (away(it) - one.0) / (other.0 - one.0)
+        match strips.before(column) {
+            Strip::Even(ground) => done.extend(sunk(&inside, on(ground))),
+            Strip::Split(line, [right, left]) => {
+                let (one, other) = split(&inside, on(line));
+                for (part, ground) in [(one, right), (other, left)] {
+                    if part.len() > 2 {
+                        done.extend(sunk(&part, on(ground)));
+                    }
+                }
             }
-            (Some(only), None) | (None, Some(&only)) => only.1,
-            (None, None) => 0.0,
-        };
-        done.extend(sunk(&inside, height));
+        }
     }
     done
 }
