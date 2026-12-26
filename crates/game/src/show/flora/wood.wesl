@@ -1,4 +1,4 @@
-// What grows on a trunk, and where its bark is missing. It depends only on the place in the world. So
+// What grows on a trunk, and where its bark is missing. It depends only on the place in the country. So
 // two trees are never the same, and one tree looks the same from any distance.
 
 // A number from 0 to 1 that a corner of the net always gives.
@@ -57,7 +57,7 @@ fn moulded(
     return mix(color, pale, 0.8 * damp * smoothstep(0.75, 0.8, spot));
 }
 
-// The colour of the bark at a place in the world, linear. `faces` is where it looks to. Only bark that
+// The colour of the bark at a place in the country, linear. `faces` is where it looks to. Only bark that
 // `breaks` loses pieces.
 fn worn(bark: vec3<f32>, at: vec3<f32>, faces: vec3<f32>, breaks: bool) -> vec3<f32> {
     // Both change over some metres, so that most trees are healthy, and a sick one is sick all over.

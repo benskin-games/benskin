@@ -6,7 +6,7 @@
 // A grove is one mesh with several copies of each plant, one for each step of detail. The alpha of
 // the corner colours says between which distances a copy shows: `Span` in `flora/span.rs` writes it.
 
-import benskin::show::flora::breeze::{blown, early, shows};
+import benskin::show::flora::breeze::{blown, early, in_the_country, shows};
 import benskin::show::flora::wood::{Skin, carved, worn};
 import benskin::show::sun_map::under_the_sun;
 import bevy_pbr::render::{
@@ -22,8 +22,11 @@ import bevy_pbr::render::pbr_functions::visibility_range_dither;
 
 // As `Wind` in `flora/leafy.rs` says.
 struct Wind {
-    // The share of the sunlight that the shade takes away, from 0 to 1, then 1 where bark has a relief.
+    // The share of the sunlight that the shade takes away, from 0 to 1, then how the map lies in the
+    // country.
     shade: vec4<f32>,
+    // 1 where bark has a relief, then nothing.
+    bark: vec4<f32>,
     around: vec4<f32>,
     trail: array<vec4<f32>, 8>,
 }
@@ -65,13 +68,29 @@ fn touched(at: vec3<f32>) -> vec3<f32> {
 // Below this, the second number of `uv_b` says that it is wood: `Paint::wood`.
 const WOOD: f32 = -0.5;
 
+// A direction of the map, in the country, or back with the other sign.
+fn turned(way: vec3<f32>, by: f32) -> vec3<f32> {
+    let flat = in_the_country(way.xz, vec3(by, 0.0, 0.0));
+    return vec3(flat.x, way.y, flat.y);
+}
+
+// A place of the map in the country, so that a trunk keeps its bark when the next map takes over. It
+// starts again after this many metres, because large numbers have no room for the small grooves.
+const AGAIN: f32 = 1024.0;
+fn on_the_net(place: vec3<f32>) -> vec3<f32> {
+    let zero = wind.shade.zw - AGAIN * floor(wind.shade.zw / AGAIN);
+    let flat = in_the_country(place.xz, vec3(wind.shade.y, zero));
+    let near = flat - AGAIN * floor(flat / AGAIN);
+    return vec3(near.x, place.y, near.y);
+}
+
 @vertex
 fn vertex(packed: Vertex) -> VertexOutput {
     var out: VertexOutput;
     let vertex = decompress_vertex(packed, packed.instance_index);
     let world_from_local = mesh_functions::get_world_from_local(packed.instance_index);
     let still = mesh_functions::mesh_position_local_to_world(world_from_local, vec4(vertex.position, 1.0));
-    var moved = blown(still.xyz, max(vertex.uv_b.y, 0.0), vertex.uv_b.x);
+    var moved = blown(still.xyz, max(vertex.uv_b.y, 0.0), vertex.uv_b.x, wind.shade.yzw);
     // Nobody bends a trunk.
     if (vertex.uv_b.y > WOOD) {
         moved = touched(moved);
@@ -110,16 +129,20 @@ fn fragment(in: VertexOutput, @builtin(front_facing) is_front: bool) -> Fragment
     if (in.uv_b.y < WOOD) {
         let kind = i32(round(-in.uv_b.y));
         // Where it is without the wind, or the spots would wander over the bark.
-        let at = 2.0 * in.world_position.xyz - blown(in.world_position.xyz, 0.0, in.uv_b.x);
+        let still = 2.0 * in.world_position.xyz
+            - blown(in.world_position.xyz, 0.0, in.uv_b.x, wind.shade.yzw);
+        let at = on_the_net(still);
+        let turn = wind.shade.y;
         var bark = pbr_input.material.base_color;
-        if (wind.shade.y > 0.5) {
+        if (wind.bark.x > 0.5) {
             // The usual colour of `rough` in `flora/bark.rs`.
             let mean = in.color.rgb * vec3(0.17, 0.115, 0.07);
-            let skin = carved(Skin(bark.rgb, pbr_input.N), mean, at, right, down, kind);
+            let skin = carved(Skin(bark.rgb, turned(pbr_input.N, turn)), mean, at,
+                turned(right, turn), turned(down, turn), kind);
             bark = vec4(skin.color, bark.a);
-            pbr_input.N = skin.faces;
+            pbr_input.N = turned(skin.faces, -turn);
         }
-        let color = worn(bark.rgb, at, normalize(in.world_normal), kind < 3);
+        let color = worn(bark.rgb, at, turned(normalize(in.world_normal), turn), kind < 3);
         pbr_input.material.base_color = vec4(color, bark.a);
     }
     pbr_input.material.base_color = alpha_discard(

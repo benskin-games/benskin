@@ -65,7 +65,7 @@ pub(super) fn dress_puddles(
 ) {
     for (puddle, place) in &puddles {
         let at = place.translation.xz();
-        let soils = town.0.soils();
+        let soils = town.0.shown().soils();
         // Sand sinks, so water on earth that drinks well stays clear. Clay floats.
         let earth = water::made_of(soil_look::mud(&soils, at), soils.drinks(at.x, at.y));
         let look = (Mesh3d(pools.mesh.clone()), MeshMaterial3d(pools.material.clone()));

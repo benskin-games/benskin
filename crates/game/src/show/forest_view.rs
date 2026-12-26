@@ -4,25 +4,26 @@
 
 use std::{collections::BTreeMap, sync::Arc};
 
-use benskin_sim::{forest::Forest, map::Area, quality::Level, relief::Relief};
+use benskin_sim::{forest::Forest, map::Area, quality::Level};
 use bevy::{
     camera::visibility::VisibilityRange, light::NotShadowCaster, platform::collections::HashMap,
     prelude::*,
 };
 
 use crate::{
-    flora::{Detail, FloraPlugin, Leafy, PlantPaint, Span, Stand, Thicket},
+    flora::{Detail, FloraPlugin, Leafy, Net, PlantPaint, Span, Stand},
     ground::{self, Piece, Shape, Town},
     mirror::{Eye, not_mirrored},
     quality::{self, QualityChoice},
-    travel::{MapStage, OnEachMap},
-    view::SeenGround,
+    travel::{Journey, MapStage, OnEachMap, Over, RidesOver, rides_over},
     work::Work,
 };
 
 mod afar;
+mod grown;
 
 use afar::Afar;
+use grown::grown;
 
 /// Side of a square, in metres.
 const SQUARE: f32 = 20.0;
@@ -130,22 +131,6 @@ fn always_dithered() -> VisibilityRange {
     VisibilityRange { start_margin: 0.0..0.0, end_margin: 1e6..2e6, use_aabb: false }
 }
 
-/// From one place for grass or a bush to the next, in metres.
-const UNDERGROWTH: f32 = SQUARE / 24.0;
-
-/// Only one in so many places, in each direction, holds something. All of these hold something up close
-/// too.
-fn stride(detail: Detail) -> u16 {
-    match detail {
-        Detail::Best | Detail::Good => 1,
-        Detail::Some => 2,
-        Detail::Far => 4,
-    }
-}
-
-/// From one place for a young tree to the next, in metres.
-const SAPLINGS: f32 = 3.2;
-
 /// Shows the forest.
 pub struct ForestViewPlugin;
 
@@ -154,10 +139,13 @@ impl Plugin for ForestViewPlugin {
         if !app.is_plugin_added::<FloraPlugin>() {
             app.add_plugins(FloraPlugin);
         }
-        app.init_resource::<Squares>().on_each_map(MapStage::After, || prepare).add_systems(
-            Update,
-            (grow_and_go, show, afar::grow, afar::show).chain().run_if(resource_exists::<Wood>),
-        );
+        app.init_resource::<Squares>()
+            .on_each_map(MapStage::After, || prepare)
+            .add_systems(RidesOver, keep)
+            .add_systems(
+                Update,
+                (grow_and_go, show, afar::grow, afar::show).chain().run_if(resource_exists::<Wood>),
+            );
     }
 }
 
@@ -169,7 +157,7 @@ struct Wood {
     stand: Option<Arc<Stand>>,
 }
 
-/// The squares around the camera, by column and row.
+/// The squares around the camera, by column and row in the country.
 #[derive(Resource, Default)]
 struct Squares {
     level: Option<Level>,
@@ -189,18 +177,42 @@ struct Growing {
     has_shadow: bool,
 }
 
-fn prepare(mut commands: Commands, town: Res<Town>, mut squares: ResMut<Squares>) {
-    // The trees of the last map left with it. The new ones take their models again.
-    *squares = Squares::default();
-    commands.insert_resource(Afar::default());
-    let Some(forest) = Forest::of(&town.0) else {
+fn prepare(
+    mut commands: Commands,
+    town: Res<Town>,
+    journey: Option<Res<Journey>>,
+    (mut squares, afar, wood): (ResMut<Squares>, Option<Res<Afar>>, Option<Res<Wood>>),
+) {
+    let stays = rides_over(journey);
+    if !stays {
+        // The trees of the last map left with it. The new ones take their models again.
+        *squares = Squares::default();
+        commands.insert_resource(Afar::default());
+    }
+    let Some(forest) = Forest::of(town.0.shown()) else {
+        let near = std::mem::take(&mut *squares).here.into_values().map(|it| it.0);
+        let far = afar.iter().flat_map(|it| it.here.iter().copied());
+        near.chain(far).for_each(|it| commands.entity(it).try_despawn());
+        commands.insert_resource(Afar::default());
         commands.remove_resource::<Wood>();
         return;
     };
-    let pieces = ground::stretches(&town.0).into_iter().flat_map(|it| it.pieces).collect();
-    commands.insert_resource(Wood { forest, pieces, stand: None });
+    let pieces = ground::stretches(town.0.shown()).into_iter().flat_map(|it| it.pieces).collect();
+    let stand = wood.filter(|_| stays).and_then(|it| it.stand.clone());
+    if stand.is_none() {
+        // The next frame grows them for its level.
+        squares.level = None;
+    }
+    commands.insert_resource(Wood { forest, pieces, stand });
 }
 
+/// The forest around a rider who comes over a gate stays: the same one grows on both maps.
+fn keep(over: Res<Over>, squares: Res<Squares>, afar: Option<Res<Afar>>) {
+    let far = afar.iter().flat_map(|it| it.here.iter().copied());
+    squares.here.values().map(|it| it.0).chain(far).for_each(|it| over.keep(it));
+}
+
+/// The part of the country that a square covers.
 fn area_of((column, row): (i32, i32)) -> Area {
     let half = SQUARE / 2.0;
     Area::around((column as f32 * SQUARE, row as f32 * SQUARE), (half, half))
@@ -219,7 +231,7 @@ fn detail_at(level: Level, distance: f32, now: Option<Detail>) -> Option<Detail>
 fn grow_and_go(
     mut commands: Commands,
     mut wood: ResMut<Wood>,
-    shape: Res<Shape>,
+    (shape, town): (Res<Shape>, Res<Town>),
     choice: Option<Res<QualityChoice>>,
     camera: Single<&Transform, Eye>,
     growing: Query<(), With<Growing>>,
@@ -234,7 +246,8 @@ fn grow_and_go(
         wood.stand = Some(Arc::new(Stand::grown(details(level).iter().map(|it| it.1))));
     }
     let Some(stand) = wood.stand.clone() else { return };
-    let at = camera.translation.xz();
+    let net = Net::over(town.0.region);
+    let at = net.out(camera.translation.xz());
     let Vec2 { x, y: z } = at;
     let Squares { here, grew, .. } = &mut *squares;
     here.retain(|&square, &mut (entity, detail)| {
@@ -265,84 +278,24 @@ fn grow_and_go(
             continue;
         }
         let (forest, stand) = (wood.forest.clone(), Arc::clone(&stand));
-        let near = wood.pieces.iter().filter(|piece| piece.area().overlaps(&area));
+        let part = net.part(&area);
+        let near = wood.pieces.iter().filter(|piece| piece.area().overlaps(&part));
         let pieces: Vec<Piece> = near.copied().collect();
-        let relief = shape.0.within(&area.grown(SQUARE));
+        let relief = shape.0.within(&part.grown(SQUARE));
         let work = Work::start(move || {
-            grown(&forest, &relief, &pieces, (square, area), &stand, (level, at)).mesh()
+            grown(&forest, &relief, &pieces, (net, square), &stand, (level, at)).mesh()
         });
         let growing = Growing { work: Some(work), has_shadow: has_shadow(level, detail) };
         let entity = if let Some((entity, _)) = old {
             commands.entity(entity).insert(growing);
             entity
         } else {
-            let (x, z) = area.middle();
-            let place = Transform::from_xyz(x, 0.0, z);
+            let place = net.place(area.middle().into());
             commands.spawn((Name::new("Forest"), Trees, growing, place, Visibility::default())).id()
         };
         here.insert(square, (entity, detail));
         grew.insert(entity, at);
     }
-}
-
-/// Everything that grows on a square, around its middle, for a camera about here.
-fn grown(
-    forest: &Forest,
-    relief: &Relief,
-    pieces: &[Piece],
-    ((column, row), area): ((i32, i32), Area),
-    stand: &Stand,
-    (level, camera): (Level, Vec2),
-) -> Thicket {
-    let seen = SeenGround::within(relief, pieces, &area);
-    let (middle_x, middle_z) = area.middle();
-    let foot = |x: f32, z: f32| Vec3::new(x - middle_x, seen.height(x, z), z - middle_z);
-    let steps_from = |x: f32, z: f32| steps_at(level, camera.distance(Vec2::new(x, z)));
-    let mut thicket = Thicket::default();
-    for tree in forest.trees(&area) {
-        for step in steps_from(tree.at.0, tree.at.1) {
-            thicket.tree(&tree, foot(tree.at.0, tree.at.1), stand, step);
-        }
-    }
-    let part = forest.within(&area);
-    let seed = u64::from(column.cast_unsigned()) << 32 | u64::from(row.cast_unsigned());
-    // What grows at a place is the same in every step of detail.
-    let of_place = |place: u16, kind: u64| {
-        let mut rng = fastrand::Rng::with_seed(seed ^ (u64::from(place) << 48) ^ kind);
-        rng.u64(..);
-        rng
-    };
-    let count = (SQUARE / UNDERGROWTH).round() as u16;
-    let nearest = steps_at(level, area.distance(camera.x, camera.y));
-    let nearest = nearest.map(|it| stride(it.1)).min().unwrap_or(1);
-    let is_one_of = |place: u16, stride: u16| {
-        (place % count).is_multiple_of(stride) && (place / count).is_multiple_of(stride)
-    };
-    for place in (0..count * count).filter(|it| is_one_of(*it, nearest)) {
-        let mut rng = of_place(place, 0x6a55);
-        let x = area.low.0 + (f32::from(place % count) + rng.f32()) * UNDERGROWTH;
-        let z = area.low.1 + (f32::from(place / count) + rng.f32()) * UNDERGROWTH;
-        let (thick, light) = (part.undergrowth(x, z), part.light(x, z));
-        // In the shade, less grows.
-        if rng.f32() < thick * (0.45 + 0.55 * light) {
-            for step in steps_from(x, z).filter(|it| is_one_of(place, stride(it.1))) {
-                thicket.undergrowth(foot(x, z), (thick, light), step, &mut rng.clone());
-            }
-        }
-    }
-    let count = (SQUARE / SAPLINGS) as u16;
-    for place in 0..count * count {
-        let mut rng = of_place(place, 0x5a91);
-        let along = |step: u16, share: f32| (f32::from(step) + share) * SQUARE / f32::from(count);
-        let x = area.low.0 + along(place % count, rng.f32());
-        let z = area.low.1 + along(place / count, rng.f32());
-        if rng.f32() < part.undergrowth(x, z) * (1.0 - part.light(x, z)) {
-            for step in steps_from(x, z) {
-                thicket.sapling(foot(x, z), step, &mut rng.clone());
-            }
-        }
-    }
-    thicket
 }
 
 /// Shows the squares whose mesh is ready, a few in each frame, from the nearest on. Where frames take

@@ -8,7 +8,7 @@ use super::leafy::{Leafy, PlantPaint};
 use crate::{
     ground::{Shape, Town},
     on_foot::{OnFoot, Player},
-    travel::{MapStage, OnEachMap},
+    travel::{Journey, MapStage, OnEachMap, Over, RidesOver, rides_over},
 };
 
 /// The places that the shader knows. The player went from the last one to the first one.
@@ -42,12 +42,24 @@ pub(super) struct TouchPlugin;
 impl Plugin for TouchPlugin {
     fn build(&self, app: &mut App) {
         app.init_resource::<Trail>()
-            .on_each_map(MapStage::After, || |mut trail: ResMut<Trail>| *trail = Trail::default())
+            .on_each_map(MapStage::After, || forget)
+            .add_systems(RidesOver, go_on)
             .add_systems(
                 Update,
                 bend.run_if(resource_exists::<Shape>.and_then(resource_exists::<Town>)),
             );
     }
+}
+
+fn forget(journey: Option<Res<Journey>>, mut trail: ResMut<Trail>) {
+    if !rides_over(journey) {
+        *trail = Trail::default();
+    }
+}
+
+/// The grass behind a rider who comes over a gate rises as if there was none.
+fn go_on(over: Res<Over>, mut trail: ResMut<Trail>) {
+    trail.0.iter_mut().for_each(|it| it.0 = over.place(it.0));
 }
 
 /// Where the player was just now, on the ground, from the newest place on, with the seconds since then
@@ -110,7 +122,7 @@ fn bend(
     let (beside, front) = if is_walking { (BESIDE_A_WALKER, 0.0) } else { (BESIDE_A_BIKE, FRONT) };
     let place = player.place();
     let at = place.translation + place.forward() * front;
-    let grows = may_grow(&town.0, at.x, at.z);
+    let grows = may_grow(town.0.shown(), at.x, at.z);
     trail.go_on(at.with_y(shape.0.height(at.x, at.z)), time.delta_secs(), grows);
     let places = trail.places();
     let has_changed = |now: &Leafy| {

@@ -4,7 +4,7 @@
 //! Each map keeps its own metres. Some are also turned in the country, so that a road goes straight on
 //! through every gate: both of its ends are the same point here, and look in opposite directions.
 
-use crate::region::Region;
+use crate::{map::Lot, region::Region};
 
 /// A point, `x` before `z`.
 type Point = (f32, f32);
@@ -32,11 +32,30 @@ impl Laid {
         Self { turn: -self.turn, ..self }.turned((x - self.at.0, z - self.at.1))
     }
 
+    /// The same map as it lies on another one, in the metres of that one.
+    #[must_use]
+    pub fn seen_from(self, other: Self) -> Self {
+        Self { at: other.back(self.at), turn: self.turn - other.turn }
+    }
+
+    /// This direction of the country, on the map.
+    #[must_use]
+    pub fn turned_back(self, ahead: Point) -> Point {
+        Self { turn: -self.turn, ..self }.turned(ahead)
+    }
+
     /// This direction on the map, in the country.
     #[must_use]
     pub fn turned(self, (x, z): Point) -> Point {
         let (sin, cos) = self.turn.sin_cos();
         (x * cos - z * sin, x * sin + z * cos)
+    }
+
+    /// This lot of the map, in the country.
+    pub(crate) fn lot(self, lot: &Lot) -> Lot {
+        let (width, depth) = lot.size();
+        let half = (width / 2.0, depth / 2.0);
+        Lot::around(self.out(lot.middle()), half, self.turned(lot.ahead()))
     }
 }
 

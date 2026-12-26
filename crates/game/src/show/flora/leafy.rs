@@ -16,6 +16,7 @@ use super::{
     touch::{PLACES, TouchPlugin},
 };
 use crate::{
+    ground::Town,
     quality::{self, QualityChoice},
     town_look::Look,
     travel::{MapStage, OnEachMap},
@@ -30,9 +31,13 @@ pub(crate) type Leafy = ExtendedMaterial<StandardMaterial, Wind>;
 /// shade. `leafy.wesl` does it.
 #[derive(Asset, AsBindGroup, TypePath, Debug, Clone, Default)]
 pub(crate) struct Wind {
-    /// The share of the sunlight that the shade takes away, from 0 to 1, then 1 where bark has a relief.
+    /// The share of the sunlight that the shade takes away, from 0 to 1. Then how the map lies in the
+    /// country, as in [`Laid`](benskin_sim::country::Laid): how far it is turned, and where its zero is.
     #[uniform(100)]
     pub(crate) shade: Vec4,
+    /// 1 where bark has a relief, then nothing.
+    #[uniform(100)]
+    pub(super) bark: Vec4,
     /// The middle of what the player bends, how far it reaches, and how far a plant is that still bends.
     #[uniform(100)]
     pub(super) around: Vec4,
@@ -107,7 +112,24 @@ impl Plugin for FloraPlugin {
             .init_resource::<Solid>()
             .add_systems(PreUpdate, hang_pictures.run_if(|it: Res<Album>| !it.is_painted()))
             .add_systems(Update, carve)
-            .on_each_map(MapStage::Now, || measure);
+            .on_each_map(MapStage::Now, || (measure, lay_the_wind));
+    }
+}
+
+/// The gusts cross the country, so that no leaf jumps when the next map takes over.
+fn lay_the_wind(
+    town: Res<Town>,
+    paint: Res<PlantPaint>,
+    mut leaves: ResMut<Assets<Leafy>>,
+    mut portraits: ResMut<Assets<Portrait>>,
+) {
+    let laid = town.0.region.laid();
+    let lie = |shade: &mut Vec4| *shade = Vec4::new(shade.x, laid.turn, laid.at.0, laid.at.1);
+    if let Some(mut paint) = leaves.get_mut(&paint.leaves) {
+        lie(&mut paint.extension.shade);
+    }
+    if let Some(mut paint) = portraits.get_mut(&paint.portraits) {
+        lie(&mut paint.extension.shade);
     }
 }
 
@@ -119,11 +141,11 @@ fn carve(
 ) {
     let has_room = Platform::of_this_build() == Platform::Computer;
     let carved = f32::from(u8::from(has_room && quality::now(choice) >= Level::Strong));
-    let is_new = |leaf: &Leafy| leaf.extension.shade.y.to_bits() != carved.to_bits();
+    let is_new = |leaf: &Leafy| leaf.extension.bark.x.to_bits() != carved.to_bits();
     if leaves.get(&paint.leaves).is_some_and(is_new)
         && let Some(mut leaf) = leaves.get_mut(&paint.leaves)
     {
-        leaf.extension.shade.y = carved;
+        leaf.extension.bark.x = carved;
     }
 }
 

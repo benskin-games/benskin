@@ -14,7 +14,10 @@ use crate::{
     ground::Streamed,
     play::groves::Trunks,
     power::Power,
+    street,
 };
+
+mod late;
 
 const STEP: Duration = Duration::from_micros(15_625);
 
@@ -51,12 +54,26 @@ fn region(app: &App) -> Region {
     app.world().resource::<Town>().0.region
 }
 
-/// Puts the bike in the gate to this map, and waits until the picture is back.
+/// Puts the bike in the gate to this map, or a little behind it when the map shows what is there. Waits
+/// until the next map is made, and until the picture is back.
 fn ride_through_the_gate(app: &mut App, to: Region) {
-    let at = app.world().resource::<Town>().0.gate_to(to).unwrap().at;
+    let town = &app.world().resource::<Town>().0;
+    let (gate, shows) = (*town.gate_to(to).unwrap(), town.shown().joins().next().is_some());
+    let behind = if shows { over::BEHIND + 5.0 } else { 0.0 };
+    let at = (Vec2::from(gate.at) - Vec2::from(gate.inwards) * behind).into();
     let mut bikes = app.world_mut().query_filtered::<&mut Transform, With<Bike>>();
     let mut bike = bikes.single_mut(app.world_mut()).unwrap();
     (bike.translation.x, bike.translation.z) = at;
+    app.update();
+    let since = std::time::Instant::now();
+    let is_ready = |app: &App| {
+        let world = app.world();
+        region(app) == to || world.resource::<Next>().has(to, nights::today(world))
+    };
+    while shows && !is_ready(app) {
+        assert!(since.elapsed().as_secs() < 100, "nobody makes the map behind the gate");
+        app.update();
+    }
     (0..150).for_each(|_| app.update());
 }
 
@@ -73,6 +90,9 @@ fn things(app: &mut App) -> BTreeMap<String, usize> {
 #[test]
 fn a_ride_there_and_back_brings_the_same_town_back() {
     let mut app = game();
+    // The first ride leads to a map that shows its neighbours, as in the game.
+    ride_through_the_gate(&mut app, Region::FirstRoad);
+    ride_through_the_gate(&mut app, Region::LargeTown);
     let before = things(&mut app);
     ride_through_the_gate(&mut app, Region::FirstRoad);
     assert_eq!(region(&app), Region::FirstRoad);
@@ -150,8 +170,8 @@ fn the_road_goes_on_to_the_mountain_town_with_its_own_riders() {
         assert!(there.contains_key(name), "no {name} in {there:?}");
     }
     assert!(!there.contains_key("Bench"), "a person placed it in the large town");
-    let network = Network::of(&app.world().resource::<Town>().0);
-    assert_eq!(app.world().resource::<Power>().network, network, "the cables of another map");
+    let network = Network::of(app.world().resource::<Town>().0.shown());
+    assert!(app.world().resource::<Power>().network == network, "the cables of another map");
 }
 
 #[test]

@@ -6,13 +6,10 @@
 //!
 //! Every thing with a place in the world belongs to its map, unless it has [`Stays`].
 
-use std::sync::{Mutex, PoisonError};
-
 use avian3d::prelude::*;
 use benskin_sim::{
     map::{Days, Map},
     region::{Gate, Region},
-    relief::Relief,
 };
 use bevy::{
     ecs::{
@@ -34,7 +31,6 @@ use crate::{
     police::Check,
     runaway::Runner,
     seeds::ReadSeeds,
-    street,
     theft::StolenBike,
     work::Work,
 };
@@ -97,7 +93,9 @@ pub enum Journey {
     /// On a map.
     #[default]
     Rides,
-    /// Through a gate, for this many seconds.
+    /// Over a gate whose other side is ready: the next frame is on the next map.
+    RidesOver(Region),
+    /// Through a gate into a map that nobody saw before, for this many seconds.
     Leaves(Gate, f32),
     /// The bike sleeps, for this many seconds, until [the town of the next morning](nights) is there.
     Sleeps(f32),
@@ -110,15 +108,12 @@ impl Journey {
     #[must_use]
     pub fn darkness(&self) -> f32 {
         match self {
-            Self::Rides => 0.0,
+            Self::Rides | Self::RidesOver(_) => 0.0,
             Self::Leaves(_, since) | Self::Sleeps(since) => (since / FADES).min(1.0),
             Self::ComesIn(since) => (1.0 - since / FADES).max(0.0),
         }
     }
 }
-
-/// The ground of a map, and its shape.
-type Land = (Map, Relief);
 
 /// A map with all the parts that another thread makes.
 type Prepared = (Land, Ready);
@@ -131,62 +126,6 @@ struct Making(Option<(Region, Days, Work<Prepared>)>);
 /// [a place of its own](nights), so that a night near a gate ends too.
 #[derive(Resource, Default, Deref, DerefMut)]
 struct Next(Making);
-
-/// The smaller maps that the game has made.
-static LANDS: Mutex<Vec<(Region, Land)>> = Mutex::new(Vec::new());
-
-/// The map of this region, with the holes of its roads. It is made once.
-#[must_use]
-pub fn land(region: Region) -> Land {
-    if region == Region::LargeTown {
-        return (street::map(), street::relief());
-    }
-    let known = || LANDS.lock().unwrap_or_else(PoisonError::into_inner);
-    if let Some((_, land)) = known().iter().find(|(it, _)| *it == region) {
-        return land.clone();
-    }
-    let map = Map::of(region, street::SEED);
-    let relief = street::relief_of(&map);
-    let land = (map, relief);
-    known().push((region, land.clone()));
-    land
-}
-
-/// The map of this region once the nights of a game have changed it.
-fn land_after(region: Region, days: Days) -> Land {
-    let drawn = land(region);
-    if days.nights == 0 {
-        return drawn;
-    }
-    let map = drawn.0.after(days);
-    // Whoever builds the town asks for these, and may not have the time to wait.
-    let _ = map.vehicles();
-    let relief = street::relief_of(&map);
-    (map, relief)
-}
-
-/// Starts the game on this map in place of the large town.
-pub fn start_on(app: &mut App, region: Region) {
-    start_after(app, region, Days::default());
-}
-
-/// The same, after the nights of a game.
-pub(crate) fn start_after(app: &mut App, region: Region, days: Days) {
-    let (map, relief) = land_after(region, days);
-    app.insert_resource(Town(map)).insert_resource(Shape(relief));
-}
-
-/// The map that someone who works on the game asked for, as in `BENSKIN_MAP=mountain-town`.
-#[must_use]
-pub fn asked_region() -> Option<Region> {
-    let asked = std::env::var("BENSKIN_MAP").ok()?;
-    let region = Region::from_key(&asked);
-    if region.is_none() {
-        let known = Region::ALL.map(Region::key);
-        warn!("no map has the name {asked}: choose one of {known:?}");
-    }
-    region
-}
 
 /// Lets the player ride to other maps.
 pub struct TravelPlugin;
@@ -201,7 +140,10 @@ impl Plugin for TravelPlugin {
             .init_resource::<Kinds>()
             // Who is on the street of a game depends on its seed and on its map.
             .configure_sets(OpenGame, (ReadSeeds, GoThere).chain())
-            .add_systems(PreUpdate, change_the_map.run_if(is_dark))
+            .init_schedule(RidesOver)
+            .init_resource::<SkyTurn>()
+            .add_systems(Update, over::turn_the_sky)
+            .add_systems(PreUpdate, (change_the_map.run_if(is_dark), ride_over).chain())
             .add_systems(FixedUpdate, (prepare, leave, pass_time).chain().before(bike::drive))
             .add_plugins(nights::plugin);
     }
@@ -236,24 +178,40 @@ fn leave(
     town: Res<Town>,
     mut journey: ResMut<Journey>,
     bike: Option<Single<&Transform, Ridden>>,
+    (next, today): (Res<Next>, Today),
     (clients, runners, stolen, checks): Watching,
 ) {
     let Some(bike) = bike.filter(|_| *journey == Journey::Rides) else { return };
-    let Some(gate) = town.0.leaves(bike.translation.x, bike.translation.z) else { return };
+    let (x, z) = (bike.translation.x, bike.translation.z);
+    let over = town.0.is_over(x, z);
+    let shows_nothing = town.0.shown().joins().next().is_none();
+    let gate = match over {
+        Some((join, far)) if far > over::BEHIND => join.gate(),
+        _ if shows_nothing => match town.0.leaves(x, z) {
+            Some(gate) => *gate,
+            None => return,
+        },
+        _ => return,
+    };
     let goes_there =
         |beyond: Option<&Beyond>| beyond.is_some_and(|it| gate.to.leads(town.0.region, it.0));
     let is_free = clients.iter().all(goes_there)
         && runners.iter().all(|runner| runner.end().is_some())
         && !stolen.iter().any(StolenBike::is_chased)
         && !checks.iter().any(Check::waits_for_an_answer);
-    if is_free {
-        *journey = Journey::Leaves(*gate, 0.0);
+    if !is_free {
+        return;
+    }
+    if !shows_nothing && next.has(gate.to, today.days()) {
+        *journey = Journey::RidesOver(gate.to);
+    } else if over.is_none_or(|(_, far)| far > over::AT_LAST) {
+        *journey = Journey::Leaves(gate, 0.0);
     }
 }
 
 fn pass_time(time: Res<Time>, mut journey: ResMut<Journey>) {
     match &mut *journey.bypass_change_detection() {
-        Journey::Rides => return,
+        Journey::Rides | Journey::RidesOver(_) => return,
         Journey::Leaves(_, since) | Journey::Sleeps(since) => *since += time.delta_secs(),
         Journey::ComesIn(since) if *since < FADES => *since += time.delta_secs(),
         done @ Journey::ComesIn(_) => *done = Journey::Rides,
@@ -276,10 +234,25 @@ type OfTheMap = (With<Transform>, Without<ChildOf>, Without<Stays>);
 fn change_the_map(world: &mut World) {
     let Journey::Leaves(gate, _) = *world.resource::<Journey>() else { return };
     let from = world.resource::<Town>().0.region;
+    // Whoever rode on behind the gate stays where they are, and does not go back to it.
+    let mut bikes = world.query_filtered::<&Transform, With<Bike>>();
+    let town = &world.resource::<Town>().0;
+    let is_over =
+        bikes.iter(world).any(|it| town.is_over(it.translation.x, it.translation.z).is_some());
     let days = nights::today(world);
     let land = world.resource_mut::<Next>().finish(gate.to, days);
-    go_to(world, land, Arrives::From(from));
+    go_to(world, land, if is_over { Arrives::Over(from) } else { Arrives::From(from) });
     world.insert_resource(Journey::ComesIn(0.0));
+}
+
+/// The next map takes over around a rider who sees both.
+fn ride_over(world: &mut World) {
+    let Journey::RidesOver(to) = *world.resource::<Journey>() else { return };
+    let days = nights::today(world);
+    let from = world.resource::<Town>().0.region;
+    let land = world.resource_mut::<Next>().finish(to, days);
+    go_to(world, land, Arrives::Over(from));
+    world.insert_resource(Journey::Rides);
 }
 
 /// In [`OpenGame`](crate::games::OpenGame), what takes the player to the map of the game that opens.
@@ -301,6 +274,8 @@ pub(crate) fn open_on(world: &mut World, region: Region) {
 enum Arrives {
     /// At the gate that leads back to this one.
     From(Region),
+    /// At the same place of the country, from this map.
+    Over(Region),
     /// In the [`first_place`] of the map.
     Anywhere,
     /// Where they were: it is the same place on the next day.
@@ -312,22 +287,48 @@ fn go_to(world: &mut World, ((map, relief), ready): Prepared, arrives: Arrives) 
     type Left = (Entity, Has<OnFoot>, Has<Client>, Has<Beyond>);
     let mut left = world.query_filtered::<Left, Or<(OfTheMap, With<Client>)>>();
     let goes_on = |&(_, walks, sits, beyond): &(Entity, bool, bool, bool)| match arrives {
-        Arrives::From(_) => sits && beyond,
+        Arrives::From(_) | Arrives::Over(_) => sits && beyond,
         Arrives::Anywhere => false,
         // A driver who slept beside the bike is still there in the morning.
         Arrives::There => walks,
     };
     let left: Vec<_> = left.iter(world).filter(|it| !goes_on(it)).collect();
+    if let Arrives::Over(from) = arrives {
+        world.insert_resource(Over::between(from, map.region));
+        over::move_all(world);
+    }
+    world.insert_resource(Town(map));
+    world.insert_resource(Shape(relief));
+    world.insert_resource(ready);
+    let is_over = matches!(arrives, Arrives::Over(_));
+    if is_over {
+        world.run_schedule(RidesOver);
+    }
     for (entity, ..) in left {
+        if is_over && world.resource::<Over>().keeps(entity) {
+            continue;
+        }
         // Something that left before may have taken it along.
         if let Ok(entity) = world.get_entity_mut(entity) {
             entity.despawn();
         }
     }
-    let to = map.region;
-    world.insert_resource(Town(map));
-    world.insert_resource(Shape(relief));
-    world.insert_resource(ready);
+    if !is_over {
+        put_the_bike(world, arrives);
+    }
+    for schedule in MapStage::ALL {
+        world.run_schedule(schedule);
+    }
+    world.remove_resource::<Ready>();
+    info!("the player is on the map {} now", world.resource::<Town>().0.region.key());
+}
+
+/// Whether the map comes while the player rides over a gate: then nothing may appear before them.
+pub(crate) fn rides_over(journey: Option<Res<Journey>>) -> bool {
+    journey.is_some_and(|journey| matches!(*journey, Journey::RidesOver(_)))
+}
+
+fn put_the_bike(world: &mut World, arrives: Arrives) {
     let first = {
         let (town, shape) = (world.resource::<Town>(), world.resource::<Shape>());
         let from = if let Arrives::From(region) = arrives { Some(region) } else { None };
@@ -345,11 +346,6 @@ fn go_to(world: &mut World, ((map, relief), ready): Prepared, arrives: Arrives) 
     if arrives == Arrives::There {
         nights::put_the_driver_beside_the_bike(world);
     }
-    for schedule in MapStage::ALL {
-        world.run_schedule(schedule);
-    }
-    world.remove_resource::<Ready>();
-    info!("the player is on the map {} now", to.key());
 }
 
 /// Where a bike stands first on a map: at the gate that leads back to `from`, or else on the main
@@ -362,9 +358,15 @@ pub(crate) fn first_place(map: &Map, shape: &Shape, from: Option<Region>) -> Tra
     bike::standing(shape, x, z).with_rotation(bike::looking(gate.inwards.into()))
 }
 
+mod lands;
 pub(crate) mod nights;
+mod over;
 mod ready;
+pub(crate) use lands::start_after;
+use lands::{Land, land_after};
+pub use lands::{asked_region, land, start_on};
 use nights::Today;
+pub(crate) use over::{Over, RidesOver, SkyTurn};
 use ready::{Kinds, Ready};
 pub(crate) use ready::{MakesAhead, OfAMap, ThisMap};
 

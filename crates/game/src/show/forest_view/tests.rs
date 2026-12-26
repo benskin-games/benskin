@@ -1,14 +1,17 @@
-use benskin_sim::{map::Map, region::Region};
+use benskin_sim::{map::Map, region::Region, relief::Relief};
 use bevy::ecs::system::RunSystemOnce;
 
 use super::*;
+use crate::flora::Thicket;
 
 /// The most triangles of the forest all around a camera, on the lowest level. A phone sees about
 /// a third of them at once.
 const MOST_TRIANGLES: usize = 60_000;
 
-fn all_around(level: Level, (x, z): (f32, f32)) -> usize {
+fn all_around(level: Level, at: (f32, f32)) -> usize {
     let map = Map::of(Region::ForestVillage, 21);
+    let net = Net::over(map.region);
+    let (x, z) = net.out(at.into()).into();
     let forest = Forest::of(&map).expect("the village stands in a forest");
     let relief = Relief::of(&map);
     let stand = Stand::grown(details(level).iter().map(|it| it.1));
@@ -17,14 +20,12 @@ fn all_around(level: Level, (x, z): (f32, f32)) -> usize {
     let counts = squares.filter_map(|square| {
         let area = area_of(square);
         detail_at(level, area.distance(x, z), None)?;
-        let near = relief.within(&area.grown(SQUARE));
-        Some(
-            grown(&forest, &near, &[], (square, area), &stand, (level, Vec2::new(x, z)))
-                .triangles(),
-        )
+        let near = relief.within(&net.part(&area).grown(SQUARE));
+        let from = (level, Vec2::new(x, z));
+        Some(grown(&forest, &near, &[], (net, square), &stand, from).triangles())
     });
     let near: usize = counts.sum();
-    let pictures = afar::pictures(&forest, &relief, level, Vec2::new(x, z));
+    let pictures = afar::pictures(&forest, &relief, level, (net, Vec2::new(x, z)));
     near + pictures.iter().map(Thicket::triangles).sum::<usize>()
 }
 
