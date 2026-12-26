@@ -31,7 +31,7 @@ mod surface;
 mod ways;
 
 pub use area::{Area, Lot};
-pub use building::{Building, BuildingKind};
+pub use building::{Building, BuildingKind, CHAIR};
 pub use bump::{BumpKind, Pit, SpeedBump};
 pub use days::Days;
 pub use hill::Hill;
