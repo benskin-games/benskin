@@ -15,13 +15,11 @@ use crate::{
     checkpoint::{self, Fault, Officer},
     colleagues::Respect,
     comfort::Comfort,
-    crash::{Crash, Obstacle},
     drench::refuses,
     fallen_pole::Down,
     pair,
     parts::{Broken, Part},
     passenger::{self, RunawayResponse},
-    riding::TOP_SPEED,
     shop::{self, Item, Kit},
     shortcut::Temper,
     tariffs::Tariffs,
@@ -31,6 +29,7 @@ use crate::{
 };
 
 mod average;
+mod drinks;
 mod moving;
 mod others;
 mod poles;
@@ -41,6 +40,7 @@ mod strangers;
 mod ways;
 
 pub use average::{average_net, average_net_in, average_net_in_a_row, play_in_a_row};
+pub use drinks::Drinks;
 pub use moving::Moves;
 pub use others::Manners;
 use others::{Others, Search};
@@ -117,6 +117,8 @@ pub struct Driver {
     pub owners: [Temper; shortcuts::OWNERS],
     /// Whether they take a second client along.
     pub second: SecondClient,
+    /// How often they stop at a bar.
+    pub drinks: Drinks,
     /// What they do with someone who moves house.
     pub moves: Moves,
     /// What they do about a fallen pole.
@@ -223,6 +225,7 @@ pub fn play_under(sky: &Sky, driver: impl Into<Driver>, tariffs: &Tariffs, seed:
     let mut poles = Rng::with_seed(seed ^ poles::POLES_SEED);
     let mut elapsed = 0;
     let mut rides = 0;
+    let mut bar = drinks::Bar::default();
 
     let works = tariffs.time.day - driver.sleeps.map_or(0, |sleeps| sleeps.way(tariffs));
     loop {
@@ -264,6 +267,7 @@ pub fn play_under(sky: &Sky, driver: impl Into<Driver>, tariffs: &Tariffs, seed:
         let (fare, exposure) = (pays(&wish), wish.exposure(tariffs));
         elapsed += ride + others.stop_for_one_in_trouble(&tariffs.time);
         rides += 1;
+        let drunk = bar.drunk_at(starts);
         wallet.pay(tariffs.costs.fuel_per_ride);
 
         let way = &driver.shortcuts;
@@ -281,7 +285,8 @@ pub fn play_under(sky: &Sky, driver: impl Into<Driver>, tariffs: &Tariffs, seed:
         let lacks_light = checkpoint::lacks_light(weather, has_light);
         let chance =
             broken.checkpoint_chance(checkpoint::chance_on(USUAL_ROAD) * exposure, is_dark);
-        if rng.f32() < checkpoint::chance_for(chance, lacks_light) && !ridden.avoids_check {
+        let chance = drunk.check_chance(checkpoint::chance_for(chance, lacks_light));
+        if rng.f32() < chance && !ridden.avoids_check {
             // Without a warning, it is too late to turn off.
             let warned = others.help();
             if warned && rider.turns_off() {
@@ -292,8 +297,8 @@ pub fn play_under(sky: &Sky, driver: impl Into<Driver>, tariffs: &Tariffs, seed:
                 let officer = random_officer(&mut rng);
                 let response = rider.at_checkpoint(officer, warned && !turned_off, &mut rng);
                 let papers_valid = checkpoint::papers_are_valid(rng.f32());
-                let fault = Fault::found(papers_valid, clients, lacks_light);
-                let escaped = checkpoint::gets_away(rng.f32());
+                let fault = Fault::found(papers_valid, clients, lacks_light, drunk);
+                let escaped = checkpoint::gets_away(rng.f32(), drunk);
                 let tariffs = &tariffs.checkpoint;
                 let outcome = checkpoint::resolve(officer, response, fault, escaped, tariffs);
                 apply(outcome, &mut wallet, &mut elapsed);
@@ -340,8 +345,8 @@ pub fn play_under(sky: &Sky, driver: impl Into<Driver>, tariffs: &Tariffs, seed:
             }
         }
 
-        if parts.f32() < CRASH_CHANCE * exposure * broken.holes_hit(is_dark) {
-            let crash = crash(&mut parts, clients);
+        if parts.f32() < drunk.crash_chance(CRASH_CHANCE * exposure * broken.holes_hit(is_dark)) {
+            let crash = poles::crash(&mut parts, clients);
             broken = broken.and(crash.breaks(parts.f32(), std::array::from_fn(|_| parts.f32())));
             if poles::knocks_over(crash, &mut poles) {
                 closed = Some(Down::default());
@@ -352,7 +357,7 @@ pub fn play_under(sky: &Sky, driver: impl Into<Driver>, tariffs: &Tariffs, seed:
             let away = Away { seconds: visit.delay, is_dark };
             elapsed += parking.leave(away, &mut kit, &mut broken, &mut wallet, tariffs);
         }
-
+        elapsed += bar.visit(driver.drinks, rides, elapsed, &mut wallet, tariffs);
         if rides % RIDES_BETWEEN_DEPOSITS == 0
             && let Some(visit) = wallet.deposit(tariffs)
         {
@@ -381,13 +386,6 @@ pub fn play_under(sky: &Sky, driver: impl Into<Driver>, tariffs: &Tariffs, seed:
     let (respect, net) = (others.respect, wallet.total() - morning);
     let closed = closed.and_then(Down::sleep);
     DayReport { rides, net, kit, broken, wallet, respect, loan, stolen, owners, closed }
-}
-
-/// A crash with this many clients on board.
-fn crash(rng: &mut Rng, clients: usize) -> Crash {
-    let obstacle = Obstacle::ALL[rng.usize(..Obstacle::ALL.len())];
-    let closing = TOP_SPEED * (0.5 + 0.5 * rng.f32());
-    Crash { obstacle, closing, clients: clients as u8 }
 }
 
 #[cfg(test)]

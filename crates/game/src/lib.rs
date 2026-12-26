@@ -39,7 +39,9 @@ pub use play::soiled;
 pub use show::{duck, lens_drops, rain_sign, wet_clothes};
 
 // The modules that moved keep their names here.
+pub use play::bar;
 pub use play::bystanders;
+pub use play::drunk;
 pub use play::floored;
 pub use play::kick;
 pub use play::{
@@ -49,6 +51,7 @@ pub use play::{
     strangers, street, theft, touch, travel, trunks, watering, weather,
 };
 pub(crate) use play::{footing, standing, work};
+pub use show::bar_view;
 pub(crate) use show::bike_in_water;
 pub use show::floored_view;
 pub use show::kick_view;
@@ -75,7 +78,9 @@ pub use show::climbing_view;
 pub use show::foundations;
 pub(crate) use show::limb;
 
+pub(crate) use show::goods_look;
 pub(crate) use show::lamp_post;
+pub(crate) use show::landmark_look;
 pub(crate) use show::ministry_look;
 pub(crate) use show::village_look;
 
@@ -136,6 +141,7 @@ impl Plugin for SimulationPlugin {
             on_foot::OnFootPlugin,
             trunks::TrunksPlugin,
             (busy::BusyPlugin, deep_water::DeepWaterPlugin),
+            (drunk::DrunkPlugin, bar::BarPlugin),
             strangers::StrangersPlugin,
             moving::MovingPlugin,
             fallen_poles::FallenPolesPlugin,
@@ -166,7 +172,12 @@ pub fn add_game_plugins(app: &mut App, store: impl ports::TextStore) {
             rocks::RocksPlugin,
         ),
         textures::ModelTexturesPlugin,
-        (on_foot_view::OnFootViewPlugin, thrown::ThrownPlugin, floored_view::FlooredViewPlugin),
+        (
+            on_foot_view::OnFootViewPlugin,
+            bar_view::BarViewPlugin,
+            thrown::ThrownPlugin,
+            floored_view::FlooredViewPlugin,
+        ),
         kick_view::KickViewPlugin,
         // One call takes 15 plugins at most.
         (

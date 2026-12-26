@@ -130,6 +130,7 @@ pub(super) fn draw(
     if page.is_open() && !page.previews()
         || page.asks_first()
         || page.shows_counter()
+        || page.shows_bar()
         || page.takes_pictures()
         || !(whole || dashboard.map)
     {

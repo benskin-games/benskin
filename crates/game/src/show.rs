@@ -2,6 +2,7 @@
 
 pub mod air_wave;
 pub(crate) mod banks_view;
+pub mod bar_view;
 pub(crate) mod beams;
 pub mod beyond;
 pub(crate) mod bike_in_water;
@@ -35,6 +36,7 @@ pub mod foot_down;
 pub mod forest_view;
 pub mod foundations;
 pub(crate) mod glow;
+pub(crate) mod goods_look;
 pub(crate) mod ground_look;
 pub(crate) mod ground_photos;
 pub mod groves_view;
@@ -46,6 +48,7 @@ pub mod kit_view;
 pub mod lamp_button;
 pub(crate) mod lamp_post;
 pub mod lamps;
+pub(crate) mod landmark_look;
 pub mod lens_drops;
 pub(crate) mod limb;
 pub mod mini_map;

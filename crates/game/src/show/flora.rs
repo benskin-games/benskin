@@ -72,6 +72,7 @@ fn way_to_grow(look: Look) -> Option<Grow> {
             Tree::Bananas => palms::bananas,
             Tree::Cocoa => trees::cocoa,
             Tree::Cocoyam => garden::cocoyam,
+            Tree::Kapok => trees::kapok,
         },
         Look::Object(ObjectKind::LargeTree) => trees::shade_tree,
         Look::Object(ObjectKind::SmallTree) => trees::young_tree,
