@@ -47,6 +47,8 @@ fn sober_up(
 mod tests {
     use std::time::Duration;
 
+    use benskin_sim::night::Bill;
+
     use super::*;
 
     fn game(beers: f32) -> App {
@@ -74,7 +76,7 @@ mod tests {
     #[test]
     fn a_night_of_sleep_makes_him_sober() {
         let mut app = game(4.0);
-        app.world_mut().write_message(Morning { robbed: false });
+        app.world_mut().write_message(Morning { robbed: false, bill: Bill::default() });
         app.update();
         assert!(app.world().resource::<HowDrunk>().0.is_sober());
     }
