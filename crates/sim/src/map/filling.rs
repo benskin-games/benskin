@@ -3,7 +3,7 @@
 
 use fastrand::Rng;
 
-use crate::arena::Arena;
+use crate::{arena::Arena, scrapyards};
 
 use super::{
     Building, BuildingKind, Lot, Map, PASSAGE, Street, beside::NEAR_A_STREET, row::AGAINST,
@@ -176,6 +176,7 @@ impl Map {
             // A booth has no base of stones: on a slope, one side of it would hang in the air.
             && !self.is_steep(area)
             && arena.iter().flatten().all(|it| !it.overlaps(area))
+            && scrapyards::yards(&self.places).iter().all(|it| it.is_clear_of(area))
             && self.shortcuts.iter().all(|it| {
                 !it.free().grown(0.3).overlaps(area) && !it.yard().grown(0.3).overlaps(area)
             })

@@ -6,6 +6,7 @@
 //
 // Photos of real walls, roofs and boards give the grain. The colours stay those of the model.
 
+import benskin::show::sun_map::under_the_sun;
 import bevy_pbr::render::{
     forward_io::{VertexOutput, FragmentOutput},
     pbr_fragment::pbr_input_from_standard_material,
@@ -17,6 +18,8 @@ import bevy_pbr::render::pbr_functions::visibility_range_dither;
 struct Finish {
     // How much of the detail shows, from 0 to 1, then the dust that the rain splashes up a wall, linear.
     show: vec4<f32>,
+    // The share of the sunlight that the shade takes away, from 0 to 1, then nothing.
+    shade: vec4<f32>,
 };
 
 @group(constants::MATERIAL_BIND_GROUP) @binding(100) var<uniform> finish: Finish;
@@ -375,7 +378,7 @@ fn fragment(in: VertexOutput, @builtin(front_facing) is_front: bool) -> Fragment
     }
 
     var out: FragmentOutput;
-    out.color = apply_pbr_lighting(pbr_input);
+    out.color = under_the_sun(apply_pbr_lighting(pbr_input), pbr_input, finish.shade.x);
     out.color = main_pass_post_lighting_processing(pbr_input, out.color);
     // Until here, the opacity said what the triangle is made of.
     out.color.a = 1.0;

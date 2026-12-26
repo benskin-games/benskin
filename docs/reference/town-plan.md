@@ -51,6 +51,8 @@ lane of your own, use `own` in `edit`. Then write the file again and check it.
 - To put a building at one spot, or plants in rows, write a list of `Standing` or of `Field` in the file
   of the quarter. Then name the list in `standing()` or `plants()` of `layout/quarters.rs`. The front of
   each building looks at a street less than 20 m away. Plants without room do not grow.
+- What stands in one list of `Standing` may touch, as the covered way between two wards does. It only
+  takes the place of the houses that the streets brought.
   A new plant for fields is a `Crop`.
 - Your models [load by themselves](loading.md) when the player comes near. That page says what a new one needs.
 - Buildings that no quarter has yet need a `BuildingKind`. Send the model first, in its own pull

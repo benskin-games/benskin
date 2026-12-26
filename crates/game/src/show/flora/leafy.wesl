@@ -1,4 +1,4 @@
-// The wind in the leaves. Everything else is the standard material.
+// The wind in the leaves, and the shade between them. Everything else is the standard material.
 //
 // The mesh says how far the wind moves each corner, in metres, and when, from 0 to 1, in its second
 // texture coordinates. Its shadow stays still: it moves less than a hand.
@@ -6,12 +6,20 @@
 // A grove is one mesh with several copies of each plant, one for each step of detail. The alpha of
 // the corner colours says between which distances a copy shows: `Span` in `flora/span.rs` writes it.
 
+import benskin::show::sun_map::under_the_sun;
 import bevy_pbr::render::{
-    forward_io::{Vertex, VertexOutput, decompress_vertex},
+    forward_io::{Vertex, VertexOutput, FragmentOutput, decompress_vertex},
     mesh_functions,
     mesh_view_bindings::{globals, view},
+    pbr_fragment::pbr_input_from_standard_material,
+    pbr_functions::{alpha_discard, apply_pbr_lighting, main_pass_post_lighting_processing},
     view_transformations::position_world_to_clip,
 };
+@if(VISIBILITY_RANGE_DITHER)
+import bevy_pbr::render::pbr_functions::visibility_range_dither;
+
+// The share of the sunlight that the shade takes away, from 0 to 1, then nothing.
+@group(constants::MATERIAL_BIND_GROUP) @binding(100) var<uniform> shade: vec4<f32>;
 
 // Where the wind blows to.
 const WAY: vec3<f32> = vec3(0.83, 0.0, 0.55);
@@ -68,5 +76,19 @@ fn vertex(packed: Vertex) -> VertexOutput {
         out.visibility_range_dither =
             shows(vertex.color.a, distance(still.xz, view.lod_view_world_position.xz));
     }
+    return out;
+}
+
+@fragment
+fn fragment(in: VertexOutput, @builtin(front_facing) is_front: bool) -> FragmentOutput {
+@if(VISIBILITY_RANGE_DITHER)
+    visibility_range_dither(in.position, in.visibility_range_dither);
+
+    var pbr_input = pbr_input_from_standard_material(in, is_front);
+    pbr_input.material.base_color = alpha_discard(
+        pbr_input.material.flags, pbr_input.material.alpha_cutoff, pbr_input.material.base_color);
+    var out: FragmentOutput;
+    out.color = under_the_sun(apply_pbr_lighting(pbr_input), pbr_input, shade.x);
+    out.color = main_pass_post_lighting_processing(pbr_input, out.color);
     return out;
 }

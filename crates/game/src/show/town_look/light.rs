@@ -6,7 +6,7 @@ use benskin_sim::{
     quality::Level,
 };
 
-use super::{Look, Reach, Tree};
+use super::{Look, Reach, Tree, hospital, port, quarry, scrap};
 use crate::{goods_look, landmark_look, ministry_look, vehicle_look, village_look};
 
 impl Look {
@@ -15,7 +15,10 @@ impl Look {
     pub(crate) fn shows_from_afar(self) -> bool {
         !matches!(
             self,
-            Self::Building(BuildingKind::Display, _)
+            Self::Building(
+                BuildingKind::Display | BuildingKind::SchoolBell | BuildingKind::Stretcher,
+                _,
+            )
                 // A rider sees what is under its roof, so no box can lie there.
                 | Self::Building(BuildingKind::OpenHut, _)
                 | Self::Lamp
@@ -37,12 +40,20 @@ impl Look {
 
     /// The most triangles that it takes from some way off, and from far.
     pub(crate) fn most_from_afar(self) -> [usize; 2] {
+        if let Some(most) = scrap::most_from_afar(self) {
+            return most;
+        }
+        if port::models(self).is_some() {
+            return port::most_from_afar(self);
+        }
         match self {
             Self::Building(BuildingKind::EarthHouse | BuildingKind::OpenHut, _) => {
                 village_look::MOST_FROM_AFAR
             }
             // Its light copy is a file. From far, its fence, its hut, its gate and its sign are boxes.
             Self::Building(BuildingKind::Scrapyard, _) => [2_950, 132],
+            Self::Building(kind, _) if hospital::models(kind).is_some() => hospital::MOST,
+            Self::Building(kind, _) if kind.is_of_a_quarry() => quarry::most_from_afar(kind),
             Self::Building(kind, _) if landmark_look::models(kind).is_some() => {
                 landmark_look::MOST_FROM_AFAR
             }
@@ -160,6 +171,8 @@ impl Look {
             Self::Tree(Tree::Kapok) => None,
             // Each kind of tree in a view is a draw call.
             _ if self.is_plant() => by_level([140.0, 200.0, 250.0, 250.0, 250.0]),
+            // As far as the mesh of the town on a light level, and nearer than `town.rs` puts it there.
+            _ if self.stands_alone() => by_level([220.0, 220.0, 380.0, 380.0, 380.0]),
             Self::Object(PowerPole) => by_level([90.0, 110.0, 180.0, 250.0, 250.0]),
             // Each kind of sign in a view is a draw call, and a full street has many.
             _ if !self.shows_from_afar() => by_level([35.0, 45.0, 120.0, 250.0, 250.0]),
@@ -172,9 +185,7 @@ impl Look {
         let reach = self.reach_from_afar(level);
         match self.last_seen(level) {
             // No farther look takes over.
-            Some(middle) if !self.is_plant() && !self.is_spread_goods() => {
-                Reach { middle, ..reach }
-            }
+            Some(middle) if !self.stands_alone() => Reach { middle, ..reach },
             Some(last) => Reach { middle: reach.middle.min(last * 0.8), ..reach },
             None => reach,
         }
@@ -192,6 +203,14 @@ impl Look {
         if self.is_spread_goods() {
             return goods_look::reach(level);
         }
+        if let Self::Building(kind, _) = self
+            && kind.is_of_a_quarry()
+        {
+            return quarry::reach(kind, level);
+        }
+        if let Some(reach) = scrap::reach(self, level) {
+            return reach;
+        }
         let is_yard = matches!(self, Self::Building(BuildingKind::Scrapyard, _));
         if is_yard || matches!(self, Self::Vehicle(_)) {
             return match level {
@@ -205,6 +224,14 @@ impl Look {
                 Level::Strong => Reach { whole: 60.0, middle: 250.0 },
                 Level::Full => Reach { whole: 120.0, middle: 500.0 },
             };
+        }
+        if let Self::Building(kind, _) = self
+            && hospital::models(kind).is_some()
+        {
+            return hospital::reach(kind, level);
+        }
+        if port::models(self).is_some() {
+            return port::reach(self, level);
         }
         if matches!(self, Self::Building(BuildingKind::EarthHouse | BuildingKind::OpenHut, _)) {
             return village_look::reach(level);

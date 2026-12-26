@@ -10,6 +10,8 @@ use crate::street;
 
 /// The bike starts this far before a place, in metres.
 const BEFORE: f32 = 15.0;
+/// Below the tower that sorts the stones, on the track through the quarry.
+const PIT: (f32, f32) = (1146.5, -868.0);
 /// How far in front of the tables of a bar the bike stands, and how far aside, in metres.
 const BEFORE_A_BAR: (f32, f32) = (3.0, 4.0);
 /// How far from the middle of the road a rider keeps to the right, in metres.
@@ -45,6 +47,12 @@ pub(super) const UNITS: &[Unit] = &[
     unit("estate", "Villas along smooth streets", |_, scene| {
         scene.start = named(scene.region, PlaceKind::HousingEstate);
     }),
+    unit("hospital", "The large hospital, its gate and its pharmacies", |_, scene| {
+        scene.start = before(scene.region, |_| Some((1005.0, -271.4)));
+    }),
+    unit("lycee", "The lycée and its yard", |_, scene| {
+        scene.start = before(scene.region, |_| Some((892.0, -71.9)));
+    }),
     unit("scrapyard", "A yard with an open gate, to ride into", |_, scene| {
         scene.start = at_the_gate(scene.region, BuildingKind::Scrapyard);
     }),
@@ -53,6 +61,12 @@ pub(super) const UNITS: &[Unit] = &[
     }),
     unit("lowland", "Houses on posts", |_, scene| {
         scene.start = named(scene.region, PlaceKind::Lowland);
+    }),
+    unit("quarry", "The track between the rock and the machines", |_, scene| {
+        scene.start = before(scene.region, |_| Some(PIT));
+    }),
+    unit("port", "Containers, and trucks that wait at the gate", |_, scene| {
+        scene.start = named(scene.region, PlaceKind::Port);
     }),
 ];
 

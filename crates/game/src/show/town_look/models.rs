@@ -91,16 +91,6 @@ impl Look {
     }
 }
 
-pub(super) fn unfinished() -> Vec<(Vec3, Vec3)> {
-    // They lie inside the parts of the model, at the same places.
-    let floors = [3.3, 6.5, 9.7].map(|y| (Vec3::new(0.0, y, 0.0), Vec3::new(10.9, 0.18, 8.8)));
-    let posts = [(-4.8, 3.65), (-4.8, -3.95), (4.8, 3.65), (4.8, -3.95)]
-        .map(|(x, z)| (Vec3::new(x, 4.9, z), Vec3::new(0.3, 9.6, 0.3)));
-    let walls = (Vec3::new(0.0, 1.6, -3.82), Vec3::new(9.1, 2.7, 0.1));
-    let tank = (Vec3::new(-0.7, 11.0, -2.35), Vec3::new(3.3, 2.3, 2.3));
-    floors.into_iter().chain(posts).chain([walls, tank]).collect()
-}
-
 /// A house on a hill. Blocks of concrete under its base of stones reach the ground where it falls away.
 /// The stairs in front of the base are this much deeper than what is behind it, in metres.
 fn on_blocks(house: &'static str, stairs: f32) -> Vec<Part> {
@@ -122,31 +112,6 @@ fn market_shed() -> Vec<Part> {
     ];
     let on = |(name, x)| Part::Model(name, Transform::from_xyz(x, TABLES.0, TABLES.1));
     [model("building-market-shed")].into_iter().chain(goods.map(on)).collect()
-}
-
-/// The fence, the hut, the gate and the sign of the scrapyard. Those of the fence lie between the two
-/// sides of its sheets, so that nobody in the yard sees them.
-pub(super) fn scrapyard() -> Vec<(Vec3, Vec3, Option<Color>)> {
-    const SHEETS: Color = Color::srgb_u8(0x75, 0x52, 0x40);
-    const HUT: Color = Color::srgb_u8(0x4f, 0x5c, 0x58);
-    const IRON: Color = Color::srgb_u8(0x6b, 0x42, 0x30);
-    const SIGN: Color = Color::srgb_u8(0xcf, 0xc4, 0xab);
-    const THIN: f32 = 0.008;
-    let fence =
-        |x, z, wide, deep| (Vec3::new(x, 0.93, z), Vec3::new(wide, 1.74, deep), Some(SHEETS));
-    let post = |x| (Vec3::new(x, 1.42, 3.457), Vec3::new(0.09, 2.8, 0.09), Some(IRON));
-    vec![
-        fence(0.0, -3.557, 8.96, THIN),
-        fence(-4.514, -0.043, THIN, 6.88),
-        fence(4.514, -0.043, THIN, 6.88),
-        fence(-3.56, 3.471, 1.84, THIN),
-        fence(3.56, 3.471, 1.84, THIN),
-        (Vec3::new(-2.82, 1.16, -2.293), Vec3::new(2.04, 2.04, 1.54), Some(HUT)),
-        post(-2.62),
-        post(2.62),
-        (Vec3::new(0.0, 2.8, 3.457), Vec3::new(5.3, 0.08, 0.06), Some(IRON)),
-        (Vec3::new(0.0, 3.17, 3.457), Vec3::new(2.2, 0.5, 0.02), Some(SIGN)),
-    ]
 }
 
 fn building(kind: BuildingKind, edition: u8) -> Vec<Part> {
@@ -252,6 +217,57 @@ fn building(kind: BuildingKind, edition: u8) -> Vec<Part> {
         (BuildingKind::Floodlight, _) => vec![model("prop-floodlight")],
         (BuildingKind::Goal, _) => vec![model("prop-goal")],
         (BuildingKind::MarketShed, _) => vec![model("building-market-shed-2")],
+        // `textured` names their models.
+        (
+            BuildingKind::QuarryFace
+            | BuildingKind::QuarryCorner
+            | BuildingKind::StoneCrusher
+            | BuildingKind::StoneScreen
+            | BuildingKind::Conveyor
+            | BuildingKind::Weighbridge
+            | BuildingKind::StoneBreakers
+            | BuildingKind::GravelHeap
+            | BuildingKind::SandHeap
+            | BuildingKind::Boulders
+            | BuildingKind::Digger
+            | BuildingKind::WheelLoader
+            | BuildingKind::Hospital
+            | BuildingKind::Emergency
+            | BuildingKind::Ward
+            | BuildingKind::Walkway
+            | BuildingKind::HospitalGate
+            | BuildingKind::Pharmacy
+            | BuildingKind::Lycee
+            | BuildingKind::Classrooms
+            | BuildingKind::LyceeGate
+            | BuildingKind::FlagMast
+            | BuildingKind::SchoolBell
+            | BuildingKind::Stretcher
+            | BuildingKind::WreckCar
+            | BuildingKind::WreckHatchback
+            | BuildingKind::WreckMinibus
+            | BuildingKind::WreckStack
+            | BuildingKind::EngineRow
+            | BuildingKind::PanelRack
+            | BuildingKind::ScrapHeap
+            | BuildingKind::ScrapFence
+            | BuildingKind::ScrapGate
+            | BuildingKind::PartsShop
+            | BuildingKind::MechanicShed
+            | BuildingKind::QuayCrane
+            | BuildingKind::YardCrane
+            | BuildingKind::Containers
+            | BuildingKind::OpenContainer
+            | BuildingKind::Logs
+            | BuildingKind::CustomsHouse
+            | BuildingKind::PortGate
+            | BuildingKind::PortGoods
+            | BuildingKind::DockerBar
+            | BuildingKind::PortTruck
+            | BuildingKind::ContainerLifter
+            | BuildingKind::Forklift,
+            _,
+        ) => Vec::new(),
         (BuildingKind::RiderMonument, _) => vec![model("building-monument-rider")],
         (BuildingKind::DrumMonument, _) => vec![model("building-monument-drums")],
         (BuildingKind::ZebuStatue, _) => vec![model("building-zebu-statue")],

@@ -10,7 +10,7 @@ use crate::{
 mod drawn;
 mod hills;
 mod large_town;
-mod quarters;
+pub(crate) mod quarters;
 pub(crate) mod regions;
 mod waters;
 
