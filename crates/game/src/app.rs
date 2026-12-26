@@ -16,6 +16,7 @@ use crate::{
     bindings::BindingsPlugin,
     counter_page::CounterPagePlugin,
     daylight,
+    fallen_poles::FallenPolesMemoryPlugin,
     first_start::FirstStartPlugin,
     fullscreen::{self, FullscreenPlugin},
     games::{Games, GamesPlugin, Kept},
@@ -28,6 +29,7 @@ use crate::{
     money_plate::MoneyPlatePlugin,
     on_foot_view::SeatButtonPlugin,
     photo::{self, PhotoPlugin},
+    poles_view::PoleButtonPlugin,
     ports::TextStore,
     rivals::KeepRespectPlugin,
     savings::SavingsPlugin,
@@ -109,14 +111,17 @@ pub(crate) fn build<Store: TextStore>(store: impl Fn(&str) -> Store) -> App {
         HintWordsPlugin,
         (FirstStartPlugin, TitlePlugin, GamesPlugin(games.clone())),
         MoneyPlatePlugin,
-        (SeatButtonPlugin, TheftButtonsPlugin, NightPlugin, NightPagePlugin),
+        (SeatButtonPlugin, TheftButtonsPlugin, PoleButtonPlugin, NightPlugin, NightPagePlugin),
         (
             SavingsPlugin::new(games.store(Kept::Savings)),
             KeepRespectPlugin::new(games.store(Kept::Riders)),
             SeedsPlugin::new(games.store(Kept::Seed), unforeseen).asked(asked_seed()),
         ),
         CounterPagePlugin,
-        YardsMemoryPlugin::new(games.store(Kept::Yards)),
+        (
+            YardsMemoryPlugin::new(games.store(Kept::Yards)),
+            FallenPolesMemoryPlugin::new(games.store(Kept::Poles)),
+        ),
         (SpeechPlugin, StrangersTalkPlugin, SpeechBubblePlugin),
         MiniMapPlugin::new(games.store(Kept::Map)),
     ));
@@ -131,6 +136,7 @@ pub(crate) fn build<Store: TextStore>(store: impl Fn(&str) -> Store) -> App {
     // Not through `store`: the command looks in the folder of this device, also beside a demo.
     #[cfg(not(target_arch = "wasm32"))]
     app.add_plugins(crate::memory_parts::MemoryPartsPlugin::new(platform_store));
+    crate::play::one_thread::run_frames_on_one_thread_on_phones(&mut app);
     app
 }
 

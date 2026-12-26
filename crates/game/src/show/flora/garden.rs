@@ -142,3 +142,33 @@ pub(super) fn cocoyam(plant: &mut Plant, detail: Detail, rng: &mut Rng) {
         plant.twig(place, out.cross(Vec3::Y), [normal; 2], heart, [0.75, 1.0], rng);
     }
 }
+
+/// Two rows of tea, cut flat at the height of a hand. The next plant of the field goes on with them.
+pub(super) fn tea(plant: &mut Plant, detail: Detail, rng: &mut Rng) {
+    let (sides, twigs, larger) = match detail {
+        Detail::Best => (12u8, 150u8, 0.8),
+        Detail::Good => (10, 80, 1.0),
+        Detail::Some => (4, 6, 1.7),
+        Detail::Far => (3, 0, 1.0),
+    };
+    for row in [-1.05, 1.05] {
+        let inside = Paint { cell: Cell::Mass, color: Vec3::new(0.95, 1.12, 0.6) };
+        // It goes below the ground, because a field lies on a slope.
+        let middle = Vec3::new(0.0, 0.2, row);
+        plant.ball(middle, Vec3::new(2.35, 0.62, 0.72), sides, inside, [0.4, 1.0]);
+        for _ in 0..twigs {
+            let (along, across) = (rng.f32() * 2.0 - 1.0, rng.f32() * 2.0 - 1.0);
+            // Young leaves stand up on the flat top. Those of the sides look outwards.
+            let high = 0.86 - 0.42 * across.abs().powi(4);
+            let tip = Vec3::new(along * 2.1, high, row + across * 0.68);
+            let out = Vec3::new(along * 0.2, 1.0 - 0.5 * across.abs(), across * 0.9).normalize();
+            let turn = Vec2::from_angle(rng.f32() * TAU);
+            let grows = (out + Vec3::new(turn.x, 0.0, turn.y) * 0.8).normalize();
+            let foot = tip - grows * 0.34 * larger;
+            let aside = grows.cross(Vec3::new(turn.y, 0.4, turn.x)).normalize_or(Vec3::X);
+            let color = Vec3::new(1.05, 1.22, 0.62) * (0.86 + 0.28 * rng.f32());
+            let paint = Paint { cell: Cell::Small, color };
+            plant.twig((foot, tip), aside, [out + Vec3::Y * 0.6; 2], paint, [0.6, 1.08], rng);
+        }
+    }
+}

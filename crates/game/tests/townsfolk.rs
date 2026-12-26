@@ -13,7 +13,7 @@ use benskin::{
     townsfolk::{Together, Townsfolk, TownsfolkPlugin, Townsperson},
     travel::Journey,
 };
-use benskin_sim::townsfolk::Does;
+use benskin_sim::{map::BuildingKind, townsfolk::Does};
 use bevy::{prelude::*, time::TimeUpdateStrategy};
 
 const FOLK: Townsfolk = Townsfolk { seed: 5, most: 25, reach: 80.0 };
@@ -121,9 +121,38 @@ fn people_stay_on_their_map() {
     assert!(all.iter().all(|body| after.iter().any(|it| it.0 == **body)));
 }
 
-/// The bike comes at this person from 8 m away and rides on. Returns whether they fell.
+/// The town, with the player in front of a bar.
+fn before_a_bar() -> Option<App> {
+    let mut app = town(Townsfolk { most: 200, ..FOLK });
+    let bars = app.world().resource::<Town>().0.buildings();
+    let bar = bars.into_iter().find(|it| it.kind == BuildingKind::Terrace)?;
+    let world = app.world_mut();
+    let mut bikes = world.query_filtered::<&mut Transform, With<Bike>>();
+    let mut place = bikes.single_mut(world).ok()?;
+    let before = Vec2::from(bar.area.middle()) + Vec2::from(bar.towards) * 12.0;
+    (place.translation.x, place.translation.z) = before.into();
+    run(&mut app, 6);
+    Some(app)
+}
+
+fn sitting(app: &mut App) -> Vec<(Entity, Townsperson, Vec3)> {
+    bodies(app).into_iter().filter(|it| it.1.does == Does::Sits).collect()
+}
+
+#[test]
+fn guests_sit_at_a_bar_and_stay_while_the_player_looks() {
+    let mut app = before_a_bar().unwrap();
+    let sit = |app: &mut App| sitting(app).into_iter().map(|it| (it.0, it.2)).collect::<Vec<_>>();
+    let before = sit(&mut app);
+    assert!(before.len() >= 2, "{}", before.len());
+    run(&mut app, 640);
+    let after = sit(&mut app);
+    assert!(before.iter().all(|it| after.contains(it)), "{before:?} and then {after:?}");
+}
+
+/// The bike comes at this person from 8 m away on this side of them, and rides on. Returns whether they fell.
 /// `None` when one of them is not there.
-fn ride_at(app: &mut App, who: Entity, speed: f32) -> Option<bool> {
+fn ride_at(app: &mut App, who: Entity, from: Vec3, speed: f32) -> Option<bool> {
     let at = app.world().get::<Transform>(who)?.translation;
     let world = app.world_mut();
     let mut bikes = world.query_filtered::<Entity, With<Bike>>();
@@ -135,10 +164,10 @@ fn ride_at(app: &mut App, who: Entity, speed: f32) -> Option<bool> {
         let world = app.world_mut();
         let mut place = world.get_mut::<Transform>(bike)?;
         if step == 0 {
-            *place = Transform::from_xyz(at.x, height, at.z + 8.0);
+            *place = Transform::from_translation((at + from * 8.0).with_y(height));
         }
-        place.look_to(Vec3::NEG_Z, Vec3::Y);
-        world.get_mut::<LinearVelocity>(bike)?.0 = Vec3::NEG_Z * speed;
+        place.look_to(-from, Vec3::Y);
+        world.get_mut::<LinearVelocity>(bike)?.0 = -from * speed;
         app.update();
         falls |= app.world().get::<Floored>(who).is_some();
     }
@@ -161,7 +190,7 @@ fn a_fast_bike_knocks_people_over_and_they_go_back_to_the_others() {
         let mut app = town(FOLK);
         let Some(who) = standing(&mut app, true).get(number).copied() else { break };
         let home = app.world().get::<Transform>(who).unwrap().translation;
-        if !ride_at(&mut app, who, 14.0).unwrap() {
+        if !ride_at(&mut app, who, Vec3::Z, 14.0).unwrap() {
             continue;
         }
         fell += 1;
@@ -189,7 +218,39 @@ fn a_child_of_the_town_never_falls() {
         let mut app = town(Townsfolk { seed, ..FOLK });
         let Some(who) = standing(&mut app, false).first().copied() else { continue };
         tried += 1;
-        assert!(!ride_at(&mut app, who, 14.0).unwrap(), "a child falls");
+        assert!(!ride_at(&mut app, who, Vec3::Z, 14.0).unwrap(), "a child falls");
     }
     assert!(tried > 1, "no child is out");
+}
+
+#[test]
+fn a_guest_whom_a_fast_bike_hits_falls_off_the_chair_and_nobody_stays_seated() {
+    let mut fell = 0;
+    for number in 0..4 {
+        let mut app = before_a_bar().unwrap();
+        let mut guests = sitting(&mut app).into_iter().filter(|it| it.1.who.can_fall(it.1.number));
+        let Some((who, guest, chair)) = guests.nth(number) else { break };
+        // They look along the front of the bar, to the right one from the left chair.
+        let world = app.world_mut();
+        let mut bikes = world.query_filtered::<&Transform, With<Bike>>();
+        let street = bikes.single(world).unwrap().translation - chair;
+        let front = guest.towards.perp();
+        let front = front * front.dot(street.xz()).signum();
+        if !ride_at(&mut app, who, Vec3::new(front.x, 0.0, front.y), 14.0).unwrap() {
+            continue;
+        }
+        fell += 1;
+        run(&mut app, 32);
+        let does = app.world().get::<Townsperson>(who).unwrap().does;
+        assert_ne!(does, Does::Sits, "someone sits on the ground");
+        for _ in 0..(30 * 64) {
+            app.update();
+            if app.world().get::<Astray>(who).is_none() {
+                break;
+            }
+        }
+        let place = app.world().get::<Transform>(who).unwrap().translation;
+        assert!(app.world().get::<Astray>(who).is_none(), "{number}: {chair}, now {place}");
+    }
+    assert!(fell >= 2, "only {fell} fell");
 }

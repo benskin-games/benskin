@@ -16,6 +16,7 @@ People are out alone or in groups of two and three.
 | Buy | At the front of a shop, a kitchen or a callbox, 8 to 24 seconds |
 | Meet and talk | In a circle beside the street, 15 to 60 seconds, and their hands move |
 | Rest | Alone, 4 to 18 seconds |
+| Sit at a table of a bar | One or two adults on its plastic chairs, until late. They talk, and stay while the player is near |
 | Carry a load on their head | Some women and the porter, from the `Medium` level up |
 | Go home | Into a door within 32 m |
 
@@ -25,6 +26,10 @@ People are out alone or in groups of two and three.
 - They wait at the kerb until no vehicle can reach them before they are across.
 - They jump aside when a vehicle would reach them in 1.4 seconds. Grown-ups see a bike faster than 8 m/s later than
   that, and from about 12 m/s it [knocks them over](crashes.md#people-who-walk-through-the-town).
+- Guests of a bar jump up when a bike comes at them, or when someone breaks their table. Then they walk on.
+  Nobody sits there again until the trader has put it back overnight.
+- A bike faster than about 12 m/s knocks a guest off the chair. The other guest gets up and waits, and then both walk
+  on.
 - They make room for a bike that hardly moves.
 - They hear noises as everyone does: see [Noises](noise.md).
 
@@ -54,7 +59,9 @@ Nobody stands within 25 m of a police check, so nobody hides it.
 
 ## Try it
 
-`just demo people morning`, `evening` or `night`. Add `--at market` or another place.
+`just demo people morning`, `evening` or `night`. Add `--at bar`, `--at market` or another place.
+
+No file has a clip for sitting. `show/sitting.rs` bends the legs of whoever sits, by the length of their own legs.
 
 180 people take about 0.3 ms in each step of the rules on a slow server core. Far from the player, their
 feet follow the ground only in one step out of eight, because the ground takes the most time.

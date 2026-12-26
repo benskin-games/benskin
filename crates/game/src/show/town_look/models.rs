@@ -3,7 +3,7 @@
 use std::f32::consts::{FRAC_PI_2, PI};
 
 use benskin_sim::{
-    map::{BuildingKind, ObjectKind},
+    map::{BuildingKind, CHAIR, ObjectKind},
     signs::Sign,
 };
 use bevy::prelude::*;
@@ -29,11 +29,18 @@ pub(super) fn at(name: &'static str, x: f32, z: f32, turn: f32) -> Part {
 
 /// A table with a chair on two sides.
 fn table(x: f32, chair: &'static str) -> [Part; 3] {
+    let (right, back) = CHAIR;
     [
         at("prop-plastic-table", x, 0.0, 0.0),
-        at(chair, x - 0.68, 0.1, FRAC_PI_2),
-        at(chair, x + 0.68, -0.1, -FRAC_PI_2),
+        at(chair, x - right, back, FRAC_PI_2),
+        at(chair, x + right, -back, -FRAC_PI_2),
     ]
+}
+
+/// The tables of a bar, with these chairs.
+fn tables(look: u8, chairs: [&'static str; 2]) -> impl Iterator<Item = Part> {
+    let places = BuildingKind::Terrace.tables(look).iter();
+    places.zip(chairs).flat_map(|(x, chair)| table(*x, chair))
 }
 
 /// A model on the plastic table at `x`, `z`.
@@ -203,21 +210,27 @@ fn building(kind: BuildingKind, edition: u8) -> Vec<Part> {
         (BuildingKind::Floodlight, _) => vec![model("prop-floodlight")],
         (BuildingKind::Goal, _) => vec![model("prop-goal")],
         (BuildingKind::MarketShed, _) => vec![model("building-market-shed-2")],
+        (BuildingKind::RiderMonument, _) => vec![model("building-monument-rider")],
+        (BuildingKind::DrumMonument, _) => vec![model("building-monument-drums")],
+        (BuildingKind::ZebuStatue, _) => vec![model("building-zebu-statue")],
+        (BuildingKind::CattlePen, _) => vec![model("building-cattle-pen")],
+        (BuildingKind::CattleShed, _) => vec![model("building-cattle-shed")],
+        (BuildingKind::CattleRamp, _) => vec![model("building-cattle-ramp")],
+        (BuildingKind::CocoaDryer, _) => vec![model("building-cocoa-dryer")],
+        (BuildingKind::BananaShed, _) => vec![model("building-banana-shed")],
         (BuildingKind::PoliceHut, _) => vec![model("building-police-hut")],
         (BuildingKind::Terrace, 0) => {
             let mut parts = vec![
                 at("prop-parasol-red", -1.95, 0.0, 0.0),
                 at("prop-bottle-crates", 2.1, -0.3, 0.0),
             ];
-            parts.extend(table(-1.95, "prop-chair-red"));
-            parts.extend(table(0.25, "prop-chair-red"));
+            parts.extend(tables(0, ["prop-chair-red"; 2]));
             parts
         }
         (BuildingKind::Terrace, _) => {
             let mut parts =
                 vec![at("prop-parasol-green", 1.95, 0.0, 0.0), at("prop-grill", -2.2, 0.1, 0.0)];
-            parts.extend(table(1.95, "prop-chair-blue"));
-            parts.extend(table(-0.25, "prop-chair-white"));
+            parts.extend(tables(1, ["prop-chair-blue", "prop-chair-white"]));
             parts
         }
         (BuildingKind::Display, 0) => vec![
@@ -326,7 +339,8 @@ fn object(kind: ObjectKind) -> Vec<Part> {
     }
     vec![model(match kind {
         // `flora.rs` grows them.
-        ObjectKind::LargeTree
+        ObjectKind::Crop(_)
+        | ObjectKind::LargeTree
         | ObjectKind::SmallTree
         | ObjectKind::Palm
         | ObjectKind::BananaPlant

@@ -11,6 +11,7 @@ use benskin::{
     ground::Shape,
     hazard::{goat, pothole},
     parts::{Damage, Obstructs},
+    play::groves::GrassNearby,
     props::bench,
     purse::Purse,
     runaway::Prices,
@@ -108,6 +109,8 @@ fn clear_line() -> f32 {
 /// Rides over this many potholes with a client who never gets off, and stops gently after each.
 fn over_potholes(controls: Controls, count: u16, tariffs: Tariffs) -> Broken {
     let mut app = new_app(Broken::default(), tariffs);
+    // High grass beside the street would slow the bike down before the pothole.
+    app.world_mut().remove_resource::<GrassNearby>();
     let x = clear_line();
     app.world_mut().spawn(pothole(x, -14.0));
     for _ in 0..count {
