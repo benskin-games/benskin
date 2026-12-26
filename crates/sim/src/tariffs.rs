@@ -314,9 +314,7 @@ impl Tariffs {
         if tariffs.wash.bike <= 0 || tariffs.time.wash == 0 {
             return Err(TariffError::FreeWash);
         }
-        if !tariffs.fish.is_valid() {
-            return Err(TariffError::WrongFish);
-        }
+        tariffs.fish.check()?;
         Ok(tariffs)
     }
 

@@ -35,11 +35,10 @@ The money on the phone is safe from him. His share lies between `least` and `mos
 `data/tariffs.toml`. Both are guesses that nobody has calibrated. After a theft he comes back with an
 excuse, and steals again from whoever listens.
 
-After the first theft, one in four of the clients who wait beside the street is a man who fishes, except those whom
-the player sees at that moment. He pays
-like anyone else, and he knows where the minister hides: the chance is at least 25% on 100 m, on any day. When he catches
-him, the player gets nothing back. From then on this game has no minister, and people tell of the
-soup.
+After the first theft, one in four of the clients who wait beside the street is a man who fishes. Nobody
+changes before the player's eyes. He pays like anyone else, and he knows where the minister hides: the
+chance is at least 25% on 100 m, on any day. When he catches him, the player gets nothing back. From then
+on this game has no minister, and people tell of the soup.
 
 The simulated days have no minister, because no simulated rider follows a river.
 

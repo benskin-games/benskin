@@ -2,6 +2,8 @@
 
 use serde::Deserialize;
 
+use super::TariffError;
+
 /// The share of the cash that the fish steals. It lies between the two, from 0 to 1.
 #[derive(Debug, Clone, Deserialize)]
 #[serde(deny_unknown_fields)]
@@ -13,8 +15,9 @@ pub struct FishTariffs {
 }
 
 impl FishTariffs {
-    pub(super) fn is_valid(&self) -> bool {
-        0.0 < self.least && self.least <= self.most && self.most <= 1.0
+    pub(super) fn check(&self) -> Result<(), TariffError> {
+        let is_valid = 0.0 < self.least && self.least <= self.most && self.most <= 1.0;
+        if is_valid { Ok(()) } else { Err(TariffError::WrongFish) }
     }
 }
 
