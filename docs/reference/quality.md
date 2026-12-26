@@ -204,7 +204,9 @@ The pitches of a market stand side by side. There the whole food shows up to 4 m
 Strong and 20 m on Full. On Medium, its light copy shows up to 9 m.
 
 On Full, some buildings show a detailed model with a picture 4096 pixels wide. They do so at every distance, so
-nobody sees one change while they come closer. The whole model shows up to 45 m. It has up to 75,000 triangles,
+nobody sees one change while they come closer. The model holds a picture 1024 pixels wide, which shows at once. The
+large one is in `<model>.jpg`. `show/town_view/large.rs` loads one to four of them at a time, the nearest
+first. So the memory to unpack them does not grow with the number of buildings. The whole model shows up to 45 m. It has up to 75,000 triangles,
 and 100,000 for a villa with the wall of its yard. Its light copy has 20,000, wears the same picture and shows
 up to 880 m. The graphics card gets the picture squeezed to an eighth of its size. The lists are `DETAILED` and
 `TOGETHER` in `show/town_look/detailed.rs`, and the package of
