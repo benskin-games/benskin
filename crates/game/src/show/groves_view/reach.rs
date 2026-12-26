@@ -91,7 +91,7 @@ pub(super) fn reach(level: Level) -> Reach {
             grass: &[(5.0, (1, 5)), (13.0, (1, 3)), (36.0, (2, 1)), (76.0, (4, 1))],
             shadows: 25.0,
             rings: Ring::MEDIUM,
-            most: 60_000,
+            most: 74_000,
         },
         Level::Strong => Reach {
             trees: &[(20.0, GOOD), (55.0, SOME), (130.0, FAR), (180.0, AFAR), (400.0, FLAT)],

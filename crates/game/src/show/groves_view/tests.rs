@@ -89,11 +89,10 @@ fn every_tree_that_is_near_enough_throws_a_shadow() {
     }
 }
 
-/// One mesh goes to the graphics chip in each frame.
 #[test]
-fn a_part_is_small_enough_for_one_frame() {
+fn what_goes_to_the_graphics_chip_is_small_enough_for_one_frame() {
     let map = Map::first(21);
-    for level in [Level::Strong, Level::Full] {
+    for level in [Level::Least, Level::Light, Level::Medium, Level::Strong, Level::Full] {
         let Reach { trees, bushes, .. } = reach(level);
         let soil = Soil {
             groves: Arc::new(grove::Groves::of(&map)),
@@ -106,11 +105,12 @@ fn a_part_is_small_enough_for_one_frame() {
             let start = std::time::Instant::now();
             let (all, share, _) = soil.rings(at, None);
             println!("{level:?} at {at}: share {share}, {:?}", start.elapsed());
-            for copses in all {
-                let sizes: Vec<usize> = copses.iter().map(Copse::bytes).collect();
-                println!("  {} MB in {} parts", sizes.iter().sum::<usize>() >> 20, sizes.len());
-                let largest = sizes.into_iter().max().unwrap();
-                assert!(largest < 5 << 20, "{level:?}: a part of {largest} bytes");
+            for (ring, copses) in reach(level).rings.iter().zip(all) {
+                let mut sizes: Vec<usize> = copses.iter().map(Copse::bytes).collect();
+                sizes.sort_unstable();
+                let largest: usize = sizes.iter().rev().take(ring.cut.at_once()).sum();
+                println!("  {} parts, {} KB in one frame at most", sizes.len(), largest >> 10);
+                assert!(largest < 5 << 20, "{level:?}: {largest} bytes in one frame");
             }
         }
     }

@@ -53,8 +53,8 @@ impl Cut {
     }
 
     /// How many of these triangles are in the meshes that a camera sees, in the direction with most of
-    /// them: half of the slices, with those that the edge of the picture cuts, or all squares but the
-    /// three behind it.
+    /// them: half of the slices, with those that the edge of the picture cuts, or all squares, because
+    /// the camera may stand in an outer one and look across.
     fn in_view(self, each: &[usize]) -> usize {
         match self {
             Self::Slices(_) => {
@@ -62,11 +62,7 @@ impl Cut {
                 let seen = |first| (0..half).map(|it| each[(first + it) % each.len()]).sum();
                 (0..each.len()).map(seen).fold(0, usize::max)
             }
-            Self::Squares(_) => {
-                let behind = [[0, 1, 2], [6, 7, 8], [0, 3, 6], [2, 5, 8]];
-                let least = behind.map(|side| side.map(|it| each[it]).iter().sum::<usize>());
-                each.iter().sum::<usize>() - least.into_iter().min().unwrap_or(0)
-            }
+            Self::Squares(_) => each.iter().sum(),
         }
     }
 }

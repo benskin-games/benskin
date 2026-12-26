@@ -130,17 +130,18 @@ makes the next ones (`groves_view/grown.rs`). `flora/copse.rs` copies the same p
 tree far away is only a few flat pictures, or one that looks at the camera.
 
 A mesh outside the picture costs nothing. So the plants are cut into nine squares around the camera on
-a phone and on Medium, and into slices on Strong and Full (`groves_view/cut.rs`).
+Least, Light and Medium, and into slices on Strong and Full (`groves_view/cut.rs`). The
+table counts all nine squares, but only half of the slices.
 
 The slices also lie in rings: two on Strong, three on Full. What is far away changes slowly, so the
-outer rings come again less often. No mesh is over 5 MiB, because a larger one makes the frame late
-in which the graphics chip gets it.
+outer rings come again less often. At most 5 MiB go to the graphics chip in one frame, because more
+makes that frame late.
 
 | Level | Trees reach | Bushes reach | High grass reaches | Triangles in view with their shadows, most |
 |---|---|---|---|---|
 | Least | 150 m | 45 m | 51 m | 15,500 |
 | Light | 174 m | 51 m | 62 m | 20,000 |
-| Medium | 276 m | 69 m | 85 m | 60,000 |
+| Medium | 276 m | 69 m | 85 m | 74,000 |
 | Strong | 441 m | 199 m | 199 m | 360,000 |
 | Full | 793 m | 309 m | 309 m | 1,250,000 |
 
