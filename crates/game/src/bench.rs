@@ -7,6 +7,7 @@ use bevy::prelude::*;
 use crate::{
     bike::{Bike, Controls},
     ground,
+    town::Town,
     town_view::{Loading, Veil},
 };
 
@@ -17,6 +18,8 @@ pub const SEED: u64 = 16;
 const FAR_END: f32 = -275.0;
 /// Before the wooden bench: a turn at 0 runs into it, and the bike stays there.
 const NEAR_END: f32 = -25.0;
+/// How far before the end of a shorter main street, in metres.
+const BEFORE_THE_END: f32 = 15.0;
 /// The same in the street of the large market, where the ride starts at the near end.
 const MARKET: (f32, f32) = (310.0, 420.0);
 /// How far a target is from the one before it, along the street, in metres.
@@ -51,7 +54,14 @@ impl Plugin for RidePlugin {
         if self.in_the_market {
             app.add_systems(PostStartup, go_to_the_market.before(ground::load_around_the_bike));
         }
-        app.insert_resource(Rider::new(self.seed, self.in_the_market))
+        let mut rider = Rider::new(self.seed, self.in_the_market);
+        // In another town, the main street may be shorter.
+        if let Some(Town(map)) = app.world().get_resource().filter(|_| !self.in_the_market) {
+            let main = map.streets.iter().filter(|it| it.main);
+            let end = main.map(|it| it.from.1.min(it.to.1)).fold(0.0, f32::min);
+            rider.ends.0 = rider.ends.0.max(end + BEFORE_THE_END);
+        }
+        app.insert_resource(rider)
             .insert_resource(Scene {
                 name: if self.in_the_market { "market" } else { "street" }.into(),
                 notes: vec![

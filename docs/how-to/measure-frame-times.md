@@ -20,5 +20,7 @@ To check that the tool sees a slower game, compare a run with `--slow-ms 5` to o
 processor waits 5 ms in each frame. A slow graphics chip hides that wait. If you see no difference, add
 `--size 320x180` to both runs, so that the chip has little to draw.
 
+To measure another town, put its key before the command: `BENSKIN_MAP=mountain-town just bench`.
+
 To measure another scene, or the Android build, see
 [what the report holds and how a scene calls it](../reference/bench.md).

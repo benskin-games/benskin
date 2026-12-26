@@ -4,7 +4,7 @@ use fastrand::Rng;
 
 use super::{
     AROUND_A_STOP, Area, Building, BuildingKind, HALF_WIDTH, Lot, MAIN_SETBACK, Map, Object,
-    ObjectKind, PASSAGE, Street, StreetLamp, Vehicle, building::GOODS_SIZE, holds, landmark,
+    ObjectKind, PASSAGE, Street, StreetLamp, Vehicle, building::GOODS_SIZE, landmark,
     street::apart,
 };
 use crate::{
@@ -293,6 +293,6 @@ impl Map {
                     if street.main { MAIN_SETBACK } else { GOODS - GOODS_SIZE.1 / 2.0 - 0.1 };
                 !street.area(free).overlaps(goods)
             })
-            && self.ground.iter().any(|ground| holds(ground, goods))
+            && self.holds(goods)
     }
 }

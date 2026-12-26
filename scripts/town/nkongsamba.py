@@ -70,6 +70,7 @@ def draw_big(d,T,rect,oval,rnd):
         if name in colours: rect(middle,width*.6,depth*.6,angle,colours[name])
 LIFE=dict(centre=['homes','trade','homes'],march=['trade','old-homes','homes'],gare=['homes','old-homes'],mairie=['homes'],poola=['estate','homes'],miss=['homes','estate'],hop=['homes','old-homes'],neuf=['homes','old-homes','new-homes'],sud=['old-homes']*4+['lowland'],sudo=['old-homes','homes'],bas2=['lowland','old-homes'],sest=['old-homes'],ouest=['homes','trade','old-homes'],co=['old-homes','homes'],nordo=['homes','old-homes'],nord=['homes','old-homes'],norde=['old-homes','new-homes'],est=['homes'])
 BIGLIFE=dict(centre='avenue',march='trade',poola='estate')
+BENDS=4
 PAVED=()
 QUALITY={'avenue de Lele':.6,'nationale':.85,'avenue du plateau':.7}
 def edit(R,keep):

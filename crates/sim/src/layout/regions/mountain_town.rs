@@ -18,19 +18,6 @@ use crate::{
 /// Every street of the town.
 const STREETS: &str = include_str!("../../../../../data/towns/nkongsamba.toml");
 
-/// Lele, the market and the quarter of the station.
-const CENTRE: Area = Area { low: (-190.0, -100.0), high: (150.0, 200.0) };
-const POOLA: Area = Area { low: (-350.0, -400.0), high: (-50.0, -120.0) };
-/// The cathedral, and the houses around it.
-const MISSION: Area = Area { low: (110.0, -320.0), high: (310.0, -100.0) };
-/// The quarters with numbers.
-const NUMBERED: Area = Area { low: (190.0, 100.0), high: (530.0, 380.0) };
-/// The stores beside the national road.
-const STORES: Area = Area { low: (-390.0, 100.0), high: (-190.0, 400.0) };
-const NORTH: Area = Area { low: (-190.0, -620.0), high: (130.0, -400.0) };
-/// The low ground in the south.
-const SOUTH: Area = Area { low: (-150.0, 380.0), high: (390.0, 540.0) };
-
 /// The plateau, and the hill of the cathedral. The ground is level again before the edge of the map.
 const HILLS: [Hill; 2] = [
     Hill { middle: (-215.0, -260.0), radius: 170.0, height: 12.0 },
@@ -112,18 +99,37 @@ pub(super) fn plan() -> Plan {
 /// On the street of the traders, before the gate of the central market.
 const MARKET: Point = (62.0, 120.6);
 
-/// The town stands on the black earth of the volcano. Rain washed it off the two hills, and water
-/// stands in the south.
-fn zones() -> [Zone; 7] {
-    let zone = |area, layout, soil| Zone { area, layout, soil };
+/// The neighbourhoods. A house stands in one of them as a whole, so they are large, and together they
+/// have nearly every street.
+///
+/// The town stands on the black earth of the volcano. Rain washed it off the hills and the slopes in the
+/// west, and water stands in the south.
+fn zones() -> [Zone; 16] {
+    let zone = |low, high, layout, soil| Zone { area: Area { low, high }, layout, soil };
     [
-        zone(CENTRE, Layout::Mixed, Soil::Volcanic),
-        zone(STORES, Layout::Mixed, Soil::Volcanic),
-        zone(POOLA, Layout::Winding, Soil::RedClay),
-        zone(MISSION, Layout::Winding, Soil::RedClay),
-        zone(NUMBERED, Layout::Mixed, Soil::Volcanic),
-        zone(NORTH, Layout::Winding, Soil::Volcanic),
-        zone(SOUTH, Layout::Winding, Soil::ValleyClay),
+        // Lele, the market and the quarter of the station.
+        zone((-370.0, -120.0), (90.0, 140.0), Layout::Mixed, Soil::Volcanic),
+        zone((90.0, 20.0), (190.0, 140.0), Layout::Mixed, Soil::Volcanic),
+        // The plateau.
+        zone((-370.0, -300.0), (90.0, -120.0), Layout::Winding, Soil::RedClay),
+        // The cathedral, and the houses around it.
+        zone((90.0, -300.0), (270.0, 20.0), Layout::Winding, Soil::RedClay),
+        zone((270.0, -340.0), (350.0, -160.0), Layout::Winding, Soil::RedClay),
+        // The quarters with numbers.
+        zone((190.0, 20.0), (570.0, 460.0), Layout::Mixed, Soil::Volcanic),
+        // The north.
+        zone((-290.0, -740.0), (170.0, -300.0), Layout::Winding, Soil::Volcanic),
+        zone((170.0, -800.0), (390.0, -380.0), Layout::Winding, Soil::Volcanic),
+        // The slopes in the west, and the stores beside the national road.
+        zone((-610.0, -620.0), (-290.0, -300.0), Layout::Winding, Soil::RedClay),
+        zone((-510.0, -300.0), (-370.0, -180.0), Layout::Winding, Soil::RedClay),
+        zone((-510.0, -120.0), (-370.0, 140.0), Layout::Mixed, Soil::Volcanic),
+        zone((-510.0, 140.0), (-270.0, 500.0), Layout::Mixed, Soil::Volcanic),
+        // The low ground in the south.
+        zone((-270.0, 140.0), (190.0, 580.0), Layout::Winding, Soil::ValleyClay),
+        zone((190.0, 460.0), (510.0, 640.0), Layout::Winding, Soil::ValleyClay),
+        zone((-230.0, 580.0), (-10.0, 820.0), Layout::Winding, Soil::ValleyClay),
+        zone((-10.0, 580.0), (190.0, 660.0), Layout::Winding, Soil::ValleyClay),
     ]
 }
 
@@ -132,7 +138,7 @@ mod tests {
     use super::*;
     use crate::{
         destination::Destinations,
-        map::{Building, Map, Street},
+        map::{Building, Life, Map, Street},
         relief::Relief,
     };
 
@@ -171,17 +177,11 @@ mod tests {
     fn houses_stand_everywhere_in_the_town() {
         let map = Map::of(Region::MountainTown, 21);
         let buildings = map.buildings();
-        for zone in zones() {
-            let (low, high) = (zone.area.low, zone.area.high);
-            let steps = |from: f32, to: f32| {
-                (0..=((to - from) / 50.0) as u8).map(move |it| from + f32::from(it) * 50.0)
-            };
-            for (x, z) in
-                steps(low.0, high.0).flat_map(|x| steps(low.1, high.1).map(move |z| (x, z)))
-            {
-                let near = |it: &Building| it.area.distance(x, z) < 60.0;
-                assert!(buildings.iter().any(near), "nobody lives near {x}, {z}");
-            }
+        // Nobody lives beside the open roads out of the town.
+        for street in map.streets.iter().filter(|it| it.life != Life::OpenRoad) {
+            let (x, z) = street.place(1.0, street.length() / 2.0, 0.0);
+            let near = |it: &Building| it.area.distance(x, z) < 30.0;
+            assert!(buildings.iter().any(near), "nobody lives near {x}, {z}");
         }
     }
 

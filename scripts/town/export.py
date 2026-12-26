@@ -167,13 +167,15 @@ def simple(pts, fixed, tol):
 LIFE, BIGLIFE = P.C["LIFE"], P.C["BIGLIFE"]
 PAVED = P.C.get("PAVED", ())
 QUALITY = P.C.get("QUALITY", {})
+# how far a small street may leave its drawn line, in metres: houses fill long pieces better
+BENDS = P.C.get("BENDS", 2.2)
 out = []
 npieces = 0
 laid = set()
 for i, (c, pts, name) in enumerate(R):
     if len(pts) < 2:
         continue
-    p = simple(pts, keep[i], 1.6 if c else 2.2)
+    p = simple(pts, keep[i], 1.6 if c else BENDS)
     p = [q for k, q in enumerate(p) if k == 0 or q != p[k - 1]]
     if len(p) < 2:
         continue
