@@ -41,8 +41,8 @@ impl Region {
             Self::FirstRoad => Some((-4.0, 2.5)),
             Self::MountainTown => Some((0.0, 0.0)),
             Self::SecondRoad => Some((5.5, -1.5)),
-            // Low land near the coast, and a plateau that shows other mountains.
-            Self::LargeTown | Self::MarketTown => None,
+            // Low land near the coast, a plateau that shows other mountains, and high trees.
+            Self::LargeTown | Self::MarketTown | Self::ForestVillage => None,
         }
     }
 }

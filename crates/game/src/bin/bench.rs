@@ -26,6 +26,7 @@ use benskin::{
     driver_view::DriverViewPlugin,
     floored_view::FlooredViewPlugin,
     foot_down::FootDownViewPlugin,
+    forest_view::ForestViewPlugin,
     groves_view::GrovesViewPlugin,
     kick_view::KickViewPlugin,
     kit_view::KitViewPlugin,
@@ -116,7 +117,7 @@ fn bench() -> Result<AppExit, Box<dyn std::error::Error>> {
             (BikeMotionPlugin, BikeJoinedPlugin, MudViewPlugin),
             (BreakageViewPlugin, WaresViewPlugin),
             // One call takes 15 plugins at most.
-            (TownViewPlugin, WeedsPlugin, GrovesViewPlugin),
+            (TownViewPlugin, WeedsPlugin, ForestViewPlugin, GrovesViewPlugin),
             PropsViewPlugin,
             PurseViewPlugin,
             RunawayViewPlugin,
