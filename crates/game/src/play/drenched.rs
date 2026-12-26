@@ -14,7 +14,7 @@ use bevy::prelude::*;
 use crate::{
     bike::{self, Bike, Fitted},
     bike_motion::OnStand,
-    client::Client,
+    client::{Client, Passenger},
     deep_water::Sinks,
     on_foot::OnFoot,
     riders::Waving,
@@ -83,7 +83,13 @@ impl Plugin for DrenchedPlugin {
     }
 }
 
-type WhoWaits = (Entity, &'static Waving, &'static Transform, Option<&'static mut MindsTheRain>);
+type WhoWaits = (
+    Entity,
+    &'static Waving,
+    &'static Transform,
+    Option<&'static mut MindsTheRain>,
+    Option<&'static Passenger>,
+);
 
 /// Whoever waits near a bike without an umbrella makes up their mind. The same person never changes it
 /// while it rains.
@@ -99,9 +105,10 @@ pub(crate) fn think(
     let sheltered = fitted.0.shelters_from(weather);
     let rains = weather == Weather::Rain && !sheltered;
     let stands = velocity.length() < STOPPED && !is_parked;
-    for (who, waving, at, minds) in &mut waiting {
+    for (who, waving, at, minds, passenger) in &mut waiting {
         let away = at.translation.distance(place.translation);
-        if !rains || !waving.waits() || away > TELLS_FROM {
+        let must_go = passenger.is_some_and(|it| it.is_urgent());
+        if !rains || must_go || !waving.waits() || away > TELLS_FROM {
             if minds.is_some() {
                 commands.entity(who).remove::<MindsTheRain>();
             }

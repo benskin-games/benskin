@@ -5,7 +5,7 @@
 use super::Point;
 use crate::{
     map::{Area, Street},
-    water::{River, Waters},
+    water::{Quay, River, Waters},
 };
 
 /// The large river, from the north to the sea in the east of the town: too deep for anyone.
@@ -91,12 +91,15 @@ const SHORE: [Point; 23] = [
 /// The beach: sand up to here.
 pub(crate) const BEACH: Area = Area { low: (-770.0, 675.0), high: (1190.0, 800.0) };
 
-/// The rivers, the sea, and a bridge for each of these streets that crosses a river.
+/// The quay of the port. Its back lies where the beach starts.
+const QUAYS: [Quay; 1] = [Quay { area: Area { low: (906.0, 722.0), high: (1006.0, 749.4) } }];
+
+/// The rivers, the sea, the quay, and a bridge for each of these streets that crosses a river.
 pub(crate) fn waters(streets: &[Street]) -> Waters {
     let rivers = vec![
         River::with_mouth(&LARGE, (5.0, 3.2, 3.2), (23.0, 330.0)),
         River::with_mouth(&BROOK, (1.0, 0.35, 3.7), (2.0, 60.0)),
         River::with_mouth(&NARROW, (1.0, 2.2, 1.6), (7.0, 170.0)),
     ];
-    Waters::new(rivers, &SHORE).with_bridges(streets, &[])
+    Waters::new(rivers, &SHORE).with_bridges(streets, &[]).with_quays(&QUAYS)
 }

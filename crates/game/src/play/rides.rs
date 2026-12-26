@@ -279,7 +279,7 @@ pub(crate) fn get_on(
         // They stay with their things, so they never flee.
         client.insert((moves, Travels::default()));
         day.lose(prices.0.time.load);
-    } else if plans_to_flee(roll) {
+    } else if plans_to_flee(roll) && !who.is_urgent() {
         client.insert(Flees::default());
     } else {
         client.insert(Travels::default());

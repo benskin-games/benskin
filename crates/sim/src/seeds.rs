@@ -74,6 +74,8 @@ pub enum Behaviour {
     Legend = 1960,
     /// How many clients the rich quarters have on each day.
     BusyQuarters = 2614,
+    /// Who has to get to the hospital at once.
+    Urgent = 911,
 }
 
 impl Behaviour {
@@ -106,6 +108,7 @@ impl Behaviour {
             | Self::Riders
             | Self::Colleagues
             | Self::Clients
+            | Self::Urgent
             | Self::Crossings
             | Self::SecondClients
             | Self::Luggage

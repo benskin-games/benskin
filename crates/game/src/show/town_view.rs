@@ -56,6 +56,7 @@ mod missing;
 mod near;
 mod parts;
 mod pictures;
+mod quays;
 mod ranges;
 mod veil;
 
@@ -106,7 +107,7 @@ impl Plugin for TownViewPlugin {
                         .chain(),
                     (pictures::load, mipmaps::shrink, mipmaps::show)
                         .run_if(resource_exists::<Assets<Image>>),
-                    (name_the_looks, bridges::build),
+                    (name_the_looks, bridges::build, quays::build),
                     undress.run_if(resource_changed::<Looks>.or_else(quality_changed)),
                     (dress, food::serve, alone::show).chain(),
                     veil::open,
@@ -245,7 +246,7 @@ fn dress(
                 // The far look has plain colours in its corners, except that of goods on the ground.
                 match textured.filter(|_| detail < 2 || look.is_spread_goods()) {
                     Some(paint) => thing.insert(MeshMaterial3d(paint.clone())),
-                    None if look.is_plant() => thing.insert(MeshMaterial3d(looks.leaves.clone())),
+                    None if look.is_plant() => looks.plants.put_on(&mut thing, look, detail == 2),
                     None => thing.insert(MeshMaterial3d(looks.paint.clone())),
                 };
             }
