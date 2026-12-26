@@ -102,7 +102,7 @@ larger one. So each town is a map of its own. The road to the others leaves at t
 | First road | `first_road.rs` | Hills, coffee, villages beside the road, trucks | 4 km of bends |
 | Mountain town, Nkongsamba | `mountain_town.rs` | Cooler and greener, below a mountain, with a railway station | 1 km wide |
 | Second road | `second_road.rs` | High grassland with hills and two villages, fog in the morning | 4 km of bends |
-| Market town, Mbouda | `market_town.rs` | A large market beside the national road, with cattle, below the Bamboutos | 1 km wide |
+| Market town, Mbouda | `market_town.rs` | A large market beside the national road, with cattle, below the Bamboutos | 1.8 km wide |
 | Forest village | None yet | Groups of houses a short walk apart, in thick forest. Its paths are 1 m wide at most, with grass on both sides, so only bikes and people get through | Its own road leaves the first road |
 
 The two roads and the two towns are there with the least that a rider needs to go through them. Only the builder of a
@@ -142,23 +142,24 @@ because it is level again before the edge of the map.
 
 ### Mbouda
 
-The real town lies on a high plateau of red earth, along the national road N6. Its market
-is one of the largest of the highlands, right beside that road. The map takes the spirit of the town
-and is no copy of it. These are the parts of the map:
+The real town lies on a high plateau of red earth, along a national road. Its market is one of the
+largest of the highlands, right beside that road. The map takes the spirit of the town and is no copy of
+it: every street is drawn by hand, 67 km in all. `scripts/town/mbouda.py` holds the plan, and
+[Draw a town](../how-to/draw-a-town.md) says how it becomes `data/towns/mbouda.toml`. These are the parts of
+the map:
 
 | Part | Where | What is there |
 |---|---|---|
-| Main street | `x` = 0, `z` from 600 to -560 | The N6, good asphalt, with the high houses of the centre |
-| Large market | `x` 40 to 120, `z` 90 to -230 | 40 roofs and 64 small stands on two lanes |
-| Cattle market | 55, -300 | A shed, three pens and a ramp for the trucks |
-| Bus station | 0, 410 | Where the roads to the other towns start |
-| Monument to the riders | 17, 543 | The landmark: a rider climbs a road with his luggage piled high. The real town has another one |
-| Monument of the drums | 17, 102 | One giant drum and three small ones, on the corner of the market |
-| Old lanes | `x` below -110 | Crooked lanes of red clay |
-| New houses | `x` over 250 | Straight streets behind the market |
-| Valley | Around 62, -700 | The road goes 9 m down between bananas, and the whole town shows |
+| Main street | `x` = 0 | The national road, good asphalt, with the high houses of the centre |
+| Large market | `x` 63 to 213, `z` -10 to 150 | 40 roofs and 64 small stands on four lanes |
+| Cattle market | 640, 250 | A shed, pens, a ramp for the trucks and the statue of a zebu |
+| Bus station | -250, -287 | Where the roads to the other towns start |
+| Monument to the riders | 0, -150, in the roundabout | A rider climbs a road with the luggage piled high. The real town has another one |
+| Monument of the drums | 17, 163 | One giant drum and three small ones, on the corner of the market |
+| Banana shed and cocoa dryers | 865, 335 | At the edge of the town, beside the road to the other towns |
+| Two rivers | West and south-east | Small streets end at them, and the large roads cross on bridges |
 
-The Bamboutos stand behind the town, on the side of the old lanes. `crates/sim/src/country.rs` places
+The Bamboutos stand behind the town. `crates/sim/src/country.rs` places
 them.
 
 ### The road to Mbouda

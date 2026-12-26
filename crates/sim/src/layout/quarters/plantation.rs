@@ -13,12 +13,19 @@ const AREA: Area = Area { low: (-450.0, 200.0), high: (-190.0, 400.0) };
 pub(super) const STANDING: [Standing; 1] =
     [Standing { kind: BuildingKind::House, at: (-232.0, 302.0), towards: (0.0, 1.0) }];
 
-/// The bananas behind that house.
-pub(super) const FIELDS: [Field; 1] = [Field {
-    plant: Crop::Banana,
-    area: Area { low: (-242.0, 272.0), high: (-222.0, 290.0) },
-    apart: 9.0,
-}];
+/// The bananas behind that house, and the cocoa across the track.
+pub(super) const FIELDS: [Field; 2] = [
+    Field {
+        plant: Crop::Banana,
+        area: Area { low: (-242.0, 272.0), high: (-222.0, 290.0) },
+        apart: 9.0,
+    },
+    Field {
+        plant: Crop::Cocoa,
+        area: Area { low: (-290.0, 345.0), high: (-240.0, 385.0) },
+        apart: 8.0,
+    },
+];
 
 pub(super) fn quarter() -> Quarter {
     let lanes = vec![lane(
