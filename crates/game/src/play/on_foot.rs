@@ -11,6 +11,7 @@ use bevy::{
 };
 
 use crate::{
+    bar::AtTheBar,
     bike::{self, Bike},
     bike_motion::OnStand,
     busy::Busy,
@@ -219,11 +220,14 @@ type Walks = (
     Option<&'static Climbs>,
 );
 
+/// In a bar, `bar` moves him.
+type Strolls = (Without<AtTheBar>, Without<Bike>);
+
 pub(crate) fn walk(
     (time, shape, footing): (Res<Time>, Res<Shape>, Footing),
     steps: Res<Steps>,
     look: Option<Res<Look>>,
-    walker: Option<Single<Walks, Without<Bike>>>,
+    walker: Option<Single<Walks, Strolls>>,
     bike: Query<&Transform, With<Bike>>,
 ) {
     let Some(walker) = walker else { return };

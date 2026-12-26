@@ -34,11 +34,29 @@ pub enum Neighbour {
     Porter,
     /// In orange, with red gloves.
     RefuseCollector,
+    /// In an old hat, for a day among the cocoa trees.
+    CocoaFarmer,
+    /// From the port, in a vest.
+    Docker,
+    /// From the lake.
+    Fisherman,
+    /// She sells smoked fish.
+    Fishmonger,
+    /// White with the dust of the quarry.
+    QuarryWorker,
+    /// On her way to the university.
+    StudentWoman,
+    /// With a tape around his neck.
+    Tailor,
+    /// From the fields of tea.
+    TeaPicker,
+    /// In a leather apron.
+    Welder,
 }
 
 impl Neighbour {
     /// Everyone.
-    pub const ALL: [Self; 14] = [
+    pub const ALL: [Self; 23] = [
         Self::Hairdresser,
         Self::KabaWoman,
         Self::Mason,
@@ -53,6 +71,15 @@ impl Neighbour {
         Self::Wholesaler,
         Self::Porter,
         Self::RefuseCollector,
+        Self::CocoaFarmer,
+        Self::Docker,
+        Self::Fisherman,
+        Self::Fishmonger,
+        Self::QuarryWorker,
+        Self::StudentWoman,
+        Self::Tailor,
+        Self::TeaPicker,
+        Self::Welder,
     ];
 
     /// The name of their model.
@@ -72,6 +99,15 @@ impl Neighbour {
             Self::Wholesaler => "passenger-wholesaler",
             Self::Porter => "street-porter",
             Self::RefuseCollector => "street-refuse-collector",
+            Self::CocoaFarmer => "passenger-cocoa-farmer",
+            Self::Docker => "passenger-docker",
+            Self::Fisherman => "passenger-fisherman",
+            Self::Fishmonger => "passenger-fishmonger",
+            Self::QuarryWorker => "passenger-quarry-worker",
+            Self::StudentWoman => "passenger-student-woman",
+            Self::Tailor => "passenger-tailor",
+            Self::TeaPicker => "passenger-tea-picker",
+            Self::Welder => "passenger-welder",
         }
     }
 
@@ -92,6 +128,15 @@ impl Neighbour {
             Self::Wholesaler => (1.30, 4.50),
             Self::Porter => (1.39, 4.67),
             Self::RefuseCollector => (1.55, 5.21),
+            Self::CocoaFarmer => (1.43, 4.70),
+            Self::Docker => (1.62, 5.50),
+            Self::Fisherman => (1.43, 4.86),
+            Self::Fishmonger => (1.37, 4.76),
+            Self::QuarryWorker => (1.47, 4.76),
+            Self::StudentWoman => (1.41, 4.84),
+            Self::Tailor => (1.51, 5.00),
+            Self::TeaPicker => (1.38, 4.76),
+            Self::Welder => (1.51, 5.00),
         }
     }
 
@@ -105,6 +150,13 @@ impl Neighbour {
 
     /// Whether they are used to a load on their head.
     pub(crate) fn carries(self) -> bool {
-        matches!(self, Self::KabaWoman | Self::MilkSeller | Self::Porter | Self::PregnantWoman)
+        matches!(
+            self,
+            Self::KabaWoman
+                | Self::MilkSeller
+                | Self::Porter
+                | Self::PregnantWoman
+                | Self::Fishmonger
+        )
     }
 }
