@@ -47,11 +47,26 @@ pub enum Passenger {
     ManInCap,
     /// A stranger with an open shirt. A few of them are bandits.
     ManInOpenShirt,
+    /// She is about to have a baby, and has to get to the hospital.
+    ExpectantMother,
 }
 
 impl Passenger {
     /// Every passenger.
-    pub const ALL: [Self; 8] = [
+    pub const ALL: [Self; 9] = [
+        Self::LateStudent,
+        Self::MarketTrader,
+        Self::Grandfather,
+        Self::ManInCap,
+        Self::Businesswoman,
+        Self::Groom,
+        Self::GoatOwner,
+        Self::ManInOpenShirt,
+        Self::ExpectantMother,
+    ];
+
+    /// Those who wait on any day, in any town.
+    const EVERYDAY: [Self; 8] = [
         Self::LateStudent,
         Self::MarketTrader,
         Self::Grandfather,
@@ -68,11 +83,18 @@ impl Passenger {
         matches!(self, Self::ManInCap | Self::ManInOpenShirt)
     }
 
+    /// Whether they have to get to the hospital, fast and without a bump. They think of nothing else:
+    /// they neither flee, nor mind the rain, nor bring any luggage.
+    #[must_use]
+    pub fn is_urgent(self) -> bool {
+        self == Self::ExpectantMother
+    }
+
     /// How much the time matters to this passenger.
     #[must_use]
     pub fn hurry(self) -> Hurry {
         match self {
-            Self::LateStudent | Self::Groom => Hurry::Rushed,
+            Self::LateStudent | Self::Groom | Self::ExpectantMother => Hurry::Rushed,
             Self::Businesswoman => Hurry::Busy,
             Self::MarketTrader | Self::GoatOwner | Self::ManInCap | Self::ManInOpenShirt => {
                 Hurry::Ordinary
@@ -84,13 +106,14 @@ impl Passenger {
     /// The side of the bike where they get on and off, when it has to be that one: whoever wears a long
     /// skirt sits with both legs on the left.
     pub(crate) fn only_side(self) -> Option<Side> {
-        matches!(self, Self::MarketTrader | Self::Businesswoman).then_some(Side::Left)
+        matches!(self, Self::MarketTrader | Self::Businesswoman | Self::ExpectantMother)
+            .then_some(Side::Left)
     }
 
     /// The one who waits at this turn. Everyone comes equally often, in an order that nobody can
     /// learn, and never twice in a row.
     pub(crate) fn at_turn(seed: u64, turn: u32) -> Self {
-        Self::ALL[usize::from(kind_at_turn(seed, turn, Self::ALL.len() as u8))]
+        Self::EVERYDAY[usize::from(kind_at_turn(seed, turn, Self::EVERYDAY.len() as u8))]
     }
 }
 
@@ -249,8 +272,9 @@ mod tests {
     /// The simulated days count on the same share.
     #[test]
     fn one_client_in_four_is_a_stranger() {
-        let strangers = Passenger::ALL.into_iter().filter(|who| who.is_stranger()).count();
-        let share = strangers as f32 / Passenger::ALL.len() as f32;
+        let everyday = Passenger::EVERYDAY;
+        let strangers = everyday.into_iter().filter(|who| who.is_stranger()).count();
+        let share = strangers as f32 / everyday.len() as f32;
         assert_eq!(share, benskin_sim::bandit::STRANGERS);
     }
 
