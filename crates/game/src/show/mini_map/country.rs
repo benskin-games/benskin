@@ -99,6 +99,11 @@ impl Country {
         self.here.as_ref().is_none_or(|here| here.seen.shows(at.x, at.y))
     }
 
+    /// Whether another map still has no drawing.
+    pub(super) fn is_drawing(&self) -> bool {
+        self.work.is_some() || !self.waits.is_empty()
+    }
+
     /// Whether he saw this place of the country, on any map.
     pub(super) fn saw(&self, at: (f32, f32)) -> bool {
         let places = self.here.iter().chain(self.others.iter().map(|other| &other.place));

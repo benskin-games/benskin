@@ -23,6 +23,8 @@ type Drawing<T> = (Look, [T; 3]);
 /// The parts of the river that he knows, but never saw.
 #[derive(Default)]
 pub(super) struct River {
+    /// The driver may know more since the last guess.
+    is_old: bool,
     guessed: Vec<Vec<Reach>>,
     drawn: Vec<Drawing<Handle<Image>>>,
     work: Option<Work<Vec<Drawing<Image>>>>,
@@ -51,11 +53,16 @@ fn draw(part: &[Reach]) -> Option<Drawing<Image>> {
     Some((look, [sheet, ridden, paper::uncovered(&Seen::banks(area, part))]))
 }
 
-/// When the driver knows more about the country: draws the river again, on another thread.
+/// When the driver knows more about the country: draws the river again, on another thread. It waits until
+/// every map is drawn: before, some of what he saw is missing, and the river would come and go.
 pub(super) fn follow(mut images: ResMut<Assets<Image>>, mut country: ResMut<Country>) {
     if country.is_changed() {
+        country.bypass_change_detection().river.is_old = true;
+    }
+    if country.river.is_old && !country.is_drawing() {
         let now = guessed(&great_river(), |at| country.saw(at));
         let river = &mut country.bypass_change_detection().river;
+        river.is_old = false;
         if now != river.guessed {
             river.guessed.clone_from(&now);
             river.work =

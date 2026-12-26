@@ -1,6 +1,7 @@
 //! The country on the large map.
 
 use super::*;
+use crate::mini_map::river;
 
 const HALF: Vec2 = Vec2::new(640.0, 360.0);
 
@@ -93,4 +94,34 @@ fn the_river_keeps_its_place_on_the_screen_from_one_map_to_the_next() {
         let on_the_river = view_on(&here, region, None).place(at.into());
         assert!(on_this_map.distance(on_the_river) < 0.1, "{region:?}");
     }
+}
+
+#[test]
+fn the_river_stays_while_the_game_draws_a_map_again() {
+    let mut app = App::new();
+    app.add_plugins((TaskPoolPlugin::default(), AssetPlugin::default())).init_asset::<Image>();
+    // Beside the river in Grand Tchop.
+    let bank = Region::MarketTown.laid().back((4_711.0, -989.0));
+    let here = Some(place(Region::MarketTown, &[bank]));
+    app.insert_resource(Country { here, ..default() }).add_systems(Update, river::follow);
+    let runs = |app: &App| app.world().resource::<Country>().river.places().count();
+    app.update();
+    let before = runs(&app);
+    assert!(before > 0);
+
+    let next = (Region::MarketTown, String::new(), Days::default());
+    let mut country = app.world_mut().resource_mut::<Country>();
+    let here = country.here.take();
+    country.waits.push(next);
+    app.update();
+    assert_eq!(runs(&app), before, "it waits for the map");
+
+    let mut country = app.world_mut().resource_mut::<Country>();
+    // Nothing says that the drawing is done.
+    country.bypass_change_detection().waits.clear();
+    app.update();
+    assert_eq!(runs(&app), 0, "he knows nothing of it any more");
+    app.world_mut().resource_mut::<Country>().here = here;
+    app.update();
+    assert_eq!(runs(&app), before);
 }
