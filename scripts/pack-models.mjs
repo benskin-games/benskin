@@ -1,0 +1,59 @@
+#!/usr/bin/env node
+// Copies the assets of the game for a phone, with shapes that pack smaller.
+// Usage: node scripts/pack-models.mjs <assets> <out>
+//
+// A package squeezes each file. The last digits of a corner look random, so they hardly shrink, and
+// nobody sees them. This rounds them: a corner moves by less than a tenth of a millimetre.
+
+import { cpSync, readdirSync, readFileSync, rmSync, writeFileSync } from "node:fs";
+import { join, resolve } from "node:path";
+import { pathToFileURL } from "node:url";
+
+const FLOAT = 5126;
+const NUMBERS = { VEC2: 2, VEC3: 3, VEC4: 4 };
+/** The smallest step that each kind of number keeps. Weights stay: their sum must be 1. */
+const STEPS = { POSITION: 2 ** -13, NORMAL: 2 ** -6, TEXCOORD_0: 2 ** -13 };
+
+/** The same .glb file, with rounded shapes. Its length and its layout do not change. */
+export function rounded(file) {
+  const out = Buffer.from(file);
+  const long = out.readUInt32LE(12);
+  const { accessors = [], bufferViews = [], meshes = [] } = JSON.parse(out.toString("utf8", 20, 20 + long));
+  const start = 20 + long + 8;
+  const parts = meshes.flatMap((mesh) => mesh.primitives);
+  const kinds = new Map(parts.flatMap(({ attributes }) => Object.entries(attributes).map(([kind, at]) => [at, kind])));
+  for (const [at, kind] of kinds) {
+    const { bufferView, byteOffset = 0, componentType, count, type, min, max } = accessors[at];
+    const step = STEPS[kind];
+    if (!step || componentType !== FLOAT || bufferView === undefined) continue;
+    const view = bufferViews[bufferView];
+    const size = NUMBERS[type] * 4;
+    for (let corner = 0; corner < count; corner++) {
+      const from = start + (view.byteOffset ?? 0) + byteOffset + corner * (view.byteStride ?? size);
+      for (let axis = 0; axis < NUMBERS[type]; axis++) {
+        const number = Math.round(out.readFloatLE(from + axis * 4) / step) * step;
+        // The file says how far its corners reach, and that must stay true.
+        out.writeFloatLE(Math.max(min?.[axis] ?? number, Math.min(max?.[axis] ?? number, number)), from + axis * 4);
+      }
+    }
+  }
+  return out;
+}
+
+if (import.meta.url === pathToFileURL(resolve(process.argv[1] ?? "")).href) {
+  const [assets, out] = process.argv.slice(2);
+  if (!assets || !out) {
+    console.error("usage: pack-models.mjs <assets> <out>");
+    process.exit(2);
+  }
+  // What an earlier build left there must not stay.
+  rmSync(out, { recursive: true, force: true });
+  // The textures of a computer may lie there: `add-textures.mjs` brings those of a phone.
+  cpSync(assets, out, { recursive: true, filter: (path) => resolve(path) !== resolve(assets, "textures") });
+  const models = readdirSync(join(out, "models")).filter((name) => name.endsWith(".glb"));
+  for (const name of models) {
+    const path = join(out, "models", name);
+    writeFileSync(path, rounded(readFileSync(path)));
+  }
+  console.log(`Rounded the shapes of ${models.length} models in ${out}`);
+}

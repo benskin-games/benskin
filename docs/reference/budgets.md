@@ -64,6 +64,9 @@ The maintainer set these limits on 2026-12-24. 1 MB is 1,000,000 bytes.
 | Computer, in all | 12 GB | Nothing yet: no build loads files after the install |
 | Phone, first download | 200 MB | `just android`, `just android-test` and `just android-release` |
 
+The package of a phone holds copies of the models that pack smaller: `scripts/pack-models.mjs` rounds each
+corner by less than a tenth of a millimetre.
+
 A phone may load more after the first download, but it asks the player before a big one. Mobile data
 is expensive.
 
