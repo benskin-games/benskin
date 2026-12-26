@@ -2,7 +2,10 @@
 
 use std::{f32::consts::FRAC_PI_2, time::Duration};
 
-use benskin_sim::{checkpoint::Officer, quality::Level};
+use benskin_sim::{
+    checkpoint::Officer,
+    quality::{Level, Platform},
+};
 use bevy::prelude::*;
 
 use super::clips::{
@@ -179,7 +182,11 @@ impl Model {
         {
             return format!("models/{}-fine.glb", self.name());
         }
-        let is_light = level.is_some_and(Level::is_light) && self.has_a_light_copy();
+        // The package of a phone leaves the other file out: see `scripts/pack-models.mjs`.
+        let is_on_a_phone =
+            matches!(self, Self::Neighbour(_)) && Platform::of_this_build() == Platform::Phone;
+        let is_light =
+            is_on_a_phone || level.is_some_and(Level::is_light) && self.has_a_light_copy();
         format!("models/{}{}.glb", self.name(), if is_light { "-light" } else { "" })
     }
 

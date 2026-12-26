@@ -149,7 +149,7 @@ beside landmarks too. It leaves the shortcuts and the stadium free, and 2.5 m ar
 | Booths that sell phone credit | Between the houses and the shops of the main street, the axis and the streets of the traders |
 | Market stands | Beside the streets of the traders, not on the road |
 | Goods of traders | On the road of every street of traders, on both sides |
-| Pitches: vegetables, fruit, roots, fish, pots, food, sacks, plantains or tomatoes | On every street of traders, from the medium level up. They fill the road between those goods, and the ground where no house stands. After 13 metres at most, a way of 3 metres stays free. The rule is in `crates/sim/src/market.rs` |
+| Pitches: vegetables, fruit, roots, fish, pots, food, leaves, smoked fish, medicine, papayas, sacks, plantains, tomatoes, sugar cane or cocoa | On every street of traders, from the medium level up. One street sells nine of these kinds, because each kind in view costs a draw call. They fill the road between those goods, and the ground where no house stands. After 13 metres at most, a way of 3 metres stays free. The rule is in `crates/sim/src/market.rs` |
 | People who shop | In front of the goods and the pitches. Each has a part of the front to themselves. Fewer come after 19:30, and very few after 21:30. The rule is in `crates/sim/src/market_day.rs` |
 | Power poles | On the right side of each street but the heavy axis and the housing estate, about every 38 metres, at least 3 metres from the goods of a trader |
 | Broken lamps | Opposite some poles, where traders sell |

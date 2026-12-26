@@ -80,7 +80,9 @@ pub use show::foundations;
 pub(crate) use show::limb;
 pub(crate) use show::pay_button;
 
+pub(crate) use show::goods_look;
 pub(crate) use show::lamp_post;
+pub(crate) use show::landmark_look;
 pub(crate) use show::ministry_look;
 pub(crate) use show::village_look;
 

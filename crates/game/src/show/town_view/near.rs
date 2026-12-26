@@ -11,7 +11,7 @@ use super::{
     built::BuiltThing,
     far::{FAR_WHEN_LIGHT, far_until},
 };
-use crate::{town::is_scenery, town_look::Look, wares};
+use crate::{landmark_look, town::is_scenery, town_look::Look, wares};
 
 /// What shows at most this far from the player is there before they see the map, in metres. The haze
 /// hides nearly all of what comes later.
@@ -40,7 +40,11 @@ pub(super) fn standing_on(map: &Map, things: &[BuiltThing]) -> Vec<Standing> {
         .chain(map.kiosk.map(|at| (at, Look::Kiosk)))
         .chain(map.workshop.map(|at| (at, Look::Workshop)))
         .map(|(at, look)| Standing { at: at.into(), look });
-    let things = things.iter().map(|it| Standing { at: it.place.translation.xz(), look: it.look });
+    let things = things.iter().flat_map(|it| {
+        let at = it.place.translation.xz();
+        let looks = [Some(it.look), landmark_look::crown(it.look)].into_iter().flatten();
+        looks.map(move |look| Standing { at, look })
+    });
     things.chain(kept).collect()
 }
 
@@ -96,7 +100,10 @@ impl Need {
 /// Which looks a player at this place needs, and when.
 pub(super) fn needs(standing: &[Standing], player: Vec2, level: Level) -> HashMap<Look, Need> {
     // What flies apart in a crash, and the cars that drive, can be anywhere.
-    let anywhere = wares::PARTS.map(Look::Ware).into_iter().chain(DRIVES.map(Look::Vehicle));
+    // The light levels have no pitch that sells what wears the picture of the market.
+    let is_there = |ware: &Look| !(level.is_light() && ware.is_spread_goods());
+    let anywhere =
+        wares::PARTS.map(Look::Ware).into_iter().filter(is_there).chain(DRIVES.map(Look::Vehicle));
     let mut needs: HashMap<Look, Need> = anywhere.map(|look| (look, Need::ANY_TIME)).collect();
     for thing in standing {
         let look = thing.look.on(level);

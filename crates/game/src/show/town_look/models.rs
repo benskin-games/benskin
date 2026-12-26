@@ -2,13 +2,10 @@
 
 use std::f32::consts::{FRAC_PI_2, PI};
 
-use benskin_sim::{
-    map::{BuildingKind, CHAIR, ObjectKind},
-    signs::Sign,
-};
+use benskin_sim::map::{BuildingKind, CHAIR};
 use bevy::prelude::*;
 
-use super::{Look, Part, clutter};
+use super::{Look, Part, clutter, objects::object};
 use crate::{
     parts,
     view::{CHARCOAL, RIPE_PLANTAIN},
@@ -19,7 +16,7 @@ const CONCRETE: Color = Color::srgb_u8(0x8c, 0x86, 0x7a);
 /// How high the top of a plastic table is, in metres.
 const TABLE_TOP: f32 = 0.72;
 
-fn model(name: &'static str) -> Part {
+pub(super) fn model(name: &'static str) -> Part {
     Part::Model(name, Transform::IDENTITY)
 }
 
@@ -222,7 +219,14 @@ fn building(kind: BuildingKind, edition: u8) -> Vec<Part> {
             | BuildingKind::CouncilHall
             | BuildingKind::CarvedPoles
             | BuildingKind::EarthHouse
-            | BuildingKind::OpenHut,
+            | BuildingKind::OpenHut
+            | BuildingKind::FisherStatue
+            | BuildingKind::RailwayStatue
+            | BuildingKind::TraderStatue
+            | BuildingKind::OldBaobab
+            | BuildingKind::KapokTree
+            | BuildingKind::CocoaTree
+            | BuildingKind::BananaTree,
             _,
         ) => Vec::new(),
         (BuildingKind::RailwayStation, _) => vec![model("building-station")],
@@ -351,47 +355,4 @@ fn building(kind: BuildingKind, edition: u8) -> Vec<Part> {
             at("prop-goods-greens", 2.4, 0.2, 0.0),
         ],
     }
-}
-
-fn painted(sign: Sign) -> &'static str {
-    match sign {
-        Sign::Hair => "prop-sign-coiffure",
-        Sign::Tailor => "prop-sign-couture",
-        Sign::Photos => "prop-sign-photo",
-        Sign::Tyres => "prop-sign-pneus",
-        Sign::Menu => "prop-sign-menu",
-        Sign::ForSale => "prop-sign-a-vendre",
-        Sign::Market => "prop-sign-marche",
-        Sign::Milestone => "prop-sign-milestone",
-    }
-}
-
-fn object(kind: ObjectKind) -> Vec<Part> {
-    if kind == ObjectKind::CookingPot {
-        // The pot stands on the stones of the fire.
-        let pot = Transform::from_xyz(0.0, 0.17, 0.0);
-        return vec![model("prop-cooking-fire"), Part::Model("prop-cooking-pot", pot)];
-    }
-    vec![model(match kind {
-        // `flora.rs` grows them.
-        ObjectKind::Crop(_)
-        | ObjectKind::LargeTree
-        | ObjectKind::SmallTree
-        | ObjectKind::Palm
-        | ObjectKind::BananaPlant
-        | ObjectKind::Bush => return Vec::new(),
-        ObjectKind::PowerPole => "prop-power-pole",
-        // `lamp_post.rs` makes it.
-        ObjectKind::BrokenLamp => return Vec::new(),
-        ObjectKind::Billboard => "prop-billboard",
-        ObjectKind::WashingLine => "prop-washing-line",
-        ObjectKind::CookingPot => "prop-cooking-pot",
-        ObjectKind::Sign(sign) => painted(sign),
-        ObjectKind::RoadSign => "prop-road-sign",
-        ObjectKind::TrafficCone => "prop-traffic-cone",
-        ObjectKind::RoadDivider => "prop-road-divider",
-        ObjectKind::Barrier => "prop-barrier",
-        ObjectKind::Drum => "prop-drum",
-        ObjectKind::Branch => "prop-branch",
-    })]
 }
