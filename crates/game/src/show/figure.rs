@@ -314,3 +314,25 @@ fn person(up: f32, cloth: Color) -> Soup {
     person.add(&head(), Transform::from_xyz(0.0, 1.64, 0.0));
     person
 }
+
+#[cfg(test)]
+mod tests {
+    use bevy::mesh::VertexAttributeValues;
+
+    use super::*;
+
+    #[test]
+    fn a_rider_from_far_shows_the_paint_red_covers_clothes_and_dark_wheels() {
+        let paint = Color::srgb(0.1, 0.3, 0.7);
+        let mesh = bike_and_rider(paint, CREAM);
+        let Some(VertexAttributeValues::Float32x4(colors)) = mesh.attribute(Mesh::ATTRIBUTE_COLOR)
+        else {
+            unreachable!()
+        };
+        for part in [paint, BIKE_RED, CREAM, CHARCOAL] {
+            let part = Vec3::from_slice(&part.to_linear().to_f32_array()[..3]);
+            let is_there = |it: &[f32; 4]| Vec3::from_slice(&it[..3]).distance(part) < 1e-4;
+            assert!(colors.iter().any(is_there), "no {part:?} on the bike");
+        }
+    }
+}

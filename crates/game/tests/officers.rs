@@ -196,7 +196,7 @@ fn what_is_around_a_check_fits_in_its_room_and_tells_who_it_is() {
         }
         mesh.triangles().unwrap().count()
     });
-    assert!(counts.iter().all(|count| (200..2_000).contains(count)), "{counts:?}");
+    assert!(counts.iter().all(|count| (50..1_000).contains(count)), "{counts:?}");
     assert!(counts[0] != counts[1] && counts[1] != counts[2] && counts[0] != counts[2]);
 }
 

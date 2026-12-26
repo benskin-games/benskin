@@ -12,7 +12,7 @@ use crate::{
     officers,
     police::{BESIDE, Check},
     rider_models::Shapes,
-    soup::{Skin, Soup},
+    soup::{Skin, Soup, Spare},
     view::CREAM,
 };
 
@@ -22,6 +22,9 @@ const CHAIR: &str = "prop-chair-blue";
 const TABLE: &str = "prop-plastic-table";
 const BRANCH: &str = "prop-branch";
 const PROPS: [&str; 5] = [CONE, PARASOL, CHAIR, TABLE, BRANCH];
+
+/// The branch keeps its largest leaves, up to this many triangles.
+const BRANCH_AT_MOST: usize = 760;
 
 /// Where the driver stops to talk: how wide and how long the place is, and how far before the line its
 /// middle is, in metres.
@@ -83,6 +86,8 @@ fn lay(
         for part in shapes.parts(file, |color| color) {
             whole.join(part.soup);
         }
+        let whole =
+            if name == BRANCH { whole.simpler(BRANCH_AT_MOST, Spare::Small) } else { whole };
         (name, whole)
     });
     let props = props.collect();
