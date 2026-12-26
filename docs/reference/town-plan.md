@@ -120,7 +120,7 @@ there from 1911 to 1991. Our streets have the shape of such a town, but no stree
 | Crossroads of Lele | 0, 20 | The painted cone of Lele on its corner. The main street goes north from there, and the good road to the cathedral. The stand for the parades is at 49, 3 |
 | Central market | 62, 121 | The gate tower and the hall of 1969, on the street of the traders |
 | Station | -115, -63 | The station of 1911, a store for coffee on each side, and two old wagons behind it |
-| Statue of the railway worker | -94, -35 | Across the street from the station |
+| Statue of the railway worker | -162, -34 | Across the street from the station |
 | Town hall | -91, 78 | Beside the good road to the coast |
 | Plateau of Poola | A hill of 12 m around -215, -260 | Houses of the old administration, gardens |
 | Mission | A hill of 8 m around 208, -202 | The cathedral at 211, -195, with its bell tower, and quiet streets around it. It is our own design |
