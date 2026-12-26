@@ -162,8 +162,8 @@ fn apart(street: &Street, one: (f32, f32), other: (f32, f32)) -> f32 {
 fn has_a_door(kind: BuildingKind) -> bool {
     use BuildingKind::{
         CarvedPoles, ContainerLifter, Containers, Display, Floodlight, Forklift, Goal, Goods, Logs,
-        OpenContainer, PoliceHut, PortGoods, PortTruck, QuayCrane, StadiumStand, StadiumTerrace,
-        StadiumWall, Terrace, Unfinished, WaterTower, YardCrane,
+        OpenContainer, PoliceHut, PortGate, PortGoods, PortTruck, QuayCrane, StadiumStand,
+        StadiumTerrace, StadiumWall, Terrace, Unfinished, WaterTower, YardCrane,
     };
     let is_a_part = matches!(
         kind,
@@ -173,7 +173,12 @@ fn has_a_door(kind: BuildingKind) -> bool {
     let is_a_machine =
         matches!(kind, QuayCrane | YardCrane | PortTruck | ContainerLifter | Forklift);
     let is_inside = !is_a_part && !is_a_load && !is_a_machine;
-    is_inside && !matches!(kind, Goods | Terrace | Display | PoliceHut | Unfinished | WaterTower)
+    // The door at the gate of the port is that of the customs beside it.
+    is_inside
+        && !matches!(
+            kind,
+            PortGate | Goods | Terrace | Display | PoliceHut | Unfinished | WaterTower
+        )
 }
 
 /// The side of the road in front of a building.
