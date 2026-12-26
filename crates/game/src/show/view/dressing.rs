@@ -104,17 +104,30 @@ pub(super) fn dress_the_map(
     for entity in &yards {
         let yards = ground::yards(&town.0);
         let level = level_mesh(&shape.0, &off_the_hills(&town.0, &yards));
-        let look = Mesh3d(meshes.add(level));
         commands.entity(entity).insert((
-            look,
+            FarGround { part: None, area: None, mesh: Arc::new(level.clone()) },
+            Mesh3d(meshes.add(level)),
             MeshMaterial3d(earth.0.clone()),
             NotShadowCaster,
             not_mirrored(),
         ));
         for hill in hill_looks(&shape.0, &town.0, &yards) {
-            show_on_a_hill(&mut commands.entity(entity), &mut meshes, &earth, hill);
+            let far = from_far(&hill);
+            let area = Some(Area::around(hill.0, (0.0, 0.0)));
+            let mut look = commands.spawn((
+                Name::new("Yards on a hill"),
+                FarGround { part: None, area, mesh: Arc::new(far) },
+                Transform::default(),
+                Visibility::default(),
+            ));
+            show_on_a_hill(&mut look, &mut meshes, &earth, hill);
         }
     }
+}
+
+/// The ground of a hill with few triangles, with its corners where they are on the map.
+fn from_far(((x, z), [_, far]): &((f32, f32), [Mesh; 2])) -> Mesh {
+    far.clone().translated_by(Vec3::new(*x, 0.0, *z))
 }
 
 /// Shows ground on a hill with its shape from near, and with fewer triangles from far.
@@ -152,6 +165,9 @@ pub(super) type Part = (i32, i32);
 /// that it does not see.
 const FAR_PART: f32 = 680.0;
 
+/// Stretches, each with a yes or no.
+type Looks = Vec<(Entity, bool)>;
+
 /// Shows the far look of a stretch until something shows its ruts and holes. The mesh is only made again
 /// when that changes: it has few triangles.
 pub(super) fn join_the_far_look(
@@ -161,12 +177,19 @@ pub(super) fn join_the_far_look(
     stretches: Query<(Entity, &Stretch, &FarLook, Option<&Ahead>)>,
     dressed: Query<(), With<Dressed>>,
     ground: Query<(Entity, &FarGround)>,
-    mut before: Local<BTreeMap<Part, Vec<(Entity, bool)>>>,
+    (mut seen, mut before): (Local<Looks>, Local<BTreeMap<Part, Looks>>),
 ) {
     let is_far = |stretch: &Stretch, ahead| !has_its_shape(stretch, ahead, &dressed);
+    // Asking which stretches lie beside each other takes long, so nothing asks while all stay as
+    // they are.
+    let same = stretches.iter().map(|(entity, it, _, ahead)| (entity, is_far(it, ahead)));
+    if same.clone().eq(seen.iter().copied()) {
+        return;
+    }
+    *seen = same.collect();
     let uneven = stretches.iter().filter(|(_, it, _, ahead)| it.is_main() || !is_far(it, *ahead));
     let uneven: Vec<Area> = uneven.map(|(_, it, ..)| it.area().grown(1.0)).collect();
-    let mut now: BTreeMap<Part, Vec<(Entity, bool)>> = BTreeMap::new();
+    let mut now: BTreeMap<Part, Looks> = BTreeMap::new();
     for (entity, stretch, look, ahead) in &stretches {
         let part = now.entry(look.part).or_default();
         if is_far(stretch, ahead) {
@@ -186,18 +209,15 @@ pub(super) fn join_the_far_look(
         let level = off_the_hills(&town.0, &level);
         let level = (!level.is_empty()).then(|| level_mesh(&shape.0, &level));
         let near = joined(of(true).map(|(_, _, look, _)| look.hanging.clone()).chain(level));
-        let from_far = hills
-            .iter()
-            .map(|((x, z), [_, far])| far.clone().translated_by(Vec3::new(*x, 0.0, *z)));
-        let distant = joined(near.clone().into_iter().chain(from_far));
-        for (old, _) in ground.iter().filter(|(_, ground)| ground.part == part) {
+        let distant = joined(near.clone().into_iter().chain(hills.iter().map(from_far)));
+        for (old, _) in ground.iter().filter(|(_, ground)| ground.part == Some(part)) {
             commands.entity(old).despawn();
         }
         let areas = far.iter().filter_map(|&(it, _)| Some(stretches.get(it).ok()?.1.area()));
         if let Some((mesh, area)) = distant.zip(areas.reduce(Area::with)) {
             let mut look = commands.spawn((
                 Name::new("Far ground"),
-                FarGround { part, area, mesh: Arc::new(mesh) },
+                FarGround { part: Some(part), area: Some(area), mesh: Arc::new(mesh) },
                 Transform::default(),
                 Visibility::default(),
             ));

@@ -45,6 +45,8 @@ const KEPT_HERE: Band = Band { enter: 140.0, leave: 155.0 };
 const FOOT: f32 = 0.5;
 /// The most things that appear in one step, the nearest first, so that no frame is late.
 const AT_ONCE: usize = 8;
+/// The game looks again for what is near after the player moved this far, in metres.
+const AGAIN: f32 = 1.0;
 
 /// A building. Its origin is on the ground in its middle, and its front looks towards `+z`.
 #[derive(Component)]
@@ -108,6 +110,8 @@ pub(crate) struct Things {
     broken: Vec<(Vec2, Thing)>,
     /// Whether the player already sees the map. Then only a few things appear in each step.
     started: bool,
+    /// Where the player was when everything near was there, and whether on the lowest level.
+    complete: Option<(Vec2, bool)>,
 }
 
 impl Things {
@@ -153,6 +157,7 @@ impl Things {
 /// The traders put everything back overnight.
 fn put_back(mut things: ResMut<Things>) {
     let back = std::mem::take(&mut things.broken);
+    things.complete = None;
     things.all.extend(back.into_iter().map(|(at, thing)| (at, thing, None)));
 }
 
@@ -214,6 +219,10 @@ fn appear(
 ) {
     let player = player.place().translation.xz();
     let is_light = quality::now(choice).is_light();
+    let is_complete = |(at, light): (Vec2, bool)| light == is_light && at.distance(player) < AGAIN;
+    if things.complete.is_some_and(is_complete) {
+        return;
+    }
     let started = std::mem::replace(&mut things.started, true);
     let mut missing = Vec::new();
     for (number, (at, thing, entity)) in things.all.iter_mut().enumerate() {
@@ -228,7 +237,9 @@ fn appear(
             _ => {}
         }
     }
-    if started && missing.len() > AT_ONCE {
+    let waits = started && missing.len() > AT_ONCE;
+    things.complete = (!waits).then_some((player, is_light));
+    if waits {
         missing.select_nth_unstable_by(AT_ONCE, |one, other| one.0.total_cmp(&other.0));
         missing.truncate(AT_ONCE);
     }
