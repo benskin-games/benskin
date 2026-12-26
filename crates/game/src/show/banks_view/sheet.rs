@@ -263,7 +263,8 @@ pub(super) fn far(waters: &Waters, squares: &[Area]) -> (Sheet, Sheet) {
 }
 
 /// The rivers a little further than the ground of the map goes: nobody knows where they come from.
-pub(super) fn upstream(map: &Map) -> (Sheet, Sheet) {
+/// Nothing when no river comes from there.
+pub(super) fn upstream(map: &Map) -> Option<(Sheet, Sheet, Area)> {
     let waters = &map.waters;
     let Some(first) = waters.squares().first() else { return default() };
     let (side, _) = first.size();
@@ -288,7 +289,9 @@ pub(super) fn upstream(map: &Map) -> (Sheet, Sheet) {
             }
         }
     }
-    near(waters, &squares)
+    let area = squares.iter().copied().reduce(Area::with)?;
+    let (ground, water) = near(waters, &squares);
+    Some((ground, water, area))
 }
 
 /// The coast at both sides of the map and the sea to the horizon, and where the sea starts.
@@ -299,10 +302,7 @@ pub(super) fn beyond_the_coast(map: &Map) -> Option<(Sheet, Sheet, f32)> {
     }
     let mut sheets = default();
     let on_the_coast = waters.squares().iter().filter(|square| is_coast(waters, square));
-    let whole = on_the_coast.copied().reduce(|one, other| Area {
-        low: (one.low.0.min(other.low.0), one.low.1.min(other.low.1)),
-        high: (one.high.0.max(other.high.0), one.high.1.max(other.high.1)),
-    })?;
+    let whole = on_the_coast.copied().reduce(Area::with)?;
     let ends = whole.high.1;
     let (long, count) = COAST;
     let step = long / f32::from(count);

@@ -1,6 +1,6 @@
 //! Gives the ground its meshes, near the player first.
 
-use std::collections::BTreeMap;
+use std::{collections::BTreeMap, sync::Arc};
 
 use benskin_sim::map::Area;
 use bevy::{light::NotShadowCaster, prelude::*};
@@ -9,6 +9,7 @@ use super::{
     Earth,
     ahead::{Ahead, Detailed, Reach, has_its_shape},
     ground_mesh::{far_mesh, level_mesh, piece_meshes, yards_mesh},
+    joined::{FarGround, Outline},
 };
 use crate::{
     ground::{Ground, Shape, Stretch, Town, Yards},
@@ -58,13 +59,18 @@ pub(super) fn dress_the_ground(
         }
         let Some(work) = dressing.0.take() else { continue };
         left -= i32::from(!urgent);
-        let mut looks = work.finish().into_iter().map(|(mesh, detailed)| {
+        let made = work.finish();
+        let outline = made.iter().find(|it| it.1 == Detailed::Outline).map(|it| it.0.clone());
+        let mut looks = made.into_iter().map(|(mesh, detailed)| {
             let material = MeshMaterial3d(earth.0.clone());
             let seen = (detailed, detailed.range(reach));
             (Mesh3d(meshes.add(mesh)), material, seen, NotShadowCaster, not_mirrored())
         });
         let mut piece = commands.entity(entity);
         piece.remove::<Dressing>().insert((Dressed, Visibility::default()));
+        if let Some(outline) = outline {
+            piece.insert(Outline(outline));
+        }
         if let Some(own) = looks.next() {
             piece.insert(own);
         }
@@ -112,11 +118,7 @@ pub(super) struct FarLook {
 }
 
 /// The number of a part of the map along `x` and along `z`.
-type Part = (i32, i32);
-
-/// The far looks of all stretches in one part of the map together: one draw call for all of them.
-#[derive(Component)]
-pub(super) struct FarGround(Part);
+pub(super) type Part = (i32, i32);
 
 /// The side of a part of the map, in metres: about four neighbourhoods. The camera leaves out the parts
 /// that it does not see.
@@ -160,13 +162,15 @@ pub(super) fn join_the_far_look(
                 all
             },
         );
-        for (old, _) in ground.iter().filter(|(_, ground)| ground.0 == part) {
+        for (old, _) in ground.iter().filter(|(_, ground)| ground.part == part) {
             commands.entity(old).despawn();
         }
-        if let Some(joined) = joined {
+        let areas = far.iter().filter_map(|&(it, _)| Some(stretches.get(it).ok()?.1.area()));
+        if let Some((joined, area)) = joined.zip(areas.reduce(Area::with)) {
             commands.spawn((
                 Name::new("Far ground"),
-                FarGround(part),
+                FarGround { part, area, mesh: Arc::new(joined.clone()) },
+                Visibility::default(),
                 Mesh3d(meshes.add(joined)),
                 MeshMaterial3d(earth.0.clone()),
                 NotShadowCaster,
