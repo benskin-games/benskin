@@ -195,6 +195,8 @@ for i, (c, pts, name) in enumerate(R):
     qual = QUALITY.get(name, qual)
     if tuple(round(v, 1) for v in p[0]) in P.C.get("QUIET", ()):
         small = "quiet"
+    if tuple(round(v, 1) for v in p[0]) in P.C.get("AIRY", ()):
+        small = "new-homes"
     if name[:1] == "!":
         small, qual = name[1:].split()
         qual = float(qual)

@@ -145,3 +145,17 @@ fn after_a_torrential_rain_the_brook_takes_the_bike() {
     let back = places[sinks..].iter().find(|it| !it.2).expect("it never comes back").0;
     assert!((back.xz() - at).dot(across) < 0.0, "it comes back on the other bank");
 }
+
+#[test]
+fn the_current_carries_the_bike_down_the_large_river() {
+    let waters = waters();
+    let (at, across) = a_place_on(&waters, 0);
+    let mut app = riding(at - across * (waters.rivers[0].reach() + 3.0), across);
+    app.insert_resource(Day::under(Sky::just_after_rain(1.0)));
+    let places = ride(&mut app, 500);
+    let sinks: Vec<_> = places.iter().skip_while(|it| !it.2).take_while(|it| it.2).collect();
+    let (first, last) = (sinks.first().expect("it never sinks").0, sinks[sinks.len() - 1].0);
+    let down: Vec2 = waters.flow(at.x, at.y).into();
+    let drifts = (last.xz() - first.xz()).dot(down);
+    assert!((0.5..5.0).contains(&drifts), "{drifts} m");
+}
