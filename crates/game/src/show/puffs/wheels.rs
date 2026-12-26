@@ -37,6 +37,9 @@ const LUMPS: (f32, f32, f32) = (0.95, 0.5, 0.12);
 /// Spots on the back of one soaked tyre, and the distance up to which anyone sees them, in metres.
 const CLINGING: f32 = 18.0;
 const CLINGING_SEEN: f32 = 20.0;
+/// All tyres together show so many of them at most: one for this many puffs that may live. Else a car
+/// in a puddle would leave no room for its own splashes.
+const PUFFS_FOR_ONE: u16 = 6;
 /// A wheel deeper in the water than this share of its radius throws nothing: the water holds it.
 const TOO_DEEP: f32 = 0.7;
 /// How much of the colour of water a lump of wet mud has: it shines.
@@ -128,6 +131,7 @@ impl Street<'_, '_> {
         coat: &mut Coat,
         (wheel, ridden, tyre): (Vec3, Vec3, Tyre),
         (away, seconds): (f32, f32),
+        room: &mut u16,
     ) {
         if away > DUST_SEEN {
             *coat = Coat::default();
@@ -177,11 +181,19 @@ impl Street<'_, '_> {
             puffs.lift(rolls, load, seconds);
         }
         if away < CLINGING_SEEN {
-            for _ in 0..(CLINGING * strength).ceil() as u16 {
+            let count = clinging(strength, room);
+            for _ in 0..count {
                 puffs.cling(rolls, load, strength);
             }
         }
     }
+}
+
+/// How many spots stick to a tyre that throws this much. They take from the `room` that is left.
+fn clinging(strength: f32, room: &mut u16) -> u16 {
+    let count = ((CLINGING * strength).ceil() as u16).min(*room);
+    *room -= count;
+    count
 }
 
 pub(super) fn roll(
@@ -198,9 +210,10 @@ pub(super) fn roll(
         return;
     }
     let soils = street.town.0.soils();
+    let mut room = puffs.most / PUFFS_FOR_ONE;
     let mut roll = |coat: &mut Coat, wheel: Vec3, ridden: Vec3, tyre: Tyre| {
         let away = wheel.distance(camera.translation);
-        street.roll(&soils, &mut puffs, coat, (wheel, ridden, tyre), (away, seconds));
+        street.roll(&soils, &mut puffs, coat, (wheel, ridden, tyre), (away, seconds), &mut room);
     };
     for (bike, velocity, mut coats) in &mut bikes {
         let half = bike::heading(bike) * (bike::WHEELBASE / 2.0);
@@ -290,6 +303,13 @@ mod tests {
         let water = highest(&lifted(10.0, 0.0));
         assert!(water > 1.5 * highest(&lifted(4.0, 0.0)));
         assert!(water > highest(&lifted(10.0, 1.0)));
+    }
+
+    #[test]
+    fn the_water_on_many_tyres_leaves_room_for_the_splashes() {
+        let mut room = 13;
+        let all: u16 = (0..8).map(|_| clinging(1.0, &mut room)).sum();
+        assert_eq!((all, room), (13, 0));
     }
 
     #[test]
