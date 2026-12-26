@@ -124,7 +124,7 @@ impl Ways {
 
 /// Whether people can go between what stands there.
 fn is_open(kind: BuildingKind) -> bool {
-    matches!(kind, BuildingKind::Terrace | BuildingKind::Display | BuildingKind::NoticeBoard)
+    matches!(kind, BuildingKind::Terrace | BuildingKind::Display)
 }
 
 /// Someone on their way to a door.

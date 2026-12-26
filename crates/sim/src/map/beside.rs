@@ -154,11 +154,15 @@ impl Map {
                 variant = variant.wrapping_add(1);
                 last = Some(kind);
                 buildings.push(new);
-                buildings.extend(
-                    front.map(|front| {
-                        street.building(front, side, middle, street.setback(), variant)
-                    }),
-                );
+                buildings.extend(front.map(|front| {
+                    street.building(
+                        front,
+                        side,
+                        middle + front.beside_the_door(),
+                        street.setback(),
+                        variant,
+                    )
+                }));
             }
             if has_goods {
                 let from = GOODS - GOODS_SIZE.1 / 2.0;

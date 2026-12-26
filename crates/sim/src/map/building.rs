@@ -248,6 +248,12 @@ impl BuildingKind {
             _ => None,
         }
     }
+
+    /// How far along the front it stands from the middle, in metres. People walk between tables and
+    /// goods, but a board would close the door.
+    pub(super) fn beside_the_door(self) -> f32 {
+        if self == Self::NoticeBoard { 9.0 } else { 0.0 }
+    }
 }
 
 /// A building, or goods as large as a box.
