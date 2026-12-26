@@ -92,6 +92,7 @@ fn build(mut commands: Commands) {
             position_type: PositionType::Absolute,
             bottom: px(FROM_THE_BOTTOM),
             width: percent(100),
+            padding: UiRect::horizontal(px(SIDE)),
             justify_content: JustifyContent::Center,
             ..default()
         },
@@ -154,13 +155,18 @@ fn build(mut commands: Commands) {
     }
 }
 
-/// The drinks stand at the bottom of the screen in a bar, so the bar of his focus moves to the top.
+/// The drinks stand at the bottom of the screen in a bar, and the way out at the top left. So the bar
+/// of his focus moves to the top right.
 fn show(page: Option<Res<Page>>, plate: Single<(&mut Visibility, &mut Node), With<Plate>>) {
     let (mut visibility, mut node) = plate.into_inner();
     let drinks = page.as_ref().is_some_and(|page| page.shows_bar());
-    let (top, bottom) = if drinks { (px(SIDE), auto()) } else { (auto(), px(FROM_THE_BOTTOM)) };
-    if (node.top, node.bottom) != (top, bottom) {
-        (node.top, node.bottom) = (top, bottom);
+    let (top, bottom, side) = if drinks {
+        (px(SIDE), auto(), JustifyContent::End)
+    } else {
+        (auto(), px(FROM_THE_BOTTOM), JustifyContent::Center)
+    };
+    if (node.top, node.bottom, node.justify_content) != (top, bottom, side) {
+        (node.top, node.bottom, node.justify_content) = (top, bottom, side);
     }
     let seen = drinks || riding(page);
     visibility.set_if_neq(if seen { Visibility::Inherited } else { Visibility::Hidden });
