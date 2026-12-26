@@ -48,7 +48,7 @@ const FAR_OTHER: [f32; 3] = [0.0, 4.0, 10.0];
 const FAR_COLUMNS: [f32; 4] = [0.0, 4.5, 11.5, 30.0];
 // Rows of cells along a piece.
 const NEAR_SIDE_ROWS: u16 = 40;
-const MIDDLE_ROWS: u16 = 17;
+const MIDDLE_ROWS: u16 = 16;
 const MIDDLE_OTHER_ROWS: u16 = 12;
 /// Cells on each side of a piece where the road can lie anywhere.
 const MIDDLE_CROSSING: u16 = 20;
