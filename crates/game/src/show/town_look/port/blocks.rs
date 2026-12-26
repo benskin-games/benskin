@@ -131,7 +131,7 @@ pub(super) const SHIP: [Block; 8] = [
 ];
 
 /// The roof, the wall behind the counter, the counter, the ice box and two parasols.
-pub(super) const BEACH_BAR: [Block; 7] = [
+pub(super) const BEACH_TERRACE: [Block; 7] = [
     ([-4.8, 2.75, -5.0], [4.8, 2.95, 0.2], 0x71_65_53),
     ([-4.7, 0.05, -5.2], [4.7, 2.3, -5.1], 0x7a_63_39),
     ([-3.2, 0.05, -4.0], [2.2, 1.04, -3.52], 0x70_5f_40),

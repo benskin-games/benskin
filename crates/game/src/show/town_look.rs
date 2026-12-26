@@ -155,7 +155,7 @@ impl Look {
                 | BuildingKind::Logs
                 | BuildingKind::PortGate
                 | BuildingKind::PortGoods
-                | BuildingKind::BeachBar
+                | BuildingKind::BeachTerrace
                 | BuildingKind::PortTruck
                 | BuildingKind::ContainerLifter
                 | BuildingKind::Forklift,

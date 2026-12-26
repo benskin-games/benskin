@@ -243,7 +243,7 @@ impl Look {
             // Under the roof over its tables.
             (BuildingKind::DockerBar, _) => const { &[Vec3::new(-0.45, 2.2, 0.75)] },
             // On the beam at the front of its roof.
-            (BuildingKind::BeachBar, _) => {
+            (BuildingKind::BeachTerrace, _) => {
                 const { &[Vec3::new(-1.5, 2.2, 0.3), Vec3::new(1.6, 2.2, 0.3)] }
             }
             (BuildingKind::Kitchen, _) => const { &[Vec3::new(0.2, 1.9, 1.15)] },

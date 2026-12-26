@@ -311,7 +311,7 @@ fn the_crane_stands_on_the_quay_beside_the_ship() {
     assert!(map.waters.has_a_quay_at(x, z));
     let quay = map.waters.quays[0];
     assert!(crane.area.overlaps(quay.ship()), "its arm does not reach the ship");
-    let bars = buildings.iter().filter(|it| it.kind == crate::map::BuildingKind::BeachBar);
+    let bars = buildings.iter().filter(|it| it.kind == crate::map::BuildingKind::BeachTerrace);
     assert_eq!(bars.count(), 2);
 }
 

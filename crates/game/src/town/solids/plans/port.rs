@@ -13,7 +13,7 @@ pub(super) fn of(kind: BuildingKind) -> Option<&'static Plan> {
         BuildingKind::YardCrane => Some(&YARD_CRANE),
         BuildingKind::CustomsHouse => Some(&CUSTOMS),
         BuildingKind::DockerBar => Some(&DOCKER_BAR),
-        BuildingKind::BeachBar => Some(&BEACH_BAR),
+        BuildingKind::BeachTerrace => Some(&BEACH_TERRACE),
         BuildingKind::OpenContainer => Some(&OPEN_CONTAINER),
         BuildingKind::PortGoods => Some(&GOODS),
         BuildingKind::ContainerLifter => Some(&LIFTER),
@@ -121,7 +121,7 @@ const DOCKER_BAR: Plan = Plan {
 
 /// The wall behind the counter, the counter, the ice box, the loudspeakers and five tables with their chairs. The sand is
 /// its floor, so a bike gets in under the roof.
-const BEACH_BAR: Plan = Plan {
+const BEACH_TERRACE: Plan = Plan {
     blocks: &[
         [-4.75, 4.75, -5.3, -5.0, 2.3],
         [-3.35, 2.35, -4.05, -3.4, 1.1],

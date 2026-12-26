@@ -41,7 +41,9 @@ pub(super) fn models(look: Look) -> Option<[&'static str; 2]> {
         (BuildingKind::PortGate, _) => ["building-port-gate", "building-port-gate-simple"],
         (BuildingKind::PortGoods, _) => ["building-port-goods", "building-port-goods-simple"],
         (BuildingKind::DockerBar, _) => ["building-docker-bar", "building-docker-bar-simple"],
-        (BuildingKind::BeachBar, _) => ["building-beach-terrace", "building-beach-terrace-simple"],
+        (BuildingKind::BeachTerrace, _) => {
+            ["building-beach-terrace", "building-beach-terrace-simple"]
+        }
         (BuildingKind::PortTruck, 0) => ["prop-port-truck", "prop-port-truck-simple"],
         (BuildingKind::PortTruck, _) => ["prop-port-truck-2", "prop-port-truck-2-simple"],
         (BuildingKind::ContainerLifter, _) => {
@@ -55,14 +57,14 @@ pub(super) fn models(look: Look) -> Option<[&'static str; 2]> {
 /// Whether its far look shows by itself and not in the mesh of its part of the map. That mesh is
 /// always there, and in something open a rider would see it.
 pub(super) fn stands_alone(look: Look) -> bool {
-    use BuildingKind::{BeachBar, DockerBar, OpenContainer, PortGate};
-    matches!(look, Look::Building(PortGate | DockerBar | BeachBar | OpenContainer, _))
+    use BuildingKind::{BeachTerrace, DockerBar, OpenContainer, PortGate};
+    matches!(look, Look::Building(PortGate | DockerBar | BeachTerrace | OpenContainer, _))
 }
 
 /// The most triangles that its light copy takes, and its boxes.
 pub(super) fn most_from_afar(look: Look) -> [usize; 2] {
     let light = match look {
-        Look::Building(BuildingKind::OpenContainer | BuildingKind::BeachBar, _) => 1_800,
+        Look::Building(BuildingKind::OpenContainer | BuildingKind::BeachTerrace, _) => 1_800,
         Look::Quay(QuayLook::Ship) => 1_900,
         Look::Quay(QuayLook::Wall) => 1_100,
         Look::Building(BuildingKind::QuayCrane | BuildingKind::CustomsHouse, _) => 1_500,
@@ -132,7 +134,7 @@ fn blocks(look: Look) -> &'static [Block] {
         (BuildingKind::PortGate, _) => &blocks::GATE,
         (BuildingKind::PortGoods, _) => &blocks::GOODS,
         (BuildingKind::DockerBar, _) => &blocks::BAR,
-        (BuildingKind::BeachBar, _) => &blocks::BEACH_BAR,
+        (BuildingKind::BeachTerrace, _) => &blocks::BEACH_TERRACE,
         (BuildingKind::PortTruck, 0) => &blocks::BLUE_TRUCK,
         (BuildingKind::PortTruck, _) => &blocks::RED_TRUCK,
         (BuildingKind::ContainerLifter, _) => &blocks::LIFTER,

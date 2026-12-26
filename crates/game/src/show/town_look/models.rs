@@ -186,7 +186,7 @@ fn building(kind: BuildingKind, edition: u8) -> Vec<Part> {
             | BuildingKind::PortGate
             | BuildingKind::PortGoods
             | BuildingKind::DockerBar
-            | BuildingKind::BeachBar
+            | BuildingKind::BeachTerrace
             | BuildingKind::PortTruck
             | BuildingKind::ContainerLifter
             | BuildingKind::Forklift,

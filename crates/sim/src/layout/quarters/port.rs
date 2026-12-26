@@ -4,7 +4,7 @@ use super::{Area, Quarter, Standing, Zone, lane};
 use crate::{
     map::{
         BuildingKind::{
-            self, BeachBar, ContainerLifter, Containers, CustomsHouse, Forklift, Logs,
+            self, BeachTerrace, ContainerLifter, Containers, CustomsHouse, Forklift, Logs,
             OpenContainer, PortGate, PortGoods, PortTruck, YardCrane,
         },
         Layout, Life, Place, PlaceKind,
@@ -93,8 +93,8 @@ pub(super) const STANDING: [Standing; 60] = [
     it(PortGoods, (980.0, 720.0), SOUTH),
     it(Containers, (990.0, 731.0), NORTH),
     // The beach beside it.
-    it(BeachBar, (1058.0, 713.5), SOUTH),
-    it(BeachBar, (1090.0, 714.5), SOUTH),
+    it(BeachTerrace, (1058.0, 713.5), SOUTH),
+    it(BeachTerrace, (1090.0, 714.5), SOUTH),
 ];
 
 const fn it(kind: BuildingKind, at: (f32, f32), towards: (f32, f32)) -> Standing {
