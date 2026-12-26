@@ -10,11 +10,10 @@ use std::f32::consts::TAU;
 
 use crate::{
     comfort::is_felt,
-    hurry::careful_ride,
     map::{Life, Map, STRIP},
     passenger::RIDE_LENGTH,
     riding::Handling,
-    tariffs::{Costs, Income, MovingTariffs},
+    tariffs::{Costs, MovingTariffs},
 };
 
 /// Of all the clients that the driver knows, this share moves house. Beside a market, as many more
@@ -27,8 +26,6 @@ pub const REACH: f32 = 3.5;
 pub const PATIENCE: f32 = 3.0;
 /// A market reaches this far around the middle of its place, in metres.
 const MARKET: f32 = 90.0;
-/// What the driver does before and after each ride, in seconds. It is in every fare.
-const BETWEEN_RIDES: f32 = 40.0;
 /// The hard jolts that new ropes bear before something falls.
 const HOLDS: f32 = 5.0;
 /// The load leans once this share of it is used up.
@@ -239,27 +236,16 @@ pub fn is_beside_a_market(map: &Map, at: (f32, f32)) -> bool {
             .any(|street| street.area(STRIP).contains(at.0, at.1))
 }
 
-/// What a ride of this many metres costs, in FCFA, next to the fare of an ordinary one. It grows
-/// with the time that a careful driver needs.
-///
-/// The fare by distance and risk replaces it.
-#[must_use]
-pub fn long_fare(metres: f32, income: &Income) -> i64 {
-    let lasts = |metres| careful_ride(metres) + BETWEEN_RIDES;
-    (income.fare as f32 * lasts(metres) / lasts(RIDE_LENGTH)).round() as i64
-}
-
 /// The fuel for a ride of this many metres, in FCFA.
 #[must_use]
 pub fn fuel(metres: f32, costs: &Costs) -> i64 {
     (costs.fuel_per_ride as f32 * metres / RIDE_LENGTH) as i64
 }
 
-/// The agreed price of a move: the ride, and something for each thing.
+/// What someone pays for their things, on top of the price of the way.
 #[must_use]
-pub fn price(luggage: Luggage, metres: f32, income: &Income, moving: &MovingTariffs) -> Income {
-    let things: i64 = luggage.pieces().iter().map(|it| it.price(moving)).sum();
-    Income { fare: long_fare(metres, income) + things, tip: income.tip }
+pub fn price(luggage: Luggage, moving: &MovingTariffs) -> i64 {
+    luggage.pieces().iter().map(|it| it.price(moving)).sum()
 }
 
 /// What someone pays at their new home, when the `missing` things fell on the way and stayed there.
@@ -378,11 +364,11 @@ mod tests {
     }
 
     #[test]
-    fn a_longer_move_pays_more_and_each_lost_thing_costs() {
-        let Tariffs { income, moving, .. } = Tariffs::shipped().unwrap();
-        let fare = |metres| price(Luggage::Suitcases, metres, &income, &moving).fare;
-        assert_eq!(long_fare(RIDE_LENGTH, &income), income.fare);
-        assert!(fare(900.0) > fare(400.0) && fare(400.0) > income.fare);
+    fn each_thing_pays_more_and_each_lost_one_costs() {
+        let moving = Tariffs::shipped().unwrap().moving;
+        let extra = |luggage| price(luggage, &moving);
+        assert!(extra(Luggage::Household) > extra(Luggage::Suitcases));
+        assert_eq!(extra(Luggage::Pig), moving.animal);
         assert_eq!(paid(5_000, &[], &moving), 5_000);
         assert_eq!(paid(5_000, &[Piece::Bag], &moving), 5_000 - moving.lost);
         assert_eq!(paid(5_000, &[Piece::Pig], &moving), 5_000 - moving.lost_animal);

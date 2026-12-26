@@ -145,6 +145,7 @@ fn the_bike_shows_only_while_it_waits_for_a_driver_on_foot() {
     world.init_resource::<Town>();
     world.init_resource::<Found>();
     world.init_resource::<Large>();
+    world.init_resource::<usual::Shown>();
     world.init_resource::<Assets<Paper>>();
     world.insert_resource(Dashboard::default());
     world.spawn((Window::default(), PrimaryWindow));

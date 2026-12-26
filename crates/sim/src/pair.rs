@@ -108,6 +108,16 @@ impl Offer {
         first.max(second) - careful_ride(self.ways.first)
     }
 
+    /// How much further the driver rides than with the first client alone, in metres.
+    #[must_use]
+    pub fn further(&self, order: Order) -> f32 {
+        let Ways { first, second, between } = self.ways;
+        match order {
+            Order::FirstOnBoard => between,
+            Order::SecondOnBoard => second + between - first,
+        }
+    }
+
     /// Lets both clients sit through the whole ride.
     pub fn ride(&self, order: Order, board: u32, first: &mut Comfort, second: &mut Comfort) {
         let (first_arrives, second_arrives) = self.arrivals(order, board);
@@ -149,12 +159,13 @@ mod tests {
     use crate::{
         checkpoint::{Fault, Officer, Response, resolve},
         comfort::is_felt,
+        fare::Fare,
         passenger::RIDE_LENGTH,
-        tariffs::{Income, Tariffs},
+        tariffs::Tariffs,
     };
 
     const BOARD: u32 = 10;
-    const INCOME: Income = Income { fare: 300, tip: 100 };
+    const FARE: Fare = Fare { price: 300, tip: 100 };
 
     /// The client on board goes 80 m further, after a third of their ride.
     fn offer(first: Hurry, second: Hurry, to_the_second: f32, between: f32) -> Offer {
@@ -188,7 +199,7 @@ mod tests {
     fn an_honest_officer_fines_two_clients_on_one_bike_but_bad_papers_come_first() {
         let tariffs = Tariffs::shipped().unwrap().checkpoint;
         let paid = |papers_valid, clients| {
-            let fault = Fault::found(papers_valid, clients, false);
+            let fault = Fault::found(papers_valid, clients, false, crate::drink::Drunk::SOBER);
             resolve(Officer::Honest, Response::Stop, fault, false, &tariffs).paid
         };
         assert_eq!((paid(true, 1), paid(true, 2)), (0, tariffs.crowd_fine));
@@ -226,7 +237,7 @@ mod tests {
         let offer = offer(Hurry::Rushed, Hurry::Unhurried, 110.0, 180.0);
         let [first, second] = moods(&offer, Order::SecondOnBoard);
         assert_eq!([first, second], [Mood::WantsOff, Mood::Calm]);
-        assert_eq!(first.payment(&INCOME) + second.payment(&INCOME), INCOME.fare + INCOME.tip);
+        assert_eq!(first.payment(FARE) + second.payment(FARE), FARE.price + FARE.tip);
     }
 
     #[test]
@@ -234,6 +245,7 @@ mod tests {
         for (second, between) in [(130.0, 50.0), (20.0, 60.0), (90.0, 170.0)] {
             let offer = offer(Hurry::Busy, Hurry::Busy, second, between);
             let shorter = offer.takes(offer.shorter(BOARD), BOARD);
+            assert!(offer.further(offer.shorter(BOARD)) >= 0.0, "nobody rides less for more");
             for order in [Order::FirstOnBoard, Order::SecondOnBoard] {
                 assert!(shorter <= offer.takes(order, BOARD), "{second} m, {between} m");
             }

@@ -28,6 +28,12 @@ impl Reactions {
         self.causes[cause as usize] = reaction;
     }
 
+    /// How much this cause alone slows him down now.
+    #[must_use]
+    pub fn of(&self, cause: Cause) -> Reaction {
+        self.causes[cause as usize]
+    }
+
     /// All the causes together.
     #[must_use]
     pub fn now(&self) -> Reaction {
