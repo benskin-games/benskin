@@ -40,8 +40,8 @@ pub(super) const MAMI_NGO: Passenger = Passenger {
                     unsure: false,
                 },
                 Line {
-                    fr: "Tout Douala me doit un bonjour.",
-                    en: "All of Douala owes me a hello.",
+                    fr: "Tout Big Wata me doit un bonjour.",
+                    en: "All of Big Wata owes me a hello.",
                     unsure: false,
                 },
             ],
