@@ -96,7 +96,7 @@ type OnTheSeat = (Entity, &'static ChildOf, Option<&'static Seat>, Option<&'stat
 type HasASeat = Or<(With<Driver>, With<Seat>)>;
 
 #[derive(SystemParam)]
-struct People<'w, 's> {
+pub(crate) struct People<'w, 's> {
     names: Query<'w, 's, &'static Name>,
     children: Query<'w, 's, &'static Children>,
     parents: Query<'w, 's, &'static ChildOf>,
@@ -122,7 +122,7 @@ impl People<'_, '_> {
     }
 }
 
-fn move_the_bones(
+pub(crate) fn move_the_bones(
     people: People,
     bike: Single<Entity, With<Bike>>,
     climbers: Query<(Entity, &Climbs)>,
