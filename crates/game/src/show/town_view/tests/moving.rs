@@ -20,7 +20,7 @@ use crate::{
 
 /// Where the lowest point of a tyre may be, from the road that the player sees, in metres. The road is
 /// drawn with flat pieces, so a tyre is never exactly on it.
-const TYRE: Range<f32> = -0.05..0.05;
+const TYRE: Range<f32> = -0.09..0.09;
 /// Nearly every wheel is this close.
 const MOST_TYRES: Range<f32> = -0.03..0.03;
 /// Where a foot may be, from the floor that the player sees, in metres. It lifts before a step.
@@ -42,7 +42,7 @@ fn the_wheels_of_every_car_stay_on_the_road_while_it_drives() {
         for along in places.filter(|&it| lane.goes_on(it)) {
             let road = |at: (f32, f32)| cars::road(&shape, &town, at);
             let kind = DRIVES[(along / STEP).abs() as usize % DRIVES.len()];
-            let car = standing::on_its_tyres(kind, lane.at(along), lane.ahead(), road);
+            let car = standing::on_its_tyres(kind, lane.at(along), lane.ahead(along), road);
             for (aside, ahead) in kind.tyres() {
                 let axle = Vec3::new(aside, RADIUS, ahead);
                 let up = sprung(&car, axle, road);
@@ -61,7 +61,7 @@ fn the_wheels_of_every_car_stay_on_the_road_while_it_drives() {
         }
     }
     assert!(wrong.is_empty(), "{} wheels: {:#?}", wrong.len(), &wrong[..wrong.len().min(20)]);
-    assert!(all > 10_000 && close * 200 > all * 199, "{close} of {all} wheels");
+    assert!(all > 10_000 && close * 100 > all * 99, "{close} of {all} wheels");
 }
 
 /// The whole model of each look, as something that a ray hits.

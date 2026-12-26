@@ -4,12 +4,11 @@
 //! as a sine, so the same seed gives the same street everywhere. Lengths are in metres.
 
 use crate::{
-    map::{
-        Area, BumpKind, Hill, MAIN_SETBACK, Map, STRIP, SpeedBump, Street, WORN, quality, smooth,
-    },
+    map::{Area, BumpKind, Hill, Map, STRIP, SpeedBump, Street, WORN, quality, smooth},
     water::{Bridge, BridgeKind, Waters},
 };
 
+mod ends;
 mod hills;
 mod hole;
 mod nearby;
@@ -41,10 +40,6 @@ const ROUGHNESS: [f32; 3] = [1.25, 1.0, 0.12];
 const RUTS: [f32; 3] = [2.2, 1.0, 0.0];
 /// Noise above which asphalt remains, on the same roads. The noise goes from -1 to 1.
 const ASPHALT: [f32; 3] = [1.3, ASPHALT_FROM, -1.2];
-/// How far from its ends a main street starts to become as narrow as the others.
-const NARROWS: f32 = 20.0;
-/// How much of the unevenness of the ground remains at the very end of a main street.
-const LEFT_AT_THE_ENDS: f32 = 0.5;
 /// Half the width of the uneven ground of a street that is not a main one.
 /// Its houses start there.
 pub const SIDE_STREET: f32 = 8.0;
@@ -347,19 +342,6 @@ impl Relief {
 
     fn quality(&self, x: f32, z: f32) -> f32 {
         if self.streets.is_empty() { WORN } else { quality(&self.streets, x, z) }
-    }
-
-    /// How much of the unevenness remains near an end of a main street. The ground is made of other
-    /// cells there than on the street that goes on, and a small unevenness fits both.
-    fn flatter_at_the_ends(&self, x: f32, z: f32) -> f32 {
-        let main = self.streets.iter().filter(|street| street.main);
-        let away = main.map(|street| {
-            let place = street.locate(x, z);
-            let to_an_end = place.along.abs().min((street.length() - place.along).abs());
-            // Another street that passes the same line far away stays as it is.
-            to_an_end.max(place.across.abs() - MAIN_SETBACK)
-        });
-        mix(LEFT_AT_THE_ENDS, 1.0, smooth(0.0, NARROWS, away.fold(NARROWS, f32::min)))
     }
 
     /// Depth of the two ruts that cars left, side by side.

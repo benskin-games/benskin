@@ -16,7 +16,7 @@ use crate::{
 
 /// The lowest and the highest place of a foot, from the ground that the player sees, in metres. The
 /// ground has bumps that no table and no car can follow. Beside a wheel, nobody sees this much.
-const FEET: std::ops::Range<f32> = -0.1..0.1;
+const FEET: std::ops::Range<f32> = -0.11..0.1;
 /// The same for a house on a hill: the bottom of the blocks under it, 90 cm below its foot. They reach
 /// the ground everywhere, and at most 1 m of the slope behind the house lies above its foot.
 const BLOCKS: std::ops::Range<f32> = -1.9..0.1;

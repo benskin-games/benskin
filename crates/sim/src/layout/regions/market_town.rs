@@ -152,7 +152,7 @@ pub(super) const FIELDS: [Field; 5] = [
 pub(super) fn plan() -> Plan {
     let zone = |area, layout, soil| Zone { area, layout, soil };
     // A test reads the file, so it never fails in the game.
-    let lanes = drawn::lanes(STREETS).unwrap_or_default();
+    let lanes = drawn::town(STREETS).map(|town| town.lanes).unwrap_or_default();
     Plan {
         zones: vec![
             zone(CENTRE, Layout::Mixed, Soil::Laterite),
@@ -168,7 +168,7 @@ pub(super) fn plan() -> Plan {
         ],
         lit: vec![(0.0, 190.0), (0.0, 150.0), (0.0, -40.0), (0.0, -130.0)],
         bumps: [130.0, 15.0, -75.0]
-            .map(|z| SpeedBump { kind: BumpKind::Laid, at: (0.0, z), is_across: false })
+            .map(|z| SpeedBump { kind: BumpKind::Laid, at: (0.0, z), ahead: (0.0, 1.0) })
             .to_vec(),
         gates: vec![Gate::new(GATE[0], GATE[1], Region::SecondRoad)],
         lanes,
@@ -194,6 +194,6 @@ mod tests {
 
     #[test]
     fn the_file_of_the_streets_is_read() {
-        assert!(drawn::lanes(STREETS).unwrap().len() > 400);
+        assert!(drawn::town(STREETS).unwrap().lanes.len() > 400);
     }
 }

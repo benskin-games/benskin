@@ -208,9 +208,17 @@ fn whoever_is_too_drunk_gets_no_more_alcohol() {
 fn he_comes_out_where_he_went_in() {
     let mut evening = Evening::new();
     let before = evening.walker();
-    evening.enter().ask(BarAsk::Leave).wait(12.0);
+    evening.enter().ask(BarAsk::Leave);
+    // Later, someone in the busy street may push him.
+    for _ in 0..240 {
+        if evening.visit().is_none() {
+            break;
+        }
+        evening.wait(0.05);
+    }
     assert!(evening.visit().is_none());
-    assert!(evening.walker().distance(before) < 0.3);
+    let after = evening.walker();
+    assert!(after.distance(before) < 0.3, "from {before} to {after}");
     let mut held =
         evening.0.world_mut().query_filtered::<(), (With<OnFoot>, With<RigidBodyDisabled>)>();
     assert_eq!(held.iter(evening.0.world()).count(), 0);
