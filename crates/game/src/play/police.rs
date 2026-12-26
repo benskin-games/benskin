@@ -345,12 +345,11 @@ mod tests {
         met
     }
 
-    /// A place on a straight road, and the way of a driver there.
-    type Ride = (Vec2, Vec3);
-    /// The good road to the other towns.
-    const GOOD_ROAD: Ride = (Vec2::new(1162.5, -1009.0), Vec3::new(-0.999_014, 0.0, 0.044_401));
+    /// A driver on the good road to the other towns.
+    const GOOD_ROAD: (Vec2, Vec3) =
+        (Vec2::new(1162.5, -1009.0), Vec3::new(-0.999_014, 0.0, 0.044_401));
     /// The worn main street.
-    const WORN_ROAD: Ride = (Vec2::new(0.0, -68.8), Vec3::NEG_Z);
+    const WORN_ROAD: (Vec2, Vec3) = (Vec2::new(0.0, -68.8), Vec3::NEG_Z);
 
     #[test]
     fn a_check_stands_out_of_sight_and_looks_at_the_player() {
