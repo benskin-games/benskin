@@ -3,7 +3,7 @@
 use benskin_sim::map::BuildingKind;
 use bevy::prelude::*;
 
-use super::{Look, campus, hill, hospital, port, quarry, scrap, statues, village};
+use super::{Look, campus, cattle, hill, hospital, port, quarry, scrap, statues, village};
 use crate::{goods_look, landmark_look, ministry_look, mosque_look, vehicle_look, village_look};
 
 impl Look {
@@ -29,6 +29,9 @@ impl Look {
             Self::Building(BuildingKind::HillMast, _) => hill::mast(),
             Self::Building(BuildingKind::HillShed, _) => hill::market_shed(),
             Self::Vehicle(kind) => vehicle_look::frame(kind),
+            Self::Building(kind, _) if cattle::most_from_afar(kind).is_some() => {
+                cattle::frame(kind)
+            }
             Self::Building(kind, _) if kind.is_of_a_quarry() => quarry::frame(kind),
             Self::Building(kind, _) if hospital::models(kind).is_some() => hospital::frame(kind),
             Self::Building(..) if scrap::models(self).is_some() => scrap::frame(self),
