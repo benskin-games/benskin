@@ -90,6 +90,11 @@ pub(super) fn frame(kind: BuildingKind) -> Vec<(Vec3, Vec3, Option<Color>)> {
         BuildingKind::HospitalGate => vec![
             part([-5.0, 5.2, -0.25], [5.0, 6.5, 0.25], BLUE),
             part([7.1, 0.0, -1.3], [9.9, 2.9, 1.2], WALL),
+            // The two posts, and the wall on both sides.
+            part([-4.55, 0.0, -0.35], [-3.85, 5.2, 0.45], WALL),
+            part([3.85, 0.0, -0.35], [4.55, 5.2, 0.45], WALL),
+            part([-14.2, 0.0, -0.04], [-4.5, 2.2, 0.13], WALL),
+            part([9.8, 0.0, -0.04], [14.2, 2.2, 0.13], WALL),
         ],
         BuildingKind::Pharmacy => vec![part([-4.5, 0.0, -4.6], [4.5, 3.8, 3.0], WALL)],
         BuildingKind::Lycee => vec![
@@ -102,7 +107,8 @@ pub(super) fn frame(kind: BuildingKind) -> Vec<(Vec3, Vec3, Option<Color>)> {
         ],
         BuildingKind::LyceeGate => {
             let pencil = |x: f32| part([x - 0.35, 0.0, -1.3], [x + 0.35, 6.0, -0.6], YELLOW);
-            vec![pencil(-3.1), pencil(3.1)]
+            let wall = |from: f32, to: f32| part([from, 0.0, -1.04], [to, 2.2, -0.88], OCHRE);
+            vec![pencil(-3.1), pencil(3.1), wall(-11.0, -3.4), wall(3.4, 11.0)]
         }
         BuildingKind::FlagMast => {
             vec![part([-0.04, 0.4, -0.04], [0.04, 7.4, 0.04], WALL)]

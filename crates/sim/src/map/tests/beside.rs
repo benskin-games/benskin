@@ -313,9 +313,12 @@ fn the_covered_way_of_the_hospital_joins_its_wards_and_the_yard_behind_the_gate_
 }
 
 #[test]
-fn nobody_parks_in_the_way_of_the_ambulance() {
+fn nobody_parks_in_the_way_of_an_ambulance_or_of_the_pupils() {
     let map = map();
-    let gate = map.buildings().into_iter().find(|it| it.kind == BuildingKind::HospitalGate);
-    let front = gate.unwrap().area.grown(12.0);
-    assert!(map.vehicles().iter().all(|it| !it.area.overlaps(front)));
+    use BuildingKind::{Classrooms, Emergency, Hospital, HospitalGate, Lycee, LyceeGate};
+    for kind in [Classrooms, Emergency, Hospital, HospitalGate, Lycee, LyceeGate] {
+        let house = map.buildings().into_iter().find(|it| it.kind == kind);
+        let around = house.unwrap().area.grown(12.0);
+        assert!(map.vehicles().iter().all(|it| !it.area.overlaps(around)), "{kind:?}");
+    }
 }

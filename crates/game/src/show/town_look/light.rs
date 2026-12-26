@@ -43,6 +43,7 @@ impl Look {
     /// The most triangles that it takes from some way off, and from far.
     pub(crate) fn most_from_afar(self) -> [usize; 2] {
         match self {
+            Self::Building(kind, _) if hospital::models(kind).is_some() => hospital::MOST,
             Self::Building(..) if self.textured().is_some() => ministry_look::MOST_FROM_AFAR,
             // No light level shows it.
             Self::Tree(_) => [900, 240],
@@ -54,7 +55,6 @@ impl Look {
             Self::Object(ObjectKind::LargeTree) => [333, 108],
             Self::Object(ObjectKind::SmallTree) => [130, 72],
             Self::Object(ObjectKind::Bush) => [100, 36],
-            Self::Building(kind, _) if hospital::models(kind).is_some() => hospital::MOST,
             // This look replaces the whole one on the light levels: see `reach`.
             Self::Building(BuildingKind::Villa, 2..) => [560, 30],
             // The leaves of its gate are small parts.
