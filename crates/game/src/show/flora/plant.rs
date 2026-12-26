@@ -327,8 +327,8 @@ impl Plant {
     /// pictures from the sides next to that of the camera.
     ///
     /// Their normals say how the plant is turned. The first number of their colours is the width of a
-    /// picture in the album, and the second one tells the two apart. The second texture coordinates
-    /// say how far a corner is from the foot, across and up.
+    /// picture in the album, the second one tells the two apart, and the third one is 1 at the top. The
+    /// second texture coordinates say how far a corner is from the foot, across and up.
     pub(super) fn portrait(&mut self, frame: Frame, foot: Vec3, turn: Quat, size: f32) {
         let [left, top, bottom, wide] = frame.place();
         for (number, along) in [(0.0, Vec3::X), (1.0, Vec3::Z)] {
@@ -339,10 +339,11 @@ impl Plant {
                 (1.0, frame.high, top),
                 (-1.0, frame.high, top),
             ] {
+                let is_top = f32::from(u8::from(down == top));
                 let (across, up) = (side * frame.wide * size, up * size);
                 self.corners.push(foot + along * across + Vec3::Y * up);
                 self.normals.push(turn * Vec3::X);
-                self.colors.push([wide, number, 0.0, 1.0]);
+                self.colors.push([wide, number, is_top, 1.0]);
                 self.places.push([left, down]);
                 self.sway.push([across, up]);
             }

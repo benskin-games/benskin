@@ -64,7 +64,7 @@ fn vertex(packed: Vertex) -> VertexOutput {
         out.position = vec4(0.0, 0.0, 2.0, 1.0);
     }
     // The light falls on it as on something round.
-    let rises = select(-0.1, 1.1, vertex.uv_b.y > 1.0);
+    let rises = mix(-0.1, 1.1, vertex.color.b);
     out.world_normal = normalize(
         right * select(-0.75, 0.75, is_right) + vec3(eye.x, 0.0, eye.y) * 0.55 + vec3(0.0, rises, 0.0));
     // Which part of the pixels the other picture has.
