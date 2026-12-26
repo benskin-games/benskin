@@ -10,8 +10,8 @@ use bevy::{
 };
 
 use super::{
-    Rolling,
-    copies::light_copy,
+    Rolling, food,
+    light_copies::{is_food, light_copy},
     parts::{BEFORE, Models},
     pictures::Pictures,
 };
@@ -26,6 +26,8 @@ pub(super) struct Raw {
     /// The models that it is made of, each with the picture that holds its colours.
     pub(super) models: HashMap<&'static str, (Mesh, Image)>,
     pub(super) textured: Option<RawTextured>,
+    /// What its food wears.
+    pub(super) skin: Option<StandardMaterial>,
 }
 
 /// The whole model and the light copy of something with a texture, and what both look like.
@@ -82,6 +84,7 @@ pub(super) struct Shelf<'w> {
     models: Models<'w>,
     images: Res<'w, Assets<Image>>,
     pictures: ResMut<'w, Pictures>,
+    colours: Res<'w, food::Colours>,
 }
 
 impl Shelf<'_> {
@@ -99,7 +102,7 @@ impl Shelf<'_> {
             if raw.models.contains_key(name) {
                 continue;
             }
-            let Some((model, image)) = file(name).and_then(|file| self.painted(file)) else {
+            let Some((model, image)) = file(name).and_then(|file| self.painted(name, file)) else {
                 missing(name);
                 continue;
             };
@@ -112,11 +115,17 @@ impl Shelf<'_> {
             }
             raw.models.insert(name, (model, image));
         }
+        if painted(look).any(is_food) {
+            raw.skin = Some(food::skin(self.pictures.paint(food::PICTURE, &self.images)));
+        }
         raw
     }
 
     /// The first mesh of a file and the picture with its colours.
-    fn painted(&self, file: &Handle<Gltf>) -> Option<(Mesh, Image)> {
+    fn painted(&self, name: &str, file: &Handle<Gltf>) -> Option<(Mesh, Image)> {
+        if is_food(name) {
+            return Some((self.models.join(file, |_| true)?, self.colours.of_the_skins()));
+        }
         let (mesh, material) = self.models.single(file)?;
         Some((mesh.clone(), self.images.get(material.base_color_texture.as_ref()?)?.clone()))
     }

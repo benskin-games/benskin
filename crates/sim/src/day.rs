@@ -238,10 +238,8 @@ pub fn play_under(sky: &Sky, driver: impl Into<Driver>, tariffs: &Tariffs, seed:
             elapsed += tariffs.time.refusal;
             continue;
         }
-        if let Some(moved) = driver
-            .moves
-            .next(&mut movers, tariffs, |way| Wish { way, ..wish }.fare(tariffs, weather, elapsed))
-        {
+        let pays_for = |way| Wish { way, ..wish }.fare(tariffs, weather, elapsed);
+        if let Some(moved) = driver.moves.next(&mut movers, tariffs, pays_for) {
             wallet.cash += moved.earned;
             elapsed += moved.seconds + ride / 2;
             rides += 1;

@@ -82,8 +82,10 @@ mod tests {
             for roll in [0.0, 0.5, 0.999] {
                 let to = places.across_the_town(from, roll).unwrap();
                 let metres = places.normal_way(from, to).unwrap().metres;
-                let (least, most) = ACROSS_THE_TOWN;
-                assert!((least..=most).contains(&metres), "{metres} m from {from:?}");
+                assert!(
+                    (ACROSS_THE_TOWN.0..=ACROSS_THE_TOWN.1).contains(&metres),
+                    "{metres} m from {from:?}"
+                );
             }
         }
     }

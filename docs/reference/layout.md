@@ -868,7 +868,7 @@ road what the ride will be. The rule is in `crates/sim/src/moving.rs`.
 | What | How it works |
 |---|---|
 | The way | Across the town, 350 to 2,000 m: the longest takes over three minutes. Three in ten go to the next town, about 5 km. The tag over their head says its name |
-| The fare | The price of the normal way, as for everyone. Each thing adds `piece`, and a pig `animal`: see `[moving]` in `data/tariffs.toml` |
+| The fare | The [price of the normal way](#what-a-ride-pays), as for everyone. Each thing adds `piece`, and a pig `animal`: see `[moving]` in `data/tariffs.toml` |
 | Another town | The client names the gate, then the end of the road, then their new home. What fell before a gate is lost |
 | The bike | Brakes, pulls and grips less with each thing. A pig counts as four, and sticks out on both sides |
 | The ropes | Each hard jolt loosens them. The load leans first, and then the thing on top falls |
