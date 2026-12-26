@@ -138,7 +138,7 @@ pictures, or one that looks at the camera.
 | Strong | 441 m | 199 m | 199 m | 360,000 |
 | Full | 793 m | 309 m | 309 m | 1,100,000 |
 
-A tuft of high grass near the camera opens to all sides like a cone, so that it is as full from above as
+A tuft of high grass near the camera opens to all sides like a cone. It is as full from above as
 from the side. Farther away it is one flat picture. The ground under it is green too, without any
 triangles: `weeds::planted` tells the ground where short grass grows, and that includes all high grass.
 
