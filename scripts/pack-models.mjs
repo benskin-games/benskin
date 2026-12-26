@@ -23,15 +23,17 @@ export function rounded(file) {
   const parts = meshes.flatMap((mesh) => mesh.primitives);
   const kinds = new Map(parts.flatMap(({ attributes }) => Object.entries(attributes).map(([kind, at]) => [at, kind])));
   for (const [at, kind] of kinds) {
-    const { bufferView, byteOffset = 0, componentType, count, type } = accessors[at];
+    const { bufferView, byteOffset = 0, componentType, count, type, min, max } = accessors[at];
     const step = STEPS[kind];
     if (!step || componentType !== FLOAT || bufferView === undefined) continue;
     const view = bufferViews[bufferView];
     const size = NUMBERS[type] * 4;
     for (let corner = 0; corner < count; corner++) {
       const from = start + (view.byteOffset ?? 0) + byteOffset + corner * (view.byteStride ?? size);
-      for (let number = from; number < from + size; number += 4) {
-        out.writeFloatLE(Math.round(out.readFloatLE(number) / step) * step, number);
+      for (let axis = 0; axis < NUMBERS[type]; axis++) {
+        const number = Math.round(out.readFloatLE(from + axis * 4) / step) * step;
+        // The file says how far its corners reach, and that must stay true.
+        out.writeFloatLE(Math.max(min?.[axis] ?? number, Math.min(max?.[axis] ?? number, number)), from + axis * 4);
       }
     }
   }
