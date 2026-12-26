@@ -19,8 +19,10 @@ beside any version of the game: an installed one, or that of `just play`. You ca
 | `RAM:` | What the game keeps in its RAM. Most models are on the graphics chip only. `program and libraries` are the files that the game runs, with those of the graphics driver: only Linux and Android say them. `other` is what nobody can count: the engine, the map, the physics, the animations, and memory that the game freed but the system has not taken back |
 | `Graphics:` | What the game holds for the graphics chip. A part of it may be in RAM. `reserved but empty` is room between the used parts |
 
-The command ends with the game, or with Ctrl+C. It then says the peak, how far the memory
-moved after the first minute, and which parts grew. Every number, with the size of the window, goes into a file in `target/memory`, which a spreadsheet opens.
+The command ends with the game, or with Ctrl+C. It then says the peak, how far the memory moved after the
+first minute, and which parts grew in a minute. After 10 minutes or more, only the last 5 minutes count for
+that, because the town that loads at first is no leak. Every number, with the size of the window, goes into a
+file in `target/memory`, which a spreadsheet opens.
 
 ## Find a leak
 

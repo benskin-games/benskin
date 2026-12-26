@@ -169,7 +169,7 @@ impl Look {
         if matches!(self, Self::Vehicle(Truck | DumpTruck | Tanker | Bus)) && level.is_light() {
             // Its plain model has up to 9,000 triangles. Beside a market or a row of shops, that is too
             // much for a light level. Only somebody on foot comes this near.
-            let (whole, middle) = if level == Level::Least { (3.0, 30.0) } else { (3.5, 40.0) };
+            let (whole, middle) = if level == Level::Least { (3.0, 28.0) } else { (3.5, 30.0) };
             return Reach { whole, middle };
         }
         let is_yard = matches!(self, Self::Building(BuildingKind::Scrapyard, _));
@@ -179,8 +179,8 @@ impl Look {
                 // player show in a small picture.
                 Level::Least if is_yard => Reach { whole: 0.1, middle: 26.0 },
                 Level::Light if is_yard => Reach { whole: 0.2, middle: 30.0 },
-                Level::Least => Reach { whole: 6.0, middle: 30.0 },
-                Level::Light => Reach { whole: 6.5, middle: 40.0 },
+                Level::Least => Reach { whole: 6.0, middle: 28.0 },
+                Level::Light => Reach { whole: 6.5, middle: 30.0 },
                 Level::Medium => Reach { whole: 25.0, middle: 110.0 },
                 Level::Strong => Reach { whole: 60.0, middle: 250.0 },
                 Level::Full => Reach { whole: 120.0, middle: 500.0 },
@@ -244,8 +244,14 @@ impl Look {
         }
         let is_tall = matches!(self, Self::Building(BuildingKind::TwoStorey, _));
         // A roof on many posts has up to 3,000 triangles, and trucks stand beside the market.
-        let is_open =
-            matches!(self, Self::Building(BuildingKind::Unfinished | BuildingKind::MarketShed, _));
+        // Rows of cars wait at the gate of the station.
+        let is_open = matches!(
+            self,
+            Self::Building(
+                BuildingKind::Unfinished | BuildingKind::MarketShed | BuildingKind::StationGate,
+                _
+            )
+        );
         match (level, self.is_small()) {
             // Two of them can face each other across a street, with 2,000 triangles each, and two
             // cars with 6,000 each can stand in front.

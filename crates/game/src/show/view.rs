@@ -24,6 +24,7 @@ use crate::{
     riders::TaxiLook,
     runaway::Runner,
     settings_page::{self, PageInput},
+    show::hard_edges::HardEdgesPlugin,
     sky::SkyPlugin,
     textures::TextureTier,
     travel::{MapStage, OnEachMap},
@@ -51,7 +52,7 @@ pub(crate) use ground_mesh::{earth_mesh, show_slope};
 pub(crate) use input::keyboard_controls;
 use input::{WasUsed, read_input};
 use joined::{join_the_distance, join_the_outlines};
-pub(crate) use looks::{SHORE, bike_mesh_in, body_mesh, matte, painted, parked_bike_mesh_in};
+pub(crate) use looks::{SHORE, body_mesh, matte, painted};
 use looks::{add_look, dress_clients, dress_puddles, pool};
 pub(crate) use seen_ground::SeenGround;
 
@@ -114,7 +115,7 @@ impl Plugin for ViewPlugin {
             .init_resource::<Bindings>()
             .init_resource::<Captured>()
             .init_resource::<WasUsed>()
-            .add_plugins((SkyPlugin, GroundPhotosPlugin))
+            .add_plugins((SkyPlugin, GroundPhotosPlugin, HardEdgesPlugin))
             .init_resource::<jolt::Jolt>()
             .add_systems(Startup, spawn_camera)
             .add_systems(

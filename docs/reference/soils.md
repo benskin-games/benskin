@@ -22,6 +22,9 @@ them with photos yet.
 `Soil::drinks` is the share of the rain that goes into the ground. The rest stands on it or runs
 off. Wheels pack the earth, so water always stands in their tracks first.
 
+In a heavy rain, brown water also runs down both sides of every road. `runoff.wesl` draws it. It is
+only a look: no rule reads it.
+
 | `Soil` | Drinks | What the player sees | Source |
 |---|---|---|---|
 | `PaleSand` | 95% | Dark and dull. Water only in the wheel tracks. The first to be dry again | A guess: [sand drinks fastest](https://www.fao.org/3/S8684E/s8684e0a.htm) |

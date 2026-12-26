@@ -6,6 +6,7 @@ import benskin::show::beams::{Beams, gleaming, streak, thrown};
 import benskin::show::ground::{
     drinks, ground, leans, mirror_picture, mirror_sampler, rough, silt, sticks, water, waves_picture, waves_sampler,
 };
+import benskin::show::runoff::runoff;
 import benskin::show::street_water::{
     beaten, blown, blurred, glitter, mirror_fits, mirror_place, mirrors, noise, overcast, sky_in, spatter, stirred, waves_reach,
 };
@@ -78,6 +79,10 @@ fn fragment(in: VertexOutput, @builtin(front_facing) is_front: bool) -> Fragment
         pbr_input.material.perceptual_roughness = mix(pbr_input.material.perceptual_roughness, 0.95, dull);
         pbr_input.material.reflectance *= 1.0 - 0.8 * dull;
     }
+    let lies = normalize(in.world_normal);
+    let stream = runoff(place, lies, globals.time, far);
+    stands = max(stands, stream.covers);
+    damp = max(damp, stream.covers);
     var tip = vec2(0.0);
     var white = 0.0;
     if stands > 0.0 {
@@ -87,7 +92,7 @@ fn fragment(in: VertexOutput, @builtin(front_facing) is_front: bool) -> Fragment
             let pixel = textureSampleLevel(waves_picture, waves_sampler, place / water.span, 0.0);
             pushed = stirred(pixel) * waves_reach(place, water.span);
         }
-        tip += pushed.xy;
+        tip = tip * (1.0 - stream.covers) + stream.tip * stream.covers + pushed.xy;
         let near = 1.0 - smoothstep(0.4, 1.0, far / RINGS_SEEN);
         if near * water.wind > 0.0 {
             // The mirror is there on every chip that is not weak.
@@ -99,7 +104,8 @@ fn fragment(in: VertexOutput, @builtin(front_facing) is_front: bool) -> Fragment
             white = beats.z * stands;
         }
         pbr_input.N = normalize(mix(pbr_input.N, vec3(-tip.x, 1.0, -tip.y), stands));
-        let brown = mix(pbr_input.material.base_color.rgb, silt, 0.6 + 0.25 * water.rain) * (0.6 + 0.6 * pushed.z);
+        let brown = mix(pbr_input.material.base_color.rgb, silt, max(0.6 + 0.25 * water.rain, stream.covers))
+            * (0.6 + 0.6 * pushed.z + 0.5 * stream.covers);
         pbr_input.material.base_color = vec4(
             mix(pbr_input.material.base_color.rgb, brown, stands), pbr_input.material.base_color.a,
         );
@@ -109,7 +115,8 @@ fn fragment(in: VertexOutput, @builtin(front_facing) is_front: bool) -> Fragment
     var out: FragmentOutput;
     out.color = apply_pbr_lighting(pbr_input);
 
-    let mirror = mirrors(dot(pbr_input.N, eye)) * max(stands, 0.12 * damp);
+    // Muddy water that runs is too rough to mirror much.
+    let mirror = mirrors(dot(pbr_input.N, eye)) * max(stands, 0.12 * damp) * (1.0 - 0.62 * stream.covers);
     let ray = reflect(-eye, pbr_input.N);
     var lamps = vec3(0.0);
     var streaks = vec3(0.0);
@@ -142,7 +149,8 @@ fn fragment(in: VertexOutput, @builtin(front_facing) is_front: bool) -> Fragment
     }
     above = blurred(above, water.rain * stands, far);
     let shines = mix(out.color.rgb, above * glitter(eye, pbr_input.N, ray), mirror);
-    out.color = vec4(mix(shines, spatter(), 0.7 * white), out.color.a);
+    let foam = max(0.7 * white, 0.45 * stream.foam * stream.covers);
+    out.color = vec4(mix(shines, spatter(), foam), out.color.a);
     out.color += vec4(streaks * max(stands, 0.4 * damp), 0.0);
     out.color = main_pass_post_lighting_processing(pbr_input, out.color);
     return out;
