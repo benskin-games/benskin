@@ -2,7 +2,7 @@
 
 use std::sync::{Arc, Mutex, OnceLock, PoisonError};
 
-use super::{Building, Map, Object, Vehicle};
+use super::{Building, Lot, Map, Object, Vehicle};
 use crate::clutter::Kept;
 
 /// So many maps are known at once: the one of the ride and those that it was made from.
@@ -15,6 +15,8 @@ pub(super) struct Known {
     objects: OnceLock<Vec<Object>>,
     vehicles: OnceLock<Vec<Vehicle>>,
     clutter: OnceLock<Vec<Kept>>,
+    crossings: OnceLock<Vec<(f32, f32)>>,
+    taken: OnceLock<Vec<Lot>>,
 }
 
 /// The last one asked for comes last.
@@ -55,6 +57,18 @@ impl Map {
     /// What people keep beside the buildings, which `place` finds.
     pub(crate) fn clutter(&self, place: impl FnOnce(&Self) -> Vec<Kept>) -> Vec<Kept> {
         known(self).clutter.get_or_init(|| place(self)).clone()
+    }
+
+    /// Every place where streets cross or one leaves another, once. Where a lane only bends, a rider
+    /// has nothing to choose.
+    #[must_use]
+    pub fn crossings(&self) -> Vec<(f32, f32)> {
+        known(self).crossings.get_or_init(|| self.find_crossings()).clone()
+    }
+
+    /// The ground where nobody waits to cross and no animal lives, which `find` finds.
+    pub(crate) fn taken(&self, find: impl FnOnce(&Self) -> Vec<Lot>) -> Vec<Lot> {
+        known(self).taken.get_or_init(|| find(self)).clone()
     }
 }
 
