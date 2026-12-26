@@ -58,6 +58,7 @@ pub(crate) mod ministry_look;
 pub(crate) mod mirror;
 pub(crate) mod mirror_copies;
 pub mod money_plate;
+pub(crate) mod mosque_look;
 pub mod moving_view;
 pub mod mud_view;
 pub mod neighbours;
