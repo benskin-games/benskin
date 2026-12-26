@@ -2,6 +2,8 @@
 
 pub mod night;
 
+pub mod grass;
+
 pub mod arena;
 pub mod bandit;
 pub mod breakage;
@@ -23,6 +25,7 @@ pub mod destination;
 pub mod dirt;
 pub mod fallen_pole;
 pub mod floors;
+pub mod fog;
 pub mod forest;
 pub mod grove;
 pub mod hazard;

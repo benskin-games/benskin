@@ -290,7 +290,8 @@ only one so far, 12 metres high, in `crates/sim/src/layout/quarters/hill.rs`.
   `Hill::STEEPEST`, which is 12%.
 - Uphill, a bike pulls harder in a lower gear, and wins back 60% of what the slope takes. So a tired
   engine still starts there. The bumps of a road do not count as a hill.
-- A hill that reaches the edge of the ground, or any water, would leave a step there.
+- A hill that reaches any water would leave a step there. In the large town, so would a hill at the edge
+  of the ground: its bank is level.
 - A building stands on the lowest corner of its lot, so the hill covers the foot of its upper side.
   Where the ground falls more than 10 cm under a house, only a `HillHouse` stands there. Its base of
   stones keeps its floor above the ground. The ground covers at most 30 cm of its front.

@@ -1,4 +1,5 @@
-//! Arcade handling: on dry ground the bike goes where it points. On wet ground it also slides.
+//! Arcade handling: on dry ground the bike goes where it points. On wet ground it also slides, and in
+//! grass it is slow.
 
 use avian3d::prelude::*;
 use benskin_sim::{
@@ -278,6 +279,7 @@ pub(crate) fn drive(
                 .with_hands(hands_of_the_driver)
                 .with_pickup(broken.pickup()),
         }
+        .through_grass(ground.grass(transform.translation))
         .uphill(shape.0.steep(x, z, (forward.x, forward.z)))
         .on_ground(grip);
         let speed = match asked {

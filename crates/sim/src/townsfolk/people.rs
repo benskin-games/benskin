@@ -114,3 +114,10 @@ pub(super) fn together(dice: &mut Rng, hour: f32) -> Vec<Walker> {
         _ => vec![adult(dice)],
     }
 }
+
+/// Who sits together at a table of a bar: one or two adults.
+pub(super) fn guests(dice: &mut Rng) -> Vec<Walker> {
+    use Walker::{Elder, Man, Woman};
+    let count = if dice.f32() < 0.35 { 1 } else { 2 };
+    (0..count).map(|_| [Man, Man, Man, Woman, Woman, Elder][dice.usize(..6)]).collect()
+}

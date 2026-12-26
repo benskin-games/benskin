@@ -12,7 +12,7 @@ use bevy::{
 
 use super::{ahead::Detailed, seen_ground::Seen};
 use crate::{
-    ground::{self, Grid, PIECE_LENGTH, Piece, Road, Stretch},
+    ground::{self, Grid, PIECE_LENGTH, Piece, Road, Stretch, YARD_CELLS},
     ground_look,
 };
 
@@ -366,16 +366,27 @@ fn hill_under(middle: (f32, f32), map: &Map) -> Option<usize> {
 }
 
 /// Pieces of streets without a hanging edge and without their bumps, by their middle, row by row.
-/// Nobody sees them from near, so a hill has few triangles there.
+/// On a hill, their corners are where the yards beside them have theirs: else the sky shows between
+/// the two.
 pub(super) fn level_mesh(relief: &Relief, squares: &[(f32, f32)]) -> Mesh {
-    let (corners, triangles) = ground::smooth_grid(relief, squares, 1);
+    let (corners, triangles) = ground::smooth_grid(relief, squares, YARD_CELLS);
     level(relief, corners, triangles)
 }
 
 pub(super) fn level(relief: &Relief, corners: Vec<Vec3>, triangles: Vec<[u32; 3]>) -> Mesh {
-    let marks: Vec<_> = corners.iter().map(|at| ground_look::marks(relief, at.x, at.z)).collect();
+    let marks = corners.iter().map(|at| ground_look::marks(relief, at.x, at.z)).collect();
     let up = |at: &Vec3| (Vec3::Y + hill_slope(relief, at.x, at.z)).normalize();
-    let normals: Vec<_> = corners.iter().map(up).collect();
+    let normals = corners.iter().map(up).collect();
+    earth_mesh(corners, normals, marks, triangles)
+}
+
+/// A mesh for the material of the ground: which way each corner looks, and its marks.
+pub(crate) fn earth_mesh(
+    corners: Vec<Vec3>,
+    normals: Vec<Vec3>,
+    marks: Vec<[f32; 2]>,
+    triangles: Vec<[u32; 3]>,
+) -> Mesh {
     Mesh::new(PrimitiveTopology::TriangleList, RenderAssetUsages::RENDER_WORLD)
         .with_inserted_attribute(Mesh::ATTRIBUTE_NORMAL, normals)
         .with_inserted_attribute(Mesh::ATTRIBUTE_POSITION, corners)

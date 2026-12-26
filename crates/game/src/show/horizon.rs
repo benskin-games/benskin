@@ -34,6 +34,8 @@ mod land;
 /// How far one sees through the air, in kilometres: there, about two thirds of a colour is gone. On a dry
 /// day, and in the heaviest rain.
 const CLEAR_FOR: (f32, f32) = (10.0, 1.3);
+/// The same in the thickest fog of the morning, which hides every mountain.
+const IN_THE_FOG: f32 = 0.25;
 
 /// The mountains around one map.
 #[derive(Component, Debug, Clone, Copy, PartialEq)]
@@ -162,8 +164,10 @@ impl Look {
         let sky = hour.glow.to_vec3() * hour.skylight * air.sky_light;
         let (dry, wet) = CLEAR_FOR;
         let clear_for = dry + (wet - dry) * air.rain().max(0.6 * air.storm);
+        // A little fog already hides what is kilometres away.
+        let clear_for = clear_for * (IN_THE_FOG / clear_for).powf(air.fog.sqrt());
         // What lies between the eye and a slope has the colour of the sky behind it.
-        let high = light.horizon.to_vec3().lerp(light.sky.to_vec3(), 0.8);
+        let high = light.horizon.to_vec3().lerp(light.sky.to_vec3(), 0.8 * (1.0 - air.fog));
         Self {
             sun: sun.extend(0.0),
             to_the_sun: hour.to_the_sun.extend(0.0),
