@@ -4,12 +4,11 @@ use fastrand::Rng;
 
 use super::{
     AROUND_A_STOP, Area, Building, BuildingKind, HALF_WIDTH, Lot, MAIN_SETBACK, Map, Object,
-    ObjectKind, PASSAGE, Street, StreetLamp, Vehicle, building::GOODS_SIZE, holds, landmark,
-    street::apart,
+    ObjectKind, Street, StreetLamp, building::GOODS_SIZE, holds, landmark, street::apart,
 };
 use crate::{
-    arena::Arena, clutter::WASHING_LINE, layout, relief::Relief, shortcut::Shortcut, signs,
-    spots::ROOM, warnings, yards,
+    arena::Arena, clutter::WASHING_LINE, layout, shortcut::Shortcut, signs, spots::ROOM, warnings,
+    yards,
 };
 
 /// From the middle of a street to the middle of the goods that traders put on it.
@@ -23,23 +22,13 @@ pub(crate) const BEHIND_GOODS: f32 = 3.0;
 const POLE_FREE: f32 = 14.0;
 /// Nor does a painted sign stand closer than this to one.
 const SIGN_FREE: f32 = 8.0;
-/// The way that stays free between a vehicle and a house, and between it and a pole, in metres.
-const BESIDE_A_VEHICLE: (f32, f32) = (1.2, 0.3);
 /// Whatever stands beside a street is closer to it than this, in metres, with all that could be in
 /// its way.
 pub(super) const NEAR_A_STREET: f32 = 60.0;
-/// Free ground between two vehicles, at least and at most, in metres.
-const VEHICLES_APART: (f32, f32) = (25.0, 60.0);
-/// Between the middles of two vehicles, in metres. Two that face each other across a street would leave
-/// no room for the traffic, and a simple computer would draw both in detail.
-const NOT_FACE_TO_FACE: f32 = 15.0;
-/// Where the ground bends under a vehicle, its driver goes on this much further, in metres.
-const VEHICLE_TRIES: [f32; 3] = [0.0, 3.0, -3.0];
-/// The most that a tyre of a parked vehicle is above or in the ground, in metres. A real tyre gives
-/// way by as much.
-const MOST_TWIST: f32 = 0.02;
-/// The share of the drivers who park against the traffic.
-const WRONG_WAY: f32 = 0.2;
+
+mod parking;
+
+use parking::BESIDE_A_VEHICLE;
 
 impl Map {
     /// The parts between `from` and `to` that no other area covers.
@@ -175,79 +164,6 @@ impl Map {
             }
         }
         objects
-    }
-
-    /// Finds a place for each of [`Map::vehicles`].
-    pub(super) fn place_vehicles(&self) -> Vec<Vehicle> {
-        let (buildings, lamps, objects) = (self.buildings(), self.lamps(), self.objects());
-        let (crossings, relief) = (self.crossings(), Relief::of(self));
-        let mut vehicles: Vec<Vehicle> = Vec::new();
-        vehicles.extend(self.streets.iter().filter_map(|it| warnings::broken_bus(self.region, it)));
-        for street in &self.streets {
-            let mut rng = self.numbers_of(street.from, 0x7a11);
-            let ground = street.area(0.0).grown(NEAR_A_STREET);
-            let map = self.around(street);
-            let buildings: Vec<_> =
-                buildings.iter().filter(|it| it.area.overlaps(ground)).copied().collect();
-            let objects: Vec<_> =
-                objects.iter().filter(|it| ground.contains(it.at.0, it.at.1)).copied().collect();
-            for side in [-1.0, 1.0] {
-                let (least, most) = VEHICLES_APART;
-                let mut along = most * rng.f32();
-                while along < street.length() {
-                    let kind = street.life.parked(&mut rng);
-                    let keeps_right = rng.f32() >= WRONG_WAY;
-                    let gap = least + (most - least) * rng.f32();
-                    let is_free = |it: &Vehicle| {
-                        map.can_park(&it.area, (&buildings, &lamps, &objects), &crossings)
-                            && vehicles.iter().all(|other| {
-                                apart(other.area.middle(), it.area.middle()) >= NOT_FACE_TO_FACE
-                                    && !other.area.overlaps(it.area.grown(3.0))
-                            })
-                    };
-                    let place = |kind, more| street.vehicle(kind, side, along + more, keeps_right);
-                    let parks = kind.filter(|&kind| is_free(&place(kind, 0.0))).and_then(|kind| {
-                        let mut places = VEHICLE_TRIES.into_iter().map(|more| place(kind, more));
-                        places.find(|it| is_free(it) && relief.twist(it) <= MOST_TWIST)
-                    });
-                    vehicles.extend(parks);
-                    along += gap;
-                }
-            }
-        }
-        // The place chooses it, so that no other vehicle changes it.
-        for vehicle in &mut vehicles {
-            vehicle.variant = self.numbers_of(vehicle.area.middle(), 0x7a11).u8(..);
-        }
-        vehicles
-    }
-
-    fn can_park(
-        &self,
-        area: &Lot,
-        (buildings, lamps, objects): (&[Building], &[StreetLamp], &[Object]),
-        crossings: &[(f32, f32)],
-    ) -> bool {
-        let (from_a_house, from_a_pole) = BESIDE_A_VEHICLE;
-        let leaves_a_way = |it: &Building| {
-            // A bike that slips behind the goods must be able to come out again.
-            let way = if it.kind == BuildingKind::Goods { BEHIND_GOODS } else { from_a_house };
-            !it.area.overlaps(area.grown(way))
-        };
-        let clear = area.grown(from_a_pole);
-        let near_a_crossing = area.grown(POLE_FREE);
-        self.ground.iter().any(|ground| {
-            let inner = ground.grown(-PASSAGE);
-            area.corners().iter().all(|&(x, z)| inner.contains(x, z))
-        }) && self.streets.iter().all(|street| !street.area(HALF_WIDTH).overlaps(area))
-            && self.waters.leaves(area)
-            && self.bumps.iter().all(|bump| !area.overlaps(bump.area(PASSAGE)))
-            && crossings.iter().all(|it| !near_a_crossing.contains(it.0, it.1))
-            && self.counters().all(|it| !area.overlaps(Area::around(it, AROUND_A_STOP)))
-            && buildings.iter().all(leaves_a_way)
-            && self.shortcuts.iter().all(|it| !it.free().overlaps(area))
-            && lamps.iter().all(|it| !clear.contains(it.at.0, it.at.1))
-            && objects.iter().filter_map(Object::solid).all(|it| !clear.overlaps(it))
     }
 
     fn has_room(

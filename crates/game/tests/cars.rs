@@ -239,3 +239,31 @@ fn cars_drive_with_light_in_the_rain_and_in_the_dark_only() {
         assert!(cars.iter(world).all(|switch| switch.0 == expected), "{weather:?} at {hour}");
     }
 }
+
+#[test]
+fn another_level_brings_more_cars_or_takes_some_away() {
+    let mut app = new_app(3);
+    for count in [12, 4, 0, 5] {
+        app.world_mut().resource_mut::<Cars>().count = count;
+        run(&mut app, 1);
+        let world = app.world_mut();
+        let known = world.query_filtered::<(), With<Car>>().iter(world).count();
+        assert_eq!(known, usize::from(count));
+    }
+}
+
+#[test]
+fn the_street_is_full_of_cars_soon_after_the_start_and_after_a_jump() {
+    let mut app = new_app(8);
+    let near = |app: &mut App| {
+        let here = bike(app);
+        let world = app.world_mut();
+        let mut cars = world.query_filtered::<&Transform, With<Car>>();
+        cars.iter(world).filter(|it| it.translation.distance(here) < LOST).count()
+    };
+    run(&mut app, 3);
+    assert!(near(&mut app) >= 6, "{} cars at the start", near(&mut app));
+    put_the_bike(&mut app, 3.0, -300.0);
+    run(&mut app, 3);
+    assert!(near(&mut app) >= 6, "{} cars after the jump", near(&mut app));
+}

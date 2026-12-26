@@ -43,8 +43,9 @@ Android 17 stops an app that takes too much. Phone makers may change
 | 12 GB | 3,000 MB | 8,192 MiB | 4,096 MiB |
 | 16 GB | 3,000 MB | 10,240 MiB | 5,120 MiB |
 
-On Linux, the game starts itself again at once, with the variable `MALLOC_MMAP_THRESHOLD_`. The C library
-then gives large pieces of freed memory back. Without it, the library keeps hundreds of megabytes that the
+On Linux, the game starts itself again at once, with the variables `MALLOC_MMAP_THRESHOLD_` and
+`MALLOC_ARENA_MAX`. The C library then gives large pieces of freed memory back, and all threads share two stores
+of memory. Without them, the library keeps hundreds of megabytes that the
 game used to load its models. `adapters/freed_memory.rs` says how. A value of your own wins.
 
 ## No browser version

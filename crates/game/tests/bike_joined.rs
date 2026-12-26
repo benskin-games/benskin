@@ -8,14 +8,18 @@ use benskin::{
     bike_joined::{BikeJoinedPlugin, DrawnTogether, Joined},
     bike_motion::BikeMotionPlugin,
     bike_view::{BikeModel, BikeViewPlugin},
+    mud_view::MudViewPlugin,
     parts::Damage,
     parts_view::PartsViewPlugin,
     quality::QualityChoice,
+    soiled::Soiled,
     view::ViewPlugin,
 };
 use benskin_sim::{
+    dirt::Dirt,
     parts::{Broken, Part},
     quality::{Platform, Quality},
+    soil::Soil,
 };
 use bevy::{
     camera::visibility::RenderLayers,
@@ -50,7 +54,7 @@ fn game(platform: Platform) -> App {
         BikeViewPlugin,
         BikeMotionPlugin,
         PartsViewPlugin,
-        BikeJoinedPlugin,
+        (MudViewPlugin, BikeJoinedPlugin),
     ))
     .insert_resource(QualityChoice { tier: Quality::Low, platform });
     app.finish();
@@ -187,6 +191,25 @@ fn broken_parts_leave_the_joined_bike_until_their_repair() {
         set(&mut app, Broken::default());
         assert_eq!(joined(&mut app), whole, "{part:?} did not come back");
     }
+}
+
+#[test]
+fn a_muddy_bike_takes_one_draw_on_every_tier_and_a_clean_one_splits_again() {
+    let mut app = game(Platform::Computer);
+    app.world_mut().resource_mut::<QualityChoice>().tier = Quality::High;
+    app.update();
+    let soil = |app: &mut App, dirt| {
+        let world = app.world_mut();
+        let mut bikes = world.query_filtered::<&mut Soiled, With<Bike>>();
+        bikes.iter_mut(world).for_each(|mut soiled| soiled.0 = dirt);
+        app.update();
+    };
+    assert!(joined(&mut app).is_empty());
+    soil(&mut app, Dirt::of(Soil::RedClay, 0.5));
+    assert_eq!(draws(&mut app), 1);
+    assert_complete(&mut app);
+    soil(&mut app, Dirt::default());
+    assert!(joined(&mut app).is_empty());
 }
 
 /// The parts that the water shows, and how many triangles they take there.

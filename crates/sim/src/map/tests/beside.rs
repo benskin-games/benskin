@@ -261,7 +261,7 @@ fn vehicles_stand_beside_the_roads_and_leave_a_way() {
     let (lamps, objects) = (map.lamps(), map.objects());
     let hundreds = map.streets.iter().map(Street::length).sum::<f32>() / 100.0;
     let each = vehicles.len() as f32 / hundreds;
-    assert!((0.5..=1.5).contains(&each), "{each} vehicles on 100 m");
+    assert!((1.5..=3.5).contains(&each), "{each} vehicles on 100 m");
     for (at, vehicle) in vehicles.iter().enumerate() {
         let area = &vehicle.area;
         for street in &map.streets {
