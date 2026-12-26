@@ -77,9 +77,9 @@ pub(super) async fn make(look: Look, raw: Raw) -> Made {
     }
     let whole = soup_of(look, &models, Copy::Light).unlit().await;
     let (mut whole, tree) = whole.lit().await;
-    if has_an_old_roof(look) {
-        whole = whole.weathered();
-    }
+    let is_old = has_an_old_roof(look);
+    let aged = |soup: Soup| if is_old { soup.weathered() } else { soup };
+    whole = aged(whole);
     let tops = whole.tops();
     work::pause().await;
     let [most, most_far] = look.most_from_afar();
@@ -107,7 +107,7 @@ pub(super) async fn make(look: Look, raw: Raw) -> Made {
     let middle = if let Some(stand_ins) = stand_ins_of(look) {
         let left = most.saturating_sub(stand_ins.len());
         let plain = soup_of(look, &models, Copy::WithoutStandIns);
-        let mut middle = plain.finishing().await.simpler(left, NEARER);
+        let mut middle = aged(plain.finishing().await).simpler(left, NEARER);
         middle.add(&stand_ins, Transform::IDENTITY);
         middle
     } else if lamp_post::is_one(look) {
@@ -120,11 +120,13 @@ pub(super) async fn make(look: Look, raw: Raw) -> Made {
     if far.len() == 0 {
         far = whole.simpler_inside(most_far, FAR);
     }
+    let [middle, far] = [middle, far].map(|copy| copy.weathered_like(&tops));
+    work::pause().await;
     let facade = Facade::of(&whole).await;
     let near = match &food {
         // `food.rs` shows it from near, so this copy never does.
         Some(_) if is_only_food(look) => middle.clone(),
-        Some(_) => soup_of(look, &models, Copy::LightWithoutFood).finishing().await,
+        Some(_) => aged(soup_of(look, &models, Copy::LightWithoutFood).finishing().await),
         None => whole,
     };
     work::pause().await;

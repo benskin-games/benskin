@@ -364,7 +364,7 @@ fn fragment(in: VertexOutput, @builtin(front_facing) is_front: bool) -> Fragment
         - vec2(dot(it.falls, place.right), dot(it.falls, place.down));
     // The models without the detail have glass too.
     let detail = select(finish.show.x, 1.0, kind == GLASS);
-    if detail > 0.0 && kind > 0 {
+    if detail > 0.0 && code > 0 {
         pbr_input.material.base_color = vec4(mix(plain, it.color, detail), 1.0);
         pbr_input.material.perceptual_roughness = it.roughness;
         if kind == SHEET {

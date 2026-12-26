@@ -59,7 +59,8 @@ roof looks the same from near and from far. `moss.wesl` paints it with numbers, 
 `roof_garden/moss.rs` has the same rule, and a test compares the two.
 
 `has_an_old_roof` in `roof_garden.rs` says which buildings may have moss. `Soup::weathered` marks their
-roofs: faces that look up, higher than 1.9 m, with the sky above them.
+roofs: faces that look up, higher than 1.9 m, with the sky above them. Where plain boxes stand in for a
+house from far, `Soup::weathered_like` marks the boxes that lie at the real roof.
 
 Where the moss is thick, `roof_garden.rs` plants ferns, mushrooms and grass (`flora/roof.rs`). All plants
 in a square of 48 m are one mesh, so a street costs few more draw calls. Another thread makes each mesh
