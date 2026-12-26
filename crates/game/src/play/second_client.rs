@@ -135,9 +135,9 @@ pub(crate) fn ask(
         if asks && (!listens || !waving.waits() || away > GIVES_UP) {
             commands.entity(entity).remove::<(Asks, Agreed, Beyond)>();
         } else if let Some(mut agreed) = agreed {
-            let fare = bargain.again(&agreed, *who, &day);
-            if agreed.fare() != fare {
-                agreed.costs(fare);
+            let now = bargain.again(&agreed, *who, &day);
+            if (agreed.fare(), agreed.bonus()) != now {
+                agreed.costs(now);
             }
         } else if listens && waving.waits() && away < ASKS_FROM {
             *asked += 1;

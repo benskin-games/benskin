@@ -22,6 +22,8 @@ pub struct Income {
     pub tip: i64,
     /// What moves the price from one ride to the next.
     pub variation: Variation,
+    /// What some quarters add for a clean bike and a good driver.
+    pub standards: Standards,
 }
 
 /// What moves the price of the same way from one ride to the next, as shares of it.
@@ -42,4 +44,17 @@ pub struct Variation {
     pub unhurried: f32,
     /// How far a client bargains, up or down.
     pub bargain: f32,
+}
+
+/// What the clients of some quarters add at most, as shares of the price. The rule is in
+/// [`crate::standards`].
+#[derive(Debug, Clone, Copy, Deserialize)]
+#[serde(deny_unknown_fields)]
+pub struct Standards {
+    /// Around the ministries.
+    pub offices: f32,
+    /// Beside villas.
+    pub villas: f32,
+    /// Beside banks.
+    pub banks: f32,
 }
