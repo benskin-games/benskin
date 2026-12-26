@@ -19,6 +19,12 @@ pub enum Sound {
     Rain,
     /// The wind.
     Wind,
+    /// Shallow water that rushes over its stones.
+    RiverTorrent,
+    /// A deep river that hardly moves.
+    RiverCalm,
+    /// The waves on the beach.
+    SeaWaves,
     /// A tune for the bars.
     RadioBikutsi,
     /// Another tune for the bars.
@@ -90,7 +96,7 @@ pub(super) const TUNE_LEVEL: f32 = 0.45;
 pub enum Group {
     /// The bike, the hits, the voices and the dogs.
     Effects,
-    /// The street, the rain and the wind.
+    /// The street, the rain, the wind and the water.
     Street,
     /// The music of the bars.
     Radio,
@@ -98,7 +104,7 @@ pub enum Group {
 
 impl Sound {
     /// Every sound.
-    pub const ALL: [Self; 32] = [
+    pub const ALL: [Self; 35] = [
         Self::EngineLow,
         Self::EngineMid,
         Self::StreetDay,
@@ -106,6 +112,9 @@ impl Sound {
         Self::StreetNight,
         Self::Rain,
         Self::Wind,
+        Self::RiverTorrent,
+        Self::RiverCalm,
+        Self::SeaWaves,
         Self::RadioBikutsi,
         Self::RadioHighlife,
         Self::RadioMakossa,
@@ -144,6 +153,9 @@ impl Sound {
             Self::StreetNight => "street-night",
             Self::Rain => "rain",
             Self::Wind => "wind",
+            Self::RiverTorrent => "river-torrent",
+            Self::RiverCalm => "river-calm",
+            Self::SeaWaves => "sea-waves",
             Self::RadioBikutsi => "radio-bikutsi",
             Self::RadioHighlife => "radio-highlife",
             Self::RadioMakossa => "radio-makossa",
@@ -176,9 +188,9 @@ impl Sound {
     #[must_use]
     pub fn group(self) -> Group {
         match self {
-            Self::StreetDay | Self::StreetMarket | Self::StreetNight | Self::Rain | Self::Wind => {
-                Group::Street
-            }
+            Self::StreetDay | Self::StreetMarket | Self::StreetNight => Group::Street,
+            Self::Rain | Self::Wind => Group::Street,
+            Self::RiverTorrent | Self::RiverCalm | Self::SeaWaves => Group::Street,
             _ if TUNES.contains(&self) => Group::Radio,
             _ => Group::Effects,
         }
@@ -192,6 +204,9 @@ impl Sound {
             Self::StreetDay | Self::StreetMarket | Self::StreetNight => 0.35,
             Self::Rain => 0.6,
             Self::Wind => 0.4,
+            Self::RiverTorrent => 1.0,
+            Self::RiverCalm => 0.6,
+            Self::SeaWaves => 0.8,
             Self::HornShort | Self::HornLong => 0.4,
             Self::Skid | Self::Splash => 0.35,
             Self::HitLight | Self::HitHard => 0.5,
