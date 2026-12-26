@@ -251,3 +251,43 @@ fn hide_what_is_upstream(
         shown.set_if_neq(if is_near { Visibility::Inherited } else { Visibility::Hidden });
     }
 }
+
+#[cfg(test)]
+mod tests {
+    use benskin_sim::quality::{Platform, Quality};
+    use bevy::ecs::system::RunSystemOnce;
+
+    use super::*;
+
+    #[test]
+    fn each_copy_shows_once_wherever_the_player_is() {
+        let mut world = World::new();
+        world.init_resource::<Assets<Mesh>>();
+        world.insert_resource(Earth(Handle::default()));
+        world.insert_resource(Rivers(Handle::default()));
+        world.insert_resource(QualityChoice { tier: Quality::Low, platform: Platform::Phone });
+        let camera = world.spawn((Camera3d::default(), Transform::default())).id();
+        for (part, is_water) in (0..8i16).flat_map(|part| [(part, false), (part, true)]) {
+            let place = GlobalTransform::from_xyz(f32::from(part) * PART, 0.0, 0.0);
+            let far = Far { mesh: Mesh::from(Cuboid::from_length(1.0)), is_water };
+            world.spawn((far, place, Visibility::default()));
+        }
+        let range = Part { is_far: true }.range(Level::Light);
+        for x in (-500..1_300i16).step_by(7).map(f32::from) {
+            world.entity_mut(camera).insert(Transform::from_xyz(x, 4.0, 0.0));
+            world.run_system_once(join_what_is_far).unwrap();
+            let eye = Vec3::new(x, 4.0, 0.0);
+            let mut copies =
+                world.query_filtered::<(Entity, &GlobalTransform, &Visibility), With<Far>>();
+            let mut joined = world.query::<&Joined>();
+            let joined: Vec<Entity> =
+                joined.iter(&world).flat_map(|it| it.these.iter().copied()).collect();
+            for (copy, place, visibility) in copies.iter(&world) {
+                let is_seen = range.is_visible_at_all(eye.distance(place.translation()));
+                let alone = usize::from(is_seen && *visibility != Visibility::Hidden);
+                let together = joined.iter().filter(|it| **it == copy).count();
+                assert_eq!(alone + together, usize::from(is_seen), "from {x}");
+            }
+        }
+    }
+}
