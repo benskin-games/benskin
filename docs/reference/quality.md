@@ -28,8 +28,8 @@ anti-aliasing off. Where a chip does not offer 8, Full takes 4.
 
 By day, everything that people built and every tree casts a shade on every level, also on Light. No
 level draws the street a second time for it. Another thread works out how high the shade reaches over
-each place around the player, and the materials of the ground, the town and the plants read it from one
-picture: `show/sun_map.rs`. The picture is made again when the sun turned by half a degree, or when the
+each place around the player: `show/sun_map.rs`. It makes one picture, which the materials of the
+ground, the town and the plants read. The picture is made again when the sun turned by half a degree, or when the
 player went 40 m.
 
 | Level | Texels | Width | Memory |

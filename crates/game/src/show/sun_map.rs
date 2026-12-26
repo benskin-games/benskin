@@ -10,6 +10,7 @@ use std::sync::Arc;
 use benskin_sim::{grove, map::Area, map::ObjectKind, quality::Level, relief::Relief};
 use bevy::{
     asset::RenderAssetUsages,
+    ecs::system::SystemParam,
     image::{ImageAddressMode, ImageFilterMode, ImageSampler, ImageSamplerDescriptor},
     prelude::*,
     render::render_resource::{Extent3d, TextureDimension, TextureFormat},
@@ -226,14 +227,22 @@ fn crown_of((kind, at, size): (ObjectKind, (f32, f32), f32), relief: &Relief) ->
     Some(Crown { at: at.into(), reach, low: foot + low, high: foot + high })
 }
 
+/// The materials that lie in the shade. A part of the game that runs alone lacks some of them.
+#[derive(SystemParam)]
+struct Shaded<'w> {
+    earth: Option<Res<'w, Earth>>,
+    town: Option<Res<'w, TownPaint>>,
+    plants: Option<Res<'w, PlantPaint>>,
+    grounds: Option<ResMut<'w, Assets<Wet>>>,
+    houses: Option<ResMut<'w, Assets<Finished>>>,
+    leaves: Option<ResMut<'w, Assets<Leafy>>>,
+}
+
 /// Gives the picture and its strength to the materials, when they change.
 fn darken(
     mut map: ResMut<SunMap>,
     (day, air): (Res<Day>, Option<Res<Air>>),
-    (earth, town, plants): (Option<Res<Earth>>, Option<Res<TownPaint>>, Option<Res<PlantPaint>>),
-    mut grounds: ResMut<Assets<Wet>>,
-    mut houses: ResMut<Assets<Finished>>,
-    mut leaves: ResMut<Assets<Leafy>>,
+    mut shaded: Shaded,
     mut given: Local<Option<AssetId<Image>>>,
 ) {
     let Some(picture) = map.picture.clone() else { return };
@@ -250,15 +259,21 @@ fn darken(
     }
     *given = Some(picture.id());
     map.strength = strength;
-    if let Some(mut paint) = earth.and_then(|it| grounds.get_mut(&it.0)) {
+    if let (Some(one), Some(all)) = (&shaded.earth, &mut shaded.grounds)
+        && let Some(mut paint) = all.get_mut(&one.0)
+    {
         paint.base.emissive_texture = Some(picture.clone());
         paint.extension.sheet.shade = strength;
     }
-    if let Some(mut paint) = town.and_then(|it| houses.get_mut(&it.0)) {
+    if let (Some(one), Some(all)) = (&shaded.town, &mut shaded.houses)
+        && let Some(mut paint) = all.get_mut(&one.0)
+    {
         paint.base.emissive_texture = Some(picture.clone());
         paint.extension.show.shade.x = strength;
     }
-    if let Some(mut paint) = plants.and_then(|it| leaves.get_mut(&it.0)) {
+    if let (Some(one), Some(all)) = (&shaded.plants, &mut shaded.leaves)
+        && let Some(mut paint) = all.get_mut(&one.0)
+    {
         paint.base.emissive_texture = Some(picture);
         paint.extension.shade.x = strength;
     }
