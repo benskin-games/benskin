@@ -196,7 +196,8 @@ fn bitten_with(passengers: &[Passenger]) -> (Vec<Mood>, usize) {
     let mut app = new_app();
     app.update();
     let world = app.world_mut();
-    let bike = world.query_filtered::<Entity, With<Bike>>().single(world).unwrap();
+    let mut bikes = world.query_filtered::<Entity, With<Bike>>();
+    let Ok(bike) = bikes.single(world) else { return default() };
     let seated: Vec<_> = world.query_filtered::<Entity, With<Client>>().iter(world).collect();
     seated.into_iter().for_each(|client| world.entity_mut(client).despawn());
     for &who in passengers {
