@@ -293,6 +293,6 @@ impl Map {
                     if street.main { MAIN_SETBACK } else { GOODS - GOODS_SIZE.1 / 2.0 - 0.1 };
                 !street.area(free).overlaps(goods)
             })
-            && self.holds(goods)
+            && self.ground.iter().any(|it| goods.corners().iter().all(|&(x, z)| it.contains(x, z)))
     }
 }

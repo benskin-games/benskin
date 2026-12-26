@@ -9,6 +9,7 @@ use std::ops::Range;
 
 use crate::{
     checkpoint::{WARNED, WATCHED},
+    clutter::{Clutter, Kept, clutter},
     map::{HALF_WIDTH, Life, Lot, Map, Object, Street},
     riding::TOP_SPEED,
 };
@@ -38,6 +39,8 @@ pub const SEEN_FROM: f32 = 90.0;
 /// The way around a check adds at least this many seconds. Where blocks are short, as in a new
 /// quarter, everyone would ride around it, so no officer waits there.
 const COSTS_TIME: f32 = 20.0;
+/// Free ground around the goods of a trader, where their customers stand, in metres.
+const CUSTOMERS: f32 = 3.0;
 /// No check is closer than this to a river, in metres.
 const OFF_A_BRIDGE: f32 = 12.0;
 /// From one place that is tried to the next, in metres.
@@ -111,6 +114,10 @@ impl Places {
         let mut solid: Vec<Lot> = map.buildings().into_iter().map(|it| it.area).collect();
         solid.extend(map.vehicles().into_iter().map(|it| it.area));
         solid.extend(map.objects().iter().filter_map(Object::solid));
+        let is_a_trader = |it: &Kept| matches!(it.kind, Clutter::Market(_));
+        solid.extend(
+            clutter(map).into_iter().filter(is_a_trader).map(|it| it.area.grown(CUSTOMERS)),
+        );
         let post = |at| Lot::around(at, (0.1, 0.1), (1.0, 0.0));
         solid.extend(map.lamps().iter().map(|lamp| post(lamp.at)));
         let stands = stands(map, &solid);
