@@ -35,7 +35,7 @@ leave it. In the east the ring is good asphalt. In the west it is a track of ear
 | Bus station | The painted gate. A bike can ride through it |
 | Housing estate | The water tower |
 | Lowland | The hall of the chief, where the track from the north arrives |
-| University | The faculty, with its arches. Its gate stands beside the boulevard, and a bike can ride through it to the lawn |
+| University | The faculty, with its arches. Its gate stands beside the avenue, and a bike can ride through it to the lawn |
 | Ministries | The tower beside the roundabout, 58 m high |
 | Stadium | The four masts, 22 m high, and the yellow roof of the stand |
 
@@ -48,15 +48,18 @@ Three rivers and the sea bound the town in the west, the east and the south: see
 
 ## The university
 
-`crates/sim/src/layout/quarters/campus.rs` draws it, on `x` from -510 to -190 and `z` from -960 to -680.
+It lies in the north-west, north of the road to the university. Its paths are in
+`data/towns/large-town.toml`, with the lives `campus` and `students`. Its gate and its faculty are in
+`crates/sim/src/layout/quarters/campus.rs`.
 
 | Street | Quality | What stands there |
 |---|---|---|
-| Avenue, from the boulevard to the faculty | 0.5 | Lawns, trees and a lecture hall |
+| Avenue | 0.87 | The gate, lecture halls and round roofs with benches, far from each other |
+| Path from the avenue to the faculty | 0.5 | Lawns, trees and a lecture hall |
 | West side of the ring | 0.5 | Lecture halls between lawns |
-| East side of the ring | 0.5 | Student rooms, copy shops, kitchens and bars, close to each other |
-| Earth lane across the lawns | 0.1 | Nobody. It is much shorter than both sides of the ring |
-| Track to the west, from the ring | 0.15 | Almost nobody |
+| East side of the ring | 0.4 | Student rooms, copy shops, kitchens and bars, close to each other |
+| Earth path across the lawns | 0.1 | Almost nobody. It is shorter than both sides of the ring |
+| Earth path to the west | 0.15 | Student rooms and copy shops. It is a second way to the avenue |
 
 ## The centre
 
