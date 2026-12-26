@@ -281,7 +281,7 @@ impl Relief {
 
     /// Height of the ground without any hole.
     fn unbroken(&self, x: f32, z: f32) -> f32 {
-        self.lifted(x, z) + self.unevenness(x, z)
+        self.own_lifted(x, z) + self.unevenness(x, z)
     }
 
     /// The ground as if every place was on a road: how far a street reaches is in `sides`.

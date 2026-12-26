@@ -116,7 +116,7 @@ valleys = [
 
 # Where the ground is level: around the two gates, and under what is large.
 level = [
-  { at = [-265, 960], radius = 56, height = 69.0 },  # the gate to the coast
+  { at = [-271, 970], radius = 72, height = 69.0 },  # the gate to the coast
   { at = [-90, -790], radius = 70, height = 92.0 },  # the gate to the high grassland
   { at = [-115, -72], radius = 45 },  # the station
   { at = [60, 105], radius = 30 },  # the market

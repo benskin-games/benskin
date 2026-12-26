@@ -37,7 +37,7 @@ impl Relief {
         self.behind.mixed_heights((x, z), || self.own_lifted(x, z), |it, x, z| it.lifted(x, z))
     }
 
-    fn own_lifted(&self, x: f32, z: f32) -> f32 {
+    pub(super) fn own_lifted(&self, x: f32, z: f32) -> f32 {
         let land = self.land.as_ref().map_or(0.0, |land| land.lifts(x, z));
         land + self.hills.iter().map(|hill| hill.lifts(x, z)).sum::<f32>()
     }
@@ -184,4 +184,48 @@ fn rise((x, z): (f32, f32), towards: (f32, f32), height: impl Fn(f32, f32) -> f3
     const REACH: f32 = 0.5;
     let at = |far: f32| height(x + towards.0 * far, z + towards.1 * far);
     (at(REACH) - at(-REACH)) / (2.0 * REACH)
+}
+
+#[cfg(test)]
+mod tests {
+    use super::*;
+    use crate::region::Region;
+
+    /// The town whose brooks run down through its streets.
+    fn town() -> (Map, Relief) {
+        let map = Map::of(Region::MountainTown, 21).alone().clone();
+        let relief = Relief::of(&map);
+        (map, relief)
+    }
+
+    #[test]
+    fn a_bridge_leans_with_its_hill_and_no_end_of_it_is_under_the_ground() {
+        let (map, relief) = town();
+        assert!(map.waters.bridges.len() > 10);
+        for bridge in &map.waters.bridges {
+            let deck = relief.deck(bridge);
+            for along in [-bridge.half_length, bridge.half_length] {
+                for across in [-bridge.half_width, 0.0, bridge.half_width] {
+                    let (x, z) = bridge.point(along, across);
+                    let over = deck.height(along, across) - relief.lifted_flat(x, z);
+                    assert!((0.0..0.5).contains(&over), "{over} m over the ground at {x}, {z}");
+                }
+            }
+        }
+    }
+
+    #[test]
+    fn the_ground_cut_on_a_hill_covers_its_square_once() {
+        let (map, relief) = town();
+        for square in map.waters.squares() {
+            let size = |cell: &Cell| {
+                let next = cell.corners.iter().cycle().skip(1);
+                let sides = cell.corners.iter().zip(next);
+                sides.map(|(one, two)| one[2] * two[0] - one[0] * two[2]).sum::<f32>() / 2.0
+            };
+            let covered: f32 = relief.cells(&map.waters, square).iter().map(size).sum();
+            let (wide, long) = (square.high.0 - square.low.0, square.high.1 - square.low.1);
+            assert!((covered - wide * long).abs() < 1.0, "{covered} m² of {wide} x {long}");
+        }
+    }
 }

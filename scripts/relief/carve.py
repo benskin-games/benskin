@@ -22,7 +22,7 @@ FLANK = (50, 0.092, 26)
 # No ground climbs by more for each metre.
 STEEPEST = 0.1
 # Around a level place, the ground goes back to its own height over so many metres.
-LEVELS_OVER = 80
+LEVELS_OVER = 75
 
 
 def noise(x, z, length, seed):
