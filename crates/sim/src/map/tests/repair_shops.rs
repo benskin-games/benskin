@@ -59,6 +59,7 @@ fn every_repair_shop_stands_beside_a_street_with_a_free_way_to_its_counter() {
         for shop in shops {
             let (x, z) = shop.area.middle();
             assert!(shop.area.corners().iter().all(|&(x, z)| map.has_ground(x, z)), "{region:?}");
+            assert!(map.waters.leaves(&shop.area), "{region:?}: {x}, {z} on a bank");
             let is_on = |street: &Street| street.area(street.half_width + 2.0).overlaps(shop.area);
             assert!(!map.streets.iter().any(is_on), "{region:?}: {x}, {z} on a street");
             // From the counter to the edge of the road.
