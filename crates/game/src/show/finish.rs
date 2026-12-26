@@ -77,7 +77,7 @@ impl ModelDetail {
     /// Whether the relief shows on this level.
     #[must_use]
     pub fn has_relief(self, level: Level) -> bool {
-        self.relief.unwrap_or(level >= Level::Light)
+        self.relief.unwrap_or(level >= Level::Medium)
     }
 
     /// Whether round things have more triangles on this level.
@@ -276,7 +276,7 @@ mod tests {
     #[test]
     fn the_level_decides_the_detail_until_the_player_does() {
         let usual = ModelDetail::default();
-        assert!(!usual.has_relief(Level::Least) && usual.has_relief(Level::Light));
+        assert!(!usual.has_relief(Level::Light) && usual.has_relief(Level::Medium));
         assert!(!usual.is_round(Level::Medium) && usual.is_round(Level::Strong));
         let asked = ModelDetail { relief: Some(true), round: Some(false) };
         assert!(asked.has_relief(Level::Least) && !asked.is_round(Level::Full));

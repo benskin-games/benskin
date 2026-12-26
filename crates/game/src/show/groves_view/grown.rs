@@ -7,10 +7,10 @@ use bevy::prelude::*;
 
 use super::{
     cut::{Cut, in_view},
-    reach::{Blades, CLOSER, CLOSEST, ROOM, Reach, Ring, copies, end, reach, shadow_copy},
+    reach::{Blades, CLOSER, CLOSEST, ROOM, Reach, Ring, copies, end, reach},
 };
 use crate::{
-    flora::{Copse, Nursery, Span},
+    flora::{Copse, Nursery, Seen, Span},
     ground::Piece,
     view::SeenGround,
 };
@@ -39,7 +39,18 @@ pub(super) struct Grown {
 /// Some of the plants around the camera, as one mesh.
 pub(super) struct Part {
     pub(super) mesh: Mesh,
-    pub(super) has_shadow: bool,
+    pub(super) kind: Kind,
+    pub(super) bytes: usize,
+}
+
+/// What a mesh holds.
+#[derive(Debug, Clone, Copy, PartialEq, Eq)]
+pub(super) enum Kind {
+    /// Trees that throw a shadow.
+    Casters,
+    Leaves,
+    /// Pictures of whole plants.
+    Portraits,
 }
 
 /// The squares that lie at most this far from a place.
@@ -124,9 +135,10 @@ impl Soil {
                 (copses.pop().unwrap_or_default(), share, next)
             }
         };
-        let casters = usize::from(rings[number].casters);
+        let ring = &rings[number];
         let parts = copses.into_iter().enumerate().filter_map(|(number, copse)| {
-            Some(Part { mesh: copse.mesh()?, has_shadow: number < casters })
+            let bytes = copse.bytes();
+            Some(Part { mesh: copse.mesh()?, kind: ring.kind_of(number), bytes })
         });
         Grown { parts: parts.collect(), share, next }
     }
@@ -162,10 +174,19 @@ impl Soil {
         let reach = reach(self.level);
         let scale = (share, ring);
         let mut copses: Vec<Copse> = Vec::new();
-        copses.resize_with(usize::from(ring.casters) + ring.cut.count(), Copse::default);
+        copses.resize_with(ring.parts(), Copse::default);
         let caster_of = |away: Vec2| Cut::Slices(ring.casters).part_of(away);
         let part_of = |away: Vec2| usize::from(ring.casters) + ring.cut.part_of(away);
-        let ends = [end(reach.trees, scale), end(reach.bushes, scale), end(reach.grass, scale)];
+        let part_for = |away: Vec2, seen: Seen| match seen {
+            Seen::Portrait => ring.portraits_from() + Cut::Slices(ring.portraits).part_of(away),
+            Seen::Near(_) => part_of(away),
+        };
+        let ends = [
+            end(reach.trees, scale),
+            end(reach.casts, (1.0, ring)),
+            end(reach.bushes, scale),
+            end(reach.grass, scale),
+        ];
         for area in squares(at, ends.into_iter().fold(0.0, f32::max)) {
             let away = area.distance(at.x, at.y);
             let exact = (away < EXACT_GROUND).then(|| {
@@ -200,23 +221,22 @@ impl Soil {
             }
             for tree in groves.trees(&area) {
                 let away = Vec2::from(tree.at) - at;
-                let caster = (ring.casters > 0 && away.length() < reach.shadows + ring.lead.margin)
-                    .then(|| shadow_copy(reach.trees, away.length(), scale))
-                    .flatten();
-                if let Some(copy) = caster {
-                    copses[caster_of(away)].add(&tree, foot(away), copy, nursery);
+                let seen = || copies(reach.trees, away.length(), scale);
+                let throws = || copies(reach.casts, away.length(), (1.0, ring)).map(|it| it.1);
+                for copy in throws() {
+                    // It also shows itself, or it is there only for its shadow.
+                    let own = seen().find(|it| it.1 == copy).map_or(Span::NOWHERE, |it| it.0);
+                    copses[caster_of(away)].add(&tree, foot(away), (own, copy), nursery);
                 }
-                for copy in copies(reach.trees, away.length(), scale) {
-                    if caster != Some(copy) {
-                        copses[part_of(away)].add(&tree, foot(away), copy, nursery);
-                    }
+                for copy in seen().filter(|it| !throws().any(|other| other == it.1)) {
+                    copses[part_for(away, copy.1)].add(&tree, foot(away), copy, nursery);
                 }
             }
             if away < end(reach.bushes, scale) {
                 for bush in groves.low_plants(&area) {
                     let away = Vec2::from(bush.at) - at;
                     for copy in copies(reach.bushes, away.length(), scale) {
-                        copses[part_of(away)].add(&bush, foot(away), copy, nursery);
+                        copses[part_for(away, copy.1)].add(&bush, foot(away), copy, nursery);
                     }
                 }
             }
