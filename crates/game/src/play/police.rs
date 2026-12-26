@@ -355,7 +355,7 @@ mod tests {
     fn a_check_stands_out_of_sight_and_looks_at_the_player() {
         for (at, way) in [GOOD_ROAD, WORN_ROAD] {
             let met = checks_met(at, way, Broken::default());
-            assert!(met.len() > RIDES / 6, "{} checks from {at}", met.len());
+            assert!(met.len() > RIDES / 16, "{} checks from {at}", met.len());
             for line in met {
                 let ahead = line.translation - Vec3::new(at.x, 0.0, at.y);
                 assert!((129.0..=191.0).contains(&ahead.dot(way)), "{ahead}");

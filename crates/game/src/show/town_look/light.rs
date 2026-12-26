@@ -255,6 +255,7 @@ impl Look {
             Self::Building(
                 BuildingKind::Unfinished
                     | BuildingKind::MarketShed
+                    | BuildingKind::StadiumGate
                     | BuildingKind::HillHouse
                     | BuildingKind::Stall
                     | BuildingKind::StationGate,
@@ -267,7 +268,7 @@ impl Look {
             // Two of them can face each other across a street, with 2,000 triangles each, and two
             // cars with 6,000 each can stand in front.
             (Level::Least, false) if is_open => Reach { whole: 12.0, middle: 65.0 },
-            (Level::Light, false) if is_open => Reach { whole: 13.0, middle: 65.0 },
+            (Level::Light, false) if is_open => Reach { whole: 12.0, middle: 65.0 },
             (Level::Least, false) if is_tall => Reach { whole: 15.0, middle: 65.0 },
             (Level::Light, false) if is_tall => Reach { whole: 16.0, middle: 65.0 },
             (Level::Least, true) => Reach { whole: 8.0, middle: 25.0 },
