@@ -10,7 +10,7 @@ fn view(region: Region, at: Vec2) -> View {
 
 /// The map of this region, for a driver who rode to these places.
 fn place(region: Region, ridden: &[(f32, f32)]) -> Place {
-    let text: String = ridden.iter().map(|(x, z)| format!("ridden {x} {z}\n")).collect();
+    let text: String = ridden.iter().map(|(x, z)| format!("ridden {x:.0} {z:.0}\n")).collect();
     Place::of(&Map::of(region, street::SEED), &Known::from_text(&text))
 }
 

@@ -7,7 +7,6 @@ use std::sync::Arc;
 use super::{Area, Building, Life, Lot, Map, Object, Pit, StreetLamp, Vehicle};
 use crate::{
     clutter::{Kept, clutter},
-    country::Seam,
     region::Gate,
     soil::Soils,
 };
@@ -18,7 +17,7 @@ pub use join::Join;
 
 /// A map shows this much of the next one behind each gate, in metres.
 pub const SEES: f32 = 450.0;
-/// This far around an open gate, no animal lives, in metres. They show up to 100 m away.
+/// This far around a gate, no animal lives, in metres. They show up to 100 m away.
 const QUIET: f32 = 130.0;
 /// Someone this near to a gate, and to the end of its road, is on ground in any case, in metres.
 const AT_THE_GATE: (f32, f32) = (45.0, 30.0);
@@ -54,13 +53,12 @@ impl PartialEq for Sees {
 }
 
 impl Map {
-    /// This map, which shows the ground of these others behind its gates, where it is open.
+    /// This map, which shows the ground of these others behind its gates.
     #[must_use]
     pub fn beside(self, others: &[Arc<Self>]) -> Self {
         let next: Vec<_> = self
             .gates
             .iter()
-            .filter(|gate| Seam::is_open(self.region, gate.to))
             .filter_map(|gate| {
                 let there = others.iter().find(|it| it.region == gate.to)?;
                 Some((Join::at(&self, *gate, there), Arc::clone(there)))
@@ -78,10 +76,9 @@ impl Map {
                 join.shows(from) || join.shows(to)
             });
             wide.streets.extend(streets.map(|it| it.laid(join.laid)));
-            let end = end_of_the_road(join, there);
-            if let Some(gate) = wide.gates.iter_mut().find(|it| **it == join.gate) {
-                *gate = end.unwrap_or(*gate);
-            }
+            // Where only small streets go on, nobody sees a road that leaves the ground.
+            wide.gates.retain(|it| *it != join.gate);
+            wide.gates.extend(end_of_the_road(join, there));
         }
         let soils = own.soils().and_behind(&next);
         wide.sees = Sees::Behind(Arc::clone(&own), next, soils);
@@ -124,11 +121,10 @@ impl Map {
         })
     }
 
-    /// The ground around each open gate where no animal lives and nobody waits to cross. They belong to
+    /// The ground around each gate where no animal lives and nobody waits to cross. They belong to
     /// one map only, so a rider would see them come and go when the next map takes over.
     pub(crate) fn quiet_ground(&self) -> impl Iterator<Item = Lot> {
-        let open = self.gates.iter().filter(|gate| Seam::is_open(self.region, gate.to));
-        open.map(|gate| Area::around(gate.at, (QUIET, QUIET)).into())
+        self.gates.iter().map(|gate| Area::around(gate.at, (QUIET, QUIET)).into())
     }
 
     /// Whether a thing of this map shows at this place. Around the end of a road, some ground lies behind
@@ -288,12 +284,6 @@ impl<T> Behind<T> {
     /// What `of` answers for each map behind the gates of this one.
     pub(crate) fn of(map: &Map, of: impl Fn(&Map) -> T) -> Self {
         Self(map.joins().map(|(join, there)| (*join, Arc::new(of(there)))).collect())
-    }
-
-    /// The same where `of` finds something.
-    pub(crate) fn some(map: &Map, of: impl Fn(&Map) -> Option<T>) -> Self {
-        let next = map.joins().filter_map(|(join, there)| Some((*join, Arc::new(of(there)?))));
-        Self(next.collect())
     }
 
     /// The same for places inside `area`, out of a smaller part of each.
