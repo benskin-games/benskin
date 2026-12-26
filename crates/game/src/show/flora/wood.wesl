@@ -77,3 +77,47 @@ fn worn(bark: vec3<f32>, at: vec3<f32>, faces: vec3<f32>, breaks: bool) -> vec3<
     }
     return color;
 }
+
+// How far the bark stands out, from 0 to 1: long plates with grooves between them, or a smooth skin.
+fn relief(at: vec3<f32>, kind: i32) -> f32 {
+    let fine = grain(at * vec3(70.0, 20.0, 70.0));
+    if (kind != 1) {
+        return 0.6 + 0.3 * fine;
+    }
+    let plate = abs(grain(at * vec3(17.0, 2.6, 17.0)) - 0.5) * 2.0;
+    let crack = abs(grain(at * vec3(30.0, 9.0, 30.0) + 23.0) - 0.5) * 2.0;
+    return smoothstep(0.02, 0.3, plate) * (0.6 + 0.22 * smoothstep(0.0, 0.25, crack)) + 0.16 * fine;
+}
+
+struct Skin {
+    color: vec3<f32>,
+    faces: vec3<f32>,
+}
+
+// The bark up close, for a level that can pay for it. `mean` is its colour without any groove. `right`
+// and `down` lead to the next pixels, in metres. Where a pixel covers more than a groove, nothing of it
+// is left, or it would glitter.
+fn carved(
+    skin: Skin, mean: vec3<f32>, place: vec3<f32>, right: vec3<f32>, down: vec3<f32>, kind: i32
+) -> Skin {
+    let near = 1.0 - smoothstep(0.006, 0.03, length(right) + length(down));
+    if (near <= 0.0) {
+        return skin;
+    }
+    // No groove is straight, and some plates are paler.
+    let bend = grain(place * vec3(5.0, 3.0, 5.0) + 5.0);
+    let at = place + 0.05 * bend;
+    let here = relief(at, kind);
+    let deep = 0.016 * near;
+    let along = deep * (relief(at + right, kind) - here);
+    let below = deep * (relief(at + down, kind) - here);
+    let one = cross(down, skin.faces);
+    let two = cross(skin.faces, right);
+    let size = dot(right, one);
+    let slope = sign(size) * (along * one + below * two);
+    let faces = normalize(max(abs(size), 1e-12) * skin.faces - slope);
+    // The grooves take the place of those that the picture of the bark has.
+    let picture = select(skin.color, mix(skin.color, mean, 0.75), kind == 1);
+    let light = 0.3 + 1.15 * here + 0.3 * (bend - 0.5);
+    return Skin(mix(skin.color, picture * light, near), faces);
+}

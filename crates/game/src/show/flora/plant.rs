@@ -37,12 +37,13 @@ pub(super) struct Paint {
 }
 
 impl Paint {
-    /// What `leafy.wesl` reads from a stem: -1 for wood that may lose its bark, -2 for a trunk that only
-    /// gets mould, and 0 for a green stem.
+    /// What `leafy.wesl` reads from a stem: -1 for bark with deep grooves, -2 for smooth bark, -3 for the
+    /// trunk of a palm, and 0 for a green stem.
     fn wood(self) -> f32 {
         match self.cell {
-            Cell::Bark | Cell::PaleBark => -1.0,
-            Cell::PalmBark => -2.0,
+            Cell::Bark => -1.0,
+            Cell::PaleBark => -2.0,
+            Cell::PalmBark => -3.0,
             _ => 0.0,
         }
     }

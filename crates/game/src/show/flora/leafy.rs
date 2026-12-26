@@ -16,11 +16,12 @@ use super::{
     touch::{PLACES, TouchPlugin},
 };
 use crate::{
+    quality::{self, QualityChoice},
     town_look::Look,
     travel::{MapStage, OnEachMap},
     work::Work,
 };
-use benskin_sim::quality::Platform;
+use benskin_sim::quality::{Level, Platform};
 
 /// Leaves, grass and bark.
 pub(crate) type Leafy = ExtendedMaterial<StandardMaterial, Wind>;
@@ -29,7 +30,7 @@ pub(crate) type Leafy = ExtendedMaterial<StandardMaterial, Wind>;
 /// shade. `leafy.wesl` does it.
 #[derive(Asset, AsBindGroup, TypePath, Debug, Clone, Default)]
 pub(crate) struct Wind {
-    /// The share of the sunlight that the shade takes away, from 0 to 1, then nothing.
+    /// The share of the sunlight that the shade takes away, from 0 to 1, then 1 where bark has a relief.
     #[uniform(100)]
     pub(crate) shade: Vec4,
     /// The middle of what the player bends, how far it reaches, and how far a plant is that still bends.
@@ -105,7 +106,23 @@ impl Plugin for FloraPlugin {
             .init_resource::<Shapes>()
             .init_resource::<Solid>()
             .add_systems(PreUpdate, hang_pictures.run_if(|it: Res<Album>| !it.is_painted()))
+            .add_systems(Update, carve)
             .on_each_map(MapStage::Now, || measure);
+    }
+}
+
+/// Gives the bark a relief on the levels that can pay for it.
+fn carve(
+    choice: Option<Res<QualityChoice>>,
+    paint: Res<PlantPaint>,
+    mut leaves: ResMut<Assets<Leafy>>,
+) {
+    let carved = f32::from(u8::from(quality::now(choice) >= Level::Strong));
+    let is_new = |leaf: &Leafy| leaf.extension.shade.y.to_bits() != carved.to_bits();
+    if leaves.get(&paint.leaves).is_some_and(is_new)
+        && let Some(mut leaf) = leaves.get_mut(&paint.leaves)
+    {
+        leaf.extension.shade.y = carved;
     }
 }
 

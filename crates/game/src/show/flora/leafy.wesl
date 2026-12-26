@@ -7,7 +7,7 @@
 // the corner colours says between which distances a copy shows: `Span` in `flora/span.rs` writes it.
 
 import benskin::show::flora::breeze::{blown, early, shows};
-import benskin::show::flora::wood::worn;
+import benskin::show::flora::wood::{Skin, carved, worn};
 import benskin::show::sun_map::under_the_sun;
 import bevy_pbr::render::{
     forward_io::{Vertex, VertexOutput, FragmentOutput, decompress_vertex},
@@ -22,7 +22,7 @@ import bevy_pbr::render::pbr_functions::visibility_range_dither;
 
 // As `Wind` in `flora/leafy.rs` says.
 struct Wind {
-    // The share of the sunlight that the shade takes away, from 0 to 1, then nothing.
+    // The share of the sunlight that the shade takes away, from 0 to 1, then 1 where bark has a relief.
     shade: vec4<f32>,
     around: vec4<f32>,
     trail: array<vec4<f32>, 8>,
@@ -105,11 +105,22 @@ fn fragment(in: VertexOutput, @builtin(front_facing) is_front: bool) -> Fragment
     visibility_range_dither(in.position, in.visibility_range_dither);
 
     var pbr_input = pbr_input_from_standard_material(in, is_front);
+    let right = dpdx(in.world_position.xyz);
+    let down = dpdy(in.world_position.xyz);
     if (in.uv_b.y < WOOD) {
+        let kind = i32(round(-in.uv_b.y));
         // Where it is without the wind, or the spots would wander over the bark.
         let at = 2.0 * in.world_position.xyz - blown(in.world_position.xyz, 0.0, in.uv_b.x);
-        let bark = pbr_input.material.base_color;
-        pbr_input.material.base_color = vec4(worn(bark.rgb, at, normalize(in.world_normal), in.uv_b.y > -1.5), bark.a);
+        var bark = pbr_input.material.base_color;
+        if (wind.shade.y > 0.5) {
+            // The usual colour of `rough` in `flora/bark.rs`.
+            let mean = in.color.rgb * vec3(0.17, 0.115, 0.07);
+            let skin = carved(Skin(bark.rgb, pbr_input.N), mean, at, right, down, kind);
+            bark = vec4(skin.color, bark.a);
+            pbr_input.N = skin.faces;
+        }
+        let color = worn(bark.rgb, at, normalize(in.world_normal), kind < 3);
+        pbr_input.material.base_color = vec4(color, bark.a);
     }
     pbr_input.material.base_color = alpha_discard(
         pbr_input.material.flags, pbr_input.material.alpha_cutoff, pbr_input.material.base_color);
