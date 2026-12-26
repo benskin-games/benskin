@@ -8,7 +8,8 @@ import benskin::show::ground::{
 };
 import benskin::show::runoff::runoff;
 import benskin::show::street_water::{
-    beaten, blown, blurred, glitter, mirror_fits, mirror_place, mirrors, noise, overcast, sky_in, spatter, stirred, waves_reach,
+    beaten, blown, blurred, glitter, mirror_fits, mirror_place, mirrors, noise, overcast, sky_in, spatter, stirred, through_the_clouds,
+    waves_reach,
 };
 import benskin::show::sun_map::under_the_sun;
 import bevy_pbr::render::{
@@ -112,6 +113,7 @@ fn fragment(in: VertexOutput, @builtin(front_facing) is_front: bool) -> Fragment
         );
     }
     pbr_input.material.perceptual_roughness *= 1.0 - 0.35 * damp;
+    pbr_input.material.reflectance *= through_the_clouds(water.rain);
 
     var out: FragmentOutput;
     out.color = under_the_sun(apply_pbr_lighting(pbr_input), pbr_input, water.shade);

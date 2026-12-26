@@ -10,7 +10,7 @@ import bevy_pbr::render::{
 };
 import benskin::show::street_water::{
     beaten, blown, blurred, glitter, mirror_fits, mirror_place, mirrors, noise, overcast, sky_in, spatter, stirred, street_in,
-    waves_reach,
+    through_the_clouds, waves_reach,
 };
 
 struct Surface {
@@ -144,6 +144,7 @@ fn fragment(in: VertexOutput, @builtin(front_facing) is_front: bool) -> Fragment
     let thick = clamp(mix(0.12, 0.95, depth) + 0.35 * cloudy * depth + foam, 0.0, 1.0);
     pbr_input.material.base_color = vec4(mix(bottom, own, thick * covered), 1.0);
     var out: FragmentOutput;
+    pbr_input.material.reflectance *= through_the_clouds(surface.rain);
     out.color = apply_pbr_lighting(pbr_input);
 
     let eye = to_eye / far;
