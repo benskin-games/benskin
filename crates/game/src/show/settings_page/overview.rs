@@ -4,7 +4,7 @@
 use bevy::{prelude::*, window::PrimaryWindow};
 
 use super::{
-    Page, Press, SIDE, Sheet, TEXT_FONT, THUMB, button_node, in_language,
+    Corner, Page, Press, Sheet, TEXT_FONT, THUMB, button_node, in_language,
     layout::{HEADER, OVER_THE_MAP, PADDING},
     riding, side,
 };
@@ -22,8 +22,6 @@ mod sheets;
 
 use sheets::lines;
 
-/// Between two buttons of the screen.
-const GAP: f32 = 8.0;
 /// From this width on, there is room for two columns.
 const TWO_COLUMNS: f32 = 560.0;
 /// How high a line grows on a high screen.
@@ -95,8 +93,7 @@ fn build(mut commands: Commands, assets: Res<AssetServer>) {
         Opener,
         Press::OpenOverview,
         Name::new("Controls button"),
-        Node { position_type: PositionType::Absolute, top: px(SIDE), ..button_node(px(THUMB)) },
-        BackgroundColor(CHARCOAL.with_alpha(0.7)),
+        Corner::Controls.button(),
         Visibility::Hidden,
         children![
             (Text::new("?"), font, TextColor(CREAM)),
@@ -168,21 +165,8 @@ fn build(mut commands: Commands, assets: Res<AssetServer>) {
 
 /// The button is beside the one of the settings, while the player rides. A narrow screen has the money
 /// there, so it goes below the other buttons.
-fn show_opener(
-    page: Option<Res<Page>>,
-    window: Single<&Window, With<PrimaryWindow>>,
-    opener: Single<(&mut Node, &mut Visibility), With<Opener>>,
-) {
-    let (mut node, mut visibility) = opener.into_inner();
-    let shown = if riding(page) { Visibility::Inherited } else { Visibility::Hidden };
-    visibility.set_if_neq(shown);
-    let one = THUMB + GAP;
-    let narrow = window.width() < TWO_COLUMNS;
-    let (along, down) = if narrow { (0.0, 3.0 * one) } else { (one, 0.0) };
-    let (right, top) = (px(side(window.width()) + along), px(SIDE + down));
-    if (node.right, node.top) != (right, top) {
-        (node.right, node.top) = (right, top);
-    }
+fn show_opener(page: Option<Res<Page>>, mut opener: Single<&mut Visibility, With<Opener>>) {
+    opener.set_if_neq(if riding(page) { Visibility::Inherited } else { Visibility::Hidden });
 }
 
 fn write_letters(

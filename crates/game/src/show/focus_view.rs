@@ -16,7 +16,10 @@ use crate::{
 
 // Sizes are in logical pixels.
 const FROM_THE_BOTTOM: f32 = 28.0;
-const BAR: Vec2 = Vec2::new(130.0, 8.0);
+const BAR: Vec2 = Vec2::new(62.0, 5.0);
+/// On a narrower screen, the bar of the speed takes the middle, so this one lies above it.
+const NARROW: f32 = 680.0;
+const ABOVE_THE_SPEED: f32 = 76.0;
 /// The eye is a square with two round corners, and stands on a pointed one.
 const EYE: f32 = 20.0;
 /// How wide that is.
@@ -26,6 +29,8 @@ const NARROWEST: f32 = 0.3;
 const PUPIL: f32 = 8.0;
 /// How much of the bar fills or empties in one second, so that the player sees a drink or a bite work.
 const RUNS: f32 = 0.4;
+/// He is fresh above this share, and the player sees nothing of it.
+const FRESH: f32 = 0.7;
 /// Below this the bar is red: his eyes close soon.
 const LITTLE: f32 = 0.4;
 /// From one time that his eyes close to the next, in seconds: when it starts, and at the worst.
@@ -155,20 +160,32 @@ fn build(mut commands: Commands) {
     }
 }
 
+/// Whether the player needs to see it: the bike answers late, or soon will.
+fn matters(focus: f32, reaction: Reaction) -> bool {
+    reaction != Reaction::SHARP || focus < FRESH
+}
+
 /// The drinks stand at the bottom of the screen in a bar, and the way out at the top left. So the bar
 /// of his focus moves to the top right.
-fn show(page: Option<Res<Page>>, plate: Single<(&mut Visibility, &mut Node), With<Plate>>) {
+fn show(
+    page: Option<Res<Page>>,
+    reactions: Res<Reactions>,
+    window: Option<Single<&Window>>,
+    plate: Single<(&mut Visibility, &mut Node), With<Plate>>,
+) {
     let (mut visibility, mut node) = plate.into_inner();
     let drinks = page.as_ref().is_some_and(|page| page.shows_bar());
     let (top, bottom, side) = if drinks {
         (px(SIDE), auto(), JustifyContent::End)
     } else {
-        (auto(), px(FROM_THE_BOTTOM), JustifyContent::Center)
+        let is_narrow = window.is_some_and(|window| window.width() < NARROW);
+        let bottom = if is_narrow { ABOVE_THE_SPEED } else { FROM_THE_BOTTOM };
+        (auto(), px(bottom), JustifyContent::Center)
     };
     if (node.top, node.bottom, node.justify_content) != (top, bottom, side) {
         (node.top, node.bottom, node.justify_content) = (top, bottom, side);
     }
-    let seen = drinks || riding(page);
+    let seen = drinks || (riding(page) && matters(reactions.focus(), reactions.now()));
     visibility.set_if_neq(if seen { Visibility::Inherited } else { Visibility::Hidden });
 }
 
@@ -248,6 +265,11 @@ mod tests {
             closed
         };
         (0..seconds * 60).map(&mut frame).collect()
+    }
+
+    #[test]
+    fn a_fresh_driver_sees_no_bar_and_a_tired_one_does() {
+        assert!(!matters(1.0, Reaction::SHARP) && matters(0.5, Reaction::SHARP));
     }
 
     #[test]

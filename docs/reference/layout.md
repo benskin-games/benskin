@@ -103,7 +103,7 @@ table that says which key or button does what is `crates/game/src/play/bindings.
 | Gamepad right trigger | Accelerate |
 | Gamepad left trigger | Brake. Once the bike has stopped, hold to reverse slowly |
 | Gamepad lower button, held | The turbo |
-| The button Turbo on the screen, held | The turbo, for the thumb that accelerates |
+| The flame on the screen, held | The turbo, for the thumb that accelerates |
 | Gamepad left stick, pressed | Sound the horn. Hold it for a long one |
 | Gamepad right stick | Look around |
 | Gamepad right stick, pressed | Look back behind the bike |
@@ -302,8 +302,9 @@ While the player holds it, the bike speeds up to 68 km/h, not 50. The brake is s
 | An empty one is full again after | 9 seconds |
 | It starts again from | A third of its charge, once the player has let go |
 
-The bar on the button shows what is left. It is yellow when the turbo can start, and the button has a
-yellow edge while it pushes. The turbo costs no money. A faster bike turns wider, brakes longer, hits
+One bar beside the thumb that accelerates holds the speed and the turbo. Its light line is the speed, up
+to 50 km/h, and its yellow line is what is left of the turbo. The flame is the button. It is bright when
+the turbo can start or pushes. The turbo costs no money. A faster bike turns wider, brakes longer, hits
 harder and shakes the client more. Only the player has one, and the numbers are in `crates/sim/src/turbo.rs`.
 
 ## Grass
@@ -524,7 +525,8 @@ takes his share, and the next day starts at once. The bike is not repaired.
 
 ### Focus
 
-A bar beside an eye, at the bottom of the screen, shows how attentive the driver still is:
+A bar beside an eye, at the bottom of the screen, shows how attentive the driver still is. It hides while
+the bike answers at once and more than 70% is left:
 
 | What happens | What it does to the bar |
 |---|---|
@@ -537,7 +539,7 @@ A bar beside an eye, at the bottom of the screen, shows how attentive the driver
 
 | Color of the bar | What the player notices |
 |---|---|
-| Cream | The bike answers at once |
+| Cream | The bike still answers at once |
 | Yellow | The bike answers [late](#a-slow-driver) |
 | Red | It answers later still. After 22 hours awake his eyes close for a moment, again and again |
 
@@ -853,7 +855,7 @@ past has to come back.
 
 The signs `map-*.png` in `crates/game/assets/icons` are `icons/map-*.svg` of `benskin-assets`, drawn at 96
 by 96 pixels.
-`get-off.png`, `get-on.png` and `kick.png` are the icons of the same names, at the same size.
+`get-off.png`, `get-on.png`, `kick.png` and `flame.png` are the icons of the same names, at the same size.
 `money.png` is `icons/money.svg`, drawn at 64 by 64 pixels.
 `bike-parts.png` holds eleven drawings of `icons/bike*.svg` side by side, each 128 by 128 pixels, in white
 instead of `wall_cream`, because the game gives the colour.
