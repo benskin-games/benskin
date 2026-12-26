@@ -7,7 +7,7 @@ import benskin::show::ground::{
     drinks, ground, leans, mirror_picture, mirror_sampler, rough, silt, sticks, water, waves_picture, waves_sampler,
 };
 import benskin::show::street_water::{
-    blown, glitter, mirror_fits, mirror_place, mirrors, noise, overcast, ring, sky_in, stirred, waves_reach,
+    beaten, blown, blurred, glitter, mirror_fits, mirror_place, mirrors, noise, overcast, sky_in, spatter, stirred, waves_reach,
 };
 import bevy_pbr::render::{
     forward_io::{VertexOutput, FragmentOutput},
@@ -17,7 +17,7 @@ import bevy_pbr::render::{
 };
 
 // Beyond this distance, a ring is thinner than a pixel.
-const RINGS_SEEN: f32 = 22.0;
+const RINGS_SEEN: f32 = 26.0;
 
 // No grain is steeper than this.
 const STEEPEST: f32 = 0.25;
@@ -79,6 +79,7 @@ fn fragment(in: VertexOutput, @builtin(front_facing) is_front: bool) -> Fragment
         pbr_input.material.reflectance *= 1.0 - 0.8 * dull;
     }
     var tip = vec2(0.0);
+    var white = 0.0;
     if stands > 0.0 {
         tip = noise(place * 5.0 + 0.5 * globals.time).yz * 0.012;
         var pushed = vec3(0.0);
@@ -93,11 +94,12 @@ fn fragment(in: VertexOutput, @builtin(front_facing) is_front: bool) -> Fragment
             tip += blown(place, globals.time, water.wind, water.mirrors) * near;
         }
         if near * water.rain > 0.0 {
-            tip += (ring(place, globals.time) + ring(place.yx + 17.3, globals.time * 1.13).yx)
-                * 0.3 * near * water.rain;
+            let beats = beaten(place, globals.time, near * water.rain, water.mirrors);
+            tip += beats.xy * 0.9;
+            white = beats.z * stands;
         }
         pbr_input.N = normalize(mix(pbr_input.N, vec3(-tip.x, 1.0, -tip.y), stands));
-        let brown = mix(pbr_input.material.base_color.rgb, silt, 0.6) * (0.6 + 0.6 * pushed.z);
+        let brown = mix(pbr_input.material.base_color.rgb, silt, 0.6 + 0.25 * water.rain) * (0.6 + 0.6 * pushed.z);
         pbr_input.material.base_color = vec4(
             mix(pbr_input.material.base_color.rgb, brown, stands), pbr_input.material.base_color.a,
         );
@@ -138,7 +140,9 @@ fn fragment(in: VertexOutput, @builtin(front_facing) is_front: bool) -> Fragment
         ).rgb;
         above = mix(above, picture, mirror_fits(in.world_position.y, water.level, far));
     }
-    out.color = vec4(mix(out.color.rgb, above * glitter(eye, pbr_input.N, ray), mirror), out.color.a);
+    above = blurred(above, water.rain * stands, far);
+    let shines = mix(out.color.rgb, above * glitter(eye, pbr_input.N, ray), mirror);
+    out.color = vec4(mix(shines, spatter(), 0.7 * white), out.color.a);
     out.color += vec4(streaks * max(stands, 0.4 * damp), 0.0);
     out.color = main_pass_post_lighting_processing(pbr_input, out.color);
     return out;
