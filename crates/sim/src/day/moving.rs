@@ -79,7 +79,7 @@ impl Moves {
         tariffs: &Tariffs,
     ) -> Moved {
         let time = &tariffs.time;
-        let mut seconds = careful_ride(metres) as u32 + time.load;
+        let mut seconds = Way::usual_metres(metres).seconds as u32 + time.load;
         let (mut on_the_rack, mut missing) = (luggage.pieces().to_vec(), Vec::new());
         let (mut ropes, mut untied) = (Ropes::default(), 0.0);
         let mut struggle = Struggle::default();
