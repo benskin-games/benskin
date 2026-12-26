@@ -5,6 +5,8 @@ use std::ops::RangeInclusive;
 use super::strips::Strips;
 use crate::map::{Area, Lot};
 
+mod parts;
+
 pub(crate) type Point = (f32, f32);
 
 /// The most that a bend uses of the way to the next point.

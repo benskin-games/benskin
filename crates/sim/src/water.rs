@@ -9,6 +9,7 @@ mod bridge;
 mod cells;
 pub(crate) mod course;
 mod flood;
+mod joined;
 mod murmur;
 mod quay;
 mod stream;
@@ -65,12 +66,22 @@ impl River {
     /// The same with this half width, depth and bank, and a mouth: at its end, half of it is as wide
     /// as the first number of `mouth`. It starts to widen so many metres before, as the second says.
     #[must_use]
-    pub fn with_mouth(
-        points: &[Point],
-        (half_width, depth, bank): (f32, f32, f32),
-        mouth: (f32, f32),
-    ) -> Self {
+    pub fn with_mouth(points: &[Point], is: (f32, f32, f32), mouth: (f32, f32)) -> Self {
         let line = course::with_more_points(&course::bent(points));
+        let wide = wild::widths(&line, is.0, mouth);
+        Self::on(line, wide, is)
+    }
+
+    /// The same along a line that needs no more bends, with half its width at each of these points.
+    pub(crate) fn along(
+        points: impl IntoIterator<Item = (Point, f32)>,
+        is: (f32, f32, f32),
+    ) -> Self {
+        let (line, wide) = points.into_iter().unzip();
+        Self::on(line, wide, is)
+    }
+
+    fn on(line: Vec<Point>, wide: Vec<f32>, (half_width, depth, bank): (f32, f32, f32)) -> Self {
         let (foot, foot_height) = FOOT_OF_THE_BANK;
         let is_shallow = depth <= WADED;
         let level_bed = if is_shallow { LEVEL_BED.1 } else { LEVEL_BED.0 };
@@ -79,7 +90,6 @@ impl River {
             side.insert(1, LEVEL - SHELF);
         }
         let heights = side.iter().rev().chain(&side).copied().collect();
-        let wide = wild::widths(&line, half_width, mouth);
         let aways = line.iter().zip(wide).map(|(&at, half_width)| {
             let [left, right] = [0, 1].map(|side| {
                 let edge = wild::Edge::at(side, at, (half_width, bank), is_shallow);

@@ -130,7 +130,7 @@ struct Banks {
 
 impl OfAMap for Banks {
     fn of(town: &Town, _: &Shape) -> Self {
-        let waters = &town.0.waters;
+        let waters = &town.0.shown().waters;
         let [near, far] = [false, true].map(|is_far| Some(Part { is_far }));
         let around =
             |middle: Vec2, side: f32| Area::around(middle.into(), (side / 2.0, side / 2.0));
@@ -140,7 +140,7 @@ impl OfAMap for Banks {
             all.push(Made::new(sheet::near(&these, &squares), middle, near));
             all.push(Made::new(sheet::far(waters, &these, &squares), middle, far));
         }
-        for (squares, area) in sheet::upstream(&town.0) {
+        for (squares, area) in sheet::beyond_the_ground(town.0.shown()) {
             let middle = area.middle().into();
             all.push(Made::new(sheet::near(waters, &squares), middle, near));
             all.push(Made::new(sheet::far(waters, waters, &squares), middle, far));

@@ -63,7 +63,7 @@ impl Mud<'_, '_> {
     /// Whether a river or the sea flows here, and not under a bridge.
     fn rinses(&self, at: Vec2) -> bool {
         self.town.as_ref().is_some_and(|town| {
-            let waters = &town.0.waters;
+            let waters = &town.0.shown().waters;
             waters.depth(at.x, at.y) > 0.0 && !waters.is_built_over(at.x, at.y)
         })
     }
