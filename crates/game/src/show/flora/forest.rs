@@ -12,7 +12,9 @@ use super::{
     crown::{Cloud, Crown},
     palms,
     plant::{Paint, Plant},
+    portrait::frame_of_wild,
     sheet::Cell,
+    span::Span,
 };
 
 /// How many different trees of each kind there are.
@@ -20,27 +22,39 @@ const EDITIONS: u8 = 3;
 /// How far a trunk reaches into the ground, in metres: the ground beside a path is uneven.
 const FOOT: f32 = -0.4;
 
-/// One tree of each edition, as they look from one distance.
+/// Every kind of tree in every edition.
+pub(super) fn editions() -> impl Iterator<Item = (TreeKind, u8)> {
+    TreeKind::ALL.into_iter().flat_map(|kind| (0..EDITIONS).map(move |it| (kind, it)))
+}
+
+/// One tree of an edition.
+pub(super) fn wild(kind: TreeKind, edition: u8, detail: Detail) -> Plant {
+    let mut plant = Plant::default();
+    let mut rng = Rng::with_seed(31 + u64::from(edition));
+    match kind {
+        TreeKind::Giant => giant(&mut plant, detail, &mut rng),
+        TreeKind::Tall => tall(&mut plant, detail, &mut rng),
+        TreeKind::Umbrella => umbrella(&mut plant, detail, &mut rng),
+        TreeKind::Palm => palms::palm(&mut plant, detail, &mut rng),
+    }
+    plant
+}
+
+fn edition_of(tree: &Tree) -> u8 {
+    (tree.turn * 997.0) as u8 % EDITIONS
+}
+
+/// One tree of each edition, in each step of detail that a level shows.
 pub(crate) struct Stand {
-    trees: HashMap<(TreeKind, u8), Plant>,
+    trees: HashMap<(TreeKind, u8, Detail), Plant>,
 }
 
 impl Stand {
-    pub(crate) fn grown(detail: Detail) -> Self {
-        let all =
-            TreeKind::ALL.into_iter().flat_map(|kind| (0..EDITIONS).map(move |it| (kind, it)));
-        let trees = all.map(|(kind, edition)| {
-            let mut plant = Plant::default();
-            let mut rng = Rng::with_seed(31 + u64::from(edition));
-            match kind {
-                TreeKind::Giant => giant(&mut plant, detail, &mut rng),
-                TreeKind::Tall => tall(&mut plant, detail, &mut rng),
-                TreeKind::Umbrella => umbrella(&mut plant, detail, &mut rng),
-                TreeKind::Palm => palms::palm(&mut plant, detail, &mut rng),
-            }
-            ((kind, edition), plant)
-        });
-        Self { trees: trees.collect() }
+    /// `Detail::Far` has no trees: from there, their portraits show.
+    pub(crate) fn grown(details: impl Iterator<Item = Detail>) -> Self {
+        let details = details.filter(|it| *it != Detail::Far);
+        let all = details.flat_map(|detail| editions().map(move |(kind, it)| (kind, it, detail)));
+        Self { trees: all.map(|it| (it, wild(it.0, it.1, it.2))).collect() }
     }
 }
 
@@ -49,12 +63,27 @@ impl Stand {
 pub(crate) struct Thicket(Plant);
 
 impl Thicket {
-    /// Puts a tree here.
-    pub(crate) fn tree(&mut self, tree: &Tree, foot: Vec3, stand: &Stand) {
-        let edition = (tree.turn * 997.0) as u8 % EDITIONS;
-        let Some(plant) = stand.trees.get(&(tree.kind, edition)) else { return };
-        let turn = Quat::from_rotation_y(tree.turn * TAU);
-        self.0.copy(plant, foot, turn, tree.size);
+    /// Puts a tree here, as it shows from these distances.
+    pub(crate) fn tree(
+        &mut self,
+        tree: &Tree,
+        foot: Vec3,
+        stand: &Stand,
+        (span, detail): (Span, Detail),
+    ) {
+        let kind = (tree.kind, edition_of(tree), detail);
+        let Some(plant) = stand.trees.get(&kind) else { return };
+        let first = self.0.corners();
+        self.0.copy(plant, foot, Quat::from_rotation_y(tree.turn * TAU), tree.size);
+        self.0.shows(first, span);
+    }
+
+    /// Puts the picture of a tree here.
+    pub(crate) fn portrait(&mut self, tree: &Tree, foot: Vec3, span: Span) {
+        let Some(frame) = frame_of_wild(tree.kind, edition_of(tree)) else { return };
+        let first = self.0.corners();
+        self.0.portrait(frame, foot, Quat::from_rotation_y(tree.turn * TAU), tree.size);
+        self.0.shows(first, span);
     }
 
     /// High grass where light falls on the ground, and broad leaves where it does not.
@@ -62,13 +91,15 @@ impl Thicket {
         &mut self,
         foot: Vec3,
         (thick, light): (f32, f32),
-        detail: Detail,
+        (span, detail): (Span, Detail),
         rng: &mut Rng,
     ) {
+        let start = self.0.corners();
         let is_far = detail == Detail::Far;
         // From far, one picture stands for several.
         let (wider, pictures): (f32, u8) = match detail {
-            Detail::Best | Detail::Good => (1.0, 2),
+            Detail::Best => (1.0, 3),
+            Detail::Good => (1.0, 2),
             Detail::Some => (1.7, 2),
             Detail::Far => (2.3, 1),
         };
@@ -88,7 +119,7 @@ impl Thicket {
             };
             (cell, high, Vec3::new(0.72, 0.8, 0.66))
         };
-        let high = high * if is_far { 1.35 } else { 1.0 };
+        let high = high * if is_far { 1.15 } else { 1.0 };
         let paint = Paint { cell, color: color * (0.8 + 0.35 * rng.f32()) };
         let is_grass = matches!(cell, Cell::Ears | Cell::Grass);
         let (first, around) = (rng.f32() * TAU, f32::from(pictures));
@@ -100,10 +131,12 @@ impl Thicket {
             let low = foot - Vec3::Y * 0.05;
             self.0.broad_twig((low, tip), aside * wider, [Vec3::Y; 2], paint, [0.45, 1.05], rng);
         }
+        self.0.shows(start, span);
     }
 
     /// A young tree, higher than a rider. Many of them close the view into the deep forest.
-    pub(crate) fn sapling(&mut self, foot: Vec3, detail: Detail, rng: &mut Rng) {
+    pub(crate) fn sapling(&mut self, foot: Vec3, (span, detail): (Span, Detail), rng: &mut Rng) {
+        let start = self.0.corners();
         let high = 2.6 + 2.8 * rng.f32();
         let cell = [Cell::Small, Cell::Long, Cell::Small, Cell::Hand][rng.usize(0..4)];
         let color = Vec3::new(0.62, 0.74, 0.56) * (0.75 + 0.35 * rng.f32());
@@ -118,6 +151,7 @@ impl Thicket {
             let paint = Paint { cell, color };
             self.0.broad_twig(ends, aside * wide, [Vec3::Y; 2], paint, [0.35, 1.0], rng);
         }
+        self.0.shows(start, span);
     }
 
     pub(crate) fn mesh(self) -> Option<Mesh> {

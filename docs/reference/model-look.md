@@ -118,7 +118,7 @@ gains no branch and keeps its outline when the player comes near.
 | `Best` | Up close, from the Strong level up |
 | `Good` | Up close, on the Medium level |
 | `Some` | From some way off, and up close on the light levels |
-| `Far` | From far, only for tea, coffee, maize and a plant along a wall |
+| `Far` | From far, only for tea and for a plant along a wall. They cannot turn to the camera |
 
 From far, any other plant is a picture of its own `Some` step: a portrait. Another thread paints the
 portraits at the start, from the same branches and leaves. A portrait shows the side that the camera sees,
