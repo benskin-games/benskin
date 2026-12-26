@@ -3,7 +3,7 @@
 //! when the driver finds a shortcut.
 
 use benskin_sim::{
-    known::{Known, Road},
+    known::{Known, Road, Seen},
     map::{Area, BuildingKind, Life, Lot, Map, ObjectKind, Street},
 };
 use bevy::{
@@ -65,6 +65,10 @@ pub(super) struct Paper {
     #[texture(3)]
     #[sampler(4)]
     pub(super) ridden: Handle<Image>,
+    /// What the driver uncovered. Only the large map hides the rest.
+    #[texture(5)]
+    #[sampler(6)]
+    pub(super) seen: Handle<Image>,
 }
 
 /// Which part of the drawing shows. `paper.wesl` says what each number is.
@@ -203,10 +207,15 @@ fn joined(street: &Street, half: f32) -> Lot {
 
 /// Draws the map for a driver who knows these roads.
 pub(super) fn draw(map: &Map, known: &Known) -> Image {
+    draw_at(FINE, map, known)
+}
+
+/// The same, with this many pixels for each metre.
+pub(super) fn draw_at(fine: f32, map: &Map, known: &Known) -> Image {
     // The last number says where the roads are.
     let off_road = |[red, green, blue]: Paint| [red, green, blue, 0];
     let on_road = |[red, green, blue]: Paint| [red, green, blue, u8::MAX];
-    let mut sheet = Sheet::new(&area(map), FINE, off_road(BUSH));
+    let mut sheet = Sheet::new(&area(map), fine, off_road(BUSH));
     for ground in &map.ground {
         sheet.fill(ground, off_road(GROUND));
     }
@@ -229,7 +238,7 @@ pub(super) fn draw(map: &Map, known: &Known) -> Image {
             Goods | Terrace | Display => sheet.fill_lot(&building.area, off_road(GOODS)),
             _ => {
                 sheet.fill_lot(&building.area, off_road(HOUSE_EDGE));
-                sheet.fill_lot(&building.area.grown(-1.0 / FINE), off_road(HOUSE));
+                sheet.fill_lot(&building.area.grown(-1.0 / fine), off_road(HOUSE));
             }
         }
     }
@@ -269,6 +278,13 @@ pub(super) fn ridden(map: &Map, known: &Known) -> Image {
         sheet.fill(&Area::around(point, (COLOURS, COLOURS)), [u8::MAX]);
     }
     image(sheet, TextureFormat::R8Unorm)
+}
+
+/// What the driver uncovered.
+pub(super) fn uncovered(seen: &Seen) -> Image {
+    let (cells, width) = seen.cells();
+    let pixels = cells.iter().map(|cell| [*cell]).collect();
+    image(Sheet { pixels, width, low: (0.0, 0.0), fine: 1.0 }, TextureFormat::R8Unorm)
 }
 
 fn image<const N: usize>(sheet: Sheet<N>, format: TextureFormat) -> Image {
