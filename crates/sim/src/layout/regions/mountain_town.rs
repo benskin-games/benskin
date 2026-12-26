@@ -186,6 +186,23 @@ mod tests {
     }
 
     #[test]
+    fn nobody_builds_before_the_doors_of_the_churches() {
+        let buildings = Map::of(Region::MountainTown, 21).buildings();
+        let is_a_church =
+            |it: &&Standing| matches!(it.kind, BuildingKind::Cathedral | BuildingKind::RoundChurch);
+        for church in STANDING.iter().filter(is_a_church) {
+            let (_, depth, _) = church.kind.size();
+            for step in 2..=14_u8 {
+                let ahead = depth / 2.0 + f32::from(step);
+                let x = church.at.0 + church.towards.0 * ahead;
+                let z = church.at.1 + church.towards.1 * ahead;
+                let near = buildings.iter().find(|it| it.area.distance(x, z) < 2.0);
+                assert!(near.is_none_or(|it| it.kind == church.kind), "{near:?}");
+            }
+        }
+    }
+
+    #[test]
     fn a_ride_through_the_town_takes_more_than_a_minute() {
         // A careful driver rides about 10 metres each second.
         let map = Map::of(Region::MountainTown, 21);

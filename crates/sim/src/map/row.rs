@@ -6,6 +6,7 @@ use super::{
     AROUND_A_STOP, Area, Building, BuildingKind, Life, Lot, Map, PASSAGE, Street,
     beside::{GOODS, NEAR_A_STREET},
     building::GOODS_SIZE,
+    landmark,
 };
 
 /// Where nothing fits, the next lot along a street is tried this much further.
@@ -126,6 +127,8 @@ impl Map {
             self.streets.iter().all(|street| !street.area(street.setback() - 0.1).overlaps(area));
         let leaves_the_stops =
             self.counters().all(|stop| !area.overlaps(Area::around(stop, AROUND_A_STOP)));
-        on_the_ground && off_the_streets && leaves_the_stops
+        let leaves_the_churches =
+            || landmark::forecourts(self.region).all(|place| !place.overlaps(*area));
+        on_the_ground && off_the_streets && leaves_the_stops && leaves_the_churches()
     }
 }

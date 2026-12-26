@@ -30,7 +30,7 @@ mod surface;
 mod ways;
 
 pub use area::{Area, Lot};
-pub use building::{Building, BuildingKind};
+pub use building::{Building, BuildingKind, CHAIR};
 pub use bump::{BumpKind, Pit, SpeedBump};
 pub use hill::Hill;
 pub use lamp::{LAMP_SPACING, StreetLamp};
@@ -298,17 +298,19 @@ impl Map {
         self.zones.iter().any(|zone| zone.area.contains(x, z))
     }
 
-    /// Whether the whole lot is on the ground. It may lie on several areas that touch each other.
+    /// Whether the whole lot is on the ground. It may lie on several areas that touch each other, but
+    /// in the large town: there all houses stay where they are until its streets are drawn again.
     fn holds(&self, lot: &Lot) -> bool {
         let corners = lot.corners();
         self.ground.iter().any(|area| corners.iter().all(|&(x, z)| area.contains(x, z)))
-            || corners.iter().zip(corners.iter().cycle().skip(1)).all(|(from, to)| {
-                let (x, z) = (to.0 - from.0, to.1 - from.1);
-                let steps = (x.hypot(z) / BORDER_STEP).ceil().max(1.0);
-                (0..steps as u16)
-                    .map(|step| f32::from(step) / steps)
-                    .all(|share| self.has_ground(from.0 + x * share, from.1 + z * share))
-            })
+            || self.region != Region::LargeTown
+                && corners.iter().zip(corners.iter().cycle().skip(1)).all(|(from, to)| {
+                    let (x, z) = (to.0 - from.0, to.1 - from.1);
+                    let steps = (x.hypot(z) / BORDER_STEP).ceil().max(1.0);
+                    (0..steps as u16)
+                        .map(|step| f32::from(step) / steps)
+                        .all(|share| self.has_ground(from.0 + x * share, from.1 + z * share))
+                })
     }
 
     /// The border of the ground, as straight lines from one corner to the next.

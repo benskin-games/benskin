@@ -33,6 +33,7 @@ pub(crate) use play::floor;
 pub use play::climbing;
 pub use play::games;
 pub use play::seeds;
+pub use play::soiled;
 
 // The modules that moved keep their names here.
 pub use play::bystanders;
@@ -48,6 +49,7 @@ pub(crate) use play::{footing, standing, work};
 pub(crate) use show::bike_in_water;
 pub use show::floored_view;
 pub use show::kick_view;
+pub use show::sitting;
 pub use show::{
     air_wave, bike_joined, bike_view, bumps_view, cables, camera, cars_view, chase_view, coats,
     counter_page, crossing_view, cut, dashboard, driver_view, finish, first_start, foot_down,
@@ -59,7 +61,7 @@ pub use show::{
     view, walking, watering_view, weeds, yards_view,
 };
 pub(crate) use show::{
-    banks_view, bounce, dome, flora, glow, ground_look, ground_photos, horizon, mirror,
+    banks_view, bounce, dome, figure, flora, glow, ground_look, ground_photos, horizon, mirror,
     mirror_copies, open_water, patch, photos, round, shade, shore, smooth, soil_look, soup, tumble,
     ui, vehicle_look, wall_photos, water, waves, wet,
 };
@@ -79,6 +81,7 @@ pub use show::turbo_button;
 
 pub use play::townsfolk;
 pub(crate) use show::bones;
+pub use show::mud_view;
 pub use show::{neighbours, townsfolk_view};
 
 /// What gives the world its solid things at the start, in this order. The physics adds up its forces
@@ -133,6 +136,7 @@ impl Plugin for SimulationPlugin {
             turbo::TurboPlugin,
             play::groves::GrovesPlugin,
             (kick::KickPlugin, climbing::ClimbingPlugin),
+            soiled::SoiledPlugin,
         ));
         play::one_thread::run_fixed_step_on_one_thread(app);
     }
@@ -144,7 +148,7 @@ pub fn add_game_plugins(app: &mut App, store: impl ports::TextStore) {
         SimulationPlugin,
         view::ViewPlugin,
         (bike_view::BikeViewPlugin, kit_view::KitViewPlugin, bike_mirrors::BikeMirrorsPlugin),
-        (bike_motion::BikeMotionPlugin, bike_joined::BikeJoinedPlugin),
+        (bike_motion::BikeMotionPlugin, bike_joined::BikeJoinedPlugin, mud_view::MudViewPlugin),
         (breakage::BreakageViewPlugin, wares::WaresViewPlugin),
         props::PropsViewPlugin,
         hud::HudPlugin,
