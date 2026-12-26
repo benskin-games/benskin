@@ -1,5 +1,5 @@
 //! Shows the pylons of the high voltage. They are large and few, and stand far from each other, so
-//! each one shows from the other end of the town.
+//! each one shows from the other end of the town. A light level cannot pay for that.
 
 use bevy::{
     asset::RenderAssetUsages,
@@ -24,6 +24,8 @@ use crate::{
 const MODELS: [&str; 3] = ["prop-pylon", "prop-pylon-simple", "prop-pylon-far"];
 /// From here nobody sees one, in metres.
 const OUT_OF_SIGHT: f32 = 2_000.0;
+/// The same on a light level: a pylon this far away is a few thin lines behind the houses.
+const OUT_OF_SIGHT_ON_A_LIGHT_LEVEL: f32 = 700.0;
 
 /// Up to where the first two models show, in metres. A light level never loads the first one.
 fn reach(level: Level) -> [f32; 2] {
@@ -120,7 +122,8 @@ fn load(
 /// From where to where each model shows. Nothing for one that this level leaves out.
 fn ranges(level: Level) -> [Option<(f32, f32)>; 3] {
     let [whole, simple] = reach(level);
-    [(whole > 0.0).then_some((0.0, whole)), Some((whole, simple)), Some((simple, OUT_OF_SIGHT))]
+    let end = if level.is_light() { OUT_OF_SIGHT_ON_A_LIGHT_LEVEL } else { OUT_OF_SIGHT };
+    [(whole > 0.0).then_some((0.0, whole)), Some((whole, simple)), Some((simple, end))]
 }
 
 fn dress(
@@ -168,6 +171,14 @@ mod tests {
     fn a_light_level_never_loads_the_whole_model() {
         for level in [Level::Least, Level::Light, Level::Medium, Level::Strong, Level::Full] {
             assert_eq!(ranges(level)[0].is_none(), level.is_light());
+        }
+    }
+
+    #[test]
+    fn only_a_light_level_leaves_the_far_pylons_out() {
+        for level in [Level::Least, Level::Light, Level::Medium, Level::Strong, Level::Full] {
+            let shows_at_a_kilometre = ranges(level)[2].is_some_and(|(_, to)| to > 1_000.0);
+            assert_eq!(shows_at_a_kilometre, !level.is_light());
         }
     }
 }

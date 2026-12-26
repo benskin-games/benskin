@@ -63,7 +63,7 @@ fn a_cat_lives_where_people_eat() {
 #[test]
 fn nobody_walks_on_a_road_or_through_a_wall() {
     let (map, homes) = town();
-    let walls: Vec<Lot> = walls(&map);
+    let walls = walls(&map);
     for (seed, home) in (0..).zip(homes).filter(|(_, home)| !home.kind.is_for_sale()) {
         let mut animal = Animal::new(home, seed);
         for _ in 0..4_000 {

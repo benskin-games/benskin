@@ -56,7 +56,8 @@ struct Village {
 const VILLAGES: [Village; 3] = [
     Village {
         area: Area { low: (-590.0, 640.0), high: (-350.0, 900.0) },
-        soil: Soil::Volcanic,
+        // As in the town: one map knows four kinds of earth, with those behind its gates.
+        soil: Soil::RedClay,
         street: (2, 3),
         lanes: &[
             &[(-500.0, 766.7), (-485.0, 710.0), (-430.0, 675.0)],

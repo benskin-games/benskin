@@ -50,8 +50,11 @@ impl Plugin for StraysPlugin {
         app.add_systems(
             Update,
             (
-                // They leave with their map, and the next one has its own.
-                look_for_homes.run_if(resource_changed::<Town>),
+                // They leave with their map, and the next one has its own. A new level brings them
+                // all by itself.
+                look_for_homes
+                    .run_if(resource_changed::<Town>)
+                    .run_if(not(resource_exists_and_changed::<QualityChoice>)),
                 follow_the_tier.run_if(resource_exists_and_changed::<QualityChoice>),
                 move_in,
             )

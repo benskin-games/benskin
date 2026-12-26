@@ -60,6 +60,7 @@ impl Home {
 #[must_use]
 pub fn homes(map: &Map, seed: u64, others: impl IntoIterator<Item = Area>) -> Vec<Home> {
     let mut taken = taken(map);
+    taken.extend(map.quiet_ground());
     taken.extend(others.into_iter().map(Lot::from));
     taken.extend(clutter(map).into_iter().map(|it| it.area));
     let (verge, buildings) = (Verge::of(map), map.buildings());

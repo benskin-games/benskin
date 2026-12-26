@@ -102,8 +102,9 @@ pub(crate) struct Covers {
 
 impl OfAMap for Covers {
     fn of(town: &Town, shape: &Shape) -> Self {
-        let (cover, from, size) = cover(&shape.0, &town.0, &grove::Groves::of(&town.0));
-        Self { cover, soils: soil_look::spread(&town.0.soils(), from, size), from, size }
+        let (cover, from, size) =
+            cover(&shape.0, town.0.shown(), &grove::Groves::of(town.0.shown()));
+        Self { cover, soils: soil_look::spread(&town.0.shown().soils(), from, size), from, size }
     }
 }
 
@@ -120,7 +121,7 @@ pub(crate) fn cover_the_ground(
     let Covers { cover, soils, from, size } = map.part();
     let water = &mut ground.extension;
     (water.land.from, water.land.size) = (from, size);
-    water.land.soils = soil_look::looks(&map.town.0.soils());
+    water.land.soils = soil_look::looks(&map.town.0.shown().soils());
     water.soils = Some(images.add(soils));
     water.cover = Some(images.add(cover));
     // It is the same on every map.
