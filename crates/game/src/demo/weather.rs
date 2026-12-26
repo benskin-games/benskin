@@ -31,7 +31,7 @@ pub(super) const UNITS: &[Unit] = &[
         // Beside the lane of the car, which comes from behind.
         scene.start = Start { at: Vec2::new(-1.5, Start::PUDDLE.at.y), ..Start::PUDDLE };
         let comes = |mut commands: Commands, town: Res<Town>, car: Query<Entity, With<Car>>| {
-            let lane = lanes(&town.0).into_iter().find(|it| !it.is_across && it.towards < 0.0);
+            let lane = lanes(&town.0).into_iter().find(|it| it.towards < 0.0);
             if let Some((car, lane)) = car.iter().next().zip(lane) {
                 commands.entity(car).queue(move |mut car: EntityWorldMut| {
                     put(&mut car, lane, CAR);

@@ -17,7 +17,7 @@ const FROM_THE_ROAD: f32 = 14.0;
 /// How many pieces of the wall in the east are north of the part that fell. Nobody put it up again.
 const BEFORE_THE_HOLE: u8 = 4;
 /// How far the way behind the hole goes, up to the lane.
-const BEHIND: f32 = 72.0;
+const BEHIND: f32 = 36.0;
 /// Half the pitch, and its middle, from the north-west corner of the wall.
 const PITCH: (f32, f32) = (42.0, 26.0);
 const PITCH_AT: (f32, f32) = (58.0, 46.0);

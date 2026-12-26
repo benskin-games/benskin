@@ -141,7 +141,7 @@ fn come(mut commands: Commands, mut comes: ResMut<Comes>) {
 fn ride_into_cars(frames: u32) {
     let mut app = town(frames);
     app.init_resource::<Comes>().add_systems(FixedFirst, come);
-    let lane = lanes(&app.world().resource::<Town>().0)[0];
+    let lane = lanes(&app.world().resource::<Town>().0)[0].clone();
     let along = -60.0 * lane.towards;
     let (x, z) = lane.at(along);
     let world = app.world_mut();
@@ -152,7 +152,7 @@ fn ride_into_cars(frames: u32) {
     for (car, side) in cars.into_iter().flat_map(|car| SIDES.map(|side| (car, side))) {
         for speed in SPEEDS {
             put_the_bike(&mut app, Vec3::new(x + 15.0, 0.0, z), Vec3::NEG_Z, 0.0);
-            app.insert_resource(Comes(Some((car.0, lane, along))));
+            app.insert_resource(Comes(Some((car.0, lane.clone(), along))));
             run(&mut app, frames, 0.1);
             clear_around(&mut app, car.0);
             let out = ride_into(&mut app, frames, car, side, speed);
