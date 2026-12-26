@@ -168,8 +168,10 @@ the friend: he meets it again.
 [A kick](#a-kick) ends the attack of each of them.
 
 A cross dog or goat first looks at the bike, and runs once it has passed. A bite makes the bike wobble and
-slow down a little, and the animal takes a scrap of trousers home. It costs no money and breaks nothing,
-and the client does not mind. A cross dog or goat stares at someone on foot for 1.2 seconds, then bites once.
+slow down a little, and the animal takes a scrap of trousers home. It breaks nothing, but every client on the
+bike gets angry at once: they shout, show it above their heads and give no tip. A client who was already angry
+gets off without paying. A chase without a bite costs nothing. A cross dog or goat stares at someone on foot for
+1.2 seconds, then bites once.
 It goes no farther than 8 m from its home for that. A cross hen goes for whoever comes too close, and
 sometimes for someone who only stands near. Then people run across the road. No animal touches the driver
 while he pays or mends.
@@ -450,6 +452,10 @@ sits on the bike and no chase goes on. The page says how likely a theft is befor
 
 A padlock divides the risk by four. There is one chance for the whole night. If the bike is gone in the
 morning, the owner lends an old one, as after [a theft by day](#a-parked-bike-can-be-stolen).
+
+A broken bike stays broken overnight. On this page, the driver can pay to repair it, with the cash first
+and then the phone. Nobody repairs on credit: the money pays as many parts as it can. In the morning, the
+page lists every cost of the night, their sum, and what the driver has or owes.
 
 The rule is in `crates/sim/src/night.rs`. `play/theft/night.rs` applies it, and
 `show/settings_page/night.rs` shows the page. The price of the guard is in `data/tariffs.toml`.
@@ -879,6 +885,7 @@ follow each other. A line that waits for a local confirmation (`unsure`) is neve
 |---|---|
 | A client | As they get on, and when they are there and pay |
 | A client, after a silence | After a bump, stuck behind someone, in the rain, or on a calm street |
+| A client | When an animal bites the driver |
 | A client who will flee | With the clue, as they jump off, during the chase and when caught |
 | A stranger | As they show a clue, and when the way changes: see [strangers](#strangers) |
 | An officer | 40 m before the check, then about what the driver did |
