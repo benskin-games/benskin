@@ -40,6 +40,10 @@ pub(crate) struct Flows {
 }
 
 impl MaterialExtension for Flows {
+    fn vertex_shader() -> ShaderRef {
+        Self::fragment_shader()
+    }
+
     fn fragment_shader() -> ShaderRef {
         embedded(embedded_path!("open_water.wesl"))
     }

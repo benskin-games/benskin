@@ -1,5 +1,5 @@
-// The water of a river that turns: behind the posts of a bridge, and where a brook joins a larger
-// river. `eddies.rs` says where.
+// The water of a river that turns: behind the posts of a bridge, where a brook joins a larger
+// river, and where a river flows into the sea. `eddies.rs` says where.
 
 import benskin::show::street_water::noise;
 
@@ -10,6 +10,11 @@ struct Eddies {
     meeting: vec4<f32>,
     // Each post, and half its width.
     posts: array<vec4<f32>, 16>,
+    // How high the rivers have risen, in metres, how many seconds of flow the flood has added, how much
+    // faster than usual they are now, and how full they are, from 0 to 1.
+    flood: vec4<f32>,
+    // Where a river flows into the sea, and half its width there: 0 for none.
+    mouths: array<vec4<f32>, 2>,
 };
 
 // The water is dented up to so many metres behind a post in a calm river, and in a wild one.
@@ -80,4 +85,35 @@ fn joins(eddies: Eddies, place: vec2<f32>, at: vec4<f32>, pace: f32, seconds: f3
     let lace = noise(floats * vec2(2.3, 6.0)).x * 0.6 + noise(floats * vec2(8.0, 15.0)).x * 0.4;
     let foam = exp(-off * off * 7.0) * smoothstep(0.4, 0.66, lace) * fades;
     return vec2(smoothstep(-0.3, 0.9, off) * fades, foam);
+}
+
+// The brown water of a river goes far out into the green sea, and one sees a sharp line between the
+// two. How much of the water is the river's, then the foam on that line.
+fn fans_out(eddies: Eddies, place: vec2<f32>, seconds: f32) -> vec2<f32> {
+    var fan = vec2(0.0);
+    for (var at = 0; at < 2; at += 1) {
+        let mouth = eddies.mouths[at];
+        if mouth.z <= 0.0 {
+            continue;
+        }
+        let gap = place - mouth.xy;
+        // It reaches further out for a wide river. The sea pushes it along the coast.
+        let far = 26.0 + 3.6 * mouth.z;
+        let wide = mouth.z + 0.95 * far;
+        let across = (gap.x - 0.35 * max(gap.y, 0.0)) / wide;
+        let away = length(vec2(across, max(gap.y, 0.0) / far));
+        if away > 1.6 || gap.y < -40.0 {
+            continue;
+        }
+        // The line bulges, and slowly moves.
+        let moves = vec2(seconds * 0.05, -seconds * 0.11);
+        let bulges = (noise((place + moves) * 0.045).x - 0.5) * 0.5 + (noise((place + moves) * 0.16 + 9.0).x - 0.5) * 0.2
+            + (noise((place + moves) * 0.6).x - 0.5) * 0.06;
+        let off = (away + bulges - 1.0) * far;
+        let brown = (1.0 - smoothstep(-0.8, 0.8, off)) * mix(1.0, 0.6, smoothstep(0.1, 1.0, away));
+        let lace = noise(place * vec2(1.7, 2.6) + moves * 6.0).x * 0.6 + noise(place * 6.3 + moves * 9.0).x * 0.4;
+        let foam = exp(-off * off * 0.9) * smoothstep(0.42, 0.64, lace) * smoothstep(-4.0, 10.0, gap.y);
+        fan = max(fan, vec2(brown, foam));
+    }
+    return fan;
 }

@@ -9,11 +9,13 @@ use benskin::{
     deep_water::Sinks,
     ground::Shape,
     street,
+    weather::Day,
 };
 use benskin_sim::{
     grove::{Groves, Plant},
     map::Area,
     water::{Bridge, BridgeKind, LEVEL, Waters},
+    weather::Sky,
 };
 use bevy::{prelude::*, time::TimeUpdateStrategy};
 
@@ -129,4 +131,17 @@ fn a_bike_rides_slowly_through_the_brook() {
     assert!(!places.iter().any(|it| it.2), "the brook is no deep water");
     let far = places.iter().map(|it| (it.0.xz() - at).dot(across)).fold(f32::MIN, f32::max);
     assert!(far > 5.0, "the bike only comes {far} m past the middle");
+}
+
+#[test]
+fn after_a_torrential_rain_the_brook_takes_the_bike() {
+    let waters = waters();
+    let brook = waters.rivers.iter().position(benskin_sim::water::River::is_shallow).unwrap();
+    let (at, across) = a_place_on(&waters, brook);
+    let mut app = riding(at - across * 8.0, across);
+    app.insert_resource(Day::under(Sky::just_after_rain(1.0)));
+    let places = ride(&mut app, 500);
+    let sinks = places.iter().position(|it| it.2).expect("the brook does not take the bike");
+    let back = places[sinks..].iter().find(|it| !it.2).expect("it never comes back").0;
+    assert!((back.xz() - at).dot(across) < 0.0, "it comes back on the other bank");
 }
