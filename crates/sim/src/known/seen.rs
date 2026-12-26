@@ -12,7 +12,7 @@ use crate::{
 const FROM_THE_ROAD: f32 = 110.0;
 /// He learns this much around a place that he visited, in metres.
 const AROUND_A_PLACE: f32 = 250.0;
-/// Where he only knows that the river goes on, its banks show for this far, in metres.
+/// Where he only knows that the river goes on, this much land shows beside the water, in metres.
 const FROM_THE_RIVER: f32 = 40.0;
 /// The edge of what he saw fades over this many metres.
 const FADES: f32 = 40.0;
@@ -44,7 +44,7 @@ impl Seen {
     #[must_use]
     pub fn banks(area: Area, river: &[Reach]) -> Self {
         let mut seen = Self::nothing(area);
-        river.iter().for_each(|reach| seen.uncover(reach.at, FROM_THE_RIVER));
+        river.iter().for_each(|reach| seen.uncover(reach.at, reach.half_width + FROM_THE_RIVER));
         seen
     }
 
@@ -156,6 +156,8 @@ mod tests {
         let river = [100.0, 200.0].map(|x| Reach { at: (x, 200.0), half_width: 5.0 });
         let seen = Seen::banks(area, &river);
         assert!(seen.shows(100.0, 200.0) && seen.shows(200.0, 225.0));
+        let lake = [Reach { at: (200.0, 200.0), half_width: 70.0 }];
+        assert!(Seen::banks(area, &lake).shows(200.0, 290.0), "the shore of a lake");
         assert!(!seen.shows(100.0, 290.0) && !seen.shows(300.0, 200.0));
     }
 
