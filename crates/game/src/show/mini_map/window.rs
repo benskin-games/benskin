@@ -1,6 +1,6 @@
 //! The plates that hold the small map and the large one.
 
-use benskin_sim::pair::SEATS;
+use benskin_sim::{known::Known, pair::SEATS};
 use bevy::{
     asset::RenderAssetUsages,
     prelude::*,
@@ -18,10 +18,11 @@ use super::{
 };
 use crate::{
     dashboard::{Dashboard, MapPlace, Size},
-    ground::Town,
+    ground::{Shape, Town},
     hud::{Learned, thumbs_need_the_corners},
     look::Device,
     settings_page::{Page, Press, TEXT_FONT, TITLE_FONT, button_node, side},
+    travel::{OfAMap, ThisMap},
     ui::{BODY, PLATE, SMALL},
     view::{BIKE_RED, CHARCOAL, CREAM, RIPE_PLANTAIN},
 };
@@ -42,6 +43,8 @@ pub(super) const NAME: Vec2 = Vec2::new(260.0, 28.0);
 const BLUE: Color = Color::srgb_u8(0x5b, 0x8f, 0xd6);
 /// The driver keeps this many visited places on the screen at most.
 pub(super) const MOST_VISITED: usize = 48;
+/// Every graphics chip takes a picture with sides of this many pixels.
+const ON_EACH_CHIP: u32 = 2_048;
 /// The large town has fewer houses that rent rooms for a night.
 const MOST_ROOMS: usize = 32;
 
@@ -73,22 +76,46 @@ fn bush() -> Image {
     Image::new_fill(default(), TextureDimension::D2, &[red, green, blue, 0], format, usage)
 }
 
+/// The drawing of a map without what the driver found there, which shows until the one with that is done,
+/// and the signs on it.
+pub(super) struct Drawn {
+    sheet: Image,
+    trades: Vec<Sign>,
+    washers: Vec<Sign>,
+}
+
+impl Drawn {
+    fn signs(town: &Town, sheet: Image) -> Self {
+        let washers = signs::washers(&town.0).into_iter().map(|at| Sign::Washer(at.into()));
+        Self { sheet, trades: signs::trades(&town.0), washers: washers.collect() }
+    }
+}
+
+impl OfAMap for Drawn {
+    fn of(town: &Town, _: &Shape) -> Self {
+        let fine = paper::fine_within(ON_EACH_CHIP, &town.0);
+        Self::signs(town, paper::draw_at(fine, &town.0, &Known::default()))
+    }
+}
+
 /// Builds the drawing of this map, in place of the one of the last map.
 pub(super) fn build(
     mut commands: Commands,
     assets: Res<AssetServer>,
     last: Query<Entity, With<Plate>>,
-    (town, found): (Res<Town>, Res<Found>),
+    (town, found, map): (Res<Town>, Res<Found>, ThisMap),
     mut papers: ResMut<Assets<Paper>>,
     mut images: ResMut<Assets<Image>>,
 ) {
     last.iter().for_each(|plate| commands.entity(plate).despawn());
     let area = paper::area(&town.0);
     let look = Look { low: area.low.into(), size: area.size().into(), ..default() };
+    // Without a drawing that is ready, there is nothing but bush until it is done.
+    let ready = map.ready_part::<Drawn>();
+    let Drawn { sheet, trades, washers } = ready.unwrap_or_else(|| Drawn::signs(&town, bush()));
     let paper = papers.add(Paper {
         look,
-        // Until the drawing is done, there is nothing but bush.
-        sheet: images.add(bush()),
+        sheet: images.add(sheet),
         ridden: images.add(paper::ridden(&town.0, &found.0)),
         // Nothing, until the large map opens.
         seen: images.add(bush()),
@@ -110,11 +137,10 @@ pub(super) fn build(
             usual::build_line(plate);
             let names = Names(vec![None; town.0.streets.len()]);
             plate.spawn((names, nearby::layer()));
-            let trades = signs::trades(&town.0).into_iter().map(|sign| (sign, None));
+            let trades = trades.into_iter().map(|sign| (sign, None));
             plate.spawn((Trades(trades.collect()), nearby::layer()));
-            let signs = signs::washers(&town.0)
+            let signs = washers
                 .into_iter()
-                .map(|at| Sign::Washer(at.into()))
                 .chain((0..MOST_VISITED).map(Sign::Visited))
                 .chain((0..MOST_ROOMS).map(Sign::Room))
                 .chain([Sign::Counter, Sign::Home, Sign::RepairShop, Sign::Asked])

@@ -3,6 +3,7 @@
 // the standard material. `water.wesl` draws the puddles.
 
 import benskin::show::beams::{Beams, gleaming, streak, thrown};
+import benskin::show::country::in_the_country;
 import benskin::show::ground::{
     drinks, ground, leans, mirror_picture, mirror_sampler, rough, silt, sticks, water, waves_picture, waves_sampler,
 };
@@ -41,9 +42,10 @@ fn tipped(normal: vec3<f32>, place: vec3<f32>, height: f32) -> vec3<f32> {
 @fragment
 fn fragment(in: VertexOutput, @builtin(front_facing) is_front: bool) -> FragmentOutput {
     var pbr_input = pbr_input_from_standard_material(in, is_front);
-    let place = in.world_position.xz;
+    let on_the_map = in.world_position.xz;
+    let place = in_the_country(on_the_map);
     // A step of `place` between two pixels decides how fine the grain is, so this is no branch.
-    let earth = ground(place, in.uv.x, in.uv.y);
+    let earth = ground(on_the_map, place, in.uv.x, in.uv.y);
     pbr_input.N = tipped(pbr_input.N, in.world_position.xyz, earth.a);
     pbr_input.N = normalize(pbr_input.N + vec3(leans.x, 0.0, leans.y));
     pbr_input.material.perceptual_roughness *= rough;
@@ -81,7 +83,7 @@ fn fragment(in: VertexOutput, @builtin(front_facing) is_front: bool) -> Fragment
         pbr_input.material.reflectance *= 1.0 - 0.8 * dull;
     }
     let lies = normalize(in.world_normal);
-    let stream = runoff(place, lies, globals.time, far);
+    let stream = runoff(on_the_map, lies, globals.time, far);
     stands = max(stands, stream.covers);
     damp = max(damp, stream.covers);
     var tip = vec2(0.0);
@@ -90,8 +92,8 @@ fn fragment(in: VertexOutput, @builtin(front_facing) is_front: bool) -> Fragment
         tip = noise(place * 5.0 + 0.5 * globals.time).yz * 0.012;
         var pushed = vec3(0.0);
         if water.span > 0.0 {
-            let pixel = textureSampleLevel(waves_picture, waves_sampler, place / water.span, 0.0);
-            pushed = stirred(pixel) * waves_reach(place, water.span);
+            let pixel = textureSampleLevel(waves_picture, waves_sampler, on_the_map / water.span, 0.0);
+            pushed = stirred(pixel) * waves_reach(on_the_map, water.span);
         }
         tip = tip * (1.0 - stream.covers) + stream.tip * stream.covers + pushed.xy;
         let near = 1.0 - smoothstep(0.4, 1.0, far / RINGS_SEEN);

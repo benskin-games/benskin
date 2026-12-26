@@ -209,7 +209,7 @@ pub(super) fn roll(
     if seconds == 0.0 {
         return;
     }
-    let soils = street.town.0.soils();
+    let soils = street.town.0.shown().soils();
     let mut room = puffs.most / PUFFS_FOR_ONE;
     let mut roll = |coat: &mut Coat, wheel: Vec3, ridden: Vec3, tyre: Tyre| {
         let away = wheel.distance(camera.translation);
