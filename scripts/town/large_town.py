@@ -103,7 +103,8 @@ def draw_big(d,T,rect,oval,rnd):
     rect(B['eglise'][0],12,28,.1,(190,170,150))
 
 # for export.py: who lives along the small streets of each quarter, and along its large roads (the names of `Life` in the game)
-LIFE=dict(gare=['homes','old-homes','trade'],univ=['homes','quiet'],usines=['works','works'],casses=['old-homes','quiet'],minist=['homes'],resid=['estate'],carr=['quiet'],vieux=['old-homes']*6+['trade','quiet'],centre=['homes','homes','trade'],neuf=['new-homes']*3+['homes'],hop=['homes'],mosq=['old-homes']*5+['trade'],march=['trade','old-homes','old-homes','homes'],stade=['homes'],pech=['old-homes'],port=['port'],bas=['lowland'],champs=['quiet'],cnord=['homes','homes','old-homes'],rive=['estate','homes'],nord=['homes','old-homes'],estmid=['homes'],sud=['old-homes','homes'],ouest=['old-homes'])
+# The order counts: with it, the lane that ends at the port has old homes, which leave room for its containers.
+LIFE=dict(gare=['homes','old-homes','trade'],univ=['homes','quiet'],usines=['works','works'],casses=['old-homes','quiet'],minist=['homes'],resid=['estate'],carr=['quiet'],vieux=['old-homes']*6+['trade','quiet'],centre=['homes','homes','trade'],neuf=['new-homes']*3+['homes'],hop=['homes'],mosq=['crafts']*3+['old-homes']+['crafts']*2,march=['trade','old-homes','old-homes','homes'],stade=['homes'],pech=['old-homes'],port=['port'],bas=['lowland'],champs=['quiet'],cnord=['homes','homes','old-homes'],rive=['estate','homes'],nord=['homes','old-homes'],estmid=['homes'],sud=['old-homes','homes'],ouest=['old-homes'])
 BIGLIFE=dict(gare='station',centre='axis',minist='ministries',resid='estate',march='trade',cnord='avenue',champs='open-road',carr='open-road',usines='works',casses='homes')
 PAVED=('resid','rive') # their small streets have paving stones
 QUALITY={'grand boulevard':.4,'diagonale':.25} # 0 is bare earth, 1 smooth asphalt

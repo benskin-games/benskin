@@ -39,6 +39,17 @@ crossing-schoolboy.glb               9a1c1a65832b52e3a13c19c4aefa087bc1cecf11  c
 crossing-schoolgirl.glb              9a1c1a65832b52e3a13c19c4aefa087bc1cecf11  cc514d96558c7d49edc67298ff417b203dd3d8d27f36a73ae7ccce2f7b61dbae
 crossing-street-seller.glb           9a1c1a65832b52e3a13c19c4aefa087bc1cecf11  3558f9d80977dfb29050cf92f092e43f54429540136c436e41becc7265374565
 crossing-tyre-boy.glb                9a1c1a65832b52e3a13c19c4aefa087bc1cecf11  23d0830107298dbdecc577730200b17069166bc6c74cfae6dc579cb5cf3484d3
+building-butcher.glb                 985e3ee563f7428d0fff6c2a3f4ef4451273fbcd  2ef6a50e28a1db032b4b38802b332fd0195ebebf9ba7bc86a2be0405bc8fdcc5
+building-embroiderer.glb             985e3ee563f7428d0fff6c2a3f4ef4451273fbcd  670c83b74d11734b650a35339d74b18c711e0facd71665d4a4f339efe8e0e1fa
+building-lane-house.glb              985e3ee563f7428d0fff6c2a3f4ef4451273fbcd  1479d23b48c9c9d1619e4b9c09ad4f26fce7843a9fbdd53f24ea8145ddfdd8e4
+building-lane-house-2.glb            985e3ee563f7428d0fff6c2a3f4ef4451273fbcd  6b7c5587024ed1a4bf61458dc2670d03a025dfd51d6bf52fce19704502a033b8
+building-lane-house-3.glb            985e3ee563f7428d0fff6c2a3f4ef4451273fbcd  a6c436c076c8acf384127ed9e327161773c212dfadf1a12b8b973765b676623c
+building-mosque.glb                  985e3ee563f7428d0fff6c2a3f4ef4451273fbcd  dd15fea519d72de32d703e86d1e9aadcbb068e2ecb4fe9e01e044aca694ba435
+building-mosque-gate.glb             985e3ee563f7428d0fff6c2a3f4ef4451273fbcd  19c045b426d313162ccf50130886cd438b6e06e509c5f02593838a4fa8e7c629
+building-mosque-old.glb              985e3ee563f7428d0fff6c2a3f4ef4451273fbcd  145c2472506b6aa88ba63c44705638cf470d53444f1c59328a23095e23b29083
+building-mosque-wash.glb             985e3ee563f7428d0fff6c2a3f4ef4451273fbcd  7a84c0e8b4ab19c6c0eafbbe2dc8fe80751c5b4712a47809180673117a2d337a
+building-soya-grill.glb              985e3ee563f7428d0fff6c2a3f4ef4451273fbcd  245e1599d76cae4ce71a4490c85dfb4af2c0cf933621ed62249aa7be77ffef9d
+building-tailor.glb                  985e3ee563f7428d0fff6c2a3f4ef4451273fbcd  871a01c162dabb1b9543241ddb34e13e6fdaef739bdd491d9072d06ac011e99a
 driver.glb                           507f6dea86fd6a1aae857f26f735a875ee32c892  db3225a937ad218d51b73f459d32317e394dfa4c6865cbdd2241de6322bf9d6b
 goat.glb                             9a1c1a65832b52e3a13c19c4aefa087bc1cecf11  50de2cfb056dab13f40da171b1f438209308e13290457894db816cb510b3cda1
 grill-cook.glb                       9a1c1a65832b52e3a13c19c4aefa087bc1cecf11  f2db6dbb512947b80c08b5099bc3401d0488819f26de725ab1606b283c95842e

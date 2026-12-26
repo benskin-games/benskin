@@ -192,6 +192,17 @@ fn building(kind: BuildingKind, edition: u8) -> Vec<Part> {
             | BuildingKind::CarvedPoles
             | BuildingKind::EarthHouse
             | BuildingKind::OpenHut
+            | BuildingKind::Mosque
+            | BuildingKind::MosqueGate
+            | BuildingKind::MosqueWash
+            | BuildingKind::OldMosque
+            | BuildingKind::SoyaGrill
+            | BuildingKind::Butcher
+            | BuildingKind::Tailor
+            | BuildingKind::Embroiderer
+            | BuildingKind::LaneHouse
+            | BuildingKind::PassageHouse
+            | BuildingKind::BalconyHouse
             | BuildingKind::FisherStatue
             | BuildingKind::RailwayStatue
             | BuildingKind::TraderStatue

@@ -7,7 +7,7 @@ use benskin_sim::{
 };
 
 use super::{Look, Reach, Tree, hospital, port, quarry, scrap};
-use crate::{goods_look, landmark_look, ministry_look, vehicle_look, village_look};
+use crate::{goods_look, landmark_look, ministry_look, mosque_look, vehicle_look, village_look};
 
 impl Look {
     /// Whether anybody would miss it from far. The goods in front of a shop are too small, and the
@@ -40,6 +40,11 @@ impl Look {
 
     /// The most triangles that it takes from some way off, and from far.
     pub(crate) fn most_from_afar(self) -> [usize; 2] {
+        if let Self::Building(kind, _) = self
+            && let Some(most) = mosque_look::most_from_afar(kind)
+        {
+            return most;
+        }
         if let Some(most) = scrap::most_from_afar(self) {
             return most;
         }
@@ -230,6 +235,11 @@ impl Look {
                 Level::Strong => Reach { whole: 60.0, middle: 250.0 },
                 Level::Full => Reach { whole: 120.0, middle: 500.0 },
             };
+        }
+        if let Self::Building(kind, _) = self
+            && let Some(reach) = mosque_look::reach(kind, level)
+        {
+            return reach;
         }
         if let Self::Building(kind, _) = self
             && hospital::models(kind).is_some()

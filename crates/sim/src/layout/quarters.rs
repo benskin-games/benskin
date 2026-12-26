@@ -10,6 +10,7 @@ mod hill;
 mod hospital;
 mod industry;
 mod ministries;
+mod mosque;
 mod moved;
 mod plantation;
 mod port;
@@ -72,6 +73,7 @@ pub(super) fn standing() -> impl Iterator<Item = Standing> {
         industry::STANDING.as_slice(),
         plantation::STANDING.as_slice(),
         ministries::STANDING.as_slice(),
+        mosque::STANDING.as_slice(),
     ];
     lists
         .into_iter()

@@ -217,12 +217,14 @@ pub(crate) fn has_a_door(kind: BuildingKind) -> bool {
     use BuildingKind::{
         BananaTree, CarvedPoles, CattlePen, CattleRamp, CocoaDryer, CocoaTree, ContainerLifter,
         Containers, Display, EngineRow, FisherStatue, FlagMast, Floodlight, Forklift, FuelTanks,
-        Goal, Goods, HillMast, KapokTree, Logs, MechanicShed, OldBaobab, OpenContainer, PanelRack,
-        PartsShop, PoliceHut, PortGate, PortGoods, PortTruck, QuayCrane, RailwayStatue,
-        RunnerStatue, SchoolBell, ScrapFence, ScrapGate, ScrapHeap, StadiumStand, StadiumTerrace,
-        StadiumWall, Stretcher, Terrace, TraderStatue, TransformerYard, Unfinished, Walkway,
-        WaterTower, WreckCar, WreckHatchback, WreckMinibus, WreckStack, YardCrane, ZebuStatue,
+        Goal, Goods, HillMast, KapokTree, Logs, MechanicShed, Mosque, MosqueWash, OldBaobab,
+        OpenContainer, PanelRack, PartsShop, PoliceHut, PortGate, PortGoods, PortTruck, QuayCrane,
+        RailwayStatue, RunnerStatue, SchoolBell, ScrapFence, ScrapGate, ScrapHeap, StadiumStand,
+        StadiumTerrace, StadiumWall, Stretcher, Terrace, TraderStatue, TransformerYard, Unfinished,
+        Walkway, WaterTower, WreckCar, WreckHatchback, WreckMinibus, WreckStack, YardCrane,
+        ZebuStatue,
     };
+    // People get off at the gate of the mosque.
     let is_a_part = matches!(
         kind,
         StadiumStand
@@ -236,6 +238,8 @@ pub(crate) fn has_a_door(kind: BuildingKind) -> bool {
             | SchoolBell
             | Stretcher
             | HillMast
+            | Mosque
+            | MosqueWash
     );
     let is_a_plant = matches!(kind, FuelTanks | TransformerYard);
     // No client walks through a fence to the shop behind it.
