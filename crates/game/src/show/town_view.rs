@@ -29,7 +29,7 @@ use crate::{
     town::{Beside, Built, Edition, Parked, Placed},
     town_detail::{Better, Grade, improve},
     town_look::Look,
-    travel::{MapStage, OnEachMap},
+    travel::{MakesAhead, MapStage, OnEachMap, rides_over},
 };
 
 mod alone;
@@ -65,7 +65,7 @@ pub(crate) use alone::Alone;
 use bridges::Wholes;
 pub use far::FarTown;
 use far::{FarTowns, far_range, region};
-pub(crate) use far_groups::FarShapes;
+pub(crate) use far_groups::{FarShapes, Together};
 pub use loading::Loading;
 use looks::Looks;
 pub(crate) use mipmaps::with_smaller_copies;
@@ -92,7 +92,8 @@ impl Plugin for TownViewPlugin {
             .init_resource::<Veil>()
             .init_resource::<pictures::Pictures>()
             .add_plugins((FinishPlugin, PatchPlugin, facades::add_to))
-            .on_each_map(MapStage::Now, || (loading::list, veil::close))
+            .makes_ahead::<loading::Stands>()
+            .on_each_map(MapStage::Now, || (loading::list, veil::close.run_if(not(rides_over))))
             .add_systems(
                 Update,
                 (
@@ -247,7 +248,7 @@ fn dress(
                 // The far look has plain colours in its corners, except that of goods on the ground.
                 match textured.filter(|_| detail < 2 || look.is_spread_goods()) {
                     Some(paint) => thing.insert(MeshMaterial3d(paint.clone())),
-                    None if look.is_plant() => thing.insert(MeshMaterial3d(looks.leaves.clone())),
+                    None if look.is_plant() => looks.plants.put_on(&mut thing, look, detail == 2),
                     None => thing.insert(MeshMaterial3d(looks.paint.clone())),
                 };
             }

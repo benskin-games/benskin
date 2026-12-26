@@ -4,7 +4,7 @@
 
 use crate::{
     arena::Arena,
-    map::{Area, BuildingKind, Life, Lot, Map, Street, smooth},
+    map::{Area, Behind, BuildingKind, Life, Lot, Map, Street, smooth},
     region::RegionKind,
     relief::noise,
     scrapyards,
@@ -50,13 +50,16 @@ const THICKENS_OVER: f32 = 0.45;
 /// How often grass grows beside a street, from 0 to 1.
 fn wildness(life: Life) -> f32 {
     match life {
-        Life::Trade | Life::Station | Life::Port => 0.15,
-        Life::Axis | Life::Avenue | Life::OldHomes | Life::Quarry => 0.3,
+        Life::Trade | Life::Station | Life::Crafts | Life::Port => 0.15,
+        Life::Axis | Life::Avenue | Life::OldHomes | Life::Quarry | Life::Works => 0.3,
+        // Many feet, and nets on the ground beside the sea.
+        Life::Students | Life::Fishers => 0.4,
         Life::Hamlet => 0.5,
         Life::Estate | Life::Ministries => 0.55,
         Life::Homes | Life::NewHomes => 0.8,
         Life::Quiet | Life::Lowland | Life::OpenRoad => 0.85,
         Life::Forest => 1.0,
+        Life::Campus => 0.7,
     }
 }
 
@@ -77,12 +80,16 @@ pub struct Verge {
     visited: Vec<(f32, f32)>,
     waters: Waters,
     arena: Option<Arena>,
+    /// The grass of the maps behind the gates.
+    behind: Behind<Verge>,
 }
 
 impl Verge {
     /// The grass of a whole map.
     #[must_use]
     pub fn of(map: &Map) -> Self {
+        let behind = Behind::of(map, Self::of);
+        let map = map.alone();
         Self {
             seed: map.seed,
             wild: if map.region.kind() == RegionKind::Village { FOREST } else { YARDS },
@@ -97,6 +104,7 @@ impl Verge {
             visited: map.counters().collect(),
             waters: map.waters.clone(),
             arena: Arena::of(&map.places),
+            behind,
         }
     }
 
@@ -118,6 +126,7 @@ impl Verge {
             visited: self.visited.clone(),
             waters: self.waters.within(&area.grown(BEACH.1)),
             arena: self.arena,
+            behind: self.behind.within(area, Self::within),
         }
     }
 
@@ -135,6 +144,10 @@ impl Verge {
     /// too: nobody leaves dust on it. So does the ground of a building, up to its walls.
     #[must_use]
     pub fn tended(&self, x: f32, z: f32) -> f32 {
+        self.behind.mixed((x, z), || self.own_tended(x, z), |it, x, z| it.tended(x, z))
+    }
+
+    fn own_tended(&self, x: f32, z: f32) -> f32 {
         let (mut tended, mut free): (f32, f32) = (0.0, 1.0);
         for street in &self.streets {
             let place = street.locate(x, z);
@@ -151,12 +164,23 @@ impl Verge {
     /// Whether someone keeps the grass short here, so that no high blades stand in it.
     #[must_use]
     pub fn is_mown(&self, x: f32, z: f32) -> bool {
+        match self.behind.at(x, z) {
+            Some((it, (x, z))) => it.is_mown(x, z),
+            None => self.own_is_mown(x, z),
+        }
+    }
+
+    fn own_is_mown(&self, x: f32, z: f32) -> bool {
         self.arena.is_some_and(|it| it.grass(x, z).is_some())
     }
 
     /// How thick the grass is, from 0 for bare ground to 1.
     #[must_use]
     pub fn grass(&self, x: f32, z: f32) -> f32 {
+        self.behind.mixed((x, z), || self.own_grass(x, z), |it, x, z| it.grass(x, z))
+    }
+
+    fn own_grass(&self, x: f32, z: f32) -> f32 {
         if let Some(mown) = self.arena.and_then(|it| it.grass(x, z)) {
             return mown;
         }
@@ -164,7 +188,7 @@ impl Verge {
             let place = street.locate(x, z);
             smooth(LAWN_STARTS.0, LAWN_STARTS.1, place.across.abs().max(place.beyond))
         });
-        let tended = self.tended(x, z);
+        let tended = self.own_tended(x, z);
         let walls = self.built.iter().filter(|_| tended > 0.0);
         let walls = walls.map(|it| smooth(LAWN_ENDS.0, LAWN_ENDS.1, it.0.distance(x, z)));
         let mut lawn = roads.chain(walls).fold(tended, f32::min);

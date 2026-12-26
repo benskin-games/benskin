@@ -2,15 +2,20 @@
 
 use std::sync::Arc;
 
-use benskin_sim::{grove, map::Area, quality::Level, relief::Relief};
+use benskin_sim::{
+    grove::{self, Plant},
+    map::Area,
+    quality::Level,
+    relief::Relief,
+};
 use bevy::prelude::*;
 
 use super::{
     cut::{Cut, in_view},
-    reach::{Blades, CLOSER, CLOSEST, ROOM, Reach, Ring, copies, end, reach, shadow_copy},
+    reach::{Blades, CLOSER, CLOSEST, ROOM, Reach, Ring, copies, end, reach},
 };
 use crate::{
-    flora::{Copse, Nursery, Span},
+    flora::{Copse, Net, Nursery, Seen, Span, holds},
     ground::Piece,
     view::SeenGround,
 };
@@ -39,7 +44,18 @@ pub(super) struct Grown {
 /// Some of the plants around the camera, as one mesh.
 pub(super) struct Part {
     pub(super) mesh: Mesh,
-    pub(super) has_shadow: bool,
+    pub(super) kind: Kind,
+    pub(super) bytes: usize,
+}
+
+/// What a mesh holds.
+#[derive(Debug, Clone, Copy, PartialEq, Eq)]
+pub(super) enum Kind {
+    /// Trees that throw a shadow.
+    Casters,
+    Leaves,
+    /// Pictures of whole plants.
+    Portraits,
 }
 
 /// The squares that lie at most this far from a place.
@@ -67,7 +83,7 @@ struct Tuft {
     seed: u64,
 }
 
-/// The places for high grass in this part of the map. Further away there are fewer, and each of them
+/// The places for high grass in this part of the country. Further away there are fewer, and each of them
 /// is also a place up close.
 fn tufts(
     area: &Area,
@@ -107,10 +123,11 @@ pub(super) struct Soil {
     pub(super) pieces: Arc<Vec<Piece>>,
     pub(super) level: Level,
     pub(super) nursery: Arc<Nursery>,
+    pub(super) net: Net,
 }
 
 impl Soil {
-    /// The plants of one ring around a place, seen from there, at this share of their distances. The
+    /// The plants of one ring around a place of the country, seen from there, at this share of their distances. The
     /// last ring finds the share for all rings. While the camera rides on, it changes by one small step
     /// at a time.
     pub(super) fn grow(&self, at: Vec2, number: usize, share: Option<f32>) -> Grown {
@@ -124,9 +141,10 @@ impl Soil {
                 (copses.pop().unwrap_or_default(), share, next)
             }
         };
-        let casters = usize::from(rings[number].casters);
+        let ring = &rings[number];
         let parts = copses.into_iter().enumerate().filter_map(|(number, copse)| {
-            Some(Part { mesh: copse.mesh()?, has_shadow: number < casters })
+            let bytes = copse.bytes();
+            Some(Part { mesh: copse.mesh()?, kind: ring.kind_of(number), bytes })
         });
         Grown { parts: parts.collect(), share, next }
     }
@@ -158,34 +176,53 @@ impl Soil {
 
     /// The plants of a ring, in slices around its middle. The first ones hold those with a shadow.
     fn up_to(&self, share: f32, at: Vec2, ring: &'static Ring) -> Vec<Copse> {
-        let Self { groves, relief, pieces, nursery, .. } = self;
+        let Self { groves, relief, pieces, nursery, net, .. } = self;
         let reach = reach(self.level);
         let scale = (share, ring);
         let mut copses: Vec<Copse> = Vec::new();
-        copses.resize_with(usize::from(ring.casters) + ring.cut.count(), Copse::default);
+        copses.resize_with(ring.parts(), Copse::default);
         let caster_of = |away: Vec2| Cut::Slices(ring.casters).part_of(away);
         let part_of = |away: Vec2| usize::from(ring.casters) + ring.cut.part_of(away);
-        let ends = [end(reach.trees, scale), end(reach.bushes, scale), end(reach.grass, scale)];
+        let part_for = |away: Vec2, seen: Seen| match seen {
+            Seen::Portrait => ring.portraits_from() + Cut::Slices(ring.portraits).part_of(away),
+            Seen::Near(_) => part_of(away),
+        };
+        let ends = [
+            end(reach.trees, scale),
+            end(reach.casts, (1.0, ring)),
+            end(reach.bushes, scale),
+            end(reach.grass, scale),
+        ];
         for area in squares(at, ends.into_iter().fold(0.0, f32::max)) {
             let away = area.distance(at.x, at.y);
+            let on_map = net.part(&area);
             let exact = (away < EXACT_GROUND).then(|| {
                 let near: Vec<Piece> =
-                    pieces.iter().filter(|it| it.area().overlaps(&area)).copied().collect();
-                SeenGround::within(&relief.within(&area.grown(SQUARE)), &near, &area)
+                    pieces.iter().filter(|it| it.area().overlaps(&on_map)).copied().collect();
+                SeenGround::within(&relief.within(&on_map.grown(SQUARE)), &near, &on_map)
             });
-            let ground = relief.within(&area).smooth();
+            let ground = relief.within(&on_map).smooth();
             // Where something stands, seen from the middle.
             let foot = |away: Vec2| {
-                let (x, z) = (at + away).into();
+                let (x, z) = net.back(at + away).into();
                 let height = exact
                     .as_ref()
                     .map_or_else(|| ground.lifted(x, z) + ground.bed(x, z), |it| it.height(x, z));
                 Vec3::new(away.x, height, away.y)
             };
+            // The plants of the map that stand in this square of the country.
+            let in_country = |plants: Vec<Plant>| {
+                let all = plants.into_iter().map(|it| {
+                    let turn = net.turned(it.turn);
+                    Plant { at: net.out(it.at.into()).into(), turn, ..it }
+                });
+                all.filter(|it| holds(&area, it.at.into())).collect::<Vec<_>>()
+            };
             if away < end(reach.grass, scale) {
-                let part = groves.within(&area);
+                let part = groves.within(&on_map);
                 for tuft in tufts(&area, at, (reach.grass, scale)) {
-                    let share = part.high_grass(tuft.at.x, tuft.at.y);
+                    let (x, z) = net.back(tuft.at).into();
+                    let share = part.high_grass(x, z);
                     if share > LOWEST_GRASS {
                         let away = tuft.at - at;
                         let high = share * HIGHEST_GRASS;
@@ -198,25 +235,24 @@ impl Soil {
                     }
                 }
             }
-            for tree in groves.trees(&area) {
+            for tree in in_country(groves.trees(&on_map)) {
                 let away = Vec2::from(tree.at) - at;
-                let caster = (ring.casters > 0 && away.length() < reach.shadows + ring.lead.margin)
-                    .then(|| shadow_copy(reach.trees, away.length(), scale))
-                    .flatten();
-                if let Some(copy) = caster {
-                    copses[caster_of(away)].add(&tree, foot(away), copy, nursery);
+                let seen = || copies(reach.trees, away.length(), scale);
+                let throws = || copies(reach.casts, away.length(), (1.0, ring)).map(|it| it.1);
+                for copy in throws() {
+                    // It also shows itself, or it is there only for its shadow.
+                    let own = seen().find(|it| it.1 == copy).map_or(Span::NOWHERE, |it| it.0);
+                    copses[caster_of(away)].add(&tree, foot(away), (own, copy), nursery);
                 }
-                for copy in copies(reach.trees, away.length(), scale) {
-                    if caster != Some(copy) {
-                        copses[part_of(away)].add(&tree, foot(away), copy, nursery);
-                    }
+                for copy in seen().filter(|it| !throws().any(|other| other == it.1)) {
+                    copses[part_for(away, copy.1)].add(&tree, foot(away), copy, nursery);
                 }
             }
             if away < end(reach.bushes, scale) {
-                for bush in groves.low_plants(&area) {
+                for bush in in_country(groves.low_plants(&on_map)) {
                     let away = Vec2::from(bush.at) - at;
                     for copy in copies(reach.bushes, away.length(), scale) {
-                        copses[part_of(away)].add(&bush, foot(away), copy, nursery);
+                        copses[part_for(away, copy.1)].add(&bush, foot(away), copy, nursery);
                     }
                 }
             }

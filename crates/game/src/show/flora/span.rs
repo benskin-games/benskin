@@ -1,7 +1,8 @@
 //! Between which distances from the camera one copy of a plant shows.
 
 /// A copy comes little by little from `from`, and goes little by little from `until`, in metres. The
-/// next copy of the same plant comes where this one goes.
+/// next copy of the same plant comes where this one goes, and is all there
+/// before this one begins to: `breeze.wesl` sees to that.
 #[derive(Debug, Clone, Copy, PartialEq)]
 pub(crate) struct Span {
     from: f32,
@@ -9,6 +10,8 @@ pub(crate) struct Span {
 }
 
 impl Span {
+    /// Nowhere: for a copy that only throws a shadow.
+    pub(crate) const NOWHERE: Self = Self { from: Self::FURTHEST, until: Self::FURTHEST };
     /// The largest distance that fits in a corner of a mesh, in metres.
     const FURTHEST: f32 = 1023.0;
 
@@ -17,7 +20,7 @@ impl Span {
         Self { from: whole(from), until: whole(until).max(1.0) }
     }
 
-    /// How long a copy takes to come or go, in metres. `leafy.wesl` has the same rule.
+    /// How long a copy takes to come or go, in metres. `breeze.wesl` has the same rule.
     pub(crate) fn fade(at: f32) -> f32 {
         1.0 + 0.1 * at
     }
@@ -32,7 +35,8 @@ impl Span {
         away + margin > self.from && away - margin < self.end()
     }
 
-    /// The share of its pixels that show at this distance, as `leafy.wesl` counts it.
+    /// How far it has come at this distance, less how far it has gone, as `breeze.wesl` counts it before
+    /// it brings the copy that comes a little earlier.
     #[cfg(test)]
     pub(crate) fn shown(self, away: f32) -> f32 {
         let gone = |at: f32| ((away - at) / Self::fade(at)).clamp(0.0, 1.0);

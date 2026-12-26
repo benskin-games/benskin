@@ -6,6 +6,7 @@
 //
 // Photos of real walls, roofs and boards give the grain. The colours stay those of the model.
 
+import benskin::show::country::in_the_country;
 import benskin::show::sun_map::under_the_sun;
 import bevy_pbr::render::{
     forward_io::{VertexOutput, FragmentOutput},
@@ -240,7 +241,6 @@ fn wood(place: Place, color: vec3<f32>) -> Surface {
     let is_bare = smoothstep(0.12, 0.3, color.g / max(color.r, 0.001)) * smoothstep(1.0, 0.7, color.b / max(color.g, 0.001))
         * smoothstep(0.06, 0.16, color.b / max(color.r, 0.001));
     it.color = color * pow(grain.x, mix(0.5, 1.5, is_bare)) * (0.80 + 0.2 * old + 0.2 * grain.y);
-    it.height = 0.0;
     it.falls = grain.wz * 1.5;
     it.roughness = 0.88;
     return it;
@@ -262,7 +262,6 @@ fn sheet(place: Place, color: vec3<f32>) -> Surface {
     it.color *= 1.0 - 0.45 * edge * min(0.02 / max(pixel, 0.001), 1.0);
     let nail = length((fract(vec2(at.x / (2.0 * RIB), at.y / 0.95)) - 0.5) * vec2(2.0 * RIB, 0.95));
     it.color *= 1.0 - 0.5 * (1.0 - smoothstep(0.008, 0.013 + pixel, nail)) * shows(24.0, pixel);
-    it.height = 0.0;
     it.falls = grain.zw * 0.8;
     it.roughness = mix(0.5, 0.95, rust);
     return it;
@@ -270,7 +269,8 @@ fn sheet(place: Place, color: vec3<f32>) -> Surface {
 
 // Zinc has pale and dark flakes. Rain and dust dull it, and rust starts at the foot. `up` is the
 // height above the ground, in metres.
-fn steel(at: vec3<f32>, up: f32, color: vec3<f32>, pixel: f32) -> Surface {
+fn steel(there: vec3<f32>, up: f32, color: vec3<f32>, pixel: f32) -> Surface {
+    let at = vec3(in_the_country(there.xz), there.y).xzy;
     // Through the air, for the sides of a pole have no common place on their surface.
     let through = at.xz + at.y * vec2(0.83, 0.57);
     let flakes = noise(through * 55.0) - 0.5;
@@ -348,7 +348,7 @@ fn fragment(in: VertexOutput, @builtin(front_facing) is_front: bool) -> Fragment
         it = wood(place, plain);
     } else if kind == WALL {
         // Neighbours are not of the same age.
-        let age = smoothstep(0.25, 0.75, noise(in.world_position.xz * 0.045));
+        let age = smoothstep(0.25, 0.75, noise(in_the_country(in.world_position.xz) * 0.045));
         it = plaster(place, plain, is_upright, age);
     } else if kind == CONCRETE || kind == BLOCKS {
         it = concrete(place, plain, kind == BLOCKS);
@@ -362,7 +362,7 @@ fn fragment(in: VertexOutput, @builtin(front_facing) is_front: bool) -> Fragment
         it = glass(plain, pbr_input.N, pbr_input.V);
     } else if kind == LEAVES {
         // Through the air, not over the face: a crown shows no seam from one face to the next.
-        let through = in.world_position.xz + in.world_position.y * vec2(0.7, 0.9);
+        let through = in_the_country(in.world_position.xz) + in.world_position.y * vec2(0.7, 0.9);
         let wide = noise(through * 3.1) - 0.5;
         let fine = noise(through * 11.0) - 0.5;
         it.color *= 1.0 + (0.34 * wide + 0.34 * fine * shows(11.0, place.pixel));
