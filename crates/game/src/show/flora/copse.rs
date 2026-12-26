@@ -173,6 +173,13 @@ impl Copse {
         self.0.shows(start, span);
     }
 
+    /// What its mesh takes, in bytes.
+    #[cfg(test)]
+    pub(crate) fn bytes(&self) -> usize {
+        // Place, normal, colour, picture and wind of each corner, then the triangles.
+        self.0.corners() * 56 + self.triangles() * 12
+    }
+
     /// The corners of its triangles.
     #[cfg(test)]
     pub(crate) fn corners(&self) -> Vec<Vec3> {

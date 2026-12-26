@@ -99,6 +99,12 @@ impl Region {
         };
         if from == one { Some(other) } else { (from == other).then_some(one) }
     }
+
+    /// Whether a rider who enters this map from the map `from` is on the way to this town.
+    #[must_use]
+    pub fn leads(self, from: Self, town: Self) -> bool {
+        self == town || self.town_after(from) == Some(town)
+    }
 }
 
 /// What kind of map it is. Each one promises other things: see the tests of this module.

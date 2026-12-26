@@ -50,7 +50,7 @@ pub use play::{
     pieces, police, power, reaction, rides, rivals, runaway, second_client, soak, speech, stir,
     strangers, street, theft, touch, travel, trunks, watering, weather,
 };
-pub(crate) use play::{footing, standing, work};
+pub(crate) use play::{footing, river_level, standing, work};
 pub use show::bar_view;
 pub(crate) use show::bike_in_water;
 pub use show::floored_view;
@@ -84,10 +84,10 @@ pub(crate) use show::landmark_look;
 pub(crate) use show::ministry_look;
 pub(crate) use show::village_look;
 
-pub use play::turbo;
+pub use play::{tired, turbo};
 pub use show::groves_view;
 pub use show::pylons;
-pub use show::turbo_button;
+pub use show::{focus_view, turbo_button};
 
 pub use play::townsfolk;
 pub(crate) use show::bones;

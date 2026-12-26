@@ -7,11 +7,12 @@ use benskin_sim::{
 };
 use bevy::{ecs::system::SystemParam, prelude::*};
 
-use super::{Arrives, FADES, Journey, Land, Making, go_to, land_after};
+use super::{Arrives, FADES, Journey, Land, Making, go_to, land_after, start_after};
 use crate::{
     bike::{self, Bike},
     ground::{Shape, Town},
     on_foot::{self, OnFoot},
+    purse::{self, Evening},
     runaway::Prices,
     seeds::{Behaviour, Seeds},
     theft::night::Night,
@@ -61,6 +62,14 @@ pub(crate) fn saved(nights: u32, seeds: Option<&Seeds>) -> Days {
     days(Some(&DaysBefore(nights)), seeds)
 }
 
+/// Starts the game on this map, after the nights of a saved game.
+pub(crate) fn go_on(app: &mut App, region: Region, nights: u32) {
+    let days = saved(nights, app.world().get_resource());
+    if (region, days.nights) != (Region::default(), 0) {
+        start_after(app, region, days);
+    }
+}
+
 impl Making {
     /// Starts to make this map, if nobody did.
     pub(super) fn make(&mut self, region: Region, days: Days) {
@@ -83,9 +92,10 @@ impl Making {
 
 pub(super) fn plugin(app: &mut App) {
     // Without nights, as in the measurements, a town stays as it is.
-    app.init_resource::<Tomorrow>()
-        .add_systems(PreUpdate, wake_up.run_if(is_ready))
-        .add_systems(FixedUpdate, (prepare, sleep).chain().run_if(resource_exists::<Night>));
+    app.init_resource::<Tomorrow>().add_systems(PreUpdate, wake_up.run_if(is_ready)).add_systems(
+        FixedUpdate,
+        (prepare, sleep).chain().after(purse::end_the_day).run_if(resource_exists::<Night>),
+    );
 }
 
 /// Makes the town of the next morning in the evening, so that the night is short.
@@ -95,7 +105,7 @@ fn prepare(
     mut tomorrow: ResMut<Tomorrow>,
 ) {
     let days = today.days();
-    if town.0.days == days && day.second() + PREPARED > prices.0.time.day {
+    if day.second() + PREPARED > prices.0.time.day {
         let mut after = Days { nights: days.nights + 1, ..days };
         if let Some(seeds) = &today.seeds {
             after.seed = seeds.of(Behaviour::Town);
@@ -104,18 +114,23 @@ fn prepare(
     }
 }
 
-/// The night begins when the days have gone on and the town has not.
+/// The picture gets dark when the driver sleeps. Who rides through the whole night is still in the old
+/// town, and finds the new one after the next sleep or behind the next gate.
 fn sleep(
-    town: Res<Town>,
-    today: Today,
+    (town, today): (Res<Town>, Today),
+    mut evenings: MessageReader<Evening>,
+    mut slept: Local<bool>,
     mut tomorrow: ResMut<Tomorrow>,
     mut journey: ResMut<Journey>,
 ) {
+    *slept |= evenings.read().any(|evening| evening.slept);
     let days = today.days();
     if town.0.days == days {
+        *slept = false;
         return;
     }
-    if *journey == Journey::Rides {
+    if *slept && *journey == Journey::Rides {
+        *slept = false;
         *journey = Journey::Sleeps(0.0);
     }
     if matches!(*journey, Journey::Sleeps(_)) {

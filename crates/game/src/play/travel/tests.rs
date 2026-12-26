@@ -193,9 +193,15 @@ fn a_game_that_opens_in_another_town_fills_its_street_once() {
     }
 }
 
-/// One more night is over, and the picture is back.
-fn sleep(app: &mut App) {
+/// One more night is over, and the driver slept or not.
+fn a_night(app: &mut App, slept: bool) {
     app.world_mut().resource_mut::<crate::weather::DaysBefore>().0 += 1;
+    app.world_mut().write_message(crate::purse::Evening { fee: 0, slept });
+}
+
+/// The driver sleeps through one more night, and the picture is back.
+fn sleep(app: &mut App) {
+    a_night(app, true);
     let since = std::time::Instant::now();
     app.update();
     while *app.world().resource::<Journey>() != Journey::Rides {
@@ -223,6 +229,24 @@ fn the_player_wakes_up_at_the_same_place_in_a_town_that_changed() {
     assert!(woken.xz().distance(slept.xz()) < 0.5, "{slept} {woken}");
     let height = app.world().resource::<Shape>().0.height(woken.x, woken.z);
     assert!((woken.y - height - bike::SIZE.y / 2.0).abs() < 0.3, "{woken}, {height}");
+}
+
+#[test]
+fn a_driver_who_rides_through_the_night_finds_the_new_town_later() {
+    let mut app = game();
+    let mut bikes = app.world_mut().query_filtered::<Entity, With<Bike>>();
+    let bike = bikes.single(app.world()).unwrap();
+    let sits = (Client::default(), Transform::default(), ChildOf(bike));
+    let client = app.world_mut().spawn(sits).id();
+    a_night(&mut app, false);
+    for _ in 0..200 {
+        app.update();
+        assert_eq!(*app.world().resource::<Journey>(), Journey::Rides, "it gets dark on a ride");
+    }
+    assert_eq!(app.world().resource::<Town>().0.days.nights, 0);
+    assert!(app.world_mut().despawn(client), "the client is gone");
+    sleep(&mut app);
+    assert_eq!(app.world().resource::<Town>().0.days.nights, 2);
 }
 
 #[test]
@@ -262,4 +286,72 @@ fn a_fallen_pole_still_lies_there_the_next_morning() {
     app.world_mut().resource_mut::<FallenPoles>().0 = vec![Fallen::lying(fall, Down::default())];
     sleep(&mut app);
     assert_eq!(app.world().resource::<FallenPoles>().0.len(), 1);
+}
+
+#[test]
+fn someone_who_moves_to_the_next_town_rides_along_to_their_new_home() {
+    use benskin_sim::moving::Luggage;
+
+    use crate::{
+        bargain::Agreed,
+        client::Passenger,
+        moving::Moves,
+        rides::{GoesTo, Patience, Travels},
+    };
+
+    let mut app = game();
+    let mut bikes = app.world_mut().query_filtered::<Entity, With<Bike>>();
+    let bike = bikes.single(app.world()).unwrap();
+    let who = Passenger::MarketTrader;
+    let client = app
+        .world_mut()
+        .spawn((
+            (Client::default(), who, Transform::default(), ChildOf(bike)),
+            (Beyond(Region::MountainTown), Agreed::default(), Patience::new(who, 5_000.0)),
+            (Moves::new(Luggage::Suitcases, 5_000.0), GoesTo(Vec2::ZERO), Travels::default()),
+        ))
+        .id();
+    let goes_to = |app: &App| app.world().get::<GoesTo>(client).unwrap().0;
+    let gate = |app: &App, to| Vec2::from(app.world().resource::<Town>().0.gate_to(to).unwrap().at);
+
+    ride_through_the_gate(&mut app, Region::FirstRoad);
+    assert_eq!(region(&app), Region::FirstRoad);
+    assert_eq!(goes_to(&app), gate(&app, Region::MountainTown), "along the road");
+    assert_eq!(app.world().get::<Moves>(client).unwrap().loose(), 0.0, "the gate shook the load");
+
+    ride_through_the_gate(&mut app, Region::LargeTown);
+    assert_eq!(region(&app), Region::FirstRoad, "the client does not go back");
+
+    ride_through_the_gate(&mut app, Region::MountainTown);
+    assert_eq!(region(&app), Region::MountainTown);
+    assert!(app.world().get::<Beyond>(client).is_none(), "they are in their town");
+    let away = goes_to(&app).distance(gate(&app, Region::FirstRoad));
+    assert!((60.0..800.0).contains(&away), "the new home is {away} m from the gate");
+}
+
+#[test]
+fn what_fell_from_the_rack_before_a_gate_is_lost() {
+    use benskin_sim::moving::{Luggage, Piece};
+
+    use crate::moving::{Fallen as Lost, Moves, falling};
+
+    let mut app = game();
+    let mut bikes = app.world_mut().query_filtered::<(Entity, &Transform), With<Bike>>();
+    let (bike, &place) = bikes.single(app.world()).unwrap();
+    let client = app
+        .world_mut()
+        .spawn((
+            (Client::default(), Transform::default(), ChildOf(bike)),
+            (Beyond(Region::MountainTown), Moves::new(Luggage::Suitcases, 5_000.0)),
+        ))
+        .id();
+    let thing = falling(Piece::Bag, client, &place, Vec3::ZERO, app.world().resource::<Shape>());
+    app.world_mut().spawn(thing);
+    app.update();
+    let mut lost = app.world_mut().query::<&Lost>();
+    assert_eq!(lost.iter(app.world()).count(), 1);
+
+    ride_through_the_gate(&mut app, Region::FirstRoad);
+    assert!(app.world().get::<Moves>(client).is_some(), "the client rides along");
+    assert_eq!(lost.iter(app.world()).count(), 0, "it stays in the old town");
 }

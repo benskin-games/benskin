@@ -10,15 +10,17 @@ use benskin::{
     ground::{Shape, Town},
     parts::Damage,
     ports::TextStore,
-    purse::Purse,
+    purse::{Evening, Purse},
     savings::SavingsPlugin,
     theft::{
         KnownPlaces, Lent, TheftPlugin,
         night::{EndsTheDay, Morning, NightPlugin},
     },
-    weather::DaysBefore,
+    tired::WokeUp,
+    weather::{Day, DaysBefore},
 };
 use benskin_sim::{
+    fatigue::{Fatigue, Feels},
     night::Bill,
     parts::{Broken, Part},
     region::Region,
@@ -33,8 +35,16 @@ const RICH: &str = "cash 50000\nslept 0 0 0\n";
 #[derive(Resource, Default)]
 struct Mornings(Vec<Morning>);
 
+/// Whether the driver slept after each day.
+#[derive(Resource, Default)]
+struct Slept(Vec<bool>);
+
 fn wake(mut mornings: MessageReader<Morning>, mut all: ResMut<Mornings>) {
     all.0.extend(mornings.read());
+}
+
+fn end(mut evenings: MessageReader<Evening>, mut slept: ResMut<Slept>) {
+    slept.0.extend(evenings.read().map(|evening| evening.slept));
 }
 
 struct Game {
@@ -56,7 +66,8 @@ impl Game {
             .insert_resource(TimeUpdateStrategy::ManualDuration(Duration::from_micros(15_625)))
             .insert_resource(Shape(Relief::flat()))
             .init_resource::<Mornings>()
-            .add_systems(Last, wake);
+            .init_resource::<Slept>()
+            .add_systems(Last, (wake, end));
         app.finish();
         app.cleanup();
         let mut game = Self { app, store };
@@ -96,9 +107,21 @@ impl Game {
         road + (house - road).normalize_or_zero() * 2.5
     }
 
-    fn sleep(&mut self, guarded: bool) {
-        self.app.world_mut().write_message(EndsTheDay { guarded, repaired: 0 });
+    fn sleep(&mut self, pays: bool) {
+        self.app.world_mut().write_message(EndsTheDay { pays, repaired: 0 });
         self.frames(5);
+    }
+
+    /// Lets the hours pass at once, up to this one. 26 is 2:00.
+    fn wait_until(&mut self, hour: f32) {
+        let mut day = self.app.world_mut().resource_mut::<Day>();
+        *day = day.clone().at_hour(hour);
+        self.frames(3);
+    }
+
+    fn fatigue(&self) -> Fatigue {
+        let world = self.app.world();
+        world.resource::<WokeUp>().now(world.resource::<Day>())
     }
 
     fn broken(&mut self) -> Broken {
@@ -108,6 +131,10 @@ impl Game {
 
     fn mornings(&self) -> &[Morning] {
         &self.app.world().resource::<Mornings>().0
+    }
+
+    fn slept(&self) -> &[bool] {
+        &self.app.world().resource::<Slept>().0
     }
 
     fn money(&self) -> i64 {
@@ -224,11 +251,55 @@ fn nobody_ends_the_day_on_the_way() {
     for mut speed in world.query_filtered::<&mut LinearVelocity, With<Bike>>().iter_mut(world) {
         speed.0 = Vec3::NEG_Z * 8.0;
     }
-    game.app.world_mut().write_message(EndsTheDay { guarded: false, repaired: 0 });
+    game.app.world_mut().write_message(EndsTheDay { pays: false, repaired: 0 });
     game.frames(2);
     assert!(game.mornings().is_empty(), "the bike still rolls");
 
     let mut first = Game::new("cash 100\n");
     first.sleep(false);
     assert!(first.mornings().is_empty(), "the first client sits on the bike");
+}
+
+#[test]
+fn a_rented_room_costs_money_and_the_driver_wakes_up_fresh() {
+    let mut game = Game::new(RICH);
+    let (x, z) = game.app.world().resource::<KnownPlaces>().0.rooms()[0].middle();
+    game.put(Vec2::new(x, z));
+    game.wait_until(22.0);
+    game.sleep(true);
+    let tariffs = Tariffs::shipped().unwrap();
+    assert_eq!(game.money(), 50_000 - tariffs.costs.owner_fee - tariffs.theft.night_room);
+    let bill =
+        Bill { owner: tariffs.costs.owner_fee, room: tariffs.theft.night_room, ..Bill::default() };
+    assert_eq!(game.mornings(), [Morning { robbed: false, bill }]);
+    assert_eq!(game.slept(), [true]);
+    assert!(game.fatigue() < Fatigue::default().after(0.1), "{:?}", game.fatigue());
+}
+
+#[test]
+fn a_night_beside_the_bike_is_felt_the_next_evening_also_after_a_new_start() {
+    let mut game = Game::new(RICH);
+    game.wait_until(22.0);
+    assert_eq!(game.fatigue().feels(), Feels::Fresh);
+    game.sleep(true);
+    let mut next = Game::start(game.store.clone());
+    next.wait_until(21.9);
+    assert_eq!(next.fatigue().feels(), Feels::Tired);
+}
+
+#[test]
+fn who_works_all_night_pays_the_owner_in_the_morning_and_gets_more_and_more_tired() {
+    let mut game = Game::new("cash 50000\nslept 0 0 0\nbroken seat\n");
+    game.wait_until(26.0);
+    assert_eq!((game.days(), game.money()), (0, 50_000), "it is still the same day");
+    assert_eq!(game.fatigue().feels(), Feels::Tired);
+    game.wait_until(31.0);
+    let fee = Tariffs::shipped().unwrap().costs.owner_fee;
+    assert_eq!((game.days(), game.money()), (1, 50_000 - fee));
+    assert!(game.mornings().is_empty(), "he did not sleep");
+    assert_eq!(game.slept(), [false], "whoever listens must know it");
+    assert_eq!(game.broken(), Broken::default().with(Part::Seat), "nobody repaired the bike");
+    game.wait_until(12.0);
+    assert_eq!(game.fatigue().feels(), Feels::Exhausted);
+    assert!(game.fatigue() > Fatigue::default().after(28.9));
 }

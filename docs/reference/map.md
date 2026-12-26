@@ -148,6 +148,9 @@ A house with an unfinished floor first decays to a bare frame. Later somebody bu
 Its front stays in line. A larger building may take the ground of a stand, a booth or a yard wall. It stays
 as it is when it has no room, or when a bike would get caught beside it.
 
+The town changes when the driver sleeps. Who rides through the whole night stays in the old town, and finds
+the new one after the next sleep or behind the next gate.
+
 The picture is dark while the new town takes the place of the old one. A bike that slept where a house grew
 stands on the nearest street in the morning. `crates/game/src/play/travel/nights.rs` does this.
 
