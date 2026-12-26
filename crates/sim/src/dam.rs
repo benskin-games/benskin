@@ -87,6 +87,8 @@ impl Dam {
 
 #[cfg(test)]
 mod tests {
+    use std::sync::Arc;
+
     use super::*;
 
     #[test]
@@ -117,5 +119,21 @@ mod tests {
         ends.sort_by(|one, other| one.0.total_cmp(&other.0));
         let gaps = ends.windows(2).map(|two| two[1].0 - two[0].1);
         assert_eq!(gaps.filter(|gap| *gap > 2.0).count(), 4);
+    }
+
+    #[test]
+    fn who_looks_through_a_gate_sees_it_in_the_same_river() {
+        let road = Arc::new(Map::of(Region::FirstRoad, 21));
+        let mut seen = Vec::new();
+        for gate in &road.gates {
+            let map = Map::of(gate.to, 21).beside(std::slice::from_ref(&road));
+            let map = map.shown();
+            let Some(dam) = Dam::of(map) else { continue };
+            assert!(map.waters.depth(dam.at.0, dam.at.1) > 2.0, "{:?}", gate.to);
+            let (x, z) = dam.lot(&Dam::BLOCKS[7]).middle();
+            assert_eq!(map.waters.bed(x, z), 0.0, "{:?}", gate.to);
+            seen.push(gate.to);
+        }
+        assert_eq!(seen, [Region::LargeTown]);
     }
 }
