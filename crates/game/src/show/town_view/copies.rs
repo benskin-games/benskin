@@ -14,7 +14,7 @@ use super::{
 use crate::{
     lamp_post,
     soup::Soup,
-    town_look::{Look, Part, dress_of, is_of_iron},
+    town_look::{Look, Part, dress_of, iron_of},
 };
 
 const RED: Color = Color::srgb_u8(0xc8, 0x36, 0x2b);
@@ -174,7 +174,8 @@ pub(super) fn soup_of(look: Look, models: &HashMap<&'static str, Soup>, copy: Co
                         PLAIN.to_linear().to_f32_array(),
                     );
                 };
-                let of_iron = is_of_iron(name).then(|| model.of_iron());
+                let paints = iron_of(name);
+                let of_iron = (!paints.is_empty()).then(|| model.of_iron(paints));
                 let model = of_iron.as_ref().unwrap_or(model);
                 match dress_of(name).filter(|_| copy == Copy::Whole) {
                     Some(dress) => soup.add(&model.dressed(dress), place),

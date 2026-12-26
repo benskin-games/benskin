@@ -39,9 +39,16 @@ fn is_pane(Srgba { red, green, blue, .. }: Srgba) -> bool {
         && (1.15..1.35).contains(&(green / red))
 }
 
-/// The same for a linear colour.
-pub(super) fn is_glass(color: [f32; 4]) -> bool {
-    is_pane(LinearRgba::from_f32_array(color).into())
+/// Whether this linear colour is a lighter or a darker shade of the paint: the files hold the shade in
+/// the corners of a model as shades of its paints. Black is no shade of a colour.
+pub(super) fn is_paint(color: [f32; 4], paint: LinearRgba) -> bool {
+    const NEAR: f32 = 0.12;
+    const BLACK: f32 = 0.04;
+    let color = Vec3::from_slice(&color[..3]);
+    let paint = paint.to_vec3();
+    let hue = |it: Vec3| it / it.max_element().max(1e-6);
+    (color.max_element() > BLACK) == (paint.max_element() > BLACK)
+        && (hue(color) - hue(paint)).abs().max_element() < NEAR
 }
 
 /// What a triangle of this colour, which looks this way, is made of.

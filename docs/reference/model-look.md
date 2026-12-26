@@ -81,8 +81,8 @@ Neighbours differ, because a slow pattern over the whole town says how old each 
 copy of a house has its marks at the same places as the full one, so nothing moves when the player
 comes closer. For that, `Soup::stand` remembers where each house has its origin.
 
-`is_of_iron` in `town_look/dress.rs` names the models of painted iron. A vehicle carries its dust in the
-colours of its corners: see `town_view/dusty.rs`.
+`iron_of` in `town_look/dress.rs` names the models with iron parts, and the paints of those
+parts. A vehicle carries its dust in the colours of its corners: see `town_view/dusty.rs`.
 
 ## Photos of real walls
 

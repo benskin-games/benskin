@@ -125,13 +125,13 @@ impl Soup {
         }
     }
 
-    /// The same shape in iron, but for its glass and what is as dark as a tyre.
-    pub(crate) fn of_iron(&self) -> Self {
-        const DARK: f32 = 0.02;
-        let is_iron = |it: &Triangle| it.color[..3].iter().any(|share| *share > DARK);
+    /// The same shape, whose parts in one of these paints are of iron. Its cloth, tyres and boards stay
+    /// what they are.
+    pub(crate) fn of_iron(&self, paints: &[Srgba]) -> Self {
+        let is_iron =
+            |it: &Triangle| paints.iter().any(|paint| stuff::is_paint(it.color, (*paint).into()));
         let triangles = self.0.iter().map(|it| {
-            let stuff =
-                if is_iron(it) && !stuff::is_glass(it.color) { Stuff::Iron } else { it.stuff };
+            let stuff = if is_iron(it) { Stuff::Iron } else { it.stuff };
             Triangle { stuff, ..*it }
         });
         Self(triangles.collect())

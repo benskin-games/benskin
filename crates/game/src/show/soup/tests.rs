@@ -133,12 +133,19 @@ fn a_house_has_its_rust_at_the_same_places_from_near_and_far() {
 }
 
 #[test]
-fn a_drum_of_iron_keeps_its_glass_and_its_tyres() {
-    let of = |color: [u8; 3]| {
-        let color = Color::srgb_u8(color[0], color[1], color[2]).to_linear().to_f32_array();
-        Soup::boxed(Vec3::ZERO, Vec3::ONE, color).of_iron().0[0].stuff
+fn only_the_parts_in_the_paint_of_the_iron_rust() {
+    let of = |model, [red, green, blue]: [u8; 3]| {
+        let color = Color::srgb_u8(red, green, blue).to_linear().to_f32_array();
+        let paints = crate::town_look::iron_of(model);
+        Soup::boxed(Vec3::ZERO, Vec3::ONE, color).of_iron(paints).0[0].stuff
     };
-    assert_eq!(of([0x2f, 0x63, 0xa6]), Stuff::Iron);
-    assert_eq!(of([0x74, 0x93, 0xa5]), Stuff::Plain);
-    assert_eq!(of([0x18, 0x18, 0x18]), Stuff::Plain);
+    // The red of a mixer in the light and in the shade, then its tyres.
+    assert_eq!(of("prop-site-mixer", [0xd5, 0x3b, 0x2f]), Stuff::Iron);
+    assert_eq!(of("prop-site-mixer-light", [0xaa, 0x2e, 0x25]), Stuff::Iron);
+    assert_ne!(of("prop-site-mixer", [0x27, 0x24, 0x23]), Stuff::Iron);
+    // The black iron of a grill, then the fish on it.
+    assert_eq!(of("prop-grill", [0x21, 0x1e, 0x1d]), Stuff::Iron);
+    assert_ne!(of("prop-grill", [0x94, 0x4c, 0x2d]), Stuff::Iron);
+    // The boards of a scaffold.
+    assert_ne!(of("prop-site-scaffold", [0xbd, 0x83, 0x59]), Stuff::Iron);
 }
