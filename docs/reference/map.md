@@ -39,8 +39,8 @@ quarter has two ways or more to leave it.
 | Ministries | The tower beside the roundabout, 58 m high |
 | Stadium | The four masts, 22 m high, and the yellow roof of the stand |
 
-Each street has random numbers of its own. So a new street moves no house of another one. It only takes the
-ground that it needs.
+Each street has random numbers of its own. So a new street changes only houses near it: less than 3 % of the
+town, and none farther than 400 m. They compete for the ground, so one house that moves can push the next one.
 
 Three rivers cross the town and end in the sea in the south: see
 [rivers, the sea and bridges](water.md).
