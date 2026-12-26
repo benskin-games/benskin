@@ -97,6 +97,13 @@ On a ride over a road of quality 1, the chance of a check is 35%. It is 5% on a 
 The colleague who warns the driver stands 90 m before the line. The driver has three seconds or more
 between the warning and the last crossing.
 
+A check can stand behind a bend. The road is open to the eye between the colleague and the place where
+the driver first has to see them.
+
+On 10 km of rides from one place to the next, a driver meets about 6 checks. A person chose that number.
+The large town keeps its 9 until its streets are drawn anew: there, a check only stands on a straight road. `Places::apart` holds
+how far a driver rides on each map before the next check can appear, and a test counts them.
+
 Six times out of ten, a second officer waits on the way around, on the fastest way between the two
 crossings. No colleague warns about them. They leave once the driver has answered the first check.
 Beside the road out there is no second officer.
