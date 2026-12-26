@@ -48,6 +48,10 @@ pub(super) const UNITS: &[Unit] = &[
     unit("police-check", "The road between two quarters", |_, scene| {
         scene.start = named(scene.region, PlaceKind::PoliceCheck);
     }),
+    unit("dam", "The unfinished dam at the end of the lake", |_, scene| {
+        scene.region = Region::FirstRoad;
+        scene.start = before(scene.region, |_| Some((-600.0, 950.0)));
+    }),
     unit("estate", "Villas along smooth streets", |_, scene| {
         scene.start = named(scene.region, PlaceKind::HousingEstate);
     }),
