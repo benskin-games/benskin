@@ -111,7 +111,7 @@ const PLACES: [(f32, f32); 40] = [
     (472.0, 392.0),
     (400.0, 445.0),
     (-310.0, 330.0),
-    (400.0, 650.0),
+    (520.0, 690.0),
     // The bridge of stone over the large river, a bridge over the brook, and the beach.
     (-408.0, 427.0),
     (-87.0, -650.0),
