@@ -13,6 +13,7 @@ use crate::{
     look::Device,
     settings::Spoken,
     settings_page::{Page, TITLE_FONT, in_language, riding},
+    speech_bubble::{self, Room},
     touch::Halves,
     ui::{PLATE, SMALL},
     view::{CHARCOAL, CREAM},
@@ -24,6 +25,8 @@ const WIDTH: f32 = 212.0;
 const WIDTH_BETWEEN: f32 = 300.0;
 /// Room for two lines, on a screen that is too narrow for `WIDTH`.
 const HEIGHT: f32 = 66.0;
+/// The plate of words on one line, at the bottom of that room.
+const LINE: f32 = 34.0;
 /// Between the mark of a thumb and the words above it.
 const GAP: f32 = 12.0;
 /// Room at the edge of a screen that is held upright, which has no notch at its sides.
@@ -90,6 +93,13 @@ impl Lesson {
     }
 }
 
+/// Whether a bubble with the words of a person lies over the words of a hint at this place. The hint
+/// then waits: the person stops after a few seconds.
+fn is_under(place: Rect, bubble: Option<Rect>) -> bool {
+    let line = Rect { min: Vec2::new(place.min.x, place.max.y - LINE), ..place };
+    bubble.is_some_and(|bubble| !bubble.intersect(line).is_empty())
+}
+
 /// Writes what the hints of the first rides mean, and why a bent wheel pulls the bike, in the language
 /// of the settings.
 pub struct HintWordsPlugin;
@@ -146,20 +156,26 @@ fn show(
     (learned, hint, halves): (Res<Learned>, Res<SwapHint>, Res<Halves>),
     (bike, walkers): Ride,
     window: Single<&Window, With<PrimaryWindow>>,
-    mut plates: Query<(&Lesson, &mut Node, &mut Visibility)>,
+    bubble: Query<(&Node, &Visibility), With<Room>>,
+    mut plates: Query<(&Lesson, &mut Node, &mut Visibility), Without<Room>>,
     mut texts: Query<(&Says, &mut Text)>,
 ) {
     let rides = riding(page) && walkers.is_empty();
     let teaches = dashboard.hints && rides && *device == Device::Touch;
     let swaps = hint.shows(*learned, bike.length());
     let fingers = fingers(&touches);
+    let bubble = bubble.iter().find_map(|(node, shown)| speech_bubble::taken(node, *shown));
     for (lesson, mut node, mut visibility) in &mut plates {
         if !teaches || !lesson.shows(*learned, swaps) {
             visibility.set_if_neq(Visibility::Hidden);
             continue;
         }
-        visibility.set_if_neq(Visibility::Inherited);
         let place = lesson.place(*halves, &fingers, window.size());
+        if is_under(place, bubble) {
+            visibility.set_if_neq(Visibility::Hidden);
+            continue;
+        }
+        visibility.set_if_neq(Visibility::Inherited);
         let now = (px(place.min.x), px(place.min.y), px(place.width()));
         if (node.left, node.top, node.width) != now {
             (node.left, node.top, node.width) = now;
@@ -222,6 +238,15 @@ mod tests {
                 }
             }
         }
+    }
+
+    #[test]
+    fn a_hint_waits_while_a_bubble_lies_over_it() {
+        let hint = Rect::new(60.0, 200.0, 272.0, 266.0);
+        let bubble = |left: f32, top: f32| Some(Rect::new(left, top, left + 250.0, top + 100.0));
+        assert!(is_under(hint, bubble(100.0, 180.0)));
+        assert!(!is_under(hint, bubble(300.0, 180.0)) && !is_under(hint, bubble(100.0, 100.0)));
+        assert!(!is_under(hint, None));
     }
 
     #[test]
