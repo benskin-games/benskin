@@ -132,7 +132,7 @@ pub(super) async fn make(look: Look, raw: Raw) -> Made {
 async fn grown(look: Look) -> Made {
     let near = flora::mesh(look, flora::Detail::Some);
     work::pause().await;
-    let far = flora::mesh(look, flora::Detail::Far);
+    let far = flora::portrait(look).unwrap_or_else(|| flora::mesh(look, flora::Detail::Far));
     work::pause().await;
     Made {
         meshes: [near.clone(), near, far],
