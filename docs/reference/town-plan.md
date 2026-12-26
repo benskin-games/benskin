@@ -173,7 +173,7 @@ streets come from `scripts/town/buea.py`: see [Draw a town](../how-to/draw-a-tow
 | Students | `x` -250 to 170, `z` 400 to 620 | Bars, shops, rooms to rent |
 | Main street | `x` 0, `z` -220 to 140 | The only straight part of the long street |
 | Market | 103, 77 | Eight roofs along a lane |
-| Statue of the runner | 14, -174 | Beside the upper main street. He climbs towards the mountain |
+| Statue of the runner | 14, -212 | Where the main street ends and the climb to the old quarter begins. He climbs towards the mountain |
 | Gardens | `x` -410 to -10, `z` -460 to -160 | Villas along paved lanes, and the town hall at -255, -428 |
 | Old quarter | `z` -640 to -460 | Small houses close together, under the forest |
 | Tea | 560, -205 | Rows of tea and those who pick it, below the last road on the mountain, with the view over the low land |
