@@ -98,7 +98,7 @@ impl Look {
             (BuildingKind::GlassOffice, _) => &const { [slab((-6.95, 6.95), (-5.95, 5.95), 0.25)] },
             (BuildingKind::HillHouse, _) => hill::floor(edition),
             // The hut at the back.
-            (BuildingKind::Scrapyard, _) => &const { [slab((-4.15, -1.45), (-3.25, -1.15), 0.1)] },
+            (BuildingKind::Scrapyard, _) => &const { [slab((-4.0, -1.65), (-3.2, -1.35), 0.11)] },
             (BuildingKind::MarketHall, _) => &const { market_hall() },
             (BuildingKind::CoveredMarket, _) => {
                 &const { [slab((-14.55, 14.6), (-6.18, 6.68), 0.16)] }
