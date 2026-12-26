@@ -220,4 +220,14 @@ mod tests {
         let plain = Soup::boxed(Vec3::ZERO, Vec3::splat(4.0), [1.0; 4]);
         assert!(work::now(copy_of(&plain, Grade::Fine)).len() > plain.len());
     }
+
+    #[test]
+    fn a_model_with_many_triangles_gets_no_more() {
+        let mut plain = Soup::default();
+        for at in 0..1_000 {
+            let place = Transform::from_xyz(at as f32 * 9.0, 0.0, 0.0);
+            plain.add(&Soup::boxed(Vec3::ZERO, Vec3::splat(4.0), [1.0; 4]), place);
+        }
+        assert_eq!(work::now(copy_of(&plain, Grade::Round)).len(), plain.len());
+    }
 }
