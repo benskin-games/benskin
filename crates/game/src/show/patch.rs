@@ -6,7 +6,7 @@ mod together;
 use bevy::{
     asset::{RenderAssetUsages, embedded_asset, embedded_path},
     light::{NotShadowCaster, NotShadowReceiver},
-    mesh::{Indices, PrimitiveTopology},
+    mesh::{Indices, PrimitiveTopology, VertexAttributeValues},
     pbr::{ExtendedMaterial, MaterialExtension},
     prelude::*,
     render::render_resource::AsBindGroup,
@@ -40,6 +40,9 @@ const MOVING_SHOWS: f32 = 70.0;
 /// The rings of a round patch, as shares of its radius, and how dark each one is.
 const RINGS: [(f32, f32); 3] = [(0.45, 0.8), (0.75, 0.3), (1.0, 0.0)];
 const SIDES: u16 = 12;
+/// The patch of a vehicle is as dark as this many patches on top of each other: asphalt is dark, and
+/// nearly no light comes under a low floor. With less, a car seems to float.
+const UNDER_A_VEHICLE: f32 = 4.5;
 
 type Paint = ExtendedMaterial<StandardMaterial, Fading>;
 
@@ -158,6 +161,18 @@ pub(crate) fn patch_under(tree: &Tree) -> Option<Mesh> {
     })
 }
 
+/// The same patch, as dark as a vehicle needs it.
+pub(crate) fn under_a_vehicle(mut patch: Mesh) -> Mesh {
+    if let Some(VertexAttributeValues::Float32x4(colors)) =
+        patch.attribute_mut(Mesh::ATTRIBUTE_COLOR)
+    {
+        for [.., dark] in colors {
+            *dark = 1.0 - (1.0 - *dark).powf(UNDER_A_VEHICLE);
+        }
+    }
+    patch
+}
+
 /// Black, and more or less of it at each corner.
 fn mesh(corners: Vec<([f32; 3], f32)>, order: Vec<u32>) -> Mesh {
     let colors: Vec<_> = corners.iter().map(|it| [0.0, 0.0, 0.0, DARKEST * it.1]).collect();
@@ -230,8 +245,6 @@ fn lay_them(
 
 #[cfg(test)]
 mod tests {
-    use bevy::mesh::VertexAttributeValues;
-
     use super::*;
 
     fn darkness(mesh: &Mesh) -> Vec<(Vec3, f32)> {
@@ -253,6 +266,13 @@ mod tests {
         assert!(under.clone().count() > 0 && under.clone().all(|(_, dark)| *dark > 0.1));
         let edge = dark.iter().map(|it| it.0.x).fold(f32::MIN, f32::max);
         assert!(dark.iter().filter(|(at, _)| at.x == edge).all(|(_, dark)| *dark == 0.0));
+    }
+
+    #[test]
+    fn a_vehicle_leaves_a_darker_patch_that_still_ends_in_nothing() {
+        let (plain, dark) = (darkness(&round_patch()), darkness(&under_a_vehicle(round_patch())));
+        assert!(dark[0].1 > plain[0].1 + 0.2);
+        assert!(plain.iter().zip(&dark).all(|(one, other)| one.1 > 0.0 || other.1 == 0.0));
     }
 
     #[test]

@@ -12,6 +12,7 @@ use crate::{
     bike::{self, Bike},
     bike_motion::{Moving, Pose},
     camera::{CameraMode, Shot},
+    climbing::Climbs,
     look::{self, Look as CameraLook, LookInput, LookSettings},
     mirror::{Eye, seen_by_the_player},
     on_foot::{self, OnFoot},
@@ -106,7 +107,7 @@ pub(crate) struct Crash<'w, 's> {
 }
 
 /// The driver off the bike.
-type Walker = (Entity, &'static OnFoot, &'static Transform);
+type Walker = (Entity, &'static OnFoot, &'static Transform, Option<&'static Climbs>);
 
 /// Where the camera is on its way around the bike. It moves along a circle: a straight way to the
 /// other side would pass through the bike.
@@ -187,9 +188,11 @@ pub(crate) fn follow(
     let walker = walker.map(|walker| *walker);
     let (place, heading) = match walker {
         // As high above the ground as the middle of the bike.
-        Some((_, driver, place)) => {
+        Some((_, driver, place, climbs)) => {
             let down = Vec3::Y * (on_foot::HEIGHT - bike::SIZE.y) / 2.0;
-            (place.translation - down, driver.view)
+            let seated = climbs.and_then(Climbs::share).unwrap_or_default();
+            let share = EasingCurve::new(0.0, 1.0, EaseFunction::SmoothStep).sample_clamped(seated);
+            ((place.translation - down).lerp(bike.translation, share), driver.view)
         }
         // Without the pitch of the bike, or each bump would swing the camera.
         None => {

@@ -19,12 +19,17 @@ use benskin_sim::{
 };
 use bevy::{
     camera::visibility::RenderLayers,
+    light::NotShadowCaster,
     log::LogPlugin,
     mesh::{VertexAttributeValues, skinning::SkinnedMesh},
     prelude::*,
     render::{RenderPlugin, settings::WgpuSettings},
     winit::WinitPlugin,
 };
+
+/// The joined bike itself. Its copy in the water has no shadow.
+type TheBike = (With<Joined>, Without<NotShadowCaster>);
+type InTheWater = (With<Joined>, With<NotShadowCaster>);
 
 const LONGEST_LOAD: Duration = Duration::from_secs(60);
 
@@ -76,7 +81,7 @@ fn shown(app: &mut App) -> Vec<Entity> {
 /// The parts that the joined meshes draw.
 fn joined(app: &mut App) -> Vec<Entity> {
     let world = app.world_mut();
-    let mut skins = world.query_filtered::<&SkinnedMesh, With<Joined>>();
+    let mut skins = world.query_filtered::<&SkinnedMesh, TheBike>();
     skins.iter(world).flat_map(|skin| skin.joints.clone()).collect()
 }
 
@@ -84,7 +89,7 @@ fn joined(app: &mut App) -> Vec<Entity> {
 fn draws(app: &mut App) -> usize {
     let alone = shown(app);
     let world = app.world_mut();
-    let meshes = world.query_filtered::<(), With<Joined>>().iter(world).count();
+    let meshes = world.query_filtered::<(), TheBike>().iter(world).count();
     let is_alone = |part: &&Entity| world.get::<RenderLayers>(**part).is_none();
     meshes + alone.iter().filter(is_alone).count()
 }
@@ -97,7 +102,7 @@ fn places(mesh: &Mesh) -> &[[f32; 3]] {
 /// The corners of the bike in the world, as the graphics chip places them.
 fn corners(app: &mut App) -> Vec<Vec3> {
     let world = app.world_mut();
-    let mut skins = world.query_filtered::<(&SkinnedMesh, &Mesh3d), With<Joined>>();
+    let mut skins = world.query_filtered::<(&SkinnedMesh, &Mesh3d), TheBike>();
     let meshes = world.resource::<Assets<Mesh>>();
     let mut corners = Vec::new();
     for (skin, mesh) in skins.iter(world) {
@@ -182,4 +187,32 @@ fn broken_parts_leave_the_joined_bike_until_their_repair() {
         set(&mut app, Broken::default());
         assert_eq!(joined(&mut app), whole, "{part:?} did not come back");
     }
+}
+
+/// The parts that the water shows, and how many triangles they take there.
+fn in_the_water(app: &mut App) -> Vec<(Vec<Entity>, usize)> {
+    let world = app.world_mut();
+    let mut copies = world.query_filtered::<(&SkinnedMesh, &Mesh3d), InTheWater>();
+    let meshes = world.resource::<Assets<Mesh>>();
+    let triangles = |mesh| meshes.get(mesh).and_then(Mesh::indices).map_or(0, |it| it.len() / 3);
+    copies.iter(world).map(|(skin, mesh)| (skin.joints.clone(), triangles(&mesh.0))).collect()
+}
+
+#[test]
+fn the_water_shows_the_same_parts_with_few_triangles() {
+    let mut app = game(Platform::Computer);
+    for broken in [Broken::default(), Broken::default().with(Part::ALL[0])] {
+        set(&mut app, broken);
+        let start = Instant::now();
+        while in_the_water(&mut app).is_empty() && start.elapsed() < LONGEST_LOAD {
+            app.update();
+            std::thread::sleep(Duration::from_millis(5));
+        }
+        let copies = in_the_water(&mut app);
+        let [(parts, triangles)] = copies.as_slice() else { panic!("{} copies", copies.len()) };
+        assert_eq!(*parts, joined(&mut app));
+        assert!((1_000..7_000).contains(triangles), "{triangles} triangles");
+    }
+    // A phone mirrors no street.
+    assert!(in_the_water(&mut game(Platform::Phone)).is_empty());
 }

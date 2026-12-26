@@ -1,14 +1,15 @@
 //! How drunk the driver is now, and how that slows him down. The rule is in `benskin_sim::drink`.
 //!
-//! It goes away while he rides, walks or sits, and with a night of sleep.
+//! It goes away while he rides, walks or sits, and with a night of sleep. A day that ends
+//! while he works does not make him sober.
 
 use benskin_sim::drink::Drunk;
 use bevy::prelude::*;
 
 use crate::{
     bike,
-    purse::Evening,
     reaction::{Cause, Reactions},
+    theft::night::Morning,
 };
 
 /// How drunk the driver is. The savings bring it back in the game that opens.
@@ -22,18 +23,18 @@ impl Plugin for DrunkPlugin {
     fn build(&self, app: &mut App) {
         app.init_resource::<HowDrunk>()
             .init_resource::<Reactions>()
-            .add_message::<Evening>()
+            .add_message::<Morning>()
             .add_systems(FixedUpdate, sober_up.before(bike::drive));
     }
 }
 
 fn sober_up(
     time: Res<Time>,
-    mut evenings: MessageReader<Evening>,
+    mut mornings: MessageReader<Morning>,
     mut drunk: ResMut<HowDrunk>,
     mut reactions: ResMut<Reactions>,
 ) {
-    let slept = evenings.read().count() > 0;
+    let slept = mornings.read().count() > 0;
     let now = if slept { Drunk::SOBER } else { drunk.0.later(time.delta_secs()) };
     drunk.set_if_neq(HowDrunk(now));
     let reaction = now.reaction();
@@ -53,7 +54,7 @@ mod tests {
         app.add_plugins(MinimalPlugins)
             .insert_resource(HowDrunk(Drunk::after(beers)))
             .init_resource::<Reactions>()
-            .add_message::<Evening>()
+            .add_message::<Morning>()
             .add_systems(Update, sober_up);
         app
     }
@@ -71,9 +72,9 @@ mod tests {
     }
 
     #[test]
-    fn a_night_makes_him_sober() {
+    fn a_night_of_sleep_makes_him_sober() {
         let mut app = game(4.0);
-        app.world_mut().write_message(Evening { fee: 0 });
+        app.world_mut().write_message(Morning { robbed: false });
         app.update();
         assert!(app.world().resource::<HowDrunk>().0.is_sober());
     }

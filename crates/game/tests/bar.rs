@@ -5,12 +5,15 @@ use std::time::Duration;
 use avian3d::prelude::{Position, RigidBodyDisabled};
 use benskin::{
     SimulationPlugin,
+    adapters::MemoryStore,
     bar::{AtTheBar, BarAsk, LIFTS_FOR},
     drunk::HowDrunk,
     ground::Shape,
     on_foot::{ChangeSeat, HEIGHT, OnFoot},
+    ports::TextStore,
     purse::Purse,
     reaction::Reactions,
+    savings::SavingsPlugin,
     town::Built,
     weather::Day,
 };
@@ -19,7 +22,6 @@ use benskin_sim::{
     map::BuildingKind,
     relief::Relief,
     tariffs::Tariffs,
-    wallet::Wallet,
 };
 use bevy::{prelude::*, time::TimeUpdateStrategy};
 
@@ -29,19 +31,29 @@ const CASH: i64 = 5_000;
 /// The driver on foot, in front of a bar.
 struct Evening(App);
 
+/// A game that goes on from this store.
+fn start(store: MemoryStore) -> App {
+    let mut app = App::new();
+    app.add_plugins((MinimalPlugins, TransformPlugin, SimulationPlugin, SavingsPlugin::new(store)))
+        .insert_resource(TimeUpdateStrategy::ManualDuration(Duration::from_micros(15_625)))
+        .insert_resource(Shape(Relief::flat()));
+    app.finish();
+    app.cleanup();
+    app
+}
+
 impl Evening {
     fn new() -> Self {
-        let mut app = App::new();
-        app.add_plugins((MinimalPlugins, TransformPlugin, SimulationPlugin))
-            .insert_resource(TimeUpdateStrategy::ManualDuration(Duration::from_micros(15_625)))
-            .insert_resource(Shape(Relief::flat()))
-            .insert_resource(Purse::with(Wallet { cash: CASH, mobile: 0 }));
-        app.finish();
-        app.cleanup();
-        let mut evening = Self(app);
+        Self::saved_in(MemoryStore::default())
+    }
+
+    fn saved_in(store: MemoryStore) -> Self {
+        assert!(store.save(&format!("cash {CASH}\n")).is_ok());
+        let mut evening = Self(start(store));
         evening.wait(0.5);
         evening.0.world_mut().write_message(ChangeSeat);
-        evening.wait(0.1);
+        // He gets off the bike first.
+        evening.wait(3.0);
         let bar = evening.bar();
         let at = bar.transform_point(Vec3::new(0.0, HEIGHT / 2.0, 6.0));
         let mut walker = evening.0.world_mut().query_filtered::<&mut Position, With<OnFoot>>();
@@ -66,6 +78,18 @@ impl Evening {
     /// Goes in and takes the short way.
     fn enter(&mut self) -> &mut Self {
         self.ask(BarAsk::Enter).ask(BarAsk::Skip)
+    }
+
+    /// Waits for the best moment, which comes within some seconds, and drinks.
+    fn sip(&mut self) -> &mut Self {
+        for _ in 0..600 {
+            let glass = self.visit().and_then(|visit| visit.glass);
+            if glass.is_none_or(|glass| glass.aside().abs() < glass.mouth() / 2.0) {
+                break;
+            }
+            self.wait(0.02);
+        }
+        self.ask(BarAsk::Lift).wait(LIFTS_FOR)
     }
 
     /// Lifts the glass until it is empty, whether he drinks or spills.
@@ -131,17 +155,23 @@ fn a_drink_costs_money_and_time_and_makes_him_slow() {
     let tariffs = Tariffs::shipped().unwrap();
     assert_eq!(evening.cash(), CASH - tariffs.bar.beer);
     assert!(evening.0.world().resource::<Day>().second() >= before + tariffs.time.glass);
-    // The best moment for a sip comes within some seconds.
-    for _ in 0..600 {
-        let glass = evening.visit().unwrap().glass.unwrap();
-        if glass.aside().abs() < glass.mouth() / 2.0 {
-            break;
-        }
-        evening.wait(0.02);
-    }
-    evening.ask(BarAsk::Lift).wait(LIFTS_FOR);
+    evening.sip();
     assert!(evening.drunk().beers() > 0.2);
     assert!(evening.0.world().resource::<Reactions>().now().late() > 0.0);
+}
+
+#[test]
+fn whoever_quits_the_game_is_still_drunk_at_the_next_start() {
+    let store = MemoryStore::default();
+    let mut evening = Evening::saved_in(store.clone());
+    evening.enter().ask(BarAsk::Order(Drink::Beer)).sip().sip();
+    let (beers, cash) = (evening.drunk().beers(), evening.cash());
+    assert!(beers > 0.5);
+
+    let mut next = Evening(start(store));
+    next.wait(0.1);
+    assert!((next.drunk().beers() - beers).abs() < 0.05, "{} of {beers}", next.drunk().beers());
+    assert_eq!(next.cash(), cash);
 }
 
 #[test]

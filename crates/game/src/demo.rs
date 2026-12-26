@@ -73,6 +73,7 @@ const MODULES: &[Module] = &[
     Module { name: "client", what: "Who rides or waits", units: clients::UNITS },
     Module { name: "crash", what: "The bike rides into something by itself", units: crash::UNITS },
     Module { name: "crossing", what: "Who crosses the street", units: street::CROSSINGS },
+    Module { name: "people", what: "Those who live in the town", units: street::PEOPLE },
     Module { name: "place", what: "Where the ride starts", units: place::UNITS },
     Module { name: "police", what: "A check, 60 m ahead", units: police::UNITS },
     Module { name: "theft", what: "The bike is parked, and a thief comes", units: theft::UNITS },

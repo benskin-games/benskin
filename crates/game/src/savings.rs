@@ -170,9 +170,10 @@ impl Savings {
         self.broken.parts().count()
     }
 
-    /// The same without what changes all the time. Each glass costs money, so the game saves it.
+    /// The same without what changes all the time. Of the alcohol it keeps steps of a quarter of a beer:
+    /// no sip is lost, and the game does not save at each moment while he gets sober.
     fn without_the_hour(self) -> Self {
-        Self { second: 0, drunk: 0, ..self }
+        Self { second: 0, drunk: self.drunk.div_ceil(25), ..self }
     }
 }
 

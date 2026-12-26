@@ -9,7 +9,8 @@ seed always gives the same map. `x` goes to the right and `z` goes back. The bik
 The town is one map without any loading screen. Each quarter has its own kind of streets, as in a
 real town. The first three lie side by side, and `crates/sim/src/layout.rs` draws them. The four
 others stand around them, and `crates/sim/src/layout/outskirts.rs` draws those. Seven newer ones fill the
-land between, each in its own file: see [the town plan](town-plan.md).
+land between, each in its own file: see [the town plan](town-plan.md). Other maps lie behind the toll, one of
+them [a village in the forest](forest-village.md).
 
 | Quarter | Where | Its [ground](soils.md) | Its streets |
 |---|---|---|---|
@@ -35,11 +36,15 @@ leave it. In the east the ring is good asphalt. In the west it is a track of ear
 | Bus station | The painted gate. A bike can ride through it |
 | Housing estate | The water tower |
 | Lowland | The hall of the chief, where the track from the north arrives |
+| Ministries | The tower beside the roundabout, 58 m high |
 | Stadium | The four masts, 22 m high, and the yellow roof of the stand |
 
 `Map::first_streets` counts the streets of the first three quarters. Their houses are placed first,
 as if the rest did not exist. So a new street outside never moves a house that players know. It only
 removes the ones in its way.
+
+Three rivers and the sea bound the town in the west, the east and the south: see
+[rivers, the sea and bridges](water.md).
 
 ## The centre
 
@@ -58,6 +63,25 @@ removes the ones in its way.
 The kiosk stands beside the crossroads, across from a monument that shows from far away: the
 landmark of the centre. The workshop stands beside the main street at `z` = -240. Both
 are off the road. A client who runs away stays in the street where they jumped off.
+
+## The ministries
+
+The avenue is the best road of the quarter. It ends in a ring road around the carved poles, at 400,
+-470. The large buildings stand along both:
+
+| Building | Kind | What a bike can do there |
+|---|---|---|
+| Tower | `MinistryTower` | Nothing. Its walls are solid |
+| Long block, with two looks | `MinistrySlab` | Nothing |
+| Office with a yard, with two looks | `MinistryOffice` | Ride into the yard through the open gate. A night guard sits there |
+| Council hall | `CouncilHall` | Nothing |
+
+The town keeps the quarter clean. Its streets have the life `Life::Ministries`: a mown lawn and a row
+of palms on both sides, a swept road, and no rubbish. A ministry that stands alone in another street
+is as dirty as that street. One stands at 139, -560.
+
+`crates/game/src/town/solids.rs` says which parts of each are solid. `show/ministry_look.rs` names
+the models and says from how far each one shows.
 
 ## Where police checks stand
 
@@ -132,6 +156,7 @@ Some kinds have several looks on the same ground. The `variant` of the building 
 | `TwoStorey` | House of two floors, or one of two wooden houses with a balcony |
 | `Rooms` | Two rows of rooms |
 | `StiltHouse` | Two wooden houses on stilts |
+| `EarthHouse` | Two houses of earth under a roof of raffia, in the [forest village](forest-village.md#the-houses) |
 | `TradingHouse` | Two old trading houses |
 | `Unfinished` | Empty frame, or one of two unfinished houses where people live on the ground floor |
 

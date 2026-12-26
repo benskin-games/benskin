@@ -10,6 +10,7 @@ use super::{AfterTheScene, Scene, Stage, Unit, place, ready::is_ready, unit};
 use crate::{
     bar::{AtTheBar, BarAsk},
     bike::{self, Bike},
+    busy::Busy,
     drunk::HowDrunk,
     ground::Shape,
     on_foot::{self, ChangeSeat, OnFoot},
@@ -90,7 +91,8 @@ fn park(
     seat.write(ChangeSeat);
 }
 
-type Walker = (With<OnFoot>, Without<Built>, Without<Bike>);
+/// He is off his bike.
+type Walker = (With<OnFoot>, Without<Busy>, Without<Built>, Without<Bike>);
 
 /// He starts in front of the door.
 fn stand(
@@ -116,9 +118,10 @@ fn ask(
     (time, mut since): (Res<Time>, Local<f32>),
     mut asks: ResMut<Asks>,
     visit: Option<Single<&AtTheBar>>,
+    walker: Query<(), Walker>,
     mut asked: MessageWriter<BarAsk>,
 ) {
-    *since += time.delta_secs();
+    *since = if walker.is_empty() && visit.is_none() { 0.0 } else { *since + time.delta_secs() };
     let Some((next, others)) = asks.0.split_first() else { return };
     let may = match next {
         BarAsk::Enter => *since > 0.5,
