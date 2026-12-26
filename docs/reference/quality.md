@@ -28,6 +28,9 @@ The evening casts shadows from 16:00 until the sun sets at 18:30. When the weath
 changes, all shadows get darker or paler together, and they always reach equally far.
 The moon and the lamps cast none. The browser draws one cascade at most.
 
+The level also sets how many cars drive around the player. It is 3 on Least, 4 on Light,
+8 on Medium, 12 on Strong and 16 on Full. Every level has the same parked vehicles.
+
 Everything also has a soft dark patch under it. It fades out with the distance: on Strong and Full
 twice as far away as on the levels below.
 
@@ -135,8 +138,8 @@ The level says from how far each one shows:
 | Full | up to 280 m | up to 880 m | up to 160 m | up to 500 m |
 
 A house with two floors shows its whole model up to 15 m on Least and 16 m on Light. A shop or a bar
-does so up to 13 m and 14 m. An unfinished house and the open roof of a market do so up to 12 m and
-13 m. The main parts keep the doors and the windows.
+does so up to 13 m and 14 m. An unfinished house, the open roof of a market and the gate of
+the station do so up to 12 m and 13 m. The main parts keep the doors and the windows.
 
 Crates and baskets of fruit have many triangles. Least and Light show a light copy as their whole
 model. The goods that hold them show the whole model up to 12 m on Medium, 20 m on Strong and 30 m
@@ -174,7 +177,7 @@ show no stones beside the roads. They come and go little by little.
 On Least and Light, a part of the map shows no buildings when its middle is more than 170 m away. The
 rows of houses hide most of it. Bushes
 show up to 90 m on Least and up to 110 m on Light. A vehicle shows its plain model
-up to 6 m on Least and 6.5 m on Light. Its light copy follows, up to 30 m and 40 m. Farther away it
+up to 6 m on Least and 6.5 m on Light. Its light copy follows, up to 28 m and 30 m. Farther away it
 is plain boxes.
 
 The plain model of a vehicle has 5,000 to 10,500 triangles, and its light copy at most 1,000. Every
