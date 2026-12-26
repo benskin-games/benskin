@@ -27,6 +27,7 @@ fn landmark(region: Region, place: PlaceKind) -> Option<Landmark> {
         PlaceKind::BusStation => (BuildingKind::StationGate, (-22.0, -11.5), (0.0, 1.0)),
         PlaceKind::HousingEstate => (BuildingKind::WaterTower, (16.0, 16.0), (0.0, -1.0)),
         PlaceKind::Lowland => (BuildingKind::ChiefHall, (20.0, -22.0), (-1.0, 0.0)),
+        PlaceKind::Hill => (BuildingKind::HillMast, (-15.0, 13.0), (0.371_390_7, -0.928_476_7)),
         PlaceKind::Ministries => (BuildingKind::MinistryTower, (19.0, 0.0), (-1.0, 0.0)),
         // A place without a landmark yet.
         _ => return None,

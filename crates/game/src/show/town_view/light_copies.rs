@@ -106,6 +106,15 @@ const LIGHT_COPIES: &[(&str, &str)] = light_copies!["-light":
     "prop-washing-line"
 ];
 
+/// The quarter on the hill. Its light copies show a texture of their own.
+const HILL: &[(&str, &str)] = light_copies!["-simple":
+    "building-hill-house"
+    "building-hill-house-2"
+    "building-hill-house-3"
+    "building-hill-mast"
+    "building-market-shed"
+];
+
 /// The food of the stalls, with what it lies in. It wears a shared picture: see `food.rs`.
 const FOOD: &[(&str, &str)] = light_copies!["-simple":
     "prop-basket-peppers"
@@ -137,7 +146,7 @@ const FOOD: &[(&str, &str)] = light_copies!["-simple":
 
 /// The file of the light copy of this model, if it has one.
 pub(super) fn light_copy(model: &str) -> Option<&'static str> {
-    let mut all = LIGHT_COPIES.iter().chain(FOOD);
+    let mut all = LIGHT_COPIES.iter().chain(HILL).chain(FOOD);
     all.find(|(whole, _)| *whole == model).map(|&(_, light)| light)
 }
 

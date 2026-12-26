@@ -3,10 +3,10 @@
 
 use benskin_sim::{floors::Slab, map::BuildingKind};
 
-use super::Look;
+use super::{Look, hill};
 
 /// A slab from its left to its right side and from its back to its front, this high.
-const fn slab(sides: (f32, f32), ends: (f32, f32), up: f32) -> Slab {
+pub(super) const fn slab(sides: (f32, f32), ends: (f32, f32), up: f32) -> Slab {
     Slab { sides, ends, up }
 }
 
@@ -96,6 +96,7 @@ impl Look {
                 }
             }
             (BuildingKind::GlassOffice, _) => &const { [slab((-6.95, 6.95), (-5.95, 5.95), 0.25)] },
+            (BuildingKind::HillHouse, _) => hill::floor(edition),
             // The hut at the back.
             (BuildingKind::Scrapyard, _) => &const { [slab((-4.0, -1.65), (-3.2, -1.35), 0.11)] },
             (BuildingKind::MarketHall, _) => &const { market_hall() },

@@ -204,6 +204,16 @@ mod tests {
     }
 
     #[test]
+    fn no_tree_or_high_grass_grows_on_the_pitch() {
+        let map = Map::of(Region::MountainTown, 21);
+        let grove = crate::grove::Groves::of(&map);
+        let around = Area { low: (147.0, -675.0), high: (183.0, -615.0) };
+        let on_it = |it: &crate::grove::Plant| around.contains(it.at.0, it.at.1);
+        assert!(!grove.trees(&around).iter().any(on_it), "a tree");
+        assert!(!grove.low_plants(&around).iter().any(on_it), "high grass");
+    }
+
+    #[test]
     fn nobody_builds_before_the_doors_of_the_churches() {
         let buildings = Map::of(Region::MountainTown, 21).buildings();
         let is_a_church =

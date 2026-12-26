@@ -14,6 +14,8 @@ use crate::{
     view::{CHARCOAL, RIPE_PLANTAIN},
 };
 
+/// Bare blocks, grey with dust.
+const CONCRETE: Color = Color::srgb_u8(0x8c, 0x86, 0x7a);
 /// How high the top of a plastic table is, in metres.
 const TABLE_TOP: f32 = 0.72;
 
@@ -102,6 +104,29 @@ pub(super) fn unfinished() -> Vec<(Vec3, Vec3)> {
     floors.into_iter().chain(posts).chain([walls, tank]).collect()
 }
 
+/// A house on a hill. Blocks of concrete under its base of stones reach the ground where it falls away.
+/// The stairs in front of the base are this much deeper than what is behind it, in metres.
+fn on_blocks(house: &'static str, stairs: f32) -> Vec<Part> {
+    let size = Vec3::new(7.3, 0.9, 5.9 - stairs / 2.0);
+    let middle = Vec3::new(0.0, -size.y / 2.0, -stairs);
+    vec![model(house), Part::Plain(middle, size, CONCRETE)]
+}
+
+/// The roof of a small market, with goods on its three front tables.
+fn market_shed() -> Vec<Part> {
+    /// How high the tables are, and how far they stand in front of the middle, in metres.
+    const TABLES: (f32, f32) = (0.93, 1.62);
+    let goods = [
+        ("prop-goods-tomatoes", -3.2),
+        ("prop-goods-peanuts", -2.4),
+        ("prop-goods-greens", 0.0),
+        ("prop-goods-avocados", 2.4),
+        ("prop-goods-tomatoes", 3.2),
+    ];
+    let on = |(name, x)| Part::Model(name, Transform::from_xyz(x, TABLES.0, TABLES.1));
+    [model("building-market-shed")].into_iter().chain(goods.map(on)).collect()
+}
+
 /// The fence, the hut, the gate and the sign of the scrapyard. Those of the fence lie between the two
 /// sides of its sheets, so that nobody in the yard sees them.
 pub(super) fn scrapyard() -> Vec<(Vec3, Vec3, Option<Color>)> {
@@ -179,6 +204,16 @@ fn building(kind: BuildingKind, edition: u8) -> Vec<Part> {
         (BuildingKind::StationGate, _) => vec![model("building-station-gate")],
         (BuildingKind::WaterTower, _) => vec![model("building-water-tower")],
         (BuildingKind::ChiefHall, _) => vec![model("building-chief-hall")],
+        (BuildingKind::HillHouse, 0) => on_blocks("building-hill-house", 0.32),
+        (BuildingKind::HillHouse, 1) => on_blocks("building-hill-house-2", 0.0),
+        (BuildingKind::HillHouse, _) => {
+            // Between the last step and the terrace, the model has a gap as wide as a hand.
+            let gap =
+                Part::Plain(Vec3::new(3.56, 2.08, 2.74), Vec3::new(0.38, 0.06, 0.16), CONCRETE);
+            on_blocks("building-hill-house-3", 0.25).into_iter().chain([gap]).collect()
+        }
+        (BuildingKind::HillMast, _) => vec![model("building-hill-mast")],
+        (BuildingKind::HillShed, _) => market_shed(),
         // `textured` names their models.
         (
             BuildingKind::MinistryTower

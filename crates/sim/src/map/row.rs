@@ -79,7 +79,9 @@ impl Map {
                 (middle <= street.length() + PAST_THE_END).then_some((kind, front, room, deep))
             };
             // Where there is no room for a large building, people put up a smaller one.
-            let mut kinds = std::iter::once(kind).chain(life.smaller().iter().copied());
+            let mut kinds = std::iter::once(kind)
+                .chain(life.smaller().iter().copied())
+                .map(|kind| self.kind_on_a_slope(kind, street, side, done));
             let free = kinds
                 .find_map(|kind| lot(kind).filter(|it| self.is_free(&it.3, neighbour, buildings)));
             let width = free.map_or(kind, |it| it.0).size().0;
