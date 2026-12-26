@@ -47,8 +47,8 @@ fn careful_controls(app: &mut App, place: Transform) -> Controls {
             };
             (other.translation.x + aside, at.z - other.translation.z)
         })
-        // The camera is 8 m behind the bike, so the player sees who is about to overtake.
-        .filter(|(_, ahead)| (-7.0..35.0).contains(ahead))
+        // The mirrors show who is about to overtake.
+        .filter(|(_, ahead)| (-14.0..35.0).contains(ahead))
         .collect();
     let crowded = |line: f32| -> f32 {
         let near = around.iter().filter(|(x, _)| (x - line).abs() < 1.9);

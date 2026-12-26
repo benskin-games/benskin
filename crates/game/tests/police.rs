@@ -92,9 +92,14 @@ fn put_the_bike(app: &mut App, x: f32, z: f32) {
 fn meet(app: &mut App, x: f32, stops: bool) -> Option<Checked> {
     put_the_bike(app, x, 0.0);
     let end = if stops { LINE + 13.0 } else { LINE - 15.0 };
-    while bike(app).0.z > end {
+    // 80 seconds are far more than it needs.
+    for _ in 0..5_000 {
+        if bike(app).0.z <= end {
+            break;
+        }
         hold(app, RIDE, 1);
     }
+    assert!(bike(app).0.z <= end, "something stops the bike at {}", bike(app).0);
     if stops {
         while bike(app).1 > 0.4 {
             hold(app, BRAKE, 1);
@@ -239,7 +244,8 @@ fn way_beside_the_street() -> Option<f32> {
     let ways = (40..400u16).map(|step| f32::from(step) / 2.0).flat_map(|x| [x, -x]);
     let is_free = |x: &f32| {
         let way = Area { low: (x - 1.0, LINE - 20.0), high: (x + 1.0, 5.0) };
-        solid.iter().all(|it| !it.overlaps(way))
+        let is_dry = (LINE as i16 - 20..=5).all(|z| !map.waters.is_near(*x, f32::from(z), 3.0));
+        is_dry && solid.iter().all(|it| !it.overlaps(way))
     };
     ways.into_iter().find(is_free)
 }

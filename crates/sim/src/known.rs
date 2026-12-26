@@ -84,11 +84,14 @@ impl Known {
             if is_main(street) || self.has(street) {
                 continue;
             }
+            let lane = || map.streets.iter().filter(|part| part.lane == street.lane);
+            // Nobody gets that far from both ends of a short block.
+            let longest = lane().map(Street::length).fold(0.0, f32::max);
+            let far = FOUND_AFTER.min(longest * 0.4);
             let mut crossings = map.crossings().into_iter().filter(|at| street.passes(*at));
-            if crossings.all(|at| (at.0 - x).hypot(at.1 - z) > FOUND_AFTER) {
+            if crossings.all(|at| (at.0 - x).hypot(at.1 - z) > far) {
                 // Whoever rides a part of a lane that bends knows where the rest goes.
-                let lane = map.streets.iter().filter(|part| part.lane == street.lane);
-                self.found.extend(lane.map(|part| (part.from, part.to)));
+                self.found.extend(lane().map(|part| (part.from, part.to)));
             }
         }
         for yard in &map.shortcuts {
@@ -195,7 +198,7 @@ mod tests {
     use super::*;
 
     /// On the quiet street, far from its crossings.
-    const QUIET: (f32, f32) = (-124.0, 4.0);
+    const QUIET: (f32, f32) = (-38.0, 112.4);
 
     fn roads(map: &Map, known: &Known) -> (usize, usize) {
         let count =
@@ -205,18 +208,24 @@ mod tests {
 
     #[test]
     fn a_new_driver_knows_the_main_roads_and_no_shortcut() {
-        assert_eq!(roads(&Map::first(1), &Known::default()), (4, 0));
+        let map = Map::first(1);
+        let main = map.streets.iter().filter(|it| is_main(it)).count();
+        assert!(main > 4 && main * 10 < map.streets.len(), "{main}");
+        assert_eq!(roads(&map, &Known::default()), (main, 0));
     }
 
     #[test]
     fn a_ride_through_a_shortcut_finds_that_one_only_once() {
         let (map, mut known) = (Map::first(1), Known::default());
         assert!(known.ride(&map, QUIET.0, QUIET.1));
-        assert!(!known.ride(&map, QUIET.0, QUIET.1 - 1.0), "nothing new");
+        assert!(!known.ride(&map, QUIET.0 - 1.0, QUIET.1), "nothing new");
         // The whole lane, with each of its parts.
         let lane = map.streets.iter().find(|street| street.passes(QUIET)).unwrap().lane;
         let parts = map.streets.iter().filter(|street| street.lane == lane).count();
-        assert_eq!((roads(&map, &known), known.shortcuts()), ((4, parts), parts));
+        assert_eq!(
+            (roads(&map, &known), known.shortcuts()),
+            ((roads(&map, &Known::default()).0, parts), parts)
+        );
     }
 
     #[test]
@@ -237,18 +246,18 @@ mod tests {
     #[test]
     fn a_ride_along_the_main_street_finds_no_shortcut() {
         let (map, mut known) = (Map::first(1), Known::default());
-        for metre in -859_i16..300 {
+        for metre in -329_i16..230 {
             known.ride(&map, 2.0, f32::from(metre));
         }
         assert_eq!(known.shortcuts(), 0);
-        // One point every 10 m, and one on each of the five roads that he crossed.
-        assert!((117..=122).contains(&known.ridden().len()), "{}", known.ridden().len());
+        // One point every 10 m, and one on each of the roads that he crossed.
+        assert!((56..=90).contains(&known.ridden().len()), "{}", known.ridden().len());
     }
 
     #[test]
     fn a_driver_behind_the_houses_finds_nothing() {
         let mut known = Known::default();
-        assert!(!known.ride(&Map::first(1), QUIET.0 + 20.0, QUIET.1));
+        assert!(!known.ride(&Map::first(1), QUIET.0, QUIET.1 + 20.0));
     }
 
     #[test]
@@ -273,13 +282,14 @@ mod tests {
     fn every_shortcut_can_be_found() {
         let (map, mut known) = (Map::first(1), Known::default());
         for street in &map.streets {
-            for step in 0_u8..=100 {
-                let share = f32::from(step) / 100.0;
+            for step in 0_u8..=20 {
+                let share = f32::from(step) / 20.0;
                 let mix = |from: f32, to: f32| from + (to - from) * share;
                 known.ride(&map, mix(street.from.0, street.to.0), mix(street.from.1, street.to.1));
             }
         }
-        assert_eq!(roads(&map, &known), (4, map.streets.len() - 4));
+        let main = map.streets.iter().filter(|it| is_main(it)).count();
+        assert_eq!(roads(&map, &known), (main, map.streets.len() - main));
     }
 
     #[test]

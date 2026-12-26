@@ -1,5 +1,7 @@
 //! The large map.
 
+use benskin_sim::map::Life;
+
 use super::*;
 
 fn map_open(app: &App) -> bool {
@@ -43,8 +45,11 @@ fn the_settings_page_hides_the_map() {
 #[test]
 fn a_shortcut_stays_on_the_map_at_the_next_start() {
     let store = MemoryStore::default();
+    let map = benskin_sim::map::Map::first(1);
+    // The middle of a small street, far from its two crossings.
+    let lane = map.streets.iter().find(|it| it.life == Life::OldHomes && it.length() > 45.0);
+    let (x, z) = lane.map(|it| it.point(it.length() / 2.0, 0.0)).unwrap();
     let shortcuts = |app: &App| {
-        let map = benskin_sim::map::Map::first(1);
         let known = &app.world().resource::<Found>().0;
         map.streets.iter().filter(|street| known.road(street) == Some(Road::Shortcut)).count()
     };
@@ -55,7 +60,7 @@ fn a_shortcut_stays_on_the_map_at_the_next_start() {
     // The smoothing may take it back to where the physics left it.
     let mut bike = world.entity_mut(bike);
     bike.remove_with_requires::<TransformInterpolation>();
-    bike.get_mut::<Transform>().unwrap().translation = Vec3::new(-124.0, 1.0, 4.0);
+    bike.get_mut::<Transform>().unwrap().translation = Vec3::new(x, 1.0, z);
     frames(&mut app, 2);
     // One lane, with each of its parts between two bends.
     let found = shortcuts(&app);

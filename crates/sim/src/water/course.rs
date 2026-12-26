@@ -254,6 +254,14 @@ impl Course {
         }
     }
 
+    /// The bed of the sea where all of these places are far out. It is level there, and the strips
+    /// along the shore would not cover it: they cross each other far outside a bend.
+    pub(super) fn level_bed(&self, places: [Point; 4]) -> Option<f32> {
+        let bed = *self.heights.last()?;
+        let is_far_out = |&(x, z): &Point| self.aside(x, z) > self.reach();
+        (!self.has_an_end() && places.iter().all(is_far_out)).then_some(bed)
+    }
+
     /// Whether the ground is level again on the right of the line. The sea has no other side.
     fn has_an_end(&self) -> bool {
         self.heights.last().is_some_and(|it| *it == 0.0)

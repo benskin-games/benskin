@@ -13,15 +13,15 @@ type Point = (f32, f32);
 
 /// Where each part of the line begins and ends. A pylon stands at each of these places, or close by.
 ///
-/// It comes in beside the road to the other towns, turns at the factories, follows the boulevard, and
-/// goes out in the west.
+/// It comes in beside the road to the other towns, turns at the factories, and goes out in the west,
+/// north of the university.
 const WAY: [Point; 6] = [
-    (1176.0, -1034.0),
-    (620.0, -1034.0),
-    (330.0, -940.0),
-    (210.0, -674.0),
-    (-520.0, -674.0),
-    (-640.0, -590.0),
+    (1176.0, -1050.0),
+    (800.0, -1045.0),
+    (560.0, -1060.0),
+    (330.0, -1100.0),
+    (-120.0, -1110.0),
+    (-740.0, -1130.0),
 ];
 /// The longest way from one pylon to the next.
 const LONGEST: f32 = 135.0;

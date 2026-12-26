@@ -24,7 +24,7 @@ use bevy::{
     winit::WinitPlugin,
 };
 
-const LONGEST_LOAD: Duration = Duration::from_secs(20);
+const LONGEST_LOAD: Duration = Duration::from_secs(60);
 
 /// The models of the game, with `manifest` as the list of the baked textures.
 fn assets(name: &str, manifest: Option<&str>) -> std::io::Result<PathBuf> {

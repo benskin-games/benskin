@@ -53,8 +53,9 @@ mod tests {
         draw(&mut sheet, &map, |paint| paint);
         assert_eq!(sheet.at(-600.0, 750.0), WATER, "the sea");
         assert_eq!(sheet.at(-600.0, 640.0), [0; 3], "land");
-        let river = map.waters.rivers[0].points();
-        let mouth = river.iter().find(|point| point.1 > 620.0).copied().unwrap_or_default();
-        assert_eq!(sheet.at(mouth.0, mouth.1), WATER, "the large river");
+        let rivers = map.waters.rivers.iter().flat_map(|river| river.points());
+        let mut in_the_picture = rivers.filter(|point| area.contains(point.0, point.1));
+        let mouth = in_the_picture.next().copied().unwrap_or_default();
+        assert_eq!(sheet.at(mouth.0, mouth.1), WATER, "a river");
     }
 }
