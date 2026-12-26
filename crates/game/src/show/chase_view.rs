@@ -84,6 +84,11 @@ impl Looks {
 #[derive(Component)]
 pub struct Scrap;
 
+/// Numbers that tell the animals apart. A large town has more animals than there are numbers.
+fn numbers() -> impl Iterator<Item = u8> {
+    (0..=u8::MAX).cycle()
+}
+
 fn dress(
     mut commands: Commands,
     mut looks: ResMut<Looks>,
@@ -92,7 +97,7 @@ fn dress(
     mut materials: ResMut<Assets<StandardMaterial>>,
     chasers: Query<(Entity, &Chaser), Added<Chaser>>,
 ) {
-    for (number, (body, chaser)) in (0..).zip(&chasers) {
+    for (number, (body, chaser)) in numbers().zip(&chasers) {
         let beast = chaser.beast();
         let ground = -beast.size()[1] / 2.0;
         let (shape, paint) = looks.plain(beast, &mut crossers, &mut meshes, &mut materials);
@@ -188,6 +193,11 @@ fn on_four_legs([length, height, width]: [f32; 3], coat: Color, belly: f32) -> V
 #[cfg(test)]
 mod tests {
     use super::*;
+
+    #[test]
+    fn a_town_can_have_more_animals_than_numbers() {
+        assert_eq!(numbers().nth(300), Some(44));
+    }
 
     #[test]
     fn each_plain_shape_stands_on_the_ground_and_is_as_large_as_its_animal() {
