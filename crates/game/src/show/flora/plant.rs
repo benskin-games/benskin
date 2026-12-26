@@ -36,6 +36,19 @@ pub(super) struct Paint {
     pub(super) color: Vec3,
 }
 
+impl Paint {
+    /// What `leafy.wesl` reads from a stem: -1 for bark with deep grooves, -2 for smooth bark, -3 for the
+    /// trunk of a palm, and 0 for a green stem.
+    fn wood(self) -> f32 {
+        match self.cell {
+            Cell::Bark => -1.0,
+            Cell::PaleBark => -2.0,
+            Cell::PalmBark => -3.0,
+            _ => 0.0,
+        }
+    }
+}
+
 /// A leaf that is one long strip.
 #[derive(Debug, Clone, Copy)]
 pub(super) struct Strip {
@@ -130,7 +143,7 @@ impl Plant {
                         out,
                         paint.color * shade,
                         place,
-                        [bends(at.y), 0.0],
+                        [bends(at.y), paint.wood()],
                     )
                 })
                 .collect();
@@ -314,8 +327,8 @@ impl Plant {
     /// pictures from the sides next to that of the camera.
     ///
     /// Their normals say how the plant is turned. The first number of their colours is the width of a
-    /// picture in the album, and the second one tells the two apart. The second texture coordinates
-    /// say how far a corner is from the foot, across and up.
+    /// picture in the album, the second one tells the two apart, and the third one is 1 at the top. The
+    /// second texture coordinates say how far a corner is from the foot, across and up.
     pub(super) fn portrait(&mut self, frame: Frame, foot: Vec3, turn: Quat, size: f32) {
         let [left, top, bottom, wide] = frame.place();
         for (number, along) in [(0.0, Vec3::X), (1.0, Vec3::Z)] {
@@ -326,10 +339,11 @@ impl Plant {
                 (1.0, frame.high, top),
                 (-1.0, frame.high, top),
             ] {
+                let is_top = f32::from(u8::from(down == top));
                 let (across, up) = (side * frame.wide * size, up * size);
                 self.corners.push(foot + along * across + Vec3::Y * up);
                 self.normals.push(turn * Vec3::X);
-                self.colors.push([wide, number, 0.0, 1.0]);
+                self.colors.push([wide, number, is_top, 1.0]);
                 self.places.push([left, down]);
                 self.sway.push([across, up]);
             }
