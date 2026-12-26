@@ -33,6 +33,14 @@ android {
         }
     }
 
+    packaging {
+        jniLibs {
+            // The code of the game is half of the package, and a third of its size when compressed. The
+            // phone unpacks it once, when it installs the game.
+            useLegacyPackaging = true
+        }
+    }
+
     compileOptions {
         sourceCompatibility JavaVersion.VERSION_17
         targetCompatibility JavaVersion.VERSION_17

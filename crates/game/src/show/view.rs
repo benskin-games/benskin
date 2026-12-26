@@ -24,7 +24,10 @@ use crate::{
     riders::TaxiLook,
     runaway::Runner,
     settings_page::{self, PageInput},
-    show::{hard_edges::HardEdgesPlugin, smaller_picture::SmallerPicturePlugin},
+    show::{
+        hard_edges::HardEdgesPlugin, plain_film::PlainFilmPlugin,
+        smaller_picture::SmallerPicturePlugin,
+    },
     sky::SkyPlugin,
     small::SmallPlugin,
     textures::TextureTier,
@@ -35,6 +38,7 @@ use crate::{
 };
 
 mod ahead;
+mod blocks;
 mod camera;
 mod dressing;
 mod ground_mesh;
@@ -43,6 +47,7 @@ mod joined;
 mod jolt;
 mod looks;
 mod seen_ground;
+mod smooth_ground;
 
 use ahead::{see_as_far_as_the_level, shape_the_roads_ahead};
 pub(crate) use camera::follow;
@@ -116,7 +121,13 @@ impl Plugin for ViewPlugin {
             .init_resource::<Bindings>()
             .init_resource::<Captured>()
             .init_resource::<WasUsed>()
-            .add_plugins((SkyPlugin, GroundPhotosPlugin, HardEdgesPlugin, SmallerPicturePlugin))
+            .add_plugins((
+                SkyPlugin,
+                GroundPhotosPlugin,
+                HardEdgesPlugin,
+                PlainFilmPlugin,
+                SmallerPicturePlugin,
+            ))
             .init_resource::<jolt::Jolt>()
             .add_systems(Startup, spawn_camera)
             .add_systems(

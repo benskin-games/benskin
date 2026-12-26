@@ -9,7 +9,7 @@ use bevy::{
 };
 use fastrand::Rng;
 
-use super::{sheet::Cell, span::Span};
+use super::{portrait::Frame, sheet::Cell, span::Span};
 
 /// How far a tip moves in the wind, in metres, for each metre that a leaf stands away from its stem.
 const LEAF_BENDS: f32 = 0.10;
@@ -45,6 +45,16 @@ pub(super) struct Strip {
     /// How high its edges stand over its middle, as a share of half its width. Nothing for a flat
     /// one, which takes half of the triangles.
     pub(super) fold: Option<f32>,
+}
+
+/// A corner of a triangle, as a picture of the plant needs it.
+#[derive(Debug, Clone, Copy)]
+pub(super) struct Corner {
+    pub(super) at: Vec3,
+    /// Its place in the sheet of leaves.
+    pub(super) place: Vec2,
+    /// What the colours of the sheet are multiplied with, linear.
+    pub(super) color: Vec3,
 }
 
 /// How the trunk moves up here.
@@ -276,6 +286,45 @@ impl Plant {
             }
             before = Some(row);
         }
+    }
+
+    /// A plant as its pictures show it. Two of them stand here, across each other. `portrait.wesl` turns
+    /// both to the camera, and the one shows where the other one does not: together they show the two
+    /// pictures from the sides next to that of the camera.
+    ///
+    /// Their normals say how the plant is turned. The first number of their colours is the width of a
+    /// picture in the album, and the second one tells the two apart. The second texture coordinates
+    /// say how far a corner is from the foot, across and up.
+    pub(super) fn portrait(&mut self, frame: Frame, foot: Vec3, turn: Quat, size: f32) {
+        let [left, top, bottom, wide] = frame.place();
+        for (number, along) in [(0.0, Vec3::X), (1.0, Vec3::Z)] {
+            let first = self.corners.len() as u32;
+            for (side, up, down) in [
+                (-1.0, frame.low, bottom),
+                (1.0, frame.low, bottom),
+                (1.0, frame.high, top),
+                (-1.0, frame.high, top),
+            ] {
+                let (across, up) = (side * frame.wide * size, up * size);
+                self.corners.push(foot + along * across + Vec3::Y * up);
+                self.normals.push(turn * Vec3::X);
+                self.colors.push([wide, number, 0.0, 1.0]);
+                self.places.push([left, down]);
+                self.sway.push([across, up]);
+            }
+            self.order.extend([0, 1, 2, 0, 2, 3].map(|corner| first + corner));
+        }
+    }
+
+    /// Its triangles, for a picture of it.
+    pub(super) fn corners_of_faces(&self) -> impl Iterator<Item = [Corner; 3]> {
+        let (faces, _) = self.order.as_chunks::<3>();
+        let corner = |at: u32| {
+            let at = at as usize;
+            let color = Vec4::from(self.colors[at]).truncate();
+            Corner { at: self.corners[at], place: self.places[at].into(), color }
+        };
+        faces.iter().map(move |face| face.map(corner))
     }
 
     /// The corners of its triangles.
