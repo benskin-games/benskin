@@ -107,6 +107,10 @@ fn cast(who: Walker) -> &'static [Model] {
             Model::Neighbour(StudentWoman),
             Model::Neighbour(TeaPicker),
             Model::Neighbour(Fishmonger),
+            // `Walker::can_fall` counts by six, so this list has twelve.
+            Model::Neighbour(KabaWoman),
+            Model::Neighbour(Hairdresser),
+            Model::Neighbour(Teacher),
         ],
         Walker::Man => &[
             Model::Neighbour(Mason),
