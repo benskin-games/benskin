@@ -19,7 +19,7 @@ use bevy::{
 
 use crate::{
     finish::{Finished, TownPaint},
-    soup::{Picture, SIDES, Sides, Soup, Spot},
+    soup::{Picture, SIDES, Sides, Soup, Spot, textured_sides},
     work,
 };
 
@@ -67,13 +67,21 @@ pub(super) struct Facades {
 impl Facade {
     /// The sides of this model, with pauses.
     pub(super) async fn of(whole: &Soup) -> Option<Self> {
-        let sides = whole.sides().await?;
+        Some(Self::painted(whole.sides().await?).await)
+    }
+
+    /// The same for a model with a picture of its own.
+    pub(super) async fn of_textured(whole: &Mesh, picture: &Image) -> Option<Self> {
+        Some(Self::painted(textured_sides(whole, picture).await?).await)
+    }
+
+    async fn painted(sides: Sides) -> Self {
         let mut patches = Vec::with_capacity(SIDES);
         for picture in &sides.pictures {
             work::pause().await;
             patches.push(Patch::new(picture));
         }
-        Some(Self { sides, patches })
+        Self { sides, patches }
     }
 }
 

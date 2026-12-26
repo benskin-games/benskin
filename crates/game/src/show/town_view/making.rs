@@ -170,8 +170,11 @@ async fn with_its_texture(raw: Option<RawTextured>, far: Soup) -> Made {
         rolling: None,
         food: None,
     };
-    let Some(RawTextured { whole, light, paint, rolling }) = raw else { return made };
+    let Some(RawTextured { whole, light, paint, picture, rolling }) = raw else { return made };
     work::pause().await;
+    if let Some(picture) = picture {
+        made.facade = Facade::of_textured(&whole, &picture).await;
+    }
     let (mut near, mut light) = (whole, light);
     if let Ok(triangles) = near.triangles() {
         let tree = Tree::grow(triangles.map(|it| it.vertices).collect()).await;

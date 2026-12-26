@@ -25,7 +25,7 @@ mod soft;
 mod stuff;
 
 pub(crate) use dress::{Dress, Panes};
-pub(crate) use facade::{Picture, SIDES, Sides, Spot};
+pub(crate) use facade::{Picture, SIDES, Sides, Spot, textured_sides};
 
 mod lathe;
 pub(crate) use lathe::{Ring, Skin, ring};
