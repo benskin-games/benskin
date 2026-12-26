@@ -173,9 +173,10 @@ streets come from `scripts/town/buea.py`: see [Draw a town](../how-to/draw-a-tow
 | Students | `x` -250 to 170, `z` 400 to 620 | Bars, shops, rooms to rent |
 | Main street | `x` 0, `z` -220 to 140 | The only straight part of the long street |
 | Market | 103, 77 | Eight roofs along a lane |
+| Statue of the runner | 14, -174 | Beside the upper main street. He climbs towards the mountain |
 | Gardens | `x` -410 to -10, `z` -460 to -160 | Villas along paved lanes, and the town hall at -255, -428 |
 | Old quarter | `z` -640 to -460 | Small houses close together, under the forest |
-| Tea | 560, -205 | Rows of tea below the last road on the mountain, with the view over the low land |
+| Tea | 560, -205 | Rows of tea and those who pick it, below the last road on the mountain, with the view over the low land |
 
 - `SLOPE` in `buea.py` turns the small streets: some stay level, and the others climb.
 - `Region::lies_on` in `country.rs` says how the country rises behind the town and falls in front of it.

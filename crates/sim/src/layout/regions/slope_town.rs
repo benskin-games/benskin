@@ -66,10 +66,12 @@ const fn at_the_market(along: f32, side: f32) -> Point {
     (MARKET.0 + along * x - side * z, MARKET.1 + along * z + side * x)
 }
 
-/// The roofs of the market on both sides of its lane, and the town hall above the gardens.
-pub(super) const STANDING: [Standing; 9] = {
-    use BuildingKind::{MarketShed, TownHall};
-    let mut all = [Standing { kind: TownHall, at: (-255.0, -428.0), towards: (1.0, 0.0) }; 9];
+/// The roofs of the market on both sides of its lane, the town hall above the gardens, and the runner
+/// beside the upper main street. He climbs like it.
+pub(super) const STANDING: [Standing; 10] = {
+    use BuildingKind::{MarketShed, RunnerStatue, TownHall};
+    let mut all = [Standing { kind: TownHall, at: (-255.0, -428.0), towards: (1.0, 0.0) }; 10];
+    all[9] = Standing { kind: RunnerStatue, at: (14.0, -174.0), towards: (-1.0, 0.0) };
     let mut number = 0;
     while number < 8 {
         let side = if number % 2 == 0 { 1.0 } else { -1.0 };

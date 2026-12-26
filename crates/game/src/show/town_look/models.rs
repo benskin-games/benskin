@@ -191,6 +191,7 @@ fn building(kind: BuildingKind, edition: u8) -> Vec<Part> {
             | BuildingKind::FisherStatue
             | BuildingKind::RailwayStatue
             | BuildingKind::TraderStatue
+            | BuildingKind::RunnerStatue
             | BuildingKind::OldBaobab
             | BuildingKind::KapokTree
             | BuildingKind::CocoaTree
