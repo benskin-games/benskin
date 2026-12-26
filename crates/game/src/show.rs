@@ -73,6 +73,7 @@ pub mod pedestrians;
 pub mod photo;
 pub(crate) mod photos;
 pub mod pitch_view;
+pub(crate) mod plain_film;
 pub mod poles_view;
 pub mod police_view;
 pub mod price_tag;
