@@ -155,8 +155,10 @@ fn show(
     (dashboard, touches): (Res<Dashboard>, Res<Touches>),
     (learned, hint, halves): (Res<Learned>, Res<SwapHint>, Res<Halves>),
     (bike, walkers): Ride,
-    window: Single<&Window, With<PrimaryWindow>>,
-    bubble: Query<(&Node, &Visibility), With<Room>>,
+    (window, bubble): (
+        Single<&Window, With<PrimaryWindow>>,
+        Query<(&Node, &Visibility), With<Room>>,
+    ),
     mut plates: Query<(&Lesson, &mut Node, &mut Visibility), Without<Room>>,
     mut texts: Query<(&Says, &mut Text)>,
 ) {
