@@ -54,6 +54,7 @@ pub mod lamps;
 pub(crate) mod landmark_look;
 pub mod lens_drops;
 pub(crate) mod limb;
+pub(crate) mod lingers;
 pub mod mini_map;
 pub(crate) mod ministry_look;
 pub(crate) mod mirror;

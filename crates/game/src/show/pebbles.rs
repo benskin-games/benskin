@@ -14,11 +14,11 @@ use benskin_sim::{
 use bevy::{camera::visibility::VisibilityRange, light::NotShadowCaster, prelude::*};
 
 use crate::{
-    flora::{FloraPlugin, Leafy, PlantPaint, Solid},
+    flora::{FloraPlugin, Leafy, Net, PlantPaint, Solid},
     ground::{self, Piece, Shape, Town},
     mirror::{Eye, not_mirrored},
     quality::QualityChoice,
-    travel::{MapStage, OnEachMap},
+    travel::{Journey, MapStage, OnEachMap, Over, RidesOver, rides_over},
     view::SeenGround,
     work::Work,
 };
@@ -47,6 +47,7 @@ impl Plugin for PebblesPlugin {
         }
         app.init_resource::<Squares>()
             .on_each_map(MapStage::After, || prepare)
+            .add_systems(RidesOver, keep)
             .add_systems(Update, (lay_and_lift, show).chain().run_if(resource_exists::<Field>));
     }
 }
@@ -80,7 +81,7 @@ impl Earth {
     }
 }
 
-/// The squares around the camera, by their place on the map.
+/// The squares around the camera, by their place in the country.
 #[derive(Resource, Default)]
 struct Squares(BTreeMap<Square, Entity>);
 
@@ -91,16 +92,25 @@ struct Laying(Option<Work<Option<Mesh>>>);
 fn prepare(
     mut commands: Commands,
     town: Res<Town>,
-    mut squares: ResMut<Squares>,
+    (mut squares, journey): (ResMut<Squares>, Option<Res<Journey>>),
     (solid, paint): (Res<Solid>, Res<PlantPaint>),
 ) {
-    // Those of the last map left with it.
-    squares.0.clear();
-    let earth = Earth::of(&town.0, solid.clone());
-    let pieces = ground::stretches(&town.0).into_iter().flat_map(|it| it.pieces).collect();
+    if !rides_over(journey) {
+        // Those of the last map left with it.
+        squares.0.clear();
+    }
+    let map = town.0.shown();
+    let earth = Earth::of(map, solid.clone());
+    let pieces = ground::stretches(map).into_iter().flat_map(|it| it.pieces).collect();
     commands.insert_resource(Field { earth, pieces, material: paint.leaves.clone() });
 }
 
+/// The stones around a rider who comes over a gate stay: the same ones lie on both maps.
+fn keep(over: Res<Over>, squares: Res<Squares>) {
+    squares.0.values().for_each(|&it| over.keep(it));
+}
+
+/// The part of the country that a square covers.
 fn area_of((column, row): Square) -> Area {
     let half = SQUARE / 2.0;
     Area::around((column as f32 * SQUARE, row as f32 * SQUARE), (half, half))
@@ -126,11 +136,11 @@ fn fades() -> VisibilityRange {
 }
 
 /// The stones of a square.
-fn heap_of(relief: &Relief, pieces: &[Piece], earth: &Earth, square: Square) -> Heap {
-    let area = area_of(square);
+fn heap_of(relief: &Relief, pieces: &[Piece], earth: &Earth, (net, square): (Net, Square)) -> Heap {
+    let area = net.part(&area_of(square));
     let seen = SeenGround::within(relief, pieces, &area);
     let mut heap = Heap::default();
-    heap.lay(relief, &seen, earth, (square, area));
+    heap.lay(relief, &seen, earth, (net, square));
     heap
 }
 
@@ -143,7 +153,8 @@ fn lay_and_lift(
     mut squares: ResMut<Squares>,
 ) {
     let has_stones = choice.is_some_and(|choice| choice.level() == Level::Full);
-    let Vec3 { x, z, .. } = camera.translation;
+    let net = Net::over(town.0.region);
+    let (x, z) = net.out(camera.translation.xz()).into();
     squares.0.retain(|&square, &mut entity| {
         let stays = has_stones && area_of(square).distance(x, z) < REACH + LINGERS;
         if !stays {
@@ -155,9 +166,10 @@ fn lay_and_lift(
         return;
     }
     for square in squares_around(x, z) {
-        let area = area_of(square);
         let is_known = squares.0.contains_key(&square);
-        if is_known || !town.0.ground.iter().any(|ground| ground.overlaps(&area)) {
+        let middle = Vec2::from(area_of(square).middle());
+        let area = net.part(&area_of(square));
+        if is_known || !town.0.shown().ground.iter().any(|ground| ground.overlaps(&area)) {
             continue;
         }
         let near = field.pieces.iter().filter(|piece| piece.area().overlaps(&area));
@@ -165,13 +177,12 @@ fn lay_and_lift(
         // A piece of the main street reaches far out of the square.
         let relief = shape.0.within(&area.grown(2.0 * STRIP));
         let earth = field.earth.within(&area);
-        let work = Work::start(move || heap_of(&relief, &pieces, &earth, square).mesh());
-        let (x, z) = area.middle();
+        let work = Work::start(move || heap_of(&relief, &pieces, &earth, (net, square)).mesh());
         let entity = commands
             .spawn((
                 Name::new("Stones"),
                 Laying(Some(work)),
-                Transform::from_xyz(x, 0.0, z),
+                net.place(middle),
                 Visibility::default(),
             ))
             .id();

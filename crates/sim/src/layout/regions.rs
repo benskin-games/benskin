@@ -74,6 +74,7 @@ pub(crate) fn map(region: Region, seed: u32) -> Map {
         workshop: plan.workshop,
         hills: plan.hills,
         days: Days::default(),
+        sees: Default::default(),
     };
     if region == Region::LargeTown {
         // One piece, so that a house may stand where two parts of the town meet.
