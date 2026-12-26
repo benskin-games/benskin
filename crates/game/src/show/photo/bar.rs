@@ -1,13 +1,13 @@
 //! The button that opens the picture mode, and the bar with its buttons and words.
 
 use benskin_sim::story::Language;
-use bevy::{prelude::*, window::PrimaryWindow};
+use bevy::prelude::*;
 
 use super::{News, Studio};
 use crate::{
     look::Device,
     settings::Spoken,
-    settings_page::{Page, Press, TEXT_FONT, button_node, in_language, riding, side},
+    settings_page::{Corner, Page, Press, TEXT_FONT, button_node, in_language, riding},
     ui::{PLATE, SMALL},
     view::{CHARCOAL, CREAM, RIPE_PLANTAIN},
 };
@@ -77,9 +77,7 @@ pub(super) fn build(mut commands: Commands, assets: Res<AssetServer>) {
         Opener,
         Press::OpenPhoto,
         Name::new("Picture button"),
-        // Under the buttons of the settings and of the headlamp.
-        Node { top: px(116), ..button_node(px(44)) },
-        BackgroundColor(CHARCOAL.with_alpha(0.7)),
+        Corner::Picture.button(),
         children![(
             Node {
                 width: px(26),
@@ -160,18 +158,12 @@ type OnlyBar = (With<Bar>, Without<Opener>);
 pub(super) fn show(
     page: Res<Page>,
     studio: Res<Studio>,
-    window: Single<&Window, With<PrimaryWindow>>,
-    opener: Single<(&mut Node, &mut Visibility), With<Opener>>,
+    mut opener: Single<&mut Visibility, With<Opener>>,
     mut bar: Single<&mut Visibility, OnlyBar>,
 ) {
     let seen = |yes| if yes { Visibility::Inherited } else { Visibility::Hidden };
     bar.set_if_neq(seen(page.takes_pictures() && !studio.hides_buttons && !studio.shoots));
-    let (mut node, mut visibility) = opener.into_inner();
-    visibility.set_if_neq(seen(riding(Some(page))));
-    let right = px(side(window.width()));
-    if node.right != right {
-        (node.position_type, node.right) = (PositionType::Absolute, right);
-    }
+    opener.set_if_neq(seen(riding(Some(page))));
 }
 
 pub(super) fn write(

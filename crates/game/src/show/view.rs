@@ -14,6 +14,7 @@ use crate::{
     camera::CameraMode,
     crossing::Crosser,
     edge::Bank,
+    folds::FoldsPlugin,
     ground_look::{self, surface_color},
     ground_photos::GroundPhotosPlugin,
     hazard::{self, Goat},
@@ -118,7 +119,13 @@ impl Plugin for ViewPlugin {
             .init_resource::<Bindings>()
             .init_resource::<Captured>()
             .init_resource::<WasUsed>()
-            .add_plugins((SkyPlugin, GroundPhotosPlugin, HardEdgesPlugin, PlainFilmPlugin))
+            .add_plugins((
+                SkyPlugin,
+                GroundPhotosPlugin,
+                HardEdgesPlugin,
+                PlainFilmPlugin,
+                FoldsPlugin,
+            ))
             .init_resource::<jolt::Jolt>()
             .add_systems(Startup, spawn_camera)
             .add_systems(

@@ -387,3 +387,5 @@ fn a_light_rain_beats_the_water_less_and_hides_less_of_the_street() {
     assert!((sheets(&app).1.rain - light.rain).abs() < 0.01);
     assert_eq!(shown(&mut app), ["Rain"]);
 }
+
+mod shadows;

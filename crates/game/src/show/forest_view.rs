@@ -1,25 +1,29 @@
 //! The forest around a village: its trees, and the high grass and bushes below them. Each square of
-//! it is one mesh. A square gets fewer leaves the further away it is.
+//! it is one mesh, with a copy of each plant for each step of detail that the camera may see from there.
+//! The shader brings each copy in and out little by little.
 
 use std::{collections::BTreeMap, sync::Arc};
 
-use benskin_sim::{
-    forest::{Forest, Tree},
-    map::Area,
-    quality::Level,
-    relief::Relief,
+use benskin_sim::{forest::Forest, map::Area, quality::Level};
+use bevy::{
+    camera::visibility::VisibilityRange, light::NotShadowCaster, platform::collections::HashMap,
+    prelude::*,
 };
-use bevy::{light::NotShadowCaster, prelude::*};
 
 use crate::{
-    flora::{Detail, FloraPlugin, Leafy, Net, PlantPaint, Stand, Thicket, holds},
+    flora::{Detail, FloraPlugin, Leafy, Net, PlantPaint, Span, Stand},
     ground::{self, Piece, Shape, Town},
     mirror::{Eye, not_mirrored},
     quality::{self, QualityChoice},
     travel::{Journey, MapStage, OnEachMap, Over, RidesOver, rides_over},
-    view::SeenGround,
     work::Work,
 };
+
+mod afar;
+mod grown;
+
+use afar::Afar;
+use grown::grown;
 
 /// Side of a square, in metres.
 const SQUARE: f32 = 20.0;
@@ -32,8 +36,8 @@ const IN_A_FRAME: usize = 3;
 /// the last one, the trunks in front leave no gap.
 fn details(level: Level) -> &'static [(f32, Detail)] {
     match level {
-        Level::Least => &[(8.0, Detail::Some), (75.0, Detail::Far)],
-        Level::Light => &[(16.0, Detail::Some), (90.0, Detail::Far)],
+        Level::Least => &[(12.0, Detail::Some), (75.0, Detail::Far)],
+        Level::Light => &[(18.0, Detail::Some), (90.0, Detail::Far)],
         Level::Medium => &[(12.0, Detail::Good), (40.0, Detail::Some), (110.0, Detail::Far)],
         Level::Strong => &[(26.0, Detail::Good), (70.0, Detail::Some), (150.0, Detail::Far)],
         Level::Full => &[
@@ -45,28 +49,87 @@ fn details(level: Level) -> &'static [(f32, Detail)] {
     }
 }
 
-/// How far around the camera the squares throw a shadow, in metres.
-fn shadows(level: Level) -> f32 {
-    match level {
-        Level::Least | Level::Light => 0.0,
-        Level::Medium => 30.0,
-        Level::Strong => 50.0,
-        Level::Full => 70.0,
-    }
+/// Whether squares with this detail throw a shadow. The shadows of a level end before its trees turn into
+/// pictures.
+fn has_shadow(level: Level, detail: Detail) -> bool {
+    level >= Level::Medium && detail != Detail::Far
 }
 
-/// From one place for grass or a bush to the next, in metres.
-fn apart(detail: Detail) -> f32 {
-    match detail {
-        Detail::Best => 0.62,
-        Detail::Good => 0.8,
-        Detail::Some => 1.5,
-        Detail::Far => 3.2,
-    }
+/// Up to where the forest shows, in metres.
+fn reach(level: Level) -> f32 {
+    details(level).last().map_or(0.0, |it| it.0)
 }
 
-/// From one place for a young tree to the next, in metres.
-const SAPLINGS: f32 = 3.2;
+/// Each step of detail with the distances between which a plant shows it. From the last one on, nothing
+/// of it shows.
+fn steps(level: Level) -> impl Iterator<Item = (Span, Detail)> {
+    let gone = Span::before(reach(level));
+    let starts = std::iter::once(0.0).chain(details(level).iter().map(|it| it.0));
+    starts.zip(details(level)).map(move |(from, &(until, detail))| {
+        (Span::new(from, if until < reach(level) { until } else { gone }), detail)
+    })
+}
+
+/// A square is right until the distances to it have changed by this much, in metres. Those far away
+/// change their detail slowly.
+fn stays_right(away: f32) -> f32 {
+    4.0 + 0.1 * away
+}
+
+/// The steps that a plant this far away may show while its square is right. The next mesh comes a
+/// little late.
+fn steps_at(level: Level, away: f32) -> impl Iterator<Item = (Span, Detail)> {
+    const LATE: f32 = 5.0;
+    let margin = stays_right(away) + LATE;
+    let last = details(level).last().map(|it| it.1);
+    // Squares go as a whole at the end of the forest.
+    steps(level).filter(move |(span, detail)| {
+        span.may_show(if Some(*detail) == last { away.min(span.until()) } else { away }, margin)
+    })
+}
+
+/// Whether some plants of a square may show more than one step when it is seen from here.
+fn is_mixed(level: Level, area: &Area, from: Vec2) -> bool {
+    let (near, far) = (area.distance(from.x, from.y), furthest(area, from));
+    let mut all = steps_at(level, near).chain(steps_at(level, far)).map(|it| it.1);
+    let first = all.next();
+    all.any(|it| Some(it) != first)
+}
+
+/// The distance to the furthest corner of a square.
+fn furthest(area: &Area, from: Vec2) -> f32 {
+    corners(area).map(|it| it.distance(from)).into_iter().fold(0.0, f32::max)
+}
+
+fn corners(area: &Area) -> [Vec2; 4] {
+    let ((left, top), (right, bottom)) = (area.low, area.high);
+    [(left, top), (right, top), (left, bottom), (right, bottom)].map(Vec2::from)
+}
+
+/// Whether a square that grew for one place needs its next mesh at another one.
+fn is_outdated(level: Level, area: &Area, grew: Vec2, now: Vec2) -> bool {
+    let near = area.distance(now.x, now.y);
+    let moved = if near < SQUARE {
+        grew.distance(now)
+    } else {
+        let change = |it: Vec2| (it.distance(grew) - it.distance(now)).abs();
+        corners(area).map(change).into_iter().fold(0.0, f32::max)
+    };
+    moved > stays_right(near) && (is_mixed(level, area, grew) || is_mixed(level, area, now))
+}
+
+/// Between which distances the picture of a tree shows.
+fn portraits_show(level: Level) -> Span {
+    let all = details(level);
+    let from = all.len().checked_sub(2).map_or(0.0, |it| all[it].0);
+    Span::new(from, Span::before(reach(level)))
+}
+
+/// The renderer leaves out pixels only of a thing that comes and goes. The forest never goes: the shader
+/// decides it for each plant.
+fn always_dithered() -> VisibilityRange {
+    VisibilityRange { start_margin: 0.0..0.0, end_margin: 1e6..2e6, use_aabb: false }
+}
 
 /// Shows the forest.
 pub struct ForestViewPlugin;
@@ -79,7 +142,10 @@ impl Plugin for ForestViewPlugin {
         app.init_resource::<Squares>()
             .on_each_map(MapStage::After, || prepare)
             .add_systems(RidesOver, keep)
-            .add_systems(Update, (grow_and_go, show).chain().run_if(resource_exists::<Wood>));
+            .add_systems(
+                Update,
+                (grow_and_go, show, afar::grow, afar::show).chain().run_if(resource_exists::<Wood>),
+            );
     }
 }
 
@@ -88,7 +154,7 @@ impl Plugin for ForestViewPlugin {
 struct Wood {
     forest: Forest,
     pieces: Vec<Piece>,
-    stands: Vec<(Detail, Arc<Stand>)>,
+    stand: Option<Arc<Stand>>,
 }
 
 /// The squares around the camera, by column and row in the country.
@@ -96,6 +162,8 @@ struct Wood {
 struct Squares {
     level: Option<Level>,
     here: BTreeMap<(i32, i32), (Entity, Detail)>,
+    /// Where the camera was when each of them last began to grow.
+    grew: HashMap<Entity, Vec2>,
 }
 
 /// A square of the forest.
@@ -113,32 +181,35 @@ fn prepare(
     mut commands: Commands,
     town: Res<Town>,
     journey: Option<Res<Journey>>,
-    (mut squares, wood): (ResMut<Squares>, Option<Res<Wood>>),
+    (mut squares, afar, wood): (ResMut<Squares>, Option<Res<Afar>>, Option<Res<Wood>>),
 ) {
     let stays = rides_over(journey);
     if !stays {
         // The trees of the last map left with it. The new ones take their models again.
         *squares = Squares::default();
+        commands.insert_resource(Afar::default());
     }
     let Some(forest) = Forest::of(town.0.shown()) else {
-        for (entity, _) in std::mem::take(&mut *squares).here.into_values() {
-            commands.entity(entity).try_despawn();
-        }
+        let near = std::mem::take(&mut *squares).here.into_values().map(|it| it.0);
+        let far = afar.iter().flat_map(|it| it.here.iter().copied());
+        near.chain(far).for_each(|it| commands.entity(it).try_despawn());
+        commands.insert_resource(Afar::default());
         commands.remove_resource::<Wood>();
         return;
     };
     let pieces = ground::stretches(town.0.shown()).into_iter().flat_map(|it| it.pieces).collect();
-    let stands = wood.filter(|_| stays).map(|it| it.stands.clone());
-    if stands.is_none() {
+    let stand = wood.filter(|_| stays).and_then(|it| it.stand.clone());
+    if stand.is_none() {
         // The next frame grows them for its level.
         squares.level = None;
     }
-    commands.insert_resource(Wood { forest, pieces, stands: stands.unwrap_or_default() });
+    commands.insert_resource(Wood { forest, pieces, stand });
 }
 
 /// The forest around a rider who comes over a gate stays: the same one grows on both maps.
-fn keep(over: Res<Over>, squares: Res<Squares>) {
-    squares.here.values().for_each(|it| over.keep(it.0));
+fn keep(over: Res<Over>, squares: Res<Squares>, afar: Option<Res<Afar>>) {
+    let far = afar.iter().flat_map(|it| it.here.iter().copied());
+    squares.here.values().map(|it| it.0).chain(far).for_each(|it| over.keep(it));
 }
 
 /// The part of the country that a square covers.
@@ -163,28 +234,32 @@ fn grow_and_go(
     (shape, town): (Res<Shape>, Res<Town>),
     choice: Option<Res<QualityChoice>>,
     camera: Single<&Transform, Eye>,
+    growing: Query<(), With<Growing>>,
     mut squares: ResMut<Squares>,
 ) {
     let level = quality::now(choice);
     if squares.level.replace(level) != Some(level) {
+        squares.grew.clear();
         for (entity, _) in std::mem::take(&mut squares.here).into_values() {
             commands.entity(entity).despawn();
         }
-        let stand = |&(_, detail): &(f32, Detail)| (detail, Arc::new(Stand::grown(detail)));
-        wood.stands = details(level).iter().map(stand).collect();
+        wood.stand = Some(Arc::new(Stand::grown(details(level).iter().map(|it| it.1))));
     }
+    let Some(stand) = wood.stand.clone() else { return };
     let net = Net::over(town.0.region);
-    let (x, z) = net.out(camera.translation.xz()).into();
-    squares.here.retain(|&square, &mut (entity, detail)| {
+    let at = net.out(camera.translation.xz());
+    let Vec2 { x, y: z } = at;
+    let Squares { here, grew, .. } = &mut *squares;
+    here.retain(|&square, &mut (entity, detail)| {
         let distance = area_of(square).distance(x, z);
         let stays = detail_at(level, distance, Some(detail)).is_some();
         if !stays {
+            grew.remove(&entity);
             commands.entity(entity).despawn();
         }
         stays
     });
-    let reach = details(level).last().map_or(0.0, |it| it.0);
-    let around = (reach / SQUARE).ceil() as i32 + 1;
+    let around = (reach(level) / SQUARE).ceil() as i32 + 1;
     let (column, row) = ((x / SQUARE).round() as i32, (z / SQUARE).round() as i32);
     let near = (-around..=around)
         .flat_map(|dx| (-around..=around).map(move |dz| (column + dx, row + dz)))
@@ -193,21 +268,24 @@ fn grow_and_go(
     let mut near: Vec<_> = near.collect();
     near.sort_by(|one, other| one.0.total_cmp(&other.0));
     for (distance, square) in near {
-        let (area, old) = (area_of(square), squares.here.get(&square).copied());
+        let (area, old) = (area_of(square), here.get(&square).copied());
         let Some(detail) = detail_at(level, distance, old.map(|it| it.1)) else { continue };
-        if old.is_some_and(|it| it.1 == detail) {
+        // One that still grows comes first, or a fast bike would never see any.
+        let is_right = |entity: Entity| {
+            grew.get(&entity).is_none_or(|grew| !is_outdated(level, &area, *grew, at))
+        };
+        if old.is_some_and(|it| growing.contains(it.0) || it.1 == detail && is_right(it.0)) {
             continue;
         }
-        let Some((_, stand)) = wood.stands.iter().find(|it| it.0 == detail) else { continue };
-        let (forest, stand) = (wood.forest.clone(), Arc::clone(stand));
+        let (forest, stand) = (wood.forest.clone(), Arc::clone(&stand));
         let part = net.part(&area);
         let near = wood.pieces.iter().filter(|piece| piece.area().overlaps(&part));
         let pieces: Vec<Piece> = near.copied().collect();
         let relief = shape.0.within(&part.grown(SQUARE));
         let work = Work::start(move || {
-            grown(&forest, &relief, &pieces, (net, square), &stand, detail).mesh()
+            grown(&forest, &relief, &pieces, (net, square), &stand, (level, at)).mesh()
         });
-        let growing = Growing { work: Some(work), has_shadow: distance < shadows(level) };
+        let growing = Growing { work: Some(work), has_shadow: has_shadow(level, detail) };
         let entity = if let Some((entity, _)) = old {
             commands.entity(entity).insert(growing);
             entity
@@ -215,86 +293,40 @@ fn grow_and_go(
             let place = net.place(area.middle().into());
             commands.spawn((Name::new("Forest"), Trees, growing, place, Visibility::default())).id()
         };
-        squares.here.insert(square, (entity, detail));
+        here.insert(square, (entity, detail));
+        grew.insert(entity, at);
     }
 }
 
-/// Everything that grows on a square, around its middle, on the metres of the country.
-fn grown(
-    forest: &Forest,
-    relief: &Relief,
-    pieces: &[Piece],
-    (net, (column, row)): (Net, (i32, i32)),
-    stand: &Stand,
-    detail: Detail,
-) -> Thicket {
-    let area = area_of((column, row));
-    let on_map = net.part(&area);
-    let seen = SeenGround::within(relief, pieces, &on_map);
-    let middle = Vec2::from(area.middle());
-    let foot = |at: Vec2| {
-        let (away, on_map) = (at - middle, net.back(at));
-        Vec3::new(away.x, seen.height(on_map.x, on_map.y), away.y)
-    };
-    let mut thicket = Thicket::default();
-    for tree in forest.trees(&on_map) {
-        let at = net.out(tree.at.into());
-        if holds(&area, at) {
-            thicket.tree(&Tree { turn: net.turned(tree.turn), ..tree }, foot(at), stand);
-        }
-    }
-    let part = forest.within(&on_map);
-    let undergrowth = |at: Vec2| {
-        let at = net.back(at);
-        (part.undergrowth(at.x, at.y), part.light(at.x, at.y))
-    };
-    let seed = u64::from(column.cast_unsigned()) << 32 | u64::from(row.cast_unsigned());
-    let mut rng = fastrand::Rng::with_seed(seed ^ 0x6a55);
-    let step = apart(detail);
-    let count = (SQUARE / step) as u16;
-    for place in 0..count * count {
-        let x = area.low.0 + (f32::from(place % count) + rng.f32()) * step;
-        let z = area.low.1 + (f32::from(place / count) + rng.f32()) * step;
-        let at = Vec2::new(x, z);
-        let (thick, light) = undergrowth(at);
-        // In the shade, less grows.
-        if rng.f32() < thick * (0.45 + 0.55 * light) {
-            thicket.undergrowth(foot(at), (thick, light), detail, &mut rng);
-        }
-    }
-    let count = (SQUARE / SAPLINGS) as u16;
-    for place in 0..count * count {
-        let mut rng = fastrand::Rng::with_seed(seed ^ u64::from(place) << 48 ^ 0x5a91);
-        rng.u64(..);
-        let along = |step: u16, share: f32| (f32::from(step) + share) * SQUARE / f32::from(count);
-        let x = area.low.0 + along(place % count, rng.f32());
-        let z = area.low.1 + along(place / count, rng.f32());
-        let at = Vec2::new(x, z);
-        let (thick, light) = undergrowth(at);
-        if rng.f32() < thick * (1.0 - light) {
-            thicket.sapling(foot(at), detail, &mut rng);
-        }
-    }
-    thicket
-}
-
-/// Shows the squares whose mesh is ready, a few in each frame.
+/// Shows the squares whose mesh is ready, a few in each frame, from the nearest on. Where frames take
+/// longer, more go in each, or the plants would come after the bike.
 fn show(
     mut commands: Commands,
+    time: Res<Time<Real>>,
     paint: Res<PlantPaint>,
+    camera: Single<&Transform, Eye>,
     mut meshes: ResMut<Assets<Mesh>>,
-    mut squares: Query<(Entity, &mut Growing)>,
+    mut squares: Query<(Entity, &Transform, &mut Growing), Without<Camera3d>>,
 ) {
+    let count = IN_A_FRAME as f32 * (time.delta_secs() * 60.0).clamp(1.0, 3.0);
     let is_ready = |growing: &Growing| growing.work.as_ref().is_some_and(Work::is_ready);
-    let ready = squares.iter_mut().filter(|(_, growing)| is_ready(growing));
-    for (entity, mut growing) in ready.take(IN_A_FRAME) {
+    let ready = squares.iter_mut().filter(|(_, _, growing)| is_ready(growing));
+    let away = |place: &Transform| place.translation.xz().distance(camera.translation.xz());
+    let mut ready: Vec<_> = ready.map(|(it, place, growing)| (away(place), it, growing)).collect();
+    ready.sort_by(|one, other| one.0.total_cmp(&other.0));
+    for (_, entity, mut growing) in ready.into_iter().take(count as usize) {
         let Some(work) = growing.work.take() else { continue };
         let has_shadow = growing.has_shadow;
         let mut square = commands.entity(entity);
-        square.remove::<(Growing, Mesh3d, NotShadowCaster)>();
-        let Some(mesh) = work.finish() else { continue };
+        square.remove::<(Growing, NotShadowCaster)>();
+        let Some(mesh) = work.finish() else {
+            square.remove::<Mesh3d>();
+            continue;
+        };
+        // The next mesh takes the place of the last one. The engine would count a square whose mesh went
+        // and came back as one more square.
         let material: MeshMaterial3d<Leafy> = MeshMaterial3d(paint.leaves.clone());
-        square.insert((Mesh3d(meshes.add(mesh)), material, not_mirrored()));
+        square.insert((Mesh3d(meshes.add(mesh)), material, always_dithered(), not_mirrored()));
         if !has_shadow {
             square.insert(NotShadowCaster);
         }

@@ -6,13 +6,16 @@
 
 use std::f32::consts::PI;
 
-use bevy::{gltf::Gltf, prelude::*, world_serialization::WorldInstanceReady};
+use bevy::{
+    gltf::Gltf, mesh::skinning::SkinnedMesh, prelude::*, world_serialization::WorldInstanceReady,
+};
 
 use crate::{
     bike_motion::{Moving, Pose},
     bike_view::{BETWEEN_THE_AXLES, Driver, Seated},
     drenched::Drenched,
     duck::bent_on_the_bike,
+    walking::{Body, Model},
 };
 
 const DRIVER_MODEL: &str = "models/driver.glb";
@@ -79,10 +82,17 @@ fn dress(
         commands.entity(driver).with_children(|driver| {
             driver.spawn((Name::new("Driver model"), WorldAssetRoot(scene))).observe(
                 move |there: On<WorldInstanceReady>,
-                      commands: Commands,
+                      mut commands: Commands,
                       parents: Query<&ChildOf>,
                       children: Query<&Children>,
+                      skins: Query<&Mesh3d, With<SkinnedMesh>>,
                       players: Query<(), With<AnimationPlayer>>| {
+                    for part in children.iter_descendants(there.entity) {
+                        if let Ok(mesh) = skins.get(part) {
+                            let body = Body::new(Model::Driver, None, mesh.0.clone());
+                            commands.entity(part).insert(body);
+                        }
+                    }
                     let player = children
                         .iter_descendants(there.entity)
                         .find(|&part| players.contains(part));
