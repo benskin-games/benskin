@@ -7,10 +7,10 @@ use crate::map::{Building, BuildingKind, Lot, Object, ObjectKind, PASSAGE, Place
 const MONUMENT: (f32, f32) = (-16.5, 15.0);
 /// One house in so many has washing on a line, this far from its side wall, in metres.
 const WASHING: (usize, f32) = (3, 0.7);
-/// One kitchen in so many cooks outside, this far in front of it, in metres.
+/// One kitchen, or one house of the forest, in so many cooks outside, this far in front of it, in metres.
 const POTS: (usize, f32) = (2, 0.75);
 
-/// The washing beside some houses, and the pots in front of some kitchens. They follow the
+/// The washing beside some houses, and the pots in front of some kitchens and houses. They follow the
 /// buildings, wherever those stand.
 pub(crate) fn chores(buildings: &[Building]) -> impl Iterator<Item = Object> {
     let every =
@@ -19,15 +19,21 @@ pub(crate) fn chores(buildings: &[Building]) -> impl Iterator<Item = Object> {
         let ((x, z), (ahead_x, ahead_z)) = (it.area.middle(), it.towards);
         (x + ahead_x * ahead + ahead_z * along, z + ahead_z * ahead - ahead_x * along)
     };
-    let lines = every(BuildingKind::House, WASHING.0).map(move |it| {
+    let homes = [BuildingKind::House, BuildingKind::EarthHouse];
+    let lines = homes.into_iter().flat_map(move |kind| every(kind, WASHING.0)).map(move |it| {
         let (width, depth, _) = it.kind.size();
         // It hangs along the side wall, so that a rider sees the clothes from the street.
         let at = beside(it, width / 2.0 + WASHING.1, depth / 2.0 - ObjectKind::WashingLine.room());
         let towards = (it.towards.1, -it.towards.0);
         Object { kind: ObjectKind::WashingLine, at, towards }
     });
-    let pots = every(BuildingKind::Kitchen, POTS.0).map(move |it| {
-        let at = beside(it, 1.0, it.kind.size().1 / 2.0 + POTS.1);
+    // How far along the front, so that nobody cooks before a door.
+    let cooks = [(BuildingKind::Kitchen, 1.0), (BuildingKind::EarthHouse, -2.2)];
+    let pots = cooks
+        .into_iter()
+        .flat_map(move |(kind, along)| every(kind, POTS.0).map(move |it| (it, along)));
+    let pots = pots.map(move |(it, along)| {
+        let at = beside(it, along, it.kind.size().1 / 2.0 + POTS.1);
         Object { kind: ObjectKind::CookingPot, at, towards: it.towards }
     });
     lines.chain(pots)

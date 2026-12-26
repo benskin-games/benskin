@@ -9,7 +9,8 @@ seed always gives the same map. `x` goes to the right and `z` goes back. The bik
 The town is one map without any loading screen. Each quarter has its own kind of streets, as in a
 real town. The first three lie side by side, and `crates/sim/src/layout.rs` draws them. The four
 others stand around them, and `crates/sim/src/layout/outskirts.rs` draws those. Seven newer ones fill the
-land between, each in its own file: see [the town plan](town-plan.md).
+land between, each in its own file: see [the town plan](town-plan.md). Other maps lie behind the toll, one of
+them [a village in the forest](forest-village.md).
 
 | Quarter | Where | Its [ground](soils.md) | Its streets |
 |---|---|---|---|
@@ -155,6 +156,7 @@ Some kinds have several looks on the same ground. The `variant` of the building 
 | `TwoStorey` | House of two floors, or one of two wooden houses with a balcony |
 | `Rooms` | Two rows of rooms |
 | `StiltHouse` | Two wooden houses on stilts |
+| `EarthHouse` | Two houses of earth under a roof of raffia, in the [forest village](forest-village.md#the-houses) |
 | `TradingHouse` | Two old trading houses |
 | `Unfinished` | Empty frame, or one of two unfinished houses where people live on the ground floor |
 

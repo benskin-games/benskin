@@ -9,7 +9,7 @@ use super::{
 };
 use crate::{
     crossing::{self, taken},
-    map::{Area, HALF_WIDTH, Life, Lot, Map, Object},
+    map::{Area, HALF_WIDTH, Life, Lot, Map, Object, Street},
 };
 
 /// Between two animals along a street, about.
@@ -71,7 +71,8 @@ pub fn homes(map: &Map, seed: u64, parties: &[(crossing::Kind, f32)]) -> Vec<Hom
         }
     }
     let mut kinds = [Beast::Dog, Beast::Goat, Beast::Dog, Beast::Hen].into_iter().cycle();
-    for street in map.streets.iter().filter(|street| street.life != Life::OpenRoad) {
+    let is_lived_in = |it: &&Street| !matches!(it.life, Life::OpenRoad | Life::Forest);
+    for street in map.streets.iter().filter(is_lived_in) {
         let count = (street.length() / SPACING) as u16;
         for number in 0..count {
             let Some(beast) = kinds.next() else { break };
