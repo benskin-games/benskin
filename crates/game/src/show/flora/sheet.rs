@@ -255,7 +255,7 @@ impl Canvas {
 }
 
 /// The painted picture, for the pictures of whole plants.
-pub(super) struct Sheet {
+pub(crate) struct Sheet {
     side: usize,
     /// The picture and its smaller copies.
     copies: Vec<Vec<u8>>,

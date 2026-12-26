@@ -5,7 +5,7 @@ use bevy::{
     light::NotShadowCaster,
     pbr::{ExtendedMaterial, MaterialExtension},
     prelude::*,
-    render::render_resource::AsBindGroup,
+    render::{render_resource::AsBindGroup, renderer::RenderDevice},
     shader::{ShaderRef, load_shader_library},
 };
 
@@ -101,22 +101,44 @@ impl Plugin for FloraPlugin {
 
 /// The pictures of whole plants. Another thread paints them while the first plants grow.
 #[derive(Resource)]
-pub(crate) struct Album(Option<Work<Image>>);
+pub(crate) enum Album {
+    /// What to paint them with.
+    Planned(Sheet),
+    InWork(Work<Image>),
+    Done,
+}
 
 impl Album {
     pub(crate) fn is_painted(&self) -> bool {
-        self.0.is_none()
+        matches!(self, Self::Done)
     }
 }
 
-/// Until the pictures are there, nothing of them shows.
+/// Until the pictures are there, nothing of them shows. Without a graphics chip, as in a test, nobody
+/// paints them.
 fn hang_pictures(
     mut album: ResMut<Album>,
+    chip: Option<Res<RenderDevice>>,
     paint: Res<PlantPaint>,
     mut images: ResMut<Assets<Image>>,
     mut portraits: ResMut<Assets<Portrait>>,
 ) {
-    let Some(work) = album.0.take_if(|it| it.is_ready()) else { return };
+    let is_ready = match &*album {
+        Album::Planned(_) => true,
+        Album::InWork(work) => work.is_ready(),
+        Album::Done => false,
+    };
+    if !is_ready {
+        return;
+    }
+    let work = match std::mem::replace(&mut *album, Album::Done) {
+        Album::InWork(work) => work,
+        Album::Planned(sheet) if chip.is_some() => {
+            *album = Album::InWork(Work::start(move || portrait::album(&sheet)));
+            return;
+        }
+        Album::Planned(_) | Album::Done => return,
+    };
     let picture = images.add(work.finish());
     if let Some(mut portrait) = portraits.get_mut(&paint.portraits) {
         portrait.base.base_color = Color::WHITE;
@@ -152,9 +174,7 @@ impl FromWorld for PlantPaint {
             (Sheet::of(&picture), images.add(picture))
         });
         let (sheet, picture) = picture.unzip();
-        // Without optimisation it takes seconds, and no test looks at the picture.
-        let sheet = sheet.filter(|_| !cfg!(test));
-        world.insert_resource(Album(sheet.map(|it| Work::start(move || portrait::album(&it)))));
+        world.insert_resource(sheet.map_or(Album::Done, Album::Planned));
         let base = |color: Color, picture: Option<Handle<Image>>| StandardMaterial {
             base_color: color,
             base_color_texture: picture,
