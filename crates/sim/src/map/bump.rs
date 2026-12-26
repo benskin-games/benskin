@@ -101,7 +101,7 @@ impl Map {
             .collect();
         let mut pits = Vec::new();
         for (number, street) in self.streets.iter().enumerate() {
-            if number >= self.older_streets {
+            if self.has_own_numbers(number) {
                 rng = self.numbers_of(street.from, 0x9175);
             }
             let steps = (street.length() / 12.0) as u16;
