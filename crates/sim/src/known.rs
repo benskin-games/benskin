@@ -11,8 +11,10 @@ use crate::{
     shortcut::Shortcut,
 };
 
+mod river;
 mod seen;
 
+pub use river::guessed;
 pub use seen::{CELL, Seen};
 
 /// How far from every crossing a driver must be on a shortcut to have found it, in metres. Closer

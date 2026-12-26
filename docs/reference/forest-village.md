@@ -62,3 +62,8 @@ Two parts of the game read these rules:
 - `play/trunks.rs` makes the trunks around the player solid, the same ones on every quality level.
 - `show/forest_view.rs` draws the forest in squares of 20 metres, with fewer leaves further away. A
   better level draws more leaves and sees further. The trees come from `show/flora/forest.rs`.
+
+No plant of the forest changes its shape when the player comes near. A square holds a copy of each plant
+for every step of detail that may show soon. The shader fades from one copy to the next. When the camera
+has moved some metres, the square gets its next mesh. Further away, `show/forest_view/afar.rs` shows each
+tree as [a picture of itself](model-look.md#plants).

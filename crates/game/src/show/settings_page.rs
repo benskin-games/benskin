@@ -23,6 +23,7 @@ use crate::{
 mod bar;
 mod beside_the_bike;
 mod controls;
+mod corner;
 mod held;
 mod input;
 mod layout;
@@ -34,6 +35,7 @@ mod title;
 
 pub(crate) use crate::speech::in_language;
 pub use bar::BarPagePlugin;
+pub(crate) use corner::Corner;
 pub use input::Press;
 use input::drive;
 pub(crate) use input::{Pressable, pressed_at};
@@ -81,7 +83,7 @@ impl Plugin for SettingsPagePlugin {
             .init_resource::<Chosen>()
             .add_systems(Startup, build_page)
             .add_systems(PreUpdate, drive.in_set(PageInput).after(InputSystems))
-            .add_systems(Update, (fit, (show, write, mark).run_if(page_shown)));
+            .add_systems(Update, (fit, corner::arrange, (show, write, mark).run_if(page_shown)));
         controls::add(app);
         overview::add(app);
     }

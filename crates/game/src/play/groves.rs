@@ -51,7 +51,7 @@ pub(crate) enum Groves {
 
 impl Groves {
     fn grow(town: &Town) -> Self {
-        let map = town.0.clone();
+        let map = town.0.shown().clone();
         Self::Growing(Some(Work::start(move || Grass::of(&map))))
     }
 
@@ -84,7 +84,7 @@ impl Groves {
 
 impl OfAMap for Groves {
     fn of(town: &Town, _: &Shape) -> Self {
-        Self::Here(Box::new(Grass::of(&town.0)))
+        Self::Here(Box::new(Grass::of(town.0.shown())))
     }
 }
 

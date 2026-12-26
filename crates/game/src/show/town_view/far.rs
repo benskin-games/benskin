@@ -19,7 +19,7 @@ use bevy::{
 
 use super::{
     Looks, OUT_OF_SIGHT,
-    built::{BuiltThing, boxed},
+    built::{BuiltThing, boxed, frame_of},
     far_groups::Whole,
     loading::Loading,
     making::{FAR, PLAIN},
@@ -296,10 +296,10 @@ pub(super) fn joined_at_once(
 
 /// What stands in for something whose files are not there yet: its frame, or a plain house with a roof.
 fn stand_in(look: Look) -> Soup {
-    let frame = look.frame();
     let walls = PLAIN.to_linear().to_f32_array();
-    if !frame.is_empty() {
-        return boxed(&frame, walls);
+    let frame = frame_of(look, walls);
+    if frame.len() > 0 {
+        return frame;
     }
     let size = look.size();
     if size.y < 2.0 {

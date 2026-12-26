@@ -15,7 +15,7 @@ use benskin::{
 };
 use benskin_sim::{
     comfort::{Comfort, Mood},
-    map::{BumpKind, Map, SpeedBump},
+    map::{BumpKind, SpeedBump},
     relief::{Hole, Relief, Surface},
 };
 use bevy::{prelude::*, time::TimeUpdateStrategy};
@@ -147,10 +147,11 @@ fn a_full_throttle_ride_down_the_street_loses_the_client() {
 /// A ride over one speed bump on level ground.
 fn ride_over_a_bump(kind: BumpKind, throttle: f32) -> Ride {
     let mut app = App::new();
-    let bumps = vec![SpeedBump { kind, ..SpeedBump::built(-60.0) }];
+    let mut map = street::map();
+    map.bumps = vec![SpeedBump { kind, ..SpeedBump::built(-60.0) }];
     app.add_plugins((MinimalPlugins, TransformPlugin, SimulationPlugin))
         .insert_resource(TimeUpdateStrategy::ManualDuration(Duration::from_micros(15_625)))
-        .insert_resource(Town(Map { bumps, ..street::map() }))
+        .insert_resource(Town(map))
         .insert_resource(Shape(Relief::flat()));
     app.finish();
     app.cleanup();

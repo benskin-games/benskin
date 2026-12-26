@@ -1,5 +1,7 @@
 //! The ways of those who walk through the town: from a door or a place beside a street to another.
 
+use crate::country::Laid;
+
 use super::{Area, DETOUR, Lot, Place, Squares, Ways, length, minus};
 
 /// How far around a way its walls matter, in metres: nobody steps further aside.
@@ -28,6 +30,15 @@ pub struct Stroll {
     /// Between these two, nobody is in a door.
     outside: (f32, f32),
     walls: Vec<Lot>,
+}
+
+impl Stroll {
+    /// The same way on another map, on which its own one lies like this.
+    pub(crate) fn on(self, laid: Laid) -> Self {
+        let corners = self.corners.into_iter().map(|(at, along)| (laid.out(at), along)).collect();
+        let walls = self.walls.iter().map(|it| laid.lot(it)).collect();
+        Self { corners, walls, ..self }
+    }
 }
 
 impl Ways {

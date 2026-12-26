@@ -1,6 +1,9 @@
 //! The large map.
 
-use benskin_sim::map::Life;
+use benskin_sim::{
+    map::{Life, Map},
+    region::Region,
+};
 
 use super::*;
 
@@ -225,8 +228,9 @@ fn a_stop_marks_the_place_and_the_ridden_road_stays_at_the_next_start() {
 #[test]
 fn the_large_map_shows_the_other_maps_that_the_driver_has_been_to() {
     let store = MemoryStore::default();
-    // The gate of the first road to the forest village.
-    store.save("ridden 0 0\nmap first-road\nridden 0 850\n").unwrap();
+    let road = Map::of(Region::FirstRoad, 21);
+    let (x, z) = road.gate_to(Region::ForestVillage).unwrap().at;
+    store.save(&format!("ridden 0 0\nmap first-road\nridden {x:.0} {z:.0}\n")).unwrap();
     let mut app = app_with_map(store);
     // `words` leaves out the button with the same text.
     let marks = |app: &mut App| {

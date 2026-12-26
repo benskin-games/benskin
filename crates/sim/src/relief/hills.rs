@@ -1,9 +1,16 @@
 //! The hills under the uneven ground.
 
 use super::{Nearby, Relief};
-use crate::map::{Area, Hill};
+use crate::map::{Area, Behind, Hill, Map};
 
 impl Relief {
+    /// The same ground, with the one of each map behind the gates of `map`, out of what `of` finds.
+    #[must_use]
+    pub fn and_behind(self, map: &Map, of: impl Fn(&Map) -> Self) -> Self {
+        let nearby = self.nearby.map(|_| Nearby::default());
+        Self { behind: Behind::of(map, of), nearby, ..self }
+    }
+
     /// The same ground on these hills.
     #[must_use]
     pub fn on_hills(self, hills: Vec<Hill>) -> Self {
@@ -14,12 +21,17 @@ impl Relief {
     #[must_use]
     pub fn smooth(&self) -> Self {
         let hills = Self::flat().on_hills(self.hills.clone());
-        Self { waters: self.waters.clone(), ..hills }
+        let behind = self.behind.each(Self::smooth);
+        Self { waters: self.waters.clone(), behind, ..hills }
     }
 
     /// How far the hills lift the ground here, in metres. Everything uneven comes on top.
     #[must_use]
     pub fn lifted(&self, x: f32, z: f32) -> f32 {
+        self.behind.mixed((x, z), || self.own_lifted(x, z), |it, x, z| it.lifted(x, z))
+    }
+
+    fn own_lifted(&self, x: f32, z: f32) -> f32 {
         self.hills.iter().map(|hill| hill.lifts(x, z)).sum()
     }
 
@@ -33,7 +45,7 @@ impl Relief {
     /// positive when it climbs. The bumps of the road do not count.
     #[must_use]
     pub fn steep(&self, x: f32, z: f32, towards: (f32, f32)) -> f32 {
-        if self.hills.is_empty() {
+        if self.hills.is_empty() && self.behind.is_empty() {
             return 0.0;
         }
         rise((x, z), towards, |x, z| self.lifted(x, z))
@@ -58,6 +70,7 @@ impl Relief {
     #[must_use]
     pub fn is_hilly(&self, area: &Area) -> bool {
         self.hills.iter().any(|hill| hill.touches(area))
+            || self.behind.parts(area).any(|(_, it, area)| it.is_hilly(&area))
     }
 }
 

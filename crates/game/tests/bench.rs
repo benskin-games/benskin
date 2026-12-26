@@ -10,6 +10,7 @@ use benskin::{
     props::PropsViewPlugin, street,
 };
 use benskin_bench::{BenchOptions, BenchPlugin, Finished, Report, StillLoading};
+use benskin_sim::map::{Map, PlaceKind};
 use bevy::{
     log::LogPlugin,
     prelude::*,
@@ -25,6 +26,10 @@ struct Ride {
 }
 
 fn ride(seed: u64, seconds: u64, frame_ms: u64) -> Result<Ride> {
+    ride_with(RidePlugin { seed, ..default() }, seconds, frame_ms)
+}
+
+fn ride_with(plugin: RidePlugin, seconds: u64, frame_ms: u64) -> Result<Ride> {
     let options = BenchOptions {
         warm_up: Duration::from_secs(1),
         measured: Duration::from_secs(seconds),
@@ -32,14 +37,9 @@ fn ride(seed: u64, seconds: u64, frame_ms: u64) -> Result<Ride> {
         ..default()
     };
     let mut app = App::new();
-    app.add_plugins((
-        MinimalPlugins,
-        TransformPlugin,
-        SimulationPlugin,
-        RidePlugin { seed, ..default() },
-    ))
-    .add_plugins(BenchPlugin::new(options)?)
-    .insert_resource(TimeUpdateStrategy::ManualDuration(Duration::from_millis(frame_ms)));
+    app.add_plugins((MinimalPlugins, TransformPlugin, SimulationPlugin, plugin))
+        .add_plugins(BenchPlugin::new(options)?)
+        .insert_resource(TimeUpdateStrategy::ManualDuration(Duration::from_millis(frame_ms)));
     app.finish();
     app.cleanup();
 
@@ -84,6 +84,20 @@ fn two_minutes_cover_the_whole_street_both_ways_without_leaving_it() {
     let metres: f32 = places.windows(2).map(|pair| pair[0].distance(pair[1])).sum();
     // Two bumps and the holes of an old street slow the bike.
     assert!(metres > 1_150.0, "the bike only rode {metres} m");
+}
+
+/// The market once moved on the map, and the ride stayed behind, stuck in a stall.
+#[test]
+fn the_ride_in_the_market_goes_past_its_middle_again_and_again() {
+    let plugin = RidePlugin { in_the_market: true, ..default() };
+    let places = ride_with(plugin, 60, 60).unwrap().places;
+    let map = Map::first(street::SEED);
+    let market = map.places.iter().find(|it| it.kind == PlaceKind::Market).unwrap();
+    let near = |place: &Vec3| place.xz().distance(market.at.into()) < 8.0;
+    let passes = places.windows(2).filter(|pair| !near(&pair[0]) && near(&pair[1])).count();
+    assert!(passes >= 3, "the bike passed the middle of the market {passes} times");
+    let metres: f32 = places.windows(2).map(|pair| pair[0].distance(pair[1])).sum();
+    assert!(metres > 300.0, "the bike only rode {metres} m");
 }
 
 #[test]

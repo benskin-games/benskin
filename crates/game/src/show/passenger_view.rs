@@ -217,9 +217,15 @@ pub(crate) fn sit(
     for (sits, seat, client, bike, drenched) in &clients {
         let (Some(body), Ok(moving)) = (&sits.0, bikes.get(bike.parent())) else { continue };
         let pose = moving.shown(time.overstep_fraction());
+        // A single client sits right behind the driver, so two have less room in front than behind.
+        let makes_room = seat.behind().abs() / 2.0;
         // They look towards `+z` in their file, and the bike towards `-z`.
-        let seat = Transform::from_xyz(0.0, pose.hop, BEHIND + seat.behind() - BETWEEN_THE_AXLES)
-            .with_rotation(Quat::from_rotation_y(PI));
+        let seat = Transform::from_xyz(
+            0.0,
+            pose.hop,
+            BEHIND + seat.behind() + makes_room - BETWEEN_THE_AXLES,
+        )
+        .with_rotation(Quat::from_rotation_y(PI));
         if let Ok(mut model) = models.get_mut(body.model) {
             let on_the_bike = pose.look() * seat;
             let back = client.rotation.inverse();

@@ -25,6 +25,9 @@ impl Map {
     /// Every street lamp: along the streets that have them, and at the lit crossroads.
     #[must_use]
     pub fn lamps(&self) -> Vec<StreetLamp> {
+        if let Some(lamps) = self.and_behind(Self::lamps) {
+            return lamps;
+        }
         let crossings = self.crossings();
         let mut lamps = Vec::new();
         for street in self.streets.iter().filter(|street| street.has_lamps()) {

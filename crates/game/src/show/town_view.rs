@@ -29,7 +29,7 @@ use crate::{
     town::{Beside, Built, Edition, Parked, Placed},
     town_detail::{Better, Grade, improve},
     town_look::Look,
-    travel::{MakesAhead, MapStage, OnEachMap},
+    travel::{MakesAhead, MapStage, OnEachMap, rides_over},
 };
 
 mod alone;
@@ -58,13 +58,14 @@ mod parts;
 mod pictures;
 mod quays;
 mod ranges;
+mod squeeze;
 mod veil;
 
 pub(crate) use alone::Alone;
 use bridges::Wholes;
 pub use far::FarTown;
 use far::{FarTowns, far_range, region};
-pub(crate) use far_groups::FarShapes;
+pub(crate) use far_groups::{FarShapes, Together};
 pub use loading::Loading;
 use looks::Looks;
 pub(crate) use mipmaps::with_smaller_copies;
@@ -92,7 +93,7 @@ impl Plugin for TownViewPlugin {
             .init_resource::<pictures::Pictures>()
             .add_plugins((FinishPlugin, PatchPlugin))
             .makes_ahead::<loading::Stands>()
-            .on_each_map(MapStage::Now, || (loading::list, veil::close))
+            .on_each_map(MapStage::Now, || (loading::list, veil::close.run_if(not(rides_over))))
             .add_systems(
                 Update,
                 (
@@ -223,7 +224,7 @@ fn dress(
             continue;
         }
         let at = wholes.place_of(entity).unwrap_or(foot.translation);
-        if !drives && !far.makes_room(look, region(&town.0, at)) {
+        if !drives && !far.makes_room(look.plain(), region(&town.0, at)) {
             continue;
         }
         let place = place_of(look) * as_it_grew(look, foot.translation, &solid, &mut shapes);

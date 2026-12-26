@@ -7,7 +7,10 @@ use fastrand::Rng;
 use super::{
     APART, APART_FROM_OPPOSITE, APPEARS, APPEARS_IN_VIEW, BEFORE_THE_END, FILLS_FROM, LINE,
 };
-use crate::map::{HALF_WIDTH, Life, Map, Street};
+use crate::{
+    country::Laid,
+    map::{HALF_WIDTH, Life, Map, Street},
+};
 
 mod turn;
 
@@ -61,6 +64,14 @@ impl Lane {
         let ends = (points.first()?.1 + BEFORE_THE_END, points.last()?.1 - BEFORE_THE_END);
         let main = main.into_iter().collect();
         Some(Self { towards, points: points.into(), ends, main, bend: None })
+    }
+
+    /// The same lane on the metres of another map, for a car that is still on it when the map changes.
+    /// It is no part of the main street of that map.
+    #[must_use]
+    pub fn moved(&self, laid: Laid) -> Self {
+        let points = self.points.iter().map(|&(at, along)| (laid.out(at), along)).collect();
+        Self { points, main: [].into(), ..self.clone() }
     }
 
     /// The straight part of the lane at this place. The first and the last one go on for ever.

@@ -27,7 +27,7 @@ pub(crate) trait OfAMap: Send + 'static {
 // A rule makes these from the map alone.
 impl OfAMap for Haunts {
     fn of(town: &Town, _: &Shape) -> Self {
-        Self::of(&town.0)
+        Self::of(town.0.shown())
     }
 }
 

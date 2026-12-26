@@ -10,7 +10,10 @@ use bevy::{
     asset::RenderAssetUsages,
     image::{ImageAddressMode, ImageFilterMode, ImageSampler, ImageSamplerDescriptor},
     prelude::*,
-    render::render_resource::{Extent3d, TextureDimension, TextureFormat},
+    render::{
+        render_resource::{Extent3d, TextureDimension, TextureFormat},
+        renderer::RenderDevice,
+    },
 };
 
 use crate::{
@@ -22,6 +25,7 @@ use crate::{
     work,
 };
 
+mod fit;
 mod meadow;
 mod texels;
 
@@ -102,25 +106,29 @@ pub(crate) struct Covers {
 
 impl OfAMap for Covers {
     fn of(town: &Town, shape: &Shape) -> Self {
-        let (cover, from, size) = cover(&shape.0, &town.0, &grove::Groves::of(&town.0));
-        Self { cover, soils: soil_look::spread(&town.0.soils(), from, size), from, size }
+        let (cover, from, size) =
+            cover(&shape.0, town.0.shown(), &grove::Groves::of(town.0.shown()));
+        Self { cover, soils: soil_look::spread(&town.0.shown().soils(), from, size), from, size }
     }
 }
 
 /// Makes the pictures and gives them to the ground.
 pub(crate) fn cover_the_ground(
     map: ThisMap,
-    earth: Res<Earth>,
+    (earth, chip): (Res<Earth>, Option<Res<RenderDevice>>),
     images: Option<ResMut<Assets<Image>>>,
     mut materials: ResMut<Assets<Wet>>,
 ) {
     // A test has nothing to draw with.
     let Some(mut images) = images else { return };
     let Some(mut ground) = materials.get_mut(&earth.0) else { return };
-    let Covers { cover, soils, from, size } = map.part();
+    let Covers { mut cover, soils, from, size } = map.part();
+    if let Some(chip) = chip {
+        fit::fit(&mut cover, chip.limits().max_texture_dimension_2d);
+    }
     let water = &mut ground.extension;
     (water.land.from, water.land.size) = (from, size);
-    water.land.soils = soil_look::looks(&map.town.0.soils());
+    water.land.soils = soil_look::looks(&map.town.0.shown().soils());
     water.soils = Some(images.add(soils));
     water.cover = Some(images.add(cover));
     // It is the same on every map.

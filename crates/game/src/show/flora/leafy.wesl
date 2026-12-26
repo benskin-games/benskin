@@ -6,7 +6,8 @@
 // A grove is one mesh with several copies of each plant, one for each step of detail. The alpha of
 // the corner colours says between which distances a copy shows: `Span` in `flora/span.rs` writes it.
 
-import benskin::show::flora::breeze::{blown, early, shows};
+import benskin::show::flora::breeze::{blown, early, in_the_country, is_of_the_other, shows};
+import benskin::show::flora::wood::{Skin, carved, worn};
 import benskin::show::sun_map::under_the_sun;
 import bevy_pbr::render::{
     forward_io::{Vertex, VertexOutput, FragmentOutput, decompress_vertex},
@@ -19,8 +20,89 @@ import bevy_pbr::render::{
 @if(VISIBILITY_RANGE_DITHER)
 import bevy_pbr::render::pbr_functions::visibility_range_dither;
 
-// The share of the sunlight that the shade takes away, from 0 to 1, then nothing.
-@group(constants::MATERIAL_BIND_GROUP) @binding(100) var<uniform> shade: vec4<f32>;
+// As `Wind` in `flora/leafy.rs` says.
+struct Wind {
+    // The share of the sunlight that the shade takes away, from 0 to 1, then how the map lies in the
+    // country.
+    shade: vec4<f32>,
+    // 1 where bark has a relief, then how far the player is from a camera that follows them, or 0.
+    bark: vec4<f32>,
+    around: vec4<f32>,
+    trail: array<vec4<f32>, 8>,
+}
+@group(constants::MATERIAL_BIND_GROUP) @binding(100) var<uniform> wind: Wind;
+
+// Where a place of a plant is, when the player goes through it: along with the wheel, away from its
+// way to both sides, and lower.
+fn touched(at: vec3<f32>) -> vec3<f32> {
+    let beside = wind.around.w;
+    if (distance(at.xz, wind.around.xy) >= wind.around.z) {
+        return at;
+    }
+    var most = 0.0;
+    var push = vec2(0.0);
+    var ground = 0.0;
+    for (var number = 0; number < 7; number++) {
+        let front = wind.trail[number];
+        let back = wind.trail[number + 1];
+        let way = back.xz - front.xz;
+        let along = clamp(dot(at.xz - front.xz, way) / max(dot(way, way), 0.0001), 0.0, 1.0);
+        let here = mix(front, back, along);
+        let away = at.xz - here.xz;
+        let press = here.w * (1.0 - smoothstep(0.1 * beside, beside, length(away)));
+        if (press > most) {
+            most = press;
+            // In the middle of the way, it changes sides little by little. Else a blade there breaks.
+            push = 0.7 * away / max(length(away), 0.5 * beside) - 0.55 * way / max(length(way), 0.3);
+            ground = here.y;
+        }
+    }
+    // The foot of a plant stays where it is, and so does what is higher than a rider.
+    let high = clamp(at.y - ground, 0.0, 1.8);
+    let low = 1.0 - smoothstep(1.7, 2.4, at.y - ground);
+    // A blade bends as a bow, mostly near its tip. A straight one breaks where only its middle is near.
+    let bends = high * clamp(1.6 * high, 0.3, 1.0) * low;
+    return at + vec3(push.x, -0.72, push.y) * bends * most;
+}
+
+// Below this, the second number of `uv_b` says that it is wood: `Paint::wood`.
+const WOOD: f32 = -0.5;
+
+// A direction of the map, in the country, or back with the other sign.
+fn turned(way: vec3<f32>, by: f32) -> vec3<f32> {
+    let flat = in_the_country(way.xz, vec3(by, 0.0, 0.0));
+    return vec3(flat.x, way.y, flat.y);
+}
+
+// A place of the map in the country, so that a trunk keeps its bark when the next map takes over. It
+// starts again after this many metres, because large numbers have no room for the small grooves.
+const AGAIN: f32 = 1024.0;
+fn on_the_net(place: vec3<f32>) -> vec3<f32> {
+    let zero = wind.shade.zw - AGAIN * floor(wind.shade.zw / AGAIN);
+    let flat = in_the_country(place.xz, vec3(wind.shade.y, zero));
+    let near = flat - AGAIN * floor(flat / AGAIN);
+    return vec3(near.x, place.y, near.y);
+}
+
+// How far leaves go beside the way from the camera to the player, in metres: at the camera, and at the
+// player. In the last part of that, they go little by little.
+const BESIDE_THE_CAMERA: f32 = 2.6;
+const BESIDE_THE_PLAYER: f32 = 0.5;
+const STAYS: f32 = 0.6;
+
+// Whether a place covers the player, or stands right before the camera. The camera looks at the player.
+fn is_in_the_way(at: vec3<f32>, pixel: vec2<f32>) -> bool {
+    let far = wind.bark.y;
+    let from_camera = at - view.world_position.xyz;
+    let ahead = -normalize(view.world_from_view[2].xyz);
+    let along = max(dot(from_camera, ahead), 0.0);
+    if (along >= far) {
+        return false;
+    }
+    let beside = length(from_camera - ahead * along);
+    let wide = mix(BESIDE_THE_CAMERA, BESIDE_THE_PLAYER, along / far);
+    return is_of_the_other(pixel, i32(round(16.0 - 16.0 * smoothstep(STAYS * wide, wide, beside))));
+}
 
 @vertex
 fn vertex(packed: Vertex) -> VertexOutput {
@@ -28,7 +110,11 @@ fn vertex(packed: Vertex) -> VertexOutput {
     let vertex = decompress_vertex(packed, packed.instance_index);
     let world_from_local = mesh_functions::get_world_from_local(packed.instance_index);
     let still = mesh_functions::mesh_position_local_to_world(world_from_local, vec4(vertex.position, 1.0));
-    let moved = blown(still.xyz, vertex.uv_b.y, vertex.uv_b.x);
+    var moved = blown(still.xyz, max(vertex.uv_b.y, 0.0), vertex.uv_b.x, wind.shade.yzw);
+    // Nobody bends a trunk.
+    if (vertex.uv_b.y > WOOD) {
+        moved = touched(moved);
+    }
     out.world_position = vec4(moved, 1.0);
     out.position = position_world_to_clip(moved);
     out.world_normal = mesh_functions::mesh_normal_local_to_world(vertex.normal, packed.instance_index);
@@ -57,11 +143,35 @@ fn fragment(in: VertexOutput, @builtin(front_facing) is_front: bool) -> Fragment
 @if(VISIBILITY_RANGE_DITHER)
     visibility_range_dither(in.position, in.visibility_range_dither);
 
+    if (is_in_the_way(in.world_position.xyz, in.position.xy)) {
+        discard;
+    }
     var pbr_input = pbr_input_from_standard_material(in, is_front);
+    let right = dpdx(in.world_position.xyz);
+    let down = dpdy(in.world_position.xyz);
+    if (in.uv_b.y < WOOD) {
+        let kind = i32(round(-in.uv_b.y));
+        // Where it is without the wind, or the spots would wander over the bark.
+        let still = 2.0 * in.world_position.xyz
+            - blown(in.world_position.xyz, 0.0, in.uv_b.x, wind.shade.yzw);
+        let at = on_the_net(still);
+        let turn = wind.shade.y;
+        var bark = pbr_input.material.base_color;
+        if (wind.bark.x > 0.5) {
+            // The usual colour of `rough` in `flora/bark.rs`.
+            let mean = in.color.rgb * vec3(0.17, 0.115, 0.07);
+            let skin = carved(Skin(bark.rgb, turned(pbr_input.N, turn)), mean, at,
+                turned(right, turn), turned(down, turn), kind);
+            bark = vec4(skin.color, bark.a);
+            pbr_input.N = turned(skin.faces, -turn);
+        }
+        let color = worn(bark.rgb, at, turned(normalize(in.world_normal), turn), kind < 3);
+        pbr_input.material.base_color = vec4(color, bark.a);
+    }
     pbr_input.material.base_color = alpha_discard(
         pbr_input.material.flags, pbr_input.material.alpha_cutoff, pbr_input.material.base_color);
     var out: FragmentOutput;
-    out.color = under_the_sun(apply_pbr_lighting(pbr_input), pbr_input, shade.x);
+    out.color = under_the_sun(apply_pbr_lighting(pbr_input), pbr_input, wind.shade.x);
     out.color = main_pass_post_lighting_processing(pbr_input, out.color);
     return out;
 }

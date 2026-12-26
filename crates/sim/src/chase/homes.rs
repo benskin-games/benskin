@@ -9,7 +9,7 @@ use super::{
 };
 use crate::{
     crossing::{self, taken},
-    map::{Area, HALF_WIDTH, Life, Lot, Map, Object, Street},
+    map::{Area, HALF_WIDTH, Life, Lot, Lots, Map, Object, Street},
 };
 
 /// Between two animals along a street, about.
@@ -49,14 +49,15 @@ pub struct Home {
 #[must_use]
 pub fn homes(map: &Map, seed: u64, parties: &[(crossing::Kind, f32)]) -> Vec<Home> {
     let mut rng = Rng::with_seed(seed);
-    let mut taken = taken(map);
+    let mut taken: Lots = taken(map).into_iter().collect();
+    taken.extend(map.quiet_ground());
     taken.extend(parties.iter().map(|&(kind, along)| Lot::from(kind.ground(along))));
     let is_free = |at: Place| {
         let ground = Area::around(at, (ROOM, ROOM));
         length(at) > CLEAR
             && map.has_ground(at.0, at.1)
             && !is_on_a_road(map, at)
-            && !taken.iter().any(|area| area.overlaps(ground))
+            && !taken.overlap(ground)
     };
     let mut natures = Natures::new(seed ^ NATURES);
     let mut homes: Vec<Home> = Vec::new();
@@ -109,7 +110,7 @@ pub(crate) fn is_on_a_road(map: &Map, (x, z): Place) -> bool {
 
 /// What stops an animal that runs: houses, vehicles, trunks and goods.
 #[must_use]
-pub fn walls(map: &Map) -> Vec<Lot> {
+pub fn walls(map: &Map) -> Lots {
     let buildings = map.buildings().into_iter().map(|building| building.area);
     let vehicles = map.vehicles().into_iter().map(|vehicle| vehicle.area);
     buildings.chain(vehicles).chain(map.objects().iter().filter_map(Object::solid)).collect()
@@ -136,8 +137,7 @@ mod tests {
         assert!(homes.iter().filter(beside_people).count() >= 2);
         let walls = walls(&map);
         for home in &homes {
-            let (x, z) = home.at;
-            assert!(walls.iter().all(|area| !area.contains(x, z)), "{home:?}");
+            assert!(walls.near(home.at, 0.01).is_empty(), "{home:?}");
             assert!(!is_on_a_road(&map, home.at), "{home:?} is on the road");
         }
     }

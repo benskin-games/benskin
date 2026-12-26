@@ -23,12 +23,14 @@ mod known;
 mod lamp;
 mod landmark;
 mod life;
+mod lots;
 mod object;
 mod row;
 mod runners;
 mod street;
 mod surface;
 mod ways;
+mod wide;
 
 pub use area::{Area, Lot};
 pub use building::{Building, BuildingKind, CHAIR};
@@ -37,11 +39,15 @@ pub use days::Days;
 pub use hill::Hill;
 pub use lamp::{LAMP_SPACING, StreetLamp};
 pub use life::Life;
+pub use lots::Lots;
 pub use object::{Crop, Object, ObjectKind, Vehicle, VehicleKind};
 pub use street::{HALF_PATH, OnStreet, Street};
 pub(crate) use street::{MAIN_SETBACK, POLE_ASIDE};
 use street::{ON_IT, apart};
 pub(crate) use surface::quality;
+pub(crate) use wide::Behind;
+use wide::Sees;
+pub use wide::{Join, SEES, Shown};
 
 /// The quality of a street that nobody looked after since long ago: patches of asphalt and ruts.
 pub const WORN: f32 = 0.4;
@@ -174,6 +180,8 @@ pub struct Map {
     pub hills: Vec<Hill>,
     /// What the nights of a game changed.
     pub days: Days,
+    /// What it shows of the maps behind its gates.
+    pub(crate) sees: Sees,
 }
 
 /// Half the width of the ground on the two sides of the main street and of the road out.

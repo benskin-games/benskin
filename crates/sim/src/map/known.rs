@@ -2,11 +2,12 @@
 
 use std::sync::{Arc, Mutex, OnceLock, PoisonError};
 
-use super::{Building, Lot, Map, Object, Vehicle};
+use super::{Building, Lot, Map, Object, Vehicle, wide::kept_behind};
 use crate::clutter::Kept;
 
-/// So many maps are known at once: the one of the ride and those that it was made from.
-const MAPS: usize = 4;
+/// So many maps are known at once: the one of the ride, those behind its gates, and those
+/// that they were made from.
+const MAPS: usize = 12;
 
 /// The lists of one map.
 #[derive(Default)]
@@ -39,24 +40,37 @@ impl Map {
     /// The buildings: along each street with passages to the yards behind, few on the road out.
     #[must_use]
     pub fn buildings(&self) -> Vec<Building> {
-        known(self).buildings.get_or_init(|| self.place_buildings()).clone()
+        known(self)
+            .buildings
+            .get_or_init(|| {
+                self.and_behind(Self::buildings).unwrap_or_else(|| self.place_buildings())
+            })
+            .clone()
     }
 
     /// What stands along the streets beside the buildings and the lamps: poles, plants and signs.
     #[must_use]
     pub fn objects(&self) -> Vec<Object> {
-        known(self).objects.get_or_init(|| self.place_objects()).clone()
+        known(self)
+            .objects
+            .get_or_init(|| self.and_behind(Self::objects).unwrap_or_else(|| self.place_objects()))
+            .clone()
     }
 
     /// The vehicles that stand beside the roads.
     #[must_use]
     pub fn vehicles(&self) -> Vec<Vehicle> {
-        known(self).vehicles.get_or_init(|| self.place_vehicles()).clone()
+        known(self)
+            .vehicles
+            .get_or_init(|| {
+                self.and_behind(Self::vehicles).unwrap_or_else(|| self.place_vehicles())
+            })
+            .clone()
     }
 
     /// What people keep beside the buildings, which `place` finds.
     pub(crate) fn clutter(&self, place: impl FnOnce(&Self) -> Vec<Kept>) -> Vec<Kept> {
-        known(self).clutter.get_or_init(|| place(self)).clone()
+        known(self).clutter.get_or_init(|| kept_behind(self).unwrap_or_else(|| place(self))).clone()
     }
 
     /// Every place where streets cross or one leaves another, once. Where a lane only bends, a rider

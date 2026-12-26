@@ -59,8 +59,10 @@ pub(crate) use play::{footing, river_level, standing, work};
 pub use show::bar_view;
 pub(crate) use show::bike_in_water;
 pub use show::floored_view;
+pub(crate) use show::folds;
 pub use show::kick_view;
 pub use show::minister_view;
+pub use show::pebbles;
 pub use show::price_tag;
 pub use show::sitting;
 pub use show::{
@@ -75,8 +77,8 @@ pub use show::{
 };
 pub(crate) use show::{
     banks_view, bounce, dome, eddies, figure, flora, glow, ground_look, ground_photos, horizon,
-    mirror, mirror_copies, mosque_look, open_water, patch, photos, round, shade, shore, small,
-    smooth, soil_look, soup, tumble, ui, vehicle_look, wall_photos, water, waves, wet,
+    lingers, mirror, mirror_copies, mosque_look, open_water, patch, photos, round, shade, shore,
+    small, smooth, soil_look, soup, tumble, ui, vehicle_look, wall_photos, water, waves, wet,
 };
 pub use show::{bike_mirrors, bike_plate, pitch_view};
 
@@ -202,7 +204,13 @@ pub fn add_game_plugins(app: &mut App, store: impl ports::TextStore) {
             town_view::TownViewPlugin,
             (cars::CarsPlugin, cars_view::CarsViewPlugin, coats::CoatsPlugin),
             (
-                (weeds::WeedsPlugin, forest_view::ForestViewPlugin, groves_view::GrovesViewPlugin),
+                pebbles::PebblesPlugin,
+                (
+                    weeds::WeedsPlugin,
+                    forest_view::ForestViewPlugin,
+                    groves_view::GrovesViewPlugin,
+                    lingers::LingersPlugin,
+                ),
                 (cables::CablesPlugin, pitch_view::PitchPlugin),
             ),
             (passenger_view::PassengerViewPlugin, climbing_view::ClimbingViewPlugin),

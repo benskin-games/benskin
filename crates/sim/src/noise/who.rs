@@ -32,6 +32,8 @@ impl From<strays::Kind> for Hearer {
             strays::Kind::Egret => Self::Egret,
             strays::Kind::Donkey => Self::Donkey,
             strays::Kind::Camel => Self::Camel,
+            strays::Kind::Zebu => Self::Zebu,
+            strays::Kind::Goat => Self::Goat,
         }
     }
 }

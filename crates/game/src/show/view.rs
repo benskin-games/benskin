@@ -14,6 +14,7 @@ use crate::{
     camera::CameraMode,
     crossing::Crosser,
     edge::Bank,
+    folds::FoldsPlugin,
     ground_look::{self, surface_color},
     ground_photos::GroundPhotosPlugin,
     hazard::{self, Goat},
@@ -118,7 +119,13 @@ impl Plugin for ViewPlugin {
             .init_resource::<Bindings>()
             .init_resource::<Captured>()
             .init_resource::<WasUsed>()
-            .add_plugins((SkyPlugin, GroundPhotosPlugin, HardEdgesPlugin, PlainFilmPlugin))
+            .add_plugins((
+                SkyPlugin,
+                GroundPhotosPlugin,
+                HardEdgesPlugin,
+                PlainFilmPlugin,
+                FoldsPlugin,
+            ))
             .init_resource::<jolt::Jolt>()
             .add_systems(Startup, spawn_camera)
             .add_systems(
@@ -130,7 +137,10 @@ impl Plugin for ViewPlugin {
             )
             .makes_ahead::<dressing::FarGrounds>()
             .makes_ahead::<ground_look::Covers>()
-            .on_each_map(MapStage::After, || (dress_the_map, ground_look::cover_the_ground))
+            .makes_ahead::<dressing::FirstGround>()
+            .on_each_map(MapStage::After, || {
+                (dress_the_map, dressing::bring_the_first_ground, ground_look::cover_the_ground)
+            })
             .add_systems(
                 Update,
                 (
