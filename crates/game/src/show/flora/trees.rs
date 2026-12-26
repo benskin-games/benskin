@@ -290,6 +290,53 @@ pub(super) fn cocoa(plant: &mut Plant, detail: Detail, rng: &mut Rng) {
     }
 }
 
+/// Several thin stems, whose branches bend under red fruit.
+pub(super) fn coffee(plant: &mut Plant, detail: Detail, rng: &mut Rng) {
+    let trunk = trunk([[-0.1, 0.0, 0.0, 0.05], [0.4, 0.0, 0.0, 0.04], [1.1, 0.04, 0.02, 0.03]]);
+    let half = Vec3::new(0.62, 0.42, 0.62);
+    let mut clouds = ring(4, 0.52, 0.72, half, 0.1, rng);
+    clouds.extend(ring(3, 0.34, 1.35, half * 0.92, 0.1, rng));
+    clouds.push((Vec3::new(0.0, 1.82, 0.0), Vec3::new(0.4, 0.36, 0.4)));
+    let shown = match detail {
+        Detail::Best | Detail::Good => clouds.as_slice(),
+        // From far, a few large ones hide the others.
+        Detail::Some => &[
+            (Vec3::new(0.0, 0.75, 0.0), Vec3::new(1.0, 0.5, 1.0)),
+            (Vec3::new(0.0, 1.5, 0.0), Vec3::new(0.72, 0.55, 0.72)),
+        ],
+        Detail::Far => &[(Vec3::new(0.0, 1.1, 0.0), Vec3::new(0.95, 0.95, 0.95))],
+    };
+    let crown = Crown {
+        trunk: &trunk,
+        bark: paint(Cell::PaleBark, [0.8, 0.74, 0.66]),
+        branches_from: 0,
+        clouds: shown,
+        leaves: paint(Cell::Long, [0.72, 0.92, 0.66]),
+        // On the light levels, a picture shows its fruit.
+        flowers: (detail == Detail::Some)
+            .then_some((paint(Cell::Blossom, [0.62, 0.5, 0.42]), 0.12)),
+        twig: 0.52,
+        thick: 4.2,
+        hangs: 0.4,
+    };
+    crown.grow(plant, detail, rng);
+    if matches!(detail, Detail::Best | Detail::Good) {
+        let ripe = [[0.85, 0.13, 0.09], [0.7, 0.08, 0.08], [0.9, 0.42, 0.12], [0.5, 0.6, 0.2]];
+        let sides = if detail == Detail::Best { 6 } else { 4 };
+        for number in 0..90usize {
+            // They sit close together along a branch.
+            let (cloud, half) = clouds[number / 6 % 7];
+            let turn = Vec2::from_angle((number / 6) as f32 * 2.4 + rng.f32() * 0.5);
+            let out = 0.78 + 0.07 * (number % 6) as f32;
+            let up = 0.45 - 0.5 * out + 0.16 * rng.f32();
+            let at = cloud + Vec3::new(turn.x * out, up, turn.y * out) * half;
+            let color = Vec3::from(ripe[[0, 1, 0, 2, 1, 3][number % 6]]) * 1.2;
+            let skin = Paint { cell: Cell::PaleBark, color };
+            plant.ball(at, Vec3::splat(0.04), sides, skin, [0.75, 1.0]);
+        }
+    }
+}
+
 /// Pink flowers down to the ground, beside a wall.
 pub(super) fn bougainvillea(plant: &mut Plant, detail: Detail, rng: &mut Rng) {
     let trunk = trunk([[-0.1, 0.0, 0.0, 0.06], [0.35, 0.0, 0.0, 0.045], [0.8, 0.04, 0.0, 0.03]]);
