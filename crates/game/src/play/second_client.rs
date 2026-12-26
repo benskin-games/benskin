@@ -9,6 +9,7 @@ use bevy::prelude::*;
 use crate::{
     bike::Bike,
     client::{self, Client, Passenger},
+    drenched::MindsTheRain,
     riders::Waving,
     rides::{self, Places},
     runaway,
@@ -95,12 +96,18 @@ fn share_the_seat(mut clients: Query<WhoSits, With<Client>>) {
     }
 }
 
-type WhoAsks =
-    (Entity, &'static Waving, &'static Passenger, &'static Transform, Option<&'static Asks>);
+type WhoAsks = (
+    Entity,
+    &'static Waving,
+    &'static Passenger,
+    &'static Transform,
+    Option<&'static Asks>,
+    Option<&'static MindsTheRain>,
+);
 
 /// While a client is on board and a seat is free, whoever waves shows where they want to go.
 /// A stranger rides alone, so none asks, and nobody asks beside one.
-fn ask(
+pub(crate) fn ask(
     mut commands: Commands,
     (places, seeds): (Res<Places>, Res<Seeds>),
     bike: Single<&Transform, With<Bike>>,
@@ -110,8 +117,9 @@ fn ask(
 ) {
     let clients = seated.iter().count();
     let listens = clients > 0 && has_a_free_seat(clients) && strangers.is_empty();
-    for (entity, waving, who, place, asks) in &waving {
-        let listens = listens && !who.is_stranger();
+    for (entity, waving, who, place, asks, minds) in &waving {
+        let refuses = minds.is_some_and(MindsTheRain::refuses);
+        let listens = listens && !who.is_stranger() && !refuses;
         let away = place.translation.distance(bike.translation);
         if asks.is_some() && (!listens || !waving.waits() || away > GIVES_UP) {
             commands.entity(entity).remove::<Asks>();

@@ -64,6 +64,8 @@ pub enum Behaviour {
     Weather = 5463,
     /// Which roads and buildings get better or worse.
     Town = 2612,
+    /// Who minds the rain, and how much.
+    MindsTheRain = 1512,
 }
 
 impl Behaviour {
@@ -101,7 +103,8 @@ impl Behaviour {
             | Self::Shoppers
             | Self::Lightning
             | Self::Onlookers
-            | Self::Beasts => false,
+            | Self::Beasts
+            | Self::MindsTheRain => false,
         }
     }
 }
