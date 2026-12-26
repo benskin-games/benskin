@@ -15,13 +15,13 @@ use benskin::{
     weather::Day,
 };
 use benskin_sim::{
-    cars::{LINE, LOST, Lane, lanes},
+    cars::{LINE, LOST, Lane, SHOWS, lanes},
     crossing::Kind,
     relief::Relief,
     riding::Handling,
     weather::{Sky, Weather},
 };
-use bevy::{prelude::*, time::TimeUpdateStrategy};
+use bevy::{ecs::system::RunSystemOnce, prelude::*, time::TimeUpdateStrategy};
 
 const STEPS_PER_SECOND: u32 = 64;
 
@@ -266,4 +266,50 @@ fn the_street_is_full_of_cars_soon_after_the_start_and_after_a_jump() {
     put_the_bike(&mut app, 3.0, -300.0);
     run(&mut app, 3);
     assert!(near(&mut app) >= 6, "{} cars after the jump", near(&mut app));
+}
+
+/// Whether something that stands still is between the eye of the player and this place.
+fn is_hidden(app: &mut App, eye: Vec3, at: Vec3) -> bool {
+    let look = move |space: SpatialQuery, cars: Query<(), Or<(With<Car>, With<Bike>)>>| {
+        let way = at + Vec3::Y - eye;
+        let stands = |it: Entity| !cars.contains(it);
+        let Ok(to) = Dir3::new(way) else { return false };
+        let filter = SpatialQueryFilter::default();
+        space.cast_ray_predicate(eye, to, way.length(), true, &filter, &stands).is_some()
+    };
+    app.world_mut().run_system_once(look).unwrap()
+}
+
+/// Nope saw a taxi vanish in the middle of the street, on a ride along the main street.
+#[test]
+fn no_car_comes_or_goes_while_the_player_can_see_it() {
+    let mut app = new_app(8);
+    put_the_bike(&mut app, 3.0, 0.0);
+    // The street fills at the start, before the picture opens.
+    run(&mut app, 5);
+    let mut before: Vec<(Entity, Option<Vec3>)> = Vec::new();
+    let mut changes = 0;
+    for step in 0..100 * STEPS_PER_SECOND {
+        // There and back, at the speed of a quick rider.
+        let along = step as f32 * 10.0 / STEPS_PER_SECOND as f32;
+        let along = if along > 500.0 { 1_000.0 - along } else { along };
+        put_the_bike(&mut app, 3.0, -along);
+        app.update();
+        let world = app.world_mut();
+        let mut cars = world.query::<(Entity, &Car, &Transform)>();
+        let now: Vec<_> = cars
+            .iter(world)
+            .map(|(car, it, place)| (car, it.is_here().then_some(place.translation)))
+            .collect();
+        for &(car, was) in &before {
+            let is = now.iter().find(|it| it.0 == car).and_then(|it| it.1);
+            let ((Some(at), None) | (None, Some(at))) = (was, is) else { continue };
+            changes += 1;
+            let eye = Vec3::new(3.0, 4.0, -along);
+            let far = at.distance(eye);
+            assert!(far > SHOWS || is_hidden(&mut app, eye, at), "{far} m away, at {at}");
+        }
+        before = now;
+    }
+    assert!(changes > 4, "only {changes} cars came or went");
 }
