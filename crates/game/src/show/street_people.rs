@@ -188,6 +188,9 @@ pub struct StreetPeoplePlugin;
 
 impl Plugin for StreetPeoplePlugin {
     fn build(&self, app: &mut App) {
+        if !app.is_plugin_added::<BystandersPlugin>() {
+            app.add_plugins(BystandersPlugin);
+        }
         app.add_systems(Startup, prepare)
             .add_systems(Update, come_and_go.run_if(on_timer(LOOKS_EVERY)))
             .add_systems(
@@ -199,7 +202,7 @@ impl Plugin for StreetPeoplePlugin {
                 ),
             )
             .add_systems(Update, seller::shout_at_the_pieces)
-            .add_plugins((BystandersPlugin, shoppers::ShoppersPlugin))
+            .add_plugins(shoppers::ShoppersPlugin)
             .add_systems(Update, mechanic::notice_the_repair.after(counter::serve))
             .add_systems(FixedUpdate, mechanic::mend);
     }
@@ -331,7 +334,7 @@ fn come_and_go(
             let foot = at.with_y(shape.0.height(at.x, at.z));
             body.insert(Transform::from_translation(foot).with_rotation(upright));
             if !sits {
-                body.insert(Bystander { can_fall: true });
+                body.insert(Bystander { can_fall: true, has_own_way: false });
             }
         }
         let model = (Model::Worker(who), Variant { coat: number, number });

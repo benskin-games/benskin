@@ -23,7 +23,8 @@ People are out alone or in groups of two and three.
 
 - They pass others on foot at 0.6 m or more. Between two walls, a group walks in a line.
 - They wait at the kerb until no vehicle can reach them before they are across.
-- They jump aside when a vehicle would reach them in 1.4 seconds.
+- They jump aside when a vehicle would reach them in 1.4 seconds. Grown-ups see a bike faster than 8 m/s later than
+  that, and from about 12 m/s it [knocks them over](crashes.md#people-who-walk-through-the-town).
 - They make room for a bike that hardly moves.
 - They hear noises as everyone does: see [Noises](noise.md).
 

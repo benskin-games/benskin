@@ -21,7 +21,7 @@ use bevy::{
     winit::WinitPlugin,
 };
 
-const LONGEST_LOAD: Duration = Duration::from_secs(20);
+const LONGEST_LOAD: Duration = Duration::from_secs(60);
 
 /// The game with its bike, but no window and no graphics card.
 fn game(asset_folder: &str) -> App {

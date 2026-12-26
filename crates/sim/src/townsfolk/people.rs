@@ -23,6 +23,9 @@ const DAY: [(f32, f32); 9] = [
 /// Where shops and bars are open late, this share stays at least.
 const LATE: f32 = 0.45;
 
+/// Out of this many women, the last one expects a child.
+const EXPECTS: u8 = 6;
+
 /// Someone who walks through the town.
 #[derive(Debug, Clone, Copy, PartialEq, Eq, Hash)]
 pub enum Walker {
@@ -65,6 +68,14 @@ impl Walker {
     #[must_use]
     pub fn is_young(self) -> bool {
         matches!(self, Self::Pupil | Self::Child)
+    }
+
+    /// Whether a fast bike can knock over the one with this number. No child, no mother with her baby,
+    /// and no woman who expects one.
+    #[must_use]
+    pub fn can_fall(self, number: u8) -> bool {
+        let expects = self == Self::Woman && number % EXPECTS == EXPECTS - 1;
+        !(self.is_young() || self == Self::Mother || expects)
     }
 }
 
