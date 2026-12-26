@@ -149,6 +149,11 @@ fn leaning(
         rises += away * (its_height - mean);
     }
     let slope = rises / squares.max(Vec2::splat(f32::EPSILON));
+    // Over a rut or the edge of a hole, it stands as far above the ground on one side as in it on
+    // the other.
+    let above = feet.iter().zip(&heights).map(|(foot, it)| it - mean - slope.dot(*foot - middle));
+    let (low, high) = above.fold((0.0_f32, 0.0_f32), |(low, high), it| (low.min(it), high.max(it)));
+    let mean = mean + low.midpoint(high);
     let up = Vec3::new(-slope.x, 1.0, -slope.y).normalize();
     // No foot hangs further over the ground than another one goes into it.
     let off = feet.iter().zip(&heights).map(|(foot, its)| its - mean - slope.dot(*foot - middle));

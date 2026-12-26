@@ -2,6 +2,7 @@
 //! when it starts. The shader `ground.wesl` draws asphalt, earth, stones, cracks and paint from them.
 
 use benskin_sim::{
+    grove,
     map::{Area, Map},
     relief::{Relief, Surface},
 };
@@ -14,6 +15,7 @@ use bevy::{
 
 use crate::{
     ground::{Shape, Town},
+    play::groves::Groves,
     soil_look,
     view::Earth,
     wet::{Land, Wet},
@@ -94,14 +96,14 @@ pub(crate) const PAINTED: f32 = -1.0;
 pub(crate) fn cover_the_ground(
     shape: Res<Shape>,
     town: Res<Town>,
-    earth: Res<Earth>,
+    (earth, mut groves): (Res<Earth>, ResMut<Groves>),
     images: Option<ResMut<Assets<Image>>>,
     mut materials: ResMut<Assets<Wet>>,
 ) {
     // A test has nothing to draw with.
     let Some(mut images) = images else { return };
     let Some(mut ground) = materials.get_mut(&earth.0) else { return };
-    let (cover, from, size) = cover(&shape.0, &town.0);
+    let (cover, from, size) = cover(&shape.0, &town.0, groves.get());
     let soils = town.0.soils();
     let water = &mut ground.extension;
     (water.land.from, water.land.size) = (from, size);
@@ -137,13 +139,13 @@ pub(crate) fn image(
 
 /// What covers the whole map, and on a second layer the paint on it, with one texel for each metre.
 /// Then the place of the first texel and the number of texels.
-fn cover(relief: &Relief, map: &Map) -> (Image, Vec2, Vec2) {
+fn cover(relief: &Relief, map: &Map, groves: &grove::Groves) -> (Image, Vec2, Vec2) {
     let low = map.ground.iter().map(|area| Vec2::from(area.low)).reduce(Vec2::min);
     let high = map.ground.iter().map(|area| Vec2::from(area.high)).reduce(Vec2::max);
     let from = low.unwrap_or_default().floor() - 1.0;
     let size = high.unwrap_or_default().ceil() - from + 2.0;
     let (width, height) = (size.x as usize, size.y as usize);
-    let grass = Grass::of(map);
+    let grass = Grass::of(map, groves);
     let tops: Vec<usize> = (0..height).step_by(SQUARE).collect();
     let rows = work::on_all_cores(&tops, |&top| {
         let texels = width * (height - top).min(SQUARE);
@@ -300,9 +302,9 @@ mod tests {
     #[test]
     fn the_cover_has_a_texel_for_each_metre_of_the_map() {
         let (shape, town) = (Shape::default().0, Town::default().0);
-        let verge = benskin_sim::verge::Verge::of(&town);
+        let (verge, groves) = (benskin_sim::verge::Verge::of(&town), grove::Groves::of(&town));
         let start = std::time::Instant::now();
-        let (image, from, size) = cover(&shape, &town);
+        let (image, from, size) = cover(&shape, &town, &groves);
         let lanes = (size.x * size.y) as usize * 4;
         println!("made in {:?}", start.elapsed());
         assert_eq!((from, size), (Vec2::new(-771.0, -1_161.0), Vec2::new(1_963.0, 1_963.0)));
@@ -310,7 +312,7 @@ mod tests {
             let at = (((z - from.y) * size.x + (x - from.x)) * 4.0) as usize;
             let cover = shape.cover(x, z);
             assert_eq!(bytes(&image)[at..at + 4], texel(cover), "at {x}, {z}");
-            let lane = lane(cover, crate::weeds::planted(&verge, x, z));
+            let lane = lane(cover, crate::weeds::planted((&verge, &groves), x, z));
             assert_eq!(bytes(&image)[lanes + at..lanes + at + 4], lane, "at {x}, {z}");
         }
     }
