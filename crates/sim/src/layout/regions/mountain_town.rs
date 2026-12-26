@@ -138,7 +138,7 @@ mod tests {
     use super::*;
     use crate::{
         destination::Destinations,
-        map::{Building, Life, Map, Street},
+        map::{Building, Life, Lot, Map, Street},
         relief::Relief,
     };
 
@@ -182,6 +182,23 @@ mod tests {
             let (x, z) = street.place(1.0, street.length() / 2.0, 0.0);
             let near = |it: &Building| it.area.distance(x, z) < 30.0;
             assert!(buildings.iter().any(near), "nobody lives near {x}, {z}");
+        }
+    }
+
+    #[test]
+    fn everything_that_stands_there_has_ground_under_it() {
+        let map = Map::of(Region::MountainTown, 21);
+        for Standing { kind, at, towards } in STANDING {
+            let (width, depth, _) = kind.size();
+            let half = (width / 2.0, depth / 2.0);
+            let lot = Lot::around(at, half, (towards.1, -towards.0));
+            for (x, z) in lot.corners() {
+                assert!(map.has_ground(x, z), "{kind:?}: {x}, {z}");
+            }
+        }
+        // The whole pitch between the two goals too.
+        for (x, z) in (-675..=-615).step_by(5).flat_map(|z| [145, 165, 185].map(|x| (x, z))) {
+            assert!(map.has_ground(x as f32, z as f32), "{x}, {z}");
         }
     }
 
