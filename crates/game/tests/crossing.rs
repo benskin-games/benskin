@@ -158,14 +158,17 @@ fn nobody_far_from_the_player_moves() {
 }
 
 #[test]
-fn the_street_has_a_party_of_every_kind_on_each_side_of_the_start() {
+fn the_street_has_parties_of_every_kind() {
     let mut app = new_app(Crossings::default());
     start(&mut app);
     let world = app.world_mut();
     let kinds: Vec<_> = world.query::<&Crossing>().iter(world).map(Crossing::kind).collect();
     for kind in Kind::ALL {
-        assert_eq!(kinds.iter().filter(|&&it| it == kind).count(), 2, "{kind:?}");
+        let count = kinds.iter().filter(|&&it| it == kind).count();
+        assert!((1..=2).contains(&count), "{count} parties of {kind:?}");
     }
+    // A party that finds no room between the crossroads stays at home.
+    assert!(kinds.len() + 1 >= 2 * Kind::ALL.len(), "{} parties", kinds.len());
 }
 
 #[test]

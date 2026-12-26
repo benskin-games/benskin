@@ -186,7 +186,11 @@ fn standing(app: &mut App, can_fall: bool) -> Vec<Entity> {
 #[test]
 fn a_fast_bike_knocks_people_over_and_they_go_back_to_the_others() {
     let mut fell = 0;
-    for number in 0..4 {
+    // A thing of the street can stand between the bike and one of them.
+    for number in 0..10 {
+        if fell == 2 {
+            break;
+        }
         let mut app = town(FOLK);
         let Some(who) = standing(&mut app, true).get(number).copied() else { break };
         let home = app.world().get::<Transform>(who).unwrap().translation;

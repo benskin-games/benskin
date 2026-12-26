@@ -11,6 +11,18 @@ use crate::map::{Life, Street};
 #[serde(deny_unknown_fields)]
 struct Drawn {
     lanes: Vec<DrawnLane>,
+    /// The large power lines, each from its source to its end. All their points are corners of lanes.
+    #[serde(default)]
+    power: Vec<Vec<Point>>,
+}
+
+/// What a town file says, ready for a map.
+#[derive(Debug, Default)]
+pub(super) struct Town {
+    /// Its lanes, in the order of the file.
+    pub(super) lanes: Vec<Vec<Street>>,
+    /// Its large power lines, the first ones from the power station.
+    pub(super) power: Vec<Vec<Point>>,
 }
 
 /// One lane of it.
@@ -33,12 +45,12 @@ struct DrawnLane {
     points: Vec<Point>,
 }
 
-/// The lanes of a town file, in its order.
+/// Reads a town file.
 ///
 /// # Errors
 ///
 /// Returns what is wrong with the file.
-pub(super) fn lanes(file: &str) -> Result<Vec<Vec<Street>>, toml::de::Error> {
+pub(super) fn town(file: &str) -> Result<Town, toml::de::Error> {
     let town: Drawn = toml::from_str(file)?;
     let laid = town.lanes.into_iter().map(|it| {
         let mut lane = lane(&it.points, it.quality, it.life);
@@ -47,7 +59,7 @@ pub(super) fn lanes(file: &str) -> Result<Vec<Vec<Street>>, toml::de::Error> {
         }
         lane
     });
-    Ok(laid.collect())
+    Ok(Town { lanes: laid.collect(), power: town.power })
 }
 
 #[cfg(test)]
@@ -62,7 +74,7 @@ mod tests {
               { quarter = "b", life = "axis", quality = 0.9, main = true, points = [[0.0, 1.0], [0.0, 80.0]] },
             ]
         "#;
-        let lanes = lanes(file).unwrap();
+        let lanes = town(file).unwrap().lanes;
         let ends = |lane: &[Street]| lane.iter().map(|it| (it.from, it.to)).collect::<Vec<_>>();
         assert_eq!(ends(&lanes[0]), [((0.0, 1.0), (5.0, 2.5)), ((5.0, 2.5), (9.0, 9.0))]);
         assert!(lanes[0].iter().all(|it| it.life == Life::OldHomes && !it.main));
@@ -72,6 +84,6 @@ mod tests {
     #[test]
     fn a_file_with_an_unknown_life_is_refused() {
         let file = r#"lanes = [{ quarter = "a", life = "moon", quality = 0.2, points = [] }]"#;
-        assert!(lanes(file).is_err());
+        assert!(town(file).is_err());
     }
 }

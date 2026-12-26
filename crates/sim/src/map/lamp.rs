@@ -1,6 +1,6 @@
 //! The street lamps.
 
-use super::{Map, street::apart};
+use super::{HALF_WIDTH, Map, Street, street::apart};
 
 /// A street lamp.
 #[derive(Debug, Clone, Copy, PartialEq)]
@@ -28,9 +28,7 @@ impl Map {
         let crossings = self.crossings();
         let mut lamps = Vec::new();
         for street in self.streets.iter().filter(|street| street.has_lamps()) {
-            let count = (street.length() / LAMP_SPACING) as u16;
-            for number in 0..count {
-                let along = (f32::from(number) + 0.5) * LAMP_SPACING;
+            for (number, along) in street.each(LAMP_SPACING) {
                 let side = if number % 2 == 0 { 1.0 } else { -1.0 };
                 let (at, towards) = (street.place(side, along, LAMP_ASIDE), street.towards(side));
                 if !crossings.iter().any(|other| apart(*other, at) < LAMP_FREE) {
@@ -47,7 +45,11 @@ impl Map {
                 ),
             }));
         }
-        lamps.retain(|lamp| !self.waters.is_near(lamp.at.0, lamp.at.1, 1.0));
+        lamps.retain(|StreetLamp { at: (x, z), .. }| {
+            // Near a bend, the next street can be closer than its own.
+            let is_on = |street: &Street| street.area(HALF_WIDTH + 1.0).contains(*x, *z);
+            !self.waters.is_near(*x, *z, 1.0) && !self.streets.iter().any(is_on)
+        });
         lamps
     }
 }

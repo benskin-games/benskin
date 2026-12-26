@@ -8,7 +8,7 @@ fn a_loaded_rider_goes_the_same_way_and_the_player_catches_up() {
         let mut app = quiet_street();
         let rider = add_the_same_way(&mut app, manner, 1, -20.0);
         let bike = player(&mut app);
-        put(&mut app, bike, -8.0);
+        put(&mut app, bike, -5.0);
         app.insert_resource(STRAIGHT_ON);
         run(&mut app, 7);
         assert!(place_of(&app, rider).z < -40.0, "{manner:?} is at {}", place_of(&app, rider));

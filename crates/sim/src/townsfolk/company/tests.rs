@@ -69,7 +69,7 @@ fn a_busy_street_has_many_people_and_a_road_out_almost_none() {
     let town = town();
     let count = |at| wanted(&town.haunts, (at, 90.0), 500, |_| 1.0, |_| false).len();
     assert!(count(TRADE) >= 20, "{}", count(TRADE));
-    let on_the_road_out = count((0.0, -470.0));
+    let on_the_road_out = count((1100.0, -1006.0));
     assert!(on_the_road_out * 4 <= count(TRADE), "{on_the_road_out}");
 }
 

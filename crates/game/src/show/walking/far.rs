@@ -39,7 +39,7 @@ pub(crate) fn is_far(level: Level, was_far: bool, distance: f32) -> bool {
 /// Whether someone at this distance wears the welded copy. On the highest level, nobody does.
 fn is_welded(level: Level, was_welded: bool, distance: f32) -> bool {
     let far = match level {
-        Level::Least | Level::Light => 14.0,
+        Level::Least | Level::Light => 11.0,
         Level::Medium => 22.0,
         Level::Strong => 70.0,
         Level::Full => return false,

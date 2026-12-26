@@ -24,7 +24,8 @@ const ROAD: f32 = 6.0;
 const BESIDE: [f32; 4] = [8.0, 11.5, 19.0, STRIP];
 /// The same where another street leaves: closer to each other, because the bike rides there. They
 /// hold the usual ones, so that two pieces meet.
-pub const WITH_A_STREET: [f32; 9] = [7.0, 8.0, 11.5, 15.0, 16.5, 19.0, 24.0, 27.5, STRIP];
+pub const WITH_A_STREET: [f32; 12] =
+    [7.0, 8.0, 9.75, 11.5, 13.25, 15.0, 17.0, 19.0, 21.5, 24.25, 27.0, STRIP];
 /// Cells on each side of a square of smooth ground on a hill.
 pub(crate) const YARD_CELLS: u16 = 2;
 /// Cells on each side of a piece of another street: 50 cm each.
@@ -177,7 +178,11 @@ pub fn stretches(map: &Map) -> Vec<Stretch> {
 pub(super) fn ends_of_the_strip(map: &Map) -> (f32, f32) {
     let main = map.streets.iter().filter(|street| street.main);
     let ends = main.flat_map(|street| [street.from.1, street.to.1]);
-    ends.fold((0.0f32, 0.0f32), |(far, near), z| (far.min(z), near.max(z)))
+    let (far, near) = ends.fold((0.0f32, 0.0f32), |(far, near), z| (far.min(z), near.max(z)));
+    // It takes whole squares of the ground, also where the street ends within one.
+    let first = map.ground.first().map_or(0.0, |area| area.low.1);
+    let squares = |z: f32| (z - first) / PIECE_LENGTH;
+    (first + squares(far).floor() * PIECE_LENGTH, first + squares(near).ceil() * PIECE_LENGTH)
 }
 
 /// The squares beside the strip of the main street, by their middle, row by row: `z` changes last.

@@ -27,8 +27,8 @@ pub struct Bump(pub BumpKind);
 
 /// Puts the speed bumps of the map on the streets.
 pub(crate) fn spawn(mut commands: Commands, shape: Res<Shape>, town: Res<Town>) {
-    for &SpeedBump { kind, at: (x, z), is_across } in &town.0.bumps {
-        let turn = if is_across { FRAC_PI_2 } else { 0.0 };
+    for &SpeedBump { kind, at: (x, z), ahead } in &town.0.bumps {
+        let turn = ahead.0.atan2(ahead.1);
         commands.spawn((
             Name::new("Bump"),
             Bump(kind),

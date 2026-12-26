@@ -236,7 +236,8 @@ fn cars_stay_on_the_roads_of_every_map() {
                 let (x, z) = lane.at(along);
                 let is_on = |street: &Street| {
                     let place = street.locate(x, z);
-                    place.across.abs() < street.half_width && place.beyond == 0.0
+                    // The outer side of a bend is round.
+                    place.across.hypot(place.beyond) < street.half_width
                 };
                 assert!(map.streets.iter().any(is_on), "{region:?}: {x}, {z}");
             }
