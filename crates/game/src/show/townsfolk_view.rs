@@ -95,8 +95,9 @@ fn limit(choice: Res<QualityChoice>, mut folk: ResMut<Townsfolk>) {
 /// same model take no more draw calls than one.
 fn cast(who: Walker) -> &'static [Model] {
     use Neighbour::{
-        Hairdresser, KabaWoman, Mason, MilkSeller, Notable, Nurse, Pastor, Pensioner, Porter,
-        PregnantWoman, RefuseCollector, Supporter, Teacher, Wholesaler,
+        CocoaFarmer, Docker, Fisherman, Fishmonger, Hairdresser, KabaWoman, Mason, MilkSeller,
+        Notable, Nurse, Pastor, Pensioner, Porter, PregnantWoman, QuarryWorker, RefuseCollector,
+        StudentWoman, Supporter, Tailor, TeaPicker, Teacher, Welder, Wholesaler,
     };
     match who {
         Walker::Woman => &[
@@ -106,6 +107,13 @@ fn cast(who: Walker) -> &'static [Model] {
             Model::Neighbour(MilkSeller),
             Model::Neighbour(Nurse),
             Model::Neighbour(PregnantWoman),
+            Model::Neighbour(StudentWoman),
+            Model::Neighbour(TeaPicker),
+            Model::Neighbour(Fishmonger),
+            // `Walker::can_fall` counts by six, so this list has twelve.
+            Model::Neighbour(KabaWoman),
+            Model::Neighbour(Hairdresser),
+            Model::Neighbour(Teacher),
         ],
         Walker::Man => &[
             Model::Neighbour(Mason),
@@ -114,6 +122,12 @@ fn cast(who: Walker) -> &'static [Model] {
             Model::Neighbour(Porter),
             Model::Neighbour(Pastor),
             Model::Neighbour(RefuseCollector),
+            Model::Neighbour(Tailor),
+            Model::Neighbour(Docker),
+            Model::Neighbour(Welder),
+            Model::Neighbour(Fisherman),
+            Model::Neighbour(QuarryWorker),
+            Model::Neighbour(CocoaFarmer),
         ],
         Walker::Elder => &[
             Model::Neighbour(Notable),
@@ -126,6 +140,7 @@ fn cast(who: Walker) -> &'static [Model] {
             Model::Pedestrian(Pedestrian::StreetSeller),
             Model::Neighbour(MilkSeller),
             Model::Neighbour(Porter),
+            Model::Neighbour(Fishmonger),
         ],
         Walker::Pupil => &[Model::Pedestrian(Pedestrian::Schoolboy)],
         Walker::Child => {
