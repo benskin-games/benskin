@@ -277,7 +277,7 @@ fn travel(
         let has_business = checks
             .iter()
             .map(|check| check.translation.xz())
-            .chain(town.0.kiosk.into_iter().chain(town.0.workshop).map(Vec2::from))
+            .chain(town.0.kiosk.into_iter().chain(town.0.repair_shops()).map(Vec2::from))
             .any(|counter| counter.distance(at) < HAS_BUSINESS);
         let step = Step {
             away: goes_to.away(&place),

@@ -41,6 +41,7 @@ impl Look {
             (BuildingKind::SoyaGrill, _) => {
                 const { &[Vec3::new(-1.9, 2.0, 1.2), Vec3::new(0.9, 2.0, 1.1)] }
             }
+            (BuildingKind::RepairShop, _) => const { &[Vec3::new(0.0, 2.3, 2.04)] },
             (BuildingKind::Butcher, _) => const { &[Vec3::new(-0.9, 2.15, 0.5)] },
             (BuildingKind::Tailor, _) => {
                 const { &[Vec3::new(-0.6, 2.1, 0.6), Vec3::new(1.4, 2.1, 0.6)] }
