@@ -24,6 +24,7 @@ use crate::{
     ground::{Shape, Town},
     mirror::Eye,
     quality::{self, QualityChoice},
+    roof_garden::Roofs,
     town_detail::Better,
     town_look::Look,
     work::{self, Steps},
@@ -105,7 +106,7 @@ pub(super) fn list(
 pub(super) fn ask(
     (time, assets): (Res<Time<Real>>, Res<AssetServer>),
     mut loading: ResMut<Loading>,
-    (mut looks, mut better): (ResMut<Looks>, ResMut<Better>),
+    (mut looks, mut better, mut roofs): (ResMut<Looks>, ResMut<Better>, ResMut<Roofs>),
     (choice, veil): (Option<Res<QualityChoice>>, Res<Veil>),
     camera: Query<&GlobalTransform, Eye>,
     waiting: Query<&Look, New<super::Dressed>>,
@@ -141,6 +142,7 @@ pub(super) fn ask(
         for look in left {
             looks.forget(look);
             better.forget(look);
+            roofs.forget(look);
         }
         loading.needs = needs;
     }
@@ -219,7 +221,7 @@ async fn make_all(raw: Vec<(Look, super::files::Raw)>) -> Vec<(Look, Made)> {
 pub(super) fn take(
     time: Res<Time<Real>>,
     (mut loading, mut veil): (ResMut<Loading>, ResMut<Veil>),
-    mut looks: ResMut<Looks>,
+    (mut looks, mut roofs): (ResMut<Looks>, ResMut<Roofs>),
     (mut better, mut far, mut facades): (ResMut<Better>, ResMut<FarTowns>, ResMut<Facades>),
     (mut meshes, mut materials): (ResMut<Assets<Mesh>>, ResMut<Assets<StandardMaterial>>),
     mut shrinking: ResMut<Shrinking>,
@@ -228,6 +230,7 @@ pub(super) fn take(
     let Some(done) = veil.go_on(steps) else { return };
     loading.making = None;
     for (look, mut made) in done {
+        roofs.know(look, std::mem::take(&mut made.tops));
         if let Some(source) = made.source.take() {
             better.know(look, source);
         }

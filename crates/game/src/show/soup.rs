@@ -21,11 +21,13 @@ mod dress;
 mod facade;
 mod finish;
 mod inner;
+mod roof;
 mod soft;
 mod stuff;
 
 pub(crate) use dress::{Dress, Panes};
 pub(crate) use facade::{Picture, SIDES, Sides, Spot, textured_sides};
+pub(crate) use roof::Top;
 
 mod lathe;
 pub(crate) use lathe::{Ring, Skin, ring};
@@ -40,6 +42,8 @@ const INSIDE: f32 = 0.02;
 const UNDER: f32 = 0.002;
 /// How much of its light a corner loses that sees nothing of the sky.
 const DARKEST: f32 = 0.7;
+/// What a triangle of a roof adds to the number of its stuff. `finish.wesl` paints moss there.
+const ROOF: u8 = 64;
 
 /// What nobody misses in a simpler look.
 #[derive(Debug, Clone, Copy, PartialEq)]
@@ -255,6 +259,7 @@ impl Soup {
         let (mut corners, mut normals, mut colors, mut places, mut faces, mut order) =
             (Vec::new(), Vec::new(), Vec::new(), Vec::new(), Vec::new(), Vec::new());
         for triangle in &self.0 {
+            let made_of = f32::from(triangle.stuff as u8 + if triangle.is_roof { ROOF } else { 0 });
             let across = triangle.along.cross(triangle.cross().normalize_or_zero());
             let face = triangle.face.unwrap_or([Vec2::NEG_ONE; 3]).map(|it| it.to_array());
             for (((corner, normal), light), face) in
@@ -263,7 +268,7 @@ impl Soup {
                 let place = Vec2::new(corner.dot(across), corner.dot(triangle.along)).to_array();
                 let shade = 1.0 - DARKEST * (1.0 - light);
                 let [red, green, blue, _] = triangle.color.map(|it| it * shade);
-                let color = [red, green, blue, f32::from(triangle.stuff as u8)];
+                let color = [red, green, blue, made_of];
                 let (corner, normal) = (corner.to_array(), normal.to_array());
                 let key = (
                     corner.map(f32::to_bits),

@@ -18,9 +18,10 @@ use super::{
 use crate::{
     finish::ROUND,
     flora, lamp_post, patch,
+    roof_garden::has_an_old_roof,
     shade::Tree,
     smooth,
-    soup::{Soup, Spare},
+    soup::{Soup, Spare, Top},
     town_detail::{Grade, Source, copy_of},
     town_look::{Look, Part},
     work,
@@ -58,6 +59,8 @@ pub(super) struct Made {
     pub(super) rolling: Option<Rolling<Mesh>>,
     /// The food on it, whole and light, and what it wears. The nearest of `meshes` is without it.
     pub(super) food: Option<([Mesh; 2], StandardMaterial)>,
+    /// The places on its roof where plants may grow.
+    pub(super) tops: Vec<Top>,
 }
 
 /// Makes the meshes of `look`, with pauses.
@@ -73,7 +76,11 @@ pub(super) async fn make(look: Look, raw: Raw) -> Made {
         models.extend(soup.map(|soup| (name, soup)));
     }
     let whole = soup_of(look, &models, Copy::Light).unlit().await;
-    let (whole, tree) = whole.lit().await;
+    let (mut whole, tree) = whole.lit().await;
+    if has_an_old_roof(look) {
+        whole = whole.weathered();
+    }
+    let tops = whole.tops();
     work::pause().await;
     let [most, most_far] = look.most_from_afar();
     let mut far = boxed(&look.frame(), whole.color());
@@ -134,6 +141,7 @@ pub(super) async fn make(look: Look, raw: Raw) -> Made {
         paint: None,
         rolling: None,
         food,
+        tops,
     }
 }
 
@@ -154,6 +162,7 @@ async fn grown(look: Look) -> Made {
         paint: None,
         rolling: None,
         food: None,
+        tops: Vec::new(),
     }
 }
 
@@ -180,6 +189,7 @@ async fn with_its_texture(raw: Option<RawTextured>, far: Soup) -> Made {
         paint: None,
         rolling: None,
         food: None,
+        tops: Vec::new(),
     };
     let Some(RawTextured { whole, light, paint, picture, rolling }) = raw else { return made };
     work::pause().await;

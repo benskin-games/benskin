@@ -6,7 +6,8 @@
 //
 // Photos of real walls, roofs and boards give the grain. The colours stay those of the model.
 
-import benskin::show::sun_map::under_the_sun;
+import benskin::show::moss::{moss, shows};
+import benskin::show::sun_map::{noise, hash, under_the_sun};
 import bevy_pbr::render::{
     forward_io::{VertexOutput, FragmentOutput},
     pbr_fragment::pbr_input_from_standard_material,
@@ -95,26 +96,6 @@ fn photo(layer: i32, wide: f32, it: Place) -> vec4<f32> {
     let texel = textureSampleGrad(photos, photo_sampler, it.at * turn, layer, it.right * turn, it.down * turn);
     let leans = (texel.ba - 0.5) * 2.0;
     return vec4(texel.r * texel.r * 4.0, texel.g, leans.x, -leans.y);
-}
-
-fn hash(at: vec2<f32>) -> f32 {
-    var p = fract(vec3<f32>(at.xyx) * vec3<f32>(0.1031, 0.1030, 0.0973));
-    p += dot(p, p.yzx + 33.33);
-    return fract((p.x + p.y) * p.z);
-}
-
-fn noise(at: vec2<f32>) -> f32 {
-    let cell = floor(at);
-    let part = fract(at);
-    let ease = part * part * (3.0 - 2.0 * part);
-    let near = mix(hash(cell), hash(cell + vec2(1.0, 0.0)), ease.x);
-    let far = mix(hash(cell + vec2(0.0, 1.0)), hash(cell + vec2(1.0, 1.0)), ease.x);
-    return mix(near, far, ease.y);
-}
-
-// How much of a pattern shows whose details are this many to a metre. Below a pixel, it would crawl.
-fn shows(per_metre: f32, pixel: f32) -> f32 {
-    return 1.0 - smoothstep(0.25, 0.7, per_metre * pixel);
 }
 
 // Stones in rows, each one half a stone further than the one below: how much of the joint shows here
@@ -322,7 +303,9 @@ fn fragment(in: VertexOutput, @builtin(front_facing) is_front: bool) -> Fragment
     visibility_range_dither(in.position, in.visibility_range_dither);
 
     var pbr_input = pbr_input_from_standard_material(in, is_front);
-    let kind = i32(round(in.color.a));
+    // `Soup::mesh` adds 64 on a roof where moss may grow.
+    let code = i32(round(in.color.a));
+    let kind = code & 63;
     let at = in.uv;
     // Always asked for, because a chip only knows them outside of a condition.
     let along = fwidth(at);
@@ -367,6 +350,15 @@ fn fragment(in: VertexOutput, @builtin(front_facing) is_front: bool) -> Fragment
         let fine = noise(through * 11.0) - 0.5;
         it.color *= 1.0 + (0.34 * wide + 0.34 * fine * shows(11.0, place.pixel));
     }
+    var grown = 0.0;
+    if code > 63 {
+        let green = moss(in.world_position.xz, sqrt(length(east.xz) * length(south.xz)));
+        grown = green.cover;
+        it.color = mix(it.color * mix(vec3(1.0), vec3(0.62, 0.70, 0.45), green.film), green.color, grown);
+        it.height += green.height;
+        it.falls *= 1.0 - 0.8 * grown;
+        it.roughness = mix(it.roughness, 0.98, max(grown, green.film));
+    }
     // Also always asked for.
     let slope = vec2(dpdx(it.height), dpdy(it.height))
         - vec2(dot(it.falls, place.right), dot(it.falls, place.down));
@@ -378,7 +370,7 @@ fn fragment(in: VertexOutput, @builtin(front_facing) is_front: bool) -> Fragment
         if kind == SHEET {
             // Some models have their own ribs.
             let turn = at.x / RIB * 6.2832;
-            let seen = shows(1.0 / RIB, along.x) * detail;
+            let seen = shows(1.0 / RIB, along.x) * detail * (1.0 - 0.6 * grown);
             let across = east * place.right.x + south * place.down.x;
             pbr_input.N = normalize(
                 pbr_input.N + across / max(length(across), 1e-6) * sin(turn) * 0.42 * seen

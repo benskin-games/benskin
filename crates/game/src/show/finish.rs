@@ -14,7 +14,7 @@ use bevy::{
         mesh::allocator::MeshAllocatorSettings,
         render_resource::{AsBindGroup, ShaderType},
     },
-    shader::ShaderRef,
+    shader::{ShaderRef, load_shader_library},
 };
 
 use crate::{
@@ -152,6 +152,7 @@ impl Plugin for FinishPlugin {
     fn build(&self, app: &mut App) {
         // A test has nothing to draw with.
         if app.world().contains_resource::<AssetServer>() {
+            load_shader_library!(app, "moss.wesl");
             embedded_asset!(app, "finish.wesl");
             app.add_plugins(MaterialPlugin::<Finished>::default());
         } else {
