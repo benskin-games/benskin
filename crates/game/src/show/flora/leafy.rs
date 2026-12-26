@@ -141,7 +141,9 @@ fn carve(
     paint: Res<PlantPaint>,
     mut leaves: ResMut<Assets<Leafy>>,
 ) {
-    let has_room = Platform::of_this_build() == Platform::Computer;
+    // The bench can stand for a phone, so ask the choice first.
+    let platform = choice.as_ref().map_or_else(Platform::of_this_build, |it| it.platform);
+    let has_room = platform == Platform::Computer;
     let carved = f32::from(u8::from(has_room && quality::now(choice) >= Level::Strong));
     let is_new = |leaf: &Leafy| leaf.extension.bark.x.to_bits() != carved.to_bits();
     if leaves.get(&paint.leaves).is_some_and(is_new)
